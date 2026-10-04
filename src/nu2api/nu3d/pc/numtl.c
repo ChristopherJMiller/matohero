@@ -17,6 +17,7 @@
 /* The PC layer (nucore/pc/pcapi_stubs.c, names ours). */
 extern int pc_app_active;
 extern int pc_unknown_3513db0;
+extern int pc_render_flags;
 void PCFrameLock(void);
 void PCFrameUnlock(void);
 
@@ -182,6 +183,37 @@ static int capture_tag;
  * (PC; PlayLevel sets it; name ours). */
 // GLOBAL: BIONICLE 0x348c974
 static int mtl_cull_option;
+
+/* Forced z states over the material's, each with its own switch; nothing turns them on
+ * (PC; names ours). */
+// GLOBAL: BIONICLE 0x348c964
+static int mtl_force_zenable;
+
+// GLOBAL: BIONICLE 0x348c968
+static int mtl_force_zwrite;
+
+// GLOBAL: BIONICLE 0x348c96c
+static int mtl_force_zfunc;
+
+// GLOBAL: BIONICLE 0x616c2c
+static int mtl_forced_zenable = 1;
+
+// GLOBAL: BIONICLE 0x616c30
+static int mtl_forced_zwrite = 1;
+
+// GLOBAL: BIONICLE 0x616c34
+static int mtl_forced_zfunc = 4; /* D3DCMP_LESSEQUAL */
+
+/* The last material's alpha test, reference value (0-255) and fail mode; nothing reads
+ * them on PC (names ours). */
+// GLOBAL: BIONICLE 0x35e94a4
+int numtl_atst;
+
+// GLOBAL: BIONICLE 0x35e94ac
+int numtl_aref;
+
+// GLOBAL: BIONICLE 0x3601100
+int numtl_afail;
 
 // FUNCTION: BIONICLE 0x540d70
 void NuMtlCountRelease(void) {
@@ -423,6 +455,123 @@ void NuMtlSetAlphaFail(NUMTL *mtl) {
         d3dSetRenderState(168, 7);
         d3dSetRenderState(14, 0);
     }
+}
+
+/* Sets the Direct3D render states for drawing with a material: blending from
+ * attrib.alpha (fog goes black for the additive modes), culling, the z test and the
+ * alpha test values. NULL sets plain opaque drawing (name ours). */
+// FUNCTION: BIONICLE 0x541a20
+void NuMtlSetRenderStates(NUMTL *mtl) {
+    if (mtl == NULL) {
+        d3dSetRenderState(27, 0); /* D3DRS_ALPHABLENDENABLE */
+        d3dSetRenderState(15, 0); /* D3DRS_ALPHATESTENABLE */
+        d3dSetRenderState(7, 1); /* D3DRS_ZENABLE */
+        d3dSetRenderState(14, 1); /* D3DRS_ZWRITEENABLE */
+        d3dSetRenderState(23, 4); /* D3DRS_ZFUNC, D3DCMP_LESSEQUAL */
+        return;
+    }
+    /* D3DRS_SRCBLEND (19), D3DRS_DESTBLEND (20) and D3DRS_BLENDOP (171) */
+    if (mtl->attrib.alpha == 0) {
+        d3dSetRenderState(27, 0);
+        d3dSetRenderState(19, 2); /* D3DBLEND_ONE */
+        d3dSetRenderState(20, 1); /* D3DBLEND_ZERO */
+        NuRndrFogRestore();
+    } else if (mtl->attrib.alpha == 1) {
+        d3dSetRenderState(27, 1);
+        d3dSetRenderState(171, 1); /* D3DBLENDOP_ADD */
+        d3dSetRenderState(19, 5); /* D3DBLEND_SRCALPHA */
+        d3dSetRenderState(20, 6); /* D3DBLEND_INVSRCALPHA */
+        NuRndrFogRestore();
+    } else if (mtl->attrib.alpha == 2) {
+        d3dSetRenderState(27, 1);
+        d3dSetRenderState(171, 1);
+        d3dSetRenderState(19, 5);
+        d3dSetRenderState(20, 2);
+        NuRndrFogBlack();
+    } else if (mtl->attrib.alpha == 3) {
+        d3dSetRenderState(27, 1);
+        d3dSetRenderState(171, 3); /* D3DBLENDOP_REVSUBTRACT */
+        d3dSetRenderState(19, 5);
+        d3dSetRenderState(20, 2);
+        NuRndrFogBlack();
+    } else if (mtl->attrib.alpha == 6) {
+        d3dSetRenderState(27, 1);
+        d3dSetRenderState(171, 1);
+        d3dSetRenderState(19, 9); /* D3DBLEND_DESTCOLOR */
+        d3dSetRenderState(20, 5);
+        NuRndrFogBlack();
+    } else if (mtl->attrib.alpha == 5) {
+        d3dSetRenderState(27, 1);
+        d3dSetRenderState(171, 3);
+        d3dSetRenderState(19, 1);
+        d3dSetRenderState(20, 6);
+        NuRndrFogBlack();
+    } else if (mtl->attrib.alpha == 4) {
+        d3dSetRenderState(27, 1);
+        d3dSetRenderState(171, 1);
+        d3dSetRenderState(19, 5);
+        d3dSetRenderState(20, 2);
+        NuRndrFogBlack();
+    } else if (mtl->attrib.alpha == 10) {
+        d3dSetRenderState(27, 0);
+        d3dSetRenderState(19, 2);
+        d3dSetRenderState(20, 1);
+        NuRndrFogRestore();
+    } else if (mtl->attrib.alpha == 13) {
+        d3dSetRenderState(27, 1);
+        d3dSetRenderState(171, 1);
+        d3dSetRenderState(19, 2);
+        d3dSetRenderState(20, 2);
+        NuRndrFogBlack();
+    }
+    d3dSetRenderState(15, 0);
+    /* D3DRS_CULLMODE (22): D3DCULL_NONE, CW, CCW */
+    if (mtl_cull_option) {
+        if (mtl->attrib.cull != 2 && (pc_render_flags & 8)) {
+            if (mtl->attrib.cull == 1) {
+                d3dSetRenderState(22, 2);
+            } else {
+                d3dSetRenderState(22, 3);
+            }
+        } else {
+            d3dSetRenderState(22, 1);
+        }
+    } else if (mtl->attrib.cull == 0) {
+        d3dSetRenderState(22, 3);
+    } else if (mtl->attrib.cull == 1) {
+        d3dSetRenderState(22, 2);
+    } else {
+        d3dSetRenderState(22, 1);
+    }
+    if (mtl->attrib.zmode == 0) {
+        d3dSetRenderState(7, 1);
+        d3dSetRenderState(14, 1);
+        d3dSetRenderState(23, 4);
+    } else if (mtl->attrib.zmode == 1) {
+        d3dSetRenderState(7, 1);
+        d3dSetRenderState(14, 0);
+        d3dSetRenderState(23, 4);
+    } else if (mtl->attrib.zmode == 2) {
+        d3dSetRenderState(7, 1);
+        d3dSetRenderState(14, 1);
+        d3dSetRenderState(23, 8); /* D3DCMP_ALWAYS */
+    } else if (mtl->attrib.zmode == 3) {
+        d3dSetRenderState(7, 0);
+        d3dSetRenderState(14, 0);
+        d3dSetRenderState(23, 8);
+    }
+    if (mtl_force_zenable) {
+        d3dSetRenderState(7, mtl_forced_zenable);
+    }
+    if (mtl_force_zwrite) {
+        d3dSetRenderState(14, mtl_forced_zwrite);
+    }
+    if (mtl_force_zfunc) {
+        d3dSetRenderState(23, mtl_forced_zfunc);
+    }
+    numtl_atst = mtl->attrib.atst;
+    numtl_aref = mtl->attrib.aref * 2;
+    numtl_afail = mtl->attrib.afail;
 }
 
 /* Draws the render list entries from first to last (flat indices into the lists:

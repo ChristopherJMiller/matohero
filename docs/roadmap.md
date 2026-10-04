@@ -773,11 +773,19 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `NURNDRITEM` gains the fields these touch; new stubs: `NuRndrFxItemsDisabled`
         (`0x558180`), `NuRndrItemDistance` (`0x59f230`, returns 0.0f).
       - Hook test: 503 functions redirected; reaches the save confirmation.
-- [ ] `pc/numtl.c` part 9, the rest of the file:
-      - `NuMtlSetRenderStates` `0x541a20` (727 bytes, stubbed): blend, alpha, z and cull
-        states from `attrib`; the cull mode depends on `mtl_cull_option` and bit 3 of
-        `0x34b6cdc`;
-      - `NuMtlAnimate` `0x5410b0` (990 bytes).
+- [x] `pc/numtl.c` part 9: `NuMtlSetRenderStates` (`0x541a20`, 727 bytes, name ours)
+      exact on the first build.
+      - Blending from `attrib.alpha` as an if/else chain in the order 0, 1, 2, 3, 6, 5,
+        4, 10, 13. Cases 2 and 4 are identical and share one block in the original.
+      - Culling from `attrib.cull`; with `mtl_cull_option` on, it culls only while bit 3
+        of `pc_render_flags` (`0x34b6cdc`) is set.
+      - Z test from `attrib.zmode`, then three forced z states nothing turns on.
+      - The alpha test values go to three globals nothing reads (`numtl_atst`, `_aref`,
+        `_afail`). `attrib.afail` is the first bit pair of the second word.
+      - New stubs: `NuRndrFogBlack`/`NuRndrFogRestore` (`0x53ae60`/`0x53ae80`).
+      - Hook test: the title screen's additive glows draw correctly through it; reaches
+        the save confirmation (504 functions redirected).
+- [ ] `pc/numtl.c` part 10: `NuMtlAnimate` (`0x5410b0`, 990 bytes), the last of the file.
 - [ ] `nudlist.c` leftovers: the near misses `NuDisplayListUpdateSpecial` (79%),
       `NuDisplayListRndrSpecial` (79%), `DisplayListPrintItems` (63%),
       `NuDisplayListDrawRenderScene` (69%), `DisplayListCreateSkinTransformPS` (43%).

@@ -267,7 +267,11 @@ float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
 }
 
-/* pc/numtl.c: sets the Direct3D render states for a material (name ours). */
-// STUB: BIONICLE 0x541a20
-void NuMtlSetRenderStates(NUMTL *mtl) {
+/* Fog colour black (for additive blending), and back (names ours). */
+// STUB: BIONICLE 0x53ae60
+void NuRndrFogBlack(void) {
+}
+
+// STUB: BIONICLE 0x53ae80
+void NuRndrFogRestore(void) {
 }

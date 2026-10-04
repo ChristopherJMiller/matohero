@@ -9,6 +9,11 @@ int pc_app_active;
 // GLOBAL: BIONICLE 0x3513db0
 int pc_unknown_3513db0;
 
+/* PC render flags; materials only cull with bit 3 set while their cull option is on
+ * (name ours). */
+// GLOBAL: BIONICLE 0x34b6cdc
+int pc_render_flags;
+
 // STUB: BIONICLE 0x57b940
 void PCFrameLock(void) {
 }

@@ -188,8 +188,11 @@ void NuMtlRender(void);
 extern int numtl_rndr_once_hi;
 extern int numtl_rndr_once_lo;
 
-/* pc/numtl.c, not decompiled yet (nu3d_stubs.c; name ours). */
 void NuMtlSetRenderStates(NUMTL *mtl);
+
+/* Not decompiled yet (nu3d_stubs.c; names ours). */
+void NuRndrFogBlack(void);
+void NuRndrFogRestore(void);
 int NuRndrFxItemsDisabled(void);
 float NuRndrItemDistance(NURNDRITEM *item);
 
