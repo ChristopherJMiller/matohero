@@ -796,9 +796,10 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - The only difference left is `&smlist[24]` naming the next global.
       - New stub `NuAnimPaused` (`0x548230`).
       - Hook test: 505 functions redirected; reaches the save confirmation.
-- [ ] `nudlist.c` leftovers: the near misses `NuDisplayListUpdateSpecial` (79%),
-      `NuDisplayListRndrSpecial` (79%), `DisplayListPrintItems` (63%),
-      `NuDisplayListDrawRenderScene` (69%).
+- [x] `nudlist.c` leftovers, parked: the near misses `NuDisplayListUpdateSpecial` (79%),
+      `NuDisplayListRndrSpecial` (79%), `DisplayListPrintItems` (63%) and
+      `NuDisplayListDrawRenderScene` (69%) resisted another round. What was tried is in
+      `docs/matching.md`, open questions. Come back with a new idea, not as a queue item.
       - Done: `DisplayListCreateSkinTransformPS` (`0x55b860`) 43% → exact by reading the
         index bytes as `((unsigned char *)skingeom)[mtxix + 8]` (`docs/matching.md`).
 - [ ] The PC immediate-mode renderer, then `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes,
