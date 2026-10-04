@@ -497,6 +497,16 @@ exact; `tools/permute.py` automates some of them.
   callee-saved registers, with `flags` and `fh` swapped). Parameter orders, a `follow`
   local, loop shapes and the permuter changed nothing; its caller
   `NuDisplayListDrawRenderScene` (69%) only differs because of it.
+  More `flags` uses do move it into `eax` (with `item` in `ecx`, as in the original):
+  the end-type ternary in the loop condition, or an if/else for it. Then `fh` comes in
+  `ebx` as a third register parameter, though. In the original `fh` is a stack
+  parameter loaded into `ebp`, and `flags & 1` lives in `ebx`. MSVC seems to pass a
+  parameter in a register only if the callee keeps it in `eax`/`ecx`/`edx`/`ebx`, not
+  `ebp`. So the target is the callee's own allocation of `fh` versus `flags & 1`. A
+  `goto` or `for (;;)` loop, `flags &= 1`, a nested if, and moving the `type`
+  computation didn't produce it. (The PS2 inlines this helper with parameters
+  `item, flags, nfilter, filter` and no `fh`; PS2 `NuDisplayListCaptureSortPriority`,
+  the PC name of our `NuDisplayListDrawRenderScene` at `0x555eb0`, has `fh` as a local.)
 
 - **Base or index first in `[reg + reg]`.** In `DisplayListLinkDynamicMtls` (effective)
   the original writes some `dlist->sort_pris[sp]` addresses with the base register first
