@@ -38,6 +38,27 @@ void d3dSetRenderState(int state, int value);
 void d3dGetRenderState(int state, int *value);
 void d3dSetSamplerState(int stage, int type, int value);
 
+/* pc/nurndrq.c: the PC immediate-mode renderer (names ours). */
+extern unsigned char nurndrq_full2d;
+extern unsigned char nurndrq_skip2d;
+extern unsigned char nurndrq_full3d;
+extern unsigned char nurndrq_skip3d;
+extern int nurndr_coord_mode[16];
+extern int nurndr_coord_sp;
+extern float nurndr_coord_scale_x;
+extern float nurndr_coord_scale_y;
+extern float nurndr_coord_offset_x;
+extern float nurndr_coord_offset_y;
+void NuRndrQueueMtx(NUMTX *mtx);
+void NuRndrQueueMtxIdentity(void);
+void NuRndrBegin2d(int primtype, int format, NUMTL *mtl);
+void NuRndrBegin3d(int primtype, int format, NUMTL *mtl, NUMTX *mtx);
+void NuRndrQueueCreateBuffers(void);
+void NuRndrQueueReleaseBuffers(void);
+void NuRndrSetCoordMode(int mode);
+void NuRndrQueueReset(void);
+void NuRndrQueueInit(VARIPTR *buff);
+
 /* PC renderer pieces, not decompiled yet (nu3d_stubs.c; names ours). */
 int NuRndrFogEnable(int enable);
 void NuRndrItem(NURNDRITEM *item);
@@ -75,6 +96,12 @@ typedef struct nuvtx_tltc1_s {
     unsigned int diffuse;
     float tc[2];
 } NUVTX_TLTC1;
+
+typedef struct nuvtx_tlctc1_s {
+    NUVEC pnt;
+    unsigned int diffuse;
+    float tc[2];
+} NUVTX_TLCTC1;
 
 /* PS2: nu3d/ps2/nurndr.c, not decompiled yet. */
 int NuRndrLineStrip2d(NUVTX_TLTC1 *vtx, NUMTL *mtl, int cnt);

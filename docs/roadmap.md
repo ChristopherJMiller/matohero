@@ -802,13 +802,35 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `docs/matching.md`, open questions. Come back with a new idea, not as a queue item.
       - Done: `DisplayListCreateSkinTransformPS` (`0x55b860`) 43% → exact by reading the
         index bytes as `((unsigned char *)skingeom)[mtxix + 8]` (`docs/matching.md`).
-- [ ] The PC immediate-mode renderer, then `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes,
-      stubbed). The glyph renderer writes straight into that renderer's vertex buffers
-      (`0x616e9c`/`0x616e78`, overflow flags `0x348f869`–`0x348f86b`, a state stack at
-      `0x348f860`) with its helpers partly inlined; it calls
-      `0x550d00`/`0x5509f0`/`0x550950`/`0x550ac0`/`0x542780` and `0x536d10` (a vertex add
-      in `nuqfnt.c`'s range, probably an `__inline` helper emitted for its out-of-line
-      calls). PS2 `nurndr2d.c` territory.
+- [x] PC immediate-mode renderer part 1 (new `pc/nurndrq.c`; file and names ours; the
+      object sits between `nutimebar.o` and `nuanimv3.o`): 9/9 exact.
+      - Command adders: `NuRndrQueueMtx` (`0x550870`), `NuRndrQueueMtxIdentity`
+        (`0x5508f0`), `NuRndrBegin2d` (`0x550950`), `NuRndrBegin3d` (`0x5509f0`).
+      - Buffers: `NuRndrQueueCreateBuffers`/`ReleaseBuffers` (`0x550be0`/`0x550ca0`).
+      - `NuRndrSetCoordMode` (`0x550d00`, `__inline`: `NuRndrQueueInit` has its mode-1
+        case inlined), `NuRndrQueueReset` (`0x551290`, from `NuRndrBeginScene`),
+      `NuRndrQueueInit` (`0x551330`, from `NuInitHardware`).
+      - Layout:
+        - two vertex streams (`nurndrq_vb[2]` at `0x616e60`): screen-space
+          `NUVTX_TLTC1` and 3D `NUVTX_TLCTC1`, each with a pair of dynamic Direct3D
+          buffers used on alternate frames;
+        - a command arena reset each frame, with linked queues for 3D (head
+          `0x348f7e8`) and screen space (head `0x348f858`);
+        - full/skip flags at `0x348f868`–`0x348f86b`;
+        - the coordinate mode stack at `0x348f7f8` with its scale and offset.
+      - Matching: products are `stride * count`.
+      - `0x550830` belongs to `nutimebar.c` (it clears the time bar slots).
+      - New stub `d3dCreateVertexBuffer` (`0x580c90`); `NUVTX_TLCTC1` added.
+      - Hook test: 515 functions redirected; the title and menus draw through it.
+- [ ] PC immediate-mode renderer part 2: drawing.
+      - `NuRndrEnd2d` (`0x550ac0`): expands rectangle corner pairs into two triangles.
+      - The queue walker `0x550de0`: copies a stream into this frame's Direct3D buffer,
+        then draws each primitive with the table at `0x616ea8`, plus an alpha-fail
+        second pass.
+      - `NuRndrQueueDrawScreen`/`NuRndrQueueDraw` (`0x5510c0`/`0x5511d0`, stubbed).
+      - Then the `nurndr2d.c` vertex adders `0x542780`/`0x542840`, and
+        `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed), which writes straight into
+        the screen-space stream.
 
 Notes for later units:
 

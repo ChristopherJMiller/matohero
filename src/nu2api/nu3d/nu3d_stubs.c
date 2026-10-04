@@ -278,3 +278,8 @@ void NuRndrFogBlack(void) {
 // STUB: BIONICLE 0x53ae80
 void NuRndrFogRestore(void) {
 }
+
+/* The PC Direct3D wrapper (named after its error-check string). */
+// STUB: BIONICLE 0x580c90
+void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb) {
+}
