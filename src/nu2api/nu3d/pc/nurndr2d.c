@@ -1,5 +1,7 @@
 #include "nurndr.h"
 
+#include "numtx.h"
+
 /* PC 2D drawing (PS2: nu3d/ps2/nurndr2d.c). The PS2 builds GS packets; the PC queues
  * primitives in the immediate-mode renderer (pc/nurndrq.c): a primitive is begun, each
  * vertex gets its colour and UVs (NuRndrVtxCol2d/NuRndrVtxUV2d) and is then added at
@@ -253,4 +255,31 @@ void NuRndrTriStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl
         NuRndrAddVtx2dZ(pts[i * 2] * 0.0625f, pts[i * 2 + 1] * 0.0625f, 0.0f);
     }
     NuRndrEnd2d();
+}
+
+/* A 3D line between two vertices, drawn with mtl at world matrix wm. */
+// FUNCTION: BIONICLE 0x5432f0
+int NuRndrLine3d(NUVTX_TC1 *vtx, NUMTL *mtl, NUMTX *wm) {
+    NuRndrBegin3d(2, 7, mtl, wm);
+    NuRndrVtxCol3d(vtx[0].diffuse);
+    NuRndrVtxUV3d(vtx[0].tc[0], vtx[0].tc[1]);
+    NuRndrAddVtx3d(vtx[0].pnt.x, vtx[0].pnt.y, vtx[0].pnt.z);
+    NuRndrVtxCol3d(vtx[1].diffuse);
+    NuRndrVtxUV3d(vtx[1].tc[0], vtx[1].tc[1]);
+    NuRndrAddVtx3d(vtx[1].pnt.x, vtx[1].pnt.y, vtx[1].pnt.z);
+    NuRndrEnd3d();
+    return 1;
+}
+
+/* A 3D debug line in world space with the default material. */
+// FUNCTION: BIONICLE 0x543420
+void NuRndr3dLine(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour) {
+    NuRndrBegin3d(2, 5, NULL, &numtx_identity);
+    NuRndrVtxCol3d(colour);
+    NuRndrVtxUV3d(0.0f, 0.0f);
+    NuRndrAddVtx3d(x0, y0, z0);
+    NuRndrVtxCol3d(colour);
+    NuRndrVtxUV3d(1.0f, 1.0f);
+    NuRndrAddVtx3d(x1, y1, z1);
+    NuRndrEnd3d();
 }

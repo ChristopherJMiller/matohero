@@ -861,11 +861,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         point and UV indexing into pointers, recomputes the colour's byte each pass and
         keeps the count in the `cnt` slot; ours hoists the byte into a register.
         Pointer, index and down-counting forms all compiled the same.
-- [ ] The 3D debug shapes on the immediate-mode renderer: `0x5432f0`, `0x543420`,
-      `0x5436f0`, `0x543a50` (each through `NuRndrBegin3d`/`NuRndrAddVtx3d`; probably
-      `nurndr_gen.c`, next to `NuRndrAxisArrowsMtx` `0x543f50`). Then
-      `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed), which uses the inline
-      helpers and the vertex adders.
+- [x] The 3D lines, 2/2 exact (PS2 names): `NuRndrLine3d` (`0x5432f0`: two `NUVTX_TC1`
+      with material and world matrix) and `NuRndr3dLine` (`0x543420`: a debug line in
+      world space). New inline `NuRndrVtxUV3d`; `NUVTX_TC1` (PS2 layout) added.
+- [ ] The two DynoSDK wireframe spheres `0x5436f0` (862 bytes) and `0x543a50` (1279
+      bytes). They run latitude/longitude loops over `NuTrigTable` at 65536 units a turn,
+      a step of `65536.0f / segments`. They have the 3D vertex add written out inline
+      (full/skip checks, room check, x/y/z, `nverts++`), while every other caller calls
+      `NuRndrAddVtx3d`. So there was probably a macro or an `__inline` copy of it, which
+      needs working out first.
+- [ ] `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed): the glyph renderer, on the
+      inline vertex helpers and `NuRndrAddVtx2d`/`NuRndrAddVtx3d`.
 
 Notes for later units:
 

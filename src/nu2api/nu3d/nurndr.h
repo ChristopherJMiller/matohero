@@ -53,6 +53,13 @@ typedef struct nuvtx_tlctc1_s {
 
 typedef int NUCOLOUR32; /* PS2 order: ABGR */
 
+typedef struct nuvtx_tc1_s {
+    NUVEC pnt;
+    NUVEC nrm;
+    NUCOLOUR32 diffuse;
+    float tc[2];
+} NUVTX_TC1;
+
 /* pc/nurndrq.c: the PC immediate-mode renderer (names ours). */
 /* One of the two vertex streams: the vertices are built in memory and copied into a
  * dynamic Direct3D vertex buffer when drawn. */
@@ -131,6 +138,16 @@ static __inline void NuRndrVtxCol3d(NUCOLOUR32 col) {
     }
 }
 
+static __inline void NuRndrVtxUV3d(float u, float v) {
+    NUVTX_TLCTC1 *vtx;
+
+    if (!nurndrq_skip3d) {
+        vtx = (NUVTX_TLCTC1 *)nurndrq_vb[1].ptr;
+        vtx->tc[0] = u;
+        vtx->tc[1] = v;
+    }
+}
+
 /* Ends a 3D primitive: a dropped one gets no vertices. */
 static __inline void NuRndrEnd3d(void) {
     if (!nurndrq_full3d && nurndrq_skip3d) {
@@ -149,6 +166,8 @@ void NuRndrLineRect2di(int x, int y, int w, int h, NUCOLOUR32 col, NUMTL *mtl);
 void NuRndrGradRect2di(int x, int y, int w, int h, NUCOLOUR32 *col, NUMTL *mtl);
 void NuRndrLineStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl);
 void NuRndrTriStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl);
+int NuRndrLine3d(NUVTX_TC1 *vtx, NUMTL *mtl, NUMTX *wm);
+void NuRndr3dLine(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
 
 /* nuqfnt.c (name ours). */
 void NuRndrAddVtx3d(float x, float y, float z);
