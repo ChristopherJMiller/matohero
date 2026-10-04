@@ -1,0 +1,195 @@
+#include "nurndr.h"
+
+/* PC 2D drawing (PS2: nu3d/ps2/nurndr2d.c). The PS2 builds GS packets; the PC queues
+ * primitives in the immediate-mode renderer (pc/nurndrq.c): a primitive is begun, each
+ * vertex gets its colour and UVs (NuRndrVtxCol2d/NuRndrVtxUV2d) and is then added at
+ * its position, and the primitive is ended. Integer coordinates are PS2 screen units
+ * (12.4 fixed point), so they are scaled by 1/16 and then by the coordinate mode. */
+
+/* Adds the screen-space vertex at the stream's write position at (x, y), at depth 0.01;
+ * for a rectangle's second corner it also reserves the four vertices NuRndrEnd2d adds.
+ * A full stream drops the primitive (name ours). */
+// FUNCTION: BIONICLE 0x542780
+void NuRndrAddVtx2d(float x, float y) {
+    NUVTX_TLTC1 *v;
+    NURNDRQCMDPRIM *cmd;
+
+    v = (NUVTX_TLTC1 *)nurndrq_vb[0].ptr;
+    if (nurndrq_full2d || nurndrq_skip2d) {
+        return;
+    }
+    if ((unsigned char *)(v + nurndrq_vb[0].start) >= nurndrq_vb[0].end) {
+        nurndrq_skip2d = 1;
+        return;
+    }
+    v->pnt.x = nurndr_coord_scale_x * x + nurndr_coord_offset_x;
+    v->pnt.y = nurndr_coord_scale_y * y + nurndr_coord_offset_y;
+    v->pnt.z = 0.01f;
+    v->rhw = 1.0f;
+    v++;
+    cmd = (NURNDRQCMDPRIM *)nurndrq_tail2d;
+    if (cmd->primtype == 4 && (cmd->nverts & 1)) {
+        if ((unsigned char *)(v + (nurndrq_vb[0].start + 4)) >= nurndrq_vb[0].end) {
+            nurndrq_skip2d = 1;
+            return;
+        }
+        v += 4;
+    }
+    nurndrq_vb[0].ptr = (unsigned char *)v;
+    cmd->nverts++;
+}
+
+/* NuRndrAddVtx2d at depth z (name ours). */
+// FUNCTION: BIONICLE 0x542840
+void NuRndrAddVtx2dZ(float x, float y, float z) {
+    NUVTX_TLTC1 *v;
+    NURNDRQCMDPRIM *cmd;
+
+    v = (NUVTX_TLTC1 *)nurndrq_vb[0].ptr;
+    if (nurndrq_full2d || nurndrq_skip2d) {
+        return;
+    }
+    if ((unsigned char *)(v + nurndrq_vb[0].start) >= nurndrq_vb[0].end) {
+        nurndrq_skip2d = 1;
+        return;
+    }
+    v->pnt.x = nurndr_coord_scale_x * x + nurndr_coord_offset_x;
+    v->pnt.y = nurndr_coord_scale_y * y + nurndr_coord_offset_y;
+    v->pnt.z = z;
+    v->rhw = 1.0f;
+    v++;
+    cmd = (NURNDRQCMDPRIM *)nurndrq_tail2d;
+    if (cmd->primtype == 4 && (cmd->nverts & 1)) {
+        if ((unsigned char *)(v + (nurndrq_vb[0].start + 4)) >= nurndrq_vb[0].end) {
+            nurndrq_skip2d = 1;
+            return;
+        }
+        v += 4;
+    }
+    nurndrq_vb[0].ptr = (unsigned char *)v;
+    cmd->nverts++;
+}
+
+/* Draws the outline of a 3D triangle (name ours; DynoSDK debug drawing). */
+// FUNCTION: BIONICLE 0x542900
+void NuRndrTriLines3d(NUVEC *a, NUVEC *b, NUVEC *c, NUCOLOUR32 col) {
+    NuRndrBegin3d(3, 5, NULL, NULL);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(a->x, a->y, a->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(b->x, b->y, b->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(c->x, c->y, c->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(a->x, a->y, a->z);
+    NuRndrEnd3d();
+}
+
+// FUNCTION: BIONICLE 0x542a70
+void NuRndrLine2di(int x1, int y1, int x2, int y2, NUCOLOUR32 col, NUMTL *mtl) {
+    float fx1;
+    float fy1;
+    float fx2;
+    float fy2;
+
+    fx1 = x1 * 0.0625f;
+    fy1 = y1 * 0.0625f;
+    fx2 = x2 * 0.0625f;
+    fy2 = y2 * 0.0625f;
+    NuRndrBegin2d(2, 7, mtl);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(0.0f, 0.0f);
+    NuRndrAddVtx2d(fx1, fy1);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(1.0f, 1.0f);
+    NuRndrAddVtx2d(fx2, fy2);
+    NuRndrEnd2d();
+}
+
+// FUNCTION: BIONICLE 0x542b90
+void NuRndrRect2di(int x, int y, int w, int h, NUCOLOUR32 col, NUMTL *mtl) {
+    float fx;
+    float fy;
+    float fw;
+    float fh;
+
+    fx = x * 0.0625f;
+    fy = y * 0.0625f;
+    fw = w * 0.0625f;
+    fh = h * 0.0625f;
+    NuRndrBegin2d(4, 7, mtl);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(0.0f, 0.0f);
+    NuRndrAddVtx2d(fx, fy);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(1.0f, 1.0f);
+    NuRndrAddVtx2d(fx + fw, fy + fh);
+    NuRndrEnd2d();
+}
+
+// FUNCTION: BIONICLE 0x542cc0
+void NuRndrRectUV2di(int x, int y, int w, int h, float u0, float v0, float u1, float v1, NUCOLOUR32 col, NUMTL *mtl) {
+    float fx;
+    float fy;
+    float fw;
+    float fh;
+
+    fx = x * 0.0625f;
+    fy = y * 0.0625f;
+    fw = w * 0.0625f;
+    fh = h * 0.0625f;
+    NuRndrBegin2d(4, 7, mtl);
+    NuRndrVtxUV2d(u0, v0);
+    NuRndrVtxCol2d(col);
+    NuRndrAddVtx2d(fx, fy);
+    NuRndrVtxUV2d(u1, v1);
+    NuRndrVtxCol2d(col);
+    NuRndrAddVtx2d(fx + fw, fy + fh);
+    NuRndrEnd2d();
+}
+
+/* Draws cnt vertices as a line list, in white (the PC ignores their colours and UVs). */
+// FUNCTION: BIONICLE 0x542e00
+int NuRndrLineStrip2d(NUVTX_TLTC1 *vtx, NUMTL *mtl, int cnt) {
+    int i;
+
+    NuRndrBegin2d(2, 7, mtl);
+    for (i = 0; i < cnt; i++) {
+        NuRndrVtxCol2d(0xffffffff);
+        NuRndrVtxUV2d(0.0f, 0.0f);
+        NuRndrAddVtx2d(vtx->pnt.x * 0.0625f, vtx->pnt.y * 0.0625f);
+        vtx++;
+    }
+    NuRndrEnd2d();
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x542e90
+void NuRndrLineRect2di(int x, int y, int w, int h, NUCOLOUR32 col, NUMTL *mtl) {
+    float fx;
+    float fy;
+    float fw;
+    float fh;
+
+    fx = x * 0.0625f;
+    fy = y * 0.0625f;
+    fw = w * 0.0625f;
+    fh = h * 0.0625f;
+    NuRndrBegin2d(3, 7, mtl);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(0.0f, 0.0f);
+    NuRndrAddVtx2d(fx, fy);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(1.0f, 0.0f);
+    NuRndrAddVtx2d(fx + fw, fy);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(1.0f, 1.0f);
+    NuRndrAddVtx2d(fx + fw, fy + fh);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(0.0f, 1.0f);
+    NuRndrAddVtx2d(fx, fy + fh);
+    NuRndrVtxCol2d(col);
+    NuRndrVtxUV2d(0.0f, 0.0f);
+    NuRndrAddVtx2d(fx, fy);
+    NuRndrEnd2d();
+}

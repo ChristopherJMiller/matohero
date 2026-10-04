@@ -836,10 +836,29 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         (`0x34d7610`).
       - Hook test: 520 functions redirected; the title, its text and the menus all draw
         through it.
-- [ ] `nurndr2d.c` on PC: the screen-space vertex adders `0x542780`/`0x542840` (they
-      scale by `nurndr_coord_*` and write `nurndrq_vb[0]`), `NuRndrLine2di` (`0x542a70`)
-      and the rest of `0x542a70`–`0x5436f0`. Then `NuQFntPrintCharW` (`0x537bf0`, 1543
-      bytes, stubbed), which writes straight into the screen-space stream.
+- [x] `nurndr2d.c` on PC part 1 (new `pc/nurndr2d.c`): 7/8 exact.
+      - The vertex adders `NuRndrAddVtx2d`/`NuRndrAddVtx2dZ` (`0x542780`/`0x542840`):
+        coordinate mode applied, room for a rectangle's expansion.
+      - `NuRndrTriLines3d` (`0x542900`, name ours; DynoSDK debug drawing).
+      - `NuRndrLine2di`, `NuRndrRect2di`, `NuRndrRectUV2di`, `NuRndrLineStrip2d` (was
+        stubbed; the PC draws a white line list), all exact.
+      - `NuRndrLineRect2di` (`0x542e90`) 97.8%: two float temporaries spill through
+        another dead parameter slot than the original's (declaration orders don't move
+        them).
+      - The queue types move to `nurndr.h`, with the inline vertex helpers
+        `NuRndrVtxCol2d`/`NuRndrVtxUV2d`/`NuRndrVtxCol3d`/`NuRndrEnd3d` (each tests the
+        skip flag; the original inlines them everywhere).
+      - `NURNDR_D3DCOLOUR` swaps the PS2's ABGR to ARGB as the sum `(r << 16) + b + g +
+        a`, in that order.
+      - `NUCOLOUR32` is `int` (PS2). New stub `NuRndrAddVtx3d` (`0x536d10`).
+      - Hook test: 527 functions redirected; reaches the save confirmation.
+- [ ] `nurndr2d.c` part 2: the rest of `0x5430e0`–`0x543a50`.
+      - 2D, through `NuRndrBegin2d`: `0x5430e0`, `0x543530`, `0x543610`.
+      - 3D, through `NuRndrBegin3d`: `0x5432f0`, `0x543420`, `0x5436f0`, `0x543a50`;
+        these may be `nurndr_gen.c`'s debug shapes.
+      - The 3D vertex adder `0x536d10`, in `nuqfnt.c`'s range.
+      - Then `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed), which uses the inline
+        helpers and the vertex adders.
 
 Notes for later units:
 

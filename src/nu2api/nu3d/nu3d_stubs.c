@@ -144,9 +144,9 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     return 0;
 }
 
-// STUB: BIONICLE 0x542e00
-int NuRndrLineStrip2d(NUVTX_TLTC1 *vtx, NUMTL *mtl, int cnt) {
-    return 0;
+/* Adds a 3D vertex after its colour was set (name ours). */
+// STUB: BIONICLE 0x536d10
+void NuRndrAddVtx3d(float x, float y, float z) {
 }
 
 // STUB: BIONICLE 0x54f7a0

@@ -38,7 +38,52 @@ void d3dSetRenderState(int state, int value);
 void d3dGetRenderState(int state, int *value);
 void d3dSetSamplerState(int stage, int type, int value);
 
+typedef struct nuvtx_tltc1_s {
+    NUVEC pnt;
+    float rhw;
+    unsigned int diffuse;
+    float tc[2];
+} NUVTX_TLTC1;
+
+typedef struct nuvtx_tlctc1_s {
+    NUVEC pnt;
+    unsigned int diffuse;
+    float tc[2];
+} NUVTX_TLCTC1;
+
+typedef int NUCOLOUR32; /* PS2 order: ABGR */
+
 /* pc/nurndrq.c: the PC immediate-mode renderer (names ours). */
+/* One of the two vertex streams: the vertices are built in memory and copied into a
+ * dynamic Direct3D vertex buffer when drawn. */
+typedef struct nurndrqvb_s {
+    int count;
+    int format; /* passed to the PC layer's vertex format setter */
+    int stride;
+    int start; /* where this frame's vertices begin in the Direct3D buffer */
+    void *vb[2]; /* IDirect3DVertexBuffer9, one per frame */
+    unsigned char *ptr;
+    unsigned char *base;
+    unsigned char *end;
+} NURNDRQVB;
+
+/* A queued command; the queues are linked lists from a head node. */
+typedef struct nurndrqcmd_s {
+    int type; /* 2: world matrix, 3: identity world matrix, 4: primitive */
+    struct nurndrqcmd_s *next;
+} NURNDRQCMD;
+
+typedef struct nurndrqcmdprim_s {
+    NURNDRQCMD hdr;
+    int primtype; /* 0 triangles, 1 strip, 2 lines, 3 line strip, 4 rectangles (two corners each) */
+    int nverts;
+    int first;
+    NUMTL *mtl;
+} NURNDRQCMDPRIM;
+
+extern NURNDRQVB nurndrq_vb[2];
+extern NURNDRQCMD *nurndrq_tail2d;
+extern NURNDRQCMD *nurndrq_tail3d;
 extern unsigned char nurndrq_full2d;
 extern unsigned char nurndrq_skip2d;
 extern unsigned char nurndrq_full3d;
@@ -58,6 +103,52 @@ void NuRndrQueueReleaseBuffers(void);
 void NuRndrSetCoordMode(int mode);
 void NuRndrQueueReset(void);
 void NuRndrQueueInit(VARIPTR *buff);
+void NuRndrEnd2d(void);
+
+/* A PS2 colour (ABGR) as Direct3D's ARGB. */
+#define NURNDR_D3DCOLOUR(c) ((((c) & 0xff) << 16) + (((c) >> 16) & 0xff) + ((c) & 0xff00) + ((c) & 0xff000000))
+
+/* The next vertex's colour and UVs, set before NuRndrAddVtx2d/3d adds it (names ours). */
+static __inline void NuRndrVtxCol2d(NUCOLOUR32 col) {
+    if (!nurndrq_skip2d) {
+        ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->diffuse = NURNDR_D3DCOLOUR(col);
+    }
+}
+
+static __inline void NuRndrVtxUV2d(float u, float v) {
+    NUVTX_TLTC1 *vtx;
+
+    if (!nurndrq_skip2d) {
+        vtx = (NUVTX_TLTC1 *)nurndrq_vb[0].ptr;
+        vtx->tc[0] = u;
+        vtx->tc[1] = v;
+    }
+}
+
+static __inline void NuRndrVtxCol3d(NUCOLOUR32 col) {
+    if (!nurndrq_skip3d) {
+        ((NUVTX_TLCTC1 *)nurndrq_vb[1].ptr)->diffuse = NURNDR_D3DCOLOUR(col);
+    }
+}
+
+/* Ends a 3D primitive: a dropped one gets no vertices. */
+static __inline void NuRndrEnd3d(void) {
+    if (!nurndrq_full3d && nurndrq_skip3d) {
+        ((NURNDRQCMDPRIM *)nurndrq_tail3d)->nverts = 0;
+    }
+}
+
+/* pc/nurndr2d.c (names ours unless PS2). */
+void NuRndrAddVtx2d(float x, float y);
+void NuRndrAddVtx2dZ(float x, float y, float z);
+void NuRndrTriLines3d(NUVEC *a, NUVEC *b, NUVEC *c, NUCOLOUR32 col);
+void NuRndrLine2di(int x1, int y1, int x2, int y2, NUCOLOUR32 col, NUMTL *mtl);
+void NuRndrRect2di(int x, int y, int w, int h, NUCOLOUR32 col, NUMTL *mtl);
+void NuRndrRectUV2di(int x, int y, int w, int h, float u0, float v0, float u1, float v1, NUCOLOUR32 col, NUMTL *mtl);
+void NuRndrLineRect2di(int x, int y, int w, int h, NUCOLOUR32 col, NUMTL *mtl);
+
+/* Not decompiled yet (nu3d_stubs.c; name ours). */
+void NuRndrAddVtx3d(float x, float y, float z);
 
 /* PC renderer pieces, not decompiled yet (nu3d_stubs.c; names ours). */
 int NuRndrFogEnable(int enable);
@@ -90,18 +181,6 @@ typedef struct nucolour4_s {
 } NUCOLOUR4;
 
 /* Transformed, lit vertex with one texture coordinate (screen space). */
-typedef struct nuvtx_tltc1_s {
-    NUVEC pnt;
-    float rhw;
-    unsigned int diffuse;
-    float tc[2];
-} NUVTX_TLTC1;
-
-typedef struct nuvtx_tlctc1_s {
-    NUVEC pnt;
-    unsigned int diffuse;
-    float tc[2];
-} NUVTX_TLCTC1;
 
 /* PS2: nu3d/ps2/nurndr.c, not decompiled yet. */
 int NuRndrLineStrip2d(NUVTX_TLTC1 *vtx, NUMTL *mtl, int cnt);

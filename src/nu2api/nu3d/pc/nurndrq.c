@@ -11,37 +11,10 @@
  * are drawn after the frame's materials (NuMtlRender), from a command arena that is reset
  * every frame. The Direct3D vertex buffers are double-buffered by frame. */
 
-/* One of the two vertex streams: the vertices are built in memory and copied into a
- * dynamic Direct3D vertex buffer when drawn. */
-typedef struct nurndrqvb_s {
-    int count;
-    int format; /* passed to the PC layer's vertex format setter */
-    int stride;
-    int start; /* where this frame's vertices begin in the Direct3D buffer */
-    void *vb[2]; /* IDirect3DVertexBuffer9, one per frame */
-    unsigned char *ptr;
-    unsigned char *base;
-    unsigned char *end;
-} NURNDRQVB;
-
-/* A queued command; the queues are linked lists from a head node. */
-typedef struct nurndrqcmd_s {
-    int type; /* 2: world matrix, 3: identity world matrix, 4: primitive */
-    struct nurndrqcmd_s *next;
-} NURNDRQCMD;
-
 typedef struct nurndrqcmdmtx_s {
     NURNDRQCMD hdr;
     NUMTX mtx;
 } NURNDRQCMDMTX;
-
-typedef struct nurndrqcmdprim_s {
-    NURNDRQCMD hdr;
-    int primtype; /* 0 triangles, 1 strip, 2 lines, 3 line strip, 4 rectangles (two corners each) */
-    int nverts;
-    int first;
-    NUMTL *mtl;
-} NURNDRQCMDPRIM;
 
 /* The vertex buffer IDirect3DVertexBuffer9 methods used here. */
 typedef struct nurndrqvbvtbl_s {
