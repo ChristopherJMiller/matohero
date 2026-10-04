@@ -52,9 +52,6 @@ int PS2_SREZ_H = 4096;
 void NuWaterReset(void) {
 }
 
-// STUB: BIONICLE 0x5410b0
-void NuMtlAnimate(float timestep) {
-}
 
 // STUB: BIONICLE 0x54f420
 void NuTexAnimProcess(float frametime) {
@@ -265,6 +262,12 @@ int NuRndrFxItemsDisabled(void) {
 // STUB: BIONICLE 0x59f230
 float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
+}
+
+/* Whether animation is paused: a float flag at 0x348c984, truncated (name ours). */
+// STUB: BIONICLE 0x548230
+int NuAnimPaused(void) {
+    return 0;
 }
 
 /* Fog colour black (for additive blending), and back (names ours). */

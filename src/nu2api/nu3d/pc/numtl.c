@@ -2,8 +2,10 @@
 
 #include "folded.h"
 #include "listman.h"
+#include "nufloat.h"
 #include "nurndr.h"
 #include "nutex.h"
+#include "nutrig.h"
 
 #include <string.h>
 
@@ -11,8 +13,7 @@
  * plane sorted by sort priority and texture, the PC's variants of a material (copies made
  * for each set of shader flags it is drawn with, for a forced material over scene
  * geometry of another vertex format), destruction, which takes the variants along, and
- * the frame's render passes. Mostly in PC order; the animation, the render list pool and
- * the per-material render states aren't decompiled yet. */
+ * the frame's render passes and UV animation. Mostly in PC order. */
 
 /* The PC layer (nucore/pc/pcapi_stubs.c, names ours). */
 extern int pc_app_active;
@@ -97,6 +98,18 @@ static int mtl_animation_mask = 0xffffff;
 
 // GLOBAL: BIONICLE 0x616c14
 static float mtl_animation_speed_scale = 1.0f;
+
+/* The time UV animations run on, and whether the next NuMtlAnimate clears the shader
+ * layers' offsets instead (PC; names ours). */
+// GLOBAL: BIONICLE 0x348c970
+static float mtl_animation_time;
+
+// GLOBAL: BIONICLE 0x616c38
+static int mtl_animation_reset = 1;
+
+/* Sine and cosine of a time in turns through NuTrigTable (65536 units a turn). */
+#define ANIM_SIN(x) NuTrigTable[((int)((x) * 65536.0f) >> 1) & 0x7fff]
+#define ANIM_COS(x) NuTrigTable[((0x4000 - (int)((x) * -65536.0f)) >> 1) & 0x7fff]
 
 /* The render lists: first and last entry for each render plane and sort priority (the
  * sort priority clamped to -1..255, offset by one). */
@@ -362,6 +375,122 @@ static void NuMtlRenderDebugText(int renderplane) {
         }
         debug_ntext = 0;
     }
+}
+
+/* Animates the UV offsets of every material in the render plane lists: a shader
+ * description's four layers, or the PS2-style fields of a material without one.
+ * Effective: the loop's end, &smlist[24], names whichever global follows smlist. */
+// FUNCTION: BIONICLE 0x5410b0
+void NuMtlAnimate(float timestep) {
+    NUSHADERLAYERANIM *anim;
+    NUMTL *mtl;
+    float t;
+    float ou;
+    float ov;
+    int rp;
+    int i;
+
+    if (NuAnimPaused()) {
+        timestep = 0.0f;
+    }
+    mtl_animation_time += timestep;
+    for (rp = 0; rp < NUMTL_RENDERPLANES; rp++) {
+        for (mtl = smlist[rp]; mtl != NULL; mtl = mtl->snext) {
+            if (mtl->unknown_b4) {
+                if (mtl_animation_reset) {
+                    for (i = 0; i < 4; i++) {
+                        MTLDESC(mtl)->layer_uv[i][0] = 0.0f;
+                        MTLDESC(mtl)->layer_uv[i][1] = 0.0f;
+                    }
+                } else {
+                    for (i = 0; i < 4; i++) {
+                        if (MTLDESC(mtl)->layer_tid[i] == -1) {
+                            continue;
+                        }
+                        anim = &MTLDESC(mtl)->anim.layer[i];
+                        switch (anim->uanmmode) {
+                        case 2:
+                            t = MTLDESC(mtl)->layer_uv[i][0] + timestep * anim->su;
+                            MTLDESC(mtl)->layer_uv[i][0] = t;
+                            MTLDESC(mtl)->layer_uv[i][0] = t - NuFloor(t);
+                            break;
+                        case 3:
+                            MTLDESC(mtl)->layer_uv[i][0] = -(ANIM_SIN(mtl_animation_time * anim->su) * anim->du);
+                            break;
+                        case 4:
+                            MTLDESC(mtl)->layer_uv[i][0] = -(ANIM_COS(mtl_animation_time * anim->su) * anim->du);
+                            break;
+                        case 1:
+                            MTLDESC(mtl)->layer_uv[i][0] = anim->du;
+                            break;
+                        default:
+                            MTLDESC(mtl)->layer_uv[i][0] = 0.0f;
+                            break;
+                        }
+                        switch (anim->vanmmode) {
+                        case 2:
+                            t = MTLDESC(mtl)->layer_uv[i][1] + timestep * anim->sv;
+                            MTLDESC(mtl)->layer_uv[i][1] = t;
+                            MTLDESC(mtl)->layer_uv[i][1] = t - NuFloor(t);
+                            break;
+                        case 3:
+                            MTLDESC(mtl)->layer_uv[i][1] = ANIM_SIN(mtl_animation_time * anim->sv) * anim->dv;
+                            break;
+                        case 4:
+                            MTLDESC(mtl)->layer_uv[i][1] = ANIM_COS(mtl_animation_time * anim->sv) * anim->dv;
+                            break;
+                        case 1:
+                            MTLDESC(mtl)->layer_uv[i][1] = anim->dv;
+                            break;
+                        default:
+                            MTLDESC(mtl)->layer_uv[i][1] = 0.0f;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                switch (mtl->uanmmode) {
+                case 1:
+                    mtl->uoffset = mtl->du;
+                    break;
+                case 2:
+                    ou = mtl->du + timestep * mtl->su;
+                    mtl->du = ou;
+                    mtl->uoffset = mtl->du = ou - NuFloor(ou);
+                    break;
+                case 3:
+                    mtl->uoffset = ANIM_SIN(mtl_animation_time * mtl->su) * mtl->du;
+                    break;
+                case 4:
+                    mtl->uoffset = ANIM_COS(mtl_animation_time * mtl->su) * mtl->du;
+                    break;
+                default:
+                    mtl->uoffset = mtl->du = 0.0f;
+                    break;
+                }
+                switch (mtl->vanmmode) {
+                case 1:
+                    mtl->voffset = mtl->dv;
+                    break;
+                case 2:
+                    ov = mtl->dv + timestep * mtl->sv;
+                    mtl->dv = ov;
+                    mtl->voffset = mtl->dv = ov - NuFloor(ov);
+                    break;
+                case 3:
+                    mtl->voffset = ANIM_SIN(mtl_animation_time * mtl->sv) * mtl->dv;
+                    break;
+                case 4:
+                    mtl->voffset = ANIM_COS(mtl_animation_time * mtl->sv) * mtl->dv;
+                    break;
+                default:
+                    mtl->voffset = mtl->dv = 0.0f;
+                    break;
+                }
+            }
+        }
+    }
+    mtl_animation_reset = 0;
 }
 
 // FUNCTION: BIONICLE 0x5414d0
@@ -737,10 +866,10 @@ NUMTL *NuMtlCreateBuff(int cnt, VARIPTR *buff, VARIPTR buffend) {
     mtl->alpha = 1.0f;
     mtl->K = -90;
     mtl->L = 0;
-    mtl->unknown_84[0] = 0.0f;
-    mtl->unknown_84[1] = 0.0f;
-    mtl->unknown_84[2] = 0.0f;
-    mtl->unknown_84[3] = 0.0f;
+    mtl->du = 0.0f;
+    mtl->dv = 0.0f;
+    mtl->su = 0.0f;
+    mtl->sv = 0.0f;
     mtl->sort_pri = 0x7fff;
     mtl->fb_mask = 0xff000000;
     mtl->fxid = 0;

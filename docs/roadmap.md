@@ -785,7 +785,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - New stubs: `NuRndrFogBlack`/`NuRndrFogRestore` (`0x53ae60`/`0x53ae80`).
       - Hook test: the title screen's additive glows draw correctly through it; reaches
         the save confirmation (504 functions redirected).
-- [ ] `pc/numtl.c` part 10: `NuMtlAnimate` (`0x5410b0`, 990 bytes), the last of the file.
+- [x] `pc/numtl.c` part 10: `NuMtlAnimate` (`0x5410b0`, 990 bytes) effective. The file is
+      complete apart from the near misses `NuMtlRenderSorted` (95.5%), `NuMtlCreateEx`
+      (97%), `NuMtlGetForcedVariant` (83%) and `NuMtlInit` (59%).
+      - It scrolls or swings each material's UV offset: a shader description's four
+        layers, now `layer_tid`/`layer_uv`/`anim.layer[]` in `NUSHADERMTLDESC`, or the
+        PS2's `uanmmode`/`vanmmode`/`du`/`dv`/`su`/`sv` in `NUMTL` (bytes and floats at
+        `0x7f`–`0x90`, results in `uoffset`/`voffset`).
+      - Its sine and cosine are the `WindDirection` idiom at 65536 units a turn.
+      - The only difference left is `&smlist[24]` naming the next global.
+      - New stub `NuAnimPaused` (`0x548230`).
+      - Hook test: 505 functions redirected; reaches the save confirmation.
 - [ ] `nudlist.c` leftovers: the near misses `NuDisplayListUpdateSpecial` (79%),
       `NuDisplayListRndrSpecial` (79%), `DisplayListPrintItems` (63%),
       `NuDisplayListDrawRenderScene` (69%), `DisplayListCreateSkinTransformPS` (43%).

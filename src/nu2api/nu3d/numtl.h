@@ -107,16 +107,22 @@ struct numtl_s {
     short sort_pri;
     short K; /* PS2 names */
     unsigned char L;
-    unsigned char unknown_7f;
-    int unknown_80;
-    float unknown_84[4]; /* zeroed by NuMtlCreateBuff */
+    unsigned char uanmmode; /* PS2 names; 4-bit fields there */
+    unsigned char vanmmode;
+    unsigned char unknown_81[3];
+    float du;
+    float dv;
+    float su;
+    float sv;
     int unknown_94[(0x9c - 0x94) / 4];
     unsigned char context;
     unsigned char fxid; /* the shader effect: 0x81 and 0x85 are specular */
     unsigned char special_id; /* index into nurndr_forced_mtl_table */
     unsigned char unknown_9f;
     unsigned int fb_mask; /* PS2 name: 0xff000000, or 0 for attrib.fill */
-    int unknown_a4[(0xb4 - 0xa4) / 4];
+    int unknown_a4[(0xac - 0xa4) / 4];
+    float uoffset; /* the animated UV offset (names ours) */
+    float voffset;
     int unknown_b4; /* set when the material has a shader description */
     /* 0xb8: the material's NUSHADERMTLDESC, kept as ints here because the struct's double
      * would pad NUMTL past its 0x214 bytes */
@@ -131,6 +137,19 @@ struct numtl_s {
 
 /* The PC's shader description (0x158 bytes; differs from saga's). Only the fields the
  * font code sets are placed, by offset. */
+/* A shader layer's UV animation, as the PS2's per-material fields (PC; mode 1 holds the
+ * offset at du/dv, 2 scrolls it by su/sv per second, 3 and 4 swing it by sine and
+ * cosine). */
+typedef struct nushaderlayeranim_s {
+    unsigned char uanmmode;
+    unsigned char vanmmode;
+    short pad;
+    float du;
+    float dv;
+    float su;
+    float sv;
+} NUSHADERLAYERANIM;
+
 typedef struct nushadermtldesc_s {
     unsigned int flags;
     int unknown_004;
@@ -144,10 +163,15 @@ typedef struct nushadermtldesc_s {
     unsigned char unknown_0a8;
     unsigned char unknown_0a9;
     short unknown_0aa;
-    int unknown_0ac[(0x100 - 0xac) / 4];
+    int unknown_0ac[(0xd0 - 0xac) / 4];
+    int layer_tid[4]; /* -1 for an unused layer (names ours) */
+    float layer_uv[4][2]; /* each layer's UV offset, animated by NuMtlAnimate */
     unsigned int unknown_100; /* bits */
-    int unknown_104[(0x150 - 0x104) / 4];
-    double unknown_150; /* something 8-byte aligned: users align their frames */
+    int unknown_104;
+    union {
+        NUSHADERLAYERANIM layer[4];
+        double align; /* something 8-byte aligned: users align their frames */
+    } anim;
 } NUSHADERMTLDESC;
 
 extern int numtl_renderplane;
@@ -164,6 +188,7 @@ void NuMtlInsert(NUMTL *sm, int renderplane);
 void NuMtlRemove(NUMTL *mtl);
 void NuMtlCountRelease(void);
 void NuMtlAdd(NUMTL *mtl);
+void NuMtlAnimate(float timestep);
 void NuMtlAnimateSetMask(int mask);
 void NuMtlAnimateSetSpeedScale(float scale);
 void NuMtlDetachMtl(NUMTL *host);
@@ -191,6 +216,7 @@ extern int numtl_rndr_once_lo;
 void NuMtlSetRenderStates(NUMTL *mtl);
 
 /* Not decompiled yet (nu3d_stubs.c; names ours). */
+int NuAnimPaused(void);
 void NuRndrFogBlack(void);
 void NuRndrFogRestore(void);
 int NuRndrFxItemsDisabled(void);

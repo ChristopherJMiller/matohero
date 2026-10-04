@@ -429,6 +429,14 @@ exact; `tools/permute.py` automates some of them.
   `pass = (flag && (ctx & 0x80)) ? ctx & 3 : -1` written as an if/else, then `if (pass
   == 0) … if (pass == 1) …`. Jump threading sends the `-1` path straight to the default
   code (88% → 95.5%).
+- **Temporaries in exclusive branches: one variable per branch, as the PS2 named them.**
+  `NuMtlAnimate` scrolls a UV offset through a float spilled across a `NuFloor` call. The
+  original keeps the shader path's temporary in one stack slot and the PS2-style path's
+  in the slot the layer loop's counter uses. One `t` for both, or `t`/`t2`, packed both
+  into the first slot. `t` in the shader path and the PS2 locals `ou`/`ov` in the other
+  got the original packing (97.3% → identical apart from an address).
+  `tools/permute.py --try` scored every variant the same here (its in-process match
+  doesn't follow the switch jump tables); reccmp per variant told them apart.
 - **A test after the inner loop's guard is a load before the calls.**
   `NuMtlRenderItems` tests `mtl->rs`, calls two setup functions, then loops over the list
   without reloading it, and tests it again before the loop. `if (mtl->rs != NULL) {
