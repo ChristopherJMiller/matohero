@@ -16,6 +16,7 @@
 
 /* The PC layer (nucore/pc/pcapi_stubs.c, names ours). */
 extern int pc_app_active;
+extern int pc_unknown_3513db0;
 void PCFrameLock(void);
 void PCFrameUnlock(void);
 
@@ -106,7 +107,7 @@ static NUMTLRENDERITEM *rlist_tail[NUMTL_RENDERPLANES][NUMTL_SORTPRIS];
 
 /* Render list entries left in the pool, refilled each frame (names ours). */
 // GLOBAL: BIONICLE 0x616bc4
-static int rlist_nfree = 3000;
+int numtl_rlist_nfree = 3000;
 
 /* Set to 0x400 each frame and otherwise unused. */
 // GLOBAL: BIONICLE 0x616bc8
@@ -147,6 +148,40 @@ static NUMTLDEBUGTEXT debug_text[1]; /* size unknown */
 
 // GLOBAL: BIONICLE 0x348c910
 static int debug_ntext;
+
+/* The render list entry pool (PC). */
+// GLOBAL: BIONICLE 0x35e94c0
+static NUMTLRENDERITEM rlist_pool[3000];
+
+/* Items of materials with fxid 0x90, kept for a later pass (PC; names ours). */
+// GLOBAL: BIONICLE 0x3601120
+static NUMTLRENDERITEM fx_items[1000];
+
+// GLOBAL: BIONICLE 0x348c95c
+int numtl_fx_nitems;
+
+/* A record of the items added while capture_tag is set, linked in order: debug code,
+ * nothing sets the tag on PC (names and layout ours). */
+typedef struct numtlcapture_s {
+    struct numtlcapture_s *next;
+    NURNDRITEM *item;
+    NUMTL *mtl;
+    int tag;
+} NUMTLCAPTURE;
+
+// GLOBAL: BIONICLE 0x33803b8
+static NUMTLCAPTURE capture[1]; /* size unknown */
+
+// GLOBAL: BIONICLE 0x348c918
+static int capture_count;
+
+// GLOBAL: BIONICLE 0x348c940
+static int capture_tag;
+
+/* Whether materials cull only while the cull state flag (bit 3 of 0x34b6cdc) is set
+ * (PC; PlayLevel sets it; name ours). */
+// GLOBAL: BIONICLE 0x348c974
+static int mtl_cull_option;
 
 // FUNCTION: BIONICLE 0x540d70
 void NuMtlCountRelease(void) {
@@ -230,6 +265,16 @@ void NuMtlRemove(NUMTL *mtl) {
                 }
             }
         }
+    }
+}
+
+/* Keeps an item for the fx pass, unless that is off (name ours). */
+// FUNCTION: BIONICLE 0x540f20
+void NuMtlAddFxItem(NUMTL *mtl, NURNDRITEM *item) {
+    if (numtl_fx_nitems != 1000 && !NuRndrFxItemsDisabled()) {
+        fx_items[numtl_fx_nitems].item = item;
+        fx_items[numtl_fx_nitems].mtl = mtl;
+        numtl_fx_nitems++;
     }
 }
 
@@ -519,7 +564,7 @@ void NuMtlRender(void) {
     memset(unknown_348c8b0, 0, sizeof(unknown_348c8b0));
     memset(rlist_head, 0, sizeof(rlist_head));
     unknown_616bc8 = 0x400;
-    rlist_nfree = 3000;
+    numtl_rlist_nfree = 3000;
     numtl_rndr_once_hi = 0;
     numtl_rndr_once_lo = 0;
 }
@@ -606,6 +651,11 @@ void NuMtlShaderDescInit(NUMTL *mtl, int flags) {
     }
 }
 
+// FUNCTION: BIONICLE 0x541670
+void NuMtlSetCullOption(int enable) {
+    mtl_cull_option = enable;
+}
+
 /* Rebuilds a material's PC shader from its description (name ours). */
 // FUNCTION: BIONICLE 0x541740
 void NuMtlShaderUpdate(NUMTL *mtl) {
@@ -679,6 +729,57 @@ void NuMtlUpdate(NUMTL *mtl) {
     NuMtlRemove(mtl);
     NuMtlInsert(mtl, mtl->renderplane);
     NuMtlShaderUpdate(mtl);
+}
+
+/* Queues an item to draw with a material: in the render list for its render plane and
+ * sort priority, and in the fx list as well for fxid 0x90 (name ours). */
+// FUNCTION: BIONICLE 0x541900
+void NuMtlAddRndrItem(NUMTL *mtl, NURNDRITEM *item) {
+    NUMTLRENDERITEM *entry;
+    NUMTLCAPTURE *c;
+
+    if (item->unknown_20 != NULL && item->unknown_20->mtl != mtl && item->unknown_34 != NULL) {
+        item->unknown_34->mtl = mtl;
+    } else {
+        item->unknown_34->mtl = NULL;
+    }
+    if (pc_unknown_3513db0 && mtl->fxid == 0x90) {
+        NuMtlAddFxItem(mtl, item);
+    }
+    if (capture_tag) {
+        c = &capture[capture_count];
+        c->item = item;
+        c->mtl = mtl;
+        c->tag = capture_tag;
+        if (capture_count) {
+            capture[capture_count - 1].next = c;
+        }
+        capture_count++;
+    } else if (numtl_rlist_nfree) {
+        numtl_rlist_nfree--;
+        entry = &rlist_pool[numtl_rlist_nfree];
+        entry->item = item;
+        entry->mtl = mtl;
+        entry->dist = NuRndrItemDistance(item);
+        NuMtlRenderListAdd(entry);
+    }
+}
+
+/* NuMtlAddRndrItem for items that take the material's two bytes at 0x24 (name ours). */
+// FUNCTION: BIONICLE 0x5419c0
+void NuMtlAddRndrItemEx(NUMTL *mtl, NURNDRITEM *item) {
+    NUMTLRENDERITEM *entry;
+
+    if (numtl_rlist_nfree) {
+        item->unknown_18 = mtl->unknown_24;
+        item->unknown_1a = mtl->unknown_25;
+        numtl_rlist_nfree--;
+        entry = &rlist_pool[numtl_rlist_nfree];
+        entry->item = item;
+        entry->mtl = mtl;
+        entry->dist = NuRndrItemDistance(item);
+        NuMtlRenderListAdd(entry);
+    }
 }
 
 /* A variant (name and layout ours). */

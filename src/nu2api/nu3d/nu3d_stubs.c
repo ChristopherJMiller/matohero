@@ -254,6 +254,19 @@ void NuRndrFlushPrims(void) {
 void NuTexSetMtl(NUMTL *mtl) {
 }
 
+/* Whether the fx item pass is off: a check of PC device and option flags (name ours). */
+// STUB: BIONICLE 0x558180
+int NuRndrFxItemsDisabled(void) {
+    return 0;
+}
+
+/* A render item's distance for the render lists: always 0.0f, from a constant (name
+ * ours). */
+// STUB: BIONICLE 0x59f230
+float NuRndrItemDistance(NURNDRITEM *item) {
+    return 0.0f;
+}
+
 /* pc/numtl.c: sets the Direct3D render states for a material (name ours). */
 // STUB: BIONICLE 0x541a20
 void NuMtlSetRenderStates(NUMTL *mtl) {

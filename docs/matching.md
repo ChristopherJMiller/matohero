@@ -376,6 +376,8 @@ exact; `tools/permute.py` automates some of them.
   static matrix. With `specular_power` static, MSVC knew `*m` couldn't alias it and sank
   the store to the end of the function, whatever the source order. As a plain global,
   the store stays before the `rep movsd`, as in the original (effective → exact).
+  The same holds for loads: `NuMtlAddRndrItemEx` reads the pool count again after two
+  stores through the item pointer, so the count is a plain global (67% → exact).
 - **A single-caller helper called with `push` isn't static.** MSVC gives a `static`
   helper register arguments (`mov edx, esi; call`). `RndrStateBuildLightState`'s caller
   pushes its argument, and so do the PS2's non-static functions of the same name;

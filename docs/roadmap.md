@@ -760,14 +760,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         `NuRndrFogEnable` (`0x53aeb0`), `NuRndrItem` (`0x53c4b0`), `NuTexSetMtl`
         (`0x54bf70`), `NuMtlSetRenderStates` (`0x541a20`), plus six end-of-scene passes.
       - Hook test: reaches the save prompt (499 functions redirected).
-- [ ] `pc/numtl.c` part 8, the rest of the file:
-      - the callback adder `0x540f20` and its caller `0x541900`, and `0x5419c0` (render
-        list entries from the 3000-entry pool at `0x35e94c0`; `rlist_nfree`,
-        `0x616bc4`);
-      - `NuMtlAnimate` `0x5410b0` (990 bytes);
-      - `NuMtlSetRenderStates` `0x541a20` (727 bytes, stubbed);
-      - the setter `0x541670` of `0x348c974`, a flag `0x541a20` reads when it picks the
-        Direct3D cull mode.
+- [x] `pc/numtl.c` part 8: queuing render items, 4/4 exact (names ours).
+      - `NuMtlAddRndrItem` (`0x541900`, called by the PC renderer in `nurndr.c`): takes
+        an entry from the 3000-entry pool (`0x35e94c0`, count `numtl_rlist_nfree`
+        `0x616bc4`, a plain global: see `docs/matching.md`) into the render lists. It
+        also keeps fxid `0x90` items in a 1000-entry fx list (`0x3601120`) when the PC
+        flag `0x3513db0` is set, and has a debug capture list nothing turns on.
+      - `NuMtlAddRndrItemEx` (`0x5419c0`): the same, after copying the material's bytes
+        at `0x24`/`0x25` into the item.
+      - `NuMtlAddFxItem` (`0x540f20`), `NuMtlSetCullOption` (`0x541670`, from
+        `PlayLevel`).
+      - `NURNDRITEM` gains the fields these touch; new stubs: `NuRndrFxItemsDisabled`
+        (`0x558180`), `NuRndrItemDistance` (`0x59f230`, returns 0.0f).
+      - Hook test: 503 functions redirected; reaches the save confirmation.
+- [ ] `pc/numtl.c` part 9, the rest of the file:
+      - `NuMtlSetRenderStates` `0x541a20` (727 bytes, stubbed): blend, alpha, z and cull
+        states from `attrib`; the cull mode depends on `mtl_cull_option` and bit 3 of
+        `0x34b6cdc`;
+      - `NuMtlAnimate` `0x5410b0` (990 bytes).
 - [ ] `nudlist.c` leftovers: the near misses `NuDisplayListUpdateSpecial` (79%),
       `NuDisplayListRndrSpecial` (79%), `DisplayListPrintItems` (63%),
       `NuDisplayListDrawRenderScene` (69%), `DisplayListCreateSkinTransformPS` (43%).

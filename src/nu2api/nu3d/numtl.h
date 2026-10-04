@@ -45,12 +45,31 @@ typedef struct numtlgeomref_s {
     void *geom;
 } NUMTLGEOMREF;
 
+/* What a render item's fields at 0x20 and 0x34 point to, as far as numtl.c sees them
+ * (PC; names and layout ours). */
+typedef struct nurndritemmtlref_s {
+    int unknown_00;
+    struct numtl_s *mtl;
+} NURNDRITEMMTLREF;
+
+typedef struct nurndritemgeom_s {
+    unsigned char unknown_000[0x1ac];
+    struct numtl_s *mtl; /* the material it's drawn with, if not its own */
+} NURNDRITEMGEOM;
+
 /* Something to draw with a material (PC; drawn by pc/nurndr's item renderer, which
  * isn't decompiled yet; name and layout ours past next). */
 typedef struct nurndritem_s {
     struct nurndritem_s *next;
     int type;
     int flags;
+    int unknown_0c[3];
+    short unknown_18; /* set from the material's bytes at 0x24 and 0x25 */
+    short unknown_1a;
+    int unknown_1c;
+    NURNDRITEMMTLREF *unknown_20;
+    int unknown_24[4];
+    NURNDRITEMGEOM *unknown_34;
 } NURNDRITEM;
 
 /* PC layout, only the fields placed so far. The PS2 has a RNDRSTREAM rs at 0x124; on PC
@@ -69,7 +88,10 @@ struct numtl_s {
     NUMTLGEOMREF *unknown_08; /* PC geometry the material owns, released with it */
     NUMTLGEOMREF *unknown_0c;
     NUMTLGEOMREF *unknown_10; /* a list of them */
-    int unknown_14[(0x28 - 0x14) / 4];
+    int unknown_14[(0x24 - 0x14) / 4];
+    unsigned char unknown_24; /* copied to render items (NuMtlAddRndrItemEx) */
+    unsigned char unknown_25;
+    short unknown_26;
     struct numtl_s *snext; /* the list of materials (as on PS2) */
     struct numtl_s *slast;
     struct numtl_s *next; /* the next pass of a multi-pass material */
@@ -156,6 +178,10 @@ void NuMtlAddEx(NUMTL *mtl, int renderplane);
 void NuMtlDestroy(NUMTL *mtl);
 
 /* pc/numtl.c: drawing the frame's materials (names ours). */
+void NuMtlAddFxItem(NUMTL *mtl, NURNDRITEM *item);
+void NuMtlAddRndrItem(NUMTL *mtl, NURNDRITEM *item);
+void NuMtlAddRndrItemEx(NUMTL *mtl, NURNDRITEM *item);
+void NuMtlSetCullOption(int enable);
 void NuMtlRenderSorted(int first, int last);
 void NuMtlRenderItems(int renderplane);
 void NuMtlRender(void);
@@ -164,6 +190,8 @@ extern int numtl_rndr_once_lo;
 
 /* pc/numtl.c, not decompiled yet (nu3d_stubs.c; name ours). */
 void NuMtlSetRenderStates(NUMTL *mtl);
+int NuRndrFxItemsDisabled(void);
+float NuRndrItemDistance(NURNDRITEM *item);
 
 /* pc/numtl.c: PC variants of a material, one per vertex shader it's drawn with (names
  * ours). */

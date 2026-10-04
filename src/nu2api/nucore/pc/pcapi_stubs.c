@@ -4,6 +4,11 @@
 // GLOBAL: BIONICLE 0x6189d8
 int pc_app_active;
 
+/* A PC device flag; with it set, materials with fxid 0x90 also go to the fx item list
+ * (name ours). */
+// GLOBAL: BIONICLE 0x3513db0
+int pc_unknown_3513db0;
+
 // STUB: BIONICLE 0x57b940
 void PCFrameLock(void) {
 }
