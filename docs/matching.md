@@ -437,6 +437,14 @@ exact; `tools/permute.py` automates some of them.
   got the original packing (97.3% → identical apart from an address).
   `tools/permute.py --try` scored every variant the same here (its in-process match
   doesn't follow the switch jump tables); reccmp per variant told them apart.
+- **An index loop the original turned into a pointer: index the parameter itself.**
+  `DisplayListCreateSkinTransformPS` walks a byte list at `skingeom + 8` with a pointer
+  in `ebx` and recomputes the count each pass as `ebx + (-8 - skingeom)` (spilled), while
+  `mtx` stays in a register. A `src = skingeom + 8` local indexed `src[mtxix]` compiled
+  to `[ebx + eax + 8]` with a plain counter. Pointer loops gave a strength-reduced counter
+  and one shared byte load. Narrow index types and a `break` inside the loop didn't
+  help either. Writing `((unsigned char *)skingeom)[mtxix + 8]` in both places gave the
+  original's code (43% → exact).
 - **A test after the inner loop's guard is a load before the calls.**
   `NuMtlRenderItems` tests `mtl->rs`, calls two setup functions, then loops over the list
   without reloading it, and tests it again before the loop. `if (mtl->rs != NULL) {

@@ -798,7 +798,9 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - Hook test: 505 functions redirected; reaches the save confirmation.
 - [ ] `nudlist.c` leftovers: the near misses `NuDisplayListUpdateSpecial` (79%),
       `NuDisplayListRndrSpecial` (79%), `DisplayListPrintItems` (63%),
-      `NuDisplayListDrawRenderScene` (69%), `DisplayListCreateSkinTransformPS` (43%).
+      `NuDisplayListDrawRenderScene` (69%).
+      - Done: `DisplayListCreateSkinTransformPS` (`0x55b860`) 43% → exact by reading the
+        index bytes as `((unsigned char *)skingeom)[mtxix + 8]` (`docs/matching.md`).
 - [ ] The PC immediate-mode renderer, then `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes,
       stubbed). The glyph renderer writes straight into that renderer's vertex buffers
       (`0x616e9c`/`0x616e78`, overflow flags `0x348f869`–`0x348f86b`, a state stack at
