@@ -457,6 +457,11 @@ exact; `tools/permute.py` automates some of them.
   corners (`c0 = &v[0]`, `c1 = &v[1]`) gave those reloads; `v[1]` itself let MSVC keep
   the value. A `for (i = 0; i < n; i++)` counter got its separate down-counter
   (13.6% → exact).
+- **A function inlined in some callers and called in others is `__inline`.**
+  `NuRndrAddVtx3d` (0x536d10) is called by the straight-line 3D helpers but written out
+  in full inside `NuRndrWireSphere`'s loops. Defining it `__inline` in `nurndr.h`
+  reproduced both: MSVC inlined it in the loops and kept the calls elsewhere. reccmp
+  takes a `// FUNCTION:` marker on a header definition, and the COMDAT copy matched.
 - **A test after the inner loop's guard is a load before the calls.**
   `NuMtlRenderItems` tests `mtl->rs`, calls two setup functions, then loops over the list
   without reloading it, and tests it again before the loop. `if (mtl->rs != NULL) {

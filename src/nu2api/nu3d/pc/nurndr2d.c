@@ -1,6 +1,7 @@
 #include "nurndr.h"
 
 #include "numtx.h"
+#include "nutrig.h"
 
 /* PC 2D drawing (PS2: nu3d/ps2/nurndr2d.c). The PS2 builds GS packets; the PC queues
  * primitives in the immediate-mode renderer (pc/nurndrq.c): a primitive is begun, each
@@ -281,5 +282,97 @@ void NuRndr3dLine(float x0, float y0, float z0, float x1, float y1, float z1, un
     NuRndrVtxCol3d(colour);
     NuRndrVtxUV3d(1.0f, 1.0f);
     NuRndrAddVtx3d(x1, y1, z1);
+    NuRndrEnd3d();
+}
+
+/* Sine through NuTrigTable of an angle held as a float (65536 units a turn). */
+#define SPHERE_SIN(a) NuTrigTable[((int)(a) >> 1) & 0x7fff]
+
+/* A unit wireframe sphere at mtx with segs segments a turn: the meridians as one line
+ * strip, then each parallel as its own (name ours; DynoSDK debug drawing). */
+// FUNCTION: BIONICLE 0x5436f0
+void NuRndrWireSphere(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl) {
+    float step;
+    float a;
+    float b;
+    float sa;
+    float ca;
+    float sb;
+    float cb;
+    int i;
+    int j;
+
+    step = 65536.0f / segs;
+    a = 0.0f;
+    NuRndrBegin3d(3, 5, mtl, mtx);
+    for (i = 0; i < segs / 2; i++) {
+        sa = SPHERE_SIN(a);
+        ca = SPHERE_SIN(a + 16384.0f);
+        b = 0.0f;
+        for (j = 0; j <= segs; j++) {
+            sb = SPHERE_SIN(b);
+            NuRndrVtxCol3d(col);
+            cb = SPHERE_SIN(b + 16384.0f);
+            NuRndrAddVtx3d(sb * sa, cb, sb * ca);
+            b += step;
+        }
+        a += step;
+    }
+    NuRndrEnd3d();
+    a = step;
+    for (i = 1; i < segs / 2; i++) {
+        sb = SPHERE_SIN(a);
+        cb = SPHERE_SIN(a + 16384.0f);
+        b = 0.0f;
+        NuRndrBegin3d(3, 5, mtl, mtx);
+        for (j = 0; j <= segs; j++) {
+            NuRndrVtxCol3d(col);
+            NuRndrAddVtx3d(sb * SPHERE_SIN(b), cb, sb * SPHERE_SIN(b + 16384.0f));
+            b += step;
+        }
+        NuRndrEnd3d();
+        a += step;
+    }
+}
+
+/* A wireframe box from min to max at mtx: the two faces at min.z and max.z as a line
+ * strip, then the other edges as a line list (name ours; DynoSDK debug drawing). */
+// FUNCTION: BIONICLE 0x543a50
+void NuRndrWireBox(NUVEC *min, NUVEC *max, NUMTX *mtx, NUCOLOUR32 col) {
+    NuRndrBegin3d(3, 5, NULL, mtx);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(min->x, min->y, min->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(min->x, max->y, min->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(max->x, max->y, min->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(max->x, min->y, min->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(min->x, min->y, min->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(min->x, min->y, max->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(min->x, max->y, max->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(max->x, max->y, max->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(max->x, min->y, max->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(min->x, min->y, max->z);
+    NuRndrEnd3d();
+    NuRndrBegin3d(2, 5, NULL, mtx);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(min->x, max->y, min->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(min->x, max->y, max->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(max->x, max->y, min->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(max->x, max->y, max->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(max->x, min->y, min->z);
+    NuRndrVtxCol3d(col);
+    NuRndrAddVtx3d(max->x, min->y, max->z);
     NuRndrEnd3d();
 }

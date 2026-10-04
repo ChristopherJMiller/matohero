@@ -864,12 +864,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
 - [x] The 3D lines, 2/2 exact (PS2 names): `NuRndrLine3d` (`0x5432f0`: two `NUVTX_TC1`
       with material and world matrix) and `NuRndr3dLine` (`0x543420`: a debug line in
       world space). New inline `NuRndrVtxUV3d`; `NUVTX_TC1` (PS2 layout) added.
-- [ ] The two DynoSDK wireframe spheres `0x5436f0` (862 bytes) and `0x543a50` (1279
-      bytes). They run latitude/longitude loops over `NuTrigTable` at 65536 units a turn,
-      a step of `65536.0f / segments`. They have the 3D vertex add written out inline
-      (full/skip checks, room check, x/y/z, `nverts++`), while every other caller calls
-      `NuRndrAddVtx3d`. So there was probably a macro or an `__inline` copy of it, which
-      needs working out first.
+- [x] The DynoSDK debug shapes (names ours).
+      - `NuRndrWireBox` (`0x543a50`) exact: the min.z and max.z faces as a line strip,
+        then the remaining edges as a line list.
+      - `NuRndrWireSphere` (`0x5436f0`) 94%: meridians as one strip, then each
+        parallel as its own. The second loop reuses `sb`/`cb` for its latitude and
+        sets `b = 0` before `NuRndrBegin3d`, which put `b` in memory as in the
+        original. Three float slots (`i`'s counter, `sa`, `cb`) are still rotated;
+        declaration order and loop direction don't move them.
+      - `NuRndrAddVtx3d` is `__inline` in `nurndr.h` (annotated there). The sphere
+        loops have it inlined, the straight-line callers call the out-of-line copy,
+        as in the original.
 - [ ] `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed): the glyph renderer, on the
       inline vertex helpers and `NuRndrAddVtx2d`/`NuRndrAddVtx3d`.
 

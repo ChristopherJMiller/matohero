@@ -168,9 +168,31 @@ void NuRndrLineStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mt
 void NuRndrTriStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl);
 int NuRndrLine3d(NUVTX_TC1 *vtx, NUMTL *mtl, NUMTX *wm);
 void NuRndr3dLine(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
+void NuRndrWireSphere(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl);
+void NuRndrWireBox(NUVEC *min, NUVEC *max, NUMTX *mtx, NUCOLOUR32 col);
 
-/* nuqfnt.c (name ours). */
-void NuRndrAddVtx3d(float x, float y, float z);
+/* Adds the 3D vertex at the stream's write position, after its colour was set; a full
+ * stream drops the primitive (PC; name ours). __inline: the sphere loops have it inlined,
+ * other callers call the copy at 0x536d10 (placed with nuqfnt.c's code). */
+// FUNCTION: BIONICLE 0x536d10
+__inline void NuRndrAddVtx3d(float x, float y, float z) {
+    NUVTX_TLCTC1 *v;
+
+    v = (NUVTX_TLCTC1 *)nurndrq_vb[1].ptr;
+    if (nurndrq_full3d || nurndrq_skip3d) {
+        return;
+    }
+    if ((unsigned char *)(v + nurndrq_vb[1].start) >= nurndrq_vb[1].end) {
+        nurndrq_skip3d = 1;
+        return;
+    }
+    v->pnt.x = x;
+    v->pnt.y = y;
+    v->pnt.z = z;
+    v++;
+    nurndrq_vb[1].ptr = (unsigned char *)v;
+    ((NURNDRQCMDPRIM *)nurndrq_tail3d)->nverts++;
+}
 
 /* PC renderer pieces, not decompiled yet (nu3d_stubs.c; names ours). */
 int NuRndrFogEnable(int enable);
