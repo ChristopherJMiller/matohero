@@ -419,6 +419,19 @@ exact; `tools/permute.py` automates some of them.
   `NuDisplayListCreateMtlDlist(mtl->dlist_mtl->mtl_item, …)` loaded `mtl_item` just before
   the push. The original loads it ahead of the buffer-offset arithmetic, which came from
   `item = mtl->dlist_mtl->mtl_item;` on its own line before the call (effective).
+- **`and reg, c; test reg, reg` means the value came from two paths.** MSVC normally
+  branches on the flags of the `and`. `NuMtlRenderSorted` (`0x541d00`) has `xor eax,
+  eax; mov al, [ctx]; test al, al; jns default; and eax, 3; test eax, eax; jne` and then
+  `cmp eax, 1`. Nested ifs on `context & 3` gave byte ops (`and cl, 3`), and a `switch`
+  gave `sub eax, 0; je; dec eax`. What matched was a variable set on both branches:
+  `pass = (flag && (ctx & 0x80)) ? ctx & 3 : -1` written as an if/else, then `if (pass
+  == 0) … if (pass == 1) …`. Jump threading sends the `-1` path straight to the default
+  code (88% → 95.5%).
+- **A test after the inner loop's guard is a load before the calls.**
+  `NuMtlRenderItems` tests `mtl->rs`, calls two setup functions, then loops over the list
+  without reloading it, and tests it again before the loop. `if (mtl->rs != NULL) {
+  item = mtl->rs; calls; while (item) … }` kept that second test. Testing a local
+  (`item = mtl->rs; if (item)`) let MSVC drop it (81% → exact).
 
 ## reccmp limits
 
@@ -453,6 +466,12 @@ exact; `tools/permute.py` automates some of them.
   both builds), and progress/hooks count them as effective.
 
 ## Open questions
+
+- **Mask before shift.** `NuMtlRenderSorted` (95.5%) passes context bit 2 as `xor eax, eax;
+  mov al, [ctx]; and eax, edi; shr eax, 2`, with the 4 in `edi` that it also compares
+  item types against. Every form we tried compiled to `shr eax, 2; and eax, 1`: `>> 2`,
+  `/ 4`, `!= 0`, `? 1 : 0`, `== 4`, int, unsigned and char casts, and a temporary
+  (`tools/permute.py --try`, 18 forms).
 
 - **Which parameters a static gets in registers, with one caller.**
   `DisplayListPrintItems` (63%) takes `item` in `ecx` and `flags` in `eax` in the

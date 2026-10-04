@@ -35,6 +35,18 @@ void NuHGobjEval(NUHGOBJ *hgobj, int njanims, NUJOINTANIM *janim, NUMTX *mtx_arr
 /* The PC layer's Direct3D wrapper (named after its error-check string). */
 void d3dSetTransform(int state, NUMTX *m);
 void d3dSetRenderState(int state, int value);
+void d3dGetRenderState(int state, int *value);
+void d3dSetSamplerState(int stage, int type, int value);
+
+/* PC renderer pieces, not decompiled yet (nu3d_stubs.c; names ours). */
+int NuRndrFogEnable(int enable);
+void NuRndrItem(NURNDRITEM *item);
+void NuRndrFlushVerts(void);
+void NuRndrUpdateEnvRotation(void);
+void NuRndrQueueDraw(void);
+void NuRndrQueueDrawScreen(void);
+void NuRndrStencilShadows(void);
+void NuRndrFlushPrims(void);
 
 /* Render target size in pixels (nurndr_gen.c). */
 extern int nurndr_pixel_width;

@@ -201,3 +201,60 @@ int _NuTimeBarSlotEnd(int tbh, int slotix) {
 }
 
 
+
+/* The PC Direct3D wrapper (named after its error-check strings). */
+// STUB: BIONICLE 0x581030
+void d3dGetRenderState(int state, int *value) {
+}
+
+// STUB: BIONICLE 0x5812f0
+void d3dSetSamplerState(int stage, int type, int value) {
+}
+
+/* Turns Direct3D fog on or off; returns the old setting (name ours). */
+// STUB: BIONICLE 0x53aeb0
+int NuRndrFogEnable(int enable) {
+    return 0;
+}
+
+/* Draws a material's render item (name ours). */
+// STUB: BIONICLE 0x53c4b0
+void NuRndrItem(NURNDRITEM *item) {
+}
+
+/* PC end-of-scene passes NuMtlRender calls (names ours): flushing the buffered
+ * vertices, the environment rotation from the camera's heading, the queued draws
+ * (in world space, then on screen), the stencil shadows and the buffered primitives. */
+// STUB: BIONICLE 0x53b400
+void NuRndrFlushVerts(void) {
+}
+
+// STUB: BIONICLE 0x558e60
+void NuRndrUpdateEnvRotation(void) {
+}
+
+// STUB: BIONICLE 0x5511d0
+void NuRndrQueueDraw(void) {
+}
+
+// STUB: BIONICLE 0x5510c0
+void NuRndrQueueDrawScreen(void) {
+}
+
+// STUB: BIONICLE 0x558c30
+void NuRndrStencilShadows(void) {
+}
+
+// STUB: BIONICLE 0x5340b0
+void NuRndrFlushPrims(void) {
+}
+
+/* Sets a material's texture stages (name ours). */
+// STUB: BIONICLE 0x54bf70
+void NuTexSetMtl(NUMTL *mtl) {
+}
+
+/* pc/numtl.c: sets the Direct3D render states for a material (name ours). */
+// STUB: BIONICLE 0x541a20
+void NuMtlSetRenderStates(NUMTL *mtl) {
+}

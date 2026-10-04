@@ -742,14 +742,30 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - New stubs: `NuShaderMtlDescInit` (`0x544760`), `NuPCShaderRelease` (`0x58b980`),
         `NuPCShaderCreate` (`0x58ba70`).
       - Hook test: `NuMtlShaderDescInit` 299 calls.
-- [ ] `pc/numtl.c` part 7, the rest of the file:
+- [x] `pc/numtl.c` part 7: the frame's render passes, 3/4 exact (names ours).
+      - `NuMtlRender` (`0x542390`, from `NuRndrEndScene`; the PS2 builds a render list
+        there with `NuMtlBuildRenderList`): sampler states for 8 stages, render planes
+        0–15, then the PC's end-of-scene passes with fog off, and a reset of the lists
+        and the 3000-entry pool count.
+      - `NuMtlRenderItems` (`0x542320`): the items each material holds at offset 4 (the
+        field the font code passes as its `RNDRSTREAM`), now `NURNDRITEM *rs`.
+      - `NuMtlRenderSorted` (`0x541d00`) 95.5%: the sorted lists of a render plane, with
+        the PC context passes and the alpha-fail second pass. The pass switch matched only
+        as a merged value (`pass = ... : -1`, then `if (pass == 0)`/`== 1`).
+      - `NuMtlRenderDebugText` (`0x541040`, static, register argument): a debug text queue
+        for render plane 16 that nothing fills on PC; its print calls fold to
+        `NuEmptyFolded`.
+      - `NUMTL.context` is unsigned.
+      - New stubs: `d3dGetRenderState` (`0x581030`), `d3dSetSamplerState` (`0x5812f0`),
+        `NuRndrFogEnable` (`0x53aeb0`), `NuRndrItem` (`0x53c4b0`), `NuTexSetMtl`
+        (`0x54bf70`), `NuMtlSetRenderStates` (`0x541a20`), plus six end-of-scene passes.
+      - Hook test: reaches the save prompt (499 functions redirected).
+- [ ] `pc/numtl.c` part 8, the rest of the file:
       - the callback adder `0x540f20` and its caller `0x541900`, and `0x5419c0` (render
-        list entries from the 3000-entry pool at `0x35e94c0`);
-      - `0x541040` (static, register argument) and `0x541670`;
+        list entries from the 3000-entry pool at `0x35e94c0`; `rlist_nfree`,
+        `0x616bc4`);
       - `NuMtlAnimate` `0x5410b0` (990 bytes);
-      - `0x541a20` (727 bytes, material state setup);
-      - the render passes `0x541d00` and `0x542320`, and `0x542390` (from
-        `NuRndrEndScene`);
+      - `NuMtlSetRenderStates` `0x541a20` (727 bytes, stubbed);
       - the setter `0x541670` of `0x348c974`, a flag `0x541a20` reads when it picks the
         Direct3D cull mode.
 - [ ] `nudlist.c` leftovers: the near misses `NuDisplayListUpdateSpecial` (79%),

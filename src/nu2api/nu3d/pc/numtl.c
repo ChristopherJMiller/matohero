@@ -1,5 +1,6 @@
 #include "numtl.h"
 
+#include "folded.h"
 #include "listman.h"
 #include "nurndr.h"
 #include "nutex.h"
@@ -9,10 +10,12 @@
 /* PC materials (PS2: nu3d/ps2/numtl.c): a static store of materials, one list per render
  * plane sorted by sort priority and texture, the PC's variants of a material (copies made
  * for each set of shader flags it is drawn with, for a forced material over scene
- * geometry of another vertex format), and destruction, which takes the variants along.
- * In PC order; the animation and default-material code isn't decompiled yet. */
+ * geometry of another vertex format), destruction, which takes the variants along, and
+ * the frame's render passes. Mostly in PC order; the animation, the render list pool and
+ * the per-material render states aren't decompiled yet. */
 
 /* The PC layer (nucore/pc/pcapi_stubs.c, names ours). */
+extern int pc_app_active;
 void PCFrameLock(void);
 void PCFrameUnlock(void);
 
@@ -27,7 +30,7 @@ void PCFrameUnlock(void);
  * render plane and sort priority (PC; layout and name ours). */
 typedef struct numtlrenderitem_s {
     struct numtlrenderitem_s *next;
-    void *data;
+    NURNDRITEM *item;
     float dist;
     NUMTL *mtl;
 } NUMTLRENDERITEM;
@@ -100,6 +103,50 @@ static NUMTLRENDERITEM *rlist_head[NUMTL_RENDERPLANES][NUMTL_SORTPRIS];
 
 // GLOBAL: BIONICLE 0x35fb0a0
 static NUMTLRENDERITEM *rlist_tail[NUMTL_RENDERPLANES][NUMTL_SORTPRIS];
+
+/* Render list entries left in the pool, refilled each frame (names ours). */
+// GLOBAL: BIONICLE 0x616bc4
+static int rlist_nfree = 3000;
+
+/* Set to 0x400 each frame and otherwise unused. */
+// GLOBAL: BIONICLE 0x616bc8
+static int unknown_616bc8 = 0x400;
+
+/* Whether materials with the top bit of context set get their own passes (never
+ * cleared). */
+// GLOBAL: BIONICLE 0x616bc0
+static int mtl_context_passes = 1;
+
+/* Cleared each frame and otherwise unused. */
+// GLOBAL: BIONICLE 0x348c8b0
+static int unknown_348c8b0[NUMTL_RENDERPLANES];
+
+/* Set by the item renderer once it has done its once-a-frame setup for an item with a
+ * positive sort priority, and for one without; cleared each frame. */
+// GLOBAL: BIONICLE 0x348c91c
+int numtl_rndr_once_hi;
+
+// GLOBAL: BIONICLE 0x348c920
+int numtl_rndr_once_lo;
+
+/* Debug text queued for render plane 16: its print calls are empty on PC, and nothing
+ * queues any (PC; layout and names ours). */
+typedef struct numtldebugtext_s {
+    int x;
+    int y;
+    int colour;
+    int colour2;
+    int unknown_10;
+    int scale;
+    char text[64];
+    int font;
+} NUMTLDEBUGTEXT;
+
+// GLOBAL: BIONICLE 0x33803e0
+static NUMTLDEBUGTEXT debug_text[1]; /* size unknown */
+
+// GLOBAL: BIONICLE 0x348c910
+static int debug_ntext;
 
 // FUNCTION: BIONICLE 0x540d70
 void NuMtlCountRelease(void) {
@@ -219,7 +266,26 @@ void NuMtlRenderListAdd(NUMTLRENDERITEM *item) {
         rlist_head[mtl->renderplane][pri] = item;
     }
     rlist_tail[mtl->renderplane][pri] = item;
-    item->next = NULL;}
+    item->next = NULL;
+}
+
+/* Prints the queued debug text after render plane 16 (name ours). */
+// FUNCTION: BIONICLE 0x541040
+static void NuMtlRenderDebugText(int renderplane) {
+    NUMTLDEBUGTEXT *t;
+    int i;
+
+    if (renderplane == 16) {
+        for (i = 0; i < debug_ntext; i++) {
+            t = &debug_text[i];
+            NuEmptyFolded(t->font);
+            NuEmptyFolded(t->colour, t->colour2);
+            NuEmptyFolded(t->scale);
+            NuEmptyFolded(t->x << 4, t->y << 3, t->unknown_10, t->text);
+        }
+        debug_ntext = 0;
+    }
+}
 
 // FUNCTION: BIONICLE 0x5414d0
 void NuMtlAnimateSetMask(int mask) {
@@ -312,6 +378,150 @@ void NuMtlSetAlphaFail(NUMTL *mtl) {
         d3dSetRenderState(168, 7);
         d3dSetRenderState(14, 0);
     }
+}
+
+/* Draws the render list entries from first to last (flat indices into the lists:
+ * render plane * 257 + sort priority), then empties them, all but the last. A material
+ * with the top bit of its context set gets its own pass when context & 3 is 0 (no alpha
+ * test, z writes from bit 2) or 1 (its alpha test, z writes on); the rest draw with
+ * their alpha test, then again for the pixels that failed it (name ours). 95%: the
+ * original masks bit 2 before shifting it down, where ours shifts then masks
+ * (docs/matching.md, open questions). */
+// FUNCTION: BIONICLE 0x541d00
+void NuMtlRenderSorted(int first, int last) {
+    NUMTLRENDERITEM *item;
+    int saved;
+    int saved2;
+    int pass;
+    int i;
+
+    if (pc_app_active) {
+        for (i = first; i <= last; i++) {
+            for (item = rlist_head[0][i]; item != NULL; item = item->next) {
+                if (mtl_context_passes && (item->mtl->context & 0x80)) {
+                    pass = item->mtl->context & 3;
+                } else {
+                    pass = -1;
+                }
+                if (pass == 0) {
+                    NuMtlSetRenderStates(item->mtl);
+                    NuTexSetMtl(item->mtl);
+                    d3dSetRenderState(15, 0); /* D3DRS_ALPHATESTENABLE */
+                    d3dGetRenderState(14, &saved); /* D3DRS_ZWRITEENABLE */
+                    d3dSetRenderState(14, (item->mtl->context & 4) >> 2);
+                    NuRndrItem(item->item);
+                    d3dSetRenderState(14, saved);
+                    continue;
+                }
+                if (pass == 1) {
+                    NuMtlSetRenderStates(item->mtl);
+                    NuTexSetMtl(item->mtl);
+                    NuMtlSetAlphaTest(item->mtl);
+                    d3dSetRenderState(24, item->mtl->attrib.aref); /* D3DRS_ALPHAREF */
+                    d3dGetRenderState(14, &saved);
+                    d3dSetRenderState(14, 1);
+                    NuRndrItem(item->item);
+                    d3dSetRenderState(14, saved);
+                    continue;
+                }
+                NuMtlSetRenderStates(item->mtl);
+                NuTexSetMtl(item->mtl);
+                if (item->mtl->attrib.atst != 1 && item->item->type != 4) {
+                    NuMtlSetAlphaTest(item->mtl);
+                }
+                if (item->mtl->attrib.alpha == 10) {
+                    if (item->mtl->attrib.atst == 1) {
+                        d3dSetRenderState(15, 1);
+                        d3dSetRenderState(25, 7); /* D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL */
+                        d3dSetRenderState(24, 0x80);
+                    }
+                    d3dGetRenderState(14, &saved);
+                    d3dSetRenderState(14, 1);
+                    NuRndrItem(item->item);
+                    d3dSetRenderState(14, saved);
+                } else {
+                    NuRndrItem(item->item);
+                    if (item->mtl->attrib.atst != 1 && item->item->type != 4) {
+                        d3dGetRenderState(168, &saved); /* D3DRS_COLORWRITEENABLE */
+                        d3dGetRenderState(14, &saved2);
+                        NuMtlSetAlphaFail(item->mtl);
+                        NuRndrItem(item->item);
+                        d3dSetRenderState(168, saved);
+                        d3dSetRenderState(14, saved2);
+                    }
+                }
+            }
+        }
+    }
+    for (i = first; i < last; i++) {
+        rlist_head[0][i] = NULL;
+    }
+}
+
+/* Draws the render items each material of a render plane holds itself, and empties
+ * their lists (name ours). */
+// FUNCTION: BIONICLE 0x542320
+void NuMtlRenderItems(int renderplane) {
+    NURNDRITEM *item;
+    NUMTL *mtl;
+
+    d3dSetRenderState(15, 0); /* D3DRS_ALPHATESTENABLE */
+    d3dSetRenderState(7, 1); /* D3DRS_ZENABLE */
+    d3dSetRenderState(14, 1); /* D3DRS_ZWRITEENABLE */
+    for (mtl = smlist[renderplane]; mtl != NULL; mtl = mtl->snext) {
+        if (mtl->rs != NULL) {
+            item = mtl->rs;
+            NuTexSetMtl(mtl);
+            NuMtlSetRenderStates(mtl);
+            while (item != NULL) {
+                NuRndrItem(item);
+                item = item->next;
+            }
+            mtl->rs = NULL;
+        }
+    }
+}
+
+/* Draws the frame's materials, render planes 0 to 15, then the PC's end-of-scene passes,
+ * and resets the render lists (name ours; PS2 NuRndrEndScene builds its render list with
+ * NuMtlBuildRenderList instead). */
+// FUNCTION: BIONICLE 0x542390
+void NuMtlRender(void) {
+    int fog;
+    int rp;
+    int i;
+
+    for (i = 0; i < 8; i++) {
+        d3dSetSamplerState(i, 1, 3); /* D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP */
+        d3dSetSamplerState(i, 2, 3); /* D3DSAMP_ADDRESSV */
+        d3dSetSamplerState(i, 5, 2); /* D3DSAMP_MAGFILTER, D3DTEXF_LINEAR */
+        d3dSetSamplerState(i, 6, 2); /* D3DSAMP_MINFILTER */
+        d3dSetSamplerState(i, 7, 2); /* D3DSAMP_MIPFILTER */
+    }
+    NuRndrFlushVerts();
+    NuRndrUpdateEnvRotation();
+    for (rp = 0; rp < 16; rp++) {
+        NuMtlRenderItems(rp);
+        NuMtlRenderSorted(rp * NUMTL_SORTPRIS, rp * NUMTL_SORTPRIS + NUMTL_SORTPRIS - 1);
+        NuMtlRenderDebugText(rp);
+    }
+    fog = NuRndrFogEnable(0);
+    PCFrameLock();
+    NuRndrQueueDraw();
+    NuRndrStencilShadows();
+    NuRndrFogEnable(fog);
+    NuRndrFlushPrims();
+    fog = NuRndrFogEnable(0);
+    NuEmptyFolded();
+    NuRndrQueueDrawScreen();
+    PCFrameUnlock();
+    NuRndrFogEnable(fog);
+    memset(unknown_348c8b0, 0, sizeof(unknown_348c8b0));
+    memset(rlist_head, 0, sizeof(rlist_head));
+    unknown_616bc8 = 0x400;
+    rlist_nfree = 3000;
+    numtl_rndr_once_hi = 0;
+    numtl_rndr_once_lo = 0;
 }
 
 /* A material in a caller's buffer, outside the store (only one; cnt and buffend aren't

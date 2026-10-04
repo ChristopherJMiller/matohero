@@ -45,9 +45,17 @@ typedef struct numtlgeomref_s {
     void *geom;
 } NUMTLGEOMREF;
 
-/* PC layout, only the fields placed so far (from the font code). The PS2 has a
- * RNDRSTREAM rs at 0x124; on PC the font code passes the address 4 bytes in where it
- * passes rs, and nothing reads through it, so it is kept as bytes here. */
+/* Something to draw with a material (PC; drawn by pc/nurndr's item renderer, which
+ * isn't decompiled yet; name and layout ours past next). */
+typedef struct nurndritem_s {
+    struct nurndritem_s *next;
+    int type;
+    int flags;
+} NURNDRITEM;
+
+/* PC layout, only the fields placed so far. The PS2 has a RNDRSTREAM rs at 0x124; on PC
+ * the font code passes the address 4 bytes in where it passes rs, and the field there
+ * holds the material's list of render items. */
 struct numtl_s {
     short used : 1; /* the PS2 also has sbexists before renderplane */
     short fromblock : 1;
@@ -56,7 +64,8 @@ struct numtl_s {
     short renderplane : 8;
     short pad : 4;
     short unknown_02;
-    int rs; /* the font code passes this address as a RNDRSTREAM * (PS2: rs at 0x124) */
+    NURNDRITEM *rs; /* items drawn with the material (the font code passes this address
+                     * as a RNDRSTREAM *; PS2: rs at 0x124) */
     NUMTLGEOMREF *unknown_08; /* PC geometry the material owns, released with it */
     NUMTLGEOMREF *unknown_0c;
     NUMTLGEOMREF *unknown_10; /* a list of them */
@@ -80,7 +89,7 @@ struct numtl_s {
     int unknown_80;
     float unknown_84[4]; /* zeroed by NuMtlCreateBuff */
     int unknown_94[(0x9c - 0x94) / 4];
-    char context;
+    unsigned char context;
     unsigned char fxid; /* the shader effect: 0x81 and 0x85 are specular */
     unsigned char special_id; /* index into nurndr_forced_mtl_table */
     unsigned char unknown_9f;
@@ -141,12 +150,20 @@ void NuMtlSetAlphaTest(NUMTL *mtl);
 void NuMtlSetAlphaFail(NUMTL *mtl);
 NUMTL *NuMtlCreateEx(int cnt, int renderplane);
 NUMTL *NuMtlCreate(int cnt);
-
-/* Not decompiled yet (nu3d_stubs.c). */
 void NuMtlSetShaderDescPS(NUMTL *mtl, NUSHADERMTLDESC *desc);
 void NuMtlUpdate(NUMTL *mtl);
 void NuMtlAddEx(NUMTL *mtl, int renderplane);
 void NuMtlDestroy(NUMTL *mtl);
+
+/* pc/numtl.c: drawing the frame's materials (names ours). */
+void NuMtlRenderSorted(int first, int last);
+void NuMtlRenderItems(int renderplane);
+void NuMtlRender(void);
+extern int numtl_rndr_once_hi;
+extern int numtl_rndr_once_lo;
+
+/* pc/numtl.c, not decompiled yet (nu3d_stubs.c; name ours). */
+void NuMtlSetRenderStates(NUMTL *mtl);
 
 /* pc/numtl.c: PC variants of a material, one per vertex shader it's drawn with (names
  * ours). */
@@ -164,6 +181,7 @@ void NuShaderMtlDescInit(NUSHADERMTLDESC *desc);
 void NuPCShaderRelease(int shader);
 int NuPCShaderCreate(NUSHADERMTLDESC *desc, NUMTL *mtl);
 int NuTexUnRef(int tid);
+void NuTexSetMtl(NUMTL *mtl);
 void NuPCGeomRelease(void *geom);
 void *NuPCShaderLookup(unsigned int flags);
 
