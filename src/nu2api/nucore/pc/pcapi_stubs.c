@@ -14,6 +14,15 @@ int pc_unknown_3513db0;
 // GLOBAL: BIONICLE 0x34b6cdc
 int pc_render_flags;
 
+/* Lets the renderer draw while the app is inactive (name ours). */
+// GLOBAL: BIONICLE 0x34d7610
+int pc_render_inactive;
+
+/* Sets the vertex declaration of a VTXDCLTYPE (name ours). */
+// STUB: BIONICLE 0x57de30
+void PCSetVertexDeclaration(int type) {
+}
+
 // STUB: BIONICLE 0x57b940
 void PCFrameLock(void) {
 }

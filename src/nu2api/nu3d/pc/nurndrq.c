@@ -1,5 +1,8 @@
+#include "nucamera.h"
 #include "nurndr.h"
 #include "nuvport.h"
+
+#include <string.h>
 
 /* The PC's immediate-mode renderer (PC only; the file name and every name in it are ours).
  * The PS2's 2D and debug drawing (nu3d/ps2/nurndr2d.c) builds GS packets; on PC those
@@ -45,14 +48,26 @@ typedef struct nurndrqvbvtbl_s {
     void *QueryInterface;
     void *AddRef;
     unsigned long(__stdcall *Release)(void *self);
+    void *unknown_0c[(0x2c - 0x0c) / 4];
+    long(__stdcall *Lock)(void *self, unsigned int offset, unsigned int size, void **data, unsigned int flags);
+    long(__stdcall *Unlock)(void *self);
 } NURNDRQVBVTBL;
 
 typedef struct nurndrqvbobj_s {
     NURNDRQVBVTBL *lpVtbl;
 } NURNDRQVBOBJ;
 
-/* The PC layer (names from their error-check strings). */
+/* The PC layer (d3d names from their error-check strings, the rest ours). */
+extern int pc_app_active;
+extern int pc_render_inactive;
 void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb);
+void d3dSetStreamSource(int stream, void *vb, int offset, int stride);
+void d3dDrawPrimitive(int type, int start, int count);
+void d3dSetVertexShader(void *shader);
+void d3dSetPixelShader(void *shader);
+void d3dSetTexture(int stage, void *texture);
+void d3dSetTextureStageState(int stage, int type, int value);
+void PCSetVertexDeclaration(int type);
 
 /* Whether a 3D primitive queued without a matrix needs an identity matrix first. */
 // GLOBAL: BIONICLE 0x616e50
@@ -73,6 +88,11 @@ NURNDRQVB nurndrq_vb[2] = {
     {15000, 0x13, sizeof(NUVTX_TLTC1)},
     {150000, 0x14, sizeof(NUVTX_TLCTC1)},
 };
+
+/* The Direct3D primitive type for each primitive type: triangle list, strip, line list,
+ * line strip, and triangle list for the expanded rectangles. */
+// GLOBAL: BIONICLE 0x616ea8
+signed char nurndrq_d3dprim[5] = {4, 5, 2, 3, 4};
 
 /* The command queues: 3D and screen-space. */
 // GLOBAL: BIONICLE 0x348f7e8
@@ -239,6 +259,72 @@ void NuRndrBegin3d(int primtype, int format, NUMTL *mtl, NUMTX *mtx) {
     }
 }
 
+/* A screen-space vertex as NuRndrEnd2d copies it: whole words (float copies would go
+ * through the FPU). */
+typedef struct nurndrqvtx2dbits_s {
+    int x;
+    int y;
+    int z;
+    int rhw;
+    int diffuse;
+    int u;
+    int v;
+} NURNDRQVTX2DBITS;
+
+/* Ends a screen-space primitive: a dropped one gets no vertices, and each pair of corners
+ * of a rectangle list becomes two triangles (six vertices, the corners kept as the
+ * first two). The corners are read through their own pointers: the original reloads
+ * the second corner's fields after each store. */
+// FUNCTION: BIONICLE 0x550ac0
+void NuRndrEnd2d(void) {
+    NURNDRQCMDPRIM *cmd;
+    NURNDRQVTX2DBITS *v;
+    NURNDRQVTX2DBITS *c0;
+    NURNDRQVTX2DBITS *c1;
+    int n;
+    int i;
+
+    if (nurndrq_full2d) {
+        return;
+    }
+    if (nurndrq_skip2d) {
+        ((NURNDRQCMDPRIM *)nurndrq_tail2d)->nverts = 0;
+        return;
+    }
+    cmd = (NURNDRQCMDPRIM *)nurndrq_tail2d;
+    if (cmd->primtype == 4) {
+        n = cmd->nverts / 2;
+        v = (NURNDRQVTX2DBITS *)nurndrq_vb[0].base + cmd->first;
+        for (i = 0; i < n; i++) {
+            c0 = &v[0];
+            c1 = &v[1];
+            v[3].diffuse = v[2].diffuse = c0->diffuse;
+            v[3].x = v[2].x = c0->x;
+            v[4].y = v[3].y = c0->y;
+            v[3].z = v[2].z = c0->z;
+            v[3].rhw = v[2].rhw = c0->rhw;
+            v[3].u = v[2].u = c0->u;
+            v[4].v = v[3].v = c0->v;
+            v[4].diffuse = c1->diffuse;
+            v[5].diffuse = c1->diffuse;
+            v[4].x = c1->x;
+            v[5].x = c1->x;
+            v[2].y = c1->y;
+            v[5].y = c1->y;
+            v[4].z = c1->z;
+            v[5].z = c1->z;
+            v[4].rhw = c1->rhw;
+            v[5].rhw = c1->rhw;
+            v[4].u = c1->u;
+            v[5].u = c1->u;
+            v[2].v = c1->v;
+            v[5].v = c1->v;
+            ((NURNDRQCMDPRIM *)nurndrq_tail2d)->nverts += 4;
+            v += 6;
+        }
+    }
+}
+
 /* Creates the Direct3D vertex buffers (dynamic, write-only) and empties the streams. */
 // FUNCTION: BIONICLE 0x550be0
 void NuRndrQueueCreateBuffers(void) {
@@ -301,6 +387,167 @@ __inline void NuRndrSetCoordMode(int mode) {
         nurndr_coord_offset_x = vp->x * 0.0625f;
         nurndr_coord_offset_y = vp->y * 0.0625f;
         break;
+    }
+}
+
+/* Draws a queue from stream 0 (screen space) or 1 (3D): copies the stream into this
+ * frame's Direct3D buffer, then runs the commands after head up to last. Materials with
+ * an alpha test draw twice, the second time for the pixels that failed it. With the
+ * app inactive it only empties the queues. */
+// FUNCTION: BIONICLE 0x550de0
+void NuRndrQueueDrawList(NURNDRQCMD *head, NURNDRQCMD *last, int stream) {
+    NURNDRQCMDPRIM *prim;
+    NURNDRQCMD *cmd;
+    NUMTL *mtl;
+    void *data;
+    int nverts;
+    int size;
+    int d3dtype;
+    int count;
+    int cwrite;
+    int zwrite;
+    int afunc;
+
+    if (!pc_app_active && !pc_render_inactive) {
+        nurndrq_vb[stream].ptr = nurndrq_vb[stream].base;
+        nurndrq_cmd_buff->intaddr = nurndrq_cmd_first;
+        nurndrq_vb[1].start = 0;
+        nurndrq_vb[0].start = 0;
+        nurndrq_tail2d = &nurndrq_head2d;
+        nurndrq_tail3d = &nurndrq_head3d;
+        nurndrq_need_identity = 1;
+        return;
+    }
+    nverts = (nurndrq_vb[stream].ptr - nurndrq_vb[stream].base) / nurndrq_vb[stream].stride;
+    if (nverts == 0) {
+        return;
+    }
+    size = nverts * nurndrq_vb[stream].stride;
+    ((NURNDRQVBOBJ *)nurndrq_vb[stream].vb[nurndrq_frame])->lpVtbl->Lock(nurndrq_vb[stream].vb[nurndrq_frame], nurndrq_vb[stream].stride * nurndrq_vb[stream].start, size, &data, 0x2000);
+    memcpy(data, nurndrq_vb[stream].base, size);
+    ((NURNDRQVBOBJ *)nurndrq_vb[stream].vb[nurndrq_frame])->lpVtbl->Unlock(nurndrq_vb[stream].vb[nurndrq_frame]);
+    nurndrq_vb[stream].ptr = nurndrq_vb[stream].base;
+    if (head == last) {
+        return;
+    }
+    cmd = head->next;
+    d3dSetStreamSource(0, nurndrq_vb[stream].vb[nurndrq_frame], 0, nurndrq_vb[stream].stride);
+    PCSetVertexDeclaration(nurndrq_vb[stream].format);
+    mtl = (NUMTL *)-1;
+    for (;;) {
+        switch (cmd->type) {
+        case 2:
+            d3dSetTransform(0x100, &((NURNDRQCMDMTX *)cmd)->mtx); /* D3DTS_WORLD */
+            break;
+        case 3:
+            d3dSetTransform(0x100, &numtx_identity);
+            break;
+        case 4:
+            prim = (NURNDRQCMDPRIM *)cmd;
+            d3dtype = nurndrq_d3dprim[prim->primtype];
+            switch (prim->primtype) {
+            case 0:
+                count = prim->nverts / 3;
+                break;
+            case 1:
+                count = prim->nverts - 2;
+                break;
+            case 2:
+                count = prim->nverts / 2;
+                break;
+            case 3:
+                count = prim->nverts - 1;
+                break;
+            case 4:
+                count = prim->nverts / 3;
+                break;
+            default:
+                count = 0;
+                break;
+            }
+            if (count > 0) {
+                if (prim->mtl != mtl) {
+                    mtl = prim->mtl;
+                    NuMtlSetRenderStates(mtl);
+                    NuTexSetMtl(mtl);
+                    NuMtlSetAlphaTest(mtl);
+                    if (mtl->attrib.atst != 1) {
+                        d3dGetRenderState(168, &cwrite); /* D3DRS_COLORWRITEENABLE */
+                        d3dGetRenderState(14, &zwrite); /* D3DRS_ZWRITEENABLE */
+                        d3dGetRenderState(25, &afunc); /* D3DRS_ALPHAFUNC */
+                    }
+                }
+                d3dDrawPrimitive(d3dtype, prim->first + nurndrq_vb[stream].start, count);
+                if (mtl->attrib.atst != 1) {
+                    NuMtlSetAlphaFail(mtl);
+                    d3dDrawPrimitive(d3dtype, prim->first + nurndrq_vb[stream].start, count);
+                    d3dSetRenderState(168, cwrite);
+                    d3dSetRenderState(14, zwrite);
+                    d3dSetRenderState(25, afunc);
+                }
+            }
+            break;
+        }
+        if (cmd == last) {
+            break;
+        }
+        cmd = cmd->next;
+    }
+    nurndrq_vb[stream].start += nverts;
+}
+
+/* Draws the screen-space queue after the frame, with an identity view and world, and
+ * empties it (name ours). */
+// FUNCTION: BIONICLE 0x5510c0
+void NuRndrQueueDrawScreen(void) {
+    NUMTX tmp;
+    NUMTX view;
+
+    if (nurndrq_tail3d != NULL) {
+        d3dSetVertexShader(NULL);
+        d3dSetPixelShader(NULL);
+        d3dSetTexture(0, NULL);
+        d3dSetTextureStageState(0, 1, 2); /* D3DTSS_COLOROP, D3DTOP_SELECTARG1 */
+        d3dSetTextureStageState(0, 2, 0); /* D3DTSS_COLORARG1, D3DTA_DIFFUSE */
+        d3dSetTextureStageState(0, 4, 2); /* D3DTSS_ALPHAOP */
+        d3dSetTextureStageState(0, 5, 0); /* D3DTSS_ALPHAARG1 */
+        d3dSetTextureStageState(1, 1, 1); /* D3DTOP_DISABLE */
+        d3dSetTextureStageState(1, 4, 1);
+        d3dSetRenderState(171, 1); /* D3DRS_BLENDOP, D3DBLENDOP_ADD */
+        d3dSetRenderState(19, 5); /* D3DRS_SRCBLEND, D3DBLEND_SRCALPHA */
+        d3dSetRenderState(20, 6); /* D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA */
+        view = *NuCameraGetViewMtxPC(&tmp);
+        d3dSetTransform(2, &numtx_identity); /* D3DTS_VIEW */
+        d3dSetTransform(0x100, &numtx_identity);
+        NuRndrQueueDrawList(&nurndrq_head2d, nurndrq_tail2d, 0);
+        d3dSetTransform(2, &view);
+        nurndrq_tail2d = &nurndrq_head2d;
+        nurndrq_full2d = 0;
+        nurndrq_skip2d = 0;
+    }
+}
+
+/* Draws the 3D queue after the frame's materials and empties it (name ours). */
+// FUNCTION: BIONICLE 0x5511d0
+void NuRndrQueueDraw(void) {
+    if (nurndrq_tail3d != NULL) {
+        d3dSetVertexShader(NULL);
+        d3dSetPixelShader(NULL);
+        d3dSetTexture(0, NULL);
+        d3dSetTextureStageState(0, 1, 2);
+        d3dSetTextureStageState(0, 2, 0);
+        d3dSetTextureStageState(0, 4, 2);
+        d3dSetTextureStageState(0, 5, 0);
+        d3dSetTextureStageState(1, 1, 1);
+        d3dSetTextureStageState(1, 4, 1);
+        d3dSetRenderState(171, 1);
+        d3dSetRenderState(19, 5);
+        d3dSetRenderState(20, 6);
+        NuRndrQueueDrawList(&nurndrq_head3d, nurndrq_tail3d, 1);
+        nurndrq_tail3d = &nurndrq_head3d;
+        nurndrq_need_identity = 1;
+        nurndrq_full3d = 0;
+        nurndrq_skip3d = 0;
     }
 }
 

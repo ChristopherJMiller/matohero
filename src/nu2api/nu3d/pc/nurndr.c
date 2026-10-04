@@ -75,3 +75,10 @@ void NuCameraSet(NUCAMERA *camera) {
     d3dSetTransform(2, &vmtx); /* D3DTS_VIEW */
     d3dSetTransform(3, &pmtx); /* D3DTS_PROJECTION */
 }
+
+/* Copies the view matrix out (PC; name ours). */
+// FUNCTION: BIONICLE 0x53d6a0
+NUMTX *NuCameraGetViewMtxPC(NUMTX *mtx) {
+    *mtx = vmtx;
+    return mtx;
+}

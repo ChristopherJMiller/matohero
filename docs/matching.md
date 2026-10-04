@@ -445,6 +445,18 @@ exact; `tools/permute.py` automates some of them.
   and one shared byte load. Narrow index types and a `break` inside the loop didn't
   help either. Writing `((unsigned char *)skingeom)[mtxix + 8]` in both places gave the
   original's code (43% → exact).
+- **A value used on both sides of a call is a local in the source.** In
+  `NuRndrQueueDrawList` the original computes a byte count once and uses it for the
+  `Lock` call and for the `memcpy` after it. The expression reads a global, so MSVC
+  can't carry it across the call unless the source stored it in a variable. A `size`
+  local took the function from 85% to exact, register allocation included.
+- **Float copies done with `mov` read their fields as ints.** `NuRndrEnd2d` copies vertex
+  fields with integer moves; float-typed fields gave `fld`/`fstp` and a loop MSVC
+  unrolled 4x. An all-`int` view of the vertex fixed both. Another detail: the original
+  reloads the second corner's fields after each store. Separate pointer locals for the
+  corners (`c0 = &v[0]`, `c1 = &v[1]`) gave those reloads; `v[1]` itself let MSVC keep
+  the value. A `for (i = 0; i < n; i++)` counter got its separate down-counter
+  (13.6% → exact).
 - **A test after the inner loop's guard is a load before the calls.**
   `NuMtlRenderItems` tests `mtl->rs`, calls two setup functions, then loops over the list
   without reloading it, and tests it again before the loop. `if (mtl->rs != NULL) {

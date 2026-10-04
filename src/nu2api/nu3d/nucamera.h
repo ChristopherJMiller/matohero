@@ -81,6 +81,7 @@ NUCAMERA *NuCameraGetCam(void);
  * the two (/OPT:ICF). */
 #define NuCameraGetMtx() (&NuCameraGetCam()->mtx)
 NUMTX *NuCameraGetViewMtx(void);
+NUMTX *NuCameraGetViewMtxPC(NUMTX *mtx);
 NUMTX *NuCameraGetProjectionMtx(void);
 NUMTX *NuCameraGetVPCSMtx(void);
 NUMTX *NuCameraGetVPCMtx(void);

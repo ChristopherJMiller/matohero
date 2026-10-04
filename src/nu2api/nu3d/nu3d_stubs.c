@@ -230,13 +230,6 @@ void NuRndrFlushVerts(void) {
 void NuRndrUpdateEnvRotation(void) {
 }
 
-// STUB: BIONICLE 0x5511d0
-void NuRndrQueueDraw(void) {
-}
-
-// STUB: BIONICLE 0x5510c0
-void NuRndrQueueDrawScreen(void) {
-}
 
 // STUB: BIONICLE 0x558c30
 void NuRndrStencilShadows(void) {
@@ -277,6 +270,30 @@ void NuRndrFogBlack(void) {
 
 // STUB: BIONICLE 0x53ae80
 void NuRndrFogRestore(void) {
+}
+
+// STUB: BIONICLE 0x581370
+void d3dSetStreamSource(int stream, void *vb, int offset, int stride) {
+}
+
+// STUB: BIONICLE 0x580dd0
+void d3dDrawPrimitive(int type, int start, int count) {
+}
+
+// STUB: BIONICLE 0x5814c0
+void d3dSetVertexShader(void *shader) {
+}
+
+// STUB: BIONICLE 0x5811b0
+void d3dSetPixelShader(void *shader) {
+}
+
+// STUB: BIONICLE 0x5813c0
+void d3dSetTexture(int stage, void *texture) {
+}
+
+// STUB: BIONICLE 0x581400
+void d3dSetTextureStageState(int stage, int type, int value) {
 }
 
 /* The PC Direct3D wrapper (named after its error-check string). */

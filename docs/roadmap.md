@@ -822,15 +822,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `0x550830` belongs to `nutimebar.c` (it clears the time bar slots).
       - New stub `d3dCreateVertexBuffer` (`0x580c90`); `NUVTX_TLCTC1` added.
       - Hook test: 515 functions redirected; the title and menus draw through it.
-- [ ] PC immediate-mode renderer part 2: drawing.
-      - `NuRndrEnd2d` (`0x550ac0`): expands rectangle corner pairs into two triangles.
-      - The queue walker `0x550de0`: copies a stream into this frame's Direct3D buffer,
-        then draws each primitive with the table at `0x616ea8`, plus an alpha-fail
-        second pass.
-      - `NuRndrQueueDrawScreen`/`NuRndrQueueDraw` (`0x5510c0`/`0x5511d0`, stubbed).
-      - Then the `nurndr2d.c` vertex adders `0x542780`/`0x542840`, and
-        `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed), which writes straight into
-        the screen-space stream.
+- [x] PC immediate-mode renderer part 2, drawing: 5/5 exact. The file is complete.
+      - `NuRndrEnd2d` (`0x550ac0`): rectangle corner pairs to two triangles.
+      - The queue walker `NuRndrQueueDrawList` (`0x550de0`): copies a stream into this
+        frame's Direct3D buffer, then sets world matrices and draws each primitive
+        (types from `nurndrq_d3dprim`, `0x616ea8`), drawing alpha-tested materials a
+        second time for the failed pixels.
+      - `NuRndrQueueDrawScreen`/`NuRndrQueueDraw` (`0x5510c0`/`0x5511d0`, were stubbed).
+      - `NuCameraGetViewMtxPC` (`0x53d6a0`, `pc/nurndr.c`).
+      - New stubs: `d3dSetStreamSource`, `d3dDrawPrimitive`, `d3dSetVertexShader`,
+        `d3dSetPixelShader`, `d3dSetTexture`, `d3dSetTextureStageState`,
+        `PCSetVertexDeclaration` (`0x57de30`); global `pc_render_inactive`
+        (`0x34d7610`).
+      - Hook test: 520 functions redirected; the title, its text and the menus all draw
+        through it.
+- [ ] `nurndr2d.c` on PC: the screen-space vertex adders `0x542780`/`0x542840` (they
+      scale by `nurndr_coord_*` and write `nurndrq_vb[0]`), `NuRndrLine2di` (`0x542a70`)
+      and the rest of `0x542a70`–`0x5436f0`. Then `NuQFntPrintCharW` (`0x537bf0`, 1543
+      bytes, stubbed), which writes straight into the screen-space stream.
 
 Notes for later units:
 
