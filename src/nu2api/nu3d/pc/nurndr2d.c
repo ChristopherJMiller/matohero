@@ -193,3 +193,64 @@ void NuRndrLineRect2di(int x, int y, int w, int h, NUCOLOUR32 col, NUMTL *mtl) {
     NuRndrAddVtx2d(fx, fy);
     NuRndrEnd2d();
 }
+
+/* A four-colour rectangle, colours in the order top left, top right, bottom left, bottom
+ * right, as a triangle strip. */
+// FUNCTION: BIONICLE 0x5430e0
+void NuRndrGradRect2di(int x, int y, int w, int h, NUCOLOUR32 *col, NUMTL *mtl) {
+    float fx;
+    float fy;
+    float fw;
+    float fh;
+
+    fx = x * 0.0625f;
+    fy = y * 0.0625f;
+    fw = w * 0.0625f;
+    fh = h * 0.0625f;
+    NuRndrBegin2d(1, 7, mtl);
+    NuRndrVtxCol2d(col[0]);
+    NuRndrVtxUV2d(0.0f, 0.0f);
+    NuRndrAddVtx2d(fx, fy);
+    NuRndrVtxCol2d(col[1]);
+    NuRndrVtxUV2d(1.0f, 0.0f);
+    NuRndrAddVtx2d(fx + fw, fy);
+    NuRndrVtxCol2d(col[2]);
+    NuRndrVtxUV2d(0.0f, 1.0f);
+    NuRndrAddVtx2d(fx, fy + fh);
+    NuRndrVtxCol2d(col[3]);
+    NuRndrVtxUV2d(1.0f, 1.0f);
+    NuRndrAddVtx2d(fx + fw, fy + fh);
+    NuRndrEnd2d();
+}
+
+/* cnt points (x, y pairs) as a line list, with UV pairs if uvs isn't NULL. */
+// FUNCTION: BIONICLE 0x543530
+void NuRndrLineStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl) {
+    int i;
+
+    NuRndrBegin2d(2, 7, mtl);
+    for (i = 0; i < cnt; i++) {
+        NuRndrVtxCol2d(col);
+        if (uvs != NULL) {
+            NuRndrVtxUV2d(uvs[i * 2], uvs[i * 2 + 1]);
+        }
+        NuRndrAddVtx2dZ(pts[i * 2] * 0.0625f, pts[i * 2 + 1] * 0.0625f, 0.0f);
+    }
+    NuRndrEnd2d();
+}
+
+/* cnt points (x, y pairs) as a triangle strip, with UV pairs if uvs isn't NULL. */
+// FUNCTION: BIONICLE 0x543610
+void NuRndrTriStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl) {
+    int i;
+
+    NuRndrBegin2d(1, 7, mtl);
+    for (i = 0; i < cnt; i++) {
+        NuRndrVtxCol2d(col);
+        if (uvs != NULL) {
+            NuRndrVtxUV2d(uvs[i * 2], uvs[i * 2 + 1]);
+        }
+        NuRndrAddVtx2dZ(pts[i * 2] * 0.0625f, pts[i * 2 + 1] * 0.0625f, 0.0f);
+    }
+    NuRndrEnd2d();
+}

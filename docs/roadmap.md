@@ -852,13 +852,20 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         a`, in that order.
       - `NUCOLOUR32` is `int` (PS2). New stub `NuRndrAddVtx3d` (`0x536d10`).
       - Hook test: 527 functions redirected; reaches the save confirmation.
-- [ ] `nurndr2d.c` part 2: the rest of `0x5430e0`–`0x543a50`.
-      - 2D, through `NuRndrBegin2d`: `0x5430e0`, `0x543530`, `0x543610`.
-      - 3D, through `NuRndrBegin3d`: `0x5432f0`, `0x543420`, `0x5436f0`, `0x543a50`;
-        these may be `nurndr_gen.c`'s debug shapes.
-      - The 3D vertex adder `0x536d10`, in `nuqfnt.c`'s range.
-      - Then `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed), which uses the inline
-        helpers and the vertex adders.
+- [x] `nurndr2d.c` part 2: 2D lists, and the 3D vertex adder; 2/4 exact.
+      - `NuRndrGradRect2di` (`0x5430e0`, PS2 name): a four-colour triangle strip. Exact.
+      - `NuRndrAddVtx3d` (`0x536d10`, name ours): exact. It's kept in `nuqfnt.c`, the
+        object it sits at the start of.
+      - `NuRndrLineStrip2di`/`NuRndrTriStrip2di` (`0x543530`/`0x543610`, PS2 names;
+        the PC draws a line list and a triangle strip) are 62%. The original turns the
+        point and UV indexing into pointers, recomputes the colour's byte each pass and
+        keeps the count in the `cnt` slot; ours hoists the byte into a register.
+        Pointer, index and down-counting forms all compiled the same.
+- [ ] The 3D debug shapes on the immediate-mode renderer: `0x5432f0`, `0x543420`,
+      `0x5436f0`, `0x543a50` (each through `NuRndrBegin3d`/`NuRndrAddVtx3d`; probably
+      `nurndr_gen.c`, next to `NuRndrAxisArrowsMtx` `0x543f50`). Then
+      `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed), which uses the inline
+      helpers and the vertex adders.
 
 Notes for later units:
 

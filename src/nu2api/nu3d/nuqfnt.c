@@ -1,6 +1,7 @@
 #include "nuqfnt.h"
 
 #include "numtl.h"
+#include "nurndr.h"
 #include "nufile.h"
 #include "nuptrblock.h"
 #include "nutex.h"
@@ -68,6 +69,29 @@ NUQFNT_CSMODE NuQFntCSModeStack[16];
 
 // GLOBAL: BIONICLE 0x36075c0
 NUQFNT_PRINTMODE NuQFntModeStack[16];
+
+/* Adds the 3D vertex at the stream's write position, after its colour was set; a full
+ * stream drops the primitive (PC; name ours). It sits just before the font code, so it
+ * is kept in this file. */
+// FUNCTION: BIONICLE 0x536d10
+void NuRndrAddVtx3d(float x, float y, float z) {
+    NUVTX_TLCTC1 *v;
+
+    v = (NUVTX_TLCTC1 *)nurndrq_vb[1].ptr;
+    if (nurndrq_full3d || nurndrq_skip3d) {
+        return;
+    }
+    if ((unsigned char *)(v + nurndrq_vb[1].start) >= nurndrq_vb[1].end) {
+        nurndrq_skip3d = 1;
+        return;
+    }
+    v->pnt.x = x;
+    v->pnt.y = y;
+    v->pnt.z = z;
+    v++;
+    nurndrq_vb[1].ptr = (unsigned char *)v;
+    ((NURNDRQCMDPRIM *)nurndrq_tail3d)->nverts++;
+}
 
 // FUNCTION: BIONICLE 0x536d70
 __inline void NuQFntPushPrintMode(NUQFNT_PRINTMODE newmode) {
