@@ -5,6 +5,15 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **`return expr;` vs `val = expr; return val;` shows at the end.** With x87 leftovers
+  under the result, the direct return compiles to `fstp st(1)`; going through a local
+  gives `fxch st(1); fstp st(0)`. `NuAnimCurveCalcVal2` needed the direct return, and
+  the same Hermite in `NuAnimCurve2CalcValEx`'s big-key case needed the local.
+- **A float comparison computes its left operand first.** `NuAnimCurveCalcVal2`'s
+  nearer-key test computes `time - key->time` before `next - time`. So it is written
+  `atime->time - key->time > key[1].time - atime->time`; the `<` form with the operands
+  swapped computed them the other way round.
+
 - **Sums are canonicalized; products aren't.** The order of `a + b + c` terms in the
   source makes no difference, but each product's operand order shows up in the code:
   `m0->_01 * v0->x` and `v0->x * m0->_01` compile differently (nuvec matrix functions,
@@ -268,6 +277,11 @@ exact; `tools/permute.py` automates some of them.
   `(int)dlist->nmtls` at each use, as `MaterialClipUpdate` already does once.
 
 ## Structure
+
+- **Keep stubs in `*_stubs.c`, not in the file they belong to.** A trivial body is
+  visible to the same file's callers even without inlining. With an empty
+  `NuAnimCurve2SetApplyToJointTransLoc` in `nuanim.c` its wrapper dropped the call
+  (0%), and a `return 0.0f` `CalcValEx` took its caller from 96% to 51%.
 
 - **Only `__inline` functions are inlined (`/Ob1`).** The original was built with
   `/O2 /Ob1`, the setting VS .NET 2003's Release configs use (as far as I know), not
@@ -536,6 +550,17 @@ exact; `tools/permute.py` automates some of them.
   both builds), and progress/hooks count them as effective.
 
 ## Open questions
+
+- **Popping arguments after storing a float result.** `NuAnimCurve2SetApplyToMatrix`
+  (95.8%) calls `NuAnimCurve2CalcValEx(&set[i], atime, curveflags[i])` as
+  `movsx ecx, al; push ecx; …; call; fstp [r.x]; add esp, 0xc`. Ours pops first:
+  `add esp, 0xc; fstp`.
+  - Minimal tests (`tools/msvctest.py`): any `char` argument widened to an `int` or
+    enum parameter pops first. A `char` parameter (no `movsx`), a constant argument or
+    two arguments store first.
+  - No difference from casts, an enum comparison, a block-local `E k = f[i]`, an
+    unprototyped callee, `?:`, the `if` order, or an `__inline` wrapper (which joins
+    both paths on the x87 stack instead).
 
 - **Mask before shift.** `NuMtlRenderSorted` (95.5%) passes context bit 2 as `xor eax, eax;
   mov al, [ctx]; and eax, edi; shr eax, 2`, with the 4 in `edi` that it also compares

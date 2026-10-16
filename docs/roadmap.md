@@ -926,13 +926,25 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - New stubs: `NuAnimBuffInit` (`0x552ef0`) and `ANI_FixUpAddrs` (`0x552660`), both
         in the `nuanimv3`/`Nuanimbuffer` gap.
       - Hook test: 550 functions redirected.
-- [ ] `nuanim.c` part 2: the rest of the object.
-      - `0x5472c0` (271 bytes, no calls), `0x5473e0` (1064, 8 callers), `0x547840`
-        (1430, 11 callees), `0x547de0` (58).
-      - `NuAnimCurveSetApplyToMatrix` (`0x547e20`, 495) and `0x548010` (528).
-      - The unpaired ones should be the curve evaluators (`NuAnimCurveCalcVal2`,
-        `NuAnimCurve2CalcValEx`) and the apply-to-joint functions. Check each against
-        the PS2 by size and callees.
+- [x] `nuanim.c` part 2: the curve evaluators, 4 exact and 1 at 95.8%.
+      - `NuAnimCurveCalcVal2` (`0x5472c0`): mask bit count, then a Hermite between
+        `NUANIMKEY`s or a held/snapped step.
+      - `NuAnimCurve2CalcValEx` (`0x5473e0`, was stubbed): boolean, big, intermediate,
+        time-scaled and small, and integer keys. The PS2 key types are now in
+        `nuanim.h`.
+      - `NuAnimCurve2SetApplyToJoint` (`0x547de0`) and `NuAnimCurveSetApplyToMatrix`
+        (`0x547e20`, rotation/scale/translation, then mirrored in z).
+      - `NuAnimCurve2SetApplyToMatrix` (`0x548010`) is at 95.8%: our build pops the
+        arguments before storing the result (`docs/matching.md` open questions).
+      - Hook test: 554 functions redirected.
+- [ ] `nuanim.c` part 3: `NuAnimCurve2SetApplyToJointTransLoc` (`0x547840`, 1430 bytes,
+      stubbed in `nu3d_stubs.c`).
+      - 11 parameters; PS2 locals include `procanim_flags`, `inv_scale` and a locator
+        offset.
+      - Needs `NUJOINTDATA` and `NUJOINTANIM` (PS2 types).
+      - After it, `nuanim.o` is done. The PS2 functions not in the PC object
+        (`NuAnimDataRead`/`Write`, blend-to-joint, ...) were dropped by the PC linker or
+        never built.
 
 Notes for later units:
 

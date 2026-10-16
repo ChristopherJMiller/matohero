@@ -236,6 +236,10 @@ float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
 }
 
+// STUB: BIONICLE 0x547840
+void NuAnimCurve2SetApplyToJointTransLoc(NUANIMCURVE2 *animcurveset, char *curveflags, char curvesetflags, NUANIMTIME *atime, NUJOINTDATA *jointdata, NUVEC *scale, NUVEC *parentscale, NUMTX *T, NUJOINTANIM *offset, NUVEC *trans1, NUVEC *loc_off) {
+}
+
 // STUB: BIONICLE 0x552ef0
 void NuAnimBuffInit(int njoints, VARIPTR *buff, VARIPTR buffend) {
 }

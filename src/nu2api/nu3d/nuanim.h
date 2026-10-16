@@ -3,6 +3,19 @@
 
 #include "nutypes.h"
 #include "numath.h"
+#include "nurndr.h"
+
+typedef struct nujointdata_s NUJOINTDATA;
+
+typedef enum NUANIMKEYTYPES_e {
+    NUANIMKEYTYPE_NONE = 0,
+    NUANIMKEYTYPE_BIG = 1,
+    NUANIMKEYTYPE_SMALL = 2,
+    NUANIMKEYTYPE_INTEGER = 3,
+    NUANIMKEYTYPE_BOOLEAN = 4,
+    NUANIMKEYTYPE_INTERMEDIATE = 5,
+    NUANIMKEYTYPE_INTERMEDIATE_TIMESCALE = 6
+} NUANIMKEYTYPES;
 
 /* Keyframed animation curves (PS2 layouts). */
 typedef struct nuanimkey_s {
@@ -41,6 +54,31 @@ typedef struct nuanimdata_s {
     int nchunks;
     NUANIMDATACHUNK **chunks;
 } NUANIMDATA;
+
+/* Packed key formats for NUANIMCURVE2 data. */
+typedef struct NUANIMKEYBIG_s {
+    float time;
+    float dtime;
+    float val;
+    float grad;
+} NUANIMKEYBIG;
+
+typedef struct NUANIMKEYSMALL_s {
+    short val;
+    char grad;
+    unsigned char time;
+} NUANIMKEYSMALL;
+
+typedef struct NUANIMKEYINTERMEDIATE_s {
+    short val;
+    char grad;
+    unsigned short time;
+} NUANIMKEYINTERMEDIATE;
+
+typedef struct NUANIMKEYINTEGER_s {
+    float val;
+    float time;
+} NUANIMKEYINTEGER;
 
 typedef struct nuanimcurvedata_s {
     unsigned int *mask;
@@ -91,6 +129,18 @@ void NuAnimInit(int max_joints, VARIPTR *buff, VARIPTR buffend);
 NUANIMDATA2 *NuAnimData2FixPtrs(NUANIMDATA2 *animdata, int address_offset, int RelocateFlag);
 void NuAnimDataCalcTime(NUANIMDATA *animdata, float time, NUANIMTIME *atime);
 void NuAnimData2CalcTime(NUANIMDATA2 *animdata, float time, NUANIMTIME *atime);
+float NuAnimCurveCalcVal2(NUANIMCURVE *animcurve, NUANIMTIME *atime);
+float NuAnimCurve2CalcValEx(NUANIMCURVE2 *animcurve, NUANIMTIME *atime, NUANIMKEYTYPES keytype);
+void NuAnimCurve2SetApplyToJointTransLoc(NUANIMCURVE2 *animcurveset, char *curveflags, char curvesetflags,
+                                         NUANIMTIME *atime, NUJOINTDATA *jointdata, NUVEC *scale,
+                                         NUVEC *parentscale, NUMTX *T, NUJOINTANIM *offset, NUVEC *trans1,
+                                         NUVEC *loc_off);
+void NuAnimCurve2SetApplyToJoint(NUANIMCURVE2 *animcurveset, char *curveflags, char curvesetflags,
+                                 NUANIMTIME *atime, NUJOINTDATA *jointdata, NUVEC *scale, NUVEC *parentscale,
+                                 NUMTX *T, NUJOINTANIM *offset);
+void NuAnimCurveSetApplyToMatrix(NUANIMCURVESET *animcurveset, NUANIMTIME *atime, NUMTX *T);
+void NuAnimCurve2SetApplyToMatrix(NUANIMCURVE2 *animcurveset, char *curveflags, char curvesetflags,
+                                  NUANIMTIME *atime, NUMTX *T);
 void NuPause(int paused);
 int NuIsPaused(void);
 NUANIMDATA2 *NuAnimData2Fixup(int fsize, NUANIMDATAHDR **animhdr);
