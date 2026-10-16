@@ -149,10 +149,6 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 void NuRndrSphere(NUVEC *pos, float radius, unsigned int col, float yscale) {
 }
 
-/* nuqfnt.c: the glyph renderer behind NuQFntPrintW/U (name from saga). */
-// STUB: BIONICLE 0x537bf0
-void NuQFntPrintCharW(NUQFNT *fv, NUWCHAR *txt, NUQFNT_PRINTMODE mode) {
-}
 
 // STUB: BIONICLE 0x54b9c0
 void NuTexDestroy(int tid) {

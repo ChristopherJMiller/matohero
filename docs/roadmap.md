@@ -872,11 +872,18 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         sets `b = 0` before `NuRndrBegin3d`, which put `b` in memory as in the
         original. Three float slots (`i`'s counter, `sa`, `cb`) are still rotated;
         declaration order and loop direction don't move them.
-      - `NuRndrAddVtx3d` is `__inline` in `nurndr.h` (annotated there). The sphere
-        loops have it inlined, the straight-line callers call the out-of-line copy,
-        as in the original.
-- [ ] `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, stubbed): the glyph renderer, on the
-      inline vertex helpers and `NuRndrAddVtx2d`/`NuRndrAddVtx3d`.
+      - The sphere's inlined vertex add is a `static __inline` copy in `nurndr2d.c`;
+        `NuRndrAddVtx3d` itself is a plain function in `nuqfnt.c`.
+- [x] `NuQFntPrintCharW` (`0x537bf0`, 1543 bytes, was stubbed) effective.
+      - The glyph renderer. Screen-space rectangles, or two triangles per glyph at the
+        font's matrix (mode bit 2). Mode bit 0 right-aligns digits in the width of '0'.
+      - Written from the saga engine's version, mapped onto the PC queue.
+      - New inline helpers `NuRndrPushCoordMode`/`NuRndrPopCoordMode` (stack of 16).
+      - It needed `NuRndrAddVtx3d` as a plain function earlier in `nuqfnt.c`, so the
+        x87 stack survives the calls (`docs/matching.md`).
+      - The only difference left is `nurndr_coord_mode[sp - 1]` naming another global.
+      - Hook test: 533 functions redirected; all the text on the title and menus draws
+        through it.
 
 Notes for later units:
 

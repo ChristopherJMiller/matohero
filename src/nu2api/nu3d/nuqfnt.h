@@ -139,7 +139,6 @@ void NuQFntPrintW(NUQFNT *fv, NUWCHAR *txt);
 void NuQFntPrintU(NUQFNT *fv, char *txt);
 void NuQFntPrintEx(NUQFNT *fnt, int x, int y, int origin, char *fmt, ...);
 
-/* Not decompiled yet (nu3d_stubs.c). */
 void NuQFntPrintCharW(NUQFNT *fv, NUWCHAR *txt, NUQFNT_PRINTMODE mode);
 
 #endif

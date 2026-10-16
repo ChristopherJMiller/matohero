@@ -148,6 +148,22 @@ static __inline void NuRndrVtxUV3d(float u, float v) {
     }
 }
 
+/* Pushes and pops the coordinate mode for screen-space vertices; the stack holds 16
+ * (names ours). */
+static __inline void NuRndrPushCoordMode(int mode) {
+    if (nurndr_coord_sp < 15) {
+        nurndr_coord_sp++;
+        NuRndrSetCoordMode(mode);
+    }
+}
+
+static __inline void NuRndrPopCoordMode(void) {
+    if (nurndr_coord_sp > 0) {
+        nurndr_coord_sp--;
+        NuRndrSetCoordMode(nurndr_coord_mode[nurndr_coord_sp]);
+    }
+}
+
 /* Ends a 3D primitive: a dropped one gets no vertices. */
 static __inline void NuRndrEnd3d(void) {
     if (!nurndrq_full3d && nurndrq_skip3d) {
@@ -171,28 +187,8 @@ void NuRndr3dLine(float x0, float y0, float z0, float x1, float y1, float z1, un
 void NuRndrWireSphere(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl);
 void NuRndrWireBox(NUVEC *min, NUVEC *max, NUMTX *mtx, NUCOLOUR32 col);
 
-/* Adds the 3D vertex at the stream's write position, after its colour was set; a full
- * stream drops the primitive (PC; name ours). __inline: the sphere loops have it inlined,
- * other callers call the copy at 0x536d10 (placed with nuqfnt.c's code). */
-// FUNCTION: BIONICLE 0x536d10
-__inline void NuRndrAddVtx3d(float x, float y, float z) {
-    NUVTX_TLCTC1 *v;
-
-    v = (NUVTX_TLCTC1 *)nurndrq_vb[1].ptr;
-    if (nurndrq_full3d || nurndrq_skip3d) {
-        return;
-    }
-    if ((unsigned char *)(v + nurndrq_vb[1].start) >= nurndrq_vb[1].end) {
-        nurndrq_skip3d = 1;
-        return;
-    }
-    v->pnt.x = x;
-    v->pnt.y = y;
-    v->pnt.z = z;
-    v++;
-    nurndrq_vb[1].ptr = (unsigned char *)v;
-    ((NURNDRQCMDPRIM *)nurndrq_tail3d)->nverts++;
-}
+/* nuqfnt.c (name ours). */
+void NuRndrAddVtx3d(float x, float y, float z);
 
 /* PC renderer pieces, not decompiled yet (nu3d_stubs.c; names ours). */
 int NuRndrFogEnable(int enable);

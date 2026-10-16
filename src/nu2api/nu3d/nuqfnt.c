@@ -70,6 +70,31 @@ NUQFNT_CSMODE NuQFntCSModeStack[16];
 // GLOBAL: BIONICLE 0x36075c0
 NUQFNT_PRINTMODE NuQFntModeStack[16];
 
+/* Adds the 3D vertex at the stream's write position, after its colour was set; a full
+ * stream drops the primitive (PC; name ours). It sits at the start of the font code.
+ * Being a plain function defined here first lets NuQFntPrintCharW keep its UVs on the
+ * x87 stack across the calls, as the original does (an __inline one isn't known to be
+ * FPU-free). nurndr2d.c's sphere loops inline their own copy (NuRndrAddVtx3dInline). */
+// FUNCTION: BIONICLE 0x536d10
+void NuRndrAddVtx3d(float x, float y, float z) {
+    NUVTX_TLCTC1 *v;
+
+    v = (NUVTX_TLCTC1 *)nurndrq_vb[1].ptr;
+    if (nurndrq_full3d || nurndrq_skip3d) {
+        return;
+    }
+    if ((unsigned char *)(v + nurndrq_vb[1].start) >= nurndrq_vb[1].end) {
+        nurndrq_skip3d = 1;
+        return;
+    }
+    v->pnt.x = x;
+    v->pnt.y = y;
+    v->pnt.z = z;
+    v++;
+    nurndrq_vb[1].ptr = (unsigned char *)v;
+    ((NURNDRQCMDPRIM *)nurndrq_tail3d)->nverts++;
+}
+
 // FUNCTION: BIONICLE 0x536d70
 __inline void NuQFntPushPrintMode(NUQFNT_PRINTMODE newmode) {
     if (NuQFntModeStackIndex < 16) {
@@ -673,6 +698,134 @@ NUQFNT *NuQFntLoadPtr(char *name, char *texname, int unknown3, int unknown4, VAR
     }
     *ptr = oldptr;
     return NULL;
+}
+
+/* Draws a string of glyph indices on the immediate-mode renderer: screen-space
+ * rectangles in PS2 screen units, or with mode bit 2 two triangles per glyph at the
+ * font's matrix. Mode bit 0 right-aligns digits in the width of '0'. The PC version of
+ * the PS2's stream printer (name from the saga engine). */
+// FUNCTION: BIONICLE 0x537bf0
+void NuQFntPrintCharW(NUQFNT *fv, NUWCHAR *txt, NUQFNT_PRINTMODE mode) {
+    VUFNT_PC *pc;
+    VUCHAR *glyph;
+    unsigned int colour;
+    NUWCHAR c;
+    float x;
+    float y;
+    float z;
+    float iw;
+    float ih;
+    float height;
+    float space;
+    float w;
+    float left;
+    float right;
+    float top;
+    float bottom;
+    int is3d;
+
+    pc = (VUFNT_PC *)((VUFNT *)fv)->psdata;
+    x = pc->x;
+    y = pc->y;
+    z = pc->z;
+    if (txt == NULL) {
+        return;
+    }
+    if (((VUFNT *)fv)->mtl->tid > 0) {
+        iw = 1.0f / NuTexWidth(((VUFNT *)fv)->mtl->tid);
+        ih = 1.0f / NuTexHeight(((VUFNT *)fv)->mtl->tid);
+    } else {
+        iw = 1.0f;
+        ih = 1.0f;
+    }
+    height = *((VUFNT *)fv)->scale_y * ((VUFNT *)fv)->height;
+    if (nuqfnt_space_width != 0.0f) {
+        space = nuqfnt_space_width * *((VUFNT *)fv)->scale_x;
+    } else {
+        space = ((VUFNT *)fv)->spacewidth * *((VUFNT *)fv)->scale_x;
+    }
+    NuRndrPushCoordMode(0);
+    is3d = mode & 4;
+    if (is3d) {
+        NuRndrBegin3d(0, 7, ((VUFNT *)fv)->mtl, &((VUFNT_PC *)((VUFNT *)fv)->psdata)->mtx);
+    } else {
+        NuRndrBegin2d(4, 7, ((VUFNT *)fv)->mtl);
+    }
+    colour = pc->abgr;
+    c = *txt;
+    while (c != 0) {
+        txt++;
+        glyph = &((VUFNT *)fv)->chars[c];
+        if (c == ' ') {
+            w = space;
+        } else {
+            w = glyph->w * *((VUFNT *)fv)->scale_x;
+        }
+        if (is3d) {
+            top = y - height;
+            bottom = y;
+        } else {
+            top = y;
+            bottom = height + y;
+        }
+        if ((mode & 1) && c >= '0' && c <= '9') {
+            float zw;
+
+            zw = ((VUFNT *)fv)->chars[(short)UnicodeToIndexFast(((VUFNT *)fv)->index_table.w, ((VUFNT *)fv)->unicodetablesize, '0')].w * *((VUFNT *)fv)->scale_x;
+            left = x + (zw - w);
+            right = (zw - w) + w + x;
+            w = zw;
+        } else {
+            left = x;
+            right = w + x;
+        }
+        if (c != ' ') {
+            if (is3d) {
+                float u0;
+                float v0;
+                float u1;
+                float v1;
+
+                u0 = iw * glyph->u;
+                v0 = ih * glyph->v;
+                u1 = (glyph->w + glyph->u) * iw;
+                v1 = (glyph->v + ((VUFNT *)fv)->height) * ih;
+                NuRndrVtxCol3d(colour);
+                NuRndrVtxUV3d(u0, v1);
+                NuRndrAddVtx3d(left, top, z);
+                NuRndrVtxCol3d(colour);
+                NuRndrVtxUV3d(u1, v1);
+                NuRndrAddVtx3d(right, top, z);
+                NuRndrVtxCol3d(colour);
+                NuRndrVtxUV3d(u1, v0);
+                NuRndrAddVtx3d(right, bottom, z);
+                NuRndrVtxCol3d(colour);
+                NuRndrVtxUV3d(u1, v0);
+                NuRndrAddVtx3d(right, bottom, z);
+                NuRndrVtxCol3d(colour);
+                NuRndrVtxUV3d(u0, v0);
+                NuRndrAddVtx3d(left, bottom, z);
+                NuRndrVtxCol3d(colour);
+                NuRndrVtxUV3d(u0, v1);
+                NuRndrAddVtx3d(left, top, z);
+            } else {
+                NuRndrVtxCol2d(colour);
+                NuRndrVtxUV2d(iw * glyph->u, ih * glyph->v);
+                NuRndrAddVtx2d(left, top);
+                NuRndrVtxCol2d(colour);
+                NuRndrVtxUV2d((glyph->w + glyph->u) * iw, (glyph->v + ((VUFNT *)fv)->height) * ih);
+                NuRndrAddVtx2d(right, bottom);
+            }
+        }
+        x = *((VUFNT *)fv)->scale_x * ((VUFNT *)fv)->icgap + w + x;
+        c = *txt;
+    }
+    if (is3d) {
+        NuRndrEnd3d();
+    } else {
+        NuRndrEnd2d();
+    }
+    NuRndrPopCoordMode();
 }
 
 /* Loads the built-in font as the system font, once. Its slot in the PC name list

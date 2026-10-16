@@ -457,11 +457,18 @@ exact; `tools/permute.py` automates some of them.
   corners (`c0 = &v[0]`, `c1 = &v[1]`) gave those reloads; `v[1]` itself let MSVC keep
   the value. A `for (i = 0; i < n; i++)` counter got its separate down-counter
   (13.6% → exact).
-- **A function inlined in some callers and called in others is `__inline`.**
-  `NuRndrAddVtx3d` (0x536d10) is called by the straight-line 3D helpers but written out
-  in full inside `NuRndrWireSphere`'s loops. Defining it `__inline` in `nurndr.h`
-  reproduced both: MSVC inlined it in the loops and kept the calls elsewhere. reccmp
-  takes a `// FUNCTION:` marker on a header definition, and the COMDAT copy matched.
+- **x87 values that live across a call: the callee is a plain function defined earlier
+  in the same file.** MSVC keeps floats on the x87 stack across a call only if the
+  callee is a function it has already compiled in this file and knows doesn't touch the
+  FPU (checked with `tools/msvctest.py`). An external function or a non-inlined
+  `__inline` one makes it spill them to the stack. `NuQFntPrintCharW` keeps three
+  glyph UVs on the FPU across its `NuRndrAddVtx3d` calls. With `NuRndrAddVtx3d` as a
+  header `__inline` the frame was 12 bytes bigger (62% → 94%). Defining it as a plain
+  function at the top of `nuqfnt.c` gave 98% (exact apart from one address). That's
+  also where it sits in the binary, at the start of the font code.
+  `NuRndrWireSphere` (`nurndr2d.c`), which has the vertex add written out in its loops,
+  gets that from its own `static __inline` copy (`NuRndrAddVtx3dInline`); the file's
+  other 3D functions call the real one.
 - **A test after the inner loop's guard is a load before the calls.**
   `NuMtlRenderItems` tests `mtl->rs`, calls two setup functions, then loops over the list
   without reloading it, and tests it again before the loop. `if (mtl->rs != NULL) {

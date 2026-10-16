@@ -285,6 +285,27 @@ void NuRndr3dLine(float x0, float y0, float z0, float x1, float y1, float z1, un
     NuRndrEnd3d();
 }
 
+/* NuRndrAddVtx3d (nuqfnt.c) as an inline copy: the sphere loops have it written out,
+ * while this file's other 3D functions call the real one (name ours). */
+static __inline void NuRndrAddVtx3dInline(float x, float y, float z) {
+    NUVTX_TLCTC1 *v;
+
+    v = (NUVTX_TLCTC1 *)nurndrq_vb[1].ptr;
+    if (nurndrq_full3d || nurndrq_skip3d) {
+        return;
+    }
+    if ((unsigned char *)(v + nurndrq_vb[1].start) >= nurndrq_vb[1].end) {
+        nurndrq_skip3d = 1;
+        return;
+    }
+    v->pnt.x = x;
+    v->pnt.y = y;
+    v->pnt.z = z;
+    v++;
+    nurndrq_vb[1].ptr = (unsigned char *)v;
+    ((NURNDRQCMDPRIM *)nurndrq_tail3d)->nverts++;
+}
+
 /* Sine through NuTrigTable of an angle held as a float (65536 units a turn). */
 #define SPHERE_SIN(a) NuTrigTable[((int)(a) >> 1) & 0x7fff]
 
@@ -313,7 +334,7 @@ void NuRndrWireSphere(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl) {
             sb = SPHERE_SIN(b);
             NuRndrVtxCol3d(col);
             cb = SPHERE_SIN(b + 16384.0f);
-            NuRndrAddVtx3d(sb * sa, cb, sb * ca);
+            NuRndrAddVtx3dInline(sb * sa, cb, sb * ca);
             b += step;
         }
         a += step;
@@ -327,7 +348,7 @@ void NuRndrWireSphere(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl) {
         NuRndrBegin3d(3, 5, mtl, mtx);
         for (j = 0; j <= segs; j++) {
             NuRndrVtxCol3d(col);
-            NuRndrAddVtx3d(sb * SPHERE_SIN(b), cb, sb * SPHERE_SIN(b + 16384.0f));
+            NuRndrAddVtx3dInline(sb * SPHERE_SIN(b), cb, sb * SPHERE_SIN(b + 16384.0f));
             b += step;
         }
         NuRndrEnd3d();
