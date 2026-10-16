@@ -1128,10 +1128,22 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         half (78.8% → 85.9%). What's left is which stack temporaries the squares and
         partial sums get.
       - The `ReadObjSet` placeholder calls it so it is emitted.
-- [ ] `pc/nugscn.c` part 7b: `ReadObjSet` (`0x549090`, 1827 bytes, `eax` argument; calls
-      `ReEvalLevelOfDetail` twice). Then the near-misses: `ReadSplineSet` 67.5%,
-      `FixDisplayListBuffers` 74%, `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail`
-      85.9%, `ReadTexAnimSet`/`2` 86%.
+- [x] `pc/nugscn.c` part 7b: `ReadObjSet` (`0x549090`) at 86%. Every function of the
+      PC scene loader is now written (no placeholders left in `pc/nugscn.c`).
+      - It reads each gobj's geometry (0x98-byte PC `NUGEOM`s with primitive lists and
+        the self-relative `vbset`) or face-on geometry, its box, and computes its
+        bounds with the same code as `ReEvalLevelOfDetail`, now one `__forceinline`
+        helper (`GScnCalcBounds`; `/Ob1` won't inline it as `__inline`). Then it
+        chains gobjs flagged as levels of detail, grows the first one's box to cover
+        the rest and calls `ReEvalLevelOfDetail`.
+      - What's left is stack-slot assignment (the original shares slots between
+        variables of different scopes; block-scoping the per-case locals changed
+        nothing) and the bounds temporaries.
+      - The PC `NUGOBJ` is 0x70 bytes (`unknown_6c`), `NUGEOMPRIM` 0x50,
+        `NUFACEONGEOM` 0x1c.
+- [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
+      `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
+      `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
 - [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
       called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.
 

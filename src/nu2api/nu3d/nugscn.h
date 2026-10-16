@@ -165,8 +165,12 @@ typedef struct nugeom_s {
     unsigned int vb[1]; /* nvb of them */
 } NUGEOM;
 
+/* A geometry's primitive list entry (PC; 0x50 bytes, names ours). */
 typedef struct nugeomprim_s {
     struct nugeomprim_s *next;
+    int unknown_04[2];
+    int unknown_0c; /* set to 1 by the loader */
+    int unknown_10[(0x50 - 0x10) / 4];
 } NUGEOMPRIM;
 
 /* What a display list's geometry holds in place of the NUGEOMVBSET (layout ours). */
@@ -177,16 +181,15 @@ typedef struct nugeomdlset_s {
     void *unknown_0c;
 } NUGEOMDLSET;
 
-/* Face-on geometry (PS2 layout). */
+/* Face-on geometry (the PS2 layout without its DMA stream). */
 typedef struct nufaceongeom_s {
     struct nufaceongeom_s *next;
     NUMTL *mtl;
     int mtl_id;
     int faceon_type;
-    void *faceons;
+    void *faceons; /* 0x18 bytes each */
     int nfaceons;
     float faceon_radius;
-    void *dmastream;
 } NUFACEONGEOM;
 
 /* A graphics object; next_gobj chains the levels of detail. */
@@ -218,6 +221,7 @@ typedef struct nugobj_s {
     int colourref_size;
     struct nucolourref_s *focolourref;
     int focolourref_size;
+    int unknown_6c; /* PC only: the PC's NUGOBJ is 0x70 bytes */
 } NUGOBJ;
 
 typedef struct nuinstanim_s {

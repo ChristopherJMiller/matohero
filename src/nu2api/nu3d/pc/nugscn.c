@@ -198,17 +198,10 @@ static __inline float GScnSqr(float f) {
 
 #define GScnMax(a, b) ((a) > (b) ? (a) : (b))
 
-/* Sets the bounds of a gobj's levels of detail from the first one's box, and their
- * switch distances (PS2 name). */
-// FUNCTION: BIONICLE 0x548990
-static void ReEvalLevelOfDetail(NUGOBJ *gobj) {
-    NUGOBJ *prev_gobj;
-
-    prev_gobj = NULL;
-    NuEquivTollerance(0.1f);
-    if (gobj == NULL) {
-        return;
-    }
+/* Sets a gobj's centre and its radii, from the origin and from the centre: the largest
+ * distance to a corner of its box (name ours; ReadObjSet and ReEvalLevelOfDetail). Too
+ * big for /Ob1 to inline as __inline. */
+static __forceinline void GScnCalcBounds(NUGOBJ *gobj) {
     gobj->cntr.x = (gobj->min.x + gobj->max.x) * 0.5f;
     gobj->cntr.y = (gobj->min.y + gobj->max.y) * 0.5f;
     gobj->cntr.z = (gobj->max.z + gobj->min.z) * 0.5f;
@@ -260,6 +253,20 @@ static void ReEvalLevelOfDetail(NUGOBJ *gobj) {
         gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Z2 + Y2 + X2);
         gobj->cntr_r = NuFsqrt(gobj->cntr_r2);
     }
+}
+
+/* Sets the bounds of a gobj's levels of detail from the first one's box, and their
+ * switch distances (PS2 name). */
+// FUNCTION: BIONICLE 0x548990
+static void ReEvalLevelOfDetail(NUGOBJ *gobj) {
+    NUGOBJ *prev_gobj;
+
+    prev_gobj = NULL;
+    NuEquivTollerance(0.1f);
+    if (gobj == NULL) {
+        return;
+    }
+    GScnCalcBounds(gobj);
     do {
         if (prev_gobj != NULL) {
             gobj->cntr = prev_gobj->cntr;
@@ -392,9 +399,155 @@ void ReadTextureSet(NUFILE fh) {
     }
 }
 
-// STUB: BIONICLE 0x549090
+/* The gobjs, their geometry and bounds; consecutive gobjs flagged as levels of detail
+ * are chained and share their combined box. */
+// FUNCTION: BIONICLE 0x549090
 static void ReadObjSet(NUFILE fh) {
-    ReEvalLevelOfDetail(NuMemFileAddr(fh));
+    int cnt;
+    int i;
+    int j;
+    int ngeom;
+    NUGEOM *geom;
+    NUGEOM *prev_geom;
+    NUFACEONGEOM *fgeom;
+    NUFACEONGEOM *prev_fgeom;
+    NUGOBJ *gobj;
+    NUGOBJ *low_gobj;
+    NUVEC zero;
+    int flags;
+    NUGEOMPRIM *prim;
+    int size;
+
+    zero.x = 0.0f;
+    zero.y = 0.0f;
+    zero.z = 0.0f;
+    cnt = NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    gscene->gobjs = NuGScnBufferAllocAligned(cnt * sizeof(NUGOBJ *), 4);
+    memset(gscene->gobjs, 0, cnt * sizeof(NUGOBJ *));
+    gscene->numgobj = cnt;
+    for (i = 0; i < cnt; i++) {
+        flags = NuFileReadInt(fh);
+        NuFileReadInt(fh);
+        NuFileReadInt(fh);
+        NuFileReadInt(fh);
+        gobj = NuGScnBufferAllocAligned(sizeof(NUGOBJ), 4);
+        gscene->gobjs[i] = gobj;
+        memset(gobj, 0, sizeof(NUGOBJ));
+        gobj->flags = flags;
+        gobj->type = NuFileReadInt(fh);
+        switch (gobj->type) {
+        case 1:
+        case 2:
+            gobj->exdata.origin = zero;
+            ngeom = NuFileReadInt(fh);
+            if (gobj->flags & 2) {
+                gobj->exdata.lod.dist = NuFileReadFloat(fh);
+                gobj->exdata.lod.dist2 = NuFileReadFloat(fh);
+            } else {
+                NuFileReadInt(fh);
+                NuFileReadInt(fh);
+            }
+            prev_fgeom = NULL;
+            for (j = 0; j < ngeom; j++) {
+                fgeom = NuMemFileAddr(fh);
+                NuMemFileSeek(fh, sizeof(NUFACEONGEOM), 1);
+                if (j == 0) {
+                    gobj->faceon_geom = fgeom;
+                }
+                if (prev_fgeom != NULL) {
+                    prev_fgeom->next = fgeom;
+                }
+                fgeom->next = NULL;
+                fgeom->mtl = gscene->mtls[fgeom->mtl_id];
+                fgeom->faceons = NuMemFileAddr(fh);
+                NuMemFileSeek(fh, fgeom->nfaceons * 0x18, 1);
+                prev_fgeom = fgeom;
+            }
+            break;
+        case 0:
+            ngeom = NuFileReadInt(fh);
+            NuFileRead(fh, &gobj->exdata, sizeof(gobj->exdata));
+            NuFileReadInt(fh);
+            NuFileReadInt(fh);
+            NuFileReadInt(fh);
+            prev_geom = NULL;
+            for (j = 0; j < ngeom; j++) {
+                geom = NuMemFileAddr(fh);
+                NuMemFileSeek(fh, 0x98, 1); /* the PC NUGEOM */
+                if (j == 0) {
+                    gobj->geom = geom;
+                }
+                if (prev_geom != NULL) {
+                    prev_geom->next = geom;
+                }
+                geom->next = NULL;
+                geom->mtl = gscene->mtls[geom->mtl_id];
+                if (geom->prim != NULL) {
+                    geom->prim = NuMemFileAddr(fh);
+                    NuMemFileSeek(fh, sizeof(NUGEOMPRIM), 1);
+                    prim = geom->prim;
+                    prim->unknown_0c = 1;
+                    while (prim->next != NULL) {
+                        prim->next = NuMemFileAddr(fh);
+                        prim->next->unknown_0c = 1;
+                        NuMemFileSeek(fh, sizeof(NUGEOMPRIM), 1);
+                        prim = prim->next;
+                    }
+                }
+                if (geom->vbset != NULL) {
+                    size = NuFileReadInt(fh);
+                    geom->vbset = FIXUP(geom->vbset);
+                    NuMemFileSeek(fh, size - 4, 1);
+                }
+                prev_geom = geom;
+            }
+            break;
+        }
+        NuFileRead(fh, &gobj->min, sizeof(NUVEC));
+        NuFileRead(fh, &gobj->max, sizeof(NUVEC));
+        NuFileReadInt(fh);
+        NuFileReadInt(fh);
+        GScnCalcBounds(gobj);
+    }
+    low_gobj = NULL;
+    for (i = 0; i < cnt - 1; i++) {
+        gobj = gscene->gobjs[i];
+        if (low_gobj != NULL && low_gobj != gobj) {
+            if (gobj->max.x > low_gobj->max.x) {
+                low_gobj->max.x = gobj->max.x;
+            }
+            if (gobj->max.y > low_gobj->max.y) {
+                low_gobj->max.y = gobj->max.y;
+            }
+            if (gobj->max.z > low_gobj->max.z) {
+                low_gobj->max.z = gobj->max.z;
+            }
+            if (gobj->min.x < low_gobj->min.x) {
+                low_gobj->min.x = gobj->min.x;
+            }
+            if (gobj->min.y < low_gobj->min.y) {
+                low_gobj->min.y = gobj->min.y;
+            }
+            if (gobj->min.z < low_gobj->min.z) {
+                low_gobj->min.z = gobj->min.z;
+            }
+        }
+        if (gobj->flags & 2) {
+            gobj->next_gobj = gscene->gobjs[i + 1];
+            if (low_gobj == NULL) {
+                low_gobj = gobj;
+            }
+        } else {
+            if (low_gobj != NULL) {
+                ReEvalLevelOfDetail(low_gobj);
+            }
+            low_gobj = NULL;
+        }
+    }
+    if (low_gobj != NULL) {
+        ReEvalLevelOfDetail(low_gobj);
+    }
 }
 
 /* The vertex/index buffer block (PC only; layouts and names ours). Offsets are from the
