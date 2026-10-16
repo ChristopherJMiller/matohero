@@ -519,6 +519,14 @@ exact; `tools/permute.py` automates some of them.
   that `instNuGCutSceneSetPos`/`SetMtx` call. `instNuGCutSceneInit` has the body
   inline, minus the matrix part, because it passes `NULL`. Marking the helper `__inline`
   matched all four functions.
+- **A large caller can refuse a `static __inline` helper; use `__forceinline`.**
+  `instNuGCutSceneSwapBuffers` stayed a call inside the 2 KB `instNuGCutSceneUpdate`
+  until it was `__forceinline`. `quitStreamingCutscene` stays exact with the same helper.
+- **A helper that returns a status: put the failure branch first.** With the swap
+  helper inlined, `if (instNuGCutSceneSwapBuffers(icutscene) == 0) { fail } else { … }`
+  reproduced the original block order: the `doublebuff` else-branch and the failure
+  block placed after `copyAnims` (91.2% → 93.4%). `if (swap) { … } else { fail }`, and
+  `||`, nested or result-variable forms of the helper, kept them inline.
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.
@@ -1019,6 +1027,13 @@ exact; `tools/permute.py` automates some of them.
     does match. There, a spilled value is reloaded between the call and the `fstp`,
     and our `add esp` then comes after the store as well.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.
+- **`instNuGCutSceneUpdate` (93.4%).** `gframe += cutscene->nframes` loads `gframe` first
+  in ours and `nframes` first in the original; `nframes + gframe`, and moving it before
+  `chain_index++`, don't change that. The `next_loaded = 0` before
+  `instNuGCutSceneStart` is `mov esi, [flags]; and; push; mov [flags], esi` in the
+  original and `and [flags], imm` in ours, which lets ours share the tail of the
+  repeat/loop restart. Clearing it in both copy branches, or swapping the copy
+  `if`, doesn't help; a 400-variant permuter run found nothing.
 - **`instNuGCutCamSysUpdate`'s early index load.** Before `next_switch <
   camchanges->nchanges`, the original loads `camchanges` into `edx` and then widens the
   byte index; ours widens first. `(int)`, `(unsigned int)`, `!(a >= b)` and swapping

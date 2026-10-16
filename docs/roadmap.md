@@ -1425,8 +1425,9 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         two calls, with the non-preload path first, so MSVC hoists the shared `push 0`.
         The three paths of the version-10 load end in one shared Remap call.
       - Hook test: 733 functions redirected.
-- [x] `gamelib/gcutscn.c` part 16: `instNuGCutScenePrevChunk` (`0x5606a0`, static, name
-      ours; inline on PS2) steps a streamed instance that plays backwards. It is exact.
+- [x] `gamelib/gcutscn.c` part 16: `quitStreamingCutscene` (`0x5606a0`, static; first
+      named `instNuGCutScenePrevChunk`, renamed in part 19) skips a streamed instance to
+      its last chunk. It is exact.
       Places `cutscene_load_instance` (`0x34b6d28`).
       - `StateAnimEvaluate` now passes `newstate` on the stack as the original does, using
         plain `while` loops with `statechanged = 1` inside them and
@@ -1448,8 +1449,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `cutscenecam_focusloc` and the `cutscenecam_*` depth-of-field globals,
       `CameraDOFHack` and `cutscenecamchange`.
       - Hook test: 739 functions redirected.
-- [ ] `gamelib/gcutscn.c` last part: the 2151-byte instance update at `0x562230`
-      (gcutscn code, not `nuobject.o`).
+- [x] `gamelib/gcutscn.c` part 19: `instNuGCutSceneUpdate` (`0x562230`, static), the
+      per-frame instance update: sound request, sound-stream wait, autostart, skipping,
+      frame stepping (loop, oscillate, repeat, chain, and streaming the next chunk at
+      either end), then the camera, trigger and rigid updates. 93.4%: the `gframe` add
+      loads its operands the other way round, and one flag clear before
+      `instNuGCutSceneStart` is a load/and/store where ours is an `and` to memory (so
+      ours shares a tail the original doesn't). Places `do_cameras`, `do_rigids`,
+      `cutscene_synchro_counter`, `cutscene_quit_prompt`, `cutscene_has_quit`,
+      `cutscene_lock_player`, `termcutstream_hack` and `NuCutSceneRequestSFX`.
+      - `0x5606a0` is PS2's `quitStreamingCutscene` (same calls, called from the same
+        place, same `(icutscene, _FRAMETIME)` signature). It was `instNuGCutScenePrevChunk`.
+      - The buffer swap both of them inline is `instNuGCutSceneSwapBuffers` (name as
+        saga's; inline on PC and PS2).
+      - Hook test: 739 functions redirected (the update itself isn't hooked yet).
+- [ ] `gamelib/gcutscn.c` next: the gap `0x562aa0`–`0x5632ef` (17 functions). The object
+      map can't tell `gcutscn.o` from `nuobject.o` there. `0x562aa0` calls
+      `instNuGCutSceneUpdate`, so it is gcutscn code (probably
+      `NuGCutSceneSysUpdate`).
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`

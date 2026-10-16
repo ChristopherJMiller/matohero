@@ -104,6 +104,31 @@ int processdeb;
 // GLOBAL: BIONICLE 0x34b6d28
 instNUGCUTSCENE *cutscene_load_instance;
 
+// GLOBAL: BIONICLE 0x617124
+static int do_cameras = 1;
+
+// GLOBAL: BIONICLE 0x617128
+static int do_rigids = 1;
+
+// GLOBAL: BIONICLE 0x34b6cfc
+static int cutscene_synchro_counter;
+
+/* Set when the player asks to skip and a skippable cutscene should prompt, or has quit. */
+// GLOBAL: BIONICLE 0x34b6d20
+int cutscene_quit_prompt;
+
+// GLOBAL: BIONICLE 0x34b6d24
+int cutscene_has_quit;
+
+// GLOBAL: BIONICLE 0x34b6d2c
+int cutscene_lock_player;
+
+// GLOBAL: BIONICLE 0x34b6d30
+int termcutstream_hack;
+
+// GLOBAL: BIONICLE 0x34b6d68
+NUCUTSCENEREQUESTSFX *NuCutSceneRequestSFX;
+
 // GLOBAL: BIONICLE 0x34b6d04
 char set_cutscenecammtx;
 
@@ -1961,27 +1986,39 @@ void instNuGCutSceneStart(instNUGCUTSCENE *icutscene) {
     }
 }
 
-/* Steps a streamed instance playing backwards: back to the last chunk once the first one
- * has played, or asks for the previous chunk to be loaded (inline on PS2; name ours). */
+/* Points the load buffer at the stream buffer not in use and flips doublebuff, unless a
+ * load is already in progress or pending. Returns whether it did (inline on PC and PS2;
+ * name as saga's). */
+static __forceinline int instNuGCutSceneSwapBuffers(instNUGCUTSCENE *icutscene) {
+    if (icutscene->load_in_progress) {
+        return 0;
+    }
+    if (icutscene->load_buffer.voidptr != NULL) {
+        return 0;
+    }
+    if (icutscene->doublebuff) {
+        icutscene->doublebuff = 0;
+        icutscene->load_buffer = icutscene->streambuff[1];
+    } else {
+        icutscene->doublebuff = 1;
+        icutscene->load_buffer = icutscene->streambuff[0];
+    }
+    return 1;
+}
+
+/* Skips a streamed cutscene: jumps to its last chunk if that is next, or asks for the
+ * last chunk to be loaded. */
 // FUNCTION: BIONICLE 0x5606a0
-static void instNuGCutScenePrevChunk(instNUGCUTSCENE *icutscene, float dt) {
+static void quitStreamingCutscene(instNUGCUTSCENE *icutscene, float _FRAMETIME) {
     if (icutscene->chain_index == icutscene->Firstcutscene->nchunks) {
         icutscene->cframe = icutscene->cutscene->nframes - 1.0f;
     }
-    icutscene->cframe -= dt * icutscene->rate;
+    icutscene->cframe -= _FRAMETIME * icutscene->rate;
     if (cutscene_load_instance != NULL) {
         return;
     }
     if (icutscene->chain_index == icutscene->Firstcutscene->nchunks - 1) {
-        if (!icutscene->load_in_progress && icutscene->load_buffer.voidptr == NULL) {
-            if (icutscene->doublebuff) {
-                icutscene->doublebuff = 0;
-                icutscene->load_buffer = icutscene->streambuff[1];
-            } else {
-                icutscene->doublebuff = 1;
-                icutscene->load_buffer = icutscene->streambuff[0];
-            }
-        }
+        instNuGCutSceneSwapBuffers(icutscene);
         if (NumCommonStreamingBuffers < 2) {
             copyAnims(icutscene->cutscene, icutscene->streambuff[icutscene->doublebuff & 1].voidptr);
         } else {
@@ -2928,24 +2965,249 @@ void instNuGCutSceneDestroy(instNUGCUTSCENE *icutscene) {
     }
 }
 
-/* Calls the static clip test so it is emitted (with its register argument) until its
- * caller, instNuGCutSceneUpdate, is decompiled. */
-void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
+/* Advances an instance by one frame: requests its sound when the camera is inside its
+ * sound box, waits for the sound stream, starts it, handles skipping, steps the frame
+ * (looping, oscillating, repeating, chaining and streaming the next chunk at either end)
+ * and updates its cameras, triggers and rigids. */
+// FUNCTION: BIONICLE 0x562230
+static void instNuGCutSceneUpdate(instNUGCUTSCENE *icutscene, int paused, int quit, float _FRAMETIME) {
+    NUGCUTSCENE *cutscene;
+    float dt;
+    NUMTX *cammtx;
+
+    cutscene = icutscene->cutscene;
+    icutscene->synchro_counter = cutscene_synchro_counter;
+    icutscene->camera_change = 0;
+    if (icutscene->is_disabled) {
+        return;
+    }
+    if (cutscene->preload) {
+        return;
+    }
+    icutscene->FrameTime = _FRAMETIME;
+    if (NuCutSceneRequestSFX != NULL && cutscene->hassfx && icutscene->got_soundbox) {
+        cammtx = NuCameraGetMtx();
+        if (cammtx != NULL && cammtx->_30 < icutscene->sboxmax.x && cammtx->_30 > icutscene->sboxmin.x &&
+            cammtx->_31 < icutscene->sboxmax.y && cammtx->_31 > icutscene->sboxmin.y &&
+            cammtx->_32 < icutscene->sboxmax.z && cammtx->_32 > icutscene->sboxmin.z) {
+            NuCutSceneRequestSFX(icutscene);
+        }
+    }
+    icutscene->waitsoundstream = 0;
+    if (icutscene->SoundStreamId != 0 && !icutscene->played_first_frame && icutscene->waitsoundtimer != 0) {
+        icutscene->waitsoundtimer--;
+        icutscene->waitsoundstream = 1;
+        paused = 1;
+    }
+    if (!icutscene->is_playing) {
+        if (icutscene->played_first_frame) {
+            return;
+        }
+        if (!icutscene->autostart) {
+            return;
+        }
+        instNuGCutSceneStart(icutscene);
+    }
+    if (cutscene->preload && !icutscene->next_loaded) {
+        return;
+    }
+    if (icutscene->cutscene->version >= 2 && icutscene->is_streaming && cutscene_load_instance == NULL &&
+        !icutscene->next_loaded) {
+        if (icutscene->chain_index != icutscene->Firstcutscene->nchunks) {
+            cutscene_load_instance = icutscene;
+        } else if (icutscene->next_preload != NULL) {
+            cutscene_load_instance = icutscene->next_preload;
+            icutscene->next_preload = NULL;
+        }
+    }
     instNuGCutSceneClipTest(icutscene);
+    if (!icutscene->is_visible) {
+        return;
+    }
+    if (icutscene->is_paused) {
+        paused = 1;
+    }
+    if ((termcutstream_hack != 0 || icutscene->can_quit) && cutscene->version >= 2 && cutscene->is_streaming) {
+        if (quit) {
+            icutscene->is_quitting = 1;
+        } else {
+            cutscene_quit_prompt = 1;
+        }
+    } else if (icutscene->can_quit) {
+        if (quit) {
+            icutscene->cframe = (cutscene->nframes - 1.0f) - _FRAMETIME * icutscene->rate;
+            cutscene_has_quit = 1;
+        } else {
+            cutscene_quit_prompt = 1;
+        }
+    }
+    if (icutscene->lock_player) {
+        cutscene_lock_player = 1;
+    }
+    if (icutscene->played_first_frame) {
+        if (!paused) {
+            icutscene->cframe += _FRAMETIME * icutscene->rate;
+            if (icutscene->is_quitting) {
+                quitStreamingCutscene(icutscene, _FRAMETIME);
+            }
+            if (icutscene->cframe < 1.0f) {
+                if (icutscene->oscillate) {
+                    if (icutscene->looping) {
+                        if (icutscene->rate < 0.0f) {
+                            icutscene->rate = -icutscene->rate;
+                        }
+                        icutscene->cframe = 2.0f - icutscene->cframe;
+                    } else if (icutscene->repeat > 0) {
+                        dt = 1.0f - icutscene->cframe;
+                        icutscene->repeat--;
+                        instNuGCutSceneStart(icutscene);
+                        icutscene->cframe += dt;
+                        icutscene->played_first_frame = 1;
+                    } else if (icutscene->next_to_play != NULL) {
+                        dt = 1.0f - icutscene->cframe;
+                        instNuGCutSceneEndFirstFrame(icutscene);
+                        instNuGCutSceneStart(icutscene->next_to_play);
+                        icutscene->next_to_play->cframe += dt;
+                        instNuGCutSceneClipTest(icutscene->next_to_play);
+                        instNuGCutSceneUpdate(icutscene->next_to_play, 0, quit, _FRAMETIME);
+                        icutscene->next_to_play = NULL;
+                        return;
+                    } else {
+                        instNuGCutSceneEndFirstFrame(icutscene);
+                        return;
+                    }
+                } else if (icutscene->dont_stop_at_start) {
+                    icutscene->cframe = 1.0f;
+                } else {
+                    instNuGCutSceneEndFirstFrame(icutscene);
+                }
+            } else if (icutscene->cframe >= cutscene->nframes - 1.0f) {
+                if (icutscene->cutscene->version >= 2 && icutscene->cutscene->is_streaming) {
+                    if (icutscene->chain_index >= icutscene->Firstcutscene->nchunks) {
+    if (icutscene->wait_at_end) {
+                            icutscene->cframe = cutscene->nframes - 1.0f;
+                            icutscene->is_finished = 1;
+                        } else {
+                            instNuGCutSceneEnd(icutscene);
+                            icutscene->gframe = 0.0f;
+                        }
+                    } else if (!icutscene->next_loaded) {
+                        icutscene->cframe = icutscene->cutscene->nframes - 1.0f;
+                    } else {
+                        dt = icutscene->cframe - (icutscene->cutscene->nframes - 1.0f);
+                        if (dt > icutscene->cutscene->nframes) {
+                            dt = 0.0f;
+                        }
+                        icutscene->chain_index++;
+                        icutscene->gframe = icutscene->cutscene->nframes + icutscene->gframe;
+                        if (instNuGCutSceneSwapBuffers(icutscene) == 0) {
+                            icutscene->cframe = icutscene->cutscene->nframes - 1.0f;
+                            icutscene->chain_index--;
+                        } else {
+                            if (NumCommonStreamingBuffers < 2) {
+                                copyAnims(icutscene->cutscene, icutscene->streambuff[icutscene->doublebuff & 1].voidptr);
+                            } else {
+                                NewCopyAnims(icutscene);
+                            }
+                            icutscene->next_loaded = 0;
+                            instNuGCutSceneStart(icutscene);
+                            icutscene->cframe += dt;
+                            icutscene->played_first_frame = 1;
+                        }
+                    }
+                } else if (icutscene->oscillate) {
+                    dt = icutscene->cframe - (cutscene->nframes - 1.0f);
+                    icutscene->cframe = (cutscene->nframes - 1.0f) - dt;
+                    if (icutscene->rate > 0.0f) {
+                        icutscene->rate = -icutscene->rate;
+                    }
+                } else if (icutscene->wait_at_end) {
+                    icutscene->cframe = cutscene->nframes - 1.0f;
+                    icutscene->is_finished = 1;
+                } else {
+                    if (icutscene->endfn != NULL) {
+                        NUCUTSCENEFINISHEDCALLBACKFN *endfn = icutscene->endfn;
+                        icutscene->endfn = NULL;
+                        endfn(icutscene);
+                    }
+                    if (icutscene->repeat > 0) {
+                        icutscene->repeat--;
+                        dt = icutscene->cframe - (cutscene->nframes - 1.0f);
+                        if (dt > cutscene->nframes) {
+                            dt = 0.0f;
+                        }
+                        instNuGCutSceneStart(icutscene);
+                        icutscene->cframe += dt;
+                        icutscene->played_first_frame = 1;
+                    } else if (icutscene->next_to_play != NULL) {
+                        dt = icutscene->cframe - (cutscene->nframes - 1.0f);
+                        if (dt > cutscene->nframes) {
+                            dt = 0.0f;
+                        }
+                        instNuGCutSceneEnd(icutscene);
+                        instNuGCutSceneStart(icutscene->next_to_play);
+                        icutscene->next_to_play->cframe += dt;
+                        instNuGCutSceneClipTest(icutscene->next_to_play);
+                        instNuGCutSceneUpdate(icutscene->next_to_play, 0, quit, _FRAMETIME);
+                        icutscene->next_to_play = NULL;
+                        return;
+                    } else if (icutscene->looping) {
+                        dt = icutscene->cframe - (cutscene->nframes - 1.0f);
+                        if (dt > cutscene->nframes) {
+                            dt = 0.0f;
+                        }
+                        instNuGCutSceneStart(icutscene);
+                        icutscene->cframe += dt;
+                        icutscene->played_first_frame = 1;
+                    } else {
+                        instNuGCutSceneEnd(icutscene);
+                    }
+                }
+            }
+        }
+    } else if (!paused) {
+        icutscene->played_first_frame = 1;
+    }
+    if (!icutscene->is_playing) {
+        return;
+    }
+    icutscene->eval_frame = icutscene->cframe;
+    if (icutscene->inverted) {
+        if (do_cameras && icutscene->icameras != NULL) {
+            instNuGCutCamSysUpdate(icutscene, cutscene->nframes - icutscene->cframe);
+        }
+        if (icutscene->itriggersys != NULL) {
+            instNuGCutTriggerSysUpdate(icutscene, cutscene->nframes - icutscene->eval_frame);
+        }
+        if (do_rigids && icutscene->irigids != NULL) {
+            instNuGCutRigidSysUpdate(icutscene, cutscene->nframes - icutscene->eval_frame, paused);
+        }
+    } else {
+        if (do_cameras && icutscene->icameras != NULL) {
+            instNuGCutCamSysUpdate(icutscene, icutscene->cframe);
+        }
+        if (icutscene->itriggersys != NULL) {
+            instNuGCutTriggerSysUpdate(icutscene, icutscene->eval_frame);
+        }
+        if (do_rigids && icutscene->irigids != NULL) {
+            instNuGCutRigidSysUpdate(icutscene, icutscene->eval_frame, paused);
+        }
+    }
+}
+
+/* Calls the static instance update so it is emitted until its caller is decompiled. */
+void gcutscn_keep_update(instNUGCUTSCENE *icutscene, int paused, int quit, float _FRAMETIME) {
+    instNuGCutSceneUpdate(icutscene, paused, quit, _FRAMETIME);
 }
 
 /* The same for the statics below, until their callers are decompiled. */
 void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff, int a, int b) {
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
-    instNuGCutScenePrevChunk(icutscene, icutscene->cframe);
     instNuGCutLocatorSysReset(icutscene);
-    instNuGCutRigidSysUpdate(icutscene, icutscene->cframe, a);
-    instNuGCutCamSysUpdate(icutscene, icutscene->cframe);
     instNuGCutRigidSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);
     instNuGCutRigidSysEnd(icutscene, icutscene->cframe);
-    instNuGCutTriggerSysUpdate(icutscene, icutscene->cframe);
     instNuGCutTriggerSysReset(icutscene);
 }
 

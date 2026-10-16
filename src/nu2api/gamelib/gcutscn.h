@@ -348,7 +348,7 @@ typedef struct instNUGCUTCAMSYS_s {
     char pad[1];
 } instNUGCUTCAMSYS;
 
-typedef void NUCUTSCENEFINISHEDCALLBACKFN(void);
+typedef void NUCUTSCENEFINISHEDCALLBACKFN(struct instNUGCUTSCENE_s *icutscene);
 
 typedef struct instNUGCUTSCENE_s {
     struct instNUGCUTSCENE_s *next;
@@ -435,6 +435,7 @@ typedef void NUCUTSCENERIGIDCOLLISIONCHECK(NUGCUTRIGID *rigid, NUMTX *mtx);
 typedef void NUCUTSCENERIGIDPOSTRENDER(NUGCUTRIGID *rigid, instNUGCUTRIGID *irigid, NUMTX *mtx);
 typedef void NUCUTSCENEDESTROYCHARACTERS(NUGCUTSCENE *cutscene);
 typedef void NUCUTSCENERESETCHARACTERS(); /* arguments not known yet */
+typedef void NUCUTSCENEREQUESTSFX(instNUGCUTSCENE *icutscene);
 typedef void NUCUTSCENESFXUPDATE(NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int paused);
 
 extern NUCUTSCENEGETHGOBJ *NuCutSceneGetHGObj;
@@ -452,6 +453,11 @@ extern NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
 extern NUCUTSCENESFXUPDATE *NuCutSceneSFXUpdate;
 extern int NumCommonStreamingBuffers;
 extern instNUGCUTSCENE *cutscene_load_instance;
+extern int cutscene_quit_prompt;
+extern int cutscene_has_quit;
+extern int cutscene_lock_player;
+extern int termcutstream_hack;
+extern NUCUTSCENEREQUESTSFX *NuCutSceneRequestSFX;
 extern char set_cutscenecammtx;
 extern NUGCUTLOCFNDATA *locatorfns;
 extern char CutSceneCameraCTRL;
