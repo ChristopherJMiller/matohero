@@ -1,3 +1,4 @@
+#include "nuanim.h"
 #include "nucamera.h"
 #include "nudlist.h"
 #include "numtl.h"
@@ -235,10 +236,12 @@ float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
 }
 
-/* Whether animation is paused: a float flag at 0x348c984, truncated (name ours). */
-// STUB: BIONICLE 0x548230
-int NuAnimPaused(void) {
-    return 0;
+// STUB: BIONICLE 0x552ef0
+void NuAnimBuffInit(int njoints, VARIPTR *buff, VARIPTR buffend) {
+}
+
+// STUB: BIONICLE 0x552660
+void ANI_FixUpAddrs(void *AHdr, int Offset) {
 }
 
 /* Fog colour black (for additive blending), and back (names ours). */

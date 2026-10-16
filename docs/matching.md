@@ -247,6 +247,20 @@ exact; `tools/permute.py` automates some of them.
 - **A PS2 local list without a loop counter means no loop.** `buildFrustrum`'s four
   transform-and-`w` steps are written out (PS2 has no `i`); as a loop MSVC kept it rolled,
   since it calls a function (54% → 94%).
+  - The reverse case: a call-free loop with a constant count does get unrolled.
+    `buildBitCountTable`'s `for (j = 0; j < 8; j++) if ((i >> j) & 1) t[i]++;` comes
+    out as eight `test al, 1 << j` steps, and the loop form matched.
+- **A value kept in a callee-saved register across a call means the source used a
+  local.** `NuAnimData2Fixup` returns `*animhdr` after calling `ANI_FixUpAddrs`
+  without reloading it. Writing `(*animhdr)` throughout reloaded it (37%); a local
+  `hdr = *animhdr` matched, even though the PS2 lists only `Version`. The PS2 also
+  keeps the value in `s0`.
+  - A load the asm places before the first test is an assignment before it:
+    `Version = hdr->version;` came before the `'ANI5'` check.
+- **An early `return` vs a body inside `if (p != NULL)`.** `NuAnimData2FixPtrs`
+  shares its final `mov eax, esi` epilogue between the NULL case and the loop end.
+  `if (animdata == NULL) return animdata;` gave the NULL case its own exit (87%);
+  wrapping the rest in `if (animdata != NULL) { … } return animdata;` matched.
 - **One field, compared signed in one function and unsigned in another.**
   `NUDISPLAYSCENE.nmtls` is `unsigned int` (PS2 type). `DisplayListBeforeFrame`'s
   `(nmtls + 7) / 128` and `DisplayListMaterialClipUpdate`'s `>> 3` need it unsigned, but

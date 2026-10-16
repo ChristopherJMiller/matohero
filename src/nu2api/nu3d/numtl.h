@@ -216,7 +216,6 @@ extern int numtl_rndr_once_lo;
 void NuMtlSetRenderStates(NUMTL *mtl);
 
 /* Not decompiled yet (nu3d_stubs.c; names ours). */
-int NuAnimPaused(void);
 void NuRndrFogBlack(void);
 void NuRndrFogRestore(void);
 int NuRndrFxItemsDisabled(void);

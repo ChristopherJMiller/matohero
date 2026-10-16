@@ -2,6 +2,7 @@
 
 #include "folded.h"
 #include "listman.h"
+#include "nuanim.h"
 #include "nufloat.h"
 #include "nurndr.h"
 #include "nutex.h"
@@ -390,7 +391,7 @@ void NuMtlAnimate(float timestep) {
     int rp;
     int i;
 
-    if (NuAnimPaused()) {
+    if (NuIsPaused()) {
         timestep = 0.0f;
     }
     mtl_animation_time += timestep;
