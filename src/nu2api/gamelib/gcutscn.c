@@ -110,6 +110,12 @@ static int do_cameras = 1;
 // GLOBAL: BIONICLE 0x617128
 static int do_rigids = 1;
 
+// GLOBAL: BIONICLE 0x61712c
+static int do_chars = 1;
+
+// GLOBAL: BIONICLE 0x617130
+static int do_locator = 1;
+
 // GLOBAL: BIONICLE 0x34b6cfc
 static int cutscene_synchro_counter;
 
@@ -3195,17 +3201,103 @@ static void instNuGCutSceneUpdate(instNUGCUTSCENE *icutscene, int paused, int qu
     }
 }
 
-/* Calls the static instance update so it is emitted until its caller is decompiled. */
-void gcutscn_keep_update(instNUGCUTSCENE *icutscene, int paused, int quit, float _FRAMETIME) {
-    instNuGCutSceneUpdate(icutscene, paused, quit, _FRAMETIME);
+/* Updates the locators that aren't carried by a character or a rigid, in the instance's
+ * space. */
+// FUNCTION: BIONICLE 0x562aa0
+static void instNuGCutLocatorSysUpdate(instNUGCUTSCENE *icutscene, float current_frame, int paused) {
+    unsigned int i;
+    NUGCUTLOCATOR *locator;
+    NUGCUTSCENE *cutscene;
+    NUGCUTLOCATORSYS *locatorsys;
+    instNUGCUTLOCATORSYS *ilocatorsys;
+
+    cutscene = icutscene->cutscene;
+    locatorsys = cutscene->locators;
+    ilocatorsys = icutscene->ilocators;
+    for (i = 0; i < locatorsys->nlocators; i++) {
+        locator = &locatorsys->locators[i];
+        if (!(locator->flags & (LOCATOR_CHARACTER | LOCATOR_RIGID))) {
+            if (icutscene->has_mtx) {
+                instNuGCutLocatorUpdate(icutscene, locatorsys, &ilocatorsys->ilocators[i], locator, current_frame, &icutscene->mtx, paused);
+            } else {
+                instNuGCutLocatorUpdate(icutscene, locatorsys, &ilocatorsys->ilocators[i], locator, current_frame, NULL, paused);
+            }
+        }
+    }
+}
+
+/* Updates each active instance once per frame (a chained instance updated by its
+ * predecessor this frame is skipped). Skipping is ignored while paused. */
+// FUNCTION: BIONICLE 0x562b30
+void NuGCutSceneSysUpdate(int paused, int quit, float _FRAMETIME) {
+    instNUGCUTSCENE *icutscene;
+
+    icutscene = active_cutscene_instances;
+    cutscene_synchro_counter++;
+    if (cutscene_synchro_counter > 255) {
+        cutscene_synchro_counter = 1;
+    }
+    cutscene_quit_prompt = 0;
+    cutscene_has_quit = 0;
+    cutscene_lock_player = 0;
+    cutscenecamchange = 0;
+    if (paused) {
+        quit = 0;
+    }
+    while (icutscene != NULL) {
+        if (icutscene->synchro_counter != cutscene_synchro_counter) {
+            instNuGCutSceneUpdate(icutscene, paused, quit, _FRAMETIME);
+        }
+        icutscene = icutscene->next;
+    }
+}
+
+/* Draws a playing, visible instance's rigids and characters and updates its free
+ * locators (not while it waits on its last frame or for its sound stream). */
+// FUNCTION: BIONICLE 0x562bc0
+static void instNuGCutSceneRender(instNUGCUTSCENE *icutscene, int paused) {
+    if (icutscene->is_disabled || !icutscene->is_playing || !icutscene->is_visible) {
+        return;
+    }
+    if (icutscene->inverted) {
+        if (do_rigids && icutscene->irigids != NULL) {
+            instNuGCutRigidSysRender(icutscene, icutscene->cutscene->nframes - icutscene->eval_frame, paused);
+        }
+        if (do_chars && icutscene->ichars != NULL) {
+            instNuGCutCharSysRender(icutscene, icutscene->cutscene->nframes - icutscene->eval_frame, paused);
+        }
+        if ((!icutscene->wait_at_end || icutscene->cframe != icutscene->cutscene->nframes - 1.0f) &&
+            !icutscene->waitsoundstream && do_locator && icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysUpdate(icutscene, icutscene->cutscene->nframes - icutscene->eval_frame, paused);
+        }
+    } else {
+        if (do_rigids && icutscene->irigids != NULL) {
+            instNuGCutRigidSysRender(icutscene, icutscene->eval_frame, paused);
+        }
+        if (do_chars && icutscene->ichars != NULL) {
+            instNuGCutCharSysRender(icutscene, icutscene->eval_frame, paused);
+        }
+        if ((!icutscene->wait_at_end || icutscene->cframe != icutscene->cutscene->nframes - 1.0f) &&
+            !icutscene->waitsoundstream && do_locator && icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysUpdate(icutscene, icutscene->eval_frame, paused);
+        }
+    }
+}
+
+/* Draws every active instance. */
+// FUNCTION: BIONICLE 0x562d60
+void NuGCutSceneSysRender(int paused) {
+    instNUGCUTSCENE *icutscene;
+
+    for (icutscene = active_cutscene_instances; icutscene != NULL; icutscene = icutscene->next) {
+        instNuGCutSceneRender(icutscene, paused);
+    }
 }
 
 /* The same for the statics below, until their callers are decompiled. */
 void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff, int a, int b) {
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
     instNuGCutLocatorSysReset(icutscene);
-    instNuGCutRigidSysRender(icutscene, icutscene->cframe, a);
-    instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);
     instNuGCutRigidSysEnd(icutscene, icutscene->cframe);
     instNuGCutTriggerSysReset(icutscene);

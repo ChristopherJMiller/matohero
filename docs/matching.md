@@ -527,6 +527,11 @@ exact; `tools/permute.py` automates some of them.
   reproduced the original block order: the `doublebuff` else-branch and the failure
   block placed after `copyAnims` (91.2% → 93.4%). `if (swap) { … } else { fail }`, and
   `||`, nested or result-variable forms of the helper, kept them inline.
+- **A list walk whose head is loaded first: assign it before the other statements.**
+  `NuGCutSceneSysUpdate` loads `active_cutscene_instances` into `esi` before bumping
+  the synchro counter. `icutscene = active_cutscene_instances;` as the first statement
+  (then `while`) gave that and the original's registers (77.6% → 100%); a `for` that
+  starts the walk after the counter code doesn't.
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.

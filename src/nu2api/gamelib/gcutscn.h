@@ -504,6 +504,8 @@ void instNuGCutSceneEnd(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneEndFirstFrame(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneJumpToEnd(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneDestroy(instNUGCUTSCENE *icutscene);
+void NuGCutSceneSysUpdate(int paused, int quit, float _FRAMETIME);
+void NuGCutSceneSysRender(int paused);
 void instNuGCutLocatorUpdate(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int paused);
 void NuGCutSceneFixUp(NUGCUTSCENE *cutscene, NUGSCN *scene, NUTRIGGERSYS *triggersys, int debris_page);
 float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_frame);

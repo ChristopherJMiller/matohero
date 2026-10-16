@@ -1463,10 +1463,18 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - The buffer swap both of them inline is `instNuGCutSceneSwapBuffers` (name as
         saga's; inline on PC and PS2).
       - Hook test: 739 functions redirected (the update itself isn't hooked yet).
-- [ ] `gamelib/gcutscn.c` next: the gap `0x562aa0`–`0x5632ef` (17 functions). The object
-      map can't tell `gcutscn.o` from `nuobject.o` there. `0x562aa0` calls
-      `instNuGCutSceneUpdate`, so it is gcutscn code (probably
-      `NuGCutSceneSysUpdate`).
+- [x] `gamelib/gcutscn.c` part 20: the end of gcutscn on PC, `0x562aa0`–`0x562d7f`, all 4
+      exact: `instNuGCutLocatorSysUpdate` (static), `NuGCutSceneSysUpdate`,
+      `instNuGCutSceneRender` (static) and `NuGCutSceneSysRender`. Places `do_chars` and
+      `do_locator`. The rest of the gap isn't cutscene code (next two entries).
+      - Hook test: 743 functions redirected.
+- [ ] PC save files: `0x562d80`–`0x5631ef` (10 functions) build `savegame_%d` folder
+      names, read and write `savegame.bin` and `code.bin` with `fopen`/`fread`/`fwrite`,
+      and rescan the 6 slots a second after a write (`GetTickCount`). PC-only, so no PS2
+      names; find the file name (assert strings, the caller) first.
+- [ ] `0x5631f0` and `0x5632b0`: two terrain-object helpers (`TerrainGetCur`/`TerrainSetCur`,
+      a table of 0x3c-byte entries) just before `nuobject.o`'s `0x5632f0`; probably
+      `gamelib/ps2/nuobject.o`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
