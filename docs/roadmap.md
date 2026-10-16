@@ -1369,9 +1369,13 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - Adds the trigger instance types, a partial `NUTRIGGERSYS` and the
         find/destroy/reset-characters and SFX-update callback pointers.
       - Hook test: 711 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts: `NuGCutCharAnimProcess_3` (`0x55f790`) and
-      `NuGCutCharAnimProcess` (`0x55fa00`), then instance create/play/update/render
-      from `0x5601c0` to about `0x5622xx`.
+- [x] `gamelib/gcutscn.c` part 10: the character animation functions.
+      `NuGCutCharAnimProcess_3` (`0x55f790`) is exact. On PC, `NuMtxGetScale` returns
+      the vector by value. `NuGCutCharAnimProcess` (`0x55fa00`) is 98.6%, with the
+      store order after the call left over, as in the other two `CalcMtx` functions.
+      - Hook test: 712 functions redirected.
+- [ ] `gamelib/gcutscn.c` later parts: instance create/play/update/render from
+      `0x5601c0` to about `0x5622xx`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`

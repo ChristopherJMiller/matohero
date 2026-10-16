@@ -780,6 +780,8 @@ exact; `tools/permute.py` automates some of them.
 
 ## reccmp limits
 
+- **`tools/build.py` doesn't rebuild when only flags change.** After editing a
+  library's flags in `PROJECTS`, touch its sources, or the old objects are compared.
 - **A call into the CRT shows as `<OFFSET8>` until `src/library.h` names it.** Identify
   the routine from its code before guessing: `ReadSplineSet`'s name check looked like
   `strcmp`, but MSVC expands `strcmp` inline at `/O2`, and `0x5b5820` turned out to be
@@ -964,7 +966,11 @@ exact; `tools/permute.py` automates some of them.
   `/Ob1` don't change it. Probably source-level, not found yet.
   The same family: after a call whose float result is stored, the original does
   `fstp [slot]` before `add esp, 0xc` and ours pops the arguments first
-  (`NuGCutLocatorCalcMtx`, 97.2%; `NuGCutRigidCalcMtx`, 96.7%). These change nothing:
-  `if`/`else` or `?:` either way round, `curves + n` for `&curves[n]`, and all 120
-  declaration orders of the stack locals.
+  (`NuGCutLocatorCalcMtx`, 97.2%; `NuGCutRigidCalcMtx`, 96.7%; `NuGCutCharAnimProcess`,
+  98.6%). These change nothing: `if`/`else` or `?:` either way round,
+  `curves + n` for `&curves[n]`, and all 120 declaration orders of the stack locals.
+  Per-library `/Op`, `/G7` or `/Oy-` make things much worse.
+  - One clue: in `NuGCutCharAnimProcess` one such store (`*startframe = … ? … : call`)
+    does match. There, a spilled value is reloaded between the call and the `fstp`,
+    and our `add esp` then comes after the store as well.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.

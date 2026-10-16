@@ -1379,6 +1379,214 @@ static void instNuGCutCharSysStop(instNUGCUTSCENE *icutscene) {
     }
 }
 
+/* A character's root matrix and animation state at current_frame from a version 3
+ * animation: visibility, animation index, rate, blend and start frames and layer bits
+ * come from extra curves when the animation has them, else from the file. */
+// FUNCTION: BIONICLE 0x55f790
+void NuGCutCharAnimProcess_3(NUGCUTCHAR *cutchar, float current_frame, NUMTX *mtx, int *is_visible, unsigned int *animix, float *animrate, float *blendframes, float *startframe, int *layerbits) {
+    float *CurveResults;
+    ANI3_ANIMHEADER *animdata;
+    int curvesetflags;
+    NUANGVEC rf;
+    NUVEC scale;
+
+    animdata = (ANI3_ANIMHEADER *)cutchar->char_anim;
+    CurveResults = NuAnimCurveExtractAllNodeCurves_3(animdata, 0, current_frame, NULL);
+    curvesetflags = animdata->curvesetflags[0];
+    if (animdata->NumCurves > 6) {
+        *is_visible = GCUT_ROUND(CurveResults[6]);
+    } else {
+        *is_visible = cutchar->flags & 1;
+    }
+    if (animix != NULL) {
+        if (animdata->NumCurves > 7) {
+            *animix = GCUT_ROUND(CurveResults[7]);
+        } else {
+            *animix = cutchar->animix;
+        }
+        if (startframe != NULL) {
+            if (*animix != 0 && *animix != 0xff) {
+                if (animdata->NumCurves > 10) {
+                    *startframe = CurveResults[10];
+                } else {
+                    *startframe = cutchar->startframe;
+                }
+            } else {
+                *startframe = 0.0f;
+            }
+        }
+    } else if (startframe != NULL) {
+        *startframe = 0.0f;
+    }
+    if (*is_visible) {
+        if (layerbits != NULL) {
+            if (animdata->NumCurves > 11) {
+                *layerbits = GCUT_ROUND(CurveResults[11]);
+            } else {
+                *layerbits = -1;
+            }
+        }
+        if (curvesetflags & 1) {
+            rf.x = (int)(CurveResults[3] * 10430.378f);
+            rf.y = (int)(CurveResults[4] * 10430.378f);
+            rf.z = (int)(CurveResults[5] * 10430.378f);
+            NuMtxSetRotateXYZ(mtx, &rf);
+        } else {
+            NuMtxSetIdentity(mtx);
+        }
+        NuMtxTranslate(mtx, (NUVEC *)CurveResults);
+        GCUT_FLIPMTX(mtx);
+        scale = NuMtxGetScale(&cutchar->mtx);
+        NuMtxPreScale(mtx, &scale);
+        if (animrate != NULL) {
+            if (animdata->NumCurves > 9) {
+                *animrate = CurveResults[9];
+            } else {
+                *animrate = cutchar->animrate;
+            }
+        }
+        if (blendframes != NULL) {
+            if (animdata->NumCurves > 8) {
+                *blendframes = CurveResults[8];
+            } else {
+                *blendframes = cutchar->blendframes;
+            }
+        }
+    }
+}
+
+/* NuGCutCharAnimProcess_3 for older animations, or the file's state without one. */
+// FUNCTION: BIONICLE 0x55fa00
+void NuGCutCharAnimProcess(NUGCUTCHAR *cutchar, float current_frame, NUMTX *mtx, int *is_visible, unsigned int *animix, float *animrate, float *blendframes, float *startframe, int *layerbits) {
+    NUANIMTIME atime;
+    NUVEC t;
+    NUVEC r;
+    NUVEC scale;
+    NUANGVEC rf;
+    float fanimix;
+    NUANIMCURVE2 *curves;
+    char *curveflags;
+    int curvesetflags;
+
+    if (cutchar->char_anim != NULL) {
+        if (*(int *)cutchar->char_anim >= 0x414e4934 && *(int *)cutchar->char_anim <= 0x414e4935) {
+            NuGCutCharAnimProcess_3(cutchar, current_frame, mtx, is_visible, animix, animrate, blendframes, startframe, layerbits);
+            return;
+        }
+        NuAnimData2CalcTime(cutchar->char_anim, current_frame, &atime);
+        curves = cutchar->char_anim->curves;
+        curveflags = cutchar->char_anim->curveflags;
+        curvesetflags = *cutchar->char_anim->curvesetflags;
+        if (cutchar->char_anim->ncurves > 6) {
+            *is_visible = (int)(curveflags[6] == 0 ? curves[6].data.constant : NuAnimCurve2CalcValEx(&curves[6], &atime, curveflags[6]));
+        } else {
+            *is_visible = cutchar->flags & 1;
+        }
+        if (animix != NULL) {
+            if (cutchar->char_anim->ncurves > 7) {
+                fanimix = curveflags[7] == 0 ? curves[7].data.constant : NuAnimCurve2CalcValEx(&curves[7], &atime, curveflags[7]);
+                if (fanimix < 0.0f) {
+                    *animix = 0xff;
+                } else {
+                    *animix = (int)fanimix;
+                }
+            } else {
+                *animix = cutchar->animix;
+            }
+            if (startframe != NULL) {
+                if (*animix != 0 && *animix != 0xff) {
+                    if (cutchar->char_anim->ncurves > 10) {
+                        *startframe = curveflags[10] == 0 ? curves[10].data.constant : NuAnimCurve2CalcValEx(&curves[10], &atime, curveflags[10]);
+                    } else {
+                        *startframe = cutchar->startframe;
+                    }
+                } else {
+                    *startframe = 0.0f;
+                }
+            }
+        } else if (startframe != NULL) {
+            *startframe = 0.0f;
+        }
+        if (*is_visible) {
+            if (layerbits != NULL) {
+                if (cutchar->char_anim->ncurves > 11) {
+                    *layerbits = (int)(curveflags[11] == 0 ? curves[11].data.constant : NuAnimCurve2CalcValEx(&curves[11], &atime, curveflags[11]));
+                } else {
+                    *layerbits = -1;
+                }
+            }
+            if (curvesetflags & 1) {
+                if (curveflags[3] == 0) {
+                    r.x = curves[3].data.constant;
+                } else {
+                    r.x = NuAnimCurve2CalcValEx(&curves[3], &atime, curveflags[3]);
+                }
+                if (curveflags[4] == 0) {
+                    r.y = curves[4].data.constant;
+                } else {
+                    r.y = NuAnimCurve2CalcValEx(&curves[4], &atime, curveflags[4]);
+                }
+                if (curveflags[5] == 0) {
+                    r.z = curves[5].data.constant;
+                } else {
+                    r.z = NuAnimCurve2CalcValEx(&curves[5], &atime, curveflags[5]);
+                }
+                rf.x = (int)(r.x * 10430.378f);
+                rf.y = (int)(r.y * 10430.378f);
+                rf.z = (int)(r.z * 10430.378f);
+                NuMtxSetRotateXYZ(mtx, &rf);
+            } else {
+                NuMtxSetIdentity(mtx);
+            }
+            if (curveflags[0] == 0) {
+                t.x = curves[0].data.constant;
+            } else {
+                t.x = NuAnimCurve2CalcValEx(&curves[0], &atime, curveflags[0]);
+            }
+            if (curveflags[1] == 0) {
+                t.y = curves[1].data.constant;
+            } else {
+                t.y = NuAnimCurve2CalcValEx(&curves[1], &atime, curveflags[1]);
+            }
+            if (curveflags[2] == 0) {
+                t.z = curves[2].data.constant;
+            } else {
+                t.z = NuAnimCurve2CalcValEx(&curves[2], &atime, curveflags[2]);
+            }
+            NuMtxTranslate(mtx, &t);
+            GCUT_FLIPMTX(mtx);
+            scale = NuMtxGetScale(&cutchar->mtx);
+            NuMtxPreScale(mtx, &scale);
+            if (animrate != NULL) {
+                if (cutchar->char_anim->ncurves > 9) {
+                    *animrate = curveflags[9] == 0 ? curves[9].data.constant : NuAnimCurve2CalcValEx(&curves[9], &atime, curveflags[9]);
+                } else {
+                    *animrate = cutchar->animrate;
+                }
+            }
+            if (blendframes != NULL) {
+                if (cutchar->char_anim->ncurves > 8) {
+                    *blendframes = curveflags[8] == 0 ? curves[8].data.constant : NuAnimCurve2CalcValEx(&curves[8], &atime, curveflags[8]);
+                } else {
+                    *blendframes = cutchar->blendframes;
+                }
+            }
+        }
+    } else {
+        *is_visible = cutchar->flags & 1;
+        if (animix != NULL) {
+            *animix = cutchar->animix;
+        }
+        *mtx = cutchar->mtx;
+        if (animrate != NULL) {
+            *animrate = cutchar->animrate;
+        }
+        if (blendframes != NULL) {
+            *blendframes = cutchar->blendframes;
+        }
+    }
+}
+
 /* The game's callbacks (set once at startup). */
 // FUNCTION: BIONICLE 0x55fec0
 void NuSetCutSceneCharacterRenderFn(NUCUTSCENECHARACTERRENDER *fn) {

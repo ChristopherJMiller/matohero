@@ -449,6 +449,8 @@ void instGetLookAtLocatorInfo(instNUGCUTSCENE *icutscene, instNUGCUTLOOKAT *inst
 void EvaluateJointOrientationMtx(NUHGOBJ *hgobj, int JointNum, NUMTX *Mtx);
 void NuGCutRigidCalcMtx_3(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx);
 void NuGCutRigidCalcMtx(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx);
+void NuGCutCharAnimProcess_3(NUGCUTCHAR *cutchar, float current_frame, NUMTX *mtx, int *is_visible, unsigned int *animix, float *animrate, float *blendframes, float *startframe, int *layerbits);
+void NuGCutCharAnimProcess(NUGCUTCHAR *cutchar, float current_frame, NUMTX *mtx, int *is_visible, unsigned int *animix, float *animrate, float *blendframes, float *startframe, int *layerbits);
 void NuSetCutSceneCharacterRenderFn(NUCUTSCENECHARACTERRENDER *fn);
 void NuSetCutSceneCharacterEvalFn(NUCUTSCENECHARACTEREVAL *fn);
 void NuSetCutSceneFindCharactersFn(NUCUTSCENEFINDCHARACTERS *fn);
