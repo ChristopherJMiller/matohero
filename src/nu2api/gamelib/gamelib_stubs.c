@@ -16,3 +16,42 @@ int LookupDebrisEffectPageOnly(char *name, char pageid) {
 // STUB: BIONICLE 0x4ea0a0
 void DebFreeInstantly(int *key) {
 }
+
+/* gamelib/debris.c */
+// GLOBAL: BIONICLE 0x6c6fc0
+debinftype **debtab;
+
+// GLOBAL: BIONICLE 0x608c78
+float timeincrement;
+
+// STUB: BIONICLE 0x4ebce0
+void AddFiniteShotDebrisEffect(int *key, int type, NUVEC *pos, int repeats) {
+}
+
+// STUB: BIONICLE 0x4ea3f0
+void AddDebrisEffect(int *keyptr, int type, float x, float y, float z) {
+}
+
+// STUB: BIONICLE 0x4ea7d0
+void DebrisPopulateInstance(int key, float time) {
+}
+
+// STUB: BIONICLE 0x4e6800
+void AddVariableShotDebrisEffectTimed3(int type, NUVEC *pos, NUVEC *mom, int partspersec, float timeincrement, NUMTX *emitrotmtx, NUMTX *rotmtx) {
+}
+
+// STUB: BIONICLE 0x4e5660
+void DebrisOrientationMtx(int key, NUMTX *rotmtx) {
+}
+
+// STUB: BIONICLE 0x4e55d0
+void DebrisPosOrientationMtx(int key, NUMTX *posrotmtx) {
+}
+
+// STUB: BIONICLE 0x4e56c0
+void DebrisEmitterOrientationMtx(int key, NUMTX *emitrotmtx) {
+}
+
+// STUB: BIONICLE 0x4e5570
+void DebrisEmitterPos(int key, float x, float y, float z) {
+}

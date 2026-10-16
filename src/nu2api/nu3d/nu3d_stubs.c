@@ -348,3 +348,8 @@ void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex) {
 // STUB: BIONICLE 0x5586d0
 void NuGobjDestroy(NUGOBJ *gobj) {
 }
+
+/* nurndr_gen.c: draws a matrix's axes as arrows (debug) */
+// STUB: BIONICLE 0x543f50
+void NuRndrAxisArrowsMtx(NUMTX *mtx, float size, NUMTL *mtl) {
+}

@@ -487,6 +487,9 @@ exact; `tools/permute.py` automates some of them.
   frame went from 0x3c to the original's 0x30.
   - The PS2 local list hints at this: `inv_scale` comes after the locals of inlined
     helpers, so it was declared in an inner block.
+  - Scalars too: `instNuGCutDebrisLocatorUpdate` gives the finite-debris `key` the slot
+    of `rate`, which is dead by then. Declaring `int key` inside that `if` block saved
+    the 4 bytes (85% → exact). The PS2 lists `key` with the function's other locals.
 
 - **Keep stubs in `*_stubs.c`, not in the file they belong to.** A trivial body is
   visible to the same file's callers even without inlining. With an empty
@@ -786,7 +789,8 @@ exact; `tools/permute.py` automates some of them.
 - **A function signature split over several lines after a marker silently drops the
   marker**, and the parser loses the next marker in the file too (no warning; the
   addresses just show as `<OFFSET>` in callers; `--verbose` says "Failed to find a match").
-  Keep marked signatures on one line, however long (`NuLightFogG` hit this again).
+  Keep marked signatures on one line, however long (`NuLightFogG` hit this again,
+  then `instNuGCutDebrisLocatorUpdate` and the stub `AddVariableShotDebrisEffectTimed3`).
 
 - **`NuRndrPopCoordMode` callers keep one differing line.** The original reads
   `nurndr_coord_mode[sp - 1]` as `[eax*4 + 0x348f7f4]`, an address with no symbol. Our

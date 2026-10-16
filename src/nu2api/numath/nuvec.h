@@ -3,6 +3,7 @@
 
 #include "numath.h"
 
+extern NUVEC nuvec_zero;
 extern NUVEC nuvec_one;
 extern NUVEC nuvec_minus_one;
 

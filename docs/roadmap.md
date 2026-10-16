@@ -1332,12 +1332,18 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       display-list special object, and the PS2 has only the first. Adds
       `instNUGCUTRIGID(SYS)` and the rigid flag enums.
       - Hook test: 690 functions redirected.
-- [ ] `gamelib/gcutscn.c` part 7: `instNuGCutDebrisLocatorUpdate` (`0x55ea30`, 610 bytes,
-      static: `locatorsys` in `ecx`, `locator` in `eax`, `ilocator` in `ebx`). It calls
-      about nine game debris functions (`0x4ebce0`, `0x4e56c0`, `0x4ea3f0`, `0x4ea7d0`,
-      `0x4e5570`/`0x4e5660`/`0x4e55d0`, `0x4e6800`) and `0x543f50`, and reads debris
-      globals (`0x6c6fc0`, `0x34b6d78`/`0x34b6d7c`, `0x608c78`, `0x34c60e0`). Name them from
-      the PS2 calls first.
+- [x] `gamelib/gcutscn.c` part 7: `instNuGCutDebrisLocatorUpdate` (`0x55ea30`, static:
+      `locatorsys` in `ecx`, `locator` in `eax`, `ilocator` in `ebx`), exact. Names from the
+      PS2 calls:
+      - Game debris stubs (`gamelib/debris.c`): `AddFiniteShotDebrisEffect` (`0x4ebce0`),
+        `AddDebrisEffect` (`0x4ea3f0`), `DebrisPopulateInstance` (`0x4ea7d0`),
+        `AddVariableShotDebrisEffectTimed3` (`0x4e6800`), `DebrisEmitterPos`,
+        `DebrisPosOrientationMtx`, `DebrisOrientationMtx` and `DebrisEmitterOrientationMtx`
+        (`0x4e5570`/`0x4e55d0`/`0x4e5660`/`0x4e56c0`).
+      - The debug stub `NuRndrAxisArrowsMtx` (`0x543f50`).
+      - Globals: `debtab` (`0x6c6fc0`), `timeincrement` (`0x608c78`), `glyntestha`/
+        `processdeb` (`0x34b6d78`/`0x34b6d7c`) and `nuvec_zero` (`0x34c60e0`, in `nuvec.c`).
+      - Hook test: 691 functions redirected.
 - [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55f020`–`0x5601b5` (rigid
       and character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then
       instance create/play/update/render to about `0x5622xx`.

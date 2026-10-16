@@ -401,4 +401,29 @@ float SlowButSafeDiv(float Numerator, float Denominator);
 int LookupDebrisEffectPageOnly(char *name, char pageid);
 void DebFreeInstantly(int *key);
 
+/* A debris effect type (game code, gamelib/debris.c; only the start of the PS2's 0x420
+ * bytes). */
+typedef struct {
+    char id[16];
+    char listid;
+    char pageid;
+    char csdisable;
+    char disposallock;
+    short debnum;
+    short partspersec;
+} debinftype;
+
+extern debinftype **debtab;
+extern float timeincrement;
+
+void AddFiniteShotDebrisEffect(int *key, int type, NUVEC *pos, int repeats);
+void AddDebrisEffect(int *keyptr, int type, float x, float y, float z);
+void DebrisPopulateInstance(int key, float time);
+void AddVariableShotDebrisEffectTimed3(int type, NUVEC *pos, NUVEC *mom, int partspersec, float timeincrement,
+                                       NUMTX *emitrotmtx, NUMTX *rotmtx);
+void DebrisOrientationMtx(int key, NUMTX *rotmtx);
+void DebrisPosOrientationMtx(int key, NUMTX *posrotmtx);
+void DebrisEmitterOrientationMtx(int key, NUMTX *emitrotmtx);
+void DebrisEmitterPos(int key, float x, float y, float z);
+
 #endif

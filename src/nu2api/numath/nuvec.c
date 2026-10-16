@@ -9,6 +9,9 @@
  * and signatures from the PS2 prototype. In PC order; the PC exe has 24 of the PS2's
  * 46 nuvec functions (the rest were unused and dropped by the linker). */
 
+// GLOBAL: BIONICLE 0x34c60e0
+NUVEC nuvec_zero;
+
 // GLOBAL: BIONICLE 0x617530
 NUVEC nuvec_one = {1.0f, 1.0f, 1.0f};
 

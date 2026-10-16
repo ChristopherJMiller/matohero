@@ -247,6 +247,7 @@ void RndrStateSetConstAlphaTint(unsigned int const_alpha_enabled, unsigned int c
 void NuRndrUpdateCameraPlane(void);
 void NuRndrGetSpecularMtx(NUMTX *out, NUMTL *mtl);
 void NuRndrSetSpecularMtx(NUMTX *m);
+void NuRndrAxisArrowsMtx(NUMTX *mtx, float size, NUMTL *mtl);
 
 /* Post-effect parameters (PS2 layouts). */
 typedef struct nudofparameters {

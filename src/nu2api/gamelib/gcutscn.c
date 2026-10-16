@@ -1,6 +1,8 @@
 #include "gcutscn.h"
 
+#include "nurndr.h"
 #include "nuspecial.h"
+#include "nuvec.h"
 #include "nustring.h"
 #include "nutexanim.h"
 #include "nuvu0.h"
@@ -36,6 +38,14 @@ NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
 
 // GLOBAL: BIONICLE 0x34b6d6c
 NUGCUTLOCFNDATA *locatorfns;
+
+/* Debug: the size of the axis arrows drawn on following debris locators (0: none), and
+ * which of the debris emitter's position and orientation those locators set. */
+// GLOBAL: BIONICLE 0x34b6d78
+float glyntestha;
+
+// GLOBAL: BIONICLE 0x34b6d7c
+int processdeb;
 
 // GLOBAL: BIONICLE 0x34b6d04
 char set_cutscenecammtx;
@@ -838,6 +848,84 @@ void EvaluateJointOrientationMtx(NUHGOBJ *hgobj, int JointNum, NUMTX *Mtx) {
     NuMtxTransposeR(Mtx, Mtx);
 }
 
+/* Emits a debris locator's effect while it is visible: once for finite debris, as a
+ * following emitter, or as a stream at the locator's rate. */
+// FUNCTION: BIONICLE 0x55ea30
+static void instNuGCutDebrisLocatorUpdate(NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm) {
+    NUMTX mtx;
+    float rate;
+    NUGCUTLOCATORTYPE *loctypes;
+    unsigned short debtype;
+    int updated;
+    NUANIMTIME atime;
+
+    updated = 0;
+    loctypes = locatorsys->locator_types;
+    debtype = loctypes[locator->locator_type].ix;
+    if (debtype == 0xffff) {
+        return;
+    }
+    if (locator->anim != NULL) {
+        NuAnimData2CalcTime(locator->anim, current_frame, &atime);
+    }
+    if (NuGCutLocatorIsVisble(locator, current_frame, &atime, &rate)) {
+        if (rate < -0.5f && !(locator->flags & LOCATOR_FINITE_DEBRIS)) {
+            rate = debtab[debtype]->partspersec;
+        }
+        if (rate > 0.1f) {
+            updated = 1;
+            if ((locator->flags & LOCATOR_FINITE_DEBRIS) && ilocator->data != NULL) {
+                return;
+            }
+            NuGCutLocatorCalcMtx(locator, current_frame, &mtx, &atime);
+            if (locator->flags & LOCATOR_GOT_PIVOT) {
+                NuMtxPreTranslate(&mtx, &locator->pivot);
+            }
+            if (wm != NULL) {
+                NuMtxMul(&mtx, &mtx, wm);
+            }
+            if (locator->flags & LOCATOR_FINITE_DEBRIS) {
+                int key;
+
+                key = -1;
+                AddFiniteShotDebrisEffect(&key, debtype, (NUVEC *)&mtx._30, 1);
+                DebrisEmitterOrientationMtx(key, &mtx);
+                ilocator->data = (void *)updated;
+            } else if (locator->flags & LOCATOR_DEBRIS_FOLLOW_LOCATOR) {
+                if ((int)ilocator->data == -1) {
+                    AddDebrisEffect((int *)&ilocator->data, debtype, mtx._30, mtx._31, mtx._32);
+                    DebrisPopulateInstance((int)ilocator->data, 0.0f);
+                }
+                if ((int)ilocator->data > -1) {
+                    if (processdeb == 1) {
+                        DebrisEmitterPos((int)ilocator->data, mtx._30, mtx._31, mtx._32);
+                    } else if (processdeb == 2) {
+                        DebrisOrientationMtx((int)ilocator->data, &mtx);
+                    } else {
+                        DebrisPosOrientationMtx((int)ilocator->data, &mtx);
+                    }
+                }
+                if (glyntestha > 0.0f) {
+                    NuRndrAxisArrowsMtx(&mtx, glyntestha, NULL);
+                }
+            } else {
+                AddVariableShotDebrisEffectTimed3(debtype, (NUVEC *)&mtx._30, &nuvec_zero, (int)rate, timeincrement,
+                                                  &mtx, NULL);
+            }
+        }
+    }
+    if (!updated) {
+        if (locator->flags & LOCATOR_DEBRIS_FOLLOW_LOCATOR) {
+            if ((int)ilocator->data > -1) {
+                DebFreeInstantly((int *)&ilocator->data);
+            }
+        } else {
+            ilocator->data = NULL;
+        }
+        ilocator->timer = 0.0f;
+    }
+}
+
 /* Finds each rigid's special in the scene and turns its locator index into a pointer. */
 // FUNCTION: BIONICLE 0x55eca0
 static void NuGCutRigidSysFixUp(NUGCUTSCENE *cutscene, NUGSCN *scene) {
@@ -980,6 +1068,8 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     instNuGCutLocatorSysReset(icutscene);
     NuGCutLocatorSysFixUp(icutscene->cutscene, (char)a);
     instNuGCutLocatorSysEnd(icutscene->ilocators, icutscene->cutscene->locators);
+    instNuGCutDebrisLocatorUpdate(icutscene->cutscene->locators, icutscene->ilocators->ilocators,
+                                  icutscene->cutscene->locators->locators, icutscene->cframe, mtx);
     NuGCutRigidSysFixUp(icutscene->cutscene, icutscene->gscene);
     icutscene->irigids = instNuCGutRigidSysCreate(icutscene->cutscene, icutscene->gscene, buff);
 }
