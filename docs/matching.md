@@ -277,6 +277,18 @@ exact; `tools/permute.py` automates some of them.
   shares its final `mov eax, esi` epilogue between the NULL case and the loop end.
   `if (animdata == NULL) return animdata;` gave the NULL case its own exit (87%);
   wrapping the rest in `if (animdata != NULL) { … } return animdata;` matched.
+- **A loop pointer that addresses fields at negative offsets came from `p[i].field`.**
+  - `NuAnimBuffProceduralAnimation` walks `janim` with `edi = &janim[i].joint_id`
+    (the first field the loop reads) and finds `rx` at `[edi - 0x30]`.
+  - `for (...; i++, janim++)` with `janim->` kept `edi` on the struct base. Indexing
+    `janim[i].` matched, together with the next point (68% → 100%).
+- **`p = a != NULL ? a : b;` stores a spilled local once; `p = a; if (p == NULL) p = b;`
+  stores it twice.** Where `p` stays in a register both forms compile alike
+  (`NuAnimBuffAccumulate_3` uses the `if`).
+- **`return` inside a search loop vs `break`.** `findrange` pushes `edi` before its
+  first loop test even though only the loop uses it. That came from
+  `if (...) return s - 1;` inside the loop plus a second `return s - 1;` after it.
+  `break`, `while (a && b)` and `goto` forms push it after the test (92–96%).
 - **16-bit arithmetic (`or dx, bx; shr dx, 4; movzx edx, dx`) is a `(unsigned short)` cast.**
   - `CalcValue1648` unpacks the same 12-bit blend from three nibbles twice. Case 2 does
     it in 32-bit registers; case 3 in 16-bit ones, ending with `movzx edx, dx`.

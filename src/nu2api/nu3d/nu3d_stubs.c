@@ -1,4 +1,4 @@
-#include "nuanim.h"
+#include "nuanimbuffer.h"
 #include "nucamera.h"
 #include "nudlist.h"
 #include "numtl.h"
@@ -236,10 +236,6 @@ float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
 }
 
-// STUB: BIONICLE 0x552ef0
-void NuAnimBuffInit(int njoints, VARIPTR *buff, VARIPTR buffend) {
-}
-
 /* Fog colour black (for additive blending), and back (names ours). */
 // STUB: BIONICLE 0x53ae60
 void NuRndrFogBlack(void) {
@@ -276,4 +272,14 @@ void d3dSetTextureStageState(int stage, int type, int value) {
 /* The PC Direct3D wrapper (named after its error-check string). */
 // STUB: BIONICLE 0x580c90
 void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb) {
+}
+
+// STUB: BIONICLE 0x551ab0
+int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, int NumJoints, int StartJoint) {
+    return 0;
+}
+
+// STUB: BIONICLE 0x552180
+int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, float ABlend, int NumJoints, int StartJoint, NUVEC *Trans1) {
+    return 0;
 }

@@ -970,12 +970,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - By PS2 order they are `ANI_SimpleAni3PlayerV4Joint` and the blended variant.
       - `Nuanimbuffer`'s `0x552940` calls them with (data, frame - 1, buffer, count,
         first).
-- [ ] `nuanimbuffer.c` (new file; PS2 `nu3d/Nuanimbuffer.c`, `0x552700–0x553070`).
-      - Functions: `NuAnimBuffProceduralAnimation` (`0x552700`), `findrange`
-        (`0x5528f0`), `0x552940`, a 3-global setter (`0x5529f0`), `0x552a10` (1234),
-        `NuAnimBuffInit` (`0x552ef0`, stubbed), `NuAnimCurveExtractAllNodeCurves_3`
-        and `NuAnimCurve2SetApplyToMatrix_3`.
-      - The default buffer pointer is at `0x3492890`.
+- [x] `nuanimbuffer.c` part 1 (new file; PS2 `nu3d/Nuanimbuffer.c`), 7/7 exact.
+      - Taken before `nuanimv3.c` part 3: the players share the type-6 decoder whose
+        register allocation stalled `ANI_Ani3ExtractAllNodeCurves`.
+      - `NuAnimBuffProceduralAnimation` (`0x552700`) and `findrange` (`0x5528f0`).
+      - `NuAnimBuffAccumulate_3` (`0x552940`; the PC adds a `trans1` output).
+      - `NuAnimBuffEvaluateCallback` (`0x5529f0`) and `NuAnimBuffInit` (`0x552ef0`,
+        with `NuAnimBuffCreate` inlined).
+      - `NuAnimCurveExtractAllNodeCurves_3` (`0x552f40`) and
+        `NuAnimCurve2SetApplyToMatrix_3` (`0x552f80`).
+      - Globals: `globalbuffer` (`0x3492890`) and the evaluate callback, data and
+        joint (`0x3492894–9c`).
+      - New headers: `nuanimbuffer.h` (`NUANIMBUFF`, `NUJOINT`) and `nuhgobj.h`
+        (`NUHGOBJ`, PS2 layout; undecompiled pointer types are `void *`). The two
+        players are stubbed in `nu3d_stubs.c`.
+- [ ] `nuanimbuffer.c` part 2: `0x552a10` (1234 bytes, 14 arguments) and `0x553070`
+      (1448 bytes, 8 callees).
+      - Candidates by PS2 name: `NuAnimBuffEvaluate`/`_3`/`X_3`/`TransLoc_3` and
+        `NuHGobjEvalAnim2Root_buff`. Check them against the PS2 by callees.
 
 Notes for later units:
 
