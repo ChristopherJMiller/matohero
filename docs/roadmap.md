@@ -666,11 +666,20 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `0x348f774`/`0x348f778`, and the PS2-layout `NuRndr_cameraMotionBlur` `0x35bba80`
       and `NuRndr_depthOfField` `0x35bbb50`. The PC has no reflection-pass setters:
       nothing writes the reflection flag. Hook test: `NuRndIsReflectionGobj` 399k calls.
-- [ ] `nurndr_gen.c` part 3, debug shapes (after the immediate-mode renderer): `0x54f7a0`
-      and `0x54f9d0` (543 bytes each, NuTrigTable rings; `0x54f9d0` is called from
-      `charbaseRenderInst`), `0x54fed0` (701 bytes) and its wrapper `0x550190` (21 bytes,
-      from `AddOnceOnlyThings`). Probably the PS2's `NuRndrSphere`/`SphereEx`/
-      `SphereMtx` family.
+- [x] `nurndr_gen.c` part 3, the debug spheres (PS2 names).
+      - `NuRndrSphere` (`0x54f7a0`, was stubbed) 81% and `NuRndrSphereEx` (`0x54f9d0`)
+        63%. Both are eight latitude rings drawn with `NuRndrLine3dDbg`, which is folded
+        empty on PC, so they draw nothing.
+      - Angles written `lp * 0x1000`: with `lp << 12` MSVC masked and shifted instead of
+        stepping counters by 0x1000 (54% → 81%).
+      - Left: two float slots swapped (`ty`/`tr2`) and the argument scheduling of the
+        inner calls. Declaration order changes nothing.
+      - `NuRndrWireSphere` turned out to be the PS2's `NuRndrSphereMtx(mtx, col,
+        NumSegments, mtl)` and is renamed.
+- [ ] `0x54fed0` (701 bytes) and its wrapper `0x550190` (21 bytes, from
+      `AddOnceOnlyThings`). `0x54fed0` reads the time bar slots at `0x348f788` and
+      `nutimebar.c`'s `0x550830` calls it, so it probably belongs to `nutimebar.c`, not
+      the spheres.
 - [x] `pc/numtl.c` part 1 (new file; PS2 `nu3d/ps2/numtl.c`), the end of the PC
       material file: the PC-only cache of material variants (copies of a forced material,
       one per vertex shader; names ours) and destruction.
@@ -867,7 +876,7 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
 - [x] The DynoSDK debug shapes (names ours).
       - `NuRndrWireBox` (`0x543a50`) exact: the min.z and max.z faces as a line strip,
         then the remaining edges as a line list.
-      - `NuRndrWireSphere` (`0x5436f0`) 94%: meridians as one strip, then each
+      - `NuRndrSphereMtx` (`0x5436f0`) 94%: meridians as one strip, then each
         parallel as its own. The second loop reuses `sb`/`cb` for its latitude and
         sets `b = 0` before `NuRndrBegin3d`, which put `b` in memory as in the
         original. Three float slots (`i`'s counter, `sa`, `cb`) are still rotated;

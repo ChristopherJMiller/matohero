@@ -466,7 +466,7 @@ exact; `tools/permute.py` automates some of them.
   header `__inline` the frame was 12 bytes bigger (62% → 94%). Defining it as a plain
   function at the top of `nuqfnt.c` gave 98% (exact apart from one address). That's
   also where it sits in the binary, at the start of the font code.
-  `NuRndrWireSphere` (`nurndr2d.c`), which has the vertex add written out in its loops,
+  `NuRndrSphereMtx` (`nurndr2d.c`), which has the vertex add written out in its loops,
   gets that from its own `static __inline` copy (`NuRndrAddVtx3dInline`); the file's
   other 3D functions call the real one.
 - **A test after the inner loop's guard is a load before the calls.**

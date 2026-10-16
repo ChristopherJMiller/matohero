@@ -1,5 +1,7 @@
 #include "nurndr.h"
 
+#include "folded.h"
+#include "nufloat.h"
 #include "nurand.h"
 #include "nutrig.h"
 
@@ -34,6 +36,79 @@ unsigned int global_frame_count;
 /* Sine and cosine of an angle in radians through NuTrigTable (65536 units a turn). */
 #define WIND_SIN(x) NuTrigTable[((int)((x) * 10430.378f) >> 1) & 0x7fff]
 #define WIND_COS(x) NuTrigTable[((0x4000 - (int)((x) * -10430.378f)) >> 1) & 0x7fff]
+
+/* A debug sphere: rings at eight latitudes, drawn with NuRndrLine3dDbg, which is empty on
+ * PC, so it draws nothing there. */
+// FUNCTION: BIONICLE 0x54f7a0
+void NuRndrSphere(NUVEC *pos, float radius, unsigned int col, float yscale) {
+    int lp;
+    int lp2;
+    float tr;
+    float tr2;
+    float ty;
+    float ty2;
+
+    for (lp = 0; lp < 8; lp++) {
+        if (lp < 4) {
+            tr = radius * NU_SIN_LUT(lp * 0x1000);
+        } else {
+            tr = radius * NU_SIN_LUT((8 - lp) * 0x1000);
+        }
+        ty = radius * NU_SIN_LUT(lp < 3 ? (lp + 1) * 0x1000 : (7 - lp) * 0x1000);
+        tr2 = NuFsqrt(radius * radius - tr * tr) * yscale;
+        ty2 = NuFsqrt(radius * radius - ty * ty) * yscale;
+        if (lp > 4) {
+            tr2 = -tr2;
+        }
+        if (lp > 3) {
+            ty2 = -ty2;
+        }
+        tr2 += pos->y;
+        ty2 += pos->y;
+        for (lp2 = 0; lp2 < 0x10000; lp2 += 0x800) {
+            NuRndrLine3dDbg(tr * NU_COS_LUT(lp2) + pos->x, tr2, tr * NU_SIN_LUT(lp2) + pos->z, ty * NU_COS_LUT(lp2) + pos->x, ty2,
+                            ty * NU_SIN_LUT(lp2) + pos->z, col);
+            NuRndrLine3dDbg(tr * NU_COS_LUT(lp2) + pos->x, tr2, tr * NU_SIN_LUT(lp2) + pos->z, tr * NU_COS_LUT(lp2 + 0x800) + pos->x,
+                            tr2, tr * NU_SIN_LUT(lp2 + 0x800) + pos->z, col);
+        }
+    }
+}
+
+/* NuRndrSphere with step angle units between ring points. */
+// FUNCTION: BIONICLE 0x54f9d0
+void NuRndrSphereEx(NUVEC *pos, float radius, unsigned int col, float yscale, int step) {
+    int lp;
+    int lp2;
+    float tr;
+    float tr2;
+    float ty;
+    float ty2;
+
+    for (lp = 0; lp < 8; lp++) {
+        if (lp < 4) {
+            tr = radius * NU_SIN_LUT(lp * 0x1000);
+        } else {
+            tr = radius * NU_SIN_LUT((8 - lp) * 0x1000);
+        }
+        ty = radius * NU_SIN_LUT(lp < 3 ? (lp + 1) * 0x1000 : (7 - lp) * 0x1000);
+        tr2 = NuFsqrt(radius * radius - tr * tr) * yscale;
+        ty2 = NuFsqrt(radius * radius - ty * ty) * yscale;
+        if (lp > 4) {
+            tr2 = -tr2;
+        }
+        if (lp > 3) {
+            ty2 = -ty2;
+        }
+        tr2 += pos->y;
+        ty2 += pos->y;
+        for (lp2 = 0; lp2 < 0x10000; lp2 += step) {
+            NuRndrLine3dDbg(tr * NU_COS_LUT(lp2) + pos->x, tr2, tr * NU_SIN_LUT(lp2) + pos->z, ty * NU_COS_LUT(lp2) + pos->x, ty2,
+                            ty * NU_SIN_LUT(lp2) + pos->z, col);
+            NuRndrLine3dDbg(tr * NU_COS_LUT(lp2) + pos->x, tr2, tr * NU_SIN_LUT(lp2) + pos->z, tr * NU_COS_LUT(lp2 + step) + pos->x,
+                            tr2, tr * NU_SIN_LUT(lp2 + step) + pos->z, col);
+        }
+    }
+}
 
 // FUNCTION: BIONICLE 0x54fc00
 int NuRndIsReflectionGobj(void) {

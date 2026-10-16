@@ -145,9 +145,6 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 }
 
 
-// STUB: BIONICLE 0x54f7a0
-void NuRndrSphere(NUVEC *pos, float radius, unsigned int col, float yscale) {
-}
 
 
 // STUB: BIONICLE 0x54b9c0

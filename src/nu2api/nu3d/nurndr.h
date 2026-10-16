@@ -184,8 +184,12 @@ void NuRndrLineStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mt
 void NuRndrTriStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl);
 int NuRndrLine3d(NUVTX_TC1 *vtx, NUMTL *mtl, NUMTX *wm);
 void NuRndr3dLine(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
-void NuRndrWireSphere(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl);
+void NuRndrSphereMtx(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl);
 void NuRndrWireBox(NUVEC *min, NUVEC *max, NUMTX *mtx, NUCOLOUR32 col);
+
+/* nurndr_gen.c */
+void NuRndrSphere(NUVEC *pos, float radius, unsigned int col, float yscale);
+void NuRndrSphereEx(NUVEC *pos, float radius, unsigned int col, float yscale, int step);
 
 /* nuqfnt.c (name ours). */
 void NuRndrAddVtx3d(float x, float y, float z);

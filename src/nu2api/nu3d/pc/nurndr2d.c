@@ -310,9 +310,9 @@ static __inline void NuRndrAddVtx3dInline(float x, float y, float z) {
 #define SPHERE_SIN(a) NuTrigTable[((int)(a) >> 1) & 0x7fff]
 
 /* A unit wireframe sphere at mtx with segs segments a turn: the meridians as one line
- * strip, then each parallel as its own (name ours; DynoSDK debug drawing). */
+ * strip, then each parallel as its own (PS2 name; DynoSDK debug drawing). */
 // FUNCTION: BIONICLE 0x5436f0
-void NuRndrWireSphere(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl) {
+void NuRndrSphereMtx(NUMTX *mtx, NUCOLOUR32 col, int segs, NUMTL *mtl) {
     float step;
     float a;
     float b;
