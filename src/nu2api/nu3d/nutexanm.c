@@ -2,10 +2,17 @@
 
 #include "numem.h"
 #include "nufpar.h"
+#include "nurand.h"
 #include "nustring.h"
 #include "nuthread.h"
 
 #include <string.h>
+
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+/* The material's shader description (as in pc/numtl.c). */
+#define MTLDESC(mtl) ((NUSHADERMTLDESC *)(mtl)->desc)
 
 /* Texture animation scripts (PS2: nu3d/nutexanm.c): a .cfg of commands assembled into
  * code by the parser callbacks below, then run per animated texture. */
@@ -200,6 +207,45 @@ NUTEXANIMENV *NuTexAnimEnvCreate(VARIPTR *buff, NUMTL *mtl, short *tids, NUTEXAN
         }
     }
     return rv;
+}
+
+/* Tests a against b with a condition as GetCondition numbers them (inline on PS2, name
+ * ours). */
+// FUNCTION: BIONICLE 0x54ded0
+static int CheckCondition(int cc, int a, int b) {
+    switch (cc) {
+    case 0:
+        if (a == b) {
+            return 1;
+        }
+        break;
+    case 1:
+        if (a < b) {
+            return 1;
+        }
+        break;
+    case 2:
+        if (a > b) {
+            return 1;
+        }
+        break;
+    case 3:
+        if (a <= b) {
+            return 1;
+        }
+        break;
+    case 4:
+        if (a >= b) {
+            return 1;
+        }
+        break;
+    case 5:
+        if (a != b) {
+            return 1;
+        }
+        break;
+    }
+    return 0;
 }
 
 /* A condition: "=" 0, "<" 1, ">" 2, "<=" 3, ">=" 4, "<>" and "!..." 5 (inline on PS2;
@@ -528,34 +574,213 @@ static NUFPCOMJMP nutexanimcomtab[] = {
 NUFPCOMJMP *nutexanim_comtab = nutexanimcomtab;
 
 
-/* Jumps every other running script that defines the shared label lab to it (the xref
- * command; name ours). */
+/* Jumps every other running script that defines the shared label lid to it (the xref
+ * command; inline on PS2, name ours). */
 // FUNCTION: BIONICLE 0x54ecd0
-void NuTexAnimXRef(int lab, NUTEXANIMENV *self) {
-    NUTEXANIMLIST *l;
+void NuTexAnimXRef(int lid, NUTEXANIMENV *ignore) {
+    NUTEXANIMLIST *rv;
     NUTEXANIM *nta;
-    NUTEXANIMENV *env;
+    NUTEXANIMENV *e;
     NUTEXANIMPROG *p;
     int n;
 
-    for (l = ntal_first; l != NULL; l = l->succ) {
-        for (nta = l->nta; nta != NULL; nta = nta->succ) {
-            env = nta->env;
-            if (env != NULL && env != self) {
-                p = env->prog;
+    for (rv = ntal_first; rv != NULL; rv = rv->succ) {
+        for (nta = rv->nta; nta != NULL; nta = nta->succ) {
+            e = nta->env;
+            if (e != NULL && e != ignore) {
+                p = e->prog;
                 if (p != NULL) {
                     for (n = 0; n < p->xdef_cnt; n++) {
-                        if (p->xdef_ids[n] == lab) {
-                            env->pc = p->xdef_addrs[n];
-                            env->pause_cnt = 0;
-                            env->ra_ix = 0;
-                            env->rep_ix = 0;
+                        if (p->xdef_ids[n] == lid) {
+                            e->pc = p->xdef_addrs[n];
+                            e->pause_cnt = 0;
+                            e->ra_ix = 0;
+                            e->rep_ix = 0;
                             break;
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/* Sets the material's texture to the script's current one. */
+#define NTA_SETTEX(e, mtl)                                                                  \
+    {                                                                                       \
+        (mtl)->tid = (e)->tids[(e)->tex_ix];                                                \
+        if ((mtl)->unknown_b4) {                                                            \
+            MTLDESC(mtl)->unknown_004 = ((unsigned short)(e)->tids[(e)->tex_ix] & 0x7fff) + 1; \
+        }                                                                                   \
+    }
+
+/* Runs a script until it shows a texture, waits or ends. Opcodes as the pfta callbacks
+ * emit them: 0-3 tex/texr/texadj/texadjr, 4 wait, 7 rate, 9 goto, 0xa gosub, 0xb btex,
+ * 0xc ret, 0xd repeat, 0xe repend, 0xf untiltex, 0x10 end, 0x11 xref. */
+// FUNCTION: BIONICLE 0x54ed70
+void NuTexAnimEnvProc(NUTEXANIMENV *e) {
+    NUTEXANIMPROG *p;
+    NUMTL *mtl_layer;
+    int done;
+    int n;
+    int r;
+    int newix;
+
+    p = e->prog;
+    if (p == NULL || (p->script_mask & nta_script_mask) == 0) {
+        return;
+    }
+    mtl_layer = e->mtl;
+    if (nta_sig_off & p->off_mask) {
+        for (n = 0; n < 32; n++) {
+            if (nta_sig_off & (p->off_mask & (1 << n))) {
+                e->pc = p->off_sig[n];
+                e->pause_cnt = 0;
+                e->ra_ix = 0;
+                e->rep_ix = 0;
+                break;
+            }
+        }
+    }
+    if (nta_sig_on & p->on_mask) {
+        for (n = 0; n < 32; n++) {
+            if (nta_sig_on & (p->on_mask & (1 << n))) {
+                e->pc = p->on_sig[n];
+                e->pause_cnt = 0;
+                e->ra_ix = 0;
+                e->rep_ix = 0;
+                break;
+            }
+        }
+    }
+    done = 0;
+    if (e->pause_cnt != 0) {
+        e->pause_cnt -= nta_iframetime;
+    }
+    if (e->pause_cnt > 0) {
+        done = 1;
+    }
+    while (!done) {
+        newix = e->pc;
+        switch (p->code[newix]) {
+        case 0:
+            e->tex_ix = p->code[e->pc + 1];
+            NTA_SETTEX(e, mtl_layer);
+            e->pc = e->pc + 2;
+            e->pause_cnt = e->pause_cnt + e->pause;
+            if (e->pause_r != 0) {
+                e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
+            }
+            done = 1;
+            break;
+        case 1:
+            e->tex_ix = NuRand(NULL) % p->code[e->pc + 1];
+            NTA_SETTEX(e, mtl_layer);
+            e->pc = e->pc + 2;
+            e->pause_cnt = e->pause_cnt + e->pause;
+            if (e->pause_r != 0) {
+                e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
+            }
+            done = 1;
+            break;
+        case 2:
+            e->tex_ix = MIN(p->code[e->pc + 3], MAX(p->code[e->pc + 2], p->code[e->pc + 1] + e->tex_ix));
+            NTA_SETTEX(e, mtl_layer);
+            e->pc = e->pc + 4;
+            e->pause_cnt = e->pause_cnt + e->pause;
+            if (e->pause_r != 0) {
+                e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
+            }
+            done = 1;
+            break;
+        case 3:
+            newix = e->pc;
+            r = p->code[newix + 2] - p->code[newix + 1] + 1;
+            r = NuRand(NULL) % r + p->code[newix + 1];
+            e->tex_ix = MIN(p->code[newix + 4], MAX(p->code[newix + 3], e->tex_ix + r));
+            mtl_layer->tid = e->tids[e->tex_ix];
+            if (mtl_layer->unknown_b4) {
+                MTLDESC(mtl_layer)->unknown_004 = (e->tids[e->tex_ix] & 0x7fff) + 1;
+            }
+            e->pc = e->pc + 5;
+            e->pause_cnt = e->pause_cnt + e->pause;
+            if (e->pause_r != 0) {
+                e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
+            }
+            done = 1;
+            break;
+        case 4:
+            newix = e->pc;
+            e->pause_cnt += p->code[newix + 1];
+            if (p->code[newix + 2] != 0) {
+                e->pause_cnt = e->pause_cnt + NuRand(NULL) % p->code[newix + 2];
+            }
+            e->pc = newix + 3;
+            done = 1;
+            break;
+        case 7:
+            e->pause = p->code[newix + 1];
+            e->pause_r = p->code[newix + 2];
+            e->pc = newix + 3;
+            break;
+        case 9:
+            e->pc = p->code[newix + 1];
+            break;
+        case 0xb:
+            if (CheckCondition(p->code[newix + 1], e->tex_ix, p->code[newix + 2])) {
+                e->pc = p->code[newix + 3];
+            } else {
+                e->pc = newix + 4;
+            }
+            break;
+        case 0xa:
+            e->ra[e->ra_ix] = newix + 2;
+            e->ra_ix = e->ra_ix + 1;
+            e->pc = p->code[e->pc + 1];
+            break;
+        case 0xc:
+            e->ra_ix = e->ra_ix - 1;
+            e->pc = e->ra[e->ra_ix];
+            break;
+        case 0xd:
+            e->rep_count[e->rep_ix] = p->code[newix + 1];
+            if (p->code[e->pc + 2] != 0) {
+                e->rep_count[e->rep_ix] += NuRand(NULL) % p->code[e->pc + 2];
+            }
+            e->pc = e->pc + 3;
+            e->rep_start[e->rep_ix] = e->pc;
+            e->rep_ix++;
+            break;
+        case 0xe:
+            if (e->rep_count[e->rep_ix - 1] == 0) {
+                e->rep_ix = e->rep_ix - 1;
+                e->pc = newix + 1;
+            } else {
+                e->pc = e->rep_start[e->rep_ix - 1];
+                e->rep_count[e->rep_ix - 1]--;
+            }
+            break;
+        case 0xf:
+            if (!CheckCondition(p->code[newix + 1], e->tex_ix, p->code[newix + 2]) &&
+                e->rep_count[e->rep_ix - 1] != 0) {
+                e->pc = e->rep_start[e->rep_ix - 1];
+                e->rep_count[e->rep_ix - 1]--;
+            } else {
+                e->pc = newix + 3;
+                e->rep_ix = e->rep_ix - 1;
+            }
+            break;
+        case 0x10:
+            done = 1;
+            break;
+        case 0x11:
+            NuTexAnimXRef(p->code[newix + 1], e);
+            e->pc = e->pc + 2;
+            break;
+        }
+    }
+    if (e->pause_cnt < 0) {
+        e->pause_cnt = 0;
     }
 }
 

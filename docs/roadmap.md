@@ -1211,12 +1211,21 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         the list, signal and mask globals.
       - `NuTexAnimEnvProc` (`0x54ed70`) is now a stub in `nu3d_stubs.c`.
       - Hook test: 648 functions redirected.
-- [ ] `nu3d/nutexanm.c` part 3: the rest of the file. `NuTexAnimEnvProc` (`0x54ed70`,
-      1381 bytes, stub) with its static condition test (`0x54ded0`: code in `edx`,
-      operands in `ecx`/`eax`; only emitted once `EnvProc` calls it),
-      `NuTexAnimProgReadCFG` (`0x54e980`, 841), `0x54e850` (304, likely the script
-      reader) and `0x54f480` (787, unknown). `0x54dbb0` (197) is probably not texanim:
-      it clears `0x348d770` (`0x4e0` bytes) and the data at `0x616c90`; maybe nulight.
+- [x] `nu3d/nutexanm.c` part 3: the script interpreter. `NuTexAnimEnvProc` (`0x54ed70`,
+      89.2%) and its condition test `CheckCondition` (`0x54ded0`, exact; inline on PS2,
+      name ours, operands in `edx`/`ecx`/`eax`). Saga's `NuTexAnimEnvProc` gave the shape;
+      the PS2 prototype gave the `done` loop and the final `pause_cnt` clamp.
+      - Left in `EnvProc`: the four texture opcodes share one random-pause tail. The
+        original keeps case 0's copy and the others jump to it; ours keeps case 3's.
+        Case order, `goto`, and where `done = 1` goes don't move it. Case 3 also swaps
+        `ebx`/`ebp` (pc copy vs range). The permuter (315 variants) found nothing.
+      - `XRef` now uses the PS2 names of its inlined copy (`lid`, `ignore`, `rv`, `e`).
+      - Hook test: 649 functions redirected.
+- [ ] `nu3d/nutexanm.c` part 4: the rest of the file. `NuTexAnimProgReadCFG` (`0x54e980`,
+      841 bytes; it uses `nutexanimcomtab`, so the `nutexanim_comtab` keep-alive can go),
+      `0x54e850` (304, likely `NuTexAnimProgParseFile`: saga has it) and `0x54f480` (787,
+      unknown). `0x54dbb0` (197) is probably not texanim: it clears `0x348d770` (`0x4e0`
+      bytes) and the data at `0x616c90`; maybe nulight.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.

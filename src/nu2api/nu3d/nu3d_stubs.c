@@ -6,7 +6,6 @@
 #include "nuqfnt.h"
 #include "nurndr.h"
 #include "nutex.h"
-#include "nutexanim.h"
 #include "nuvport.h"
 
 /* nu3d functions and globals the decompiled code uses, not decompiled yet. */
@@ -326,9 +325,4 @@ void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex) {
 /* pc/nugobj.c */
 // STUB: BIONICLE 0x5586d0
 void NuGobjDestroy(NUGOBJ *gobj) {
-}
-
-/* nutexanm.c: runs a texture animation script for the frame. */
-// STUB: BIONICLE 0x54ed70
-void NuTexAnimEnvProc(NUTEXANIMENV *env) {
 }

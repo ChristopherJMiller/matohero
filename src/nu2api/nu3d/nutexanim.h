@@ -69,14 +69,12 @@ NUTEXANIMPROG *NuTexAnimProgFind(char *name);
 void NuTexAnimProgInit(NUTEXANIMPROG *p);
 void NuTexAnimProgAssembleEnd(NUTEXANIMPROG *p);
 NUTEXANIMENV *NuTexAnimEnvCreate(VARIPTR *buff, NUMTL *mtl, short *tids, NUTEXANIMPROG *p);
-void NuTexAnimXRef(int lab, NUTEXANIMENV *self);
+void NuTexAnimXRef(int lid, NUTEXANIMENV *ignore);
 void NuTexAnimSetSignals(unsigned int sig);
 void NuTexAnimAddList(NUTEXANIM *nta);
 void NuTexAnimRemoveList(NUTEXANIM *nta);
 void NuTexAnimSetMask(unsigned short mask);
 void NuTexAnimProcess(float frametime);
-
-/* Not decompiled yet (nu3d_stubs.c). */
-void NuTexAnimEnvProc(NUTEXANIMENV *env);
+void NuTexAnimEnvProc(NUTEXANIMENV *e);
 
 #endif

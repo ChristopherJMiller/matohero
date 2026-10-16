@@ -287,6 +287,17 @@ exact; `tools/permute.py` automates some of them.
   case 0xb's). That comes from writing every value as its own body, even identical ones:
   cross-jumping merges them after the table is built. Then the order: case 0xb right
   after case 3 put its body first (15% → 100%).
+- **A `done` flag set before the loop.** `NuTexAnimEnvProc` tests `pause_cnt > 0` with a
+  `jg` straight to the code after its `while (!done)` loop. `done = 0; if (e->pause_cnt >
+  0) done = 1;` gives that: MSVC threads the constant. `done = e->pause_cnt > 0;` gives
+  `setg` and a test. Cases that set `done = 1; break;` jump out of the loop the same way.
+- **Double-evaluating `MIN`/`MAX` macros: spell the operand inline when the original
+  reloads it.** `EnvProc`'s `texadj` matched as one expression,
+  `MIN(code[pc + 3], MAX(code[pc + 2], code[pc + 1] + e->tex_ix))`. A local for the inner
+  sum changed which arm of the `MIN` falls through (78% → 82%). `texadjr` has a `NuRand`
+  call inside, so it needs the local, and its range had to be its own statement before
+  the call (`r = hi - lo + 1; r = NuRand(NULL) % r + lo;`) to sit in a callee-saved
+  register (82% → 89%).
 - **`f = f + 1` vs `f++` on a field.** `f++;` is `inc dword ptr [mem]` and the next
   test reloads it; `f = f + 1;` loads, increments and stores, then tests the register.
   `NuGSceneProcessCrossFade` has both forms, one on each branch.
