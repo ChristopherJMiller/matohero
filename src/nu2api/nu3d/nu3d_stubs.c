@@ -71,6 +71,16 @@ void *NuScratchAlloc32(int size) {
 void NuScratchRelease(void) {
 }
 
+/* pc/nurndr: start and finish a render scene for 2D effects (names as saga-pc's). */
+// STUB: BIONICLE 0x53acd0
+int NuRndrBeginSceneEx(int id, int layer, int mode) {
+    return 0;
+}
+
+// STUB: BIONICLE 0x53d2b0
+void NuRndrEndSceneEx(int id) {
+}
+
 /* nuwater.c (PC): theta_step = speed * 0.1. */
 // STUB: BIONICLE 0x58baf0
 void NuWaterSpeed(float speed) {

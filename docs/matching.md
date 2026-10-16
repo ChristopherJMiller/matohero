@@ -409,6 +409,10 @@ exact; `tools/permute.py` automates some of them.
   (a local the PS2 lists). The original stores only `norm2.y` and keeps `.x` on the x87
   stack, but the struct still takes its 12 bytes, and everything around it shifted into
   place (82.7% → 88.3%).
+- **An array keeps all its elements in the frame even when only some are used.**
+  `NuLgtArcLaserDraw`'s frame was 8 bytes short with two `u0`/`u1` locals. The PS2's
+  `float us[4]`, of which the PC uses only `us[2]` and `us[3]`, filled the gap
+  (84.5% → 91.7%).
 - **Index a global array instead of taking a pointer to the element.** The original walks
   `NuLgtLaserData[i].field` with a byte offset in `edi` (`[edi + NuLgtLaserData]`) and
   `i` on the stack. A pointer `l = &NuLgtLaserData[i]` gave biased addressing

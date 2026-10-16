@@ -5,6 +5,7 @@
 #include "nurndr.h"
 #include "nuvec.h"
 #include "nuvec4.h"
+#include "nutrig.h"
 #include "nuvu0.h"
 
 #include <string.h>
@@ -74,6 +75,12 @@ int NuLgtLaserOldCnt;
 // GLOBAL: BIONICLE 0x35bc3e0
 NULGTARCMTL NuLgtArcMtl[4];
 
+// GLOBAL: BIONICLE 0x35bbf80
+NuLgtArcLaserDataType NuLgtArcLaserData[16];
+
+// GLOBAL: BIONICLE 0x35bd244
+int NuLgtArcLaserFrame;
+
 // GLOBAL: BIONICLE 0x35bc434
 int NuLgtArcLaserCnt;
 
@@ -140,6 +147,216 @@ void NuLightMatInit(void) {
     NuLightAddMat2->tid = 0;
     NuLightAddMat2->sort_pri = 0x100;
     NuMtlUpdate(NuLightAddMat2);
+}
+
+/* Draws the arcing lasers added this frame (NuLgtArcLaser): each beam is cut into
+ * segments bent along lasdir by a half sine, with random wobble, and drawn as triangle
+ * pairs with NuLgtArcMtl[0]. */
+// FUNCTION: BIONICLE 0x54c6c0
+void NuLgtArcLaserDraw(int paused) {
+    NUVEC4 *pnts;
+    NUMTX *vpcsmtx;
+    int n;
+    float rhw;
+    float lp;
+    float nlp;
+    float lpmax;
+    float step;
+    float f;
+    float rx;
+    float ry;
+    float wx;
+    float wy;
+    float wob;
+    float us[4];
+    float vs[4];
+    NUVEC norm;
+    NUVEC norm2;
+
+    vs[0] = NuLgtArcMtl[0].V0;
+    vs[1] = NuLgtArcMtl[0].V0;
+    vs[2] = NuLgtArcMtl[0].V1;
+    vs[3] = NuLgtArcMtl[0].V1;
+    if (paused) {
+        NuLgtArcLaserCnt = NuLgtArcLaserOldCnt;
+    }
+    if (NuLgtArcMtl[0].Mtl == NULL || NuLgtArcLaserCnt == 0) {
+        NuLgtArcLaserOldCnt = 0;
+        return;
+    }
+    pnts = NuScratchAlloc32(0xc0);
+    vpcsmtx = NuCameraGetVPCSMtx();
+    if (NuRndrBeginSceneEx(1, 2, 0)) {
+        NuRndrPushCoordMode(0);
+        NuRndrBegin2d(0, 5, NuLgtArcMtl[0].Mtl);
+        for (n = 0; n < NuLgtArcLaserCnt; n++) {
+            pnts[4].x = NuLgtArcLaserData[n].start.x;
+            pnts[4].y = NuLgtArcLaserData[n].start.y;
+            pnts[4].z = NuLgtArcLaserData[n].start.z;
+            pnts[4].w = 1.0f;
+            NuVec4MtxTransformH(&pnts[4], &pnts[4], vpcsmtx);
+            pnts[5].x = NuLgtArcLaserData[n].target.x;
+            pnts[5].y = NuLgtArcLaserData[n].target.y;
+            pnts[5].z = NuLgtArcLaserData[n].target.z;
+            pnts[5].w = 1.0f;
+            NuVec4MtxTransformH(&pnts[5], &pnts[5], vpcsmtx);
+            if (!(pnts[4].w >= 0.5f) && !(pnts[5].w >= 0.5f)) {
+                continue;
+            }
+            if (pnts[4].w < 0.5f) {
+                pnts[6].x = (NuLgtArcLaserData[n].start.x - NuLgtArcLaserData[n].target.x) * (pnts[5].w - 0.5f) /
+                                (pnts[5].w - pnts[4].w) +
+                            NuLgtArcLaserData[n].target.x;
+                pnts[6].y = (NuLgtArcLaserData[n].start.y - NuLgtArcLaserData[n].target.y) * (pnts[5].w - 0.5f) /
+                                (pnts[5].w - pnts[4].w) +
+                            NuLgtArcLaserData[n].target.y;
+                pnts[6].z = (NuLgtArcLaserData[n].start.z - NuLgtArcLaserData[n].target.z) * (pnts[5].w - 0.5f) /
+                                (pnts[5].w - pnts[4].w) +
+                            NuLgtArcLaserData[n].target.z;
+            } else {
+                pnts[6].x = NuLgtArcLaserData[n].start.x;
+                pnts[6].y = NuLgtArcLaserData[n].start.y;
+                pnts[6].z = NuLgtArcLaserData[n].start.z;
+            }
+            pnts[6].w = 1.0f;
+            if (pnts[5].w < 0.5f) {
+                pnts[7].x = (NuLgtArcLaserData[n].target.x - NuLgtArcLaserData[n].start.x) * (pnts[4].w - 0.5f) /
+                                (pnts[4].w - pnts[5].w) +
+                            NuLgtArcLaserData[n].start.x;
+                pnts[7].y = (NuLgtArcLaserData[n].target.y - NuLgtArcLaserData[n].start.y) * (pnts[4].w - 0.5f) /
+                                (pnts[4].w - pnts[5].w) +
+                            NuLgtArcLaserData[n].start.y;
+                pnts[7].z = (NuLgtArcLaserData[n].target.z - NuLgtArcLaserData[n].start.z) * (pnts[4].w - 0.5f) /
+                                (pnts[4].w - pnts[5].w) +
+                            NuLgtArcLaserData[n].start.z;
+            } else {
+                pnts[7].x = NuLgtArcLaserData[n].target.x;
+                pnts[7].y = NuLgtArcLaserData[n].target.y;
+                pnts[7].z = NuLgtArcLaserData[n].target.z;
+            }
+            pnts[7].w = 1.0f;
+            NuVec4MtxTransformH(&pnts[4], &pnts[6], vpcsmtx);
+            NuVec4ScaleXYZVU0(&pnts[4], &pnts[4], 1.0f / pnts[4].w);
+            NuVec4MtxTransformH(&pnts[5], &pnts[7], vpcsmtx);
+            NuVec4ScaleXYZVU0(&pnts[5], &pnts[5], 1.0f / pnts[5].w);
+            norm.x = (pnts[5].y - pnts[4].y) * ((float)nurndr_pixel_width * (1.0f / 240.0f));
+            norm.y = pnts[4].x - pnts[5].x;
+            norm.z = 0.0f;
+            NuVecNorm(&norm, &norm);
+            norm.x = norm.x * ((float)nurndr_pixel_width * (150.0f / 240.0f) * NuLgtArcLaserData[n].sizew);
+            norm.y = norm.y * NuLgtArcLaserData[n].sizew * 150.0f;
+            pnts[7].x -= pnts[6].x;
+            pnts[7].y -= pnts[6].y;
+            pnts[7].z -= pnts[6].z;
+            pnts[7].w -= pnts[6].w;
+            step = NuFsqrt(pnts[7].x * pnts[7].x + pnts[7].y * pnts[7].y + pnts[7].z * pnts[7].z);
+            if (!(step > 0.0f)) {
+                continue;
+            }
+            pnts[10].x = NuLgtArcLaserData[n].lasdir.x;
+            pnts[10].y = NuLgtArcLaserData[n].lasdir.y;
+            pnts[10].z = NuLgtArcLaserData[n].lasdir.z;
+            f = pnts[10].x * pnts[10].x + pnts[10].y * pnts[10].y + pnts[10].z * pnts[10].z;
+            if (f > 0.0f) {
+                f = NuLgtArcLaserData[n].arcsize / NuFsqrt(f);
+            }
+            pnts[10].x *= f;
+            pnts[10].y *= f;
+            pnts[10].z *= f;
+            NuLgtSeed = NuLgtArcLaserData[n].seed;
+            step = NuLgtArcLaserData[n].sizel / step;
+            if (step > 1.0f) {
+                step = 1.0f;
+            }
+            us[2] = NuLgtArcMtl[0].U0;
+            us[3] = NuLgtArcMtl[0].U1;
+            pnts[4].x = pnts[6].x;
+            pnts[4].y = pnts[6].y;
+            pnts[4].z = pnts[6].z;
+            pnts[4].w = 1.0f;
+            NuVec4MtxTransformH(&pnts[4], &pnts[4], vpcsmtx);
+            NuVec4ScaleXYZVU0(&pnts[4], &pnts[4], 1.0f / pnts[4].w);
+            pnts[1].x = pnts[4].x;
+            pnts[1].y = pnts[4].y;
+            pnts[1].z = pnts[4].z;
+            pnts[3].x = pnts[4].x;
+            pnts[3].y = pnts[4].y;
+            pnts[3].z = pnts[4].z;
+            lpmax = 1.0f - step * 1.5f;
+            lp = 0.0f;
+            do {
+                nlp = lp + step;
+                if (nlp >= 1.0f) {
+                    pnts[5].x = pnts[7].x + pnts[6].x;
+                    pnts[5].y = pnts[6].y + pnts[7].y;
+                    pnts[5].z = pnts[6].z + pnts[7].z;
+                    us[2] = (1.0f - lp) / step * (NuLgtArcMtl[0].U0 - NuLgtArcMtl[0].U1) + NuLgtArcMtl[0].U1;
+                } else {
+                    pnts[5].x = NU_SIN_LUT((int)(nlp * 32768.0f)) * pnts[10].x + nlp * pnts[7].x + pnts[6].x;
+                    pnts[5].y = pnts[10].y * NU_SIN_LUT((int)(nlp * 32768.0f)) + nlp * pnts[7].y + pnts[6].y;
+                    pnts[5].z = nlp * pnts[7].z + NU_SIN_LUT((int)(nlp * 32768.0f)) * pnts[10].z + pnts[6].z;
+                }
+                pnts[5].w = 1.0f;
+                NuVec4MtxTransformH(&pnts[5], &pnts[5], vpcsmtx);
+                rhw = 1.0f / pnts[5].w;
+                NuVec4ScaleXYZVU0(&pnts[5], &pnts[5], rhw);
+                if (lp < lpmax && NuLgtSeed != 0) {
+                    NuLgtSeed = (NuLgtSeed * 0x24cd + 1) & 0xffff;
+                    wob = (float)((NuLgtSeed & 0xff) - 0x80) * NuLgtArcLaserData[n].sizewob * rhw;
+                    wx = wob * norm.x;
+                    wy = wob * norm.y;
+                } else {
+                    wx = 0.0f;
+                    wy = 0.0f;
+                }
+                norm2.x = rhw * norm.x;
+                norm2.y = rhw * norm.y;
+                pnts[2].z = pnts[5].z;
+                pnts[0].z = pnts[5].z;
+                pnts[0].x = rx = pnts[5].x - norm2.x + wx;
+                pnts[0].y = ry = pnts[5].y - norm2.y + wy;
+                pnts[2].x = wx + pnts[5].x + norm2.x;
+                pnts[2].y = wy + pnts[5].y + norm2.y;
+                if (!(rx < -50.0f && pnts[1].x < 50.0f) && !(rx > 700.0f && pnts[1].x > 700.0f) &&
+                    !(ry < -50.0f && pnts[1].y < -50.0f) && !(ry > 530.0f && pnts[1].y > 530.0f)) {
+                    NuRndrVtxCol2d(NuLgtArcLaserData[n].col);
+                    NuRndrVtxUV2d(us[2], vs[0]);
+                    NuRndrAddVtx2dZ(pnts[0].x, pnts[0].y, pnts[0].z);
+                    NuRndrVtxCol2d(NuLgtArcLaserData[n].col);
+                    NuRndrVtxUV2d(us[3], vs[1]);
+                    NuRndrAddVtx2dZ(pnts[1].x, pnts[1].y, pnts[1].z);
+                    NuRndrVtxCol2d(NuLgtArcLaserData[n].col);
+                    NuRndrVtxUV2d(us[2], vs[2]);
+                    NuRndrAddVtx2dZ(pnts[2].x, pnts[2].y, pnts[2].z);
+                    NuRndrVtxCol2d(NuLgtArcLaserData[n].col);
+                    NuRndrVtxUV2d(us[3], vs[1]);
+                    NuRndrAddVtx2dZ(pnts[1].x, pnts[1].y, pnts[1].z);
+                    NuRndrVtxCol2d(NuLgtArcLaserData[n].col);
+                    NuRndrVtxUV2d(us[3], vs[3]);
+                    NuRndrAddVtx2dZ(pnts[3].x, pnts[3].y, pnts[3].z);
+                    NuRndrVtxCol2d(NuLgtArcLaserData[n].col);
+                    NuRndrVtxUV2d(us[2], vs[2]);
+                    NuRndrAddVtx2dZ(pnts[2].x, pnts[2].y, pnts[2].z);
+                }
+                pnts[1].x = pnts[0].x;
+                pnts[1].y = pnts[0].y;
+                pnts[1].z = pnts[0].z;
+                pnts[3].x = pnts[2].x;
+                pnts[3].y = pnts[2].y;
+                pnts[3].z = pnts[2].z;
+                lp = nlp;
+            } while (lp < 1.0f);
+        }
+        NuRndrEnd2d();
+        NuRndrPopCoordMode();
+        NuRndrEndSceneEx(0);
+        NuLgtArcLaserOldCnt = NuLgtArcLaserCnt;
+        NuLgtArcLaserCnt = 0;
+        if (!paused) {
+            NuLgtArcLaserFrame++;
+        }
+    }
+    NuScratchRelease();
 }
 
 /* Draws the lasers added this frame (NuLgtLaser) as strips of quads with

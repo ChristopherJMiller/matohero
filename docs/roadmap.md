@@ -1252,8 +1252,16 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - Left: three stack slots (`a`, `step`, `lp`) and `n`/`aspect` are packed
         differently; the segment length's three squares come out in another order; and
         `&pnts[6]` takes `ebp` where the original keeps 1.0f there.
-- [ ] `nu3d/pc/nulight.c` part 3: `NuLgtArcLaserDraw` (`0x54c6c0`, 2689 bytes; uses
-      `NuLgtArcLaserCnt`/`OldCnt`; saga-pc has a version). Then the file is complete.
+- [x] `nu3d/pc/nulight.c` part 3: `NuLgtArcLaserDraw` (`0x54c6c0`, 92.2%). It is one
+      `NuRndrBegin2d` batch with `NuLgtArcMtl[0]` (the PS2 batches per material), each
+      segment bent by `NU_SIN_LUT` along `lasdir` and clipped against a 640x480 screen
+      with a 50-pixel margin. Places `NuLgtArcLaserData[16]` and `NuLgtArcLaserFrame`.
+      New stubs: `NuRndrBeginSceneEx` (`0x53acd0`) and `NuRndrEndSceneEx` (`0x53d2b0`, a
+      thunk), names as saga-pc's.
+      - Left: x87 scheduling in the sine branch (`nlp * pnts[7]` hoisted above the
+        table load), a few register and stack-slot choices, and loop-head alignment
+        padding that depends on code size.
+      - `nu3d/pc/nulight.c` is complete: 8 functions, 6 exact, the two laser draws 91–92%.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.

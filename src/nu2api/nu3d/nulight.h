@@ -31,6 +31,24 @@ typedef struct {
     int seed;
 } NuLgtLaserDataType;
 
+/* An arcing laser: a beam bent sideways by lasdir (PS2 layout). */
+typedef struct {
+    NUVEC start;
+    NUVEC target;
+    NUVEC lasdir;
+    float sizew;
+    float sizel;
+    float sizewob;
+    float arcsize;
+    unsigned char type;
+    unsigned char p1;
+    unsigned char p2;
+    unsigned char p3;
+    unsigned int col;
+    int mtlidx;
+    int seed;
+} NuLgtArcLaserDataType;
+
 /* A laser material and its UV rectangle (PS2 layout). */
 typedef struct {
     NUMTL *Mtl;
@@ -45,6 +63,8 @@ extern NuLgtLaserDataType NuLgtLaserData[64];
 extern int NuLgtLaserCnt;
 extern int NuLgtLaserOldCnt;
 extern NULGTARCMTL NuLgtArcMtl[4];
+extern NuLgtArcLaserDataType NuLgtArcLaserData[16];
+extern int NuLgtArcLaserFrame;
 extern NUMTL *NuLightAddMat;
 extern NUMTL *NuLightAddMat2;
 extern int NuLgtArcLaserCnt;
@@ -56,11 +76,14 @@ void NuWaterTimeScale(float scale);
 void NuLightFogG(float fognear, float fogfar, unsigned int colour, int blur, int haze, int unknown, float density);
 void NuLightMatInit(void);
 void NuLightInit(void);
+void NuLgtArcLaserDraw(int paused);
 void NuLgtLaserDraw(int paused);
 
 /* Not decompiled yet (nu3d_stubs.c). */
 void NuWaterSpeed(float speed);
 void *NuScratchAlloc32(int size);
 void NuScratchRelease(void);
+int NuRndrBeginSceneEx(int id, int layer, int mode);
+void NuRndrEndSceneEx(int id);
 
 #endif
