@@ -1069,6 +1069,11 @@ exact; `tools/permute.py` automates some of them.
     does match. There, a spilled value is reloaded between the call and the `fstp`,
     and our `add esp` then comes after the store as well.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.
+- **`NuWindUpdateArray` (86.0%).** Two float locals take each other's stack slot, and the
+  original keeps a value on the x87 stack where ours spills it. Declaration order, the
+  order of factors in a product (`/O2` without `/Op` lets MSVC reassociate them;
+  `a * b * m->c`, `a * m->c * b` and `m->c * a * b` all compile alike in a small test),
+  and 500 permuter variants change nothing.
 - **`NuFadeObjDraw` (96.4%).** The material test is `test byte ptr [edx + 0x42], 3`
   in the original and `mov al, …; test al, 3` in ours. The bitfield, a byte, short or
   int cast, `== 0`, the inverted `if`, nearby statement orders and 255 permuter

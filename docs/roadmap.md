@@ -1513,10 +1513,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       PS2 type `NuWindGType`. On PC nuwind follows nuobject (the PS2 has it before), and
       `NuWindDraw` saves and restores `nurndr_alpha`, which the callback sets.
       - Hook test: 767 functions redirected.
-- [ ] `gamelib/pc/nuwind.c` part 2: `NuWindUpdateArray` (`0x5640c0`, 2333 bytes; stubbed in
-      `gamelib_stubs.c`). Wind from `NuWindWave`/`Dir`/`Dir2` through the sine table, then
-      per object a sway, or a push away from the nearest of 8 players; skipped while
-      `NuIsPaused()`.
+- [x] `gamelib/pc/nuwind.c` part 2: `NuWindUpdateArray` (`0x5640c0`, 2333 bytes), 86.0%.
+      Wind from `NuWindWave`/`Dir`/`Dir2` through the sine table, then per object a sway,
+      or (for a colliding group with a player near it) a push away from the nearest of 8
+      players. The PC skips it while `NuIsPaused()` and reworks the PS2's push maths
+      (bend from `1/wind * _33`, a 0.3 push gain clamped to 0.5, then 5% of the sway).
+      `anyplrinrange` is never reset between groups, as on PS2. MSVC fully unrolls the
+      nearest-player search.
+      - What differs: `tx` and `dist2` swap stack slots, the original keeps `tz` on the
+        x87 stack across the clamp, and some products are emitted with their factors in
+        another order (the compiler reorders them; the source order doesn't matter). A
+        500-variant permuter run found nothing.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
