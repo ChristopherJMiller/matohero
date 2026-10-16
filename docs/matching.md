@@ -5,6 +5,13 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **A cast can stop constant folding.** `(float)n / 60.0f * 4096.0f` came out as one
+  multiply by 68.27; the original has `fmul [1/60]` then `fmul [4096]`. Writing
+  `(float)((float)n / 60.0f) * 4096.0f` keeps them apart (`pftaWait`, 79% → 100%).
+- **MSVC 7.1's preprocessor substitutes a macro parameter inside a number suffix:** with
+  a parameter named `f`, `60.0f` in the body became `60.0fcnt` ("bad suffix on number").
+  Don't name macro parameters `f`, `l` or `u`.
+
 - **`fld x; fld st(0); fmul st, st(1); fstp [tmp]; fstp st(0)` is an inlined helper with
   a result local** (`float result; result = f * f; return result;`): the parameter
   stays on the stack while the result goes to a temporary. A plain `return f * f;`

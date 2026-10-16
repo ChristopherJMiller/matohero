@@ -1191,6 +1191,22 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `pc/nugscn.c` is now complete: every function from `0x548350` to `0x54b6b0`
         has a marker: 34 functions, 25 exact, `ReadAnimationLibrary` effective, 8
         partial.
+- [x] `nu3d/nutexanim.c` part 1 (new file; PS2 `nu3d/nutexanm.c`): the texture animation
+      script assembler's 21 command callbacks (`pftaScriptMask` … `pftaXRef`, from the
+      `nutexanimcomtab` table at `0x616cb0`, `0x54e0c0`–`0x54e842`) and three helpers
+      that are inline on PS2 (`GetCondition` `0x54df30`, file in `esi`; `GetLabel`
+      `0x54dfc0` and `GetXDefLabel` `0x54e040`, name in `ebx`). All 24 exact.
+      - `NUTEXANIMPROG` (PS2 layout) in `nutexanim.h`; the parser globals (`parprog`,
+        `labtab`, `xdeflabtab`, `nta_labels`).
+      - `wait`/`rate` convert frames with `(float)((float)n / 60.0f) * 4096.0f`: without
+        the outer cast MSVC folds the two constants into one.
+      - Hook test: 637 functions redirected.
+- [ ] `nu3d/nutexanim.c` part 2: the rest of the file (`0x54dbb0`–`0x54df30` and
+      `0x54e850`–`0x54f800`): `NuTexAnimProgFind` (`0x54dcd0`, stub),
+      `NuTexAnimEnvCreate` (`0x54de30`, stub), `NuTexAnimProgReadCFG` (`0x54e980`),
+      `NuTexAnimEnvProc` (likely `0x54ed70`, 1381 bytes), `NuTexAnimAddList`/
+      `RemoveList` (`0x54f360`/`0x54f3b0`, stubs), `NuTexAnimProcess` (`0x54f420`, stub)
+      and the unnamed ones between; pair them with the PS2 list by size and callees.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
