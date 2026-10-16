@@ -22,7 +22,7 @@ typedef struct nuanimbuff_s {
 typedef void (*NUANIMBUFFEVALUATECB)();
 
 /* Called with the root joint's matrix and translation (parameter names ours). */
-typedef void nuhgobjevalanimblendrootfn(NUMTX *m, void *rootdata, NUVEC *t1, NUVEC *t2, NUVEC *loc_off, int flag);
+typedef void nuhgobjevalanimblendrootfn(NUMTX *m, void *rootdata, NUVEC *t1, NUVEC *t2, NUVEC *loc_off, float blend);
 
 void NuAnimBuffProceduralAnimation(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, int njanims, NUJOINTANIM *janim);
 int findrange(NUHGOBJ *hgobj, int start);
@@ -31,6 +31,7 @@ void NuAnimBuffEvaluateCallback(NUANIMBUFFEVALUATECB fn, void **data, int *joint
 float *NuAnimCurveExtractAllNodeCurves_3(ANI3_ANIMHEADER *animdata, int NodeNum, float current_frame, signed char *CurveFilter);
 void NuAnimCurve2SetApplyToMatrix_3(ANI3_ANIMHEADER *animdata, int NodeNum, float current_frame, NUMTX *Mat);
 void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_array, ANI3_ANIMHEADER *animdata, ANI3_ANIMHEADER *animdata2, nuhgobjevalanimblendrootfn *rootfn, NUVEC *loc_off, void *rootdata);
+void NuAnimBuffEvaluateX_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_array, ANI3_ANIMHEADER *animdata, ANI3_ANIMHEADER *animdata2, nuhgobjevalanimblendrootfn *rootfn, NUVEC *loc_off, void *rootdata, NUMTX *xmtx, short *xid, short xcnt, NUVEC *lptrans1, NUVEC *lptrans2, float blend);
 
 /* nuanimv3 (stubbed) */
 int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, int NumJoints, int StartJoint);

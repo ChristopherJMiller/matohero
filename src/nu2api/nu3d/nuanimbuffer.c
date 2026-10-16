@@ -172,6 +172,136 @@ __inline NUANIMBUFF *NuAnimBuffCreate(int njoints, VARIPTR *buff, VARIPTR buffen
     return abuff;
 }
 
+/* As NuAnimBuffEvaluate_3, but joints listed in xid take an extra matrix from xmtx,
+ * every joint is translated (around its locator offset if flagged), and the root
+ * callback gets the two translations and the blend. */
+// FUNCTION: BIONICLE 0x552a10
+void NuAnimBuffEvaluateX_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_array, ANI3_ANIMHEADER *animdata, ANI3_ANIMHEADER *animdata2, nuhgobjevalanimblendrootfn *rootfn, NUVEC *loc_off, void *rootdata, NUMTX *xmtx, short *xid, short xcnt, NUVEC *lptrans1, NUVEC *lptrans2, float blend) {
+    int i;
+    NUMTX *WT;
+    NUJOINT *ajoint;
+    NUVEC *scale;
+    NUVEC *parentscale;
+    // GLOBAL: BIONICLE 0x3490490
+    static NUVEC scale_array[256];
+    NUMTX *xmtx_array[256];
+    NUVEC lo;
+    NUJOINTDATA *jointdata;
+    char curvesetflags;
+    unsigned char *pCurveSetFlags;
+    NUANIMBUFF *anim_buff;
+    NUVEC t;
+    NUVEC r;
+    NUANGVEC rf;
+    int NumJoints;
+    int Parent;
+    NUVEC inv_scale;
+
+    anim_buff = anim_buff2 == NULL ? globalbuffer : anim_buff2;
+    if (xcnt != 0) {
+        memset(xmtx_array, 0, hgobj->num_joints * sizeof(NUMTX *));
+        for (i = 0; i < xcnt; i++) {
+            if (xid[i] < hgobj->num_joint_ixs && hgobj->joint_ixs[xid[i]] != 0xff) {
+                xmtx_array[hgobj->joint_ixs[xid[i]]] = &xmtx[i];
+            }
+        }
+    }
+    scale_array[255].x = scale_array[255].y = scale_array[255].z = 1.0f;
+    WT = mtx_array;
+    jointdata = hgobj->joints;
+    NumJoints = hgobj->num_joints;
+    ajoint = anim_buff->joints;
+    if (animdata->NumNodes < NumJoints) {
+        NumJoints = animdata->NumNodes;
+    }
+    if (animdata2 != NULL && animdata2->NumNodes < NumJoints) {
+        NumJoints = animdata2->NumNodes;
+    }
+    pCurveSetFlags = (unsigned char *)anim_buff->CurveSetFlags;
+    for (i = 0; i < NumJoints; i++, jointdata++, ajoint++, WT++) {
+        curvesetflags = *pCurveSetFlags++;
+        Parent = jointdata->parent_ix;
+        if (curvesetflags & 1) {
+            r.y = ajoint->r.y;
+            r.x = ajoint->r.x;
+            r.z = ajoint->r.z;
+            rf.x = r.x * 10430.378f;
+            rf.z = r.z * 10430.378f;
+            rf.y = r.y * 10430.378f;
+            NuMtxSetRotateXYZVU0(WT, &rf);
+            if (curvesetflags & 0x20) {
+                NuMtxMulRVU0(WT, WT, &jointdata->orient);
+            }
+        } else if (curvesetflags & 0x20) {
+            *WT = jointdata->orient;
+        } else {
+            *WT = numtx_identity;
+        }
+        scale = &scale_array[i];
+        if (curvesetflags & 8) {
+            *scale = ajoint->s;
+            NuMtxPreScaleVU0(WT, scale);
+            parentscale = &scale_array[Parent];
+            scale->x *= parentscale->x;
+            scale->y *= parentscale->y;
+            scale->z *= parentscale->z;
+        } else {
+            *scale = scale_array[hgobj->joints[i].parent_ix];
+        }
+        if (curvesetflags & 0x10) {
+            parentscale = &scale_array[Parent];
+            if (0.0f == parentscale->x || parentscale->y == 0.0f || parentscale->z == 0.0f) {
+                inv_scale.x = inv_scale.y = inv_scale.z = 0.0f;
+                scale->x = scale->y = scale->z = 0.0f;
+            } else {
+                inv_scale.x = 1.0f / parentscale->x;
+                inv_scale.y = 1.0f / parentscale->y;
+                inv_scale.z = 1.0f / parentscale->z;
+                scale->x *= inv_scale.x;
+                scale->y *= inv_scale.y;
+                scale->z *= inv_scale.z;
+            }
+            NuMtxScaleVU0(WT, &inv_scale);
+        }
+        t.x = ajoint->t.x;
+        t.y = ajoint->t.y;
+        t.z = ajoint->t.z;
+        NuMtxTranslate(WT, &t);
+        if (jointdata->flags & 8) {
+            NuMtxPreTranslate(WT, &jointdata->locator_offset);
+            lo.x = -jointdata->locator_offset.x;
+            lo.y = -jointdata->locator_offset.y;
+            lo.z = -jointdata->locator_offset.z;
+            NuMtxTranslate(WT, &lo);
+        }
+        WT->_02 = -WT->_02;
+        WT->_12 = -WT->_12;
+        WT->_20 = -WT->_20;
+        WT->_21 = -WT->_21;
+        WT->_23 = -WT->_23;
+        WT->_32 = -WT->_32;
+        if (rootfn != NULL) {
+            rootfn(WT, rootdata, lptrans1, lptrans2, loc_off, blend);
+            lptrans2 = NULL;
+            lptrans1 = NULL;
+            rootfn = NULL;
+        }
+        if (xcnt != 0 && xmtx_array[i] != NULL) {
+            NuMtxMulVU0(WT, xmtx_array[i], WT);
+        }
+        if (Parent == 0xff) {
+            if (curvesetflags & 0x40) {
+                scale->x = scale->y = scale->z = 1.0f;
+            }
+        } else {
+            NuMtxMulVU0(WT, WT, &mtx_array[Parent]);
+        }
+    }
+    for (; i < hgobj->num_joints; i++, WT++) {
+        *WT = numtx_identity;
+    }
+}
+
 // FUNCTION: BIONICLE 0x552ef0
 void NuAnimBuffInit(int njoints, VARIPTR *buff, VARIPTR buffend) {
     globalbuffer = NuAnimBuffCreate(njoints, buff, buffend);

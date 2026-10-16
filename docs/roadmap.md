@@ -999,9 +999,16 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       data through `NuAnimCurve2SetApplyToMatrix_3`, version 1 data through the node's
       curve set (`NuAnimDataCalcTime`, `NuAnimCurveSetApplyToMatrix`). Called by
       `NuGScnUpdate`. Hook test: 613 functions redirected.
-- [ ] `nuanimbuffer.c` part 3b: `NuAnimBuffEvaluateX_3` (`0x552a10`, 1234 bytes, 14
-      arguments, 13 calls). It has no aligned frame. It's similar to `Evaluate_3` and
-      comes after that function's frame question.
+- [x] `nuanimbuffer.c` part 3b: `NuAnimBuffEvaluateX_3` (`0x552a10`, 72.9%). As
+      `Evaluate_3`, but joints listed in `xid` take an extra matrix from `xmtx`, every
+      joint is translated (around its locator offset when `jointdata->flags & 8`), and
+      the root callback gets `lptrans1`/`lptrans2` and the blend (the callback type's last
+      parameter is now `float blend`).
+      - Matched: `anim_buff = anim_buff2 == NULL ? globalbuffer : anim_buff2`, the
+        `joint_ixs` byte compared in place (no index local), `Evaluate_3`'s setup
+        order. The permuter added a declaration swap (69.5% → 72.9%).
+      - What's left is register and stack-slot allocation (`ajoint` in `esi` and
+        spilled in the original).
 - [x] `pc/nutex.c` part 1 (new file), 7 exact and 3 effective.
       - `NuTexDestroy` (`0x54b9c0`), `NuTexReleaseD3D` (`0x54ba50`, name ours: destroy
         without uncounting), `NuTexUnRef` (`0x54bad0`).
