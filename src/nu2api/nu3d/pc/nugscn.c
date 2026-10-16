@@ -1,6 +1,7 @@
 #include "nugscn.h"
 
 #include "folded.h"
+#include "nuanim.h"
 #include "nufile.h"
 #include "nuptrblock.h"
 #include "numtl.h"
@@ -175,13 +176,14 @@ __inline void *NuGScnBufferAllocAligned(int size, int alignment) {
     void *rv;
     unsigned char *freeptr;
 
-    rv = (void *)((buffer_freeptr->intaddr + alignment - 1) & ~(alignment - 1));
-    freeptr = (unsigned char *)rv + size;
-    if (freeptr < buffer_tmpptr.u8) {
-        buffer_freeptr->u8 = freeptr;
-        return rv;
+    freeptr = (unsigned char *)((buffer_freeptr->intaddr + alignment - 1) & ~(alignment - 1));
+    if (freeptr + size < buffer_tmpptr.u8) {
+        rv = freeptr;
+        buffer_freeptr->u8 = freeptr + size;
+    } else {
+        rv = NULL;
     }
-    return NULL;
+    return rv;
 }
 
 // FUNCTION: BIONICLE 0x548da0
@@ -266,9 +268,38 @@ void FixDisplayListBuffers(NUDISPLAYSCENE *ds) {
     }
 }
 
-// STUB: BIONICLE 0x549fc0
+// FUNCTION: BIONICLE 0x549fc0
 static void ReadMaterialSet(NUFILE fh) {
+    int cnt;
+    int i;
+
+    cnt = NuFileReadInt(fh);
     NuFileReadInt(fh);
+    gscene->mtls = NuGScnBufferAllocAligned(cnt * sizeof(NUMTL *), 4);
+    gscene->nummtl = cnt;
+    for (i = 0; i < cnt; i++) {
+        gscene->mtls[i] = NuMemFileAddr(fh);
+        NuMemFileSeek(fh, sizeof(NUMTL), 1);
+        if (gscene->mtls[i]->unknown_b4 != 0) {
+            gscene->mtls[i]->shader = 0;
+        }
+    }
+    for (i = 0; i < cnt; i++) {
+        gscene->mtls[i]->next = NULL;
+    }
+    for (i = 0; i < gscene->nummtl; i++) {
+        if (gscene->mtls[i]->attrib.alpha == 11) {
+            gscene->mtls[i]->attrib.alpha = 0;
+        }
+        if (gscene->mtls[i]->tid == -1) {
+            gscene->mtls[i]->tid = 0;
+            gscene->mtls[i]->unknown_24 = 0;
+            gscene->mtls[i]->unknown_25 = 0;
+        } else {
+            gscene->mtls[i]->tid |= 0x8000;
+        }
+        NuMtlInsert(gscene->mtls[i], 0);
+    }
 }
 
 /* The binary blocks' names (inline on PS2; name ours). The block addresses follow. */
@@ -317,9 +348,23 @@ static void ReadTexAnimSet2(NUFILE fh) {
     NuFileReadInt(fh);
 }
 
-// STUB: BIONICLE 0x54a5c0
+// FUNCTION: BIONICLE 0x54a5c0
 static void ReadAnimationLibraryANI3(NUFILE fh) {
+    int i;
+    NUANIMDATA *animdata;
+
+    gscene->ninstanimdata = NuFileReadInt(fh);
     NuFileReadInt(fh);
+    gscene->instanimdata = NuMemFileAddr(fh);
+    for (i = 0; i < gscene->ninstanimdata; i++) {
+        gscene->instanimdata[i] = gscene->instanimdata[i] != NULL
+            ? (NUANIMDATA *)((int)gscene->instanimdata[i] + (int)gscene->instanimdata + i * 4)
+            : NULL;
+        animdata = gscene->instanimdata[i];
+        if (animdata != NULL) {
+            ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, (int)animdata);
+        }
+    }
 }
 
 // STUB: BIONICLE 0x54a650
@@ -349,14 +394,75 @@ static void ReadBounds(NUFILE fh) {
     NuMemFileSeek(fh, s->nbounds * (2 * sizeof(NUVEC4)), 1);
 }
 
-// STUB: BIONICLE 0x54a9d0
+// FUNCTION: BIONICLE 0x54a9d0
 static void ReadPrelightSet(NUFILE fh) {
+    NUPRELIGHTINFO *p;
+    unsigned int i;
+
+    p = &gscene->prelight_info;
+    p->nvtx = NuFileReadInt(fh);
+    p->ngobjs = NuFileReadInt(fh);
     NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    if (p->nvtx != 0) {
+        p->vtx = NuMemFileAddr(fh);
+        NuMemFileSeek(fh, p->nvtx * 0x20, 1);
+    }
+    if (p->ngobjs != 0) {
+        p->gobjvtxindex = NuMemFileAddr(fh);
+        NuMemFileSeek(fh, p->ngobjs * sizeof(unsigned int), 1);
+    }
+    NuFileReadInt(fh);
+    p->nlight_sets = NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    for (i = 0; i < p->nlight_sets; i++) {
+        p->nlights[i] = NuFileReadInt(fh);
+        NuFileReadInt(fh);
+        NuFileReadInt(fh);
+        NuFileReadInt(fh);
+        p->lights[i] = NuMemFileAddr(fh);
+        NuMemFileSeek(fh, p->nlights[i] * sizeof(NUPRELIGHT), 1);
+    }
+    p->nmtls = NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    p->mtls = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, p->nmtls * 0x70, 1);
+    p->gamma = NuFileReadFloat(fh);
+    p->brightness = NuFileReadFloat(fh);
+    p->ambient = NuFileReadFloat(fh);
 }
 
-// STUB: BIONICLE 0x54ab10
+/* A special as stored in the file (PS2 layout). The specials are rewritten in place. */
+typedef struct nufspecial_s {
+    NUMTX mtx;
+    int instanceix;
+    int nameix;
+    unsigned int flags;
+    int pad;
+} NUFSPECIAL;
+
+// FUNCTION: BIONICLE 0x54ab10
 static void ReadSpecialSet(NUFILE fh) {
+    NUFSPECIAL *fsp;
+    NUSPECIAL *sp;
+    int n;
+
+    gscene->numspecial = NuFileReadInt(fh);
     NuFileReadInt(fh);
+    gscene->specials = NuMemFileAddr(fh);
+    fsp = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, gscene->numspecial * sizeof(NUFSPECIAL), 1);
+    sp = gscene->specials;
+    for (n = 0; n < gscene->numspecial; n++) {
+        sp->mtx = gscene->instances[fsp->instanceix].mtx;
+        sp->instance = &gscene->instances[fsp->instanceix];
+        sp->name = gscene->nametable + fsp->nameix;
+        sp++;
+        fsp++;
+    }
 }
 
 // STUB: BIONICLE 0x54abc0

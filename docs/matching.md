@@ -466,6 +466,13 @@ exact; `tools/permute.py` automates some of them.
   The PS2 debug info gives this away: inlined helpers' locals show up in the caller
   (`NuGScnLoad` lists `freeptr` and `rv` from `NuGScnBufferAllocAligned`, 42% → 100%
   with the `__inline`).
+- **An inline helper's shape shows only in some callers.** `NuGScnBufferAllocAligned`
+  matched out of line and in `NuGScnLoad` both as `rv = aligned; freeptr = rv + size;
+  if (freeptr < end) { store; return rv; }`, but the callers that keep the result in
+  another register (`NuGScnLoadFix`, `ReadMaterialSet`) copy it before the store:
+  `freeptr = aligned; if (freeptr + size < end) { rv = freeptr; *p = freeptr + size; }
+  else rv = NULL; return rv;`. Writing the helper out by hand in one caller and
+  scoring forms with `permute.py --try` found it (both callers 100%).
 - **A loop in an inlined helper isn't unrolled; the same loop written inline is.**
   `NuPSFileOpen`'s free-handle search became a 4× unrolled loop until moved into a
   `static __inline` helper (58% → 81%).
@@ -673,12 +680,6 @@ exact; `tools/permute.py` automates some of them.
   narrows to `cmp al, 0x82`. Casts to `int`/`unsigned`, `& 0xff`, a local `int type`,
   extra empty cases, `default:` and an inlined helper with an `int` parameter all
   gave `cmp al`.
-- **The inlined allocator's store order in `NuGScnLoadFix`.** After the bounds check
-  the original copies the result (`mov ebp, eax`) before storing the new free pointer;
-  ours stores first. The same inline matches in `NuGScnLoad` and out of line.
-  `if/else rv = NULL`, an early `return NULL`, `freeptr`-first and a `void *`
-  destination didn't change it.
-
 - **When does MSVC align the frame to 8 without a `double`?**
   - `NuAnimBuffEvaluate_3` opens with `push ebp; mov ebp, esp; and esp, -8; sub esp,
     0x45c`. It has no 8-byte local, and its slots are all accounted for. Ours, same

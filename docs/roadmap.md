@@ -1066,23 +1066,25 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `FixDisplayListBuffers` (`0x549b90`) is at 74%: its one-case switch compiles to
         `cmp al, 0x82` where the original has `movzx eax, al; sub eax, 0x82` (see
         docs/matching.md).
-      - `NuGScnLoadFix` is left with the inlined allocator's store order and the
-        `ReadPrelightSet` placeholder (the original passes the file in `esi`).
+      - `NuGScnLoadFix` was left with the inlined allocator's store order and the
+        `ReadPrelightSet` placeholder; both fixed in part 3.
       - `NUGEOM` gains the PC buffer fields, `NUGSCN` the name table and the tree
         and terrain blocks (`0x21c` bytes in all), `NUMTL` two floats at `0x68`.
       - Hook test: 597 functions redirected.
-- [ ] `pc/nugscn.c` part 3: the larger readers, still placeholders in `nugscn.c`
-      (`// STUB:`; most are statics taking the file in `eax`, so they stay in this
-      file). `ReadTextureSet` (`0x548e30`, stack argument), `ReadObjSet` (`0x549090`,
-      1827 bytes; calls `0x548990` twice, likely `ReEvalLevelOfDetail`),
-      `ReadVertexBuffers` (`0x5497c0`, PC only, stack argument), `ReadMaterialSet`
-      (`0x549fc0`), `ReadTexAnimSet`/`2` (`0x54a230`/`0x54a400`),
-      `ReadAnimationLibraryANI3` (`0x54a5c0`), `ReadAnimationLibrary` (`0x54a650`),
-      `ReadPortalSet` (`0x54a7f0`), `ReadPrelightSet` (`0x54a9d0`, file in `esi`),
-      `ReadSpecialSet` (`0x54ab10`), `ReadSplineSet` (`0x54abc0`). Also
-      `FixDisplayScene` (`0x549bd0`, global, stub in `nu3d_stubs.c`) and its helper
-      `0x549a20`. Smallest first; `NuGScnLoadFix` should reach 100% once
-      `ReadPrelightSet` is real.
+- [x] `pc/nugscn.c` part 3: `NuGScnLoadFix` exact (the allocator reshaped, see
+      docs/matching.md), with `ReadMaterialSet` (`0x549fc0`), `ReadAnimationLibraryANI3`
+      (`0x54a5c0`), `ReadPrelightSet` (`0x54a9d0`, file in `esi`) and `ReadSpecialSet`
+      (`0x54ab10`, rewrites the specials in place). `NUGSCN` gains the prelight info
+      (`0x11c`) and the instance animation data (`0x4c`/`0x52`).
+      - With `NuGScnLoadFix` hooked, the placeholder readers are bound to the exe's.
+      - Hook test: 602 functions redirected.
+- [ ] `pc/nugscn.c` part 4: the readers still placeholders in `nugscn.c` (`// STUB:`).
+      `ReadTextureSet` (`0x548e30`, stack argument), `ReadObjSet` (`0x549090`, 1827
+      bytes; calls `0x548990` twice, likely `ReEvalLevelOfDetail`), `ReadVertexBuffers`
+      (`0x5497c0`, PC only, stack argument), `ReadTexAnimSet`/`2` (`0x54a230`/
+      `0x54a400`), `ReadAnimationLibrary` (`0x54a650`), `ReadPortalSet` (`0x54a7f0`),
+      `ReadSplineSet` (`0x54abc0`). Also `FixDisplayScene` (`0x549bd0`, global, stub
+      in `nu3d_stubs.c`) and its helper `0x549a20`. Smallest first.
 - [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
       called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.
 

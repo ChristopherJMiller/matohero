@@ -368,6 +368,43 @@ typedef struct nuportalinfo_s {
     int version;
 } NUPORTALINFO;
 
+/* Prelighting data (PS2 layouts). */
+typedef struct nuprelight_s {
+    NUVEC direction;
+    float intensity;
+    NUVEC pos;
+    int type;
+    NUCOLOUR3 colour;
+    unsigned char decay_rate;
+    unsigned char pad[3];
+} NUPRELIGHT;
+
+typedef struct nuprelightinfo_s {
+    int ngobjs;
+    int nfgeoms;
+    int ngeoms;
+    int nvtx;
+    short *geommtl;
+    short *gobjgeom;
+    short *fgeommtl;
+    short *fgobjgeom;
+    unsigned int *gobjvtxindex;
+    void *vtx; /* NUVTX_PRELIGHT, 0x20 bytes each */
+    int nface;
+    short *findex;
+    void *face;
+    struct nucolourref_s *indices;
+    int nlights[4];
+    NUPRELIGHT *lights[4];
+    int nmtls;
+    void *mtls; /* NUPRELIGHTMTL, 0x70 bytes each */
+    unsigned int nlight_sets;
+    float gamma;
+    float brightness;
+    float ambient;
+    int pad;
+} NUPRELIGHTINFO;
+
 /* A scene's visibility state (PS2 layout; the tree types are opaque here). */
 typedef struct nuvisibility_s {
     int nobjects;
@@ -424,9 +461,9 @@ struct nugscn_s {
     int multirender_current; /* cleared each frame */
     NUINSTANIM *instanimblock;
     NUMTX *prev_eval_mtx; /* one per instance animation */
-    void *unknown_4c;
+    struct nuanimdata_s **instanimdata;
     short ninstanims; /* at 0x44 on PS2 */
-    short unknown_52;
+    short ninstanimdata;
     int numinstanceixs;
     short *instanceixs;
     char unknown_05c[0x6c - 0x5c];
@@ -444,7 +481,8 @@ struct nugscn_s {
     short *texanim_tids;
     int unknown_98;
     NUPORTALINFO portalinfo;
-    char unknown_11c[0x194 - 0x11c];
+    NUPRELIGHTINFO prelight_info;
+    void *appvisi;
     NUBOUNDS bounds;
     char unknown_1a4[0x1b4 - 0x1a4];
     NUDISPLAYSCENE *display_list;
