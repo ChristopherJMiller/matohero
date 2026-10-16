@@ -447,6 +447,7 @@ extern NUCUTSCENECHARACTERDESTROYDATA *NuCutSceneCharacterDestroyData;
 extern NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
 extern NUCUTSCENESFXUPDATE *NuCutSceneSFXUpdate;
 extern int NumCommonStreamingBuffers;
+extern instNUGCUTSCENE *cutscene_load_instance;
 extern char set_cutscenecammtx;
 extern NUGCUTLOCFNDATA *locatorfns;
 extern char CutSceneCameraCTRL;

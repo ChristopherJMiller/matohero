@@ -966,15 +966,16 @@ exact; `tools/permute.py` automates some of them.
   `add_item` that ours does as load/add/store. The permuter and batches of hand variants
   (index forms, increment forms, wind test forms) changed nothing.
 
-- **`StateAnimEvaluate` (about 50%): an argument the original keeps on the stack.** MSVC
-  passes a static's arguments in the registers its allocator picks for them inside the
-  function. The original gives `newstate` `ebp`, which is never used for an argument,
-  so `newstate` stays on the stack and is loaded at entry. Ours gives it `edi` and
-  passes it there, and everything after differs. Callers don't decide this: a caller
-  with every callee-saved register busy gives the same result.
-  The three callers in gcutscn (`instNuGCutRigidSysEnd`, `instNuGCutTriggerSysUpdate`
-  and `Reset`) then pass `newstate` in `edi` instead of pushing it, and all fall to
-  40–50%. So this one function costs four.
+- **`StateAnimEvaluate`: an argument the original keeps on the stack.** MSVC passes a
+  static's arguments in the registers its allocator picks for them inside the function.
+  `ebp` is never used for an argument, so a parameter allocated to `ebp` stays on the
+  stack and is loaded at entry. Callers don't decide this. In the original, `newstate` gets
+  `ebp`. That happens with plain `while` loops whose bodies end in `statechanged = 1`,
+  and `if (statechanged == 0)` around the second loop. Hand-inverted `if`/`do`-`while`
+  forms gave `newstate` `edi`. With the stack argument, two of its callers became exact
+  (40–50% before). The function itself is 41%: the original rotates its loops further.
+  So one mismatched callee convention can cost every caller; fix the convention first.
+
 - **`NuMtlGetForcedVariant` (83%): an address-taken loop variable.** The original
   keeps its list cursor in its stack slot as well as `eax` (a `mov [esp+8], eax` after
   each `NuLstGetNext`), because the slot's address goes to `NuMtlCreateVariants` after

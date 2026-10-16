@@ -84,6 +84,10 @@ float glyntestha;
 // GLOBAL: BIONICLE 0x34b6d7c
 int processdeb;
 
+/* The streamed instance whose next chunk is loading (one at a time). */
+// GLOBAL: BIONICLE 0x34b6d28
+instNUGCUTSCENE *cutscene_load_instance;
+
 // GLOBAL: BIONICLE 0x34b6d04
 char set_cutscenecammtx;
 
@@ -1703,22 +1707,21 @@ static int StateAnimEvaluate(NUSTATEANIM *stateanim, unsigned char *lastix, unsi
     int statechanged;
 
     statechanged = 0;
-    if (*lastix < stateanim->nchanges && frame >= stateanim->frames[*lastix]) {
+    while (*lastix < stateanim->nchanges && frame >= stateanim->frames[*lastix]) {
+        *newstate = stateanim->states[*lastix];
+        (*lastix)++;
         statechanged = 1;
-        do {
-            *newstate = stateanim->states[*lastix];
-            (*lastix)++;
-        } while (*lastix < stateanim->nchanges && frame >= stateanim->frames[*lastix]);
-    } else if (*lastix != 0 && frame < stateanim->frames[*lastix - 1]) {
-        statechanged = 1;
-        do {
+    }
+    if (!statechanged) {
+        while (*lastix != 0 && frame < stateanim->frames[*lastix - 1]) {
             (*lastix)--;
             if (*lastix != 0) {
                 *newstate = stateanim->states[*lastix - 1];
             } else {
                 *newstate = stateanim->states[0];
             }
-        } while (*lastix != 0 && frame < stateanim->frames[*lastix - 1]);
+            statechanged = 1;
+        }
     }
     return statechanged;
 }
@@ -1913,6 +1916,46 @@ void instNuGCutSceneStart(instNUGCUTSCENE *icutscene) {
     if (icutscene->SoundStreamId != 0 && icutscene->chain_index == 0) {
         icutscene->waitsoundstream = 1;
         icutscene->waitsoundtimer = 10;
+    }
+}
+
+/* Steps a streamed instance playing backwards: back to the last chunk once the first one
+ * has played, or asks for the previous chunk to be loaded (inline on PS2; name ours). */
+// FUNCTION: BIONICLE 0x5606a0
+static void instNuGCutScenePrevChunk(instNUGCUTSCENE *icutscene, float dt) {
+    if (icutscene->chain_index == icutscene->Firstcutscene->nchunks) {
+        icutscene->cframe = icutscene->cutscene->nframes - 1.0f;
+    }
+    icutscene->cframe -= dt * icutscene->rate;
+    if (cutscene_load_instance != NULL) {
+        return;
+    }
+    if (icutscene->chain_index == icutscene->Firstcutscene->nchunks - 1) {
+        if (!icutscene->load_in_progress && icutscene->load_buffer.voidptr == NULL) {
+            if (icutscene->doublebuff) {
+                icutscene->doublebuff = 0;
+                icutscene->load_buffer = icutscene->streambuff[1];
+            } else {
+                icutscene->doublebuff = 1;
+                icutscene->load_buffer = icutscene->streambuff[0];
+            }
+        }
+        if (NumCommonStreamingBuffers < 2) {
+            copyAnims(icutscene->cutscene, icutscene->streambuff[icutscene->doublebuff & 1].voidptr);
+        } else {
+            NewCopyAnims(icutscene);
+        }
+        icutscene->chain_index = icutscene->cutscene->nchunks;
+        instNuGCutSceneStart(icutscene);
+        icutscene->cframe = icutscene->cutscene->nframes - 1.0f;
+    } else {
+        icutscene->chain_index = icutscene->cutscene->nchunks - 1;
+        if (icutscene->doublebuff) {
+            icutscene->load_buffer = icutscene->streambuff[0];
+        } else {
+            icutscene->load_buffer = icutscene->streambuff[1];
+        }
+        cutscene_load_instance = icutscene;
     }
 }
 
@@ -2593,7 +2636,7 @@ void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
 /* The same for the statics below, until their callers are decompiled. */
 void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff, int a, int b) {
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
-    copyAnims(icutscene->cutscene, icutscene->Firstcutscene);
+    instNuGCutScenePrevChunk(icutscene, icutscene->cframe);
     instNuGCutLocatorSysReset(icutscene);
     instNuGCutRigidSysReset(icutscene->irigids, icutscene->cutscene->rigids);
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);

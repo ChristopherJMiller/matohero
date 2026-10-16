@@ -1425,8 +1425,18 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         two calls, with the non-preload path first, so MSVC hoists the shared `push 0`.
         The three paths of the version-10 load end in one shared Remap call.
       - Hook test: 733 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts: `0x5606a0` (backwards chunk step, `esi` + frame),
-      the 1453-byte `0x5608a0` camera update, rigid update and render (`0x561e80`/`0x562010`, both call `StateAnimEvaluate`), and
+- [x] `gamelib/gcutscn.c` part 16: `instNuGCutScenePrevChunk` (`0x5606a0`, static, name
+      ours; inline on PS2) steps a streamed instance that plays backwards. It is exact.
+      Places `cutscene_load_instance` (`0x34b6d28`).
+      - `StateAnimEvaluate` now passes `newstate` on the stack as the original does, using
+        plain `while` loops with `statechanged = 1` inside them and
+        `if (statechanged == 0)` around the second loop. Its own match drops from 50% to
+        41% (the loop rotation differs), but two callers became exact:
+        `instNuGCutRigidSysEnd` and `instNuGCutTriggerSysReset`.
+        `instNuGCutTriggerSysUpdate` is at 87% (argument register order at the call).
+      - Hook test: 736 functions redirected.
+- [ ] `gamelib/gcutscn.c` later parts: the 1453-byte `0x5608a0` camera update, rigid
+      update and render (`0x561e80`/`0x562010`, both call `StateAnimEvaluate`), and
       the 2151-byte `0x562230`, which is gcutscn code (its update), not `nuobject.o`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
