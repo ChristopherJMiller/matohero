@@ -1374,8 +1374,22 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       the vector by value. `NuGCutCharAnimProcess` (`0x55fa00`) is 98.6%, with the
       store order after the call left over, as in the other two `CalcMtx` functions.
       - Hook test: 712 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts: instance create/play/update/render from
-      `0x5601c0` to about `0x5622xx`.
+- [x] `gamelib/gcutscn.c` part 11: instance create and play, `0x5601c0`–`0x56069f`, all
+      7 exact.
+      - `instNuGCutSceneInit` (`0x5601c0`, static, name ours) is inline on PS2, where
+        only its locals survive. It takes the instance in `esi`, cutscene in `edi`, name
+        in `eax` and `buff` in `ebx`.
+      - Also `instNuGCutSceneCreate`, `instNuGCutSceneStop`, `instNuGCutSceneStart` (with
+        the PS2's static locator and trigger `Start` functions inlined),
+        `instNuGCutScenePlay`, `instNuGCutSceneSetPos` and `instNuGCutSceneSetMtx`.
+      - `instNuGCutSceneCalculateCentre` is now `static __inline`: inlined into `Init`,
+        called from `SetPos`/`SetMtx`. `instNuGCutCharSysStop` gets the PS2's unused
+        `current_frame` back.
+      - Hook test: 719 functions redirected.
+- [ ] `gamelib/gcutscn.c` later parts: `0x5606a0`–`0x56222f` (buffer swap and chaining,
+      the 1453-byte `0x5608a0` camera update, `instNuGCutLookAtLocatorUpdate`, rigid and
+      trigger systems, reset/end/jump-to-end, `instNuGCutLocatorUpdate`, rigid update
+      and render, `instNuGCutSceneDestroy`); `nuobject.o` starts at `0x562230`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`

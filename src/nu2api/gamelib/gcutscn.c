@@ -9,6 +9,7 @@
 #include "nuvu0.h"
 
 #include <float.h>
+#include <stdio.h>
 #include <string.h>
 
 /* Cutscenes (PS2: gamelib/gcutscn.c). Instances are created into one of two lists:
@@ -384,9 +385,10 @@ void NuGCutSetCutAudioStream(int stream) {
     NuGCutAudioStream = stream;
 }
 
-/* The centre of the cutscene's bounding box, through mtx if there is one. */
+/* The centre of the cutscene's bounding box, through mtx if there is one (inlined into
+ * instNuGCutSceneInit, called elsewhere). */
 // FUNCTION: BIONICLE 0x55ddd0
-static void instNuGCutSceneCalculateCentre(instNUGCUTSCENE *icutscene, NUMTX *mtx) {
+static __inline void instNuGCutSceneCalculateCentre(instNUGCUTSCENE *icutscene, NUMTX *mtx) {
     NUGCUTSCENE *cutscene;
 
     cutscene = icutscene->cutscene;
@@ -1359,7 +1361,7 @@ static void instNuGCutCharSysEnd(instNUGCUTSCENE *icutscene, float current_frame
 }
 
 // FUNCTION: BIONICLE 0x55f730
-static void instNuGCutCharSysStop(instNUGCUTSCENE *icutscene) {
+static void instNuGCutCharSysStop(instNUGCUTSCENE *icutscene, float current_frame) {
     NUGCUTSCENE *cutscene;
     NUGCUTCHARSYS *charsys;
     instNUGCUTCHARSYS *icharsys;
@@ -1729,6 +1731,200 @@ void NuGCutSceneFixUp(NUGCUTSCENE *cutscene, NUGSCN *scene, NUTRIGGERSYS *trigge
     }
 }
 
+/* Points a new instance at its cutscene and creates the systems' instance data
+ * (inline on PS2, where only its locals survive; name ours). */
+// FUNCTION: BIONICLE 0x5601c0
+static void instNuGCutSceneInit(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, NUGSCN *gscene, struct instNUTRIGGERSYS_s *itriggersys, char *name, VARIPTR *buff) {
+    if (cutscene != NULL) {
+        icutscene->cutscene = cutscene;
+        icutscene->Firstcutscene = cutscene;
+        if (name != NULL) {
+            sprintf(icutscene->name, name);
+        }
+        if (cutscene->cameras != NULL) {
+            icutscene->icameras = instNuCGutCamSysCreate(cutscene->cameras, buff);
+        }
+        if (cutscene->rigids != NULL) {
+            icutscene->irigids = instNuCGutRigidSysCreate(cutscene, gscene, buff);
+        }
+        if (cutscene->chars != NULL) {
+            icutscene->ichars = instNuCGutCharSysCreate(cutscene, buff);
+        }
+        if (cutscene->locators != NULL) {
+            icutscene->ilocators = NuCGutLocatorSysCreateInst(cutscene->locators, buff);
+        }
+        if (cutscene->triggersys != NULL && itriggersys != NULL) {
+            icutscene->itriggersys = instNuCGutTriggerSysCreate(cutscene, itriggersys, buff);
+        }
+        instNuGCutSceneCalculateCentre(icutscene, NULL);
+        icutscene->rate = 1.0f;
+    }
+}
+
+/* Allocates an instance of cutscene from buff, on the background list until it has
+ * loaded or straight on the active one. */
+// FUNCTION: BIONICLE 0x5602d0
+instNUGCUTSCENE *instNuGCutSceneCreate(NUGCUTSCENE *cutscene, NUGSCN *gscene, struct instNUTRIGGERSYS_s *itriggersys, char *name, VARIPTR *buff, int background_load) {
+    instNUGCUTSCENE *icutscene;
+
+    icutscene = NULL;
+    if (cutscene != NULL) {
+        buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+        icutscene = (instNUGCUTSCENE *)buff->intaddr;
+        buff->intaddr += sizeof(instNUGCUTSCENE);
+        if (icutscene == NULL) {
+            return NULL;
+        }
+        memset(icutscene, 0, sizeof(instNUGCUTSCENE));
+        icutscene->gscene = gscene;
+        icutscene->triggersys = itriggersys;
+        icutscene->chain_index = 0;
+        icutscene->alpha = 1.0f;
+        if (cutscene->version >= 2 && cutscene->is_streaming) {
+            icutscene->streambuff[0].voidptr = cutscene->streambuff[0];
+            icutscene->streambuff[1].voidptr = cutscene->streambuff[1];
+            icutscene->load_buffer.voidptr = cutscene->streambuff[1];
+            icutscene->doublebuff = 0;
+            icutscene->chain_index = 0;
+        }
+        if (cutscene->version >= 2 && (cutscene->is_streaming || cutscene->preload)) {
+            icutscene->is_streaming = 1;
+        } else {
+            icutscene->is_streaming = 0;
+        }
+        instNuGCutSceneInit(icutscene, cutscene, gscene, itriggersys, name, buff);
+        NuThreadDisableThreadSwap();
+        if (background_load) {
+            icutscene->next = background_cutscene_instances;
+            if (background_cutscene_instances != NULL) {
+                background_cutscene_instances->prev = icutscene;
+            }
+            background_cutscene_instances = icutscene;
+        } else {
+            icutscene->next = active_cutscene_instances;
+            if (active_cutscene_instances != NULL) {
+                active_cutscene_instances->prev = icutscene;
+            }
+            active_cutscene_instances = icutscene;
+        }
+        icutscene->MemSize = buff->intaddr - (int)icutscene;
+        NuThreadEnableThreadSwap();
+    }
+    return icutscene;
+}
+
+// FUNCTION: BIONICLE 0x560400
+void instNuGCutSceneStop(instNUGCUTSCENE *icutscene) {
+    icutscene->is_playing = 0;
+    icutscene->is_paused = 0;
+    icutscene->is_finished = 0;
+    if (icutscene->inverted) {
+        if (icutscene->ichars != NULL) {
+            instNuGCutCharSysStop(icutscene, icutscene->cutscene->nframes - icutscene->eval_frame);
+        }
+    } else if (icutscene->ichars != NULL) {
+        instNuGCutCharSysStop(icutscene, icutscene->eval_frame);
+    }
+    instNuGCutSceneResetCamLock(icutscene);
+}
+
+static __inline void instNuGCutLocatorSysStart(instNUGCUTLOCATORSYS *ilocatorsys, NUGCUTLOCATORSYS *locatorsys) {
+    unsigned int i;
+    instNUGCUTLOCATOR *ilocator;
+
+    for (i = 0; i < locatorsys->nlocators; i++) {
+        ilocator = &ilocatorsys->ilocators[i];
+        ilocator->timer = 0.0f;
+    }
+}
+
+static __inline void instNuGCutTriggerSysStart(instNUGCUTSCENE *icutscene) {
+    int i;
+    instNUGCUTTRIGGERSYS *icuttrigsys;
+    NUGCUTTRIGGERSYS *cuttrigsys;
+    instNUGCUTTRIGGER *icuttrig;
+
+    icuttrigsys = icutscene->itriggersys;
+    cuttrigsys = icutscene->cutscene->triggersys;
+    for (i = 0; i < cuttrigsys->ntriggers; i++) {
+        icuttrig = &icuttrigsys->itriggers[i];
+        icuttrig->next_ix = 0;
+    }
+}
+
+/* Starts the instance from its first frame, forwards. */
+// FUNCTION: BIONICLE 0x560450
+void instNuGCutSceneStart(instNUGCUTSCENE *icutscene) {
+    icutscene->cframe = 1.0f;
+    icutscene->eval_frame = 1.0f;
+    icutscene->played_first_frame = 0;
+    icutscene->is_finished = 0;
+    icutscene->is_playing = 1;
+    icutscene->camera_change = 0;
+    if (icutscene->rate < 0.0f) {
+        icutscene->rate = -icutscene->rate;
+    }
+    if (icutscene->icameras != NULL) {
+        instNuGCutCamSysStart(icutscene->icameras, icutscene->cutscene->cameras);
+    }
+    if (icutscene->irigids != NULL) {
+        instNuGCutRigidSysStart(icutscene->irigids, icutscene->cutscene->rigids);
+    }
+    if (icutscene->ilocators != NULL) {
+        instNuGCutLocatorSysStart(icutscene->ilocators, icutscene->cutscene->locators);
+    }
+    if (icutscene->itriggersys != NULL) {
+        instNuGCutTriggerSysStart(icutscene);
+    }
+    if (icutscene->SoundStreamId != 0 && icutscene->chain_index == 0) {
+        icutscene->waitsoundstream = 1;
+        icutscene->waitsoundtimer = 10;
+    }
+}
+
+/* Plays forwards, or backwards from the end: reverses a playing instance's direction,
+ * replays a finished one backwards or starts a stopped one forwards. */
+// FUNCTION: BIONICLE 0x560570
+void instNuGCutScenePlay(instNUGCUTSCENE *icutscene, int forward) {
+    if (icutscene->is_playing) {
+        if (forward) {
+            if (icutscene->rate < 0.0f) {
+                icutscene->rate = -icutscene->rate;
+            }
+        } else if (icutscene->rate > 0.0f) {
+            icutscene->rate = -icutscene->rate;
+        }
+    } else if (icutscene->is_finished) {
+        if (!forward) {
+            icutscene->is_finished = 0;
+            icutscene->is_playing = 1;
+            icutscene->cframe = icutscene->cutscene->nframes - 1.0f;
+            if (icutscene->rate > 0.0f) {
+                icutscene->rate = -icutscene->rate;
+            }
+        }
+    } else if (forward) {
+        if (icutscene->rate < 0.0f) {
+            icutscene->rate = -icutscene->rate;
+        }
+        instNuGCutSceneStart(icutscene);
+    }
+}
+
+// FUNCTION: BIONICLE 0x560630
+void instNuGCutSceneSetPos(instNUGCUTSCENE *icutscene, NUVEC *p) {
+    icutscene->has_mtx = 1;
+    NuMtxSetTranslation(&icutscene->mtx, p);
+    instNuGCutSceneCalculateCentre(icutscene, &icutscene->mtx);
+}
+
+// FUNCTION: BIONICLE 0x560660
+void instNuGCutSceneSetMtx(instNUGCUTSCENE *icutscene, NUMTX *mtx) {
+    icutscene->has_mtx = 1;
+    icutscene->mtx = *mtx;
+    instNuGCutSceneCalculateCentre(icutscene, &icutscene->mtx);
+}
+
 /* Calls the static clip test so it is emitted (with its register argument) until its
  * caller, instNuGCutSceneUpdate, is decompiled. */
 void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
@@ -1737,35 +1933,21 @@ void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
 
 /* The same for the statics below, until their callers are decompiled. */
 void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff, int a, int b) {
-    instNuGCutSceneCalculateCentre(icutscene, mtx);
-    icutscene->icameras = instNuCGutCamSysCreate(icutscene->cutscene->cameras, buff);
-    instNuGCutCamSysStart(icutscene->icameras, icutscene->cutscene->cameras);
     NuGCutLocatorSysFixPtrs(icutscene->cutscene, a, b, a);
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
     copyAnims(icutscene->cutscene, icutscene->Firstcutscene);
-    icutscene->ilocators = NuCGutLocatorSysCreateInst(icutscene->cutscene->locators, buff);
     instNuGCutLocatorSysReset(icutscene);
-    NuGCutLocatorSysFixUp(icutscene->cutscene, (char)a);
     instNuGCutLocatorSysEnd(icutscene->ilocators, icutscene->cutscene->locators);
-    instNuGCutDebrisLocatorUpdate(icutscene->cutscene->locators, icutscene->ilocators->ilocators,
-                                  icutscene->cutscene->locators->locators, icutscene->cframe, mtx);
-    NuGCutRigidSysFixUp(icutscene->cutscene, icutscene->gscene);
+    instNuGCutDebrisLocatorUpdate(icutscene->cutscene->locators, icutscene->ilocators->ilocators, icutscene->cutscene->locators->locators, icutscene->cframe, mtx);
     instNuGCutRigidSysReset(icutscene->irigids, icutscene->cutscene->rigids);
-    instNuGCutRigidSysStart(icutscene->irigids, icutscene->cutscene->rigids);
     NuGCutCharSysFixPtrs(icutscene->cutscene, a, b, a);
-    icutscene->ichars = instNuCGutCharSysCreate(icutscene->cutscene, buff);
     instNuCGutCharSysDestroy(icutscene);
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);
-    instNuGCutCharSysStop(icutscene);
-    icutscene->itriggersys = instNuCGutTriggerSysCreate(icutscene->cutscene, icutscene->triggersys, buff);
     icutscene->cutscene->cameras->camchanges = StateAnimFixPtrs(icutscene->cutscene->cameras->camchanges, a);
-    icutscene->irigids = instNuCGutRigidSysCreate(icutscene->cutscene, icutscene->gscene, buff);
 }
 
-/* The same for StateAnimEvaluate. Its real callers keep the callee-saved registers busy
- * across the call, which leaves only ecx and edx for its arguments; this loop does
- * too. */
+/* The same for StateAnimEvaluate, in the shape of its real callers. */
 int gcutscn_keep_stateanim(NUSTATEANIM **anims, unsigned char *ix, int n, float frame) {
     int i;
     int total;

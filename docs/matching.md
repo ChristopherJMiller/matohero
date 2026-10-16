@@ -507,6 +507,16 @@ exact; `tools/permute.py` automates some of them.
   `NuVecMagSqr`, `NuVecMag`, `NuGetWChar`, `NuFParUnGetWord`, `NuFParClose`,
   `NuFParInit`, `NuFreeFPar` so far. Whether the compiler then inlines a given call
   is still its own choice (`NuStrNCmp` calls `NuStrLen`, `NuStrGetExt` inlines it).
+- **A `static __inline` helper can be inlined at one call and called at another.**
+  `instNuGCutSceneCalculateCentre(icutscene, mtx)` has an out-of-line copy (`eax`/`ebx`)
+  that `instNuGCutSceneSetPos`/`SetMtx` call. `instNuGCutSceneInit` has the body
+  inline, minus the matrix part, because it passes `NULL`. Marking the helper `__inline`
+  matched all four functions.
+- **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
+  tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
+  On PS2 the two calls pass different frames, a parameter the PC function doesn't use.
+  With the parameter restored, the `if`/`else` reproduces the leftover test, and the
+  callee still takes only the instance.
 - **One helper, inlined in one caller and called by another: a `static __inline` copy.**
   `NuStringTableLoadCSV` inlines `NuAsciiToUnicode`, but `NuSPrintfW` calls it; marking
   `NuAsciiToUnicode` `__inline` got it inlined into `NuSPrintfW` too (exact → regressed).
