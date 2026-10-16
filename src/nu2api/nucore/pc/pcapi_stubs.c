@@ -65,18 +65,14 @@ void PCFmvBegin(int stopstreams) {
 void PCFmvEnd(void) {
 }
 
-/* The index d3dGetDevice takes (name ours). */
+/* The sound layer's DirectSound object (name ours). */
 // STUB: BIONICLE 0x572360
-int PCGetDeviceIndex(void) {
+void *PCGetDirectSound(void) {
     return 0;
 }
 
 /* The Direct3D device (name ours). */
 // STUB: BIONICLE 0x580b00
-void *d3dGetDevice(int index) {
+void *d3dGetDevice(void) {
     return 0;
 }
-
-/* The IDirect3D9 object (name ours). */
-// GLOBAL: BIONICLE 0x3513528
-void *pc_d3d;

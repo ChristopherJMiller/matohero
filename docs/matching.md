@@ -592,6 +592,26 @@ exact; `tools/permute.py` automates some of them.
 - **A parameter copied onto itself is a separate local the compiler put in its slot.**
   `BinkTexturesDrawTiled` has `mov edx, [esp+0x28]; mov [esp+0x28], edx`: the original
   walks down the rows with its own `cy = y` rather than changing `y`.
+- **The reverse of sinking: a global the original reloads, or won't move a store past,
+  isn't static.** `BinkD3DInit` reloads `bink_d3d` after each store through it and
+  keeps the `hwnd` store ahead of the `bink_dsound` one. `BinkPlayerOpen` reloads
+  `player->bink` after storing `bink_volume`. With the three globals static, MSVC kept
+  the pointers in registers and moved the store (71% and 84%). Non-static, both 100%.
+- **A member pointer tested and then called through is a local.** `BinkPlayerClose` and
+  `BinkPlayerLostDevice` load `bink_d3d->device` into the register that held `bink_d3d`
+  (`mov eax, [eax+4]`) and call `SetTexture` on it. Written
+  `bink_d3d->device->SetTexture(...)`, the device went to `ecx` and was moved back
+  before the call. `device = bink_d3d->device;` first matched (86% and 80% → 100%).
+- **Float locals' stack slots follow the order of first assignment more than
+  declaration.** `BinkPlayerRender` sets `y = 0.5f` before computing the two scales.
+  Setting it after them swapped the slots of `y` and `yscale` (96.7%). With it first,
+  five of the six declaration orders matched.
+- **D3DX calls go through an import thunk.** The D3DX headers don't declare
+  `dllimport`, so `BinkPlayerRender` calls `D3DXMatrixOrthoLH` at a `jmp [import]`
+  thunk (`0x587dce`); `library.h` names it for reccmp. `d3dx9_30.dll` exports
+  undecorated names, so `tools/lib/d3dx9_30.def` has `; NAMETYPE: UNDECORATE` for
+  `tools/implib.py`. `D3DXMatrixIdentity` is inline in the SDK (the zeros stored last to
+  first, then the ones); our `nu3d/d3dx9_api.h` repeats it.
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.
@@ -1099,7 +1119,8 @@ exact; `tools/permute.py` automates some of them.
 - **`BinkPlayerUpdate` (91.7%).** The original cleans up after `BinkPlayerBlit`'s 3
   arguments right away (`add esp, 0xc`) and after `BinkPlayerRender` later; ours merges
   them into one `add esp, 0x10`. Using the result, an empty statement between, and
-  making the blit static don't help.
+  making the blit static don't help. Decompiling `BinkPlayerRender` into the same file
+  didn't either.
 - **`NuWindUpdateArray` (86.0%).** Two float locals take each other's stack slot, and the
   original keeps a value on the x87 stack where ours spills it. Declaration order, the
   order of factors in a product (`/O2` without `/Op` lets MSVC reassociate them;

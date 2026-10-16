@@ -135,10 +135,10 @@ void NuTexRecreateRenderTargets(void) {
 }
 
 /* Takes a free slot for tex: a render target for the render-target types, an empty
- * 32-bit texture for NUTEX_RGBA32, otherwise no Direct3D texture. The buffers aren't
- * used on PC. */
+ * 32-bit texture for NUTEX_RGBA32, otherwise no Direct3D texture. PS2 name: every PC
+ * caller passes only tex (the PS2's NuTexCreateEx also takes buffers). */
 // FUNCTION: BIONICLE 0x54b760
-int NuTexCreateEx(NUTEX *tex, VARIPTR *buff, VARIPTR *buffend) {
+int NuTexCreate(NUTEX *tex) {
     int id;
 
     for (id = 0; id < 3000; id++) {
@@ -188,9 +188,9 @@ alloc:
 
 /* Takes a free slot for tex and creates its Direct3D texture from the data at pal (past
  * a 0x80-byte header); returns the id, or 0 if creation failed. Same slot search as
- * NuTexCreateFromDDS. */
+ * NuTexCreateFromDDS. PS2 name (the PS2 takes the native data as a void *). */
 // FUNCTION: BIONICLE 0x54b8b0
-int NuTexCreate(NUTEX *tex) {
+int NuTexCreateNative(NUTEX *tex) {
     int i;
     int id;
     int size;

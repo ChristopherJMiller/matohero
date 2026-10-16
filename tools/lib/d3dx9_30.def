@@ -1,0 +1,6 @@
+; d3dx9_30.dll as Bionicle.exe imports it: __stdcall names exported undecorated
+; (D3DXMatrixOrthoLH). tools/implib.py builds build/d3dx9_30.lib from this.
+; NAMETYPE: UNDECORATE
+LIBRARY d3dx9_30
+EXPORTS
+    D3DXMatrixOrthoLH@20

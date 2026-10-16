@@ -4,14 +4,18 @@
 #include <string.h>
 
 #include "d3d9_api.h"
+#include "d3dx9_api.h"
 
 extern "C" {
 #include "nufile.h"
+#include "numem.h"
 #include "nustring.h"
+#include "nutex.h"
 #include "folded.h"
 }
 
 #include "nufmv.h"
+#include "pcdisplay.h"
 #include "pc/Bink/bink.h"
 
 /* The PC movie player: Bink movies copied into Direct3D textures and drawn over the
@@ -19,20 +23,27 @@ extern "C" {
  * texture sample (tiles of power-of-two textures, or one texture when the size allows).
  * All names are ours except NuFmvPlayV and NuFmvMtlRewind (the PS2's). */
 
+// STRING: BIONICLE 0x5e0758
+// __FILE__, passed to NuMemAlloc: ".\\pc\\Bink\\dsplay_bink.cpp"
+
+struct binktextures_s;
+
 /* A movie and the textures it's copied into (layout ours). */
 typedef struct binkplayer_s {
     HBINK bink;
     int unknown_04;
-    void *textures; /* BINKTEXTURES, from BinkTexturesCreate */
+    struct binktextures_s *textures;
     int unknown_0c;
     int playing;
-    int unknown_14[9]; /* a NUTEX for the material's texture */
+    NUTEX tex; /* a material's render target */
+    int unknown_30;
+    int unknown_34;
     int tid;
-    void *surface;
+    IDirect3DSurface9 *surface; /* tex's, drawn into instead of the screen */
     int width;
     int height;
     int lost; /* 1: the textures, 2: the surface were released for a lost device */
-    int unknown_4c;
+    int aspect;
 } BINKPLAYER;
 
 /* The textures one movie is copied into: one texture, or tiles (layout ours). */
@@ -75,7 +86,7 @@ typedef struct binkvertex_s {
 typedef struct binkd3d_s {
     IDirect3D9 *d3d;
     IDirect3DDevice9 *device;
-    int unknown_08;
+    HWND hwnd;
     int format_alpha;
     int format;
     int bpp_alpha;
@@ -95,27 +106,32 @@ void PCFmvEnd(void);
 int NuRndrBeginScene(int hRT);
 void NuRndrEndScene(void);
 
-/* Not decompiled yet (nufmv_stubs.c). */
-void NuFmvClose(void);
-void BinkPlayerRender(BINKPLAYER *player);
-int BinkD3DInit(void *dsound, void *d3d, void *device);
-int BinkPlayerOpen(BINKPLAYER *player, char *filename, int unknown, float volume, int aspect, int audiochannel);
-void BinkPlayerClose(BINKPLAYER *player);
-void BinkPlayerLostDevice(BINKPLAYER *player);
-void BinkPlayerResetDevice(BINKPLAYER *player);
-
 /* The PC platform layer and renderer (names ours). */
-extern void *pc_d3d;
-int PCGetDeviceIndex(void);
-void *d3dGetDevice(int index);
+void *PCGetDirectSound(void);
+IDirect3DDevice9 *d3dGetDevice(void);
+void d3dSetRenderTarget(int index, IDirect3DSurface9 *surface);
+void d3dRelease(void **obj);
 }
 
+void NuFmvClose(void);
 int NuFmvOpen(char *filename, float volume, int aspect, int audiochannel);
 int NuFmvUpdate(void);
 void BinkSleep(int us);
+int BinkD3DInit(HWND hwnd, IDirect3D9 *d3d, IDirect3DDevice9 *device, void *dsound);
+int BinkPlayerOpen(BINKPLAYER *player, char *filename, int material, float volume, int aspect, unsigned int audiochannel);
+void BinkPlayerRender(BINKPLAYER *player);
 void BinkPlayerUpdate(BINKPLAYER *player);
+void BinkPlayerClose(BINKPLAYER *player);
+void BinkPlayerLostDevice(BINKPLAYER *player);
+void BinkPlayerResetDevice(BINKPLAYER *player);
+int BinkFindFormats(IDirect3D9 *d3d, D3DFORMAT adapterformat, BINKD3D *bink);
+BINKTEXTURES *BinkTexturesCreate(BINKD3D *d3d, unsigned int width, unsigned int height, int alpha, unsigned int tilesize);
+void BinkTexturesFree(BINKTEXTURES *tex);
 int BinkTexturesLock(BINKTEXTURES *tex, void **dest, int *pitch, int *type, int *x, int *y, int *w, int *h);
 void BinkTexturesUnlock(BINKTEXTURES *tex);
+void BinkTexturesDraw(BINKTEXTURES *tex, float x, float y, float xscale, float yscale, float alpha);
+void BinkD3DBeginFrame(BINKD3D *d3d);
+void BinkD3DEndFrame(BINKD3D *d3d);
 
 /* A movie material (NUFMVMTL) and its player (layout ours). */
 typedef struct nufmvmtl_pc_s {
@@ -143,17 +159,25 @@ static BINKPLAYER nufmv_player;
 static int nufmv_d3d_ready;
 
 // GLOBAL: BIONICLE 0x34b6c8c
-static void *nufmv_depth;
+static IDirect3DSurface9 *nufmv_depth;
 
 // GLOBAL: BIONICLE 0x34b6c90
-static void *nufmv_rt;
+static IDirect3DSurface9 *nufmv_rt;
 
+/* Not static: the original reloads it after every store through it. */
 // GLOBAL: BIONICLE 0x34b6c94
-static BINKD3D *bink_d3d;
+BINKD3D *bink_d3d;
+
+/* The DirectSound object Bink plays through. */
+// GLOBAL: BIONICLE 0x34b6c98
+void *bink_dsound;
 
 /* BinkCopyToBufferRect's surface type for each of our surface types. */
 // GLOBAL: BIONICLE 0x34b6c9c
 static unsigned int bink_surface_type[10];
+
+// GLOBAL: BIONICLE 0x34b6cc4
+static HWND bink_hwnd;
 
 // GLOBAL: BIONICLE 0x34b6cc8
 static unsigned int bink_soundtrack;
@@ -170,15 +194,16 @@ static int bink_sleep_owed;
 // GLOBAL: BIONICLE 0x34b6cd8
 static int bink_timer_ready;
 
-/* The DirectSound object Bink plays through. */
+/* The game window. The PC platform layer (not decompiled yet) creates it; defined
+ * here for now (name ours). */
 // GLOBAL: BIONICLE 0x34b6ce8
-static void *bink_dsound;
+HWND pc_hwnd;
 
 // GLOBAL: BIONICLE 0x6170f4
 static int bink_copyall = 1;
 
 // GLOBAL: BIONICLE 0x6170f8
-static float bink_volume = 1.0f;
+float bink_volume = 1.0f;
 
 // GLOBAL: BIONICLE 0x617100
 static LARGE_INTEGER bink_timer_freq = {1000};
@@ -320,13 +345,32 @@ void NuFmvMtlResetDevice(void) {
     }
 }
 
+/* Closes NuFmvPlayV's movie, putting back the render target and depth buffer it drew
+ * without and clearing the screen. */
+// FUNCTION: BIONICLE 0x55bcf0
+void NuFmvClose(void) {
+    BinkPlayerClose(&nufmv_player);
+    if (nufmv_depth != NULL) {
+        nufmv_depth->Release();
+        d3dGetDevice()->SetDepthStencilSurface(nufmv_depth);
+        nufmv_depth = NULL;
+    }
+    if (nufmv_rt != NULL) {
+        nufmv_rt->Release();
+        d3dGetDevice()->SetRenderTarget(0, nufmv_rt);
+        d3dGetDevice()->Clear(0, NULL, D3DCLEAR_TARGET, 0xff000000, 1.0f, 0);
+        d3dGetDevice()->Present(NULL, NULL, NULL, NULL);
+        nufmv_rt = NULL;
+    }
+}
+
 /* Opens a movie for NuFmvPlayV, setting up Bink's Direct3D state the first time. */
 // FUNCTION: BIONICLE 0x55bd90
 int NuFmvOpen(char *filename, float volume, int aspect, int audiochannel) {
     nufmv_rt = NULL;
     nufmv_depth = NULL;
     if (!nufmv_d3d_ready) {
-        if (!BinkD3DInit(bink_dsound, pc_d3d, d3dGetDevice(PCGetDeviceIndex()))) {
+        if (!BinkD3DInit(pc_hwnd, pc_display.d3d, d3dGetDevice(), PCGetDirectSound())) {
             NuFmvClose();
             return 0;
         }
@@ -401,6 +445,70 @@ void BinkSleep(int us) {
     }
 }
 
+/* Draws the movie's frame scaled to fill its target: the screen (shown at the end) or
+ * the material's texture. Widescreen movies (aspect) are stretched 1.25 times taller and
+ * moved up an eighth. */
+// FUNCTION: BIONICLE 0x55bfd0
+void BinkPlayerRender(BINKPLAYER *player) {
+    IDirect3DDevice9 *device;
+    D3DXMATRIX world;
+    D3DXMATRIX proj;
+    D3DXMATRIX view;
+    float xscale;
+    float y;
+    float yscale;
+
+    if (pc_app_active) {
+        device = bink_d3d->device;
+        if (player->surface != NULL) {
+            device->SetRenderTarget(0, player->surface);
+        } else {
+            device->SetRenderTarget(0, pc_display.unknown_1c0);
+        }
+        BinkD3DBeginFrame(bink_d3d);
+        device->SetVertexShader(NULL);
+        device->SetPixelShader(NULL);
+        device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+        device->SetRenderState(D3DRS_ZENABLE, FALSE);
+        device->SetRenderState(D3DRS_LIGHTING, FALSE);
+        device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+        device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+        device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+        device->SetRenderState(D3DRS_ALPHAREF, 0x10);
+        device->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+        device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+        device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+        device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+        device->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+        device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
+        device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+        device->SetTransform(D3DTS_WORLD, D3DXMatrixIdentity(&world));
+        D3DXMatrixOrthoLH(&proj, 2.0f, 2.0f, 1.0f, 10.0f);
+        device->SetTransform(D3DTS_PROJECTION, &proj);
+        device->SetTransform(D3DTS_VIEW, D3DXMatrixIdentity(&view));
+        y = 0.5f;
+        xscale = (float)player->width / (float)player->bink->Width;
+        yscale = (float)player->height / (float)player->bink->Height;
+        if (player->aspect) {
+            y = -player->height * 0.125f;
+            yscale *= 1.25f;
+        }
+        BinkTexturesDraw(player->textures, 0.5f, y, xscale, yscale, 1.0f);
+        if (player->surface == NULL) {
+            BinkD3DEndFrame(bink_d3d);
+        } else {
+            device->EndScene();
+        }
+    }
+}
+
 /* Decodes the current frame and copies it into the movie's textures. */
 // FUNCTION: BIONICLE 0x55c3a0
 int BinkPlayerBlit(BINKPLAYER *player, BINKTEXTURES *tex, int unknown) {
@@ -420,6 +528,64 @@ int BinkPlayerBlit(BINKPLAYER *player, BINKTEXTURES *tex, int unknown) {
     return 0;
 }
 
+/* Sets up the Direct3D state movies share and Bink's sound output. */
+// FUNCTION: BIONICLE 0x55c480
+int BinkD3DInit(HWND hwnd, IDirect3D9 *d3d, IDirect3DDevice9 *device, void *dsound) {
+    D3DDISPLAYMODE mode;
+
+    BinkSetupSurfaceTypes();
+    d3d->GetAdapterDisplayMode(D3DADAPTER_DEFAULT, &mode);
+    bink_d3d = (BINKD3D *)NuMemAllocAt(sizeof(BINKD3D), 330);
+    if (bink_d3d == NULL) {
+        return 0;
+    }
+    BinkFindFormats(d3d, mode.Format, bink_d3d);
+    bink_d3d->nonpow2 = (pc_display.caps >> 8) & 1;
+    bink_d3d->d3d = d3d;
+    bink_d3d->device = device;
+    bink_d3d->hwnd = hwnd;
+    bink_dsound = dsound;
+    BinkSetSoundSystem(BinkOpenDirectSound, (unsigned int)dsound);
+    bink_hwnd = hwnd;
+    return 1;
+}
+
+/* Opens a movie and its textures, drawn to the screen or (material) into a render
+ * target texture of the movie's size. */
+// FUNCTION: BIONICLE 0x55c530
+int BinkPlayerOpen(BINKPLAYER *player, char *filename, int material, float volume, int aspect, unsigned int audiochannel) {
+    IDirect3DTexture9 *texture;
+
+    bink_soundtrack = audiochannel;
+    memset(player, 0, sizeof(BINKPLAYER));
+    player->aspect = aspect;
+    BinkSetSoundTrack(1, &bink_soundtrack);
+    player->bink = BinkOpen(filename, BINKSNDTRACK);
+    if (player->bink == NULL) {
+        return 0;
+    }
+    bink_volume = volume;
+    BinkSetVolume(player->bink, bink_soundtrack, (int)(volume * 32768.0f));
+    player->textures = BinkTexturesCreate(bink_d3d, player->bink->Width, player->bink->Height, 0, 0x100);
+    if (material) {
+        player->width = player->bink->Width;
+        player->height = player->bink->Height;
+        player->tex.type = NUTEX_RTT32;
+        player->tex.width = player->width;
+        player->tex.height = player->height;
+        player->tid = NuTexCreate(&player->tex);
+        texture = (IDirect3DTexture9 *)NuTexGetD3DTexture(player->tid);
+        if (texture != NULL) {
+            texture->GetSurfaceLevel(0, &player->surface);
+        }
+    } else {
+        player->width = pc_display.width;
+        player->height = pc_display.height;
+        player->surface = NULL;
+    }
+    return 1;
+}
+
 /* Shows the next frame when it's due (muted while the app is in the background). */
 // FUNCTION: BIONICLE 0x55c630
 void BinkPlayerUpdate(BINKPLAYER *player) {
@@ -429,7 +595,7 @@ void BinkPlayerUpdate(BINKPLAYER *player) {
             bink_muted = 0;
         }
         if (!BinkWait(player->bink)) {
-            BinkPlayerBlit(player, (BINKTEXTURES *)player->textures, 3);
+            BinkPlayerBlit(player, player->textures, 3);
             BinkPlayerRender(player);
             if (player->bink->FrameNum == player->bink->Frames) {
                 player->playing = 0;
@@ -443,6 +609,120 @@ void BinkPlayerUpdate(BINKPLAYER *player) {
     }
     BinkSetVolume(player->bink, bink_soundtrack, 0);
     bink_muted = 1;
+}
+
+// FUNCTION: BIONICLE 0x55c6f0
+void BinkPlayerClose(BINKPLAYER *player) {
+    IDirect3DDevice9 *device;
+
+    if (bink_d3d != NULL) {
+        device = bink_d3d->device;
+        if (device != NULL) {
+            device->SetTexture(0, NULL);
+        }
+        d3dSetRenderTarget(0, pc_display.GetBackBuffer());
+    }
+    if (player->textures != NULL) {
+        BinkTexturesFree(player->textures);
+        player->textures = NULL;
+    }
+    if (player->bink != NULL) {
+        BinkClose(player->bink);
+        player->bink = NULL;
+    }
+    if (player->surface != NULL) {
+        d3dRelease((void **)&player->surface);
+    }
+}
+
+/* Lets the textures and surface go before the Direct3D device is reset, noting which
+ * to remake. */
+// FUNCTION: BIONICLE 0x55c770
+void BinkPlayerLostDevice(BINKPLAYER *player) {
+    IDirect3DDevice9 *device;
+
+    player->lost = 0;
+    if (player->bink != NULL) {
+        if (player->textures != NULL) {
+            if (bink_d3d != NULL) {
+                device = bink_d3d->device;
+                if (device != NULL) {
+                    device->SetTexture(0, NULL);
+                }
+            }
+            BinkTexturesFree(player->textures);
+            player->textures = NULL;
+            player->lost = 1;
+        }
+        if (player->surface != NULL) {
+            d3dRelease((void **)&player->surface);
+            player->lost |= 2;
+        }
+    }
+}
+
+/* Remakes them after the reset. */
+// FUNCTION: BIONICLE 0x55c7e0
+void BinkPlayerResetDevice(BINKPLAYER *player) {
+    IDirect3DTexture9 *texture;
+
+    if (player->bink != NULL && bink_d3d != NULL && player->lost) {
+        if (player->lost & 1) {
+            player->textures = BinkTexturesCreate(bink_d3d, player->bink->Width, player->bink->Height, 0, 0x100);
+        }
+        if (player->lost & 2) {
+            texture = (IDirect3DTexture9 *)NuTexGetD3DTexture(player->tid);
+            if (texture != NULL) {
+                texture->GetSurfaceLevel(0, &player->surface);
+            }
+        }
+        player->lost = 0;
+    }
+}
+
+/* A texture format, and its BinkCopyToBufferRect surface type (layout ours). */
+typedef struct binkformat_s {
+    D3DFORMAT format;
+    int surfacetype;
+    int bpp;
+    int alpha;
+} BINKFORMAT;
+
+/* Picks the first texture format the device takes, best first, and the first with
+ * alpha. Returns whether both were found. */
+// FUNCTION: BIONICLE 0x55c850
+int BinkFindFormats(IDirect3D9 *d3d, D3DFORMAT adapterformat, BINKD3D *bink) {
+    BINKFORMAT formats[7] = {
+        {D3DFMT_X8R8G8B8, 0, 4, 0},
+        {D3DFMT_R8G8B8, 8, 3, 0},
+        {D3DFMT_R5G6B5, 3, 2, 0},
+        {D3DFMT_X1R5G5B5, 2, 2, 0},
+        {D3DFMT_A8R8G8B8, 1, 4, 1},
+        {D3DFMT_A4R4G4B4, 5, 2, 1},
+        {D3DFMT_A1R5G5B5, 4, 2, 1},
+    };
+    unsigned int i;
+
+    for (i = 0; i < 7; i++) {
+        if (d3d->CheckDeviceFormat(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, adapterformat, 0, D3DRTYPE_TEXTURE, formats[i].format) >= 0) {
+            bink->format = formats[i].format;
+            bink->surfacetype = formats[i].surfacetype;
+            bink->bpp = formats[i].bpp;
+            break;
+        }
+    }
+    if (i == 7) {
+        return 0;
+    }
+    for (i = 0; i < 7; i++) {
+        if (formats[i].alpha && d3d->CheckDeviceFormat(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, adapterformat, 0, D3DRTYPE_TEXTURE, formats[i].format) >= 0) {
+            bink->format_alpha = formats[i].format;
+            bink->surfacetype_alpha = formats[i].surfacetype;
+            bink->bpp_alpha = formats[i].bpp;
+            break;
+        }
+    }
+    return i != 7;
 }
 
 /* Clears the screen to black and starts a frame. */

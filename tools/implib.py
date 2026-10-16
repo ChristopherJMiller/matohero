@@ -6,7 +6,9 @@
 lib.exe /DEF turns `BinkOpen@8` into the symbol `_BinkOpen@8` but imports it by the
 name `BinkOpen@8` ("no prefix"). binkw32.dll exports `_BinkOpen@8`, so after lib.exe
 runs, each short import member's name type is switched to IMPORT_NAME, which imports
-by the symbol name itself. Nothing else in the archive changes.
+by the symbol name itself. A .def file with a `; NAMETYPE: UNDECORATE` line gets
+IMPORT_NAME_UNDECORATE instead, which imports `_D3DXMatrixOrthoLH@20` as
+`D3DXMatrixOrthoLH` (d3dx9_30.dll's exports). Nothing else in the archive changes.
 """
 import subprocess
 import sys
@@ -17,9 +19,18 @@ import build  # noqa: E402
 
 IMPORT_NAME = 1
 IMPORT_NAME_NOPREFIX = 2
+IMPORT_NAME_UNDECORATE = 3
+NAMETYPES = {"NAME": IMPORT_NAME, "UNDECORATE": IMPORT_NAME_UNDECORATE}
 
 
-def patch(lib):
+def nametype(deffile):
+    for line in deffile.read_text().splitlines():
+        if line.startswith("; NAMETYPE:"):
+            return NAMETYPES[line.split(":", 1)[1].strip()]
+    return IMPORT_NAME
+
+
+def patch(lib, nametype=IMPORT_NAME):
     data = bytearray(lib.read_bytes())
     assert data[:8] == b"!<arch>\n"
     pos = 8
@@ -31,7 +42,7 @@ def patch(lib):
         if data[body:body + 4] == b"\0\0\xff\xff":
             ty = int.from_bytes(data[body + 18:body + 20], "little")
             if (ty >> 2) & 7 == IMPORT_NAME_NOPREFIX:
-                ty = (ty & ~(7 << 2)) | (IMPORT_NAME << 2)
+                ty = (ty & ~(7 << 2)) | (nametype << 2)
                 data[body + 18:body + 20] = ty.to_bytes(2, "little")
                 patched += 1
         pos = body + size + (size & 1)
@@ -48,7 +59,7 @@ def make(deffile, out):
         sys.exit(res.stdout + res.stderr)
     for extra in (out.with_suffix(".exp"),):
         extra.unlink(missing_ok=True)
-    return patch(out)
+    return patch(out, nametype(deffile))
 
 
 if __name__ == "__main__":

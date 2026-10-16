@@ -179,8 +179,9 @@ def main():
     # Any object with a matched function goes in. Within it, matched functions get hooked;
     # stubs, partial matches and annotated globals are unbound from their local copies and
     # bound to the exe's (statics get a per-object name).
+    # (Only our own objects: not library members such as LIBCMT's or import thunks.)
     include = sorted({obj for _, status, obj in funcs.values()
-                      if status == "matched" and not obj.startswith("LIBCMT")})
+                      if status == "matched" and obj in obj_paths})
     hooks, objs, unbound = [], [], 0
     lib = library_functions()
     (OUT / "obj").mkdir(parents=True, exist_ok=True)

@@ -77,8 +77,8 @@ void NuTexClose(void);
 int NuTexCreateFromDDS(char *fname);
 void NuTexLoadDefaults(void);
 void NuTexRecreateRenderTargets(void);
-int NuTexCreateEx(NUTEX *tex, VARIPTR *buff, VARIPTR *buffend);
 int NuTexCreate(NUTEX *tex);
+int NuTexCreateNative(NUTEX *tex);
 int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend);
 
 #endif

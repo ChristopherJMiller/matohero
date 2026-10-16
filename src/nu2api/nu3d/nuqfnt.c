@@ -463,7 +463,7 @@ __inline NUQFNT *NuQFntReadBuffer(VARIPTR *font, VARIPTR *ptr, VARIPTR buffend) 
     }
     header = NuPtrBlockFix(font->voidptr);
     rv = header[0];
-    tid = NuTexCreate(header[1]);
+    tid = NuTexCreateNative(header[1]);
     NuQFntReadPS(rv, tid, 4, 0, ptr, buffend);
     return rv;
 }

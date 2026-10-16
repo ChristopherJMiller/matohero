@@ -1041,7 +1041,7 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         D3DX loaders `0x581630`/`0x5817a0`.
       - Hook test: 580 functions redirected.
 - [x] `pc/nutex.c` part 3: `NuTexSetMtl` (`0x54bf70`, was stubbed) exact, `NuTexCreate`
-      (`0x54b8b0`, was stubbed) at 98.8%.
+      (`0x54b8b0`, was stubbed; now `NuTexCreateNative`) at 98.8%.
       - `NuTexSetMtl` sets the stage-0 Direct3D states for a material: texture or
         animated texture, colour/alpha ops, alpha mode 13's texture factor, U/V
         address. Its V test reuses `utc`, a bug kept from the original.
@@ -1156,8 +1156,8 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
 - [x] `pc/nutex.c` part 4: `NuTexRead` (`0x54c2a0`, exact: `NuStrFixExt` to `.dds`,
       then `NuTexCreateFromDDS`), `NuTexRecreateRenderTargets` (`0x54b6b0`, name ours,
       exact: recreates and clears the render targets `NuTexReleaseForReset` released)
-      and `NuTexCreateEx` (`0x54b760`, 93%: the argument registers of one
-      `PCCreateTexture` call differ).
+      and `NuTexCreateEx` (`0x54b760`, now `NuTexCreate`; 93%: the argument registers
+      of one `PCCreateTexture` call differ).
       - The PC `NUTEX` reads an int at 0x0c (`mmcnt`) and has two shorts at 0x18 (the
         `NUSYSTEX` field there moved into it). New stubs: `PCGetSurfaceLevel`
         (`0x57b9d0`), `PCCreateTexture` (`0x57bda0`), `d3dSetRenderTarget`
@@ -1556,12 +1556,38 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `BinkTexturesCreateSingle` keeps the original's bug: when the texture can't be
         made it frees the set, then writes `single = 1` through NULL.
       - Hook test: 797 functions redirected; the intro movies play through them.
-- [ ] `nufmv/pc/Bink/dsplay_bink.cpp` part 3: the player's Direct3D functions (stubbed in
-      `nufmv/nufmv_stubs.c`): render (`0x55bfd0`, 971 bytes: render target, states,
-      orthographic projection), `NuFmvClose` (`0x55bcf0`), init (`0x55c480`), the format
-      search (`0x55c850`, `CheckDeviceFormat`), open (`0x55c530`, `NuTexCreateEx` for movie
-      materials), close and lost/reset device (`0x55c6f0`–`0x55c7e0`), and `0x55baa0`
-      (`return 1`, no callers).
+- [x] `nufmv/pc/Bink/dsplay_bink.cpp` part 3: the player's remaining Direct3D
+      functions, all 8 exact. `nufmv/nufmv_stubs.c` is gone.
+      - The functions: `BinkPlayerRender` (`0x55bfd0`: the movie's render target, states,
+        identity world/view and `D3DXMatrixOrthoLH` projection, scaled draw; widescreen
+        movies 1.25 times taller), `NuFmvClose`, `BinkD3DInit` (the shared state and
+        `BinkSetSoundSystem(BinkOpenDirectSound, dsound)`), `BinkFindFormats` (the
+        first texture format the device takes from a 7-entry list, and the first with
+        alpha), `BinkPlayerOpen` (a movie material gets an `NUTEX_RTT32` render
+        target), `BinkPlayerClose` and the lost/reset device pair.
+      - `bink_d3d`, `bink_volume` and `bink_dsound` aren't static: the original reloads
+        them, or won't move stores past them (docs/matching.md).
+      - Renames: `0x34b6ce8` is the game window (`pc_hwnd`, was `bink_dsound`).
+        `0x572360` is `PCGetDirectSound` (was `PCGetDeviceIndex`). `d3dGetDevice`
+        takes no argument. `0x54b760` is `NuTexCreate` (was `NuTexCreateEx`; every PC
+        caller passes only the texture). `0x54b8b0` is `NuTexCreateNative`, the PS2's
+        name for what the fonts call (was `NuTexCreate`).
+      - The PC display object: `nucore/pcdisplay.h` (`PCDISPLAY`, C++; the D3D
+        object, caps, screen size, a render target) with `pc_display` (`0x3513508`)
+        and a stub for its back-buffer method (`0x583200`) in
+        `nucore/pc/pcapi_cppstubs.cpp`.
+      - D3DX: our own `nu3d/d3dx9_api.h` and `tools/lib/d3dx9_30.def`. `implib.py` takes
+        `; NAMETYPE: UNDECORATE`, since d3dx9_30 exports undecorated names. The import
+        thunk is in `library.h`. `hook.py` now hooks only our own objects, not library
+        members.
+      - `0x55baa0` (`return 1`) isn't this file's to claim. Identical-code folding made
+        it one function that vtables across the game point at. Near this file it is
+        only in the unreferenced data at `0x6170e8`.
+      - Hook test: 805 functions redirected; Save Game screen as before.
+- [ ] `gamelib/pc/nurain.c`: `NuRainProcess` (`0x564c50`, 2076 bytes; PS2
+      `gamelib/ps2/nurain.o`, so the PC file is its own port) and anything else in
+      `0x564c50`–`0x5654c0`. Then the one-function leftovers nearby: glutils'
+      `CreateAlphaBlendTexture` (`0x5658a0`, 144 bytes) and rnc's stub `0x56d6b0`.
 
 Notes for later units:
 
