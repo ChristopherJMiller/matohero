@@ -641,6 +641,14 @@ exact; `tools/permute.py` automates some of them.
   `criticalsections[id - 1]`). Candidate for an upstream reccmp improvement; meanwhile
   `tools/offsetmatch.py` proves these identical (same offset from the same global in
   both builds), and progress/hooks count them as effective.
+  - It also accepts offsets past a global's end. A loop end such as
+    `&tinfo[3000].d3dtexture` gets named after whatever global follows the table:
+    `BitCountTable[36]` in the original, `render_state+4` in ours.
+  - It also accepts a function's own jump and data tables at the same offset from
+    its start. reccmp numbers their `<OFFSETn>` labels differently once one other
+    address goes unnamed.
+  - It tries every 4-byte window that covers the changed bytes, since two addresses
+    can share their top byte.
 
 ## Open questions
 

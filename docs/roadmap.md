@@ -1042,10 +1042,12 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       with PS2 `nutex.c` names first (`NuTexCreateEx`, `NuTexSet`,
       `NuTexSetRenderTarget`, ...). Then `NuTexRead` (`0x54c2a0`, stubbed) after the
       object.
-- [ ] Tooling: teach `tools/offsetmatch.py` to accept references that hit the same
-      offset from the same base symbol but are named after different neighbours.
-      `tinfo`'s end shows as `BitCountTable[36]` in the original and `render_state+4`
-      in ours (`NuTexCreate`, `NuTexCreateFromDDS`). That would make them effective.
+- [x] Tooling: `tools/offsetmatch.py` now accepts offsets past a global's end and a
+      function's own jump/data tables. It also tries every 4-byte window around the
+      changed bytes.
+      - `NuTexCreate`, `NuTexCreateFromDDS` and `NuTexTypeFlag` are now effective
+        (16 → 19 functions; 39 effective in all) and hooked.
+      - Hook test: 584 functions redirected.
 
 Notes for later units:
 

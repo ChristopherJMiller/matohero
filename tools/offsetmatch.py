@@ -7,8 +7,9 @@ an array from 1 (`table[i - 1]`, compiled as `table - 4 + i * 4`) shows the raw 
 address against our `other_symbol[n]`, and an identical function scores 90-97%. This tool
 reads reccmp's JSON report (with diffs) and, for every function below 100%, checks each
 differing instruction pair: same length and opcode, differing only in one 4-byte field,
-whose two values sit at the same offset from the same annotated global (within 64 KB, or
-inside the global up to one past its end) in the two builds. Functions where every difference passes are written to
+whose two values sit at the same offset from the same annotated global (within 64 KB of
+its start or past its end, e.g. one past the last element plus a field offset), or from
+the function itself (jump and data tables), in the two builds. Functions where every difference passes are written to
 build/offset_identical.json; tools/progress.py counts them as effective and tools/hook.py
 hooks them.
 
@@ -75,15 +76,15 @@ def decode(image, va):
     return insn
 
 
-def field(a, b):
-    """The 4-byte field where two equal-length encodings differ: (offset, a_val, b_val)."""
+def fields(a, b):
+    """The 4-byte windows covering every byte where two equal-length encodings differ:
+    [(offset, a_val, b_val)]. When the values share their top bytes several windows fit;
+    the caller takes the first one that explains the difference."""
     diff = [i for i in range(len(a)) if a[i] != b[i]]
     if not diff or diff[-1] - diff[0] >= 4:
-        return None
-    for start in range(max(0, diff[-1] - 3), diff[0] + 1):
-        if start + 4 <= len(a):
-            return start, struct.unpack_from("<I", a, start)[0], struct.unpack_from("<I", b, start)[0]
-    return None
+        return []
+    return [(start, struct.unpack_from("<I", a, start)[0], struct.unpack_from("<I", b, start)[0])
+            for start in range(max(0, diff[-1] - 3), diff[0] + 1) if start + 4 <= len(a)]
 
 
 def text_field(otext, rtext):
@@ -117,7 +118,7 @@ def equivalent(v_orig, v_ours, gvars, ext):
     best = None
     for orig, recomp, name in gvars:
         d = v_ours - recomp
-        near = abs(d) < MAX_DELTA or 0 <= d <= ext[(orig, recomp)]
+        near = -MAX_DELTA < d <= ext[(orig, recomp)] + MAX_DELTA
         if near and v_orig - orig == d and (best is None or abs(d) < abs(best[0])):
             best = (d, name)
     return best
@@ -126,6 +127,7 @@ def equivalent(v_orig, v_ours, gvars, ext):
 def check(entry, orig_img, ours_img, gvars, ext):
     """None if not identical modulo offsets, else the list of explained differences."""
     explained = []
+    fo, fr = int(entry["address"], 16), int(entry.get("recomp", "0"), 16)
     for _, blocks in entry.get("diff", []):
         for block in blocks:
             if "both" in block:
@@ -137,19 +139,26 @@ def check(entry, orig_img, ours_img, gvars, ext):
                 oi, ri = decode(orig_img, int(oa, 16)), decode(ours_img, int(ra, 16))
                 if oi is None or ri is None or oi.mnemonic != ri.mnemonic or oi.size != ri.size:
                     return None
-                f = field(bytes(oi.bytes), bytes(ri.bytes))
-                if f is None:
+                cands = fields(bytes(oi.bytes), bytes(ri.bytes))
+                if not cands:
                     # Two fields differ (e.g. a store of `global + offset` to another
                     # global): reccmp has already named the other one, so its text differs
                     # only in the raw immediate.
                     f = text_field(otext, rtext)
-                if f is None:
+                    cands = [f] if f else []
+                why = None
+                for _, v_orig, v_ours in cands:
+                    if fr and v_orig - fo == v_ours - fr and 0 <= v_orig - fo < 0x10000:
+                        # The same place in the function itself: a jump or data table.
+                        why = f"function{v_orig - fo:+#x}"
+                        break
+                    hit = equivalent(v_orig, v_ours, gvars, ext)
+                    if hit is not None:
+                        why = f"{hit[1]}{hit[0]:+#x}"
+                        break
+                if why is None:
                     return None
-                _, v_orig, v_ours = f
-                hit = equivalent(v_orig, v_ours, gvars, ext)
-                if hit is None:
-                    return None
-                explained.append(f"{oa}: {hit[1]}{hit[0]:+#x}")
+                explained.append(f"{oa}: {why}")
     return explained or None
 
 
