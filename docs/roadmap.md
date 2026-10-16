@@ -1078,13 +1078,22 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       (`0x11c`) and the instance animation data (`0x4c`/`0x52`).
       - With `NuGScnLoadFix` hooked, the placeholder readers are bound to the exe's.
       - Hook test: 602 functions redirected.
-- [ ] `pc/nugscn.c` part 4: the readers still placeholders in `nugscn.c` (`// STUB:`).
-      `ReadTextureSet` (`0x548e30`, stack argument), `ReadObjSet` (`0x549090`, 1827
-      bytes; calls `0x548990` twice, likely `ReEvalLevelOfDetail`), `ReadVertexBuffers`
-      (`0x5497c0`, PC only, stack argument), `ReadTexAnimSet`/`2` (`0x54a230`/
-      `0x54a400`), `ReadAnimationLibrary` (`0x54a650`), `ReadPortalSet` (`0x54a7f0`),
-      `ReadSplineSet` (`0x54abc0`). Also `FixDisplayScene` (`0x549bd0`, global, stub
-      in `nu3d_stubs.c`) and its helper `0x549a20`. Smallest first.
+- [x] `pc/nugscn.c` part 4: four more readers. `ReadPortalSet` (`0x54a7f0`) exact (it
+      seeks past the portals as 24-byte records though a `NUPORTAL` is 0x20; kept);
+      `ReadAnimationLibrary` (`0x54a650`) an effective match (one store scheduled
+      later in the original), with a `FIXUP` macro for the file's self-relative
+      pointers. `ReadTexAnimSet`/`ReadTexAnimSet2` (`0x54a230`/`0x54a400`) at 86%:
+      the static loop counter `i` sits in `ecx` in the original, `esi` in ours, and
+      the two name fixups are scheduled apart (statement orders, `tex` forms and the
+      permuter didn't move it).
+      - New `nu3d/nutexanim.h` (`NUTEXANIM`), stubs `NuTexAnimProgFind`,
+        `NuTexAnimEnvCreate` and `NuTexAnimAddList`.
+      - Hook test: 604 functions redirected.
+- [ ] `pc/nugscn.c` part 5: the last placeholders. `ReadSplineSet` (`0x54abc0`, 461
+      bytes), `ReadVertexBuffers` (`0x5497c0`, PC only, stack argument),
+      `ReadTextureSet` (`0x548e30`, stack argument), `FixDisplayScene` (`0x549bd0`,
+      global, stub in `nu3d_stubs.c`) with its helper `0x549a20`, and `ReadObjSet`
+      (`0x549090`, 1827 bytes; calls `0x548990` twice, likely `ReEvalLevelOfDetail`).
 - [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
       called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.
 

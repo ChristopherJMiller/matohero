@@ -7,6 +7,7 @@
 #include "numtl.h"
 #include "nustring.h"
 #include "nutex.h"
+#include "nutexanim.h"
 
 #include <string.h>
 
@@ -29,7 +30,6 @@ void PCFrameUnlock(void);
 void d3dRelease(void **obj);
 
 /* Not decompiled yet. */
-void NuTexAnimRemoveList(struct nutexanim_s *nta);
 void NuGobjDestroy(NUGOBJ *gobj);
 
 // GLOBAL: BIONICLE 0x616c54
@@ -338,14 +338,94 @@ static void ReadInstanceSet(NUFILE fh) {
     }
 }
 
-// STUB: BIONICLE 0x54a230
+// FUNCTION: BIONICLE 0x54a230
 static void ReadTexAnimSet(NUFILE fh) {
-    NuFileReadInt(fh);
+    // GLOBAL: BIONICLE 0x348cac4
+    static int i;
+    short *base;
+    NUTEXANIM *tex;
+    VARIPTR buff_after;
+    unsigned int start;
+    NUTEXANIMPROG *prog;
+    int j;
+
+    if (already_got_texanimset == 0) {
+        already_got_texanimset = 1;
+        gscene->numtexanims = NuFileReadInt(fh);
+        NuFileReadInt(fh);
+        gscene->texanims = NuMemFileAddr(fh);
+        NuMemFileSeek(fh, gscene->numtexanims * sizeof(NUTEXANIM), 1);
+        NuFileReadInt(fh);
+        base = NuMemFileAddr(fh);
+        for (i = 0; i < gscene->numtexanims; i++) {
+            tex = &gscene->texanims[i];
+            tex->tids = base + (int)tex->tids;
+            tex->succ = NULL;
+            tex->prev = NULL;
+            for (j = 0; j < tex->numtids; j++) {
+                tex->tids[j] |= 0x8000;
+            }
+            tex->ntaname = gscene->nametable + (int)tex->ntaname;
+            tex->scriptname = gscene->nametable + (int)tex->scriptname;
+            tex->mtl = gscene->mtls[(int)tex->mtl];
+            tex->dynalloc = 0;
+            prog = NuTexAnimProgFind(tex->scriptname);
+            buff_after.intaddr = (buffer_freeptr->intaddr + 0xf) & ~0xf;
+            start = buff_after.intaddr;
+            tex->env = NuTexAnimEnvCreate(&buff_after, tex->mtl, tex->tids, prog);
+            NuGScnBufferAllocAligned(buff_after.intaddr - start, 0x10);
+        }
+        for (i = 0; i < gscene->numtexanims - 1; i++) {
+            gscene->texanims[i].succ = &gscene->texanims[i + 1];
+            gscene->texanims[i + 1].prev = &gscene->texanims[i];
+        }
+        NuTexAnimAddList(gscene->texanims);
+    }
 }
 
-// STUB: BIONICLE 0x54a400
+// FUNCTION: BIONICLE 0x54a400
 static void ReadTexAnimSet2(NUFILE fh) {
+    // GLOBAL: BIONICLE 0x348c990
+    static int i;
+    short *base;
+    NUTEXANIM *tex;
+    VARIPTR buff_after;
+    unsigned int start;
+    NUTEXANIMPROG *prog;
+    int j;
+
     NuFileReadInt(fh);
+    gscene->numtexanims = NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    gscene->texanims = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, gscene->numtexanims * sizeof(NUTEXANIM), 1);
+    NuFileReadInt(fh);
+    base = NuMemFileAddr(fh);
+    {
+        for (i = 0; i < gscene->numtexanims; i++) {
+            tex = &gscene->texanims[i];
+            tex->tids = base + (int)tex->tids;
+            tex->succ = NULL;
+            tex->prev = NULL;
+            for (j = 0; j < tex->numtids; j++) {
+                tex->tids[j] |= 0x8000;
+            }
+            tex->ntaname = gscene->nametable + (int)tex->ntaname;
+            tex->scriptname = gscene->nametable + (int)tex->scriptname;
+            tex->mtl = gscene->mtls[(int)tex->mtl];
+            tex->dynalloc = 0;
+            prog = NuTexAnimProgFind(tex->scriptname);
+            buff_after.intaddr = (buffer_freeptr->intaddr + 0xf) & ~0xf;
+            start = buff_after.intaddr;
+            tex->env = NuTexAnimEnvCreate(&buff_after, tex->mtl, tex->tids, prog);
+            NuGScnBufferAllocAligned(buff_after.intaddr - start, 0x10);
+        }
+        for (i = 0; i < gscene->numtexanims - 1; i++) {
+            gscene->texanims[i].succ = &gscene->texanims[i + 1];
+            gscene->texanims[i + 1].prev = &gscene->texanims[i];
+        }
+        NuTexAnimAddList(gscene->texanims);
+    }
 }
 
 // FUNCTION: BIONICLE 0x54a5c0
@@ -367,14 +447,89 @@ static void ReadAnimationLibraryANI3(NUFILE fh) {
     }
 }
 
-// STUB: BIONICLE 0x54a650
+/* The file stores pointers as offsets from where they are stored (0 for NULL). */
+#define FIXUP(p) ((p) != NULL ? (void *)((int)(p) + (int)&(p)) : NULL)
+
+// FUNCTION: BIONICLE 0x54a650
 static void ReadAnimationLibrary(NUFILE fh) {
+    int i;
+    int j;
+    int k;
+    int l;
+    NUANIMDATA ***animlib;
+    NUANIMDATA *animdata;
+    NUANIMDATACHUNK *chunk;
+    NUANIMCURVESET *curveset;
+    NUANIMCURVE *curve;
+
+    gscene->ninstanimdata = NuFileReadInt(fh);
     NuFileReadInt(fh);
+    animlib = &gscene->instanimdata;
+    *animlib = NuMemFileAddr(fh);
+    for (i = 0; i < gscene->ninstanimdata; i++) {
+        (*animlib)[i] = FIXUP((*animlib)[i]);
+        animdata = (*animlib)[i];
+        if (animdata != NULL) {
+            animdata->chunks = FIXUP(animdata->chunks);
+            for (j = 0; j < animdata->nchunks; j++) {
+                animdata->chunks[j] = FIXUP(animdata->chunks[j]);
+                chunk = animdata->chunks[j];
+                chunk->animcurvesets = FIXUP(chunk->animcurvesets);
+                for (k = 0; k < chunk->numnodes; k++) {
+                    chunk->animcurvesets[k] = FIXUP(chunk->animcurvesets[k]);
+                    curveset = chunk->animcurvesets[k];
+                    curveset->constants = FIXUP(curveset->constants);
+                    curveset->set = FIXUP(curveset->set);
+                    for (l = 0; l < curveset->ncurves; l++) {
+                        if (curveset->set[l] != NULL) {
+                            curveset->set[l] = FIXUP(curveset->set[l]);
+                            curve = curveset->set[l];
+                            curve->animkeys = FIXUP(curve->animkeys);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
-// STUB: BIONICLE 0x54a7f0
+// FUNCTION: BIONICLE 0x54a7f0
 static void ReadPortalSet(NUFILE fh) {
-    NuFileReadInt(fh);
+    int i;
+    NUPORTALINFO *p;
+    NUROOM *r;
+
+    p = &gscene->portalinfo;
+    gscene->visibility.portalsys = p;
+    p->version = NuFileReadInt(fh);
+    p->nportals = NuFileReadShort(fh);
+    p->nrooms = NuFileReadShort(fh);
+    p->ninstances = NuFileReadShort(fh);
+    p->nplanes = NuFileReadShort(fh);
+    p->npoints = NuFileReadShort(fh);
+    p->nportal_index = NuFileReadShort(fh);
+    p->max_depth = 0x100;
+    p->instances = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, p->ninstances * sizeof(short), 1);
+    p->planes = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, p->nplanes * sizeof(NUVEC4), 1);
+    p->portal_index = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, p->nportal_index * sizeof(short), 1);
+    p->points = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, p->npoints * sizeof(NUVEC), 1);
+    p->rooms = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, p->nrooms * sizeof(NUROOM), 1);
+    p->portals = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, p->nportals * sizeof(NUROOM), 1); /* sic: a NUPORTAL is 0x20 bytes */
+    for (i = 0; i < p->nportals; i++) {
+        p->portals[i].points = &p->points[(int)p->portals[i].points];
+    }
+    for (i = 0; i < p->nrooms; i++) {
+        r = &p->rooms[i];
+        r->instances = &p->instances[(int)r->instances];
+        r->plane_eqns = &p->planes[(int)r->plane_eqns];
+        r->portals = &p->portal_index[(int)r->portals];
+    }
 }
 
 /* The instances' bounds (inline on PS2; name ours). */
