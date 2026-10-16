@@ -437,6 +437,7 @@ exact; `tools/permute.py` automates some of them.
   buff->intaddr += sizeof(NUTEXANIMENV);`. The compiler still emits one load and one
   store. Its 1-bit `dynalloc` needed `if (buff != NULL) rv->dynalloc = 0; else
   rv->dynalloc = 1;` (`and`/`or` on two paths); `= buff == NULL` gives `sete`/`xor`.
+  `instNuCGutCamSysCreate` needed the same align-in-place-then-read form (78.7% → 100%).
 - **`xor edi, edi` before a call, then `mov eax, edi` on the failure return, is a
   result local set to NULL.** `NuTexAnimProgParseFile` matched as `rv = NULL; fp =
   NuFParOpen(fh); if (fp != NULL) { …; rv = p; } return rv;`. An early `return NULL`
@@ -454,6 +455,10 @@ exact; `tools/permute.py` automates some of them.
   `memset`'s `rep stosd`. That needed two global stores moved in front of the `memset`
   (`nulight_unknown_348dc68 = 0; nulight_nfree = 8;`), and `last` stored before `next`
   in the loop (30% → 100%).
+- **A guarded search loop with `i = 0` set first is a `do`/`while`.** `FindLocatorFn`
+  zeroes its index before testing `locatorfns != NULL && locatorfns[0].name != NULL`,
+  then loops with the name test at the bottom. A `for` over `locatorfns[i].name` tested
+  the first name twice.
 - **Pop the head through the global, not the local.** `NuTexAnimAddList` matched with
   `l = ntal_free; ntal_free = ntal_free->succ;` (the list head ends up in `ecx`);
   `ntal_free = l->succ` put it in `eax` (18% → 100%).

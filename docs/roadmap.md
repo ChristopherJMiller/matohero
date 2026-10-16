@@ -1291,9 +1291,18 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         `set_cutscenecammtx`, `CutSceneCameraCTRL`. New `gamelib_stubs.c` holds game
         code the file calls: `SlowButSafeDiv` (`0x4b44b0`).
       - Hook test: 668 functions redirected.
-- [ ] `gamelib/gcutscn.c` part 2: `0x55d9e0`–`0x55e4df` (`instNuGCutSceneCalculateCentre`,
-      the locator matrix functions `NuGCutLocatorCalcMtx(_3)`, `NuGCutLocatorIsVisble`,
-      and the unnamed ones between).
+- [x] `gamelib/gcutscn.c` part 2: the small functions in `0x55d9e0`–`0x55e4df`, all 7
+      exact. `NuGCutSetCutAudioStream` (`NuGCutAudioStream` at `0x617140`, initially -1),
+      the statics `instNuGCutSceneCalculateCentre` (instance in `eax`, matrix in `ebx`),
+      `instNuCGutCamSysCreate`, `instNuGCutCamSysStart` and `NuGCutLocatorSysFixPtrs`,
+      `FindLocatorFn` (`0x55e460`, static, name ours, over `locatorfns` at `0x34b6d6c`)
+      and `FindMtlInHGObj`. Camera and locator system types are added to `gcutscn.h`.
+      - Hook test: 675 functions redirected.
+- [ ] `gamelib/gcutscn.c` part 3: the rest of `0x55d9e0`–`0x55e4df`. `0x55d9e0` (596
+      bytes) and `0x55dc40` (376) copy the next streamed buffer's header and animation
+      pointers (rigid, character, locator and trigger systems; PS2 `copyAnims` is one of
+      them). Then `NuGCutLocatorCalcMtx_3` (250), `NuGCutLocatorCalcMtx` (489),
+      `0x55e2b0` (156, called by `NuGCutLocatorIsVisble`) and `NuGCutLocatorIsVisble`.
 - [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55e4e0`–`0x55f01f` (lookat
       and debris locators, `NuGCutRigidSysFixUp`), `0x55f020`–`0x5601b5` (rigid and
       character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then

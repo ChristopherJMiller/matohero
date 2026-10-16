@@ -5,9 +5,104 @@
  * locators played from a .cu2 file (layouts from the PS2 prototype; only the parts the
  * decompiled code uses are typed). */
 
+#include "nuanim.h"
 #include "nucamera.h"
+#include "nuhgobj.h"
+#include "numtl.h"
 #include "numath.h"
 #include "nutypes.h"
+
+typedef struct NUSTATEANIM_s {
+    int nchanges;
+    float *frames;
+    unsigned char *states;
+} NUSTATEANIM;
+
+typedef struct NUGCUTCAMTGT_s {
+    NUVEC *tgt;
+    float frame;
+    float nframes;
+    char camid;
+    char pad[3];
+} NUGCUTCAMTGT;
+
+typedef struct NUGCUTCAM_s {
+    NUMTX mtx;
+    unsigned char flags;
+    unsigned char id;
+    unsigned char anim_ix;
+    unsigned char CamAnimFlags;
+    unsigned char pad[12];
+} NUGCUTCAM;
+
+typedef struct instNUGCUTCAM_s {
+    unsigned char flags;
+    unsigned char tgt_ix;
+    char pad[2];
+} instNUGCUTCAM;
+
+typedef struct NUGCUTCAMSYS_s {
+    unsigned int ncutcams;
+    NUGCUTCAM *cutcams;
+    NUANIMDATA2 *camanim;
+    NUSTATEANIM *camchanges;
+    char initial_camid;
+    char remap_table[10];
+    unsigned char pad;
+    NUANIMDATA2 *camanim2;
+    NUSTATEANIM *camfocuschanges;
+    int Unused[2];
+} NUGCUTCAMSYS;
+
+typedef enum {
+    LOCATOR_NO_DIRECTION = 0,
+    LOCATOR_UP = 1,
+    LOCATOR_DOWN = 2,
+    LOCATOR_X = 3,
+    LOCATOR_NEGX = 4,
+    LOCATOR_Y = 5,
+    LOCATOR_NEGY = 6,
+    LOCATOR_Z = 7,
+    LOCATOR_NEGZ = 8
+} LOCATORDIRECTION;
+
+typedef struct NUGCUTLOCATOR_s {
+    NUMTX mtx;
+    NUVEC pivot;
+    float rate;
+    NUANIMDATA2 *anim;
+    LOCATORDIRECTION direction;
+    unsigned char flags;
+    unsigned char locator_type;
+    unsigned char joint_ix;
+    unsigned char CharID;
+    float param1;
+    float param2;
+} NUGCUTLOCATOR;
+
+typedef struct NUGCUTLOCATORTYPE_s {
+    char *name;
+    unsigned char flags;
+    unsigned short ix;
+    char pad;
+} NUGCUTLOCATORTYPE;
+
+typedef struct NUGCUTLOCATORSYS_s {
+    NUGCUTLOCATOR *locators;
+    NUGCUTLOCATORTYPE *locator_types;
+    unsigned char nlocators;
+    unsigned char ntypes;
+    char pad[2];
+} NUGCUTLOCATORSYS;
+
+/* A locator type's callbacks, looked up by name. */
+typedef struct NUGCUTLOCFNDATA_s {
+    char *name;
+    void (*initfn)();
+    void (*resetfn)();
+    void (*destroyfn)();
+    void (*updatefn)();
+} NUGCUTLOCFNDATA;
 
 typedef struct NUGCUTBBOX_s {
     NUVEC min;
@@ -19,10 +114,10 @@ typedef struct NUGCUTSCENE_s {
     int address_offset;
     float nframes;
     char *name_table;
-    struct NUGCUTCAMSYS_s *cameras;
+    NUGCUTCAMSYS *cameras;
     struct NUGCUTRIGIDSYS_s *rigids;
     struct NUGCUTCHARSYS_s *chars;
-    struct NUGCUTLOCATORSYS_s *locators;
+    NUGCUTLOCATORSYS *locators;
     NUGCUTBBOX *bbox;
     struct NUGCUTTRIGGERSYS_s *triggersys;
     int anim_address_offset;
@@ -51,8 +146,8 @@ typedef struct NUGCUTSCENE_s {
 } NUGCUTSCENE;
 
 typedef struct instNUGCUTCAMSYS_s {
-    struct NUGCUTCAMTGT_s *tgts;
-    struct instNUGCUTCAM_s *icutcams;
+    NUGCUTCAMTGT *tgts;
+    instNUGCUTCAM *icutcams;
     unsigned char next_switch;
     char current_camera;
     unsigned char next_tgt_ix;
@@ -138,6 +233,7 @@ typedef struct instNUGCUTSCENE_s {
 } instNUGCUTSCENE;
 
 extern char set_cutscenecammtx;
+extern NUGCUTLOCFNDATA *locatorfns;
 extern char CutSceneCameraCTRL;
 
 void NuGCutSceneSysPostBackgroundLoad(void);
@@ -150,6 +246,8 @@ void instNuGCutSceneEndButNotSystems(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneEnable(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneDisable(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneWaitAtEnd(instNUGCUTSCENE *icutscene, int wait);
+void NuGCutSetCutAudioStream(int stream);
+int FindMtlInHGObj(NUHGOBJ *hgobj, int MtlId);
 
 /* Game code, not decompiled yet (gamelib_stubs.c). */
 float SlowButSafeDiv(float Numerator, float Denominator);
