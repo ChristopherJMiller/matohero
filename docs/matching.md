@@ -597,6 +597,23 @@ exact; `tools/permute.py` automates some of them.
 
 ## Open questions
 
+- **When does MSVC align the frame to 8 without a `double`?**
+  - `NuAnimBuffEvaluate_3` opens with `push ebp; mov ebp, esp; and esp, -8; sub esp,
+    0x45c`. It has no 8-byte local, and its slots are all accounted for. Ours, same
+    size, isn't aligned (32%).
+  - Minimal tests (`tools/msvctest.py`) align with a 1 KB local array cleared by
+    `memset`, plus a local vector filled from memory with an `fchs`/`fstp` component.
+    The same with constant stores doesn't align. A `double` local, a struct with a
+    `double` union, or memset of it alone don't either; plus a constant float store,
+    they do.
+  - The heuristic isn't pinned down, and none of the vector-copy spellings we tried
+    in the function triggered it.
+- **A second user of the header-static `NuMtxCopy` breaks reccmp.** The `0x414140`
+  marker sits in `numtx.h`. When two objects call it, reccmp sees two copies ("Debug
+  data out of sync", `NuMtxCopy(2)`), and `NuCameraSetEx`'s call stopped matching.
+  It needs a tooling fix (e.g. one out-of-line definition for the build) before more
+  callers use it.
+
 - **`ANI_Ani3ExtractAllNodeCurves` (61%): `AHdr` and `CurveScalesMins` swap registers.**
   - Control flow and every expression match. The original keeps `CurveScalesMins` in
     `ebx` throughout and `AHdr` in `edi`, reloaded after the type-6 decoder. It puts

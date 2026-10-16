@@ -1,7 +1,10 @@
 #include "nuanimbuffer.h"
 
 #include "numtx.h"
+#include "nuvec.h"
 #include "nuvu0.h"
+
+#include <string.h>
 
 /* The animation buffer: joint channels evaluated from 'ANI3' data, plus procedural
  * offsets (PS2: nu3d/Nuanimbuffer.c), in PC order. */
@@ -214,4 +217,142 @@ void NuAnimCurve2SetApplyToMatrix_3(ANI3_ANIMHEADER *animdata, int NodeNum, floa
     Mat->_21 = -Mat->_21;
     Mat->_23 = -Mat->_23;
     Mat->_32 = -Mat->_32;
+}
+
+/* Builds each joint's world matrix from the buffer's channels (curve set flags: 1
+ * rotate, 0x20 the joint's orientation, 8 scale, 0x10 undo the parent's scale, 2
+ * translate, 0x40 root scale 1), mirrored in z and multiplied by its parent's. The
+ * root callback sees the root's matrix and translation; joints given data through
+ * NuAnimBuffEvaluateCallback get the evaluate callback. Joints beyond the animation's
+ * nodes get identity. The callbacks are one-shot. */
+// FUNCTION: BIONICLE 0x553070
+void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_array, ANI3_ANIMHEADER *animdata, ANI3_ANIMHEADER *animdata2, nuhgobjevalanimblendrootfn *rootfn, NUVEC *loc_off, void *rootdata) {
+    NUMTX *WT;
+    int i;
+    NUJOINT *ajoint;
+    NUVEC *scale;
+    NUVEC trans1;
+    NUVEC *parentscale;
+    // GLOBAL: BIONICLE 0x3491090
+    static NUVEC scale_array[256];
+    NUJOINTDATA *jointdata;
+    char curvesetflags;
+    unsigned char *pCurveSetFlags;
+    NUANIMBUFF *anim_buff;
+    NUVEC t;
+    NUVEC r;
+    NUANGVEC rf;
+    int NumJoints;
+    int Parent;
+    void *cb_data_array[256];
+    int cindex;
+    NUVEC inv_scale;
+
+    anim_buff = anim_buff2 != NULL ? anim_buff2 : globalbuffer;
+    if (AnimBuffEvalData != NULL && AnimBuffEvalJoint != NULL) {
+        memset(cb_data_array, 0, hgobj->num_joints * sizeof(void *));
+        for (i = 0; AnimBuffEvalData[i] != NULL; i++) {
+            cindex = AnimBuffEvalJoint[i];
+            if (cindex >= 0 && cindex < hgobj->num_joint_ixs) {
+                cindex = hgobj->joint_ixs[cindex];
+                if (cindex != 0xff) {
+                    cb_data_array[cindex] = AnimBuffEvalData[i];
+                }
+            }
+        }
+    }
+    WT = mtx_array;
+    scale_array[255].x = scale_array[255].y = scale_array[255].z = 1.0f;
+    jointdata = hgobj->joints;
+    NumJoints = hgobj->num_joints;
+    ajoint = anim_buff->joints;
+    if (animdata->NumNodes < NumJoints) {
+        NumJoints = animdata->NumNodes;
+    }
+    pCurveSetFlags = (unsigned char *)anim_buff->CurveSetFlags;
+    trans1.x = trans1.y = trans1.z = 0.0f;
+    for (i = 0; i < NumJoints; i++, jointdata++, ajoint++, WT++) {
+        Parent = jointdata->parent_ix;
+        curvesetflags = *pCurveSetFlags++;
+        if (curvesetflags & 1) {
+            r.x = ajoint->r.x;
+            r.y = ajoint->r.y;
+            r.z = ajoint->r.z;
+            rf.x = r.x * 10430.378f;
+            rf.y = r.y * 10430.378f;
+            rf.z = r.z * 10430.378f;
+            NuMtxSetRotateXYZVU0(WT, &rf);
+            if (curvesetflags & 0x20) {
+                NuMtxMulRVU0(WT, WT, &jointdata->orient);
+            }
+        } else if (curvesetflags & 0x20) {
+            /* The original calls the header-static NuMtxCopy (0x414140); a second
+             * copy here breaks reccmp's mapping of it, see docs/matching.md. */
+            *WT = jointdata->orient;
+        } else {
+            *WT = numtx_identity;
+        }
+        scale = &scale_array[i];
+        if (curvesetflags & 8) {
+            *scale = ajoint->s;
+            NuMtxPreScaleVU0(WT, scale);
+            parentscale = &scale_array[Parent];
+            scale->x *= parentscale->x;
+            scale->y *= parentscale->y;
+            scale->z *= parentscale->z;
+        } else {
+            *scale = scale_array[hgobj->joints[i].parent_ix];
+        }
+        if (curvesetflags & 0x10) {
+            parentscale = &scale_array[Parent];
+            if (parentscale->x == 0.0f || parentscale->y == 0.0f || parentscale->z == 0.0f) {
+                inv_scale.x = inv_scale.y = inv_scale.z = 0.0f;
+                scale->x = scale->y = scale->z = 0.0f;
+            } else {
+                inv_scale.x = 1.0f / parentscale->x;
+                inv_scale.y = 1.0f / parentscale->y;
+                inv_scale.z = 1.0f / parentscale->z;
+                scale->x *= inv_scale.x;
+                scale->y *= inv_scale.y;
+                scale->z *= inv_scale.z;
+            }
+            NuMtxScaleVU0(WT, &inv_scale);
+        }
+        if (curvesetflags & 2) {
+            t.x = ajoint->t.x;
+            t.y = ajoint->t.y;
+            t.z = ajoint->t.z;
+            trans1.x = t.x;
+            trans1.y = t.y;
+            trans1.z = -t.z;
+            NuMtxTranslate(WT, &t);
+        }
+        WT->_02 = -WT->_02;
+        WT->_12 = -WT->_12;
+        WT->_20 = -WT->_20;
+        WT->_21 = -WT->_21;
+        WT->_23 = -WT->_23;
+        WT->_32 = -WT->_32;
+        if (rootfn != NULL) {
+            rootfn(WT, rootdata, &trans1, &trans1, loc_off, 0);
+            rootfn = NULL;
+        }
+        if (Parent == 0xff) {
+            if (curvesetflags & 0x40) {
+                scale->x = scale->y = scale->z = 1.0f;
+            }
+        } else {
+            NuMtxMulVU0(WT, WT, &mtx_array[Parent]);
+        }
+        if (AnimBuffEvalCB != NULL && cb_data_array[i] != NULL) {
+            AnimBuffEvalCB(WT, cb_data_array[i]);
+        }
+    }
+    for (; i < hgobj->num_joints; i++, WT++) {
+        *WT = numtx_identity;
+    }
+    AnimBuffEvalCB = NULL;
+    AnimBuffEvalData = NULL;
+    AnimBuffEvalJoint = NULL;
+
 }

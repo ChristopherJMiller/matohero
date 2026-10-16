@@ -984,10 +984,25 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - New headers: `nuanimbuffer.h` (`NUANIMBUFF`, `NUJOINT`) and `nuhgobj.h`
         (`NUHGOBJ`, PS2 layout; undecompiled pointer types are `void *`). The two
         players are stubbed in `nu3d_stubs.c`.
-- [ ] `nuanimbuffer.c` part 2: `0x552a10` (1234 bytes, 14 arguments) and `0x553070`
-      (1448 bytes, 8 callees).
-      - Candidates by PS2 name: `NuAnimBuffEvaluate`/`_3`/`X_3`/`TransLoc_3` and
-        `NuHGobjEvalAnim2Root_buff`. Check them against the PS2 by callees.
+- [x] `nuanimbuffer.c` part 2: `NuAnimBuffEvaluate_3` (`0x553070`, 1448 bytes) at 32%.
+      - It builds each joint's world matrix from the buffer, calls the root callback
+        and the per-joint evaluate callback, and fills the joints beyond the
+        animation with identity.
+      - The function static `scale_array` is at `0x3491090`.
+      - The original has an 8-aligned frame (`push ebp; mov ebp, esp; and esp, -8`)
+        that ours doesn't get, so every stack offset differs (`docs/matching.md` open
+        questions).
+      - It calls `NuMtxCopy` (`0x414140`). We use a struct copy instead, because a
+        second user of that header static broke reccmp's mapping of
+        `NuCameraSetEx`'s call.
+- [ ] `nuanimbuffer.c` part 3: `NuAnimBuffEvaluateX_3` (`0x552a10`, 1234 bytes, 14
+      arguments). It has no aligned frame. It's similar to `Evaluate_3` and comes after
+      that function's frame question.
+- [ ] `pc/nutex.c` part 1: the small functions at the end of the PC texture object.
+      - `0x54b9b0–0x54bf10`, about 16 functions of 14–228 bytes. `0x54b9c0`,
+        `0x54bad0`, `0x54baf0` and `0x54bb10` are stubbed.
+      - Pair them with PS2 `nu3d/ps2/nutex.c` by size and callers first. Check whether
+        any need Direct3D headers ("Needs from Chris").
 
 Notes for later units:
 
