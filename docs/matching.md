@@ -5,6 +5,13 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **`x = a * b / c` can come out as `a / c * b`.**
+  - In `ANI_Ani3ExtractAllNodeCurves`, `b` is `(float)(NumFrames - 1)`, converted once
+    and kept in memory for a later compare. With `a * b / c`, MSVC divided first
+    (`fdivrp`, then `fmul [b]`).
+  - The original multiplies first. Two statements (`x = a * b; x /= c;`) give that
+    order.
+
 - **`return expr;` vs `val = expr; return val;` shows at the end.** With x87 leftovers
   under the result, the direct return compiles to `fstp st(1)`; going through a local
   gives `fxch st(1); fstp st(0)`. `NuAnimCurveCalcVal2` needed the direct return, and
@@ -577,6 +584,20 @@ exact; `tools/permute.py` automates some of them.
   both builds), and progress/hooks count them as effective.
 
 ## Open questions
+
+- **`ANI_Ani3ExtractAllNodeCurves` (61%): `AHdr` and `CurveScalesMins` swap registers.**
+  - Control flow and every expression match. The original keeps `CurveScalesMins` in
+    `ebx` throughout and `AHdr` in `edi`, reloaded after the type-6 decoder. It puts
+    `CurveFlags` in the dead `Frame` parameter slot and counts the node-skip loop down
+    in `NodeNum`'s slot.
+  - Ours swaps the two registers and spills `CurveScalesMins` instead.
+  - No change from:
+    - 400 permuter variants (+2%) or declaration order;
+    - single-expression and helper-variable forms of the type-6 decoder (the original
+      reads the key word once and converts `IValue0` before the blend);
+    - statement order in the setup block.
+  - The PS2 local list shows inlined helpers with their own `Keys`/`V`/`IBlend`
+    locals. Writing them as `static __inline` functions is untried.
 
 - **Popping arguments after storing a float result.** `NuAnimCurve2SetApplyToMatrix`
   (95.8%) calls `NuAnimCurve2CalcValEx(&set[i], atime, curveflags[i])` as

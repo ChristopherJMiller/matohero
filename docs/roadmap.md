@@ -957,11 +957,19 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - The ANI3 types (`ANI3_ANIMHEADER`, `ANI3_SCALEMIN`) are in `nuanimv3.h`.
       - `nuanimv3.o` on the PC runs `0x551480–0x5526f5`. `Nuanimbuffer.o` starts at
         `0x552700`.
-- [ ] `nuanimv3.c` part 2: `ANI_Ani3ExtractAllNodeCurves` (`0x5516d0`, 984 bytes; calls
-      `CalcValue1648`) and the two players at `0x551ab0` (1732) and `0x552180` (1238).
-      - The players are `ANI_SimpleAni3PlayerV4Joint` and the blended variant, by PS2
-        order. `Nuanimbuffer`'s `0x552940` calls them with (data, frame - 1, buffer,
-        count, first).
+- [x] `nuanimv3.c` part 2: `ANI_Ani3ExtractAllNodeCurves` (`0x5516d0`, 984 bytes) at 61%.
+      - It clamps and maps the frame and skips earlier nodes' keys. Then it decodes
+        each curve: type 6 is an 8-bit value with 6-bit blends, 7 goes through
+        `CalcValue1648`, 8 indexes the short array, and 16 and up are constants.
+      - New globals: `ForcePlayEndFrame` (`0x348f888`) and `KeyStructSizes`
+        (`0x5e02cc`).
+      - Everything but register allocation matches (`docs/matching.md` open
+        questions). The `static __inline` helper idea is untried.
+- [ ] `nuanimv3.c` part 3: the two players at `0x551ab0` (1732 bytes) and `0x552180`
+      (1238).
+      - By PS2 order they are `ANI_SimpleAni3PlayerV4Joint` and the blended variant.
+      - `Nuanimbuffer`'s `0x552940` calls them with (data, frame - 1, buffer, count,
+        first).
 - [ ] `nuanimbuffer.c` (new file; PS2 `nu3d/Nuanimbuffer.c`, `0x552700–0x553070`).
       - Functions: `NuAnimBuffProceduralAnimation` (`0x552700`), `findrange`
         (`0x5528f0`), `0x552940`, a 3-global setter (`0x5529f0`), `0x552a10` (1234),
