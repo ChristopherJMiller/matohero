@@ -5,7 +5,46 @@
 #include "numath.h"
 #include "nurndr.h"
 
-typedef struct nujointdata_s NUJOINTDATA;
+/* A joint of a hierarchical object (PS2 layout). Flag 8: has a locator offset. */
+typedef struct nujointdata_s {
+    NUMTX orient;
+    NUVEC locator_offset;
+    char *name;
+    unsigned char parent_ix;
+    char flags;
+    char pad[14];
+} NUJOINTDATA;
+
+/* Procedural offsets added to a joint's animation, with rotation limits. */
+struct nujointanim_s {
+    float rx;
+    float ry;
+    float rz;
+    float tx;
+    float ty;
+    float tz;
+    float sx;
+    float sy;
+    float sz;
+    short max_rx;
+    short max_ry;
+    short max_rz;
+    short min_rx;
+    short min_ry;
+    short min_rz;
+    unsigned char joint_id;
+    unsigned char flags;
+    unsigned char pad[2];
+};
+
+enum {
+    NUJOINTANIM_ROTATE = 1,
+    NUJOINTANIM_TRANSLATE = 2,
+    NUJOINTANIM_SCALE = 4,
+    NUJOINTANIM_APPLY_X_ROTATE_LIMITS = 8,
+    NUJOINTANIM_APPLY_Y_ROTATE_LIMITS = 16,
+    NUJOINTANIM_APPLY_Z_ROTATE_LIMITS = 32
+};
 
 typedef enum NUANIMKEYTYPES_e {
     NUANIMKEYTYPE_NONE = 0,

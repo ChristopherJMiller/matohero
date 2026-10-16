@@ -278,6 +278,20 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **`?:` vs `if`/`else` when storing a float through a pointer.**
+  - `if (c) p->x = a; else p->x = f();` stores in each branch, the constant with
+    integer moves.
+  - `p->x = c ? a : f();` leaves either value on the x87 stack and stores it once
+    after the join (`fld [a]; jmp` / `call` → `fstp [p->x]`).
+  - In `NuAnimCurve2SetApplyToJointTransLoc` the scale curves use `?:` but the
+    rotation and translation locals use `if`/`else`. Getting the scale part right
+    also fixed the whole function's register allocation (72% → 99%).
+- **A block-scoped struct local can share stack with spilled locals.** Declaring
+  `NUVEC inv_scale` inside its `if` block let MSVC put it over `r`'s spill slots. The
+  frame went from 0x3c to the original's 0x30.
+  - The PS2 local list hints at this: `inv_scale` comes after the locals of inlined
+    helpers, so it was declared in an inner block.
+
 - **Keep stubs in `*_stubs.c`, not in the file they belong to.** A trivial body is
   visible to the same file's callers even without inlining. With an empty
   `NuAnimCurve2SetApplyToJointTransLoc` in `nuanim.c` its wrapper dropped the call
@@ -561,6 +575,10 @@ exact; `tools/permute.py` automates some of them.
   - No difference from casts, an enum comparison, a block-local `E k = f[i]`, an
     unprototyped callee, `?:`, the `if` order, or an `__inline` wrapper (which joins
     both paths on the x87 stack instead).
+  - Marking `NuAnimCurve2CalcValEx` `__inline` changed nothing either.
+  - `NuAnimCurve2SetApplyToJointTransLoc` shows the same at four of its nine call
+    sites. The sites that match are the ones where our build also reloads a register
+    between the call and the store (`call; mov esi, [..]; fstp; add`).
 
 - **Mask before shift.** `NuMtlRenderSorted` (95.5%) passes context bit 2 as `xor eax, eax;
   mov al, [ctx]; and eax, edi; shr eax, 2`, with the 4 in `edi` that it also compares

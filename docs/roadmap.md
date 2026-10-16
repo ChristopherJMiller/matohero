@@ -937,14 +937,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `NuAnimCurve2SetApplyToMatrix` (`0x548010`) is at 95.8%: our build pops the
         arguments before storing the result (`docs/matching.md` open questions).
       - Hook test: 554 functions redirected.
-- [ ] `nuanim.c` part 3: `NuAnimCurve2SetApplyToJointTransLoc` (`0x547840`, 1430 bytes,
-      stubbed in `nu3d_stubs.c`).
-      - 11 parameters; PS2 locals include `procanim_flags`, `inv_scale` and a locator
-        offset.
-      - Needs `NUJOINTDATA` and `NUJOINTANIM` (PS2 types).
-      - After it, `nuanim.o` is done. The PS2 functions not in the PC object
-        (`NuAnimDataRead`/`Write`, blend-to-joint, ...) were dropped by the PC linker or
-        never built.
+- [x] `nuanim.c` part 3: `NuAnimCurve2SetApplyToJointTransLoc` (`0x547840`, 1430
+      bytes, was stubbed) at 99.1%.
+      - Rotation with the procedural offset's limits, the joint orientation, scale,
+        inverse parent scale, translation and the locator offset.
+      - `NUJOINTDATA` and `NUJOINTANIM` (PS2 layouts) are in `nuanim.h`.
+      - Two source-shape fixes (`docs/matching.md`):
+        - a block-scoped `inv_scale` gave the original's 0x30 frame (64% → 72%);
+        - `?:` for the scale curves fixed their stores and the register allocation of
+          the whole function (99%).
+      - The rest is the "pop before store" open question at four call sites.
+      - That finishes the `nuanim.o` functions the PC keeps: 14 exact and 2 at 95–99%.
+- [ ] `nuanimv3.c` part 1 (new file; PS2 `nu3d/nuanimv3.c`, the 'ANI3' animation player).
+      - Paired: `NuAnimEndFrameOld` (`0x5514a0`), `CalcValue1648` (`0x5514d0`) and
+        `ANI_Ani3ExtractAllNodeCurves` (`0x5516d0`).
+      - The gap `0x551ab0–0x552ef0` (9 functions) holds the rest of `nuanimv3.o`
+        (`ANI_FixUpAddrs` is `0x552660`, stubbed) and the start of `Nuanimbuffer.o`
+        (`NuAnimBuffInit` is `0x552ef0`, stubbed).
+      - Check `0x551290`–`0x551480` (after `nurndrq`) too.
 
 Notes for later units:
 
