@@ -40,7 +40,7 @@ void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex);
 /* Not decompiled yet. */
 void NuGobjDestroy(NUGOBJ *gobj);
 int NuRndrShadowsEnabled(void);
-void NuGScnShadowReceivers(NUGSCN *scn);
+int NuRndrGetShadowCamera(int index, NUCAMERA *camera);
 extern unsigned char nurndr_unknown_3513d58;
 extern int nurndr_unknown_3513d5c;
 extern int nurndr_unknown_3513d60;
@@ -105,6 +105,65 @@ static int already_got_texanimset;
 
 /* The file stores pointers as offsets from where they are stored (0 for NULL). */
 #define FIXUP(p) ((p) != NULL ? (void *)((int)(p) + (int)&(p)) : NULL)
+
+/* Whether a gobj at wm is in the current camera's view; a gobj with a lower level of
+ * detail that isn't one itself is tested at its origin offset (name ours). */
+// FUNCTION: BIONICLE 0x548350
+int GScnGobjInView(NUGOBJ *gobj, NUMTX *wm, int unused) {
+    NUMTX m;
+    NUMTX mtx;
+    int outcode;
+
+    if (gobj->next_gobj != NULL && (gobj->flags & 2) == 0) {
+        NuMtxSetIdentity(&m);
+        m._30 = gobj->exdata.origin.x;
+        m._31 = gobj->exdata.origin.y;
+        m._32 = gobj->exdata.origin.z;
+        NuMtxMul(&mtx, &m, wm);
+        outcode = NuCameraClipTestExtents(&gobj->min, &gobj->max, &mtx, 0.0f, 0);
+    } else {
+        outcode = NuCameraClipTestExtents(&gobj->min, &gobj->max, wm, 0.0f, 0);
+    }
+    if (outcode > 1) {
+        outcode = 1;
+    }
+    return outcode;
+}
+
+/* Flags the visible instances that the shadow light's camera sees as receiving shadows
+ * (name ours). */
+// FUNCTION: BIONICLE 0x5483f0
+void NuGScnShadowReceivers(NUGSCN *scn) {
+    NUMTX windmtx;
+    NUCAMERA scam;
+    NUCAMERA cam;
+    NUINSTANCE *i;
+    int cnt;
+
+    cam = *NuCameraGetCam();
+    if (NuRndrGetShadowCamera(0, &scam) == -1) {
+        return;
+    }
+    NuCameraSet(&scam);
+    cnt = scn->numinstance;
+    i = scn->instances + cnt;
+    for (; cnt != 0; cnt--) {
+        i--;
+        if (i->flags.visible & (i->flags.visitest || i->flags.novisitest)) {
+            if (i->anim != NULL) {
+                i->flags.receives_shadows = GScnGobjInView(scn->gobjs[i->objid], &i->anim->mtx, 0);
+            } else if ((float)i->windscale == 0.0f) {
+                i->flags.receives_shadows = GScnGobjInView(scn->gobjs[i->objid], &i->mtx, 0);
+            } else {
+                WindShear(&windmtx, &i->mtx, i->windscale, i->windspeed);
+                i->flags.receives_shadows = GScnGobjInView(scn->gobjs[i->objid], &windmtx, 0);
+            }
+        } else {
+            i->flags.receives_shadows = 0;
+        }
+    }
+    NuCameraSet(&cam);
+}
 
 /* The PC never draws the cross-fade, so this only steps the gobj counter on. */
 // FUNCTION: BIONICLE 0x548520

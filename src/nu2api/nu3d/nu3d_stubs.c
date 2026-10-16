@@ -198,9 +198,10 @@ void NuRndrStencilShadows(void) {
 void NuRndrFlushPrims(void) {
 }
 
-/* pc/nugscn.c: marks which instances receive shadows (name ours). */
-// STUB: BIONICLE 0x5483f0
-void NuGScnShadowReceivers(NUGSCN *scn) {
+/* The camera of a shadow-casting light, or -1 if there isn't one (name ours). */
+// STUB: BIONICLE 0x558240
+int NuRndrGetShadowCamera(int index, NUCAMERA *camera) {
+    return -1;
 }
 
 /* Whether stencil shadows are on: a check of PC device and option flags (name ours). */

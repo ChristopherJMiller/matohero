@@ -1163,8 +1163,15 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - New stub `NuRndrShadowsEnabled` (`0x558140`), nurndr globals at `0x3513d58`,
         `0x3513d5c`, `0x3513d60`.
       - Hook test: 610 functions redirected.
-- [ ] `pc/nugscn.c` start: `NuGScnShadowReceivers` (`0x5483f0`, stub) and `0x548350`
-      (it calls), the scene file's first functions.
+- [x] `pc/nugscn.c` start (the file begins at `0x548350`, right after nuanim's
+      `NuAnimData2LoadBuff`): `GScnGobjInView` (`0x548350`, name ours: the camera clip
+      test of a gobj, at its origin offset if it has lower levels of detail) and
+      `NuGScnShadowReceivers` (`0x5483f0`: sets `receives_shadows` on the visible
+      instances the shadow light's camera sees), both exact on the first try.
+      - New stub `NuRndrGetShadowCamera` (`0x558240`).
+      - Hook test: 612 functions redirected.
+- [ ] `NuGScnUpdate` (`0x5485a0`, 562 bytes): the last function of `pc/nugscn.c`
+      without a marker.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
