@@ -43,6 +43,15 @@ NUCUTSCENECHARACTERRELEASE *NuCutSceneCharacterRelease;
 // GLOBAL: BIONICLE 0x34b6d40
 NUCUTSCENECHARACTEREVAL *NuCutSceneCharacterEval;
 
+// GLOBAL: BIONICLE 0x34b6d44
+NUCUTSCENEFINDCHARACTERS *NuCutSceneFindCharacters;
+
+// GLOBAL: BIONICLE 0x34b6d48
+NUCUTSCENEDESTROYCHARACTERS *NuCutSceneDestroyCharacters;
+
+// GLOBAL: BIONICLE 0x34b6d4c
+NUCUTSCENERESETCHARACTERS *NuCutSceneResetCharactersFn;
+
 // GLOBAL: BIONICLE 0x34b6d50
 NUCUTSCENECHARACTERCREATEDATA *NuCutSceneCharacterCreateData;
 
@@ -51,6 +60,9 @@ NUCUTSCENECHARACTERDESTROYDATA *NuCutSceneCharacterDestroyData;
 
 // GLOBAL: BIONICLE 0x34b6d60
 NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
+
+// GLOBAL: BIONICLE 0x34b6d64
+NUCUTSCENESFXUPDATE *NuCutSceneSFXUpdate;
 
 // GLOBAL: BIONICLE 0x34b6d6c
 NUGCUTLOCFNDATA *locatorfns;
@@ -1367,6 +1379,148 @@ static void instNuGCutCharSysStop(instNUGCUTSCENE *icutscene) {
     }
 }
 
+/* The game's callbacks (set once at startup). */
+// FUNCTION: BIONICLE 0x55fec0
+void NuSetCutSceneCharacterRenderFn(NUCUTSCENECHARACTERRENDER *fn) {
+    NuCutSceneCharacterRender = fn;
+}
+
+// FUNCTION: BIONICLE 0x55fed0
+void NuSetCutSceneCharacterEvalFn(NUCUTSCENECHARACTEREVAL *fn) {
+    NuCutSceneCharacterEval = fn;
+}
+
+// FUNCTION: BIONICLE 0x55fee0
+void NuSetCutSceneFindCharactersFn(NUCUTSCENEFINDCHARACTERS *fn) {
+    NuCutSceneFindCharacters = fn;
+}
+
+// FUNCTION: BIONICLE 0x55fef0
+void NuSetCutSceneResetCharactersFn(NUCUTSCENERESETCHARACTERS *fn) {
+    NuCutSceneResetCharactersFn = fn;
+}
+
+// FUNCTION: BIONICLE 0x55ff00
+void NuSetCutSceneCharacterCreateDataFn(NUCUTSCENECHARACTERCREATEDATA *fn) {
+    NuCutSceneCharacterCreateData = fn;
+}
+
+// FUNCTION: BIONICLE 0x55ff10
+void NuSetCutSceneSFXFixUpFn(NUCUTSCENESFXFIXUP *fn) {
+    NuCutSceneSFXFixUp = fn;
+}
+
+// FUNCTION: BIONICLE 0x55ff20
+void NuSetCutSceneSFXUpdateFn(NUCUTSCENESFXUPDATE *fn) {
+    NuCutSceneSFXUpdate = fn;
+}
+
+/* Finds each cutscene trigger in the scene's trigger system by name (ix -1 if missing). */
+// FUNCTION: BIONICLE 0x55ff30
+static void NuGCutTriggerSysFixUp(NUGCUTSCENE *cutscene, NUTRIGGERSYS *triggersys) {
+    int i;
+    int j;
+    NUGCUTTRIGGERSYS *cuttriggersys;
+    NUGCUTTRIGGER *cuttrigger;
+
+    cuttriggersys = cutscene->triggersys;
+    for (i = 0; i < cuttriggersys->ntriggers; i++) {
+        cuttrigger = &cuttriggersys->triggers[i];
+        for (j = 0; j < triggersys->ntriggers; j++) {
+            cuttrigger->ix = -1;
+            if (NuStrICmp(cuttrigger->triggername, triggersys->triggers[j].triggername) == 0) {
+                cuttrigger->ix = j;
+                break;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x55ffd0
+static instNUGCUTTRIGGERSYS *instNuCGutTriggerSysCreate(NUGCUTSCENE *cutscene, struct instNUTRIGGERSYS_s *itriggersys, VARIPTR *buff) {
+    int ncuttrigs;
+    instNUGCUTTRIGGERSYS *icuttriggersys;
+
+    ncuttrigs = cutscene->triggersys->ntriggers;
+    buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+    icuttriggersys = (instNUGCUTTRIGGERSYS *)buff->intaddr;
+    buff->intaddr += sizeof(instNUGCUTTRIGGERSYS);
+    memset(icuttriggersys, 0, sizeof(instNUGCUTTRIGGERSYS));
+    icuttriggersys->itriggersys = itriggersys;
+    icuttriggersys->itriggers = buff->voidptr;
+    buff->intaddr += ncuttrigs * sizeof(instNUGCUTTRIGGER);
+    memset(icuttriggersys->itriggers, 0, ncuttrigs * sizeof(instNUGCUTTRIGGER));
+    return icuttriggersys;
+}
+
+/* Moves *lastix to frame, forwards or backwards, and sets *newstate to the state there.
+ * Returns whether the state changed. */
+// FUNCTION: BIONICLE 0x560020
+static int StateAnimEvaluate(NUSTATEANIM *stateanim, unsigned char *lastix, unsigned char *newstate, float frame) {
+    int statechanged;
+
+    statechanged = 0;
+    if (*lastix < stateanim->nchanges && frame >= stateanim->frames[*lastix]) {
+        statechanged = 1;
+        do {
+            *newstate = stateanim->states[*lastix];
+            (*lastix)++;
+        } while (*lastix < stateanim->nchanges && frame >= stateanim->frames[*lastix]);
+    } else if (*lastix != 0 && frame < stateanim->frames[*lastix - 1]) {
+        statechanged = 1;
+        do {
+            (*lastix)--;
+            if (*lastix != 0) {
+                *newstate = stateanim->states[*lastix - 1];
+            } else {
+                *newstate = stateanim->states[0];
+            }
+        } while (*lastix != 0 && frame < stateanim->frames[*lastix - 1]);
+    }
+    return statechanged;
+}
+
+// FUNCTION: BIONICLE 0x5600f0
+static NUSTATEANIM *StateAnimFixPtrs(NUSTATEANIM *sanim, int address_offset) {
+    sanim = sanim != NULL ? (NUSTATEANIM *)((int)sanim + address_offset) : NULL;
+    if (sanim != NULL) {
+        sanim->frames = sanim->frames != NULL ? (float *)((int)sanim->frames + address_offset) : NULL;
+        sanim->states = sanim->states != NULL ? (unsigned char *)((int)sanim->states + address_offset) : NULL;
+    }
+    return sanim;
+}
+
+// FUNCTION: BIONICLE 0x560120
+void NuGCutSceneDestroy(NUGCUTSCENE *cutscene) {
+    if (cutscene->chars != NULL && NuCutSceneDestroyCharacters != NULL) {
+        NuCutSceneDestroyCharacters(cutscene);
+    }
+}
+
+/* Connects a loaded cutscene to its scene: rigids to specials, characters, locator types
+ * and triggers. */
+// FUNCTION: BIONICLE 0x560140
+void NuGCutSceneFixUp(NUGCUTSCENE *cutscene, NUGSCN *scene, NUTRIGGERSYS *triggersys, int debris_page) {
+    if (cutscene != NULL) {
+        if (cutscene->version >= 2) {
+            cutscene->gscene = scene;
+            cutscene->nutriggersys = triggersys;
+        }
+        if (cutscene->rigids != NULL) {
+            NuGCutRigidSysFixUp(cutscene, scene);
+        }
+        if (cutscene->chars != NULL && NuCutSceneFindCharacters != NULL) {
+            NuCutSceneFindCharacters(cutscene);
+        }
+        if (cutscene->locators != NULL) {
+            NuGCutLocatorSysFixUp(cutscene, debris_page);
+        }
+        if (cutscene->triggersys != NULL && triggersys != NULL) {
+            NuGCutTriggerSysFixUp(cutscene, triggersys);
+        }
+    }
+}
+
 /* Calls the static clip test so it is emitted (with its register argument) until its
  * caller, instNuGCutSceneUpdate, is decompiled. */
 void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
@@ -1396,5 +1550,22 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);
     instNuGCutCharSysStop(icutscene);
+    icutscene->itriggersys = instNuCGutTriggerSysCreate(icutscene->cutscene, icutscene->triggersys, buff);
+    icutscene->cutscene->cameras->camchanges = StateAnimFixPtrs(icutscene->cutscene->cameras->camchanges, a);
     icutscene->irigids = instNuCGutRigidSysCreate(icutscene->cutscene, icutscene->gscene, buff);
+}
+
+/* The same for StateAnimEvaluate. Its real callers keep the callee-saved registers busy
+ * across the call, which leaves only ecx and edx for its arguments; this loop does
+ * too. */
+int gcutscn_keep_stateanim(NUSTATEANIM **anims, unsigned char *ix, int n, float frame) {
+    int i;
+    int total;
+    unsigned char state;
+
+    total = 0;
+    for (i = 0; i < n; i++) {
+        total += StateAnimEvaluate(anims[i], &ix[i], &state, frame) + state;
+    }
+    return total;
 }

@@ -1357,11 +1357,21 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       as `NuGCutLocatorCalcMtx`. Adds `instNUGCUTCHAR(SYS)` and the five character
       callback pointers (`0x34b6d38`–`0x34b6d54`).
       - Hook test: 699 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55f790`–`0x5601b5`
-      (`NuGCutCharAnimProcess_3`/`NuGCutCharAnimProcess`, the seven 10-byte callback
-      setters at `0x55fec0`, `NuGCutTriggerSysFixUp`, `StateAnimEvaluate`,
-      `NuGCutSceneDestroy`, `NuGCutSceneFixUp`), then instance create/play/update/render
-      to about `0x5622xx`.
+- [x] `gamelib/gcutscn.c` part 9: `0x55fec0`–`0x5601b5`, 12 of 13 exact.
+      - Exact: the seven `NuSetCutScene...Fn` setters (in the middle of the file on PC),
+        `NuGCutTriggerSysFixUp` (cutscene in `eax`), `instNuCGutTriggerSysCreate`
+        (cutscene in `ecx`, `buff` in `eax`), `StateAnimFixPtrs` (`eax`/`edx`),
+        `NuGCutSceneDestroy` and `NuGCutSceneFixUp`.
+      - `StateAnimEvaluate` (`0x560020`) is about 50%: its registers differ. The original
+        gives `newstate` `ebp`, which can't carry an argument, so the PC passes it on the
+        stack; ours gives it `edi` and passes it there. Loop shapes, increment forms,
+        a caller under register pressure and 306 permuter variants change nothing.
+      - Adds the trigger instance types, a partial `NUTRIGGERSYS` and the
+        find/destroy/reset-characters and SFX-update callback pointers.
+      - Hook test: 711 functions redirected.
+- [ ] `gamelib/gcutscn.c` later parts: `NuGCutCharAnimProcess_3` (`0x55f790`) and
+      `NuGCutCharAnimProcess` (`0x55fa00`), then instance create/play/update/render
+      from `0x5601c0` to about `0x5622xx`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`

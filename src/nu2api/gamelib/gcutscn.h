@@ -233,6 +233,29 @@ typedef struct NUGCUTTRIGGERSYS_s {
     NUGCUTTRIGGER *triggers;
 } NUGCUTTRIGGERSYS;
 
+typedef struct instNUGCUTTRIGGER_s {
+    char next_ix;
+    char pad[3];
+} instNUGCUTTRIGGER;
+
+typedef struct instNUGCUTTRIGGERSYS_s {
+    struct instNUTRIGGERSYS_s *itriggersys;
+    instNUGCUTTRIGGER *itriggers;
+} instNUGCUTTRIGGERSYS;
+
+/* The scene's trigger system (nutrigger; only the parts used here are typed). */
+typedef struct NUTRIGGER_s {
+    char *triggername;
+    char unknown_04[0x34 - 4];
+} NUTRIGGER;
+
+typedef struct NUTRIGGERSYS_s {
+    int version;
+    int address_offset;
+    int ntriggers;
+    NUTRIGGER *triggers;
+} NUTRIGGERSYS;
+
 /* A locator type's callbacks, looked up by name. */
 typedef struct NUGCUTLOCFNDATA_s {
     char *name;
@@ -281,7 +304,7 @@ typedef struct NUGCUTSCENE_s {
     unsigned char pad;
     unsigned short NumFramesRemaining;
     struct nugscn_s *gscene;
-    struct NUTRIGGERSYS_s *nutriggersys;
+    NUTRIGGERSYS *nutriggersys;
     int header_size;
     NUGCUTCHAR_EXTRA *chars_extra;
     short *FocusRemapTable;
@@ -388,14 +411,22 @@ typedef void NUCUTSCENECHARACTERRELEASE(instNUGCUTCHAR *icutchar, NUGCUTCHAR *cu
 typedef void NUCUTSCENECHARACTEREVAL(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame);
 typedef void NUCUTSCENECHARACTERCREATEDATA(NUGCUTCHAR *cutchar, instNUGCUTCHAR *icutchar, VARIPTR *buff);
 typedef void NUCUTSCENECHARACTERDESTROYDATA(NUGCUTCHAR *cutchar, instNUGCUTCHAR *icutchar);
+typedef void NUCUTSCENEFINDCHARACTERS(NUGCUTSCENE *cutscene);
+typedef void NUCUTSCENEDESTROYCHARACTERS(NUGCUTSCENE *cutscene);
+typedef void NUCUTSCENERESETCHARACTERS(); /* arguments not known yet */
+typedef void NUCUTSCENESFXUPDATE();       /* arguments not known yet */
 
 extern NUCUTSCENEGETHGOBJ *NuCutSceneGetHGObj;
 extern NUCUTSCENECHARACTERRENDER *NuCutSceneCharacterRender;
 extern NUCUTSCENECHARACTERRELEASE *NuCutSceneCharacterRelease;
 extern NUCUTSCENECHARACTEREVAL *NuCutSceneCharacterEval;
+extern NUCUTSCENEFINDCHARACTERS *NuCutSceneFindCharacters;
+extern NUCUTSCENEDESTROYCHARACTERS *NuCutSceneDestroyCharacters;
+extern NUCUTSCENERESETCHARACTERS *NuCutSceneResetCharactersFn;
 extern NUCUTSCENECHARACTERCREATEDATA *NuCutSceneCharacterCreateData;
 extern NUCUTSCENECHARACTERDESTROYDATA *NuCutSceneCharacterDestroyData;
 extern NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
+extern NUCUTSCENESFXUPDATE *NuCutSceneSFXUpdate;
 extern char set_cutscenecammtx;
 extern NUGCUTLOCFNDATA *locatorfns;
 extern char CutSceneCameraCTRL;
@@ -418,6 +449,15 @@ void instGetLookAtLocatorInfo(instNUGCUTSCENE *icutscene, instNUGCUTLOOKAT *inst
 void EvaluateJointOrientationMtx(NUHGOBJ *hgobj, int JointNum, NUMTX *Mtx);
 void NuGCutRigidCalcMtx_3(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx);
 void NuGCutRigidCalcMtx(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx);
+void NuSetCutSceneCharacterRenderFn(NUCUTSCENECHARACTERRENDER *fn);
+void NuSetCutSceneCharacterEvalFn(NUCUTSCENECHARACTEREVAL *fn);
+void NuSetCutSceneFindCharactersFn(NUCUTSCENEFINDCHARACTERS *fn);
+void NuSetCutSceneResetCharactersFn(NUCUTSCENERESETCHARACTERS *fn);
+void NuSetCutSceneCharacterCreateDataFn(NUCUTSCENECHARACTERCREATEDATA *fn);
+void NuSetCutSceneSFXFixUpFn(NUCUTSCENESFXFIXUP *fn);
+void NuSetCutSceneSFXUpdateFn(NUCUTSCENESFXUPDATE *fn);
+void NuGCutSceneDestroy(NUGCUTSCENE *cutscene);
+void NuGCutSceneFixUp(NUGCUTSCENE *cutscene, NUGSCN *scene, NUTRIGGERSYS *triggersys, int debris_page);
 float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_frame);
 float *NuGCutLocatorCalcMtx(NUGCUTLOCATOR *locator, float current_frame, NUMTX *mtx, NUANIMTIME *atime);
 int NuGCutLocatorIsVisble_3(NUGCUTLOCATOR *locator, float current_frame, float *rate);

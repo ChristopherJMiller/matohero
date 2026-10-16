@@ -930,6 +930,12 @@ exact; `tools/permute.py` automates some of them.
   `add_item` that ours does as load/add/store. The permuter and batches of hand variants
   (index forms, increment forms, wind test forms) changed nothing.
 
+- **`StateAnimEvaluate` (about 50%): an argument the original keeps on the stack.** MSVC
+  passes a static's arguments in the registers its allocator picks for them inside the
+  function. The original gives `newstate` `ebp`, which is never used for an argument,
+  so `newstate` stays on the stack and is loaded at entry. Ours gives it `edi` and
+  passes it there, and everything after differs. Callers don't decide this: a caller
+  with every callee-saved register busy gives the same result.
 - **`NuMtlGetForcedVariant` (83%): an address-taken loop variable.** The original
   keeps its list cursor in its stack slot as well as `eax` (a `mov [esp+8], eax` after
   each `NuLstGetNext`), because the slot's address goes to `NuMtlCreateVariants` after
