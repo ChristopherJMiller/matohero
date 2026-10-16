@@ -532,6 +532,17 @@ exact; `tools/permute.py` automates some of them.
   the synchro counter. `icutscene = active_cutscene_instances;` as the first statement
   (then `while`) gave that and the original's registers (77.6% → 100%); a `for` that
   starts the walk after the counter code doesn't.
+- **A `/GS` cookie with no buffer on the stack: an unused local array.** Under `/GS`, any
+  local array over 4 bytes gets the function a cookie, and an unreferenced one takes no
+  stack space. `createslotfolder`, `saveloadASLoad`, `ASSave` and `saveload_getinfo`
+  have cookies (`push ecx` or one extra stack word) and no array in use; an unused
+  `char unused[256]` matched all four. Arrays of 4 bytes or less (`char[4]`, `int[1]`)
+  don't trigger it.
+- **`f(g(x), "const")`: the original calls `g` before pushing the constant.** MSVC
+  pushes arguments right to left, so with the call nested it pushes `"rb"` first, then
+  calls `fullslotname`. `path = fullslotname(slotid); fp = fopen(path, "rb");` calls
+  first and also defers the call's stack cleanup into one `add esp` (65% → 100% in
+  `saveloadASLoad`).
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.

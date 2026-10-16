@@ -34,6 +34,9 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5b6aea
 // fopen
 
+// LIBRARY: BIONICLE 0x5b6afd
+// remove
+
 // LIBRARY: BIONICLE 0x5b6e3b
 // ftell
 

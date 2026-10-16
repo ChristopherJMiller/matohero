@@ -1468,10 +1468,20 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `instNuGCutSceneRender` (static) and `NuGCutSceneSysRender`. Places `do_chars` and
       `do_locator`. The rest of the gap isn't cutscene code (next two entries).
       - Hook test: 743 functions redirected.
-- [ ] PC save files: `0x562d80`–`0x5631ef` (10 functions) build `savegame_%d` folder
-      names, read and write `savegame.bin` and `code.bin` with `fopen`/`fread`/`fwrite`,
-      and rescan the 6 slots a second after a write (`GetTickCount`). PC-only, so no PS2
-      names; find the file name (assert strings, the caller) first.
+- [x] `gamelib/pc/saveload.c` (new, with `gamelib/saveload.h`): the PC save slots,
+      `0x562d80`–`0x5631ef`, all 10 exact. It replaces PS2's `gamelib/ps2/saveload.o`
+      (next to `gcutscn.o` in the PS2 link order) and keeps its API and globals:
+      `saveloadInit` (called from the profile setup on both), `saveloadASLoad`, `ASSave`,
+      `ASDelete`, `ASCallEachFrame`, `saveload_slotused`/`slotcode`/`status`/`autosave`/
+      `slotid`/`savepresent`. The PC-only path helpers (`slotfolder`, `createslotfolder`,
+      `fullslotname`, `fullcodename`, `saveload_getinfo`, inline `slotname`) are named as
+      in saga's `gameframework/saveload.c`, a later version of the same file.
+      - Slot n lives in `savegame_n\` under the save folder (`PCGetSaveFolder`,
+        `0x57b6b0`, stubbed; name ours): `savegame.bin` holds the data, `code.bin` its
+        4-byte code. `saveloadASDelete` removes `savegame.bin` from the current
+        directory, not the slot folder (a bug in the original).
+      - `remove` (`0x5b6afd`) added to `library.h`.
+      - Hook test: 753 functions redirected.
 - [ ] `0x5631f0` and `0x5632b0`: two terrain-object helpers (`TerrainGetCur`/`TerrainSetCur`,
       a table of 0x3c-byte entries) just before `nuobject.o`'s `0x5632f0`; probably
       `gamelib/ps2/nuobject.o`.

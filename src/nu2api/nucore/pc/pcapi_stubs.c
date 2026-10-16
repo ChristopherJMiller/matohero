@@ -47,3 +47,9 @@ int PCProcessMessages(void) {
 // STUB: BIONICLE 0x57dd80
 void PCCheckDevice(void) {
 }
+
+/* Writes the PC save folder (under the user's application data, created if missing) to
+ * path (name ours). */
+// STUB: BIONICLE 0x57b6b0
+void PCGetSaveFolder(char *path) {
+}
