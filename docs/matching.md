@@ -547,6 +547,18 @@ exact; `tools/permute.py` automates some of them.
   group's `FadeInfo` array with a pointer and counts with `lp`; the original bumps `lp`
   before the pointer. `data++` as the loop body's last statement put the pointer first
   (effective → exact).
+- **x87 sums: grouping matters, term order doesn't.** In `NuFadeObjUpdateArray` every
+  order of `dx*dx + dy*dy + dz*dz` compiled the same; `dx*dx + (dy*dy + dz*dz)` gave
+  the original's (96.4% → 100%).
+- **`a = b = c = k` stores `c` first.** `NuFadeObjCreateMtx`'s min/max start values are
+  stored z, y, x; `minx = miny = minz = 10000000.0f;` does that, and leaves the last
+  max in a register as the original does.
+- **Stores to a file's static globals can be sunk; the PS2 order may still be the
+  source order.** `NuFadeObjSetup` writes `maxwindmats` between the read and the write
+  of `buffer->intaddr`. Writing it first, as the PS2 does, gave that; writing it next
+  to the `+=` made an `add [mem]`. MSVC knows a buffer pointer can't alias a static
+  whose address is never taken. `NuFadeObjCreateMtx`'s group-field stores also matched
+  in the PS2 order.
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.
@@ -1047,6 +1059,10 @@ exact; `tools/permute.py` automates some of them.
     does match. There, a spilled value is reloaded between the call and the `fstp`,
     and our `add esp` then comes after the store as well.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.
+- **`NuFadeObjDraw` (96.4%).** The material test is `test byte ptr [edx + 0x42], 3`
+  in the original and `mov al, …; test al, 3` in ours. The bitfield, a byte, short or
+  int cast, `== 0`, the inverted `if`, nearby statement orders and 255 permuter
+  variants all give the same code.
 - **`instNuGCutSceneUpdate` (93.4%).** `gframe += cutscene->nframes` loads `gframe` first
   in ours and `nframes` first in the original; `nframes + gframe`, and moving it before
   `chain_index++`, don't change that. The `next_loaded = 0` before

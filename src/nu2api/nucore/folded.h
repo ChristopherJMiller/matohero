@@ -27,6 +27,8 @@ void NuEmptyFolded();
 #define RndrStateUpdate NuEmptyFolded
 #define RndrStateUpdateFx NuEmptyFolded
 #define DisplayListUpdateSpecialTransformPS NuEmptyFolded
+/* The game's PlatInstRotate, also empty on PS2. */
+#define PlatInstRotate NuEmptyFolded
 /* Called through a prototype so the floats aren't promoted to double. */
 #define NuRndrLine3dDbg ((void (*)(float, float, float, float, float, float, unsigned int))NuEmptyFolded)
 
@@ -35,6 +37,7 @@ void NuEmptyFolded();
  * which has no PC counterpart. */
 int NuZeroFolded();
 #define DeletePlatinst NuZeroFolded
+#define NewPlatInst NuZeroFolded
 #define NuRndrSetViewMtx NuZeroFolded
 #define DisplayListPrintItemPS NuZeroFolded
 #define DisplayListCreateFaceonTransformPS ((void *(*)(VARIPTR *, NUMTX *, NUMTL *))NuZeroFolded)

@@ -277,8 +277,9 @@ headless boot to title) → commit.
       byte-wise memmove, our name; callers pass byte counts, so not `NuMemCopy128`) and
       `NuMemSet128` (`0x565c40`): 2/2 exact. Hook test: 282 functions, `NuMemMove` 31k
       calls, input works.
-- [ ] Leftovers: `0x565930` (index lookup in 0x50-byte records, called from gamelib's PC
-      nuobject; maybe glutils), `0x56b490` (initializes a critical section at
+- [ ] Leftovers: `0x565930` is `NuBridgeLookupInstanceIndex` (PS2 `nubridge.o`, same
+      loop over the scene's 0x50-byte instances; stubbed; on PC it follows glutils),
+      `0x56b490` (initializes a critical section at
       `0x34c56f8` just before `fhandles`; its flag at `0x34c5790` lies inside
       `fhandles[64]`, though `NuPSFileOpen` scans 64 entries).
 
@@ -1493,10 +1494,22 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         folded into (`0x4b44a0`, `NuZeroFolded`); it's now an alias in `folded.h`.
         `TerrainSetCur`/`TerrainGetCur` (`0x521b30`/`0x521b40`) stubbed.
       - Hook test: 755 functions redirected.
-- [ ] `gamelib/pc/nuobject.c` part 2: the rest of the file from `0x5632f0`
-      (`NuFadeObjGetAngleTerrainValues`, the 1182-byte `NuFadeObjCreateMtx` at `0x563390`,
-      `NuFadeObjUpdateArray` at `0x563830`), then the `nuobject.o`/`nurain.o` gap from
-      `0x563a00`.
+- [x] `gamelib/pc/nuobject.c` part 2: the rest of the file, `0x5632f0`–`0x563bdf`. Exact (5):
+      `NuFadeObjGetAngleTerrainValues`, `NuFadeObjCreateMtx`, `NuFadeObjUpdateArray`,
+      `NuFadeObjUpdate`, `NuFadeObjSetup`. `NuFadeObjDraw` is 96.4% (a byte test goes
+      through `al`). The PC order differs from the PS2's, and the PC drops
+      `NuFadeObjGMax`, the global lights hook and `NuFadeObjSet_SetLightsFn`;
+      `NuFadeObjAllocData` and `FreeGrp` are inline here, and the PC's `CreateMtx` doesn't
+      set material callbacks.
+      - Folded on PC: the game's `NewPlatInst` (`return 0`, `0x4b44a0`), `PlatInstRotate`
+        and the lit-material burst callback (empty, `0x5af030`); aliases in `folded.h`.
+      - Stubs: `NewShadow` and `ShadNorm` (game), `NuRndrBurstObjBegin`/`Add`/`End`
+        (`pc/nurndr`), `NuBridgeLookupInstanceIndex` (`0x565930`, see Leftovers).
+      - Hook test: 760 functions redirected.
+- [ ] `gamelib/pc/nuwind.c` (PS2: `gamelib/ps2/nuwind.c`): on PC it follows nuobject,
+      from `0x563be0` (`NuWindInit`-like reset of 0x48-byte groups, `NuWindAllocateGrp` at
+      `0x563c20`, a 1113-byte `NuWindCreateMtx` at `0x563c60`, 2333 bytes at `0x5640c0`,
+      …) up to `nurain.o`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`

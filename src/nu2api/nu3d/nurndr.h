@@ -249,6 +249,12 @@ void NuRndrGetSpecularMtx(NUMTX *out, NUMTL *mtl);
 void NuRndrSetSpecularMtx(NUMTX *m);
 void NuRndrAxisArrowsMtx(NUMTX *mtx, float size, NUMTL *mtl);
 
+/* Bursts: one graphics object drawn at many matrices (PS2: nu3d/ps2/nurndr.c). */
+typedef void nurndrburst_fn(RNDRSTREAM *rs, NUMTX *mtx, int outcode);
+int NuRndrBurstObjBegin(NUGOBJ *gobj, nurndrburst_fn *fn);
+int NuRndrBurstObjAdd(NUMTX *wm);
+void NuRndrBurstObjEnd(void);
+
 /* Post-effect parameters (PS2 layouts). */
 typedef struct nudofparameters {
     int hasDepthOfField;

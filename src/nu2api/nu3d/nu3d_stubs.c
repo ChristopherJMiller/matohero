@@ -355,6 +355,20 @@ void NuGobjDestroy(NUGOBJ *gobj) {
 void NuRndrAxisArrowsMtx(NUMTX *mtx, float size, NUMTL *mtl) {
 }
 
+// STUB: BIONICLE 0x53b040
+int NuRndrBurstObjBegin(NUGOBJ *gobj, nurndrburst_fn *fn) {
+    return 0;
+}
+
+// STUB: BIONICLE 0x53ccb0
+int NuRndrBurstObjAdd(NUMTX *wm) {
+    return 0;
+}
+
+// STUB: BIONICLE 0x53c6b0
+void NuRndrBurstObjEnd(void) {
+}
+
 /* NuHGobjEval.c */
 // STUB: BIONICLE 0x546eb0
 void NuHGobjEvalAnim2(NUHGOBJ *hgobj, NUANIMDATA2 *animdata, float time, int njanims, NUJOINTANIM *janim, NUMTX *mtx_array) {
