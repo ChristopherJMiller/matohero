@@ -140,10 +140,6 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 
 
 
-// STUB: BIONICLE 0x54c2a0
-int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend) {
-    return 0;
-}
 
 
 
@@ -259,6 +255,25 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
 /* Releases a COM object through a pointer to it and clears the pointer (name ours). */
 // STUB: BIONICLE 0x581870
 void d3dRelease(void **obj) {
+}
+
+/* pcapi: a texture's surface for a level, and a texture created (as a render target if
+ * rendertarget) (names ours). */
+// STUB: BIONICLE 0x57b9d0
+void PCGetSurfaceLevel(void *tex, int level, void **surface) {
+}
+
+// STUB: BIONICLE 0x57bda0
+void PCCreateTexture(int format, int width, int height, int levels, int rendertarget, void **tex) {
+}
+
+/* The Direct3D render target and clear wrappers (named after their error strings). */
+// STUB: BIONICLE 0x581270
+void d3dSetRenderTarget(int index, void *surface) {
+}
+
+// STUB: BIONICLE 0x580b50
+void d3dClear(int count, void *rects, int flags, unsigned int colour, float z, int stencil) {
 }
 
 /* pcapi: a texture's surface description for a level (name ours). */

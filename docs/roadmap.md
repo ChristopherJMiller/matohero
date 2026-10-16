@@ -1141,11 +1141,21 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         nothing) and the bounds temporaries.
       - The PC `NUGOBJ` is 0x70 bytes (`unknown_6c`), `NUGEOMPRIM` 0x50,
         `NUFACEONGEOM` 0x1c.
+- [x] `pc/nutex.c` part 4: `NuTexRead` (`0x54c2a0`, exact: `NuStrFixExt` to `.dds`,
+      then `NuTexCreateFromDDS`), `NuTexRecreateRenderTargets` (`0x54b6b0`, name ours,
+      exact: recreates and clears the render targets `NuTexReleaseForReset` released)
+      and `NuTexCreateEx` (`0x54b760`, 93%: the argument registers of one
+      `PCCreateTexture` call differ).
+      - The PC `NUTEX` reads an int at 0x0c (`mmcnt`) and has two shorts at 0x18 (the
+        `NUSYSTEX` field there moved into it). New stubs: `PCGetSurfaceLevel`
+        (`0x57b9d0`), `PCCreateTexture` (`0x57bda0`), `d3dSetRenderTarget`
+        (`0x581270`), `d3dClear` (`0x580b50`).
+      - Hook test: 609 functions redirected.
+- [ ] `0x54b4e0` (460 bytes, called from `DrawObj` and `BossRoomStuff::Render`; sits
+      between the scene loader and nutex, so likely the end of `pc/nugscn.c`).
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
-- [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
-      called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.
 
 Notes for later units:
 

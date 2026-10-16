@@ -32,21 +32,23 @@ typedef enum nutextype_e {
     NUTEX_NUMTEXTURETYPES = 23
 } NUTEXTYPE;
 
+/* PC layout: the PS2 has two shorts, mmcnt and extrainfo, where the PC reads an int,
+ * and ends at 0x18. */
 typedef struct nutex_s {
     NUTEXTYPE type;
     int width;
     int height;
-    short mmcnt;
-    short extrainfo;
+    int mmcnt; /* mipmap levels */
     void *bits;
     int *pal;
+    short unknown_18; /* copied into the slot (both 0xfe while nutex_unknown_348d544) */
+    short unknown_1a;
 } NUTEX;
 
 /* The PC's texture slot (the PS2's NUSYSTEX holds a PS2TEX instead of the Direct3D
  * objects; names of the PC fields are ours). */
 typedef struct nusystex_s {
     NUTEX tex;
-    int unknown_18;
     int unknown_1c;
     void *d3dsurface;
     void *d3dtexture;
@@ -74,8 +76,8 @@ void NuTexReleaseForReset(void);
 void NuTexClose(void);
 int NuTexCreateFromDDS(char *fname);
 void NuTexLoadDefaults(void);
-
-/* Not decompiled yet (nu3d_stubs.c). */
+void NuTexRecreateRenderTargets(void);
+int NuTexCreateEx(NUTEX *tex, VARIPTR *buff, VARIPTR *buffend);
 int NuTexCreate(NUTEX *tex);
 int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend);
 

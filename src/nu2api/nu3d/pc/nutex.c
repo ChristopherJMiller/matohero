@@ -3,6 +3,7 @@
 #include "numem.h"
 #include "numtl.h"
 #include "nurndr.h"
+#include "nustring.h"
 
 #include <string.h>
 
@@ -13,6 +14,11 @@
 // __FILE__, passed to NuMemFree: ".\\pc\\nutex.c"
 
 /* pcapi and the Direct3D wrappers (not decompiled yet). */
+void PCGetSurfaceLevel(void *tex, int level, void **surface);
+void PCCreateTexture(int format, int width, int height, int levels, int rendertarget, void **tex);
+void d3dSetRenderTarget(int index, void *surface);
+void d3dClear(int count, void *rects, int flags, unsigned int colour, float z, int stencil);
+void d3dSetRenderState(int state, int value);
 void PCFrameLock(void);
 void PCFrameUnlock(void);
 void d3dRelease(void **obj);
@@ -93,6 +99,92 @@ int nutex_unknown_tid;
 
 // GLOBAL: BIONICLE 0x348c94c
 int nutex_unknown_348c94c;
+
+// GLOBAL: BIONICLE 0x348d544
+int nutex_unknown_348d544;
+
+/* A COM object's Release, through its vtable. */
+typedef struct nutexcomvtbl_s {
+    void *QueryInterface;
+    void *AddRef;
+    unsigned long(__stdcall *Release)(void *self);
+} NUTEXCOMVTBL;
+
+typedef struct nutexcomobj_s {
+    NUTEXCOMVTBL *lpVtbl;
+} NUTEXCOMOBJ;
+
+/* Recreates the render target textures NuTexReleaseForReset released (they hold the
+ * marker 1), cleared to black (name ours). */
+// FUNCTION: BIONICLE 0x54b6b0
+void NuTexRecreateRenderTargets(void) {
+    int i;
+    void *surface;
+
+    for (i = 0; i < 2999; i++) {
+        if (tinfo[i].d3dtexture == (void *)1 && tinfo[i].unknown_30 != 0 && tinfo[i].usage == 1) {
+            PCCreateTexture(tinfo[i].format, tinfo[i].tex.width, tinfo[i].tex.height, tinfo[i].tex.mmcnt, 1, &tinfo[i].d3dtexture);
+            PCGetSurfaceLevel(tinfo[i].d3dtexture, 0, &surface);
+            d3dSetRenderTarget(0, surface);
+            d3dSetRenderState(0xa8, 0xf); /* D3DRS_COLORWRITEENABLE: all */
+            d3dClear(0, NULL, 1, 0xff000000, 1.0f, 0);
+            d3dSetRenderTarget(0, NULL);
+            ((NUTEXCOMOBJ *)surface)->lpVtbl->Release(surface);
+        }
+    }
+}
+
+/* Takes a free slot for tex: a render target for the render-target types, an empty
+ * 32-bit texture for NUTEX_RGBA32, otherwise no Direct3D texture. The buffers aren't
+ * used on PC. */
+// FUNCTION: BIONICLE 0x54b760
+int NuTexCreateEx(NUTEX *tex, VARIPTR *buff, VARIPTR *buffend) {
+    int id;
+
+    for (id = 0; id < 3000; id++) {
+        if (tinfo[id].d3dtexture == NULL) {
+            goto found;
+        }
+    }
+    id = 3000;
+    goto alloc;
+found:
+    if (id > nutex_max_slot) {
+        nutex_max_slot = id;
+    }
+alloc:
+    if (tex->type == NUTEX_RTT32 || tex->type == NUTEX_RT32 || tex->type == NUTEX_RTT24 || tex->type == 0x1e) {
+        tinfo[id].format = 0x15; /* D3DFMT_A8R8G8B8 */
+        tinfo[id].usage = 1;
+        tinfo[id].unknown_30 = 1;
+        tex->mmcnt = 1;
+        PCCreateTexture(tinfo[id].format, tex->width, tex->height, tex->mmcnt, 1, &tinfo[id].d3dtexture);
+    } else if (tex->type == NUTEX_RGB24) {
+        return 0;
+    } else if (tex->type == NUTEX_RGBA32) {
+        tinfo[id].unknown_30 = 0;
+        tinfo[id].usage = 0;
+        tinfo[id].format = 0x15;
+        PCCreateTexture(0x15, tex->width, tex->height, tex->mmcnt, 0, &tinfo[id].d3dtexture);
+    } else {
+        tinfo[id].unknown_30 = 0;
+        tinfo[id].d3dtexture = NULL;
+    }
+    tinfo[id].tex.bits = NULL;
+    tinfo[id].d3dsurface = NULL;
+    tinfo[id].tex.type = tex->type;
+    tinfo[id].tex.unknown_18 = tex->unknown_18;
+    tinfo[id].tex.unknown_1a = tex->unknown_1a;
+    tinfo[id].tex.width = tex->width;
+    tinfo[id].tex.height = tex->height;
+    tinfo[id].tex.mmcnt = tex->mmcnt;
+    if (nutex_unknown_348d544 != 0) {
+        tinfo[id].tex.unknown_18 = 0xfe;
+        tinfo[id].tex.unknown_1a = 0xfe;
+    }
+    nutex_alloc_cnt++;
+    return id + 1;
+}
 
 /* Takes a free slot for tex and creates its Direct3D texture from the data at pal (past
  * a 0x80-byte header); returns the id, or 0 if creation failed. Same slot search as
@@ -542,4 +634,13 @@ void NuTexSetMtl(NUMTL *mtl) {
         }
     }
 
+}
+
+// FUNCTION: BIONICLE 0x54c2a0
+int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend) {
+    char filename[1024];
+
+    // STRING: BIONICLE 0x5e01cc
+    NuStrFixExt(filename, fname, "dds", sizeof(filename));
+    return NuTexCreateFromDDS(filename);
 }
