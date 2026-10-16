@@ -1013,14 +1013,26 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - New stub `d3dRelease` (`0x581870`, name ours). Nothing so far needed
         Direct3D headers.
       - Hook test: 575 functions redirected.
-- [ ] `pc/nutex.c` part 2: the rest of the tail.
-      - `0x54bce0` (a per-type flag, 24-case switch), `0x54bd30` (releases textures
-        for a device reset), `0x54bd70` (closes: releases the globals and every slot)
-        and `0x54be20` (finds a free slot).
-      - Then `0x54bf10`, and the two `.dds` path helpers `0x54bb70`/`0x54bbf0` (/GS,
-        D3DX calls).
-      - The stubs `NuTexCreate` (`0x54b8b0`), `NuTexSetMtl` (`0x54bf70`) and
-        `NuTexRead` (`0x54c2a0`) come after.
+- [x] `pc/nutex.c` part 2: 3 exact, 2 effective and 2 near-matches (names ours unless
+      PS2).
+      - Exact: `NuTexReleaseForReset` (`0x54bd30`), `NuTexClose` (`0x54bd70`, by the
+        PS2's role) and `NuTexLoadDefaults` (`0x54bf10`, the ref/cube/phong `.dds`
+        files).
+      - Effective: `NuTexLoadCubeDDS`/`NuTexLoadDDS` (`0x54bb70`/`0x54bbf0`; `/GS` from
+        a folded `char ext[8]`).
+      - `NuTexTypeFlag` (`0x54bce0`, 93%) and `NuTexCreateFromDDS` (`0x54be20`, 99%)
+        differ only in how a jump-table relocation and an end-of-table pointer get
+        named, which offsetmatch doesn't cover.
+      - New globals: the default textures, `initialised`, `tpid`, the highest slot,
+        the path buffer and two close-time values.
+      - Stubs `PCGetTextureDesc` (`0x57ba10`, returns a `D3DSURFACE_DESC`) and the
+        D3DX loaders `0x581630`/`0x5817a0`.
+      - Hook test: 580 functions redirected.
+- [ ] `pc/nutex.c` part 3: the stubs `NuTexCreate` (`0x54b8b0`, 247 bytes) and
+      `NuTexSetMtl` (`0x54bf70`, 812), then the larger functions from `0x548990`
+      (reading, creation, render targets).
+      - Pair them with PS2 `nutex.c` names first (`NuTexCreateEx`, `NuTexSet`,
+        `NuTexSetRenderTarget`, ...).
 
 Notes for later units:
 

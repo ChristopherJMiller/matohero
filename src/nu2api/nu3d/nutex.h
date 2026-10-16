@@ -52,8 +52,9 @@ typedef struct nusystex_s {
     void *d3dtexture;
     int ref;
     int unknown_2c;
-    int unknown_30;
-    int unknown_34[2];
+    int unknown_30; /* set: released and recreated around a device reset */
+    int usage;      /* from the D3DSURFACE_DESC */
+    int format;
 } NUSYSTEX;
 
 NUSYSTEX *NuTexGetSysTex(int tid);
@@ -66,6 +67,13 @@ void *NuTexGetD3DTexture(int tid);
 void NuTexSetStageTexture(int stage, int tid);
 int NuTexReserveEx(int bytes, int *reserveid);
 void NuTexUnReserveEx(int *reserveid);
+void *NuTexLoadCubeDDS(char *fname, int type);
+void *NuTexLoadDDS(char *fname, int type);
+int NuTexTypeFlag(int tid);
+void NuTexReleaseForReset(void);
+void NuTexClose(void);
+int NuTexCreateFromDDS(char *fname);
+void NuTexLoadDefaults(void);
 
 /* Not decompiled yet (nu3d_stubs.c). */
 int NuTexCreate(NUTEX *tex);

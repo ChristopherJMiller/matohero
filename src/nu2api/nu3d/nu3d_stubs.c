@@ -269,3 +269,18 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
 // STUB: BIONICLE 0x581870
 void d3dRelease(void **obj) {
 }
+
+/* pcapi: a texture's surface description for a level (name ours). */
+// STUB: BIONICLE 0x57ba10
+void *PCGetTextureDesc(void *tex, int level) {
+    return NULL;
+}
+
+/* D3DX file loaders (names ours). */
+// STUB: BIONICLE 0x581630
+void d3dCreateTextureFromFile(char *fname, void **tex) {
+}
+
+// STUB: BIONICLE 0x5817a0
+void d3dCreateCubeTextureFromFile(char *fname, void **tex) {
+}

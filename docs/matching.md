@@ -277,6 +277,29 @@ exact; `tools/permute.py` automates some of them.
   shares its final `mov eax, esi` epilogue between the NULL case and the loop end.
   `if (animdata == NULL) return animdata;` gave the NULL case its own exit (87%);
   wrapping the rest in `if (animdata != NULL) { … } return animdata;` matched.
+- **A `/GS` cookie in a tiny frame means a `char` array of 5+ bytes that was optimized
+  out.**
+  - `NuTexLoadDDS` has 8 bytes of frame (a pointer and the cookie) and writes `d`,
+    `d`, `s` as constants.
+  - In tests, `char a[4]`, `void *a[1]` and an initialized `char ext[] = ".dds"` get
+    no cookie; `char a[5]` does.
+  - What matched: `char ext[8]; strcpy(ext, "dds");` then copying `ext[0..2]` into
+    the path. The array folds away but the cookie stays (54% → 91%; the rest is
+    `dds_path-3` addresses).
+- **A switch whose listed cases share one body becomes range compares, not a table.**
+  - `NuTexTypeFlag` returns `0x40000` for types 0–19 and 23, otherwise 0. The
+    original uses a two-level jump table (byte index + 2 targets).
+  - Listing just the `0x40000` cases gave `cmp`/`jle` chains. Also listing the three
+    types that return 0 (`case 20: case 21: case 22: return 0;`) produced the
+    table.
+- **A search loop's "found" block at the end of the function is a `goto`.**
+  - `NuTexCreateFromDDS` keeps its loop counter and the chosen slot apart (`mov ebx,
+    ecx` in the found block, `mov ebx, 3000` when the loop runs out). The found block
+    sits after the function's returns.
+  - What matched:
+    `for (...) if (free) goto found; id = 3000; goto alloc; found: ...; id = i; alloc:`.
+  - `break` put the found code inline after the loop. `id = i` on the exhausted path
+    let MSVC merge the two variables (72% → 99%).
 - **The early-out branch goes where the `if` puts it.**
   - `NuTexWidth`, `NuTexHeight` and `NuTexUnRef` test `dec eax; js` to a `xor eax,
     eax; ret` at the end of the function. That's

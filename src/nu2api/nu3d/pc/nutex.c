@@ -2,6 +2,8 @@
 
 #include "numem.h"
 
+#include <string.h>
+
 /* PC textures (PS2: nu3d/ps2/nutex.c): a fixed table of slots holding the Direct3D
  * objects, in PC order. */
 
@@ -13,6 +15,22 @@ void PCFrameLock(void);
 void PCFrameUnlock(void);
 void d3dRelease(void **obj);
 void d3dSetTexture(int stage, void *texture);
+void d3dCreateTextureFromFile(char *fname, void **tex);
+void d3dCreateCubeTextureFromFile(char *fname, void **tex);
+
+/* The Direct3D 9 surface description (layout of D3DSURFACE_DESC). */
+typedef struct d3dsurface_desc_pc_s {
+    int Format;
+    int Type;
+    int Usage;
+    int Pool;
+    int MultiSampleType;
+    int MultiSampleQuality;
+    int Width;
+    int Height;
+} D3DSURFACE_DESC_PC;
+
+D3DSURFACE_DESC_PC *PCGetTextureDesc(void *tex, int level);
 
 /* The next free texture address and a stack of reserved ones (PS2: gs_botfree in the
  * GS code, with the stack after it). */
@@ -30,6 +48,47 @@ static int nutex_reserve_sp;
 
 // GLOBAL: BIONICLE 0x35bd260
 NUSYSTEX tinfo[3000];
+
+/* Where the .dds helpers build their path (size ours). */
+// GLOBAL: BIONICLE 0x348caf8
+static char dds_path[256];
+
+/* The shared reflection, cube and phong textures (names ours). */
+// GLOBAL: BIONICLE 0x348d510
+void *nutex_ref_white;
+
+// GLOBAL: BIONICLE 0x348d514
+void *nutex_ref_grey;
+
+// GLOBAL: BIONICLE 0x348d518
+void *nutex_ref_black;
+
+// GLOBAL: BIONICLE 0x348d51c
+void *nutex_cubemap;
+
+// GLOBAL: BIONICLE 0x348d520
+void *nutex_phongmap;
+
+// GLOBAL: BIONICLE 0x348d52c
+static int initialised;
+
+// GLOBAL: BIONICLE 0x348d538
+static int tpid;
+
+/* Released at close; holds the address of a COM pointer (name ours). */
+// GLOBAL: BIONICLE 0x348d540
+static void **nutex_unknown_348d540;
+
+/* The highest slot taken (name ours). */
+// GLOBAL: BIONICLE 0x348d548
+int nutex_max_slot;
+
+/* A texture id destroyed at close, and a value cleared with it (names ours). */
+// GLOBAL: BIONICLE 0x35bd24c
+int nutex_unknown_tid;
+
+// GLOBAL: BIONICLE 0x348c94c
+int nutex_unknown_348c94c;
 
 // FUNCTION: BIONICLE 0x54b9b0
 NUSYSTEX *NuTexGetSysTex(int tid) {
@@ -130,6 +189,42 @@ void NuTexSetStageTexture(int stage, int tid) {
     }
 }
 
+/* Loads a cube texture from fname with its extension replaced by "dds" (type unused). */
+// FUNCTION: BIONICLE 0x54bb70
+void *NuTexLoadCubeDDS(char *fname, int type) {
+    void *tex;
+    int len;
+    char ext[8];
+
+    strcpy(ext, "dds");
+    tex = NULL;
+    strcpy(dds_path, fname);
+    len = strlen(dds_path);
+    dds_path[len - 3] = ext[0];
+    dds_path[len - 2] = ext[1];
+    dds_path[len - 1] = ext[2];
+    d3dCreateCubeTextureFromFile(dds_path, &tex);
+    return tex;
+}
+
+/* As NuTexLoadCubeDDS for a 2D texture. */
+// FUNCTION: BIONICLE 0x54bbf0
+void *NuTexLoadDDS(char *fname, int type) {
+    void *tex;
+    int len;
+    char ext[8];
+
+    strcpy(ext, "dds");
+    tex = NULL;
+    strcpy(dds_path, fname);
+    len = strlen(dds_path);
+    dds_path[len - 3] = ext[0];
+    dds_path[len - 2] = ext[1];
+    dds_path[len - 1] = ext[2];
+    d3dCreateTextureFromFile(dds_path, &tex);
+    return tex;
+}
+
 /* Reserves bytes of texture memory (in 256-byte blocks, 32-block aligned) and returns
  * its address, or 0 when the stack of reservations is full. */
 // FUNCTION: BIONICLE 0x54bc70
@@ -151,4 +246,144 @@ void NuTexUnReserveEx(int *reserveid) {
     if (nutex_reserve_sp != 0) {
         gs_botfree = reserve_stack[--nutex_reserve_sp];
     }
+}
+
+/* 0x40000 for the texture's type unless it's a bump map or one of the 8/16-bit render
+ * targets (name ours). */
+// FUNCTION: BIONICLE 0x54bce0
+int NuTexTypeFlag(int tid) {
+    if (tid > 0) {
+        switch (tinfo[tid - 1].tex.type) {
+        case NUTEX_RGB16:
+        case NUTEX_RGBA16:
+        case NUTEX_RGB24:
+        case NUTEX_RGBA32:
+        case NUTEX_PAL4:
+        case NUTEX_PAL8:
+        case NUTEX_PAL4_S:
+        case NUTEX_PAL8_S:
+        case NUTEX_RT8:
+        case NUTEX_RTT8:
+        case NUTEX_RT8H:
+        case NUTEX_RT32:
+        case NUTEX_RT24:
+        case NUTEX_RT16:
+        case NUTEX_RTT32:
+        case NUTEX_RTT24:
+        case NUTEX_RTT16:
+        case NUTEX_RZT32:
+        case NUTEX_RZT24:
+        case NUTEX_RZT16:
+        case NUTEX_NUMTEXTURETYPES:
+            return 0x40000;
+        case NUTEX_NRMBUMP8:
+        case NUTEX_RTT8H:
+        case NUTEX_RTT16S:
+            return 0;
+        }
+    }
+    return 0;
+
+}
+
+/* Releases the textures that must be recreated after a device reset, leaving a
+ * non-NULL marker in their texture pointer (name ours). */
+// FUNCTION: BIONICLE 0x54bd30
+void NuTexReleaseForReset(void) {
+    int i;
+
+    for (i = 0; i < 2999; i++) {
+        if (tinfo[i].d3dtexture != NULL && tinfo[i].unknown_30 != 0) {
+            NuTexReleaseD3D(i + 1);
+            tinfo[i].d3dtexture = (void *)1;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x54bd70
+void NuTexClose(void) {
+    int i;
+
+    PCFrameLock();
+    if (nutex_unknown_348d540 != NULL) {
+        d3dRelease(nutex_unknown_348d540);
+        nutex_unknown_348d540 = NULL;
+    }
+    if (nutex_unknown_tid != 0) {
+        NuTexDestroy(nutex_unknown_tid);
+        nutex_unknown_tid = 0;
+        nutex_unknown_348c94c = 0;
+    }
+    d3dRelease(&nutex_ref_white);
+    d3dRelease(&nutex_ref_grey);
+    d3dRelease(&nutex_ref_black);
+    d3dRelease(&nutex_cubemap);
+    d3dRelease(&nutex_phongmap);
+    for (i = 0; i < 3000; i++) {
+        NuTexReleaseD3D(i);
+    }
+    PCFrameUnlock();
+    nutex_alloc_cnt = 0;
+    tpid = 0;
+    initialised = 0;
+}
+
+/* Takes the first free slot (or, with none free, the one past the end) for a texture
+ * loaded from a .dds file and returns its id, or 0 if the file didn't load (name
+ * ours). */
+// FUNCTION: BIONICLE 0x54be20
+int NuTexCreateFromDDS(char *fname) {
+    int i;
+    int id;
+    D3DSURFACE_DESC_PC *desc;
+
+    for (i = 0; i < 3000; i++) {
+        if (tinfo[i].d3dtexture == NULL) {
+            goto found;
+        }
+    }
+    id = 3000;
+    goto alloc;
+found:
+    if (i > nutex_max_slot) {
+        nutex_max_slot = i;
+    }
+    id = i;
+alloc:
+    memset(&tinfo[id], 0, sizeof(NUSYSTEX));
+    tinfo[id].d3dtexture = NuTexLoadDDS(fname, 21);
+    tinfo[id].tex.bits = NULL;
+    tinfo[id].unknown_30 = 0;
+    if (tinfo[id].d3dtexture == NULL) {
+        return 0;
+    }
+    desc = PCGetTextureDesc(tinfo[id].d3dtexture, 0);
+    if (desc != NULL) {
+        tinfo[id].tex.width = desc->Width;
+        tinfo[id].tex.height = desc->Height;
+        tinfo[id].format = desc->Format;
+        tinfo[id].usage = desc->Usage;
+    } else {
+        tinfo[id].tex.width = 0;
+        tinfo[id].tex.height = 0;
+        tinfo[id].format = 0;
+        tinfo[id].usage = 0;
+    }
+    nutex_alloc_cnt++;
+    return id + 1;
+}
+
+/* Loads the shared reflection, cube and phong textures (name ours). */
+// FUNCTION: BIONICLE 0x54bf10
+void NuTexLoadDefaults(void) {
+    // STRING: BIONICLE 0x5e01b4
+    nutex_ref_black = NuTexLoadDDS("pc\\stuff\\ref_black.dds", 23);
+    // STRING: BIONICLE 0x5e019c
+    nutex_ref_white = NuTexLoadDDS("pc\\stuff\\ref_white.dds", 23);
+    // STRING: BIONICLE 0x5e0184
+    nutex_ref_grey = NuTexLoadDDS("pc\\stuff\\ref_grey.dds", 23);
+    // STRING: BIONICLE 0x5e0168
+    nutex_cubemap = NuTexLoadCubeDDS("pc\\stuff\\LegoCubeMap.dds", 21);
+    // STRING: BIONICLE 0x5e0150
+    nutex_phongmap = NuTexLoadCubeDDS("pc\\stuff\\PhongMap.dds", 21);
 }
