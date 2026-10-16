@@ -193,4 +193,7 @@ void NuAnimBuffInit(int njoints, VARIPTR *buff, VARIPTR buffend);
 typedef struct ani3_animheader_s ANI3_ANIMHEADER;
 void ANI_FixUpAddrs(ANI3_ANIMHEADER *AHdr, int Offset);
 
+/* Not decompiled yet (nu3d_stubs.c). */
+void NuAnimData2CalcMatrix(NUANIMDATA *animdata, int NodeNum, float current_frame, NUMTX *Mat);
+
 #endif

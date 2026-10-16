@@ -1170,8 +1170,15 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       instances the shadow light's camera sees), both exact on the first try.
       - New stub `NuRndrGetShadowCamera` (`0x558240`).
       - Hook test: 612 functions redirected.
-- [ ] `NuGScnUpdate` (`0x5485a0`, 562 bytes): the last function of `pc/nugscn.c`
-      without a marker.
+- [x] `NuGScnUpdate` (`0x5485a0`, 89.8%): steps each visible instance animation (waiting
+      for `tfirst`, repeating with `NuFloor`, clamping, playing backwards), re-evaluates
+      its matrix when the time changed (`NuAnimData2CalcMatrix`, `0x553620`, new stub)
+      and offsets it by the instance's position, then runs the cross-fade. What's left
+      is how the stepped time is stored (`fst`/`fstp` in the original, an integer copy in
+      ours) and which slot `NuFloor`'s argument goes through; reusing `dtime` for it
+      fixed that but swapped two locals' slots (78%).
+      - `pc/nugscn.c` is now complete: every function from `0x548350` to `0x54b6b0`
+        has a marker (30 exact or effective, 8 partial).
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.

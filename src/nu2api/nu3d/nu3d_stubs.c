@@ -265,6 +265,10 @@ void d3dCreateIndexBuffer(int length, int usage, int format, int pool, void **ib
 void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb) {
 }
 
+// STUB: BIONICLE 0x553620
+void NuAnimData2CalcMatrix(NUANIMDATA *animdata, int NodeNum, float current_frame, NUMTX *Mat) {
+}
+
 // STUB: BIONICLE 0x551ab0
 int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, int NumJoints, int StartJoint) {
     return 0;

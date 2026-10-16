@@ -2,6 +2,7 @@
 
 #include "folded.h"
 #include "nuanim.h"
+#include "nuanimv3.h"
 #include "nucamera.h"
 #include "nudlist.h"
 #include "nufile.h"
@@ -199,6 +200,80 @@ void NuGSceneProcessCrossFade(NUGSCN *sc) {
     if (sc->crossfadegobj == sc->crossfadefirst) {
         sc->do_crossfade = 0;
     }
+}
+
+/* Steps the scene's instance animations by dt and sets their matrices (the evaluated
+ * matrix, moved by the instance's position), then the cross-fade. */
+// FUNCTION: BIONICLE 0x5485a0
+void NuGScnUpdate(NUGSCN *scn, float dt) {
+    int cnt;
+    NUINSTANCE *i;
+    NUANIMDATA *animdata;
+    float ltime;
+    float dtime;
+    NUMTX *prev_eval_mtx;
+    NUINSTANIM *instanim;
+    float AnimEndTime;
+
+    instanim = scn->instanimblock;
+    prev_eval_mtx = scn->prev_eval_mtx;
+    ltime = 0.0f;
+    if (scn->instanimdata != NULL) {
+        for (cnt = 0; cnt < scn->ninstanims; cnt++, instanim++, prev_eval_mtx++) {
+            i = &scn->instances[instanim->instance_ix];
+            if ((i->flags.visitest || i->flags.novisitest) && i->flags.visible) {
+                animdata = scn->instanimdata[instanim->anim_ix];
+                if (animdata != NULL) {
+                    AnimEndTime = NuAnimEndFrameOld(animdata);
+                    if (instanim->playing) {
+                        dtime = dt * instanim->tfactor + instanim->ltime;
+                        instanim->ltime = dtime;
+                        if (instanim->waiting && dtime >= instanim->tfirst) {
+                            instanim->waiting = 0;
+                            instanim->ltime = dtime - (instanim->tfirst - 1.0f);
+                        }
+                        if (instanim->waiting) {
+                            goto eval;
+                        }
+                        dtime = AnimEndTime + instanim->tinterval;
+                        if (instanim->ltime >= dtime) {
+                            if (instanim->repeating) {
+                                instanim->ltime -= NuFloor((instanim->ltime - 1.0f) / (dtime - 1.0f)) * (AnimEndTime + instanim->tinterval - 1.0f);
+                                ltime = instanim->ltime;
+                            } else {
+                                instanim->playing = 0;
+                                instanim->ltime = AnimEndTime;
+                                ltime = AnimEndTime;
+                            }
+                        } else if (instanim->ltime > AnimEndTime) {
+                            ltime = AnimEndTime;
+                        } else if (instanim->ltime < 1.0f) {
+                            instanim->ltime = 1.0f;
+                            instanim->playing = 0;
+                            ltime = 1.0f;
+                        } else {
+                            ltime = instanim->ltime;
+                        }
+                        if (instanim->backwards) {
+                            ltime = AnimEndTime + 1.0f - ltime;
+                        }
+                    } else {
+                        ltime = instanim->ltime;
+                    }
+                eval:
+                    if (ltime != instanim->prev_eval_time) {
+                        NuAnimData2CalcMatrix(animdata, 0, ltime, prev_eval_mtx);
+                        instanim->prev_eval_time = ltime;
+                    }
+                    instanim->mtx = *prev_eval_mtx;
+                    instanim->mtx._30 += i->mtx._30;
+                    instanim->mtx._31 += i->mtx._31;
+                    instanim->mtx._32 += i->mtx._32;
+                }
+            }
+        }
+    }
+    NuGSceneProcessCrossFade(scn);
 }
 
 /* PC-only, in the place of the PS2's NuGScnSetTmpWkspc and NuGScnSetCfg (name ours). */
