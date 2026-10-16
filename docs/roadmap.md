@@ -913,6 +913,16 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - The only difference left is `nurndr_coord_mode[sp - 1]` naming another global.
       - Hook test: 533 functions redirected; all the text on the title and menus draws
         through it.
+- [ ] `nuanim.c` part 1 (new file; PS2 `nu3d/nuanim.c`). The PC object runs
+      `0x547080–0x548350`: 14 functions, about 4.7 KB, and `NuAnimPaused`
+      (`0x548230`) is stubbed.
+      - Paired so far: `NuAnimDataCalcTime` (`0x547080`), `NuAnimData2CalcTime`
+        (`0x547170`), `NuAnimCurveSetApplyToMatrix` (`0x547e20`), `NuAnimData2Fixup`
+        (`0x548240`), `NuAnimData2LoadBuffEx`/`LoadBuff` (`0x5482b0`/`0x548330`).
+      - The unpaired ones in between (`0x5472c0`, `0x5473e0`, `0x547840`, `0x547de0`,
+        `0x548010`, `0x548220`) should be the curve evaluators and apply-to-joint
+        functions, in PS2 order.
+      - Start with the small and paired ones.
 
 Notes for later units:
 
