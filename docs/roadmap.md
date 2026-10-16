@@ -1441,8 +1441,9 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `instNuGCutLocatorUpdate`; the PS2 inlines it. Places the
       `NuCutSceneRigidCollisionCheck`/`PostRender` pointers.
       - Hook test: 738 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts: the 1453-byte `0x5608a0` camera update (`0x561e80`/`0x562010`, both call `StateAnimEvaluate`), and
-      the 2151-byte `0x562230`, which is gcutscn code (its update), not `nuobject.o`.
+- [ ] `gamelib/gcutscn.c` later parts: the 1453-byte camera update at `0x5608a0`
+      (`instNuGCutCamSysUpdate`) and the 2151-byte instance update at `0x562230`
+      (gcutscn code, not `nuobject.o`).
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
