@@ -5,6 +5,13 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **`fld x; fld st(0); fmul st, st(1); fstp [tmp]; fstp st(0)` is an inlined helper with
+  a result local** (`float result; result = f * f; return result;`): the parameter
+  stays on the stack while the result goes to a temporary. A plain `return f * f;`
+  inlines into the surrounding expression instead. `ReEvalLevelOfDetail`'s max was a
+  macro: `fstp [tmp]; fcom [tmp]; test ah, 0x41; je; fstp st(0); fld [tmp]` for
+  `r = r > v ? r : v`, where an inline function compiled its first use differently.
+
 - **`x = a * b / c` can come out as `a / c * b`.**
   - In `ANI_Ani3ExtractAllNodeCurves`, `b` is `(float)(NumFrames - 1)`, converted once
     and kept in memory for a later compare. With `a * b / c`, MSVC divided first
