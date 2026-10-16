@@ -1262,10 +1262,20 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         table load), a few register and stack-slot choices, and loop-head alignment
         padding that depends on code size.
       - `nu3d/pc/nulight.c` is complete: 8 functions, 6 exact, the two laser draws 91–92%.
-- [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
+- [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 72.7%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
-
+      - 2026-10-16 pass: `ReadSplineSet` 67.5% → 72.7% by copying the points field by
+        field, which put `ptr` in `edi` as in the original. The original still keeps
+        `m` on the stack (its struct copy goes through two temporary pointer
+        registers), and its `FindSplinePtSize` loop reloads `cfg->name`; `while`,
+        `&&`-for and index forms don't reproduce either.
+      - `FixDisplayListBuffers`: the original zero-extends the type and tests it with
+        `sub eax, 0x82; jne`; ours compares the byte. `(int)`/`(unsigned)` casts, an int
+        local, `default:` and extra empty cases change nothing (`type - 0x82` is worse).
+      - `ReadTexAnimSet`: the original reuses `fh`'s `esi` for `tex` and keeps the
+        static `i` in `ecx`; ours gives `i` `esi`. Pointer, `+ i` and relocation
+        spellings and 371 permuter variants change nothing.
 Notes for later units:
 
 - `gameapi/gamelib/edbits.c` on PC (`0x51bb40–0x51c5de`, 11 functions):
