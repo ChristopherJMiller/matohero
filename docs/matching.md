@@ -543,6 +543,10 @@ exact; `tools/permute.py` automates some of them.
   calls `fullslotname`. `path = fullslotname(slotid); fp = fopen(path, "rb");` calls
   first and also defers the call's stack cleanup into one `add esp` (65% → 100% in
   `saveloadASLoad`).
+- **`for (…; lp++, data++)` increments the counter first.** `NuFadeObjInit` walks a
+  group's `FadeInfo` array with a pointer and counts with `lp`; the original bumps `lp`
+  before the pointer. `data++` as the loop body's last statement put the pointer first
+  (effective → exact).
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.

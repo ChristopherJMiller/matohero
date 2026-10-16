@@ -1482,9 +1482,21 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         directory, not the slot folder (a bug in the original).
       - `remove` (`0x5b6afd`) added to `library.h`.
       - Hook test: 753 functions redirected.
-- [ ] `0x5631f0` and `0x5632b0`: two terrain-object helpers (`TerrainGetCur`/`TerrainSetCur`,
-      a table of 0x3c-byte entries) just before `nuobject.o`'s `0x5632f0`; probably
-      `gamelib/ps2/nuobject.o`.
+- [x] `gamelib/pc/nuobject.c` part 1 (new, with `gamelib/nuobject.h`; PS2:
+      `gamelib/ps2/nuobject.c`, fading scenery objects): `NuFadeObjInit` (`0x5631f0`) and
+      `NuFadeObjAllocateGrp` (`0x5632b0`), both exact. PS2 types `NuFadeObjGType` and
+      `FadeInfo`. Places `maxgroups`, `NuFadeObjGroup` and the four counters (PC has no
+      `NuFadeObjGMax` store in `Init`). Identified by the PS2 code: same 0x3c-byte group
+      table, same counter increments (Wave +0x1f5, Dir +0x85, Dir2 +0x179) in
+      `NuFadeObjUpdateArray`.
+      - The game's `DeletePlatinst` is the function the engine's `return 0` stubs were
+        folded into (`0x4b44a0`, `NuZeroFolded`); it's now an alias in `folded.h`.
+        `TerrainSetCur`/`TerrainGetCur` (`0x521b30`/`0x521b40`) stubbed.
+      - Hook test: 755 functions redirected.
+- [ ] `gamelib/pc/nuobject.c` part 2: the rest of the file from `0x5632f0`
+      (`NuFadeObjGetAngleTerrainValues`, the 1182-byte `NuFadeObjCreateMtx` at `0x563390`,
+      `NuFadeObjUpdateArray` at `0x563830`), then the `nuobject.o`/`nurain.o` gap from
+      `0x563a00`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`

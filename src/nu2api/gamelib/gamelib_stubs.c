@@ -1,4 +1,5 @@
 #include "gcutscn.h"
+#include "nuobject.h"
 
 /* Game functions the gamelib code uses, not decompiled yet. */
 
@@ -54,4 +55,14 @@ void DebrisEmitterOrientationMtx(int key, NUMTX *emitrotmtx) {
 
 // STUB: BIONICLE 0x4e5570
 void DebrisEmitterPos(int key, float x, float y, float z) {
+}
+
+/* gamelib/NewTerrain.c */
+// STUB: BIONICLE 0x521b30
+void TerrainSetCur(void *CurrentScene) {
+}
+
+// STUB: BIONICLE 0x521b40
+void *TerrainGetCur(void) {
+    return NULL;
 }

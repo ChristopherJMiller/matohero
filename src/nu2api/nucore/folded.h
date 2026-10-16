@@ -30,9 +30,11 @@ void NuEmptyFolded();
 /* Called through a prototype so the floats aren't promoted to double. */
 #define NuRndrLine3dDbg ((void (*)(float, float, float, float, float, float, unsigned int))NuEmptyFolded)
 
-/* `return 0` in optimized code, folded into a game function at 0x4b44a0: the PS2's VU1
- * stream setup (nu3d/ps2/nustream.c), which has no PC counterpart. */
+/* `return 0` in optimized code, folded at 0x4b44a0 into the game's DeletePlatinst (an
+ * empty `int` function on PS2 too): the PS2's VU1 stream setup (nu3d/ps2/nustream.c),
+ * which has no PC counterpart. */
 int NuZeroFolded();
+#define DeletePlatinst NuZeroFolded
 #define NuRndrSetViewMtx NuZeroFolded
 #define DisplayListPrintItemPS NuZeroFolded
 #define DisplayListCreateFaceonTransformPS ((void *(*)(VARIPTR *, NUMTX *, NUMTL *))NuZeroFolded)
