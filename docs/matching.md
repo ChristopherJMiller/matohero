@@ -472,6 +472,13 @@ exact; `tools/permute.py` automates some of them.
   `DisplayListLinkDynamicMtls` compares it to `int` counters with `jl`/`jle`, so it casts
   `(int)dlist->nmtls` at each use, as `MaterialClipUpdate` already does once.
 
+- **A static function's register arguments can hang on a loop bound or an index type.**
+  `instNuGCutCamSysUpdate` took `icutscene` in the wrong register until three unrelated
+  spellings matched the original: `next_tgt_ix > 0` (not `!= 0`) as the backward loop's
+  guard, the focus index widened into an `int` local before `if (locatornum >= 0)`,
+  and an explicit `else lerp_out = 0;` branch. Each moved
+  the whole function's allocation, so check the convention again after every change.
+
 ## Structure
 
 - **`?:` vs `if`/`else` when storing a float through a pointer.**
@@ -1012,3 +1019,7 @@ exact; `tools/permute.py` automates some of them.
     does match. There, a spilled value is reloaded between the call and the `fstp`,
     and our `add esp` then comes after the store as well.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.
+- **`instNuGCutCamSysUpdate`'s early index load.** Before `next_switch <
+  camchanges->nchanges`, the original loads `camchanges` into `edx` and then widens the
+  byte index; ours widens first. `(int)`, `(unsigned int)`, `!(a >= b)` and swapping
+  the operands (which turns it into `cmp [edx], ecx; jle`) don't fix it.

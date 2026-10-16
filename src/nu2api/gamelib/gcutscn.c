@@ -3,6 +3,7 @@
 #include "nufile.h"
 #include "nufloat.h"
 #include "numtl.h"
+#include "nuquat.h"
 #include "nurndr.h"
 #include "nuspecial.h"
 #include "nuthread.h"
@@ -15,6 +16,15 @@
 #include <float.h>
 #include <stdio.h>
 #include <string.h>
+
+/* |f| through a masked copy of its bits. The original's code differs from NuFabs's
+ * in-place mask (two registers, both stores to one slot); name ours. */
+static __inline float GCutFabs(float f) {
+    int i;
+
+    i = *(int *)&f & 0x7fffffff;
+    return *(float *)&i;
+}
 
 /* Cutscenes (PS2: gamelib/gcutscn.c). Instances are created into one of two lists:
  * active ones, and ones still loading in the background. */
@@ -96,6 +106,32 @@ instNUGCUTSCENE *cutscene_load_instance;
 
 // GLOBAL: BIONICLE 0x34b6d04
 char set_cutscenecammtx;
+
+/* The cutscene camera, for the game's camera code: its matrix, depth-of-field settings and
+ * the point it focuses on. */
+// GLOBAL: BIONICLE 0x3607b00
+NUMTX cutscenecammtx;
+
+// GLOBAL: BIONICLE 0x34b6d08
+int CameraDOFHack;
+
+// GLOBAL: BIONICLE 0x34b6d0c
+float cutscenecam_focalLength;
+
+// GLOBAL: BIONICLE 0x34b6d10
+float cutscenecam_focusDistance;
+
+// GLOBAL: BIONICLE 0x34b6d14
+char cutscenecam_usefocusloc;
+
+// GLOBAL: BIONICLE 0x34b6d18
+float cutscenecam_fstop;
+
+// GLOBAL: BIONICLE 0x34b6d1c
+int cutscenecamchange;
+
+// GLOBAL: BIONICLE 0x3607b40
+NUVEC cutscenecam_focusloc;
 
 // GLOBAL: BIONICLE 0x34b6d05
 char CutSceneCameraCTRL;
@@ -2195,13 +2231,164 @@ static void NuGCutSceneFixPtrs(NUGCUTSCENE *cutscene, int anim_address_offset, i
     cutscene->bbox = cutscene->bbox != NULL ? (NUGCUTBBOX *)(cutscene->address_offset + (int)cutscene->bbox) : NULL;
 }
 
-/* |f| through a masked copy of its bits. The original's code differs from NuFabs's
- * in-place mask (two registers, both stores to one slot); name ours. */
-static __inline float GCutFabs(float f) {
-    int i;
+/* Puts the cutscene camera on the current camera at current_frame: switches cameras and
+ * focus points by their state animations, aims at targets (blending in and out), and
+ * reads the depth of field from the second camera animation. */
+// FUNCTION: BIONICLE 0x5608a0
+static void instNuGCutCamSysUpdate(instNUGCUTSCENE *icutscene, float current_frame) {
+    instNUGCUTCAMSYS *icamsys;
+    NUGCUTCAMSYS *camsys;
+    NUANIMTIME atime;
+    NUGCUTCAM *cutcam;
+    instNUGCUTCAM *icutcam;
+    NUGCUTCAMTGT *cutcamtgt;
+    NUMTX aim_mtx;
+    float lerp_factor;
+    float nframes;
+    NUQUAT q_from;
+    NUQUAT q_to;
+    NUQUAT q_result;
+    int lerp_out;
+    NUVEC campos;
+    unsigned char camchange;
+    unsigned char focusid;
+    float *Results;
+    int locatornum;
+    NUGCUTLOCATOR *locator;
+    NUMTX tmtx;
+    float f;
 
-    i = *(int *)&f & 0x7fffffff;
-    return *(float *)&i;
+    camsys = icutscene->cutscene->cameras;
+    icamsys = icutscene->icameras;
+    cutscenecam_focalLength = 0.0f;
+    cutscenecam_focusDistance = 0.0f;
+    cutscenecam_fstop = 0.0f;
+    cutscenecam_usefocusloc = 0;
+    if ((icutscene->cutscene->version & 0xff) >= 5 && camsys->camfocuschanges != NULL &&
+        StateAnimEvaluate(camsys->camfocuschanges, &icamsys->next_focusswitch, &focusid, current_frame)) {
+        if (focusid != 0xff) {
+            icamsys->current_focusid = (char)icutscene->cutscene->FocusRemapTable[focusid];
+        } else {
+            icamsys->current_focusid = -1;
+        }
+    }
+    if (camsys->camchanges != NULL) {
+        if (StateAnimEvaluate(camsys->camchanges, &icamsys->next_switch, &camchange, current_frame)) {
+            icamsys->current_camera = camchange;
+            icutscene->camera_change = 1;
+            cutscenecamchange = 1;
+        }
+        if (icamsys->next_switch < camsys->camchanges->nchanges &&
+            camsys->camchanges->frames[icamsys->next_switch] - current_frame < 1.0f &&
+            camsys->camchanges->states[icamsys->next_switch] != icamsys->current_camera) {
+            icutscene->eval_frame = f = camsys->camchanges->frames[icamsys->next_switch] - 1.0f;
+            if (icutscene->inverted) {
+                icutscene->eval_frame = icutscene->cutscene->nframes - f;
+            }
+            if (icutscene->eval_frame < 1.0f) {
+                icutscene->eval_frame = 1.0f;
+            }
+        }
+    }
+    while (icamsys->next_tgt_ix < icamsys->ntgts && current_frame >= icamsys->tgts[icamsys->next_tgt_ix].frame) {
+        cutcamtgt = &icamsys->tgts[icamsys->next_tgt_ix];
+        icutcam = &icamsys->icutcams[camsys->remap_table[cutcamtgt->camid]];
+        icutcam->flags |= 2;
+        icutcam->tgt_ix = icamsys->next_tgt_ix;
+        icamsys->next_tgt_ix++;
+    }
+    while (icamsys->next_tgt_ix > 0 && current_frame < icamsys->tgts[icamsys->next_tgt_ix - 1].frame) {
+        icamsys->next_tgt_ix--;
+        cutcamtgt = &icamsys->tgts[icamsys->next_tgt_ix];
+        icutcam = &icamsys->icutcams[camsys->remap_table[cutcamtgt->camid]];
+        icutcam->flags |= 2;
+        icutcam->tgt_ix = icamsys->next_tgt_ix;
+    }
+    if (icamsys->current_camera >= 0) {
+        CutSceneCameraCTRL = 1;
+        CameraDOFHack = 2;
+    } else {
+        CutSceneCameraCTRL = 0;
+    }
+    if (icamsys->current_camera >= 0) {
+        cutcam = &camsys->cutcams[icamsys->current_camera];
+        icutcam = &icamsys->icutcams[icamsys->current_camera];
+        if ((cutcam->flags & 1) && cutcam->anim_ix < NuAnimNumNodes(camsys->camanim)) {
+            if ((icutscene->cutscene->version & 0xff) >= 5 && camsys->camanim2 != NULL &&
+                *(int *)camsys->camanim2 >= 0x414e4934 && *(int *)camsys->camanim2 <= 0x414e4935) {
+                Results = NuAnimCurveExtractAllNodeCurves_3((ANI3_ANIMHEADER *)camsys->camanim2, cutcam->anim_ix, icutscene->eval_frame, NULL);
+                cutscenecam_fstop = Results[2];
+                cutscenecam_focalLength = Results[0] * 1.3f;
+                if (cutcam->CamAnimFlags & 2) {
+                    cutscenecam_focusDistance = Results[1];
+                } else if (camsys->camfocuschanges != NULL) {
+                    locatornum = icamsys->current_focusid;
+                    if (locatornum >= 0) {
+                        locator = &icutscene->cutscene->locators->locators[locatornum];
+                        if (locator->anim != NULL) {
+                            NuGCutLocatorCalcMtx(locator, current_frame, &tmtx, NULL);
+                            if (locator->flags & LOCATOR_GOT_PIVOT) {
+                                NuMtxPreTranslate(&tmtx, &locator->pivot);
+                            }
+                            if (icutscene->has_mtx) {
+                                NuMtxMul(&tmtx, &tmtx, &icutscene->mtx);
+                            }
+                            NuMtxGetTranslation(&tmtx, &cutscenecam_focusloc);
+                            cutscenecam_usefocusloc = 1;
+                        }
+                    }
+                }
+            }
+            if (*(int *)camsys->camanim >= 0x414e4934 && *(int *)camsys->camanim <= 0x414e4935) {
+                NuAnimCurve2SetApplyToMatrix_3((ANI3_ANIMHEADER *)camsys->camanim, cutcam->anim_ix, icutscene->eval_frame, &cutscenecammtx);
+            } else {
+                NuAnimData2CalcTime(camsys->camanim, icutscene->eval_frame, &atime);
+                NuAnimCurve2SetApplyToMatrix(&camsys->camanim->curves[camsys->camanim->ncurves * cutcam->anim_ix],
+                                             &camsys->camanim->curveflags[camsys->camanim->ncurves * cutcam->anim_ix],
+                                             camsys->camanim->curvesetflags[cutcam->anim_ix], &atime, &cutscenecammtx);
+            }
+        } else {
+            cutscenecammtx = cutcam->mtx;
+        }
+        if (icutscene->has_mtx) {
+            NuMtxMul(&cutscenecammtx, &cutscenecammtx, &icutscene->mtx);
+        }
+        set_cutscenecammtx = 1;
+        if (icutcam->flags & 2) {
+            cutcamtgt = &icamsys->tgts[icutcam->tgt_ix];
+            nframes = GCutFabs(cutcamtgt->nframes);
+            if (NuFsign(cutcamtgt->nframes) < 0.0f) {
+                lerp_out = 1;
+                if (cutcamtgt->frame + nframes <= current_frame) {
+                    icutcam->flags &= ~2;
+                    return;
+                }
+            } else {
+                lerp_out = 0;
+            }
+            campos = *(NUVEC *)&cutscenecammtx._30;
+            aim_mtx = cutscenecammtx;
+            NuMtxLookAtZ(&aim_mtx, cutcamtgt->tgt);
+            if (nframes > 0.01f) {
+                lerp_factor = (current_frame - cutcamtgt->frame) / nframes;
+                if (lerp_factor > 1.0f) {
+                    lerp_out = 1;
+                } else if (lerp_factor < 0.0f) {
+                    lerp_out = 0;
+                }
+            } else {
+                lerp_factor = 1.0f;
+            }
+            if (lerp_out) {
+                lerp_factor = 1.0f - lerp_factor;
+            }
+            NuMtxToQuat(&aim_mtx, &q_to);
+            NuMtxToQuat(&cutscenecammtx, &q_from);
+            NuQuatSlerp(&q_result, &q_from, &q_to, lerp_factor);
+            NuQuatToMtx(&q_result, &cutscenecammtx);
+            *(NUVEC *)&cutscenecammtx._30 = campos;
+        }
+    }
 }
 
 /* Points a lookat locator's character's eyes at the locator and blinks it: the eye
@@ -2753,6 +2940,7 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     instNuGCutScenePrevChunk(icutscene, icutscene->cframe);
     instNuGCutLocatorSysReset(icutscene);
     instNuGCutRigidSysUpdate(icutscene, icutscene->cframe, a);
+    instNuGCutCamSysUpdate(icutscene, icutscene->cframe);
     instNuGCutRigidSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);
