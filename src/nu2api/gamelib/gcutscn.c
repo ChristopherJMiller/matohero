@@ -11,6 +11,14 @@
 // GLOBAL: BIONICLE 0x617140
 int NuGCutAudioStream = -1;
 
+/* The curves NuGCutLocatorIsVisble_3 extracts: the visibility curve of a 4-curve
+ * (sound) locator, or the rate and visibility curves of a full one. */
+// GLOBAL: BIONICLE 0x617144
+signed char CurveFilterSFX[2] = {3, -1};
+
+// GLOBAL: BIONICLE 0x617148
+signed char CurveFilterLOCATOR[3] = {6, 7, -1};
+
 // GLOBAL: BIONICLE 0x34b6cf0
 static instNUGCUTSCENE *background_cutscene_instances;
 
@@ -245,6 +253,158 @@ static void NuGCutLocatorSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, i
             }
         }
     }
+}
+
+/* Flips a locator matrix from the exporter's handedness. */
+#define GCUT_FLIPMTX(m)       \
+    {                         \
+        (m)->_02 = -(m)->_02; \
+        (m)->_12 = -(m)->_12; \
+        (m)->_20 = -(m)->_20; \
+        (m)->_21 = -(m)->_21; \
+        (m)->_23 = -(m)->_23; \
+        (m)->_32 = -(m)->_32; \
+    }
+
+/* A locator's matrix from 'ANI4'/'ANI5' curves: rotation (curves 3-5, radians),
+ * translation (0-2), then the locator's own offset. */
+// FUNCTION: BIONICLE 0x55dfc0
+float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_frame) {
+    float *CurveResults;
+    NUVEC t;
+    NUVEC r;
+    NUANGVEC rf;
+
+    CurveResults = NuAnimCurveExtractAllNodeCurves_3((ANI3_ANIMHEADER *)locator->anim, 0, current_frame, NULL);
+    if (((ANI3_ANIMHEADER *)locator->anim)->curvesetflags[0] & 1) {
+        r.x = CurveResults[3];
+        r.y = CurveResults[4];
+        r.z = CurveResults[5];
+        rf.x = (int)(r.x * 10430.378f);
+        rf.y = (int)(r.y * 10430.378f);
+        rf.z = (int)(r.z * 10430.378f);
+        NuMtxSetRotateXYZ(mtx, &rf);
+    } else {
+        NuMtxSetIdentity(mtx);
+    }
+    t.x = CurveResults[0];
+    t.y = CurveResults[1];
+    t.z = CurveResults[2];
+    NuMtxTranslate(mtx, &t);
+    GCUT_FLIPMTX(mtx);
+    NuMtxTranslate(mtx, (NUVEC *)&locator->mtx._30);
+    return CurveResults;
+}
+
+// FUNCTION: BIONICLE 0x55e0c0
+float *NuGCutLocatorCalcMtx(NUGCUTLOCATOR *locator, float current_frame, NUMTX *mtx, NUANIMTIME *atime) {
+    NUANIMCURVE2 *curves;
+    char *curveflags;
+    NUVEC t;
+    NUVEC r;
+    NUANGVEC rf;
+
+    if (locator->anim != NULL) {
+        if (*(int *)locator->anim >= 0x414e4934 && *(int *)locator->anim <= 0x414e4935) {
+            return NuGCutLocatorCalcMtx_3(locator, mtx, current_frame);
+        }
+        curves = locator->anim->curves;
+        curveflags = locator->anim->curveflags;
+        if (*locator->anim->curvesetflags & 1) {
+            if (curveflags[3] == 0) {
+                r.x = curves[3].data.constant;
+            } else {
+                r.x = NuAnimCurve2CalcValEx(&curves[3], atime, curveflags[3]);
+            }
+            if (curveflags[4] == 0) {
+                r.y = curves[4].data.constant;
+            } else {
+                r.y = NuAnimCurve2CalcValEx(&curves[4], atime, curveflags[4]);
+            }
+            if (curveflags[5] == 0) {
+                r.z = curves[5].data.constant;
+            } else {
+                r.z = NuAnimCurve2CalcValEx(&curves[5], atime, curveflags[5]);
+            }
+            rf.x = (int)(r.x * 10430.378f);
+            rf.y = (int)(r.y * 10430.378f);
+            rf.z = (int)(r.z * 10430.378f);
+            NuMtxSetRotateXYZ(mtx, &rf);
+        } else {
+            NuMtxSetIdentity(mtx);
+        }
+        if (curveflags[0] == 0) {
+            t.x = curves[0].data.constant;
+        } else {
+            t.x = NuAnimCurve2CalcValEx(&curves[0], atime, curveflags[0]);
+        }
+        if (curveflags[1] == 0) {
+            t.y = curves[1].data.constant;
+        } else {
+            t.y = NuAnimCurve2CalcValEx(&curves[1], atime, curveflags[1]);
+        }
+        if (curveflags[2] == 0) {
+            t.z = curves[2].data.constant;
+        } else {
+            t.z = NuAnimCurve2CalcValEx(&curves[2], atime, curveflags[2]);
+        }
+        NuMtxTranslate(mtx, &t);
+        GCUT_FLIPMTX(mtx);
+        NuMtxTranslate(mtx, (NUVEC *)&locator->mtx._30);
+        return NULL;
+    }
+    *mtx = locator->mtx;
+    return NULL;
+}
+
+/* Rounds to the nearest int, halves away from zero. */
+#define GCUT_ROUND(v) ((v) < 0.0f ? (int)((v) - 0.5f) : (int)((v) + 0.5f))
+
+// FUNCTION: BIONICLE 0x55e2b0
+int NuGCutLocatorIsVisble_3(NUGCUTLOCATOR *locator, float current_frame, float *rate) {
+    float *CurveResults;
+    int is_visible;
+    signed char *VisCurve;
+
+    VisCurve = ((ANI3_ANIMHEADER *)locator->anim)->NumCurves == 4 ? CurveFilterSFX : CurveFilterLOCATOR;
+    CurveResults = NuAnimCurveExtractAllNodeCurves_3((ANI3_ANIMHEADER *)locator->anim, 0, current_frame, VisCurve);
+    if (((ANI3_ANIMHEADER *)locator->anim)->NumCurves == 4) {
+        return GCUT_ROUND(CurveResults[3]);
+    }
+    is_visible = GCUT_ROUND(CurveResults[7]);
+    if (is_visible && rate != NULL) {
+        *rate = CurveResults[6];
+    }
+    return is_visible;
+}
+
+// FUNCTION: BIONICLE 0x55e350
+int NuGCutLocatorIsVisble(NUGCUTLOCATOR *locator, float current_frame, NUANIMTIME *atime, float *rate) {
+    int is_visible;
+    NUANIMCURVE2 *curves;
+    char *curveflags;
+
+    if (locator->anim != NULL) {
+        if (*(int *)locator->anim >= 0x414e4934 && *(int *)locator->anim <= 0x414e4935) {
+            return NuGCutLocatorIsVisble_3(locator, current_frame, rate);
+        }
+        curves = locator->anim->curves;
+        curveflags = locator->anim->curveflags;
+        if (locator->anim->ncurves == 4) {
+            is_visible = (int)(curveflags[3] == 0 ? curves[3].data.constant : NuAnimCurve2CalcValEx(&curves[3], atime, curveflags[3]));
+        } else {
+            is_visible = (int)(curveflags[7] == 0 ? curves[7].data.constant : NuAnimCurve2CalcValEx(&curves[7], atime, curveflags[7]));
+            if (is_visible && rate != NULL) {
+                *rate = curveflags[6] == 0 ? curves[6].data.constant : NuAnimCurve2CalcValEx(&curves[6], atime, curveflags[6]);
+            }
+        }
+    } else {
+        is_visible = locator->flags & 8;
+        if (is_visible && rate != NULL) {
+            *rate = locator->rate;
+        }
+    }
+    return is_visible;
 }
 
 /* The index of the locator callbacks called name, or -1 (inline in saga; name ours). */

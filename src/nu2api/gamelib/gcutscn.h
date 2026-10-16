@@ -7,6 +7,8 @@
 
 #include "nuanim.h"
 #include "nucamera.h"
+#include "nuanimbuffer.h"
+#include "nuanimv3.h"
 #include "nuhgobj.h"
 #include "numtl.h"
 #include "numath.h"
@@ -248,6 +250,10 @@ void instNuGCutSceneDisable(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneWaitAtEnd(instNUGCUTSCENE *icutscene, int wait);
 void NuGCutSetCutAudioStream(int stream);
 int FindMtlInHGObj(NUHGOBJ *hgobj, int MtlId);
+float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_frame);
+float *NuGCutLocatorCalcMtx(NUGCUTLOCATOR *locator, float current_frame, NUMTX *mtx, NUANIMTIME *atime);
+int NuGCutLocatorIsVisble_3(NUGCUTLOCATOR *locator, float current_frame, float *rate);
+int NuGCutLocatorIsVisble(NUGCUTLOCATOR *locator, float current_frame, NUANIMTIME *atime, float *rate);
 
 /* Game code, not decompiled yet (gamelib_stubs.c). */
 float SlowButSafeDiv(float Numerator, float Denominator);

@@ -280,6 +280,10 @@ exact; `tools/permute.py` automates some of them.
   a two-label case into two identical bodies compiles the same as sharing one.
   `tools/permute.py --try` with generated variants (one case block moved to each
   position) finds this quickly.
+- **The arm placed first is the `?:`'s first arm.** In the locator functions the
+  original tests a curve's key type and falls through to the constant
+  (`curveflags[i] == 0 ? curves[i].data.constant : NuAnimCurve2CalcValEx(..)`); written
+  the other way round, the call came first (32.5% → effective, 71% → 97%).
 - **Two calls in an `if`/`else` can be cross-jumped into one.** The original
   `instNuGCutSceneClipTest` pushes the same two leading arguments, then branches to
   push either `&icutscene->mtx` or `&numtx_identity` (with the next argument pushed in
@@ -910,4 +914,7 @@ exact; `tools/permute.py` automates some of them.
   original cleans the 4-byte argument with `add esp, 4` and we emit `pop ecx`
   (`NuPowFast`, `NuVecDist`, `NuVecXZDist`). `/G5`–`/G7`, `/Ox`, `/Gy`, `/GF` and
   `/Ob1` don't change it. Probably source-level, not found yet.
+  The same family: after a call whose float result is stored, the original does
+  `fstp [slot]` before `add esp, 0xc` and ours pops the arguments first
+  (`NuGCutLocatorCalcMtx`, 97.2%). `if`/`else` instead of `?:` doesn't change it.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.

@@ -1298,11 +1298,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `FindLocatorFn` (`0x55e460`, static, name ours, over `locatorfns` at `0x34b6d6c`)
       and `FindMtlInHGObj`. Camera and locator system types are added to `gcutscn.h`.
       - Hook test: 675 functions redirected.
-- [ ] `gamelib/gcutscn.c` part 3: the rest of `0x55d9e0`–`0x55e4df`. `0x55d9e0` (596
-      bytes) and `0x55dc40` (376) copy the next streamed buffer's header and animation
-      pointers (rigid, character, locator and trigger systems; PS2 `copyAnims` is one of
-      them). Then `NuGCutLocatorCalcMtx_3` (250), `NuGCutLocatorCalcMtx` (489),
-      `0x55e2b0` (156, called by `NuGCutLocatorIsVisble`) and `NuGCutLocatorIsVisble`.
+- [x] `gamelib/gcutscn.c` part 3: the locator functions. `NuGCutLocatorCalcMtx_3`
+      (`0x55dfc0`) and `NuGCutLocatorIsVisble_3` (`0x55e2b0`) are exact;
+      `NuGCutLocatorIsVisble` (`0x55e350`) is effective; `NuGCutLocatorCalcMtx`
+      (`0x55e0c0`) is 97.2%: the original stores each curve result before popping the
+      call's arguments, and ours pops first. Places `CurveFilterSFX`/`CurveFilterLOCATOR`
+      (`0x617144`/`0x617148`).
+      - Hook test: 678 functions redirected.
+- [ ] `gamelib/gcutscn.c` part 4: `0x55d9e0` (596 bytes) and `0x55dc40` (376), which copy
+      the next streamed buffer's header and animation pointers (rigid, character,
+      locator and trigger systems; PS2 `copyAnims` is one of them). They need the rigid,
+      character and trigger system types.
 - [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55e4e0`–`0x55f01f` (lookat
       and debris locators, `NuGCutRigidSysFixUp`), `0x55f020`–`0x5601b5` (rigid and
       character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then
