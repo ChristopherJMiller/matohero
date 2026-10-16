@@ -1690,8 +1690,9 @@ static int StateAnimEvaluate(NUSTATEANIM *stateanim, unsigned char *lastix, unsi
     return statechanged;
 }
 
+/* Inlined in some callers, called by others. */
 // FUNCTION: BIONICLE 0x5600f0
-static NUSTATEANIM *StateAnimFixPtrs(NUSTATEANIM *sanim, int address_offset) {
+static __inline NUSTATEANIM *StateAnimFixPtrs(NUSTATEANIM *sanim, int address_offset) {
     sanim = sanim != NULL ? (NUSTATEANIM *)((int)sanim + address_offset) : NULL;
     if (sanim != NULL) {
         sanim->frames = sanim->frames != NULL ? (float *)((int)sanim->frames + address_offset) : NULL;
@@ -1925,6 +1926,193 @@ void instNuGCutSceneSetMtx(instNUGCUTSCENE *icutscene, NUMTX *mtx) {
     instNuGCutSceneCalculateCentre(icutscene, &icutscene->mtx);
 }
 
+/* Turns the camera system's file offsets into pointers, with its animations. */
+// FUNCTION: BIONICLE 0x5607f0
+static void NuGCutCamsSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, int anim_address_offset, int RelocateFlag) {
+    NUGCUTCAMSYS *camsys;
+
+    if (cutscene->cameras != NULL) {
+        cutscene->cameras = (NUGCUTCAMSYS *)((int)cutscene->cameras + address_offset);
+        camsys = cutscene->cameras;
+        camsys->cutcams = camsys->cutcams != NULL ? (NUGCUTCAM *)((int)camsys->cutcams + address_offset) : NULL;
+        if (anim_address_offset != 0) {
+            if ((cutscene->version & 0xff) >= 5) {
+                if (camsys->camanim2 != NULL) {
+                    camsys->camanim2 = NuAnimData2FixPtrs(camsys->camanim2, anim_address_offset, RelocateFlag);
+                }
+                camsys->camfocuschanges = StateAnimFixPtrs(camsys->camfocuschanges, anim_address_offset);
+            }
+            if (camsys->camanim != NULL) {
+                camsys->camanim = NuAnimData2FixPtrs(camsys->camanim, anim_address_offset, RelocateFlag);
+            }
+            camsys->camchanges = StateAnimFixPtrs(camsys->camchanges, anim_address_offset);
+        }
+    }
+}
+
+/* Turns the rigid system's file offsets into pointers, with the animations and names. */
+// FUNCTION: BIONICLE 0x561300
+static void NuGCutRigidSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, int anim_address_offset, int RelocateFlag) {
+    NUGCUTRIGIDSYS *rigidsys;
+    NUGCUTRIGID *rigid;
+    int i;
+
+    if (cutscene->rigids != NULL) {
+        cutscene->rigids = (NUGCUTRIGIDSYS *)((int)cutscene->rigids + address_offset);
+        rigidsys = cutscene->rigids;
+        rigidsys->rigids = rigidsys->rigids != NULL ? (NUGCUTRIGID *)((int)rigidsys->rigids + address_offset) : NULL;
+        if (rigidsys->rigids != NULL) {
+            for (i = 0; i < rigidsys->nrigids; i++) {
+                rigid = &rigidsys->rigids[i];
+                if (rigid->name != NULL) {
+                    if (RelocateFlag == 0) {
+                        rigid->name = cutscene->name_table + (int)rigid->name - 1;
+                    } else {
+                        rigid->name += address_offset;
+                    }
+                }
+                if (anim_address_offset != 0) {
+                    if (rigid->anim != NULL) {
+                        rigid->anim = NuAnimData2FixPtrs(rigid->anim, anim_address_offset, RelocateFlag);
+                    }
+                    rigid->visibiltyanim = StateAnimFixPtrs(rigid->visibiltyanim, anim_address_offset);
+                }
+            }
+        }
+    }
+}
+
+/* Shows or hides each sourced, non-instanced rigid by its visibility animation and puts
+ * it on its matrix at current_frame. */
+// FUNCTION: BIONICLE 0x5613f0
+static void instNuGCutRigidSysEnd(instNUGCUTSCENE *icutscene, float current_frame) {
+    NUGCUTSCENE *cutscene;
+    NUGCUTRIGIDSYS *rigidsys;
+    instNUGCUTRIGIDSYS *irigidsys;
+    NUGCUTRIGID *rigid;
+    instNUGCUTRIGID *irigid;
+    int i;
+    NUMTX mtx;
+    unsigned char newvisibilitystate;
+
+    cutscene = icutscene->cutscene;
+    rigidsys = cutscene->rigids;
+    irigidsys = icutscene->irigids;
+    for (i = 0; i < rigidsys->nrigids; i++) {
+        rigid = &rigidsys->rigids[i];
+        irigid = &irigidsys->irigids[i];
+        if ((rigid->flags & CUTRIGID_IS_SOURCED) && !(rigid->flags & CUTRIGID_IS_INSTANCE)) {
+            if (rigid->visibiltyanim != NULL &&
+                StateAnimEvaluate(rigid->visibiltyanim, (unsigned char *)&irigid->visibleframeix, &newvisibilitystate, current_frame)) {
+                if (newvisibilitystate) {
+                    NuSpecialSetVisibility(&irigid->special, 1);
+                } else {
+                    NuSpecialSetVisibility(&irigid->special, 0);
+                }
+            }
+            if (NuSpecialGetVisibilityFn(&irigid->special)) {
+                NuGCutRigidCalcMtx(rigid, current_frame, &mtx);
+                if (icutscene->has_mtx) {
+                    NuMtxMul(&mtx, &mtx, &icutscene->mtx);
+                }
+                NuSpecialSetDrawMtx(&irigid->special, &mtx);
+            }
+        }
+    }
+}
+
+/* Turns the trigger system's file offsets into pointers. */
+// FUNCTION: BIONICLE 0x561500
+static void NuGCutTriggerSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, int RelocateFlag) {
+    NUGCUTTRIGGERSYS *triggersys;
+    NUGCUTTRIGGER *trigger;
+    int i;
+
+    if (cutscene->triggersys != NULL) {
+        cutscene->triggersys = (NUGCUTTRIGGERSYS *)((int)cutscene->triggersys + address_offset);
+        triggersys = cutscene->triggersys;
+        triggersys->triggers = triggersys->triggers != NULL ? (NUGCUTTRIGGER *)((int)triggersys->triggers + address_offset) : NULL;
+        if (triggersys->triggers != NULL) {
+            for (i = 0; i < triggersys->ntriggers; i++) {
+                trigger = &triggersys->triggers[i];
+                trigger->triggername = trigger->triggername != NULL ? trigger->triggername + address_offset : NULL;
+                trigger->enableflag1anim = StateAnimFixPtrs(trigger->enableflag1anim, address_offset);
+            }
+        }
+    }
+}
+
+/* Sets each scene trigger's enable flag from its cutscene trigger's animation. */
+// FUNCTION: BIONICLE 0x561590
+static void instNuGCutTriggerSysUpdate(instNUGCUTSCENE *icutscene, float current_frame) {
+    int i;
+    instNUGCUTTRIGGERSYS *icuttrigsys;
+    NUGCUTTRIGGERSYS *cuttrigsys;
+    NUGCUTTRIGGER *cuttrig;
+    unsigned char value;
+
+    icuttrigsys = icutscene->itriggersys;
+    cuttrigsys = icutscene->cutscene->triggersys;
+    for (i = 0; i < cuttrigsys->ntriggers; i++) {
+        cuttrig = &cuttrigsys->triggers[i];
+        if (cuttrig->enableflag1anim != NULL &&
+            StateAnimEvaluate(cuttrig->enableflag1anim, (unsigned char *)&icuttrigsys->itriggers[i].next_ix, &value, current_frame)) {
+            if (value) {
+                icuttrigsys->itriggersys->itriggers[cuttrig->ix].enableflags |= 1;
+            } else {
+                icuttrigsys->itriggersys->itriggers[cuttrig->ix].enableflags &= ~1;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x561620
+static void instNuGCutTriggerSysReset(instNUGCUTSCENE *icutscene) {
+    int i;
+    instNUGCUTTRIGGERSYS *icuttrigsys;
+    NUGCUTTRIGGERSYS *cuttrigsys;
+    NUGCUTTRIGGER *cuttrig;
+    instNUGCUTTRIGGER *icuttrig;
+    unsigned char value;
+
+    icuttrigsys = icutscene->itriggersys;
+    cuttrigsys = icutscene->cutscene->triggersys;
+    for (i = 0; i < cuttrigsys->ntriggers; i++) {
+        cuttrig = &cuttrigsys->triggers[i];
+        icuttrig = &icuttrigsys->itriggers[i];
+        icuttrig->next_ix = 0;
+        if (StateAnimEvaluate(cuttrig->enableflag1anim, (unsigned char *)&icuttrig->next_ix, &value, 1.0f)) {
+            if (value) {
+                icuttrigsys->itriggersys->itriggers[cuttrig->ix].enableflags |= 1;
+            } else {
+                icuttrigsys->itriggersys->itriggers[cuttrig->ix].enableflags &= ~1;
+            }
+        }
+    }
+}
+
+/* Turns a loaded cutscene's file offsets into pointers (inline on PS2; name ours). */
+// FUNCTION: BIONICLE 0x5616b0
+static void NuGCutSceneFixPtrs(NUGCUTSCENE *cutscene, int anim_address_offset, int RelocateFlag) {
+    cutscene->name_table = cutscene->name_table != NULL ? cutscene->address_offset + cutscene->name_table : NULL;
+    if (cutscene->cameras != NULL) {
+        NuGCutCamsSysFixPtrs(cutscene, cutscene->address_offset, anim_address_offset, RelocateFlag);
+    }
+    if (cutscene->locators != NULL) {
+        NuGCutLocatorSysFixPtrs(cutscene, cutscene->address_offset, anim_address_offset, RelocateFlag);
+    }
+    if (cutscene->rigids != NULL) {
+        NuGCutRigidSysFixPtrs(cutscene, cutscene->address_offset, anim_address_offset, RelocateFlag);
+    }
+    if (cutscene->chars != NULL) {
+        NuGCutCharSysFixPtrs(cutscene, cutscene->address_offset, anim_address_offset, RelocateFlag);
+    }
+    if (cutscene->triggersys != NULL) {
+        NuGCutTriggerSysFixPtrs(cutscene, cutscene->address_offset, RelocateFlag);
+    }
+    cutscene->bbox = cutscene->bbox != NULL ? (NUGCUTBBOX *)(cutscene->address_offset + (int)cutscene->bbox) : NULL;
+}
+
 /* Calls the static clip test so it is emitted (with its register argument) until its
  * caller, instNuGCutSceneUpdate, is decompiled. */
 void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
@@ -1933,18 +2121,19 @@ void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
 
 /* The same for the statics below, until their callers are decompiled. */
 void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff, int a, int b) {
-    NuGCutLocatorSysFixPtrs(icutscene->cutscene, a, b, a);
+    NuGCutSceneFixPtrs(icutscene->cutscene, a, b);
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
     copyAnims(icutscene->cutscene, icutscene->Firstcutscene);
     instNuGCutLocatorSysReset(icutscene);
     instNuGCutLocatorSysEnd(icutscene->ilocators, icutscene->cutscene->locators);
     instNuGCutDebrisLocatorUpdate(icutscene->cutscene->locators, icutscene->ilocators->ilocators, icutscene->cutscene->locators->locators, icutscene->cframe, mtx);
     instNuGCutRigidSysReset(icutscene->irigids, icutscene->cutscene->rigids);
-    NuGCutCharSysFixPtrs(icutscene->cutscene, a, b, a);
     instNuCGutCharSysDestroy(icutscene);
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);
-    icutscene->cutscene->cameras->camchanges = StateAnimFixPtrs(icutscene->cutscene->cameras->camchanges, a);
+    instNuGCutRigidSysEnd(icutscene, icutscene->cframe);
+    instNuGCutTriggerSysUpdate(icutscene, icutscene->cframe);
+    instNuGCutTriggerSysReset(icutscene);
 }
 
 /* The same for StateAnimEvaluate, in the shape of its real callers. */

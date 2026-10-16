@@ -948,6 +948,9 @@ exact; `tools/permute.py` automates some of them.
   so `newstate` stays on the stack and is loaded at entry. Ours gives it `edi` and
   passes it there, and everything after differs. Callers don't decide this: a caller
   with every callee-saved register busy gives the same result.
+  The three callers in gcutscn (`instNuGCutRigidSysEnd`, `instNuGCutTriggerSysUpdate`
+  and `Reset`) then pass `newstate` in `edi` instead of pushing it, and all fall to
+  40–50%. So this one function costs four.
 - **`NuMtlGetForcedVariant` (83%): an address-taken loop variable.** The original
   keeps its list cursor in its stack slot as well as `eax` (a `mov [esp+8], eax` after
   each `NuLstGetNext`), because the slot's address goes to `NuMtlCreateVariants` after

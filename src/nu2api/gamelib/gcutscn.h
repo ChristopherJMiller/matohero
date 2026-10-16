@@ -238,6 +238,20 @@ typedef struct instNUGCUTTRIGGER_s {
     char pad[3];
 } instNUGCUTTRIGGER;
 
+/* The scene trigger system's instance (nutrigger; only the parts used here are typed). */
+typedef struct instNUTRIGGER_s {
+    short hitpoints;
+    unsigned char enableflags;
+    char flags;
+} instNUTRIGGER;
+
+typedef struct instNUTRIGGERSYS_s {
+    struct instNUTRIGGERSYS_s *next;
+    struct instNUTRIGGERSYS_s *prev;
+    struct NUTRIGGERSYS_s *triggersys;
+    instNUTRIGGER *itriggers;
+} instNUTRIGGERSYS;
+
 typedef struct instNUGCUTTRIGGERSYS_s {
     struct instNUTRIGGERSYS_s *itriggersys;
     instNUGCUTTRIGGER *itriggers;

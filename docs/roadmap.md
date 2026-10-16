@@ -1386,10 +1386,25 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         called from `SetPos`/`SetMtx`. `instNuGCutCharSysStop` gets the PS2's unused
         `current_frame` back.
       - Hook test: 719 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts: `0x5606a0`–`0x56222f` (buffer swap and chaining,
-      the 1453-byte `0x5608a0` camera update, `instNuGCutLookAtLocatorUpdate`, rigid and
-      trigger systems, reset/end/jump-to-end, `instNuGCutLocatorUpdate`, rigid update
-      and render, `instNuGCutSceneDestroy`); `nuobject.o` starts at `0x562230`.
+- [x] `gamelib/gcutscn.c` part 12: pointer fix-up and the trigger system. Exact (4):
+      `NuGCutCamsSysFixPtrs` (all four arguments in registers), `NuGCutRigidSysFixPtrs`,
+      `NuGCutTriggerSysFixPtrs` (the PC drops `RelocateFlag`) and `NuGCutSceneFixPtrs`
+      (`0x5616b0`, name ours; inline on PS2 in `NuGCutSceneLoad`/`LoadAddr`).
+      `StateAnimFixPtrs` is now `static __inline`. MSVC inlines it in two of the four
+      calls and calls it in the others, as the original does.
+      - `instNuGCutRigidSysEnd` (`0x5613f0`), `instNuGCutTriggerSysUpdate` (`0x561590`)
+        and `instNuGCutTriggerSysReset` (`0x561620`) are only 40–50%. They call
+        `StateAnimEvaluate`, and its `newstate` goes in `edi` instead of on the stack,
+        which changes every call site. Fixing `StateAnimEvaluate` fixes all three.
+        Parameter orders and ternary stores don't help.
+      - Types: `instNUTRIGGER`/`instNUTRIGGERSYS` (partial).
+      - Hook test: 723 functions redirected.
+- [ ] `gamelib/gcutscn.c` later parts: `0x5606a0` (backwards chunk step, `esi` + frame),
+      the 1453-byte `0x5608a0` camera update, `instNuGCutLookAtLocatorUpdate`
+      (`0x560e60`), `0x561750`/`0x5619a0` (the two loaders `CutSceneManager` calls),
+      reset/end/jump-to-end (`0x561a00`–`0x561d6f`), `instNuGCutLocatorUpdate`, rigid
+      update and render, `instNuGCutSceneDestroy`, and the 2151-byte `0x562230`, which
+      is gcutscn code (its update), not `nuobject.o`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
