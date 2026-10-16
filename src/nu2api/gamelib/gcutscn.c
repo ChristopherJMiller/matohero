@@ -1,7 +1,9 @@
 #include "gcutscn.h"
 
+#include "nuspecial.h"
 #include "nustring.h"
 #include "nutexanim.h"
+#include "nuvu0.h"
 
 #include <float.h>
 #include <string.h>
@@ -815,6 +817,151 @@ static void instNuGCutLocatorSysEnd(instNUGCUTLOCATORSYS *ilocatorsys, NUGCUTLOC
     }
 }
 
+/* The joint's orientation in object space: its and its parents' orientations, flipped
+ * from the file's handedness and transposed. */
+// FUNCTION: BIONICLE 0x55e960
+void EvaluateJointOrientationMtx(NUHGOBJ *hgobj, int JointNum, NUMTX *Mtx) {
+    NUJOINTDATA *Joints;
+
+    Joints = &hgobj->joints[JointNum];
+    *Mtx = numtx_identity;
+    while (1) {
+        if (Joints->orient._00 != 1.0f || Joints->orient._11 != 1.0f || Joints->orient._22 != 1.0f) {
+            NuMtxMulVU0(Mtx, &Joints->orient, Mtx);
+        }
+        if (Joints->parent_ix == 0xff) {
+            break;
+        }
+        Joints = &hgobj->joints[Joints->parent_ix];
+    }
+    GCUT_FLIPMTX(Mtx);
+    NuMtxTransposeR(Mtx, Mtx);
+}
+
+/* Finds each rigid's special in the scene and turns its locator index into a pointer. */
+// FUNCTION: BIONICLE 0x55eca0
+static void NuGCutRigidSysFixUp(NUGCUTSCENE *cutscene, NUGSCN *scene) {
+    NUGCUTRIGIDSYS *rigidsys;
+    NUGCUTLOCATORSYS *locator;
+    NUGCUTRIGID *rigid;
+    int i;
+    NUHSPECIAL temp_special;
+
+    rigidsys = cutscene->rigids;
+    locator = cutscene->locators;
+    if (scene != NULL) {
+        for (i = 0; i < rigidsys->nrigids; i++) {
+            rigid = &rigidsys->rigids[i];
+            if (NuSpecialFind(scene, &temp_special, rigid->name, 1)) {
+                rigid->flags |= CUTRIGID_IS_SOURCED;
+                rigid->special.scene = temp_special.scene;
+                if (temp_special.special_obj != NULL) {
+                    rigid->special.special = temp_special.special_obj;
+                } else {
+                    rigid->special.special = temp_special.special;
+                }
+            }
+            if (rigid->nlocators != 0 && (int)rigid->locators < 0xff) {
+                rigid->first_locator = (int)rigid->locators;
+                rigid->locators = &locator->locators[(int)rigid->locators];
+            } else {
+                rigid->first_locator = 0xff;
+            }
+        }
+    }
+}
+
+/* Allocates the rigids' instance data from buff. A rigid from another scene is moved to
+ * the same special in gscene. */
+// FUNCTION: BIONICLE 0x55ed50
+static instNUGCUTRIGIDSYS *instNuCGutRigidSysCreate(NUGCUTSCENE *cutscene, NUGSCN *gscene, VARIPTR *buff) {
+    NUGCUTRIGIDSYS *rigids;
+    instNUGCUTRIGIDSYS *irigids;
+    NUGCUTRIGID *cutrigid;
+    instNUGCUTRIGID *icutrigid;
+    int i;
+
+    rigids = cutscene->rigids;
+    irigids = NULL;
+    if (rigids != NULL && rigids->nrigids != 0 && buff != NULL) {
+        buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+        irigids = (instNUGCUTRIGIDSYS *)buff->intaddr;
+        buff->intaddr += sizeof(instNUGCUTRIGIDSYS);
+        irigids->irigids = NULL;
+        buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+        irigids->irigids = buff->voidptr;
+        buff->intaddr += rigids->nrigids * sizeof(instNUGCUTRIGID);
+        memset(irigids->irigids, 0, rigids->nrigids * sizeof(instNUGCUTRIGID));
+        for (i = 0; i < rigids->nrigids; i++) {
+            cutrigid = &rigids->rigids[i];
+            icutrigid = &irigids->irigids[i];
+            if (gscene == NULL || gscene == cutrigid->special.scene) {
+                icutrigid->special.scene = cutrigid->special.scene;
+                if (icutrigid->special.scene != NULL && icutrigid->special.scene->display_list != NULL) {
+                    icutrigid->special.special = NULL;
+                    icutrigid->special.special_obj = cutrigid->special.special;
+                } else {
+                    icutrigid->special.special = cutrigid->special.special;
+                    icutrigid->special.special_obj = NULL;
+                }
+            } else if (cutrigid->special.special != NULL) {
+                icutrigid->special.scene = gscene;
+                if (gscene->display_list != NULL) {
+                    icutrigid->special.special_obj =
+                        &gscene->display_list->specials[(NUSPECIALOBJECT *)cutrigid->special.special -
+                                                        cutrigid->special.scene->display_list->specials];
+                    icutrigid->special.special = NULL;
+                } else {
+                    icutrigid->special.special =
+                        &gscene->specials[(NUSPECIAL *)cutrigid->special.special - cutrigid->special.scene->specials];
+                    icutrigid->special.special_obj = NULL;
+                }
+                if (cutrigid->flags & CUTRIGID_IS_INSTANCE) {
+                    icutrigid->visible = cutrigid->flags & CUTRIGID_IS_VISIBLE;
+                }
+            }
+        }
+    }
+    return irigids;
+}
+
+/* A rigid's matrix at current_frame from a version 3 animation. */
+// FUNCTION: BIONICLE 0x55eef0
+void NuGCutRigidCalcMtx_3(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx) {
+    float *CurveResults;
+    int curvesetflags;
+    NUVEC t;
+    NUVEC r;
+    NUANGVEC rf;
+    NUVEC scale;
+
+    CurveResults = NuAnimCurveExtractAllNodeCurves_3((ANI3_ANIMHEADER *)rigid->anim, 0, current_frame, NULL);
+    curvesetflags = ((ANI3_ANIMHEADER *)rigid->anim)->curvesetflags[0];
+    if (curvesetflags & 1) {
+        r.x = CurveResults[3];
+        r.y = CurveResults[4];
+        r.z = CurveResults[5];
+        rf.x = (int)(r.x * 10430.378f);
+        rf.y = (int)(r.y * 10430.378f);
+        rf.z = (int)(r.z * 10430.378f);
+        NuMtxSetRotateXYZ(mtx, &rf);
+    } else {
+        NuMtxSetIdentity(mtx);
+    }
+    if (curvesetflags & 8) {
+        scale.x = CurveResults[6];
+        scale.y = CurveResults[7];
+        scale.z = CurveResults[8];
+        NuMtxPreScale(mtx, &scale);
+    }
+    t.x = CurveResults[0];
+    t.y = CurveResults[1];
+    t.z = CurveResults[2];
+    NuMtxTranslate(mtx, &t);
+    GCUT_FLIPMTX(mtx);
+    NuMtxTranslate(mtx, (NUVEC *)&rigid->mtx._30);
+}
+
 /* Calls the static clip test so it is emitted (with its register argument) until its
  * caller, instNuGCutSceneUpdate, is decompiled. */
 void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
@@ -833,4 +980,6 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     instNuGCutLocatorSysReset(icutscene);
     NuGCutLocatorSysFixUp(icutscene->cutscene, (char)a);
     instNuGCutLocatorSysEnd(icutscene->ilocators, icutscene->cutscene->locators);
+    NuGCutRigidSysFixUp(icutscene->cutscene, icutscene->gscene);
+    icutscene->irigids = instNuCGutRigidSysCreate(icutscene->cutscene, icutscene->gscene, buff);
 }

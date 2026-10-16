@@ -9,6 +9,7 @@
 #include "nucamera.h"
 #include "nuanimbuffer.h"
 #include "nuanimv3.h"
+#include "nugscn.h"
 #include "nuhgobj.h"
 #include "numtl.h"
 #include "numath.h"
@@ -156,11 +157,28 @@ typedef struct NUGCUTRIGID_s {
     char pad;
 } NUGCUTRIGID;
 
+/* Rigid flags. */
+enum { CUTRIGID_IS_VISIBLE = 1 };
+enum { CUTRIGID_IS_INSTANCE = 2 };
+enum { CUTRIGID_IS_SOURCED = 4 };
+enum { CUTRIGID_SHADOW = 8 };
+enum { CUTRIGID_REFLECTION = 16 };
+
 typedef struct NUGCUTRIGIDSYS_s {
     NUGCUTRIGID *rigids;
     unsigned short nrigids;
     char pad[2];
 } NUGCUTRIGIDSYS;
+
+typedef struct instNUGCUTRIGID_s {
+    NUHSPECIAL special;
+    char visibleframeix;
+    char visible;
+} instNUGCUTRIGID;
+
+typedef struct instNUGCUTRIGIDSYS_s {
+    instNUGCUTRIGID *irigids;
+} instNUGCUTRIGIDSYS;
 
 typedef struct NUGCUTCHAR_s {
     NUMTX mtx;
@@ -371,6 +389,8 @@ void NuGCutSetCutAudioStream(int stream);
 int FindMtlInHGObj(NUHGOBJ *hgobj, int MtlId);
 int FindTexAnimFromMtl(NUHGOBJ *hgobj, NUMTL *mtl);
 void instGetLookAtLocatorInfo(instNUGCUTSCENE *icutscene, instNUGCUTLOOKAT *instLookAt);
+void EvaluateJointOrientationMtx(NUHGOBJ *hgobj, int JointNum, NUMTX *Mtx);
+void NuGCutRigidCalcMtx_3(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx);
 float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_frame);
 float *NuGCutLocatorCalcMtx(NUGCUTLOCATOR *locator, float current_frame, NUMTX *mtx, NUANIMTIME *atime);
 int NuGCutLocatorIsVisble_3(NUGCUTLOCATOR *locator, float current_frame, float *rate);

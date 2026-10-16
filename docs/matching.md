@@ -745,6 +745,17 @@ exact; `tools/permute.py` automates some of them.
   `instNuGCutLocatorSysEnd` follows the same pattern. It reads `iLookAt->hgobj` right
   after the `CharInstNum` branch, which needs `if (CharInstNum) { hgobj = …; if (hgobj)`.
   A `hgobj` local is also needed so that MSVC keeps it across the stores to the material.
+- **Set a walk pointer before an unrelated block copy.** `EvaluateJointOrientationMtx`
+  computes `Joints = &hgobj->joints[JointNum]` between loading the arguments and the
+  `rep movsd` of the identity matrix, and walks parents with that pointer. With
+  `*Mtx = numtx_identity;` first, MSVC rewrote the loop to carry the parent index and
+  rebuilt the pointer at the top (40%). Moving the `Joints =` line above the copy
+  matched it exactly.
+- **Test the field you just stored, not its source.** `instNuCGutRigidSysCreate`
+  copies `cutrigid->special.scene` into `icutrigid`, then tests the scene without
+  reloading it. MSVC reuses the register only when the test reads the destination
+  (`icutrigid->special.scene`). Reading the source makes it reload after the store,
+  because the two may alias.
 - **A sign test on a zero-extended byte means it went through an `int`.**
   `instGetLookAtLocatorInfo` does `movzx eax, byte [..]; test eax, eax; jl` before a
   bounds check. With `p[0] >= 0 && p[0] < n` MSVC dropped the test and compared bytes.

@@ -1325,10 +1325,21 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         others sit at `0x34b6d38`–`0x34b6d68`. New stubs for game code:
         `LookupDebrisEffectPageOnly` (`0x4e7cc0`) and `DebFreeInstantly` (`0x4ea0a0`).
       - Hook test: 686 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55e960`–`0x55f01f`
-      (`EvaluateJointOrientationMtx`, `instNuGCutDebrisLocatorUpdate`,
-      `NuGCutRigidSysFixUp`, `NuGCutRigidCalcMtx_3`), `0x55f020`–`0x5601b5` (rigid and
-      character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then
+- [x] `gamelib/gcutscn.c` part 6: joint and rigid helpers in `0x55e960`–`0x55f01f`, all 4
+      exact. `EvaluateJointOrientationMtx`, the statics `NuGCutRigidSysFixUp` (cutscene in
+      `eax`) and `instNuCGutRigidSysCreate` (cutscene in `eax`, `buff` in `ecx`), and
+      `NuGCutRigidCalcMtx_3`. The PC handle `NUHSPECIAL` keeps a scene special or a
+      display-list special object, and the PS2 has only the first. Adds
+      `instNUGCUTRIGID(SYS)` and the rigid flag enums.
+      - Hook test: 690 functions redirected.
+- [ ] `gamelib/gcutscn.c` part 7: `instNuGCutDebrisLocatorUpdate` (`0x55ea30`, 610 bytes,
+      static: `locatorsys` in `ecx`, `locator` in `eax`, `ilocator` in `ebx`). It calls
+      about nine game debris functions (`0x4ebce0`, `0x4e56c0`, `0x4ea3f0`, `0x4ea7d0`,
+      `0x4e5570`/`0x4e5660`/`0x4e55d0`, `0x4e6800`) and `0x543f50`, and reads debris
+      globals (`0x6c6fc0`, `0x34b6d78`/`0x34b6d7c`, `0x608c78`, `0x34c60e0`). Name them from
+      the PS2 calls first.
+- [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55f020`–`0x5601b5` (rigid
+      and character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then
       instance create/play/update/render to about `0x5622xx`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
