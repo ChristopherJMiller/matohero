@@ -23,8 +23,37 @@ void DebFreeInstantly(int *key) {
 // GLOBAL: BIONICLE 0x6c6fc0
 debinftype **debtab;
 
+// GLOBAL: BIONICLE 0x6c6fc8
+debkeydatatype *debkeydata;
+
 // GLOBAL: BIONICLE 0x608c78
 float timeincrement;
+
+// GLOBAL: BIONICLE 0x6c6f8c
+float globaltime;
+
+// STUB: BIONICLE 0x4e4e70
+int DebAlloc(void) {
+    return -1;
+}
+
+// STUB: BIONICLE 0x4e7ca0
+int LookupDebrisEffectPage(char *name, char pageid) {
+    return -1;
+}
+
+// STUB: BIONICLE 0x4e9250
+void DebReAlloc2(debkeydatatype *debkey) {
+}
+
+// STUB: BIONICLE 0x4e9b20
+void DebReAlloc(debkeydatatype *debkey, int newdebcount) {
+}
+
+/* gamelib/pc/debris_pc.c (gamelib/ps2/debris_ps.c on PS2) */
+// STUB: BIONICLE 0x533720
+void GenericDebinfoDmaTypeUpdate(debinftype *debinfo) {
+}
 
 // STUB: BIONICLE 0x4ebce0
 void AddFiniteShotDebrisEffect(int *key, int type, NUVEC *pos, int repeats) {

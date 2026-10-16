@@ -1584,10 +1584,30 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         it one function that vtables across the game point at. Near this file it is
         only in the unreferenced data at `0x6170e8`.
       - Hook test: 805 functions redirected; Save Game screen as before.
-- [ ] `gamelib/pc/nurain.c`: `NuRainProcess` (`0x564c50`, 2076 bytes; PS2
-      `gamelib/ps2/nurain.o`, so the PC file is its own port) and anything else in
-      `0x564c50`–`0x5654c0`. Then the one-function leftovers nearby: glutils'
-      `CreateAlphaBlendTexture` (`0x5658a0`, 144 bytes) and rnc's stub `0x56d6b0`.
+- [x] `gamelib/pc/nurain.c` (new, with `nurain.h` and `debris.h`): `NuRainSetFall`
+      (`0x565470`) exact, `NuRainProcess` (`0x564c50`) at 97.1%. These are the PS2's
+      emitter without its renderer.
+      - Rain is particles of the "DAVE_RAIN" debris effect. While `NuRainFall` is
+        non-zero, up to 16 drops a frame start ahead of the camera. They spread by
+        random angles and distances that widen as the camera looks down. A camera jump
+        carries them along. When the fall returns to 0, the effect is shrunk and freed.
+      - The PC frees it with `DebReAlloc(key, 0)` and a count check; the PS2 calls
+        `DebFreeInstantly`.
+      - Its absolute value goes through a `result` local (the PS2's `abs.s` inline
+        has one), unlike `NuFabs` (docs/matching.md). What still differs is register
+        allocation in the drop loop.
+      - Data: `NuRainKey`/`testrain`/`NuRainOld` and the PS2 renderer's UV floats keep
+        their PS2 values. Four more floats follow on PC (unused). `NuRainFall` sits in
+        the file's `.bss`, the angle globals among the commons.
+      - `gamelib/debris.h` collects the debris system's PS2 types (`debkeydatatype`,
+        whose PC layout matches the PS2's 0x2f0 bytes; `uv1debdata`) and functions.
+        `gcutscn.h` now includes it. New stubs: `DebAlloc`, `LookupDebrisEffectPage`,
+        `DebReAlloc`, `DebReAlloc2`, `GenericDebinfoDmaTypeUpdate`. New globals:
+        `debkeydata` (`0x6c6fc8`) and `globaltime` (`0x6c6f8c`, from
+        `DebrisStartOffsetEx`'s panel/global time choice).
+      - Hook test: 806 functions redirected; Save Game screen as before.
+- [ ] One-function leftovers after nurain: glutils' `CreateAlphaBlendTexture`
+      (`0x5658a0`, 144 bytes) and rnc's stub `0x56d6b0` (`NuPPLoadBuffer`, 343 bytes).
 
 Notes for later units:
 

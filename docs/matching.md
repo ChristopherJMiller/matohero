@@ -606,6 +606,18 @@ exact; `tools/permute.py` automates some of them.
   declaration.** `BinkPlayerRender` sets `y = 0.5f` before computing the two scales.
   Setting it after them swapped the slots of `y` and `yscale` (96.7%). With it first,
   five of the six declaration orders matched.
+- **Two absolute values: in memory, or through a `result`.** `NuFabs`
+  (`*(int *)&f &= 0x7fffffff`) compiles to `and [esp+n], edx`. `NuRainProcess`
+  instead loads the bits into a register, masks them and stores them back to the same
+  slot. That is `float result; *(int *)&result = *(int *)&f & 0x7fffffff; return
+  result;` (86% → 95.6%). The PS2's debug info shows a `result` local in each inlined
+  copy, there an `abs.s`.
+- **Two global `+=`s are stored in the reverse of source order.** `NuRainProcess`
+  stores `NuRainTwist` and then `NuRainWob`; the source updates `NuRainWob` first.
+- **Parentheses pick which pair of factors MSVC multiplies first.** Factor order inside
+  one product doesn't matter, but `NuRainProcess` multiplies `(dist + 8) * dist` before
+  the cosine term. `(cos * 0.25f + 0.75f) * ((dist + 8.0f) * dist)` gave that;
+  `(dist + 8.0f) * dist * (...)` multiplied the cosine term in first.
 - **D3DX calls go through an import thunk.** The D3DX headers don't declare
   `dllimport`, so `BinkPlayerRender` calls `D3DXMatrixOrthoLH` at a `jmp [import]`
   thunk (`0x587dce`); `library.h` names it for reccmp. `d3dx9_30.dll` exports
@@ -1121,6 +1133,12 @@ exact; `tools/permute.py` automates some of them.
   them into one `add esp, 0x10`. Using the result, an empty statement between, and
   making the blit static don't help. Decompiling `BinkPlayerRender` into the same file
   didn't either.
+- **`NuRainProcess` (97.1%).** In one drop's `mx` the original loads `NuCamAngx` after
+  the `fild` of the random number, ours before. At the end of the loop the original does
+  `lea eax, [..+0x14a]; inc word ptr [eax]`, ours `inc word ptr [..+0x14a]`. Both go
+  away when `mx`'s sum is regrouped as `cos * 3 + (rand * k - 0.25f)`, but that changes
+  the arithmetic, so they are register-allocation effects. Other term orders, the
+  three increment forms and 319 permuter variants don't help.
 - **`NuWindUpdateArray` (86.0%).** Two float locals take each other's stack slot, and the
   original keeps a value on the x87 stack where ours spills it. Declaration order, the
   order of factors in a product (`/O2` without `/Op` lets MSVC reassociate them;
