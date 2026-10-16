@@ -559,6 +559,16 @@ exact; `tools/permute.py` automates some of them.
   to the `+=` made an `add [mem]`. MSVC knows a buffer pointer can't alias a static
   whose address is never taken. `NuFadeObjCreateMtx`'s group-field stores also matched
   in the PS2 order.
+- **An empty stub in the same file is optimized away at its call sites.** With
+  `NuWindUpdateArray` stubbed in `nuwind.c`, `NuWindUpdate` compiled to a bare `ret`.
+  Keep stubs for functions that their own file calls in a separate stubs file.
+- **A float constant one ulp off can be a folded product.** `NuWindCreateMtx` stores
+  `0x3a23d70b`; `0.000625f` rounds to `0x3a23d70a`, but `0.025f * 0.025f` (the
+  `movespeed` it sets just before, squared) folds to `0x3a23d70b`.
+- **Register choice for parameter copies follows the order the fields are assigned.**
+  `NuWindCreateMtx` loads `count` first because `grp->objcount = count;` comes first;
+  in `NuWindDraw`, saving `_23` before `_33` gave the original's `eax`/`edx`. Each was
+  97–98% until reordered; the permuter's moves didn't find either.
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.

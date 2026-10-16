@@ -1,5 +1,6 @@
 #include "gcutscn.h"
 #include "nuobject.h"
+#include "nuwind.h"
 
 /* Game functions the gamelib code uses, not decompiled yet. */
 
@@ -81,4 +82,10 @@ NUVEC ShadNorm;
 // STUB: BIONICLE 0x565930
 int NuBridgeLookupInstanceIndex(NUINSTANCE *instance, NUGSCN *scene) {
     return -1;
+}
+
+/* gamelib/pc/nuwind.c, not decompiled yet (kept out of that file so its callers there
+ * still call it). */
+// STUB: BIONICLE 0x5640c0
+void NuWindUpdateArray(NUVEC **pos) {
 }

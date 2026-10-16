@@ -1506,10 +1506,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - Stubs: `NewShadow` and `ShadNorm` (game), `NuRndrBurstObjBegin`/`Add`/`End`
         (`pc/nurndr`), `NuBridgeLookupInstanceIndex` (`0x565930`, see Leftovers).
       - Hook test: 760 functions redirected.
-- [ ] `gamelib/pc/nuwind.c` (PS2: `gamelib/ps2/nuwind.c`): on PC it follows nuobject,
-      from `0x563be0` (`NuWindInit`-like reset of 0x48-byte groups, `NuWindAllocateGrp` at
-      `0x563c20`, a 1113-byte `NuWindCreateMtx` at `0x563c60`, 2333 bytes at `0x5640c0`,
-      …) up to `nurain.o`.
+- [x] `gamelib/pc/nuwind.c` part 1 (new, with `gamelib/nuwind.h`; PS2:
+      `gamelib/ps2/nuwind.c`, wind-blown scenery): `0x563be0`–`0x564c4f` except the update,
+      all 7 exact: `NuWindInit`, `NuWindAllocateGrp`, `NuWindCreateMtx`, `NuWindUpdate`,
+      `NuWindCallBack` (`0x564a20`, which Ghidra had missed), `NuWindDraw`, `NuWindSetup`.
+      PS2 type `NuWindGType`. On PC nuwind follows nuobject (the PS2 has it before), and
+      `NuWindDraw` saves and restores `nurndr_alpha`, which the callback sets.
+      - Hook test: 767 functions redirected.
+- [ ] `gamelib/pc/nuwind.c` part 2: `NuWindUpdateArray` (`0x5640c0`, 2333 bytes; stubbed in
+      `gamelib_stubs.c`). Wind from `NuWindWave`/`Dir`/`Dir2` through the sine table, then
+      per object a sway, or a push away from the nearest of 8 players; skipped while
+      `NuIsPaused()`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
