@@ -678,6 +678,12 @@ exact; `tools/permute.py` automates some of them.
   put it in `edi` with offsets from there. The original addresses every field from `mtl`
   (`[esi+0xbc]`), so each access is written as `MTLDESC(mtl)->field` (38% → exact,
   together with the store order).
+- **Float field stores before bitfield updates.** In the gcutscn instance functions,
+  the original loads the flag words first and stores `cframe`/`eval_frame` between the
+  `and`/`or` and the bitfield's store. That comes from writing the float fields first and
+  the bitfields after. With the bitfields first, MSVC uses `and [mem], imm` for a lone
+  clear and nothing interleaves (`instNuGCutSceneReset`, `End`, `EndFirstFrame`,
+  `JumpToEnd`: 78–92% → exact).
 - **Short setters: try every statement order.** For stores to unrelated globals, MSVC
   keeps the source order but hoists loads and merges increments, so the asm order is
   only a hint. `RndrStateSetConstAlphaTint`'s six statements: the permuter's adjacent

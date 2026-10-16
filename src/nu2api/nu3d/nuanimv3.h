@@ -41,6 +41,8 @@ struct ani3_animheader_s {
 int NuAnimNumNodes(NUANIMDATA2 *Anim);
 float NuAnimEndFrameOld(NUANIMDATA *Anim);
 float CalcValue1648(char *Keys, int ISubKey, int CurveSize, float FrameFrac, ANI3_SCALEMIN *CurveScalesMins);
+extern char ForcePlayEndFrame;
+
 void ANI_Ani3ExtractAllNodeCurves(ANI3_ANIMHEADER *AHdr, float Frame, float *Results, int NodeNum, signed char *CurveFilter);
 
 #endif

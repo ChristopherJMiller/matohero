@@ -1399,12 +1399,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         Parameter orders and ternary stores don't help.
       - Types: `instNUTRIGGER`/`instNUTRIGGERSYS` (partial).
       - Hook test: 723 functions redirected.
+- [x] `gamelib/gcutscn.c` part 13: `instNuGCutSceneReset`, `instNuGCutSceneEnd`,
+      `instNuGCutSceneEndFirstFrame`, `instNuGCutSceneJumpToEnd` and
+      `instNuGCutSceneDestroy`, all 5 exact. `instNuGCutLocatorSysEnd` gets the PS2's unused
+      `current_frame` back, so the per-branch calls merge as in the original. Store order
+      matters: frame stores first, then the bitfields (as in `EndButNotSystems`).
+      - Hook test: 728 functions redirected.
 - [ ] `gamelib/gcutscn.c` later parts: `0x5606a0` (backwards chunk step, `esi` + frame),
       the 1453-byte `0x5608a0` camera update, `instNuGCutLookAtLocatorUpdate`
       (`0x560e60`), `0x561750`/`0x5619a0` (the two loaders `CutSceneManager` calls),
-      reset/end/jump-to-end (`0x561a00`–`0x561d6f`), `instNuGCutLocatorUpdate`, rigid
-      update and render, `instNuGCutSceneDestroy`, and the 2151-byte `0x562230`, which
-      is gcutscn code (its update), not `nuobject.o`.
+      `instNuGCutLocatorUpdate` (`0x561d70`), rigid update and render, and the 2151-byte
+      `0x562230`, which is gcutscn code (its update), not `nuobject.o`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`

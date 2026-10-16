@@ -814,7 +814,7 @@ static void NuGCutLocatorSysFixUp(NUGCUTSCENE *cutscene, char debris_page) {
 
 /* Clears the eye and blink offsets of lookat locators and frees following debris. */
 // FUNCTION: BIONICLE 0x55e870
-static void instNuGCutLocatorSysEnd(instNUGCUTLOCATORSYS *ilocatorsys, NUGCUTLOCATORSYS *locatorsys) {
+static void instNuGCutLocatorSysEnd(instNUGCUTLOCATORSYS *ilocatorsys, NUGCUTLOCATORSYS *locatorsys, float current_frame) {
     NUGCUTLOCATOR *locator;
     NUGCUTLOCATORTYPE *loctype;
     instNUGCUTLOCATOR *ilocator;
@@ -2113,6 +2113,164 @@ static void NuGCutSceneFixPtrs(NUGCUTSCENE *cutscene, int anim_address_offset, i
     cutscene->bbox = cutscene->bbox != NULL ? (NUGCUTBBOX *)(cutscene->address_offset + (int)cutscene->bbox) : NULL;
 }
 
+/* Back to the first frame and the first chunk, stopped, with the systems reset. */
+// FUNCTION: BIONICLE 0x561a00
+void instNuGCutSceneReset(instNUGCUTSCENE *icutscene) {
+    if (icutscene != NULL) {
+        icutscene->cframe = 1.0f;
+        icutscene->eval_frame = 1.0f;
+        icutscene->is_playing = 0;
+        icutscene->is_paused = 0;
+        icutscene->played_first_frame = 0;
+        icutscene->is_finished = 0;
+        icutscene->next_to_play = NULL;
+        icutscene->endfn = NULL;
+        icutscene->wait_at_end = 0;
+        icutscene->camera_change = 0;
+        if (icutscene->rate < 0.0f) {
+            icutscene->rate = -icutscene->rate;
+        }
+        icutscene->cutscene = icutscene->Firstcutscene;
+        if (icutscene->irigids != NULL) {
+            instNuGCutRigidSysReset(icutscene->irigids, icutscene->cutscene->rigids);
+        }
+        if (icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysReset(icutscene);
+        }
+        if (icutscene->itriggersys != NULL) {
+            instNuGCutTriggerSysReset(icutscene);
+        }
+        if (icutscene->ichars != NULL && NuCutSceneResetCharactersFn != NULL) {
+            NuCutSceneResetCharactersFn(icutscene);
+        }
+        instNuGCutSceneResetCamLock(icutscene);
+    }
+}
+
+/* Finishes the instance: its systems are evaluated on the last frame (the first one when
+ * inverted). */
+// FUNCTION: BIONICLE 0x561ae0
+void instNuGCutSceneEnd(instNUGCUTSCENE *icutscene) {
+    NUGCUTSCENE *cutscene;
+
+    cutscene = icutscene->cutscene;
+    instNuGCutSceneEndButNotSystems(icutscene);
+    icutscene->cframe = cutscene->nframes;
+    icutscene->is_playing = 0;
+    icutscene->is_finished = 1;
+    icutscene->wait_at_end = 0;
+    ForcePlayEndFrame = 1;
+    if (icutscene->inverted) {
+        if (cutscene->rigids != NULL) {
+            instNuGCutRigidSysEnd(icutscene, icutscene->cutscene->nframes - icutscene->cframe);
+        }
+        if (icutscene->ichars != NULL) {
+            instNuGCutCharSysEnd(icutscene, icutscene->cutscene->nframes - icutscene->cframe);
+        }
+        if (icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysEnd(icutscene->ilocators, cutscene->locators, icutscene->cutscene->nframes - icutscene->cframe);
+        }
+    } else {
+        if (cutscene->rigids != NULL) {
+            instNuGCutRigidSysEnd(icutscene, icutscene->cframe);
+        }
+        if (icutscene->ichars != NULL) {
+            instNuGCutCharSysEnd(icutscene, icutscene->cframe);
+        }
+        if (icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysEnd(icutscene->ilocators, cutscene->locators, icutscene->cframe);
+        }
+    }
+    ForcePlayEndFrame = 0;
+    instNuGCutSceneResetCamLock(icutscene);
+}
+
+/* Stops the instance on its first frame, with the systems evaluated there. */
+// FUNCTION: BIONICLE 0x561be0
+void instNuGCutSceneEndFirstFrame(instNUGCUTSCENE *icutscene) {
+    NUGCUTSCENE *cutscene;
+
+    icutscene->cframe = 1.0f;
+    icutscene->eval_frame = 1.0f;
+    cutscene = icutscene->cutscene;
+    icutscene->is_playing = 0;
+    icutscene->is_finished = 0;
+    icutscene->wait_at_end = 0;
+    if (icutscene->inverted) {
+        if (cutscene->rigids != NULL) {
+            instNuGCutRigidSysEnd(icutscene, cutscene->nframes - icutscene->cframe);
+        }
+        if (icutscene->ichars != NULL) {
+            instNuGCutCharSysEnd(icutscene, icutscene->cutscene->nframes - icutscene->cframe);
+        }
+        if (icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysEnd(icutscene->ilocators, cutscene->locators, icutscene->cutscene->nframes - icutscene->cframe);
+        }
+    } else {
+        if (cutscene->rigids != NULL) {
+            instNuGCutRigidSysEnd(icutscene, icutscene->cframe);
+        }
+        if (icutscene->ichars != NULL) {
+            instNuGCutCharSysEnd(icutscene, icutscene->cframe);
+        }
+        if (icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysEnd(icutscene->ilocators, cutscene->locators, icutscene->cframe);
+        }
+    }
+    instNuGCutSceneResetCamLock(icutscene);
+}
+
+/* Puts the instance straight on its last frame: rigids and locators only. */
+// FUNCTION: BIONICLE 0x561cc0
+void instNuGCutSceneJumpToEnd(instNUGCUTSCENE *icutscene) {
+    NUGCUTSCENE *cutscene;
+
+    cutscene = icutscene->cutscene;
+    icutscene->cframe = cutscene->nframes;
+    icutscene->is_playing = 0;
+    icutscene->played_first_frame = 1;
+    icutscene->is_finished = 1;
+    icutscene->wait_at_end = 0;
+    ForcePlayEndFrame = 1;
+    if (icutscene->inverted) {
+        if (cutscene->rigids != NULL) {
+            instNuGCutRigidSysEnd(icutscene, icutscene->cutscene->nframes - icutscene->cframe);
+        }
+        if (icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysEnd(icutscene->ilocators, cutscene->locators, icutscene->cutscene->nframes - icutscene->cframe);
+        }
+    } else {
+        if (cutscene->rigids != NULL) {
+            instNuGCutRigidSysEnd(icutscene, icutscene->cframe);
+        }
+        if (icutscene->ilocators != NULL) {
+            instNuGCutLocatorSysEnd(icutscene->ilocators, cutscene->locators, icutscene->cframe);
+        }
+    }
+    ForcePlayEndFrame = 0;
+    instNuGCutSceneResetCamLock(icutscene);
+}
+
+/* Ends the instance if it is playing and takes it off the active list. */
+// FUNCTION: BIONICLE 0x5621e0
+void instNuGCutSceneDestroy(instNUGCUTSCENE *icutscene) {
+    icutscene->cutscene = icutscene->Firstcutscene;
+    if (icutscene->is_playing) {
+        instNuGCutSceneEnd(icutscene);
+    }
+    if (icutscene->ichars != NULL) {
+        instNuCGutCharSysDestroy(icutscene);
+    }
+    if (icutscene->next != NULL) {
+        icutscene->next->prev = icutscene->prev;
+    }
+    if (icutscene->prev != NULL) {
+        icutscene->prev->next = icutscene->next;
+    } else {
+        active_cutscene_instances = icutscene->next;
+    }
+}
+
 /* Calls the static clip test so it is emitted (with its register argument) until its
  * caller, instNuGCutSceneUpdate, is decompiled. */
 void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
@@ -2125,10 +2283,8 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
     copyAnims(icutscene->cutscene, icutscene->Firstcutscene);
     instNuGCutLocatorSysReset(icutscene);
-    instNuGCutLocatorSysEnd(icutscene->ilocators, icutscene->cutscene->locators);
     instNuGCutDebrisLocatorUpdate(icutscene->cutscene->locators, icutscene->ilocators->ilocators, icutscene->cutscene->locators->locators, icutscene->cframe, mtx);
     instNuGCutRigidSysReset(icutscene->irigids, icutscene->cutscene->rigids);
-    instNuCGutCharSysDestroy(icutscene);
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);
     instNuGCutRigidSysEnd(icutscene, icutscene->cframe);
