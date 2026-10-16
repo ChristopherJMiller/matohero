@@ -1,5 +1,6 @@
 #include "gcutscn.h"
 
+#include "nufile.h"
 #include "nufloat.h"
 #include "numtl.h"
 #include "nurndr.h"
@@ -17,6 +18,10 @@
 
 /* Cutscenes (PS2: gamelib/gcutscn.c). Instances are created into one of two lists:
  * active ones, and ones still loading in the background. */
+
+/* Streaming cutscenes share this many load buffers (2: each gets one of its own). */
+// GLOBAL: BIONICLE 0x617120
+int NumCommonStreamingBuffers = 2;
 
 // GLOBAL: BIONICLE 0x617140
 int NuGCutAudioStream = -1;
@@ -84,6 +89,31 @@ char set_cutscenecammtx;
 
 // GLOBAL: BIONICLE 0x34b6d05
 char CutSceneCameraCTRL;
+
+/* Lists the lookat locators' indices after the cutscene, for camera focus changes,
+ * which number only those. */
+// FUNCTION: BIONICLE 0x55d650
+void NuGCutSceneRemapFocusIdToLocaterNum(NUGCUTSCENE *cutscene, VARIPTR *buff) {
+    int a;
+    short *LocatorList;
+    NUGCUTLOCATORTYPE *loctype;
+    NUGCUTLOCATOR *locator;
+
+    if ((cutscene->version & 0xff) >= 5 && cutscene->cameras != NULL && cutscene->cameras->camfocuschanges != NULL &&
+        cutscene->locators != NULL) {
+        locator = cutscene->locators->locators;
+        buff->intaddr = (buff->intaddr + 1) & ~1;
+        LocatorList = buff->s16;
+        cutscene->FocusRemapTable = LocatorList;
+        for (a = 0; a < cutscene->locators->nlocators; locator++, a++) {
+            loctype = &cutscene->locators->locator_types[locator->locator_type];
+            if (loctype->flags & CUTLOCATOR_LOOKAT) {
+                LocatorList = buff->s16++;
+                *LocatorList = a;
+            }
+        }
+    }
+}
 
 /* Moves the instances that finished loading in the background to the active list. */
 // FUNCTION: BIONICLE 0x55d6e0
@@ -2280,6 +2310,122 @@ void instNuGCutLocatorUpdate(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locat
     }
 }
 
+/* Loads a cutscene file into buff and fixes it up. A streamed one keeps only its header
+ * here and gets its stream buffers and filename after it. */
+// FUNCTION: BIONICLE 0x561750
+NUGCUTSCENE *NuGCutSceneLoad(char *fname, VARIPTR *buff, VARIPTR *endbuff, int streamed_load) {
+    char filename[1024];
+    NUGCUTSCENE *cutscene;
+    int fsize;
+    int anim_address_offset;
+    char *copyfilename;
+    VARIPTR vp;
+    int size;
+
+    size = endbuff->intaddr - buff->intaddr;
+    strcpy(filename, fname);
+    buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+    fsize = NuFileLoadBuffer(filename, buff->voidptr, size);
+    if (fsize == 0) {
+        return NULL;
+    }
+    cutscene = buff->voidptr;
+    if (cutscene->version >= 10) {
+        cutscene->address_offset = (int)cutscene - cutscene->address_offset;
+        cutscene->FileSize = fsize;
+        anim_address_offset = cutscene->anim_address_offset = (int)cutscene - cutscene->anim_address_offset;
+        if (!cutscene->preload) {
+            NuGCutSceneFixPtrs(cutscene, anim_address_offset, 0);
+            if (cutscene->is_streaming && !streamed_load) {
+                vp.intaddr = buff->intaddr + cutscene->header_size;
+                cutscene->streambuff[0] = (unsigned char *)((vp.intaddr + 0xf) & ~0xf);
+                vp.intaddr = ((vp.intaddr + 0xf) & ~0xf) + cutscene->buffer_size + 0x400;
+                if (NumCommonStreamingBuffers == 0) {
+                    cutscene->streambuff[1] = (unsigned char *)((vp.intaddr + 0xf) & ~0xf);
+                    vp.intaddr = ((vp.intaddr + 0xf) & ~0xf) + cutscene->buffer_size + 0x400;
+                }
+                buff->intaddr = vp.intaddr;
+                size = NuStrLen(fname);
+                copyfilename = buff->s8;
+                buff->intaddr += size + 4;
+                NuStrCpy(copyfilename, fname);
+                cutscene->filename = copyfilename;
+            } else {
+                buff->intaddr += fsize;
+            }
+        } else {
+            NuGCutSceneFixPtrs(cutscene, 0, 0);
+            buff->intaddr += fsize;
+        }
+        NuGCutSceneRemapFocusIdToLocaterNum(cutscene, buff);
+        return cutscene;
+    }
+    cutscene->address_offset = (int)cutscene - cutscene->address_offset;
+    if (cutscene->version >= 2) {
+        anim_address_offset = cutscene->anim_address_offset = (int)cutscene - cutscene->anim_address_offset;
+    } else {
+        anim_address_offset = cutscene->address_offset;
+    }
+    if (cutscene->version >= 2 && cutscene->preload) {
+        NuGCutSceneFixPtrs(cutscene, 0, 0);
+    } else {
+        NuGCutSceneFixPtrs(cutscene, anim_address_offset, 0);
+        if (cutscene->version >= 2 && cutscene->is_streaming && !streamed_load) {
+            vp.voidptr = NULL;
+            if (cutscene->cameras != NULL && cutscene->cameras->camanim != NULL) {
+                vp.voidptr = cutscene->cameras->camanim;
+            } else if (cutscene->rigids != NULL && cutscene->rigids->rigids->anim != NULL) {
+                vp.voidptr = cutscene->rigids->rigids->anim;
+            } else if (cutscene->chars != NULL && cutscene->chars->chars->char_anim != NULL) {
+                vp.voidptr = cutscene->chars->chars->char_anim;
+            } else if (cutscene->chars != NULL && cutscene->chars->chars->joint_anim != NULL) {
+                vp.voidptr = cutscene->chars->chars->joint_anim;
+            }
+            if (cutscene->header_size != 0) {
+                vp.intaddr = buff->intaddr + cutscene->header_size;
+            }
+            cutscene->streambuff[0] = (unsigned char *)((vp.intaddr + 0xf) & ~0xf);
+            vp.intaddr = ((vp.intaddr + 0xf) & ~0xf) + cutscene->buffer_size + 0x400;
+            if (NumCommonStreamingBuffers == 0) {
+                cutscene->streambuff[1] = (unsigned char *)((vp.intaddr + 0xf) & ~0xf);
+                vp.intaddr = ((vp.intaddr + 0xf) & ~0xf) + cutscene->buffer_size + 0x400;
+            }
+            buff->intaddr = vp.intaddr;
+            size = NuStrLen(fname);
+            copyfilename = buff->s8;
+            buff->intaddr += size + 4;
+            NuStrCpy(copyfilename, fname);
+            cutscene->filename = copyfilename;
+            return cutscene;
+        }
+    }
+    buff->intaddr += fsize;
+    return cutscene;
+}
+
+/* Fixes up a cutscene already in memory (version 10 on). */
+// FUNCTION: BIONICLE 0x5619a0
+NUGCUTSCENE *NuGCutSceneLoadAddr(char *fname, void *data, int fsize, VARIPTR *buff, VARIPTR *endbuff, int streamed_load) {
+    NUGCUTSCENE *cutscene;
+    int anim_address_offset;
+
+    cutscene = data;
+    if (cutscene->version >= 10) {
+        cutscene->FileSize = fsize;
+        cutscene->address_offset = (int)cutscene - cutscene->address_offset;
+        anim_address_offset = cutscene->anim_address_offset = (int)cutscene - cutscene->anim_address_offset;
+        if (cutscene->preload) {
+            NuGCutSceneFixPtrs(cutscene, 0, 0);
+        } else {
+            NuGCutSceneFixPtrs(cutscene, anim_address_offset, 0);
+        }
+        NuGCutSceneRemapFocusIdToLocaterNum(cutscene, buff);
+        cutscene->address_offset = 0;
+        return cutscene;
+    }
+    return NULL;
+}
+
 /* Back to the first frame and the first chunk, stopped, with the systems reset. */
 // FUNCTION: BIONICLE 0x561a00
 void instNuGCutSceneReset(instNUGCUTSCENE *icutscene) {
@@ -2446,7 +2592,6 @@ void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
 
 /* The same for the statics below, until their callers are decompiled. */
 void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff, int a, int b) {
-    NuGCutSceneFixPtrs(icutscene->cutscene, a, b);
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
     copyAnims(icutscene->cutscene, icutscene->Firstcutscene);
     instNuGCutLocatorSysReset(icutscene);

@@ -1416,12 +1416,19 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         double.
       - New stub: `NuHGobjEvalAnim2` (`0x546eb0`, `NuHGobjEval.c`).
       - Hook test: 730 functions redirected.
+- [x] `gamelib/gcutscn.c` part 15: the loaders, all 3 exact.
+      - `NuGCutSceneRemapFocusIdToLocaterNum` (`0x55d650`, the first function of
+        gcutscn.o on PC; the Bink file ends just before it).
+      - `NuGCutSceneLoad` (`0x561750`) and `NuGCutSceneLoadAddr` (`0x5619a0`).
+      - `NumCommonStreamingBuffers` (`0x617120`, 2).
+      - Branch shapes: the original writes `FixPtrs(…, 0, 0)` / `FixPtrs(…, anim, 0)` as
+        two calls, with the non-preload path first, so MSVC hoists the shared `push 0`.
+        The three paths of the version-10 load end in one shared Remap call.
+      - Hook test: 733 functions redirected.
 - [ ] `gamelib/gcutscn.c` later parts: `0x5606a0` (backwards chunk step, `esi` + frame),
-      the 1453-byte `0x5608a0` camera update, `instNuGCutLookAtLocatorUpdate`
-      (`0x560e60`), `0x561750`/`0x5619a0` (the two loaders `CutSceneManager` calls),
-      rigid update and render (`0x561e80`/`0x562010`, both call `StateAnimEvaluate`), and
+      the 1453-byte `0x5608a0` camera update, rigid update and render (`0x561e80`/`0x562010`, both call `StateAnimEvaluate`), and
       the 2151-byte `0x562230`, which is gcutscn code (its update), not `nuobject.o`.
-- [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
+- [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
       and all 11 `binkw32` imports. Matching the import calls needs a `binkw32` import

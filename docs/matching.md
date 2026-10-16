@@ -687,6 +687,15 @@ exact; `tools/permute.py` automates some of them.
 - **Unprototyped function pointers pass floats as doubles.** `void (*fn)()` called with a
   float pushes 8 bytes (`fstp qword ptr [esp]`). Give callbacks real prototypes as soon
   as the call site shows their arguments (`NUGCUTLOC_UPDATEFN`).
+- **`push` before a branch: the same call on both sides.** `NuGCutSceneLoadAddr` pushes
+  the last argument (`0`) before testing `preload`, then calls once with `eax` = 0 or the
+  offset. `cond ? 0 : x` as the argument compiled branchless (`neg`/`sbb`/`and`).
+  `if (cond) f(c, 0, 0); else f(c, x, 0);` matched: MSVC merged the two calls and hoisted
+  the shared push.
+- **Pops flushed before a call mean a shared tail.** In `NuGCutSceneLoad` the original
+  pops the `NuStrLen`/`NuStrCpy` arguments before the last call. That call starts a
+  block shared by three paths. Ending all three paths in one call in the source matched
+  it (95% → exact).
 - **Float field stores before bitfield updates.** In the gcutscn instance functions,
   the original loads the flag words first and stores `cframe`/`eval_frame` between the
   `and`/`or` and the bitfield's store. That comes from writing the float fields first and
