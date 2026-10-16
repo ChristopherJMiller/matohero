@@ -1,6 +1,7 @@
 #include "nuanimbuffer.h"
 #include "nucamera.h"
 #include "nudlist.h"
+#include "nulight.h"
 #include "numtl.h"
 #include "nuportal.h"
 #include "nuqfnt.h"
@@ -60,8 +61,9 @@ int PS2_SREZ_W = 4096;
 // GLOBAL: BIONICLE 0x616be4
 int PS2_SREZ_H = 4096;
 
-// STUB: BIONICLE 0x54c450
-void NuWaterReset(void) {
+/* nuwater.c (PC): theta_step = speed * 0.1. */
+// STUB: BIONICLE 0x58baf0
+void NuWaterSpeed(float speed) {
 }
 
 

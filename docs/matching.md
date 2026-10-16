@@ -420,6 +420,13 @@ exact; `tools/permute.py` automates some of them.
   *temp_start.s8-- = '\0'; fp = NuFParCreate(fname);` (81% → 100%). `temp_start.s8 =
   end.s8 - 1` after `*end.s8 = '\0'` put `end` in a register and swapped the others.
   The permuter found the first step (moving the `NuFParCreate` call up).
+- **A fully unrolled init loop: statement order picks the constant registers.**
+  `NuLightInit` links eight slots (`for (i = 0; i < 8; i++) { last = i - 1; next = i + 1;
+  }`, then the last `next = -1`). MSVC unrolls it and keeps 0, 1 and -1 in registers. In
+  the original, 0 gets a fresh `xor edx, edx` rather than reusing `eax` from the
+  `memset`'s `rep stosd`. That needed two global stores moved in front of the `memset`
+  (`nulight_unknown_348dc68 = 0; nulight_nfree = 8;`), and `last` stored before `next`
+  in the loop (30% → 100%).
 - **Pop the head through the global, not the local.** `NuTexAnimAddList` matched with
   `l = ntal_free; ntal_free = ntal_free->succ;` (the list head ends up in `ecx`);
   `ntal_free = l->succ` put it in `eax` (18% → 100%).
@@ -708,7 +715,8 @@ exact; `tools/permute.py` automates some of them.
 
 - **A function signature split over several lines after a marker silently drops the
   marker**, and the parser loses the next marker in the file too (no warning; the
-  addresses just show as `<OFFSET>` in callers). Keep marked signatures on one line.
+  addresses just show as `<OFFSET>` in callers; `--verbose` says "Failed to find a match").
+  Keep marked signatures on one line, however long (`NuLightFogG` hit this again).
 
 - A `STRING` marker must be followed by a line with the literal; one in front of a macro
   that expands to `__FILE__` made reccmp drop the whole function. Put those at file

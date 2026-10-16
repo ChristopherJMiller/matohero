@@ -1228,10 +1228,25 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       unused on PC) are placed.
       - `nu3d/nutexanm.c` is complete: 39 functions, 38 exact, `EnvProc` 89.2%.
       - Hook test: 651 functions redirected (`ReadCFG` runs from `LoadStartFn`).
-- [ ] The two functions next to `nutexanm.o` that aren't texanim: `0x54dbb0` (197 bytes,
-      before it: clears `0x348d770`, `0x4e0` bytes, and the data at `0x616c90`; maybe
-      nulight) and `0x54f480` (787 bytes, after it, before `nurndr_gen.c`'s `0x54f7a0`;
-      only `DebrisDraw` calls it). Find their files (PS2 map, callers, strings).
+- [x] The two functions next to `nutexanm.o`. `0x54dbb0` is PC `NuLightInit` (from
+      `NuInitHardware`): the PC slot of `nu3d/ps2/nulight.o` runs from `0x54c450` to
+      `0x54dc75`. `0x54f480` (787 bytes) is PC-only debris support: only `DebrisDraw`
+      calls it. It transforms the vectors at `0x616d70` by `global_camera`'s matrix and
+      shares globals with `0x5335c0` (next to `debris_ps.o`). File still unknown; left
+      for "Name the PC-only files".
+- [x] `nu3d/pc/nulight.c` part 1 (new file, `nulight.h`): the small functions, all six
+      exact. `NuWaterReset` (`0x54c450`, was a stub), `NuWaterReleaseForReset`
+      (`0x54c470`, releases the water's screen copy in the device-reset sequence) and
+      `NuWaterTimeScale` (`0x54c490`, half speed to `NuWaterSpeed`, which is now a stub
+      at `0x58baf0`), all three names ours. Then `NuLightFogG` (`0x54c4b0`, 7 arguments
+      on PC: fog mode and `NuRndrFogSet`), `NuLightMatInit` (`0x54c4e0`: only the two add
+      materials of the PS2's) and `NuLightInit` (`0x54dbb0`: a free list of eight
+      0x9c-byte light slots; the PS2 has no list).
+      - Hook test: 657 functions redirected.
+- [ ] `nu3d/pc/nulight.c` part 2: `NuLgtArcLaserDraw` (`0x54c6c0`, 2689 bytes; uses
+      `NuLgtArcLaserCnt`/`OldCnt`) and `0x54d150` (2647 bytes, called from `0x53b020`).
+      The PS2's `NuLgtArcLaserDraw` is GS packet code, so the PC version is written from
+      the asm.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
