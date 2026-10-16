@@ -111,6 +111,178 @@ static __inline void instNuGCutSceneResetCamLock(instNUGCUTSCENE *icutscene) {
     }
 }
 
+/* Points the instance at the stream buffer just loaded and fills it in from the first
+ * chunk: everything but each object's animations (name as saga's). */
+// FUNCTION: BIONICLE 0x55d9e0
+void NewCopyAnims(instNUGCUTSCENE *icutscene) {
+    NUGCUTSCENE *cutscene;
+    NUGCUTSCENE *first;
+    NUGCUTLOCATORSYS *locatorsys;
+    NUGCUTLOCATORSYS *firstlocatorsys;
+    NUGCUTRIGIDSYS *rigidsys;
+    NUGCUTRIGIDSYS *firstrigidsys;
+    NUGCUTCHARSYS *charsys;
+    NUGCUTCHARSYS *firstcharsys;
+    NUGCUTTRIGGERSYS *triggersys;
+    NUANIMDATA2 *anim;
+    NUANIMDATA2 *anim2;
+    NUANIMDATA2 *anim3;
+    NUSTATEANIM *stateanim;
+    NUGCUTLOCATOR *locators;
+    NUGCUTTRIGGER *trigger;
+    NUGCUTTRIGGER *firsttrigger;
+    int i;
+    NUSTATEANIM *enableanim;
+
+    first = icutscene->Firstcutscene;
+    cutscene = icutscene->streambuff[icutscene->doublebuff & 1].voidptr;
+    icutscene->cutscene = cutscene;
+    cutscene->filename = first->filename;
+    cutscene->streambuff[0] = first->streambuff[0];
+    cutscene->streambuff[1] = first->streambuff[1];
+    cutscene->doublebuff = first->doublebuff;
+    firstlocatorsys = first->locators;
+    locatorsys = cutscene->locators;
+    if (locatorsys != NULL) {
+        for (i = 0; i < locatorsys->nlocators; i++) {
+            anim = locatorsys->locators[i].anim;
+            locatorsys->locators[i] = firstlocatorsys->locators[i];
+            locatorsys->locators[i].anim = anim;
+        }
+        locatorsys->locator_types = firstlocatorsys->locator_types;
+    }
+    firstrigidsys = first->rigids;
+    rigidsys = cutscene->rigids;
+    if (rigidsys != NULL && rigidsys->rigids != NULL) {
+        for (i = 0; i < rigidsys->nrigids; i++) {
+            anim = rigidsys->rigids[i].anim;
+            stateanim = rigidsys->rigids[i].visibiltyanim;
+            rigidsys->rigids[i] = firstrigidsys->rigids[i];
+            rigidsys->rigids[i].anim = anim;
+            rigidsys->rigids[i].visibiltyanim = stateanim;
+            if (rigidsys->rigids[i].locators != NULL && rigidsys->rigids[i].nlocators != 0 &&
+                rigidsys->rigids[i].first_locator != 0xff) {
+                rigidsys->rigids[i].locators = &cutscene->locators->locators[rigidsys->rigids[i].first_locator];
+            }
+        }
+    }
+    firstcharsys = first->chars;
+    charsys = cutscene->chars;
+    if (charsys != NULL) {
+        for (i = 0; i < charsys->nchars; i++) {
+            anim = charsys->chars[i].char_anim;
+            anim2 = charsys->chars[i].joint_anim;
+            anim3 = charsys->chars[i].face_anim;
+            locators = charsys->chars[i].locators;
+            charsys->chars[i] = firstcharsys->chars[i];
+            charsys->chars[i].char_anim = anim;
+            charsys->chars[i].joint_anim = anim2;
+            charsys->chars[i].face_anim = anim3;
+            if (locators != NULL && charsys->chars[i].nlocators != 0 && charsys->chars[i].first_locator != 0xff) {
+                charsys->chars[i].locators = &cutscene->locators->locators[charsys->chars[i].first_locator];
+            }
+        }
+    }
+    triggersys = cutscene->triggersys;
+    if (triggersys != NULL) {
+        firsttrigger = first->triggersys->triggers;
+        trigger = triggersys->triggers;
+        for (i = 0; i < triggersys->ntriggers; i++) {
+            enableanim = trigger[i].enableflag1anim;
+            trigger[i] = firsttrigger[i];
+            trigger[i].enableflag1anim = enableanim;
+        }
+    }
+}
+
+/* Takes cutscene2's animations (from the next stream buffer) into cutscene1 (static on PS2;
+ * the PC passes its arguments on the stack). */
+// FUNCTION: BIONICLE 0x55dc40
+void copyAnims(NUGCUTSCENE *cutscene1, NUGCUTSCENE *cutscene2) {
+    int i;
+    NUGCUTCAMSYS *camsys1;
+    NUGCUTCAMSYS *camsys2;
+    NUGCUTLOCATORSYS *locatorsys1;
+    NUGCUTLOCATORSYS *locatorsys2;
+    NUGCUTLOCATOR *locator2;
+    NUGCUTRIGIDSYS *rigidsys1;
+    NUGCUTRIGIDSYS *rigidsys2;
+    NUGCUTRIGID *rigid1;
+    NUGCUTRIGID *rigid2;
+    NUGCUTCHARSYS *charsys1;
+    NUGCUTCHARSYS *charsys2;
+    NUGCUTCHAR *cutchar1;
+    NUGCUTCHAR *cutchar2;
+    NUGCUTTRIGGERSYS *triggersys1;
+    NUGCUTTRIGGERSYS *triggersys2;
+
+    camsys1 = cutscene1->cameras;
+    camsys2 = cutscene2->cameras;
+    if ((cutscene1->version & 0xff) >= 5) {
+        camsys1->camanim2 = camsys2->camanim2;
+        camsys1->camfocuschanges = camsys2->camfocuschanges;
+    }
+    if (camsys2->camanim != NULL) {
+        camsys1->camanim = camsys2->camanim;
+    }
+    camsys1->camchanges = camsys2->camchanges;
+    locatorsys2 = cutscene2->locators;
+    if (locatorsys2 != NULL) {
+        locatorsys1 = cutscene1->locators;
+        if (locatorsys2->locators != NULL) {
+            for (i = 0; i < locatorsys2->nlocators; i++) {
+                locator2 = &locatorsys2->locators[i];
+                if (locator2->anim != NULL) {
+                    locatorsys1->locators[i].anim = locator2->anim;
+                }
+            }
+        }
+    }
+    rigidsys2 = cutscene2->rigids;
+    if (rigidsys2 != NULL) {
+        rigidsys1 = cutscene1->rigids;
+        if (rigidsys2->rigids != NULL) {
+            for (i = 0; i < rigidsys2->nrigids; i++) {
+                rigid2 = &rigidsys2->rigids[i];
+                rigid1 = &rigidsys1->rigids[i];
+                if (rigid2->anim != NULL) {
+                    rigid1->anim = rigid2->anim;
+                }
+                rigid1->visibiltyanim = rigid2->visibiltyanim;
+            }
+        }
+    }
+    charsys2 = cutscene2->chars;
+    if (charsys2 != NULL) {
+        charsys1 = cutscene1->chars;
+        if (charsys2->chars != NULL) {
+            for (i = 0; i < charsys2->nchars; i++) {
+                cutchar2 = &charsys2->chars[i];
+                cutchar1 = &charsys1->chars[i];
+                if (cutchar2->char_anim != NULL) {
+                    cutchar1->char_anim = cutchar2->char_anim;
+                }
+                if (cutchar2->joint_anim != NULL) {
+                    cutchar1->joint_anim = cutchar2->joint_anim;
+                }
+                if (cutchar2->face_anim != NULL) {
+                    cutchar1->face_anim = cutchar2->face_anim;
+                }
+            }
+        }
+    }
+    triggersys2 = cutscene2->triggersys;
+    if (triggersys2 != NULL) {
+        triggersys1 = cutscene1->triggersys;
+        if (triggersys2->triggers != NULL) {
+            for (i = 0; i < triggersys2->ntriggers; i++) {
+                triggersys1->triggers[i].enableflag1anim = triggersys2->triggers[i].enableflag1anim;
+            }
+        }
+    }
+    cutscene1->nframes = cutscene2->nframes;
+}
+
 /* Puts the instance on its last frame, finished (inline on PS2; names as saga's). */
 // FUNCTION: BIONICLE 0x55d8c0
 void instNuGCutSceneEndButNotSystems(instNUGCUTSCENE *icutscene) {
@@ -450,4 +622,5 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     instNuGCutCamSysStart(icutscene->icameras, icutscene->cutscene->cameras);
     NuGCutLocatorSysFixPtrs(icutscene->cutscene, a, b, a);
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
+    copyAnims(icutscene->cutscene, icutscene->Firstcutscene);
 }

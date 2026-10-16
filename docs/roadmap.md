@@ -1305,10 +1305,14 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       call's arguments, and ours pops first. Places `CurveFilterSFX`/`CurveFilterLOCATOR`
       (`0x617144`/`0x617148`).
       - Hook test: 678 functions redirected.
-- [ ] `gamelib/gcutscn.c` part 4: `0x55d9e0` (596 bytes) and `0x55dc40` (376), which copy
-      the next streamed buffer's header and animation pointers (rigid, character,
-      locator and trigger systems; PS2 `copyAnims` is one of them). They need the rigid,
-      character and trigger system types.
+- [x] `gamelib/gcutscn.c` part 4: the two stream-buffer copies, with the rigid,
+      character and trigger system types in `gcutscn.h`. `copyAnims` (`0x55dc40`, static
+      on PS2 but called with stack arguments here) is exact. `NewCopyAnims` (`0x55d9e0`,
+      name as saga's) is effective: in the character loop the original writes the
+      address as `[chars + offset]` and ours as `[offset + chars]`. Loop counters,
+      `(chars + i)->` and load order don't change it, and neither did 315 permuter
+      variants.
+      - Hook test: 680 functions redirected.
 - [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55e4e0`–`0x55f01f` (lookat
       and debris locators, `NuGCutRigidSysFixUp`), `0x55f020`–`0x5601b5` (rigid and
       character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then

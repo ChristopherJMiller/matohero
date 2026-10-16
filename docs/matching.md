@@ -736,6 +736,22 @@ exact; `tools/permute.py` automates some of them.
   without reloading it, and tests it again before the loop. `if (mtl->rs != NULL) {
   item = mtl->rs; calls; while (item) … }` kept that second test. Testing a local
   (`item = mtl->rs; if (item)`) let MSVC drop it (81% → exact).
+- **A load between a compare and its branch comes from between two nested `if`s.**
+  `copyAnims` loads `cutscene1->locators` between `cmp [locatorsys2], 0` and its `je`.
+  `if (sys2 != NULL && sys2->locators != NULL) { sys1 = …;` put the load after both
+  tests. Saga's shape, `if (sys2 != NULL) { sys1 = …; if (sys2->locators != NULL) {`,
+  placed it and fixed the register allocation of the whole function too (58% → exact).
+  `tools/permute.py --try` scored that variant 85%; reccmp said exact.
+- **Subsystem pointers that survive a struct copy are locals.** `NewCopyAnims` keeps
+  `cutscene->locators` in `eax` across each `rep movsd`. MSVC doesn't keep a field load
+  across stores like that, so the source had `locatorsys = cutscene->locators`. Its
+  trigger loop steps two pointers by 12. That comes from
+  `trigger = triggersys->triggers; firsttrigger = first->triggersys->triggers` and then
+  indexing `trigger[i]`. Both changes together: 7% → 96%.
+- **A later loop's temporary in the dead parameter's stack slot is its own variable.**
+  In `NewCopyAnims` the trigger loop spills its saved animation to the parameter's slot.
+  The rigid loop's saved animation uses another slot. Reusing `stateanim` gave the rigid
+  loop's slot; a separate `enableanim` gave the parameter's.
 
 ## reccmp limits
 

@@ -97,6 +97,67 @@ typedef struct NUGCUTLOCATORSYS_s {
     char pad[2];
 } NUGCUTLOCATORSYS;
 
+typedef struct NUHSPECIAL_NUGCUTRIGID_s {
+    struct nugscn_s *scene;
+    void *special;
+} NUHSPECIAL_NUGCUTRIGID;
+
+typedef struct NUGCUTRIGID_s {
+    NUMTX mtx;
+    char *name;
+    NUHSPECIAL_NUGCUTRIGID special;
+    NUANIMDATA2 *anim;
+    NUSTATEANIM *visibiltyanim;
+    NUGCUTLOCATOR *locators;
+    unsigned char flags;
+    unsigned char nlocators;
+    unsigned char first_locator;
+    char pad;
+} NUGCUTRIGID;
+
+typedef struct NUGCUTRIGIDSYS_s {
+    NUGCUTRIGID *rigids;
+    unsigned short nrigids;
+    char pad[2];
+} NUGCUTRIGIDSYS;
+
+typedef struct NUGCUTCHAR_s {
+    NUMTX mtx;
+    char *name;
+    NUANIMDATA2 *char_anim;
+    NUANIMDATA2 *joint_anim;
+    NUANIMDATA2 *face_anim;
+    void *character;
+    NUGCUTLOCATOR *locators;
+    float animrate;
+    unsigned char flags;
+    unsigned char animix;
+    unsigned char nlocators;
+    unsigned char type;
+    unsigned char first_locator;
+    unsigned char blendframes;
+    char ownerix;
+    char startframe;
+} NUGCUTCHAR;
+
+typedef struct NUGCUTCHARSYS_s {
+    NUGCUTCHAR *chars;
+    unsigned short nchars;
+    char pad[2];
+} NUGCUTCHARSYS;
+
+typedef struct NUGCUTTRIGGER_s {
+    short ix;
+    short pad;
+    char *triggername;
+    NUSTATEANIM *enableflag1anim;
+} NUGCUTTRIGGER;
+
+typedef struct NUGCUTTRIGGERSYS_s {
+    int ntriggers;
+    NUGCUTTRIGGER *triggers;
+} NUGCUTTRIGGERSYS;
+
 /* A locator type's callbacks, looked up by name. */
 typedef struct NUGCUTLOCFNDATA_s {
     char *name;
@@ -117,11 +178,11 @@ typedef struct NUGCUTSCENE_s {
     float nframes;
     char *name_table;
     NUGCUTCAMSYS *cameras;
-    struct NUGCUTRIGIDSYS_s *rigids;
-    struct NUGCUTCHARSYS_s *chars;
+    NUGCUTRIGIDSYS *rigids;
+    NUGCUTCHARSYS *chars;
     NUGCUTLOCATORSYS *locators;
     NUGCUTBBOX *bbox;
-    struct NUGCUTTRIGGERSYS_s *triggersys;
+    NUGCUTTRIGGERSYS *triggersys;
     int anim_address_offset;
     char *filename;
     unsigned char *streambuff[2];
@@ -238,6 +299,7 @@ extern char set_cutscenecammtx;
 extern NUGCUTLOCFNDATA *locatorfns;
 extern char CutSceneCameraCTRL;
 
+void NewCopyAnims(instNUGCUTSCENE *icutscene);
 void NuGCutSceneSysPostBackgroundLoad(void);
 int instNuGCutSceneIsFinished(instNUGCUTSCENE *icutscene);
 float instNuGCutSceneTimeLeft(instNUGCUTSCENE *icutscene);
