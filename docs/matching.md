@@ -277,6 +277,15 @@ exact; `tools/permute.py` automates some of them.
   shares its final `mov eax, esi` epilogue between the NULL case and the loop end.
   `if (animdata == NULL) return animdata;` gave the NULL case its own exit (87%);
   wrapping the rest in `if (animdata != NULL) { … } return animdata;` matched.
+- **`and ecx, 0xffff8000; test cx, cx` is `short & (short)0x8000`.** `NuTexSetMtl` tests
+  bit 15 of the material's `short tid` that way. `(unsigned short)tid & 0x8000` gave
+  `test ah, ah; jns`, and `tid & 0x8000` without a cast differed too.
+- **Cross-jumping needs the shared call written in both branches.**
+  - `NuTexSetMtl`'s `if (lighting == 2) { A; B; } else { B; A; }` is followed by a
+    call C. In the original the merged tail starts at the second branch's last call
+    and runs through C, with one `add esp, 0x24`.
+  - With C after the `if`, the deferred pop split at the join (`add esp, 0x18` +
+    `0xc`). Writing C at the end of both branches matched.
 - **A `/GS` cookie in a tiny frame means a `char` array of 5+ bytes that was optimized
   out.**
   - `NuTexLoadDDS` has 8 bytes of frame (a pointer and the cookie) and writes `d`,

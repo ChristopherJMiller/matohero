@@ -101,7 +101,8 @@ struct numtl_s {
     unsigned char unknown_48[0x54 - 0x48];
     NUCOLOUR3 diffuse;
     float power; /* specular power (PS2: after the fx fields) */
-    unsigned char unknown_64[0x74 - 0x64];
+    unsigned char unknown_64[0x70 - 0x64];
+    void **anim_textures; /* Direct3D textures for an animated tid (bit 15 set; name ours) */
     float alpha;
     short tid; /* int on PS2 */
     short sort_pri;

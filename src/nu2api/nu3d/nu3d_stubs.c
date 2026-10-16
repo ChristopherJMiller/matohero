@@ -139,11 +139,6 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 
 
 
-// STUB: BIONICLE 0x54b8b0
-int NuTexCreate(NUTEX *tex) {
-    return 0;
-}
-
 // STUB: BIONICLE 0x54c2a0
 int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend) {
     return 0;
@@ -197,11 +192,6 @@ void NuRndrStencilShadows(void) {
 
 // STUB: BIONICLE 0x5340b0
 void NuRndrFlushPrims(void) {
-}
-
-/* Sets a material's texture stages (name ours). */
-// STUB: BIONICLE 0x54bf70
-void NuTexSetMtl(NUMTL *mtl) {
 }
 
 /* Whether the fx item pass is off: a check of PC device and option flags (name ours). */
@@ -283,4 +273,9 @@ void d3dCreateTextureFromFile(char *fname, void **tex) {
 
 // STUB: BIONICLE 0x5817a0
 void d3dCreateCubeTextureFromFile(char *fname, void **tex) {
+}
+
+/* Creates a Direct3D texture for tex from data (name ours). */
+// STUB: BIONICLE 0x581720
+void d3dCreateTextureFromMemory(NUTEX *tex, void *data, void **out) {
 }

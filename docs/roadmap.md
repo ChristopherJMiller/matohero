@@ -1028,11 +1028,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - Stubs `PCGetTextureDesc` (`0x57ba10`, returns a `D3DSURFACE_DESC`) and the
         D3DX loaders `0x581630`/`0x5817a0`.
       - Hook test: 580 functions redirected.
-- [ ] `pc/nutex.c` part 3: the stubs `NuTexCreate` (`0x54b8b0`, 247 bytes) and
-      `NuTexSetMtl` (`0x54bf70`, 812), then the larger functions from `0x548990`
-      (reading, creation, render targets).
-      - Pair them with PS2 `nutex.c` names first (`NuTexCreateEx`, `NuTexSet`,
-        `NuTexSetRenderTarget`, ...).
+- [x] `pc/nutex.c` part 3: `NuTexSetMtl` (`0x54bf70`, was stubbed) exact, `NuTexCreate`
+      (`0x54b8b0`, was stubbed) at 98.8%.
+      - `NuTexSetMtl` sets the stage-0 Direct3D states for a material: texture or
+        animated texture, colour/alpha ops, alpha mode 13's texture factor, U/V
+        address. Its V test reuses `utc`, a bug kept from the original.
+      - `NuTexCreate` differs only in the end-of-table pointer naming, as
+        `NuTexCreateFromDDS` does.
+      - `NUMTL` gains `anim_textures` (`0x70`). New stub
+        `d3dCreateTextureFromMemory` (`0x581720`).
+      - Hook test: 581 functions redirected.
+- [ ] `pc/nutex.c` part 4: the larger functions from `0x548990` to `0x54b760`. Pair them
+      with PS2 `nutex.c` names first (`NuTexCreateEx`, `NuTexSet`,
+      `NuTexSetRenderTarget`, ...). Then `NuTexRead` (`0x54c2a0`, stubbed) after the
+      object.
+- [ ] Tooling: teach `tools/offsetmatch.py` to accept references that hit the same
+      offset from the same base symbol but are named after different neighbours.
+      `tinfo`'s end shows as `BitCountTable[36]` in the original and `render_state+4`
+      in ours (`NuTexCreate`, `NuTexCreateFromDDS`). That would make them effective.
 
 Notes for later units:
 

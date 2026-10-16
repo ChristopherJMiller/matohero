@@ -1,6 +1,8 @@
 #include "nutex.h"
 
 #include "numem.h"
+#include "numtl.h"
+#include "nurndr.h"
 
 #include <string.h>
 
@@ -15,8 +17,10 @@ void PCFrameLock(void);
 void PCFrameUnlock(void);
 void d3dRelease(void **obj);
 void d3dSetTexture(int stage, void *texture);
+void d3dSetTextureStageState(int stage, int type, int value);
 void d3dCreateTextureFromFile(char *fname, void **tex);
 void d3dCreateCubeTextureFromFile(char *fname, void **tex);
+void d3dCreateTextureFromMemory(NUTEX *tex, void *data, void **out);
 
 /* The Direct3D 9 surface description (layout of D3DSURFACE_DESC). */
 typedef struct d3dsurface_desc_pc_s {
@@ -89,6 +93,53 @@ int nutex_unknown_tid;
 
 // GLOBAL: BIONICLE 0x348c94c
 int nutex_unknown_348c94c;
+
+/* Takes a free slot for tex and creates its Direct3D texture from the data at pal (past
+ * a 0x80-byte header); returns the id, or 0 if creation failed. Same slot search as
+ * NuTexCreateFromDDS. */
+// FUNCTION: BIONICLE 0x54b8b0
+int NuTexCreate(NUTEX *tex) {
+    int i;
+    int id;
+    char *data;
+    D3DSURFACE_DESC_PC *desc;
+
+    data = (char *)tex->pal + 0x80;
+    for (i = 0; i < 3000; i++) {
+        if (tinfo[i].d3dtexture == NULL) {
+            goto found;
+        }
+    }
+    id = 3000;
+    goto alloc;
+found:
+    if (i > nutex_max_slot) {
+        nutex_max_slot = i;
+    }
+    id = i;
+alloc:
+    memset(&tinfo[id], 0, sizeof(NUSYSTEX));
+    d3dCreateTextureFromMemory(tex, data, &tinfo[id].d3dtexture);
+    tinfo[id].tex.bits = NULL;
+    tinfo[id].unknown_30 = 0;
+    if (tinfo[id].d3dtexture == NULL) {
+        return 0;
+    }
+    desc = PCGetTextureDesc(tinfo[id].d3dtexture, 0);
+    if (desc != NULL) {
+        tinfo[id].tex.width = desc->Width;
+        tinfo[id].tex.height = desc->Height;
+        tinfo[id].format = desc->Format;
+        tinfo[id].usage = desc->Usage;
+    } else {
+        tinfo[id].tex.width = 0;
+        tinfo[id].tex.height = 0;
+        tinfo[id].format = 0;
+        tinfo[id].usage = 0;
+    }
+    nutex_alloc_cnt++;
+    return id + 1;
+}
 
 // FUNCTION: BIONICLE 0x54b9b0
 NUSYSTEX *NuTexGetSysTex(int tid) {
@@ -386,4 +437,109 @@ void NuTexLoadDefaults(void) {
     nutex_cubemap = NuTexLoadCubeDDS("pc\\stuff\\LegoCubeMap.dds", 21);
     // STRING: BIONICLE 0x5e0150
     nutex_phongmap = NuTexLoadCubeDDS("pc\\stuff\\PhongMap.dds", 21);
+}
+
+/* Sets up texture stage 0 (and disables stage 1) for drawing with mtl, or with no
+ * texture for NULL: the texture (or an animated one), the colour and alpha ops (alpha
+ * mode 13 blends to a texture factor from the material's alpha), and the U/V address
+ * modes for all four samplers. The V test for clamp checks utc, as in the original.
+ * Direct3D numbers: stage states 1-6 colour/alpha op and args, 11 tex coord index,
+ * 24 transform flags; render state 60 the texture factor; samplers 1/2 address U/V. */
+// FUNCTION: BIONICLE 0x54bf70
+void NuTexSetMtl(NUMTL *mtl) {
+    int i;
+    int a;
+
+    d3dSetTextureStageState(1, 1, 1);
+    if (mtl == NULL) {
+        d3dSetTexture(0, NULL);
+        d3dSetRenderState(60, -1);
+        d3dSetTextureStageState(0, 1, 2);
+        d3dSetTextureStageState(0, 2, 0);
+        d3dSetTextureStageState(0, 4, 5);
+        d3dSetTextureStageState(0, 5, 0);
+        d3dSetTextureStageState(0, 6, 3);
+        return;
+    }
+    if (mtl->tid == 0) {
+        d3dSetTexture(0, NULL);
+        if (mtl->attrib.lighting == 2) {
+            d3dSetRenderState(60, -1);
+            d3dSetTextureStageState(0, 2, 0);
+            d3dSetTextureStageState(0, 1, 2);
+        } else {
+            d3dSetTextureStageState(0, 3, 2);
+            d3dSetTextureStageState(0, 1, 4);
+            d3dSetTextureStageState(0, 2, 0);
+        }
+        d3dSetTextureStageState(0, 4, 5);
+        d3dSetTextureStageState(0, 5, 0);
+        d3dSetTextureStageState(0, 6, 3);
+        d3dSetSamplerState(0, 1, 3);
+        d3dSetSamplerState(0, 2, 3);
+    } else {
+        d3dSetTexture(1, NULL);
+        if (mtl->tid & (short)0x8000) {
+            d3dSetTexture(0, mtl->anim_textures[mtl->tid & 0x7fff]);
+        } else {
+            NuTexSetStageTexture(0, mtl->tid);
+        }
+        if (mtl->attrib.lighting == 2) {
+            d3dSetTextureStageState(0, 1, 5);
+            d3dSetTextureStageState(0, 3, 2);
+            d3dSetTextureStageState(0, 2, 0);
+        } else {
+            d3dSetTextureStageState(0, 3, 2);
+            d3dSetTextureStageState(0, 1, 5);
+            d3dSetTextureStageState(0, 2, 0);
+        }
+        if (mtl->attrib.alpha == 13) {
+            a = mtl->alpha * 255.0f;
+            d3dSetRenderState(60, (0xff << 24) | ((a & 0xff) << 16) | ((a & 0xff) << 8) | (a & 0xff));
+            d3dSetTextureStageState(0, 1, 5);
+            d3dSetTextureStageState(0, 2, 3);
+            d3dSetTextureStageState(0, 3, 2);
+        } else {
+            d3dSetTextureStageState(0, 4, 5);
+            d3dSetTextureStageState(0, 5, 0);
+            d3dSetTextureStageState(0, 6, 2);
+        }
+        d3dSetTextureStageState(0, 11, 0);
+        d3dSetTextureStageState(0, 24, 0);
+    }
+    if (mtl->attrib.utc == 0) {
+        for (i = 0; i < 4; i++) {
+            d3dSetSamplerState(i, 1, 1);
+        }
+    } else if (mtl->attrib.utc == 2) {
+        for (i = 0; i < 4; i++) {
+            d3dSetSamplerState(i, 1, 1);
+        }
+    } else if (mtl->attrib.utc == 3) {
+        for (i = 0; i < 4; i++) {
+            d3dSetSamplerState(i, 1, 1);
+        }
+    } else if (mtl->attrib.utc == 1) {
+        for (i = 0; i < 4; i++) {
+            d3dSetSamplerState(i, 1, 3);
+        }
+    }
+    if (mtl->attrib.vtc == 0) {
+        for (i = 0; i < 4; i++) {
+            d3dSetSamplerState(i, 2, 1);
+        }
+    } else if (mtl->attrib.vtc == 2) {
+        for (i = 0; i < 4; i++) {
+            d3dSetSamplerState(i, 2, 1);
+        }
+    } else if (mtl->attrib.vtc == 3) {
+        for (i = 0; i < 4; i++) {
+            d3dSetSamplerState(i, 2, 1);
+        }
+    } else if (mtl->attrib.utc == 1) {
+        for (i = 0; i < 4; i++) {
+            d3dSetSamplerState(i, 2, 3);
+        }
+    }
+
 }
