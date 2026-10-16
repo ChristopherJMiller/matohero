@@ -14,6 +14,37 @@ typedef struct nulightslot_s {
     int last;
 } NULIGHTSLOT;
 
+/* A laser beam to draw this frame (PS2 layout). */
+typedef struct {
+    NUVEC start;
+    NUVEC end;
+    float sizew;
+    float sizel; /* segment length */
+    float sizewab; /* wobble */
+    float endw; /* width scale at the far end */
+    float enddist; /* the distance over which the width scales */
+    unsigned char type;
+    unsigned char fade;
+    unsigned char p2;
+    unsigned char p3;
+    unsigned int col;
+    int seed;
+} NuLgtLaserDataType;
+
+/* A laser material and its UV rectangle (PS2 layout). */
+typedef struct {
+    NUMTL *Mtl;
+    float U0;
+    float V0;
+    float U1;
+    float V1;
+} NULGTARCMTL;
+
+extern int NuLgtSeed;
+extern NuLgtLaserDataType NuLgtLaserData[64];
+extern int NuLgtLaserCnt;
+extern int NuLgtLaserOldCnt;
+extern NULGTARCMTL NuLgtArcMtl[4];
 extern NUMTL *NuLightAddMat;
 extern NUMTL *NuLightAddMat2;
 extern int NuLgtArcLaserCnt;
@@ -25,8 +56,11 @@ void NuWaterTimeScale(float scale);
 void NuLightFogG(float fognear, float fogfar, unsigned int colour, int blur, int haze, int unknown, float density);
 void NuLightMatInit(void);
 void NuLightInit(void);
+void NuLgtLaserDraw(int paused);
 
 /* Not decompiled yet (nu3d_stubs.c). */
 void NuWaterSpeed(float speed);
+void *NuScratchAlloc32(int size);
+void NuScratchRelease(void);
 
 #endif

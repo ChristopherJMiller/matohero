@@ -61,6 +61,16 @@ int PS2_SREZ_W = 4096;
 // GLOBAL: BIONICLE 0x616be4
 int PS2_SREZ_H = 4096;
 
+/* PC scratch memory (pcapi; built without optimisation). */
+// STUB: BIONICLE 0x5807f0
+void *NuScratchAlloc32(int size) {
+    return NULL;
+}
+
+// STUB: BIONICLE 0x580890
+void NuScratchRelease(void) {
+}
+
 /* nuwater.c (PC): theta_step = speed * 0.1. */
 // STUB: BIONICLE 0x58baf0
 void NuWaterSpeed(float speed) {

@@ -404,6 +404,18 @@ exact; `tools/permute.py` automates some of them.
     stored register (`mov eax, esi`) as the original does.
   - Computing into the local first and then storing it (`animdata = …;
     hdr->animdata = animdata;`) gave other registers (65% → 100%).
+- **A 12-byte frame gap can be a `NUVEC` that is mostly kept on the FPU.**
+  `NuLgtLaserDraw`'s frame was 12 bytes short until `rx`/`ry` became `norm2.x`/`norm2.y`
+  (a local the PS2 lists). The original stores only `norm2.y` and keeps `.x` on the x87
+  stack, but the struct still takes its 12 bytes, and everything around it shifted into
+  place (82.7% → 88.3%).
+- **Index a global array instead of taking a pointer to the element.** The original walks
+  `NuLgtLaserData[i].field` with a byte offset in `edi` (`[edi + NuLgtLaserData]`) and
+  `i` on the stack. A pointer `l = &NuLgtLaserData[i]` gave biased addressing
+  (`[edi - 4]`) and other registers (58.9% → 70.5%).
+- **Two plain statements copy a float with integer moves; a chain goes through the FPU.**
+  `vs[0] = mtl.V0; vs[1] = mtl.V0;` became `mov edx, [V0]; mov eax, edx` and two stores,
+  as in the original. `vs[1] = vs[0] = mtl.V0;` gave `fld`/`fst`/`fstp`.
 - **A buffer bump's spelling moves registers.** `NuTexAnimEnvCreate` kept `buff` and the
   zero constant in each other's registers until the bump read `buff` three times:
   `buff->intaddr = (buff->intaddr + 3) & ~3; rv = (NUTEXANIMENV *)buff->intaddr;
@@ -718,6 +730,11 @@ exact; `tools/permute.py` automates some of them.
   addresses just show as `<OFFSET>` in callers; `--verbose` says "Failed to find a match").
   Keep marked signatures on one line, however long (`NuLightFogG` hit this again).
 
+- **`NuRndrPopCoordMode` callers keep one differing line.** The original reads
+  `nurndr_coord_mode[sp - 1]` as `[eax*4 + 0x348f7f4]`, an address with no symbol. Our
+  build resolves the same address to whatever global the linker put in front of the
+  array (`nurndrq_skip3d`), so reccmp counts it as a difference (`NuQFntPrintCharW`
+  99.79%, `NuLgtLaserDraw`).
 - A `STRING` marker must be followed by a line with the literal; one in front of a macro
   that expands to `__FILE__` made reccmp drop the whole function. Put those at file
   scope with a comment instead (`listman.c`, `nufile.c`).

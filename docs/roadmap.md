@@ -1243,10 +1243,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       materials of the PS2's) and `NuLightInit` (`0x54dbb0`: a free list of eight
       0x9c-byte light slots; the PS2 has no list).
       - Hook test: 657 functions redirected.
-- [ ] `nu3d/pc/nulight.c` part 2: `NuLgtArcLaserDraw` (`0x54c6c0`, 2689 bytes; uses
-      `NuLgtArcLaserCnt`/`OldCnt`) and `0x54d150` (2647 bytes, called from `0x53b020`).
-      The PS2's `NuLgtArcLaserDraw` is GS packet code, so the PC version is written from
-      the asm.
+- [x] `nu3d/pc/nulight.c` part 2: `NuLgtLaserDraw` (`0x54d150`, 91.2%; PC `NuRndrFx` at
+      `0x53b020` calls it, then `NuLgtArcLaserDraw`, then `0x53af90`). Written from the
+      asm with saga-pc's `nulgtlaser.c` (GPL-3.0, a later engine) as the guide and the PS2
+      local list for names. Globals placed: `NuLgtSeed` (12345), `NuLgtLaserData[64]`,
+      `NuLgtLaserCnt`/`OldCnt`, `NuLgtArcMtl[4]`. New stubs: `NuScratchAlloc32`
+      (`0x5807f0`), `NuScratchRelease` (`0x580890`).
+      - Left: three stack slots (`a`, `step`, `lp`) and `n`/`aspect` are packed
+        differently; the segment length's three squares come out in another order; and
+        `&pnts[6]` takes `ebp` where the original keeps 1.0f there.
+- [ ] `nu3d/pc/nulight.c` part 3: `NuLgtArcLaserDraw` (`0x54c6c0`, 2689 bytes; uses
+      `NuLgtArcLaserCnt`/`OldCnt`; saga-pc has a version). Then the file is complete.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
