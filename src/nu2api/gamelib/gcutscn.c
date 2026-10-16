@@ -167,6 +167,14 @@ NUVEC cutscenecam_focusloc;
 // GLOBAL: BIONICLE 0x34b6d05
 char CutSceneCameraCTRL;
 
+/* Empties the instance lists and sets the game's locator types. */
+// FUNCTION: BIONICLE 0x55d630
+void NuGCutSceneSysInit(NUGCUTLOCFNDATA *l_locatorfns) {
+    background_cutscene_instances = NULL;
+    active_cutscene_instances = NULL;
+    locatorfns = l_locatorfns;
+}
+
 /* Lists the lookat locators' indices after the cutscene, for camera focus changes,
  * which number only those. */
 // FUNCTION: BIONICLE 0x55d650

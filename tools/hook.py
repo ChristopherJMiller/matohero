@@ -235,7 +235,9 @@ def main():
              f"/DEF:{winpath(HOOK_SRC / 'xinput1_1.def')}", f"/OUT:{winpath(OUT / 'xinput1_1.dll')}",
              f"/MAP:{winpath(OUT / 'xinput1_1.map')}", f'"{winpath(OUT / "hookmain.obj")}"']
             + [f'"{winpath(o)}"' for o in objs + extra]
-            + ["libcmt.lib", "kernel32.lib", "user32.lib"]) + "\n")
+            + ["libcmt.lib", "kernel32.lib", "user32.lib"]
+            # Import libraries build.py made from tools/lib/*.def (binkw32.dll).
+            + [f'"{winpath(BUILD / (d.stem + ".lib"))}"' for d in sorted((ROOT / "tools" / "lib").glob("*.def"))]) + "\n")
         return msvc("link", f"@{winpath(rsp)}")
 
     # Pass 1 finds what the objects need from the exe; pass 2 links it in via glue.asm.
@@ -243,9 +245,10 @@ def main():
     unresolved = set()
     first = link([])
     for line in first.stdout.splitlines():
-        m = re.search(r"unresolved external symbol (\S+)", line)
+        # C++ symbols print as "int __cdecl f(void)" (?f@@YAHXZ); keep the decorated name.
+        m = re.search(r'unresolved external symbol (?:"[^"]*" \((\S+)\)|(\S+))', line)
         if m:
-            unresolved.add(m.group(1))
+            unresolved.add(m.group(1) or m.group(2))
     unresolved.add("_bh_hooks")
     unknown = sorted(u for u in unresolved if u not in orig_of and not u.startswith("_bh_"))  # glue defines _bh_*
     if unknown:

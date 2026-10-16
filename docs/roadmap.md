@@ -1524,12 +1524,32 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         x87 stack across the clamp, and some products are emitted with their factors in
         another order (the compiler reorders them; the source order doesn't matter). A
         500-variant permuter run found nothing.
-- [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d64f`,
-      about 41 functions) is the PC's Bink movie player. It is C++ and uses the
-      `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
-      and all 11 `binkw32` imports. Matching the import calls needs a `binkw32` import
-      library made from a `.def` file that lists the decorated `_BinkOpen@8`-style
-      names.
+- [x] `nufmv/pc/Bink/dsplay_bink.cpp` part 1 (new, the first C++ file; with
+      `nufmv/nufmv.h` and our own `pc/Bink/bink.h`): the PC movie player, `0x55ba70`–
+      `0x55d62f`. Exact (16): `NuFmvPlayV` and `NuFmvMtlRewind` (PS2 names), the player's
+      open/update/lost-device/reset-device wrappers, the Bink surface-type table, the
+      QueryPerformanceCounter sleep, the per-frame blit (`BinkCopyToBufferRect` into
+      locked textures), the power-of-two size rounding and the texture-set dispatchers.
+      `BinkPlayerUpdate` is 91.7% (the stack cleanup after one call isn't merged in the
+      original). The PS2's `NUFMV_PLAYTOK` tokens are parsed as on PS2 (PC ignores the
+      audio and subtitle ones).
+      - `binkw32` imports: `tools/lib/binkw32.def` and `tools/implib.py` build
+        `build/binkw32.lib` (lib.exe output with each import's name type switched to
+        IMPORT_NAME, so `_BinkOpen@8` is imported by that name). `build.py` and
+        `hook.py` link it; `hook.py` also now reads C++ unresolved symbols.
+      - `_allmul`/`_aulldiv` added to `library.h`; stubs for the PC layer
+        (`PCFmvBegin`/`End`, `PCGetDeviceIndex`, `d3dGetDevice`, `pc_d3d`) and
+        `NuRndrBeginScene`/`EndScene`.
+      - `0x55d630` is `NuGCutSceneSysInit` (gcutscn starts there, not at `0x55d650`);
+        added to `gcutscn.c`, exact.
+      - Hook test: 784 functions redirected; the intro movies play through the
+        hooked `NuFmvPlayV`.
+- [ ] `nufmv/pc/Bink/dsplay_bink.cpp` part 2: the 22 Direct3D functions (stubbed in
+      `nufmv/nufmv_stubs.c`): the player's render (`0x55bfd0`, 971 bytes), close,
+      init (format search with `CheckDeviceFormat`), open (`NuTexCreateEx` for movie
+      materials), lost/reset device, and RAD-sample-style texture tiles (create, lock,
+      draw quads with `DrawPrimitiveUP`, free). Needs an `IDirect3DDevice9` interface
+      declaration (our own, or `d3d9.h`); `0x55baa0` (`return 1`, no callers) too.
 
 Notes for later units:
 

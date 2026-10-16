@@ -569,6 +569,19 @@ exact; `tools/permute.py` automates some of them.
   `NuWindCreateMtx` loads `count` first because `grp->objcount = count;` comes first;
   in `NuWindDraw`, saving `_23` before `_33` gave the original's `eax`/`edx`. Each was
   97–98% until reordered; the permuter's moves didn't find either.
+- **A jump table that starts at case 0: an explicit `continue` case.** `NuFmvPlayV`'s
+  token switch indexes its table from 0 although tokens 0, 1, 3 and 9 do nothing. A
+  `while` loop with `case NUFMV_PLAYTOK_NULL: break;` (or `default:`) gave a table from
+  2 (`add ecx, -2`). A `for (; tokid != END; tokid = va_arg(...))` loop with
+  `case NUFMV_PLAYTOK_NULL: continue;` keeps case 0 in the table, and `continue` still
+  jumps to the same next-token fetch (65% → 100%).
+- **`if (f() == 1) { g = 1; return 1; }` stores `eax`, not the constant.** `NuFmvOpen`
+  stores the result after the compare; assigning it first (`g = f(); if (g == 1)`)
+  stored it before. MSVC reuses the register it knows holds 1.
+- **C++ files.** The PC movie player is C++ (`.cpp`, `/EHsc`). C headers are included
+  inside `extern "C" { }`, and functions it calls from C stubs are declared
+  `extern "C"` too. `va_arg` can't take a function-pointer type directly (`va_arg(args,
+  void (*)(void))` is a syntax error under MSVC 7.1); use a typedef.
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.
@@ -1069,6 +1082,10 @@ exact; `tools/permute.py` automates some of them.
     does match. There, a spilled value is reloaded between the call and the `fstp`,
     and our `add esp` then comes after the store as well.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.
+- **`BinkPlayerUpdate` (91.7%).** The original cleans up after `BinkPlayerBlit`'s 3
+  arguments right away (`add esp, 0xc`) and after `BinkPlayerRender` later; ours merges
+  them into one `add esp, 0x10`. Using the result, an empty statement between, and
+  making the blit static don't help.
 - **`NuWindUpdateArray` (86.0%).** Two float locals take each other's stack slot, and the
   original keeps a value on the x87 stack where ours spills it. Declaration order, the
   order of factors in a product (`/O2` without `/Op` lets MSVC reassociate them;

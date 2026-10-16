@@ -1,0 +1,15 @@
+; binkw32.dll as Bionicle.exe imports it: __stdcall names whose exported form keeps the
+; leading underscore (_BinkOpen@8). tools/implib.py builds build/binkw32.lib from this.
+LIBRARY binkw32
+EXPORTS
+    BinkClose@4
+    BinkCopyToBufferRect@44
+    BinkDoFrame@4
+    BinkGoto@12
+    BinkNextFrame@4
+    BinkOpen@8
+    BinkOpenDirectSound@4
+    BinkSetSoundSystem@8
+    BinkSetSoundTrack@8
+    BinkSetVolume@12
+    BinkWait@4

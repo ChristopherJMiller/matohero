@@ -151,6 +151,14 @@ def main():
         sys.exit("compile failed")
 
     objs = [obj for obj, _ in results]
+    # Import libraries for DLLs the toolchain has none for (tools/lib/*.def).
+    import implib
+    implibs = []
+    for deffile in sorted((ROOT / "tools" / "lib").glob("*.def")):
+        lib = BUILD / (deffile.stem + ".lib")
+        if not lib.exists() or lib.stat().st_mtime < deffile.stat().st_mtime:
+            implib.make(deffile, lib)
+        implibs.append(lib)
     exe = BUILD / "Bionicle.exe"
     rsp = BUILD / "link.rsp"
     rsp.write_text("\n".join(
@@ -158,6 +166,7 @@ def main():
         + [f"/OUT:{winpath(exe)}", f"/PDB:{winpath(BUILD / 'Bionicle.pdb')}", f"/MAP:{winpath(BUILD / 'Bionicle.map')}"]
         + [f'"{winpath(o)}"' for o in objs]
         + ["kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib"]
+        + [f'"{winpath(lib)}"' for lib in implibs]
     ) + "\n")
     res = subprocess.run([str(MSVC), "link", f"@{winpath(rsp)}"], capture_output=True, text=True)
     # Unresolved externals are expected (LNK4088/LNK2001/LNK2019 under /FORCE).

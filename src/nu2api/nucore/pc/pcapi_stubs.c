@@ -53,3 +53,30 @@ void PCCheckDevice(void) {
 // STUB: BIONICLE 0x57b6b0
 void PCGetSaveFolder(char *path) {
 }
+
+/* Before a movie: stops the music and stream channels if asked and waits for them
+ * (name ours). */
+// STUB: BIONICLE 0x572fb0
+void PCFmvBegin(int stopstreams) {
+}
+
+/* After a movie (name ours). */
+// STUB: BIONICLE 0x57a630
+void PCFmvEnd(void) {
+}
+
+/* The index d3dGetDevice takes (name ours). */
+// STUB: BIONICLE 0x572360
+int PCGetDeviceIndex(void) {
+    return 0;
+}
+
+/* The Direct3D device (name ours). */
+// STUB: BIONICLE 0x580b00
+void *d3dGetDevice(int index) {
+    return 0;
+}
+
+/* The IDirect3D9 object (name ours). */
+// GLOBAL: BIONICLE 0x3513528
+void *pc_d3d;

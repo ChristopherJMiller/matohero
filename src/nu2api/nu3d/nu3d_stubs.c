@@ -73,6 +73,15 @@ void NuScratchRelease(void) {
 }
 
 /* pc/nurndr: start and finish a render scene for 2D effects (names as saga-pc's). */
+// STUB: BIONICLE 0x53aca0
+int NuRndrBeginScene(int hRT) {
+    return 0;
+}
+
+// STUB: BIONICLE 0x53d230
+void NuRndrEndScene(void) {
+}
+
 // STUB: BIONICLE 0x53acd0
 int NuRndrBeginSceneEx(int id, int layer, int mode) {
     return 0;
