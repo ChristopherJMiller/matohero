@@ -1178,7 +1178,8 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       ours) and which slot `NuFloor`'s argument goes through; reusing `dtime` for it
       fixed that but swapped two locals' slots (78%).
       - `pc/nugscn.c` is now complete: every function from `0x548350` to `0x54b6b0`
-        has a marker (30 exact or effective, 8 partial).
+        has a marker: 34 functions, 25 exact, `ReadAnimationLibrary` effective, 8
+        partial.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
