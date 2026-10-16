@@ -67,6 +67,12 @@ NUCUTSCENECHARACTERCREATEDATA *NuCutSceneCharacterCreateData;
 // GLOBAL: BIONICLE 0x34b6d54
 NUCUTSCENECHARACTERDESTROYDATA *NuCutSceneCharacterDestroyData;
 
+// GLOBAL: BIONICLE 0x34b6d58
+NUCUTSCENERIGIDCOLLISIONCHECK *NuCutSceneRigidCollisionCheck;
+
+// GLOBAL: BIONICLE 0x34b6d5c
+NUCUTSCENERIGIDPOSTRENDER *NuCutSceneRigidPostRender;
+
 // GLOBAL: BIONICLE 0x34b6d60
 NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
 
@@ -2353,6 +2359,114 @@ void instNuGCutLocatorUpdate(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locat
     }
 }
 
+/* Moves the sourced, non-instanced rigids (scene specials) to their matrices at
+ * current_frame and updates the locators they carry. */
+// FUNCTION: BIONICLE 0x561e80
+static void instNuGCutRigidSysUpdate(instNUGCUTSCENE *icutscene, float current_frame, int paused) {
+    NUGCUTRIGID *rigid;
+    instNUGCUTRIGID *irigid;
+    int i;
+    int j;
+    NUMTX mtx;
+    NUGCUTSCENE *cutscene;
+    NUGCUTRIGIDSYS *rigidsys;
+    instNUGCUTRIGIDSYS *irigidsys;
+    unsigned char newvisibilitystate;
+    NUGCUTLOCATORSYS *locatorsys;
+    instNUGCUTLOCATORSYS *ilocatorsys;
+    int locix;
+
+    cutscene = icutscene->cutscene;
+    rigidsys = cutscene->rigids;
+    irigidsys = icutscene->irigids;
+    for (i = 0; i < rigidsys->nrigids; i++) {
+        rigid = &rigidsys->rigids[i];
+        irigid = &irigidsys->irigids[i];
+        if (!(rigid->flags & CUTRIGID_IS_INSTANCE) && (rigid->flags & CUTRIGID_IS_SOURCED)) {
+            if (rigid->visibiltyanim != NULL &&
+                StateAnimEvaluate(rigid->visibiltyanim, (unsigned char *)&irigid->visibleframeix, &newvisibilitystate, current_frame)) {
+                if (newvisibilitystate) {
+                    NuSpecialSetVisibility(&irigid->special, 1);
+                } else {
+                    NuSpecialSetVisibility(&irigid->special, 0);
+                }
+            }
+            if (NuSpecialGetVisibilityFn(&irigid->special)) {
+                NuGCutRigidCalcMtx(rigid, current_frame, &mtx);
+                if (icutscene->has_mtx) {
+                    NuMtxMul(&mtx, &mtx, &icutscene->mtx);
+                }
+                NuSpecialSetDrawMtx(&irigid->special, &mtx);
+                if (NuSpecialGetVisibilityFn(&irigid->special) && rigid->first_locator != 0xff) {
+                    locatorsys = cutscene->locators;
+                    ilocatorsys = icutscene->ilocators;
+                    for (j = 0; j < rigid->nlocators; j++) {
+                        locix = rigid->first_locator + j;
+                        instNuGCutLocatorUpdate(icutscene, locatorsys, &ilocatorsys->ilocators[locix], &locatorsys->locators[locix], current_frame, &mtx, paused);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* Draws the instanced rigids that are visible at current_frame and updates the locators
+ * they carry. */
+// FUNCTION: BIONICLE 0x562010
+static void instNuGCutRigidSysRender(instNUGCUTSCENE *icutscene, float current_frame, int paused) {
+    NUGCUTRIGID *rigid;
+    instNUGCUTRIGID *irigid;
+    int i;
+    int j;
+    NUMTX mtx;
+    NUGCUTSCENE *cutscene;
+    NUGCUTRIGIDSYS *rigidsys;
+    instNUGCUTRIGIDSYS *irigidsys;
+    unsigned char newvisibilitystate;
+    NUGCUTLOCATORSYS *locatorsys;
+    instNUGCUTLOCATORSYS *ilocatorsys;
+    int locix;
+
+    cutscene = icutscene->cutscene;
+    rigidsys = cutscene->rigids;
+    irigidsys = icutscene->irigids;
+    for (i = 0; i < rigidsys->nrigids; i++) {
+        rigid = &rigidsys->rigids[i];
+        irigid = &irigidsys->irigids[i];
+        if ((rigid->flags & CUTRIGID_IS_INSTANCE) && (rigid->flags & CUTRIGID_IS_SOURCED)) {
+            if (rigid->visibiltyanim != NULL &&
+                StateAnimEvaluate(rigid->visibiltyanim, (unsigned char *)&irigid->visibleframeix, &newvisibilitystate, current_frame)) {
+                irigid->visible = newvisibilitystate != 0;
+            }
+            if (irigid->visible) {
+                NuGCutRigidCalcMtx(rigid, current_frame, &mtx);
+                if (icutscene->has_mtx) {
+                    NuMtxMul(&mtx, &mtx, &icutscene->mtx);
+                }
+                if (icutscene->alpha == 1.0f) {
+                    NuSpecialDrawAt(&irigid->special, &mtx);
+                } else {
+                    NuSpecialDrawAtAlpha(&irigid->special, &mtx, icutscene->alpha);
+                }
+                if (NuCutSceneRigidPostRender != NULL && (rigid->flags & (CUTRIGID_SHADOW | CUTRIGID_REFLECTION))) {
+                    NuCutSceneRigidPostRender(rigid, irigid, &mtx);
+                }
+                if (NuCutSceneRigidCollisionCheck != NULL) {
+                    NuCutSceneRigidCollisionCheck(rigid, &mtx);
+                }
+                if (rigid->first_locator != 0xff) {
+                    locatorsys = cutscene->locators;
+                    ilocatorsys = icutscene->ilocators;
+                    for (j = 0; j < rigid->nlocators; j++) {
+                        locix = rigid->first_locator + j;
+                        instNuGCutLocatorUpdate(icutscene, locatorsys, &ilocatorsys->ilocators[locix], &locatorsys->locators[locix], current_frame, &mtx, paused);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /* Loads a cutscene file into buff and fixes it up. A streamed one keeps only its header
  * here and gets its stream buffers and filename after it. */
 // FUNCTION: BIONICLE 0x561750
@@ -2638,7 +2752,8 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
     instNuGCutScenePrevChunk(icutscene, icutscene->cframe);
     instNuGCutLocatorSysReset(icutscene);
-    instNuGCutRigidSysReset(icutscene->irigids, icutscene->cutscene->rigids);
+    instNuGCutRigidSysUpdate(icutscene, icutscene->cframe, a);
+    instNuGCutRigidSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);
     instNuGCutRigidSysEnd(icutscene, icutscene->cframe);

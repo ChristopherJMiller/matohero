@@ -431,6 +431,8 @@ typedef void NUCUTSCENECHARACTEREVAL(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cu
 typedef void NUCUTSCENECHARACTERCREATEDATA(NUGCUTCHAR *cutchar, instNUGCUTCHAR *icutchar, VARIPTR *buff);
 typedef void NUCUTSCENECHARACTERDESTROYDATA(NUGCUTCHAR *cutchar, instNUGCUTCHAR *icutchar);
 typedef void NUCUTSCENEFINDCHARACTERS(NUGCUTSCENE *cutscene);
+typedef void NUCUTSCENERIGIDCOLLISIONCHECK(NUGCUTRIGID *rigid, NUMTX *mtx);
+typedef void NUCUTSCENERIGIDPOSTRENDER(NUGCUTRIGID *rigid, instNUGCUTRIGID *irigid, NUMTX *mtx);
 typedef void NUCUTSCENEDESTROYCHARACTERS(NUGCUTSCENE *cutscene);
 typedef void NUCUTSCENERESETCHARACTERS(); /* arguments not known yet */
 typedef void NUCUTSCENESFXUPDATE(NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int paused);
@@ -444,6 +446,8 @@ extern NUCUTSCENEDESTROYCHARACTERS *NuCutSceneDestroyCharacters;
 extern NUCUTSCENERESETCHARACTERS *NuCutSceneResetCharactersFn;
 extern NUCUTSCENECHARACTERCREATEDATA *NuCutSceneCharacterCreateData;
 extern NUCUTSCENECHARACTERDESTROYDATA *NuCutSceneCharacterDestroyData;
+extern NUCUTSCENERIGIDCOLLISIONCHECK *NuCutSceneRigidCollisionCheck;
+extern NUCUTSCENERIGIDPOSTRENDER *NuCutSceneRigidPostRender;
 extern NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
 extern NUCUTSCENESFXUPDATE *NuCutSceneSFXUpdate;
 extern int NumCommonStreamingBuffers;
