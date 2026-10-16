@@ -205,7 +205,15 @@ typedef struct nugobj_s {
     float cntr_r2;
     unsigned int flags;
     struct nugobj_s *next_gobj;
-    char exdata[12];
+    union {
+        NUVEC origin;
+        struct {
+            float dist;
+            float dist2;
+            unsigned short centre_at_origin : 1;
+            unsigned short pad : 15;
+        } lod;
+    } exdata;
     struct nucolourref_s *colourref;
     int colourref_size;
     struct nucolourref_s *focolourref;

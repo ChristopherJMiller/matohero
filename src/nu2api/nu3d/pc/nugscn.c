@@ -6,6 +6,7 @@
 #include "nufile.h"
 #include "numtl.h"
 #include "nuptrblock.h"
+#include "nufloat.h"
 #include "nustring.h"
 #include "nutex.h"
 #include "nutexanim.h"
@@ -188,6 +189,96 @@ void NuGScnRemove(NUGSCN *scn) {
     }
 }
 
+static __inline float GScnSqr(float f) {
+    float result;
+
+    result = f * f;
+    return result;
+}
+
+#define GScnMax(a, b) ((a) > (b) ? (a) : (b))
+
+/* Sets the bounds of a gobj's levels of detail from the first one's box, and their
+ * switch distances (PS2 name). */
+// FUNCTION: BIONICLE 0x548990
+static void ReEvalLevelOfDetail(NUGOBJ *gobj) {
+    NUGOBJ *prev_gobj;
+
+    prev_gobj = NULL;
+    NuEquivTollerance(0.1f);
+    if (gobj == NULL) {
+        return;
+    }
+    gobj->cntr.x = (gobj->min.x + gobj->max.x) * 0.5f;
+    gobj->cntr.y = (gobj->min.y + gobj->max.y) * 0.5f;
+    gobj->cntr.z = (gobj->max.z + gobj->min.z) * 0.5f;
+    {
+        float x2;
+        float y2;
+        float z2;
+        float X2;
+        float Y2;
+        float Z2;
+
+        z2 = GScnSqr(gobj->min.z);
+        y2 = GScnSqr(gobj->min.y);
+        x2 = GScnSqr(gobj->min.x);
+        gobj->r2 = x2 + y2 + z2;
+        X2 = GScnSqr(gobj->max.x);
+        gobj->r2 = GScnMax(gobj->r2, X2 + y2 + z2);
+        Y2 = GScnSqr(gobj->max.y);
+        gobj->r2 = GScnMax(gobj->r2, Y2 + x2 + z2);
+        gobj->r2 = GScnMax(gobj->r2, Y2 + X2 + z2);
+        Z2 = GScnSqr(gobj->max.z);
+        gobj->r2 = GScnMax(gobj->r2, Z2 + x2 + y2);
+        gobj->r2 = GScnMax(gobj->r2, Z2 + X2 + y2);
+        gobj->r2 = GScnMax(gobj->r2, Z2 + Y2 + x2);
+        gobj->r2 = GScnMax(gobj->r2, Z2 + Y2 + X2);
+        gobj->r = NuFsqrt(gobj->r2);
+    }
+    {
+        float x2;
+        float y2;
+        float z2;
+        float X2;
+        float Y2;
+        float Z2;
+
+        z2 = GScnSqr(gobj->min.z - gobj->cntr.z);
+        y2 = GScnSqr(gobj->min.y - gobj->cntr.y);
+        x2 = GScnSqr(gobj->min.x - gobj->cntr.x);
+        gobj->cntr_r2 = x2 + y2 + z2;
+        X2 = GScnSqr(gobj->max.x - gobj->cntr.x);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, X2 + y2 + z2);
+        Y2 = GScnSqr(gobj->max.y - gobj->cntr.y);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Y2 + z2 + x2);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Y2 + z2 + X2);
+        Z2 = GScnSqr(gobj->max.z - gobj->cntr.z);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Z2 + x2 + y2);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Z2 + X2 + y2);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Z2 + Y2 + x2);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Z2 + Y2 + X2);
+        gobj->cntr_r = NuFsqrt(gobj->cntr_r2);
+    }
+    do {
+        if (prev_gobj != NULL) {
+            gobj->cntr = prev_gobj->cntr;
+            gobj->r2 = prev_gobj->r2;
+            gobj->r = prev_gobj->r;
+            gobj->cntr_r2 = prev_gobj->cntr_r2;
+            gobj->cntr_r = prev_gobj->cntr_r;
+            gobj->exdata.lod.centre_at_origin = prev_gobj->exdata.lod.centre_at_origin;
+        } else if (NuEquiv(gobj->cntr.x, 0.0f) && NuEquiv(gobj->cntr.y, 0.0f) && NuEquiv(gobj->cntr.z, 0.0f)) {
+            gobj->exdata.lod.centre_at_origin = 1;
+        } else {
+            gobj->exdata.lod.centre_at_origin = 0;
+        }
+        gobj->exdata.lod.dist2 = GScnSqr(gobj->exdata.lod.dist = gobj->cntr_r + gobj->exdata.lod.dist);
+        prev_gobj = gobj;
+        gobj = gobj->next_gobj;
+    } while (gobj != NULL);
+}
+
 // FUNCTION: BIONICLE 0x548d70
 __inline void *NuGScnBufferAllocAligned(int size, int alignment) {
     void *rv;
@@ -303,7 +394,7 @@ void ReadTextureSet(NUFILE fh) {
 
 // STUB: BIONICLE 0x549090
 static void ReadObjSet(NUFILE fh) {
-    NuFileReadInt(fh);
+    ReEvalLevelOfDetail(NuMemFileAddr(fh));
 }
 
 /* The vertex/index buffer block (PC only; layouts and names ours). Offsets are from the

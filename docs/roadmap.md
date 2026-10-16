@@ -1117,10 +1117,21 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `NUGSCN`'s PC texture fields are `ntextures`/`textures`; `NUGEOM` gains
         `mtl_id` and `pcflags`; new `NUFACEONGEOM`, `NUGEOMDLSET`.
       - Hook test: 607 functions redirected.
-- [ ] `pc/nugscn.c` part 7: `ReadObjSet` (`0x549090`, 1827 bytes, `eax` argument;
-      calls `0x548990` twice, likely `ReEvalLevelOfDetail`, 991 bytes). Then the
-      near-misses: `ReadSplineSet` 67.5%, `ReadVertexBuffers` 81%, `ReadTexAnimSet`/`2`
-      86%, `FixDisplayListBuffers` 74%.
+- [x] `pc/nugscn.c` part 7a: `ReEvalLevelOfDetail` (`0x548990`, static, gobj in `eax`)
+      at 85.9%. It sets the first level of detail's centre and the radii from its box
+      (the largest squared distance over the eight corners, from the origin and from
+      the centre), then copies them down the `next_gobj` chain and accumulates the
+      switch distances (`exdata.lod`, now a union as on PS2).
+      - What worked: a square helper with a `result` local (the PS2 info lists two
+        `result` locals), a `MAX` macro rather than an inline (the inline compiled
+        the first comparison differently), and the squares in block-scoped locals per
+        half (78.8% → 85.9%). What's left is which stack temporaries the squares and
+        partial sums get.
+      - The `ReadObjSet` placeholder calls it so it is emitted.
+- [ ] `pc/nugscn.c` part 7b: `ReadObjSet` (`0x549090`, 1827 bytes, `eax` argument; calls
+      `ReEvalLevelOfDetail` twice). Then the near-misses: `ReadSplineSet` 67.5%,
+      `FixDisplayListBuffers` 74%, `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail`
+      85.9%, `ReadTexAnimSet`/`2` 86%.
 - [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
       called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.
 
