@@ -1221,11 +1221,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         `ebx`/`ebp` (pc copy vs range). The permuter (315 variants) found nothing.
       - `XRef` now uses the PS2 names of its inlined copy (`lid`, `ignore`, `rv`, `e`).
       - Hook test: 649 functions redirected.
-- [ ] `nu3d/nutexanm.c` part 4: the rest of the file. `NuTexAnimProgReadCFG` (`0x54e980`,
-      841 bytes; it uses `nutexanimcomtab`, so the `nutexanim_comtab` keep-alive can go),
-      `0x54e850` (304, likely `NuTexAnimProgParseFile`: saga has it) and `0x54f480` (787,
-      unknown). `0x54dbb0` (197) is probably not texanim: it clears `0x348d770` (`0x4e0`
-      bytes) and the data at `0x616c90`; maybe nulight.
+- [x] `nu3d/nutexanm.c` part 4: `NuTexAnimProgParseFile` (`0x54e850`) and
+      `NuTexAnimProgReadCFG` (`0x54e980`), both exact. `ReadScript` is inline in `ReadCFG`
+      on PC and has no copy of its own. The `nutexanim_comtab` keep-alive is gone, and
+      `nutexanim_usepakfile` (`0x616d60`, 1) and `nutexanim_onlyusepakfile` (`0x616d64`,
+      unused on PC) are placed.
+      - `nu3d/nutexanm.c` is complete: 39 functions, 38 exact, `EnvProc` 89.2%.
+      - Hook test: 651 functions redirected (`ReadCFG` runs from `LoadStartFn`).
+- [ ] The two functions next to `nutexanm.o` that aren't texanim: `0x54dbb0` (197 bytes,
+      before it: clears `0x348d770`, `0x4e0` bytes, and the data at `0x616c90`; maybe
+      nulight) and `0x54f480` (787 bytes, after it, before `nurndr_gen.c`'s `0x54f7a0`;
+      only `DebrisDraw` calls it). Find their files (PS2 map, callers, strings).
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.

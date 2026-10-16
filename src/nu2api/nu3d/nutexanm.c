@@ -1,5 +1,7 @@
 #include "nutexanim.h"
 
+#include "nufile.h"
+#include "nufilepak.h"
 #include "numem.h"
 #include "nufpar.h"
 #include "nurand.h"
@@ -570,9 +572,168 @@ static NUFPCOMJMP nutexanimcomtab[] = {
     {NULL, NULL},
 };
 
-/* Keeps the table (and so the callbacks) until NuTexAnimProgReadCFG is decompiled. */
-NUFPCOMJMP *nutexanim_comtab = nutexanimcomtab;
+// GLOBAL: BIONICLE 0x616d60
+int nutexanim_usepakfile = 1;
 
+// GLOBAL: BIONICLE 0x616d64
+int nutexanim_onlyusepakfile = 0;
+
+/* Assembles one script file into a program and adds it to the list. */
+// FUNCTION: BIONICLE 0x54e850
+NUTEXANIMPROG *NuTexAnimProgParseFile(int fh, VARIPTR *buff, VARIPTR end, int framerate) {
+    NUFPAR *fp;
+    NUTEXANIMPROG *p;
+    NUTEXANIMPROG *rv;
+    int lab;
+    int wlen;
+
+    if (buff != NULL) {
+        p = (NUTEXANIMPROG *)((buff->intaddr + 3) & ~3);
+    } else {
+        p = NuMemAllocAt(0x400, 915);
+    }
+    memset(labtab, 0, sizeof(labtab));
+    labtabcnt = 0;
+    rv = NULL;
+    fp = NuFParOpen(fh);
+    if (fp != NULL) {
+        NuFParPushCom(fp, nutexanimcomtab);
+        NuTexAnimProgInit(p);
+        parprog = p;
+        while (NuFParGetLine(fp)) {
+            wlen = NuFParGetWord(fp);
+            if (wlen != 0 && NuFParInterpretWord(fp) == 0 && fp->wbuff[0] != '\0' &&
+                fp->wbuff[wlen - 1] == ':') {
+                fp->wbuff[wlen - 1] = '\0';
+                lab = GetLabel(fp->wbuff);
+                nta_labels[lab] = parprog->eop;
+            }
+        }
+        if (buff != NULL) {
+            buff->voidptr = &p->code[p->eop];
+        }
+        NuFParClose(fp);
+        NuTexAnimProgAssembleEnd(p);
+        p->succ = sys_progs;
+        if (sys_progs != NULL) {
+            sys_progs->prev = p;
+        }
+        p->prev = NULL;
+        sys_progs = p;
+        rv = p;
+    }
+    return rv;
+}
+
+/* Reads one script file (inline in NuTexAnimProgReadCFG on PC; no copy of its own). */
+__inline NUTEXANIMPROG *NuTexAnimProgReadScript(char *fname, VARIPTR *buff, VARIPTR end, int framerate) {
+    int fh;
+    NUTEXANIMPROG *p;
+
+    p = NULL;
+    fh = NuFileOpen(fname, NUFILE_READ);
+    if (fh != 0) {
+        p = NuTexAnimProgParseFile(fh, buff, end, framerate);
+        NuFileClose(fh);
+    }
+    return p;
+}
+
+/* Reads the scripts a .cfg lists, one name per line. The names are stacked down from end;
+ * with nutexanim_usepakfile the .cfg and the scripts come from the .pak of the same name. */
+// FUNCTION: BIONICLE 0x54e980
+void NuTexAnimProgReadCFG(char *fname, VARIPTR *ptr, VARIPTR end) {
+    VARIPTR temp_mem;
+    VARIPTR temp_start;
+    char *ext;
+    char *sname;
+    char tempfile[128];
+    void *addr;
+    void *fph;
+    NUFPAR *fp;
+    int hndl;
+    int size;
+    int fh;
+
+    if (nutexanim_usepakfile) {
+        NuStrCpy(tempfile, fname);
+        ext = NuStrRChr(tempfile, '.');
+        if (ext != NULL) {
+            *ext = '\0';
+        }
+        // STRING: BIONICLE 0x5e028c
+        NuStrCat(tempfile, ".pak");
+        size = NuFileSize(tempfile);
+        if (size == 0) {
+            return;
+        }
+        temp_start.intaddr = (end.intaddr - size) & ~0xf;
+        temp_mem = temp_start;
+        fph = NuFilePakLoad(tempfile, &temp_mem, end, 16);
+        if (fph != NULL) {
+            sname = NuStrRChr(fname, '/');
+            if (sname == NULL) {
+                sname = NuStrRChr(fname, '\\');
+            }
+            sname = sname == NULL ? fname : sname + 1;
+            NuStrCpy(tempfile, sname);
+            ext = NuStrRChr(tempfile, '.');
+            if (ext != NULL) {
+                *ext = '\0';
+            }
+            // STRING: BIONICLE 0x5e0284
+            NuStrCat(tempfile, ".cfg");
+            hndl = NuFilePakGetItem(fph, tempfile);
+            NuFilePakGetItemInfo(fph, hndl, &addr, &size);
+            fh = NuMemFileOpen(addr, size, NUFILE_READ);
+            if (fh != 0) {
+                fp = NuFParOpen(fh);
+                if (fp != NULL) {
+                    *--temp_start.s8 = '\0';
+                    while (NuFParGetLine(fp)) {
+                        NuFParGetWord(fp);
+                        sname = NuStrRChr(fp->wbuff, '/');
+                        if (sname == NULL) {
+                            sname = NuStrRChr(fp->wbuff, '\\');
+                        }
+                        sname = sname == NULL ? fp->wbuff : sname + 1;
+                        temp_start.s8 -= NuStrLen(sname) + 1;
+                        NuStrCpy(temp_start.s8, sname);
+                    }
+                    NuFParClose(fp);
+                }
+                NuFileClose(fh);
+            }
+            for (temp_mem = temp_start; *temp_mem.s8 != '\0'; temp_mem.s8 += NuStrLen(temp_mem.s8) + 1) {
+                hndl = NuFilePakGetItem(fph, temp_mem.s8);
+                NuFilePakGetItemInfo(fph, hndl, &addr, &size);
+                fh = NuMemFileOpen(addr, size, NUFILE_READ);
+                if (fh != 0) {
+                    NuTexAnimProgParseFile(fh, ptr, temp_start, 0);
+                    NuFileClose(fh);
+                }
+            }
+        }
+        ptr->intaddr = (ptr->intaddr + 0xf) & ~0xf;
+        return;
+    }
+    temp_start = end;
+    *temp_start.s8-- = '\0';
+    fp = NuFParCreate(fname);
+    if (fp != NULL) {
+        *temp_start.s8 = '\0';
+        while (NuFParGetLine(fp)) {
+            NuFParGetWord(fp);
+            temp_start.s8 -= NuStrLen(fp->wbuff) + 1;
+            NuStrCpy(temp_start.s8, fp->wbuff);
+        }
+        NuFParDestroy(fp);
+    }
+    for (temp_mem = temp_start; *temp_mem.s8 != '\0'; temp_mem.s8 += NuStrLen(temp_mem.s8) + 1) {
+        NuTexAnimProgReadScript(temp_mem.s8, ptr, temp_start, 0);
+    }
+    ptr->intaddr = (ptr->intaddr + 0xf) & ~0xf;
+}
 
 /* Jumps every other running script that defines the shared label lid to it (the xref
  * command; inline on PS2, name ours). */

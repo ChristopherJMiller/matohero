@@ -410,6 +410,16 @@ exact; `tools/permute.py` automates some of them.
   buff->intaddr += sizeof(NUTEXANIMENV);`. The compiler still emits one load and one
   store. Its 1-bit `dynalloc` needed `if (buff != NULL) rv->dynalloc = 0; else
   rv->dynalloc = 1;` (`and`/`or` on two paths); `= buff == NULL` gives `sete`/`xor`.
+- **`xor edi, edi` before a call, then `mov eax, edi` on the failure return, is a
+  result local set to NULL.** `NuTexAnimProgParseFile` matched as `rv = NULL; fp =
+  NuFParOpen(fh); if (fp != NULL) { …; rv = p; } return rv;`. An early `return NULL`
+  gives its own `xor eax, eax` epilogue.
+- **Post-decrement in a store moves registers across the whole function.**
+  `NuTexAnimProgReadCFG` keeps its first argument in `esi`, its pak handle in `ebp` and
+  `end` in memory only once the non-pak branch starts `temp_start = end;
+  *temp_start.s8-- = '\0'; fp = NuFParCreate(fname);` (81% → 100%). `temp_start.s8 =
+  end.s8 - 1` after `*end.s8 = '\0'` put `end` in a register and swapped the others.
+  The permuter found the first step (moving the `NuFParCreate` call up).
 - **Pop the head through the global, not the local.** `NuTexAnimAddList` matched with
   `l = ntal_free; ntal_free = ntal_free->succ;` (the list head ends up in `ecx`);
   `ntal_free = l->succ` put it in `eax` (18% → 100%).
