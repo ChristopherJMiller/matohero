@@ -276,15 +276,15 @@ void d3dCreateTextureFromFile(char *fname, void **tex) {
 void d3dCreateCubeTextureFromFile(char *fname, void **tex) {
 }
 
-/* Creates a Direct3D texture for tex from data (name ours). */
+/* D3DXCreateTextureFromFileInMemory and the cube texture version (names ours). */
 // STUB: BIONICLE 0x581720
-void d3dCreateTextureFromMemory(NUTEX *tex, void *data, void **out) {
+void d3dCreateTextureFromMemory(void *data, int size, void **tex) {
 }
 
-/* pc/nugscn.c (also called from nuhgobj). */
-// STUB: BIONICLE 0x549bd0
-void FixDisplayScene(NUDISPLAYSCENE *ds, NUMTL **mtls, NUBOUNDS *bounds, NUGSCN *gscene) {
+// STUB: BIONICLE 0x581760
+void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex) {
 }
+
 
 // STUB: BIONICLE 0x54dcd0
 NUTEXANIMPROG *NuTexAnimProgFind(char *name) {

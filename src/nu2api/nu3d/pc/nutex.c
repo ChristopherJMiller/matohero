@@ -20,7 +20,7 @@ void d3dSetTexture(int stage, void *texture);
 void d3dSetTextureStageState(int stage, int type, int value);
 void d3dCreateTextureFromFile(char *fname, void **tex);
 void d3dCreateCubeTextureFromFile(char *fname, void **tex);
-void d3dCreateTextureFromMemory(NUTEX *tex, void *data, void **out);
+void d3dCreateTextureFromMemory(void *data, int size, void **tex);
 
 /* The Direct3D 9 surface description (layout of D3DSURFACE_DESC). */
 typedef struct d3dsurface_desc_pc_s {
@@ -101,10 +101,10 @@ int nutex_unknown_348c94c;
 int NuTexCreate(NUTEX *tex) {
     int i;
     int id;
-    char *data;
+    int size;
     D3DSURFACE_DESC_PC *desc;
 
-    data = (char *)tex->pal + 0x80;
+    size = (int)tex->pal + 0x80; /* the DDS file follows the NUTEX; pal holds its size */
     for (i = 0; i < 3000; i++) {
         if (tinfo[i].d3dtexture == NULL) {
             goto found;
@@ -119,7 +119,7 @@ found:
     id = i;
 alloc:
     memset(&tinfo[id], 0, sizeof(NUSYSTEX));
-    d3dCreateTextureFromMemory(tex, data, &tinfo[id].d3dtexture);
+    d3dCreateTextureFromMemory(tex, size, &tinfo[id].d3dtexture);
     tinfo[id].tex.bits = NULL;
     tinfo[id].unknown_30 = 0;
     if (tinfo[id].d3dtexture == NULL) {

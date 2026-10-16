@@ -269,6 +269,13 @@ exact; `tools/permute.py` automates some of them.
 - **`f = f + 1` vs `f++` on a field.** `f++;` is `inc dword ptr [mem]` and the next
   test reloads it; `f = f + 1;` loads, increments and stores, then tests the register.
   `NuGSceneProcessCrossFade` has both forms, one on each branch.
+- **`a[i]` vs a walking pointer: look past the loop.** MSVC strength-reduces `desc[i]`
+  in a loop into a pointer it steps, so the loop alone can't tell the forms apart. In
+  `ReadTextureSet` the code after the loop recomputed `desc + i*0x14` from the base,
+  which only the indexed form does (67% → 100%).
+- **`p = p ? p + base : NULL` adds an `xor` on the NULL path; a local doesn't.**
+  `next = tag->next; if (next != NULL) next += base; tag->next = next;` keeps the loaded
+  zero (`FixDisplayScene`, 98.7% → 100%).
 - **`xor reg, reg; mov reg16, [mem]` on the first of two short loads.** `next_room =
   left; if (next_room == roomid) next_room = right;` folded the address and loaded with a
   bare `mov si`; `if (left != roomid) next_room = left; else next_room = right;` gave the

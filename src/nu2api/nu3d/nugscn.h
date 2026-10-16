@@ -154,12 +154,13 @@ typedef struct nugeomvbset_s {
 typedef struct nugeom_s {
     struct nugeom_s *next;
     NUMTL *mtl;
-    int unknown_08[(0x2c - 0x08) / 4];
+    int mtl_id;
+    int unknown_0c[(0x2c - 0x0c) / 4];
     struct nugeomprim_s *prim;
     int unknown_30[2];
-    NUGEOMVBSET *vbset;
+    NUGEOMVBSET *vbset; /* a display list's geometry holds a NUGEOMDLSET here */
     unsigned int ib;
-    int unknown_40;
+    unsigned int pcflags; /* bit 0: fixed up by FixDisplayGeomCall */
     unsigned int nvb;
     unsigned int vb[1]; /* nvb of them */
 } NUGEOM;
@@ -167,6 +168,26 @@ typedef struct nugeom_s {
 typedef struct nugeomprim_s {
     struct nugeomprim_s *next;
 } NUGEOMPRIM;
+
+/* What a display list's geometry holds in place of the NUGEOMVBSET (layout ours). */
+typedef struct nugeomdlset_s {
+    int n;
+    void **items;
+    void *unknown_08;
+    void *unknown_0c;
+} NUGEOMDLSET;
+
+/* Face-on geometry (PS2 layout). */
+typedef struct nufaceongeom_s {
+    struct nufaceongeom_s *next;
+    NUMTL *mtl;
+    int mtl_id;
+    int faceon_type;
+    void *faceons;
+    int nfaceons;
+    float faceon_radius;
+    void *dmastream;
+} NUFACEONGEOM;
 
 /* A graphics object; next_gobj chains the levels of detail. */
 typedef struct nugobj_s {
@@ -490,8 +511,8 @@ struct nugscn_s {
     char **binary_names;
     void **binary_blocks;
     /* PC Direct3D objects the scene owns, released with it (names ours) */
-    int npcobjs_1c4;
-    void **pcobjs_1c8;
+    int ntextures;
+    void **textures; /* Direct3D textures, laid over the file's texture descriptions */
     int nvbs;
     void **vbs; /* vertex buffers, by the id in a NUGEOM */
     int nibs;
@@ -527,8 +548,6 @@ void *NuGScnBufferAllocAligned(int size, int alignment);
 int NuGScnLoad(VARIPTR *buffer, VARIPTR buffend, char *gscfile);
 NUGSCN *NuGScnRead(VARIPTR *buffer, VARIPTR buffend, char *gscfile);
 NUGSCN *NuGScnLoadFix(void);
-
-/* Not decompiled yet (nu3d_stubs.c). */
 void FixDisplayScene(NUDISPLAYSCENE *ds, NUMTL **mtls, NUBOUNDS *bounds, NUGSCN *gscene);
 
 #endif

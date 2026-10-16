@@ -1101,13 +1101,26 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         fills and unlocks each Direct3D vertex and index buffer. Its stack slots come
         out in another order; declaration and statement orders don't change it. New
         stub `d3dCreateIndexBuffer` (`0x580ba0`).
-- [ ] `pc/nugscn.c` part 6: `ReadTextureSet` (`0x548e30`, 607 bytes, stack argument):
-      creates each texture from memory (`0x581720`) or, for a negative size, a cube
-      texture (`0x581760`) that takes six slots of `pcobjs_1c8`; the last texture is
-      peeled out of the loop (its size runs to the block's end). Check the
-      `d3dCreateTextureFromMemory` stub's signature against these calls. Then
-      `FixDisplayScene` (`0x549bd0`) with its helper `0x549a20`, and `ReadObjSet`
-      (`0x549090`, 1827 bytes; calls `0x548990` twice, likely `ReEvalLevelOfDetail`).
+- [x] `pc/nugscn.c` part 6: `ReadTextureSet` (`0x548e30`), `FixDisplayScene`
+      (`0x549bd0`) and its helper `FixDisplayGeomCall` (`0x549a20`), all exact.
+      - `ReadTextureSet` (PC only) creates each texture from the DDS files in the
+        block (`d3dCreateTextureFromMemory`/`d3dCreateCubeTextureFromMemory`, stubs;
+        the first's signature fixed to `(data, size, tex)`, with `NuTexCreate`'s
+        names to match). The texture pointers are written over the descriptors; a
+        cube texture takes six slots. Indexing `desc[i]` (not a walking pointer)
+        matched: MSVC strength-reduces the loop but recomputes `desc + i` for the
+        peeled last texture.
+      - `FixDisplayScene` turns the display scene's offsets into pointers and walks
+        its list (materials, geometry calls, face-on geometry). The item pointer's
+        fixup needed a local (`next = tag->next; if (next) next += tag; tag->next =
+        next;`, 98.7% → 100%).
+      - `NUGSCN`'s PC texture fields are `ntextures`/`textures`; `NUGEOM` gains
+        `mtl_id` and `pcflags`; new `NUFACEONGEOM`, `NUGEOMDLSET`.
+      - Hook test: 607 functions redirected.
+- [ ] `pc/nugscn.c` part 7: `ReadObjSet` (`0x549090`, 1827 bytes, `eax` argument;
+      calls `0x548990` twice, likely `ReEvalLevelOfDetail`, 991 bytes). Then the
+      near-misses: `ReadSplineSet` 67.5%, `ReadVertexBuffers` 81%, `ReadTexAnimSet`/`2`
+      86%, `FixDisplayListBuffers` 74%.
 - [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
       called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.
 

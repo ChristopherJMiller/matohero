@@ -2,9 +2,10 @@
 
 #include "folded.h"
 #include "nuanim.h"
+#include "nudlist.h"
 #include "nufile.h"
-#include "nuptrblock.h"
 #include "numtl.h"
+#include "nuptrblock.h"
 #include "nustring.h"
 #include "nutex.h"
 #include "nutexanim.h"
@@ -30,6 +31,8 @@ void PCFrameUnlock(void);
 void d3dRelease(void **obj);
 void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb);
 void d3dCreateIndexBuffer(int length, int usage, int format, int pool, void **ib, void *unknown);
+void d3dCreateTextureFromMemory(void *data, int size, void **tex);
+void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex);
 
 /* Not decompiled yet. */
 void NuGobjDestroy(NUGOBJ *gobj);
@@ -85,6 +88,9 @@ NUGSCFG *nugscn_cfg;
 
 // GLOBAL: BIONICLE 0x348cae0
 static int already_got_texanimset;
+
+/* The file stores pointers as offsets from where they are stored (0 for NULL). */
+#define FIXUP(p) ((p) != NULL ? (void *)((int)(p) + (int)&(p)) : NULL)
 
 /* The PC never draws the cross-fade, so this only steps the gobj counter on. */
 // FUNCTION: BIONICLE 0x548520
@@ -150,8 +156,8 @@ void NuGScnReleasePC(NUGSCN *scn) {
         scn->ibs = NULL;
         scn->nibs = 0;
     }
-    for (i = 0; i < scn->npcobjs_1c4; i++) {
-        d3dRelease(&scn->pcobjs_1c8[i]);
+    for (i = 0; i < scn->ntextures; i++) {
+        d3dRelease(&scn->textures[i]);
     }
     PCFrameUnlock();
 }
@@ -224,9 +230,75 @@ int NuGScnLoad(VARIPTR *buffer, VARIPTR buffend, char *gscfile) {
 
 /* The block readers below that aren't decompiled yet are placeholders (they use fh so
  * that it is still passed). */
-// STUB: BIONICLE 0x548e30
+
+/* The texture block (PC; layouts ours). Each texture is a DDS file in the data; a
+ * negative size marks a cube texture, which takes six slots. */
+typedef struct nugscntexhdr_s {
+    int ntex;
+    int size; /* of the block, skipped at the end */
+    int descs; /* offsets from the block's start */
+    int data;
+    int datasize;
+} NUGSCNTEXHDR;
+
+typedef struct nugscntexdesc_s {
+    int size;
+    int unknown_04[3];
+    int offset; /* into the data; a texture runs to the next one's offset */
+} NUGSCNTEXDESC;
+
+// FUNCTION: BIONICLE 0x548e30
 void ReadTextureSet(NUFILE fh) {
-    NuFileReadInt(fh);
+    unsigned char *base;
+    NUGSCNTEXHDR hdr;
+    NUGSCNTEXDESC *desc;
+    unsigned char *data;
+    int i;
+
+    base = NuMemFileAddr(fh);
+    NuFileRead(fh, &hdr, sizeof(NUGSCNTEXHDR));
+    desc = (NUGSCNTEXDESC *)(base + hdr.descs);
+    data = base + hdr.data;
+    gscene->tids = NULL;
+    gscene->numtid = 0;
+    gscene->textures = (void **)desc;
+    gscene->ntextures = hdr.ntex;
+    if (hdr.ntex > 0) {
+        for (i = 0; i < hdr.ntex - 1; i++) {
+            PCFrameLock();
+            gscene->textures[i] = NULL;
+            if (desc[i].size < 0) {
+                desc[i].size = -desc[i].size;
+                d3dCreateCubeTextureFromMemory(data + desc[i].offset, desc[i + 1].offset - desc[i].offset, &gscene->textures[i]);
+                gscene->textures[i + 1] = NULL;
+                gscene->textures[i + 2] = NULL;
+                gscene->textures[i + 3] = NULL;
+                gscene->textures[i + 4] = NULL;
+                gscene->textures[i + 5] = NULL;
+                i += 5;
+            } else {
+                d3dCreateTextureFromMemory(data + desc[i].offset, desc[i + 1].offset - desc[i].offset, &gscene->textures[i]);
+            }
+            PCFrameUnlock();
+        }
+        if (i < hdr.ntex) {
+            PCFrameLock();
+            gscene->textures[i] = NULL;
+            if (desc[i].size < 0) {
+                desc[i].size = -desc[i].size;
+                d3dCreateCubeTextureFromMemory(data + desc[i].offset, hdr.datasize - desc[i].offset, &gscene->textures[i]);
+            } else {
+                d3dCreateTextureFromMemory(data + desc[i].offset, hdr.datasize - desc[i].offset, &gscene->textures[i]);
+            }
+            PCFrameUnlock();
+        }
+    } else {
+        gscene->textures = NULL;
+    }
+    NuMemFileSeek(fh, hdr.size, 1);
+    for (i = 0; i < gscene->nummtl; i++) {
+        gscene->mtls[i]->anim_textures = gscene->textures;
+    }
 }
 
 // STUB: BIONICLE 0x549090
@@ -311,11 +383,49 @@ void ReadVertexBuffers(NUFILE fh) {
     NuMemFileSeek(fh, hdr.size, 1);
 }
 
-/* A display list's geometry call (PC layout; only geom is placed). */
+/* A display list's geometry call (PC layout; names ours). */
 typedef struct nugeomcall_pc_s {
     int unknown_00[8];
     NUGEOM *geom;
+    int unknown_24[4];
+    void *unknown_34;
 } NUGEOMCALLPC;
+
+#define DLSET(geom) ((NUGEOMDLSET *)(geom)->vbset)
+
+/* Fixes up a geometry call's pointers and, once, its geometry's (name ours). */
+// FUNCTION: BIONICLE 0x549a20
+void FixDisplayGeomCall(NUGEOMCALLPC *call, NUDISPLAYSCENE *ds) {
+    NUGEOM *geom;
+    int j;
+
+    call->geom = FIXUP(call->geom);
+    call->unknown_34 = FIXUP(call->unknown_34);
+    geom = call->geom;
+    if (geom != NULL && (geom->pcflags & 1) == 0) {
+        geom->next = NULL;
+        if (gscene != NULL) {
+            geom->mtl = gscene->mtls[geom->mtl_id];
+        } else {
+            geom->mtl = ds->mtls[geom->mtl_id];
+        }
+        if (geom->prim != NULL) {
+            geom->prim = FIXUP(geom->prim);
+        }
+        if (geom->vbset != NULL) {
+            geom->vbset = FIXUP(geom->vbset);
+            DLSET(geom)->unknown_08 = FIXUP(DLSET(geom)->unknown_08);
+            DLSET(geom)->unknown_0c = FIXUP(DLSET(geom)->unknown_0c);
+            DLSET(geom)->items = FIXUP(DLSET(geom)->items);
+            for (j = 0; j < DLSET(geom)->n; j++) {
+                if (DLSET(geom)->items[j] != NULL) {
+                    DLSET(geom)->items[j] = FIXUP(DLSET(geom)->items[j]);
+                }
+            }
+        }
+        geom->pcflags |= 1;
+    }
+}
 
 /* Turns a geometry call's buffer ids into the scene's buffers (name ours). */
 // FUNCTION: BIONICLE 0x549b30
@@ -348,6 +458,88 @@ void FixDisplayListBuffers(NUDISPLAYSCENE *ds) {
             break;
         }
     }
+}
+
+/* Turns a display scene's file offsets into pointers and fixes up its display list
+ * (the PS2's version also takes the scene; the PC's doesn't use it). */
+// FUNCTION: BIONICLE 0x549bd0
+void FixDisplayScene(NUDISPLAYSCENE *ds, NUMTL **mtls, NUBOUNDS *bounds, NUGSCN *gscene) {
+    NUDISPLAYLISTITEM *tag;
+    unsigned int i;
+    int n;
+    NUDISPLAYLIST *dm;
+    void *next;
+
+    ds->name = FIXUP(ds->name);
+    ds->items = FIXUP(ds->items);
+    ds->nclip_items = FIXUP(ds->nclip_items);
+    ds->cliptags = FIXUP(ds->cliptags);
+    ds->tagoffset = FIXUP(ds->tagoffset);
+    ds->mtl_clip = FIXUP(ds->mtl_clip);
+    ds->mtl_used[0] = FIXUP(ds->mtl_used[0]);
+    ds->mtl_used[1] = FIXUP(ds->mtl_used[1]);
+    ds->clip_used[0] = FIXUP(ds->clip_used[0]);
+    ds->clip_used[1] = FIXUP(ds->clip_used[1]);
+    ds->clip_range = FIXUP(ds->clip_range);
+    ds->farclip = FIXUP(ds->farclip);
+    ds->local_state = FIXUP(ds->local_state);
+    ds->ps = FIXUP(ds->ps);
+    ds->visibility_flags = FIXUP(ds->visibility_flags);
+    ds->SpecialFlags = FIXUP(ds->SpecialFlags);
+    ds->clip_objects = FIXUP(ds->clip_objects);
+    for (n = 0; n < ds->nclip_objects; n++) {
+        ds->clip_objects[n].items = FIXUP(ds->clip_objects[n].items);
+        ds->clip_objects[n].mtls = FIXUP(ds->clip_objects[n].mtls);
+    }
+    ds->specials = FIXUP(ds->specials);
+    for (n = 0; n < ds->nspecials; n++) {
+        ds->specials[n].name = FIXUP(ds->specials[n].name);
+        ds->specials[n].clip_objects = FIXUP(ds->specials[n].clip_objects);
+        ds->specials[n].clip_range = FIXUP(ds->specials[n].clip_range);
+    }
+    ds->sort_pris = FIXUP(ds->sort_pris);
+    for (n = 0; n < ds->nsort_pris; n++) {
+        ds->sort_pris[n].items = FIXUP(ds->sort_pris[n].items);
+        ds->sort_pris[n].dlist_next = FIXUP(ds->sort_pris[n].dlist_next);
+        ds->sort_pris[n].display_scene = FIXUP(ds->sort_pris[n].display_scene);
+    }
+    ds->mtls = mtls;
+    ds->dlist_mtls = FIXUP(ds->dlist_mtls);
+    for (i = 0; i < ds->nmtls; i++) {
+        ds->dlist_mtls[i] = FIXUP(ds->dlist_mtls[i]);
+        dm = ds->dlist_mtls[i];
+        dm->dlist = FIXUP(dm->dlist);
+        dm->state = FIXUP(dm->state);
+        dm->mtl_item = FIXUP(dm->mtl_item);
+        dm->dyn_geom = FIXUP(dm->dyn_geom);
+        dm->first = FIXUP(dm->first);
+        dm->mtl_last = dm->first;
+    }
+    for (i = 0; i < ds->nmtls; i++) {
+        ds->mtls[i]->dlist_mtl = ds->dlist_mtls[i];
+    }
+    if (bounds != NULL) {
+        ds->bounds = *bounds;
+    }
+    for (tag = ds->items; tag->type != 0x8e; tag++) {
+        next = tag->next;
+        if (next != NULL) {
+            next = (char *)next + (int)tag;
+        }
+        tag->next = next;
+        switch (tag->type) {
+        case 0x80:
+            NuMtlUpdate(tag->next);
+            break;
+        case 0x82:
+            FixDisplayGeomCall(tag->next, ds);
+            break;
+        case 0x8f:
+            ((NUFACEONGEOM *)tag->next)->faceons = FIXUP(((NUFACEONGEOM *)tag->next)->faceons);
+            break;
+        }
+    }
+    NuDisplaySceneAdd(ds);
 }
 
 // FUNCTION: BIONICLE 0x549fc0
@@ -528,9 +720,6 @@ static void ReadAnimationLibraryANI3(NUFILE fh) {
         }
     }
 }
-
-/* The file stores pointers as offsets from where they are stored (0 for NULL). */
-#define FIXUP(p) ((p) != NULL ? (void *)((int)(p) + (int)&(p)) : NULL)
 
 // FUNCTION: BIONICLE 0x54a650
 static void ReadAnimationLibrary(NUFILE fh) {
