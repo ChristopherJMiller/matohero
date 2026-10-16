@@ -6,7 +6,6 @@
 #include "numtl.h"
 #include "nutypes.h"
 
-typedef struct nutexanimenv_s NUTEXANIMENV;
 
 /* A texture animation script, assembled into 16-bit code (opcode, then operands). */
 typedef struct nutexanimprog_s {
@@ -26,6 +25,25 @@ typedef struct nutexanimprog_s {
     short code[1];
 } NUTEXANIMPROG;
 
+/* A running script: program counter, repeat and return stacks, the pause timer, and the
+ * material whose texture it animates (PS2 layout). */
+typedef struct nutexanimenv_s {
+    NUTEXANIMPROG *prog;
+    int pc;
+    int rep_count[16];
+    int rep_start[16];
+    int rep_ix;
+    int ra[16];
+    int ra_ix;
+    int pause;
+    int pause_r;
+    int pause_cnt;
+    NUMTL *mtl;
+    short *tids;
+    int tex_ix;
+    int dynalloc : 1;
+} NUTEXANIMENV;
+
 typedef struct nutexanim_s {
     struct nutexanim_s *succ;
     struct nutexanim_s *prev;
@@ -39,10 +57,26 @@ typedef struct nutexanim_s {
     char *scriptname;
 } NUTEXANIM;
 
-/* Not decompiled yet (nu3d_stubs.c). */
+typedef struct nutexanimlist_s {
+    NUTEXANIM *nta;
+    struct nutexanimlist_s *succ;
+    struct nutexanimlist_s *prev;
+} NUTEXANIMLIST;
+
+/* nutexanm.c */
+void NuTexAnimProgSysInit(void);
 NUTEXANIMPROG *NuTexAnimProgFind(char *name);
+void NuTexAnimProgInit(NUTEXANIMPROG *p);
+void NuTexAnimProgAssembleEnd(NUTEXANIMPROG *p);
 NUTEXANIMENV *NuTexAnimEnvCreate(VARIPTR *buff, NUMTL *mtl, short *tids, NUTEXANIMPROG *p);
+void NuTexAnimXRef(int lab, NUTEXANIMENV *self);
+void NuTexAnimSetSignals(unsigned int sig);
 void NuTexAnimAddList(NUTEXANIM *nta);
 void NuTexAnimRemoveList(NUTEXANIM *nta);
+void NuTexAnimSetMask(unsigned short mask);
+void NuTexAnimProcess(float frametime);
+
+/* Not decompiled yet (nu3d_stubs.c). */
+void NuTexAnimEnvProc(NUTEXANIMENV *env);
 
 #endif

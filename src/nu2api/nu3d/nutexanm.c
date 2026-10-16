@@ -1,12 +1,47 @@
 #include "nutexanim.h"
 
+#include "numem.h"
 #include "nufpar.h"
 #include "nustring.h"
+#include "nuthread.h"
 
 #include <string.h>
 
 /* Texture animation scripts (PS2: nu3d/nutexanm.c): a .cfg of commands assembled into
  * code by the parser callbacks below, then run per animated texture. */
+
+// STRING: BIONICLE 0x5e0270
+// __FILE__, passed to NuMemAllocFn: ".\\nutexanm.c"
+
+// GLOBAL: BIONICLE 0x348f6ec
+static NUTEXANIMPROG *sys_progs;
+
+// GLOBAL: BIONICLE 0x348f6f0
+NUTEXANIMLIST *ntal_first;
+
+// GLOBAL: BIONICLE 0x348f6f4
+NUTEXANIMLIST *ntal_free;
+
+// GLOBAL: BIONICLE 0x616ca8
+unsigned short script_mask = 0xffff;
+
+// GLOBAL: BIONICLE 0x35bbc60
+NUTEXANIMLIST ntalsysbuff[64];
+
+// GLOBAL: BIONICLE 0x348f188
+static unsigned int nta_sig_old;
+
+// GLOBAL: BIONICLE 0x348f194
+static unsigned int nta_sig_on;
+
+// GLOBAL: BIONICLE 0x348f19c
+static unsigned int nta_sig_off;
+
+// GLOBAL: BIONICLE 0x348f190
+static int nta_iframetime;
+
+// GLOBAL: BIONICLE 0x348f6e8
+static unsigned short nta_script_mask;
 
 // GLOBAL: BIONICLE 0x35bbb60
 int nta_labels[64];
@@ -28,6 +63,144 @@ static NUTEXANIMPROG *parprog;
 
 /* Appends a word of code to the program being assembled. */
 #define NTA_CODE(x) (parprog->code[parprog->eop++] = (short)(x))
+
+// FUNCTION: BIONICLE 0x54dc80
+void NuTexAnimProgSysInit(void) {
+    int n;
+
+    sys_progs = NULL;
+    for (n = 0; n < 63; n++) {
+        ntalsysbuff[n].succ = &ntalsysbuff[n + 1];
+    }
+    ntalsysbuff[63].succ = NULL;
+    ntal_free = ntalsysbuff;
+    ntal_first = NULL;
+    xdeflabtabcnt = 0;
+    nta_sig_old = 0;
+    nta_sig_off = 0;
+    nta_sig_on = 0;
+}
+
+// FUNCTION: BIONICLE 0x54dcd0
+NUTEXANIMPROG *NuTexAnimProgFind(char *name) {
+    NUTEXANIMPROG *p;
+
+    for (p = sys_progs; p != NULL; p = p->succ) {
+        if (NuStrICmp(name, p->name) == 0) {
+            break;
+        }
+    }
+    return p;
+}
+
+// FUNCTION: BIONICLE 0x54dd00
+void NuTexAnimProgInit(NUTEXANIMPROG *p) {
+    int n;
+
+    if (p != NULL) {
+        for (n = 0; n < 32; n++) {
+            p->off_sig[n] = -1;
+            p->on_sig[n] = -1;
+        }
+        p->dynalloc = 0;
+        p->eop = 0;
+        p->on_mask = 0;
+        p->off_mask = 0;
+        p->name[0] = '\0';
+        p->xdef_cnt = 0;
+        p->script_mask = 1;
+    }
+}
+
+/* Steps over the code once the script is read, turning label numbers into addresses. */
+// FUNCTION: BIONICLE 0x54dd70
+void NuTexAnimProgAssembleEnd(NUTEXANIMPROG *p) {
+    short ix;
+
+    for (ix = 0; ix < p->eop;) {
+        switch (p->code[ix]) {
+        case 0:
+            ix += 2;
+            break;
+        case 1:
+            ix += 2;
+            break;
+        case 2:
+            ix += 4;
+            break;
+        case 3:
+            ix += 5;
+            break;
+        case 0xb:
+            p->code[ix + 3] = nta_labels[p->code[ix + 3]];
+            ix += 4;
+            break;
+        case 4:
+            ix += 3;
+            break;
+        case 7:
+            ix += 3;
+            break;
+        case 9:
+            p->code[ix + 1] = nta_labels[p->code[ix + 1]];
+            ix += 2;
+            break;
+        case 0xa:
+            p->code[ix + 1] = nta_labels[p->code[ix + 1]];
+            ix += 2;
+            break;
+        case 0xc:
+            ix++;
+            break;
+        case 0xd:
+            ix += 3;
+            break;
+        case 0xe:
+            ix++;
+            break;
+        case 0xf:
+            ix += 3;
+            break;
+        case 0x10:
+            ix++;
+            break;
+        case 0x11:
+            ix += 2;
+            break;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x54de30
+NUTEXANIMENV *NuTexAnimEnvCreate(VARIPTR *buff, NUMTL *mtl, short *tids, NUTEXANIMPROG *p) {
+    NUTEXANIMENV *rv;
+
+    if (buff != NULL) {
+        buff->intaddr = (buff->intaddr + 3) & ~3;
+        rv = (NUTEXANIMENV *)buff->intaddr;
+        buff->intaddr += sizeof(NUTEXANIMENV);
+    } else {
+        rv = NuMemAllocAt(sizeof(NUTEXANIMENV), 502);
+    }
+    if (rv != NULL) {
+        rv->prog = p;
+        rv->mtl = mtl;
+        rv->pc = 0;
+        rv->rep_ix = 0;
+        rv->ra_ix = 0;
+        rv->pause = 0;
+        rv->pause_r = 0;
+        rv->pause_cnt = 0;
+        rv->tids = tids;
+        rv->tex_ix = 0;
+        if (buff != NULL) {
+            rv->dynalloc = 0;
+        } else {
+            rv->dynalloc = 1;
+        }
+    }
+    return rv;
+}
 
 /* A condition: "=" 0, "<" 1, ">" 2, "<=" 3, ">=" 4, "<>" and "!..." 5 (inline on PS2;
  * name ours). */
@@ -353,3 +526,106 @@ static NUFPCOMJMP nutexanimcomtab[] = {
 
 /* Keeps the table (and so the callbacks) until NuTexAnimProgReadCFG is decompiled. */
 NUFPCOMJMP *nutexanim_comtab = nutexanimcomtab;
+
+
+/* Jumps every other running script that defines the shared label lab to it (the xref
+ * command; name ours). */
+// FUNCTION: BIONICLE 0x54ecd0
+void NuTexAnimXRef(int lab, NUTEXANIMENV *self) {
+    NUTEXANIMLIST *l;
+    NUTEXANIM *nta;
+    NUTEXANIMENV *env;
+    NUTEXANIMPROG *p;
+    int n;
+
+    for (l = ntal_first; l != NULL; l = l->succ) {
+        for (nta = l->nta; nta != NULL; nta = nta->succ) {
+            env = nta->env;
+            if (env != NULL && env != self) {
+                p = env->prog;
+                if (p != NULL) {
+                    for (n = 0; n < p->xdef_cnt; n++) {
+                        if (p->xdef_ids[n] == lab) {
+                            env->pc = p->xdef_addrs[n];
+                            env->pause_cnt = 0;
+                            env->ra_ix = 0;
+                            env->rep_ix = 0;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x54f330
+void NuTexAnimSetSignals(unsigned int sig) {
+    nta_sig_on = (nta_sig_old ^ sig) & sig;
+    nta_sig_off = (nta_sig_old ^ sig) & ~sig;
+    nta_sig_old = sig;
+}
+
+// FUNCTION: BIONICLE 0x54f360
+void NuTexAnimAddList(NUTEXANIM *nta) {
+    NUTEXANIMLIST *l;
+
+    NuThreadDisableThreadSwap();
+    if (ntal_free != NULL) {
+        l = ntal_free;
+        ntal_free = ntal_free->succ;
+        l->succ = ntal_first;
+        l->prev = NULL;
+        l->nta = nta;
+        if (l->succ != NULL) {
+            l->succ->prev = l;
+        }
+        ntal_first = l;
+    }
+    NuThreadEnableThreadSwap();
+}
+
+// FUNCTION: BIONICLE 0x54f3b0
+void NuTexAnimRemoveList(NUTEXANIM *nta) {
+    NUTEXANIMLIST *l;
+
+    NuThreadDisableThreadSwap();
+    for (l = ntal_first; l != NULL; l = l->succ) {
+        if (l->nta == nta) {
+            if (l->succ != NULL) {
+                l->succ->prev = l->prev;
+            }
+            if (l->prev != NULL) {
+                l->prev->succ = l->succ;
+            } else {
+                ntal_first = l->succ;
+            }
+            l->succ = ntal_free;
+            ntal_free = l;
+            NuThreadEnableThreadSwap();
+            return;
+        }
+    }
+    NuThreadEnableThreadSwap();
+}
+
+// FUNCTION: BIONICLE 0x54f410
+void NuTexAnimSetMask(unsigned short mask) {
+    script_mask = mask;
+}
+
+// FUNCTION: BIONICLE 0x54f420
+void NuTexAnimProcess(float frametime) {
+    NUTEXANIMLIST *l;
+    NUTEXANIM *nta;
+
+    nta_iframetime = frametime * 4096.0f;
+    nta_script_mask = script_mask;
+    for (l = ntal_first; l != NULL; l = l->succ) {
+        for (nta = l->nta; nta != NULL; nta = nta->succ) {
+            if (nta->env != NULL) {
+                NuTexAnimEnvProc(nta->env);
+            }
+        }
+    }
+}

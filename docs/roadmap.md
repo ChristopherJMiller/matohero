@@ -1201,12 +1201,22 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `wait`/`rate` convert frames with `(float)((float)n / 60.0f) * 4096.0f`: without
         the outer cast MSVC folds the two constants into one.
       - Hook test: 637 functions redirected.
-- [ ] `nu3d/nutexanim.c` part 2: the rest of the file (`0x54dbb0`–`0x54df30` and
-      `0x54e850`–`0x54f800`): `NuTexAnimProgFind` (`0x54dcd0`, stub),
-      `NuTexAnimEnvCreate` (`0x54de30`, stub), `NuTexAnimProgReadCFG` (`0x54e980`),
-      `NuTexAnimEnvProc` (likely `0x54ed70`, 1381 bytes), `NuTexAnimAddList`/
-      `RemoveList` (`0x54f360`/`0x54f3b0`, stubs), `NuTexAnimProcess` (`0x54f420`, stub)
-      and the unnamed ones between; pair them with the PS2 list by size and callees.
+- [x] `nu3d/nutexanim.c` part 2: renamed to `nu3d/nutexanm.c` so `__FILE__` matches the
+      original's `.\nutexanm.c`. Program list and environment: `NuTexAnimProgSysInit`
+      (`0x54dc80`), `ProgFind` (`0x54dcd0`), `ProgInit` (`0x54dd00`), `ProgAssembleEnd`
+      (`0x54dd70`), `EnvCreate` (`0x54de30`), `NuTexAnimXRef` (`0x54ecd0`, name ours),
+      `SetSignals` (`0x54f330`), `AddList`/`RemoveList` (`0x54f360`/`0x54f3b0`),
+      `SetMask` (`0x54f410`), `Process` (`0x54f420`). All 11 exact.
+      - `NUTEXANIMENV` (PS2 layout, `0xec` bytes) and `NUTEXANIMLIST` in `nutexanim.h`;
+        the list, signal and mask globals.
+      - `NuTexAnimEnvProc` (`0x54ed70`) is now a stub in `nu3d_stubs.c`.
+      - Hook test: 648 functions redirected.
+- [ ] `nu3d/nutexanm.c` part 3: the rest of the file. `NuTexAnimEnvProc` (`0x54ed70`,
+      1381 bytes, stub) with its static condition test (`0x54ded0`: code in `edx`,
+      operands in `ecx`/`eax`; only emitted once `EnvProc` calls it),
+      `NuTexAnimProgReadCFG` (`0x54e980`, 841), `0x54e850` (304, likely the script
+      reader) and `0x54f480` (787, unknown). `0x54dbb0` (197) is probably not texanim:
+      it clears `0x348d770` (`0x4e0` bytes) and the data at `0x616c90`; maybe nulight.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.

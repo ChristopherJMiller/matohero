@@ -66,9 +66,6 @@ void NuWaterReset(void) {
 }
 
 
-// STUB: BIONICLE 0x54f420
-void NuTexAnimProcess(float frametime) {
-}
 
 // STUB: BIONICLE 0x53ae40
 int NuRndrSwapScreenEx(int hRT, void (*fn)()) {
@@ -324,25 +321,14 @@ void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex) {
 }
 
 
-// STUB: BIONICLE 0x54dcd0
-NUTEXANIMPROG *NuTexAnimProgFind(char *name) {
-    return NULL;
-}
 
-// STUB: BIONICLE 0x54de30
-NUTEXANIMENV *NuTexAnimEnvCreate(VARIPTR *buff, NUMTL *mtl, short *tids, NUTEXANIMPROG *p) {
-    return NULL;
-}
-
-// STUB: BIONICLE 0x54f360
-void NuTexAnimAddList(NUTEXANIM *nta) {
-}
-
-// STUB: BIONICLE 0x54f3b0
-void NuTexAnimRemoveList(NUTEXANIM *nta) {
-}
 
 /* pc/nugobj.c */
 // STUB: BIONICLE 0x5586d0
 void NuGobjDestroy(NUGOBJ *gobj) {
+}
+
+/* nutexanm.c: runs a texture animation script for the frame. */
+// STUB: BIONICLE 0x54ed70
+void NuTexAnimEnvProc(NUTEXANIMENV *env) {
 }

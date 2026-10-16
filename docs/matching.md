@@ -280,6 +280,13 @@ exact; `tools/permute.py` automates some of them.
   a two-label case into two identical bodies compiles the same as sharing one.
   `tools/permute.py --try` with generated variants (one case block moved to each
   position) finds this quickly.
+- **A direct jump table means one body per case value.** With shared labels (`case 0:
+  case 1: ix += 2; break;`) MSVC builds a byte index table plus a short dword table. The
+  original `NuTexAnimProgAssembleEnd` has a plain dword table with one entry per value
+  and identical tails that jump into the middle of other cases (case 2's `ix += 4` into
+  case 0xb's). That comes from writing every value as its own body, even identical ones:
+  cross-jumping merges them after the table is built. Then the order: case 0xb right
+  after case 3 put its body first (15% → 100%).
 - **`f = f + 1` vs `f++` on a field.** `f++;` is `inc dword ptr [mem]` and the next
   test reloads it; `f = f + 1;` loads, increments and stores, then tests the register.
   `NuGSceneProcessCrossFade` has both forms, one on each branch.
@@ -370,6 +377,9 @@ exact; `tools/permute.py` automates some of them.
   first loop test even though only the loop uses it. That came from
   `if (...) return s - 1;` inside the loop plus a second `return s - 1;` after it.
   `break`, `while (a && b)` and `goto` forms push it after the test (92–96%).
+  A tail call that appears twice (`jmp [NuThreadEnableThreadSwap]` at the loop exit and
+  after the found block) is the same thing: `NuTexAnimRemoveList` calls it and returns
+  inside the loop, and again after it (87% → 100%).
 - **16-bit arithmetic (`or dx, bx; shr dx, 4; movzx edx, dx`) is a `(unsigned short)` cast.**
   - `CalcValue1648` unpacks the same 12-bit blend from three nibbles twice. Case 2 does
     it in 32-bit registers; case 3 in 16-bit ones, ending with `movzx edx, dx`.
@@ -383,6 +393,15 @@ exact; `tools/permute.py` automates some of them.
     stored register (`mov eax, esi`) as the original does.
   - Computing into the local first and then storing it (`animdata = …;
     hdr->animdata = animdata;`) gave other registers (65% → 100%).
+- **A buffer bump's spelling moves registers.** `NuTexAnimEnvCreate` kept `buff` and the
+  zero constant in each other's registers until the bump read `buff` three times:
+  `buff->intaddr = (buff->intaddr + 3) & ~3; rv = (NUTEXANIMENV *)buff->intaddr;
+  buff->intaddr += sizeof(NUTEXANIMENV);`. The compiler still emits one load and one
+  store. Its 1-bit `dynalloc` needed `if (buff != NULL) rv->dynalloc = 0; else
+  rv->dynalloc = 1;` (`and`/`or` on two paths); `= buff == NULL` gives `sete`/`xor`.
+- **Pop the head through the global, not the local.** `NuTexAnimAddList` matched with
+  `l = ntal_free; ntal_free = ntal_free->succ;` (the list head ends up in `ecx`);
+  `ntal_free = l->succ` put it in `eax` (18% → 100%).
 - **One field, compared signed in one function and unsigned in another.**
   `NUDISPLAYSCENE.nmtls` is `unsigned int` (PS2 type). `DisplayListBeforeFrame`'s
   `(nmtls + 7) / 128` and `DisplayListMaterialClipUpdate`'s `>> 3` need it unsigned, but
