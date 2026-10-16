@@ -57,10 +57,6 @@ void NuWaterReset(void) {
 void NuTexAnimProcess(float frametime) {
 }
 
-// STUB: BIONICLE 0x550310
-void NuTimeBarSetRender(int tbh) {
-}
-
 // STUB: BIONICLE 0x53ae40
 int NuRndrSwapScreenEx(int hRT, void (*fn)()) {
     return 0;

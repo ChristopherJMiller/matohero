@@ -128,6 +128,13 @@ exact; `tools/permute.py` automates some of them.
   `curr_num <<= 4; curr_num += hexcodetoint(…);` shifted in `edx` and copied to `ebx`
   for the call; `*= 16` shifts in `ebx` directly, as the original does (nurdpi
   `get_tok`, 96% → 100%). Try the arithmetic spelling when a shift's register is off.
+  It works the other way too: `NuTimeBarSetRender` passes `x << 4` to four prints, and
+  with `x * 16` MSVC kept `x` in `ebx` and moved `n + 1` to `esi`. The original
+  spills `x` and keeps `n + 1` in `ebx` (87% → 99%). Declaration order and block-scoped
+  copies of `x`/`y` made no difference there.
+- **`a * 16 - b * 2` folds; shifts don't.** MSVC turned `PS2_VREZ_H * 16 -
+  (int)h * 2` into `lea ecx, [eax*8]; sub; shl 1`. The original's
+  `shl esi, 4; shl eax, 1; sub` needed `(PS2_VREZ_H << 4) - ((int)h << 1)`.
 - **`xor`/`and` pairs are written with `^`.** Button edges compiled as `c = new ^ old;
   released = c & old; pressed = c & new` came from `(new ^ old) & old` and
   `(new ^ old) & new`; `new & ~old` gives `not`/`and` (`NuPadProcessReadData`). The two

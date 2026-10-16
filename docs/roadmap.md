@@ -687,9 +687,19 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         stack. As a pointer it was dropped from the static's parameters
         (`docs/matching.md`).
       - Hook test: 539 functions redirected.
-- [ ] `nutimebar.c` part 2: `NuTimeBarSetRender` (`0x550310`, 1297 bytes, stubbed; it
-      draws the bars with the 2D renderer, `0x348f7cc` is its `tmppeak_reset`). The data
-      at `0x616e40` (1, 1, 1, 0) is probably the PS2's `EngineEnabled`/`NumFrames`/...
+- [x] `nutimebar.c` part 2: `NuTimeBarSetRender` (`0x550310`, 1297 bytes, was stubbed),
+      exact. It draws each slot's bar with `NuRndrRect2di`, the time in stacked digits
+      above it, then the peak and the label below.
+      - Globals: `NuTimeBar_EngineEnabled` (`0x348f7cc`, gates handle -1),
+        `NuTimeBar_PeakReset` (`0x348f7d8`), `NuTimeBar_PeakResetTime` (`0x616ddc`, 30).
+        The function static `tmppeak_reset` is at `0x616e40`.
+      - Local names and types come from the PS2 `.mdebug`
+        (`orig/ps2proto/stdump/functions.cpp`): `h` is `120 / PS2_VREZ_H`,
+        `time_v` is the digit value, `microsecs` is the peak.
+      - The pooled `"%d"` is annotated as `STRING 0x5c9204`.
+      - `x << 4` instead of `x * 16` fixed the register allocation
+        (`docs/matching.md`).
+      - Hook test: 540 functions redirected.
 - [x] `pc/numtl.c` part 1 (new file; PS2 `nu3d/ps2/numtl.c`), the end of the PC
       material file: the PC-only cache of material variants (copies of a forced material,
       one per vertex shader; names ours) and destruction.
