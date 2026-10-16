@@ -995,9 +995,13 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - It calls `NuMtxCopy` (`0x414140`). We use a struct copy instead, because a
         second user of that header static broke reccmp's mapping of
         `NuCameraSetEx`'s call.
-- [ ] `nuanimbuffer.c` part 3: `NuAnimBuffEvaluateX_3` (`0x552a10`, 1234 bytes, 14
-      arguments). It has no aligned frame. It's similar to `Evaluate_3` and comes after
-      that function's frame question.
+- [x] `nuanimbuffer.c` part 3a: `NuAnimData2CalcMatrix` (`0x553620`, exact): 'ANI4'/'ANI5'
+      data through `NuAnimCurve2SetApplyToMatrix_3`, version 1 data through the node's
+      curve set (`NuAnimDataCalcTime`, `NuAnimCurveSetApplyToMatrix`). Called by
+      `NuGScnUpdate`. Hook test: 613 functions redirected.
+- [ ] `nuanimbuffer.c` part 3b: `NuAnimBuffEvaluateX_3` (`0x552a10`, 1234 bytes, 14
+      arguments, 13 calls). It has no aligned frame. It's similar to `Evaluate_3` and
+      comes after that function's frame question.
 - [x] `pc/nutex.c` part 1 (new file), 7 exact and 3 effective.
       - `NuTexDestroy` (`0x54b9c0`), `NuTexReleaseD3D` (`0x54ba50`, name ours: destroy
         without uncounting), `NuTexUnRef` (`0x54bad0`).

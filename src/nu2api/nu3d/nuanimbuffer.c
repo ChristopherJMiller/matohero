@@ -356,3 +356,19 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
     AnimBuffEvalJoint = NULL;
 
 }
+
+/* Builds Mat from node NodeNum of an animation at current_frame: 'ANI4'/'ANI5' data
+ * through the buffer, version 1 data through its curve set. */
+// FUNCTION: BIONICLE 0x553620
+void NuAnimData2CalcMatrix(NUANIMDATA *animdata, int NodeNum, float current_frame, NUMTX *Mat) {
+    NUANIMTIME atime;
+    NUANIMDATACHUNK *chunk;
+
+    if (*(int *)&animdata->time >= 'ANI4' && *(int *)&animdata->time <= 'ANI5') {
+        NuAnimCurve2SetApplyToMatrix_3((ANI3_ANIMHEADER *)animdata, NodeNum, current_frame, Mat);
+        return;
+    }
+    NuAnimDataCalcTime(animdata, current_frame, &atime);
+    chunk = animdata->chunks[atime.chunk];
+    NuAnimCurveSetApplyToMatrix(chunk->animcurvesets[NodeNum * chunk->animcurvesets[0]->ncurves], &atime, Mat);
+}
