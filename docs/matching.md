@@ -280,6 +280,17 @@ exact; `tools/permute.py` automates some of them.
   a two-label case into two identical bodies compiles the same as sharing one.
   `tools/permute.py --try` with generated variants (one case block moved to each
   position) finds this quickly.
+- **Two calls in an `if`/`else` can be cross-jumped into one.** The original
+  `instNuGCutSceneClipTest` pushes the same two leading arguments, then branches to
+  push either `&icutscene->mtx` or `&numtx_identity` (with the next argument pushed in
+  both arms), and then joins at one `call`. That came from
+  `if (has_mtx) { if (!Clip(.., &mtx, ..)) ..; } else if (!Clip(.., &numtx_identity,
+  ..)) ..;`, with the shared tails merged. A `?:` inside one call's arguments computes
+  the pointer before any pushes (70% → 100%).
+- **A static whose address is taken loses its register arguments.** Keeping an unused
+  static alive through a function pointer gave it a normal `cdecl` frame. A plain
+  wrapper that calls it directly keeps the custom convention (the instance in `esi`, as
+  in the original) until its real caller is decompiled.
 - **A direct jump table means one body per case value.** With shared labels (`case 0:
   case 1: ix += 2; break;`) MSVC builds a byte index table plus a short dword table. The
   original `NuTexAnimProgAssembleEnd` has a plain dword table with one entry per value

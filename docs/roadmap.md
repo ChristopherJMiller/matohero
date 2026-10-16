@@ -1276,6 +1276,31 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `ReadTexAnimSet`: the original reuses `fh`'s `esi` for `tex` and keeps the
         static `i` in `ecx`; ours gives `i` `esi`. Pointer, `+ i` and relocation
         spellings and 371 permuter variants change nothing.
+### gamelib
+
+- [x] `gamelib/gcutscn.c` part 1 (new file, `gcutscn.h`; PS2 layouts for `NUGCUTSCENE`
+      and `instNUGCUTSCENE`, whose bitfields the PC uses bit for bit): the instance
+      accessors at `0x55d6e0`–`0x55d9de`. `NuGCutSceneSysPostBackgroundLoad`,
+      `instNuGCutSceneIsFinished`/`TimeLeft`/`TotalTime`, `instCutSceneTimeElapsed`,
+      `Pause`, `Enable`, `Disable`, `WaitAtEnd`, plus two helpers that are inline on
+      PS2 (names as saga's): `instNuGCutSceneEndButNotSystems` and the static
+      `instNuGCutSceneClipTest` (instance in `esi`). All 11 exact.
+      - saga's `legoapi/cutscenes/cutscene.cpp` and `gcutscn.cpp` (a later engine) are
+        the reference.
+      - Globals placed: `background_cutscene_instances`, `active_cutscene_instances`,
+        `set_cutscenecammtx`, `CutSceneCameraCTRL`. New `gamelib_stubs.c` holds game
+        code the file calls: `SlowButSafeDiv` (`0x4b44b0`).
+      - Hook test: 668 functions redirected.
+- [ ] `gamelib/gcutscn.c` part 2: `0x55d9e0`–`0x55e4df` (`instNuGCutSceneCalculateCentre`,
+      the locator matrix functions `NuGCutLocatorCalcMtx(_3)`, `NuGCutLocatorIsVisble`,
+      and the unnamed ones between).
+- [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55e4e0`–`0x55f01f` (lookat
+      and debris locators, `NuGCutRigidSysFixUp`), `0x55f020`–`0x5601b5` (rigid and
+      character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then
+      instance create/play/update/render to about `0x5622xx`. The gap before the file
+      (`0x55ba70`–`0x55d6c0`, between `nuhtml.o` and `gcutscn.o`) needs identifying
+      first.
+
 Notes for later units:
 
 - `gameapi/gamelib/edbits.c` on PC (`0x51bb40–0x51c5de`, 11 functions):
