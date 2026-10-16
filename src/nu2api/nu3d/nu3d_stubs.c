@@ -276,11 +276,9 @@ void d3dCreateCubeTextureFromFile(char *fname, void **tex) {
 void d3dCreateTextureFromMemory(NUTEX *tex, void *data, void **out) {
 }
 
-/* pc/nugscn.c: the block reader NuGScnRead ends with (the PS2's NuGScnLoadFix2 with
- * the PC blocks). */
-// STUB: BIONICLE 0x54ae90
-NUGSCN *NuGScnLoadFix(void) {
-    return NULL;
+/* pc/nugscn.c (also called from nuhgobj). */
+// STUB: BIONICLE 0x549bd0
+void FixDisplayScene(NUDISPLAYSCENE *ds, NUMTL **mtls, NUBOUNDS *bounds, NUGSCN *gscene) {
 }
 
 // STUB: BIONICLE 0x54f3b0

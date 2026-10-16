@@ -258,6 +258,14 @@ exact; `tools/permute.py` automates some of them.
   … else if (clip == 4)` had to be `switch (clip) { case 1: … case 4: … }`.
   A field compared to 1 works the same way: `NuGScnRemove`'s `dec eax; jne` is
   `switch (scn->owns_gobjs) { case 1: … }` (`== 1` gave `cmp eax, 1`).
+- **Where a switch's case bodies land follows the case order, but not simply.** In
+  `NuGScnLoadFix` (28 sparse cases, a compare tree) the bodies sit after the tree group
+  that reaches them. Starting the switch with the `TST0` case put its body (shared with
+  `TST2`) one group too late; any other position fixed it (79% → 83%). The two-int
+  `TAND`/`TAXD` body only landed right with that case written last (→ 87.5%). Splitting
+  a two-label case into two identical bodies compiles the same as sharing one.
+  `tools/permute.py --try` with generated variants (one case block moved to each
+  position) finds this quickly.
 - **`f = f + 1` vs `f++` on a field.** `f++;` is `inc dword ptr [mem]` and the next
   test reloads it; `f = f + 1;` loads, increments and stores, then tests the register.
   `NuGSceneProcessCrossFade` has both forms, one on each branch.
@@ -659,6 +667,17 @@ exact; `tools/permute.py` automates some of them.
     can share their top byte.
 
 ## Open questions
+
+- **A one-case byte switch as `movzx eax, al; sub eax, 0x82; jne`.**
+  `FixDisplayListBuffers` (74%) tests a display list item's type that way; ours
+  narrows to `cmp al, 0x82`. Casts to `int`/`unsigned`, `& 0xff`, a local `int type`,
+  extra empty cases, `default:` and an inlined helper with an `int` parameter all
+  gave `cmp al`.
+- **The inlined allocator's store order in `NuGScnLoadFix`.** After the bounds check
+  the original copies the result (`mov ebp, eax`) before storing the new free pointer;
+  ours stores first. The same inline matches in `NuGScnLoad` and out of line.
+  `if/else rv = NULL`, an early `return NULL`, `freeptr`-first and a `void *`
+  destination didn't change it.
 
 - **When does MSVC align the frame to 8 without a `double`?**
   - `NuAnimBuffEvaluate_3` opens with `push ebp; mov ebp, esp; and esp, -8; sub esp,

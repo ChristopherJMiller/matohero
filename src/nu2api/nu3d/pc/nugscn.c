@@ -1,6 +1,8 @@
 #include "nugscn.h"
 
+#include "folded.h"
 #include "nufile.h"
+#include "nuptrblock.h"
 #include "numtl.h"
 #include "nustring.h"
 #include "nutex.h"
@@ -66,6 +68,12 @@ static VARIPTR readfile_base;
 // GLOBAL: BIONICLE 0x348cab0
 static GSC_LOAD_CONTEXT gsc_load_context;
 
+// GLOBAL: BIONICLE 0x348c99c
+static NUGSCN *gscene;
+
+// GLOBAL: BIONICLE 0x348cae0
+static int already_got_texanimset;
+
 /* The PC never draws the cross-fade, so this only steps the gobj counter on. */
 // FUNCTION: BIONICLE 0x548520
 void NuGSceneProcessCrossFade(NUGSCN *sc) {
@@ -116,19 +124,19 @@ void NuGScnReleasePC(NUGSCN *scn) {
     int i;
 
     PCFrameLock();
-    if (scn->pcobjs_1d0 != NULL && scn->npcobjs_1cc != 0) {
-        for (i = 0; i < scn->npcobjs_1cc; i++) {
-            d3dRelease(&scn->pcobjs_1d0[i]);
+    if (scn->vbs != NULL && scn->nvbs != 0) {
+        for (i = 0; i < scn->nvbs; i++) {
+            d3dRelease(&scn->vbs[i]);
         }
-        scn->pcobjs_1d0 = NULL;
-        scn->npcobjs_1cc = 0;
+        scn->vbs = NULL;
+        scn->nvbs = 0;
     }
-    if (scn->pcobjs_1d8 != NULL && scn->npcobjs_1d4 != 0) {
-        for (i = 0; i < scn->npcobjs_1d4; i++) {
-            d3dRelease(&scn->pcobjs_1d8[i]);
+    if (scn->ibs != NULL && scn->nibs != 0) {
+        for (i = 0; i < scn->nibs; i++) {
+            d3dRelease(&scn->ibs[i]);
         }
-        scn->pcobjs_1d8 = NULL;
-        scn->npcobjs_1d4 = 0;
+        scn->ibs = NULL;
+        scn->nibs = 0;
     }
     for (i = 0; i < scn->npcobjs_1c4; i++) {
         d3dRelease(&scn->pcobjs_1c8[i]);
@@ -199,6 +207,376 @@ int NuGScnLoad(VARIPTR *buffer, VARIPTR buffend, char *gscfile) {
     gsc_load_context.buffer = buffer;
     gsc_load_context.buffend = buffend;
     return memsize;
+}
+
+/* The block readers below that aren't decompiled yet are placeholders (they use fh so
+ * that it is still passed). */
+// STUB: BIONICLE 0x548e30
+void ReadTextureSet(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+// STUB: BIONICLE 0x549090
+static void ReadObjSet(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+/* The PC's vertex and index buffers (name ours). */
+// STUB: BIONICLE 0x5497c0
+void ReadVertexBuffers(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+/* A display list's geometry call (PC layout; only geom is placed). */
+typedef struct nugeomcall_pc_s {
+    int unknown_00[8];
+    NUGEOM *geom;
+} NUGEOMCALLPC;
+
+/* Turns a geometry call's buffer ids into the scene's buffers (name ours). */
+// FUNCTION: BIONICLE 0x549b30
+void FixGeomCallBuffers(NUGEOMCALLPC *call) {
+    NUGEOM *geom;
+    unsigned int i;
+
+    geom = call->geom;
+    if (geom != NULL) {
+        for (i = 0; i < geom->nvb; i++) {
+            if (geom->vb[i] < 0x4000 && geom->vb[i] != -1) {
+                geom->vb[i] = (unsigned int)gscene->vbs[geom->vb[i]];
+            }
+        }
+        if (geom->ib < 0x4000) {
+            geom->ib = (unsigned int)gscene->ibs[geom->ib];
+        }
+    }
+}
+
+/* The same for each geometry call of a display scene (name ours). */
+// FUNCTION: BIONICLE 0x549b90
+void FixDisplayListBuffers(NUDISPLAYSCENE *ds) {
+    NUDISPLAYLISTITEM *item;
+
+    for (item = ds->items; item->type != 0x8e; item++) {
+        switch (item->type) {
+        case 0x82:
+            FixGeomCallBuffers(item->next);
+            break;
+        }
+    }
+}
+
+// STUB: BIONICLE 0x549fc0
+static void ReadMaterialSet(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+/* The binary blocks' names (inline on PS2; name ours). The block addresses follow. */
+// FUNCTION: BIONICLE 0x54a0f0
+static void ReadBinaryNames(NUFILE fh) {
+    int i;
+
+    gscene->nbinary = NuFileReadInt(fh);
+    gscene->binary_names = NuMemFileAddr(fh);
+    for (i = 0; i < gscene->nbinary; i++) {
+        gscene->binary_names[i] = gscene->nametable + NuFileReadInt(fh);
+    }
+    gscene->binary_blocks = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, gscene->nbinary * 4, 1);
+    gscene->nbinary = 0;
+}
+
+/* One binary block (inline on PS2; name ours). */
+// FUNCTION: BIONICLE 0x54a190
+static void ReadBinaryBlock(NUFILE fh) {
+    gscene->binary_blocks[gscene->nbinary] = NuMemFileAddr(fh);
+    gscene->nbinary++;
+}
+
+/* The instances (inline on PS2; name ours). */
+// FUNCTION: BIONICLE 0x54a1c0
+static void ReadInstanceSet(NUFILE fh) {
+    int i;
+
+    gscene->numinstance = NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    gscene->instances = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, gscene->numinstance * sizeof(NUINSTANCE), 1);
+    for (i = 0; i < gscene->numinstance; i++) {
+        gscene->instances[i].flags.visitest = 1;
+    }
+}
+
+// STUB: BIONICLE 0x54a230
+static void ReadTexAnimSet(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+// STUB: BIONICLE 0x54a400
+static void ReadTexAnimSet2(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+// STUB: BIONICLE 0x54a5c0
+static void ReadAnimationLibraryANI3(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+// STUB: BIONICLE 0x54a650
+static void ReadAnimationLibrary(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+// STUB: BIONICLE 0x54a7f0
+static void ReadPortalSet(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+/* The instances' bounds (inline on PS2; name ours). */
+// FUNCTION: BIONICLE 0x54a970
+static void ReadBounds(NUFILE fh) {
+    NUBOUNDS *s;
+
+    s = &gscene->bounds;
+    NuFileReadInt(fh);
+    s->nspheres = NuFileReadInt(fh);
+    s->nbounds = s->nspheres;
+    NuFileReadInt(fh);
+    NuFileReadInt(fh);
+    s->spheres = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, s->nspheres * sizeof(NUVEC4), 1);
+    s->boxes = NuMemFileAddr(fh);
+    NuMemFileSeek(fh, s->nbounds * (2 * sizeof(NUVEC4)), 1);
+}
+
+// STUB: BIONICLE 0x54a9d0
+static void ReadPrelightSet(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+// STUB: BIONICLE 0x54ab10
+static void ReadSpecialSet(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+// STUB: BIONICLE 0x54abc0
+static void ReadSplineSet(NUFILE fh) {
+    NuFileReadInt(fh);
+}
+
+/* Turns the buffer ids of every geometry of the scene into its buffers (name ours). */
+// FUNCTION: BIONICLE 0x54ad90
+static void FixGeomBuffers(void) {
+    int i;
+    NUGEOM *geom;
+    unsigned int j;
+    int k;
+    NUGEOMPRIM *prim;
+
+    for (i = 0; i < gscene->numgobj; i++) {
+        geom = gscene->gobjs[i]->geom;
+        if (geom != NULL) {
+            do {
+                for (j = 0; j < geom->nvb; j++) {
+                    if (geom->vb[j] != -1) {
+                        geom->vb[j] = (unsigned int)gscene->vbs[geom->vb[j]];
+                    }
+                }
+                geom->ib = (unsigned int)gscene->ibs[geom->ib];
+                if (geom->vbset != NULL) {
+                    if (geom->vbset->vb_24 != -1) {
+                        geom->vbset->vb_24 = (unsigned int)gscene->vbs[geom->vbset->vb_24];
+                    }
+                    for (k = 0; k < geom->vbset->n; k++) {
+                        if (geom->vbset->vb[k] != -1) {
+                            geom->vbset->vb[k] = (unsigned int)gscene->vbs[geom->vbset->vb[k]];
+                        }
+                    }
+                    if (geom->vbset->vb_28 != -1) {
+                        geom->vbset->vb_28 = (unsigned int)gscene->vbs[geom->vbset->vb_28];
+                    }
+                }
+                for (prim = geom->prim; prim != NULL; prim = prim->next) {
+                }
+                geom = geom->next;
+            } while (geom != NULL);
+        }
+    }
+}
+
+/* Reads the scene's blocks from the loaded file (the PS2's NuGScnLoadFix2, with the PC
+ * blocks). */
+// FUNCTION: BIONICLE 0x54ae90
+NUGSCN *NuGScnLoadFix(void) {
+    NUFILE memfh;
+    int blk;
+    int i;
+    int memsize;
+    VARIPTR memfile;
+    VARIPTR *buffer;
+    char *gscfile;
+    int is_display_scene;
+    NUMTL *mtl;
+
+    is_display_scene = 0;
+    gscene = NULL;
+    already_got_texanimset = 0;
+    NuPCEmptyFolded();
+    memsize = gsc_load_context.memsize;
+    buffer = gsc_load_context.buffer;
+    gscfile = gsc_load_context.gscfile;
+    if (memsize > 0) {
+        memfile.voidptr = NuGScnBufferAllocAligned(memsize, 0x10);
+        gscene = NuGScnBufferAllocAligned(sizeof(NUGSCN), 4);
+        if (gscene != NULL) {
+            memset(gscene, 0, sizeof(NUGSCN));
+            gscene->owns_gobjs = 2;
+            memfh = NuMemFileOpen(memfile.voidptr, memsize, NUFILE_READ);
+            if (memfh != 0) {
+                NuFileBeginBlkRead(memfh, 0x3032554e); /* "NU20" */
+                NuFileReadInt(memfh);
+                NuFileReadInt(memfh);
+                while ((blk = NuFileBeginBlkRead(memfh, 0)) != 0) {
+                    switch (blk) {
+                    case 0x32545354: /* "TST2" */
+                        ReadTextureSet(memfh);
+                        break;
+                    case 0x30545354: /* "TST0" */
+                        ReadTextureSet(memfh);
+                        break;
+                    case 0x3030534d: /* "MS00" */
+                    case 0x3230534d: /* "MS02" */
+                        ReadMaterialSet(memfh);
+                        break;
+                    case 0x304a424f: /* "OBJ0" */
+                        ReadObjSet(memfh);
+                        break;
+                    case 0x42494256: /* "VBIB" */
+                        ReadVertexBuffers(memfh);
+                        break;
+                    case 0x50534944: /* "DISP" */
+                        is_display_scene = 1;
+                        gscene->display_list = NuMemFileAddr(memfh);
+                        FixDisplayScene(gscene->display_list, gscene->mtls, &gscene->bounds, gscene);
+                        break;
+                    case 0x54534e49: /* "INST" */
+                        ReadInstanceSet(memfh);
+                        break;
+                    case 0x4c42544e: /* "NTBL" */
+                        i = NuFileReadInt(memfh);
+                        gscene->nametable = NuMemFileAddr(memfh);
+                        NuMemFileSeek(memfh, i, 1);
+                        break;
+                    case 0x43455053: /* "SPEC" */
+                        ReadSpecialSet(memfh);
+                        break;
+                    case 0x30545353: /* "SST0" */
+                        ReadSplineSet(memfh);
+                        break;
+                    case 0x4c424149: /* "IABL" */
+                        if (is_display_scene == 0) {
+                            ReadInstAnimBlock(memfh, gscene);
+                        } else {
+                            ReadInstAnimBlockDlist(memfh, gscene);
+                        }
+                        break;
+                    case 0x42494c41: /* "ALIB" */
+                        ReadAnimationLibrary(memfh);
+                        break;
+                    case 0x33414c41: /* "ALA3" */
+                        ReadAnimationLibraryANI3(memfh);
+                        break;
+                    case 0x44494e49: /* "INID" */
+                        ReadInstanceIDs(memfh, gscene);
+                        break;
+                    case 0x30534154: /* "TAS0" */
+                        ReadTexAnimSet(memfh);
+                        break;
+                    case 0x32534154: /* "TAS2" */
+                        ReadTexAnimSet2(memfh);
+                        break;
+                    case 0x54524f50: /* "PORT" */
+                        ReadPortalSet(memfh);
+                        break;
+                    case 0x53444e42: /* "BNDS" */
+                        ReadBounds(memfh);
+                        break;
+                    case 0x54474c50: /* "PLGT" */
+                        ReadPrelightSet(memfh);
+                        break;
+                    case 0x484e4942: /* "BINH" */
+                        ReadBinaryNames(memfh);
+                        break;
+                    case 0x304e4942: /* "BIN0" */
+                        ReadBinaryBlock(memfh);
+                        break;
+                    case 0x45455254: /* "TREE" */
+                        gscene->visibility.octree = NuPtrBlockRead(memfh);
+                        break;
+                    case 0x54584f42: /* "BOXT" */
+                        gscene->visibility.boxtree = NuPtrBlockRead(memfh);
+                        break;
+                    case 0x554c434f: /* "OCLU" */
+                        gscene->visibility.occlusion = NuPtrBlockRead(memfh);
+                        break;
+                    case 0x50534241: /* "ABSP" */
+                        gscene->KdTerrainBlock = NuPtrBlockRead(memfh);
+                        break;
+                    case 0x54444b4e: /* "NKDT" */
+                        gscene->TerrainKd = NuPtrBlockRead(memfh);
+                        break;
+                    case 0x4f4e5944: /* "DYNO" */
+                        gscene->DynoBlock = NuPtrBlockRead(memfh);
+                        break;
+                    case 0x324f4e44: /* "DNO2" */
+                        gscene->DynoBlock2 = NuPtrBlockRead(memfh);
+                        break;
+                    case 0x44584154: /* "TAXD" */
+                        NuFileReadInt(memfh);
+                        NuFileReadInt(memfh);
+                        break;
+                    case 0x444e4154: /* "TAND" */
+                        NuFileReadInt(memfh);
+                        NuFileReadInt(memfh);
+                        break;
+                    }
+                    NuFileEndBlkRead(memfh);
+                }
+                NuFileEndBlkRead(memfh);
+                NuMemFileClose(memfh);
+            }
+            buffer->intaddr = (buffer->intaddr + 0xf) & ~0xf;
+        }
+    }
+    FixGeomBuffers();
+    if (gscene->display_list != NULL) {
+        FixDisplayListBuffers(gscene->display_list);
+        gscene->display_list->gscene = gscene;
+    }
+    // STRING: BIONICLE 0x5e0130
+    if (gscfile != NULL && NuStrICmp(gscfile, "misc/things.nup") == 0) {
+        for (i = 0; i < gscene->nummtl; i++) {
+            mtl = gscene->mtls[i];
+            if (mtl->unknown_b4 != 0 && mtl->sort_pri == 0xca && (mtl->desc[0] & 0x600) == 0x600) {
+                mtl->desc[0] = (mtl->desc[0] & ~0x400) | 0x400000;
+                mtl->unknown_68 *= 6.5f;
+                mtl->attrib.cull = 2;
+                mtl->attrib.zmode = 1;
+                mtl->attrib.atst = 5;
+                mtl->attrib.aref = 1;
+                mtl->unknown_6c += mtl->unknown_6c;
+            }
+        }
+    }
+    for (i = 0; i < gscene->nummtl; i++) {
+        if (gscene->mtls[i]->unknown_b4 != 0) {
+            if (gscene->mtls[i]->fxid != 0x9d) {
+                gscene->mtls[i]->fxid = 0x9d;
+            }
+            NuMtlUpdate(gscene->mtls[i]);
+        }
+    }
+    return gscene;
 }
 
 /* Loads the ".nup" file of the given name, if it is a "NU20" file. */

@@ -1056,17 +1056,33 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - New stubs: `NuGScnLoadFix` (`0x54ae90`), `NuTexAnimRemoveList` (`0x54f3b0`),
         `NuGobjDestroy` (`0x5586d0`).
       - Hook test: 591 functions redirected.
-- [ ] `pc/nugscn.c` part 2: the block reader `NuGScnLoadFix` (`0x54ae90`, 1362 bytes,
-      33 callees) with its readers. Most readers are statics with register arguments
-      (`0x54a190` takes the file in `eax`), so they can only go in with their caller.
-      Readers it calls: `0x548e30`, `0x549090` (1827 bytes; calls `0x548990` twice),
-      `0x5497c0`, `0x549bd0` (also called from nuhgobj `0x545a00`), `0x549fc0`,
-      `0x54a0f0`, `0x54a230`, `0x54a400`, `0x54a5c0`, `0x54a650`, `0x54a7f0`,
-      `0x54a970`, `0x54a9d0`, `0x54ab10`, `0x54abc0`, `0x54ad90`. Small ones:
-      `0x54a190` (a binary block's address into `binary_blocks`), `0x54a1c0` (the
-      instance set; sets flag 4 on each), `0x549b30`/`0x549b90` (ids below `0x4000`
-      looked up in `pcobjs_1d0`/`pcobjs_1d8`). Pair them with the PS2 readers
-      (`ReadTextureSet`, `ReadMaterialSet`, `ReadObjSet`, ...) by size and callees.
+- [x] `pc/nugscn.c` part 2: the block reader `NuGScnLoadFix` (`0x54ae90`) is written
+      (87.5%) as a switch over the blocks' four-character ids (`OBJ0`, `TST0`, `MS00`,
+      `DISP`, `PORT`, ...), with the readers paired to PS2 names. Exact: the small
+      readers `ReadBinaryNames` (`0x54a0f0`), `ReadBinaryBlock` (`0x54a190`),
+      `ReadInstanceSet` (`0x54a1c0`), `ReadBounds` (`0x54a970`), and the PC fixups
+      `FixGeomBuffers` (`0x54ad90`) and `FixGeomCallBuffers` (`0x549b30`); these turn
+      vertex and index buffer ids into the scene's Direct3D buffers.
+      - `FixDisplayListBuffers` (`0x549b90`) is at 74%: its one-case switch compiles to
+        `cmp al, 0x82` where the original has `movzx eax, al; sub eax, 0x82` (see
+        docs/matching.md).
+      - `NuGScnLoadFix` is left with the inlined allocator's store order and the
+        `ReadPrelightSet` placeholder (the original passes the file in `esi`).
+      - `NUGEOM` gains the PC buffer fields, `NUGSCN` the name table and the tree
+        and terrain blocks (`0x21c` bytes in all), `NUMTL` two floats at `0x68`.
+      - Hook test: 597 functions redirected.
+- [ ] `pc/nugscn.c` part 3: the larger readers, still placeholders in `nugscn.c`
+      (`// STUB:`; most are statics taking the file in `eax`, so they stay in this
+      file). `ReadTextureSet` (`0x548e30`, stack argument), `ReadObjSet` (`0x549090`,
+      1827 bytes; calls `0x548990` twice, likely `ReEvalLevelOfDetail`),
+      `ReadVertexBuffers` (`0x5497c0`, PC only, stack argument), `ReadMaterialSet`
+      (`0x549fc0`), `ReadTexAnimSet`/`2` (`0x54a230`/`0x54a400`),
+      `ReadAnimationLibraryANI3` (`0x54a5c0`), `ReadAnimationLibrary` (`0x54a650`),
+      `ReadPortalSet` (`0x54a7f0`), `ReadPrelightSet` (`0x54a9d0`, file in `esi`),
+      `ReadSpecialSet` (`0x54ab10`), `ReadSplineSet` (`0x54abc0`). Also
+      `FixDisplayScene` (`0x549bd0`, global, stub in `nu3d_stubs.c`) and its helper
+      `0x549a20`. Smallest first; `NuGScnLoadFix` should reach 100% once
+      `ReadPrelightSet` is real.
 - [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
       called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.
 

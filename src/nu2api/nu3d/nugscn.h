@@ -2,6 +2,7 @@
 #define NUGSCN_H
 
 #include "numath.h"
+#include "nufile.h"
 #include "nutypes.h"
 
 /* Scene types (PS2 prototype layouts). Only what the decompiled code uses so far; the
@@ -140,11 +141,32 @@ typedef struct nuclipobject_s {
     int *items;
 } NUCLIPOBJECT;
 
-/* Geometry of a graphics object (only the material chain so far). */
+/* PC vertex buffer ids of a geometry's extra streams (layout and names ours). */
+typedef struct nugeomvbset_s {
+    int n;
+    unsigned int vb[8];
+    unsigned int vb_24;
+    unsigned int vb_28;
+} NUGEOMVBSET;
+
+/* Geometry of a graphics object (PC layout past mtl, names ours). The loader replaces
+ * the buffer ids with the scene's Direct3D buffers. */
 typedef struct nugeom_s {
     struct nugeom_s *next;
     NUMTL *mtl;
+    int unknown_08[(0x2c - 0x08) / 4];
+    struct nugeomprim_s *prim;
+    int unknown_30[2];
+    NUGEOMVBSET *vbset;
+    unsigned int ib;
+    int unknown_40;
+    unsigned int nvb;
+    unsigned int vb[1]; /* nvb of them */
 } NUGEOM;
+
+typedef struct nugeomprim_s {
+    struct nugeomprim_s *next;
+} NUGEOMPRIM;
 
 /* A graphics object; next_gobj chains the levels of detail. */
 typedef struct nugobj_s {
@@ -397,7 +419,8 @@ struct nugscn_s {
     NUSPECIAL *specials;
     int numsplines; /* PS2 has splinedata before these */
     NUGSPLINE *splines;
-    char unknown_030[0x40 - 0x30];
+    char *nametable;
+    char unknown_034[0x40 - 0x34];
     int multirender_current; /* cleared each frame */
     NUINSTANIM *instanimblock;
     NUMTX *prev_eval_mtx; /* one per instance animation */
@@ -431,12 +454,16 @@ struct nugscn_s {
     /* PC Direct3D objects the scene owns, released with it (names ours) */
     int npcobjs_1c4;
     void **pcobjs_1c8;
-    int npcobjs_1cc;
-    void **pcobjs_1d0; /* looked up by the loader for ids below 0x4000 */
-    int npcobjs_1d4;
-    void **pcobjs_1d8;
+    int nvbs;
+    void **vbs; /* vertex buffers, by the id in a NUGEOM */
+    int nibs;
+    void **ibs; /* index buffers */
     int owns_gobjs; /* 1: NuGScnRemove destroys the gobjs too (name ours) */
     NUVISIBILITY visibility; /* placed by PortalVisiFlags at 0x1fc */
+    void *KdTerrainBlock; /* PS2 names; the PS2 also has SpecialDataBlock */
+    void *TerrainKd;
+    void *DynoBlock;
+    void *DynoBlock2;
 };
 
 /* Handle to a special: one of special/special_obj is set. */
@@ -447,6 +474,9 @@ typedef struct nuhspecial_s {
 } NUHSPECIAL;
 
 /* nugscn_gen.c */
+void ReadInstAnimBlockDlist(NUFILE fh, NUGSCN *gscene);
+void ReadInstanceIDs(NUFILE fh, NUGSCN *gscene);
+void ReadInstAnimBlock(NUFILE fh, NUGSCN *gscene);
 int NuGScnNumSpecials(NUGSCN *gsc);
 void NuGScnGetSpecial(NUHSPECIAL *spec, NUGSCN *gsc, int i);
 
@@ -458,8 +488,9 @@ void NuGScnRemove(NUGSCN *scn);
 void *NuGScnBufferAllocAligned(int size, int alignment);
 int NuGScnLoad(VARIPTR *buffer, VARIPTR buffend, char *gscfile);
 NUGSCN *NuGScnRead(VARIPTR *buffer, VARIPTR buffend, char *gscfile);
+NUGSCN *NuGScnLoadFix(void);
 
 /* Not decompiled yet (nu3d_stubs.c). */
-NUGSCN *NuGScnLoadFix(void);
+void FixDisplayScene(NUDISPLAYSCENE *ds, NUMTL **mtls, NUBOUNDS *bounds, NUGSCN *gscene);
 
 #endif
