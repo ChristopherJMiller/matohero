@@ -236,7 +236,6 @@ void NuMtlShaderUpdate(NUMTL *mtl);
 void NuShaderMtlDescInit(NUSHADERMTLDESC *desc);
 void NuPCShaderRelease(int shader);
 int NuPCShaderCreate(NUSHADERMTLDESC *desc, NUMTL *mtl);
-int NuTexUnRef(int tid);
 void NuTexSetMtl(NUMTL *mtl);
 void NuPCGeomRelease(void *geom);
 void *NuPCShaderLookup(unsigned int flags);

@@ -112,11 +112,6 @@ int NuPCShaderCreate(NUSHADERMTLDESC *desc, NUMTL *mtl) {
     return 0;
 }
 
-// STUB: BIONICLE 0x54bad0
-int NuTexUnRef(int tid) {
-    return 0;
-}
-
 /* pc/nugobj.c: releases a geometry's buffers (name ours). */
 // STUB: BIONICLE 0x558670
 void NuPCGeomRelease(void *geom) {
@@ -144,10 +139,6 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 
 
 
-// STUB: BIONICLE 0x54b9c0
-void NuTexDestroy(int tid) {
-}
-
 // STUB: BIONICLE 0x54b8b0
 int NuTexCreate(NUTEX *tex) {
     return 0;
@@ -155,16 +146,6 @@ int NuTexCreate(NUTEX *tex) {
 
 // STUB: BIONICLE 0x54c2a0
 int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x54baf0
-int NuTexWidth(int tid) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x54bb10
-int NuTexHeight(int tid) {
     return 0;
 }
 
@@ -282,4 +263,9 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
 // STUB: BIONICLE 0x552180
 int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, float ABlend, int NumJoints, int StartJoint, NUVEC *Trans1) {
     return 0;
+}
+
+/* Releases a COM object through a pointer to it and clears the pointer (name ours). */
+// STUB: BIONICLE 0x581870
+void d3dRelease(void **obj) {
 }

@@ -277,6 +277,21 @@ exact; `tools/permute.py` automates some of them.
   shares its final `mov eax, esi` epilogue between the NULL case and the loop end.
   `if (animdata == NULL) return animdata;` gave the NULL case its own exit (87%);
   wrapping the rest in `if (animdata != NULL) { … } return animdata;` matched.
+- **The early-out branch goes where the `if` puts it.**
+  - `NuTexWidth`, `NuTexHeight` and `NuTexUnRef` test `dec eax; js` to a `xor eax,
+    eax; ret` at the end of the function. That's
+    `if (id >= 0) return ...; return 0;`.
+  - `if (id < 0) return 0;` first put the zero return in the middle (63–75% → 100%).
+- **Bump a global through itself.** `NuTexReserveEx` matched as `gs_botfree = (gs_botfree
+  + 31) & ~31; addr = gs_botfree; gs_botfree += blocks;`. With a local `addr = ...;
+  gs_botfree = addr + blocks;`, or a precomputed `blocks`, the registers came out
+  differently (53% → 100%).
+- **`tbl[id - 1]` with a 1-based id shows up as a neighbouring symbol.**
+  - `tinfo[tid - 1].field` folds into `tid * 0x3c + (tinfo - 0x3c + field)`. The
+    original's displacement falls on whatever global precedes the table (`gs_botfree`
+    at `tinfo - 0x18`); ours names `tinfo-0x18`.
+  - `tools/offsetmatch.py` counts these as effective (`NuTexGetSysTex`,
+    `NuTexGetD3DTexture`, `NuTexSetStageTexture`).
 - **A loop pointer that addresses fields at negative offsets came from `p[i].field`.**
   - `NuAnimBuffProceduralAnimation` walks `janim` with `edi = &janim[i].joint_id`
     (the first field the loop reads) and finds `rx` at `[edi - 0x30]`.

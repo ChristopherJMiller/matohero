@@ -998,11 +998,29 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
 - [ ] `nuanimbuffer.c` part 3: `NuAnimBuffEvaluateX_3` (`0x552a10`, 1234 bytes, 14
       arguments). It has no aligned frame. It's similar to `Evaluate_3` and comes after
       that function's frame question.
-- [ ] `pc/nutex.c` part 1: the small functions at the end of the PC texture object.
-      - `0x54b9b0–0x54bf10`, about 16 functions of 14–228 bytes. `0x54b9c0`,
-        `0x54bad0`, `0x54baf0` and `0x54bb10` are stubbed.
-      - Pair them with PS2 `nu3d/ps2/nutex.c` by size and callers first. Check whether
-        any need Direct3D headers ("Needs from Chris").
+- [x] `pc/nutex.c` part 1 (new file), 7 exact and 3 effective.
+      - `NuTexDestroy` (`0x54b9c0`), `NuTexReleaseD3D` (`0x54ba50`, name ours: destroy
+        without uncounting), `NuTexUnRef` (`0x54bad0`).
+      - `NuTexWidth`/`NuTexHeight` (`0x54baf0`/`0x54bb10`).
+      - `NuTexReserveEx`/`NuTexUnReserveEx` (`0x54bc70`/`0x54bcc0`).
+      - Effective: `NuTexGetSysTex`, `NuTexGetD3DTexture` and `NuTexSetStageTexture`
+        (`0x54b9b0`/`0x54bb30`/`0x54bb40`, names ours). Their displacements fall
+        before `tinfo` (`docs/matching.md`).
+      - `nutex.h` now has `NUTEX`, `NUTEXTYPE` and the PC slot `NUSYSTEX` (0x3c bytes,
+        3000 at `0x35bd260`).
+      - Globals: `gs_botfree` (`0x35bd248`), the reserve stack and pointer
+        (`0x348d110`/`0x348d54c`) and `nutex_alloc_cnt` (`0x348d534`).
+      - New stub `d3dRelease` (`0x581870`, name ours). Nothing so far needed
+        Direct3D headers.
+      - Hook test: 575 functions redirected.
+- [ ] `pc/nutex.c` part 2: the rest of the tail.
+      - `0x54bce0` (a per-type flag, 24-case switch), `0x54bd30` (releases textures
+        for a device reset), `0x54bd70` (closes: releases the globals and every slot)
+        and `0x54be20` (finds a free slot).
+      - Then `0x54bf10`, and the two `.dds` path helpers `0x54bb70`/`0x54bbf0` (/GS,
+        D3DX calls).
+      - The stubs `NuTexCreate` (`0x54b8b0`), `NuTexSetMtl` (`0x54bf70`) and
+        `NuTexRead` (`0x54c2a0`) come after.
 
 Notes for later units:
 
