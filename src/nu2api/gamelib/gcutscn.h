@@ -82,6 +82,47 @@ typedef struct NUGCUTLOCATOR_s {
     float param2;
 } NUGCUTLOCATOR;
 
+/* Locator flags. */
+enum { LOCATOR_CHARACTER = 1 };
+enum { LOCATOR_RIGID = 2 };
+enum { LOCATOR_GOT_PIVOT = 4 };
+enum { LOCATOR_IS_VISIBLE = 8 };
+enum { LOCATOR_FINITE_DEBRIS = 16 };
+enum { LOCATOR_DEBRIS_FOLLOW_LOCATOR = 32 };
+
+typedef struct instNUGCUTLOCATOR_s {
+    float timer;
+    void *data;
+} instNUGCUTLOCATOR;
+
+typedef struct instNUGCUTLOCATORSYS_s {
+    instNUGCUTLOCATOR *ilocators;
+} instNUGCUTLOCATORSYS;
+
+/* A lookat locator's instance data: the character's eye and blink materials. */
+typedef struct instNUGCUTLOOKAT_s {
+    NUHGOBJ *hgobj;
+    float BlinkFrame;
+    unsigned short CharInstNum;
+    unsigned short BlinkMtlNum;
+    unsigned short BlinkAnimIndx;
+    unsigned short LEyeMtlNum;
+    unsigned short REyeMtlNum;
+    unsigned short HeadJointNum;
+    NUGCUTLOCATOR *locator;
+} instNUGCUTLOOKAT;
+
+typedef struct instNUGCUTSFX_s {
+    NUVEC p;
+    int been_played : 1;
+} instNUGCUTSFX;
+
+/* Locator type flags. */
+enum { CUTLOCATOR_DEBRIS = 1 };
+enum { CUTLOCATOR_FN = 2 };
+enum { CUTLOCATOR_SOUNDFX = 4 };
+enum { CUTLOCATOR_LOOKAT = 8 };
+
 typedef struct NUGCUTLOCATORTYPE_s {
     char *name;
     unsigned char flags;
@@ -167,6 +208,16 @@ typedef struct NUGCUTLOCFNDATA_s {
     void (*updatefn)();
 } NUGCUTLOCFNDATA;
 
+typedef struct NUGCUTCHAR_EXTRA_s {
+    unsigned char CharId;
+    unsigned char Pad1;
+    unsigned char Pad2;
+    unsigned char Pad3;
+    int Unused1;
+    int Unused2;
+    int Unused3;
+} NUGCUTCHAR_EXTRA;
+
 typedef struct NUGCUTBBOX_s {
     NUVEC min;
     NUVEC max;
@@ -198,7 +249,7 @@ typedef struct NUGCUTSCENE_s {
     struct nugscn_s *gscene;
     struct NUTRIGGERSYS_s *nutriggersys;
     int header_size;
-    struct NUGCUTCHAR_EXTRA_s *chars_extra;
+    NUGCUTCHAR_EXTRA *chars_extra;
     short *FocusRemapTable;
     int FileSize;
     int Unused2;
@@ -295,6 +346,12 @@ typedef struct instNUGCUTSCENE_s {
     struct instNUGCUTSCENE_s *next_preload;
 } instNUGCUTSCENE;
 
+/* The game's cutscene callbacks (set through NuSetCutScene...Fn). */
+typedef NUHGOBJ *NUCUTSCENEGETHGOBJ(instNUGCUTSCENE *icutscene, int ix);
+typedef int NUCUTSCENESFXFIXUP(char *name);
+
+extern NUCUTSCENEGETHGOBJ *NuCutSceneGetHGObj;
+extern NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
 extern char set_cutscenecammtx;
 extern NUGCUTLOCFNDATA *locatorfns;
 extern char CutSceneCameraCTRL;
@@ -312,6 +369,8 @@ void instNuGCutSceneDisable(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneWaitAtEnd(instNUGCUTSCENE *icutscene, int wait);
 void NuGCutSetCutAudioStream(int stream);
 int FindMtlInHGObj(NUHGOBJ *hgobj, int MtlId);
+int FindTexAnimFromMtl(NUHGOBJ *hgobj, NUMTL *mtl);
+void instGetLookAtLocatorInfo(instNUGCUTSCENE *icutscene, instNUGCUTLOOKAT *instLookAt);
 float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_frame);
 float *NuGCutLocatorCalcMtx(NUGCUTLOCATOR *locator, float current_frame, NUMTX *mtx, NUANIMTIME *atime);
 int NuGCutLocatorIsVisble_3(NUGCUTLOCATOR *locator, float current_frame, float *rate);
@@ -319,5 +378,7 @@ int NuGCutLocatorIsVisble(NUGCUTLOCATOR *locator, float current_frame, NUANIMTIM
 
 /* Game code, not decompiled yet (gamelib_stubs.c). */
 float SlowButSafeDiv(float Numerator, float Denominator);
+int LookupDebrisEffectPageOnly(char *name, char pageid);
+void DebFreeInstantly(int *key);
 
 #endif

@@ -742,6 +742,13 @@ exact; `tools/permute.py` automates some of them.
   tests. Saga's shape, `if (sys2 != NULL) { sys1 = …; if (sys2->locators != NULL) {`,
   placed it and fixed the register allocation of the whole function too (58% → exact).
   `tools/permute.py --try` scored that variant 85%; reccmp said exact.
+  `instNuGCutLocatorSysEnd` follows the same pattern. It reads `iLookAt->hgobj` right
+  after the `CharInstNum` branch, which needs `if (CharInstNum) { hgobj = …; if (hgobj)`.
+  A `hgobj` local is also needed so that MSVC keeps it across the stores to the material.
+- **A sign test on a zero-extended byte means it went through an `int`.**
+  `instGetLookAtLocatorInfo` does `movzx eax, byte [..]; test eax, eax; jl` before a
+  bounds check. With `p[0] >= 0 && p[0] < n` MSVC dropped the test and compared bytes.
+  Assigning the byte to the function's `int` loop counter first (`j = p[0]`) matched.
 - **Subsystem pointers that survive a struct copy are locals.** `NewCopyAnims` keeps
   `cutscene->locators` in `eax` across each `rep movsd`. MSVC doesn't keep a field load
   across stores like that, so the source had `locatorsys = cutscene->locators`. Its

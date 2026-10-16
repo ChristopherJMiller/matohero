@@ -7,3 +7,12 @@
 float SlowButSafeDiv(float Numerator, float Denominator) {
     return 0.0f;
 }
+
+// STUB: BIONICLE 0x4e7cc0
+int LookupDebrisEffectPageOnly(char *name, char pageid) {
+    return -1;
+}
+
+// STUB: BIONICLE 0x4ea0a0
+void DebFreeInstantly(int *key) {
+}

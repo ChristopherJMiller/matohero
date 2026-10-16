@@ -1,6 +1,7 @@
 #include "gcutscn.h"
 
 #include "nustring.h"
+#include "nutexanim.h"
 
 #include <float.h>
 #include <string.h>
@@ -24,6 +25,12 @@ static instNUGCUTSCENE *background_cutscene_instances;
 
 // GLOBAL: BIONICLE 0x34b6cf4
 static instNUGCUTSCENE *active_cutscene_instances;
+
+// GLOBAL: BIONICLE 0x34b6d34
+NUCUTSCENEGETHGOBJ *NuCutSceneGetHGObj;
+
+// GLOBAL: BIONICLE 0x34b6d60
+NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
 
 // GLOBAL: BIONICLE 0x34b6d6c
 NUGCUTLOCFNDATA *locatorfns;
@@ -609,6 +616,205 @@ int FindMtlInHGObj(NUHGOBJ *hgobj, int MtlId) {
     return 0;
 }
 
+/* 1 + the index of the object's texture animation on mtl, or 0. */
+// FUNCTION: BIONICLE 0x55e4e0
+int FindTexAnimFromMtl(NUHGOBJ *hgobj, NUMTL *mtl) {
+    int i;
+
+    for (i = 0; i < hgobj->numtexanims; i++) {
+        if (hgobj->texanims[i].mtl == mtl) {
+            return i + 1;
+        }
+    }
+    return 0;
+}
+
+/* Finds a lookat locator's character, once: its object, head joint and the blink and eye
+ * materials, whose special ids are the bytes of the locator's param1. */
+// FUNCTION: BIONICLE 0x55e520
+void instGetLookAtLocatorInfo(instNUGCUTSCENE *icutscene, instNUGCUTLOOKAT *instLookAt) {
+    int j;
+    int ID;
+    NUGCUTSCENE *cutscene;
+    NUGCUTCHAR_EXTRA *chars_extra;
+    NUGCUTCHARSYS *charsys;
+    NUHGOBJ *hgobj;
+    unsigned char *p;
+
+    if (instLookAt->locator != NULL && NuCutSceneGetHGObj != NULL) {
+        ID = instLookAt->locator->CharID;
+        p = (unsigned char *)&instLookAt->locator->param1;
+        instLookAt->locator = NULL;
+        cutscene = icutscene->cutscene;
+        chars_extra = cutscene->chars_extra;
+        charsys = cutscene->chars;
+        for (j = 0; j < charsys->nchars; j++) {
+            if (chars_extra[j].CharId == ID) {
+                instLookAt->CharInstNum = j + 1;
+                break;
+            }
+        }
+        if (instLookAt->CharInstNum != 0) {
+            hgobj = NuCutSceneGetHGObj(icutscene, instLookAt->CharInstNum - 1);
+            instLookAt->hgobj = hgobj;
+            if (hgobj != NULL) {
+                j = p[0];
+                if (j >= 0 && j < hgobj->num_joint_ixs) {
+                    instLookAt->HeadJointNum = hgobj->joint_ixs[j] + 1;
+                }
+                instLookAt->BlinkMtlNum = FindMtlInHGObj(hgobj, p[1]);
+                if (instLookAt->BlinkMtlNum != 0) {
+                    instLookAt->BlinkAnimIndx =
+                        FindTexAnimFromMtl(hgobj, hgobj->mtls[instLookAt->BlinkMtlNum - 1]);
+                }
+                instLookAt->LEyeMtlNum = FindMtlInHGObj(hgobj, p[2]);
+                instLookAt->REyeMtlNum = FindMtlInHGObj(hgobj, p[3]);
+            }
+        }
+    }
+}
+
+/* Allocates the locators' instance data from buff: debris keys, and the lookat and sound
+ * locators' data. */
+// FUNCTION: BIONICLE 0x55e610
+static instNUGCUTLOCATORSYS *NuCGutLocatorSysCreateInst(NUGCUTLOCATORSYS *locators, VARIPTR *buff) {
+    instNUGCUTLOCATORSYS *ilocatorsys;
+    NUGCUTLOCATORTYPE *loctype;
+    NUGCUTLOCATOR *locator;
+    instNUGCUTLOCATOR *ilocator;
+    instNUGCUTLOOKAT *instLookAt;
+    int i;
+
+    ilocatorsys = NULL;
+    if (locators != NULL && locators->nlocators != 0 && buff != NULL) {
+        buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+        ilocatorsys = (instNUGCUTLOCATORSYS *)buff->intaddr;
+        buff->intaddr += sizeof(instNUGCUTLOCATORSYS);
+        ilocatorsys->ilocators = NULL;
+        buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+        ilocatorsys->ilocators = buff->voidptr;
+        buff->intaddr += locators->nlocators * sizeof(instNUGCUTLOCATOR);
+        memset(ilocatorsys->ilocators, 0, locators->nlocators * sizeof(instNUGCUTLOCATOR));
+        for (i = 0; i < locators->nlocators; i++) {
+            locator = &locators->locators[i];
+            ilocator = &ilocatorsys->ilocators[i];
+            loctype = &locators->locator_types[locator->locator_type];
+            if (loctype->flags & CUTLOCATOR_DEBRIS) {
+                if (locator->flags & LOCATOR_DEBRIS_FOLLOW_LOCATOR) {
+                    ilocator->data = (void *)-1;
+                }
+            } else if (!(loctype->flags & CUTLOCATOR_FN)) {
+                if (loctype->flags & CUTLOCATOR_LOOKAT) {
+                    buff->intaddr = (buff->intaddr + 3) & ~3;
+                    ilocator->data = buff->voidptr;
+                    buff->intaddr += sizeof(instNUGCUTLOOKAT);
+                    memset(ilocator->data, 0, sizeof(instNUGCUTLOOKAT));
+                    if (locator->CharID != 0) {
+                        instLookAt = ilocator->data;
+                        instLookAt->locator = locator;
+                    }
+                } else if (loctype->flags & CUTLOCATOR_SOUNDFX) {
+                    buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+                    ilocator->data = buff->voidptr;
+                    buff->intaddr += sizeof(instNUGCUTSFX);
+                    memset(ilocator->data, 0, sizeof(instNUGCUTSFX));
+                }
+            }
+        }
+    }
+    return ilocatorsys;
+}
+
+/* Calls each callback locator's reset function. */
+// FUNCTION: BIONICLE 0x55e750
+static void instNuGCutLocatorSysReset(instNUGCUTSCENE *icutscene) {
+    NUGCUTLOCATORSYS *locatorsys;
+    instNUGCUTLOCATORSYS *ilocatorsys;
+    unsigned int i;
+    instNUGCUTLOCATOR *ilocator;
+    NUGCUTLOCATOR *locator;
+    NUGCUTLOCATORTYPE *loctype;
+
+    locatorsys = icutscene->cutscene->locators;
+    ilocatorsys = icutscene->ilocators;
+    for (i = 0; i < locatorsys->nlocators; i++) {
+        locator = &locatorsys->locators[i];
+        loctype = &locatorsys->locator_types[locator->locator_type];
+        if ((loctype->flags & CUTLOCATOR_FN) && loctype->ix != 0xffff && locatorfns[loctype->ix].resetfn != NULL) {
+            ilocator = &ilocatorsys->ilocators[i];
+            locatorfns[loctype->ix].resetfn(icutscene, locatorsys, ilocator, locator);
+        }
+    }
+}
+
+/* Looks up each locator type: its debris effect, callbacks or sound. */
+// FUNCTION: BIONICLE 0x55e7d0
+static void NuGCutLocatorSysFixUp(NUGCUTSCENE *cutscene, char debris_page) {
+    NUGCUTLOCATORSYS *locatorsys;
+    NUGCUTLOCATORTYPE *loctype;
+    unsigned int i;
+
+    locatorsys = cutscene->locators;
+    for (i = 0; i < locatorsys->ntypes; i++) {
+        loctype = &locatorsys->locator_types[i];
+        if (loctype->flags & CUTLOCATOR_DEBRIS) {
+            loctype->ix = LookupDebrisEffectPageOnly(loctype->name, debris_page);
+        } else if (loctype->flags & CUTLOCATOR_FN) {
+            loctype->ix = FindLocatorFn(loctype->name);
+        } else if ((loctype->flags & CUTLOCATOR_SOUNDFX) && NuCutSceneSFXFixUp != NULL) {
+            loctype->ix = NuCutSceneSFXFixUp(loctype->name);
+            if (loctype->ix != 0xffff) {
+                cutscene->hassfx = 1;
+            }
+        }
+    }
+}
+
+/* Clears the eye and blink offsets of lookat locators and frees following debris. */
+// FUNCTION: BIONICLE 0x55e870
+static void instNuGCutLocatorSysEnd(instNUGCUTLOCATORSYS *ilocatorsys, NUGCUTLOCATORSYS *locatorsys) {
+    NUGCUTLOCATOR *locator;
+    NUGCUTLOCATORTYPE *loctype;
+    instNUGCUTLOCATOR *ilocator;
+    unsigned int i;
+    instNUGCUTLOOKAT *iLookAt;
+    NUMTL *mtl;
+    NUHGOBJ *hgobj;
+
+    for (i = 0; i < locatorsys->nlocators; i++) {
+        ilocator = &ilocatorsys->ilocators[i];
+        ilocator->timer = 0.0f;
+        locator = &locatorsys->locators[i];
+        loctype = &locatorsys->locator_types[locator->locator_type];
+        if (loctype->flags & CUTLOCATOR_LOOKAT) {
+            iLookAt = ilocator->data;
+            if (iLookAt->CharInstNum != 0) {
+                hgobj = iLookAt->hgobj;
+                if (hgobj != NULL) {
+                    if (iLookAt->LEyeMtlNum != 0) {
+                        mtl = hgobj->mtls[iLookAt->LEyeMtlNum - 1];
+                        mtl->du = 0.0f;
+                        mtl->dv = 0.0f;
+                    }
+                    if (iLookAt->REyeMtlNum != 0) {
+                        mtl = hgobj->mtls[iLookAt->REyeMtlNum - 1];
+                        mtl->du = 0.0f;
+                        mtl->dv = 0.0f;
+                    }
+                    if (iLookAt->BlinkMtlNum != 0) {
+                        mtl = hgobj->mtls[iLookAt->BlinkMtlNum - 1];
+                        mtl->du = 0.0f;
+                        mtl->dv = 0.0f;
+                    }
+                }
+            }
+        } else if ((loctype->flags & CUTLOCATOR_DEBRIS) && (locator->flags & LOCATOR_DEBRIS_FOLLOW_LOCATOR) &&
+                   (int)ilocator->data > -1) {
+            DebFreeInstantly((int *)&ilocator->data);
+        }
+    }
+}
+
 /* Calls the static clip test so it is emitted (with its register argument) until its
  * caller, instNuGCutSceneUpdate, is decompiled. */
 void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
@@ -623,4 +829,8 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     NuGCutLocatorSysFixPtrs(icutscene->cutscene, a, b, a);
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
     copyAnims(icutscene->cutscene, icutscene->Firstcutscene);
+    icutscene->ilocators = NuCGutLocatorSysCreateInst(icutscene->cutscene->locators, buff);
+    instNuGCutLocatorSysReset(icutscene);
+    NuGCutLocatorSysFixUp(icutscene->cutscene, (char)a);
+    instNuGCutLocatorSysEnd(icutscene->ilocators, icutscene->cutscene->locators);
 }

@@ -1313,12 +1313,29 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `(chars + i)->` and load order don't change it, and neither did 315 permuter
       variants.
       - Hook test: 680 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55e4e0`–`0x55f01f` (lookat
-      and debris locators, `NuGCutRigidSysFixUp`), `0x55f020`–`0x5601b5` (rigid and
+- [x] `gamelib/gcutscn.c` part 5: the locator system, `0x55e4e0`–`0x55e95f`, all 6
+      exact. `FindTexAnimFromMtl`, `instGetLookAtLocatorInfo` and the statics
+      `NuCGutLocatorSysCreateInst` (`buff` in `edx`; the PS2's unused `icutscene` is
+      gone), `instNuGCutLocatorSysReset` (instance in `ebx`), `NuGCutLocatorSysFixUp` and
+      `instNuGCutLocatorSysEnd` (`locatorsys` in `esi`; `current_frame` is gone).
+      - Types from the PS2: `instNUGCUTLOCATOR(SYS)`, `instNUGCUTLOOKAT`,
+        `instNUGCUTSFX`, `NUGCUTCHAR_EXTRA` and the locator flag enums.
+      - Globals placed: `NuCutSceneGetHGObj` (`0x34b6d34`) and `NuCutSceneSFXFixUp`
+        (`0x34b6d60`). The PC keeps the PS2's order for the callback pointers, so the
+        others sit at `0x34b6d38`–`0x34b6d68`. New stubs for game code:
+        `LookupDebrisEffectPageOnly` (`0x4e7cc0`) and `DebFreeInstantly` (`0x4ea0a0`).
+      - Hook test: 686 functions redirected.
+- [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55e960`–`0x55f01f`
+      (`EvaluateJointOrientationMtx`, `instNuGCutDebrisLocatorUpdate`,
+      `NuGCutRigidSysFixUp`, `NuGCutRigidCalcMtx_3`), `0x55f020`–`0x5601b5` (rigid and
       character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then
-      instance create/play/update/render to about `0x5622xx`. The gap before the file
-      (`0x55ba70`–`0x55d6c0`, between `nuhtml.o` and `gcutscn.o`) needs identifying
-      first.
+      instance create/play/update/render to about `0x5622xx`.
+- [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
+      about 41 functions) is the PC's Bink movie player. It is C++ and uses the
+      `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
+      and all 11 `binkw32` imports. Matching the import calls needs a `binkw32` import
+      library made from a `.def` file that lists the decorated `_BinkOpen@8`-style
+      names.
 
 Notes for later units:
 

@@ -31,7 +31,7 @@ struct nuhgobj_s {
     float cylinder_radius;
     void *collision_data;
     int numtexanims;
-    void *texanims;
+    struct nutexanim_s *texanims;
     short *texanim_tids;
     unsigned char num_joints;
     unsigned char num_joint_ixs;
