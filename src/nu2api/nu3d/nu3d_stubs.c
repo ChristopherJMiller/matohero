@@ -177,14 +177,7 @@ void *NuGScnBufferAllocAligned(int size, int alignment) {
 }
 
 
-// STUB: BIONICLE 0x550250
-void _NuTimeBarSlotBegin(int tbh, int slotix, char *txt) {
-}
 
-// STUB: BIONICLE 0x550290
-int _NuTimeBarSlotEnd(int tbh, int slotix) {
-    return 0;
-}
 
 
 

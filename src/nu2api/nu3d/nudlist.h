@@ -67,7 +67,7 @@ int NuDisplayListAddRenderScene(void);
 void DisplayListFindFirstMtls(NUDISPLAYSCENE *ds);
 void DisplayListCreateDynMtlList(VARIPTR *buff, VARIPTR buffend);
 
-/* nutimebar.c, not decompiled yet. */
+/* nutimebar.c */
 void _NuTimeBarSlotBegin(int tbh, int slotix, char *txt);
 int _NuTimeBarSlotEnd(int tbh, int slotix);
 

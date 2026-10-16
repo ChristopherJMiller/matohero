@@ -469,6 +469,13 @@ exact; `tools/permute.py` automates some of them.
   `NuRndrSphereMtx` (`nurndr2d.c`), which has the vertex add written out in its loops,
   gets that from its own `static __inline` copy (`NuRndrAddVtx3dInline`); the file's
   other 3D functions call the real one.
+- **An unused parameter of a static function stays on the stack only if it's a struct or
+  union.** MSVC dropped an unused `VARIPTR *buffend` from `CreateTimeBar`'s stack
+  parameters (its callers then pushed one value fewer). The original pushes it, and the
+  PS2 signature has `VARIPTR buffend` by value. Declaring it as the union, with callers
+  passing a zeroed `VARIPTR` local, matched all three functions. A dead use like
+  `if (buffend...) NuError(...)` didn't help: the use is optimised away before the
+  parameter decision.
 - **A test after the inner loop's guard is a load before the calls.**
   `NuMtlRenderItems` tests `mtl->rs`, calls two setup functions, then loops over the list
   without reloading it, and tests it again before the loop. `if (mtl->rs != NULL) {

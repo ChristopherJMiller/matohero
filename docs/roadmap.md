@@ -676,10 +676,20 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         inner calls. Declaration order changes nothing.
       - `NuRndrWireSphere` turned out to be the PS2's `NuRndrSphereMtx(mtx, col,
         NumSegments, mtl)` and is renamed.
-- [ ] `0x54fed0` (701 bytes) and its wrapper `0x550190` (21 bytes, from
-      `AddOnceOnlyThings`). `0x54fed0` reads the time bar slots at `0x348f788` and
-      `nutimebar.c`'s `0x550830` calls it, so it probably belongs to `nutimebar.c`, not
-      the spheres.
+- [x] `nutimebar.c` part 1 (new file; PS2 `nu3d/nutimebar.c`, PS2 names): 6/6 exact.
+      - The static `CreateTimeBar` (`0x54fed0`, `buff` in `edx`): a set carved from
+        `buff` or allocated with the original `__LINE__`s.
+      - `NuTimeBarCreateSet` (`0x550190`), `NuTimeBarSlotReset` (`0x5501b0`),
+        `_NuTimeBarSlotBegin`/`_NuTimeBarSlotEnd` (`0x550250`/`0x550290`, were
+        stubbed), `NuTimeBarInit` (`0x550830`; the PS2's `NuTimeBarCreateSetEx` is
+        inlined in it).
+      - The unused `VARIPTR buffend` is a union passed by value: MSVC kept it on the
+        stack. As a pointer it was dropped from the static's parameters
+        (`docs/matching.md`).
+      - Hook test: 539 functions redirected.
+- [ ] `nutimebar.c` part 2: `NuTimeBarSetRender` (`0x550310`, 1297 bytes, stubbed; it
+      draws the bars with the 2D renderer, `0x348f7cc` is its `tmppeak_reset`). The data
+      at `0x616e40` (1, 1, 1, 0) is probably the PS2's `EngineEnabled`/`NumFrames`/...
 - [x] `pc/numtl.c` part 1 (new file; PS2 `nu3d/ps2/numtl.c`), the end of the PC
       material file: the PC-only cache of material variants (copies of a forced material,
       one per vertex shader; names ours) and destruction.
