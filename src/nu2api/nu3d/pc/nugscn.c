@@ -2,10 +2,12 @@
 
 #include "folded.h"
 #include "nuanim.h"
+#include "nucamera.h"
 #include "nudlist.h"
 #include "nufile.h"
 #include "numtl.h"
 #include "nuptrblock.h"
+#include "nurndr.h"
 #include "nufloat.h"
 #include "nustring.h"
 #include "nutex.h"
@@ -37,6 +39,12 @@ void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex);
 
 /* Not decompiled yet. */
 void NuGobjDestroy(NUGOBJ *gobj);
+int NuRndrShadowsEnabled(void);
+void NuGScnShadowReceivers(NUGSCN *scn);
+extern unsigned char nurndr_unknown_3513d58;
+extern int nurndr_unknown_3513d5c;
+extern int nurndr_unknown_3513d60;
+extern NUCAMERA global_camera;
 
 // GLOBAL: BIONICLE 0x616c54
 int disable_crossfade = 1;
@@ -50,6 +58,11 @@ float nugscn_unknown_616c5c = 0.5f;
 
 // GLOBAL: BIONICLE 0x348cad4
 int nugscn_unknown_348cad4;
+
+/* Set: an instance's draw distance never pushes the far clip past the camera's (name
+ * ours). */
+// GLOBAL: BIONICLE 0x96ce28
+int nugscn_unknown_96ce28;
 
 // GLOBAL: BIONICLE 0x348cac8
 static VARIPTR buffer_start;
@@ -1447,4 +1460,81 @@ NUGSCN *NuGScnRead(VARIPTR *buffer, VARIPTR buffend, char *gscfile) {
         return NULL;
     }
     return NuGScnLoadFix();
+}
+
+/* Draws the scene's instances, last to first: each at its draw distance (the camera's
+ * far clip is set to it), swayed by the wind if it has a wind scale, receiving shadows
+ * if flagged (PS2: NuGScnRndr3 calls NuGScnRndr, which has more). */
+// FUNCTION: BIONICLE 0x54b4e0
+void NuGScnRndr3(NUGSCN *scn) {
+    NUMTX windmtx;
+    NUINSTANCE *i;
+    int cnt;
+    int curdrawdist;
+    float origclipdist;
+    float clipdist;
+    NUMTX *mtx;
+    int shadows;
+    short n;
+    NUGOBJ *gobj;
+
+    if (nurndr_unknown_3513d58 & 1) {
+        return;
+    }
+    shadows = NuRndrShadowsEnabled();
+    if (shadows != 0) {
+        NuGScnShadowReceivers(scn);
+    }
+    cnt = scn->numinstance;
+    i = scn->instances + cnt;
+    nurndr_unknown_3513d5c = cnt;
+    nurndr_unknown_3513d60 = 0;
+    origclipdist = global_camera.cfarclip;
+    curdrawdist = 0;
+    for (; cnt != 0; cnt--) {
+        i--;
+        if (i->flags.visible & (i->flags.visitest || i->flags.novisitest)) {
+            if (shadows == 0) {
+                i->flags.receives_shadows = 0;
+            } else if (i->flags.receives_shadows) {
+                NuRndrStartShadowReceiveRender();
+            }
+            mtx = (NUMTX *)i->anim;
+            if (curdrawdist != i->drawdist) {
+                if (i->drawdist == 0) {
+                    global_camera.cfarclip = origclipdist;
+                } else {
+                    clipdist = (float)i->drawdist * 0.0625f;
+                    if (clipdist < origclipdist || nugscn_unknown_96ce28 == 0) {
+                        global_camera.cfarclip = clipdist;
+                    } else {
+                        global_camera.cfarclip = origclipdist;
+                    }
+                }
+                NuCameraSet(&global_camera);
+                curdrawdist = i->drawdist;
+            }
+            if (mtx == NULL) {
+                if ((float)i->windscale == 0.0f) {
+                    mtx = &i->mtx;
+                } else {
+                    WindShear(&windmtx, &i->mtx, i->windscale, i->windspeed);
+                    mtx = &windmtx;
+                }
+            }
+            n = i->objid;
+            i->flags.onscreen = 0;
+            do {
+                gobj = scn->gobjs[n++];
+                i->flags.onscreen |= NuRndrGScnObj(gobj, mtx);
+            } while (gobj->flags & 0x20);
+            if (i->flags.receives_shadows) {
+                NuRndrEndShadowReceiveRender();
+            }
+        }
+    }
+    if (curdrawdist != 0) {
+        global_camera.cfarclip = origclipdist;
+        NuCameraSet(&global_camera);
+    }
 }

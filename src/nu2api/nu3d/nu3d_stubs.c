@@ -32,6 +32,17 @@ int nurndr_pixel_width;
 // GLOBAL: BIONICLE 0x348f768
 int nurndr_pixel_height;
 
+/* nurndr state the scene renderer uses (names ours): flags (bit 0: skip scene
+ * instances), the instance count and a counter it resets. */
+// GLOBAL: BIONICLE 0x3513d58
+unsigned char nurndr_unknown_3513d58;
+
+// GLOBAL: BIONICLE 0x3513d5c
+int nurndr_unknown_3513d5c;
+
+// GLOBAL: BIONICLE 0x3513d60
+int nurndr_unknown_3513d60;
+
 // GLOBAL: BIONICLE 0x617110
 int PS2_VCNTR_X = 320;
 
@@ -185,6 +196,17 @@ void NuRndrStencilShadows(void) {
 
 // STUB: BIONICLE 0x5340b0
 void NuRndrFlushPrims(void) {
+}
+
+/* pc/nugscn.c: marks which instances receive shadows (name ours). */
+// STUB: BIONICLE 0x5483f0
+void NuGScnShadowReceivers(NUGSCN *scn) {
+}
+
+/* Whether stencil shadows are on: a check of PC device and option flags (name ours). */
+// STUB: BIONICLE 0x558140
+int NuRndrShadowsEnabled(void) {
+    return 0;
 }
 
 /* Whether the fx item pass is off: a check of PC device and option flags (name ours). */

@@ -1151,8 +1151,20 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         (`0x57b9d0`), `PCCreateTexture` (`0x57bda0`), `d3dSetRenderTarget`
         (`0x581270`), `d3dClear` (`0x580b50`).
       - Hook test: 609 functions redirected.
-- [ ] `0x54b4e0` (460 bytes, called from `DrawObj` and `BossRoomStuff::Render`; sits
-      between the scene loader and nutex, so likely the end of `pc/nugscn.c`).
+- [x] `NuGScnRndr3` (`0x54b4e0`, exact; the PS2's is a wrapper of `NuGScnRndr`):
+      draws the scene's instances last to first, setting the camera's `cfarclip` from
+      each draw distance (`* 0.0625`, capped at the camera's own when
+      `nugscn_unknown_96ce28`), swaying by the wind, receiving shadows if flagged.
+      - Three fixes: the shadow-receiver placeholder (`NuGScnShadowReceivers`,
+        `0x5483f0`) had to move to `nu3d_stubs.c` (an empty function in the same file
+        is optimized out of its callers); the clip test written as `clipdist <
+        origclipdist || !flag` (`test ah, 5; jnp`, not `test ah, 1`); `n = i->objid`
+        before clearing `onscreen`.
+      - New stub `NuRndrShadowsEnabled` (`0x558140`), nurndr globals at `0x3513d58`,
+        `0x3513d5c`, `0x3513d60`.
+      - Hook test: 610 functions redirected.
+- [ ] `pc/nugscn.c` start: `NuGScnShadowReceivers` (`0x5483f0`, stub) and `0x548350`
+      (it calls), the scene file's first functions.
 - [ ] `pc/nugscn.c` near-misses: `ReadSplineSet` 67.5%, `FixDisplayListBuffers` 74%,
       `ReadVertexBuffers` 81%, `ReEvalLevelOfDetail` 85.9%, `ReadObjSet` 86%,
       `ReadTexAnimSet`/`2` 86%. Shared theme: register and stack-slot choice.
