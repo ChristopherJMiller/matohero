@@ -47,4 +47,6 @@ struct nuhgobj_s {
     void *ps;
 };
 
+void NuHGobjEvalAnim2(NUHGOBJ *hgobj, NUANIMDATA2 *animdata, float time, int njanims, NUJOINTANIM *janim, NUMTX *mtx_array);
+
 #endif

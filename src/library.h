@@ -7,6 +7,9 @@
 // LIBRARY: BIONICLE 0x5b6500
 // _CIpow
 
+// LIBRARY: BIONICLE 0x5b5980
+// _chkstk
+
 // LIBRARY: BIONICLE 0x5b4c97
 // __security_check_cookie
 

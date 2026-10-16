@@ -270,13 +270,18 @@ typedef struct NUTRIGGERSYS_s {
     NUTRIGGER *triggers;
 } NUTRIGGERSYS;
 
+typedef void NUGCUTLOC_INITFN(); /* arguments not known yet */
+typedef void NUGCUTLOC_RESETFN(struct instNUGCUTSCENE_s *icutscene, NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator);
+typedef void NUGCUTLOC_DESTROYFN(); /* arguments not known yet */
+typedef void NUGCUTLOC_UPDATEFN(struct instNUGCUTSCENE_s *icutscene, NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int paused);
+
 /* A locator type's callbacks, looked up by name. */
 typedef struct NUGCUTLOCFNDATA_s {
     char *name;
-    void (*initfn)();
-    void (*resetfn)();
-    void (*destroyfn)();
-    void (*updatefn)();
+    NUGCUTLOC_INITFN *initfn;
+    NUGCUTLOC_RESETFN *resetfn;
+    NUGCUTLOC_DESTROYFN *destroyfn;
+    NUGCUTLOC_UPDATEFN *updatefn;
 } NUGCUTLOCFNDATA;
 
 typedef struct NUGCUTCHAR_EXTRA_s {
@@ -428,7 +433,7 @@ typedef void NUCUTSCENECHARACTERDESTROYDATA(NUGCUTCHAR *cutchar, instNUGCUTCHAR 
 typedef void NUCUTSCENEFINDCHARACTERS(NUGCUTSCENE *cutscene);
 typedef void NUCUTSCENEDESTROYCHARACTERS(NUGCUTSCENE *cutscene);
 typedef void NUCUTSCENERESETCHARACTERS(); /* arguments not known yet */
-typedef void NUCUTSCENESFXUPDATE();       /* arguments not known yet */
+typedef void NUCUTSCENESFXUPDATE(NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int paused);
 
 extern NUCUTSCENEGETHGOBJ *NuCutSceneGetHGObj;
 extern NUCUTSCENECHARACTERRENDER *NuCutSceneCharacterRender;
@@ -484,6 +489,7 @@ void instNuGCutSceneEnd(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneEndFirstFrame(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneJumpToEnd(instNUGCUTSCENE *icutscene);
 void instNuGCutSceneDestroy(instNUGCUTSCENE *icutscene);
+void instNuGCutLocatorUpdate(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int paused);
 void NuGCutSceneFixUp(NUGCUTSCENE *cutscene, NUGSCN *scene, NUTRIGGERSYS *triggersys, int debris_page);
 float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_frame);
 float *NuGCutLocatorCalcMtx(NUGCUTLOCATOR *locator, float current_frame, NUMTX *mtx, NUANIMTIME *atime);

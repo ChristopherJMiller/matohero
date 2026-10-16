@@ -1,5 +1,6 @@
 #include "nuanimbuffer.h"
 #include "nucamera.h"
+#include "nuhgobj.h"
 #include "nudlist.h"
 #include "nulight.h"
 #include "numtl.h"
@@ -352,4 +353,9 @@ void NuGobjDestroy(NUGOBJ *gobj) {
 /* nurndr_gen.c: draws a matrix's axes as arrows (debug) */
 // STUB: BIONICLE 0x543f50
 void NuRndrAxisArrowsMtx(NUMTX *mtx, float size, NUMTL *mtl) {
+}
+
+/* NuHGobjEval.c */
+// STUB: BIONICLE 0x546eb0
+void NuHGobjEvalAnim2(NUHGOBJ *hgobj, NUANIMDATA2 *animdata, float time, int njanims, NUJOINTANIM *janim, NUMTX *mtx_array) {
 }

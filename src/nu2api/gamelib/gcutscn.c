@@ -1,11 +1,14 @@
 #include "gcutscn.h"
 
+#include "nufloat.h"
+#include "numtl.h"
 #include "nurndr.h"
 #include "nuspecial.h"
 #include "nuthread.h"
 #include "nuvec.h"
 #include "nustring.h"
 #include "nutexanim.h"
+#include "nutrig.h"
 #include "nuvu0.h"
 
 #include <float.h>
@@ -2113,6 +2116,170 @@ static void NuGCutSceneFixPtrs(NUGCUTSCENE *cutscene, int anim_address_offset, i
     cutscene->bbox = cutscene->bbox != NULL ? (NUGCUTBBOX *)(cutscene->address_offset + (int)cutscene->bbox) : NULL;
 }
 
+/* |f| through a masked copy of its bits. The original's code differs from NuFabs's
+ * in-place mask (two registers, both stores to one slot); name ours. */
+static __inline float GCutFabs(float f) {
+    int i;
+
+    i = *(int *)&f & 0x7fffffff;
+    return *(float *)&i;
+}
+
+/* Points a lookat locator's character's eyes at the locator and blinks it: the eye
+ * materials' UV offsets follow the locator's direction in head space, and the blink
+ * material steps through its texture animation. */
+// FUNCTION: BIONICLE 0x560e60
+static void instNuGCutLookAtLocatorUpdate(NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, instNUGCUTSCENE *icutscene) {
+    float *CurveResults;
+    int is_visible;
+    NUMTL *mtl;
+    NUVEC4 EyeDir;
+    NUVEC4 Result;
+    NUVEC4 NodeLoc;
+    NUMTX HeadMat;
+    NUMTX InvHeadMat;
+    NUMTX OMtx;
+    NUMTX tmtx[256];
+    int MinBlinkFrame;
+    float Targetushift;
+    float Targetvshift;
+    int BlinkState;
+    int iBlinkFrame;
+    float MVShift;
+    instNUGCUTLOOKAT *iLookAt;
+    NUHGOBJ *hgobj;
+    NUMTX CharMtx;
+    NUGCUTCHAR *cutchar;
+    instNUGCUTCHAR *icutchar;
+    int is_visible2;
+    int layerbits;
+    unsigned int animix;
+    float animrate;
+    float blendframes;
+    float startframe;
+
+    MinBlinkFrame = 0;
+    Targetushift = 0.0f;
+    Targetvshift = 0.0f;
+    if (*(int *)locator->anim >= 0x414e4934 && *(int *)locator->anim <= 0x414e4935) {
+        iLookAt = ilocator->data;
+        instGetLookAtLocatorInfo(icutscene, iLookAt);
+        if (iLookAt->CharInstNum != 0) {
+            hgobj = iLookAt->hgobj;
+            if (hgobj != NULL) {
+                CurveResults = NuGCutLocatorCalcMtx(locator, current_frame, &tmtx[0], NULL);
+                if (locator->flags & LOCATOR_GOT_PIVOT) {
+                    NuMtxPreTranslate(&tmtx[0], &locator->pivot);
+                }
+                if (wm != NULL) {
+                    NuMtxMul(&tmtx[0], &tmtx[0], wm);
+                }
+                NodeLoc.x = tmtx[0]._30;
+                NodeLoc.y = tmtx[0]._31;
+                NodeLoc.z = tmtx[0]._32;
+                is_visible = GCUT_ROUND(CurveResults[3]);
+                BlinkState = GCUT_ROUND(CurveResults[4]);
+                if (iLookAt->LEyeMtlNum != 0) {
+                    if (is_visible) {
+                        cutchar = &icutscene->cutscene->chars->chars[iLookAt->CharInstNum - 1];
+                        icutchar = &icutscene->ichars->ichars[iLookAt->CharInstNum - 1];
+                        NuGCutCharAnimProcess(cutchar, icutchar->frame1, &CharMtx, &is_visible2, &animix, &animrate, &blendframes, &startframe, &layerbits);
+                        if (!is_visible2) {
+                            return;
+                        }
+                        NuHGobjEvalAnim2(hgobj, cutchar->joint_anim, icutchar->frame1, 0, NULL, tmtx);
+                        EvaluateJointOrientationMtx(hgobj, iLookAt->HeadJointNum - 1, &OMtx);
+                        NuMtxMulVU0(&HeadMat, &OMtx, &tmtx[iLookAt->HeadJointNum - 1]);
+                        NuMtxMulVU0(&HeadMat, &HeadMat, &CharMtx);
+                        EyeDir.x = HeadMat._30 - NodeLoc.x;
+                        EyeDir.y = HeadMat._31 - NodeLoc.y;
+                        EyeDir.z = HeadMat._32 - NodeLoc.z;
+                        EyeDir.w = 0.0f;
+                        NuMtxTranspose(&InvHeadMat, &HeadMat);
+                        NuVec4MtxRotateVU0(&Result, &EyeDir, &InvHeadMat);
+                        NuVecNorm((NUVEC *)&Result, (NUVEC *)&Result);
+                        if (Result.z > 0.1f) {
+                            Targetushift = Result.x * 0.5f;
+                            Targetvshift = Result.y * 0.5f;
+                        } else {
+                            Targetushift = 0.0f;
+                            Targetvshift = 0.0f;
+                        }
+                    }
+                    mtl = hgobj->mtls[iLookAt->LEyeMtlNum - 1];
+                    if (Targetushift > 0.24f) {
+                        Targetushift = 0.24f;
+                    }
+                    if (Targetushift < -0.24f) {
+                        Targetushift = -0.24f;
+                    }
+                    MVShift = (NU_COS_LUT((int)(GCutFabs(Targetushift) * 34133.336f)) - 0.7f) * 0.6f;
+                    if (Targetvshift > MVShift) {
+                        Targetvshift = MVShift;
+                    }
+                    MVShift = -MVShift;
+                    if (Targetvshift < MVShift) {
+                        Targetvshift = MVShift;
+                    }
+                    Targetvshift = -Targetvshift;
+                    mtl->du += (Targetushift - mtl->du) * 0.125f;
+                    mtl->dv += (Targetvshift - mtl->dv) * 0.125f;
+                    if (mtl->dv < -0.15f) {
+                        MinBlinkFrame = 1;
+                    }
+                }
+                if (iLookAt->BlinkAnimIndx != 0) {
+                    if (BlinkState) {
+                        iLookAt->BlinkFrame += icutscene->FrameTime * 30.0f;
+                        if (iLookAt->BlinkFrame > 3.0f) {
+                            iLookAt->BlinkFrame = 3.0f;
+                        }
+                    } else {
+                        iLookAt->BlinkFrame -= icutscene->FrameTime * 10.0f;
+                        if (iLookAt->BlinkFrame < 0.0f) {
+                            iLookAt->BlinkFrame = 0.0f;
+                        }
+                    }
+                    iBlinkFrame = (int)(iLookAt->BlinkFrame + 0.5f);
+                    if (iBlinkFrame < MinBlinkFrame) {
+                        iBlinkFrame = MinBlinkFrame;
+                    }
+                    mtl = hgobj->mtls[iLookAt->BlinkMtlNum - 1];
+                    if (iBlinkFrame < hgobj->texanims[iLookAt->BlinkAnimIndx - 1].numtids) {
+                        mtl->tid = hgobj->texanims[iLookAt->BlinkAnimIndx - 1].tids[iBlinkFrame];
+                        NuMtlUpdate(mtl);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* Updates a locator by its type: debris, the game's callbacks, sound or lookat. */
+// FUNCTION: BIONICLE 0x561d70
+void instNuGCutLocatorUpdate(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int paused) {
+    NUGCUTLOCATORTYPE *loctype;
+
+    loctype = &locatorsys->locator_types[locator->locator_type];
+    if (loctype->flags & CUTLOCATOR_DEBRIS) {
+        if (!paused) {
+            instNuGCutDebrisLocatorUpdate(locatorsys, ilocator, locator, current_frame, wm);
+        }
+    } else if (loctype->flags & CUTLOCATOR_FN) {
+        if (locatorfns[loctype->ix].updatefn != NULL && loctype->ix != 0xffff) {
+            locatorfns[loctype->ix].updatefn(icutscene, locatorsys, ilocator, locator, current_frame, wm, paused);
+        }
+    } else if (loctype->flags & CUTLOCATOR_SOUNDFX) {
+        if (NuCutSceneSFXUpdate != NULL && icutscene->rate != 0.0f) {
+            NuCutSceneSFXUpdate(locatorsys, ilocator, locator, current_frame, wm, paused);
+        }
+    } else if (loctype->flags & CUTLOCATOR_LOOKAT) {
+        if (!paused) {
+            instNuGCutLookAtLocatorUpdate(locatorsys, ilocator, locator, current_frame, wm, icutscene);
+        }
+    }
+}
+
 /* Back to the first frame and the first chunk, stopped, with the systems reset. */
 // FUNCTION: BIONICLE 0x561a00
 void instNuGCutSceneReset(instNUGCUTSCENE *icutscene) {
@@ -2283,7 +2450,6 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     icutscene->name[0] = (char)FindLocatorFn(icutscene->name);
     copyAnims(icutscene->cutscene, icutscene->Firstcutscene);
     instNuGCutLocatorSysReset(icutscene);
-    instNuGCutDebrisLocatorUpdate(icutscene->cutscene->locators, icutscene->ilocators->ilocators, icutscene->cutscene->locators->locators, icutscene->cframe, mtx);
     instNuGCutRigidSysReset(icutscene->irigids, icutscene->cutscene->rigids);
     instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
     instNuGCutCharSysEnd(icutscene, icutscene->cframe);

@@ -678,6 +678,15 @@ exact; `tools/permute.py` automates some of them.
   put it in `edi` with offsets from there. The original addresses every field from `mtl`
   (`[esi+0xbc]`), so each access is written as `MTLDESC(mtl)->field` (38% → exact,
   together with the store order).
+- **Two kinds of `fabs`: an in-place mask and a masked copy.** `NuFabs`
+  (`*(int *)&f &= 0x7fffffff`) gives `mov eax, [x]; mov [p], eax; and eax, mask;
+  mov [p], eax`. `instNuGCutLookAtLocatorUpdate` has `mov ecx, eax; and ecx, mask;
+  mov [p], eax; mov [p], ecx`, with the value and the masked copy in two registers. That
+  is `int i = *(int *)&f & 0x7fffffff; return *(float *)&i;`. The extra register moved
+  every later temporary, and the function went from 92.6% to exact.
+- **Unprototyped function pointers pass floats as doubles.** `void (*fn)()` called with a
+  float pushes 8 bytes (`fstp qword ptr [esp]`). Give callbacks real prototypes as soon
+  as the call site shows their arguments (`NUGCUTLOC_UPDATEFN`).
 - **Float field stores before bitfield updates.** In the gcutscn instance functions,
   the original loads the flag words first and stores `cframe`/`eval_frame` between the
   `and`/`or` and the bitfield's store. That comes from writing the float fields first and

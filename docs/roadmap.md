@@ -1405,11 +1405,22 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `current_frame` back, so the per-branch calls merge as in the original. Store order
       matters: frame stores first, then the bitfields (as in `EndButNotSystems`).
       - Hook test: 728 functions redirected.
+- [x] `gamelib/gcutscn.c` part 14: the locator update, both exact.
+      - `instNuGCutLookAtLocatorUpdate` (`0x560e60`, static: `ilocator` in `ecx`,
+        `locator` in `edx`; the PS2's unused `locatorsys` is gone) aims the eye
+        materials' UV offsets and steps the blink texture animation. It needs
+        `_chkstk` for its 0x4154-byte frame (now in `src/library.h`) and a masked-copy
+        `fabs` (`GCutFabs`, name ours).
+      - `instNuGCutLocatorUpdate` (`0x561d70`) needed prototypes for the callbacks
+        (`NUGCUTLOC_UPDATEFN`, `NUCUTSCENESFXUPDATE`): with `()` the frame went out as a
+        double.
+      - New stub: `NuHGobjEvalAnim2` (`0x546eb0`, `NuHGobjEval.c`).
+      - Hook test: 730 functions redirected.
 - [ ] `gamelib/gcutscn.c` later parts: `0x5606a0` (backwards chunk step, `esi` + frame),
       the 1453-byte `0x5608a0` camera update, `instNuGCutLookAtLocatorUpdate`
       (`0x560e60`), `0x561750`/`0x5619a0` (the two loaders `CutSceneManager` calls),
-      `instNuGCutLocatorUpdate` (`0x561d70`), rigid update and render, and the 2151-byte
-      `0x562230`, which is gcutscn code (its update), not `nuobject.o`.
+      rigid update and render (`0x561e80`/`0x562010`, both call `StateAnimEvaluate`), and
+      the 2151-byte `0x562230`, which is gcutscn code (its update), not `nuobject.o`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
