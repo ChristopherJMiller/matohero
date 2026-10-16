@@ -1038,16 +1038,37 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - `NUMTL` gains `anim_textures` (`0x70`). New stub
         `d3dCreateTextureFromMemory` (`0x581720`).
       - Hook test: 581 functions redirected.
-- [ ] `pc/nutex.c` part 4: the larger functions from `0x548990` to `0x54b760`. Pair them
-      with PS2 `nutex.c` names first (`NuTexCreateEx`, `NuTexSet`,
-      `NuTexSetRenderTarget`, ...). Then `NuTexRead` (`0x54c2a0`, stubbed) after the
-      object.
 - [x] Tooling: `tools/offsetmatch.py` now accepts offsets past a global's end and a
       function's own jump/data tables. It also tries every 4-byte window around the
       changed bytes.
       - `NuTexCreate`, `NuTexCreateFromDDS` and `NuTexTypeFlag` are now effective
         (16 → 19 functions; 39 effective in all) and hooked.
       - Hook test: 584 functions redirected.
+
+- [x] `pc/nugscn.c` part 1. The range planned as "`pc/nutex.c` part 4" (`0x548520`–
+      `0x54b6b0`) is the PC scene loader, not nutex. Seven functions, all exact:
+      `NuGSceneProcessCrossFade`, `NuGScnSetPCParams` (`0x5487e0`, PC only, sets
+      three never-read globals), `NuGScnReleasePC` (`0x548800`, releases the scene's
+      Direct3D objects), `NuGScnRemove`, `NuGScnBufferAllocAligned`, `NuGScnLoad`
+      and `NuGScnRead` (`0x54b3f0`: loads the `.nup` file if it starts with `NU20`).
+      - `NUGSCN` gains the cross-fade fields (`0x10` past the PS2's), `texanims`
+        (`0x90`), the binary blocks (`0x1b8`) and the PC object arrays (`0x1c4`–`0x1dc`).
+      - New stubs: `NuGScnLoadFix` (`0x54ae90`), `NuTexAnimRemoveList` (`0x54f3b0`),
+        `NuGobjDestroy` (`0x5586d0`).
+      - Hook test: 591 functions redirected.
+- [ ] `pc/nugscn.c` part 2: the block reader `NuGScnLoadFix` (`0x54ae90`, 1362 bytes,
+      33 callees) with its readers. Most readers are statics with register arguments
+      (`0x54a190` takes the file in `eax`), so they can only go in with their caller.
+      Readers it calls: `0x548e30`, `0x549090` (1827 bytes; calls `0x548990` twice),
+      `0x5497c0`, `0x549bd0` (also called from nuhgobj `0x545a00`), `0x549fc0`,
+      `0x54a0f0`, `0x54a230`, `0x54a400`, `0x54a5c0`, `0x54a650`, `0x54a7f0`,
+      `0x54a970`, `0x54a9d0`, `0x54ab10`, `0x54abc0`, `0x54ad90`. Small ones:
+      `0x54a190` (a binary block's address into `binary_blocks`), `0x54a1c0` (the
+      instance set; sets flag 4 on each), `0x549b30`/`0x549b90` (ids below `0x4000`
+      looked up in `pcobjs_1d0`/`pcobjs_1d8`). Pair them with the PS2 readers
+      (`ReadTextureSet`, `ReadMaterialSet`, `ReadObjSet`, ...) by size and callees.
+- [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
+      called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.
 
 Notes for later units:
 

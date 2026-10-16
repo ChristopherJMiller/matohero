@@ -163,9 +163,9 @@ typedef struct nugobj_s {
     unsigned int flags;
     struct nugobj_s *next_gobj;
     char exdata[12];
-    void *colourref;
+    struct nucolourref_s *colourref;
     int colourref_size;
-    void *focolourref;
+    struct nucolourref_s *focolourref;
     int focolourref_size;
 } NUGOBJ;
 
@@ -367,6 +367,13 @@ typedef struct nuvisibility_s {
     unsigned int pad : 26;
 } NUVISIBILITY;
 
+/* Vertex colours a cross-fade steps through (PS2 layout). */
+typedef struct nucolourref_s {
+    unsigned int *addr;
+    int count;
+    unsigned int cols;
+} NUCOLOURREF;
+
 /* A named path of points. */
 typedef struct nugspline_s {
     short len;
@@ -399,13 +406,36 @@ struct nugscn_s {
     short unknown_52;
     int numinstanceixs;
     short *instanceixs;
-    char unknown_05c[0x9c - 0x5c];
+    char unknown_05c[0x6c - 0x5c];
+    short crossfade; /* the cross-fade fields are 0x10 past the PS2's */
+    short crossfaderate;
+    int crossfadegobj;
+    int crossfadefirst;
+    NUCOLOURREF *crossfadecref;
+    int do_crossfade;
+    int use_crossfade_alpha;
+    int crossfade_alpha;
+    int crossfade_darken;
+    int numtexanims;
+    struct nutexanim_s *texanims;
+    short *texanim_tids;
+    int unknown_98;
     NUPORTALINFO portalinfo;
     char unknown_11c[0x194 - 0x11c];
     NUBOUNDS bounds;
     char unknown_1a4[0x1b4 - 0x1a4];
     NUDISPLAYSCENE *display_list;
-    char unknown_1b8[0x1e0 - 0x1b8];
+    int nbinary;
+    char **binary_names;
+    void **binary_blocks;
+    /* PC Direct3D objects the scene owns, released with it (names ours) */
+    int npcobjs_1c4;
+    void **pcobjs_1c8;
+    int npcobjs_1cc;
+    void **pcobjs_1d0; /* looked up by the loader for ids below 0x4000 */
+    int npcobjs_1d4;
+    void **pcobjs_1d8;
+    int owns_gobjs; /* 1: NuGScnRemove destroys the gobjs too (name ours) */
     NUVISIBILITY visibility; /* placed by PortalVisiFlags at 0x1fc */
 };
 
@@ -420,7 +450,16 @@ typedef struct nuhspecial_s {
 int NuGScnNumSpecials(NUGSCN *gsc);
 void NuGScnGetSpecial(NUHSPECIAL *spec, NUGSCN *gsc, int i);
 
-/* PS2: nu3d/ps2/nugscn.c, not decompiled yet. */
+/* pc/nugscn.c */
+void NuGSceneProcessCrossFade(NUGSCN *sc);
+void NuGScnSetPCParams(float a, float b, int c);
+void NuGScnReleasePC(NUGSCN *scn);
+void NuGScnRemove(NUGSCN *scn);
 void *NuGScnBufferAllocAligned(int size, int alignment);
+int NuGScnLoad(VARIPTR *buffer, VARIPTR buffend, char *gscfile);
+NUGSCN *NuGScnRead(VARIPTR *buffer, VARIPTR buffend, char *gscfile);
+
+/* Not decompiled yet (nu3d_stubs.c). */
+NUGSCN *NuGScnLoadFix(void);
 
 #endif

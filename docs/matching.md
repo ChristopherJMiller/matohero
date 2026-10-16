@@ -256,6 +256,11 @@ exact; `tools/permute.py` automates some of them.
   case bodies out in reverse source order.** `roomRecursive`'s outer switch puts
   `default`, then `case 2`, then `case 1` after the dispatch; its inner `if (clip == 1)
   … else if (clip == 4)` had to be `switch (clip) { case 1: … case 4: … }`.
+  A field compared to 1 works the same way: `NuGScnRemove`'s `dec eax; jne` is
+  `switch (scn->owns_gobjs) { case 1: … }` (`== 1` gave `cmp eax, 1`).
+- **`f = f + 1` vs `f++` on a field.** `f++;` is `inc dword ptr [mem]` and the next
+  test reloads it; `f = f + 1;` loads, increments and stores, then tests the register.
+  `NuGSceneProcessCrossFade` has both forms, one on each branch.
 - **`xor reg, reg; mov reg16, [mem]` on the first of two short loads.** `next_room =
   left; if (next_room == roomid) next_room = right;` folded the address and loaded with a
   bare `mov si`; `if (left != roomid) next_room = left; else next_room = right;` gave the
@@ -450,6 +455,9 @@ exact; `tools/permute.py` automates some of them.
   other files' calls unresolved. Add the `__inline` together with those callers. Once
   it has callers, even only inlined ones, the out-of-line copy is emitted as well
   (`NuQFntEncodeUnicodeChar`, inlined into `NuQFntUTF8toQCode` and `NuQFntPrintLenU`).
+  The PS2 debug info gives this away: inlined helpers' locals show up in the caller
+  (`NuGScnLoad` lists `freeptr` and `rv` from `NuGScnBufferAllocAligned`, 42% → 100%
+  with the `__inline`).
 - **A loop in an inlined helper isn't unrolled; the same loop written inline is.**
   `NuPSFileOpen`'s free-handle search became a 4× unrolled loop until moved into a
   `static __inline` helper (58% → 81%).

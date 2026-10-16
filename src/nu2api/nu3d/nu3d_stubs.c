@@ -144,10 +144,6 @@ int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend) {
     return 0;
 }
 
-// STUB: BIONICLE 0x548d70
-void *NuGScnBufferAllocAligned(int size, int alignment) {
-    return NULL;
-}
 
 
 
@@ -278,4 +274,20 @@ void d3dCreateCubeTextureFromFile(char *fname, void **tex) {
 /* Creates a Direct3D texture for tex from data (name ours). */
 // STUB: BIONICLE 0x581720
 void d3dCreateTextureFromMemory(NUTEX *tex, void *data, void **out) {
+}
+
+/* pc/nugscn.c: the block reader NuGScnRead ends with (the PS2's NuGScnLoadFix2 with
+ * the PC blocks). */
+// STUB: BIONICLE 0x54ae90
+NUGSCN *NuGScnLoadFix(void) {
+    return NULL;
+}
+
+// STUB: BIONICLE 0x54f3b0
+void NuTexAnimRemoveList(struct nutexanim_s *nta) {
+}
+
+/* pc/nugobj.c */
+// STUB: BIONICLE 0x5586d0
+void NuGobjDestroy(NUGOBJ *gobj) {
 }
