@@ -205,6 +205,22 @@ typedef struct NUGCUTCHARSYS_s {
     char pad[2];
 } NUGCUTCHARSYS;
 
+typedef struct instNUGCUTCHAR_s {
+    void *character;
+    float blend;
+    float mtxblend;
+    float frame1;
+    float frame2;
+    char flags;
+    unsigned char prev_animix;
+    unsigned char current_animix;
+    unsigned char blendto_animix;
+} instNUGCUTCHAR;
+
+typedef struct instNUGCUTCHARSYS_s {
+    instNUGCUTCHAR *ichars;
+} instNUGCUTCHARSYS;
+
 typedef struct NUGCUTTRIGGER_s {
     short ix;
     short pad;
@@ -367,8 +383,18 @@ typedef struct instNUGCUTSCENE_s {
 /* The game's cutscene callbacks (set through NuSetCutScene...Fn). */
 typedef NUHGOBJ *NUCUTSCENEGETHGOBJ(instNUGCUTSCENE *icutscene, int ix);
 typedef int NUCUTSCENESFXFIXUP(char *name);
+typedef void NUCUTSCENECHARACTERRENDER(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame, int paused);
+typedef void NUCUTSCENECHARACTERRELEASE(instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar);
+typedef void NUCUTSCENECHARACTEREVAL(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame);
+typedef void NUCUTSCENECHARACTERCREATEDATA(NUGCUTCHAR *cutchar, instNUGCUTCHAR *icutchar, VARIPTR *buff);
+typedef void NUCUTSCENECHARACTERDESTROYDATA(NUGCUTCHAR *cutchar, instNUGCUTCHAR *icutchar);
 
 extern NUCUTSCENEGETHGOBJ *NuCutSceneGetHGObj;
+extern NUCUTSCENECHARACTERRENDER *NuCutSceneCharacterRender;
+extern NUCUTSCENECHARACTERRELEASE *NuCutSceneCharacterRelease;
+extern NUCUTSCENECHARACTEREVAL *NuCutSceneCharacterEval;
+extern NUCUTSCENECHARACTERCREATEDATA *NuCutSceneCharacterCreateData;
+extern NUCUTSCENECHARACTERDESTROYDATA *NuCutSceneCharacterDestroyData;
 extern NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
 extern char set_cutscenecammtx;
 extern NUGCUTLOCFNDATA *locatorfns;
@@ -391,6 +417,7 @@ int FindTexAnimFromMtl(NUHGOBJ *hgobj, NUMTL *mtl);
 void instGetLookAtLocatorInfo(instNUGCUTSCENE *icutscene, instNUGCUTLOOKAT *instLookAt);
 void EvaluateJointOrientationMtx(NUHGOBJ *hgobj, int JointNum, NUMTX *Mtx);
 void NuGCutRigidCalcMtx_3(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx);
+void NuGCutRigidCalcMtx(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx);
 float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_frame);
 float *NuGCutLocatorCalcMtx(NUGCUTLOCATOR *locator, float current_frame, NUMTX *mtx, NUANIMTIME *atime);
 int NuGCutLocatorIsVisble_3(NUGCUTLOCATOR *locator, float current_frame, float *rate);

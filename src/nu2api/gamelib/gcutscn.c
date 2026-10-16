@@ -2,6 +2,7 @@
 
 #include "nurndr.h"
 #include "nuspecial.h"
+#include "nuthread.h"
 #include "nuvec.h"
 #include "nustring.h"
 #include "nutexanim.h"
@@ -32,6 +33,21 @@ static instNUGCUTSCENE *active_cutscene_instances;
 
 // GLOBAL: BIONICLE 0x34b6d34
 NUCUTSCENEGETHGOBJ *NuCutSceneGetHGObj;
+
+// GLOBAL: BIONICLE 0x34b6d38
+NUCUTSCENECHARACTERRENDER *NuCutSceneCharacterRender;
+
+// GLOBAL: BIONICLE 0x34b6d3c
+NUCUTSCENECHARACTERRELEASE *NuCutSceneCharacterRelease;
+
+// GLOBAL: BIONICLE 0x34b6d40
+NUCUTSCENECHARACTEREVAL *NuCutSceneCharacterEval;
+
+// GLOBAL: BIONICLE 0x34b6d50
+NUCUTSCENECHARACTERCREATEDATA *NuCutSceneCharacterCreateData;
+
+// GLOBAL: BIONICLE 0x34b6d54
+NUCUTSCENECHARACTERDESTROYDATA *NuCutSceneCharacterDestroyData;
 
 // GLOBAL: BIONICLE 0x34b6d60
 NUCUTSCENESFXFIXUP *NuCutSceneSFXFixUp;
@@ -1050,6 +1066,307 @@ void NuGCutRigidCalcMtx_3(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx) {
     NuMtxTranslate(mtx, (NUVEC *)&rigid->mtx._30);
 }
 
+/* A rigid's matrix at current_frame: its animation's rotation, scale and translation
+ * from the file matrix's position, or the file matrix itself. */
+// FUNCTION: BIONICLE 0x55f020
+void NuGCutRigidCalcMtx(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx) {
+    NUANIMCURVE2 *curves;
+    char *curveflags;
+    char curvesetflags;
+    NUANIMTIME atime;
+    NUVEC t;
+    NUVEC r;
+    NUANGVEC rf;
+    NUVEC scale;
+
+    if (rigid->anim != NULL) {
+        if (*(int *)rigid->anim >= 0x414e4934 && *(int *)rigid->anim <= 0x414e4935) {
+            NuGCutRigidCalcMtx_3(rigid, current_frame, mtx);
+            return;
+        }
+        curves = rigid->anim->curves;
+        curveflags = rigid->anim->curveflags;
+        curvesetflags = *rigid->anim->curvesetflags;
+        NuAnimData2CalcTime(rigid->anim, current_frame, &atime);
+        if (curvesetflags & 1) {
+            if (curveflags[3] == 0) {
+                r.x = curves[3].data.constant;
+            } else {
+                r.x = NuAnimCurve2CalcValEx(&curves[3], &atime, curveflags[3]);
+            }
+            if (curveflags[4] == 0) {
+                r.y = curves[4].data.constant;
+            } else {
+                r.y = NuAnimCurve2CalcValEx(&curves[4], &atime, curveflags[4]);
+            }
+            if (curveflags[5] == 0) {
+                r.z = curves[5].data.constant;
+            } else {
+                r.z = NuAnimCurve2CalcValEx(&curves[5], &atime, curveflags[5]);
+            }
+            rf.x = (int)(r.x * 10430.378f);
+            rf.y = (int)(r.y * 10430.378f);
+            rf.z = (int)(r.z * 10430.378f);
+            NuMtxSetRotateXYZ(mtx, &rf);
+        } else {
+            NuMtxSetIdentity(mtx);
+        }
+        if (curvesetflags & 8) {
+            if (curveflags[6] == 0) {
+                scale.x = curves[6].data.constant;
+            } else {
+                scale.x = NuAnimCurve2CalcValEx(&curves[6], &atime, curveflags[6]);
+            }
+            if (curveflags[7] == 0) {
+                scale.y = curves[7].data.constant;
+            } else {
+                scale.y = NuAnimCurve2CalcValEx(&curves[7], &atime, curveflags[7]);
+            }
+            if (curveflags[8] == 0) {
+                scale.z = curves[8].data.constant;
+            } else {
+                scale.z = NuAnimCurve2CalcValEx(&curves[8], &atime, curveflags[8]);
+            }
+            NuMtxPreScale(mtx, &scale);
+        }
+        if (curveflags[0] == 0) {
+            t.x = curves[0].data.constant;
+        } else {
+            t.x = NuAnimCurve2CalcValEx(&curves[0], &atime, curveflags[0]);
+        }
+        if (curveflags[1] == 0) {
+            t.y = curves[1].data.constant;
+        } else {
+            t.y = NuAnimCurve2CalcValEx(&curves[1], &atime, curveflags[1]);
+        }
+        if (curveflags[2] == 0) {
+            t.z = curves[2].data.constant;
+        } else {
+            t.z = NuAnimCurve2CalcValEx(&curves[2], &atime, curveflags[2]);
+        }
+        NuMtxTranslate(mtx, &t);
+        GCUT_FLIPMTX(mtx);
+        NuMtxTranslate(mtx, (NUVEC *)&rigid->mtx._30);
+        return;
+    }
+    *mtx = rigid->mtx;
+}
+
+/* Shows or hides each sourced rigid and puts it back on its file matrix. */
+// FUNCTION: BIONICLE 0x55f2c0
+static void instNuGCutRigidSysReset(instNUGCUTRIGIDSYS *irigidsys, NUGCUTRIGIDSYS *rigidsys) {
+    unsigned int i;
+    NUGCUTRIGID *rigid;
+    instNUGCUTRIGID *irigid;
+
+    for (i = 0; i < rigidsys->nrigids; i++) {
+        rigid = &rigidsys->rigids[i];
+        irigid = &irigidsys->irigids[i];
+        irigid->visibleframeix = 0;
+        if (rigid->flags & CUTRIGID_IS_SOURCED) {
+            if (rigid->flags & CUTRIGID_IS_INSTANCE) {
+                irigid->visible = rigid->flags & CUTRIGID_IS_VISIBLE;
+            } else {
+                if (rigid->flags & CUTRIGID_IS_VISIBLE) {
+                    NuSpecialSetVisibility(&irigid->special, 1);
+                } else {
+                    NuSpecialSetVisibility(&irigid->special, 0);
+                }
+                NuSpecialSetDrawMtx(&irigid->special, &rigid->mtx);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x55f340
+static void instNuGCutRigidSysStart(instNUGCUTRIGIDSYS *irigidsys, NUGCUTRIGIDSYS *rigidsys) {
+    unsigned int i;
+    instNUGCUTRIGID *irigid;
+    NUGCUTRIGID *rigid;
+
+    for (i = 0; i < rigidsys->nrigids; i++) {
+        rigid = &rigidsys->rigids[i];
+        irigid = &irigidsys->irigids[i];
+        irigid->visibleframeix = 0;
+        if ((rigid->flags & CUTRIGID_IS_SOURCED) && (rigid->flags & CUTRIGID_IS_INSTANCE)) {
+            irigid->visible = rigid->flags & CUTRIGID_IS_VISIBLE;
+        }
+    }
+}
+
+/* Turns the character system's file offsets into pointers, with the animations and
+ * names. */
+// FUNCTION: BIONICLE 0x55f390
+static void NuGCutCharSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, int anim_address_offset, int RelocateFlag) {
+    NUGCUTCHARSYS *charsys;
+    NUGCUTCHAR *cutchar;
+    int i;
+
+    if (cutscene->chars != NULL) {
+        cutscene->chars = (NUGCUTCHARSYS *)((int)cutscene->chars + address_offset);
+        if ((cutscene->version & 0xff) >= 4) {
+            cutscene->chars_extra = cutscene->chars_extra != NULL ? (NUGCUTCHAR_EXTRA *)((int)cutscene->chars_extra + address_offset) : NULL;
+        }
+        charsys = cutscene->chars;
+        charsys->chars = charsys->chars != NULL ? (NUGCUTCHAR *)((int)charsys->chars + address_offset) : NULL;
+        if (charsys->chars != NULL) {
+            for (i = 0; i < charsys->nchars; i++) {
+                cutchar = &charsys->chars[i];
+                if (cutchar->name != NULL) {
+                    if (RelocateFlag == 0) {
+                        cutchar->name = cutscene->name_table + (int)cutchar->name - 1;
+                    } else {
+                        cutchar->name += address_offset;
+                    }
+                }
+                if (anim_address_offset != 0) {
+                    if (cutchar->char_anim != NULL) {
+                        cutchar->char_anim = NuAnimData2FixPtrs(cutchar->char_anim, anim_address_offset, RelocateFlag);
+                    }
+                    if (cutchar->joint_anim != NULL) {
+                        cutchar->joint_anim = NuAnimData2FixPtrs(cutchar->joint_anim, anim_address_offset, RelocateFlag);
+                    }
+                    if (cutchar->face_anim != NULL) {
+                        cutchar->face_anim = NuAnimData2FixPtrs(cutchar->face_anim, anim_address_offset, RelocateFlag);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* Allocates the characters' instance data from buff; the game creates its own
+ * characters' data. */
+// FUNCTION: BIONICLE 0x55f490
+static instNUGCUTCHARSYS *instNuCGutCharSysCreate(NUGCUTSCENE *cutscene, VARIPTR *buff) {
+    NUGCUTCHARSYS *chars;
+    instNUGCUTCHARSYS *ichars;
+    NUGCUTCHAR *cutchar;
+    instNUGCUTCHAR *icutchar;
+    int i;
+
+    chars = cutscene->chars;
+    ichars = NULL;
+    if (chars != NULL && chars->nchars != 0 && buff != NULL) {
+        buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+        ichars = (instNUGCUTCHARSYS *)buff->intaddr;
+        buff->intaddr += sizeof(instNUGCUTCHARSYS);
+        ichars->ichars = NULL;
+        buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
+        ichars->ichars = buff->voidptr;
+        buff->intaddr += chars->nchars * sizeof(instNUGCUTCHAR);
+        memset(ichars->ichars, 0, chars->nchars * sizeof(instNUGCUTCHAR));
+        for (i = 0; i < chars->nchars; i++) {
+            cutchar = &chars->chars[i];
+            icutchar = &ichars->ichars[i];
+            icutchar->current_animix = 0xff;
+            icutchar->prev_animix = 0xff;
+            if (cutchar->flags & 2) {
+                if (NuCutSceneCharacterCreateData != NULL) {
+                    NuCutSceneCharacterCreateData(cutchar, icutchar, buff);
+                }
+            } else {
+                icutchar->character = cutchar->character;
+            }
+        }
+    }
+    return ichars;
+}
+
+// FUNCTION: BIONICLE 0x55f580
+static void instNuCGutCharSysDestroy(instNUGCUTSCENE *icutscene) {
+    NUGCUTSCENE *cutscene;
+    NUGCUTCHARSYS *chars;
+    instNUGCUTCHARSYS *ichars;
+    NUGCUTCHAR *cutchar;
+    instNUGCUTCHAR *icutchar;
+    int i;
+
+    cutscene = icutscene->cutscene;
+    chars = cutscene->chars;
+    ichars = icutscene->ichars;
+    if (chars != NULL && chars->nchars != 0) {
+        for (i = 0; i < chars->nchars; i++) {
+            cutchar = &chars->chars[i];
+            if ((cutchar->flags & 2) && NuCutSceneCharacterDestroyData != NULL) {
+                icutchar = &ichars->ichars[i];
+                NuCutSceneCharacterDestroyData(cutchar, icutchar);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x55f5f0
+static void instNuGCutCharSysRender(instNUGCUTSCENE *icutscene, float current_frame, int paused) {
+    NUGCUTSCENE *cutscene;
+    NUGCUTCHARSYS *charsys;
+    instNUGCUTCHARSYS *icharsys;
+    NUGCUTCHAR *cutchar;
+    instNUGCUTCHAR *icutchar;
+    int i;
+
+    cutscene = icutscene->cutscene;
+    icharsys = icutscene->ichars;
+    charsys = cutscene->chars;
+    if (NuCutSceneCharacterRender != NULL) {
+        for (i = 0; i < charsys->nchars; i++) {
+            icutchar = &icharsys->ichars[i];
+            if (icutchar->character != NULL) {
+                cutchar = &charsys->chars[i];
+                NuCutSceneCharacterRender(icutscene, cutscene, icutchar, cutchar, current_frame, paused);
+            }
+        }
+    }
+}
+
+/* Evaluates the characters on the last frame and releases them (on the main thread). */
+// FUNCTION: BIONICLE 0x55f680
+static void instNuGCutCharSysEnd(instNUGCUTSCENE *icutscene, float current_frame) {
+    NUGCUTSCENE *cutscene;
+    NUGCUTCHARSYS *charsys;
+    instNUGCUTCHARSYS *icharsys;
+    NUGCUTCHAR *cutchar;
+    instNUGCUTCHAR *icutchar;
+    int i;
+
+    cutscene = icutscene->cutscene;
+    charsys = cutscene->chars;
+    icharsys = icutscene->ichars;
+    for (i = 0; i < charsys->nchars; i++) {
+        cutchar = &charsys->chars[i];
+        icutchar = &icharsys->ichars[i];
+        if (icutchar->character != NULL) {
+            if (!(cutchar->flags & 2) && NuCutSceneCharacterEval != NULL) {
+                NuCutSceneCharacterEval(icutscene, cutscene, icutchar, cutchar, current_frame);
+            }
+            if (nu_current_thread_id == 0 && NuCutSceneCharacterRelease != NULL) {
+                NuCutSceneCharacterRelease(icutchar, cutchar);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x55f730
+static void instNuGCutCharSysStop(instNUGCUTSCENE *icutscene) {
+    NUGCUTSCENE *cutscene;
+    NUGCUTCHARSYS *charsys;
+    instNUGCUTCHARSYS *icharsys;
+    NUGCUTCHAR *cutchar;
+    instNUGCUTCHAR *icutchar;
+    int i;
+
+    cutscene = icutscene->cutscene;
+    charsys = cutscene->chars;
+    icharsys = icutscene->ichars;
+    for (i = 0; i < charsys->nchars; i++) {
+        icutchar = &icharsys->ichars[i];
+        if (icutchar->character != NULL && NuCutSceneCharacterRelease != NULL) {
+            cutchar = &charsys->chars[i];
+            NuCutSceneCharacterRelease(icutchar, cutchar);
+        }
+    }
+}
+
 /* Calls the static clip test so it is emitted (with its register argument) until its
  * caller, instNuGCutSceneUpdate, is decompiled. */
 void gcutscn_keep_cliptest(instNUGCUTSCENE *icutscene) {
@@ -1071,5 +1388,13 @@ void gcutscn_keep_statics(instNUGCUTSCENE *icutscene, NUMTX *mtx, VARIPTR *buff,
     instNuGCutDebrisLocatorUpdate(icutscene->cutscene->locators, icutscene->ilocators->ilocators,
                                   icutscene->cutscene->locators->locators, icutscene->cframe, mtx);
     NuGCutRigidSysFixUp(icutscene->cutscene, icutscene->gscene);
+    instNuGCutRigidSysReset(icutscene->irigids, icutscene->cutscene->rigids);
+    instNuGCutRigidSysStart(icutscene->irigids, icutscene->cutscene->rigids);
+    NuGCutCharSysFixPtrs(icutscene->cutscene, a, b, a);
+    icutscene->ichars = instNuCGutCharSysCreate(icutscene->cutscene, buff);
+    instNuCGutCharSysDestroy(icutscene);
+    instNuGCutCharSysRender(icutscene, icutscene->cframe, a);
+    instNuGCutCharSysEnd(icutscene, icutscene->cframe);
+    instNuGCutCharSysStop(icutscene);
     icutscene->irigids = instNuCGutRigidSysCreate(icutscene->cutscene, icutscene->gscene, buff);
 }

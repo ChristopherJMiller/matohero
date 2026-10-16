@@ -748,6 +748,10 @@ exact; `tools/permute.py` automates some of them.
   `instNuGCutLocatorSysEnd` follows the same pattern. It reads `iLookAt->hgobj` right
   after the `CharInstNum` branch, which needs `if (CharInstNum) { hgobj = …; if (hgobj)`.
   A `hgobj` local is also needed so that MSVC keeps it across the stores to the material.
+- **The same call with 1 or 0 is an `if`/`else`, not `x ? 1 : 0`.**
+  `instNuGCutRigidSysReset` pushes `1` or `0` in two branches and joins at one `call`
+  (MSVC merges the two calls). `NuSpecialSetVisibility(s, (flags & 1) ? 1 : 0)` gave
+  `and eax, 1; push eax` instead. The PS2 has two calls.
 - **Set a walk pointer before an unrelated block copy.** `EvaluateJointOrientationMtx`
   computes `Joints = &hgobj->joints[JointNum]` between loading the arguments and the
   `rep movsd` of the identity matrix, and walks parents with that pointer. With
@@ -954,5 +958,7 @@ exact; `tools/permute.py` automates some of them.
   `/Ob1` don't change it. Probably source-level, not found yet.
   The same family: after a call whose float result is stored, the original does
   `fstp [slot]` before `add esp, 0xc` and ours pops the arguments first
-  (`NuGCutLocatorCalcMtx`, 97.2%). `if`/`else` instead of `?:` doesn't change it.
+  (`NuGCutLocatorCalcMtx`, 97.2%; `NuGCutRigidCalcMtx`, 96.7%). These change nothing:
+  `if`/`else` or `?:` either way round, `curves + n` for `&curves[n]`, and all 120
+  declaration orders of the stack locals.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.

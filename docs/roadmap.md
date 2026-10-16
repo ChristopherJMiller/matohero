@@ -1344,9 +1344,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - Globals: `debtab` (`0x6c6fc0`), `timeincrement` (`0x608c78`), `glyntestha`/
         `processdeb` (`0x34b6d78`/`0x34b6d7c`) and `nuvec_zero` (`0x34c60e0`, in `nuvec.c`).
       - Hook test: 691 functions redirected.
-- [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55f020`–`0x5601b5` (rigid
-      and character animation, triggers, `StateAnimEvaluate`, `NuGCutSceneFixUp`), then
-      instance create/play/update/render to about `0x5622xx`.
+- [x] `gamelib/gcutscn.c` part 8: the rigid and character systems in
+      `0x55f020`–`0x55f78f`. Exact (8):
+      - `instNuGCutRigidSysReset` and `instNuGCutRigidSysStart` (`irigidsys` in `ebx`,
+        `rigidsys` in `edi`).
+      - `NuGCutCharSysFixPtrs` and `instNuCGutCharSysCreate` (cutscene in `eax`).
+      - `instNuCGutCharSysDestroy`, `instNuGCutCharSysRender` and `instNuGCutCharSysStop`
+        (instance in `eax`/`ebx`/`eax`). `Stop` drops the PS2's unused `current_frame`.
+      - `instNuGCutCharSysEnd`.
+
+      `NuGCutRigidCalcMtx` (`0x55f020`) is 96.7%, with the same store order after the call
+      as `NuGCutLocatorCalcMtx`. Adds `instNUGCUTCHAR(SYS)` and the five character
+      callback pointers (`0x34b6d38`–`0x34b6d54`).
+      - Hook test: 699 functions redirected.
+- [ ] `gamelib/gcutscn.c` later parts, in address order: `0x55f790`–`0x5601b5`
+      (`NuGCutCharAnimProcess_3`/`NuGCutCharAnimProcess`, the seven 10-byte callback
+      setters at `0x55fec0`, `NuGCutTriggerSysFixUp`, `StateAnimEvaluate`,
+      `NuGCutSceneDestroy`, `NuGCutSceneFixUp`), then instance create/play/update/render
+      to about `0x5622xx`.
 - [ ] `pc/Bink/dsplay_bink.cpp`: the gap before `gcutscn.o` (`0x55ba70`–`0x55d6c0`,
       about 41 functions) is the PC's Bink movie player. It is C++ and uses the
       `.\pc\Bink\dsplay_bink.cpp` assert path, the `.bik` extension, `new`/`delete`
