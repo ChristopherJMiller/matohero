@@ -635,6 +635,11 @@ exact; `tools/permute.py` automates some of them.
 
 ## reccmp limits
 
+- **A call into the CRT shows as `<OFFSET8>` until `src/library.h` names it.** Identify
+  the routine from its code before guessing: `ReadSplineSet`'s name check looked like
+  `strcmp`, but MSVC expands `strcmp` inline at `/O2`, and `0x5b5820` turned out to be
+  `strstr` (the found test is `!= NULL`).
+
 - **reccmp scans every source file under `src/`, hidden ones included** (the build skips
   dot-files). A scratch copy of `nufile.c` left there as `.min_nufile.c` duplicated
   markers, and reccmp dropped the real ones ("Dropped duplicate address"). Keep scratch

@@ -237,7 +237,11 @@ void d3dSetTexture(int stage, void *texture) {
 void d3dSetTextureStageState(int stage, int type, int value) {
 }
 
-/* The PC Direct3D wrapper (named after its error-check string). */
+/* The PC Direct3D wrappers (named after their error-check strings). */
+// STUB: BIONICLE 0x580ba0
+void d3dCreateIndexBuffer(int length, int usage, int format, int pool, void **ib, void *unknown) {
+}
+
 // STUB: BIONICLE 0x580c90
 void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb) {
 }

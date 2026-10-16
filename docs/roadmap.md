@@ -1089,10 +1089,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       - New `nu3d/nutexanim.h` (`NUTEXANIM`), stubs `NuTexAnimProgFind`,
         `NuTexAnimEnvCreate` and `NuTexAnimAddList`.
       - Hook test: 604 functions redirected.
-- [ ] `pc/nugscn.c` part 5: the last placeholders. `ReadSplineSet` (`0x54abc0`, 461
-      bytes), `ReadVertexBuffers` (`0x5497c0`, PC only, stack argument),
-      `ReadTextureSet` (`0x548e30`, stack argument), `FixDisplayScene` (`0x549bd0`,
-      global, stub in `nu3d_stubs.c`) with its helper `0x549a20`, and `ReadObjSet`
+- [x] `pc/nugscn.c` part 5: `ReadSplineSet` (`0x54abc0`, 67.5%) and
+      `ReadVertexBuffers` (`0x5497c0`, 81%).
+      - `ReadSplineSet` reads the points into space taken from the top of the buffer
+        (a second inline allocator, `NuGScnBufferAllocTmp`, name ours) and inlines
+        `FindSplinePtSize`, which looks names up with `strstr` (`0x5b5820`, now in
+        `library.h`; the call had looked like `strcmp`). What's left is an `ebx`/`edi`
+        swap between the file and the read pointer throughout; declaration orders,
+        pointer steps, loop shapes and the permuter didn't move it.
+      - `ReadVertexBuffers` (PC only) reads a 0x24-byte header, then creates, locks,
+        fills and unlocks each Direct3D vertex and index buffer. Its stack slots come
+        out in another order; declaration and statement orders don't change it. New
+        stub `d3dCreateIndexBuffer` (`0x580ba0`).
+- [ ] `pc/nugscn.c` part 6: `ReadTextureSet` (`0x548e30`, 607 bytes, stack argument):
+      creates each texture from memory (`0x581720`) or, for a negative size, a cube
+      texture (`0x581760`) that takes six slots of `pcobjs_1c8`; the last texture is
+      peeled out of the loop (its size runs to the block's end). Check the
+      `d3dCreateTextureFromMemory` stub's signature against these calls. Then
+      `FixDisplayScene` (`0x549bd0`) with its helper `0x549a20`, and `ReadObjSet`
       (`0x549090`, 1827 bytes; calls `0x548990` twice, likely `ReEvalLevelOfDetail`).
 - [ ] `NuTexRead` (`0x54c2a0`, stubbed), and the unnamed `0x54b4e0` (460 bytes,
       called from `DrawObj` and `BossRoomStuff::Render`), `0x54b6b0` and `0x54b760`.

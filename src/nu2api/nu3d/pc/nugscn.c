@@ -28,6 +28,8 @@ typedef struct gsc_load_context_s {
 void PCFrameLock(void);
 void PCFrameUnlock(void);
 void d3dRelease(void **obj);
+void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb);
+void d3dCreateIndexBuffer(int length, int usage, int format, int pool, void **ib, void *unknown);
 
 /* Not decompiled yet. */
 void NuGobjDestroy(NUGOBJ *gobj);
@@ -71,6 +73,15 @@ static GSC_LOAD_CONTEXT gsc_load_context;
 
 // GLOBAL: BIONICLE 0x348c99c
 static NUGSCN *gscene;
+
+/* Point sizes of named splines (PS2 layout). */
+typedef struct nugscfg_s {
+    char *name;
+    int datasize;
+} NUGSCFG;
+
+// GLOBAL: BIONICLE 0x348cad0
+NUGSCFG *nugscn_cfg;
 
 // GLOBAL: BIONICLE 0x348cae0
 static int already_got_texanimset;
@@ -223,10 +234,81 @@ static void ReadObjSet(NUFILE fh) {
     NuFileReadInt(fh);
 }
 
-/* The PC's vertex and index buffers (name ours). */
-// STUB: BIONICLE 0x5497c0
+/* The vertex/index buffer block (PC only; layouts and names ours). Offsets are from the
+ * block's start. */
+typedef struct nugscnbufhdr_s {
+    int nvbs;
+    int nibs;
+    int size; /* of the block, skipped at the end */
+    int vbdescs;
+    int vbdata;
+    int unknown_14;
+    int ibdescs;
+    int ibdata;
+    int unknown_20;
+} NUGSCNBUFHDR;
+
+typedef struct nugscnbufdesc_s {
+    int size;
+    int unknown_04;
+    int offset; /* into the data */
+} NUGSCNBUFDESC;
+
+/* The IDirect3DVertexBuffer9/IDirect3DIndexBuffer9 methods used here. */
+typedef struct nugscnbufvtbl_s {
+    void *unknown_00[0x2c / 4];
+    long(__stdcall *Lock)(void *self, unsigned int offset, unsigned int size, void **data, unsigned int flags);
+    long(__stdcall *Unlock)(void *self);
+} NUGSCNBUFVTBL;
+
+typedef struct nugscnbufobj_s {
+    NUGSCNBUFVTBL *lpVtbl;
+} NUGSCNBUFOBJ;
+
+/* Creates the scene's vertex and index buffers from the block (name ours). */
+// FUNCTION: BIONICLE 0x5497c0
 void ReadVertexBuffers(NUFILE fh) {
-    NuFileReadInt(fh);
+    unsigned char *base;
+    NUGSCNBUFHDR hdr;
+    NUGSCNBUFDESC *vbdesc;
+    NUGSCNBUFDESC *ibdesc;
+    unsigned char *vbdata;
+    unsigned char *ibdata;
+    void *vblock;
+    void *iblock;
+    int i;
+
+    base = NuMemFileAddr(fh);
+    NuFileRead(fh, &hdr, sizeof(NUGSCNBUFHDR));
+    vbdesc = (NUGSCNBUFDESC *)(base + hdr.vbdescs);
+    ibdesc = (NUGSCNBUFDESC *)(base + hdr.ibdescs);
+    vbdata = base + hdr.vbdata;
+    ibdata = base + hdr.ibdata;
+    gscene->nvbs = hdr.nvbs;
+    gscene->vbs = hdr.nvbs != 0 ? NuGScnBufferAllocAligned(hdr.nvbs * sizeof(void *), 4) : NULL;
+    for (i = 0; i < hdr.nvbs; i++, vbdesc++) {
+        PCFrameLock();
+        if (vbdesc->size != 0) {
+            d3dCreateVertexBuffer(vbdesc->size, 0, 0, 1, &gscene->vbs[i]);
+            ((NUGSCNBUFOBJ *)gscene->vbs[i])->lpVtbl->Lock(gscene->vbs[i], 0, 0, &vblock, 0);
+            memcpy(vblock, vbdata + vbdesc->offset, vbdesc->size);
+            ((NUGSCNBUFOBJ *)gscene->vbs[i])->lpVtbl->Unlock(gscene->vbs[i]);
+        }
+        PCFrameUnlock();
+    }
+    gscene->nibs = hdr.nibs;
+    gscene->ibs = hdr.nibs != 0 ? NuGScnBufferAllocAligned(hdr.nibs * sizeof(void *), 4) : NULL;
+    for (i = 0; i < hdr.nibs; i++, ibdesc++) {
+        PCFrameLock();
+        if (ibdesc->size != 0) {
+            d3dCreateIndexBuffer(ibdesc->size, 0, 0x65, 1, &gscene->ibs[i], NULL); /* D3DFMT_INDEX16 */
+            ((NUGSCNBUFOBJ *)gscene->ibs[i])->lpVtbl->Lock(gscene->ibs[i], 0, 0, &iblock, 0);
+            memcpy(iblock, ibdata + ibdesc->offset, ibdesc->size);
+            ((NUGSCNBUFOBJ *)gscene->ibs[i])->lpVtbl->Unlock(gscene->ibs[i]);
+        }
+        PCFrameUnlock();
+    }
+    NuMemFileSeek(fh, hdr.size, 1);
 }
 
 /* A display list's geometry call (PC layout; only geom is placed). */
@@ -620,9 +702,72 @@ static void ReadSpecialSet(NUFILE fh) {
     }
 }
 
-// STUB: BIONICLE 0x54abc0
+/* Allocates from the top of the buffer, below the temporary workspace (inline on PS2
+ * too; name ours). */
+static __inline void *NuGScnBufferAllocTmp(int size) {
+    unsigned char *freeptr;
+    void *rv;
+
+    freeptr = buffer_tmpstart.u8;
+    if (freeptr == NULL) {
+        freeptr = buffer_freeptr->u8;
+    }
+    if (buffer_tmpptr.u8 > freeptr + size + 4) {
+        buffer_tmpptr.intaddr = (buffer_tmpptr.intaddr - size) & ~3;
+        rv = buffer_tmpptr.voidptr;
+    } else {
+        rv = NULL;
+    }
+    return rv;
+}
+
+/* The point size of the named spline: from the configuration, or a NUVEC. */
+static __inline int FindSplinePtSize(char *name) {
+    NUGSCFG *cfg;
+
+    cfg = nugscn_cfg;
+    if (cfg != NULL) {
+        for (; cfg->name != NULL; cfg++) {
+            if (strstr(name, cfg->name) != NULL) {
+                return cfg->datasize;
+            }
+        }
+    }
+    return sizeof(NUVEC);
+}
+
+// FUNCTION: BIONICLE 0x54abc0
 static void ReadSplineSet(NUFILE fh) {
-    NuFileReadInt(fh);
+    int n;
+    int m;
+    int datasize;
+    VARIPTR ptr;
+    VARIPTR dptr;
+
+    gscene->numsplines = NuFileReadInt(fh);
+    datasize = NuFileReadInt(fh);
+    gscene->splines = NuGScnBufferAllocAligned(gscene->numsplines * sizeof(NUGSPLINE), 4);
+    ptr.voidptr = NuGScnBufferAllocTmp(datasize);
+    NuFileRead(fh, ptr.voidptr, datasize);
+    for (n = 0; n < gscene->numsplines; n++) {
+        gscene->splines[n].len = *ptr.s16;
+        ptr.s32++;
+        gscene->splines[n].name = gscene->nametable + *ptr.s32;
+        ptr.s32++;
+        gscene->splines[n].ptsize = FindSplinePtSize(gscene->splines[n].name);
+        gscene->splines[n].pts = NuGScnBufferAllocAligned(gscene->splines[n].ptsize * gscene->splines[n].len, 4);
+        dptr.voidptr = gscene->splines[n].pts;
+        for (m = 0; m < gscene->splines[n].len; m++) {
+            *(NUVEC *)dptr.voidptr = *(NUVEC *)ptr.voidptr;
+            dptr.u8 += gscene->splines[n].ptsize;
+            ptr.u8 += sizeof(NUVEC);
+        }
+    }
+    if (buffer_tmpstart.voidptr != NULL) {
+        buffer_tmpptr = buffer_tmpend;
+    } else {
+        buffer_tmpptr = buffer_endptr;
+    }
 }
 
 /* Turns the buffer ids of every geometry of the scene into its buffers (name ours). */
