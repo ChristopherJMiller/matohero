@@ -186,9 +186,11 @@ NUANIMDATA2 *NuAnimData2Fixup(int fsize, NUANIMDATAHDR **animhdr);
 NUANIMDATA2 *NuAnimData2LoadBuffEx(char *file, VARIPTR *buff, VARIPTR *endbuff, NUANIMDATAHDR **animhdr);
 NUANIMDATA2 *NuAnimData2LoadBuff(char *file, VARIPTR *buff, VARIPTR *endbuff);
 
-/* nuanimbuffer. ANI_FixUpAddrs fixes up an 'ANI3'/'ANI4' file in place (PS2 type
- * ANI3_ANIMHEADER). */
+/* nuanimbuffer */
 void NuAnimBuffInit(int njoints, VARIPTR *buff, VARIPTR buffend);
-void ANI_FixUpAddrs(void *AHdr, int Offset);
+
+/* nuanimv3: fixes up an 'ANI3'/'ANI4' file in place. */
+typedef struct ani3_animheader_s ANI3_ANIMHEADER;
+void ANI_FixUpAddrs(ANI3_ANIMHEADER *AHdr, int Offset);
 
 #endif

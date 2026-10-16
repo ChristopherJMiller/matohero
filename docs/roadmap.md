@@ -948,13 +948,26 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
           the whole function (99%).
       - The rest is the "pop before store" open question at four call sites.
       - That finishes the `nuanim.o` functions the PC keeps: 14 exact and 2 at 95–99%.
-- [ ] `nuanimv3.c` part 1 (new file; PS2 `nu3d/nuanimv3.c`, the 'ANI3' animation player).
-      - Paired: `NuAnimEndFrameOld` (`0x5514a0`), `CalcValue1648` (`0x5514d0`) and
-        `ANI_Ani3ExtractAllNodeCurves` (`0x5516d0`).
-      - The gap `0x551ab0–0x552ef0` (9 functions) holds the rest of `nuanimv3.o`
-        (`ANI_FixUpAddrs` is `0x552660`, stubbed) and the start of `Nuanimbuffer.o`
-        (`NuAnimBuffInit` is `0x552ef0`, stubbed).
-      - Check `0x551290`–`0x551480` (after `nurndrq`) too.
+- [x] `nuanimv3.c` part 1 (new file; PS2 `nu3d/nuanimv3.c`, the 'ANI3' animation player),
+      4/4 exact.
+      - `NuAnimNumNodes` (`0x551480`) and `NuAnimEndFrameOld` (`0x5514a0`; the PS2's
+        identical `NuAnimEndFrame` is folded into it).
+      - `CalcValue1648` (`0x5514d0`, 12-bit blends in 16-bit keys) and
+        `ANI_FixUpAddrs` (`0x552660`, was stubbed).
+      - The ANI3 types (`ANI3_ANIMHEADER`, `ANI3_SCALEMIN`) are in `nuanimv3.h`.
+      - `nuanimv3.o` on the PC runs `0x551480–0x5526f5`. `Nuanimbuffer.o` starts at
+        `0x552700`.
+- [ ] `nuanimv3.c` part 2: `ANI_Ani3ExtractAllNodeCurves` (`0x5516d0`, 984 bytes; calls
+      `CalcValue1648`) and the two players at `0x551ab0` (1732) and `0x552180` (1238).
+      - The players are `ANI_SimpleAni3PlayerV4Joint` and the blended variant, by PS2
+        order. `Nuanimbuffer`'s `0x552940` calls them with (data, frame - 1, buffer,
+        count, first).
+- [ ] `nuanimbuffer.c` (new file; PS2 `nu3d/Nuanimbuffer.c`, `0x552700–0x553070`).
+      - Functions: `NuAnimBuffProceduralAnimation` (`0x552700`), `findrange`
+        (`0x5528f0`), `0x552940`, a 3-global setter (`0x5529f0`), `0x552a10` (1234),
+        `NuAnimBuffInit` (`0x552ef0`, stubbed), `NuAnimCurveExtractAllNodeCurves_3`
+        and `NuAnimCurve2SetApplyToMatrix_3`.
+      - The default buffer pointer is at `0x3492890`.
 
 Notes for later units:
 

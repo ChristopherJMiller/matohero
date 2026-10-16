@@ -270,6 +270,19 @@ exact; `tools/permute.py` automates some of them.
   shares its final `mov eax, esi` epilogue between the NULL case and the loop end.
   `if (animdata == NULL) return animdata;` gave the NULL case its own exit (87%);
   wrapping the rest in `if (animdata != NULL) { … } return animdata;` matched.
+- **16-bit arithmetic (`or dx, bx; shr dx, 4; movzx edx, dx`) is a `(unsigned short)` cast.**
+  - `CalcValue1648` unpacks the same 12-bit blend from three nibbles twice. Case 2 does
+    it in 32-bit registers; case 3 in 16-bit ones, ending with `movzx edx, dx`.
+    Casting the case-3 expression to `unsigned short` matched (85% → 100%), and MSVC
+    folded `& 0xf000` into `and ebx, 0xf00f`.
+  - The same case multiplies two integers as floats (`fild a; fimul b`); `a * b`
+    gave `imul`, `(float)a * b` matched.
+- **Assign a field, then read it back into the local.**
+  - `ANI_FixUpAddrs` relocates `hdr->animdata` and works through a local copy.
+    `hdr->animdata = hdr->animdata + Offset; animdata = hdr->animdata;` reuses the
+    stored register (`mov eax, esi`) as the original does.
+  - Computing into the local first and then storing it (`animdata = …;
+    hdr->animdata = animdata;`) gave other registers (65% → 100%).
 - **One field, compared signed in one function and unsigned in another.**
   `NUDISPLAYSCENE.nmtls` is `unsigned int` (PS2 type). `DisplayListBeforeFrame`'s
   `(nmtls + 7) / 128` and `DisplayListMaterialClipUpdate`'s `>> 3` need it unsigned, but

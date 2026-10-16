@@ -69,10 +69,10 @@ NUANIMDATA2 *NuAnimData2FixPtrs(NUANIMDATA2 *animdata, int address_offset, int R
     if (animdata != NULL) {
         if (*(int *)&animdata->_endframe >= 'ANI4' && *(int *)&animdata->_endframe <= 'ANI5') {
             if (RelocateFlag) {
-                ANI_FixUpAddrs(animdata, address_offset);
+                ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, address_offset);
                 return animdata;
             }
-            ANI_FixUpAddrs(animdata, (int)animdata);
+            ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, (int)animdata);
             return animdata;
         }
         animdata->curves = NUANIM_RELOC(animdata->curves, address_offset);
@@ -745,7 +745,7 @@ NUANIMDATA2 *NuAnimData2Fixup(int fsize, NUANIMDATAHDR **animhdr) {
         return NuPtrBlockFix(hdr);
     }
     if (Version == 'ANI3' || Version == 'ANI4') {
-        ANI_FixUpAddrs(hdr, (int)hdr);
+        ANI_FixUpAddrs((ANI3_ANIMHEADER *)hdr, (int)hdr);
         return (NUANIMDATA2 *)hdr;
     }
     if (Version != 2) {

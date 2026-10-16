@@ -240,10 +240,6 @@ float NuRndrItemDistance(NURNDRITEM *item) {
 void NuAnimBuffInit(int njoints, VARIPTR *buff, VARIPTR buffend) {
 }
 
-// STUB: BIONICLE 0x552660
-void ANI_FixUpAddrs(void *AHdr, int Offset) {
-}
-
 /* Fog colour black (for additive blending), and back (names ours). */
 // STUB: BIONICLE 0x53ae60
 void NuRndrFogBlack(void) {
