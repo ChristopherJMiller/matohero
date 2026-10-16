@@ -582,6 +582,16 @@ exact; `tools/permute.py` automates some of them.
   inside `extern "C" { }`, and functions it calls from C stubs are declared
   `extern "C"` too. `va_arg` can't take a function-pointer type directly (`va_arg(args,
   void (*)(void))` is a syntax error under MSVC 7.1); use a typedef.
+- **`xor eax, eax` before testing a fresh `malloc`: an early `return NULL`.** With
+  `if (tex != NULL) { … } return tex;` the zero for the `memset` came after the test;
+  `if (tex == NULL) return NULL;` hoists one `xor eax, eax` for both
+  (`BinkTexturesCreateSingle`).
+- **A loop-invariant computed before the loop test is a local.** `BinkCreateTexture`
+  computes `bpp * width` before testing the row count; `memset(bits, 0, bpp * width)`
+  inside the loop computed it after. A `rowbytes` local set before the loop matched.
+- **A parameter copied onto itself is a separate local the compiler put in its slot.**
+  `BinkTexturesDrawTiled` has `mov edx, [esp+0x28]; mov [esp+0x28], edx`: the original
+  walks down the rows with its own `cy = y` rather than changing `y`.
 - **Keep the PS2's unused parameters; MSVC drops them itself.** `instNuGCutSceneStop`
   tests `inverted` and then calls `instNuGCutCharSysStop` the same way on both sides.
   On PS2 the two calls pass different frames, a parameter the PC function doesn't use.
@@ -1082,6 +1092,10 @@ exact; `tools/permute.py` automates some of them.
     does match. There, a spilled value is reloaded between the call and the `fstp`,
     and our `add esp` then comes after the store as well.
 - `NuVecRotateX/Z`: x87 stack order at the end; not product order or declaration order.
+- **`BinkTexturesCreateTiled` (58%).** The original computes the pitch and calls the
+  static `BinkRoundSize` twice before `malloc`; ours moves both after it, next to where
+  they are stored (MSVC treats the static as pure). Locals, defining `BinkRoundSize`
+  after the caller, and passing the expression directly don't change it.
 - **`BinkPlayerUpdate` (91.7%).** The original cleans up after `BinkPlayerBlit`'s 3
   arguments right away (`add esp, 0xc`) and after `BinkPlayerRender` later; ours merges
   them into one `add esp, 0x10`. Using the result, an empty statement between, and

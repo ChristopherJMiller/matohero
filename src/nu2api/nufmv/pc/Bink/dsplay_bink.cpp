@@ -1,5 +1,9 @@
 #include <windows.h>
 #include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "d3d9_api.h"
 
 extern "C" {
 #include "nufile.h"
@@ -33,8 +37,8 @@ typedef struct binkplayer_s {
 
 /* The textures one movie is copied into: one texture, or tiles (layout ours). */
 typedef struct binktextures_s {
-    void *device;
-    int format;
+    IDirect3DDevice9 *device;
+    D3DFORMAT format;
     int surfacetype;
     int alpha;
     int bpp;
@@ -42,12 +46,35 @@ typedef struct binktextures_s {
     unsigned int height;
     unsigned int next; /* the tile to lock next, or the single texture's locked flag */
     int single;
+    int pitch; /* tiles: a row of the whole movie, 16-byte aligned (unused) */
+    unsigned int ntiles;
+    unsigned int tilesx; /* whole tiles across and down */
+    unsigned int tilesy;
+    unsigned int edgew; /* the right and bottom edge tiles' texture sizes, or 0 */
+    unsigned int edgeh;
+    unsigned int remx; /* the pixels left over at the right and bottom */
+    unsigned int remy;
+    unsigned int tilesize;
+    IDirect3DTexture9 **tiles; /* ntiles of them, after this struct */
+    IDirect3DTexture9 *texture; /* single */
 } BINKTEXTURES;
+
+/* A pre-transformed, textured vertex (D3DFVF_XYZRHW | DIFFUSE | SPECULAR | TEX1). */
+typedef struct binkvertex_s {
+    float x;
+    float y;
+    float z;
+    float rhw;
+    D3DCOLOR diffuse;
+    D3DCOLOR specular;
+    float u;
+    float v;
+} BINKVERTEX;
 
 /* The Direct3D state the player shares between movies (layout ours). */
 typedef struct binkd3d_s {
-    void *d3d;
-    void *device;
+    IDirect3D9 *d3d;
+    IDirect3DDevice9 *device;
     int unknown_08;
     int format_alpha;
     int format;
@@ -76,13 +103,6 @@ int BinkPlayerOpen(BINKPLAYER *player, char *filename, int unknown, float volume
 void BinkPlayerClose(BINKPLAYER *player);
 void BinkPlayerLostDevice(BINKPLAYER *player);
 void BinkPlayerResetDevice(BINKPLAYER *player);
-BINKTEXTURES *BinkTexturesCreateTiled(BINKD3D *d3d, unsigned int width, unsigned int height, int alpha, unsigned int tilesize);
-int BinkTexturesLockTiled(BINKTEXTURES *tex, void **dest, int *pitch, int *type, int *x, int *y, int *w, int *h);
-void BinkTexturesDrawTiled(BINKTEXTURES *tex, float x, float y, float xscale, float yscale, float alpha);
-void BinkTexturesDrawSingle(BINKTEXTURES *tex, float x, float y, float xscale, float yscale, float alpha);
-int BinkTexturesLockSingle(BINKTEXTURES *tex, void **dest, int *pitch, int *type, int *x, int *y, int *w, int *h);
-BINKTEXTURES *BinkTexturesCreateSingle(BINKD3D *d3d, unsigned int width, unsigned int height, int alpha, unsigned int tilesize);
-void BinkTexturesUnlock(BINKTEXTURES *tex);
 
 /* The PC platform layer and renderer (names ours). */
 extern void *pc_d3d;
@@ -95,6 +115,7 @@ int NuFmvUpdate(void);
 void BinkSleep(int us);
 void BinkPlayerUpdate(BINKPLAYER *player);
 int BinkTexturesLock(BINKTEXTURES *tex, void **dest, int *pitch, int *type, int *x, int *y, int *w, int *h);
+void BinkTexturesUnlock(BINKTEXTURES *tex);
 
 /* A movie material (NUFMVMTL) and its player (layout ours). */
 typedef struct nufmvmtl_pc_s {
@@ -424,6 +445,25 @@ void BinkPlayerUpdate(BINKPLAYER *player) {
     bink_muted = 1;
 }
 
+/* Clears the screen to black and starts a frame. */
+// FUNCTION: BIONICLE 0x55c9e0
+void BinkD3DBeginFrame(BINKD3D *d3d) {
+    if (d3d != NULL) {
+        d3d->device->Clear(0, NULL, D3DCLEAR_TARGET, 0xff000000, 1.0f, 0);
+        d3d->device->BeginScene();
+    }
+}
+
+/* Ends the frame, draws the render callback over it and shows it. */
+// FUNCTION: BIONICLE 0x55ca20
+void BinkD3DEndFrame(BINKD3D *d3d) {
+    if (d3d != NULL) {
+        d3d->device->EndScene();
+        NuFmvRenderCallback();
+        d3d->device->Present(NULL, NULL, NULL, NULL);
+    }
+}
+
 /* The texture size for size texels: the next power of two up to 1024. */
 // FUNCTION: BIONICLE 0x55ca50
 static unsigned int BinkRoundSize(unsigned int size) {
@@ -446,6 +486,348 @@ static unsigned int BinkRoundSize(unsigned int size) {
         return 4;
     }
     return size;
+}
+
+/* A width x height texture, dynamic if the device allows (else managed), cleared to
+ * zero. pitch is unused. */
+// FUNCTION: BIONICLE 0x55cab0
+IDirect3DTexture9 *BinkCreateTexture(IDirect3DDevice9 *device, D3DFORMAT format, int pitch, int bpp, unsigned int width, unsigned int height) {
+    IDirect3DTexture9 *texture;
+    D3DLOCKED_RECT lr;
+    unsigned char *bits;
+    unsigned int y;
+    unsigned int rowbytes;
+
+    texture = NULL;
+    if (device->CreateTexture(width, height, 1, D3DUSAGE_DYNAMIC, format, D3DPOOL_DEFAULT, &texture, NULL) >= 0 ||
+        device->CreateTexture(width, height, 1, 0, format, D3DPOOL_MANAGED, &texture, NULL) >= 0) {
+        if (texture->LockRect(0, &lr, NULL, 0) >= 0) {
+            rowbytes = bpp * width;
+            bits = (unsigned char *)lr.pBits;
+            for (y = 0; y < height; y++) {
+                memset(bits, 0, rowbytes);
+                bits += lr.Pitch;
+            }
+            texture->UnlockRect(0);
+        }
+    }
+    return texture;
+}
+
+/* Draws the current texture as a w x h quad at (x, y), scaled, with alpha in the
+ * vertex colours. */
+// FUNCTION: BIONICLE 0x55cb70
+static void BinkDrawQuad(IDirect3DDevice9 *device, float x, float y, float xscale, float yscale, int w, int h, float alpha) {
+    BINKVERTEX v[4];
+
+    v[0].x = x;
+    v[0].y = y;
+    v[0].z = 0.0f;
+    v[0].rhw = 1.0f;
+    v[0].diffuse = ((int)(alpha * 255.0f) << 24) | 0xffffff;
+    v[0].specular = v[0].diffuse;
+    v[0].u = 0.0f;
+    v[0].v = 0.0f;
+    v[1] = v[0];
+    v[1].x = w * xscale + x;
+    v[1].u = 1.0f;
+    v[2] = v[0];
+    v[2].y = h * yscale + y;
+    v[2].v = 1.0f;
+    v[3] = v[1];
+    v[3].y = v[2].y;
+    v[3].v = 1.0f;
+    device->SetVertexShader(NULL);
+    device->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1);
+    device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(BINKVERTEX));
+}
+
+/* Opaque movies draw without blending; translucent ones blend by texture and vertex
+ * alpha. */
+// FUNCTION: BIONICLE 0x55cc90
+static void BinkTexturesSetStates(BINKTEXTURES *tex, float alpha) {
+    if (alpha >= 0.9999 && !tex->alpha) {
+        tex->device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+        tex->device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+        tex->device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        tex->device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+        tex->device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+        return;
+    }
+    tex->device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+    tex->device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    tex->device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    tex->device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+    tex->device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    tex->device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+    tex->device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    tex->device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+}
+
+/* Tiles of tilesize textures, with smaller power-of-two textures along the right and
+ * bottom edges. NULL if any can't be made. */
+// FUNCTION: BIONICLE 0x55cd90
+BINKTEXTURES *BinkTexturesCreateTiled(BINKD3D *d3d, unsigned int width, unsigned int height, int alpha, unsigned int tilesize) {
+    BINKTEXTURES *tex;
+    IDirect3DTexture9 **tiles;
+    unsigned int bpp;
+    unsigned int pitch;
+    unsigned int tilesx;
+    unsigned int remx;
+    unsigned int edgew;
+    unsigned int tilesy;
+    unsigned int remy;
+    unsigned int edgeh;
+    unsigned int ntiles;
+    unsigned int x;
+    unsigned int y;
+    unsigned int i;
+
+    if (alpha) {
+        bpp = d3d->bpp_alpha;
+    } else {
+        bpp = d3d->bpp;
+    }
+    pitch = (bpp * width + 15) & ~15;
+    tilesx = width / tilesize;
+    remx = width % tilesize;
+    edgew = BinkRoundSize(remx);
+    tilesy = height / tilesize;
+    remy = height % tilesize;
+    edgeh = BinkRoundSize(remy);
+    ntiles = ((width - 1 + tilesize) / tilesize) * ((height - 1 + tilesize) / tilesize);
+    tex = (BINKTEXTURES *)malloc(sizeof(BINKTEXTURES) + ntiles * sizeof(IDirect3DTexture9 *));
+    if (tex == NULL) {
+        return NULL;
+    }
+    memset(tex, 0, sizeof(BINKTEXTURES));
+    tiles = (IDirect3DTexture9 **)(tex + 1);
+    tex->tiles = tiles;
+    tex->device = d3d->device;
+    tex->pitch = pitch;
+    tex->width = width;
+    tex->edgew = edgew;
+    tex->ntiles = ntiles;
+    tex->bpp = bpp;
+    tex->edgeh = edgeh;
+    tex->height = height;
+    tex->tilesx = tilesx;
+    tex->remx = remx;
+    tex->alpha = alpha;
+    tex->tilesy = tilesy;
+    tex->remy = remy;
+    tex->tilesize = tilesize;
+    tex->surfacetype = alpha ? d3d->surfacetype_alpha : d3d->surfacetype;
+    tex->format = alpha ? d3d->format_alpha : d3d->format;
+    for (y = 0; y < tex->tilesy; y++) {
+        for (x = 0; x < tex->tilesx; x++) {
+            *tiles++ = BinkCreateTexture(d3d->device, tex->format, tex->pitch, tex->bpp, tex->tilesize, tex->tilesize);
+        }
+        if (tex->edgew) {
+            *tiles++ = BinkCreateTexture(d3d->device, tex->format, tex->pitch, tex->bpp, tex->edgew, tex->tilesize);
+        }
+    }
+    if (tex->edgeh) {
+        for (x = 0; x < tex->tilesx; x++) {
+            *tiles++ = BinkCreateTexture(d3d->device, tex->format, tex->pitch, tex->bpp, tex->tilesize, tex->edgeh);
+        }
+        if (tex->edgew) {
+            *tiles = BinkCreateTexture(d3d->device, tex->format, tex->pitch, tex->bpp, tex->edgew, tex->edgeh);
+        }
+    }
+    for (i = 0; i < tex->ntiles; i++) {
+        if (tex->tiles[i] == NULL) {
+            for (i = 0; i < tex->ntiles; i++) {
+                if (tex->tiles[i] != NULL) {
+                    tex->tiles[i]->Release();
+                    tex->tiles[i] = NULL;
+                }
+            }
+            free(tex);
+            return NULL;
+        }
+    }
+    tex->single = 0;
+    return tex;
+}
+
+// FUNCTION: BIONICLE 0x55d010
+void BinkTexturesFreeTiled(BINKTEXTURES *tex) {
+    unsigned int i;
+
+    if (tex->tiles != NULL) {
+        for (i = 0; i < tex->ntiles; i++) {
+            if (tex->tiles[i] != NULL) {
+                tex->tiles[i]->Release();
+            }
+        }
+        tex->tiles = NULL;
+        free(tex);
+    }
+}
+
+/* Locks the next tile and says where it goes in the movie; 0 (and back to the first
+ * tile) when all are done. */
+// FUNCTION: BIONICLE 0x55d060
+int BinkTexturesLockTiled(BINKTEXTURES *tex, void **dest, int *pitch, int *type, int *x, int *y, int *w, int *h) {
+    D3DLOCKED_RECT lr;
+    unsigned int across;
+    unsigned int row;
+    unsigned int col;
+
+    if (tex->next < tex->ntiles && tex->tiles[tex->next]->LockRect(0, &lr, NULL, 0) >= 0) {
+        if (dest != NULL) {
+            *dest = lr.pBits;
+        }
+        if (pitch != NULL) {
+            *pitch = lr.Pitch;
+        }
+        if (type != NULL) {
+            *type = tex->surfacetype;
+        }
+        across = tex->tilesx + (tex->edgew != 0);
+        row = tex->next / across;
+        col = tex->next - row * across;
+        if (x != NULL) {
+            *x = tex->tilesize * col;
+        }
+        if (y != NULL) {
+            *y = tex->tilesize * row;
+        }
+        if (w != NULL) {
+            *w = col >= tex->tilesx ? tex->edgew : tex->tilesize;
+        }
+        if (h != NULL) {
+            *h = row >= tex->tilesy ? tex->edgeh : tex->tilesize;
+        }
+        tex->next++;
+        return 1;
+    }
+    tex->next = 0;
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x55d160
+void BinkTexturesDrawTiled(BINKTEXTURES *tex, float x, float y, float xscale, float yscale, float alpha) {
+    IDirect3DTexture9 **tiles;
+    float tw;
+    float th;
+    unsigned int row;
+    unsigned int col;
+    float cx;
+    float cy;
+
+    BinkTexturesSetStates(tex, alpha);
+    tiles = tex->tiles;
+    tw = xscale * (float)tex->tilesize;
+    th = (float)tex->tilesize * yscale;
+    cy = y;
+    for (row = 0; row < tex->tilesy; row++) {
+        cx = x;
+        for (col = 0; col < tex->tilesx; col++) {
+            tex->device->SetTexture(0, (IDirect3DBaseTexture9 *)*tiles++);
+            BinkDrawQuad(tex->device, cx, cy, xscale, yscale, tex->tilesize, tex->tilesize, alpha);
+            cx += tw;
+        }
+        if (tex->edgew) {
+            tex->device->SetTexture(0, (IDirect3DBaseTexture9 *)*tiles++);
+            BinkDrawQuad(tex->device, cx, cy, xscale, yscale, tex->edgew, tex->tilesize, alpha);
+        }
+        cy += th;
+    }
+    if (tex->edgeh) {
+        cx = x;
+        for (col = 0; col < tex->tilesx; col++) {
+            tex->device->SetTexture(0, (IDirect3DBaseTexture9 *)*tiles++);
+            BinkDrawQuad(tex->device, cx, cy, xscale, yscale, tex->tilesize, tex->edgeh, alpha);
+            cx += tw;
+        }
+        if (tex->edgew) {
+            tex->device->SetTexture(0, (IDirect3DBaseTexture9 *)*tiles);
+            BinkDrawQuad(tex->device, cx, cy, xscale, yscale, tex->edgew, tex->edgeh, alpha);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x55d340
+void BinkTexturesDrawSingle(BINKTEXTURES *tex, float x, float y, float xscale, float yscale, float alpha) {
+    BinkTexturesSetStates(tex, alpha);
+    tex->device->SetTexture(0, (IDirect3DBaseTexture9 *)tex->texture);
+    BinkDrawQuad(tex->device, x, y, xscale, yscale, tex->width, tex->height, alpha);
+}
+
+/* Locks the texture the first time and returns 0 the second (so the copy loop runs
+ * once). */
+// FUNCTION: BIONICLE 0x55d3a0
+int BinkTexturesLockSingle(BINKTEXTURES *tex, void **dest, int *pitch, int *type, int *x, int *y, int *w, int *h) {
+    D3DLOCKED_RECT lr;
+
+    if (!tex->next) {
+        if (dest != NULL || pitch != NULL) {
+            if (tex->texture->LockRect(0, &lr, NULL, 0) < 0) {
+                return 0;
+            }
+            if (dest != NULL) {
+                *dest = lr.pBits;
+            }
+            if (pitch != NULL) {
+                *pitch = lr.Pitch;
+            }
+            if (x != NULL) {
+                *x = 0;
+            }
+            if (y != NULL) {
+                *y = 0;
+            }
+            if (w != NULL) {
+                *w = tex->width;
+            }
+            if (h != NULL) {
+                *h = tex->height;
+            }
+        }
+        if (type != NULL) {
+            *type = tex->surfacetype;
+        }
+        tex->next = 1;
+        return 1;
+    }
+    tex->next = 0;
+    return 0;
+}
+
+/* One texture of the movie's size. If it can't be made, this writes through NULL (as
+ * the original does). */
+// FUNCTION: BIONICLE 0x55d460
+BINKTEXTURES *BinkTexturesCreateSingle(BINKD3D *d3d, unsigned int width, unsigned int height, int alpha, unsigned int tilesize) {
+    BINKTEXTURES *tex;
+    int bpp;
+
+    tex = (BINKTEXTURES *)malloc(sizeof(BINKTEXTURES));
+    if (tex == NULL) {
+        return NULL;
+    }
+    memset(tex, 0, sizeof(BINKTEXTURES));
+    if (alpha) {
+        bpp = d3d->bpp_alpha;
+    } else {
+        bpp = d3d->bpp;
+    }
+    tex->device = d3d->device;
+    tex->width = width;
+    tex->height = height;
+    tex->alpha = alpha;
+    tex->bpp = bpp;
+    tex->surfacetype = alpha ? d3d->surfacetype_alpha : d3d->surfacetype;
+    tex->format = alpha ? d3d->format_alpha : d3d->format;
+    tex->next = 0;
+    tex->texture = BinkCreateTexture(d3d->device, tex->format, tex->pitch, bpp, width, height);
+    if (tex->texture == NULL) {
+        free(tex);
+        tex = NULL;
+    }
+    tex->single = 1;
+    return tex;
 }
 
 // FUNCTION: BIONICLE 0x55d510
@@ -472,6 +854,17 @@ int BinkTexturesLock(BINKTEXTURES *tex, void **dest, int *pitch, int *type, int 
     return BinkTexturesLockTiled(tex, dest, pitch, type, x, y, w, h);
 }
 
+// FUNCTION: BIONICLE 0x55d560
+void BinkTexturesUnlock(BINKTEXTURES *tex) {
+    if (tex != NULL) {
+        if (tex->single) {
+            tex->texture->UnlockRect(0);
+            return;
+        }
+        tex->tiles[tex->next - 1]->UnlockRect(0);
+    }
+}
+
 /* One texture when the movie's size is a power of two (or the device allows any size),
  * else tiles. */
 // FUNCTION: BIONICLE 0x55d590
@@ -480,4 +873,18 @@ BINKTEXTURES *BinkTexturesCreate(BINKD3D *d3d, unsigned int width, unsigned int 
         return BinkTexturesCreateSingle(d3d, width, height, alpha, tilesize);
     }
     return BinkTexturesCreateTiled(d3d, width, height, alpha, tilesize);
+}
+
+// FUNCTION: BIONICLE 0x55d5f0
+void BinkTexturesFree(BINKTEXTURES *tex) {
+    if (tex != NULL) {
+        if (tex->single) {
+            if (tex->texture != NULL) {
+                tex->texture->Release();
+            }
+            free(tex);
+            return;
+        }
+        BinkTexturesFreeTiled(tex);
+    }
 }

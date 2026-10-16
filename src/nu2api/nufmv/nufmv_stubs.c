@@ -33,34 +33,3 @@ void BinkPlayerLostDevice(void *player) {
 void BinkPlayerResetDevice(void *player) {
 }
 
-// STUB: BIONICLE 0x55cd90
-void *BinkTexturesCreateTiled(void *d3d, unsigned int width, unsigned int height, int alpha, unsigned int tilesize) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x55d060
-int BinkTexturesLockTiled(void *tex, void **dest, int *pitch, int *type, int *x, int *y, int *w, int *h) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x55d160
-void BinkTexturesDrawTiled(void *tex, float x, float y, float xscale, float yscale, float alpha) {
-}
-
-// STUB: BIONICLE 0x55d340
-void BinkTexturesDrawSingle(void *tex, float x, float y, float xscale, float yscale, float alpha) {
-}
-
-// STUB: BIONICLE 0x55d3a0
-int BinkTexturesLockSingle(void *tex, void **dest, int *pitch, int *type, int *x, int *y, int *w, int *h) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x55d460
-void *BinkTexturesCreateSingle(void *d3d, unsigned int width, unsigned int height, int alpha, unsigned int tilesize) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x55d560
-void BinkTexturesUnlock(void *tex) {
-}

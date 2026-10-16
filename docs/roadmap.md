@@ -1544,12 +1544,24 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         added to `gcutscn.c`, exact.
       - Hook test: 784 functions redirected; the intro movies play through the
         hooked `NuFmvPlayV`.
-- [ ] `nufmv/pc/Bink/dsplay_bink.cpp` part 2: the 22 Direct3D functions (stubbed in
-      `nufmv/nufmv_stubs.c`): the player's render (`0x55bfd0`, 971 bytes), close,
-      init (format search with `CheckDeviceFormat`), open (`NuTexCreateEx` for movie
-      materials), lost/reset device, and RAD-sample-style texture tiles (create, lock,
-      draw quads with `DrawPrimitiveUP`, free). Needs an `IDirect3DDevice9` interface
-      declaration (our own, or `d3d9.h`); `0x55baa0` (`return 1`, no callers) too.
+- [x] `nufmv/pc/Bink/dsplay_bink.cpp` part 2: the texture half, with our own
+      `nu3d/d3d9_api.h` (the `IDirect3D9`, `IDirect3DDevice9` (all 119 methods),
+      `IDirect3DTexture9` and `IDirect3DSurface9` interfaces as C++ classes, method order
+      as in `d3d9.h`; no SDK needed). Exact (10): frame begin/end, `BinkCreateTexture`
+      (dynamic, else managed, cleared), the tiled and single texture sets' lock, unlock,
+      draw and free, and the single set's create. Effective (3): `BinkDrawQuad`,
+      `BinkTexturesSetStates`, `BinkTexturesDrawTiled`. `BinkTexturesCreateTiled` is 58%:
+      MSVC sinks the pure static `BinkRoundSize` calls and the pitch past `malloc` in ours
+      but not in the original.
+      - `BinkTexturesCreateSingle` keeps the original's bug: when the texture can't be
+        made it frees the set, then writes `single = 1` through NULL.
+      - Hook test: 797 functions redirected; the intro movies play through them.
+- [ ] `nufmv/pc/Bink/dsplay_bink.cpp` part 3: the player's Direct3D functions (stubbed in
+      `nufmv/nufmv_stubs.c`): render (`0x55bfd0`, 971 bytes: render target, states,
+      orthographic projection), `NuFmvClose` (`0x55bcf0`), init (`0x55c480`), the format
+      search (`0x55c850`, `CheckDeviceFormat`), open (`0x55c530`, `NuTexCreateEx` for movie
+      materials), close and lost/reset device (`0x55c6f0`–`0x55c7e0`), and `0x55baa0`
+      (`return 1`, no callers).
 
 Notes for later units:
 
