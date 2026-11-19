@@ -1736,6 +1736,30 @@ Notes for later units:
   `edbitsLookupInstance` (`0x51c570`: `NuGScnNumSpecials`/`GetSpecial`,
   `NuSpecialGetName`, `NuStrNICmp`).
 
+### M3: gameapi (game framework)
+
+Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
+merged through `tools/workspace.py merge`. Hook tests are batched per wave.
+
+- [x] `gameapi/gamelib/audio.c` part 1 (`0x4c18a0`–`0x4c3e20`, the game's sound layer over
+      NuSound): 28 exact, 5 near (`CRC_ProcessStringIgnoreCase` 86%, `SfxBit` 72%,
+      `GetSfxIdN` 97%, `PlaySfxByIdEx` 54%, `InitSoundInfo` 97%, `fnAudioGroup` 93%).
+      - **gameapi is built with `/Op`** (`tools/build.py`). The original's int→float
+        conversions round-trip through memory (`fild; fstp [t]; fld [t]`), and it keeps
+        `fdiv` by constants. `SetMusicVolume` matches only with `/Op`. edgra's 16
+        functions score the same either way.
+      - `fnAudioAudio` (`0x4c2210`) and `fnAudioSample` (`0x4c2230`, stubbed) are statics
+        that `pc_objects.csv` doesn't list; they're in the `audioCom` parser table
+        (`0x607fb8`). The PS2's `GroupBuffer_MakeGroup`/`AddToGroup` are inlined into
+        `fnAudioGroup` (`static __inline`).
+      - `NuSoundPlay` and `NuSoundPlayPri` are one function on PC (`0x572770`, ICF).
+        `NuSoundFlushLoops` and `NuSoundCancelCheckStereo` fold to the empty function.
+        New `nu2api/nusound3/nusound.h`.
+      - Part 2: `0x4c2ef0` (a static with register arguments that plays a stereo stream
+        from an offset), `MusicPreSeek`, `PlayMusic`, `PlayCutMusic` (`0x4c32d0`) and
+        `0x4c34c0`/`0x4c37f0`/`0x4c3950` (probably PauseGameMusic/RestoreGameMusic,
+        SwapMusic and SoundUpdate). `0x617a1c` is unplaced (PS2 `NUSOUND_STREAM_3`?).
+
 ## Needs from Chris
 
 - **DirectX SDK (April 2006)**, the release that shipped `d3dx9_30.dll`. The game uses

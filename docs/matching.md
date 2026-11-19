@@ -150,6 +150,11 @@ exact; `tools/permute.py` automates some of them.
   VU0 sub/scale pair written out (56% → 79%). `(max.x - min.x) * 0.5f` per component
   interleaved them.
 
+- **gameapi is built with `/Op`.** Its int→float conversions go through memory
+  (`mov [t], ecx; fild [t]; fstp [t]; fld [t]`), and it keeps `fdiv` by constants. Without
+  `/Op`, MSVC uses a plain `fild; fmul` and turns the division into a reciprocal multiply
+  (audio.c's `SetMusicVolume`, `PlayMusic`). The engine (`nu2api`) isn't built with it.
+
 ## Integers and control flow
 
 - `dec edi; test edi, edi; jle` is `if (--n <= 0)`; `n < 1` gives `cmp edi, 1; jl`
