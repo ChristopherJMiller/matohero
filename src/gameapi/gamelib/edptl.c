@@ -560,7 +560,7 @@ void edppHighlightNearest(void) {
                 if (NuFabs(distv.x) <= edpp_copy_size && NuFabs(distv.y) <= edpp_copy_size &&
                     NuFabs(distv.z) <= edpp_copy_size) {
                     edpp_copy_enclosed++;
-                    edbitsDrawCross(edpp_ptls[i].pos.x, edpp_ptls[i].pos.y, edpp_ptls[i].pos.z, 0.05f, -1, edpp_mtl);
+                    edbitsDrawDiagonalCross(edpp_ptls[i].pos.x, edpp_ptls[i].pos.y, edpp_ptls[i].pos.z, 0.05f, -1, edpp_mtl);
                 }
             }
         }
@@ -569,7 +569,7 @@ void edppHighlightNearest(void) {
                 NuVecSub(&offset_vec, &edpp_ptls[edpp_copy_source[i]].pos, &edpp_copy_source_vec);
                 NuVecRotateY(&offset_vec, &offset_vec, edpp_copyroty);
                 NuVecAdd(&new_pos, &edpp_cam_pos, &offset_vec);
-                edbitsDrawCross(new_pos.x, new_pos.y, new_pos.z, 0.05f, 0xff808080, edpp_mtl);
+                edbitsDrawDiagonalCross(new_pos.x, new_pos.y, new_pos.z, 0.05f, 0xff808080, edpp_mtl);
             }
         }
     } else if (edpp_curr != -1) {

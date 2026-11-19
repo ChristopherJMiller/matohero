@@ -8,6 +8,7 @@
 #include "nupad.h"
 #include "debris.h"
 #include "edtools/edui.h"
+#include "edbits.h"
 
 /* The particle-effect editor (gameapi/gamelib/edptl.c on the PS2; types and names are
  * the PS2's): placed effect instances, the effect-type editing menus, saving/loading
@@ -70,8 +71,6 @@ extern int edpp_copyroty;
 extern float edpp_offset;
 extern EDUIMENU *edpp_active_menu;
 extern NUFNT *ed_fnt;
-extern EDUIATTR edblack;
-extern EDUIATTR eddarkred;
 extern char edpp_effect_list;
 
 /* gameapi/gamelib/debris.c: the effect types' storage (PS2 name). */
@@ -97,14 +96,5 @@ void edppDeleteEffect(int effectid);
 void DebrisOrientation(int key, short rotz, short roty);
 void DebrisEmitterOrientation(int key, short emitrotz, short emitroty, short emitrotx);
 int LookupDebrisEffectPageIgnore(char *name, char pageid, int ignoreid);
-
-/* gameapi/gamelib/edbits.c (PS2 names; not decompiled yet). */
-extern int edbits_particle_level_page;
-extern NUGSCN *edbits_base_scene;
-void edbitsDrawCube(float cx, float cy, float cz, float dx, float dy, float dz, int rot1z, int rot1y, int rot1x,
-                    int rot2z, int rot2y, int diffuse, NUMTL *mtl);
-void edbitsDrawCross(float cx, float cy, float cz, float d, unsigned int diffuse, NUMTL *mtl);
-void edbitsDrawTorus(NUVEC *pos, float r1, float r2, float r3, unsigned int color, NUMTL *mtl);
-void edbitsDrawSphere(NUVEC *pos, float r, unsigned int colour, NUMTL *mtl);
 
 #endif

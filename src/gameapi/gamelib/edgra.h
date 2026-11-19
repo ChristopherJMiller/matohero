@@ -5,6 +5,7 @@
 #include "numath.h"
 #include "nugscn.h"
 #include "nupad.h"
+#include "edbits.h"
 
 typedef struct eduimenu_s EDUIMENU;
 
@@ -96,12 +97,6 @@ extern void *edgra_page_terrain[8];
 extern NUMTX *edgra_page_matrix_stack[8];
 extern int edgra_page_vectors_valid[8];
 extern NUGSCN *edgra_page_scene[8];
-
-/* gameapi/gamelib/edbits.c's registered scene and terrain (PS2 names). */
-extern NUGSCN *edbits_base_scene;
-extern void *edbits_base_terrain;
-extern int edbits_editmode;
-int edbitsLookupInstance(char *name, NUGSCN *base_scene);
 
 /* gameapi/gamelib/NewTerrain.c */
 void TerrainSetCur(void *CurrentScene);
