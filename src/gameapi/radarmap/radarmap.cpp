@@ -47,8 +47,8 @@ static void FixTC(float *tc) {
     int gt;
     int lt;
 
-    gt = 0;
     lt = 0;
+    gt = 0;
     for (n = 0; n < 3; n++) {
         if (tc[n * 2] > 1.0f) {
             gt = 1;
@@ -78,8 +78,8 @@ static void FixTC2(float *tc) {
     int gt;
     int lt;
 
-    gt = 0;
     lt = 0;
+    gt = 0;
     for (n = 0; n < 3; n++) {
         if (tc[n * 2] >= 0.9999f) {
             gt++;
