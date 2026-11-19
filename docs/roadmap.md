@@ -39,6 +39,23 @@ portable platform layer for Linux.
 
 ## Queue
 
+**Next up (set 2026-11-18).** The loop works this list top to bottom. It replaces "first
+unchecked task" while the list has entries. Each entry is still one or more single-unit
+iterations, and the detailed entries below get updated as usual.
+
+1. `nucore/rnc.c`: `NuPPUnpack` (`0x56d320`) and `NuPPLoadBuffer` (`0x56d6b0`), with
+   the rest of rnc.o on PC.
+2. `nu3d/NuHGobjEval.c`: 18 functions (~7.3 KB), none matched yet.
+3. The rest of nu3d by object, smallest first: `nurndr2d`, `nustream`, `nutimebar`,
+   `numtl`, `nuportal_gen`, `nuspecial`, `nudlist`, `nutex`. Check each against
+   `tools/objinfo.py`. Some `pc_objects.csv` placements, such as nuwater.o's 158
+   functions, look like misplaced PC-layer code.
+4. M1 polish: **Name the PC-only files**. This unblocks `pc/nurndr.c` part 3, the PC
+   sound layer and the `d3d*` wrappers.
+5. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
+
+Near-miss passes come after these, or when an entry stalls.
+
 ### M1: Groundwork
 
 - [x] **PS2 prototype ingestion.** `tools/extract_orig.py` pulls the ELF/MAP from the
@@ -1606,8 +1623,11 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
         `debkeydata` (`0x6c6fc8`) and `globaltime` (`0x6c6f8c`, from
         `DebrisStartOffsetEx`'s panel/global time choice).
       - Hook test: 806 functions redirected; Save Game screen as before.
-- [ ] One-function leftovers after nurain: glutils' `CreateAlphaBlendTexture`
-      (`0x5658a0`, 144 bytes) and rnc's stub `0x56d6b0` (`NuPPLoadBuffer`, 343 bytes).
+- [x] `gamelib/glutils.c` (new, with `glutils.h`): `CreateAlphaBlendTexture` (`0x5658a0`),
+      exact. On PC it is all that's left of glutils (no `CreateSubtractiveTexture`).
+      - Hook test: 807 functions redirected; Save Game screen as before.
+- [ ] rnc's `NuPPLoadBuffer` (`0x56d6b0`, 343 bytes, stubbed): now in "Next up" with the
+      rest of `nucore/rnc.c`.
 
 Notes for later units:
 
