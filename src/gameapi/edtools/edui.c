@@ -1046,6 +1046,18 @@ static int eduicbRenderGradPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
     return h;
 }
 
+/* Sets a colour picker's colour from HSV (inlined where used; no out-of-line copy). */
+__inline void eduiItemColourPickSetHSV(EDUIITEM *i, float h, float s, float v) {
+    EDUIITEM_COLOURPICK *cp;
+
+    cp = (EDUIITEM_COLOURPICK *)i;
+    cp->h = h;
+    cp->s = s;
+    cp->v = v;
+    cp->x = h / 360.0f;
+    cp->y = v;
+}
+
 /* Sets a colour picker's colour from RGB. */
 // FUNCTION: BIONICLE 0x4f8ce0
 void eduiItemColourPickSetRGB(EDUIITEM *i, float r, float g, float b) {
@@ -1137,11 +1149,7 @@ static unsigned int eduicbProcessGreyPick(EDUIMENU *m, EDUIITEM *item, float fra
     }
     if (ladj) {
         v = cp->v - (float)ladj / 4192.0f;
-        if (0.0f <= v) {
-            cp->v = v;
-            return 1;
-        }
-        cp->v = 0.0f;
+        cp->v = MAX(0.0f, v);
         return 1;
     }
     if (radj) {
@@ -2335,7 +2343,7 @@ void eduiCreateMessageMenu(EDUIMENU *menu, char *message, int flag) {
 /* Opens the gradient picker's menu: the colour (or an edit button), add, delete, copy and
  * paste. */
 // FUNCTION: BIONICLE 0x4fc050
-static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
+static void eduiAddGradPickCFG(EDUIITEM *i, EDUIMENU *m) {
     EDUIITEM *cp;
     EDUIGRADSTAGE *gs;
 
@@ -2354,7 +2362,7 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
             break;
         case EDUI_DATAGRADPICK:
             // STRING: BIONICLE 0x5dbbb4
-            cp = eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgCPPress, "GradEdit");
+            cp = eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgCPPress, "Edit");
             goto add;
         default:
             cp = eduiItemColourPickCreate((unsigned int)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
@@ -2362,11 +2370,7 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
         }
         gs = ((EDUIITEM_GRADPICK *)i)->pick;
         if (gs) {
-            ((EDUIITEM_COLOURPICK *)cp)->h = gs->h;
-            ((EDUIITEM_COLOURPICK *)cp)->x = ((EDUIITEM_COLOURPICK *)cp)->h / 360.0f;
-            ((EDUIITEM_COLOURPICK *)cp)->s = gs->s;
-            ((EDUIITEM_COLOURPICK *)cp)->v = gs->v;
-            ((EDUIITEM_COLOURPICK *)cp)->y = ((EDUIITEM_COLOURPICK *)cp)->v;
+            eduiItemColourPickSetHSV(cp, gs->h, gs->s, gs->v);
         }
     add:
         eduiMenuAddItem(gpcfg, cp);
@@ -2382,4 +2386,120 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
         edui_last_item->type = i->type;
         eduiMenuAttach(m, gpcfg);
     }
+}
+
+/* The gradient picker: the pad's directions step between stages, the triggers slide the
+ * picked stage's position between its neighbours, cross opens the adjust menu. */
+// FUNCTION: BIONICLE 0x4fc2d0
+static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
+    EDUIGRADSTAGE *gs;
+    EDUIGRADSTAGE *sel;
+    float lo;
+    float hi;
+    float pos;
+    int ladj;
+    int radj;
+    float v;
+
+    if (((EDUIITEM_GRADPICK *)item)->cbOnChange) {
+        ((EDUIITEM_GRADPICK *)item)->cbOnChange(m, item, pad->paddata);
+    }
+    if (pad->paddata_db & 0x40) {
+        eduiAddGradPickCFG(item, m);
+        return 0;
+    }
+    if (((EDUIITEM_GRADPICK *)item)->pick == NULL) {
+        ((EDUIITEM_GRADPICK *)item)->pick = ((EDUIITEM_GRADPICK *)item)->stages;
+    }
+    gs = ((EDUIITEM_GRADPICK *)item)->pick;
+    if (gs == NULL) {
+        return 0;
+    }
+    if (pad->paddata_db & 0x8000) {
+        sel = gs->prev;
+    } else {
+        if (!(pad->paddata_db & 0x2000)) {
+            if (pad->paddata & 0xa000) {
+                return 1;
+            }
+            lo = 0.0f;
+            hi = 1.0f;
+            if (gs->prev) {
+                lo = gs->prev->pos;
+            }
+            if (gs->succ) {
+                hi = gs->succ->pos;
+            }
+            ladj = pad->l2_alg;
+            if (pad->l1_alg) {
+                ladj = pad->l1_alg;
+            }
+            radj = pad->r2_alg;
+            if (pad->r1_alg) {
+                radj = pad->r1_alg;
+            }
+            if (ladj == 0) {
+                if (radj == 0) {
+                    return 0;
+                }
+                v = (float)radj / 15360.0f + gs->pos;
+                pos = hi;
+                if (v <= hi) {
+                    pos = v;
+                }
+            } else {
+                v = gs->pos - (float)ladj / 15360.0f;
+                pos = lo;
+                if (lo <= v) {
+                    gs->pos = v;
+                    ((EDUIITEM_GRADPICK *)item)->timer = 60;
+                    return 0;
+                }
+            }
+            gs->pos = pos;
+            ((EDUIITEM_GRADPICK *)item)->timer = 60;
+            return 0;
+        }
+        sel = gs->succ;
+    }
+    if (sel) {
+        ((EDUIITEM_GRADPICK *)item)->pick = sel;
+    }
+    return 1;
+}
+
+/* A gradient picker item. */
+// FUNCTION: BIONICLE 0x4fc450
+EDUIITEM *eduiItemGradPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt) {
+    EDUIITEM_GRADPICK *i;
+
+    i = (EDUIITEM_GRADPICK *)NuMemAllocAt(sizeof(EDUIITEM_GRADPICK), 2621);
+    if (i) {
+        memset(i, 0, sizeof(EDUIITEM_GRADPICK));
+        i->i.uval = uval;
+        i->i.type = EDUI_GRADPICK;
+        i->i.attr = *attr;
+        i->i.text_alignment = 2;
+        i->i.mxgroup = 0;
+        i->i.Process = eduicbProcessGradPick;
+        i->i.Render = eduicbRenderGradPick;
+        i->i.Destroy = eduicbItemGradPickDestroy;
+        eduiItemSetText(&i->i, txt);
+        i->cbOnChange = cbOnChange;
+        i->timer = 0;
+        return &i->i;
+    }
+    return NULL;
+}
+
+/* A gradient picker for greyscale values. */
+// FUNCTION: BIONICLE 0x4fc4f0
+EDUIITEM *eduiItemGreyGradPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt) {
+    EDUIITEM *i;
+
+    i = eduiItemGradPickCreate(uval, attr, cbOnChange, txt);
+    if (i) {
+        i->type = EDUI_GREYGRADPICK;
+    }
+    return i;
 }
