@@ -1,0 +1,6 @@
+; d3d9.dll as Bionicle.exe imports it: __stdcall names exported undecorated
+; (Direct3DCreate9). tools/implib.py builds build/d3d9.lib from this.
+; NAMETYPE: UNDECORATE
+LIBRARY d3d9
+EXPORTS
+    Direct3DCreate9@4

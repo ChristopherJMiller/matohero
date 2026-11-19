@@ -508,6 +508,9 @@ void d3dVBUnlock(IDirect3DVertexBuffer9 *vb) {
 
 /* Part 2 */
 
+/* The game window (defined with C++ linkage in dsplay_bink.cpp for now). */
+extern HWND pc_hwnd;
+
 /* PC platform layer functions (pcapi.cpp, not decompiled yet). */
 extern "C" {
 int PcIsVistaOrLater(void);
@@ -515,7 +518,6 @@ void PCReleaseRenderResources(void);
 void PCRecreateRenderResources(void);
 void PCSetVideoMode(int width, int height, int refresh, int windowed);
 void PCGraphicsFatalDiagnostic(void *state, const char *format, ...);
-extern HWND pc_hwnd;
 extern int pc_app_active;
 extern int nurndr_pixel_width;
 extern int nurndr_pixel_height;
