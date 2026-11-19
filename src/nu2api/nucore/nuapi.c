@@ -21,8 +21,8 @@ int NuRndrSwapScreenEx(int hRT, void (*fn)());
 extern int pc_app_active;
 void PCFrameLock(void);
 void PCFrameUnlock(void);
-void PCSoundPause(void);
-void PCSoundResume(void);
+void NuSound3SuspendForFocus(void);
+void NuSound3ResumeAfterFocus(void);
 int PCProcessMessages(void);
 void PCCheckDevice(void);
 
@@ -69,7 +69,7 @@ float NuFrameEnd(void) {
     nuapi.frame_start = current_time;
 
     if (!pc_app_active) {
-        PCSoundPause();
+        NuSound3SuspendForFocus();
         while (!pc_app_active) {
             Sleep(1);
             if (!PCProcessMessages()) {
@@ -77,7 +77,7 @@ float NuFrameEnd(void) {
             }
         }
         PCCheckDevice();
-        PCSoundResume();
+        NuSound3ResumeAfterFocus();
     } else {
         PCProcessMessages();
         PCCheckDevice();

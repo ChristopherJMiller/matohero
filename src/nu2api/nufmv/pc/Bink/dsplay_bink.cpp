@@ -101,13 +101,13 @@ extern "C" {
 extern int pc_app_active;
 int PCProcessMessages(void);
 void PCCheckDevice(void);
-void PCFmvBegin(int stopstreams);
+void NuFmvStopSound(int stopstreams);
 void PCFmvEnd(void);
 int NuRndrBeginScene(int hRT);
 void NuRndrEndScene(void);
 
 /* The PC platform layer and renderer (names ours). */
-void *PCGetDirectSound(void);
+void *NuFmvGetSoundFactory(void);
 IDirect3DDevice9 *d3dGetDevice(void);
 void d3dSetRenderTarget(int index, IDirect3DSurface9 *surface);
 void d3dRelease(void **obj);
@@ -282,7 +282,7 @@ int NuFmvPlayV(NUFMV_PLAYTOK tokid, ...) {
         }
     }
     if (fname != NULL) {
-        PCFmvBegin(stopstreams);
+        NuFmvStopSound(stopstreams);
         NuFileGetCurrentDirectory(path);
         NuStrCat(path, fname);
         ext = NuStrIStr(path + 1, ".");
@@ -370,7 +370,7 @@ int NuFmvOpen(char *filename, float volume, int aspect, int audiochannel) {
     nufmv_rt = NULL;
     nufmv_depth = NULL;
     if (!nufmv_d3d_ready) {
-        if (!BinkD3DInit(pc_hwnd, pc_display.d3d, d3dGetDevice(), PCGetDirectSound())) {
+        if (!BinkD3DInit(pc_hwnd, pc_display.d3d, d3dGetDevice(), NuFmvGetSoundFactory())) {
             NuFmvClose();
             return 0;
         }

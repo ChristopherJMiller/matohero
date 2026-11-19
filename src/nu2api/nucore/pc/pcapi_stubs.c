@@ -31,14 +31,6 @@ void PCFrameLock(void) {
 void PCFrameUnlock(void) {
 }
 
-// STUB: BIONICLE 0x573030
-void PCSoundPause(void) {
-}
-
-// STUB: BIONICLE 0x5717b0
-void PCSoundResume(void) {
-}
-
 // STUB: BIONICLE 0x57b490
 int PCProcessMessages(void) {
     return 0;
@@ -54,20 +46,9 @@ void PCCheckDevice(void) {
 void PCGetSaveFolder(char *path) {
 }
 
-/* Before a movie: stops the music and stream channels if asked and waits for them
- * (name ours). */
-// STUB: BIONICLE 0x572fb0
-void PCFmvBegin(int stopstreams) {
-}
-
 /* After a movie (name ours). */
 // STUB: BIONICLE 0x57a630
 void PCFmvEnd(void) {
 }
 
-/* The sound layer's DirectSound object (name ours). */
-// STUB: BIONICLE 0x572360
-void *PCGetDirectSound(void) {
-    return 0;
-}
 
