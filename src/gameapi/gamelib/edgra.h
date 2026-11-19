@@ -6,8 +6,7 @@
 #include "nugscn.h"
 #include "nupad.h"
 #include "edbits.h"
-
-typedef struct eduimenu_s EDUIMENU;
+#include "edtools/edui.h"
 
 /* The editor's grass clumps (gameapi/gamelib/edgra.c on the PS2; types are the PS2's). */
 
@@ -103,9 +102,6 @@ void TerrainSetCur(void *CurrentScene);
 void *TerrainGetCur(void);
 
 
-/* static in edgra.c; a stub stands in for it */
-void edgraInitOptMenu(void);
-
 void edgraSetup(VARIPTR *buffer, VARIPTR buffer_end, int numclumps, int numindclumps, int numunitsperindclump);
 void edgraCalculatePage(char pageid, int shadowcast);
 void edgraStartPage(char pageid);
@@ -124,5 +120,6 @@ int edgraLoadPage(char *file, NUGSCN *base_scene, void *terrain, VARIPTR *ptr, V
 void edgraDoInput(NUPAD *pad);
 void edgraSortVectorBuffer(int ix);
 void edgraDetermineNearestClump(float ndist);
+void edgraDrawCursor(void);
 
 #endif
