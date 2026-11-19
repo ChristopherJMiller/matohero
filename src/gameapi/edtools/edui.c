@@ -16,14 +16,50 @@
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
+// GLOBAL: BIONICLE 0x608fa4
+static float slider_acceleration = 0.016666668f;
+
+// GLOBAL: BIONICLE 0x608fa8
+static char *textcaps[4] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL ", "ZXCVBNM<> "};
+
+// GLOBAL: BIONICLE 0x608fb8
+static char *textlow[4] = {"1234567890", "qwertyuiop", "asdfghjkl ", "zxcvbnm<> "};
+
 // GLOBAL: BIONICLE 0x608fc8
 static char *TextPickCopyHelp = "Copy L2+R2 Paste L1+R1"; // STRING: BIONICLE 0x5dbaa8
 
 // GLOBAL: BIONICLE 0x608fcc
 static int cursor_period = 32;
 
+// GLOBAL: BIONICLE 0x608fd0
+int edui_filepick_listsize = 8;
+
+// GLOBAL: BIONICLE 0x608fe0
+static int rep_timer = 30;
+
+// GLOBAL: BIONICLE 0x608fe4
+static float dynascale = 1.0f;
+
+// GLOBAL: BIONICLE 0x6c75a0
+static float tp_right_rept;
+
+// GLOBAL: BIONICLE 0x6c75a4
+static float tp_up_rept;
+
+// GLOBAL: BIONICLE 0x6c75ac
+static EDUIMENU *tpent;
+
+// GLOBAL: BIONICLE 0x6c75b0
+static float tp_left_rept;
+
+// GLOBAL: BIONICLE 0x6c75b4
+static EDUIMENU *gpcfg;
+
 // GLOBAL: BIONICLE 0x6c75b8
 static char *textrow[4];
+
+// GLOBAL: BIONICLE 0x6c75d4
+static float tp_down_rept;
 
 // GLOBAL: BIONICLE 0x6c75d8
 static int item_width;
@@ -43,11 +79,29 @@ static float clipv;
 // GLOBAL: BIONICLE 0x6c75f0
 static float clipg;
 
+// GLOBAL: BIONICLE 0x6c75f4
+static float framefix;
+
+// GLOBAL: BIONICLE 0x6c75f8
+static EDUIMENU *active_menu;
+
 // GLOBAL: BIONICLE 0x6c7600
 static char TextPickCopyBuffer[64];
 
 // GLOBAL: BIONICLE 0x6c7640
 static int cursor_flash;
+
+// GLOBAL: BIONICLE 0x6c765c
+static float accel;
+
+// GLOBAL: BIONICLE 0x6c7660
+static float up_rept;
+
+// GLOBAL: BIONICLE 0x6c7664
+static float down_rept;
+
+// GLOBAL: BIONICLE 0x3556aa8
+EDUIMENU *edui_messagemenu;
 
 // GLOBAL: BIONICLE 0x3556ac0
 NUMTL *uimtls[UIMTL_CNT];
@@ -211,7 +265,7 @@ __inline void eduicbItemDestroy(EDUIMENU *m, EDUIITEM *i) {
 /* Appends an item. The PS2's eduiMenuAddItem and eduiMenuAddItemLast are the same code;
  * the linker folded them on PC. */
 // FUNCTION: BIONICLE 0x4f7380
-EDUIITEM *eduiMenuAddItem(EDUIMENU *m, EDUIITEM *i) {
+__inline EDUIITEM *eduiMenuAddItem(EDUIMENU *m, EDUIITEM *i) {
     if (m->tail) {
         m->tail->succ = i;
     } else {
@@ -445,7 +499,7 @@ void eduiMenuSetDisabled(EDUIMENU *menu, int disabled) {
 
 /* Chains a child menu after the last of parent's children. */
 // FUNCTION: BIONICLE 0x4f77e0
-int eduiMenuAttach(EDUIMENU *parent, EDUIMENU *child) {
+__inline int eduiMenuAttach(EDUIMENU *parent, EDUIMENU *child) {
     EDUIMENU *actual_parent;
 
     if (child->parent == NULL) {
@@ -882,4 +936,1450 @@ EDUIGRADSTAGE *eduiGradStageAddRGB(EDUIITEM *i, float pos, float r, float g, flo
 
     RGBtoHSV(r, g, b, &h, &s, &v);
     return eduiGradStageAdd(i, pos, h, s, v);
+}
+
+/* Removes a gradient stage from the list (the picked one moves to a neighbour) and frees
+ * it. */
+// FUNCTION: BIONICLE 0x4f88d0
+__inline void eduiGradStageDelete(EDUIITEM *i, EDUIGRADSTAGE *gs) {
+    EDUIITEM_GRADPICK *gp;
+
+    gp = (EDUIITEM_GRADPICK *)i;
+    if (gs->prev) {
+        gs->prev->succ = gs->succ;
+    } else {
+        gp->stages = gs->succ;
+    }
+    if (gs->succ) {
+        gs->succ->prev = gs->prev;
+    }
+    gp->pick = gs->succ ? gs->succ : gs->prev;
+    NuMemFreeAt(gs, 2560);
+}
+
+/* Reads the stages of a gradient picker into data (up to dcnt of them); returns how many
+ * there are. */
+// FUNCTION: BIONICLE 0x4f8920
+int eduiGradPickRead(EDUIITEM *i, EDUIGPDATA *data, int dcnt) {
+    int scnt;
+    float r;
+    float g;
+    float b;
+    EDUIGRADSTAGE *gs;
+
+    scnt = 0;
+    for (gs = ((EDUIITEM_GRADPICK *)i)->stages; gs; gs = gs->succ) {
+        if (scnt < dcnt) {
+            data[scnt].pos = gs->pos;
+            data[scnt].h = gs->h;
+            data[scnt].s = gs->s;
+            data[scnt].v = gs->v;
+            HSVtoRGB(gs->h, gs->s, gs->v, &r, &g, &b);
+            data[scnt].r = r;
+            data[scnt].g = g;
+            data[scnt].b = b;
+            data[scnt].col = (((((char)0x80 << 8) | (int)(b * 255.0f)) << 8 | (int)(g * 255.0f)) << 8) | (int)(r * 255.0f);
+            data[scnt].data = gs->data;
+        }
+        scnt++;
+    }
+    return scnt;
+}
+
+/* Destroys a gradient picker: its stages, then the item. */
+// FUNCTION: BIONICLE 0x4f8a20
+static void eduicbItemGradPickDestroy(EDUIMENU *m, EDUIITEM *i) {
+    while (((EDUIITEM_GRADPICK *)i)->stages) {
+        eduiGradStageDelete(i, ((EDUIITEM_GRADPICK *)i)->stages);
+    }
+    NuMemFreeAt(i, 2610);
+}
+
+/* Draws a gradient picker: its label (or the picked stage's position), the gradient and a
+ * box for each stage. Returns its height. */
+// FUNCTION: BIONICLE 0x4f8a90
+static int eduicbRenderGradPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
+    EDUIITEM_GRADPICK *gp;
+    int h;
+    int yoff;
+    int px;
+    EDUIGRADSTAGE *gs;
+    float lastpos;
+    NUCOLOUR32 lastcol;
+
+    gp = (EDUIITEM_GRADPICK *)item;
+    item->xp = x;
+    item->yp = y;
+    h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 2;
+    yoff = (int)(NuQFntHeight(system_qfont) * 0.125f + NuQFntBaseline(system_qfont));
+    NuRndrRect2di(x << 4, y << 3, w << 4, h << 3, item->attr.bcol[item->highlight], uimtls[ui_bgmtl]);
+    NuQFntSet(system_qfont);
+    NuQFntSetColour(system_qfont, item->attr.acol[item->highlight]);
+    if (gp->timer && gp->pick) {
+        // STRING: BIONICLE 0x5dbb30
+        NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, "%1.03f", gp->pick->pos);
+        gp->timer--;
+    } else {
+        NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, item->txt);
+    }
+    gs = gp->stages;
+    if (gs) {
+        lastpos = gs->pos;
+        lastcol = gs->col;
+        for (gs = gs->succ; gs; gs = gs->succ) {
+            eduiRenderGradBar(x, y + (h >> 1), w, h >> 1, lastpos, gs->pos, lastcol, gs->col);
+            lastpos = gs->pos;
+            lastcol = gs->col;
+        }
+    }
+    for (gs = gp->stages; gs; gs = gs->succ) {
+        px = (int)((float)w * gs->pos) + x - 2;
+        NuRndrRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, gs->col, uimtls[UIMTL_SOLID]);
+        if (gs == gp->pick) {
+            NuRndrLineRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, 0x80ffffff,
+                              uimtls[UIMTL_SOLID]);
+        } else {
+            NuRndrLineRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, 0x80000000,
+                              uimtls[UIMTL_SOLID]);
+        }
+    }
+    return h;
+}
+
+/* Sets a colour picker's colour from RGB. */
+// FUNCTION: BIONICLE 0x4f8ce0
+void eduiItemColourPickSetRGB(EDUIITEM *i, float r, float g, float b) {
+    EDUIITEM_COLOURPICK *cp;
+
+    cp = (EDUIITEM_COLOURPICK *)i;
+    RGBtoHSV(r, g, b, &cp->h, &cp->s, &cp->v);
+    cp->x = cp->h / 360.0f;
+    cp->y = cp->v;
+}
+
+/* Moves the colour picker's cursor with the left stick (the right and left triggers change
+ * the saturation); the cross button calls the callback. */
+// FUNCTION: BIONICLE 0x4f8d20
+static unsigned int eduicbProcessColourPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
+    EDUIITEM_COLOURPICK *cp;
+    int dx;
+    int dy;
+    float v;
+
+    cp = (EDUIITEM_COLOURPICK *)item;
+    dx = pad->l_alg_x - 128;
+    if (dx > 0) {
+        if (dx < 32) {
+            dx = 0;
+        } else {
+            dx = (dx - 32) * 255 / 223;
+        }
+    } else if (dx > -32) {
+        dx = 0;
+    } else {
+        dx = (dx + 32) * 255 / 223;
+    }
+    dy = pad->l_alg_y - 128;
+    if (dy > 0) {
+        if (dy < 32) {
+            dy = 0;
+        } else {
+            dy = (dy - 32) * 255 / 223;
+        }
+    } else if (dy > -32) {
+        dy = 0;
+    } else {
+        dy = (dy + 32) * 255 / 223;
+    }
+    cp->x = (float)dx * frametime * 0.01f + cp->x;
+    cp->y = (float)dy * frametime * 0.01f + cp->y;
+    cp->x = MIN(1.0f, MAX(0.0f, cp->x));
+    cp->y = MIN(1.0f, MAX(0.0f, cp->y));
+    if (pad->l2_alg) {
+        v = cp->s - (float)pad->l2_alg * frametime * 0.005f;
+        if (0.0f <= v) {
+            cp->s = v;
+            return 1;
+        }
+        cp->s = 0.0f;
+        return 1;
+    }
+    if (pad->r2_alg) {
+        cp->s = (float)pad->r2_alg * frametime * 0.005f + cp->s;
+        cp->s = MIN(1.0f, cp->s);
+        return 1;
+    }
+    cp->h = cp->x * 360.0f;
+    cp->v = cp->y;
+    HSVtoRGB(cp->h, cp->s, cp->v, &cp->r, &cp->g, &cp->b);
+    if ((pad->paddata_db & 0x40) && cp->cbOnPress) {
+        cp->cbOnPress(m, item, pad->paddata);
+    }
+    return 0;
+}
+
+/* The grey picker: the triggers move the value; the callback fires on cross. */
+// FUNCTION: BIONICLE 0x4f8ff0
+static unsigned int eduicbProcessGreyPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
+    EDUIITEM_COLOURPICK *cp;
+    int ladj;
+    int radj;
+    float v;
+
+    cp = (EDUIITEM_COLOURPICK *)item;
+    ladj = pad->l2_alg;
+    radj = pad->r2_alg;
+    if (pad->l1_alg) {
+        ladj = pad->l1_alg;
+    }
+    if (pad->r1_alg) {
+        radj = pad->r1_alg;
+    }
+    if (ladj) {
+        v = cp->v - (float)ladj / 4192.0f;
+        if (0.0f <= v) {
+            cp->v = v;
+            return 1;
+        }
+        cp->v = 0.0f;
+        return 1;
+    }
+    if (radj) {
+        v = (float)radj / 4192.0f + cp->v;
+        cp->v = MIN(1.0f, v);
+        return 1;
+    }
+    cp->s = 0.0f;
+    cp->h = 0.0f;
+    if ((pad->paddata_db & 0x40) && cp->cbOnPress) {
+        cp->cbOnPress(m, item, pad->paddata);
+    }
+    return 0;
+}
+
+/* Draws the colour picker: the hue/value box with a cross at the cursor, the saturation
+ * strip and a swatch of the colour. Returns its height. */
+// FUNCTION: BIONICLE 0x4f90f0
+static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
+    EDUIITEM_COLOURPICK *cp;
+    int h;
+    int h8;
+    int b;
+    float r;
+    float g;
+    float bl;
+    NUCOLOUR32 col0;
+    NUCOLOUR32 col1;
+
+    cp = (EDUIITEM_COLOURPICK *)item;
+    h = w * 3 / 4;
+    item->xp = x;
+    item->yp = y;
+    eduiRenderGradBox(x, y, w, h, 0.0f, 0.16666667f, 0x80000000, 0x80000000, 0x800000ff, 0x8000ffff, 8);
+    eduiRenderGradBox(x, y, w, h, 0.16666667f, 0.33333334f, 0x80000000, 0x80000000, 0x8000ffff, 0x8000ff00, 8);
+    eduiRenderGradBox(x, y, w, h, 0.33333334f, 0.5f, 0x80000000, 0x80000000, 0x8000ff00, 0x80ffff00, 8);
+    eduiRenderGradBox(x, y, w, h, 0.5f, 0.6666667f, 0x80000000, 0x80000000, 0x80ffff00, 0x80ff0000, 8);
+    eduiRenderGradBox(x, y, w, h, 0.6666667f, 0.8333333f, 0x80000000, 0x80000000, 0x80ff0000, 0x80ff00ff, 8);
+    eduiRenderGradBox(x, y, w, h, 0.8333333f, 1.0f, 0x80000000, 0x80000000, 0x80ff00ff, 0x800000ff, 8);
+    NuRndrLine2di(x << 4, (int)((float)h * cp->y + (float)y) << 3, ((x + w) << 4) - 16,
+                  (int)((float)h * cp->y + (float)y) << 3, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)w * cp->x + (float)x) << 4, y << 3, (int)((float)w * cp->x + (float)x) << 4,
+                  ((y + h) << 3) - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    h8 = w / 8;
+    HSVtoRGB(cp->h, 1.0f, cp->v, &r, &g, &bl);
+    col1 = (((((char)0x80 << 8) | (int)(r * 255.0f)) << 8 | (int)(g * 255.0f)) << 8) | (int)(bl * 255.0f);
+    HSVtoRGB(cp->h, 0.0f, cp->v, &r, &g, &bl);
+    col0 = (((((char)0x80 << 8) | (int)(r * 255.0f)) << 8 | (int)(g * 255.0f)) << 8) | (int)(bl * 255.0f);
+    eduiRenderGradBar(x, y + h, w, h8, 0.0f, 1.0f, col0, col1);
+    b = (h8 & ~1) + (y + h) * 2;
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, (y + h) << 3,
+                  (int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)x) << 4, (y + h) << 3,
+                  (int)((float)(w - 2) * cp->s + (float)x) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, (y + h) << 3,
+                  (int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, b * 4,
+                  (int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, ((y + h + h8) << 3) - 8, 0x80000000,
+                  uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)x) << 4, b * 4,
+                  (int)((float)(w - 2) * cp->s + (float)x) << 4, ((y + h + h8) << 3) - 8, 0x80000000,
+                  uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, b * 4,
+                  (int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, ((y + h + h8) << 3) - 8, 0x80000000,
+                  uimtls[UIMTL_SOLID]);
+    HSVtoRGB(cp->h, cp->s, cp->v, &r, &g, &bl);
+    col0 = (((((char)0x80 << 8) | (int)(r * 255.0f)) << 8 | (int)(g * 255.0f)) << 8) | (int)(bl * 255.0f);
+    eduiRenderGradBar(x, y + h + h8, w, h8, 0.0f, 1.0f, col0, col0);
+    return w;
+}
+
+/* Draws the grey picker: a black to white bar with a marker at the value. Returns its
+ * height. */
+// FUNCTION: BIONICLE 0x4f95d0
+static int eduicbRenderGreyPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
+    EDUIITEM_COLOURPICK *cp;
+    int h;
+    int b;
+
+    cp = (EDUIITEM_COLOURPICK *)item;
+    h = w / 4;
+    item->xp = x;
+    item->yp = y;
+    eduiRenderGradBar(x, y, w, h, 0.0f, 1.0f, 0x80000000, 0x80ffffff);
+    b = (h & ~1) + y * 2;
+    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)(x + 1)) << 4, y << 3,
+                  (int)((float)(w - 2) * cp->v + (float)(x + 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)x) << 4, y << 3,
+                  (int)((float)(w - 2) * cp->v + (float)x) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)(x - 1)) << 4, y << 3,
+                  (int)((float)(w - 2) * cp->v + (float)(x - 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)(x + 1)) << 4, b * 4,
+                  (int)((float)(w - 2) * cp->v + (float)(x + 1)) << 4, ((y + h) << 3) - 8, 0x80000000,
+                  uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)x) << 4, b * 4,
+                  (int)((float)(w - 2) * cp->v + (float)x) << 4, ((y + h) << 3) - 8, 0x80000000,
+                  uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)(x - 1)) << 4, b * 4,
+                  (int)((float)(w - 2) * cp->v + (float)(x - 1)) << 4, ((y + h) << 3) - 8, 0x80000000,
+                  uimtls[UIMTL_SOLID]);
+    return h;
+}
+
+/* The texture picker: the left stick moves the cursor, the triggers zoom, circle toggles
+ * which of the two cursors and cross calls the callback. */
+// FUNCTION: BIONICLE 0x4f97a0
+static unsigned int eduicbProcessTexturePick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
+    EDUIITEM_TEXTUREPICK *tp;
+    int dx;
+    int dy;
+    int ladj;
+    int radj;
+    float v;
+
+    tp = (EDUIITEM_TEXTUREPICK *)item;
+    dx = pad->l_alg_x - 128;
+    if (dx > 0) {
+        if (dx < 32) {
+            dx = 0;
+        } else {
+            dx = (dx - 32) * 255 / 223;
+        }
+    } else if (dx > -32) {
+        dx = 0;
+    } else {
+        dx = (dx + 32) * 255 / 223;
+    }
+    dy = pad->l_alg_y - 128;
+    if (dy > 0) {
+        if (dy < 32) {
+            dy = 0;
+        } else {
+            dy = (dy - 32) * 255 / 223;
+        }
+    } else if (dy > -32) {
+        dy = 0;
+    } else {
+        dy = (dy + 32) * 255 / 223;
+    }
+    tp->x[tp->which] = (float)dx / (tp->zoom * 8192.0f) + tp->x[tp->which];
+    tp->y[tp->which] = (float)dy / (tp->zoom * 8192.0f) + tp->y[tp->which];
+    tp->x[tp->which] = MIN(1.0f, MAX(0.0f, tp->x[tp->which]));
+    tp->y[tp->which] = MIN(1.0f, MAX(0.0f, tp->y[tp->which]));
+    ladj = pad->l2_alg;
+    radj = pad->r2_alg;
+    if (pad->l1_alg) {
+        ladj = pad->l1_alg;
+    }
+    if (pad->r1_alg) {
+        radj = pad->r1_alg;
+    }
+    if (ladj) {
+        v = tp->zoom - (float)ladj / 4192.0f;
+        tp->zoom = MAX(1.0f, v);
+        return 1;
+    }
+    if (radj) {
+        v = (float)radj / 4192.0f + tp->zoom;
+        tp->zoom = MIN(16.0f, v);
+        return 1;
+    }
+    if (pad->paddata_db & 0x100) {
+        tp->x[tp->which] = (float)(int)(tp->x[tp->which] * 256.0f) / 256.0f;
+        tp->y[tp->which] = (float)(int)(tp->y[tp->which] * 256.0f) / 256.0f;
+    }
+    if (pad->paddata_db & 0x80) {
+        tp->which = tp->which != 1;
+    }
+    if ((pad->paddata_db & 0x40) && tp->cbOnPress) {
+        tp->cbOnPress(m, item, pad->paddata);
+    }
+    return 0;
+}
+
+/* Draws the texture picker: the picked part of the texture with a cross for each of the
+ * two cursors, and the active cursor's position. Returns its height. */
+// FUNCTION: BIONICLE 0x4f9ad0
+static int eduicbRenderTexturePick(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
+    EDUIITEM_TEXTUREPICK *tp;
+    int h;
+    int yoff;
+    unsigned int col[2];
+    float tx;
+    float ty;
+    float tw;
+    float th;
+    float ox[2];
+    float oy[2];
+    int i;
+
+    tp = (EDUIITEM_TEXTUREPICK *)item;
+    item->xp = x;
+    item->yp = y;
+    th = tw = 1.0 / tp->zoom;
+    tx = tp->x[tp->which] - 0.5 / tp->zoom;
+    ty = tp->y[tp->which] - 0.5 / tp->zoom;
+    tx = MAX(0.0f, tx);
+    tx = MIN(1.0f - tw, tx);
+    ty = MAX(0.0f, ty);
+    ty = MIN(1.0f - th, ty);
+    for (i = 0; i < 2; i++) {
+        ox[i] = (tp->x[i] - tx) / tw;
+        ox[i] = MIN(1.0f, MAX(0.0f, ox[i]));
+        oy[i] = (tp->y[i] - ty) / th;
+        oy[i] = MIN(1.0f, MAX(0.0f, oy[i]));
+    }
+    col[0] = 0x807f7f7f;
+    col[1] = 0x807f7f7f;
+    col[tp->which] = 0x80ffffff;
+    NuRndrRectUV2di(x << 4, y << 3, w << 4, w << 3, tx, ty, tw + tx, th + ty, 0x80808080, tp->mtl);
+    for (i = 0; i < 2; i++) {
+        NuRndrLine2di(x << 4, (int)((float)w * oy[i] + (float)y) << 3, ((x + w) << 4) - 16,
+                      (int)((float)w * oy[i] + (float)y) << 3, col[i], uimtls[UIMTL_SOLID]);
+        NuRndrLine2di((int)((float)w * ox[i] + (float)x) << 4, y << 3, (int)((float)w * ox[i] + (float)x) << 4,
+                      ((y + w) << 3) - 8, col[i], uimtls[UIMTL_SOLID]);
+    }
+    h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 3;
+    yoff = (int)(NuQFntHeight(system_qfont) * 0.125f + NuQFntBaseline(system_qfont));
+    NuRndrRect2di(x << 4, (y + w) << 3, w << 4, h << 3, item->attr.bcol[item->highlight], uimtls[ui_bgmtl]);
+    NuQFntSet(system_qfont);
+    NuQFntSetColour(system_qfont, item->attr.acol[item->highlight]);
+    // STRING: BIONICLE 0x5dbb4c
+    NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + ((y + w) << 3), 2, "%1.03f,%1.03f",
+                  tp->x[tp->which] * 256.0f, tp->y[tp->which] * 256.0f);
+    return h + w;
+}
+
+/* Sets a slider's value, (optionally) showing it for a while and calling its callback. */
+// FUNCTION: BIONICLE 0x4f9f10
+void eduiItemSliderSetValEx(EDUIITEM *i, float val, int show, int cb) {
+    EDUIITEM_SLIDER *s;
+
+    s = (EDUIITEM_SLIDER *)i;
+    s->actval = val;
+    s->val = (val - s->start) / s->rng;
+    if (show) {
+        s->timer = 60;
+    }
+    if (cb && s->OnChange) {
+        s->OnChange(NULL, i, 0);
+    }
+}
+
+/* Sets the printf format of a slider's value, reallocating when it gets longer. */
+// FUNCTION: BIONICLE 0x4f9f60
+void eduiItemSliderSetFmt(EDUIITEM *i, char *fmt) {
+    EDUIITEM_SLIDER *s;
+
+    s = (EDUIITEM_SLIDER *)i;
+    if (s->fmt != NULL) {
+        if (NuStrLen(s->fmt) < NuStrLen(fmt)) {
+            NuMemFreeAt(s->fmt, 3924);
+            s->fmt = (char *)NuMemAllocAt(NuStrLen(fmt) + 1, 3925);
+        }
+    } else {
+        s->fmt = (char *)NuMemAllocAt(NuStrLen(fmt) + 1, 3929);
+    }
+    NuStrCpy(s->fmt, fmt);
+}
+
+/* Sets how much a slider moves per step. */
+// FUNCTION: BIONICLE 0x4f9fe0
+void eduiItemSliderSetGranularity(EDUIITEM *i, float granularity) {
+    ((EDUIITEM_SLIDER *)i)->granularity = granularity;
+}
+
+/* Slider item: frees the format as well. */
+// FUNCTION: BIONICLE 0x4f9ff0
+static void eduicbItemSliderDestroy(EDUIMENU *m, EDUIITEM *i) {
+    if (((EDUIITEM_SLIDER *)i)->fmt) {
+        NuMemFreeAt(((EDUIITEM_SLIDER *)i)->fmt, 3952);
+    }
+    eduicbItemDestroy(m, i);
+}
+
+/* The slider: left and right step the value (accelerating while held), the triggers move
+ * it smoothly, both together reset it to 0 or 1. */
+// FUNCTION: BIONICLE 0x4fa050
+static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
+    EDUIITEM_SLIDER *s;
+    float scale;
+    float v;
+
+    s = (EDUIITEM_SLIDER *)item;
+    if ((pad->paddata & 4) && (pad->paddata & 8)) {
+        if (s->start <= 0.0f && s->rng + s->start >= 0.0f) {
+            s->actval = 0.0f;
+        } else if (s->start <= 1.0 && s->rng + s->start >= 1.0) {
+            s->actval = 1.0f;
+        } else {
+            rep_timer = 30;
+            return 0;
+        }
+        s->timer = 60;
+        s->val = (s->actval - s->start) / s->rng;
+        if (s->OnChange) {
+            s->OnChange(m, item, pad->paddata);
+        }
+        rep_timer = 30;
+        return 0;
+    }
+    if (pad->paddata & 4) {
+        rep_timer--;
+        if (rep_timer < 0) {
+            rep_timer = 0;
+        } else if (rep_timer != 0 && !(pad->paddata_db & 4)) {
+            return 0;
+        }
+        scale = dynascale * s->granularity;
+        s->actval = MAX(s->start, s->actval - scale);
+        if (s->actval <= 0.0f) {
+            s->actval = s->actval - scale / 2.0;
+        } else {
+            s->actval = scale / 2.0 + s->actval;
+        }
+        scale = (float)(int)(s->actval / scale);
+        scale = scale * dynascale * s->granularity;
+        s->actval = scale;
+    } else if (pad->paddata & 8) {
+        rep_timer--;
+        if (rep_timer < 0) {
+            rep_timer = 0;
+        } else if (rep_timer != 0 && !(pad->paddata_db & 8)) {
+            return 0;
+        }
+        v = s->rng + s->start;
+        scale = dynascale * s->granularity;
+        s->actval = MIN(v, scale + s->actval);
+        if (s->actval <= 0.0f) {
+            s->actval = s->actval - scale / 2.0;
+        } else {
+            s->actval = scale / 2.0 + s->actval;
+        }
+        scale = (float)(int)(s->actval / scale);
+        scale = scale * dynascale * s->granularity;
+        s->actval = scale;
+    } else {
+        rep_timer = 30;
+        dynascale = 1.0f;
+        if (pad->l2_alg) {
+            if (pad->paddata & 0x20) {
+                accel = accel * 1.05;
+                v = s->val - (float)pad->l2_alg * frametime / slider_acceleration * accel;
+            } else {
+                accel = 1.6276043e-07f;
+                v = s->val - (float)pad->l2_alg * frametime / slider_acceleration * 1.6276043e-05f;
+            }
+            v = MAX(0.0f, v);
+        } else if (pad->r2_alg) {
+            if (pad->paddata & 0x20) {
+                accel = accel * 1.05;
+                v = (float)pad->r2_alg * frametime / slider_acceleration * accel + s->val;
+            } else {
+                accel = 1.6276043e-07f;
+                v = (float)pad->r2_alg * frametime / slider_acceleration * 1.6276043e-05f + s->val;
+            }
+            v = MIN(1.0f, v);
+        } else {
+            accel = 1.6276043e-07f;
+            return 0;
+        }
+        s->val = v;
+        s->timer = 60;
+        s->actval = s->rng * s->val + s->start;
+        if (s->OnChange) {
+            s->OnChange(m, item, pad->paddata);
+        }
+        return 0;
+    }
+    s->timer = 60;
+    s->val = (scale - s->start) / s->rng;
+    if (s->OnChange) {
+        s->OnChange(m, item, pad->paddata);
+    }
+    dynascale = framefix + dynascale;
+    return 0;
+}
+
+/* Draws a slider: the label with the value, and a tick marks when it is near the centre
+ * (a short while after changing). Returns its height. */
+// FUNCTION: BIONICLE 0x4fa4e0
+static int eduicbRenderSlider(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
+    EDUIITEM_SLIDER *s;
+    int h;
+    int yoff;
+    char tmp[512];
+
+    s = (EDUIITEM_SLIDER *)item;
+    item->xp = x;
+    item->yp = y;
+    h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 3;
+    yoff = (int)(NuQFntHeight(system_qfont) * 0.125f + NuQFntBaseline(system_qfont));
+    NuRndrRect2di(x << 4, y << 3, w << 4, h << 4, item->attr.bcol[item->highlight], uimtls[ui_bgmtl]);
+    NuQFntSet(system_qfont);
+    NuQFntSetColour(system_qfont, item->attr.acol[item->highlight]);
+    NuStrCpy(tmp, item->txt);
+    NuStrCat(tmp, s->fmt);
+    NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, tmp, s->actval);
+    if (s->val >= 0.0 && s->val < 1.0) {
+        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)(x + 1)) << 4, (y + h) << 3,
+                      (int)((float)(w - 2) * s->val + (float)(x + 1)) << 4, (h + y + h) * 8 - 8,
+                      item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
+        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)x) << 4, (y + h) << 3,
+                      (int)((float)(w - 2) * s->val + (float)x) << 4, (h + y + h) * 8 - 8,
+                      item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
+        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)(x - 1)) << 4, (y + h) << 3,
+                      (int)((float)(w - 2) * s->val + (float)(x - 1)) << 4, (h + y + h) * 8 - 8,
+                      item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
+    }
+    return h * 2;
+}
+
+/* Draws an integer slider: like the slider but with the value as an int. */
+// FUNCTION: BIONICLE 0x4fa750
+static int eduicbRenderSliderInt(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
+    EDUIITEM_SLIDER *s;
+    int h;
+    int yoff;
+    char tmp[512];
+
+    s = (EDUIITEM_SLIDER *)item;
+    item->xp = x;
+    item->yp = y;
+    h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 3;
+    yoff = (int)(NuQFntHeight(system_qfont) * 0.125f + NuQFntBaseline(system_qfont));
+    NuRndrRect2di(x << 4, y << 3, w << 4, h << 4, item->attr.bcol[item->highlight], uimtls[UIMTL_SOLID]);
+    NuQFntSet(system_qfont);
+    NuQFntSetColour(system_qfont, item->attr.acol[item->highlight]);
+    NuStrCpy(tmp, item->txt);
+    NuStrCat(tmp, s->fmt);
+    NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, tmp, (int)s->actval);
+    NuRndrLine2di((int)((float)w * s->val + (float)(x + 1)) << 4, (y + h) << 3,
+                  (int)((float)w * s->val + (float)(x + 1)) << 4, (h + y + h) * 8 - 8,
+                  item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)w * s->val + (float)x) << 4, (y + h) << 3,
+                  (int)((float)w * s->val + (float)x) << 4, (h + y + h) * 8 - 8,
+                  item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)w * s->val + (float)(x - 1)) << 4, (y + h) << 3,
+                  (int)((float)w * s->val + (float)(x - 1)) << 4, (h + y + h) * 8 - 8,
+                  item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
+    return h * 2;
+}
+
+/* Destroys the message menu and forgets it. */
+// FUNCTION: BIONICLE 0x4fa980
+void eduicbCancelMessageMenu(EDUIMENU *menu, EDUIMENU *parent) {
+    eduiMenuDestroy(edui_messagemenu);
+    edui_messagemenu = NULL;
+}
+
+/* Renders one item (selection box when it is the current one, hatching when disabled).
+ * Returns its height. */
+// FUNCTION: BIONICLE 0x4fa9c0
+int eduiItemRender(EDUIITEM *item, EDUIMENU *menu, int x, int y, int w, int sel) {
+    int h;
+
+    item_width = w;
+    h = item->Render(menu, item, x, y, w, sel);
+    if (sel) {
+        NuRndrLineRect2di((x + 1) << 4, y << 3, (item_width << 4) - 16, h * 8 - 8, 0x80ffffff,
+                          uimtls[UIMTL_SOLID]);
+    }
+    eduiDrawDisabled(item, x, y, w, h);
+    return h;
+}
+
+/* Renders a menu: the title, the visible items from top (with scroll arrows when there are
+ * more above or below), a frame, then its child menu. */
+// FUNCTION: BIONICLE 0x4faa50
+void eduiMenuRender(EDUIMENU *m) {
+    EDUIITEM *i;
+    int y;
+    int h;
+    int yoff;
+    int ah;
+    int track_down;
+
+    y = m->y;
+    NuQFntPushCoordinateSystem(1);
+    NuQFntPushPrintMode(2);
+    NuQFntSet(system_qfont);
+    NuQFntSetScale(system_qfont, 0.9f, 0.9f);
+    h = (int)(NuQFntHeight(system_qfont) * 0.15625f);
+    yoff = (int)(NuQFntHeight(system_qfont) * 0.125f + NuQFntBaseline(system_qfont));
+    if (m->title) {
+        NuRndrRect2di(m->x << 4, y << 3, m->w << 4, h << 3, 0x80000000, uimtls[ui_bgmtl]);
+        NuQFntSet(system_qfont);
+        NuQFntSetColour(system_qfont, 0x807f7f7f);
+        NuQFntPrintEx(system_qfont, (m->x + 1) << 4, yoff + (y << 3), 0, m->title);
+        y += h;
+    }
+    i = m->top;
+    if (i) {
+        track_down = m->curr != NULL;
+        if (i != m->items) {
+            ah = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 4;
+            NuRndrRect2di(m->x << 4, y << 3, m->w << 4, ah << 3, 0x80000000, uimtls[ui_bgmtl]);
+            NuRndrLine2di((m->w + m->x * 2) << 3, (y << 3) + 8, ((m->w + 4 + m->x * 2) << 3) - (ah << 4),
+                          ((ah + y) << 3) - 16, 0x80ffffff, uimtls[UIMTL_SOLID]);
+            NuRndrLine2di((m->w + m->x * 2) << 3, (y << 3) + 8, (m->w - 4 + (m->x + ah) * 2) << 3,
+                          ((ah + y) << 3) - 16, 0x80ffffff, uimtls[UIMTL_SOLID]);
+            y = ah + y;
+        }
+        m->bot = i;
+        while (i) {
+            if (i == m->curr) {
+                track_down = 0;
+            }
+            h = eduiItemRender(i, m, m->x, y, m->w, i == m->curr && m->child == NULL);
+            i = i->succ;
+            y += h;
+            if (i == NULL) {
+                break;
+            }
+            if (y >= m->h + m->y) {
+                ah = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 4;
+                NuRndrRect2di(m->x << 4, y << 3, m->w << 4, ah << 3, 0x80000000, uimtls[ui_bgmtl]);
+                NuRndrLine2di((m->w + m->x * 2) << 3, ((ah + y) << 3) - 16,
+                              ((m->w + 4 + m->x * 2) << 3) - (ah << 4), (y << 3) + 8, 0x80ffffff,
+                              uimtls[UIMTL_SOLID]);
+                NuRndrLine2di((m->w + m->x * 2) << 3, ((ah + y) << 3) - 16, (m->w - 4 + (m->x + ah) * 2) << 3,
+                              (y << 3) + 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+                break;
+            }
+            m->bot = i;
+        }
+        if (track_down && m->top->succ) {
+            m->top = m->top->succ;
+        }
+    }
+    NuRndrLineRect2di((m->x << 4) - 16, (m->y << 3) - 8, (m->w + 2) << 4, ((y - m->y) << 3) + 16, 0x80404040,
+                      uimtls[UIMTL_SOLID]);
+    if (m->child) {
+        eduiMenuRender(m->child);
+    }
+    NuQFntPopPrintMode();
+    NuQFntPopCoordinateSystem();
+}
+
+/* Processes a menu's input (only the last child gets any): the current item's button
+ * callback and Process, then up/down (with L2 for the first/last item, R2 for a page),
+ * and circle to cancel. */
+// FUNCTION: BIONICLE 0x4fadf0
+unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
+    int up_pressed;
+    int down_pressed;
+    int top_pressed;
+    int bot_pressed;
+    int page_up_pressed;
+    int page_down_pressed;
+    int process_rv;
+    EDUIITEM *i;
+    int icnt;
+    EDUIMENU *parent;
+    float step;
+
+    active_menu = NULL;
+    if (pad) {
+        if (m->child) {
+            eduiMenuProcess(m->child, frametime, pad);
+            return 0;
+        }
+        active_menu = m;
+        if (m->curr == NULL) {
+            m->curr = m->items;
+        }
+        if (m->curr) {
+            if (m->curr->OnButton && pad->paddata && !m->curr->disabled) {
+                process_rv = m->curr->OnButton(m, m->curr, pad->paddata, pad->paddata_db);
+                if (process_rv) {
+                    return process_rv;
+                }
+            }
+            if (!m->curr->disabled) {
+                process_rv = m->curr->Process(m, m->curr, frametime, pad);
+                if (process_rv) {
+                    return process_rv;
+                }
+            }
+            up_pressed = 0;
+            down_pressed = 0;
+            top_pressed = 0;
+            bot_pressed = 0;
+            page_up_pressed = 0;
+            page_down_pressed = 0;
+            if (pad->paddata_db & 0x1000) {
+                up_pressed = 1;
+                up_rept = 0.33333334f;
+            }
+            if ((pad->paddata & 0x1000) && up_rept > 0.0f) {
+                up_rept = up_rept - frametime;
+                if (up_rept <= 0.0f) {
+                    up_pressed = 1;
+                    up_rept = 0.16666667f;
+                }
+            }
+            if ((pad->paddata & 0x8000) && !m->locked) {
+                step = frametime * 1500.0f;
+                step = 1.0f > step ? step : 1.0f;
+                m->x = (int)((float)m->x - step);
+            }
+            if ((pad->paddata & 0x2000) && !m->locked) {
+                step = frametime * 1500.0f;
+                step = 1.0f > step ? step : 1.0f;
+                m->x = (int)((float)m->x + step);
+            }
+            if (pad->paddata_db & 0x4000) {
+                down_pressed = 1;
+                down_rept = 0.33333334f;
+            }
+            if ((pad->paddata & 0x4000) && down_rept > 0.0f) {
+                down_rept = down_rept - frametime;
+                if (down_rept <= 0.0f) {
+                    down_pressed = 1;
+                    down_rept = 0.16666667f;
+                }
+            }
+            if (up_pressed && (pad->paddata & 1)) {
+                top_pressed = 1;
+            }
+            if (down_pressed && (pad->paddata & 1)) {
+                bot_pressed = 1;
+            }
+            if (up_pressed && (pad->paddata & 2)) {
+                page_up_pressed = 1;
+            }
+            if (down_pressed && (pad->paddata & 2) && m->bot != NULL) {
+                icnt = 1;
+                for (i = m->top; i && i != m->bot; i = i->succ) {
+                    icnt++;
+                }
+                if (icnt == 0) {
+                    return 0;
+                }
+                while (m->curr->succ) {
+                    icnt--;
+                    m->curr = m->curr->succ;
+                    if (icnt == 0) {
+                        return 0;
+                    }
+                }
+            } else if (page_up_pressed && m->bot != NULL) {
+                icnt = 1;
+                for (i = m->top; i && i != m->bot; i = i->succ) {
+                    icnt++;
+                }
+                m->curr = m->top;
+                if (icnt != 0) {
+                    while (m->curr->prev) {
+                        icnt--;
+                        m->curr = m->curr->prev;
+                        m->top = m->curr;
+                        if (icnt == 0) {
+                            return 0;
+                        }
+                    }
+                }
+            } else if (up_pressed && m->curr->prev) {
+                for (;;) {
+                    if (m->curr == m->top) {
+                        m->top = m->curr->prev;
+                    }
+                    m->curr = m->curr->prev;
+                    if (m->curr->prev == NULL) {
+                        break;
+                    }
+                    if (!top_pressed) {
+                        return 0;
+                    }
+                }
+            } else if (down_pressed && m->curr->succ) {
+                for (;;) {
+                    m->curr = m->curr->succ;
+                    if (m->curr->succ == NULL) {
+                        break;
+                    }
+                    if (!bot_pressed) {
+                        return 0;
+                    }
+                }
+                if (bot_pressed) {
+                    icnt = 1;
+                    for (i = m->top; i && i != m->bot; i = i->succ) {
+                        icnt++;
+                    }
+                    m->top = m->curr;
+                    if (icnt != 0) {
+                        while (m->top->prev) {
+                            icnt--;
+                            m->top = m->top->prev;
+                            if (icnt == 0) {
+                                return 0;
+                            }
+                        }
+                    }
+                }
+            } else if (pad->paddata_db & 0x10) {
+                parent = NULL;
+                if (m->parent) {
+                    parent = m->parent;
+                    eduiMenuDetach(m);
+                }
+                if (m->OnCancel) {
+                    m->OnCancel(m, parent);
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+/* A plain item (the others build on it). */
+// FUNCTION: BIONICLE 0x4fb1d0
+EDUIITEM *eduiItemSelCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
+    EDUIITEM_SEL *i;
+
+    i = (EDUIITEM_SEL *)NuMemAllocAt(sizeof(EDUIITEM_SEL), 1207);
+    if (i) {
+        memset(i, 0, sizeof(EDUIITEM_SEL));
+        i->i.type = EDUI_SEL;
+        i->i.uval = uval;
+        i->i.attr = *attr;
+        i->i.mxgroup = mxgroup;
+        i->i.text_alignment = 2;
+        i->i.highlight = highlight;
+        i->i.Process = eduicbProcessSel;
+        i->i.Render = eduicbRenderSel;
+        i->i.Destroy = eduicbItemDestroy;
+        eduiItemSetText(&i->i, txt);
+        i->cbOnPress = cbOnPress;
+        return &i->i;
+    }
+    return NULL;
+}
+
+/* A check box: a plain item drawn with a tick. */
+// FUNCTION: BIONICLE 0x4fb270
+EDUIITEM *eduiItemCheckCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
+    EDUIITEM *rv;
+
+    rv = eduiItemSelCreate(uval, attr, highlight, mxgroup, cbOnPress, txt);
+    if (rv) {
+        rv->type = EDUI_CHECK;
+        rv->Process = eduicbProcessSel;
+        rv->Render = eduicbRenderCheck;
+    }
+    return rv;
+}
+
+/* A toggle: the same, flipping when pressed. */
+// FUNCTION: BIONICLE 0x4fb2b0
+EDUIITEM *eduiItemToggleCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
+    EDUIITEM *rv;
+
+    rv = eduiItemSelCreate(uval, attr, highlight, mxgroup, cbOnPress, txt);
+    if (rv) {
+        rv->type = EDUI_TOGGLE;
+        rv->Process = eduicbProcessSel;
+        rv->Render = eduicbRenderCheck;
+    }
+    return rv;
+}
+
+static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad);
+
+/* A text entry item (a character grid when picked). */
+// FUNCTION: BIONICLE 0x4fb2f0
+EDUIITEM *eduiItemTextPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnEnter, char *txt) {
+    EDUIITEM_TEXTPICK *i;
+
+    i = (EDUIITEM_TEXTPICK *)NuMemAllocAt(sizeof(EDUIITEM_TEXTPICK), 1496);
+    if (i) {
+        memset(i, 0, sizeof(EDUIITEM_TEXTPICK));
+        i->i.uval = uval;
+        i->i.type = EDUI_TEXTPICK;
+        i->i.attr = *attr;
+        i->i.text_alignment = 2;
+        i->i.mxgroup = 0;
+        i->i.Process = eduicbProcessTextPick;
+        i->i.Render = eduicbRenderTextPick;
+        i->i.Destroy = eduicbItemTextPickDestroy;
+        eduiItemSetText(&i->i, txt);
+        i->maxlen = 255;
+        i->OnEnter = cbOnEnter;
+        i->fmt = NULL;
+        i->curpos = 0;
+        // STRING: BIONICLE 0x5dbb88
+        eduiItemTextPickSetFmt(&i->i, "\"%s\"");
+        textrow[0] = textcaps[0];
+        textrow[1] = textcaps[1];
+        textrow[2] = textcaps[2];
+        textrow[3] = textcaps[3];
+        return &i->i;
+    }
+    return NULL;
+}
+
+/* Opens the character grid menu for a text-pick: a child menu with an editing copy of the
+ * item. */
+// FUNCTION: BIONICLE 0x4fb3e0
+static void eduiAddTextPickEnt(EDUIMENU *m, EDUIITEM *i) {
+    EDUIITEM_TEXTPICK *tp;
+    EDUIITEM_TEXTPICK *ptp;
+
+    ptp = (EDUIITEM_TEXTPICK *)i;
+    // STRING: BIONICLE 0x5dbb90
+    tpent = eduiMenuCreate(i->xp + 10, i->yp + 10, 180, 50, m->fnt, NULL, "Enter Text");
+    if (tpent) {
+        tp = (EDUIITEM_TEXTPICK *)eduiItemTextPickCreate((unsigned int)i, &edblack, tpentOnEnter, "");
+        eduiMenuAddItem(tpent, &tp->i);
+        eduiMenuAttach(m, tpent);
+        tp->i.attr = i->attr;
+        NuStrCpy(tp->buff, ptp->buff);
+        tp->maxlen = ptp->maxlen;
+        tp->active = 1;
+        eduiMenuFitWidth(tpent, 8);
+        tp->curpos = NuStrLen(tp->buff);
+        tp->clipbuffer = ptp->clipbuffer;
+    }
+}
+
+/* The text-pick's input: a movable cursor over the character grid, cross to type, square
+ * to delete, triangle to confirm, and L2+R2 (and friends) for the clipboard. */
+// FUNCTION: BIONICLE 0x4fb510
+static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
+    EDUIITEM_TEXTPICK *tp;
+    int up_pressed;
+    int down_pressed;
+    int left_pressed;
+    int right_pressed;
+    int n;
+
+    tp = (EDUIITEM_TEXTPICK *)item;
+    up_pressed = 0;
+    down_pressed = 0;
+    left_pressed = 0;
+    right_pressed = 0;
+    if (tp->active == 0) {
+        if (pad->paddata_db & 0x40) {
+            eduiAddTextPickEnt(m, item);
+        }
+        return 0;
+    }
+    if (pad->paddata_db & 0x1000) {
+        up_pressed = 1;
+        tp_up_rept = 20.0f;
+    }
+    if ((pad->paddata & 0x1000) && tp_up_rept > 0.0f) {
+        tp_up_rept = tp_up_rept - frametime;
+        if (tp_up_rept <= 0.0f) {
+            up_pressed = 1;
+            tp_up_rept = 0.16666667f;
+        }
+    }
+    if (pad->paddata_db & 0x4000) {
+        down_pressed = 1;
+        tp_down_rept = 20.0f;
+    }
+    if ((pad->paddata & 0x4000) && tp_down_rept > 0.0f) {
+        tp_down_rept = tp_down_rept - frametime;
+        if (tp_down_rept <= 0.0f) {
+            down_pressed = 1;
+            tp_down_rept = 0.16666667f;
+        }
+    }
+    if (pad->paddata_db & 0x8000) {
+        left_pressed = 1;
+        tp_left_rept = 20.0f;
+    }
+    if ((pad->paddata & 0x8000) && tp_left_rept > 0.0f) {
+        tp_left_rept = tp_left_rept - frametime;
+        if (tp_left_rept <= 0.0f) {
+            left_pressed = 1;
+            tp_left_rept = 0.16666667f;
+        }
+    }
+    if (pad->paddata_db & 0x2000) {
+        right_pressed = 1;
+        tp_right_rept = 20.0f;
+    }
+    if ((pad->paddata & 0x2000) && tp_right_rept > 0.0f) {
+        tp_right_rept = tp_right_rept - frametime;
+        if (tp_right_rept <= 0.0f) {
+            right_pressed = 1;
+            tp_right_rept = 0.16666667f;
+        }
+    }
+    if (down_pressed) {
+        tp->y++;
+        if (tp->y > (tp->clipbuffer ? 5 : 3)) {
+            tp->y = 0;
+        }
+    }
+    if (up_pressed) {
+        tp->y--;
+        if (tp->y < 0) {
+            tp->y = tp->clipbuffer ? 5 : 3;
+        }
+    }
+    if (left_pressed && tp->y < 4) {
+        tp->x--;
+        if (tp->x < 0) {
+            tp->x = NuStrLen(textrow[tp->y]) - 1;
+        }
+    }
+    if (right_pressed && tp->y < 4) {
+        tp->x++;
+        if (tp->x >= NuStrLen(textrow[tp->y])) {
+            tp->x = 0;
+        }
+    }
+    if ((pad->paddata & 0xc) == 0xc) {
+        tp->curpos = 0;
+        tp->buff[0] = 0;
+        if (tp->clipbuffer && TextPickCopyBuffer[0]) {
+            NuStrNCpy(tp->buff, TextPickCopyBuffer, tp->maxlen - 1);
+            tp->buff[tp->maxlen - 1] = 0;
+            tp->curpos = NuStrLen(tp->buff);
+        }
+    }
+    if ((pad->paddata & 3) == 3 && tp->clipbuffer) {
+        NuStrNCpy(TextPickCopyBuffer, tp->buff, 64);
+        tp->buff[63] = 0;
+    }
+    if (pad->paddata_db & 4) {
+        tp->curpos = MAX(tp->curpos - 1, 0);
+    }
+    if (pad->paddata_db & 8) {
+        tp->curpos = MIN(tp->curpos + 1, NuStrLen(tp->buff));
+    }
+    if ((pad->paddata_db & 0x40) && NuStrLen(tp->buff) < tp->maxlen) {
+        if (tp->curpos < 256) {
+            for (n = 255; n > tp->curpos; n--) {
+                tp->buff[n] = tp->buff[n - 1];
+            }
+        }
+        tp->buff[tp->curpos] = textrow[tp->y][tp->x];
+        tp->curpos++;
+    }
+    if ((pad->paddata_db & 0x80) && tp->curpos != 0) {
+        n = tp->curpos;
+        tp->curpos--;
+        if (tp->buff[n] == 0) {
+            tp->buff[n - 1] = 0;
+        } else {
+            for (n = tp->curpos; n < 255; n++) {
+                tp->buff[n] = tp->buff[n + 1];
+            }
+        }
+    }
+    if ((pad->paddata_db & 0x10) && tp->OnEnter) {
+        tp->OnEnter(m, item, pad->paddata);
+    }
+    if (pad->paddata_db & 0x20) {
+        if (textrow[1] == textcaps[1]) {
+            textrow[0] = textlow[0];
+            textrow[1] = textlow[1];
+            textrow[2] = textlow[2];
+            textrow[3] = textlow[3];
+        } else {
+            textrow[1] = textcaps[1];
+            textrow[0] = textcaps[0];
+            textrow[2] = textcaps[2];
+            textrow[3] = textcaps[3];
+        }
+    }
+    return 1;
+}
+
+/* Gradient picker's add button: adds a stage between the picked one and the next, and
+ * closes the menu. */
+// FUNCTION: BIONICLE 0x4fb9f0
+static void cbgpcfgAdd(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    EDUIITEM_GRADPICK *gp;
+    EDUIGRADSTAGE *gs;
+    float pos;
+    float h;
+    float s;
+    float v;
+
+    gp = (EDUIITEM_GRADPICK *)item->uval;
+    gs = gp->pick;
+    if (gs == NULL) {
+        pos = 0.0f;
+        h = 0.0f;
+        s = 0.0f;
+        v = 1.0f;
+    } else {
+        if (gs->succ) {
+            pos = (gs->succ->pos + gs->pos) / 2.0f;
+        } else {
+            pos = (gs->pos + 1.0f) / 2.0f;
+        }
+        h = gs->h;
+        s = gs->s;
+        v = gs->v;
+    }
+    gp->pick = eduiGradStageAdd(&gp->i, pos, h, s, v);
+    if (gp->cbOnCfgAdd) {
+        gp->cbOnCfgAdd(menu, item, buttons);
+    }
+    eduiMenuDetach(menu);
+    eduiMenuDestroy(menu);
+}
+
+/* Gradient picker's delete button. */
+// FUNCTION: BIONICLE 0x4fbab0
+static void cbgpcfgDel(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    EDUIITEM_GRADPICK *gp;
+
+    gp = (EDUIITEM_GRADPICK *)item->uval;
+    if (gp->cbOnCfgDel) {
+        gp->cbOnCfgDel(menu, item, buttons);
+    }
+    if (gp->pick) {
+        eduiGradStageDelete(&gp->i, gp->pick);
+    }
+    eduiMenuDetach(menu);
+    eduiMenuDestroy(menu);
+}
+
+/* Gradient picker's paste button: sets the picked stage's colour from the clipboard. */
+// FUNCTION: BIONICLE 0x4fbb30
+static void cbgpcfgPaste(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    EDUIITEM_GRADPICK *gp;
+
+    gp = (EDUIITEM_GRADPICK *)item->uval;
+    if (gp->pick) {
+        if (item->type == EDUI_GRADPICK) {
+            eduiGradStageSetHSV(gp->pick, cliph, clips, clipv);
+        }
+        if (item->type == EDUI_GREYGRADPICK) {
+            eduiGradStageSetHSV(gp->pick, 0.0f, 0.0f, clipg);
+        }
+        if (gp->cbOnCfgPaste) {
+            gp->cbOnCfgPaste(menu, item, buttons);
+        }
+    }
+    eduiMenuDetach(menu);
+    eduiMenuDestroy(menu);
+}
+
+/* The colour picker button of the gradient picker's menu: copies its colour to the stage. */
+// FUNCTION: BIONICLE 0x4fbbe0
+static void cbgpcfgCPPress(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    EDUIITEM_GRADPICK *gp;
+
+    gp = (EDUIITEM_GRADPICK *)item->uval;
+    if (gp->pick) {
+        if (item->type == EDUI_COLOURPICK || item->type == EDUI_GREYPICK) {
+            eduiGradStageSetHSV(gp->pick, ((EDUIITEM_COLOURPICK *)item)->h, ((EDUIITEM_COLOURPICK *)item)->s,
+                                ((EDUIITEM_COLOURPICK *)item)->v);
+        }
+        if (gp->cbOnCfgEdit) {
+            gp->cbOnCfgEdit(menu, item, buttons);
+        }
+    }
+    eduiMenuDetach(menu);
+    eduiMenuDestroy(menu);
+}
+
+/* A colour picker item. */
+// FUNCTION: BIONICLE 0x4fbc70
+EDUIITEM *eduiItemColourPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt) {
+    EDUIITEM_COLOURPICK *i;
+
+    i = (EDUIITEM_COLOURPICK *)NuMemAllocAt(sizeof(EDUIITEM_COLOURPICK), 2861);
+    if (i) {
+        memset(i, 0, sizeof(EDUIITEM_COLOURPICK));
+        i->i.uval = uval;
+        i->i.type = EDUI_COLOURPICK;
+        i->i.attr = *attr;
+        i->i.text_alignment = 2;
+        i->i.mxgroup = 0;
+        i->i.Process = eduicbProcessColourPick;
+        i->i.Render = eduicbRenderColourPick;
+        i->i.Destroy = eduicbItemDestroy;
+        eduiItemSetText(&i->i, txt);
+        i->x = 0.5f;
+        i->y = 0.5f;
+        i->v = 0.5f;
+        i->cbOnPress = cbOnPress;
+        i->h = 180.0f;
+        i->s = 1.0f;
+        return &i->i;
+    }
+    return NULL;
+}
+
+/* A texture picker item. */
+// FUNCTION: BIONICLE 0x4fbd20
+EDUIITEM *eduiItemTexturePickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt) {
+    EDUIITEM_TEXTUREPICK *i;
+
+    i = (EDUIITEM_TEXTUREPICK *)NuMemAllocAt(sizeof(EDUIITEM_TEXTUREPICK), 3197);
+    if (i) {
+        memset(i, 0, sizeof(EDUIITEM_TEXTUREPICK));
+        i->i.uval = uval;
+        i->i.type = EDUI_TEXTUREPICK;
+        i->i.attr = *attr;
+        i->i.text_alignment = 2;
+        i->i.mxgroup = 0;
+        i->i.Process = eduicbProcessTexturePick;
+        i->i.Render = eduicbRenderTexturePick;
+        i->i.Destroy = eduicbItemDestroy;
+        eduiItemSetText(&i->i, txt);
+        i->x[0] = 0.4f;
+        i->y[0] = 0.4f;
+        i->x[1] = 0.5f;
+        i->y[1] = 0.5f;
+        i->cbOnPress = cbOnPress;
+        i->which = 0;
+        i->zoom = 1.0f;
+        return &i->i;
+    }
+    return NULL;
+}
+
+/* A slider between start and start + rng. */
+// FUNCTION: BIONICLE 0x4fbde0
+EDUIITEM *eduiItemSliderCreate(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start, float rng, float val, char *txt) {
+    EDUIITEM_SLIDER *i;
+
+    i = (EDUIITEM_SLIDER *)NuMemAllocAt(sizeof(EDUIITEM_SLIDER), 3965);
+    if (i) {
+        memset(i, 0, sizeof(EDUIITEM_SLIDER));
+        i->i.uval = uval;
+        i->i.type = EDUI_SLIDER;
+        i->i.attr = *attr;
+        i->i.text_alignment = 2;
+        i->i.mxgroup = mxgroup;
+        i->i.Process = eduicbProcessSlider;
+        i->i.Render = eduicbRenderSlider;
+        i->i.Destroy = eduicbItemSliderDestroy;
+        eduiItemSetText(&i->i, txt);
+        i->OnChange = OnChange;
+        i->start = start;
+        i->rng = rng;
+        i->fmt = NULL;
+        i->granularity = 0.001f;
+        // STRING: BIONICLE 0x5dbb9c
+        eduiItemSliderSetFmt(&i->i, "(%1.03f)");
+        i->actval = val;
+        i->timer = 60;
+        i->val = (val - i->start) / i->rng;
+        if (i->OnChange) {
+            i->OnChange(NULL, &i->i, 0);
+        }
+        return &i->i;
+    }
+    return NULL;
+}
+
+/* A slider of whole numbers. */
+// FUNCTION: BIONICLE 0x4fbed0
+EDUIITEM *eduiItemSliderCreateInt(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, int start, int rng, int val, char *txt) {
+    EDUIITEM *i;
+
+    i = eduiItemSliderCreate(uval, attr, mxgroup, OnChange, (float)start, (float)rng, (float)val, txt);
+    if (i) {
+        // STRING: BIONICLE 0x5dbb80
+        eduiItemSliderSetFmt(i, "(%d)");
+        i->Render = eduicbRenderSliderInt;
+        ((EDUIITEM_SLIDER *)i)->granularity = 1.0f;
+    }
+    return i;
+}
+
+/* Creates the message menu: one line of text; flag 1 draws it green, otherwise red. */
+// FUNCTION: BIONICLE 0x4fbf40
+void eduiCreateMessageMenu(EDUIMENU *menu, char *message, int flag) {
+    EDUIATTR attr;
+
+    attr.acol[0] = 0x800000c0;
+    attr.acol[1] = 0x80ff0000;
+    attr.bcol[0] = 0x80808080;
+    attr.bcol[1] = 0x80404040;
+    if (flag == 1) {
+        attr.acol[0] = 0x8000c000;
+    }
+    // STRING: BIONICLE 0x5c9e28
+    edui_messagemenu = eduiMenuCreate(70, 70, 180, 250, menu->fnt, eduicbCancelMessageMenu, "Message");
+    if (edui_messagemenu) {
+        eduiMenuAddItem(edui_messagemenu, eduiItemSelCreate(1, &attr, 0, 0, NULL, message));
+        eduiMenuAttach(menu, edui_messagemenu);
+        edui_messagemenu->x = menu->x + 10;
+        edui_messagemenu->y = menu->y + 40;
+    }
+}
+
+/* Opens the gradient picker's menu: the colour (or an edit button), add, delete, copy and
+ * paste. */
+// FUNCTION: BIONICLE 0x4fc050
+static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
+    EDUIITEM *cp;
+    EDUIGRADSTAGE *gs;
+
+    // STRING: BIONICLE 0x5dbbc8
+    gpcfg = eduiMenuCreate(m->x + 10, m->y + 40, 180, 250, m->fnt, (eduimcb *)eduiMenuDestroy, "GradPick Adjust");
+    if (gpcfg) {
+        switch (i->type) {
+        case EDUI_GREYGRADPICK:
+            // STRING: BIONICLE 0x5dbbbc
+            cp = eduiItemColourPickCreate((unsigned int)i, &edblack, cbgpcfgCPPress, "Colourpick");
+            if (cp) {
+                cp->type = EDUI_GREYPICK;
+                cp->Process = eduicbProcessGreyPick;
+                cp->Render = eduicbRenderGreyPick;
+            }
+            break;
+        case EDUI_DATAGRADPICK:
+            // STRING: BIONICLE 0x5dbbb4
+            cp = eduiItemSelCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgCPPress, "GradEdit");
+            goto add;
+        default:
+            cp = eduiItemColourPickCreate((unsigned int)i, &edblack, cbgpcfgCPPress, "Colourpick");
+            break;
+        }
+        gs = ((EDUIITEM_GRADPICK *)i)->pick;
+        if (gs) {
+            ((EDUIITEM_COLOURPICK *)cp)->h = gs->h;
+            ((EDUIITEM_COLOURPICK *)cp)->x = ((EDUIITEM_COLOURPICK *)cp)->h / 360.0f;
+            ((EDUIITEM_COLOURPICK *)cp)->s = gs->s;
+            ((EDUIITEM_COLOURPICK *)cp)->v = gs->v;
+            ((EDUIITEM_COLOURPICK *)cp)->y = ((EDUIITEM_COLOURPICK *)cp)->v;
+        }
+    add:
+        eduiMenuAddItem(gpcfg, cp);
+        // STRING: BIONICLE 0x5d3694
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgAdd, "Add"));
+        // STRING: BIONICLE 0x5dbbb0
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgDel, "Del"));
+        // STRING: BIONICLE 0x5db71c
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgCopy, "Copy"));
+        edui_last_item->type = i->type;
+        // STRING: BIONICLE 0x5dbba8
+        eduiMenuAddItem(gpcfg, eduiItemSelWithClipColourCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgPaste, "Paste"));
+        edui_last_item->type = i->type;
+        eduiMenuAttach(m, gpcfg);
+    }
 }

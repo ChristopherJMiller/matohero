@@ -48,7 +48,7 @@ enum {
 
 /* Callbacks (the PS2 debug info has no parameters for these; they are from the code). */
 typedef void eduicb(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
-typedef int eduicbb(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+typedef int eduicbb(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons, unsigned int buttons_db);
 typedef void eduimcb(EDUIMENU *menu, EDUIMENU *parent);
 typedef void eduiicb(EDUIMENU *m, EDUIITEM *i);
 typedef int eduicbr(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel);
@@ -257,6 +257,7 @@ struct eduimenu_s {
 extern int ui_bgmtl;
 extern NUMTL *uimtls[UIMTL_CNT];
 extern EDUIITEM *edui_last_item;
+extern EDUIATTR edblack;
 extern EDUIMENU *edui_messagemenu;
 extern int edui_filepick_listsize;
 
