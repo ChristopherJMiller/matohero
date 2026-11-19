@@ -1,0 +1,8 @@
+; xinput1_1.dll as Bionicle.exe imports it: __stdcall names exported undecorated.
+; tools/implib.py builds build/xinput1_1.lib from this. Not for the hook DLL, which is
+; itself xinput1_1.dll (tools/hook.py leaves it out).
+; NAMETYPE: UNDECORATE
+LIBRARY xinput1_1
+EXPORTS
+    XInputGetCapabilities@12
+    XInputGetState@8

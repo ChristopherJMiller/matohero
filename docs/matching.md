@@ -190,14 +190,24 @@ exact; `tools/permute.py` automates some of them.
   (audio.c's `SetMusicVolume`, `PlayMusic`). The engine (`nu2api`) isn't built with it.
 
 - **Under `/Od`, local variables' stack slots follow their names, not their declarations.**
-  The order is a fixed ranking of the names (the compiler's symbol table order), the same in
-  every function: `i` < `active` < `record` < `which` < `axisIndex`, but `bindings` comes
-  before all of them. Declaration order, block nesting aside, changes nothing: all 120
-  orders of `AssignBinding`'s five locals scored the same, and renames moved them.
-  `tools/odrank.py name ...` prints the ranking. Read the slots off the original
-  (first local at `[ebp-4]`) and pick plausible names in that order. Part 1 of
-  `pcapi.cpp` got its odd names (`z`, `my`, `btn`, `l`, `g`) the same way, by trial.
-  `AssignBinding` went 68% → 100% on renames alone.
+  Slots are handed out in the compiler's symbol-table order: a hash table of 16 buckets,
+  walked bucket by bucket; within a bucket the latest-declared name comes first. Which
+  bucket a name hashes to is fixed, so `i` < `active` < `record` < `which` < `axisIndex`
+  (all different buckets) in every function, while `tmp`, `step` and `idx` share one and
+  follow declaration order backwards. `this` gets the last slot. `tools/odrank.py names...`
+  prints an order; `tools/odrank.py --fit 0xADDR --apply` reads our slots from the
+  object's CodeView records, pairs them with the original's through reccmp's diff, and
+  renames locals (as few as it can) and reorders the leading declarations to match.
+  `AssignBinding` 68% → 100%, `BindPreferredConfig` 74% → 100%, `TranslateBindings` 70% →
+  96% and `SampleDevice` 62% → 97% that way. The names can read oddly; the function's
+  comment says so. Part 1's odd names (`z`, `my`, `btn`, `l`, `g`) came from trial runs.
+- **DirectInput calls are COM virtual calls.** `device->Poll()` on an interface with
+  `__stdcall` virtuals loads the vtable before pushing `this`; a hand-made table of function
+  pointers called as `device->methods->poll(device)` pushes first (`SampleDevice`).
+  `NuKeyboardDevice` declares `IDirectInputDevice8`'s methods in slot order.
+- **A product whose second operand is a call: the source has the call on the right.**
+  `32768.0f / ramp_seconds * NuTimeGetFrameTime()` spills the quotient, calls, then
+  `fmul`s the spill; with the call on the left there's no spill (`TranslateBindings`).
 - **`/Od` after `/O2` also turns off `/GF`.** String literals then go to writable data,
   unnamed, and every function that passes one drops to ~94% in reccmp. The PC layer's
   unoptimised files need `/Od /GF`. `#pragma optimize("", off)` isn't the same as the

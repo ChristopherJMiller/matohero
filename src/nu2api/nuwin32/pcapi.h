@@ -10,21 +10,35 @@
  * The Complete Saga (opensagadev/saga-pc, src/nu2api/PCInput.h, GPL-3.0) where its code
  * clearly corresponds (its input runtime is a later, larger rewrite). */
 
-/* A DirectInput device, called through its vtable (dinput8.h's IDirectInputDevice8). */
-struct NuKeyboardDevice;
-
-/* The vtable slots used here: Acquire (+0x1c), GetDeviceState (+0x24), Poll (+0x64). */
-struct PC_DI_VTABLE {
-    void *slots_00_18[7];                                                /* +0x00 */
-    long(__stdcall *acquire)(NuKeyboardDevice *);                        /* +0x1c */
-    void *unknown_20;                                                    /* +0x20 */
-    long(__stdcall *get_state)(NuKeyboardDevice *, unsigned long, void *); /* +0x24 */
-    void *slots_28_60[14];                                               /* +0x28 */
-    long(__stdcall *poll)(NuKeyboardDevice *);                           /* +0x64 */
-};
-
+/* A DirectInput device: dinput.h's IDirectInputDevice8 COM interface, through Poll (the
+ * methods this file calls are typed). */
 struct NuKeyboardDevice {
-    PC_DI_VTABLE *methods;
+    virtual long __stdcall QueryInterface(const void *iid, void **out) = 0; /* +0x00 */
+    virtual unsigned long __stdcall AddRef() = 0;
+    virtual unsigned long __stdcall Release() = 0;
+    virtual long __stdcall GetCapabilities(void *caps) = 0;
+    virtual long __stdcall EnumObjects(void *callback, void *ref, unsigned long flags) = 0;
+    virtual long __stdcall GetProperty(const void *prop, void *header) = 0;
+    virtual long __stdcall SetProperty(const void *prop, const void *header) = 0;
+    virtual long __stdcall Acquire() = 0;                                       /* +0x1c */
+    virtual long __stdcall Unacquire() = 0;
+    virtual long __stdcall GetDeviceState(unsigned long size, void *data) = 0;  /* +0x24 */
+    virtual long __stdcall GetDeviceData(unsigned long size, void *data, unsigned long *count, unsigned long flags) = 0;
+    virtual long __stdcall SetDataFormat(const void *format) = 0;
+    virtual long __stdcall SetEventNotification(void *event) = 0;
+    virtual long __stdcall SetCooperativeLevel(void *hwnd, unsigned long flags) = 0;
+    virtual long __stdcall GetObjectInfo(void *info, unsigned long obj, unsigned long how) = 0;
+    virtual long __stdcall GetDeviceInfo(void *info) = 0;
+    virtual long __stdcall RunControlPanel(void *hwnd, unsigned long flags) = 0;
+    virtual long __stdcall Initialize(void *instance, unsigned long version, const void *guid) = 0;
+    virtual long __stdcall CreateEffect(const void *guid, const void *effect, void **out, void *outer) = 0;
+    virtual long __stdcall EnumEffects(void *callback, void *ref, unsigned long type) = 0;
+    virtual long __stdcall GetEffectInfo(void *info, const void *guid) = 0;
+    virtual long __stdcall GetForceFeedbackState(unsigned long *state) = 0;
+    virtual long __stdcall SendForceFeedbackCommand(unsigned long flags) = 0;
+    virtual long __stdcall EnumCreatedEffectObjects(void *callback, void *ref, unsigned long flags) = 0;
+    virtual long __stdcall Escape(void *escape) = 0;
+    virtual long __stdcall Poll() = 0;                                          /* +0x64 */
 };
 
 /* DIMOUSESTATE as NuKeyboardOwner::PollMouse returns it (axes widened to ints). */

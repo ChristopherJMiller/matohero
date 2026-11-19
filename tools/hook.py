@@ -309,8 +309,11 @@ def main():
              f"/MAP:{winpath(OUT / 'xinput1_1.map')}", f'"{winpath(OUT / "hookmain.obj")}"']
             + [f'"{winpath(o)}"' for o in objs + extra]
             + ["libcmt.lib", "kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib"]
-            # Import libraries build.py made from tools/lib/*.def (binkw32.dll).
-            + [f'"{winpath(BUILD / (d.stem + ".lib"))}"' for d in sorted((ROOT / "tools" / "lib").glob("*.def"))]) + "\n")
+            # Import libraries build.py made from tools/lib/*.def (binkw32.dll), but not
+            # xinput1_1's: this DLL is xinput1_1.dll, and its XInput calls go to the exe's
+            # import thunks instead (LIBRARY annotations).
+            + [f'"{winpath(BUILD / (d.stem + ".lib"))}"' for d in sorted((ROOT / "tools" / "lib").glob("*.def"))
+               if d.stem != "xinput1_1"]) + "\n")
         return msvc("link", f"@{winpath(rsp)}")
 
     # Pass 1 finds what the objects need from the exe; pass 2 links it in via glue.asm.

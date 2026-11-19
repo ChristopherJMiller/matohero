@@ -860,14 +860,14 @@ void PC_INPUT_RUNTIME::InitXInputCaps(const PC_XINPUT_CAPABILITIES *caps, PC_INP
  * axes and 132 button flags (128 buttons, then the hat as four). */
 // FUNCTION: BIONICLE 0x576390
 int PC_INPUT_RUNTIME::SampleDevice(int port, PC_INPUT_RAW_SAMPLE *sample) {
-    PC_DI_JOYSTICK_STATE state;
-    NuKeyboardDevice *device;
-    long result;
-    int pov;
+    unsigned short bit;
+    PC_XINPUT_CAPABILITIES caps;
     PC_XINPUT_STATE xstate;
     unsigned long xresult;
-    PC_XINPUT_CAPABILITIES caps;
-    unsigned short bits;
+    PC_DI_JOYSTICK_STATE s;
+    NuKeyboardDevice *device;
+    long res;
+    int p;
 
     memset(sample->axes, 0, sizeof(sample->axes));
     memset(sample->buttons, 0, sizeof(sample->buttons));
@@ -887,21 +887,21 @@ int PC_INPUT_RUNTIME::SampleDevice(int port, PC_INPUT_RAW_SAMPLE *sample) {
                     InitXInputCaps(&caps, &devices[port]);
                 }
             }
-            bits = xstate.gamepad.buttons;
-            sample->buttons[7] = (bits & 0x10) != 0;
-            sample->buttons[6] = (bits & 0x20) != 0;
-            sample->buttons[128] = (bits & 1) != 0;
-            sample->buttons[130] = (bits & 2) != 0;
-            sample->buttons[131] = (bits & 4) != 0;
-            sample->buttons[129] = (bits & 8) != 0;
-            sample->buttons[3] = (bits & 0x8000) != 0;
-            sample->buttons[1] = (bits & 0x2000) != 0;
-            sample->buttons[0] = (bits & 0x1000) != 0;
-            sample->buttons[2] = (bits & 0x4000) != 0;
-            sample->buttons[4] = (bits & 0x100) != 0;
-            sample->buttons[5] = (bits & 0x200) != 0;
-            sample->buttons[8] = (bits & 0x40) != 0;
-            sample->buttons[9] = (bits & 0x80) != 0;
+            bit = xstate.gamepad.buttons;
+            sample->buttons[7] = (bit & 0x10) != 0;
+            sample->buttons[6] = (bit & 0x20) != 0;
+            sample->buttons[128] = (bit & 1) != 0;
+            sample->buttons[130] = (bit & 2) != 0;
+            sample->buttons[131] = (bit & 4) != 0;
+            sample->buttons[129] = (bit & 8) != 0;
+            sample->buttons[3] = (bit & 0x8000) != 0;
+            sample->buttons[1] = (bit & 0x2000) != 0;
+            sample->buttons[0] = (bit & 0x1000) != 0;
+            sample->buttons[2] = (bit & 0x4000) != 0;
+            sample->buttons[4] = (bit & 0x100) != 0;
+            sample->buttons[5] = (bit & 0x200) != 0;
+            sample->buttons[8] = (bit & 0x40) != 0;
+            sample->buttons[9] = (bit & 0x80) != 0;
             sample->axes[0] = xstate.gamepad.thumb_lx;
             if (xstate.gamepad.thumb_ly == -32768) {
                 xstate.gamepad.thumb_ly++;
@@ -921,60 +921,60 @@ int PC_INPUT_RUNTIME::SampleDevice(int port, PC_INPUT_RAW_SAMPLE *sample) {
     if (device == NULL) {
         return 0;
     }
-    result = device->methods->poll(device);
-    if (result < 0) {
-        result = device->methods->acquire(device);
-        if (result != 0 || result != 1) {
+    res = device->Poll();
+    if (res < 0) {
+        res = device->Acquire();
+        if (res != 0 || res != 1) {
             return 0;
         }
     }
-    result = device->methods->get_state(device, sizeof(state), &state);
-    if (result != 0) {
+    res = device->GetDeviceState(sizeof(s), &s);
+    if (res != 0) {
         return 0;
     }
-    if (state.axes[0] < 30000) {
-        state.axes[0] = state.axes[0];
+    if (s.axes[0] < 30000) {
+        s.axes[0] = s.axes[0];
     }
-    sample->axes[0] = state.axes[0];
-    sample->axes[1] = state.axes[1];
-    sample->axes[2] = state.axes[2];
-    sample->axes[3] = state.axes[3];
-    sample->axes[4] = state.axes[4];
-    sample->axes[5] = state.axes[5];
-    sample->axes[6] = state.axes[6];
-    sample->axes[7] = state.axes[7];
-    sample->axes[8] = state.extended_axes[0];
-    sample->axes[9] = state.extended_axes[1];
-    sample->axes[10] = state.extended_axes[2];
-    sample->axes[11] = state.extended_axes[3];
-    sample->axes[12] = state.extended_axes[4];
-    sample->axes[13] = state.extended_axes[5];
-    sample->axes[14] = state.extended_axes[6];
-    sample->axes[15] = state.extended_axes[7];
-    sample->axes[16] = state.extended_axes[8];
-    sample->axes[17] = state.extended_axes[9];
-    sample->axes[18] = state.extended_axes[10];
-    sample->axes[19] = state.extended_axes[11];
-    sample->axes[20] = state.extended_axes[12];
-    sample->axes[21] = state.extended_axes[13];
-    sample->axes[22] = state.extended_axes[14];
-    sample->axes[23] = state.extended_axes[15];
-    sample->axes[24] = state.extended_axes[16];
-    sample->axes[25] = state.extended_axes[17];
-    sample->axes[26] = state.extended_axes[18];
-    sample->axes[27] = state.extended_axes[19];
-    sample->axes[28] = state.extended_axes[20];
-    sample->axes[29] = state.extended_axes[21];
-    sample->axes[30] = state.extended_axes[22];
-    sample->axes[31] = state.extended_axes[23];
-    NuMemMove(sample->buttons, state.buttons, devices[port].button_count);
-    pov = state.pov[0];
-    if (pov >= 0) {
-        pov = pov / 4500;
-        sample->buttons[128] = (PcInputPovBits[pov] & 1) != 0;
-        sample->buttons[129] = (PcInputPovBits[pov] & 2) != 0;
-        sample->buttons[130] = (PcInputPovBits[pov] & 4) != 0;
-        sample->buttons[131] = (PcInputPovBits[pov] & 8) != 0;
+    sample->axes[0] = s.axes[0];
+    sample->axes[1] = s.axes[1];
+    sample->axes[2] = s.axes[2];
+    sample->axes[3] = s.axes[3];
+    sample->axes[4] = s.axes[4];
+    sample->axes[5] = s.axes[5];
+    sample->axes[6] = s.axes[6];
+    sample->axes[7] = s.axes[7];
+    sample->axes[8] = s.extended_axes[0];
+    sample->axes[9] = s.extended_axes[1];
+    sample->axes[10] = s.extended_axes[2];
+    sample->axes[11] = s.extended_axes[3];
+    sample->axes[12] = s.extended_axes[4];
+    sample->axes[13] = s.extended_axes[5];
+    sample->axes[14] = s.extended_axes[6];
+    sample->axes[15] = s.extended_axes[7];
+    sample->axes[16] = s.extended_axes[8];
+    sample->axes[17] = s.extended_axes[9];
+    sample->axes[18] = s.extended_axes[10];
+    sample->axes[19] = s.extended_axes[11];
+    sample->axes[20] = s.extended_axes[12];
+    sample->axes[21] = s.extended_axes[13];
+    sample->axes[22] = s.extended_axes[14];
+    sample->axes[23] = s.extended_axes[15];
+    sample->axes[24] = s.extended_axes[16];
+    sample->axes[25] = s.extended_axes[17];
+    sample->axes[26] = s.extended_axes[18];
+    sample->axes[27] = s.extended_axes[19];
+    sample->axes[28] = s.extended_axes[20];
+    sample->axes[29] = s.extended_axes[21];
+    sample->axes[30] = s.extended_axes[22];
+    sample->axes[31] = s.extended_axes[23];
+    NuMemMove(sample->buttons, s.buttons, devices[port].button_count);
+    p = s.pov[0];
+    if (p >= 0) {
+        p = p / 4500;
+        sample->buttons[128] = (PcInputPovBits[p] & 1) != 0;
+        sample->buttons[129] = (PcInputPovBits[p] & 2) != 0;
+        sample->buttons[130] = (PcInputPovBits[p] & 4) != 0;
+        sample->buttons[131] = (PcInputPovBits[p] & 8) != 0;
     } else {
         sample->buttons[131] = 0;
         sample->buttons[130] = 0;
@@ -1074,29 +1074,29 @@ int PC_INPUT_RUNTIME::UpdateMouse() {
  * mouse or pad), drives the axis (keys ramp it) and sets the button bit. */
 // FUNCTION: BIONICLE 0x576d20
 int PC_INPUT_RUNTIME::TranslateBindings(int port, PC_INPUT_SAMPLE *out, int valid, PC_INPUT_RAW_SAMPLE *raw, PC_INPUT_MOUSE *motion, char **keys) {
-    unsigned int buttons;
     char *key_state;
-    char unused_a;
-    char unused_b;
-    char digital;
-    int device;
-    int step;
-    int n;
-    int index;
-    int value;
-    char pressed;
     short sums[8];
+    char unused_b;
+    int in;
+    int value1;
+    int idx;
+    int step;
+    char pressed;
+    char digitalNum;
+    int n;
+    char unu;
+    unsigned int buttonsValue;
 
-    buttons = 0;
+    buttonsValue = 0;
     key_state = *keys;
-    unused_a = 0;
+    unu = 0;
     unused_b = 0;
-    digital = 1;
-    device = port;
+    digitalNum = 1;
+    idx = port;
     if (ramp_seconds == 0.0f) {
         step = 0x8000;
     } else {
-        step = (int)(NuTimeGetFrameTime() * (32768.0f / ramp_seconds));
+        step = (int)(32768.0f / ramp_seconds * NuTimeGetFrameTime());
         if (step == 0) {
             step = 1;
         }
@@ -1105,107 +1105,107 @@ int PC_INPUT_RUNTIME::TranslateBindings(int port, PC_INPUT_SAMPLE *out, int vali
         sums[n] = 0;
     }
     for (n = 0; n < record_count; n++) {
-        digital = 1;
-        index = devices[device].bindings[n].value;
+        digitalNum = 1;
+        in = devices[idx].bindings[n].value;
         pressed = 0;
-        if (index >= 0) {
-            switch (devices[device].bindings[n].kind) {
+        if (in >= 0) {
+            switch (devices[idx].bindings[n].kind) {
                 case PC_BINDING_MOUSE_BUTTON:
-                    pressed = motion->buttons[index];
+                    pressed = motion->buttons[in];
                     break;
                 case PC_BINDING_MOUSE_AXIS:
-                    pressed = motion->delta[index] > 0;
+                    pressed = motion->delta[in] > 0;
                     break;
                 case PC_BINDING_MOUSE_AXIS_REVERSED:
-                    pressed = motion->delta[index] < 0;
+                    pressed = motion->delta[in] < 0;
                     break;
                 case PC_BINDING_KEY:
-                    pressed = key_state[index];
+                    pressed = key_state[in];
                     if (pressed) {
                         pressed = pressed;
                     }
                     break;
                 case PC_BINDING_JOYSTICK_BUTTON:
                     if (valid) {
-                        pressed = raw->buttons[index];
+                        pressed = raw->buttons[in];
                     }
                     break;
                 case PC_BINDING_JOYSTICK_AXIS:
                 case PC_BINDING_JOYSTICK_AXIS_REVERSED:
                     if (valid) {
-                        value = raw->axes[index];
-                        if (devices[device].bindings[n].kind == PC_BINDING_JOYSTICK_AXIS_REVERSED) {
-                            value = -value;
+                        value1 = raw->axes[in];
+                        if (devices[idx].bindings[n].kind == PC_BINDING_JOYSTICK_AXIS_REVERSED) {
+                            value1 = -value1;
                         }
-                        if (value > 0x7fff) {
-                            value = 0x7fff;
+                        if (value1 > 0x7fff) {
+                            value1 = 0x7fff;
                         }
-                        pressed = value > axis_threshold;
+                        pressed = value1 > axis_threshold;
                         if (commands[n].active == 2 || commands[n].active == 3) {
-                            if (value > 0) {
-                                devices[device].axis_values[n].first = value;
+                            if (value1 > 0) {
+                                devices[idx].axis_values[n].first = value1;
                             } else {
-                                devices[device].axis_values[n].first = 0;
+                                devices[idx].axis_values[n].first = 0;
                             }
                         } else {
-                            if (value < 0) {
-                                devices[device].axis_values[n].first = value;
+                            if (value1 < 0) {
+                                devices[idx].axis_values[n].first = value1;
                             } else {
-                                devices[device].axis_values[n].first = 0;
+                                devices[idx].axis_values[n].first = 0;
                             }
                         }
-                        digital = 0;
+                        digitalNum = 0;
                     }
                     break;
             }
             if (commands[n].button >= 0) {
                 if (pressed) {
-                    buttons |= 1 << commands[n].button;
-                } else if (!digital) {
-                    if (devices[device].axis_values[n].first > axis_threshold) {
-                        buttons |= 1 << commands[n].button;
+                    buttonsValue |= 1 << commands[n].button;
+                } else if (!digitalNum) {
+                    if (devices[idx].axis_values[n].first > axis_threshold) {
+                        buttonsValue |= 1 << commands[n].button;
                     }
-                    if (devices[device].axis_values[n].first < -axis_threshold) {
-                        buttons |= 1 << commands[n].button;
+                    if (devices[idx].axis_values[n].first < -axis_threshold) {
+                        buttonsValue |= 1 << commands[n].button;
                     }
                 }
             }
         }
         if (commands[n].axis >= 0) {
-            if (digital) {
+            if (digitalNum) {
                 if (pressed) {
                     if (commands[n].active == 2 || commands[n].active == 3) {
-                        value = devices[device].axis_values[n].first;
-                        value += step;
-                        if (value > 0x7fff) {
-                            value = 0x7fff;
+                        value1 = devices[idx].axis_values[n].first;
+                        value1 += step;
+                        if (value1 > 0x7fff) {
+                            value1 = 0x7fff;
                         }
-                        devices[device].axis_values[n].first = value;
+                        devices[idx].axis_values[n].first = value1;
                     } else {
-                        value = devices[device].axis_values[n].first;
-                        value -= step;
-                        if (value < -0x8000) {
-                            value = -0x8000;
+                        value1 = devices[idx].axis_values[n].first;
+                        value1 -= step;
+                        if (value1 < -0x8000) {
+                            value1 = -0x8000;
                         }
-                        devices[device].axis_values[n].first = value;
+                        devices[idx].axis_values[n].first = value1;
                     }
                 } else {
-                    value = devices[device].axis_values[n].first;
-                    if (value < 0) {
-                        value += step;
-                        if (value > 0) {
-                            value = 0;
+                    value1 = devices[idx].axis_values[n].first;
+                    if (value1 < 0) {
+                        value1 += step;
+                        if (value1 > 0) {
+                            value1 = 0;
                         }
                     } else {
-                        value -= step;
-                        if (value < 0) {
-                            value = 0;
+                        value1 -= step;
+                        if (value1 < 0) {
+                            value1 = 0;
                         }
                     }
-                    devices[device].axis_values[n].first = value;
+                    devices[idx].axis_values[n].first = value1;
                 }
             }
-            sums[commands[n].axis] += devices[device].axis_values[n].first;
+            sums[commands[n].axis] += devices[idx].axis_values[n].first;
         }
     }
     out->analog[0] = (sums[0] + 0x8000) >> 8;
@@ -1216,7 +1216,7 @@ int PC_INPUT_RUNTIME::TranslateBindings(int port, PC_INPUT_SAMPLE *out, int vali
     out->analog[5] = sums[5] >> 7;
     out->analog[6] = sums[6] >> 7;
     out->analog[7] = sums[7] >> 7;
-    out->buttons = buttons;
+    out->buttons = buttonsValue;
     return 1;
 }
 
