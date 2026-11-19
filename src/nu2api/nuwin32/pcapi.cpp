@@ -1,0 +1,1793 @@
+#include "pcapi.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+extern "C" {
+#include "nulang.h"
+#include "nupad.h"
+#include "nustring.h"
+#include "nutime.h"
+
+void NuMemMove(void *dest, void *src, int size);
+void NuPCEmptyFolded(...);
+
+/* The rest of the PC platform layer (second half of this file, not decompiled yet). */
+char *PcGetUserFolder(void);
+FILE *PCBuildUserFilePath(const char *path, const char *directory, int flags, const char *mode);
+int PcInput_KeyDown(int scan_code);
+
+/* The PC layer's "application is active" flag (pc/pcapi_stubs.c). */
+extern int pc_app_active;
+
+/* XInput (xinput1_1.dll). */
+unsigned long __stdcall XInputGetState(unsigned long user, PC_XINPUT_STATE *state);
+unsigned long __stdcall XInputGetCapabilities(unsigned long user, unsigned long flags, PC_XINPUT_CAPABILITIES *caps);
+}
+
+/* The input runtime and what it shares with the rest of the PC layer (src/stubs: their
+ * users are in the second half of this file). */
+extern PC_INPUT_RUNTIME *nu_input_state;
+extern TEXT_INPUT_LABELS *TextInputLabels;
+extern unsigned int mbuttons;
+extern unsigned int PcMousePressedMask;
+extern char PcInputWriteDatConfigs;
+extern char PcInputWriteTextConfigs;
+extern void (*PcInputStateInitializedCallback)(PC_INPUT_RUNTIME *);
+extern int PcInputKeyboardOverride;
+extern NuKeyboardOwner nu_keyboard_owner;
+extern char **TextInputKeyNames;
+extern const char *PcCompanyName;
+extern const char *PcGameTitle;
+
+extern TEXT_INPUT_LABELS PcInputLabelsEnglish;
+extern TEXT_INPUT_LABELS PcInputLabelsFrench;
+extern TEXT_INPUT_LABELS PcInputLabelsSpanish;
+extern TEXT_INPUT_LABELS PcInputLabelsGerman;
+extern TEXT_INPUT_LABELS PcInputLabelsItalian;
+extern TEXT_INPUT_LABELS PcInputLabelsDanish;
+extern TEXT_INPUT_LABELS PcInputLabelsPolish;
+extern TEXT_INPUT_LABELS PcInputLabelsRussian;
+
+/* The configurations built in for known pads, searched after the saved ones. */
+// GLOBAL: BIONICLE 0x617a40
+PC_INPUT_CONFIG PcStaticInputConfigs[10] = {
+    {"USB Joystick     ", 0x30e8f, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 12, 1, 4, {0, 0, 0, 0, 0},
+     {{2, 0, 0}, {2, 1, 1}, {2, 5, 5}, {2, 2, 2}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{1, 4}, {1, 5}, {1, 6}, {1, 7}, {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 8}, {1, 10}, {1, 11}, {1, 9}, {1, 128}, {1, 129}, {1, 130}, {1, 131}}},
+    {"XBOX 360 For Windows (Controller)", 0x28e045e, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 10, 1, 5, {0, 0, 0, 0, 0},
+     {{2, 0, 0}, {2, 1, 1}, {2, 3, 3}, {2, 4, 4}, {0, 0, 0}, {2, 2, 2}, {0, 0, 0}, {3, 2, 2}},
+     {{0, 0}, {0, 0}, {1, 4}, {1, 5}, {1, 3}, {1, 1}, {1, 0}, {1, 2}, {1, 6}, {1, 8}, {1, 9}, {1, 7}, {1, 128}, {1, 129}, {1, 130}, {1, 131}}},
+    {"PS Vibration Feedback Converter ", 0x50c12, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 12, 1, 4, {0, 0, 0, 0, 0},
+     {{2, 0, 0}, {2, 1, 1}, {2, 5, 5}, {2, 2, 2}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{1, 4}, {1, 5}, {1, 6}, {1, 7}, {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 11}, {1, 9}, {1, 10}, {1, 8}, {1, 128}, {1, 129}, {1, 130}, {1, 131}}},
+    {"Rockfire PSX\\USB Bridge", 0x20500583, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 12, 1, 4, {0, 0, 0, 0, 0},
+     {{2, 0, 0}, {2, 1, 1}, {2, 5, 5}, {2, 6, 6}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{1, 6}, {1, 7}, {1, 4}, {1, 5}, {1, 3}, {1, 1}, {1, 0}, {1, 2}, {1, 10}, {1, 8}, {1, 9}, {1, 11}, {1, 128}, {1, 129}, {1, 130}, {1, 131}}},
+    {"Logic3 12 button vibration", 0x31207b5, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 12, 1, 4, {0, 0, 0, 0, 0},
+     {{2, 0, 0}, {2, 1, 1}, {2, 5, 5}, {2, 2, 2}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{1, 5}, {1, 7}, {1, 4}, {1, 6}, {1, 1}, {1, 3}, {1, 2}, {1, 0}, {1, 8}, {1, 10}, {1, 11}, {1, 9}, {1, 128}, {1, 129}, {1, 130}, {1, 131}}},
+    {"Interact Gaming Device", 0x262a05fd, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 10, 1, 4, {0, 0, 0, 0, 0},
+     {{2, 0, 0}, {2, 1, 1}, {2, 2, 2}, {2, 5, 5}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{1, 8}, {1, 9}, {1, 6}, {1, 7}, {1, 1}, {1, 4}, {1, 3}, {1, 0}, {1, 10}, {1, 2}, {1, 5}, {1, 11}, {1, 128}, {1, 129}, {1, 130}, {1, 131}}},
+    {"KeyboardMouse", 0x1, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 255, 0, 0, {0, 0, 0, 0, 0},
+     {{10, 30, 32}, {10, 17, 31}, {10, 203, 205}, {10, 208, 200}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{7, 16}, {7, 73}, {7, 2}, {7, 55}, {4, 2}, {4, 1}, {4, 0}, {7, 82}, {7, 59}, {7, 29}, {7, 157}, {7, 60}, {7, 200}, {7, 205}, {7, 208}, {7, 203}}},
+    {"Keyboard", 0x2, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 10, 30, 32, {10, 17, 31, 10, 203},
+     {{205, 10, 208}, {200, 255, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{7, 16}, {7, 73}, {7, 2}, {7, 55}, {7, 72}, {7, 77}, {7, 80}, {7, 75}, {7, 59}, {7, 29}, {7, 157}, {7, 60}, {7, 200}, {7, 205}, {7, 208}, {7, 203}}},
+    {"PLAYSTATION(R)3 Controller", 0x268054c, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 12, 1, 2, {0, 0, 0, 0, 0},
+     {{2, 0, 0}, {2, 1, 1}, {0, 5, 5}, {0, 2, 2}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{1, 8}, {1, 9}, {1, 10}, {1, 11}, {1, 12}, {1, 13}, {1, 14}, {1, 15}, {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}, {1, 7}}},
+    {"Saitek P2900 Wireless Pad", 0x40c06a3, 0, 0, {0, 0, 80, 73, 68, 86, 73, 68}, 14, 1, 4, {0, 0, 0, 0, 0},
+     {{2, 0, 0}, {2, 1, 1}, {2, 5, 5}, {2, 2, 2}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{1, 6}, {1, 7}, {1, 4}, {1, 5}, {1, 3}, {1, 2}, {1, 1}, {1, 0}, {1, 9}, {1, 10}, {1, 11}, {1, 8}, {1, 128}, {1, 129}, {1, 130}, {1, 131}}},
+};
+
+/* How a binding's kind reads in the saved .txt configurations (index = PC_BINDING kind
+ * of an axis or button slot: the axis kinds 0-3 and 10-11, the button kinds 0-7). */
+// GLOBAL: BIONICLE 0x618958
+char *PcInputBindingKindNames[14] = {
+    // STRING: BIONICLE 0x5e26e8
+    "NOTSET",
+    // STRING: BIONICLE 0x5e26dc
+    "PADDIGITAL",
+    // STRING: BIONICLE 0x5e26cc
+    "PADANALOGUEPOS",
+    // STRING: BIONICLE 0x5e26bc
+    "PADANALOGUENEG",
+    // STRING: BIONICLE 0x5e26ac
+    "MOUSEDIGITAL",
+    // STRING: BIONICLE 0x5e269c
+    "MOUSEMOVEPOS",
+    // STRING: BIONICLE 0x5e268c
+    "MOUSEMOVENEG",
+    // STRING: BIONICLE 0x5e2680
+    "KEYDIGITAL",
+    // STRING: BIONICLE 0x5e2670
+    "KEYDIGITALPOS",
+    // STRING: BIONICLE 0x5e2660
+    "KEYDIGITALNEG",
+    // STRING: BIONICLE 0x5e2650
+    "KEYANALOGUEPAIR",
+    // STRING: BIONICLE 0x5e2640
+    "PADANALOGUEPAIR",
+    // STRING: BIONICLE 0x5e2630
+    "FORCEDMOUSEX",
+    // STRING: BIONICLE 0x5e2620
+    "FORCEDMOUSEY",
+};
+
+/* The hat switch's four directions as button bits, by DirectInput POV angle / 4500. */
+// GLOBAL: BIONICLE 0x618990
+signed char PcInputPovBits[9] = {1, 3, 2, 6, 4, 12, 8, 9, 1};
+
+/* The pad's stick directions as menu buttons: axis, the command's drive (1 = negative
+ * direction), PS2 button bit. */
+// GLOBAL: BIONICLE 0x618998
+unsigned short PcInputStickButtons[12] = {1, 1, 0x1000, 0, 2, 0x2000, 1, 2, 0x4000, 0, 1, 0x8000};
+
+/* The label (an index into TEXT_INPUT_LABELS) for each analogue slot's two directions,
+ * and for each of the pad's buttons. */
+// GLOBAL: BIONICLE 0x6189b0
+signed char PcInputAxisLabels[10] = {14, 15, 16, 17, 29, 28, 18, 19, 20, 21};
+
+// GLOBAL: BIONICLE 0x6189bc
+signed char PcInputButtonLabels[11] = {24, 23, 25, 22, 26, 27, 33, 32, 30, 31, 0};
+
+/* The runtime's constructor: clears the tables, loads the saved configuration, builds the
+ * default command list and binds the keyboards. */
+// FUNCTION: BIONICLE 0x5743c0
+PC_INPUT_RUNTIME::PC_INPUT_RUNTIME() {
+    int language;
+
+    memset(devices, 0, sizeof(devices));
+    memset(primary, 0, sizeof(primary));
+    memset(secondary, 0, sizeof(secondary));
+    memset(&mouse, 0, sizeof(mouse));
+    memset(&keyboard_state, 0, sizeof(keyboard_state));
+    memset(&raw_sample, 0, sizeof(raw_sample));
+    ResetInputRecords();
+    InitConfiguration();
+    field_1b80 = -1;
+    first_mouse = 1;
+    field_2fcc = 0;
+    field_30f9 = 0;
+    pending_mask = 0;
+    ClearDeviceBindings();
+    SetMouseSmoothing(0.25f, 32, 0.1f);
+    read_mask = 0;
+    keyboard_polled = 0;
+    mouse_polled = 0;
+    keyboard_ui_override = 0;
+    field_31bf = 0;
+    InitializeDefaultRecords();
+    if (PcInputStateInitializedCallback != NULL) {
+        PcInputStateInitializedCallback(this);
+    }
+    InitKeyboardProfiles();
+    InitializeDefaultSettings();
+    language = NuLanguageGet();
+    switch (language) {
+        default:
+            TextInputLabels = &PcInputLabelsEnglish;
+            break;
+        case 1:
+            TextInputLabels = &PcInputLabelsEnglish;
+            break;
+        case 2:
+            TextInputLabels = &PcInputLabelsFrench;
+            break;
+        case 5:
+            TextInputLabels = &PcInputLabelsItalian;
+            break;
+        case 4:
+            TextInputLabels = &PcInputLabelsGerman;
+            break;
+        case 3:
+            TextInputLabels = &PcInputLabelsSpanish;
+            break;
+        case 8:
+            TextInputLabels = &PcInputLabelsDanish;
+            break;
+        case 12:
+            TextInputLabels = &PcInputLabelsRussian;
+            break;
+        case 11:
+            TextInputLabels = &PcInputLabelsPolish;
+            break;
+    }
+}
+
+/* Forgets the command list. */
+// FUNCTION: BIONICLE 0x5745e0
+void PC_INPUT_RUNTIME::ClearInputRecordCount() {
+    record_count = 0;
+}
+
+/* Sets the axis threshold (as a fraction of full travel), the mouse motion threshold and
+ * the time the keys take to ramp an axis. */
+// FUNCTION: BIONICLE 0x574600
+void PC_INPUT_RUNTIME::SetMouseSmoothing(float threshold, int motion, float ramp) {
+    if (threshold >= 0.0f && threshold <= 1.0f) {
+        axis_threshold = (int)(threshold * 32767.0f);
+    }
+    if (motion > 0) {
+        motion_threshold = motion;
+    }
+    if (ramp >= 0.0f) {
+        ramp_seconds = ramp;
+    }
+}
+
+/* The input runtime. */
+// FUNCTION: BIONICLE 0x574680
+extern "C" PC_INPUT_RUNTIME *PcInput_GetRuntime(void) {
+    return nu_input_state;
+}
+
+/* Maps each of the first count PS2 pads to the next input port that has a device and binds
+ * its preferred configuration. */
+// FUNCTION: BIONICLE 0x574690
+void PC_INPUT_RUNTIME::AutoConfigurePads(int count) {
+    int pad;
+    int dev;
+
+    dev = 0;
+    for (pad = 0; pad < count; pad++) {
+        for (; dev < 12; dev++) {
+            if (devices[dev].kind != 0) {
+                NuPadSetStatus(pad, 0);
+                NuPadMapPortToPS2Port(pad, dev);
+                NuPadSetStatus(pad, 1);
+                BindPreferredConfig(7, dev);
+                dev++;
+                break;
+            }
+        }
+    }
+}
+
+/* Zeroes every port's held axis values. */
+// FUNCTION: BIONICLE 0x574740
+void PC_INPUT_RUNTIME::ClearDeviceBindings() {
+    int device;
+    int i;
+
+    for (device = 0; device < 12; device++) {
+        for (i = 0; i < 32; i++) {
+            devices[device].axis_values[i].first = 0;
+            devices[device].axis_values[i].second = 0;
+        }
+    }
+}
+
+/* The default command list: the PS2 pad's axes and buttons, then the digital ones. */
+// FUNCTION: BIONICLE 0x5747d0
+void PC_INPUT_RUNTIME::InitializeDefaultRecords() {
+    ResetInputRecords();
+    AddInputRecord(1, 0, 0x13, 0);
+    AddInputRecord(2, 0, 0x11, 0);
+    AddInputRecord(1, 1, 0x10, 0);
+    AddInputRecord(2, 1, 0x12, 0);
+    AddInputRecord(1, 2, 0x17, 0);
+    AddInputRecord(2, 2, 0x15, 0);
+    AddInputRecord(1, 3, 0x14, 0);
+    AddInputRecord(2, 3, 0x16, 0);
+    AddInputRecord(3, -1, 0xc, 0);
+    AddInputRecord(3, -1, 0xd, 0);
+    AddInputRecord(3, -1, 0xe, 0);
+    AddInputRecord(3, -1, 0xf, 0);
+    AddInputRecord(3, -1, 4, 0);
+    AddInputRecord(3, -1, 5, 0);
+    AddInputRecord(3, -1, 6, 0);
+    AddInputRecord(3, -1, 7, 0);
+    AddInputRecord(2, 4, 2, 0);
+    AddInputRecord(2, 5, 0, 0);
+    AddInputRecord(2, 6, 3, 0);
+    AddInputRecord(2, 7, 1, 0);
+    AddInputRecord(3, -1, 9, 0);
+    AddInputRecord(3, -1, 0xa, 0);
+    AddInputRecord(3, -1, 8, 0);
+    AddInputRecord(3, -1, 0xb, 0);
+}
+
+/* A port's button, axis and hat counts. */
+// FUNCTION: BIONICLE 0x574970
+void PC_INPUT_RUNTIME::GetDeviceCounts(int port, int *buttons, int *axes, int *povs) {
+    *buttons = devices[port].button_count;
+    *axes = devices[port].axis_count;
+    *povs = devices[port].pov_count;
+}
+
+/* Whether a configuration is available for the port. */
+// FUNCTION: BIONICLE 0x5749d0
+int PC_INPUT_RUNTIME::HasConfig(int port, int mask) {
+    PC_INPUT_CONFIG *config;
+
+    config = FindConfig(mask, port);
+    return config != NULL;
+}
+
+/* Moves the configuration with the same product (or the last one) to the front of a list,
+ * and copies config over the front. */
+// FUNCTION: BIONICLE 0x574a00
+void PC_INPUT_RUNTIME::PromoteConfig(PC_INPUT_CONFIG *records, int count, PC_INPUT_CONFIG *config) {
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (config->product_id == records[i].product_id) {
+            break;
+        }
+    }
+    if (i == count) {
+        i = count - 1;
+    }
+    if (i > 0) {
+        NuMemMove(records + 1, records, i * sizeof(PC_INPUT_CONFIG));
+    }
+    NuMemMove(records, config, sizeof(PC_INPUT_CONFIG));
+}
+
+/* Promotes config in the primary list (16 entries). */
+// FUNCTION: BIONICLE 0x574aa0
+void PC_INPUT_RUNTIME::PromoteConfig(PC_INPUT_CONFIG *config) {
+    PromoteConfig(primary, 16, config);
+}
+
+/* Saves a list of configurations to Mappings.dat in directory (a "VPAM" header, the
+ * version 4 and the entries), and each as its own .txt and .dat when those are enabled. */
+// FUNCTION: BIONICLE 0x574ac0
+void PC_INPUT_RUNTIME::WriteConfiguration(PC_INPUT_CONFIG *records, int count, const char *directory) {
+    char path[1024];
+    FILE *f;
+    int i;
+
+    NuStrCpy(path, (char *)directory);
+    // STRING: BIONICLE 0x5e25f0
+    NuStrCat(path, "Mappings.dat");
+    f = PCBuildUserFilePath(path, "", 0, "wb");
+    if (f != NULL) {
+        i = 0x4d415056;
+        fwrite(&i, 4, 1, f);
+        i = 4;
+        fwrite(&i, 4, 1, f);
+        fwrite(records, count * sizeof(PC_INPUT_CONFIG), 1, f);
+        fclose(f);
+    }
+    for (i = 0; i < count; i++) {
+        if (records[i].name[0] != 0) {
+            if (PcInputWriteTextConfigs) {
+                WriteConfigText(directory, &records[i]);
+            }
+            if (PcInputWriteDatConfigs) {
+                WriteConfigDat(directory, &records[i]);
+            }
+        }
+    }
+}
+
+/* Reads Mappings.dat from directory into a list of configurations (version 4 only). */
+// FUNCTION: BIONICLE 0x574c10
+void PC_INPUT_RUNTIME::ReadConfiguration(PC_INPUT_CONFIG *records, const char *directory) {
+    char filename[1024];
+    FILE *s;
+    int l;
+    int g;
+    int from;
+
+    g = 0;
+    NuStrCpy(filename, (char *)directory);
+    NuStrCat(filename, "Mappings.dat");
+    s = PCBuildUserFilePath(filename, "", 0, "rb");
+    if (s != NULL) {
+        fseek(s, 0, SEEK_END);
+        from = ftell(s);
+        fseek(s, 0, SEEK_SET);
+        fread(&l, 4, 1, s);
+        if (l == 0x4d415056) {
+            fread(&g, 4, 1, s);
+            from -= 8;
+        } else {
+            fseek(s, 0, SEEK_SET);
+        }
+        if (g == 4) {
+            fread(records, from, 1, s);
+        }
+        fclose(s);
+    }
+}
+
+/* Loads the saved configuration from the user's folder. */
+// FUNCTION: BIONICLE 0x574d40
+void PC_INPUT_RUNTIME::InitConfiguration() {
+    char directory[1024];
+
+    // STRING: BIONICLE 0x5e2600
+    sprintf(directory, "%s\\%s\\%s\\", PcGetUserFolder(), PcCompanyName, PcGameTitle);
+    memset(this, 0, 16 * sizeof(PC_INPUT_CONFIG));
+    ReadConfiguration(primary, directory);
+}
+
+/* Saves the configuration to the user's folder. */
+// FUNCTION: BIONICLE 0x574dc0
+void PC_INPUT_RUNTIME::SaveConfiguration() {
+    char directory[1024];
+
+    sprintf(directory, "%s\\%s\\%s\\", PcGetUserFolder(), PcCompanyName, PcGameTitle);
+    WriteConfiguration(primary, 16, directory);
+}
+
+/* Copies a configuration name keeping only letters, digits and underscores (a file name). */
+// FUNCTION: BIONICLE 0x574e30
+void PC_INPUT_RUNTIME::SanitizeConfigName(const char *name, char *destination) {
+    char *out;
+    char *in;
+
+    NuMemMove(destination, (void *)name, 127);
+    destination[127] = 0;
+    out = destination;
+    in = out;
+    while (*in != 0) {
+        if ((*in >= 'a' && *in <= 'z') || (*in >= 'A' && *in <= 'Z') || (*in >= '0' && *in <= '9') || *in == '_') {
+            *out = *in;
+            out++;
+        }
+        in++;
+    }
+    *out = 0;
+}
+
+/* Writes one configuration as <name>.dat. */
+// FUNCTION: BIONICLE 0x574ee0
+void PC_INPUT_RUNTIME::WriteConfigDat(const char *directory, PC_INPUT_CONFIG *config) {
+    char file[128];
+    char path[1024];
+    FILE *fp;
+
+    if (config->name[0] == 0) {
+        return;
+    }
+    SanitizeConfigName(config->name, file);
+    // STRING: BIONICLE 0x5e260c
+    strcat(file, ".dat");
+    strcpy(path, directory);
+    strcat(path, "\\");
+    strcat(path, file);
+    fp = PCBuildUserFilePath(path, "", 0, "wb");
+    if (fp != NULL) {
+        fwrite(config, sizeof(PC_INPUT_CONFIG), 1, fp);
+        fclose(fp);
+    }
+}
+
+/* Writes one configuration as <name>.txt. */
+// FUNCTION: BIONICLE 0x574fd0
+void PC_INPUT_RUNTIME::WriteConfigText(const char *directory, PC_INPUT_CONFIG *config) {
+    char name[128];
+    char buf[1024];
+    FILE *fp;
+    char text[2048];
+    int size;
+
+    if (config->name[0] == 0) {
+        return;
+    }
+    SanitizeConfigName(config->name, name);
+    // STRING: BIONICLE 0x5e2618
+    strcat(name, ".txt");
+    strcpy(buf, directory);
+    strcat(buf, "\\");
+    strcat(buf, name);
+    // STRING: BIONICLE 0x5e2614
+    fp = PCBuildUserFilePath(buf, "", 0, "w");
+    if (fp != NULL) {
+        FormatConfigText(text, config);
+        size = NuStrLen(text);
+        fwrite(text, size, 1, fp);
+        fclose(fp);
+    }
+}
+
+/* Formats a configuration as the text the .txt files hold: the name, product GUID and the
+ * binding kinds with their axis and button numbers. */
+// FUNCTION: BIONICLE 0x575100
+void PC_INPUT_RUNTIME::FormatConfigText(char *destination, PC_INPUT_CONFIG *config) {
+    char buf[256];
+    char string[256];
+    int i;
+
+    // STRING: BIONICLE 0x5e27c0
+    sprintf(string, "\t\"%s\",\t0x%x,%d,%d, {", config->name, config->product_id, config->guid_data2, config->guid_data3);
+    for (i = 0; i < 8; i++) {
+        int byte;
+        char chr[2];
+
+        byte = config->guid_data4[i];
+        if (byte < 32) {
+            sprintf(buf, "%d", byte);
+            strcat(string, buf);
+        } else {
+            chr[0] = byte;
+            chr[1] = 0;
+            // STRING: BIONICLE 0x5e27b8
+            sprintf(buf, "'%s'", chr);
+            strcat(string, buf);
+        }
+        if (i < 7) {
+            // STRING: BIONICLE 0x5cf76c
+            strcat(string, ",");
+        } else {
+            // STRING: BIONICLE 0x5e27a4
+            strcat(string, "}, //Guid stuff\n");
+        }
+    }
+    NuStrCpy(destination, string);
+    // STRING: BIONICLE 0x5e27a0
+    NuStrCpy(string, "\t");
+    for (i = 0; i < 4; i++) {
+        // STRING: BIONICLE 0x5e2794
+        sprintf(buf, "%s,%d,%d, ", PcInputBindingKindNames[config->axes[i][0]], config->axes[i][1], config->axes[i][2]);
+        NuStrCat(string, buf);
+    }
+    // STRING: BIONICLE 0x5e2778
+    NuStrCat(string, "//analogue thumb sticks\n");
+    NuStrCat(destination, string);
+    NuStrCpy(string, "\t");
+    for (i = 0; i < 4; i++) {
+        sprintf(buf, "%s,%d,%d, ", PcInputBindingKindNames[config->axes[i + 4][0]], config->axes[i + 4][1], config->axes[i + 4][2]);
+        NuStrCat(string, buf);
+    }
+    // STRING: BIONICLE 0x5e2758
+    NuStrCat(string, "//analogue shoulder buttons\n");
+    NuStrCat(destination, string);
+    NuStrCpy(string, "\t");
+    for (i = 0; i < 4; i++) {
+        // STRING: BIONICLE 0x5e2750
+        sprintf(buf, "%s,%d, ", PcInputBindingKindNames[config->buttons[i][0]], config->buttons[i][1]);
+        NuStrCat(string, buf);
+    }
+    // STRING: BIONICLE 0x5e2740
+    NuStrCat(string, "//l2,r2,l1,r1\n");
+    NuStrCat(destination, string);
+    NuStrCpy(string, "\t");
+    for (i = 0; i < 4; i++) {
+        sprintf(buf, "%s,%d, ", PcInputBindingKindNames[config->buttons[i + 4][0]], config->buttons[i + 4][1]);
+        NuStrCat(string, buf);
+    }
+    // STRING: BIONICLE 0x5e2724
+    NuStrCat(string, "//rup,rright,rdown,rleft\n");
+    NuStrCat(destination, string);
+    NuStrCpy(string, "\t");
+    for (i = 0; i < 4; i++) {
+        sprintf(buf, "%s,%d, ", PcInputBindingKindNames[config->buttons[i + 8][0]], config->buttons[i + 8][1]);
+        NuStrCat(string, buf);
+    }
+    // STRING: BIONICLE 0x5e270c
+    NuStrCat(string, "//select,l3,r3,start\n");
+    NuStrCat(destination, string);
+    NuStrCpy(string, "\t");
+    for (i = 0; i < 4; i++) {
+        sprintf(buf, "%s,%d, ", PcInputBindingKindNames[config->buttons[i + 12][0]], config->buttons[i + 12][1]);
+        NuStrCat(string, buf);
+    }
+    // STRING: BIONICLE 0x5e26f0
+    NuStrCat(string, "//lup,lright,ldown,lleft\n");
+    NuStrCat(destination, string);
+}
+
+/* Builds the configuration for a port from its current bindings (the inverse of
+ * BindPreferredConfig): each command's binding goes to the axis or button slot it drives. */
+// FUNCTION: BIONICLE 0x575670
+void PC_INPUT_RUNTIME::ExportConfig(int port, PC_INPUT_CONFIG *config) {
+    PC_INPUT_BINDING *record;
+    int i;
+    int type;
+    int drive;
+    int axisIndex;
+    int button;
+    int len;
+
+    record = devices[port].bindings;
+    for (i = 0; i < 8; i++) {
+        config->axes[i][0] = 0;
+        config->axes[i][1] = 0xff;
+        config->axes[i][2] = 0xff;
+    }
+    for (i = 0; i < 16; i++) {
+        config->buttons[i][0] = 0;
+        config->buttons[i][1] = 0;
+    }
+    for (i = 0; i < record_count; i++) {
+        drive = commands[i].active;
+        axisIndex = commands[i].axis;
+        button = commands[i].button;
+        type = record[i].kind;
+        if (type != 0 && axisIndex >= 0) {
+            if (type == 12 || type == 13) {
+                config->axes[axisIndex][0] = type;
+                config->axes[axisIndex][1] = (unsigned char)record[i].value;
+                config->axes[axisIndex][2] = config->axes[axisIndex][1];
+            } else if (type == 2 || type == 3) {
+                config->axes[axisIndex][1] = (unsigned char)record[i].value;
+                config->axes[axisIndex][2] = (unsigned char)record[i].value;
+                if (drive == 3) {
+                    if (type == 2) {
+                        config->axes[axisIndex][0] = 2;
+                    } else {
+                        config->axes[axisIndex][0] = 3;
+                    }
+                } else if ((drive == 2 && type == 2) || (drive == 1 && type == 3)) {
+                    config->axes[axisIndex][0] = 2;
+                } else {
+                    config->axes[axisIndex][0] = 3;
+                }
+            } else if (type == 1) {
+                config->axes[axisIndex][0] = 11;
+                if (drive == 2 || drive == 3) {
+                    config->axes[axisIndex][2] = (unsigned char)record[i].value;
+                } else {
+                    config->axes[axisIndex][1] = (unsigned char)record[i].value;
+                }
+            } else if (type == 7) {
+                config->axes[axisIndex][0] = 10;
+                if (drive == 2 || drive == 3) {
+                    config->axes[axisIndex][2] = (unsigned char)record[i].value;
+                } else {
+                    config->axes[axisIndex][1] = (unsigned char)record[i].value;
+                }
+            }
+        }
+        if (type != 0 && button >= 0 && (type == 2 || type == 3 || type == 1 || type == 7 || type == 4 || type == 5 || type == 6 || type == 12 || type == 13)) {
+            config->buttons[button][0] = type;
+            config->buttons[button][1] = (unsigned char)record[i].value;
+        }
+    }
+    for (i = 0; i < 8; i++) {
+        if (config->axes[i][1] == 0xff || config->axes[i][2] == 0xff) {
+            config->axes[i][0] = 0;
+            config->axes[i][2] = 0;
+            config->axes[i][1] = 0;
+        }
+    }
+    memset(config, 0, 128);
+    len = NuStrLen(devices[port].name);
+    NuMemMove(config->name, devices[port].name, len);
+    config->product_id = devices[port].product_id;
+    config->guid_data2 = devices[port].guid_data2;
+    config->guid_data3 = devices[port].guid_data3;
+    for (i = 0; i < 8; i++) {
+        config->guid_data4[i] = devices[port].guid_data4[i];
+    }
+    config->button_count = devices[port].button_count;
+    config->pov_count = devices[port].pov_count;
+    config->axis_count = devices[port].axis_count;
+}
+
+/* Finds the configuration for a port's product: in the secondary list (mask 4), the
+ * primary list (2) and the built-in ones (1), in that order. */
+// FUNCTION: BIONICLE 0x575ba0
+PC_INPUT_CONFIG *PC_INPUT_RUNTIME::FindConfig(int mask, int port) {
+    int i;
+
+    if (port < 0) {
+        return NULL;
+    }
+    if (mask & 4) {
+        for (i = 0; i < 16; i++) {
+            if (secondary[i].product_id == devices[port].product_id) {
+                return &secondary[i];
+            }
+        }
+    }
+    if (mask & 2) {
+        for (i = 0; i < 16; i++) {
+            if (primary[i].product_id == devices[port].product_id) {
+                return &primary[i];
+            }
+        }
+    }
+    if (mask & 1) {
+        for (i = 0; i < sizeof(PcStaticInputConfigs) / sizeof(PC_INPUT_CONFIG); i++) {
+            if (PcStaticInputConfigs[i].product_id == devices[port].product_id) {
+                return &PcStaticInputConfigs[i];
+            }
+        }
+    }
+    return NULL;
+}
+
+/* Finds a configuration by name, in the same lists as FindConfig. */
+// FUNCTION: BIONICLE 0x575cd0
+PC_INPUT_CONFIG *PC_INPUT_RUNTIME::FindConfigByName(int mask, const char *name) {
+    int i;
+
+    if (mask & 4) {
+        for (i = 0; i < 16; i++) {
+            if (NuStrICmp(secondary[i].name, (char *)name) == 0) {
+                return &PcStaticInputConfigs[i];
+            }
+        }
+    }
+    if (mask & 2) {
+        for (i = 0; i < 16; i++) {
+            if (NuStrICmp(primary[i].name, (char *)name) == 0) {
+                return &PcStaticInputConfigs[i];
+            }
+        }
+    }
+    if (mask & 1) {
+        for (i = 0; i < sizeof(PcStaticInputConfigs) / sizeof(PC_INPUT_CONFIG); i++) {
+            if (NuStrICmp(PcStaticInputConfigs[i].name, (char *)name) == 0) {
+                return &PcStaticInputConfigs[i];
+            }
+        }
+    }
+    return NULL;
+}
+
+/* Binds a port to the configuration FindConfig gives it: each command's binding is read
+ * from the configuration's axis or button slot. */
+// FUNCTION: BIONICLE 0x575de0
+void PC_INPUT_RUNTIME::BindPreferredConfig(int mask, int port) {
+    PC_INPUT_CONFIG *config;
+    int i;
+    int axis;
+    int button;
+    int kind;
+    int first;
+    int second;
+    int value;
+
+    devices[port].config_dirty = 0;
+    config = FindConfig(mask, port);
+    devices[port].config_present = config != NULL;
+    if (config != NULL) {
+        for (i = 0; i < 32; i++) {
+            devices[port].bindings[i].kind = 0;
+            devices[port].bindings[i].value = 0;
+        }
+        devices[port].config_installed = 1;
+        for (i = 0; i < 32; i++) {
+            if (commands[i].active != 0) {
+                axis = commands[i].axis;
+                button = commands[i].button;
+                if (axis >= 0) {
+                    kind = config->axes[axis][0];
+                    first = config->axes[axis][1];
+                    second = config->axes[axis][2];
+                    switch (kind) {
+                        case 2:
+                        case 3:
+                        case 12:
+                        case 13:
+                            devices[port].bindings[i].value = second;
+                            devices[port].bindings[i].kind = kind;
+                            break;
+                        case 10:
+                            devices[port].bindings[i].kind = 7;
+                            if (commands[i].active == 2) {
+                                devices[port].bindings[i].value = second;
+                            } else {
+                                devices[port].bindings[i].value = first;
+                            }
+                            break;
+                        case 11:
+                            devices[port].bindings[i].kind = 1;
+                            if (commands[i].active == 2) {
+                                devices[port].bindings[i].value = second;
+                            } else {
+                                devices[port].bindings[i].value = first;
+                            }
+                            break;
+                    }
+                }
+                if (button >= 0 && button < 16 && devices[port].bindings[i].kind == 0) {
+                    kind = config->buttons[button][0];
+                    value = config->buttons[button][1];
+                    switch (kind) {
+                        case 1:
+                        case 2:
+                        case 3:
+                        case 4:
+                        case 7:
+                            devices[port].bindings[i].value = value;
+                            devices[port].bindings[i].kind = kind;
+                            break;
+                        case 5:
+                        case 6:
+                            devices[port].bindings[i].value = value;
+                            devices[port].bindings[i].kind = kind;
+                            break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* Names and binds the two keyboard ports (10: keyboard and mouse, 11: keyboard only). */
+// FUNCTION: BIONICLE 0x5761f0
+void PC_INPUT_RUNTIME::InitKeyboardProfiles() {
+    if (nu_keyboard_owner.HasDevice()) {
+        // STRING: BIONICLE 0x5c73f8
+        NuStrCpy(devices[10].name, "KeyboardMouse");
+        devices[10].kind = PC_INPUT_DEVICE_KEYBOARD_MOUSE;
+        devices[10].product_id = 1;
+        devices[10].config_dirty = 1;
+        devices[10].capabilities_valid = 1;
+        devices[10].button_count = 0xff;
+        BindPreferredConfig(3, 10);
+        // STRING: BIONICLE 0x5c73dc
+        NuStrCpy(devices[11].name, "Keyboard");
+        devices[11].kind = PC_INPUT_DEVICE_KEYBOARD;
+        devices[11].product_id = 2;
+        devices[11].config_dirty = 1;
+        devices[11].capabilities_valid = 1;
+        devices[11].button_count = 0xff;
+        BindPreferredConfig(3, 11);
+    }
+}
+
+/* Counts an XInput pad's buttons and hats from its capabilities (the Xbox 360 pad is
+ * fixed at 10 buttons and a hat). */
+// FUNCTION: BIONICLE 0x5762d0
+void PC_INPUT_RUNTIME::InitXInputCaps(const PC_XINPUT_CAPABILITIES *caps, PC_INPUT_DEVICE *device) {
+    int i;
+
+    device->pov_count = 0;
+    device->button_count = 0;
+    device->axis_count = 5;
+    if (device->product_id == 0x28e045e) {
+        device->button_count = 10;
+        device->pov_count = 1;
+    } else {
+        for (i = 0; i < 32; i++) {
+            if (caps->gamepad.buttons & (1 << i)) {
+                device->button_count++;
+            }
+        }
+        if ((caps->gamepad.buttons & 0xf) == 0xf) {
+            device->pov_count++;
+            device->button_count -= 4;
+        }
+    }
+}
+
+/* Reads a port's raw state: an XInput pad (ports 0-3) or a DirectInput joystick, as 32
+ * axes and 132 button flags (128 buttons, then the hat as four). */
+// FUNCTION: BIONICLE 0x576390
+int PC_INPUT_RUNTIME::SampleDevice(int port, PC_INPUT_RAW_SAMPLE *sample) {
+    PC_DI_JOYSTICK_STATE state;
+    NuKeyboardDevice *device;
+    long result;
+    int pov;
+    PC_XINPUT_STATE xstate;
+    unsigned long xresult;
+    PC_XINPUT_CAPABILITIES caps;
+    unsigned short bits;
+
+    memset(sample->axes, 0, sizeof(sample->axes));
+    memset(sample->buttons, 0, sizeof(sample->buttons));
+    if (port < 0) {
+        return 0;
+    }
+    if (port < 4) {
+        xresult = XInputGetState(port, &xstate);
+        if (devices[port].kind != PC_INPUT_DEVICE_XINPUT) {
+            return 0;
+        }
+        if (xresult == 0) {
+            if (!devices[port].capabilities_valid) {
+                xresult = XInputGetCapabilities(port, 1, &caps);
+                devices[port].capabilities_valid = xresult == 0;
+                if (devices[port].capabilities_valid) {
+                    InitXInputCaps(&caps, &devices[port]);
+                }
+            }
+            bits = xstate.gamepad.buttons;
+            sample->buttons[7] = (bits & 0x10) != 0;
+            sample->buttons[6] = (bits & 0x20) != 0;
+            sample->buttons[128] = (bits & 1) != 0;
+            sample->buttons[130] = (bits & 2) != 0;
+            sample->buttons[131] = (bits & 4) != 0;
+            sample->buttons[129] = (bits & 8) != 0;
+            sample->buttons[3] = (bits & 0x8000) != 0;
+            sample->buttons[1] = (bits & 0x2000) != 0;
+            sample->buttons[0] = (bits & 0x1000) != 0;
+            sample->buttons[2] = (bits & 0x4000) != 0;
+            sample->buttons[4] = (bits & 0x100) != 0;
+            sample->buttons[5] = (bits & 0x200) != 0;
+            sample->buttons[8] = (bits & 0x40) != 0;
+            sample->buttons[9] = (bits & 0x80) != 0;
+            sample->axes[0] = xstate.gamepad.thumb_lx;
+            if (xstate.gamepad.thumb_ly == -32768) {
+                xstate.gamepad.thumb_ly++;
+            }
+            sample->axes[1] = -xstate.gamepad.thumb_ly;
+            sample->axes[3] = xstate.gamepad.thumb_rx;
+            if (xstate.gamepad.thumb_ry == -32768) {
+                xstate.gamepad.thumb_ry++;
+            }
+            sample->axes[4] = -xstate.gamepad.thumb_ry;
+            sample->axes[2] = (xstate.gamepad.left_trigger - xstate.gamepad.right_trigger) << 7;
+            return 1;
+        }
+        return 0;
+    }
+    device = devices[port].device;
+    if (device == NULL) {
+        return 0;
+    }
+    result = device->methods->poll(device);
+    if (result < 0) {
+        result = device->methods->acquire(device);
+        if (result != 0 || result != 1) {
+            return 0;
+        }
+    }
+    result = device->methods->get_state(device, sizeof(state), &state);
+    if (result != 0) {
+        return 0;
+    }
+    if (state.axes[0] < 30000) {
+        state.axes[0] = state.axes[0];
+    }
+    sample->axes[0] = state.axes[0];
+    sample->axes[1] = state.axes[1];
+    sample->axes[2] = state.axes[2];
+    sample->axes[3] = state.axes[3];
+    sample->axes[4] = state.axes[4];
+    sample->axes[5] = state.axes[5];
+    sample->axes[6] = state.axes[6];
+    sample->axes[7] = state.axes[7];
+    sample->axes[8] = state.extended_axes[0];
+    sample->axes[9] = state.extended_axes[1];
+    sample->axes[10] = state.extended_axes[2];
+    sample->axes[11] = state.extended_axes[3];
+    sample->axes[12] = state.extended_axes[4];
+    sample->axes[13] = state.extended_axes[5];
+    sample->axes[14] = state.extended_axes[6];
+    sample->axes[15] = state.extended_axes[7];
+    sample->axes[16] = state.extended_axes[8];
+    sample->axes[17] = state.extended_axes[9];
+    sample->axes[18] = state.extended_axes[10];
+    sample->axes[19] = state.extended_axes[11];
+    sample->axes[20] = state.extended_axes[12];
+    sample->axes[21] = state.extended_axes[13];
+    sample->axes[22] = state.extended_axes[14];
+    sample->axes[23] = state.extended_axes[15];
+    sample->axes[24] = state.extended_axes[16];
+    sample->axes[25] = state.extended_axes[17];
+    sample->axes[26] = state.extended_axes[18];
+    sample->axes[27] = state.extended_axes[19];
+    sample->axes[28] = state.extended_axes[20];
+    sample->axes[29] = state.extended_axes[21];
+    sample->axes[30] = state.extended_axes[22];
+    sample->axes[31] = state.extended_axes[23];
+    NuMemMove(sample->buttons, state.buttons, devices[port].button_count);
+    pov = state.pov[0];
+    if (pov >= 0) {
+        pov = pov / 4500;
+        sample->buttons[128] = (PcInputPovBits[pov] & 1) != 0;
+        sample->buttons[129] = (PcInputPovBits[pov] & 2) != 0;
+        sample->buttons[130] = (PcInputPovBits[pov] & 4) != 0;
+        sample->buttons[131] = (PcInputPovBits[pov] & 8) != 0;
+    } else {
+        sample->buttons[131] = 0;
+        sample->buttons[130] = 0;
+        sample->buttons[129] = 0;
+        sample->buttons[128] = 0;
+    }
+    return 1;
+}
+
+/* Polls the keyboard once a frame. */
+// FUNCTION: BIONICLE 0x5769b0
+int PC_INPUT_RUNTIME::PollKeyboardOnce() {
+    if (!keyboard_polled) {
+        keyboard_polled = 1;
+        keyboard_state = nu_keyboard_owner.PollKeyboard();
+    }
+    return 1;
+}
+
+/* Polls the mouse once a frame: its position change (wrapped to 16 bits), and the button
+ * flags with those newly pressed. Returns whether there was a new sample. */
+// FUNCTION: BIONICLE 0x5769f0
+int PC_INPUT_RUNTIME::UpdateMouse() {
+    int axes;
+    int buttons;
+    int idx;
+    unsigned int prev;
+    const PC_DI_MOUSE_STATE *s;
+    int change;
+
+    if (!mouse_polled) {
+        nu_keyboard_owner.GetMouseCaps(&axes, &buttons);
+        mouse_polled = 1;
+        s = nu_keyboard_owner.PollMouse();
+        mouse.previous[0] = mouse.current[0];
+        mouse.previous[1] = mouse.current[1];
+        mouse.previous[2] = mouse.current[2];
+        if (s != NULL) {
+            mouse.current[0] = s->axes[0];
+            mouse.current[1] = s->axes[1];
+            mouse.current[2] = s->axes[2];
+            if (first_mouse) {
+                first_mouse = 0;
+                mouse.previous[0] = s->axes[0];
+                mouse.previous[1] = s->axes[1];
+                mouse.previous[2] = s->axes[2];
+            }
+            change = mouse.current[0] - mouse.previous[0];
+            if (change > 0x7fff) {
+                change -= 0x10000;
+            }
+            if (change < -0x8000) {
+                change += 0x10000;
+            }
+            mouse.delta[0] = change;
+            change = mouse.current[1] - mouse.previous[1];
+            if (change > 0x7fff) {
+                change -= 0x10000;
+            }
+            if (change < -0x8000) {
+                change += 0x10000;
+            }
+            mouse.delta[1] = change;
+            change = mouse.current[2] - mouse.previous[2];
+            if (change > 0x7fff) {
+                change -= 0x10000;
+            }
+            if (change < -0x8000) {
+                change += 0x10000;
+            }
+            mouse.delta[2] = change;
+            prev = mbuttons;
+            mbuttons = 0;
+            for (idx = 0; idx < buttons; idx++) {
+                if (mouse.buttons[idx]) {
+                    mbuttons |= 1 << idx;
+                }
+            }
+            PcMousePressedMask = (mbuttons ^ prev) & mbuttons;
+            memset(mouse.buttons, 0, 8);
+            NuMemMove(mouse.buttons, (void *)s->buttons, buttons);
+            return 1;
+        }
+        memset(mouse.buttons, 0, 8);
+        memset(mouse.buttons_old, 0, 8);
+        mouse.previous[0] = mouse.current[0];
+        mouse.previous[1] = mouse.current[1];
+        mouse.previous[2] = mouse.current[2];
+        mouse.delta[2] = 0;
+        mouse.delta[1] = 0;
+        mouse.delta[0] = 0;
+    }
+    return 0;
+}
+
+/* Turns a port's raw state into PS2 pad values: for each command, reads its binding (key,
+ * mouse or pad), drives the axis (keys ramp it) and sets the button bit. */
+// FUNCTION: BIONICLE 0x576d20
+int PC_INPUT_RUNTIME::TranslateBindings(int port, PC_INPUT_SAMPLE *out, int valid, PC_INPUT_RAW_SAMPLE *raw, PC_INPUT_MOUSE *motion, char **keys) {
+    unsigned int buttons;
+    char *key_state;
+    char unused_a;
+    char unused_b;
+    char digital;
+    int device;
+    int step;
+    int n;
+    int index;
+    int value;
+    char pressed;
+    short sums[8];
+
+    buttons = 0;
+    key_state = *keys;
+    unused_a = 0;
+    unused_b = 0;
+    digital = 1;
+    device = port;
+    if (ramp_seconds == 0.0f) {
+        step = 0x8000;
+    } else {
+        step = (int)(NuTimeGetFrameTime() * (32768.0f / ramp_seconds));
+        if (step == 0) {
+            step = 1;
+        }
+    }
+    for (n = 0; n < 8; n++) {
+        sums[n] = 0;
+    }
+    for (n = 0; n < record_count; n++) {
+        digital = 1;
+        index = devices[device].bindings[n].value;
+        pressed = 0;
+        if (index >= 0) {
+            switch (devices[device].bindings[n].kind) {
+                case PC_BINDING_MOUSE_BUTTON:
+                    pressed = motion->buttons[index];
+                    break;
+                case PC_BINDING_MOUSE_AXIS:
+                    pressed = motion->delta[index] > 0;
+                    break;
+                case PC_BINDING_MOUSE_AXIS_REVERSED:
+                    pressed = motion->delta[index] < 0;
+                    break;
+                case PC_BINDING_KEY:
+                    pressed = key_state[index];
+                    if (pressed) {
+                        pressed = pressed;
+                    }
+                    break;
+                case PC_BINDING_JOYSTICK_BUTTON:
+                    if (valid) {
+                        pressed = raw->buttons[index];
+                    }
+                    break;
+                case PC_BINDING_JOYSTICK_AXIS:
+                case PC_BINDING_JOYSTICK_AXIS_REVERSED:
+                    if (valid) {
+                        value = raw->axes[index];
+                        if (devices[device].bindings[n].kind == PC_BINDING_JOYSTICK_AXIS_REVERSED) {
+                            value = -value;
+                        }
+                        if (value > 0x7fff) {
+                            value = 0x7fff;
+                        }
+                        pressed = value > axis_threshold;
+                        if (commands[n].active == 2 || commands[n].active == 3) {
+                            if (value > 0) {
+                                devices[device].axis_values[n].first = value;
+                            } else {
+                                devices[device].axis_values[n].first = 0;
+                            }
+                        } else {
+                            if (value < 0) {
+                                devices[device].axis_values[n].first = value;
+                            } else {
+                                devices[device].axis_values[n].first = 0;
+                            }
+                        }
+                        digital = 0;
+                    }
+                    break;
+            }
+            if (commands[n].button >= 0) {
+                if (pressed) {
+                    buttons |= 1 << commands[n].button;
+                } else if (!digital) {
+                    if (devices[device].axis_values[n].first > axis_threshold) {
+                        buttons |= 1 << commands[n].button;
+                    }
+                    if (devices[device].axis_values[n].first < -axis_threshold) {
+                        buttons |= 1 << commands[n].button;
+                    }
+                }
+            }
+        }
+        if (commands[n].axis >= 0) {
+            if (digital) {
+                if (pressed) {
+                    if (commands[n].active == 2 || commands[n].active == 3) {
+                        value = devices[device].axis_values[n].first;
+                        value += step;
+                        if (value > 0x7fff) {
+                            value = 0x7fff;
+                        }
+                        devices[device].axis_values[n].first = value;
+                    } else {
+                        value = devices[device].axis_values[n].first;
+                        value -= step;
+                        if (value < -0x8000) {
+                            value = -0x8000;
+                        }
+                        devices[device].axis_values[n].first = value;
+                    }
+                } else {
+                    value = devices[device].axis_values[n].first;
+                    if (value < 0) {
+                        value += step;
+                        if (value > 0) {
+                            value = 0;
+                        }
+                    } else {
+                        value -= step;
+                        if (value < 0) {
+                            value = 0;
+                        }
+                    }
+                    devices[device].axis_values[n].first = value;
+                }
+            }
+            sums[commands[n].axis] += devices[device].axis_values[n].first;
+        }
+    }
+    out->analog[0] = (sums[0] + 0x8000) >> 8;
+    out->analog[1] = (sums[1] + 0x8000) >> 8;
+    out->analog[2] = (sums[2] + 0x8000) >> 8;
+    out->analog[3] = (sums[3] + 0x8000) >> 8;
+    out->analog[4] = sums[4] >> 7;
+    out->analog[5] = sums[5] >> 7;
+    out->analog[6] = sums[6] >> 7;
+    out->analog[7] = sums[7] >> 7;
+    out->buttons = buttons;
+    return 1;
+}
+
+/* Makes the next mouse sample start from rest. */
+// FUNCTION: BIONICLE 0x577380
+void PC_INPUT_RUNTIME::ResetMouseAccumulation() {
+    field_30f9 = 1;
+    pending_mask = -1;
+}
+
+/* Turns the keyboard menu mode on or off. */
+// FUNCTION: BIONICLE 0x5773b0
+void PC_INPUT_RUNTIME::SetKeyboardUiOverride(int value) {
+    if (keyboard_ui_override != value) {
+        ResetMouseAccumulation();
+    }
+    keyboard_ui_override = value;
+}
+
+/* The keys that press menu buttons (the arrows, Enter, Escape, Backspace, Space). */
+// FUNCTION: BIONICLE 0x5773e0
+void PC_INPUT_RUNTIME::InitializeDefaultSettings() {
+    ui_key_count = 8;
+    ui_keys[0].key = 0xc8;
+    ui_keys[0].buttons = 0x1000;
+    ui_keys[1].key = 0xcd;
+    ui_keys[1].buttons = 0x2000;
+    ui_keys[2].key = 0xd0;
+    ui_keys[2].buttons = 0x4000;
+    ui_keys[3].key = 0xcb;
+    ui_keys[3].buttons = 0x8000;
+    ui_keys[4].key = 0x1c;
+    ui_keys[4].buttons = 0x40;
+    ui_keys[5].key = 1;
+    ui_keys[5].buttons = 0x10;
+    ui_keys[6].key = 0xe;
+    ui_keys[6].buttons = 0x10;
+    ui_keys[7].key = 0x39;
+    ui_keys[7].buttons = 0x40;
+}
+
+/* The command bound to a PS2 button (a digital command), or -1. */
+// FUNCTION: BIONICLE 0x5774c0
+int PC_INPUT_RUNTIME::FindRecordForButton(int button) {
+    int i;
+
+    for (i = 0; i < record_count; i++) {
+        if (commands[i].active == 3 && commands[i].button == button) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* The command that drives a PS2 axis in a direction, or -1. */
+// FUNCTION: BIONICLE 0x577530
+int PC_INPUT_RUNTIME::FindRecordForAxis(int axis, int active) {
+    int i;
+
+    for (i = 0; i < record_count; i++) {
+        if (commands[i].active == active && commands[i].axis == axis) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* In the menus, adds the buttons the keyboard and mouse press to a pad's: the pad's own
+ * buttons become Cross, its hat and stick the d-pad, plus the keys of ui_keys and the
+ * mouse buttons and wheel. */
+// FUNCTION: BIONICLE 0x5775a0
+unsigned int PC_INPUT_RUNTIME::CombineUiButtons(int port, unsigned int buttons) {
+    int k;
+    int val;
+    int v1;
+    int type;
+    int i;
+
+    if (port >= 0 && port < 10) {
+        i = FindRecordForButton(6);
+        if (i < 0 || devices[port].bindings[i].kind == 0) {
+            buttons &= 0x810;
+            for (i = 0; i < devices[port].button_count; i++) {
+                if (raw_sample.buttons[i]) {
+                    buttons |= 0x40;
+                    break;
+                }
+            }
+        } else {
+            buttons &= 0x850;
+        }
+        if (devices[port].pov_count > 0) {
+            if (raw_sample.buttons[128]) {
+                buttons |= 0x1000;
+            }
+            if (raw_sample.buttons[129]) {
+                buttons |= 0x2000;
+            }
+            if (raw_sample.buttons[130]) {
+                buttons |= 0x4000;
+            }
+            if (raw_sample.buttons[131]) {
+                buttons |= 0x8000;
+            }
+        }
+        for (k = 0; k < 4; k++) {
+            i = FindRecordForAxis(PcInputStickButtons[k * 3], PcInputStickButtons[k * 3 + 1]);
+            if (i >= 0) {
+                type = devices[port].bindings[i].kind;
+                v1 = devices[port].bindings[i].value;
+                if (v1 >= 0 && (type == 3 || type == 2)) {
+                    val = raw_sample.axes[v1];
+                    if (type == 3) {
+                        val = -val;
+                    }
+                    if (PcInputStickButtons[k * 3 + 1] == 1) {
+                        if (val < -axis_threshold) {
+                            buttons |= PcInputStickButtons[k * 3 + 2];
+                        }
+                    } else if (val > axis_threshold) {
+                        buttons |= PcInputStickButtons[k * 3 + 2];
+                    }
+                }
+            }
+        }
+    } else {
+        buttons = 0;
+    }
+    for (i = 0; i < ui_key_count; i++) {
+        if (PcInput_KeyDown(ui_keys[i].key)) {
+            buttons |= ui_keys[i].buttons;
+        }
+    }
+    if (mouse.buttons[0]) {
+        buttons |= 0x40;
+    }
+    if (mouse.buttons[1]) {
+        buttons |= 0x10;
+    }
+    if (mouse.delta[2] > 0) {
+        buttons |= 0x1000;
+    }
+    if (mouse.delta[2] < 0) {
+        buttons |= 0x4000;
+    }
+    return buttons;
+}
+
+/* Copies a port's bindings to (or from) the shared binding table. */
+// FUNCTION: BIONICLE 0x5778c0
+void PC_INPUT_RUNTIME::CopyBindings(int port, int to_shared) {
+    if (port < 0) {
+        return;
+    }
+    if (to_shared) {
+        NuMemMove(shared_bindings, devices[port].bindings, 0x80);
+    } else {
+        NuMemMove(devices[port].bindings, shared_bindings, 0x80);
+    }
+}
+
+/* The kind of a shared binding. */
+// FUNCTION: BIONICLE 0x577940
+int PC_INPUT_RUNTIME::GetSharedBindingKind(int index) {
+    return shared_bindings[index].kind;
+}
+
+/* Scans every port not in excluded_mask for a new input (a key, a mouse button or movement,
+ * a pad axis or button), leaving what it found in captured_kind, captured_value and
+ * captured_port (-1 for nothing): how the configuration screen binds a control. */
+// FUNCTION: BIONICLE 0x577960
+void PC_INPUT_RUNTIME::CaptureBinding() {
+    int z;
+    int my;
+    int mx;
+    int ax;
+    int btn;
+    int ok;
+    int i;
+    int port;
+
+    nu_keyboard_owner.GetMouseCaps(&ax, &btn);
+    captured_port = -1;
+    PollKeyboardOnce();
+    UpdateMouse();
+    capture_requested = 1;
+    for (port = 0; port < 12; port++) {
+        if (!((1 << port) & excluded_mask)) {
+            ok = SampleDevice(port, &raw_sample);
+            if (port >= 10 && port < 12) {
+                ok = 1;
+            }
+            if (ok) {
+                if (port >= 10 && port < 12) {
+                    for (i = 0; i < 256; i++) {
+                        if (keyboard_state[i]) {
+                            captured_kind = 7;
+                            captured_value = i;
+                            if (port == 10) {
+                                if (ax < 2 || btn < 2) {
+                                    port = 11;
+                                }
+                            }
+                            captured_port = port;
+                            return;
+                        }
+                    }
+                    if (port == 10 && ax >= 2 && btn >= 2) {
+                        for (i = 0; i < 8; i++) {
+                            if (mouse.buttons[i]) {
+                                captured_kind = 4;
+                                captured_value = i;
+                                captured_port = port;
+                                return;
+                            }
+                        }
+                        if (!capture_keyboard_only) {
+                            mx = mouse.current[0] - committed_mouse[0];
+                            my = mouse.current[1] - committed_mouse[1];
+                            z = mouse.current[2] - committed_mouse[2];
+                            if (mx > 0x7fff) {
+                                mx -= 0x10000;
+                            }
+                            if (mx < -0x8000) {
+                                mx += 0x10000;
+                            }
+                            if (my > 0x7fff) {
+                                my -= 0x10000;
+                            }
+                            if (my < -0x8000) {
+                                my += 0x10000;
+                            }
+                            if (z > 0x7fff) {
+                                z -= 0x10000;
+                            }
+                            if (z < -0x8000) {
+                                z += 0x10000;
+                            }
+                            if (abs(mx) > abs(my)) {
+                                if (abs(mx) > motion_threshold) {
+                                    if (mx > 0) {
+                                        captured_kind = 5;
+                                    } else {
+                                        captured_kind = 6;
+                                    }
+                                    captured_value = 0;
+                                    captured_port = port;
+                                    return;
+                                }
+                            } else if (abs(my) > motion_threshold) {
+                                if (my > 0) {
+                                    captured_kind = 5;
+                                } else {
+                                    captured_kind = 6;
+                                }
+                                captured_value = 1;
+                                captured_port = port;
+                                return;
+                            }
+                            if (z != 0) {
+                                if (z > 0) {
+                                    captured_kind = 5;
+                                } else {
+                                    captured_kind = 6;
+                                }
+                                captured_value = 2;
+                                captured_port = port;
+                                return;
+                            }
+                        }
+                    }
+                } else {
+                    if (!capture_keyboard_only) {
+                        for (i = 0; i < 32; i++) {
+                            if (raw_sample.axes[i] > 0x4000) {
+                                captured_kind = 2;
+                                captured_value = i;
+                                captured_port = port;
+                                return;
+                            }
+                            if (raw_sample.axes[i] < -0x4000) {
+                                captured_kind = 3;
+                                captured_value = i;
+                                captured_port = port;
+                                return;
+                            }
+                        }
+                    }
+                    for (i = 0; i < devices[port].button_count; i++) {
+                        if (raw_sample.buttons[i]) {
+                            captured_kind = 1;
+                            captured_value = i;
+                            captured_port = port;
+                            return;
+                        }
+                    }
+                    for (i = 128; i <= 131; i++) {
+                        if (raw_sample.buttons[i]) {
+                            captured_kind = 1;
+                            captured_value = i;
+                            captured_port = port;
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* Reads a port's PS2 pad values (what NuPadReadPS returns): rescans the devices when a
+ * rescan is pending, samples and translates the port once a frame, and handles a pending
+ * binding capture and the menu-mode mouse reset. */
+// FUNCTION: BIONICLE 0x577e80
+int PC_INPUT_RUNTIME::ReadSample(int port, unsigned char *lx, unsigned char *ly, unsigned char *rx, unsigned char *ry, unsigned char *l1, unsigned char *l2, unsigned char *r1, unsigned char *r2, unsigned int *buttons) {
+    PC_INPUT_SAMPLE *state;
+    int valid;
+    int first;
+
+    valid = 0;
+    first = 0;
+    if (!keyboard_polled && nu_keyboard_owner.rescan_count > 0) {
+        nu_keyboard_owner.rescan_timer = nu_keyboard_owner.rescan_timer - NuTimeGetFrameTime();
+        if (nu_keyboard_owner.rescan_timer <= 0.0f) {
+            nu_keyboard_owner.rescan_timer = nu_keyboard_owner.rescan_timer + nu_keyboard_owner.rescan_interval;
+            nu_keyboard_owner.rescan_count--;
+            nu_keyboard_owner.RescanDevices();
+        }
+    }
+    PollKeyboardOnce();
+    UpdateMouse();
+    if (port == 0) {
+        if (field_30f9 && pending_mask == 0) {
+            field_30f9 = 0;
+        }
+        pending_mask = 0;
+        if (capture_requested != capture_last) {
+            CommitMouseRanges();
+        }
+        capture_last = capture_requested;
+        capture_requested = 0;
+        if (field_2fcc) {
+            field_2fcc = 0;
+            CaptureBinding();
+        } else {
+            captured_port = -1;
+        }
+    }
+    state = &devices[port].sample;
+    if (!((1 << port) & read_mask)) {
+        first = 1;
+        read_mask |= 1 << port;
+        valid = SampleDevice(port, &raw_sample);
+        if (port >= 10 && port < 12) {
+            valid = 1;
+        }
+        TranslateBindings(port, state, valid, &raw_sample, &mouse, &keyboard_state);
+        if (keyboard_ui_override) {
+            state->buttons = CombineUiButtons(port, state->buttons);
+        }
+    }
+    if (pc_app_active == 0) {
+        *lx = 0x80;
+        *ly = 0x80;
+        *rx = 0x80;
+        *ry = 0x80;
+        *l1 = 0x80;
+        *l2 = 0x80;
+        *r1 = 0x80;
+        *r2 = 0x80;
+        *buttons = 0;
+    } else {
+        *lx = state->analog[0];
+        *ly = state->analog[1];
+        *rx = state->analog[2];
+        *ry = state->analog[3];
+        *l1 = state->analog[4];
+        *l2 = state->analog[5];
+        *r1 = state->analog[6];
+        *r2 = state->analog[7];
+        *buttons = state->buttons;
+    }
+    if (field_30f9) {
+        if (*buttons != 0) {
+            pending_mask |= 1 << port;
+        }
+        if (port == 0) {
+            if (PcInputKeyboardOverride != 0 || mbuttons != 0) {
+                pending_mask |= 0x400;
+            }
+        }
+        *buttons = 0;
+    }
+    return valid;
+}
+
+/* Remembers the mouse position as the origin for the next capture. */
+// FUNCTION: BIONICLE 0x5781b0
+void PC_INPUT_RUNTIME::CommitMouseRanges() {
+    committed_mouse[0] = mouse.current[0];
+    committed_mouse[1] = mouse.current[1];
+    committed_mouse[2] = mouse.current[2];
+}
+
+/* Empties the command list. */
+// FUNCTION: BIONICLE 0x578200
+void PC_INPUT_RUNTIME::ResetInputRecords() {
+    int i;
+
+    for (i = 0; i < 32; i++) {
+        commands[i].active = 0;
+        commands[i].button = -1;
+        commands[i].axis = -1;
+        commands[i].unknown_04 = 0;
+    }
+    record_count = 0;
+}
+
+/* Names a command's binding for the controller screens ("Button 3", "Hat Up", "Mouse X"
+ * from the current language's labels). */
+// FUNCTION: BIONICLE 0x578280
+void PC_INPUT_RUNTIME::GetCtrlInputString(int port, int index, char *destination, int shared) {
+    int polish;
+    int dir;
+    int val;
+    int is_pad;
+    int kind;
+
+    is_pad = port < 4;
+    if (shared) {
+        kind = shared_bindings[index].kind;
+        val = shared_bindings[index].value;
+    } else {
+        kind = devices[port].bindings[index].kind;
+        val = devices[port].bindings[index].value;
+    }
+    dir = 2;
+    switch (kind) {
+        default:
+            NuStrCpy(destination, TextInputLabels->no_input);
+            break;
+        case 1:
+            if (is_pad && val <= 10) {
+                NuStrCpy(destination, ((char **)TextInputLabels)[PcInputButtonLabels[val]]);
+            } else if (val >= 0x80 && val <= 0x83) {
+                NuStrCpy(destination, TextInputLabels->hat[val - 0x80]);
+            } else {
+                sprintf(destination, "%s %d", TextInputLabels->button, val);
+            }
+            break;
+        case 3:
+            dir = 1;
+        case 2:
+            if (val >= 0) {
+                if (commands[index].active == 3 && kind == 2) {
+                    dir = 3;
+                }
+                if (is_pad && val < 5) {
+                    val = val << 1;
+                    if (commands[index].active == dir) {
+                        val = val + 1;
+                    }
+                    NuStrCpy(destination, ((char **)TextInputLabels)[PcInputAxisLabels[val]]);
+                } else if (val < 6) {
+                    if (commands[index].active == dir) {
+                        // STRING: BIONICLE 0x5c9bd0
+                        sprintf(destination, "%s %s", TextInputLabels->axis[val], TextInputLabels->axis_high);
+                    } else {
+                        sprintf(destination, "%s %s", TextInputLabels->axis[val], TextInputLabels->axis_low);
+                    }
+                } else {
+                    polish = NuLanguageGet() == 11;
+                    if (commands[index].active == dir) {
+                        if (!polish) {
+                            sprintf(destination, TextInputLabels->axis_format, val, TextInputLabels->axis_high);
+                        } else {
+                            sprintf(destination, TextInputLabels->axis_format, TextInputLabels->axis_high, val);
+                        }
+                    } else if (!polish) {
+                        sprintf(destination, TextInputLabels->axis_format, val, TextInputLabels->axis_low);
+                    } else {
+                        sprintf(destination, TextInputLabels->axis_format, TextInputLabels->axis_low, val);
+                    }
+                }
+            }
+            break;
+        case 12:
+            if (commands[index].active == 1) {
+                NuStrCpy(destination, TextInputLabels->mouse_negative[0]);
+            } else {
+                NuStrCpy(destination, TextInputLabels->mouse_positive[0]);
+            }
+            break;
+        case 13:
+            if (commands[index].active == 1) {
+                NuStrCpy(destination, TextInputLabels->mouse_negative[1]);
+            } else {
+                NuStrCpy(destination, TextInputLabels->mouse_positive[1]);
+            }
+            break;
+        case 4:
+            if (val >= 0 && val < 3) {
+                NuStrCpy(destination, TextInputLabels->mouse_button[val]);
+            } else {
+                sprintf(destination, TextInputLabels->mouse_button_format, val);
+            }
+            break;
+        case 6:
+            if (val >= 0 && val < 3) {
+                NuStrCpy(destination, TextInputLabels->mouse_negative[val]);
+            }
+            break;
+        case 5:
+            if (val >= 0 && val < 3) {
+                NuStrCpy(destination, TextInputLabels->mouse_positive[val]);
+            }
+            break;
+        case 7:
+        case 8:
+        case 9:
+            if (val >= 1) {
+                NuStrCpy(destination, TextInputKeyNames[val]);
+            }
+            break;
+    }
+}
+
+/* Appends a command (if the list has room). */
+// FUNCTION: BIONICLE 0x578730
+void PC_INPUT_RUNTIME::AddInputRecord(int active, int axis, int button, int unknown) {
+    if (record_count < 32) {
+        InsertInputRecord(record_count, active, axis, button, unknown);
+        record_count++;
+    }
+}
+
+/* Sets a command, complaining (in debug) when another command already drives the same axis
+ * or button in the same way. */
+// FUNCTION: BIONICLE 0x578780
+void PC_INPUT_RUNTIME::InsertInputRecord(int index, int active, int axis, int button, int unknown) {
+    int i;
+
+    if (index >= 0 && index < 32) {
+        for (i = 0; i < 32; i++) {
+            if (active == commands[i].active) {
+                if (axis >= 0 && axis == commands[i].axis) {
+                    // STRING: BIONICLE 0x5e27d8
+                    NuPCEmptyFolded("GameInput Duplicated");
+                    return;
+                }
+                if (button >= 0 && button == commands[i].button) {
+                    NuPCEmptyFolded("GameInput Duplicated");
+                    return;
+                }
+            }
+        }
+        commands[index].active = active;
+        commands[index].axis = axis;
+        commands[index].button = button;
+        commands[index].unknown_04 = unknown;
+    }
+}
+
+/* A command's fields. */
+// FUNCTION: BIONICLE 0x578880
+int PC_INPUT_RUNTIME::GetInputRecord(int index, int *active, int *axis, int *button, int *unknown) {
+    if (index >= 0 && index < 32) {
+        *active = commands[index].active;
+        *axis = commands[index].axis;
+        *button = commands[index].button;
+        *unknown = commands[index].unknown_04;
+        return 1;
+    }
+    return 0;
+}

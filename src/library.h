@@ -102,6 +102,22 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5b7010
 // memset
 
+// LIBRARY: BIONICLE 0x5b7070
+// strcpy
+
+// LIBRARY: BIONICLE 0x5b7080
+// strcat
+
+// LIBRARY: BIONICLE 0x5b7168
+// abs
+
+/* xinput1_1.dll's import thunks. */
+// LIBRARY: BIONICLE 0x58b45c
+// _XInputGetCapabilities@12
+
+// LIBRARY: BIONICLE 0x58b462
+// _XInputGetState@8
+
 // LIBRARY: BIONICLE 0x5b4a34
 // operator new
 
