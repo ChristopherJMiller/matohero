@@ -123,25 +123,24 @@ def unprovision(tree):
 
 
 def seed(main, wt, commit):
-    """The seed worktree, built and compared at commit."""
+    """The seed worktree, built and compared at commit. Call with the seed lock held."""
     path = wt / ".seed"
-    with locked(wt / ".seed.lock"):
-        if not path.exists():
-            print(f"seed: new at {commit[:7]}", flush=True)
-            git("worktree", "add", "--detach", str(path), commit)
-            provision(path, main, own_prefix=False)
-            save_info(path, {"role": "seed"})
-        record = info(path)
-        if git("rev-parse", "HEAD", cwd=path) != commit:
-            print(f"seed: {git('rev-parse', '--short', 'HEAD', cwd=path)} -> {commit[:7]}", flush=True)
-            git("checkout", "--detach", "--force", commit, cwd=path)
-        if record.get("built") != commit or not (path / "build" / "report.json").exists():
-            # build.py only tracks source and header times; new flags need a clean build.
-            clean = bool(record.get("built")) and git("diff", "--quiet", record["built"], commit, "--",
-                                                      "tools/build.py", cwd=path, check=False).returncode != 0
-            build_and_compare(path, clean)
-            record["built"] = commit
-            save_info(path, record)
+    if not path.exists():
+        print(f"seed: new at {commit[:7]}", flush=True)
+        git("worktree", "add", "--detach", str(path), commit)
+        provision(path, main, own_prefix=False)
+        save_info(path, {"role": "seed"})
+    record = info(path)
+    if git("rev-parse", "HEAD", cwd=path) != commit:
+        print(f"seed: {git('rev-parse', '--short', 'HEAD', cwd=path)} -> {commit[:7]}", flush=True)
+        git("checkout", "--detach", "--force", commit, cwd=path)
+    if record.get("built") != commit or not (path / "build" / "report.json").exists():
+        # build.py only tracks source and header times; new flags need a clean build.
+        clean = bool(record.get("built")) and git("diff", "--quiet", record["built"], commit, "--",
+                                                  "tools/build.py", cwd=path, check=False).returncode != 0
+        build_and_compare(path, clean)
+        record["built"] = commit
+        save_info(path, record)
     return path
 
 
@@ -160,14 +159,16 @@ def new_workspace(main, wt, name, branch, base, role, own_prefix):
     exists = git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0
     if exists:
         base = git("rev-parse", branch)
-    # The seed must be at the commit checked out here: its objects get newer mtimes.
-    s = seed(main, wt, base)
-    if exists:
-        git("worktree", "add", str(path), branch)
-    else:
-        git("worktree", "add", "-b", branch, str(path), base)
-    provision(path, main, own_prefix)
-    copy_build(s, path)
+    # The seed must stay at the commit checked out here until its build/ is copied: the
+    # objects get newer mtimes than these sources.
+    with locked(wt / ".seed.lock"):
+        s = seed(main, wt, base)
+        if exists:
+            git("worktree", "add", str(path), branch)
+        else:
+            git("worktree", "add", "-b", branch, str(path), base)
+        provision(path, main, own_prefix)
+        copy_build(s, path)
     record = {"role": role, "name": name, "base": base, "own_prefix": own_prefix,
               "created": datetime.datetime.now().isoformat(timespec="seconds")}
     if role == STAGING:
@@ -298,7 +299,8 @@ def busy(path):
             cwd = os.readlink(proc / "cwd")
         except OSError:
             continue
-        if (cwd == str(path) or cwd.startswith(f"{path}/")) and proc.name != str(os.getpid()):
+        inside = cwd == str(path) or cwd.startswith(f"{path}/")
+        if inside and proc.name.isdigit() and proc.name != str(os.getpid()):
             pids.append(proc.name)
     return pids
 
