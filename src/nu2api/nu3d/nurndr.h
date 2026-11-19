@@ -48,6 +48,28 @@ void NuHGobjEval(NUHGOBJ *hgobj, int njanims, NUJOINTANIM *janim, NUMTX *mtx_arr
 void d3dSetTransform(int state, NUMTX *m);
 void d3dSetRenderState(int state, int value);
 void d3dGetRenderState(int state, int *value);
+void d3dEndScene(void);
+void d3dRelease(void **obj);
+void d3dCreateVertexBuffer(unsigned int length, unsigned long usage, unsigned long fvf, unsigned long pool, void **vb);
+void d3dVBLock(unsigned int offset, unsigned int size, void **data, unsigned long flags, void *vb);
+void d3dVBUnlock(void *vb);
+int PCBeginScene(int target);
+
+/* pc/nurndr.c, not decompiled yet (names ours). */
+int NuRndrSwapScreen(int hRT);
+void NuRndrStreamInit(int streambuffersize, VARIPTR *buff);
+void NuRndrInitPC(void);
+void NuRndrInitUnknown558e30(void);
+int PCReturnTrue();
+void NuRndrResetStreams(void);
+void NuRndrInitDefaults(void);
+void NuRndrInitBuffers(void);
+void NuRndrInitEx(int streambuffersize, VARIPTR *buff, VARIPTR buffend);
+void NuRndrCreateVertexBuffer(void);
+void NuRndrReleaseVertexBuffer(void);
+void NuRndrEndScene(void);
+int NuRndrBeginScene(int hRT);
+int NuRndrSwapScreenEx(int hRT, void (*fn)(void));
 void d3dSetSamplerState(int stage, int type, int value);
 
 typedef struct nuvtx_tltc1_s {

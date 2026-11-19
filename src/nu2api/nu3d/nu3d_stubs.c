@@ -62,25 +62,6 @@ int PS2_SREZ_W = 4096;
 // GLOBAL: BIONICLE 0x616be4
 int PS2_SREZ_H = 4096;
 
-/* pc/nurndr: start and finish a render scene for 2D effects (names as saga-pc's). */
-// STUB: BIONICLE 0x53aca0
-int NuRndrBeginScene(int hRT) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x53d230
-void NuRndrEndScene(void) {
-}
-
-// STUB: BIONICLE 0x53acd0
-int NuRndrBeginSceneEx(int id, int layer, int mode) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x53d2b0
-void NuRndrEndSceneEx(int id) {
-}
-
 /* nuwater.c (PC): theta_step = speed * 0.1. */
 // STUB: BIONICLE 0x58baf0
 void NuWaterSpeed(float speed) {
@@ -88,23 +69,8 @@ void NuWaterSpeed(float speed) {
 
 
 
-// STUB: BIONICLE 0x53ae40
-int NuRndrSwapScreenEx(int hRT, void (*fn)()) {
-    return 0;
-}
-
 // STUB: BIONICLE 0x53b5a0
 int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x53af10
-DEFORMERWEIGHTSARRAY *NuRndrCreateBlendShapeDeformerWeightsArray(int nweights) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x53af60
-DEFORMERWEIGHTSARRAY **NuRndrCreateBlendShapeDWAPointers(int nlayers) {
     return 0;
 }
 
@@ -161,12 +127,6 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 
 
 
-/* Turns Direct3D fog on or off; returns the old setting (name ours). */
-// STUB: BIONICLE 0x53aeb0
-int NuRndrFogEnable(int enable) {
-    return 0;
-}
-
 /* Draws a material's render item (name ours). */
 // STUB: BIONICLE 0x53c4b0
 void NuRndrItem(NURNDRITEM *item) {
@@ -175,10 +135,6 @@ void NuRndrItem(NURNDRITEM *item) {
 /* PC end-of-scene passes NuMtlRender calls (names ours): flushing the buffered
  * vertices, the environment rotation from the camera's heading, the queued draws
  * (in world space, then on screen), the stencil shadows and the buffered primitives. */
-// STUB: BIONICLE 0x53b400
-void NuRndrFlushVerts(void) {
-}
-
 // STUB: BIONICLE 0x558e60
 void NuRndrUpdateEnvRotation(void) {
 }
@@ -217,15 +173,6 @@ float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
 }
 
-/* Fog colour black (for additive blending), and back (names ours). */
-// STUB: BIONICLE 0x53ae60
-void NuRndrFogBlack(void) {
-}
-
-// STUB: BIONICLE 0x53ae80
-void NuRndrFogRestore(void) {
-}
-
 // STUB: BIONICLE 0x551ab0
 int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, int NumJoints, int StartJoint) {
     return 0;
@@ -247,16 +194,6 @@ void NuGobjDestroy(NUGOBJ *gobj) {
 /* nurndr_gen.c: draws a matrix's axes as arrows (debug) */
 // STUB: BIONICLE 0x543f50
 void NuRndrAxisArrowsMtx(NUMTX *mtx, float size, NUMTL *mtl) {
-}
-
-// STUB: BIONICLE 0x53b040
-int NuRndrBurstObjBegin(NUGOBJ *gobj, nurndrburst_fn *fn) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x53ccb0
-int NuRndrBurstObjAdd(NUMTX *wm) {
-    return 0;
 }
 
 // STUB: BIONICLE 0x53c6b0
