@@ -60,17 +60,42 @@ tools/rungame --headless=85      # run/game/bhhook.log: "bhhook: redirected N fu
 rm run/game/xinput1_1.dll        # back to the unmodified game
 ```
 
-Input check: the title screen appears at ~80 s, so
-`tools/rungame --headless=115 --keys "90:Return 92:Return 100:Return"` should end past
-"Press any button" (in the main menu or a new game's save prompt). With the pad code
-hooked (`NuPadRead`), this exercises our input path.
+**Gameplay smoke test** (the standard hook test since 2026-11-18). It plays into the first
+level without writing a save: New Game, then Cancel on the save screen, then Yes. The
+prompts default to No.
+
+```sh
+tools/rungame --headless=125 --keys "90:Return 92:Return 98:Down 100:Return 104:Up 106:Return"
+magick run/shots/t120.png -crop 640x340+0+0 -colorspace gray -format '%[fx:standard_deviation]\n' info:
+```
+
+The level is on screen from about 110 s. A rendered level scores about 0.2 (the unmodified
+game: 0.21 at 120 s). A blank level with only the HUD scores about 0. In this run about 365
+hooked functions execute, including cutscenes, wind, fading scenery and the material
+renderer, against far fewer at the save prompt. Timeline: title at about 80 s, main menu at
+90, save slots at 95.
+
+The older check `--headless=115 --keys "90:Return 92:Return 100:Return"` stops at the save
+prompt. It covers boot and input only.
+
+**Finding a function that breaks the game:** bisect with `tools/hook.py --skip`. A skipped
+function is unbound in the DLL as well, so the DLL's own callers use the exe's copy. Two
+cautions. The match is by name prefix (`NuMtlRender` also skips `NuMtlRenderItems`). And
+the trace counts only calls that come in through a hook, so functions called only from
+other hooked code show 0. The first bisect (2026-11-18) took 12 runs and found
+`NuMtlRenderListAdd`. It was exact, but `hook.py` couldn't parse its two-dimensional
+`rlist_head`/`rlist_tail` annotations. The DLL queued every item in its own copy of the
+lists, so nothing in the level was drawn.
 
 The game imports `xinput1_1.dll`, so the hook DLL takes that name (`rungame` adds the
 `xinput1_1=n,b` override when it's present). Its `XInputGetState`/`GetCapabilities`/…
 pass through to `xinput1_3`. On load, `DllMain` writes a `jmp` over the first five bytes
 of each hooked function in the exe, pointing at the recompiled copy.
 
-`tools/hook.py` assembles the DLL from the matching build:
+`tools/hook.py` assembles the DLL from the matching build. It stops if an annotated
+`GLOBAL` in a hooked object can't be bound to the exe; otherwise the DLL would silently
+use its own copy. It handles arrays of any rank, function pointers and function-scope
+statics (`?name@?1??function@@9@9`).
 
 - **Objects:** every object with at least one matched (exact or effective) function, as a
   patched copy (`tools/coffpatch.py` rewrites its COFF symbol table). Matched functions

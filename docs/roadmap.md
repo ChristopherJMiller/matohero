@@ -29,6 +29,9 @@ portable platform layer for Linux.
    (a stale `build/` once showed 5 phantom regressions). The same goes after
    `tools/hook.py`: `tools/progress.py` run right after a hook build counted 7 fewer
    matches.
+   The hook test is the gameplay smoke test in `docs/running.md`. The level must render
+   (the screenshot at 120 s scores about 0.2, not about 0). A unit's new functions should
+   show calls in `run/game/bhhook-trace.txt` where they're reachable by then.
 3. Commit locally with a descriptive message. Never push, never rewrite pushed history.
 4. Update the queue below (check off, add follow-ups), run `tools/progress.py` to
    refresh `docs/progress.md`, and update docs for anything learned.
@@ -62,22 +65,23 @@ iterations, and the detailed entries below get updated as usual.
    - B: `0x57c8d0`–`0x5809e0`
    - C: `0x5809e0`–`0x594060`, the `d3d*` wrappers
    - The unidentified `0x594060`–`0x5b4a34`: 373 functions, 127 KB
-2. A deeper smoke test (see below).
-3. The PC layer by file once named: `pcapi.cpp`, `d3dCalls.cpp`, `pc/nurndr.c` part 3
+2. The PC layer by file once named: `pcapi.cpp`, `d3dCalls.cpp`, `pc/nurndr.c` part 3
    (`0x53aab0`–`0x53e3c8`, 46 functions, 8 done), `pc/nusound.cpp`, `pc/nustream.c`
    (`0x544260`), `pc/nutex.c`, `pc/nugobj.c` and the PC side of nuhgobj
    (`0x545010`–`0x5460df`).
-4. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
+3. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
 
 Engine leftovers that aren't PC layer go with the near-miss passes: `nuanimv3.c`
 part 3 (the two players) and `0x54f480` (787 bytes, unplaced).
 
 Near-miss passes come after these, or when an entry stalls.
 
-Smoke-test gap: boot to the Save Game prompt never runs animation or in-level code (the
-NuHGobjEval and rnc functions had 0 calls). A deeper `rungame` key script that reaches
-gameplay would make the hook test meaningful for nu3d and game code. Worth doing before
-the gameapi work.
+Smoke test (done 2026-11-18): the hook test now plays into the first level
+(`docs/running.md`, gameplay smoke test). On its first run it found that the hooked build
+drew a blank level. `hook.py` had silently left 26 of 521 annotated globals bound to the
+DLL's own copies: multi-dimensional arrays, function pointers, function-scope statics, and
+`GLOBAL` + `STRING` marker pairs. Fixed, with a guard that stops the build if any can't be
+bound.
 
 ### M1: Groundwork
 
