@@ -1726,16 +1726,6 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
 
 Notes for later units:
 
-- `gameapi/gamelib/edbits.c` on PC (`0x51bb40–0x51c5de`, 11 functions):
-  `edbitsRegisterSaveFormat` (`0x51bb40`, six `NuStrCpy`s into the save path globals at
-  `0x6c82f0`+`0x100*i`), three 10-byte setters (`0x51bc00` `RegisterBaseScene`, then
-  `0x6c88f4`/`0x6c88f8`), `DrawCube`? (`0x51bc30`), `0x51c0d0`, `DrawOvalTilted`
-  (`0x51c1d0`: 10 segments, `NuVecRotateZ`/`Y`, lines through the empty folded
-  `0x5af030`, so editor debug drawing is a no-op on PC), `DrawCircleTilted` (`0x51c340`,
-  calls it with rx = rz), `DrawCross`? (`0x51c370`), `DrawBBox`? (`0x51c4d0`, 12 lines),
-  `edbitsLookupInstance` (`0x51c570`: `NuGScnNumSpecials`/`GetSpecial`,
-  `NuSpecialGetName`, `NuStrNICmp`).
-
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
@@ -1935,6 +1925,16 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `RenderGreyPick` at 81–96%. **edui.o is complete on PC.** It ends at `0x4fc518`;
       `edcontrol.o` starts at `0x4fc5f0` (`pc_objects.csv`'s label on `0x4fc2d0` is
       wrong), and `0x4fc520`/`0x4fc550` sit between them.
+- [x] `gameapi/gamelib/edbits.c` (`0x51bb40`–`0x51c5de`, editor helpers): 12/12 exact.
+      - The functions: `RegisterSaveFormat`, `RegisterBaseScene`/`ThingsScene`/
+        `BaseTerrain`, and the debug drawing (`DrawCube`, `DrawDiagonalCross`,
+        `DrawCross`, `DrawOvalTilted`, `DrawCircleTilted`, `DrawTorus`, `DrawSphere`), whose
+        lines go to the empty folded function on PC. Plus `edbitsLookupInstance`.
+      - Places the save paths, `edblack`/`edgrey`/`eddarkred`/`edred`,
+        `edbits_editor_enabled` and `object_switches`.
+      - Name fixes: `0x51bfc0` is `DrawDiagonalCross`; `0x51c4d0` is `DrawSphere`.
+      - Open: `edbits_part_general_page`/`part_level_page` (`0x6c8900`/`0x6c8908`?) and
+        `edbits_editmode` (`0x6c8904`, by use).
 
 ## Needs from Chris
 
