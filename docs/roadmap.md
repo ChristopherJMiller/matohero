@@ -52,13 +52,25 @@ portable platform layer for Linux.
 unchecked task" while the list has entries. Each entry is still one or more single-unit
 iterations, and the detailed entries below get updated as usual.
 
-1. The rest of nu3d by object, smallest first: `nurndr2d`, `nustream`, `nutimebar`,
-   `numtl`, `nuportal_gen`, `nuspecial`, `nudlist`, `nutex`. Check each against
-   `tools/objinfo.py`. Some `pc_objects.csv` placements, such as nuwater.o's 158
-   functions, look like misplaced PC-layer code.
-2. M1 polish: **Name the PC-only files**. This unblocks `pc/nurndr.c` part 3, the PC
-   sound layer and the `d3d*` wrappers.
-3. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
+1. **Name the PC-only files** (M1 polish, below). Almost everything left on the engine
+   side is the PC platform layer. `pc_objects.csv` files it under PS2 objects
+   (`ps2api.o`, `nuwater.o`, `nuhtml.o`, `nuspecial.o`, …), but they have no PS2
+   counterpart. opensagadev/saga-pc (GPL-3.0, a PC decomp of the LEGO Star Wars sequel)
+   has the PC-side sources and names. The results go in `docs/pc-names.csv`, one region at
+   a time:
+   - A: `0x5717b0`–`0x57c8d0`, 205 functions
+   - B: `0x57c8d0`–`0x5809e0`
+   - C: `0x5809e0`–`0x594060`, the `d3d*` wrappers
+   - The unidentified `0x594060`–`0x5b4a34`: 373 functions, 127 KB
+2. A deeper smoke test (see below).
+3. The PC layer by file once named: `pcapi.cpp`, `d3dCalls.cpp`, `pc/nurndr.c` part 3
+   (`0x53aab0`–`0x53e3c8`, 46 functions, 8 done), `pc/nusound.cpp`, `pc/nustream.c`
+   (`0x544260`), `pc/nutex.c`, `pc/nugobj.c` and the PC side of nuhgobj
+   (`0x545010`–`0x5460df`).
+4. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
+
+Engine leftovers that aren't PC layer go with the near-miss passes: `nuanimv3.c`
+part 3 (the two players) and `0x54f480` (787 bytes, unplaced).
 
 Near-miss passes come after these, or when an entry stalls.
 
