@@ -201,6 +201,16 @@ exact; `tools/permute.py` automates some of them.
   `AssignBinding` 68% → 100%, `BindPreferredConfig` 74% → 100%, `TranslateBindings` 70% →
   96% and `SampleDevice` 62% → 97% that way. The names can read oddly; the function's
   comment says so. Part 1's odd names (`z`, `my`, `btn`, `l`, `g`) came from trial runs.
+- **The `/Od` files are built `/Ob0` too.** `/Ob1` from the common flags survives `/Od`,
+  and MSVC then inlines the compiler-generated scalar deleting destructor at a `delete`;
+  the original calls it (`NuKeyboardOwner::Shutdown`, then the destructor itself at
+  `0x579f20` matched as `SYNTHETIC`). No other `nuwin32` function changed.
+- **Unoptimised code keeps dead stores.** `PollKeyboard` sets a local to 0 that nothing
+  reads, and calls whose results it ignores still return into nothing while others are
+  stored to `result`: keep each as written.
+- **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
+  through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
+  buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
 - **DirectInput calls are COM virtual calls.** `device->Poll()` on an interface with
   `__stdcall` virtuals loads the vtable before pushing `this`; a hand-made table of function
   pointers called as `device->methods->poll(device)` pushes first (`SampleDevice`).

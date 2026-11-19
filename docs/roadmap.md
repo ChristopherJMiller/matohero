@@ -1986,6 +1986,21 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       Salvaged from a stopped worker. Runs every frame in the smoke test (`ReadSample`
       265k calls). Near: `WriteConfigText` 99%, `BindPreferredConfig` 74%,
       `TranslateBindings` 70%, `SampleDevice` 62%. Part 2 from `0x578880` to `0x580a5f`.
+      - 2026-11-19: all of part 1 exact apart from `WriteConfigText` (99%) once its locals
+        were renamed for their `/Od` slot order (`tools/odrank.py`, docs/matching.md).
+- [ ] `nuwin32/pcapi.cpp` part 2 (`0x578880`–`0x580a5f`, 125 functions). Done so far:
+      `AssignBinding` and the `NuKeyboardOwner` class (constructor, destructor,
+      `GetDirectInput`, `GetMouseCaps`, `SetMouseCooperative`, `PollMouse`,
+      `RescanDevices`, `Shutdown`, `ScheduleRescan`, `HasDevice`, `PollKeyboard`), all exact,
+      plus `PC_INPUT_RUNTIME`'s destructor (was `ClearInputRecordCount`) and its scalar
+      deleting destructor.
+      - Left in this stretch: `IsXInputProduct` (`0x578c40`, Microsoft's WMI sample: needs
+        `wbemidl.h`, ole32/oleaut32 and the `__uuidof` GUIDs), `ConfigureJoystickRanges`
+        (`0x579060`), `InputEnumDevices` (`0x579440`, stubbed), `NuKeyboardOwner::Setup`
+        (`0x579850`, has a C++ EH frame for `new PC_INPUT_RUNTIME`: check `/GX`).
+      - Then the `PcInput_*` wrappers from `0x57a160`, `WindowProc`, `WinMain` and the rest.
+      - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
+        last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.
       Started by a stopped worker; `Draw` (with its quadrant jump table), `CalcMapSegment`,
       `FixTC`/`FixTC2` finished here.

@@ -80,31 +80,45 @@ struct PC_XINPUT_CAPABILITIES { /* size 0x14 */
     unsigned short motor_right;
 };
 
-/* The owner of the DirectInput objects (the exe's one instance is nu_keyboard_owner).
- * The runtime reads its rescan timer; the rest of the class is in the second half of
- * pcapi.cpp (layout through +0x44 from saga's NuKeyboardOwner). */
-struct NuKeyboardOwner {
-    float rescan_interval;       /* +0x00 */
-    int rescan_count;            /* +0x04 */
-    float rescan_timer;          /* +0x08 */
-    int device_count;            /* +0x0c */
-    unsigned char unknown_10[0x10]; /* +0x10 */
-    NuKeyboardDevice *mouse;     /* +0x20 */
-    NuKeyboardDevice *device;    /* +0x24 */
-    int poll_status;             /* +0x28 */
-    int key_count;               /* +0x2c */
-    void *factory;               /* +0x30 */
-    int mouse_axes;              /* +0x34 */
-    int mouse_buttons;           /* +0x38 */
-    int mouse_cooperative;       /* +0x3c */
-    unsigned char mouse_enabled; /* +0x40 */
-    unsigned char unknown_41[3]; /* +0x41 */
+/* The DirectInput object: dinput.h's IDirectInput8 COM interface, through EnumDevices. */
+struct NuDirectInput {
+    virtual long __stdcall QueryInterface(const void *iid, void **out) = 0; /* +0x00 */
+    virtual unsigned long __stdcall AddRef() = 0;
+    virtual unsigned long __stdcall Release() = 0;
+    virtual long __stdcall CreateDevice(const void *guid, NuKeyboardDevice **device, void *outer) = 0; /* +0x0c */
+    virtual long __stdcall EnumDevices(unsigned long type, void *callback, void *ref, unsigned long flags) = 0; /* +0x10 */
+};
 
+/* DirectInput's device enumeration callback (InputEnumDevices). */
+typedef int(__stdcall *PC_DI_ENUM_CALLBACK)(const void *instance, void *ref);
+
+/* The owner of the DirectInput objects: the keyboard and mouse, and the joystick scan (the
+ * exe's one instance is nu_keyboard_owner). Laid out from Bionicle's own code; saga-pc's
+ * class of the same name differs from +0x20 on. */
+struct NuKeyboardOwner {
+    float rescan_interval;          /* +0x00 */
+    int rescan_count;               /* +0x04 */
+    float rescan_timer;             /* +0x08 */
+    int device_count;               /* +0x0c: XInput pads found by the last scan */
+    unsigned char unknown_10[0x10]; /* +0x10 */
+    NuKeyboardDevice *keyboard;     /* +0x20 */
+    NuDirectInput *dinput;          /* +0x24 */
+    NuKeyboardDevice *mouse;        /* +0x28 */
+    int mouse_axes;                 /* +0x2c */
+    int mouse_buttons;              /* +0x30 */
+    int mouse_exclusive;            /* +0x34 */
+
+    NuKeyboardOwner();
+    ~NuKeyboardOwner();
+    NuDirectInput *GetDirectInput();
+    int GetMouseCaps(int *axes, int *buttons);
+    void SetMouseCooperative(int exclusive);
+    const PC_DI_MOUSE_STATE *PollMouse();
+    void RescanDevices();
+    void Shutdown();
+    void ScheduleRescan(float interval, int count);
     int HasDevice();
     char *PollKeyboard();
-    const PC_DI_MOUSE_STATE *PollMouse();
-    void GetMouseCaps(int *axes, int *buttons);
-    void RescanDevices();
 };
 
 /* One joystick/keyboard button configuration, as saved in Mappings.dat and the per-config
@@ -257,7 +271,7 @@ struct PC_INPUT_RUNTIME { /* size 0x3294 */
     char *keyboard_state;          /* 0x3290 */
 
     PC_INPUT_RUNTIME();
-    void ClearInputRecordCount();
+    ~PC_INPUT_RUNTIME();
     void SetMouseSmoothing(float threshold, int motion, float ramp);
     void AutoConfigurePads(int count);
     void ClearDeviceBindings();

@@ -18,6 +18,9 @@ char *PcGetUserFolder(void);
 FILE *PCBuildUserFilePath(const char *path, const char *directory, int flags, const char *mode);
 int PcInput_KeyDown(int scan_code);
 
+/* InputEnumDevices, DirectInput's callback for each joystick (not decompiled yet). */
+int __stdcall InputEnumDevices(const void *instance, void *ref);
+
 /* The PC layer's "application is active" flag (pc/pcapi_stubs.c). */
 extern int pc_app_active;
 
@@ -202,7 +205,7 @@ PC_INPUT_RUNTIME::PC_INPUT_RUNTIME() {
 
 /* Forgets the command list. */
 // FUNCTION: BIONICLE 0x5745e0
-void PC_INPUT_RUNTIME::ClearInputRecordCount() {
+PC_INPUT_RUNTIME::~PC_INPUT_RUNTIME() {
     record_count = 0;
 }
 
@@ -1880,4 +1883,247 @@ void PC_INPUT_RUNTIME::AssignBinding(int index, int port, unsigned int kind, int
     }
     record[index].kind = kind;
     record[index].value = value;
+}
+
+/* The game window (d3dCalls.cpp; dsplay_bink.cpp defines it with C++ linkage). */
+struct HWND__;
+extern HWND__ *pc_hwnd;
+
+/* The keyboard and mouse states DirectInput last delivered, two of each so the previous
+ * one stays readable (names ours). */
+// GLOBAL: BIONICLE 0x34d7028
+static unsigned char pc_mouse_states[2][0x80];
+
+// GLOBAL: BIONICLE 0x34d7128
+static char pc_key_states[2][0x100];
+
+/* The joysticks InputEnumDevices has set up in the current scan (name ours). */
+// GLOBAL: BIONICLE 0x34d7338
+int pc_joystick_count;
+
+/* The first key down in the previous poll (name ours). */
+// GLOBAL: BIONICLE 0x34d733c
+int pc_key_down_last;
+
+/* Cleared when no key is down (name ours). */
+// GLOBAL: BIONICLE 0x34d7340
+int pc_key_repeat;
+
+/* Which of the two keyboard and mouse states is the current one (names ours). */
+// GLOBAL: BIONICLE 0x34d7348
+static char pc_key_state_index;
+
+// GLOBAL: BIONICLE 0x34d7349
+static char pc_mouse_state_index;
+
+/* The DirectInput object. */
+// FUNCTION: BIONICLE 0x579790
+NuDirectInput *NuKeyboardOwner::GetDirectInput() {
+    return dinput;
+}
+
+// FUNCTION: BIONICLE 0x5797b0
+NuKeyboardOwner::NuKeyboardOwner() {
+    rescan_interval = 0.0f;
+    rescan_count = 0;
+    rescan_timer = 0.0f;
+    device_count = 0;
+    mouse_exclusive = 0;
+    pc_key_state_index = 0;
+    memset(pc_key_states, 0, sizeof(pc_key_states));
+}
+
+// FUNCTION: BIONICLE 0x579810
+NuKeyboardOwner::~NuKeyboardOwner() {
+    rescan_interval = 0.0f;
+    rescan_count = 0;
+    rescan_timer = 0.0f;
+    device_count = 0;
+}
+
+/* The mouse's axis and button counts, if it has both. */
+// FUNCTION: BIONICLE 0x579aa0
+int NuKeyboardOwner::GetMouseCaps(int *axes, int *buttons) {
+    if (mouse_axes != 0 && mouse_buttons != 0) {
+        *axes = mouse_axes;
+        *buttons = mouse_buttons;
+        return 1;
+    }
+    *axes = 0;
+    *buttons = 0;
+    return 0;
+}
+
+/* Takes the mouse for the game alone (exclusive, 5) or shares it (6), in the foreground. */
+// FUNCTION: BIONICLE 0x579af0
+void NuKeyboardOwner::SetMouseCooperative(int exclusive) {
+    long result;
+
+    if (mouse_exclusive == exclusive) {
+        return;
+    }
+    mouse_exclusive = exclusive;
+    if (mouse != NULL) {
+        mouse->Unacquire();
+        if (exclusive) {
+            result = mouse->SetCooperativeLevel(pc_hwnd, 5);
+        } else {
+            result = mouse->SetCooperativeLevel(pc_hwnd, 6);
+        }
+        mouse->Acquire();
+    }
+}
+
+/* Reads the mouse into the other state buffer and returns it, or NULL if it isn't there
+ * (then asks for it back). */
+// FUNCTION: BIONICLE 0x579b90
+const PC_DI_MOUSE_STATE *NuKeyboardOwner::PollMouse() {
+    long result;
+
+    if (mouse == NULL) {
+        return NULL;
+    }
+    result = mouse->Poll();
+    if (result < 0) {
+        mouse->Acquire();
+        return NULL;
+    }
+    pc_mouse_state_index ^= 1;
+    result = mouse->GetDeviceState(0x10, pc_mouse_states[pc_mouse_state_index]);
+    return (const PC_DI_MOUSE_STATE *)pc_mouse_states[pc_mouse_state_index];
+}
+
+/* Finds the pads again: the XInput ones through XInputGetCapabilities, the DirectInput
+ * joysticks through EnumDevices (InputEnumDevices sets them up). Locals named for their
+ * /Od stack order (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x579c30
+void NuKeyboardOwner::RescanDevices() {
+    PC_XINPUT_CAPABILITIES capsInfo;
+    unsigned long j;
+    NuKeyboardDevice *joystick;
+    PC_INPUT_RUNTIME *state;
+    PC_INPUT_DEVICE *devices;
+    int i;
+
+    state = PcInput_GetRuntime();
+    devices = state->devices;
+    device_count = 0;
+    pc_joystick_count = 0;
+    for (i = 0; i < 4; i++) {
+        j = XInputGetCapabilities(i, 1, &capsInfo);
+        if (j == 0) {
+            devices[i].capabilities_valid = 1;
+            state->InitXInputCaps(&capsInfo, &devices[i]);
+            devices[i].config_dirty = 1;
+            device_count++;
+        } else {
+            devices[i].kind = 0;
+            devices[i].capabilities_valid = 0;
+            devices[i].device = NULL;
+        }
+    }
+    for (i = 4; i < 10; i++) {
+        joystick = devices[i].device;
+        if (joystick != NULL) {
+            joystick->Unacquire();
+            joystick->Release();
+        }
+        devices[i].kind = 0;
+        devices[i].device = NULL;
+        devices[i].capabilities_valid = 0;
+    }
+    device_count = 0;
+    pc_joystick_count = 0;
+    dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1);
+}
+
+/* Releases the joysticks, the keyboard, the mouse and DirectInput, and the input runtime.
+ * Locals named for their /Od stack order (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x579de0
+void NuKeyboardOwner::Shutdown() {
+    NuKeyboardDevice *dev;
+    PC_INPUT_RUNTIME *state;
+    PC_INPUT_DEVICE *devices;
+    int i;
+
+    state = PcInput_GetRuntime();
+    devices = state->devices;
+    for (i = 4; i < 12; i++) {
+        dev = devices[i].device;
+        if (dev != NULL) {
+            dev->Unacquire();
+            dev->Release();
+            devices[i].device = NULL;
+        }
+    }
+    if (keyboard != NULL) {
+        keyboard->Unacquire();
+        keyboard->Release();
+        keyboard = NULL;
+    }
+    if (mouse != NULL) {
+        mouse->Unacquire();
+        mouse->Release();
+        mouse = NULL;
+    }
+    if (dinput != NULL) {
+        dinput->Release();
+        dinput = NULL;
+    }
+    delete nu_input_state;
+}
+
+// SYNTHETIC: BIONICLE 0x579f20
+// PC_INPUT_RUNTIME::`scalar deleting destructor'
+
+/* Scans for pads count more times, interval seconds apart. */
+// FUNCTION: BIONICLE 0x579f50
+void NuKeyboardOwner::ScheduleRescan(float interval, int count) {
+    rescan_interval = interval;
+    rescan_count = count;
+    rescan_timer = rescan_interval;
+}
+
+// FUNCTION: BIONICLE 0x579f80
+int NuKeyboardOwner::HasDevice() {
+    return keyboard != NULL;
+}
+
+/* Reads the keyboard into the other state buffer and returns it (all keys up if the
+ * keyboard can't be had), noting the first key down. */
+// FUNCTION: BIONICLE 0x579fa0
+char *NuKeyboardOwner::PollKeyboard() {
+    long result;
+    int i;
+    int count;
+
+    if (keyboard == NULL) {
+        return pc_key_states[pc_key_state_index];
+    }
+    result = keyboard->Poll();
+    if (result < 0) {
+        result = keyboard->Acquire();
+        if (result < 0) {
+            for (i = 0; i < 0x100; i++) {
+                pc_key_states[pc_key_state_index][i] = 0;
+            }
+            return pc_key_states[pc_key_state_index];
+        }
+        result = keyboard->Poll();
+    }
+    pc_key_state_index ^= 1;
+    keyboard->GetDeviceState(0x100, pc_key_states[pc_key_state_index]);
+    count = 0;
+    pc_key_down_last = PcInputKeyboardOverride;
+    PcInputKeyboardOverride = 0;
+    for (i = 0; i < 0x100; i++) {
+        if (pc_key_states[pc_key_state_index][i] != 0) {
+            PcInputKeyboardOverride = i;
+            break;
+        }
+    }
+    if (PcInputKeyboardOverride == 0) {
+        pc_key_repeat = 0;
+    }
+    return pc_key_states[pc_key_state_index];
 }

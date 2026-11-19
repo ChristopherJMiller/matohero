@@ -66,7 +66,7 @@ address,size,file,name,source,confidence,evidence
 0x00573fd0,738,pc/nusound.cpp,SoundQueue::SoundQueue,saga-pc,certain,ctor: CreateEvent CreateThread SetThreadPriority ResumeThread
 0x005742e0,212,pc/nusound.cpp,SoundQueue::~SoundQueue,saga-pc,likely,CancelPause SendCommand Sleep CloseHandle DeleteCriticalSection
 0x005743c0,496,pcapi.cpp,PC_INPUT_RUNTIME::PC_INPUT_RUNTIME,saga-pc,likely,ctor memsets runtime calls InitConfiguration InitKeyboardProfiles; sets key name table by language
-0x005745e0,24,pcapi.cpp,PC_INPUT_RUNTIME::ClearInputRecordCount,ours,guess,stores 0 at +0x31c4 (record count)
+0x005745e0,24,pcapi.cpp,PC_INPUT_RUNTIME::~PC_INPUT_RUNTIME,ours,certain,only caller is the scalar deleting destructor (0x579f20); stores 0 at +0x31c4
 0x00574600,114,pcapi.cpp,PC_INPUT_RUNTIME::SetMouseSmoothing,ours,likely,(f32 threshold i32 motion f32 ramp) saga fun_006d3630
 0x00574680,10,pcapi.cpp,PcInput_GetRuntime,ours,likely,returns global 0x34d7018 (nu_input_state); saga fun_006d36c0
 0x00574690,163,pcapi.cpp,PC_INPUT_RUNTIME::AutoConfigurePads,saga-pc,likely,loops pads and calls bind config (7 port)
@@ -114,16 +114,16 @@ address,size,file,name,source,confidence,evidence
 0x00578c40,1053,pcapi.cpp,IsXInputProduct,saga-pc,likely,WMI via CoCreateInstance CoSetProxyBlanket
 0x00579060,983,pcapi.cpp,ConfigureJoystickRanges,saga-pc,guess,983 bytes called from enum callback; sets DInput axis ranges
 0x00579440,840,pcapi.cpp,InputEnumDevices,saga-pc,likely,DirectInput enum callback passed from Setup and RescanDevices; calls IsXInputProduct
-0x00579790,17,pcapi.cpp,NuKeyboardOwner::GetField24,ours,guess,returns [this+0x24]
-0x005797b0,90,pcapi.cpp,PcInput_EnableKeyboards,saga-pc,likely,memset of key arrays g34d7128 g34d7348
-0x00579810,50,pcapi.cpp,PcInput_DisableAllKeyboards,saga-pc,likely,tiny key array reset
+0x00579790,17,pcapi.cpp,NuKeyboardOwner::GetDirectInput,ours,certain,returns [this+0x24]: the IDirectInput8 Setup creates
+0x005797b0,90,pcapi.cpp,NuKeyboardOwner::NuKeyboardOwner,ours,certain,called by nu_keyboard_owner's dynamic initializer (0x5c6b00); returns this
+0x00579810,50,pcapi.cpp,NuKeyboardOwner::~NuKeyboardOwner,ours,certain,called by nu_keyboard_owner's atexit destructor (0x5c6cd0)
 0x00579850,580,pcapi.cpp,NuKeyboardOwner::Setup,saga-pc,certain,DirectInput8Create then new PC_INPUT_RUNTIME then enum devices
 0x00579aa0,80,pcapi.cpp,NuKeyboardOwner::GetMouseCaps,saga-pc,guess,two out pointers (saga fun_006d5720 axes buttons)
 0x00579af0,150,pcapi.cpp,NuKeyboardOwner::SetMouseCooperative,saga-pc,likely,uses window handle g34b6ce8
 0x00579b90,145,pcapi.cpp,NuKeyboardOwner::PollMouse,saga-pc,certain,double-buffered mouse samples g34d7028 index g34d7349
 0x00579c30,421,pcapi.cpp,NuKeyboardOwner::RescanDevices,saga-pc,certain,XInputGetCapabilities loop InitXInputCaps then re-enumerate
 0x00579de0,317,pcapi.cpp,NuKeyboardOwner::Shutdown,saga-pc,likely,releases devices; called from 57c4f0
-0x00579f20,44,pcapi.cpp,NuKeyboardOwner::DestroyRuntime,ours,guess,ClearInputRecordCount then operator delete
+0x00579f20,44,pcapi.cpp,PC_INPUT_RUNTIME::`scalar deleting destructor',compiler,certain,~PC_INPUT_RUNTIME then operator delete; only caller is Shutdown's delete
 0x00579f50,41,pcapi.cpp,NuKeyboardOwner::ScheduleRescan,saga-pc,likely,sets 3 timer fields; called from Setup and WindowProc
 0x00579f80,25,pcapi.cpp,NuKeyboardOwner::HasDevice,saga-pc,guess,tiny predicate (saga fun_006d5980)
 0x00579fa0,371,pcapi.cpp,NuKeyboardOwner::PollKeyboard,saga-pc,certain,double buffered key arrays g34d7348 g34d7128
