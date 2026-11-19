@@ -20,23 +20,6 @@ void DebFreeInstantly(int *key) {
 }
 
 /* gamelib/debris.c */
-// GLOBAL: BIONICLE 0x6c6fc0
-debinftype **debtab;
-
-// GLOBAL: BIONICLE 0x6c6fc8
-debkeydatatype *debkeydata;
-
-// GLOBAL: BIONICLE 0x608c78
-float timeincrement;
-
-// GLOBAL: BIONICLE 0x6c6f8c
-float globaltime;
-
-// STUB: BIONICLE 0x4e4e70
-int DebAlloc(void) {
-    return -1;
-}
-
 // STUB: BIONICLE 0x4e7ca0
 int LookupDebrisEffectPage(char *name, char pageid) {
     return -1;
@@ -65,26 +48,6 @@ void AddDebrisEffect(int *keyptr, int type, float x, float y, float z) {
 
 // STUB: BIONICLE 0x4ea7d0
 void DebrisPopulateInstance(int key, float time) {
-}
-
-// STUB: BIONICLE 0x4e6800
-void AddVariableShotDebrisEffectTimed3(int type, NUVEC *pos, NUVEC *mom, int partspersec, float timeincrement, NUMTX *emitrotmtx, NUMTX *rotmtx) {
-}
-
-// STUB: BIONICLE 0x4e5660
-void DebrisOrientationMtx(int key, NUMTX *rotmtx) {
-}
-
-// STUB: BIONICLE 0x4e55d0
-void DebrisPosOrientationMtx(int key, NUMTX *posrotmtx) {
-}
-
-// STUB: BIONICLE 0x4e56c0
-void DebrisEmitterOrientationMtx(int key, NUMTX *emitrotmtx) {
-}
-
-// STUB: BIONICLE 0x4e5570
-void DebrisEmitterPos(int key, float x, float y, float z) {
 }
 
 /* gamelib/NewTerrain.c */

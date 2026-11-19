@@ -3,13 +3,75 @@
 
 #include "numath.h"
 #include "nutypes.h"
+#include "nugscn.h"
 
 /* The game's particle ("debris") system, gameapi/gamelib/debris.c and
  * gamelib/ps2/debris_ps.c on PS2: not decompiled yet. Declarations for the engine code
  * that uses it (cutscenes, rain); types and names are the PS2's, the stubs are in
  * gamelib_stubs.c. */
 
-/* A debris effect type (only the start of the PS2's 0x420 bytes). */
+typedef struct {
+    float t;
+    float r;
+    float g;
+    float b;
+} DEBRIS_OLD_COLOUR_SLOT;
+
+typedef struct {
+    float t;
+    unsigned char r;
+    unsigned char g;
+    unsigned char b;
+    unsigned char pad;
+} DEBRIS_COLOUR_SLOT;
+
+typedef struct {
+    float t;
+    float a;
+} DEBRIS_ALPHA_SLOT;
+
+typedef struct {
+    float t;
+    float w;
+} DEBRIS_WIDTH_SLOT;
+
+typedef struct {
+    float t;
+    float h;
+} DEBRIS_HEIGHT_SLOT;
+
+typedef struct {
+    float t;
+    float r;
+} DEBRIS_ROTATION_SLOT;
+
+typedef struct {
+    float t;
+    float x;
+} DEBRIS_JIBBER_X_SLOT;
+
+typedef struct {
+    float t;
+    float y;
+} DEBRIS_JIBBER_Y_SLOT;
+
+typedef struct {
+    float t;
+    float r;
+} DEBRIS_COLLISION_SPHERE_SLOT;
+
+typedef struct {
+    float t;
+    float r;
+} DEBRIS_COLLISION_TORUS_SLOT;
+
+typedef struct {
+    int id;
+    int type;
+    int delay;
+} DEBRIS_SOUND;
+
+/* A debris effect type (0x420 bytes). */
 typedef struct {
     char id[16];
     char listid;
@@ -18,7 +80,86 @@ typedef struct {
     char disposallock;
     short debnum;
     short partspersec;
+    float ival_offset;
+    float ival_on;
+    float ival_on_ran;
+    float ival_off;
+    float ival_off_ran;
+    char gensort;
+    char gencode;
+    char mat;
+    char efftab;
+    float radius;
+    float cuton;
+    float cutoff;
+    float drawcutoff;
+    float soundcutoff;
+    float camcutoff;
+    float emitmag;
+    NUVEC variable_emit;
+    NUVEC variable_start;
+    NUVEC start_velocity;
+    float rsx, rsy, rsz;
+    float osx, osy, osz;
+    float rvx, rvy, rvz;
+    float ovx, ovy, ovz;
+    float grav;
+    float etime;
+    short uw;
+    char frames;
+    char rate;
+    float uvanim;
+    float jibxfreq;
+    float jibxamp;
+    float jibyfreq;
+    float jibyamp;
+    DEBRIS_COLOUR_SLOT colslot[8];
+    DEBRIS_ALPHA_SLOT alpslot[8];
+    float distortx;
+    float distorty;
+    float minsize;
+    float maxsize;
+    DEBRIS_WIDTH_SLOT wslot[8];
+    DEBRIS_HEIGHT_SLOT hslot[8];
+    float minrot;
+    float maxrot;
+    DEBRIS_ROTATION_SLOT rotslot[8];
+    DEBRIS_JIBBER_X_SLOT jibxslot[8];
+    DEBRIS_JIBBER_Y_SLOT jibyslot[8];
+    float u1;
+    float v1;
+    float u2;
+    float v2;
+    void *DmaDebTypePointer; /* PartHeader * */
+    float timeused;
+    DEBRIS_COLLISION_SPHERE_SLOT sphereslot[8];
+    char numspheres;
+    char drawflag;
+    unsigned char damageflags;
+    char repeatflag;
+    float maxthin;
+    NUVEC repeatbox;
+    float torusbaseradius1;
+    float torusbaseradius2;
+    float toruslife;
+    DEBRIS_COLLISION_TORUS_SLOT torusradius1slot[8];
+    DEBRIS_COLLISION_TORUS_SLOT torusradius2slot[8];
+    DEBRIS_COLLISION_TORUS_SLOT torusradius3slot[8];
+    short variable_key[8];
+    DEBRIS_SOUND sounds[4];
+    short numghosts;
+    short starpoints;
+    float ghosttime;
+    float ramptime;
+    float starratio;
 } debinftype;
+
+/* A DMA particle type's header (only the start of the PS2's 0x890 bytes). */
+typedef struct {
+    int DmaHeader[4];
+    float ZClip;
+    float grav;
+} PartHeader;
 
 /* One particle. */
 typedef struct {
@@ -42,6 +183,16 @@ typedef struct {
     int pad[3];
 } uv1debdata;
 
+/* A chunk of 12 glass particles. */
+typedef struct {
+    int dmadata[2];
+    int unpackdata[2];
+    int giftaginfo[4];
+    uv1deb debris[12];
+    int mscnt;
+    int pad[3];
+} uv1debdatag;
+
 typedef struct debrissphere_s {
     NUVEC pos;
     NUVEC mom;
@@ -55,7 +206,7 @@ typedef struct debkeydatatype_s {
     NUMTX emitrotmtx;
     union {
         uv1debdata *normal;
-        void *glass; /* uv1debdatag * */
+        uv1debdatag *glass;
         int *pointer;
     } chunk[32];
     short count; /* chunks */
@@ -123,12 +274,75 @@ typedef struct debkeydatatype_s {
     VARIPTR user_data;
 } debkeydatatype;
 
+/* A chunk waiting in the render stack of its draw type (0x64 bytes). */
+typedef struct particlechunkrendertype_s {
+    union {
+        uv1debdata *normal;
+        uv1debdatag *glass;
+        int *pointer;
+    } chunk;
+    debinftype *debinfo;
+    debkeydatatype *debdata;
+    NUMTX rotmtx;
+    float x;
+    float y;
+    float z;
+    struct particlechunkrendertype_s *prev;
+    struct particlechunkrendertype_s *next;
+    unsigned short priority;
+} particlechunkrendertype;
+
+enum {
+    DEBRIS_CHUNK_CONTROL_FREE = 0,
+    DEBRIS_CHUNK_CONTROL_FREE_AND_UNLINK = 1,
+    DEBRIS_CHUNK_CONTROL_SORT_DMA = 2,
+    DEBRIS_CHUNK_CONTROL_RETURN_TO_STACK = 3,
+    DEBRIS_CHUNK_CONTROL_CHANGE_COLOUR = 4,
+    DEBRIS_CHUNK_CONTROL_DO_BOUNCEY = 5,
+    DEBRIS_CHUNK_CONTROL_DO_BOUNCEXZ = 6,
+    DEBRIS_CHUNK_CONTROL_FREE_GLASS = 7,
+    DEBRIS_CHUNK_CONTROL_RETURN_TO_STACK_GLASS = 8,
+    DEBRIS_CHUNK_CONTROL_SORT_DMA_GLASS = 9
+};
+
+/* A deferred action on a chunk (0x2c bytes). */
+typedef struct debris_chunk_control_s {
+    union {
+        uv1debdata *normal;
+        uv1debdatag *glass;
+        int *pointer;
+    } chunk;
+    float time;
+    int action;
+    debkeydatatype *owner;
+    struct debris_chunk_control_s *next;
+    int ivariable;
+    float fvariable;
+    short type;
+    short refrotz;
+    short refroty;
+    float refoff;
+    float refbounce;
+} DEBRIS_CHUNK_CONTROL;
+
 extern float globaltime;
+extern float panelglobaltime;
+extern float renderglobaltime;
+extern float renderpanelglobaltime;
 extern float timeincrement;
 extern debinftype **debtab;
 extern debkeydatatype *debkeydata;
 
+void RemoveChunkFromRenderStack(particlechunkrendertype *chunk, particlechunkrendertype **stack);
 int DebAlloc(void);
+void AddChunkControlToStack(DEBRIS_CHUNK_CONTROL *chunk, DEBRIS_CHUNK_CONTROL **stack);
+void RemoveChunkControlFromStack(DEBRIS_CHUNK_CONTROL *chunk, DEBRIS_CHUNK_CONTROL **stack);
+void RemoveAnyChunkControls(int *whichchunk);
+void DebrisStatusAlwaysOff(int *key);
+void DebrisStatusNormal(int *key);
+void DebFreeChunksInstantly(int *key);
+void DebFreeOrphansInstantly(debinftype *dt);
+void DebFreeAllChunksInstantly(void);
 void DebReAlloc(debkeydatatype *debkey, int newdebcount);
 void DebReAlloc2(debkeydatatype *debkey);
 void DebFreeInstantly(int *key);
@@ -146,5 +360,29 @@ void DebrisOrientationMtx(int key, NUMTX *rotmtx);
 void DebrisPosOrientationMtx(int key, NUMTX *posrotmtx);
 void DebrisEmitterOrientationMtx(int key, NUMTX *emitrotmtx);
 void DebrisEmitterPos(int key, float x, float y, float z);
+void DebrisReflectionOrientation(int key, short refrotz, short refroty, float refoff, float refbounce);
+int DebrisGetParticleCount(int key);
+void DebrisStartOffsetEx(debkeydatatype *dkey, float offset);
+void DebrisStartOffset(int key, float offset);
+void DebrisSetTrigger(int key, int trigger_type, int trigger_id, float trigger_var);
+void DebrisSetGroupID(int key, short group_id);
+void DebrisSetPriority(int key, unsigned short priority, char dynamic_priority);
+unsigned short DebrisQueryPriority(int type);
+void DebrisSetRoomID(int key, NUGSCN *scene);
+void DebrisSetDetailLevels(int key, int levels);
+void RemoveDebrisEffectFromStack(debkeydatatype *effect);
+void AddVariableShotDebrisEffectMtx3(int type, NUVEC *pos, NUVEC *mom, int numdeb, NUMTX *emitrotmtx, NUMTX *rotmtx);
+void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *emitmom, int partspersec,
+                                       float timeincrement, NUMTX *emitrotmtx, NUMTX *rotmtx,
+                                       unsigned short priority, int dynamic_priority);
+void DebrisDrawCalculateClipBoxes(debinftype *dt, debkeydatatype *dk);
+void DebrisSetTimeIncrement(float ti);
+void DebrisTimeSlip(int whichtimer);
+void DebrisProcessTimeSlip(void);
+void DebrisCleanUpDmaDebTypeTables(void);
+void DebrisReScale(int type, float scale);
+char *DebrisGetName(int type);
+void DebrisProcessSpheres(uv1deb *deb, float nextemit, debinftype *debinfo, debkeydatatype *current_deb_key,
+                          int offsetting);
 
 #endif
