@@ -250,20 +250,9 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
     return 0;
 }
 
-/* pcapi: a texture's surface for a level, and a texture created (as a render target if
- * rendertarget) (names ours). */
-// STUB: BIONICLE 0x57b9d0
-void PCGetSurfaceLevel(void *tex, int level, void **surface) {
-}
-
+/* pcapi: a texture created (as a render target if rendertarget) (name ours). */
 // STUB: BIONICLE 0x57bda0
 void PCCreateTexture(int format, int width, int height, int levels, int rendertarget, void **tex) {
-}
-
-/* pcapi: a texture's surface description for a level (name ours). */
-// STUB: BIONICLE 0x57ba10
-void *PCGetTextureDesc(void *tex, int level) {
-    return NULL;
 }
 
 

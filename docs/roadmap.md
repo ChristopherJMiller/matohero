@@ -2018,9 +2018,15 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - Stubs: `PcCheckGamePermissions` (`0x57ae60`, Game Explorer COM), `main`
         (`0x401ee0`, biomain), `CpuDetectFeatures` (`0x5840e0`), `PCShutdownPlatform`
         (`0x57c4f0`), `PCShutdownRender` (`0x57c800`).
-      - Next: `PCGetConfigTable` (`0x57b450`) onwards: the config table, `PCProcessMessages`,
-        `PCLoadNuConfig`, the user folders, the hardware parameters and render-state
-        helpers to `0x580a5f`.
+      - `0x57b450`–`0x57bd70`: the config table accessors, `PCProcessMessages`, the user
+        and save folders, the title/company setters, `PCFrameLock`/`Unlock`,
+        `PCSetWorldIdentity`, `NudxTx_GetTextureSurface`/`GetTextureDesc` (their real names,
+        from the error strings; `nutex.c` renamed), `PCBeginScene`, the display wrappers:
+        20 exact. `d3d9_api.h` gains `D3DSURFACE_DESC`.
+      - Left in that stretch: `PCLoadNuConfig` (`0x57b4e0`), `PCBuildUserFilePath`
+        (`0x57b750`), `PCReleaseRenderResources`/`PCRecreateRenderResources`/
+        `PCSetVideoMode` (`0x57ba90`–`0x57bd1f`), all stubbed.
+      - Next: from `0x57bd80` to `0x580a5f` (`PCSetRenderTarget` `0x57c520` is a stub).
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

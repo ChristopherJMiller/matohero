@@ -23,27 +23,8 @@ int pc_render_inactive;
 void PCSetVertexDeclaration(int type) {
 }
 
-// STUB: BIONICLE 0x57b940
-void PCFrameLock(void) {
-}
-
-// STUB: BIONICLE 0x57b960
-void PCFrameUnlock(void) {
-}
-
-// STUB: BIONICLE 0x57b490
-int PCProcessMessages(void) {
-    return 0;
-}
-
 // STUB: BIONICLE 0x57dd80
 void PCCheckDevice(void) {
-}
-
-/* Writes the PC save folder (under the user's application data, created if missing) to
- * path (name ours). */
-// STUB: BIONICLE 0x57b6b0
-void PCGetSaveFolder(char *path) {
 }
 
 

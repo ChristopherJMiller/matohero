@@ -37,6 +37,18 @@ struct IDirect3DBaseTexture9;
 struct IDirect3DDevice9;
 
 /* IUnknown, IDirect3DResource9 and IDirect3DBaseTexture9 come first. */
+/* A surface's description (d3d9types.h's D3DSURFACE_DESC; the enums as DWORDs). */
+typedef struct _D3DSURFACE_DESC {
+    DWORD Format;
+    DWORD Type;
+    DWORD Usage;
+    DWORD Pool;
+    DWORD MultiSampleType;
+    DWORD MultiSampleQuality;
+    UINT Width;
+    UINT Height;
+} D3DSURFACE_DESC;
+
 struct IDirect3DTexture9 {
     virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
     virtual ULONG __stdcall AddRef(void) = 0;
@@ -306,6 +318,7 @@ struct IDirect3DDevice9 {
 #define D3DSAMP_MINFILTER 6
 #define D3DSAMP_MIPFILTER 7
 #define D3DTADDRESS_CLAMP 3
+#define D3DTEXF_NONE 0
 #define D3DTEXF_LINEAR 2
 #define D3DTS_VIEW 2
 #define D3DTS_PROJECTION 3

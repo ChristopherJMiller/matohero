@@ -171,11 +171,11 @@ address,size,file,name,source,confidence,evidence
 0x0057b490,70,pcapi.cpp,PCProcessMessages,ours,certain,PeekMessage loop returning 0 on WM_QUIT; existing name (saga nuwin.c)
 0x0057b4e0,416,pcapi.cpp,PCLoadNuConfig,ours,guess,nuconfig.txt parse into 0x34d73d0 table
 0x0057b680,37,pcapi.cpp,PcGetUserFolder,saga-pc,likely,SHGetFolderPathA wrapper
-0x0057b6b0,148,pcapi.cpp,PCOptionsBuildFolder,saga-pc,likely,company\product folder with GetFileAttributes SHCreateDirectoryEx; replaces PCGetSaveFolder
+0x0057b6b0,148,pcapi.cpp,PCGetSaveFolder,ours,certain,strcpy user folder then strcat TTales and the title; SHCreateDirectoryExA if missing; saveload.c's name
 0x0057b750,429,pcapi.cpp,PCBuildUserFilePath,ours,guess,folder plus CreateDirectoryA; called by file save code and config IO
-0x0057b900,13,pcapi.cpp,PCSetHwParam_6189dc,ours,guess,stores arg in 0x6189dc; called from startup 57d20a area
-0x0057b910,22,pcapi.cpp,PCSetHwParam_6189e0,ours,guess,stores two args in 0x6189e0 and 0x6189e4
-0x0057b930,13,pcapi.cpp,PCSetHwParam_34d7618,ours,guess,stores arg in 0x34d7618
+0x0057b900,13,pcapi.cpp,PCSetWindowTitle,ours,certain,stores the window title and class name (0x6189dc)
+0x0057b910,22,pcapi.cpp,PCSetGameNames,ours,certain,stores PcCompanyName and PcGameTitle (0x6189e0/e4)
+0x0057b930,13,pcapi.cpp,PCSetUnknown34d7618,ours,certain,stores arg in 0x34d7618
 0x0057b940,19,pcapi.cpp,PCFrameLock,ours,likely,NuThreadCriticalSectionBegin(0x35133b4); existing name
 0x0057b960,19,pcapi.cpp,PCFrameUnlock,ours,likely,NuThreadCriticalSectionEnd(0x35133b4); existing name
 0x0057b980,36,pcapi.cpp,PCSetWorldIdentity,ours,guess,identity matrix then d3dSetTransform(0x100)
@@ -187,9 +187,9 @@ address,size,file,name,source,confidence,evidence
 0x0057ba90,386,pcapi.cpp,PCReleaseRenderResources,ours,guess,device lost/shutdown release of render targets and shaders
 0x0057bc20,146,pcapi.cpp,PCRecreateRenderResources,ours,guess,after device reset; pairs with 57ba90
 0x0057bcc0,89,pcapi.cpp,PCSetVideoMode,ours,guess,4 args using PCDISPLAY methods 581fc0/581fa0/582040
-0x0057bd20,27,pcapi.cpp,PCDisplaySetParams,ours,guess,3 args forwarded to PCDISPLAY 583110
-0x0057bd40,15,pcapi.cpp,PCDisplayCall_5831e0,ours,guess,no-arg forward to PCDISPLAY 5831e0
-0x0057bd50,34,pcapi.cpp,PCSetBackBufferTarget,ours,guess,GetBackBuffer then 5815c0
+0x0057bd20,27,pcapi.cpp,PCGetRefreshRates,ours,certain,pc_display.GetRefreshRates(width height rates)
+0x0057bd40,15,pcapi.cpp,PCDisplayGetField188,ours,certain,pc_display.GetField188()
+0x0057bd50,34,pcapi.cpp,PCCopyBackBuffer,ours,certain,d3dStretchRect(pc_display.GetBackBuffer() NULL surface NULL 0)
 0x0057bd80,32,pcapi.cpp,PCReleaseComObject,ours,likely,Release vtable+8 and null; folded-ish NuPCGeomRelease caller 558670
 0x0057bda0,75,pcapi.cpp,NudxTx_CreateTexture,ours,guess,wraps d3d create texture 580c40 rendertarget switch; replaces PCCreateTexture
 0x0057bdf0,189,pcapi.cpp,PCSaveScreenshot,ours,guess,0x60c stack path formatting calls D3DX save

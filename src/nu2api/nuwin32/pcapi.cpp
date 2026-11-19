@@ -1,4 +1,5 @@
 #define _WIN32_WINNT 0x0501
+#define _WIN32_IE 0x0600
 /* The game's newer Platform SDK declares VerSetConditionMask NTSYSAPI (dllimport); ours
  * doesn't, so its declaration is moved aside and the import declared here. */
 #define VerSetConditionMask VerSetConditionMask_PlatformSDK
@@ -8,6 +9,9 @@ extern "C" __declspec(dllimport) ULONGLONG WINAPI VerSetConditionMask(ULONGLONG 
 
 #include "pcapi.h"
 #include "pcdisplay.h"
+#include "d3dCalls.h"
+
+#include <shlobj.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +22,7 @@ extern "C" {
 #include "nupad.h"
 #include "nustring.h"
 #include "nutime.h"
+#include "nuthread.h"
 
 void NuMemMove(void *dest, void *src, int size);
 void NuPCEmptyFolded(...);
@@ -27,9 +32,8 @@ char *PcGetUserFolder(void);
 FILE *PCBuildUserFilePath(const char *path, const char *directory, int flags, const char *mode);
 int PcInput_KeyDown(int scan_code);
 
-/* d3dCalls.cpp. */
-int PCDeviceIsAbsent(void);
-int d3dShowCursor(BOOL show);
+/* PCSetRenderTarget (not decompiled yet). */
+void PCSetRenderTarget(int target);
 
 /* The PC configuration table (src/stubs; not decompiled yet). */
 extern int pc_config_table[24];
@@ -42,6 +46,9 @@ void CpuDetectFeatures(void);
 
 /* Whether the user may play (Game Explorer), reporting it if asked (not decompiled yet). */
 bool PcCheckGamePermissions(bool report);
+
+/* nu3d (not decompiled yet): an identity matrix (name ours). */
+void PCUnknown558090(void *matrix);
 
 /* Later in this file. */
 void PcShutdown(void);
@@ -2878,4 +2885,182 @@ extern "C" int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR comm
     main(PcArgc, PcArgv);
     PcShutdown();
     return 0;
+}
+
+/* The configuration table nuconfig.txt fills (src/stubs). */
+// FUNCTION: BIONICLE 0x57b450
+extern "C" int *PCGetConfigTable(void) {
+    return pc_config_table;
+}
+
+// FUNCTION: BIONICLE 0x57b460
+extern "C" void PCSetConfigValue(int index, int value) {
+    pc_config_table[index] = value;
+}
+
+// FUNCTION: BIONICLE 0x57b480
+extern "C" int PCGetConfigValue(int index) {
+    return pc_config_table[index];
+}
+
+/* Handles the window messages waiting; 0 once the game is told to quit. */
+// FUNCTION: BIONICLE 0x57b490
+extern "C" int PCProcessMessages(void) {
+    while (PeekMessageA(&win_message, NULL, 0, 0, PM_REMOVE)) {
+        TranslateMessage(&win_message);
+        DispatchMessageA(&win_message);
+        if (win_message.message == WM_QUIT) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* The user's local application data folder (name ours). */
+// GLOBAL: BIONICLE 0x34d7738
+static char pc_user_folder[MAX_PATH];
+
+// FUNCTION: BIONICLE 0x57b680
+extern "C" char *PcGetUserFolder(void) {
+    if (SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, pc_user_folder) >= 0) {
+        return pc_user_folder;
+    }
+    return NULL;
+}
+
+/* Writes the save folder (TTales\<title>\ under the user folder, created if missing) to
+ * path. */
+// FUNCTION: BIONICLE 0x57b6b0
+extern "C" void PCGetSaveFolder(char *path) {
+    DWORD attributes;
+
+    strcpy(path, PcGetUserFolder());
+    strcat(path, "\\");
+    strcat(path, PcCompanyName);
+    strcat(path, "\\");
+    strcat(path, PcGameTitle);
+    attributes = GetFileAttributesA(path);
+    strcat(path, "\\");
+    if (attributes == INVALID_FILE_ATTRIBUTES) {
+        SHCreateDirectoryExA(NULL, path, NULL);
+    }
+}
+
+/* Sets the window title, and the company and game names the user folder goes under. */
+// FUNCTION: BIONICLE 0x57b900
+extern "C" void PCSetWindowTitle(char *title) {
+    PcWindowTitle = title;
+}
+
+// FUNCTION: BIONICLE 0x57b910
+extern "C" void PCSetGameNames(const char *company, const char *title) {
+    PcCompanyName = company;
+    PcGameTitle = title;
+}
+
+/* A PC setting the game sets once (name ours). */
+// GLOBAL: BIONICLE 0x34d7618
+int pc_unknown_34d7618;
+
+// FUNCTION: BIONICLE 0x57b930
+extern "C" void PCSetUnknown34d7618(int value) {
+    pc_unknown_34d7618 = value;
+}
+
+/* The critical section the frame and the loaders share (name ours). */
+// GLOBAL: BIONICLE 0x35133b4
+int pc_frame_section;
+
+// FUNCTION: BIONICLE 0x57b940
+extern "C" void PCFrameLock(void) {
+    NuThreadCriticalSectionBegin(pc_frame_section);
+}
+
+// FUNCTION: BIONICLE 0x57b960
+extern "C" void PCFrameUnlock(void) {
+    NuThreadCriticalSectionEnd(pc_frame_section);
+}
+
+/* The world transform as an identity matrix (name ours). */
+// GLOBAL: BIONICLE 0x35133c0
+D3DMATRIX pc_world_identity;
+
+// FUNCTION: BIONICLE 0x57b980
+extern "C" void PCSetWorldIdentity(void) {
+    PCUnknown558090(&pc_world_identity);
+    d3dSetTransform(D3DTS_WORLD, &pc_world_identity);
+}
+
+/* The render target PCBeginScene last set, and a flag to set it again (names ours). */
+// GLOBAL: BIONICLE 0x34dc890
+int pc_rendertarget_dirty;
+
+// GLOBAL: BIONICLE 0x34d7a40
+int pc_rendertarget_current;
+
+// FUNCTION: BIONICLE 0x57b9b0
+extern "C" void PCInvalidateRenderTarget(void) {
+    pc_rendertarget_dirty = 1;
+    pc_rendertarget_current = -1;
+}
+
+/* A texture's surface for a level. */
+// FUNCTION: BIONICLE 0x57b9d0
+extern "C" void NudxTx_GetTextureSurface(void *texture, int level, void **surface) {
+    if (texture == NULL) {
+        // STRING: BIONICLE 0x5e2a14
+        NuPCEmptyFolded("NudxTx_GetTextureSurface , pTexture = NULL");
+    } else if (((IDirect3DTexture9 *)texture)->GetSurfaceLevel(level, (IDirect3DSurface9 **)surface) < 0) {
+        // STRING: BIONICLE 0x5e29f4
+        NuPCEmptyFolded("Failed to d3dGetSurfaceLevel");
+    }
+}
+
+/* A texture's surface description for a level (in one buffer). */
+// GLOBAL: BIONICLE 0x34dc870
+static D3DSURFACE_DESC pc_texture_desc;
+
+// FUNCTION: BIONICLE 0x57ba10
+extern "C" D3DSURFACE_DESC *NudxTx_GetTextureDesc(void *texture, int level) {
+    if (texture != NULL) {
+        if (((IDirect3DTexture9 *)texture)->GetLevelDesc(level, &pc_texture_desc) < 0) {
+            // STRING: BIONICLE 0x5e2a40
+            NuPCEmptyFolded("Failed to d3dGetLevelDesc");
+        }
+    } else {
+        return NULL;
+    }
+    return &pc_texture_desc;
+}
+
+/* Starts a frame on a render target, setting it first unless it's the current one. */
+// FUNCTION: BIONICLE 0x57ba50
+extern "C" int PCBeginScene(int target) {
+    if (target - 1 != pc_rendertarget_current || target != -1) {
+        PCSetRenderTarget(target);
+    }
+    d3dBeginScene();
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x57ba80
+extern "C" int PCReturnTrue(void) {
+    return 1;
+}
+
+/* The display's refresh rates for a size, its field at 0x188, and a copy of its back buffer
+ * (names ours). */
+// FUNCTION: BIONICLE 0x57bd20
+extern "C" int PCGetRefreshRates(int width, int height, int *rates) {
+    return pc_display.GetRefreshRates(width, height, rates);
+}
+
+// FUNCTION: BIONICLE 0x57bd40
+extern "C" int PCDisplayGetField188(void) {
+    return pc_display.GetField188();
+}
+
+// FUNCTION: BIONICLE 0x57bd50
+extern "C" void PCCopyBackBuffer(IDirect3DSurface9 *surface) {
+    d3dStretchRect(pc_display.GetBackBuffer(), NULL, surface, NULL, D3DTEXF_NONE);
 }

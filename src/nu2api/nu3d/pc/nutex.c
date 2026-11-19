@@ -14,7 +14,7 @@
 // __FILE__, passed to NuMemFree: ".\\pc\\nutex.c"
 
 /* pcapi and the Direct3D wrappers (not decompiled yet). */
-void PCGetSurfaceLevel(void *tex, int level, void **surface);
+void NudxTx_GetTextureSurface(void *tex, int level, void **surface);
 void PCCreateTexture(int format, int width, int height, int levels, int rendertarget, void **tex);
 void d3dSetRenderTarget(int index, void *surface);
 void d3dClear(int count, void *rects, int flags, unsigned int colour, float z, int stencil);
@@ -40,7 +40,7 @@ typedef struct d3dsurface_desc_pc_s {
     int Height;
 } D3DSURFACE_DESC_PC;
 
-D3DSURFACE_DESC_PC *PCGetTextureDesc(void *tex, int level);
+D3DSURFACE_DESC_PC *NudxTx_GetTextureDesc(void *tex, int level);
 
 /* The next free texture address and a stack of reserved ones (PS2: gs_botfree in the
  * GS code, with the stack after it). */
@@ -124,7 +124,7 @@ void NuTexRecreateRenderTargets(void) {
     for (i = 0; i < 2999; i++) {
         if (tinfo[i].d3dtexture == (void *)1 && tinfo[i].unknown_30 != 0 && tinfo[i].usage == 1) {
             PCCreateTexture(tinfo[i].format, tinfo[i].tex.width, tinfo[i].tex.height, tinfo[i].tex.mmcnt, 1, &tinfo[i].d3dtexture);
-            PCGetSurfaceLevel(tinfo[i].d3dtexture, 0, &surface);
+            NudxTx_GetTextureSurface(tinfo[i].d3dtexture, 0, &surface);
             d3dSetRenderTarget(0, surface);
             d3dSetRenderState(0xa8, 0xf); /* D3DRS_COLORWRITEENABLE: all */
             d3dClear(0, NULL, 1, 0xff000000, 1.0f, 0);
@@ -217,7 +217,7 @@ alloc:
     if (tinfo[id].d3dtexture == NULL) {
         return 0;
     }
-    desc = PCGetTextureDesc(tinfo[id].d3dtexture, 0);
+    desc = NudxTx_GetTextureDesc(tinfo[id].d3dtexture, 0);
     if (desc != NULL) {
         tinfo[id].tex.width = desc->Width;
         tinfo[id].tex.height = desc->Height;
@@ -500,7 +500,7 @@ alloc:
     if (tinfo[id].d3dtexture == NULL) {
         return 0;
     }
-    desc = PCGetTextureDesc(tinfo[id].d3dtexture, 0);
+    desc = NudxTx_GetTextureDesc(tinfo[id].d3dtexture, 0);
     if (desc != NULL) {
         tinfo[id].tex.width = desc->Width;
         tinfo[id].tex.height = desc->Height;
