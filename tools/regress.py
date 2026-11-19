@@ -8,6 +8,7 @@ exactly (>) or improved (+). Exits 1 if anything got worse, so a loop iteration 
 a regression that isn't a lost 100% (e.g. 97% -> 60%)."""
 import json
 import sys
+from pathlib import Path
 
 
 def load(path):
@@ -22,6 +23,16 @@ def load(path):
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    # Functions identical apart from addresses reccmp can't name (tools/offsetmatch.py, e.g.
+    # a call to a header static the original's linker folded) can score below 100% without
+    # being a regression.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import offsetmatch
+    try:
+        identical = offsetmatch.find(sys.argv[2])
+    except Exception as exc:  # no build next to the report: plain scores
+        print(f"(offsetmatch skipped: {exc})", file=sys.stderr)
+        identical = {}
     before, after = load(sys.argv[1]), load(sys.argv[2])
     worse = False
     for addr in sorted(set(before) | set(after), key=lambda a: int(a, 16)):
@@ -30,7 +41,9 @@ def main():
         name = new_name or name
         if old is None or new is None:
             continue
-        if old == 1.0 and new < 1.0:
+        if addr in identical and new < old:
+            print(f"= {addr} {name} {old:.2%} -> {new:.2%} (identical apart from unnamed addresses)")
+        elif old == 1.0 and new < 1.0:
             print(f"< {addr} {name} {old:.2%} -> {new:.2%}")
             worse = True
         elif new < old - 0.005:

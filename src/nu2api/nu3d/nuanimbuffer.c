@@ -416,9 +416,7 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
                 NuMtxMulRVU0(WT, WT, &jointdata->orient);
             }
         } else if (curvesetflags & 0x20) {
-            /* The original calls the header-static NuMtxCopy (0x414140); a second
-             * copy here breaks reccmp's mapping of it, see docs/matching.md. */
-            *WT = jointdata->orient;
+            NuMtxCopy(WT, &jointdata->orient);
         } else {
             *WT = numtx_identity;
         }

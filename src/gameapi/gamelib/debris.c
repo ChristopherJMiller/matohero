@@ -498,8 +498,8 @@ void DebrisProcessSpheres(uv1deb *deb, float nextemit, debinftype *debinfo, debk
 }
 
 /* The box (in the effect's own space) that the particles stay within, for clipping. The
- * original copies the matrices with the header-static NuMtxCopy (0x414140); a second user
- * of it breaks reccmp's mapping (docs/matching.md), so these are struct copies. */
+ * original copies the matrices with the header-static NuMtxCopy (0x414140; tools/offsetmatch.py
+ * maps calls to any copy of it to the original). */
 // FUNCTION: BIONICLE 0x4e68f0
 void DebrisDrawCalculateClipBoxes(debinftype *dt, debkeydatatype *dk) {
     NUMTX mtx;
@@ -507,7 +507,7 @@ void DebrisDrawCalculateClipBoxes(debinftype *dt, debkeydatatype *dk) {
     NUVEC maxvec;
     float temp;
 
-    mtx = dk->rotmtx;
+    NuMtxCopy(&mtx, &dk->rotmtx);
     NuMtxTranslate(&mtx, (NUVEC *)&dk->x);
     maxvec.x = dt->variable_emit.x * dt->etime + (dt->ival_on_ran + dt->ival_on) * NuFabs(dt->start_velocity.x) +
                dt->variable_start.x;
@@ -545,7 +545,7 @@ void DebrisDrawCalculateClipBoxes(debinftype *dt, debkeydatatype *dk) {
     dk->cliprad = MAX(MAX(maxvec.x, maxvec.z), MAX(maxvec.y, -minvec.y));
     dk->clipminvec = minvec;
     dk->clipmaxvec = maxvec;
-    dk->clipmtx = mtx;
+    NuMtxCopy(&dk->clipmtx, &mtx);
 }
 
 /* (name ours for the signature: the PS2 function of the same address is Timed3) */

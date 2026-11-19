@@ -38,29 +38,6 @@ static int vfx_face_on = 1;
 // GLOBAL: BIONICLE 0x60834c
 static int vfx_draw_debug = 0;
 
-/* A private copy of numtx.h's header-static NuMtxCopy (0x414140: src in eax, dst in ecx; the
- * linker folds the copies). A second user of the annotated one breaks reccmp's mapping of
- * 0x414140 and with it NuCameraSetEx's call, so vfx_sys keeps its own unannotated copy
- * (name ours; PS2: VuMtx's VU0 moves). */
-static void VuMtxCopy(NUMTX *dst, NUMTX *src) {
-    dst->_00 = src->_00;
-    dst->_01 = src->_01;
-    dst->_02 = src->_02;
-    dst->_03 = src->_03;
-    dst->_10 = src->_10;
-    dst->_11 = src->_11;
-    dst->_12 = src->_12;
-    dst->_13 = src->_13;
-    dst->_20 = src->_20;
-    dst->_21 = src->_21;
-    dst->_22 = src->_22;
-    dst->_23 = src->_23;
-    dst->_30 = src->_30;
-    dst->_31 = src->_31;
-    dst->_32 = src->_32;
-    dst->_33 = src->_33;
-}
-
 static void fnVFXBegin(NUFPAR *fp);
 static void fnVFXVFX(NUFPAR *fp);
 static void fnVFXSpecial(NUFPAR *fp);
@@ -307,7 +284,7 @@ static void fnVFXParticle(NUFPAR *fp) {
         }
         pVFX->key[pVFX->key_count].priority = priority_override;
         pVFX->key[pVFX->key_count].time = pVFX->duration;
-        VuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
+        NuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
         pVFX->key[pVFX->key_count].flags = tempflags;
         if (debris < 0) {
             pVFX->key[pVFX->key_count].notfound = AddNotFoundString(fp->wbuff);
@@ -331,7 +308,7 @@ static void fnVFXPART(NUFPAR *fp) {
         pVFX->key[pVFX->key_count].handle = type;
         pVFX->key[pVFX->key_count].parameter1 = (float)NuFParGetInt(fp);
         pVFX->key[pVFX->key_count].time = pVFX->duration;
-        VuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
+        NuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
         pVFX->key[pVFX->key_count].flags = tempflags;
         if (type < 0) {
             pVFX->key[pVFX->key_count].notfound = AddNotFoundString(fp->wbuff);
@@ -355,7 +332,7 @@ static void fnVFXSoundFX(NUFPAR *fp) {
         pVFX->key[pVFX->key_count].handle = id;
         pVFX->key[pVFX->key_count].parameter1 = NuFParGetFloat(fp);
         pVFX->key[pVFX->key_count].time = pVFX->duration;
-        VuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
+        NuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
         pVFX->key[pVFX->key_count].flags = tempflags;
         if (id < 0) {
             pVFX->key[pVFX->key_count].notfound = AddNotFoundString(fp->wbuff);
@@ -435,7 +412,7 @@ static void fnVFXCutscene(NUFPAR *fp) {
         pVFX->key[pVFX->key_count].type = VFX_CUTSCENE;
         pVFX->key[pVFX->key_count].handle = (int)cut;
         pVFX->key[pVFX->key_count].time = pVFX->duration;
-        VuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
+        NuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
         pVFX->key[pVFX->key_count].flags = tempflags;
         pVFX->key[pVFX->key_count].parameter1 = NuFParGetFloat(fp);
         pVFX->key[pVFX->key_count].fadein = NuFParGetFloat(fp);
@@ -899,8 +876,8 @@ char *VFX_GetGameFuncName(void *gamefunc) {
 static __inline void VuMtxAssign(NUMTX *this_, NUMTX *mIn) {
     _VUMTX tm0;
 
-    VuMtxCopy(&tm0.m, mIn);
-    VuMtxCopy(this_, &tm0.m);
+    NuMtxCopy(&tm0.m, mIn);
+    NuMtxCopy(this_, &tm0.m);
 }
 
 /* Starts a VFX playing at a matrix; the handle, or -1 if there is no free slot. */
@@ -965,7 +942,7 @@ void VFX_OffsetPos(int id, NUVEC *pos) {
 // FUNCTION: BIONICLE 0x4ce2e0
 void VFX_GetMtx(int id, NUMTX *mtx) {
     if (vfx_data != NULL && vfx_data->ActiveVFX[id].handle >= 0) {
-        VuMtxCopy(mtx, &vfx_data->ActiveVFX[id].mtx);
+        NuMtxCopy(mtx, &vfx_data->ActiveVFX[id].mtx);
     }
 }
 
@@ -1068,7 +1045,7 @@ int VFX_DisableLevelDrawRequested(void) {
 static void fnVFXBegin(NUFPAR *fp) {
     NuFParGetWord(fp);
     pVFX = VFX_CreateEmpty(fp->wbuff);
-    VuMtxCopy(&tempmtx, &numtx_identity);
+    NuMtxCopy(&tempmtx, &numtx_identity);
 }
 
 // FUNCTION: BIONICLE 0x4ce910
@@ -1087,7 +1064,7 @@ static void fnVFXVFX(NUFPAR *fp) {
         pVFX->key[pVFX->key_count].handle = id;
         pVFX->key[pVFX->key_count].parameter1 = 0.0f;
         pVFX->key[pVFX->key_count].time = pVFX->duration;
-        VuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
+        NuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
         pVFX->key[pVFX->key_count].flags = tempflags;
         pVFX->key[pVFX->key_count].notfound = NULL;
         pVFX->key_count++;
@@ -1110,7 +1087,7 @@ static void fnVFXSpecial(NUFPAR *fp) {
         pVFX->key[pVFX->key_count].type = VFX_SPECIAL;
         pVFX->key[pVFX->key_count].handle = (int)obj;
         pVFX->key[pVFX->key_count].time = pVFX->duration;
-        VuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
+        NuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
         pVFX->key[pVFX->key_count].flags = tempflags;
         pVFX->key[pVFX->key_count].parameter1 = NuFParGetFloat(fp);
         pVFX->key[pVFX->key_count].fadein = NuFParGetFloat(fp);
@@ -1253,7 +1230,7 @@ __inline void VFX_Release(int id) {
         ivfx = &vfx_data->ActiveVFX[id];
         ivfx->handle = -1;
         ivfx->time = 0.0f;
-        VuMtxCopy(&ivfx->mtx, &numtx_identity);
+        NuMtxCopy(&ivfx->mtx, &numtx_identity);
     }
 }
 

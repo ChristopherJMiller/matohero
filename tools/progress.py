@@ -77,6 +77,12 @@ def main():
             status[a] = "effective"
         else:
             status[a] = "partial"
+    # Header statics folded by the original's linker, which reccmp drops from the report
+    # when several objects hold a copy (tools/offsetmatch.py).
+    for addr, info in identical.items():
+        a = int(addr, 16)
+        if info.get("folded") and a in funcs and a not in status:
+            status[a] = "effective"
 
     done = {a for a, s in status.items() if s in ("exact", "effective")}
     total_bytes = sum(funcs.values())

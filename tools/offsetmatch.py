@@ -17,7 +17,25 @@ hooks them.
 
 Global addresses come from reccmp's own matching (the PDB and the GLOBAL markers),
 cached in build/variables.json per PDB timestamp.
+
+Header statics folded by the original's linker (/OPT:ICF): a function annotated with
+FUNCTION in a header (numtx.h's `static NuMtxCopy`, 0x414140) is compiled into every
+object that calls it, and the original's linker folded all copies into one that the whole
+game calls. We link /OPT:NOICF, so each object keeps its own copy, all with the same
+name. reccmp finds a function by the line of its marker; with two copies that line has two
+functions ("Debug data out of sync"), so it drops the match: the function disappears from
+the report, and every caller shows our copy's address against the original's raw
+0x414140. Here, for each such function (the map lists the copies), the copies whose code
+is byte-identical to the original count as the original function:
+  * a differing `call`/`jmp rel32` pair is explained when the original target is the
+    annotated address and ours is any copy;
+  * the function itself, missing from the report, is added to the output as identical
+    (its entry has "folded": true), so progress.py counts it and one copy is enough.
+Callers rescued this way are counted by progress.py, hooked by hook.py (a hooked caller
+runs its own object's copy, which has identical code) and accepted by regress.py.
 """
+import collections
+import csv
 import json
 import os
 import re
@@ -32,7 +50,54 @@ RECOMP = BUILD / "Bionicle.exe"
 PDB = BUILD / "Bionicle.pdb"
 VARS = BUILD / "variables.json"
 OUT = BUILD / "offset_identical.json"
+MAP = BUILD / "Bionicle.map"
+FUNCS = ROOT / "ghidra" / "export" / "functions.csv"
 MAX_DELTA = 0x10000
+MAP_LINE = re.compile(r"^\s*0001:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+f\s+(?:i\s+)?(\S+)\s*$")
+MARKER = re.compile(r"^\s*// FUNCTION: BIONICLE (0x[0-9a-fA-F]+)")
+SIGNATURE = re.compile(r"\b(\w+)\s*\(")
+
+
+def header_functions():
+    """{original address: name} for every function annotated with FUNCTION in a header."""
+    out = {}
+    for path in (ROOT / "src").rglob("*.h"):
+        lines = path.read_text(errors="replace").splitlines()
+        for i, line in enumerate(lines):
+            m = MARKER.match(line)
+            if not m:
+                continue
+            for nxt in lines[i + 1:i + 4]:
+                sig = SIGNATURE.search(nxt)
+                if sig and not nxt.lstrip().startswith(("//", "/*", "*")):
+                    out[int(m.group(1), 16)] = sig.group(1)
+                    break
+    return out
+
+
+def folded_functions(orig_img, ours_img):
+    """{original address: (name, [our copies])} for header functions the map lists, keeping
+    only the copies whose bytes equal the original's (code without addresses to fix up).
+    Functions with one copy are left to reccmp; with none identical, left out."""
+    if not MAP.exists() or not FUNCS.exists():
+        return {}
+    sizes = {int(r["address"], 16): int(r["size"]) for r in csv.DictReader(open(FUNCS))}
+    publics = collections.defaultdict(list)  # name -> [address]
+    for line in open(MAP, encoding="latin-1"):
+        m = MAP_LINE.match(line)
+        if m:
+            publics[m.group(1)].append(int(m.group(2), 16))
+    out = {}
+    for addr, name in header_functions().items():
+        mangled = [a for sym, addrs in publics.items() for a in addrs
+                   if sym == "_" + name or sym.startswith((f"?{name}@@", f"@{name}@"))]
+        if len(mangled) < 2 or addr not in sizes:
+            continue
+        want = orig_img.read(addr, sizes[addr])
+        copies = [a for a in mangled if ours_img.read(a, sizes[addr]) == want]
+        if copies:
+            out[addr] = (name, sorted(copies))
+    return out
 
 
 def variables():
@@ -125,7 +190,7 @@ def equivalent(v_orig, v_ours, gvars, ext):
     return best
 
 
-def check(entry, orig_img, ours_img, gvars, ext):
+def check(entry, orig_img, ours_img, gvars, ext, folded):
     """None if not identical modulo offsets, else the list of explained differences."""
     explained = []
     fo, fr = int(entry["address"], 16), int(entry.get("recomp", "0"), 16)
@@ -140,6 +205,13 @@ def check(entry, orig_img, ours_img, gvars, ext):
                 oi, ri = decode(orig_img, int(oa, 16)), decode(ours_img, int(ra, 16))
                 if oi is None or ri is None or oi.mnemonic != ri.mnemonic or oi.size != ri.size:
                     return None
+                if oi.mnemonic in ("call", "jmp") and oi.size == 5 and oi.bytes[0] in (0xe8, 0xe9):
+                    # A call to a header static the original's linker folded.
+                    to, tr = oi.address + 5 + struct.unpack_from("<i", oi.bytes, 1)[0], \
+                        ri.address + 5 + struct.unpack_from("<i", ri.bytes, 1)[0]
+                    if to in folded and tr in folded[to][1]:
+                        explained.append(f"{oa}: {folded[to][0]} (folded copy)")
+                        continue
                 cands = fields(bytes(oi.bytes), bytes(ri.bytes))
                 if not cands:
                     # Two fields differ (e.g. a store of `global + offset` to another
@@ -173,11 +245,18 @@ def find(report):
     gvars = variables()
     ext = extents(gvars)
     orig_img, ours_img = Image(ORIG), Image(RECOMP)
+    folded = folded_functions(orig_img, ours_img)
     found = {}
     for e in candidates:
-        why = check(e, orig_img, ours_img, gvars, ext)
+        why = check(e, orig_img, ours_img, gvars, ext, folded)
         if why:
             found[e["address"]] = {"name": e["name"], "matching": e["matching"], "offsets": why}
+    # The folded functions themselves: reccmp drops them when there are several copies.
+    scored = {e["address"] for e in entries if e.get("recomp") and not e.get("stub")}
+    for addr, (name, copies) in folded.items():
+        if f"{addr:#x}" not in scored:
+            found[f"{addr:#x}"] = {"name": name, "matching": 1.0, "folded": True,
+                                   "offsets": [f"identical to the copy at {copies[0]:#x}"]}
     json.dump(found, open(OUT, "w"), indent=1)
     return found
 

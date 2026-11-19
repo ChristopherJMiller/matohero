@@ -1076,11 +1076,20 @@ exact; `tools/permute.py` automates some of them.
     they do.
   - The heuristic isn't pinned down, and none of the vector-copy spellings we tried
     in the function triggered it.
-- **A second user of the header-static `NuMtxCopy` breaks reccmp.** The `0x414140`
-  marker sits in `numtx.h`. When two objects call it, reccmp sees two copies ("Debug
-  data out of sync", `NuMtxCopy(2)`), and `NuCameraSetEx`'s call stopped matching.
-  It needs a tooling fix (e.g. one out-of-line definition for the build) before more
-  callers use it.
+- **Header statics the original's linker folded (`NuMtxCopy`) can be called from any file.**
+  The `0x414140` marker sits in `numtx.h`; each object that calls it gets its own copy
+  (we link `/OPT:NOICF`; the original folded them). reccmp finds a function by the line of
+  its marker, so with two copies it logs "Debug data out of sync", drops the match and
+  `NuMtxCopy` leaves the report; callers then show our copy against the raw `0x414140`.
+  `tools/offsetmatch.py` handles it (see its docstring): for every header-annotated
+  function with several copies in the map whose bytes equal the original's, a differing
+  `call`/`jmp rel32` to the original address and to any copy counts as identical, and the
+  function itself is added as identical to one copy. `progress.py` counts these as
+  effective, `hook.py` hooks them, `regress.py` doesn't flag them (reccmp's raw score for
+  such a caller stays below 100%, e.g. `NuCameraSetEx` 99.5%, which is where `NuMtxCopy`
+  callers show as `=`). Call `NuMtxCopy` freely (`vfx_sys.c`, `debris.c`, `nuanimbuffer.c`
+  do). Limit: only copies with address-free code (no relative calls or globals inside)
+  are recognised.
 
 - **`ANI_Ani3ExtractAllNodeCurves` (61%): `AHdr` and `CurveScalesMins` swap registers.**
   - Control flow and every expression match. The original keeps `CurveScalesMins` in
