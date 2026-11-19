@@ -3190,6 +3190,117 @@ extern "C" FILE *PCBuildUserFilePath(const char *name, const char *directory, in
     return fp;
 }
 
+/* The Direct3D buffers other modules release before a device reset and make again after
+ * it (src/stubs; names ours), and the Bink player's and the textures' hooks. */
+extern "C" {
+void DebrisReleaseD3DBuffers(void);
+void NuRndrQueueReleaseBuffers(void);
+void NuRndrQueueCreateBuffers(void);
+void PCResetDevice(void);
+void NuRndrReleaseVertexBuffer(void);
+void NuRndrCreateVertexBuffer(void);
+void NuDlistReleaseVertexBuffer(void);
+void NuDlistCreateVertexBuffer(void);
+void DebrisCreateD3DBuffers(void);
+int NuZeroFolded();
+void NuWaterReleaseForReset(void);
+void NuTexReleaseForReset(void);
+void NuTexRecreateRenderTargets(void);
+}
+void NuFmvLostDevice(void);
+void NuFmvMtlLostDevice(void);
+void NuFmvResetDevice(void);
+void NuFmvMtlResetDevice(void);
+
+/* Releases the default-pool resources before a device reset (or at shutdown): unbinds the
+ * textures and streams, then the effects, the render queue's buffers, the display's
+ * surfaces and targets, every module's vertex buffers, the font and the movie player's. */
+// FUNCTION: BIONICLE 0x57ba90
+extern "C" void PCReleaseRenderResources(void) {
+    if (!PCDeviceIsAbsent()) {
+        d3dSetTexture(0, NULL);
+        d3dSetTexture(1, NULL);
+        d3dSetTexture(2, NULL);
+        d3dSetTexture(3, NULL);
+        d3dSetStreamSource(0, NULL, 0, 0);
+        d3dSetStreamSource(1, NULL, 0, 0);
+        d3dSetStreamSource(2, NULL, 0, 0);
+        d3dSetStreamSource(3, NULL, 0, 0);
+    }
+    PCEffectsOnLostDevice();
+    NuEmptyFolded();
+    NuZeroFolded();
+    NuEmptyFolded();
+    NuRndrQueueReleaseBuffers();
+    if (pc_display.back_buffer != NULL) {
+        pc_display.back_buffer->Release();
+        pc_display.back_buffer = NULL;
+    }
+    if (pc_display.depth_surface != NULL) {
+        pc_display.depth_surface->Release();
+        pc_display.depth_surface = NULL;
+    }
+    if (pc_display.unknown_200 != NULL) {
+        pc_display.unknown_200->Release();
+        pc_display.unknown_200 = NULL;
+    }
+    if (pc_display.unknown_1fc != NULL) {
+        pc_display.unknown_1fc->Release();
+        pc_display.unknown_1fc = NULL;
+    }
+    pc_display.ReleaseDefaultTargets();
+    PCReleaseOffscreenTargets();
+    NuRndrReleaseVertexBuffer();
+    NuDlistReleaseVertexBuffer();
+    NuEmptyFolded();
+    DebrisReleaseD3DBuffers();
+    NuWaterReleaseForReset();
+    NuTexReleaseForReset();
+    if (pc_display.font != NULL) {
+        pc_display.font->Release();
+        pc_display.font = NULL;
+    }
+    NuFmvLostDevice();
+    NuFmvMtlLostDevice();
+}
+
+/* Makes everything PCReleaseRenderResources released again, after the reset. */
+// FUNCTION: BIONICLE 0x57bc20
+extern "C" void PCRecreateRenderResources(void) {
+    pc_display.DetectFeatureSupport();
+    PCInvalidateRenderTarget();
+    pc_display.CreateDefaultTargets();
+    NuEmptyFolded();
+    NuRndrQueueCreateBuffers();
+    PCEffectsOnResetDevice();
+    pc_display.ReleaseDefaultPoolResources();
+    PCCreateOffscreenTargets();
+    NuRndrCreateVertexBuffer();
+    NuDlistCreateVertexBuffer();
+    DebrisCreateD3DBuffers();
+    NuEmptyFolded();
+    NuZeroFolded();
+    NuEmptyFolded();
+    NuTexRecreateRenderTargets();
+    d3dxCreateFont(14, 0, 0, 0, FALSE, 0, 0, 0, 0, "Arial", (void **)&pc_display.font);
+    PCResetDevice();
+    NuFmvResetDevice();
+    NuFmvMtlResetDevice();
+}
+
+/* Switches the display to a mode: full screen at the refresh rate, or a window. */
+// FUNCTION: BIONICLE 0x57bcc0
+extern "C" void PCSetVideoMode(int width, int height, int refresh, int windowed) {
+    if (windowed == 0) {
+        pc_display.SetRequestedMode(width, height, refresh);
+        pc_display.SetRequestedWindowed(0);
+    } else {
+        pc_display.SetRequestedWindowed(1);
+        pc_display.SetRequestedMode(width, height, 0);
+    }
+    pc_display.CreateOrResetDevice();
+}
+
 /* Returns 1. The linker folded identical functions into this one: NuInitHardware's
  * DirectX 9.0c check (which passes a caption and a message) and two values the renderer's
  * init reads (0x53b4c0), so it takes any arguments. */

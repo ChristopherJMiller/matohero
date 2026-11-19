@@ -2082,9 +2082,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - `PCLoadNuConfig` (`0x57b4e0`) and `PCBuildUserFilePath` (`0x57b750`) exact. The
         nuconfig.txt reader they call is game code next to `edsubsys`
         (`0x528370`–`0x528c20`, stubbed as `ConfigRead*`; also `PCWriteNuConfig`).
+      - `PCReleaseRenderResources`, `PCRecreateRenderResources`, `PCSetVideoMode` exact
+        (device reset). Stubs for the other modules' vertex buffer release/create:
+        `NuRndr*VertexBuffer` (`0x53b3f0`/`0x53b3c0`), `NuDlist*VertexBuffer`
+        (`0x558ce0`/`0x558cf0`), `DebrisCreateD3DBuffers` (`0x534050`). Not exercised by the
+        smoke test (it never resets or shuts down).
       - Left in `pcapi.cpp`: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter:
         needs `0x5c4fe0`),
-        `PCReleaseRenderResources`/`PCRecreateRenderResources`/`PCSetVideoMode`,
         `IsXInputProduct`, `ConfigureJoystickRanges`, `InputEnumDevices`,
         `NuKeyboardOwner::Setup`, `PcCheckGamePermissions`.
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
