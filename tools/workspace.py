@@ -15,7 +15,8 @@ compiler's Wine prefix), its own copy of the Ghidra project (headless Ghidra loc
 project even read-only), reccmp yml files with relative paths, and a copy of the seed's
 build/ (.seed/ is a clean worktree of main, built and compared), so the first build is
 incremental, with build/report.base.json to compare against. BH_WINEPREFIX shares another
-compiler prefix than the main tree's.
+compiler prefix than the main tree's; BH_MAIN_BRANCH integrates into another branch than
+main.
 
 merge works in the staging workspace (branch staging): it squash-merges worker/NAME, then
 runs tools/dupcheck.py, tools/build.py, reccmp and tools/regress.py against the report
@@ -36,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STAGING = "staging"
+MAIN = os.environ.get("BH_MAIN_BRANCH") or "main"
 # Read-only data shared with the main tree.
 LINKS = ["orig", ".venv", "toolchain/msvc71"]
 
@@ -194,10 +196,14 @@ def create(args):
         print(f"{path}  branch worker/{name} at {base[:7]}")
 
 
+def worktree_list():
+    for block in git("worktree", "list", "--porcelain").split("\n\n"):
+        yield dict(l.split(" ", 1) for l in block.splitlines() if " " in l)
+
+
 def workspaces():
     """(path, branch, record) of every workspace (not the seed)."""
-    for block in git("worktree", "list", "--porcelain").split("\n\n"):
-        fields = dict(l.split(" ", 1) for l in block.splitlines() if " " in l)
+    for fields in worktree_list():
         path = Path(fields.get("worktree", ""))
         record = info(path) if path.is_dir() else None
         if record and record["role"] != "seed":
@@ -231,7 +237,7 @@ def collisions(trees):
     """Annotation problems the workspaces would cause together or against main now."""
     import dupcheck
     key = lambda a: (a.kind, a.offset, a.name, a.file)
-    main_annots = dupcheck.annotations(dupcheck.rev_files("main"))
+    main_annots = dupcheck.annotations(dupcheck.rev_files(MAIN))
     main_keys = {key(a) for a in main_annots}
     bases = {}
     added = {}
@@ -249,7 +255,7 @@ def collisions(trees):
         merged += [a for a in added[name] if key(a) not in main_keys]
         for severity, _, message, group in dupcheck.problems(merged):
             if any(key(a) in mine for a in group):
-                lines.append(f"{name} vs main: {severity}: {message}: "
+                lines.append(f"{name} vs {MAIN}: {severity}: {message}: "
                              + ", ".join(f"{a.kind} {a.file}" for a in group))
     by_offset = {}
     for name, annots in added.items():
@@ -266,13 +272,13 @@ def list_(args):
     trees = []
     for path, branch, record in workspaces():
         name = record["name"]
-        ahead = git("rev-list", "--count", f"main..{branch}")
-        behind = git("rev-list", "--count", f"{branch}..main")
+        ahead = git("rev-list", "--count", f"{MAIN}..{branch}")
+        behind = git("rev-list", "--count", f"{branch}..{MAIN}")
         dirty = [l for l in git("status", "--porcelain", cwd=path, check=False).stdout.splitlines() if l]
         print(f"{name}: {branch}, {ahead} commits ahead of main, {behind} behind, "
               f"{len(dirty)} uncommitted  ({path})")
         print(f"    {report_summary(path)}")
-        changed = git("diff", "--name-status", f"main...{branch}").splitlines()
+        changed = git("diff", "--name-status", f"{MAIN}...{branch}").splitlines()
         for l in changed + [f"{l[:2].strip() or '?'}\t{l[3:]} (uncommitted)" for l in dirty]:
             print(f"    {l}")
         if record["role"] == "worker":
@@ -314,7 +320,7 @@ def remove(args):
             sys.exit(f"{name} is in use by pids {' '.join(pids)} (--force anyway)")
         merged = (info(wt / STAGING) or {}).get("merged", {}) if (wt / STAGING).exists() else {}
         tip = git("rev-parse", branch)
-        done = merged.get(branch) == tip or git("rev-list", "--count", f"main..{branch}") == "0"
+        done = merged.get(branch) == tip or git("rev-list", "--count", f"{MAIN}..{branch}") == "0"
         unprovision(path)
         git("worktree", "remove", "--force", str(path))
         print(f"removed {path}")
@@ -330,7 +336,7 @@ def staging_tree(main, wt):
     path = wt / STAGING
     if not path.exists():
         print(f"creating {path}", flush=True)
-        new_workspace(main, wt, STAGING, STAGING, git("rev-parse", "main"), STAGING, own_prefix=False)
+        new_workspace(main, wt, STAGING, STAGING, git("rev-parse", MAIN), STAGING, own_prefix=False)
     return path
 
 
@@ -376,10 +382,10 @@ def start_merge(st, record, args):
             if dirty:
                 sys.exit(f"{path} has uncommitted changes; commit them on {branch} first:\n{dirty}")
     # Staging follows main: fast-forward once main has everything staging had.
-    if git("merge-base", "--is-ancestor", "main", "HEAD", cwd=st, check=False).returncode:
-        if git("merge-base", "--is-ancestor", "HEAD", "main", cwd=st, check=False).returncode:
+    if git("merge-base", "--is-ancestor", MAIN, "HEAD", cwd=st, check=False).returncode:
+        if git("merge-base", "--is-ancestor", "HEAD", MAIN, cwd=st, check=False).returncode:
             sys.exit("staging and main have diverged; bring main up to staging (or reset staging) first")
-        git("merge", "--ff-only", "main", cwd=st)
+        git("merge", "--ff-only", MAIN, cwd=st)
         print(f"staging fast-forwarded to main ({git('rev-parse', '--short', 'HEAD', cwd=st)})")
     head = git("rev-parse", "HEAD", cwd=st)
     if record.get("baseline") != head:
@@ -458,7 +464,9 @@ def check_and_commit(main, st, record, state, args):
     del record["merging"]
     save_info(st, record)
     print(f"committed {git('log', '-1', '--format=%h %s', cwd=st)} on staging")
-    print(f"to bring it into main: git -C {main} merge --ff-only staging")
+    tree = next((Path(f["worktree"]) for f in worktree_list() if f.get("branch") == f"refs/heads/{MAIN}"), None)
+    print(f"to bring it into {MAIN}: " + (f"git -C {tree} merge --ff-only {STAGING}" if tree
+                                         else f"git fetch . {STAGING}:{MAIN}  (fast-forward only)"))
     return 0
 
 
@@ -467,7 +475,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("create", help="new workspaces off main")
     p.add_argument("names", nargs="+")
-    p.add_argument("--base", default="main", help="commit to start from (default main)")
+    p.add_argument("--base", default=MAIN, help=f"commit to start from (default {MAIN})")
     p.add_argument("--own-prefix", action="store_true",
                    help="copy the compiler's Wine prefix instead of sharing the main tree's")
     p.set_defaults(func=create)
