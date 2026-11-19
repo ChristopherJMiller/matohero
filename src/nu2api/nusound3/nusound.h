@@ -44,6 +44,8 @@ typedef enum {
 /* The stereo streams' volume/fade state. */
 extern float nusound_fade_start;
 extern float nusound_fade_end;
+/* The stereo stream ids (-1: none); the music code checks the last one. */
+extern int NUSOUND_STREAM_3;
 
 void NuSoundPlay3dLoopSfx(NUVEC *pos, int SSample, int VolL, int VolR, int Pitch, float BuzzTimer, int RumbleStrength, float RumbleSustain, float RumbleRelease);
 void NuSoundPlay3dPri(NUVEC *pos, int SSample, int VolL, int VolR, int Pitch, float BuzzTimer, int RumbleStrength, float RumbleSustain, float RumbleRelease, int pri);

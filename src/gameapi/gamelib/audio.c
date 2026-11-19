@@ -6,8 +6,6 @@
 #include "gcutscn.h"
 #include <string.h>
 
-void fnAudioSample(NUFPAR *f);
-
 /* The game's sound layer (PS2: gamelib/audio.c). */
 
 // GLOBAL: BIONICLE 0x6c1490
@@ -72,6 +70,9 @@ unsigned short GlobalSfxBits[64];
 
 // GLOBAL: BIONICLE 0x6b1550
 static char sfx_filename[1021][64];
+
+// GLOBAL: BIONICLE 0x6a85b0
+static int sfx_refcount[1021];
 
 // GLOBAL: BIONICLE 0x6a95b0
 static char sfx_name[1021][32];
@@ -390,7 +391,6 @@ void InitSoundInfo(int index) {
     g_soundInfo[index].disable = 0;
     g_soundInfo[index].dirty = 0;
     g_soundInfo[index].revertable = 0;
-    g_soundInfo[index].index = -1;
     g_soundInfo[index].priority = 0;
     g_soundInfo[index].pan = 0.0f;
     g_soundInfo[index].pitch_rnd = 0.0f;
@@ -405,6 +405,7 @@ void InitSoundInfo(int index) {
     g_soundInfo[index].pitch = 22050;
     g_soundInfo[index].volume = 0x3fff;
     g_soundInfo[index].group = -1;
+    g_soundInfo[index].index = -1;
     g_revertSoundInfo[index] = g_soundInfo[index];
 }
 
@@ -412,6 +413,120 @@ void InitSoundInfo(int index) {
 // FUNCTION: BIONICLE 0x4c2210
 static void fnAudioAudio(NUFPAR *f) {
     g_audioVersion = NuFParGetFloat(f);
+}
+
+/* Audio script command: one sample, "Sample name fname ... {options}" (the parser's words
+ * are read until the line ends). Fills the next sound table entry and registers its file
+ * in SfxInfo. */
+// FUNCTION: BIONICLE 0x4c2230
+static void fnAudioSample(NUFPAR *f) {
+    int i;
+    unsigned int hash;
+    float pan;
+    int pri;
+    float v;
+    int iv;
+
+    InitSoundInfo(NumSfxInst);
+    while (NuFParGetWord(f)) {
+        if (NuStrICmp(f->wbuff, "disable") == 0) {
+            g_soundInfo[NumSfxInst].disable = 1;
+        } else if (NuStrICmp(f->wbuff, "comment") == 0) {
+            g_soundInfo[NumSfxInst].comment = 1;
+        } else if (NuStrICmp(f->wbuff, "name") == 0) {
+            NuFParGetWord(f);
+            NuStrNCpy(sfx_name[NumSfxInst], f->wbuff, 32);
+            g_soundInfo[NumSfxInst].name = sfx_name[NumSfxInst];
+            hash = CRC_ProcessStringIgnoreCase(g_soundInfo[NumSfxInst].name) & 0xff;
+            if (g_soundMap[hash] != -1) {
+                g_soundInfo[NumSfxInst].next = g_soundMap[hash];
+                g_soundMap[hash] = NumSfxInst;
+            } else {
+                g_soundMap[hash] = NumSfxInst;
+                g_soundInfo[NumSfxInst].next = -1;
+            }
+        } else if (NuStrICmp(f->wbuff, "fname") == 0) {
+            NuFParGetWord(f);
+            i = 0;
+            if (!(g_soundInfo[NumSfxInst].disable || g_soundInfo[NumSfxInst].comment)) {
+                for (i = 0; i < NumSfx; i++) {
+                    if (NuStrICmp(SfxInfo[i].Filename, f->wbuff) == 0) {
+                        g_soundInfo[NumSfxInst].index = i;
+                        g_soundInfo[NumSfxInst].fname = SfxInfo[i].Filename;
+                        sfx_refcount[i]++;
+                        break;
+                    }
+                }
+                if (i == NumSfx) {
+                    SfxInfo[NumSfx].Filename = sfx_filename[NumSfxNames];
+                    SfxInfo[NumSfx].Pitch = 0x75a;
+                    SfxInfo[NumSfx].ID = i - SFX_MUSIC_COUNT + 0x1000;
+                    SfxInfo[NumSfx].LoopInfo = 0;
+                    NuStrNCpy(sfx_filename[NumSfxNames++], f->wbuff, 64);
+                    g_soundInfo[NumSfxInst].fname = SfxInfo[NumSfx].Filename;
+                    g_soundInfo[NumSfxInst].index = NumSfx;
+                    sfx_refcount[NumSfx] = 1;
+                    NumSfx++;
+                }
+            } else {
+                g_soundInfo[NumSfxInst].index = -1;
+                for (i = 0; i < NumSfx; i++) {
+                    if (NuStrICmp(SfxInfo[i].Filename, f->wbuff) == 0) {
+                        g_soundInfo[NumSfxInst].fname = SfxInfo[i].Filename;
+                        sfx_refcount[i]++;
+                        break;
+                    }
+                }
+                if (i == NumSfx) {
+                    NuStrNCpy(sfx_filename[NumSfxNames++], f->wbuff, 64);
+                    g_soundInfo[NumSfxInst].fname = sfx_filename[NumSfxNames - 1];
+                }
+            }
+        } else if (NuStrICmp(f->wbuff, "pitch") == 0) {
+            g_soundInfo[NumSfxInst].pitch = NuFParGetInt(f);
+        } else if (NuStrICmp(f->wbuff, "pan") == 0) {
+            pan = NuFParGetFloat(f);
+            g_soundInfo[NumSfxInst].pan = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+        } else if (NuStrICmp(f->wbuff, "pri") == 0) {
+            pri = NuFParGetInt(f);
+            g_soundInfo[NumSfxInst].priority = pri < -128 ? -128 : (pri > 127 ? 127 : pri);
+        } else if (NuStrICmp(f->wbuff, "loop") == 0) {
+            g_soundInfo[NumSfxInst].loop = 1;
+        } else if (NuStrICmp(f->wbuff, "pitch_rnd") == 0) {
+            v = NuFParGetFloat(f);
+            g_soundInfo[NumSfxInst].pitch_rnd = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+        } else if (NuStrICmp(f->wbuff, "volume") == 0) {
+            iv = NuFParGetInt(f);
+            g_soundInfo[NumSfxInst].volume = iv < 0 ? 0 : (iv > 0x3fff ? 0x3fff : iv);
+        } else if (NuStrICmp(f->wbuff, "volume_rnd") == 0) {
+            v = NuFParGetFloat(f);
+            g_soundInfo[NumSfxInst].volume_rnd = v < -1.0f ? -1.0f : (v > 0.0f ? 0.0f : v);
+        } else if (NuStrICmp(f->wbuff, "near") == 0) {
+            v = NuFParGetFloat(f);
+            g_soundInfo[NumSfxInst].fallOff_near = v < 0.0f ? 0.0f : (v > 250.0f ? 250.0f : v);
+        } else if (NuStrICmp(f->wbuff, "far") == 0) {
+            v = NuFParGetFloat(f);
+            g_soundInfo[NumSfxInst].fallOff_far = v < 0.0f ? 0.0f : (v > 250.0f ? 250.0f : v);
+        } else if (NuStrICmp(f->wbuff, "global") == 0) {
+            g_soundInfo[NumSfxInst].global = 1;
+        } else if (NuStrICmp(f->wbuff, "rumble") == 0) {
+            v = NuFParGetFloat(f);
+            iv = NuFParGetInt(f);
+            g_soundInfo[NumSfxInst].buzzTimer = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
+            g_soundInfo[NumSfxInst].rumbleStrength = iv < 0 ? 0 : (iv > 255 ? 255 : iv);
+            v = NuFParGetFloat(f);
+            g_soundInfo[NumSfxInst].rumbleSustain = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
+            v = NuFParGetFloat(f);
+            g_soundInfo[NumSfxInst].rumbleRelease = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
+        } else if (NuStrICmp(f->wbuff, "fcat") == 0) {
+            iv = NuFParGetInt(f);
+            g_soundInfo[NumSfxInst].category = iv < 0 ? 0 : (iv > 0xffff ? 0xffff : iv);
+        }
+    }
+    g_soundInfo[NumSfxInst].dirty = 0;
+    g_soundInfo[NumSfxInst].revertable = 1;
+    NuMemMove(&g_revertSoundInfo[NumSfxInst], &g_soundInfo[NumSfxInst], 0x40);
+    NumSfxInst++;
 }
 
 /* Starts a new group holding one sample (GroupBuffer_MakeGroup on the PS2). */
@@ -446,8 +561,8 @@ static void fnAudioGroup(NUFPAR *f) {
     int id;
 
     while (NuFParGetWord(f)) {
+        id = GetSfxId(f->wbuff);
         if (first) {
-            id = GetSfxId(f->wbuff);
             if (id == -1) {
                 return;
             }
@@ -557,6 +672,20 @@ void RegisterMusic(NUSOUND_FILENAME_INFO *music) {
     }
 }
 
+/* Starts a music track on a stereo stream from an offset (name ours; inline on the PS2, in
+ * MusicPreSeek and MusicSeekOffset). */
+// FUNCTION: BIONICLE 0x4c2ef0
+static void PlayAMusicOffset(int stereostream, int sfx, int vol, float offset, int paused) {
+    if (NOSOUND == 0 && NOMUSIC == 0) {
+        NuSoundStopStereoStream(stereostream);
+        NuSoundUpdate();
+        NuSoundPlayStereoV(NUSOUNDPLAYTOK_STEREOSTREAM, stereostream, NUSOUNDPLAYTOK_SAMPLE, sfx, NUSOUNDPLAYTOK_VOL, vol, NUSOUNDPLAYTOK_STARTOFFSET, offset, paused ? NUSOUNDPLAYTOK_PAUSED : NUSOUNDPLAYTOK_NULL, NUSOUNDPLAYTOK_END);
+        NuSoundUpdate();
+        Music.CurSeekChan = stereostream;
+        Music.CurPlayCnt = 0;
+    }
+}
+
 /* Starts a music track on one of the two stereo streams. */
 // FUNCTION: BIONICLE 0x4c2f60
 void PlayAMusic(int stereostream, int sfx, int vol, int paused) {
@@ -601,6 +730,38 @@ void ResetPreSeek(void) {
     }
 }
 
+/* Loads the next track paused on the idle stream (or, in a cutscene mode, on the current
+ * one), once the current one has played long enough. */
+// FUNCTION: BIONICLE 0x4c3070
+void MusicPreSeek(int Sfx) {
+    if (NOSOUND == 0 && NOMUSIC == 0 && Sfx >= 0) {
+        if (Sfx <= SFX_MUSIC_COUNT - 1 && (Music.CurMode == MUSIC_ACTIVE || Music.CurMode == MUSIC_NONE) && (Music.CurPreSeek != Sfx || Music.SeekNotDone != 0)) {
+            Music.CurPreSeek = Music.OppSfx = Music.AltSfx = Sfx;
+            Music.CutSound[Music.CurStream] = 0;
+            if (Music.CurPlayCnt < 0x40 && Music.CurMode != MUSIC_NONE) {
+                Music.SeekNotDone = 1;
+            } else {
+                Music.SeekNotDone = 0;
+                PlayAMusicOffset(1 - Music.CurStream, Sfx, 0, Music.PreSeekStartPoint, 1);
+                Music.PreSeekStartPoint = 0.0f;
+            }
+        }
+        if (Sfx <= SFX_MUSIC_COUNT - 1 && (Music.CurMode == MUSIC_CUT || Music.CurMode == MUSIC_CUTNONE || Music.CurMode == MUSIC_CUTHOLDSOUND) && (Music.CurSfx != Sfx || Music.SeekNotDone != 0)) {
+            Music.CurPreSeek = Music.OppSfx = Music.CurSfx = Sfx;
+            Music.CurMode = MUSIC_CUT;
+            Music.CutSound[Music.CurStream] = 0;
+            if (Music.CurPlayCnt >= 0x40) {
+                Music.SeekNotDone = 0;
+                PlayAMusicOffset(Music.CurStream, Sfx, 0, Music.PreSeekStartPoint, 1);
+                Music.CurPlayCnt = 0;
+                Music.PreSeekStartPoint = 0.0f;
+            } else {
+                Music.SeekNotDone = 1;
+            }
+        }
+    }
+}
+
 /* Stops both music streams and clears the music state. */
 // FUNCTION: BIONICLE 0x4c3200
 void SoundStopMusic(void) {
@@ -638,6 +799,250 @@ void SoundKillAll(void) {
 void ClearLinkedCutSceneMusic(instNUGCUTSCENE *inst) {
     if (inst == NULL || inst == Music.CutInst) {
         Music.CutInst = NULL;
+    }
+}
+
+/* Starts a cutscene's music paused on the idle stream (or resumes it, if it was pre-seeked).
+ * Returns whether it had to be started cold (not pre-seeked). */
+// FUNCTION: BIONICLE 0x4c32d0
+int PlayCutMusic(int Sfx, int Mode, instNUGCUTSCENE *inst) {
+    int notseeked = 0;
+
+    if (NOSOUND == 0 && NOMUSIC == 0) {
+        if (Sfx >= 0 && Sfx <= SFX_MUSIC_COUNT - 1) {
+            Music.CurPlayCnt = 0;
+            Music.OppSfx = Sfx;
+            Music.CutSound[1 - Music.CurStream] = 6;
+            NuSoundCancelCheckStereo();
+            NuSoundPauseStereoStream(Music.CurStream);
+            NuSoundSetStereoStreamVolume(Music.CurStream, (int)((float)g_music[Sfx].ID * CutVolume));
+            if (Music.CurPreSeek == Sfx && Music.SeekNotDone == 0 && NuSoundGetStereoStreamStatus(1 - Music.CurStream) != NUSOUNDSTREAMSTATUS_BUSY) {
+                NuSoundResumeStereoStream(1 - Music.CurStream);
+                NuSoundSetStereoStreamVolume(1 - Music.CurStream, (int)((float)g_music[Sfx].ID * CutVolume));
+                NuSoundUpdate();
+            } else {
+                notseeked = 1;
+                PlayAMusic(1 - Music.CurStream, Sfx, (int)((float)g_music[Sfx].ID * CutVolume), 0);
+            }
+            NuGCutSetCutAudioStream(1 - Music.CurStream);
+            Music.CurPreSeek = -1;
+            Music.SeekNotDone = 0;
+            Music.CurVol = 1.0f;
+            if (Mode == MUSIC_CUTHOLDSOUND) {
+                Music.CurMode = Mode;
+            } else if (Mode == MUSIC_CUTNONE) {
+                Music.CurMode = Mode;
+            } else {
+                Music.CurMode = Music.CurMode != MUSIC_NONE ? MUSIC_CUT : MUSIC_CUTNONE;
+            }
+            Music.CutInst = inst;
+        }
+        return notseeked;
+    }
+    return 0;
+}
+
+/* Resumes the music after PauseGameMusic (waiting a little if it only just started). */
+// FUNCTION: BIONICLE 0x4c34c0
+void RestoreGameMusic(void) {
+    int mode;
+
+    if ((NOMUSIC == 0 || NOSOUND == 0) && NUSOUND_STREAM_3 != -1) {
+        if (Music.CurPlayCnt <= 0x18) {
+            Music.UnpaseMusic = 1;
+            return;
+        }
+        if (Music.CurMode != MUSIC_CUT && Music.CurMode != MUSIC_CUTNONE && Music.CurMode != MUSIC_CUTHOLDSOUND) {
+            NuSoundResumeStereoStream(Music.CurStream);
+            mode = Music.CurMode;
+            if (mode >= MUSIC_SWAPFADE && mode <= MUSIC_ACTIVEQUICKFADEWAIT) {
+                NuSoundResumeStereoStream(1 - Music.CurStream);
+            }
+        }
+    }
+}
+
+/* Switches to a new music track: cross-fades (Mode, or starts it directly on MUSIC_INSTANT)
+ * to the pre-seeked stream if there is one, otherwise starts it on the idle stream. A bad
+ * Sfx fades the music out. */
+// FUNCTION: BIONICLE 0x4c3540
+void PlayMusic(int Sfx, int Mode) {
+    if (NOSOUND == 0 && NOMUSIC == 0) {
+        if (Sfx >= 0 && Sfx <= SFX_MUSIC_COUNT - 1) {
+            Music.OppSfx = Music.CurSfx;
+            Music.CurSfx = Sfx;
+            Music.CurPlayCnt = 0;
+            if (Music.CurMode != MUSIC_NONE && Mode != MUSIC_INSTANT && NUSOUND_STREAM_3 != -1) {
+                Music.CurStream = 1 - Music.CurStream;
+                Music.CutSound[Music.CurStream] = 0;
+                if (Music.CurPreSeek == Sfx && Music.SeekNotDone == 0) {
+                    Music.CurMode = Mode == MUSIC_QUICKFADE ? MUSIC_ACTIVEQUICKFADE : MUSIC_ACTIVEFADE;
+                    NuSoundResumeStereoStream(Music.CurStream);
+                    NuSoundSetStereoStreamVolume(Music.CurStream, 0);
+                    NuSoundUpdate();
+                } else {
+                    Music.CurMode = Mode == MUSIC_QUICKFADE ? MUSIC_ACTIVEQUICKFADEWAIT : MUSIC_ACTIVEFADEWAIT;
+                    PlayAMusic(Music.CurStream, Sfx, 0, 0);
+                }
+                Music.CurVol = 0.0f;
+                Music.SeekNotDone = 0;
+                Music.UnpaseMusic = 0;
+                Music.CurPreSeek = -1;
+                return;
+            }
+            Music.CutSound[Music.CurStream] = 0;
+            if (Music.CurPreSeek == Sfx && Music.CurMode != MUSIC_CUT) {
+                Music.CurStream = 1 - Music.CurStream;
+            }
+            NuSoundStopStereoStream(1 - Music.CurStream);
+            if (Music.CurPreSeek == Sfx && Music.SeekNotDone == 0 && NuSoundGetStereoStreamStatus(Music.CurStream) != NUSOUNDSTREAMSTATUS_BUSY) {
+                NuSoundResumeStereoStream(Music.CurStream);
+                NuSoundSetStereoStreamVolume(Music.CurStream, (int)((float)g_music[Sfx].ID * MusicVolume));
+                NuSoundUpdate();
+            } else {
+                PlayAMusic(Music.CurStream, Sfx, (int)((float)g_music[Sfx].ID * MusicVolume), 0);
+            }
+            Music.SeekNotDone = 0;
+            Music.UnpaseMusic = 0;
+            Music.CurVol = 1.0f;
+            Music.CurMode = MUSIC_ACTIVE;
+            Music.CurPreSeek = -1;
+        } else {
+            short tmp = Music.CurSfx;
+
+            Music.CurSfx = Sfx;
+            Music.CurStream = 1 - Music.CurStream;
+            Music.OppSfx = tmp;
+            Music.CurVol = 0.0f;
+            Music.UnpaseMusic = 0;
+            Music.CurMode = Mode == MUSIC_QUICKFADE ? MUSIC_ACTIVEQUICKFADE : MUSIC_ACTIVEFADE;
+        }
+    }
+}
+
+/* Swaps the two streams: the pre-seeked track becomes the current one, fading in (Mode) or
+ * at once (MUSIC_INSTANT). */
+// FUNCTION: BIONICLE 0x4c37f0
+void SwapMusic(int Mode) {
+    int Sfx;
+    int ssfx;
+
+    if (NOSOUND == 0 && NOMUSIC == 0) {
+        Sfx = Music.CurSfx;
+        Music.CurStream = 1 - Music.CurStream;
+        Music.CurSfx = Music.OppSfx;
+        Music.OppSfx = Sfx;
+        ssfx = Music.CurSfx;
+        NuSoundResumeStereoStream(Music.CurStream);
+        if (Mode == MUSIC_INSTANT) {
+            NuSoundSetStereoStreamVolume(Music.CurStream, (int)((float)g_music[ssfx].ID * MusicVolume));
+            NuSoundPauseStereoStream(1 - Music.CurStream);
+            NuSoundSetStereoStreamVolume(1 - Music.CurStream, 0);
+            Music.CurMode = MUSIC_ACTIVE;
+            Music.CurVol = 1.0f;
+            NuSoundUpdate();
+            return;
+        }
+        if (Music.CurMode == MUSIC_SWAPFADE || Music.CurMode == MUSIC_SWAPQUICKFADE) {
+            Music.CurVol = 1.0f - Music.CurVol;
+        } else {
+            Music.CurVol = 0.0f;
+        }
+        NuSoundSetStereoStreamVolume(Music.CurStream, (int)((float)g_music[ssfx].ID * Music.CurVol));
+        Music.CurMode = (Mode == MUSIC_QUICKFADE) + MUSIC_SWAPFADE;
+        NuSoundUpdate();
+    }
+}
+
+/* The music state machine, once per frame: fades, stream hand-overs and the pre-seeking
+ * of the next track. */
+// FUNCTION: BIONICLE 0x4c3950
+void SoundUpdate(float frametime) {
+    if (Music.AltActive == 0 && frametime != 0.0f) {
+        switch (Music.CurMode) {
+        case MUSIC_ACTIVEFADEWAIT:
+        case MUSIC_ACTIVEQUICKFADEWAIT:
+            if (NuSoundGetStereoStreamStatus(Music.CurStream) != NUSOUNDSTREAMSTATUS_BUSY) {
+                Music.CurMode = MUSIC_ACTIVEFADE;
+            }
+            break;
+        case MUSIC_SWAPFADE:
+        case MUSIC_SWAPQUICKFADE:
+        case MUSIC_ACTIVEFADE:
+        case MUSIC_ACTIVEQUICKFADE:
+            if (Music.CurMode == MUSIC_ACTIVEQUICKFADE || Music.CurMode == MUSIC_SWAPQUICKFADE) {
+                Music.CurVol = frametime + frametime + Music.CurVol;
+            } else {
+                Music.CurVol = frametime * 0.2f + Music.CurVol;
+            }
+            if (Music.CurVol >= 1.0f) {
+                Music.CurVol = 1.0f;
+                if (Music.CurMode == MUSIC_SWAPFADE || Music.CurMode == MUSIC_SWAPQUICKFADE) {
+                    NuSoundPauseStereoStream(1 - Music.CurStream);
+                } else {
+                    NuSoundStopStereoStream(1 - Music.CurStream);
+                }
+                Music.CurMode = MUSIC_ACTIVE;
+                Music.CurPlayCnt = 0;
+            }
+            if (Music.CurSfx != -1) {
+                NuSoundSetStereoStreamVolume(Music.CurStream, (int)((float)g_music[Music.CurSfx].ID * MusicVolume * Music.CurVol));
+            }
+            if (Music.OppSfx != -1) {
+                NuSoundSetStereoStreamVolume(1 - Music.CurStream, (int)((1.0f - Music.CurVol) * (float)g_music[Music.OppSfx].ID * MusicVolume));
+            }
+            break;
+        case MUSIC_CUT:
+        case MUSIC_CUTNONE:
+        case MUSIC_CUTHOLDSOUND:
+            if ((Music.CutInst != NULL && Music.CutInst->is_playing) || NuSoundGetStereoStreamStatus(1 - Music.CurStream) == NUSOUNDSTREAMSTATUS_BUSY) {
+                Music.CutSceneWaitCnt = 0;
+            } else {
+                if (Music.CutSceneWaitCnt < 0x40) {
+                    Music.CutSceneWaitCnt++;
+                }
+                if (Music.CutSceneWaitCnt > 8 && Music.CurSfx != -1 && Music.CurMode != MUSIC_CUTHOLDSOUND && NuSoundGetStereoStreamStatus(Music.CurStream) != NUSOUNDSTREAMSTATUS_BUSY && Music.SeekNotDone == 0) {
+                    if (Music.CurMode == MUSIC_CUTNONE) {
+                        Music.CurMode = MUSIC_NONE;
+                        NuSoundStopStereoStream(1 - Music.CurStream);
+                        NuSoundStopStereoStream(Music.CurStream);
+                    } else {
+                        Music.CurMode = MUSIC_ACTIVE;
+                        NuSoundStopStereoStream(1 - Music.CurStream);
+                        NuSoundResumeStereoStream(Music.CurStream);
+                    }
+                    Music.CurVol = 1.0f;
+                    NuSoundSetStereoStreamVolume(Music.CurStream, (int)((float)g_music[Music.CurSfx].ID * MusicVolume));
+                    NuSoundUpdate();
+                    Music.CurPlayCnt = 0;
+                    Music.CurPreSeek = -1;
+                }
+            }
+            if (NuSoundGetStereoStreamStatus(Music.CurSeekChan) != NUSOUNDSTREAMSTATUS_BUSY) {
+                if (Music.CurPlayCnt < 0x80) {
+                    Music.CurPlayCnt++;
+                }
+                if (Music.CurPlayCnt > 0x40 && Music.SeekNotDone != 0) {
+                    MusicPreSeek(Music.CurPreSeek);
+                    return;
+                }
+            }
+            break;
+        case MUSIC_ACTIVE:
+            if (NuSoundGetStereoStreamStatus(Music.CurSeekChan) != NUSOUNDSTREAMSTATUS_BUSY) {
+                if (Music.CurPlayCnt < 0x80) {
+                    Music.CurPlayCnt++;
+                }
+                if (Music.CurPlayCnt > 0x40 && Music.SeekNotDone != 0) {
+                    MusicPreSeek(Music.CurPreSeek);
+                }
+                if (Music.CurPlayCnt > 0x18 && Music.UnpaseMusic != 0) {
+                    RestoreGameMusic();
+                    Music.UnpaseMusic = 0;
+                }
+            }
+            break;
+        }
     }
 }
 
