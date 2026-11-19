@@ -8,7 +8,8 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
-headless="$GHIDRA_INSTALL_DIR/support/analyzeHeadless"
+# Headless runs are heavy (a JVM, ~0.5 GB): one machine-wide job slot each (tools/jobslot).
+headless=("$root/tools/jobslot" "$GHIDRA_INSTALL_DIR/support/analyzeHeadless")
 common=(ghidra BionicleHeroes -process Bionicle.exe -noanalysis -scriptPath tools/ghidra_scripts)
 
 quiet() {
@@ -32,15 +33,15 @@ fi
 case "$cmd" in
     import)
         mkdir -p ghidra
-        "$headless" ghidra BionicleHeroes -import orig/Bionicle.exe -overwrite 2>&1 | grep -E "REPORT|ERROR"
+        "${headless[@]}" ghidra BionicleHeroes -import orig/Bionicle.exe -overwrite 2>&1 | grep -E "REPORT|ERROR"
         ;;
-    export) quiet "$headless" "${common[@]}" -readOnly -postScript ExportOverview.java ghidra/export ;;
-    names) quiet "$headless" "${common[@]}" -postScript ApplyPs2Names.java "$@" ;;
-    decompile) quiet "$headless" "${common[@]}" -readOnly -postScript Decompile.java "$@" ;;
+    export) quiet "${headless[@]}" "${common[@]}" -readOnly -postScript ExportOverview.java ghidra/export ;;
+    names) quiet "${headless[@]}" "${common[@]}" -postScript ApplyPs2Names.java "$@" ;;
+    decompile) quiet "${headless[@]}" "${common[@]}" -readOnly -postScript Decompile.java "$@" ;;
     run)
         script="$1"
         shift
-        quiet "$headless" "${common[@]}" -postScript "$script" "$@"
+        quiet "${headless[@]}" "${common[@]}" -postScript "$script" "$@"
         ;;
     *)
         sed -n '2,8p' "$0"
