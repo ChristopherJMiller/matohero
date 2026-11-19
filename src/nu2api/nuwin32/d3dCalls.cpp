@@ -969,22 +969,23 @@ void PCDISPLAY::SetMultisample(int index) {
 
 /* Creates the device, or after it was lost resets it, from the requested mode: sets up the
  * present parameters (window, multisample, refresh rate), recreates the back buffer
- * surfaces and the sampler and render state. */
+ * surfaces and the sampler and render state. Locals named for their /Od stack order
+ * (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x582040
 void PCDISPLAY::CreateOrResetDevice(void) {
-    int device_type;
-    D3DCAPS9 device_caps;
-    int ok;
-    DWORD behavior;
-    DWORD adapter;
-    RECT rect;
-    D3DDISPLAYMODE *mode;
-    int i;
+    int ks;
     int hr;
-    int j;
+    int i;
+    D3DDISPLAYMODE *mode;
+    RECT rect;
+    DWORD a;
+    DWORD flags;
+    int oks;
+    D3DCAPS9 hwcaps;
+    int devtype;
 
-    ok = 1;
-    d3d->GetDeviceCaps(0, D3DDEVTYPE_HAL, &device_caps);
+    oks = 1;
+    d3d->GetDeviceCaps(0, D3DDEVTYPE_HAL, &hwcaps);
     pp.hDeviceWindow = pc_hwnd;
     pp.Windowed = requested_windowed;
     pp.EnableAutoDepthStencil = 1;
@@ -1026,39 +1027,39 @@ void PCDISPLAY::CreateOrResetDevice(void) {
         }
     }
     pp.AutoDepthStencilFormat = D3DFMT_D24S8;
-    behavior = 0;
+    flags = 0;
     if (pc_display.multithreaded) {
-        behavior |= D3DCREATE_MULTITHREADED;
+        flags |= D3DCREATE_MULTITHREADED;
     }
     if (force_software) {
-        behavior |= D3DCREATE_SOFTWARE_VERTEXPROCESSING;
-    } else if (device_caps.VertexShaderVersion >= 0xfffe0101) {
-        behavior |= D3DCREATE_HARDWARE_VERTEXPROCESSING;
-    } else if (device_caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) {
-        behavior |= D3DCREATE_MIXED_VERTEXPROCESSING;
+        flags |= D3DCREATE_SOFTWARE_VERTEXPROCESSING;
+    } else if (hwcaps.VertexShaderVersion >= 0xfffe0101) {
+        flags |= D3DCREATE_HARDWARE_VERTEXPROCESSING;
+    } else if (hwcaps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) {
+        flags |= D3DCREATE_MIXED_VERTEXPROCESSING;
     } else {
-        behavior |= D3DCREATE_SOFTWARE_VERTEXPROCESSING;
+        flags |= D3DCREATE_SOFTWARE_VERTEXPROCESSING;
     }
-    device_type = D3DDEVTYPE_HAL;
+    devtype = D3DDEVTYPE_HAL;
     if (force_ref) {
-        device_type = D3DDEVTYPE_REF;
+        devtype = D3DDEVTYPE_REF;
     }
-    adapter = 0;
+    a = 0;
     if (unknown_004 == 0) {
         for (i = 0; i < 4; i++) {
             if (pp.Windowed == 0) {
-                ok = 1;
-                if (d3d->CheckDeviceMultiSampleType(adapter, device_type, pp.BackBufferFormat, pp.Windowed,
+                oks = 1;
+                if (d3d->CheckDeviceMultiSampleType(a, devtype, pp.BackBufferFormat, pp.Windowed,
                                                     pc_multisample_table[i], NULL) < 0) {
-                    ok = 0;
-                } else if (d3d->CheckDeviceMultiSampleType(adapter, device_type, pp.AutoDepthStencilFormat, pp.Windowed,
+                    oks = 0;
+                } else if (d3d->CheckDeviceMultiSampleType(a, devtype, pp.AutoDepthStencilFormat, pp.Windowed,
                                                            pc_multisample_table[i], NULL) < 0) {
-                    ok = 0;
+                    oks = 0;
                 }
             } else {
-                ok = 0;
+                oks = 0;
             }
-            if (ok) {
+            if (oks) {
                 multisample_types[i] = pc_multisample_table[i];
             } else {
                 multisample_types[i] = 0;
@@ -1070,18 +1071,18 @@ void PCDISPLAY::CreateOrResetDevice(void) {
     }
     if (pp.MultiSampleType) {
         if (pp.Windowed == 0 && created) {
-            ok = 1;
-            if (d3d->CheckDeviceMultiSampleType(adapter, device_type, pp.BackBufferFormat, pp.Windowed,
+            oks = 1;
+            if (d3d->CheckDeviceMultiSampleType(a, devtype, pp.BackBufferFormat, pp.Windowed,
                                                 pp.MultiSampleType, NULL) < 0) {
-                ok = 0;
-            } else if (d3d->CheckDeviceMultiSampleType(adapter, device_type, pp.AutoDepthStencilFormat, pp.Windowed,
+                oks = 0;
+            } else if (d3d->CheckDeviceMultiSampleType(a, devtype, pp.AutoDepthStencilFormat, pp.Windowed,
                                                        pp.MultiSampleType, NULL) < 0) {
-                ok = 0;
+                oks = 0;
             }
         } else {
-            ok = 0;
+            oks = 0;
         }
-        if (!ok) {
+        if (!oks) {
             pp.MultiSampleType = 0;
             multisample_type = 0;
             multisample_index = 0;
@@ -1089,18 +1090,14 @@ void PCDISPLAY::CreateOrResetDevice(void) {
         }
     }
     if (PCDeviceIsAbsent()) {
-        d3dCreateDevice(d3d, adapter, device_type, pp.hDeviceWindow, behavior, &pp);
+        d3dCreateDevice(d3d, a, devtype, pp.hDeviceWindow, flags, &pp);
         if (PCDeviceIsAbsent()) {
             pp.BackBufferWidth = 640;
             pp.BackBufferHeight = 480;
             pp.FullScreen_RefreshRate = 60;
-            d3dCreateDevice(d3d, adapter, device_type, pp.hDeviceWindow, behavior, &pp);
+            d3dCreateDevice(d3d, a, devtype, pp.hDeviceWindow, flags, &pp);
             if (PCDeviceIsAbsent()) {
                 switch (d3d_result) {
-                case 0x8876017c:
-                    // STRING: BIONICLE 0x5e34c0
-                    PCGraphicsFatalDiagnostic(&pc_display.warning_state, "Out of Video Memory. Application will now exit");
-                    break;
                 case 0x88760868:
                     // STRING: BIONICLE 0x5e3524
                     PCGraphicsFatalDiagnostic(&pc_display.warning_state, "Lost d3d device. Application will now exit");
@@ -1109,9 +1106,13 @@ void PCDISPLAY::CreateOrResetDevice(void) {
                     // STRING: BIONICLE 0x5e34f0
                     PCGraphicsFatalDiagnostic(&pc_display.warning_state, "d3d device unavailable. Application will now exit");
                     break;
+                case 0x8876017c:
+                    // STRING: BIONICLE 0x5e34c0
+                    PCGraphicsFatalDiagnostic(&pc_display.warning_state, "Out of Video Memory. Application will now exit");
+                    break;
                 default:
-                    // STRING: BIONICLE 0x5e3478
                     PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                                              // STRING: BIONICLE 0x5e3478
                                               "Failed to create d3d device. Application will now exit.\nError = 0x%x", d3d_result);
                     break;
                 }
@@ -1131,17 +1132,17 @@ void PCDISPLAY::CreateOrResetDevice(void) {
         hr = PCDeviceTestCooperativeLevel();
         if (hr < 0) {
             switch (hr) {
-            case 0x88760827:
-                // STRING: BIONICLE 0x5e3430
-                NuPCEmptyFolded("Internal driver error. Application will now shut down. Please restart");
-                SendMessageA(pc_hwnd, WM_CLOSE, 0, 0);
-                break;
             case 0x88760868:
                 break;
             case 0x88760869:
                 PCReleaseRenderResources();
                 d3dReset(&pp);
                 PCRecreateRenderResources();
+                break;
+            case 0x88760827:
+                // STRING: BIONICLE 0x5e3430
+                NuPCEmptyFolded("Internal driver error. Application will now shut down. Please restart");
+                SendMessageA(pc_hwnd, WM_CLOSE, 0, 0);
                 break;
             default:
                 // STRING: BIONICLE 0x5e2f44
@@ -1168,10 +1169,10 @@ void PCDISPLAY::CreateOrResetDevice(void) {
     d3dClear(0, NULL, D3DCLEAR_TARGET, 0, 1.0f, 0);
     d3dPresent(NULL, NULL, NULL, NULL);
     DetectFeatureSupport();
-    for (j = 0; j < 8; j++) {
-        d3dSetSamplerState(j, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-        d3dSetSamplerState(j, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-        d3dSetSamplerState(j, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+    for (ks = 0; ks < 8; ks++) {
+        d3dSetSamplerState(ks, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        d3dSetSamplerState(ks, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        d3dSetSamplerState(ks, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
     }
     d3dSetRenderState(D3DRS_FILLMODE, fill_mode);
     if (shader_model == 0) {

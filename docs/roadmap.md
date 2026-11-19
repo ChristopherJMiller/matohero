@@ -2039,11 +2039,11 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - `PCGetHwFeature`/`PCSetHwFeatureIfValid`/`PCSetHwFeature` exact: eleven hardware
         features, each an enabled flag and a supported one (index + 50 reads it).
         `PCSetHwFeature`'s case 2 sets feature 9's flags, in the original too.
-        `PCSetVertexDeclaration` exact; `PCCheckDevice` effectively so (98%: reccmp can't
-        name its call to `PCDISPLAY::CreateOrResetDevice`).
-      - Open: reccmp reports "Failed to find a match at address 0x582040"
-        (`PCDISPLAY::CreateOrResetDevice`, `d3dCalls.cpp`), since `d3dCalls` part 2; the
-        function never appears in the report.
+        `PCSetVertexDeclaration` and `PCCheckDevice` exact.
+      - Fixed: `PCDISPLAY::CreateOrResetDevice` (`0x582040`, 2.7 KB) had never been
+        compared: a `STRING` marker above a wrapped call made reccmp's parser drop the
+        function. Once compared: locals renamed for `/Od`, two switches' cases reordered,
+        exact. `tools/dupcheck.py` now reports parser alerts.
       - Still to do in `pcapi.cpp`: `PCDetectHardwareFeatures` (`0x57d680`),
         `PCInitGraphicsCaps` (`0x57d820`), `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB
         of vertex declaration tables).

@@ -11,7 +11,9 @@ comparison. Errors:
   * an address annotated more than once (FOLDED markers excepted), e.g. a STUB left for a
     function someone else decompiled, or two workers stubbing the same callee;
   * a non-static GLOBAL name at two addresses: C merges same-name uninitialized globals
-    silently.
+    silently;
+  * an annotation reccmp's parser rejects (an alert), e.g. a STRING marker whose next line
+    has no string literal: reccmp drops it, and with it the function it sits in.
 Warnings: a non-static function name at two addresses (C++ overloads may share one); a
 GLOBAL whose name tools/hook.py reads differently from reccmp (hook.global_name), since
 the hook DLL binds globals by that name.
@@ -61,13 +63,18 @@ def rev_files(rev, root=ROOT):
         pos = start + size + 1
 
 
-def annotations(files):
+def annotations(files, alerts=None):
+    """The annotations reccmp reads; its parser's alerts go to alerts (a list) if given."""
     out = []
     parser = DecompParser()
     for rel, text in files:
         parser.reset_and_set_filename(PurePosixPath(rel))
         parser.read(text)
         lines = text.splitlines()
+        if alerts is not None:
+            for a in parser.alerts:
+                code = lines[a.line_number - 1].strip() if 0 < a.line_number <= len(lines) else ""
+                alerts.append((rel, a.line_number, a.code.name, code))
         for s in parser.iter_symbols(TARGET):
             # line_number is the definition's line.
             code = lines[s.line_number - 1] if 0 < s.line_number <= len(lines) else ""
@@ -93,10 +100,13 @@ def describe(group):
     return "annotated twice"
 
 
-def problems(annots):
+def problems(annots, alerts=()):
     """[(severity, key, message, annotations)]. key ignores line numbers, so problems can
     be compared between two versions of the tree."""
     out = []
+    for rel, line, code, text in alerts:
+        out.append(("error", ("alert", rel, code, text),
+                    f"{rel}:{line}: reccmp's parser rejects this ({code}): {text}", []))
     by_offset = collections.defaultdict(list)
     for a in annots:
         by_offset[a.offset].append(a)
@@ -140,9 +150,11 @@ def main():
     ap.add_argument("--rev", help="check this commit instead of the working tree")
     args = ap.parse_args()
 
-    found = problems(annotations(rev_files(args.rev) if args.rev else tree_files()))
+    alerts = []
+    found = problems(annotations(rev_files(args.rev) if args.rev else tree_files(), alerts), alerts)
     if args.base:
-        old = {key for _, key, _, _ in problems(annotations(rev_files(args.base)))}
+        base_alerts = []
+        old = {key for _, key, _, _ in problems(annotations(rev_files(args.base), base_alerts), base_alerts)}
         found = [p for p in found if p[1] not in old]
     report(found)
     errors = sum(1 for p in found if p[0] == "error")

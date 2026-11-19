@@ -211,6 +211,11 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **A `STRING` marker above a line without a string literal drops the whole function** it
+  sits in from the comparison: reccmp's parser raises NO_SUITABLE_NAME and loses the
+  enclosing `FUNCTION` marker, with only an alert nobody sees. `PCDISPLAY::CreateOrResetDevice`
+  (2.7 KB) was never compared because a call wrapped its literal onto the next line; once
+  compared it went 73% → 100%. `tools/dupcheck.py` now reports parser alerts as errors.
 - **A `STRING` marker names the first string literal on the next line**, and every
   marker stacked above that line gets the same one (reccmp's parser). For a second literal
   on a line, break the line and put its marker right above it (`CreateGameWindow`'s
