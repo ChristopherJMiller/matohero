@@ -134,6 +134,8 @@ void DebReAlloc2(debkeydatatype *debkey);
 void DebFreeInstantly(int *key);
 int LookupDebrisEffectPage(char *name, char pageid);
 int LookupDebrisEffectPageOnly(char *name, char pageid);
+unsigned short DebrisQueryPriority(int type);
+char *DebrisGetName(int type);
 void GenericDebinfoDmaTypeUpdate(debinftype *debinfo);
 void AddFiniteShotDebrisEffect(int *key, int type, NUVEC *pos, int repeats);
 void AddDebrisEffect(int *keyptr, int type, float x, float y, float z);
