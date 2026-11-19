@@ -8,6 +8,7 @@ extern "C" {
 #include "edtools/edui.h"
 }
 #include "DynoSDK/VuVec.h"
+#include "edbase.h"
 
 /* gameapi/edlevel/edcontrol.cpp: the level editor's property controls. Each control edits
  * one member of an object through its EdRef (the registry's description of the member)
@@ -157,15 +158,60 @@ public:
     virtual void Render();
 };
 
-/* gameapi/edlevel/edlevel.cpp: the editor itself (the one instance, theLevelEditor). Only
- * what the controls touch. */
+/* gameapi/edlevel/edlevel.cpp: the editor itself (the one instance, theLevelEditor). */
 class LevelEditor {
 public:
     VuVec edCursorPos;
-    int pad10[8];
+    int edCursorAx;
+    int edCursorAy;
+    int edCursorAyPrev;
+    int edCursorActive;
+    int MenuEnabled;
+    int EditMode;
+    int pad28[2];
     EdInputContext Input;
     NUGSCN *Scene;
+    BaseEditorList Editors;
+    BaseEditor *CurrentEditor;
+    char Filename[128];
+    char Streamname[128];
+    int FileRevision;
+    VARIPTR FileBufferPtr;
+    VARIPTR FileBufferStart;
+    VARIPTR FileBufferEnd;
+    char TextBuffer[1024];
+    int TextBufferPos;
+    char *InfoText[32];
+    int info_x;
+    int info_y;
+    int info_w;
+    int info_h;
+    int info_fntcol;
+    int info_bkgcol;
+    char *ButtonText[32];
+    int ButtonPriority[32];
+    int button_x;
+    int button_y;
+    int button_w;
+    int button_h;
+    int button_fntcol;
+    int button_bkgcol;
+    char *PadText[32];
+    EditorSettings Settings;
 
+    LevelEditor();
+    ~LevelEditor();
+    void SetPadText(int bits, char *text);
+    void DrawInfoText(char **text, int lines, int sx, int sy, int sw, int sh, int fntcol, int bkgcol);
+    void DrawButtonText(char **text, int lines, int sx, int sy, int sw, int sh, int fntcol, int bkgcol);
+    void ReadData(DATAPTR *ptr);
+    void Initalise(VARIPTR &mem, VARIPTR &end, int EDITMODE);
+    int Load(char *filename, VARIPTR *mem, VARIPTR *end);
+    int ReadStream(char *Filename, MemoryBuffer *EdMem, MemoryBuffer *TempMem);
+    int WriteStream(char *Filename, MemoryBuffer *TempMem);
+    void Render();
+    void CreateEditorList(EDUIMENU *menu);
+    void CloseMenu();
     void AddButtonText(int priority, int bits, char *text);
     void AddInfoText(char *text);
 };
@@ -189,6 +235,9 @@ extern SpecialObjectManager theSpecialObjectManager;
 
 /* gameapi/edlevel/edbase.cpp (name PS2's): draws the sphere that marks a special. */
 void EdDrawSphere(VuVec &pos, float radius, float f, int colour);
+void EdDrawCross(VuVec &pos, float radius, int colour);
+void cbEdLevelDestroyOnSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+void cbEdLevelSave(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 extern NUFNT *EdLevelFnt;
 extern EDUIATTR EdLevelAttr;
 

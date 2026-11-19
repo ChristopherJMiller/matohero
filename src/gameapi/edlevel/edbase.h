@@ -1,0 +1,267 @@
+#ifndef EDBASE_H
+#define EDBASE_H
+
+extern "C" {
+#include "nutypes.h"
+#include "nufile.h"
+#include "edtools/edui.h"
+}
+
+/* The level editor's support classes (gameapi/edlevel/ on the PS2: edstream, edsettings,
+ * edsubsys, edbase...): the streams the editors read and write their data through, the
+ * memory buffers they allocate from and the editors' base class. C++ (MSVC vtables, `this`
+ * in ecx); the types and names are the PS2's, with the vtable pointer first. Only what
+ * edlevel.cpp touches is here. */
+
+/* A buffer carved up from a VARIPTR pair; the pointers are shared with the owner. */
+class MemoryBuffer {
+public:
+    VARIPTR *MemPtr;
+    VARIPTR *MemEnd;
+    int Allocated;
+    int Remaining;
+
+    __inline MemoryBuffer() {
+        Allocated = 0;
+        Remaining = 0;
+    }
+
+    __inline void Initialise(VARIPTR *ptr, VARIPTR *end) {
+        MemPtr = ptr;
+        MemEnd = end;
+        Allocated = 0;
+        Remaining = end->s8 - ptr->s8;
+    }
+
+    __inline void *MemAlloc(unsigned int Size) {
+        void *Mem = MemPtr->voidptr;
+
+        if (Size < MemEnd->intaddr - MemPtr->intaddr) {
+            MemPtr->intaddr += Size;
+            Allocated += Size;
+            Remaining -= Size;
+        }
+        return Mem;
+    }
+};
+
+class EdStream;
+
+// VTABLE: BIONICLE 0x5dbd64
+class EdStream {
+public:
+    int Version;
+    int Direction;
+    int SwapEndianess;
+    MemoryBuffer *Mem;
+    MemoryBuffer *TempMem;
+
+    __inline EdStream() {
+        Mem = 0;
+        TempMem = 0;
+        SwapEndianess = 0;
+    }
+    virtual ~EdStream();
+    virtual int Eat(int bytes) = 0;
+    virtual int SerialiseBuffer(void *buf, int size, int count) = 0;
+    virtual int SerialiseString(char *str, int len) = 0;
+    virtual int SerialiseString(char *str) = 0;
+    virtual int SerialiseString(char **str) = 0;
+    virtual char *BeginBlock(const char *name) = 0;
+    virtual void EndBlock() = 0;
+
+    __inline int Serialise(int &i) {
+        return SerialiseBuffer(&i, 4, 1);
+    }
+};
+
+class EdInputStream : public EdStream {
+public:
+    EdInputStream(MemoryBuffer *mem, MemoryBuffer *temp);
+    /* The bodies live in edstream.cpp; the original's vtable points there. */
+    virtual int SerialiseString(char *str, int len) {
+        return 0;
+    }
+    virtual int SerialiseString(char *str) {
+        return 0;
+    }
+    virtual int SerialiseString(char **str) {
+        return 0;
+    }
+};
+
+class EdOutputStream : public EdStream {
+public:
+    __inline EdOutputStream() {
+        Direction = 2;
+    }
+    /* The bodies live in edstream.cpp; the original's vtable points there. */
+    virtual int SerialiseString(char *str, int len) {
+        return 0;
+    }
+    virtual int SerialiseString(char *str) {
+        return 0;
+    }
+    virtual int SerialiseString(char **str) {
+        return 0;
+    }
+};
+
+struct ReadBlockInfo {
+    int start;
+    int size;
+    int pos;
+};
+
+// VTABLE: BIONICLE 0x5dbd88
+class EdFileInputStream : public EdInputStream {
+public:
+    ReadBlockInfo BlockInfo[8];
+    int BlockInfoIx;
+    char NameBuffer[256];
+    int NameBufferPos;
+    ReadBlockInfo NextBlock;
+    int NextBlockPending;
+    NUFILE fh;
+
+    __inline EdFileInputStream(MemoryBuffer *mem, MemoryBuffer *temp) : EdInputStream(mem, temp) {
+        BlockInfoIx = 0;
+        fh = 0;
+        NameBufferPos = 0;
+        NextBlockPending = 0;
+    }
+    virtual ~EdFileInputStream() {
+    }
+    void Open(int FileHandle, int Version);
+    virtual int Eat(int bytes) {
+        return 0;
+    }
+    virtual int SerialiseBuffer(void *buf, int size, int count) {
+        return 0;
+    }
+    virtual char *BeginBlock(const char *name);
+    virtual void EndBlock();
+};
+
+// VTABLE: BIONICLE 0x5dbda8
+class EdFileOutputStream : public EdOutputStream {
+public:
+    int BlockStart[8];
+    int BlockStartIx;
+    NUFILE fh;
+
+    __inline EdFileOutputStream() {
+        BlockStartIx = 0;
+        fh = 0;
+    }
+    void Open(int FileHandle, int Version);
+    virtual int Eat(int bytes) {
+        return 0;
+    }
+    virtual int SerialiseBuffer(void *buf, int size, int count) {
+        return 0;
+    }
+    virtual char *BeginBlock(const char *name);
+    virtual void EndBlock();
+};
+
+/* gameapi/edlevel/edsettings.cpp */
+// VTABLE: BIONICLE 0x5dbd84
+class EditorSettings {
+public:
+    float Range;
+    int SnapTerrain;
+
+    EditorSettings();
+    virtual ~EditorSettings() {
+    }
+    void Serialise(EdStream &Stream);
+};
+
+/* gameapi/edlevel/edsubsys.cpp: the editor's subsystems, one instance (theEdSystem). */
+class EdSystem {
+public:
+    int SubSystems[3];
+
+    void Reset(VARIPTR &mem, VARIPTR &end);
+    void Initalise(VARIPTR &mem, VARIPTR &end, int editmode);
+};
+
+extern EdSystem theEdSystem;
+
+/* A block of the editor's data file (EditorSettings and the editors' blocks). */
+struct BlockHeader {
+    int type;
+    int size;
+    int pad[2];
+};
+
+union DATAPTR {
+    BlockHeader *block;
+    void *voidptr;
+    char *s8;
+    int addr;
+};
+
+class EdInputContext;
+
+/* The editors the level editor runs (the class, spline... editors), chained in a list. */
+class BaseEditor {
+public:
+    BaseEditor *next;
+    BaseEditor *prev;
+    int EditMode;
+
+    virtual ~BaseEditor();
+    virtual void Initialise(VARIPTR &mem, VARIPTR &end, int editmode) = 0;
+    virtual char *GetName() = 0;
+    virtual int ReadBlock(DATAPTR *ptr) = 0;
+    virtual void WriteBlock(EdStream &stream) = 0;
+    virtual void Serialise(EdStream &stream) = 0;
+    virtual void Enter() = 0;
+    virtual void Exit() = 0;
+    virtual void Process(EdInputContext &Input) = 0;
+    virtual void Render() = 0;
+    virtual void AddMenuItems(EDUIMENU *menu) = 0;
+};
+
+class CSListHeaderBaseEditor {
+public:
+    BaseEditor *head;
+    BaseEditor *tail;
+    int m_count;
+
+    __inline CSListHeaderBaseEditor() {
+        Reset();
+    }
+    __inline void Reset() {
+        head = 0;
+        tail = 0;
+        m_count = 0;
+    }
+    __inline void Append(BaseEditor *link) {
+        link->next = 0;
+        link->prev = tail;
+        if (tail) {
+            tail->next = link;
+        }
+        tail = link;
+        if (!head) {
+            head = link;
+        }
+        m_count++;
+    }
+};
+
+class BaseEditorList : public CSListHeaderBaseEditor {
+public:
+    __inline BaseEditorList() {
+    }
+};
+
+/* The editors' globals (gameapi/edlevel/edclass.cpp, edspline.cpp); the real types are
+ * ClassEditor and SplineEditor. */
+extern char theClassEditor[];
+extern char theSplineEditor[];
+
+#endif
