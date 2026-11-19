@@ -22,6 +22,13 @@ quiet() {
 
 cmd="${1:-}"
 shift || true
+# One headless run per project at a time: a second one fails with "Unable to lock
+# project!", even -readOnly. Wait for the first instead.
+if [[ "$cmd" =~ ^(import|export|names|decompile|run)$ ]]; then
+    mkdir -p ghidra
+    exec {lock}>>ghidra/.bh-lock
+    flock "$lock"
+fi
 case "$cmd" in
     import)
         mkdir -p ghidra
