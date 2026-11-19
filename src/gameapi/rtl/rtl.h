@@ -5,6 +5,7 @@
 #include "nuvec.h"
 #include "nurndr.h"
 #include "listman.h"
+#include "nupad.h"
 
 /* The room/real-time lighting module's types (original names and layouts from the PS2
  * prototype's debug info). */
@@ -208,7 +209,22 @@ void fogFree(FOGSET *fog);
 void rtlProcessLights(void *set, float frametime);
 void rtlApplySetScale(void *set, RTLDATA *rd, NUVEC *pos, NUMTX *rmtx, int identity, float scale);
 void rtlResetEx(RTLDATA *rd, int all);
+FOGSET *rtlGetFogSet(void *set, NUVEC *pos);
+void edrtlSaveUndo(void);
+void edrtlInit(void);
+void edrtlEnter(void);
+void edrtlLeave(void);
+int edrtlProc(float frametime, NUPAD *ctlpad);
+void edrtlRender(void);
+FOGSET *edrtlGetFogSet(void);
 void edrtlInitBurnset(BURNSET *set);
+BURNSET *edrtlBurnoutLoad(char *file, VARIPTR *ptr, VARIPTR end);
+int edrtlBurnoutLoadSet(char *file, BURNSET *set);
+int edrtlBurnoutSave(char *file, BURNSET *set);
+int edrtlAddBurnout(NUVEC *pos);
+void edrtlRemoveBurnout(int ix);
+void edrtlPlaceBurnout(int ix, NUVEC *pos);
+void edrtlDetermineNearestBurn(float ndist, BURNSET *set);
 int rtlFindByUserId(void *set, int uid);
 int rtlDynamicAlloc(void);
 void rtlDynamicFree(int handle);
