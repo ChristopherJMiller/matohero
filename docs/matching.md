@@ -216,6 +216,16 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A global loaded into a register before the first call was copied to a local**
+  (`TypeId = EdType_VuVec;`): `DrawObjectSphere` 64% → 100%.
+- **All arguments loaded into registers before the pushes means nested `__inline`
+  calls** (`ClassObject::GetAttributeData` → `EdMember::` → `EdRef::GetAttributeData`,
+  71% → 100%).
+- **A derived constructor's stores in the wrong order: give the base a constructor with
+  the same arguments** (`EdInputStream(mem, temp) : EdStream(mem, temp)`, 67% → 100%).
+- **A small stack template (array, then index) folds index constants as the original**
+  where a plain array and an index member don't; its `Push` takes the element by value
+  (`EdFileInputStream::BeginBlock`/`EndBlock`).
 - **A switch whose cases each end in the same call with a constant** (`push imm; jmp
   common`) writes the call in every case; a shared variable gives `mov eax, imm`
   (`GUI_SetLanguage`).

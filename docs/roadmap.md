@@ -2136,6 +2136,14 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `0x4c18a0` (a CRC table and a string hash) is another file. Several actions use a
       window's `parent` as a `GUIList`/`GUIButton` (cast in the source, as the asm does);
       `guimaker.h` gained `GUIAction`/`GUIQuery` lists and more `GUIMaker` fields.
+- [x] `gameapi/edlevel/edstream.cpp` (`0x534d80`–`0x535290`, new; a Sonnet worker): all 17
+      exact. The stream virtuals are real now (no more placeholders in `edbase.h`); the
+      game reads the level's editor data through them. `0x533e90`–`0x534c80` is PC debris
+      code, not this file.
+- [ ] `gameapi/edlevel/edclass.cpp` (`0x535290`–`0x536360`, new; same worker): 23 of 26
+      exact or effective. Near: `FindNearestObject` 85%, `FindNearbyObject` 61%. `0x5352e0`
+      (7 bytes, stores vtable `0x5df470`) unplaced. New `edclass.h`; the registry
+      (`0x503990`–`0x504990`, `edregistary.cpp`) is stubbed.
 - [ ] `gameapi/edlevel/edlevel.cpp` (`0x4fe320`–`0x4ff61a`, new; a Sonnet worker): 21 of 27
       exact. Near: `DrawInfoText` 78%, `DrawButtonText` 63%, `EdFileInputStream`'s
       deleting destructor 91% (ICF), `WriteStream`, `LevelEditor::LevelEditor` 95%, `Load`
