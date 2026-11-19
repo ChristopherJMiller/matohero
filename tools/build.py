@@ -42,7 +42,9 @@ PROJECTS = {
     "nu2api/nusound3": {"flags": []},
     "nu2api/nufmv": {"flags": []},
     "nu2api/gamelib": {"flags": []},
-    "gameapi": {"flags": []},
+    # /Op: the game's code rounds int->float conversions through a float temp
+    # (fild; fstp [t]; fld [t]) and keeps divisions by constants (docs/matching.md).
+    "gameapi": {"flags": ["/Op"]},
     "gameapi/DynoSDK": {"flags": []},
     "game": {"flags": []},
     # Not an original project: placeholders for callees not decompiled yet, one per file
