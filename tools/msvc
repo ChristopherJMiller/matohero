@@ -3,8 +3,8 @@
 #   tools/msvc cl /c /O2 foo.c
 #   tools/msvc link /DEBUG foo.obj
 # Uses a private Wine prefix in toolchain/wineprefix so it never touches ~/.wine.
-# At most BH_JOBS tools run at once machine-wide, across every worktree (default: the
-# number of CPUs; 0 turns the limit off). See docs/parallel.md.
+# Runs in one of a few machine-wide job slots, niced, and waits while the machine is busy
+# (tools/jobslot, docs/parallel.md).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

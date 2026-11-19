@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
-"""Run a command in one of BH_JOBS job slots shared machine-wide, across every worktree,
-so parallel workers can't oversubscribe the CPU (docs/parallel.md).
+"""Run a heavy command (cl, link, reccmp) in one of a few job slots shared machine-wide, by
+every worktree, so parallel workers stay out of the way of everything else on the machine
+(docs/parallel.md).
 
   tools/jobslot CMD [ARGS...]
 
-tools/msvc and tools/reccmp run their tool through this. Don't nest it: a command holding
-a slot that waits for another deadlocks once every slot is taken.
-BH_JOBS: number of slots (default: the number of CPUs); 0 runs CMD without one.
-BH_LOCK_DIR: lock files (default: $XDG_RUNTIME_DIR/biheroes-locks).
+tools/msvc and tools/reccmp run their tool through this. Before taking a slot it waits
+while the machine is busy: 1-minute load average above BH_MAX_LOAD or MemAvailable below
+BH_MIN_MEM_GB. The command runs under nice and idle I/O priority. Don't nest it: a command
+holding a slot that waits for another deadlocks once every slot is taken.
+
+  BH_JOBS        slots (default 4); 0 runs CMD at once, without a slot or the checks
+  BH_MAX_LOAD    default 10
+  BH_MIN_MEM_GB  default 6
+  BH_NICE        default 10
+  BH_LOCK_DIR    lock files (default $XDG_RUNTIME_DIR/biheroes-locks)
 """
 import fcntl
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -21,9 +29,29 @@ def lock_dir():
     return Path(os.environ.get("BH_LOCK_DIR") or Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "biheroes-locks")
 
 
+def mem_available_gb():
+    for line in open("/proc/meminfo"):
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) / 2**20
+    return float("inf")
+
+
+def busy_reason():
+    """Why the machine is too busy for another job, or None."""
+    load = os.getloadavg()[0]
+    max_load = float(os.environ.get("BH_MAX_LOAD") or 10)
+    if load > max_load:
+        return f"load {load:.1f} > {max_load:g}"
+    mem = mem_available_gb()
+    min_mem = float(os.environ.get("BH_MIN_MEM_GB") or 6)
+    if mem < min_mem:
+        return f"MemAvailable {mem:.1f} GB < {min_mem:g} GB"
+    return None
+
+
 def take(jobs):
-    """An open, locked slot file. While all are taken, waiters line up on a queue lock and
-    only the first polls, so slots don't sit idle while others have a line."""
+    """An open, locked slot file. While none can be had, waiters line up on a queue lock
+    and only the first polls, so slots don't sit idle while others have a line."""
     locks = lock_dir()
     locks.mkdir(parents=True, exist_ok=True)
     slots = [open(locks / f"job.{i}", "a") for i in range(jobs)]
@@ -37,12 +65,19 @@ def take(jobs):
                 pass
         return None
 
-    slot = free()
+    slot = None if busy_reason() else free()
     if slot is None:
         with open(locks / "queue", "a") as queue:
             fcntl.flock(queue, fcntl.LOCK_EX)
-            while (slot := free()) is None:
-                time.sleep(0.02)
+            said = None
+            while True:
+                reason = busy_reason()
+                if reason is None and (slot := free()) is not None:
+                    break
+                if reason and reason.split()[0] != said:
+                    print(f"tools/jobslot: waiting, {reason}", file=sys.stderr, flush=True)
+                    said = reason.split()[0]
+                time.sleep(1 if reason else 0.02)
     for f in slots:
         if f is not slot:
             f.close()
@@ -53,10 +88,13 @@ def main():
     cmd = sys.argv[1:]
     if not cmd:
         sys.exit(__doc__)
-    jobs = int(os.environ.get("BH_JOBS") or os.cpu_count())
+    jobs = int(os.environ.get("BH_JOBS") or 4)
     if jobs <= 0:
         os.execvp(cmd[0], cmd)
     slot = take(jobs)  # noqa: F841 (held until exit; not inherited by cmd)
+    os.nice(int(os.environ.get("BH_NICE") or 10))
+    if shutil.which("ionice"):
+        cmd = ["ionice", "-c3", *cmd]
     try:
         rc = subprocess.run(cmd).returncode
     except FileNotFoundError:
