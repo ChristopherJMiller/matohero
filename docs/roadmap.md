@@ -1986,9 +1986,14 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       Salvaged from a stopped worker. Runs every frame in the smoke test (`ReadSample`
       265k calls). Near: `WriteConfigText` 99%, `BindPreferredConfig` 74%,
       `TranslateBindings` 70%, `SampleDevice` 62%. Part 2 from `0x578880` to `0x580a5f`.
-- [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x5971d0`): 11 of 17 functions, 5 exact.
-      Salvaged from a stopped worker. Near: `FixTC`/`FixTC2` 98–99%, `drawSegment3D` 71%,
-      `CalcMapSegment` 68%, `drawSegment` 67%, `BGLoadMapSegment` 59%.
+- [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.
+      Started by a stopped worker; `Draw` (with its quadrant jump table), `CalcMapSegment`,
+      `FixTC`/`FixTC2` finished here.
+      - Near: `BGLoadMapSegment` 91% (register choice), `drawSegment3D` 71%, `drawSegment`
+        67%.
+      - Left: `cropToCircle2` (`0x594210`, 4.1 KB; stubbed, `Draw` calls it).
+      - Not reached in the smoke test's first level apart from `Init`/`SetPosition`/
+        `Process`.
 - [x] `gameapi/gamelib/NewTerrain.cpp` (`0x521410`–`0x521d70`, what the PC kept of it): 10
       of 12 exact. **NewTerrain.o is done on PC** apart from two near-misses.
       - Covers the ray-cast result getters, `TerrainSetCur`/`GetCur` (stubs replaced),
