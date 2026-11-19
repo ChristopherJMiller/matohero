@@ -141,10 +141,10 @@ extern unsigned int __security_cookie;
 // _XInputGetState@8
 
 // LIBRARY: BIONICLE 0x5b4a34
-// operator new
+// operator new(unsigned int)
 
 // LIBRARY: BIONICLE 0x5b52d2
-// operator delete
+// operator delete(void *)
 
 /* d3d9.dll's import thunk. */
 // LIBRARY: BIONICLE 0x587df2
