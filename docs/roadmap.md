@@ -52,16 +52,20 @@ portable platform layer for Linux.
 unchecked task" while the list has entries. Each entry is still one or more single-unit
 iterations, and the detailed entries below get updated as usual.
 
-1. `nu3d/NuHGobjEval.c`: 18 functions (~7.3 KB), none matched yet.
-2. The rest of nu3d by object, smallest first: `nurndr2d`, `nustream`, `nutimebar`,
+1. The rest of nu3d by object, smallest first: `nurndr2d`, `nustream`, `nutimebar`,
    `numtl`, `nuportal_gen`, `nuspecial`, `nudlist`, `nutex`. Check each against
    `tools/objinfo.py`. Some `pc_objects.csv` placements, such as nuwater.o's 158
    functions, look like misplaced PC-layer code.
-3. M1 polish: **Name the PC-only files**. This unblocks `pc/nurndr.c` part 3, the PC
+2. M1 polish: **Name the PC-only files**. This unblocks `pc/nurndr.c` part 3, the PC
    sound layer and the `d3d*` wrappers.
-4. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
+3. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
 
 Near-miss passes come after these, or when an entry stalls.
+
+Smoke-test gap: boot to the Save Game prompt never runs animation or in-level code (the
+NuHGobjEval and rnc functions had 0 calls). A deeper `rungame` key script that reaches
+gameplay would make the hook test meaningful for nu3d and game code. Worth doing before
+the gameapi work.
 
 ### M1: Groundwork
 
@@ -1633,6 +1637,34 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
 - [x] `gamelib/glutils.c` (new, with `glutils.h`): `CreateAlphaBlendTexture` (`0x5658a0`),
       exact. On PC it is all that's left of glutils (no `CreateSubtractiveTexture`).
       - Hook test: 807 functions redirected; Save Game screen as before.
+- [x] `nu3d/NuHGobjEval.c` (new; joint matrices from the rest pose, procedural offsets,
+      animations and blend-shape weights): all 9 of its PC functions, 5 exact.
+      - Exact: `NuHGobjEvalX`, `NuHGobjEvalAnim2Root_3`, `NuHGobjEvalAnim2X_3`,
+        `NuHGobjEvalAnim2X`, `NuHGobjEvalAnim2`.
+      - Near: `NuHGobjEval` (`0x546150`) 95.6%, where the `LOCAL_T` copy is scheduled
+        before the first `_ftol2` call in the original; `NuHGobjEvalAnim2Root`
+        (`0x5464f0`) 72%, where the original puts the non-root
+        `NuAnimCurve2SetApplyToJoint` block after the parent-copy block and jumps back,
+        maybe a `goto`; `NuHGobjEvalDwaBlend2` (`0x546c00`) 54% and `NuHGobjEvalDwa2`
+        (`0x546aa0`) 30%, which are shrink-wrapped in three push stages with `vtxanim`
+        in `ebp` and `array_dwa` in `ebx`.
+      - PC order: `Eval`, `EvalX`, `Anim2Root_3`, `Anim2Root`, `Anim2X_3`, `Anim2X`,
+        `Dwa2`, `DwaBlend2`, `Anim2` (`0x546150`–`0x546eda`). The `_3` variants come
+        before their callers. The PS2's NUANIMDATA (v1) and AnimBlend functions aren't
+        on PC, and neither is `NuError`.
+      - Both `Dwa` functions `memset` `(nlayers * 4 + 15) >> 4` bytes of the pointer
+        array (the PS2 has `(nlayers + 3) >> 2`), so most of it isn't cleared. This is
+        a bug in the original.
+      - Global `ddmaxjoints` (`0x348c980`). `DEFORMERWEIGHTSARRAY` has the PS2 layout
+        without its 16-byte DMA tag. New stubs:
+        `NuRndrCreateBlendShapeDeformerWeightsArray` (`0x53af10`) and
+        `NuRndrCreateBlendShapeDWAPointers` (`0x53af60`), the PC renderer's pools,
+        both confirmed from the PS2 `jal` targets (see `pc/nurndr.c` part 3).
+      - `0x5451b0`–`0x5460df` is not this file. By its calls it is the PC side of
+        `nuhgobj` (render and `d3d` helpers).
+      - First pass by a Sonnet worker. Reviewed: names and types as the PS2's.
+      - Hook test: 813 functions redirected; Save Game screen as before. 0 calls to
+        the new functions before the menus.
 - [x] `nucore/rnc.c` (replaces `rnc_stubs.c`): `NuPPLoadBuffer` (`0x56d6b0`) exact,
       `NuPPUnpack` (`0x56d320`, 898 bytes) at 46.3%. On PC rnc.o is only these two:
       no `NuPPGetSize`, and the debug and error messages are compiled out.

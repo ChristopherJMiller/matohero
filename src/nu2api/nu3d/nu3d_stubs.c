@@ -108,13 +108,19 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     return 0;
 }
 
-// STUB: BIONICLE 0x53cdc0
-int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUMTX *mtx_array, DEFORMERWEIGHTSARRAY **array_dwa, int forceshadow) {
+// STUB: BIONICLE 0x53af10
+DEFORMERWEIGHTSARRAY *NuRndrCreateBlendShapeDeformerWeightsArray(int nweights) {
     return 0;
 }
 
-// STUB: BIONICLE 0x546150
-void NuHGobjEval(NUHGOBJ *hgobj, int njanims, NUJOINTANIM *janim, NUMTX *mtx_array) {
+// STUB: BIONICLE 0x53af60
+DEFORMERWEIGHTSARRAY **NuRndrCreateBlendShapeDWAPointers(int nlayers) {
+    return 0;
+}
+
+// STUB: BIONICLE 0x53cdc0
+int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUMTX *mtx_array, DEFORMERWEIGHTSARRAY **array_dwa, int forceshadow) {
+    return 0;
 }
 
 // STUB: BIONICLE 0x581440
@@ -378,7 +384,3 @@ int NuRndrBurstObjAdd(NUMTX *wm) {
 void NuRndrBurstObjEnd(void) {
 }
 
-/* NuHGobjEval.c */
-// STUB: BIONICLE 0x546eb0
-void NuHGobjEvalAnim2(NUHGOBJ *hgobj, NUANIMDATA2 *animdata, float time, int njanims, NUJOINTANIM *janim, NUMTX *mtx_array) {
-}

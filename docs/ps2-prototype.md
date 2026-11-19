@@ -18,6 +18,12 @@ order, so each object's functions appear in their original source order. C++ ent
 carry the demangled signature from the map, e.g.
 `charbaseRelocateCharDef(chardef_s *, variptr_u *, variptr_u)`.
 
+The PS2 code itself disassembles with `llvm-objdump -d --no-show-raw-insn
+--start-address=0x… orig/ps2proto/BION~213.ELF`. Some EE opcodes come out as
+`<unknown>`, but `jal` targets resolve to symbol names. That settles which PC function is
+which (match its callees against the PS2 one's) and shows what a PS2 function does when
+`stdump` has only its signature.
+
 ## Types, parameters and locals
 
 `tools/ps2dump` runs ccc's `stdump` (packaged in `nix/ccc.nix`) over the `.mdebug`

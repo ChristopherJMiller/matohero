@@ -13,6 +13,14 @@ typedef struct nuhgobj_s NUHGOBJ;
 typedef struct nujointanim_s NUJOINTANIM;
 typedef struct deformerweightsarray_s DEFORMERWEIGHTSARRAY;
 
+/* Blend shape weights per layer. The PS2 layout starts with a 16-byte DMA tag, which
+ * the PC build doesn't have. */
+struct deformerweightsarray_s {
+    int vt;
+    int cnt;
+    float blend_factors[1];
+};
+
 /* pc/nurndr.c */
 extern NUVEC curlight;
 extern unsigned int curlightcol;
@@ -29,7 +37,11 @@ int NuHGobjRndr(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers);
 int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUMTX *mtx_array,
                       DEFORMERWEIGHTSARRAY **array_dwa, int forceshadow);
 
-/* NuHGobjEval.c, not decompiled yet. */
+/* pc/nurndr.c, not decompiled yet. */
+DEFORMERWEIGHTSARRAY *NuRndrCreateBlendShapeDeformerWeightsArray(int nweights);
+DEFORMERWEIGHTSARRAY **NuRndrCreateBlendShapeDWAPointers(int nlayers);
+
+/* NuHGobjEval.c */
 void NuHGobjEval(NUHGOBJ *hgobj, int njanims, NUJOINTANIM *janim, NUMTX *mtx_array);
 
 /* The PC layer's Direct3D wrapper (named after its error-check string). */

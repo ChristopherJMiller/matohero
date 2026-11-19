@@ -169,6 +169,15 @@ exact; `tools/permute.py` automates some of them.
   released = c & old; pressed = c & new` came from `(new ^ old) & old` and
   `(new ^ old) & new`; `new & ~old` gives `not`/`and` (`NuPadProcessReadData`). The two
   stores came out in the opposite order to the statements.
+- **Copy, repoint, then call.** `NuHGobjEvalX` copies the joint's matrix and hands the
+  copy to the root callback. It matched only as `temp = *T; T = &temp; rootfn(T, …)`.
+  Calling `rootfn(&temp, …)` and setting `T` afterwards allocates differently.
+- **A size computed from `sizeof` is unsigned, so `>> 4` is `shr`.** The `Dwa`
+  functions' `(nlayers * sizeof(DEFORMERWEIGHTSARRAY *) + 15) >> 4` gives `lea; shr`.
+  With `* 4` the expression is `int` and compiles to `sar`.
+- **Index an array of structs directly rather than through a pointer local.**
+  `NuHGobjEval` reads `janim[i].joint_id` and stores `&janim[i]`. A pointer local made
+  MSVC hoist `num_joint_ixs` out of the loop and change the register layout.
 - **A retry loop with a duplicated first test is an `if` around a `while`.**
   `NuPPLoadBuffer` retries each seek with the test written twice: once to enter the retry
   loop, once at its bottom. `do { while (seek() < 0) {} r = read(); } while (r < 0);`
