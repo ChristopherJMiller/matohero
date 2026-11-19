@@ -142,6 +142,24 @@ struct D3DCAPS9 {
     DWORD MaxVertexShader30InstructionSlots, MaxPixelShader30InstructionSlots;
 };
 
+#define D3DVS_VERSION(major, minor) (0xfffe0000 | ((major) << 8) | (minor))
+#define D3DPS_VERSION(major, minor) (0xffff0000 | ((major) << 8) | (minor))
+
+#pragma pack(push, 4)
+struct D3DADAPTER_IDENTIFIER9 {
+    char Driver[512];
+    char Description[512];
+    char DeviceName[32];
+    LARGE_INTEGER DriverVersion;
+    DWORD VendorId;
+    DWORD DeviceId;
+    DWORD SubSysId;
+    DWORD Revision;
+    char DeviceIdentifier[16];
+    DWORD WHQLLevel;
+};
+#pragma pack(pop)
+
 struct IDirect3D9;
 extern "C" IDirect3D9 *__stdcall Direct3DCreate9(UINT SDKVersion);
 

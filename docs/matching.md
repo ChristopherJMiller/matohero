@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   touches no slot (two unused ints), and `PCEFFECT::Begin` has a slot at `[ebp - 4]` nothing
   reads. Declare them, then pick names so the slots fall in the original's order
   (`odrank.ranks([...])` shows where a name lands; an unused one can be named freely).
+- **Non-ASCII string literals: octal escapes.** MSVC reads the source as cp1252 bytes, so
+  `"n\351cessaire"` gives the exe's `0xe9`; `\x` escapes run on into following hex
+  letters (`\xe9c`). reccmp's parser decodes the literal with `ast.literal_eval`, so the
+  marker's text is the decoded string (`PCInitGraphicsCaps`' seven languages).
+- **A `/GS` buffer's place among the scalars is its name's.** `PCInitGraphicsCaps` has
+  `config`, `hr`, the cookie, then the adapter identifier; named `identifier` it ranked
+  before `hr` (cookie and `hr` moved), named `adapter` after. `odrank.ranks` with ints
+  predicts it.
 - **`tools/dupcheck.py` checks `STRING` markers against the exe.** A marker on a line with
   two literals names the first, so `PCBuildUserFilePath(buf, "", 0, "w")` labelled `""` as
   0x5e2614 (`"w"`) and kept `WriteConfigText` at 98.8%. Put the literal on its own line.

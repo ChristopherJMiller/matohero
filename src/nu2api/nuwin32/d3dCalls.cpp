@@ -518,7 +518,6 @@ int PcIsVistaOrLater(void);
 void PCReleaseRenderResources(void);
 void PCRecreateRenderResources(void);
 void PCSetVideoMode(int width, int height, int refresh, int windowed);
-void PCGraphicsFatalDiagnostic(void *state, const char *format, ...);
 extern int pc_app_active;
 extern int nurndr_pixel_width;
 extern int nurndr_pixel_height;
@@ -580,21 +579,6 @@ float pc_frame_time;
 
 // GLOBAL: BIONICLE 0x3518738
 unsigned int pc_frame_counter;
-
-#pragma pack(push, 4)
-struct D3DADAPTER_IDENTIFIER9 {
-    char Driver[512];
-    char Description[512];
-    char DeviceName[32];
-    LARGE_INTEGER DriverVersion;
-    DWORD VendorId;
-    DWORD DeviceId;
-    DWORD SubSysId;
-    DWORD Revision;
-    char DeviceIdentifier[16];
-    DWORD WHQLLevel;
-};
-#pragma pack(pop)
 
 /* The ten effect slots. */
 // GLOBAL: BIONICLE 0x35187b0

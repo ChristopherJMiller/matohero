@@ -111,6 +111,7 @@ int PCCreateExtraTargets(void);
 int PCCreateExtraTargetChain(void);
 int PCReleaseExtraTargets(void);
 void PCRestoreBackBufferTarget(unsigned char enable);
+void PCGraphicsFatalDiagnostic(void *state, const char *format, ...);
 }
 
 /* A record of the GPU table (16 bytes; the pointers are names). unknown_04 holds feature

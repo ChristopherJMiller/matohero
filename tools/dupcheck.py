@@ -140,7 +140,8 @@ def problems(annots, alerts=()):
                 out.append(("warning", key, f"function name {name} at {len(group)} addresses", group))
     orig = original_image()
     for a in annots:
-        if a.kind == "STRING" and orig is not None and "\\" not in a.name:
+        if a.kind == "STRING" and orig is not None:
+            # reccmp's parser has already decoded the literal's escapes (ast.literal_eval).
             want = a.name.encode("latin-1", errors="replace") + b"\0"
             if orig.read(a.offset, len(want)) != want:
                 found = orig.read(a.offset, 48).split(b"\0")[0].decode("latin-1")

@@ -56,8 +56,13 @@ struct PC_NV_DRIVER_INFO {
 };
 PC_NV_DRIVER_INFO *PCQueryNvidiaDriver(void);
 
+/* Writes nuconfig.txt (game code: a wrapper of 0x528bc0; name ours). */
+extern "C" void PCWriteNuConfig(void);
+
 /* Later in this file. */
 int PCSetRenderTarget(int target);
+extern "C" void PCInitPlatform(HWND hwnd, HINSTANCE instance);
+extern "C" void PCCreateVertexDeclarations(void);
 void PCFlagSetPair(void);
 void PCFlagClearPair(void);
 
@@ -3797,4 +3802,200 @@ extern "C" void PCDetectHardwareFeatures(void) {
     if (PCGetHwFeature(53) || PCGetHwFeature(52)) {
         pc_display.SetCreated(0);
     }
+}
+
+/* The Intel Extreme Graphics chips (82865G, 82852/855GM, 82845G, 82830M; name ours). */
+// GLOBAL: BIONICLE 0x3513e44
+int pc_intel_extreme_graphics;
+
+/* Picks the shader model: the configured one (config value 0x13) if the card has it, else
+ * the best the card has, written back to nuconfig.txt. A card without pixel shaders 1.1
+ * gets software vertex processing if it has 1.0 or is an Intel chip, else a message in the
+ * game's language. Then the hardware features each model allows, the input, the effects
+ * and the vertex declarations. memset clears the feature block from pc_hw_feature_5 to
+ * shader_model (0x98 bytes; declared as separate globals here). */
+// FUNCTION: BIONICLE 0x57d820
+extern "C" int PCInitGraphicsCaps(void) {
+    int config;
+    HRESULT hr;
+    D3DADAPTER_IDENTIFIER9 adapter;
+
+    memset(&pc_hw_feature_5, 0, 0x98);
+    pc_unknown_3513db0 = 1;
+    pc_display.InitializeFactory();
+    PCDetectGpuVendor();
+    config = PCGetConfigValue(0x13);
+    if (config > 0) {
+        switch (config) {
+        case 1:
+            if (pc_display.caps.VertexShaderVersion >= D3DVS_VERSION(1, 1)) {
+                if (pc_display.caps.PixelShaderVersion >= D3DPS_VERSION(1, 1)) {
+                    shader_model = 1;
+                } else {
+                    config = -1;
+                }
+            } else {
+                config = -1;
+            }
+            break;
+        case 2:
+            if (pc_display.caps.VertexShaderVersion >= D3DVS_VERSION(2, 0)) {
+                if (pc_display.caps.PixelShaderVersion >= D3DPS_VERSION(2, 0)) {
+                    shader_model = 2;
+                } else {
+                    config = -1;
+                }
+            } else {
+                config = -1;
+            }
+            break;
+        case 3:
+            if (pc_display.caps.VertexShaderVersion > D3DVS_VERSION(2, 0)) {
+                if (pc_display.caps.PixelShaderVersion > D3DPS_VERSION(2, 0)) {
+                    shader_model = 3;
+                } else {
+                    config = -1;
+                }
+            } else {
+                config = -1;
+            }
+            break;
+        case 4:
+            if (pc_display.caps.VertexShaderVersion >= D3DVS_VERSION(3, 0)) {
+                if (pc_display.caps.PixelShaderVersion >= D3DPS_VERSION(3, 0)) {
+                    shader_model = 4;
+                } else {
+                    config = -1;
+                }
+            } else {
+                config = -1;
+            }
+            break;
+        default:
+            config = -1;
+            break;
+        }
+    }
+    if (config == -1) {
+        if (pc_display.caps.VertexShaderVersion >= D3DVS_VERSION(1, 1) && pc_display.caps.PixelShaderVersion >= D3DPS_VERSION(1, 1)) {
+            shader_model = 1;
+        }
+        if (pc_display.caps.VertexShaderVersion >= D3DVS_VERSION(2, 0) && pc_display.caps.PixelShaderVersion >= D3DPS_VERSION(2, 0)) {
+            shader_model = 2;
+        }
+        if (pc_display.caps.VertexShaderVersion > D3DVS_VERSION(2, 0) && pc_display.caps.PixelShaderVersion > D3DPS_VERSION(2, 0)) {
+            shader_model = 3;
+        }
+        if (pc_display.caps.VertexShaderVersion >= D3DVS_VERSION(3, 0) && pc_display.caps.PixelShaderVersion >= D3DPS_VERSION(3, 0)) {
+            shader_model = 4;
+        }
+        if (shader_model != 0) {
+            PCSetConfigValue(0x13, shader_model);
+            PCWriteNuConfig();
+        }
+    }
+    if (shader_model == 0) {
+        if (pc_display.caps.PixelShaderVersion >= D3DPS_VERSION(1, 0)) {
+            pc_display.force_software = 1;
+            shader_model = 1;
+        } else {
+            hr = pc_display.d3d->GetAdapterIdentifier(0, 0, &adapter);
+            if (hr == 0 && adapter.VendorId == 0x8086) {
+                pc_display.force_software = 1;
+                shader_model = 1;
+                if (adapter.DeviceId == 0x2572 || adapter.DeviceId == 0x3582 || adapter.DeviceId == 0x2562 ||
+                    adapter.DeviceId == 0x3577) {
+                    pc_intel_extreme_graphics = 1;
+                }
+            }
+        }
+    }
+    if (PCGetAdapterVendorId() == 0x10de) {
+        /* NVIDIA GeForce FX 5200 to 5700 class chips: shader model 1 at most. */
+        switch (PCGetAdapterDeviceId()) {
+        case 0x311:
+        case 0x312:
+        case 0x314:
+        case 0x321:
+        case 0x322:
+        case 0x323:
+        case 0x326:
+        case 0x341:
+        case 0x342:
+        case 0x343:
+        case 0x344:
+            if (shader_model > 1) {
+                shader_model = 1;
+            }
+            break;
+        }
+    }
+    if (shader_model == 0) {
+        switch (NuLanguageGet()) {
+        case 2: /* French */
+            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                                      // STRING: BIONICLE 0x5e2ea8
+                                      "Impossible de lancer ce jeu sur votre ordinateur.\nUne carte graphique compatible avec Pixel Shaders v.1.1 est n\351cessaire.\nLe jeu va maintenant \352tre ferm\351.");
+            break;
+        case 4: /* German */
+            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                                      // STRING: BIONICLE 0x5e2e10
+                                      "Das Spiel kann auf diesem System leider nicht ausgef\374hrt werden.\nDu brauchst eine Pixel Shader v1.1-kompatible Grafikkarte.\nDas Spiel wird nun beendet.");
+            break;
+        case 5: /* Italian */
+            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                                      // STRING: BIONICLE 0x5e2d78
+                                      "Purtroppo, il tuo sistema non \350 in grado di eseguire il gioco.\n\310 necessaria una scheda video che supporti Pixel Shaders v1.1.\nIl gioco verr\340 chiuso.");
+            break;
+        case 3: /* Spanish */
+            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                                      // STRING: BIONICLE 0x5e2cd8
+                                      "Lo sentimos, pero tu ordenador no puede ejecutar este juego.\nSe necesita una tarjeta gr\341fica compatible con Pixel Shaders v1.1.\nEl juego finalizar\341 ahora.");
+            break;
+        case 8: /* Danish */
+            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                                      // STRING: BIONICLE 0x5e2c40
+                                      "Beklager, men din maskine kan ikke k\370re dette spil.\nDen skal have et grafikkort der underst\370tter Pixel Shaders v1.1.\nSpillet vil nu blive lukket.");
+            break;
+        case 6: /* Dutch */
+            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                                      // STRING: BIONICLE 0x5e2ba8
+                                      "Helaas is je pc niet geschikt voor dit spel.\nJe hebt een grafische kaart met Pixel Shaders v1.1-ondersteuning nodig.\nHet spel wordt nu afgesloten.");
+            break;
+        default:
+            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                                      // STRING: BIONICLE 0x5e2b18
+                                      "Sorry, but your machine is unable to run this game.\nIt requires a graphics card which supports Pixel Shaders v1.1.\nThe game will now exit.");
+            break;
+        }
+    }
+    PCSetHwFeature(10, 1);
+    PCSetHwFeature(8, 1);
+    if (shader_model >= 1) {
+        PCSetHwFeature(0, 1);
+    }
+    if (shader_model >= 2) {
+        PCSetHwFeature(0, 1);
+        PCSetHwFeature(5, 1);
+        PCSetHwFeature(1, 1);
+        PCSetHwFeature(6, 1);
+        PCSetHwFeature(4, 1);
+    }
+    if (shader_model >= 3) {
+        PCSetHwFeature(3, 1);
+    }
+    if (shader_model >= 4) {
+        PCSetHwFeature(9, 1);
+    }
+    if (pc_display.caps.NumSimultaneousRTs > 0 && shader_model >= 3) {
+        PCSetHwFeature(2, 1);
+    }
+    PCDetectHardwareFeatures();
+    PCInitPlatform(pc_hwnd, pc_hinstance);
+    PCCreateEffects();
+    PCCreateVertexDeclarations();
+    SetCursor(NULL);
+    d3dShowCursor(FALSE);
+    d3dSetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    return 1;
 }

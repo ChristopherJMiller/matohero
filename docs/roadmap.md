@@ -2049,8 +2049,15 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         named). `WriteConfigText` exact (its `"w"` marker labelled `""`); in `d3dCalls.cpp`,
         `PCEFFECT::Begin` and `PCCreateExtraTargets` exact (unused locals). `tools/dupcheck.py`
         now checks `STRING` markers against the exe's text.
-      - Still to do in `pcapi.cpp`: `PCInitGraphicsCaps` (`0x57d820`),
-        `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB of vertex declaration tables).
+      - `PCInitGraphicsCaps` (`0x57d820`) exact: picks the shader model from the config
+        and the caps, the Intel and NVIDIA special cases, the no-shaders message in seven
+        languages (cp1252 literals as octal escapes), then the feature flags.
+        `D3DADAPTER_IDENTIFIER9` and `D3DVS_VERSION`/`D3DPS_VERSION` now in `d3d9_api.h`;
+        `PCGraphicsFatalDiagnostic` declared in `d3dCalls.h`. New stubs: `PCInitPlatform`
+        (`0x57c490`), `PCCreateVertexDeclarations` (`0x57de70`), `PCWriteNuConfig`
+        (`0x528c20`, a one-`jmp` wrapper of `0x528bc0`, which writes `nuconfig.txt`).
+      - Still to do in `pcapi.cpp`: `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB of
+        vertex declaration tables), `PCInitPlatform` (`0x57c490`).
       - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
         `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
         `PCInitPlatform`/`PCShutdownPlatform`/`PCShutdownRender` (need
