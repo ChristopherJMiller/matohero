@@ -80,8 +80,17 @@ iterations, and the detailed entries below get updated as usual.
        `../nu2api/shaderBuilder`)
      Also there: statically linked code (MSVC STL `std::string`/`vector`, a CPUID helper),
      DirectInput's `c_dfDI*` data in `.text` (`0x587e00`–`0x5898b0`) and 13 import thunks.
-   - Left, D: `0x594060`–`0x5b4a34` (373 functions, 127 KB). It starts with more of the
-     shader builder (`ShaderLexicalClassesInit`).
+   - Done, D: `0x594060`–`0x5b4a34`, 421 rows (91 certain, 171 likely, 159 guess; 362 PS2
+     names). Apart from one shader-builder function and three d3dx9 thunks at the end, it
+     isn't PC layer. It holds the cross-platform game API: `radarmap` (`0x594210`–
+     `0x5971d0`) and the DynoSDK physics engine (`0x597290`–`0x5b4a22`: DynoScene,
+     RigidBody, the geoms, contact manifolds, Gjk/EPA, joints, Agent, Platform). It's
+     named from the vtables (PC slot k = PS2 `vtable[k+1]`) and
+     `DynoScene::InitManifoldTable`. Decompile it as `gameapi/DynoSDK` and
+     `gameapi/radarmap`. The matcher had swapped three create functions in
+     `orig/ps2proto/pc_names.csv`: `0x599a90` is `CreateBox`, `0x599bd0` `CreateSphere`,
+     `0x599d10` `CreateEllipseY`.
+   The PC naming pass is complete: 975 rows.
 2. The PC layer by file once named: `pcapi.cpp`, `d3dCalls.cpp`, `pc/nurndr.c` part 3
    (`0x53aab0`–`0x53e3c8`, 46 functions, 8 done), `pc/nusound.cpp`, `pc/nustream.c`
    (`0x544260`), `pc/nutex.c`, `pc/nugobj.c` and the PC side of nuhgobj
