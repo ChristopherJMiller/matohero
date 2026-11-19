@@ -232,7 +232,7 @@ address,size,file,name,source,confidence,evidence
 0x005808b0,19,pcapi.cpp,NuPs2ReadPad,ps2,likely,calls NuPadRead 57a540 with -1 (the PC stand-in for PS2 NuPs2ReadPad); src docs say NuPadRead is a PC wrapper like PS2's around NuPs2ReadPad
 0x005808d0,96,pcapi.cpp,vpDmaTag_End,ps2,likely,string 'Attempted to DmaTag_End without Begin or Add' + 'dma packet exceeds 1MB'; computes qwc=(ptr-tag)>>4-1 into 3517e78 (PS2 vpDmaTag_End)
 0x00580930,81,pcapi.cpp,vpDmaTag_EndEx,ps2,guess,"(ptr,d0,d1): stores 3517e78=ptr and d0/d1 (618b64/68) then writes the 16-byte tag; 3-arg shape matches PS2 vpDmaTag_EndEx"
-0x00580990,80,pcapi.cpp,DeadZoneValue,ps2,likely,"(dx,deadzone): x=arg-0x80; scales (abs(x)-dz)*127/(127-dz) else 0; PS2 DeadZoneValue(int dx,int deadzone) in ps2ctl.o; pc_names.csv has it as NuPs2ApplyDeadZone (96 bytes, takes two axes) which does not fit this 2-int shape"
+0x00580990,80,pcapi.cpp,NuPs2ApplyDeadZone,ps2,certain,PS2 do_Pad_flymode_camera (edcam) calls NuPs2ApplyDeadZone 4 times; PC edcam calls this address
 0x005809e0,121,pcapi.cpp,LinkDmaParticalSets,ps2,guess,array of tag pointers: last tag id=ret(6) others id=next(2) with address of following tag (and 0x8fffffff / 0x60000000 / 0x20000000); PS2 LinkDmaParticalSets (ptl.o) does this link-up
 0x00580a60,67,d3dCalls.cpp,d3dCreateDevice,string,certain,string 'd3dCreateDevice'; IDirect3D9 vt 0x40 CreateDevice storing device in 3517f1c
 0x00580ab0,23,d3dCalls.cpp,PCDeviceIsAbsent,saga-pc,likely,returns 3517f1c==NULL; saga PCDeviceIsAbsent has the same body
