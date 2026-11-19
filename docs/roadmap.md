@@ -1989,8 +1989,19 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x5971d0`): 11 of 17 functions, 5 exact.
       Salvaged from a stopped worker. Near: `FixTC`/`FixTC2` 98–99%, `drawSegment3D` 71%,
       `CalcMapSegment` 68%, `drawSegment` 67%, `BGLoadMapSegment` 59%.
-- [ ] `gameapi/gamelib/NewTerrain.c` (`0x521320`–): in progress in workspace `terrain1`
-      (uncommitted; it doesn't compile yet, `nuvec_y`, and costs `NuFadeObj*` 3–5 points).
+- [x] `gameapi/gamelib/NewTerrain.cpp` (`0x521410`–`0x521d70`, what the PC kept of it): 10
+      of 12 exact. **NewTerrain.o is done on PC** apart from two near-misses.
+      - Covers the ray-cast result getters, `TerrainSetCur`/`GetCur` (stubs replaced),
+        `NuShadow`, `NewShadowEx`, `NewShadow`, and `DynoRay::DynoRay` (a DynoSDK inline the
+        linker kept here).
+      - Near: `NewCast` 92.6% (store scheduling in the four hit blocks), `FullReflect` 90%
+        (MSVC merges the per-term negations).
+      - `0x521320` is `ai/aisys/aidraw.c`'s `AiRndrLine3dDbg` (exact), not NewTerrain.
+      - `VuVec` is now shared (`DynoSDK/VuVec.h`), with the member-wise `operator=` that
+        also lifted `EdInputContext::Update` to 95%.
+      - Still stubs (DynoSDK): `VuVec::Magnitude` `0x401000`, `KdTerrain::SetFilterMask`/
+        `GetFilterMask`/`GetTrisNearVerticalLine`, `DynoTri::RayCast`.
+      - Hooked but not reached in the smoke test's first level.
 
 ## Needs from Chris
 
