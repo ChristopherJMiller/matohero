@@ -52,7 +52,7 @@ Also fine: `tools/permute.py`, `tools/msvctest.py`, `tools/objinfo.py`, `tools/g
 decompile`, `tools/progress.py` (prints only; it won't rewrite `docs/progress.md` in a
 workspace).
 
-Not allowed: `tools/hook.py --install` and `tools/rungame` (both refuse in a workspace),
+Not allowed: killing processes by pattern (`pkill -f`, `killall`, `pgrep -f … | xargs kill`: they match other workers' builds and the integrator's game runs; kill only PIDs you started yourself), running scratch scripts from a shared directory (a stray `bisect.py` there once shadowed the standard library), `tools/hook.py --install` and `tools/rungame` (both refuse in a workspace),
 commits to any branch but its own, `git push`, merging or rebasing, `wineserver -k`, edits
 under `docs/` (findings for `docs/matching.md` go in the hand-back message instead),
 `tools/setup_msvc.py`, `tools/extract_orig.py`, `tools/ps2map.py`, `tools/ps2names.py` (they
