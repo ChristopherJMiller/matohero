@@ -129,6 +129,7 @@ void NuPadUpdatePads(void);
 void NuPadMapPortToPS2Port(int gamepad, int port);
 int NuPadGetFirstActivePad(void);
 int NuPadReadMapped(NUPAD *pad);
+int NuPs2ApplyDeadZone(int v, int deadrng);
 void NuPadProcessReadData(NUGENERICPAD *pad);
 
 /* PC platform layer (not decompiled; pc/nupad_pc_stubs.c). */
