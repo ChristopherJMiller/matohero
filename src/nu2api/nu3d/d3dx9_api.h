@@ -15,9 +15,87 @@ HRESULT __stdcall D3DXCreateFontA(IDirect3DDevice9 *device, int height, UINT wid
                                   DWORD charset, DWORD output_precision, DWORD quality, DWORD pitch_and_family,
                                   const char *face_name, void **font);
 HRESULT __stdcall D3DXCreateCubeTextureFromFileInMemory(IDirect3DDevice9 *device, const void *data, UINT size, void **tex);
+HRESULT __stdcall D3DXCreateEffectPool(void **ppPool);
 HRESULT __stdcall D3DXCreateEffect(IDirect3DDevice9 *device, const void *src_data, UINT src_data_len, const void *defines,
                                    void *include, DWORD flags, void *pool, void **effect, void **errors);
 }
+
+
+/* ID3DXEffect (d3dx9effect.h: ID3DXBaseEffect's methods, then ID3DXEffect's). Only the
+ * methods the PC code calls are declared; the others are placeholders to keep the vtable. */
+struct ID3DXEffect {
+    virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
+    virtual ULONG __stdcall AddRef(void) = 0;
+    virtual ULONG __stdcall Release(void) = 0;
+    virtual HRESULT __stdcall GetDesc(void *pDesc) = 0;
+    virtual void __stdcall Slot4(void) = 0;
+    virtual void __stdcall Slot5(void) = 0;
+    virtual void __stdcall Slot6(void) = 0;
+    virtual void __stdcall Slot7(void) = 0;
+    virtual void __stdcall Slot8(void) = 0;
+    virtual void __stdcall Slot9(void) = 0;
+    virtual const char *__stdcall GetParameterBySemantic(const char *hParent, const char *semantic) = 0;
+    virtual void __stdcall Slot11(void) = 0;
+    virtual void __stdcall Slot12(void) = 0;
+    virtual const char *__stdcall GetTechniqueByName(const char *name) = 0;
+    virtual void __stdcall Slot14(void) = 0;
+    virtual void __stdcall Slot15(void) = 0;
+    virtual void __stdcall Slot16(void) = 0;
+    virtual void __stdcall Slot17(void) = 0;
+    virtual void __stdcall Slot18(void) = 0;
+    virtual void __stdcall Slot19(void) = 0;
+    virtual void __stdcall Slot20(void) = 0;
+    virtual void __stdcall Slot21(void) = 0;
+    virtual void __stdcall Slot22(void) = 0;
+    virtual void __stdcall Slot23(void) = 0;
+    virtual void __stdcall Slot24(void) = 0;
+    virtual void __stdcall Slot25(void) = 0;
+    virtual void __stdcall Slot26(void) = 0;
+    virtual void __stdcall Slot27(void) = 0;
+    virtual void __stdcall Slot28(void) = 0;
+    virtual void __stdcall Slot29(void) = 0;
+    virtual void __stdcall Slot30(void) = 0;
+    virtual void __stdcall Slot31(void) = 0;
+    virtual void __stdcall Slot32(void) = 0;
+    virtual void __stdcall Slot33(void) = 0;
+    virtual HRESULT __stdcall SetVector(const char *hParameter, const void *pVector) = 0;
+    virtual void __stdcall Slot35(void) = 0;
+    virtual void __stdcall Slot36(void) = 0;
+    virtual void __stdcall Slot37(void) = 0;
+    virtual HRESULT __stdcall SetMatrix(const char *hParameter, const D3DMATRIX *pMatrix) = 0;
+    virtual void __stdcall Slot39(void) = 0;
+    virtual void __stdcall Slot40(void) = 0;
+    virtual void __stdcall Slot41(void) = 0;
+    virtual void __stdcall Slot42(void) = 0;
+    virtual void __stdcall Slot43(void) = 0;
+    virtual HRESULT __stdcall SetMatrixTranspose(const char *hParameter, const D3DMATRIX *pMatrix) = 0;
+    virtual void __stdcall Slot45(void) = 0;
+    virtual void __stdcall Slot46(void) = 0;
+    virtual void __stdcall Slot47(void) = 0;
+    virtual void __stdcall Slot48(void) = 0;
+    virtual void __stdcall Slot49(void) = 0;
+    virtual void __stdcall Slot50(void) = 0;
+    virtual void __stdcall Slot51(void) = 0;
+    virtual void __stdcall Slot52(void) = 0;
+    virtual void __stdcall Slot53(void) = 0;
+    virtual void __stdcall Slot54(void) = 0;
+    virtual void __stdcall Slot55(void) = 0;
+    virtual void __stdcall Slot56(void) = 0;
+    virtual void __stdcall Slot57(void) = 0;
+    virtual HRESULT __stdcall SetTechnique(const char *hTechnique) = 0;
+    virtual void __stdcall Slot59(void) = 0;
+    virtual void __stdcall Slot60(void) = 0;
+    virtual void __stdcall Slot61(void) = 0;
+    virtual void __stdcall Slot62(void) = 0;
+    virtual void __stdcall Slot63(void) = 0;
+    virtual void __stdcall Slot64(void) = 0;
+    virtual void __stdcall Slot65(void) = 0;
+    virtual void __stdcall Slot66(void) = 0;
+    virtual void __stdcall Slot67(void) = 0;
+    virtual void __stdcall Slot68(void) = 0;
+    virtual HRESULT __stdcall OnLostDevice(void) = 0;
+    virtual HRESULT __stdcall OnResetDevice(void) = 0;
+};
 
 /* Inline in the SDK: the zeros are stored last to first, then the diagonal's ones. */
 inline D3DXMATRIX *D3DXMatrixIdentity(D3DXMATRIX *out) {

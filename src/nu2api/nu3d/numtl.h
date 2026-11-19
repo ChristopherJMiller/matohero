@@ -53,7 +53,8 @@ typedef struct nurndritemmtlref_s {
 } NURNDRITEMMTLREF;
 
 typedef struct nurndritemgeom_s {
-    unsigned char unknown_000[0x1ac];
+    unsigned char unknown_000[0x1a8];
+    int unknown_1a8;
     struct numtl_s *mtl; /* the material it's drawn with, if not its own */
 } NURNDRITEMGEOM;
 
@@ -68,7 +69,10 @@ typedef struct nurndritem_s {
     short unknown_1a;
     int unknown_1c;
     NURNDRITEMMTLREF *unknown_20;
-    int unknown_24[4];
+    NURNDRITEMMTLREF *unknown_24; /* the material, when unknown_20 is NULL */
+    int unknown_28;
+    int effect; /* the PCEFFECT slot to draw with (0: none) */
+    int unknown_30;
     NURNDRITEMGEOM *unknown_34;
 } NURNDRITEM;
 

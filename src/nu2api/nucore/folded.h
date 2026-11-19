@@ -45,7 +45,11 @@ int NuZeroFolded();
 
 /* Empty `void` functions of the PC platform layer, which was built with frame pointers
  * (`push ebp; mov ebp, esp; pop ebp; ret`), so they fold separately. */
+#ifdef __cplusplus
+extern "C" void NuPCEmptyFolded(...); /* C++ callers pass any arguments (d3dCalls.h) */
+#else
 void NuPCEmptyFolded();
+#endif
 #define NuPadOpenPS NuPCEmptyFolded
 #define NuPadGetDeadzonePS NuPCEmptyFolded
 

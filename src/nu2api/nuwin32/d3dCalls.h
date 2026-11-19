@@ -16,12 +16,13 @@ extern int draw_primitive_count;
 extern int draw_indexed_primitive_count;
 extern int draw_primitive_up_count;
 extern int shader_model;
+
 extern unsigned char rendertarget_cache_enabled;
 extern unsigned char rendertarget_cache_active;
 extern IDirect3DSurface9 *rendertarget_cache_surface;
 
 /* The empty function every wrapper reports its result to (folded, pc/folded_pc.c). */
-void NuPCEmptyFolded(int result, const char *name);
+void NuPCEmptyFolded(...);
 }
 
 extern "C" {
@@ -79,6 +80,37 @@ void d3dxCreateEffect(const void *src_data, UINT src_data_len, const void *defin
 void d3dRelease(IUnknown **obj);
 void d3dVBLock(UINT offset, UINT size, void **data, DWORD flags, IDirect3DVertexBuffer9 *vb);
 void d3dVBUnlock(IDirect3DVertexBuffer9 *vb);
+
+/* Part 2: the display's free functions (the PCDISPLAY and PCEFFECT methods are in pcdisplay.h). */
+struct nurndritem_s;
+void PCDeviceSetGammaRamp(const void *ramp);
+int PCFindDisplayMode(D3DDISPLAYMODE *modes, int count, int width, int height, int exact_width, int exact_height);
+void PCBuildResolutionList(D3DDISPLAYMODE *modes, int count, D3DDISPLAYMODE *modes2, int count2);
+void PCGetResolution(int i, int *width, int *height, int *mode_format, int *format, int *refresh);
+void PCGetResolutionEx(int i, int *width, int *height, int *mode_format, int *format, int *refresh);
+void PCSetQualityLevel(int level);
+int PCGetQualityLevel(void);
+void PCSetQualityLevelWrapper(int level);
+int PCGetQualityLevelWrapper(void);
+void PCCreateShadowMap(void);
+void PCSetShadowTarget(unsigned char shadow, unsigned char force);
+void PCReleaseShadowMap(void);
+int PCCreateOffscreenTargets(void);
+int PCReleaseOffscreenTargets(void);
+int PCReleaseEffectPool(void);
+void PCEffectsOnLostDevice(void);
+void PCEffectsOnResetDevice(void);
+int PCCreateEffects(void);
+int PCEffectEnd(struct nurndritem_s *item, void *arg);
+int PCEffectBegin(struct nurndritem_s *item, void *arg);
+int PCSelectEffect(struct nurndritem_s *item);
+int PCDetectGpuVendor(void);
+UINT PCGetAdapterVendorId(void);
+UINT PCGetAdapterDeviceId(void);
+int PCCreateExtraTargets(void);
+int PCCreateExtraTargetChain(void);
+int PCReleaseExtraTargets(void);
+void PCRestoreBackBufferTarget(unsigned char enable);
 }
 
 #endif

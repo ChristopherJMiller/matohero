@@ -110,6 +110,9 @@ struct D3DCAPS9 {
     DWORD MaxVertexShader30InstructionSlots, MaxPixelShader30InstructionSlots;
 };
 
+struct IDirect3D9;
+extern "C" IDirect3D9 *__stdcall Direct3DCreate9(UINT SDKVersion);
+
 struct IDirect3D9 {
     virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
     virtual ULONG __stdcall AddRef(void) = 0;
@@ -263,7 +266,22 @@ struct IDirect3DDevice9 {
 #define D3DFMT_X1R5G5B5 24
 #define D3DFMT_A1R5G5B5 25
 #define D3DFMT_A4R4G4B4 26
+#define D3DDEVTYPE_REF 2
+#define D3DCREATE_MULTITHREADED 0x4
+#define D3DCREATE_SOFTWARE_VERTEXPROCESSING 0x20
+#define D3DCREATE_HARDWARE_VERTEXPROCESSING 0x40
+#define D3DCREATE_MIXED_VERTEXPROCESSING 0x80
+#define D3DDEVCAPS_HWTRANSFORMANDLIGHT 0x10000
+#define D3DFMT_D24S8 75
+#define D3DFMT_A16B16G16R16F 113
+#define D3DFMT_G16R16F 114
+#define D3DUSAGE_RENDERTARGET 0x1
+#define D3DUSAGE_DEPTHSTENCIL 0x2
+#define D3DUSAGE_QUERY_FILTER 0x20000
+#define D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING 0x80000
+#define D3DRS_FILLMODE 8
 #define D3DUSAGE_SOFTWAREPROCESSING 0x10
+#define D3DUSAGE_WRITEONLY 0x8
 #define D3DUSAGE_DYNAMIC 0x200
 #define D3DPOOL_DEFAULT 0
 #define D3DPOOL_MANAGED 1

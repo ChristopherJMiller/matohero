@@ -463,7 +463,7 @@ void BinkPlayerRender(BINKPLAYER *player) {
         if (player->surface != NULL) {
             device->SetRenderTarget(0, player->surface);
         } else {
-            device->SetRenderTarget(0, pc_display.unknown_1c0);
+            device->SetRenderTarget(0, pc_display.back_buffer);
         }
         BinkD3DBeginFrame(bink_d3d);
         device->SetVertexShader(NULL);
@@ -540,7 +540,7 @@ int BinkD3DInit(HWND hwnd, IDirect3D9 *d3d, IDirect3DDevice9 *device, void *dsou
         return 0;
     }
     BinkFindFormats(d3d, mode.Format, bink_d3d);
-    bink_d3d->nonpow2 = (pc_display.caps >> 8) & 1;
+    bink_d3d->nonpow2 = (pc_display.caps.TextureCaps >> 8) & 1;
     bink_d3d->d3d = d3d;
     bink_d3d->device = device;
     bink_d3d->hwnd = hwnd;
@@ -579,8 +579,8 @@ int BinkPlayerOpen(BINKPLAYER *player, char *filename, int material, float volum
             texture->GetSurfaceLevel(0, &player->surface);
         }
     } else {
-        player->width = pc_display.width;
-        player->height = pc_display.height;
+        player->width = pc_display.pp.BackBufferWidth;
+        player->height = pc_display.pp.BackBufferHeight;
         player->surface = NULL;
     }
     return 1;

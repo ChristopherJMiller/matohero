@@ -98,3 +98,16 @@ extern unsigned int __security_cookie;
 
 // LIBRARY: BIONICLE 0x5b5be0
 // strncpy
+
+// LIBRARY: BIONICLE 0x5b7010
+// memset
+
+// LIBRARY: BIONICLE 0x5b4a34
+// operator new
+
+// LIBRARY: BIONICLE 0x5b52d2
+// operator delete
+
+/* d3d9.dll's import thunk. */
+// LIBRARY: BIONICLE 0x587df2
+// _Direct3DCreate9@4
