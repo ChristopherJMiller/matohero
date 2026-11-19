@@ -275,7 +275,7 @@ def list_(args):
         ahead = git("rev-list", "--count", f"{MAIN}..{branch}")
         behind = git("rev-list", "--count", f"{branch}..{MAIN}")
         dirty = [l for l in git("status", "--porcelain", cwd=path, check=False).stdout.splitlines() if l]
-        print(f"{name}: {branch}, {ahead} commits ahead of main, {behind} behind, "
+        print(f"{name}: {branch}, {ahead} ahead of {MAIN}, {behind} behind, "
               f"{len(dirty)} uncommitted  ({path})")
         print(f"    {report_summary(path)}")
         changed = git("diff", "--name-status", f"{MAIN}...{branch}").splitlines()
@@ -447,7 +447,9 @@ def check_and_commit(main, st, record, state, args):
         print(f"regressions against staging before the merge{fail}")
         return 1
     if not git("diff", "--cached", "--name-only", cwd=st):
-        print(f"{branch} changes nothing")
+        del record["merging"]
+        save_info(st, record)
+        print(f"{branch} changes nothing in staging; nothing to commit")
         return 1
     if args.no_commit:
         print(f"checks passed; staged in {st}, not committed (--continue commits)")

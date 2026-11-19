@@ -66,7 +66,10 @@ def annotations(files):
         for s in parser.iter_symbols(TARGET):
             # line_number is the definition's line.
             code = lines[s.line_number - 1] if 0 < s.line_number <= len(lines) else ""
-            out.append(Annotation(s.type.name, s.offset, s.name, rel, s.line_number,
+            # Functions without a name in the marker are named by their whole first line.
+            m = re.search(r"([\w:~]+)\s*\(", s.name)
+            name = m.group(1) if m and s.type.name in ("FUNCTION", "STUB") else s.name
+            out.append(Annotation(s.type.name, s.offset, name, rel, s.line_number,
                                   getattr(s, "is_folded", False), bool(re.search(r"\bstatic\b", code))))
     return out
 
