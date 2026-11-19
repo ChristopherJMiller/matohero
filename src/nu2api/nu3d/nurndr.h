@@ -183,6 +183,27 @@ static __inline void NuRndrVtxUV3d(float u, float v) {
     }
 }
 
+/* NuRndrAddVtx3d (nuqfnt.c) as an inline copy: pc/nurndr2d.c's sphere loops and pc/nustream.c's triangle strips have it written out,
+ * while the other 3D functions call the real one (name ours). */
+static __inline void NuRndrAddVtx3dInline(float x, float y, float z) {
+    NUVTX_TLCTC1 *v;
+
+    v = (NUVTX_TLCTC1 *)nurndrq_vb[1].ptr;
+    if (nurndrq_full3d || nurndrq_skip3d) {
+        return;
+    }
+    if ((unsigned char *)(v + nurndrq_vb[1].start) >= nurndrq_vb[1].end) {
+        nurndrq_skip3d = 1;
+        return;
+    }
+    v->pnt.x = x;
+    v->pnt.y = y;
+    v->pnt.z = z;
+    v++;
+    nurndrq_vb[1].ptr = (unsigned char *)v;
+    ((NURNDRQCMDPRIM *)nurndrq_tail3d)->nverts++;
+}
+
 /* Pushes and pops the coordinate mode for screen-space vertices; the stack holds 16
  * (names ours). */
 static __inline void NuRndrPushCoordMode(int mode) {

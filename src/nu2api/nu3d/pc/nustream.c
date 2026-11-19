@@ -7,9 +7,23 @@
  * doesn't have): triangle strips through the render queue and the shader material
  * description's defaults. The file name is the PS2 object this code stands in for. */
 
-/* Draws a triangle strip through the render queue (not decompiled yet; src/stubs, name
- * ours: its arguments are in a different order from NuRndrTriStrip3dClip's). */
-int NuRndrTriStrip3dQueue(NUVTX_TC1 *vtx, NUMTL *mtl, NUMTX *wm, int cnt);
+/* Draws a triangle strip through the render queue (name ours: its arguments are in a
+ * different order from NuRndrTriStrip3dClip's). */
+// FUNCTION: BIONICLE 0x544260
+int NuRndrTriStrip3dQueue(NUVTX_TC1 *vtx, NUMTL *mtl, NUMTX *wm, int cnt) {
+    int i;
+
+    if (cnt != 0) {
+        NuRndrBegin3d(1, 7, mtl, wm);
+        for (i = 0; i < cnt; i++) {
+            NuRndrVtxCol3d(vtx[i].diffuse);
+            NuRndrVtxUV3d(vtx[i].tc[0], vtx[i].tc[1]);
+            NuRndrAddVtx3dInline(vtx[i].pnt.x, vtx[i].pnt.y, vtx[i].pnt.z);
+        }
+        NuRndrEnd3d();
+    }
+    return 1;
+}
 
 // FUNCTION: BIONICLE 0x544740
 int NuRndrTriStrip3dClip(NUVTX_TC1 *vtx, int cnt, NUMTX *wm, NUMTL *mtl) {
