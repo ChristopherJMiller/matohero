@@ -194,8 +194,9 @@ MB while active) and was never the bottleneck, so the prefix is shared by defaul
 
 **How many workers.** A worker spends most of its time reasoning. One edit loop is ~4
 slot-seconds; at one loop a minute, 8 workers keep 4 slots ~13% busy, and even one slot
-(machine above the load gate) ~55% busy, a few seconds of queueing per loop. Header edits
-rebuild everything: ~46 slot-seconds, ~12–15 s on 4 slots, ~50 s on one. Recommended: **6–8
+(machine above the load gate) ~55% busy, a few seconds of queueing per loop. A header edit
+rebuilds only the objects that include it (`tools/build.py` keeps each object's include list
+and flags in `<obj>.d.json`); a widely used one still costs up to ~46 slot-seconds, ~12–15 s on 4 slots, ~50 s on one. Recommended: **6–8
 workers** on this machine as it's usually loaded, up to ~12 when it's otherwise idle; beyond
 that the queue grows without bound whenever the load gate drops to one job. Peak memory stays
 around 1.5 GB for the heavy steps, since at most 4 run at once.

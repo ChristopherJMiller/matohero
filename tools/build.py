@@ -8,8 +8,14 @@ against the original with reccmp, not for running.
 
   tools/build.py            incremental build
   tools/build.py --clean    rebuild everything
+
+An object is rebuilt when it is missing or older than its source or any header it
+included last time, or when its compile flags, include path or the compiler changed. cl 7.1
+has /showIncludes; its output is saved next to each object as <obj>.d.json.
 """
 import argparse
+import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -95,23 +101,125 @@ def headers_mtime():
     return max((h.stat().st_mtime for h in SRC.rglob("*.h")), default=0)
 
 
-def compile_source(src, obj):
-    """Compile one source to obj as the original build would. Returns (ok, compiler output)."""
+def rel(p):
+    return Path(p).relative_to(ROOT).as_posix()
+
+
+def compiler_id():
+    """Size and mtime of the compiler's binaries, so a toolchain change rebuilds."""
+    bindir = (ROOT / "toolchain" / "msvc71" / "bin").resolve()
+    parts = []
+    for name in ("cl.exe", "c1.dll", "c1xx.dll", "c2.dll"):
+        f = bindir / name
+        if f.exists():
+            st = f.stat()
+            parts.append(f"{name}:{st.st_size}:{st.st_mtime_ns}")
+    return ";".join(parts)
+
+
+def flags_key(cmd_args):
+    """Digest of everything that shapes an object besides its source text: the cl
+    arguments (paths relative to the tree, so a copied build/ stays valid) and the
+    compiler."""
+    text = "\n".join(cmd_args).replace(str(ROOT), "<root>").replace(str(ROOT).replace("/", "\\"), "<root>")
+    return hashlib.sha1((text + "\n" + compiler_id()).encode()).hexdigest()
+
+
+def sidecar(obj):
+    return obj.with_name(obj.name + ".d.json")
+
+
+def under_src(path):
+    """path (any case: cl lowercases the directory of a file included from the current
+    one) as a real path under src/, or None."""
+    text, base = path.as_posix(), SRC.as_posix()
+    if not text.lower().startswith(base.lower() + "/"):
+        return None
+    cur = SRC
+    for part in text[len(base) + 1:].split("/"):
+        names = {n.lower(): n for n in os.listdir(cur)} if cur.is_dir() else {}
+        if part.lower() not in names:
+            return False
+        cur = cur / names[part.lower()]
+    return cur
+
+
+def parse_includes(lines):
+    """Headers under src/ from /showIncludes notes. Returns (paths, complete): complete
+    is False when a note names a file under src/ that can't be found, in which case the
+    object is recorded as depending on every header."""
+    deps, complete = set(), True
+    for l in lines:
+        path = Path(l.split("including file:", 1)[1].strip().replace("\\", "/")[2:])
+        found = under_src(path)
+        if found:
+            deps.add(rel(found))
+        elif found is False:
+            complete = False
+    return deps, complete
+
+
+def save_deps(obj, key, deps, complete):
+    sidecar(obj).write_text(json.dumps({"key": key, "all": not complete, "deps": sorted(deps)}) + "\n")
+
+
+_mtimes = {}
+
+
+def mtime(path):
+    """mtime of a file, 0 if missing (memoised for the run: a build doesn't edit sources)."""
+    if path not in _mtimes:
+        try:
+            _mtimes[path] = path.stat().st_mtime
+        except OSError:
+            _mtimes[path] = 0
+    return _mtimes[path]
+
+
+def up_to_date(obj, src, key):
+    if not obj.exists():
+        return False
+    try:
+        info = json.loads(sidecar(obj).read_text())
+    except (OSError, ValueError):
+        return False
+    if info.get("key") != key:
+        return False
+    t = obj.stat().st_mtime
+    if mtime(src) > t:
+        return False
+    if info["all"]:
+        return headers_mtime() <= t
+    return all(0 < mtime(ROOT / d) <= t for d in info["deps"])
+
+
+def source_flags(src):
     lib = project_of(src)
-    cfg = PROJECTS[lib]
-    obj.parent.mkdir(parents=True, exist_ok=True)
-    flags = COMMON_FLAGS + cfg["flags"] + (CXX_FLAGS if src.suffix.lower() == ".cpp" else [])
+    flags = COMMON_FLAGS + PROJECTS[lib]["flags"] + (CXX_FLAGS if src.suffix.lower() == ".cpp" else [])
     # Compile from the library root with a relative path, as the original build did
     # (asserts embed __FILE__ as e.g. ".\\listman.c").
-    rel = ".\\" + str(src.relative_to(SRC / lib)).replace("/", "\\")
+    path = ".\\" + str(src.relative_to(SRC / lib)).replace("/", "\\")
     includes = [f"/I{winpath(d)}" for d in include_dirs(lib)]
-    cmd = [str(MSVC), "cl", *flags, *includes, f"/Fo{winpath(obj)}", rel]
+    return lib, flags, includes, path
+
+
+def compile_source(src, obj):
+    """Compile one source to obj as the original build would, and record what it
+    included. Returns (ok, compiler output)."""
+    lib, flags, includes, path = source_flags(src)
+    obj.parent.mkdir(parents=True, exist_ok=True)
+    sidecar(obj).unlink(missing_ok=True)
+    cmd = [str(MSVC), "cl", *flags, "/showIncludes", *includes, f"/Fo{winpath(obj)}", path]
     res = subprocess.run(cmd, cwd=SRC / lib, capture_output=True, text=True)
-    out = "\n".join(l for l in res.stdout.splitlines() if l.strip() and l.strip() != src.name)
+    lines = res.stdout.splitlines()
+    notes = [l for l in lines if l.startswith("Note: including file:")]
+    out = "\n".join(l for l in lines if l.strip() and l.strip() != src.name and l not in notes)
+    if res.returncode == 0:
+        save_deps(obj, flags_key([*flags, *includes, path]), *parse_includes(notes))
     return res.returncode == 0, out
 
 
-def compile_many(srcs, outdir, extra_includes=(), project=None):
+def compile_many(srcs, outdir, extra_includes=(), project=None, show_includes=False):
     """Compile several sources of one project in a single cl run (Wine startup dominates
     a compile, so batching matters). Objects land in outdir as <stem>.obj. Returns the
     compiler output."""
@@ -122,6 +230,8 @@ def compile_many(srcs, outdir, extra_includes=(), project=None):
     # Sources outside the project (scratch variants) compile by absolute path.
     rels = [".\\" + str(s.relative_to(SRC / lib)).replace("/", "\\") if s.is_relative_to(SRC / lib)
             else winpath(s) for s in srcs]
+    if show_includes:
+        flags = flags + ["/showIncludes"]
     includes = [f"/I{winpath(d)}" for d in extra_includes]
     includes += [f"/I{winpath(d)}" for d in include_dirs(lib)]
     # Arguments go in a response file: Wine crashes at startup (exit -11, no output) on
@@ -134,8 +244,8 @@ def compile_many(srcs, outdir, extra_includes=(), project=None):
 
 def compile_one(lib, cfg, src, force):
     obj = BUILD / "obj" / src.relative_to(SRC).with_suffix(".obj")
-    newest_input = max(src.stat().st_mtime, headers_mtime())
-    if not force and obj.exists() and obj.stat().st_mtime >= newest_input:
+    _, flags, includes, path = source_flags(src)
+    if not force and up_to_date(obj, src, flags_key([*flags, *includes, path])):
         return obj, None
     ok, out = compile_source(src, obj)
     if not ok:
@@ -148,25 +258,39 @@ def compile_stubs(srcs, force):
     function, so compiled one by one they'd mostly pay Wine's startup. Returns
     {source: (object or None, message)}."""
     outdir = BUILD / "obj" / "stubs"
-    newest_header = headers_mtime()
-    results, stale = {}, []
+    results, stale, keys = {}, [], {}
     for src in srcs:
         obj = outdir / (src.stem + ".obj")
-        if not force and obj.exists() and obj.stat().st_mtime >= max(src.stat().st_mtime, newest_header):
+        _, flags, includes, path = source_flags(src)
+        # The batch's response file differs from a single compile's arguments, but the
+        # flags and include path are what matter.
+        keys[src] = flags_key([*flags, *includes, path])
+        if not force and up_to_date(obj, src, keys[src]):
             results[src] = (obj, None)
         else:
             obj.unlink(missing_ok=True)
+            sidecar(obj).unlink(missing_ok=True)
             stale.append(src)
     for suffix in (".c", ".cpp"):
         batch = [s for s in stale if s.suffix.lower() == suffix]
         if not batch:
             continue
-        out = compile_many(batch, outdir, project="stubs")
+        out = compile_many(batch, outdir, project="stubs", show_includes=True).splitlines()
         noise = {s.name for s in batch} | {"Compiling...", "Generating Code..."}
-        msg = "\n".join(l for l in out.splitlines() if l.strip() and l.strip() not in noise)
+        msg = "\n".join(l for l in out if l.strip() and l.strip() not in noise and not l.startswith("Note: including file:"))
+        # Each source's notes follow its name line.
+        notes, cur = {}, None
+        for l in out:
+            if l.strip() in {s.name for s in batch}:
+                cur = l.strip()
+                notes[cur] = []
+            elif l.startswith("Note: including file:") and cur:
+                notes[cur].append(l)
         for s in batch:
             obj = outdir / (s.stem + ".obj")
             results[s] = (obj if obj.exists() else None, None)
+            if obj.exists():
+                save_deps(obj, keys[s], *parse_includes(notes.get(s.name, [])))
         if msg:
             first = next((s for s in batch if results[s][0] is None), batch[0])
             results[first] = (results[first][0], f"src/stubs/*{suffix}:\n{msg}")
