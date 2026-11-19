@@ -1791,3 +1791,90 @@ int PC_INPUT_RUNTIME::GetInputRecord(int index, int *active, int *axis, int *but
     }
     return 0;
 }
+
+/* What an axis binding becomes when another command takes the other direction of the same
+ * axis, indexed by 4 (the new one is kind 2) + 2 (the old one is kind 2) + 1 (the old
+ * command is a positive half, active 2) + 8 (a whole axis, active 3) (name ours). */
+// GLOBAL: BIONICLE 0x6189c8
+static unsigned char pc_axis_pair_kind[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 3, 0, 0};
+
+/* Binds a command to an input in a port's table (or the shared one). An axis taken by
+ * another command is shared out between them by direction; anything else bound to the
+ * same input is cleared first. */
+// FUNCTION: BIONICLE 0x578900
+void PC_INPUT_RUNTIME::AssignBinding(int index, int port, unsigned int kind, int value, int unknown, int shared) {
+    int i;
+    int active;
+    PC_INPUT_BINDING *record;
+    int which;
+    int axisIndex;
+
+    if (shared) {
+        record = shared_bindings;
+    } else {
+        record = devices[port].bindings;
+    }
+    active = commands[index].active;
+    if (1) {
+        if (kind == PC_BINDING_JOYSTICK_AXIS || kind == PC_BINDING_JOYSTICK_AXIS_REVERSED) {
+            if (active == 3) {
+                record[index].kind = kind;
+                record[index].value = value;
+                for (i = 0; i < 32; i++) {
+                    if (i != index && (record[i].kind == PC_BINDING_JOYSTICK_AXIS || record[i].kind == PC_BINDING_JOYSTICK_AXIS_REVERSED) && record[i].value == value) {
+                        which = 0;
+                        if (kind == PC_BINDING_JOYSTICK_AXIS) {
+                            which += 4;
+                        }
+                        if (record[i].kind == PC_BINDING_JOYSTICK_AXIS) {
+                            which += 2;
+                        }
+                        if (commands[i].active == 2) {
+                            which += 1;
+                        }
+                        if (commands[i].active == 3) {
+                            which += 8;
+                        }
+                        record[i].kind = pc_axis_pair_kind[which];
+                        if (record[i].kind == PC_BINDING_NONE) {
+                            record[i].value = 0;
+                        } else {
+                            record[i].value = value;
+                        }
+                    }
+                }
+                return;
+            } else {
+                if ((kind == PC_BINDING_JOYSTICK_AXIS && active == 2) || (kind == PC_BINDING_JOYSTICK_AXIS_REVERSED && active == 1)) {
+                    kind = PC_BINDING_JOYSTICK_AXIS;
+                } else {
+                    kind = PC_BINDING_JOYSTICK_AXIS_REVERSED;
+                }
+                for (i = 0; i < 32; i++) {
+                    if ((record[i].kind == PC_BINDING_JOYSTICK_AXIS || record[i].kind == PC_BINDING_JOYSTICK_AXIS_REVERSED) && record[i].value == value) {
+                        record[i].kind = PC_BINDING_NONE;
+                        record[i].value = 0;
+                    }
+                }
+                axisIndex = commands[index].axis;
+                if (active == 2 || (active == 1 && axisIndex >= 0)) {
+                    for (i = 0; i < 32; i++) {
+                        if ((commands[i].active == 2 || commands[i].active == 1) && commands[i].axis == axisIndex) {
+                            record[i].kind = kind;
+                            record[i].value = value;
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        for (i = 0; i < 32; i++) {
+            if (record[i].kind == kind && record[i].value == value) {
+                record[i].kind = PC_BINDING_NONE;
+                record[i].value = 0;
+            }
+        }
+    }
+    record[index].kind = kind;
+    record[index].value = value;
+}

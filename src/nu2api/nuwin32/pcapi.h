@@ -286,6 +286,7 @@ struct PC_INPUT_RUNTIME { /* size 0x3294 */
     void AddInputRecord(int active, int axis, int button, int unknown);
     void InsertInputRecord(int index, int active, int axis, int button, int unknown);
     int GetInputRecord(int index, int *active, int *axis, int *button, int *unknown);
+    void AssignBinding(int index, int port, unsigned int kind, int value, int unknown, int shared);
 };
 
 #endif

@@ -189,6 +189,15 @@ exact; `tools/permute.py` automates some of them.
   `/Op`, MSVC uses a plain `fild; fmul` and turns the division into a reciprocal multiply
   (audio.c's `SetMusicVolume`, `PlayMusic`). The engine (`nu2api`) isn't built with it.
 
+- **Under `/Od`, local variables' stack slots follow their names, not their declarations.**
+  The order is a fixed ranking of the names (the compiler's symbol table order), the same in
+  every function: `i` < `active` < `record` < `which` < `axisIndex`, but `bindings` comes
+  before all of them. Declaration order, block nesting aside, changes nothing: all 120
+  orders of `AssignBinding`'s five locals scored the same, and renames moved them.
+  `tools/odrank.py name ...` prints the ranking. Read the slots off the original
+  (first local at `[ebp-4]`) and pick plausible names in that order. Part 1 of
+  `pcapi.cpp` got its odd names (`z`, `my`, `btn`, `l`, `g`) the same way, by trial.
+  `AssignBinding` went 68% → 100% on renames alone.
 - **`/Od` after `/O2` also turns off `/GF`.** String literals then go to writable data,
   unnamed, and every function that passes one drops to ~94% in reccmp. The PC layer's
   unoptimised files need `/Od /GF`. `#pragma optimize("", off)` isn't the same as the

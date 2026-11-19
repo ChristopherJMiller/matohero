@@ -48,7 +48,7 @@ tools/dupcheck.py
 git add -A src && git commit -m "nu3d/pc/nurndr.c: part 3 (12 exact, 3 near)"   # its own branch only
 ```
 
-Also fine: `tools/permute.py`, `tools/msvctest.py`, `tools/objinfo.py`, `tools/ghidra
+Also fine: `tools/permute.py`, `tools/msvctest.py`, `tools/odrank.py`, `tools/objinfo.py`, `tools/ghidra
 decompile`, `tools/progress.py` (prints only; it won't rewrite `docs/progress.md` in a
 workspace).
 
