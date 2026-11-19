@@ -192,7 +192,7 @@ address,size,file,name,source,confidence,evidence
 0x0057bd50,34,pcapi.cpp,PCCopyBackBuffer,ours,certain,d3dStretchRect(pc_display.GetBackBuffer() NULL surface NULL 0)
 0x0057bd80,32,pcapi.cpp,PCReleaseComObject,ours,likely,Release vtable+8 and null; folded-ish NuPCGeomRelease caller 558670
 0x0057bda0,75,pcapi.cpp,NudxTx_CreateTexture,ours,guess,wraps d3d create texture 580c40 rendertarget switch; replaces PCCreateTexture
-0x0057bdf0,189,pcapi.cpp,PCSaveScreenshot,ours,guess,0x60c stack path formatting calls D3DX save
+0x0057bdf0,189,pcapi.cpp,PCSetGamma,ours,likely,"builds a 256-entry gamma table (5c4fe0) from gamma and brightness, then the same D3DGAMMARAMP on all three channels (was PCSaveScreenshot)"
 0x0057beb0,1220,pcapi.cpp,PCDrawFullscreenQuad,ours,guess,sets render target begin/end scene vertex decl and draws with 0.5f/1.0f constants
 0x0057c380,63,pcapi.cpp,PCStoreVec3,ours,guess,stores three args into 0x34d7a44..4c and out struct
 0x0057c3c0,173,pcapi.cpp,PCPresentFrame,ours,likely,"ends the frame (NuRndrClear calls it): optional back buffer copy, PCDrawFullscreenQuad, d3dPresent, back buffer target, frame count, PcInput_ClearPolled, PCRestoreBackBufferTarget; was PCClear"

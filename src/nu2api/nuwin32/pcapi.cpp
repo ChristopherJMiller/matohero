@@ -3555,6 +3555,106 @@ extern "C" void PCSetVideoMode(int width, int height, int refresh, int windowed)
     pc_display.CreateOrResetDevice();
 }
 
+/* Fills a 256-entry table with i^gamma scaled so 255 maps to 255 * brightness, clamped to
+ * 255 (optimized code past the engine, not placed yet; src/stubs, name ours). */
+extern "C" void NuBuildGammaTable(float gamma, float brightness, unsigned char *table);
+
+/* The gamma table the ramp is built from (name ours). */
+// GLOBAL: BIONICLE 0x3513400
+unsigned char pc_gamma_table[256];
+
+/* Sets the display's gamma ramp from a gamma and a brightness, the same on all three
+ * channels (pc-names' PCSaveScreenshot). */
+// FUNCTION: BIONICLE 0x57bdf0
+extern "C" void PCSetGamma(float gamma, float brightness) {
+    int j;
+    D3DGAMMARAMP ramp;
+    int value;
+
+    NuBuildGammaTable(gamma, brightness, pc_gamma_table);
+    for (j = 0; j < 256; j++) {
+        value = pc_gamma_table[j];
+        value <<= 8;
+        ramp.red[j] = value;
+        ramp.green[j] = value;
+        ramp.blue[j] = value;
+    }
+    PCDeviceSetGammaRamp(&ramp);
+}
+
+/* Windows Vista's Game Explorer (gameux.h), as the parental controls check uses it. */
+struct IGameExplorer {
+    virtual HRESULT __stdcall QueryInterface(const IID &iid, void **out) = 0;
+    virtual ULONG __stdcall AddRef() = 0;
+    virtual ULONG __stdcall Release() = 0;
+    virtual HRESULT __stdcall AddGame(BSTR binary_path, BSTR install_dir, int scope, GUID *instance) = 0;
+    virtual HRESULT __stdcall RemoveGame(GUID instance) = 0;
+    virtual HRESULT __stdcall UpdateGame(GUID instance) = 0;
+    virtual HRESULT __stdcall VerifyAccess(BSTR binary_path, BOOL *has_access) = 0; /* +0x18 */
+};
+
+// GLOBAL: BIONICLE 0x5e2938
+const GUID CLSID_GameExplorer = {0x9a5ea990, 0x3034, 0x4d6f, {0x91, 0x28, 0x01, 0xf3, 0xc6, 0x10, 0x22, 0xbc}};
+
+// GLOBAL: BIONICLE 0x5e2948
+const GUID IID_IGameExplorer = {0xe7b2fb72, 0xd728, 0x49b3, {0xa5, 0xf2, 0x18, 0xeb, 0xf5, 0xf1, 0x34, 0x9e}};
+
+/* Whether parental controls let this user play: Game Explorer's VerifyAccess on the exe
+ * (Microsoft's sample); always yes where there's no Game Explorer (before Vista). Shows a
+ * message if not and report is set. */
+// FUNCTION: BIONICLE 0x57ae60
+extern "C" bool PcCheckGamePermissions(bool report) {
+    IGameExplorer *explorer;
+    BOOL has_access;
+    bool cleanup_com;
+    HRESULT res;
+
+    has_access = TRUE;
+    res = E_FAIL;
+    cleanup_com = false;
+    explorer = NULL;
+    res = CoInitialize(NULL);
+    cleanup_com = SUCCEEDED(res);
+    res = CoCreateInstance(CLSID_GameExplorer, NULL, CLSCTX_INPROC_SERVER, IID_IGameExplorer, (void **)&explorer);
+    if (FAILED(res) || explorer == NULL) {
+        has_access = TRUE;
+    } else {
+        WCHAR binary_path[MAX_PATH] = {0};
+        BSTR path_bstr = NULL;
+
+        MultiByteToWideChar(CP_ACP, 0, PcExecutableFilename, MAX_PATH, binary_path, MAX_PATH);
+        path_bstr = SysAllocString(binary_path);
+        res = explorer->VerifyAccess(path_bstr, &has_access);
+        if (path_bstr != NULL) {
+            SysFreeString(path_bstr);
+        }
+        if (FAILED(res)) {
+            has_access = FALSE;
+        }
+    }
+    if (explorer != NULL) {
+        explorer->Release();
+    }
+    if (cleanup_com) {
+        CoUninitialize();
+    }
+    if (!has_access && report) {
+        char *caption;
+        char *message;
+
+        switch (NuLanguageGet()) {
+        default:
+            // STRING: BIONICLE 0x5e291c
+            caption = "Insufficient Permissions";
+            // STRING: BIONICLE 0x5e28e0
+            message = "You do not have sufficient permissions to play this game.";
+            break;
+        }
+        MessageBoxA(pc_hwnd, message, caption, MB_ICONERROR);
+    }
+    return has_access == TRUE;
+}
+
 /* Returns 1. The linker folded identical functions into this one: NuInitHardware's
  * DirectX 9.0c check (which passes a caption and a message) and two values the renderer's
  * init reads (0x53b4c0), so it takes any arguments. */

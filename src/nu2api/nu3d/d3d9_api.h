@@ -142,6 +142,13 @@ struct D3DCAPS9 {
     DWORD MaxVertexShader30InstructionSlots, MaxPixelShader30InstructionSlots;
 };
 
+/* D3DGAMMARAMP. */
+typedef struct _D3DGAMMARAMP {
+    WORD red[256];
+    WORD green[256];
+    WORD blue[256];
+} D3DGAMMARAMP;
+
 /* D3DVERTEXELEMENT9 (d3d9types.h) and the values the game's declarations use. */
 typedef struct _D3DVERTEXELEMENT9 {
     WORD Stream;

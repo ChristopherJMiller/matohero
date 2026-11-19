@@ -308,7 +308,7 @@ def main():
              f"/DEF:{winpath(HOOK_SRC / 'xinput1_1.def')}", f"/OUT:{winpath(OUT / 'xinput1_1.dll')}",
              f"/MAP:{winpath(OUT / 'xinput1_1.map')}", f'"{winpath(OUT / "hookmain.obj")}"']
             + [f'"{winpath(o)}"' for o in objs + extra]
-            + ["libcmt.lib", "kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "shell32.lib"]
+            + ["libcmt.lib", "kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "oleaut32.lib", "shell32.lib"]
             # Import libraries build.py made from tools/lib/*.def (binkw32.dll), but not
             # xinput1_1's: this DLL is xinput1_1.dll, and its XInput calls go to the exe's
             # import thunks instead (LIBRARY annotations).

@@ -338,7 +338,7 @@ def main():
         LINK_FLAGS
         + [f"/OUT:{winpath(exe)}", f"/PDB:{winpath(BUILD / 'Bionicle.pdb')}", f"/MAP:{winpath(BUILD / 'Bionicle.map')}"]
         + [f'"{winpath(o)}"' for o in objs]
-        + ["kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "shell32.lib"]
+        + ["kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "oleaut32.lib", "shell32.lib"]
         + [f'"{winpath(lib)}"' for lib in implibs]
     ) + "\n")
     res = subprocess.run([str(MSVC), "link", f"@{winpath(rsp)}"], capture_output=True, text=True)

@@ -211,6 +211,11 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **`T arr[N] = {0};` is `mov [arr], 0; rep stosd; stosw` and pushes `edi`; declare it in
+  the block that uses it.** `PcCheckGamePermissions` declares its path buffer, BSTR and
+  message strings in the blocks that use them: block locals go below the function's, and
+  within a block the hash rule orders them (`odrank.ranks` on just the block's names;
+  `--fit`'s whole-function model mis-renames them).
 - **COM calls through a member pointer load it twice before the vtable.**
   `dinput->CreateDevice(...)` inside a method gives `mov ecx, [this+0x24]; mov eax,
   [this+0x24]; mov ecx, [ecx]; push eax; call [ecx+0xc]`, not the local-pointer order
