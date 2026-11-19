@@ -216,6 +216,21 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A huge global array swallows unrelated constants in reccmp.** Any immediate that
+  falls inside a declared global's address range is shown as an offset into it: declared at
+  its real 31 MB, `nurndr_dwa_pool` turned `NuRndrShadowDirCol`'s `0x7f7f7f` into a
+  pointer (100% → 94.7%), and its own `bss_seg` didn't help. Declare it with one element
+  (the hook binds the exe's copy); a standalone relink would need the real size.
+- **A global pointer bumped after an if/else join**: `ap = g; *ap = v;` in each branch and
+  one `g = ap + 1;` after, not `*g++ = v` in each (`NuRndrBurstObjAdd`, 75% → 83%).
+- **A loop that runs up to another global's address** is a do-while with a signed
+  `(int)p < (int)&end` test; a `for` or a pointer compare gives `jae`/`jb` and a hoisted
+  test (`NuRndrInitPC`).
+- **`GLOBAL` needs a named element type.** An array of an anonymous struct wasn't bound
+  by reccmp; a typedef'd struct was (`NuRndrInitPC`).
+- **`__FILE__` literals can't take a `STRING` marker through a macro.** Write the
+  allocation out, `NuMemAllocFn(size, ".\\pc\\nurndr.c", line)`, with the marker above it
+  (`NuRndrInitBuffers`).
 - **COM calls through a member pointer load it twice before the vtable.**
   `dinput->CreateDevice(...)` inside a method gives `mov ecx, [this+0x24]; mov eax,
   [this+0x24]; mov ecx, [ecx]; push eax; call [ecx+0xc]`, not the local-pointer order

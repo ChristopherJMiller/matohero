@@ -55,7 +55,8 @@ void d3dVBLock(unsigned int offset, unsigned int size, void **data, unsigned lon
 void d3dVBUnlock(void *vb);
 int PCBeginScene(int target);
 
-/* pc/nurndr.c, not decompiled yet (names ours). */
+/* The PC renderer (pc/nurndr.c, and stubs for its callees; names ours where the PS2 has
+ * none). */
 int NuRndrSwapScreen(int hRT);
 void NuRndrStreamInit(int streambuffersize, VARIPTR *buff);
 void NuRndrInitPC(void);

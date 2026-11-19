@@ -462,7 +462,17 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
       `curlightfade`/`curlightfadefar`), `NuSpecialDrawAtAlpha` (sets a global alpha,
       `0x617118`, name ours, around `NuSpecialDrawAt`) and `NuCameraSetProjectionMtx`
       (`0x53e350`, put in `pc/nucamera.c` after PS2 `ps2/nucamera.c`): 3/3 exact.
-- [ ] `pc/nurndr.c` part 3 (deferred: the rest leans on unnamed PC-layer helpers and
+- [ ] `pc/nurndr.c` part 3: 17 of the 24 stubs exact (a Sonnet worker, 2026-11-19),
+      `NuRndrInitPC` (`0x53b4c0`) newly placed and exact, `NuRndrShadowDirCol` made
+      `__inline`. Near: `NuRndrInitDefaults` 67% (the original loads `0x2000` before its
+      `rep stosd`), `NuRndrEndScene` 60% (it inlines `NuRndrInitDefaults`; ours won't),
+      `NuRndrBurstObjAdd` 83%. Still stubs: `NuRndrSetSpecularLight` (`0x53b090`),
+      `NuRndrGScnObjClipFlag` (`0x53b5a0`), `NuRndrItem` (`0x53c4b0`), `NuRndrBurstObjEnd`
+      (`0x53c6b0`), `NuHGobjRndrMtxDwa` (`0x53cdc0`), `NuCameraClipTestExtents`
+      (`0x53da80`). New stubs: `NuRndrStreamInit` (`0x556190`), `NuRndrResetStreams`
+      (`0x53abf0`), `NuRndrSwapScreen` (`0x53ade0`), `NuRndrInitUnknown558e30`. Smoke
+      test: the begin/end-scene functions run thousands of times a run.
+      Earlier note (deferred: the rest leaned on unnamed PC-layer helpers and
       globals, e.g. `NuRndrClear` needs `0x558180`, `0x57c8a0`, `0x3513e34`, `0x34b6cdc`;
       revisit once the PC layer around `0x57b000`–`0x586000` is named; the wrappers name
       themselves through their error strings: `d3dClear` `0x580b50`, `d3dSetRenderTarget`
