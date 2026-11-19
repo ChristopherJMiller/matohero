@@ -6,6 +6,7 @@
  * (empty in this build) error check. C++ only; C callers declare the ones they use. */
 
 #include "d3d9_api.h"
+#include "nudebug_pc.h"
 
 extern "C" {
 /* The last Direct3D result, the device, and the statistics and flags the wrappers use
@@ -111,7 +112,7 @@ int PCCreateExtraTargets(void);
 int PCCreateExtraTargetChain(void);
 int PCReleaseExtraTargets(void);
 void PCRestoreBackBufferTarget(unsigned char enable);
-void PCGraphicsFatalDiagnostic(void *state, const char *format, ...);
+void PCGraphicsFatalDiagnostic(PC_NATIVE_DEBUG_STATE *state, const char *format, ...);
 }
 
 /* A record of the GPU table (16 bytes; the pointers are names). unknown_04 holds feature

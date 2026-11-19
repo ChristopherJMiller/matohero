@@ -3,7 +3,8 @@
 
 /* The PC display: a C++ object in the PC platform layer (d3dCalls.cpp) holding the
  * Direct3D objects, the device caps and the screen size. Layout from the assembly,
- * field names ours; the exe's one instance is pc_display. C++ only. */
+ * field names ours; the exe's one instance is pc_display (0x270 bytes: the warning box,
+ * PCNativeWarningDebugState, follows it). C++ only. */
 
 #include "d3d9_api.h"
 
@@ -73,7 +74,6 @@ struct PCDISPLAY {
     LARGE_INTEGER timer_last;    /* +0x260 */
     IDirect3DSurface9 *render_surface; /* +0x268 the surface of render_texture */
     IDirect3DTexture9 *render_texture; /* +0x26c a back-buffer sized render target */
-    int warning_state;           /* +0x270 (its address goes to PCGraphicsFatalDiagnostic) */
 
     PCDISPLAY(void);
     ~PCDISPLAY(void);

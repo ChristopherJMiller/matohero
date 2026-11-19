@@ -2056,8 +2056,15 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `PCGraphicsFatalDiagnostic` declared in `d3dCalls.h`. New stubs: `PCInitPlatform`
         (`0x57c490`), `PCCreateVertexDeclarations` (`0x57de70`), `PCWriteNuConfig`
         (`0x528c20`, a one-`jmp` wrapper of `0x528bc0`, which writes `nuconfig.txt`).
+      - `PCInitPlatform` (`0x57c490`) exact. `PCDISPLAY` is 0x270 bytes: its old last field
+        `warning_state` is the separate global `PCNativeWarningDebugState`
+        (`PC_NATIVE_DEBUG_STATE`, 0x508 bytes up to `nu_keyboard_owner`; new
+        `nudebug_pc.h`, after saga-pc). Stubs: `NuKeyboardOwner::Setup` (`0x579850`),
+        `PC_NATIVE_DEBUG_STATE::Initialize` (`0x5859d0`), `PCInitUnknown5c5060`.
       - Still to do in `pcapi.cpp`: `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB of
-        vertex declaration tables), `PCInitPlatform` (`0x57c490`).
+        vertex declaration tables).
+      - `nudebug_pc.cpp` (`0x585940`–`0x585c00`, the warning box: constructor, `Shutdown`,
+        `Initialize`, `PCGraphicsFatalDiagnostic`) is small and named; a good next unit.
       - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
         `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
         `PCInitPlatform`/`PCShutdownPlatform`/`PCShutdownRender` (need

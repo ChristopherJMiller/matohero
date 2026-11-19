@@ -1076,18 +1076,18 @@ void PCDISPLAY::CreateOrResetDevice(void) {
                 switch (d3d_result) {
                 case 0x88760868:
                     // STRING: BIONICLE 0x5e3524
-                    PCGraphicsFatalDiagnostic(&pc_display.warning_state, "Lost d3d device. Application will now exit");
+                    PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState, "Lost d3d device. Application will now exit");
                     break;
                 case 0x8876086a:
                     // STRING: BIONICLE 0x5e34f0
-                    PCGraphicsFatalDiagnostic(&pc_display.warning_state, "d3d device unavailable. Application will now exit");
+                    PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState, "d3d device unavailable. Application will now exit");
                     break;
                 case 0x8876017c:
                     // STRING: BIONICLE 0x5e34c0
-                    PCGraphicsFatalDiagnostic(&pc_display.warning_state, "Out of Video Memory. Application will now exit");
+                    PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState, "Out of Video Memory. Application will now exit");
                     break;
                 default:
-                    PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+                    PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState,
                                               // STRING: BIONICLE 0x5e3478
                                               "Failed to create d3d device. Application will now exit.\nError = 0x%x", d3d_result);
                     break;
@@ -1189,7 +1189,7 @@ void PCDISPLAY::InitializeFactory(void) {
     d3d = Direct3DCreate9(32);
     if (d3d == NULL) {
         // STRING: BIONICLE 0x5e3550
-        PCGraphicsFatalDiagnostic(&pc_display.warning_state, "Failed to initialize DirectX");
+        PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState, "Failed to initialize DirectX");
     }
     GetDeviceCaps();
 }

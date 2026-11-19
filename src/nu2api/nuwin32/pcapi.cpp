@@ -61,8 +61,12 @@ extern "C" void PCWriteNuConfig(void);
 
 /* Later in this file. */
 int PCSetRenderTarget(int target);
-extern "C" void PCInitPlatform(HWND hwnd, HINSTANCE instance);
 extern "C" void PCCreateVertexDeclarations(void);
+
+/* Not placed yet (src/stubs). */
+extern "C" void PCInitUnknown5c5060(void);
+extern "C" void NuRndrQueueCreateBuffers(void);
+extern "C" void NuEmptyFolded();
 void PCFlagSetPair(void);
 void PCFlagClearPair(void);
 
@@ -3804,6 +3808,24 @@ extern "C" void PCDetectHardwareFeatures(void) {
     }
 }
 
+/* Sets up the display adapter and frame timer, the keyboard and mouse, the render queue
+ * buffers and the warning box; the frame critical section unless the device is
+ * multithreaded. */
+// FUNCTION: BIONICLE 0x57c490
+extern "C" void PCInitPlatform(HWND hwnd, HINSTANCE instance) {
+    if (!pc_display.multithreaded) {
+        pc_frame_section = NuThreadCreateCriticalSection();
+    }
+    pc_display.InitializeAdapter();
+    pc_display.ResetFrameTimer();
+    nu_keyboard_owner.Setup(hwnd, instance);
+    PCInvalidateRenderTarget();
+    PCInitUnknown5c5060();
+    NuEmptyFolded();
+    NuRndrQueueCreateBuffers();
+    PCNativeWarningDebugState.Initialize();
+}
+
 /* The Intel Extreme Graphics chips (82865G, 82852/855GM, 82845G, 82830M; name ours). */
 // GLOBAL: BIONICLE 0x3513e44
 int pc_intel_extreme_graphics;
@@ -3933,37 +3955,37 @@ extern "C" int PCInitGraphicsCaps(void) {
     if (shader_model == 0) {
         switch (NuLanguageGet()) {
         case 2: /* French */
-            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+            PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState,
                                       // STRING: BIONICLE 0x5e2ea8
                                       "Impossible de lancer ce jeu sur votre ordinateur.\nUne carte graphique compatible avec Pixel Shaders v.1.1 est n\351cessaire.\nLe jeu va maintenant \352tre ferm\351.");
             break;
         case 4: /* German */
-            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+            PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState,
                                       // STRING: BIONICLE 0x5e2e10
                                       "Das Spiel kann auf diesem System leider nicht ausgef\374hrt werden.\nDu brauchst eine Pixel Shader v1.1-kompatible Grafikkarte.\nDas Spiel wird nun beendet.");
             break;
         case 5: /* Italian */
-            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+            PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState,
                                       // STRING: BIONICLE 0x5e2d78
                                       "Purtroppo, il tuo sistema non \350 in grado di eseguire il gioco.\n\310 necessaria una scheda video che supporti Pixel Shaders v1.1.\nIl gioco verr\340 chiuso.");
             break;
         case 3: /* Spanish */
-            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+            PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState,
                                       // STRING: BIONICLE 0x5e2cd8
                                       "Lo sentimos, pero tu ordenador no puede ejecutar este juego.\nSe necesita una tarjeta gr\341fica compatible con Pixel Shaders v1.1.\nEl juego finalizar\341 ahora.");
             break;
         case 8: /* Danish */
-            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+            PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState,
                                       // STRING: BIONICLE 0x5e2c40
                                       "Beklager, men din maskine kan ikke k\370re dette spil.\nDen skal have et grafikkort der underst\370tter Pixel Shaders v1.1.\nSpillet vil nu blive lukket.");
             break;
         case 6: /* Dutch */
-            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+            PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState,
                                       // STRING: BIONICLE 0x5e2ba8
                                       "Helaas is je pc niet geschikt voor dit spel.\nJe hebt een grafische kaart met Pixel Shaders v1.1-ondersteuning nodig.\nHet spel wordt nu afgesloten.");
             break;
         default:
-            PCGraphicsFatalDiagnostic(&pc_display.warning_state,
+            PCGraphicsFatalDiagnostic(&PCNativeWarningDebugState,
                                       // STRING: BIONICLE 0x5e2b18
                                       "Sorry, but your machine is unable to run this game.\nIt requires a graphics card which supports Pixel Shaders v1.1.\nThe game will now exit.");
             break;

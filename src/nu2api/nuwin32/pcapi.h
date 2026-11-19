@@ -10,6 +10,9 @@
  * The Complete Saga (opensagadev/saga-pc, src/nu2api/PCInput.h, GPL-3.0) where its code
  * clearly corresponds (its input runtime is a later, larger rewrite). */
 
+struct HWND__;
+struct HINSTANCE__;
+
 /* A DirectInput device: dinput.h's IDirectInputDevice8 COM interface, through Poll (the
  * methods this file calls are typed). */
 struct NuKeyboardDevice {
@@ -119,6 +122,7 @@ struct NuKeyboardOwner {
     void ScheduleRescan(float interval, int count);
     int HasDevice();
     char *PollKeyboard();
+    void Setup(HWND__ *window, HINSTANCE__ *instance); /* HWND, HINSTANCE */
 };
 
 /* One joystick/keyboard button configuration, as saved in Mappings.dat and the per-config
