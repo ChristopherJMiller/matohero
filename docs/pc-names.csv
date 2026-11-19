@@ -1,0 +1,208 @@
+address,size,file,name,source,confidence,evidence
+0x005717b0,32,pc/nusound.cpp,NuSound3ResumeAfterFocus,saga-pc,certain,same body as saga NuSound3ResumeAfterFocus (CancelPause on both stereo streams)
+0x005717d0,104,pc/nusound.cpp,SoundVoiceManagerPC::UnloadSample,saga-pc,likely,locks sample CS releases sample buffer at +0xc0c stride 0x408 like saga UnloadSample
+0x00571840,502,pc/nusound.cpp,SoundVoiceManagerPC::Init,saga-pc,likely,creates two SoundQueue objects (ctor 573fd0) plus DirectSound setup; saga Init
+0x00571a40,174,pc/nusound.cpp,SoundVoiceManagerPC::SetSampleName,saga-pc,certain,strips _l suffix and appends extension (.wav) like saga SetSampleName
+0x00571af0,791,pc/nusound.cpp,SoundVoiceManagerPC::LoadSample,ours,guess,opens %s.rad / %s%s.rad and reads sample data; saga LoadWavSample equivalent but .rad
+0x00571e10,161,pc/nusound.cpp,SoundVoiceManagerPC::ClearSamples,saga-pc,likely,releases all voices and sample buffers and clears valid/failed bytes
+0x00571ec0,243,pc/nusound.cpp,SoundVoiceManagerPC::AllocateVoice,saga-pc,certain,duplicates sample buffer into voice slot 0-0x1f or 0x20-0x3f; saga AllocateVoice(sample bank)
+0x00571fc0,131,pc/nusound.cpp,SoundVoiceManagerPC::SetVoice,saga-pc,certain,4 args; SetVolume vtable+0x3c then Play(0 0 loop) if not playing
+0x00572050,91,pc/nusound.cpp,SoundVoiceManagerPC::StopVoice,saga-pc,certain,stops and releases voice slot and 3D buffer; decrements active count
+0x005720b0,65,pc/nusound.cpp,SoundVoiceManagerPC::SetVoiceLoopInfo,ours,guess,saga fun_00697700 6 args stores loop key and volume index into voice slot
+0x00572100,101,pc/nusound.cpp,SoundVoiceManagerPC::FindLoopVoice,saga-pc,certain,3 args; scans 0x40 voice slots for matching key else AllocateVoice
+0x00572170,186,pc/nusound.cpp,PCSoundPositionVolume,saga-pc,likely,InvMtxTransform MagSqr fade start/end like saga static (PS2 NuSoundApply3d is a different fuller helper; pc_names.csv NuSoundApply3d is doubtful)
+0x00572230,122,pc/nusound.cpp,SoundVoiceManagerPC::Setup3DVoice,saga-pc,certain,queries 3D buffer IID sets min/max distance and position vtable calls
+0x005722b0,90,pc/nusound.cpp,SoundVoiceManagerPC::SetVolumeTableIndex,saga-pc,certain,volume table lookup (0x34c62d0) clamp -10000 then SetVolume
+0x00572310,70,pc/nusound.cpp,SoundVoiceManagerPC::SetFrequencyParameter,saga-pc,certain,SetFrequency vtable+0x44 from parameter
+0x00572360,6,pc/nusound.cpp,NuFmvGetSoundFactory,saga-pc,certain,returns SoundVoiceManager factory (IDirectSound) used by Bink; replaces PCGetDirectSound
+0x00572370,23,pc/nusound.cpp,SoundVoiceManagerPC::SetOptionD14,saga-pc,likely,sets byte at +0xc14 from bool arg
+0x00572390,323,pc/nusound.cpp,NuSoundSetSampleTable,ps2,certain,builds volume table (log10 -10000.0f) formats %s%s paths and calls SetSampleName; saga NuSound3SetSampleTable
+0x005724e0,400,pc/nusound.cpp,PCSoundSampleWorker,saga-pc,likely,sample loader thread body: WaitForSingleObject on mix event loads/unloads samples; not listed in pc_objects.csv (gap between rows)
+0x00572670,245,pc/nusound.cpp,NuSoundInitPS,ps2,certain,takes NUSOUNDINITINFO; creates SpotManager Event and sample worker thread; saga PCSoundInitialize
+0x00572770,85,pc/nusound.cpp,PCSoundPlayUnpositioned,saga-pc,likely,AllocateVoice then SetVoice with volume table
+0x005727d0,149,pc/nusound.cpp,PCSoundPlayPositioned,saga-pc,likely,PositionVolume + AllocateVoice + Setup3DVoice + SetVoice
+0x00572870,56,pc/nusound.cpp,PCSoundPlayPositionedWrapper,saga-pc,likely,thin wrapper over 5727d0
+0x005728b0,277,pc/nusound.cpp,PCSoundPlayPositionedLoop,saga-pc,likely,uses FindLoopVoice 572100 then positioned play
+0x005729d0,26,pc/nusound.cpp,NuSoundStopStereoStream,ps2,certain,clamps stream 0-1 calls SoundQueue::Stop; saga NuSound3StopStereoStream
+0x005729f0,26,pc/nusound.cpp,NuSoundResumeStereoStream,ps2,certain,SoundQueue::Resume (cmd 5)
+0x00572a10,26,pc/nusound.cpp,NuSoundPauseStereoStream,ps2,certain,SoundQueue::Pause (cmd 4)
+0x00572a30,54,pc/nusound.cpp,NuSoundSetStereoStreamVolume,ps2,certain,volume table clamp then SoundQueue::SetVolume; saga NuSound3SetStreamVolume
+0x00572a70,70,pc/nusound.cpp,NuSound3GetStereoStreamStatus,saga-pc,likely,maps channel id to stream 0/1 then SoundQueue::GetStatus
+0x00572ac0,37,pc/nusound.cpp,NuSoundGetStereoStreamStatus,ps2,certain,stream==0 -> channel 0A else 1A then status; identical to saga
+0x00572af0,169,pc/nusound.cpp,NuSoundPlayStereoPS,ps2,certain,NUSOUNDPLAYSTEREOINFO fields +8 +c +10 +1c +20; Stop then SetStreamFile and SetStreamFlags; saga PCStereoStartPacket
+0x00572ba0,101,pc/nusound.cpp,NuSoundSetRequestTable,ps2,certain,allocs 2*shortcount at .\pc\nusound.cpp line 0x73b and stores table; saga NuSound3SetRequestTable
+0x00572c10,80,pc/nusound.cpp,NuSoundStopStereo,ps2,certain,string >>> NuSoundStopStereo %d then SoundQueue::Stop; saga PCSoundStopStereoChannel
+0x00572c60,100,pc/nusound.cpp,SoundVoiceManagerPC::StopAllVoices,saga-pc,certain,releases all 0x40 voice slots (0x30 stride)
+0x00572cd0,374,pc/nusound.cpp,SoundVoiceManagerPC::UpdateVoices,saga-pc,likely,timeGetTime loop stopping finished voices via StopVoice
+0x00572e50,207,pc/nusound.cpp,NuSoundClose,ps2,likely,deletes stream queues stops sample worker thread frees .\pc\nusound.cpp buffer; saga fun_00697eb0
+0x00572f20,93,pc/nusound.cpp,NuSoundUpdate,ps2,certain,copies request bits SetEvent commit listener then UpdateVoices; saga NuSound3Update
+0x00572f80,32,pc/nusound.cpp,NuSoundKillAllAudio,ps2,likely,stops both stereo streams and all voices; saga NuSound3KillAllAudioWaitEx body
+0x00572fa0,10,pc/nusound.cpp,NuSoundStopSFX,ps2,certain,StopAllVoices only; saga NuSound3StopSFX
+0x00572fb0,120,pc/nusound.cpp,NuFmvStopSound,saga-pc,certain,same body as saga NuFmvStopSound (StopAllVoices stop stereo and wait with Sleep(10)); replaces PCFmvBegin
+0x00573030,42,pc/nusound.cpp,NuSound3SuspendForFocus,saga-pc,certain,StopAllVoices then SoundQueue::SuspendForFocus on both; replaces PCSoundPause
+0x00573060,241,pc/nusound.cpp,SoundVoiceManagerPC::~SoundVoiceManagerPC,saga-pc,likely,static destructor (called from CRT atexit 5b4980); calls 572e50 then releases samples
+0x00573160,212,pc/nusound.cpp,NuSoundInitV,ps2,likely,parses tag list into NUSOUNDINITINFO (switch on tag 1-6) then calls NuSoundInitPS
+0x00573250,332,pc/nusound.cpp,NuSoundPlayStereoV,ps2,certain,parses tag list into NUSOUNDPLAYSTEREOINFO then calls 572af0
+0x005733d0,10,pc/nusound.cpp,PCSetSampleFilenameExtension,ours,likely,stores global 0x34d7014 used by SetSampleName; called from command line parsing
+0x005733e0,157,pc/nusound.cpp,WavReader::FindChunk,saga-pc,likely,ReadFile+SetFilePointer chunk scan
+0x00573480,41,pc/nusound.cpp,WavReader::SkipChunk,saga-pc,likely,SetFilePointer over chunk
+0x005734b0,367,pc/nusound.cpp,WavReader::Open,saga-pc,certain,CreateFile RIFF WAVE fmt  data chunks
+0x00573620,24,pc/nusound.cpp,WavReader::GetSize,saga-pc,likely,(end-start sample)*blockalign
+0x00573640,157,pc/nusound.cpp,WavReader::Read,saga-pc,likely,SetFilePointer+ReadFile returning E_FAIL on error
+0x005736e0,103,pc/nusound.cpp,WavReader::SeekTime,saga-pc,likely,float seconds to sample clamp
+0x00573750,123,pc/nusound.cpp,SoundQueue::SendCommand,saga-pc,certain,CS enqueue into 8-entry ring (saga uses 32) then SetEvent
+0x005737d0,816,pc/nusound.cpp,SoundQueue::FillBuffer,saga-pc,likely,DSERR_BUFFERLOST handling reads WavReader into DirectSound buffer
+0x00573b10,751,pc/nusound.cpp,SoundQueue::Run,saga-pc,certain,worker thread body WaitForMultipleObjects; opens WavReader fills buffers
+0x00573e20,81,pc/nusound.cpp,SoundQueue::SetStreamFile,saga-pc,certain,copies path to +0xf8 and offset to +0x304 then SendCommand(1)
+0x00573e80,29,pc/nusound.cpp,SoundQueue::SetStreamFlags,saga-pc,certain,SendCommand(2 flags)
+0x00573ea0,22,pc/nusound.cpp,SoundQueue::Stop,saga-pc,certain,SendCommand(3)
+0x00573ec0,22,pc/nusound.cpp,SoundQueue::Pause,saga-pc,certain,SendCommand(4)
+0x00573ee0,22,pc/nusound.cpp,SoundQueue::Resume,saga-pc,certain,SendCommand(5)
+0x00573f00,31,pc/nusound.cpp,SoundQueue::SetVolume,saga-pc,certain,buffer vtable+0x3c SetVolume
+0x00573f20,46,pc/nusound.cpp,SoundQueue::GetStatus,saga-pc,likely,returns 0/1/2 from state and pending count
+0x00573f50,44,pc/nusound.cpp,SoundQueue::SuspendForFocus,saga-pc,certain,lock then Stop (vtable+0x48) set flag +0x324
+0x00573f80,60,pc/nusound.cpp,SoundQueue::CancelPause,saga-pc,certain,Play (vtable+0x30) unlock clear flag
+0x00573fc0,10,pc/nusound.cpp,PCSoundStreamWorker,saga-pc,certain,thread entry thunk calling SoundQueue::Run (573b10); not listed in pc_objects.csv
+0x00573fd0,738,pc/nusound.cpp,SoundQueue::SoundQueue,saga-pc,certain,ctor: CreateEvent CreateThread SetThreadPriority ResumeThread
+0x005742e0,212,pc/nusound.cpp,SoundQueue::~SoundQueue,saga-pc,likely,CancelPause SendCommand Sleep CloseHandle DeleteCriticalSection
+0x005743c0,496,pcapi.cpp,PC_INPUT_RUNTIME::PC_INPUT_RUNTIME,saga-pc,likely,ctor memsets runtime calls InitConfiguration InitKeyboardProfiles; sets key name table by language
+0x005745e0,24,pcapi.cpp,PC_INPUT_RUNTIME::ClearInputRecordCount,ours,guess,stores 0 at +0x31c4 (record count)
+0x00574600,114,pcapi.cpp,PC_INPUT_RUNTIME::SetMouseSmoothing,ours,likely,(f32 threshold i32 motion f32 ramp) saga fun_006d3630
+0x00574680,10,pcapi.cpp,PcInput_GetRuntime,ours,likely,returns global 0x34d7018 (nu_input_state); saga fun_006d36c0
+0x00574690,163,pcapi.cpp,PC_INPUT_RUNTIME::AutoConfigurePads,saga-pc,likely,loops pads and calls bind config (7 port)
+0x00574740,129,pcapi.cpp,PC_INPUT_RUNTIME::ClearDeviceBindings,ours,guess,zeroes 12x32 binding words at +0x120 per device
+0x005747d0,403,pcapi.cpp,PC_INPUT_RUNTIME::InitializeDefaultRecords,saga-pc,certain,ResetInputRecords then ~24 AddInputRecord calls
+0x00574970,88,pcapi.cpp,PC_INPUT_RUNTIME::GetDeviceCounts,saga-pc,likely,(port *buttons *axes *povs) saga fun_006d3710
+0x005749d0,43,pcapi.cpp,PC_INPUT_RUNTIME::HasConfig,ours,guess,FindConfig != NULL
+0x00574a00,151,pcapi.cpp,PC_INPUT_RUNTIME::PromoteConfig,saga-pc,guess,151 bytes copies config into record table
+0x00574aa0,31,pcapi.cpp,PC_INPUT_RUNTIME::PromoteConfig,ours,guess,31-byte overload calling 574a00 with primary table and 64
+0x00574ac0,336,pcapi.cpp,PC_INPUT_RUNTIME::WriteConfiguration,saga-pc,likely,writes Mappings.dat with VPAM magic then text and dat configs
+0x00574c10,290,pcapi.cpp,PC_INPUT_RUNTIME::ReadConfiguration,saga-pc,likely,reads Mappings.dat checks VPAM magic
+0x00574d40,125,pcapi.cpp,PC_INPUT_RUNTIME::InitConfiguration,saga-pc,likely,builds %s\%s\%s\ folder then ReadConfiguration
+0x00574dc0,105,pcapi.cpp,PC_INPUT_RUNTIME::SaveConfiguration,saga-pc,likely,builds folder then WriteConfiguration
+0x00574e30,175,pcapi.cpp,PC_INPUT_RUNTIME::SanitizeConfigName,saga-pc,likely,per-char filter loop
+0x00574ee0,230,pcapi.cpp,PC_INPUT_RUNTIME::WriteConfigDat,ours,guess,writes per-config .dat file
+0x00574fd0,290,pcapi.cpp,PC_INPUT_RUNTIME::WriteConfigText,saga-pc,likely,writes .txt via FormatConfigText
+0x00575100,1386,pcapi.cpp,PC_INPUT_RUNTIME::FormatConfigText,saga-pc,certain,//analogue thumb sticks //Guid stuff strings
+0x00575670,1321,pcapi.cpp,PC_INPUT_RUNTIME::ExportConfig,saga-pc,likely,called with port config from player-save wrapper 57a210
+0x00575ba0,304,pcapi.cpp,PC_INPUT_RUNTIME::FindConfig,saga-pc,likely,scans secondary primary and static USB Joystick table
+0x00575cd0,267,pcapi.cpp,PC_INPUT_RUNTIME::FindConfigByName,saga-pc,likely,name compare over same tables (saga fun_006d4500)
+0x00575de0,993,pcapi.cpp,PC_INPUT_RUNTIME::BindPreferredConfig,saga-pc,guess,FindConfig plus inlined InstallConfig (commands stride 6 at +0x31d0)
+0x005761f0,213,pcapi.cpp,PC_INPUT_RUNTIME::InitKeyboardProfiles,saga-pc,likely,KeyboardMouse/Keyboard names and default configs
+0x005762d0,180,pcapi.cpp,PC_INPUT_RUNTIME::InitXInputCaps,saga-pc,likely,product 0x028e045e special case
+0x00576390,1553,pcapi.cpp,PC_INPUT_RUNTIME::SampleDevice,saga-pc,likely,XInputGetState and DirectInput sampling of a port
+0x005769b0,59,pcapi.cpp,PC_INPUT_RUNTIME::PollKeyboardOnce,ours,guess,calls NuKeyboardOwner::PollKeyboard (inlined in saga ReadSample)
+0x005769f0,814,pcapi.cpp,PC_INPUT_RUNTIME::UpdateMouse,saga-pc,likely,mouse axis integration per frame
+0x00576d20,1591,pcapi.cpp,PC_INPUT_RUNTIME::TranslateBindings,saga-pc,likely,6 args (port out valid raw mouse keys) axis scaling by 0x8000
+0x00577380,34,pcapi.cpp,PC_INPUT_RUNTIME::ResetMouseAccumulation,ours,guess,sets +0x30f9 and +0x306c=-1
+0x005773b0,48,pcapi.cpp,PC_INPUT_RUNTIME::SetKeyboardUiOverride,ours,guess,stores byte at +0x31be and resets mouse state on change
+0x005773e0,215,pcapi.cpp,PC_INPUT_RUNTIME::InitializeDefaultSettings,ours,guess,sets default deadzone-like fields
+0x005774c0,101,pcapi.cpp,PC_INPUT_RUNTIME::FindRecordForAxis,ours,guess,scan input records kind 3 matching axis
+0x00577530,101,pcapi.cpp,PC_INPUT_RUNTIME::FindRecordForButton,ours,guess,sibling of 5774c0
+0x005775a0,799,pcapi.cpp,PC_INPUT_RUNTIME::CombineUiButtons,saga-pc,likely,(port buttons) masks 0x810/0x850 and ORs 0x40
+0x005778c0,114,pcapi.cpp,PC_INPUT_RUNTIME::CopyBindings,saga-pc,guess,copies 0x80 bytes between per-device and shared key state
+0x00577940,27,pcapi.cpp,PC_INPUT_RUNTIME::GetKeyAction,ours,guess,returns byte [this+4*i+0x2fe0]
+0x00577960,1298,pcapi.cpp,PC_INPUT_RUNTIME::CaptureBinding,saga-pc,guess,scans all 12 ports for new input (excluded mask +0x2fd0 result +0x2fdc)
+0x00577e80,802,pcapi.cpp,PC_INPUT_RUNTIME::ReadSample,saga-pc,likely,10 args from NuPadReadPS; rescan timer then SampleDevice/Translate/Combine
+0x005781b0,71,pcapi.cpp,PC_INPUT_RUNTIME::CommitMouseRanges,ours,guess,copies three words +0x2f9c to +0x3070
+0x00578200,122,pcapi.cpp,PC_INPUT_RUNTIME::ResetInputRecords,saga-pc,certain,clears 0x20 records stride 6 count at +0x31c4
+0x00578280,1142,pcapi.cpp,PC_INPUT_RUNTIME::GetCtrlInputString,ours,guess,builds names with %s %d and %s %s formats; wrapped by 57a3e0
+0x00578730,80,pcapi.cpp,PC_INPUT_RUNTIME::AddInputRecord,saga-pc,certain,append if count<0x20 via InsertInputRecord
+0x00578780,247,pcapi.cpp,PC_INPUT_RUNTIME::InsertInputRecord,saga-pc,certain,GameInput Duplicated assert
+0x00578880,122,pcapi.cpp,PC_INPUT_RUNTIME::GetInputRecord,ours,guess,reads 4 fields of record index
+0x00578900,817,pcapi.cpp,PC_INPUT_RUNTIME::AssignBinding,saga-pc,guess,817 bytes called by 57a280/57a2b0 wrappers
+0x00578c40,1053,pcapi.cpp,IsXInputProduct,saga-pc,likely,WMI via CoCreateInstance CoSetProxyBlanket
+0x00579060,983,pcapi.cpp,ConfigureJoystickRanges,saga-pc,guess,983 bytes called from enum callback; sets DInput axis ranges
+0x00579440,840,pcapi.cpp,InputEnumDevices,saga-pc,likely,DirectInput enum callback passed from Setup and RescanDevices; calls IsXInputProduct
+0x00579790,17,pcapi.cpp,NuKeyboardOwner::GetField24,ours,guess,returns [this+0x24]
+0x005797b0,90,pcapi.cpp,PcInput_EnableKeyboards,saga-pc,likely,memset of key arrays g34d7128 g34d7348
+0x00579810,50,pcapi.cpp,PcInput_DisableAllKeyboards,saga-pc,likely,tiny key array reset
+0x00579850,580,pcapi.cpp,NuKeyboardOwner::Setup,saga-pc,certain,DirectInput8Create then new PC_INPUT_RUNTIME then enum devices
+0x00579aa0,80,pcapi.cpp,NuKeyboardOwner::GetMouseCaps,saga-pc,guess,two out pointers (saga fun_006d5720 axes buttons)
+0x00579af0,150,pcapi.cpp,NuKeyboardOwner::SetMouseCooperative,saga-pc,likely,uses window handle g34b6ce8
+0x00579b90,145,pcapi.cpp,NuKeyboardOwner::PollMouse,saga-pc,certain,double-buffered mouse samples g34d7028 index g34d7349
+0x00579c30,421,pcapi.cpp,NuKeyboardOwner::RescanDevices,saga-pc,certain,XInputGetCapabilities loop InitXInputCaps then re-enumerate
+0x00579de0,317,pcapi.cpp,NuKeyboardOwner::Shutdown,saga-pc,likely,releases devices; called from 57c4f0
+0x00579f20,44,pcapi.cpp,NuKeyboardOwner::DestroyRuntime,ours,guess,ClearInputRecordCount then operator delete
+0x00579f50,41,pcapi.cpp,NuKeyboardOwner::ScheduleRescan,saga-pc,likely,sets 3 timer fields; called from Setup and WindowProc
+0x00579f80,25,pcapi.cpp,NuKeyboardOwner::HasDevice,saga-pc,guess,tiny predicate (saga fun_006d5980)
+0x00579fa0,371,pcapi.cpp,NuKeyboardOwner::PollKeyboard,saga-pc,certain,double buffered key arrays g34d7348 g34d7128
+0x0057a120,49,pcapi.cpp,PC_INPUT_RUNTIME::ClearPolledFlags,ours,guess,zeroes +0x1b84 +0x1b88 +0x1b89 (same fields ctor clears)
+0x0057a160,32,pcapi.cpp,PcInput_GetMouseDeltaX,ours,guess,short at +0x2fa8 times float constant
+0x0057a180,32,pcapi.cpp,PcInput_GetMouseDeltaY,ours,guess,short at +0x2faa times float constant
+0x0057a1a0,108,pcapi.cpp,PcInput_ScanForAnyInput,saga-pc,likely,(excluded kinds *out *out) sets scan flags and returns result at +0x2fdc
+0x0057a210,104,pcapi.cpp,PcInput_SavePlayerConfig,ours,likely,same sequence as saga fun_006da360 (ExportConfig PromoteConfig SaveConfiguration)
+0x0057a280,48,pcapi.cpp,PcInput_AssignBinding,ours,guess,thin wrapper calling AssignBinding with 6 args
+0x0057a2b0,122,pcapi.cpp,PcInput_RebindAction,ours,guess,finds record then AssignBinding
+0x0057a330,176,pcapi.cpp,PcInput_ClearBindings,ours,guess,clears key action arrays for all or one device
+0x0057a3e0,46,pcapi.cpp,PcInput_GetCtrlInputString,saga-pc,likely,returns static buffer 0x34d7350 via GetCtrlInputString
+0x0057a410,32,pcapi.cpp,PcInput_CopyBindings,ours,guess,wrapper for 5778c0
+0x0057a430,24,pcapi.cpp,PcInput_CommitMouseRanges,ours,guess,wrapper for 5781b0
+0x0057a450,32,pcapi.cpp,PcInput_PortIsKeyboard,saga-pc,likely,NuPadGetPort(player)==10
+0x0057a470,56,pcapi.cpp,PcInput_PortIsKeyboardMouse,ours,guess,port 10 or 11
+0x0057a4b0,13,pcapi.cpp,PcInput_SetCreateCallback,ours,guess,stores callback 0x34d7330 invoked by ctor
+0x0057a4c0,126,pcapi.cpp,PcInput_GetActiveActionMask,ours,guess,bitmask of records with active key action
+0x0057a540,17,pcapi.cpp,NuPadRead,ps2,certain,PC wrapper around NuPadReadMapped (56c3f0); existing name
+0x0057a560,20,pcapi.cpp,PcInput_GetMouseSample,saga-pc,guess,returns g34d7028+(idx<<7) (saga fun_006d6080)
+0x0057a580,24,pcapi.cpp,PcInput_PollKeyboard,ours,guess,wrapper for 5769b0
+0x0057a5a0,69,pcapi.cpp,NuPadReadPS,ps2,certain,10 args forwarded to ReadSample; existing name
+0x0057a5f0,10,pcapi.cpp,NuPad_Interface_GetMaxDevices,saga-pc,likely,returns 12; replaces NuPadGetMaxDevicesPS
+0x0057a600,7,pcapi.cpp,NuPCZeroFolded,ours,certain,return 0 folded; existing name
+0x0057a610,28,pcapi.cpp,PcInput_SetKeyboardUiOverride,ours,guess,wrapper for 5773b0
+0x0057a630,10,pcapi.cpp,PcInput_ClearPolledFlags,ours,guess,wrapper for 57a120; replaces PCFmvEnd (also called from frame code 57c3c0)
+0x0057a640,26,pcapi.cpp,PcInput_KeyDown,ours,guess,byte from current key page
+0x0057a660,101,pcapi.cpp,PcInput_KeyChanged,ours,guess,xor of current and previous key pages
+0x0057a6d0,10,pcapi.cpp,PcInput_GetKeyboardOverride,ours,guess,returns global 0x34d7334
+0x0057a6e0,444,pcapi.cpp,WindowProc,saga-pc,certain,SetCursor DestroyWindow PostQuitMessage DefWindowProc; schedules rescan
+0x0057a8c0,377,pcapi.cpp,SetAccessibility,saga-pc,certain,SystemParametersInfoA sticky/toggle/filter keys
+0x0057aa40,348,pcapi.cpp,PcReadRegistryLanguage,ours,guess,RegOpenKeyEx value LanguageVal
+0x0057ac00,30,pcapi.cpp,SkipArgumentSpaces,saga-pc,certain,command line helper
+0x0057ac20,125,pcapi.cpp,ParseArgumentToken,saga-pc,certain,command line helper
+0x0057aca0,265,pcapi.cpp,ParsePlatformArguments,saga-pc,certain,-RelaunchMCE and GetModuleFileName
+0x0057adb0,170,pcapi.cpp,PcIsVistaOrLater,ours,likely,VerifyVersionInfoA major 6; saga fun_006dd0e0
+0x0057ae60,397,pcapi.cpp,PcCheckGamePermissions,ours,guess,CoCreateInstance and Insufficient Permissions MessageBox
+0x0057aff0,585,pcapi.cpp,CreateGameWindow,saga-pc,certain,RegisterClassEx gameicon.ico CreateWindowEx TTales mutex
+0x0057b240,92,pcapi.cpp,PcShutdown,saga-pc,certain,CoUninitialize SetAccessibility restore PcRelaunchMediaCenter
+0x0057b2a0,139,pcapi.cpp,PcRelaunchMediaCenter,saga-pc,certain,%SystemRoot%\ehome\ehshell.exe ShellExecute
+0x0057b330,287,pcapi.cpp,WinMain,saga-pc,certain,SPI get sticky keys SetPriorityClass calls game main 401ee0
+0x0057b450,10,pcapi.cpp,PCGetConfigTable,ours,guess,returns address 0x34d73d0
+0x0057b460,18,pcapi.cpp,PCSetConfigValue,ours,likely,table[i]=v at 0x34d73d0; many game callers
+0x0057b480,15,pcapi.cpp,PCGetConfigValue,ours,likely,returns table[i]
+0x0057b490,70,pcapi.cpp,PCProcessMessages,ours,certain,PeekMessage loop returning 0 on WM_QUIT; existing name (saga nuwin.c)
+0x0057b4e0,416,pcapi.cpp,PCLoadNuConfig,ours,guess,nuconfig.txt parse into 0x34d73d0 table
+0x0057b680,37,pcapi.cpp,PcGetUserFolder,saga-pc,likely,SHGetFolderPathA wrapper
+0x0057b6b0,148,pcapi.cpp,PCOptionsBuildFolder,saga-pc,likely,company\product folder with GetFileAttributes SHCreateDirectoryEx; replaces PCGetSaveFolder
+0x0057b750,429,pcapi.cpp,PCBuildUserFilePath,ours,guess,folder plus CreateDirectoryA; called by file save code and config IO
+0x0057b900,13,pcapi.cpp,PCSetHwParam_6189dc,ours,guess,stores arg in 0x6189dc; called from startup 57d20a area
+0x0057b910,22,pcapi.cpp,PCSetHwParam_6189e0,ours,guess,stores two args in 0x6189e0 and 0x6189e4
+0x0057b930,13,pcapi.cpp,PCSetHwParam_34d7618,ours,guess,stores arg in 0x34d7618
+0x0057b940,19,pcapi.cpp,PCFrameLock,ours,likely,NuThreadCriticalSectionBegin(0x35133b4); existing name
+0x0057b960,19,pcapi.cpp,PCFrameUnlock,ours,likely,NuThreadCriticalSectionEnd(0x35133b4); existing name
+0x0057b980,36,pcapi.cpp,PCSetWorldIdentity,ours,guess,identity matrix then d3dSetTransform(0x100)
+0x0057b9b0,25,pcapi.cpp,PCInvalidateRenderTarget,ours,guess,sets 0x34dc890=1 and current target -1
+0x0057b9d0,63,pcapi.cpp,NudxTx_GetTextureSurface,string,likely,"error text NudxTx_GetTextureSurface , pTexture = NULL; GetSurfaceLevel vtable+0x48; replaces PCGetSurfaceLevel"
+0x0057ba10,60,pcapi.cpp,NudxTx_GetTextureDesc,ours,guess,GetLevelDesc error text; neighbour of NudxTx_GetTextureSurface
+0x0057ba50,44,pcapi.cpp,PCBeginScene,ours,likely,called by NuRndrBeginScene; sets render target then d3dBeginScene 580b10
+0x0057ba80,10,pcapi.cpp,PCReturnTrue,ours,likely,returns 1
+0x0057ba90,386,pcapi.cpp,PCReleaseRenderResources,ours,guess,device lost/shutdown release of render targets and shaders
+0x0057bc20,146,pcapi.cpp,PCRecreateRenderResources,ours,guess,after device reset; pairs with 57ba90
+0x0057bcc0,89,pcapi.cpp,PCSetVideoMode,ours,guess,4 args using PCDISPLAY methods 581fc0/581fa0/582040
+0x0057bd20,27,pcapi.cpp,PCDisplaySetParams,ours,guess,3 args forwarded to PCDISPLAY 583110
+0x0057bd40,15,pcapi.cpp,PCDisplayCall_5831e0,ours,guess,no-arg forward to PCDISPLAY 5831e0
+0x0057bd50,34,pcapi.cpp,PCSetBackBufferTarget,ours,guess,GetBackBuffer then 5815c0
+0x0057bd80,32,pcapi.cpp,PCReleaseComObject,ours,likely,Release vtable+8 and null; folded-ish NuPCGeomRelease caller 558670
+0x0057bda0,75,pcapi.cpp,NudxTx_CreateTexture,ours,guess,wraps d3d create texture 580c40 rendertarget switch; replaces PCCreateTexture
+0x0057bdf0,189,pcapi.cpp,PCSaveScreenshot,ours,guess,0x60c stack path formatting calls D3DX save
+0x0057beb0,1220,pcapi.cpp,PCDrawFullscreenQuad,ours,guess,sets render target begin/end scene vertex decl and draws with 0.5f/1.0f constants
+0x0057c380,63,pcapi.cpp,PCStoreVec3,ours,guess,stores three args into 0x34d7a44..4c and out struct
+0x0057c3c0,173,pcapi.cpp,PCClear,ours,guess,called from NuRndrClear (53ade0); uses back buffer and 57beb0
+0x0057c470,10,pcapi.cpp,PCGetScreenWidth,ours,guess,returns 0x3513660
+0x0057c480,10,pcapi.cpp,PCGetScreenHeight,ours,guess,returns 0x3513664
+0x0057c490,92,pcapi.cpp,PCInitPlatform,ours,guess,display init then NuKeyboardOwner::Setup then calls 5af030 folded stubs
+0x0057c4f0,40,pcapi.cpp,PCShutdownPlatform,ours,guess,NuKeyboardOwner::Shutdown then 57ba90 and display release
+0x0057c520,440,pcapi.cpp,PCSetRenderTarget,ours,guess,called from PCBeginScene; d3dSetRenderTarget and viewport
+0x0057c6e0,279,pcapi.cpp,PCResetDevice,ours,guess,frame lock then d3d reset sequence
+0x0057c800,35,pcapi.cpp,PCShutdownRender,ours,guess,calls 583bf0 plus folded zero stubs
+0x0057c830,100,pcapi.cpp,PCPickClosestValue,ours,guess,loop with abs and 10000 threshold over int array
+0x0057c8a0,15,pcapi.cpp,PCGetBackBuffer,ours,likely,wraps PCDISPLAY::GetBackBuffer 583200 (used by NuRndrClear)
+0x0057c8b0,19,pcapi.cpp,PCDisplayCall_583390,ours,guess,forwards arg to PCDISPLAY 583390
