@@ -125,10 +125,6 @@ void NuRndrUpdateCameraPlane(void) {
 }
 
 /* Sets a shader description to its defaults (name ours). */
-// STUB: BIONICLE 0x544760
-void NuShaderMtlDescInit(NUSHADERMTLDESC *desc) {
-}
-
 /* Releases and builds the PC shader of a material's description (names ours). */
 // STUB: BIONICLE 0x58b980
 void NuPCShaderRelease(int shader) {

@@ -1873,6 +1873,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         were waiting for these. `eduiMenuAddItem` and `AddItemLast` are one ICF-folded
         function at `0x4f7380`.
       - Part 2 starts at `0x4f88d0`.
+- [ ] `nu3d/pc/nustream.c` (`0x544260`–`0x5447b9`, new): `NuRndrTriStrip3dClip` and
+      `NuShaderMtlDescInit` exact. Left: `NuRndrTriStrip3dQueue` (`0x544260`, 1.2 KB, name
+      ours; the render queue's vertex helpers inlined and the loop unrolled by four).
 - [x] `nusound3/pc/nusound.cpp` (the PC sound layer, `0x5717b0`–`0x5743b4`): 47 exact +
       1 effective of 66.
       - Covers the `SoundVoiceManagerPC` voices (0x30-byte slots), the NuSound API entry

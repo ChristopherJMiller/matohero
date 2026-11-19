@@ -1,0 +1,35 @@
+#include <string.h>
+
+#include "numtl.h"
+#include "nurndr.h"
+
+/* The PC's own stream file (PS2: nu3d/ps2/nustream.c, the VU streams, which the PC
+ * doesn't have): triangle strips through the render queue and the shader material
+ * description's defaults. The file name is the PS2 object this code stands in for. */
+
+/* Draws a triangle strip through the render queue (not decompiled yet; src/stubs, name
+ * ours: its arguments are in a different order from NuRndrTriStrip3dClip's). */
+int NuRndrTriStrip3dQueue(NUVTX_TC1 *vtx, NUMTL *mtl, NUMTX *wm, int cnt);
+
+// FUNCTION: BIONICLE 0x544740
+int NuRndrTriStrip3dClip(NUVTX_TC1 *vtx, int cnt, NUMTX *wm, NUMTL *mtl) {
+    return NuRndrTriStrip3dQueue(vtx, mtl, wm, cnt);
+}
+
+/* Clears a shader material description to its defaults: no layer textures, white UV
+ * scales, the default colour and flags. */
+// FUNCTION: BIONICLE 0x544760
+void NuShaderMtlDescInit(NUSHADERMTLDESC *desc) {
+    if (desc != NULL) {
+        memset(desc, 0, sizeof(NUSHADERMTLDESC));
+        desc->unknown_024 = 1.0f;
+        desc->unknown_034 = 1.0f;
+        desc->layer_tid[0] = -1;
+        desc->layer_tid[1] = -1;
+        desc->layer_tid[2] = -1;
+        desc->layer_tid[3] = -1;
+        desc->flags = 0x1000;
+        desc->unknown_014 = 0xff8080ff;
+        desc->unknown_100 |= 0x101;
+    }
+}
