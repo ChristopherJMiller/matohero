@@ -2,7 +2,8 @@
 """Regenerate docs/progress.md from a reccmp run.
 
 Counts against the game + engine code only: every function Ghidra found below
-the statically linked CRT (ghidra/export/functions.csv). Functions are grouped into
+the statically linked CRT (ghidra/export/functions.csv), plus annotated functions Ghidra
+missed. Functions are grouped into
 original modules through orig/ps2proto/pc_objects.csv when it exists.
 
   tools/progress.py            run reccmp, rewrite docs/progress.md, print the summary
@@ -60,6 +61,19 @@ def main():
     subprocess.run([str(ROOT / "tools" / "reccmp"), "reccmp", "--target", "BIONICLE", "--silent",
                     "--json", str(REPORT)], check=True, capture_output=True)
     entries = json.load(open(REPORT))["data"]
+    # Functions Ghidra missed (small callbacks reached only through tables, statics after
+    # data) that we've annotated: none fall inside a function Ghidra found, so each one is
+    # added with the bytes up to the next known function start, less trailing int3/nop
+    # alignment padding.
+    import offsetmatch
+    orig = offsetmatch.Image(offsetmatch.ORIG)
+    starts = sorted(set(funcs) | {int(e["address"], 16) for e in entries
+                                  if int(e["address"], 16) < LIBRARY_START})
+    for i, a in enumerate(starts):
+        if a not in funcs:
+            size = (starts[i + 1] if i + 1 < len(starts) else LIBRARY_START) - a
+            code = orig.read(a, size)
+            funcs[a] = len(code.rstrip(b"\xcc\x90")) or size
     # Identical code that reccmp scores below 100% because it can't name an address
     # (tools/offsetmatch.py) counts as effective.
     import offsetmatch
