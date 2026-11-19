@@ -2119,6 +2119,35 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         GUIDs defined and annotated; `tools/dupcheck.py` checks wide `STRING` literals too.
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
+- [ ] `gameapi/gui/guimaker/GuiParser.cpp` (`0x4bdac0`–`0x4c0f10`, new; Sonnet workers,
+      2026-11-19): about 90 functions, ~85 exact, with the command tables (`guiWindow_com`,
+      `guiMaker_com` and the per-type ones) defined. Near: `GUIWindowOnEvent` 97%,
+      `fnGUIWindowAlign`/`VAlign` ~85%, `fnGUILanguage`/`fnGUIEnd` 97%, `fnGUIDisplay` 82%,
+      the three `GUIWindowAdd*` bolt-on creators 83%, `fnGUIWindowAction` 69%,
+      `fnParseBegin` 60%. `guimaker.h` has the PC layouts (vptr first, then `MemPool`;
+      `GUIWindow` +0xc after `flags`). The GUI classes' virtuals are stubbed from their
+      vtables. `GuiParserKeepPlatformTag` is ours (keeps the static helper at `0x4bf0c0`
+      from being dropped). The three `confile_*` BSS globals can't be laid out as the
+      original. Next: `GuiMaker.o` (`0x4b44a0`, 155 functions) and `GuiActions.o`
+      (`0x4c0f20`).
+- [ ] `gameapi/edlevel/edlevel.cpp` (`0x4fe320`–`0x4ff61a`, new; a Sonnet worker): 21 of 27
+      exact. Near: `DrawInfoText` 78%, `DrawButtonText` 63%, `EdFileInputStream`'s
+      deleting destructor 91% (ICF), `WriteStream`, `LevelEditor::LevelEditor` 95%, `Load`
+      69%. New `edbase.h` (the stream, settings and editor base classes); its stream
+      classes have placeholder virtuals until `edstream.cpp` (`0x533e90`) is done.
+- [ ] `gameapi/DynoSDK` (Sonnet worker): `RigidBody.cpp` (the object starts at
+      `0x59b2b0`; `0x59a930`–`0x59b280` is DynoScene/Island code), `Material.cpp`,
+      `SphereGeom.cpp` (`0x59ebc0`–`0x59f1d0`), `BoxGeom.cpp` (`0x59f240`–`0x5a06ef`),
+      `Toolkit/Memory.cpp`: 34 exact. `Geoms/Geom.cpp` has `SetBody`/`SqrDistance` and the
+      folded base virtuals (from the `Geom` and `GjkConvex` vtables, `0x5f11b8`/
+      `0x5f0f98`). Left: BoxGeom's `UpdateMinMax`, `SqrDistance`, `RayCast`, `SphereCast`,
+      `SupportPoint`, `SupportFeature`; `~BoxGeom` (`0x59fe10`, 50%, unannotated);
+      `DynoScene.cpp`. The inline pool allocator leaves pointers in other registers
+      (`SetSpecial`, both `Clone`s).
+- [ ] `nu3d/pc/nuhgobj.c` (`0x545010`–`0x546143`, new; a Sonnet worker): 7 of 13 exact.
+      Near: `NuGHGLoad` 93%, `NuGHGBindLayers` 98.7% (effective), `NuGHGCreateTextures` 61%,
+      `NuGHGCreateBuffers` 60%, `NuGHGFixupGobj` 34%, `NuGHGFixup` 34%. `nuhgobj.h` has the
+      PC geometry structs and `NUHGOBJ`'s PC fields.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.
       Started by a stopped worker; `Draw` (with its quadrant jump table), `CalcMapSegment`,
       `FixTC`/`FixTC2` finished here.

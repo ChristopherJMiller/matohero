@@ -216,6 +216,36 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **The hook DLL binds `// VTABLE:` tables to the exe's.** Our code constructs objects
+  (inline constructors store the vtable); through our own table they'd reach placeholder
+  virtuals (`LevelEditor::ReadStream` crashed on `EdFileInputStream`'s `return 0` stream
+  functions). Annotate the vtable of any class our code constructs. reccmp's vftable rows
+  are data: `hook.py` no longer hooks them like functions.
+- **Vector deleting destructors are weak aliases.** MSVC emits `??_E` as a weak external
+  for `??_G` when a class has no `operator delete[]`; the map lists both at one address.
+  `hook.py` follows the alias (it once left `??_E` unresolved and the DLL unlinkable).
+- **Check an object's real extent before starting.** `objinfo`'s regions can include
+  neighbours: `RigidBody.o` starts at its first method (`0x59b2b0`), not `0x59a930`;
+  `edlevel.cpp` at `0x4fe320`. Look at what the first functions call and are called by.
+- **Template instantiations take `// TEMPLATE:`** with the instantiated name on the next
+  comment line (`// MemoryPoolAllocator::CreateObject<GUIText>`); `FUNCTION` on an
+  explicit instantiation matches nothing.
+- **Unreferenced statics are dropped, data too.** Keep a static helper alive with a
+  non-static caller until its real caller is decompiled (`GuiParserKeepPlatformTag`);
+  globals between two statics can't be kept for layout.
+- **A static called from one place gets a register convention** (`NuHGobjDestroyLoaded`
+  takes its argument in `eax`); originals that were cdecl must not be static
+  (`NuGHGCheckHeader`).
+- **`switch (x) { case 1: …; default: … }` is `dec eax; je`; `if (x != 1)` is `cmp eax,
+  1`** (`NuHGobjDestroy`, 96% → 100%).
+- **`a <= b` on floats gives `jp`; `!(a > b)` gives the original's `test ah, 0x41; je`**
+  (`SphereGeom::SphereCast`). `volatile` keeps zero-fill stores MSVC would drop as dead
+  (`BoxGeom::GetInertiaTensor`).
+- **File-scope globals the original reloads before every store are not `static`**
+  (`edLevelInit`, 32% → 100%); a `static` one is cached in a register.
+- **Placement `new` brings in `<new>`'s inline placement operators.** Library markers then
+  need full signatures (`operator delete(void *)`), or reccmp binds the plain name to the
+  placement one and calls elsewhere stop matching.
 - **A huge global array swallows unrelated constants in reccmp.** Any immediate that
   falls inside a declared global's address range is shown as an offset into it: declared at
   its real 31 MB, `nurndr_dwa_pool` turned `NuRndrShadowDirCol`'s `0x7f7f7f` into a
