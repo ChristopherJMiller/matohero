@@ -65,10 +65,23 @@ iterations, and the detailed entries below get updated as usual.
    counterpart. opensagadev/saga-pc (GPL-3.0, a PC decomp of the LEGO Star Wars sequel)
    has the PC-side sources and names. The results go in `docs/pc-names.csv`, one region at
    a time:
-   - A: `0x5717b0`–`0x57c8d0`, 205 functions
-   - B: `0x57c8d0`–`0x5809e0`
-   - C: `0x5809e0`–`0x594060`, the `d3d*` wrappers
-   - The unidentified `0x594060`–`0x5b4a34`: 373 functions, 127 KB
+   - Done, A–C (`0x5717b0`–`0x594060`, 554 rows: 144 certain, 188 likely, 222 guess).
+     The files are:
+     - `pc/nusound.cpp`
+     - `pcapi.cpp` (to `0x580a5f`, maybe with a separate PS2-compatibility part:
+       `NuScratch*`, `vpDmaTag_*`, hardware features)
+     - `d3dCalls.cpp` (`0x580a60`–`0x5858c2`; certain to `0x581900`, then by string order:
+       the `PCDISPLAY` methods and `PCEFFECT`)
+     - `nudebug_pc.cpp`
+     - an NVIDIA control-panel reporter
+     - an old HLSL text generator
+     - the shader manager and object files
+     - the shader builder (`shader_*.cpp`, as saga-pc names them; ours is under
+       `../nu2api/shaderBuilder`)
+     Also there: statically linked code (MSVC STL `std::string`/`vector`, a CPUID helper),
+     DirectInput's `c_dfDI*` data in `.text` (`0x587e00`–`0x5898b0`) and 13 import thunks.
+   - Left, D: `0x594060`–`0x5b4a34` (373 functions, 127 KB). It starts with more of the
+     shader builder (`ShaderLexicalClassesInit`).
 2. The PC layer by file once named: `pcapi.cpp`, `d3dCalls.cpp`, `pc/nurndr.c` part 3
    (`0x53aab0`–`0x53e3c8`, 46 functions, 8 done), `pc/nusound.cpp`, `pc/nustream.c`
    (`0x544260`), `pc/nutex.c`, `pc/nugobj.c` and the PC side of nuhgobj

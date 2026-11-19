@@ -206,3 +206,350 @@ address,size,file,name,source,confidence,evidence
 0x0057c830,100,pcapi.cpp,PCPickClosestValue,ours,guess,loop with abs and 10000 threshold over int array
 0x0057c8a0,15,pcapi.cpp,PCGetBackBuffer,ours,likely,wraps PCDISPLAY::GetBackBuffer 583200 (used by NuRndrClear)
 0x0057c8b0,19,pcapi.cpp,PCDisplayCall_583390,ours,guess,forwards arg to PCDISPLAY 583390
+0x0057c8d0,19,pcapi.cpp,PCSupportsMultisample,ours,guess,forwards its argument to PCDISPLAY 5833c0 on pc_display (3513508); sibling of 57c8b0
+0x0057c8f0,3236,pcapi.cpp,NuInitHardware,ps2,certain,string 'Unknown token %d in NuInitHardware' + '.\pcapi.cpp' + 'Too many soundstreams reserved'; PS2 NuInitHardware (pc_names.csv); parses the NUHW tag list; jump tables 57d594-57d66f belong to it
+0x0057d670,15,pcapi.cpp,PCGetKeyFlag,ours,guess,returns byte [3513c90+arg]; table filled by NuInitHardware
+0x0057d680,406,pcapi.cpp,PCDetectHardwareFeatures,ours,guess,"feature detection: GPU record 584080, NVCPL info 5878c0 (flags at +0x1c/+0x20 set 3513e50 and 618af4), then PCSetHwFeature 580580 for ids 3 6 2 9 and 0..10; finally PCDISPLAY 583350"
+0x0057d820,1257,pcapi.cpp,PCInitGraphicsCaps,ours,guess,memset feature table 3513da8 (0x98) then PCDISPLAY::InitializeFactory 582be0 + GPU vendor 583f60 + PCGetConfigValue(0x13) switch + shader model 3513e40 from VS/PS version caps (0xfffe0101/0xfffe0200)
+0x0057dd80,162,pcapi.cpp,PCCheckDevice,ours,likely,name from src (stub); maps D3DERR_DRIVERINTERNALERROR 88760827/DEVICELOST/DEVICENOTRESET to 'Internal driver error...' / 'Unknown Error' message boxes (calls PCGraphicsFatalDiagnostic-like 585070/581610)
+0x0057de30,56,pcapi.cpp,PCSetVertexDeclaration,ours,likely,name from src (stub); string 'Attempted to set NULL vertex declaration VTXDCLTYPE<%i>'; calls d3dSetVertexDeclaration 581480 with table 3513ce8
+0x0057de70,9309,pcapi.cpp,PCCreateVertexDeclarations,ours,likely,9308 bytes (sub esp 0x628) building D3DVERTEXELEMENT9 arrays and calling d3dCreateVertexDeclaration 580cf0 to fill table 3513ce8..; PCSetVertexDeclaration indexes it
+0x005802d0,209,pcapi.cpp,PCGetHwFeature,ours,guess,switch (jump table 5803a4) over feature ids 0..0x3c returning globals 3513da8..3513e3c
+0x00580440,273,pcapi.cpp,PCSetHwFeatureIfValid,ours,guess,ignores -1 value; jump table 580554; stores into feature globals gated by caps flags (3513e1c/e28/e3c)
+0x00580580,257,pcapi.cpp,PCSetHwFeature,ours,guess,jump table 580684; sets feature globals 3513e1c/e28/e3c and their shadow copies 3513db0/dbc/dd0
+0x005806b0,10,pcapi.cpp,PCGetGlobal_618af4,ours,guess,returns [618af4] (set to -1 or 2 by PCDetectHardwareFeatures)
+0x005806c0,39,pcapi.cpp,PCFlagSet,ours,guess,"arg 1 -> 3517edc=1, arg 0 -> 3517ed8=1"
+0x005806f0,39,pcapi.cpp,PCFlagClear,ours,guess,mirror of 5806c0 (stores 0)
+0x00580720,30,pcapi.cpp,PCFlagCountDecrement,ours,guess,--3517ee8; when 0 sets 3517ed8=1
+0x00580740,37,pcapi.cpp,PCFlagCountIncrement,ours,guess,if 3517ee8==0 clears 3517ed8; ++3517ee8
+0x00580770,15,pcapi.cpp,PCFlagThunkA,ours,guess,calls 580790 then 580720
+0x00580780,15,pcapi.cpp,PCFlagThunkB,ours,guess,calls 5807c0 then 580740
+0x00580790,39,pcapi.cpp,PCFlagSetPair,ours,guess,calls 5806c0 with globals 3517ee0/3517eec
+0x005807c0,46,pcapi.cpp,PCFlagClearPair,ours,guess,calls 5806f0 with globals 3517ee0/3517eec
+0x005807f0,79,pcapi.cpp,NuScratchAlloc32,ps2,likely,"name from src (stub); bump allocator on 618af8: align 4, store old top below the block (PS2 NuScratchAlloc32 ps2dma.o); pc_objects.csv attributes the range to ps2dma.o"
+0x00580840,79,pcapi.cpp,NuScratchAlloc64,ps2,guess,"byte-identical bump allocator to 5807f0; PS2 has Alloc32/64/128, only two exist on PC; which is which is a guess"
+0x00580890,19,pcapi.cpp,NuScratchRelease,ps2,certain,name from src (stub); pops saved top at [top-4] from 618af8 (PS2 NuScratchRelease 20 bytes)
+0x005808b0,19,pcapi.cpp,NuPs2ReadPad,ps2,likely,calls NuPadRead 57a540 with -1 (the PC stand-in for PS2 NuPs2ReadPad); src docs say NuPadRead is a PC wrapper like PS2's around NuPs2ReadPad
+0x005808d0,96,pcapi.cpp,vpDmaTag_End,ps2,likely,string 'Attempted to DmaTag_End without Begin or Add' + 'dma packet exceeds 1MB'; computes qwc=(ptr-tag)>>4-1 into 3517e78 (PS2 vpDmaTag_End)
+0x00580930,81,pcapi.cpp,vpDmaTag_EndEx,ps2,guess,"(ptr,d0,d1): stores 3517e78=ptr and d0/d1 (618b64/68) then writes the 16-byte tag; 3-arg shape matches PS2 vpDmaTag_EndEx"
+0x00580990,80,pcapi.cpp,DeadZoneValue,ps2,likely,"(dx,deadzone): x=arg-0x80; scales (abs(x)-dz)*127/(127-dz) else 0; PS2 DeadZoneValue(int dx,int deadzone) in ps2ctl.o; pc_names.csv has it as NuPs2ApplyDeadZone (96 bytes, takes two axes) which does not fit this 2-int shape"
+0x005809e0,121,pcapi.cpp,LinkDmaParticalSets,ps2,guess,array of tag pointers: last tag id=ret(6) others id=next(2) with address of following tag (and 0x8fffffff / 0x60000000 / 0x20000000); PS2 LinkDmaParticalSets (ptl.o) does this link-up
+0x00580a60,67,d3dCalls.cpp,d3dCreateDevice,string,certain,string 'd3dCreateDevice'; IDirect3D9 vt 0x40 CreateDevice storing device in 3517f1c
+0x00580ab0,23,d3dCalls.cpp,PCDeviceIsAbsent,saga-pc,likely,returns 3517f1c==NULL; saga PCDeviceIsAbsent has the same body
+0x00580ad0,41,d3dCalls.cpp,d3dReleaseDevice,ours,guess,releases device 3517f1c (vt 0x8) and nulls it
+0x00580b00,10,d3dCalls.cpp,d3dGetDevice,ours,certain,name from src (stub); returns 3517f1c
+0x00580b10,49,d3dCalls.cpp,d3dBeginScene,string,certain,string 'd3dBeginScene'; device vt 0xa4 BeginScene
+0x00580b50,73,d3dCalls.cpp,d3dClear,string,certain,string 'd3dClear'; device vt 0xac Clear
+0x00580ba0,89,d3dCalls.cpp,d3dCreateIndexBuffer,string,certain,string 'd3dCreateIndexBuffer'; vt 0x6c
+0x00580c00,59,d3dCalls.cpp,d3dCreatePixelShader,string,certain,string 'd3dCreatePixelShader'; vt 0x1a8
+0x00580c40,77,d3dCalls.cpp,d3dCreateTexture,string,certain,string 'd3dCreateTexture'; vt 0x5c
+0x00580c90,86,d3dCalls.cpp,d3dCreateVertexBuffer,string,certain,string 'd3dCreateVertexBuffer'; vt 0x68
+0x00580cf0,59,d3dCalls.cpp,d3dCreateVertexDeclaration,string,certain,string 'd3dCreateVertexDeclaration'; vt 0x158
+0x00580d30,59,d3dCalls.cpp,d3dCreateVertexShader,string,certain,string 'd3dCreateVertexShader'; vt 0x16c
+0x00580d70,87,d3dCalls.cpp,d3dDrawIndexedPrimitive,string,certain,string 'd3dDrawIndexedPrimitive'; vt 0x148 (also bumps stat 3513d88)
+0x00580dd0,75,d3dCalls.cpp,d3dDrawPrimitive,string,certain,string 'd3dDrawPrimitive'; vt 0x144 (stat 3513d84)
+0x00580e20,80,d3dCalls.cpp,d3dDrawPrimitiveUP,string,certain,string 'd3dDrawPrimitiveUP'; vt 0x14c (stat 3513d8c)
+0x00580e70,49,d3dCalls.cpp,d3dEndScene,string,certain,string 'd3dEndScene'; vt 0xa8
+0x00580eb0,63,d3dCalls.cpp,d3dGetBackBuffer,string,certain,string 'd3dGetBackBuffer'; vt 0x48
+0x00580ef0,54,d3dCalls.cpp,d3dGetDepthStencilSurface,string,certain,string 'd3dGetDepthStencilSurface'; vt 0xa0
+0x00580f30,51,d3dCalls.cpp,d3dGetDeviceCaps,string,certain,string 'd3dGetDeviceCaps'; vt 0x1c
+0x00580f70,178,d3dCalls.cpp,PCDeviceCheckFormat,saga-pc,likely,"GetDirect3D(0x18), GetDeviceCaps(0x1c), GetDisplayMode(0x20) then IDirect3D9::CheckDeviceFormat (0x28) with (usage,resource type,format); saga PCDeviceCheckFormat(format,resource_type,usage); no error string"
+0x00581030,59,d3dCalls.cpp,d3dGetRenderState,string,certain,string 'd3dGetRenderState'; vt 0xe8
+0x00581070,54,d3dCalls.cpp,d3dGetViewport,string,certain,string 'd3dGetViewport'; vt 0xc0
+0x005810b0,63,d3dCalls.cpp,d3dPresent,string,certain,string 'd3dPresent'; vt 0x44
+0x005810f0,56,d3dCalls.cpp,d3dReset,string,certain,string 'd3dReset'; vt 0x40
+0x00581130,54,d3dCalls.cpp,d3dSetDepthStencilSurface,string,certain,string 'd3dSetDepthStencilSurface'; vt 0x9c
+0x00581170,54,d3dCalls.cpp,d3dSetIndices,string,certain,string 'd3dSetIndices'; vt 0x1a0
+0x005811b0,54,d3dCalls.cpp,d3dSetPixelShader,string,certain,string 'd3dSetPixelShader'; vt 0x1ac
+0x005811f0,61,d3dCalls.cpp,d3dSetPixelShaderConstantF,string,certain,string 'd3dSetPixelShaderConstantF'; vt 0x1b4
+0x00581230,59,d3dCalls.cpp,d3dSetRenderState,string,certain,string 'd3dSetRenderState'; vt 0xe4
+0x00581270,123,d3dCalls.cpp,d3dSetRenderTarget,string,certain,string 'd3dSetRenderTarget'; vt 0x94; also caches back buffer state (351e6dc)
+0x005812f0,61,d3dCalls.cpp,d3dSetSamplerState,string,certain,string 'd3dSetSamplerState'; vt 0x114
+0x00581330,54,d3dCalls.cpp,d3dSetSoftwareVertexProcessing,string,certain,string 'd3dSetSoftwareVertexProcessing'; vt 0x134
+0x00581370,66,d3dCalls.cpp,d3dSetStreamSource,string,certain,string 'd3dSetStreamSource'; vt 0x190
+0x005813c0,59,d3dCalls.cpp,d3dSetTexture,string,certain,string 'd3dSetTexture'; vt 0x104
+0x00581400,61,d3dCalls.cpp,d3dSetTextureStageState,string,certain,string 'd3dSetTextureStageState'; vt 0x10c
+0x00581440,59,d3dCalls.cpp,d3dSetTransform,string,certain,string 'd3dSetTransform'; vt 0xb0
+0x00581480,54,d3dCalls.cpp,d3dSetVertexDeclaration,string,certain,string 'd3dSetVertexDeclaration'; vt 0x15c
+0x005814c0,54,d3dCalls.cpp,d3dSetVertexShader,string,certain,string 'd3dSetVertexShader'; vt 0x170
+0x00581500,61,d3dCalls.cpp,d3dSetVertexShaderConstantF,string,certain,string 'd3dSetVertexShaderConstantF'; vt 0x178
+0x00581540,54,d3dCalls.cpp,d3dSetViewport,string,certain,string 'd3dSetViewport'; vt 0xbc
+0x00581580,53,d3dCalls.cpp,d3dShowCursor,string,certain,string 'd3dShowCursor'; vt 0x30
+0x005815c0,71,d3dCalls.cpp,d3dStretchRect,string,certain,string 'd3dStretchRect'; vt 0x88
+0x00581610,22,d3dCalls.cpp,PCDeviceTestCooperativeLevel,saga-pc,likely,device vt 0xc TestCooperativeLevel with no check; saga has the same one-call body
+0x00581630,132,d3dCalls.cpp,d3dxCreateTextureFromFile,string,certain,string 'd3dxCreateTextureFromFile' + '.\d3dCalls.cpp'; opens the file (NuFile) then D3DXCreateTextureFromFileInMemory thunk 587dd4
+0x005816c0,85,d3dCalls.cpp,d3dxCreateFont,string,certain,string 'd3dxCreateFont'; D3DXCreateFontA thunk 587dda
+0x00581720,53,d3dCalls.cpp,d3dxCreateTextureFromFileInMemory,string,certain,string 'd3dxCreateTextureFromFileInMemory'; thunk 587dd4 (src d3dCreateTextureFromMemory)
+0x00581760,53,d3dCalls.cpp,d3dxCreateCubeTextureFromFileInMemory,string,certain,string 'd3dxCreateCubeTextureFromFileInMemory'; thunk 587de0
+0x005817a0,122,d3dCalls.cpp,d3dxCreateCubeTextureFromFile,string,certain,string 'd3dxCreateCubeTextureFromFile' + '.\d3dCalls.cpp'
+0x00581820,73,d3dCalls.cpp,d3dxCreateEffect,string,certain,string 'd3dxCreateEffect'; D3DXCreateEffect thunk 587de6
+0x00581870,38,d3dCalls.cpp,d3dRelease,ours,likely,name from src (stub); if *obj: obj->Release (vt 0x8); *obj=NULL
+0x005818a0,58,d3dCalls.cpp,d3dVBLock,string,certain,string 'd3dVBLock'; vertex buffer vt 0x2c Lock
+0x005818e0,17,d3dCalls.cpp,d3dVBUnlock,ours,guess,"vt 0x30 (Unlock) on its argument, no error string; pairs with d3dVBLock"
+0x00581900,30,d3dCalls.cpp,PCDeviceSetGammaRamp,saga-pc,likely,"device vt 0x54 SetGammaRamp(0,1,ramp); saga PCDeviceSetGammaRamp"
+0x00581920,373,d3dCalls.cpp,PCBuildResolutionList,ours,guess,filters the mode array into pointers 3517f30[] and count 3518730; uses 800x600 minimum on Vista+ (57adb0) else 640x480; calls 581aa0
+0x00581aa0,287,d3dCalls.cpp,PCFindDisplayMode,ours,guess,"loop over 16-byte modes keeping the best w>=,h>= match with refresh 75 preference (0x4b, start 10000)"
+0x00581bc0,91,d3dCalls.cpp,PCGetResolution,ours,guess,copies width/height/refresh/format of listed mode i (3517f30[i]) to out pointers
+0x00581c20,37,d3dCalls.cpp,PCGetResolutionEx,ours,guess,forwards six arguments to 581bc0
+0x00581c50,407,d3dCalls.cpp,PCDISPLAY::PCDISPLAY,saga-pc,likely,"this=ecx; memsets blocks at +0x24 (0x130 caps), +0x158 (0x38), +0x190, +0x1a0 and zeroes pointers; saga PC_DEVICE_BACKEND ctor"
+0x00581df0,19,d3dCalls.cpp,PCDISPLAY::~PCDISPLAY,saga-pc,likely,calls Shutdown 581e10; saga dtor does the same
+0x00581e10,398,d3dCalls.cpp,PCDISPLAY::Shutdown,saga-pc,likely,"frees mode lists +0x1c4/+0x1c8, releases +0x200 and d3d via 580ad0; saga Shutdown"
+0x00581fa0,25,d3dCalls.cpp,PCDISPLAY::SetRequestedWindowed,ours,guess,stores arg at +0x1dc (ret 4)
+0x00581fc0,49,d3dCalls.cpp,PCDISPLAY::SetRequestedMode,ours,guess,stores three args at +0x1e0/+0x1e4/+0x1e8 (ret 0xc)
+0x00582000,57,d3dCalls.cpp,PCDISPLAY::SetMultisample,ours,guess,clamps arg>=4 to 0 then stores in the request block
+0x00582040,2731,d3dCalls.cpp,PCDISPLAY::CreateOrResetDevice,saga-pc,likely,"strings 'Lost d3d device. Application will now exit', 'Failed to create d3d device. Application will now exit.\nError = 0x%x', 'Out of Video Memory...'; d3dCreateDevice/d3dReset, AdjustWindowRect/MoveWindow; saga CreateOrResetDevice"
+0x00582af0,229,d3dCalls.cpp,PCDetectHwFeatureSupport,ours,guess,"d3dCheck-format probe (0x4b,3,2 via 580f70) then sets feature support globals 3513e2c/e30/e34/e3c and shadows 3513dc0-dd0"
+0x00582be0,59,d3dCalls.cpp,PCDISPLAY::InitializeFactory,saga-pc,certain,string 'Failed to initialize DirectX' via 585b90 after Direct3DCreate9 (thunk 587df2); then GetDeviceCaps 583400; same sequence as saga InitializeFactory
+0x00582c20,483,d3dCalls.cpp,PCDISPLAY::InitializeAdapter,saga-pc,likely,"GetAdapterModeCount/EnumAdapterModes (d3d vt 0x18/0x1c) for formats 0x16 and 0x17 into +0x1c4/+0x1c8, then 581920/57bcc0/d3dSetRenderState and d3dxCreateFont('Arial'); saga InitializeAdapter enumerates the same way"
+0x00582e10,249,d3dCalls.cpp,PCDISPLAY::ReleaseDefaultPoolResources,saga-pc,likely,releases +0x1c0 (back buffer) +0x1d4 +0x200 (vt 0x8) and nulls; saga ReleaseDefaultPoolResources
+0x00582f10,501,d3dCalls.cpp,PCDISPLAY::FindRefreshRate,ours,guess,string 'failed to find suitable refresh rate for current resolution'; loops modes (globals 3517f20-2c)
+0x00583110,196,d3dCalls.cpp,PCDISPLAY::FindModeIndex,ours,guess,"loops +0x1c4 modes matching width/height and format 0x16, returns index"
+0x005831e0,20,d3dCalls.cpp,PCDISPLAY::GetField188,ours,guess,returns [this+0x188]; called by region A 57bd40
+0x00583200,43,d3dCalls.cpp,PCDISPLAY::GetBackBuffer,ours,certain,name from src (stub); returns +0x1c0 when created else +0x268
+0x00583230,36,d3dCalls.cpp,PCDISPLAY::GetDepthSurface,ours,guess,returns 0 when not created else +0x26c
+0x00583260,119,d3dCalls.cpp,PCDISPLAY::CreateDefaultTargets,ours,guess,"if not created: d3dCreateTexture 580c40 with +0x15c/+0x160 size into +0x26c, GetSurfaceLevel (vt 0x48)"
+0x005832e0,109,d3dCalls.cpp,PCDISPLAY::ReleaseDefaultTargets,ours,guess,releases +0x268 and +0x26c (vt 0x8)
+0x00583350,21,d3dCalls.cpp,PCDISPLAY::SetCreated,ours,guess,[this]=arg (ret 4); 583370 reads it
+0x00583370,28,d3dCalls.cpp,PCDISPLAY::IsCreated,ours,guess,returns [this]!=0
+0x00583390,48,d3dCalls.cpp,PCDISPLAY::SetMultisampleChecked,ours,guess,arg<4 and created then calls SetMultisample 582000; called by 57c8b0
+0x005833c0,60,d3dCalls.cpp,PCDISPLAY::SupportsMultisample,saga-pc,likely,"arg<4, created; arg 0 true else flag array +0xc[arg]; saga SupportsMultisample(index)"
+0x00583400,40,d3dCalls.cpp,PCDISPLAY::GetDeviceCaps,ours,guess,"d3d vt 0x38 GetDeviceCaps(0,HAL,&this+0x24)"
+0x00583430,243,d3dCalls.cpp,PCDISPLAY::ResetFrameTimer,ours,guess,"zeroes frame stats +0x234..+0x248, 0.5f at +0x238; calls 583530"
+0x00583530,271,d3dCalls.cpp,PCDISPLAY::UpdateFrameTimer,ours,guess,"QueryPerformanceFrequency/Counter -> delta seconds, averages"
+0x00583640,77,d3dCalls.cpp,PCSetQualityLevel,ours,guess,"stores arg in 618c08, PCSetConfigValue(9,arg) and picks a float from table 618c0c"
+0x00583690,10,d3dCalls.cpp,PCGetQualityLevel,ours,guess,returns 618c08
+0x005836a0,17,d3dCalls.cpp,PCSetQualityLevelWrapper,ours,guess,forwards to 583640
+0x005836c0,10,d3dCalls.cpp,PCGetQualityLevelWrapper,ours,guess,calls 583690
+0x005836d0,77,d3dCalls.cpp,PCCreateShadowMap,ours,guess,d3dCreateTexture (3513660/64/68) into 35187a4 + GetSurfaceLevel into 337a310
+0x00583720,117,d3dCalls.cpp,PCSetShadowTarget,ours,guess,string 'shadow map casting on reflective geoms'; d3dSetRenderTarget 581270 with shadow surface 337a310
+0x005837a0,233,d3dCalls.cpp,PCReleaseShadowMap,ours,guess,"calls 583720(0,0) then releases 337a310/14/18 and 35187a4-ac"
+0x00583890,404,d3dCalls.cpp,PCCreateOffscreenTargets,ours,guess,"strings 'PC\shadow_atten_map.dds', 'PC\debrisglass.dds', 'PC\white.bmp'; creates render textures and loads the three textures"
+0x00583a30,435,d3dCalls.cpp,PCReleaseOffscreenTargets,ours,guess,releases 351877c/3518778/3518774/3518794 etc (vt 0x8)
+0x00583bf0,46,d3dCalls.cpp,PCReleaseEffectPool,ours,guess,releases effect pool 3518798 (vt 0x8)
+0x00583c20,60,d3dCalls.cpp,PCEffectsOnLostDevice,ours,guess,"loops effect slots 0..9 (stride 0x2f0, skipping 9) calling PCEFFECT 585480"
+0x00583c60,60,d3dCalls.cpp,PCEffectsOnResetDevice,ours,guess,same loop calling PCEFFECT 585450
+0x00583ca0,351,d3dCalls.cpp,PCCreateEffects,ours,likely,"D3DXCreateEffectPool (thunk 587dec) then PCEFFECT::Create 584500 for 7 embedded effect binaries (data 5e35b0 size 0xeb0, 5e4460 0xedc, 5e5340 0x6c8, 5e6570 0x22a4, 5e5a08 0xb64, 5e8818 0xaf4); string 'faceon'"
+0x00583e00,52,d3dCalls.cpp,PCEffectEnd,ours,guess,dispatches to PCEFFECT 5852f0 for slot [arg+0x2c] (stride 0x2f0 at 35187b0) else returns 2
+0x00583e40,52,d3dCalls.cpp,PCEffectBegin,ours,guess,dispatches to PCEFFECT 5850a0 for slot [arg+0x2c] else returns 2
+0x00583e80,212,d3dCalls.cpp,PCSelectEffect,ours,guess,picks an effect/technique id for a material from globals 348f754/58 and material flags (returns 2 for type 4)
+0x00583f60,281,d3dCalls.cpp,PCDetectGpuVendor,ours,likely,IDirect3D9 (3513528) vt 0x10/0x14 GetAdapterCount/Identifier; compares VendorId 0x10de (NVIDIA) and DeviceId against table 618cd0 (16-byte records) into 618cc8/618ccc/351a558
+0x00584080,24,d3dCalls.cpp,PCGetGpuRecord,ours,guess,lazy PCDetectGpuVendor then returns 351a558
+0x005840a0,24,d3dCalls.cpp,PCGetAdapterVendorId,ours,guess,lazy detect then returns 618cc8
+0x005840c0,24,d3dCalls.cpp,PCGetAdapterDeviceId,ours,guess,lazy detect then returns 618ccc
+0x005840e0,840,cpuid (library),CpuDetectFeatures,saga-pc,likely,"strings '__No_CPUID__' 'GenuineIntel' 'AuthenticAMD' 'CyrixInstead'; saga CpuDetectFeatures with globals CpuVendor/CpuHasSse2; looks like a statically linked CPU-ID helper, not the game's own file"
+0x00584450,33,d3dCalls.cpp,PCEFFECT::PCEFFECT,ours,guess,"memset(this,0,0x2f0) returns this; array of 10 at 35187b0"
+0x00584480,53,d3dCalls.cpp,PCEFFECT::Release,ours,guess,if [+4]!=9 and [this] releases it (vt 0x8)
+0x005844c0,60,d3dCalls.cpp,PCEFFECT::SetVector,ours,guess,calls effect vt 0x88 (ID3DXEffect::SetVector) with handle table at +0x18[8*i]
+0x00584500,2925,d3dCalls.cpp,PCEFFECT::Create,ours,likely,strings 'No shader parameters' 'Shader data buffer too small' 'Failed to create shader <fxtype><%i>' + 'SEMANTIC_*' and 'TECHNIQUE_*' names; D3DXCreateEffect via d3dxCreateEffect 581820 and parameter handle lookup
+0x00585070,5,folded_pc.c,NuPCEmptyFolded,ours,certain,name from src; 4-byte empty function folded across the PC layer (called after every d3d call with the error string)
+0x00585080,18,d3dCalls.cpp,PCEFFECT::ReturnOne,ours,guess,ret 8 returning 1
+0x005850a0,590,d3dCalls.cpp,PCEFFECT::Begin,ours,guess,"SetTechnique (vt 0xe8), SetMatrix (0x98/0xb0) and render states; string 'Should not get here'"
+0x005852f0,347,d3dCalls.cpp,PCEFFECT::End,ours,guess,clears vertex/pixel shader (d3dSetVertexShader/PixelShader 0) and restores state
+0x00585450,38,d3dCalls.cpp,PCEFFECT::OnResetDevice,ours,guess,if [this] calls effect vt 0x118
+0x00585480,38,d3dCalls.cpp,PCEFFECT::OnLostDevice,ours,guess,if [this] calls effect vt 0x114
+0x005854b0,152,d3dCalls.cpp,PCCreateExtraTargets,ours,guess,releases then d3dCreateTexture format 0x71 (D3DFMT_A16B16G16R16F) into 351e61c/351e624
+0x00585550,296,d3dCalls.cpp,PCCreateExtraTargetChain,ours,guess,creates 256x256 textures (format 0x72) into 351e660[..] and surfaces 351e680[..]
+0x00585680,423,d3dCalls.cpp,PCReleaseExtraTargets,ours,guess,releases 351e61c/351e624 and arrays 351e660/351e680 (vt 0x8)
+0x00585830,146,d3dCalls.cpp,PCRestoreBackBufferTarget,ours,guess,"toggles flag 351e6dc; d3dSetRenderTarget(0, PCDISPLAY::GetBackBuffer)"
+0x005858d0,97,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::PC_NATIVE_DEBUG_STATE,saga-pc,likely,"vector-ctor of 0x36 vertices at +0xc8 then enabled=1, write_log(+0x504)=0, fields zero; saga ctor"
+0x00585940,22,nudebug_pc.cpp,PC_NATIVE_DEBUG_VERTEX::PC_NATIVE_DEBUG_VERTEX,ours,guess,per-vertex ctor callback passed to the 0x36-element vector constructor
+0x00585960,14,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::fun_006dff70,saga-pc,likely,returns this; same body as saga fun_006dff70 (kept as a sub-constructor)
+0x00585970,19,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::~PC_NATIVE_DEBUG_STATE,saga-pc,likely,calls Shutdown 585990
+0x00585990,61,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::Shutdown,saga-pc,certain,if initialised: clear flag; if write_log NuFileClose (5677a0); matches saga Shutdown
+0x005859d0,290,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::Initialize,saga-pc,certain,"sets left/top 100.0f right 600.0f bottom 500.0f (42c80000/44160000/43fa0000), InitializeHeader, UpdateGeometry, opens 'Log.txt' and writes '-- Log Started --'; same as saga Initialize"
+0x00585b00,136,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::InitializeHeader,saga-pc,certain,"font size, strcat 'Arial', colours 0xff4c5844/0xff889180/0xff2d3128/0xff3e4637 = saga InitializeHeader"
+0x00585b90,112,nudebug_pc.cpp,PCGraphicsFatalDiagnostic,saga-pc,certain,"vsprintf, '\n%s\n', MessageBoxA 'Fatal Error!' (0x10), raise(22), _exit(3); identical to saga"
+0x00585c00,238,nudebug_pc.cpp,PCNativeErrorPrint,saga-pc,certain,"strings 'Important. Do not ignore!...', 'Nu2Api Runtime Error!', 'NUERROR: %s\r\n', abort/retry switch with DebugBreak, OutputDebugStringA; identical to saga (this is the PC NuError)"
+0x00585cf0,131,nudebug_pc.cpp,PCNativeWarningPrint,saga-pc,certain,'NUWARNING: %s\r\n' OutputDebugStringA + log write; identical to saga
+0x00585d80,6962,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::UpdateGeometry,saga-pc,likely,"6961 bytes of rectangle vertex writes (positions +-1, 0.5f z, 1.0f w, via 558e40 vec4 ctor, 0x14-byte vertices at +0xc8); saga UpdateGeometry builds 54 vertices the same way"
+0x005878c0,633,pc/nvcpl (ours),PCQueryNvidiaDriver,ours,guess,"strings 'Unable to load NVCPL.dll', 'BusMode: PCI/AGP/PCI Express', 'AAMode: ...', 'SLI rendering mode: ...'; returns the filled info block used by PCDetectHardwareFeatures"
+0x00587b60,36,pc/nvcpl (ours),NvCplLoad,ours,likely,"LoadLibraryA('NVCPL.dll') into 351f788, returns success"
+0x00587b90,17,pc/nvcpl (ours),NvCplUnload,ours,likely,FreeLibrary(351f788)
+0x00587bb0,529,pc/nvcpl (ours),NvCplQuery,ours,guess,GetProcAddress 'NvCplGetDataInt'/'NvCplSetDataInt' then queries bus mode/AA/SLI values into the info block
+0x00587dc2,6,d3dx9.lib (import thunk),D3DXMatrixScaling_thunk,ours,certain,jmp [5c7294] = d3dx9_30!D3DXMatrixScaling
+0x00587dc8,6,d3dx9.lib (import thunk),D3DXMatrixRotationX_thunk,ours,certain,jmp [5c7278] = D3DXMatrixRotationX
+0x00587dce,6,d3dx9.lib (import thunk),D3DXMatrixOrthoLH_thunk,ours,certain,jmp [IAT] = D3DXMatrixOrthoLH (src library.h)
+0x00587dd4,6,d3dx9.lib (import thunk),D3DXCreateTextureFromFileInMemory_thunk,ours,certain,jmp [IAT] = D3DXCreateTextureFromFileInMemory
+0x00587dda,6,d3dx9.lib (import thunk),D3DXCreateFontA_thunk,ours,certain,jmp [IAT] = D3DXCreateFontA
+0x00587de0,6,d3dx9.lib (import thunk),D3DXCreateCubeTextureFromFileInMemory_thunk,ours,certain,jmp [IAT] = D3DXCreateCubeTextureFromFileInMemory
+0x00587de6,6,d3dx9.lib (import thunk),D3DXCreateEffect_thunk,ours,certain,jmp [IAT] = D3DXCreateEffect
+0x00587dec,6,d3dx9.lib (import thunk),D3DXCreateEffectPool_thunk,ours,certain,jmp [IAT] = D3DXCreateEffectPool
+0x00587df2,6,d3d9.lib (import thunk),Direct3DCreate9_thunk,ours,certain,jmp [IAT] = d3d9.dll!Direct3DCreate9
+0x00587df8,6,dsound.lib (import thunk),DirectSoundCreate_thunk,ours,certain,jmp [IAT] = DSOUND.dll ordinal 11 (DirectSoundCreate); region A names it
+0x00587e00,6832,dinput8.lib (data in .text),c_rgodfDI_tables,ours,likely,"6832 bytes of 16-byte DIOBJECTDATAFORMAT records {guid ptr, offset, type 0x80ffff0c/0x80ffff03, flags} (129 buttons, 33 axes, 4 POVs); static data of the DirectInput c_dfDI* formats, not code"
+0x005898b0,6,dinput8.lib (import thunk),DirectInput8Create_thunk,ours,certain,jmp [5c7010] = DINPUT8.dll!DirectInput8Create (already known in task notes)
+0x005898c0,67,shadergen (ours),ShaderGenAppendStrings,ours,guess,"(buffer, string array, byte size): loops NuStrCat (568820) over the array"
+0x00589910,1346,shadergen (ours),ShaderGenWriteHeader,ours,likely,"strings '//   generated shader', '//  Title:', '//  Parameters..' and feature comment lines ('// alpha fade', '// bumpmap', '// skinning', '// water' ...) chosen by descriptor flags"
+0x00589e60,126,shadergen (ours),ShaderGenAdaptDescriptor,ours,guess,copies the 9-dword descriptor and rewrites flag bits by shader model 3513e40 (ffe9df73/ffffbfff masks)
+0x00589ee0,146,shadergen (ours),ShaderGenAppendSemantic,ours,guess,NuStrLen/NuStrCpy/NuStrCat: appends ';  //' comment padded to column 0x7e
+0x00589f80,383,shadergen (ours),ShaderGenWriteVertexInput,ours,likely,emits 'struct VSIN_TC1' with Position/Normal/Diffuse/UV0/UV1/Tangent/Binormal/BlendWeights/BlendIndices fields
+0x0058a100,1664,shadergen (ours),ShaderGenWriteVertexOutput,ours,likely,emits 'struct VSOUT' with Position/UV01/UVemap/UVshadow/UVspec/UVglass/View/Tangent/Light0-2/LightDist/Normal/Fog fields
+0x0058a780,1685,shadergen (ours),ShaderGenWriteVertexShader,ours,likely,"emits 'void VertexShader(in VSIN_TC1 vinput, out VSOUT output)' body (World Transformation, Fog, Normal transformation, UV animation ...)"
+0x0058ae20,916,shadergen (ours),ShaderGenWritePixelShader,ours,likely,"emits 'PSOUT PixelShader(in VSOUT pinput)' body (Texture pixel, diffuse, bumpmap sampling ...)"
+0x0058b1c0,207,shadergen (ours),ShaderGenGenerate,ours,guess,"calls the Write* functions (589e60,58a100,589f80,589910,58a780,58ae20) in order into the output string"
+0x0058b290,459,shadergen (ours),ShaderGenCompile,ours,guess,"0x2230-byte frame, copies the 9-dword descriptor, ShaderGenGenerate 58b1c0, then NuMem alloc/strstr and D3DX compile calls (ID3DXBuffer vt 0x8/0xc/0x10)"
+0x0058b45c,6,xinput1_1.lib (import thunk),XInputGetCapabilities_thunk,ours,certain,jmp [IAT] = XINPUT1_1.dll!XInputGetCapabilities
+0x0058b462,6,xinput1_1.lib (import thunk),XInputGetState_thunk,ours,certain,jmp [IAT] = XINPUT1_1.dll!XInputGetState
+0x0058b470,951,nushaderobject_pc.cpp,NuPCShaderLookup,ours,likely,name from src (stub); decodes material flag bits (shr/and chains) into a shader selector then builds/looks up the shader (calls d3dCreateVertexDeclaration)
+0x0058b830,105,nushadermanager_gen.cpp,NuShaderManagerInit,saga-pc,likely,"VirtualStackAllocator setup (58d550/58d580), ShaderManagerHLSL ctor 58da60 and 0x9c410-byte manager stored in 3532c10; saga NuShaderManagerInit(arena,end)"
+0x0058b8a0,22,nushadermanager_gen.cpp,NuShaderManagerSetfv,saga-pc,likely,"(semantic,values): forwards to manager 3532c10 SetUniformValues 58d900; saga NuShaderManagerSetfv"
+0x0058b8c0,52,nushadermanager_gen.cpp,PC_SHADER_MANAGER_VIEW::DestroyShaders,saga-pc,likely,loops 0x190 slots of 0x640 bytes calling NuShaderObjectUnInit 58c2f0
+0x0058b900,119,nushadermanager_gen.cpp,PC_SHADER_MANAGER_VIEW::AllocateSlot,saga-pc,likely,scans 0x190 slots (0x640 stride) from last index for a free one (refcount<=0); saga AllocateSlot
+0x0058b980,8,nushadermanager_gen.cpp,NuShaderManagerReleaseShader,saga-pc,likely,--[shader+4]; src stub name is NuPCShaderRelease (ours); saga nushader.c NuShaderManagerReleaseShader does the same
+0x0058b990,59,nushadermanager_gen.cpp,PC_SHADER_MANAGER_VIEW::SetCurrentShader,saga-pc,likely,swaps current shader at +0x9c408 and binds via 58c350; saga SetCurrentShader
+0x0058b9d0,156,nushadermanager_gen.cpp,PC_SHADER_MANAGER_VIEW::FindOrCreateShader,ours,guess,virtual call vt 0x8 then 58d510 key+compile; wrapped by NuPCShaderCreate 58ba70
+0x0058ba70,24,nushadermanager_gen.cpp,NuPCShaderCreate,ours,likely,name from src (stub); calls 58b9d0 on manager 3532c10
+0x0058ba90,19,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::Reset,ours,guess,"register_index=-1, +4=0, +8=0"
+0x0058bab0,12,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::ClearCount,ours,guess,[p+4]=0
+0x0058bac0,20,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::Set,ours,guess,"stores (index,count?,stage) into the parameter"
+0x0058bae0,11,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::SetRegisterIndexInvalid,ours,guess,[p]=-1
+0x0058baf0,17,nushaderobjectbase.cpp,NuWaterSpeed,ps2,likely,name from src (stub); 61a944 = speed * constant; saga NuShaderObjectBaseSetWaterSpeed has the same body; PS2 NuWaterSpeed 28 bytes
+0x0058bb10,611,nushaderobjectbase.cpp,BuildWaterTable,ps2,likely,"NuMtxInvR+NuMtxScale then 32-entry random displacement table (water theta 61a94c, 0.5f scale); pc_objects.csv names it BuildWaterTable (PS2 nuwater.o, also calls NuMtxInvR); same algorithm as saga NuShaderObjectBaseUpdateWaterTable"
+0x0058bd80,46,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::SetVector,saga-pc,likely,"[this+8]==1 -> d3dSetVertexShaderConstantF(reg,ptr,1) else pixel; saga SetVector"
+0x0058bdb0,99,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::SetMatrix,ours,guess,"copies 16 dwords, NuMtxTranspose-style 56f110, then constant upload with count 4 (vertex or pixel)"
+0x0058be20,109,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::SetMatrixElement,ours,guess,as 58bdb0 with a register offset argument
+0x0058be90,101,nushaderobject_pc.cpp,PCShaderUnpackColour,saga-pc,likely,unpacks 4 colour bytes to floats * (1/255) at [eax]; saga PCShaderUnpackColour (register-call variant)
+0x0058bf00,302,nushaderobject_pc.cpp,PCShaderProbeHLSLConstants,saga-pc,guess,loops semantic table 636f6c calling a constant table's GetConstantByName-like vt 0x24; saga PCShaderProbeHLSLConstants (older form here)
+0x0058c030,50,nushaderobject_pc.cpp,NuShaderObjectCreate,saga-pc,likely,resets parameters (58ba90) and zeroes 0x188 dwords at +0x14 and +0x634/+0x63c; saga nushaderobject.c NuShaderObjectCreate
+0x0058c070,627,nushaderobject_pc.cpp,PCShaderCreateD3DShaders,ours,likely,strings 'vs_3_0' 'vs_2_a' 'vs_2_0' 'vs_1_1' 'vertexProgram' 'ps_3_0' ... 'fragmentProgram'; compiles via D3DX then d3dCreateVertexShader 580d30 / d3dCreatePixelShader 580c00
+0x0058c2f0,93,nushaderobject_pc.cpp,NuShaderObjectUnInit,saga-pc,likely,"releases +0xc/+0x10 (vt 0x8), zeroes +0x14 block; saga NuShaderObjectUnInit"
+0x0058c350,30,nushaderobject_pc.cpp,PCShaderBind,ours,guess,d3dSetVertexShader([+0xc]) then tail-calls d3dSetPixelShader([+0x10])
+0x0058c370,96,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::SetValues,saga-pc,likely,switch on parameter type [+4] 1/2/3 to scalar/vector/matrix upload; saga SetValues
+0x0058c3d0,112,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::SetValuesElement,ours,guess,like 58c370 with register offset argument (calls 58be20 / constant upload)
+0x0058c440,46,nushaderobject_pc.cpp,PC_SHADER_PARAMETER_LOCAL::SetScalarArray,ours,guess,"single d3dSet*ShaderConstantF(reg, ptr, count) dispatch on stage"
+0x0058c470,22,nushaderobject_pc.cpp,NuShaderObjectDestroy,saga-pc,likely,UnInit 58c2f0 then 58bab0; saga NuShaderObjectDestroy
+0x0058c490,1718,nushaderobject_pc.cpp,PCShaderSetMaterialParameters,saga-pc,likely,"2107 bytes; uses PCShaderUnpackColour, d3dSetSamplerState/d3dSetTexture, water table 58bb10 and constants 348d51c/20 (-1.5f/-1.0f); saga PCShaderSetMaterialParameters"
+0x0058ccd0,31,nushaderobject_pc.cpp,NuShaderObjectSetfv,ours,guess,"(shader,semantic,values): parameter at shader+semantic*16+0x14, if register>=0 calls 58c370"
+0x0058ccf0,36,nushaderobject_pc.cpp,NuShaderObjectSetElementfv,ours,guess,same for one element via 58c3d0
+0x0058cd20,27,shaderSemantics.cpp,PC_SHADER_MATERIAL_FILTER_VIEW::HasNoVariantAndFlag,ours,guess,variant==0 and descriptor flags & 0xc0 (shape of saga's variant-dependent tests)
+0x0058cd40,1998,nushaderkey.cpp,NuShaderObjectKeyGenerate3,saga-pc,likely,"1997 bytes: zero 0x24-dword key, many filter tests (58dd10/58dd90/58de10...), CRC16 58e010/58e050; saga NuShaderObjectKeyGenerate3(key,filter,pixel_stage)"
+0x0058d510,50,nushaderkey.cpp,NuShaderObjectKeyGenerate4,saga-pc,guess,"builds a filter view (58dc50) then calls 58cd40; saga NuShaderObjectKeyGenerate4(key,flags,i32)"
+0x0058d550,16,shader_buffer_allocator.cpp,VirtualStackAllocator::VirtualStackAllocator,ours,guess,"zero-initialises (flag,+4,+8,+0xc)"
+0x0058d560,20,shader_buffer_allocator.cpp,VirtualStackAllocator::~VirtualStackAllocator,ours,guess,if owns [+0xc] free it
+0x0058d580,50,shader_buffer_allocator.cpp,VirtualStackAllocator::Reset,ours,guess,"frees owned buffer, sets cursor/base/end from (ptr,size)"
+0x0058d5c0,27,shader_buffer_allocator.cpp,VirtualStackAllocator::Init,ours,guess,"sets cursor/base from (ptr,size) without free"
+0x0058d5e0,87,shader_buffer_allocator.cpp,"VirtualStackAllocator::VirtualStackAllocator(VirtualStackAllocator&,i32)",ours,guess,carves size bytes off a parent arena cursor ([parent+4]+=size)
+0x0058d640,131,nushadermanager.cpp,ShaderManagerHLSL::~ShaderManagerHLSL,saga-pc,likely,"SEH dtor: vtable 5ef764, destroys buffers +0xa0c/+0x9fc/+0x9ec (591250/58d560); saga dtor"
+0x0058d6d0,30,nushadermanager.cpp,ShaderManagerHLSL::scalar_deleting_destructor,saga-pc,likely,calls 58d640 then free(this) if flag&1
+0x0058d6f0,29,shader_compiler.cpp,ShaderCompilerBase::SetIncludeDirectories,saga-pc,likely,strcpy arg to this+0x105; saga SetIncludeDirectories
+0x0058d710,29,shader_compiler.cpp,ShaderCompilerBase::SetSaveDirectory,saga-pc,likely,strcpy arg to this+5; saga SetSaveDirectory
+0x0058d730,11,shader_compiler.cpp,ShaderCompilerBase::SetProfile,saga-pc,likely,this+0x210 -> dictionary SetProfile 58f8d0; saga SetProfile
+0x0058d740,11,shader_compiler.cpp,ShaderCompilerBase::SetForceMode,saga-pc,likely,this+0x210 -> dictionary SetForceMode 58f900; saga SetForceMode
+0x0058d750,16,nushadermanager.cpp,PC_SHADER_SLOT::ConstructCallback,ours,guess,vector-ctor callback: NuShaderObjectCreate on element (called by 58da60 / 58d9e0 with 0x640 stride)
+0x0058d760,8,nushadermanager.cpp,PC_SHADER_SLOT::DestroyCallback,ours,guess,8-byte vector-dtor callback calling NuShaderObjectDestroy 58c470 (missed by Ghidra: it sits between 58d750 and 58d770 with no padding)
+0x0058d770,218,nushadermanager.cpp,ShaderManagerHLSLPc::AdaptDescriptor,saga-pc,guess,"clears descriptor flag bits (ef f7 ff ff, df ff ff ff ...) according to the profile at manager+0x9c40c; saga AdaptDescriptor (this is a much shorter older form); not in Ghidra's list"
+0x0058d850,173,nushadermanager.cpp,ShaderManagerHLSL::CreateShader,saga-pc,guess,"bumps counter 636f5c, builds filter (58dc50), key (58cd40), compiles (58e480) and creates (58c070); saga CreateShader"
+0x0058d900,211,nushadermanager.cpp,ShaderManagerHLSL::SetUniformValues,saga-pc,likely,"(semantic,values): table 636f60 stride 0x54, vertex/pixel constant upload via 581500/5811f0 with 56f110 transpose; saga SetUniformValues"
+0x0058d9e0,31,nushadermanager.cpp,PC_SHADER_MANAGER_VIEW::~PC_SHADER_MANAGER_VIEW,saga-pc,guess,sets vtable 5ef7a0 and runs the array destructor (5b5349 with 58d760) over 0x190 slots of 0x640 bytes; saga ShaderManagerTemplate dtor
+0x0058da10,30,nushadermanager.cpp,PC_SHADER_MANAGER_VIEW::scalar_deleting_destructor,ours,guess,"calls 58d9e0-style dtor, frees if flag&1"
+0x0058da30,30,nushadermanager.cpp,ShaderManagerHLSL::scalar_deleting_destructor_thunk,ours,guess,calls the 58da50 jmp thunk then frees if flag&1
+0x0058da50,5,nushadermanager.cpp,ShaderManagerHLSL::dtor_thunk,ours,likely,5-byte jmp to 58d640; missed by Ghidra
+0x0058da60,271,nushadermanager.cpp,ShaderManagerHLSL::ShaderManagerHLSL,saga-pc,likely,strings '\genShaders' and './shaders;../nu2api/shaderBuilder;C:\projects\nu2api\shaderBuilder' set as save/include directories; saga ctor
+0x0058db70,46,nushadermanager.cpp,ShaderManagerHLSLPc::~ShaderManagerHLSLPc,saga-pc,guess,"vtable 5ef800 then 5ef7a0, DestroyShaders 58b8c0, then array dtor (5b5349); derived-level dtor of the manager chain"
+0x0058dba0,30,nushadermanager.cpp,PC_SHADER_MANAGER_VIEW::scalar_deleting_destructor,ours,guess,calls 58db70 then frees if flag&1
+0x0058dbc0,99,nushadermanager.cpp,ShaderManagerFindSemanticByName,ours,guess,strcmp loop over table 636f60 (stride 0x54) returning the semantic index
+0x0058dc30,31,shaderSemantics.cpp,PC_SHADER_MATERIAL_FILTER_VIEW::HasVertexSkinAlt,saga-pc,certain,"vertex_format&0x30000 && &0x400000, same as saga HasVertexSkinAlt"
+0x0058dc50,184,nushadermanager.cpp,PC_SHADER_MATERIAL_FILTER_VIEW::Initialize,saga-pc,likely,"(desc,material,flags,parameter): stores descriptor +4, +0x1c, masks flags&3 and &0x10; saga Initialize"
+0x0058dd10,97,nushadermanager.cpp,PC_SHADER_MATERIAL_FILTER_VIEW::HasLayer,saga-pc,guess,jump table over layer 0..3 testing descriptor flags; saga HasLayer(which)
+0x0058dd90,111,nushadermanager.cpp,PC_SHADER_MATERIAL_FILTER_VIEW::HasDiffuse,saga-pc,guess,jump table over layer 0..3 on descriptor+4 flags; saga HasDiffuse(which)
+0x0058de10,247,nushadermanager.cpp,PC_SHADER_MATERIAL_FILTER_VIEW::GetVertexFlags,saga-pc,guess,no frame setup; tests descriptor flag bits 0x10000/0x20000 into a combined flag word; saga GetVertexFlags
+0x0058df10,253,shaderkey / gamelib CRC16,Crc16TableInit,ours,guess,CRC-CCITT 0x1021 table generation into 3532e28 (called from 58e010/58e050 users); not in Ghidra's list
+0x0058e010,58,shaderkey / gamelib CRC16,Crc16,ours,likely,"CRC16 0x1021 over a byte range, init 0xffff, uses table 3532e28"
+0x0058e050,60,shaderkey / gamelib CRC16,Crc16Reverse,ours,guess,same CRC walking the buffer backwards
+0x0058e090,46,shader_dictionary.cpp,ShaderCompilerDictionary::ResetExpansionState,saga-pc,likely,loops definitions at +0x4b4 (count +0x784) zeroing [def+0x1c]; saga fun_00748840
+0x0058e0d0,25,shader_compiler.cpp,FormatFloat,saga-pc,likely,sprintf wrapper for one float; saga FormatFloat
+0x0058e0f0,34,shader_compiler.cpp,FormatFloat2,saga-pc,likely,"string 'float2(%f, %f)'"
+0x0058e120,101,shader_compiler.cpp,FormatFloat3,ours,likely,"string 'float3(%f, %f, %f)' (saga has only Float/2/4)"
+0x0058e190,49,shader_compiler.cpp,FormatFloat4,saga-pc,likely,"string 'float4(%f, %f, %f, %f)'"
+0x0058e1d0,130,shader_compiler.cpp,FormatColour,saga-pc,likely,"unpacks a packed colour to floats and formats 'float4(%f, %f, %f, %f)'"
+0x0058e260,206,shader_compiler.cpp,ShaderCompilerBase::ShaderCompilerBase,saga-pc,guess,SEH ctor: dictionary ctor 58f750 and VirtualStackAllocator 58d5e0/591220; saga HLSLShaderBuilder / ShaderCompilerBase ctor
+0x0058e330,332,shader_compiler.cpp,ShaderCompilerBase::ParseFile,saga-pc,likely,"builds a ShaderCompilerParser (593790), SetIncludeDirectories 5915d0, Parse 591be0, dtor 5933f0; saga ParseFile"
+0x0058e480,322,shader_compiler.cpp,ShaderCompilerBase::CompileEffect,saga-pc,likely,string '_SHADERBUILDER_DEBUG'; expands then compiles (vt 0x18); saga CompileEffect
+0x0058e5d0,780,shader_compiler.cpp,ShaderParameterDefault,saga-pc,likely,"large switch writing default parameter text with FormatFloat/2/3/4/Colour (58e0d0..58e1d0); saga ShaderParameterDefault(material,id,out,unused)"
+0x0058e9b0,58,shader_compiler.cpp,ShaderCompilerBase::LoadFile,saga-pc,likely,calls ParseFile 58e330 with 0x5000 buffer; saga LoadFile
+0x0058e9f0,2946,shader_compiler.cpp,ShaderCompilerBase::Configure,saga-pc,likely,2943 bytes of AddDefinition calls: 'FUNC_UVSET_0..3' 'varying_uvSet0..3' 'COMBINE_OVER/ADD/SUBTRACT/MULTIPLY' 'VERTEX_SHADER_VERSION' 'LAYER0_UVSET' ... 'FOG_STAGE' 'PACKED_NORMAL'; saga Configure; not in Ghidra's list (hole 58e9ea-58f580)
+0x0058f580,50,shader_lexical.cpp,ShaderLexicalTokenPredicate::IsSpecialToken,saga-pc,likely,class table 3533230 & 4 (operator) or token == 'defined'; saga IsSpecialToken
+0x0058f5c0,58,shader_dictionary.cpp,ShaderCompilerBufferAllocator::operator<<(const char*),saga-pc,guess,strlen then append into the buffer; saga dictionary operator<<(const char*)
+0x0058f600,60,shader_dictionary.cpp,ShaderSourceNode::ShaderSourceNode,ours,guess,stores six constructor arguments at +0..+0x14
+0x0058f640,167,shader_dictionary.cpp,ShaderSourceNode::SemanticName,saga-pc,likely,"switch returning 'DEFAULT','POSITION','POSITION1','VPOS','NORMAL','TANGENT','BINORMAL','COLOR0','TEXCOORD0..7','BLENDINDICES0','BLENDWEIGHT0','INDEX'; saga SemanticName"
+0x0058f750,266,shader_dictionary.cpp,ShaderCompilerDictionary::ShaderCompilerDictionary,saga-pc,guess,"SEH ctor: allocator children of 0x3000/0x2800 bytes (+0x788/+0x7a0...), strings ': register(c%d)' / ': c%d'"
+0x0058f860,99,shader_dictionary.cpp,ShaderCompilerDictionary::~ShaderCompilerDictionary,saga-pc,guess,SEH dtor: destroys buffers +0x7c4/+0x798/+0x788
+0x0058f8d0,33,shader_dictionary.cpp,ShaderCompilerDictionary::SetProfile,saga-pc,likely,stores three args at +0x7b8/+0x7bc/+0x7c0; saga SetProfile
+0x0058f900,13,shader_dictionary.cpp,ShaderCompilerDictionary::SetForceMode,saga-pc,likely,stores arg at +0x7b4; saga fun_007451c0
+0x0058f910,131,shader_dictionary.cpp,ShaderCompilerDictionary::BindOutputBuffer,saga-pc,likely,string '#define ' appended for emitted definitions (AppendText 591360); saga BindOutputBuffer
+0x0058f9a0,68,shader_lexical.cpp,ShaderCompilerDictionary::IsNumericToken,saga-pc,likely,walks chars checking class bit 2 of table 3533230; saga IsNumericToken
+0x0058f9f0,156,shader_dictionary.cpp,ShaderRegisterComponents,saga-pc,likely,"strings '.xyz' '.xyzw' '.yzw' '????' '??????'; saga ShaderRegisterComponents(first,count)"
+0x0058faa0,214,shader_dictionary.cpp,ShaderCompilerDictionary::RenderASTName,saga-pc,likely,strings 'USE_' 'USE_attribute_' 'USE_uniform_'; saga RenderASTName
+0x0058fb90,108,shader_dictionary.cpp,ShaderCompilerDictionary::FindDefinition,saga-pc,likely,"strcmp loop over programs[] (+0x0, count +0x4b0); saga FindDefinition"
+0x0058fc00,142,shader_dictionary.cpp,ShaderCompilerDictionary::AddASTDefinition,saga-pc,guess,sorted insert into definitions at +0x4b4 (count +0x784) ordered by type table 5f05c4; saga AddASTDefinition
+0x0058fc90,123,shader_dictionary.cpp,ShaderCompilerDictionary::FindASTExact,saga-pc,guess,"loop over definitions comparing flags and name; saga FindASTExact(name,flags)"
+0x0058fd10,1075,shader_dictionary.cpp,ShaderCompilerDictionary::EvaluateCondition,saga-pc,likely,"recursive; 'defined' operator, FindDefinition, NuAToI (568c70) for numeric tokens; saga EvaluateCondition"
+0x00590150,285,shader_dictionary.cpp,ShaderCompilerDictionary::AddDefinition,saga-pc,likely,"FindDefinition then creates ShaderMacroDefinition(name,value,emit); called by every Emit* with (alias,NULL,0); saga AddDefinition"
+0x00590270,552,shader_dictionary.cpp,ShaderCompilerDictionary::EmitProgram,saga-pc,likely,strings '#define ' 'shared ' 'uniform ' '[%d] '; iterates definitions by flags; saga EmitProgram
+0x005904a0,352,shader_dictionary.cpp,ShaderCompilerDictionary::EmitVertexInput,saga-pc,certain,string 'struct VertexInput { \r\n' + '};\r\n' + '\t#define '; saga EmitVertexInput
+0x00590600,1536,shader_dictionary.cpp,ShaderCompilerDictionary::EmitAttribute,saga-pc,certain,"strings 'struct VertexOutput { \r\n' and 'texcoord0'..'texcoord15', 'float1..4', ': TEXCOORD', ': COLOR', ': FOG;', ': POSITION;', ': VPOS;'; saga EmitAttribute"
+0x00590c40,217,shader_dictionary.cpp,ShaderCompilerDictionary::EmitType,saga-pc,likely,"'#define ' + RenderASTName + AddDefinition(alias,NULL,0) + type name; no SemanticName call (cf. EmitRegister)"
+0x00590d20,258,shader_dictionary.cpp,ShaderCompilerDictionary::EmitRegister,saga-pc,likely,as EmitType plus ':' + SemanticName 58f640; saga EmitRegister
+0x00590e30,673,shader_dictionary.cpp,ShaderCompilerDictionary::Expand,saga-pc,likely,recursive walk of the parser node list: '#define ' / '#undef ' and EvaluateCondition branches; saga Expand
+0x00591100,233,shader_dictionary.cpp,ShaderCompilerDictionary::EmitDeclarations,ours,guess,"calls EmitProgram/VertexInput/Attribute/Type/Register by flags, emits 'struct FragmentOutput {' with 'float4 color[RENDER_TARGET_COUNT_VAR] :COLOR0'; saga inlines this switch into Expand"
+0x005911f0,43,shader_buffer_allocator.cpp,"ShaderCompilerBufferAllocator::ShaderCompilerBufferAllocator(i32,bool)",saga-pc,certain,"operator new(size), length=0, capacity=size, owns flag; same as saga ctor"
+0x00591220,39,shader_buffer_allocator.cpp,"ShaderCompilerBufferAllocator::ShaderCompilerBufferAllocator(VirtualStackAllocator&,i32)",saga-pc,certain,"takes parent cursor, advances it by size, owns=0; same as saga"
+0x00591250,33,shader_buffer_allocator.cpp,ShaderCompilerBufferAllocator::~ShaderCompilerBufferAllocator,saga-pc,certain,frees data only when owns_memory; same as saga
+0x00591280,87,shader_buffer_allocator.cpp,ShaderCompilerBufferAllocator::Resize,saga-pc,certain,"new[size], memcpy min(length,size), free old, clamp length; same as saga"
+0x005912e0,69,shader_buffer_allocator.cpp,ShaderCompilerBufferAllocator::AppendBytes,saga-pc,certain,grows to 3*required/2 via Resize 591280 then strncpy; same as saga
+0x00591330,37,shader_buffer_allocator.cpp,ShaderCompilerBufferAllocator::WriteBytes,saga-pc,certain,"memcpy(data+offset, src, count); same as saga"
+0x00591360,85,shader_buffer_allocator.cpp,ShaderCompilerBufferAllocator::AppendText,saga-pc,certain,strlen then AppendBytes; same as saga
+0x005913c0,70,shader_buffer_allocator.cpp,ShaderCompilerBufferAllocator::AppendInt,saga-pc,certain,sprintf '%d' (5c9204) then AppendText; same as saga
+0x00591410,139,shader_compiler.cpp,ShaderCompilerHLSLPc::CompileToBuffer,ours,guess,NuMem alloc (5b4a28/5b4a22) and ID3DXBuffer vt 0x8/0xc/0x10 / compile vt 0xec: copies the compiled blob out
+0x005914a0,50,shader_compiler.cpp,ShaderCompilerBase::Prepare,saga-pc,guess,builds a filter view (58dc50) and calls Configure through vt 0x18; saga Prepare; not in Ghidra's list
+0x005914e0,87,shader_compiler.cpp,ShaderCompilerHLSLPc::Configure,saga-pc,likely,calls base Configure 58e9f0 then AddDefinition 590150 for 'BUILD_VERTEX_SHADER' / 'BUILD_PIXEL_SHADER' / 'HLSL_LANGUAGE' / 'COLOR_FACTOR'; saga ShaderCompilerHLSLPc::Configure; not in Ghidra's list
+0x00591540,83,shader_compiler.cpp,HLSLShaderBuilder::Build,ours,guess,calls CompileEffect 58e480 then 591410; not in Ghidra's list
+0x005915a0,36,shader_lexical.cpp,ShaderConditionNode::AppendOperand,saga-pc,guess,if [this] empty store arg at [this] else at [this+4] (two-child node); saga AppendOperand; 33 bytes
+0x005915d0,21,shader_parser.cpp,ShaderCompilerParser::SetIncludeDirectories,saga-pc,likely,strcpy loop of arg into this; saga SetIncludeDirectories
+0x005915f0,251,shader_lexical.cpp,ShaderConditionPrecedence,saga-pc,likely,string 'defined' and operator class compare returning precedence; saga ShaderConditionPrecedence
+0x005916f0,584,shader_lexical.cpp,ShaderDeclarationSemantic,saga-pc,certain,"strings 'strict','default','semantic_default','semantic_position'..'semantic_index' compared with slice->Equals (593d10); saga ShaderDeclarationSemantic"
+0x00591940,30,shader_parser.cpp,std::copy_pointer_range,ours,guess,"word copy loop (begin,end,dest)"
+0x00591960,33,shader_parser.cpp,ShaderCompilerBufferAllocator::scalar_delete_helper,ours,guess,frees [this] (5b7abd) then destroys the embedded allocator at +4 via 591250
+0x00591990,367,shader_parser.cpp,ShaderCompilerParser::LoadSourceLines,saga-pc,likely,"loops lines, calls ProcessDirective 593a60 for '#' lines else AppendBytes; saga LoadSourceLines"
+0x00591b10,157,shader_parser.cpp,ShaderCompilerParser::FlushText,saga-pc,likely,"copies text buffer (+0x124,len +0x128) into the arena (+0x11c) as a kind-7 text node; saga FlushText"
+0x00591bb0,34,shader_parser.cpp,std::vector_memmove_helper,ours,guess,memmove of a pointer range (5b7780) used by vector insert
+0x00591be0,97,shader_parser.cpp,ShaderCompilerParser::Parse,saga-pc,likely,"sets arena +0x11c, emit +0x120, clears heads, LoadSourceLines 591990 then FlushText; saga Parse(input,offset,emit,memory)"
+0x00591c50,229,shader_parser.cpp,ShaderCompilerParser::DefineMacro,saga-pc,likely,FlushText then copies two strings into the arena and appends a 0x14-byte macro node; saga DefineMacro
+0x00591d40,157,shader_parser.cpp,ShaderCompilerParser::UndefineMacro,saga-pc,likely,FlushText then copies one string and appends an undef node; saga UndefineMacro
+0x00591de0,154,shader_parser.cpp,ShaderCompilerParser::BeginIf,saga-pc,likely,FlushText then 0x14-byte branch node with condition at +0x10; saga BeginIf
+0x00591e80,32,shader_parser.cpp,ShaderCompilerParser::BeginElse,saga-pc,likely,FlushText; tail = &branches[count-1]->if_false (+0xc); saga BeginElse
+0x00591ea0,150,shader_parser.cpp,ShaderCompilerParser::BeginElseIf,saga-pc,likely,BeginElse plus a new branch node; saga BeginElseIf
+0x00591f40,113,shader_parser.cpp,ShaderCompilerParser::EndIf,saga-pc,likely,FlushText; unwinds branches until the scope branch; saga EndIf
+0x00591fc0,95,shader_parser.cpp,ShaderCompilerParser::SetShowDefinitions,saga-pc,likely,FlushText then a kind-5 node with a byte flag; saga SetShowDefinitions
+0x00592020,171,shader_parser.cpp,ShaderCompilerParser::UseDeclaration,saga-pc,likely,"FlushText, copies the name, kind-4 reference node (flags,depth,name); saga UseDeclaration"
+0x005920d0,264,shader_parser.cpp,ShaderCompilerParser::AddDeclaration,saga-pc,guess,"FlushText and a kind-3 declaration node with two copied strings (name, custom semantic); saga has this inlined in ParseDeclaration"
+0x005921e0,95,shader_parser.cpp,ShaderCompilerParser::EmitDeclarations,saga-pc,likely,FlushText then a kind-6 emit node with flags; saga EmitDeclarations
+0x00592240,705,shader_lexical.cpp,ShaderCompilerParser::ParseExpression,saga-pc,likely,string 'defined'; precedence-based shunting using ShaderConditionPrecedence 5915f0 and Reader::Next 593e00; saga ParseExpression
+0x00592510,117,std string (statically linked MSVC STL),"std::string::assign(const string&,pos,n)",ours,guess,"checks pos<=size (_Xran 5b4a7f), memmove-style copy; MSVC 7.1 STL instantiation"
+0x00592590,115,std string (statically linked MSVC STL),std::string::_Grow,ours,guess,"SEH function with catch funclets 592603/59262c/59269b: allocate new buffer (round up with or 0xf), copy, free old"
+0x005926d0,42,std string (statically linked MSVC STL),std::copy_memmove,ours,guess,"memmove(dest,src,count*4) returns dest+count*4"
+0x00592700,2255,shader_parser.cpp,ShaderCompilerParser::ParseDeclaration,saga-pc,likely,strings 'nu2_use' 'nu2_declare' 'nu2_anchorPoint' 'nu2_showDefine' 'nu2_debug' 'vs_local' 'fs_local' 'varying' 'attribute' 'uniform' 'shared' 'float'..'float4x4' 'sampler1D/2D/3D/CUBE' 'bool' 'hook' 'true' 'false'; saga ParseDeclaration state machine
+0x00593040,38,std string (statically linked MSVC STL),std::string::_Tidy,ours,guess,"if _Res>=16 free(ptr); _Res=15, _Len=0, buf[0]=0"
+0x00593070,42,std string (statically linked MSVC STL),std::fill_n_pointers,ours,guess,fills count words with *value
+0x005930a0,14,std (statically linked MSVC STL),std::logic_error::what,ours,guess,returns string data at +0x10 (inline buffer if cap<16)
+0x005930b0,30,std (statically linked MSVC STL),std::logic_error::scalar_deleting_destructor,ours,guess,calls 5933b0 then free if flag&1; not in Ghidra's list
+0x005930d0,42,std (statically linked MSVC STL),std::vector::_Tidy,ours,guess,frees [this+4] and zeroes first/last/end
+0x00593100,227,std string (statically linked MSVC STL),"std::string::string(const string&,pos,n)",ours,guess,_Xran check then _Grow 592590 and assign 592510
+0x005931f0,234,std string (statically linked MSVC STL),"std::string::assign(const char*,n)",ours,guess,alias check against own buffer then _Grow/copy
+0x005932e0,107,shader_parser.cpp,ShaderCompilerParser::ClearIncludes,saga-pc,likely,"loops include vector [+0x104,+0x108) deleting each ShaderCompilerBufferAllocator (591960); saga ClearIncludes"
+0x00593350,95,std (statically linked MSVC STL),std::logic_error::logic_error(const string&),ours,guess,std::exception ctor 5b7afc then string member init; vtable 5f12b8
+0x005933b0,50,std (statically linked MSVC STL),std::logic_error::~logic_error,ours,guess,"vtable 5f12b8, tidies the string member (+0x10), jmps to std::exception dtor; not in Ghidra's list"
+0x005933f0,114,shader_parser.cpp,ShaderCompilerParser::~ShaderCompilerParser,saga-pc,likely,"SEH: ClearIncludes 5932e0, destroys text buffer +0x124 (591250); saga dtor"
+0x00593470,57,std string (statically linked MSVC STL),std::string::string(const char*),ours,guess,strlen then assign
+0x005934b0,105,std (statically linked MSVC STL),std::_Xlen,ours,likely,string 'vector<T> too long'; builds a std::length_error and throws (5b7ac2 = _CxxThrowException)
+0x00593520,101,std (statically linked MSVC STL),std::logic_error::logic_error(const logic_error&),ours,guess,copy ctor via std::exception copy 5b7b55 and string copy 593100
+0x00593590,25,std (statically linked MSVC STL),std::length_error::length_error,ours,guess,logic_error copy ctor 593520 then vtable 5f12c4; not in Ghidra's list
+0x005935b0,480,std (statically linked MSVC STL),std::vector<T*>::_Insert_n,ours,guess,"uses _Xlen 5934b0 when too long, new (5b4a34), fill (593070)/copy (5926d0)"
+0x00593790,164,shader_parser.cpp,ShaderCompilerParser::ShaderCompilerParser,saga-pc,likely,"SEH ctor: zeros include vector (+0x104..+0x10c), ShaderCompilerBufferAllocator(0x1000,true) 5911f0 after calling 594060 (ShaderLexicalClassesInit, first function of the next region)"
+0x00593840,543,shader_parser.cpp,ShaderCompilerParser::LoadInclude,saga-pc,likely,"string '%s\%s' include-path building, NuFile load (567470/566b60/5679f0), pushes to the include vector 5935b0; saga LoadInclude"
+0x00593a60,660,shader_parser.cpp,ShaderCompilerParser::ProcessDirective,saga-pc,certain,strings 'define' 'ifdef' 'ifndef' 'undef' 'include' 'pragma' 'else' 'elif' 'endif' and calls DefineMacro/UndefineMacro/BeginIf/...; saga ProcessDirective
+0x00593d10,51,shader_lexical.cpp,ShaderLexicalSlice::Equals,saga-pc,likely,"compares slice (begin,len) with a C string; saga Equals"
+0x00593d50,50,shader_lexical.cpp,ShaderLexicalSlice::HeapCopy,saga-pc,likely,operator new(len+1) and copy; saga HeapCopy
+0x00593d90,56,shader_lexical.cpp,ShaderLexicalSlice::ArenaCopy,saga-pc,likely,"copies into a VirtualStackAllocator cursor, advancing it by len+1; saga ArenaCopy"
+0x00593dd0,45,shader_lexical.cpp,ShaderLexicalSlice::AsInteger,saga-pc,likely,decimal parse from the end (digit-30h * 10^k); saga AsInteger
+0x00593e00,595,shader_lexical.cpp,ShaderLexicalReader::Next,saga-pc,likely,tokenizer over the buffer using class table 3533230 (595 bytes); saga Next
