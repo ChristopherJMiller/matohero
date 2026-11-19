@@ -345,12 +345,12 @@ void LevelEditor::Initalise(VARIPTR &mem, VARIPTR &end, int EDITMODE) {
         mem.intaddr = ((mem.intaddr + 0xf) & ~0xf) + 0x10000;
         FileBufferEnd = mem;
     }
-    Editors.Append((BaseEditor *)theClassEditor);
+    Editors.Append((BaseEditor *)&theClassEditor);
     Editors.Append((BaseEditor *)theSplineEditor);
     for (edit = Editors.head; edit != NULL; edit = edit->next) {
         edit->Initialise(mem, end, EDITMODE);
     }
-    CurrentEditor = (BaseEditor *)theClassEditor;
+    CurrentEditor = (BaseEditor *)&theClassEditor;
     theEdSystem.Initalise(mem, end, EDITMODE);
 }
 

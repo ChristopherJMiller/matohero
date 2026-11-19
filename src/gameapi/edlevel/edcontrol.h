@@ -43,6 +43,9 @@ public:
     int Size;
     int Flags;
     EdControl *Control;
+
+    int GetAttributeData(void *Object, int Attr, int TypeId, void *Data, int DataSize);
+    int SetAttributeData(void *Object, int Attr, int TypeId, void *Data, int DataSize);
 };
 
 /* The editor's input for one frame: the pad's buttons, newly pressed/released ones and
@@ -240,6 +243,7 @@ void cbEdLevelDestroyOnSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 void cbEdLevelSave(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 extern NUFNT *EdLevelFnt;
 extern EDUIATTR EdLevelAttr;
+extern int EdLevelFntScale;
 
 void cbEdLevelDestroy(EDUIMENU *menu, EDUIMENU *parent);
 

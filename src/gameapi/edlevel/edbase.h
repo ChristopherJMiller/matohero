@@ -1,6 +1,8 @@
 #ifndef EDBASE_H
 #define EDBASE_H
 
+#include <string.h>
+
 extern "C" {
 #include "nutypes.h"
 #include "nufile.h"
@@ -61,12 +63,19 @@ public:
         TempMem = 0;
         SwapEndianess = 0;
     }
+    __inline EdStream(MemoryBuffer *mem, MemoryBuffer *temp) {
+        Mem = mem;
+        TempMem = temp;
+        SwapEndianess = 0;
+    }
     virtual ~EdStream();
-    virtual int Eat(int bytes) = 0;
-    virtual int SerialiseBuffer(void *buf, int size, int count) = 0;
-    virtual int SerialiseString(char *str, int len) = 0;
-    virtual int SerialiseString(char *str) = 0;
-    virtual int SerialiseString(char **str) = 0;
+    virtual int Eat(int Size, int Count) = 0;
+    virtual int SerialiseBuffer(void *Data, int Size, int Count) = 0;
+    /* MSVC lays overloads out in reverse declaration order: (char **, int), (char **),
+     * (char *, int) in the vtable. */
+    virtual int SerialiseString(char *String, int Size) = 0;
+    virtual int SerialiseString(char **String) = 0;
+    virtual int SerialiseString(char **String, int Size) = 0;
     virtual char *BeginBlock(const char *name) = 0;
     virtual void EndBlock() = 0;
 
@@ -75,19 +84,13 @@ public:
     }
 };
 
+// VTABLE: BIONICLE 0x5dfe4c
 class EdInputStream : public EdStream {
 public:
     EdInputStream(MemoryBuffer *mem, MemoryBuffer *temp);
-    /* The bodies live in edstream.cpp; the original's vtable points there. */
-    virtual int SerialiseString(char *str, int len) {
-        return 0;
-    }
-    virtual int SerialiseString(char *str) {
-        return 0;
-    }
-    virtual int SerialiseString(char **str) {
-        return 0;
-    }
+    virtual int SerialiseString(char *String, int Size);
+    virtual int SerialiseString(char **String);
+    virtual int SerialiseString(char **String, int Size);
 };
 
 class EdOutputStream : public EdStream {
@@ -95,16 +98,9 @@ public:
     __inline EdOutputStream() {
         Direction = 2;
     }
-    /* The bodies live in edstream.cpp; the original's vtable points there. */
-    virtual int SerialiseString(char *str, int len) {
-        return 0;
-    }
-    virtual int SerialiseString(char *str) {
-        return 0;
-    }
-    virtual int SerialiseString(char **str) {
-        return 0;
-    }
+    virtual int SerialiseString(char *String, int Size);
+    virtual int SerialiseString(char **String);
+    virtual int SerialiseString(char **String, int Size);
 };
 
 struct ReadBlockInfo {
@@ -113,11 +109,35 @@ struct ReadBlockInfo {
     int pos;
 };
 
+/* A fixed-size stack (the PS2's CStack<T, N>): the array, then the count. */
+template <class T, int N> class CStack {
+public:
+    T data[N];
+    int ix;
+
+    __inline CStack() {
+        ix = 0;
+    }
+    __inline void Push(T t) {
+        if (ix < N) {
+            data[ix++] = t;
+        }
+    }
+    __inline T Pop() {
+        return data[--ix];
+    }
+    __inline T *Top() {
+        return &data[ix - 1];
+    }
+    __inline int Size() {
+        return ix;
+    }
+};
+
 // VTABLE: BIONICLE 0x5dbd88
 class EdFileInputStream : public EdInputStream {
 public:
-    ReadBlockInfo BlockInfo[8];
-    int BlockInfoIx;
+    CStack<ReadBlockInfo, 8> BlockInfo;
     char NameBuffer[256];
     int NameBufferPos;
     ReadBlockInfo NextBlock;
@@ -125,7 +145,6 @@ public:
     NUFILE fh;
 
     __inline EdFileInputStream(MemoryBuffer *mem, MemoryBuffer *temp) : EdInputStream(mem, temp) {
-        BlockInfoIx = 0;
         fh = 0;
         NameBufferPos = 0;
         NextBlockPending = 0;
@@ -133,12 +152,8 @@ public:
     virtual ~EdFileInputStream() {
     }
     void Open(int FileHandle, int Version);
-    virtual int Eat(int bytes) {
-        return 0;
-    }
-    virtual int SerialiseBuffer(void *buf, int size, int count) {
-        return 0;
-    }
+    virtual int Eat(int Size, int Count);
+    virtual int SerialiseBuffer(void *Data, int Size, int Count);
     virtual char *BeginBlock(const char *name);
     virtual void EndBlock();
 };
@@ -146,21 +161,15 @@ public:
 // VTABLE: BIONICLE 0x5dbda8
 class EdFileOutputStream : public EdOutputStream {
 public:
-    int BlockStart[8];
-    int BlockStartIx;
+    CStack<int, 8> BlockStart;
     NUFILE fh;
 
     __inline EdFileOutputStream() {
-        BlockStartIx = 0;
         fh = 0;
     }
     void Open(int FileHandle, int Version);
-    virtual int Eat(int bytes) {
-        return 0;
-    }
-    virtual int SerialiseBuffer(void *buf, int size, int count) {
-        return 0;
-    }
+    virtual int Eat(int Size, int Count);
+    virtual int SerialiseBuffer(void *Data, int Size, int Count);
     virtual char *BeginBlock(const char *name);
     virtual void EndBlock();
 };
@@ -260,8 +269,9 @@ public:
 };
 
 /* The editors' globals (gameapi/edlevel/edclass.cpp, edspline.cpp); the real types are
- * ClassEditor and SplineEditor. */
-extern char theClassEditor[];
+ * ClassEditor (edclass.h) and SplineEditor. */
+class ClassEditor;
+extern ClassEditor theClassEditor;
 extern char theSplineEditor[];
 
 #endif

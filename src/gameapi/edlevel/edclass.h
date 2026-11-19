@@ -1,0 +1,200 @@
+#ifndef EDCLASS_H
+#define EDCLASS_H
+
+#include "edcontrol.h"
+
+/* The class registry (gameapi/edlevel/edregistary.cpp) and the class editor
+ * (gameapi/edlevel/edclass.cpp). C++; the types and names are the PS2's. None of these has
+ * a constructor or an own virtual here: the globals are zeroed BSS (the exe's own
+ * initialisers fill them), and the editor's virtuals are defined where the vtable is. */
+
+/* What a class registers for its objects: how to walk, create, copy and draw them. The
+ * slots after the destructor are the PS2's, one less (no type_info slot). */
+class EdClassInterface {
+public:
+    virtual void Destructor() = 0;
+    virtual int GetNumObjects() = 0;
+    virtual void *GetNextObject(void *Object) = 0;
+    virtual void *CreateObject() = 0;
+    virtual void DestroyObject(void *Object) = 0;
+    virtual void CopyConstruct(void *To, void *From) = 0;
+    virtual void Process(void *Object) = 0;
+    virtual void Render(void *Object, int Selected) = 0;
+    virtual void EnterEditor() = 0;
+    virtual void ExitEditor() = 0;
+};
+
+/* EdClass::Attributes. */
+enum {
+    EDCLASS_POSITION = 0x1,
+    EDCLASS_RADIUS = 0x2,
+    EDCLASS_SPHERE = 0x8,
+    EDCLASS_RENDER = 0x8000000,
+    EDCLASS_HIDDEN = 0x20000000
+};
+
+/* A member found in an object: the data and the EdRef that describes it. */
+struct EdMember {
+    void *Object;
+    EdRef *Ref;
+
+    __inline int GetAttributeData(int Attr, int TypeId, void *Data, int DataSize) {
+        return Ref->GetAttributeData(Object, Attr, TypeId, Data, DataSize);
+    }
+    __inline int SetAttributeData(int Attr, int TypeId, void *Data, int DataSize) {
+        return Ref->SetAttributeData(Object, Attr, TypeId, Data, DataSize);
+    }
+};
+
+struct EdRefList {
+    EdRef *head;
+    EdRef *tail;
+    int m_count;
+};
+
+class EdClass {
+public:
+    char *Name;
+    int Attributes;
+    EdRefList Types;
+    EdClassInterface *Iface;
+
+    void CopyObject(void *ToObject, void *FromObject);
+    EdRef *FindTypeRef(int Flags, int SearchClassRefs);
+    int FindMember(EdMember *Member, void *Object, int Flags, int SearchClassRefs);
+
+    __inline int GetAttributeData(void *Object, int Attr, int TypeId, void *Data, int DataSize) {
+        EdMember Member;
+
+        if (FindMember(&Member, Object, Attr, 1)) {
+            return Member.GetAttributeData(Attr, TypeId, Data, DataSize);
+        }
+        return 0;
+    }
+};
+
+struct EdType;
+struct EdMapping;
+
+class EdRegistary {
+public:
+    int Initialised;
+    EdType *Types;
+    EdClass *Classes;
+    EdMapping *Mappings;
+    int MaxTypes;
+    int NumTypes;
+    int MaxClasses;
+    int NumClasses;
+    int MaxMappings;
+    int NumMappings;
+
+    void Initialise(VARIPTR &ptr, VARIPTR &end, int nClasses, int nTypes, int nMappings);
+    void RegisterBaseTypes();
+    void Serialise(EdStream &Stream);
+    void SerialiseObjects(EdStream &Stream, EdRegistary *FileRegistary);
+    EdClass *GetClass(int Id);
+    void ClassIFaceProcess(EdClass *Class, void *Object);
+    void ClassIFaceRender(EdClass *Class, void *Object, int Selected);
+};
+
+extern EdRegistary theRegistary;
+
+/* An object and its class. */
+struct ClassObject {
+    EdClass *Class;
+    void *Object;
+
+    __inline void Set(EdClass *C, void *O) {
+        Object = O;
+        Class = C;
+    }
+    __inline void Clear() {
+        Class = 0;
+        Object = 0;
+    }
+    int GetAttributeData(int Attr, int TypeId, void *Data, int DataSize);
+};
+
+/* A tool the class editor runs (the cursor tool, the property tool): a list link and a
+ * vtable. Only the virtuals the editor calls. */
+class EdTool {
+public:
+    virtual void Destructor() = 0;
+    virtual void Initialise(VARIPTR &mem, VARIPTR &end) = 0;
+    virtual char *GetName() = 0;
+    virtual void Process(EdInputContext &Input) = 0;
+    virtual void Render() = 0;
+
+    EdTool *next;
+    EdTool *prev;
+};
+
+struct EdToolList {
+    EdTool *head;
+    EdTool *tail;
+    int m_count;
+
+    __inline void Append(EdTool *link) {
+        link->next = 0;
+        link->prev = tail;
+        if (tail) {
+            tail->next = link;
+        }
+        tail = link;
+        if (!head) {
+            head = link;
+        }
+        m_count++;
+    }
+};
+
+extern char theCursorTool[];
+extern char thePropertyTool[];
+
+/* The editor for the registered classes' objects: places, selects, copies and destroys
+ * them. Laid out as a BaseEditor (vtable, list links, EditMode) with no virtuals of its
+ * own here; the vtable is the exe's. */
+class ClassEditor {
+public:
+    void *vtable;
+    BaseEditor *next;
+    BaseEditor *prev;
+    int EditMode;
+    EdToolList Tools;
+    EdTool *CurrentTool;
+    ClassObject SelectedObject;
+    ClassObject NearestObject;
+    ClassObject MenuObject;
+    EDUIMENU *Menu;
+
+    static void cbDestroyMenu(EDUIMENU *menu, EDUIMENU *parent);
+    static void cbDestroyObject(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+    static void cbEdClassNewInstance(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+    static void cbEdClassSelectInstance(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+    static void cbEdClassSelectTool(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+    static void cbCreateClassInstanceList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+    static void cbCreateClassList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+    static void cbCreateToolList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+
+    void Initialise(VARIPTR &mem, VARIPTR &end, int editmode);
+    void Serialise(EdStream &Stream);
+    void Enter();
+    void Process(EdInputContext &Input);
+    void Render();
+    void DrawObjectSphere(ClassObject &ObjectHndl, int col);
+    int CreateObject(EdClass *Class);
+    int CreateObject(ClassObject &Source);
+    void InitialiseObject(ClassObject &ObjectHndl);
+    void DestroyObject(ClassObject &ObjectHndl);
+    int FindNearestObject(VuVec &Origin, ClassObject &ObjectHndl, int RadiusCheck);
+    int FindNearbyObject(VuVec &Origin, ClassObject &ObjectHndl, ClassObject &CurrentHndl, int RadiusCheck);
+    void CreateClassInstanceList(EDUIMENU *menu, int ClassId);
+    void CreateClassList(EDUIMENU *menu);
+    void CreateToolList(EDUIMENU *menu);
+    void AddMenuItems(EDUIMENU *menu);
+};
+
+extern ClassEditor theClassEditor;
+
+#endif
