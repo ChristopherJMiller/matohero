@@ -1807,6 +1807,18 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - Open: `folded.h` declares its stubs without prototypes, which C++ can't call.
         d3dCalls declares what it needs itself. Make `folded.h` C++-safe (e.g. `(...)`
         under `__cplusplus`) before the next C++ PC file.
+- [x] `gameapi/rtl/rtl.c` part 2 (`0x4ecc20`–`0x4ee250`): 8 exact (`rtlCalcShadow`,
+      `rtlApplySetScale`, `rtlProcessLights`, `rtlAlloc`, `rtlFree`, `fogAlloc`,
+      `fogFree`, plus part 1's statics `InsertLight`, `rtlAntiLight` and `rtlNextLight`
+      (`static __inline`, inlined at 3 of its 5 calls as in the original) now emitted
+      and exact). Near: `rtlProcessLight` 94%, `rtlApplySetScaleLoop` 87% (two stack
+      slots swapped), `rtlCalcLights` 72%, `rtlApplyModifiers` 38% (same instructions,
+      different callee-saved registers).
+      - Part 3 is the editor side: `edrtlSaveUndo` (`0x4ede50`) and the undo/redo group
+        (`0x4edf20`…), then `0x4ee2a0` onwards (`edrtl*`, `InitUI`, `cb*`). These need
+        `edui` types. The worker's report lists the undo globals it inferred
+        (`0x6c755c`–`0x6c7568`, `0x6c7454`, …) and the remaining `.data` near
+        `0x608cf0`.
 
 ## Needs from Chris
 

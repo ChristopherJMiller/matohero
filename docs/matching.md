@@ -206,6 +206,20 @@ exact; `tools/permute.py` automates some of them.
 - **One failure return at the end comes from an `if` around the success path.**
   `if (EdFileOpen(…)) { …; return pageid; } return -1;` matches. An early
   `if (!open) return -1;` puts an epilogue inline (`edgraLoadPage`).
+- **A switch with one real case compiles to `dec eax; je`.** `switch (x) { case A: …;
+  default: … }` gives that form; `if (x == A)` gives `cmp; je` (`InsertLight`, 79% →
+  100%).
+- **A jump table needs the other cases to do something.** MSVC drops empty
+  `case X: break;` labels and emits a compare chain for a sparse switch. The original's
+  9-entry table came back only when those cases were `return;` (`rtlProcessLight`,
+  29% → 88%).
+- **The order of nested clamp macros shows in the branch layout.** `MIN(1, MAX(0, x))`
+  and `MAX(0, MIN(1, x))` differ, so the test order shows which was written.
+- **An `__inline` helper with one result variable keeps the result in `eax`.** Several
+  `return`s let MSVC send each value straight into the caller's register; one `next`
+  variable gives the original's shared `mov edi, eax` join (`rtlNextLight`).
+- **A loop condition with `&&` shares its exit; a `break` duplicates the epilogue**
+  (`fogFree`, 91% → 100%).
 - **A retry loop with a duplicated first test is an `if` around a `while`.**
   `NuPPLoadBuffer` retries each seek with the test written twice: once to enter the retry
   loop, once at its bottom. `do { while (seek() < 0) {} r = read(); } while (r < 0);`
