@@ -1792,6 +1792,21 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - The PS2's unsigned EdFile writers are folded into the signed ones on PC. They're
         `edfile.h` aliases (function-pointer casts that keep the caller's zero-extension).
         `0x6c8904` is a placeholder `edbits_editmode` (a guess from use).
+- [x] `nu2api/nuwin32/d3dCalls.cpp` part 1 (the PC layer's Direct3D wrappers,
+      `0x580a60`–`0x5818ff`): 51 of 52 exact, the first PC-only file. Each wrapper calls
+      the device through its vtable and passes the result and its own name to the empty
+      error check (`NuPCEmptyFolded(int, const char *)`). `PCDeviceCheckFormat` is
+      68.5%: its `/Od` locals sit in a different order, and declaration order doesn't
+      change that.
+      - The `nuwin32` project is built `/Od /GF` (unoptimised, with pooled strings). Its
+        wrappers are `extern "C"`: with C++ linkage, the C callers in `dsplay_bink.cpp`
+        and `nutex.c` dropped.
+      - All eleven D3DX imports are in `tools/lib/d3dx9_30.def`, and every D3DX import
+        thunk is annotated in `library.h`.
+      - Part 2 is `0x581900`–`0x5858c2`: the `PCDISPLAY` methods and `PCEFFECT`.
+      - Open: `folded.h` declares its stubs without prototypes, which C++ can't call.
+        d3dCalls declares what it needs itself. Make `folded.h` C++-safe (e.g. `(...)`
+        under `__cplusplus`) before the next C++ PC file.
 
 ## Needs from Chris
 

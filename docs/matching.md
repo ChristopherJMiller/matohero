@@ -155,6 +155,13 @@ exact; `tools/permute.py` automates some of them.
   `/Op`, MSVC uses a plain `fild; fmul` and turns the division into a reciprocal multiply
   (audio.c's `SetMusicVolume`, `PlayMusic`). The engine (`nu2api`) isn't built with it.
 
+- **`/Od` after `/O2` also turns off `/GF`.** String literals then go to writable data,
+  unnamed, and every function that passes one drops to ~94% in reccmp. The PC layer's
+  unoptimised files need `/Od /GF`. `#pragma optimize("", off)` isn't the same as the
+  project flag either; use the flag.
+- **C++ functions that C code calls must be `extern "C"`.** With C++ linkage, the C
+  callers' code changed (`d3dGetDevice`: `NuFmvClose` 92%, `NuTexLoadDDS` and others).
+
 ## Integers and control flow
 
 - `dec edi; test edi, edi; jle` is `if (--n <= 0)`; `n < 1` gives `cmp edi, 1; jl`
