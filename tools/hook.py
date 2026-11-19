@@ -232,7 +232,10 @@ def main():
                 globals_by_obj[path.name][sym] = (addr, storage == 3)
                 break
         else:
-            unresolved[path.name].append((addr, src.relative_to(ROOT), code.strip()))
+            # A static nothing in its object uses is dropped by the compiler: no copy to
+            # rebind, and nothing in the DLL can reach it. Anything else is an error.
+            if not (name and (func or code.lstrip().startswith("static"))):
+                unresolved[path.name].append((addr, src.relative_to(ROOT), code.strip()))
     data_names = set()
     for syms in globals_by_obj.values():
         for sym, (addr, static) in syms.items():
@@ -305,7 +308,7 @@ def main():
              f"/DEF:{winpath(HOOK_SRC / 'xinput1_1.def')}", f"/OUT:{winpath(OUT / 'xinput1_1.dll')}",
              f"/MAP:{winpath(OUT / 'xinput1_1.map')}", f'"{winpath(OUT / "hookmain.obj")}"']
             + [f'"{winpath(o)}"' for o in objs + extra]
-            + ["libcmt.lib", "kernel32.lib", "user32.lib"]
+            + ["libcmt.lib", "kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib"]
             # Import libraries build.py made from tools/lib/*.def (binkw32.dll).
             + [f'"{winpath(BUILD / (d.stem + ".lib"))}"' for d in sorted((ROOT / "tools" / "lib").glob("*.def"))]) + "\n")
         return msvc("link", f"@{winpath(rsp)}")
