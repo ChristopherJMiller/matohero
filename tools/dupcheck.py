@@ -12,7 +12,9 @@ comparison. Errors:
     function someone else decompiled, or two workers stubbing the same callee;
   * a non-static GLOBAL name at two addresses: C merges same-name uninitialized globals
     silently.
-Warning: a non-static function name at two addresses (C++ overloads may share one).
+Warnings: a non-static function name at two addresses (C++ overloads may share one); a
+GLOBAL whose name tools/hook.py reads differently from reccmp (hook.global_name), since
+the hook DLL binds globals by that name.
 Same-name definitions without annotations fail the link instead (tools/build.py).
 """
 import argparse
@@ -25,10 +27,13 @@ from pathlib import Path, PurePosixPath
 from reccmp.dir import is_file_c_like
 from reccmp.parser import DecompParser
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hook  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = "BIONICLE"
 
-Annotation = collections.namedtuple("Annotation", "kind offset name file line folded static")
+Annotation = collections.namedtuple("Annotation", "kind offset name file line folded static symbol")
 
 
 def tree_files(root=ROOT):
@@ -69,8 +74,9 @@ def annotations(files):
             # Functions without a name in the marker are named by their whole first line.
             m = re.search(r"([\w:~]+)\s*\(", s.name)
             name = m.group(1) if m and s.type.name in ("FUNCTION", "STUB") else s.name
+            symbol = hook.global_name(code) if s.type.name == "GLOBAL" else None
             out.append(Annotation(s.type.name, s.offset, name, rel, s.line_number,
-                                  getattr(s, "is_folded", False), bool(re.search(r"\bstatic\b", code))))
+                                  getattr(s, "is_folded", False), bool(re.search(r"\bstatic\b", code)), symbol))
     return out
 
 
@@ -111,6 +117,10 @@ def problems(annots):
                 out.append(("error", key, f"global {name} annotated at {len(group)} addresses", group))
             else:
                 out.append(("warning", key, f"function name {name} at {len(group)} addresses", group))
+    for a in annots:
+        if a.kind == "GLOBAL" and a.symbol != a.name:
+            out.append(("warning", ("symbol", a.offset, a.name, a.symbol, a.file),
+                        f"global {a.name}: tools/hook.py reads its name as {a.symbol}", [a]))
     return out
 
 

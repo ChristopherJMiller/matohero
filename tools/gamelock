@@ -2,7 +2,7 @@
 # Run a command holding the game lock: one game run at a time on this machine, since
 # run/game and run/prefix are shared (docs/parallel.md).
 #   tools/gamelock [--wait] CMD [ARGS...]
-#   tools/gamelock sh -c 'tools/hook.py --trace --install && tools/rungame --headless=115 --keys "90:Return"'
+#   tools/gamelock sh -c 'tools/hook.py --trace --install && tools/rungame --headless=125 --keys "..."'
 # tools/rungame and tools/hook.py --install take the lock themselves; under gamelock they
 # use this one (BH_GAME_LOCK_FD), so a hook install and the run that tests it can't be
 # split by another run. Busy: exits 75 with the holder, or waits with --wait.
