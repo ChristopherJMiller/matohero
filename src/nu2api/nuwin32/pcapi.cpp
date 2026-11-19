@@ -50,6 +50,10 @@ int PCSetRenderTarget(int target);
 void PCFlagSetPair(void);
 void PCFlagClearPair(void);
 
+/* Feature 0 enabled, and drawing while the window is inactive (pc/pcapi_stubs.c). */
+extern int pc_unknown_3513db0;
+extern int pc_render_inactive;
+
 /* The PC configuration table (src/stubs; not decompiled yet). */
 extern int pc_config_table[24];
 
@@ -3453,5 +3457,266 @@ extern "C" void LinkDmaParticalSets(int **table, int count) {
         tag = table[i];
         *tag = (*tag & 0x8fffffff) + 0x20000000;
         tag[1] = (int)table[i + 1];
+    }
+}
+
+/* The hardware features, by index: whether each is on, and (index + 50) whether the device
+ * supports it (d3dCalls.cpp names those it uses; the rest are ours). */
+extern int pc_feature_3513e1c;
+extern int pc_shadow_map_enabled;
+extern int pc_shadow_map_supported;
+extern int pc_extra_targets_enabled;
+extern int pc_extra_targets_supported;
+extern int pc_depth_texture_enabled;
+extern int pc_depth_texture_supported;
+extern int pc_feature_3513dd0;
+extern int pc_feature_3513e3c;
+
+// GLOBAL: BIONICLE 0x3513dbc
+int pc_hw_feature_1;
+
+// GLOBAL: BIONICLE 0x3513e28
+int pc_hw_feature_1_supported;
+
+// GLOBAL: BIONICLE 0x3513db8
+int pc_hw_feature_4;
+
+// GLOBAL: BIONICLE 0x3513e24
+int pc_hw_feature_4_supported;
+
+// GLOBAL: BIONICLE 0x3513da8
+int pc_hw_feature_5;
+
+// GLOBAL: BIONICLE 0x3513e14
+int pc_hw_feature_5_supported;
+
+// GLOBAL: BIONICLE 0x3513dac
+int pc_hw_feature_7;
+
+// GLOBAL: BIONICLE 0x3513e18
+int pc_hw_feature_7_supported;
+
+// GLOBAL: BIONICLE 0x3513db4
+int pc_hw_feature_8;
+
+// GLOBAL: BIONICLE 0x3513e20
+int pc_hw_feature_8_supported;
+
+// GLOBAL: BIONICLE 0x3513dcc
+int pc_hw_feature_10;
+
+// GLOBAL: BIONICLE 0x3513e38
+int pc_hw_feature_10_supported;
+
+// FUNCTION: BIONICLE 0x5802d0
+extern "C" int PCGetHwFeature(int feature) {
+    switch (feature) {
+    case 0:
+        return pc_unknown_3513db0;
+    case 1:
+        return pc_hw_feature_1;
+    case 2:
+        return pc_shadow_map_enabled;
+    case 3:
+        return pc_extra_targets_enabled;
+    case 4:
+        return pc_hw_feature_4;
+    case 5:
+        return pc_hw_feature_5;
+    case 6:
+        return pc_depth_texture_enabled;
+    case 7:
+        return pc_hw_feature_7;
+    case 8:
+        return pc_hw_feature_8;
+    case 9:
+        return pc_feature_3513dd0;
+    case 10:
+        return pc_hw_feature_10;
+    case 50:
+        return pc_feature_3513e1c;
+    case 51:
+        return pc_hw_feature_1_supported;
+    case 59:
+        return pc_feature_3513e3c;
+    case 52:
+        return pc_shadow_map_supported;
+    case 53:
+        return pc_extra_targets_supported;
+    case 54:
+        return pc_hw_feature_4_supported;
+    case 55:
+        return pc_hw_feature_5_supported;
+    case 56:
+        return pc_depth_texture_supported;
+    case 58:
+        return pc_hw_feature_8_supported;
+    case 57:
+        return pc_hw_feature_7_supported;
+    case 60:
+        return pc_hw_feature_10_supported;
+    default:
+        return 0;
+    }
+}
+
+/* Turns a feature on or off, if the device supports it (feature 0 only ever on). */
+// FUNCTION: BIONICLE 0x580440
+extern "C" void PCSetHwFeatureIfValid(int feature, int value) {
+    if (value == -1) {
+        return;
+    }
+    switch (feature) {
+    case 0:
+        if (pc_feature_3513e1c) {
+            pc_unknown_3513db0 = 1;
+        }
+        break;
+    case 1:
+        if (pc_hw_feature_1_supported) {
+            pc_hw_feature_1 = value;
+        }
+        break;
+    case 2:
+        if (pc_shadow_map_supported) {
+            pc_shadow_map_enabled = value;
+        }
+        break;
+    case 3:
+        if (pc_extra_targets_supported) {
+            pc_extra_targets_enabled = value;
+        }
+        break;
+    case 4:
+        if (pc_hw_feature_4_supported) {
+            pc_hw_feature_4 = value;
+        }
+        break;
+    case 5:
+        if (pc_hw_feature_5_supported) {
+            pc_hw_feature_5 = value;
+        }
+        break;
+    case 6:
+        if (pc_depth_texture_supported) {
+            pc_depth_texture_enabled = value;
+        }
+        break;
+    case 7:
+        if (pc_hw_feature_7_supported) {
+            pc_hw_feature_7 = value;
+        }
+        break;
+    case 8:
+        if (pc_hw_feature_8_supported) {
+            pc_hw_feature_8 = value;
+        }
+        break;
+    case 9:
+        if (pc_feature_3513e3c) {
+            pc_feature_3513dd0 = value;
+        }
+        break;
+    case 10:
+        if (pc_hw_feature_10_supported) {
+            pc_hw_feature_10 = value;
+        }
+        break;
+    }
+}
+
+/* Sets a feature's support and state together. Case 2 sets feature 9's flags (in the
+ * original too). */
+// FUNCTION: BIONICLE 0x580580
+extern "C" void PCSetHwFeature(int feature, int value) {
+    switch (feature) {
+    case 0:
+        pc_feature_3513e1c = value;
+        pc_unknown_3513db0 = value;
+        break;
+    case 1:
+        pc_hw_feature_1_supported = value;
+        pc_hw_feature_1 = value;
+        break;
+    case 9:
+        pc_feature_3513e3c = value;
+        pc_feature_3513dd0 = value;
+        break;
+    case 2:
+        pc_feature_3513e3c = value;
+        pc_feature_3513dd0 = value;
+        break;
+    case 3:
+        pc_extra_targets_supported = value;
+        pc_extra_targets_enabled = value;
+        break;
+    case 4:
+        pc_hw_feature_4_supported = value;
+        pc_hw_feature_4 = value;
+        break;
+    case 5:
+        pc_hw_feature_5_supported = value;
+        pc_hw_feature_5 = value;
+        break;
+    case 6:
+        pc_depth_texture_supported = value;
+        pc_depth_texture_enabled = value;
+        break;
+    case 8:
+        pc_hw_feature_8_supported = value;
+        pc_hw_feature_8 = value;
+        break;
+    case 7:
+        pc_hw_feature_7_supported = value;
+        pc_hw_feature_7 = value;
+        break;
+    case 10:
+        pc_hw_feature_10_supported = value;
+        pc_hw_feature_10 = value;
+    }
+}
+
+/* Checks the device each frame: a device that can be reset is reset; a driver error or
+ * anything unexpected closes the game. */
+// FUNCTION: BIONICLE 0x57dd80
+extern "C" void PCCheckDevice(void) {
+    HRESULT result;
+
+    if (pc_app_active == 0 && pc_render_inactive == 0) {
+        return;
+    }
+    result = PCDeviceTestCooperativeLevel();
+    if (result < 0) {
+        switch (result) {
+        case D3DERR_DEVICELOST:
+            break;
+        case D3DERR_DEVICENOTRESET:
+            pc_display.CreateOrResetDevice();
+            break;
+        case D3DERR_DRIVERINTERNALERROR:
+            // STRING: BIONICLE 0x5e2f88
+            NuPCEmptyFolded("Internal driver error. Aplication will now shut down. Please restart");
+            SendMessageA(pc_hwnd, WM_CLOSE, 0, 0);
+            break;
+        default:
+            NuPCEmptyFolded("Unknown Error. Aplication will now shut down. Please restart");
+            SendMessageA(pc_hwnd, WM_CLOSE, 0, 0);
+            break;
+        }
+    }
+}
+
+/* The vertex declarations, by VTXDCLTYPE (PCCreateVertexDeclarations makes them; name
+ * ours). */
+// GLOBAL: BIONICLE 0x3513ce8
+void *pc_vertex_declarations[48];
+
+// FUNCTION: BIONICLE 0x57de30
+extern "C" void PCSetVertexDeclaration(int type) {
+    if (pc_vertex_declarations[type] != NULL) {
+        d3dSetVertexDeclaration(pc_vertex_declarations[type]);
+    } else {
+        // STRING: BIONICLE 0x5e2fd0
+        NuPCEmptyFolded("Attempted to set NULL vertex declaration VTXDCLTYPE<%i>", type);
     }
 }

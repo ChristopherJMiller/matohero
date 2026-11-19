@@ -18,13 +18,4 @@ int pc_render_flags;
 // GLOBAL: BIONICLE 0x34d7610
 int pc_render_inactive;
 
-/* Sets the vertex declaration of a VTXDCLTYPE (name ours). */
-// STUB: BIONICLE 0x57de30
-void PCSetVertexDeclaration(int type) {
-}
-
-// STUB: BIONICLE 0x57dd80
-void PCCheckDevice(void) {
-}
-
 

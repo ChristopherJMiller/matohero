@@ -2036,10 +2036,17 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `NuPs2ReadPad`, `vpDmaTag_End`/`EndEx`, `NuPs2ApplyDeadZone`, `LinkDmaParticalSets`,
         plus `PCGetKeyFlag` (`0x57d670`; `NuKeyboardOwner`'s `+0x10` is `key_flags[16]`): 18
         exact. The PC's `NuPadRead` takes a second (unused) port argument.
+      - `PCGetHwFeature`/`PCSetHwFeatureIfValid`/`PCSetHwFeature` exact: eleven hardware
+        features, each an enabled flag and a supported one (index + 50 reads it).
+        `PCSetHwFeature`'s case 2 sets feature 9's flags, in the original too.
+        `PCSetVertexDeclaration` exact; `PCCheckDevice` effectively so (98%: reccmp can't
+        name its call to `PCDISPLAY::CreateOrResetDevice`).
+      - Open: reccmp reports "Failed to find a match at address 0x582040"
+        (`PCDISPLAY::CreateOrResetDevice`, `d3dCalls.cpp`), since `d3dCalls` part 2; the
+        function never appears in the report.
       - Still to do in `pcapi.cpp`: `PCDetectHardwareFeatures` (`0x57d680`),
-        `PCInitGraphicsCaps` (`0x57d820`), `PCCheckDevice`, `PCSetVertexDeclaration`,
-        `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB of vertex declaration tables),
-        `PCGetHwFeature`/`PCSetHwFeatureIfValid`/`PCSetHwFeature` (`0x5802d0`–`0x58067f`).
+        `PCInitGraphicsCaps` (`0x57d820`), `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB
+        of vertex declaration tables).
       - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
         `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
         `PCInitPlatform`/`PCShutdownPlatform`/`PCShutdownRender` (need
