@@ -6,7 +6,8 @@ the statically linked CRT (ghidra/export/functions.csv). Functions are grouped i
 original modules through orig/ps2proto/pc_objects.csv when it exists.
 
   tools/progress.py            run reccmp, rewrite docs/progress.md, print the summary
-  tools/progress.py --no-write print only
+  tools/progress.py --no-write print only (always, in a worker workspace: docs are the
+                               integrator's)
 """
 import argparse
 import collections
@@ -39,6 +40,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--no-write", action="store_true")
     args = ap.parse_args()
+    sys.path.insert(0, str(ROOT / "tools"))
+    import workspace
+    if not args.no_write and (workspace.info(ROOT) or {}).get("role") == "worker":
+        print("worker workspace: not writing docs/progress.md")
+        args.no_write = True
 
     funcs = {}
     for row in csv.DictReader(open(FUNCS)):
@@ -56,7 +62,6 @@ def main():
     entries = json.load(open(REPORT))["data"]
     # Identical code that reccmp scores below 100% because it can't name an address
     # (tools/offsetmatch.py) counts as effective.
-    sys.path.insert(0, str(ROOT / "tools"))
     import offsetmatch
     identical = offsetmatch.find(REPORT)
     status = {}

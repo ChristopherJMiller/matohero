@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Find annotation collisions in src/: one address or one global annotated twice.
+
+  tools/dupcheck.py                check the working tree; exits 1 on errors
+  tools/dupcheck.py --base main    only problems that main doesn't have too
+  tools/dupcheck.py --rev REF      check a commit instead of the working tree
+
+reccmp keeps the first annotation of an address (in path order) and drops the rest with
+only a log line, so after a merge a leftover stub can hide a decompiled function from the
+comparison. Errors:
+  * an address annotated more than once (FOLDED markers excepted), e.g. a STUB left for a
+    function someone else decompiled, or two workers stubbing the same callee;
+  * a non-static GLOBAL name at two addresses: C merges same-name uninitialized globals
+    silently.
+Warning: a non-static function name at two addresses (C++ overloads may share one).
+Same-name definitions without annotations fail the link instead (tools/build.py).
+"""
+import argparse
+import collections
+import re
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
+
+from reccmp.dir import is_file_c_like
+from reccmp.parser import DecompParser
+
+ROOT = Path(__file__).resolve().parent.parent
+TARGET = "BIONICLE"
+
+Annotation = collections.namedtuple("Annotation", "kind offset name file line folded static")
+
+
+def tree_files(root=ROOT):
+    """(path relative to root, text) of every C-like file under src/, in reccmp's order."""
+    paths = [p for p in (root / "src").rglob("*") if p.is_file() and is_file_c_like(p)]
+    for p in sorted(paths, key=lambda p: str(p).lower()):
+        yield p.relative_to(root).as_posix(), p.read_text(errors="replace")
+
+
+def rev_files(rev, root=ROOT):
+    """Like tree_files, for a commit."""
+    names = subprocess.run(["git", "ls-tree", "-r", "--name-only", rev, "--", "src"], cwd=root,
+                           capture_output=True, text=True, check=True).stdout.split("\n")
+    names = sorted((n for n in names if n and is_file_c_like(Path(n))), key=str.lower)
+    if not names:
+        return
+    batch = subprocess.run(["git", "cat-file", "--batch"], cwd=root, check=True, capture_output=True,
+                           input="".join(f"{rev}:{n}\n" for n in names).encode()).stdout
+    pos = 0
+    for n in names:
+        header_end = batch.index(b"\n", pos)
+        size = int(batch[pos:header_end].split()[2])
+        start = header_end + 1
+        yield n, batch[start:start + size].decode(errors="replace")
+        pos = start + size + 1
+
+
+def annotations(files):
+    out = []
+    parser = DecompParser()
+    for rel, text in files:
+        parser.reset_and_set_filename(PurePosixPath(rel))
+        parser.read(text)
+        lines = text.splitlines()
+        for s in parser.iter_symbols(TARGET):
+            # line_number is the definition's line.
+            code = lines[s.line_number - 1] if 0 < s.line_number <= len(lines) else ""
+            out.append(Annotation(s.type.name, s.offset, s.name, rel, s.line_number,
+                                  getattr(s, "is_folded", False), bool(re.search(r"\bstatic\b", code))))
+    return out
+
+
+def describe(group):
+    kinds = collections.Counter(a.kind for a in group)
+    if kinds["STUB"] and len(kinds) > 1:
+        return "stub left for a function decompiled elsewhere"
+    if kinds["STUB"] > 1:
+        return "stubbed twice"
+    if kinds["FUNCTION"] > 1:
+        return "decompiled twice"
+    if kinds["GLOBAL"] > 1:
+        return "global defined twice"
+    return "annotated twice"
+
+
+def problems(annots):
+    """[(severity, key, message, annotations)]. key ignores line numbers, so problems can
+    be compared between two versions of the tree."""
+    out = []
+    by_offset = collections.defaultdict(list)
+    for a in annots:
+        by_offset[a.offset].append(a)
+    for offset, group in sorted(by_offset.items()):
+        # reccmp's rule (DecompCodebase.prune_reused_addrs): the first annotation of an
+        # address stays, later ones go unless they're FOLDED functions or vtables.
+        if len(group) > 1 and any(not a.folded for a in group[1:]):
+            out.append(("error", ("offset", offset, frozenset((a.kind, a.name, a.file) for a in group)),
+                        f"{offset:#x} {describe(group)}", group))
+    by_name = collections.defaultdict(list)
+    for a in annots:
+        if a.kind in ("GLOBAL", "FUNCTION", "STUB") and not a.folded and not a.static:
+            by_name[(a.kind == "GLOBAL", a.name)].append(a)
+    for (is_global, name), group in sorted(by_name.items()):
+        if len({a.offset for a in group}) > 1:
+            key = ("name", name, frozenset((a.kind, a.offset, a.file) for a in group))
+            if is_global:
+                out.append(("error", key, f"global {name} annotated at {len(group)} addresses", group))
+            else:
+                out.append(("warning", key, f"function name {name} at {len(group)} addresses", group))
+    return out
+
+
+def report(found, out=sys.stdout):
+    for severity, _, message, group in found:
+        print(f"{severity}: {message}", file=out)
+        for a in group:
+            print(f"    {a.kind:8} {a.offset:#x} {a.file}:{a.line} {a.name}", file=out)
+        stubs = [a.file for a in group if a.kind == "STUB" and a.file.startswith("src/stubs/")]
+        if severity == "error" and stubs and len(stubs) < len(group):
+            print(f"    (git rm {' '.join(stubs)})", file=out)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--base", help="ignore problems this commit has too")
+    ap.add_argument("--rev", help="check this commit instead of the working tree")
+    args = ap.parse_args()
+
+    found = problems(annotations(rev_files(args.rev) if args.rev else tree_files()))
+    if args.base:
+        old = {key for _, key, _, _ in problems(annotations(rev_files(args.base)))}
+        found = [p for p in found if p[1] not in old]
+    report(found)
+    errors = sum(1 for p in found if p[0] == "error")
+    if found:
+        print(f"{errors} errors, {len(found) - errors} warnings")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

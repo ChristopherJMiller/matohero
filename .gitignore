@@ -5,7 +5,9 @@
 *.exe
 *.dll
 *.msi
-orig/
+# No trailing slash: in worker workspaces (tools/workspace.py) orig and .venv are
+# symlinks, which a `dir/` pattern doesn't match.
+/orig
 extracted/
 
 # Tooling output
@@ -17,7 +19,7 @@ __pycache__/
 
 # Ghidra project (regenerate with tools/; contains game code)
 ghidra/
-.venv/
+/.venv
 
 # MSVC toolchain (Microsoft binaries; rebuild with tools/setup_msvc.py)
 toolchain/

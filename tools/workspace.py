@@ -1,0 +1,494 @@
+#!/usr/bin/env python3
+"""Workspaces for decompiling in parallel: one git worktree per worker (docs/parallel.md).
+
+  tools/workspace.py create NAME [NAME ...]   worktree + branch worker/NAME off main, built
+  tools/workspace.py list                     branches, changed files, scores, collisions
+  tools/workspace.py merge NAME [-m MSG]      squash worker/NAME into staging and check it
+  tools/workspace.py merge --continue         after fixing a failed merge in staging
+  tools/workspace.py merge --abort            drop it
+  tools/workspace.py remove NAME [NAME ...]   delete workspaces (branches stay unless
+                                              --delete-branch)
+
+Workspaces live next to the main tree in BiHeroes-worktrees/ (BH_WORKTREES). Each has
+symlinks to the main tree's read-only data (orig, .venv, toolchain/msvc71 and the
+compiler's Wine prefix), its own copy of the Ghidra project (headless Ghidra locks a
+project even read-only), reccmp yml files with relative paths, and a copy of the seed's
+build/ (.seed/ is a clean worktree of main, built and compared), so the first build is
+incremental, with build/report.base.json to compare against. BH_WINEPREFIX shares another
+compiler prefix than the main tree's.
+
+merge works in the staging workspace (branch staging): it squash-merges worker/NAME, then
+runs tools/dupcheck.py, tools/build.py, reccmp and tools/regress.py against the report
+from before the merge, and commits only if all of that passes. Moving main up to staging
+(git merge --ff-only staging) is left to the integrator.
+"""
+import argparse
+import contextlib
+import datetime
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STAGING = "staging"
+# Read-only data shared with the main tree.
+LINKS = ["orig", ".venv", "toolchain/msvc71"]
+
+
+def git(*args, cwd=ROOT, check=True):
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    if check and r.returncode:
+        sys.exit(f"git {' '.join(args)} (in {cwd}): {(r.stderr or r.stdout).strip()}")
+    return r.stdout.strip() if check else r
+
+
+def info(tree=ROOT):
+    """The workspace record of a tree ({"role": "worker" | "staging" | "seed", ...}), kept in
+    its git dir; None for the main tree and any other worktree."""
+    r = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=tree, capture_output=True, text=True)
+    record = Path(r.stdout.strip()) / "bh-workspace"
+    return json.loads(record.read_text()) if r.returncode == 0 and record.exists() else None
+
+
+def save_info(tree, record):
+    (Path(git("rev-parse", "--absolute-git-dir", cwd=tree)) / "bh-workspace").write_text(json.dumps(record, indent=1))
+
+
+def main_tree():
+    return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
+
+
+def worktrees_dir(main):
+    return Path(os.environ.get("BH_WORKTREES") or main.parent / f"{main.name}-worktrees")
+
+
+@contextlib.contextmanager
+def locked(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def run_step(label, cmd, cwd):
+    """Run a build/compare step; returns (ok, output)."""
+    print(f"  {label}...", flush=True)
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def build_and_compare(tree, clean=False):
+    """tools/build.py and reccmp in tree, with tree's own tools; exits on failure."""
+    ok, out = run_step("build", [str(tree / "tools" / "build.py")] + (["--clean"] if clean else []), tree)
+    if ok:
+        ok, out = run_step("reccmp", [str(tree / "tools" / "reccmp"), "reccmp", "--target", "BIONICLE",
+                                      "--silent", "--json", "build/report.json"], tree)
+    if not ok:
+        sys.exit(f"{tree}: {out}")
+
+
+def provision(tree, main, own_prefix):
+    """Links to the main tree's data, the Ghidra copy and the yml files."""
+    for rel in LINKS:
+        if not (main / rel).exists():
+            sys.exit(f"{main / rel} missing")
+        (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tree / rel).symlink_to(main / rel)
+    prefix = tree / "toolchain" / "wineprefix"
+    shared = Path(os.environ.get("BH_WINEPREFIX") or main / "toolchain" / "wineprefix")
+    if own_prefix:
+        shutil.copytree(shared, prefix, symlinks=True)
+    else:
+        prefix.symlink_to(shared)
+    if (main / "ghidra").is_dir():
+        shutil.copytree(main / "ghidra", tree / "ghidra", symlinks=True,
+                        ignore=shutil.ignore_patterns("*.lock", "*.lock~", ".bh-lock"))
+    (tree / "reccmp-user.yml").write_text("targets:\n  BIONICLE:\n    path: orig/Bionicle.exe\n")
+    (tree / "reccmp-build.yml").write_text(
+        "project: .\ntargets:\n  BIONICLE:\n    path: build/Bionicle.exe\n    pdb: build/Bionicle.pdb\n")
+
+
+def unprovision(tree):
+    """Remove the symlinks into the main tree before anything deletes the worktree."""
+    for rel in LINKS + ["toolchain/wineprefix"]:
+        if (tree / rel).is_symlink():
+            (tree / rel).unlink()
+
+
+def seed(main, wt, commit):
+    """The seed worktree, built and compared at commit."""
+    path = wt / ".seed"
+    with locked(wt / ".seed.lock"):
+        if not path.exists():
+            print(f"seed: new at {commit[:7]}", flush=True)
+            git("worktree", "add", "--detach", str(path), commit)
+            provision(path, main, own_prefix=False)
+            save_info(path, {"role": "seed"})
+        record = info(path)
+        if git("rev-parse", "HEAD", cwd=path) != commit:
+            print(f"seed: {git('rev-parse', '--short', 'HEAD', cwd=path)} -> {commit[:7]}", flush=True)
+            git("checkout", "--detach", "--force", commit, cwd=path)
+        if record.get("built") != commit or not (path / "build" / "report.json").exists():
+            # build.py only tracks source and header times; new flags need a clean build.
+            clean = bool(record.get("built")) and git("diff", "--quiet", record["built"], commit, "--",
+                                                      "tools/build.py", cwd=path, check=False).returncode != 0
+            build_and_compare(path, clean)
+            record["built"] = commit
+            save_info(path, record)
+    return path
+
+
+def copy_build(src, tree):
+    """build/ from src. Copies, not hardlinks (cl rewrites objects in place), with new
+    mtimes, so every object counts as newer than the sources checked out just before."""
+    shutil.copytree(src / "build", tree / "build", copy_function=shutil.copy,
+                    ignore=shutil.ignore_patterns("hook", "msvctest", "tmp*", "*.log", "*.bak*"))
+    shutil.copy(tree / "build" / "report.json", tree / "build" / "report.base.json")
+
+
+def new_workspace(main, wt, name, branch, base, role, own_prefix):
+    path = wt / name
+    if path.exists():
+        sys.exit(f"{path} exists")
+    exists = git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0
+    if exists:
+        base = git("rev-parse", branch)
+    # The seed must be at the commit checked out here: its objects get newer mtimes.
+    s = seed(main, wt, base)
+    if exists:
+        git("worktree", "add", str(path), branch)
+    else:
+        git("worktree", "add", "-b", branch, str(path), base)
+    provision(path, main, own_prefix)
+    copy_build(s, path)
+    record = {"role": role, "name": name, "base": base, "own_prefix": own_prefix,
+              "created": datetime.datetime.now().isoformat(timespec="seconds")}
+    if role == STAGING:
+        record["baseline"] = base
+    save_info(path, record)
+    return path
+
+
+def check_name(name):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name) or name == STAGING:
+        sys.exit(f"bad workspace name {name!r} (lowercase letters, digits, - and _; not {STAGING!r})")
+
+
+def create(args):
+    main = main_tree()
+    wt = worktrees_dir(main)
+    base = git("rev-parse", "--verify", f"{args.base}^{{commit}}")
+    for name in args.names:
+        check_name(name)
+        if (wt / name).exists():
+            sys.exit(f"{wt / name} exists")
+        if git("rev-parse", "--verify", "--quiet", f"refs/heads/worker/{name}", check=False).returncode == 0:
+            sys.exit(f"branch worker/{name} exists (git branch -D worker/{name}, or pick another name)")
+    for name in args.names:
+        path = new_workspace(main, wt, name, f"worker/{name}", base, "worker", args.own_prefix)
+        print(f"{path}  branch worker/{name} at {base[:7]}")
+
+
+def workspaces():
+    """(path, branch, record) of every workspace (not the seed)."""
+    for block in git("worktree", "list", "--porcelain").split("\n\n"):
+        fields = dict(l.split(" ", 1) for l in block.splitlines() if " " in l)
+        path = Path(fields.get("worktree", ""))
+        record = info(path) if path.is_dir() else None
+        if record and record["role"] != "seed":
+            yield path, fields.get("branch", "").removeprefix("refs/heads/"), record
+
+
+def report_summary(tree):
+    """Exact count of build/report.json against build/report.base.json, and staleness."""
+    import regress
+    build = tree / "build"
+    if not (build / "report.json").exists() or not (build / "report.base.json").exists():
+        return "no report"
+    before, after = regress.load(build / "report.base.json"), regress.load(build / "report.json")
+    exact = lambda d: sum(1 for _, m in d.values() if m == 1.0)
+    better = worse = 0
+    for addr in before.keys() & after.keys():
+        old, new = before[addr][1], after[addr][1]
+        if (old == 1.0 and new < 1.0) or new < old - 0.005:
+            worse += 1
+        elif new > old + 0.005 or (new == 1.0 and old < 1.0):
+            better += 1
+    newest = max((p.stat().st_mtime for p in (tree / "src").rglob("*") if p.is_file()), default=0)
+    age = (build / "report.json").stat().st_mtime
+    stale = ", STALE (src changed since)" if newest > age else ""
+    mins = (datetime.datetime.now().timestamp() - age) / 60
+    return (f"exact {exact(before)} -> {exact(after)}, {better} better, {worse} worse "
+            f"(report {mins:.0f} min old{stale})")
+
+
+def collisions(trees):
+    """Annotation problems the workspaces would cause together or against main now."""
+    import dupcheck
+    key = lambda a: (a.kind, a.offset, a.name, a.file)
+    main_annots = dupcheck.annotations(dupcheck.rev_files("main"))
+    main_keys = {key(a) for a in main_annots}
+    bases = {}
+    added = {}
+    lines = []
+    for name, path in trees:
+        base = info(path)["base"]
+        if base not in bases:
+            bases[base] = {key(a) for a in dupcheck.annotations(dupcheck.rev_files(base))}
+        annots = dupcheck.annotations(dupcheck.tree_files(path))
+        keys = {key(a) for a in annots}
+        added[name] = [a for a in annots if key(a) not in bases[base]]
+        mine = {key(a) for a in added[name]}
+        # The workspace's changes since its base, applied to main as it is now.
+        merged = [a for a in main_annots if key(a) in keys or key(a) not in bases[base]]
+        merged += [a for a in added[name] if key(a) not in main_keys]
+        for severity, _, message, group in dupcheck.problems(merged):
+            if any(key(a) in mine for a in group):
+                lines.append(f"{name} vs main: {severity}: {message}: "
+                             + ", ".join(f"{a.kind} {a.file}" for a in group))
+    by_offset = {}
+    for name, annots in added.items():
+        for a in annots:
+            by_offset.setdefault(a.offset, []).append((name, a))
+    for offset, hits in sorted(by_offset.items()):
+        if len({n for n, _ in hits}) > 1:
+            lines.append(f"{offset:#x} added by several: " + ", ".join(f"{n} ({a.kind} {a.file})" for n, a in hits))
+    return lines
+
+
+def list_(args):
+    sys.path.insert(0, str(ROOT / "tools"))
+    trees = []
+    for path, branch, record in workspaces():
+        name = record["name"]
+        ahead = git("rev-list", "--count", f"main..{branch}")
+        behind = git("rev-list", "--count", f"{branch}..main")
+        dirty = [l for l in git("status", "--porcelain", cwd=path, check=False).stdout.splitlines() if l]
+        print(f"{name}: {branch}, {ahead} commits ahead of main, {behind} behind, "
+              f"{len(dirty)} uncommitted  ({path})")
+        print(f"    {report_summary(path)}")
+        changed = git("diff", "--name-status", f"main...{branch}").splitlines()
+        for l in changed + [f"{l[:2].strip() or '?'}\t{l[3:]} (uncommitted)" for l in dirty]:
+            print(f"    {l}")
+        if record["role"] == "worker":
+            trees.append((name, path))
+    if trees and not args.no_check:
+        found = collisions(trees)
+        print("collisions:" if found else "collisions: none")
+        for l in found:
+            print(f"    {l}")
+
+
+def busy(path):
+    """PIDs whose working directory is inside path."""
+    pids = []
+    for proc in Path("/proc").iterdir():
+        try:
+            cwd = os.readlink(proc / "cwd")
+        except OSError:
+            continue
+        if (cwd == str(path) or cwd.startswith(f"{path}/")) and proc.name != str(os.getpid()):
+            pids.append(proc.name)
+    return pids
+
+
+def remove(args):
+    main = main_tree()
+    wt = worktrees_dir(main)
+    for name in args.names:
+        path = wt / name
+        record = info(path) if path.is_dir() else None
+        if not record or record["role"] not in ("worker", STAGING):
+            sys.exit(f"{path}: not a workspace")
+        branch = git("branch", "--show-current", cwd=path)
+        dirty = git("status", "--porcelain", cwd=path)
+        if dirty and not args.force:
+            sys.exit(f"{name} has uncommitted changes (--force discards them):\n{dirty}")
+        pids = busy(path)
+        if pids and not args.force:
+            sys.exit(f"{name} is in use by pids {' '.join(pids)} (--force anyway)")
+        merged = (info(wt / STAGING) or {}).get("merged", {}) if (wt / STAGING).exists() else {}
+        tip = git("rev-parse", branch)
+        done = merged.get(branch) == tip or git("rev-list", "--count", f"main..{branch}") == "0"
+        unprovision(path)
+        git("worktree", "remove", "--force", str(path))
+        print(f"removed {path}")
+        if args.delete_branch:
+            if not done and not args.force:
+                print(f"kept branch {branch}: {tip[:7]} isn't merged (--force deletes it)")
+            else:
+                git("branch", "-D", branch)
+                print(f"deleted branch {branch} ({tip[:7]})")
+
+
+def staging_tree(main, wt):
+    path = wt / STAGING
+    if not path.exists():
+        print(f"creating {path}", flush=True)
+        new_workspace(main, wt, STAGING, STAGING, git("rev-parse", "main"), STAGING, own_prefix=False)
+    return path
+
+
+def merge(args):
+    sys.path.insert(0, str(ROOT / "tools"))
+    main = main_tree()
+    wt = worktrees_dir(main)
+    with locked(wt / ".staging.lock"):
+        st = staging_tree(main, wt)
+        record = info(st)
+        state = record.get("merging")
+        if args.abort:
+            if not state:
+                sys.exit("no merge in progress")
+            git("reset", "--hard", "HEAD", cwd=st)
+            del record["merging"]
+            save_info(st, record)
+            print(f"dropped the merge of {state['branch']}; staging is at {git('rev-parse', '--short', 'HEAD', cwd=st)}")
+            return 0
+        if args.cont:
+            if not state:
+                sys.exit("no merge in progress")
+        else:
+            if not args.name:
+                sys.exit("merge NAME, --continue or --abort")
+            if state:
+                sys.exit(f"a merge of {state['branch']} is in progress in {st}: --continue or --abort")
+            if git("status", "--porcelain", cwd=st):
+                sys.exit(f"{st} has uncommitted changes")
+            state = start_merge(st, record, args)
+            if state is None:
+                return 1
+        return check_and_commit(main, st, record, state, args)
+
+
+def start_merge(st, record, args):
+    branch = f"worker/{args.name}"
+    if git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode:
+        sys.exit(f"no branch {branch}")
+    for path, b, _ in workspaces():
+        if b == branch:
+            dirty = git("status", "--porcelain", cwd=path)
+            if dirty:
+                sys.exit(f"{path} has uncommitted changes; commit them on {branch} first:\n{dirty}")
+    # Staging follows main: fast-forward once main has everything staging had.
+    if git("merge-base", "--is-ancestor", "main", "HEAD", cwd=st, check=False).returncode:
+        if git("merge-base", "--is-ancestor", "HEAD", "main", cwd=st, check=False).returncode:
+            sys.exit("staging and main have diverged; bring main up to staging (or reset staging) first")
+        git("merge", "--ff-only", "main", cwd=st)
+        print(f"staging fast-forwarded to main ({git('rev-parse', '--short', 'HEAD', cwd=st)})")
+    head = git("rev-parse", "HEAD", cwd=st)
+    if record.get("baseline") != head:
+        print("baseline report for staging:", flush=True)
+        build_and_compare(st)
+        shutil.copy(st / "build" / "report.json", st / "build" / "report.base.json")
+        record["baseline"] = head
+        save_info(st, record)
+    subjects = git("log", "--reverse", "--format=%s", f"HEAD..{branch}", cwd=st).splitlines()
+    if not subjects:
+        sys.exit(f"{branch} has nothing staging doesn't")
+    tip = git("rev-parse", branch)
+    state = {"branch": branch, "tip": tip, "subjects": subjects, "message": args.message}
+    record["merging"] = state
+    save_info(st, record)
+    r = git("merge", "--squash", branch, cwd=st, check=False)
+    if r.returncode:
+        conflicts = git("diff", "--name-only", "--diff-filter=U", cwd=st)
+        print(f"{branch}: merge conflicts in {st}:\n{conflicts or r.stdout + r.stderr}")
+        print("resolve them there (git add), then: tools/workspace.py merge --continue  (or --abort)")
+        return None
+    return state
+
+
+def check_and_commit(main, st, record, state, args):
+    import dupcheck
+    branch = state["branch"]
+    fail = f"\nfix it in {st}, then tools/workspace.py merge --continue (or --abort)"
+    unmerged = git("diff", "--name-only", "--diff-filter=U", cwd=st)
+    if unmerged:
+        print(f"still conflicted: {unmerged}{fail}")
+        return 1
+    markers = git("grep", "-n", "-E", "^(<<<<<<<|>>>>>>>) ", "--", "src", "tools", "docs", cwd=st, check=False).stdout
+    if markers:
+        print(f"conflict markers left:\n{markers}{fail}")
+        return 1
+    print(f"checking {branch} ({state['tip'][:7]}) in {st}:", flush=True)
+    print("  dupcheck...", flush=True)
+    old = {key for _, key, _, _ in dupcheck.problems(dupcheck.annotations(dupcheck.rev_files("HEAD", st)))}
+    found = [p for p in dupcheck.problems(dupcheck.annotations(dupcheck.tree_files(st))) if p[1] not in old]
+    if any(p[0] == "error" for p in found):
+        dupcheck.report(found)
+        print(f"annotation collisions{fail}")
+        return 1
+    dupcheck.report(found)
+    ok, out = run_step("build", [str(st / "tools" / "build.py")], st)
+    if not ok:
+        print(f"{out}\nbuild failed{fail}")
+        return 1
+    ok, out = run_step("reccmp", [str(st / "tools" / "reccmp"), "reccmp", "--target", "BIONICLE", "--silent",
+                                  "--json", "build/report.json"], st)
+    if not ok:
+        print(f"{out}\nreccmp failed{fail}")
+        return 1
+    r = subprocess.run([sys.executable, str(st / "tools" / "regress.py"), "build/report.base.json",
+                        "build/report.json"], cwd=st, capture_output=True, text=True)
+    print(r.stdout.rstrip())
+    if r.returncode:
+        print(f"regressions against staging before the merge{fail}")
+        return 1
+    if not git("diff", "--cached", "--name-only", cwd=st):
+        print(f"{branch} changes nothing")
+        return 1
+    if args.no_commit:
+        print(f"checks passed; staged in {st}, not committed (--continue commits)")
+        return 0
+    message = args.message or state.get("message")
+    if not message:
+        subjects = state["subjects"]
+        message = subjects[0] if len(subjects) == 1 else f"Merge {branch}\n\n" + "\n".join(f"- {s}" for s in subjects)
+    message += f"\n\nSquashed from {branch} at {state['tip'][:7]}."
+    git("commit", "-q", "-m", message, cwd=st)
+    shutil.copy(st / "build" / "report.json", st / "build" / "report.base.json")
+    record["baseline"] = git("rev-parse", "HEAD", cwd=st)
+    record.setdefault("merged", {})[branch] = state["tip"]
+    del record["merging"]
+    save_info(st, record)
+    print(f"committed {git('log', '-1', '--format=%h %s', cwd=st)} on staging")
+    print(f"to bring it into main: git -C {main} merge --ff-only staging")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("create", help="new workspaces off main")
+    p.add_argument("names", nargs="+")
+    p.add_argument("--base", default="main", help="commit to start from (default main)")
+    p.add_argument("--own-prefix", action="store_true",
+                   help="copy the compiler's Wine prefix instead of sharing the main tree's")
+    p.set_defaults(func=create)
+    p = sub.add_parser("list", help="workspaces, changes, scores and collisions")
+    p.add_argument("--no-check", action="store_true", help="skip the collision check")
+    p.set_defaults(func=list_)
+    p = sub.add_parser("merge", help="squash a worker branch into staging and check it")
+    p.add_argument("name", nargs="?")
+    p.add_argument("-m", "--message", help="commit message (default: the worker's commit subjects)")
+    p.add_argument("--no-commit", action="store_true", help="stop after the checks, leaving it staged")
+    p.add_argument("--continue", dest="cont", action="store_true", help="check and commit after fixing")
+    p.add_argument("--abort", action="store_true", help="drop the merge in progress")
+    p.set_defaults(func=merge)
+    p = sub.add_parser("remove", help="delete workspaces")
+    p.add_argument("names", nargs="+")
+    p.add_argument("--force", action="store_true", help="even with uncommitted changes or processes in it")
+    p.add_argument("--delete-branch", action="store_true", help="also delete the branch if it was merged")
+    p.set_defaults(func=remove)
+    args = ap.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

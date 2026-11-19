@@ -45,6 +45,9 @@ PROJECTS = {
     "gameapi": {"flags": []},
     "gameapi/DynoSDK": {"flags": []},
     "game": {"flags": []},
+    # Not an original project: placeholders for callees not decompiled yet, one per file
+    # named by address (docs/parallel.md). Not on the other projects' include paths.
+    "stubs": {"flags": []},
 }
 
 LINK_FLAGS = [
@@ -63,6 +66,13 @@ def project_of(src):
     if not roots:
         sys.exit(f"{src.relative_to(ROOT)} is not under any project root in tools/build.py")
     return max(roots, key=len)
+
+
+def include_dirs(lib):
+    """Every project root, lib's first, as the original builds pointed at the engine's
+    directories."""
+    roots = [lib] + [p for p in PROJECTS if p not in (lib, "stubs")]
+    return [SRC / p for p in roots if (SRC / p).exists()]
 
 
 def sources():
@@ -88,9 +98,7 @@ def compile_source(src, obj):
     # Compile from the library root with a relative path, as the original build did
     # (asserts embed __FILE__ as e.g. ".\\listman.c").
     rel = ".\\" + str(src.relative_to(SRC / lib)).replace("/", "\\")
-    # Every project root is on the include path, as the original builds pointed at the
-    # engine's directories.
-    includes = [f"/I{winpath(SRC / p)}" for p in [lib] + [p for p in PROJECTS if p != lib] if (SRC / p).exists()]
+    includes = [f"/I{winpath(d)}" for d in include_dirs(lib)]
     cmd = [str(MSVC), "cl", *flags, *includes, f"/Fo{winpath(obj)}", rel]
     res = subprocess.run(cmd, cwd=SRC / lib, capture_output=True, text=True)
     out = "\n".join(l for l in res.stdout.splitlines() if l.strip() and l.strip() != src.name)
@@ -109,7 +117,7 @@ def compile_many(srcs, outdir, extra_includes=(), project=None):
     rels = [".\\" + str(s.relative_to(SRC / lib)).replace("/", "\\") if s.is_relative_to(SRC / lib)
             else winpath(s) for s in srcs]
     includes = [f"/I{winpath(d)}" for d in extra_includes]
-    includes += [f"/I{winpath(SRC / p)}" for p in [lib] + [p for p in PROJECTS if p != lib] if (SRC / p).exists()]
+    includes += [f"/I{winpath(d)}" for d in include_dirs(lib)]
     # Arguments go in a response file: Wine crashes at startup (exit -11, no output) on
     # long command lines.
     rsp = outdir / "cl.rsp"
