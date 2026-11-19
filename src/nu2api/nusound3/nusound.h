@@ -62,6 +62,7 @@ NUSOUNDSTREAMSTATUS NuSoundGetStereoStreamStatus(int stereostream);
 void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...);
 void NuSoundKillAllAudio(void);
 void NuSoundUpdate(void);
+int NuSoundInitV(VARIPTR *buff, VARIPTR buffend, int StreamChannels, int tokid, ...);
 void NuSoundSetSampleTable(NUSOUND_FILENAME_INFO *nfi, VARIPTR *buff, VARIPTR end);
 void NuSoundSetRequestTable(short *tab, int shortcount);
 

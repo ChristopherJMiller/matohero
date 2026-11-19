@@ -121,7 +121,7 @@ void NuRndrQueueCreateBuffers(void);
 void NuRndrQueueReleaseBuffers(void);
 void NuRndrSetCoordMode(int mode);
 void NuRndrQueueReset(void);
-void NuRndrQueueInit(VARIPTR *buff);
+void NuRndrQueueInit(VARIPTR *buff, VARIPTR buffend);
 void NuRndrEnd2d(void);
 
 /* A PS2 colour (ABGR) as Direct3D's ARGB. */

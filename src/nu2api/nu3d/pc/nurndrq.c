@@ -545,7 +545,7 @@ void NuRndrQueueReset(void) {
 
 /* Sets up the coordinate mode stack, the vertex streams and the command arena from buff. */
 // FUNCTION: BIONICLE 0x551330
-void NuRndrQueueInit(VARIPTR *buff) {
+void NuRndrQueueInit(VARIPTR *buff, VARIPTR buffend) {
     nurndr_coord_sp = 0;
     NuRndrSetCoordMode(1);
     nurndrq_vb[0].count = nurndrq_max_vtx2d;

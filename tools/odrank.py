@@ -13,6 +13,7 @@ bucket, declaration order) that give the order its slots show (docs/matching.md)
   tools/odrank.py --fit 0x575de0 --apply            also write them into the source
   tools/odrank.py --fit 0x575de0 --vocab stick,data candidate names to try first
   tools/odrank.py --fit ... --vocab best=bestIndex+bestMode   ... for one local only
+  tools/odrank.py --fit ... --order a,b,c             the original's order given (top of frame first)
 
 --fit reads our locals' slots from the object's CodeView records, pairs them with the
 original's through reccmp's diff, and searches candidate names (each local's own name
@@ -162,7 +163,7 @@ def variants(name):
     return list(dict.fromkeys(c for c in cands + generic if re.fullmatch(r"[A-Za-z_]\w*", c)))
 
 
-def fit(addr, vocab, apply):
+def fit(addr, vocab, apply, wanted=None):
     report = json.load(open(build.ROOT / "build" / "report.json"))["data"]
     entry = next((e for e in report if e["address"] == addr), None)
     if entry is None:
@@ -176,8 +177,18 @@ def fit(addr, vocab, apply):
     ours = codeview_locals(obj, func)
     if not ours:
         sys.exit(f"no locals for {func} in {obj}")
-    mapping = slot_map(addr)
-    want = {n: mapping.get(o, o) for n, o in ours.items()}
+    if wanted:
+        # The original's order given outright (top of the frame first), for when diff
+        # pairing can't tell: arrays, or slots with the same value in many cases.
+        missing = [n for n in wanted if n not in ours] + [n for n in ours if n not in wanted and n != "this"]
+        if missing:
+            sys.exit("--order and the function's locals differ: " + " ".join(missing))
+        want = {n: -4 * (k + 1) for k, n in enumerate(wanted)}
+        if "this" in ours:
+            want["this"] = ours["this"]
+    else:
+        mapping = slot_map(addr)
+        want = {n: mapping.get(o, o) for n, o in ours.items()}
     order = sorted(want, key=lambda n: -want[n])  # [ebp-4] first
     print("ours:     ", " ".join(f"{n}@{-o:#x}" for n, o in sorted(ours.items(), key=lambda kv: -kv[1])))
     print("original: ", " ".join(f"{n}@{-want[n]:#x}" for n in order))
@@ -247,9 +258,12 @@ def main():
     ap.add_argument("--fit", metavar="ADDR")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--vocab", default="", help="comma-separated extra candidate names")
+    ap.add_argument("--order", default="", help="--fit: the original's slot order, top of the frame "
+                    "first (comma-separated local names), instead of pairing diff lines")
     args = ap.parse_args()
     if args.fit:
-        fit(args.fit, [v for v in args.vocab.split(",") if v], args.apply)
+        fit(args.fit, [v for v in args.vocab.split(",") if v], args.apply,
+            [n for n in args.order.split(",") if n])
         return
     names = list(dict.fromkeys(args.names))
     slot = ranks(names, "c" if args.c else "cpp")

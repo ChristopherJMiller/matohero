@@ -211,6 +211,21 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **Big `/Od` functions with many locals: get the layout from the asm, then `odrank --fit
+  --order`.** `NuInitHardware` (3.2 KB) has 60 locals. Its default-value stores list most
+  slots in declaration order, and the PS2 version's switch (decoded from the MIPS jump
+  table, with stdump's stack offsets) names each token's local. When diff pairing gives
+  duplicate slots, pass the exact order (`--order a,b,…`, top of the frame first). To
+  replace odrank's fallback names (`p`, `myGame_name`) with readable ones, restore the
+  intended names first (so any change counts as a rename), then `--vocab` systematic
+  variants (`company_set`, `windowed_val`). 60% → 100%.
+- **Ghidra drops dead stores; read the asm for every case.** `NuInitHardware`'s token
+  0x1a reads four values into one junk local, and token 0x13 stores a third value Ghidra
+  left out; each store is a slot the source declared.
+- **A folded `return 1` called both with and without arguments is variadic.**
+  `PCReturnTrue` (`0x57ba80`) is `NuInitHardware`'s DirectX check (caption, text) and two
+  of the renderer's getters at once: `int PCReturnTrue(...)` compiles the same and serves
+  both.
 - **A struct copied twice after a call was returned by value.** `quad[k].pos =
   PCStoreVec3(x, y, z)` at `/Od` copies from the hidden return slot into a temporary, then
   into the destination; our `NUVEC *PCStoreVec3(NUVEC *out, ...)` (the same ABI, so the

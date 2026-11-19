@@ -2072,8 +2072,18 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `PCShutdownRender` exact. `PCStoreVec3` returns `NUVEC` by value (its callers copy
         twice); `PCDISPLAY::GetDepthSurface` is `GetRenderTexture`. Stub: the debris code's
         `DebrisReleaseD3DBuffers` (`0x5336d0`, name ours).
-      - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
-        `0x5c4fe0`), `NuInitHardware` (`0x57c8f0`, 3.2 KB).
+      - `NuInitHardware` (`0x57c8f0`, 3.2 KB, the engine's start-up and its token list)
+        exact, locals named after the PS2's; `odrank.py --order` added for it.
+        `NuRndrQueueInit` takes `(buff, buffend)`; `PCReturnTrue` is variadic (folded).
+        New stubs: `NuFileInitLock` (`0x56b490`), `NuRndrInitDefaults` (`0x53aab0`),
+        `NuRndrInitBuffers` (`0x53ab10`), `NuRndrInitEx` (`0x53cda0`), `NuTexInit`
+        (`0x54c300`), `NuInitUnknown5587b0`, `NuInitUnknown55ac00`, `PCLoadNuConfig`
+        (`0x57b4e0`), `NuShaderManagerInit` (`0x58b830`).
+      - Left in `pcapi.cpp`: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter:
+        needs `0x5c4fe0`), `PCLoadNuConfig`, `PCBuildUserFilePath`,
+        `PCReleaseRenderResources`/`PCRecreateRenderResources`/`PCSetVideoMode`,
+        `IsXInputProduct`, `ConfigureJoystickRanges`, `InputEnumDevices`,
+        `NuKeyboardOwner::Setup`, `PcCheckGamePermissions`.
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.
