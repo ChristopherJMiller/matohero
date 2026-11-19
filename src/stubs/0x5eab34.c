@@ -1,0 +1,5 @@
+#include <windows.h>
+
+/* The system keyboard (dxguid.lib data, linked into the exe). */
+// GLOBAL: BIONICLE 0x5eab34
+const GUID GUID_SysKeyboard = {0x6f1d2b61, 0xd5a0, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};

@@ -87,6 +87,10 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x587dec
 // _D3DXCreateEffectPool@4
 
+/* dinput8.dll's (dinput.h doesn't declare it dllimport either). */
+// LIBRARY: BIONICLE 0x5898b0
+// _DirectInput8Create@20
+
 // LIBRARY: BIONICLE 0x5b4a22
 // _D3DXCreateEffectCompiler@28
 

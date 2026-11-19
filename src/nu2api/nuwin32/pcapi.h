@@ -68,6 +68,15 @@ struct PC_DI_PROPRANGE { /* size 0x18 */
     long max;                  /* 0x14 */
 };
 
+/* DIPROPDWORD: a DIPROPHEADER, then the value. */
+struct PC_DI_PROPDWORD { /* size 0x14 */
+    unsigned long size;        /* 0x00 */
+    unsigned long header_size; /* 0x04 */
+    unsigned long object;      /* 0x08 */
+    unsigned long how;         /* 0x0c */
+    unsigned long data;        /* 0x10 */
+};
+
 /* XInput (xinput.h) structures, as the thunks take them. */
 struct PC_XINPUT_GAMEPAD {
     unsigned short buttons;

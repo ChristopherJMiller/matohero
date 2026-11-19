@@ -2199,6 +2199,59 @@ extern "C" int __stdcall InputEnumDevices(const PC_DI_DEVICE_INSTANCE *instance,
     return 1;
 }
 
+/* DirectInput's entry point and the objects and formats Setup asks for (dinput8 and dxguid
+ * data in the exe; src/stubs). */
+extern "C" {
+HRESULT __stdcall DirectInput8Create(HINSTANCE instance, DWORD version, const GUID *iid, void **out, void *outer);
+extern const GUID IID_IDirectInput8A;
+extern const GUID GUID_SysMouse;
+extern const GUID GUID_SysKeyboard;
+extern const unsigned char c_dfDIMouse[];
+extern const unsigned char c_dfDIKeyboard[];
+}
+
+/* Creates DirectInput, the mouse (if attached: non-exclusive foreground, absolute axes)
+ * and the keyboard (non-exclusive foreground, no Windows key), then the input runtime,
+ * and scans the joysticks, rescanning three times at 0.2 s. */
+// FUNCTION: BIONICLE 0x579850
+void NuKeyboardOwner::Setup(HWND__ *window, HINSTANCE__ *instance) {
+    HRESULT hr;
+    PC_DI_DEVICE_CAPS caps;
+    PC_DI_PROPDWORD axis_mode;
+
+    DirectInput8Create(instance, 0x800, &IID_IDirectInput8A, (void **)&dinput, NULL);
+    hr = dinput->CreateDevice(&GUID_SysMouse, &mouse, NULL);
+    caps.size = sizeof(PC_DI_DEVICE_CAPS);
+    hr = mouse->GetCapabilities(&caps);
+    if (caps.flags & 1) { /* DIDC_ATTACHED */
+        mouse_axes = caps.axes;
+        mouse_buttons = caps.buttons;
+        hr = mouse->SetCooperativeLevel(window, 6);
+        hr = mouse->SetDataFormat(c_dfDIMouse);
+        axis_mode.header_size = 0x10;
+        axis_mode.size = sizeof(PC_DI_PROPDWORD);
+        axis_mode.how = 0;
+        axis_mode.object = 0;
+        axis_mode.data = 0; /* DIPROPAXISMODE_ABS */
+        hr = mouse->SetProperty((const void *)2, &axis_mode); /* DIPROP_AXISMODE */
+        hr = mouse->Acquire();
+    } else {
+        mouse_axes = 0;
+        mouse_buttons = 0;
+    }
+    hr = dinput->CreateDevice(&GUID_SysKeyboard, &keyboard, NULL);
+    if (hr == 0) {
+        hr = keyboard->SetCooperativeLevel(window, 0x16);
+        hr = keyboard->SetDataFormat(c_dfDIKeyboard);
+        hr = keyboard->Acquire();
+    }
+    nu_input_state = new PC_INPUT_RUNTIME;
+    device_count = 0;
+    pc_joystick_count = 0;
+    dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1);
+    nu_keyboard_owner.ScheduleRescan(0.2f, 3);
+}
+
 /* The DirectInput object. */
 // FUNCTION: BIONICLE 0x579790
 NuDirectInput *NuKeyboardOwner::GetDirectInput() {

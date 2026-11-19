@@ -2091,9 +2091,14 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `IsXInputProduct` (`0x578c40`) stubbed, `c_dfDIJoystick2` (`0x5eade4`) a placeholder
         global (the hook binds the exe's), `strlen` annotated. Not exercised: headless Wine
         has no joysticks.
+      - `NuKeyboardOwner::Setup` (`0x579850`, DirectInput, the mouse and keyboard, the
+        input runtime and the joystick scan; C++ EH frame for the `new`) exact; the smoke
+        test's keys go through it. `tools/lib/dinput8.def` added; `IID_IDirectInput8A`,
+        `GUID_SysMouse`, `GUID_SysKeyboard` defined (real values), `c_dfDIMouse` and
+        `c_dfDIKeyboard` placeholders; the `DirectInput8Create` thunk annotated.
       - Left in `pcapi.cpp`: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter:
         needs `0x5c4fe0`),
-        `IsXInputProduct`, `NuKeyboardOwner::Setup`, `PcCheckGamePermissions`.
+        `IsXInputProduct` (WMI), `PcCheckGamePermissions` (Game Explorer COM).
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

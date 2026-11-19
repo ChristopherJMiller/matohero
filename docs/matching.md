@@ -211,6 +211,10 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **COM calls through a member pointer load it twice before the vtable.**
+  `dinput->CreateDevice(...)` inside a method gives `mov ecx, [this+0x24]; mov eax,
+  [this+0x24]; mov ecx, [ecx]; push eax; call [ecx+0xc]`, not the local-pointer order
+  (vtable, then `this`); the same C++ virtual call produces both (`NuKeyboardOwner::Setup`).
 - **`FIELD_OFFSET(T, arr[n])` isn't a constant at `/Od`; `FIELD_OFFSET(T, field)` is.**
   `ConfigureJoystickRanges` sets each DIJOYSTATE2 axis by offset: plain fields compile
   to immediates, the sliders `rglVSlider[0]`/`[1]` to `xor reg, reg; add reg, 0xc8` and

@@ -1,0 +1,6 @@
+; dinput8.dll as Bionicle.exe imports it: __stdcall names exported undecorated
+; (DirectInput8Create). tools/implib.py builds build/dinput8.lib from this.
+; NAMETYPE: UNDECORATE
+LIBRARY dinput8
+EXPORTS
+    DirectInput8Create@20

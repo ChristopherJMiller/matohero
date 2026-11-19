@@ -1,0 +1,5 @@
+#include <windows.h>
+
+/* IDirectInput8A's interface ID (dxguid.lib data, linked into the exe). */
+// GLOBAL: BIONICLE 0x5eabe4
+const GUID IID_IDirectInput8A = {0xbf798030, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0x00}};
