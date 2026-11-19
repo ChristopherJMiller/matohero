@@ -1819,6 +1819,37 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `edui` types. The worker's report lists the undo globals it inferred
         (`0x6c755c`–`0x6c7568`, `0x6c7454`, …) and the remaining `.data` near
         `0x608cf0`.
+- [x] `gameapi/vfx/vfx_sys.c` part 1 (the VFX script system: cutscene requests, the
+      17 `fnVFX*` script commands in the `VFX_com` table at `0x6082c0`, init/load, trigger,
+      query): 39 exact, 14 near. 13 of the near ones are instruction-identical except for
+      their call to the header-static `NuMtxCopy`, which the worker put in a private copy
+      (`VuMtxCopy`) because a second user breaks reccmp's mapping. A tooling fix is in
+      progress (worker `icf`). `VFX_LoadData` 95% (`fp` in `edi`, not `esi`).
+      - The object is `0x4cc5b0`–`0x4d1250`. The 17-function hole in `pc_objects.csv`
+        (`0x4ccc24`–`0x4cd6e0`) is the script handlers. Part 2 covers:
+        - `VFX_SaveData` (`0x4cee20`, 2 KB of formatted text)
+        - `VFX_RotateMtxToFaceOn` (`0x4cf6a0`), which needs `0x401000`, an SSE `VuVec::Mag`
+          with 26 callers
+        - `0x4cf950`/`0x4d0300`/`0x4d0b10` (UpdateSystems/Render/Process?) with the
+          static `VFX_DrawDebug`
+        - the static matrix helpers `0x4cc5b0`/`0x4cc720`, which vfx_ed shares
+        `0x4d11a0`–`0x4d1250` look like aiscript.
+- [x] `gameapi/ai/aisys/aisys.c` part 1 (`0x4d8f20`–`0x4db740`: setup, the 17 `InitFn_*`
+      setters, interrupts, groups, antinode checks, paths): 31 exact. Near:
+      `CreatureAntinodeInteraction` 98% and `CharacterSetPath` 98% (only `_allshl`/table
+      relocations), `Antinode_Rectangle` 99.7%, `CreatureInteraction2D` 74%,
+      `AISysProcess` 70%, `AIPathNodeDistanceToPathNode` 59% (register allocation).
+      `AIPathSysLoad` (94% when checked) and the `__inline` `AISysBufferAlloc` are only
+      emitted once their part-2 caller (`AISysLoad*`) exists. `AIAntinodeCullSingleFrame`
+      is an unannotated `__inline` helper; part 2 annotates its own copy at `0x4e0870`.
+      Part 2 starts at `0x4db790`.
+- [x] `gameapi/gamelib/debris.c` part 1 (`0x4e4e20`–`0x4e7b10`): 31 exact. Replaces the
+      engine's debris stubs and moves `debtab`/`debkeydata`/`globaltime`/`timeincrement`
+      into the file. Near: `RemoveAnyChunkControls` 98% (an end-of-array address),
+      `DebrisDrawCalculateClipBoxes` 77% (needs `NuMtxCopy`, see vfx). Part 2:
+      `AddVariableShotDebrisEffectTimed5` (`0x4e5cd0`, 2.8 KB, stubbed),
+      `DebrisProcessControlChunks` (`0x4e6bc0`, 2 KB; calls `SolveQuadratic` `0x4e37b0`
+      and `LinkDmaParticalSets` `0x5809e0`), then `0x4e7b40`… to `0x4ebce0`.
 
 ## Needs from Chris
 

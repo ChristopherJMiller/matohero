@@ -220,6 +220,22 @@ exact; `tools/permute.py` automates some of them.
   variable gives the original's shared `mov edi, eax` join (`rtlNextLight`).
 - **A loop condition with `&&` shares its exit; a `break` duplicates the epilogue**
   (`fogFree`, 91% → 100%).
+- **Small helpers inline only if declared `__inline` (`/Ob1`).** The original inlines
+  `AddChunkControlToStack` and its kin at some call sites and keeps standalone copies.
+  With `__inline`, MSVC decides per call site as the original did
+  (`DebFreeChunksInstantly`, 43% → 100%).
+- **Separate early returns and an `||` chain lay out differently.** Three
+  `if (x == NULL) return NULL;` statements keep each bail-out in place; one `||`
+  condition moves the shared tail to the end (`VFX_GetCutsceneName` and siblings).
+- **A function that's only reachable through a table, or only inlined, isn't emitted.**
+  A static called only through a function table, and an `__inline` function with only
+  inlined callers, don't appear in the object until their table or a real caller exists.
+  reccmp then lists them as missing. To check one early, add a temporary caller and
+  remove it before committing.
+- **The store order inside a grouped initialisation matters.** `CreateAIGroup` needed
+  an induction pointer for some fields and `groups[i].field` for others, in the
+  original's order (85% → 100%). `permute.py --try` with hand-written variants finds
+  such things quickly.
 - **A retry loop with a duplicated first test is an `if` around a `while`.**
   `NuPPLoadBuffer` retries each seek with the test written twice: once to enter the retry
   loop, once at its bottom. `do { while (seek() < 0) {} r = read(); } while (r < 0);`
