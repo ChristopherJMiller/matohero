@@ -1946,6 +1946,20 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         reused), `DoInput` 88%.
       - Merge fix: edgra had `0x51bfc0`/`0x51c0d0` the wrong way round; it now uses
         edbits' `DrawDiagonalCross`/`DrawCross`.
+- [x] `gameapi/rtl/rtl.c` part 3 (the light editor: `0x4ede50`–`0x4f57a0`, the tail past
+      the old range end included): 93 exact. **rtl.o is done on PC** apart from four
+      stubbed draw routines: `edrtlDrawCursor` `0x4f24e0`, `edrtlDrawLight` `0x4f2620`
+      (argument in `eax`), `edrtlDrawRTLInfo` `0x4f2c20` and `edrtlDrawFogInfo`
+      `0x4f33b0`.
+      - Covers undo/redo, the light/fog/burnout menus and callbacks, burnout
+        load/save/place, nearest-light/fog selection, render, `InitUI`, `edrtlInit`/`Proc`.
+      - Near: `rtlGetFogSet` 20% (strength-reduced `fogs[bestix]` offsets),
+        `cbAssocID`/`ExcludeID` 16% (a hoisted constant), `rtlCmp` 67%,
+        `SelectPrevRTL`/`Next` 59–79% (a 4× unroll with a `char` index), `ProcRTL`/`Fog`
+        73–75%, `Render`/`DrawLights` 75% (until the draw stubs are real).
+      - Copy-paste bugs in the original are kept: FindNearestFog uses the light-type
+        hide flags; InitUI reuses the delete menu's width. `0x608cf0`/`f4` aren't edrtl
+        globals; `edrtl_mode`/`fogmode` are `0x6c7518`/`0x6c751c`.
 
 ## Needs from Chris
 
