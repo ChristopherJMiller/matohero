@@ -58,6 +58,12 @@ under `docs/` (findings for `docs/matching.md` go in the hand-back message inste
 `tools/setup_msvc.py`, `tools/extract_orig.py`, `tools/ps2map.py`, `tools/ps2names.py` (they
 write through the symlinks into the main tree), and anything outside its workspace.
 
+Run your own scripts under a memory cap, in a subshell:
+`(ulimit -v 4000000; .venv/bin/python3 - <<'EOF' … EOF)`. A worker's inline analysis script
+once grew to 18 GB and outlived its worker, pushing the shared VM into swap; under the cap
+it stops with `MemoryError`. Not around the repo's tools: Wine reserves more address space
+than that.
+
 Header statics folded by the original's linker, like `numtx.h`'s `NuMtxCopy`, may be called from any file (`tools/offsetmatch.py` scores the callers; `docs/matching.md`).
 
 A brief should name the workspace path and say: commit on your branch when done, leave
