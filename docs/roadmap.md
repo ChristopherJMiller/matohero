@@ -1850,6 +1850,27 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `AddVariableShotDebrisEffectTimed5` (`0x4e5cd0`, 2.8 KB, stubbed),
       `DebrisProcessControlChunks` (`0x4e6bc0`, 2 KB; calls `SolveQuadratic` `0x4e37b0`
       and `LinkDmaParticalSets` `0x5809e0`), then `0x4e7b40`… to `0x4ebce0`.
+- [x] `nuwin32/d3dCalls.cpp` part 2 (`0x581900`–`0x5858c2`): 57 exact, 9 near.
+      - Covers the `PCDISPLAY` methods (constructor, `CreateOrResetDevice` at 2.7 KB,
+        `InitializeFactory`/`Adapter`, the default targets, the frame timer), the quality
+        level, shadow map and offscreen/extra targets, and `PCCreateEffects`. Also the
+        `PCEFFECT` slots (`pc_effects[10]` at `0x35187b0`, 0x2f0 bytes each, with 79
+        parameter handles) and the GPU vendor detection.
+      - `pcdisplay.h` now has the layout up to 0x274.
+      - Most near-misses are `/Od` local stack-slot order (`PCBuildResolutionList`,
+        `PCFindDisplayMode`, `UpdateFrameTimer`, `PCDetectGpuVendor`), which declaration
+        order doesn't control, or unused locals the original's frame keeps.
+        `PCCreateEffects` (94%) needs the six embedded effect binaries (`0x5e35b0`…)
+        defined as data. They're the only unresolved externals besides `WinMain`.
+      - `CpuDetectFeatures` (`0x5840e0`) is the game's copy of Intel's cpuid sample
+        (inline `cpuid`, `__try`/`__except`). It can't be written without `__asm`.
+      - `tools/lib/d3d9.def` added (`Direct3DCreate9`).
+- [x] `gameapi/gamelib/audio.c` part 2: `PlayAMusicOffset` (`0x4c2ef0`, a static with
+      register arguments, name ours), `MusicPreSeek`, `PlayCutMusic`, `RestoreGameMusic`,
+      `SwapMusic` and `SoundUpdate` exact. `InitSoundInfo` is now exact,
+      `fnAudioGroup` 98.6%. `fnAudioSample` is at 88% (registers) and `PlayMusic` at 94%
+      (tail store order). `NUSOUND_STREAM_3` (`0x617a14`–`1c` holds `_1`–`_3`) is
+      placed as a stub global; the rest belong to `nusound.cpp`.
 
 ## Needs from Chris
 
