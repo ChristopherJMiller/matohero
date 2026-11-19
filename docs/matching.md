@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A switch whose cases each end in the same call with a constant** (`push imm; jmp
+  common`) writes the call in every case; a shared variable gives `mov eax, imm`
+  (`GUI_SetLanguage`).
+- **`*p = (a == 1 || a == 0);`** gives a `mov eax, 1; mov [ecx], eax` /
+  `xor eax, eax; mov [ecx], eax` pair; an if/else with constant stores gives
+  `mov [ecx], 1` (`GUI_GetParentState`).
+- **`i = 0;` as the first statement, then `for (; i < n; i++)`** puts the counter's `xor`
+  before the first test and swaps `esi`/`edi` against `for (i = 0; …)`
+  (`GUI_GiveDeathSentence`).
 - **The hook DLL binds `// VTABLE:` tables to the exe's.** Our code constructs objects
   (inline constructors store the vtable); through our own table they'd reach placeholder
   virtuals (`LevelEditor::ReadStream` crashed on `EdFileInputStream`'s `return 0` stream

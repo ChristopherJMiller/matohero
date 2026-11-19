@@ -2130,6 +2130,11 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       from being dropped). The three `confile_*` BSS globals can't be laid out as the
       original. Next: `GuiMaker.o` (`0x4b44a0`, 155 functions) and `GuiActions.o`
       (`0x4c0f20`).
+- [x] `gameapi/gui/guimaker/GuiActions.cpp` (`0x4c0f20`–`0x4c1896`, new; a Sonnet worker):
+      all 34 exact (`GUI_KeyPressed` effective). The object ends at `0x4c1896`; from
+      `0x4c18a0` (a CRC table and a string hash) is another file. Several actions use a
+      window's `parent` as a `GUIList`/`GUIButton` (cast in the source, as the asm does);
+      `guimaker.h` gained `GUIAction`/`GUIQuery` lists and more `GUIMaker` fields.
 - [ ] `gameapi/edlevel/edlevel.cpp` (`0x4fe320`–`0x4ff61a`, new; a Sonnet worker): 21 of 27
       exact. Near: `DrawInfoText` 78%, `DrawButtonText` 63%, `EdFileInputStream`'s
       deleting destructor 91% (ICF), `WriteStream`, `LevelEditor::LevelEditor` 95%, `Load`
