@@ -1950,7 +1950,7 @@ static void eduiAddTextPickEnt(EDUIMENU *m, EDUIITEM *i) {
     // STRING: BIONICLE 0x5dbb90
     tpent = eduiMenuCreate(i->xp + 10, i->yp + 10, 180, 50, m->fnt, NULL, "Enter Text");
     if (tpent) {
-        tp = (EDUIITEM_TEXTPICK *)eduiItemTextPickCreate((unsigned int)i, &edblack, tpentOnEnter, "");
+        tp = (EDUIITEM_TEXTPICK *)eduiItemTextPickCreate((unsigned int)i, &ed_attr, tpentOnEnter, "");
         eduiMenuAddItem(tpent, &tp->i);
         eduiMenuAttach(m, tpent);
         tp->i.attr = i->attr;
@@ -2345,7 +2345,7 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
         switch (i->type) {
         case EDUI_GREYGRADPICK:
             // STRING: BIONICLE 0x5dbbbc
-            cp = eduiItemColourPickCreate((unsigned int)i, &edblack, cbgpcfgCPPress, "Colourpick");
+            cp = eduiItemColourPickCreate((unsigned int)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
             if (cp) {
                 cp->type = EDUI_GREYPICK;
                 cp->Process = eduicbProcessGreyPick;
@@ -2354,10 +2354,10 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
             break;
         case EDUI_DATAGRADPICK:
             // STRING: BIONICLE 0x5dbbb4
-            cp = eduiItemSelCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgCPPress, "GradEdit");
+            cp = eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgCPPress, "GradEdit");
             goto add;
         default:
-            cp = eduiItemColourPickCreate((unsigned int)i, &edblack, cbgpcfgCPPress, "Colourpick");
+            cp = eduiItemColourPickCreate((unsigned int)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
             break;
         }
         gs = ((EDUIITEM_GRADPICK *)i)->pick;
@@ -2371,14 +2371,14 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
     add:
         eduiMenuAddItem(gpcfg, cp);
         // STRING: BIONICLE 0x5d3694
-        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgAdd, "Add"));
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgAdd, "Add"));
         // STRING: BIONICLE 0x5dbbb0
-        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgDel, "Del"));
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgDel, "Del"));
         // STRING: BIONICLE 0x5db71c
-        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgCopy, "Copy"));
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgCopy, "Copy"));
         edui_last_item->type = i->type;
         // STRING: BIONICLE 0x5dbba8
-        eduiMenuAddItem(gpcfg, eduiItemSelWithClipColourCreate((unsigned int)i, &edblack, 0, 0, cbgpcfgPaste, "Paste"));
+        eduiMenuAddItem(gpcfg, eduiItemSelWithClipColourCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgPaste, "Paste"));
         edui_last_item->type = i->type;
         eduiMenuAttach(m, gpcfg);
     }

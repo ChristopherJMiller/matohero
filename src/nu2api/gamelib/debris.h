@@ -339,6 +339,7 @@ extern NUVEC *CutoffCameraVec;
 extern float debris_thinning_level;
 extern int debris_detail_level;
 extern int forced_debris_thinning;
+extern int debris_render_group;
 typedef uv1deb *(*DEBGENFN)(struct debkeydatatype_s *current_deb_key, debinftype *debinfo, float emittime);
 typedef void (*DEBGENCODEFN)(struct debkeydatatype_s *current_deb_key, debinftype *debinfo, uv1deb *deb);
 extern DEBGENFN gensorttab[13];

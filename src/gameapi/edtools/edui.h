@@ -257,7 +257,7 @@ struct eduimenu_s {
 extern int ui_bgmtl;
 extern NUMTL *uimtls[UIMTL_CNT];
 extern EDUIITEM *edui_last_item;
-extern EDUIATTR edblack;
+extern EDUIATTR ed_attr;
 extern EDUIMENU *edui_messagemenu;
 extern int edui_filepick_listsize;
 
