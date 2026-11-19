@@ -18,6 +18,12 @@ NUVEC nuvec_one = {1.0f, 1.0f, 1.0f};
 // GLOBAL: BIONICLE 0x61753c
 NUVEC nuvec_minus_one = {-1.0f, -1.0f, -1.0f};
 
+// GLOBAL: BIONICLE 0x617548
+NUVEC nuvec_x = {1.0f, 0.0f, 0.0f};
+
+// GLOBAL: BIONICLE 0x617554
+NUVEC nuvec_y = {0.0f, 1.0f, 0.0f};
+
 // FUNCTION: BIONICLE 0x570240
 float NuVecMtxTransformH(NUVEC *v, NUVEC *v0, NUMTX *m0) {
     float w = NuFdiv(1.0f, m0->_03 * v0->x + m0->_13 * v0->y + m0->_23 * v0->z + m0->_33);

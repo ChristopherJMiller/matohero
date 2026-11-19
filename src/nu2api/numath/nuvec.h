@@ -6,6 +6,8 @@
 extern NUVEC nuvec_zero;
 extern NUVEC nuvec_one;
 extern NUVEC nuvec_minus_one;
+extern NUVEC nuvec_x;
+extern NUVEC nuvec_y;
 
 float NuVecMtxTransformH(NUVEC *v, NUVEC *v0, NUMTX *m0);
 void NuVecMtxRotate(NUVEC *v, NUVEC *v0, NUMTX *m0);
