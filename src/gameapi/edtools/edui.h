@@ -346,7 +346,14 @@ void eduiItemGraphSetCursor(EDUIITEM *item, float x, float y);
 void eduiItemGraphSetLabels(EDUIITEM *item, char *title, char *xaxis, char *yaxis);
 EDUIITEM *eduiItemSliderCreate(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start,
                                float rng, float val, char *txt);
-void eduiItemSliderSetVal(EDUIITEM *i, float val);
+/* Sets a slider's value. The original inlines it (it has no address on the PC). */
+static __inline void eduiItemSliderSetVal(EDUIITEM *i, float val) {
+    EDUIITEM_SLIDER *s;
+
+    s = (EDUIITEM_SLIDER *)i;
+    s->actval = val;
+    s->val = (val - s->start) / s->rng;
+}
 void eduiItemSliderSetValEx(EDUIITEM *i, float val, int show, int cb);
 void eduiItemSliderSetFmt(EDUIITEM *i, char *fmt);
 void eduiItemSliderSetGranularity(EDUIITEM *i, float granularity);

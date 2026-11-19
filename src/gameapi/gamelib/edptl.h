@@ -76,7 +76,14 @@ extern char edpp_effect_list;
 /* gameapi/gamelib/debris.c: the effect types' storage (PS2 name). */
 extern debinftype *effecttypes;
 extern int maxdebkeys;
+extern PartHeader **DmaDebTypes;
+extern int freeDmaDebType;
 extern int EDPP_MAX_TYPES;
+extern NUMTL *DebMat[10];
+
+/* The PC's file save/load menu callbacks. */
+void cbFileSaveEffects(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+void cbFileLoadEffects(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 
 void edppPtlDestroy(int ix);
 int edppPtlCreate(NUVEC *pos, int type);
@@ -96,5 +103,8 @@ void edppDeleteEffect(int effectid);
 void DebrisOrientation(int key, short rotz, short roty);
 void DebrisEmitterOrientation(int key, short emitrotz, short emitroty, short emitrotx);
 int LookupDebrisEffectPageIgnore(char *name, char pageid, int ignoreid);
+
+/* gameapi/edtools/edmain.c (PS2 name; not decompiled yet): the game's character location, if any. */
+NUVEC *edmainQueryLocVec(void);
 
 #endif

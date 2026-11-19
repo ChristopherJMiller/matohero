@@ -47,6 +47,8 @@ void edcamSetPos(NUVEC *pos);
 void edcamSetAng(int ax, int ay);
 void edcamSetPosAng(NUVEC *pos, int ax, int ay);
 void edcamGetPosAng(NUVEC *pos, int *ax, int *ay);
+/* Like edcamGetPosAng, but snapped (not decompiled yet). */
+void edcamGetPosAngSnap(NUVEC *pos, int *ax, int *ay);
 float edcamGetDist(void);
 void edcamSet(void);
 NUVEC *edcamGetPosPointer(void);
