@@ -3,6 +3,7 @@
 
 #include "nufile.h"
 #include "numath.h"
+#include "folded.h"
 
 extern int edfile_handle;
 extern int edfile_write_flag;
@@ -26,5 +27,13 @@ int EdFileReadInt(void);
 short EdFileReadShort(void);
 char EdFileReadChar(void);
 int EdFileBackup(char *fname, char *bname);
+
+/* The PC linker folded each unsigned writer into its signed twin (same code) and the
+ * endianness setter into the engine's empty function. Callers use the PS2 names, which
+ * keep their argument conversions (zero-extending for the unsigned writers). */
+#define EdFileWriteUnsignedShort ((void (*)(unsigned short))EdFileWriteShort)
+#define EdFileWriteUnsignedChar ((void (*)(unsigned char))EdFileWriteChar)
+#define EdFileWriteUnsignedInt EdFileWriteInt
+#define EdFileSetReadWrongEndianess NuEmptyFolded
 
 #endif

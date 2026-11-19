@@ -65,3 +65,6 @@ extern unsigned int __security_cookie;
  * through a jmp to the import). */
 // LIBRARY: BIONICLE 0x587dce
 // _D3DXMatrixOrthoLH@20
+
+// LIBRARY: BIONICLE 0x5b5be0
+// strncpy
