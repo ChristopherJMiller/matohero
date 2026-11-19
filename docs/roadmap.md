@@ -2031,6 +2031,15 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `PCResetDevice`, `PCPickClosestValue` (keeps its original bug: compares against the
         running pick, not 75), the back buffer and multisample wrappers: 11 exact.
         `d3d9_api.h`: `IDirect3DSurface9` through `GetDesc`, `D3DVIEWPORT9`.
+      - The file's end, `0x5806b0`–`0x580a58`: the flag and counter helpers, the PS2
+        scratchpad as a 16 KB stack (`NuScratchAlloc32`/`64`, `NuScratchRelease`),
+        `NuPs2ReadPad`, `vpDmaTag_End`/`EndEx`, `NuPs2ApplyDeadZone`, `LinkDmaParticalSets`,
+        plus `PCGetKeyFlag` (`0x57d670`; `NuKeyboardOwner`'s `+0x10` is `key_flags[16]`): 18
+        exact. The PC's `NuPadRead` takes a second (unused) port argument.
+      - Still to do in `pcapi.cpp`: `PCDetectHardwareFeatures` (`0x57d680`),
+        `PCInitGraphicsCaps` (`0x57d820`), `PCCheckDevice`, `PCSetVertexDeclaration`,
+        `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB of vertex declaration tables),
+        `PCGetHwFeature`/`PCSetHwFeatureIfValid`/`PCSetHwFeature` (`0x5802d0`–`0x58067f`).
       - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
         `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
         `PCInitPlatform`/`PCShutdownPlatform`/`PCShutdownRender` (need

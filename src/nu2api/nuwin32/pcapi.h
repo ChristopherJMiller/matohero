@@ -100,7 +100,7 @@ struct NuKeyboardOwner {
     int rescan_count;               /* +0x04 */
     float rescan_timer;             /* +0x08 */
     int device_count;               /* +0x0c: XInput pads found by the last scan */
-    unsigned char unknown_10[0x10]; /* +0x10 */
+    unsigned char key_flags[0x10];  /* +0x10: PCGetKeyFlag */
     NuKeyboardDevice *keyboard;     /* +0x20 */
     NuDirectInput *dinput;          /* +0x24 */
     NuKeyboardDevice *mouse;        /* +0x28 */

@@ -62,16 +62,6 @@ int PS2_SREZ_W = 4096;
 // GLOBAL: BIONICLE 0x616be4
 int PS2_SREZ_H = 4096;
 
-/* PC scratch memory (pcapi; built without optimisation). */
-// STUB: BIONICLE 0x5807f0
-void *NuScratchAlloc32(int size) {
-    return NULL;
-}
-
-// STUB: BIONICLE 0x580890
-void NuScratchRelease(void) {
-}
-
 /* pc/nurndr: start and finish a render scene for 2D effects (names as saga-pc's). */
 // STUB: BIONICLE 0x53aca0
 int NuRndrBeginScene(int hRT) {

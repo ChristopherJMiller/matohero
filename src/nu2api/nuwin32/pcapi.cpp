@@ -47,6 +47,8 @@ extern int PS2_VCNTR_Y;
 
 /* Later in this file. */
 int PCSetRenderTarget(int target);
+void PCFlagSetPair(void);
+void PCFlagClearPair(void);
 
 /* The PC configuration table (src/stubs; not decompiled yet). */
 extern int pc_config_table[24];
@@ -2364,7 +2366,7 @@ extern "C" unsigned int PcInput_GetActiveActionMask(void) {
 }
 
 // FUNCTION: BIONICLE 0x57a540
-extern "C" int NuPadRead(NUPAD *pad) {
+extern "C" int NuPadRead(NUPAD *pad, int port) {
     return NuPadReadMapped(pad);
 }
 
@@ -3242,4 +3244,214 @@ extern "C" int PCSetMultisample(int index) {
 // FUNCTION: BIONICLE 0x57c8d0
 extern "C" int PCSupportsMultisample(int index) {
     return pc_display.SupportsMultisample(index);
+}
+
+/* One of the owner's key flags (name ours). */
+// FUNCTION: BIONICLE 0x57d670
+extern "C" int PCGetKeyFlag(int index) {
+    return nu_keyboard_owner.key_flags[index];
+}
+
+/* A PC setting, -1 until set (names ours). */
+// GLOBAL: BIONICLE 0x618af4
+int pc_unknown_618af4 = -1;
+
+// FUNCTION: BIONICLE 0x5806b0
+extern "C" int PCGetGlobal_618af4(void) {
+    return pc_unknown_618af4;
+}
+
+/* Two flags, and counters that set them when they run out (names ours). */
+// GLOBAL: BIONICLE 0x3517ed8
+int pc_flag_0;
+
+// GLOBAL: BIONICLE 0x3517edc
+int pc_flag_1;
+
+// GLOBAL: BIONICLE 0x3517ee0
+int pc_flag_pair_enabled;
+
+// GLOBAL: BIONICLE 0x3517ee8
+int pc_flag_0_count;
+
+// GLOBAL: BIONICLE 0x3517eec
+int pc_flag_1_count;
+
+// FUNCTION: BIONICLE 0x5806c0
+extern "C" void PCFlagSet(int which) {
+    if (which == 1) {
+        pc_flag_1 = 1;
+    } else if (which == 0) {
+        pc_flag_0 = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x5806f0
+extern "C" void PCFlagClear(int which) {
+    if (which == 1) {
+        pc_flag_1 = 0;
+    } else if (which == 0) {
+        pc_flag_0 = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x580720
+extern "C" void PCFlagCountDecrement(void) {
+    if (--pc_flag_0_count == 0) {
+        pc_flag_0 = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x580740
+extern "C" void PCFlagCountIncrement(void) {
+    if (pc_flag_0_count == 0) {
+        pc_flag_0 = 0;
+    }
+    pc_flag_0_count++;
+}
+
+// FUNCTION: BIONICLE 0x580770
+extern "C" void PCFlagThunkA(void) {
+    PCFlagSetPair();
+    PCFlagCountDecrement();
+}
+
+// FUNCTION: BIONICLE 0x580780
+extern "C" void PCFlagThunkB(void) {
+    PCFlagClearPair();
+    PCFlagCountIncrement();
+}
+
+// FUNCTION: BIONICLE 0x580790
+extern "C" void PCFlagSetPair(void) {
+    if (pc_flag_pair_enabled) {
+        if (--pc_flag_1_count == 0) {
+            PCFlagSet(1);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x5807c0
+extern "C" void PCFlagClearPair(void) {
+    if (pc_flag_pair_enabled) {
+        if (pc_flag_1_count == 0) {
+            PCFlagClear(1);
+        }
+        pc_flag_1_count++;
+    }
+}
+
+/* The PS2's 16 KB scratchpad, as a stack in main memory: each allocation keeps the previous
+ * top just after itself, for NuScratchRelease (names ours). */
+// GLOBAL: BIONICLE 0x3513e78
+static unsigned char pc_scratchpad[0x4000];
+
+// GLOBAL: BIONICLE 0x618af8
+unsigned int pc_scratch_top = (unsigned int)pc_scratchpad;
+
+// FUNCTION: BIONICLE 0x5807f0
+extern "C" void *NuScratchAlloc32(int size) {
+    unsigned int previous;
+    unsigned int block;
+
+    previous = pc_scratch_top;
+    block = (pc_scratch_top + 3) & ~3;
+    pc_scratch_top = ((size + 3) & ~3) + block;
+    *(unsigned int *)pc_scratch_top = previous;
+    pc_scratch_top += 4;
+    return (void *)block;
+}
+
+// FUNCTION: BIONICLE 0x580840
+extern "C" void *NuScratchAlloc64(int size) {
+    unsigned int previous;
+    unsigned int block;
+
+    previous = pc_scratch_top;
+    block = (pc_scratch_top + 7) & ~7;
+    pc_scratch_top = ((size + 3) & ~3) + block;
+    *(unsigned int *)pc_scratch_top = previous;
+    pc_scratch_top += 4;
+    return (void *)block;
+}
+
+// FUNCTION: BIONICLE 0x580890
+extern "C" void NuScratchRelease(void) {
+    pc_scratch_top = ((unsigned int *)pc_scratch_top)[-1];
+}
+
+/* A pad read the PS2 way: through NuPadRead. */
+// FUNCTION: BIONICLE 0x5808b0
+extern "C" int NuPs2ReadPad(NUPAD *pad) {
+    return NuPadRead(pad, -1);
+}
+
+/* The open DMA tag, and the template vpDmaTag_EndEx starts one from (names ours). */
+// GLOBAL: BIONICLE 0x3517e78
+unsigned int pc_dmatag_start;
+
+/* A PS2 quadword (name ours). */
+struct PC_QWORD {
+    unsigned int w[4];
+};
+
+// GLOBAL: BIONICLE 0x618b5c
+PC_QWORD pc_dmatag_template = {{0x60000000, 0, 0, 0}};
+
+/* Closes the open DMA tag: its quadword count. */
+// FUNCTION: BIONICLE 0x5808d0
+extern "C" VARIPTR vpDmaTag_End(VARIPTR ptr) {
+    int qwc;
+
+    if (pc_dmatag_start == 0) {
+        // STRING: BIONICLE 0x5e302c
+        NuPCEmptyFolded("Attempted to DmaTag_End without Begin or Add");
+    }
+    qwc = ((ptr.intaddr - pc_dmatag_start) >> 4) - 1;
+    if (qwc > 0xffff) {
+        // STRING: BIONICLE 0x5e3008
+        NuPCEmptyFolded("Warning - dma packet exceeds 1MB");
+    }
+    *(unsigned short *)pc_dmatag_start = qwc;
+    pc_dmatag_start = 0;
+    return ptr;
+}
+
+/* Opens a DMA tag at ptr with d0 and d1 in its upper words. */
+// FUNCTION: BIONICLE 0x580930
+extern "C" VARIPTR vpDmaTag_EndEx(VARIPTR ptr, unsigned int d0, unsigned int d1) {
+    pc_dmatag_start = ptr.intaddr;
+    pc_dmatag_template.w[2] = d0;
+    pc_dmatag_template.w[3] = d1;
+    *(PC_QWORD *)ptr.u32 = pc_dmatag_template;
+    ptr.intaddr += 16;
+    return ptr;
+}
+
+/* A stick axis (0-255) with a dead zone around the centre, scaled to -127..127. */
+// FUNCTION: BIONICLE 0x580990
+extern "C" int NuPs2ApplyDeadZone(int v, int deadrng) {
+    v -= 0x80;
+    if (v > deadrng) {
+        return (v - deadrng) * 0x7f / (0x7f - deadrng);
+    }
+    if (v < -deadrng) {
+        return (v + deadrng) * 0x7f / (0x7f - deadrng);
+    }
+    return 0;
+}
+
+/* Chains the particle sets' DMA tags: each points at the next, the last ends the chain. */
+// FUNCTION: BIONICLE 0x5809e0
+extern "C" void LinkDmaParticalSets(int **table, int count) {
+    int *tag;
+    int i;
+
+    tag = table[count - 1];
+    *tag = (*tag & 0x8fffffff) + 0x60000000;
+    for (i = count - 2; i >= 0; i--) {
+        tag = table[i];
+        *tag = (*tag & 0x8fffffff) + 0x20000000;
+        tag[1] = (int)table[i + 1];
+    }
 }
