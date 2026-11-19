@@ -8,6 +8,7 @@
 struct RigidBody;
 struct Material;
 struct Collider;
+struct DynoScene;
 
 enum GeomType {
     KDTERRAIN = 0,
@@ -58,6 +59,8 @@ struct Geom {
         UpdateMinMax();
     }
 
+    bool OverlapsAABB(VuVec &Min, VuVec &Max);
+
     virtual ~Geom();
     virtual void SetGroup(int g);
     virtual void SetBody(RigidBody *b);
@@ -74,8 +77,8 @@ struct Geom {
     virtual float Volume();
     virtual void GetCentreOfMass(VuVec &com);
     virtual void GetInertiaTensor(float *t);
-    virtual bool AddToScene();
-    virtual void RemoveFromScene();
+    virtual bool AddToScene(DynoScene *Scene);
+    virtual void RemoveFromScene(DynoScene *Scene);
 };
 
 /* gameapi/DynoSDK/Gjk/GjkConvex.cpp: a shape with a GJK support mapping. */

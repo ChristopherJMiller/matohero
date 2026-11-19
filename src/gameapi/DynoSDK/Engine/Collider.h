@@ -6,8 +6,15 @@
 
 /* gameapi/DynoSDK/Engine/Collider.cpp: a geom's entry in the broad phase. Only what the
  * geoms call so far. */
-struct Collider {
-    void SetMinMax(VuVec &Min, VuVec &Max);
+struct Geom;
+
+struct Collider : DynoMem<Collider> {
+    Geom *Shape;
+    struct BroadPhase *Scene;
+    short PointIndex[3][2];
+    short Counter;
+
+    Collider(Geom *Shape);    void SetMinMax(VuVec &Min, VuVec &Max);
 };
 
 #endif

@@ -17,7 +17,7 @@ struct DynoUserData;
 /* gameapi/DynoSDK/Entities/RigidBody.cpp: a body of the Dyno physics scene (the PS2's
  * layout; its members are private there, public here so the other Dyno files can reach
  * them without the friend declarations). */
-struct RigidBody : ListNode<RigidBody> {
+struct RigidBody : ListNode<RigidBody>, DynoMem<RigidBody> {
     Geom *Geometry;
     Island *MyIsland;
     RigidMass *MyRigidMass;

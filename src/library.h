@@ -106,6 +106,9 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5b7010
 // memset
 
+// LIBRARY: BIONICLE 0x5b7780
+// memmove
+
 // LIBRARY: BIONICLE 0x5b7070
 // strcpy
 

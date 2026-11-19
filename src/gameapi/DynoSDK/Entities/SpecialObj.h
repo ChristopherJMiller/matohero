@@ -23,6 +23,7 @@ struct SpecialObj : DynoMem<SpecialObj> {
     void GetTransform(VuMtx &Mtx);
     void SetTransform(VuMtx *T);
     void Render(VuMtx &Transform);
+    void Render();
 };
 
 #endif

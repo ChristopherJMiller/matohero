@@ -5,6 +5,11 @@
 template <class T> struct ListNode {
     T *Next;
     T *Previous;
+
+    ListNode() {
+        Previous = 0;
+        Next = 0;
+    }
 };
 
 #endif

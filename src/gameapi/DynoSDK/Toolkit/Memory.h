@@ -19,13 +19,21 @@ extern void *Memory_Pools[128];
 extern DynoVariPtr *Memory_MemPool;
 extern DynoVariPtr *Memory_PoolEnd;
 
+/* A free block of the large pool (Memory::AllocLarge's list): the size, then the link. */
+struct DynoLargeBlock {
+    unsigned int size;
+    DynoLargeBlock *next;
+};
+extern DynoLargeBlock *Memory_LargePool;
+
 struct Memory {
     static void Initialise(DynoVariPtr &PoolBegin, DynoVariPtr &_PoolEnd);
+    static void *AllocLarge(size_t size);
 
 
         /* DynoMem<T>::operator new for a constant size. */
     static __inline void *Alloc(size_t size) {
-        int c = (size - 1) / 16;
+        int c = ((int)size - 1) / 16;
         void *p = Memory_Pools[c];
         void *r;
         if (p == 0) {
@@ -46,11 +54,18 @@ struct Memory {
     }
 };
 
-/* Base of every pooled Dyno class. */
-template <class T> struct DynoMem {
+/* Base of every pooled Dyno class. `operator new` takes the size as an argument, so its
+ * out-of-line copy is the same code for every class (the original linker folded them into
+ * 0x5995d0); ours doesn't fold, so it lives in a non-template base. `operator delete`
+ * has the class's size as a constant and is per class. */
+struct DynoMemBase {
+    // FUNCTION: BIONICLE 0x5995d0
     static void *operator new(size_t size) {
         return Memory::Alloc(size);
     }
+};
+
+template <class T> struct DynoMem : DynoMemBase {
     static void operator delete(void *p) {
         Memory::Free(p, sizeof(T));
     }

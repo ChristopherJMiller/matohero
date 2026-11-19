@@ -5,6 +5,7 @@
  * uses; PS2 names and layouts, C++ only. This header's name is ours. */
 
 #include "VuVec.h"
+#include "Toolkit/Memory.h"
 
 enum RayFlags {
     RAY_DEFAULT = 0,
@@ -42,6 +43,8 @@ struct RayResult {
     VuVec EPoint;
     bool Errored;
     bool Embedded;
+
+    RayResult &operator=(const RayResult &r);
 };
 
 /* A terrain triangle: its normal and three corners. The corners' w words hold the
@@ -61,7 +64,10 @@ struct DynoTri {
 
 /* The kd-tree terrain collision geometry (only its methods the game's terrain layer
  * calls). */
-struct KdTerrain {
+struct KdTerrain : DynoMem<KdTerrain> {
+    char Layout[0x80]; /* the Geom and the terrain's tables: gameapi/DynoSDK/Geoms/KdTerrain.cpp */
+
+    KdTerrain(void *Descriptor);
     unsigned short GetFilterMask();
     void SetFilterMask(unsigned short mask);
     int GetTrisNearVerticalLine(VuVec &origin, DynoTri *tri_list, int max_tris);

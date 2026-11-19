@@ -3,6 +3,10 @@
 
 #include "Geoms/Geom.h"
 
+#ifndef DYNO_CTOR_ATTR
+#define DYNO_CTOR_ATTR
+#endif
+
 /* gameapi/DynoSDK/Geoms/SphereGeom.cpp: a sphere about the transform's position. */
 // VTABLE: BIONICLE 0x5f0e78
 struct SphereGeom : GjkConvex, DynoMem<SphereGeom> {
@@ -10,7 +14,7 @@ struct SphereGeom : GjkConvex, DynoMem<SphereGeom> {
     float SqrRadius;
 
     // FUNCTION: BIONICLE 0x59f150
-    SphereGeom(float SphereRadius) {
+    DYNO_CTOR_ATTR SphereGeom(float SphereRadius) {
         Radius = SphereRadius;
         SqrRadius = SphereRadius * SphereRadius;
         Type = SPHERE;

@@ -3,6 +3,10 @@
 
 #include "Geoms/Geom.h"
 
+#ifndef DYNO_CTOR_ATTR
+#define DYNO_CTOR_ATTR
+#endif
+
 /* gameapi/DynoSDK/Geoms/BoxGeom.cpp: a box about the transform's position. Extents are the
  * half-sizes; Radius is the world-space half-size (the extents rotated and made positive)
  * that UpdateMinMax keeps. PS2 names; the PC layout is 0x10 shorter. */
@@ -13,7 +17,7 @@ struct BoxGeom : GjkConvex, DynoMem<BoxGeom> {
     float extents[3];
 
     // FUNCTION: BIONICLE 0x59fe20
-    BoxGeom(const VuVec &e) {
+    DYNO_CTOR_ATTR BoxGeom(const VuVec &e) {
         Type = BOX;
         Extents.x = e.x;
         Extents.y = e.y;

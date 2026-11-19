@@ -20,6 +20,8 @@ struct RigidMass : DynoMem<RigidMass> {
     int Damped : 1;
     VuMtx *WorldInertia;
 
+    RigidMass(float Mass, VuVec &Extents); /* a box's mass and inertia */
+    RigidMass(float Mass, float Radius); /* a sphere's */
     void SetTransform(VuMtx *T);
     void Reset();
     void BodgeVelocities(VuMtx &OldT, VuMtx &NewT, float invdt);
