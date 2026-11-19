@@ -1757,7 +1757,7 @@ int PCDetectGpuVendor(void) {
                     k++;
                 }
                 if (!record) {
-                    record = (PCGPURECORD *)0x619d90;
+                    record = &pc_gpu_table[268];
                 }
             }
         }
