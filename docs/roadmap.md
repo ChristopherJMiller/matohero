@@ -1759,6 +1759,22 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         from an offset), `MusicPreSeek`, `PlayMusic`, `PlayCutMusic` (`0x4c32d0`) and
         `0x4c34c0`/`0x4c37f0`/`0x4c3950` (probably PauseGameMusic/RestoreGameMusic,
         SwapMusic and SoundUpdate). `0x617a1c` is unplaced (PS2 `NUSOUND_STREAM_3`?).
+- [x] `gameapi/edtools/edfile.c` (`0x532530`–`0x532b20`, the editor's buffered file I/O)
+      and `edcam.c` (`0x4f62e0`–`0x4f6ca0`, the editor camera): 28 of 29 exact.
+      `do_Pad_flymode_camera` is 86.9%: its frame slots are shifted by 4, and its
+      multiply chains have their factors in a different order. `edcamGetEdCam` and
+      `edcamGetPosPointer` are one ICF-folded function at `0x4f6ca0`. A second, independent
+      confirmation of `/Op`: flymode went from 37% to 89%.
+      - `0x580990` is `NuPs2ApplyDeadZone`: the PS2 edcam calls it. The naming pass had
+        guessed `DeadZoneValue`; `docs/pc-names.csv` is fixed.
+- [x] `gameapi/rtl/rtl.c` part 1 (real-time lighting: light sets, the light grid index,
+      dynamic lights, burnout sets): `0x4ebd10`–`0x4ecbd0`, 9 exact. Near: `rtlDynamicAlloc`
+      82%, `rtlResetEx` 80%, `IndexLights` 76% (MSVC rewrites `(int)x + 1` as
+      `1 - (int)-x`). Four statics (`InsertLight`, `rtlAntiLight` (name ours),
+      `rtlCalcLights`, `rtlNextLight` (name ours)) are written but are only emitted once
+      their caller `rtlApplySetScaleLoop` (`0x4ecc20`) exists: part 2 starts there. The
+      editor UI (`edrtl*`, `InitUI` `0x4f3b60`) is later in the range. Places `nuvec_x`/
+      `nuvec_y` (`0x617548`/`0x617554`).
 
 ## Needs from Chris
 

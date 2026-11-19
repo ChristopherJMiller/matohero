@@ -183,6 +183,15 @@ exact; `tools/permute.py` automates some of them.
 - **Index an array of structs directly rather than through a pointer local.**
   `NuHGobjEval` reads `janim[i].joint_id` and stores `&janim[i]`. A pointer local made
   MSVC hoist `num_joint_ixs` out of the loop and change the register layout.
+- **`sub eax, 0; je X; dec eax; jne X` is a `case 0:` whose body differs from the
+  default's.** A `case 0: break;` is merged away. A body that ends differently keeps the
+  label: `return;` in a function body, `continue;` in a loop (`EdFileFillBuffer` and
+  `EdFileClose`, 77–79% → 100%).
+- **A non-static global is reloaded after an inline `memcpy`.** MSVC assumes the copy may
+  alias it. A `static` stays in a register. `EdFileRead` needed the PS2's non-static
+  `edfile_buffer_pointer` (75% → 100%).
+- **A shift loop written `m != n` isn't unrolled; `m > n` was unrolled 4x**
+  (`InsertLight`).
 - **A retry loop with a duplicated first test is an `if` around a `while`.**
   `NuPPLoadBuffer` retries each seek with the test written twice: once to enter the retry
   loop, once at its bottom. `do { while (seek() < 0) {} r = read(); } while (r < 0);`
