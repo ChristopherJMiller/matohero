@@ -1314,12 +1314,13 @@ IDirect3DSurface9 *PCDISPLAY::GetBackBuffer(void) {
     return render_surface;
 }
 
+/* The back-buffer sized render target, unless the device is being created. */
 // FUNCTION: BIONICLE 0x583230
-IDirect3DSurface9 *PCDISPLAY::GetDepthSurface(void) {
+IDirect3DTexture9 *PCDISPLAY::GetRenderTexture(void) {
     if (IsCreated()) {
         return NULL;
     }
-    return (IDirect3DSurface9 *)render_texture;
+    return render_texture;
 }
 
 /* Without a created display, makes the back-buffer sized render texture and its surface. */

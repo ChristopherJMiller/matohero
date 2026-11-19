@@ -93,7 +93,7 @@ struct PCDISPLAY {
     void GetDeviceCaps(void);
     void CreateDefaultTargets(void);
     void ReleaseDefaultTargets(void);
-    IDirect3DSurface9 *GetDepthSurface(void);
+    IDirect3DTexture9 *GetRenderTexture(void);
     void ResetFrameTimer(void);
     void UpdateFrameTimer(void);
     D3DDISPLAYMODE *FindRefreshRate(int width, int height);

@@ -195,7 +195,7 @@ address,size,file,name,source,confidence,evidence
 0x0057bdf0,189,pcapi.cpp,PCSaveScreenshot,ours,guess,0x60c stack path formatting calls D3DX save
 0x0057beb0,1220,pcapi.cpp,PCDrawFullscreenQuad,ours,guess,sets render target begin/end scene vertex decl and draws with 0.5f/1.0f constants
 0x0057c380,63,pcapi.cpp,PCStoreVec3,ours,guess,stores three args into 0x34d7a44..4c and out struct
-0x0057c3c0,173,pcapi.cpp,PCClear,ours,guess,called from NuRndrClear (53ade0); uses back buffer and 57beb0
+0x0057c3c0,173,pcapi.cpp,PCPresentFrame,ours,likely,"ends the frame (NuRndrClear calls it): optional back buffer copy, PCDrawFullscreenQuad, d3dPresent, back buffer target, frame count, PcInput_ClearPolled, PCRestoreBackBufferTarget; was PCClear"
 0x0057c470,10,pcapi.cpp,PCGetScreenWidth,ours,guess,returns 0x3513660
 0x0057c480,10,pcapi.cpp,PCGetScreenHeight,ours,guess,returns 0x3513664
 0x0057c490,92,pcapi.cpp,PCInitPlatform,ours,guess,display init then NuKeyboardOwner::Setup then calls 5af030 folded stubs
@@ -306,7 +306,7 @@ address,size,file,name,source,confidence,evidence
 0x00583110,196,d3dCalls.cpp,PCDISPLAY::FindModeIndex,ours,guess,"loops +0x1c4 modes matching width/height and format 0x16, returns index"
 0x005831e0,20,d3dCalls.cpp,PCDISPLAY::GetField188,ours,guess,returns [this+0x188]; called by region A 57bd40
 0x00583200,43,d3dCalls.cpp,PCDISPLAY::GetBackBuffer,ours,certain,name from src (stub); returns +0x1c0 when created else +0x268
-0x00583230,36,d3dCalls.cpp,PCDISPLAY::GetDepthSurface,ours,guess,returns 0 when not created else +0x26c
+0x00583230,36,d3dCalls.cpp,PCDISPLAY::GetRenderTexture,ours,likely,"returns render_texture (+0x26c) unless the device is being created; PCDrawFullscreenQuad sets it as texture 0 (was GetDepthSurface)"
 0x00583260,119,d3dCalls.cpp,PCDISPLAY::CreateDefaultTargets,ours,guess,"if not created: d3dCreateTexture 580c40 with +0x15c/+0x160 size into +0x26c, GetSurfaceLevel (vt 0x48)"
 0x005832e0,109,d3dCalls.cpp,PCDISPLAY::ReleaseDefaultTargets,ours,guess,releases +0x268 and +0x26c (vt 0x8)
 0x00583350,21,d3dCalls.cpp,PCDISPLAY::SetCreated,ours,guess,[this]=arg (ret 4); 583370 reads it

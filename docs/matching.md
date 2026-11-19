@@ -211,6 +211,11 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **A struct copied twice after a call was returned by value.** `quad[k].pos =
+  PCStoreVec3(x, y, z)` at `/Od` copies from the hidden return slot into a temporary, then
+  into the destination; our `NUVEC *PCStoreVec3(NUVEC *out, ...)` (the same ABI, so the
+  function itself was exact) copies once. Returning `NUVEC` by value keeps the callee exact
+  and gives callers the double copy (`PCDrawFullscreenQuad`).
 - **Arrays declared where they're used: fit names with their declaration order fixed.**
   `PCCreateVertexDeclarations` declares 26 initialized `D3DVERTEXELEMENT9` arrays, each just
   before its call, so declarations can't be reordered and `odrank --fit` (which reorders

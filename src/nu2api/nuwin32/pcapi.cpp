@@ -3130,12 +3130,11 @@ extern "C" void NudxTx_CreateTexture(int format, int width, int height, int leve
 NUVEC pc_stored_vec;
 
 // FUNCTION: BIONICLE 0x57c380
-extern "C" NUVEC *PCStoreVec3(NUVEC *out, float x, float y, float z) {
+extern "C" NUVEC PCStoreVec3(float x, float y, float z) {
     pc_stored_vec.x = x;
     pc_stored_vec.y = y;
     pc_stored_vec.z = z;
-    *out = pc_stored_vec;
-    return out;
+    return pc_stored_vec;
 }
 
 /* The back buffer's size. */
@@ -4092,6 +4091,123 @@ extern "C" void PCDetectHardwareFeatures(void) {
     }
 }
 
+/* Not placed yet (src/stubs): the debris code's release of its three Direct3D buffers
+ * (name ours). */
+extern "C" void DebrisReleaseD3DBuffers(void);
+extern "C" void PCReleaseRenderResources(void);
+extern "C" void NuRndrQueueReleaseBuffers(void);
+extern "C" int pc_render_flags;
+extern IDirect3DSurface9 *pc_target_quarter_surface;
+
+/* Whether to copy the back buffer into the quarter-size target at the end of the frame, and
+ * a flag cleared then (names ours). */
+// GLOBAL: BIONICLE 0x337a374
+int pc_copy_back_buffer_pending;
+
+// GLOBAL: BIONICLE 0x3518780
+int pc_unknown_3518780;
+
+/* Two more hardware feature flags: only the init memset writes them (names ours). */
+// GLOBAL: BIONICLE 0x3513dec
+int pc_feature_3513dec;
+
+// GLOBAL: BIONICLE 0x3513e0c
+int pc_feature_3513e0c;
+
+/* A pretransformed, coloured, textured vertex (D3DFVF_XYZRHW | DIFFUSE | TEX1; name
+ * ours). */
+struct PC_SCREEN_VERTEX {
+    NUVEC pos;
+    float rhw;
+    unsigned int colour;
+    float u;
+    float v;
+};
+
+/* Draws the render texture over the screen (half-texel offset, clamped, linear) into the
+ * back buffer; while the device is being created, only resets the state. */
+// FUNCTION: BIONICLE 0x57beb0
+extern "C" void PCDrawFullscreenQuad(void) {
+    PC_SCREEN_VERTEX quad[4];
+
+    if (pc_display.IsCreated()) {
+        d3dSetRenderTarget(0, pc_display.GetBackBuffer());
+        d3dSetVertexShader(NULL);
+        d3dSetPixelShader(NULL);
+        d3dSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+        d3dSetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+        d3dSetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    } else {
+        d3dSetRenderTarget(0, pc_display.back_buffer);
+        d3dSetVertexShader(NULL);
+        d3dSetPixelShader(NULL);
+        d3dBeginScene();
+        quad[0].pos = PCStoreVec3(0.0f, 0.0f, 0.5f);
+        quad[0].rhw = 1.0f;
+        quad[0].colour = 0xffffffff;
+        quad[0].u = 1.0f / pc_display.pp.BackBufferWidth / 2.0f + 0.0f;
+        quad[0].v = 1.0f / pc_display.pp.BackBufferHeight / 2.0f + 0.0f;
+        quad[1].pos = PCStoreVec3((float)pc_display.pp.BackBufferWidth, 0.0f, 0.5f);
+        quad[1].rhw = 1.0f;
+        quad[1].colour = 0xffffffff;
+        quad[1].u = 1.0f / pc_display.pp.BackBufferWidth / 2.0f + 1.0f;
+        quad[1].v = 1.0f / pc_display.pp.BackBufferHeight / 2.0f + 0.0f;
+        quad[2].pos = PCStoreVec3((float)pc_display.pp.BackBufferWidth, (float)pc_display.pp.BackBufferHeight, 0.5f);
+        quad[2].rhw = 1.0f;
+        quad[2].colour = 0xffffffff;
+        quad[2].u = 1.0f / pc_display.pp.BackBufferWidth / 2.0f + 1.0f;
+        quad[2].v = 1.0f / pc_display.pp.BackBufferHeight / 2.0f + 1.0f;
+        quad[3].pos = PCStoreVec3(0.0f, (float)pc_display.pp.BackBufferHeight, 0.5f);
+        quad[3].rhw = 1.0f;
+        quad[3].colour = 0xffffffff;
+        quad[3].u = 1.0f / pc_display.pp.BackBufferWidth / 2.0f + 0.0f;
+        quad[3].v = 1.0f / pc_display.pp.BackBufferHeight / 2.0f + 1.0f;
+        d3dSetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+        d3dSetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+        d3dSetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        d3dSetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        d3dSetSamplerState(1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        d3dSetSamplerState(1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        PCSetVertexDeclaration(0x13);
+        d3dSetTexture(0, (IDirect3DBaseTexture9 *)pc_display.GetRenderTexture());
+        d3dSetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+        d3dSetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        d3dSetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+        d3dSetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        d3dSetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        d3dSetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        d3dDrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, quad, sizeof(PC_SCREEN_VERTEX));
+        d3dEndScene();
+    }
+}
+
+/* Ends the frame (NuRndrClear calls it): the back buffer copy if one was asked for, the
+ * full-screen pass, Present, back to the back buffer; counts the frame, clears the polled
+ * pads and sets up the next frame's target. */
+// FUNCTION: BIONICLE 0x57c3c0
+extern "C" int PCPresentFrame(void) {
+    if (pc_copy_back_buffer_pending) {
+        PCCopyBackBuffer(pc_target_quarter_surface);
+    }
+    pc_copy_back_buffer_pending = 0;
+    PCDrawFullscreenQuad();
+    d3dPresent(NULL, NULL, NULL, NULL);
+    d3dSetRenderTarget(0, pc_display.GetBackBuffer());
+    pc_unknown_3518780 = 0;
+    pc_render_flags++;
+    PcInput_ClearPolled();
+    if (pc_extra_targets_enabled) {
+        if (pc_feature_3513dec && pc_feature_3513e0c) {
+            PCRestoreBackBufferTarget(1);
+        } else {
+            PCRestoreBackBufferTarget(0);
+        }
+    } else {
+        PCRestoreBackBufferTarget(0);
+    }
+    return 0;
+}
+
 /* Sets up the display adapter and frame timer, the keyboard and mouse, the render queue
  * buffers and the warning box; the frame critical section unless the device is
  * multithreaded. */
@@ -4108,6 +4224,27 @@ extern "C" void PCInitPlatform(HWND hwnd, HINSTANCE instance) {
     NuEmptyFolded();
     NuRndrQueueCreateBuffers();
     PCNativeWarningDebugState.Initialize();
+}
+
+/* Shuts down the warning box, the keyboard and mouse, the render resources and the
+ * display. */
+// FUNCTION: BIONICLE 0x57c4f0
+extern "C" void PCShutdownPlatform(void) {
+    PCNativeWarningDebugState.Shutdown();
+    nu_keyboard_owner.Shutdown();
+    PCReleaseRenderResources();
+    pc_display.Shutdown();
+}
+
+/* Releases the effects, the textures, the render queue buffers and the debris buffers. */
+// FUNCTION: BIONICLE 0x57c800
+extern "C" void PCShutdownRender(void) {
+    PCReleaseEffectPool();
+    NuEmptyFolded();
+    NuTexClose();
+    NuEmptyFolded();
+    NuRndrQueueReleaseBuffers();
+    DebrisReleaseD3DBuffers();
 }
 
 /* The Intel Extreme Graphics chips (82865G, 82852/855GM, 82845G, 82830M; name ours). */

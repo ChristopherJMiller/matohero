@@ -2067,10 +2067,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         all 11 functions exact, `UpdateGeometry` (6.9 KB) included, after saga-pc's file.
         The vertices' position is a `D3DXVECTOR4` (now in `d3dx9_api.h`; its inline
         constructors annotated there); `_exit` and `raise` annotated as library code.
+      - `PCDrawFullscreenQuad` (`0x57beb0`, draws the render texture over the screen every
+        frame), `PCPresentFrame` (`0x57c3c0`, was `PCClear`), `PCShutdownPlatform`,
+        `PCShutdownRender` exact. `PCStoreVec3` returns `NUVEC` by value (its callers copy
+        twice); `PCDISPLAY::GetDepthSurface` is `GetRenderTexture`. Stub: the debris code's
+        `DebrisReleaseD3DBuffers` (`0x5336d0`, name ours).
       - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
-        `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
-        `PCShutdownPlatform`/`PCShutdownRender` (`PC_NATIVE_DEBUG_STATE` is now declared;
-        still need `0x5336d0`), `NuInitHardware` (`0x57c8f0`, 3.2 KB).
+        `0x5c4fe0`), `NuInitHardware` (`0x57c8f0`, 3.2 KB).
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.
