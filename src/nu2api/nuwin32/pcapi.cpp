@@ -728,22 +728,23 @@ PC_INPUT_CONFIG *PC_INPUT_RUNTIME::FindConfigByName(int mask, const char *name) 
 }
 
 /* Binds a port to the configuration FindConfig gives it: each command's binding is read
- * from the configuration's axis or button slot. */
+ * from the configuration's axis or button slot. Locals named for their /Od stack order
+ * (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x575de0
 void PC_INPUT_RUNTIME::BindPreferredConfig(int mask, int port) {
-    PC_INPUT_CONFIG *config;
+    PC_INPUT_CONFIG *p;
     int i;
-    int axis;
-    int button;
-    int kind;
-    int first;
-    int second;
-    int value;
+    int stick;
+    int buttonIndex;
+    int type;
+    int minusKey;
+    int plusKey;
+    int data;
 
     devices[port].config_dirty = 0;
-    config = FindConfig(mask, port);
-    devices[port].config_present = config != NULL;
-    if (config != NULL) {
+    p = FindConfig(mask, port);
+    devices[port].config_present = p != NULL;
+    if (p != NULL) {
         for (i = 0; i < 32; i++) {
             devices[port].bindings[i].kind = 0;
             devices[port].bindings[i].value = 0;
@@ -751,54 +752,54 @@ void PC_INPUT_RUNTIME::BindPreferredConfig(int mask, int port) {
         devices[port].config_installed = 1;
         for (i = 0; i < 32; i++) {
             if (commands[i].active != 0) {
-                axis = commands[i].axis;
-                button = commands[i].button;
-                if (axis >= 0) {
-                    kind = config->axes[axis][0];
-                    first = config->axes[axis][1];
-                    second = config->axes[axis][2];
-                    switch (kind) {
+                stick = commands[i].axis;
+                buttonIndex = commands[i].button;
+                if (stick >= 0) {
+                    type = p->axes[stick][0];
+                    minusKey = p->axes[stick][1];
+                    plusKey = p->axes[stick][2];
+                    switch (type) {
                         case 2:
                         case 3:
                         case 12:
                         case 13:
-                            devices[port].bindings[i].value = second;
-                            devices[port].bindings[i].kind = kind;
+                            devices[port].bindings[i].value = plusKey;
+                            devices[port].bindings[i].kind = type;
                             break;
                         case 10:
                             devices[port].bindings[i].kind = 7;
                             if (commands[i].active == 2) {
-                                devices[port].bindings[i].value = second;
+                                devices[port].bindings[i].value = plusKey;
                             } else {
-                                devices[port].bindings[i].value = first;
+                                devices[port].bindings[i].value = minusKey;
                             }
                             break;
                         case 11:
                             devices[port].bindings[i].kind = 1;
                             if (commands[i].active == 2) {
-                                devices[port].bindings[i].value = second;
+                                devices[port].bindings[i].value = plusKey;
                             } else {
-                                devices[port].bindings[i].value = first;
+                                devices[port].bindings[i].value = minusKey;
                             }
                             break;
                     }
                 }
-                if (button >= 0 && button < 16 && devices[port].bindings[i].kind == 0) {
-                    kind = config->buttons[button][0];
-                    value = config->buttons[button][1];
-                    switch (kind) {
+                if (buttonIndex >= 0 && buttonIndex < 16 && devices[port].bindings[i].kind == 0) {
+                    type = p->buttons[buttonIndex][0];
+                    data = p->buttons[buttonIndex][1];
+                    switch (type) {
                         case 1:
                         case 2:
                         case 3:
                         case 4:
                         case 7:
-                            devices[port].bindings[i].value = value;
-                            devices[port].bindings[i].kind = kind;
+                            devices[port].bindings[i].value = data;
+                            devices[port].bindings[i].kind = type;
                             break;
                         case 5:
                         case 6:
-                            devices[port].bindings[i].value = value;
-                            devices[port].bindings[i].kind = kind;
+                            devices[port].bindings[i].value = data;
+                            devices[port].bindings[i].kind = type;
                             break;
                     }
                 }
@@ -1800,7 +1801,7 @@ static unsigned char pc_axis_pair_kind[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2
 
 /* Binds a command to an input in a port's table (or the shared one). An axis taken by
  * another command is shared out between them by direction; anything else bound to the
- * same input is cleared first. */
+ * same input is cleared first. Locals named for their /Od stack order (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x578900
 void PC_INPUT_RUNTIME::AssignBinding(int index, int port, unsigned int kind, int value, int unknown, int shared) {
     int i;
