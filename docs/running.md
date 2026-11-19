@@ -10,7 +10,13 @@ tools/rungame --headless=90 --keys "20:Escape 40:Return"   # Xvfb, screenshots i
                                      # (keys are held 0.3 s; the game samples once a frame)
 tools/rungame --headless=90 --sound  # headless but audible
 tools/rungame --mute                 # play without sound
+tools/rungame --display kde          # windowed on the local Plasma session (from xrdp)
 ```
+
+Over xrdp the shell's `DISPLAY` is the remote XFCE session (`:10`). `--display kde` puts
+the window on the local KDE Plasma session instead. That session is Wayland, so this
+means its Xwayland server; the auth file comes from the Xwayland command line.
+`--display :N` takes any running X server.
 
 Headless runs are muted by default. The game plays into a temporary PipeWire null sink
 (`pw-cli create-node`, picked by `PULSE_SINK`), so its sound code runs as usual but

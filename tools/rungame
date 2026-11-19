@@ -3,13 +3,16 @@
 #   tools/rungame setup                 copy orig/game to run/game and finish the install
 #                                       (nuconfig.txt, Ogg2Wav music conversion)
 #   tools/rungame [--headless[=SECS]] [--keys "T:KEY ..."] [--mute|--sound] [--exe PATH]
-#                 [-- game args]
+#                 [--display DPY|kde] [-- game args]
 #                                       run the game; --headless runs it in Xvfb for SECS
 #                                       seconds (default 40), saving a screenshot every 5 s
 #                                       to run/shots/; --keys presses xdotool KEYs at those
 #                                       times, e.g. --keys "15:Escape 25:Return".
 #                                       Headless runs are muted unless --sound is given;
 #                                       --mute mutes a windowed run too.
+#                                       --display puts a windowed run on another X display;
+#                                       "kde" is the local Plasma session's Xwayland (for
+#                                       working over xrdp without the game on that desktop).
 # The Wine prefix is run/prefix, separate from the compiler's toolchain/wineprefix.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -39,6 +42,24 @@ unmute() {
     fi
 }
 
+# Point X clients at another display. The server's -auth file comes from its command line;
+# "kde" picks the running Xwayland.
+use_display() {
+    local dpy="$1" args auth
+    if [[ "$dpy" == kde ]]; then
+        args="$(pgrep -u "$UID" -a Xwayland | head -n1)" || { echo "no Xwayland running" >&2; exit 1; }
+        dpy="$(awk '{print $3}' <<<"$args")"
+    else
+        args="$(pgrep -u "$UID" -a -f "X(wayland|org) $dpy( |\$)" | head -n1)" || true
+    fi
+    export DISPLAY="$dpy"
+    if [[ "$args" =~ -auth\ ([^ ]+) ]]; then
+        auth="${BASH_REMATCH[1]}"
+        [[ "$auth" == /* ]] || auth="$HOME/$auth"
+        export XAUTHORITY="$auth"
+    fi
+}
+
 setup() {
     [[ -d "$root/orig/game" ]] || { echo "orig/game missing; run tools/extract_orig.py" >&2; exit 1; }
     mkdir -p "$root/run"
@@ -57,7 +78,7 @@ setup() {
 }
 
 run() {
-    local headless="" exe="$game/Bionicle.exe" keys="" sound=""
+    local headless="" exe="$game/Bionicle.exe" keys="" sound="" display=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --headless) headless=40 ;;
@@ -66,6 +87,8 @@ run() {
             --keys) keys="$2"; shift ;;
             --mute) sound=off ;;
             --sound) sound=on ;;
+            --display) display="$2"; shift ;;
+            --display=*) display="${1#*=}" ;;
             --) shift; break ;;
             *) break ;;
         esac
@@ -83,6 +106,7 @@ run() {
         mute
     fi
     if [[ -z "$headless" ]]; then
+        [[ -z "$display" ]] || use_display "$display"
         wine "$exe" "$@"
         return
     fi
