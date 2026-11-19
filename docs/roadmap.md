@@ -1775,6 +1775,23 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       their caller `rtlApplySetScaleLoop` (`0x4ecc20`) exists: part 2 starts there. The
       editor UI (`edrtl*`, `InitUI` `0x4f3b60`) is later in the range. Places `nuvec_x`/
       `nuvec_y` (`0x617548`/`0x617554`).
+- [x] `gameapi/gamelib/edgra.c` part 1 (the grass/clump scenery editor's core,
+      `0x51c5e0`–`0x520c40`): 14 exact (Setup, Start/StopPage, InitAllClumps,
+      ClumpsReset, both Nearest searches, InstancePlace, Clump/InstanceCreate,
+      Clump/InstanceDestroy, FileSave, SortVectorBuffer, LoadPage). Near: `ClumpPlace` 84%,
+      `DoInput` 88%, `InstanceDestroy` 96%.
+      - A fourth confirmation of `/Op`. The worker's tree predated it. Merged with `/Op`,
+        the two Nearest searches went from 64–67% to 100%, and `ClumpPlace` from 65% to 84%.
+      - The object is about 74 functions on PC (`0x51c5e0`–`0x5212a0`), not the 26 in
+        `pc_objects.csv`. Part 2 is `edgraCalculatePage` (`0x51c690`, 2394 bytes),
+        `DrawCursor` (1559 bytes) and the menu graph. The menu graph is reachable only
+        through `edgraInitOptMenu` (`0x5209d0`, static) and `edgradesc`. Its statics have
+        to be written together, since MSVC drops unreferenced ones, and it needs the
+        `edui` constructors. `0x5212b0` (0x70 bytes) is unidentified. `NewTerrain.o`
+        starts at `0x521320`.
+      - The PS2's unsigned EdFile writers are folded into the signed ones on PC. They're
+        `edfile.h` aliases (function-pointer casts that keep the caller's zero-extension).
+        `0x6c8904` is a placeholder `edbits_editmode` (a guess from use).
 
 ## Needs from Chris
 

@@ -192,6 +192,13 @@ exact; `tools/permute.py` automates some of them.
   `edfile_buffer_pointer` (75% → 100%).
 - **A shift loop written `m != n` isn't unrolled; `m > n` was unrolled 4x**
   (`InsertLight`).
+- **Subtracting a byte count from a typed pointer: cast through `unsigned int`.**
+  `p = (T *)((unsigned int)p - size);` gives load/sub/store and keeps the register plan.
+  `(char *)p - size` gave a `sub [mem], reg` and other registers
+  (`edgraSortVectorBuffer`, 65% → 100%).
+- **One failure return at the end comes from an `if` around the success path.**
+  `if (EdFileOpen(…)) { …; return pageid; } return -1;` matches. An early
+  `if (!open) return -1;` puts an epilogue inline (`edgraLoadPage`).
 - **A retry loop with a duplicated first test is an `if` around a `while`.**
   `NuPPLoadBuffer` retries each seek with the test written twice: once to enter the retry
   loop, once at its bottom. `do { while (seek() < 0) {} r = read(); } while (r < 0);`
