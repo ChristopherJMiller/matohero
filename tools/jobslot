@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Run a command in one of BH_JOBS job slots shared machine-wide, across every worktree,
+so parallel workers can't oversubscribe the CPU (docs/parallel.md).
+
+  tools/jobslot CMD [ARGS...]
+
+tools/msvc and tools/reccmp run their tool through this. Don't nest it: a command holding
+a slot that waits for another deadlocks once every slot is taken.
+BH_JOBS: number of slots (default: the number of CPUs); 0 runs CMD without one.
+BH_LOCK_DIR: lock files (default: $XDG_RUNTIME_DIR/biheroes-locks).
+"""
+import fcntl
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def lock_dir():
+    return Path(os.environ.get("BH_LOCK_DIR") or Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "biheroes-locks")
+
+
+def take(jobs):
+    """An open, locked slot file. While all are taken, waiters line up on a queue lock and
+    only the first polls, so slots don't sit idle while others have a line."""
+    locks = lock_dir()
+    locks.mkdir(parents=True, exist_ok=True)
+    slots = [open(locks / f"job.{i}", "a") for i in range(jobs)]
+
+    def free():
+        for f in slots:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return f
+            except BlockingIOError:
+                pass
+        return None
+
+    slot = free()
+    if slot is None:
+        with open(locks / "queue", "a") as queue:
+            fcntl.flock(queue, fcntl.LOCK_EX)
+            while (slot := free()) is None:
+                time.sleep(0.02)
+    for f in slots:
+        if f is not slot:
+            f.close()
+    return slot
+
+
+def main():
+    cmd = sys.argv[1:]
+    if not cmd:
+        sys.exit(__doc__)
+    jobs = int(os.environ.get("BH_JOBS") or os.cpu_count())
+    if jobs <= 0:
+        os.execvp(cmd[0], cmd)
+    slot = take(jobs)  # noqa: F841 (held until exit; not inherited by cmd)
+    try:
+        rc = subprocess.run(cmd).returncode
+    except FileNotFoundError:
+        sys.exit(f"tools/jobslot: {cmd[0]}: not found")
+    return rc if rc >= 0 else 128 - rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())
