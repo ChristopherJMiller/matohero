@@ -39,12 +39,16 @@ portable platform layer for Linux.
 7. **Delegation (since 2026-11-18).** A Sonnet worker subagent does the first pass on a
    unit. Its brief gives the addresses, PS2 names and types, sources (saga,
    crashwoc-decomp-ps2) and `docs/matching.md`, plus a fixed budget for near-misses. It
-   builds and compares but doesn't commit, run the game or edit the roadmap. Claude
+   builds and compares but doesn't run the game or edit docs or the roadmap. Claude
    reviews the diff, then takes over near-misses that come down to register allocation or
-   judgment calls, and runs the hook test, commit and docs. Workers run one at a time
-   (shared `build/` and Wine prefix). The rnc pilot got the plain function exact but used
-   its own local names and a `volatile` workaround. Briefs now require PS2 locals and rule
-   out constructs that aren't in the original.
+   judgment calls, and runs the hook test, the commit on `main` and docs. Workers run in
+   parallel, each in its own workspace (`tools/workspace.py create`) and committing only
+   on its own `worker/<name>` branch; Claude merges them through staging
+   (`tools/workspace.py merge`, which checks duplicates, build and regressions). See
+   [parallel.md](parallel.md) for what workers may do, the stub convention (new stubs in
+   `src/stubs/<address>.c`) and limits (6–8 workers on this machine). The rnc pilot got the
+   plain function exact but used its own local names and a `volatile` workaround. Briefs
+   now require PS2 locals and rule out constructs that aren't in the original.
 
 ## Queue
 

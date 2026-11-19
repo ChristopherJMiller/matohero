@@ -56,7 +56,6 @@ in `toolchain/wineprefix`.
 
 ```sh
 tools/build.py                           # compile src/ under Wine, link build/Bionicle.exe + PDB
-tools/reccmp project detect --what recompiled --search-path build   # once
 tools/reccmp reccmp --target BIONICLE    # per-function similarity report
 tools/reccmp reccmp --target BIONICLE --verbose 0x565550            # diff one function
 tools/progress.py                        # refresh docs/progress.md
@@ -64,7 +63,11 @@ tools/objinfo.py numath/nuvec --asm      # what's known about an object before d
 tools/permute.py NuVecRotateX            # search source variants of a near-miss (--apply)
 tools/permute.py NuVecRotateX --try f   # score hand-written bodies (separated by ----)
 tools/msvctest.py t.c                   # emission order + remaining calls of a test file
+tools/workspace.py create NAME          # a worker's own worktree (docs/parallel.md)
 ```
+
+`tools/reccmp` writes `reccmp-user.yml` and `reccmp-build.yml` (paths relative to the tree)
+when they're missing.
 
 Source lives in `src/`, mirroring the original tree recovered from the PS2 prototype:
 `nu2api/<module>/` (engine), `gameapi/` (TT's game framework) and `game/` (BIONICLE
@@ -113,6 +116,7 @@ a plate comment with the PS2 signature, source object and how the pairing was fo
 
 - [docs/roadmap.md](docs/roadmap.md): milestones toward a Linux build, and the work queue
 - [docs/running.md](docs/running.md): running the game under Wine, including headless smoke tests
+- [docs/parallel.md](docs/parallel.md): several workers at once (workspaces, merging, limits)
 - [docs/matching.md](docs/matching.md): MSVC 7.1 matching patterns learned so far
 - [docs/ps2-prototype.md](docs/ps2-prototype.md): the PS2 prototype's symbols, map and source tree
 - [docs/progress.md](docs/progress.md): matching progress

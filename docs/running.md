@@ -34,6 +34,10 @@ steps, which `setup` repeats:
 - **Controller config:** the disc's per-language `files_<LANG>/nuconfig.txt` goes next to
   the exe. We use the UK one (`orig/nuconfig.txt`, saved by `tools/extract_orig.py`).
 
+One game runs at a time: `tools/rungame` and `tools/hook.py --install` take a machine-wide
+lock and exit 75 when it's held; `tools/gamelock` holds it across a hook install and its
+run (see [parallel.md](parallel.md)). Neither runs from a worker workspace.
+
 The game uses its own Wine prefix, `run/prefix`. Wine's builtin `d3d9`, `d3dx9_30`,
 `dsound`, `dinput8` and `xinput1_1` are enough; the bundled DirectX redistributable
 isn't needed.

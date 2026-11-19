@@ -1,0 +1,197 @@
+# Parallel workers
+
+Several worker subagents can decompile at once, each in its own git worktree (a
+*workspace*), while the integrator (the main session) reviews and merges their branches.
+The machine is shared with other builds and a VM, so heavy steps are throttled
+machine-wide. The tools:
+
+| | |
+|---|---|
+| `tools/workspace.py` | create, list, merge, remove workspaces |
+| `tools/dupcheck.py` | addresses or globals annotated twice |
+| `tools/jobslot` | machine-wide limit on heavy jobs (cl, link, reccmp, headless Ghidra) |
+| `tools/gamelock` | one game run at a time |
+
+## Spinning up workers
+
+```sh
+tools/workspace.py create nurndr3 pcapi d3dcalls   # ~5 s, plus a build of main if it moved
+```
+
+Each name gets `../BiHeroes-worktrees/<name>` on branch `worker/<name>`, off `main`
+(`--base` for another commit). In it:
+
+- symlinks to the main tree's read-only data: `orig`, `.venv`, `toolchain/msvc71` and the
+  compiler's Wine prefix `toolchain/wineprefix` (shared: see *Measurements*;
+  `--own-prefix` copies it, 542 MB);
+- its own copy of `ghidra/` (40 MB): headless Ghidra locks a project even with
+  `-readOnly`, so workers can't share one;
+- `reccmp-user.yml` and `reccmp-build.yml` with relative paths (`tools/reccmp` writes these
+  in any tree that lacks them, and refuses a `reccmp-build.yml` pointing at another tree);
+- `build/` copied from the seed, so the first build only links, and
+  `build/report.base.json` to compare against. The seed (`../BiHeroes-worktrees/.seed`) is
+  a clean worktree of the same commit, built and compared; `create` brings it up to date
+  first. No game copy: `run/` exists only in the main tree.
+
+Workspace records live in each worktree's git dir (`bh-workspace`), so nothing new shows
+up in `git status`.
+
+## What a worker does
+
+Every command runs in its own workspace (`cd ~/Games/BiHeroes-worktrees/<name> && …`;
+subagent shells don't keep a working directory):
+
+```sh
+tools/build.py && tools/reccmp reccmp --target BIONICLE --silent --json build/report.json
+tools/regress.py build/report.base.json build/report.json
+tools/dupcheck.py
+git add -A src && git commit -m "nu3d/pc/nurndr.c: part 3 (12 exact, 3 near)"   # its own branch only
+```
+
+Also fine: `tools/permute.py`, `tools/msvctest.py`, `tools/objinfo.py`, `tools/ghidra
+decompile`, `tools/progress.py` (prints only; it won't rewrite `docs/progress.md` in a
+workspace).
+
+Not allowed: `tools/hook.py --install` and `tools/rungame` (both refuse in a workspace),
+commits to any branch but its own, `git push`, merging or rebasing, `wineserver -k`, edits
+under `docs/` (findings for `docs/matching.md` go in the hand-back message instead),
+`tools/setup_msvc.py`, `tools/extract_orig.py`, `tools/ps2map.py`, `tools/ps2names.py` (they
+write through the symlinks into the main tree), and anything outside its workspace.
+
+A brief should name the workspace path and say: commit on your branch when done, leave
+nothing uncommitted, and run `tools/dupcheck.py` before handing back.
+
+## Stubs
+
+New stubs (and placeholder `GLOBAL`s) go one per file in `src/stubs/`, named by address:
+
+```c
+// src/stubs/0x53aca0.c
+#include "nurndr.h"
+
+// STUB: BIONICLE 0x53aca0
+int NuRndrBeginScene(int hRT) {
+    return 0;
+}
+```
+
+- Check first: `ls src/stubs/0x53aca0.*` and `grep -rn "0x53aca0" src` (the shared
+  `*_stubs.c` files hold the older ones). If it's there, use it.
+- `.cpp` for C++ (member functions); headers by project-root path (`"pc/pcdisplay.h"`).
+  `src/stubs/` is its own project in `tools/build.py`, compiled in one `cl` run per
+  language and kept off the other projects' include paths.
+- A worker that decompiles a function deletes its stub, wherever it is (`git rm
+  src/stubs/0x….c`, or the block in a shared `*_stubs.c`).
+
+This keeps stubs out of their callers' files (`docs/matching.md`: a stub in the same file
+changes the caller's code) and makes merges mechanical: two workers adding the same stub
+identically merge cleanly; differently, it's a conflict on one file; a stub left for a
+function decompiled elsewhere is a `dupcheck` error. Existing `*_stubs.c` files stay as they
+are; moving a stub out of one changes nothing in the comparison (stubs aren't matched).
+
+Shared headers still collide when two workers add declarations at the same spot. Add them
+next to the related declarations rather than at the end of the file; the integrator
+resolves what's left (usually keeping both).
+
+## Integrating
+
+```sh
+tools/workspace.py list                 # per workspace: commits, files, scores, collisions
+git diff main...worker/nurndr3          # review
+tools/workspace.py merge nurndr3 -m "nu3d/pc/nurndr.c: part 3 (12 exact, 3 near)"
+git merge --ff-only staging             # in the main tree
+```
+
+`list` also checks annotations across workspaces: an address added by two workers, or one
+a worker's changes would collide with on `main` as it is now.
+
+`merge` works in a staging worktree (`../BiHeroes-worktrees/staging`, branch `staging`,
+created on first use). It first fast-forwards staging to `main` if `main` has moved
+(it refuses if the two have diverged), builds a baseline report if staging has none for its
+HEAD, then squash-merges `worker/<name>` and checks:
+
+1. conflicts and leftover conflict markers;
+2. `tools/dupcheck.py` against staging's HEAD (only new problems count);
+3. `tools/build.py` (duplicate symbols fail the link);
+4. reccmp and `tools/regress.py` against the report from before the merge.
+
+All pass: it commits on `staging` (message `-m`, or the worker's commit subjects) and
+records the merged tip. Anything fails: it stops and leaves the merge in staging. Fix it
+there and run `tools/workspace.py merge --continue`, or drop it with `--abort`. Nothing is
+resolved automatically; `--no-commit` stops after the checks. Several branches can go
+through staging before `main` is brought up to it once. Commit on `main` (docs, progress)
+only after that fast-forward, or staging and `main` diverge.
+
+Then in the main tree, as before: rebuild, hook test, `tools/progress.py`, docs, then
+`tools/workspace.py remove nurndr3 --delete-branch` (it refuses on uncommitted changes or
+processes inside; it keeps an unmerged branch unless `--force`).
+
+## Limits
+
+**Job slots** (`tools/jobslot`). `tools/msvc`, `tools/reccmp` and `tools/ghidra` run their
+tool in one of `BH_JOBS` slots shared by every worktree (lock files in
+`$XDG_RUNTIME_DIR/biheroes-locks`):
+
+| Variable | Default | |
+|---|---|---|
+| `BH_JOBS` | 4 | slots; 0 turns slots and checks off |
+| `BH_MAX_LOAD` | 10 | above this 1-minute load average, jobs run one at a time |
+| `BH_MIN_MEM_GB` | 6 | below this MemAvailable, jobs wait |
+| `BH_NICE` | 10 | jobs also get idle I/O priority (`ionice -c3`) |
+
+Waiting for the load average to drop instead of running one at a time stalled four
+workers' builds for ~50 s at a time: the average lags and our own jobs keep it up.
+
+**Game** (`tools/gamelock`). `tools/rungame` and `tools/hook.py --install` take one
+machine-wide lock and exit 75 with the holder's command line when busy. A hook test holds
+it across install and run:
+
+```sh
+tools/gamelock sh -c 'tools/hook.py --trace --install && tools/rungame --headless=115 --keys "90:Return 92:Return 100:Return"'
+tools/gamelock --wait …        # queue instead of failing
+```
+
+**Ghidra.** Headless runs on one project queue on `ghidra/.bh-lock` instead of failing,
+and each takes a job slot.
+
+## Measurements
+
+2026-11-18, 16 cores and 31 GB shared with a VM (~2.4 cores, 7 GB) and headless game runs.
+Load average 6–9 throughout, so the default gate was often close.
+
+| Step (one worker) | Before | Now |
+|---|---:|---:|
+| full build, 72 objects | 30.6 s (16 jobs) | 8.6 s (16 jobs), 14.5 s (4 slots); 46 CPU-s, ≤350 MB |
+| one-file incremental build | 12.4 s | 1.1–1.4 s warm, ~3 s cold |
+| build with nothing to compile (link) | 6.4 s | 1.0 s |
+| reccmp | 4.4 s | 2.1–2.5 s warm, 3.7 s cold; ~2.2 CPU-s, 90–120 MB |
+| edit loop (build, reccmp, regress) | | 3.2 s warm, 5.9 s cold; 3.3–4.9 CPU-s, ≤125 MB |
+| `tools/ghidra decompile` | | 8.5–13 s, ~9 CPU-s, ~360 MB (JVM) |
+| `create` (seed already built) | | ~1 s per workspace, 48 MB disk |
+
+"Before" was the pipe problem: the first Wine process starts the prefix's services, which
+inherited its stdout, so `build.py` (reading `cl`'s output through a pipe) waited for EOF
+until wineserver exited ~3 s after the last client. `tools/msvc` now hands Wine temp files.
+
+Concurrent workers (edit loop, 4 slots):
+
+| | wall | CPU | peak RAM |
+|---|---:|---:|---:|
+| 2 at once, shared prefix | 5.1 s | 8.9 s | 205 MB |
+| 2 at once, own prefixes | 5.1 s | 10.2 s | 258 MB |
+| 4 at once, shared prefix | 7.3 s | 16.4 s | 333 MB |
+| 4 at once, own prefixes | 8.1 s | 20.9 s | 524 MB |
+| 4 workers × 3 loops back to back, shared | 23.6 s (4.2–12 s per loop) | 48 s | 390 MB |
+| 2 full builds at once | 27 s each | 89 s | 385 MB |
+
+One wineserver for all is cheaper than one per worker (each starts its own services, ~170
+MB while active) and was never the bottleneck, so the prefix is shared by default.
+8- and 16-way runs weren't made: the machine had no headroom for them.
+
+**How many workers.** A worker spends most of its time reasoning. One edit loop is ~4
+slot-seconds; at one loop a minute, 8 workers keep 4 slots ~13% busy, and even one slot
+(machine above the load gate) ~55% busy, a few seconds of queueing per loop. Header edits
+rebuild everything: ~46 slot-seconds, ~12–15 s on 4 slots, ~50 s on one. Recommended: **6–8
+workers** on this machine as it's usually loaded, up to ~12 when it's otherwise idle; beyond
+that the queue grows without bound whenever the load gate drops to one job. Peak memory stays
+around 1.5 GB for the heavy steps, since at most 4 run at once.
