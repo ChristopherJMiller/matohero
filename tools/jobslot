@@ -5,10 +5,12 @@ every worktree, so parallel workers stay out of the way of everything else on th
 
   tools/jobslot CMD [ARGS...]
 
-tools/msvc and tools/reccmp run their tool through this. Before taking a slot it waits
-while the machine is busy: 1-minute load average above BH_MAX_LOAD or MemAvailable below
-BH_MIN_MEM_GB. The command runs under nice and idle I/O priority. Don't nest it: a command
-holding a slot that waits for another deadlocks once every slot is taken.
+tools/msvc and tools/reccmp run their tool through this. While MemAvailable is below
+BH_MIN_MEM_GB it waits. While the 1-minute load average is above BH_MAX_LOAD, jobs run one
+at a time: the average lags by tens of seconds, and our own jobs keep it up, so waiting
+for it to drop stalled every worker for ~50 s at a time; one niced job adds little. The
+command runs under nice and idle I/O priority. Don't nest it: a command holding a slot
+that waits for another deadlocks once every slot is taken.
 
   BH_JOBS        slots (default 4); 0 runs CMD at once, without a slot or the checks
   BH_MAX_LOAD    default 10
@@ -36,17 +38,17 @@ def mem_available_gb():
     return float("inf")
 
 
-def busy_reason():
-    """Why the machine is too busy for another job, or None."""
-    load = os.getloadavg()[0]
-    max_load = float(os.environ.get("BH_MAX_LOAD") or 10)
-    if load > max_load:
-        return f"load {load:.1f} > {max_load:g}"
+def busy():
+    """(reason, how many jobs may run): (None, all), (load, 1) or (memory, 0)."""
     mem = mem_available_gb()
     min_mem = float(os.environ.get("BH_MIN_MEM_GB") or 6)
     if mem < min_mem:
-        return f"MemAvailable {mem:.1f} GB < {min_mem:g} GB"
-    return None
+        return f"MemAvailable {mem:.1f} GB < {min_mem:g} GB", 0
+    load = os.getloadavg()[0]
+    max_load = float(os.environ.get("BH_MAX_LOAD") or 10)
+    if load > max_load:
+        return f"load {load:.1f} > {max_load:g}", 1
+    return None, None
 
 
 def take(jobs):
@@ -56,28 +58,40 @@ def take(jobs):
     locks.mkdir(parents=True, exist_ok=True)
     slots = [open(locks / f"job.{i}", "a") for i in range(jobs)]
 
-    def free():
+    def free(limit):
+        """A slot, if fewer than limit (None: no limit) are taken."""
+        got = []
         for f in slots:
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                return f
+                got.append(f)
+                if limit is None:
+                    break
             except BlockingIOError:
                 pass
-        return None
+        if limit is not None and len(slots) - len(got) >= limit:
+            got, mine = [], got
+            for f in mine:
+                fcntl.flock(f, fcntl.LOCK_UN)
+        for f in got[1:]:
+            fcntl.flock(f, fcntl.LOCK_UN)
+        return got[0] if got else None
 
-    slot = None if busy_reason() else free()
+    reason, limit = busy()
+    slot = free(limit) if limit != 0 else None
     if slot is None:
         with open(locks / "queue", "a") as queue:
             fcntl.flock(queue, fcntl.LOCK_EX)
             said = None
             while True:
-                reason = busy_reason()
-                if reason is None and (slot := free()) is not None:
+                reason, limit = busy()
+                if limit != 0 and (slot := free(limit)) is not None:
                     break
                 if reason and reason.split()[0] != said:
-                    print(f"tools/jobslot: waiting, {reason}", file=sys.stderr, flush=True)
+                    print(f"tools/jobslot: {reason}: {'waiting' if limit == 0 else 'one job at a time'}",
+                          file=sys.stderr, flush=True)
                     said = reason.split()[0]
-                time.sleep(1 if reason else 0.02)
+                time.sleep(1 if limit == 0 else 0.02)
     for f in slots:
         if f is not slot:
             f.close()
