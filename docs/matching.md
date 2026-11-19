@@ -211,6 +211,10 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **A `STRING` marker names the first string literal on the next line**, and every
+  marker stacked above that line gets the same one (reccmp's parser). For a second literal
+  on a line, break the line and put its marker right above it (`CreateGameWindow`'s
+  `"Error!"`).
 - **The PC layer carries Microsoft's DirectX SDK samples verbatim**, local names
   included: `SetAccessibility` is "Disabling Shortcut Keys in Games"
   (`AllowAccessibilityShortcutKeys`), exact with the sample's `sk`/`tk`/`fk`/`skOff`/…

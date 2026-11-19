@@ -2006,11 +2006,21 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - `WindowProc`, `SetAccessibility`, `PcShutdown`, `PcRelaunchMediaCenter` exact.
         `pcapi.cpp` now includes `windows.h` (no change to anything else); the exe and hook
         DLL link ole32 and shell32; `exit` (`0x5b57d3`) is annotated.
-      - Next: `PcReadRegistryLanguage` (`0x57aa40`), the command line
-        (`SkipArgumentSpaces`, `ParseArgumentToken`, `ParsePlatformArguments`),
-        `PcIsVistaOrLater`, `PcCheckGamePermissions`, `CreateGameWindow`, `WinMain`, then
-        the rest to `0x580a5f`. Stubs: `PCShutdownPlatform` (`0x57c4f0`),
-        `PCShutdownRender` (`0x57c800`).
+      - The startup: `PcReadRegistryLanguage`, `SkipArgumentSpaces`,
+        `ParseArgumentToken`, `ParsePlatformArguments`, `PcIsVistaOrLater`,
+        `CreateGameWindow`, `WinMain`, all exact. The smoke test now boots through our
+        `WinMain` and `CreateGameWindow` (whose window class points at our `WindowProc`).
+      - Globals placed: `PcWindowClass` (`0x34d7430`, so `pc_config_table` is 24 entries,
+        not 64), `win_message`, `PcArgc`/`PcArgv`, the module path, `PcInstanceWindow` in the
+        shared `.shr` section, the window title and size, `pc_hinstance`.
+      - `pcapi.cpp` is built against `_WIN32_WINNT 0x0501`; `VerSetConditionMask` is
+        redeclared `dllimport` (the game's newer SDK has it so).
+      - Stubs: `PcCheckGamePermissions` (`0x57ae60`, Game Explorer COM), `main`
+        (`0x401ee0`, biomain), `CpuDetectFeatures` (`0x5840e0`), `PCShutdownPlatform`
+        (`0x57c4f0`), `PCShutdownRender` (`0x57c800`).
+      - Next: `PCGetConfigTable` (`0x57b450`) onwards: the config table, `PCProcessMessages`,
+        `PCLoadNuConfig`, the user folders, the hardware parameters and render-state
+        helpers to `0x580a5f`.
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

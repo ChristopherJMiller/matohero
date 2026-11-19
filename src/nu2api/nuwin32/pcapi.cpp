@@ -1,6 +1,13 @@
+#define _WIN32_WINNT 0x0501
+/* The game's newer Platform SDK declares VerSetConditionMask NTSYSAPI (dllimport); ours
+ * doesn't, so its declaration is moved aside and the import declared here. */
+#define VerSetConditionMask VerSetConditionMask_PlatformSDK
 #include <windows.h>
+#undef VerSetConditionMask
+extern "C" __declspec(dllimport) ULONGLONG WINAPI VerSetConditionMask(ULONGLONG condition, DWORD type, BYTE operation);
 
 #include "pcapi.h"
+#include "pcdisplay.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +32,16 @@ int PCDeviceIsAbsent(void);
 int d3dShowCursor(BOOL show);
 
 /* The PC configuration table (src/stubs; not decompiled yet). */
-extern int pc_config_table[64];
+extern int pc_config_table[24];
+
+/* biomain.c: the game's main. */
+int main(int argc, char **argv);
+
+/* The CPU feature probe (not decompiled yet). */
+void CpuDetectFeatures(void);
+
+/* Whether the user may play (Game Explorer), reporting it if asked (not decompiled yet). */
+bool PcCheckGamePermissions(bool report);
 
 /* Later in this file. */
 void PcShutdown(void);
@@ -2393,6 +2409,13 @@ extern "C" int PcInput_GetKeyboardOverride(void) {
     return PcInputKeyboardOverride;
 }
 
+/* The game window's class and the message loop's message (saga-pc's names). */
+// GLOBAL: BIONICLE 0x34d7430
+WNDCLASSEXA PcWindowClass;
+
+// GLOBAL: BIONICLE 0x34d7460
+MSG win_message;
+
 /* Set when the window is closing (saga-pc's name). */
 // GLOBAL: BIONICLE 0x34b6ce0
 int PcWindowQuit;
@@ -2404,15 +2427,14 @@ int pc_cursor_mode;
 /* Shows the game's cursor or none, unless the device is lost (name ours). */
 #define PC_SET_CURSOR()                                 \
     if (pc_cursor_mode == 1) {                          \
-        SetCursor((HCURSOR)pc_config_table[31]);        \
+        SetCursor(PcWindowClass.hCursor);               \
         d3dShowCursor(TRUE);                            \
     } else {                                            \
         SetCursor(NULL);                                \
         d3dShowCursor(FALSE);                           \
     }
 
-/* The game window's messages. The cursor handle is entry 31 of the configuration table
- * (CreateGameWindow sets it). */
+/* The game window's messages. */
 // FUNCTION: BIONICLE 0x57a6e0
 extern "C" LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
@@ -2542,7 +2564,7 @@ extern "C" void PcRelaunchMediaCenter(void) {
     HINSTANCE result;
     char exe[MAX_PATH];
 
-    if (GetSystemMetrics(87 /* SM_MEDIACENTER */) == 0) {
+    if (GetSystemMetrics(SM_MEDIACENTER) == 0) {
         return;
     }
     if (PcRelaunchMce == 0) {
@@ -2557,4 +2579,303 @@ extern "C" void PcRelaunchMediaCenter(void) {
     }
     // STRING: BIONICLE 0x5cb174
     result = ShellExecuteA(NULL, "open", exe, NULL, NULL, SW_SHOWNORMAL);
+}
+
+/* The game's language from the installer's registry key, if it set one (US English
+ * otherwise); returns the language in force.
+ * Locals named for their /Od stack order (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x57aa40
+extern "C" int PcReadRegistryLanguage(const char *subkey) {
+    DWORD cb;
+    DWORD language;
+    HKEY key;
+
+    cb = sizeof(language);
+    if (RegOpenKeyExA(HKEY_CLASSES_ROOT, subkey, 0, KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
+        // STRING: BIONICLE 0x5e28c4
+        RegQueryValueExA(key, "LanguageVal", NULL, NULL, (LPBYTE)&language, &cb);
+        RegCloseKey(key);
+        switch (language) {
+        case 0x409: /* English (US) */
+            NuLanguageSet(1);
+            break;
+        case 0x40c: /* French */
+            NuLanguageSet(2);
+            break;
+        case 0x407: /* German */
+            NuLanguageSet(4);
+            break;
+        case 0x410: /* Italian */
+            NuLanguageSet(5);
+            break;
+        case 0x40a: /* Spanish */
+            NuLanguageSet(3);
+            break;
+        case 0x406: /* Danish */
+            NuLanguageSet(8);
+            break;
+        case 0x413: /* Dutch */
+            NuLanguageSet(6);
+            break;
+        case 0x408: /* Greek */
+            NuLanguageSet(9);
+            break;
+        case 0x405: /* Czech */
+            NuLanguageSet(10);
+            break;
+        case 0x415: /* Polish */
+            NuLanguageSet(11);
+            break;
+        case 0x419: /* Russian */
+            NuLanguageSet(12);
+            break;
+        case 0x411: /* Japanese */
+            NuLanguageSet(0);
+            break;
+        case 0x412: /* Korean */
+            NuLanguageSet(13);
+            break;
+        case 0x41d: /* Swedish */
+            NuLanguageSet(14);
+            break;
+        case 0x414: /* Norwegian */
+            NuLanguageSet(15);
+            break;
+        case 0x416: /* Portuguese (Brazil) */
+            NuLanguageSet(16);
+            break;
+        default:
+            NuLanguageSet(1);
+            break;
+        }
+    }
+    return NuLanguageGet();
+}
+
+/* The command line, split into PcArgv for the game's main (saga-pc's names). */
+// GLOBAL: BIONICLE 0x618a1c
+int PcArgc = 1;
+
+// GLOBAL: BIONICLE 0x34d7480
+char *PcArgv[16];
+
+// GLOBAL: BIONICLE 0x34d7630
+char PcModuleFilename[MAX_PATH];
+
+// GLOBAL: BIONICLE 0x3607680
+char PcExecutableFilename[MAX_PATH];
+
+// FUNCTION: BIONICLE 0x57ac00
+char *SkipArgumentSpaces(char *cursor) {
+    while (*cursor == ' ') {
+        cursor++;
+    }
+    return cursor;
+}
+
+/* Cuts the next argument out of the command line in place: up to terminator (a space, or
+ * the closing quote); an empty one is NULL. */
+// FUNCTION: BIONICLE 0x57ac20
+char *ParseArgumentToken(char *cursor, char terminator, char **argument) {
+    int length;
+
+    length = 0;
+    if (*cursor == terminator) {
+        cursor++;
+    }
+    *argument = cursor;
+    while (*cursor != '\0') {
+        if (*cursor == terminator) {
+            *cursor = '\0';
+            cursor++;
+            break;
+        }
+        length++;
+        cursor++;
+    }
+    if (length == 0) {
+        *argument = NULL;
+    }
+    return cursor;
+}
+
+/* Splits the command line into PcArgv after the module's path, noting -RelaunchMCE. */
+// FUNCTION: BIONICLE 0x57aca0
+extern "C" void ParsePlatformArguments(char *command_line) {
+    char *cursor;
+
+    PcArgc = 1;
+    GetModuleFileNameA(GetModuleHandleA(NULL), PcModuleFilename, MAX_PATH);
+    PcArgv[0] = PcModuleFilename;
+    strcpy(PcExecutableFilename, PcModuleFilename);
+    PcRelaunchMce = 0;
+    cursor = command_line;
+    while (*cursor != '\0') {
+        cursor = SkipArgumentSpaces(cursor);
+        if (*cursor == '"') {
+            cursor = ParseArgumentToken(cursor, '"', &PcArgv[PcArgc]);
+        } else {
+            cursor = ParseArgumentToken(cursor, ' ', &PcArgv[PcArgc]);
+        }
+        // STRING: BIONICLE 0x5e28d0
+        if (NuStrICmp(PcArgv[PcArgc], "-RelaunchMCE") == 0) {
+            PcRelaunchMce = 1;
+        } else if (PcArgv[PcArgc] != NULL) {
+            PcArgc++;
+        }
+    }
+}
+
+/* Whether this is Windows Vista (6.0) or later. */
+// FUNCTION: BIONICLE 0x57adb0
+extern "C" BOOL PcIsVistaOrLater(void) {
+    OSVERSIONINFOEXA info;
+    DWORDLONG condition;
+
+    condition = 0;
+    memset(&info, 0, sizeof(info));
+    info.dwOSVersionInfoSize = sizeof(info);
+    info.dwMajorVersion = 6;
+    info.dwMinorVersion = 0;
+    condition = VerSetConditionMask(condition, VER_MAJORVERSION, VER_GREATER_EQUAL);
+    condition = VerSetConditionMask(condition, VER_MINORVERSION, VER_GREATER_EQUAL);
+    return VerifyVersionInfoA(&info, VER_MAJORVERSION | VER_MINORVERSION, condition);
+}
+
+/* The window title and class name, and the window's client size (names ours). */
+// GLOBAL: BIONICLE 0x6189dc
+// STRING: BIONICLE 0x5e28b8
+char *PcWindowTitle = "TitleNotSet";
+
+// GLOBAL: BIONICLE 0x6189e8
+int PcWindowWidth = 800;
+
+// GLOBAL: BIONICLE 0x6189ec
+int PcWindowHeight = 600;
+
+/* The running game's window, in a section every instance shares, so a second copy can
+ * bring the first forward (name ours). */
+#pragma data_seg(".shr")
+// GLOBAL: BIONICLE 0x362c000
+HWND PcInstanceWindow = NULL;
+#pragma data_seg()
+#pragma comment(linker, "/SECTION:.shr,RWS")
+
+/* Registers the window class and opens the game window, unless the game is already
+ * running: then brings that one forward and fails.
+ * Locals named for their /Od stack order (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x57aff0
+extern "C" int CreateGameWindow(HINSTANCE instance, int show) {
+    HWND myWindow;
+    bool already;
+    HANDLE hMutex;
+    DWORD flags;
+    RECT rect;
+
+    memset(&win_message, 0, sizeof(win_message));
+    PcWindowClass.cbSize = sizeof(WNDCLASSEXA);
+    PcWindowClass.style = CS_HREDRAW | CS_VREDRAW;
+    PcWindowClass.lpfnWndProc = WindowProc;
+    PcWindowClass.cbClsExtra = 0;
+    PcWindowClass.cbWndExtra = 0;
+    PcWindowClass.hInstance = instance;
+    // STRING: BIONICLE 0x5e29c4
+    PcWindowClass.hIcon = LoadIconA(instance, "gameicon.ico");
+    PcWindowClass.hCursor = LoadCursorA(NULL, IDC_ARROW);
+    PcWindowClass.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    PcWindowClass.lpszMenuName = NULL;
+    PcWindowClass.lpszClassName = PcWindowTitle;
+    PcWindowClass.hIconSm = LoadIconA(PcWindowClass.hInstance, "gameicon.ico");
+    if (!RegisterClassExA(&PcWindowClass)) {
+        // STRING: BIONICLE 0x5e29a0
+        MessageBoxA(NULL, "Window Registration Failed!",
+                    // STRING: BIONICLE 0x5e29bc
+                    "Error!", MB_ICONEXCLAMATION | MB_OK);
+        return 0;
+    }
+    if (pc_display.requested_windowed) {
+        flags = WS_OVERLAPPEDWINDOW;
+    } else {
+        flags = WS_POPUP | WS_VISIBLE;
+    }
+    rect.left = 0;
+    rect.right = PcWindowWidth;
+    rect.bottom = PcWindowHeight;
+    rect.top = 0;
+    AdjustWindowRect(&rect, flags, FALSE);
+    rect.right = rect.right - rect.left;
+    rect.left = 0;
+    rect.bottom = rect.bottom - rect.top;
+    rect.top = 0;
+    myWindow = CreateWindowExA(0, PcWindowTitle, PcWindowTitle, flags, rect.left, rect.top, rect.right, rect.bottom, NULL, NULL, instance, NULL);
+    if (myWindow == NULL) {
+        // STRING: BIONICLE 0x5e2988
+        MessageBoxA(NULL, "Window Creation Failed!", "Error!", MB_ICONEXCLAMATION | MB_OK);
+        return 0;
+    }
+    already = false;
+    // STRING: BIONICLE 0x5e2958
+    hMutex = CreateMutexA(NULL, TRUE, "TTales-{BB049982-BDFA-42a0-8584-3917255CBA0E} ");
+    already = GetLastError() == ERROR_ALREADY_EXISTS;
+    if (hMutex != NULL) {
+        ReleaseMutex(hMutex);
+    }
+    if (already) {
+        HWND other = PcInstanceWindow;
+
+        if (other != NULL) {
+            SetForegroundWindow(other);
+            if (IsIconic(other)) {
+                ShowWindow(other, SW_RESTORE);
+            }
+        }
+        CoUninitialize();
+        return 0;
+    }
+    PcInstanceWindow = myWindow;
+    ShowWindow(myWindow, show);
+    UpdateWindow(myWindow);
+    pc_hwnd = myWindow;
+    return 1;
+}
+
+/* The instance and the show command WinMain was given (names ours). */
+// GLOBAL: BIONICLE 0x34b6ce4
+HINSTANCE pc_hinstance;
+
+// GLOBAL: BIONICLE 0x34b6cec
+int pc_show_command;
+
+/* Saves and switches off the accessibility hotkeys, the screen saver and power saving,
+ * starts COM, reads the command line and, if the user may play, runs the game at high
+ * priority; then puts it all back. */
+// FUNCTION: BIONICLE 0x57b330
+extern "C" int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show) {
+    BOOL result;
+    HANDLE process;
+
+    pc_hinstance = instance;
+    pc_show_command = show;
+    SystemParametersInfoA(SPI_GETSTICKYKEYS, sizeof(STICKYKEYS), &PcStickyKeys, 0);
+    SystemParametersInfoA(SPI_GETTOGGLEKEYS, sizeof(TOGGLEKEYS), &PcToggleKeys, 0);
+    SystemParametersInfoA(SPI_GETFILTERKEYS, sizeof(FILTERKEYS), &PcFilterKeys, 0);
+    SetAccessibility(false);
+    SystemParametersInfoA(SPI_GETSCREENSAVEACTIVE, 0, &PcScreenSaverEnabled, SPIF_SENDCHANGE);
+    SystemParametersInfoA(SPI_GETLOWPOWERACTIVE, 0, &PcLowPowerActive, SPIF_SENDCHANGE);
+    SystemParametersInfoA(SPI_GETPOWEROFFACTIVE, 0, &PcPowerOffActive, SPIF_SENDCHANGE);
+    SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, 0, NULL, SPIF_SENDCHANGE);
+    CpuDetectFeatures();
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    NuLanguageSet(1);
+    ParsePlatformArguments(command_line);
+    if (!PcCheckGamePermissions(true)) {
+        PcShutdown();
+        return 0;
+    }
+    process = GetCurrentProcess();
+    result = SetPriorityClass(process, HIGH_PRIORITY_CLASS);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+    main(PcArgc, PcArgv);
+    PcShutdown();
+    return 0;
 }
