@@ -13,7 +13,9 @@ comparison. Errors:
   * a non-static GLOBAL name at two addresses: C merges same-name uninitialized globals
     silently;
   * an annotation reccmp's parser rejects (an alert), e.g. a STRING marker whose next line
-    has no string literal: reccmp drops it, and with it the function it sits in.
+    has no string literal: reccmp drops it, and with it the function it sits in;
+  * a STRING marker whose literal isn't the text at its address in the original exe, e.g.
+    a marker that went to the first of two literals on its line.
 Warnings: a non-static function name at two addresses (C++ overloads may share one); a
 GLOBAL whose name tools/hook.py reads differently from reccmp (hook.global_name), since
 the hook DLL binds globals by that name.
@@ -87,6 +89,15 @@ def annotations(files, alerts=None):
     return out
 
 
+def original_image():
+    """The original exe (tools/offsetmatch.py's reader), or None when it isn't there."""
+    try:
+        import offsetmatch
+        return offsetmatch.Image(offsetmatch.ORIG)
+    except Exception:
+        return None
+
+
 def describe(group):
     kinds = collections.Counter(a.kind for a in group)
     if kinds["STUB"] and len(kinds) > 1:
@@ -127,6 +138,14 @@ def problems(annots, alerts=()):
                 out.append(("error", key, f"global {name} annotated at {len(group)} addresses", group))
             else:
                 out.append(("warning", key, f"function name {name} at {len(group)} addresses", group))
+    orig = original_image()
+    for a in annots:
+        if a.kind == "STRING" and orig is not None and "\\" not in a.name:
+            want = a.name.encode("latin-1", errors="replace") + b"\0"
+            if orig.read(a.offset, len(want)) != want:
+                found = orig.read(a.offset, 48).split(b"\0")[0].decode("latin-1")
+                out.append(("error", ("string", a.offset, a.name, a.file),
+                            f"STRING {a.offset:#x} is {found!r} in the exe, not {a.name!r}", [a]))
     for a in annots:
         if a.kind == "GLOBAL" and a.symbol != a.name:
             out.append(("warning", ("symbol", a.offset, a.name, a.symbol, a.file),

@@ -113,4 +113,15 @@ int PCReleaseExtraTargets(void);
 void PCRestoreBackBufferTarget(unsigned char enable);
 }
 
+/* A record of the GPU table (16 bytes; the pointers are names). unknown_04 holds feature
+ * bits PCDetectHardwareFeatures reads (1, 2, 0x40). */
+struct PCGPURECORD {
+    UINT device_id;
+    int unknown_04;
+    const char *name;
+    const char *name2;
+};
+
+PCGPURECORD *PCGetGpuRecord(void);
+
 #endif

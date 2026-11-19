@@ -211,6 +211,14 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **A bigger `/Od` frame than the locals need means unused locals.** `/Od` gives every
+  declared local a slot, used or not: `PCCreateExtraTargets` opens with `sub esp, 8` and
+  touches no slot (two unused ints), and `PCEFFECT::Begin` has a slot at `[ebp - 4]` nothing
+  reads. Declare them, then pick names so the slots fall in the original's order
+  (`odrank.ranks([...])` shows where a name lands; an unused one can be named freely).
+- **`tools/dupcheck.py` checks `STRING` markers against the exe.** A marker on a line with
+  two literals names the first, so `PCBuildUserFilePath(buf, "", 0, "w")` labelled `""` as
+  0x5e2614 (`"w"`) and kept `WriteConfigText` at 98.8%. Put the literal on its own line.
 - **A `STRING` marker above a line without a string literal drops the whole function** it
   sits in from the comparison: reccmp's parser raises NO_SUITABLE_NAME and loses the
   enclosing `FUNCTION` marker, with only an alert nobody sees. `PCDISPLAY::CreateOrResetDevice`

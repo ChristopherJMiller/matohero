@@ -2044,9 +2044,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         compared: a `STRING` marker above a wrapped call made reccmp's parser drop the
         function. Once compared: locals renamed for `/Od`, two switches' cases reordered,
         exact. `tools/dupcheck.py` now reports parser alerts.
-      - Still to do in `pcapi.cpp`: `PCDetectHardwareFeatures` (`0x57d680`),
-        `PCInitGraphicsCaps` (`0x57d820`), `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB
-        of vertex declaration tables).
+      - `PCDetectHardwareFeatures` exact (`PCGPURECORD` and `PCGetGpuRecord` now in
+        `d3dCalls.h`; `PCQueryNvidiaDriver` `0x5878c0` stubbed, its result's layout partly
+        named). `WriteConfigText` exact (its `"w"` marker labelled `""`); in `d3dCalls.cpp`,
+        `PCEFFECT::Begin` and `PCCreateExtraTargets` exact (unused locals). `tools/dupcheck.py`
+        now checks `STRING` markers against the exe's text.
+      - Still to do in `pcapi.cpp`: `PCInitGraphicsCaps` (`0x57d820`),
+        `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB of vertex declaration tables).
       - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
         `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
         `PCInitPlatform`/`PCShutdownPlatform`/`PCShutdownRender` (need

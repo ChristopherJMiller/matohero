@@ -581,14 +581,6 @@ float pc_frame_time;
 // GLOBAL: BIONICLE 0x3518738
 unsigned int pc_frame_counter;
 
-/* A record of the GPU table (16 bytes; the pointers are names). */
-struct PCGPURECORD {
-    UINT device_id;
-    int unknown_04;
-    const char *name;
-    const char *name2;
-};
-
 #pragma pack(push, 4)
 struct D3DADAPTER_IDENTIFIER9 {
     char Driver[512];
@@ -2047,13 +2039,15 @@ int PCEFFECT::ReturnOne(NURNDRITEM *item, void *arg) {
     return 1;
 }
 
-/* Starts drawing an item with the effect: the cull mode, the technique, the world matrix. */
+/* Starts drawing an item with the effect: the cull mode, the technique, the world matrix.
+ * dummy is never used: the original's frame has a slot for it. */
 // FUNCTION: BIONICLE 0x5850a0
 int PCEFFECT::Begin(NURNDRITEM *item, void *arg) {
-    NUMTL *mtl;
+    NUMTL *material;
+    int dummy;
     unsigned char textured;
 
-    mtl = NULL;
+    material = NULL;
     if (effect == NULL) {
         return 2;
     }
@@ -2062,14 +2056,14 @@ int PCEFFECT::Begin(NURNDRITEM *item, void *arg) {
     }
     if (item->unknown_20) {
         if (item->unknown_34->mtl) {
-            mtl = item->unknown_34->mtl;
+            material = item->unknown_34->mtl;
         } else {
-            mtl = item->unknown_20->mtl;
+            material = item->unknown_20->mtl;
         }
     }
     textured = 0;
     if (item->unknown_20) {
-        if (mtl->tid) {
+        if (material->tid) {
             textured = 1;
         } else if (item->unknown_24) {
             if (item->unknown_24->mtl->tid) {
@@ -2082,9 +2076,9 @@ int PCEFFECT::Begin(NURNDRITEM *item, void *arg) {
             PCSetShadowTarget(1, 0);
         }
         if (item->unknown_20) {
-            if (mtl->attrib.cull == 0) {
+            if (material->attrib.cull == 0) {
                 d3dSetRenderState(D3DRS_CULLMODE, 2);
-            } else if (mtl->attrib.cull == 1) {
+            } else if (material->attrib.cull == 1) {
                 d3dSetRenderState(D3DRS_CULLMODE, 3);
             } else {
                 d3dSetRenderState(D3DRS_CULLMODE, 1);
@@ -2169,6 +2163,9 @@ void PCEFFECT::OnLostDevice(void) {
 /* Makes the extra render target (half float) and its surface. */
 // FUNCTION: BIONICLE 0x5854b0
 int PCCreateExtraTargets(void) {
+    int unused_1; /* never used: the original's frame has two slots */
+    int unused_2;
+
     if (rendertarget_cache_surface != NULL) {
         rendertarget_cache_surface->Release();
         rendertarget_cache_surface = NULL;

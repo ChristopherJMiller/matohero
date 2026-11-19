@@ -45,6 +45,17 @@ extern int nurndr_pixel_height;
 extern int PS2_VCNTR_X;
 extern int PS2_VCNTR_Y;
 
+/* The NVIDIA driver's details, if it's an NVIDIA card (pc/nvcpl, not decompiled yet; the
+ * layout's names are ours). */
+struct PC_NV_DRIVER_INFO {
+    int unknown_00[4];
+    int version;      /* +0x10: 0 unknown */
+    int unknown_14[2];
+    int level;        /* +0x1c */
+    unsigned int flags; /* +0x20 */
+};
+PC_NV_DRIVER_INFO *PCQueryNvidiaDriver(void);
+
 /* Later in this file. */
 int PCSetRenderTarget(int target);
 void PCFlagSetPair(void);
@@ -542,8 +553,9 @@ void PC_INPUT_RUNTIME::WriteConfigText(const char *directory, PC_INPUT_CONFIG *c
     strcpy(buf, directory);
     strcat(buf, "\\");
     strcat(buf, name);
-    // STRING: BIONICLE 0x5e2614
-    fp = PCBuildUserFilePath(buf, "", 0, "w");
+    fp = PCBuildUserFilePath(buf, "", 0,
+                             // STRING: BIONICLE 0x5e2614
+                             "w");
     if (fp != NULL) {
         FormatConfigText(text, config);
         size = NuStrLen(text);
@@ -3718,5 +3730,71 @@ extern "C" void PCSetVertexDeclaration(int type) {
     } else {
         // STRING: BIONICLE 0x5e2fd0
         NuPCEmptyFolded("Attempted to set NULL vertex declaration VTXDCLTYPE<%i>", type);
+    }
+}
+
+/* Which hardware features the options allow, by feature (name ours). */
+// GLOBAL: BIONICLE 0x3513cb8
+int pc_hw_feature_allowed[11];
+
+/* The GPU's table record, the NVIDIA driver's details, and whether that driver suits
+ * (names ours). */
+// GLOBAL: BIONICLE 0x3513e48
+PCGPURECORD *pc_gpu;
+
+// GLOBAL: BIONICLE 0x3513e4c
+PC_NV_DRIVER_INFO *pc_nv_driver;
+
+// GLOBAL: BIONICLE 0x3513e50
+int pc_nv_driver_ok;
+
+/* Works out the hardware features from the GPU table and the NVIDIA driver, turns off those
+ * the options don't allow, and has the display recreated if the extra targets or shadow
+ * maps are supported. */
+// FUNCTION: BIONICLE 0x57d680
+extern "C" void PCDetectHardwareFeatures(void) {
+    int i;
+
+    pc_gpu = PCGetGpuRecord();
+    if (pc_gpu == NULL) {
+        pc_nv_driver = NULL;
+        PCSetHwFeature(3, 0);
+        PCSetHwFeature(6, 0);
+        PCSetHwFeature(2, 0);
+        PCSetHwFeature(9, 0);
+    } else {
+        pc_nv_driver = PCQueryNvidiaDriver();
+        if (pc_nv_driver != NULL) {
+            if (pc_nv_driver->level >= 2 && (pc_nv_driver->flags & 0x10000000) && !(pc_nv_driver->flags & 4)) {
+                pc_nv_driver_ok = 1;
+            } else {
+                pc_nv_driver_ok = 0;
+            }
+            switch (pc_nv_driver->version) {
+            case 0:
+                pc_unknown_618af4 = -1;
+                break;
+            default:
+                pc_unknown_618af4 = 2;
+                break;
+            }
+        }
+        if (pc_hw_feature_1_supported) {
+            pc_hw_feature_1 = (pc_gpu->unknown_04 & 1) != 0;
+        }
+        if (pc_feature_3513e1c) {
+            pc_unknown_3513db0 = (pc_gpu->unknown_04 & 2) != 0;
+        }
+        if (pc_feature_3513e3c) {
+            pc_feature_3513dd0 = (pc_gpu->unknown_04 & 0x40) != 0;
+        }
+    }
+    for (i = 0; i < 11; i++) {
+        if (pc_hw_feature_allowed[i] == 0) {
+            PCSetHwFeature(i, 0);
+        }
+    }
+    if (PCGetHwFeature(53) || PCGetHwFeature(52)) {
+        pc_display.SetCreated(0);
     }
 }
