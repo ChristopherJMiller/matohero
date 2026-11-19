@@ -30,6 +30,7 @@ struct BoxGeom : GjkConvex, DynoMem<BoxGeom> {
     virtual Geom *Clone();
     virtual float Volume();
     virtual void GetInertiaTensor(float Mass, VuMtx &I);
+    virtual VuVec SupportPoint(VuVec &v);
 };
 
 #endif

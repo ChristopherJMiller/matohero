@@ -84,7 +84,7 @@ struct GjkConvex : Geom {
     virtual ~GjkConvex() {
     }
     virtual float GetRadius();
-    virtual VuVec SupportPoint(VuVec &v);
+    virtual VuVec SupportPoint(VuVec &v) = 0; /* _purecall in the GjkConvex vtable */
     virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
 };
 

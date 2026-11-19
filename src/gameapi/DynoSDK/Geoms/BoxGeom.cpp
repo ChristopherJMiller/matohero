@@ -6,9 +6,6 @@
 // SYNTHETIC: BIONICLE 0x59fde0
 // BoxGeom::`scalar deleting destructor'
 
-// SYNTHETIC: BIONICLE 0x59fe10
-// BoxGeom::~BoxGeom
-
 // FUNCTION: BIONICLE 0x59f240
 void BoxGeom::InitBox(const VuVec &e) {
     Extents.x = e.x;
