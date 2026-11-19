@@ -15,7 +15,7 @@
 
 /* pcapi and the Direct3D wrappers (not decompiled yet). */
 void NudxTx_GetTextureSurface(void *tex, int level, void **surface);
-void PCCreateTexture(int format, int width, int height, int levels, int rendertarget, void **tex);
+void NudxTx_CreateTexture(int format, int width, int height, int levels, int rendertarget, void **tex);
 void d3dSetRenderTarget(int index, void *surface);
 void d3dClear(int count, void *rects, int flags, unsigned int colour, float z, int stencil);
 void d3dSetRenderState(int state, int value);
@@ -123,7 +123,7 @@ void NuTexRecreateRenderTargets(void) {
 
     for (i = 0; i < 2999; i++) {
         if (tinfo[i].d3dtexture == (void *)1 && tinfo[i].unknown_30 != 0 && tinfo[i].usage == 1) {
-            PCCreateTexture(tinfo[i].format, tinfo[i].tex.width, tinfo[i].tex.height, tinfo[i].tex.mmcnt, 1, &tinfo[i].d3dtexture);
+            NudxTx_CreateTexture(tinfo[i].format, tinfo[i].tex.width, tinfo[i].tex.height, tinfo[i].tex.mmcnt, 1, &tinfo[i].d3dtexture);
             NudxTx_GetTextureSurface(tinfo[i].d3dtexture, 0, &surface);
             d3dSetRenderTarget(0, surface);
             d3dSetRenderState(0xa8, 0xf); /* D3DRS_COLORWRITEENABLE: all */
@@ -158,14 +158,14 @@ alloc:
         tinfo[id].usage = 1;
         tinfo[id].unknown_30 = 1;
         tex->mmcnt = 1;
-        PCCreateTexture(tinfo[id].format, tex->width, tex->height, tex->mmcnt, 1, &tinfo[id].d3dtexture);
+        NudxTx_CreateTexture(tinfo[id].format, tex->width, tex->height, tex->mmcnt, 1, &tinfo[id].d3dtexture);
     } else if (tex->type == NUTEX_RGB24) {
         return 0;
     } else if (tex->type == NUTEX_RGBA32) {
         tinfo[id].unknown_30 = 0;
         tinfo[id].usage = 0;
         tinfo[id].format = 0x15;
-        PCCreateTexture(0x15, tex->width, tex->height, tex->mmcnt, 0, &tinfo[id].d3dtexture);
+        NudxTx_CreateTexture(0x15, tex->width, tex->height, tex->mmcnt, 0, &tinfo[id].d3dtexture);
     } else {
         tinfo[id].unknown_30 = 0;
         tinfo[id].d3dtexture = NULL;

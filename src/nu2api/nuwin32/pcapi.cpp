@@ -23,6 +23,8 @@ extern "C" {
 #include "nustring.h"
 #include "nutime.h"
 #include "nuthread.h"
+#include "nutex.h"
+#include "numath.h"
 
 void NuMemMove(void *dest, void *src, int size);
 void NuPCEmptyFolded(...);
@@ -32,8 +34,19 @@ char *PcGetUserFolder(void);
 FILE *PCBuildUserFilePath(const char *path, const char *directory, int flags, const char *mode);
 int PcInput_KeyDown(int scan_code);
 
-/* PCSetRenderTarget (not decompiled yet). */
-void PCSetRenderTarget(int target);
+/* nu3d: the viewport (nuvport.h, whose d3d declarations clash with d3dCalls.h) and the
+ * render target's size in pixels (pc/nurndrq.c). */
+void NuVpSetSize(float w, float h);
+void NuVpUpdate(void);
+extern int nurndr_pixel_width;
+extern int nurndr_pixel_height;
+
+/* The PS2 screen centre the renderer works from (nu3d). */
+extern int PS2_VCNTR_X;
+extern int PS2_VCNTR_Y;
+
+/* Later in this file. */
+int PCSetRenderTarget(int target);
 
 /* The PC configuration table (src/stubs; not decompiled yet). */
 extern int pc_config_table[24];
@@ -3063,4 +3076,170 @@ extern "C" int PCDisplayGetField188(void) {
 // FUNCTION: BIONICLE 0x57bd50
 extern "C" void PCCopyBackBuffer(IDirect3DSurface9 *surface) {
     d3dStretchRect(pc_display.GetBackBuffer(), NULL, surface, NULL, D3DTEXF_NONE);
+}
+
+/* Releases a COM object, if there is one. */
+// FUNCTION: BIONICLE 0x57bd80
+extern "C" int PCReleaseComObject(IUnknown *object) {
+    if (object != NULL) {
+        object->Release();
+        object = NULL;
+    }
+    return 0;
+}
+
+/* Creates a texture: a managed one with its mip levels, or a one-level render target. */
+// FUNCTION: BIONICLE 0x57bda0
+extern "C" void NudxTx_CreateTexture(int format, int width, int height, int levels, int rendertarget, void **texture) {
+    if (rendertarget == 0) {
+        d3dCreateTexture(width, height, levels, 0, format, D3DPOOL_MANAGED, texture);
+    } else {
+        d3dCreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT, texture);
+    }
+}
+
+/* Keeps a vector and copies it out (names ours). */
+// GLOBAL: BIONICLE 0x34d7a44
+NUVEC pc_stored_vec;
+
+// FUNCTION: BIONICLE 0x57c380
+extern "C" NUVEC *PCStoreVec3(NUVEC *out, float x, float y, float z) {
+    pc_stored_vec.x = x;
+    pc_stored_vec.y = y;
+    pc_stored_vec.z = z;
+    *out = pc_stored_vec;
+    return out;
+}
+
+/* The back buffer's size. */
+// FUNCTION: BIONICLE 0x57c470
+extern "C" UINT PCGetScreenWidth(void) {
+    return pc_display.pp.BackBufferWidth;
+}
+
+// FUNCTION: BIONICLE 0x57c480
+extern "C" UINT PCGetScreenHeight(void) {
+    return pc_display.pp.BackBufferHeight;
+}
+
+/* The render target in use: 0 the back buffer, else a texture id + 1 (name ours). */
+// GLOBAL: BIONICLE 0x3513500
+int pc_rendertarget_index;
+
+/* Renders to the back buffer (target 1) or a texture's top level (target = its id + 1),
+ * and sets the viewport and the PS2-style screen size to the target's size.
+ * Locals named for their /Od stack order (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x57c520
+extern "C" int PCSetRenderTarget(int target) {
+    NUSYSTEX *systex;
+    IDirect3DSurface9 *surface;
+    D3DVIEWPORT9 viewport;
+    D3DSURFACE_DESC desc;
+    int ind;
+
+    ind = target - 1;
+    if (ind == pc_rendertarget_index) {
+        /* (already current) */
+    } else {
+        pc_rendertarget_index = ind;
+    }
+    if (ind == 0) {
+        d3dSetRenderTarget(0, pc_display.GetBackBuffer());
+        d3dSetDepthStencilSurface(pc_display.depth_surface);
+        pc_display.GetBackBuffer()->GetDesc(&desc);
+        nurndr_pixel_width = desc.Width;
+        nurndr_pixel_height = desc.Height;
+        nurndr_pixel_width = pc_display.pp.BackBufferWidth;
+        nurndr_pixel_height = pc_display.pp.BackBufferHeight;
+    } else {
+        surface = NULL;
+        systex = NuTexGetSysTex(ind + 1);
+        ((IDirect3DTexture9 *)systex->d3dtexture)->GetSurfaceLevel(0, &surface);
+        d3dSetRenderTarget(0, surface);
+        d3dSetDepthStencilSurface(NULL);
+        desc = *NudxTx_GetTextureDesc(systex->d3dtexture, 0);
+        nurndr_pixel_width = desc.Width;
+        nurndr_pixel_height = desc.Height;
+        if (surface != NULL) {
+            surface->Release();
+            surface = NULL;
+        }
+    }
+    viewport.Height = nurndr_pixel_height;
+    viewport.Width = nurndr_pixel_width;
+    viewport.MinZ = 0.0f;
+    viewport.MaxZ = 1.0f;
+    viewport.X = 0;
+    viewport.Y = 0;
+    d3dSetViewport(&viewport);
+    NuVpSetSize(nurndr_pixel_width * 16.0f, nurndr_pixel_height * 16.0f);
+    NuVpUpdate();
+    PS2_VCNTR_X = nurndr_pixel_width / 2;
+    PS2_VCNTR_Y = nurndr_pixel_height / 2;
+    return 0;
+}
+
+/* Puts the device's render, sampler and texture stage states back to the game's defaults. */
+// FUNCTION: BIONICLE 0x57c6e0
+extern "C" void PCResetDevice(void) {
+    int i;
+
+    PCFrameLock();
+    d3dSetRenderState(D3DRS_LIGHTING, FALSE);
+    d3dSetRenderState(7 /* D3DRS_ZENABLE */, TRUE);
+    d3dSetRenderState(14 /* D3DRS_ZWRITEENABLE */, TRUE);
+    d3dSetRenderState(15 /* D3DRS_ALPHATESTENABLE */, FALSE);
+    d3dSetRenderState(D3DRS_SRCBLEND, 2 /* D3DBLEND_ONE */);
+    d3dSetRenderState(D3DRS_DESTBLEND, 1 /* D3DBLEND_ZERO */);
+    d3dSetRenderState(24 /* D3DRS_ALPHAREF */, 0);
+    d3dSetRenderState(25 /* D3DRS_ALPHAFUNC */, 8 /* D3DCMP_ALWAYS */);
+    d3dSetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    d3dSetRenderState(52 /* D3DRS_STENCILENABLE */, FALSE);
+    for (i = 0; i < 8; i++) {
+        d3dSetSamplerState(i, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        d3dSetSamplerState(i, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        d3dSetSamplerState(i, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+    }
+    d3dSetTexture(0, NULL);
+    d3dSetTexture(1, NULL);
+    d3dSetRenderState(22 /* D3DRS_CULLMODE */, D3DCULL_NONE);
+    d3dSetTextureStageState(1, 1 /* D3DTSS_COLOROP */, 1 /* D3DTOP_DISABLE */);
+    d3dSetTextureStageState(1, 4 /* D3DTSS_ALPHAOP */, 1 /* D3DTOP_DISABLE */);
+    PCFrameUnlock();
+}
+
+/* Meant to pick the value nearest a target (75, for refresh rates); as written it keeps
+ * any value within 10000 of the one before.
+ * Locals named for their /Od stack order (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x57c830
+extern "C" int PCPickClosestValue(int unused, int *values, int count) {
+    int target;
+    int bestdiff;
+    int i;
+    int closest;
+
+    target = 75;
+    closest = 0;
+    bestdiff = 10000;
+    for (i = 0; i < count; i++) {
+        if (abs(values[i] - closest) < bestdiff) {
+            closest = values[i];
+        }
+    }
+    return closest;
+}
+
+// FUNCTION: BIONICLE 0x57c8a0
+extern "C" IDirect3DSurface9 *PCGetBackBuffer(void) {
+    return pc_display.GetBackBuffer();
+}
+
+// FUNCTION: BIONICLE 0x57c8b0
+extern "C" int PCSetMultisample(int index) {
+    return pc_display.SetMultisampleChecked(index);
+}
+
+// FUNCTION: BIONICLE 0x57c8d0
+extern "C" int PCSupportsMultisample(int index) {
+    return pc_display.SupportsMultisample(index);
 }

@@ -78,7 +78,27 @@ struct IDirect3DSurface9 {
     virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
     virtual ULONG __stdcall AddRef(void) = 0;
     virtual ULONG __stdcall Release(void) = 0;
+    virtual HRESULT __stdcall GetDevice(void **ppDevice) = 0;
+    virtual HRESULT __stdcall SetPrivateData(const void *refguid, const void *pData, DWORD SizeOfData, DWORD Flags) = 0;
+    virtual HRESULT __stdcall GetPrivateData(const void *refguid, void *pData, DWORD *pSizeOfData) = 0;
+    virtual HRESULT __stdcall FreePrivateData(const void *refguid) = 0;
+    virtual DWORD __stdcall SetPriority(DWORD PriorityNew) = 0;
+    virtual DWORD __stdcall GetPriority(void) = 0;
+    virtual void __stdcall PreLoad(void) = 0;
+    virtual DWORD __stdcall GetType(void) = 0;
+    virtual HRESULT __stdcall GetContainer(const void *riid, void **ppContainer) = 0;
+    virtual HRESULT __stdcall GetDesc(D3DSURFACE_DESC *pDesc) = 0;
 };
+
+/* d3d9types.h's D3DVIEWPORT9. */
+typedef struct _D3DVIEWPORT9 {
+    DWORD X;
+    DWORD Y;
+    DWORD Width;
+    DWORD Height;
+    float MinZ;
+    float MaxZ;
+} D3DVIEWPORT9;
 
 /* The vertex buffer: IUnknown, IDirect3DResource9, then Lock and Unlock. */
 struct IDirect3DVertexBuffer9 {

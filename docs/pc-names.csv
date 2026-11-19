@@ -205,7 +205,7 @@ address,size,file,name,source,confidence,evidence
 0x0057c800,35,pcapi.cpp,PCShutdownRender,ours,guess,calls 583bf0 plus folded zero stubs
 0x0057c830,100,pcapi.cpp,PCPickClosestValue,ours,guess,loop with abs and 10000 threshold over int array
 0x0057c8a0,15,pcapi.cpp,PCGetBackBuffer,ours,likely,wraps PCDISPLAY::GetBackBuffer 583200 (used by NuRndrClear)
-0x0057c8b0,19,pcapi.cpp,PCDisplayCall_583390,ours,guess,forwards arg to PCDISPLAY 583390
+0x0057c8b0,19,pcapi.cpp,PCSetMultisample,ours,certain,pc_display.SetMultisampleChecked(index)
 0x0057c8d0,19,pcapi.cpp,PCSupportsMultisample,ours,guess,forwards its argument to PCDISPLAY 5833c0 on pc_display (3513508); sibling of 57c8b0
 0x0057c8f0,3236,pcapi.cpp,NuInitHardware,ps2,certain,string 'Unknown token %d in NuInitHardware' + '.\pcapi.cpp' + 'Too many soundstreams reserved'; PS2 NuInitHardware (pc_names.csv); parses the NUHW tag list; jump tables 57d594-57d66f belong to it
 0x0057d670,15,pcapi.cpp,PCGetKeyFlag,ours,guess,returns byte [3513c90+arg]; table filled by NuInitHardware

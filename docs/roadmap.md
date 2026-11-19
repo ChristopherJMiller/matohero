@@ -2026,7 +2026,16 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - Left in that stretch: `PCLoadNuConfig` (`0x57b4e0`), `PCBuildUserFilePath`
         (`0x57b750`), `PCReleaseRenderResources`/`PCRecreateRenderResources`/
         `PCSetVideoMode` (`0x57ba90`–`0x57bd1f`), all stubbed.
-      - Next: from `0x57bd80` to `0x580a5f` (`PCSetRenderTarget` `0x57c520` is a stub).
+      - `0x57bd80`–`0x57c8e2`: `PCReleaseComObject`, `NudxTx_CreateTexture` (was
+        `PCCreateTexture`), `PCStoreVec3`, the screen size getters, `PCSetRenderTarget`,
+        `PCResetDevice`, `PCPickClosestValue` (keeps its original bug: compares against the
+        running pick, not 75), the back buffer and multisample wrappers: 11 exact.
+        `d3d9_api.h`: `IDirect3DSurface9` through `GetDesc`, `D3DVIEWPORT9`.
+      - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
+        `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
+        `PCInitPlatform`/`PCShutdownPlatform`/`PCShutdownRender` (need
+        `PC_NATIVE_DEBUG_STATE` and `0x5c5060`, `0x5336d0`), `NuInitHardware` (`0x57c8f0`,
+        3.2 KB).
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

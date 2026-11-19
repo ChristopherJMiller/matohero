@@ -250,11 +250,6 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
     return 0;
 }
 
-/* pcapi: a texture created (as a render target if rendertarget) (name ours). */
-// STUB: BIONICLE 0x57bda0
-void PCCreateTexture(int format, int width, int height, int levels, int rendertarget, void **tex) {
-}
-
 
 
 
