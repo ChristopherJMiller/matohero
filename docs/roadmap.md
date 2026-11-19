@@ -2061,17 +2061,16 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         (`PC_NATIVE_DEBUG_STATE`, 0x508 bytes up to `nu_keyboard_owner`; new
         `nudebug_pc.h`, after saga-pc). Stubs: `NuKeyboardOwner::Setup` (`0x579850`),
         `PC_NATIVE_DEBUG_STATE::Initialize` (`0x5859d0`), `PCInitUnknown5c5060`.
-      - Still to do in `pcapi.cpp`: `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB of
-        vertex declaration tables).
+      - `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB, 26 vertex declarations) exact;
+        `D3DVERTEXELEMENT9` and the `D3DDECL*` values in `d3d9_api.h`.
       - `nudebug_pc.cpp` (`0x5858d0`–`0x5878b2`, new, `/Od` like the rest of `nuwin32`):
         all 11 functions exact, `UpdateGeometry` (6.9 KB) included, after saga-pc's file.
         The vertices' position is a `D3DXVECTOR4` (now in `d3dx9_api.h`; its inline
         constructors annotated there); `_exit` and `raise` annotated as library code.
       - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
         `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
-        `PCInitPlatform`/`PCShutdownPlatform`/`PCShutdownRender` (need
-        `PC_NATIVE_DEBUG_STATE` and `0x5c5060`, `0x5336d0`), `NuInitHardware` (`0x57c8f0`,
-        3.2 KB).
+        `PCShutdownPlatform`/`PCShutdownRender` (`PC_NATIVE_DEBUG_STATE` is now declared;
+        still need `0x5336d0`), `NuInitHardware` (`0x57c8f0`, 3.2 KB).
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

@@ -211,6 +211,15 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **Arrays declared where they're used: fit names with their declaration order fixed.**
+  `PCCreateVertexDeclarations` declares 26 initialized `D3DVERTEXELEMENT9` arrays, each just
+  before its call, so declarations can't be reordered and `odrank --fit` (which reorders
+  them, and pairs diff lines, which for arrays gives element offsets) doesn't apply. The
+  model still holds: slots follow the name's hash bucket, and within a bucket the later
+  declaration comes first. Take the original base of each array from its `lea`, then search
+  names (`odrank.buckets` over many `prefix<N>` candidates in one call) for a chain whose
+  buckets ascend down the frame and, within a bucket, whose declarations descend. A single
+  prefix with letter suffixes barely moves the hash; it took ten prefixes. 18% → 100%.
 - **`/Od` `test; jne L; jmp end; L:` is an early `return`.** `if (!initialised) { return; }`
   gives it (`PC_NATIVE_DEBUG_STATE::Shutdown`); `if (initialised) { … }` gives `test; je end`.
 - **Inline constructors from SDK headers get markers in the header.** `D3DXVECTOR4`'s

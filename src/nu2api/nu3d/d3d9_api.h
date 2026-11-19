@@ -142,6 +142,34 @@ struct D3DCAPS9 {
     DWORD MaxVertexShader30InstructionSlots, MaxPixelShader30InstructionSlots;
 };
 
+/* D3DVERTEXELEMENT9 (d3d9types.h) and the values the game's declarations use. */
+typedef struct _D3DVERTEXELEMENT9 {
+    WORD Stream;
+    WORD Offset;
+    BYTE Type;
+    BYTE Method;
+    BYTE Usage;
+    BYTE UsageIndex;
+} D3DVERTEXELEMENT9;
+
+#define D3DDECLTYPE_FLOAT1 0
+#define D3DDECLTYPE_FLOAT2 1
+#define D3DDECLTYPE_FLOAT3 2
+#define D3DDECLTYPE_FLOAT4 3
+#define D3DDECLTYPE_D3DCOLOR 4
+#define D3DDECLTYPE_UNUSED 17
+#define D3DDECLMETHOD_DEFAULT 0
+#define D3DDECLUSAGE_POSITION 0
+#define D3DDECLUSAGE_BLENDWEIGHT 1
+#define D3DDECLUSAGE_BLENDINDICES 2
+#define D3DDECLUSAGE_NORMAL 3
+#define D3DDECLUSAGE_TEXCOORD 5
+#define D3DDECLUSAGE_TANGENT 6
+#define D3DDECLUSAGE_BINORMAL 7
+#define D3DDECLUSAGE_POSITIONT 9
+#define D3DDECLUSAGE_COLOR 10
+#define D3DDECL_END() {0xff, 0, D3DDECLTYPE_UNUSED, 0, 0, 0}
+
 #define D3DVS_VERSION(major, minor) (0xfffe0000 | ((major) << 8) | (minor))
 #define D3DPS_VERSION(major, minor) (0xffff0000 | ((major) << 8) | (minor))
 
