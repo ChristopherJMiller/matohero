@@ -211,6 +211,14 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **The PC layer carries Microsoft's DirectX SDK samples verbatim**, local names
+  included: `SetAccessibility` is "Disabling Shortcut Keys in Games"
+  (`AllowAccessibilityShortcutKeys`), exact with the sample's `sk`/`tk`/`fk`/`skOff`/…
+  under `/Od`'s name-ordered slots. Expect the same of `IsXInputProduct` (the "XInput and
+  DirectInput" sample's `IsXInputDevice`).
+- **`/GS` buffers sit 8 bytes below the cookie's slot in these `/Od` functions** (a
+  `char[MAX_PATH]` takes 0x10c, a 0xdc-byte struct 0xe4); our compiler does the same, so
+  no padding needs writing.
 - **DirectInput calls are COM virtual calls.** `device->Poll()` on an interface with
   `__stdcall` virtuals loads the vtable before pushing `this`; a hand-made table of function
   pointers called as `device->methods->poll(device)` pushes first (`SampleDevice`).

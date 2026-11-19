@@ -1,3 +1,5 @@
+#include <windows.h>
+
 #include "pcapi.h"
 
 #include <stdio.h>
@@ -17,6 +19,21 @@ void NuPCEmptyFolded(...);
 char *PcGetUserFolder(void);
 FILE *PCBuildUserFilePath(const char *path, const char *directory, int flags, const char *mode);
 int PcInput_KeyDown(int scan_code);
+
+/* d3dCalls.cpp. */
+int PCDeviceIsAbsent(void);
+int d3dShowCursor(BOOL show);
+
+/* The PC configuration table (src/stubs; not decompiled yet). */
+extern int pc_config_table[64];
+
+/* Later in this file. */
+void PcShutdown(void);
+void PcRelaunchMediaCenter(void);
+
+/* The rest of the PC layer's shutdown (not decompiled yet; names ours). */
+void PCShutdownPlatform(void);
+void PCShutdownRender(void);
 
 /* InputEnumDevices, DirectInput's callback for each joystick (not decompiled yet). */
 int __stdcall InputEnumDevices(const void *instance, void *ref);
@@ -2374,4 +2391,170 @@ extern "C" int PcInput_KeyChanged(int scan_code) {
 // FUNCTION: BIONICLE 0x57a6d0
 extern "C" int PcInput_GetKeyboardOverride(void) {
     return PcInputKeyboardOverride;
+}
+
+/* Set when the window is closing (saga-pc's name). */
+// GLOBAL: BIONICLE 0x34b6ce0
+int PcWindowQuit;
+
+/* 1 to show the game's own cursor over the window (name ours). */
+// GLOBAL: BIONICLE 0x34d761c
+int pc_cursor_mode;
+
+/* Shows the game's cursor or none, unless the device is lost (name ours). */
+#define PC_SET_CURSOR()                                 \
+    if (pc_cursor_mode == 1) {                          \
+        SetCursor((HCURSOR)pc_config_table[31]);        \
+        d3dShowCursor(TRUE);                            \
+    } else {                                            \
+        SetCursor(NULL);                                \
+        d3dShowCursor(FALSE);                           \
+    }
+
+/* The game window's messages. The cursor handle is entry 31 of the configuration table
+ * (CreateGameWindow sets it). */
+// FUNCTION: BIONICLE 0x57a6e0
+extern "C" LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    switch (message) {
+    case WM_ACTIVATE:
+        if (LOWORD(wparam) == 0) {
+            pc_app_active = 0;
+        } else {
+            pc_app_active = 1;
+            if (!PCDeviceIsAbsent()) {
+                PC_SET_CURSOR();
+            }
+        }
+        break;
+    case WM_SIZE:
+        break;
+    case WM_SETCURSOR:
+        if (!PCDeviceIsAbsent()) {
+            PC_SET_CURSOR();
+        }
+        break;
+    case WM_SYSKEYDOWN:
+        return 1;
+    case WM_DEVICECHANGE:
+        switch (wparam) {
+        case 0x8000: /* DBT_DEVICEARRIVAL */
+            nu_keyboard_owner.ScheduleRescan(2.0f, 3);
+            break;
+        case 7: /* DBT_DEVNODES_CHANGED */
+            nu_keyboard_owner.ScheduleRescan(2.0f, 3);
+            break;
+        }
+        return 1;
+    case WM_KEYDOWN:
+        break;
+    case WM_CLOSE:
+        PcWindowQuit = 1;
+        DestroyWindow(window);
+        PcShutdown();
+        exit(0);
+    case WM_DESTROY:
+        PcWindowQuit = 1;
+        PostQuitMessage(0);
+        break;
+    default:
+        return DefWindowProcA(window, message, wparam, lparam);
+    }
+    return 0;
+}
+
+/* The accessibility settings at startup, to put back on the way out (saga-pc's names). */
+// GLOBAL: BIONICLE 0x6189f4
+STICKYKEYS PcStickyKeys = {sizeof(STICKYKEYS), 0};
+
+// GLOBAL: BIONICLE 0x6189fc
+TOGGLEKEYS PcToggleKeys = {sizeof(TOGGLEKEYS), 0};
+
+// GLOBAL: BIONICLE 0x618a04
+FILTERKEYS PcFilterKeys = {sizeof(FILTERKEYS), 0};
+
+/* Restores the sticky, toggle and filter keys settings (restore true), or turns off their
+ * hotkeys where the feature itself is off, so they can't interrupt the game: Microsoft's
+ * sample from "Disabling Shortcut Keys in Games". */
+// FUNCTION: BIONICLE 0x57a8c0
+extern "C" void SetAccessibility(bool restore) {
+    if (restore) {
+        STICKYKEYS sk = PcStickyKeys;
+        TOGGLEKEYS tk = PcToggleKeys;
+        FILTERKEYS fk = PcFilterKeys;
+
+        SystemParametersInfoA(SPI_SETSTICKYKEYS, sizeof(STICKYKEYS), &PcStickyKeys, 0);
+        SystemParametersInfoA(SPI_SETTOGGLEKEYS, sizeof(TOGGLEKEYS), &PcToggleKeys, 0);
+        SystemParametersInfoA(SPI_SETFILTERKEYS, sizeof(FILTERKEYS), &PcFilterKeys, 0);
+    } else {
+        STICKYKEYS skOff = PcStickyKeys;
+        if ((skOff.dwFlags & SKF_STICKYKEYSON) == 0) {
+            skOff.dwFlags &= ~SKF_HOTKEYACTIVE;
+            skOff.dwFlags &= ~SKF_CONFIRMHOTKEY;
+            SystemParametersInfoA(SPI_SETSTICKYKEYS, sizeof(STICKYKEYS), &skOff, 0);
+        }
+
+        TOGGLEKEYS tkOff = PcToggleKeys;
+        if ((tkOff.dwFlags & TKF_TOGGLEKEYSON) == 0) {
+            tkOff.dwFlags &= ~TKF_HOTKEYACTIVE;
+            tkOff.dwFlags &= ~TKF_CONFIRMHOTKEY;
+            SystemParametersInfoA(SPI_SETTOGGLEKEYS, sizeof(TOGGLEKEYS), &tkOff, 0);
+        }
+
+        FILTERKEYS fkOff = PcFilterKeys;
+        if ((fkOff.dwFlags & FKF_FILTERKEYSON) == 0) {
+            fkOff.dwFlags &= ~FKF_HOTKEYACTIVE;
+            fkOff.dwFlags &= ~FKF_CONFIRMHOTKEY;
+            SystemParametersInfoA(SPI_SETFILTERKEYS, sizeof(FILTERKEYS), &fkOff, 0);
+        }
+    }
+}
+
+/* Relaunch Media Center on the way out if the game was started from it (saga-pc's name). */
+// GLOBAL: BIONICLE 0x34d7614
+int PcRelaunchMce;
+
+/* The screen saver and power settings at startup (the first is saga-pc's name). */
+// GLOBAL: BIONICLE 0x34d7620
+int PcScreenSaverEnabled;
+
+// GLOBAL: BIONICLE 0x34d7624
+int PcLowPowerActive;
+
+// GLOBAL: BIONICLE 0x34d7628
+int PcPowerOffActive;
+
+/* Shuts the PC layer down and puts the system settings back. */
+// FUNCTION: BIONICLE 0x57b240
+extern "C" void PcShutdown(void) {
+    PCShutdownRender();
+    PCShutdownPlatform();
+    CoUninitialize();
+    SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, PcScreenSaverEnabled, NULL, SPIF_SENDCHANGE);
+    SystemParametersInfoA(SPI_SETLOWPOWERACTIVE, PcLowPowerActive, NULL, SPIF_SENDCHANGE);
+    SystemParametersInfoA(SPI_SETPOWEROFFACTIVE, PcPowerOffActive, NULL, SPIF_SENDCHANGE);
+    SetAccessibility(true);
+    PcRelaunchMediaCenter();
+}
+
+/* Locals named for their /Od stack order (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x57b2a0
+extern "C" void PcRelaunchMediaCenter(void) {
+    HINSTANCE result;
+    char exe[MAX_PATH];
+
+    if (GetSystemMetrics(87 /* SM_MEDIACENTER */) == 0) {
+        return;
+    }
+    if (PcRelaunchMce == 0) {
+        return;
+    }
+    // STRING: BIONICLE 0x5e29d4
+    if (ExpandEnvironmentStringsA("%SystemRoot%\\ehome\\ehshell.exe", exe, MAX_PATH) == 0) {
+        return;
+    }
+    if (GetFileAttributesA(exe) == INVALID_FILE_ATTRIBUTES) {
+        return;
+    }
+    // STRING: BIONICLE 0x5cb174
+    result = ShellExecuteA(NULL, "open", exe, NULL, NULL, SW_SHOWNORMAL);
 }

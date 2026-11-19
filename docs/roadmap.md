@@ -2003,8 +2003,14 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `NuPadGetFirstActivePad()` and a PC pad-to-port function taking the pad (same body,
         folded): `PcInput_GetPadPort` calls it through a cast. The `PCFmvEnd` stub was
         `PcInput_ClearPolledFlags`.
-      - Next: `WindowProc` (`0x57a6e0`), `SetAccessibility`, the command line, `WinMain`
-        and the rest to `0x580a5f`.
+      - `WindowProc`, `SetAccessibility`, `PcShutdown`, `PcRelaunchMediaCenter` exact.
+        `pcapi.cpp` now includes `windows.h` (no change to anything else); the exe and hook
+        DLL link ole32 and shell32; `exit` (`0x5b57d3`) is annotated.
+      - Next: `PcReadRegistryLanguage` (`0x57aa40`), the command line
+        (`SkipArgumentSpaces`, `ParseArgumentToken`, `ParsePlatformArguments`),
+        `PcIsVistaOrLater`, `PcCheckGamePermissions`, `CreateGameWindow`, `WinMain`, then
+        the rest to `0x580a5f`. Stubs: `PCShutdownPlatform` (`0x57c4f0`),
+        `PCShutdownRender` (`0x57c800`).
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

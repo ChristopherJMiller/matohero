@@ -108,6 +108,9 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5b7080
 // strcat
 
+// LIBRARY: BIONICLE 0x5b57d3
+// exit
+
 // LIBRARY: BIONICLE 0x5b7168
 // abs
 
