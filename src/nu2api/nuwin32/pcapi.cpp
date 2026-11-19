@@ -19,6 +19,7 @@ extern "C" __declspec(dllimport) ULONGLONG WINAPI VerSetConditionMask(ULONGLONG 
 #include <string.h>
 
 extern "C" {
+#include "nufile.h"
 #include "nulang.h"
 #include "nupad.h"
 #include "nustring.h"
@@ -3084,6 +3085,111 @@ extern "C" int PCBeginScene(int target) {
     return 0;
 }
 
+/* nuconfig.txt's reader and its defaults (game code next to edsubsys; src/stubs, names
+ * ours): the user folder's copy, then the game folder's. */
+extern "C" {
+int ConfigReadUserSettings(char *file);
+int ConfigReadUserTable(char *file, int *table);
+int ConfigReadGameSettings(void);
+int ConfigReadGameTable(int *table);
+void ConfigRestoreDefaults(void);
+void ConfigInitUnknown5277b0(void *a, void *b, void *c);
+extern int pc_config_unknown_6cb228;
+}
+
+/* Loads the configuration: defaults from the window size, then nuconfig.txt from the user
+ * folder, else the game folder; then applies the multisample, mode, window and quality
+ * settings. */
+// FUNCTION: BIONICLE 0x57b4e0
+extern "C" void PCLoadNuConfig(void) {
+    char olddir[160];
+    int read_settings;
+    char curpath[160];
+    int values;
+
+    memset(pc_config_table, -1, sizeof(pc_config_table));
+    pc_config_table[4] = 10;
+    pc_config_table[3] = 32;
+    pc_config_table[1] = PcWindowHeight;
+    pc_config_table[0] = PcWindowWidth;
+    pc_config_table[2] = 60;
+    pc_config_table[6] = 10;
+    pc_config_table[5] = 10;
+    pc_config_table[4] = 10;
+    pc_config_table[7] = 0;
+    // STRING: BIONICLE 0x5df454
+    read_settings = ConfigReadUserSettings("nuconfig.txt");
+    values = ConfigReadUserTable("nuconfig.txt", pc_config_table);
+    NuFileGetCurrentDirectory(olddir);
+    NuFileGetCurrentPath(curpath);
+    NuFileSetCurrentDirectory("");
+    ConfigReadGameSettings();
+    if (values == -1) {
+        ConfigReadGameTable(pc_config_table);
+    }
+    if (read_settings == -1) {
+        ConfigRestoreDefaults();
+    }
+    NuFileSetCurrentDirectory(olddir);
+    if (pc_config_table[10] == -1) {
+        pc_config_table[10] = 0;
+    }
+    pc_display.SetMultisampleChecked(pc_config_table[10]);
+    pc_display.SetRequestedMode(pc_config_table[0], pc_config_table[1], 0);
+    pc_display.SetRequestedWindowed(pc_display.requested_windowed);
+    pc_config_unknown_6cb228 = pc_config_table[7];
+    if (pc_config_table[9] == -1) {
+        PCSetQualityLevel(20);
+    } else {
+        PCSetQualityLevel(pc_config_table[9]);
+    }
+    ConfigInitUnknown5277b0(NULL, NULL, NULL);
+}
+
+/* The folder and the full path PCBuildUserFilePath builds (names ours). */
+// GLOBAL: BIONICLE 0x34d7940
+char pc_user_file_dir[256];
+
+// GLOBAL: BIONICLE 0x34d7840
+char pc_user_file_path[256];
+
+/* Opens name in directory: under the user's "<company>\<title>\" folder if flags is 1
+ * (making the folders if the first try fails), else as given. */
+// FUNCTION: BIONICLE 0x57b750
+extern "C" FILE *PCBuildUserFilePath(const char *name, const char *directory, int flags, const char *mode) {
+    FILE *fp;
+
+    if (flags == 1) {
+        strcpy(pc_user_file_dir, PcGetUserFolder());
+        strcat(pc_user_file_dir, "\\");
+        strcat(pc_user_file_dir, PcCompanyName);
+        strcat(pc_user_file_dir, "\\");
+        strcat(pc_user_file_dir, PcGameTitle);
+        strcat(pc_user_file_dir, "\\");
+        strcat(pc_user_file_dir, directory);
+    } else {
+        strcpy(pc_user_file_dir, directory);
+    }
+    strcpy(pc_user_file_path, pc_user_file_dir);
+    strcat(pc_user_file_path, name);
+    fp = fopen(pc_user_file_path, mode);
+    if (fp == NULL) {
+        strcpy(pc_user_file_dir, PcGetUserFolder());
+        strcat(pc_user_file_dir, "\\");
+        strcat(pc_user_file_dir, PcCompanyName);
+        CreateDirectoryA(pc_user_file_dir, NULL);
+        strcat(pc_user_file_dir, "\\");
+        strcat(pc_user_file_dir, PcGameTitle);
+        CreateDirectoryA(pc_user_file_dir, NULL);
+        strcat(pc_user_file_dir, "\\");
+        strcat(pc_user_file_dir, directory);
+        CreateDirectoryA(pc_user_file_dir, NULL);
+        fp = fopen(pc_user_file_path, mode);
+    }
+    directory = pc_user_file_path; /* a dead store, in the original too */
+    return fp;
+}
+
 /* Returns 1. The linker folded identical functions into this one: NuInitHardware's
  * DirectX 9.0c check (which passes a caption and a message) and two values the renderer's
  * init reads (0x53b4c0), so it takes any arguments. */
@@ -4450,7 +4556,6 @@ extern "C" int PCInitGraphicsCaps(void) {
 /* The rest of NuInitHardware's start-up calls (src/stubs where not placed yet; the
  * NuRndrInit*, NuInitUnknown* and NuFileInitLock names are ours). */
 extern "C" {
-#include "nufile.h"
 #include "numem.h"
 #include "nuapi.h"
 void NuTimeBarInit(void);

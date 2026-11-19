@@ -2079,8 +2079,11 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `NuRndrInitBuffers` (`0x53ab10`), `NuRndrInitEx` (`0x53cda0`), `NuTexInit`
         (`0x54c300`), `NuInitUnknown5587b0`, `NuInitUnknown55ac00`, `PCLoadNuConfig`
         (`0x57b4e0`), `NuShaderManagerInit` (`0x58b830`).
+      - `PCLoadNuConfig` (`0x57b4e0`) and `PCBuildUserFilePath` (`0x57b750`) exact. The
+        nuconfig.txt reader they call is game code next to `edsubsys`
+        (`0x528370`–`0x528c20`, stubbed as `ConfigRead*`; also `PCWriteNuConfig`).
       - Left in `pcapi.cpp`: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter:
-        needs `0x5c4fe0`), `PCLoadNuConfig`, `PCBuildUserFilePath`,
+        needs `0x5c4fe0`),
         `PCReleaseRenderResources`/`PCRecreateRenderResources`/`PCSetVideoMode`,
         `IsXInputProduct`, `ConfigureJoystickRanges`, `InputEnumDevices`,
         `NuKeyboardOwner::Setup`, `PcCheckGamePermissions`.

@@ -211,6 +211,9 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **`a = b = c = k` loads back what it stored; constant stores in reverse order are three
+  statements.** `PCLoadNuConfig` stores 10 to `[6]`, `[5]`, `[4]` as immediates; the chained
+  assignment gave `mov edx, [4]; mov [5], edx; …`.
 - **Big `/Od` functions with many locals: get the layout from the asm, then `odrank --fit
   --order`.** `NuInitHardware` (3.2 KB) has 60 locals. Its default-value stores list most
   slots in declaration order, and the PS2 version's switch (decoded from the MIPS jump
