@@ -201,6 +201,12 @@ typedef struct rtlindex_s {
 } RTLINDEX;
 
 void rtlSetLights(RTLDATA *rd);
+RTL *rtlAlloc(void);
+void rtlFree(RTL *rtl);
+FOGSET *fogAlloc(void);
+void fogFree(FOGSET *fog);
+void rtlProcessLights(void *set, float frametime);
+void rtlApplySetScale(void *set, RTLDATA *rd, NUVEC *pos, NUMTX *rmtx, int identity, float scale);
 void rtlResetEx(RTLDATA *rd, int all);
 void edrtlInitBurnset(BURNSET *set);
 int rtlFindByUserId(void *set, int uid);
