@@ -111,7 +111,7 @@ address,size,file,name,source,confidence,evidence
 0x00578780,247,pcapi.cpp,PC_INPUT_RUNTIME::InsertInputRecord,saga-pc,certain,GameInput Duplicated assert
 0x00578880,122,pcapi.cpp,PC_INPUT_RUNTIME::GetInputRecord,ours,guess,reads 4 fields of record index
 0x00578900,817,pcapi.cpp,PC_INPUT_RUNTIME::AssignBinding,saga-pc,guess,817 bytes called by 57a280/57a2b0 wrappers
-0x00578c40,1053,pcapi.cpp,IsXInputProduct,saga-pc,likely,WMI via CoCreateInstance CoSetProxyBlanket
+0x00578c40,1053,pcapi.cpp,IsXInputDevice,ours,certain,"Microsoft's IsXInputDevice (DirectX SDK sample) word for word: WMI Win32_PNPEntity, IG_ in the device ID, VID/PID vs the product GUID"
 0x00579060,983,pcapi.cpp,ConfigureJoystickRanges,saga-pc,guess,983 bytes called from enum callback; sets DInput axis ranges
 0x00579440,840,pcapi.cpp,InputEnumDevices,saga-pc,likely,DirectInput enum callback passed from Setup and RescanDevices; calls IsXInputProduct
 0x00579790,17,pcapi.cpp,NuKeyboardOwner::GetDirectInput,ours,certain,returns [this+0x24]: the IDirectInput8 Setup creates

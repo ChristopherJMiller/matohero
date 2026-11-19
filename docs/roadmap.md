@@ -91,7 +91,7 @@ iterations, and the detailed entries below get updated as usual.
      `orig/ps2proto/pc_names.csv`: `0x599a90` is `CreateBox`, `0x599bd0` `CreateSphere`,
      `0x599d10` `CreateEllipseY`.
    The PC naming pass is complete: 975 rows.
-2. The PC layer by file once named: `pcapi.cpp` (part 1 done; part 2 from `0x578880`), `d3dCalls.cpp`, `pc/nurndr.c` part 3
+2. The PC layer by file once named: `pcapi.cpp` (done), `d3dCalls.cpp`, `pc/nurndr.c` part 3
    (`0x53aab0`–`0x53e3c8`, 46 functions, 8 done), `pc/nusound.cpp`, `pc/nustream.c`
    (`0x544260`), `pc/nutex.c`, `pc/nugobj.c` and the PC side of nuhgobj
    (`0x545010`–`0x5460df`).
@@ -1988,7 +1988,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `TranslateBindings` 70%, `SampleDevice` 62%. Part 2 from `0x578880` to `0x580a5f`.
       - 2026-11-19: all of part 1 exact apart from `WriteConfigText` (99%) once its locals
         were renamed for their `/Od` slot order (`tools/odrank.py`, docs/matching.md).
-- [ ] `nuwin32/pcapi.cpp` part 2 (`0x578880`–`0x580a5f`, 125 functions). Done so far:
+- [x] `nuwin32/pcapi.cpp` part 2 (`0x578880`–`0x580a5f`, 125 functions): complete, every
+      function exact but `NuPCZeroFolded` (`0x57a600`, a folded `return 0`, stubbed on
+      purpose). The file as a whole: 168 of 169. Done in order:
       `AssignBinding` and the `NuKeyboardOwner` class (constructor, destructor,
       `GetDirectInput`, `GetMouseCaps`, `SetMouseCooperative`, `PollMouse`,
       `RescanDevices`, `Shutdown`, `ScheduleRescan`, `HasDevice`, `PollKeyboard`), all exact,
@@ -2099,8 +2101,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - `PCSetGamma` (`0x57bdf0`, was `PCSaveScreenshot`; `NuBuildGammaTable` `0x5c4fe0`
         stubbed) and `PcCheckGamePermissions` (`0x57ae60`, Microsoft's Game Explorer
         sample; links oleaut32) exact.
-      - Left in `pcapi.cpp`:
-        `IsXInputProduct` (WMI; the toolchain has `WbemIdl.h` and `WbemUuid.lib`).
+      - `IsXInputDevice` (`0x578c40`, was `IsXInputProduct`): Microsoft's sample word for
+        word, exact on the first build. `wcsstr` and `swscanf` annotated; the WbemLocator
+        GUIDs defined and annotated; `tools/dupcheck.py` checks wide `STRING` literals too.
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

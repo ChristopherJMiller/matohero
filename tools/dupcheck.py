@@ -37,7 +37,7 @@ import hook  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = "BIONICLE"
 
-Annotation = collections.namedtuple("Annotation", "kind offset name file line folded static symbol")
+Annotation = collections.namedtuple("Annotation", "kind offset name file line folded static symbol wide")
 
 
 def tree_files(root=ROOT):
@@ -85,7 +85,8 @@ def annotations(files, alerts=None):
             name = m.group(1) if m and s.type.name in ("FUNCTION", "STUB") else s.name
             symbol = hook.global_name(code) if s.type.name == "GLOBAL" else None
             out.append(Annotation(s.type.name, s.offset, name, rel, s.line_number,
-                                  getattr(s, "is_folded", False), bool(re.search(r"\bstatic\b", code)), symbol))
+                                  getattr(s, "is_folded", False), bool(re.search(r"\bstatic\b", code)), symbol,
+                                  getattr(s, "is_widechar", False)))
     return out
 
 
@@ -142,9 +143,14 @@ def problems(annots, alerts=()):
     for a in annots:
         if a.kind == "STRING" and orig is not None:
             # reccmp's parser has already decoded the literal's escapes (ast.literal_eval).
-            want = a.name.encode("latin-1", errors="replace") + b"\0"
+            if a.wide:
+                want = a.name.encode("utf-16-le") + b"\0\0"
+            else:
+                want = a.name.encode("latin-1", errors="replace") + b"\0"
             if orig.read(a.offset, len(want)) != want:
-                found = orig.read(a.offset, 48).split(b"\0")[0].decode("latin-1")
+                raw = orig.read(a.offset, 96)
+                found = (raw.decode("utf-16-le", errors="replace").split("\0")[0] if a.wide
+                         else raw.split(b"\0")[0].decode("latin-1"))
                 out.append(("error", ("string", a.offset, a.name, a.file),
                             f"STRING {a.offset:#x} is {found!r} in the exe, not {a.name!r}", [a]))
     for a in annots:

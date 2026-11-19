@@ -124,6 +124,12 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5b7210
 // strlen
 
+// LIBRARY: BIONICLE 0x5b71a9
+// wcsstr
+
+// LIBRARY: BIONICLE 0x5b7173
+// swscanf
+
 // LIBRARY: BIONICLE 0x5b7168
 // abs
 

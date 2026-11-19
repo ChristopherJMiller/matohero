@@ -12,6 +12,7 @@ extern "C" __declspec(dllimport) ULONGLONG WINAPI VerSetConditionMask(ULONGLONG 
 #include "d3dCalls.h"
 
 #include <shlobj.h>
+#include <wbemidl.h>
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -2024,10 +2025,130 @@ struct PC_DI_DEVICE_CAPS { /* size 0x2c */
     DWORD ff_driver_version;
 };
 
-/* Whether a product GUID is an XInput pad (Microsoft's WMI sample, src/stubs), and the
- * joystick data format (dinput8.lib's, linked into the exe). */
-extern "C" BOOL IsXInputProduct(const GUID *product);
+/* The joystick data format (dinput8.lib's, linked into the exe). */
 extern "C" const unsigned char c_dfDIJoystick2[];
+
+// GLOBAL: BIONICLE 0x5e2884
+extern "C" const CLSID CLSID_WbemLocator = {0x4590f811, 0x1d3a, 0x11d0, {0x89, 0x1f, 0x00, 0xaa, 0x00, 0x4b, 0x2e, 0x24}};
+
+// GLOBAL: BIONICLE 0x5e2894
+extern "C" const IID IID_IWbemLocator = {0xdc12a687, 0x737f, 0x11cf, {0x88, 0x4d, 0x00, 0xaa, 0x00, 0x4b, 0x2e, 0x24}};
+
+#define SAFE_RELEASE(p) { if (p) { (p)->Release(); (p) = NULL; } }
+
+/* Whether a DirectInput product is an XInput device: Microsoft's IsXInputDevice (DirectX
+ * SDK sample), word for word. Asks WMI for every Win32_PNPEntity and looks for "IG_" in
+ * its device ID, then compares the VID and PID with the product GUID's first dword. */
+// FUNCTION: BIONICLE 0x578c40
+extern "C" BOOL IsXInputDevice(const GUID *pGuidProductFromDirectInput) {
+    IWbemLocator *pIWbemLocator = NULL;
+    IEnumWbemClassObject *pEnumDevices = NULL;
+    IWbemClassObject *pDevices[20] = {0};
+    IWbemServices *pIWbemServices = NULL;
+    BSTR bstrNamespace = NULL;
+    BSTR bstrDeviceID = NULL;
+    BSTR bstrClassName = NULL;
+    DWORD uReturned = 0;
+    bool bIsXinputDevice = false;
+    UINT iDevice = 0;
+    VARIANT var;
+    HRESULT hr;
+
+    // CoInit if needed
+    hr = CoInitialize(NULL);
+    bool bCleanupCOM = SUCCEEDED(hr);
+
+    // Create WMI
+    hr = CoCreateInstance(CLSID_WbemLocator, NULL, CLSCTX_INPROC_SERVER, IID_IWbemLocator, (LPVOID *)&pIWbemLocator);
+    if (FAILED(hr) || pIWbemLocator == NULL)
+        goto LCleanup;
+
+    // STRING: BIONICLE 0x5e2864
+    bstrNamespace = SysAllocString(L"\\\\.\\root\\cimv2");
+    if (bstrNamespace == NULL)
+        goto LCleanup;
+    // STRING: BIONICLE 0x5e2844
+    bstrClassName = SysAllocString(L"Win32_PNPEntity");
+    if (bstrClassName == NULL)
+        goto LCleanup;
+    // STRING: BIONICLE 0x5e2830
+    bstrDeviceID = SysAllocString(L"DeviceID");
+    if (bstrDeviceID == NULL)
+        goto LCleanup;
+
+    // Connect to WMI
+    hr = pIWbemLocator->ConnectServer(bstrNamespace, NULL, NULL, 0L, 0L, NULL, NULL, &pIWbemServices);
+    if (FAILED(hr) || pIWbemServices == NULL)
+        goto LCleanup;
+
+    // Switch security level to IMPERSONATE.
+    CoSetProxyBlanket(pIWbemServices, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, NULL, RPC_C_AUTHN_LEVEL_CALL,
+                      RPC_C_IMP_LEVEL_IMPERSONATE, NULL, EOAC_NONE);
+
+    hr = pIWbemServices->CreateInstanceEnum(bstrClassName, 0, NULL, &pEnumDevices);
+    if (FAILED(hr) || pEnumDevices == NULL)
+        goto LCleanup;
+
+    // Loop over all devices
+    for (;;) {
+        // Get 20 at a time
+        hr = pEnumDevices->Next(10000, 20, pDevices, &uReturned);
+        if (FAILED(hr))
+            goto LCleanup;
+        if (uReturned == 0)
+            break;
+
+        for (iDevice = 0; iDevice < uReturned; iDevice++) {
+            // For each device, get its device ID
+            hr = pDevices[iDevice]->Get(bstrDeviceID, 0L, &var, NULL, NULL);
+            if (SUCCEEDED(hr) && var.vt == VT_BSTR && var.bstrVal != NULL) {
+                // Check if the device ID contains "IG_".  If it does, then it's an XInput device
+                // This information can not be found from DirectInput
+                // STRING: BIONICLE 0x5e2828
+                if (wcsstr(var.bstrVal, L"IG_")) {
+                    // If it does, then get the VID/PID from var.bstrVal
+                    DWORD dwPid = 0, dwVid = 0;
+                    // STRING: BIONICLE 0x5e281c
+                    WCHAR *strVid = wcsstr(var.bstrVal, L"VID_");
+                    // STRING: BIONICLE 0x5e280c
+                    if (strVid && swscanf(strVid, L"VID_%4X", &dwVid) != 1)
+                        dwVid = 0;
+                    // STRING: BIONICLE 0x5e2800
+                    WCHAR *strPid = wcsstr(var.bstrVal, L"PID_");
+                    // STRING: BIONICLE 0x5e27f0
+                    if (strPid && swscanf(strPid, L"PID_%4X", &dwPid) != 1)
+                        dwPid = 0;
+
+                    // Compare the VID/PID to the DInput device
+                    DWORD dwVidPid = MAKELONG(dwVid, dwPid);
+                    if (dwVidPid == pGuidProductFromDirectInput->Data1) {
+                        bIsXinputDevice = true;
+                        goto LCleanup;
+                    }
+                }
+            }
+            SAFE_RELEASE(pDevices[iDevice]);
+        }
+    }
+
+LCleanup:
+    if (bstrNamespace)
+        SysFreeString(bstrNamespace);
+    if (bstrDeviceID)
+        SysFreeString(bstrDeviceID);
+    if (bstrClassName)
+        SysFreeString(bstrClassName);
+    for (iDevice = 0; iDevice < 20; iDevice++)
+        SAFE_RELEASE(pDevices[iDevice]);
+    SAFE_RELEASE(pEnumDevices);
+    SAFE_RELEASE(pIWbemLocator);
+    SAFE_RELEASE(pIWbemServices);
+
+    if (bCleanupCOM)
+        CoUninitialize();
+
+    return bIsXinputDevice;
+}
 
 void ConfigureJoystickRanges(NuKeyboardDevice *device);
 
@@ -2145,7 +2266,7 @@ extern "C" int __stdcall InputEnumDevices(const PC_DI_DEVICE_INSTANCE *instance,
 
     runtime = PcInput_GetRuntime();
     device_records = runtime->devices;
-    if (IsXInputProduct(&instance->product)) {
+    if (IsXInputDevice(&instance->product)) {
         i = pc_joystick_count;
         *(GUID *)&device_records[i].product_id = instance->product;
         name_size = strlen(instance->product_name);
