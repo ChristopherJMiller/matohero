@@ -26,6 +26,7 @@ int NuSpecialGetVisibilityFn(NUHSPECIAL *spec);
 NUMTX *NuSpecialGetDrawMtx(NUHSPECIAL *special);
 NUINSTANIM *NuSpecialGetInstAnim(NUHSPECIAL *special);
 int NuSpecialCompare(NUHSPECIAL *special1, NUHSPECIAL *special2);
+void NuSpecialClear(NUHSPECIAL *sph);
 int NuSpecialDrawAt(NUHSPECIAL *special, NUMTX *transform);
 void NuSpecialSetVisibility(NUHSPECIAL *spec, int visibility);
 void NuSpecialSetCollision(NUHSPECIAL *spec, int collision);

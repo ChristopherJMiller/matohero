@@ -441,6 +441,20 @@ struct APIOBJECT_s {
     u64 no_collision_mask;
 };
 
+/* A named value the scripts and the game pass to each other. */
+typedef struct AIMESSAGE_s {
+    NULISTLNK lnk;
+    char name[32];
+    float val;
+} AIMESSAGE;
+
+typedef struct AIMESSAGESYS_s {
+    int nmessages;
+    AIMESSAGE *message_array;
+    NULISTHDR free_messages;
+    NULISTHDR used_messages;
+} AIMESSAGESYS;
+
 typedef void CHECKANTINODEFN(APIOBJECT *apiobj, AIANTINODE *antinode, NUVEC *dp, float min_dist_apart);
 
 /* Callbacks the game registers (PS2 typedefs have unknown parameters). */
@@ -501,11 +515,45 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
 AILOCATOR *AIPathFindLocator(AISYS *aisys, char *name);
 AIAREA *AISysFindArea(AISYS *aisys, char *name);
 AIPATH *AISysFindPath(AISYS *aisys, char *name);
+AIPATHNODE *AIPathFindNode(AISYS *aisys, AIPATH *path, char *name);
+AIPATHCNX *AIPAthFindPathCnx(AISYS *aisys, AIPATH *path, char *from, char *to, int *dir);
+void AIPathNodeUpdatePos(AISYS *aisys, AIPATH *path, AIPATHNODE *node1);
+void AISysCharacterSetPathCnx(AIPACKET *ai, NUVEC *pos, AIPATHCNX *cnx, int dir);
+void AISysGetPathPos(AISYS *aisys, NUVEC *pos, AIPATHINFO *pathinfo, AIPATH *aipath, int numchecks);
+void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground);
+void AIMoveToDestinationAvoidingCamera(AISYS *sys, AIPACKET *ai, APIOBJECT *apiobj, int ground);
+void AICircle(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground);
+void AIWander(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground);
+void AIMoveDirectlyToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground);
+void AISysGetCharacterPathPos(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int numchecks, int ground);
+void AIMoveInstruction(AIPACKET *ai, NUVEC *p, float r, AIPATHINFO *pathinfo, int mode, float goalrange);
+void AIFormationFollow(AIPACKET *ai);
+void AIRetreatFromDestination2(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground);
+void AIRetreatFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground);
+void AISysProcessCharacter(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int ground, float _FRAMETIME, int move_3d, int full_process);
+void AISysCharacterMovement(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground);
+AIMESSAGESYS *CreateAIMessageSys(VARIPTR *buff, VARIPTR *endbuff, int nmessages);
+AIMESSAGE *SetAIMessage(AIMESSAGESYS *sys, char *name, float val, AIMESSAGE *message);
+float GetAIMessage(AIMESSAGESYS *sys, char *name, AIMESSAGE *message);
+void ResetAIMessageSys(AIMESSAGESYS *sys);
+void ClearAIMessageSys(AIMESSAGESYS *sys);
+AIMESSAGE *CheckAIMessage(AIMESSAGESYS *sys, char *name, AIMESSAGE *message);
+AIMESSAGE *QueryAIMessage(AIMESSAGESYS *sys, AIMESSAGE *message);
+void InitFn_PreparingForSpecialMove(PREPARINGFORSPECIALMOVE *fn);
+void InitFn_MidSpecialMove(MIDSPECIALMOVE *fn);
+void InitFn_GetNamedAPIObject(GETNAMEDAPIOBJECT *fn);
 
 /* Game code (inline on PS2): a / b, or 0 when either is 0 (gamelib). */
 float SlowButSafeDiv(float Numerator, float Denominator);
 
+AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buffsize, NUGSCN *scene, char *levpath, char *levname, char *foldername);
+AISYS *AISysLoad(VARIPTR *buff, VARIPTR *endbuff, int buffsize, NUGSCN *scene, char *levpath, char *levname, char *foldername);
+
 /* aiscript.c */
 AISTATE *AIStateFind(char *name, AISCRIPT *aiscript);
+void AIScriptLoadAllPakFile(void *pakfile, char *path, VARIPTR *buff, VARIPTR *endbuff, AISYS *aisys);
+int AIScriptSetStateByName(AISCRIPTPROCESS *processor, char *name);
+void AIScriptSetState(AISCRIPTPROCESS *processor, AISTATE *aistate);
+void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROCESS *processor, float dt);
 
 #endif
