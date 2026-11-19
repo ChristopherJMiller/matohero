@@ -91,7 +91,7 @@ iterations, and the detailed entries below get updated as usual.
      `orig/ps2proto/pc_names.csv`: `0x599a90` is `CreateBox`, `0x599bd0` `CreateSphere`,
      `0x599d10` `CreateEllipseY`.
    The PC naming pass is complete: 975 rows.
-2. The PC layer by file once named: `pcapi.cpp`, `d3dCalls.cpp`, `pc/nurndr.c` part 3
+2. The PC layer by file once named: `pcapi.cpp` (part 1 done; part 2 from `0x578880`), `d3dCalls.cpp`, `pc/nurndr.c` part 3
    (`0x53aab0`–`0x53e3c8`, 46 functions, 8 done), `pc/nusound.cpp`, `pc/nustream.c`
    (`0x544260`), `pc/nutex.c`, `pc/nugobj.c` and the PC side of nuhgobj
    (`0x545010`–`0x5460df`).
@@ -1960,6 +1960,37 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - Copy-paste bugs in the original are kept: FindNearestFog uses the light-type
         hide flags; InitUI reuses the delete menu's width. `0x608cf0`/`f4` aren't edrtl
         globals; `edrtl_mode`/`fogmode` are `0x6c7518`/`0x6c751c`.
+
+- [x] `gameapi/gamelib/edptl.c` part 2 (`0x512e50`–`0x51b520`): 99 more exact, 161 of 194
+      in the file. **edptl.o is done on PC.** Salvaged 2026-11-19 from a worker stopped by
+      the usage limit.
+      - Covers the sound/texture/sort/orphan/quick-delete menus and their callbacks, page
+        load/save/clear/restart, nearest-effect selection, `edppEnter`/`Proc`/`Render`.
+      - Many near-misses at 98–99% (`edptlcbSetSoundID`, `edppStopPage`,
+        `edppDetermineNearest`, …): a near-miss pass should take them together.
+      - Merge fix: the worker had stubbed `edmain_defaultpos` at `0x36074b0`, which is
+        `global_camera.mtx._30`: `edppEnter` copies the camera position when there's no
+        character. The wrong label cost five unrelated functions 1–3 points each.
+      - Still stubs: `edmainQueryLocVec` (`0x525e90`), `edcamGetPosAngSnap` (`0x4f6ba0`).
+- [x] `gameapi/edlevel/edcontrol.cpp` (the level editor's typed controls, `0x4fc520`–
+      `0x4fdfd0`): 45 exact. Salvaged from a stopped worker.
+      - Near: `EdSpecialObjectControl::Process`/`EdSpecialObjectNameControl::Process`
+        81–82%, `EdRenderControlText` 54%, `cbCreateBitFlagList` 50%,
+        `EdInputContext::Update` 43%.
+      - `EdControl::Process`/`Render` and `EdSpecialObjectNameControl::Render` are folded
+        into other functions' code (`docs/matching.md`); left undefined they broke the hook
+        DLL's link.
+      - Next: `edlevel.cpp` (`LevelEditor`, `cbEdLevelDestroy` `0x4fe380`, `AddButtonText`,
+        `AddInfoText`, `SpecialObjectManager`, `EdDrawSphere` `0x502f40` are stubs).
+- [x] `nuwin32/pcapi.cpp` part 1 (`PC_INPUT_RUNTIME`, `0x5743c0`–`0x578880`): 44 exact.
+      Salvaged from a stopped worker. Runs every frame in the smoke test (`ReadSample`
+      265k calls). Near: `WriteConfigText` 99%, `BindPreferredConfig` 74%,
+      `TranslateBindings` 70%, `SampleDevice` 62%. Part 2 from `0x578880` to `0x580a5f`.
+- [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x5971d0`): 11 of 17 functions, 5 exact.
+      Salvaged from a stopped worker. Near: `FixTC`/`FixTC2` 98–99%, `drawSegment3D` 71%,
+      `CalcMapSegment` 68%, `drawSegment` 67%, `BGLoadMapSegment` 59%.
+- [ ] `gameapi/gamelib/NewTerrain.c` (`0x521320`–): in progress in workspace `terrain1`
+      (uncommitted; it doesn't compile yet, `nuvec_y`, and costs `NuFadeObj*` 3–5 points).
 
 ## Needs from Chris
 
