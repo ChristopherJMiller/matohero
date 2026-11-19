@@ -2,6 +2,9 @@
 # Run a reccmp tool with the project's Wine prefix (reccmp runs cvdump.exe under Wine).
 #   tools/reccmp reccmp --target BIONICLE
 #   tools/reccmp project detect --what recompiled --search-path build
+# Missing reccmp-user.yml/reccmp-build.yml are written with paths relative to this tree.
+# A reccmp-build.yml whose project is another tree is refused: reccmp would compare this
+# tree's exe against that tree's annotations. Runs in a job slot (tools/jobslot).
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tool="$1"
@@ -9,4 +12,15 @@ shift
 export WINEPREFIX="$root/toolchain/wineprefix"
 export WINEDEBUG="${WINEDEBUG:--all}"
 cd "$root"
-exec "reccmp-$tool" "$@"
+if [[ ! -f reccmp-user.yml ]]; then
+    printf 'targets:\n  BIONICLE:\n    path: orig/Bionicle.exe\n' > reccmp-user.yml
+fi
+if [[ ! -f reccmp-build.yml ]]; then
+    printf 'project: .\ntargets:\n  BIONICLE:\n    path: build/Bionicle.exe\n    pdb: build/Bionicle.pdb\n' > reccmp-build.yml
+fi
+project="$(sed -n 's/^project: *//p' reccmp-build.yml)"
+if [[ "$(cd "${project:-.}" 2>/dev/null && pwd -P)" != "$(pwd -P)" ]]; then
+    echo "reccmp-build.yml: project is $project, not this tree ($root); delete it to regenerate" >&2
+    exit 1
+fi
+exec "$root/tools/jobslot" "reccmp-$tool" "$@"

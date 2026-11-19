@@ -42,7 +42,8 @@ def variables():
         cached = json.load(open(VARS))
         if cached.get("pdb_mtime") == stamp:
             return cached["vars"]
-    os.environ.setdefault("WINEPREFIX", str(ROOT / "toolchain" / "wineprefix"))
+    # This tree's prefix even if the caller set another (e.g. run/prefix for the game).
+    os.environ["WINEPREFIX"] = str(ROOT / "toolchain" / "wineprefix")
     os.environ.setdefault("WINEDEBUG", "-all")
     os.chdir(ROOT)
     import argparse
