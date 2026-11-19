@@ -4,6 +4,8 @@
 
 extern "C" {
 #include "numem.h"
+#include "nulang.h"
+#include "folded.h"
 #include "nufpar.h"
 #include "nustring.h"
 #include <stdio.h>
@@ -21,9 +23,7 @@ extern "C" {
  * The handlers are static in the original and reached only through those tables; they're
  * not static here so they survive without them. */
 
-/* The command tables, in the other half of this object. */
-extern NUFPCOMJMP guiWindow_com[51];
-extern NUFPCOMJMP guiMaker_com[9];
+
 
 /* The object being parsed, the script's directory, and the maker it's being added to. */
 // GLOBAL: BIONICLE 0x6a82b4
@@ -34,6 +34,21 @@ static char scriptpath[64];
 
 // GLOBAL: BIONICLE 0x6a82f8
 static GUIMaker *pGUIMaker;
+
+/* The original has three unused VARIPTRs (confile_end, confile_start, confile_curr, at
+ * 0x6a82fc-0x6a8307) here; MSVC lays out the BSS in its own order, so they can't be
+ * reproduced and the stack's address comparisons in fnParseBegin and fnGUIEnd differ. */
+// GLOBAL: BIONICLE 0x6a8308
+static CStack<GUIPTR, 16> pGUIStack;
+
+/* The command tables, after the handlers. */
+extern NUFPCOMJMP guiFont_com[];
+extern NUFPCOMJMP guiImage_com[];
+extern NUFPCOMJMP guiMovie_com[];
+extern NUFPCOMJMP guiIcon_com[];
+extern NUFPCOMJMP guiStyle_com[];
+extern NUFPCOMJMP guiWindow_com[];
+extern NUFPCOMJMP guiMaker_com[];
 
 /* The window animation names, in ANIM order. */
 // GLOBAL: BIONICLE 0x607da0
@@ -113,14 +128,14 @@ void GUIGetOptionalFloat(NUFPAR *fp, float *val) {
 }
 
 // FUNCTION: BIONICLE 0x4bdbf0
-void fnGUIName(NUFPAR *fp) {
+static void fnGUIName(NUFPAR *fp) {
     NuFParGetWord(fp);
     NuStrLen(fp->wbuff);
     pGUI.named->SetName(fp->wbuff);
 }
 
 // FUNCTION: BIONICLE 0x4bdc20
-void fnGUIFontFile(NUFPAR *fp) {
+static void fnGUIFontFile(NUFPAR *fp) {
     NuFParGetWord(fp);
     strncpy(pGUI.font->filename, fp->wbuff, 36);
     pGUI.font->filename[35] = '\0';
@@ -128,13 +143,13 @@ void fnGUIFontFile(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4bdc60
-void fnGUIFontScale(NUFPAR *fp) {
+static void fnGUIFontScale(NUFPAR *fp) {
     pGUI.font->scale_x = NuFParGetFloat(fp);
     pGUI.font->scale_y = NuFParGetFloat(fp);
 }
 
 // FUNCTION: BIONICLE 0x4bdc90
-void fnGUIImageAlpha(NUFPAR *fp) {
+static void fnGUIImageAlpha(NUFPAR *fp) {
     NuFParGetWord(fp);
     // STRING: BIONICLE 0x5d05a0
     if (NuStrICmp(fp->wbuff, "0") == 0) {
@@ -163,17 +178,17 @@ void fnGUIImageAlpha(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4bdda0
-void fnGUIImageClamped(NUFPAR *fp) {
+static void fnGUIImageClamped(NUFPAR *fp) {
     pGUI.image->clamped = 1;
 }
 
 // FUNCTION: BIONICLE 0x4bddb0
-void fnGUIImageUnfiltered(NUFPAR *fp) {
+static void fnGUIImageUnfiltered(NUFPAR *fp) {
     pGUI.image->unfiltered = 1;
 }
 
 // FUNCTION: BIONICLE 0x4bddc0
-void fnGUIMovieFile(NUFPAR *fp) {
+static void fnGUIMovieFile(NUFPAR *fp) {
     NuFParGetWord(fp);
     // STRING: BIONICLE 0x5d9578
     sprintf(pGUI.movie->filename, "%s.m2v", fp->wbuff);
@@ -182,21 +197,21 @@ void fnGUIMovieFile(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4bde00
-void fnGUIIconImage(NUFPAR *fp) {
+static void fnGUIIconImage(NUFPAR *fp) {
     NuFParGetWord(fp);
     NuStrLwr(fp->wbuff, fp->wbuff);
     pGUI.icon->image = pGUIMaker->FindImage(fp->wbuff);
 }
 
 // FUNCTION: BIONICLE 0x4bde40
-void fnGUIIconMovie(NUFPAR *fp) {
+static void fnGUIIconMovie(NUFPAR *fp) {
     NuFParGetWord(fp);
     NuStrLwr(fp->wbuff, fp->wbuff);
     pGUI.icon->movie = pGUIMaker->FindMovie(fp->wbuff);
 }
 
 // FUNCTION: BIONICLE 0x4bde80
-void fnGUIIconCoords(NUFPAR *fp) {
+static void fnGUIIconCoords(NUFPAR *fp) {
     pGUI.icon->u = GUIGetFloat(fp);
     pGUI.icon->v = GUIGetFloat(fp);
     pGUI.icon->w = GUIGetFloat(fp);
@@ -204,7 +219,7 @@ void fnGUIIconCoords(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4bded0
-void fnGUIIconNCoords(NUFPAR *fp) {
+static void fnGUIIconNCoords(NUFPAR *fp) {
     pGUI.icon->u = GUIGetFloat(fp);
     pGUI.icon->v = GUIGetFloat(fp);
     pGUI.icon->w = GUIGetFloat(fp);
@@ -213,7 +228,7 @@ void fnGUIIconNCoords(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4bdf20
-void fnGUIIconColour(NUFPAR *fp) {
+static void fnGUIIconColour(NUFPAR *fp) {
     int a = GUIGetInt(fp);
     int b = GUIGetInt(fp);
     int c = GUIGetInt(fp);
@@ -223,18 +238,18 @@ void fnGUIIconColour(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4bdf80
-void fnGUIIconUVScroll(NUFPAR *fp) {
+static void fnGUIIconUVScroll(NUFPAR *fp) {
     pGUI.icon->du = GUIGetFloat(fp);
     pGUI.icon->dv = GUIGetFloat(fp);
 }
 
 // FUNCTION: BIONICLE 0x4bdfb0
-void fnGUIIconSolid(NUFPAR *fp) {
+static void fnGUIIconSolid(NUFPAR *fp) {
     pGUI.icon->solid = 1;
 }
 
 // FUNCTION: BIONICLE 0x4bdfc0
-void fnGUIStyleFont(NUFPAR *fp) {
+static void fnGUIStyleFont(NUFPAR *fp) {
     float val;
 
     NuFParGetWord(fp);
@@ -256,14 +271,14 @@ void fnGUIStyleFont(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be0c0
-void fnGUIStyleBackgroundIcon(NUFPAR *fp) {
+static void fnGUIStyleBackgroundIcon(NUFPAR *fp) {
     NuFParGetWord(fp);
     NuStrLwr(fp->wbuff, fp->wbuff);
     pGUI.style->bkgIcon = pGUIMaker->FindIcon(fp->wbuff);
 }
 
 // FUNCTION: BIONICLE 0x4be100
-void fnGUIStyleBackgroundColour(NUFPAR *fp) {
+static void fnGUIStyleBackgroundColour(NUFPAR *fp) {
     int a = GUIGetInt(fp);
     int b = GUIGetInt(fp);
     int c = GUIGetInt(fp);
@@ -273,7 +288,7 @@ void fnGUIStyleBackgroundColour(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be160
-void fnGUIStyleBorderIcon(NUFPAR *fp) {
+static void fnGUIStyleBorderIcon(NUFPAR *fp) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -284,7 +299,7 @@ void fnGUIStyleBorderIcon(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be1b0
-void fnGUIStyleBorderColour(NUFPAR *fp) {
+static void fnGUIStyleBorderColour(NUFPAR *fp) {
     int a = GUIGetInt(fp);
     int b = GUIGetInt(fp);
     int c = GUIGetInt(fp);
@@ -294,17 +309,17 @@ void fnGUIStyleBorderColour(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be210
-void fnGUIStyleBorderThickness(NUFPAR *fp) {
+static void fnGUIStyleBorderThickness(NUFPAR *fp) {
     pGUI.style->brdrThickness = GUIGetFloat(fp);
 }
 
 // FUNCTION: BIONICLE 0x4be230
-void fnGUIStyleOutline(NUFPAR *fp) {
+static void fnGUIStyleOutline(NUFPAR *fp) {
     pGUI.style->outline = GUIGetFloat(fp);
 }
 
 // FUNCTION: BIONICLE 0x4be250
-void fnGUIStyleOutlineColour(NUFPAR *fp) {
+static void fnGUIStyleOutlineColour(NUFPAR *fp) {
     int a = GUIGetInt(fp);
     int b = GUIGetInt(fp);
     int c = GUIGetInt(fp);
@@ -314,7 +329,7 @@ void fnGUIStyleOutlineColour(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be2b0
-void fnGUIWindowPosition(NUFPAR *fp) {
+static void fnGUIWindowPosition(NUFPAR *fp) {
     pGUI.window->ax[0] = GUIGetFloat(fp);
     if (*fp->wbuff == '?') {
         NuFParGetWord(fp);
@@ -338,7 +353,7 @@ void fnGUIWindowPosition(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be3c0
-void fnGUIWindowSize(NUFPAR *fp) {
+static void fnGUIWindowSize(NUFPAR *fp) {
     pGUI.window->aw[0] = GUIGetFloat(fp);
     if (*fp->wbuff == '?') {
         NuFParGetWord(fp);
@@ -362,18 +377,18 @@ void fnGUIWindowSize(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be4d0
-void fnGUIWindowPivot(NUFPAR *fp) {
+static void fnGUIWindowPivot(NUFPAR *fp) {
     pGUI.window->pivx = GUIGetFloat(fp);
     pGUI.window->pivy = GUIGetFloat(fp);
 }
 
 // FUNCTION: BIONICLE 0x4be500
-void fnGUIWindowAnimPivot(NUFPAR *fp) {
+static void fnGUIWindowAnimPivot(NUFPAR *fp) {
     pGUI.window->flags |= FLAG_ANIMPIV;
 }
 
 // FUNCTION: BIONICLE 0x4be510
-void fnGUIWindowAngle(NUFPAR *fp) {
+static void fnGUIWindowAngle(NUFPAR *fp) {
     float val = GUIGetFloat(fp);
 
     pGUI.window->aangle[0] = val;
@@ -392,12 +407,12 @@ void fnGUIWindowAngle(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be5b0
-void fnGUIWindowZOrder(NUFPAR *fp) {
+static void fnGUIWindowZOrder(NUFPAR *fp) {
     pGUI.window->z = GUIGetFloat(fp);
 }
 
 // FUNCTION: BIONICLE 0x4be5d0
-void fnGUIWindowAlpha(NUFPAR *fp) {
+static void fnGUIWindowAlpha(NUFPAR *fp) {
     float val = GUIGetFloat(fp);
 
     pGUI.window->aalpha[0] = val;
@@ -416,7 +431,7 @@ void fnGUIWindowAlpha(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be670
-void fnGUIWindowStyle(NUFPAR *fp) {
+static void fnGUIWindowStyle(NUFPAR *fp) {
     int i;
 
     NuFParGetWord(fp);
@@ -441,7 +456,7 @@ void fnGUIWindowStyle(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be740
-void fnGUIWindowState(NUFPAR *fp) {
+static void fnGUIWindowState(NUFPAR *fp) {
     NuFParGetWord(fp);
     NuStrLwr(fp->wbuff, fp->wbuff);
     if (*fp->wbuff == '?') {
@@ -461,12 +476,12 @@ void fnGUIWindowState(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be810
-void fnGUIWindowHold(NUFPAR *fp) {
+static void fnGUIWindowHold(NUFPAR *fp) {
     pGUI.window->flags |= FLAG_HOLD;
 }
 
 // FUNCTION: BIONICLE 0x4be820
-void fnGUIWindowWidescreen(NUFPAR *fp) {
+static void fnGUIWindowWidescreen(NUFPAR *fp) {
     pGUI.window->flags &= ~(FLAG_WIDESCREEN_LEFT | FLAG_WIDESCREEN_RIGHT | FLAG_WIDESCREEN_CENTRE);
     while (NuFParGetWord(fp)) {
         // STRING: BIONICLE 0x5d95ac
@@ -485,7 +500,7 @@ void fnGUIWindowWidescreen(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be8e0
-void fnGUIWindowIcon(NUFPAR *fp) {
+static void fnGUIWindowIcon(NUFPAR *fp) {
     NuFParGetWord(fp);
     NuStrLwr(fp->wbuff, fp->wbuff);
     if (*fp->wbuff == '?') {
@@ -498,7 +513,7 @@ void fnGUIWindowIcon(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4be960
-void fnGUIWindowAlign(NUFPAR *fp) {
+static void fnGUIWindowAlign(NUFPAR *fp) {
     GUIText *text = pGUI.window->bolt_on_text;
     GUIWindow *parent = pGUI.window->parent;
 
@@ -541,7 +556,7 @@ void fnGUIWindowAlign(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4beb20
-void fnGUIWindowVAlign(NUFPAR *fp) {
+static void fnGUIWindowVAlign(NUFPAR *fp) {
     GUIText *text = pGUI.window->bolt_on_text;
     GUIWindow *parent = pGUI.window->parent;
 
@@ -581,17 +596,17 @@ void fnGUIWindowVAlign(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4becf0
-void fnGUIWindowNoBlockInput(NUFPAR *fp) {
+static void fnGUIWindowNoBlockInput(NUFPAR *fp) {
     pGUI.window->flags |= FLAG_NOBLOCKINPUT;
 }
 
 // FUNCTION: BIONICLE 0x4bed00
-void fnGUIWindowBlockInput(NUFPAR *fp) {
+static void fnGUIWindowBlockInput(NUFPAR *fp) {
     pGUI.window->flags &= ~FLAG_NOBLOCKINPUT;
 }
 
 // FUNCTION: BIONICLE 0x4bed10
-void fnGUIWindowAnimation(NUFPAR *fp) {
+static void fnGUIWindowAnimation(NUFPAR *fp) {
     int i;
     float len;
 
@@ -614,7 +629,7 @@ void fnGUIWindowAnimation(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4bedb0
-void fnGUIWindowTimeout(NUFPAR *fp) {
+static void fnGUIWindowTimeout(NUFPAR *fp) {
     pGUI.window->timeout = GUIGetFloat(fp);
 }
 
@@ -664,62 +679,62 @@ static void GUIWindowOnEvent(NUFPAR *fp, EVENTTYPE type) {
 }
 
 // FUNCTION: BIONICLE 0x4bef40
-void fnGUIWindowOnSelected(NUFPAR *fp) {
+static void fnGUIWindowOnSelected(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_SELECTED);
 }
 
 // FUNCTION: BIONICLE 0x4bef60
-void fnGUIWindowOnUnselected(NUFPAR *fp) {
+static void fnGUIWindowOnUnselected(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_UNSELECTED);
 }
 
 // FUNCTION: BIONICLE 0x4bef80
-void fnGUIWindowOnInfo(NUFPAR *fp) {
+static void fnGUIWindowOnInfo(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_INFO);
 }
 
 // FUNCTION: BIONICLE 0x4befa0
-void fnGUIWindowOnCreate(NUFPAR *fp) {
+static void fnGUIWindowOnCreate(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_CREATE);
 }
 
 // FUNCTION: BIONICLE 0x4befc0
-void fnGUIWindowOnActivate(NUFPAR *fp) {
+static void fnGUIWindowOnActivate(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_ACTIVATE);
 }
 
 // FUNCTION: BIONICLE 0x4befe0
-void fnGUIWindowOnDeActivate(NUFPAR *fp) {
+static void fnGUIWindowOnDeActivate(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_DEACTIVATE);
 }
 
 // FUNCTION: BIONICLE 0x4bf000
-void fnGUIWindowOnOpened(NUFPAR *fp) {
+static void fnGUIWindowOnOpened(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_OPENED);
 }
 
 // FUNCTION: BIONICLE 0x4bf020
-void fnGUIWindowOnClosing(NUFPAR *fp) {
+static void fnGUIWindowOnClosing(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_CLOSING);
 }
 
 // FUNCTION: BIONICLE 0x4bf040
-void fnGUIWindowOnDraw(NUFPAR *fp) {
+static void fnGUIWindowOnDraw(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_DRAW);
 }
 
 // FUNCTION: BIONICLE 0x4bf060
-void fnGUIWindowOnDrawOverride(NUFPAR *fp) {
+static void fnGUIWindowOnDrawOverride(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_DRAW_OVERRIDE);
 }
 
 // FUNCTION: BIONICLE 0x4bf080
-void fnGUIWindowOnProcess(NUFPAR *fp) {
+static void fnGUIWindowOnProcess(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_PROCESS);
 }
 
 // FUNCTION: BIONICLE 0x4bf0a0
-void fnGUIWindowOnBackout(NUFPAR *fp) {
+static void fnGUIWindowOnBackout(NUFPAR *fp) {
     GUIWindowOnEvent(fp, ON_BACKOUT);
 }
 
@@ -770,13 +785,13 @@ int GuiParserKeepPlatformTag(char *name) {
 }
 
 // FUNCTION: BIONICLE 0x4bf170
-void fnGUIPath(NUFPAR *fp) {
+static void fnGUIPath(NUFPAR *fp) {
     NuFParGetWord(fp);
     StrCpyInl(scriptpath, fp->wbuff);
 }
 
 // FUNCTION: BIONICLE 0x4bf1a0
-void fnGUIDefine(NUFPAR *fp) {
+static void fnGUIDefine(NUFPAR *fp) {
     char name[64];
     float val;
 
@@ -958,7 +973,7 @@ int GUIMaker::ParseFile(char *filename) {
 
 /* Records a command in the token buffer when a script is being saved. */
 // FUNCTION: BIONICLE 0x4bf750
-void GUIMaker::Tokenize(TOKEN token, unsigned char datasize, void *data) {
+__inline void GUIMaker::Tokenize(TOKEN token, unsigned char datasize, void *data) {
     if (m_Decrypting == 0 && m_TokenData != NULL) {
         if (m_TokenPtr + datasize + 2 <= m_TokenData + 0x19000) {
             *m_TokenPtr = (char)token;
@@ -1021,7 +1036,7 @@ template GUIStyle *MemoryPoolAllocator::CreateObject<GUIStyle>(MemoryPool<GUISty
 template GUIWindow *MemoryPoolAllocator::CreateObject<GUIWindow>(MemoryPool<GUIWindow> &Pool);
 
 // FUNCTION: BIONICLE 0x4bfbc0
-void fnGUIImageFile(NUFPAR *fp) {
+static void fnGUIImageFile(NUFPAR *fp) {
     NuFParGetWord(fp);
     NuStrCpy(pGUI.image->filename, fp->wbuff);
     // STRING: BIONICLE 0x5d96ac
@@ -1033,7 +1048,7 @@ void fnGUIImageFile(NUFPAR *fp) {
 }
 
 // FUNCTION: BIONICLE 0x4bfc30
-void fnGUIWindowDependency(NUFPAR *fp) {
+static void fnGUIWindowDependency(NUFPAR *fp) {
     NuFParGetWord(fp);
     NuStrToLower(fp->wbuff);
     // STRING: BIONICLE 0x5d96b4
@@ -1043,3 +1058,722 @@ void fnGUIWindowDependency(NUFPAR *fp) {
         pGUI.window->dependency = pGUIMaker->FindWindow(fp->wbuff);
     }
 }
+
+/* Adds the window's text, button or list bolt-on if it hasn't one. Not in the PS2's debug
+ * info (inlined there); 0 when the pool is full. */
+// FUNCTION: BIONICLE 0x4bfc90
+static int GUIWindowAddText() {
+    if (pGUI.window->bolt_on_text == NULL) {
+        pGUI.window->bolt_on_text = MemoryPoolAllocator::CreateObject<GUIText>(
+            theGuiMaker->CurrentBank().TextPool);
+        if (pGUI.window->bolt_on_text == NULL) {
+            return 0;
+        }
+        pGUI.window->bolt_on_text->owner = pGUI.window;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x4bfcf0
+static void fnGUIWindowText(NUFPAR *fp) {
+    char name[256];
+
+    if (GUIWindowAddText()) {
+        pGUI.window->bolt_on_text->wtext = NULL;
+        NuFParGetWord(fp);
+        if (*fp->wbuff == '?') {
+            NuFParGetWord(fp);
+            NuStrCpy(name, fp->wbuff);
+            pGUI.window->SetQuery(name, Q_TEXT, NuFParGetInt(fp));
+            return;
+        }
+        pGUI.window->bolt_on_text->wtext = NuStringTableGetByName(fp->wbuff);
+        if (pGUI.window->bolt_on_text->wtext != NULL) {
+            if (NuStringTableGetFormat() == 1) {
+                if (theGuiMaker->PreScanStringW(pGUI.window->bolt_on_text->wtext, 0, 0) >= 0) {
+                    pGUI.window->bolt_on_text->DoPreScanForCode = 1;
+                }
+            } else {
+                if (theGuiMaker->PreScanString(pGUI.window->bolt_on_text->wtext, 0, 0) >= 0) {
+                    pGUI.window->bolt_on_text->DoPreScanForCode = 1;
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bfe30
+static void fnGUIWindowMargin(NUFPAR *fp) {
+    if (GUIWindowAddText()) {
+        pGUI.window->bolt_on_text->margin_x = GUIGetFloat(fp);
+        pGUI.window->bolt_on_text->margin_y = GUIGetFloat(fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bfe70
+static int GUIWindowAddButton() {
+    if (pGUI.window->bolt_on_button == NULL) {
+        pGUI.window->bolt_on_button = MemoryPoolAllocator::CreateObject<GUIButton>(
+            theGuiMaker->CurrentBank().ButtonPool);
+        if (pGUI.window->bolt_on_button == NULL) {
+            return 0;
+        }
+        pGUI.window->bolt_on_button->owner = pGUI.window;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x4bfed0
+static void fnGUIWindowAction(NUFPAR *fp) {
+    int i;
+    int val;
+
+    if (GUIWindowAddButton()) {
+        for (i = 0; i < 3; i++) {
+            if (pGUI.window->bolt_on_button->action[i] == NULL) {
+                break;
+            }
+        }
+        if (i == 3) {
+            return;
+        }
+        if (i >= 0) {
+            NuFParGetWord(fp);
+            NuStrLwr(fp->wbuff, fp->wbuff);
+            pGUI.window->bolt_on_button->action[i] = pGUIMaker->FindAction(fp->wbuff);
+            NuFParGetWord(fp);
+            NuStrLwr(fp->wbuff, fp->wbuff);
+            if (*fp->wbuff != '\0') {
+                val = NuAToI(fp->wbuff);
+                if (val != 0) {
+                    pGUI.window->bolt_on_button->params[i] = (GUINamed *)val;
+                } else {
+                    pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindWindow(fp->wbuff);
+                    if (pGUI.window->bolt_on_button->params[i] == NULL) {
+                        pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindIcon(fp->wbuff);
+                    }
+                    if (pGUI.window->bolt_on_button->params[i] == NULL) {
+                        pGUI.window->bolt_on_button->params[i] = (GUINamed *)theGuiMaker->AllocString(fp->wbuff);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c0010
+static void fnGUIWindowTooltip(NUFPAR *fp) {
+    if (GUIWindowAddButton()) {
+        pGUI.window->bolt_on_button->tooltip[1] = NULL;
+        pGUI.window->bolt_on_button->tooltip[3] = NULL;
+        NuFParGetWord(fp);
+        if (strlen(fp->wbuff) != 0) {
+            if (*fp->wbuff == '?') {
+                NuFParGetWord(fp);
+                pGUI.window->SetQuery(fp->wbuff, Q_TOOLTIP, 0);
+            } else {
+                pGUI.window->bolt_on_button->tooltip[1] = NuStringTableGetByName(fp->wbuff);
+                pGUI.window->bolt_on_button->tooltip[3] = pGUI.window->bolt_on_button->tooltip[1];
+            }
+        }
+        NuFParGetWord(fp);
+        if (strlen(fp->wbuff) != 0) {
+            if (*fp->wbuff == '?') {
+                NuFParGetWord(fp);
+                pGUI.window->SetQuery(fp->wbuff, Q_TOOLTIP, 0);
+            } else {
+                pGUI.window->bolt_on_button->tooltip[3] = NuStringTableGetByName(fp->wbuff);
+            }
+        }
+        pGUI.window->bolt_on_button->tooltip[0] = pGUI.window->bolt_on_button->tooltip[1];
+        pGUI.window->bolt_on_button->tooltip[2] = pGUI.window->bolt_on_button->tooltip[3];
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c0140
+static void fnGUIWindowSlider(NUFPAR *fp) {
+    if (GUIWindowAddButton()) {
+        pGUI.window->bolt_on_button->slider_min = GUIGetInt(fp);
+        pGUI.window->bolt_on_button->slider_max = GUIGetInt(fp);
+        pGUI.window->bolt_on_button->slider_stepsize = GUIGetInt(fp);
+        pGUI.window->bolt_on_button->slider_value = pGUI.window->bolt_on_button->slider_min;
+        if (pGUI.window->bolt_on_button->slider_max - pGUI.window->bolt_on_button->slider_min > 100) {
+            pGUI.window->bolt_on_button->slider_value =
+                pGUI.window->bolt_on_button->slider_max / 2 + pGUI.window->bolt_on_button->slider_min;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c01d0
+static int GUIWindowAddList() {
+    if (pGUI.window->bolt_on_list == NULL) {
+        pGUI.window->bolt_on_list = MemoryPoolAllocator::CreateObject<GUIList>(
+            theGuiMaker->CurrentBank().ListPool);
+        if (pGUI.window->bolt_on_list == NULL) {
+            return 0;
+        }
+        pGUI.window->bolt_on_list->owner = pGUI.window;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x4c0230
+static void fnGUIListSpace(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        pGUI.window->bolt_on_list->space = GUIGetFloat(fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c0260
+static void fnGUIListHorizontal(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        pGUI.window->bolt_on_list->horizontal = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c0280
+static void fnGUIListPageScroll(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        pGUI.window->bolt_on_list->pagescroll = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c02a0
+static void fnGUIListConstrainX(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        pGUI.window->bolt_on_list->constrainX = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c02c0
+static void fnGUIListConstrainY(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        pGUI.window->bolt_on_list->constrainY = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c02e0
+static void fnGUIListDynamic(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        NuFParGetWord(fp);
+        if (*fp->wbuff == '?') {
+            NuFParGetWord(fp);
+            NuStrLwr(fp->wbuff, fp->wbuff);
+            pGUI.window->bolt_on_list->dynamic = theGuiMaker->FindQuery(fp->wbuff);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c0340
+static void fnGUIListWrap(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        pGUI.window->bolt_on_list->wrap = GUIGetInt(fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c0370
+static void fnGUIListLoop(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        pGUI.window->bolt_on_list->looping = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c0390
+static void fnGUIListSkipDead(NUFPAR *fp) {
+    if (GUIWindowAddList()) {
+        pGUI.window->bolt_on_list->skip_dead_buttons = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c03b0
+static void fnGUIWindowInclude(NUFPAR *fp) {
+    char fname[64];
+
+    NuFParGetWord(fp);
+    // STRING: BIONICLE 0x5d96c0
+    sprintf(fname, "%s\\%s.GUI", scriptpath, fp->wbuff);
+    NuFParSuspend(fp);
+    pGUIMaker->ParseFileWithinCommand(fname);
+    NuFParResume(fp);
+}
+
+// FUNCTION: BIONICLE 0x4c0420
+static void fnGUIDisplay(NUFPAR *fp) {
+    float w;
+    float h;
+
+    w = GUIGetInt(fp);
+    h = GUIGetInt(fp);
+    pGUIMaker->SetVirtualDisplaySize(w, h);
+    pGUIMaker->Tokenize(TOK_DISPLAY, 4, &w);
+}
+
+/* Creates the object a `Begin` names, adds it to its data bank's list, or for a window to
+ * its parent (or, if the parent is a list with a dynamic query, as the list's template). */
+// FUNCTION: BIONICLE 0x4c04c0
+static void fnParseBegin(short type) {
+    int bank;
+    GUIPTR parent;
+
+    bank = theGuiMaker->m_DataBankCurrent;
+    parent.named = NULL;
+    if (pGUIStack.Size() > 0) {
+        parent = *pGUIStack.Top();
+    }
+    switch (type) {
+    case 2:
+        pGUI.font = MemoryPoolAllocator::CreateObject<GUIFont>(theGuiMaker->m_DataBank[bank].FontPool);
+        pGUIMaker->m_DataBank[(char)bank].fonts.list.Append(pGUI.named);
+        break;
+    case 3:
+        pGUI.image = MemoryPoolAllocator::CreateObject<GUIImage>(theGuiMaker->m_DataBank[bank].ImagePool);
+        pGUIMaker->m_DataBank[(char)bank].images.list.Append(pGUI.named);
+        break;
+    case 4:
+        pGUI.movie = MemoryPoolAllocator::CreateObject<GUIMovie>(theGuiMaker->m_DataBank[bank].MoviePool);
+        pGUIMaker->m_DataBank[(char)bank].movies.list.Append(pGUI.named);
+        break;
+    case 5:
+        pGUI.icon = MemoryPoolAllocator::CreateObject<GUIIcon>(theGuiMaker->m_DataBank[bank].IconPool);
+        pGUIMaker->m_DataBank[(char)bank].icons.list.Append(pGUI.named);
+        break;
+    case 6:
+        pGUI.style = MemoryPoolAllocator::CreateObject<GUIStyle>(theGuiMaker->m_DataBank[bank].StylePool);
+        pGUIMaker->m_DataBank[(char)bank].styles.list.Append(pGUI.named);
+        break;
+    case 7:
+        pGUI.window = MemoryPoolAllocator::CreateObject<GUIWindow>(theGuiMaker->m_DataBank[bank].WindowPool);
+        if (pGUI.window != NULL) {
+            pGUI.window->active = 0;
+        }
+        if (parent.named == NULL) {
+            pGUIMaker->m_DataBank[(char)bank].windows.Append(pGUI.window);
+        }
+        pGUI.window->flags |= FLAG_NOBLOCKINPUT;
+        break;
+    case 8:
+    case 9:
+    case 10:
+        break;
+    }
+    if (parent.named != NULL) {
+        GUIList *list = parent.window->bolt_on_list;
+
+        if (list == NULL || list->dynamic == NULL) {
+            parent.window->childList.Append(pGUI.window);
+            pGUI.window->parent = parent.window;
+        } else if (list->template_win == NULL) {
+            list->template_win = pGUI.window;
+        }
+    }
+    pGUIStack.Push(pGUI);
+}
+
+// FUNCTION: BIONICLE 0x4c0720
+static void fnGUIBegin(NUFPAR *fp) {
+    char platformCheckBuff[256];
+    short type;
+
+    NuFParGetWord(fp);
+    NuStrCpy(platformCheckBuff, fp->lbuff);
+    if (GUIPlatformTag(platformCheckBuff) < 0) {
+        // STRING: BIONICLE 0x5c7610
+        while (NuStrICmp("End", fp->wbuff) != 0) {
+            NuFParGetWord(fp);
+            if (NuStrLen(fp->wbuff) == 0) {
+                if (!NuFParGetLine(fp)) {
+                    break;
+                }
+            }
+        }
+        return;
+    }
+    type = pGUIMaker->GetTypeId(fp->wbuff);
+    fnParseBegin(type);
+    pGUIMaker->Tokenize(TOK_BEGIN, 2, &type);
+    switch (type) {
+    case 2:
+        NuFParPushCom(fp, guiFont_com);
+        break;
+    case 3:
+        NuFParPushCom(fp, guiImage_com);
+        break;
+    case 4:
+        NuFParPushCom(fp, guiMovie_com);
+        break;
+    case 5:
+        NuFParPushCom(fp, guiIcon_com);
+        break;
+    case 6:
+        NuFParPushCom(fp, guiStyle_com);
+        break;
+    case 7:
+    case 8:
+    case 9:
+    case 10:
+        NuFParPushCom(fp, guiWindow_com);
+        break;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c0890
+static void fnGUIEnd(NUFPAR *fp) {
+    if (pGUI.named->type == 7) {
+        pGUI.window->OnEvent(ON_CREATE);
+    }
+    pGUIStack.Pop();
+    if (pGUIStack.Size() > 0) {
+        pGUI = *pGUIStack.Top();
+    } else {
+        pGUI.named = NULL;
+    }
+    NuFParPopCom(fp);
+    pGUIMaker->Tokenize(TOK_END, 0, NULL);
+}
+
+// FUNCTION: BIONICLE 0x4c0930
+static void fnGUIInclude(NUFPAR *fp) {
+    char fname[64];
+
+    NuFParGetWord(fp);
+    sprintf(fname, "%s\\%s.GUI", scriptpath, fp->wbuff);
+    NuFParSuspend(fp);
+    pGUIMaker->ParseFile(fname);
+    NuFParResume(fp);
+}
+
+// FUNCTION: BIONICLE 0x4c09a0
+static void fnGUILanguage(NUFPAR *fp) {
+    char data[256];
+    char datasize;
+    char file[256];
+    char label[64];
+    char language[64];
+    int lang;
+
+    NuFParGetWord(fp);
+    // STRING: BIONICLE 0x5d91d0
+    if (NuStrICmp(fp->wbuff, "english") == 0) {
+        lang = 1;
+        // STRING: BIONICLE 0x5d91c4
+    } else if (NuStrICmp(fp->wbuff, "japanese") == 0) {
+        lang = 0;
+        // STRING: BIONICLE 0x5d91bc
+    } else if (NuStrICmp(fp->wbuff, "french") == 0) {
+        lang = 2;
+        // STRING: BIONICLE 0x5d91b4
+    } else if (NuStrICmp(fp->wbuff, "spanish") == 0) {
+        lang = 3;
+        // STRING: BIONICLE 0x5d91ac
+    } else if (NuStrICmp(fp->wbuff, "german") == 0) {
+        lang = 4;
+        // STRING: BIONICLE 0x5d91a4
+    } else if (NuStrICmp(fp->wbuff, "italian") == 0) {
+        lang = 5;
+        // STRING: BIONICLE 0x5d919c
+    } else if (NuStrICmp(fp->wbuff, "dutch") == 0) {
+        lang = 6;
+        // STRING: BIONICLE 0x5d9190
+    } else if (NuStrICmp(fp->wbuff, "portuguese") == 0) {
+        lang = 7;
+        // STRING: BIONICLE 0x5d9184
+    } else if (NuStrICmp(fp->wbuff, "norwegian") == 0) {
+        lang = 15;
+        // STRING: BIONICLE 0x5d917c
+    } else if (NuStrICmp(fp->wbuff, "finnish") == 0) {
+        lang = 17;
+        // STRING: BIONICLE 0x5d9174
+    } else if (NuStrICmp(fp->wbuff, "danish") == 0) {
+        lang = 8;
+        // STRING: BIONICLE 0x5d916c
+    } else if (NuStrICmp(fp->wbuff, "polish") == 0) {
+        lang = 11;
+        // STRING: BIONICLE 0x5d9164
+    } else if (NuStrICmp(fp->wbuff, "russian") == 0) {
+        lang = 12;
+        // STRING: BIONICLE 0x5d91d8
+    } else if (NuStrICmp(fp->wbuff, "american") == 0) {
+        lang = 18;
+    } else {
+        lang = -1;
+    }
+    NuFParGetWord(fp);
+    NuStrCpy(file, fp->wbuff);
+    theGuiMaker->PlatformCheckFileName(file, "#SKU");
+    if (NuFParGetWord(fp)) {
+        NuStrCpy(label, fp->wbuff);
+    } else {
+        label[0] = '\0';
+    }
+    if (NuFParGetWord(fp)) {
+        NuStrCpy(language, fp->wbuff);
+    } else {
+        language[0] = '\0';
+    }
+    NuFParSuspend(fp);
+    theGuiMaker->SetLanguage(NuLanguageGet());
+    theGuiMaker->SetStringTable((char)lang, file, label, language);
+    if ((char)lang == theGuiMaker->current_language) {
+        theGuiMaker->LoadStrings();
+        // STRING: BIONICLE 0x5d9608
+        GuiSetVirtualKeyboardLetters(NuStringTableGetByName("VK_LETTERS"));
+    }
+    NuFParResume(fp);
+    data[0] = (char)lang;
+    datasize = NuStrLen(fp->wbuff);
+    data[1] = datasize;
+    NuStrCpy(&data[2], fp->wbuff);
+    pGUIMaker->Tokenize(TOK_LANGUAGE, datasize + 2, data);
+}
+
+// FUNCTION: BIONICLE 0x4c0cf0
+static void fnGUIDatabank(NUFPAR *fp) {
+    struct {
+        char bank;
+        char data[33];
+    } l;
+
+    l.bank = NuFParGetInt(fp);
+    NuFParGetWord(fp);
+    NuStrCpy(l.data, fp->wbuff);
+    theGuiMaker->RegisterDataBank(l.bank, l.data);
+    pGUIMaker->Tokenize(TOK_DATABANK, 33, &l);
+}
+
+// FUNCTION: BIONICLE 0x4c0db0
+static void fnGUIPakFile(NUFPAR *fp) {
+    int dataset;
+    int perm;
+    char filename[256];
+
+    dataset = NuFParGetInt(fp);
+    NuFParGetWord(fp);
+    NuStrCpy(filename, fp->wbuff);
+    perm = NuFParGetInt(fp);
+    theGuiMaker->PlatformCheckFileName(filename, "#SKU");
+    theGuiMaker->LocaliseFileName(filename, "#LAN");
+    theGuiMaker->RegisterPakFile(dataset, filename, perm);
+}
+
+// FUNCTION: BIONICLE 0x4c0e50
+int GUIMaker::LoadScript(char *filename) {
+    int ret;
+    char local_define_names[100][16];
+    float local_define_values[100];
+    char txt[256];
+
+    ret = 0;
+    pGUIStack.ix = 0;
+    define_names = (char *)local_define_names;
+    pGUIMaker = this;
+    pGUI.named = NULL;
+    define_values = local_define_values;
+    if (m_UseRawScripts == 0) {
+        if (NuStrLen(filename) > 0) {
+            // STRING: BIONICLE 0x5d56c8
+            sprintf(txt, "%sc", filename);
+            ret = ParseFile(txt);
+            if (ret == 0) {
+                ret = ParseFile(filename);
+            }
+        }
+    } else {
+        ret = ParseFile(filename);
+    }
+    define_names = NULL;
+    define_values = NULL;
+    return ret;
+}
+
+// GLOBAL: BIONICLE 0x607c78
+NUFPCOMJMP guiFont_com[5] = {
+    // STRING: BIONICLE 0x5c9e60
+    {"Name", fnGUIName},
+    {"End", fnGUIEnd},
+    // STRING: BIONICLE 0x5d9570
+    {"File", fnGUIFontFile},
+    // STRING: BIONICLE 0x5d9568
+    {"Scale", fnGUIFontScale},
+};
+
+// GLOBAL: BIONICLE 0x607ca0
+NUFPCOMJMP guiImage_com[7] = {
+    {"Name", fnGUIName},
+    {"End", fnGUIEnd},
+    {"File", fnGUIImageFile},
+    // STRING: BIONICLE 0x5d9560
+    {"Alpha", fnGUIImageAlpha},
+    // STRING: BIONICLE 0x5d9558
+    {"Clamped", fnGUIImageClamped},
+    // STRING: BIONICLE 0x5d954c
+    {"Unfiltered", fnGUIImageUnfiltered},
+};
+
+// GLOBAL: BIONICLE 0x607cd8
+NUFPCOMJMP guiMovie_com[4] = {
+    {"Name", fnGUIName},
+    {"End", fnGUIEnd},
+    {"File", fnGUIMovieFile},
+};
+
+// GLOBAL: BIONICLE 0x607cf8
+NUFPCOMJMP guiIcon_com[10] = {
+    {"Name", fnGUIName},
+    {"End", fnGUIEnd},
+    // STRING: BIONICLE 0x5d9544
+    {"Image", fnGUIIconImage},
+    // STRING: BIONICLE 0x5d953c
+    {"Movie", fnGUIIconMovie},
+    // STRING: BIONICLE 0x5cdb04
+    {"Coords", fnGUIIconCoords},
+    // STRING: BIONICLE 0x5d9534
+    {"NCoords", fnGUIIconNCoords},
+    // STRING: BIONICLE 0x5ccd98
+    {"Colour", fnGUIIconColour},
+    // STRING: BIONICLE 0x5d9528
+    {"UVScroll", fnGUIIconUVScroll},
+    // STRING: BIONICLE 0x5d9520
+    {"Solid", fnGUIIconSolid},
+};
+
+// GLOBAL: BIONICLE 0x607d48
+NUFPCOMJMP guiStyle_com[11] = {
+    {"Name", fnGUIName},
+    {"End", fnGUIEnd},
+    // STRING: BIONICLE 0x5d9518
+    {"Font", fnGUIStyleFont},
+    // STRING: BIONICLE 0x5d9508
+    {"BackgroundIcon", fnGUIStyleBackgroundIcon},
+    // STRING: BIONICLE 0x5d94f4
+    {"BackgroundColour", fnGUIStyleBackgroundColour},
+    // STRING: BIONICLE 0x5d94e8
+    {"BorderIcon", fnGUIStyleBorderIcon},
+    // STRING: BIONICLE 0x5d94d8
+    {"BorderColour", fnGUIStyleBorderColour},
+    // STRING: BIONICLE 0x5d94c8
+    {"BorderThickness", fnGUIStyleBorderThickness},
+    // STRING: BIONICLE 0x5d94c0
+    {"Outline", fnGUIStyleOutline},
+    // STRING: BIONICLE 0x5d94b0
+    {"OutlineColour", fnGUIStyleOutlineColour},
+};
+
+// GLOBAL: BIONICLE 0x607dc0
+NUFPCOMJMP guiWindow_com[51] = {
+    {"Name", fnGUIName},
+    {"End", fnGUIEnd},
+    // STRING: BIONICLE 0x5c7904
+    {"Begin", fnGUIBegin},
+    // STRING: BIONICLE 0x5d9470
+    {"Position", fnGUIWindowPosition},
+    // STRING: BIONICLE 0x5d9468
+    {"Size", fnGUIWindowSize},
+    // STRING: BIONICLE 0x5d9460
+    {"Pivot", fnGUIWindowPivot},
+    // STRING: BIONICLE 0x5d9454
+    {"AnimPivot", fnGUIWindowAnimPivot},
+    // STRING: BIONICLE 0x5d944c
+    {"Angle", fnGUIWindowAngle},
+    // STRING: BIONICLE 0x5d9444
+    {"ZOrder", fnGUIWindowZOrder},
+    {"Alpha", fnGUIWindowAlpha},
+    // STRING: BIONICLE 0x5d943c
+    {"Style", fnGUIWindowStyle},
+    // STRING: BIONICLE 0x5d9434
+    {"Icon", fnGUIWindowIcon},
+    // STRING: BIONICLE 0x5d942c
+    {"Align", fnGUIWindowAlign},
+    // STRING: BIONICLE 0x5d9424
+    {"VAlign", fnGUIWindowVAlign},
+    // STRING: BIONICLE 0x5d941c
+    {"State", fnGUIWindowState},
+    // STRING: BIONICLE 0x5d9414
+    {"Hold", fnGUIWindowHold},
+    // STRING: BIONICLE 0x5d9408
+    {"Widescreen", fnGUIWindowWidescreen},
+    // STRING: BIONICLE 0x5d93fc
+    {"Animation", fnGUIWindowAnimation},
+    // STRING: BIONICLE 0x5d93f4
+    {"Depends", fnGUIWindowDependency},
+    // STRING: BIONICLE 0x5d93ec
+    {"Timeout", fnGUIWindowTimeout},
+    // STRING: BIONICLE 0x5d93e4
+    {"Looping", (nufpcomfn *)NuEmptyFolded},
+    // STRING: BIONICLE 0x5d93d8
+    {"BlockInput", fnGUIWindowBlockInput},
+    // STRING: BIONICLE 0x5d93c8
+    {"NoBlockInput", fnGUIWindowNoBlockInput},
+    // STRING: BIONICLE 0x5d93bc
+    {"OnActivate", fnGUIWindowOnActivate},
+    // STRING: BIONICLE 0x5d93ac
+    {"OnDeActivate", fnGUIWindowOnDeActivate},
+    // STRING: BIONICLE 0x5d93a0
+    {"OnOpened", fnGUIWindowOnOpened},
+    // STRING: BIONICLE 0x5d9394
+    {"OnClosing", fnGUIWindowOnClosing},
+    // STRING: BIONICLE 0x5d938c
+    {"OnDraw", fnGUIWindowOnDraw},
+    // STRING: BIONICLE 0x5d937c
+    {"OnDrawOverride", fnGUIWindowOnDrawOverride},
+    // STRING: BIONICLE 0x5d9370
+    {"OnProcess", fnGUIWindowOnProcess},
+    // STRING: BIONICLE 0x5d9364
+    {"OnBackout", fnGUIWindowOnBackout},
+    // STRING: BIONICLE 0x5d9358
+    {"OnCreate", fnGUIWindowOnCreate},
+    // STRING: BIONICLE 0x5d9350
+    {"Include", fnGUIWindowInclude},
+    // STRING: BIONICLE 0x5d9348
+    {"Text", fnGUIWindowText},
+    // STRING: BIONICLE 0x5d9340
+    {"Margin", fnGUIWindowMargin},
+    // STRING: BIONICLE 0x5c9e44
+    {"Action", fnGUIWindowAction},
+    // STRING: BIONICLE 0x5d9334
+    {"OnSelected", fnGUIWindowOnSelected},
+    // STRING: BIONICLE 0x5d932c
+    {"OnInfo", fnGUIWindowOnInfo},
+    // STRING: BIONICLE 0x5d931c
+    {"OnUnselected", fnGUIWindowOnUnselected},
+    // STRING: BIONICLE 0x5d9314
+    {"Slider", fnGUIWindowSlider},
+    // STRING: BIONICLE 0x5d930c
+    {"Tooltip", fnGUIWindowTooltip},
+    // STRING: BIONICLE 0x5d9300
+    {"ConstrainX", fnGUIListConstrainX},
+    // STRING: BIONICLE 0x5d92f4
+    {"ConstrainY", fnGUIListConstrainY},
+    // STRING: BIONICLE 0x5d92ec
+    {"Wrap", fnGUIListWrap},
+    // STRING: BIONICLE 0x5d92e4
+    {"Loop", fnGUIListLoop},
+    // STRING: BIONICLE 0x5d92dc
+    {"Space", fnGUIListSpace},
+    // STRING: BIONICLE 0x5d92d4
+    {"Dynamic", fnGUIListDynamic},
+    // STRING: BIONICLE 0x5d92c8
+    {"Horizontal", fnGUIListHorizontal},
+    // STRING: BIONICLE 0x5d92bc
+    {"PageScroll", fnGUIListPageScroll},
+    // STRING: BIONICLE 0x5d92ac
+    {"SkipDeadButtons", fnGUIListSkipDead},
+};
+
+// GLOBAL: BIONICLE 0x607f58
+NUFPCOMJMP guiMaker_com[9] = {
+    // STRING: BIONICLE 0x5d92a4
+    {"Path", fnGUIPath},
+    // STRING: BIONICLE 0x5d929c
+    {"Display", fnGUIDisplay},
+    {"Begin", fnGUIBegin},
+    {"Include", fnGUIInclude},
+    // STRING: BIONICLE 0x5d9294
+    {"Define", fnGUIDefine},
+    // STRING: BIONICLE 0x5cd484
+    {"Language", fnGUILanguage},
+    // STRING: BIONICLE 0x5d9288
+    {"Databank", fnGUIDatabank},
+    // STRING: BIONICLE 0x5d9280
+    {"PakFile", fnGUIPakFile},
+};
+

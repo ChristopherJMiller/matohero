@@ -127,22 +127,61 @@ public:
 
     virtual void SetName(char *name);
     virtual char *GetName();
-    virtual int GetNameLength();
-    virtual void Process();
+    /* Folded with other classes' empty functions (0x502810, 0x49ef90, 0x48a030). */
+    virtual int GetNameLength() { return 0; }
+    virtual void Process() {}
     virtual void Initialise();
-    virtual void Load();
+    virtual void Load() {}
     virtual int Unload();
+};
+
+struct CSListHeader {
+    GUINamed *head;
+    GUINamed *tail;
+    int m_count;
+
+    __forceinline void Append(GUINamed *n) {
+        n->next = NULL;
+        n->prev = tail;
+        if (tail != NULL) {
+            tail->next = n;
+        }
+        tail = n;
+        if (head == NULL) {
+            head = n;
+        }
+        m_count++;
+    }
 };
 
 class GUINamedList : public MemoryPoolAllocator {
 public:
-    GUINamed *head;
-    GUINamed *tail;
-    int m_count;
+    CSListHeader list;
     int pc_unknown;
 };
 
-class GUIWindowList : public GUINamedList {};
+class GUIWindowList : public GUINamedList {
+public:
+    void Append(GUIWindow *w);
+};
+
+template <class T, int N> struct CStack {
+    T data[N];
+    int ix;
+
+    int Size() { return ix; }
+    void Push(T v) {
+        if (ix < N) {
+            data[ix] = v;
+            ix++;
+        }
+    }
+    T Pop() {
+        ix--;
+        return data[ix];
+    }
+    T *Top() { return &data[ix - 1]; }
+};
 
 class GUIAction : public GUINamed {
 public:
@@ -264,6 +303,7 @@ public:
     GUIWindow *owner;
     char type;
     void *tooltip[4];
+    int pc_unknown[2];
     short slider_value;
     short slider_stepsize;
     short slider_min;
@@ -301,7 +341,7 @@ public:
     int skip_dead_buttons : 1;
     int pad2 : 1;
     int pad3 : 1;
-    short wrap;
+    int wrap;
     float scrollOffset;
 
     GUIList();
@@ -351,6 +391,7 @@ public:
 
     GUIWindow();
     void CreateBoltOnInteraction();
+    int OnEvent(EVENTTYPE type);
     void SetQuery(char *text, QUERYTYPE type, int param);
     void SetParentAnimated();
     virtual GUIWindow *ContainsPoint(float x, float y);
@@ -364,19 +405,51 @@ public:
     virtual void Draw();
 };
 
+struct GuiDataBank {
+    char pad0[0xa0];
+    MemoryPool<GUIFont> FontPool;
+    MemoryPool<GUIImage> ImagePool;
+    MemoryPool<GUIMovie> MoviePool;
+    MemoryPool<GUIIcon> IconPool;
+    MemoryPool<GUIStyle> StylePool;
+    MemoryPool<GUIWindow> WindowPool;
+    char pad1[0x20];
+    MemoryPool<GUIText> TextPool;
+    MemoryPool<GUIButton> ButtonPool;
+    MemoryPool<GUIList> ListPool;
+    char pad2[0x280 - 0x1e0];
+    GUINamedList fonts;
+    GUINamedList images;
+    GUINamedList movies;
+    GUINamedList icons;
+    GUINamedList styles;
+    GUIWindowList windows;
+    char pad3[0x6d8 - 0x310];
+};
+
 class GUIMaker : public MemoryPoolAllocator {
 public:
     char pad0[0x100 - 8];
     int current_language;
-    char pad1[0xf7c - 0x104];
+    char pad1[0x108 - 0x104];
+    char *define_names;
+    float *define_values;
+    char pad2[0x378 - 0x110];
+    int m_DataBankCurrent;
+    GuiDataBank *m_DataBank;
+    char pad3[0xf7c - 0x380];
     int m_Decrypting;
     char *m_TokenData;
     char *m_TokenPtr;
+    char pad4[0x101c - 0xf88];
+    int m_UseRawScripts;
 
+    GuiDataBank &CurrentBank() { return m_DataBank[m_DataBankCurrent]; }
     void Tokenize(TOKEN token, unsigned char datasize, void *data);
     void LocaliseFileName(char *input, char *mask);
     void PlatformCheckFileName(char *input, char *mask);
     void ParseFileWithinCommand(char *filename);
+    int LoadScript(char *filename);
     int ParseFile(char *filename);
     float GetDefine(char *name);
     void AddDefine(char *name, float value);
@@ -387,6 +460,17 @@ public:
     GUIStyle *FindStyle(char *name);
     GUIWindow *FindWindow(char *name);
     GUIAction *FindAction(char *name);
+    GUIQuery *FindQuery(char *name);
+    char *AllocString(char *str);
+    void SetVirtualDisplaySize(float w, float h);
+    int GetTypeId(char *name);
+    void RegisterDataBank(char bank, char *name);
+    void RegisterPakFile(int dataset, char *filename, int perm);
+    void SetLanguage(int language);
+    void SetStringTable(int language, char *file, char *label, char *lang);
+    void LoadStrings();
+    int PreScanStringW(void *text, int a, int b);
+    int PreScanString(void *text, int a, int b);
 };
 
 union GUIPTR {
@@ -401,6 +485,7 @@ union GUIPTR {
 
 extern GUIMaker *theGuiMaker;
 
+void GuiSetVirtualKeyboardLetters(void *letters);
 int GUIGetInt(NUFPAR *fp);
 float GUIGetFloat(NUFPAR *fp);
 void GUIGetOptionalFloat(NUFPAR *fp, float *val);

@@ -1,0 +1,5 @@
+#include "gui/guimaker/guimaker.h"
+
+// STUB: BIONICLE 0x4b4e70
+void GUIWindow::Update() {
+}
