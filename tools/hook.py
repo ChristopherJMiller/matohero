@@ -76,8 +76,25 @@ def parse_map(path):
     return out
 
 
+# The first line of a function definition (one-line signatures, as reccmp needs).
+FUNC_START = re.compile(r"^[A-Za-z_][^;=(]*?\b(\w+)\s*\([^;]*\)\s*\{\s*$")
+
+
+def enclosing_function(lines, i):
+    """Name of the function whose body line i is in, or None at file scope."""
+    for line in reversed(lines[:i]):
+        if line.startswith("}"):
+            return None
+        m = FUNC_START.match(line)
+        if m:
+            return m.group(1)
+    return None
+
+
 def annotations():
-    """(kind, address, source file, following code line) for every marker in src/."""
+    """(kind, address, source file, following code line, enclosing function or None) for
+    every marker in src/. Comment lines between a marker and its code (another marker, a
+    `// STRING:` one) are skipped."""
     out = []
     for src in sorted((ROOT / "src").rglob("*")):
         if src.suffix.lower() not in (".c", ".cpp"):
@@ -86,8 +103,8 @@ def annotations():
         for i, line in enumerate(lines):
             m = MARKER.match(line)
             if m:
-                nxt = next((l for l in lines[i + 1:] if l.strip() and not MARKER.match(l)), "")
-                out.append((m.group(1), int(m.group(2), 16), src, nxt))
+                nxt = next((l for l in lines[i + 1:] if l.strip() and not l.lstrip().startswith("//")), "")
+                out.append((m.group(1), int(m.group(2), 16), src, nxt, enclosing_function(lines, i)))
     return out
 
 
@@ -115,8 +132,12 @@ def library_functions():
 
 
 def global_name(code_line):
-    """'unsigned int nu_current_thread_id;' -> 'nu_current_thread_id'."""
-    m = re.search(r"(\w+)\s*(\[[^\]]*\])?\s*(=|;)", code_line)
+    """'unsigned int nu_current_thread_id;' -> 'nu_current_thread_id'. Also arrays of any
+    rank ('t[16][257];') and function pointers ('void (*fn)();')."""
+    m = re.search(r"\(\s*\*\s*(\w+)\s*\)\s*\(", code_line)
+    if m:
+        return m.group(1)
+    m = re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*(=|;)", code_line)
     return m.group(1) if m else None
 
 
@@ -190,17 +211,28 @@ def main():
     obj_paths = {p.name: p for p in (BUILD / "obj").rglob("*.obj")}
 
     # Annotated globals -> the symbol their object defines (static or not).
+    # A function's static is `?name@?1??function@@9@9`. An annotation that doesn't resolve
+    # would leave the DLL using a private copy of the data, so it stops the build below.
     globals_by_obj = collections.defaultdict(dict)  # object -> {symbol: (address, static)}
-    for kind, addr, src, code in annotations():
-        name = global_name(code) if kind == "GLOBAL" else None
-        path = obj_paths.get(src.with_suffix(".obj").name)
-        if not name or not path:
+    unresolved = collections.defaultdict(list)  # object -> [(address, source, code)]
+    for kind, addr, src, code, func in annotations():
+        if kind != "GLOBAL":
             continue
-        for _, sym, value, section, storage in coffpatch.symbols(path.read_bytes()):
+        name = global_name(code)
+        path = obj_paths.get(src.with_suffix(".obj").name)
+        if not path:
+            continue
+        for _, sym, value, section, storage in coffpatch.symbols(path.read_bytes()) if name else []:
             defined = section > 0 or (section == 0 and value > 0)  # value>0: communal
-            if defined and (sym == "_" + name or sym.startswith(f"?{name}@@3")):
+            if func:
+                found = sym.startswith(f"?{name}@?") and f"??{func}@" in sym
+            else:
+                found = sym == "_" + name or sym.startswith(f"?{name}@@3")
+            if defined and found:
                 globals_by_obj[path.name][sym] = (addr, storage == 3)
                 break
+        else:
+            unresolved[path.name].append((addr, src.relative_to(ROOT), code.strip()))
     data_names = set()
     for syms in globals_by_obj.values():
         for sym, (addr, static) in syms.items():
@@ -214,6 +246,11 @@ def main():
     # (Only our own objects: not library members such as LIBCMT's or import thunks.)
     include = sorted({obj for _, status, obj in funcs.values()
                       if status == "matched" and obj in obj_paths})
+    missing = [(objname, *u) for objname in include for u in unresolved.get(objname, [])]
+    if missing:
+        for objname, addr, src, code in missing:
+            print(f"{src}: GLOBAL {addr:#x} not found in {objname}: {code}", file=sys.stderr)
+        sys.exit(f"{len(missing)} annotated globals can't be bound to the exe; the DLL would use its own copies")
     hooks, objs, unbound = [], [], 0
     lib = library_functions()
     (OUT / "obj").mkdir(parents=True, exist_ok=True)
