@@ -137,6 +137,36 @@ def compile_one(lib, cfg, src, force):
     return obj, (out or None)
 
 
+def compile_stubs(srcs, force):
+    """Compile the stubs in src/stubs/ in one cl run per language: each is one small
+    function, so compiled one by one they'd mostly pay Wine's startup. Returns
+    {source: (object or None, message)}."""
+    outdir = BUILD / "obj" / "stubs"
+    newest_header = headers_mtime()
+    results, stale = {}, []
+    for src in srcs:
+        obj = outdir / (src.stem + ".obj")
+        if not force and obj.exists() and obj.stat().st_mtime >= max(src.stat().st_mtime, newest_header):
+            results[src] = (obj, None)
+        else:
+            obj.unlink(missing_ok=True)
+            stale.append(src)
+    for suffix in (".c", ".cpp"):
+        batch = [s for s in stale if s.suffix.lower() == suffix]
+        if not batch:
+            continue
+        out = compile_many(batch, outdir, project="stubs")
+        noise = {s.name for s in batch} | {"Compiling...", "Generating Code..."}
+        msg = "\n".join(l for l in out.splitlines() if l.strip() and l.strip() not in noise)
+        for s in batch:
+            obj = outdir / (s.stem + ".obj")
+            results[s] = (obj if obj.exists() else None, None)
+        if msg:
+            first = next((s for s in batch if results[s][0] is None), batch[0])
+            results[first] = (results[first][0], f"src/stubs/*{suffix}:\n{msg}")
+    return results
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--clean", action="store_true", help="remove build/ first")
@@ -148,8 +178,13 @@ def main():
     BUILD.mkdir(exist_ok=True)
 
     jobs = list(sources())
+    batched = {src for lib, _, src in jobs if src.parent == SRC / "stubs"}
+    single = [j for j in jobs if j[2] not in batched]
     with ThreadPoolExecutor(args.j) as pool:
-        results = list(pool.map(lambda j: compile_one(*j, args.clean), jobs))
+        stubs = pool.submit(compile_stubs, sorted(batched), args.clean)
+        done = dict(zip([src for _, _, src in single], pool.map(lambda j: compile_one(*j, args.clean), single)))
+        done.update(stubs.result())
+    results = [done[src] for _, _, src in jobs]
     failed = False
     for obj, msg in results:
         if msg:

@@ -352,6 +352,7 @@ def merge(args):
             if not state:
                 sys.exit("no merge in progress")
             git("reset", "--hard", "HEAD", cwd=st)
+            shutil.copy(st / "build" / "report.base.json", st / "build" / "report.json")
             del record["merging"]
             save_info(st, record)
             print(f"dropped the merge of {state['branch']}; staging is at {git('rev-parse', '--short', 'HEAD', cwd=st)}")
