@@ -99,8 +99,9 @@ void PcRelaunchMediaCenter(void);
 void PCShutdownPlatform(void);
 void PCShutdownRender(void);
 
-/* InputEnumDevices, DirectInput's callback for each joystick (not decompiled yet). */
-int __stdcall InputEnumDevices(const void *instance, void *ref);
+/* InputEnumDevices, DirectInput's callback for each joystick. */
+struct PC_DI_DEVICE_INSTANCE;
+int __stdcall InputEnumDevices(const PC_DI_DEVICE_INSTANCE *instance, void *ref);
 
 /* The PC layer's "application is active" flag (pc/pcapi_stubs.c). */
 extern int pc_app_active;
@@ -1997,6 +1998,206 @@ static char pc_key_state_index;
 
 // GLOBAL: BIONICLE 0x34d7349
 static char pc_mouse_state_index;
+
+/* DIDEVICEINSTANCEA, as EnumDevices passes it (only the fields used here). */
+struct PC_DI_DEVICE_INSTANCE {
+    DWORD size;               /* 0x000 */
+    GUID instance;            /* 0x004 */
+    GUID product;             /* 0x014 */
+    DWORD dev_type;           /* 0x024: the type in the low byte */
+    char instance_name[260];  /* 0x028 */
+    char product_name[260];   /* 0x12c */
+};
+
+/* DIDEVCAPS. */
+struct PC_DI_DEVICE_CAPS { /* size 0x2c */
+    DWORD size;
+    DWORD flags;
+    DWORD dev_type;
+    DWORD axes;
+    DWORD buttons;
+    DWORD povs;
+    DWORD ff_sample_period;
+    DWORD ff_min_time_resolution;
+    DWORD firmware_revision;
+    DWORD hardware_revision;
+    DWORD ff_driver_version;
+};
+
+/* Whether a product GUID is an XInput pad (Microsoft's WMI sample, src/stubs), and the
+ * joystick data format (dinput8.lib's, linked into the exe). */
+extern "C" BOOL IsXInputProduct(const GUID *product);
+extern "C" const unsigned char c_dfDIJoystick2[];
+
+void ConfigureJoystickRanges(NuKeyboardDevice *device);
+
+/* dinput.h's DIJOYSTATE2, for its field offsets (the data format the joysticks use). */
+struct DIJOYSTATE2 {
+    LONG lX, lY, lZ, lRx, lRy, lRz;
+    LONG rglSlider[2];
+    DWORD rgdwPOV[4];
+    BYTE rgbButtons[128];
+    LONG lVX, lVY, lVZ, lVRx, lVRy, lVRz;
+    LONG rglVSlider[2];
+    LONG lAX, lAY, lAZ, lARx, lARy, lARz;
+    LONG rglASlider[2];
+    LONG lFX, lFY, lFZ, lFRx, lFRy, lFRz;
+    LONG rglFSlider[2];
+};
+
+#define DIJOFS_SLIDER(n) (FIELD_OFFSET(DIJOYSTATE2, rglSlider) + (n) * sizeof(LONG))
+
+/* Gives every axis of a joystick the range -32768 to 32767 (DIPROP_RANGE, by offset). */
+// FUNCTION: BIONICLE 0x579060
+void ConfigureJoystickRanges(NuKeyboardDevice *device) {
+    PC_DI_PROPRANGE range;
+    long hr;
+
+    if (device == NULL) {
+        return;
+    }
+    range.size = sizeof(PC_DI_PROPRANGE);
+    range.header_size = 0x10;
+    range.how = 1;
+    range.min = -32768;
+    range.max = 32767;
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lX);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lY);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lZ);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lRx);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lRy);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lRz);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = DIJOFS_SLIDER(0);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = DIJOFS_SLIDER(1);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lVX);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lVY);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lVZ);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lVRx);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lVRy);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lVRz);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, rglVSlider[0]);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, rglVSlider[1]);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lAX);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lAY);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lAZ);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lARx);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lARy);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lARz);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, rglASlider[0]);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, rglASlider[1]);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lFX);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lFY);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lFZ);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lFRx);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lFRy);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, lFRz);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, rglFSlider[0]);
+    hr = device->SetProperty((const void *)4, &range);
+    range.object = FIELD_OFFSET(DIJOYSTATE2, rglFSlider[1]);
+    hr = device->SetProperty((const void *)4, &range);
+}
+
+/* DirectInput's callback for each game controller: an XInput pad takes the next of ports
+ * 0-3 (the XInput code reads it), any other joystick or gamepad the first free one of
+ * ports 4-9, set up with its capabilities, the joystick data format and the axis ranges.
+ * Either way the port's preferred configuration is bound. */
+// FUNCTION: BIONICLE 0x579440
+extern "C" int __stdcall InputEnumDevices(const PC_DI_DEVICE_INSTANCE *instance, void *ref) {
+    PC_DI_DEVICE_CAPS joy_caps;
+    int name_len;
+    int name_size;
+    NuKeyboardDevice *di_device;
+    HRESULT hr;
+    PC_INPUT_RUNTIME *runtime;
+    NuDirectInput *dinput;
+    PC_INPUT_DEVICE *device_records;
+    int i;
+
+    runtime = PcInput_GetRuntime();
+    device_records = runtime->devices;
+    if (IsXInputProduct(&instance->product)) {
+        i = pc_joystick_count;
+        *(GUID *)&device_records[i].product_id = instance->product;
+        name_size = strlen(instance->product_name);
+        if (name_size > 127) {
+            name_size = 127;
+        }
+        memset(device_records[i].name, 0, 127);
+        NuMemMove(device_records[i].name, (void *)instance->product_name, name_size);
+        device_records[i].kind = 4;
+        device_records[i].capabilities_valid = 0;
+        runtime->BindPreferredConfig(7, i);
+        pc_joystick_count++;
+        return 1;
+    }
+    dinput = nu_keyboard_owner.GetDirectInput();
+    switch (instance->dev_type & 0xff) {
+    case 0x14: /* DI8DEVTYPE_JOYSTICK */
+    case 0x15: /* DI8DEVTYPE_GAMEPAD */
+        hr = dinput->CreateDevice(&instance->instance, &di_device, NULL);
+        if (hr >= 0) {
+            for (i = 4; i < 10; i++) {
+                if (device_records[i].kind == 0) {
+                    joy_caps.size = sizeof(PC_DI_DEVICE_CAPS);
+                    hr = di_device->GetCapabilities(&joy_caps);
+                    device_records[i].capabilities_valid = hr == 0;
+                    device_records[i].button_count = (char)joy_caps.buttons;
+                    device_records[i].pov_count = joy_caps.povs;
+                    device_records[i].axis_count = joy_caps.axes;
+                    device_records[i].kind = 3;
+                    device_records[i].config_dirty = 1;
+                    device_records[i].device = di_device;
+                    *(GUID *)&device_records[i].product_id = instance->product;
+                    name_len = strlen(instance->product_name);
+                    if (name_len > 127) {
+                        name_len = 127;
+                    }
+                    memset(device_records[i].name, 0, 127);
+                    NuMemMove(device_records[i].name, (void *)instance->product_name, name_len);
+                    hr = di_device->SetDataFormat(c_dfDIJoystick2);
+                    hr = di_device->SetCooperativeLevel(pc_hwnd, 9);
+                    hr = di_device->Acquire();
+                    ConfigureJoystickRanges(di_device);
+                    runtime->BindPreferredConfig(7, i);
+                    nu_keyboard_owner.device_count++;
+                    break;
+                }
+            }
+        }
+        break;
+    }
+    return 1;
+}
 
 /* The DirectInput object. */
 // FUNCTION: BIONICLE 0x579790

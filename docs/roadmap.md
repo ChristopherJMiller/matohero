@@ -2087,10 +2087,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `NuRndr*VertexBuffer` (`0x53b3f0`/`0x53b3c0`), `NuDlist*VertexBuffer`
         (`0x558ce0`/`0x558cf0`), `DebrisCreateD3DBuffers` (`0x534050`). Not exercised by the
         smoke test (it never resets or shuts down).
+      - `ConfigureJoystickRanges` (`0x579060`) and `InputEnumDevices` (`0x579440`) exact;
+        `IsXInputProduct` (`0x578c40`) stubbed, `c_dfDIJoystick2` (`0x5eade4`) a placeholder
+        global (the hook binds the exe's), `strlen` annotated. Not exercised: headless Wine
+        has no joysticks.
       - Left in `pcapi.cpp`: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter:
         needs `0x5c4fe0`),
-        `IsXInputProduct`, `ConfigureJoystickRanges`, `InputEnumDevices`,
-        `NuKeyboardOwner::Setup`, `PcCheckGamePermissions`.
+        `IsXInputProduct`, `NuKeyboardOwner::Setup`, `PcCheckGamePermissions`.
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

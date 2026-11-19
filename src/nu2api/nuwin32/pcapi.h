@@ -58,6 +58,16 @@ struct PC_DI_JOYSTICK_STATE {
     int extended_axes[24]; /* 0x0b0 */
 };
 
+/* DIPROPRANGE: a DIPROPHEADER, then the range (DIPROP_RANGE). */
+struct PC_DI_PROPRANGE { /* size 0x18 */
+    unsigned long size;        /* 0x00 */
+    unsigned long header_size; /* 0x04 */
+    unsigned long object;      /* 0x08: the axis' offset in the data format (DIPH_BYOFFSET) */
+    unsigned long how;         /* 0x0c */
+    long min;                  /* 0x10 */
+    long max;                  /* 0x14 */
+};
+
 /* XInput (xinput.h) structures, as the thunks take them. */
 struct PC_XINPUT_GAMEPAD {
     unsigned short buttons;

@@ -211,6 +211,14 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **`FIELD_OFFSET(T, arr[n])` isn't a constant at `/Od`; `FIELD_OFFSET(T, field)` is.**
+  `ConfigureJoystickRanges` sets each DIJOYSTATE2 axis by offset: plain fields compile
+  to immediates, the sliders `rglVSlider[0]`/`[1]` to `xor reg, reg; add reg, 0xc8` and
+  `mov reg, 4; add reg, 0xc8`. Declare the real struct and use the same macro per field
+  (our `extended_axes[k]` array gave the runtime form everywhere, 42%).
+- **`if (failed) break;` and `if (ok) { … }` differ.** `if (hr < 0) break;` before a loop
+  compiles to `jge`/`jmp`; the original's single `jl` past the loop is `if (hr >= 0) {
+  for … }` (`InputEnumDevices`, 98% → 100%).
 - **`a = b = c = k` loads back what it stored; constant stores in reverse order are three
   statements.** `PCLoadNuConfig` stores 10 to `[6]`, `[5]`, `[4]` as immediates; the chained
   assignment gave `mov edx, [4]; mov [5], edx; …`.
