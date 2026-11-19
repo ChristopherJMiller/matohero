@@ -7,23 +7,13 @@ extern "C" {
 #include "nuspecial.h"
 #include "edtools/edui.h"
 }
+#include "DynoSDK/VuVec.h"
 
 /* gameapi/edlevel/edcontrol.cpp: the level editor's property controls. Each control edits
  * one member of an object through its EdRef (the registry's description of the member)
  * and puts itself in a menu as an item. C++ (MSVC vtables, `this` in ecx); the types and
  * names are the PS2's. */
 
-/* PS2's VuVec/VuMtx: the VU's 128-bit registers, so 16-byte aligned. */
-struct __declspec(align(16)) VuVec {
-    float x;
-    float y;
-    float z;
-    float w;
-};
-
-struct __declspec(align(16)) VuMtx {
-    float m[4][4];
-};
 
 /* Type ids for EdRef::GetMemberData/SetMemberData (gameapi/edlevel/edregistary.cpp). */
 extern int EdType_Int;

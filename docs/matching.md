@@ -56,6 +56,21 @@ exact; `tools/permute.py` automates some of them.
 - **…and constant folding.** `fov * 0.5f * 10430.378f` (or `fov / 2.0f * …`) compiles to
   one `fmul` by 5215.19; the original's two `fmul`s came from
   `(fov * 0.5f) * 10430.378f` (`NuCameraSetVPortClipMtx`).
+- **A flat float sum gets reordered; a bracketed one doesn't.** Every order of
+  `dv.x * dv.x + dv.y * dv.y + dv.z * dv.z` compiled to the same z, y, x sequence under
+  `/Op`, where `AiRndrLine3dDbg` has z, x, y: only `dv.y * dv.y + (dv.z * dv.z + dv.x *
+  dv.x)` matched (the bracket first, in its order). Without `/Op` it was 57%. Same idea in
+  `FullReflect`: `-(N->x * L->x) + -(N->z * L->z) + -(N->y * L->y)` gets the order, though
+  MSVC still merges the negations (90%).
+- **`VuVec` assignment is a member-wise `operator=`.** The PS2's `VuVec` has user
+  `operator=`s; ours (`x = v.x; y = v.y; z = v.z; w = v.w`) took `DynoRay::DynoRay` from 67%
+  to 100%, `NuShadow` 74 → 100% and `EdInputContext::Update` 43 → 95%. The default copy
+  schedules the stores differently. The `w` store into a local whose `w` is never read
+  is dropped, so `norm = tri->Normal` copies three words.
+- **A float `?:` returns through a temporary; `if`/`return` doesn't.** `return a ? x : 0.0f`
+  stores the result to `[esp]` and reloads it; two `return`s each `fld` directly
+  (`NewRayCastGetEmbedDist`). Which operand is loaded first follows the comparison as
+  written: `0.0f > Tofi ? 0.0f : Tofi` loads `0.0` (`NewRayCastGetTOFI`, a `MAX`).
 - **Virtual functions the linker folded still need a definition.** A vtable slot can point
   at another function's code: `EdControl::Process` is the exe-wide `ret 4` at `0x5292e0`,
   `EdControl::Render` the shared empty function at `0x5af030`, and

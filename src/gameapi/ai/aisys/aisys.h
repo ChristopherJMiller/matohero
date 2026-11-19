@@ -10,8 +10,28 @@
 #include "numath.h"
 #include "nulist.h"
 #include "nugscn.h"
+#include "nuvu0.h"
 
 typedef unsigned __int64 u64;
+
+/* gameapi/ai/aieditor: the AI editor (0xa4d90 bytes on PS2); only its start so far. */
+typedef struct AIEDITOR_s {
+    void *gameaieditor;
+    struct eduimenu_s *main_menu;
+    NUGSCN *scene;
+    void *terrain;
+    NUVEC real_cam_pos;
+    NUVEC real_cam_dp;
+    NUVEC cam_pos;
+    int cam_ax;
+    int cam_ay;
+} AIEDITOR;
+
+/* aisys.c: the AI editor while it's open. */
+extern AIEDITOR *aieditor;
+
+/* aidraw.c */
+void AiRndrLine3dDbg(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
 
 typedef struct AISCRIPT_s AISCRIPT;
 typedef struct AIREFSCRIPT_s AIREFSCRIPT;

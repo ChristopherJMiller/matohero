@@ -3,6 +3,7 @@
 
 #include "folded.h"
 #include "nugscn.h"
+#include "gamelib/NewTerrain.h"
 
 /* Fading scenery objects (gamelib/ps2/nuobject.c on PS2): groups of terrain platforms
  * that fade with distance. Types are the PS2's. */
@@ -46,13 +47,6 @@ void NuFadeObjUpdate(NUVEC *pos);
 void NuFadeObjDraw(void);
 void NuFadeObjSetup(VARIPTR *buffer, VARIPTR buffer_end, int mats, int groups);
 NuFadeObjGType *NuFadeObjAllocateGrp(void);
-
-/* Game functions (gamelib/NewTerrain.c), not decompiled yet; DeletePlatinst is in
- * folded.h. */
-void TerrainSetCur(void *CurrentScene);
-void *TerrainGetCur(void);
-float NewShadow(NUVEC *ppos, float size, float ytol, int extramask);
-extern NUVEC ShadNorm;
 
 int NuBridgeLookupInstanceIndex(NUINSTANCE *instance, NUGSCN *scene);
 

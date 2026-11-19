@@ -7,6 +7,7 @@
 #include "nupad.h"
 #include "edbits.h"
 #include "edtools/edui.h"
+#include "gamelib/NewTerrain.h"
 
 /* The editor's grass clumps (gameapi/gamelib/edgra.c on the PS2; types are the PS2's). */
 
@@ -96,10 +97,6 @@ extern void *edgra_page_terrain[8];
 extern NUMTX *edgra_page_matrix_stack[8];
 extern int edgra_page_vectors_valid[8];
 extern NUGSCN *edgra_page_scene[8];
-
-/* gameapi/gamelib/NewTerrain.c */
-void TerrainSetCur(void *CurrentScene);
-void *TerrainGetCur(void);
 
 
 void edgraSetup(VARIPTR *buffer, VARIPTR buffer_end, int numclumps, int numindclumps, int numunitsperindclump);

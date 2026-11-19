@@ -11,6 +11,12 @@ typedef __declspec(align(16)) union {
     float f[4];
     NUVEC4 v4;
     NUVEC v;
+    struct {
+        float x;
+        float y;
+        float z;
+        float w;
+    };
 } _VUVEC;
 
 typedef __declspec(align(16)) union {
