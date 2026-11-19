@@ -236,6 +236,19 @@ exact; `tools/permute.py` automates some of them.
   an induction pointer for some fields and `groups[i].field` for others, in the
   original's order (85% → 100%). `permute.py --try` with hand-written variants finds
   such things quickly.
+- **A failure return at the end: wrap the success path.**
+  `if (i) { …; return &i->i; } return NULL;` gives the original's early `xor eax, eax`;
+  `rv = NULL; …; return rv;` doesn't (edui's constructors, edptl).
+- **Flags set inside an `if` aren't the same as a boolean expression.** Zero-initialised
+  locals set inside `if (pad->paddata_db & m) { x = 1; … }` match; `x = (db & m) != 0`
+  doesn't.
+- **`if (a == 2) … else if (a == 3) …` becomes a switch** (`sub eax, 2; je; dec eax; je`).
+- **A dead parameter's stack slot gets reused for a temporary in the original** (edptl's
+  slider callbacks, debris' `&stack[index]`). Ours allocates a new slot, and we haven't
+  found a source form that reuses it.
+- **String literals pool across files (`/GF`).** Annotate a shared literal with
+  `// STRING:` once, in one file, on its own line directly above the statement.
+
 - **A retry loop with a duplicated first test is an `if` around a `while`.**
   `NuPPLoadBuffer` retries each seek with the test written twice: once to enter the retry
   loop, once at its bottom. `do { while (seek() < 0) {} r = read(); } while (r < 0);`

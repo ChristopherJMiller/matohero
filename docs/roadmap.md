@@ -1883,6 +1883,50 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         were waiting for these. `eduiMenuAddItem` and `AddItemLast` are one ICF-folded
         function at `0x4f7380`.
       - Part 2 starts at `0x4f88d0`.
+- [x] `nusound3/pc/nusound.cpp` (the PC sound layer, `0x5717b0`–`0x5743b4`): 47 exact +
+      1 effective of 66.
+      - Covers the `SoundVoiceManagerPC` voices (0x30-byte slots), the NuSound API entry
+        points, `WavReader` and the streaming `SoundQueue` thread. Samples are `.rad`;
+        streams are RIFF `.wav`.
+      - Built `/O2` (the project default). Uses the PlatformSDK's `dsound.h`, with
+        `#pragma comment(lib)` for dsound/winmm.
+      - Near: `UpdateVoices` 55%, `SeekTime` 56%, `GetStatus` 67%, `Run` 67%,
+        `FillBuffer` 66%, and register allocation in `Init`/`AllocateVoice`/`LoadSample`.
+      - Renamed callers: `nuapi.c` calls `NuSound3SuspendForFocus`/`ResumeAfterFocus`,
+        and `dsplay_bink.cpp` calls `NuFmvStopSound`/`NuFmvGetSoundFactory`.
+- [x] `gameapi/ai/aisys/aisys.c` part 2 (`0x4db790`–`0x4e2e90`, the whole rest of the
+      object): 13 exact, 26 near. Part 1's `AIPathSysLoad` (94%) and
+      `AISysBufferAlloc` (100%) are now emitted.
+      - `0x4e0870` is `ResetAIMessageSys`, not `AIAntinodeCullSingleFrame`.
+      - `AISysGetPathPos` (5.3 KB, 7%) is blocked on `WithinConnection` (43%), which it
+        inlines three times. The `RowMove*` and `Calculate*Intersection` functions aren't
+        examined yet.
+- [x] `gameapi/gamelib/debris.c` part 2: 17 exact, 13 near. `DebrisSetup` became exact
+      once its `DebrisSetup2` stub had a one-line signature.
+      - Left: `DebrisSetup2` (`0x4e8a50`, 2 KB, stubbed), `DebrisDraw` (`0x4eaa20`) and
+        `0x4eb970`. Also the users of the register-argument static
+        `NuMtxRotateX/Y/Z` copies (`0x4e35d0`/`0x4e36c0`/`0x4cc720`):
+        `DebrisOrientation`, `DebrisEmitterOrientation`, `0x4ea340`,
+        `AddVariableShotDebrisEffect`.
+      - Corrections: `0x4e4d80` is `AddChunkToRenderStack`; `0x5809e0` is
+        `LinkDmaParticalSets`. `0x6c6fd8` is `forced_debris_thinning`, set by
+        `DebrisSetForcedThinning`. `0x6c6fd4` is `debris_render_group`, which an edptl
+        menu slider sets.
+- [x] `gameapi/edtools/edui.c` part 2 (`0x4f88d0`–`0x4fc050`: item constructors, menu
+      render/process, sliders, colour/grey/texture pickers): 22 exact, including part 1's
+      callbacks now emitted.
+      - Twelve gradient-picker functions aren't emitted until part 3 adds
+        `eduicbProcessGradPick` (`0x4fc2d0`) and the GradPick `Create` functions.
+      - `0x609ec4` is edmain's `ed_attr` (the PS2 `eduiAddTextPickEnt` loads it), not
+        `edblack`; `edblack` is edbits' `0x6091f0`.
+- [x] `gameapi/gamelib/edptl.c` part 1 (`0x50d250`–`0x512e47`, the particle editor):
+      78 exact.
+      - About 100 functions in that span, most of them small menu callbacks that
+        `pc_objects.csv` leaves out. `edppDrawCursor` (`0x50dea0`, 5 KB) is stubbed.
+      - Near: `cbPtlChangeY`/`Z`/`CutOn`/`CutOff` 49–75% (the original reuses the dead
+        `item` argument slot for a temporary), `edptlcbDeleteOrphans` 63%,
+        `cbPtlSelGSort` 66%, `edptlcbDetailMenu` 63%.
+      - Part 2 starts at `edptlcbSetSoundID` (`0x512e50`).
 
 ## Needs from Chris
 
