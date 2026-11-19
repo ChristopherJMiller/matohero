@@ -1927,6 +1927,14 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `item` argument slot for a temporary), `edptlcbDeleteOrphans` 63%,
         `cbPtlSelGSort` 66%, `edptlcbDetailMenu` 63%.
       - Part 2 starts at `edptlcbSetSoundID` (`0x512e50`).
+- [x] `gameapi/edtools/edui.c` part 3: `eduiItemGradPickCreate` (`0x4fc450`) and
+      `eduiItemGreyGradPickCreate` (`0x4fc4f0`) exact, `eduicbProcessGradPick`
+      (`0x4fc2d0`) 44% (register assignment). The 12 gated part-2 functions are now
+      emitted: 7 exact, `eduiAddGradPickCFG` 90% once the inline-only
+      `eduiItemColourPickSetHSV` was inlined, and `RenderGradPick`/`ProcessGreyPick`/
+      `RenderGreyPick` at 81–96%. **edui.o is complete on PC.** It ends at `0x4fc518`;
+      `edcontrol.o` starts at `0x4fc5f0` (`pc_objects.csv`'s label on `0x4fc2d0` is
+      wrong), and `0x4fc520`/`0x4fc550` sit between them.
 
 ## Needs from Chris
 
