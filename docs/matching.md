@@ -56,6 +56,14 @@ exact; `tools/permute.py` automates some of them.
 - **…and constant folding.** `fov * 0.5f * 10430.378f` (or `fov / 2.0f * …`) compiles to
   one `fmul` by 5215.19; the original's two `fmul`s came from
   `(fov * 0.5f) * 10430.378f` (`NuCameraSetVPortClipMtx`).
+- **Virtual functions the linker folded still need a definition.** A vtable slot can point
+  at another function's code: `EdControl::Process` is the exe-wide `ret 4` at `0x5292e0`,
+  `EdControl::Render` the shared empty function at `0x5af030`, and
+  `EdSpecialObjectNameControl::Render` is `EdSpecialObjectControl::Render` (same body, same
+  member offsets). Read the slots from the vtable in `.rdata` and the PS2 sizes to tell.
+  Define each one, unannotated, with a comment naming where it went: our vtables reference
+  them, and without them the exe links with unresolved externals and the hook DLL doesn't
+  link at all ("no original address for …").
 - **A `static` function in a header is ICF-folded across the whole exe.** `NuCameraSetEx`
   calls a 64-byte matrix copy at `0x414140` with `src` in `eax` and `dst` in `ecx`; the
   same function serves ~100 call sites in game code. MSVC gives static functions register

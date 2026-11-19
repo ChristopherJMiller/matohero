@@ -89,6 +89,14 @@ void EdControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     edui_last_item->text_alignment = 0;
 }
 
+/* The defaults do nothing. Empty functions the linker folded into shared copies (0x5292e0,
+ * `ret 4`, and 0x5af030), so no addresses of their own. */
+void EdControl::Process(EdInputContext &Input) {
+}
+
+void EdControl::Render() {
+}
+
 // FUNCTION: BIONICLE 0x4fc7e0
 EdBitToggleControl::EdBitToggleControl(BITFLAG *bitFlags) {
     BitFlags = bitFlags;
@@ -763,4 +771,22 @@ void EdSpecialObjectNameControl::Process(EdInputContext &Input) {
         NuSpecialClear(&nearestsph);
     }
     theLevelEditor.AddButtonText(2, 0x100, "Select nearest special");
+}
+
+/* Marks the special with a sphere. The same code as EdSpecialObjectControl::Render, which
+ * the linker kept in its place (the vtable at 0x5dbcf8 points there), so no address. */
+void EdSpecialObjectNameControl::Render() {
+    VuVec cntr;
+    VuVec pos;
+    NUVEC *p;
+    float radius;
+
+    if (NuSpecialExistsFn(&nearestsph)) {
+        p = NuSpecialGetPos(&nearestsph);
+        pos.x = p->x;
+        pos.y = p->y;
+        pos.z = p->z;
+        NuSpecialGetRadius(&nearestsph, (NUVEC *)&cntr, &radius);
+        EdDrawSphere(pos, radius, 1.0f, 0x80808080);
+    }
 }
