@@ -23,7 +23,8 @@ The DLL is linked /FIXED at 0x10000000 so those absolute references never need
 relocating.
 
   tools/hook.py              build build/hook/xinput1_1.dll
-  tools/hook.py --install    also copy it into run/game (see tools/rungame)
+  tools/hook.py --install    also copy it into run/game (see tools/rungame); takes the game
+                             lock (tools/gamelock) and only works from the main tree
   tools/hook.py --trace      count calls to each hooked function; the DLL rewrites
                              bhhook-trace.txt next to the exe every 5 s
   tools/hook.py --skip A,B   leave functions A and B (names or name prefixes) to the exe,
@@ -32,11 +33,14 @@ relocating.
 import argparse
 import collections
 import csv
+import fcntl
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import coffpatch
@@ -116,6 +120,29 @@ def global_name(code_line):
     return m.group(1) if m else None
 
 
+def game_lock():
+    """Hold the game lock (tools/gamelock) until exit, or exit if another run has it:
+    replacing the DLL under a running game would crash it."""
+    locks = Path(os.environ.get("BH_LOCK_DIR") or Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "biheroes-locks")
+    locks.mkdir(parents=True, exist_ok=True)
+    path = locks / "game"
+    inherited = os.environ.get("BH_GAME_LOCK_FD", "")
+    if inherited.isdigit():
+        try:
+            if os.path.samestat(os.fstat(int(inherited)), os.stat(path)):
+                fcntl.flock(int(inherited), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+        except OSError:
+            pass
+    game_lock.file = open(path, "a")
+    try:
+        fcntl.flock(game_lock.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"the game is busy: {path.read_text().strip()} (tools/gamelock --wait queues)")
+    path.write_text(f"pid {os.getpid()} since {time.strftime('%F %T')} in {os.getcwd()}: "
+                    f"tools/hook.py {' '.join(sys.argv[1:])}\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--install", action="store_true", help="copy the DLL into run/game")
@@ -123,6 +150,11 @@ def main():
     ap.add_argument("--skip", default="", help="comma-separated function names/prefixes to leave to the exe")
     args = ap.parse_args()
     skip = [p for p in args.skip.split(",") if p]
+    if args.install:
+        import workspace
+        if workspace.info(ROOT):
+            sys.exit("--install: not from a workspace (tools/workspace.py); the game runs from the main tree")
+        game_lock()
 
     subprocess.run([str(ROOT / "tools" / "build.py")], check=True)
     report = BUILD / "report.json"

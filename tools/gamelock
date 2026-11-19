@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run a command holding the game lock: one game run at a time on this machine, since
+# run/game and run/prefix are shared (docs/parallel.md).
+#   tools/gamelock [--wait] CMD [ARGS...]
+#   tools/gamelock sh -c 'tools/hook.py --trace --install && tools/rungame --headless=115 --keys "90:Return"'
+# tools/rungame and tools/hook.py --install take the lock themselves; under gamelock they
+# use this one (BH_GAME_LOCK_FD), so a hook install and the run that tests it can't be
+# split by another run. Busy: exits 75 with the holder, or waits with --wait.
+set -euo pipefail
+wait=""
+if [[ "${1:-}" == --wait ]]; then
+    wait=1
+    shift
+fi
+if [[ $# -eq 0 ]]; then
+    sed -n '2,9p' "$0"
+    exit 1
+fi
+locks="${BH_LOCK_DIR:-${XDG_RUNTIME_DIR:-/tmp}/biheroes-locks}"
+mkdir -p "$locks"
+exec {fd}>>"$locks/game"
+if ! flock -n "$fd"; then
+    if [[ -z "$wait" ]]; then
+        echo "tools/gamelock: the game is busy: $(cat "$locks/game")" >&2
+        exit 75
+    fi
+    echo "tools/gamelock: waiting for: $(cat "$locks/game")" >&2
+    flock "$fd"
+fi
+printf '%s\n' "pid $$ since $(date '+%F %T') in $PWD: $*" > "$locks/game"
+export BH_GAME_LOCK_FD="$fd"
+"$@"

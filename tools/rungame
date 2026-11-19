@@ -14,12 +14,36 @@
 #                                       "kde" is the local Plasma session's Xwayland (for
 #                                       working over xrdp without the game on that desktop).
 # The Wine prefix is run/prefix, separate from the compiler's toolchain/wineprefix.
+# One run at a time on this machine (the game lock, see tools/gamelock); busy exits 75.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 game="$root/run/game"
 export WINEPREFIX="$root/run/prefix"
 export WINEDEBUG="${WINEDEBUG:--all}"
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-mscoree,mshtml=}"
+
+if [[ -f "$(git -C "$root" rev-parse --absolute-git-dir 2>/dev/null)/bh-workspace" ]]; then
+    echo "tools/rungame: not from a workspace (tools/workspace.py); the game runs from the main tree" >&2
+    exit 1
+fi
+
+# run/game and run/prefix are shared, and the headless run ends with wineserver -k, which
+# must only ever stop this run's server. Under tools/gamelock, that lock is reused.
+game_lock() {
+    local locks="${BH_LOCK_DIR:-${XDG_RUNTIME_DIR:-/tmp}/biheroes-locks}" fd
+    mkdir -p "$locks"
+    fd="${BH_GAME_LOCK_FD:-}"
+    if [[ -n "$fd" && "$(stat -Lc %d:%i "/proc/self/fd/$fd" 2>/dev/null)" == "$(stat -c %d:%i "$locks/game" 2>/dev/null)" ]] &&
+        flock -n "$fd"; then
+        return
+    fi
+    exec {fd}>>"$locks/game"
+    if ! flock -n "$fd"; then
+        echo "tools/rungame: the game is busy: $(cat "$locks/game") (tools/gamelock --wait queues)" >&2
+        exit 75
+    fi
+    printf '%s\n' "pid $$ since $(date '+%F %T') in $PWD: tools/rungame $*" > "$locks/game"
+}
 
 # Muting: the game plays into a throwaway PipeWire null sink (PULSE_SINK), so its sound
 # code runs as usual but nothing reaches the speakers; the sink is removed on exit.
@@ -133,6 +157,7 @@ run() {
     ls "$root/run/shots"
 }
 
+game_lock "$@"
 case "${1:-}" in
     setup) setup ;;
     *) run "$@" ;;
