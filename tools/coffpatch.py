@@ -44,6 +44,24 @@ def _symbols(data):
         i += 1 + naux
 
 
+IMAGE_SYM_CLASS_WEAK_EXTERNAL = 105
+
+
+def weak_externals(data):
+    """{weak symbol name: the name it defaults to}. MSVC emits a class's vector deleting
+    destructor (??_E) as a weak alias of its scalar one (??_G) when the class has no
+    operator delete[]; the aux record holds the target's symbol index."""
+    sym_ptr, nsyms = struct.unpack_from("<II", data, 8)
+    names = {index: name for index, _, name, _, _, _ in _symbols(data)}
+    out = {}
+    for index, off, name, value, section, storage in _symbols(data):
+        if storage == IMAGE_SYM_CLASS_WEAK_EXTERNAL:
+            (tag,) = struct.unpack_from("<I", data, off + SYM_SIZE)
+            if tag in names:
+                out[name] = names[tag]
+    return out
+
+
 def _relocations(data):
     """Offsets of every relocation's symbol-index field."""
     nsect = struct.unpack_from("<H", data, 2)[0]

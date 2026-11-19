@@ -196,7 +196,11 @@ def main():
         recomp = int(e["recomp"], 16) if e.get("recomp") else None
         if recomp not in by_recomp:
             continue
-        name, _, obj = by_recomp[recomp]
+        name, is_func, obj = by_recomp[recomp]
+        if not is_func:
+            # Vtables (reccmp compares them too) are data: never patch a jmp into one.
+            # Annotated ones are bound to the exe's below.
+            continue
         if e.get("stub"):
             status = "stub"
         elif e["matching"] == 1.0 or e.get("effective") or e["address"] in identical:
@@ -236,6 +240,23 @@ def main():
             # rebind, and nothing in the DLL can reach it. Anything else is an error.
             if not (name and (func or code.lstrip().startswith("static"))):
                 unresolved[path.name].append((addr, src.relative_to(ROOT), code.strip()))
+    # Annotated vtables (// VTABLE:, headers included) bind to the exe's too. Our code
+    # constructs objects (inline constructors store the vtable), and those must dispatch
+    # through the real table: ours can hold placeholders for virtuals not decompiled yet
+    # (EdFileInputStream's stream functions crashed LevelEditor::ReadStream this way).
+    vtables = {}  # ??_7Class@@6B@ -> address
+    for src in sorted((ROOT / "src").rglob("*")):
+        if src.suffix.lower() not in (".c", ".cpp", ".h"):
+            continue
+        lines = src.read_text(errors="replace").splitlines()
+        for i, line in enumerate(lines):
+            m = re.match(r"\s*// VTABLE: BIONICLE (0x[0-9a-fA-F]+)", line)
+            if not m:
+                continue
+            nxt = next((l for l in lines[i + 1:] if l.strip() and not l.lstrip().startswith("//")), "")
+            c = re.match(r"\s*(?:class|struct)\s+(\w+)", nxt)
+            if c:
+                vtables[f"??_7{c.group(1)}@@6B@"] = int(m.group(1), 16)
     data_names = set()
     for syms in globals_by_obj.values():
         for sym, (addr, static) in syms.items():
@@ -271,9 +292,13 @@ def main():
             if "_" + cname in referenced and cname in lib:
                 changes["_" + cname] = ("unbind", "_bh_crt_" + cname)
                 orig_of["_bh_crt_" + cname] = lib[cname]
+        # The map can name a function by its weak alias (??_E for ??_G, both at one
+        # address); hook and unbind the symbol the alias stands for.
+        weak = coffpatch.weak_externals(path.read_bytes())
         for name, (orig, status, obj) in funcs.items():
             if obj != objname:
                 continue
+            name = weak.get(name, name)
             static = storage.get(name) == 3
             local = f"{name}$h{k}" if static else name
             if status == "matched":
@@ -286,11 +311,21 @@ def main():
                 changes[name] = ("unbind", local)
                 orig_of[local] = orig
                 unbound += 1
+        for _, sym, value, section, stor in symbols:
+            if sym in vtables and section > 0:
+                changes[sym] = ("unbind", sym)
+                orig_of[sym] = vtables[sym]
+                data_names.add(sym)
         for sym, (addr, static) in globals_by_obj.get(objname, {}).items():
             local = f"{sym}$h{k}" if static else sym
             changes[sym] = ("unbind", local)
             orig_of[local] = addr
             data_names.add(local)
+        # A weak alias of an unbound function (a vector deleting destructor ??_E aliasing
+        # the scalar ??_G) loses its target to the rename, so it gets the same address.
+        for weak, target in coffpatch.weak_externals(path.read_bytes()).items():
+            if changes.get(target, ("",))[0] == "unbind" and changes[target][1] in orig_of:
+                orig_of[weak] = orig_of[changes[target][1]]
         dst = OUT / "obj" / objname
         coffpatch.patch(path, dst, changes)
         objs.append(dst)
