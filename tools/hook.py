@@ -323,6 +323,14 @@ def main():
         if m:
             unresolved.add(m.group(1) or m.group(2))
     unresolved.add("_bh_hooks")
+    # A function annotated in the source but not emitted in our build (e.g. an __inline whose
+    # only out-of-line caller isn't written yet) still has a known original address.
+    for kind, addr, src, code, func in annotations():
+        m = re.search(r"(\w+)\s*\(", code) if kind in ("FUNCTION", "STUB") and not func else None
+        if m:
+            for sym in ("_" + m.group(1),):
+                if sym in unresolved and sym not in orig_of:
+                    orig_of[sym] = addr
     unknown = sorted(u for u in unresolved if u not in orig_of and not u.startswith("_bh_"))  # glue defines _bh_*
     if unknown:
         sys.exit("no original address for: " + ", ".join(unknown))
