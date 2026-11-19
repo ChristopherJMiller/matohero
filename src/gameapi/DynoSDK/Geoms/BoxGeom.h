@@ -1,0 +1,35 @@
+#ifndef DYNO_BOXGEOM_H
+#define DYNO_BOXGEOM_H
+
+#include "Geoms/Geom.h"
+
+/* gameapi/DynoSDK/Geoms/BoxGeom.cpp: a box about the transform's position. Extents are the
+ * half-sizes; Radius is the world-space half-size (the extents rotated and made positive)
+ * that UpdateMinMax keeps. PS2 names; the PC layout is 0x10 shorter. */
+// VTABLE: BIONICLE 0x5f0ed0
+struct BoxGeom : GjkConvex, DynoMem<BoxGeom> {
+    VuVec Extents;
+    VuVec Radius;
+    float extents[3];
+
+    // FUNCTION: BIONICLE 0x59fe20
+    BoxGeom(const VuVec &e) {
+        Type = BOX;
+        Extents.x = e.x;
+        Extents.y = e.y;
+        Extents.z = e.z;
+    }
+    void InitBox(const VuVec &e);
+    void GetExtents(VuVec &e) {
+        e.x = Extents.x;
+        e.y = Extents.y;
+        e.z = Extents.z;
+    }
+    virtual void GetMinMax(VuVec &min, VuVec &max);
+    virtual void Render();
+    virtual Geom *Clone();
+    virtual float Volume();
+    virtual void GetInertiaTensor(float Mass, VuMtx &I);
+};
+
+#endif

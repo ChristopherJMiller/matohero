@@ -1,0 +1,91 @@
+#ifndef DYNO_GEOM_H
+#define DYNO_GEOM_H
+
+#include "VuVec.h"
+#include "DynoTerrain.h"
+#include "Toolkit/Memory.h"
+
+struct RigidBody;
+struct Material;
+struct Collider;
+
+enum GeomType {
+    KDTERRAIN = 0,
+    MESH = 1,
+    TRIANGLE = 2,
+    CONVEXMESH = 3,
+    BOX = 4,
+    SPHERE = 5,
+    CAPSULE = 6,
+    ELLIPSE = 7,
+    COMPOUND = 8,
+    NUMGEOMTYPES = 9
+};
+
+/* A convex shape's support feature (the PS2's GjkFeature). */
+struct GjkFeature {
+    VuVec Points[20];
+    VuVec Normal;
+    VuVec Cp;
+    float Radius;
+    int NumPoints;
+    bool ReverseWinding;
+};
+
+/* gameapi/DynoSDK/Geoms/Geom.cpp: a collision shape. PS2 names; the PC vtable comes first
+ * (PC slot k is the PS2's vtable[k+1]). The signatures of the virtuals nothing here
+ * calls are guesses and may change as the shapes are decompiled. */
+struct Geom {
+    RigidBody *Body;
+    VuMtx *Transform;
+    Material *MyMaterial;
+    Collider *Proxy;
+    char Type;
+    char Group;
+    unsigned short GroupMask;
+    char Convex : 1;
+    char Castable : 1;
+    char Terrainable : 1;
+    char Swept : 1;
+    float Tofi;
+
+    VuVec &Position() {
+        return *(VuVec *)&Transform->m[3][0];
+    }
+
+    void SetTransform(VuMtx *T) {
+        Transform = T;
+        UpdateMinMax();
+    }
+
+    virtual ~Geom();
+    virtual void SetGroup(int g);
+    virtual void SetBody(RigidBody *b);
+    virtual void UpdateMinMax();
+    virtual void GetMinMax(VuVec &min, VuVec &max);
+    virtual void Render();
+    virtual float SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist);
+    virtual bool RayCast(DynoRay &R, RayResult &Result, RayFlags Flags);
+    virtual bool SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags);
+    virtual bool EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags);
+    virtual bool BionicleCast(DynoRay &R, RayResult &Result, RayFlags Flags);
+    virtual bool ShapeCast(DynoRay &R, RayResult &Result, RayFlags Flags);
+    virtual Geom *Clone();
+    virtual float Volume();
+    virtual void GetCentreOfMass(VuVec &com);
+    virtual void GetInertiaTensor(float *t);
+    virtual bool AddToScene();
+    virtual void RemoveFromScene();
+};
+
+/* gameapi/DynoSDK/Gjk/GjkConvex.cpp: a shape with a GJK support mapping. */
+struct GjkConvex : Geom {
+    GjkConvex();
+    virtual ~GjkConvex() {
+    }
+    virtual float GetRadius();
+    virtual VuVec SupportPoint(VuVec &v);
+    virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
+};
+
+#endif

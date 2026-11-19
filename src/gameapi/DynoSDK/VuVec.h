@@ -20,6 +20,13 @@ struct __declspec(align(16)) VuVec {
         w = 1.0f;
     }
 
+    void Set(float vx, float vy, float vz) {
+        x = vx;
+        y = vy;
+        z = vz;
+        w = 1.0f;
+    }
+
     VuVec &operator=(const VuVec &v) {
         x = v.x;
         y = v.y;
@@ -35,6 +42,26 @@ struct __declspec(align(16)) VuVec {
         r.y = y * s;
         r.z = z * s;
         return r;
+    }
+
+    /* The sum and difference; w is left unset. */
+    VuVec operator+(const VuVec &v) const {
+        VuVec r;
+        r.x = v.x + x;
+        r.y = v.y + y;
+        r.z = v.z + z;
+        return r;
+    }
+    VuVec operator-(const VuVec &v) const {
+        VuVec r;
+        r.x = x - v.x;
+        r.y = y - v.y;
+        r.z = z - v.z;
+        return r;
+    }
+
+    float Dot(const VuVec &v) const {
+        return x * v.x + y * v.y + z * v.z;
     }
 
     float Magnitude();
