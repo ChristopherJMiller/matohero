@@ -616,8 +616,10 @@ void RadarMap::CalcMapSegment(void) {
     int i;
     int j;
 
-    Xcoord = origin_x / ScalePlayerCoordX;
-    Ycoord = origin_z / ScalePlayerCoordY;
+    Xcoord = origin_x;
+    Ycoord = origin_z;
+    Xcoord /= ScalePlayerCoordX;
+    Ycoord /= ScalePlayerCoordY;
     Column = (int)Xcoord;
     Row = (int)Ycoord;
     activeCoordX = Xcoord - (float)Column;
@@ -684,13 +686,7 @@ void RadarMap::CalcMapSegment(void) {
                 MapMtl[i][j] = NULL;
                 Slot = FindRadarMemSlotNotUsed();
                 if (Slot != NULL) {
-                    if (Slot->CurrentIdent == ROGUEIDENT) {
-                        if (Slot->BlockTimer != 0) {
-                            Slot->BlockTimer--;
-                        } else if (MapLoadFN != NULL) {
-                            MapLoadFN(Ident, Slot);
-                        }
-                    } else {
+                    if (Slot->CurrentIdent != ROGUEIDENT) {
                         if (Slot->TexId != 0) {
                             NuTexDestroy(Slot->TexId);
                         }
@@ -701,6 +697,10 @@ void RadarMap::CalcMapSegment(void) {
                         Slot->Mtl = NULL;
                         Slot->BlockTimer = MapBlockTime;
                         Slot->CurrentIdent = ROGUEIDENT;
+                    } else if (Slot->BlockTimer != 0) {
+                        Slot->BlockTimer--;
+                    } else if (MapLoadFN != NULL) {
+                        MapLoadFN(Ident, Slot);
                     }
                 }
             }
