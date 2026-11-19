@@ -1871,6 +1871,18 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `fnAudioGroup` 98.6%. `fnAudioSample` is at 88% (registers) and `PlayMusic` at 94%
       (tail store order). `NUSOUND_STREAM_3` (`0x617a14`–`1c` holds `_1`–`_3`) is
       placed as a stub global; the rest belong to `nusound.cpp`.
+- [x] `gameapi/edtools/edui.c` part 1 (`0x4f6cb0`–`0x4f8880`, the editor UI: menus,
+      items, gradient picker): 23 exact. Only 14 are scored so far: 10 callback statics
+      and 4 `__inline` functions aren't emitted until part 2's item constructors
+      reference them. Near: `RGBtoHSV` 93%, `eduiDrawDisabled` 92%,
+      `eduicbRenderSelWithClipColour` 92%, `eduicbRenderTextPick` 84%,
+      `eduicbRenderCheck` 79%, and `eduiRenderGradBar`/`Box` and `eduiItemSetText`/
+      `TextPickSetFmt` about 65–70% (register-convention statics, call order).
+      - `edui.h` has the PS2 `EDUIITEM` (0x44, with `EDUIITEM_*` subtypes) and
+        `EDUIMENU` (0x3c) and the whole module's prototypes. edgra part 2 and rtl part 3
+        were waiting for these. `eduiMenuAddItem` and `AddItemLast` are one ICF-folded
+        function at `0x4f7380`.
+      - Part 2 starts at `0x4f88d0`.
 
 ## Needs from Chris
 
