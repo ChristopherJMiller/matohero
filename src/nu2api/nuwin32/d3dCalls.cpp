@@ -196,20 +196,21 @@ void d3dGetDeviceCaps(D3DCAPS9 *caps) {
     NuPCEmptyFolded(d3d_result, "d3dGetDeviceCaps");
 }
 
-/* Whether the device's adapter supports a format for a resource type and usage (name from saga-pc). */
+/* Whether the device's adapter supports a format for a resource type and usage (name from saga-pc).
+ * Locals named for their /Od stack order (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x580f70
 int PCDeviceCheckFormat(DWORD format, DWORD resource_type, DWORD usage) {
-    IDirect3D9 *d3d;
-    D3DCAPS9 caps;
-    D3DDISPLAYMODE mode;
     int result;
+    D3DDISPLAYMODE displayMode;
+    D3DCAPS9 caps;
+    IDirect3D9 *d3d;
 
     result = 0;
     d3d = NULL;
     d3d_device->GetDirect3D(&d3d);
     d3d_device->GetDeviceCaps(&caps);
-    d3d->GetAdapterDisplayMode(caps.AdapterOrdinal, &mode);
-    result = d3d->CheckDeviceFormat(caps.AdapterOrdinal, caps.DeviceType, mode.Format, usage, resource_type, format);
+    d3d->GetAdapterDisplayMode(caps.AdapterOrdinal, &displayMode);
+    result = d3d->CheckDeviceFormat(caps.AdapterOrdinal, caps.DeviceType, displayMode.Format, usage, resource_type, format);
     d3d->Release();
     d3d = NULL;
     return result;
@@ -774,33 +775,34 @@ void PCDeviceSetGammaRamp(const void *ramp) {
 }
 
 /* Builds the list of selectable resolutions from the modes: from the smallest at least
- * 800x600 (640x480 before Vista) up, each next size larger in width, then in height. */
+ * 800x600 (640x480 before Vista) up, each next size larger in width, then in height.
+ * Locals named for their /Od stack order (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x581920
 void PCBuildResolutionList(D3DDISPLAYMODE *modes, int count, D3DDISPLAYMODE *modes2, int count2) {
-    int x;
-    int n;
-    int found[256];
     int i;
+    int mode[256];
+    int n;
+    int x;
 
     if (PcIsVistaOrLater()) {
-        found[0] = PCFindDisplayMode(modes, count, 800, 600, 0, 0);
+        mode[0] = PCFindDisplayMode(modes, count, 800, 600, 0, 0);
     } else {
-        found[0] = PCFindDisplayMode(modes, count, 640, 480, 0, 0);
+        mode[0] = PCFindDisplayMode(modes, count, 640, 480, 0, 0);
     }
     n = 1;
     while (1) {
-        i = PCFindDisplayMode(modes, count, modes[found[n - 1]].Width, modes[found[n - 1]].Height + 1, 1, 0);
+        i = PCFindDisplayMode(modes, count, modes[mode[n - 1]].Width, modes[mode[n - 1]].Height + 1, 1, 0);
         if (i < 0) {
-            i = PCFindDisplayMode(modes, count, modes[found[n - 1]].Width + 1, 0, 0, 0);
+            i = PCFindDisplayMode(modes, count, modes[mode[n - 1]].Width + 1, 0, 0, 0);
         }
         if (i == -1) {
             break;
         }
-        found[n] = i;
+        mode[n] = i;
         n++;
     }
     for (i = 0; i < n; i++) {
-        x = found[i];
+        x = mode[i];
         pc_mode_list[i] = &modes[x];
     }
     pc_mode_count = n;
@@ -808,42 +810,42 @@ void PCBuildResolutionList(D3DDISPLAYMODE *modes, int count, D3DDISPLAYMODE *mod
 
 /* Finds the mode of a list that matches the width and height (exactly when the flag is set,
  * else at least), preferring a refresh rate of 75, then the lowest rate, then the smallest
- * size. Returns its index or -1. */
+ * size. Returns its index or -1. Locals named for their /Od stack order (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x581aa0
 int PCFindDisplayMode(D3DDISPLAYMODE *modes, int count, int width, int height, int exact_width, int exact_height) {
-    int mode_refresh;
-    int best;
-    int i;
-    int mode_width;
-    int best_height;
-    int best_width;
-    int mode_height;
-    int best_refresh;
-    int width_ok;
     int height_ok;
+    int wok;
+    int bestHz;
+    int modeHeight;
+    int best_width;
+    int best_height;
+    int mode_width;
+    int i;
+    int bestIs;
+    int hz;
 
-    best_refresh = 10000;
+    bestHz = 10000;
     best_width = 10000;
     best_height = 10000;
-    best = -1;
+    bestIs = -1;
     for (i = 0; i < count; i++) {
         mode_width = modes[i].Width;
-        mode_height = modes[i].Height;
-        mode_refresh = modes[i].RefreshRate;
-        width_ok = exact_width ? (mode_width == width) : (mode_width >= width);
-        height_ok = exact_height ? (mode_height == height) : (mode_height >= height);
-        if (width_ok && height_ok) {
-            if (mode_refresh == 75 || (mode_refresh <= best_refresh && best_refresh != 75)) {
-                if (mode_width < best_width || (mode_width == best_width && mode_height <= best_height)) {
-                    best_refresh = mode_refresh;
+        modeHeight = modes[i].Height;
+        hz = modes[i].RefreshRate;
+        wok = exact_width ? (mode_width == width) : (mode_width >= width);
+        height_ok = exact_height ? (modeHeight == height) : (modeHeight >= height);
+        if (wok && height_ok) {
+            if (hz == 75 || (hz <= bestHz && bestHz != 75)) {
+                if (mode_width < best_width || (mode_width == best_width && modeHeight <= best_height)) {
+                    bestHz = hz;
                     best_width = mode_width;
-                    best_height = mode_height;
-                    best = i;
+                    best_height = modeHeight;
+                    bestIs = i;
                 }
             }
         }
     }
-    return best;
+    return bestIs;
 }
 
 /* Reads the size, refresh rate and format of listed resolution i. */
@@ -1431,21 +1433,22 @@ void PCDISPLAY::ResetFrameTimer(void) {
     UpdateFrameTimer();
 }
 
-/* Measures the last frame: its time, and the frame rate over each second. */
+/* Measures the last frame: its time, and the frame rate over each second.
+ * Locals named for their /Od stack order (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x583530
 void PCDISPLAY::UpdateFrameTimer(void) {
-    float seconds_per_tick;
+    float spt;
     LARGE_INTEGER delta;
     LARGE_INTEGER now;
     LARGE_INTEGER freq;
 
     QueryPerformanceFrequency(&freq);
-    seconds_per_tick = 1.0f / freq.QuadPart;
+    spt = 1.0f / freq.QuadPart;
     QueryPerformanceCounter(&now);
     delta.QuadPart = now.QuadPart - timer_last.QuadPart;
     timer_last = now;
-    timer_now = now.QuadPart * seconds_per_tick;
-    timer_delta = delta.QuadPart * seconds_per_tick;
+    timer_now = now.QuadPart * spt;
+    timer_delta = delta.QuadPart * spt;
     pc_frame_counter++;
     if (timer_now - pc_frame_time > 1.0f) {
         timer_fps = pc_frame_counter / (timer_now - pc_frame_time);
@@ -1747,14 +1750,15 @@ int PCSelectEffect(NURNDRITEM *item) {
 }
 
 /* Looks the adapter up: for an NVIDIA one (vendor 0x10de) finds its record in the table by
- * device id, or the table's default one. */
+ * device id, or the table's default one.
+ * Locals named for their /Od stack order (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x583f60
 int PCDetectGpuVendor(void) {
-    D3DADAPTER_IDENTIFIER9 identifier;
-    PCGPURECORD *record;
-    int i;
-    int hr;
     UINT adapter;
+    D3DADAPTER_IDENTIFIER9 adapterId;
+    int hr;
+    int k;
+    PCGPURECORD *record;
 
     record = NULL;
     hr = 0;
@@ -1762,17 +1766,17 @@ int PCDetectGpuVendor(void) {
     pc_adapter_count = pc_display.d3d->GetAdapterCount();
     if (pc_adapter_count > 0) {
         adapter = 0;
-        hr = pc_display.d3d->GetAdapterIdentifier(adapter, 0, &identifier);
+        hr = pc_display.d3d->GetAdapterIdentifier(adapter, 0, &adapterId);
         if (hr >= 0) {
-            pc_vendor_id = identifier.VendorId;
-            pc_device_id = identifier.DeviceId;
+            pc_vendor_id = adapterId.VendorId;
+            pc_device_id = adapterId.DeviceId;
             if (pc_vendor_id == 0x10de && pc_device_id != 0xffffffff) {
-                i = 0;
-                while (pc_gpu_table[i].device_id != 0xffffffff && !record) {
-                    if (pc_gpu_table[i].device_id == pc_device_id) {
-                        record = &pc_gpu_table[i];
+                k = 0;
+                while (pc_gpu_table[k].device_id != 0xffffffff && !record) {
+                    if (pc_gpu_table[k].device_id == pc_device_id) {
+                        record = &pc_gpu_table[k];
                     }
-                    i++;
+                    k++;
                 }
                 if (!record) {
                     record = (PCGPURECORD *)0x619d90;

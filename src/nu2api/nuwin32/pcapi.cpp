@@ -857,7 +857,8 @@ void PC_INPUT_RUNTIME::InitXInputCaps(const PC_XINPUT_CAPABILITIES *caps, PC_INP
 }
 
 /* Reads a port's raw state: an XInput pad (ports 0-3) or a DirectInput joystick, as 32
- * axes and 132 button flags (128 buttons, then the hat as four). */
+ * axes and 132 button flags (128 buttons, then the hat as four).
+ * Locals named for their /Od stack order (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x576390
 int PC_INPUT_RUNTIME::SampleDevice(int port, PC_INPUT_RAW_SAMPLE *sample) {
     unsigned short bit;
@@ -1071,7 +1072,8 @@ int PC_INPUT_RUNTIME::UpdateMouse() {
 }
 
 /* Turns a port's raw state into PS2 pad values: for each command, reads its binding (key,
- * mouse or pad), drives the axis (keys ramp it) and sets the button bit. */
+ * mouse or pad), drives the axis (keys ramp it) and sets the button bit.
+ * Locals named for their /Od stack order (tools/odrank.py). */
 // FUNCTION: BIONICLE 0x576d20
 int PC_INPUT_RUNTIME::TranslateBindings(int port, PC_INPUT_SAMPLE *out, int valid, PC_INPUT_RAW_SAMPLE *raw, PC_INPUT_MOUSE *motion, char **keys) {
     char *key_state;

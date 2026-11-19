@@ -11,7 +11,8 @@ bucket, declaration order) that give the order its slots show (docs/matching.md)
   tools/odrank.py --fit 0x575de0                    renames that put a function's locals in
                                                     the original's slots (after a build)
   tools/odrank.py --fit 0x575de0 --apply            also write them into the source
-  tools/odrank.py --fit 0x575de0 --vocab stick,data more candidate names to try
+  tools/odrank.py --fit 0x575de0 --vocab stick,data candidate names to try first
+  tools/odrank.py --fit ... --vocab best=bestIndex+bestMode   ... for one local only
 
 --fit reads our locals' slots from the object's CodeView records, pairs them with the
 original's through reccmp's diff, and searches candidate names (each local's own name
@@ -183,7 +184,13 @@ def fit(addr, vocab, apply):
     # `this` always gets the last slot, after every named local, so it takes no part in the
     # ranking (and C++ won't take it as a test name).
     order = [n for n in order if n != "this"]
-    cands = {n: variants(n) + [v for v in vocab if v not in ours] for n in order}
+    shared = [v for v in vocab if "=" not in v and v not in ours]
+    own = collections.defaultdict(list)
+    for v in vocab:
+        if "=" in v:
+            var, names = v.split("=", 1)
+            own[var] += [x for x in names.split("+") if x]
+    cands = {n: [n] + own[n] + shared + variants(n)[1:] for n in order}
     allnames = list(dict.fromkeys(c for n in order for c in cands[n]))
     bucket = buckets(allnames, "c" if src.suffix == ".c" else "cpp")
     # Dynamic programming over the slot order: for each bucket, the cheapest chain whose
