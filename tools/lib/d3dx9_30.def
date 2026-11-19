@@ -3,4 +3,14 @@
 ; NAMETYPE: UNDECORATE
 LIBRARY d3dx9_30
 EXPORTS
+    D3DXCompileShader@40
+    D3DXCreateBuffer@8
+    D3DXCreateCubeTextureFromFileInMemory@16
+    D3DXCreateEffect@36
+    D3DXCreateEffectCompiler@28
+    D3DXCreateEffectPool@4
+    D3DXCreateFontA@48
+    D3DXCreateTextureFromFileInMemory@16
     D3DXMatrixOrthoLH@20
+    D3DXMatrixRotationX@8
+    D3DXMatrixScaling@16

@@ -1,5 +1,3 @@
-#pragma optimize("", off)
-
 #include "d3dCalls.h"
 #include "d3dx9_api.h"
 #include "pcdisplay.h"

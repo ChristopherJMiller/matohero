@@ -61,10 +61,40 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5b5820
 // strstr
 
-/* d3dx9_30.dll's import thunk (the D3DX headers don't declare dllimport, so calls go
- * through a jmp to the import). */
+/* d3dx9_30.dll's import thunks (the D3DX headers don't declare dllimport, so calls go
+ * through a jmp to the import). Addresses from the jmp's import slot. */
+// LIBRARY: BIONICLE 0x587dc2
+// _D3DXMatrixScaling@16
+
+// LIBRARY: BIONICLE 0x587dc8
+// _D3DXMatrixRotationX@8
+
 // LIBRARY: BIONICLE 0x587dce
 // _D3DXMatrixOrthoLH@20
+
+// LIBRARY: BIONICLE 0x587dd4
+// _D3DXCreateTextureFromFileInMemory@16
+
+// LIBRARY: BIONICLE 0x587dda
+// _D3DXCreateFontA@48
+
+// LIBRARY: BIONICLE 0x587de0
+// _D3DXCreateCubeTextureFromFileInMemory@16
+
+// LIBRARY: BIONICLE 0x587de6
+// _D3DXCreateEffect@36
+
+// LIBRARY: BIONICLE 0x587dec
+// _D3DXCreateEffectPool@4
+
+// LIBRARY: BIONICLE 0x5b4a22
+// _D3DXCreateEffectCompiler@28
+
+// LIBRARY: BIONICLE 0x5b4a28
+// _D3DXCreateBuffer@8
+
+// LIBRARY: BIONICLE 0x5b4a2e
+// _D3DXCompileShader@40
 
 // LIBRARY: BIONICLE 0x5b5be0
 // strncpy

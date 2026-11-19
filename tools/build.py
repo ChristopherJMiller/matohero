@@ -43,8 +43,9 @@ PROJECTS = {
     "nu2api/nufmv": {"flags": []},
     "nu2api/gamelib": {"flags": []},
     # The PC platform layer's root files (`.\pcapi.cpp`, `.\d3dCalls.cpp` in the exe's
-    # strings); directory name as saga-pc's.
-    "nu2api/nuwin32": {"flags": []},
+    # strings); directory name as saga-pc's. Built without optimisation (/Od overrides
+    # /O2): frame pointers everywhere and every call through the globals.
+    "nu2api/nuwin32": {"flags": ["/Od", "/GF"]},
     # /Op: the game's code rounds int->float conversions through a float temp
     # (fild; fstp [t]; fld [t]) and keeps divisions by constants (docs/matching.md).
     "gameapi": {"flags": ["/Op"]},
