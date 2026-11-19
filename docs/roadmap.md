@@ -2063,8 +2063,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `PC_NATIVE_DEBUG_STATE::Initialize` (`0x5859d0`), `PCInitUnknown5c5060`.
       - Still to do in `pcapi.cpp`: `PCCreateVertexDeclarations` (`0x57de70`, 9.3 KB of
         vertex declaration tables).
-      - `nudebug_pc.cpp` (`0x585940`–`0x585c00`, the warning box: constructor, `Shutdown`,
-        `Initialize`, `PCGraphicsFatalDiagnostic`) is small and named; a good next unit.
+      - `nudebug_pc.cpp` (`0x5858d0`–`0x5878b2`, new, `/Od` like the rest of `nuwin32`):
+        all 11 functions exact, `UpdateGeometry` (6.9 KB) included, after saga-pc's file.
+        The vertices' position is a `D3DXVECTOR4` (now in `d3dx9_api.h`; its inline
+        constructors annotated there); `_exit` and `raise` annotated as library code.
       - Left there: `PCSaveScreenshot` (`0x57bdf0`, really a gamma ramp setter: needs
         `0x5c4fe0`), `PCDrawFullscreenQuad` (`0x57beb0`, 1.2 KB), `PCClear` (`0x57c3c0`),
         `PCInitPlatform`/`PCShutdownPlatform`/`PCShutdownRender` (need

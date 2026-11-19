@@ -8,6 +8,26 @@
 
 typedef D3DMATRIX D3DXMATRIX;
 
+/* d3dx9math.h's 4D vector. Its constructors are inline (d3dx9math.inl), so each object that
+ * uses one compiles a copy and the linker keeps the first: the exe's 4-float one is from an
+ * optimized file. */
+struct D3DXVECTOR4 {
+    // FUNCTION: BIONICLE 0x585960
+    D3DXVECTOR4() {
+    }
+    D3DXVECTOR4(float fx, float fy, float fz, float fw);
+
+    float x, y, z, w;
+};
+
+// FUNCTION: BIONICLE 0x558e40
+inline D3DXVECTOR4::D3DXVECTOR4(float fx, float fy, float fz, float fw) {
+    x = fx;
+    y = fy;
+    z = fz;
+    w = fw;
+}
+
 extern "C" {
 D3DXMATRIX *__stdcall D3DXMatrixOrthoLH(D3DXMATRIX *out, float w, float h, float zn, float zf);
 HRESULT __stdcall D3DXCreateTextureFromFileInMemory(IDirect3DDevice9 *device, const void *data, UINT size, void **tex);

@@ -211,6 +211,22 @@ exact; `tools/permute.py` automates some of them.
 - **saga-pc's layouts are a later game's.** Its `NuKeyboardOwner` matches Bionicle's only
   through `+0x1c`; from `+0x20` Bionicle has keyboard, `IDirectInput8`, mouse, mouse axes,
   buttons, cooperative mode. Check a borrowed layout against Bionicle's own code.
+- **`/Od` `test; jne L; jmp end; L:` is an early `return`.** `if (!initialised) { return; }`
+  gives it (`PC_NATIVE_DEBUG_STATE::Shutdown`); `if (initialised) { … }` gives `test; je end`.
+- **Inline constructors from SDK headers get markers in the header.** `D3DXVECTOR4`'s
+  constructors are inline, so every object using one compiles a COMDAT copy and the
+  linker keeps the first: the exe's empty one (`0x585960`) is nudebug_pc's, its 4-float
+  one (`0x558e40`) an optimized file's (13% against our `/Od` copy, kept so calls to it
+  compare by name). A class member of such a type gives the containing struct a
+  compiler-generated constructor (`SYNTHETIC`, e.g. `PC_NATIVE_DEBUG_VERTEX`), and an
+  array of them a call to `` `vector constructor iterator' `` (`SYNTHETIC` at `0x401090`).
+- **Big repetitive `/Od` functions: write the repetition as macros.** `UpdateGeometry`
+  (6.9 KB, 54 vertices) re-evaluates `left + 5` and the like at every corner and gives each
+  `D3DXVECTOR4(...)` temporary its own stack slot; a two-level macro (corner, rectangle)
+  reproduces that exactly. An inline helper wouldn't (`/Ob0`).
+- **A `STRING` address can be annotated only once in the tree.** `"%s"` and `"Arial"`
+  already had markers in other files; the second marker is a dupcheck error, so leave
+  shared literals unmarked.
 - **A bigger `/Od` frame than the locals need means unused locals.** `/Od` gives every
   declared local a slot, used or not: `PCCreateExtraTargets` opens with `sub esp, 8` and
   touches no slot (two unused ints), and `PCEFFECT::Begin` has a slot at `[ebp - 4]` nothing

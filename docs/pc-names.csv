@@ -352,8 +352,8 @@ address,size,file,name,source,confidence,evidence
 0x00585680,423,d3dCalls.cpp,PCReleaseExtraTargets,ours,guess,releases 351e61c/351e624 and arrays 351e660/351e680 (vt 0x8)
 0x00585830,146,d3dCalls.cpp,PCRestoreBackBufferTarget,ours,guess,"toggles flag 351e6dc; d3dSetRenderTarget(0, PCDISPLAY::GetBackBuffer)"
 0x005858d0,97,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::PC_NATIVE_DEBUG_STATE,saga-pc,likely,"vector-ctor of 0x36 vertices at +0xc8 then enabled=1, write_log(+0x504)=0, fields zero; saga ctor"
-0x00585940,22,nudebug_pc.cpp,PC_NATIVE_DEBUG_VERTEX::PC_NATIVE_DEBUG_VERTEX,ours,guess,per-vertex ctor callback passed to the 0x36-element vector constructor
-0x00585960,14,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::fun_006dff70,saga-pc,likely,returns this; same body as saga fun_006dff70 (kept as a sub-constructor)
+0x00585940,22,nudebug_pc.cpp,PC_NATIVE_DEBUG_VERTEX::PC_NATIVE_DEBUG_VERTEX,ours,certain,compiler-generated vertex constructor (calls D3DXVECTOR4::D3DXVECTOR4) passed to the 0x36-element vector constructor iterator
+0x00585960,14,nudebug_pc.cpp,D3DXVECTOR4::D3DXVECTOR4,ours,certain,"the D3DX vector's empty default constructor (inline, COMDAT): the debug vertices' position; was saga's fun_006dff70"
 0x00585970,19,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::~PC_NATIVE_DEBUG_STATE,saga-pc,likely,calls Shutdown 585990
 0x00585990,61,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::Shutdown,saga-pc,certain,if initialised: clear flag; if write_log NuFileClose (5677a0); matches saga Shutdown
 0x005859d0,290,nudebug_pc.cpp,PC_NATIVE_DEBUG_STATE::Initialize,saga-pc,certain,"sets left/top 100.0f right 600.0f bottom 500.0f (42c80000/44160000/43fa0000), InitializeHeader, UpdateGeometry, opens 'Log.txt' and writes '-- Log Started --'; same as saga Initialize"

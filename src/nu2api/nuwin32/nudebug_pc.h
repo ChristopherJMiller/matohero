@@ -1,11 +1,12 @@
 #ifndef NUDEBUG_PC_H
 #define NUDEBUG_PC_H
 
-/* The PC's on-screen debug and warning box (nudebug_pc.cpp, not decompiled yet): the exe
- * has one, PCNativeWarningDebugState, whose address PCGraphicsFatalDiagnostic takes.
- * Names and layout follow opensagadev/saga-pc (src/nu2api/nuerror_gen.h, GPL-3.0); the
- * box's corners match what Initialize (0x5859d0) stores, and the size the gap to
- * nu_keyboard_owner (0x508 bytes). */
+/* The PC's on-screen debug and warning box (nudebug_pc.cpp): the exe has one,
+ * PCNativeWarningDebugState, whose address the error and warning printers take. Names and
+ * layout follow opensagadev/saga-pc (src/nu2api/nuerror_gen.h, GPL-3.0); the size is the
+ * gap to nu_keyboard_owner (0x508 bytes). C++ only. */
+
+#include "d3dx9_api.h"
 
 typedef struct PC_NATIVE_DEBUG_HEADER {
     int first;                   /* +0x00 */
@@ -20,8 +21,9 @@ typedef struct PC_NATIVE_DEBUG_HEADER {
     unsigned int inner_colour;   /* +0xa0 */
 } PC_NATIVE_DEBUG_HEADER;
 
+/* A pretransformed vertex (position with rhw, then the colour). */
 typedef struct PC_NATIVE_DEBUG_VERTEX {
-    float x, y, z, w;
+    D3DXVECTOR4 position;
     unsigned int colour;
 } PC_NATIVE_DEBUG_VERTEX;
 
@@ -42,17 +44,19 @@ typedef struct PC_NATIVE_DEBUG_STATE {
     int log_file;                            /* +0x500 */
     unsigned char write_log;                 /* +0x504 */
     unsigned char unknown_505[3];
-#ifdef __cplusplus
+
+    PC_NATIVE_DEBUG_STATE(void);
+    ~PC_NATIVE_DEBUG_STATE(void);
+    void Shutdown(void);
     void Initialize(void);
-#endif
+    void InitializeHeader(void);
+    void UpdateGeometry(void);
 } PC_NATIVE_DEBUG_STATE;
 
-#ifdef __cplusplus
 extern "C" {
-#endif
 extern PC_NATIVE_DEBUG_STATE PCNativeWarningDebugState;
-#ifdef __cplusplus
+void PCNativeErrorPrint(PC_NATIVE_DEBUG_STATE *state, const char *format, ...);
+void PCNativeWarningPrint(PC_NATIVE_DEBUG_STATE *state, const char *format, ...);
 }
-#endif
 
 #endif
