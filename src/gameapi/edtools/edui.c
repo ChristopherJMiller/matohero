@@ -1885,6 +1885,18 @@ EDUIITEM *eduiItemSelCreate(unsigned int uval, EDUIATTR *attr, int highlight, in
     return NULL;
 }
 
+/* A plain item drawn with the clipboard colour behind it. Inline everywhere on PC (no
+ * standalone copy), so no address. */
+__inline EDUIITEM *eduiItemSelWithClipColourCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
+    EDUIITEM *i;
+
+    i = eduiItemSelCreate(uval, attr, highlight, mxgroup, cbOnPress, txt);
+    if (i) {
+        i->Render = eduicbRenderSelWithClipColour;
+    }
+    return i;
+}
+
 /* A check box: a plain item drawn with a tick. */
 // FUNCTION: BIONICLE 0x4fb270
 EDUIITEM *eduiItemCheckCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
