@@ -1935,6 +1935,17 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - Name fixes: `0x51bfc0` is `DrawDiagonalCross`; `0x51c4d0` is `DrawSphere`.
       - Open: `edbits_part_general_page`/`part_level_page` (`0x6c8900`/`0x6c8908`?) and
         `edbits_editmode` (`0x6c8904`, by use).
+- [x] `gameapi/gamelib/edgra.c` part 2 (to `0x5212b0`; NewTerrain starts at `0x521320`):
+      45 exact. **edgra.o is done on PC.**
+      - Covers `edgraDrawCursor` (effective), `Render`, `Init`, `Close`, `Enter`, `Proc`
+        (`0x5212b0`), `InitOptMenu`, the file load/save callbacks, and the 31 menu
+        callbacks in source order.
+      - `edgradesc` (`0x609250`) is an `EDREG` ("Grass Editor").
+      - Near: `edgraCalculatePage` 67% (registers, stack slots, and two struct-return
+        temporaries in the original), `SetClumpFadeIn`/`Out` 82% (the dead `item` slot
+        reused), `DoInput` 88%.
+      - Merge fix: edgra had `0x51bfc0`/`0x51c0d0` the wrong way round; it now uses
+        edbits' `DrawDiagonalCross`/`DrawCross`.
 
 ## Needs from Chris
 
