@@ -1822,9 +1822,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - [x] `gameapi/vfx/vfx_sys.c` part 1 (the VFX script system: cutscene requests, the
       17 `fnVFX*` script commands in the `VFX_com` table at `0x6082c0`, init/load, trigger,
       query): 39 exact, 14 near. 13 of the near ones are instruction-identical except for
-      their call to the header-static `NuMtxCopy`, which the worker put in a private copy
-      (`VuMtxCopy`) because a second user breaks reccmp's mapping. A tooling fix is in
-      progress (worker `icf`). `VFX_LoadData` 95% (`fp` in `edi`, not `esi`).
+      their call to the header-static `NuMtxCopy`. They count as effective since the
+      `offsetmatch` fix for ICF-folded header statics, which lets any file call
+      `NuMtxCopy`. `VFX_LoadData` 95% (`fp` in `edi`, not `esi`).
       - The object is `0x4cc5b0`–`0x4d1250`. The 17-function hole in `pc_objects.csv`
         (`0x4ccc24`–`0x4cd6e0`) is the script handlers. Part 2 covers:
         - `VFX_SaveData` (`0x4cee20`, 2 KB of formatted text)
