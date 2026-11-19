@@ -183,9 +183,29 @@ template <class T, int N> struct CStack {
     T *Top() { return &data[ix - 1]; }
 };
 
+/* Actions are what buttons do (GuiActions.cpp), queries what text and state ask for. A query
+ * writes its answer through `destination`: an int or a pointer, by the query. */
+typedef void GUIACTIONFN(GUIWindow *caller, GUINamed *param);
+typedef void GUIQUERYFN(GUIWindow *caller, void *destination, int param);
+
 class GUIAction : public GUINamed {
 public:
-    int pad;
+    GUIACTIONFN *fn;
+};
+
+class GUIQuery : public GUINamed {
+public:
+    GUIQUERYFN *fn;
+};
+
+class GUIActionList : public GUINamedList {
+public:
+    void NewAction(char *name, GUIACTIONFN *fn);
+};
+
+class GUIQueryList : public GUINamedList {
+public:
+    void NewQuery(char *name, GUIQUERYFN *fn);
 };
 
 class GUIFont : public GUINamed {
@@ -345,6 +365,10 @@ public:
     float scrollOffset;
 
     GUIList();
+    void SetUpArrow(GUIWindow *arrow);
+    void SetDownArrow(GUIWindow *arrow);
+    GUIWindow *GetSelected();
+    void SetSelected(GUIWindow *w);
 };
 
 class GUIWindow : public GUINamed {
@@ -357,8 +381,8 @@ public:
     short active : 1;
     short depth : 15;
     short flags;
-    STATE state;
     int pc_unknown;
+    STATE state;
     float x;
     float y;
     float w;
@@ -392,12 +416,16 @@ public:
     GUIWindow();
     void CreateBoltOnInteraction();
     int OnEvent(EVENTTYPE type);
+    float GetAbsoluteX();
+    float GetAbsoluteY();
+    int GetIndex();
+    void SetTarget(float x, float y);
     void SetQuery(char *text, QUERYTYPE type, int param);
     void SetParentAnimated();
     virtual GUIWindow *ContainsPoint(float x, float y);
     virtual GUIWindow *ContainsRotRectPoint(float x, float y);
-    virtual void Activate();
-    virtual void ActivateWithoutAnim();
+    virtual void Activate(int b);
+    virtual void ActivateWithoutAnim(int b);
     virtual void SetState(STATE state);
     virtual void Animate();
     virtual void Update();
@@ -429,7 +457,20 @@ struct GuiDataBank {
 
 class GUIMaker : public MemoryPoolAllocator {
 public:
-    char pad0[0x100 - 8];
+    char pad00[0x10 - 8];
+    int clear_requested : 1;
+    int initialised : 1;
+    int exit : 1;
+    int editmode : 1;
+    int gridmode : 6;
+    int gridOn : 1;
+    int gridAlpha : 8;
+    int safeAreaOn : 1;
+    int solidBGOn : 1;
+    int editmode_flashing : 1;
+    int editor_launched : 1;
+    int unused_bits : 9;
+    char pad0[0x100 - 0x14];
     int current_language;
     char pad1[0x108 - 0x104];
     char *define_names;
@@ -437,7 +478,14 @@ public:
     char pad2[0x378 - 0x110];
     int m_DataBankCurrent;
     GuiDataBank *m_DataBank;
-    char pad3[0xf7c - 0x380];
+    char pad3[0x3cc - 0x380];
+    GUIActionList actions;
+    GUIQueryList queries;
+    char pad3b[0x460 - 0x3fc];
+    int m_DeathWindowCount;
+    GUIWindow *m_DeathWindowList[32];
+    char pad3c[0xf78 - 0x4e4];
+    unsigned short *m_Tooltip;
     int m_Decrypting;
     char *m_TokenData;
     char *m_TokenPtr;
@@ -471,6 +519,11 @@ public:
     void LoadStrings();
     int PreScanStringW(void *text, int a, int b);
     int PreScanString(void *text, int a, int b);
+    void SetNewPage(GUIWindow *page);
+    GUIWindow *GetTopmostParent(GUIWindow *child);
+    void Backout(GUIWindow *caller, int count);
+    GUIWindow *GetFocus();
+    void SetFocus(GUIWindow *win);
 };
 
 union GUIPTR {
