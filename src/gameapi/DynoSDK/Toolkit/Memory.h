@@ -17,8 +17,11 @@ struct DynoVariPtr {
  * hook tool reads a global's name without its class). */
 extern void *Memory_Pools[128];
 extern DynoVariPtr *Memory_MemPool;
+extern DynoVariPtr *Memory_PoolEnd;
 
 struct Memory {
+    static void Initialise(DynoVariPtr &PoolBegin, DynoVariPtr &_PoolEnd);
+
 
         /* DynoMem<T>::operator new for a constant size. */
     static __inline void *Alloc(size_t size) {
