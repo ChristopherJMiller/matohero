@@ -46,9 +46,4 @@ void PCCheckDevice(void) {
 void PCGetSaveFolder(char *path) {
 }
 
-/* After a movie (name ours). */
-// STUB: BIONICLE 0x57a630
-void PCFmvEnd(void) {
-}
-
 

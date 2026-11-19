@@ -102,7 +102,7 @@ extern int pc_app_active;
 int PCProcessMessages(void);
 void PCCheckDevice(void);
 void NuFmvStopSound(int stopstreams);
-void PCFmvEnd(void);
+void PcInput_ClearPolledFlags(void);
 int NuRndrBeginScene(int hRT);
 void NuRndrEndScene(void);
 
@@ -318,7 +318,7 @@ int NuFmvPlayV(NUFMV_PLAYTOK tokid, ...) {
         }
         NuFmvClose();
     }
-    PCFmvEnd();
+    PcInput_ClearPolledFlags();
     return 0;
 }
 

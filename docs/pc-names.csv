@@ -127,7 +127,7 @@ address,size,file,name,source,confidence,evidence
 0x00579f50,41,pcapi.cpp,NuKeyboardOwner::ScheduleRescan,saga-pc,likely,sets 3 timer fields; called from Setup and WindowProc
 0x00579f80,25,pcapi.cpp,NuKeyboardOwner::HasDevice,saga-pc,guess,tiny predicate (saga fun_006d5980)
 0x00579fa0,371,pcapi.cpp,NuKeyboardOwner::PollKeyboard,saga-pc,certain,double buffered key arrays g34d7348 g34d7128
-0x0057a120,49,pcapi.cpp,PC_INPUT_RUNTIME::ClearPolledFlags,ours,guess,zeroes +0x1b84 +0x1b88 +0x1b89 (same fields ctor clears)
+0x0057a120,49,pcapi.cpp,PcInput_ClearPolled,ours,likely,cdecl (no this): zeroes the runtime's +0x1b84 +0x1b88 +0x1b89
 0x0057a160,32,pcapi.cpp,PcInput_GetMouseDeltaX,ours,guess,short at +0x2fa8 times float constant
 0x0057a180,32,pcapi.cpp,PcInput_GetMouseDeltaY,ours,guess,short at +0x2faa times float constant
 0x0057a1a0,108,pcapi.cpp,PcInput_ScanForAnyInput,saga-pc,likely,(excluded kinds *out *out) sets scan flags and returns result at +0x2fdc
@@ -146,7 +146,7 @@ address,size,file,name,source,confidence,evidence
 0x0057a560,20,pcapi.cpp,PcInput_GetMouseSample,saga-pc,guess,returns g34d7028+(idx<<7) (saga fun_006d6080)
 0x0057a580,24,pcapi.cpp,PcInput_PollKeyboard,ours,guess,wrapper for 5769b0
 0x0057a5a0,69,pcapi.cpp,NuPadReadPS,ps2,certain,10 args forwarded to ReadSample; existing name
-0x0057a5f0,10,pcapi.cpp,NuPad_Interface_GetMaxDevices,saga-pc,likely,returns 12; replaces NuPadGetMaxDevicesPS
+0x0057a5f0,10,pcapi.cpp,NuPadGetMaxDevicesPS,ps2,certain,returns 12; nupad.c's NuPadInit calls it as NuPadGetMaxDevicesPS
 0x0057a600,7,pcapi.cpp,NuPCZeroFolded,ours,certain,return 0 folded; existing name
 0x0057a610,28,pcapi.cpp,PcInput_SetKeyboardUiOverride,ours,guess,wrapper for 5773b0
 0x0057a630,10,pcapi.cpp,PcInput_ClearPolledFlags,ours,guess,wrapper for 57a120; replaces PCFmvEnd (also called from frame code 57c3c0)

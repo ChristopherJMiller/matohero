@@ -1998,7 +1998,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `wbemidl.h`, ole32/oleaut32 and the `__uuidof` GUIDs), `ConfigureJoystickRanges`
         (`0x579060`), `InputEnumDevices` (`0x579440`, stubbed), `NuKeyboardOwner::Setup`
         (`0x579850`, has a C++ EH frame for `new PC_INPUT_RUNTIME`: check `/GX`).
-      - Then the `PcInput_*` wrappers from `0x57a160`, `WindowProc`, `WinMain` and the rest.
+      - The C API from `0x57a120` to `0x57a6d0` (the `PcInput_*` wrappers, `NuPadRead`,
+        `NuPadReadPS`, `NuPadGetMaxDevicesPS`), all 24 exact. `0x56c3d0` serves both
+        `NuPadGetFirstActivePad()` and a PC pad-to-port function taking the pad (same body,
+        folded): `PcInput_GetPadPort` calls it through a cast. The `PCFmvEnd` stub was
+        `PcInput_ClearPolledFlags`.
+      - Next: `WindowProc` (`0x57a6e0`), `SetAccessibility`, the command line, `WinMain`
+        and the rest to `0x580a5f`.
       - `PcInputKeyboardOverride` (`0x34d7334`, part 1's name) is the first key down in the
         last keyboard poll.
 - [ ] `gameapi/radarmap/radarmap.cpp` (`0x594210`–`0x597290`): 12 of 13 functions, 10 exact.

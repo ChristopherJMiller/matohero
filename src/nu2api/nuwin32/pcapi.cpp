@@ -2127,3 +2127,251 @@ char *NuKeyboardOwner::PollKeyboard() {
     }
     return pc_key_states[pc_key_state_index];
 }
+
+/* The PC layer's input API: C entry points over the input runtime. */
+
+/* A pad's input port. Folded into NuPadGetFirstActivePad (0x56c3d0), whose body is the
+ * same: the PC ignores the pad (name ours). */
+#define PcInput_GetPadPort ((int (*)(int))NuPadGetFirstActivePad)
+
+/* Forgets which ports and devices have been read this frame (name ours). */
+// FUNCTION: BIONICLE 0x57a120
+extern "C" void PcInput_ClearPolled(void) {
+    PC_INPUT_RUNTIME *state;
+
+    state = PcInput_GetRuntime();
+    state->read_mask = 0;
+    state->keyboard_polled = 0;
+    state->mouse_polled = 0;
+}
+
+/* The mouse's motion this frame, scaled. */
+// FUNCTION: BIONICLE 0x57a160
+extern "C" float PcInput_GetMouseDeltaX(void) {
+    return nu_input_state->mouse.delta[0] * -4.0f;
+}
+
+// FUNCTION: BIONICLE 0x57a180
+extern "C" float PcInput_GetMouseDeltaY(void) {
+    return nu_input_state->mouse.delta[1] * -4.0f;
+}
+
+/* Asks the runtime to capture the next input on a port not in excluded (keyboard only if
+ * asked), and returns the last capture: its port (-1 if none), kind and value. */
+// FUNCTION: BIONICLE 0x57a1a0
+extern "C" int PcInput_ScanForAnyInput(unsigned int excluded, char keyboard_only, int *kind, int *value) {
+    PC_INPUT_RUNTIME *state;
+    int port;
+
+    state = PcInput_GetRuntime();
+    state->excluded_mask = excluded;
+    state->field_2fcc = 1;
+    state->capture_keyboard_only = keyboard_only;
+    *value = state->captured_value;
+    *kind = state->captured_kind;
+    port = state->captured_port;
+    state->captured_port = -1;
+    return port;
+}
+
+/* Saves a pad's bindings as its configuration and writes the configurations out. */
+// FUNCTION: BIONICLE 0x57a210
+extern "C" void PcInput_SavePlayerConfig(int pad) {
+    PC_INPUT_RUNTIME *state;
+    PC_INPUT_CONFIG config;
+
+    state = PcInput_GetRuntime();
+    state->ExportConfig(PcInput_GetPadPort(pad), &config);
+    state->PromoteConfig(&config);
+    state->SaveConfiguration();
+}
+
+// FUNCTION: BIONICLE 0x57a280
+extern "C" void PcInput_AssignBinding(int index, int port, unsigned int kind, int value, int unknown, int shared) {
+    PC_INPUT_RUNTIME *state;
+
+    state = PcInput_GetRuntime();
+    state->AssignBinding(index, port, kind, value, unknown, shared);
+}
+
+/* Binds the command that drives a PS2 axis in a given way. Locals named for their /Od
+ * stack order (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x57a2b0
+extern "C" void PcInput_RebindAction(int axis, int active, int port, unsigned int kind, int value, int unknown, int shared) {
+    int record_active;
+    int ext;
+    PC_INPUT_RUNTIME *runtime;
+    int record_axis;
+    int i;
+    int record_buttonValue;
+
+    runtime = PcInput_GetRuntime();
+    for (i = 0; i < 32; i++) {
+        runtime->GetInputRecord(i, &record_active, &record_axis, &record_buttonValue, &ext);
+        if (record_axis == axis && record_active == active) {
+            runtime->AssignBinding(i, port, kind, value, unknown, shared);
+            break;
+        }
+    }
+}
+
+/* Clears a port's bindings, or the shared ones. */
+// FUNCTION: BIONICLE 0x57a330
+extern "C" void PcInput_ClearBindings(int port, int shared) {
+    PC_INPUT_RUNTIME *state;
+    int i;
+
+    state = PcInput_GetRuntime();
+    if (shared) {
+        for (i = 0; i < 32; i++) {
+            state->shared_bindings[i].kind = PC_BINDING_NONE;
+            state->shared_bindings[i].value = 0;
+        }
+    } else if (port >= 0) {
+        for (i = 0; i < 32; i++) {
+            state->devices[port].bindings[i].kind = PC_BINDING_NONE;
+            state->devices[port].bindings[i].value = 0;
+        }
+    }
+}
+
+/* The text for what a command is bound to (name ours). */
+// GLOBAL: BIONICLE 0x34d7350
+static char pc_ctrl_input_string[128];
+
+// FUNCTION: BIONICLE 0x57a3e0
+extern "C" char *PcInput_GetCtrlInputString(int port, int index, int shared) {
+    PC_INPUT_RUNTIME *state;
+
+    state = PcInput_GetRuntime();
+    state->GetCtrlInputString(port, index, pc_ctrl_input_string, shared);
+    return pc_ctrl_input_string;
+}
+
+// FUNCTION: BIONICLE 0x57a410
+extern "C" void PcInput_CopyBindings(int port, int to_shared) {
+    PC_INPUT_RUNTIME *state;
+
+    state = PcInput_GetRuntime();
+    state->CopyBindings(port, to_shared);
+}
+
+// FUNCTION: BIONICLE 0x57a430
+extern "C" void PcInput_CommitMouseRanges(void) {
+    PC_INPUT_RUNTIME *state;
+
+    state = PcInput_GetRuntime();
+    state->CommitMouseRanges();
+}
+
+/* Whether a pad is the keyboard (port 10). */
+// FUNCTION: BIONICLE 0x57a450
+extern "C" int PcInput_PortIsKeyboard(int pad) {
+    int port;
+
+    port = PcInput_GetPadPort(pad);
+    return port == 10;
+}
+
+/* Whether a pad is a keyboard port (10 or 11). */
+// FUNCTION: BIONICLE 0x57a470
+extern "C" int PcInput_PortIsKeyboardMouse(int pad) {
+    int port;
+
+    port = PcInput_GetPadPort(pad);
+    return port == 10 || port == 11;
+}
+
+/* Called once the input runtime exists. */
+// FUNCTION: BIONICLE 0x57a4b0
+extern "C" void PcInput_SetCreateCallback(void (*callback)(PC_INPUT_RUNTIME *)) {
+    PcInputStateInitializedCallback = callback;
+}
+
+/* A bit for each command with a shared binding. Locals named for their /Od stack order
+ * (tools/odrank.py). */
+// FUNCTION: BIONICLE 0x57a4c0
+extern "C" unsigned int PcInput_GetActiveActionMask(void) {
+    unsigned int m;
+    int bu;
+    PC_INPUT_RUNTIME *state;
+    int j;
+    int axisId;
+    int i2;
+    int a;
+
+    m = 0;
+    state = PcInput_GetRuntime();
+    for (i2 = 0; i2 < 32; i2++) {
+        if (state->GetInputRecord(i2, &a, &axisId, &bu, &j) && a && state->shared_bindings[i2].kind) {
+            m |= 1 << i2;
+        }
+    }
+    return m;
+}
+
+// FUNCTION: BIONICLE 0x57a540
+extern "C" int NuPadRead(NUPAD *pad) {
+    return NuPadReadMapped(pad);
+}
+
+/* The mouse state the last poll read. */
+// FUNCTION: BIONICLE 0x57a560
+extern "C" const PC_DI_MOUSE_STATE *PcInput_GetMouseSample(void) {
+    return (const PC_DI_MOUSE_STATE *)pc_mouse_states[pc_mouse_state_index];
+}
+
+// FUNCTION: BIONICLE 0x57a580
+extern "C" int PcInput_PollKeyboard(void) {
+    PC_INPUT_RUNTIME *state;
+
+    state = PcInput_GetRuntime();
+    return state->PollKeyboardOnce();
+}
+
+/* A port's PS2 pad values, through the input runtime (0 before there is one). */
+// FUNCTION: BIONICLE 0x57a5a0
+extern "C" int NuPadReadPS(int port, unsigned char *l_alg_x, unsigned char *l_alg_y, unsigned char *r_alg_x, unsigned char *r_alg_y, unsigned char *l1_alg, unsigned char *l2_alg, unsigned char *r1_alg, unsigned char *r2_alg, unsigned int *paddata) {
+    if (nu_input_state != NULL) {
+        return nu_input_state->ReadSample(port, l_alg_x, l_alg_y, r_alg_x, r_alg_y, l1_alg, l2_alg, r1_alg, r2_alg, paddata);
+    }
+    return 0;
+}
+
+/* The input ports: 4 XInput, 6 DirectInput, 2 keyboard. */
+// FUNCTION: BIONICLE 0x57a5f0
+extern "C" int NuPadGetMaxDevicesPS(void) {
+    return 12;
+}
+
+// FUNCTION: BIONICLE 0x57a610
+extern "C" void PcInput_SetKeyboardUiOverride(int value) {
+    PC_INPUT_RUNTIME *state;
+
+    state = PcInput_GetRuntime();
+    state->SetKeyboardUiOverride(value);
+}
+
+/* After a movie: forgets what's been read (dsplay_bink.cpp). */
+// FUNCTION: BIONICLE 0x57a630
+extern "C" void PcInput_ClearPolledFlags(void) {
+    PcInput_ClearPolled();
+}
+
+/* Whether a key is down, by DirectInput scan code. */
+// FUNCTION: BIONICLE 0x57a640
+extern "C" int PcInput_KeyDown(int scan_code) {
+    return pc_key_states[pc_key_state_index][scan_code];
+}
+
+/* Whether a key is down now and wasn't in the previous poll. */
+// FUNCTION: BIONICLE 0x57a660
+extern "C" int PcInput_KeyChanged(int scan_code) {
+    return pc_key_states[pc_key_state_index][scan_code] && (pc_key_states[pc_key_state_index][scan_code] ^ pc_key_states[pc_key_state_index ^ 1][scan_code]);
+}
+
+/* The first key down in the last keyboard poll. */
+// FUNCTION: BIONICLE 0x57a6d0
+extern "C" int PcInput_GetKeyboardOverride(void) {
+    return PcInputKeyboardOverride;
+}
