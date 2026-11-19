@@ -169,6 +169,12 @@ exact; `tools/permute.py` automates some of them.
   released = c & old; pressed = c & new` came from `(new ^ old) & old` and
   `(new ^ old) & new`; `new & ~old` gives `not`/`and` (`NuPadProcessReadData`). The two
   stores came out in the opposite order to the statements.
+- **A retry loop with a duplicated first test is an `if` around a `while`.**
+  `NuPPLoadBuffer` retries each seek with the test written twice: once to enter the retry
+  loop, once at its bottom. `do { while (seek() < 0) {} r = read(); } while (r < 0);`
+  tests once and puts the back edge elsewhere. `do { if (seek() < 0) { while (seek() < 0)
+  {} } r = read(); } while (r < 0);` matches. The PS2 version has debug messages in the
+  retry bodies; they're compiled out on PC.
 - **A block placed far from its condition can be a `goto`.** In `NuPadUpdatePads` the
   "found a pad" assignments sit after the rest of the loop body, reached by a `je` out of
   the inner search loop; `break` puts them right after it, a `goto found;` to a label at
@@ -979,6 +985,13 @@ exact; `tools/permute.py` automates some of them.
     can share their top byte.
 
 ## Open questions
+
+- **`NuPPUnpack` (46%) keeps a dead store that MSVC removes from ours.** The work
+  buffer, the 0 count stored in it, and the PS2's header push and chunk-end loop are
+  all dead on PC, because the loop always reads 0. Ours loses all of them. The original
+  keeps the buffer, the cookie frame and the 0 store, through a pointer in `eax` (`lea
+  eax, [esp+0x8e]; mov word ptr [eax], 0`). A `volatile` store keeps them but isn't
+  the original's spelling. The `REG` unions alone don't stop the elimination.
 
 - **A one-case byte switch as `movzx eax, al; sub eax, 0x82; jne`.**
   `FixDisplayListBuffers` (74%) tests a display list item's type that way; ours

@@ -36,6 +36,15 @@ portable platform layer for Linux.
    Chris** and move on to another task.
 6. Ask before: large downloads, deleting anything outside `build/`/scratch, license
    changes, publishing anything.
+7. **Delegation (since 2026-11-18).** A Sonnet worker subagent does the first pass on a
+   unit. Its brief gives the addresses, PS2 names and types, sources (saga,
+   crashwoc-decomp-ps2) and `docs/matching.md`, plus a fixed budget for near-misses. It
+   builds and compares but doesn't commit, run the game or edit the roadmap. Claude
+   reviews the diff, then takes over near-misses that come down to register allocation or
+   judgment calls, and runs the hook test, commit and docs. Workers run one at a time
+   (shared `build/` and Wine prefix). The rnc pilot got the plain function exact but used
+   its own local names and a `volatile` workaround. Briefs now require PS2 locals and rule
+   out constructs that aren't in the original.
 
 ## Queue
 
@@ -43,16 +52,14 @@ portable platform layer for Linux.
 unchecked task" while the list has entries. Each entry is still one or more single-unit
 iterations, and the detailed entries below get updated as usual.
 
-1. `nucore/rnc.c`: `NuPPUnpack` (`0x56d320`) and `NuPPLoadBuffer` (`0x56d6b0`), with
-   the rest of rnc.o on PC.
-2. `nu3d/NuHGobjEval.c`: 18 functions (~7.3 KB), none matched yet.
-3. The rest of nu3d by object, smallest first: `nurndr2d`, `nustream`, `nutimebar`,
+1. `nu3d/NuHGobjEval.c`: 18 functions (~7.3 KB), none matched yet.
+2. The rest of nu3d by object, smallest first: `nurndr2d`, `nustream`, `nutimebar`,
    `numtl`, `nuportal_gen`, `nuspecial`, `nudlist`, `nutex`. Check each against
    `tools/objinfo.py`. Some `pc_objects.csv` placements, such as nuwater.o's 158
    functions, look like misplaced PC-layer code.
-4. M1 polish: **Name the PC-only files**. This unblocks `pc/nurndr.c` part 3, the PC
+3. M1 polish: **Name the PC-only files**. This unblocks `pc/nurndr.c` part 3, the PC
    sound layer and the `d3d*` wrappers.
-5. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
+4. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
 
 Near-miss passes come after these, or when an entry stalls.
 
@@ -1626,8 +1633,22 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
 - [x] `gamelib/glutils.c` (new, with `glutils.h`): `CreateAlphaBlendTexture` (`0x5658a0`),
       exact. On PC it is all that's left of glutils (no `CreateSubtractiveTexture`).
       - Hook test: 807 functions redirected; Save Game screen as before.
-- [ ] rnc's `NuPPLoadBuffer` (`0x56d6b0`, 343 bytes, stubbed): now in "Next up" with the
-      rest of `nucore/rnc.c`.
+- [x] `nucore/rnc.c` (replaces `rnc_stubs.c`): `NuPPLoadBuffer` (`0x56d6b0`) exact,
+      `NuPPUnpack` (`0x56d320`, 898 bytes) at 46.3%. On PC rnc.o is only these two:
+      no `NuPPGetSize`, and the debug and error messages are compiled out.
+      - Ported from crashwoc-decomp-ps2's matching `rnc.c` (GPL-3.0, credited in the
+        README), with the PS2 prototype's `REG` union and register-named locals
+        (`BITBUF`, `EXT`, `INPUT`, `OUTPUT`, `POS`, `LEN`, …).
+      - `NuPPUnpack` matches the original's control flow and block layout. Register
+        allocation differs throughout: the original has `OUTPUT` in `edi`, `POS` in
+        `ebx` and `LEN` in `edx`, and swaps `BITBUF`/`EXT` nowhere. The original also
+        keeps the work buffer and its 0 store (`lea eax, [esp+0x8e]; mov word ptr
+        [eax], 0`). MSVC drops ours, along with the dead header push and chunk-end loop
+        (docs/matching.md, open questions). It has byte-register idioms to try:
+        `xor ecx, ecx; mov ch, bl` in the offset swap, and `and ebp, 0xff00; or` when
+        the low byte of `POS` is replaced.
+      - Hook test: 808 functions redirected; Save Game screen as before. Nothing loads
+        an RNC-packed file before the menus, so `NuPPLoadBuffer` has 0 calls so far.
 
 Notes for later units:
 

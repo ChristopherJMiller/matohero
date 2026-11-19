@@ -11,7 +11,9 @@ game.
 
 Licensed under GPL-3.0. Parts of the Nu2 engine code are ported from
 [opensagadev/saga](https://github.com/opensagadev/saga) (GPL-3.0), a matching decomp of
-LEGO Star Wars: The Complete Saga, which shares the engine.
+LEGO Star Wars: The Complete Saga, which shares the engine, and a few from
+[denzi-gh/crashwoc-decomp-ps2](https://github.com/denzi-gh/crashwoc-decomp-ps2) (GPL-3.0),
+a matching decomp of Crash Bandicoot: The Wrath of Cortex (PS2), the first Nu2 game.
 
 ## Setup
 
