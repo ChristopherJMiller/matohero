@@ -1,0 +1,665 @@
+#include "radarmap.h"
+
+extern "C" {
+#include "numem.h"
+#include "numtx.h"
+#include "nuvec.h"
+#include "nutex.h"
+#include "nustring.h"
+#include "nurndr.h"
+#include "nutrig.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+}
+
+/* gameapi/radarmap/radarmap.cpp: the in-game radar (mini-map): the map is a 2x2 set of
+ * textures streamed in around the player and drawn through a circular window. Names are
+ * the originals from the PS2 prototype's debug info; the PC code is the same apart from
+ * the 3D mode (drawSegment3D). Gameapi is built with /Op. */
+
+/* The slot ident for "no segment", the map material's sort priority, and the segment
+ * lookup's results. */
+// GLOBAL: BIONICLE 0x63901c
+static int ROGUEIDENT = 0x7fffffff;
+
+// GLOBAL: BIONICLE 0x639020
+static int col1 = 0x80808080;
+
+// GLOBAL: BIONICLE 0x639024
+static int radar_sort_pri = 9;
+
+// GLOBAL: BIONICLE 0x3533330
+int Column;
+
+// GLOBAL: BIONICLE 0x3533344
+int Row;
+
+/* Empty in the PC build. */
+static void NuDebugMsg(char *msg) {
+}
+
+/* Shifts a triangle's three texture coordinates (every other float) back into 0..1 when they
+ * lie past one edge. */
+// FUNCTION: BIONICLE 0x595230
+static void FixTC(float *tc) {
+    int n;
+    int gt;
+    int lt;
+
+    gt = 0;
+    lt = 0;
+    for (n = 0; n < 3; n++) {
+        if (tc[n * 2] > 1.0f) {
+            gt = 1;
+        }
+        if (tc[n * 2] < 0.0f) {
+            lt = 1;
+        }
+    }
+    if (gt) {
+        if (lt) {
+            NuDebugMsg("Texture coord out of range in both positive and negative aspect");
+        }
+        for (n = 0; n < 3; n++) {
+            tc[n * 2] -= 1.0f;
+        }
+    } else if (lt) {
+        for (n = 0; n < 3; n++) {
+            tc[n * 2] += 1.0f;
+        }
+    }
+}
+
+/* The same, for coordinates within a hair of the edges: counts them, shifts, then clamps. */
+// FUNCTION: BIONICLE 0x595310
+static void FixTC2(float *tc) {
+    int n;
+    int gt;
+    int lt;
+
+    gt = 0;
+    lt = 0;
+    for (n = 0; n < 3; n++) {
+        if (tc[n * 2] >= 0.9999f) {
+            gt++;
+        }
+        if (tc[n * 2] <= 0.0001f) {
+            lt++;
+        }
+    }
+    if (lt == 3) {
+        for (n = 0; n < 3; n++) {
+            tc[n * 2] += 1.0f;
+        }
+    }
+    if (gt == 3) {
+        for (n = 0; n < 3; n++) {
+            tc[n * 2] -= 1.0f;
+        }
+    }
+    for (n = 0; n < 3; n++) {
+        if (tc[n * 2] > 1.0f) {
+            tc[n * 2] = 1.0f;
+        }
+        if (tc[n * 2] < 0.0f) {
+            tc[n * 2] = 0.0f;
+        }
+    }
+}
+
+/* Draws one fan of the map's circular window as 2D triangles, rotated by angle. */
+// FUNCTION: BIONICLE 0x595460
+void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, float x1, float x2, float y1, float y2, float realWidth, float realHeight, vertex2d pos, NUMTL *material, NUCOLOUR32 col) {
+    float rndrPoints[26];
+    float sin;
+    float cos;
+    vertex2d cornerPoint;
+    vertex2d centrePoint;
+    float cornerPointX;
+    float cornerPointY;
+    int triPoints[6];
+    float triUV[6];
+    int i;
+
+    if (segment->numPoints > 0) {
+        centrePoint.x = 0.0f;
+        centrePoint.y = 0.0f;
+        for (i = 0; i < segment->numPoints; i++) {
+            centrePoint.x += segment->coord[i].x;
+            centrePoint.y += segment->coord[i].y;
+        }
+        centrePoint.x /= (float)segment->numPoints;
+        centrePoint.y /= (float)segment->numPoints;
+        sin = NU_SIN_LUT((int)(angle * 182.04445f));
+        cos = NU_SIN_LUT(0x4000 - (int)(angle * -182.04445f));
+        for (i = 0; i < segment->numPoints; i++) {
+            if (i > 11) {
+                return;
+            }
+            cornerPoint.x = segment->coord[i].x - radius;
+            cornerPoint.y = segment->coord[i].y - radius;
+            rndrPoints[i * 2] = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
+            rndrPoints[i * 2 + 1] = cornerPoint.x * sin + cornerPoint.y * cos + radius;
+        }
+        for (i = 0; i < segment->numPoints; i++) {
+            if (i > 11) {
+                return;
+            }
+            rndrPoints[i * 2] = pos.x + rndrPoints[i * 2];
+            rndrPoints[i * 2 + 1] = aspect * rndrPoints[i * 2 + 1] + pos.y;
+        }
+        cornerPoint.x = centrePoint.x - radius;
+        cornerPoint.y = centrePoint.y - radius;
+        cornerPointX = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
+        cornerPointY = cornerPoint.y * cos + cornerPoint.x * sin + radius;
+        cornerPointX = cornerPointX + pos.x;
+        cornerPointY = cornerPointY * aspect + pos.y;
+        for (i = 0; i < segment->numPoints - 1; i++) {
+            if (i > 10) {
+                return;
+            }
+            triPoints[0] = (int)cornerPointX;
+            triPoints[1] = (int)cornerPointY;
+            triPoints[2] = (int)rndrPoints[i * 2];
+            triPoints[3] = (int)rndrPoints[i * 2 + 1];
+            triPoints[4] = (int)rndrPoints[i * 2 + 2];
+            triPoints[5] = (int)rndrPoints[i * 2 + 3];
+            if (x1 == 0.0f) {
+                triUV[0] = 1.0f - x2 / realWidth;
+                triUV[2] = segment->coord[i].x / realWidth + triUV[0];
+                triUV[4] = segment->coord[i + 1].x / realWidth + triUV[0];
+                triUV[0] = centrePoint.x / realWidth + triUV[0];
+            } else {
+                triUV[0] = (centrePoint.x - x1) / realWidth;
+                triUV[2] = (segment->coord[i].x - x1) / realWidth;
+                triUV[4] = (segment->coord[i + 1].x - x1) / realWidth;
+            }
+            if (y1 == 0.0f) {
+                triUV[1] = 1.0f - y2 / realHeight;
+                triUV[3] = segment->coord[i].y / realWidth + triUV[1];
+                triUV[5] = segment->coord[i + 1].y / realWidth + triUV[1];
+                triUV[1] = centrePoint.y / realWidth + triUV[1];
+            } else {
+                triUV[1] = (centrePoint.y - y1) / realWidth;
+                triUV[3] = (segment->coord[i].y - y1) / realWidth;
+                triUV[5] = (segment->coord[i + 1].y - y1) / realWidth;
+            }
+            FixTC2(&triUV[0]);
+            FixTC2(&triUV[1]);
+            if (material != NULL) {
+                NuRndrTriStrip2di(triPoints, triUV, 3, col, material);
+            }
+        }
+        triPoints[0] = (int)cornerPointX;
+        triPoints[1] = (int)cornerPointY;
+        triPoints[2] = (int)rndrPoints[segment->numPoints * 2 - 2];
+        triPoints[3] = (int)rndrPoints[segment->numPoints * 2 - 1];
+        triPoints[4] = (int)rndrPoints[0];
+        triPoints[5] = (int)rndrPoints[1];
+        {
+            float triUV[6];
+
+            if (x1 == 0.0f) {
+                triUV[0] = 1.0f - x2 / realWidth;
+                triUV[2] = segment->coord[segment->numPoints - 1].x / realWidth + triUV[0];
+                triUV[4] = segment->coord[0].x / realWidth + triUV[0];
+                triUV[0] = centrePoint.x / realWidth + triUV[0];
+            } else {
+                triUV[0] = (centrePoint.x - x1) / realWidth;
+                triUV[2] = (segment->coord[segment->numPoints - 1].x - x1) / realWidth;
+                triUV[4] = (segment->coord[0].x - x1) / realWidth;
+            }
+            if (y1 == 0.0f) {
+                triUV[1] = 1.0f - y2 / realHeight;
+                triUV[3] = segment->coord[segment->numPoints - 1].y / realWidth + triUV[1];
+                triUV[5] = segment->coord[0].y / realWidth + triUV[1];
+                triUV[1] = centrePoint.y / realWidth + triUV[1];
+            } else {
+                triUV[1] = (centrePoint.y - y1) / realWidth;
+                triUV[3] = (segment->coord[segment->numPoints - 1].y - y1) / realWidth;
+                triUV[5] = (segment->coord[0].y - y1) / realWidth;
+            }
+            FixTC2(&triUV[0]);
+            FixTC2(&triUV[1]);
+            if (material != NULL) {
+                NuRndrTriStrip2di(triPoints, triUV, 3, col, material);
+            }
+        }
+    }
+}
+
+/* The same fan as 3D vertices, transformed by the map's draw matrix. */
+// FUNCTION: BIONICLE 0x595aa0
+void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, float x1, float x2, float y1, float y2, float realWidth, float realHeight, vertex2d pos, NUMTL *material, NUCOLOUR32 col) {
+    float rndrPoints[26];
+    float sin;
+    float cos;
+    NUMTX mtx;
+    NUVTX_TC1 vtx[6];
+    int n;
+    vertex2d cornerPoint;
+    vertex2d centrePoint;
+    float cornerPointX;
+    float cornerPointY;
+    float triPoints[6];
+    float triUV[6];
+    int i;
+
+    NuMtxSetTranslation(&mtx, &pos3d);
+    NuMtxPreScale(&mtx, &scale3d);
+    NuMtxMul(&mtx, &mtx, &drawmtx);
+    if (segment->numPoints != 0) {
+        centrePoint.x = 0.0f;
+        centrePoint.y = 0.0f;
+        for (i = 0; i < segment->numPoints; i++) {
+            centrePoint.x += segment->coord[i].x;
+            centrePoint.y += segment->coord[i].y;
+        }
+        centrePoint.x /= (float)segment->numPoints;
+        centrePoint.y /= (float)segment->numPoints;
+        sin = NU_SIN_LUT((int)(angle * 182.04445f));
+        cos = -NU_SIN_LUT(0x4000 - (int)(angle * -182.04445f));
+        for (i = 0; i < segment->numPoints; i++) {
+            if (i > 11) {
+                return;
+            }
+            cornerPoint.x = segment->coord[i].x - radius;
+            cornerPoint.y = segment->coord[i].y - radius;
+            rndrPoints[i * 2] = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
+            rndrPoints[i * 2 + 1] = cornerPoint.x * sin + cornerPoint.y * cos + radius;
+        }
+        for (i = 0; i < segment->numPoints; i++) {
+            if (i > 11) {
+                return;
+            }
+            rndrPoints[i * 2] = pos.x + rndrPoints[i * 2];
+            rndrPoints[i * 2 + 1] = aspect * rndrPoints[i * 2 + 1] + pos.y;
+        }
+        cornerPoint.x = centrePoint.x - radius;
+        cornerPoint.y = centrePoint.y - radius;
+        cornerPointX = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
+        cornerPointY = cornerPoint.y * cos + cornerPoint.x * sin + radius;
+        cornerPointX = cornerPointX + pos.x;
+        cornerPointY = cornerPointY * aspect + pos.y;
+        for (i = 0; i < segment->numPoints - 1; i++) {
+            if (i > 10) {
+                return;
+            }
+            triPoints[0] = cornerPointX;
+            triPoints[1] = cornerPointY;
+            triPoints[2] = rndrPoints[i * 2];
+            triPoints[3] = rndrPoints[i * 2 + 1];
+            triPoints[4] = rndrPoints[i * 2 + 2];
+            triPoints[5] = rndrPoints[i * 2 + 3];
+            if (x1 == 0.0f) {
+                triUV[0] = 1.0f - x2 / realWidth;
+                triUV[2] = segment->coord[i].x / realWidth + triUV[0];
+                triUV[4] = segment->coord[i + 1].x / realWidth + triUV[0];
+                triUV[0] = centrePoint.x / realWidth + triUV[0];
+            } else {
+                triUV[0] = (centrePoint.x - x1) / realWidth;
+                triUV[2] = (segment->coord[i].x - x1) / realWidth;
+                triUV[4] = (segment->coord[i + 1].x - x1) / realWidth;
+            }
+            if (y1 == 0.0f) {
+                triUV[1] = 1.0f - y2 / realHeight;
+                triUV[3] = segment->coord[i].y / realWidth + triUV[1];
+                triUV[5] = segment->coord[i + 1].y / realWidth + triUV[1];
+                triUV[1] = centrePoint.y / realWidth + triUV[1];
+            } else {
+                triUV[1] = (centrePoint.y - y1) / realWidth;
+                triUV[3] = (segment->coord[i].y - y1) / realWidth;
+                triUV[5] = (segment->coord[i + 1].y - y1) / realWidth;
+            }
+            FixTC(&triUV[0]);
+            FixTC(&triUV[1]);
+            if (material != NULL) {
+                for (n = 0; n < 3; n++) {
+                    vtx[n].pnt.x = triPoints[n * 2];
+                    vtx[n].pnt.y = triPoints[n * 2 + 1];
+                    vtx[n].pnt.z = 0.0f;
+                    vtx[n].diffuse = col;
+                    vtx[n].tc[0] = triUV[n * 2];
+                    vtx[n].tc[1] = triUV[n * 2 + 1];
+                }
+                vtx[5] = vtx[2];
+                vtx[4] = vtx[2];
+                vtx[3] = vtx[2];
+                NuRndrTriStrip3dClip(vtx, 3, &mtx, material);
+            }
+        }
+        triPoints[0] = (float)(int)cornerPointX;
+        triPoints[1] = (float)(int)cornerPointY;
+        triPoints[2] = (float)(int)rndrPoints[segment->numPoints * 2 - 2];
+        triPoints[3] = (float)(int)rndrPoints[segment->numPoints * 2 - 1];
+        triPoints[4] = (float)(int)rndrPoints[0];
+        triPoints[5] = (float)(int)rndrPoints[1];
+        if (x1 == 0.0f) {
+            triUV[0] = 1.0f - x2 / realWidth;
+            triUV[2] = segment->coord[segment->numPoints - 1].x / realWidth + triUV[0];
+            triUV[4] = segment->coord[0].x / realWidth + triUV[0];
+            triUV[0] = centrePoint.x / realWidth + triUV[0];
+        } else {
+            triUV[0] = (centrePoint.x - x1) / realWidth;
+            triUV[2] = (segment->coord[segment->numPoints - 1].x - x1) / realWidth;
+            triUV[4] = (segment->coord[0].x - x1) / realWidth;
+        }
+        if (y1 == 0.0f) {
+            triUV[1] = 1.0f - y2 / realHeight;
+            triUV[3] = segment->coord[segment->numPoints - 1].y / realWidth + triUV[1];
+            triUV[5] = segment->coord[0].y / realWidth + triUV[1];
+            triUV[1] = centrePoint.y / realWidth + triUV[1];
+        } else {
+            triUV[1] = (centrePoint.y - y1) / realWidth;
+            triUV[3] = (segment->coord[segment->numPoints - 1].y - y1) / realWidth;
+            triUV[5] = (segment->coord[0].y - y1) / realWidth;
+        }
+        FixTC(&triUV[0]);
+        FixTC(&triUV[1]);
+        if (material != NULL) {
+            for (n = 0; n < 3; n++) {
+                vtx[n].pnt.x = triPoints[n * 2];
+                vtx[n].pnt.y = triPoints[n * 2 + 1];
+                vtx[n].pnt.z = 0.0f;
+                vtx[n].diffuse = col;
+                vtx[n].tc[0] = triUV[n * 2];
+                vtx[n].tc[1] = triUV[n * 2 + 1];
+            }
+            vtx[5] = vtx[2];
+            vtx[4] = vtx[2];
+            vtx[3] = vtx[2];
+            NuRndrTriStrip3dClip(vtx, 3, &mtx, material);
+        }
+    }
+}
+
+/* Loads one map segment's texture into a slot (a background-load callback). */
+// FUNCTION: BIONICLE 0x596a30
+void RadarMap::BGLoadMapSegment(int id, RADARMEMSLOT *Slot) {
+    char FileName[256];
+    int Column;
+    int Row;
+    int FileRowIdent;
+    int FileColIdent;
+
+    Slot->CurrentIdent = id;
+    Row = id % 1000 - 500;
+    Slot->DebugRow = Row;
+    Column = id / 1000 - 500;
+    Slot->DebugCol = Column;
+    FileRowIdent = abs(Row);
+    FileColIdent = abs(Column);
+    sprintf(FileName, "%s", BaseMapPath);
+    if (Column < 0) {
+        // STRING: BIONICLE 0x5f0ccc
+        sprintf(FileName, "%sm%03d", FileName, FileColIdent);
+    } else {
+        // STRING: BIONICLE 0x5f0cc4
+        sprintf(FileName, "%sp%03d", FileName, FileColIdent);
+    }
+    if (Row < 0) {
+        sprintf(FileName, "%sm%03d", FileName, FileRowIdent);
+    } else {
+        sprintf(FileName, "%sp%03d", FileName, FileRowIdent);
+    }
+    Slot->BufferPntr = Slot->BufferStart;
+    Slot->TexId = NuTexRead(FileName, &Slot->BufferPntr, Slot->BufferEnd);
+    if (Slot->TexId == 0) {
+        // STRING: BIONICLE 0x5f0cb8
+        sprintf(FileName, "%smissing", BaseMapPath);
+        Slot->TexId = NuTexRead(FileName, &Slot->BufferPntr, Slot->BufferEnd);
+    }
+    if (Slot->TexId != 0) {
+        if (mode_3d != 0) {
+            Slot->Mtl = NuMtlCreate(1);
+            Slot->Mtl->sort_pri = (short)radar_sort_pri;
+        } else {
+            Slot->Mtl = NuMtlCreate(1);
+        }
+        Slot->Mtl->attrib.alpha = 1;
+        Slot->Mtl->attrib.atst = 1;
+        Slot->Mtl->attrib.zmode = 3;
+        Slot->Mtl->attrib.aref = 0;
+        Slot->Mtl->attrib.cull = 2;
+        Slot->Mtl->attrib.lighting = 2;
+        Slot->Mtl->tid = (short)Slot->TexId;
+        Slot->Mtl->attrib.utc = 1;
+        Slot->Mtl->attrib.vtc = 1;
+        NuMtlUpdate(Slot->Mtl);
+    } else {
+        Slot->Mtl = NULL;
+    }
+}
+
+/* Clears a slot and gives it SizeK kilobytes of the buffer. */
+__inline void RadarMap::InitMapSegmentSlot(RADARMEMSLOT *Slot, float SizeK, VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    int SizeBytes;
+
+    SizeBytes = (int)(SizeK * 1024.0f);
+    memset(Slot, 0, sizeof(RADARMEMSLOT));
+    Slot->CurrentIdent = ROGUEIDENT;
+    Slot->BlockTimer = 2;
+    Slot->BufferStart.intaddr = (Buffer->intaddr + 15) & ~15;
+    Buffer->intaddr = ((Buffer->intaddr + 15) & ~15) + SizeBytes;
+    Slot->BufferEnd.intaddr = (Buffer->intaddr + 15) & ~15;
+    Slot->BufferPntr = *Buffer;
+}
+
+/* Sets up the four slots' buffers and the map's base path. */
+// FUNCTION: BIONICLE 0x596c60
+void RadarMap::InitMap(char *BaseName, VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    int i;
+    int j;
+
+    if (MemSize == 0.0f) {
+        MemSize = 40.0f;
+    }
+    BaseMapPath = BaseName;
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 2; j++) {
+            InitMapSegmentSlot(&RadarMemSlot[i][j], MemSize, Buffer, BufferEnd);
+        }
+    }
+    RadarMapActive = 1;
+}
+
+/* A slot not wanted by the current four segments, or NULL. */
+__inline RADARMEMSLOT *RadarMap::FindRadarMemSlotNotUsed(void) {
+    int i;
+    int j;
+
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 2; j++) {
+            if (RadarMemSlot[i][j].Used == 0) {
+                return &RadarMemSlot[i][j];
+            }
+        }
+    }
+    return NULL;
+}
+
+/* The slot holding a segment, or NULL. */
+// FUNCTION: BIONICLE 0x596d60
+RADARMEMSLOT *RadarMap::FindRadarMemSlot(int ReqIdent) {
+    int i;
+    int j;
+
+    if (ReqIdent != ROGUEIDENT) {
+        for (i = 0; i < 2; i++) {
+            for (j = 0; j < 2; j++) {
+                if (RadarMemSlot[i][j].CurrentIdent == ReqIdent) {
+                    return &RadarMemSlot[i][j];
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
+/* Works out which four segments the player's position needs, frees slots not wanted and
+ * requests the missing ones. */
+// FUNCTION: BIONICLE 0x596dc0
+void RadarMap::CalcMapSegment(void) {
+    float Xcoord;
+    float Ycoord;
+    RADARMEMSLOT *Slot;
+    int i;
+    int j;
+
+    Xcoord = origin_x / ScalePlayerCoordX;
+    Ycoord = origin_z / ScalePlayerCoordY;
+    Column = (int)Xcoord;
+    Row = (int)Ycoord;
+    activeCoordX = Xcoord - (float)Column;
+    activeCoordY = Ycoord - (float)Row;
+    if (activeCoordX < 0.0f) {
+        activeCoordX += 1.0f;
+        Column--;
+    }
+    if (activeCoordY < 0.0f) {
+        activeCoordY += 1.0f;
+        Row--;
+    }
+    activeQuadrant = 1;
+    if (activeCoordX >= 0.5f) {
+        activeQuadrant = 2;
+    }
+    if (activeCoordY >= 0.5f) {
+        activeQuadrant += 2;
+    }
+    ReqIdent[0][0] = Column * 1000 + 500500 + Row;
+    switch (activeQuadrant) {
+    case 1:
+        ReqIdent[0][1] = ReqIdent[0][0] - 1000;
+        ReqIdent[1][0] = ReqIdent[0][0] - 1001;
+        ReqIdent[1][1] = ReqIdent[0][0] - 1;
+        break;
+    case 2:
+        ReqIdent[0][1] = ReqIdent[0][0] - 1;
+        ReqIdent[1][0] = ReqIdent[0][0] + 999;
+        ReqIdent[1][1] = ReqIdent[0][0] + 1000;
+        break;
+    case 3:
+        ReqIdent[0][1] = ReqIdent[0][0] + 1;
+        ReqIdent[1][0] = ReqIdent[0][0] - 999;
+        ReqIdent[1][1] = ReqIdent[0][0] - 1000;
+        break;
+    case 4:
+        ReqIdent[0][1] = ReqIdent[0][0] + 1000;
+        ReqIdent[1][0] = ReqIdent[0][0] + 1001;
+        ReqIdent[1][1] = ReqIdent[0][0] + 1;
+        break;
+    }
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 2; j++) {
+            RadarMemSlot[i][j].Used = 0;
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 2; j++) {
+            Slot = FindRadarMemSlot(ReqIdent[i][j]);
+            if (Slot != NULL) {
+                Slot->Used = 1;
+            }
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 2; j++) {
+            int Ident = ReqIdent[i][j];
+
+            Slot = FindRadarMemSlot(Ident);
+            if (Slot != NULL) {
+                MapMtl[i][j] = Slot->Mtl;
+            } else if (Ident != ROGUEIDENT) {
+                MapMtl[i][j] = NULL;
+                Slot = FindRadarMemSlotNotUsed();
+                if (Slot != NULL) {
+                    if (Slot->CurrentIdent == ROGUEIDENT) {
+                        if (Slot->BlockTimer != 0) {
+                            Slot->BlockTimer--;
+                        } else if (MapLoadFN != NULL) {
+                            MapLoadFN(Ident, Slot);
+                        }
+                    } else {
+                        if (Slot->TexId != 0) {
+                            NuTexDestroy(Slot->TexId);
+                        }
+                        Slot->TexId = 0;
+                        if (Slot->Mtl != NULL) {
+                            NuMtlDestroy(Slot->Mtl);
+                        }
+                        Slot->Mtl = NULL;
+                        Slot->BlockTimer = MapBlockTime;
+                        Slot->CurrentIdent = ROGUEIDENT;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* Releases the slots' textures and materials. */
+// FUNCTION: BIONICLE 0x597130
+void RadarMap::FreeMapSegments(void) {
+    int i;
+    int j;
+
+    if (RadarMapActive != 0) {
+        for (i = 0; i < 2; i++) {
+            for (j = 0; j < 2; j++) {
+                if (RadarMemSlot[i][j].TexId != 0) {
+                    NuTexDestroy(RadarMemSlot[i][j].TexId);
+                }
+                RadarMemSlot[i][j].TexId = 0;
+                if (RadarMemSlot[i][j].Mtl != NULL) {
+                    NuMtlDestroy(RadarMemSlot[i][j].Mtl);
+                }
+                RadarMemSlot[i][j].Mtl = NULL;
+            }
+        }
+    }
+}
+
+/* Sets the player's map position and facing (a 16.16 angle, as degrees from 180). */
+// FUNCTION: BIONICLE 0x597190
+void RadarMap::SetPosition(float x, float z, int ang) {
+    if (this != NULL) {
+        origin_x = x;
+        origin_z = z;
+        facingAngle = (float)ang / 65536.0f * 360.0f + 180.0f;
+    }
+}
+
+/* Starts the radar: the map's files are "<path>/map/<scenename>_<radarlevelname>...". */
+// FUNCTION: BIONICLE 0x5971d0
+void RadarMap::Init(VARIPTR *Buffer, VARIPTR *BufferEnd, char *path, char *scenename, char *radarlevelname, void (*loadfn)(int, RADARMEMSLOT *), int mode_3d) {
+    char *BaseName;
+
+    mapRadius = 0.0f;
+    xPos = 0.0f;
+    yPos = 0.0f;
+    MapLoadFN = loadfn;
+    MapBlockTime = 0;
+    RadarMapActive = 0;
+    MemSize = 0.0f;
+    mapScale = 1.0f;
+    this->mode_3d = mode_3d;
+    ScalePlayerCoordX = 73.2f;
+    ScalePlayerCoordY = -73.2f;
+    if (path != NULL) {
+        BaseName = Buffer->s8;
+        // STRING: BIONICLE 0x5f0cd4
+        sprintf(BaseName, "%s/map/%s_%s", path, scenename, radarlevelname);
+        Buffer->intaddr = (NuStrLen(BaseName) + 0x10 + Buffer->intaddr) & ~0xf;
+        InitMap(BaseName, Buffer, BufferEnd);
+    }
+}
+
+/* Streams segments in once the radar is running. */
+// FUNCTION: BIONICLE 0x597280
+void RadarMap::Process(void) {
+    if (RadarMapActive != 0) {
+        CalcMapSegment();
+    }
+}
