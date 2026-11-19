@@ -202,6 +202,8 @@ def check(entry, orig_img, ours_img, gvars, ext, folded):
             if len(o) != len(r):
                 return None
             for (oa, otext), (ra, rtext) in zip(o, r):
+                if not (oa.startswith("0x") and ra.startswith("0x")):
+                    return None  # not code: a vtable entry's slots ("vtable0x04")
                 oi, ri = decode(orig_img, int(oa, 16)), decode(ours_img, int(ra, 16))
                 if oi is None or ri is None or oi.mnemonic != ri.mnemonic or oi.size != ri.size:
                     return None
