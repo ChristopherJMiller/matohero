@@ -374,6 +374,115 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
     }
 }
 
+/* Draws the radar at (xScreenPos, yScreenPos): the circle's outline points, then the four
+ * map textures around the player, each cropped to the circle, flat or in 3D. */
+// FUNCTION: BIONICLE 0x5962e0
+void RadarMap::Draw(NUMTX *mtx, float radius, float xScreenPos, float yScreenPos, float aspect, float radarmapscale) {
+    float diameter;
+    RDR_SEGMENT segments[4];
+    float segWidth;
+    float segHeight;
+    float middleX;
+    float middleY;
+    float oneX;
+    float oneY;
+    float twoX;
+    float twoY;
+    float threeX;
+    float threeY;
+    vertex2d cp;
+    vertex2d drawPos;
+    int ang;
+    int i;
+
+    if (RadarMapActive) {
+        mapScale = radarmapscale;
+        xPos = xScreenPos;
+        mapRadius = radius;
+        yPos = yScreenPos;
+        this->aspect = aspect;
+        if (mtx != NULL) {
+            drawmtx = *mtx;
+        }
+        diameter = radius + radius;
+        for (i = 0, ang = 0; i < 8; i++, ang += 0x2000) {
+            circlePoints[i].x = NU_SIN_LUT(ang) * radius;
+            circlePoints[i].y = -NU_COS_LUT(ang) * radius;
+        }
+        for (i = 0; i < 8; i++) {
+            circlePoints[i].x += radius;
+            circlePoints[i].y += radius;
+        }
+        segWidth = diameter * mapScale;
+        segHeight = diameter * mapScale;
+        middleX = radius - segWidth * activeCoordX;
+        middleY = radius - segHeight * activeCoordY;
+        switch (activeQuadrant) {
+        case 1:
+            oneX = middleX - segWidth;
+            oneY = middleY;
+            twoX = middleX - segWidth;
+            twoY = middleY - segHeight;
+            threeX = middleX;
+            threeY = middleY - segHeight;
+            break;
+        case 2:
+            oneX = middleX;
+            oneY = middleY - segHeight;
+            twoX = middleX + segWidth;
+            twoY = middleY - segHeight;
+            threeX = middleX + segWidth;
+            threeY = middleY;
+            break;
+        case 3:
+            oneX = middleX;
+            oneY = middleY + segHeight;
+            twoX = middleX - segWidth;
+            twoY = middleY + segHeight;
+            threeX = middleX - segWidth;
+            threeY = middleY;
+            break;
+        case 4:
+            oneX = middleX + segWidth;
+            oneY = middleY;
+            twoX = middleX + segWidth;
+            twoY = middleY + segHeight;
+            threeX = middleX;
+            threeY = middleY + segHeight;
+            break;
+        default:
+            oneX = 0.0f;
+            oneY = 0.0f;
+            twoX = 0.0f;
+            twoY = 0.0f;
+            threeX = 0.0f;
+            threeY = 0.0f;
+            break;
+        }
+        cp.x = radius;
+        cp.y = radius;
+        cropToCircle2(cp, radius, &segments[0], middleX, middleY, middleX + segWidth, middleY + segHeight);
+        cropToCircle2(cp, radius, &segments[1], oneX, oneY, oneX + segWidth, oneY + segHeight);
+        cropToCircle2(cp, radius, &segments[2], twoX, twoY, twoX + segWidth, twoY + segHeight);
+        cropToCircle2(cp, radius, &segments[3], threeX, threeY, threeX + segWidth, threeY + segHeight);
+        drawPos.x = xPos;
+        drawPos.y = yPos;
+        NuRndrPushCoordMode(0);
+        if (mode_3d) {
+            drawSegment3D(&segments[0], facingAngle, radius, middleX, middleX + segWidth, middleY, middleY + segHeight, segWidth, segHeight, drawPos, MapMtl[0][0], 0x80808080);
+            drawSegment3D(&segments[1], facingAngle, radius, middleX, middleX + segWidth, middleY, middleY + segHeight, segWidth, segHeight, drawPos, MapMtl[0][1], 0x80808080);
+            drawSegment3D(&segments[2], facingAngle, radius, middleX, middleX + segWidth, middleY, middleY + segHeight, segWidth, segHeight, drawPos, MapMtl[1][0], 0x80808080);
+            drawSegment3D(&segments[3], facingAngle, radius, middleX, middleX + segWidth, middleY, middleY + segHeight, segWidth, segHeight, drawPos, MapMtl[1][1], 0x80808080);
+        } else {
+            drawSegment(&segments[0], facingAngle, radius, middleX, middleX + segWidth, middleY, middleY + segHeight, segWidth, segHeight, drawPos, MapMtl[0][0], 0x80808080);
+            drawSegment(&segments[1], facingAngle, radius, middleX, middleX + segWidth, middleY, middleY + segHeight, segWidth, segHeight, drawPos, MapMtl[0][1], 0x80808080);
+            drawSegment(&segments[2], facingAngle, radius, middleX, middleX + segWidth, middleY, middleY + segHeight, segWidth, segHeight, drawPos, MapMtl[1][0], 0x80808080);
+            drawSegment(&segments[3], facingAngle, radius, middleX, middleX + segWidth, middleY, middleY + segHeight, segWidth, segHeight, drawPos, MapMtl[1][1], 0x80808080);
+        }
+        NuRndrPopCoordMode();
+    }
+}
+
 /* Loads one map segment's texture into a slot (a background-load callback). */
 // FUNCTION: BIONICLE 0x596a30
 void RadarMap::BGLoadMapSegment(int id, RADARMEMSLOT *Slot) {

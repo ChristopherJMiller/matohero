@@ -56,6 +56,17 @@ exact; `tools/permute.py` automates some of them.
 - **…and constant folding.** `fov * 0.5f * 10430.378f` (or `fov / 2.0f * …`) compiles to
   one `fmul` by 5215.19; the original's two `fmul`s came from
   `(fov * 0.5f) * 10430.378f` (`NuCameraSetVPortClipMtx`).
+- **Two variables with the same value: write the expression twice, not `a = b = x`.** In
+  `RadarMap::Draw` the original keeps `segWidth` and `segHeight` in separate slots, filled
+  from one temporary (`fstp tmp; mov eax, tmp; mov [a], eax; mov [b], eax`). That's MSVC's
+  common-subexpression temporary for two identical expressions. A chained assignment (or
+  `b = a`) lets copy propagation merge the variables into one slot. The same holds for the
+  switch's `oneX`/`twoX` pairs (45% → 85%).
+- **Small constant loops are unrolled completely.** `for (i = 0, ang = 0; i < 8; i++, ang +=
+  0x2000)` filling `circlePoints` from `NU_SIN_LUT`/`NU_COS_LUT` came out as 16 straight-line
+  constant-address loads, as in the original; the PS2 kept the loop.
+- **`if (x) { A } else { B }` puts A first.** A `je` over the first block means the source
+  tested `if (mode_3d)` with the 3D calls first. Ghidra shows it inverted.
 - **A flat float sum gets reordered; a bracketed one doesn't.** Every order of
   `dv.x * dv.x + dv.y * dv.y + dv.z * dv.z` compiled to the same z, y, x sequence under
   `/Op`, where `AiRndrLine3dDbg` has z, x, y: only `dv.y * dv.y + (dv.z * dv.z + dv.x *
