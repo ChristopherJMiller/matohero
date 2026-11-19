@@ -123,15 +123,6 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
     return 0;
 }
 
-// STUB: BIONICLE 0x581440
-void d3dSetTransform(int state, NUMTX *m) {
-}
-
-/* Sets a Direct3D render state, cached (named like the other d3d wrappers). */
-// STUB: BIONICLE 0x581230
-void d3dSetRenderState(int state, int value) {
-}
-
 // STUB: BIONICLE 0x53da80
 int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, int clip_to_screen) {
     return 0;
@@ -169,14 +160,6 @@ void *NuPCShaderLookup(unsigned int flags) {
     return NULL;
 }
 
-// STUB: BIONICLE 0x581070
-void d3dGetViewport(NUVIEWPORT *vp) {
-}
-
-// STUB: BIONICLE 0x581540
-void d3dSetViewport(NUPCVIEWPORT *vp) {
-}
-
 // STUB: BIONICLE 0x53b090
 int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     return 0;
@@ -191,15 +174,6 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 
 
 
-
-/* The PC Direct3D wrapper (named after its error-check strings). */
-// STUB: BIONICLE 0x581030
-void d3dGetRenderState(int state, int *value) {
-}
-
-// STUB: BIONICLE 0x5812f0
-void d3dSetSamplerState(int stage, int type, int value) {
-}
 
 /* Turns Direct3D fog on or off; returns the old setting (name ours). */
 // STUB: BIONICLE 0x53aeb0
@@ -266,39 +240,6 @@ void NuRndrFogBlack(void) {
 void NuRndrFogRestore(void) {
 }
 
-// STUB: BIONICLE 0x581370
-void d3dSetStreamSource(int stream, void *vb, int offset, int stride) {
-}
-
-// STUB: BIONICLE 0x580dd0
-void d3dDrawPrimitive(int type, int start, int count) {
-}
-
-// STUB: BIONICLE 0x5814c0
-void d3dSetVertexShader(void *shader) {
-}
-
-// STUB: BIONICLE 0x5811b0
-void d3dSetPixelShader(void *shader) {
-}
-
-// STUB: BIONICLE 0x5813c0
-void d3dSetTexture(int stage, void *texture) {
-}
-
-// STUB: BIONICLE 0x581400
-void d3dSetTextureStageState(int stage, int type, int value) {
-}
-
-/* The PC Direct3D wrappers (named after their error-check strings). */
-// STUB: BIONICLE 0x580ba0
-void d3dCreateIndexBuffer(int length, int usage, int format, int pool, void **ib, void *unknown) {
-}
-
-// STUB: BIONICLE 0x580c90
-void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb) {
-}
-
 // STUB: BIONICLE 0x551ab0
 int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, int NumJoints, int StartJoint) {
     return 0;
@@ -307,11 +248,6 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
 // STUB: BIONICLE 0x552180
 int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, float ABlend, int NumJoints, int StartJoint, NUVEC *Trans1) {
     return 0;
-}
-
-/* Releases a COM object through a pointer to it and clears the pointer (name ours). */
-// STUB: BIONICLE 0x581870
-void d3dRelease(void **obj) {
 }
 
 /* pcapi: a texture's surface for a level, and a texture created (as a render target if
@@ -324,37 +260,10 @@ void PCGetSurfaceLevel(void *tex, int level, void **surface) {
 void PCCreateTexture(int format, int width, int height, int levels, int rendertarget, void **tex) {
 }
 
-/* The Direct3D render target and clear wrappers (named after their error strings). */
-// STUB: BIONICLE 0x581270
-void d3dSetRenderTarget(int index, void *surface) {
-}
-
-// STUB: BIONICLE 0x580b50
-void d3dClear(int count, void *rects, int flags, unsigned int colour, float z, int stencil) {
-}
-
 /* pcapi: a texture's surface description for a level (name ours). */
 // STUB: BIONICLE 0x57ba10
 void *PCGetTextureDesc(void *tex, int level) {
     return NULL;
-}
-
-/* D3DX file loaders (names ours). */
-// STUB: BIONICLE 0x581630
-void d3dCreateTextureFromFile(char *fname, void **tex) {
-}
-
-// STUB: BIONICLE 0x5817a0
-void d3dCreateCubeTextureFromFile(char *fname, void **tex) {
-}
-
-/* D3DXCreateTextureFromFileInMemory and the cube texture version (names ours). */
-// STUB: BIONICLE 0x581720
-void d3dCreateTextureFromMemory(void *data, int size, void **tex) {
-}
-
-// STUB: BIONICLE 0x581760
-void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex) {
 }
 
 

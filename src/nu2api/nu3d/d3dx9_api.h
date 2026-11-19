@@ -10,6 +10,13 @@ typedef D3DMATRIX D3DXMATRIX;
 
 extern "C" {
 D3DXMATRIX *__stdcall D3DXMatrixOrthoLH(D3DXMATRIX *out, float w, float h, float zn, float zf);
+HRESULT __stdcall D3DXCreateTextureFromFileInMemory(IDirect3DDevice9 *device, const void *data, UINT size, void **tex);
+HRESULT __stdcall D3DXCreateFontA(IDirect3DDevice9 *device, int height, UINT width, UINT weight, UINT mip_levels, BOOL italic,
+                                  DWORD charset, DWORD output_precision, DWORD quality, DWORD pitch_and_family,
+                                  const char *face_name, void **font);
+HRESULT __stdcall D3DXCreateCubeTextureFromFileInMemory(IDirect3DDevice9 *device, const void *data, UINT size, void **tex);
+HRESULT __stdcall D3DXCreateEffect(IDirect3DDevice9 *device, const void *src_data, UINT src_data_len, const void *defines,
+                                   void *include, DWORD flags, void *pool, void **effect, void **errors);
 }
 
 /* Inline in the SDK: the zeros are stored last to first, then the diagonal's ones. */

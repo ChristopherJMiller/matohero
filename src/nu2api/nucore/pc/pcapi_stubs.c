@@ -71,8 +71,3 @@ void *PCGetDirectSound(void) {
     return 0;
 }
 
-/* The Direct3D device (name ours). */
-// STUB: BIONICLE 0x580b00
-void *d3dGetDevice(void) {
-    return 0;
-}

@@ -34,6 +34,7 @@ typedef struct _D3DDISPLAYMODE {
 
 struct IDirect3DSurface9;
 struct IDirect3DBaseTexture9;
+struct IDirect3DDevice9;
 
 /* IUnknown, IDirect3DResource9 and IDirect3DBaseTexture9 come first. */
 struct IDirect3DTexture9 {
@@ -67,6 +68,48 @@ struct IDirect3DSurface9 {
     virtual ULONG __stdcall Release(void) = 0;
 };
 
+/* The vertex buffer: IUnknown, IDirect3DResource9, then Lock and Unlock. */
+struct IDirect3DVertexBuffer9 {
+    virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
+    virtual ULONG __stdcall AddRef(void) = 0;
+    virtual ULONG __stdcall Release(void) = 0;
+    virtual HRESULT __stdcall GetDevice(void **ppDevice) = 0;
+    virtual HRESULT __stdcall SetPrivateData(const void *refguid, const void *pData, DWORD SizeOfData, DWORD Flags) = 0;
+    virtual HRESULT __stdcall GetPrivateData(const void *refguid, void *pData, DWORD *pSizeOfData) = 0;
+    virtual HRESULT __stdcall FreePrivateData(const void *refguid) = 0;
+    virtual DWORD __stdcall SetPriority(DWORD PriorityNew) = 0;
+    virtual DWORD __stdcall GetPriority(void) = 0;
+    virtual void __stdcall PreLoad(void) = 0;
+    virtual DWORD __stdcall GetType(void) = 0;
+    virtual HRESULT __stdcall Lock(UINT OffsetToLock, UINT SizeToLock, void **ppbData, DWORD Flags) = 0;
+    virtual HRESULT __stdcall Unlock(void) = 0;
+};
+
+/* D3DCAPS9 (0x130 bytes; a plain struct of scalars, as in d3d9caps.h). */
+struct D3DCAPS9 {
+    DWORD DeviceType;
+    UINT AdapterOrdinal;
+    DWORD Caps, Caps2, Caps3, PresentationIntervals, CursorCaps, DevCaps, PrimitiveMiscCaps, RasterCaps, ZCmpCaps;
+    DWORD SrcBlendCaps, DestBlendCaps, AlphaCmpCaps, ShadeCaps, TextureCaps, TextureFilterCaps, CubeTextureFilterCaps;
+    DWORD VolumeTextureFilterCaps, TextureAddressCaps, VolumeTextureAddressCaps, LineCaps;
+    DWORD MaxTextureWidth, MaxTextureHeight, MaxVolumeExtent, MaxTextureRepeat, MaxTextureAspectRatio, MaxAnisotropy;
+    float MaxVertexW, GuardBandLeft, GuardBandTop, GuardBandRight, GuardBandBottom, ExtentsAdjust;
+    DWORD StencilCaps, FVFCaps, TextureOpCaps, MaxTextureBlendStages, MaxSimultaneousTextures, VertexProcessingCaps;
+    DWORD MaxActiveLights, MaxUserClipPlanes, MaxVertexBlendMatrices, MaxVertexBlendMatrixIndex;
+    float MaxPointSize;
+    DWORD MaxPrimitiveCount, MaxVertexIndex, MaxStreams, MaxStreamStride, VertexShaderVersion, MaxVertexShaderConst;
+    DWORD PixelShaderVersion;
+    float PixelShader1xMaxValue;
+    DWORD DevCaps2;
+    float MaxNpatchTessellationLevel;
+    DWORD Reserved5, MasterAdapterOrdinal, AdapterOrdinalInGroup, NumberOfAdaptersInGroup, DeclTypes, NumSimultaneousRTs;
+    DWORD StretchRectFilterCaps;
+    DWORD VS20Caps, VS20DynamicFlowControlDepth, VS20NumTemps, VS20StaticFlowControlDepth;
+    DWORD PS20Caps, PS20DynamicFlowControlDepth, PS20NumTemps, PS20StaticFlowControlDepth, PS20NumInstructionSlots;
+    DWORD VertexTextureFilterCaps, MaxVShaderInstructionsExecuted, MaxPShaderInstructionsExecuted;
+    DWORD MaxVertexShader30InstructionSlots, MaxPixelShader30InstructionSlots;
+};
+
 struct IDirect3D9 {
     virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
     virtual ULONG __stdcall AddRef(void) = 0;
@@ -79,6 +122,12 @@ struct IDirect3D9 {
     virtual HRESULT __stdcall GetAdapterDisplayMode(UINT Adapter, D3DDISPLAYMODE *pMode) = 0;
     virtual HRESULT __stdcall CheckDeviceType(UINT Adapter, DWORD DevType, D3DFORMAT AdapterFormat, D3DFORMAT BackBufferFormat, BOOL bWindowed) = 0;
     virtual HRESULT __stdcall CheckDeviceFormat(UINT Adapter, DWORD DeviceType, D3DFORMAT AdapterFormat, DWORD Usage, DWORD RType, D3DFORMAT CheckFormat) = 0;
+    virtual HRESULT __stdcall CheckDeviceMultiSampleType(UINT Adapter, DWORD DeviceType, D3DFORMAT SurfaceFormat, BOOL Windowed, DWORD MultiSampleType, DWORD *pQualityLevels) = 0;
+    virtual HRESULT __stdcall CheckDepthStencilMatch(UINT Adapter, DWORD DeviceType, D3DFORMAT AdapterFormat, D3DFORMAT RenderTargetFormat, D3DFORMAT DepthStencilFormat) = 0;
+    virtual HRESULT __stdcall CheckDeviceFormatConversion(UINT Adapter, DWORD DeviceType, D3DFORMAT SourceFormat, D3DFORMAT TargetFormat) = 0;
+    virtual HRESULT __stdcall GetDeviceCaps(UINT Adapter, DWORD DeviceType, D3DCAPS9 *pCaps) = 0;
+    virtual void *__stdcall GetAdapterMonitor(UINT Adapter) = 0;
+    virtual HRESULT __stdcall CreateDevice(UINT Adapter, DWORD DeviceType, HWND hFocusWindow, DWORD BehaviorFlags, void *pPresentationParameters, IDirect3DDevice9 **ppReturnedDeviceInterface) = 0;
 };
 
 struct IDirect3DDevice9 {
@@ -89,7 +138,7 @@ struct IDirect3DDevice9 {
     virtual UINT __stdcall GetAvailableTextureMem(void) = 0;
     virtual HRESULT __stdcall EvictManagedResources(void) = 0;
     virtual HRESULT __stdcall GetDirect3D(IDirect3D9 **ppD3D9) = 0;
-    virtual HRESULT __stdcall GetDeviceCaps(void *pCaps) = 0;
+    virtual HRESULT __stdcall GetDeviceCaps(D3DCAPS9 *pCaps) = 0;
     virtual HRESULT __stdcall GetDisplayMode(UINT iSwapChain, D3DDISPLAYMODE *pMode) = 0;
     virtual HRESULT __stdcall GetCreationParameters(void *pParameters) = 0;
     virtual HRESULT __stdcall SetCursorProperties(UINT XHotSpot, UINT YHotSpot, IDirect3DSurface9 *pCursorBitmap) = 0;
@@ -214,6 +263,7 @@ struct IDirect3DDevice9 {
 #define D3DFMT_X1R5G5B5 24
 #define D3DFMT_A1R5G5B5 25
 #define D3DFMT_A4R4G4B4 26
+#define D3DUSAGE_SOFTWAREPROCESSING 0x10
 #define D3DUSAGE_DYNAMIC 0x200
 #define D3DPOOL_DEFAULT 0
 #define D3DPOOL_MANAGED 1
