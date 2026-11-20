@@ -437,7 +437,7 @@ void GameSystem::BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
         DemoPan = 0;
     }
     GenFlags[0x4b] = 0;
-    TheProfile.Func_49c6b0();
+    TheProfile.BeginLevel();
     GameDebug.BeginLevel(Lev, Pntr, End);
     EnterLevelThings(Lev, Pntr, End);
     RecActive = 1;
@@ -725,18 +725,10 @@ extern "C" float instNuGCutSceneTotalTime(struct instNUGCUTSCENE_s *icutscene);
 WEAPDEF *Func_48eac0(int Id);
 int ChangeLevel(int NextSlot, int FEndStart);
 
-extern int DAT_006535e0;
 extern int DAT_0064e270;
-extern signed char DAT_00653190[];
-extern char DAT_00653278[8];
-extern char DAT_00653272[6];
 extern WEAPSET DAT_0063a7c0[6];
 extern Unk64ce84 *DAT_0064ce84;
 extern NAMEID ColourList[];
-extern int DAT_00654680;
-extern int DAT_00654684;
-extern int DAT_0065467c;
-extern int DAT_00654690;
 extern int DAT_0064e190;
 extern int DAT_0065250c;
 extern int DAT_0064e1b8;
@@ -1266,7 +1258,7 @@ static void LevelSetSelectedCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned 
             if (id != 0) {
                 // STRING: BIONICLE 0x5cca84
                 sprintf(buf, "(%d) %s", id, DAT_0064e0f0->LevelName[i]);
-                eduiMenuAddItem(sub, eduiItemSliderCreateInt(id, &DAT_006052ec, 0, SliderLevelCompletion, 0, 4, DAT_00653190[id], buf));
+                eduiMenuAddItem(sub, eduiItemSliderCreateInt(id, &DAT_006052ec, 0, SliderLevelCompletion, 0, 4, TheProfile.LevelsCompleted[id], buf));
                 count++;
             }
         }
@@ -1322,12 +1314,12 @@ static void ChangeDifficultyMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int bu
     saved = DAT_0064e270;
     DAT_0064e270 = 0;
     // STRING: BIONICLE 0x5ccacc
-    sprintf(buf, "Effect next load (Real %d)", DAT_006535e0);
+    sprintf(buf, "Effect next load (Real %d)", TheProfile.CreatureDiffLev);
     DAT_0064e270 = saved;
     sub = eduiMenuCreate(menu->x + 10, 50, 256, 300, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, buf);
     if (sub != NULL) {
         // STRING: BIONICLE 0x5ccab8
-        eduiMenuAddItem(sub, eduiItemSliderCreateInt(1, &DAT_006052ec, 0, cbEdOverrideDiffLevel, 0, 31, DAT_006535e0, "Override Diff Level"));
+        eduiMenuAddItem(sub, eduiItemSliderCreateInt(1, &DAT_006052ec, 0, cbEdOverrideDiffLevel, 0, 31, TheProfile.CreatureDiffLev, "Override Diff Level"));
         eduiMenuAttach(menu, sub);
     }
 }
@@ -1391,7 +1383,7 @@ static void UpgradeToaWeapon(EDUIMENU *menu, EDUIITEM *item, unsigned int button
 
     toa = item->uval;
     weap = (weapattrib_s *)&DAT_0063a7c0[toa];
-    DAT_00653278[toa] = (char)(int)(((EDUIITEM_SLIDER *)item)->actval * 5.0f);
+    TheProfile.ToaWeaponLevel[toa] = (char)(int)(((EDUIITEM_SLIDER *)item)->actval * 5.0f);
     DAT_0064ce84->Field3fa0 = 0;
     if (DAT_00652cbc != NULL && weap != NULL) {
         DAT_00652cbc->Weapon[item->uval]->Reset();
@@ -1401,7 +1393,7 @@ static void UpgradeToaWeapon(EDUIMENU *menu, EDUIITEM *item, unsigned int button
 
 // FUNCTION: BIONICLE 0x44df60
 static void cbEdSetToaAbility(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_00653272[item->uval] = (char)(int)(((EDUIITEM_SLIDER *)item)->actval * 10.0f);
+    TheProfile.ToaAbilityLevel[item->uval] = (char)(int)(((EDUIITEM_SLIDER *)item)->actval * 10.0f);
 }
 
 // FUNCTION: BIONICLE 0x44df80
@@ -1478,23 +1470,23 @@ static void PirakaUnlockMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
 // FUNCTION: BIONICLE 0x44e310
 static void LoadGame(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     CloseAllMenus = 1;
-    DAT_00654680 = 1;
-    DAT_00654690 = 1;
+    TheProfile.PleaseLoadGame = 1;
+    TheProfile.SaveLoadInProgress = 1;
 }
 
 // FUNCTION: BIONICLE 0x44e330
 static void SaveGame(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     CloseAllMenus = 1;
-    DAT_00654684 = 1;
-    DAT_00654690 = 1;
+    TheProfile.PleaseSaveGame = 1;
+    TheProfile.SaveLoadInProgress = 1;
 }
 
 // FUNCTION: BIONICLE 0x44e350
 static void NewGame(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (DAT_0064e1b8 == 0) {
         CloseAllMenus = 1;
-        DAT_0065467c = 1;
-        DAT_00654690 = 1;
+        TheProfile.PleaseNewGame = 1;
+        TheProfile.SaveLoadInProgress = 1;
     }
 }
 
@@ -2323,7 +2315,6 @@ static void EdGameChangesRender() {
 #define GF(off) (*(int *)((char *)this + (off)))
 #define GFF(off) (*(float *)((char *)this + (off)))
 
-extern int DAT_00654670;
 extern int DAT_006c95d8;
 extern int DAT_006c957c;
 extern int gui_input_blocked_65251c;
@@ -2359,12 +2350,12 @@ void GameSystem::MonitorHardwareTRC(NUPAD *JPad) {
         break;
     case 4:
         if (GF(0x5b4) != 0) {
-            DAT_00654670 = 1;
+            TheProfile.OkToCheckHardware = 1;
             HardwareCheckState = 5;
         }
         break;
     case 5:
-        if (TheProfile.Func_49a960() != 0) {
+        if (TheProfile.HardwareCheckCompleted() != 0) {
             HardwareCheckState = 6;
         }
         break;

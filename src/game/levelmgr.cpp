@@ -43,7 +43,6 @@ extern Unk64ce84 *DAT_0064ce84;
 extern int *DAT_0064dc44;
 extern int DAT_00653564;
 extern int DAT_00653568;
-extern signed char DAT_00653190[];
 struct VuVecData;
 extern VuVecData v010;
 #define V010 (*(VuVec *)&v010)
@@ -878,7 +877,7 @@ int GetCheckpointInitialMasks(int Indx) {
     if (DAT_0064dc44 != NULL) {
         if (GF(5) == 0 && GF(0x78) == 0) {
             for (i = 0; i < 48; i++) {
-                if (DAT_00653190[i] != 0) {
+                if (TheProfile.LevelsCompleted[i] != 0) {
                     return 63;
                 }
             }

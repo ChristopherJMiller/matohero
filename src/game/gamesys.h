@@ -18,19 +18,7 @@ struct leveldata_s;
 struct pipwindow_s;
 
 /* Other game files' classes (only the members gamesys.cpp calls). */
-struct Profile {
-    void InitialiseOnce(VARIPTR *Buff, VARIPTR End);
-    int BlockingMenuInProgress();
-    int GetPrefWideScreen();
-    void Func_49c6b0();
-    void ProcessHardware(NUPAD *Pad);
-    int Func_49a960();
-    int GetPirakaUnlocked(int Id);
-    void SetPirakaUnlocked(int Id, int Val);
-    int GetToaWeaponLevel(int Toa);
-    int GetToaAbilityLevel(int Toa);
-    void SetLevelCompleted(int Id, int Grade, int Flag);
-};
+#include "profile.h"
 
 struct weapattrib_s;
 
@@ -74,6 +62,7 @@ struct CutSceneManager {
     struct CutSceneInfo *Field0ac;
     int Func_46df70();
     int Func_420bc0(char *Name, VuMtx *Mtx, int Forwards, int WaitAtEnd, int Reset, int a, int b);
+    int Func_405800();
 };
 
 #include "levelmgr.h"
@@ -94,7 +83,9 @@ struct LEVELSAVAIL {
     int NumLevelSets;
     int CurrentLevelSlot;
     char *LevelName[50];
-    char pad_0d8[0x4c0 - 0xd8];
+    char pad_0d8[0x268 - 0xd8];
+    signed char GoldCanisterMask[50][4]; /* per level: the 4 canisters' unlock ids (Y * 10 + X), -1 if none (Profile) */
+    char pad_330[0x4c0 - 0x330];
     LEVELSET LevelSet[30];
     int UnlockCharId[50];
     int UnlockBonusId[50];
@@ -282,7 +273,6 @@ struct GameSystem {
 /* gamesys.cpp's globals and other game files' (placeholder names are DAT_<address>). */
 
 extern GameSystem Game;
-extern Profile TheProfile;
 extern DebugSupport GameDebug;
 
 #endif

@@ -119,9 +119,6 @@ extern NUFPCOMJMP cfgtab_upgradeWeaponLevels[3];
 extern NUFPCOMJMP cfgtab_upgradeHealthLevels[3];
 extern NUFPCOMJMP cfgtab_upgradeAbilityLevels[3];
 extern NUFPCOMJMP cfgtab_upgradeLevels[5];
-extern char DAT_00653277;
-extern char DAT_00653278[8];
-extern int DAT_00652d24;
 extern NUFPCOMJMP cfgtab_SceneLight[6];
 extern NUFPCOMJMP cfgtab_Global[24];
 extern NUFPCOMJMP cfgtab_DifficultyLevel[3];
@@ -2311,10 +2308,10 @@ void xPuzzle(NUFPAR *Fp) {
 
 // FUNCTION: BIONICLE 0x46d680
 void xUpgradeEnd(NUFPAR *Fp) {
-    DAT_00653278[xCurColour] = 0;
+    TheProfile.ToaWeaponLevel[xCurColour] = 0;
     NuFParPopCom(Fp);
     xCurColour = -1;
-    DAT_00653277 = 0;
+    TheProfile.ToaAbilityLevel[5] = 0;
 }
 
 // FUNCTION: BIONICLE 0x46d740
@@ -2347,7 +2344,7 @@ void xUpgradeAbility(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46d920
 void DefineUpgradeStuff(NUFPAR *Fp) {
     NuFParPushCom(Fp, cfgtab_upgradeLevels);
-    if (DAT_00652d24 == 0) {
+    if (Profile::ToaUpgrade == NULL) {
         xCreateToaUpgradeList();
     }
 }
