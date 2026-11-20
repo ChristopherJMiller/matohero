@@ -658,7 +658,7 @@ address,size,file,name,source,confidence,evidence
 0x0059b740,52,gameapi/DynoSDK/Entities/RigidBody.cpp,RigidBody::RigidBody,ps2,likely,"default ctor: zeroes fields, copies identity matrix from 0x6174e0; PS2 RigidBody(void) 48 bytes"
 0x0059b780,100,gameapi/DynoSDK/Entities/RigidBody.cpp,RigidBody::RigidBody,ps2,likely,"ctor(RigidMass*,Geom*): as default plus SetTransform and geom SetBody (vtable slot 3); PS2 RigidBody(RigidMass*,Geom*) 96 bytes"
 0x0059b7f0,229,gameapi/DynoSDK/Entities/RigidBody.cpp,RigidBody::SetSpecial,ps2,guess,PS2 name from orig/ps2proto/pc_names.csv (matched by features: shared strings/calls/callers/globals)
-0x0059b8e0,112,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::GetNormal,ps2,guess,"NuVecCross+NuVecNorm of triangle edges; used by KdTerrain cast helpers; PS2 GetNormal(int,int,VuVec&) 180 bytes"
+0x0059b8e0,112,gameapi/DynoSDK/Geoms/KdTerrain.cpp,DynoTri::CalculateNormal,ps2,certain,"decompiled 2026-11-19 (was KdTerrain::GetNormal); see docs/roadmap.md"
 0x0059b950,24,gameapi/DynoSDK/Geoms/Geom.cpp,Geom::GetCentreOfMass,ps2,likely,"Geom vtable 0x5f11b8 slot 14 (GetCentreOfMass virtual order from PS2 types.h, vtable[15]); same address in vtables of BoxGeom/CapsuleGeom/ConvexMesh/EllipseGeom/GjkConvex/KdTerrain/MeshGeom/SphereGeom/TriangleGeom (ICF-folded)"
 0x0059b970,12,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::SetFilterMask,ps2,likely,PS2 name from orig/ps2proto/pc_names.csv (matched by calls: callee of Creature::CheckFeetInWater)
 0x0059b980,5,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::GetFilterMask,ps2,likely,PS2 name from orig/ps2proto/pc_names.csv (matched by calls: callee of Creature::CheckFeetInWater)
@@ -671,8 +671,8 @@ address,size,file,name,source,confidence,evidence
 0x0059c500,498,gameapi/DynoSDK/Geoms/KdTerrain.cpp,RenderMyTri,ps2,guess,debug triangle renderer called by KdTerrain::Render; uses NuVecCross; PS2 RenderMyTri 288 bytes (PC 498)
 0x0059c700,378,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::Render,ps2,certain,"KdTerrain vtable 0x5f0d68 slot 5 (Render virtual order from PS2 types.h, vtable[6])"
 0x0059c880,23,gameapi/DynoSDK/Geoms/Geom.cpp,Geom::GetInertiaTensor,ps2,likely,"Geom vtable 0x5f11b8 slot 15 (GetInertiaTensor virtual order from PS2 types.h, vtable[16]); same address in vtables of ConvexMesh/EllipseGeom/GjkConvex/KdTerrain/MeshGeom/SphereGeom/TriangleGeom (ICF-folded)"
-0x0059c8a0,89,gameapi/DynoSDK/Geoms/KdTerrain.cpp,DynoTri::CalcNormal,ours,guess,NuVecCross/NuVecNorm via 0x59b8e0; called by 0x59c900 and TriangleSphere manifold
-0x0059c900,47,gameapi/DynoSDK/Geoms/KdTerrain.cpp,DynoTri::Init,ours,guess,calls 0x59c8a0 then stores terrain type (+0x1c) and filter (+0x2c) shorts; called by the terrain tri-gather functions
+0x0059c8a0,89,gameapi/DynoSDK/Geoms/KdTerrain.cpp,DynoTri::Init,ps2,certain,"decompiled 2026-11-19 (was DynoTri::CalcNormal); see docs/roadmap.md"
+0x0059c900,47,gameapi/DynoSDK/Geoms/KdTerrain.cpp,DynoTri::Init,ps2,certain,"decompiled 2026-11-19 (was DynoTri::Init); see docs/roadmap.md"
 0x0059c930,34,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::`scalar deleting destructor',ps2,certain,"KdTerrain vtable 0x5f0d68 slot 0 (~ virtual order from PS2 types.h, vtable[1])"
 0x0059c960,11,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::~KdTerrain,ps2,likely,sets vtable 0x5f0d68 then jumps to Geom::~Geom (0x5aeff0)
 0x0059c970,100,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::KdTerrain,ps2,likely,"ctor(KdTerrainDescriptor*): Geom ctor, vtable 0x5f0d68, copies descriptor fields, calls CalcualteMinMax"
@@ -683,7 +683,7 @@ address,size,file,name,source,confidence,evidence
 0x0059d9b0,397,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::SphereCast,ps2,certain,"KdTerrain vtable 0x5f0d68 slot 8 (SphereCast virtual order from PS2 types.h, vtable[9])"
 0x0059db40,414,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::EllipseCast,ps2,certain,"KdTerrain vtable 0x5f0d68 slot 9 (EllipseCast virtual order from PS2 types.h, vtable[10])"
 0x0059dce0,414,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::BionicleCast,ps2,certain,"KdTerrain vtable 0x5f0d68 slot 10 (BionicleCast virtual order from PS2 types.h, vtable[11])"
-0x0059de80,771,gameapi/DynoSDK/Geoms/KdTerrain.cpp,?,ours,guess,"784 bytes: KdTerrain quad gather (0x59d040) + tri distance (0x5a1980), plus NuSpecial name lookups; called from game code; not identified"
+0x0059de80,771,gameapi/DynoSDK/Geoms/KdTerrain.cpp,KdTerrain::SqrDistanceFromPoint,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x0059e190,72,gameapi/DynoSDK/Editor/DynoEditor.cpp,Rigid::GetRadius,ps2,certain,existing anchor; vtable 0x5f0df8 slot 10 (NuSpecialGetRadius)
 0x0059e1e0,21,gameapi/DynoSDK/Editor/DynoEditor.cpp,Rigid::SetMatrix,ps2,likely,vtable 0x5f0df8 (EditorObject virtual order from PS2): copies 16 dwords into this+0x20
 0x0059e200,8,gameapi/DynoSDK/Editor/DynoEditor.cpp,Rigid::GetDrawMatrix,ps2,likely,vtable 0x5f0df8 (EditorObject virtual order from PS2): body->GetTransform
@@ -759,7 +759,7 @@ address,size,file,name,source,confidence,evidence
 0x005a0ea0,455,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::IntegratePosition,ps2,likely,PS2 name from orig/ps2proto/pc_names.csv (matched by calls: callee of Island::Evolve)
 0x005a1070,123,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::SetTransform,ps2,likely,PS2 name from orig/ps2proto/pc_names.csv (matched by calls: callee of RigidBody::UpdateTransforms)
 0x005a10f0,194,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::GetTransform,ps2,guess,PS2 name from orig/ps2proto/pc_names.csv (matched by order: between pairs in gameapi.bionicleps2/DynoSDK/Engine/RigidMass.o)
-0x005a11c0,56,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::Clone,ps2,guess,PS2 name from orig/ps2proto/pc_names.csv (matched by order: between pairs in gameapi.bionicleps2/DynoSDK/Engine/RigidMass.o)
+0x005a11c0,56,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::Reset,ps2,certain,"decompiled 2026-11-19 (was RigidMass::Clone); see docs/roadmap.md"
 0x005a1200,160,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::CalculateWorldInertia,ps2,guess,PS2 name from orig/ps2proto/pc_names.csv (matched by order: between pairs in gameapi.bionicleps2/DynoSDK/Engine/RigidMass.o)
 0x005a12a0,345,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::BodgeVelocities,ps2,likely,PS2 name from orig/ps2proto/pc_names.csv (matched by calls: callee of RigidBody::IntegrateKeyFramed)
 0x005a1400,128,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::Initialise,ps2,likely,"sets identity matrix at +0x20, zero vectors, calls SetInertia; PS2 Initialise 144"
@@ -821,8 +821,8 @@ address,size,file,name,source,confidence,evidence
 0x005a81a0,279,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,ContactConvexConvex_Impl,ours,guess,"288 bytes; virtual calls support/feature (slots 19,20), calls GjkConvex::PenDepth (0x5a9370) then clip 0x5a7b80"
 0x005a82c0,37,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,GetManifoldConvexConvex,ps2,likely,"InitManifoldTable slot for ConvexMesh x everything, Box x Capsule, Capsule x Ellipse; tail-calls the GJK manifold 0x5a81a0"
 0x005a82f0,5,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::~GjkConvex,ps2,likely,16-byte dtor jumping to Geom::~Geom; shared by deleting dtors of Sphere/Ellipse/ConvexMesh; PS2 GjkConvex::~GjkConvex 28
-0x005a8300,103,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,112-byte simplex helper called by Intersect and Distance
-0x005a8370,375,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,384-byte simplex helper called by GjkConvex::Intersect (not matched to a PS2 name)
+0x005a8300,103,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkSimplex::ContainsPoint,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005a8370,375,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkSimplex::GetClosestPoints,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005a84f0,108,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkSimplex::ValidSet,ps2,guess,112-byte helper called from 0x5a9040; PS2 ValidSet 160
 0x005a8560,271,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkSimplex::ComputeVector,ps2,guess,272 bytes vs PS2 ComputeVector 276; called from 0x5a9040
 0x005a8670,408,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkSimplex::UpdateEdgeCache,ps2,guess,"416 bytes, called only from 0x5a8f70; PS2 UpdateEdgeCache 260"
@@ -830,12 +830,12 @@ address,size,file,name,source,confidence,evidence
 0x005a8e70,22,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::GjkConvex,ps2,likely,32-byte ctor: Geom::Geom then vtable 0x5f0f98; called by every GjkConvex-derived ctor; PS2 GjkConvex(void) 64
 0x005a8e90,30,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::`scalar deleting destructor',ps2,likely,"GjkConvex vtable 0x5f0f98 slot 0 (~ virtual order from PS2 types.h, vtable[1]); same address in vtables of TriangleGeom (ICF-folded)"
 0x005a8eb0,178,gameapi/DynoSDK/Gjk/GjkConvex.cpp,MinkowskiDiff::SupportPoint,ps2,likely,vtable 0x5f0ff0 slot 19 (local class built on the stack in TimeOfImpact 0x5a9630); PS2 MinkowskiDiff::SupportPoint 168
-0x005a8f70,199,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,208-byte simplex step (calls 0x5a8670 and ComputeDeterminants)
-0x005a9040,192,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,192-byte simplex step (calls 0x5a84f0 and ComputeVector)
-0x005a9100,609,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::Intersect,ps2,guess,GJK loop using simplex helpers 0x5a8300/0x5a8f70/0x5a9040; called by PenDepth; PS2 Intersect 920
+0x005a8f70,199,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkSimplex::AddVertex,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005a9040,192,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkSimplex::GetClosestPoint,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005a9100,609,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::Distance,ps2,certain,"decompiled 2026-11-19 (was GjkConvex::Intersect); see docs/roadmap.md"
 0x005a9370,332,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::PenDepth,ps2,likely,calls GjkSimplex::penDepth (0x5b3230) after Intersect; PS2 PenDepth 480
-0x005a94c0,359,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::Distance,ps2,guess,"GJK loop like Intersect, called by 0x5a9630"
-0x005a9630,676,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::TimeOfImpact,ps2,guess,"conservative advancement; called by GjkConvex::TimeOfImpact wrapper (0x5a98e0, pc_names anchor) and Island::Sweep"
+0x005a94c0,359,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::SqrDistance,ps2,certain,"decompiled 2026-11-19 (was GjkConvex::Distance); see docs/roadmap.md"
+0x005a9630,676,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::GjkRayCast,ps2,certain,"decompiled 2026-11-19 (was GjkConvex::TimeOfImpact); see docs/roadmap.md"
 0x005a98e0,301,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::TimeOfImpact,ps2,likely,PS2 name from orig/ps2proto/pc_names.csv (matched by calls: callee of Island::Sweep)
 0x005a9a10,261,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::RayCast,ps2,likely,"GjkConvex vtable 0x5f0f98 slot 7 (RayCast virtual order from PS2 types.h, vtable[8]); same address in vtables of ConvexMesh/TriangleGeom (ICF-folded)"
 0x005a9b20,224,gameapi/DynoSDK/Agents/Agent.cpp,Agent::RenderManifold,ps2,likely,"between GetConstraints/AddConstraints; calls NuRndrLine3d/WireBox helpers (0x5ae540, 0x5ae5a0); PS2 RenderManifold 224"
@@ -861,7 +861,7 @@ address,size,file,name,source,confidence,evidence
 0x005aade0,62,gameapi/DynoSDK/Geoms/EllipseGeom.cpp,EllipseGeom::SupportFeature,ps2,certain,"EllipseGeom vtable 0x5f10a8 slot 20 (SupportFeature virtual order from PS2 types.h, vtable[21])"
 0x005aae20,60,gameapi/DynoSDK/Geoms/EllipseGeom.cpp,EllipseGeom::EllipseGeom,ps2,likely,"ctor(float,float): GjkConvex ctor, vtable 0x5f10a8, type byte 7; PS2 EllipseGeom(float,float) 112"
 0x005aae60,376,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::CalculateMinMax,ours,guess,384-byte min/max merge called by the UpdateMinMax thunk 0x5ab2a0 (PS2 UpdateMinMax 340 probably inlined here)
-0x005aafe0,315,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,TranslateTensor,ps2,likely,"called by CompoundGeom::GetInertiaTensor (parallel-axis shift of an inertia matrix); PS2 TranslateTensor(VuMtx&,float,const VuVec&) 208"
+0x005aafe0,315,gameapi/DynoSDK/Engine/RigidMass.cpp,MtxMul3,ours,certain,"decompiled 2026-11-19 (was TranslateTensor); see docs/roadmap.md"
 0x005ab120,142,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,?,ours,guess,144-byte child transform helper used by GetInertiaTensor
 0x005ab1b0,226,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::~CompoundGeom,ps2,likely,"dtor body: virtual delete of children (v[0]), pool free 0x3533548; called by deleting dtor 0x5aba50; PS2 ~CompoundGeom 384"
 0x005ab2a0,60,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::UpdateMinMax,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 3 (UpdateMinMax virtual order from PS2 types.h, vtable[4])"
@@ -954,15 +954,15 @@ address,size,file,name,source,confidence,evidence
 0x005b1ed0,1548,gameapi/DynoSDK/Contact/ContactTriangleCapsule.cpp,GetManifoldTriangleCapsule,ps2,guess,called only by GetManifoldTriangleEllipse; PS2 ContactTriangleCapsule
 0x005b24e0,51,gameapi/DynoSDK/Geoms/TriangleGeom.cpp,TriangleGeom::Render,ps2,certain,"TriangleGeom vtable 0x5f0f38 slot 5 (Render virtual order from PS2 types.h, vtable[6])"
 0x005b2520,253,gameapi/DynoSDK/Geoms/TriangleGeom.cpp,TriangleGeom::Initialise,ps2,guess,NuVecCross+NuVecNorm builds triangle normal; called by GetManifoldTerrainConvex on a local TriangleGeom; PS2 Initialise(3 vecs)
-0x005b2620,186,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,PopFacet,ps2,guess,192 bytes called only by penDepth; PS2 PopFacet 184
-0x005b26e0,57,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,64-byte facet validity test (float +0x2c/+0x30/+0x28) used by 0x5b2ae0
-0x005b2720,505,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,512-byte EPA helper called only by penDepth
-0x005b2920,80,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,PushFacet,ps2,guess,80 bytes called only by penDepth; PS2 PushFacet 84
-0x005b2970,56,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,64-byte heap push into array 0x3543c40 tracking the minimum at 0x639030
-0x005b29b0,303,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,304-byte facet creation using pool globals 0x3543c3c..0x3543c90
-0x005b2ae0,136,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,"144-byte facet add: computeClosest, validity check, heap push"
-0x005b2b70,1292,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,1.3KB EPA helper (NuVecCross) called only by penDepth
-0x005b3080,133,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,?,ours,guess,144-byte helper called only by penDepth
+0x005b2620,186,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkSimplex::GetSimplex,ps2,certain,"decompiled 2026-11-19 (was PopFacet); see docs/roadmap.md"
+0x005b26e0,57,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkFacet::isClosestInternal,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005b2720,505,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkFacet::getClosestPoint,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005b2920,80,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkFacet::silhouette,ps2,certain,"decompiled 2026-11-19 (was PushFacet); see docs/roadmap.md"
+0x005b2970,56,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,PushFacet,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005b29b0,303,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,PopFacet,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005b2ae0,136,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,AddFacet,ours,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005b2b70,1292,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,OriginInTetrahedron,ours,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005b3080,133,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,SmallestAxis,ours,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005b3110,276,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,RotMtxFromQuart,ps2,guess,288 bytes with constants 2 and 1; PS2 RotMtxFromQuart 272; called by penDepth
 0x005b3230,3697,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkSimplex::penDepth,ps2,likely,"3.7KB EPA with facet pool, called by GjkConvex::PenDepth; PS2 penDepth 8084"
 0x005b40b0,105,gameapi/DynoSDK/Joints/ContactJoint.cpp,ContactJoint::ContactJoint,ps2,guess,"112 bytes called by Agent::UpdateManifold; PS2 ContactJoint(RigidBody*,RigidBody*,float,uint)"

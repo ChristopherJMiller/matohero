@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Only one in-class `// FUNCTION` marker per header works**: reccmp finds a function's
+  end by a column-0 `}`. Define further inline members out of the class as `inline T
+  C::f() {` at column 0 (`VuVec::operator-`).
+- **`VuVec x = a;` (copy-construct) and `VuVec x; x = a;` compile differently**
+  (`GjkRayCast` 62% → 91%); and in `x = a - b`, `b` is evaluated first.
+- **A bit-trick `fabs`** (`*(int *)&r = *(int *)&f & 0x7fffffff`) gives the original's
+  `and 0x7fffffff` on a local copy (`SmallestAxis`).
+- **A function-local `static` with an initialiser gets its guard where it's declared**:
+  declare it where the original's init code sits (`penDepth`'s `sin_60`).
 - **A frame without `and esp, -16` means the locals aren't `VuVec`s** (plain 4-float
   structs); an unused `VuVec`-aligned local is what gives a small function the aligned
   frame (`DrawLinearSpline`; `ShuffleKnots`).

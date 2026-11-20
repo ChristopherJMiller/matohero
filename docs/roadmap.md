@@ -2291,6 +2291,18 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `SupportPoint`, `SupportFeature`; `~BoxGeom` (`0x59fe10`, 50%, unannotated);
       `DynoScene.cpp`. The inline pool allocator leaves pointers in other registers
       (`SetSpecial`, both `Clone`s).
+- [ ] `gameapi/DynoSDK/Gjk` (`GjkConvex.cpp` `0x5a82f0`–`0x5a9a10`, `GjkSimplex.cpp` (EPA)
+      `0x5b2620`–`0x5b3230`, `GjkFacet.cpp` `0x5b45f0`–`0x5b4980`; new; a Sonnet worker): 20
+      exact, plus `VuVec`'s `operator=`, `operator-` ×2 (`0x41d8d0`, `0x401040`,
+      `0x405610`). As on the PS2, `GjkConvex.cpp` holds the simplex functions
+      (`ValidSet`, `ComputeVector`, `UpdateEdgeCache`, `ComputeDeterminants`).
+      - Near (91–99%): `PopFacet`, `UpdateEdgeCache`, `SmallestAxis`, `SqrDistance`,
+        `computeClosest`, `silhouette`, `getClosestPoint`, `OriginInTetrahedron`,
+        `GjkRayCast`. Far: `Distance` 80%, `~GjkConvex` 67% and `TimeOfImpact` 54% (the
+        original drops the destructor's vptr store), `penDepth` 55%, `ComputeDeterminants`
+        30%, `AddVertex` 26%.
+      - pc-names.csv's Gjk rows are corrected (no `Intersect` on the PC; `0x5a9100` is
+        `Distance`, `0x5a9630` `GjkRayCast`, `0x5b2620` `GetSimplex`...).
 - [ ] `gameapi/DynoSDK/Geoms/KdTerrain.cpp` (`0x59b8e0`–`0x59de80`) and
       `Engine/RigidMass.cpp` (`0x5a06f0`–`0x5a1940`), new; a Sonnet worker: 24 exact.
       - KdTerrain: `DynoTri::CalculateNormal` and both `Init`s (not `KdTerrain::GetNormal`
