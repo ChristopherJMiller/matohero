@@ -1,9 +1,64 @@
+extern "C" {
+#include "numtx.h"
+}
 #include "Geom.h"
+#include "Engine/DynoScene.h"
 
 /* gameapi/DynoSDK/Geoms/Geom.cpp: the base collision shape's virtuals. Several have bodies
  * the linker folded into shared copies elsewhere in the exe (docs/matching.md, "Virtual
  * functions the linker folded"); those are defined here without annotations, with the
  * address they went to. */
+
+// SYNTHETIC: BIONICLE 0x5af0a0
+// Geom::`scalar deleting destructor'
+
+// FUNCTION: BIONICLE 0x5af070
+Geom::Geom() {
+    Body = 0;
+    Proxy = 0;
+    MyMaterial = 0;
+    Transform = 0;
+    Group = 0;
+    Castable = 1;
+    Terrainable = 1;
+    Swept = 0;
+    GroupMask = 1;
+}
+
+// FUNCTION: BIONICLE 0x5aeff0
+Geom::~Geom() {
+}
+
+// FUNCTION: BIONICLE 0x5af010
+void Geom::SetGroup(char g) {
+    if (g >= 0 && g <= 15) {
+        Group = g;
+        GroupMask = 1 << g;
+    }
+}
+
+// FUNCTION: BIONICLE 0x5af050
+bool Geom::AddToScene(DynoScene *Scene) {
+    return Scene->AddShape(this);
+}
+
+// FUNCTION: BIONICLE 0x5af060
+void Geom::RemoveFromScene(DynoScene *Scene) {
+    Scene->RemoveShape(this);
+}
+
+// FUNCTION: BIONICLE 0x59b950
+void Geom::GetCentreOfMass(VuVec &com) {
+    com.x = 0.0f;
+    com.y = 0.0f;
+    com.z = 0.0f;
+    com.w = 1.0f;
+}
+
+// FUNCTION: BIONICLE 0x59c880
+void Geom::GetInertiaTensor(float Mass, VuMtx &I) {
+    I = *(VuMtx *)&numtx_identity;
+}
 
 // FUNCTION: BIONICLE 0x5af000
 void Geom::SetBody(RigidBody *b) {

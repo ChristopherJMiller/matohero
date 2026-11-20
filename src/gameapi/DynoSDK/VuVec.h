@@ -73,15 +73,6 @@ inline VuVec &VuVec::operator=(const VuVec &v) {
     return *this;
 }
 
-// FUNCTION: BIONICLE 0x401040
-inline VuVec VuVec::operator-(const VuVec &v) const {
-    VuVec r;
-    r.x = x - v.x;
-    r.y = y - v.y;
-    r.z = z - v.z;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x405690
 inline VuVec VuVec::operator*(float s) {
     VuVec r;
@@ -97,6 +88,15 @@ inline VuVec VuVec::operator+(const VuVec &v) const {
     r.x = v.x + x;
     r.y = v.y + y;
     r.z = v.z + z;
+    return r;
+}
+
+// FUNCTION: BIONICLE 0x401040
+inline VuVec VuVec::operator-(const VuVec &v) const {
+    VuVec r;
+    r.x = x - v.x;
+    r.y = y - v.y;
+    r.z = z - v.z;
     return r;
 }
 

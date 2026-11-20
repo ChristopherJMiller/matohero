@@ -47,8 +47,17 @@ struct Memory {
         }
         return r;
     }
+    /* A 16-byte aligned block off the pool's bump pointer, never freed (the PS2's
+     * Memory::Alloc16). */
+    static __inline void *Alloc16(size_t size) {
+        Memory_MemPool->addr += 0xf;
+        Memory_MemPool->addr &= ~0xf;
+        unsigned int r = Memory_MemPool->addr;
+        Memory_MemPool->addr = (unsigned int)size + r;
+        return (void *)r;
+    }
     static __inline void Free(void *p, size_t size) {
-        int c = (size - 1) / 16;
+        int c = ((int)size - 1) / 16;
         *(void **)p = Memory_Pools[c];
         Memory_Pools[c] = p;
     }
@@ -58,9 +67,13 @@ struct Memory {
  * out-of-line copy is the same code for every class (the original linker folded them into
  * 0x5995d0); ours doesn't fold, so it lives in a non-template base. `operator delete`
  * has the class's size as a constant and is per class. */
+#ifndef DYNO_NEW_ATTR
+#define DYNO_NEW_ATTR
+#endif
+
 struct DynoMemBase {
     // FUNCTION: BIONICLE 0x5995d0
-    static void *operator new(size_t size) {
+    DYNO_NEW_ATTR static void *operator new(size_t size) {
         return Memory::Alloc(size);
     }
 };

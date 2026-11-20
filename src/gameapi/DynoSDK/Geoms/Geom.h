@@ -36,6 +36,7 @@ struct GjkFeature {
 /* gameapi/DynoSDK/Geoms/Geom.cpp: a collision shape. PS2 names; the PC vtable comes first
  * (PC slot k is the PS2's vtable[k+1]). The signatures of the virtuals nothing here
  * calls are guesses and may change as the shapes are decompiled. */
+// VTABLE: BIONICLE 0x5f11b8
 struct Geom {
     RigidBody *Body;
     VuMtx *Transform;
@@ -63,7 +64,7 @@ struct Geom {
     bool OverlapsAABB(VuVec &Min, VuVec &Max);
 
     virtual ~Geom();
-    virtual void SetGroup(int g);
+    virtual void SetGroup(char g);
     virtual void SetBody(RigidBody *b);
     virtual void UpdateMinMax();
     virtual void GetMinMax(VuVec &min, VuVec &max);

@@ -1,0 +1,307 @@
+extern "C" {
+#include "nuvec.h"
+#include "nuvu0.h"
+}
+#include "Geoms/ConvexMesh.h"
+#include "Engine/Collider.h"
+#include "Toolkit/DynoDraw.h"
+
+/* A convex mesh shape (PS2: gameapi/DynoSDK/Geoms/ConvexMesh.cpp). */
+
+/* UpdateMinMax is CapsuleGeom's (0x5aa2f0, folded: the same code), and the scalar deleting
+ * destructor is CapsuleGeom's too (0x5aa780: same size class)... except the exe has its own
+ * at 0x5acaa0, which is this one. */
+// SYNTHETIC: BIONICLE 0x5acaa0
+// ConvexMesh::`scalar deleting destructor'
+
+static __inline float AbsF(float f) {
+    float r;
+
+    *(int *)&r = *(int *)&f & 0x7fffffff;
+    return r;
+}
+
+// FUNCTION: BIONICLE 0x5acf70
+ConvexMesh::ConvexMesh(dynoConvexMesh &Mesh) {
+    Type = CONVEXMESH;
+    Extents.w = 1.0f;
+    Extents.x = 0.0f;
+    Extents.y = 0.0f;
+    Extents.z = 0.0f;
+    NumTris = Mesh.NumPolys;
+    NumPolys = Mesh.NumPolys;
+    NumVerts = Mesh.NumVerts;
+    Verts = Mesh.Verts;
+    NumIndecies = Mesh.NumIndecies;
+    Indeces = Mesh.Indecies;
+    Polys = Mesh.Polys;
+    CalculateExtents();
+    ComputeNormals();
+    Initialise();
+    UpdateMinMax();
+}
+
+// FUNCTION: BIONICLE 0x5acec0
+ConvexMesh::ConvexMesh(ConvexMesh &Other) {
+    Type = CONVEXMESH;
+    Extents.w = 1.0f;
+    Extents.x = 0.0f;
+    Extents.y = 0.0f;
+    Extents.z = 0.0f;
+    NumTris = Other.NumPolys;
+    NumPolys = Other.NumPolys;
+    NumVerts = Other.NumVerts;
+    Verts = Other.Verts;
+    NumIndecies = Other.NumIndecies;
+    Indeces = Other.Indeces;
+    Polys = Other.Polys;
+    CalculateExtents();
+    ComputeNormals();
+    Initialise();
+    UpdateMinMax();
+}
+
+// FUNCTION: BIONICLE 0x5ad020
+Geom *ConvexMesh::Clone() {
+    return new ConvexMesh(*this);
+}
+
+// FUNCTION: BIONICLE 0x5abc40
+VuVec ConvexMesh::GetPosition() {
+    return Position();
+}
+
+// FUNCTION: BIONICLE 0x5abc70
+void ConvexMesh::CalculateExtents() {
+    Extents.x = 0.0f;
+    Extents.y = 0.0f;
+    Extents.z = 0.0f;
+    Extents.w = 1.0f;
+    for (int i = 0; i < NumVerts; i++) {
+        float x = AbsF(Verts[i].x);
+        if (Extents.x < x) {
+            Extents.x = x;
+        }
+        float y = AbsF(Verts[i].y);
+        if (Extents.y < y) {
+            Extents.y = y;
+        }
+        float z = AbsF(Verts[i].z);
+        if (Extents.z < z) {
+            Extents.z = z;
+        }
+    }
+    Radius = -3.4028235e38f;
+    for (int i = 0; i < NumVerts; i++) {
+        float m = Verts[i].Magnitude();
+        if (Radius < m) {
+            Radius = m;
+        }
+    }
+}
+
+/* Folded with CapsuleGeom::UpdateMinMax (0x5aa2f0, defined in CapsuleGeom.cpp). */
+void ConvexMesh::UpdateMinMax() {
+    if (Proxy) {
+        VuVec Min;
+        VuVec Max;
+        GetMinMax(Min, Max);
+        Proxy->SetMinMax(Min, Max);
+    }
+}
+
+// FUNCTION: BIONICLE 0x5abd80
+void ConvexMesh::GetMinMax(VuVec &min, VuVec &max) {
+    VuMtx *T = Transform;
+    float rx = AbsF(T->m[2][0]) * Extents.z + AbsF(T->m[1][0]) * Extents.y + AbsF(T->m[0][0]) * Extents.x;
+    float ry = AbsF(T->m[1][1]) * Extents.y + AbsF(T->m[2][1]) * Extents.z + AbsF(T->m[0][1]) * Extents.x;
+    float rz = AbsF(T->m[1][2]) * Extents.y + AbsF(T->m[2][2]) * Extents.z + AbsF(T->m[0][2]) * Extents.x;
+    min.x = T->m[3][0] - rx;
+    min.y = T->m[3][1] - ry;
+    min.z = T->m[3][2] - rz;
+    max.x = rx + T->m[3][0];
+    max.y = ry + T->m[3][1];
+    max.z = rz + T->m[3][2];
+}
+
+/* The PS2 checks each polygon's vertices against its plane here (a Validate with no
+ * effect in release); the exe still runs the loops, whose results nothing reads. */
+// FUNCTION: BIONICLE 0x5abf40
+void ConvexMesh::Initialise() {
+    for (int p = 0; p < NumPolys; p++) {
+        float max = -3.4028235e38f;
+        float min = 3.4028235e38f;
+        for (int i = 0; i < Polys[p].NumPoints; i++) {
+            VuVec &V = Verts[Indeces[Polys[p].IndeciesIndex + i]];
+            float d = Normals[p].x * V.x + V.y * Normals[p].y + V.z * Normals[p].z;
+            if (max <= d) {
+                max = d;
+            }
+            if (d <= min) {
+                min = d;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x5ac440
+void ConvexMesh::ComputeNormals() {
+    Normals = (VuVec *)Memory::Alloc16(NumPolys * sizeof(VuVec));
+    for (int p = 0; p < NumPolys; p++) {
+        VuVec E0;
+        VuVec E1;
+        VuVec &a = Verts[Indeces[Polys[p].IndeciesIndex]];
+        VuVec &b = Verts[Indeces[Polys[p].IndeciesIndex + 1]];
+        E0.x = b.x - a.x;
+        E0.y = b.y - a.y;
+        E0.z = b.z - a.z;
+        VuVec &c = Verts[Indeces[Polys[p].IndeciesIndex]];
+        VuVec &d = Verts[Indeces[Polys[p].IndeciesIndex + 2]];
+        E1.x = d.x - c.x;
+        E1.y = d.y - c.y;
+        E1.z = d.z - c.z;
+        NuVecCross((NUVEC *)&Normals[p], (NUVEC *)&E1, (NUVEC *)&E0);
+        NuVecNorm((NUVEC *)&Normals[p], (NUVEC *)&Normals[p]);
+        Normals[p].w = 1.0f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x5ac1a0
+void ConvexMesh::Render() {
+    for (int p = 0; p < NumPolys; p++) {
+        int n = Polys[p].NumPoints;
+        int first = Polys[p].IndeciesIndex;
+        for (int i = 0; i < n; i++) {
+            VuVec A;
+            VuVec B;
+            NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[first + i]], (NUMTX *)Transform);
+            NuVecMtxTransform((NUVEC *)&B, (NUVEC *)&Verts[Indeces[first + (i + 1) % n]], (NUMTX *)Transform);
+            VuMtx *T = Transform;
+            VuVec N;
+            N.x = Normals[p].x * T->m[0][0] + T->m[1][0] * Normals[p].y + T->m[2][0] * Normals[p].z;
+            N.y = Normals[p].x * T->m[0][1] + T->m[1][1] * Normals[p].y + T->m[2][1] * Normals[p].z;
+            N.z = Normals[p].x * T->m[0][2] + T->m[1][2] * Normals[p].y + T->m[2][2] * Normals[p].z;
+            VuVec O = N * GetRadius();
+            A = A + O;
+            O = N * GetRadius();
+            B = B + O;
+            RenderLine(A, B, -1);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x5ac5a0
+VuVec ConvexMesh::SupportPoint(VuVec &v) {
+    VuVec L;
+    NuVecInvMtxRotate((NUVEC *)&L, (NUVEC *)&v, (NUMTX *)Transform);
+    int Maxi = -1;
+    float MaxV = -3.4028235e38f;
+    for (int i = 0; i < NumVerts; i++) {
+        float d = L.z * Verts[i].z + L.x * Verts[i].x + L.y * Verts[i].y;
+        if (MaxV < d) {
+            Maxi = i;
+            MaxV = d;
+        }
+    }
+    VuVec P;
+    NuVecMtxTransform((NUVEC *)&P, (NUVEC *)&Verts[Maxi], (NUMTX *)Transform);
+    return P;
+}
+
+// FUNCTION: BIONICLE 0x5ac7a0
+void ConvexMesh::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
+    VuVec L;
+    NuVecInvMtxRotate((NUVEC *)&L, (NUVEC *)&Normal, (NUMTX *)Transform);
+    int Best = -1;
+    float MaxV = -3.4028235e38f;
+    for (int i = 0; i < NumTris; i++) {
+        float d = L.y * Normals[i].y + L.z * Normals[i].z + L.x * Normals[i].x;
+        if (MaxV < d) {
+            Best = i;
+            MaxV = d;
+        }
+    }
+    Feature.Radius = GetRadius();
+    Feature.NumPoints = 0;
+    VuMtx *T = Transform;
+    VuVec &Nb = Normals[Best];
+    Feature.Normal.x = T->m[0][0] * Nb.x + T->m[1][0] * Nb.y + T->m[2][0] * Nb.z;
+    Feature.Normal.y = T->m[0][1] * Nb.x + T->m[1][1] * Nb.y + T->m[2][1] * Nb.z;
+    Feature.Normal.z = T->m[0][2] * Nb.x + T->m[1][2] * Nb.y + T->m[2][2] * Nb.z;
+    Feature.ReverseWinding = false;
+    dynoPolygon *P = &Polys[Best];
+    for (int j = 0; j < P->NumPoints; j++) {
+        VuVec &V = Verts[Indeces[P->IndeciesIndex + j]];
+        T = Transform;
+        VuVec &Out = Feature.Points[Feature.NumPoints];
+        Out.x = T->m[0][0] * V.x + T->m[1][0] * V.y + T->m[2][0] * V.z;
+        Out.y = T->m[0][1] * V.x + T->m[1][1] * V.y + T->m[2][1] * V.z;
+        Out.z = T->m[0][2] * V.x + T->m[1][2] * V.y + T->m[2][2] * V.z;
+        Feature.Points[Feature.NumPoints].x = Transform->m[3][0] + Feature.Points[Feature.NumPoints].x;
+        Feature.Points[Feature.NumPoints].y = Transform->m[3][1] + Feature.Points[Feature.NumPoints].y;
+        Feature.Points[Feature.NumPoints].z = Transform->m[3][2] + Feature.Points[Feature.NumPoints].z;
+        Feature.NumPoints++;
+    }
+    if (Feature.NumPoints < 2) {
+        Feature.NumPoints = 1;
+        Feature.Points[0] = Feature.Cp;
+    }
+}
+
+// FUNCTION: BIONICLE 0x5acad0
+bool ConvexMesh::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
+    float MinTofi = -R.Radius;
+    float InvScale = 1.0f / R.YScale;
+    Result.Tofi = R.Length;
+    DynoRay EllipseRay = R;
+    int TriIndex = -1;
+    EllipseRay.Origin.y = EllipseRay.Origin.y * InvScale;
+    EllipseRay.Normal.y = EllipseRay.Normal.y * InvScale;
+    for (int t = 0; t < NumTris; t++) {
+        DynoTri Tri;
+        RayResult TempResult;
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[t * 3 + 2]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[t * 3 + 1]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[t * 3]], (NUMTX *)Transform);
+        Tri.Verts[0].y = Tri.Verts[0].y * InvScale;
+        Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
+        Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
+        Tri.CalculateNormal();
+        bool Hit = Tri.SphereCast(EllipseRay, TempResult, Flags);
+        if (Flags & RAY_PENDEPTH) {
+            float SqrDist = Tri.SqrDistance(EllipseRay.Origin, TempResult.EPoint);
+            if (SqrDist < Result.MinDist) {
+                Result.MinDist = SqrDist;
+                Result.EPoint = TempResult.EPoint;
+            }
+        }
+        if (Hit && MinTofi < TempResult.Tofi && TempResult.Tofi < Result.Tofi) {
+            Result.Tofi = TempResult.Tofi;
+            TriIndex = t * 3;
+        }
+    }
+    if (TriIndex != -1) {
+        DynoTri Tri;
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[TriIndex + 2]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[TriIndex + 1]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[TriIndex]], (NUMTX *)Transform);
+        Tri.Verts[0].y = Tri.Verts[0].y * InvScale;
+        Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
+        Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
+        VuVec NewPos;
+        NewPos.x = Result.Tofi * R.Normal.x + EllipseRay.Origin.x;
+        NewPos.y = Result.Tofi * R.Normal.y + EllipseRay.Origin.y;
+        NewPos.z = Result.Tofi * R.Normal.z + EllipseRay.Origin.z;
+        Tri.SqrDistance(NewPos, Result.HitPoint);
+        Result.HitNormal.x = NewPos.x - Result.HitPoint.x;
+        Result.HitNormal.y = NewPos.y - Result.HitPoint.y;
+        Result.HitNormal.z = NewPos.z - Result.HitPoint.z;
+        Result.HitPoint.y = Result.HitPoint.y * R.YScale;
+        Result.HitNormal.y = Result.HitNormal.y / R.YScale;
+        NuVecNorm((NUVEC *)&Result.HitNormal, (NUVEC *)&Result.HitNormal);
+        Result.HitNormal.w = 1.0f;
+        Result.TerrainType = 0;
+        Result.FilterType = 0;
+    }
+    return TriIndex != -1;
+}

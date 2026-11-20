@@ -11,4 +11,11 @@ float RayCastAABB(VuVec &Min, VuVec &Max, VuVec &Origin, VuVec &Dir);
 /* The ray's distance to the triangle and its normal (0x5af360). */
 float RayCastTri(VuVec &A, VuVec &B, VuVec &C, VuVec &Origin, VuVec &Dir, VuVec &Normal);
 
+/* The ray's distance to a sphere (0x5af0c0): Origin and Direction are the ray, the sphere is at
+ * SpherePos; a miss is -FLT_MAX. */
+float RayCastSphere(VuVec &Origin, VuVec &Direction, VuVec &SpherePos, float Radius);
+
+/* The ray's distance to a capsule from C0 to C1 (0x5af1d0). */
+float RayCastCapsule(VuVec &Origin, VuVec &Norm, VuVec &C0, VuVec &C1, float Radius);
+
 #endif

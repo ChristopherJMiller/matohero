@@ -5,6 +5,7 @@ extern "C" {
 #include "nuvec.h"
 }
 #include "Engine/RigidMass.h"
+#include "Geoms/CompoundGeom.h"
 
 /* A body's mass and motion state (PS2: gameapi/DynoSDK/Engine/RigidMass.cpp). The rotation
  * is a quaternion in a VuVec. The static helpers below are the PS2's inline VuMtx/VuQuat
@@ -306,15 +307,15 @@ void RigidMass::Reset() {
 // FUNCTION: BIONICLE 0x5aafe0
 static void MtxMul3(VuMtx *A, VuMtx *B, VuMtx *Out) {
     VuMtx R;
-    R.m[0][0] = A->m[0][0] * B->m[0][0] + A->m[0][2] * B->m[2][0] + B->m[1][0] * A->m[0][1];
-    R.m[0][1] = A->m[0][2] * B->m[2][1] + B->m[1][1] * A->m[0][1] + B->m[0][1] * A->m[0][0];
-    R.m[0][2] = B->m[2][2] * A->m[0][2] + B->m[1][2] * A->m[0][1] + A->m[0][0] * B->m[0][2];
-    R.m[1][0] = A->m[1][2] * B->m[2][0] + A->m[1][0] * B->m[0][0] + A->m[1][1] * B->m[1][0];
-    R.m[1][1] = A->m[1][2] * B->m[2][1] + A->m[1][1] * B->m[1][1] + B->m[0][1] * A->m[1][0];
-    R.m[1][2] = A->m[1][1] * B->m[1][2] + A->m[1][0] * B->m[0][2] + A->m[1][2] * B->m[2][2];
-    R.m[2][0] = A->m[2][2] * B->m[2][0] + A->m[2][0] * B->m[0][0] + B->m[1][0] * A->m[2][1];
-    R.m[2][1] = B->m[2][1] * A->m[2][2] + B->m[0][1] * A->m[2][0] + B->m[1][1] * A->m[2][1];
-    R.m[2][2] = B->m[2][2] * A->m[2][2] + A->m[2][0] * B->m[0][2] + B->m[1][2] * A->m[2][1];
+    R.m[0][0] = B->m[1][0] * A->m[0][1] + (A->m[0][2] * B->m[2][0] + A->m[0][0] * B->m[0][0]);
+    R.m[0][1] = B->m[0][1] * A->m[0][0] + (B->m[1][1] * A->m[0][1] + A->m[0][2] * B->m[2][1]);
+    R.m[0][2] = A->m[0][0] * B->m[0][2] + (B->m[1][2] * A->m[0][1] + B->m[2][2] * A->m[0][2]);
+    R.m[1][0] = A->m[1][1] * B->m[1][0] + (A->m[1][0] * B->m[0][0] + A->m[1][2] * B->m[2][0]);
+    R.m[1][1] = B->m[0][1] * A->m[1][0] + (A->m[1][1] * B->m[1][1] + A->m[1][2] * B->m[2][1]);
+    R.m[1][2] = A->m[1][2] * B->m[2][2] + (A->m[1][0] * B->m[0][2] + A->m[1][1] * B->m[1][2]);
+    R.m[2][0] = B->m[1][0] * A->m[2][1] + (A->m[2][0] * B->m[0][0] + A->m[2][2] * B->m[2][0]);
+    R.m[2][1] = B->m[1][1] * A->m[2][1] + (B->m[0][1] * A->m[2][0] + A->m[2][2] * B->m[2][1]);
+    R.m[2][2] = A->m[2][2] * B->m[2][2] + (A->m[2][0] * B->m[0][2] + B->m[1][2] * A->m[2][1]);
     R.m[0][3] = 0.0f;
     R.m[1][3] = 0.0f;
     R.m[2][3] = 0.0f;
@@ -481,3 +482,63 @@ RigidMass::RigidMass(float mass, VuVec &Extents) {
     Initialise();
     SetBoxInertia(mass, Extents);
 }
+
+
+/* The sum of two matrices. */
+// FUNCTION: BIONICLE 0x5ab120
+__declspec(noinline) static void MtxAdd(VuMtx *A, VuMtx *B, VuMtx *Out) {
+    Out->m[0][0] = A->m[0][0] + B->m[0][0];
+    Out->m[0][1] = A->m[0][1] + B->m[0][1];
+    Out->m[0][2] = A->m[0][2] + B->m[0][2];
+    Out->m[0][3] = A->m[0][3] + B->m[0][3];
+    Out->m[1][0] = A->m[1][0] + B->m[1][0];
+    Out->m[1][1] = A->m[1][1] + B->m[1][1];
+    Out->m[1][2] = A->m[1][2] + B->m[1][2];
+    Out->m[1][3] = A->m[1][3] + B->m[1][3];
+    Out->m[2][0] = A->m[2][0] + B->m[2][0];
+    Out->m[2][1] = A->m[2][1] + B->m[2][1];
+    Out->m[2][2] = A->m[2][2] + B->m[2][2];
+    Out->m[2][3] = A->m[2][3] + B->m[2][3];
+    Out->m[3][0] = A->m[3][0] + B->m[3][0];
+    Out->m[3][1] = A->m[3][1] + B->m[3][1];
+    Out->m[3][2] = A->m[3][2] + B->m[3][2];
+    Out->m[3][3] = A->m[3][3] + B->m[3][3];
+}
+
+/* CompoundGeom::GetInertiaTensor lives here because it calls this object's static helpers
+ * (MtxMul3, MtxInvertRigid: register-argument copies the linker folded exe-wide). */
+// FUNCTION: BIONICLE 0x5ab6f0
+void CompoundGeom::GetInertiaTensor(float Mass, VuMtx &I) {
+    volatile float *z = &I.m[0][0];
+    z[0] = 0.0f;
+    z[1] = 0.0f;
+    z[2] = 0.0f;
+    z[3] = 0.0f;
+    z[4] = 0.0f;
+    z[5] = 0.0f;
+    z[6] = 0.0f;
+    z[7] = 0.0f;
+    z[8] = 0.0f;
+    z[9] = 0.0f;
+    z[10] = 0.0f;
+    z[11] = 0.0f;
+    z[12] = 0.0f;
+    z[13] = 0.0f;
+    z[14] = 0.0f;
+    z[15] = 0.0f;
+    float invVol = Mass / Volume();
+    for (int i = 0; i < NumChildren; i++) {
+        float m = Children[i]->Volume() * invVol;
+        VuMtx Ic;
+        VuMtx Tinv;
+        VuMtx Tmp;
+        Children[i]->GetInertiaTensor(m, Ic);
+        VuMtx *T = &LocalTransforms[i];
+        MtxInvertRigid(T, &Tinv);
+        MtxMul3(&Tinv, &Ic, &Tmp);
+        MtxMul3(&Tmp, T, &Ic);
+        InertiaParallelAxis(Ic, m, *(VuVec *)&T->m[3][0]);
+        MtxAdd(&I, &Ic, &I);
+    }
+}
+

@@ -29,12 +29,19 @@ struct BoxGeom : GjkConvex, DynoMem<BoxGeom> {
         e.y = Extents.y;
         e.z = Extents.z;
     }
+    virtual ~BoxGeom();
+    virtual void UpdateMinMax();
     virtual void GetMinMax(VuVec &min, VuVec &max);
     virtual void Render();
+    virtual float SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist);
+    virtual bool RayCast(DynoRay &R, RayResult &Result, RayFlags Flags);
+    virtual bool SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags);
+    virtual bool EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags);
     virtual Geom *Clone();
     virtual float Volume();
     virtual void GetInertiaTensor(float Mass, VuMtx &I);
     virtual VuVec SupportPoint(VuVec &v);
+    virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
 };
 
 #endif
