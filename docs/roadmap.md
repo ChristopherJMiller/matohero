@@ -1856,6 +1856,20 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       emitted once their part-2 caller (`AISysLoad*`) exists. `AIAntinodeCullSingleFrame`
       is an unannotated `__inline` helper; part 2 annotates its own copy at `0x4e0870`.
       Part 2 starts at `0x4db790`.
+- [ ] `gameapi/gamelib/debris.c` part 2, `rtl.c` and `edpart.c` leftovers (a Sonnet worker,
+      2026-11-19): 8 exact. debris.o starts at `0x4e4a90`, not `0x4e4e20`: `CreateCopyMat`,
+      `DebrisTrashableSetup`, `AddChunkToRenderStack` (`0x4e4d80`; Ghidra pairs it with
+      `LinkDmaParticalSets`) exact, and `DebrisMtxRotateY`. Near: `DebrisSetup2` 98%,
+      `DebrisMtxRotateX` 94%, `DebrisRenderToTarget` `0x4eb970` 93.5% (name ours), the
+      four `AddVariableShotDebrisEffect*`/`Orientation` 90–92% (code identical: the original
+      calls vfx_sys.c's `VuMtxRotateZ`, its ICF twin), `DebrisDraw` 46%.
+      `edrtlCalculateBurnout` `0x4f2120` 70.5%; `edrtlDrawCursor`/`Light`/`RTLInfo`/
+      `FogInfo` (`0x4f24e0`–`0x4f33b0`) still stubs. `DebMat` starts at `0x3556b40`.
+- [ ] `gameapi/effects/objects/edpart.c` (`0x504e10`–`0x50d250`, about 33 KB; new): three
+      helpers exact (`edpartLookupObjectInScene`, `edpartStopPage` (name ours),
+      `edpartClearPage`), `edpartStartPage` 93% (a loop-end address), `edpartEnter`
+      written but `static` without its caller. Left: the rest, including
+      `edpartLoadSingleType` and `edpartLoadPage`.
 - [x] `gameapi/gamelib/debris.c` part 1 (`0x4e4e20`–`0x4e7b10`): 31 exact. Replaces the
       engine's debris stubs and moves `debtab`/`debkeydata`/`globaltime`/`timeincrement`
       into the file. Near: `RemoveAnyChunkControls` 98% (an end-of-array address),

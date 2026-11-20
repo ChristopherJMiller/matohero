@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Two files with a `static` of the same name confuse reccmp's symbol names**: rename
+  one (`edpart_entry_position`), or the other file's functions drop (`edppEnter` 100% →
+  93%).
+- **A call whose argument the original pushes after the inner call** needs the inner
+  call's result in a variable first (`p = NuSpecialGetName(&spec); NuStrNCmp(name, p,
+  16)`, `edpartLookupObjectInScene`).
 - **x87 compare patterns**: `test ah, 5; jp` is `<`, `test ah, 0x41; jp` is `<=`,
   `test ah, 0x41; jne` is `>`, `test ah, 1; jne` is `>=`, with the operand loaded first on
   the left. Ghidra's `a < b != (a == b)` is `a <= b` (`KdTerrain`).
