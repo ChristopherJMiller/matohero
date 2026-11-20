@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A function-pointer typedef needs the real parameters for the original's tail call**:
+  `return GetNamedAPIObjectFn(aisys, arg);` gives `mov [esp+8], ecx; jmp eax`
+  (`Condition_IAmInit` 55% → 100%).
+- **`for (i = 0; i != 4; i++)` stays rolled** where `i < 4` was unrolled
+  (`AIScriptProcessorInit`).
+- **An early `return 1;` on the guard** gives the shared epilogue; nesting the body in
+  `if (...) { }` duplicates the `pop`/`ret` tails (`Action_NoTerrain` 82% → 100%).
+- **`__inline` expansion of a small helper can change with functions added later in the
+  same file**: a function exact on its own dropped to 21% (`AIScriptCopyState`).
 - **A header `static __inline` the original also emitted out of line can't carry the
   marker in the header** (reccmp doesn't find it): add a `static __declspec(noinline)`
   copy in the .cpp with the marker and call it where the original calls

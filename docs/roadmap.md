@@ -2144,6 +2144,22 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       exact or effective. Near: `FindNearestObject` 85%, `FindNearbyObject` 61%. `0x5352e0`
       (7 bytes, stores vtable `0x5df470`) unplaced. New `edclass.h`; the registry
       (`0x503990`–`0x504990`, `edregistary.cpp`) is stubbed.
+- [ ] `gameapi/ai/aisys/aiscript.c` (`0x4d11a0`–`0x4d8f13`, new; a Sonnet worker): the
+      whole object, 103 of 152 exact. The `.ai` script parser (`xState`, `xConditions`,
+      `xActions`, macros, includes, pak loading), the condition and action tables with
+      all handlers (defined through `COND`/`CONDINIT`/`ACT` signature macros), and the
+      runtime (`AIScriptProcess`, state conditions, parameter evaluation).
+      `xEndState` is folded into the `jmp NuFParPopCom` thunk `0x434670` (unannotated).
+      - Near (94–99%): `AIScriptLoadAllPakFile`, `AIScriptLoadAll`,
+        `AIScriptBuildDerivedScript`, `Action_FollowPath`/`SetInterrupt`/
+        `SetIgnoreAntinodes`/`PathConnectionMaxLength`/`FacePlayer`/`Circle`/`BlockPath`.
+      - 78–91%: `AIScriptCopyConditions`, `AIScriptNextAction`, `AIParamToFloatEx`,
+        `Action_GoToNode`, `xDeriveFromScript`, `xConditions`, `xActions`,
+        `Action_GoToNodeRandom`, `AIScriptProcessStateConditions`.
+      - Far: `AIScriptProcess` 44%, `AIScriptProcessorInit`/`CheckReferenceScripts` 36%,
+        `FollowAPIObject` 44%, `Action_GoToLocator` 45%, `Action_Idle` 47%,
+        `xRefScript` 61%, `AIScriptCopyState` 21% (the inline alloc/strdup expands
+        differently per call site, and depends on what else is in the file).
 - [ ] `gameapi/charsys/charbase.cpp` part 1 (`0x4c5450`–`0x4cc810`, new; a Sonnet worker):
       91 exact or effective. C in a `.cpp`: no classes, no vtable; the `.chr` script
       parsers (`x*`, three `cfgtab` tables), loading, animation state and POI/joint
