@@ -585,7 +585,7 @@ void NewSeekHalfLife(short *Ang, short TargAng, float PowVal) {
 }
 
 // FUNCTION: BIONICLE 0x4a27f0
-int ProcessTimer(float &Timer, float Speed) {
+int ProcessTimer(float &Timer) {
     Timer -= FRAMETIME;
     if (Timer <= 0.0f) {
         Timer = 0.0f;

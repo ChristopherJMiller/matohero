@@ -22,6 +22,35 @@ struct Profile {
     int BlockingMenuInProgress();
     int GetPrefWideScreen();
     void Func_49c6b0();
+    void ProcessHardware(NUPAD *Pad);
+    int Func_49a960();
+    int GetPirakaUnlocked(int Id);
+    void SetPirakaUnlocked(int Id, int Val);
+    int GetToaWeaponLevel(int Toa);
+    int GetToaAbilityLevel(int Toa);
+    void SetLevelCompleted(int Id, int Grade, int Flag);
+};
+
+struct weapattrib_s;
+
+/* The player's weapon (only what the debug menus touch). */
+struct GenWeapon {
+    void Reset();
+    void InitWeapon(weapattrib_s *Attrib);
+};
+
+/* The player (PS2: FPSPlayer); the debug menus read a few of its fields. */
+struct FPSPlayer {
+    char pad_000[0x690];
+    unsigned int unk690 : 2;
+    unsigned int ClimbWallMode : 1;
+    char pad_694[0x12a4 - 0x694];
+    int Field12a4;
+    char pad_12a8[0x17f0 - 0x12a8];
+    GenWeapon *Weapon[6];
+    void PickupMask(int Id, int Flag);
+    void Func_499040(int Id, int Flag);
+    void ResetToMtx(struct numtx_s *Mtx);
 };
 
 struct LevelManager {
@@ -30,29 +59,75 @@ struct LevelManager {
     char pad_21dc[0x1c];
     int Field21f8;
     void SetDefaultComplexShadows();
+    int LevelComplete(int a, int b, int c);
 };
 
-/* The available levels' table (PS2: levelsavail_s; the layout here is only what is used). */
+/* One set of levels (PS2: levelset_s). */
+struct LEVELSET {
+    char *Name;
+    int Indx;
+    int LevType;
+    int NumLevels;
+};
+
+/* The available levels' table (PS2: levelsavail_s; the PC's layout is the same). Only the
+ * members gamesys.cpp uses are named. */
 struct LEVELSAVAIL {
-    char pad_000[0xc];
-    int Field00c;
-    char pad_010[0x690];
-    int Field06a0[50];
-    int Field0768[50];
-    char pad_830[0xa88 - 0x830];
-    int Field0a88[50];
-    int Field0b50[50];
+    char *Name;
+    int NumLevelsAvail;
+    int NumLevelSets;
+    int CurrentLevelSlot;
+    char *LevelName[50];
+    char pad_0d8[0x4c0 - 0xd8];
+    LEVELSET LevelSet[30];
+    int UnlockCharId[50];
+    int UnlockBonusId[50];
+    int CompletionId[50];
+    char pad_8f8[0xa88 - 0x8f8];
+    int AllMem[50];
+    int BonusStage[50];
+    char pad_c18[0xe70 - 0xc18];
+    int Status[50];
+    int LevelType[50];
+    int pad_1000[50];
+    int LevelSetSlot[50];
+};
+
+/* One pickup of the level (the debug menu toggles its unlock state). */
+struct PICKUP {
+    char pad_000[0x23];
+    unsigned char State;
+    signed char UnlockId;
 };
 
 struct Unk6529e8 {
     char pad_000[0x740];
     int Field740;
+    PICKUP *GetNext(int Reset);
+};
+
+/* Placeholder layouts of other game files' data the debug menus read. */
+struct Unk64ce84 {
+    char pad_0000[0x1f88];
+    int PirakaCost[7];
+    char pad_1fa4[0x3e48 - 0x1fa4];
+    struct {
+        int Cost;
+        char pad_004[0x28];
+    } ToaWeapon[6];
+    char pad_3f50[0x3fa0 - 0x3f50];
+    int Field3fa0;
+};
+
+struct WEAPSET {
+    char pad_000[0x690];
 };
 
 struct DebugSupport {
     void Initialise(VARIPTR *Pntr, VARIPTR End);
     void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
     void Draw();
+    void Reset();
 };
 
 /* The memory watch tree (the debug menu's memory use per area). */
@@ -180,6 +255,10 @@ struct GameSystem {
     void RemoveTempOnly();
     void AddOnceOnly(VARIPTR *Pntr, VARIPTR *End);
     void AddLevelOnly(VARIPTR *Pntr, VARIPTR *End);
+    GameSystem();
+    void MonitorHardwareTRC(NUPAD *JPad);
+    void Process();
+    void Reset();
 };
 
 /* gamesys.cpp's globals and other game files' (placeholder names are DAT_<address>). */

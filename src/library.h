@@ -155,3 +155,6 @@ extern unsigned int __security_cookie;
 
 // LIBRARY: BIONICLE 0x5b4d90
 // _allshl
+
+// LIBRARY: BIONICLE 0x5b561d
+// srand
