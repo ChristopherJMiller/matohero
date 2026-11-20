@@ -26,7 +26,7 @@ extern int saveload_autosave;
 }
 void Func_525d70();
 void cbEdLevelDestroyOnSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
-void Func_46da50(char *name, int arg);
+void ChangeLevel(char *name, int arg);
 
 /* game/gamesys.cpp (PS2: Bionicle.ps2/gamesys.cpp): the game's top-level object, one per
  * run. Part 1: 0x44b3a0-0x44be00 (up to InterpretPad). */
@@ -84,7 +84,7 @@ extern LevelManager *DAT_006517c0;
 extern Unk6529e8 *DAT_006529e8;
 extern char *DAT_006509e8;
 extern float FRAMETIME;
-void Func_46da50(char *name, int arg);
+void ChangeLevel(char *name, int arg);
 
 extern int DAT_0064e074;
 extern VARIPTR *DAT_0064ecd0;
@@ -253,10 +253,10 @@ void GameSystem::ProcessQuitting() {
                 slot = DAT_0064e274;
                 if (DAT_0064e0f0->BonusStage[slot] == 0) {
                     // STRING: BIONICLE 0x5caa98
-                    Func_46da50("FrontEnd_Hub", 2);
+                    ChangeLevel("FrontEnd_Hub", 2);
                 } else {
                     // STRING: BIONICLE 0x5cb134
-                    Func_46da50("PirakaBeach", 2);
+                    ChangeLevel("PirakaBeach", 2);
                 }
             }
         }
@@ -727,16 +727,16 @@ struct CutSceneManager {
 
 extern "C" float instNuGCutSceneTotalTime(struct instNUGCUTSCENE_s *icutscene);
 WEAPDEF *Func_48eac0(int Id);
-int Func_46d5c0(int Slot, int Arg);
+int ChangeLevel(int NextSlot, int FEndStart);
 
 extern int DAT_006535e0;
 extern int DAT_0064e270;
 extern signed char DAT_00653190[];
-extern char DAT_00653278[6];
+extern char DAT_00653278[8];
 extern char DAT_00653272[6];
 extern WEAPSET DAT_0063a7c0[6];
 extern Unk64ce84 *DAT_0064ce84;
-extern NAMEID DAT_00607898[];
+extern NAMEID ColourList[];
 extern int DAT_00654680;
 extern int DAT_00654684;
 extern int DAT_0065467c;
@@ -1165,7 +1165,7 @@ static int LevelSetTo;
 // FUNCTION: BIONICLE 0x44d620
 static void LevelSelected(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     CloseAllMenus = 1;
-    Func_46d5c0(item->uval, 0);
+    ChangeLevel(item->uval, 0);
 }
 
 /* The menu of the levels from LevelSetFrom up to LevelSetTo. */
@@ -1420,11 +1420,11 @@ static void CharacterWeaponUpgradesMenu(EDUIMENU *menu, EDUIITEM *item, unsigned
     if (sub != NULL) {
         for (i = 0; i < 6; i++) {
             // STRING: BIONICLE 0x5ccb1c
-            sprintf(buf, "Toa %s {%dk}", ConvertIdToName(DAT_00607898, i), DAT_0064ce84->ToaWeapon[i].Cost / 1024);
+            sprintf(buf, "Toa %s {%dk}", ConvertIdToName(ColourList, i), DAT_0064ce84->ToaWeapon[i].Cost / 1024);
             eduiMenuAddItem(sub, eduiItemSliderCreateInt(i, &DAT_006052ec, 0, UpgradeToaWeapon, 0, 2, TheProfile.GetToaWeaponLevel(i), buf));
         }
         for (i = 0; i < 7; i++) {
-            sprintf(buf, "%s", ConvertIdToName(DAT_00607898, i + 8));
+            sprintf(buf, "%s", ConvertIdToName(ColourList, i + 8));
             eduiMenuAddItem(sub, eduiItemToggleCreate(i, &DAT_006052ec, TheProfile.GetPirakaUnlocked(i), i + 0x43, UpgradePiraka, buf));
         }
     }
@@ -1443,7 +1443,7 @@ static void CharacterAbilityUpgradesMenu(EDUIMENU *menu, EDUIITEM *item, unsigne
     if (sub != NULL) {
         for (i = 0; i < 6; i++) {
             // STRING: BIONICLE 0x5ccb48
-            sprintf(buf, "Toa %s", ConvertIdToName(DAT_00607898, i));
+            sprintf(buf, "Toa %s", ConvertIdToName(ColourList, i));
             eduiMenuAddItem(sub, eduiItemSliderCreateInt(i, &DAT_006052ec, 0, cbEdSetToaAbility, 0, 1, TheProfile.GetToaAbilityLevel(i), buf));
         }
     }
@@ -1472,7 +1472,7 @@ static void PirakaUnlockMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     if (sub != NULL) {
         for (i = 0; i < 7; i++) {
             // STRING: BIONICLE 0x5ccb6c
-            sprintf(buf, "%s (%d)", ConvertIdToName(DAT_00607898, i + 8), DAT_0064ce84->PirakaCost[i]);
+            sprintf(buf, "%s (%d)", ConvertIdToName(ColourList, i + 8), DAT_0064ce84->PirakaCost[i]);
             eduiMenuAddItem(sub, eduiItemToggleCreate(i, &DAT_006052ec, TheProfile.GetPirakaUnlocked(i), i + 1, PirakaUnlockToggle, buf));
         }
     }

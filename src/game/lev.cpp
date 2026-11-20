@@ -1,0 +1,2560 @@
+#include "lev.h"
+#include "gamesys.h"
+#include "soundmgr.h"
+
+extern "C" {
+#include <string.h>
+}
+
+extern "C" {
+#include "nustring.h"
+#include "nurndr.h"
+#include "nufpar.h"
+#include "nuvec.h"
+}
+
+/* game/lev.cpp (PC 0x467ad0-0x46dfb0). */
+
+typedef char SizeCheck_leveldata[sizeof(leveldata_s) == 0xcf0 ? 1 : -1];
+typedef char SizeCheck_AmbArea[sizeof(AMB_AREA) == 0x50 ? 1 : -1];
+typedef char SizeCheck_pseg[sizeof(PUZZLESEGMENT) == 0x1f0 ? 1 : -1];
+typedef char SizeCheck_puzzle[sizeof(PUZZLE) == 0xa0 ? 1 : -1];
+typedef char SizeCheck_shoot[sizeof(SHOOTABLEINIT) == 0x190 ? 1 : -1];
+typedef char SizeCheck_ff[sizeof(FORCEFIELDINIT) == 0x28 ? 1 : -1];
+typedef char SizeCheck_TintSpline[sizeof(TINTSPLINE) == 0x50 ? 1 : -1];
+
+/* Placeholder globals of other game files. */
+extern char *DAT_006509e8;
+extern char *DAT_0064e1f8;
+extern char *DAT_0064e1e8;
+extern char *DAT_0064e1f0;
+extern int DAT_0064e470;
+extern int DAT_0064e64c;
+extern int DAT_0064e650;
+extern int DAT_0064e654;
+extern int DAT_0064e234;
+extern int DAT_0064e230;
+extern int DAT_0064e238;
+extern int DAT_0064e208[3];
+extern int DAT_0064e214[7];
+extern int DifficultyLevel[32][3][2];
+extern NAMEID CDiffCreNameList[4];
+extern NAMEID LevTypeConvertList[11];
+extern LEVELFMV LevelFMV[3];
+extern CreatureData CData;
+extern int DAT_0064ebb0;
+extern char *DAT_0064eb30[16];
+extern RIGIDEXPLOSION *DAT_0064d414;
+extern NAMEID BossCDataNameList[13];
+extern int DAT_0064e1ac;
+extern int DAT_0064e4a4;
+extern int DAT_0064e4a8;
+extern int DAT_0064e4b4;
+extern LevelManager *DAT_006517c0;
+extern int *DAT_0064dc44;
+
+/* Parser statics (the level or lighting section being read). */
+// GLOBAL: BIONICLE 0x6509f0
+leveldata_s *Lev;
+
+// GLOBAL: BIONICLE 0x650a18
+static LEVELCONTROL *Control;
+
+// GLOBAL: BIONICLE 0x6509fc
+static CONTEXTMOVEINIT *ContextMoveInit;
+
+// GLOBAL: BIONICLE 0x650a00
+static CONTEXTCAMERAINIT *ContextCameraInit;
+
+// GLOBAL: BIONICLE 0x650a04
+static SHOOTABLEINIT *ShootableInit;
+
+// GLOBAL: BIONICLE 0x650a08
+static SHOOTABLEEXTRA *ShootableExtra;
+
+// GLOBAL: BIONICLE 0x650a0c
+static FORCEFIELDINIT *ForceFieldInit;
+
+// GLOBAL: BIONICLE 0x650a10
+static int ShootableVulnInit;
+
+// GLOBAL: BIONICLE 0x6509e4
+static int ParseGameCriticalProgress;
+
+// GLOBAL: BIONICLE 0x650a14
+static PUZZLE *PuzzleInit;
+
+// GLOBAL: BIONICLE 0x6509f8
+static int CurrentLevelsAvailMatched;
+
+// GLOBAL: BIONICLE 0x6509e0
+static LIGHTDEF *CurrentLight;
+
+// GLOBAL: BIONICLE 0x650a2c
+static int LevelSetInsert;
+
+// GLOBAL: BIONICLE 0x6049f0
+static char xCurColour = -1;
+
+// GLOBAL: BIONICLE 0x6509ec
+static int LevelSetInsertIndx;
+
+// GLOBAL: BIONICLE 0x650a24
+static PUZZLESEGMENT *parSeg;
+
+// GLOBAL: BIONICLE 0x650a1c
+LevelsAvailData *LevelsAvail;
+
+extern NAMEID ColourList[18];
+extern NAMEID VulnerableList[24];
+extern NUFPCOMJMP cfgtab_LevelControl[14];
+extern NUFPCOMJMP cfgtab_ContextMovement[19];
+extern NUFPCOMJMP cfgtab_ContextCamera[8];
+extern NUFPCOMJMP cfgtab_ShootableExtra[3];
+extern NUFPCOMJMP cfgtab_Shootable[52];
+extern NUFPCOMJMP cfgtab_ForceField[7];
+extern NUFPCOMJMP cfgtab_PuzzleCutscene[46];
+extern NUFPCOMJMP cfgtab_Puzzle[20];
+extern NUFPCOMJMP cfgtab_upgradeWeaponLevels[3];
+extern NUFPCOMJMP cfgtab_upgradeHealthLevels[3];
+extern NUFPCOMJMP cfgtab_upgradeAbilityLevels[3];
+extern NUFPCOMJMP cfgtab_upgradeLevels[5];
+extern char DAT_00653277;
+extern char DAT_00653278[8];
+extern int DAT_00652d24;
+extern NUFPCOMJMP cfgtab_SceneLight[6];
+extern NUFPCOMJMP cfgtab_Global[24];
+extern NUFPCOMJMP cfgtab_DifficultyLevel[3];
+extern NUFPCOMJMP cfgtab_LevelsAvailIgnore[2];
+extern NUFPCOMJMP cfgtab_LevelsAvail[5];
+extern NUFPCOMJMP cfgtab_UnlockBonus[5];
+char *readcfgStringAlloc(char *String);
+char *readcfgStringAllocBuff(char *String, VARIPTR *Buff, VARIPTR End);
+extern VARIPTR *ParseBufferPtr;
+extern VARIPTR ParseBufferEnd;
+
+// GLOBAL: BIONICLE 0x604850
+static LIGHTDEF DefaultLights = {
+    {{1.5f, 1.5f, 1.5f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
+    {-0.2628f, 0.8496f, -0.8052f},
+    {{-0.219f, 0.708f, -0.671f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}},
+    {1.0f, 1.0f, 1.0f, 1.0f},
+    1.2f};
+
+// FUNCTION: BIONICLE 0x46cfd0
+void SetSceneLights() {
+    LIGHTDEF *Light;
+
+    Light = (LIGHTDEF *)(DAT_006509e8 + 0x1f8);
+    if (DAT_006509e8 == 0) {
+        Light = &DefaultLights;
+    }
+    NuRndrSetDirectionalLights(&Light->Direction[0], &Light->Colour[0], &Light->Direction[1], &Light->Colour[1],
+                               &Light->Direction[2], &Light->Colour[2]);
+    NuRndrSetAmbientLight((NUVEC *)&Light->Ambient);
+    NuRndrSetSpecularLight(&Light->DirectionSpec, 0);
+}
+
+// FUNCTION: BIONICLE 0x46d020
+int FindLevelSlotByName(char *Name) {
+    int i;
+
+    if (LevelsAvail != 0 && Name != 0 && *Name != 0) {
+        for (i = 0; i < LevelsAvail->NumLevelsAvail; i++) {
+            if (NuStrICmp(Name, LevelsAvail->LevelName[i]) == 0) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+// FUNCTION: BIONICLE 0x46d080
+leveldata_s *AssesAllAvailableLevels(VARIPTR *Ptr, VARIPTR End) {
+    int i;
+    int j;
+    int Last;
+
+    if (LevelsAvail == 0) {
+        return (leveldata_s *)LevelsAvail;
+    }
+    for (i = 0; i < LevelsAvail->NumLevelSets; i++) {
+        LevelsAvail->LevelSet[i].NumLevels = 0;
+        if (i >= LevelsAvail->NumLevelSets - 1) {
+            Last = LevelsAvail->NumLevelsAvail;
+        } else {
+            Last = LevelsAvail->LevelSet[i + 1].Indx;
+        }
+        for (j = LevelsAvail->LevelSet[i].Indx; j < Last; j++) {
+            if (LevelsAvail->LevelCFGPath[j] != 0) {
+                LevelsAvail->LevelType[j] = LevelsAvail->LevelSet[i].LevType;
+                LevelsAvail->LevelTypeSlot[j] = LevelsAvail->LevelSet[i].NumLevels;
+                LevelsAvail->LevelSet[i].NumLevels++;
+                LevelsAvail->LevelSetSlot[j] = i;
+            }
+        }
+    }
+    return (leveldata_s *)LevelsAvail;
+}
+
+// FUNCTION: BIONICLE 0x46d5c0
+int ChangeLevel(int NextSlot, int FEndStart) {
+    DAT_0064e1ac = FEndStart;
+    if (NextSlot != -1 && DAT_0064e4a4 == 0 && DAT_0064e4a8 == 0 && LevelsAvail->LevelName[NextSlot] != 0) {
+        DAT_0064e4b4 = NextSlot;
+        DAT_0064e4a4 = 10;
+        *(short *)((char *)DAT_006517c0 + 0x21e0) = 1;
+        if (DAT_0064dc44 != 0) {
+            DAT_0064dc44[0x2f68 / 4] = 1;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x46d630
+int FindLevelByName(char *name) {
+    int i;
+
+    if (LevelsAvail != 0 && name != 0) {
+        for (i = 0; i < LevelsAvail->NumLevelsAvail; i++) {
+            if (NuStrICmp(LevelsAvail->LevelName[i], name) == 0) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+/* PS2: ChangeLevel(char *Name, int FEndStart). gamesys.cpp calls it ChangeLevel. */
+// FUNCTION: BIONICLE 0x46da50
+void ChangeLevel(char *Name, int FEndStart) {
+    ChangeLevel(FindLevelByName(Name), FEndStart);
+}
+
+// FUNCTION: BIONICLE 0x468b00
+void xMusic(NUFPAR *Fp) {
+    int track;
+    float seek_point;
+    int found_zero_once;
+
+    NuFParGetWord(Fp);
+    if (Lev != 0 && theSoundManager != 0) {
+        track = Lev->LevelMusicCount;
+        Lev->LevelMusicCount++;
+        Lev->LevelMusic[track].Track = theSoundManager->FindStreamByName(Fp->wbuff);
+        found_zero_once = 0;
+        while (Lev->LevelMusic[track].NumSeek < 5) {
+            seek_point = NuFParGetFloat(Fp);
+            Lev->LevelMusic[track].Seek[Lev->LevelMusic[track].NumSeek] = seek_point;
+            Lev->LevelMusic[track].NumSeek++;
+            if (seek_point == 0.0f) {
+                if (found_zero_once != 0) {
+                    Lev->LevelMusic[track].NumSeek--;
+                    return;
+                }
+                found_zero_once = 1;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x468bf0
+void xSfxPakFile(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    if (Lev != 0 && theSoundManager != 0) {
+        Lev->SfxPakName = readcfgStringAlloc(Fp->wbuff);
+    }
+}
+
+// FUNCTION: BIONICLE 0x468c30
+void xEnvBright(NUFPAR *Fp) {
+    Lev->EnvBright = NuFParGetInt(Fp) << 24;
+}
+
+// FUNCTION: BIONICLE 0x468c50
+void xIntEnvBright(NUFPAR *Fp) {
+    Lev->IntEnvBright = NuFParGetInt(Fp) << 24;
+}
+
+// FUNCTION: BIONICLE 0x468c70
+void xPath(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    Lev->Path = readcfgStringAlloc(Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x468ca0
+void xRadar(NUFPAR *Fp) {
+    int more;
+
+    Lev->NumRadarLevels = 1;
+    more = NuFParGetWord(Fp);
+    while (more != 0 && Lev->NumRadarLevels < 8) {
+        Lev->RadarLevelName[Lev->NumRadarLevels] = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+        Lev->NumRadarLevels++;
+        more = NuFParGetWord(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x468d20
+void xCanIgnoreRemap(NUFPAR *Fp) {
+    Lev->CanIgnoreCreatureRemaps = 1;
+}
+
+// FUNCTION: BIONICLE 0x468d30
+void xWaitIntroCutscene(NUFPAR *Fp) {
+    Lev->WaitIntroCutscene = 1;
+}
+
+// FUNCTION: BIONICLE 0x468d40
+void xScene(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    Lev->SceneName = readcfgStringAlloc(Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x468d70
+void xLevelExtraThing(NUFPAR *Fp) {
+    if (Lev->NumLevelExtraThings < 4) {
+        NuFParGetWord(Fp);
+        Lev->LevelExtraThingNames[Lev->NumLevelExtraThings] = readcfgStringAlloc(Fp->wbuff);
+        Lev->LevelExtraThingParams[Lev->NumLevelExtraThings] = NuFParGetInt(Fp);
+        Lev->NumLevelExtraThings++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x468de0
+void xSkies(NUFPAR *Fp) {
+    Lev->SkydomeIndex[0] = NuFParGetInt(Fp);
+    Lev->SkydomeIndex[1] = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x468f10
+void xStartPos(NUFPAR *Fp) {
+    Lev->StartPos.x = NuFParGetFloat(Fp);
+    Lev->StartPos.y = NuFParGetFloat(Fp);
+    Lev->StartPos.z = NuFParGetFloat(Fp);
+    Lev->StartAng.y = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x468f70
+void xEndLevelControl(NUFPAR *Fp) {
+    NuFParPopCom(Fp);
+    Control = 0;
+}
+
+// FUNCTION: BIONICLE 0x468f90
+void xLevelControl(NUFPAR *Fp) {
+    NuFParPushCom(Fp, cfgtab_LevelControl);
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x4690b0
+void xNewToa(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    Lev->NewToaId = ConvertNameToId(ColourList, Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x469400
+void xEndContextMove(NUFPAR *Fp) {
+    NuFParPopCom(Fp);
+    ContextMoveInit = 0;
+}
+
+// FUNCTION: BIONICLE 0x469420
+void xContextMoveBounds(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->BoundsName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469460
+void xContextMovePoint(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->PointName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x4694a0
+void xContextMoveInterest(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->InterestName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x4694e0
+void xContextMoveFront(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->FrontName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469520
+void xContextMoveBack(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->BackName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469560
+void xContextMoveCentre(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->CentreName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x4695a0
+void xContextMoveTarget(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->TargetName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x4695e0
+void xContextMoveTargetShootable(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->TargetShootableName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469620
+void xContextMoveEdge(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->EdgeName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469660
+void xContextMoveWaitStartMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->WaitStartMessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ContextMoveInit->WaitStartMessageVal = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x4696b0
+void xContextMoveWaitEndMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->WaitEndMessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ContextMoveInit->WaitEndMessageVal = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x469700
+void xContextMoveSetMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit->SetMessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ContextMoveInit->SetMessageVal = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x469750
+void xContextMoveInactive(NUFPAR *Fp) {
+    ContextMoveInit->InitActive = 0;
+}
+
+// FUNCTION: BIONICLE 0x469760
+void xContextMoveClosed(NUFPAR *Fp) {
+    ContextMoveInit->Closed = 1;
+}
+
+// FUNCTION: BIONICLE 0x469770
+void xContextMoveAllowCheckpoint(NUFPAR *Fp) {
+    ContextMoveInit->AllowCheckpoint = 1;
+}
+
+// FUNCTION: BIONICLE 0x469780
+void xContextMoveAllowAbilityTarget(NUFPAR *Fp) {
+    ContextMoveInit->AllowAbilityTarget = 1;
+}
+
+// FUNCTION: BIONICLE 0x469790
+void xContextMoveTargetWidth(NUFPAR *Fp) {
+    ContextMoveInit->TargetWidth = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x4697b0
+void xContextMove(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextMoveInit = (CONTEXTMOVEINIT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    ParseBufferPtr->intaddr += sizeof(CONTEXTMOVEINIT);
+    memset(ContextMoveInit, 0, sizeof(CONTEXTMOVEINIT));
+    ContextMoveInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ContextMoveInit->Closed = 0;
+    ContextMoveInit->AllowCheckpoint = 0;
+    ContextMoveInit->AllowAbilityTarget = 0;
+    ContextMoveInit->SetMessageVal = -1;
+    ContextMoveInit->WaitStartMessageVal = -1;
+    ContextMoveInit->WaitEndMessageVal = -1;
+    ContextMoveInit->InitActive = 1;
+    ContextMoveInit->Next = Control->ContextMoveInit;
+    Control->ContextMoveInit = ContextMoveInit;
+    NuFParPushCom(Fp, cfgtab_ContextMovement);
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x469850
+void xEndContextCamera(NUFPAR *Fp) {
+    NuFParPopCom(Fp);
+    ContextCameraInit = 0;
+}
+
+// FUNCTION: BIONICLE 0x469870
+void xContextCameraDist(NUFPAR *Fp) {
+    ContextCameraInit->CamDist = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x469890
+void xContextCameraBounds(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextCameraInit->BoundsName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x4698d0
+void xContextCameraNoAuto(NUFPAR *Fp) {
+    ContextCameraInit->NoAuto = 1;
+}
+
+// FUNCTION: BIONICLE 0x4698e0
+void xContextCameraSpline(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextCameraInit->SplineName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469920
+void xContextCameraInactive(NUFPAR *Fp) {
+    ContextCameraInit->InitActive = 0;
+}
+
+// FUNCTION: BIONICLE 0x469930
+void xContextCameraClosed(NUFPAR *Fp) {
+    ContextCameraInit->Closed = 1;
+}
+
+// FUNCTION: BIONICLE 0x469940
+void xContextCamera(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ContextCameraInit = (CONTEXTCAMERAINIT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    ParseBufferPtr->intaddr += sizeof(CONTEXTCAMERAINIT);
+    memset(ContextCameraInit, 0, sizeof(CONTEXTCAMERAINIT));
+    ContextCameraInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ContextCameraInit->InitActive = 1;
+    ContextCameraInit->Closed = 0;
+    ContextCameraInit->CamDist = 1.0f;
+    ContextCameraInit->Next = Control->ContextCameraInit;
+    Control->ContextCameraInit = ContextCameraInit;
+    NuFParPushCom(Fp, cfgtab_ContextCamera);
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x4699f0
+void xEndShootableExtra(NUFPAR *Fp) {
+    NuFParPopCom(Fp);
+    ShootableExtra = 0;
+}
+
+// FUNCTION: BIONICLE 0x469a10
+void xShootableExtraRespawnGoldPuzzle(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableExtra->RespawnGoldPuzzleName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469a50
+void xShootableExtra(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableExtra = (SHOOTABLEEXTRA *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseBufferPtr->intaddr += sizeof(SHOOTABLEEXTRA);
+    memset(ShootableExtra, 0, sizeof(SHOOTABLEEXTRA));
+    ShootableExtra->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ShootableExtra->Next = Control->ShootableExtra;
+    Control->ShootableExtra = ShootableExtra;
+    NuFParPushCom(Fp, cfgtab_ShootableExtra);
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x469ae0
+void xEndShootable(NUFPAR *Fp) {
+    SHOOTABLEINIT *init;
+
+    NuFParPopCom(Fp);
+    if (ShootableInit != 0) {
+        if (ShootableInit->LegoTarget == 100) {
+            if (ShootableInit->Vortex) {
+                ShootableInit->LegoTarget = 3;
+            } else {
+                ShootableInit->LegoTarget = ShootableInit->Grow;
+            }
+        }
+        if ((ShootableInit->Vulnerable & 0xe03f7f) == 0) {
+            ShootableInit->Vulnerable |= 0xe00000;
+        }
+        init = ShootableInit;
+        ShootableInit = 0;
+        if ((init->Vulnerable & 0x3f7f) == 0) {
+            init->Vulnerable |= 0x7f;
+        }
+    } else {
+        ShootableInit = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x469b60
+void xShootableObj(NUFPAR *Fp) {
+    char *name;
+
+    NuFParGetWord(Fp);
+    ShootableInit->Objs[ShootableInit->NumCombinedObjs].Name =
+        readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    NuFParGetWord(Fp);
+    name = Fp->wbuff;
+    if (name != 0) {
+        ShootableInit->Objs[ShootableInit->NumCombinedObjs].OtherName =
+            readcfgStringAllocBuff(name, ParseBufferPtr, ParseBufferEnd);
+    }
+    ShootableInit->NumCombinedObjs++;
+}
+
+// FUNCTION: BIONICLE 0x469bf0
+void xShootableDynoMass(NUFPAR *Fp) {
+    ShootableInit->DynoMass = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x469c10
+void xShootableSetMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->MessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ShootableInit->MessageMode = 1;
+    ShootableInit->MessageVal = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x469c60
+void xShootableAddMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->MessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ShootableInit->MessageMode = 2;
+    ShootableInit->MessageVal = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x469cb0
+void xShootableEffect(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->EffectName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469cf0
+void xShootableDetonatePart(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->DetonatePartName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469d90
+void xShootableDetonateSFX(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->DetonateSFXName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469ee0
+void xShootableForceField(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->ForceFieldName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x469f20
+void xShootableLegoTarget(NUFPAR *Fp) {
+    ShootableInit->LegoTarget = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a010
+void xShootableMaxTargetRange(NUFPAR *Fp) {
+    ShootableInit->MaxTargetRange = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a1e0
+void xShootableStopOnPuzzle(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->StopOnPuzzleName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46a220
+void xShootableInitialHits_(NUFPAR *Fp) {
+    ShootableInit->InitialHits = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a240
+void xShootableNotLockable(NUFPAR *Fp) {
+    ShootableInit->NotLockable = 1;
+}
+
+// FUNCTION: BIONICLE 0x46a250
+void xShootableRefOnly(NUFPAR *Fp) {
+    ShootableInit->RefOnly = 1;
+}
+
+// FUNCTION: BIONICLE 0x46a260
+void xShootableS2CLoop(NUFPAR *Fp) {
+    ShootableInit->S2CLoop = 1;
+    ShootableInit->S2CLoopMax = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a290
+void xShootableTargetable_(NUFPAR *Fp) {
+    ShootableInit->Targetable = 0;
+}
+
+// FUNCTION: BIONICLE 0x46a2c0
+void xShootableBlastRadius(NUFPAR *Fp) {
+    ShootableInit->BlastRadius = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a2e0
+void xShootableBlastDamage(NUFPAR *Fp) {
+    ShootableInit->BlastDamage = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a360
+void xShootableHighPriority(NUFPAR *Fp) {
+    ShootableInit->HighPriority = 1;
+}
+
+// FUNCTION: BIONICLE 0x46a3b0
+void xShootableInvMessageName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->InvMessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ShootableInit->InvMessageVal = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a400
+void xShootableHiddenByShootableName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->HiddenByShootableName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46a440
+void xShootableHiddenByPuzzle(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->HiddenByPuzzleName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46a480
+void xShootableTargetHiddenByShootableName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->TargetHiddenByShootableName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46a4c0
+void xShootableWobbleScale(NUFPAR *Fp) {
+    ShootableInit->WobbleScale = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a4e0
+void xShootableHealthPickupChance_(NUFPAR *Fp) {
+    ShootableInit->HealthPickupChance = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a500
+void xShootableCamRel(NUFPAR *Fp) {
+    ShootableInit->CamRel = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a650
+void xShootableSpline(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->SplineName = readcfgStringAlloc(Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x46a680
+void xShootableRandomTimeMin_(NUFPAR *Fp) {
+    ShootableInit->RandomTimeMin = NuFParGetFloat(Fp);
+    ShootableInit->RandomTimeMax = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a6b0
+void xShootableSpawnDelay(NUFPAR *Fp) {
+    ShootableInit->SpawnDelay = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a6e0
+void xShootableContactDamage(NUFPAR *Fp) {
+    ShootableInit->ContactDamage = 1;
+    ShootableInit->ContactDamageAmount = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a710
+void xShootableRespawnGoldPuzzle(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->RespawnGoldPuzzleName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46a8e0
+void xForceFieldDrawObjName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ForceFieldInit->DrawObjName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46a920
+void xForceFieldDeactivateTriggerName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ForceFieldInit->DeactivateTriggerName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46a960
+void xForceFieldDeactiveTime(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ForceFieldInit->DeactiveTime = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a980
+void xForceFieldReactivateReset(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ForceFieldInit->ReactivateResetName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46a9c0
+void xForceFieldMessageName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ForceFieldInit->MessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ForceFieldInit->DeactivateMessageVal = NuFParGetFloat(Fp);
+    ForceFieldInit->ActivateMessageVal = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46abc0
+void xPuzzleCompletedByUnlockY_(NUFPAR *Fp) {
+    PuzzleInit->CompletedByUnlockY = NuFParGetInt(Fp);
+    PuzzleInit->CompletedByUnlockX = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46abf0
+void xPuzzleSetMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    PuzzleInit->MessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    PuzzleInit->MessageMode = 1;
+    PuzzleInit->MessageVal = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46ac40
+void xPuzzleAddMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    PuzzleInit->MessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    PuzzleInit->MessageMode = 2;
+    PuzzleInit->MessageVal = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46ad00
+void xPuzzleHiddenByPuzzleName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    PuzzleInit->HiddenByPuzzleName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46ad40
+void xPuzzleHiddenByShootableName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    PuzzleInit->HiddenByShootableName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46ad80
+void xPuzzleRepeatTime(NUFPAR *Fp) {
+    PuzzleInit->RepeatTime = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46ada0
+void xPuzzleCutsceneCanisterHiddenId_(NUFPAR *Fp) {
+    parSeg->CanisterHiddenId = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46ae00
+void xPuzzleCutsceneTriggerRadius_(NUFPAR *Fp) {
+    parSeg->TriggerRadius = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46ae20
+void xPuzzleCutscenePlayRate_(NUFPAR *Fp) {
+    parSeg->PlayRate = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46aeb0
+void xPuzzleCutsceneConstractCollision2D_(NUFPAR *Fp) {
+    parSeg->ConstractCollision2D = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46aed0
+void xPuzzleCutsceneConstractCollisionSpline(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->ConstractCollisionSplineName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46af10
+void xPuzzleCutsceneBecomeShootableType_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->BecomeShootableType = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    NuFParGetWord(Fp);
+    parSeg->BecomeShootableName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46af70
+void xPuzzleCutsceneMinLegoPickups_(NUFPAR *Fp) {
+    parSeg->MinLegoPickups = NuFParGetInt(Fp);
+    parSeg->MaxLegoPickups = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b010
+void xPuzzleCutsceneTriggerBoundsName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->TriggerBoundsName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46b050
+void xPuzzleCutsceneAutomatic_(NUFPAR *Fp) {
+    parSeg->Automatic = 1;
+    parSeg->NoHoldButton = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b060
+void xPuzzleCutsceneWaitMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->WaitMessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    parSeg->WaitMessageVal = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b240
+void xPuzzleCutsceneShockwave(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->ShockwaveName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46b280
+void xPuzzleCutsceneShockwaveVFX(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->ShockwaveVFX = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46b400
+void xPuzzleCutsceneResetfirst(NUFPAR *Fp) {
+    parSeg->ResetFirst = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b410
+void xPuzzleCutsceneExplodePartName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->ExplodePartName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46b450
+void xPuzzleCutsceneFailTime(NUFPAR *Fp) {
+    parSeg->FailTime = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b470
+void xPuzzleCutsceneHidehotspot(NUFPAR *Fp) {
+    parSeg->HideHotSpot = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b480
+void xPuzzleCutsceneResetToFrame(NUFPAR *Fp) {
+    parSeg->ResetToFrame = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b4a0
+void xPuzzleCutsceneIsMagnet(NUFPAR *Fp) {
+    parSeg->IsMagnet = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b560
+void xPuzzleCutsceneNoHoldButton_(NUFPAR *Fp) {
+    parSeg->NoHoldButton = 1;
+    parSeg->NoPressButton = 1;
+    parSeg->HoldDuration = 0;
+}
+
+// FUNCTION: BIONICLE 0x46b580
+void xPuzzleCutsceneNomagnet(NUFPAR *Fp) {
+    parSeg->NoMagnet = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b590
+void xPuzzleCutsceneNoLockCamera(NUFPAR *Fp) {
+    parSeg->NoLockCamera = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b5a0
+void xPuzzleCutsceneLockCamera(NUFPAR *Fp) {
+    parSeg->LockCamera = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b5b0
+void xPuzzleCutsceneMagnetShake(NUFPAR *Fp) {
+    parSeg->MagnetShake = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b640
+void xPuzzleCutsceneHiddenByShootableName_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->HiddenByShootableName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46b680
+void xPuzzleCutsceneHideEntireCutscene_(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->HideEntireCutscene = 1;
+    parSeg->HiddenByShootableName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x46b6d0
+void xPuzzleCutsceneHaloX_(NUFPAR *Fp) {
+    parSeg->HaloX = NuFParGetFloat(Fp);
+    parSeg->HaloY = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b700
+void xPuzzleCutsceneRepeat(NUFPAR *Fp) {
+    parSeg->Repeat = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b710
+void xPuzzleCutsceneNojiggy(NUFPAR *Fp) {
+    parSeg->NoJiggy = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b720
+void xPuzzleCutsceneYOffset(NUFPAR *Fp) {
+    parSeg->YOff = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b9d0
+void xPuzzleYOffset(NUFPAR *Fp) {
+    PuzzleInit->YOff = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b9f0
+void xPuzzleRadarVisible_(NUFPAR *Fp) {
+    PuzzleInit->RadarVisible = 1;
+}
+
+// FUNCTION: BIONICLE 0x46ba00
+void xPuzzleResetToCheckpoint(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    PuzzleInit->ResetToCheckpointName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+}
+
+
+// FUNCTION: BIONICLE 0x469f80
+void xShootableZamorspheres(NUFPAR *Fp) {
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        ShootableInit->NumZamorspheres[i] = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x469fb0
+void xShootableCanisters(NUFPAR *Fp) {
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        ShootableInit->NumCanisters[i] = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x469fe0
+void xShootableMask(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->LegoMaskPickup = ConvertNameToId(ColourList, Fp->wbuff) + 1;
+}
+
+// FUNCTION: BIONICLE 0x46a2a0
+void xShootableReallyNotTargetable(NUFPAR *Fp) {
+    ShootableInit->Targetable = 0;
+    ShootableInit->ReallyNotTargetable = 1;
+}
+
+// FUNCTION: BIONICLE 0x46a300
+void xShootableVulnerable(NUFPAR *Fp) {
+    int Flags;
+
+    NuFParGetWord(Fp);
+    Flags = ConvertNameToId(VulnerableList, Fp->wbuff);
+    if (Flags != -1) {
+        if (ShootableVulnInit == 0) {
+            ShootableInit->Vulnerable = 0;
+        }
+        Flags |= ShootableInit->Vulnerable;
+        ShootableVulnInit = 1;
+        ShootableInit->Vulnerable = Flags;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46a370
+void xShootableNotVulnerable(NUFPAR *Fp) {
+    int Flags;
+
+    NuFParGetWord(Fp);
+    Flags = ConvertNameToId(VulnerableList, Fp->wbuff);
+    if (Flags != -1) {
+        ShootableInit->NotVulnerable |= Flags;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46a520
+void xShootableCollRadius(NUFPAR *Fp) {
+    ShootableInit->CollRadius = NuFParGetFloat(Fp);
+    ShootableInit->CollRadiusYScale = NuFParGetFloat(Fp);
+    if (ShootableInit->CollRadiusYScale == 0.0f) {
+        ShootableInit->CollRadiusYScale = 1.0f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46a5e0
+void xShootableVortex(NUFPAR *Fp) {
+    ShootableInit->Vortex = 1;
+    // STRING: BIONICLE 0x5d2f0c
+    if (NuStrICmp(Fp->wbuff, "BOSSVORTEX") == 0) {
+        ShootableInit->BossVortex = 1;
+    }
+    NuFParGetWord(Fp);
+    // STRING: BIONICLE 0x5d365c
+    if (NuStrICmp(Fp->wbuff, "BOMB") == 0) {
+        ShootableInit->SmartBomb = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46a6d0
+void xShootableNoRayCast(NUFPAR *Fp) {
+    ShootableInit->NoRayCast = 1;
+}
+
+// FUNCTION: BIONICLE 0x46a750
+void xShootableCritProgress(NUFPAR *Fp) {
+    ParseGameCriticalProgress++;
+    ShootableInit->GameCriticalProgress = ParseGameCriticalProgress;
+}
+
+// FUNCTION: BIONICLE 0x46a770
+void xShootable(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit = (SHOOTABLEINIT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseBufferPtr->intaddr += sizeof(SHOOTABLEINIT);
+    InitShootableInit(ShootableInit, 0, readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd));
+    ShootableInit->Next = Control->ShootableInit;
+    ShootableVulnInit = 0;
+    Control->ShootableInit = ShootableInit;
+    NuFParPushCom(Fp, cfgtab_Shootable);
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46a800
+void xShootableAmend(NUFPAR *Fp) {
+    SHOOTABLEINIT *BaseInit;
+    SHOOTABLEINIT *MatchInit;
+
+    NuFParGetWord(Fp);
+    ShootableInit = (SHOOTABLEINIT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseBufferPtr->intaddr += sizeof(SHOOTABLEINIT);
+    MatchInit = 0;
+    for (BaseInit = Control->ShootableInit; BaseInit != 0 && MatchInit == 0; BaseInit = BaseInit->Next) {
+        if (BaseInit->Amend == 0 && NuStrICmpWC(BaseInit->Name, Fp->wbuff, 0) == 0) {
+            MatchInit = BaseInit;
+        }
+    }
+    InitShootableInit(ShootableInit, MatchInit, readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd));
+    ShootableInit->Amend = MatchInit;
+    ShootableInit->Amended = 0;
+    MatchInit->Amended = 1;
+    ShootableInit->Next = Control->ShootableInit;
+    Control->ShootableInit = ShootableInit;
+    NuFParPushCom(Fp, cfgtab_Shootable);
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46aa10
+void xEndForceField(NUFPAR *Fp) {
+    NuFParPopCom(Fp);
+    ForceFieldInit = 0;
+}
+
+// FUNCTION: BIONICLE 0x46aa30
+void xForceField(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ForceFieldInit = (FORCEFIELDINIT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseBufferPtr->intaddr += sizeof(FORCEFIELDINIT);
+    memset(ForceFieldInit, 0, sizeof(FORCEFIELDINIT));
+    ForceFieldInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ForceFieldInit->Next = Control->ForceFieldInit;
+    Control->ForceFieldInit = ForceFieldInit;
+    NuFParPushCom(Fp, cfgtab_ForceField);
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46aad0
+void xEndPuzzle(NUFPAR *Fp) {
+    NuFParPopCom(Fp);
+    PuzzleInit = 0;
+}
+
+// FUNCTION: BIONICLE 0x46aaf0
+void xPuzzleReference(NUFPAR *Fp) {
+    PuzzleInit->Ref = 1;
+    PuzzleInit->Child = (PUZZLESFROMREF *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseBufferPtr->intaddr += 0xc8;
+    memset(PuzzleInit->Child, 0, 0xc8);
+}
+
+// FUNCTION: BIONICLE 0x46ab40
+void xPuzzleUnlockedBy(NUFPAR *Fp) {
+    if (DAT_0064e1f8[0x93] == 0) {
+        PuzzleInit->HiddenByUnlockY = NuFParGetInt(Fp);
+        PuzzleInit->HiddenByUnlockX = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46ab80
+void xPuzzleUnlockedByCut(NUFPAR *Fp) {
+    if (DAT_0064e1f8[0x93] == 0) {
+        PuzzleInit->HiddenByUnlockCutY = NuFParGetInt(Fp);
+        PuzzleInit->HiddenByUnlockCutX = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46ac90
+void xPuzzleColour(NUFPAR *Fp) {
+    char *txt;
+
+    NuFParGetWord(Fp);
+    // STRING: BIONICLE 0x5d3664
+    txt = NuStrIStr(Fp->wbuff, "upgrade");
+    if (txt != 0) {
+        *txt = 0;
+        PuzzleInit->ColourUpgrade = 1;
+    }
+    PuzzleInit->Colour = ConvertNameToId(ColourList, Fp->wbuff);
+    if (PuzzleInit->Colour == 0 || PuzzleInit->Colour == 1 || PuzzleInit->Colour == 2 || PuzzleInit->Colour == 3 ||
+        PuzzleInit->Colour == 5) {
+        PuzzleInit->ColourUpgrade = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46adc0
+void xPuzzleCutsceneStage(NUFPAR *Fp) {
+    char *Stage;
+
+    Stage = &parSeg->Stage;
+    *Stage = NuFParGetInt(Fp);
+    if (*Stage < PuzzleInit->Progress) {
+        PuzzleInit->Progress = *Stage;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46ae40
+void xPuzzleCutsceneColour(NUFPAR *Fp) {
+    char *txt;
+
+    NuFParGetWord(Fp);
+    txt = NuStrIStr(Fp->wbuff, "upgrade");
+    if (txt != 0) {
+        *txt = 0;
+        parSeg->SegColourUpgrade = 1;
+    }
+    parSeg->SegColour = ConvertNameToId(ColourList, Fp->wbuff);
+    if (parSeg->SegColour == 0 || parSeg->SegColour == 1 || parSeg->SegColour == 2 || parSeg->SegColour == 3 ||
+        parSeg->SegColour == 5) {
+        parSeg->SegColourUpgrade = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46afa0
+void xPuzzleCutsceneZamorspheres(NUFPAR *Fp) {
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        parSeg->NumZamorspheres[i] = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46afd0
+void xPuzzleCutsceneHopScale(NUFPAR *Fp) {
+    parSeg->HopScale = NuFParGetFloat(Fp) * 8.0f;
+    parSeg->HopAngScale = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b2c0
+void xPuzzleCutsceneResetToStage(NUFPAR *Fp) {
+    parSeg->ResetToStage = 1;
+    parSeg->ResetToStageNumber = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b4b0
+void xPuzzleCutsceneNohold(NUFPAR *Fp) {
+    float duration;
+
+    duration = 0.0f;
+    NuFParGetOptionalFloat(Fp, &duration);
+    parSeg->NoHoldButton = 1;
+    parSeg->HoldDuration = duration;
+    parSeg->HoldComplete = 0;
+    if (parSeg->PickupDelay == 0.0f) {
+        parSeg->PickupDelay = 100.0f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46b520
+void xPuzzleCutsceneDelayPickups(NUFPAR *Fp) {
+    float duration;
+
+    duration = 100.0f;
+    NuFParGetOptionalFloat(Fp, &duration);
+    parSeg->PickupDelay = duration;
+    parSeg->bPickupDelay = 1;
+}
+
+// FUNCTION: BIONICLE 0x46b740
+void xPuzzleCutsceneEnd(NUFPAR *Fp) {
+    parSeg = 0;
+    NuFParPopCom(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b750
+void xPuzzleCutsceneMask(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->LegoMaskPickup = ConvertNameToId(ColourList, Fp->wbuff) + 1;
+}
+
+// FUNCTION: BIONICLE 0x46b780
+void xPuzzleCutsceneCanisters(NUFPAR *Fp) {
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        parSeg->NumCanisters[i] = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46b7b0
+void xPuzzleCutsceneGoldRequired(NUFPAR *Fp) {
+    int amount;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        amount = NuFParGetInt(Fp);
+        if (amount == 0) {
+            amount = 650;
+        }
+        parSeg->GoldAmountRequired[parSeg->GoldAmountsStored] = amount;
+        parSeg->GoldAmountsStored++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46b9a0
+void xPuzzleRepeat(NUFPAR *Fp) {
+    int count;
+
+    count = NuFParGetInt(Fp);
+    if (count != 0) {
+        PuzzleInit->RepeatCount = PuzzleInit->RepeatCountInit = count;
+    } else {
+        PuzzleInit->RepeatCountInit = -1;
+        PuzzleInit->RepeatCount = PuzzleInit->RepeatCountInit;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46ba40
+void xPuzzleCritProgress(NUFPAR *Fp) {
+    ParseGameCriticalProgress++;
+    PuzzleInit->GameCriticalProgress = ParseGameCriticalProgress;
+}
+
+// FUNCTION: BIONICLE 0x46b5c0
+void xPuzzleCutsceneSfx(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->SfxName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    while (Fp->wbuff[0] != 0) {
+        NuFParGetWord(Fp);
+        // STRING: BIONICLE 0x5d36c4
+        if (NuStrICmp(Fp->wbuff, "noloop") == 0) {
+            parSeg->NoLoopSfx = 1;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46b0b0
+void xPuzzleCutsceneMessage(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    // STRING: BIONICLE 0x5d36a4
+    if (NuStrICmp(Fp->wbuff, "StartStopAdd") == 0) {
+        parSeg->MessageMode = 6;
+    // STRING: BIONICLE 0x5d3698
+    } else if (NuStrICmp(Fp->wbuff, "StartAdd") == 0) {
+        parSeg->MessageMode = 4;
+    } else if (NuStrICmp(Fp->wbuff, "Add") == 0) {
+        parSeg->MessageMode = 2;
+    // STRING: BIONICLE 0x5d3684
+    } else if (NuStrICmp(Fp->wbuff, "StartStopSet") == 0) {
+        parSeg->MessageMode = 5;
+    // STRING: BIONICLE 0x5d3678
+    } else if (NuStrICmp(Fp->wbuff, "StartSet") == 0) {
+        parSeg->MessageMode = 3;
+    // STRING: BIONICLE 0x5d3674
+    } else if (NuStrICmp(Fp->wbuff, "Set") == 0) {
+        parSeg->MessageMode = 1;
+    // STRING: BIONICLE 0x5d366c
+    } else if (NuStrICmp(Fp->wbuff, "SetTime") == 0) {
+        parSeg->MessageMode = 7;
+        parSeg->MessageTime = NuFParGetFloat(Fp);
+    }
+    NuFParGetWord(Fp);
+    parSeg->MessageName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    parSeg->MessageVal = NuFParGetFloat(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46b300
+void xPuzzleCutsceneSpawn(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    parSeg->SpawnMode = 1;
+    // STRING: BIONICLE 0x5d36bc
+    if (NuStrICmp(Fp->wbuff, "Start") == 0) {
+        parSeg->SpawnMode = 0;
+    }
+    // STRING: BIONICLE 0x5d36b4
+    if (NuStrICmp(Fp->wbuff, "Stop") == 0) {
+        parSeg->SpawnMode = 1;
+    }
+    parSeg->SpawnMin = NuFParGetInt(Fp);
+    parSeg->SpawnMax = NuFParGetInt(Fp);
+    parSeg->SpawnCount = 0;
+    NuFParGetWord(Fp);
+    while (Fp->wbuff[0] != 0 && Fp->wbuff[0] != ';') {
+        parSeg->SpawnCritters[parSeg->SpawnCount] = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+        parSeg->SpawnCount++;
+        NuFParGetWord(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46b800
+void xPuzzleCutsceneBegin(NUFPAR *Fp) {
+    PUZZLESEGMENT *oldParSeg;
+    PUZZLESEGMENT *seg;
+
+    PUZZLESEGMENT *last;
+
+    oldParSeg = 0;
+    if (PuzzleInit->PuzzleSegment == 0) {
+        seg = (PUZZLESEGMENT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+        PuzzleInit->PuzzleSegment = seg;
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+        ParseBufferPtr->intaddr += sizeof(PUZZLESEGMENT);
+    } else {
+        last = PuzzleInit->PuzzleSegment;
+        while (last->Next != 0) {
+            last = last->Next;
+        }
+        last->Next = (PUZZLESEGMENT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+        ParseBufferPtr->intaddr += sizeof(PUZZLESEGMENT);
+        seg = last->Next;
+        oldParSeg = last;
+    }
+    memset(seg, 0, sizeof(PUZZLESEGMENT));
+    seg->Prev = oldParSeg;
+    PuzzleInit->NumSegments++;
+    seg->bPickupDelay = 0;
+    seg->HopAngScale = 1.0f;
+    seg->HaloX = 1.0f;
+    seg->HaloY = 1.0f;
+    seg->Stage = 1;
+    seg->BecomeShootableType = 0;
+    seg->BecomeShootableName = 0;
+    seg->BecomeShootable = 0;
+    seg->LegoMaskPickup = 0;
+    seg->PlayRate = 0.0f;
+    seg->Parent = PuzzleInit;
+    seg->HopScale = 8.0f;
+    seg->TriggerRadius = 10.0f;
+    seg->PickupDelay = 100.0f;
+    seg->CanisterHiddenId = -1;
+    seg->SegColour = -1;
+    seg->NoJiggy = PuzzleInit->NumSegments > 1;
+    parSeg = seg;
+    seg->ResetToFrame = -1;
+    NuFParGetWord(Fp);
+    parSeg->CutsceneName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    NuFParPushCom(Fp, cfgtab_PuzzleCutscene);
+}
+
+// FUNCTION: BIONICLE 0x46c0b0
+void DefineSceneLights(NUFPAR *Fp) {
+    char *Name;
+
+    NuFParPushCom(Fp, cfgtab_SceneLight);
+    NuFParGetWord(Fp);
+    Name = readcfgStringAlloc(Fp->wbuff);
+    // STRING: BIONICLE 0x5d3408
+    if (NuStrICmp(Name, "SCENE") == 0) {
+        CurrentLight = &Lev->Lights[0];
+    } else {
+        CurrentLight = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46c110
+void xSkySortPri(NUFPAR *Fp) {
+    DAT_0064e64c = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46c130
+void xHorizonSortPri(NUFPAR *Fp) {
+    DAT_0064e650 = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46c150
+void xSpecularSortPri(NUFPAR *Fp) {
+    DAT_0064e654 = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46c170
+void xSetPirakaMem(NUFPAR *Fp) {
+    DAT_0064e234 = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46c190
+void xSetIdleAnimMem(NUFPAR *Fp) {
+    DAT_0064e230 = NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46c1b0
+void xSetReserveMem(NUFPAR *Fp) {
+    if (DAT_0064e1f8[0x85] == 0) {
+        DAT_0064e238 = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46c1e0
+void xSetCharPermMem(NUFPAR *Fp) {
+    int i;
+
+    if (DAT_0064e470 == 0) {
+        for (i = 0; i < 3; i++) {
+            DAT_0064e208[i] = NuFParGetInt(Fp);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46c210
+void xSetWeapPermMem(NUFPAR *Fp) {
+    int i;
+
+    for (i = 0; i < 7; i++) {
+        DAT_0064e214[i] = NuFParGetInt(Fp) << 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46c2b0
+void DefineGlobal(NUFPAR *Fp) {
+    NuFParPushCom(Fp, cfgtab_Global);
+}
+
+// FUNCTION: BIONICLE 0x46c4a0
+void xDefineDifficultyLevel(NUFPAR *Fp) {
+    NuFParPushCom(Fp, cfgtab_DifficultyLevel);
+    memset(DifficultyLevel, -1, sizeof(DifficultyLevel));
+}
+
+// FUNCTION: BIONICLE 0x46c540
+void xEndLevelsAvail(NUFPAR *Fp) {
+    if (CurrentLevelsAvailMatched != 0 && DAT_0064e1e8 == 0 && LevelsAvail->NumLevelsAvail != 0) {
+        DAT_0064e1e8 = LevelsAvail->LevelName[0];
+    }
+    NuFParPopCom(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46c670
+void xDefault(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    if (CurrentLevelsAvailMatched != 0 && DAT_0064e1e8 == 0) {
+        DAT_0064e1e8 = readcfgStringAlloc(Fp->wbuff);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46cce0
+void DefineLevelsAvail(NUFPAR *Fp) {
+    int i;
+    int j;
+
+    NuFParGetWord(Fp);
+    CurrentLevelsAvailMatched = NuStrICmp(DAT_0064e1f0, Fp->wbuff) == 0;
+    if (CurrentLevelsAvailMatched != 0) {
+        if (LevelsAvail == 0) {
+            LevelsAvail = (LevelsAvailData *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+            ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+            ParseBufferPtr->intaddr += sizeof(LevelsAvailData);
+            memset(LevelsAvail, 0, sizeof(LevelsAvailData));
+            LevelsAvail->Name = readcfgStringAlloc(Fp->wbuff);
+            LevelsAvail->NumLevelSets = 0;
+            for (i = 0; i < 50; i++) {
+                for (j = 0; j < 4; j++) {
+                    LevelsAvail->GoldMasksAvailable[i][j] = -1;
+                    LevelsAvail->OriginalGoldMasksAvailable[i][j] = -1;
+                }
+            }
+        }
+        NuFParPushCom(Fp, cfgtab_LevelsAvail);
+    } else {
+        NuFParPushCom(Fp, cfgtab_LevelsAvailIgnore);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46cdd0
+void DefineUnlockBonus(NUFPAR *Fp) {
+    NuFParPushCom(Fp, cfgtab_UnlockBonus);
+}
+
+// FUNCTION: BIONICLE 0x468fb0
+void xStartMask(NUFPAR *Fp) {
+    int Indx;
+    int MaskId;
+
+    NuFParGetWord(Fp);
+    // STRING: BIONICLE 0x5d35e4
+    if (NuStrNICmp("CheckPoint", Fp->wbuff, -1) == 0) {
+        Indx = Lev->NumMaskCheckpoints;
+        Lev->MaskCheckPointNames[Indx] = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+        NuFParGetWord(Fp);
+    } else {
+        Indx = 0;
+        Lev->MaskCheckPointNames[0] = 0;
+    }
+    Lev->MaskCheckpointInitial[Indx] = 0;
+    Lev->MaskCheckpointDefault[Indx] = -1;
+    do {
+        MaskId = ConvertNameToId(ColourList, Fp->wbuff);
+        if (MaskId != -1) {
+            if (Lev->MaskCheckpointDefault[Indx] == -1) {
+                Lev->MaskCheckpointDefault[Indx] = MaskId;
+            }
+            Lev->MaskCheckpointInitial[Indx] |= 1 << MaskId;
+        }
+    } while (NuFParGetWord(Fp) != 0);
+    if (Indx != 0) {
+        Lev->NumMaskCheckpoints++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4690e0
+void xAbilityJump(NUFPAR *Fp) {
+    ABILITYINIT *AbilityInit;
+
+    AbilityInit = (ABILITYINIT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    ParseBufferPtr->intaddr += sizeof(ABILITYINIT) + 8;
+    memset(AbilityInit, 0, sizeof(ABILITYINIT) + 8);
+    AbilityInit->Data = (ABILITYINITDATA *)(AbilityInit + 1);
+    NuFParGetWord(Fp);
+    AbilityInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    if (NuFParGetWord(Fp) != 0) {
+        do {
+            // STRING: BIONICLE 0x5d35f0
+            if (NuStrICmp(Fp->wbuff, "hidden") == 0) {
+                NuFParGetWord(Fp);
+                AbilityInit->HiddenByShootableName =
+                    readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+            }
+            // STRING: BIONICLE 0x5d2ebc
+            if (NuStrICmp(Fp->wbuff, "PROGRESS") == 0) {
+                ParseGameCriticalProgress++;
+                AbilityInit->GameCriticalProgress = ParseGameCriticalProgress;
+            }
+        } while (NuFParGetWord(Fp) != 0);
+    }
+    AbilityInit->Next = Control->AbilityInit;
+    Control->AbilityInit = AbilityInit;
+}
+
+// FUNCTION: BIONICLE 0x4691f0
+void xAbilityGeneric(NUFPAR *Fp) {
+    ABILITYINIT *AbilityInit;
+
+    AbilityInit = (ABILITYINIT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    ParseBufferPtr->intaddr += sizeof(ABILITYINIT);
+    memset(AbilityInit, 0, sizeof(ABILITYINIT));
+    AbilityInit->Data = 0;
+    NuFParGetWord(Fp);
+    AbilityInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    AbilityInit->ClimbStrafeMode = 1;
+    AbilityInit->ClimbStrafeSplineLookAhead = 0.0f;
+    if (NuFParGetWord(Fp) != 0) {
+        do {
+            if (NuStrICmp(Fp->wbuff, "hidden") == 0) {
+                NuFParGetWord(Fp);
+                AbilityInit->HiddenByShootableName =
+                    readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+            }
+            // STRING: BIONICLE 0x5d3638
+            if (NuStrICmp(Fp->wbuff, "VerticalStrafe") == 0) {
+                AbilityInit->ClimbStrafeMode = 1;
+            }
+            // STRING: BIONICLE 0x5d3624
+            if (NuStrICmp(Fp->wbuff, "VerticalDownStrafe") == 0) {
+                AbilityInit->ClimbStrafeMode = 2;
+            }
+            // STRING: BIONICLE 0x5d3614
+            if (NuStrICmp(Fp->wbuff, "SplineStrafe") == 0 ||
+                // STRING: BIONICLE 0x5d3604
+                NuStrICmp(Fp->wbuff, "SplineStrafe2") == 0) {
+                AbilityInit->ClimbStrafeMode = 3;
+                if (NuStrICmp(Fp->wbuff, "SplineStrafe2") == 0) {
+                    AbilityInit->ClimbStrafeMode = 4;
+                }
+                NuFParGetWord(Fp);
+                AbilityInit->ClimbStrafeSplineName[0] =
+                    readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+                NuFParGetWord(Fp);
+                AbilityInit->ClimbStrafeSplineName[1] =
+                    readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+                AbilityInit->ClimbStrafeSplineLookAhead = NuFParGetFloat(Fp);
+            }
+            // STRING: BIONICLE 0x5d35f8
+            if (NuStrICmp(Fp->wbuff, "NoStrafe") == 0) {
+                AbilityInit->ClimbStrafeMode = 0;
+            }
+            if (NuStrICmp(Fp->wbuff, "PROGRESS") == 0) {
+                ParseGameCriticalProgress++;
+                AbilityInit->GameCriticalProgress = ParseGameCriticalProgress;
+            }
+        } while (NuFParGetWord(Fp) != 0);
+    }
+    AbilityInit->Next = Control->AbilityInit;
+    Control->AbilityInit = AbilityInit;
+}
+
+// FUNCTION: BIONICLE 0x46c410
+void xSetDifficultyLevel(NUFPAR *Fp) {
+    int LevIndx;
+    int CreIndx;
+    int i;
+
+    LevIndx = NuFParGetInt(Fp);
+    NuFParGetWord(Fp);
+    if (LevIndx >= 0 && LevIndx < 32 && Fp->wbuff[0] != 0) {
+        while (Fp->wbuff[0] != 0 && Fp->wbuff[0] != ';') {
+            CreIndx = ConvertNameToId(CDiffCreNameList, Fp->wbuff);
+            if (CreIndx != -1) {
+                for (i = 0; i < 2; i++) {
+                    DifficultyLevel[LevIndx][CreIndx][i] = NuFParGetInt(Fp) - 1;
+                }
+            }
+            NuFParGetWord(Fp);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46c4d0
+void xEndDifficultyLevel(NUFPAR *Fp) {
+    int j;
+    int k;
+
+    NuFParPopCom(Fp);
+    for (k = 0; k < 3; k++) {
+        if (DifficultyLevel[0][k][0] == -1) {
+            DifficultyLevel[0][k][0] = 0;
+        }
+        if (DifficultyLevel[0][k][1] == -1) {
+            DifficultyLevel[0][k][1] = 1;
+        }
+    }
+    for (j = 1; j < 32; j++) {
+        for (k = 0; k < 3; k++) {
+            if (DifficultyLevel[j][k][0] == -1) {
+                DifficultyLevel[j][k][0] = DifficultyLevel[j - 1][k][0];
+            }
+            if (DifficultyLevel[j][k][1] == -1) {
+                DifficultyLevel[j][k][1] = DifficultyLevel[j - 1][k][1];
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46c570
+void xLevelSet(NUFPAR *Fp) {
+    int i;
+
+    LevelSetInsert = 0;
+    NuFParGetWord(Fp);
+    if (CurrentLevelsAvailMatched != 0) {
+        for (i = 0; i < LevelsAvail->NumLevelSets; i++) {
+            if (NuStrICmp(Fp->wbuff, LevelsAvail->LevelSet[i].Name) == 0) {
+                LevelSetInsertIndx = i;
+                LevelSetInsert = 1;
+                return;
+            }
+        }
+        if (LevelSetInsert == 0) {
+            LevelsAvail->LevelSet[LevelsAvail->NumLevelSets].Name = readcfgStringAlloc(Fp->wbuff);
+            LevelsAvail->LevelSet[LevelsAvail->NumLevelSets].Indx = LevelsAvail->NumLevelsAvail;
+            LevelsAvail->LevelSet[LevelsAvail->NumLevelSets].LevType =
+                ConvertNameToId(LevTypeConvertList, LevelsAvail->LevelSet[LevelsAvail->NumLevelSets].Name);
+            LevelsAvail->NumLevelSets++;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46cdf0
+void xUnlockBonus(NUFPAR *Fp) {
+    char *UBName;
+    char *UBPath;
+    char *UBString;
+    char *UBString2;
+    int index;
+    int i;
+
+    NuFParGetWord(Fp);
+    UBName = readcfgStringAlloc(Fp->wbuff);
+    NuFParGetWord(Fp);
+    UBPath = readcfgStringAlloc(Fp->wbuff);
+    NuFParGetWord(Fp);
+    UBString = readcfgStringAlloc(Fp->wbuff);
+    NuFParGetWord(Fp);
+    UBString2 = readcfgStringAlloc(Fp->wbuff);
+    index = ConvertNameToId(BossCDataNameList, UBName);
+    if (index >= 0) {
+        for (i = 0; i < 4; i++) {
+            *((char *)DAT_0064dc44 + index * 20 + 0x302c + i) = NuFParGetInt(Fp);
+        }
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x301c) = UBName;
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3020) = UBString;
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3024) = UBString2;
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3028) = UBPath;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46cee0
+void xUnlockMask(NUFPAR *Fp) {
+    char *UBName;
+    char *UBPath;
+    char *UBString;
+    int index;
+
+    index = NuFParGetInt(Fp);
+    NuFParGetWord(Fp);
+    UBName = readcfgStringAlloc(Fp->wbuff);
+    NuFParGetWord(Fp);
+    UBPath = readcfgStringAlloc(Fp->wbuff);
+    NuFParGetWord(Fp);
+    UBString = readcfgStringAlloc(Fp->wbuff);
+    if (index >= 0) {
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x32ec) = UBName;
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x32f0) = UBString;
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x32f8) = UBPath;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46cf70
+void xUnlockAchieve(NUFPAR *Fp) {
+    char *UBName;
+    char *UBString;
+    int index;
+
+    index = NuFParGetInt(Fp);
+    NuFParGetWord(Fp);
+    UBName = readcfgStringAlloc(Fp->wbuff);
+    NuFParGetWord(Fp);
+    UBString = readcfgStringAlloc(Fp->wbuff);
+    if (index >= 0) {
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3abc) = UBName;
+        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3ac0) = UBString;
+    }
+}
+
+// FUNCTION: BIONICLE 0x469d30
+void xShootableDetonateParticle(NUFPAR *Fp) {
+    int i;
+
+    NuFParGetWord(Fp);
+    for (i = 0; i < 3; i++) {
+        if (ShootableInit->DetonateParticleName[i] == 0) {
+            ShootableInit->DetonateParticleName[i] = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x469dd0
+void xShootableSpawn(NUFPAR *Fp) {
+    ShootableInit->SpawnMin = NuFParGetInt(Fp);
+    ShootableInit->SpawnMax = NuFParGetInt(Fp);
+    ShootableInit->SpawnCount = 0;
+    NuFParGetWord(Fp);
+    while (Fp->wbuff[0] != 0 && Fp->wbuff[0] != ';') {
+        ShootableInit->SpawnCritters[ShootableInit->SpawnCount] =
+            readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+        ShootableInit->SpawnCount++;
+        NuFParGetWord(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x469e70
+void xShootableSpawnPuzzle(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    while (Fp->wbuff[0] != 0 && Fp->wbuff[0] != ';') {
+        ShootableInit->SpawnPuzzleName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+        ShootableInit->SpawnPuzzleChance = NuFParGetFloatRDP(Fp);
+        NuFParGetWord(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x469f40
+void xShootableLegoPickups(NUFPAR *Fp) {
+    ShootableInit->MinLegoPickups = NuFParGetInt(Fp);
+    ShootableInit->MaxLegoPickups = NuFParGetInt(Fp);
+    if (ShootableInit->MaxLegoPickups < ShootableInit->MinLegoPickups) {
+        ShootableInit->MaxLegoPickups = ShootableInit->MinLegoPickups;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46a030
+void xShootableCutscene(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->CutsceneName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    ShootableInit->CutTriggerMode = 0;
+    while (Fp->wbuff[0] != 0) {
+        NuFParGetWord(Fp);
+        // STRING: BIONICLE 0x5d364c
+        if (NuStrICmp(Fp->wbuff, "ANY") == 0) {
+            ShootableInit->CutTriggerMode++;
+        // STRING: BIONICLE 0x5d3648
+        } else if (NuStrICmp(Fp->wbuff, "ALL") == 0) {
+            ShootableInit->CutTriggerMode += 2;
+        // STRING: BIONICLE 0x5d2e24
+        } else if (NuStrICmp(Fp->wbuff, "MESSAGE") == 0) {
+            ShootableInit->CutTriggerMode += 4;
+        // STRING: BIONICLE 0x5d2d54
+        } else if (NuStrICmp(Fp->wbuff, "SFX") == 0) {
+            NuFParGetWord(Fp);
+            ShootableInit->CutsceneSfxName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46a160
+void xShootableRebuild(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    ShootableInit->RebuildCutsceneName = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    NuFParGetWord(Fp);
+    // STRING: BIONICLE 0x5d3650
+    if (NuStrICmp(Fp->wbuff, "BACKWARDS") == 0) {
+        ShootableInit->RebuildCutsceneDir = 0;
+    } else {
+        ShootableInit->RebuildCutsceneDir = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46a570
+void xShootableCollRadiusVec(NUFPAR *Fp) {
+    VuVec temp0;
+
+    temp0.x = NuFParGetFloat(Fp);
+    temp0.y = NuFParGetFloat(Fp);
+    temp0.z = NuFParGetFloat(Fp);
+    ShootableInit->UseCollRadiusVec = 1;
+    ShootableInit->CollRadiusVec = temp0;
+}
+
+// FUNCTION: BIONICLE 0x4689c0
+void xGUIScript(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    Lev->GUIScript = readcfgStringAlloc(Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x4689f0
+void xFMV(NUFPAR *Fp) {
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        if (LevelFMV[i].Name[0] == 0) {
+            NuFParGetWord(Fp);
+            // STRING: BIONICLE 0x5cebc4
+            if (NuStrICmp(Fp->wbuff, "INTRO") == 0) {
+                LevelFMV[i].Type = 0;
+            // STRING: BIONICLE 0x5d35dc
+            } else if (NuStrICmp(Fp->wbuff, "OUTRO") == 0) {
+                LevelFMV[i].Type = 1;
+            // STRING: BIONICLE 0x5d35d0
+            } else if (NuStrICmp(Fp->wbuff, "OUTRO_WON") == 0) {
+                LevelFMV[i].Type = 2;
+            // STRING: BIONICLE 0x5d35c4
+            } else if (NuStrICmp(Fp->wbuff, "OUTRO_LOST") == 0) {
+                LevelFMV[i].Type = 3;
+            }
+            NuFParGetWord(Fp);
+            NuStrCpy(LevelFMV[i].Name, Fp->wbuff);
+            LevelFMV[i].Skippable = 1;
+            // STRING: BIONICLE 0x5d35bc
+            if (NuStrICmp(Fp->wbuff, "NOSKIP") == 0) {
+                LevelFMV[i].Skippable = 0;
+            }
+            return;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x468e10
+void xEndLevel(NUFPAR *Fp) {
+    int i;
+
+    for (i = 0; i < 6; i++) {
+        if (Lev->Lights[i].Direction[0].x != 0.0f && Lev->Lights[i].Direction[0].y != 0.0f &&
+            Lev->Lights[i].Direction[0].z != 0.0f) {
+            NuVecNorm(&Lev->Lights[i].DirectionSpec, &Lev->Lights[i].Direction[0]);
+        }
+        NuVecScale(&Lev->Lights[i].DirectionSpec, &Lev->Lights[i].DirectionSpec, Lev->Lights[i].Specular);
+    }
+    if (Lev->IntEnvBright == -1) {
+        Lev->IntEnvBright = Lev->EnvBright;
+    }
+    Lev->CharAreaName[Lev->NumCharAreas] = "End";
+    Lev->CharAreaStart[Lev->NumCharAreas] = Lev->NumLevelChars;
+    Lev->NumCharAreas++;
+    if (Lev->MaskCheckpointInitial[0] == 0) {
+        Lev->MaskCheckpointInitial[0] = 0x3f;
+    }
+    NuFParPopCom(Fp);
+}
+
+// FUNCTION: BIONICLE 0x467ad0
+void xColour(NUFPAR *Fp) {
+    int Indx;
+
+    Indx = NuFParGetInt(Fp);
+    if (CurrentLight != 0) {
+        CurrentLight->Colour[Indx].r = NuFParGetFloat(Fp) * 0.0078125f;
+        CurrentLight->Colour[Indx].g = NuFParGetFloat(Fp) * 0.0078125f;
+        CurrentLight->Colour[Indx].b = NuFParGetFloat(Fp) * 0.0078125f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x467b40
+void xDirection(NUFPAR *Fp) {
+    int Indx;
+
+    Indx = NuFParGetInt(Fp);
+    if (CurrentLight != 0) {
+        CurrentLight->Direction[Indx].x = NuFParGetFloat(Fp);
+        CurrentLight->Direction[Indx].y = NuFParGetFloat(Fp);
+        CurrentLight->Direction[Indx].z = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x467ba0
+void xSpecular(NUFPAR *Fp) {
+    if (CurrentLight != 0) {
+        CurrentLight->Specular = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x467bc0
+void xBurnoutIntensity(NUFPAR *Fp) {
+    float burnout;
+
+    if (Lev != 0) {
+        burnout = NuFParGetFloat(Fp);
+        if (Lev->TintColours[0].Name == 0) {
+            Lev->TintColours[0].Burn = burnout;
+        }
+        Lev->BurnoutIntensity = burnout;
+    }
+}
+
+// FUNCTION: BIONICLE 0x467c00
+void xBurnoutThreshold(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->BurnoutThreshold = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x467c30
+void xBurnoutFlare(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->BurnoutFlare = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x467c60
+AMB_SFX *FindAmbSound(char *name) {
+    AMB_SFX *Sfx;
+    int i;
+
+    if (DAT_0064e1f8[0x55] != 0) {
+        return 0;
+    }
+    Sfx = 0;
+    for (i = 0; i < 10; i++) {
+        if (NuStrICmp(Lev->AmbSfx[i].Name, name) == 0) {
+            Sfx = &Lev->AmbSfx[i];
+        }
+    }
+    return Sfx;
+}
+
+// FUNCTION: BIONICLE 0x4680a0
+void xDayNight(NUFPAR *Fp) {
+    int i;
+
+    if (Lev != 0) {
+        for (i = 0; i < 8; i++) {
+            Lev->DayTransitions[i] = NuFParGetFloat(Fp);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4680e0
+TINTCOLOUR *FindTintColour(char *name) {
+    TINTCOLOUR *Col;
+    int i;
+
+    Col = 0;
+    for (i = 0; i < 15; i++) {
+        if (NuStrICmp(Lev->TintColours[i].Name, name) == 0) {
+            Col = &Lev->TintColours[i];
+        }
+    }
+    return Col;
+}
+
+// FUNCTION: BIONICLE 0x468130
+void xTintSpline(NUFPAR *Fp) {
+    int indx;
+    int colIndx;
+
+    if (Lev != 0) {
+        indx = NuFParGetInt(Fp);
+        if (indx != -1) {
+            NuFParGetWord(Fp);
+            Lev->TintSplines[indx].Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+            NuFParGetWord(Fp);
+            if (NuStrLen(Fp->wbuff) != 0) {
+                colIndx = 0;
+                do {
+                    Lev->TintSplines[indx].TintColour[colIndx] = FindTintColour(Fp->wbuff);
+                    colIndx++;
+                    NuFParGetWord(Fp);
+                } while (NuStrLen(Fp->wbuff) != 0);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x468610
+void xWeatherFog(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->FogAlpha = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x468640
+void xWeatherFogCol(NUFPAR *Fp) {
+    unsigned char r;
+    unsigned char g;
+    unsigned char b;
+    unsigned char a;
+
+    r = NuFParGetInt(Fp);
+    g = NuFParGetInt(Fp);
+    b = NuFParGetInt(Fp);
+    a = NuFParGetInt(Fp);
+    if (Lev != 0) {
+        Lev->FogColour = (a << 24) | (b << 16) | (g << 8) | r;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4686a0
+void xWeatherFogNear(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->FogNear = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4686d0
+void xWeatherFogFar(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->FogFar = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x468700
+void xEndLights(NUFPAR *Fp) {
+    CurrentLight = 0;
+    NuFParPopCom(Fp);
+}
+
+// FUNCTION: BIONICLE 0x468710
+void xBitDepth(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->BitDepth = NuFParGetInt(Fp);
+    }
+    if (Lev->BitDepth != 0x20) {
+        Lev->BitDepth = 0x10;
+    }
+}
+
+// FUNCTION: BIONICLE 0x468750
+void xZamorsAmount(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->DesiredZamors = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x468780
+void xDefaultGold(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->DefaultGoldAmount = NuFParGetInt(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4687b0
+void xSetCharMem(NUFPAR *Fp) {
+    float Val;
+
+    if (Lev != 0) {
+        Val = NuFParGetFloat(Fp);
+        if (Val < 100.0f) {
+            Val = Val * 1048576.0f;
+        }
+        Lev->CharacterMemSize = (int)Val;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4687f0
+void xCreature(NUFPAR *Fp) {
+    creaturedata_s *cdata;
+
+    if (DAT_0064e470 == 0) {
+        NuFParGetWord(Fp);
+        cdata = CData.GetCData(Fp->wbuff);
+        if (cdata != 0) {
+            if (cdata->DiffRemapIndxA == -1) {
+                Lev->LevelChars[Lev->NumLevelChars] = cdata;
+                Lev->NumLevelChars++;
+            }
+            NuFParGetWord(Fp);
+            // STRING: BIONICLE 0x5d35b4
+            if (NuStrICmp(Fp->wbuff, "BOSS") == 0) {
+                cdata->IsBoss = 1;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x468870
+void xCreatureArea(NUFPAR *Fp) {
+    if (DAT_0064e470 == 0 && Lev->NumCharAreas < 8) {
+        NuFParGetWord(Fp);
+        Lev->CharAreaName[Lev->NumCharAreas] = readcfgStringAlloc(Fp->wbuff);
+        Lev->CharAreaStart[Lev->NumCharAreas] = Lev->NumLevelChars;
+        Lev->NumCharAreas++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4688d0
+void xStatus(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x4688e0
+void xRigidExplosion(NUFPAR *Fp) {
+    RIGIDEXPLOSION *pointer;
+    RIGIDEXPLOSION *prev;
+
+    prev = 0;
+    pointer = DAT_0064d414;
+    if (pointer != 0) {
+        while (pointer != 0) {
+            prev = pointer;
+            pointer = pointer->next;
+        }
+    }
+    pointer = (RIGIDEXPLOSION *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseBufferPtr->intaddr += sizeof(RIGIDEXPLOSION);
+    if (prev != 0) {
+        prev->next = pointer;
+    } else {
+        DAT_0064d414 = pointer;
+    }
+    if (pointer != 0) {
+        memset(pointer, 0, sizeof(RIGIDEXPLOSION));
+        NuFParGetWord(Fp);
+        pointer->Id = NuFParGetInt(Fp);
+        pointer->Name = readcfgStringAlloc(Fp->wbuff);
+        pointer->NumToCreate = NuFParGetInt(Fp);
+        pointer->NumToSpawn = NuFParGetInt(Fp);
+        pointer->SpinVal = NuFParGetFloat(Fp);
+        pointer->MinX = NuFParGetFloat(Fp);
+        pointer->MaxX = NuFParGetFloat(Fp);
+        pointer->MinY = NuFParGetFloat(Fp);
+        pointer->MaxY = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46d960
+void xPuzzle(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    PuzzleInit = (PUZZLE *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseBufferPtr->intaddr += sizeof(PUZZLE);
+    memset(PuzzleInit, 0, sizeof(PUZZLE));
+    PuzzleInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+    PuzzleInit->Progress = 0xff;
+    PuzzleInit->Colour = -1;
+    PuzzleInit->HiddenByUnlockY = -1;
+    PuzzleInit->CompletedByUnlockY = -1;
+    PuzzleInit->HiddenByUnlockCutY = -1;
+    PuzzleInit->Next = Control->PuzzleInit;
+    if (Control->PuzzleInit != 0) {
+        Control->PuzzleInit->Prev = PuzzleInit;
+    }
+    Control->PuzzleInit = PuzzleInit;
+    // STRING: BIONICLE 0x5d37c4
+    if (NuStrNICmp("Boss_Head_", PuzzleInit->Name, -1) == 0) {
+        PuzzleInit->LevelAccessId = FindLevelSlotByName(PuzzleInit->Name + 10);
+    }
+    NuFParPushCom(Fp, cfgtab_Puzzle);
+    NuFParGetWord(Fp);
+}
+
+// FUNCTION: BIONICLE 0x46d680
+void xUpgradeEnd(NUFPAR *Fp) {
+    DAT_00653278[xCurColour] = 0;
+    NuFParPopCom(Fp);
+    xCurColour = -1;
+    DAT_00653277 = 0;
+}
+
+// FUNCTION: BIONICLE 0x46d740
+void xUpgradeWeapon(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    xCurColour = ConvertNameToId(ColourList, Fp->wbuff);
+    if (xCurColour <= 6 && xCurColour >= 0) {
+        NuFParPushCom(Fp, cfgtab_upgradeWeaponLevels);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46d810
+void xUpgradeHealth(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    xCurColour = ConvertNameToId(ColourList, Fp->wbuff);
+    if (xCurColour <= 6 && xCurColour >= 0) {
+        NuFParPushCom(Fp, cfgtab_upgradeHealthLevels);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46d8e0
+void xUpgradeAbility(NUFPAR *Fp) {
+    NuFParGetWord(Fp);
+    xCurColour = ConvertNameToId(ColourList, Fp->wbuff);
+    if (xCurColour <= 6 && xCurColour >= 0) {
+        NuFParPushCom(Fp, cfgtab_upgradeAbilityLevels);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46d920
+void DefineUpgradeStuff(NUFPAR *Fp) {
+    NuFParPushCom(Fp, cfgtab_upgradeLevels);
+    if (DAT_00652d24 == 0) {
+        xCreateToaUpgradeList();
+    }
+}
+
+// FUNCTION: BIONICLE 0x4681f0
+void xTintColour(NUFPAR *Fp) {
+    int indx;
+    int i;
+    unsigned char r;
+    unsigned char g;
+    unsigned char b;
+    unsigned char a;
+
+    if (Lev != 0) {
+        indx = -1;
+        for (i = 0; i < 15; i++) {
+            if (Lev->TintColours[i].Name == 0) {
+                indx = i;
+                break;
+            }
+        }
+        if (indx != -1) {
+            NuFParGetWord(Fp);
+            Lev->TintColours[indx].Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+            NuFParGetInt(Fp);
+            r = NuAToI(Fp->wbuff);
+            NuFParGetInt(Fp);
+            g = NuAToI(Fp->wbuff);
+            NuFParGetInt(Fp);
+            b = NuAToI(Fp->wbuff);
+            NuFParGetInt(Fp);
+            a = NuAToI(Fp->wbuff);
+            Lev->TintColours[indx].Col = (a << 24) | (b << 16) | (g << 8) | r;
+            NuFParGetWord(Fp);
+            if (Lev != 0) {
+                // STRING: BIONICLE 0x5ccd5c
+                if (NuStrICmp(Fp->wbuff, "MOD") == 0) {
+                    Lev->TintColours[indx].Mode = 1;
+                }
+                if (NuStrICmp(Fp->wbuff, "ADD") == 0) {
+                    Lev->TintColours[indx].Mode = 2;
+                }
+                if (NuStrICmp(Fp->wbuff, "SUB") == 0) {
+                    Lev->TintColours[indx].Mode = 3;
+                }
+                if (NuStrICmp(Fp->wbuff, "LIGHTEN") == 0) {
+                    Lev->TintColours[indx].Mode = 4;
+                }
+                if (NuStrICmp(Fp->wbuff, "DARKEN") == 0) {
+                    Lev->TintColours[indx].Mode = 5;
+                }
+            }
+            if (Lev->TintColours[indx].Burn == 0.0f) {
+                Lev->TintColours[indx].Burn = NuFParGetFloat(Fp);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x467cc0
+void xAmbArea(NUFPAR *Fp) {
+    int id;
+    int i;
+
+    if (DAT_0064e1f8[0x55] == 0) {
+        id = NuFParGetInt(Fp);
+        NuFParGetLine(Fp);
+        NuFParGetWord(Fp);
+        // STRING: BIONICLE 0x5d3584
+        if (NuStrCmp(Fp->wbuff, "END_AREA") != 0) {
+            do {
+                // STRING: BIONICLE 0x5c8b88
+                if (NuStrCmp(Fp->wbuff, "NAME") == 0) {
+                    if (NuFParGetWord(Fp) != 0) {
+                        Lev->AmbArea[id].Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+                    }
+                // STRING: BIONICLE 0x5d357c
+                } else if (NuStrCmp(Fp->wbuff, "VOLUME") == 0) {
+                    Lev->AmbArea[id].Vol = NuFParGetFloat(Fp);
+                } else if (NuStrCmp(Fp->wbuff, "SFX") == 0) {
+                    i = NuFParGetInt(Fp);
+                    NuFParGetWord(Fp);
+                    Lev->AmbArea[id].Sfx[i] = FindAmbSound(Fp->wbuff);
+                // STRING: BIONICLE 0x5c8ae0
+                } else if (NuStrCmp(Fp->wbuff, "TYPE") == 0) {
+                    NuFParGetWord(Fp);
+                    // STRING: BIONICLE 0x5d3578
+                    if (NuStrCmp(Fp->wbuff, "EXC") == 0) {
+                        Lev->AmbArea[id].Type = 0;
+                    } else if (NuStrCmp(Fp->wbuff, "ADD") == 0) {
+                        Lev->AmbArea[id].Type = 1;
+                    }
+                } else {
+                    NuFParGetLine(Fp);
+                }
+                NuFParGetWord(Fp);
+            } while (NuStrCmp(Fp->wbuff, "END_AREA") != 0);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x467ea0
+void xAmbSfx(NUFPAR *Fp) {
+    int id;
+    int i;
+
+    if (DAT_0064e1f8[0x55] == 0) {
+        id = 0;
+        for (i = 0; i < 10; i++) {
+            if (Lev->AmbSfx[i].Name == 0) {
+                id = i;
+                break;
+            }
+            if (i == 9) {
+                return;
+            }
+        }
+        // STRING: BIONICLE 0x5d35a8
+        if (NuStrCmp(Fp->wbuff, "END_SFX") != 0) {
+            do {
+                if (NuStrCmp(Fp->wbuff, "NAME") == 0) {
+                    if (NuFParGetWord(Fp) != 0) {
+                        Lev->AmbSfx[id].Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+                    }
+                } else if (NuStrCmp(Fp->wbuff, "VOLUME") == 0) {
+                    Lev->AmbSfx[id].Vol = NuFParGetFloat(Fp);
+                // STRING: BIONICLE 0x5d35a0
+                } else if (NuStrCmp(Fp->wbuff, "PERIOD") == 0) {
+                    Lev->AmbSfx[id].MinTime = (int)NuFParGetFloat(Fp);
+                    Lev->AmbSfx[id].MaxTime = (int)NuFParGetFloat(Fp);
+                // STRING: BIONICLE 0x5d3598
+                } else if (NuStrCmp(Fp->wbuff, "LOOPING") == 0) {
+                    Lev->AmbSfx[id].Looping = NuFParGetInt(Fp);
+                // STRING: BIONICLE 0x5d3590
+                } else if (NuStrCmp(Fp->wbuff, "SAMPLE") == 0) {
+                    if (NuFParGetWord(Fp) != 0) {
+                        Lev->AmbSfx[id].Sample = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+                    }
+                }
+                NuFParGetLine(Fp);
+                NuFParGetWord(Fp);
+            } while (NuStrCmp(Fp->wbuff, "END_SFX") != 0);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4683f0
+void xTintColourMatch(NUFPAR *Fp) {
+    int indx;
+    int i;
+    unsigned char r;
+    unsigned char g;
+    unsigned char b;
+    unsigned char a;
+
+    if (Lev != 0) {
+        NuFParGetWord(Fp);
+        indx = -1;
+        for (i = 0; i < 15; i++) {
+            if (Lev->TintColours[i].Name == 0 || NuStrICmp(Fp->wbuff, Lev->TintColours[i].Name) == 0) {
+                indx = i;
+                break;
+            }
+        }
+        if (indx != -1) {
+            Lev->TintColours[indx].Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
+            NuFParGetInt(Fp);
+            r = NuAToI(Fp->wbuff);
+            NuFParGetInt(Fp);
+            g = NuAToI(Fp->wbuff);
+            NuFParGetInt(Fp);
+            b = NuAToI(Fp->wbuff);
+            NuFParGetInt(Fp);
+            a = NuAToI(Fp->wbuff);
+            Lev->TintColours[indx].Col = (a << 24) | (b << 16) | (g << 8) | r;
+            NuFParGetWord(Fp);
+            if (Lev != 0) {
+                if (NuStrICmp(Fp->wbuff, "MOD") == 0) {
+                    Lev->TintColours[indx].Mode = 1;
+                }
+                if (NuStrICmp(Fp->wbuff, "ADD") == 0) {
+                    Lev->TintColours[indx].Mode = 2;
+                }
+                if (NuStrICmp(Fp->wbuff, "SUB") == 0) {
+                    Lev->TintColours[indx].Mode = 3;
+                }
+                if (NuStrICmp(Fp->wbuff, "LIGHTEN") == 0) {
+                    Lev->TintColours[indx].Mode = 4;
+                }
+                if (NuStrICmp(Fp->wbuff, "DARKEN") == 0) {
+                    Lev->TintColours[indx].Mode = 5;
+                }
+            }
+            if (Lev->TintColours[indx].Burn == 0.0f) {
+                Lev->TintColours[indx].Burn = NuFParGetFloat(Fp);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46c240
+void xCreaturePerm(NUFPAR *Fp) {
+    MemoryBuffer Mem(ParseBufferPtr, &ParseBufferEnd);
+
+    NuFParGetWord(Fp);
+    if (DAT_0064ebb0 < 16) {
+        DAT_0064eb30[DAT_0064ebb0] = Mem.MemAllocString(Fp->wbuff);
+        DAT_0064ebb0++;
+    }
+}

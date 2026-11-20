@@ -1,0 +1,4 @@
+#include "lev.h"
+
+// GLOBAL: BIONICLE 0x64d414
+RIGIDEXPLOSION *DAT_0064d414;
