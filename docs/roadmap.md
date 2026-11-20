@@ -2244,6 +2244,18 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `APIMenuDrawGameState` 44%, `TextDecode` 35%, `FindNearestBreak` 16%.
       - The save and memory-card state is placeholder globals (`apisave_<addr>`) until
         `apisave.c` is done.
+- [ ] `gameapi/edlevel/edregistary.cpp` (`0x503880`–`0x504b42`, new; a Sonnet worker): 25
+      of 33 exact (`FindMember` effective): the type serialisers, `EdRef`'s attribute and
+      member access, `EdRegistary`'s class and type tables, `Serialise`. The level's
+      editor data goes through it at load. `0x503820` is edobject's; from `0x504e10`
+      another file. Near: `SerialiseObject` (2 args) 88%, `RegisterBaseTypes` and
+      `CopyObject` 67%, `SerialiseObjects` 58%, `EdClass::Serialise` 57%,
+      `SerialiseObject` (4 args) 56%, `EdRef::EdRef` 50% (the original null-checks the
+      list-link base).
+- [ ] `gameapi/edlevel/edspline.cpp` (`0x5293d0`–`0x52d530`, about 16 KB with two 2.2–2.4 KB
+      functions): not started. `0x52d530` is `tbrRelease` (cstbr.c), `0x52d570`
+      `VuMtxSetRotateY` (in `vfx_ed.c`), `0x52d6f0` unplaced (359 bytes), `0x52d860`
+      `cbEdLevelDestroyOnSelect`.
 - [ ] `gameapi/edlevel/edlevel.cpp` (`0x4fe320`–`0x4ff61a`, new; a Sonnet worker): 21 of 27
       exact. Near: `DrawInfoText` 78%, `DrawButtonText` 63%, `EdFileInputStream`'s
       deleting destructor 91% (ICF), `WriteStream`, `LevelEditor::LevelEditor` 95%, `Load`
@@ -2258,6 +2270,19 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `SupportPoint`, `SupportFeature`; `~BoxGeom` (`0x59fe10`, 50%, unannotated);
       `DynoScene.cpp`. The inline pool allocator leaves pointers in other registers
       (`SetSpecial`, both `Clone`s).
+- [ ] `gameapi/DynoSDK/Geoms/KdTerrain.cpp` (`0x59b8e0`–`0x59de80`) and
+      `Engine/RigidMass.cpp` (`0x5a06f0`–`0x5a1940`), new; a Sonnet worker: 24 exact.
+      - KdTerrain: `DynoTri::CalculateNormal` and both `Init`s (not `KdTerrain::GetNormal`
+        and `CalcNormal` as the CSV has them), the filter mask and min/max, `Render`, the
+        constructor and destructors. Near: the tri-list casts 87–91%; far: the tree's
+        `SphereCast`/`EllipseCast`/`BionicleCast`, `GetTris*`/`GetQuadsInAABB`, `RayCast`
+        20%, `SqrDistanceFromPoint` 16% (`0x59de80`, PS2 name). The PC `KdBucket` is two
+        `VuVec`s with counts in their `w` words (stride 0x20).
+      - RigidMass: all 27 written, 13 exact plus 3 effective; near: `MtxToQuat` 98%,
+        `SetBoxInertia` 96%, `MtxInvertRigid` 93%, the integrators 87%. Helper names are
+        ours (`MtxInvertRigid`, `QuatMulPure`, `VecAddScaled`, `QuatToMtx`, `MtxToQuat`).
+        `0x5aafe0` is a 3x3 multiply (`MtxMul3`), not CompoundGeom's `TranslateTensor`;
+        RigidMass.cpp annotates it (the linker folded the copies).
 - [ ] `gameapi/DynoSDK/Engine/DynoScene.cpp` part 1 (`0x597290`–`0x59b280`, new; a Sonnet
       worker): 41 exact, including `Evolve`, `Reset`, `LoadFromGscene` and the `Island`
       list code (the level runs on them). New `DynoScene.h`, `Contact/Manifold.h`.

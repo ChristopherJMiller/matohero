@@ -216,6 +216,17 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **x87 compare patterns**: `test ah, 5; jp` is `<`, `test ah, 0x41; jp` is `<=`,
+  `test ah, 0x41; jne` is `>`, `test ah, 1; jne` is `>=`, with the operand loaded first on
+  the left. Ghidra's `a < b != (a == b)` is `a <= b` (`KdTerrain`).
+- **`static` helpers can get a register calling convention**; make them `__inline` (not
+  `static`) where the original's copies are cdecl (`QuatToMtx`, `GetTransform` 21% → 47%).
+- **`memcpy` of a 64-byte struct gives `mov ecx, 0x10; rep movsd`**; a struct assignment
+  unrolls to dword moves (`KdTerrain` casts' `DynoTri` copies).
+- **`if (Flags & 0x80000000)` gives `test; js`**, `Flags < 0` gives `jl`
+  (`EdClass::FindTypeRef` 42% → 100%).
+- **N types registered with the same serialiser need N identical functions** (the linker
+  folds them); sharing one changes the caller's registers (`RegisterBaseTypes`).
 - **C can call a C++ member through `/alternatename`**:
   `#pragma comment(linker, "/alternatename:@VuVecMagnitude@4=?Magnitude@VuVec@@QAEMXZ")`
   and a `__fastcall` prototype (`this` in ecx) (`VFX_RotateMtxToFaceOn`).
