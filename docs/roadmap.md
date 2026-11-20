@@ -2144,6 +2144,17 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       exact or effective. Near: `FindNearestObject` 85%, `FindNearbyObject` 61%. `0x5352e0`
       (7 bytes, stores vtable `0x5df470`) unplaced. New `edclass.h`; the registry
       (`0x503990`–`0x504990`, `edregistary.cpp`) is stubbed.
+- [ ] `gameapi/gui/gamemenu/apitext.c` (`0x4c3e50`–`0x4c5427`) and `apimenu.c`
+      (`0x521d90`–`0x524f57`), new; a Sonnet worker: 15 of 30 exact (`MenuInitialise`,
+      `DrawMenu` effective). `0x4c53e0` is `SetGameFont` (the PS2 name), not
+      `SmartTextSetWidescreen`. `NewMenu` keeps the PS2's three arguments (`level` unused).
+      - Near: `MenuText3DEx` 96%, `MenuSmartTextEx` 92%, `MenuEnterSave` 91%,
+        `FindNextBreak` 83%.
+      - Far (register and slot choice): `SmartTextEx` 66%, `APIMenuDrawMemCardSlots` 60%,
+        `NewMenu`/`DrawMenuEntryEx` 59%, `Text3DEx` 57%, `UpdateMenu` 48%,
+        `APIMenuDrawGameState` 44%, `TextDecode` 35%, `FindNearestBreak` 16%.
+      - The save and memory-card state is placeholder globals (`apisave_<addr>`) until
+        `apisave.c` is done.
 - [ ] `gameapi/edlevel/edlevel.cpp` (`0x4fe320`–`0x4ff61a`, new; a Sonnet worker): 21 of 27
       exact. Near: `DrawInfoText` 78%, `DrawButtonText` 63%, `EdFileInputStream`'s
       deleting destructor 91% (ICF), `WriteStream`, `LevelEditor::LevelEditor` 95%, `Load`

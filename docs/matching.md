@@ -216,6 +216,16 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A `// FUNCTION:` marker needs the signature on one line after it**: reccmp reads that
+  line, and a wrapped signature drops the function from the report ("Failed to find a
+  match"; `Text3DEx`).
+- **The constant in a compare picks its form**: `c <= 0x7f` gives `cmp 0x7f; ja`, `c < 0x80`
+  gives `cmp 0x80; jb` (`FindNextBreak`). `x = 0; if (f() == 0) x = 1;` and
+  `x = (f() == 0);` compile differently, too.
+- **Arguments computed into locals before a call** (`sx = scalex * 0.015f + x;`) where the
+  original evaluates them ahead of the pushes: `MenuSmartTextEx` 47% → 92%.
+- **A table indexed `c - '0'`** shows an address 0x30 below its start: the compiler folds
+  the `- 0x30` into the displacement (`Text3DEx`'s colour presets).
 - **A template's method that the exe calls for two types is one ICF-folded copy**: cast
   one container so both calls use the same instantiation (`DynoScene::RemoveBody`'s
   `((LinkedList<Island> *)&InstanceList)->Remove(...)`). A pool `operator new` taking the
