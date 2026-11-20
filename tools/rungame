@@ -114,6 +114,7 @@ run() {
             --display) display="$2"; shift ;;
             --display=*) display="${1#*=}" ;;
             --) shift; break ;;
+            -*) echo "tools/rungame: unknown option $1 (game arguments go after --)" >&2; exit 2 ;;
             *) break ;;
         esac
         shift
@@ -157,6 +158,11 @@ run() {
     ls "$root/run/shots"
 }
 
+# Usage first: an unknown option used to fall through to the game as an argument and
+# start a windowed, unmuted run.
+case "${1:-}" in
+    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
+esac
 game_lock "$@"
 case "${1:-}" in
     setup) setup ;;
