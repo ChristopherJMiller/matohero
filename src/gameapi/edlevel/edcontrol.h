@@ -251,6 +251,9 @@ extern SpecialObjectManager theSpecialObjectManager;
 /* gameapi/edlevel/edbase.cpp (name PS2's): draws the sphere that marks a special. */
 void EdDrawSphere(VuVec &pos, float radius, float f, int colour);
 void EdDrawCross(VuVec &pos, float radius, int colour);
+void EdDrawLine(VuVec &P0, VuVec &P1, int Colour);
+void EdDrawCircle(VuVec &Pos, float Radius, int Colour);
+float EdTerrainHeight(VuVec *pos, int a, float range, int b);
 void cbEdLevelDestroyOnSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 void cbEdLevelSave(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 extern NUFNT *EdLevelFnt;
@@ -258,6 +261,10 @@ extern EDUIATTR EdLevelAttr;
 extern int EdLevelFntScale;
 
 void cbEdLevelDestroy(EDUIMENU *menu, EDUIMENU *parent);
+void cbEdLevelSetSliderFloat(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+void cbEdLevelSetSliderInt(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+void cbEdLevelSetText(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+void cbEdLevelToggleInt(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 
 int EdRenderControlText(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel, char *text);
 void cbEdLevelSetBit(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);

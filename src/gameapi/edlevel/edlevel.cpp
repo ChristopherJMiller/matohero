@@ -1,4 +1,5 @@
 #include "edcontrol.h"
+#include "edspline.h"
 
 #include <stdio.h>
 
@@ -346,7 +347,7 @@ void LevelEditor::Initalise(VARIPTR &mem, VARIPTR &end, int EDITMODE) {
         FileBufferEnd = mem;
     }
     Editors.Append((BaseEditor *)&theClassEditor);
-    Editors.Append((BaseEditor *)theSplineEditor);
+    Editors.Append((BaseEditor *)&theSplineEditor);
     for (edit = Editors.head; edit != NULL; edit = edit->next) {
         edit->Initialise(mem, end, EDITMODE);
     }

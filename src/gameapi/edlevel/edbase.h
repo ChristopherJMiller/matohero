@@ -45,6 +45,22 @@ public:
         }
         return Mem;
     }
+
+    /* The PS2's MemAlloc proper: aligned, and cleared. The original inlines it where the
+     * serialisers allocate. */
+    __forceinline void *MemAllocClear(unsigned int Size, int Align) {
+        void *Mem = 0;
+
+        if (Size < MemEnd->intaddr - MemPtr->intaddr) {
+            MemPtr->intaddr = (MemPtr->intaddr + (Align - 1)) & ~(Align - 1);
+            Mem = MemPtr->voidptr;
+            MemPtr->intaddr += Size;
+            memset(Mem, 0, Size);
+            Allocated += Size;
+            Remaining -= Size;
+        }
+        return Mem;
+    }
 };
 
 class EdStream;
@@ -237,13 +253,19 @@ public:
     virtual void Initialise(VARIPTR &mem, VARIPTR &end, int editmode) = 0;
     virtual char *GetName() = 0;
     virtual int ReadBlock(DATAPTR *ptr) = 0;
-    virtual void WriteBlock(EdStream &stream) = 0;
+    virtual void WriteBlock(NUFILE fh) = 0;
     virtual void Serialise(EdStream &stream) = 0;
     virtual void Enter() = 0;
     virtual void Exit() = 0;
     virtual void Process(EdInputContext &Input) = 0;
     virtual void Render() = 0;
     virtual void AddMenuItems(EDUIMENU *menu) = 0;
+
+    /* gameapi/edlevel/edbase.cpp: the helpers the editors write and read their blocks with. */
+    static void WriteBeginBlock(NUFILE fh, int type);
+    static void WriteEndBlock(NUFILE fh);
+    static void WriteMetaData(NUFILE fh, int size, int count, int exdata);
+    void ReadBuffer(void **buf, void *data, int size);
 };
 
 class CSListHeaderBaseEditor {
@@ -281,9 +303,10 @@ public:
 };
 
 /* The editors' globals (gameapi/edlevel/edclass.cpp, edspline.cpp); the real types are
- * ClassEditor (edclass.h) and SplineEditor. */
+ * ClassEditor (edclass.h) and SplineEditor (edspline.h). */
 class ClassEditor;
 extern ClassEditor theClassEditor;
-extern char theSplineEditor[];
+class SplineEditor;
+extern SplineEditor theSplineEditor;
 
 #endif
