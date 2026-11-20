@@ -226,7 +226,7 @@ int FindLevelByName(char *name) {
     return -1;
 }
 
-/* PS2: ChangeLevel(char *Name, int FEndStart). gamesys.cpp calls it ChangeLevel. */
+/* PS2: ChangeLevel(char *Name, int FEndStart). */
 // FUNCTION: BIONICLE 0x46da50
 void ChangeLevel(char *Name, int FEndStart) {
     ChangeLevel(FindLevelByName(Name), FEndStart);
