@@ -2168,12 +2168,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `IteratePOIData` 87%, `AllocInstByCharDef` 87%, `xActivateFunction` 86%,
         `xActiveLayers` ×3 85%, `xAnimGroup` 82%, `DefineCharacterByName` 77%; far:
         `xNextAnim` 65%, `AllocCharAnim` 57%, `charbaseAnimBuffEvalCB` 53%, `xAnimEntry` 50%.
-      - Left (part 2): `charbaseSetAnim` `0x4c8650` (2.1 KB, stubbed), `charbaseUpdateInst`
-        `0x4c92a0` (4 KB), `EvalInst` `0x4caf40`, `RenderInst` `0x4cb250`, `charbaseInit`
-        `0x4cb720`, the debug sphere `0x4cace0`, `xActivatePOI`/`POIOnce`/`GlobalPOI` and
-        `xEndCharacter` (`0x4cbd80`–`0x4cc270`, stubbed; make them `static` and drop the
-        stubs once defined). `charbaseKeepPart1()` isn't original: it keeps part 2's
-        `static` callees alive until their callers exist; delete it then.
+      - Part 2 (another worker) wrote the rest; `charbaseAnimBuffEvalCB` is exact now. Not
+        exact: `xEndCharacter` 99.6%, `charbaseRenderInst` 93%, `charbaseDrawCylinder`
+        `0x4cace0` 92% (16 line segments; name ours), `xActivatePOI`/`POIOnce`/`GlobalPOI`
+        89–90% (block order), `charbaseEvalInst` 71%, `charbaseInit` 40% (jump table
+        starts at 0 in the original), `charbaseUpdateInst` 39% (4 KB), `charbaseSetAnim`
+        31% (2.1 KB). `charbaseKeepPart1()` is gone. The `CB_*` tag names for
+        `charbaseInit` are ours except `CB_CHARMAXANIMFLAGS`.
       - The data is split: `.data` `0x608028`–`0x60805c`, `.bss` `0x6c1500`–`0x6c1f28` and
         `0x6c5f28`–`0x6c5f88`. `NuStrGetExt`/`Path`/`FilenameNoExt` take the
         destination's size as a third (unused) argument on the PC.

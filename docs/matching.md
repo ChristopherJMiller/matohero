@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Sibling block-scope locals share stack slots**: a function-level array plus an
+  inner-block local cost 8 bytes of frame where two inner blocks matched the original
+  (`charbaseRenderInst` 72% → 92%).
+- **A float local assigned in several branches is spilled to memory**; a separate
+  `x += ...;` in each branch, which MSVC tail-merges into one `fadd; fstp`, keeps it on the
+  FPU stack as the original does (`charbaseUpdateInst`).
+- **`gp++, n++` and `n++, gp++` order the spill slots differently** (`xEndCharacter`).
 - **A function-pointer typedef needs the real parameters for the original's tail call**:
   `return GetNamedAPIObjectFn(aisys, arg);` gives `mov [esp+8], ecx; jmp eax`
   (`Condition_IAmInit` 55% → 100%).
