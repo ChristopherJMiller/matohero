@@ -1810,6 +1810,25 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       collision, `ProcessFaceOn3D` (stub), `BeginLevel`/`Initialise`, the constructor and
       destructor, the puzzle state machines, `DayNightStuff::CheckSplines`/`Process`.
 
+- [ ] `game/profile.cpp` (`0x499f30`–`0x49ef90`, a Sonnet worker): 46 exact. Owns `Profile`
+      and `TheProfile` (`0x652d38`; profile.h: PS2 offsets to 0x18b0, then +0x24: the PC's
+      PREFERENCES is 0x2c, six memory-card slots). The getters/setters, pending unlocks,
+      the save-state read/write functions (`GameToMemState`, `MemStateToGame`...).
+      `GetLevelUnlocked` 39,084 calls in the smoke test. Ten placeholder globals that were
+      really `TheProfile` fields are gone (callers use the fields; offsetmatch counts them
+      identical). Near: `MemStateRead*` 95–98%, `ProcessHardware` 98.7%,
+      `CalcCreatureDifficulty` 97%; far: `GetCollectedGoldCanisters` 13%,
+      `ActionPendingBionicleLevel` 44% (MSVC unrolls the search 6×). Left:
+      `UpdateBionicleUnlocksAchievments` `0x49bcb0`, `CalcGameCompletion` `0x49c940`,
+      `CalcGamePendingCompletion` `0x49d680` (2–3.6 KB each), `DrawAutoSaveFunc`,
+      `MemCardSlotDraw`, `0x49aa30`.
+- [ ] `game/pickup.cpp` part 1 (`0x489db0`–`0x48ea70`, a Sonnet worker): 10 of ~43 exact.
+      `PickupManager` (`ThePickupManager`, was `DAT_006529e8`), `DynDebris` (aligned, 0x70),
+      the masks, unlock pickups. Near: `DynDebris::Render` 92% (folded `NuMtxCopy`),
+      `ProcessMask` 50% (a dead boss-mask branch the original keeps). Left: `Find`,
+      `Process`, `Render`, the dynamic ellipse and Lego functions, the Lego pickup screen,
+      constructor and destructor; `DynDebris::Init` `0x48ce20` (stub).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Forward-declaring `struct X;` where another header has `typedef struct x_s X;` crashes
+  MSVC 7.1 (C1001)**: include the header or use the `_s` tag (`NEWUNLOCK`, `NUGCUTSCENE`).
+- **`a / 10` and `a % 10` of one value share one `idiv`**; the original's two magic
+  multiplies are `a / 10` and `a - a / 10 * 10` (`AddPickupsUnlocked` 49% → 100%).
+- **A member that doesn't use `this`, called without `mov ecx`, is a `static __stdcall`
+  member**; a file static gets a register convention (`Profile::SetLocked`).
+- **MSVC 7.1 ignores `__declspec(align(16))` members for the enclosing struct's size**: add
+  the PS2's tail padding explicitly (`MapRoomStuff`).
 - **A copied 4-float constant (`mov [..], [0x604b30]`) is a non-const, non-static global
   array**; a `static const` one folds into immediates (`ProcessComplexShadows`).
 - **Read a field's offset from the compiler**: `char (*x)[offsetof(T, f) + 1] = 1;` fails
