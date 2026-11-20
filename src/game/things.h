@@ -48,23 +48,44 @@ struct Thing {
     /* 0x00 vtable */
     /* 0x04 */ thingtype Type;
 
-    virtual ~Thing();
-    virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
-    virtual void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
-    virtual void ExitLevel(leveldata_s *Lev, int Completed);
-    virtual int RemoveDependancies(int DepType, int Id);
-    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
-    virtual void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
-    virtual void ProcessOnlyWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
-    virtual void ProcessLateEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
-    virtual void Render(int Param);
-    virtual void PostFxRender(int Param);
-    virtual void PostRender(int Param);
-    virtual void Slot30();
-    virtual void ResetGame();
-    virtual void Reset();
-    virtual void Effects();
-    virtual void Display();
+    /* Inline and empty, as the PC's base vtable is (0x5c7498: slots at the exe-wide empty
+     * functions, the destructor at 0x4029a0): a derived constructor or destructor inlines
+     * the base's vptr store. */
+    virtual ~Thing() {
+    }
+    virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
+    }
+    virtual void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
+    }
+    virtual void ExitLevel(leveldata_s *Lev, int Completed) {
+    }
+    virtual int RemoveDependancies(int DepType, int Id) {
+        return 0;
+    }
+    virtual void Process(gamepad_s *GamePad, NUPAD **Pad) {
+    }
+    virtual void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
+    }
+    virtual void ProcessOnlyWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
+    }
+    virtual void ProcessLateEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
+    }
+    virtual void Render(int Param) {
+    }
+    virtual void PostFxRender(int Param) {
+    }
+    virtual void PostRender(int Param) {
+    }
+    virtual void Slot30() {
+    }
+    virtual void ResetGame() {
+    }
+    virtual void Reset() {
+    }
+    virtual void Effects() {
+    }
+    virtual void Display() {
+    }
 };
 
 void RemoveTemporaryThings();

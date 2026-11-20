@@ -39,12 +39,10 @@ typedef char SizeCheck_Shop[sizeof(CShopRoom) == 0x3c0 ? 1 : -1];
 
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
-extern LEVELSAVAIL *DAT_0064e0f0;
 extern LevelManager *DAT_006517c0;
 extern int *DAT_0064dc44;
 extern float DAT_0064ebb4;
 extern FPSPlayer *DAT_00652cbc;
-extern CutSceneManager *theCutSceneManager;
 extern float FRAMETIME;
 extern Unk64ce84 *DAT_0064ce84;
 extern int DAT_0064e484;
@@ -352,7 +350,7 @@ void MapRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
     if (DonorScene != NULL) {
         for (i = 0; i < 8; i++) {
             for (j = 0; j < 4; j++) {
-                sprintf(Name, "%s%d", DAT_0064e0f0->LevelSet[i + 2].Name, j + 1);
+                sprintf(Name, "%s%d", Game.LevelsAvailable->LevelSet[i + 2].Name, j + 1);
                 NuSpecialFind(DonorScene, &Special, Name, 0);
                 if (NuSpecialExistsFn(&Special) != 0) {
                     DoorMtl[i][j] = NuSpecialGetMtl(&Special, 0);
@@ -392,7 +390,7 @@ int MapRoomStuff::Enter() {
     TitleWindow->Activate(1);
     AboutToPlayACutScene = 0;
     for (i = 0; i < 6; i++) {
-        if (TheProfile.PlayedZoneUnlockCutscene[i] == 0 && TheProfile.GetLevelUnlocked(DAT_0064e0f0->CompletionId[DAT_0064e0f0->LevelSet[i + 2].Indx]) != 0) {
+        if (TheProfile.PlayedZoneUnlockCutscene[i] == 0 && TheProfile.GetLevelUnlocked(Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[i + 2].Indx]) != 0) {
             AboutToPlayACutScene = 1;
             break;
         }
@@ -498,14 +496,14 @@ void MapRoomStuff::Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer,
     for (i = 0; i < 8; i++) {
         for (j = 0; j < 4; j++) {
             // STRING: BIONICLE 0x5ca9d8
-            sprintf(Name, "z%s%d", DAT_0064e0f0->LevelSet[i + 2].Name, j + 1);
+            sprintf(Name, "z%s%d", Game.LevelsAvailable->LevelSet[i + 2].Name, j + 1);
             NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &NewDoors[i][j], Name, 0);
             if (NuSpecialExistsFn(&NewDoors[i][j]) != 0) {
                 NuSpecialSetVisibility(&NewDoors[i][j], 0);
                 BaseDoorDrawMtx[i][j] = *(VuMtx *)NuSpecialGetDrawMtx(&NewDoors[i][j]);
             }
             // STRING: BIONICLE 0x5ca9c8
-            sprintf(Name, "%s_portal_%d", DAT_0064e0f0->LevelSet[i + 2].Name, j + 1);
+            sprintf(Name, "%s_portal_%d", Game.LevelsAvailable->LevelSet[i + 2].Name, j + 1);
             NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &LevelVortex[i][j], Name, 0);
         }
     }
@@ -521,17 +519,17 @@ void MapRoomStuff::Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer,
         ZoneCutTriggerSpline = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
         for (i = 0; i < 8; i++) {
             // STRING: BIONICLE 0x5ca9a4
-            sprintf(Name, "AmpCutTrigger%s", DAT_0064e0f0->LevelSet[i + 2].Name);
+            sprintf(Name, "AmpCutTrigger%s", Game.LevelsAvailable->LevelSet[i + 2].Name);
             GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Name, &Spline);
             LevelCutTriggerSpline[i] = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
         }
         for (i = 0; i < 8; i++) {
             // STRING: BIONICLE 0x5ca994
-            sprintf(Name, "%sZone_Entrance", DAT_0064e0f0->LevelSet[i + 2].Name);
+            sprintf(Name, "%sZone_Entrance", Game.LevelsAvailable->LevelSet[i + 2].Name);
             ZoneUnlockCuts[i] = theCutSceneManager->FindCutSceneInst(Name);
             for (j = 0; j < 4; j++) {
                 // STRING: BIONICLE 0x5ca984
-                sprintf(Name, "%s%d_Entrance", DAT_0064e0f0->LevelSet[i + 2].Name, j + 1);
+                sprintf(Name, "%s%d_Entrance", Game.LevelsAvailable->LevelSet[i + 2].Name, j + 1);
                 LevelUnlockCuts[i][j] = theCutSceneManager->FindCutSceneInst(Name);
             }
         }
@@ -543,15 +541,15 @@ void MapRoomStuff::Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer,
         BigBadTrigger = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
         for (i = 0; i < 8; i++) {
             // STRING: BIONICLE 0x5ca964
-            sprintf(Name, "%sEnter", DAT_0064e0f0->LevelSet[i + 2].Name);
+            sprintf(Name, "%sEnter", Game.LevelsAvailable->LevelSet[i + 2].Name);
             GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Name, &Spline);
             ZoneSelectSpline[i] = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
             for (j = 0; j < 4; j++) {
                 // STRING: BIONICLE 0x5ca958
-                sprintf(Name, "%s%dEnter", DAT_0064e0f0->LevelSet[i + 2].Name, j + 1);
+                sprintf(Name, "%s%dEnter", Game.LevelsAvailable->LevelSet[i + 2].Name, j + 1);
                 GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Name, &Spline);
                 LevelSelectSpline[i][j] = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
-                LevelSelectPuzzles[i][j] = DAT_006517c0->FindPuzzleByAccessId(DAT_0064e0f0->LevelSet[i + 2].Indx + j);
+                LevelSelectPuzzles[i][j] = DAT_006517c0->FindPuzzleByAccessId(Game.LevelsAvailable->LevelSet[i + 2].Indx + j);
             }
         }
         // STRING: BIONICLE 0x5ca948

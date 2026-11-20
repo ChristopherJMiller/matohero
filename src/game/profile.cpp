@@ -22,7 +22,6 @@ extern "C" {
 
 /* Placeholder globals of other game files. */
 extern char *DAT_0064e1f8;
-extern LEVELSAVAIL *DAT_0064e0f0;
 extern "C" int PCGetConfigValue(int index);
 extern "C" void PCSetConfigValue(int index, int value);
 extern "C" float MENUTEXTSCALE;
@@ -39,7 +38,6 @@ extern int DAT_0064e6ac;
 extern float DAT_0064ebb4;
 extern float FRAMETIME;
 
-extern CutSceneManager *theCutSceneManager;
 extern int DAT_006c9578;
 extern int DAT_0064e1d0;
 extern int DAT_0064e2a0;
@@ -134,19 +132,19 @@ LOCKITEM *Profile::GetLockItem(int Indx, int Y, int X) {
             return &CharLocks[Y][X];
         }
         id = Y * 6 + X;
-        numLevels = DAT_0064e0f0->NumLevelsAvail;
+        numLevels = Game.LevelsAvailable->NumLevelsAvail;
         LevelIndex = -1;
         DummyLockItem.Locked = 1;
         DummyLockItem.NumRequirementsNeeded = 1;
         DummyLockItem.Requirements[0] = 0;
         for (i = 0; i < numLevels; i++) {
-            if (DAT_0064e0f0->UnlockCharId[i] == id) {
+            if (Game.LevelsAvailable->UnlockCharId[i] == id) {
                 LevelIndex = i;
                 break;
             }
         }
         if (LevelIndex > -1) {
-            CompletionId = DAT_0064e0f0->CompletionId[LevelIndex];
+            CompletionId = Game.LevelsAvailable->CompletionId[LevelIndex];
             if (LevelsCompleted[CompletionId] != 0) {
                 DummyLockItem.Locked = 0;
                 DummyLockItem.Requirements[0] = 1;
@@ -247,16 +245,16 @@ int Profile::GetRequirement(int Indx, int Y, int X, int Requirement) {
             return CharLocks[Y][X].Requirements[Requirement];
         }
         id = Y * 6 + X;
-        numLevels = DAT_0064e0f0->NumLevelsAvail;
+        numLevels = Game.LevelsAvailable->NumLevelsAvail;
         LevelIndex = -1;
         for (i = 0; i < numLevels; i++) {
-            if (DAT_0064e0f0->UnlockCharId[i] == id) {
+            if (Game.LevelsAvailable->UnlockCharId[i] == id) {
                 LevelIndex = i;
                 break;
             }
         }
         if (LevelIndex > -1) {
-            CompletionId = DAT_0064e0f0->CompletionId[LevelIndex];
+            CompletionId = Game.LevelsAvailable->CompletionId[LevelIndex];
             return LevelsCompleted[CompletionId] != 0;
         }
         return 0;
@@ -280,16 +278,16 @@ int Profile::GetLocked(int Indx, int Y, int X) {
             return CharLocks[Y][X].Locked;
         }
         id = Y * 6 + X;
-        numLevels = DAT_0064e0f0->NumLevelsAvail;
+        numLevels = Game.LevelsAvailable->NumLevelsAvail;
         LevelIndex = -1;
         for (i = 0; i < numLevels; i++) {
-            if (DAT_0064e0f0->UnlockCharId[i] == id) {
+            if (Game.LevelsAvailable->UnlockCharId[i] == id) {
                 LevelIndex = i;
                 break;
             }
         }
         if (LevelIndex > -1) {
-            CompletionId = DAT_0064e0f0->CompletionId[LevelIndex];
+            CompletionId = Game.LevelsAvailable->CompletionId[LevelIndex];
             return LevelsCompleted[CompletionId] == 0;
         }
         return 1;
@@ -337,7 +335,7 @@ int Profile::IsPirakaPending(int PirakaId) {
     int CompletionId;
 
     if (GetPirakaUnlocked(PirakaId) == 0) {
-        CompletionId = DAT_0064e0f0->CompletionId[DAT_0064e0f0->LevelSet[PIRAKAREMAPTOLEVSET[PirakaId] + 1].Indx - 1];
+        CompletionId = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[PirakaId] + 1].Indx - 1];
         if (LevelCompletePending == CompletionId || LevelsCompleted[CompletionId] != 0) {
             return 1;
         }
@@ -516,7 +514,7 @@ int Profile::GetCollectedGoldCanisters(int *canisters) {
     int Y;
 
     if (canisters != NULL) {
-        if (DAT_0064e0f0->GoldCanisterMask[DAT_0064e274][0] != -1) {
+        if (Game.LevelsAvailable->GoldCanisterMask[DAT_0064e274][0] != -1) {
             canisters[0] = 0;
             canisters[1] = 0;
             canisters[2] = 0;
@@ -525,7 +523,7 @@ int Profile::GetCollectedGoldCanisters(int *canisters) {
                 X = Pending[i].X;
                 Y = Pending[i].Y;
                 for (j = 0; j < 4; j++) {
-                    if (DAT_0064e0f0->GoldCanisterMask[DAT_0064e274][j] == X + Y * 10) {
+                    if (Game.LevelsAvailable->GoldCanisterMask[DAT_0064e274][j] == X + Y * 10) {
                         canisters[j] = 1;
                     }
                 }
@@ -599,13 +597,13 @@ void Profile::ActionPendingBionicleLevel() {
     j = 0;
     do {
         LevelIndex = j;
-        if (DAT_0064e0f0->CompletionId[j] == i) {
+        if (Game.LevelsAvailable->CompletionId[j] == i) {
             break;
         }
         j++;
         LevelIndex = -1;
     } while (j < 48);
-    DAT_0064e2a0 = DAT_0064e0f0->UnlockCharId[LevelIndex];
+    DAT_0064e2a0 = Game.LevelsAvailable->UnlockCharId[LevelIndex];
     LevelCompletePending = 0;
 }
 

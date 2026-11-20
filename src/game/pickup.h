@@ -2,6 +2,7 @@
 #define PICKUP_H
 
 #include "things.h"
+#include "shootable.h"
 #include "gamesys.h"
 #include "DynoSDK/VuVec.h"
 
@@ -13,24 +14,6 @@ struct RigidBody;
 struct chardef_s;
 struct charinst_s;
 typedef charinst_s CHARINST;
-
-enum parenttype {
-    PARENT_NULL = 0,
-    PARENT_SHOOTABLE = 1,
-    PARENT_SHOOTABLEINIT = 2,
-    PARENT_PUZZLESEGMENT = 3,
-    PARENT_PUZZLE = 4,
-    PARENT_PLAYER = 5,
-    PARENT_CREATURE = 6,
-    PARENT_CONTEXTMOVE = 7
-};
-
-/* What owns a thing (shared with the shootables and puzzles; the pointer's type depends on
- * Type). */
-struct ParentData {
-    parenttype Type;
-    void *Pntr;
-};
 
 /* One static pickup of the level. */
 struct legostatic_s {

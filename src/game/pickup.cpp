@@ -21,7 +21,6 @@ extern SceneManager *SceneMgr;
 extern Unk64ce84 *DAT_0064ce84;
 extern float FRAMETIME;
 extern char *DAT_0064e1f8;
-extern LEVELSAVAIL *DAT_0064e0f0;
 extern FPSPlayer *DAT_00652cbc;
 extern Profile TheProfile;
 
@@ -179,7 +178,7 @@ void PickupManager::AddPickupsUnlocked() {
             if (p->UnlockId < 100) {
                 TheProfile.SetRequirement(0, p->UnlockId / 10, p->UnlockId - p->UnlockId / 10 * 10, 0, 1, 0, NULL);
             } else {
-                slot = DAT_0064e0f0->UnlockBonusId[DAT_0064e0f0->CurrentLevelSlot];
+                slot = Game.LevelsAvailable->UnlockBonusId[Game.LevelsAvailable->CurrentLevelSlot];
                 if (slot != -1) {
                     TheProfile.SetRequirement(1, slot / 6, slot - slot / 6 * 6, p->UnlockId - 100, 1, 0, NULL);
                 }

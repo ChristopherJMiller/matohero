@@ -199,9 +199,20 @@ struct GameProgressList {
     GameProgress *head;
     GameProgress *tail;
     int m_count;
+
+    void Clear();
+    void InsertBefore(GameProgress *link, GameProgress *at);
 };
 
 struct LevelManager : Thing {
+    virtual ~LevelManager();
+    virtual void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    virtual void ExitLevel(leveldata_s *Lev, int Completed);
+    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void Render(int Param);
+    virtual void Reset();
+
     void *rtl;
     burnset_s *burnset;
     int rtldirhandle;
@@ -425,6 +436,46 @@ struct LevelManager : Thing {
     int GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos);
     void ProcessFootPrints();
     void RenderFootPrints();
+    void ProcessAnimRotate();
+    void FindShootablesForPuzzles();
+    void FindFinalBossPositions();
+    void AddShootableExtra();
+    void ShutdownShootable();
+    void CalcCanistersCollected();
+    void SortProgressList();
+    void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
+    LevelManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindPuzzles(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindShootable(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindCheckpoints(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindEdgeCollision(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void ProcessContextMovement();
+    void ProcessPointsOfInterest();
+    void ProcessShootable();
+    void ProcessPuzzles(gamepad_s *GamePad);
+    void ProcessPuzzleSfx();
+    void ProcessHalo();
+    void RenderContextMovement();
+    void RenderAbilityTrigger();
+    void RenderShootable();
+    void RenderPuzzle();
+    void RenderPuzzleSfx();
+    void RenderSkydome();
+    void RenderHalo(VuMtx &HaloMtx, float HaloAlpha, int HaloIndx);
+    void RenderHaloColumn();
+    void ResetShootable();
+    void ResetShootable(SHOOTABLE *Data);
+    void ResetPuzzles();
+    void ResetPuzzle(PUZZLE *puzz, int stage);
+    void ResetPuzzlesForCheckpoint(int Indx);
+    SHOOTABLEINIT *FindNamedShootableInit(char *Name);
+    SHOOTABLE *FindShootableByName(char *name);
+    void AddProgressTask(SHOOTABLEINIT *task);
+    void AddProgressTask(ABILITYTRIGGER *task);
+    void AddProgressTask(PUZZLE *task);
 };
 
 int GetCheckpointDefaultMask(int Indx);

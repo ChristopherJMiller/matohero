@@ -68,7 +68,6 @@ extern int DAT_0064ce34;
 extern int DAT_0064e490;
 extern int DAT_0064e1ac;
 extern int DAT_0064e274;
-extern LEVELSAVAIL *DAT_0064e0f0;
 extern float DAT_0064dd28;
 extern int DAT_0064e068;
 extern float DAT_0064e028;
@@ -88,7 +87,6 @@ void ChangeLevel(char *name, int arg);
 
 extern int DAT_0064e074;
 extern VARIPTR *DAT_0064ecd0;
-extern int DAT_0064e27c[4];
 extern int DAT_0064dd48;
 extern int DAT_006518d8;
 leveldata_s *AssesAllAvailableLevels(VARIPTR *Pntr, VARIPTR End);
@@ -251,7 +249,7 @@ void GameSystem::ProcessQuitting() {
                 QuitFlag3c4 = 1;
                 QuitBlackHoldTimer = 0.5f;
                 slot = DAT_0064e274;
-                if (DAT_0064e0f0->BonusStage[slot] == 0) {
+                if (Game.LevelsAvailable->BonusStage[slot] == 0) {
                     // STRING: BIONICLE 0x5caa98
                     ChangeLevel("FrontEnd_Hub", 2);
                 } else {
@@ -740,7 +738,6 @@ extern float DAT_0064e53c;
 extern float DAT_0064e458;
 extern float DAT_0064e45c;
 extern float DAT_0064e460;
-extern CutSceneManager *theCutSceneManager;
 extern WEAPENTRY DAT_0069b2e0[];
 extern int DAT_006a7130;
 extern unsigned int DAT_0064eccc;
@@ -1162,7 +1159,7 @@ static void EdSelectLevelCreate() {
         edui_last_item->text_alignment = 2;
         if (SelectLevelMenu != NULL) {
             for (i = LevelSetFrom; i < LevelSetTo; i++) {
-                it = eduiMenuAddItem(SelectLevelMenu, eduiItemSelCreate(i, &DAT_006052ec, DAT_0064e0f0->CurrentLevelSlot == i, 1, LevelSelected, DAT_0064e0f0->LevelName[i]));
+                it = eduiMenuAddItem(SelectLevelMenu, eduiItemSelCreate(i, &DAT_006052ec, Game.LevelsAvailable->CurrentLevelSlot == i, 1, LevelSelected, Game.LevelsAvailable->LevelName[i]));
                 if (it != NULL && it->highlight) {
                     SelectLevelMenu->curr = it;
                 }
@@ -1175,11 +1172,11 @@ static void EdSelectLevelCreate() {
 /* The levels of one set (the item's uval is the set). */
 // FUNCTION: BIONICLE 0x44d730
 static void LevelSetSelected(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    LevelSetFrom = DAT_0064e0f0->LevelSet[item->uval].Indx;
-    if (item->uval + 1 < 30 && DAT_0064e0f0->LevelSet[item->uval + 1].Name != NULL) {
-        LevelSetTo = DAT_0064e0f0->LevelSet[item->uval + 1].Indx;
+    LevelSetFrom = Game.LevelsAvailable->LevelSet[item->uval].Indx;
+    if (item->uval + 1 < 30 && Game.LevelsAvailable->LevelSet[item->uval + 1].Name != NULL) {
+        LevelSetTo = Game.LevelsAvailable->LevelSet[item->uval + 1].Indx;
     } else {
-        LevelSetTo = DAT_0064e0f0->NumLevelsAvail;
+        LevelSetTo = Game.LevelsAvailable->NumLevelsAvail;
     }
     EdSelectLevelCreate();
 }
@@ -1191,11 +1188,11 @@ static void cbEdGameChangeLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int but
     int sel;
     EDUIITEM *it;
 
-    if (DAT_0064e0f0 != NULL) {
+    if (Game.LevelsAvailable != NULL) {
         theGuiMaker->CloseAllWindowsImmediately(NULL);
-        if (DAT_0064e0f0->LevelSet[0].Name == NULL) {
+        if (Game.LevelsAvailable->LevelSet[0].Name == NULL) {
             LevelSetFrom = 0;
-            LevelSetTo = DAT_0064e0f0->NumLevelsAvail;
+            LevelSetTo = Game.LevelsAvailable->NumLevelsAvail;
             EdSelectLevelCreate();
             return;
         }
@@ -1204,14 +1201,14 @@ static void cbEdGameChangeLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int but
             SelectLevelSetMenu = eduiMenuCreate(70, 70, 180, 250, DAT_006524ec, cbEdMenuDestroy, "Select Level Set");
             edui_last_item->text_alignment = 2;
             if (SelectLevelSetMenu != NULL) {
-                for (i = 0; DAT_0064e0f0->LevelSet[i].Name != NULL; i++) {
-                    if (i + 1 < 30 && DAT_0064e0f0->LevelSet[i + 1].Name != NULL) {
-                        next = DAT_0064e0f0->LevelSet[i + 1].Indx;
+                for (i = 0; Game.LevelsAvailable->LevelSet[i].Name != NULL; i++) {
+                    if (i + 1 < 30 && Game.LevelsAvailable->LevelSet[i + 1].Name != NULL) {
+                        next = Game.LevelsAvailable->LevelSet[i + 1].Indx;
                     } else {
-                        next = DAT_0064e0f0->NumLevelsAvail;
+                        next = Game.LevelsAvailable->NumLevelsAvail;
                     }
-                    sel = (DAT_0064e0f0->CurrentLevelSlot >= DAT_0064e0f0->LevelSet[i].Indx && DAT_0064e0f0->CurrentLevelSlot < next) ? 1 : 0;
-                    it = eduiMenuAddItem(SelectLevelSetMenu, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelected, DAT_0064e0f0->LevelSet[i].Name));
+                    sel = (Game.LevelsAvailable->CurrentLevelSlot >= Game.LevelsAvailable->LevelSet[i].Indx && Game.LevelsAvailable->CurrentLevelSlot < next) ? 1 : 0;
+                    it = eduiMenuAddItem(SelectLevelSetMenu, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelected, Game.LevelsAvailable->LevelSet[i].Name));
                     if (it != NULL && sel != 0) {
                         SelectLevelSetMenu->curr = it;
                     }
@@ -1236,11 +1233,11 @@ static void LevelSetSelectedCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned 
     int count;
     char buf[0x18];
 
-    LevelSetFrom = DAT_0064e0f0->LevelSet[item->uval].Indx;
-    if (item->uval + 1 < 30 && DAT_0064e0f0->LevelSet[item->uval + 1].Name != NULL) {
-        LevelSetTo = DAT_0064e0f0->LevelSet[item->uval + 1].Indx;
+    LevelSetFrom = Game.LevelsAvailable->LevelSet[item->uval].Indx;
+    if (item->uval + 1 < 30 && Game.LevelsAvailable->LevelSet[item->uval + 1].Name != NULL) {
+        LevelSetTo = Game.LevelsAvailable->LevelSet[item->uval + 1].Indx;
     } else {
-        LevelSetTo = DAT_0064e0f0->NumLevelsAvail;
+        LevelSetTo = Game.LevelsAvailable->NumLevelsAvail;
     }
     // STRING: BIONICLE 0x5cca8c
     sub = eduiMenuCreate(menu->x + 10, 30, 200, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Rank Level Completion");
@@ -1248,10 +1245,10 @@ static void LevelSetSelectedCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned 
     count = 0;
     if (sub != NULL) {
         for (i = LevelSetFrom; i < LevelSetTo; i++) {
-            id = DAT_0064e0f0->CompletionId[i];
+            id = Game.LevelsAvailable->CompletionId[i];
             if (id != 0) {
                 // STRING: BIONICLE 0x5cca84
-                sprintf(buf, "(%d) %s", id, DAT_0064e0f0->LevelName[i]);
+                sprintf(buf, "(%d) %s", id, Game.LevelsAvailable->LevelName[i]);
                 eduiMenuAddItem(sub, eduiItemSliderCreateInt(id, &DAT_006052ec, 0, SliderLevelCompletion, 0, 4, TheProfile.LevelsCompleted[id], buf));
                 count++;
             }
@@ -1272,19 +1269,19 @@ static void LevelCompletionMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int but
     int sel;
     EDUIITEM *it;
 
-    if (DAT_0064e0f0 != NULL) {
+    if (Game.LevelsAvailable != NULL) {
         // STRING: BIONICLE 0x5ccaa4
         sub = eduiMenuCreate(menu->x + 10, 30, 200, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Level Completion");
         edui_last_item->text_alignment = 2;
         if (sub != NULL) {
-            for (i = 0; DAT_0064e0f0->LevelSet[i].Name != NULL; i++) {
-                if (i + 1 < 30 && DAT_0064e0f0->LevelSet[i + 1].Name != NULL) {
-                    next = DAT_0064e0f0->LevelSet[i + 1].Indx;
+            for (i = 0; Game.LevelsAvailable->LevelSet[i].Name != NULL; i++) {
+                if (i + 1 < 30 && Game.LevelsAvailable->LevelSet[i + 1].Name != NULL) {
+                    next = Game.LevelsAvailable->LevelSet[i + 1].Indx;
                 } else {
-                    next = DAT_0064e0f0->NumLevelsAvail;
+                    next = Game.LevelsAvailable->NumLevelsAvail;
                 }
-                sel = (DAT_0064e0f0->CurrentLevelSlot >= DAT_0064e0f0->LevelSet[i].Indx && DAT_0064e0f0->CurrentLevelSlot < next) ? 1 : 0;
-                it = eduiMenuAddItem(sub, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelectedCompletion, DAT_0064e0f0->LevelSet[i].Name));
+                sel = (Game.LevelsAvailable->CurrentLevelSlot >= Game.LevelsAvailable->LevelSet[i].Indx && Game.LevelsAvailable->CurrentLevelSlot < next) ? 1 : 0;
+                it = eduiMenuAddItem(sub, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelectedCompletion, Game.LevelsAvailable->LevelSet[i].Name));
                 if (it != NULL && sel != 0) {
                     sub->curr = it;
                 }
@@ -1341,7 +1338,7 @@ static void PickupUnlocksMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     int count;
 
     // STRING: BIONICLE 0x5ccb0c
-    sprintf(buf, "UnlockId %d", DAT_0064e0f0->UnlockBonusId[DAT_0064e0f0->CurrentLevelSlot]);
+    sprintf(buf, "UnlockId %d", Game.LevelsAvailable->UnlockBonusId[Game.LevelsAvailable->CurrentLevelSlot]);
     sub = eduiMenuCreate(menu->x + 10, 30, 200, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, buf);
     edui_last_item->text_alignment = 2;
     if (sub != NULL) {
@@ -1436,7 +1433,7 @@ static void CharacterAbilityUpgradesMenu(EDUIMENU *menu, EDUIITEM *item, unsigne
 static void PirakaUnlockToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     TheProfile.SetPirakaUnlocked(item->uval, TheProfile.GetPirakaUnlocked(item->uval) == 0);
     if (DAT_00652cbc != NULL) {
-        if ((item->uval == 6 && TheProfile.GetPirakaUnlocked(6) != 0) || DAT_0064e0f0->LevelType[DAT_0064e0f0->CurrentLevelSlot] - 3 == item->uval) {
+        if ((item->uval == 6 && TheProfile.GetPirakaUnlocked(6) != 0) || Game.LevelsAvailable->LevelType[Game.LevelsAvailable->CurrentLevelSlot] - 3 == item->uval) {
             DAT_00652cbc->PickupMask(6, 0);
         }
     }
@@ -2535,13 +2532,13 @@ void GameSystem::LoadLoadingMasks(int a5, VARIPTR *Pntr, int Size) {
 
     for (i = 0; i < 4; i++) {
         // STRING: BIONICLE 0x5cd278
-        sprintf(files[i], "unlock\\imgs\\mask_%i.pnt", DAT_0064e27c[i] + 1);
+        sprintf(files[i], "unlock\\imgs\\mask_%i.pnt", Game.LevelMaskIds[i] + 1);
         Table[i] = files[i];
     }
     // STRING: BIONICLE 0x5cd260
-    sprintf(files[4], "unlock\\imgs\\char_%i.pnt", DAT_0064e0f0->UnlockBonusId[DAT_0064e274] + 1);
+    sprintf(files[4], "unlock\\imgs\\char_%i.pnt", Game.LevelsAvailable->UnlockBonusId[DAT_0064e274] + 1);
     Table[4] = files[4];
-    CannisterChar = DAT_0064e0f0->UnlockCharId[DAT_0064e274];
+    CannisterChar = Game.LevelsAvailable->UnlockCharId[DAT_0064e274];
     if (CannisterChar == -1) {
         // STRING: BIONICLE 0x5cad2c
         sprintf(files[5], " ");

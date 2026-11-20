@@ -208,7 +208,9 @@ struct GameSystem {
     /* 0x120 */ char *GenFlags;
     char pad_124[0x3c];
     /* 0x160 */ int ReserveMemSize;
-    char pad_164[0x134];
+    char pad_164[0x40];
+    /* 0x1a4 */ int LevelMaskIds[4]; /* the level's four gold canisters' bonus unlock ids (Y * 10 + X) */
+    char pad_1b4[0xe4];
     /* 0x298 */ int Quitting;
     /* 0x29c */ float QuittingVal;
     /* 0x2a0 */ float QuitBlackHoldTimer;

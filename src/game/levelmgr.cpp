@@ -1,6 +1,7 @@
 #include "levelmgr.h"
 #include "gamesys.h"
 #include "lev.h"
+#include "profile.h"
 #include "gui/guimaker/guimaker.h"
 
 extern "C" {
@@ -10,9 +11,13 @@ extern "C" {
 #include "nuportal.h"
 #include "folded.h"
 #include "numem.h"
+#include "numemblk.h"
 #include "nustring.h"
 #include "nurndr.h"
 #include "nuvec.h"
+#include "nutrig.h"
+#include "gcutscn.h"
+#include "rtl/rtl.h"
 float instCutSceneTimeElapsed(struct instNUGCUTSCENE_s *icutscene);
 void PlaySfxById(int id, NUVEC *pos);
 float GetAIMessage(void *sys, char *name, void *message);
@@ -30,7 +35,6 @@ extern float FRAMETIME;
 extern int DAT_006517d0;
 extern char DAT_00651740[128];
 extern char *DAT_0064dc80;
-extern CutSceneManager *theCutSceneManager;
 extern FPSPlayer *DAT_00652cbc;
 extern GUIMaker *theGuiMaker;
 extern int DAT_006517c4;
@@ -46,7 +50,48 @@ extern VuVecData v010;
 #define V010 (*(VuVec *)&v010)
 #define DrawDebugSphere ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
 extern LevelManager *DAT_006517c0;
+extern NUMEMBLK *DAT_006517cc;
+extern float DAT_0064e538;
+extern float DAT_0064e53c;
+extern int DAT_0064e498;
+extern float DAT_006517f8;
+extern float DAT_00651824;
+extern float DAT_00651828;
+extern int DAT_0065069c;
 
+/* CutSceneManager's vtable slot 6, called through a view of the object (never constructed). */
+struct CsmVtable {
+    virtual void Slot0();
+    virtual void Slot1();
+    virtual void Slot2();
+    virtual void Slot3();
+    virtual void Slot4();
+    virtual void Slot5();
+    virtual void Slot6(int a, int b);
+};
+#define CSM_Slot6(mgr, a, b) ((CsmVtable *)(mgr))->Slot6(a, b)
+/* The original copies a VuMtx word by word (the PS2's VuMtx has a member-wise operator=). */
+#define MTX_COPY(d, s) \
+    do { \
+        float *_d = &(d).m[0][0]; \
+        const float *_s = &(s).m[0][0]; \
+        _d[0] = _s[0]; \
+        _d[1] = _s[1]; \
+        _d[2] = _s[2]; \
+        _d[3] = _s[3]; \
+        _d[4] = _s[4]; \
+        _d[5] = _s[5]; \
+        _d[6] = _s[6]; \
+        _d[7] = _s[7]; \
+        _d[8] = _s[8]; \
+        _d[9] = _s[9]; \
+        _d[10] = _s[10]; \
+        _d[11] = _s[11]; \
+        _d[12] = _s[12]; \
+        _d[13] = _s[13]; \
+        _d[14] = _s[14]; \
+        _d[15] = _s[15]; \
+    } while (0)
 #define LEV ((leveldata_s *)DAT_006509e8)
 #define GF(off) (DAT_0064e1f8[off])
 #define PL_I(off) (*(int *)((char *)DAT_00652cbc + (off)))
@@ -1798,4 +1843,464 @@ void LevelManager::ProcessCheckpoints() {
             PlaySfxById(PL_I(0x1eb4), NULL);
         }
     }
+}
+
+// FUNCTION: BIONICLE 0x479190
+void LevelManager::AddShootableExtra() {
+    SHOOTABLEEXTRA *Extra;
+    SHOOTABLE *Shootable;
+
+    for (Extra = LEV->LevelControl.ShootableExtra; Extra != NULL; Extra = Extra->Next) {
+        Shootable = FindShootableByName(Extra->Name);
+        if (Shootable != NULL) {
+            Shootable->RespawnGoldPuzzleName = Extra->RespawnGoldPuzzleName;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x47b490
+void LevelManager::ResetPuzzles() {
+    PUZZLE *Puzzle;
+
+    for (Puzzle = LEV->LevelControl.PuzzleInit; Puzzle != NULL; Puzzle = Puzzle->Next) {
+        ResetPuzzle(Puzzle, -1);
+    }
+    if (theCutSceneManager != NULL) {
+        CSM_Slot6(theCutSceneManager, 0, 0);
+    }
+}
+
+// FUNCTION: BIONICLE 0x475be0
+SHOOTABLEINIT *LevelManager::FindNamedShootableInit(char *Name) {
+    SHOOTABLEINIT *Init;
+
+    for (Init = LEV->LevelControl.ShootableInit; Init != NULL; Init = Init->Next) {
+        if (NuStrICmp(Init->Name, Name) == 0) {
+            return Init;
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x4766b0
+void GameProgressList::Clear() {
+    GameProgress *link;
+    GameProgress *prev;
+
+    link = head;
+    while (link != NULL) {
+        prev = link;
+        link = link->next;
+        NuMemBlkFree(DAT_006517cc, prev);
+    }
+    m_count = 0;
+    head = NULL;
+    tail = NULL;
+}
+
+// FUNCTION: BIONICLE 0x475d10
+SHOOTABLE *LevelManager::FindShootableByName(char *Name) {
+    int i;
+
+    if (Name != NULL) {
+        for (i = 0; i < NumShootable; i++) {
+            if (NuStrICmp(ShootableData[i].Name, Name) == 0) {
+                return &ShootableData[i];
+            }
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x47b4d0
+void LevelManager::ResetPuzzlesForCheckpoint(int Indx) {
+    PUZZLE *Puzzle;
+    char *Name;
+
+    Puzzle = LEV->LevelControl.PuzzleInit;
+    if (Indx == -1) {
+        Indx = BestCheckpointAreaId;
+    }
+    if (Indx < 0 || CheckpointData[Indx].Bounds == NULL) {
+        Name = NULL;
+    } else {
+        Name = CheckpointData[Indx].Bounds->Name;
+    }
+    for (; Puzzle != NULL; Puzzle = Puzzle->Next) {
+        if (Puzzle->ResetToCheckpointName != NULL && (Name == NULL || NuStrICmp(Name, Puzzle->ResetToCheckpointName) <= 0)) {
+            ResetPuzzle(Puzzle, -1);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x47c510
+void LevelManager::AddProgressTask(SHOOTABLEINIT *task) {
+    GameProgress *mem;
+
+    mem = (GameProgress *)NuMemBlkAlloc(DAT_006517cc);
+    if (mem != NULL) {
+        mem->next = NULL;
+        mem->prev = NULL;
+        mem->Task = NULL;
+        *(int *)&mem->Type = 0;
+        mem->next = NULL;
+        mem->prev = NULL;
+        mem->Task = task;
+        mem->Type = 0;
+        mem->Order = (short)(unsigned char)task->GameCriticalProgress;
+        mem->next = NULL;
+        mem->prev = CriticalProgressList.tail;
+        if (CriticalProgressList.tail != NULL) {
+            CriticalProgressList.tail->next = mem;
+        }
+        CriticalProgressList.tail = mem;
+        if (CriticalProgressList.head == NULL) {
+            CriticalProgressList.head = mem;
+        }
+        CriticalProgressList.m_count++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x479a40
+void LevelManager::AddProgressTask(ABILITYTRIGGER *task) {
+    GameProgress *mem;
+
+    mem = (GameProgress *)NuMemBlkAlloc(DAT_006517cc);
+    if (mem != NULL) {
+        mem->next = NULL;
+        mem->prev = NULL;
+        mem->Task = NULL;
+        *(int *)&mem->Type = 0;
+        mem->next = NULL;
+        mem->prev = NULL;
+        mem->Task = task;
+        mem->Type = 1;
+        mem->Order = task->Init->GameCriticalProgress;
+        mem->next = NULL;
+        mem->prev = CriticalProgressList.tail;
+        if (CriticalProgressList.tail != NULL) {
+            CriticalProgressList.tail->next = mem;
+        }
+        CriticalProgressList.tail = mem;
+        if (CriticalProgressList.head == NULL) {
+            CriticalProgressList.head = mem;
+        }
+        CriticalProgressList.m_count++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x479ac0
+void LevelManager::AddProgressTask(PUZZLE *task) {
+    GameProgress *mem;
+
+    mem = (GameProgress *)NuMemBlkAlloc(DAT_006517cc);
+    if (mem != NULL) {
+        mem->next = NULL;
+        mem->prev = NULL;
+        mem->Task = NULL;
+        *(int *)&mem->Type = 0;
+        mem->next = NULL;
+        mem->prev = NULL;
+        mem->Task = task;
+        mem->Type = 2;
+        mem->Order = task->GameCriticalProgress;
+        mem->next = NULL;
+        mem->prev = CriticalProgressList.tail;
+        if (CriticalProgressList.tail != NULL) {
+            CriticalProgressList.tail->next = mem;
+        }
+        CriticalProgressList.tail = mem;
+        if (CriticalProgressList.head == NULL) {
+            CriticalProgressList.head = mem;
+        }
+        CriticalProgressList.m_count++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4763d0
+void LevelManager::ProcessAnimRotate() {
+    GenWeapon *Weapon;
+    VuVec Vel;
+
+    if (DAT_00652cbc == NULL) {
+        return;
+    }
+    Vel = *(VuVec *)((char *)DAT_00652cbc + 0x1530);
+    DAT_00651824 = DAT_00651828;
+    DAT_00651828 = (float)NuAtan2D(Vel.x, Vel.z) * 0.0054931640625f;
+    anim_rotate = (FRAMETIME * 180.0f - (DAT_00651828 - DAT_00651824)) + anim_rotate;
+    if (anim_rotate > 360.0f) {
+        anim_rotate -= 360.0f;
+    }
+    if (DAT_0065069c != 0) {
+        if (DAT_006517f8 < 1.0f) {
+            DAT_006517f8 = FRAMETIME * 20.0f + DAT_006517f8;
+        } else {
+            DAT_006517f8 = 1.0f;
+            goto skip;
+        }
+    } else {
+        if (DAT_006517f8 > 0.0f) {
+            DAT_006517f8 -= FRAMETIME * 0.5f;
+        }
+    }
+    if (DAT_006517f8 < 0.0f) {
+        DAT_006517f8 = 0.0f;
+    }
+skip:
+    lego_anim_rotate = DAT_006517f8 * FRAMETIME * 720.0f + lego_anim_rotate;
+    if (lego_anim_rotate > 360.0f) {
+        lego_anim_rotate -= 360.0f;
+    }
+    anim_rotate2 = FRAMETIME * 180.0f + anim_rotate2;
+    if (anim_rotate2 > 360.0f) {
+        anim_rotate2 -= 360.0f;
+    }
+    Weapon = DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot];
+    if (Weapon == NULL || (*(int *)((char *)Weapon + 0x88c) != 0 && *(int *)((char *)Weapon + 0x898) == 0)) {
+        anim_reticle = 0.0f;
+    } else {
+        if (anim_reticle < 1.0f) {
+            anim_reticle = FRAMETIME * 3.3333333f + anim_reticle;
+        }
+        if (anim_reticle > 1.0f) {
+            anim_reticle = 1.0f;
+            return;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x478520
+void LevelManager::FindShootablesForPuzzles() {
+    PUZZLE *Puzzle;
+    PUZZLESEGMENT *Seg;
+
+    for (Puzzle = LEV->LevelControl.PuzzleInit; Puzzle != NULL; Puzzle = Puzzle->Next) {
+        if (Puzzle->FromRef == 0) {
+            Puzzle->HiddenByShootable = FindShootableByName(Puzzle->HiddenByShootableName);
+            for (Seg = Puzzle->PuzzleSegment; Seg != NULL; Seg = Seg->Next) {
+                if (Seg->ICut == NULL) {
+                    Seg->Shootable = FindShootableByName(Seg->CutsceneName);
+                }
+                if (Seg->Shootable != NULL) {
+                    MTX_COPY(Seg->TriggerMtx, Seg->Shootable->Mtx);
+                }
+                Seg->HiddenByShootable = FindShootableByName(Seg->HiddenByShootableName);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4778c0
+void LevelManager::FindFinalBossPositions() {
+    SPLINEHOLDER Holder;
+    VuVec Dir;
+    VuMtx *Mtx;
+    int i;
+    int j;
+    int Active;
+
+    // STRING: BIONICLE 0x5d3b84
+    if (GenSplineFind(LEV->Scene, "FinalMask", &Holder) != 0 && GenSplineGetNumPoints(&Holder, 0) == 2) {
+        Active = 1;
+    } else {
+        Active = 0;
+    }
+    FinalBossPositionsActive = Active;
+    if (Active != 0) {
+        for (i = 0; i < 2; i++) {
+            MTX_COPY(FinalBossPositions[i], *(VuMtx *)&numtx_identity);
+            GenSplineGetPoint(&Holder, 0, i, (VuVec *)&FinalBossPositions[i].m[3][0]);
+        }
+        for (j = 0; j < 2; j++) {
+            Mtx = &FinalBossPositions[j];
+            Dir.x = FinalBossPositions[1 - j].m[3][0] - Mtx->m[3][0];
+            Dir.y = FinalBossPositions[1 - j].m[3][1] - Mtx->m[3][1];
+            Dir.z = FinalBossPositions[1 - j].m[3][2] - Mtx->m[3][2];
+            NuVecNorm((NUVEC *)&Mtx->m[2][0], (NUVEC *)&Dir);
+            Mtx->m[2][3] = 1.0f;
+            NuVecCross((NUVEC *)&Mtx->m[0][0], (NUVEC *)&V010, (NUVEC *)&Mtx->m[2][0]);
+            NuVecNorm((NUVEC *)&Mtx->m[0][0], (NUVEC *)&Mtx->m[0][0]);
+            Mtx->m[0][3] = 1.0f;
+            NuVecCross((NUVEC *)&Mtx->m[2][0], (NUVEC *)&Mtx->m[0][0], (NUVEC *)&V010);
+            TidyMtx(Mtx);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x475030
+void LevelManager::ShutdownShootable() {
+    int i;
+    int j;
+    SHOOTABLE *Data;
+
+    Data = ShootableData;
+    for (i = 0; i < NumShootable; i++, Data++) {
+        if (Data->Init != NULL && Data->Init->SplineName != NULL) {
+            for (j = 0; j < 12; j++) {
+                if (Data->RebuildCutsceneBank->icut[j] != NULL) {
+                    instNuGCutSceneDestroy(Data->RebuildCutsceneBank->icut[j]);
+                    Data->RebuildCutsceneBank->icut[j] = NULL;
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4763a0
+void LevelManager::ExitLevel(leveldata_s *Lev, int Completed) {
+    ShutdownPuzzles();
+    ShutdownShootable();
+    DAT_0064e53c = 0.0f;
+    DAT_0064e538 = 0.0f;
+}
+
+// FUNCTION: BIONICLE 0x476640
+void GameProgressList::InsertBefore(GameProgress *link, GameProgress *at) {
+    if (at == NULL) {
+        link->next = head;
+        link->prev = NULL;
+        if (head != NULL) {
+            head->prev = link;
+        }
+        if (tail == NULL) {
+            tail = link;
+        }
+        head = link;
+        m_count++;
+        return;
+    }
+    link->next = at;
+    link->prev = at->prev;
+    if (at->prev != NULL) {
+        at->prev->next = link;
+        at->prev = link;
+        m_count++;
+        return;
+    }
+    head = link;
+    at->prev = link;
+    m_count++;
+}
+
+// FUNCTION: BIONICLE 0x479b40
+void LevelManager::SortProgressList() {
+    GameProgress *Prog;
+    GameProgress *Next;
+    GameProgress *New;
+    ABILITYTRIGGER *Trigger;
+    int Swapped;
+    char Text[128];
+
+    do {
+        Prog = CriticalProgressList.head;
+        Swapped = 0;
+        if (Prog == NULL) {
+            break;
+        }
+        do {
+            Next = Prog->next;
+            if (Next != NULL && Next->Order < Prog->Order) {
+                if (Next == NULL) {
+                    CriticalProgressList.tail = Prog->prev;
+                } else {
+                    Next->prev = Prog->prev;
+                }
+                if (Prog->prev == NULL) {
+                    CriticalProgressList.head = Prog->next;
+                } else {
+                    Prog->prev->next = Prog->next;
+                }
+                Prog->next = NULL;
+                Prog->prev = NULL;
+                CriticalProgressList.m_count--;
+                Prog->prev = Next;
+                Prog->next = Next->next;
+                if (Next->next == NULL) {
+                    CriticalProgressList.tail = Prog;
+                } else {
+                    Next->next->prev = Prog;
+                }
+                Next->next = Prog;
+                CriticalProgressList.m_count++;
+                Swapped = 1;
+            }
+            Prog = Next;
+        } while (Next != NULL);
+    } while (Swapped);
+    CurrentCriticalProgressTask = CriticalProgressList.head;
+    for (Prog = CriticalProgressList.head; Prog != NULL; Prog = Prog->next) {
+        if (Prog->Type == 1 && (Trigger = (ABILITYTRIGGER *)Prog->Task) != NULL && Trigger->HiddenByShootable != NULL &&
+            *(char *)&Trigger->HiddenByShootable->Init->bits == 0) {
+            New = (GameProgress *)NuMemBlkAlloc(DAT_006517cc);
+            if (New != NULL) {
+                New->next = NULL;
+                New->prev = NULL;
+                New->Task = NULL;
+                *(int *)&New->Type = 0;
+                New->next = NULL;
+                New->prev = NULL;
+            }
+            New->Type = 0;
+            New->Task = Trigger->HiddenByShootable->Init;
+            New->Order = Prog->Order;
+            *(char *)&Trigger->HiddenByShootable->Init->bits = 1;
+            CriticalProgressList.InsertBefore(New, Prog);
+        }
+    }
+    for (Prog = CriticalProgressList.head; Prog != NULL; Prog = Prog->next) {
+        // STRING: BIONICLE 0x5d3bc0
+        sprintf(Text, "%d : %s", (int)Prog->Order,
+                // STRING: BIONICLE 0x5d3bc8
+                "unknown");
+        switch (Prog->Type) {
+        case 0:
+            sprintf(Text, "%d : %s", (int)Prog->Order, ((SHOOTABLEINIT *)Prog->Task)->Name);
+            break;
+        case 1:
+            sprintf(Text, "%d : %s", (int)Prog->Order, ((ABILITYTRIGGER *)Prog->Task)->Init->Name);
+            break;
+        case 2:
+            sprintf(Text, "%d : %s", (int)Prog->Order, ((PUZZLE *)Prog->Task)->Name);
+            break;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4762e0
+void LevelManager::CalcCanistersCollected() {
+    int LevelUnlockId;
+    int X;
+    int Y;
+    int i;
+
+    CollCannisters = 0;
+    CollBonCannisters = 0;
+    PendingCanisterCol[0] = 0;
+    PendingCanisterCol[1] = 0;
+    LevelUnlockId = Game.LevelsAvailable->UnlockBonusId[Game.LevelsAvailable->CurrentLevelSlot];
+    if (LevelUnlockId != -1) {
+        Y = LevelUnlockId / 6;
+        X = LevelUnlockId - Y * 6;
+        for (i = 0; i < 5; i++) {
+            if (TheProfile.GetRequirement(1, Y, X, i)) {
+                CollCannisters++;
+            }
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        Y = Game.LevelMaskIds[i] / 10;
+        X = Game.LevelMaskIds[i] - Y * 10;
+        if (TheProfile.GetRequirement(0, Y, X, 0)) {
+            CollBonCannisters++;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x47f3f0
+void LevelManager::Reset() {
+    Initialise(1, NULL, NULL);
+    pickup_rotation = 0;
+    pickup_bob = 0.0f;
+    CalcCanistersCollected();
 }
