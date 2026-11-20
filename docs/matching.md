@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A template's method that the exe calls for two types is one ICF-folded copy**: cast
+  one container so both calls use the same instantiation (`DynoScene::RemoveBody`'s
+  `((LinkedList<Island> *)&InstanceList)->Remove(...)`). A pool `operator new` taking the
+  size folds into one; keep it in a non-template base (`DynoMemBase`, `0x5995d0`).
+- **An inline function inlined in one caller and called in another** (same file): mark it
+  `__declspec(noinline)` through a macro the calling file defines (`DYNO_CTOR_ATTR`,
+  `CreateBox` calling `BoxGeom::BoxGeom`).
+- **`setg al; test al, al; jne` is a bool-returning inline helper's result tested**, where a
+  direct comparison gives `jg` (`DynoScene::UpdatePlatforms`).
 - **A global loaded into a register before the first call was copied to a local**
   (`TypeId = EdType_VuVec;`): `DrawObjectSphere` 64% → 100%.
 - **All arguments loaded into registers before the pushes means nested `__inline`

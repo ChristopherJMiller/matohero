@@ -2147,8 +2147,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - [ ] `gameapi/edlevel/edlevel.cpp` (`0x4fe320`–`0x4ff61a`, new; a Sonnet worker): 21 of 27
       exact. Near: `DrawInfoText` 78%, `DrawButtonText` 63%, `EdFileInputStream`'s
       deleting destructor 91% (ICF), `WriteStream`, `LevelEditor::LevelEditor` 95%, `Load`
-      69%. New `edbase.h` (the stream, settings and editor base classes); its stream
-      classes have placeholder virtuals until `edstream.cpp` (`0x533e90`) is done.
+      69%. New `edbase.h` (the stream, settings and editor base classes; the stream
+      virtuals are `edstream.cpp`'s now).
 - [ ] `gameapi/DynoSDK` (Sonnet worker): `RigidBody.cpp` (the object starts at
       `0x59b2b0`; `0x59a930`–`0x59b280` is DynoScene/Island code), `Material.cpp`,
       `SphereGeom.cpp` (`0x59ebc0`–`0x59f1d0`), `BoxGeom.cpp` (`0x59f240`–`0x5a06ef`),
@@ -2158,6 +2158,21 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `SupportPoint`, `SupportFeature`; `~BoxGeom` (`0x59fe10`, 50%, unannotated);
       `DynoScene.cpp`. The inline pool allocator leaves pointers in other registers
       (`SetSpecial`, both `Clone`s).
+- [ ] `gameapi/DynoSDK/Engine/DynoScene.cpp` part 1 (`0x597290`–`0x59b280`, new; a Sonnet
+      worker): 41 exact, including `Evolve`, `Reset`, `LoadFromGscene` and the `Island`
+      list code (the level runs on them). New `DynoScene.h`, `Contact/Manifold.h`.
+      - Near: `DynoScene::DynoScene` 94%, `AddShape` 93%, `RayCast` 91%, `SphereCast` 88%,
+        `UpdatePlatforms` 87%, `OldRayCast` 78%; `AddBody`, `RemoveAgents`, `AddAgent`,
+        `CreateBox`/`Sphere`/`EllipseY` 39–50% (register choice in the inline pool
+        allocator).
+      - Left (part 2): `OldSphereCast` `0x597650`, `OldEllipseCast` `0x597990`,
+        `SolveConstraints` `0x597fd0`, `EllipseCast` `0x5991e0`, `AddJoint` `0x5997f0`,
+        the dyno block loaders `0x599e50`–`0x59a9a0` (need the `NUGSCN` dyno block
+        structs: `0x214` DynoBlock, `0x218` DynoBlock2), `UpdateIslands`,
+        `EnableTerrainCollision`, `ProcessEncounters`.
+      - The pool's per-class `operator delete` copies (`0x597320`, `0x5989c0`...) are
+        called from the unwind code of `new`; `operator new` is ICF-folded into one
+        (`DynoMemBase`, `0x5995d0`).
 - [ ] `nu3d/pc/nuhgobj.c` (`0x545010`–`0x546143`, new; a Sonnet worker): 7 of 13 exact.
       Near: `NuGHGLoad` 93%, `NuGHGBindLayers` 98.7% (effective), `NuGHGCreateTextures` 61%,
       `NuGHGCreateBuffers` 60%, `NuGHGFixupGobj` 34%, `NuGHGFixup` 34%. `nuhgobj.h` has the
