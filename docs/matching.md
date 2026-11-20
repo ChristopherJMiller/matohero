@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **MSVC 7.1 never inlines a function containing `__asm`**: where the original has the SSE
+  `Magnitude` expanded in place, use a macro (`VU_MAGNITUDE`, `GetManifoldSphereSphere`).
+- **`new T` with an out-of-line constructor gets an SEH frame under /EHsc**; an inline
+  `__declspec(noinline)` constructor in the header drops it (`ContactPoint2`).
 - **Only one in-class `// FUNCTION` marker per header works**: reccmp finds a function's
   end by a column-0 `}`. Define further inline members out of the class as `inline T
   C::f() {` at column 0 (`VuVec::operator-`).

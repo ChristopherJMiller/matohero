@@ -2291,6 +2291,17 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `SupportPoint`, `SupportFeature`; `~BoxGeom` (`0x59fe10`, 50%, unannotated);
       `DynoScene.cpp`. The inline pool allocator leaves pointers in other registers
       (`SetSpecial`, both `Clone`s).
+- [ ] `gameapi/DynoSDK/Contact` (new; a Sonnet worker): all 16 manifold builders and their
+      helpers written, one file each; 9 exact (`ContactPoint2`'s constructor, `Clamp01`,
+      the three mesh wrappers, `SphereSphere`, `ConvexConvex`, `VuVec::operator*`/`+`).
+      Near (87–98%): `ClosestPointOnLine` (effective), `EllipseEllipse`, the terrain ones,
+      `GetManifoldConvex`, `TriangleSphere`. Far (9–69%): `SphereEllipse`,
+      `SphereCapsule`, `BoxSphere`, `TriangleEllipse`, the box-box clipping, `BoxEllipse`,
+      `CapsuleCapsule`, `TriangleBox`, `ClosestPointOnTriangle` `0x5b1ed0` (not
+      `GetManifoldTriangleCapsule` as pc-names had it). To check when they're matched:
+      `CapsuleCapsule`'s second point, `TriangleBox`'s face-normal sign, `ClipFeatures`'
+      edge-edge branch. `ContactShapes.h` has field views of the ellipse and capsule geoms
+      until Geoms gives them real classes.
 - [ ] `gameapi/DynoSDK/Gjk` (`GjkConvex.cpp` `0x5a82f0`–`0x5a9a10`, `GjkSimplex.cpp` (EPA)
       `0x5b2620`–`0x5b3230`, `GjkFacet.cpp` `0x5b45f0`–`0x5b4980`; new; a Sonnet worker): 20
       exact, plus `VuVec`'s `operator=`, `operator-` ×2 (`0x41d8d0`, `0x401040`,
