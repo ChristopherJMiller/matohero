@@ -21,7 +21,7 @@ struct Creature;
 struct CreatureSet;
 struct CreatureManager;
 class GUIWindow;
-struct BGPROCINFO;
+struct bgprocinfo_s;
 struct leveldata_s;
 struct gamepad_s;
 struct CutInfo;
@@ -208,7 +208,7 @@ struct preLoadCSDir {
  * Func_405800 the inline CinematicInProgress, Find the PS2's GetLevelCutSceneInst(
  * CutSceneInfo *). */
 struct CutSceneManager : Thing {
-    /* 0x08 */ BGPROCINFO *bgProc;
+    /* 0x08 */ bgprocinfo_s *bgProc;
     /* 0x0c */ CutInfo *LevelCutInfo;
     char pad_010[0x40 - 0x10];
     /* 0x40 */ char CutCamera[0x60]; /* BaseCamera */
