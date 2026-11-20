@@ -1764,13 +1764,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       handling, `AddAnalogueStickToDpad`, `GetParamInfo`, the memwatch helpers). The PC
       layout is the PS2's +4 (vptr) up to ~0x2a0, then shifted (see gamesys.h). Near:
       `AddLevelOnly` 91%, `MemWatchStart` 96%; far: `CanPause` 76%, `MemWatchStop` 70%,
-      `SetupRoomVisList` 45%, `LoadLoadingScreen1`/`LoadLoadingMasks` 47–48%. Left:
-      `InterpretPad` `0x44be00` (3 KB), `Process` `0x450ec0` (3.2 KB), the menu callbacks
-      `0x44cd90`–`0x450a80` and from `0x44dc20` (with the static `KillMenu` `0x44cca0`),
-      `MonitorHardwareTRC`, `ControllerValid`, `Reset`, the constructor `0x452480` (vtable
-      `0x5cc8b8`). Several `Game` fields are separate placeholder globals for now
-      (`0x64e1f8` is `Game+0x120`...): a `Game.field` operand doesn't match the original's
-      bare address.
+      `SetupRoomVisList` 45%, `LoadLoadingScreen1`/`LoadLoadingMasks` 47–48%.
+      Part 2 (another worker): 95 more exact, 129 of the object's 163 in all: the debug and
+      edit menus and their callbacks (`EdGameChangesDesc` `0x6010c0` keeps the statics
+      alive), `MonitorHardwareTRC`, `Process()` `0x450a80` (the PS2's `ControllerValid` is
+      inlined there), the constructor `0x452480` (runs at static init; vtable `0x5cc8b8`
+      as a GLOBAL with an explicit `vptr`). Near: `Reset` 99.4%, `ProfileMenu`/
+      `cbEdTintModeMenu` 99.2%, several menus 90–97%; far: the level-select, checkpoint,
+      fog and tint menus 37–87%. Left: `InterpretPad` `0x44be00` (3 KB) and
+      `Process(gamepad_s *, nupad_s **, int)` `0x450ec0` (3.2 KB), both every frame: only
+      exact versions should land. `ProcessTimer` takes one argument (`float &`). Several
+      `Game` fields are separate placeholder globals for now (`0x64e1f8` is
+      `Game+0x120`...): a `Game.field` operand doesn't match the original's bare address.
 
 ### M3: gameapi (game framework)
 

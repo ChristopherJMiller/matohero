@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Statics reachable only through a table are emitted once an extern refers to the
+  table**: keep the editor registration (`EdGameChangesDesc`) defined, and every menu
+  callback gets emitted and scored.
+- **`Game.ExitGame(0)` gives `mov ecx, offset Game`; `ExitGame(0)` from a member gives
+  `mov ecx, esi`**: write the call the way the original loads `this`.
+- **A CRT function needs a `// LIBRARY:` marker in src/library.h** before calls to it
+  match (`srand`, `GameSystem::Reset` 98.1% → 99.4%).
 - **Stores through a `float *` aliasing a struct's floats force reloads of its int
   members** where the original reloads (`BallJoint::GetLamdas` 25% → 100%).
 - **A scratch container the original never constructs needs a no-init constructor**: the
