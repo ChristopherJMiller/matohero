@@ -1,0 +1,2 @@
+// GLOBAL: BIONICLE 0x648bf8
+char *DAT_00648bf8;

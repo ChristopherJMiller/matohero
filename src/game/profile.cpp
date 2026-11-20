@@ -56,7 +56,7 @@ extern char DAT_00651eb0[128];
 extern char DAT_00651e28[128];
 extern int DAT_006518f4;
 extern float DAT_0064e0f8;
-extern WEAPSET DAT_0063a7c0[6];
+extern CHARACTERATTRIB DAT_0063a7c0[6];
 extern Unk64ce84 *DAT_0064ce84;
 extern FPSPlayer *DAT_00652cbc;
 

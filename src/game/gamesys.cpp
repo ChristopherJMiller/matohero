@@ -686,11 +686,6 @@ struct weapattrib_s {
     float Cool;
 };
 
-struct WEAPDEF {
-    char pad_000[4];
-    char *Name;
-};
-
 struct WEAPENTRY {
     char *Name;
     char pad_004[0x158];
@@ -722,11 +717,10 @@ struct CUTSCENELIST {
 
 
 extern "C" float instNuGCutSceneTotalTime(struct instNUGCUTSCENE_s *icutscene);
-WEAPDEF *Func_48eac0(int Id);
 int ChangeLevel(int NextSlot, int FEndStart);
 
 extern int DAT_0064e270;
-extern WEAPSET DAT_0063a7c0[6];
+extern CHARACTERATTRIB DAT_0063a7c0[6];
 extern Unk64ce84 *DAT_0064ce84;
 extern NAMEID ColourList[];
 extern int DAT_0064e190;
@@ -2206,14 +2200,14 @@ static void cbEdSetWeaponShots(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
 
 // FUNCTION: BIONICLE 0x4504c0
 static void cbEdWeaponConfig(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    WEAPDEF *def;
+    CHARACTERATTRIB *def;
     EDUIMENU *sub;
     EDUIITEM *it;
 
     if (DAT_00652cbc != NULL) {
-        def = Func_48eac0(DAT_00652cbc->Toa);
+        def = DAT_00652cbc->GetCharacterFromSlot(DAT_00652cbc->CurrentCharacterSlot);
         if (def != NULL) {
-            CurrWeapAttrib = (weapattrib_s *)((char *)def + TheProfile.GetToaWeaponLevel(DAT_00652cbc->Toa) * 0x130 + 0x2b0);
+            CurrWeapAttrib = (weapattrib_s *)((char *)def + TheProfile.GetToaWeaponLevel(DAT_00652cbc->CurrentCharacterSlot) * 0x130 + 0x2b0);
             if (CurrWeapAttrib != NULL) {
                 if (CurrWeapAttrib->Info != NULL) {
                     sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, (char *)(CurrWeapAttrib->Info->NameOffset + CurrWeapAttrib->Info->Base));

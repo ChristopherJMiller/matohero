@@ -596,9 +596,9 @@ void MapRoomStuff::Render() {
                     }
                     TempMtx = *(VuMtx *)NuSpecialGetDrawMtx(&NewDoors[i][j]);
                     BaseMtx = *(VuMtx *)NuSpecialGetMtx(&NewDoors[i][j]);
-                    Rel.x = DAT_00652cbc->Pos1740[0] - BaseMtx.m[3][0];
-                    Rel.y = DAT_00652cbc->Pos1740[1] - BaseMtx.m[3][1];
-                    Rel.z = DAT_00652cbc->Pos1740[2] - BaseMtx.m[3][2];
+                    Rel.x = DAT_00652cbc->UseCamMtx.m[3][0] - BaseMtx.m[3][0];
+                    Rel.y = DAT_00652cbc->UseCamMtx.m[3][1] - BaseMtx.m[3][1];
+                    Rel.z = DAT_00652cbc->UseCamMtx.m[3][2] - BaseMtx.m[3][2];
                     NuVecNorm((NUVEC *)&Rel, (NUVEC *)&Rel);
                     Rel.w = 1.0f;
                     VuVecAddScale((VuVec *)TempMtx.m[3], (VuVec *)BaseMtx.m[3], &Rel, TESTDOORSCALE);

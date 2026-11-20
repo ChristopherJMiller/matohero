@@ -187,7 +187,7 @@ void PickupManager::AddPickupsUnlocked() {
         }
     }
     if (DAT_0064e1f8[0x91] != 0) {
-        DAT_00652cbc->Field1178 = 1.0f;
+        DAT_00652cbc->ActivateLevelCompleteFlagTimer = 1.0f;
     }
 }
 

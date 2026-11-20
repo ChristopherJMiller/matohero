@@ -30,32 +30,7 @@ struct GenWeapon {
     void InitWeapon(weapattrib_s *Attrib);
 };
 
-/* The player (PS2: FPSPlayer); the debug menus read a few of its fields. */
-struct FPSPlayer {
-    char pad_000[0x690];
-    unsigned int unk690 : 2;
-    unsigned int ClimbWallMode : 1;
-    char pad_694[0x6e0 - 0x694];
-    VuVec Pos;
-    char pad_6f0[0x1178 - 0x6f0];
-    float Field1178; /* set to 1.0 when the pickups are unlocked from the debug flag */
-    char pad_117c[0x12a4 - 0x117c];
-    /* The current Toa, by element: 0 Tahu (fire: can walk on fire), 1 Gali (water: on
-     * water)...; indexes the Toa weapon levels too. */
-    int Toa;
-    char pad_12a8[0x12c8 - 0x12a8];
-    float Health;
-    char pad_12cc[0x1740 - 0x12cc];
-    /* A second player position (the front end's map room doors face it). */
-    float Pos1740[3];
-    char pad_174c[0x17f0 - 0x174c];
-    GenWeapon *Weapon[6];
-    void TakeEdgeCollisionDamage();
-    void PickupMask(int Id, int Flag);
-    void Func_499040(int Id, int Flag);
-    void ResetToMtx(struct numtx_s *Mtx);
-    void SetHealth(float Health, int Flags);
-};
+#include "player.h"
 
 /* The cutscene manager (cutscn.cpp): only the members the game files call. Play is
  * cutscn.cpp's Trigger (0x420290). */
@@ -180,10 +155,6 @@ struct Unk64ce84 {
     CHARDEF *BossMaskDef;
     char pad_40a8[0x40b0 - 0x40a8];
     int Field40b0;
-};
-
-struct WEAPSET {
-    char pad_000[0x690];
 };
 
 struct DebugSupport {

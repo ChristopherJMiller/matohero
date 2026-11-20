@@ -419,8 +419,8 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
     int i;
 
     Hit = 0;
-    CouldWalkFire = Player != NULL && Player->Toa == 0;
-    CouldWalkWater = Player != NULL && Player->Toa == 1;
+    CouldWalkFire = Player != NULL && Player->CurrentCharacterSlot == 0;
+    CouldWalkWater = Player != NULL && Player->CurrentCharacterSlot == 1;
     if (NumTerrSegs == 0) {
         return 0;
     }

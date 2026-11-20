@@ -1599,7 +1599,7 @@ void LevelManager::ProcessActions() {
         for (i = 0; i < NumActions; i++) {
             if (InsideSpline(Actions[i].Bounds, Pos) != 0) {
                 if ((Actions[i].Puzzle == NULL || IsPuzzleCompleted(Actions[i].Puzzle) == 0) && Actions[i].Action == 1) {
-                    DAT_00652cbc->SetHealth(DAT_00652cbc->Health - 10.0f, 0);
+                    DAT_00652cbc->SetHealth(DAT_00652cbc->PlayerHealth - 10.0f, 0);
                 }
             }
         }
@@ -1769,7 +1769,7 @@ void LevelManager::ProcessCheckpoints() {
     }
     CurrentCheckpointAreaId = -1;
     if (NumCheckpoints != 0 && Skip == 0 && (PL_I(0xf30) & 0x10000000) == 0 && PL_F(0x1480) == 0.0f &&
-        PL_F(0x12cc + DAT_00652cbc->Toa * 4) == 0.0f) {
+        PL_F(0x12cc + DAT_00652cbc->CurrentCharacterSlot * 4) == 0.0f) {
         for (i = 0; i < NumCheckpoints; i++) {
             Check = &CheckpointData[i];
             if (InsideSpline(Check->Bounds, &DAT_00652cbc->Pos) != 0) {
