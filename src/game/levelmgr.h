@@ -427,6 +427,7 @@ struct LevelManager : Thing {
     void ProcessHaloColumn();
     void FinishedProgressTask(void *task);
     PUZZLE *FindNextGoldConstraction();
+    void ResetPuzzlesForCheckpoint(int Indx);
     void FindActions(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void ProcessActions();
     GameProgress *GetCurrentProgressTask();
@@ -470,7 +471,6 @@ struct LevelManager : Thing {
     void ResetShootable(SHOOTABLE *Data);
     void ResetPuzzles();
     void ResetPuzzle(PUZZLE *puzz, int stage);
-    void ResetPuzzlesForCheckpoint(int Indx);
     SHOOTABLEINIT *FindNamedShootableInit(char *Name);
     SHOOTABLE *FindShootableByName(char *name);
     void AddProgressTask(SHOOTABLEINIT *task);

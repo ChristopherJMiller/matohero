@@ -1561,7 +1561,7 @@ static void cbEdResetToSelectedCheckpoint(EDUIMENU *menu, EDUIITEM *item, unsign
 // FUNCTION: BIONICLE 0x44e6d0
 static void cbEdResetCheckpoint(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (item != NULL) {
-        DAT_00652cbc->Func_499040(item->uval, 0);
+        DAT_00652cbc->ResetToCheckpoint(item->uval, 0);
     }
     CloseAllMenus = 1;
 }
