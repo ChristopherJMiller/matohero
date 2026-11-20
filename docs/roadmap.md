@@ -1777,6 +1777,28 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `Game` fields are separate placeholder globals for now (`0x64e1f8` is
       `Game+0x120`...): a `Game.field` operand doesn't match the original's bare address.
 
+- [ ] `game/lev.cpp` (`0x467ad0`–`0x46dfb0`, a Sonnet worker): 224 of 230 exact. The level
+      list helpers (`SetSceneLights`, `FindLevelByName`, both `ChangeLevel`s, tint and
+      ambient lookups) and ~200 level-config parser callbacks (`x*`, non-static so they're
+      emitted; their `cfgtab_*` tables are placeholder globals). Near: `xFMV`/`xPuzzle`
+      (effective); far: `xCreaturePerm` 79%, `xShootableCollRadiusVec` 75%,
+      `xPuzzleRepeat` 62%, `xEndDifficultyLevel` 35%. Left: `LoadLevel` `0x46d140`,
+      `xLevel` `0x46c6b0`, `xCutscene` `0x46ba60`, `xSetDifficultyCreRemap` `0x46c2d0`,
+      `xUpgrade*Lvl` `0x46d6b0`–`0x46d850`, and `0x46da70`–`0x46dfb0` (maybe not lev.cpp).
+      orig/ps2proto/pc_names.csv misnames several callbacks here (`0x4697b0` is
+      `xContextMove`): name them from the fields they write.
+- [ ] `game/things.cpp` (`0x4ac0f0`–`0x4ad580`) and `terrchar.cpp` (`0x4a8e80`–`0x4aaa70`), a
+      Sonnet worker: 26 exact. Things: the per-frame and level hooks (`ProcessThings`,
+      `RenderThings`...); the allocators `AddOnceOnlyThings` `0x4ac0f0`,
+      `AddLevelExtraThing` `0x4ac680`, `AddLevelOnlyThings` `0x4ace50` stay stubs until the
+      ~19 Thing constructors exist (the PC vtable slot is the PS2's minus 1, plus a slot at
+      0x30). TerrainCharacter: `Initialise`, `Activate`, `SetPos`, `Reset`,
+      `UpdateWallNorms`, the constructor (`0x4aa990`; `0x4a9520` is `Render`), `ProcessEnd`;
+      near: `SetPos(VuVec &, int)` 97.5%, `SetMtx` 95% (the folded `NuMtxCopy`); left:
+      `ProcessBegin` `0x4a9b20` and the terrain casts (need the scene manager's casts).
+      `FPSPlayer+0x12a4` is the current Toa (`Toa`: walking on fire or water, and the
+      weapon-level index).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

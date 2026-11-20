@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A free function's return type is part of its decorated name**: a local declaration
+  with the wrong return type gives an unresolved external, not a warning
+  (`RemoveDependanciesThings`).
+- **A `static` global pointer is cached in a register across stores; a non-static one is
+  reloaded**: match the original's reloads (`xContextMove` 62% → 100%), but a pointer
+  used across calls must stay non-static (`Lev`).
+- **Straight-line parser callbacks (GetWord/GetInt/GetFloat, then a store through a global
+  struct pointer) translate mechanically from the asm**: a throwaway script did ~75 of
+  lev.cpp's exactly on the first try.
 - **Statics reachable only through a table are emitted once an extern refers to the
   table**: keep the editor registration (`EdGameChangesDesc`) defined, and every menu
   callback gets emitted and scored.
