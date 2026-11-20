@@ -53,6 +53,13 @@ tools/dupcheck.py
 git add -A src && git commit -m "nu3d/pc/nurndr.c: part 3 (12 exact, 3 near)"   # its own branch only
 ```
 
+Game code (`src/game`): a class belongs to its file's header (`LevelManager` in
+levelmgr.h). A worker that needs another file's class extends the declaration where it
+lives (gamesys.h has partial `Profile`, `FPSPlayer`, `GenWeapon`...) instead of declaring a
+local partial copy: three merges on 2026-11-19 had to reconcile duplicate `GameSystem`,
+`FPSPlayer` and `LEVELSET` definitions and placeholder globals by hand. Placeholder globals
+for another file's data go in `src/stubs/` under the name the owner will use, once known.
+
 Never use `git stash` in a workspace: stashes are shared by all worktrees of the repository,
 so a `pop` with nothing of your own stashed pops another worker's (it happened once).
 
