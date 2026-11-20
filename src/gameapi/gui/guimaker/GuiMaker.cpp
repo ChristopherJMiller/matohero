@@ -7,6 +7,9 @@ extern "C" {
 #include "nulang.h"
 #include "folded.h"
 #include "nufpar.h"
+#include "gamelib/audio.h"
+#include "nurand.h"
+#include "nutrig.h"
 #include "nufmv.h"
 #include "nufilepak.h"
 #include "nurndr.h"
@@ -18,6 +21,8 @@ extern "C" {
 #include <stdlib.h>
 #include <string.h>
 }
+
+extern "C" float SlowButSafeDiv(float Numerator, float Denominator);
 
 /* gameapi/gui/guimaker/GuiMaker.cpp: the menu system's core (the GUI classes, the
  * maker, the data banks). Part 1: 0x4b44a0-. */
@@ -307,8 +312,8 @@ GUIButton::GUIButton() {
     tooltip[1] = NULL;
     tooltip[2] = NULL;
     tooltip[3] = NULL;
-    pc_unknown[0] = 0;
-    pc_unknown[1] = 0;
+    tooltip[4] = NULL;
+    tooltip[5] = NULL;
 }
 
 // FUNCTION: BIONICLE 0x4b50e0
@@ -1177,6 +1182,17 @@ GUIWindow::GUIWindow() {
     depth = -1;
 }
 
+template <class T> T *MemoryPoolAllocator::CreateObject(MemoryPool<T> &Pool, T &Data) {
+    T *obj = NULL;
+    void *mem = Pool.Alloc();
+
+    if (mem != NULL) {
+        obj = new (mem) T(Data);
+        obj->MemPool = &Pool;
+    }
+    return obj;
+}
+
 template <class T> T *MemoryPoolAllocator::CreateObject(MemoryPool<T> &Pool) {
     T *obj = NULL;
     void *mem = Pool.Alloc();
@@ -1187,6 +1203,11 @@ template <class T> T *MemoryPoolAllocator::CreateObject(MemoryPool<T> &Pool) {
     }
     return obj;
 }
+
+// TEMPLATE: BIONICLE 0x4bd3b0
+// MemoryPoolAllocator::CreateObject<GUIInteraction>
+template GUIInteraction *MemoryPoolAllocator::CreateObject<GUIInteraction>(MemoryPool<GUIInteraction> &Pool,
+                                                                           GUIInteraction &Data);
 
 // TEMPLATE: BIONICLE 0x4b64b0
 // MemoryPoolAllocator::CreateObject<GUIInteraction>
@@ -1830,4 +1851,1779 @@ void GUIList::Initialise() {
         num_visible_entries_y = 1;
     }
     num_visible_entries = num_visible_entries_x * num_visible_entries_y;
+}
+
+/* Part 2: 0x4b8780-0x4bda60. */
+
+// FUNCTION: BIONICLE 0x4b8780
+GUIWindow *GUIList::ContainsPoint(float px, float py, int *depth) {
+    float tx = owner->x;
+    float ty = owner->y;
+
+    for (GUIWindow *win = (GUIWindow *)owner->childList.head; win != NULL; win = (GUIWindow *)win->next) {
+        if (win->ContainsPoint(px - tx, py - ty, depth) != NULL) {
+            if (*depth == 0) {
+                return win;
+            }
+            (*depth)--;
+        }
+        if (horizontal) {
+            tx = win->w + space + tx;
+        } else {
+            ty = win->h + space + ty;
+        }
+    }
+    if (px > owner->x && py > owner->y && owner->x + owner->w > px && owner->y + owner->h > py) {
+        if (*depth == 0) {
+            return owner;
+        }
+        (*depth)--;
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x4b8880
+void GUIList::ClearDynamicEntries() {
+    if (dynamic != NULL) {
+        while (owner->childList.m_count > 0) {
+            GUIWindow *w = (GUIWindow *)owner->childList.tail;
+
+            w->ActivateWithoutAnim(0);
+            owner->childList.Remove(w);
+            w->~GUIWindow();
+            w->MemPool->Free(w);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b8910
+GUIWindow *GUIList::SelectNextValidEntry(GUIWindow *cur_sel) {
+    int found = 0;
+    int count;
+    int wraps = 0;
+    GUIWindow *w = cur_sel;
+
+    count = pagescroll ? num_visible_entries_y : 1;
+    if (horizontal) {
+        count = pagescroll ? num_visible_entries_x : 1;
+    }
+    if (cur_sel != NULL) {
+        do {
+            if (count <= 0 && found) {
+                break;
+            }
+            w = (GUIWindow *)w->next;
+            if (w == NULL) {
+                if (looping) {
+                    w = (GUIWindow *)owner->childList.head;
+                } else {
+                    found = 1;
+                }
+                if (wraps > 1) {
+                    found = 1;
+                }
+                wraps++;
+                if (w == NULL) {
+                    break;
+                }
+            }
+            count--;
+            if (!skip_dead_buttons || w->state == 0 || w->state == 1 || (int)w->state == 5 || (int)w->state == 4) {
+                found = 1;
+            }
+        } while (w != NULL);
+    }
+    return w;
+}
+
+// FUNCTION: BIONICLE 0x4b89c0
+GUIWindow *GUIList::SelectPrevValidEntry(GUIWindow *cur_sel) {
+    int found = 0;
+    int count;
+    int wraps = 0;
+    GUIWindow *w = cur_sel;
+
+    count = pagescroll ? num_visible_entries_y : 1;
+    if (horizontal) {
+        count = pagescroll ? num_visible_entries_x : 1;
+    }
+    if (cur_sel != NULL) {
+        do {
+            if (count <= 0 && found) {
+                break;
+            }
+            w = (GUIWindow *)w->prev;
+            if (w == NULL) {
+                if (looping) {
+                    w = (GUIWindow *)owner->childList.tail;
+                } else {
+                    found = 1;
+                }
+                if (wraps > 1) {
+                    found = 1;
+                }
+                wraps++;
+                if (w == NULL) {
+                    break;
+                }
+            }
+            count--;
+            if (!skip_dead_buttons || w->state == 0 || w->state == 1 || (int)w->state == 5 || (int)w->state == 4) {
+                found = 1;
+            }
+        } while (w != NULL);
+    }
+    return w;
+}
+
+// FUNCTION: BIONICLE 0x4bc6c0
+void GUIList::SetSelected(int index) {
+    GUINamed *w;
+
+    i_selected = index;
+    w = owner->childList.head;
+    for (int i = 0; i < index; i++) {
+        if (w == NULL) {
+            return;
+        }
+        w = w->next;
+    }
+    SetSelected((GUIWindow *)w);
+}
+
+// TEMPLATE: BIONICLE 0x4bb430
+// MemoryPoolAllocator::CreateObject<GUIAction>
+template GUIAction *MemoryPoolAllocator::CreateObject<GUIAction>(MemoryPool<GUIAction> &Pool);
+
+/* The linker folded this with CreateObject<GUIAction> (same code). */
+template GUIQuery *MemoryPoolAllocator::CreateObject<GUIQuery>(MemoryPool<GUIQuery> &Pool);
+
+// FUNCTION: BIONICLE 0x4bc910
+void GUIActionList::NewAction(char *name, GUIACTIONFN *fn) {
+    GUIAction *a = MemoryPoolAllocator::CreateObject(theGuiMaker->m_DataBank->ActionPool);
+
+    a->SetName(name);
+    a->fn = fn;
+    Append(a);
+}
+
+// FUNCTION: BIONICLE 0x4bc980
+void GUIQueryList::NewQuery(char *name, GUIQUERYFN *fn) {
+    GUIQuery *q = MemoryPoolAllocator::CreateObject(theGuiMaker->m_DataBank->QueryPool);
+
+    q->SetName(name);
+    q->fn = fn;
+    Append(q);
+}
+
+// FUNCTION: BIONICLE 0x4b6a50
+GUIWindow::GUIWindow(GUIWindow &src) : GUINamed(src) {
+    int i;
+
+    for (i = 0; i < 6; i++) {
+        style[i] = src.style[i];
+    }
+    childList.Clear();
+    parent = NULL;
+    dependency = src.dependency;
+    previous = NULL;
+    active = 0;
+    flags = src.flags;
+    state = src.state;
+    x = src.x;
+    y = src.y;
+    w = src.w;
+    h = src.h;
+    z = src.z;
+    alpha = src.alpha;
+    bolt_on_interaction = NULL;
+    bolt_on_text = NULL;
+    bolt_on_button = NULL;
+    bolt_on_list = NULL;
+    pivx = src.pivx;
+    pivy = src.pivy;
+    angle = src.angle;
+    animtype = src.animtype;
+    animdir = src.animdir;
+    for (i = 0; i < 3; i++) {
+        aangle[i] = src.aangle[i];
+        ax[i] = src.ax[i];
+        ay[i] = src.ay[i];
+        aw[i] = src.aw[i];
+        ah[i] = src.ah[i];
+        aalpha[i] = src.aalpha[i];
+    }
+    alen = src.alen;
+    time = src.time;
+    age = src.age;
+    timeout = src.timeout;
+    icon = src.icon;
+    icon_prev = src.icon_prev;
+    icon_blend = src.icon_blend;
+}
+
+/* The copy constructors are the compiler's (member-wise, a bit field at a time). */
+// SYNTHETIC: BIONICLE 0x4bb590
+// GUIList::GUIList
+
+// SYNTHETIC: BIONICLE 0x4bb6b0
+// GUIText::GUIText
+
+// SYNTHETIC: BIONICLE 0x4bb730
+// GUIButton::GUIButton
+
+/* 0x4bb7e0, GUIInteraction's copy constructor, is the compiler's too, but its name is ambiguous
+ * against the default constructor's, so it has no marker (the code is identical). */
+
+// TEMPLATE: BIONICLE 0x4bb520
+// MemoryPoolAllocator::CreateObject<GUIWindow>
+template GUIWindow *MemoryPoolAllocator::CreateObject<GUIWindow>(MemoryPool<GUIWindow> &Pool, GUIWindow &Data);
+
+// TEMPLATE: BIONICLE 0x4bd320
+// MemoryPoolAllocator::CreateObject<GUIList>
+template GUIList *MemoryPoolAllocator::CreateObject<GUIList>(MemoryPool<GUIList> &Pool, GUIList &Data);
+
+// TEMPLATE: BIONICLE 0x4bd350
+// MemoryPoolAllocator::CreateObject<GUIText>
+template GUIText *MemoryPoolAllocator::CreateObject<GUIText>(MemoryPool<GUIText> &Pool, GUIText &Data);
+
+// TEMPLATE: BIONICLE 0x4bd380
+// MemoryPoolAllocator::CreateObject<GUIButton>
+template GUIButton *MemoryPoolAllocator::CreateObject<GUIButton>(MemoryPool<GUIButton> &Pool, GUIButton &Data);
+
+
+// FUNCTION: BIONICLE 0x4bc9f0
+GuiDataBank::GuiDataBank() {
+    NamedListPool.Setup(&BigBuffer);
+    NamedPool.Setup(&BigBuffer);
+    FontPool.Setup(&BigBuffer);
+    ImagePool.Setup(&BigBuffer);
+    MoviePool.Setup(&BigBuffer);
+    IconPool.Setup(&BigBuffer);
+    StylePool.Setup(&BigBuffer);
+    WindowListPool.Setup(&BigBuffer);
+    WindowPool.Setup(&BigBuffer);
+    TextPool.Setup(&BigBuffer);
+    ButtonPool.Setup(&BigBuffer);
+    ListPool.Setup(&BigBuffer);
+    ActionListPool.Setup(&BigBuffer);
+    ActionPool.Setup(&BigBuffer);
+    QueryListPool.Setup(&BigBuffer);
+    QueryPool.Setup(&BigBuffer);
+    InputPool.Setup(&BigBuffer);
+    DisplayPool.Setup(&BigBuffer);
+    InteractionPool.Setup(&BigBuffer);
+}
+
+// FUNCTION: BIONICLE 0x4bd3e0
+GuiDataBank *GUIMaker::InitDataBanks(GuiMemBuf *mem, int NumDataBanks) {
+    GuiDataBank *banks = (GuiDataBank *)mem->MemAlloc(NumDataBanks * sizeof(GuiDataBank));
+
+    if (banks != NULL && NumDataBanks > 0) {
+        GuiDataBank *p = banks;
+        int i = NumDataBanks;
+
+        do {
+            new (p) GuiDataBank;
+            p++;
+        } while (--i != 0);
+    }
+    return banks;
+}
+
+// FUNCTION: BIONICLE 0x4bd730
+int GUIMaker::ActivateWindow(char *name, int b) {
+    GUIWindow *w = FindWindow(name, 0);
+
+    if (w != NULL) {
+        w->Activate(b);
+        return 1;
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x4bd760
+void GUIMaker::FlashScreen() {
+    // STRING: BIONICLE 0x5d9278
+    GUIWindow *w = FindWindow("flash", 0);
+
+    if (w != NULL) {
+        w->Activate(1);
+    }
+    m_FlashTimer = 0.3f;
+}
+
+// FUNCTION: BIONICLE 0x4bd8f0
+void GUIList::Process(float dt, int b) {
+    int i;
+
+    owner->Animate(dt);
+    if (i_selected < 0) {
+        SetSelected((GUIWindow *)owner->childList.head);
+    }
+    if (owner->active) {
+        CreateDynamicEntries();
+    }
+    if (b != 0) {
+        Update(dt);
+    }
+    i = 0;
+    for (GUIWindow *w = (GUIWindow *)owner->childList.head; w != NULL; w = (GUIWindow *)w->next) {
+        if (w->active) {
+            if (w->bolt_on_button != NULL) {
+                w->Process(dt, i == i_selected);
+            } else {
+                w->Process(dt, b);
+            }
+        }
+        i++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bd9f0
+void GUIList::Activate(int b) {
+    if (b != 0) {
+        CreateDynamicEntries();
+
+        GUIWindow *w = GetSelectedInline();
+
+        if (w == NULL) {
+            w = (GUIWindow *)owner->childList.head;
+        }
+        if (w != NULL && w->bolt_on_button != NULL) {
+            w->bolt_on_button->has_focus = 0;
+        }
+        SetSelected(w);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bda60
+void GUIList::ActivateWithoutAnim(int b) {
+    if (b != 0) {
+        CreateDynamicEntries();
+    } else {
+        ClearDynamicEntries();
+
+        GUIWindow *w = GetSelectedInline();
+
+        if (w != NULL && w->bolt_on_button != NULL) {
+            w->bolt_on_button->has_focus = 0;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bd560
+GUIWindow *GUIMaker::CloneWindow(GUIWindow *template_window) {
+    GUIWindow *w = NULL;
+    GUIWindow *newch;
+    int abort = 0;
+
+    if (template_window == NULL) {
+        return NULL;
+    }
+    if (template_window->type == 7) {
+        w = MemoryPoolAllocator::CreateObject(theGuiMaker->m_DataBank[theGuiMaker->m_DataBankCurrent].WindowPool,
+                                              *template_window);
+        if (w == NULL) {
+            return NULL;
+        }
+        if (template_window->bolt_on_list != NULL) {
+            w->bolt_on_list = MemoryPoolAllocator::CreateObject(
+                theGuiMaker->m_DataBank[theGuiMaker->m_DataBankCurrent].ListPool, *template_window->bolt_on_list);
+            if (w->bolt_on_list != NULL) {
+                w->bolt_on_list->owner = w;
+            } else {
+                abort = 1;
+            }
+        }
+        if (template_window->bolt_on_text != NULL) {
+            w->bolt_on_text = MemoryPoolAllocator::CreateObject(
+                theGuiMaker->m_DataBank[theGuiMaker->m_DataBankCurrent].TextPool, *template_window->bolt_on_text);
+            if (w->bolt_on_text != NULL) {
+                w->bolt_on_text->owner = w;
+            } else {
+                abort = 1;
+            }
+        }
+        if (template_window->bolt_on_button != NULL) {
+            w->bolt_on_button = MemoryPoolAllocator::CreateObject(
+                theGuiMaker->m_DataBank[theGuiMaker->m_DataBankCurrent].ButtonPool, *template_window->bolt_on_button);
+            if (w->bolt_on_button != NULL) {
+                w->bolt_on_button->owner = w;
+            } else {
+                abort = 1;
+            }
+        }
+        if (template_window->bolt_on_interaction != NULL) {
+            w->bolt_on_interaction = MemoryPoolAllocator::CreateObject(
+                theGuiMaker->m_DataBank[theGuiMaker->m_DataBankCurrent].InteractionPool,
+                *template_window->bolt_on_interaction);
+            if (w->bolt_on_interaction == NULL) {
+                abort = 1;
+            }
+        }
+        GUIWindow *link = (GUIWindow *)template_window->childList.head;
+
+        if (link != NULL) {
+            /* The original never advances `link`: it clones the first child until the pools run dry. */
+            for (;;) {
+                newch = CloneWindow(link);
+                if (newch == NULL) {
+                    break;
+                }
+                newch->parent = w;
+                w->childList.Append(newch);
+            }
+        } else if (!abort) {
+            goto done;
+        }
+        DestroyWindow(w);
+        w = NULL;
+    }
+done:
+    w->depth = -1;
+    return w;
+}
+
+// FUNCTION: BIONICLE 0x4bd790
+void GUIList::CreateDynamicEntries() {
+    if (dynamic != NULL) {
+        current_count = 0;
+        dynamic->fn(owner, &current_count, 0);
+        if (current_count < owner->childList.m_count) {
+            do {
+                GUIWindow *w = (GUIWindow *)owner->childList.tail;
+
+                w->ActivateWithoutAnim(0);
+                owner->childList.Remove(w);
+                w->~GUIWindow();
+                w->MemPool->Free(w);
+            } while (current_count < owner->childList.m_count);
+            for (GUIWindow *w = (GUIWindow *)owner->childList.head; w != NULL; w = (GUIWindow *)w->next) {
+                w->SetState((STATE)1);
+            }
+            i_selected = 0;
+            SetSelected((GUIWindow *)owner->childList.head);
+        }
+        if (current_count - owner->childList.m_count > 0) {
+            if (template_win != NULL) {
+                switch (template_win->type) {
+                case 7:
+                case 8:
+                case 9:
+                    break;
+                }
+            }
+        }
+        while (template_win != NULL && current_count > owner->childList.m_count) {
+            GUIWindow *c = theGuiMaker->CloneWindow(template_win);
+
+            if (c == NULL) {
+                break;
+            }
+            owner->childList.Append(c);
+            c->parent = owner;
+            c->Activate(1);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bc520
+void GUIList::SetSelected(GUIWindow *w) {
+    int i;
+
+    if (w != NULL) {
+        if ((int)w->state != 2) {
+            if ((int)w->state == 4 || (int)w->state == 5) {
+                w->SetState((STATE)5);
+            } else {
+                w->SetState((STATE)1);
+            }
+        }
+        if ((int)w->state != 1 && (int)w->state != 5 && skip_dead_buttons) {
+            w = SelectNextValidEntry(w);
+        }
+        if (w != NULL) {
+            i_selected = w->GetDepthFromParent();
+        } else {
+            i_selected = 0;
+        }
+    }
+    for (GUIWindow *c = (GUIWindow *)owner->childList.head; c != NULL; c = (GUIWindow *)c->next) {
+        if (c != w) {
+            if ((int)c->state != 2) {
+                if ((int)c->state == 4 || (int)c->state == 5) {
+                    c->SetState((STATE)4);
+                } else {
+                    c->SetState((STATE)0);
+                }
+            }
+        }
+    }
+    if (i_selected >= 0) {
+        if (pagescroll || i_selected < current_topmost) {
+            current_topmost = i_selected;
+        } else if (i_selected >= current_topmost + num_visible_entries) {
+            current_topmost = i_selected - num_visible_entries + 1;
+        }
+        if (downarrow != NULL) {
+            GUINamed *t = owner->childList.head;
+
+            for (i = 0; i < num_visible_entries + current_topmost - 1; i++) {
+                if (t == NULL) {
+                    break;
+                }
+                t = t->next;
+            }
+            if (t == NULL) {
+                t = w;
+            }
+
+            GUIWindow *r = SelectNextValidEntry((GUIWindow *)t);
+
+            if (r != w && r != NULL) {
+                downarrow->aalpha[0] = 1.0f;
+            } else {
+                downarrow->aalpha[0] = 0.0f;
+            }
+        }
+        if (uparrow != NULL) {
+            GUINamed *t = owner->childList.head;
+
+            for (i = 0; i < current_topmost; i++) {
+                if (t == NULL) {
+                    break;
+                }
+                t = t->next;
+            }
+            if (t == NULL) {
+                t = w;
+            }
+
+            GUIWindow *r = SelectPrevValidEntry((GUIWindow *)t);
+
+            if (r != w && r != NULL) {
+                uparrow->aalpha[0] = 1.0f;
+            } else {
+                uparrow->aalpha[0] = 0.0f;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b9f60
+void GUIMaker::DestroyWindow(GUIWindow *win) {
+    ActiveWindowRemove(win);
+    for (int i = 0; i < m_DataBankCount; i++) {
+        for (GUINamed *link = m_DataBank[i].windows.head; link != NULL; link = link->next) {
+            if (link == win) {
+                m_DataBank[i].windows.Remove(win);
+            }
+        }
+    }
+    win->~GUIWindow();
+    win->MemPool->Free(win);
+}
+
+// FUNCTION: BIONICLE 0x4ba020
+void GUIMaker::Backout(GUIWindow *caller, int count) {
+    GUIWindow *top = GetTopmostParentInline(caller);
+    GUIWindow *prev = top->previous;
+    if (prev != NULL) {
+        if (count > 1 && count < 6) {
+            do {
+                GUIWindow *pp = prev->previous;
+
+                count--;
+                if (pp == NULL) {
+                    break;
+                }
+                prev = pp;
+            } while (count > 1);
+        }
+        m_Backing_Out = 1;
+        top->Activate(0);
+        for (int i = 0; i < 8; i++) {
+            if (newPage[i] == NULL) {
+                newPage[i] = prev;
+                break;
+            }
+        }
+    }
+    top->OnEvent(ON_BACKOUT);
+}
+
+// FUNCTION: BIONICLE 0x4ba340
+void GUIMaker::UnloadDataSet(int set) {
+    m_DataBank[set].UnloadPakFiles();
+    m_DataBank[set].Clear();
+    m_DataBank[set].Clear();
+    m_DataBank[set].m_NumPakFiles = 0;
+    NuStringTableSetBank(set);
+    NuStringTableUnload();
+}
+
+// FUNCTION: BIONICLE 0x4b8590
+void GUIWindowList::Initialise() {
+    for (GUINamed *n = head; n != NULL; n = n->next) {
+        n->Initialise();
+    }
+    for (int i = 0; i < m_count; i++) {
+        GUIWindow *w = (GUIWindow *)head;
+
+        while (w != NULL) {
+            GUIWindow *next = (GUIWindow *)w->next;
+
+            if (next == NULL) {
+                break;
+            }
+            if (w->z < next->z) {
+                Remove(w);
+                w->prev = next;
+                w->next = next->next;
+                if (next->next != NULL) {
+                    next->next->prev = w;
+                    next->next = w;
+                    m_count++;
+                } else {
+                    tail = w;
+                    next->next = w;
+                    m_count++;
+                }
+            } else {
+                w = next;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b8e20
+void GuiDataBank::Clear() {
+    fonts.Clear();
+    images.Clear();
+    movies.Clear();
+    icons.Clear();
+    styles.Clear();
+    windows.Clear();
+    NamedListPool.Reset();
+    NamedPool.Reset();
+    WindowListPool.Reset();
+    ActionListPool.Reset();
+    ActionPool.Reset();
+    FontPool.Reset();
+    ImagePool.Reset();
+    MoviePool.Reset();
+    IconPool.Reset();
+    StylePool.Reset();
+    WindowPool.Reset();
+    InteractionPool.Reset();
+    TextPool.Reset();
+    ButtonPool.Reset();
+    ListPool.Reset();
+    QueryListPool.Reset();
+    QueryPool.Reset();
+    InputPool.Reset();
+    DisplayPool.Reset();
+}
+
+// FUNCTION: BIONICLE 0x4b99e0
+void GuiDataBank::Initialise() {
+    for (GUINamed *n = fonts.head; n != NULL; n = n->next) {
+        n->Initialise();
+    }
+    for (GUINamed *n = images.head; n != NULL; n = n->next) {
+        n->Initialise();
+    }
+    for (GUINamed *n = movies.head; n != NULL; n = n->next) {
+        n->Initialise();
+    }
+    for (GUINamed *n = icons.head; n != NULL; n = n->next) {
+        n->Initialise();
+    }
+    for (GUINamed *n = styles.head; n != NULL; n = n->next) {
+        n->Initialise();
+    }
+    windows.Initialise();
+    m_BusyLoading = 0;
+}
+
+// FUNCTION: BIONICLE 0x4b9a80
+void GUIMaker::Initialise() {
+    for (int i = 0; i < m_DataBankCount; i++) {
+        m_DataBank[i].Initialise();
+    }
+    NuQFntSetCoordinateSystem(NUQFNT_CSMODE_NORMALISED);
+    initialised = 1;
+    stop_sfx = 1;
+}
+
+// FUNCTION: BIONICLE 0x4ba180
+void GUIMaker::LoadDataSet(int set, VARIPTR *Pntr, VARIPTR *End, char *filename) {
+    GUINamed *n;
+
+    m_DataBankCurrent = set;
+    m_DataBank[set].m_BusyLoading = 1;
+    NuMtlSetCurrentRenderPlane(0);
+    CurrentBank().Clear();
+    if (filename == NULL) {
+        filename = CurrentBank().name;
+    }
+    if (filename != NULL) {
+        if (LoadScript(filename)) {
+            Initialise();
+            DataSetLoaded(m_DataBankCurrent);
+        }
+    }
+    for (n = CurrentBank().fonts.head; n != NULL; n = n->next) {
+        n->Load(set, Pntr, End);
+    }
+    CurrentBank().LoadPakFiles();
+    for (n = CurrentBank().images.head; n != NULL; n = n->next) {
+        n->Load(set, Pntr, End);
+    }
+    for (n = CurrentBank().movies.head; n != NULL; n = n->next) {
+        n->Load(set, Pntr, End);
+    }
+    for (n = CurrentBank().icons.head; n != NULL; n = n->next) {
+        n->Initialise();
+    }
+    m_EmptyIcon = FindIcon("Empty");
+    if (m_EmptyIcon != NULL) {
+        // STRING: BIONICLE 0x5d9268
+        m_EmptyIcon = FindIcon("Invis");
+    }
+    CurrentBank().m_BusyLoading = 0;
+}
+
+// FUNCTION: BIONICLE 0x4bbd00
+float GUIWindow::GetAbsoluteY() {
+    float sy = 0.0f;
+
+    for (GUIWindow *p = this; p != NULL; p = p->parent) {
+        GUIWindow *par = p->parent;
+
+        if (par != NULL && par->type == 10) {
+            /* Never taken: a window's parent is a type 7 window. The code reads the list's fields. */
+            GUIList *list = (GUIList *)par;
+
+            if (p->depth < 0) {
+                p->depth = 0;
+                for (GUINamed *n = p->prev; n != NULL; n = n->prev) {
+                    p->depth++;
+                }
+            }
+            sy += (p->h + list->space) * (float)(p->depth - list->current_topmost);
+        }
+        sy += p->y;
+    }
+    return sy;
+}
+
+// FUNCTION: BIONICLE 0x4bcf30
+void GUIMaker::Clear() {
+    for (int i = 0; i < m_DataBankCount; i++) {
+        m_DataBank[i].Clear();
+        m_DataBank[i].m_NumPakFiles = 0;
+        NuStringTableSetBank(i);
+        NuStringTableUnload();
+    }
+    currentDisplay.ix = 0;
+    clear_requested = 0;
+    initialised = 0;
+    for (int i = 0; i < 8; i++) {
+        newPage[i] = NULL;
+    }
+    m_ActiveWindowCount = 0;
+    activewindows.Clear();
+}
+
+// FUNCTION: BIONICLE 0x4b4da0
+int GUIWindow::IsAnimating() {
+    GUIWindow *w = this;
+
+    if (!w->active) {
+        return 0;
+    }
+    for (;;) {
+        if (w->animdir > 0.0f) {
+            if (w->time < w->alen) {
+                w = w->parent;
+                if (w == NULL) {
+                    return 1;
+                }
+            } else {
+                return 0;
+            }
+        } else if (w->animdir < 0.0f) {
+            if (w->time > 0.0f) {
+                w = w->parent;
+                if (w == NULL) {
+                    return 1;
+                }
+            } else {
+                return 0;
+            }
+        } else {
+            w = w->parent;
+            if (w == NULL) {
+                return 0;
+            }
+        }
+        if (!w->active) {
+            return 0;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bc210
+void GUIButton::Update(float dt) {
+    GUIWindow *o;
+    int handled;
+    int i;
+
+    theGuiMaker->m_Tooltip = (unsigned short *)tooltip[owner->state];
+    if (theGuiMaker->input_focus[0] != NULL) {
+        GUIWindow *w;
+
+        /* Walks up from the button itself (the original does, reading past it). */
+        for (w = (GUIWindow *)this; w != NULL; w = w->parent) {
+            if (w == theGuiMaker->input_focus[0]) {
+                break;
+            }
+        }
+        if (w == NULL) {
+            return;
+        }
+    }
+    if (has_focus == 0) {
+        if ((int)owner->state == 4 || (int)owner->state == 5) {
+            owner->SetState((STATE)5);
+        } else {
+            owner->SetState((STATE)1);
+        }
+        owner->OnEvent(ON_SELECTED);
+        has_focus = 1;
+    }
+    o = owner;
+    if (o->IsAnimating()) {
+        return;
+    }
+    handled = 0;
+    if (theGuiMaker->input.Press_DB(ACCEPT) != 0.0f) {
+        if ((int)o->state != 1 && (int)o->state != 5) {
+            if (theGuiMaker->stop_sfx) {
+                // STRING: BIONICLE 0x5d8670
+                PlaySfx("SFX_MENUNOENTRY", NULL);
+            }
+            owner->OnEvent((EVENTTYPE)11);
+        } else {
+            for (i = 0; i < 3; i++) {
+                if (action[i] != NULL) {
+                    action[i]->fn(owner, params[i]);
+                    handled = 1;
+                }
+            }
+            if (handled == 0) {
+                if (slider_stepsize > 0 && theGuiMaker->stop_sfx) {
+                    PlaySfx("SFX_MENUNOENTRY", NULL);
+                }
+            } else {
+                if (theGuiMaker->stop_sfx) {
+                    // STRING: BIONICLE 0x5cad58
+                    PlaySfx("SFX_MENUSELECT", NULL);
+                }
+            }
+        }
+    }
+    if (theGuiMaker->input.Press_DB(CANCEL) != 0.0f) {
+        theGuiMaker->m_BackoutCaller = owner;
+
+        GUIWindow *top = theGuiMaker->GetTopmostParentInline(owner);
+        if (top->previous != NULL && theGuiMaker->stop_sfx) {
+            // STRING: BIONICLE 0x5cac84
+            PlaySfx("SFX_MENUBACK", NULL);
+        }
+    }
+    if (theGuiMaker->input.Press_DB(INFO) != 0.0f) {
+        owner->OnEvent(ON_INFO);
+    }
+    if (slider_stepsize > 0 && owner->state == SELECTED) {
+        if (theGuiMaker->input.Repeat(AX) > 0.0f) {
+            if (theGuiMaker->input.Press(SHIFT) != 0.0f) {
+                slider_value += slider_stepsize * 10;
+            } else {
+                slider_value += slider_stepsize;
+            }
+            if (slider_value > slider_max) {
+                slider_value = slider_max;
+                return;
+            }
+            if (theGuiMaker->stop_sfx) {
+                // STRING: BIONICLE 0x5cad68
+                PlaySfx("SFX_MENUMOVE", NULL);
+            }
+        } else if (theGuiMaker->input.Repeat(AX) < 0.0f) {
+            if (theGuiMaker->input.Press(SHIFT) != 0.0f) {
+                slider_value -= slider_stepsize * 10;
+            } else {
+                slider_value -= slider_stepsize;
+            }
+            if (slider_value < slider_min) {
+                slider_value = slider_min;
+                return;
+            }
+            if (theGuiMaker->stop_sfx) {
+                PlaySfx("SFX_MENUMOVE", NULL);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bc6f0
+void GUIList::Update(float dt) {
+    GUINamed *sel;
+    int jump;
+    GUIWindow *newsel;
+    int axisA;
+    int axisB;
+
+    if (theGuiMaker->input_focus[0] != NULL) {
+        GUIWindow *w;
+
+        /* Walks up from the list itself (the original does, reading past it). */
+        w = (GUIWindow *)this;
+        if (w == NULL) {
+            return;
+        }
+        for (;;) {
+            if (w == theGuiMaker->input_focus[0]) {
+                break;
+            }
+            w = w->parent;
+            if (w == NULL) {
+                return;
+            }
+        }
+    }
+    newsel = NULL;
+    if (i_selected < 0) {
+        return;
+    }
+    sel = owner->childList.head;
+    if (sel == NULL) {
+        return;
+    }
+    for (int i = 0; i < i_selected; i++) {
+        sel = sel->next;
+        if (sel == NULL) {
+            return;
+        }
+    }
+    theGuiMaker->m_CurSelInList = ((GUIWindow *)sel)->GetDepthFromParent();
+    for (GUIWindow *p = ((GUIWindow *)sel)->parent; p != NULL; p = p->parent) {
+        theGuiMaker->m_CurSelWindow = ((GUIWindow *)sel)->parent;
+    }
+    axisA = 1;
+    axisB = 0;
+    if (num_visible_entries_x > 1) {
+        jump = num_visible_entries_y;
+    } else {
+        jump = 1;
+    }
+    if (horizontal) {
+        axisB = 1;
+        axisA = 0;
+        if (num_visible_entries_y > 1) {
+            jump = num_visible_entries_x;
+        } else {
+            jump = 0;
+        }
+    }
+    if (jump == 1) {
+        jump = 0;
+    }
+    if (theGuiMaker->input.Repeat(axisA) > 0.0f) {
+        newsel = SelectNextValidEntry((GUIWindow *)sel);
+    } else if (theGuiMaker->input.Repeat(axisA) < 0.0f) {
+        newsel = SelectPrevValidEntry((GUIWindow *)sel);
+    }
+    if (theGuiMaker->input.Repeat(axisB) > 0.0f) {
+        newsel = (GUIWindow *)sel;
+        while (jump > 0) {
+            newsel = (GUIWindow *)newsel->next;
+            jump--;
+            if (newsel == NULL) {
+                return;
+            }
+        }
+    } else if (theGuiMaker->input.Repeat(axisB) < 0.0f) {
+        newsel = (GUIWindow *)sel;
+        while (jump > 0) {
+            newsel = (GUIWindow *)newsel->prev;
+            jump--;
+            if (newsel == NULL) {
+                return;
+            }
+        }
+    }
+    if (newsel != NULL && newsel != (GUIWindow *)sel) {
+        if (newsel->bolt_on_button != NULL && theGuiMaker->stop_sfx) {
+            PlaySfx("SFX_MENUMOVE", NULL);
+        }
+        SetSelected(newsel);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b9ad0
+void GUIMaker::ProcessInput(float dt) {
+    unsigned int cancel;
+    unsigned int accept;
+    GUIInput *in;
+    unsigned int over;
+    int type;
+    float v;
+
+    if (!suppressControls && m_BackoutRequested == NULL) {
+        if (gui_input_blocked_65251c != 0 || gui_input_blocked_6a7b78 != 0 || anyWindowsAnimating) {
+            input.Clear();
+            return;
+        }
+        in = &input;
+        in->release = 0;
+        in->repeat = 0;
+        accept = 0x40;
+        cancel = 0x10;
+        if (theGuiMaker->button_config == 1) {
+            accept = 0x20;
+            cancel = 0x40;
+        }
+        over = m_AcceptOverride;
+        if (over != 0) {
+            accept = over;
+            m_AcceptOverride = 0;
+        }
+        if ((gui_pad_651e20->paddata_db & accept) == 0) {
+            in->Set(ACCEPT, 0.0f, dt);
+            if ((gui_pad_651e20->paddata & cancel) == 0) {
+                in->Set(CANCEL, 0.0f, dt);
+                if ((char)gui_pad_651e20->paddata_db < 0) {
+                    v = 1.0f;
+                } else {
+                    v = 0.0f;
+                }
+                type = INFO;
+            } else {
+                v = 1.0f;
+                type = CANCEL;
+            }
+        } else {
+            v = 1.0f;
+            type = ACCEPT;
+        }
+        in->Set(type, v, dt);
+        if ((gui_pad_651e20->paddata & 0xf) == 0) {
+            v = 0.0f;
+        } else {
+            v = 1.0f;
+        }
+        in->Set(SHIFT, v, dt);
+        if ((char)(gui_pad_651e20->paddata >> 8) < 0) {
+            v = -1.0f;
+        } else if ((gui_pad_651e20->paddata & 0x2000) == 0) {
+            v = 0.0f;
+        } else {
+            v = 1.0f;
+        }
+        in->Set(AX, v, dt);
+        if ((gui_pad_651e20->paddata & 0x1000) == 0) {
+            if ((gui_pad_651e20->paddata & 0x4000) != 0) {
+                in->Set(AY, 1.0f, dt);
+                return;
+            }
+            in->Set(AY, 0.0f, dt);
+            return;
+        }
+        in->Set(AY, -1.0f, dt);
+    } else {
+        input.press = 0;
+        input.press_db = 0;
+        if ((int)m_BackoutRequested > 0) {
+            m_BackoutRequested = (GUINamed *)((int)m_BackoutRequested - 1);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bd040
+void GUIMaker::Process(float dt) {
+    int i;
+    int n;
+
+    if (!exit) {
+        if (m_FlashTimer > 0.0f) {
+            m_FlashTimer -= dt;
+        } else {
+            m_FlashTimer = 0.0f;
+        }
+        if (editor_launched) {
+            editor_launched = 0;
+            gui_input_blocked_65251c = 1;
+            theGuiMaker->render_gui = 0;
+        }
+        if (!anyWindowsAnimating) {
+            m_Backing_Out = 0;
+        }
+        i = 0;
+        if (gui_input_blocked_65251c != 0) {
+            input.Clear();
+        } else {
+            ProcessInput(dt);
+        }
+        anyWindowsAnimatingLastFrame = anyWindowsAnimating;
+        anyWindowsAnimating = 0;
+        if (m_SpecialEffectWin != NULL) {
+            float t = m_SpecialEffectTime - dt;
+
+            m_SpecialEffectTime = t;
+            if (t <= 0.0f) {
+                m_SpecialEffectWin = NULL;
+                m_SpecialEffectTime = 0.0f;
+            }
+        }
+        for (; i < m_DataBankCount; i++) {
+            for (GUINamed *m = m_DataBank[i].movies.head; m != NULL; m = m->next) {
+                m->Process(dt, 1);
+            }
+        }
+        n = m_ActiveWindowCount;
+        if (n > 32) {
+            n = 32;
+        }
+        for (i = n - 1; i >= 0; i--) {
+            if (m_ActiveWindowList[i] != NULL) {
+                m_ActiveWindowList[i]->Process(dt, 1);
+            }
+        }
+        if (m_BackoutCaller != NULL) {
+            GUIWindow *top = GetTopmostParentInline(m_BackoutCaller);
+            GUIWindow *prev = top->previous;
+
+            if (prev != NULL) {
+                m_Backing_Out = 1;
+                top->Activate(0);
+                for (i = 0; i < 8; i++) {
+                    if (newPage[i] == NULL) {
+                        newPage[i] = prev;
+                        break;
+                    }
+                }
+            }
+            top->OnEvent(ON_BACKOUT);
+            m_BackoutCaller = NULL;
+        }
+        if (clear_requested) {
+            Clear();
+        }
+        for (i = 0; i < 8; i++) {
+            if (newPage[i] != NULL) {
+                newPage[i]->Activate(1);
+                newPage[i] = NULL;
+            }
+        }
+        for (i = m_DeathWindowCount - 1; i >= 0; i--) {
+            if (m_DeathWindowList[i] != NULL) {
+                DestroyWindow(m_DeathWindowList[i]);
+                m_DeathWindowList[i] = NULL;
+            }
+        }
+        m_DeathWindowCount = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b73c0
+void GUIWindow::Animate(float dt) {
+    float t;
+    int start;
+    int end;
+    float g;
+
+    age = dt + age;
+    if (timeout > 0.0f && age > timeout && animdir >= 0.0f) {
+        Activate(0);
+    }
+    if (animdir > 0.0f && dependency != NULL && !dependency->FinishedAnimating()) {
+        dt = 0.0f;
+    }
+    if (icon != icon_prev && icon != NULL && icon->image != NULL && icon->image->loaded) {
+        if (alen <= 0.0f) {
+            icon_blend = 1.0f;
+        } else {
+            icon_blend = dt / alen + icon_blend;
+        }
+    }
+    dt = dt * animdir;
+    if (animtype == CHILDREN) {
+        dt = dt + time;
+        time = dt;
+        if (time <= 0.0f) {
+            time = 0.0f;
+            ActivateWithoutAnim(0);
+        } else if (time >= alen) {
+            time = alen;
+        }
+        x = ax[0];
+        y = ay[0];
+        w = aw[0];
+        h = ah[0];
+        alpha = aalpha[0];
+        angle = aangle[0];
+        return;
+    }
+    if (animdir > 0.0f) {
+        dt = dt + time;
+        time = dt;
+        if (time > alen) {
+            time = alen;
+            animdir = 0.0f;
+            OnEvent(ON_OPENED);
+        } else if (!(flags & FLAG_NOBLOCKINPUT)) {
+            theGuiMaker->anyWindowsAnimating = 1;
+        }
+        t = time / alen;
+        if (animtype == ACCELERATE) {
+            t = 1.0f - NuTrigTable[((int)(16384.0f + t * 16384.0f) >> 1) & 0x7fff];
+        }
+        if (animtype == DECELERATE) {
+            t = NuTrigTable[((int)(t * 16384.0f) >> 1) & 0x7fff];
+        }
+        start = 0;
+        end = 1;
+        if (theGuiMaker->m_Backing_Out) {
+            end = 2;
+        }
+        g = 1.0f - t;
+        if (animtype == JUDDER) {
+            x = NuRandFloat() * g * 40.0f + (g * ax[end] + t * ax[start]);
+            y = NuRandFloat() * g * 40.0f + (g * ay[end] + t * ay[start]);
+        } else {
+            x = g * ax[end] + t * ax[start];
+            y = g * ay[end] + t * ay[start];
+        }
+        w = g * aw[end] + t * aw[start];
+        h = g * ah[end] + t * ah[start];
+        alpha = g * aalpha[end] + t * aalpha[start];
+        angle = g * aangle[end] + t * aangle[start];
+    } else if (animdir < 0.0f) {
+        dt = dt + time;
+        time = dt;
+        if ((flags & FLAG_HOLD) && time < 0.01f) {
+            time = 0.01f;
+        }
+        if (time <= 0.0f) {
+            time = 0.0f;
+            ActivateWithoutAnim(0);
+        } else if (!(flags & FLAG_NOBLOCKINPUT)) {
+            theGuiMaker->anyWindowsAnimating = 1;
+        }
+        t = time / alen;
+        if (animtype == ACCELERATE) {
+            t = 1.0f - NuTrigTable[((int)(16384.0f + t * 16384.0f) >> 1) & 0x7fff];
+        }
+        if (animtype == DECELERATE) {
+            t = NuTrigTable[((int)(t * 16384.0f) >> 1) & 0x7fff];
+        }
+        end = 2;
+        if (theGuiMaker->m_Backing_Out) {
+            end = 1;
+        }
+        g = 1.0f - t;
+        x = g * ax[end] + t * ax[0];
+        y = g * ay[end] + t * ay[0];
+        w = g * aw[end] + t * aw[0];
+        h = g * ah[end] + t * ah[0];
+        alpha = g * aalpha[end] + t * aalpha[0];
+        angle = g * aangle[end] + t * aangle[0];
+    } else {
+        x = ax[0];
+        y = ay[0];
+        w = aw[0];
+        h = ah[0];
+        alpha = aalpha[0];
+        angle = aangle[0];
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b7940
+void GUIWindow::Render() {
+    GUIQuery *q;
+
+    if (parent == NULL && theGuiMaker->m_Widescreen != 0) {
+        if (flags & FLAG_WIDESCREEN_LEFT) {
+            theGuiMaker->m_CurrentWidescreenMode = 2;
+            theGuiMaker->PhysToVirtualRatioWidth = theGuiMaker->PhysToVirtualRatioWidth_16_9;
+            theGuiMaker->physicalDisplay.x = gui_wide_x_6a7b70;
+        } else if (flags & FLAG_WIDESCREEN_RIGHT) {
+            theGuiMaker->m_CurrentWidescreenMode = 3;
+            theGuiMaker->PhysToVirtualRatioWidth = theGuiMaker->PhysToVirtualRatioWidth_16_9;
+            theGuiMaker->physicalDisplay.x = theGuiMaker->PhysToVirtualOffset_16_9 * 2.0f + gui_wide_x_6a7b70;
+        } else if (flags & FLAG_WIDESCREEN_CENTRE) {
+            theGuiMaker->m_CurrentWidescreenMode = 1;
+            theGuiMaker->PhysToVirtualRatioWidth = theGuiMaker->PhysToVirtualRatioWidth_16_9;
+            theGuiMaker->physicalDisplay.x = gui_wide_x_6a7b70 + theGuiMaker->PhysToVirtualOffset_16_9;
+        } else {
+            theGuiMaker->m_CurrentWidescreenMode = 0;
+            theGuiMaker->PhysToVirtualRatioWidth = theGuiMaker->PhysToVirtualRatioWidth_4_3;
+            theGuiMaker->physicalDisplay.x = gui_wide_x_6a7b70;
+        }
+    }
+    q = FindQueryInline(Q_POSX);
+    if (q != NULL) {
+        q->fn(this, &x, -1);
+    }
+    q = FindQueryInline(Q_POSY);
+    if (q != NULL) {
+        q->fn(this, &y, -1);
+    }
+    q = FindQueryInline(Q_WIDTH);
+    if (q != NULL) {
+        q->fn(this, &w, -1);
+    }
+    q = FindQueryInline(Q_HEIGHT);
+    if (q != NULL) {
+        q->fn(this, &h, -1);
+    }
+    q = FindQueryInline(Q_ANGLE);
+    if (q != NULL) {
+        q->fn(this, &angle, -1);
+    }
+    q = FindQueryInline(Q_ALPHA);
+    if (q != NULL) {
+        q->fn(this, &alpha, -1);
+    }
+    q = FindQueryInline(Q_STYLE);
+    if (q != NULL) {
+        q->fn(this, &style[0], -1);
+    }
+    if (animdir >= 0.0f) {
+        q = FindQueryInline(Q_ICON);
+        if (q != NULL) {
+            GUIIcon *old = icon_prev;
+
+            icon_prev = icon;
+            q->fn(this, &icon, -1);
+            if (icon == icon_prev) {
+                icon_prev = old;
+            } else {
+                if (old != icon) {
+                    if (icon != NULL && icon->image != NULL) {
+                        icon->image->IncRef();
+                    }
+                    if (old != icon_prev) {
+                        if (old != NULL && old->image != NULL) {
+                            old->image->refcount--;
+                        }
+                    }
+                }
+                icon_blend = 0.0f;
+            }
+            if (icon_blend > 1.0f) {
+                if (icon_prev != NULL && icon_prev->image != NULL) {
+                    icon_prev->image->refcount--;
+                }
+                icon_blend = 1.0f;
+                icon_prev = icon;
+            }
+        }
+    }
+    if (bolt_on_list != NULL) {
+        bolt_on_list->Render();
+        return;
+    }
+
+    GUIDisplay display = *theGuiMaker->currentDisplay.Top();
+
+    display.x = display.x + x;
+    display.y = display.y + y;
+    display.w = w;
+    display.h = h;
+    display.a = display.a * alpha;
+    display.ang = display.ang + angle;
+    theGuiMaker->currentDisplay.Push(display);
+    Draw();
+    if (this == theGuiMaker->m_SpecialEffectWin) {
+        float scale = 1.5f - theGuiMaker->m_SpecialEffectTime;
+        GUIDisplay special_display = *theGuiMaker->currentDisplay.Top();
+
+        special_display.w = w;
+        special_display.h = h;
+        special_display.x = special_display.x + (w - scale * w) * 0.5f + x;
+        special_display.y = special_display.y + (h - scale * h) * 0.5f + y;
+        special_display.s = special_display.s * scale;
+        special_display.a = special_display.a * theGuiMaker->m_SpecialEffectTime;
+        theGuiMaker->currentDisplay.Push(special_display);
+        Draw();
+        theGuiMaker->currentDisplay.Pop();
+    }
+    for (GUIWindow *c = (GUIWindow *)childList.head; c != NULL; c = (GUIWindow *)c->next) {
+        if (c->active) {
+            c->Render();
+        }
+    }
+    theGuiMaker->currentDisplay.Pop();
+}
+
+// FUNCTION: BIONICLE 0x4b8a70
+void GUIList::Render() {
+    float sx;
+    float sy;
+    int vis;
+    GUINamed *sel;
+
+    GUIDisplay display = *theGuiMaker->currentDisplay.Top();
+
+    display.x = display.x + owner->x;
+    display.y = display.y + owner->y;
+    display.w = owner->w;
+    display.h = owner->h;
+    display.a = display.a * owner->alpha;
+    theGuiMaker->currentDisplay.Push(display);
+    owner->Draw();
+    sy = 0.0f;
+    sx = 0.0f;
+    vis = 1;
+    if (i_selected >= 0) {
+        sel = owner->childList.head;
+        if (sel != NULL) {
+            for (int i = 0; i < i_selected; i++) {
+                sel = sel->next;
+                if (sel == NULL) {
+                    goto children;
+                }
+            }
+            if (horizontal) {
+                float t = (float)current_topmost;
+
+                t = t * ((GUIWindow *)sel)->w;
+                t = (t - scrollOffset) * 0.4f + scrollOffset;
+                scrollOffset = t;
+                sx = 0.0f - t;
+                theGuiMaker->currentDisplay.Top()->x = theGuiMaker->currentDisplay.Top()->x - t;
+            } else {
+                float t = (float)current_topmost;
+
+                t = t * ((GUIWindow *)sel)->h;
+                t = (t - scrollOffset) * 0.4f + scrollOffset;
+                scrollOffset = t;
+                sy = 0.0f - t;
+                theGuiMaker->currentDisplay.Top()->y = theGuiMaker->currentDisplay.Top()->y - t;
+            }
+        }
+    }
+children:
+    for (GUIWindow *c = (GUIWindow *)owner->childList.head; c != NULL; c = (GUIWindow *)c->next) {
+        if (c->active) {
+            if (constrainX) {
+                if (sx + c->x < 0.0f) {
+                    vis = 0;
+                }
+                if (sx + c->w + c->x > owner->w) {
+                    theGuiMaker->currentDisplay.Top()->x = theGuiMaker->currentDisplay.Top()->x - sx;
+                    sx = 0.0f;
+                    theGuiMaker->currentDisplay.Top()->y = space + c->h + theGuiMaker->currentDisplay.Top()->y;
+                    sy = space + c->h + sy;
+                }
+            }
+            if (constrainY) {
+                if (sy + c->y < 0.0f) {
+                    vis = 0;
+                }
+                if (sy + c->h + c->y > owner->h) {
+                    goto advance;
+                }
+            }
+            if (vis) {
+                c->Render();
+                if (horizontal) {
+                    theGuiMaker->currentDisplay.Top()->x = space + theGuiMaker->currentDisplay.Top()->x;
+                    sx = sx + space;
+                } else {
+                    theGuiMaker->currentDisplay.Top()->y = space + theGuiMaker->currentDisplay.Top()->y;
+                    sy = sy + space;
+                }
+            }
+        }
+    advance:
+        if (horizontal) {
+            sx = sx + c->w;
+            theGuiMaker->currentDisplay.Top()->x = theGuiMaker->currentDisplay.Top()->x + c->w;
+        } else {
+            sy = sy + c->h;
+            theGuiMaker->currentDisplay.Top()->y = theGuiMaker->currentDisplay.Top()->y + c->h;
+        }
+        vis = 1;
+    }
+    theGuiMaker->currentDisplay.Pop();
+}
+
+// FUNCTION: BIONICLE 0x4bb890
+void GUIIcon::Draw(float sx, float sy, float sw, float sh, float angle, float px, float py, NUCOLOUR32 c) {
+    float u0 = 0.0f;
+    float v0 = 0.0f;
+    float u1 = 0.0f;
+    float v1 = 0.0f;
+    void *mtl = NULL;
+    NUCOLOUR32 col2;
+
+    if (image != NULL) {
+        if (!image->loaded) {
+            return;
+        }
+        mtl = image->mtl;
+        if (mtl != NULL) {
+            u0 = u;
+            u1 = w + u;
+            v0 = v;
+            v1 = h + v;
+        }
+    }
+    if (movie != NULL) {
+        movie->visible = 1;
+        if (movie->fmvmtl != NULL) {
+            float *fm = (float *)movie->fmvmtl;
+
+            mtl = *(void **)fm;
+            u0 = fm[3];
+            u1 = fm[4];
+            v0 = fm[1];
+            v1 = fm[2];
+        }
+    }
+    if (mtl == NULL && !theGuiMaker->editmode) {
+        return;
+    }
+    if (col == 0x7f7f7f7f) {
+        col2 = c;
+    } else {
+        col2 = ((((((((unsigned int)col >> 24) & 0xff) * (((unsigned int)c >> 24) & 0xff)) / 127) << 8) |
+                 ((((unsigned int)col >> 16) & 0xff) * (((unsigned int)c >> 16) & 0xff)) / 127)
+                << 8 |
+                ((((unsigned int)col >> 8) & 0xff) * (((unsigned int)c >> 8) & 0xff)) / 127)
+                   << 8 |
+               ((unsigned int)col & 0xff) * ((unsigned int)c & 0xff) / 127;
+    }
+    theGuiMaker->DrawBox(sx, sy, sw, sh, u0, v0, u1, v1, angle, px, py, col2, mtl);
+}
+
+/* Game code (inline on PS2): a / b, or 0 when either is 0. The gamelib and the AI call it too. */
+// FUNCTION: BIONICLE 0x4b44b0
+extern "C" float SlowButSafeDiv(float Numerator, float Denominator) {
+    if (Numerator != 0.0f && Denominator != 0.0f) {
+        return Numerator / Denominator;
+    }
+    return 0.0f;
+}
+
+// FUNCTION: BIONICLE 0x4bba30
+void GUIWindow::Draw() {
+    GUIStyle *s;
+    NUCOLOUR32 col;
+    NUCOLOUR32 colprev;
+    NUCOLOUR32 stylecol;
+    int a1;
+    int a2;
+
+    if (OnEvent(ON_DRAW_OVERRIDE)) {
+        return;
+    }
+    s = style[state];
+    if (s != NULL && ((unsigned char *)&s->bkgColour)[3] != 0) {
+        stylecol = s->bkgColour;
+        col = stylecol;
+        if (theGuiMaker->editmode_flashing) {
+            col = NuRand(&gui_nurand_6a7ea8);
+        }
+        if (icon_prev != NULL && icon_prev != icon) {
+            float a = (float)((col >> 24) & 0xff);
+
+            a1 = (int)(a * icon_blend);
+            a2 = (int)((1.0f - icon_blend) * a);
+            colprev = stylecol;
+            if (icon == NULL || !icon->solid) {
+                colprev = (a2 << 24) | (col & 0xffffff);
+            }
+            icon_prev->Draw(0.0f, 0.0f, w, h, angle, pivx, pivy, colprev);
+            col = (col & 0xffffff) | (a1 << 24);
+        }
+        if (icon != NULL) {
+            if (!(flags & FLAG_ANIMPIV)) {
+                icon->Draw(0.0f, 0.0f, w, h, 0.0f, pivx, pivy, col);
+            } else {
+                float fx = SlowButSafeDiv(w, aw[1]) * pivx;
+                float fy = SlowButSafeDiv(h, ah[1]) * pivy;
+
+                icon->Draw(0.0f, 0.0f, w, h, 0.0f, fx, fy, col);
+            }
+        } else if (s->bkgIcon != NULL) {
+            s->bkgIcon->Draw(0.0f, 0.0f, w, h, 0.0f, pivx, pivy, col);
+        } else {
+            theGuiMaker->DrawBox(0.0f, 0.0f, w, h, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, pivx, pivy, s->bkgColour,
+                                 theGuiMaker->editMtlAlpha);
+        }
+    } else if (theGuiMaker->editmode) {
+        theGuiMaker->DrawBox(0.0f, 0.0f, w, h, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, pivx, pivy, 0, theGuiMaker->editMtlAlpha);
+    }
+    if (s != NULL && s->brdrColour != 0 && angle == 0.0f) {
+        theGuiMaker->DrawBox(-1.0f, -1.0f, w + 2.0f, h + 1.0f, s->brdrColour, theGuiMaker->editMtlAlpha);
+    }
+    OnEvent(ON_DRAW);
+    if (bolt_on_button != NULL) {
+        bolt_on_button->Draw();
+    }
+    if (bolt_on_text != NULL) {
+        bolt_on_text->Draw();
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b46e0
+void GUIMaker::PreScanCallback(int a, int b, int c, int d) {
+    if (m_PreScanCallback != NULL) {
+        m_PreScanCallback(a, b, c, d);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4bbd80
+void GUIText::Draw() {
+    NUWCHAR *txt;
+    NUWCHAR *cur;
+    NUWCHAR *end;
+    NUWCHAR *p;
+    GUIStyle *s;
+    GUIQuery *q;
+    GUIWindow *top;
+    NUCOLOUR32 colour;
+    float mw;
+    float mh;
+    float x;
+    float y;
+    float k;
+    float lineH;
+    float baseline;
+    float lineStep;
+    float total;
+    float fh;
+    float fb;
+    int param;
+    int n;
+    int lines;
+    int origin;
+    int r;
+    unsigned char alpha;
+    char code[64];
+
+    param = 0;
+    q = owner->GetQueryForType(Q_TEXT, &param);
+    if (q != NULL) {
+        q->fn(owner, &wtext, param);
+    }
+    mw = owner->w;
+    txt = wtext;
+    mh = owner->h;
+    s = owner->style[owner->state];
+    if (txt != NULL && s != NULL && s->font != NULL && s->font->qfnt != NULL) {
+        if (DoPreScanForCode) {
+            r = theGuiMaker->PreScanStringW(txt, code, gui_prescan_buf_6a7eb0);
+            if (r >= 0) {
+                theGuiMaker->PreScanCallback((int)owner, r, (int)code, (int)gui_prescan_buf_6a7eb0);
+                txt = gui_prescan_buf_6a7eb0;
+            }
+        }
+        NuQFntPushPrintMode(3);
+        NuQFntSet((NUQFNT *)s->font->qfnt);
+        theGuiMaker->SetFontScale(s, s->fontScale[0], s->fontScale[1]);
+        fh = NuQFntHeight((NUQFNT *)s->font->qfnt);
+        fb = NuQFntBaseline((NUQFNT *)s->font->qfnt);
+        colour = s->fontColour;
+        k = theGuiMaker->PhysToVirtualRatioHeight * 16.0f;
+        lineH = k * fh;
+        alpha = (unsigned char)((unsigned int)colour >> 24);
+        baseline = k * fb;
+        n = 0;
+        for (p = txt; *p != 0; p++) {
+            if (p[0] == 0x5c && p[1] == 0x6e) {
+                n++;
+            }
+        }
+        lines = n + 1;
+        lineStep = fh * theGuiMaker->virtualDisplay.h * 0.5f;
+        total = (float)n * lineStep * 0.5f;
+        cur = txt;
+        while (lines != 0) {
+            origin = 0;
+            end = NULL;
+            for (p = cur; *p != 0; p++) {
+                if (p[0] == 0x5c && p[1] == 0x6e) {
+                    *p = 0;
+                    end = p;
+                    break;
+                }
+            }
+            if (this->alignment == 3) {
+                x = margin_x;
+                mw = mw - (margin_x + margin_x);
+            } else if (this->alignment == 4) {
+                origin = 1;
+                x = owner->w - margin_x;
+                mw = mw - (margin_x + margin_x);
+            } else if (this->alignment != 5) {
+                origin = 2;
+                x = owner->w * 0.5f;
+                mw = mw - (margin_x + margin_x);
+            } else {
+                x = margin_x;
+                mw = mw + mw;
+                margin_x = margin_x - 1.0f;
+                if (margin_x < -owner->w) {
+                    margin_x = owner->w;
+                }
+            }
+            if (this->valignment == 0) {
+                y = (lineH - baseline) * 0.5f;
+                y = y + margin_y;
+                mh = mh - (margin_y + margin_y);
+            } else if (this->valignment == 2) {
+                y = ((owner->h - margin_y) - baseline) - (lineH - baseline) * 0.5f;
+                mh = mh - (margin_y + margin_y);
+            } else if (this->valignment != 5) {
+                y = ((owner->h - baseline) - (lineH - baseline)) * 0.5f;
+                y = total + y;
+                y = y + margin_y;
+                mh = mh - (margin_y + margin_y);
+            } else {
+                y = margin_y;
+                if (margin_y < 0.0f) {
+                    alpha = (unsigned char)(int)((lineH + margin_y) * (float)alpha / lineH);
+                    colour = (alpha << 24) | (colour & 0xffffff);
+                } else if (owner->h - lineH < margin_y) {
+                    alpha = (unsigned char)(int)((owner->h - margin_y) * (float)alpha / lineH);
+                    colour = (alpha << 24) | (colour & 0xffffff);
+                }
+                margin_y = margin_y - 0.5f;
+                if (margin_y < -lineH) {
+                    margin_y = owner->h;
+                }
+            }
+            total = total - lineStep;
+            top = theGuiMaker->GetTopmostParentInline(owner);
+            if (owner->state == 1) {
+                theGuiMaker->DrawText(x, y, origin, colour, cur, s, mw, mh, &top->textPixelsWide);
+            } else {
+                theGuiMaker->DrawText(x, y, origin, colour, cur, s, mw, mh, NULL);
+            }
+            lines--;
+            if (end != NULL) {
+                *end = 0x5c;
+                cur = end + 2;
+            }
+        }
+        NuQFntPopPrintMode();
+    }
 }

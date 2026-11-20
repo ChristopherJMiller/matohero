@@ -4,6 +4,9 @@
 extern "C" {
 #include "nutypes.h"
 #include "nufpar.h"
+#include "nupad.h"
+#include "nurndr.h"
+#include "nurand.h"
 #include "nustring.h"
 #include <string.h>
 }
@@ -82,6 +85,8 @@ enum EVENTTYPE {
     ON_PROCESS = 12
 };
 
+enum INPUTTYPE { AX = 0, AY = 1, ACCEPT = 2, CANCEL = 3, SHIFT = 4, INFO = 5, NUM_INPUTTYPES = 6 };
+
 enum FLAGS {
     FLAG_NOBLOCKINPUT = 1,
     FLAG_ANIMPIV = 2,
@@ -133,6 +138,12 @@ struct MemoryPoolBase {
     int FreeCount;
 
     void Initialise();
+    __forceinline void Reset() {
+        Pool = NULL;
+        PoolSize = 0;
+        AllocCount = 0;
+        FreeCount = 0;
+    }
     void *Alloc();
     __inline void Free(void *p) {
         AllocCount--;
@@ -142,7 +153,23 @@ struct MemoryPoolBase {
     }
 };
 
-template <class T> struct MemoryPool : MemoryPoolBase {};
+template <class T> struct MemoryPool : MemoryPoolBase {
+    __inline MemoryPool() {
+        Memory = NULL;
+        Pool = NULL;
+        PoolSize = 0;
+        BlockSize = sizeof(T);
+        MaxPoolSize = 0;
+        MinPoolSize = 0;
+    }
+    /* The data bank constructor sets a pool up and fills it in one go. */
+    __forceinline void Setup(GuiMemBuf *mem) {
+        Memory = mem;
+        MaxPoolSize = 0;
+        MinPoolSize = 0;
+        Initialise();
+    }
+};
 
 // VTABLE: BIONICLE 0x5d06b8
 class MemoryPoolAllocator {
@@ -152,6 +179,7 @@ public:
     __inline MemoryPoolAllocator() { MemPool = NULL; }
     virtual ~MemoryPoolAllocator();
     template <class T> static T *CreateObject(MemoryPool<T> &Pool);
+    template <class T> static T *CreateObject(MemoryPool<T> &Pool, T &Data);
 };
 
 class GUIWindow;
@@ -178,6 +206,11 @@ public:
     char type;
     int initialised;
 
+    GUINamed() {}
+    GUINamed(GUINamed &src) {
+        name_gui = src.name_gui;
+        type = src.type;
+    }
     virtual void SetName(char *name);
     /* MSVC puts overloaded virtuals in the vtable in reverse order of declaration: the
      * PS2's GetName() comes second in the slots, so it is declared first. */
@@ -202,6 +235,22 @@ struct CSListHeader {
         }
     }
     void Insert(GUINamed *n, GUINamed *before);
+
+    __forceinline void Remove(GUINamed *n) {
+        if (n->next != NULL) {
+            n->next->prev = n->prev;
+        } else {
+            tail = n->prev;
+        }
+        if (n->prev != NULL) {
+            n->prev->next = n->next;
+        } else {
+            head = n->next;
+        }
+        n->next = NULL;
+        n->prev = NULL;
+        m_count--;
+    }
 
     __forceinline void Append(GUINamed *n) {
         n->next = NULL;
@@ -229,6 +278,7 @@ public:
 class GUIWindowList : public GUINamedList {
 public:
     void InsertWindow(GUIWindow *w);
+    void Initialise();
 };
 
 template <class T, int N> struct CStack {
@@ -353,6 +403,7 @@ public:
 
     GUIIcon();
     void Animate(float dt);
+    void Draw(float sx, float sy, float sw, float sh, float angle, float px, float py, NUCOLOUR32 c);
     virtual void Initialise();
 };
 
@@ -390,6 +441,38 @@ public:
 
     virtual ~GUIInput() {}
     void Set(int type, float v, float dt);
+    /* The original clears the whole object, vtable pointer included. */
+    __inline void Clear() {
+        memset(this, 0, sizeof(GUIInput));
+        repeatDelay = 0.3f;
+        repeatRepeat = 0.1f;
+    }
+    __inline float Get(int type) { return value[type]; }
+    /* The original also has an out-of-line copy of Press at 0x4b5210 (the inline budget ran out in GUIButton::Update). */
+    __inline float Press(int type) {
+        if (press & (1 << type)) {
+            return value[type];
+        }
+        return 0.0f;
+    }
+    __inline float Press_DB(int type) {
+        if (press_db & (1 << type)) {
+            return value[type];
+        }
+        return 0.0f;
+    }
+    __inline float Repeat(int type) {
+        if (repeat & (1 << type)) {
+            return value[type];
+        }
+        return 0.0f;
+    }
+    __inline float Release(int type) {
+        if (release & (1 << type)) {
+            return value[type];
+        }
+        return 0.0f;
+    }
 };
 
 /* The linker folded this class's vtable with GUIWindowList's (0x5d9098, annotated there). */
@@ -408,7 +491,10 @@ class GUIText : public MemoryPoolAllocator {
 public:
     GUIWindow *owner;
     char type;
-    NUWCHAR *wtext;
+    union {
+        NUWCHAR *wtext;
+        unsigned short *utext;
+    };
     unsigned char alignment;
     unsigned char valignment;
     float margin_x;
@@ -425,8 +511,7 @@ class GUIButton : public MemoryPoolAllocator {
 public:
     GUIWindow *owner;
     char type;
-    void *tooltip[4];
-    int pc_unknown[2];
+    void *tooltip[6];
     short slider_value;
     short slider_stepsize;
     short slider_min;
@@ -476,7 +561,14 @@ public:
     virtual void Initialise();
     virtual void Activate(int b);
     virtual void ActivateWithoutAnim(int b);
+    GUIWindow *SelectNextValidEntry(GUIWindow *cur_sel);
+    GUIWindow *SelectPrevValidEntry(GUIWindow *cur_sel);
+    void ClearDynamicEntries();
+    void CreateDynamicEntries();
+    void SetSelected(int index);
     GUIWindow *GetSelected();
+    /* GetSelected's body, for the callers that inline it (defined after GUIWindow). */
+    __forceinline GUIWindow *GetSelectedInline();
     void SetUpArrow(GUIWindow *w);
     void SetDownArrow(GUIWindow *w);
     void SetSelected(GUIWindow *w);
@@ -526,6 +618,7 @@ public:
     float icon_blend;
 
     GUIWindow();
+    GUIWindow(GUIWindow &src);
     void CreateBoltOnInteraction();
     void OnActivate();
     void OnDeactivate();
@@ -553,10 +646,28 @@ public:
         return depth;
     }
     int FinishedAnimating();
+    int IsAnimating();
     float GetStartX();
     float GetTextPixelsWide();
     float GetCurrentY();
     GUIQuery *GetQueryForType(int type, int *p);
+    /* GetQueryForType's search, for the callers that inline it. */
+    __forceinline GUIQuery *FindQueryInline(int type) {
+        GUIQuery *q = NULL;
+
+        if (bolt_on_interaction != NULL) {
+            for (int i = 0; i < 3; i++) {
+                if (bolt_on_interaction->query[i] == NULL) {
+                    break;
+                }
+                if (bolt_on_interaction->querytype[i] == type) {
+                    q = bolt_on_interaction->query[i];
+                    break;
+                }
+            }
+        }
+        return q;
+    }
     void SetCurrentPos(float xx, float yy);
     virtual GUIWindow *ContainsPoint(float x, float y, int *depth);
     virtual GUIWindow *ContainsRotRectPoint(float x, float y, int *depth);
@@ -569,6 +680,23 @@ public:
     virtual void Draw();
 };
 
+__forceinline GUIWindow *GUIList::GetSelectedInline() {
+    if (i_selected >= 0) {
+        GUINamed *w = owner->childList.head;
+
+        if (w != NULL) {
+            for (int i = 0; i < i_selected; i++) {
+                w = w->next;
+                if (w == NULL) {
+                    return NULL;
+                }
+            }
+            return (GUIWindow *)w;
+        }
+    }
+    return NULL;
+}
+
 /* A script pak file (PS2 guipackbuffer). */
 struct GuiPackBuffer {
     char *Name;
@@ -580,8 +708,14 @@ struct GuiPackBuffer {
     VARIPTR BufferEnd;
 };
 
+class GUIDisplay;
+
 struct GuiDataBank {
-    char pad0[0xa0];
+    MemoryPool<GUINamedList> NamedListPool;
+    MemoryPool<GUINamed> NamedPool;
+    MemoryPool<GUIWindowList> WindowListPool;
+    MemoryPool<GUIActionList> ActionListPool;
+    MemoryPool<GUIAction> ActionPool;
     MemoryPool<GUIFont> FontPool;
     MemoryPool<GUIImage> ImagePool;
     MemoryPool<GUIMovie> MoviePool;
@@ -592,7 +726,10 @@ struct GuiDataBank {
     MemoryPool<GUIText> TextPool;
     MemoryPool<GUIButton> ButtonPool;
     MemoryPool<GUIList> ListPool;
-    char pad2[0x260 - 0x1e0];
+    MemoryPool<GUIQueryList> QueryListPool;
+    MemoryPool<GUIQuery> QueryPool;
+    MemoryPool<GUIInput> InputPool;
+    MemoryPool<GUIDisplay> DisplayPool;
     char name[32];
     GUINamedList fonts;
     GUINamedList images;
@@ -604,6 +741,9 @@ struct GuiDataBank {
     GuiPackBuffer m_PakFile[40];
     int m_BusyLoading;
 
+    GuiDataBank();
+    void Clear();
+    void Initialise();
     void LoadPakFile(int slot);
     void LoadPakFiles();
     void UnloadPakFiles();
@@ -661,7 +801,7 @@ public:
     int suppressControls : 1;
     int pad : 2;
     GUINamed *m_BackoutRequested;
-    int pc_unknown18;
+    GUIWindow *m_BackoutCaller;
     GuiStringFile string_table_files[19];
     int current_language;
     int button_config;
@@ -705,7 +845,11 @@ public:
     GUIIcon *m_EmptyIcon;
     int m_UseRawScripts;
     int m_AcceptOverride;
-    char pad5[0x1038 - 0x1024];
+    int m_Widescreen;
+    float m_WideMultiplier;
+    int m_CurrentWidescreenMode;
+    int m_CurSelInList;
+    GUIWindow *m_CurSelWindow;
     void (*m_PreScanCallback)(int, int, int, int);
 
     GuiDataBank &CurrentBank() { return m_DataBank[m_DataBankCurrent]; }
@@ -750,15 +894,42 @@ public:
     void CloseAllWindowsImmediately(GUIWindow *except);
     int AnyWindowsActive();
     GUIWindow *GetTopmostParent(GUIWindow *w);
+    __forceinline GUIWindow *GetTopmostParentInline(GUIWindow *w) {
+        for (; w != NULL; w = w->parent) {
+            if (w->parent == NULL) {
+                return w;
+            }
+        }
+        return NULL;
+    }
     char *GetCurrentLanguageString();
     void PreScanCallback(int a, int b, int c, int d);
     void SetFontScale(GUIStyle *s, float scalex, float scaley);
     static void SetFontFile(char *pName);
     void DrawSolidBG();
+    void DrawBox(float x, float y, float w, float h, NUCOLOUR32 c, void *mtl);
+    void DrawText(float x, float y, int origin, NUCOLOUR32 c, NUWCHAR *fmt, GUIStyle *s, float max_width, float max_height,
+                  float *pixels_wide);
+    void DrawBox(float x, float y, float w, float h, float u0, float v0, float u1, float v1, float angle, float px,
+                 float py, NUCOLOUR32 c, void *mtl);
 
     /* Virtual (640x480) to screen coordinates, in the PS2's 1/16 pixel units. */
     __inline int GuiToScreenX(float x) { return (int)((physicalDisplay.x + x) * PhysToVirtualRatioWidth * 16.0f); }
     __inline int GuiToScreenY(float y) { return (int)((physicalDisplay.y + y) * PhysToVirtualRatioHeight * 16.0f); }
+
+    static void Create(int NumDataBanks);
+    static GuiDataBank *InitDataBanks(GuiMemBuf *mem, int NumDataBanks);
+    int ActivateWindow(char *name, int b);
+    void FlashScreen();
+    void Process(float dt);
+    void ProcessInput(float dt);
+    void Initialise();
+    void Clear();
+    void LoadDataSet(int set, VARIPTR *Pntr, VARIPTR *End, char *filename);
+    void UnloadDataSet(int set);
+    void DataSetLoaded(int set); /* src/stubs/0x5292e0.cpp */
+    GUIWindow *CloneWindow(GUIWindow *template_window);
+    void DestroyWindow(GUIWindow *win);
 
     static char *guiTypeName[22];
 };
@@ -774,6 +945,15 @@ union GUIPTR {
 };
 
 extern GUIMaker *theGuiMaker;
+extern NUPAD *gui_pad_651e20;
+extern int gui_input_blocked_65251c;
+extern int gui_input_blocked_6a7b78;
+extern float gui_wide_x_6a7b70;
+extern NURAND gui_nurand_6a7ea8;
+extern NUWCHAR gui_prescan_buf_6a7eb0[256];
+
+void GUI_AddGenericActions(GUIMaker *pGUIMaker);
+void GUI_AddGenericQueries(GUIMaker *pGUIMaker);
 
 void GuiSetVirtualKeyboardLetters(void *letters);
 int GUIGetInt(NUFPAR *fp);
