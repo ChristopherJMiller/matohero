@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A store kept inside a loop needs a non-static global**: with `static`, MSVC sinks the
+  store out of the loop (`ResetParts`'s `i_part`).
+- **Uninitialised globals are communal, so their order in the exe isn't source order**:
+  when `cmp reg, offset` operands look swapped, the two names are swapped
+  (`part_page_on`/`part_page_used`, `InitParts`).
+- **Each block's own `NUMTX`/`NUVEC` locals get their own slots** (MSVC 7.1 doesn't share
+  them between blocks): declaring them per block took `UpdateParts` 39% → 86%.
+- **`s.x = s.y = s.z = v;` stores z, then y, then x.**
 - **An inline method whose argument is provably non-null loses its `if (p)` test**, so the
   original's inlined copies differ from its out-of-line call (`DynoScene::AddJoint`:
   `JointList.AddHead(J)` inlined in two cases, `Island::AddJoint(J)` called in the others).
