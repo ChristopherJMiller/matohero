@@ -224,6 +224,15 @@ def main():
         funcs[name] = (int(e["address"], 16), status, obj)
         display[name] = e["name"]
     orig_of = {n: f[0] for n, f in funcs.items()}
+    # A function can have more than one public name: an /alternatename alias (C code calling
+    # a C++ function, vfx_ed.c's cbEdLevelDestroyOnSelect) sits next to the decorated name.
+    # by_recomp keeps one of them; callers of the other need its original address too.
+    names_at = collections.defaultdict(list)
+    for pname, (addr, _, _) in publics.items():
+        names_at[addr].append(pname)
+    for n in list(funcs):
+        for alias in names_at[publics[n][0]]:
+            orig_of.setdefault(alias, funcs[n][0])
     obj_paths = {p.name: p for p in (BUILD / "obj").rglob("*.obj")}
 
     # Annotated globals -> the symbol their object defines (static or not).
