@@ -104,7 +104,7 @@ struct charanimsemhandler_s {
 typedef charanimsemhandler_s CHARANIMSEMHANDLER;
 
 typedef void charpoifn(struct charinst_s *i, NUMTX *mtx, void *data, struct charanimpoiinfo_s *poi);
-typedef void charbasepoidataparsefn(void);
+typedef void charbasepoidataparsefn(NUFPAR *fp, struct charanimpoiinfo_s *poi);
 
 struct charanimpoidatahandler_s {
     char *name;
@@ -301,7 +301,7 @@ struct charjointreq_s {
 };
 typedef charjointreq_s CHARJOINTREQ;
 
-typedef void charpostrndrfn(void);
+typedef void charpostrndrfn(struct charinst_s *i, NUMTX *mtx_array);
 
 struct tbrinfo_s {
     NUVEC offset;
@@ -367,7 +367,7 @@ struct chariteratepoi_s {
 };
 typedef chariteratepoi_s CHARITERATOR;
 
-typedef void (*CHARBASEMODULEINIT)(void);
+typedef void (*CHARBASEMODULEINIT)(int id, VARIPTR *ptr, VARIPTR end);
 typedef void (*CHARBASEMODULEFN)(CHARINST *i, void *data);
 
 struct charmodulefuncs_s {
@@ -417,7 +417,42 @@ void charbaseFreeInst(CHARINST *ci);
 void charbaseModuleAlloc(CHARINST *i);
 CHARINST *charbaseAllocInstByCharDef(CHARDEF *cd);
 void charbaseModuleUpdate(CHARINST *i);
-int charbaseAddModule(CHARMODULE *module);
+int charbaseAddModule(CHARMODULE *module, VARIPTR *ptr, VARIPTR end);
+
+/* charbaseInit's tag list (a 0-terminated list of tag, value pairs). Only
+ * CB_CHARMAXANIMFLAGS is a name from the original (a string in xSetAnimFlag); the rest
+ * are ours, after the globals each one sets. */
+enum {
+    CB_END = 0,
+    CB_CHARMAXCHARDEFS = 1,
+    CB_CHARMAXANIMS = 2,
+    CB_CHARMAXANIMNEXTS = 3,
+    CB_CHARMAXANIMSEMS = 4,
+    CB_CHARMAXANIMENTRYS = 5,
+    CB_CHARMAXANIMGROUPS = 6,
+    CB_CHARMAXINSTS = 7,
+    CB_CHARMAXPOIDEFS = 8,
+    CB_CHARMAXPOIREQS = 9,
+    CB_CHARMAXANIMPOIS = 10,
+    CB_CHARMAXJOINTDEFS = 11,
+    CB_CHARMAXJOINTREQS = 12,
+    CB_STRINGALLOC = 13,
+    CB_APPDATAALLOC = 14,
+    CB_APPDATAFREE = 15,
+    CB_APPDATAPARSE = 16,
+    CB_USEPAKFILE = 17,
+    CB_DONTUSEPAKFILE = 18,
+    CB_CHARMAXANIMLAYERS = 19,
+    CB_CHARMAXPOIDATAHANDLERS = 20,
+    CB_CHARMAXSEMHANDLERS = 21,
+    CB_CHARMAXANIMSFXS = 22,
+    CB_SFXPLAY = 23,
+    CB_SFXLOOKUP = 24,
+    CB_MODULE = 25,
+    CB_ALLOC = 26,
+    CB_CHARMAXANIMFLAGS = 27
+};
+void charbaseInit(VARIPTR *ptr, VARIPTR end, ...);
 int charbaseIteratePOIData(CHARDEF *cd, charpoifn *handler, CHARITERATOR *i, void **rv);
 int charbaseGetTotalModuleDataSize(void);
 int charbaseIterateAnimEntries(CHARDEF *cd, CHARITERATOR *i, CHARANIMENTRY **rv);

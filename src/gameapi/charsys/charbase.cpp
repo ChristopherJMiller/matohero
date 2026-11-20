@@ -1,6 +1,9 @@
 #include "charsys/charbase.h"
 
 extern "C" {
+#include "nurndr.h"
+#include "nuvu0.h"
+#include "nutrig.h"
 #include "numem.h"
 #include "nufile.h"
 #include "nufpar.h"
@@ -14,6 +17,7 @@ extern "C" {
 #include "nuvec.h"
 #include "folded.h"
 #include <stdarg.h>
+#include <float.h>
 #include <stdio.h>
 #include <string.h>
 }
@@ -22,6 +26,7 @@ extern "C" {
 
 extern "C" void tbrRelease(int idx);
 int charbaseSetAnim(CHARINST *i, int state, int flags);
+int charbaseEvalInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval);
 
 // GLOBAL: BIONICLE 0x6c5f64
 static int char_anim_buffer_pos;
@@ -199,6 +204,36 @@ static CHARANIMPOIINFO *char_anim_pois;
 // GLOBAL: BIONICLE 0x6c1a34
 static int char_anim_poi_cnt;
 
+// GLOBAL: BIONICLE 0x6c5f54
+static int maxanimpois;
+
+// GLOBAL: BIONICLE 0x6c194c
+static int maxchardefs;
+
+// GLOBAL: BIONICLE 0x6c196c
+static int maxcharanims;
+
+// GLOBAL: BIONICLE 0x6c1500
+static int maxcharinsts;
+
+// GLOBAL: BIONICLE 0x6c1a14
+static int maxpoireqs;
+
+// GLOBAL: BIONICLE 0x6c5f34
+static int maxjointreqs;
+
+// GLOBAL: BIONICLE 0x6c5f2c
+static int maxcharanimpoidatahandlers;
+
+// GLOBAL: BIONICLE 0x6c1a30
+static int maxcharanimsemhandlers;
+
+// GLOBAL: BIONICLE 0x6c5f5c
+int charbase_draw_terr_obj;
+
+// GLOBAL: BIONICLE 0x6c5f60
+int charbase_draw_collision;
+
 // GLOBAL: BIONICLE 0x6c5f58
 static CHARANIMSEM *char_anim_sems;
 
@@ -253,8 +288,14 @@ CHARMODULEINFO char_modules[32];
 // GLOBAL: BIONICLE 0x6c1920
 NULSTHDR *charinst_pool;
 
+// GLOBAL: BIONICLE 0x6c5f30
+static CHARPOIREQ *poireqs;
+
 // GLOBAL: BIONICLE 0x6c1a64
 static CHARPOIREQ *poireqs_free;
+
+// GLOBAL: BIONICLE 0x6c1a60
+static CHARJOINTREQ *jointreqs;
 
 // GLOBAL: BIONICLE 0x6c1a58
 static CHARJOINTREQ *jointreqs_free;
@@ -350,6 +391,21 @@ static short AllocCharAnim(CHARDEF *cd, char *name, int bsa, int noload) {
     cd->anim_cnt++;
     char_anim_cnt++;
     return (short)n;
+}
+
+static __inline short FindAnimGroup(CHARDEF *cd, short name) {
+    CHARANIMGROUP *ag;
+    char *txt;
+    int n;
+
+    ag = cd->anim_groups;
+    txt = cd->text_base + name;
+    for (n = 0; n < cd->anim_group_cnt; ag++, n++) {
+        if (NuStrICmp(cd->text_base + ag->name, txt) == 0) {
+            return (short)n;
+        }
+    }
+    return -1;
 }
 
 // FUNCTION: BIONICLE 0x4c5740
@@ -1402,11 +1458,11 @@ static void xEndAnimGroup(NUFPAR *fp) {
     cur_anim_entry = NULL;
 }
 
-/* The parts of this file not decompiled yet; their stubs are in src/stubs. */
-void xActivatePOI(NUFPAR *fp);
-void xActivatePOIOnce(NUFPAR *fp);
-void xActivateGlobalPOI(NUFPAR *fp);
-void xEndCharacter(NUFPAR *fp);
+/* Defined at the end of the file (the cfgtab tables above use them). */
+static void xActivatePOI(NUFPAR *fp);
+static void xActivatePOIOnce(NUFPAR *fp);
+static void xActivateGlobalPOI(NUFPAR *fp);
+static void xEndCharacter(NUFPAR *fp);
 
 static void xAnimGroup(NUFPAR *fp);
 
@@ -2071,6 +2127,291 @@ CHARANIMNEXT *EvalNextAnim(CHARINST *i, CHARANIMSTATE *st, CHARANIMENTRY *en, in
     return NULL;
 }
 
+// FUNCTION: BIONICLE 0x4c8650
+int charbaseSetAnim(CHARINST *i, int state, int flags) {
+    CHARANIMSTATE *cas;
+    CHARANIMNEXT *next;
+    float lock_before_time;
+    float cycle;
+    float next_blend_val;
+    float blend_time;
+    float endframe;
+    CHARDEF *cd;
+    CHARANIMSTATE cur_state;
+    CHARANIMENTRY *entry;
+
+    next_blend_val = 0.0f;
+    if (i == NULL) {
+        return -1;
+    }
+    if (state < 0) {
+        return i->cur_state.state;
+    }
+    cd = i->cd;
+    if (i->anim_pair) {
+        i->blend_val = 0.0f;
+        i->next_state.state = -1;
+        i->next_state.group = NULL;
+        i->next_state.entry = NULL;
+        i->next_state.sem_db = 0;
+        i->next_state.poi_db = 0;
+        i->next_state.hold_at_end = 0;
+        i->anim_pair = 0;
+    }
+    cas = &i->cur_state;
+    i->state_cache = -1;
+    if (state != i->cur_state.state || (flags & 4) || i->next_state.state != -1) {
+        if ((flags & 2) == 0 && i->cur_state.state != -1) {
+            next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, i->cur_state.state);
+            if (next != NULL && next->autoselect && next->autoalways) {
+                return i->cur_state.state;
+            }
+        }
+        if ((flags & 1) == 0 && i->cur_state.state != -1) {
+            if (state == i->next_state.state && (flags & 4) == 0) {
+                return i->cur_state.state;
+            }
+            entry = i->cur_state.entry;
+            blend_time = entry->blend_out_time;
+            if (i->next_state.state != -1) {
+                if (i->blend_val > 0.5f) {
+                    next_blend_val = 1.0f - i->blend_val;
+                    cur_state = i->next_state;
+                } else {
+                    next_blend_val = i->blend_val;
+                    cur_state = i->cur_state;
+                }
+                entry = &cd->anim_entries[i->cd->anim_groups[state].entries];
+                lock_before_time = cur_state.lock_before_time;
+                next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, state);
+                if (next != NULL) {
+                    if (next->entry >= 0) {
+                        entry = &cd->anim_entries[next->entry];
+                    }
+                    if (next->lock_before_time >= 0.0f) {
+                        lock_before_time = next->lock_before_time;
+                    }
+                    if (next->hold) {
+                        i->cur_state.hold_at_end = 1;
+                    }
+                }
+                if (lock_before_time > 0.0f && cur_state.entry != NULL && (flags & 2) == 0) {
+                    endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cur_state.entry->anim].anim);
+                    if (endframe <= 0.0f) {
+                        endframe = 1.0f;
+                    }
+                    if (cur_state.time / endframe < lock_before_time) {
+                        return i->cur_state.state;
+                    }
+                }
+                if (entry->blend_pri < i->next_state.entry->blend_pri) {
+                    return i->cur_state.state;
+                }
+            }
+            i->blend_val = next_blend_val;
+            i->next_state.state = -1;
+            i->next_state.group = NULL;
+            i->next_state.entry = NULL;
+            i->next_state.loopcnt = 0;
+            i->next_state.sem_db = 0;
+            i->next_state.poi_db = 0;
+            i->next_state.hold_at_end = 0;
+            cas = &i->next_state;
+            if (i->cur_state.state == -1) {
+                cas = &i->cur_state;
+            }
+            cas->state = state;
+            cas->realtime = 1.0f;
+            cas->time = 1.0f;
+            cas->cycle_time = 0.0f;
+            cas->group = NULL;
+            cas->entry = NULL;
+            cas->lock_before_time = -1.0f;
+            cas->sem_db = 0;
+            cas->poi_db = 0;
+            cas->hold_at_end = 0;
+            if (cd->anim_group_cnt != 0) {
+                cas->group = &cd->anim_groups[state];
+                if (cas->group->entry_cnt != 0) {
+                    cas->entry = &cd->anim_entries[i->cd->anim_groups[state].entries];
+                    lock_before_time = i->cur_state.lock_before_time;
+                    if (flags & 8) {
+                        endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cas->entry->anim].anim);
+                        cas->time = endframe;
+                        cas->cycle_time = 1.0f;
+                    }
+                    next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, state);
+                    if (next != NULL) {
+                        if (next->entry >= 0) {
+                            cas->entry = &cd->anim_entries[next->entry];
+                            if (next->next_group >= 0) {
+                                cas->state = next->next_group;
+                                cas->group = &cd->anim_groups[next->next_group];
+                            }
+                        }
+                        if (next->lock_before_time >= 0.0f) {
+                            lock_before_time = next->lock_before_time;
+                        }
+                        if (next->hold) {
+                            i->cur_state.hold_at_end = 1;
+                        }
+                    }
+                    if (lock_before_time > 0.0f && i->cur_state.entry != NULL && (flags & 2) == 0) {
+                        endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[i->cur_state.entry->anim].anim);
+                        if (endframe <= 0.0f) {
+                            endframe = 1.0f;
+                        }
+                        if (i->cur_state.time / endframe < lock_before_time) {
+                            cas->group = NULL;
+                            cas->entry = NULL;
+                            cas->sem_db = 0;
+                            cas->poi_db = 0;
+                            cas->state = -1;
+                            cas->hold_at_end = 0;
+                            return i->cur_state.state;
+                        }
+                    }
+                    entry = cas->entry;
+                    cas->rate = entry->rate;
+                    cas->run_vel.x = entry->run_vel.x;
+                    cas->run_vel.y = entry->run_vel.y;
+                    cas->run_vel.z = entry->run_vel.z;
+                    if (cas->run_vel.x == FLT_MAX) {
+                        cas->run_vel.x = i->cur_state.run_vel.x;
+                    }
+                    if (cas->run_vel.y == FLT_MAX) {
+                        cas->run_vel.y = i->cur_state.run_vel.y;
+                    }
+                    if (cas->run_vel.z == FLT_MAX) {
+                        cas->run_vel.z = i->cur_state.run_vel.z;
+                    }
+                    if (cas->run_vel.x == FLT_MAX) {
+                        cas->run_vel.x = 0.0f;
+                    }
+                    if (cas->run_vel.y == FLT_MAX) {
+                        cas->run_vel.y = 0.0f;
+                    }
+                    if (cas->run_vel.z == FLT_MAX) {
+                        cas->run_vel.z = 0.0f;
+                    }
+                    if (blend_time < 0.0f) {
+                        blend_time = cas->entry->blend_time;
+                    }
+                    entry = cas->entry;
+                    cas->blend_vel.x = entry->blend_vel.x;
+                    cas->blend_vel.y = entry->blend_vel.y;
+                    cas->blend_vel.z = entry->blend_vel.z;
+                    cas->blend_time = blend_time;
+                    entry = cas->entry;
+                    cas->vel_sin_scale = entry->vel_sin_scale;
+                    cas->vel_sin_offset = entry->vel_sin_offset;
+                    cas->vel_sin_apply = entry->vel_sin_apply;
+                    cas->lock_before_time = entry->lock_before_time;
+                    cas->frozen = 0;
+                    if (next != NULL) {
+                        endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[entry->anim].anim);
+                        if (endframe <= FLT_EPSILON) {
+                            endframe = 1.0f;
+                        }
+                        cas->realtime = next->entry_time;
+                        cas->time = next->entry_time;
+                        cas->cycle_time = cas->time / endframe;
+                        if (next->blend_time >= 0.0f) {
+                            cas->blend_time = next->blend_time;
+                        }
+                        if (next->use_blend_vel) {
+                            cas->blend_vel.x = next->blend_vel.x;
+                            cas->blend_vel.y = next->blend_vel.y;
+                            cas->blend_vel.z = next->blend_vel.z;
+                        }
+                        if (next->use_run_vel) {
+                            cas->run_vel.x = next->run_vel.x;
+                            cas->run_vel.y = next->run_vel.y;
+                            cas->run_vel.z = next->run_vel.z;
+                            if (next->vel_sin_scale != 0.0f) {
+                                cas->vel_sin_scale = next->vel_sin_scale;
+                                cas->vel_sin_offset = next->vel_sin_offset;
+                                cas->vel_sin_apply = next->vel_sin_apply;
+                            }
+                        }
+                        if (next->match_cycle && i->cur_state.entry != NULL) {
+                            cas->realtime = i->cur_state.realtime;
+                            cycle = i->cur_state.cycle_time;
+                            cas->cycle_time = cycle;
+                            cas->time = cycle * endframe;
+                        }
+                        if (cas != &i->cur_state && next->freeze_current) {
+                            i->cur_state.rate = 0.0f;
+                        }
+                        if (cas->blend_time == 0.0f) {
+                            i->cur_state = *cas;
+                            i->blend_val = 0.0f;
+                            cas->group = NULL;
+                            cas->entry = NULL;
+                            cas->sem_db = 0;
+                            cas->poi_db = 0;
+                            cas->state = -1;
+                            cas->hold_at_end = 0;
+                            return i->cur_state.state;
+                        }
+                    }
+                }
+            }
+        } else {
+            i->blend_val = 0.0f;
+            i->next_state.state = -1;
+            i->next_state.group = NULL;
+            i->next_state.entry = NULL;
+            i->next_state.sem_db = 0;
+            i->next_state.poi_db = 0;
+            i->next_state.hold_at_end = 0;
+            i->cur_state.realtime = 1.0f;
+            i->cur_state.time = 1.0f;
+            i->cur_state.state = state;
+            i->cur_state.cycle_time = 0.0f;
+            i->cur_state.group = NULL;
+            i->cur_state.entry = NULL;
+            i->cur_state.sem_db = 0;
+            i->cur_state.poi_db = 0;
+            i->cur_state.hold_at_end = 0;
+            i->cur_state.loopcnt = 0;
+            if (cd->anim_group_cnt != 0) {
+                i->cur_state.group = &cd->anim_groups[state];
+                if (i->cur_state.group->entry_cnt != 0) {
+                    i->cur_state.entry = &cd->anim_entries[i->cd->anim_groups[state].entries];
+                    i->cur_state.rate = i->cur_state.entry->rate;
+                    i->cur_state.run_vel.x = i->cur_state.entry->run_vel.x;
+                    i->cur_state.run_vel.y = i->cur_state.entry->run_vel.y;
+                    i->cur_state.run_vel.z = i->cur_state.entry->run_vel.z;
+                    if (i->cur_state.run_vel.x == FLT_MAX) {
+                        i->cur_state.run_vel.x = 0.0f;
+                    }
+                    if (i->cur_state.run_vel.y == FLT_MAX) {
+                        i->cur_state.run_vel.y = 0.0f;
+                    }
+                    if (i->cur_state.run_vel.z == FLT_MAX) {
+                        i->cur_state.run_vel.z = 0.0f;
+                    }
+                    i->cur_state.vel_sin_scale = i->cur_state.entry->vel_sin_scale;
+                    i->cur_state.vel_sin_offset = i->cur_state.entry->vel_sin_offset;
+                    i->cur_state.vel_sin_apply = i->cur_state.entry->vel_sin_apply;
+                    i->cur_state.blend_vel.x = i->cur_state.entry->blend_vel.x;
+                    i->cur_state.blend_vel.y = i->cur_state.entry->blend_vel.y;
+                    i->cur_state.blend_vel.z = i->cur_state.entry->blend_vel.z;
+                    i->cur_state.lock_before_time = i->cur_state.entry->lock_before_time;
+                    i->cur_state.frozen = 0;
+                    i->cur_state.hold_at_end = 0;
+                    if ((flags & 8) && cd->anims[i->cur_state.entry->anim].anim != NULL) {
+                        i->cur_state.time = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[i->cur_state.entry->anim].anim);
+                        i->cur_state.cycle_time = 1.0f;
+                    }
+                }
+            }
+        }
+    }
+    return i->cur_state.state;
+}
+
 // FUNCTION: BIONICLE 0x4c8eb0
 void charbaseModuleFree(CHARINST *i) {
     int n;
@@ -2192,6 +2533,492 @@ void charbaseModuleUpdate(CHARINST *i) {
         if (char_modules[n].module.process != NULL) {
             char_modules[n].module.process(i, (char *)i + sizeof(CHARINST) + char_modules[n].offset);
         }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4c92a0
+int charbaseUpdateInst(CHARINST *i, float time_inc) {
+    CHARANIMSTATE *cas[2];
+    CHARANIMENTRY *cae[2];
+    NUANIMDATA2 *anm[2];
+    NUVEC vel[2];
+    NUVEC tmp;
+    float ratescale;
+    float speed;
+    float endframe;
+    float terr_r[2];
+    float terr_sy[2];
+    NUVEC terr_off[2];
+    float oldCycleTime;
+    CHARDEF *cd;
+    CHARANIMNEXT *next;
+    float rs;
+    float axis;
+
+    cd = i->cd;
+    if (i->lastpos.x == FLT_MAX || i->lastpos.y == FLT_MAX || i->lastpos.z == FLT_MAX) {
+        i->lastpos.x = i->mtx._30;
+        i->lastpos.y = i->mtx._31;
+        i->lastpos.z = i->mtx._32;
+    }
+    tmp.x = i->mtx._30 - i->lastpos.x;
+    tmp.y = i->mtx._31 - i->lastpos.y;
+    tmp.z = i->mtx._32 - i->lastpos.z;
+    speed = NuVecMag(&tmp) * i->speedscale;
+    anm[0] = NULL;
+    if (i->anim_pair) {
+        cae[0] = i->cur_state.entry;
+        if (cae[0] != NULL) {
+            if (cae[0]->anim >= 0) {
+                endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cae[0]->anim].anim);
+                if (endframe <= 0.0f) {
+                    endframe = 1.0f;
+                }
+                if (cae[0]->speedrate == 0.0f) {
+                    i->cur_state.realtime += time_inc * i->cur_state.rate;
+                } else if (!cae[0]->speedrate_cycle) {
+                    i->cur_state.realtime += (speed * i->cur_state.rate) / cae[0]->speedrate;
+                } else {
+                    i->cur_state.realtime += ((endframe / i->cur_state.rate) * i->cur_state.rate * speed) / cae[0]->speedrate;
+                }
+                if (cae[0]->loop_frame == -1) {
+                    if (i->cur_state.realtime > endframe) {
+                        if (!i->cur_state.hold_at_end) {
+                            if (!cae[0]->loop_at_end) {
+                                if (cae[0]->hold_at_end) {
+                                    i->cur_state.realtime = endframe;
+                                    i->cur_state.loopcnt |= 1;
+                                }
+                            } else if (endframe < i->cur_state.realtime) {
+                                int cnt = i->cur_state.loopcnt;
+                                float curtime = i->cur_state.realtime;
+                                do {
+                                    curtime = curtime - (endframe - 1.0f);
+                                    cnt++;
+                                } while (endframe < curtime);
+                                i->cur_state.poi_db = 0;
+                                i->cur_state.sem_db = 0;
+                                i->cur_state.realtime = curtime;
+                                i->cur_state.loopcnt = cnt;
+                            }
+                        } else {
+                            i->cur_state.realtime = endframe;
+                            i->cur_state.loopcnt |= 1;
+                        }
+                    } else if (i->cur_state.realtime < 0.0f) {
+                        int cnt = i->cur_state.loopcnt;
+                        float curtime = i->cur_state.realtime;
+                        do {
+                            curtime = curtime + (endframe - 1.0f);
+                            cnt++;
+                        } while (curtime < 0.0f);
+                        i->cur_state.realtime = curtime;
+                        i->cur_state.loopcnt = cnt;
+                    }
+                } else if (endframe < i->cur_state.realtime) {
+                    i->cur_state.realtime = cae[0]->loop_time;
+                    i->cur_state.loopcnt++;
+                    i->cur_state.sem_db = 0;
+                    i->cur_state.poi_db = 0;
+                }
+            }
+            i->cur_state.time = i->cur_state.realtime;
+        }
+        cae[1] = i->next_state.entry;
+        if (cae[1] != NULL) {
+            if (cae[1]->anim >= 0) {
+                endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cae[1]->anim].anim);
+                if (endframe <= 0.0f) {
+                    endframe = 1.0f;
+                }
+                if (cae[1]->speedrate == 0.0f) {
+                    i->next_state.realtime += time_inc * i->next_state.rate;
+                } else if (!cae[1]->speedrate_cycle) {
+                    i->next_state.realtime += (speed * i->next_state.rate) / cae[1]->speedrate;
+                } else {
+                    i->next_state.realtime += ((endframe / i->next_state.rate) * i->next_state.rate * speed) / cae[1]->speedrate;
+                }
+                if (cae[1]->loop_frame == -1) {
+                    if (i->next_state.realtime > endframe) {
+                        if (!i->next_state.hold_at_end) {
+                            if (!cae[1]->loop_at_end) {
+                                if (cae[1]->hold_at_end) {
+                                    i->next_state.realtime = endframe;
+                                    i->next_state.loopcnt |= 1;
+                                }
+                            } else if (endframe < i->next_state.realtime) {
+                                int cnt = i->next_state.loopcnt;
+                                float curtime = i->next_state.realtime;
+
+                                do {
+                                    curtime = curtime - (endframe - 1.0f);
+                                    cnt++;
+                                } while (endframe < curtime);
+                                i->next_state.poi_db = 0;
+                                i->next_state.sem_db = 0;
+                                i->next_state.realtime = curtime;
+                                i->next_state.loopcnt = cnt;
+                            }
+                        } else {
+                            i->next_state.realtime = endframe;
+                            i->next_state.loopcnt |= 1;
+                        }
+                    } else if (i->next_state.realtime < 0.0f) {
+                        int cnt = i->next_state.loopcnt;
+                        float curtime = i->next_state.realtime;
+
+                        do {
+                            curtime = curtime + (endframe - 1.0f);
+                            cnt++;
+                        } while (curtime < 0.0f);
+                        i->next_state.realtime = curtime;
+                        i->next_state.loopcnt = cnt;
+                    }
+                } else if (endframe < i->next_state.realtime) {
+                    i->next_state.realtime = cae[1]->loop_time;
+                    i->next_state.loopcnt++;
+                    i->next_state.sem_db = 0;
+                    i->next_state.poi_db = 0;
+                }
+            }
+            i->next_state.time = i->next_state.realtime;
+        }
+        i->anim_vel.z = 0.0f;
+        i->anim_vel.y = 0.0f;
+        i->anim_vel.x = 0.0f;
+        i->lastpos.z = i->mtx._32;
+        i->lastpos.x = i->mtx._30;
+        i->lastpos.y = i->mtx._31;
+        if (i->cur_state.state == -1 || i->cur_state.entry == NULL) {
+            i->tbrinfo.scale.x = i->cd->tbrscale.x;
+            i->tbrinfo.scale.y = i->cd->tbrscale.y;
+            i->tbrinfo.scale.z = i->cd->tbrscale.z;
+            return i->cur_state.state;
+        }
+        if (i->cur_state.entry->tbrscale.z == 0.0f) {
+            i->tbrinfo.scale.x = i->cd->tbrscale.x;
+            i->tbrinfo.scale.y = i->cd->tbrscale.y;
+            i->tbrinfo.scale.z = i->cd->tbrscale.z;
+            return i->cur_state.state;
+        }
+        i->tbrinfo.scale.x = i->cur_state.entry->tbrscale.x;
+        i->tbrinfo.scale.y = i->cur_state.entry->tbrscale.y;
+        i->tbrinfo.scale.z = i->cur_state.entry->tbrscale.z;
+        return i->cur_state.state;
+    } else {
+        cae[0] = i->cur_state.entry;
+        cas[0] = &i->cur_state;
+        anm[1] = NULL;
+        if (cae[0] != NULL) {
+            if (i->next_state.state == -1) {
+                next = EvalNextAnim(i, cas[0], cae[0], cas[0]->state);
+                if (next != NULL && next->autoselect) {
+                    charbaseSetAnim(i, cas[0]->state, 6);
+                }
+            }
+            if (cae[0]->anim >= 0) {
+                anm[0] = cd->anims[cae[0]->anim].anim;
+            }
+            ratescale = 1.0f;
+            rs = 1.0f;
+            if (anm[0] != NULL) {
+                endframe = NuAnimEndFrameOld((NUANIMDATA *)anm[0]);
+                if (endframe <= FLT_EPSILON) {
+                    endframe = 1.0f;
+                }
+                if (cae[0]->ratecontrol_id != -1) {
+                    ratescale = i->ratecontrols[cae[0]->ratecontrol_id];
+                    if (ratescale <= cae[0]->ratecontrol_min) {
+                        ratescale = cae[0]->ratecontrol_min;
+                    }
+                    if (cae[0]->ratecontrol_max <= ratescale) {
+                        ratescale = cae[0]->ratecontrol_max;
+                    }
+                    ratescale = ratescale * cae[0]->ratecontrol_scale;
+                }
+                if (cae[0]->speedrate == 0.0f) {
+                    axis = ratescale;
+                    if (!cae[0]->ratecontrol_anim) {
+                        axis = 1.0f;
+                    }
+                    cas[0]->realtime += axis * cas[0]->rate * time_inc;
+                } else if (!cae[0]->speedrate_cycle || cas[0]->rate == 0.0f) {
+                    cas[0]->realtime += (speed * cas[0]->rate) / cae[0]->speedrate;
+                } else {
+                    cas[0]->realtime += ((endframe / cas[0]->rate) * cas[0]->rate * speed) / cae[0]->speedrate;
+                }
+                if (cae[0]->loop_frame == -1) {
+                    if (cas[0]->realtime > endframe) {
+                        if (!cas[0]->hold_at_end) {
+                            if (!cae[0]->loop_at_end) {
+                                if (cae[0]->hold_at_end) {
+                                    cas[0]->realtime = endframe;
+                                    cas[0]->loopcnt |= 1;
+                                }
+                            } else if (endframe < cas[0]->realtime) {
+                                int cnt = cas[0]->loopcnt;
+                                float curtime = cas[0]->realtime;
+                                float f = endframe - 1.0f;
+                                do {
+                                    curtime = curtime - f;
+                                    cnt++;
+                                    cas[0]->poi_db = 0;
+                                } while (endframe < curtime);
+                                cas[0]->sem_db = 0;
+                                cas[0]->loopcnt = cnt;
+                                cas[0]->realtime = curtime;
+                            }
+                        } else {
+                            cas[0]->realtime = endframe;
+                            cas[0]->loopcnt |= 1;
+                        }
+                    } else if (cas[0]->realtime < 0.0f) {
+                        int cnt = cas[0]->loopcnt;
+                        float curtime = cas[0]->realtime;
+                        do {
+                            curtime = curtime + (endframe - 1.0f);
+                            cnt++;
+                        } while (curtime < 0.0f);
+                        cas[0]->loopcnt = cnt;
+                        cas[0]->realtime = curtime;
+                    }
+                } else if (endframe < cas[0]->realtime) {
+                    cas[0]->realtime = cae[0]->loop_time;
+                    cas[0]->loopcnt++;
+                    cas[0]->sem_db = 0;
+                    cas[0]->poi_db = 0;
+                }
+                cas[0]->time = cas[0]->realtime;
+                oldCycleTime = cas[0]->cycle_time;
+                cas[0]->cycle_time = cas[0]->realtime / endframe;
+                charbaseProcessSFXs(i, cae[0], cas[0]->cycle_time, oldCycleTime);
+                rs = ratescale;
+            }
+            terr_sy[0] = cae[0]->terr_sy;
+            terr_r[0] = cae[0]->terr_r;
+            terr_off[0] = cae[0]->terr_off;
+            axis = rs;
+            if (!cae[0]->ratecontrol_x) {
+                axis = 1.0f;
+            }
+            vel[0].x = axis * cas[0]->run_vel.x;
+            axis = rs;
+            if (!cae[0]->ratecontrol_y) {
+                axis = 1.0f;
+            }
+            vel[0].y = axis * cas[0]->run_vel.y;
+            axis = rs;
+            if (!cae[0]->ratecontrol_z) {
+                axis = 1.0f;
+            }
+            vel[0].z = axis * cas[0]->run_vel.z;
+            if (cae[0]->vel_to <= cas[0]->cycle_time || cas[0]->cycle_time < cae[0]->vel_from) {
+                vel[0].z = 0.0f;
+                vel[0].y = 0.0f;
+                vel[0].x = 0.0f;
+            }
+            if (cas[0]->vel_sin_scale != 0.0f) {
+                float cycle;
+                float sinval;
+
+                cycle = cas[0]->cycle_time;
+                cycle = cycle * cas[0]->vel_sin_scale;
+                cycle = cycle + cas[0]->vel_sin_offset;
+                cycle = cycle * 16384.0f;
+                sinval = NU_SIN_LUT((int)cycle);
+                if (cas[0]->vel_sin_apply & 1) {
+                    vel[0].x = sinval * vel[0].x;
+                }
+                if (cas[0]->vel_sin_apply & 2) {
+                    vel[0].y = sinval * vel[0].y;
+                }
+                if (cas[0]->vel_sin_apply & 4) {
+                    vel[0].z = sinval * vel[0].z;
+                }
+            }
+            i->anim_vel.x = vel[0].x;
+            i->anim_vel.y = vel[0].y;
+            i->anim_vel.z = vel[0].z;
+            i->terr_off.x = terr_off[0].x;
+            i->terr_sy = terr_sy[0];
+            i->terr_off.y = terr_off[0].y;
+            i->terr_off.z = terr_off[0].z;
+            i->terr_r = terr_r[0];
+            i->terr_yoff = i->terr_off.y;
+        }
+        cae[1] = i->next_state.entry;
+        cas[1] = &i->next_state;
+        if (cae[1] != NULL) {
+            if (cae[1]->anim >= 0) {
+                anm[1] = cd->anims[cae[1]->anim].anim;
+            }
+            ratescale = 1.0f;
+            if (anm[1] != NULL) {
+                endframe = NuAnimEndFrameOld((NUANIMDATA *)anm[1]);
+                if (endframe <= FLT_EPSILON) {
+                    endframe = 1.0f;
+                }
+                if (cae[1]->ratecontrol_id != -1) {
+                    ratescale = i->ratecontrols[cae[1]->ratecontrol_id];
+                    if (ratescale <= cae[1]->ratecontrol_min) {
+                        ratescale = cae[1]->ratecontrol_min;
+                    }
+                    if (cae[1]->ratecontrol_max <= ratescale) {
+                        ratescale = cae[1]->ratecontrol_max;
+                    }
+                    ratescale = ratescale * cae[1]->ratecontrol_scale;
+                }
+                if (cae[1]->speedrate == 0.0f) {
+                    axis = ratescale;
+                    if (!cae[1]->ratecontrol_anim) {
+                        axis = 1.0f;
+                    }
+                    cas[1]->realtime += axis * cas[1]->rate * time_inc;
+                } else if (!cae[1]->speedrate_cycle) {
+                    cas[1]->realtime += (speed * cas[1]->rate) / cae[1]->speedrate;
+                } else {
+                    cas[1]->realtime += ((endframe / cas[1]->rate) * cas[1]->rate * speed) / cae[1]->speedrate;
+                }
+                if (cae[1]->loop_frame == -1) {
+                    if (cas[1]->realtime > endframe) {
+                        if (!cae[1]->loop_at_end) {
+                            if (cae[1]->hold_at_end) {
+                                cas[1]->realtime = endframe;
+                            }
+                        } else if (endframe < cas[1]->realtime) {
+                            int cnt = cas[1]->loopcnt;
+                            float curtime = cas[1]->realtime;
+                            float f = endframe - 1.0f;
+                            do {
+                                curtime = curtime - f;
+                                cnt++;
+                                cas[1]->poi_db = 0;
+                            } while (endframe < curtime);
+                            cas[1]->sem_db = 0;
+                            cas[1]->loopcnt = cnt;
+                            cas[1]->realtime = curtime;
+                        }
+                    } else if (cas[1]->realtime < 0.0f) {
+                        int cnt = cas[1]->loopcnt;
+                        float curtime = cas[1]->realtime;
+                        do {
+                            curtime = curtime + (endframe - 1.0f);
+                            cnt++;
+                        } while (curtime < 0.0f);
+                        cas[1]->realtime = curtime;
+                        cas[1]->loopcnt = cnt;
+                    }
+                } else if (endframe < cas[1]->realtime) {
+                    cas[1]->realtime = cae[1]->loop_time;
+                    cas[1]->loopcnt++;
+                    cas[1]->sem_db = 0;
+                    cas[1]->poi_db = 0;
+                }
+                cas[1]->time = cas[1]->realtime;
+                oldCycleTime = cas[1]->cycle_time;
+                cas[1]->cycle_time = cas[1]->realtime / endframe;
+                charbaseProcessSFXs(i, cae[1], cas[1]->cycle_time, oldCycleTime);
+            }
+            terr_r[1] = cae[1]->terr_r;
+            terr_sy[1] = cae[1]->terr_sy;
+            terr_off[1] = cae[1]->terr_off;
+            axis = ratescale;
+            if (!cae[1]->ratecontrol_x) {
+                axis = 1.0f;
+            }
+            vel[1].x = axis * cas[1]->run_vel.x;
+            axis = ratescale;
+            if (!cae[1]->ratecontrol_y) {
+                axis = 1.0f;
+            }
+            vel[1].y = axis * cas[1]->run_vel.y;
+            axis = ratescale;
+            if (!cae[1]->ratecontrol_z) {
+                axis = 1.0f;
+            }
+            vel[1].z = axis * cas[1]->run_vel.z;
+            if (cae[1]->vel_to <= cas[1]->cycle_time || cas[1]->cycle_time < cae[1]->vel_from) {
+                vel[1].z = 0.0f;
+                vel[1].y = 0.0f;
+                vel[1].x = 0.0f;
+            }
+            if (cas[1]->vel_sin_scale != 0.0f) {
+                float cycle;
+                float sinval;
+
+                cycle = cas[1]->cycle_time;
+                cycle = cycle * cas[1]->vel_sin_scale;
+                cycle = cycle + cas[1]->vel_sin_offset;
+                cycle = cycle * 16384.0f;
+                sinval = NU_SIN_LUT((int)cycle);
+                if (cas[1]->vel_sin_apply & 1) {
+                    vel[1].x = sinval * vel[1].x;
+                }
+                if (cas[1]->vel_sin_apply & 2) {
+                    vel[1].y = sinval * vel[1].y;
+                }
+                if (cas[1]->vel_sin_apply & 4) {
+                    vel[1].z = sinval * vel[1].z;
+                }
+            }
+            if (anm[1] != NULL) {
+                if (cas[1]->blend_time > 0.0f) {
+                    i->blend_val = time_inc / cas[1]->blend_time + i->blend_val;
+                } else {
+                    i->blend_val = 1.0f;
+                }
+                if (i->blend_val < 1.0f) {
+                    NuVecLerp(&i->anim_vel, &vel[1], &vel[0], i->blend_val);
+                    i->terr_r = terr_r[1] * i->blend_val + (1.0f - i->blend_val) * terr_r[0];
+                    i->terr_sy = terr_sy[1] * i->blend_val + (1.0f - i->blend_val) * terr_sy[0];
+                    NuVecLerp(&i->terr_off, &terr_off[1], &terr_off[0], i->blend_val);
+                    i->terr_yoff = i->terr_off.y;
+                    NuVecScale(&tmp, &cas[1]->blend_vel, time_inc);
+                    NuVecAdd(&i->anim_vel, &i->anim_vel, &tmp);
+                } else {
+                    i->cur_state = i->next_state;
+                    i->anim_vel.x = vel[1].x;
+                    i->anim_vel.y = vel[1].y;
+                    i->anim_vel.z = vel[1].z;
+                    i->terr_r = terr_r[1];
+                    i->terr_sy = terr_sy[1];
+                    i->terr_off.x = terr_off[1].x;
+                    i->terr_off.y = terr_off[1].y;
+                    i->next_state.state = -1;
+                    i->next_state.group = NULL;
+                    i->next_state.entry = NULL;
+                    i->blend_val = 0.0f;
+                    i->terr_off.z = terr_off[1].z;
+                    i->terr_yoff = i->terr_off.y;
+                    if (i->state_cache != -1) {
+                        charbaseSetAnim(i, i->state_cache, i->flag_cache);
+                        i->state_cache = -1;
+                    }
+                }
+            }
+        }
+        i->lastpos.x = i->mtx._30;
+        i->lastpos.y = i->mtx._31;
+        i->lastpos.z = i->mtx._32;
+        if (i->cur_state.state != -1 && i->cur_state.entry != NULL) {
+            if (i->cur_state.entry->tbrscale.z == 0.0f) {
+                i->tbrinfo.scale.x = i->cd->tbrscale.x;
+                i->tbrinfo.scale.y = i->cd->tbrscale.y;
+                i->tbrinfo.scale.z = i->cd->tbrscale.z;
+                charbaseModuleUpdate(i);
+                return i->cur_state.state;
+            }
+            i->tbrinfo.scale.x = i->cur_state.entry->tbrscale.x;
+            i->tbrinfo.scale.y = i->cur_state.entry->tbrscale.y;
+            i->tbrinfo.scale.z = i->cur_state.entry->tbrscale.z;
+            charbaseModuleUpdate(i);
+            return i->cur_state.state;
+        }
+        i->tbrinfo.scale.x = i->cd->tbrscale.x;
+        i->tbrinfo.scale.y = i->cd->tbrscale.y;
+        i->tbrinfo.scale.z = i->cd->tbrscale.z;
+        charbaseModuleUpdate(i);
+        return i->cur_state.state;
     }
 }
 
@@ -2556,6 +3383,30 @@ static unsigned short charbaseLayerMask(CHARANIMSTATE *s, int n, CHARANIMLAYERIN
     return mask;
 }
 
+// FUNCTION: BIONICLE 0x4cace0
+static void charbaseDrawCylinder(NUHGOBJ *obj, NUVEC *pos, NUCOLOUR32 col) {
+    int n;
+    NUVTX_TC1 pt[2];
+    NUVEC boff;
+    NUVEC toff;
+
+    pt[1].diffuse = col;
+    pt[0].diffuse = col;
+    boff.x = 0.0f;
+    boff.y = obj->cylinder_yoff;
+    boff.z = obj->cylinder_radius;
+    toff.x = 0.0f;
+    toff.y = obj->cylinder_height + obj->cylinder_yoff;
+    toff.z = boff.z;
+    for (n = 0; n < 16; n++) {
+        NuVecAdd(&pt[0].pnt, &boff, pos);
+        NuVecAdd(&pt[1].pnt, &toff, pos);
+        NuRndrLine3d(pt, NULL, NULL);
+        NuVecRotateY(&boff, &boff, 0x1000);
+        NuVecRotateY(&toff, &toff, 0x1000);
+    }
+}
+
 // FUNCTION: BIONICLE 0x4cad80
 static void charbaseEvalAnimEntry(CHARINST *i, CHARANIMSTATE *cas, CHARANIMENTRY *cae, unsigned short *layer_mask) {
     CHARDEF *cd;
@@ -2604,8 +3455,178 @@ static void charbaseAnimBuffEvalCB(NUMTX *WT, CHARJOINTREQ *req) {
     }
 }
 
+// FUNCTION: BIONICLE 0x4caf40
+int charbaseEvalInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval) {
+    CHARANIMENTRY *cae[2];
+    NUANIMDATA2 *anm[2];
+    NUANIMDATA2 *bsa[2];
+    nuhgobjevalanimblendrootfn *rootfn;
+    float times[2];
+    void *joint_data[32];
+    int joints[32];
+    unsigned short layer_bits;
+
+    layer_bits = 0;
+    if (i->cd->refcnt == 0) {
+        if (i->jointlist_tail != NULL) {
+            i->jointlist_tail->succ = jointreqs_free;
+            jointreqs_free = i->jointlist_head;
+            i->jointlist_tail = NULL;
+            i->jointlist_head = NULL;
+        }
+        return 0;
+    }
+    if (mtx_array == NULL) {
+        mtx_array = global_mtx_array;
+    }
+    if (layer_mask == NULL) {
+        layer_mask = &layer_bits;
+    }
+    *layer_mask = 0;
+    times[0] = i->cur_state.time;
+    cae[0] = i->cur_state.entry;
+    cae[1] = i->next_state.entry;
+    anm[1] = NULL;
+    anm[0] = NULL;
+    times[1] = i->next_state.time;
+    if (cae[0] != NULL) {
+        charbaseEvalAnimEntry(i, &i->cur_state, cae[0], layer_mask);
+        charbaseGetEntryAnims(i, cae[0], &times[0], &anm[0], &bsa[0]);
+    }
+    if (cae[1] != NULL) {
+        charbaseEvalAnimEntry(i, &i->next_state, cae[1], layer_mask);
+        charbaseGetEntryAnims(i, cae[1], &times[1], &anm[1], &bsa[1]);
+    }
+    *layer_mask |= i->layer_on_mask;
+    *layer_mask &= ~i->layer_off_mask;
+    if (anm[0] != NULL) {
+        rootfn = NULL;
+        if (cae[0] != NULL && cae[0]->track_root) {
+            rootfn = i->rootfn;
+        }
+        if (charbaseProcessJointList(i, joint_data, joints, 32) > 0) {
+            cbInst = i;
+            NuAnimBuffEvaluateCallback((NUANIMBUFFEVALUATECB)charbaseAnimBuffEvalCB, joint_data, joints);
+        }
+        if (anm[1] != NULL) {
+            NuAnimBuffAccumulate_3(NULL, (ANI3_ANIMHEADER *)anm[0], times[0], 1, 0.0f, 0, i->cd->obj, &i->cur_state.root_trans);
+            NuAnimBuffAccumulate_3(NULL, (ANI3_ANIMHEADER *)anm[1], times[1], 0, i->blend_val, 0, i->cd->obj, &i->next_state.root_trans);
+            NuAnimBuffEvaluate_3(NULL, i->cd->obj, mtx_array, (ANI3_ANIMHEADER *)anm[0], (ANI3_ANIMHEADER *)anm[1], rootfn, NULL, i->rootdata);
+        } else {
+            NuAnimBuffAccumulate_3(NULL, (ANI3_ANIMHEADER *)anm[0], times[0], 1, 0.0f, 0, i->cd->obj, &i->cur_state.root_trans);
+            NuAnimBuffEvaluate_3(NULL, i->cd->obj, mtx_array, (ANI3_ANIMHEADER *)anm[0], NULL, rootfn, NULL, i->rootdata);
+        }
+    } else {
+        NuHGobjEvalX(i->cd->obj, NULL, NULL, 0, mtx_array, NULL, NULL);
+    }
+    if (simple_eval == 0) {
+        if (i->jointlist_tail != NULL) {
+            i->jointlist_tail->succ = jointreqs_free;
+            jointreqs_free = i->jointlist_head;
+            i->jointlist_tail = NULL;
+            i->jointlist_head = NULL;
+        }
+        if (i->post_rfn != NULL) {
+            i->post_rfn(i, mtx_array);
+        }
+        charbaseProcessGlobalPOIChannels(i, mtx_array);
+        if (i->poilist_head != NULL) {
+            charbaseProcessPOIListApprox(i, mtx_array);
+            charbaseFlushPOIList(i);
+        }
+        charbaseProcessPOIChannels(i, mtx_array);
+        charbaseProcessSems(i);
+        charbaseProcessAnimFlags(i);
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x4cb250
+int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval) {
+    CHARANIMENTRY *cae[2];
+    NUANIMDATA2 *bsa[2];
+    NUMTX mtx;
+    DEFORMERWEIGHTSARRAY **dwa_array;
+    short layerlist[16] = {0};
+    int layer_cnt;
+    int lval;
+    int rv;
+    float times[2];
+    unsigned short layer_bits;
+
+    layer_bits = 0;
+    if (layer_mask != NULL) {
+        layer_bits = *layer_mask;
+    }
+    if (mtx_array == NULL) {
+        mtx_array = global_mtx_array;
+        charbaseEvalInst(i, altmtx, mtx_array, &layer_bits, simple_eval);
+    }
+    if (altmtx == NULL) {
+        altmtx = &i->mtx;
+    }
+    mtx = *altmtx;
+    cae[0] = i->cur_state.entry;
+    times[0] = i->cur_state.time;
+    cae[1] = i->next_state.entry;
+    bsa[1] = NULL;
+    bsa[0] = NULL;
+    times[1] = i->next_state.time;
+    {
+        NUANIMDATA2 *anm[2];
+
+        anm[0] = NULL;
+        anm[1] = NULL;
+        if (cae[0] != NULL) {
+            charbaseGetEntryAnims(i, cae[0], &times[0], &anm[0], &bsa[0]);
+        }
+        if (cae[1] != NULL) {
+            charbaseGetEntryAnims(i, cae[1], &times[1], &anm[1], &bsa[1]);
+        }
+    }
+    layer_cnt = 0;
+    if (layer_bits != 0) {
+        lval = 0;
+        do {
+            if (layer_bits & 1) {
+                layerlist[layer_cnt] = (short)lval;
+                layer_cnt++;
+            }
+            lval++;
+            layer_bits >>= 1;
+        } while (layer_bits != 0);
+    } else {
+        layerlist[0] = 0;
+        layer_cnt = 1;
+    }
+    if (bsa[0] != NULL || (bsa[1] != NULL && i->blend_val > 0.0f)) {
+        dwa_array = NuHGobjEvalDwaBlend2(layer_cnt, layerlist, bsa[0], times[0], bsa[1], times[1], i->blend_val);
+    } else {
+        dwa_array = NULL;
+    }
+    if (i->cd->obj != NULL) {
+        i->cd->obj->shadowoff = (unsigned char)i->disable_shadow;
+        rv = NuHGobjRndrMtxDwa(i->cd->obj, &mtx, layer_cnt, layerlist, mtx_array, dwa_array, 0);
+        if (simple_eval == 0) {
+            if (charbase_draw_terr_obj != 0) {
+                NUVEC terrpos;
+
+                NuVecMtxTransform(&terrpos, &i->terr_off, &i->mtx);
+                terrpos.y = i->terr_r * i->terr_sy + terrpos.y;
+                NuRndrSphereEx(&terrpos, i->terr_r, 0x80800000, i->terr_sy, 0x2000);
+            }
+            if (charbase_draw_collision != 0) {
+                charbaseDrawCylinder(i->cd->obj, (NUVEC *)&i->mtx._30, 0xffff0000);
+            }
+        }
+    } else {
+        rv = 0;
+    }
+    return rv;
+}
+
 // FUNCTION: BIONICLE 0x4cb4c0
-int charbaseAddModule(CHARMODULE *module) {
+int charbaseAddModule(CHARMODULE *module, VARIPTR *ptr, VARIPTR end) {
     CHARMODULEINFO *mod;
     int i;
     int id;
@@ -2698,25 +3719,434 @@ int charbaseIteratePOIData(CHARDEF *cd, charpoifn *handler, CHARITERATOR *i, voi
     return 0;
 }
 
-/* Not in the original: keeps the statics alive (reccmp only sees functions that were
- * compiled) until their real callers are decompiled. */
-void *charbaseKeepPart1(CHARDEF *cd) {
-    charbaseFixAnimEntries(cd);
-    FindAnimEntry(cd, 0, 0);
-    FindPOIDataHandler(cd->text_base);
-    AllocCharDef();
-    charbaseRelocateCharDef(cd, NULL, cd->end);
-    charbaseDefineCharacterByName(NULL, NULL, NULL, cd->end);
-    charbaseFindCharDef(NULL);
-    charbaseGetCharDef(cd);
-    charbaseCloseCharDef(cd);
-    charbaseProcessSFXs((CHARINST *)cd, cd->anim_entries, 0.0f, 0.0f);
-    charbaseProcessSems((CHARINST *)cd);
-    charbaseEvalAnimEntry((CHARINST *)cd, NULL, cd->anim_entries, NULL);
-    charbaseGetEntryAnims((CHARINST *)cd, cd->anim_entries, NULL, NULL, NULL);
-    charbaseAnimBuffEvalCB(NULL, NULL);
-    charbaseProcessPOIChannels((CHARINST *)cd, NULL);
-    charbaseProcessGlobalPOIChannels((CHARINST *)cd, NULL);
-    charbaseProcessPOIListApprox((CHARINST *)cd, NULL);
-    return cfgtab_Character;
+// FUNCTION: BIONICLE 0x4cb720
+void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
+    int n;
+    int tokid;
+    va_list args;
+
+    NuFileExtGetExt(geom_ext, 16, 2);
+    NuFileExtGetExt(ani_ext, 16, 0);
+    NuFileExtGetExt(bsa_ext, 16, 1);
+    maxchardefs = 16;
+    maxcharinsts = 16;
+    maxcharanims = 64;
+    maxcharanimnexts = 64;
+    maxcharanimsems = 0;
+    maxcharanimflags = 64;
+    maxcharanimentrys = 64;
+    maxcharanimgroups = 64;
+    maxcharpoidefs = 64;
+    maxpoireqs = 64;
+    maxcharjointdefs = 64;
+    maxjointreqs = 64;
+    maxanimpois = 64;
+    maxcharanimlayers = 0;
+    maxcharanimsfxs = 0;
+    va_start(args, end);
+    while (1) {
+        tokid = va_arg(args, int);
+        switch (tokid) {
+        case CB_CHARMAXCHARDEFS:
+            maxchardefs = va_arg(args, int);
+            break;
+        case CB_CHARMAXANIMS:
+            maxcharanims = va_arg(args, int);
+            break;
+        case CB_CHARMAXANIMNEXTS:
+            maxcharanimnexts = va_arg(args, int);
+            break;
+        case CB_CHARMAXANIMSEMS:
+            maxcharanimsems = va_arg(args, int);
+            break;
+        case CB_CHARMAXANIMFLAGS:
+            maxcharanimflags = va_arg(args, int);
+            break;
+        case CB_CHARMAXANIMENTRYS:
+            maxcharanimentrys = va_arg(args, int);
+            break;
+        case CB_CHARMAXANIMGROUPS:
+            maxcharanimgroups = va_arg(args, int);
+            break;
+        case CB_CHARMAXINSTS:
+            maxcharinsts = va_arg(args, int);
+            break;
+        case CB_CHARMAXPOIDEFS:
+            maxcharpoidefs = va_arg(args, int);
+            break;
+        case CB_CHARMAXPOIREQS:
+            maxpoireqs = va_arg(args, int);
+            break;
+        case CB_CHARMAXJOINTDEFS:
+            maxcharjointdefs = va_arg(args, int);
+            break;
+        case CB_CHARMAXJOINTREQS:
+            maxjointreqs = va_arg(args, int);
+            break;
+        case CB_CHARMAXANIMPOIS:
+            maxanimpois = va_arg(args, int);
+            break;
+        case CB_ALLOC:
+            charbaseAlloc = va_arg(args, charbaseallocfn *);
+            break;
+        case CB_STRINGALLOC:
+            charbaseStringAlloc = va_arg(args, charbasestringallocfn *);
+            break;
+        case CB_APPDATAALLOC:
+            charbaseAppDataAlloc = va_arg(args, charbaseappdataallocfn *);
+            break;
+        case CB_APPDATAFREE:
+            charbaseAppDataFree = va_arg(args, charbaseappdatafreefn *);
+            break;
+        case CB_APPDATAPARSE:
+            charbaseAppDataParse = va_arg(args, charbaseappdataparsefn *);
+            break;
+        case CB_DONTUSEPAKFILE:
+            if (va_arg(args, int) != 0) {
+                charbase_onlyusepakfile = 0;
+                charbase_usepakfile = 0;
+            }
+            break;
+        case CB_USEPAKFILE:
+            if (va_arg(args, int) != 0) {
+                charbase_onlyusepakfile = 1;
+                charbase_usepakfile = 1;
+            }
+            break;
+        case CB_CHARMAXANIMLAYERS:
+            maxcharanimlayers = va_arg(args, int);
+            break;
+        case CB_CHARMAXPOIDATAHANDLERS:
+            maxcharanimpoidatahandlers = va_arg(args, int);
+            break;
+        case CB_CHARMAXSEMHANDLERS:
+            maxcharanimsemhandlers = va_arg(args, int);
+            break;
+        case CB_CHARMAXANIMSFXS:
+            maxcharanimsfxs = va_arg(args, int);
+            break;
+        case CB_SFXPLAY:
+            charbaseSFXPlay = va_arg(args, charbasesfxplayfn *);
+            break;
+        case CB_SFXLOOKUP:
+            charbaseSFXLookUp = va_arg(args, charbasesfxlookupfn *);
+            break;
+        case CB_MODULE:
+            charbaseAddModule(va_arg(args, CHARMODULE *), ptr, end);
+            break;
+        default:
+            if (tokid == 0) {
+                chardefs_free = (CHARDEF *)ALIGN4(ptr->intaddr);
+                char_anims = (CHARANIM *)ALIGN4((unsigned int)chardefs_free + maxchardefs * sizeof(CHARDEF));
+                char_anim_nexts = (CHARANIMNEXT *)ALIGN4((unsigned int)char_anims + maxcharanims * sizeof(CHARANIM));
+                char_anim_sems = (CHARANIMSEM *)ALIGN4((unsigned int)char_anim_nexts + maxcharanimnexts * sizeof(CHARANIMNEXT));
+                char_anim_flags = (CHARANIMFLAG *)ALIGN4((unsigned int)char_anim_sems + maxcharanimsems * sizeof(CHARANIMSEM));
+                char_anim_entrys = (CHARANIMENTRY *)ALIGN4((unsigned int)char_anim_flags + maxcharanimflags * sizeof(CHARANIMFLAG));
+                char_anim_groups = (CHARANIMGROUP *)ALIGN4((unsigned int)char_anim_entrys + maxcharanimentrys * sizeof(CHARANIMENTRY));
+                char_poi_defs = (CHARPOIDEF *)ALIGN4((unsigned int)char_anim_groups + maxcharanimgroups * sizeof(CHARANIMGROUP));
+                poireqs_free = (CHARPOIREQ *)ALIGN4((unsigned int)char_poi_defs + maxcharpoidefs * sizeof(CHARPOIDEF));
+                char_joint_defs = (CHARJOINTDEF *)ALIGN4((unsigned int)poireqs_free + maxpoireqs * sizeof(CHARPOIREQ));
+                jointreqs_free = (CHARJOINTREQ *)ALIGN4((unsigned int)char_joint_defs + maxcharjointdefs * sizeof(CHARJOINTDEF));
+                char_anim_pois = (CHARANIMPOIINFO *)ALIGN4((unsigned int)jointreqs_free + maxjointreqs * sizeof(CHARJOINTREQ));
+                char_anim_sfxs = (CHARANIMSFX *)ALIGN4((unsigned int)char_anim_pois + maxanimpois * sizeof(CHARANIMPOIINFO));
+                char_anim_layers = (CHARANIMLAYERINFO *)ALIGN4((unsigned int)char_anim_sfxs + maxcharanimsfxs * sizeof(CHARANIMSFX));
+                char_anim_poidatahandlers = (CHARANIMPOIDATAHANDLER *)ALIGN4((unsigned int)char_anim_layers + maxcharanimlayers * sizeof(CHARANIMLAYERINFO));
+                char_anim_semhandlers = (CHARANIMSEMHANDLER *)ALIGN4((unsigned int)char_anim_poidatahandlers + maxcharanimpoidatahandlers * sizeof(CHARANIMPOIDATAHANDLER));
+                ptr->intaddr = (unsigned int)char_anim_semhandlers + maxcharanimsemhandlers * sizeof(CHARANIMSEMHANDLER);
+                poireqs = poireqs_free;
+                jointreqs = jointreqs_free;
+                chardefs_used = NULL;
+                for (n = 0; n < maxchardefs; n++) {
+                    chardefs_free[n].prev = &chardefs_free[n - 1];
+                    chardefs_free[n].succ = &chardefs_free[n + 1];
+                }
+                chardefs_free[0].prev = NULL;
+                chardefs_free[maxchardefs - 1].succ = NULL;
+                if (maxpoireqs == 0) {
+                    poireqs_free = NULL;
+                } else {
+                    memset(poireqs_free, 0, maxpoireqs * sizeof(CHARPOIREQ));
+                    for (n = 0; n < maxpoireqs - 1; n++) {
+                        poireqs_free[n].succ = &poireqs_free[n + 1];
+                    }
+                }
+                if (maxjointreqs == 0) {
+                    jointreqs_free = NULL;
+                } else {
+                    memset(jointreqs_free, 0, maxjointreqs * sizeof(CHARJOINTREQ));
+                    for (n = 0; n < maxjointreqs - 1; n++) {
+                        jointreqs_free[n].succ = &jointreqs_free[n + 1];
+                    }
+                }
+                charinst_pool = NuLstCreateBuff(maxcharinsts, charbaseGetTotalModuleDataSize() + sizeof(CHARINST), ptr, end, 16);
+                memset(animattrs, 0, sizeof(animattrs));
+                char_anim_poidatahandlers_cnt = 0;
+                char_anim_semhandlers_cnt = 0;
+                char_anim_flag_name_cnt = 0;
+                char_anim_buffer_pos = 0;
+                char_def_cnt = 0;
+                char_anim_cnt = 0;
+                char_anim_next_cnt = 0;
+                char_anim_sem_cnt = 0;
+                char_anim_flag_cnt = 0;
+                char_anim_entry_cnt = 0;
+                char_anim_group_cnt = 0;
+                char_poi_def_cnt = 0;
+                char_joint_def_cnt = 0;
+                char_anim_poi_cnt = 0;
+                char_anim_sfx_cnt = 0;
+                char_anim_layer_cnt = 0;
+                for (n = 0; n < char_modules_cnt; n++) {
+                    if (char_modules[n].module.initialise != NULL) {
+                        char_modules[n].module.initialise(n, ptr, end);
+                    }
+                }
+                return;
+            }
+            break;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4cbd80
+static void xActivatePOI(NUFPAR *fp) {
+    CHARINST dummy_inst;
+    short poidh;
+    CHARANIMPOIINFO *poi;
+    CHARANIMPOIDATAHANDLER *han;
+    float fVal;
+
+    if (cur_anim_entry == NULL) {
+        cbError("Missing \"AnimEntry\"");
+    }
+    if (char_anim_poi_cnt >= maxanimpois) {
+        // STRING: BIONICLE 0x5da050
+        cbError("Too many ACTIVEPOI's");
+    }
+    poi = &cur_char_def->activepoi_base[cur_char_def->active_poi_cnt];
+    NuFParGetWord(fp);
+    dummy_inst.cd = cur_char_def;
+    poi->id = charbaseFindPOI(&dummy_inst, fp->wbuff);
+    if (poi->id < 0) {
+        if (NuStrICmp(fp->wbuff, "NONE") == 0) {
+            poi->id = -1;
+        } else {
+            // STRING: BIONICLE 0x5da040
+            cbError("Unkown POI %s", fp->wbuff);
+        }
+    }
+    fVal = GetFVal(fp);
+    poi->base_from = fVal;
+    poi->from = fVal;
+    fVal = GetFVal(fp);
+    poi->base_to = fVal;
+    poi->to = fVal;
+    poi->data = NULL;
+    poi->datatype = 0;
+    poi->handler = -1;
+    poi->state_id = cur_char_def->anim_group_cnt - 1;
+    poi->entry_id = cur_anim_group->entry_cnt - 1;
+    poi->debounce = 0;
+    if (poi->from > 1.0f || fVal > 1.0f) {
+        poi->frames = 1;
+    }
+    NuFParGetWord(fp);
+    if (*fp->wbuff != '\0' && *fp->wbuff != ';') {
+        poidh = FindPOIDataHandler(fp->wbuff);
+        if (poidh >= 0 || (poidh = FindPOIDataHandler("default")) >= 0) {
+            han = &char_anim_poidatahandlers[poidh];
+            poi->handler = poidh;
+            if (han->ParseFn != NULL) {
+                han->ParseFn(fp, poi);
+            }
+        } else {
+            // STRING: BIONICLE 0x5da024
+            cbError("Unknown POI data handler %s", fp->wbuff);
+        }
+    }
+    cur_anim_entry->activepoicnt++;
+    cur_char_def->active_poi_cnt++;
+    char_anim_poi_cnt++;
+}
+
+// FUNCTION: BIONICLE 0x4cbf50
+static void xActivatePOIOnce(NUFPAR *fp) {
+    CHARINST dummy_inst;
+    short poidh;
+    CHARANIMPOIINFO *poi;
+    CHARANIMPOIDATAHANDLER *han;
+    float fVal;
+
+    if (cur_anim_entry == NULL) {
+        cbError("Missing \"AnimEntry\"");
+    }
+    if (char_anim_poi_cnt >= maxanimpois) {
+        cbError("Too many ACTIVEPOI's");
+    }
+    poi = &cur_char_def->activepoi_base[cur_char_def->active_poi_cnt];
+    NuFParGetWord(fp);
+    dummy_inst.cd = cur_char_def;
+    poi->id = charbaseFindPOI(&dummy_inst, fp->wbuff);
+    if (poi->id < 0) {
+        if (NuStrICmp(fp->wbuff, "NONE") == 0) {
+            poi->id = -1;
+        } else {
+            cbError("Unkown POI %s", fp->wbuff);
+        }
+    }
+    fVal = GetFVal(fp);
+    poi->base_from = fVal;
+    poi->from = fVal;
+    poi->base_to = 1.0f;
+    poi->to = 1.0f;
+    poi->data = NULL;
+    poi->datatype = 0;
+    poi->handler = -1;
+    poi->state_id = cur_char_def->anim_group_cnt - 1;
+    poi->entry_id = cur_anim_group->entry_cnt - 1;
+    poi->debounce = 1;
+    if (fVal > 1.0f) {
+        poi->frames = 1;
+    }
+    NuFParGetWord(fp);
+    if (*fp->wbuff != '\0' && *fp->wbuff != ';') {
+        poidh = FindPOIDataHandler(fp->wbuff);
+        if (poidh >= 0 || (poidh = FindPOIDataHandler("default")) >= 0) {
+            han = &char_anim_poidatahandlers[poidh];
+            poi->handler = poidh;
+            if (han->ParseFn != NULL) {
+                han->ParseFn(fp, poi);
+            }
+        } else {
+            cbError("Unknown POI data handler %s", fp->wbuff);
+        }
+    }
+    cur_anim_entry->activepoicnt++;
+    cur_char_def->active_poi_cnt++;
+    char_anim_poi_cnt++;
+}
+
+// FUNCTION: BIONICLE 0x4cc100
+static void xActivateGlobalPOI(NUFPAR *fp) {
+    CHARINST dummy_inst;
+    short poidh;
+    CHARANIMPOIINFO *poi;
+    CHARANIMPOIDATAHANDLER *han;
+
+    if (char_anim_poi_cnt >= maxanimpois) {
+        cbError("Too many ACTIVEPOI's");
+    }
+    if (cur_char_def->anim_group_cnt != 0) {
+        // STRING: BIONICLE 0x5da0a8
+        cbError("ActivateGlobalPOI must appear before all anim groups");
+    }
+    poi = &cur_char_def->activepoi_base[cur_char_def->global_poi_cnt];
+    NuFParGetWord(fp);
+    dummy_inst.cd = cur_char_def;
+    poi->id = charbaseFindPOI(&dummy_inst, fp->wbuff);
+    if (poi->id < 0) {
+        // STRING: BIONICLE 0x5da09c
+        cbError("Unkown POI");
+    }
+    poi->from = 0.0f;
+    poi->to = 1.0f;
+    poi->data = NULL;
+    poi->datatype = 0;
+    poi->handler = -1;
+    poi->state_id = -1;
+    poi->entry_id = -1;
+    poi->debounce = 0;
+    NuFParGetWord(fp);
+    if (*fp->wbuff != '\0' && *fp->wbuff != ';') {
+        poidh = FindPOIDataHandler(fp->wbuff);
+        if (poidh >= 0 || (poidh = FindPOIDataHandler("default")) >= 0) {
+            han = &char_anim_poidatahandlers[poidh];
+            poi->handler = poidh;
+            if (han->ParseFn != NULL) {
+                han->ParseFn(fp, &cur_char_def->activepoi_base[cur_char_def->global_poi_cnt]);
+            }
+        } else {
+            cbError("Unknown POI data handler %s", fp->wbuff);
+        }
+    }
+    if (poi->handler == -1) {
+        // STRING: BIONICLE 0x5da068
+        cbError("ActivateGlobalPOI without handler - kinda pointless");
+    }
+    cur_char_def->global_poi_cnt++;
+    cur_char_def->active_poi_cnt++;
+    char_anim_poi_cnt++;
+}
+
+// FUNCTION: BIONICLE 0x4cc270
+static void xEndCharacter(NUFPAR *fp) {
+    CHARANIMGROUP *gp;
+    int n;
+    int o;
+    CHARANIMENTRY *ae;
+    int m;
+    CHARANIMNEXT *nxt;
+
+    NuFParPopCom(fp);
+    gp = cur_char_def->anim_groups;
+    for (n = 0; n < cur_char_def->anim_group_cnt; gp++, n++) {
+        ae = &cur_char_def->anim_entries[gp->entries];
+        for (m = 0; m < gp->entry_cnt; ae++, m++) {
+            nxt = &cur_char_def->animnext_base[ae->next];
+            for (o = 0; o < ae->next_cnt; o++, nxt++) {
+                if (nxt->group_name >= 0) {
+                    nxt->group = FindAnimGroup(cur_char_def, nxt->group_name);
+                    if (nxt->group < 0) {
+                        // STRING: BIONICLE 0x5da10c
+                        cbError("Unknown anim group \"%s\"", cur_char_def->text_base + nxt->group_name);
+                    } else {
+                        if (nxt->next_group_name >= 0) {
+                            nxt->next_group = FindAnimGroup(cur_char_def, nxt->next_group_name);
+                            if (nxt->next_group < 0) {
+                                // STRING: BIONICLE 0x5da0e0
+                                cbError("Unknown anim entry \"%s\" in group def \"%s\"", cur_char_def->text_base + nxt->next_group_name,
+                                        cur_char_def->text_base + nxt->group_name);
+                            } else {
+                                nxt->entry = cur_char_def->anim_groups[nxt->next_group].entries;
+                            }
+                        }
+                        if (nxt->entry_name >= 0) {
+                            if (nxt->next_group >= 0) {
+                                nxt->entry = FindAnimEntry(cur_char_def, nxt->next_group, nxt->entry_name);
+                                if (nxt->entry < 0) {
+                                    cbError("Unknown anim entry \"%s\" in group def \"%s\"", cur_char_def->text_base + nxt->entry_name,
+                                            cur_char_def->text_base + nxt->next_group_name);
+                                }
+                            } else {
+                                nxt->entry = FindAnimEntry(cur_char_def, n, nxt->entry_name);
+                                if (nxt->entry < 0) {
+                                    cbError("Unknown anim entry \"%s\" in group def \"%s\"", cur_char_def->text_base + nxt->entry_name,
+                                            cur_char_def->text_base + gp->name);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    cur_char_def->text_size = (short)(charbaseStringAlloc("!") - cur_char_def->text_base);
+    if (cur_char_buffer_ptr != NULL) {
+        charbaseRelocateCharDef(cur_char_def, cur_char_buffer_ptr, cur_char_buffer_end);
+        char_def_cnt = 0;
+        char_anim_cnt = 0;
+        char_anim_next_cnt = 0;
+        char_anim_sem_cnt = 0;
+        char_anim_flag_cnt = 0;
+        char_anim_entry_cnt = 0;
+        char_anim_group_cnt = 0;
+        char_poi_def_cnt = 0;
+        char_joint_def_cnt = 0;
+        char_anim_poi_cnt = 0;
+        char_anim_sfx_cnt = 0;
+        char_anim_layer_cnt = 0;
+    }
+    cur_char_def = NULL;
+    cur_char_buffer_ptr = NULL;
+    cur_fp = NULL;
 }
