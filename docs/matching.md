@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **C can call a C++ member through `/alternatename`**:
+  `#pragma comment(linker, "/alternatename:@VuVecMagnitude@4=?Magnitude@VuVec@@QAEMXZ")`
+  and a `__fastcall` prototype (`this` in ecx) (`VFX_RotateMtxToFaceOn`).
+- **SSE code is inline asm**: `__asm { mov eax, this; movaps ...; sqrtss; movss result,
+  xmm0 }` is exact where the intrinsics gave 39% (`VuVec::Magnitude`).
+- **`(flags & 4) > 0` gives `test; setg`**, `!= 0` gives `and; shr` (`CreateKeyMenu`).
 - **Sibling block-scope locals share stack slots**: a function-level array plus an
   inner-block local cost 8 bytes of frame where two inner blocks matched the original
   (`charbaseRenderInst` 72% → 92%).

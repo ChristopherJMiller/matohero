@@ -1825,6 +1825,12 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       their call to the header-static `NuMtxCopy`. They count as effective since the
       `offsetmatch` fix for ICF-folded header statics, which lets any file call
       `NuMtxCopy`. `VFX_LoadData` 95% (`fp` in `edi`, not `esi`).
+      - Part 2 (another worker, 2026-11-19): `VuVec::Magnitude` `0x401000` exact (SSE, as
+        inline asm in `DynoSDK/VuVec.cpp`; 26 callers), `VFX_DrawDebug`, `VFX_GetByNum`
+        `0x4ce4c0`. Not exact: `VFX_SaveData` 89%, `VFX_Process` 74%, `VuMtxRotateZ`
+        69%, `VuMtxMult` 65%, `VFX_RotateMtxToFaceOn` 64%, `VFX_Render` 35%,
+        `VFX_UpdateSystems` 30% (frame 0x164 vs 0x204). C calls the C++
+        `VuVec::Magnitude` through `/alternatename`.
       - The object is `0x4cc5b0`–`0x4d1250`. The 17-function hole in `pc_objects.csv`
         (`0x4ccc24`–`0x4cd6e0`) is the script handlers. Part 2 covers:
         - `VFX_SaveData` (`0x4cee20`, 2 KB of formatted text)
@@ -1834,6 +1840,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
           static `VFX_DrawDebug`
         - the static matrix helpers `0x4cc5b0`/`0x4cc720`, which vfx_ed shares
         `0x4d11a0`–`0x4d1250` look like aiscript.
+- [ ] `gameapi/vfx/vfx_ed.c` (`0x52d880`–`0x532525`, new; a Sonnet worker): about 75
+      functions, most exact (the effects editor's menus, pickers, sliders, key editing,
+      tooltips); Ghidra knows only ~15 of them. `VuMtxSetRotateY` `0x52d570` (before the
+      object) is here too. Near: `cbEffectCreateKey` 99%, `CreateKeyMenu` 97%,
+      `cbEffectsCreate`/`EdEffectsUpdateTestMtx` 89%, `cbEffectRename` 46%. Left:
+      `EffectsEdDrawTimeline` `0x52fba0` (2.5 KB, stubbed), `EffectsEdProcessTimeline`
+      `0x531770`, `EdEffectsEnter` `0x532290`, `EdEffectsProcess` `0x5321f0`, `0x52d6f0`.
 - [x] `gameapi/ai/aisys/aisys.c` part 1 (`0x4d8f20`–`0x4db740`: setup, the 17 `InitFn_*`
       setters, interrupts, groups, antinode checks, paths): 31 exact. Near:
       `CreatureAntinodeInteraction` 98% and `CharacterSetPath` 98% (only `_allshl`/table
