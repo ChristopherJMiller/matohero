@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A `static` global that's never address-taken is cached across calls**: the original's
+  reloads after each call mean it wasn't `static` (`edpartVarEmitMenu` 95% → 100%).
+- **`#pragma inline_depth(0)` before a function** keeps an `__inline` helper out of line
+  in it while it stays inlined elsewhere (`edpartDestroy` in `edpartDoInput`).
+- **`char buf[16] = {0}` stores 1+4+4+4+2+1 bytes; `memset(buf, 0, 16)` stores four dwords**
+  (and brings the /GS cookie the original has, `edpartSaveEffects`).
+- **A constant that falls inside one of our globals shows as that global's name** in our
+  build (no relocations on either side): `and eax, 0x700000` became
+  `part_emits[19].sounds (OFFSET)`. tools/offsetmatch.py counts such pairs as identical.
 - **MSVC 7.1 never inlines a function containing `__asm`**: where the original has the SSE
   `Magnitude` expanded in place, use a macro (`VU_MAGNITUDE`, `GetManifoldSphereSphere`).
 - **`new T` with an out-of-line constructor gets an SEH frame under /EHsc**; an inline

@@ -1865,11 +1865,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       calls vfx_sys.c's `VuMtxRotateZ`, its ICF twin), `DebrisDraw` 46%.
       `edrtlCalculateBurnout` `0x4f2120` 70.5%; `edrtlDrawCursor`/`Light`/`RTLInfo`/
       `FogInfo` (`0x4f24e0`–`0x4f33b0`) still stubs. `DebMat` starts at `0x3556b40`.
-- [ ] `gameapi/effects/objects/edpart.c` (`0x504e10`–`0x50d250`, about 33 KB; new): three
-      helpers exact (`edpartLookupObjectInScene`, `edpartStopPage` (name ours),
-      `edpartClearPage`), `edpartStartPage` 93% (a loop-end address), `edpartEnter`
-      written but `static` without its caller. Left: the rest, including
-      `edpartLoadSingleType` and `edpartLoadPage`.
+- [ ] `gameapi/effects/objects/edpart.c` (`0x504b50`–`0x50d1f0`; a Sonnet worker finished
+      it): 129 of 146 exact, 16 at 93–99.8% (mostly a loop-end or array-end address),
+      `edpartDrawCursor` `0x504ff0` (4.7 KB) still a stub. The editor's menus,
+      save/load (`edpartLoadSingleType` runs at level load), `edpartDoInput`,
+      `edpartProc`, the `EDREG edpartdesc` table `0x609158`. Far: the world and things
+      instance menus 64–73% (0 and 1 in swapped registers). The emitter code indexes
+      `part_emits[512]` against a 40-entry array (the debris editor's code reused).
 - [x] `gameapi/gamelib/debris.c` part 1 (`0x4e4e20`–`0x4e7b10`): 31 exact. Replaces the
       engine's debris stubs and moves `debtab`/`debkeydata`/`globaltime`/`timeincrement`
       into the file. Near: `RemoveAnyChunkControls` 98% (an end-of-array address),
