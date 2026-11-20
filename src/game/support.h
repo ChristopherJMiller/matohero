@@ -1,0 +1,101 @@
+#ifndef SUPPORT_H
+#define SUPPORT_H
+
+extern "C" {
+#include "nugscn.h"
+#include "nuspecial.h"
+}
+#include "DynoSDK/VuVec.h"
+
+/* game/support.cpp: the game's own utility code (splines, name tables, frame-time scale
+ * factors, small vector and seek helpers). C++; names and layouts are the PS2's
+ * (Bionicle.ps2/support.cpp), with VuMtx as the Dyno SDK's. */
+
+typedef enum splinetype {
+    SPLINE_STANDARD = 0,
+    SPLINE_EDBSPLINE = 1
+} splinetype;
+
+/* A spline the level can name: either a scene spline (SPLINE_STANDARD, an NUGSPLINE) or
+ * one of the spline editor's (SPLINE_EDBSPLINE, an EdBSpline). */
+struct SPLINEHOLDER {
+    char *Name;
+    void *Data;
+    splinetype Type;
+};
+
+struct BIOSPLINE {
+    VuVec Min;
+    VuVec Max;
+    int NumPoints;
+    unsigned int Closed : 1;
+    unsigned int FlagsUnusedAsYet : 15;
+    unsigned int IdentType : 16;
+    char *Name;
+    VuVec *Points;
+    VuVec *SegDir;
+    VuVec *SegTan;
+    float *SegMag;
+    float *SegMagSqr;
+    splinetype SourceType;
+};
+
+struct NAMEID {
+    int Id;
+    char *Name;
+};
+
+void TidyMtx(VuMtx *Mtx);
+void GenSplineGetPoint(SPLINEHOLDER *Holder, int AllPoints, int Indx, VuVec *Point);
+char *GenSplineGetName(SPLINEHOLDER *Holder);
+int GenSplineGetNumPoints(SPLINEHOLDER *Holder, int AllPoints);
+float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos);
+int InsideSpline(BIOSPLINE *Spline, VuVec *Pos);
+int FindBestSplineIndxForwards(BIOSPLINE *Spline, VuVec *Pos, int Indx);
+void GenSplineGetDirMtx(SPLINEHOLDER *Holder, VuVec *Upwards, VuMtx *Mtx);
+int GenSplineFindAllBeg(NUGSCN *Scene, char *Name, SPLINEHOLDER *GenSplines, int MaxSplines);
+void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines);
+int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder);
+float MoveAlongSpline(BIOSPLINE *Spline, float KVal, float MoveDist);
+int MaxNameIdList(NAMEID *List);
+int ConvertNameToId(NAMEID *List, char *Name);
+char *ConvertIdToName(NAMEID *List, int Id);
+void NewSeekLinear(float *Val, float Target, float Inc, float Dec);
+void NewSeekHalfLife(float *Val, float Target, float PowVal);
+void NewSeekHalfLife(VuVec *Val, VuVec *Target, float PowVal);
+void NewSeekHalfLife(short *Ang, short TargAng, float PowVal);
+int ProcessTimer(float &Timer, float Speed);
+class GUIWindow;
+void AlternateFlashGuiWindows(GUIWindow *WinA, GUIWindow *WinB, int &Toggle);
+float VuVecDistSqr(VuVec *A, VuVec *B);
+float VuVecDistSqr(VuVec *A, VuVec *B, VuVec *Dist);
+float VuVecDist(VuVec *A, VuVec *B);
+float VuVecDist(VuVec *A, VuVec *B, VuVec *Dist);
+void VuVecTween(VuVec *Dest, VuVec *A, VuVec *B, float Scale);
+void VuVecAddScale(VuVec *Dest, VuVec *A, VuVec *B, float Scale);
+void VuVecScaleAccum(VuVec *Dest, VuVec *A, float Scale);
+void VuVecAverage2(VuVec *Dest, VuVec *A, VuVec *B);
+float VuVecMtxZDist(VuVec *A, VuMtx *Mtx);
+float VuVecDotRel(VuVec *Norm, VuVec *A, VuVec *B);
+float VuVecDotXZNormFirst(VuVec *NormA, VuVec *NormB);
+void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *Range);
+float NuRandFloatRange(float min, float max);
+int NuRandIntRange(int min, int max);
+int IfEqThenZero(int &A, int B);
+int CompareNuSpecialObj(NUHSPECIAL *ObjA, NUHSPECIAL *ObjB);
+void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear);
+int RandomInt(int a, int b);
+float RandomFloat(float a, float b);
+void VuVecSplinePointSafe(VuVec *Dest, VuVec *P, float Val, int MaxSeg, int Linear);
+void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *lmin, VuVec *lmax);
+int FindBestSplinePoint(BIOSPLINE *Spline, float KVal, VuVec *Pos, int Linear);
+void FindSplineDirection(BIOSPLINE *Spline, float KVal, VuVec *Dir, int Linear);
+void FindSplineMtx(BIOSPLINE *Spline, float KVal, VuVec *Upwards, VuMtx *Mtx, int Linear);
+void FindSplineMtx_90(BIOSPLINE *Spline, float KVal, VuVec *Upwards, VuMtx *Mtx, int Linear);
+int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints);
+BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, int Simple, float MinMaxY, VARIPTR *Buffer, VARIPTR *BufferEnd);
+BIOSPLINE *GenerateBioSpline(NUGSPLINE *Source, int AllPoints, int Closed, int Simple, float MinMaxY, VARIPTR *Buffer, VARIPTR *BufferEnd);
+void InitPowNameTable();
+float *GetLiveCalcPowAddress(char *name);
+
+#endif
