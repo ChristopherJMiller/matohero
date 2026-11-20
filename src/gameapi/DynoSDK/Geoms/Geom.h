@@ -82,14 +82,39 @@ struct Geom {
     virtual void RemoveFromScene(DynoScene *Scene);
 };
 
-/* gameapi/DynoSDK/Gjk/GjkConvex.cpp: a shape with a GJK support mapping. */
+/* gameapi/DynoSDK/Gjk/GjkConvex.cpp: a shape with a GJK support mapping. The statics and
+ * GjkRayCast keep their PS2 names; the PC's Distance is 0x5a9100, SqrDistance 0x5a94c0. */
+#ifndef DYNO_GJKCTOR_ATTR
+#define DYNO_GJKCTOR_ATTR __declspec(noinline)
+#endif
+
+// VTABLE: BIONICLE 0x5f0f98
 struct GjkConvex : Geom {
-    GjkConvex();
-    virtual ~GjkConvex() {
-    }
+    /* Both inline (the constructor into MinkowskiDiff's in Gjk/GjkConvex.cpp, which defines
+     * DYNO_GJKCTOR_ATTR empty; the shapes' constructors call it out of line). */
+    DYNO_GJKCTOR_ATTR GjkConvex();
+    virtual ~GjkConvex();
     virtual float GetRadius();
     virtual VuVec SupportPoint(VuVec &v) = 0; /* _purecall in the GjkConvex vtable */
     virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
+    virtual bool RayCast(DynoRay &R, RayResult &Result, RayFlags Flags);
+
+    /* Squared distance from P to the shape; v is the starting direction, then the closest
+     * point's direction. */
+    float SqrDistance(VuVec &P, VuVec &v);
+    bool GjkRayCast(VuVec &Origin, VuVec &Direction, float &Tofi);
+    static float PenDepth(GjkConvex &A, GjkConvex &B, VuVec &Pa, VuVec &Pb, VuVec &Norm);
+    static float Distance(GjkConvex &A, GjkConvex &B, VuVec &Pa, VuVec &Pb, float SqrMaxDist);
+    static bool TimeOfImpact(GjkConvex &A, GjkConvex &B, VuVec &VelA, VuVec &VelB, float &Tofi);
 };
+
+// FUNCTION: BIONICLE 0x5a8e70
+inline GjkConvex::GjkConvex() {
+    Convex = 1;
+}
+
+// FUNCTION: BIONICLE 0x5a82f0
+inline GjkConvex::~GjkConvex() {
+}
 
 #endif
