@@ -53,7 +53,7 @@ void LoadLevelDataThings(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
 void EnterLevelThings(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
 void ExitLevelThings(leveldata_s *Lev, int Completed);
 void ResetGameThings();
-void RemoveDependanciesThings(int DepType, int Id);
+int RemoveDependanciesThings(int DepType, int Id);
 void RenderThings(pipwindow_s *PipWindow);
 void RenderThingsPostFx(pipwindow_s *PipWindow);
 void PostRenderThings(pipwindow_s *PipWindow);
@@ -2223,9 +2223,9 @@ static void cbEdWeaponConfig(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     EDUIITEM *it;
 
     if (DAT_00652cbc != NULL) {
-        def = Func_48eac0(DAT_00652cbc->Field12a4);
+        def = Func_48eac0(DAT_00652cbc->Toa);
         if (def != NULL) {
-            CurrWeapAttrib = (weapattrib_s *)((char *)def + TheProfile.GetToaWeaponLevel(DAT_00652cbc->Field12a4) * 0x130 + 0x2b0);
+            CurrWeapAttrib = (weapattrib_s *)((char *)def + TheProfile.GetToaWeaponLevel(DAT_00652cbc->Toa) * 0x130 + 0x2b0);
             if (CurrWeapAttrib != NULL) {
                 if (CurrWeapAttrib->Info != NULL) {
                     sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, (char *)(CurrWeapAttrib->Info->NameOffset + CurrWeapAttrib->Info->Base));

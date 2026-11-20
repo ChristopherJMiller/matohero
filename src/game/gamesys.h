@@ -45,9 +45,12 @@ struct FPSPlayer {
     unsigned int unk690 : 2;
     unsigned int ClimbWallMode : 1;
     char pad_694[0x12a4 - 0x694];
-    int Field12a4;
+    /* The current Toa, by element: 0 Tahu (fire: can walk on fire), 1 Gali (water: on
+     * water)...; indexes the Toa weapon levels too. */
+    int Toa;
     char pad_12a8[0x17f0 - 0x12a8];
     GenWeapon *Weapon[6];
+    void TakeEdgeCollisionDamage();
     void PickupMask(int Id, int Flag);
     void Func_499040(int Id, int Flag);
     void ResetToMtx(struct numtx_s *Mtx);
