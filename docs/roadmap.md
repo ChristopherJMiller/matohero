@@ -1861,6 +1861,28 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ProcessMove`...), the gaps `0x48e950`–`0x48ea20`, the constructor/destructor
       (`0x498940`/`0x498890`; `DAT_00652cbc` is still a placeholder).
 
+- [ ] `game/cutscn.cpp` part 1 (`0x41e4a0`–`0x420bc0`, a Sonnet worker): 33 exact. Owns
+      `CutSceneManager` (cutscn.h; 0x10e0 bytes, PS2 − 0x60 from 0xa0) and
+      `theCutSceneManager` (`0x648c50`, was `DAT_00648c50`), CutInfo, CutSceneInfo and the
+      controller types: the finders, `Play` (the PS2's Trigger), `FadeIn`/`FadeOut`,
+      `Skip`, the controllers, `xfnCutscene`. Near: `SetCutsceneWait` 95%, `LoadFunc` 90%,
+      `CheckProxies` 83%; far: `ScenePresent`, `LoadCharacters`, `SetCutscene`,
+      `LoadScenes` 31–66%. Left: `Process` `0x420c40`, `LoadLevelData`, `Initialise`,
+      `LoadVFXCutscene`, `CutSceneController::Process`, `AddCutsceneInfo`, the
+      constructor/destructor, the locator and character callbacks; `LoadCutScenes`
+      `0x41f260` (stub).
+- [ ] `game/levelmgr.cpp` part 2 (a Sonnet worker): 11 more exact (shootable lookup and
+      shutdown, `ResetPuzzles`, `ProcessAnimRotate`, `GameProgressList::Clear`, `ExitLevel`,
+      `Reset`). SHOOTABLE in shootable.h (`TargetInfo` is 0x58 on the PC, so SHOOTABLE is
+      PS2 − 8 after it; still 0x130). `Thing`'s virtuals are inline now (derived
+      constructors inline the base vptr store). Near: `CalcCanistersCollected` 97%,
+      `FindFinalBossPositions` 89%; far: `AddProgressTask` ×3 51–66%, `SortProgressList`
+      58%. Left: the shootable processing/registration/damage, abilities, context
+      movement and edge collision, `ProcessFaceOn3D`, `CalcLevelProgress`, `BeginLevel`,
+      constructor/destructor, the puzzle state machines, `DayNightStuff::Process`,
+      `ProcessCustomFade` (per-frame, many unknown globals), `Initialise` and
+      `ResetPuzzle` (stubs).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A derived class's constructor or destructor inlines its base's vptr store only if the
+  base's virtuals are defined inline** (`Thing`, in things.h).
+- **Stores to a struct written in field order are scheduled in pairs as the original's**;
+  writing them in the original's output order pairs them differently
+  (`SetPreseekCutscene` 20% → 100%).
 - **Check a layout at compile time with `(int)offsetof(...)`**: a plain `offsetof` is
   `size_t`, so a negative-size check array wraps and passes (a 0x10 shift in FPSPlayer went
   unnoticed for a build).
