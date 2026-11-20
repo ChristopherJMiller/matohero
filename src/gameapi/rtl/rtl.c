@@ -3781,6 +3781,136 @@ void edrtlLeave(void) {
     RTL_EditorActive = 0;
 }
 
+/* Works out the burnout threshold/intensity/flare at pos from the nearest active burn
+ * source, easing the current values toward them. */
+// FUNCTION: BIONICLE 0x4f2120
+void edrtlCalculateBurnout(BURNSET *set, float *threshold, float *intensity, float *flare, NUVEC *pos, float frametime) {
+    int i;
+    int nearest;
+    float ndist;
+    float target_threshold;
+    float target_flare;
+    float change;
+    float new_target;
+    float target_intensity;
+    float dist;
+
+    nearest = -1;
+    ndist = -1.0f;
+    if (set == NULL) {
+        set = edrtl_edit_burnset;
+        if (set == NULL) {
+            *threshold = 0.0f;
+            *intensity = 0.0f;
+            *flare = 0.0f;
+            return;
+        }
+    }
+    for (i = 0; i < 32; i++) {
+        if (set->burn[i].active) {
+            dist = NuVecDist(pos, &set->burn[i].pos, NULL);
+            if (dist < set->burn[i].radius + set->burn[i].falloff && (ndist < 0.0f || dist < ndist)) {
+                nearest = i;
+                ndist = dist;
+            }
+        }
+    }
+    if (nearest != -1) {
+        if (ndist > set->burn[nearest].radius) {
+            ndist = (ndist - set->burn[nearest].radius) / set->burn[nearest].falloff;
+            change = 1.0f - ndist;
+            target_threshold = ndist * set->DefaultThreshold + change * set->burn[nearest].threshold;
+            target_intensity = ndist * set->DefaultIntensity + change * set->burn[nearest].intensity;
+            target_flare = ndist * set->DefaultFlare + change * set->burn[nearest].flare;
+        } else {
+            target_threshold = set->burn[nearest].threshold;
+            target_intensity = set->burn[nearest].intensity;
+            target_flare = set->burn[nearest].flare;
+        }
+    } else {
+        target_threshold = set->DefaultThreshold;
+        target_intensity = set->DefaultIntensity;
+        target_flare = set->DefaultFlare;
+    }
+    if (set->FirstFrame) {
+        set->CurrentThreshold = target_threshold;
+        *threshold = target_threshold;
+        set->CurrentIntensity = target_intensity;
+        *intensity = target_intensity;
+        set->CurrentFlare = target_flare;
+        *flare = target_flare;
+        set->FirstFrame = 0;
+        return;
+    }
+    change = frametime * set->NormalRate;
+    if (target_threshold > set->CurrentThreshold) {
+        new_target = change + set->CurrentThreshold;
+        if (!(target_threshold < new_target)) {
+            target_threshold = new_target;
+        }
+        set->CurrentThreshold = target_threshold;
+    } else if (target_threshold < set->CurrentThreshold) {
+        new_target = set->CurrentThreshold - change;
+        if (!(target_threshold > new_target)) {
+            target_threshold = new_target;
+        }
+        set->CurrentThreshold = target_threshold;
+    }
+    if (target_flare > set->CurrentFlare) {
+        new_target = change + set->CurrentFlare;
+        if (!(target_flare < new_target)) {
+            target_flare = new_target;
+        }
+        set->CurrentFlare = target_flare;
+    } else if (target_flare < set->CurrentFlare) {
+        new_target = set->CurrentFlare - change;
+        if (!(target_flare > new_target)) {
+            target_flare = new_target;
+        }
+        set->CurrentFlare = target_flare;
+    }
+    if (set->Settling == 0 && set->Overbright == 0 && set->Overdark == 0) {
+        if (set->CurrentIntensity + set->OvershootCutin <= target_intensity) {
+            set->Overbright = 1;
+        } else if (set->CurrentIntensity - set->OvershootCutin >= target_intensity) {
+            set->Overdark = 1;
+        }
+    }
+    if (set->Overbright || set->Overdark) {
+        change = frametime * set->OvershootRate;
+        if (set->Overbright) {
+            new_target = target_intensity + set->OvershootAmount;
+            if (new_target > set->OverbrightCap) {
+                new_target = target_intensity > set->OverbrightCap ? target_intensity : set->OverbrightCap;
+            }
+        } else {
+            new_target = target_intensity - set->OvershootAmount;
+            if (new_target < set->OverdarkCap) {
+                new_target = target_intensity < set->OverdarkCap ? target_intensity : set->OverdarkCap;
+            }
+        }
+        target_intensity = new_target;
+    }
+    if (target_intensity > set->CurrentIntensity) {
+        new_target = change + set->CurrentIntensity;
+        set->CurrentIntensity = target_intensity < new_target ? target_intensity : new_target;
+    } else if (target_intensity < set->CurrentIntensity) {
+        new_target = set->CurrentIntensity - change;
+        set->CurrentIntensity = target_intensity > new_target ? target_intensity : new_target;
+    }
+    if (set->Settling && target_intensity == set->CurrentIntensity) {
+        set->Settling = 0;
+    }
+    if ((set->Overbright || set->Overdark) && target_intensity == set->CurrentIntensity) {
+        set->Overbright = 0;
+        set->Overdark = 0;
+        set->Settling = 1;
+    }
+    *threshold = set->CurrentThreshold;
+    *intensity = set->CurrentIntensity;
+    *flare = set->CurrentFlare;
+}
+
 /* Draws the shown lights: every chain head, or just the chain being edited. */
 // FUNCTION: BIONICLE 0x4f2970
 static void edrtlDrawLights(void) {

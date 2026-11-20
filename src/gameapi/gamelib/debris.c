@@ -11,6 +11,75 @@
 #include "nuvu0.h"
 #include "nutrig.h"
 #include "nustring.h"
+#include "nuapi.h"
+#include "nutex.h"
+#include "nutimebar.h"
+#include "nurndr.h"
+#include "folded.h"
+#include "edbits.h"
+#include "edptl.h"
+#include "glutils.h"
+
+#include <string.h>
+
+/* Matrix rotations as static copies (register arguments: matrix in eax, angle in ecx):
+ * the original's debris code has its own copies of NuMtxRotateX/Y/Z. The Z copy is folded
+ * with vfx_sys.c's (0x4cc720). */
+// FUNCTION: BIONICLE 0x4e35d0
+static void DebrisMtxRotateX(NUMTX *m, NUANG a) {
+    float cosx = NU_COS_LUT(a);
+    float sinx = NU_SIN_LUT(a);
+    float m01 = m->_01;
+    float m11 = m->_11;
+    float m21 = m->_21;
+    float m31 = m->_31;
+
+    m->_01 = m01 * cosx - m->_02 * sinx;
+    m->_02 = m01 * sinx + m->_02 * cosx;
+    m->_11 = m11 * cosx - m->_12 * sinx;
+    m->_12 = m11 * sinx + m->_12 * cosx;
+    m->_21 = m21 * cosx - m->_22 * sinx;
+    m->_22 = m21 * sinx + m->_22 * cosx;
+    m->_31 = m31 * cosx - m->_32 * sinx;
+    m->_32 = m31 * sinx + m->_32 * cosx;
+}
+
+// FUNCTION: BIONICLE 0x4e36c0
+static void DebrisMtxRotateY(NUMTX *m, NUANG a) {
+    float cosx = NU_COS_LUT(a);
+    float sinx = NU_SIN_LUT(a);
+    float m00 = m->_00;
+    float m10 = m->_10;
+    float m20 = m->_20;
+    float m30 = m->_30;
+
+    m->_00 = m00 * cosx + m->_02 * sinx;
+    m->_02 = m->_02 * cosx - m00 * sinx;
+    m->_10 = m10 * cosx + m->_12 * sinx;
+    m->_12 = m->_12 * cosx - m10 * sinx;
+    m->_20 = m20 * cosx + m->_22 * sinx;
+    m->_22 = m->_22 * cosx - m20 * sinx;
+    m->_30 = m30 * cosx + m->_32 * sinx;
+    m->_32 = m->_32 * cosx - m30 * sinx;
+}
+
+static void DebrisMtxRotateZ(NUMTX *m, NUANG a) {
+    float cosx = NU_COS_LUT(a);
+    float sinx = NU_SIN_LUT(a);
+    float m00 = m->_00;
+    float m10 = m->_10;
+    float m20 = m->_20;
+    float m30 = m->_30;
+
+    m->_00 = m00 * cosx - m->_01 * sinx;
+    m->_01 = m00 * sinx + m->_01 * cosx;
+    m->_10 = m10 * cosx - m->_11 * sinx;
+    m->_11 = m10 * sinx + m->_11 * cosx;
+    m->_20 = m20 * cosx - m->_21 * sinx;
+    m->_21 = m20 * sinx + m->_21 * cosx;
+    m->_30 = m30 * cosx - m->_31 * sinx;
+    m->_31 = m30 * sinx + m->_31 * cosx;
+}
 
 /* The game's particle ("debris") effects: effect types, running effects (keys) and the
  * chunks of particles they emit (gameapi/gamelib/debris.c on the PS2). */
@@ -90,6 +159,18 @@ int debris_render_group;
 // GLOBAL: BIONICLE 0x6c6fd8
 int forced_debris_thinning;
 
+// GLOBAL: BIONICLE 0x6c6f88
+static int DebrisCutSceneMode;
+
+// GLOBAL: BIONICLE 0x608c90
+static int DebrisSuspendDrawObjectSwitch = -1;
+
+// GLOBAL: BIONICLE 0x6c6fd0
+static int debris_rt;
+
+// GLOBAL: BIONICLE 0x6c6fe4
+static int debris_draw_toggle;
+
 // GLOBAL: BIONICLE 0x6c6fec
 static NUMTL *debris_copy_mtl;
 
@@ -129,7 +210,209 @@ int freechunkcontrolsptr;
 // GLOBAL: BIONICLE 0x3556b80
 particlechunkrendertype *ParticleChunkToRender;
 
+// GLOBAL: BIONICLE 0x3556b74
+DEBRIS_CHUNK_CONTROL *debris_chunk_controls;
+
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+/* The debris materials (index 0 is the alpha-blended texture, the rest are copies of it
+ * with other blend/filter settings). */
+// GLOBAL: BIONICLE 0x3556b40
+NUMTL *DebMat[10];
+
+/* The PS2's particle collision tables: one {key, flags} per effect key (names ours). */
+typedef struct {
+    int key;
+    unsigned int flags;
+} particlecollisiondata;
+
+// GLOBAL: BIONICLE 0x3556b68
+particlecollisiondata *spherecolldata;
+
+// GLOBAL: BIONICLE 0x3556b7c
+particlecollisiondata *toruscolldata;
+
+// GLOBAL: BIONICLE 0x3556b00
+int numspherecolldata;
+
+// GLOBAL: BIONICLE 0x3556adc
+int numtoruscolldata;
+
+// GLOBAL: BIONICLE 0x6c6fa0
+int Debris_Init;
+
+// GLOBAL: BIONICLE 0x608c84
+int debrisstackoverride = -1;
+
+// GLOBAL: BIONICLE 0x608c88
+int EDPP_MAX_DMADEBTYPES = 0x40;
+
+// GLOBAL: BIONICLE 0x6c6fc4
+debinftype *effecttypes;
+
+/* The effect type everything starts as (PS2: `debinftype nulleffecttype`; the words
+ * are the original's data, laid out as the 0x420 bytes of a debinftype). */
+// GLOBAL: BIONICLE 0x608850
+unsigned int nulleffecttype[0x108] = {
+    0x6c6c756e, 0x0, 0x0, 0x0, 0x0, 0x3c0064, 0x0, 0x3f800000,
+    0x0, 0x0, 0x0, 0x0, 0x471c4000, 0x0, 0x41c80000, 0x0,
+    0x0, 0x3f000000, 0x3f800000, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x3f800000, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x404040, 0x3f800000, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x42800000, 0x3f800000, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x3e000000, 0x3e000000, 0x0, 0x43fa0000, 0x0, 0x43fa0000, 0x3f800000, 0x43fa0000,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x43fa0000, 0x3f800000, 0x43fa0000,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0xc3b40000, 0x43b40000, 0x0, 0x0,
+    0x3f800000, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x3f800000, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x3f800000, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x43800000, 0x43800000, 0x0, 0x0, 0x0, 0x0, 0x3f800000, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x30000, 0x40800000, 0x3f800000, 0x3f800000,
+    0x3f800000, 0x3f800000, 0x3dcccccd, 0x0, 0x0, 0x0, 0x3f800000, 0x3f800000,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x3f800000, 0x3f800000,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x3f800000, 0x3f800000,
+    0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+    0x0, 0x0, 0x0, 0x0, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
+    0xffffffff, 0x0, 0x0, 0xffffffff, 0x0, 0x0, 0xffffffff, 0x0,
+    0x0, 0xffffffff, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+};
+
+/* A copy of a material with other settings. */
+// FUNCTION: BIONICLE 0x4e4a90
+NUMTL *CreateCopyMat(NUMTL *origmtl, int uvmode, int alphamod, int zcmp, int filter) {
+    NUMTL *mtl;
+
+    if (origmtl == NULL) {
+        return NULL;
+    }
+    mtl = NuMtlCreate(1);
+    mtl->diffuse.r = 1.0f;
+    mtl->diffuse.g = 1.0f;
+    mtl->diffuse.b = 1.0f;
+    mtl->alpha = 0.999f;
+    mtl->attrib.alpha = alphamod;
+    mtl->attrib.filter = filter;
+    mtl->attrib.cull = 2;
+    mtl->attrib.zmode = zcmp;
+    if (uvmode) {
+        mtl->attrib.uvmode = 1;
+    }
+    mtl->attrib.utc = 1;
+    mtl->attrib.vtc = 1;
+    mtl->tid = origmtl->tid;
+    mtl->sort_pri = origmtl->sort_pri;
+    mtl->attrib.afail = 1;
+    NuMtlUpdate(mtl);
+    return mtl;
+}
+
+/* Lays out the chunk memory (normal chunks, glass chunks and the DMA type headers) in
+ * the trashable buffer and sets up the free lists. */
+// FUNCTION: BIONICLE 0x4e4b40
+void DebrisTrashableSetup(VARIPTR *trashbuffer, VARIPTR end, int numchunks) {
+    int i;
+    int size;
+    int left;
+    int addr;
+
+    debrischunks = numchunks;
+    memset(debris_chunk_controls, 0, (debrischunksglass + debrischunks) * 0x58);
+    memset(freechunkcontrols, 0, (debrischunksglass + debrischunks) * 8);
+    memset(freedebchunks, 0, debrischunks * 4);
+    memset(freedebchunksglass, 0, debrischunksglass * 4);
+    memset(ParticleChunkToRender, 0, (debrischunksglass + debrischunks) * 100);
+    trashbuffer->intaddr = (trashbuffer->intaddr + 15) & ~15;
+    addr = trashbuffer->intaddr;
+    left = debrischunks * 0x430;
+    for (i = 0; i < debrischunks; i++) {
+        size = left;
+        freedebchunks[i] = DebrisInitChunk(addr, &size);
+        addr += size;
+        left -= size;
+    }
+    left = debrischunksglass * 0x1b0;
+    for (i = 0; i < debrischunksglass; i++) {
+        size = left;
+        freedebchunksglass[i] = DebrisInitChunk(addr, &size);
+        addr += size;
+        left -= size;
+    }
+    freedebchkptr = 0;
+    freedebchkptrg = 0;
+    for (i = 0; i < EDPP_MAX_DMADEBTYPES; i++) {
+        DmaDebTypes[i] = DebrisInitDmaDebType(addr, &size);
+        addr += size;
+    }
+    trashbuffer->intaddr = addr;
+    debris_chunk_control_stack[0] = NULL;
+    debris_chunk_control_stack[1] = NULL;
+    for (i = 0; i < (debrischunksglass + debrischunks) * 2; i++) {
+        freechunkcontrols[i] = &debris_chunk_controls[i];
+    }
+    freechunkcontrolsptr = 0;
+    for (i = 0; i < debrischunksglass + debrischunks; i++) {
+        ParticleChunkToRender[i].chunk.pointer = NULL;
+        ParticleChunkToRender[i].debinfo = NULL;
+        ParticleChunkToRender[i].debdata = NULL;
+        ParticleChunkToRender[i].prev = NULL;
+        ParticleChunkToRender[i].next = NULL;
+    }
+    for (i = 0; i < 5; i++) {
+        ParticleChunkRenderStack[i] = NULL;
+    }
+}
+
+/* Puts a chunk into a render stack, sorted by priority then material. */
+// FUNCTION: BIONICLE 0x4e4d80
+void AddChunkToRenderStack(particlechunkrendertype *chunk, particlechunkrendertype **stack) {
+    particlechunkrendertype *current;
+    particlechunkrendertype *next;
+
+    chunk->next = NULL;
+    chunk->prev = NULL;
+    current = *stack;
+    if (current == NULL) {
+        *stack = chunk;
+        return;
+    }
+    next = current->next;
+    if (chunk->priority > current->priority) {
+        chunk->next = current;
+        current->prev = chunk;
+        *stack = chunk;
+        return;
+    }
+    if (chunk->priority == current->priority && chunk->debinfo->mat <= current->debinfo->mat) {
+        chunk->next = current;
+        current->prev = chunk;
+        *stack = chunk;
+        return;
+    }
+    while (next != NULL &&
+           (chunk->priority < next->priority ||
+            (chunk->priority == next->priority && chunk->debinfo->mat > next->debinfo->mat))) {
+        current = next;
+        next = next->next;
+    }
+    current->next = chunk;
+    chunk->prev = current;
+    if (next != NULL) {
+        chunk->next = next;
+        next->prev = chunk;
+    }
+}
 
 /* Takes a chunk off a render stack. */
 // FUNCTION: BIONICLE 0x4e4e20
@@ -902,6 +1185,47 @@ void AddVariableShotDebrisEffectMtx3(int type, NUVEC *pos, NUVEC *mom, int numde
     }
 }
 
+// FUNCTION: BIONICLE 0x4ea260
+void DebrisOrientation(int key, short rotz, short roty) {
+    if (key != -1) {
+        NuMtxCopy(&debkeydata[key].rotmtx, &numtx_identity);
+        DebrisMtxRotateZ(&debkeydata[key].rotmtx, rotz);
+        DebrisMtxRotateY(&debkeydata[key].rotmtx, roty);
+        debkeydata[key].cliprad = 0.0f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4ea2c0
+void DebrisEmitterOrientation(int key, short emitrotz, short emitroty, short emitrotx) {
+    if (key != -1) {
+        NuMtxCopy(&debkeydata[key].emitrotmtx, &numtx_identity);
+        DebrisMtxRotateZ(&debkeydata[key].emitrotmtx, emitrotz);
+        DebrisMtxRotateY(&debkeydata[key].emitrotmtx, emitroty);
+        DebrisMtxRotateX(&debkeydata[key].emitrotmtx, emitrotx);
+        debkeydata[key].cliprad = 0.0f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4ea340
+void AddVariableShotDebrisEffectTimed1(int type, NUVEC *pos, int partspersec, float timeincrement, short emitrotz, short emitroty, NUMTX *rotmtx) {
+    NUMTX emitrotmtx;
+
+    NuMtxCopy(&emitrotmtx, &numtx_identity);
+    DebrisMtxRotateZ(&emitrotmtx, emitrotz);
+    DebrisMtxRotateY(&emitrotmtx, emitroty);
+    AddVariableShotDebrisEffectTimed3(type, pos, &nuvec_zero, partspersec, timeincrement, &emitrotmtx, rotmtx);
+}
+
+// FUNCTION: BIONICLE 0x4ea3a0
+void AddVariableShotDebrisEffect(int type, NUVEC *pos, int numdeb, short emitrotz, short emitroty) {
+    NUMTX emitrotmtx;
+
+    NuMtxCopy(&emitrotmtx, &numtx_identity);
+    DebrisMtxRotateZ(&emitrotmtx, emitrotz);
+    DebrisMtxRotateY(&emitrotmtx, emitroty);
+    AddVariableShotDebrisEffectMtx3(type, pos, &nuvec_zero, numdeb, &emitrotmtx, NULL);
+}
+
 /* Runs the control actions that have come due on one clock (0: game, 1: panel): bounces
  * of particles off the reflection plane, returning chunks to the free lists, putting
  * them back into draw order and freeing effects whose last chunk is gone. */
@@ -1627,6 +1951,221 @@ uv1deb *GenDebIndexBounceXZ(debkeydatatype *current_deb_key, debinftype *debinfo
         GenericDebinfoDmaTypeUpdate(debinfo);
     }
     return deb;
+}
+
+/* Creates the debris materials: a copy of the alpha-blended texture with the given
+ * attributes (the PS2 code repeats this inline for each). */
+// FUNCTION: BIONICLE 0x4e8a50
+void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VARIPTR trashend, char *texturename, int numchunks, int numkeys, int numtypes) {
+    int lp;
+    int i;
+    NUMTL *mtl;
+    NUMTL *origmtl;
+
+    debrischunks = numchunks;
+    maxdebkeys = numkeys;
+    EDPP_MAX_TYPES = numtypes;
+    Debris_Init = 1;
+    NuRegisterEndFrameCallBackFn(DebrisProcessTimeSlip);
+    if (trashbuffer == NULL) {
+        trashbuffer = buffer;
+    }
+    buffer->intaddr = (buffer->intaddr + 15) & ~15;
+    debris_chunk_controls = buffer->voidptr;
+    buffer->intaddr += (debrischunksglass + debrischunks) * 0x58;
+    freechunkcontrols = buffer->voidptr;
+    buffer->intaddr += (debrischunksglass + debrischunks) * 8;
+    freedebchunks = buffer->voidptr;
+    buffer->intaddr += debrischunks * 4;
+    freedebchunksglass = buffer->voidptr;
+    buffer->intaddr += debrischunksglass * 4;
+    ParticleChunkToRender = buffer->voidptr;
+    buffer->intaddr = (buffer->intaddr + (debrischunksglass + debrischunks) * 100 + 15) & ~15;
+    debkeydata = buffer->voidptr;
+    buffer->intaddr += maxdebkeys * 0x2f0;
+    freedebkeys = buffer->voidptr;
+    buffer->intaddr += maxdebkeys * 2;
+    effecttypes = buffer->voidptr;
+    buffer->intaddr += EDPP_MAX_TYPES * 0x420;
+    debtab = buffer->voidptr;
+    buffer->intaddr += EDPP_MAX_TYPES * 4;
+    DmaDebTypes = buffer->voidptr;
+    buffer->intaddr += EDPP_MAX_DMADEBTYPES * 4;
+    spherecolldata = buffer->voidptr;
+    buffer->intaddr += maxdebkeys * 8;
+    toruscolldata = buffer->voidptr;
+    buffer->intaddr += maxdebkeys * 8;
+    memset(freedebkeys, 0, maxdebkeys * 2);
+    memset(debkeydata, 0, maxdebkeys * 0x2f0);
+    memset(effecttypes, 0, EDPP_MAX_TYPES * 0x420);
+    memset(debtab, 0, EDPP_MAX_TYPES * 4);
+    for (i = 0; i < maxdebkeys; i++) {
+        spherecolldata[i].key = i;
+        spherecolldata[i].flags = 3;
+        toruscolldata[i].key = i;
+        toruscolldata[i].flags = 3;
+    }
+    *effecttypes = *(debinftype *)nulleffecttype;
+    debtab[0] = effecttypes;
+    numspherecolldata = maxdebkeys;
+    numtoruscolldata = maxdebkeys;
+    edpp_types_used = 1;
+    DebMat[0] = CreateAlphaBlendTexture(buffer, buffer_end, texturename, 1, 2, 0x100, 0);
+    origmtl = DebMat[0];
+    if (DebMat[0] == NULL) {
+        mtl = NULL;
+    } else {
+        mtl = NuMtlCreate(1);
+        mtl->attrib.alpha = 0;
+        mtl->attrib.filter = 0;
+        mtl->attrib.utc = 1;
+        mtl->attrib.vtc = 1;
+        mtl->attrib.cull = 2;
+        mtl->attrib.zmode = 3;
+        mtl->diffuse.r = 1.0f;
+        mtl->diffuse.g = 1.0f;
+        mtl->diffuse.b = 1.0f;
+        mtl->alpha = 0.999f;
+        mtl->tid = origmtl->tid;
+        mtl->sort_pri = origmtl->sort_pri;
+        mtl->attrib.afail = 1;
+        NuMtlUpdate(mtl);
+    }
+    DebMat[1] = mtl;
+    DebMat[2] = CreateCopyMat(DebMat[0], 1, 1, 1, 1);
+    DebMat[3] = CreateCopyMat(DebMat[0], 1, 3, 1, 1);
+    origmtl = DebMat[0];
+    if (DebMat[0] == NULL) {
+        mtl = NULL;
+    } else {
+        mtl = NuMtlCreate(1);
+        mtl->attrib.alpha = 1;
+        mtl->attrib.filter = 1;
+        mtl->attrib.utc = 1;
+        mtl->attrib.vtc = 1;
+        mtl->attrib.cull = 2;
+        mtl->attrib.zmode = 1;
+        mtl->diffuse.r = 1.0f;
+        mtl->diffuse.g = 1.0f;
+        mtl->diffuse.b = 1.0f;
+        mtl->alpha = 0.999f;
+        mtl->tid = origmtl->tid;
+        mtl->sort_pri = origmtl->sort_pri;
+        mtl->attrib.afail = 1;
+        NuMtlUpdate(mtl);
+    }
+    DebMat[4] = mtl;
+    origmtl = DebMat[0];
+    if (DebMat[0] == NULL) {
+        mtl = NULL;
+    } else {
+        mtl = NuMtlCreate(1);
+        mtl->attrib.alpha = 2;
+        mtl->attrib.filter = 1;
+        mtl->attrib.utc = 1;
+        mtl->attrib.vtc = 1;
+        mtl->attrib.cull = 2;
+        mtl->attrib.zmode = 1;
+        mtl->diffuse.r = 1.0f;
+        mtl->diffuse.g = 1.0f;
+        mtl->diffuse.b = 1.0f;
+        mtl->alpha = 0.999f;
+        mtl->tid = origmtl->tid;
+        mtl->sort_pri = origmtl->sort_pri;
+        mtl->attrib.afail = 1;
+        NuMtlUpdate(mtl);
+    }
+    DebMat[5] = mtl;
+    origmtl = DebMat[0];
+    if (DebMat[0] == NULL) {
+        mtl = NULL;
+    } else {
+        mtl = NuMtlCreate(1);
+        mtl->attrib.alpha = 0;
+        mtl->attrib.filter = 1;
+        mtl->attrib.utc = 1;
+        mtl->attrib.vtc = 1;
+        mtl->attrib.cull = 2;
+        mtl->attrib.zmode = 0;
+        mtl->diffuse.r = 1.0f;
+        mtl->diffuse.g = 1.0f;
+        mtl->diffuse.b = 1.0f;
+        mtl->alpha = 0.999f;
+        mtl->tid = origmtl->tid;
+        mtl->sort_pri = origmtl->sort_pri;
+        mtl->attrib.afail = 1;
+        NuMtlUpdate(mtl);
+    }
+    DebMat[6] = mtl;
+    DebMat[7] = NuMtlCreate(1);
+    DebMat[7]->diffuse.r = 1.0f;
+    DebMat[7]->diffuse.g = 1.0f;
+    DebMat[7]->diffuse.b = 1.0f;
+    DebMat[7]->attrib.cull = 2;
+    DebMat[7]->attrib.zmode = 1;
+    DebMat[7]->attrib.filter = 0;
+    DebMat[7]->attrib.lighting = 2;
+    DebMat[7]->attrib.colour = 1;
+    DebMat[7]->attrib.utc = 1;
+    DebMat[7]->attrib.vtc = 1;
+    DebMat[7]->alpha = 0.999f;
+    DebMat[7]->attrib.alpha = 1;
+    DebMat[7]->attrib.afail = 1;
+    DebMat[7]->tid = 1;
+    DebMat[7]->sort_pri = 0x80;
+    DebMat[7]->fxid = 0x82;
+    NuMtlUpdate(DebMat[7]);
+    origmtl = DebMat[0];
+    if (DebMat[0] == NULL) {
+        DebMat[8] = NULL;
+    } else {
+        mtl = NuMtlCreate(1);
+        mtl->attrib.alpha = 6;
+        mtl->attrib.filter = 1;
+        mtl->attrib.utc = 1;
+        mtl->attrib.vtc = 1;
+        mtl->attrib.cull = 2;
+        mtl->attrib.zmode = 0;
+        mtl->diffuse.r = 1.0f;
+        mtl->diffuse.g = 1.0f;
+        mtl->diffuse.b = 1.0f;
+        mtl->alpha = 0.999f;
+        mtl->tid = origmtl->tid;
+        mtl->sort_pri = origmtl->sort_pri;
+        mtl->attrib.afail = 1;
+        NuMtlUpdate(mtl);
+        DebMat[8] = mtl;
+    }
+    for (lp = 0; debtab[lp] != NULL; lp++) {
+        if (debtab[lp]->rate == 0) {
+            debtab[lp]->rate = 1;
+        }
+        debtab[lp]->uvanim = (float)((debtab[lp]->uw * 60) / debtab[lp]->rate);
+        *(unsigned int *)&debtab[lp]->uvanim =
+            (((debtab[lp]->frames - 1) * debtab[lp]->uw) & 0x3ff) + (*(unsigned int *)&debtab[lp]->uvanim & 0xfffff800);
+        debtab[lp]->alpslot[0].a = debtab[lp]->alpslot[0].a / debtab[lp]->etime;
+        debtab[lp]->u1 = debtab[lp]->u1 + 524288.0f;
+        debtab[lp]->u2 = debtab[lp]->u2 + 524288.0f;
+        debtab[lp]->v1 = debtab[lp]->v1 + 524288.0f;
+        debtab[lp]->v2 = debtab[lp]->v2 + 524288.0f;
+    }
+    for (i = 0; i < EDPP_MAX_TYPES; i++) {
+        effecttypes[i].DmaDebTypePointer = NULL;
+    }
+    freeDmaDebType = 0;
+    DebrisTrashableSetup(trashbuffer, trashend, numchunks);
+    for (i = 0; i < maxdebkeys; i++) {
+        freedebkeys[i] = i;
+    }
+    for (i = 0; i < maxdebkeys; i++) {
+        debkeydata[i].active = 0;
+        debkeydata[i].pointer = 0;
+        debkeydata[i].rotory = 0;
+        debkeydata[i].rotorz = 0;
+        debkeydata[i].instances = 0;
+        debkeydata[i].type = 0;
+        debkeydata[i].index = -1;
+    }
 }
 
 // FUNCTION: BIONICLE 0x4e9220
@@ -2464,6 +3003,178 @@ void Debris(int pause) {
             DebrisProcessGeneration();
             DebrisProcessControlChunks(0);
         }
+    }
+}
+
+/* Draws the chunks in one render stack (which: the stack index, 4 for the panel). */
+// FUNCTION: BIONICLE 0x4eaa20
+void DebrisDraw(int pause, int which) {
+    NUMTX mtx;
+    int j;
+    NUVEC tv;
+    int drawflag;
+    int varkeyflag;
+    debinftype *dt;
+    debkeydatatype *dk;
+    int t;
+    particlechunkrendertype *ChunkToRender;
+    int renderedDebrisThisPass;
+    float ltime;
+    float dist;
+
+    renderedDebrisThisPass = 0;
+    drawflag = which;
+    if (which == 4) {
+        which = drawflag;
+    }
+    _NuTimeBarSlotBegin(0, 12, "deb");
+    DebMat[7]->tid = debris_rt;
+    ChunkToRender = ParticleChunkRenderStack[which];
+    if (ChunkToRender != NULL) {
+        do {
+            varkeyflag = 0;
+            if (ChunkToRender->chunk.pointer == NULL) {
+                goto next_chunk;
+            }
+            dt = ChunkToRender->debinfo;
+            dk = ChunkToRender->debdata;
+            if (DebrisCutSceneMode != 0 && dt->csdisable != 0) {
+                goto next_chunk;
+            }
+            if (DebrisSuspendDrawObjectSwitch != -1 && dk != NULL && dk->trigger_id == DebrisSuspendDrawObjectSwitch) {
+                goto next_chunk;
+            }
+            if (dt->DmaDebTypePointer == NULL) {
+                GenericDebinfoDmaTypeUpdate(dt);
+                if (dt->DmaDebTypePointer == NULL) {
+                    goto next_chunk;
+                }
+            }
+            drawflag = 1;
+            if (dk == NULL) {
+                if (dt->drawcutoff > 0.0f && dt->repeatflag == 0) {
+                    if (CutoffCameraVec == NULL) {
+                        dist = 0.0f;
+                    } else {
+                        dist = NuVecDist((NUVEC *)&ChunkToRender->x, CutoffCameraVec, NULL);
+                    }
+                    if (dist > dt->drawcutoff) {
+                        goto next_chunk;
+                    }
+                }
+                mtx = ChunkToRender->rotmtx;
+                tv.x = ChunkToRender->x;
+                tv.y = ChunkToRender->y;
+                tv.z = ChunkToRender->z;
+            } else {
+                for (j = 0; j < 8; j++) {
+                    if (dt->variable_key[j] != -1 && &debkeydata[dt->variable_key[j]] == dk) {
+                        varkeyflag = 1;
+                        break;
+                    }
+                }
+                if (j == 8) {
+                    if (dt->drawcutoff > 0.0f && dt->repeatflag == 0 && dt->drawcutoff < dk->camdist) {
+                        drawflag = 0;
+                    }
+                }
+                if (dk->drawflag == 0) {
+                    drawflag = 0;
+                }
+                if (which != 4) {
+                    if (drawflag == 0) {
+                        goto next_chunk;
+                    }
+                    if (dt->gensort == 0 && dt->repeatflag == 0 && varkeyflag == 0) {
+                        if (dk->cliprad == 0.0f || *edbits_editor_enabled != 0) {
+                            DebrisDrawCalculateClipBoxes(dt, dk);
+                        }
+                        if (edbits_editmode == 0 && dk->gscene != NULL && dk->room_id != -1 &&
+                            NuPortalClipTest(dk->gscene, (NUVEC *)&dk->x, dk->cliprad, dk->room_id) == 0) {
+                            drawflag = 0;
+                        }
+                        if (NuCameraClipTestExtents(&dk->clipminvec, &dk->clipmaxvec, &dk->clipmtx, 0.0f, 0) == 0) {
+                            goto next_chunk;
+                        }
+                    }
+                }
+                if (drawflag == 0) {
+                    goto next_chunk;
+                }
+                mtx._00 = dk->rotmtx._00;
+                mtx._01 = dk->rotmtx._01;
+                mtx._02 = dk->rotmtx._02;
+                mtx._03 = dk->rotmtx._03;
+                mtx._10 = dk->rotmtx._10;
+                mtx._11 = dk->rotmtx._11;
+                mtx._12 = dk->rotmtx._12;
+                mtx._13 = dk->rotmtx._13;
+                mtx._20 = dk->rotmtx._20;
+                mtx._21 = dk->rotmtx._21;
+                mtx._22 = dk->rotmtx._22;
+                mtx._23 = dk->rotmtx._23;
+                mtx._30 = dk->rotmtx._30;
+                mtx._31 = dk->rotmtx._31;
+                mtx._32 = dk->rotmtx._32;
+                mtx._33 = dk->rotmtx._33;
+                tv.x = dk->x;
+                tv.y = dk->y;
+                tv.z = dk->z;
+            }
+            renderedDebrisThisPass = 1;
+            NuMtxTranslate(&mtx, &tv);
+            if (which == 4) {
+                NuMtxMulH(&mtx, &mtx, NuCameraGetMtx());
+                dt->timeused = panelglobaltime;
+                ltime = renderpanelglobaltime;
+            } else {
+                dt->timeused = globaltime;
+                ltime = renderglobaltime;
+            }
+            if (dt->mat == 7) {
+                NuPartDrawChunk(ChunkToRender->chunk.pointer, (PartHeader *)ChunkToRender->debinfo->DmaDebTypePointer,
+                                DebMat[ChunkToRender->debinfo->mat], ltime, &mtx, 4, dt->distortx, dt->distorty,
+                                dt->cutoff, dt->camcutoff);
+            } else if (dt->repeatflag != 0) {
+                NuPartSetRepeatBox(&dt->repeatbox);
+                NuPartDrawChunk(ChunkToRender->chunk.pointer, (PartHeader *)ChunkToRender->debinfo->DmaDebTypePointer,
+                                DebMat[ChunkToRender->debinfo->mat], ltime, &mtx, 6, dt->distortx, dt->distorty,
+                                dt->cutoff, dt->camcutoff);
+            } else {
+                NuPartDrawChunk(ChunkToRender->chunk.pointer, (PartHeader *)ChunkToRender->debinfo->DmaDebTypePointer,
+                                DebMat[ChunkToRender->debinfo->mat], ltime, &mtx, 0, dt->distortx, dt->distorty,
+                                dt->cutoff, dt->camcutoff);
+            }
+        next_chunk:
+            ChunkToRender = ChunkToRender->next;
+        } while (ChunkToRender != NULL);
+        if (renderedDebrisThisPass) {
+            debris_draw_toggle = debris_draw_toggle == 0;
+        }
+    }
+    _NuTimeBarSlotEnd(0, 12);
+}
+
+int NuRndrBeginSceneEx(int hRT, int hZB, int use_ho);
+void NuRndrEndSceneEx(int endflags);
+
+/* Draws the panel debris stack into the debris render target (name ours). */
+// FUNCTION: BIONICLE 0x4eb970
+void DebrisRenderToTarget(void) {
+    int reserve;
+
+    if (debris_initialised) {
+        reserve = NuTexReserveEx(NuTexTypeFlag(debris_rt), 0);
+        if (freedebchkptrg > 0) {
+            NuPCEmptyFolded(1);
+        }
+        NuRndrBeginSceneEx(1, 2, 1);
+        if (freedebchkptrg > 0) {
+            DebrisDraw(0, 2);
+        }
+        NuEmptyFolded(reserve);
+        NuRndrEndSceneEx(0);
+        ((void (*)(void))NuTexUnReserveEx)();
     }
 }
 

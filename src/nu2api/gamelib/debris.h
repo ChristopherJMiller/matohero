@@ -345,6 +345,12 @@ typedef void (*DEBGENCODEFN)(struct debkeydatatype_s *current_deb_key, debinftyp
 extern DEBGENFN gensorttab[13];
 extern DEBGENCODEFN gencodetab[7];
 
+void NuPartDrawChunk(void *chunk, PartHeader *hdr, NUMTL *mtl, float ltime, NUMTX *mtx, int mode, float distortx, float distorty, float cutoff, float camcutoff);
+void NuPartSetRepeatBox(NUVEC *box);
+void DebrisDraw(int pause, int which);
+void DebrisRenderToTarget(void);
+void *DebrisInitChunk(int addr, int *size);
+void *DebrisInitDmaDebType(int addr, int *size);
 void RemoveChunkFromRenderStack(particlechunkrendertype *chunk, particlechunkrendertype **stack);
 void AddChunkToRenderStack(particlechunkrendertype *chunk, particlechunkrendertype **stack);
 void LinkDmaParticalSets(int **table, int count);
@@ -381,6 +387,7 @@ void AddDebrisEffect(int *keyptr, int type, float x, float y, float z);
 void DebrisPopulateInstance(int key, float time);
 void AddVariableShotDebrisEffectTimed1(int type, NUVEC *pos, int partspersec, float timeincrement, short emitrotz,
                                        short emitroty, NUMTX *rotmtx);
+void AddVariableShotDebrisEffect(int type, NUVEC *pos, int numdeb, short emitrotz, short emitroty);
 void AddVariableShotDebrisEffectTimed3(int type, NUVEC *pos, NUVEC *mom, int partspersec, float timeincrement,
                                        NUMTX *emitrotmtx, NUMTX *rotmtx);
 void DebrisOrientationMtx(int key, NUMTX *rotmtx);

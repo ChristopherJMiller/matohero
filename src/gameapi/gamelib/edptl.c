@@ -3429,7 +3429,7 @@ void cbPtlTextureSelectMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons
                 eduiMenuAddItem(textureselectmenu,
                                 eduiItemTexturePickCreate(0, &attr, cbPtlChangeTextureSelect, "Texture Select"));
                 tp = (EDUIITEM_TEXTUREPICK *)edui_last_item;
-                tp->mtl = DebMat[0];
+                tp->mtl = DebMat[1];
                 tp->x[0] = (dt->u1 - 524288.0f) / 256.0f;
                 tp->y[0] = (dt->v1 - 524288.0f) / 256.0f;
                 tp->x[1] = (dt->u2 - 524288.0f) / 256.0f;
