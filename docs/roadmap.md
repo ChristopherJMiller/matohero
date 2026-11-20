@@ -2193,11 +2193,16 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `UpdatePlatforms` 87%, `OldRayCast` 78%; `AddBody`, `RemoveAgents`, `AddAgent`,
         `CreateBox`/`Sphere`/`EllipseY` 39–50% (register choice in the inline pool
         allocator).
-      - Left (part 2): `OldSphereCast` `0x597650`, `OldEllipseCast` `0x597990`,
-        `SolveConstraints` `0x597fd0`, `EllipseCast` `0x5991e0`, `AddJoint` `0x5997f0`,
-        the dyno block loaders `0x599e50`–`0x59a9a0` (need the `NUGSCN` dyno block
-        structs: `0x214` DynoBlock, `0x218` DynoBlock2), `UpdateIslands`,
-        `EnableTerrainCollision`, `ProcessEncounters`.
+      - Part 2 (another worker) wrote the rest: `EnableTerrainCollision`,
+        `ProcessEncounters`, `LoadPlatforms` exact. Written, not exact (functionally
+        right; unhooked until they match): `OldSphereCast` 72%, `LoadFromSpecialObjects`
+        52%, `LoadFromDynoBlock2` 51%, `BionicleCast` 44%, `OldBionicleCast` 39%,
+        `SolveConstraints` 32%, `AddJoint` 28%, `CreateShape` `0x599e50` 27%,
+        `UpdateIslands` 24%. `0x597990`/`0x5991e0` are the PS2's `OldBionicleCast` and
+        `BionicleCast` (not ellipse casts). `NUGSCN::DynoBlock2` is a `DynoSetData`
+        (`Engine/DynoSetData.h`); the capsule, convex mesh, compound geoms and the joints
+        are size-only placeholder headers. Several near-misses have a frame 16–64 bytes
+        bigger than ours (dead `VuVec` locals the original kept slots for).
       - The pool's per-class `operator delete` copies (`0x597320`, `0x5989c0`...) are
         called from the unwind code of `new`; `operator new` is ICF-folded into one
         (`DynoMemBase`, `0x5995d0`).

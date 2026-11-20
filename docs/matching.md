@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An inline method whose argument is provably non-null loses its `if (p)` test**, so the
+  original's inlined copies differ from its out-of-line call (`DynoScene::AddJoint`:
+  `JointList.AddHead(J)` inlined in two cases, `Island::AddJoint(J)` called in the others).
+- **Re-reading a member at each use instead of caching it in a local** reproduces the
+  original's reloads (`DynoScene::EnableTerrainCollision`, exact).
+- **Ghidra's names for calls with constant arguments can be wrong**: check the callee's
+  address (`LoadFromSpecialObjects`' "CreateBox(5, 1, 1.5)" is `CreateEllipseY`).
 - **A second base whose constructor tests `this` for null** (`GuiListLink() { if (this !=
   NULL) {...} }`) gives `lea ecx, [eax+8]; cmp ecx, 0; je` after the first base's stores;
   making it a member instead loses the first base's vptr store (`GUIFont::GUIFont`).
