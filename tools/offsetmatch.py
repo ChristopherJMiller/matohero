@@ -33,6 +33,14 @@ is byte-identical to the original count as the original function:
     (its entry has "folded": true), so progress.py counts it and one copy is enough.
 Callers rescued this way are counted by progress.py, hooked by hook.py (a hooked caller
 runs its own object's copy, which has identical code) and accepted by regress.py.
+
+Constants reccmp names in our build: neither exe has relocations, so reccmp names an
+immediate whenever its value falls inside a known symbol. Our build's data sits at
+addresses the original's annotated data doesn't, so a bit mask such as `and eax, 0x700000`
+shows as a raw number in the original and as `part_emits[19].sounds (OFFSET)` in ours:
+same bytes, different text. Such pairs count as identical (named_constant), and
+regress.py accepts a drop whose new differences are all of this kind
+(only_naming_artifacts).
 """
 import collections
 import csv
@@ -165,6 +173,51 @@ def text_field(otext, rtext):
     return None, int(diff[0][0], 16), int(diff[0][1], 16)
 
 
+def named_constant(oi, ri, otext, rtext):
+    """The same instruction bytes, shown as a raw number in the original and as a symbol in
+    ours: a constant (a bit mask such as 0x700000) that happens to fall inside one of our
+    globals. Neither exe has relocations, so reccmp names an immediate whenever it lands
+    in a known symbol, and our build's data covers addresses the original's doesn't.
+    Relative branches are excluded: equal bytes at different places are different targets."""
+    if bytes(oi.bytes) != bytes(ri.bytes) or oi.mnemonic.startswith("j") or oi.mnemonic in ("call", "loop"):
+        return False
+    return "(OFFSET)" in rtext and "(OFFSET)" not in otext and re.search(r"0x[0-9a-f]+", otext.split("\t")[0])
+
+
+def pairs(entry):
+    """[(orig address, orig text, recomp address, recomp text)] for each differing
+    instruction pair of a report entry's diff; None for an unaligned block."""
+    out = []
+    for _, blocks in entry.get("diff", []):
+        for block in blocks:
+            if "both" in block:
+                continue
+            o, r = block.get("orig", []), block.get("recomp", [])
+            if len(o) != len(r):
+                out.extend((oa, otext, None, None) for oa, otext in o)
+                continue
+            out.extend((oa, otext, ra, rtext) for (oa, otext), (ra, rtext) in zip(o, r))
+    return out
+
+
+def only_naming_artifacts(old_entry, new_entry):
+    """True when every instruction that differs in new_entry but didn't in old_entry is a
+    named_constant: a score drop from a data-layout shift in our build, not a code change
+    (tools/regress.py)."""
+    old = {oa for oa, _, _, _ in pairs(old_entry or {})}
+    orig_img, ours_img = Image(ORIG), Image(RECOMP)
+    fresh = [p for p in pairs(new_entry) if p[0] not in old]
+    if not fresh:
+        return False
+    for oa, otext, ra, rtext in fresh:
+        if ra is None or not (oa.startswith("0x") and ra.startswith("0x")):
+            return False
+        oi, ri = decode(orig_img, int(oa, 16)), decode(ours_img, int(ra, 16))
+        if oi is None or ri is None or not named_constant(oi, ri, otext, rtext):
+            return False
+    return True
+
+
 def extents(gvars):
     """Each global's extent in both builds, as far as known: up to the next annotated
     global (the size of a big array, e.g. a material store of 1800 entries)."""
@@ -207,6 +260,9 @@ def check(entry, orig_img, ours_img, gvars, ext, folded):
                 oi, ri = decode(orig_img, int(oa, 16)), decode(ours_img, int(ra, 16))
                 if oi is None or ri is None or oi.mnemonic != ri.mnemonic or oi.size != ri.size:
                     return None
+                if named_constant(oi, ri, otext, rtext):
+                    explained.append(f"{oa}: a constant ours names")
+                    continue
                 if oi.mnemonic in ("call", "jmp") and oi.size == 5 and oi.bytes[0] in (0xe8, 0xe9):
                     # A call to a header static the original's linker folded.
                     to, tr = oi.address + 5 + struct.unpack_from("<i", oi.bytes, 1)[0], \

@@ -20,6 +20,10 @@ def load(path):
     return out
 
 
+def entries(path):
+    return {e["address"]: e for e in json.load(open(path))["data"]}
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -34,6 +38,16 @@ def main():
         print(f"(offsetmatch skipped: {exc})", file=sys.stderr)
         identical = {}
     before, after = load(sys.argv[1]), load(sys.argv[2])
+    full_before, full_after = entries(sys.argv[1]), entries(sys.argv[2])
+
+    def artifacts_only(addr):
+        # A drop whose newly differing instructions are all constants our build's data
+        # layout makes reccmp name (offsetmatch.named_constant): not a code change.
+        try:
+            return offsetmatch.only_naming_artifacts(full_before.get(addr), full_after[addr])
+        except Exception:
+            return False
+
     worse = False
     for addr in sorted(set(before) | set(after), key=lambda a: int(a, 16)):
         name, old = before.get(addr, (None, None))
@@ -43,6 +57,8 @@ def main():
             continue
         if addr in identical and new < old:
             print(f"= {addr} {name} {old:.2%} -> {new:.2%} (identical apart from unnamed addresses)")
+        elif new < old and artifacts_only(addr):
+            print(f"= {addr} {name} {old:.2%} -> {new:.2%} (only constants our layout names)")
         elif old == 1.0 and new < 1.0:
             print(f"< {addr} {name} {old:.2%} -> {new:.2%}")
             worse = True
