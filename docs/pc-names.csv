@@ -772,15 +772,15 @@ address,size,file,name,source,confidence,evidence
 0x005a1940,25,gameapi/DynoSDK/Engine/RigidMass.cpp,RigidMass::RigidMass,ps2,likely,"ctor(float,VuVec&): Initialise + SetBoxInertia; PS2 RigidMass(float,VuVec&)"
 0x005a1960,23,gameapi/DynoSDK/Engine/Material.cpp,Material::Material,ps2,certain,pc_names.csv anchor
 0x005a1980,1602,gameapi/DynoSDK/Geoms/DynoTri.cpp,DynoTri::SqrDistance,ps2,guess,"1.6KB closest-point-on-triangle, called from all KdTerrain/MeshGeom/ConvexMesh casts and TriangleSphere manifold; PS2 DynoTri::SqrDistance 1076"
-0x005a1fd0,517,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,?,ours,guess,517 bytes: NuVecCross based line/shape test; called twice from game code (editor tools); not identified
+0x005a1fd0,517,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,DynoTri::RayCast,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005a21e0,1268,gameapi/DynoSDK/Geoms/DynoTri.cpp,DynoTri::SphereCast,ps2,guess,"1.3KB, called from KdTerrain Sphere/Ellipse/BionicleCast and MeshGeom/ConvexMesh casts; uses 0x5af0c0 and 0x5af1d0; PS2 DynoTri::SphereCast 1012"
-0x005a26e0,92,gameapi/DynoSDK/(template) NuSet.h,?,ours,guess,96-byte helper of the NuSet<Collider*> set used by EndPointList/AABBCast
-0x005a2740,123,gameapi/DynoSDK/(template) NuSet.h,?,ours,guess,128-byte helper (FLT_MAX init) used by AABBCastColliders2D
-0x005a27c0,166,gameapi/DynoSDK/(template) NuSet.h,?,ours,guess,176-byte helper (memmove) of the collider set
-0x005a2870,177,gameapi/DynoSDK/(template) NuSet.h,?,ours,guess,192-byte helper of the collider set (insert)
-0x005a2930,122,gameapi/DynoSDK/(template) NuSet.h,?,ours,guess,"128-byte helper of the collider set (insert/erase), called by EndPointList/AABBCast"
+0x005a26e0,92,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::UpperBound,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005a2740,123,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::DistanceToInterval,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005a27c0,166,gameapi/DynoSDK/Engine/EndPointList.cpp,NuSet<Collider*>::Insert,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005a2870,177,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::Stab,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005a2930,122,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::Range,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005a29b0,139,gameapi/DynoSDK/Engine/BroadPhase.cpp,BroadPhase::BroadPhase,ps2,likely,"called from DynoScene::DynoScene; calls EndPointList ctor/Alloc (0x5af830/0x5af8d0); PS2 BroadPhase(int,int) 352"
-0x005a2a40,56,gameapi/DynoSDK/Engine/BroadPhase.cpp,BroadPhase::~BroadPhase,ps2,guess,called from DynoScene dtor path; calls BroadPhase::RenderColliders helper (5ae500)
+0x005a2a40,56,gameapi/DynoSDK/Engine/BroadPhase.cpp,BroadPhase::RenderColliders,ps2,certain,"decompiled 2026-11-19 (was BroadPhase::~BroadPhase); see docs/roadmap.md"
 0x005a2a80,390,gameapi/DynoSDK/Engine/BroadPhase.cpp,BroadPhase::AddCollider,ps2,likely,"calls EndPointList add (0x5af910); PS2 AddCollider(Collider*,VuVec&,VuVec&) 508"
 0x005a2c10,242,gameapi/DynoSDK/Engine/BroadPhase.cpp,BroadPhase::RemoveCollider,ps2,likely,calls EndPointList remove (0x5afab0); PS2 RemoveCollider 316
 0x005a2d10,989,gameapi/DynoSDK/Engine/BroadPhase.cpp,BroadPhase::AABBCastColliders2D,ps2,likely,called by DynoScene::RayCast/SphereCast/EllipseCast; PS2 AABBCastColliders2D 4552 bytes
@@ -793,7 +793,7 @@ address,size,file,name,source,confidence,evidence
 0x005a3d40,111,gameapi/DynoSDK/Entities/SpecialObj.cpp,SpecialObj::SetTransform,ps2,likely,PS2 name from orig/ps2proto/pc_names.csv (matched by calls: callee of RigidBody::UpdateTransforms)
 0x005a3db0,227,gameapi/DynoSDK/Entities/SpecialObj.cpp,SpecialObj::Render,ps2,likely,NuSpecialDrawAt with the draw matrix; called by RigidBody::RenderSpecial; PS2 SpecialObj::Render(VuMtx&) 220
 0x005a3ea0,125,gameapi/DynoSDK/Entities/SpecialObj.cpp,SpecialObj::SpecialObj,ps2,guess,PS2 name from orig/ps2proto/pc_names.csv (matched by features: shared strings/calls/callers/globals)
-0x005a3f20,25,gameapi/DynoSDK/Entities/RigidBody.cpp,RigidBody::Render,ps2,guess,32 bytes: GetTransform + SpecialObj::Render; called by DynoScene::RenderRigids; PS2 RigidBody::Render 200
+0x005a3f20,25,gameapi/DynoSDK/Entities/SpecialObj.cpp,SpecialObj::Render,ps2,certain,"decompiled 2026-11-19 (was RigidBody::Render); see docs/roadmap.md"
 0x005a3f40,107,gameapi/DynoSDK/Contact/ContactEllipseMesh.cpp,GetManifoldEllipseMesh,ps2,likely,InitManifoldTable slot Mesh x Ellipse; 112 bytes wrapper over GetManifoldTriangleEllipse (0x5afed0); PS2 GetManifoldEllipseMesh 172
 0x005a3fb0,107,gameapi/DynoSDK/Contact/ContactSphereMesh.cpp,GetManifoldSphereMesh,ps2,likely,InitManifoldTable slot Mesh x Sphere; wrapper over GetManifoldTriangleSphere (0x5b1170); PS2 172
 0x005a4020,107,gameapi/DynoSDK/Contact/ContactBoxMesh.cpp,GetManifoldBoxMesh,ps2,likely,InitManifoldTable slot Mesh x Box; wrapper over GetManifoldTriangleBox (0x5b1290); PS2 172
@@ -900,20 +900,20 @@ address,size,file,name,source,confidence,evidence
 0x005ad260,106,gameapi/DynoSDK/Joints/BallJoint.cpp,BallJoint::Render,ps2,likely,vtable 0x5f11a0 slot 0; draws wire shapes; PS2 BallJoint::Render 184
 0x005ad2d0,925,gameapi/DynoSDK/Joints/BallJoint.cpp,BallJoint::AddConstraints,ps2,likely,vtable 0x5f11a0 slot 1; PS2 AddConstraints 784
 0x005ad670,77,gameapi/DynoSDK/Joints/BallJoint.cpp,BallJoint::BallJoint,ps2,likely,"ctor(RigidBody*,RigidBody*,VuVec&): vtable 0x5f11a0 then ConnectBodies; PS2 96 bytes"
-0x005ad6c0,240,gameapi/DynoSDK/Joints/HingeJoint.cpp,Hinge_ComputePerpendicular,ours,guess,240 bytes; constants 0.7071/0.5; helper called by HingeJoint::AddConstraints and ContactJoint::AddConstraints (friction axes)
+0x005ad6c0,240,gameapi/DynoSDK/Joints/HingeJoint.cpp,Joint::PlaneSpace,ps2,certain,"decompiled 2026-11-19 (was Hinge_ComputePerpendicular); see docs/roadmap.md"
 0x005ad7b0,75,gameapi/DynoSDK/Joints/HingeJoint.cpp,HingeJoint::GetLamdas,ps2,likely,vtable 0x5f11ac slot 2; PS2 GetLamdas 76
 0x005ad800,512,gameapi/DynoSDK/Joints/HingeJoint.cpp,HingeJoint::ConnectBodies,ps2,likely,called by HingeJoint ctor 0x5ae1a0; PS2 ConnectBodies 652
 0x005ada00,1942,gameapi/DynoSDK/Joints/HingeJoint.cpp,HingeJoint::AddConstraints,ps2,likely,vtable 0x5f11ac slot 1; PS2 AddConstraints 1416
 0x005ae1a0,86,gameapi/DynoSDK/Joints/HingeJoint.cpp,HingeJoint::HingeJoint,ps2,likely,ctor: vtable 0x5f11ac at 0x5ae1b3 then ConnectBodies
 0x005ae200,381,gameapi/DynoSDK/Entities/Platform.cpp,Platform::Platform,ps2,guess,PS2 name from orig/ps2proto/pc_names.csv (matched by features: shared strings/calls/callers/globals)
 0x005ae380,26,gameapi/DynoSDK/Engine/Collider.cpp,Collider::Collider,ps2,likely,"stores Geom ptr, clears fields, +8 = 0xffff; called from AddShape; PS2 Collider(Geom*) 28 bytes"
-0x005ae3a0,129,gameapi/DynoSDK/Engine/Collider.cpp,?,ours,guess,144-byte AABB wire drawing helper called only by 0x5ae500
+0x005ae3a0,129,gameapi/DynoSDK/Engine/Collider.cpp,Collider::GetMinMax,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005ae430,202,gameapi/DynoSDK/Engine/Collider.cpp,Collider::SetMinMax,ps2,likely,"called by every geom UpdateMinMax (59b9d0, 59edc0, 59f330); calls EndPointList::MovePoint; PS2 Collider::SetMinMax 332"
 0x005ae500,49,gameapi/DynoSDK/Engine/Collider.cpp,Collider::Render,ps2,guess,64 bytes: NuRndrWireBox; PS2 Collider::Render 64
-0x005ae540,85,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderTri,ps2,guess,NuRndrLine3d/NuRndrTriLines3d; PS2 DynoDraw RenderTri
-0x005ae5a0,158,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderBox,ps2,guess,"NuRndrWireBox with transform; PS2 RenderBox(const VuMtx&,const VuVec&,int)"
+0x005ae540,85,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderLine,ps2,certain,"decompiled 2026-11-19 (was RenderTri); see docs/roadmap.md"
+0x005ae5a0,158,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderPoint,ps2,certain,"decompiled 2026-11-19 (was RenderBox); see docs/roadmap.md"
 0x005ae640,26,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderBox,ps2,likely,"32-byte NuRndrWireBox wrapper (PS2 RenderBox(const VuVec&,const VuVec&,int) 32 bytes); called by Island::Render"
-0x005ae660,136,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderPoint,ps2,guess,144 bytes of NuRndrWireBox with +/-1 offsets (point marker); PS2 RenderPoint 116
+0x005ae660,136,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderBox,ps2,certain,"decompiled 2026-11-19 (was RenderPoint); see docs/roadmap.md"
 0x005ae6f0,196,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderSphere,ps2,guess,"NuRndrSphereMtx wrapper; PS2 RenderSphere(VuMtx&,float,int) 300"
 0x005ae7c0,718,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderEllipse,ps2,guess,"NuFsqrt + NuRndrLine3d ring generator, 720 bytes; PS2 RenderEllipse 884"
 0x005aea90,1371,gameapi/DynoSDK/Toolkit/DynoDraw.cpp,RenderCapsule,ps2,guess,"NuFsqrt + NuRndrLine3d, 1.4KB; PS2 RenderCapsule 1156"
@@ -931,13 +931,13 @@ address,size,file,name,source,confidence,evidence
 0x005af360,443,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,RayCastTri,ps2,guess,NuVecCross ray/triangle with 1e-7 epsilon; called by KdTerrain::RayCast and MeshGeom::RayCast; PS2 RayCastTri 388
 0x005af520,264,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,RayCastAABB,ps2,guess,"272 bytes slab test, 1e-5 epsilon; called by KdTerrain::RayCast; PS2 RayCastAABB 260"
 0x005af630,387,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,ClosestPointOnLine,ours,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
-0x005af7c0,103,gameapi/DynoSDK/Engine/EndPointList.cpp,?,ours,guess,112-byte helper called only by 0x5afba0
+0x005af7c0,103,gameapi/DynoSDK/Engine/EndPointList.cpp,BroadPhase::Overlap,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005af830,12,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::EndPointList,ps2,likely,16-byte ctor called from BroadPhase ctor; PS2 EndPointList(void) 16 bytes
-0x005af840,141,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::AddPoint,ps2,likely,"141 bytes, memmove (0x5b7780) to open a slot; PS2 AddPoint(int,EndPoint&) 140 bytes"
+0x005af840,141,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::RemovePoints,ps2,certain,"decompiled 2026-11-19 (was EndPointList::AddPoint); see docs/roadmap.md"
 0x005af8d0,51,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::Alloc,ps2,guess,"called from BroadPhase ctor; PS2 Alloc(short,short) 208"
 0x005af910,412,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::AddInterval,ps2,guess,called from BroadPhase::AddCollider; uses NuSet helpers 0x5a2930; PS2 AddInterval 1668
 0x005afab0,238,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::RemoveInterval,ps2,guess,called from BroadPhase::RemoveCollider; calls AddPoint-style helper; PS2 RemoveInterval 1560
-0x005afba0,368,gameapi/DynoSDK/Engine/EndPointList.cpp,?,ours,guess,368-byte helper called only by 0x5afd10 (MovePoint)
+0x005afba0,368,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::Encounter,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005afd10,446,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::MovePoint,ps2,guess,"called from Collider::SetMinMax (0x5ae430); PS2 MovePoint(int,float,short)"
 0x005afed0,794,gameapi/DynoSDK/Contact/ContactTriangleEllipse.cpp,GetManifoldTriangleEllipse,ps2,likely,called by GetManifoldEllipseMesh and TerrainEllipse; calls GetManifoldTriangleCapsule (0x5b1ed0); PS2 ContactTriangleEllipse
 0x005b01f0,111,gameapi/DynoSDK/Geoms/MeshGeom.cpp,MeshGeom::GetWorldTri,ps2,likely,NuVecMtxTransform of three vertices; called by the three *Mesh manifold wrappers; PS2 GetWorldTri 240
@@ -965,9 +965,9 @@ address,size,file,name,source,confidence,evidence
 0x005b3080,133,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,SmallestAxis,ours,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005b3110,276,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,RotMtxFromQuart,ps2,guess,288 bytes with constants 2 and 1; PS2 RotMtxFromQuart 272; called by penDepth
 0x005b3230,3697,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkSimplex::penDepth,ps2,likely,"3.7KB EPA with facet pool, called by GjkConvex::PenDepth; PS2 penDepth 8084"
-0x005b40b0,105,gameapi/DynoSDK/Joints/ContactJoint.cpp,ContactJoint::ContactJoint,ps2,guess,"112 bytes called by Agent::UpdateManifold; PS2 ContactJoint(RigidBody*,RigidBody*,float,uint)"
+0x005b40b0,105,gameapi/DynoSDK/Joints/ContactJoint.cpp,ContactJoint::Update,ps2,certain,"decompiled 2026-11-19 (was ContactJoint::ContactJoint); see docs/roadmap.md"
 0x005b4120,1144,gameapi/DynoSDK/Joints/ContactJoint.cpp,ContactJoint::AddConstraints,ps2,likely,called by Agent::AddConstraints (anchor); PS2 ContactJoint::AddConstraints 896
-0x005b45a0,71,gameapi/DynoSDK/Joints/ContactJoint.cpp,ContactJoint::Update,ps2,guess,80 bytes called by Agent::UpdateManifold; PS2 ContactJoint::Update 96
+0x005b45a0,71,gameapi/DynoSDK/Joints/ContactJoint.cpp,ContactJoint::ContactJoint,ps2,certain,"decompiled 2026-11-19 (was ContactJoint::Update); see docs/roadmap.md"
 0x005b45f0,90,gameapi/DynoSDK/Gjk/GjkFacet.cpp,GjkFacet::link,ps2,likely,mutual neighbor links with idiv 3 edge indices; PS2 GjkFacet::link 156
 0x005b4650,801,gameapi/DynoSDK/Gjk/GjkFacet.cpp,GjkFacet::computeClosest,ps2,guess,"816 bytes, called from the facet-add helper 0x5b2ae0; PS2 computeClosest 428"
 0x005b4980,162,gameapi/DynoSDK/Gjk/GjkFacet.cpp,GjkFacet::silhouette,ps2,likely,"recursive (calls itself), edge-array output with 8-byte entries; PS2 silhouette(int,VuVec&,DT_Edge*,int&)"

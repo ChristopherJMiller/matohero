@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Stores through a `float *` aliasing a struct's floats force reloads of its int
+  members** where the original reloads (`BallJoint::GetLamdas` 25% → 100%).
+- **A scratch container the original never constructs needs a no-init constructor**: the
+  default one adds a zeroing store (`BroadPhase::RemoveCollider`'s `ColliderList`).
 - **The game project (`src/game`) needs no `/Op`**: plain `fild` conversions
   (`AddAnalogueStickToDpad`, `RandomInt`).
 - **A frame with `and esp, -16` and no visible `VuVec` means an aligned `VuVec` local

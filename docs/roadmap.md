@@ -2329,6 +2329,17 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `SupportPoint`, `SupportFeature`; `~BoxGeom` (`0x59fe10`, 50%, unannotated);
       `DynoScene.cpp`. The inline pool allocator leaves pointers in other registers
       (`SetSpecial`, both `Clone`s).
+- [ ] `gameapi/DynoSDK`, the rest (a Sonnet worker): 29 more exact. Engine: the end-point
+      list (`MovePoint` 177,480 calls in the smoke test), BroadPhase's constructor and
+      collider removal, `Collider`, `Island::Evolve`/`MergeIsland`/`SweptAgentComp`;
+      joints: BallJoint's and HingeJoint's (real classes now, vtables `0x5f11a0`/`0x5f11ac`)
+      `GetLamdas`/`ConnectBodies`, ContactJoint; `Agent::GetConstraints`; SpecialObj;
+      `RenderBox`. Near: `AddCollider` 90%, BallJoint's constructor 96%, `RayCastSphere`
+      97%, `RayCastTri` 91%. Far (30–77%): `AABBCastColliders2D`, `Island::Sweep`/`Render`,
+      the joints' `AddConstraints`, `Agent::UpdateManifold`/`AddConstraints`,
+      `Joint::PlaneSpace`, the debug draws. Left: `Editor/DynoEditor.cpp` (28 functions;
+      needs the EditorObject/EdRef/EdMember hierarchies and three vtables), `RenderTri`
+      `0x5ae590` (a thunk, stub).
 - [ ] `gameapi/DynoSDK/Geoms`, the remaining files (a Sonnet worker): 35 more exact or
       effective. EllipseGeom, CapsuleGeom, CompoundGeom, ConvexMesh, MeshGeom and
       TriangleGeom have real layouts and vtables now (`0x5f10a8`, `0x5f1048`, `0x5f1100`,
