@@ -6,6 +6,7 @@ extern "C" {
 #include "numtl.h"
 #include "nupad.h"
 }
+#include "DynoSDK/VuVec.h"
 
 /* game/gamesys.cpp: the game's top-level system object (PS2: Bionicle.ps2/gamesys.cpp).
  * Names are the PS2 prototype's (orig/ps2proto/stdump/types.h); offsets are the PC's: the
@@ -44,26 +45,38 @@ struct FPSPlayer {
     char pad_000[0x690];
     unsigned int unk690 : 2;
     unsigned int ClimbWallMode : 1;
-    char pad_694[0x12a4 - 0x694];
+    char pad_694[0x6e0 - 0x694];
+    VuVec Pos;
+    char pad_6f0[0x12a4 - 0x6f0];
     /* The current Toa, by element: 0 Tahu (fire: can walk on fire), 1 Gali (water: on
      * water)...; indexes the Toa weapon levels too. */
     int Toa;
-    char pad_12a8[0x17f0 - 0x12a8];
+    char pad_12a8[0x12c8 - 0x12a8];
+    float Health;
+    char pad_12cc[0x17f0 - 0x12cc];
     GenWeapon *Weapon[6];
     void TakeEdgeCollisionDamage();
     void PickupMask(int Id, int Flag);
     void Func_499040(int Id, int Flag);
     void ResetToMtx(struct numtx_s *Mtx);
+    void SetHealth(float Health, int Flags);
 };
 
-struct LevelManager {
-    char pad_0000[0x21d8];
-    float Field21d8;
-    char pad_21dc[0x1c];
-    int Field21f8;
-    void SetDefaultComplexShadows();
-    int LevelComplete(int a, int b, int c);
+/* The cutscene manager (only what the level manager reads). */
+struct CUTSCENE;
+struct CutSceneManager {
+    CUTSCENE *Find(unsigned int Node);
+    void Play(CUTSCENE *Cs, int a, int b, int c, int d, int e, int f, int g, int h, int i);
+    char pad_000[0xa0];
+    int Field0a0;
+    int Field0a4;
+    char pad_0a8[4];
+    struct CutSceneInfo *Field0ac;
+    int Func_46df70();
+    int Func_420bc0(char *Name, VuMtx *Mtx, int Forwards, int WaitAtEnd, int Reset, int a, int b);
 };
+
+#include "levelmgr.h"
 
 /* One set of levels (PS2: levelset_s). */
 struct LEVELSET {
@@ -120,6 +133,8 @@ struct Unk64ce84 {
     } ToaWeapon[6];
     char pad_3f50[0x3fa0 - 0x3f50];
     int Field3fa0;
+    char pad_3fa4[0x40b0 - 0x3fa4];
+    int Field40b0;
 };
 
 struct WEAPSET {

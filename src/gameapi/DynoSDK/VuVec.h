@@ -29,6 +29,9 @@ struct __declspec(align(16)) VuVec {
 
     VuVec &operator=(const VuVec &v);
 
+    /* Not equal (an out-of-line copy at 0x46df30, in game/levelmgr.cpp). */
+    int operator!=(const VuVec &v) const;
+
     /* The scaled vector; w is left unset. */
     VuVec operator*(float s);
 

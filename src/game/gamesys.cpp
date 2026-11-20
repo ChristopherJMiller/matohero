@@ -474,7 +474,7 @@ int GameSystem::Paused() {
 // FUNCTION: BIONICLE 0x44bc60
 int GameSystem::CanPause() {
     if (DAT_006517c0 != NULL) {
-        if (DAT_006517c0->Field21d8 != 0.0f || DAT_006517c0->Field21f8 != 0 || DAT_0064dd28 != 0.0f) {
+        if (DAT_006517c0->MagnetFadeVal != 0.0f || DAT_006517c0->WaitIntroCutscene != 0 || DAT_0064dd28 != 0.0f) {
             return 0;
         }
     }
@@ -720,10 +720,6 @@ struct CUTSCENELIST {
     CUTSCENENODE *First;
 };
 
-struct CutSceneManager {
-    CUTSCENE *Find(unsigned int Node);
-    void Play(CUTSCENE *Cs, int a, int b, int c, int d, int e, int f, int g, int h, int i);
-};
 
 extern "C" float instNuGCutSceneTotalTime(struct instNUGCUTSCENE_s *icutscene);
 WEAPDEF *Func_48eac0(int Id);
@@ -2377,7 +2373,7 @@ void GameSystem::MonitorHardwareTRC(NUPAD *JPad) {
         break;
     }
     if (HardwareCheckState >= 3) {
-        if ((DAT_006517c0 == NULL || DAT_006517c0->LevelComplete(0, 0, 1) == 0) && (DAT_00652cbc == NULL || *(float *)((char *)DAT_00652cbc + 0x12f8) == 0.0f) && (CanPause() == 0 || GF(0xc8) == 0) && BlockXButtonTillReleased == 0) {
+        if ((DAT_006517c0 == NULL || DAT_006517c0->LevelComplete(NULL, 0, 1) == 0) && (DAT_00652cbc == NULL || *(float *)((char *)DAT_00652cbc + 0x12f8) == 0.0f) && (CanPause() == 0 || GF(0xc8) == 0) && BlockXButtonTillReleased == 0) {
             TheProfile.BlockingMenuInProgress();
         }
         BlockXButtonTillReleased = 0;

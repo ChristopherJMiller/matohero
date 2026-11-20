@@ -1,7 +1,10 @@
 #ifndef THINGS_H
 #define THINGS_H
 
-#include "gamesys.h"
+extern "C" {
+#include "nutypes.h"
+#include "nupad.h"
+}
 
 /* game/things.cpp (PS2: Bionicle.ps2/things.cpp): the game's list of "things" (managers,
  * cameras, the front end...), each a class with a vtable. The PC vtable has the destructor

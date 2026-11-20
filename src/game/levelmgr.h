@@ -1,0 +1,440 @@
+#ifndef LEVELMGR_H
+#define LEVELMGR_H
+
+extern "C" {
+#include "nutypes.h"
+#include "numath.h"
+#include "nugscn.h"
+#include "nuspecial.h"
+#include "numtl.h"
+}
+#include "DynoSDK/VuVec.h"
+#include "support.h"
+#include "shootable.h"
+#include "things.h"
+
+/* game/levelmgr.cpp: the level manager (PS2: Bionicle.ps2/levelmgr.cpp). Names and layouts
+ * are the PS2 prototype's (orig/ps2proto/stdump/types.h). The PC's offsets are the PS2's up
+ * to GuiOffSplines (0x994), then 0x10 lower from FinalBossPositions on (the PS2 pads
+ * LevelProgress to 16 bytes before it); the object is 0x2200 bytes. */
+
+class GUIWindow;
+class GUIMaker;
+struct SHOOTABLE;
+struct SHOOTABLEINIT;
+struct TargetInfo;
+struct AIMESSAGE;
+struct instNUGCUTSCENE_s;
+struct PUZZLE;
+struct PUZZLESEGMENT;
+struct CONTEXTMOVEINIT;
+struct FORCEFIELDINIT;
+struct BURNSET;
+struct COLLSPLINE;
+struct ABILITYINIT;
+struct CONTEXTCAMERAINIT;
+
+/* The day and night tint materials and lights (PS2: DayNightStuff; 0xb8 bytes). */
+struct DayNightStuff {
+    NUMTL *tint_mtl[4];
+    float Alpha[10];
+    float BurnoutLevel;
+    int NumObj[10];
+    NUHSPECIAL *Obj[10];
+    float Transition;
+    float DayToNightTime;
+    int State;
+    float StateTimers[8];
+
+    void Init(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    int IsNightTime();
+    void FindSplines(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void Render();
+    void CheckSplines();
+    void Process();
+};
+
+/* The ambient sounds (PS2: AmbSfxMgr). */
+struct AmbSfxMgr {
+    short m_NumSoundsUsed;
+    int m_iSounds[10];
+    int Disable;
+};
+
+struct ABILITYTRIGGER {
+    VuMtx Mtx;
+    VuMtx TargetMtx;
+    BIOSPLINE *Bounds;
+    int Type;
+    SHOOTABLE *HiddenByShootable;
+    PUZZLE *HiddenByPuzzle;
+    BIOSPLINE *ClimbStrafeSpline[2];
+    ABILITYINIT *Init;
+    TargetInfo *Target;
+    char *Name;
+    unsigned char Triggered : 1;
+    unsigned char Unused : 7;
+};
+
+struct LEVELPROGRESSDATA {
+    BIOSPLINE **Splines;
+    int NumSplines;
+    int TotalNumPoints;
+    BIOSPLINE **Exclusions;
+    int NumExclusions;
+};
+
+struct CHECKPOINTDATA {
+    VuMtx Mtx;
+    BIOSPLINE *Bounds;
+    int DefaultMask;
+    int InitialMasks;
+    instNUGCUTSCENE_s *CutPan;
+};
+
+struct CONTEXTMOVEDATA {
+    char *Name;
+    BIOSPLINE *Bounds;
+    BIOSPLINE *FrontSpline;
+    BIOSPLINE *BackSpline;
+    BIOSPLINE *PointSpline;
+    BIOSPLINE *InterestSpline;
+    BIOSPLINE *CentreSpline;
+    BIOSPLINE *TargetSpline;
+    COLLSPLINE *EdgeSpline;
+    AIMESSAGE *SetMessage;
+    AIMESSAGE *WaitStartMessage;
+    AIMESSAGE *WaitEndMessage;
+    int NumTargets;
+    void *TargetHolder;
+    SHOOTABLE *TargetShootable;
+    int ForcedInterestPoint;
+    int ForcedExit;
+    int Backoff;
+    int Active;
+    int InitialActive;
+    int Type;
+    int DisableTargets;
+    float ConditionsMetTimer;
+    CONTEXTMOVEINIT *Init;
+};
+
+struct CHARDEFDOWNLOADDATA {
+    char *Name;
+    BIOSPLINE *Bounds;
+    int DownloadId;
+};
+
+struct CONTEXTCAMERADATA {
+    char *Name;
+    BIOSPLINE *Bounds;
+    BIOSPLINE *Spline;
+    int Type;
+    CONTEXTCAMERAINIT *Init;
+};
+
+struct LEVACTION {
+    char *Name;
+    BIOSPLINE *Bounds;
+    int Action;
+    PUZZLE *Puzzle;
+};
+
+struct POINTOFINTEREST {
+    VuVec Pos;
+    unsigned short Active : 1;
+    unsigned short Visible : 1;
+    unsigned short NoRayCast : 1;
+    unsigned short IgnoreHeightExtraCheck : 1;
+    char RoomId;
+    char Pad;
+    char *Name;
+    BIOSPLINE *AreaBounds;
+    int P0;
+};
+
+struct FACEON3D {
+    NUHSPECIAL Gfx;
+    short Data;
+    char Type;
+    char RoomId;
+};
+
+struct FORCEFIELD {
+    FORCEFIELDINIT *Init;
+    NUHSPECIAL DrawObj;
+};
+
+struct FOOTPRINT {
+    float lifeSpan;
+    int type;
+    NUMTX mtx;
+    int active : 1;
+};
+
+struct shootablelist_s {
+    SHOOTABLE **Shootables;
+    int Size;
+};
+
+struct guiOffSpline_s {
+    BIOSPLINE **Splines;
+    int NumSplines;
+    GUIWindow *GUIOffWindow;
+    char Name[24];
+    unsigned int PrevState : 1;
+    unsigned int Inside : 1;
+    unsigned int WasInside : 1;
+};
+
+/* The critical progress tasks (PS2: GameProgressList, a CSListHeader<GameProgress>). */
+struct GameProgress {
+    GameProgress *next;
+    GameProgress *prev;
+    void *Task;
+    short Type;
+    short Order;
+};
+struct GameProgressList {
+    GameProgress *head;
+    GameProgress *tail;
+    int m_count;
+};
+
+struct LevelManager : Thing {
+    void *rtl;
+    BURNSET *burnset;
+    int rtldirhandle;
+    NUVEC *rtldir;
+    NUHSPECIAL special_object_handle[32];
+    int special_object_count;
+    NUHSPECIAL skyObj[30];
+    int numSkyObj;
+    int numSkyEd;
+    int numSkyScale;
+    DayNightStuff DayNight;
+    AmbSfxMgr AmbSfx;
+    int AbilityParticleId[7];
+    unsigned int pickup_rotation;
+    NUVEC pickup_scale;
+    float pickup_bob;
+    float vortex_pulsate;
+    float fast_pulsate;
+    float lego_anim_rotate;
+    float anim_rotate;
+    float anim_rotate2;
+    float anim_reticle;
+    int ConstrStartSFX;
+    int ConstrLoopSFX;
+    int ConstrInterruptSFX;
+    int ConstrDestructSFX;
+    int HubUnlockSfx;
+    int m_NewHaloOn[11];
+    float m_NewHaloAlpha[11];
+    float m_NewHaloScaleX[11];
+    float m_NewHaloScaleY[11];
+    NUHSPECIAL m_NewHaloObj[11][2];
+    VuMtx m_NewHaloMtx[11];
+    NUHSPECIAL m_HaloLightObj;
+    int m_RequestCheckPointWindow;
+    AIMESSAGE *m_LevelCompleteMsg;
+    AIMESSAGE *m_GoldModeOffMsg;
+    AIMESSAGE *m_BossKilledMsg;
+    int NumAbilityTriggers;
+    ABILITYTRIGGER *AbilityTrigger;
+    int NumAbilityExitSplines;
+    BIOSPLINE **AbilityExitSpline;
+    VuVec *AbilityHelpPoints[6];
+    int NumAbilityHelpPoints[6];
+    int NumContextMove;
+    CONTEXTMOVEDATA *ContextMoveData;
+    CONTEXTMOVEDATA *CurrentContextMoveArea;
+    float CurrentContextMoveAreaFullyEntered;
+    int CurrentContextMoveAreaId;
+    int NextCheckContextMoveAreaId;
+    int NumContextCamera;
+    CONTEXTCAMERADATA *ContextCameraData;
+    CONTEXTCAMERADATA *CurrentContextCameraArea;
+    int CurrentContextCameraAreaId;
+    int NextCheckContextCameraAreaId;
+    int ContextMovementDisabled;
+    int NumActions;
+    LEVACTION *Actions;
+    float DebugEdgeCollisionSplineTimer;
+    COLLSPLINE *DebugEdgeCollisionSpline;
+    COLLSPLINE **EdgeCollisionSpline;
+    int NumEdgeCollisionSplines;
+    COLLSPLINE **ClimbEdgeCollisionSpline;
+    int NumClimbEdgeCollisionSplines;
+    BIOSPLINE **NoRadarSplines;
+    int NumNoRadarSplines;
+    GUIWindow *NoRadarWindow;
+    unsigned char NoRadarSplinesPrevState : 1;
+    unsigned char NoRadarSplinesInside : 1;
+    unsigned char NoRadarSplinesWasInside : 1;
+    unsigned char TriggerGrowable : 1;
+    unsigned char Pad : 4;
+    float LevelCompleteSafetyTimer;
+    float CutscenePendingSafetyTimer;
+    guiOffSpline_s GuiOffSplines[3];
+    LEVELPROGRESSDATA LevelProgress;
+    VuMtx FinalBossPositions[2];
+    int FinalBossPositionsActive;
+    int NumCheckpoints;
+    CHECKPOINTDATA *CheckpointData;
+    CHECKPOINTDATA *CurrentCheckpointArea;
+    int BestCheckpointAreaId;
+    int CurrentCheckpointAreaId;
+    int NextCheckCheckpointAreaId;
+    int NumSafeExclusions;
+    BIOSPLINE **SafeExclusions;
+    int NumCharDefAreas;
+    CHARDEFDOWNLOADDATA *CharDefAreaData;
+    CHARDEFDOWNLOADDATA *CurrentCharDefArea;
+    int CurrentCharDefAreaId;
+    int NextCheckCharDefAreaId;
+    BIOSPLINE *LevelCompleteBounds;
+    BIOSPLINE **AutoPickupBounds;
+    int AutoPickupCount;
+    AIMESSAGE *AutoPickupMessage;
+    POINTOFINTEREST *PointOfInterest;
+    int NumPointsOfInterest;
+    int NextPointOfInterestVisCheck;
+    unsigned short *RoomPoiCounts;
+    FACEON3D *FaceOns3D;
+    int NumFaceOns3D;
+    unsigned short *RoomFaceOn3dCounts;
+    SHOOTABLE *ShootableData;
+    int NumShootable;
+    int ShootableCount;
+    int S2CCount;
+    shootablelist_s ShootableLists[2];
+    SHOOTABLEINIT DefaultPuzzleShootableInit;
+    int ConstractionCollisionActive;
+    float ConstractionCollisionRadius2D;
+    VuVec *ConstractionCollisionPos;
+    BIOSPLINE *ConstractionCollisionSpline;
+    short CutsceneTriggerCount;
+    BIOSPLINE *CutsceneTriggerBounds[32];
+    char *CutsceneTriggerNames[32];
+    short CutsceneTriggerFlag[32];
+    NUHSPECIAL *ReflectionBoxes;
+    VuVec *ReflectionAAMin;
+    VuVec *ReflectionAAMax;
+    int NumReflectionBoxes;
+    int NumForceFields;
+    FORCEFIELD *ForceFields;
+    FOOTPRINT FootPrints[64];
+    NUHSPECIAL FootSpecials[4];
+    int ComplexShadowsActive;
+    VuVec DefaultShadowLightDir;
+    unsigned int DefaultShadowColour;
+    float DefaultShadowFadeDist;
+    float DefaultShadowFadeFar;
+    GameProgressList CriticalProgressList;
+    GameProgress *CurrentCriticalProgressTask;
+    VuVec CurrentCriticalProgressPos;
+    VuVec CurrentCriticalProgressPosOld;
+    float CurrentCriticalProgressHaloAlpha;
+    float CurrentCriticalProgressHaloAlphaOld;
+    float CurrentCriticalProgressScale;
+    float CurrentCriticalProgressScaleOld;
+    float CurrentCriticalProgressHaloTransition;
+    int CurrentCriticalProgressSuppressed;
+    int CurrentCriticalProgressSet;
+    short CurrentGameCriticalProgress;
+    int ConsoleId;
+    int GoldPuzzleActive;
+    float MagnetFadeVal;
+    int MagnetFadeMode;
+    short FadeOutLevelNow;
+    int sniper_particle;
+    int CollCannisters;
+    int CollBonCannisters;
+    int PendingCanisterCol[2];
+    int WaitIntroCutscene;
+
+    void SetDefaultComplexShadows();
+    void ProcessComplexShadows();
+    static void ProcessCustomFade();
+    void SetLights(NUCOLOUR3 *vCOL0, NUVEC *vDIR0, NUCOLOUR3 *vCOL1, NUVEC *vDIR1, NUCOLOUR3 *vCOL2, NUVEC *vDIR2,
+                   NUVEC *vAMB, NUVEC *vSPEC, float SpecIntensity);
+    int LevelComplete(VuVec *Vec, int FromPlayer, int IgnoreCinematic);
+    void InitSkydome();
+    int InsideAutoPickup(VuVec *Pos);
+    void FindAutoPickup(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindLevelComplete(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindCutsceneTriggerSplines(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    int TestCutsceneTriggerSplines(VuVec *Vec);
+    void DisableCutsceneTriggerSplines(char *pcDisable);
+    void ResetCutsceneTriggerSplines();
+    void RenderCutsceneTriggerSplines();
+    void FindColSplineMessages();
+    void FindNoRadarSplines(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void ProcessNoRadarSplines();
+    void FindGUIOffSplines(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void ProcessGUIOffSplines();
+    int GUIOffCanIActivate(char *name);
+    CONTEXTMOVEDATA *FindContextMovementByName(char *name);
+    void ResetContextMovement();
+    void FindContextCamera(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void RenderContextCamera();
+    float ContextCameraCamDist();
+    void ProcessContextCamera();
+    void FindLevelProgress(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    int CalcIndxFromSplineAndIndx(int SplIndx, int Spline);
+    void CalcSplineAndIndx(int Indx, int *SplIndx, int *Spline);
+    void RenderLevelProgress();
+    void GetLevelProgressMtx(VuMtx *Mtx, int Indx);
+    void FindSafeExclusions(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    int InSafeExclusion(VuVec *Pos);
+    void RenderCheckpoints();
+    VuMtx *GetCheckpointMtx(int Indx);
+    int GetBestCheckpointId();
+    void SetCheckpointMessage(int Indx);
+    void ProcessCheckpoints();
+    void FindCharDefAreas(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void RenderCharDefAreas();
+    void ProcessCharDefAreas();
+    void FindFaceOns3D(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void ProcessFaceOn3D(FACEON3D *FaceOn);
+    void ProcessFaceOns3D();
+    void RenderFaceOns3D();
+    int IsPuzzleCompleted(PUZZLE *Puzzle);
+    void FindFootPrints();
+    PUZZLE *FindPuzzleByAccessId(int AccessId);
+    int PuzzleSegmentNeedsButton(PUZZLESEGMENT *seg);
+    void ShutdownPuzzles();
+    PUZZLE *FindRefPuzzleByName(char *Name);
+    PUZZLE *FindPuzzleByName(char *Name);
+    void OrganisePuzzleList();
+    int CountSplineGrowables();
+    int CollideAbilityTriggerExit(VuVec *Pos, int Type);
+    void FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void ResetPointsOfInterest();
+    void FindHalo();
+    void ProcessHaloColumn();
+    void FinishedProgressTask(void *task);
+    PUZZLE *FindNextGoldConstraction();
+    void FindActions(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void ProcessActions();
+    GameProgress *GetCurrentProgressTask();
+    void SetCurrentProgressPos(VuVec *Pos);
+    void FindReflectionBoxes(VARIPTR *Buffer);
+    int GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &ReflectionMtx);
+    int GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos);
+    void ProcessFootPrints();
+    void RenderFootPrints();
+};
+
+int GetCheckpointDefaultMask(int Indx);
+int GetCheckpointInitialMasks(int Indx);
+void FindSpecialRooms(NUGSCN *Scene, NUHSPECIAL *Special, short *RoomInfo, int Num);
+void SortRoomInfo(void *ObjListVoid, int ObjSize, short *RoomInfo, int NumObj, unsigned short *RoomIndexList, VARIPTR TempBuffer, VARIPTR *BufferEnd);
+void SetLights(NUCOLOUR3 *vCOL0, NUVEC *vDIR0, NUCOLOUR3 *vCOL1, NUVEC *vDIR1, NUCOLOUR3 *vCOL2, NUVEC *vDIR2, NUVEC *vAMB, NUVEC *vSPEC, float SpecIntensity);
+/* Called from the C code (gameapi/rtl). */
+extern "C" char *rtlGetEnvPath();
+extern "C" char *rtlGetEnvSceneName();
+extern "C" void *rtlGetEnvSet();
+
+#endif

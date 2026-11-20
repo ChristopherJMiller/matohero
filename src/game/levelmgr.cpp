@@ -1,0 +1,1804 @@
+#include "levelmgr.h"
+#include "gamesys.h"
+#include "lev.h"
+#include "gui/guimaker/guimaker.h"
+
+extern "C" {
+#include <stdio.h>
+#include <string.h>
+#include "numtx.h"
+#include "nuportal.h"
+#include "folded.h"
+#include "numem.h"
+#include "nustring.h"
+#include "nurndr.h"
+#include "nuvec.h"
+float instCutSceneTimeElapsed(struct instNUGCUTSCENE_s *icutscene);
+void PlaySfxById(int id, NUVEC *pos);
+float GetAIMessage(void *sys, char *name, void *message);
+void *CheckAIMessage(void *sys, char *name, void *message);
+void *SetAIMessage(void *sys, char *name, float val, void *message);
+}
+
+/* game/levelmgr.cpp (PC 0x46dff0-0x47f420; PS2: Bionicle.ps2/levelmgr.cpp). */
+
+/* Placeholder globals of other game files. */
+extern int DAT_0064e1c8;
+extern char *DAT_006509e8;
+extern char *DAT_0064e1f8;
+extern float FRAMETIME;
+extern int DAT_006517d0;
+extern char DAT_00651740[128];
+extern char *DAT_0064dc80;
+extern CutSceneManager *DAT_00648c50;
+extern FPSPlayer *DAT_00652cbc;
+extern GUIMaker *theGuiMaker;
+extern int DAT_006517c4;
+extern int DAT_006517d8;
+extern int DAT_006517dc;
+extern char *DAT_0064d410;
+extern int DAT_0064e480;
+extern char *DAT_0064e1cc;
+extern Unk64ce84 *DAT_0064ce84;
+extern int *DAT_0064dc44;
+extern int DAT_00653564;
+extern int DAT_00653568;
+extern signed char DAT_00653190[];
+struct VuVecData;
+extern VuVecData v010;
+#define V010 (*(VuVec *)&v010)
+#define DrawDebugSphere ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
+extern LevelManager *DAT_006517c0;
+
+#define LEV ((leveldata_s *)DAT_006509e8)
+#define GF(off) (DAT_0064e1f8[off])
+#define PL_I(off) (*(int *)((char *)DAT_00652cbc + (off)))
+#define PL_F(off) (*(float *)((char *)DAT_00652cbc + (off)))
+#define AISYS (*(void **)(DAT_0064dc80 + 0x1564))
+
+// FUNCTION: BIONICLE 0x46df70
+int CutSceneManager::Func_46df70() {
+    if (Field0ac != NULL && *(int *)(*(char **)((char *)Field0ac + 0x58) + 0x10) != 0 && Field0a0 == 0 && Field0a4 == 0) {
+        return 1;
+    }
+    return 0;
+}
+
+/* Which Toa ability a trigger's name gives (register arguments: it is a static). */
+// FUNCTION: BIONICLE 0x472da0
+static int GetAbilityType(char *Name) {
+    if (NuStrIStr(Name, "Red") == NULL && NuStrIStr(Name, "Fire") == NULL) {
+        if (NuStrIStr(Name, "Blue") == NULL && NuStrIStr(Name, "Water") == NULL) {
+            if (NuStrIStr(Name, "Green") == NULL && NuStrIStr(Name, "Jump") == NULL) {
+                if (NuStrIStr(Name, "Black") == NULL && NuStrIStr(Name, "Climb") == NULL) {
+                    return 0;
+                }
+                return 6;
+            }
+            return 3;
+        }
+        return 2;
+    }
+    return 1;
+}
+
+/* Not equal (non-inlined; at 0x46df30 the original has one copy of it). */
+// FUNCTION: BIONICLE 0x46df30
+int VuVec::operator!=(const VuVec &v) const {
+    if (x == v.x && y == v.y && z == v.z) {
+        return 0;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x46dfb0
+void FindSpecialRooms(NUGSCN *Scene, NUHSPECIAL *Special, short *RoomInfo, int Num) {
+    int i;
+
+    for (i = 0; i < Num; i++) {
+        RoomInfo[i] = NuPortalWhichRoom(Scene, NuSpecialGetPos(&Special[i]));
+    }
+}
+
+// FUNCTION: BIONICLE 0x46dff0
+void SortRoomInfo(void *ObjListVoid, int ObjSize, short *RoomInfo, int NumObj, unsigned short *RoomIndexList, VARIPTR TempBuffer, VARIPTR *BufferEnd) {
+    short *RoomList[61];
+    short *BackupRoomInfo;
+    int NumInRoom[60];
+    int Indx;
+    int Count;
+    char *BackupObjListVoid;
+    char *Dst;
+    int MemSize;
+    int i;
+
+    BackupObjListVoid = (char *)((TempBuffer.intaddr + 15) & ~15);
+    BackupRoomInfo = (short *)(((int)BackupObjListVoid + ObjSize * NumObj + 3) & ~3);
+    MemSize = (int)BackupRoomInfo + NumObj * 2;
+    NuMemMove(BackupObjListVoid, ObjListVoid, ObjSize * NumObj);
+    for (i = 0; i < 61; i++) {
+        RoomList[i] = (short *)((MemSize + 3) & ~3);
+        MemSize = ((MemSize + 3) & ~3) + 2000;
+    }
+    NuMemMove(BackupRoomInfo, RoomInfo, NumObj * 2);
+    for (i = 0; i < DAT_0064e1c8 + 1; i++) {
+        NumInRoom[i] = 0;
+    }
+    for (i = 0; i < NumObj; i++) {
+        Indx = RoomInfo[i] + 1;
+        RoomList[Indx][NumInRoom[Indx]] = (short)i;
+        NumInRoom[Indx]++;
+    }
+    Count = 0;
+    Dst = (char *)ObjListVoid;
+    for (i = 0; i < DAT_0064e1c8 + 1; i++) {
+        Indx = NumInRoom[i];
+        if (Indx > 0) {
+            short *p = RoomList[i];
+            do {
+                NuMemMove(Dst, BackupObjListVoid + *p * ObjSize, ObjSize);
+                RoomInfo[Count] = BackupRoomInfo[*p];
+                p++;
+                Dst += ObjSize;
+                Count++;
+                Indx--;
+            } while (Indx != 0);
+        }
+        RoomIndexList[i] = (unsigned short)Count;
+    }
+}
+
+// FUNCTION: BIONICLE 0x46e660
+int DayNightStuff::IsNightTime() {
+    if (State >= 3 && State <= 5) {
+        return 1;
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x46f4d0
+void LevelManager::SetDefaultComplexShadows() {
+    NuRndrShadowDirCol((NUVEC *)&DefaultShadowLightDir, DefaultShadowColour, DefaultShadowFadeDist, DefaultShadowFadeFar);
+}
+
+// GLOBAL: BIONICLE 0x604b30
+static float ShadowDir[4] = {-2.0f, 0.0f, -5.0f, 1.0f};
+
+// FUNCTION: BIONICLE 0x46f500
+void LevelManager::ProcessComplexShadows() {
+    float Height;
+
+    Height = 25.0f / 4.0f;
+    ComplexShadowsActive = GF(0x46) == 0;
+    DefaultShadowLightDir = *(VuVec *)ShadowDir;
+    DefaultShadowColour = 0x17000000;
+    DefaultShadowFadeDist = 25.0f;
+    DefaultShadowFadeFar = 40.0f;
+    DefaultShadowLightDir.y = -Height;
+    NuRndrShadowDirCol((NUVEC *)&DefaultShadowLightDir, DefaultShadowColour, DefaultShadowFadeDist, DefaultShadowFadeFar);
+    NuRndrShadowOnOff(ComplexShadowsActive);
+}
+
+// FUNCTION: BIONICLE 0x46f990
+char *rtlGetEnvPath() {
+    int len;
+
+    NuStrCpy(DAT_00651740, ((char **)DAT_006509e8)[1]);
+    len = NuStrLen(DAT_00651740);
+    if (DAT_00651740[len] != '/' && DAT_00651740[len] != '\\') {
+        // STRING: BIONICLE 0x5d3834
+        NuStrCat(DAT_00651740, "/");
+    }
+    return DAT_00651740;
+}
+
+// FUNCTION: BIONICLE 0x46f9e0
+char *rtlGetEnvSceneName() {
+    return LEV->SceneName;
+}
+
+// FUNCTION: BIONICLE 0x46f9f0
+void *rtlGetEnvSet() {
+    return DAT_006517c0->rtl;
+}
+
+// FUNCTION: BIONICLE 0x46fa00
+void SetLights(NUCOLOUR3 *vCOL0, NUVEC *vDIR0, NUCOLOUR3 *vCOL1, NUVEC *vDIR1, NUCOLOUR3 *vCOL2, NUVEC *vDIR2, NUVEC *vAMB, NUVEC *vSPEC, float SpecIntensity) {
+    NUCOLOUR4 Spec;
+
+    NuRndrSetDirectionalLights(vDIR0, vCOL0, vDIR1, vCOL1, vDIR2, vCOL2);
+    NuRndrSetAmbientLight(vAMB);
+    if (vSPEC != NULL && DAT_006517d0 != 0) {
+        if (DAT_006517d0 == 2) {
+            Spec.r = 0.577f;
+            Spec.g = 0.577f;
+            Spec.b = 0.577f;
+            Spec.a = SpecIntensity;
+            NuRndrSetSpecularLight(vSPEC, &Spec);
+            return;
+        }
+        NuRndrSetSpecularLight(vSPEC, NULL);
+        return;
+    }
+    NuRndrSetSpecularLight(vDIR0, NULL);
+}
+
+// FUNCTION: BIONICLE 0x46faa0
+void LevelManager::SetLights(NUCOLOUR3 *vCOL0, NUVEC *vDIR0, NUCOLOUR3 *vCOL1, NUVEC *vDIR1, NUCOLOUR3 *vCOL2, NUVEC *vDIR2, NUVEC *vAMB, NUVEC *vSPEC, float SpecIntensity) {
+    NUCOLOUR4 Spec;
+
+    NuRndrSetDirectionalLights(vDIR0, vCOL0, vDIR1, vCOL1, vDIR2, vCOL2);
+    NuRndrSetAmbientLight(vAMB);
+    if (vSPEC != NULL && DAT_006517d0 != 0) {
+        if (DAT_006517d0 == 2) {
+            Spec.r = 0.577f;
+            Spec.g = 0.577f;
+            Spec.b = 0.577f;
+            Spec.a = SpecIntensity;
+            NuRndrSetSpecularLight(vSPEC, &Spec);
+            return;
+        }
+        NuRndrSetSpecularLight(vSPEC, NULL);
+        return;
+    }
+    NuRndrSetSpecularLight(vDIR0, NULL);
+}
+
+// FUNCTION: BIONICLE 0x46fe40
+int LevelManager::LevelComplete(VuVec *Vec, int FromPlayer, int IgnoreCinematic) {
+    if (IgnoreCinematic == 0 && DAT_00648c50 != NULL &&
+        ((DAT_00648c50->Field0ac != NULL && *(int *)(*(char **)((char *)DAT_00648c50->Field0ac + 0x58) + 0x10) != 0) || DAT_00648c50->Field0a0 != 0 || DAT_00648c50->Field0a4 != 0)) {
+        if (DAT_00648c50->Func_46df70() != 0) {
+            if (CutscenePendingSafetyTimer < 4.0f) {
+                CutscenePendingSafetyTimer += FRAMETIME;
+                return 0;
+            }
+        } else if (LevelCompleteSafetyTimer < 60.0f) {
+            LevelCompleteSafetyTimer += FRAMETIME;
+            return 0;
+        }
+    }
+    CutscenePendingSafetyTimer = 0.0f;
+    LevelCompleteSafetyTimer = 0.0f;
+    if (GF(0x4b) == 0 && GF(0x91) == 0) {
+        if (Vec != NULL && LevelCompleteBounds != NULL && InsideSpline(LevelCompleteBounds, Vec) != 0) {
+            return 1;
+        }
+        // STRING: BIONICLE 0x5c93f4
+        if (!(GetAIMessage(AISYS, "LevelComplete", m_LevelCompleteMsg) > 0.0f)) {
+            return 0;
+        }
+    } else if (FromPlayer != 0) {
+        GF(0x4b) = 0;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x46fb50
+void LevelManager::InitSkydome() {
+    NUHSPECIAL Temp[30];
+    int i;
+    int Num;
+
+    numSkyObj = 0;
+    // STRING: BIONICLE 0x5d3840
+    numSkyObj += NuSpecialFindMulti(LEV->Scene, skyObj, "skyDome", 30, 0);
+    // STRING: BIONICLE 0x5d3838
+    numSkyObj += NuSpecialFindMulti(LEV->Scene, &skyObj[numSkyObj], "horizon", 30 - numSkyObj, 0);
+    numSkyEd = numSkyObj;
+    numSkyScale = numSkyObj;
+    for (i = 0; i < numSkyObj; i++) {
+        NuSpecialSetVisibility(&skyObj[i], 0);
+        NuSpecialNumMtls(&skyObj[i]);
+    }
+    if (LEV->Skydome != NULL) {
+        Num = NuSpecialFindMulti(LEV->Scene, Temp, "skyDome", 30, 0);
+        for (i = 0; i < Num; i++) {
+            NuSpecialSetVisibility(&Temp[i], 0);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46fc50
+int LevelManager::InsideAutoPickup(VuVec *Pos) {
+    int i;
+
+    if (AutoPickupMessage == NULL) {
+        // STRING: BIONICLE 0x5d3848
+        AutoPickupMessage = (AIMESSAGE *)CheckAIMessage(AISYS, "AutoPickup", NULL);
+    }
+    if (AutoPickupMessage != NULL) {
+        if (*(float *)((char *)AutoPickupMessage + 0x28) > 0.0f) {
+            return 1;
+        }
+        if (*(float *)((char *)AutoPickupMessage + 0x28) < 0.0f) {
+            return 0;
+        }
+    }
+    for (i = 0; i < AutoPickupCount; i++) {
+        if (InsideSpline(AutoPickupBounds[i], Pos) != 0 && InsideSpline(AutoPickupBounds[i], &DAT_00652cbc->Pos) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x46fd30
+void LevelManager::FindAutoPickup(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline[256];
+    int i;
+
+    AutoPickupCount = GenSplineFindAllBeg(LEV->Scene, "AutoPickup", Spline, 256);
+    AutoPickupBounds = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
+    Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+    Buffer->intaddr += AutoPickupCount * 4;
+    for (i = 0; i < AutoPickupCount; i++) {
+        AutoPickupBounds[i] = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46fde0
+void LevelManager::FindLevelComplete(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline;
+
+    if (GenSplineFind(LEV->Scene, "LevelComplete", &Spline) != 0) {
+        LevelCompleteBounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+    }
+    m_LevelCompleteMsg = NULL;
+}
+
+// FUNCTION: BIONICLE 0x46ff80
+void LevelManager::FindCutsceneTriggerSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline[32];
+    int i;
+
+    // STRING: BIONICLE 0x5cc5cc
+    CutsceneTriggerCount = GenSplineFindAllBeg(LEV->Scene, "cutscene", Spline, 31);
+    for (i = 0; i < CutsceneTriggerCount; i++) {
+        CutsceneTriggerBounds[i] = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
+        CutsceneTriggerNames[i] = CutsceneTriggerBounds[i]->Name + 8;
+        CutsceneTriggerFlag[i] = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x470030
+int LevelManager::TestCutsceneTriggerSplines(VuVec *Vec) {
+    int i;
+    int Hit;
+
+    Hit = 0;
+    for (i = 0; i < CutsceneTriggerCount; i++) {
+        if (CutsceneTriggerBounds[i] != NULL && CutsceneTriggerFlag[i] == 0 && InsideSpline(CutsceneTriggerBounds[i], Vec) != 0) {
+            if (DAT_00648c50->Func_420bc0(CutsceneTriggerNames[i], NULL, 1, 0, 1, 0, 0) != 0) {
+                CutsceneTriggerFlag[i] = 1;
+            }
+            Hit = 1;
+        }
+    }
+    return Hit;
+}
+
+// FUNCTION: BIONICLE 0x4700c0
+void LevelManager::DisableCutsceneTriggerSplines(char *pcDisable) {
+    int i;
+
+    for (i = 0; i < CutsceneTriggerCount; i++) {
+        if (CutsceneTriggerNames[i] != NULL && NuStrICmp(CutsceneTriggerNames[i], pcDisable) == 0) {
+            CutsceneTriggerFlag[i] = 1;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x470120
+void LevelManager::ResetCutsceneTriggerSplines() {
+    int i;
+
+    for (i = 0; i < CutsceneTriggerCount; i++) {
+        if (CutsceneTriggerNames[i] != NULL) {
+            CutsceneTriggerFlag[i] = 0;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x470160
+void LevelManager::RenderCutsceneTriggerSplines() {
+    int i;
+
+    if (GF(0x9a) != 0) {
+        for (i = 0; i < CutsceneTriggerCount; i++) {
+            // STRING: BIONICLE 0x5c756c
+            if (CutsceneTriggerNames[i] != NULL && NuStrIStr(CutsceneTriggerNames[i], "CamPan") != NULL) {
+                DrawSpline(CutsceneTriggerBounds[i], 0.2f, 0xff0000, 0xff0000, 1, 3, 90000.0f);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x470290
+void LevelManager::FindColSplineMessages() {
+    int i;
+
+    for (i = 0; i < NumEdgeCollisionSplines; i++) {
+        if (*(int *)((char *)EdgeCollisionSpline[i] + 0x30) != 0) {
+            if (NuStrICmp(*(char **)((char *)EdgeCollisionSpline[i] + 0x24) + 0xc, *(char **)((char *)EdgeCollisionSpline[i] + 0x30) + 8) != 0) {
+                *(void **)((char *)EdgeCollisionSpline[i] + 0x30) = NULL;
+                *(void **)((char *)EdgeCollisionSpline[i] + 0x30) = SetAIMessage(AISYS, *(char **)((char *)EdgeCollisionSpline[i] + 0x24) + 0xc, 0.0f, NULL);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x470330
+void LevelManager::FindNoRadarSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline[256];
+    int i;
+
+    NoRadarSplines = NULL;
+    NoRadarWindow = NULL;
+    // STRING: BIONICLE 0x5cd5fc
+    NumNoRadarSplines = GenSplineFindAllBeg(LEV->Scene, "NoRadar", Spline, 256);
+    if (NumNoRadarSplines != 0) {
+        NoRadarSplines = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
+        Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+        Buffer->intaddr += NumNoRadarSplines * 4;
+        for (i = 0; i < NumNoRadarSplines; i++) {
+            NoRadarSplines[i] = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4703f0
+void LevelManager::ProcessNoRadarSplines() {
+    VuVec Pos;
+    int i;
+
+    if (NumNoRadarSplines != 0) {
+        if (NoRadarWindow == NULL) {
+            if (theGuiMaker != NULL) {
+                // STRING: BIONICLE 0x5d3858
+                NoRadarWindow = theGuiMaker->FindWindow("radar", 1);
+            }
+            if (NoRadarWindow == NULL) {
+                return;
+            }
+        }
+        Pos = DAT_00652cbc->Pos;
+        NoRadarSplinesWasInside = NoRadarSplinesInside;
+        NoRadarSplinesInside = 0;
+        for (i = 0; i < NumNoRadarSplines; i++) {
+            if (InsideSpline(NoRadarSplines[i], &Pos) != 0) {
+                NoRadarSplinesInside = 1;
+                if (!NoRadarSplinesWasInside) {
+                    NoRadarSplinesPrevState = NoRadarWindow->active;
+                }
+                break;
+            }
+        }
+        if (NoRadarSplinesInside) {
+            if (NoRadarWindow->active) {
+                NoRadarWindow->Activate(0);
+            }
+        } else if (NoRadarSplinesWasInside && NoRadarSplinesPrevState != NoRadarWindow->active) {
+            NoRadarWindow->Activate(NoRadarSplinesPrevState);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x470540
+void LevelManager::FindGUIOffSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline[256];
+    char name[32];
+    int i;
+    int j;
+
+    GuiOffSplines[0].Splines = NULL;
+    GuiOffSplines[0].GUIOffWindow = NULL;
+    GuiOffSplines[1].Splines = NULL;
+    GuiOffSplines[1].GUIOffWindow = NULL;
+    GuiOffSplines[2].Splines = NULL;
+    GuiOffSplines[2].GUIOffWindow = NULL;
+    // STRING: BIONICLE 0x5d386c
+    GenSplineFindAllBeg(LEV->Scene, "GUIOFF", Spline, 256);
+    for (i = 0; i < 3; i++) {
+        j = 0;
+        if (NuStrLen(GuiOffSplines[i].Name) != 0) {
+            // STRING: BIONICLE 0x5d3860
+            sprintf(name, "GUIOFF_%s", GuiOffSplines[i].Name);
+            GuiOffSplines[i].NumSplines = GenSplineFindAllBeg(LEV->Scene, name, Spline, 256);
+            GuiOffSplines[i].Splines = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
+            Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+            Buffer->intaddr += GuiOffSplines[i].NumSplines * 4;
+            for (j = 0; j < GuiOffSplines[i].NumSplines; j++) {
+                GuiOffSplines[i].Splines[j] = GenerateBioSpline(&Spline[j], 0, 1, 0, 10.0f, Buffer, BufferEnd);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x470690
+void LevelManager::ProcessGUIOffSplines() {
+    VuVec Pos;
+    int i;
+    int j;
+    guiOffSpline_s *g;
+
+    for (i = 0; i < 3; i++) {
+        g = &GuiOffSplines[i];
+        if (g->NumSplines != 0) {
+            if (g->GUIOffWindow == NULL) {
+                if (theGuiMaker != NULL) {
+                    g->GUIOffWindow = theGuiMaker->FindWindow(g->Name, 0);
+                }
+                if (g->GUIOffWindow == NULL) {
+                    continue;
+                }
+            }
+            Pos = DAT_00652cbc->Pos;
+            g->WasInside = g->Inside;
+            g->Inside = 0;
+            for (j = 0; j < g->NumSplines; j++) {
+                if (g->Splines != NULL && InsideSpline(g->Splines[j], &Pos) != 0) {
+                    g->Inside = 1;
+                    if (!g->WasInside) {
+                        g->PrevState = g->GUIOffWindow->active;
+                    }
+                    break;
+                }
+            }
+            if (g->Inside) {
+                if (g->GUIOffWindow->active) {
+                    g->GUIOffWindow->Activate(0);
+                }
+            } else if (g->WasInside) {
+                if (g->GUIOffWindow->active != g->PrevState && !g->GUIOffWindow->active) {
+                    g->GUIOffWindow->Activate(g->PrevState);
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4707c0
+int LevelManager::GUIOffCanIActivate(char *name) {
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        if (NuStrICmp(GuiOffSplines[i].Name, name) == 0) {
+            if (GuiOffSplines[i].Inside) {
+                return 0;
+            }
+            break;
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x470810
+CONTEXTMOVEDATA *LevelManager::FindContextMovementByName(char *name) {
+    int i;
+
+    for (i = 0; i < NumContextMove; i++) {
+        if (NuStrICmp(name, ContextMoveData[i].Name) == 0) {
+            return &ContextMoveData[i];
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x470880
+void LevelManager::ResetContextMovement() {
+    int i;
+
+    for (i = 0; i < NumContextMove; i++) {
+        ContextMoveData[i].Active = ContextMoveData[i].InitialActive;
+        ContextMoveData[i].ConditionsMetTimer = 0.0f;
+    }
+    if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->Init->SetMessageName != NULL) {
+        SetAIMessage(AISYS, CurrentContextMoveArea->Init->SetMessageName, 0.0f, CurrentContextMoveArea->SetMessage);
+    }
+    NextCheckContextMoveAreaId = 0;
+    CurrentContextMoveArea = NULL;
+    CurrentContextMoveAreaFullyEntered = 0.0f;
+    CurrentContextMoveAreaId = -1;
+}
+
+// FUNCTION: BIONICLE 0x4715e0
+void LevelManager::FindContextCamera(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline;
+    CONTEXTCAMERAINIT *Init;
+    CONTEXTCAMERADATA *Data;
+
+    Init = LEV->LevelControl.ContextCameraInit;
+    NumContextCamera = 0;
+    for (; Init != NULL; Init = Init->Next) {
+        NumContextCamera++;
+    }
+    Data = (CONTEXTCAMERADATA *)((Buffer->intaddr + 15) & ~15);
+    ContextCameraData = Data;
+    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+    Buffer->intaddr += NumContextCamera * sizeof(CONTEXTCAMERADATA);
+    Init = LEV->LevelControl.ContextCameraInit;
+    NumContextCamera = 0;
+    for (; Init != NULL; Init = Init->Next) {
+        Data->Name = Init->Name;
+        GenSplineFind(LEV->Scene, Init->BoundsName, &Spline);
+        Data->Bounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+        GenSplineFind(LEV->Scene, Init->SplineName, &Spline);
+        Data->Spline = GenerateBioSpline(&Spline, 0, Init->Closed, 0, 0.0f, Buffer, BufferEnd);
+        Data->Init = Init;
+        if (Data->Spline != NULL) {
+            if (Data->Bounds != NULL) {
+                Data->Type = 0;
+                NumContextCamera++;
+                Data++;
+            }
+        } else if (Data->Bounds != NULL) {
+            Data->Type = 1;
+            NumContextCamera++;
+            Data++;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x471710
+void LevelManager::RenderContextCamera() {
+    CONTEXTCAMERADATA *Data;
+    int i;
+
+    if (DAT_006517c4 != 0) {
+        Data = ContextCameraData;
+        for (i = 0; i < NumContextCamera; i++) {
+            DrawSpline(Data->Bounds, 0.2f, 0xffffff, 0xffffff, 1, 2, 2500.0f);
+            DrawSpline(Data->Spline, 0.2f, 0xffff, 0xffff, 1, 2, 2500.0f);
+            Data++;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x471790
+float LevelManager::ContextCameraCamDist() {
+    if (CurrentContextCameraArea != NULL) {
+        return CurrentContextCameraArea->Init->CamDist;
+    }
+    return 1.0f;
+}
+
+// FUNCTION: BIONICLE 0x471ae0
+void LevelManager::ProcessContextCamera() {
+    int i;
+
+    if (DAT_006517d8 != 0) {
+        for (i = 0; i < NumContextCamera; i++) {
+            DrawSpline(ContextCameraData[i].Bounds, 0.5f, 0xff0000, 0xff00, 0, 2, 2500.0f);
+        }
+    }
+    if (NumContextCamera != 0) {
+        if (CurrentContextCameraArea != NULL) {
+            if (InsideSpline(CurrentContextCameraArea->Bounds, &DAT_00652cbc->Pos) == 0) {
+                CurrentContextCameraAreaId = -1;
+            }
+        } else {
+            if (InsideSpline(ContextCameraData[NextCheckContextCameraAreaId].Bounds, &DAT_00652cbc->Pos) != 0) {
+                CurrentContextCameraAreaId = NextCheckContextCameraAreaId;
+            }
+            NextCheckContextCameraAreaId++;
+            if (NextCheckContextCameraAreaId >= NumContextCamera) {
+                NextCheckContextCameraAreaId = 0;
+            }
+        }
+        if (CurrentContextCameraAreaId == -1) {
+            CurrentContextCameraArea = NULL;
+            return;
+        }
+        CurrentContextCameraArea = &ContextCameraData[CurrentContextCameraAreaId];
+    }
+}
+
+// FUNCTION: BIONICLE 0x471c10
+void LevelManager::FindLevelProgress(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline[256];
+    BIOSPLINE *Prog;
+    int Num;
+    int i;
+
+    // STRING: BIONICLE 0x5d3888
+    Num = GenSplineFindAllBeg(LEV->Scene, "ExcludeLevelProgress", Spline, 256);
+    if (Num == 0) {
+        LevelProgress.Exclusions = NULL;
+        LevelProgress.NumExclusions = 0;
+    } else {
+        LevelProgress.Exclusions = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
+        Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + Num * 4;
+        LevelProgress.NumExclusions = 0;
+        for (i = 0; i < Num; i++) {
+            Prog = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
+            if (Prog != NULL) {
+                LevelProgress.Exclusions[LevelProgress.NumExclusions] = Prog;
+                LevelProgress.NumExclusions++;
+            }
+        }
+    }
+    // STRING: BIONICLE 0x5d3878
+    Num = GenSplineFindAllBeg(LEV->Scene, "LevelProgress", Spline, 256);
+    if (Num < 1) {
+        LevelProgress.Splines = NULL;
+        LevelProgress.NumSplines = 0;
+    } else {
+        GenSplineSort(Spline, Num);
+        LevelProgress.Splines = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
+        Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + Num * 4;
+        LevelProgress.NumSplines = 0;
+        LevelProgress.TotalNumPoints = 0;
+        for (i = 0; i < Num; i++) {
+            Prog = GenerateBioSpline(&Spline[i], 1, 0, 1, 0.0f, Buffer, BufferEnd);
+            if (Prog != NULL) {
+                LevelProgress.TotalNumPoints += Prog->NumPoints;
+                LevelProgress.Splines[LevelProgress.NumSplines] = Prog;
+                LevelProgress.NumSplines++;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x471da0
+int LevelManager::CalcIndxFromSplineAndIndx(int SplIndx, int Spline) {
+    int Indx;
+    int i;
+    BIOSPLINE **p;
+
+    Indx = 0;
+    if (SplIndx < 0) {
+        return -1;
+    }
+    i = 0;
+    if (Spline > 0) {
+        p = LevelProgress.Splines;
+        do {
+            if (*p == NULL) {
+                break;
+            }
+            Indx += (*p)->NumPoints;
+            i++;
+            p++;
+        } while (i < Spline);
+    }
+    return Indx + SplIndx;
+}
+
+// FUNCTION: BIONICLE 0x471de0
+void LevelManager::CalcSplineAndIndx(int Indx, int *SplIndx, int *Spline) {
+    *Spline = 0;
+    *SplIndx = Indx;
+    if (Indx >= 0) {
+        if (*SplIndx >= LevelProgress.TotalNumPoints) {
+            *SplIndx = LevelProgress.TotalNumPoints - 1;
+        }
+        while (LevelProgress.Splines[*Spline] != NULL) {
+            if (*SplIndx < LevelProgress.Splines[*Spline]->NumPoints) {
+                break;
+            }
+            *SplIndx -= LevelProgress.Splines[*Spline]->NumPoints;
+            (*Spline)++;
+        }
+        if (LevelProgress.Splines[*Spline] == NULL) {
+            *SplIndx = -1;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x471e60
+void LevelManager::RenderLevelProgress() {
+    int i;
+
+    if (GF(0xb) != 0) {
+        for (i = 0; i < LevelProgress.NumExclusions; i++) {
+            DrawSpline(LevelProgress.Exclusions[i], 0.2f, 0xff, 0xffff, 1, 2, 2500.0f);
+        }
+        for (i = 0; i < LevelProgress.NumSplines; i++) {
+            DrawSpline(LevelProgress.Splines[i], 0.2f, 0xff00ff, 0xffff00, 1, 2, 2500.0f);
+            DrawDebugSphere(LevelProgress.Splines[i]->Points, 2.0f, 0xff00, 1, 2, 2500.0f);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x471f20
+void LevelManager::GetLevelProgressMtx(VuMtx *Mtx, int Indx) {
+    int Spline;
+
+    CalcSplineAndIndx(Indx, &Indx, &Spline);
+    if (Indx < 0) {
+        NuMtxCopy((NUMTX *)Mtx, (NUMTX *)&LEV->StartMtx);
+        return;
+    }
+    FindSplineMtx(LevelProgress.Splines[Spline], (float)Indx, &V010, Mtx, 0);
+}
+
+// FUNCTION: BIONICLE 0x471f90
+void LevelManager::FindSafeExclusions(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline[256];
+    int i;
+
+    // STRING: BIONICLE 0x5d38a0
+    NumSafeExclusions = GenSplineFindAllBeg(LEV->Scene, "NoRespawn", Spline, 256);
+    SafeExclusions = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
+    Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+    Buffer->intaddr += NumSafeExclusions * 4;
+    for (i = 0; i < NumSafeExclusions; i++) {
+        SafeExclusions[i] = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
+    }
+}
+
+// FUNCTION: BIONICLE 0x472040
+int LevelManager::InSafeExclusion(VuVec *Pos) {
+    int i;
+
+    for (i = 0; i < NumSafeExclusions; i++) {
+        if (InsideSpline(SafeExclusions[i], Pos) != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x472090
+void LevelManager::RenderCheckpoints() {
+    CHECKPOINTDATA *Check;
+    int i;
+
+    if (GF(0x16) != 0) {
+        Check = CheckpointData;
+        for (i = 0; i < NumCheckpoints; i++) {
+            DrawSpline(Check->Bounds, 0.2f, 0xff00ff, 0xff00ff, 1, 3, 90000.0f);
+            DrawDebugSphere((VuVec *)Check, 0.4f, 0xffff00, 1, 3, 90000.0f);
+            Check++;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x472110
+int GetCheckpointDefaultMask(int Indx) {
+    if (DAT_0064dc44 != NULL) {
+        return 0;
+    }
+    if (DAT_006517c0 != NULL) {
+        if (Indx == -1) {
+            Indx = DAT_006517c0->BestCheckpointAreaId;
+        }
+        if (Indx >= 0) {
+            return DAT_006517c0->CheckpointData[Indx].DefaultMask;
+        }
+    }
+    return LEV->MaskCheckpointDefault[0];
+}
+
+// FUNCTION: BIONICLE 0x472160
+int GetCheckpointInitialMasks(int Indx) {
+    int i;
+
+    if (DAT_0064dc44 != NULL) {
+        if (GF(5) == 0 && GF(0x78) == 0) {
+            for (i = 0; i < 48; i++) {
+                if (DAT_00653190[i] != 0) {
+                    return 63;
+                }
+            }
+            if (DAT_00653564 == 0 || DAT_00653568 == 0) {
+                return 1;
+            }
+        }
+        return 63;
+    }
+    if (DAT_006517c0 != NULL) {
+        if (Indx == -1) {
+            Indx = DAT_006517c0->BestCheckpointAreaId;
+        }
+        if (Indx >= 0) {
+            return DAT_006517c0->CheckpointData[Indx].InitialMasks;
+        }
+    }
+    return LEV->MaskCheckpointInitial[0];
+}
+
+// FUNCTION: BIONICLE 0x4721f0
+VuMtx *LevelManager::GetCheckpointMtx(int Indx) {
+    if (Indx == -1 && (Indx = BestCheckpointAreaId) == -1) {
+        return &LEV->StartMtx;
+    }
+    return &CheckpointData[Indx].Mtx;
+}
+
+// FUNCTION: BIONICLE 0x472230
+int LevelManager::GetBestCheckpointId() {
+    return BestCheckpointAreaId == -1 ? -1 : BestCheckpointAreaId;
+}
+
+// FUNCTION: BIONICLE 0x472240
+void LevelManager::SetCheckpointMessage(int Indx) {
+    if (Indx != -1) {
+        SetAIMessage(AISYS, *(char **)((char *)CheckpointData[Indx].Bounds + 0x28), 1.0f, NULL);
+    }
+}
+
+// FUNCTION: BIONICLE 0x472440
+void LevelManager::FindCharDefAreas(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline;
+    CHARDEFDOWNLOADDATA *Data;
+    int i;
+
+    NumCharDefAreas = LEV->NumCharAreas - 2;
+    if (NumCharDefAreas < 0) {
+        NumCharDefAreas = 0;
+    }
+    Data = (CHARDEFDOWNLOADDATA *)((Buffer->intaddr + 15) & ~15);
+    CharDefAreaData = Data;
+    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+    Buffer->intaddr += NumCharDefAreas * sizeof(CHARDEFDOWNLOADDATA);
+    CurrentCharDefArea = NULL;
+    if (NumCharDefAreas > 0) {
+        i = 1;
+        do {
+            Data->Name = LEV->CharAreaName[i];
+            Data->DownloadId = i;
+            GenSplineFind(LEV->Scene, Data->Name, &Spline);
+            Data->Bounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+            Data++;
+        } while (i++ < NumCharDefAreas);
+    }
+}
+
+// FUNCTION: BIONICLE 0x472520
+void LevelManager::RenderCharDefAreas() {
+    CHARDEFDOWNLOADDATA *Data;
+    int i;
+
+    if (DAT_0064e480 != 0) {
+        Data = CharDefAreaData;
+        for (i = 0; i < NumCharDefAreas; i++) {
+            DrawSpline(Data->Bounds, 0.2f, 0xff00ff, 0xff00ff, 1, 2, 2500.0f);
+            Data++;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x472580
+void LevelManager::ProcessCharDefAreas() {
+    if (NumCharDefAreas != 0) {
+        if (CurrentCharDefArea != NULL) {
+            if (InsideSpline(CurrentCharDefArea->Bounds, &DAT_00652cbc->Pos) == 0) {
+                CurrentCharDefAreaId = -1;
+            }
+        } else {
+            if (InsideSpline(CharDefAreaData[NextCheckCharDefAreaId].Bounds, &DAT_00652cbc->Pos) != 0) {
+                CurrentCharDefAreaId = NextCheckCharDefAreaId;
+            }
+            NextCheckCharDefAreaId++;
+            if (NextCheckCharDefAreaId >= NumCharDefAreas) {
+                NextCheckCharDefAreaId = 0;
+            }
+        }
+        if (CurrentCharDefAreaId == -1) {
+            CurrentCharDefArea = NULL;
+        } else {
+            CurrentCharDefArea = &CharDefAreaData[CurrentCharDefAreaId];
+        }
+        if (CurrentCharDefArea != NULL && DAT_0064ce84 != NULL) {
+            DAT_0064ce84->Field40b0 = CurrentCharDefArea->DownloadId;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x472670
+void LevelManager::FindFaceOns3D(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    NUHSPECIAL Obj[1000];
+    short RoomInfo[1000];
+    FACEON3D *Face;
+    int i;
+
+    RoomFaceOn3dCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
+    Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
+    Buffer->intaddr += 2 + DAT_0064e1c8 * 2;
+    // STRING: BIONICLE 0x5d38bc
+    NumFaceOns3D = NuSpecialFindMulti(LEV->Scene, Obj, "FaceOn", 1000, 0);
+    Face = (FACEON3D *)((Buffer->intaddr + 15) & ~15);
+    FaceOns3D = Face;
+    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+    Buffer->intaddr += NumFaceOns3D * sizeof(FACEON3D);
+    FindSpecialRooms(LEV->Scene, Obj, RoomInfo, NumFaceOns3D);
+    SortRoomInfo(Obj, sizeof(NUHSPECIAL), RoomInfo, NumFaceOns3D, RoomFaceOn3dCounts, *Buffer, BufferEnd);
+    for (i = 0; i < NumFaceOns3D; i++) {
+        Face->Type = 0;
+        // STRING: BIONICLE 0x5d38b4
+        if (NuStrIStr(NuSpecialGetName(&Obj[i]), "Glint") != NULL) {
+            Face->Type = 1;
+        } else {
+            // STRING: BIONICLE 0x5d38ac
+            if (NuStrIStr(NuSpecialGetName(&Obj[i]), "Pulse") != NULL) {
+                Face->Type = 2;
+            }
+        }
+        Face->Data = 0;
+        Face->Gfx = Obj[i];
+        Face->RoomId = (char)RoomInfo[i];
+        Face++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x472bf0
+void LevelManager::ProcessFaceOns3D() {
+    FACEON3D *Face;
+    int i;
+    int j;
+
+    Face = FaceOns3D;
+    i = 0;
+    if (RoomFaceOn3dCounts[0] != 0) {
+        do {
+            ProcessFaceOn3D(Face);
+            i++;
+            Face++;
+        } while (i < RoomFaceOn3dCounts[0]);
+    }
+    for (i = 0; i < DAT_0064e1c8; i++) {
+        if (DAT_0064e1cc[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1]) {
+            j = RoomFaceOn3dCounts[i];
+            Face = &FaceOns3D[j];
+            if (j < RoomFaceOn3dCounts[i + 1]) {
+                do {
+                    ProcessFaceOn3D(Face);
+                    j++;
+                    Face++;
+                } while (j < RoomFaceOn3dCounts[i + 1]);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x472cb0
+void LevelManager::RenderFaceOns3D() {
+    FACEON3D *Face;
+    int i;
+    int j;
+
+    Face = FaceOns3D;
+    if (DAT_006517dc != 0) {
+        i = 0;
+        if (RoomFaceOn3dCounts[0] != 0) {
+            do {
+                NuSpecialGetDrawMtx(&Face->Gfx);
+                i++;
+                Face++;
+            } while (i < RoomFaceOn3dCounts[0]);
+        }
+        for (i = 0; i < DAT_0064e1c8; i++) {
+            if (DAT_006517dc == 2 || (DAT_0064e1cc[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1])) {
+                j = RoomFaceOn3dCounts[i];
+                Face = &FaceOns3D[j];
+                if (j < RoomFaceOn3dCounts[i + 1]) {
+                    do {
+                        NuSpecialGetDrawMtx(&Face->Gfx);
+                        j++;
+                        Face++;
+                    } while (j < RoomFaceOn3dCounts[i + 1]);
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x473f80
+int LevelManager::IsPuzzleCompleted(PUZZLE *Puzzle) {
+    int Result;
+    PUZZLESEGMENT *Seg;
+
+    Result = 1;
+    if (Puzzle != NULL && (Seg = Puzzle->PuzzleSegment) != NULL) {
+        while (Seg->ICut == NULL || Seg->Completed) {
+            Seg = Seg->Next;
+            if (Seg == NULL) {
+                return Result;
+            }
+        }
+        Result = 0;
+    }
+    return Result;
+}
+
+// FUNCTION: BIONICLE 0x473fc0
+void LevelManager::FindFootPrints() {
+    // STRING: BIONICLE 0x5d38f0
+    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &FootSpecials[0], "Halo1", 0);
+    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &FootSpecials[1], "Halo1", 0);
+    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &FootSpecials[2], "Halo1", 0);
+    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &FootSpecials[3], "Halo1", 0);
+}
+
+// FUNCTION: BIONICLE 0x474cc0
+PUZZLE *LevelManager::FindPuzzleByAccessId(int AccessId) {
+    PUZZLE *Puzzle;
+
+    Puzzle = LEV->LevelControl.PuzzleInit;
+    while (Puzzle != NULL) {
+        if (Puzzle == LEV->LevelControl.PuzzleRef) {
+            return NULL;
+        }
+        if (Puzzle->LevelAccessId == AccessId) {
+            return Puzzle;
+        }
+        Puzzle = Puzzle->Next;
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x474fb0
+int LevelManager::PuzzleSegmentNeedsButton(PUZZLESEGMENT *seg) {
+    if (!seg->Automatic && !seg->NoPressButton) {
+        if (seg->ICut == NULL || (*(unsigned int *)((char *)seg->ICut + 0x88) & 2) == 0 || (*(unsigned int *)((char *)seg->ICut + 0x88) & 4) != 0) {
+            return 1;
+        }
+        if (seg->SegColour != 7) {
+            if (!seg->NoHoldButton) {
+                return 1;
+            }
+            if (seg->HoldDuration != 0.0f && !(instCutSceneTimeElapsed((struct instNUGCUTSCENE_s *)seg->ICut) > seg->HoldDuration)) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x4750b0
+void LevelManager::ShutdownPuzzles() {
+    PUZZLE *Puzzle;
+    PUZZLESEGMENT *Seg;
+
+    for (Puzzle = LEV->LevelControl.PuzzleInit; Puzzle != NULL; Puzzle = Puzzle->Next) {
+        for (Seg = Puzzle->PuzzleSegment; Seg != NULL; Seg = Seg->Next) {
+            Seg->ICut = NULL;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4750f0
+PUZZLE *LevelManager::FindRefPuzzleByName(char *Name) {
+    PUZZLE *Puzzle;
+
+    Puzzle = LEV->LevelControl.PuzzleRef;
+    if (Name != NULL) {
+        for (; Puzzle != NULL; Puzzle = Puzzle->Next) {
+            if (NuStrICmp(Name, Puzzle->Name) == 0) {
+                return Puzzle;
+            }
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x475140
+PUZZLE *LevelManager::FindPuzzleByName(char *Name) {
+    PUZZLE *Puzzle;
+
+    Puzzle = LEV->LevelControl.PuzzleInit;
+    if (Name != NULL) {
+        for (; Puzzle != NULL; Puzzle = Puzzle->Next) {
+            if (NuStrICmp(Name, Puzzle->Name) == 0) {
+                return Puzzle;
+            }
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x475260
+int LevelManager::CountSplineGrowables() {
+    SPLINEHOLDER Spline[32];
+    int Count;
+    int i;
+
+    memset(Spline, 0, sizeof(Spline));
+    Count = 0;
+    // STRING: BIONICLE 0x5d3a4c
+    GenSplineFindAllBeg(LEV->Scene, "Grow_", Spline, 32);
+    for (i = 0; i < 32; i++) {
+        if (Spline[i].Data != NULL) {
+            Count += *(int *)((char *)Spline[i].Data + 0x24);
+        }
+    }
+    return Count;
+}
+
+// FUNCTION: BIONICLE 0x473720
+int LevelManager::CollideAbilityTriggerExit(VuVec *Pos, int Type) {
+    int i;
+    char *Name;
+    char *SplName;
+
+    if ((Type == 6 || Type == 2 || Type == 1) && NumAbilityExitSplines > 0) {
+        for (i = 0; i < NumAbilityExitSplines; i++) {
+            if (AbilityExitSpline[i] != NULL && InsideSpline(AbilityExitSpline[i], Pos) != 0) {
+                SplName = AbilityExitSpline[i]->Name;
+                if (Type == 6) {
+                    Name = "Climb";
+                } else if (Type == 2) {
+                    Name = "Water";
+                } else if (Type == 1) {
+                    Name = "Fire";
+                } else {
+                    continue;
+                }
+                if (NuStrIStr(SplName, Name) != NULL) {
+                    return Type;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x473ab0
+void LevelManager::FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    NUHSPECIAL Obj[1000];
+    short RoomInfo[1000];
+    SPLINEHOLDER Spline;
+    POINTOFINTEREST *Poi;
+    NUHSPECIAL *Spec;
+    char *Found;
+    int i;
+
+    RoomPoiCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
+    Spec = Obj;
+    Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
+    Buffer->intaddr += 2 + DAT_0064e1c8 * 2;
+    // STRING: BIONICLE 0x5d38e8
+    NumPointsOfInterest = NuSpecialFindMulti(LEV->Scene, Obj, "CamPoi", 1000, 0);
+    FindSpecialRooms(LEV->Scene, Obj, RoomInfo, NumPointsOfInterest);
+    SortRoomInfo(Obj, sizeof(NUHSPECIAL), RoomInfo, NumPointsOfInterest, RoomPoiCounts, *Buffer, BufferEnd);
+    Poi = (POINTOFINTEREST *)((Buffer->intaddr + 15) & ~15);
+    PointOfInterest = Poi;
+    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+    Buffer->intaddr += NumPointsOfInterest * sizeof(POINTOFINTEREST);
+    memset(PointOfInterest, 0, NumPointsOfInterest * sizeof(POINTOFINTEREST));
+    for (i = 0; i < NumPointsOfInterest; i++) {
+        Poi->Name = NuSpecialGetName(Spec);
+        // STRING: BIONICLE 0x5d38e0
+        if (NuStrIStr(Poi->Name, "NoRay") != NULL) {
+            Poi->NoRayCast = 1;
+        }
+        // STRING: BIONICLE 0x5d38d8
+        Found = NuStrIStr(Poi->Name, "Area");
+        if (Found != NULL) {
+            GenSplineFind(LEV->Scene, Found + 4, &Spline);
+            Poi->AreaBounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+        }
+        Poi->Pos = *(VuVec *)NuSpecialGetPos(Spec);
+        Poi->Active = 1;
+        Poi->Visible = 1;
+        Poi->RoomId = (char)RoomInfo[i];
+        Spec++;
+        Poi++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x473cb0
+void LevelManager::ResetPointsOfInterest() {
+    POINTOFINTEREST *Poi;
+    int i;
+
+    NextPointOfInterestVisCheck = 0;
+    Poi = PointOfInterest;
+    for (i = 0; i < NumPointsOfInterest; i++) {
+        Poi->Visible = Poi->Active;
+        Poi++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x474380
+void LevelManager::FindHalo() {
+    int i;
+
+    for (i = 0; i < 11; i++) {
+        m_NewHaloOn[i] = 0;
+        m_NewHaloAlpha[i] = 0.0f;
+        m_NewHaloScaleX[i] = 1.0f;
+        m_NewHaloScaleY[i] = 1.0f;
+    }
+    if (DAT_0064d410 != NULL) {
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[0][0], "Halo1", 0);
+        // STRING: BIONICLE 0x5d3a3c
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[0][1], "Halo2", 0);
+        // STRING: BIONICLE 0x5d3a30
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[1][0], "Halo_Red1", 0);
+        // STRING: BIONICLE 0x5d3a24
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[1][1], "Halo_Red2", 0);
+        // STRING: BIONICLE 0x5d3a18
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[2][0], "Halo_Blue1", 0);
+        // STRING: BIONICLE 0x5d3a0c
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[2][1], "Halo_Blue2", 0);
+        // STRING: BIONICLE 0x5d3a00
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[3][0], "Halo_Green1", 0);
+        // STRING: BIONICLE 0x5d39f4
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[3][1], "Halo_Green2", 0);
+        // STRING: BIONICLE 0x5d39e8
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[4][0], "Halo_White1", 0);
+        // STRING: BIONICLE 0x5d39dc
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[4][1], "Halo_White2", 0);
+        // STRING: BIONICLE 0x5d39d0
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[5][0], "Halo_Brown1", 0);
+        // STRING: BIONICLE 0x5d39c4
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[5][1], "Halo_Brown2", 0);
+        // STRING: BIONICLE 0x5d39b8
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[6][0], "Halo_Black1", 0);
+        // STRING: BIONICLE 0x5d39ac
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[6][1], "Halo_Black2", 0);
+        // STRING: BIONICLE 0x5d399c
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[7][0], "Halo_BossMask1", 0);
+        // STRING: BIONICLE 0x5d398c
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[7][1], "Halo_BossMask2", 0);
+        // STRING: BIONICLE 0x5d3974
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[9][0], "HALO_canisterSilver1", 0);
+        // STRING: BIONICLE 0x5d395c
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[9][1], "HALO_canisterSilver2", 0);
+        // STRING: BIONICLE 0x5d3948
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[10][0], "HALO_canisterGold1", 0);
+        // STRING: BIONICLE 0x5d3934
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[10][1], "HALO_canisterGold2", 0);
+        // STRING: BIONICLE 0x5d391c
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[8][0], "HALO_bossVulnerable1", 0);
+        // STRING: BIONICLE 0x5d3904
+        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[8][1], "HALO_bossVulnerable2", 0);
+    }
+    // STRING: BIONICLE 0x5d38f8
+    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_HaloLightObj, "LightShaft", 0);
+    CurrentCriticalProgressSuppressed = 0;
+    CurrentCriticalProgressSet = 0;
+}
+
+// FUNCTION: BIONICLE 0x4746a0
+void LevelManager::ProcessHaloColumn() {
+    int i;
+
+    for (i = 0; i < 11; i++) {
+        if (m_NewHaloOn[i] != 0) {
+            m_NewHaloAlpha[i] += 0.08f;
+        } else {
+            m_NewHaloAlpha[i] -= 0.08f;
+        }
+        if (m_NewHaloAlpha[i] > 1.0f) {
+            m_NewHaloAlpha[i] = 1.0f;
+        } else if (m_NewHaloAlpha[i] < 0.0f) {
+            m_NewHaloAlpha[i] = 0.0f;
+        }
+        m_NewHaloOn[i] = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4762d0
+GameProgress *LevelManager::GetCurrentProgressTask() {
+    return CurrentCriticalProgressTask;
+}
+
+// FUNCTION: BIONICLE 0x476210
+void LevelManager::SetCurrentProgressPos(VuVec *Pos) {
+    char Changed;
+
+    if (Pos != NULL && CurrentCriticalProgressSuppressed == 0 && CurrentCriticalProgressSet == 0) {
+        CurrentCriticalProgressSet = 1;
+        Changed = *Pos != CurrentCriticalProgressPos;
+        if (Changed) {
+            CurrentCriticalProgressPosOld = CurrentCriticalProgressPos;
+            CurrentCriticalProgressScaleOld = CurrentCriticalProgressScale;
+            CurrentCriticalProgressHaloAlphaOld = CurrentCriticalProgressHaloAlpha;
+            CurrentCriticalProgressPos = *Pos;
+            CurrentCriticalProgressHaloAlpha = 1.0f;
+            CurrentCriticalProgressScale = 1.0f;
+            CurrentCriticalProgressHaloTransition = 1.0f;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x475eb0
+void LevelManager::FindReflectionBoxes(VARIPTR *Buffer) {
+    VuVec Min;
+    VuVec Max;
+    VuMtx Mtx;
+    int i;
+
+    ReflectionBoxes = (NUHSPECIAL *)((Buffer->intaddr + 3) & ~3);
+    NumReflectionBoxes = NuSpecialFindMulti(LEV->Scene, ReflectionBoxes, "ReflectionBox", 1024, 0);
+    Buffer->intaddr = (unsigned int)ReflectionBoxes + NumReflectionBoxes * sizeof(NUHSPECIAL);
+    ReflectionAAMin = (VuVec *)((Buffer->intaddr + 15) & ~15);
+    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+    Buffer->intaddr += NumReflectionBoxes * sizeof(VuVec);
+    ReflectionAAMax = (VuVec *)Buffer->intaddr;
+    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+    Buffer->intaddr += NumReflectionBoxes * sizeof(VuVec);
+    for (i = 0; i < NumReflectionBoxes; i++) {
+        Mtx = *(VuMtx *)NuSpecialGetDrawMtx(&ReflectionBoxes[i]);
+        NuSpecialGetBounds(&ReflectionBoxes[i], (NUVEC *)&Min, (NUVEC *)&Max);
+        VuVecWorldSpaceExtents(&ReflectionAAMin[i], &ReflectionAAMax[i], &Mtx, &Min, &Max);
+    }
+}
+
+// FUNCTION: BIONICLE 0x476000
+int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &ReflectionMtx) {
+    int i;
+    float Y;
+
+    for (i = 0; i < NumReflectionBoxes; i++) {
+        if (ReflectionAAMin[i].x < Pos.x && Pos.x < ReflectionAAMax[i].x && ReflectionAAMin[i].y < Pos.y && Pos.y < ReflectionAAMax[i].y &&
+            ReflectionAAMin[i].z < Pos.z && Pos.z < ReflectionAAMax[i].z) {
+            Y = ReflectionAAMin[i].y;
+            ReflectionMtx = WorldMtx;
+            ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
+            ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
+            ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
+            ReflectionMtx.m[3][1] = Y - (ReflectionMtx.m[3][1] - Y);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x476140
+int LevelManager::GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos) {
+    int i;
+    float Y;
+
+    for (i = 0; i < NumReflectionBoxes; i++) {
+        if (ReflectionAAMin[i].x < Pos.x && Pos.x < ReflectionAAMax[i].x && ReflectionAAMin[i].y < Pos.y && Pos.y < ReflectionAAMax[i].y &&
+            ReflectionAAMin[i].z < Pos.z && Pos.z < ReflectionAAMax[i].z) {
+            Y = ReflectionAAMin[i].y;
+            ReflectionPos = Pos;
+            ReflectionPos.y = Y - (ReflectionPos.y - Y);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x474050
+void LevelManager::ProcessFootPrints() {
+    FOOTPRINT *Foot;
+    int i;
+    int j;
+
+    Foot = FootPrints;
+    for (i = 0; i < 8; i++) {
+        for (j = 0; j < 8; j++) {
+            if (!(Foot->lifeSpan > 0.0f)) {
+                Foot->active = 0;
+            } else if (Foot->active) {
+                Foot->lifeSpan -= FRAMETIME;
+            }
+            Foot++;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x474210
+void LevelManager::RenderFootPrints() {
+    FOOTPRINT *Foot;
+    NUHSPECIAL *Gfx;
+    float Alpha;
+    int i;
+
+    Foot = FootPrints;
+    for (i = 0; i < 64; i++) {
+        if (Foot->active) {
+            Gfx = &FootSpecials[Foot->type];
+            Alpha = 1.0f;
+            if (Foot->lifeSpan < 5.0f * 0.5f) {
+                Alpha = Foot->lifeSpan / (5.0f * 0.5f);
+            }
+            if (Gfx != NULL) {
+                NuSpecialDrawAtAlpha(Gfx, &Foot->mtx, Alpha);
+            }
+        }
+        Foot++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4752e0
+void InitShootableInit(SHOOTABLEINIT *ShootableInit, SHOOTABLEINIT *InitFrom, char *Name) {
+    if (InitFrom != NULL) {
+        NuMemMove(ShootableInit, InitFrom, sizeof(SHOOTABLEINIT));
+        ShootableInit->Name = Name;
+        return;
+    }
+    memset(ShootableInit, 0, sizeof(SHOOTABLEINIT));
+    ShootableInit->bits |= 0x300;
+    ShootableInit->NotVulnerable = 0;
+    ShootableInit->HealthPickupChance = 0.0f;
+    ShootableInit->CollRadius = 1.0f;
+    ShootableInit->CollRadiusYScale = 1.0f;
+    ShootableInit->Vulnerable = 0xe4007f;
+    ShootableInit->WobbleScale = 1.0f;
+    ShootableInit->LegoTarget = 100;
+    ShootableInit->Name = Name;
+}
+
+// FUNCTION: BIONICLE 0x46e680
+void DayNightStuff::FindSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline;
+    char name[32];
+    int i;
+
+    for (i = 1; i < 10; i++) {
+        if (LEV->TintSplines[i].Name != NULL) {
+            // STRING: BIONICLE 0x5d3828
+            sprintf(name, "TINT_%s_IN", LEV->TintSplines[i].Name);
+            if (GenSplineFind(LEV->Scene, name, &Spline) != 0) {
+                LEV->TintSplines[i].InSpline = GenerateBioSpline(&Spline, 0, 1, 0, 1.5f, Buffer, BufferEnd);
+            }
+            // STRING: BIONICLE 0x5d381c
+            sprintf(name, "TINT_%s_OUT", LEV->TintSplines[i].Name);
+            if (GenSplineFind(LEV->Scene, name, &Spline) != 0) {
+                LEV->TintSplines[i].OutSpline = GenerateBioSpline(&Spline, 0, 1, 0, 1.5f, Buffer, BufferEnd);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46f3e0
+void DayNightStuff::Render() {
+    int Section;
+    int NextSection;
+    int i;
+    int j;
+
+    Section = State / 2;
+    NextSection = (Section + 1) & 3;
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            Alpha[j] = 0.0f;
+        }
+        if ((State & 1) == 0) {
+            Alpha[Section] = 1.0f;
+        } else {
+            Alpha[Section] = StateTimers[State] / LEV->DayTransitions[State];
+            Alpha[NextSection] = 1.0f - StateTimers[State] / LEV->DayTransitions[State];
+        }
+    }
+    for (i = 0; i < 10; i++) {
+        if (Alpha[i] != 0.0f) {
+            for (j = 0; j < NumObj[i]; j++) {
+                NuSpecialDrawAtAlpha(&Obj[i][j], NuSpecialGetDrawMtx(&Obj[i][j]), Alpha[i]);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x476870
+void LevelManager::FindActions(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline[256];
+    int i;
+
+    NumActions = GenSplineFindAllBeg(LEV->Scene, "Action", Spline, 256);
+    Actions = (LEVACTION *)((Buffer->intaddr + 3) & ~3);
+    Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+    Buffer->intaddr += NumActions * sizeof(LEVACTION);
+    memset(Actions, 0, NumActions * sizeof(LEVACTION));
+    for (i = 0; i < NumActions; i++) {
+        Actions[i].Name = GenSplineGetName(&Spline[i]);
+        Actions[i].Bounds = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
+        // STRING: BIONICLE 0x5d3ae4
+        if (NuStrIStr(Actions[i].Name, "Dam") != NULL) {
+            Actions[i].Action = 1;
+        }
+        // STRING: BIONICLE 0x5d3adc
+        if (NuStrIStr(Actions[i].Name, "Puzzle") != NULL) {
+            Actions[i].Puzzle = FindPuzzleByName(NuStrIStr(Actions[i].Name, "Puzzle") + 6);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4769d0
+void LevelManager::ProcessActions() {
+    VuVec *Pos;
+    int i;
+
+    if (DAT_00652cbc != NULL) {
+        Pos = &DAT_00652cbc->Pos;
+        for (i = 0; i < NumActions; i++) {
+            if (InsideSpline(Actions[i].Bounds, Pos) != 0) {
+                if ((Actions[i].Puzzle == NULL || IsPuzzleCompleted(Actions[i].Puzzle) == 0) && Actions[i].Action == 1) {
+                    DAT_00652cbc->SetHealth(DAT_00652cbc->Health - 10.0f, 0);
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x46e1a0
+void DayNightStuff::Init(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    NUHSPECIAL LightFadeObj[1024];
+    int NumLightFadeObj;
+    int Indx;
+    int i;
+
+    // STRING: BIONICLE 0x5d3810
+    NumLightFadeObj = NuSpecialFindMulti(LEV->Scene, LightFadeObj, "LightFade_", 1024, 0);
+    for (i = 0; i < 10; i++) {
+        NumObj[i] = 0;
+    }
+    for (i = 0; i < NumLightFadeObj; i++) {
+        Indx = NuSpecialGetName(&LightFadeObj[i])[10] - '0';
+        if (Indx >= 0 && Indx <= 9) {
+            NumObj[Indx]++;
+        }
+    }
+    for (i = 0; i < 10; i++) {
+        Obj[i] = (NUHSPECIAL *)((Buffer->intaddr + 3) & ~3);
+        Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+        Buffer->intaddr += NumObj[i] * sizeof(NUHSPECIAL);
+        NumObj[i] = 0;
+    }
+    for (i = 0; i < NumLightFadeObj; i++) {
+        Indx = NuSpecialGetName(&LightFadeObj[i])[10] - '0';
+        if (Indx >= 0 && Indx <= 9) {
+            Obj[Indx][NumObj[Indx]] = LightFadeObj[i];
+            NumObj[Indx]++;
+            NuSpecialSetVisibility(&LightFadeObj[i], 0);
+            NuSpecialSetCollision(&LightFadeObj[i], 1);
+        }
+    }
+    Transition = 0.0f;
+    for (i = 0; i < 4; i++) {
+        tint_mtl[i] = NuMtlCreate(1);
+        tint_mtl[i]->tid = 0;
+        tint_mtl[i]->attrib.utc = 1;
+        tint_mtl[i]->attrib.vtc = 1;
+        tint_mtl[i]->diffuse.r = 1.0f;
+        tint_mtl[i]->diffuse.g = 1.0f;
+        tint_mtl[i]->diffuse.b = 1.0f;
+        tint_mtl[i]->alpha = 1.0f;
+        tint_mtl[i]->attrib.lighting = 2;
+        tint_mtl[i]->attrib.alpha = 1;
+        tint_mtl[i]->attrib.zmode = 3;
+        tint_mtl[i]->attrib.fx = 0;
+        NuMtlUpdate(tint_mtl[i]);
+    }
+    for (i = 0; i < 10; i++) {
+        Alpha[i] = 0.0f;
+    }
+    DayToNightTime = 0.0f;
+    State = 0;
+    for (i = 0; i < 8; i++) {
+        if (LEV->DayTransitions[0] == 0.0f) {
+            StateTimers[i] = -1.0f;
+        } else {
+            StateTimers[i] = LEV->DayTransitions[i];
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x479d10
+void LevelManager::FinishedProgressTask(void *task) {
+    GameProgress *Prog;
+
+    for (Prog = CriticalProgressList.head; Prog != NULL; Prog = Prog->next) {
+        if (Prog->Task == task) {
+            CurrentCriticalProgressTask = Prog->next;
+            return;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x479d40
+PUZZLE *LevelManager::FindNextGoldConstraction() {
+    GameProgress *Prog;
+    PUZZLE *Puzzle;
+    PUZZLESEGMENT *Seg;
+    int i;
+
+    for (Prog = CurrentCriticalProgressTask; Prog != NULL; Prog = Prog->next) {
+        if (Prog->Type == 2) {
+            Puzzle = (PUZZLE *)Prog->Task;
+            Seg = Puzzle->PuzzleSegment;
+            i = Puzzle->Progress - 1;
+            if (i > 0) {
+                do {
+                    i--;
+                    Seg = Seg->Next;
+                } while (i != 0);
+            }
+            if (Seg != NULL && Seg->SegColour == 7) {
+                return Puzzle;
+            }
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x475190
+void LevelManager::OrganisePuzzleList() {
+    PUZZLE *Puzzle;
+    PUZZLE *Next;
+    PUZZLE *Tail;
+    PUZZLE *Last;
+    PUZZLE *Head;
+    PUZZLE *Prev;
+
+    Puzzle = LEV->LevelControl.PuzzleInit;
+    if (Puzzle != NULL) {
+        Last = Puzzle;
+        for (Next = Puzzle->Next; Tail = Last, Next != NULL; Next = Next->Next) {
+            Last = Next;
+        }
+        while (Puzzle != Last) {
+            if (!Puzzle->Ref) {
+                Puzzle = Puzzle->Next;
+            } else {
+                Next = Puzzle->Next;
+                Next->Prev = Puzzle->Prev;
+                if (Puzzle->Prev != NULL) {
+                    Puzzle->Prev->Next = Puzzle->Next;
+                }
+                Tail->Next = Puzzle;
+                Puzzle->Prev = Tail;
+                Puzzle->Next = NULL;
+                Tail = Tail->Next;
+                Tail->Next = NULL;
+                Puzzle = Next;
+            }
+        }
+        Prev = Last->Prev;
+        Head = Last;
+        while (Prev != NULL) {
+            Head = Prev;
+            Prev = Prev->Prev;
+        }
+        LEV->LevelControl.PuzzleInit = Head;
+        if (!Last->Ref) {
+            if (Last->Next != NULL) {
+                LEV->LevelControl.PuzzleRef = Last->Next;
+                return;
+            }
+            Last = NULL;
+        }
+        LEV->LevelControl.PuzzleRef = Last;
+    }
+}
+
+// FUNCTION: BIONICLE 0x472280
+void LevelManager::ProcessCheckpoints() {
+    int Skip;
+    int i;
+    CHECKPOINTDATA *Check;
+
+    Skip = PL_I(0x1444);
+    if (Skip != 0 && CurrentContextMoveArea != NULL && CurrentContextMoveArea->Init->AllowCheckpoint != 0) {
+        Skip = 0;
+    }
+    CurrentCheckpointAreaId = -1;
+    if (NumCheckpoints != 0 && Skip == 0 && (PL_I(0xf30) & 0x10000000) == 0 && PL_F(0x1480) == 0.0f &&
+        PL_F(0x12cc + DAT_00652cbc->Toa * 4) == 0.0f) {
+        for (i = 0; i < NumCheckpoints; i++) {
+            Check = &CheckpointData[i];
+            if (InsideSpline(Check->Bounds, &DAT_00652cbc->Pos) != 0) {
+                CurrentCheckpointAreaId = i;
+                if (i > BestCheckpointAreaId) {
+                    BestCheckpointAreaId = i;
+                    if (Check->CutPan != NULL) {
+                        DAT_00648c50->Play((CUTSCENE *)Check->CutPan, 0, 1, 0, 0, 0, 0, -1, 0, 0);
+                    }
+                    m_RequestCheckPointWindow = 1;
+                }
+            }
+        }
+    }
+    if (CurrentCheckpointAreaId == -1) {
+        CurrentCheckpointArea = NULL;
+    } else {
+        CurrentCheckpointArea = &CheckpointData[CurrentCheckpointAreaId];
+    }
+    if (m_RequestCheckPointWindow != 0 &&
+        (DAT_00648c50->Field0ac == NULL || *(int *)(*(char **)((char *)DAT_00648c50->Field0ac + 0x58) + 0x10) == 0) && DAT_00648c50->Field0a0 == 0 &&
+        DAT_00648c50->Field0a4 == 0) {
+        m_RequestCheckPointWindow = 0;
+        theGuiMaker->ActivateWindow("CheckPoint", 1);
+        if (DAT_00652cbc != NULL) {
+            PlaySfxById(PL_I(0x1eb4), NULL);
+        }
+    }
+}

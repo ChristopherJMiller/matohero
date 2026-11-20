@@ -1,4 +1,5 @@
 #include "things.h"
+#include "gamesys.h"
 
 extern "C" {
 #include "nutimebar.h"
