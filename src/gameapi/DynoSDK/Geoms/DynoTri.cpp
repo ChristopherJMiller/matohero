@@ -1,3 +1,6 @@
+extern "C" {
+#include "nuvec.h"
+}
 #include "DynoTerrain.h"
 #include "Toolkit/GeometryFuncs.h"
 
@@ -173,4 +176,50 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
     }
     Result.Tofi = toi;
     return toi < Ray.Length;
+}
+
+// FUNCTION: BIONICLE 0x5a1fd0
+bool DynoTri::RayCast(DynoRay &ray, RayResult &result, RayFlags flags) {
+    VuVec e1;
+    e1.x = Verts[1].x - Verts[0].x;
+    e1.y = Verts[1].y - Verts[0].y;
+    e1.z = Verts[1].z - Verts[0].z;
+    VuVec e2;
+    e2.x = Verts[2].x - Verts[0].x;
+    e2.y = Verts[2].y - Verts[0].y;
+    e2.z = Verts[2].z - Verts[0].z;
+    if ((flags & RAY_NOBACKFACE) && 0.0f < ray.Normal.x * Normal.x + ray.Normal.y * Normal.y + ray.Normal.z * Normal.z) {
+        return false;
+    }
+    VuVec p;
+    NuVecCross((NUVEC *)&p, (NUVEC *)&ray.Normal, (NUVEC *)&e2);
+    float det = p.x * e1.x + p.z * e1.z + p.y * e1.y;
+    if (det >= 1e-7f) {
+        VuVec s;
+        s.x = ray.Origin.x - Verts[0].x;
+        s.y = ray.Origin.y - Verts[0].y;
+        s.z = ray.Origin.z - Verts[0].z;
+        float u = p.x * s.x + s.y * p.y + s.z * p.z;
+        if (u >= 0.0f && u <= det) {
+            VuVec q;
+            NuVecCross((NUVEC *)&q, (NUVEC *)&s, (NUVEC *)&e1);
+            float v = q.x * ray.Normal.x + q.y * ray.Normal.y + q.z * ray.Normal.z;
+            if (v >= 0.0f) {
+                if (det < u + v) {
+                    return false;
+                }
+                float t = (1.0f / det) * (q.x * e2.x + q.y * e2.y + q.z * e2.z);
+                result.Tofi = t;
+                if (t <= ray.MaxTime) {
+                    if (ray.MinTime <= t) {
+                        result.HitNormal = Normal;
+                        result.HitPoint = ray.Origin + ray.Normal * result.Tofi;
+                        return true;
+                    }
+                    return false;
+                }
+            }
+        }
+    }
+    return false;
 }

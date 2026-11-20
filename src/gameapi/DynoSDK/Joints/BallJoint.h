@@ -2,13 +2,25 @@
 #define DYNO_BALLJOINT_H
 
 #include "Entities/RigidBody.h"
+#include "Engine/Island.h"
+#include "Joints/Constraint.h"
 
-/* gameapi/DynoSDK/Joints/BallJoint.cpp: a point joint. Not decompiled yet: only the size
- * (a Joint, 0x20 bytes, and more), for LoadFromDynoBlock2. Callers cast it to a Joint. */
-struct BallJoint : DynoMem<BallJoint> {
-    char Layout[0x80];
+/* gameapi/DynoSDK/Joints/BallJoint.cpp: a point joint (PS2 names). r1 and r2 are the
+ * anchor in each body's space, Wp1 and Wp2 the same points in the world. */
+// VTABLE: BIONICLE 0x5f11a0
+struct BallJoint : Joint, DynoMem<BallJoint> {
+    VuVec r1;
+    VuVec r2;
+    VuVec Wp1;
+    VuVec Wp2;
+    float Erp;
+    VuVec Lamdas;
 
     BallJoint(RigidBody *A, RigidBody *B, VuVec &Point);
+    void ConnectBodies(RigidBody *A, RigidBody *B, VuVec &Point);
+    virtual void Render();
+    virtual void AddConstraints(Constraint *C);
+    virtual void GetLamdas(Constraint *C);
 };
 
 #endif

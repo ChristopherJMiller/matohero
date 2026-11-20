@@ -4,8 +4,7 @@
 #include "VuVec.h"
 #include "Toolkit/Memory.h"
 
-/* gameapi/DynoSDK/Engine/Collider.cpp: a geom's entry in the broad phase. Only what the
- * geoms call so far. */
+/* gameapi/DynoSDK/Engine/Collider.cpp: a geom's entry in the broad phase. */
 struct Geom;
 
 struct Collider : DynoMem<Collider> {
@@ -14,7 +13,10 @@ struct Collider : DynoMem<Collider> {
     short PointIndex[3][2];
     short Counter;
 
-    Collider(Geom *Shape);    void SetMinMax(VuVec &Min, VuVec &Max);
+    Collider(Geom *Shape);
+    void SetMinMax(VuVec &Min, VuVec &Max);
+    void GetMinMax(VuVec &Min, VuVec &Max);
+    void Render();
 };
 
 #endif

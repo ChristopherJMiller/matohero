@@ -12,6 +12,8 @@ extern "C" {
 #include "Engine/Island.h"
 #include "Engine/DynoSetData.h"
 #include "Engine/Collider.h"
+#include "Toolkit/NuSet.h"
+#include "Engine/BroadPhase.h"
 #include "Engine/Material.h"
 #include "Geoms/Geom.h"
 #include "Geoms/BoxGeom.h"
@@ -27,24 +29,6 @@ extern "C" {
 #include "Joints/BallJoint.h"
 #include "Joints/HingeJoint.h"
 
-struct Encounter;
-struct BroadPhase : DynoMem<BroadPhase> {
-    char Layout[0x2c];
-    int NumEncounters;
-    int MaxEncounters;
-    struct Encounter *EncounterList;
-
-    BroadPhase(int MaxColliders, int MaxEncounters);
-    void RenderColliders();
-    bool AddCollider(Collider *C, VuVec &Min, VuVec &Max);
-    void RemoveCollider(Collider *C);
-    int AABBCastColliders2D(DynoRay &Ray, VuVec &Extents, Collider **List, int MaxColliders);
-};
-struct Encounter {
-    Collider *C0;
-    Collider *C1;
-    int Type;
-};
 struct Constraint;
 struct Platform : ListNode<Platform>, DynoMem<Platform> {
     RigidBody *Body;
@@ -65,30 +49,6 @@ struct Pair {
     bool operator<(const Pair &p) const {
         return G0 < p.G0 || (G0 == p.G0 && G1 < p.G1);
     }
-};
-
-/* The PS2's NuSet: a sorted array. */
-template <class T> struct NuSet {
-    unsigned short NumItems;
-    unsigned short MaxItems;
-    T *Data;
-
-    NuSet() {
-        NumItems = 0;
-        MaxItems = 0;
-        Data = 0;
-    }
-    void Alloc(unsigned short maxitems) {
-        NumItems = 0;
-        MaxItems = maxitems;
-        Data = (T *)Memory::AllocLarge(maxitems * sizeof(T));
-    }
-    void Erase(int Index) {
-        memmove(&Data[Index], &Data[Index + 1], (NumItems - Index) * sizeof(T));
-        NumItems--;
-    }
-    T *Insert(T &Item);
-    void Erase(T &Item);
 };
 
 struct DynoScene : DynoMem<DynoScene> {
@@ -112,7 +72,7 @@ struct DynoScene : DynoMem<DynoScene> {
     int MaxConstraints;
     Constraint *Constraints;
     float Gravity;
-    void (*AgentCallBack)();
+    void (*AgentCallBack)(Agent *A, struct ContactPoint2 *Manifold);
     void *ManifoldTable[9][9];
 
     DynoScene(int MaxColliders, int MaxPairs);
