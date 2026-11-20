@@ -2266,10 +2266,17 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `CopyObject` 67%, `SerialiseObjects` 58%, `EdClass::Serialise` 57%,
       `SerialiseObject` (4 args) 56%, `EdRef::EdRef` 50% (the original null-checks the
       list-link base).
-- [ ] `gameapi/edlevel/edspline.cpp` (`0x5293d0`–`0x52d530`, about 16 KB with two 2.2–2.4 KB
-      functions): not started. `0x52d530` is `tbrRelease` (cstbr.c), `0x52d570`
-      `VuMtxSetRotateY` (in `vfx_ed.c`), `0x52d6f0` unplaced (359 bytes), `0x52d860`
-      `cbEdLevelDestroyOnSelect`.
+- [ ] `gameapi/edlevel/edspline.cpp` (`0x529310`–`0x52d2f0`, new; a Sonnet worker): 32 of 47
+      exact or effective. `SplineEditor : BaseEditor` (vtable `0x5df510`) is real now, and
+      `theSplineEditor` (`0x6cb2c8`) with it. Near: `SmoothKnot`/`DrawSplines` 98% and the
+      constructor 92% (effective), `GenLinearPoints` 84%, `SelectSpline`/`Serialise` 79%.
+      Far: `DeletePoint` 64%, `DrawBezierLine` 53%, `DrawLinearSpline` 49%,
+      `DrawBezierSpline` 30%, `GenBezierPoints` 27%, `Process` 22%, `BezierLineLength` 20%,
+      `BezierLinePos` 17%, `SelectPoint` 16% (VuVec operators inlined in some functions and
+      called in others). `0x5292d0`/`0x5292f0` are `BaseEditor`'s `GetName` and deleting
+      destructor (unplaced, like `0x5352e0`); `BaseEditor`'s `Initialise`/`Write*`/
+      `ReadBuffer` are stubs (`0x5364f0`–`0x536600`). `0x52d6f0` is a folded matrix multiply,
+      `0x52d860` `cbEdLevelDestroyOnSelect` (stub).
 - [ ] `gameapi/edlevel/edlevel.cpp` (`0x4fe320`–`0x4ff61a`, new; a Sonnet worker): 21 of 27
       exact. Near: `DrawInfoText` 78%, `DrawButtonText` 63%, `EdFileInputStream`'s
       deleting destructor 91% (ICF), `WriteStream`, `LevelEditor::LevelEditor` 95%, `Load`

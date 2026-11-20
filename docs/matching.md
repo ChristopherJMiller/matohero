@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A frame without `and esp, -16` means the locals aren't `VuVec`s** (plain 4-float
+  structs); an unused `VuVec`-aligned local is what gives a small function the aligned
+  frame (`DrawLinearSpline`; `ShuffleKnots`).
+- **A loop bound read into a local lets MSVC unroll the loop by four**; reading the member
+  each iteration doesn't (`ReverseSpline`).
 - **Two files with a `static` of the same name confuse reccmp's symbol names**: rename
   one (`edpart_entry_position`), or the other file's functions drop (`edppEnter` 100% →
   93%).
