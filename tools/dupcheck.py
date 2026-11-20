@@ -84,8 +84,12 @@ def annotations(files, alerts=None):
             # line_number is the definition's line.
             code = lines[s.line_number - 1] if 0 < s.line_number <= len(lines) else ""
             # Functions without a name in the marker are named by their whole first line.
-            m = re.search(r"([\w:~]+)\s*\(", s.name)
+            # One defined through a signature macro (`ACT(SetState) {`) is named by the
+            # macro and its argument.
+            m = re.search(r"([\w:~]+)\s*\(\s*(\w*)", s.name)
             name = m.group(1) if m and s.type.name in ("FUNCTION", "STUB") else s.name
+            if m and name == m.group(1) and name.isupper() and m.group(2):
+                name = f"{name}({m.group(2)})"
             symbol = hook.global_name(code) if s.type.name == "GLOBAL" else None
             out.append(Annotation(s.type.name, s.offset, name, rel, s.line_number,
                                   getattr(s, "is_folded", False), bool(re.search(r"\bstatic\b", code)), symbol,
