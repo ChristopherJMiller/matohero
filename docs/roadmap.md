@@ -95,7 +95,15 @@ iterations, and the detailed entries below get updated as usual.
    (`0x53aab0`–`0x53e3c8`, 46 functions, 8 done), `pc/nusound.cpp`, `pc/nustream.c`
    (`0x544260`), `pc/nutex.c`, `pc/nugobj.c` and the PC side of nuhgobj
    (`0x545010`–`0x5460df`).
-3. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …).
+3. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …). As of
+   2026-11-19 nearly all of `gameapi` is written (parallel workers, entries below); left:
+   the rest of DynoSDK (Island, joints, broadphase, DynoDraw, DynoEditor: a worker is on
+   it), `edrtlDraw*`, `cropToCircle2`, `edpartDrawCursor`, and the near-miss passes.
+4. M3's game code: the PS2's `Bionicle.ps2` objects (1,549 PC functions), in `src/game/`
+   (the `game` project; its `__FILE__` strings are `.\main.cpp`). Started 2026-11-19 with
+   `gamesys.cpp` and `support.cpp`; the first workers also check the project's flags
+   (`/Op`?). Biggest left: levelmgr (68 KB), player (41 KB), creature (40 KB),
+   gameaiscript (39 KB), frontend (38 KB), download (29 KB), GuiGame (28 KB).
 
 Engine leftovers that aren't PC layer go with the near-miss passes: `nuanimv3.c`
 part 3 (the two players) and `0x54f480` (787 bytes, unplaced).
