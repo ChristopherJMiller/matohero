@@ -36,6 +36,11 @@ Each name gets `../BiHeroes-worktrees/<name>` on branch `worker/<name>`, off `ma
 Workspace records live in each worktree's git dir (`bh-workspace`), so nothing new shows
 up in `git status`.
 
+Before briefing a unit, check that its range is still open: count the addresses in it that
+already have markers in `src` (`grep -rn 'BIONICLE 0x4d[1-8]' src`), and read every
+roadmap entry for the file, not just part 1. A worker once got `aisys.c` part 2, which was
+already merged.
+
 ## What a worker does
 
 Every command runs in its own workspace (`cd ~/Games/BiHeroes-worktrees/<name> && …`;
