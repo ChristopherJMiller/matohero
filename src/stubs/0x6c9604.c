@@ -1,0 +1,2 @@
+// GLOBAL: BIONICLE 0x6c9604
+int apisave_6c9604;
