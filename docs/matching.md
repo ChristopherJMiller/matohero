@@ -216,6 +216,19 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A second base whose constructor tests `this` for null** (`GuiListLink() { if (this !=
+  NULL) {...} }`) gives `lea ecx, [eax+8]; cmp ecx, 0; je` after the first base's stores;
+  making it a member instead loses the first base's vptr store (`GUIFont::GUIFont`).
+- **Overloaded virtuals take vtable slots in reverse declaration order**: declare
+  `GetName()` before `GetName(char *, int)` to put the latter first (`GUINamed`; also the
+  stream classes' `SerialiseString`).
+- **A helper the original both inlines and emits out of line needs two copies**: the
+  out-of-line member with the marker, and a `__forceinline` twin for the inlining callers
+  (`GUIWindow::GetDepthInline` in `GUIButton::Draw`). An `__inline` body in the header
+  inlined into other files too (`fnGUIListDynamic` 100% → 58%).
+- **Identical vtables are ICF-folded**: only one of the classes can carry the `// VTABLE:`
+  marker, and the other's constructors then differ by the vtable's name only
+  (`GUIInteraction`/`GUIWindowList`, `0x5d9098`).
 - **A `// FUNCTION:` marker needs the signature on one line after it**: reccmp reads that
   line, and a wrapped signature drops the function from the report ("Failed to find a
   match"; `Text3DEx`).

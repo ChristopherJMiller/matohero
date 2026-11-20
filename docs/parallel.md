@@ -48,6 +48,10 @@ tools/dupcheck.py
 git add -A src && git commit -m "nu3d/pc/nurndr.c: part 3 (12 exact, 3 near)"   # its own branch only
 ```
 
+Temporary files (scripts, diffs, notes) go in `build/scratch/` of the worker's own
+workspace: the session's scratchpad directory is shared by all workers, and one worker's
+`cmp.sh` there was overwritten by another's.
+
 Also fine: `tools/permute.py`, `tools/msvctest.py`, `tools/odrank.py`, `tools/objinfo.py`, `tools/ghidra
 decompile`, `tools/progress.py` (prints only; it won't rewrite `docs/progress.md` in a
 workspace).

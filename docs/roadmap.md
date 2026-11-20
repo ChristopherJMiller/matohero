@@ -2144,6 +2144,23 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       exact or effective. Near: `FindNearestObject` 85%, `FindNearbyObject` 61%. `0x5352e0`
       (7 bytes, stores vtable `0x5df470`) unplaced. New `edclass.h`; the registry
       (`0x503990`–`0x504990`, `edregistary.cpp`) is stubbed.
+- [ ] `gameapi/gui/guimaker/GuiMaker.cpp` part 1 (`0x4b44a0`–`0x4b8780`, plus the `Find*`
+      lookups at `0x4b9010`–`0x4b9210` and `0x4bcfe0`/`0x4bd010`; a Sonnet worker): 88
+      exact, 2 effective. The constructors, focus and window-stack code, pak files, string
+      tables; `GUIWindow::FindChild`, `OnEvent`, `SetState`, `Process` and `Update` run
+      thousands of times a level. `0x4b8500` is `GetDepthFromParent` (PS2; was `GetIndex`).
+      - Near: `GUIButton::Draw` 98.4%, `LoadStrings` 98.4% (effective), `Activate` 97.7%,
+        `GetDepthFromParent` 94.7%, `SetVirtualDisplaySize` 94.4%,
+        `CreateObject<GUIInteraction>` 94.4% (vtable name only: `GUIInteraction`'s and
+        `GUIWindowList`'s tables are folded at `0x5d9098`), `FindWindow` 89.6%,
+        `SetLanguage` 86.5%, `PreScanString` 82.5%.
+      - Far: `PreScanStringW` 69%, `CSListHeader::Insert` 65%, `FindWindowIncChildren` 60%,
+        `SetQuery` 59%, `RegisterPakFile` 54%, `CloseAllWindowsImmediately` 31%.
+      - Left (part 2): from `0x4b8780` (`GUIList::ContainsPoint`) to the object's end, and
+        the big ones skipped before it: `GUIWindow::Animate`, `Render`, `Draw`,
+        `ContainsRotRectPoint`, `GUIText::Draw`, the `GUIList` code, `0x4b44f0`, the
+        vptr-only destructors, `GUIWindow`'s copy constructor `0x4b6a50`; the data before
+        `font_com` (PC order differs from the PS2's).
 - [ ] `gameapi/gui/gamemenu/apitext.c` (`0x4c3e50`–`0x4c5427`) and `apimenu.c`
       (`0x521d90`–`0x524f57`), new; a Sonnet worker: 15 of 30 exact (`MenuInitialise`,
       `DrawMenu` effective). `0x4c53e0` is `SetGameFont` (the PS2 name), not
