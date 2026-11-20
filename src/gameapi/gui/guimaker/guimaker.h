@@ -177,7 +177,7 @@ public:
     MemoryPoolBase *MemPool;
 
     __inline MemoryPoolAllocator() { MemPool = NULL; }
-    virtual ~MemoryPoolAllocator();
+    virtual ~MemoryPoolAllocator() {}
     template <class T> static T *CreateObject(MemoryPool<T> &Pool);
     template <class T> static T *CreateObject(MemoryPool<T> &Pool, T &Data);
 };
@@ -285,6 +285,11 @@ template <class T, int N> struct CStack {
     T data[N];
     int ix;
 
+    __inline CStack() {
+        if (this != NULL) {
+            ix = 0;
+        }
+    }
     int Size() { return ix; }
     void Push(T v) {
         if (ix < N) {
@@ -335,6 +340,7 @@ public:
     float scale_y;
 
     GUIFont();
+    virtual ~GUIFont();
     virtual void Load(int set, VARIPTR *Pntr, VARIPTR *End);
     virtual int Unload(int set);
 };
@@ -358,6 +364,8 @@ public:
     void *mtl;
 
     GUIImage();
+    virtual ~GUIImage();
+    virtual void Load(int set, VARIPTR *Pntr, VARIPTR *End);
     virtual int Unload(int set);
     virtual int UnloadImageOnly(int set);
     __inline void IncRef() {
@@ -439,6 +447,7 @@ public:
     float value[6];
     float time[6];
 
+    __inline GUIInput() { Clear(); }
     virtual ~GUIInput() {}
     void Set(int type, float v, float dt);
     /* The original clears the whole object, vtable pointer included. */
@@ -618,6 +627,7 @@ public:
     float icon_blend;
 
     GUIWindow();
+    virtual ~GUIWindow();
     GUIWindow(GUIWindow &src);
     void CreateBoltOnInteraction();
     void OnActivate();
@@ -768,6 +778,9 @@ public:
     float s;
     float ang;
 
+    // FUNCTION: BIONICLE 0x4b46a0
+    __inline GUIDisplay() {}
+    // FUNCTION: BIONICLE 0x4b46b0
     virtual ~GUIDisplay() {}
 };
 
@@ -777,8 +790,11 @@ struct GuiStringFile {
     char *language;
 };
 
+// VTABLE: BIONICLE 0x5d9258
 class GUIMaker : public MemoryPoolAllocator {
 public:
+    GUIMaker();
+    virtual ~GUIMaker();
     unsigned int gridColour;
     unsigned int solidBGColour;
     int clear_requested : 1;
@@ -828,11 +844,16 @@ public:
     GUIWindow *input_focus[8];
     GUIWindow *newPage[8];
     GUIWindow *editor_selection;
-    void *editMtl;
-    void *editMtlAlpha;
+    NUMTL *editMtl;
+    NUMTL *editMtlAlpha;
     int m_DeathWindowCount;
     GUIWindow *m_DeathWindowList[32];
-    char pad3[0xf78 - 0x4e4];
+    NUMTL *GUIBackBuff;
+    NUMTL *GUIBackBuffCopy;
+    void *m_FMVcache;
+    int m_FMVcacheInUse;
+    char pad3[0xf74 - 0x4f4];
+    int m_TextBufferFree;
     unsigned short *m_Tooltip;
     int m_Decrypting;
     char *m_TokenData;
@@ -906,10 +927,12 @@ public:
     void PreScanCallback(int a, int b, int c, int d);
     void SetFontScale(GUIStyle *s, float scalex, float scaley);
     static void SetFontFile(char *pName);
+    void Render();
     void DrawSolidBG();
     void DrawBox(float x, float y, float w, float h, NUCOLOUR32 c, void *mtl);
     void DrawText(float x, float y, int origin, NUCOLOUR32 c, NUWCHAR *fmt, GUIStyle *s, float max_width, float max_height,
                   float *pixels_wide);
+    float DrawChar(float x, float y, int origin, NUCOLOUR32 c, NUWCHAR *fmt, GUIStyle *s);
     void DrawBox(float x, float y, float w, float h, float u0, float v0, float u1, float v1, float angle, float px,
                  float py, NUCOLOUR32 c, void *mtl);
 
@@ -949,6 +972,27 @@ extern NUPAD *gui_pad_651e20;
 extern int gui_input_blocked_65251c;
 extern int gui_input_blocked_6a7b78;
 extern float gui_wide_x_6a7b70;
+extern float gui_rotrect_corners_6a7b50[8];
+extern int gui_coord_mode_607bb0;
+extern float gui_phys_w_607bb4;
+extern float gui_phys_h_607bb8;
+extern int gui_widescreen_607bbc;
+extern float gui_wide_y_6a7b74;
+extern int gui_draw_enabled_607c20;
+extern int gui_text_raised_65245c;
+extern int gui_text_draw_607c2c;
+extern int gui_text_draw2_607c30;
+extern float gui_text_squash_607c34;
+extern float gui_text_raise_607c38;
+extern float gui_text_yscale_607c3c;
+extern int gui_text_utf8_6a7b8c;
+extern NUWCHAR gui_text_buf_6a7348[260];
+extern NUWCHAR gui_char_buf_6a7550[784];
+extern float gui_box_override_w_607c24;
+extern float gui_box_override_h_607c28;
+extern int gui_box_override_6a7b80;
+extern float gui_box_override_x_6a7b84;
+extern float gui_box_override_y_6a7b88;
 extern NURAND gui_nurand_6a7ea8;
 extern NUWCHAR gui_prescan_buf_6a7eb0[256];
 

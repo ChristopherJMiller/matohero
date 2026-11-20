@@ -17,12 +17,28 @@ extern "C" {
 #include "numtl.h"
 #include "nutex.h"
 #include "nustring.h"
+#include "gui/gamemenu/apitext.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 }
 
 extern "C" float SlowButSafeDiv(float Numerator, float Denominator);
+
+/* An absolute value through a separate result (as the PS2's abs.s has one). */
+static __inline float GuiFabs(float f) {
+    float result;
+
+    *(int *)&result = *(int *)&f & 0x7fffffff;
+    return result;
+}
+
+/* Sets the next 2D vertex's colour: the header's inline, which the original's compiler left
+ * out of line in most of the drawing code (name ours). */
+// FUNCTION: BIONICLE 0x4b44f0
+static __declspec(noinline) void GuiVtxColour2d(NUCOLOUR32 c) {
+    NuRndrVtxCol2d(c);
+}
 
 /* gameapi/gui/guimaker/GuiMaker.cpp: the menu system's core (the GUI classes, the
  * maker, the data banks). Part 1: 0x4b44a0-. */
@@ -3625,5 +3641,816 @@ void GUIText::Draw() {
             }
         }
         NuQFntPopPrintMode();
+    }
+}
+
+/* Draws a textured, optionally rotated box (angle about (x + px, y + py), in degrees) in
+ * virtual 640x480 coordinates. */
+// FUNCTION: BIONICLE 0x4ba3a0
+void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, float u1, float v1, float angle, float px, float py, NUCOLOUR32 c, void *mtl) {
+    float fpts[8];
+    float pts[8];
+    float uvs[8];
+    float sin_a;
+    float cos_a;
+    float tx;
+    float ty;
+    float nx;
+    float ny;
+    int i;
+    unsigned char alpha;
+
+    if (gui_draw_enabled_607c20 == 0) {
+        return;
+    }
+    GUIDisplay display = *currentDisplay.Top();
+
+    x = display.x + x;
+    y = display.y + y;
+    w = display.s * w;
+    h = display.s * h;
+    angle = display.ang + angle;
+    alpha = (unsigned char)(int)((float)((c >> 24) & 0xff) * display.a);
+    nx = x * PhysToVirtualRatioWidth + physicalDisplay.x;
+    ny = y * PhysToVirtualRatioHeight + physicalDisplay.y;
+    w = w * PhysToVirtualRatioWidth;
+    h = h * PhysToVirtualRatioHeight;
+    if (gui_box_override_6a7b80 != 0) {
+        nx = gui_box_override_x_6a7b84;
+        ny = gui_box_override_y_6a7b88;
+        w = gui_box_override_w_607c24;
+        h = gui_box_override_h_607c28;
+    }
+    if (alpha == 0) {
+        return;
+    }
+    c = (alpha << 24) | (c & 0xffffff);
+    if (angle == 0.0f) {
+        NuRndrBegin2d(4, 7, (NUMTL *)mtl);
+        GuiVtxColour2d(c);
+        NuRndrVtxUV2d(u0, v0);
+        NuRndrAddVtx2d(nx, ny);
+        GuiVtxColour2d(c);
+        NuRndrVtxUV2d(u1, v1);
+        w = w + nx;
+        h = h + ny;
+        NuRndrAddVtx2d(w, h);
+        NuRndrEnd2d();
+        if (!editmode) {
+            return;
+        }
+        NuRndrBegin2d(3, 5, (NUMTL *)mtl);
+        GuiVtxColour2d(c);
+        NuRndrAddVtx2d(nx, ny);
+        GuiVtxColour2d(c);
+        NuRndrAddVtx2d(w, ny);
+        GuiVtxColour2d(c);
+        NuRndrAddVtx2d(w, h);
+        GuiVtxColour2d(c);
+        NuRndrAddVtx2d(nx, h);
+        GuiVtxColour2d(c);
+    } else {
+        sin_a = NuTrigTable[((int)(angle * 182.04445f) >> 1) & 0x7fff];
+        cos_a = NuTrigTable[((0x4000 - (int)(angle * -182.04445f)) >> 1) & 0x7fff];
+        fpts[0] = x;
+        fpts[1] = y;
+        fpts[2] = x;
+        fpts[3] = y + h;
+        fpts[4] = x + w;
+        fpts[5] = y;
+        fpts[6] = x + w;
+        fpts[7] = y + h;
+        for (i = 0; i < 4; i++) {
+            tx = fpts[i * 2] - x - px;
+            ty = fpts[i * 2 + 1] - y - py;
+            fpts[i * 2] = tx * cos_a - ty * sin_a + x + px;
+            fpts[i * 2 + 1] = tx * sin_a + ty * cos_a + y + py;
+            pts[i * 2] = fpts[i * 2] * PhysToVirtualRatioWidth + physicalDisplay.x;
+            pts[i * 2 + 1] = fpts[i * 2 + 1] * PhysToVirtualRatioHeight + physicalDisplay.y;
+        }
+        uvs[0] = u0;
+        uvs[1] = v0;
+        uvs[2] = u0;
+        uvs[3] = v1;
+        uvs[4] = u1;
+        uvs[5] = v0;
+        uvs[6] = u1;
+        uvs[7] = v1;
+        NuRndrBegin2d(1, 7, (NUMTL *)mtl);
+        for (i = 0; i < 4; i++) {
+            NuRndrVtxCol2d(c);
+            NuRndrVtxUV2d(uvs[i * 2], uvs[i * 2 + 1]);
+            NuRndrAddVtx2dZ(pts[i * 2], pts[i * 2 + 1], 0.0f);
+        }
+        NuRndrEnd2d();
+        if (!editmode) {
+            return;
+        }
+        NuRndrBegin2d(3, 5, (NUMTL *)editMtl);
+        nx = pts[0];
+        ny = pts[1];
+        GuiVtxColour2d(0x80404040);
+        NuRndrAddVtx2d(pts[0], pts[1]);
+        GuiVtxColour2d(0x80404040);
+        NuRndrAddVtx2d(pts[2], pts[3]);
+        GuiVtxColour2d(0x80404040);
+        NuRndrAddVtx2d(pts[6], pts[7]);
+        GuiVtxColour2d(0x80404040);
+        NuRndrAddVtx2d(pts[4], pts[5]);
+        nx = pts[0];
+        GuiVtxColour2d(0x80404040);
+    }
+    NuRndrAddVtx2d(nx, ny);
+    NuRndrEnd2d();
+}
+
+/* Draws a plain coloured box. */
+// FUNCTION: BIONICLE 0x4ba940
+void GUIMaker::DrawBox(float x, float y, float w, float h, NUCOLOUR32 c, void *mtl) {
+    unsigned char alpha;
+    float nx;
+    float ny;
+    float x2;
+    float y2;
+
+    if (gui_draw_enabled_607c20 == 0) {
+        return;
+    }
+    GUIDisplay display = *currentDisplay.Top();
+
+    x = display.x + x;
+    y = display.y + y;
+    w = display.s * w;
+    h = display.s * h;
+    alpha = (unsigned char)(int)((float)((c >> 24) & 0xff) * display.a);
+    nx = x * PhysToVirtualRatioWidth + physicalDisplay.x;
+    ny = y * PhysToVirtualRatioHeight + physicalDisplay.y;
+    w = w * PhysToVirtualRatioWidth;
+    h = h * PhysToVirtualRatioHeight;
+    if (alpha == 0) {
+        return;
+    }
+    NuRndrBegin2d(3, 5, (NUMTL *)mtl);
+    c = (alpha << 24) | (c & 0xffffff);
+    GuiVtxColour2d(c);
+    NuRndrAddVtx2d(nx, ny);
+    GuiVtxColour2d(c);
+    x2 = w + nx;
+    NuRndrAddVtx2d(x2, ny);
+    GuiVtxColour2d(c);
+    y2 = h + ny;
+    NuRndrAddVtx2d(x2, y2);
+    GuiVtxColour2d(c);
+    NuRndrAddVtx2d(nx, y2);
+    GuiVtxColour2d(c);
+    NuRndrAddVtx2d(nx, ny);
+    NuRndrEnd2d();
+}
+
+/* Draws one line of text at (x, y) in virtual coordinates through the quick font, squashing
+ * it to fit max_width and max_height (0 for no limit). origin: 0 left, 1 right, else
+ * centred. *pixels_wide gets the width drawn. */
+// FUNCTION: BIONICLE 0x4baad0
+void GUIMaker::DrawText(float x, float y, int origin, NUCOLOUR32 c, NUWCHAR *fmt, GUIStyle *s, float max_width, float max_height, float *pixels_wide) {
+    int squash_it;
+    float fontscalex;
+    float fontscaley;
+    float len;
+    float fh;
+    unsigned char alpha;
+    NUCOLOUR32 alpha24;
+
+    GUIDisplay display = *currentDisplay.Top();
+
+    if (display.s != 1.0f) {
+        return;
+    }
+    x = display.x + x;
+    y = display.y + y;
+    if (gui_text_raised_65245c != 0) {
+        y = gui_text_raise_607c38 + y;
+    }
+    alpha = (unsigned char)(int)((float)((c >> 24) & 0xff) * display.a);
+    if (alpha == 0) {
+        return;
+    }
+    alpha24 = alpha << 24;
+    c = (c & 0xffffff) | alpha24;
+    if (gui_text_utf8_6a7b8c != 0) {
+        NuUnicodeToUTF8((NUWCHAR8 *)gui_text_buf_6a7348, fmt);
+    } else {
+        NuStrCpyW(gui_text_buf_6a7348, fmt);
+        NuQFntEncodeUnicodeString((NUQFNT *)s->font->qfnt, gui_text_buf_6a7348);
+    }
+    x = (x * PhysToVirtualRatioWidth + physicalDisplay.x) * 2.0f - 1.0f;
+    y = 1.0f - (y * PhysToVirtualRatioHeight + physicalDisplay.y) * 2.0f;
+    if (GuiFabs(x) > 3.0f) {
+        return;
+    }
+    if (GuiFabs(y) > 3.0f) {
+        return;
+    }
+    fontscalex = s->fontScale[0] / 16.0f * m_WideMultiplier;
+    fontscaley = s->fontScale[1] / 16.0f;
+    if (gui_text_raised_65245c != 0) {
+        fontscaley = gui_text_yscale_607c3c * fontscaley;
+    }
+    squash_it = 0;
+    if (gui_text_draw_607c2c == 0) {
+        return;
+    }
+    if (gui_text_draw2_607c30 == 0) {
+        return;
+    }
+    NuQFntPushPrintMode((NUQFNT_PRINTMODE)3);
+    if (gui_text_utf8_6a7b8c != 0) {
+        SmartTextSetFont(s->font->qfnt);
+    }
+    NuQFntSet((NUQFNT *)s->font->qfnt);
+    NuQFntSetScale((NUQFNT *)s->font->qfnt, fontscalex, fontscaley);
+    y = NuQFntBaseline((NUQFNT *)s->font->qfnt) * 0.5f + y;
+    len = NuQFntPrintLenW((NUQFNT *)s->font->qfnt, gui_text_buf_6a7348);
+    max_width = (max_width + max_width) / virtualDisplay.w;
+    max_height = (max_height + max_height) / virtualDisplay.h;
+    if (max_width > 0.0f && len > max_width && len != 0.0f) {
+        squash_it = 1;
+        fontscalex = gui_text_squash_607c34 * fontscalex * max_width / len;
+    }
+    fh = GuiFabs(NuQFntHeight((NUQFNT *)s->font->qfnt));
+    if (max_height > 0.0f && fh > max_height) {
+        fontscaley = max_height / fh * fontscaley;
+    } else if (!squash_it) {
+        goto no_rescale;
+    }
+    NuQFntSetScale((NUQFNT *)s->font->qfnt, fontscalex, fontscaley);
+    len = NuQFntPrintLenW((NUQFNT *)s->font->qfnt, gui_text_buf_6a7348);
+    y = (fh - GuiFabs(NuQFntHeight((NUQFNT *)s->font->qfnt))) * 0.5f + y;
+no_rescale:
+    if (pixels_wide != NULL) {
+        *pixels_wide = len * virtualDisplay.w * 0.5f;
+    }
+    switch (origin) {
+    case 0:
+        break;
+    case 1:
+        x = x - len;
+        break;
+    default:
+        x = x - len * 0.5f;
+        break;
+    }
+    if (gui_text_utf8_6a7b8c != 0) {
+        SmartTextEx((unsigned char *)gui_text_buf_6a7348, x, y, 0.0f, s->fontScale[0] / 16.0f, s->fontScale[1] / 16.0f, 1.0f, 0, c, c >> 8, c >> 16, max_width * 16.0f, 10, NULL, 0, (c >> 23) & 0x1fe);
+        NuQFntPopPrintMode();
+        return;
+    }
+    if (s->outline > 0.0f) {
+        float ox;
+        float oy;
+
+        max_width = s->outline + s->outline;
+        ox = max_width / virtualDisplay.w;
+        oy = max_width / virtualDisplay.h;
+        NuQFntSetColour((NUQFNT *)s->font->qfnt, (s->outlineColour & 0xffffff) | alpha24);
+        NuQFntMove((NUQFNT *)s->font->qfnt, ox + x, oy + y, 0.0f);
+        NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_text_buf_6a7348);
+        NuQFntMove((NUQFNT *)s->font->qfnt, ox + x, y - oy, 0.0f);
+        NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_text_buf_6a7348);
+        NuQFntMove((NUQFNT *)s->font->qfnt, x - ox, oy + y, 0.0f);
+        NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_text_buf_6a7348);
+        NuQFntMove((NUQFNT *)s->font->qfnt, x - ox, y - oy, 0.0f);
+        NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_text_buf_6a7348);
+    }
+    NuQFntSetColour((NUQFNT *)s->font->qfnt, c);
+    NuQFntMove((NUQFNT *)s->font->qfnt, x, y, 0.0f);
+    NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_text_buf_6a7348);
+    NuQFntPopPrintMode();
+}
+
+/* Draws one character like DrawText's single line, without squashing; returns its width
+ * (-1 when the display is scaled or the font is switched off). */
+// FUNCTION: BIONICLE 0x4bb090
+float GUIMaker::DrawChar(float x, float y, int origin, NUCOLOUR32 c, NUWCHAR *fmt, GUIStyle *s) {
+    float charWidth;
+    float len;
+    float fontscaley;
+    float fontscalex;
+    float tx;
+    float ty;
+    int alpha;
+
+    charWidth = 0.0f;
+    GUIDisplay display = *currentDisplay.Top();
+
+    if (display.s != 1.0f) {
+        return -1.0f;
+    }
+    x = display.x + x;
+    y = display.y + y;
+    alpha = (unsigned char)(int)((float)((c >> 24) & 0xff) * display.a);
+    c = (c & 0xffffff) | (alpha << 24);
+    if (gui_text_utf8_6a7b8c != 0) {
+        NuUnicodeToUTF8((NUWCHAR8 *)gui_char_buf_6a7550, fmt);
+    } else {
+        NuStrCpyW(gui_char_buf_6a7550, fmt);
+        NuQFntEncodeUnicodeString((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
+    }
+    x = (x * PhysToVirtualRatioWidth + physicalDisplay.x) * 2.0f - 1.0f;
+    y = 1.0f - (y * PhysToVirtualRatioHeight + physicalDisplay.y) * 2.0f;
+    fontscalex = s->fontScale[0] / 16.0f;
+    fontscaley = s->fontScale[1] / 16.0f;
+    if (gui_text_draw_607c2c == 0) {
+        return -1.0f;
+    }
+    if (gui_text_draw2_607c30 != 0) {
+        NuQFntPushPrintMode((NUQFNT_PRINTMODE)3);
+        if (gui_text_utf8_6a7b8c != 0) {
+            SmartTextSetFont(s->font->qfnt);
+        }
+        NuQFntSet((NUQFNT *)s->font->qfnt);
+        NuQFntSetScale((NUQFNT *)s->font->qfnt, fontscalex, fontscaley);
+        y = NuQFntBaseline((NUQFNT *)s->font->qfnt) * 0.5f + y;
+        len = NuQFntPrintLenW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
+        switch (origin) {
+        case 0:
+            break;
+        case 1:
+            x = x - len;
+            break;
+        default:
+            x = x - len * 0.5f;
+            break;
+        }
+        if (s->outline > 0.0f) {
+            fontscalex = s->outline + s->outline;
+            fontscaley = fontscalex / virtualDisplay.w;
+            fontscalex = fontscalex / virtualDisplay.h;
+            NuQFntSetColour((NUQFNT *)s->font->qfnt, (s->outlineColour & 0xffffff) | (alpha << 24));
+            ty = fontscalex + y;
+            tx = fontscaley + x;
+            NuQFntMove((NUQFNT *)s->font->qfnt, tx, ty, 0.0f);
+            NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
+            fontscalex = y - fontscalex;
+            NuQFntMove((NUQFNT *)s->font->qfnt, tx, fontscalex, 0.0f);
+            NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
+            fontscaley = x - fontscaley;
+            NuQFntMove((NUQFNT *)s->font->qfnt, fontscaley, ty, 0.0f);
+            NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
+            NuQFntMove((NUQFNT *)s->font->qfnt, fontscaley, fontscalex, 0.0f);
+            NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
+        }
+        NuQFntSetColour((NUQFNT *)s->font->qfnt, c);
+        NuQFntMove((NUQFNT *)s->font->qfnt, x, y, 0.0f);
+        NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
+        charWidth = NuQFntPrintLenW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
+        NuQFntPopPrintMode();
+    }
+    return charWidth;
+}
+
+/* Draws every active window in virtual coordinates; with test_qfnt set it also prints a test
+ * string through the first font. */
+// FUNCTION: BIONICLE 0x4b9c90
+void GUIMaker::Render() {
+    // GLOBAL: BIONICLE 0x6a7ea4
+    static int test_qfnt;
+    // GLOBAL: BIONICLE 0x607c70
+    static unsigned char alpha = 0x40;
+    NUWCHAR wtemp[32];
+    int i;
+    float wide_x;
+
+    if (render_gui && !exit) {
+        if (solidBGOn) {
+            DrawSolidBG();
+        }
+        m_TextBufferFree = 0;
+        NuRndrPushCoordMode(gui_coord_mode_607bb0);
+        if (gui_widescreen_607bbc >= 0) {
+            m_Widescreen = gui_widescreen_607bbc;
+            m_WideMultiplier = m_Widescreen != 0 ? 0.75f : 1.0f;
+        }
+        wide_x = gui_wide_x_6a7b70;
+        physicalDisplay.y = gui_wide_y_6a7b74;
+        physicalDisplay.w = gui_phys_w_607bb4;
+        physicalDisplay.x = wide_x;
+        physicalDisplay.h = gui_phys_h_607bb8;
+        SetVirtualDisplaySize(virtualDisplay.w, virtualDisplay.h);
+        theGuiMaker->currentDisplay.ix = 0;
+        theGuiMaker->currentDisplay.Push(virtualDisplay);
+        m_CurrentWidescreenMode = 0;
+        PhysToVirtualRatioWidth = PhysToVirtualRatioWidth_4_3;
+        physicalDisplay.x = wide_x;
+        for (i = 0; i < m_ActiveWindowCount; i++) {
+            if (m_ActiveWindowList[i] != NULL) {
+                m_ActiveWindowList[i]->Render();
+            }
+        }
+        NuRndrPopCoordMode();
+        if (test_qfnt != 0) {
+            GUIFont *font = (GUIFont *)theGuiMaker->m_DataBank->fonts.head;
+
+            if (font != NULL) {
+                // STRING: BIONICLE 0x5d925c
+                NuAsciiToUnicode((NUWCHAR16 *)wtemp, "Testing...");
+                NuQFntEncodeUnicodeString((NUQFNT *)font->qfnt, wtemp);
+                NuQFntPushPrintMode((NUQFNT_PRINTMODE)2);
+                NuQFntSet((NUQFNT *)font->qfnt);
+                NuQFntSetScale((NUQFNT *)font->qfnt, 2.0f, 2.0f);
+                NuQFntSetColour((NUQFNT *)font->qfnt, (alpha << 24) | 0x808080);
+                NuQFntMove((NUQFNT *)font->qfnt, 400.0f, 400.0f, 0.0f);
+                NuQFntPrintU((NUQFNT *)font->qfnt, "Testing...");
+                NuQFntMove((NUQFNT *)font->qfnt, 800.0f, 800.0f, 0.0f);
+                NuQFntPrintU((NUQFNT *)font->qfnt, "Testing...");
+                NuQFntMove((NUQFNT *)font->qfnt, 1200.0f, 1200.0f, 0.0f);
+                NuQFntPrintU((NUQFNT *)font->qfnt, "Testing...");
+                NuQFntMove((NUQFNT *)font->qfnt, 1600.0f, 1600.0f, 0.0f);
+                NuQFntPrintU((NUQFNT *)font->qfnt, "Testing...");
+                NuQFntPopPrintMode();
+            }
+        }
+    }
+}
+
+/* The vtables' destructors (the compiler's). */
+// SYNTHETIC: BIONICLE 0x454fc0
+// MemoryPoolAllocator::`scalar deleting destructor'
+
+// SYNTHETIC: BIONICLE 0x4b4680
+// GUIInput::`scalar deleting destructor'
+
+// SYNTHETIC: BIONICLE 0x4b46c0
+// GUIDisplay::`scalar deleting destructor'
+
+// SYNTHETIC: BIONICLE 0x4b9930
+// GUIMaker::`scalar deleting destructor'
+
+// FUNCTION: BIONICLE 0x4b9950
+GUIMaker::~GUIMaker() {
+}
+
+// FUNCTION: BIONICLE 0x4b9290
+GUIMaker::GUIMaker() {
+    int i;
+    int lang;
+    NUTEX tex;
+    GUIDisplay t;
+
+    memset(m_ActiveWindowList, 0, sizeof(m_ActiveWindowList));
+    m_DeathWindowCount = 0;
+    m_ActiveWindowCount = 0;
+    define_count = 0;
+    clear_requested = 0;
+    initialised = 0;
+    exit = 0;
+    editmode = 0;
+    gridAlpha = 0x40;
+    editor_launched = 0;
+    anyWindowsAnimating = 1;
+    anyWindowsAnimatingLastFrame = 1;
+    render_gui = 1;
+    show_debug_info = 0;
+    for (i = 0; i < 8; i++) {
+        input_focus[i] = NULL;
+    }
+    m_FMVcache = NULL;
+    m_FMVcacheInUse = 0;
+    m_Decrypting = 0;
+    m_SpecialEffectWin = NULL;
+    m_SpecialEffectTime = 0.0f;
+    m_AcceptOverride = 0;
+    m_BackoutCaller = NULL;
+    m_DataBankCount = 0;
+    m_DataBankCurrent = 0;
+    lang = NuLanguageGet();
+    if (lang != current_language && lang <= 0x13) {
+        current_language = lang;
+    }
+    for (i = 0; i < 19; i++) {
+        string_table_files[i].filename = NULL;
+        string_table_files[i].label = NULL;
+        string_table_files[i].language = NULL;
+    }
+    physicalDisplay.x = -1.0f;
+    physicalDisplay.y = -1.0f;
+    physicalDisplay.w = 2.0f;
+    physicalDisplay.h = 2.0f;
+    button_config = 0;
+    virtualDisplay.x = 0.0f;
+    virtualDisplay.y = 0.0f;
+    virtualDisplay.w = 640.0f;
+    virtualDisplay.h = 480.0f;
+    virtualDisplay.a = 1.0f;
+    virtualDisplay.s = 1.0f;
+    physicalDisplay.a = 1.0f;
+    physicalDisplay.s = 1.0f;
+    currentDisplay.ix = 0;
+    t.x = 0.0f;
+    t.y = 0.0f;
+    t.w = virtualDisplay.w;
+    t.h = virtualDisplay.h;
+    t.a = 1.0f;
+    t.s = 1.0f;
+    t.ang = virtualDisplay.ang;
+    currentDisplay.Push(t);
+    SetVirtualDisplaySize(virtualDisplay.w, virtualDisplay.h);
+
+    editMtl = NuMtlCreate(1);
+    editMtl->diffuse.r = 0.5f;
+    editMtl->diffuse.g = 0.5f;
+    editMtl->diffuse.b = 0.5f;
+    editMtl->attrib.cull = 2;
+    editMtl->attrib.zmode = 3;
+    editMtl->alpha = 1.0f;
+    editMtl->attrib.alpha = 0;
+    editMtl->attrib.filter = 1;
+    editMtl->attrib.lighting = 2;
+    NuMtlUpdate(editMtl);
+
+    editMtlAlpha = NuMtlCreate(1);
+    editMtlAlpha->diffuse.r = 0.5f;
+    editMtlAlpha->diffuse.g = 0.5f;
+    editMtlAlpha->diffuse.b = 0.5f;
+    editMtlAlpha->attrib.cull = 2;
+    editMtlAlpha->attrib.zmode = 3;
+    editMtlAlpha->alpha = 1.0f;
+    editMtlAlpha->attrib.alpha = 1;
+    editMtlAlpha->attrib.aref = 0;
+    editMtlAlpha->attrib.filter = 1;
+    editMtlAlpha->attrib.lighting = 2;
+    NuMtlUpdate(editMtlAlpha);
+
+    GUIBackBuff = NuMtlCreateEx(1, 5);
+    GUIBackBuff->diffuse.r = 1.0f;
+    GUIBackBuff->diffuse.g = 1.0f;
+    GUIBackBuff->diffuse.b = 1.0f;
+    GUIBackBuff->attrib.cull = 2;
+    GUIBackBuff->attrib.zmode = 3;
+    GUIBackBuff->attrib.filter = 1;
+    GUIBackBuff->attrib.lighting = 2;
+    GUIBackBuff->attrib.colour = 1;
+    GUIBackBuff->alpha = 0.999f;
+    GUIBackBuff->attrib.alpha = 1;
+    GUIBackBuff->attrib.afail = 1;
+    GUIBackBuff->attrib.aref = 1;
+    GUIBackBuff->tid = 1;
+    GUIBackBuff->sort_pri = 0x80;
+    GUIBackBuff->fb_mask = 0;
+    GUIBackBuff->special_id = 10;
+    NuMtlUpdate(GUIBackBuff);
+
+    tex.type = NUTEX_RTT32;
+    tex.width = (int)(physicalDisplay.w * 0.5f);
+    tex.height = (int)(physicalDisplay.h * 0.5f);
+    i = NuTexCreate(&tex);
+    GUIBackBuffCopy = NuMtlCreateEx(1, 5);
+    GUIBackBuffCopy->diffuse.r = 1.0f;
+    GUIBackBuffCopy->diffuse.g = 1.0f;
+    GUIBackBuffCopy->diffuse.b = 1.0f;
+    GUIBackBuffCopy->attrib.utc = 1;
+    GUIBackBuffCopy->attrib.vtc = 1;
+    GUIBackBuffCopy->attrib.cull = 2;
+    GUIBackBuffCopy->attrib.zmode = 3;
+    GUIBackBuffCopy->attrib.filter = 1;
+    GUIBackBuffCopy->attrib.lighting = 2;
+    GUIBackBuffCopy->attrib.colour = 1;
+    GUIBackBuffCopy->alpha = 0.999f;
+    GUIBackBuffCopy->attrib.alpha = 1;
+    GUIBackBuffCopy->attrib.aref = 0x7e;
+    GUIBackBuffCopy->tid = i;
+    GUIBackBuffCopy->sort_pri = 0x80;
+    NuMtlUpdate(GUIBackBuffCopy);
+
+    m_CurSelInList = -1;
+    lang = NuLanguageGet();
+    if (lang != current_language && lang <= 0x13) {
+        current_language = lang;
+    }
+    m_WideMultiplier = 1.0f;
+    m_Widescreen = 0;
+}
+
+/* Allocates and constructs an object from the GUI's big buffer (the PS2's
+ * CreateObject<T>(MemoryBuffer &)). */
+template <class T> T *CreateObject(GuiMemBuf &Mem) {
+    T *obj = NULL;
+    void *p = Mem.MemAlloc(sizeof(T));
+
+    if (p != NULL) {
+        obj = new (p) T;
+    }
+    return obj;
+}
+
+// TEMPLATE: BIONICLE 0x4bb470
+// CreateObject<GUIMaker>
+template GUIMaker *CreateObject<GUIMaker>(GuiMemBuf &Mem);
+
+// FUNCTION: BIONICLE 0x4bd980
+void GUIMaker::Create(int NumDataBanks) {
+    if (theGuiMaker == NULL) {
+        theGuiMaker = ::CreateObject<GUIMaker>(BigBuffer);
+    }
+    GUIMaker *g = theGuiMaker;
+
+    g->m_DataBankCount = NumDataBanks;
+    g->m_DataBankCurrent = 0;
+    g->m_DataBank = InitDataBanks(&BigBuffer, NumDataBanks);
+    GUI_AddGenericActions(theGuiMaker);
+    GUI_AddGenericQueries(theGuiMaker);
+}
+
+/* ContainsPoint for a window rotated about its pivot: tests the point against the rotated
+ * rectangle's four edges. The corners are also left in gui_rotrect_corners_6a7b50. */
+// FUNCTION: BIONICLE 0x4b8000
+GUIWindow *GUIWindow::ContainsRotRectPoint(float px, float py, int *depth) {
+    GUIWindow *ret;
+    float sin_a;
+    float cos_a;
+    float tx;
+    float ty;
+    float points[4][2];
+    float sides[4][2];
+    float normals[4][2];
+    float corners[4][2];
+    float result[4];
+    int i;
+
+    for (GUINamed *c = childList.head; c != NULL; c = c->next) {
+        ret = ((GUIWindow *)c)->ContainsRotRectPoint(px - x, py - y, depth);
+        if (ret != NULL) {
+            if (*depth == 0) {
+                return ret;
+            }
+            (*depth)--;
+        }
+    }
+    sin_a = NuTrigTable[((int)(angle * 182.04445f) >> 1) & 0x7fff];
+    cos_a = NuTrigTable[((0x4000 - (int)(angle * -182.04445f)) >> 1) & 0x7fff];
+    points[0][0] = 0.0f;
+    points[0][1] = 0.0f;
+    points[1][0] = 0.0f;
+    points[1][1] = 0.0f + h;
+    points[2][0] = 0.0f + w;
+    points[2][1] = 0.0f + h;
+    points[3][0] = 0.0f + w;
+    points[3][1] = 0.0f;
+    for (i = 0; i < 4; i++) {
+        tx = points[i][0] - pivx;
+        ty = points[i][1] - pivy;
+        points[i][0] = tx * cos_a - ty * sin_a;
+        points[i][1] = ty * cos_a + tx * sin_a;
+        points[i][0] = points[i][0] + pivx + x;
+        points[i][1] = points[i][1] + pivy + y;
+        gui_rotrect_corners_6a7b50[i * 2] = points[i][0];
+        gui_rotrect_corners_6a7b50[i * 2 + 1] = points[i][1];
+    }
+    for (i = 0; i < 4; i++) {
+        sides[i][0] = points[(i + 1) % 4][0] - points[i][0];
+        sides[i][1] = points[(i + 1) % 4][1] - points[i][1];
+    }
+    for (i = 0; i < 4; i++) {
+        normals[i][0] = -sides[i][1];
+        normals[i][1] = sides[i][0];
+    }
+    for (i = 0; i < 4; i++) {
+        corners[i][0] = px - points[i][0];
+        corners[i][1] = py - points[i][1];
+    }
+    for (i = 0; i < 4; i++) {
+        result[i] = normals[i][0] * corners[i][0] + normals[i][1] * corners[i][1];
+    }
+    if (result[0] < 0.0f && result[1] < 0.0f && result[2] < 0.0f && result[3] < 0.0f) {
+        if (*depth == 0) {
+            return this;
+        }
+        (*depth)--;
+    }
+    return NULL;
+}
+
+/* The GUI classes' destructors (the deleting ones are the compiler's; GUIMovie's, GUIIcon's and
+ * the rest were folded into GUINamed's). */
+// FUNCTION: BIONICLE 0x4b47d0
+GUIFont::~GUIFont() {
+    if (fnt != NULL) {
+        ((void (*)(void *))NuEmptyFolded)(fnt);
+    }
+    if (qfnt != NULL) {
+        NuQFntDestroy((NUQFNT *)qfnt);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b4930
+GUIImage::~GUIImage() {
+    if (tid != 0) {
+        NuTexDestroy(tid);
+    }
+    if (mtl != NULL) {
+        NuMtlDestroy((NUMTL *)mtl);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4b4be0
+GUIWindow::~GUIWindow() {
+    GUIInteraction *inter = bolt_on_interaction;
+    GUIList *list;
+    GUIButton *button;
+    GUIText *text;
+
+    if (inter != NULL) {
+        inter->~GUIInteraction();
+        inter->MemPool->Free(inter);
+    }
+    list = bolt_on_list;
+    bolt_on_interaction = NULL;
+    if (list != NULL) {
+        list->~GUIList();
+        list->MemPool->Free(list);
+    }
+    button = bolt_on_button;
+    bolt_on_list = NULL;
+    if (button != NULL) {
+        button->~GUIButton();
+        button->MemPool->Free(button);
+    }
+    text = bolt_on_text;
+    bolt_on_button = NULL;
+    if (text != NULL) {
+        text->~GUIText();
+        text->MemPool->Free(text);
+    }
+    bolt_on_text = NULL;
+}
+
+// SYNTHETIC: BIONICLE 0x454fb0
+// GUINamed::~GUINamed
+
+// SYNTHETIC: BIONICLE 0x4b6540
+// GUINamed::`scalar deleting destructor'
+
+// SYNTHETIC: BIONICLE 0x4b65f0
+// GUIFont::`scalar deleting destructor'
+
+// SYNTHETIC: BIONICLE 0x4b6660
+// GUIImage::`scalar deleting destructor'
+
+// SYNTHETIC: BIONICLE 0x4b6a30
+// GUIWindow::`scalar deleting destructor'
+
+/* Loads the image's texture (from an earlier image of the same name, a pak file or the data
+ * set's buffer) and builds its material. */
+// FUNCTION: BIONICLE 0x4b6680
+void GUIImage::Load(int set, VARIPTR *Pntr, VARIPTR *End) {
+    unsigned int before;
+    GUINamed *n;
+
+    if (!loaded) {
+        before = Pntr != NULL ? Pntr->intaddr : 0;
+        tid = 0;
+        for (n = theGuiMaker->m_DataBank[theGuiMaker->m_DataBankCurrent].images.head; n != NULL && n != this;
+             n = n->next) {
+            if (NuStrICmp(filename, ((GUIImage *)n)->filename) == 0) {
+                tid = ((GUIImage *)n)->tid;
+                break;
+            }
+        }
+        if (tid == 0) {
+            if (theGuiMaker->m_UseRawScripts == 0) {
+                tid = theGuiMaker->m_DataBank[set].LoadImgFromPakFile(filename, &sourcePakFile);
+            }
+        }
+        if (tid == 0) {
+            if (End->intaddr - Pntr->intaddr < 0x40000) {
+                return;
+            }
+            tid = NuTexRead(filename, Pntr, *End);
+            if (tid == 0) {
+                return;
+            }
+            loaded = 1;
+        } else {
+            loaded = 1;
+            refreshed = 1;
+        }
+        if (Pntr != NULL && before != 0) {
+            size = Pntr->intaddr - before;
+        }
+        w = (float)NuTexWidth(tid);
+        h = (float)NuTexHeight(tid);
+        if (mtl == NULL && Pntr != NULL && End != NULL) {
+            mtl = NuMtlCreateBuff(1, Pntr, *End);
+            ((NUMTL *)mtl)->attrib.alpha = alpha;
+            ((NUMTL *)mtl)->attrib.atst = 1;
+            ((NUMTL *)mtl)->attrib.zmode = 3;
+            ((NUMTL *)mtl)->attrib.utc = clamped;
+            ((NUMTL *)mtl)->attrib.vtc = clamped;
+            ((NUMTL *)mtl)->attrib.filter = !unfiltered;
+            ((NUMTL *)mtl)->attrib.aref = 0;
+            ((NUMTL *)mtl)->attrib.cull = 2;
+            ((NUMTL *)mtl)->attrib.lighting = 2;
+        }
+        ((NUMTL *)mtl)->tid = tid;
+        NuMtlUpdate((NUMTL *)mtl);
     }
 }
