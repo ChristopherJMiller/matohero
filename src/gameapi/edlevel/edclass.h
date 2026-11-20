@@ -50,7 +50,38 @@ struct EdRefList {
     EdRef *head;
     EdRef *tail;
     int m_count;
+
+    __inline void Append(EdRef *link) {
+        link->next = 0;
+        link->prev = tail;
+        if (tail) {
+            tail->next = link;
+        }
+        tail = link;
+        if (!head) {
+            head = link;
+        }
+        m_count++;
+    }
 };
+
+/* Serialises one value of a registered type (SerialiseChar... in edregistary.cpp). */
+typedef void (*SerialiseTypeFn)(EdStream &Stream, void *Data, int Size);
+
+struct EdType {
+    char *Name;
+    int Size;
+    SerialiseTypeFn SerialiseObject;
+
+    void Serialise(EdStream &Stream);
+};
+
+struct EdMapping {
+    char *FromName;
+    char *ToName;
+};
+
+class EdRegistary;
 
 class EdClass {
 public:
@@ -59,7 +90,12 @@ public:
     EdRefList Types;
     EdClassInterface *Iface;
 
+    void Serialise(EdStream &Stream);
+    void SerialiseObject(EdStream &Stream, void *Object);
+    void SerialiseObject(EdStream &Stream, void *Object, EdClass *FileClass, EdRegistary *FileRegistary);
     void CopyObject(void *ToObject, void *FromObject);
+    void AddType(EdRef *Type);
+    EdRef *FindTypeRef(char *Name, int SearchClassRefs);
     EdRef *FindTypeRef(int Flags, int SearchClassRefs);
     int FindMember(EdMember *Member, void *Object, int Flags, int SearchClassRefs);
 
@@ -72,9 +108,6 @@ public:
         return 0;
     }
 };
-
-struct EdType;
-struct EdMapping;
 
 class EdRegistary {
 public:
@@ -91,6 +124,14 @@ public:
 
     void Initialise(VARIPTR &ptr, VARIPTR &end, int nClasses, int nTypes, int nMappings);
     void RegisterBaseTypes();
+    int RegisterType(char *Name, int Size, SerialiseTypeFn Serialise);
+    EdClass *RegisterClass(char *Name, EdClassInterface *Interface, int attrib);
+    int AddMapping(char *FromName, char *ToName);
+    char *MapName(char *Name);
+    int GetTypeId(char *Name);
+    EdType *GetType(int Id);
+    int GetClassId(char *Name);
+    EdClass *GetClass(char *Name);
     void Serialise(EdStream &Stream);
     void SerialiseObjects(EdStream &Stream, EdRegistary *FileRegistary);
     EdClass *GetClass(int Id);

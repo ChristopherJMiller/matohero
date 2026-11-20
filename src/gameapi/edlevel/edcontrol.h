@@ -28,15 +28,10 @@ extern int EdType_NuHSpecial;
 // VTABLE: BIONICLE 0x5dbbdc
 class EdControl;
 
-/* One registered member of a class. Only the parts the controls use. */
-class EdRef {
+/* One registered member of a class. */
+// VTABLE: BIONICLE 0x5dc03c
+class EdRef : public CSListLink<EdRef> {
 public:
-    virtual void *GetMemberObject(void *Object);
-    virtual void GetMemberData(void *Object, int TypeId, void *Data, int DataSize);
-    virtual void SetMemberData(void *Object, int TypeId, void *Data, int DataSize);
-
-    EdRef *next;
-    EdRef *prev;
     int Id;
     char *Name;
     int Offset;
@@ -44,6 +39,23 @@ public:
     int Flags;
     EdControl *Control;
 
+    /* The PS2's MemBufferAllocator base: placement into a MemoryBuffer, 16-byte aligned. */
+    static void *operator new(unsigned int size, MemoryBuffer *Buffer) {
+        void *Mem = (void *)((Buffer->MemPtr->intaddr + 0xf) & ~0xf);
+
+        Buffer->MemPtr->intaddr = ((Buffer->MemPtr->intaddr + 0xf) & ~0xf) + size;
+        return Mem;
+    }
+    static void operator delete(void *, MemoryBuffer *) {
+    }
+
+    EdRef() {
+    }
+    EdRef(char *TYPE, char *NAME, int OFFSET, int SIZE, int FLAGS, EdControl *CONTROL);
+    void Serialise(EdStream &Stream);
+    virtual void *GetMemberObject(void *Object);
+    virtual void GetMemberData(void *Object, int TypeId, void *Data, int DataSize);
+    virtual void SetMemberData(void *Object, int TypeId, void *Data, int DataSize);
     int GetAttributeData(void *Object, int Attr, int TypeId, void *Data, int DataSize);
     int SetAttributeData(void *Object, int Attr, int TypeId, void *Data, int DataSize);
 };

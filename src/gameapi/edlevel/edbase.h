@@ -49,6 +49,18 @@ public:
 
 class EdStream;
 
+/* A link for an intrusive list (the PS2's CSListLink<T>); the owner derives from it. */
+template <class T> class CSListLink {
+public:
+    T *next;
+    T *prev;
+
+    __inline CSListLink() {
+        next = 0;
+        prev = 0;
+    }
+};
+
 // VTABLE: BIONICLE 0x5dbd64
 class EdStream {
 public:
