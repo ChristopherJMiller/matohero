@@ -30,22 +30,10 @@ struct __declspec(align(16)) VuVec {
     VuVec &operator=(const VuVec &v);
 
     /* The scaled vector; w is left unset. */
-    VuVec operator*(float s) {
-        VuVec r;
-        r.x = x * s;
-        r.y = y * s;
-        r.z = z * s;
-        return r;
-    }
+    VuVec operator*(float s);
 
     /* The sum and difference; w is left unset. */
-    VuVec operator+(const VuVec &v) const {
-        VuVec r;
-        r.x = v.x + x;
-        r.y = v.y + y;
-        r.z = v.z + z;
-        return r;
-    }
+    VuVec operator+(const VuVec &v) const;
 
     VuVec operator-(const VuVec &v) const;
 
@@ -91,6 +79,24 @@ inline VuVec VuVec::operator-(const VuVec &v) const {
     r.x = x - v.x;
     r.y = y - v.y;
     r.z = z - v.z;
+    return r;
+}
+
+// FUNCTION: BIONICLE 0x405690
+inline VuVec VuVec::operator*(float s) {
+    VuVec r;
+    r.x = x * s;
+    r.y = y * s;
+    r.z = z * s;
+    return r;
+}
+
+// FUNCTION: BIONICLE 0x405740
+inline VuVec VuVec::operator+(const VuVec &v) const {
+    VuVec r;
+    r.x = v.x + x;
+    r.y = v.y + y;
+    r.z = v.z + z;
     return r;
 }
 
