@@ -2293,6 +2293,22 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `SupportPoint`, `SupportFeature`; `~BoxGeom` (`0x59fe10`, 50%, unannotated);
       `DynoScene.cpp`. The inline pool allocator leaves pointers in other registers
       (`SetSpecial`, both `Clone`s).
+- [ ] `gameapi/DynoSDK/Geoms`, the remaining files (a Sonnet worker): 35 more exact or
+      effective. EllipseGeom, CapsuleGeom, CompoundGeom, ConvexMesh, MeshGeom and
+      TriangleGeom have real layouts and vtables now (`0x5f10a8`, `0x5f1048`, `0x5f1100`,
+      `0x5f1148`, `0x5f1200`, `0x5f0f38`; Geom `0x5f11b8`).
+      - Exact: most of CompoundGeom (constructor, both `AddChild`s, scene and group
+        functions, `RayCast`, `SqrDistance`), CapsuleGeom's constructor/support/render/
+        `Clone`, EllipseGeom's `GetMinMax`/`Render`/`SphereCast`/`SupportFeature`, Geom's
+        base functions, `BoxGeom`'s deleting destructor, `TriangleGeom::SupportFeature`/
+        `Render`, `ConvexMesh::Clone`.
+      - Far, to check before they're hooked: `DynoTri::SqrDistance` 20% and `SphereCast`
+        18% (logic partly inferred), ConvexMesh 21–53%, MeshGeom's casts 33–49%,
+        BoxGeom's `SupportFeature` 12.5%, `CompoundGeom::GetInertiaTensor` 32%.
+        `MeshGeom::GetMinMax` leaves out the original's min>max debug printf.
+      - Two copies of a static helper in two objects make reccmp drop both, so the callers
+        of `MtxMul3`/`MtxInvertRigid` live in RigidMass.cpp (`CompoundGeom::
+        GetInertiaTensor`, `MtxAdd`). `Memory::Free` divides signed (`~CompoundGeom`).
 - [ ] `gameapi/DynoSDK/Contact` (new; a Sonnet worker): all 16 manifold builders and their
       helpers written, one file each; 9 exact (`ContactPoint2`'s constructor, `Clamp01`,
       the three mesh wrappers, `SphereSphere`, `ConvexConvex`, `VuVec::operator*`/`+`).

@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Two copies of one `static` helper in two objects make reccmp drop both** (its marker's
+  line maps to two functions): keep every caller in the file with the marker (`MtxMul3`,
+  `MtxInvertRigid`).
+- **An inlined `Memory::Free(p, n * 4)` needs signed division** (`cdq; sar`): unsigned gives
+  a shift (`~CompoundGeom` 79% → 100%).
 - **A `static` global that's never address-taken is cached across calls**: the original's
   reloads after each call mean it wasn't `static` (`edpartVarEmitMenu` 95% → 100%).
 - **`#pragma inline_depth(0)` before a function** keeps an `__inline` helper out of line

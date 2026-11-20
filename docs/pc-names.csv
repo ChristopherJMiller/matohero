@@ -798,8 +798,8 @@ address,size,file,name,source,confidence,evidence
 0x005a3fb0,107,gameapi/DynoSDK/Contact/ContactSphereMesh.cpp,GetManifoldSphereMesh,ps2,likely,InitManifoldTable slot Mesh x Sphere; wrapper over GetManifoldTriangleSphere (0x5b1170); PS2 172
 0x005a4020,107,gameapi/DynoSDK/Contact/ContactBoxMesh.cpp,GetManifoldBoxMesh,ps2,likely,InitManifoldTable slot Mesh x Box; wrapper over GetManifoldTriangleBox (0x5b1290); PS2 172
 0x005a4090,100,gameapi/DynoSDK/Contact/(shared contact helper),Contact_AddPoint,ours,guess,112-byte helper called from every GetManifold* (appends a contact point)
-0x005a4100,53,gameapi/DynoSDK/Contact/(shared contact helper),Contact_Helper_5a4100,ours,guess,"64 bytes, called only by 0x5a4140 (capsule-capsule segment helper)"
-0x005a4140,791,gameapi/DynoSDK/Contact/(shared contact helper),ClosestPointsLineLine,ps2,guess,"800 bytes, called only by GetManifoldCapsuleCapsule; PS2 GeometryFuncs ClosestPointsLineLine(484)/SqrDistanceLineLine"
+0x005a4100,53,gameapi/DynoSDK/Contact/(shared contact helper),Clamp01,ours,certain,"decompiled 2026-11-19 (was Contact_Helper_5a4100); see docs/roadmap.md"
+0x005a4140,791,gameapi/DynoSDK/Contact/(shared contact helper),ClosestPointsLineLine,ours,certain,"decompiled 2026-11-19 (was ClosestPointsLineLine); see docs/roadmap.md"
 0x005a4460,1527,gameapi/DynoSDK/Contact/ContactCapsuleCapsule.cpp,GetManifoldCapsuleCapsule,ps2,likely,InitManifoldTable slot Capsule x Capsule; helper 0x5a4140 (segment closest points)
 0x005a4a60,386,gameapi/DynoSDK/Contact/ContactEllipseEllipse.cpp,GetManifoldEllipseEllipse,ps2,likely,InitManifoldTable slot Ellipse x Ellipse; 400 bytes vs PS2 368
 0x005a4bf0,272,gameapi/DynoSDK/Contact/ContactTerrainEllipse.cpp,GetManifoldTerrainEllipse,ps2,likely,InitManifoldTable slot Terrain x Ellipse; calls GetManifoldTriangleEllipse (0x5afed0)
@@ -816,9 +816,9 @@ address,size,file,name,source,confidence,evidence
 0x005a6a70,762,gameapi/DynoSDK/Contact/ContactBoxBox.cpp,ClipQuadToBoxFace,ps2,likely,called only by GetManifoldBoxBox; PS2 ClipQuadToBoxFace 628
 0x005a6d70,2528,gameapi/DynoSDK/Contact/ContactBoxBox.cpp,GetManifoldBoxBox,ps2,likely,InitManifoldTable slot Box x Box; calls IntersectBoxBox and ClipQuadToBoxFace
 0x005a7750,376,gameapi/DynoSDK/Contact/ContactTerrainConvex.cpp,GetManifoldTerrainConvex,ps2,likely,InitManifoldTable slots Terrain x ConvexMesh and Terrain x Capsule; builds local TriangleGeom (vtable 0x5f0f38) and runs the convex path 0x5a81a0
-0x005a78d0,681,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,ContactConvexConvex_ClipHelper,ours,guess,688 bytes helper called only by 0x5a7b80
-0x005a7b80,1555,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,ContactConvexConvex_Clip,ours,guess,1.5KB clipping of face polygons for GJK-derived manifolds; called by 0x5a81a0 and TriangleBox
-0x005a81a0,279,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,ContactConvexConvex_Impl,ours,guess,"288 bytes; virtual calls support/feature (slots 19,20), calls GjkConvex::PenDepth (0x5a9370) then clip 0x5a7b80"
+0x005a78d0,681,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,ClipPolyToPlanes,ps2,certain,"decompiled 2026-11-19 (was ContactConvexConvex_ClipHelper); see docs/roadmap.md"
+0x005a7b80,1555,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,ClipFeatures,ps2,certain,"decompiled 2026-11-19 (was ContactConvexConvex_Clip); see docs/roadmap.md"
+0x005a81a0,279,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,GetManifoldConvex,ps2,certain,"decompiled 2026-11-19 (was ContactConvexConvex_Impl); see docs/roadmap.md"
 0x005a82c0,37,gameapi/DynoSDK/Contact/ContactConvexConvex.cpp,GetManifoldConvexConvex,ps2,likely,"InitManifoldTable slot for ConvexMesh x everything, Box x Capsule, Capsule x Ellipse; tail-calls the GJK manifold 0x5a81a0"
 0x005a82f0,5,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkConvex::~GjkConvex,ps2,likely,16-byte dtor jumping to Geom::~Geom; shared by deleting dtors of Sphere/Ellipse/ConvexMesh; PS2 GjkConvex::~GjkConvex 28
 0x005a8300,103,gameapi/DynoSDK/Gjk/GjkConvex.cpp,GjkSimplex::ContainsPoint,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
@@ -860,9 +860,9 @@ address,size,file,name,source,confidence,evidence
 0x005aad30,169,gameapi/DynoSDK/Geoms/EllipseGeom.cpp,EllipseGeom::SupportPoint,ps2,certain,"EllipseGeom vtable 0x5f10a8 slot 19 (SupportPoint virtual order from PS2 types.h, vtable[20])"
 0x005aade0,62,gameapi/DynoSDK/Geoms/EllipseGeom.cpp,EllipseGeom::SupportFeature,ps2,certain,"EllipseGeom vtable 0x5f10a8 slot 20 (SupportFeature virtual order from PS2 types.h, vtable[21])"
 0x005aae20,60,gameapi/DynoSDK/Geoms/EllipseGeom.cpp,EllipseGeom::EllipseGeom,ps2,likely,"ctor(float,float): GjkConvex ctor, vtable 0x5f10a8, type byte 7; PS2 EllipseGeom(float,float) 112"
-0x005aae60,376,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::CalculateMinMax,ours,guess,384-byte min/max merge called by the UpdateMinMax thunk 0x5ab2a0 (PS2 UpdateMinMax 340 probably inlined here)
+0x005aae60,376,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,MtxMul4,ours,certain,"decompiled 2026-11-19 (was CompoundGeom::CalculateMinMax); see docs/roadmap.md"
 0x005aafe0,315,gameapi/DynoSDK/Engine/RigidMass.cpp,MtxMul3,ours,certain,"decompiled 2026-11-19 (was TranslateTensor); see docs/roadmap.md"
-0x005ab120,142,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,?,ours,guess,144-byte child transform helper used by GetInertiaTensor
+0x005ab120,142,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,MtxAdd,ours,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005ab1b0,226,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::~CompoundGeom,ps2,likely,"dtor body: virtual delete of children (v[0]), pool free 0x3533548; called by deleting dtor 0x5aba50; PS2 ~CompoundGeom 384"
 0x005ab2a0,60,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::UpdateMinMax,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 3 (UpdateMinMax virtual order from PS2 types.h, vtable[4])"
 0x005ab2e0,48,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::AddToScene,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 16 (AddToScene virtual order from PS2 types.h, vtable[17])"
@@ -871,7 +871,7 @@ address,size,file,name,source,confidence,evidence
 0x005ab370,50,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::SetGroup,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 1 (SetGroup virtual order from PS2 types.h, vtable[2])"
 0x005ab3b0,38,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::Render,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 5 (Render virtual order from PS2 types.h, vtable[6])"
 0x005ab3e0,340,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::GetMinMax,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 4 (GetMinMax virtual order from PS2 types.h, vtable[5])"
-0x005ab540,159,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,?,ours,guess,160-byte child accessor (GetChildTransform-like) used by GetInertiaTensor and LoadFromDynoBlock2
+0x005ab540,159,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,InertiaParallelAxis,ours,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005ab5e0,57,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::Volume,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 13 (Volume virtual order from PS2 types.h, vtable[14])"
 0x005ab620,198,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::GetCentreOfMass,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 14 (GetCentreOfMass virtual order from PS2 types.h, vtable[15])"
 0x005ab6f0,289,gameapi/DynoSDK/Geoms/CompoundGeom.cpp,CompoundGeom::GetInertiaTensor,ps2,certain,"CompoundGeom vtable 0x5f1100 slot 15 (GetInertiaTensor virtual order from PS2 types.h, vtable[16])"
@@ -926,11 +926,11 @@ address,size,file,name,source,confidence,evidence
 0x005af060,13,gameapi/DynoSDK/Geoms/Geom.cpp,Geom::RemoveFromScene,ps2,likely,"Geom vtable 0x5f11b8 slot 17 (RemoveFromScene virtual order from PS2 types.h, vtable[18]); same address in vtables of BoxGeom/CapsuleGeom/ConvexMesh/EllipseGeom/GjkConvex/KdTerrain/MeshGeom/SphereGeom/TriangleGeom (ICF-folded)"
 0x005af070,44,gameapi/DynoSDK/Geoms/Geom.cpp,Geom::Geom,ps2,likely,"zeroes body/transform/material/collider, sets vtable 0x5f11b8, group 0, flags; called by every Geom ctor; PS2 Geom::Geom 112"
 0x005af0a0,31,gameapi/DynoSDK/Geoms/Geom.cpp,Geom::`scalar deleting destructor',ps2,certain,"Geom vtable 0x5f11b8 slot 0 (~ virtual order from PS2 types.h, vtable[1])"
-0x005af0c0,268,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,?,ours,guess,"272-byte AABB test (k 4, FLT_MAX) used only by DynoTri::SphereCast"
-0x005af1d0,396,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,?,ours,guess,400-byte tri test (NuVecCross) used only by DynoTri::SphereCast
+0x005af0c0,268,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,RayCastSphere,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
+0x005af1d0,396,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,RayCastCapsule,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005af360,443,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,RayCastTri,ps2,guess,NuVecCross ray/triangle with 1e-7 epsilon; called by KdTerrain::RayCast and MeshGeom::RayCast; PS2 RayCastTri 388
 0x005af520,264,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,RayCastAABB,ps2,guess,"272 bytes slab test, 1e-5 epsilon; called by KdTerrain::RayCast; PS2 RayCastAABB 260"
-0x005af630,387,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,?,ours,guess,400-byte geometry helper (0/1 consts) called only by GetManifoldSphereCapsule (probably ClosestPointOnLine-like)
+0x005af630,387,gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp,ClosestPointOnLine,ours,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005af7c0,103,gameapi/DynoSDK/Engine/EndPointList.cpp,?,ours,guess,112-byte helper called only by 0x5afba0
 0x005af830,12,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::EndPointList,ps2,likely,16-byte ctor called from BroadPhase ctor; PS2 EndPointList(void) 16 bytes
 0x005af840,141,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::AddPoint,ps2,likely,"141 bytes, memmove (0x5b7780) to open a slot; PS2 AddPoint(int,EndPoint&) 140 bytes"
@@ -941,7 +941,7 @@ address,size,file,name,source,confidence,evidence
 0x005afd10,446,gameapi/DynoSDK/Engine/EndPointList.cpp,EndPointList::MovePoint,ps2,guess,"called from Collider::SetMinMax (0x5ae430); PS2 MovePoint(int,float,short)"
 0x005afed0,794,gameapi/DynoSDK/Contact/ContactTriangleEllipse.cpp,GetManifoldTriangleEllipse,ps2,likely,called by GetManifoldEllipseMesh and TerrainEllipse; calls GetManifoldTriangleCapsule (0x5b1ed0); PS2 ContactTriangleEllipse
 0x005b01f0,111,gameapi/DynoSDK/Geoms/MeshGeom.cpp,MeshGeom::GetWorldTri,ps2,likely,NuVecMtxTransform of three vertices; called by the three *Mesh manifold wrappers; PS2 GetWorldTri 240
-0x005b0260,245,gameapi/DynoSDK/Geoms/MeshGeom.cpp,?,ours,guess,"245 bytes, called only by the MeshGeom ctor 0x5b1110 (CalculateExtents-like)"
+0x005b0260,245,gameapi/DynoSDK/Geoms/MeshGeom.cpp,MeshGeom::CalculateExtents,ps2,certain,"decompiled 2026-11-19 (was ?); see docs/roadmap.md"
 0x005b0360,686,gameapi/DynoSDK/Geoms/MeshGeom.cpp,MeshGeom::GetMinMax,ps2,certain,"MeshGeom vtable 0x5f1200 slot 4 (GetMinMax virtual order from PS2 types.h, vtable[5])"
 0x005b0610,838,gameapi/DynoSDK/Geoms/MeshGeom.cpp,MeshGeom::Render,ps2,certain,"MeshGeom vtable 0x5f1200 slot 5 (Render virtual order from PS2 types.h, vtable[6])"
 0x005b0960,439,gameapi/DynoSDK/Geoms/MeshGeom.cpp,MeshGeom::RayCast,ps2,certain,"MeshGeom vtable 0x5f1200 slot 7 (RayCast virtual order from PS2 types.h, vtable[8])"
@@ -951,7 +951,7 @@ address,size,file,name,source,confidence,evidence
 0x005b1170,285,gameapi/DynoSDK/Contact/ContactTriangleSphere.cpp,GetManifoldTriangleSphere,ps2,likely,called by GetManifoldSphereMesh and TerrainSphere; uses DynoTri sqr-distance 0x5a1980; PS2 ContactTriangleSphere
 0x005b1290,2838,gameapi/DynoSDK/Contact/ContactTriangleBox.cpp,GetManifoldTriangleBox,ps2,likely,called by GetManifoldBoxMesh and TerrainBox; 2.8KB SAT style with 0x5a7b80 clipping; PS2 ContactTriangleBox
 0x005b1db0,286,gameapi/DynoSDK/Geoms/TriangleGeom.cpp,TriangleGeom::UpdateMinMax,ps2,certain,"TriangleGeom vtable 0x5f0f38 slot 3 (UpdateMinMax virtual order from PS2 types.h, vtable[4])"
-0x005b1ed0,1548,gameapi/DynoSDK/Contact/ContactTriangleCapsule.cpp,GetManifoldTriangleCapsule,ps2,guess,called only by GetManifoldTriangleEllipse; PS2 ContactTriangleCapsule
+0x005b1ed0,1548,gameapi/DynoSDK/Contact/ContactTriangleCapsule.cpp,ClosestPointOnTriangle,ours,certain,"decompiled 2026-11-19 (was GetManifoldTriangleCapsule); see docs/roadmap.md"
 0x005b24e0,51,gameapi/DynoSDK/Geoms/TriangleGeom.cpp,TriangleGeom::Render,ps2,certain,"TriangleGeom vtable 0x5f0f38 slot 5 (Render virtual order from PS2 types.h, vtable[6])"
 0x005b2520,253,gameapi/DynoSDK/Geoms/TriangleGeom.cpp,TriangleGeom::Initialise,ps2,guess,NuVecCross+NuVecNorm builds triangle normal; called by GetManifoldTerrainConvex on a local TriangleGeom; PS2 Initialise(3 vecs)
 0x005b2620,186,gameapi/DynoSDK/Gjk/GjkSimplex.cpp,GjkSimplex::GetSimplex,ps2,certain,"decompiled 2026-11-19 (was PopFacet); see docs/roadmap.md"
