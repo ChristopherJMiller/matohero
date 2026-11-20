@@ -16,8 +16,9 @@ comparison. Errors:
     has no string literal: reccmp drops it, and with it the function it sits in;
   * a STRING marker whose literal isn't the text at its address in the original exe, e.g.
     a marker that went to the first of two literals on its line.
-  * a FUNCTION or STUB marker whose signature is wrapped onto more lines: reccmp reads only
-    the first and drops the function without an alert.
+  * a FUNCTION or STUB marker whose signature is wrapped onto more lines, or that isn't
+    directly above the function (e.g. above a struct the stub declares first): reccmp reads
+    only the next line and drops the function without an alert.
 Warnings: a non-static function name at two addresses (C++ overloads may share one); a
 GLOBAL whose name tools/hook.py reads differently from reccmp (hook.global_name), since
 the hook DLL binds globals by that name.
@@ -112,7 +113,10 @@ def wrapped_signatures(rel, lines):
         while j < len(lines) and (not lines[j].strip() or lines[j].lstrip().startswith("//")):
             j += 1
         sig = lines[j] if j < len(lines) else ""
-        if sig.count("(") != sig.count(")"):
+        if "(" not in sig:
+            # e.g. a stub's marker above the struct its member function needs
+            out.append((rel, j + 1, "MARKER_NOT_ON_FUNCTION", sig.strip()))
+        elif sig.count("(") != sig.count(")"):
             out.append((rel, j + 1, "WRAPPED_SIGNATURE", sig.strip()))
     return out
 
