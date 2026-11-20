@@ -152,3 +152,6 @@ extern unsigned int __security_cookie;
 /* d3d9.dll's import thunk. */
 // LIBRARY: BIONICLE 0x587df2
 // _Direct3DCreate9@4
+
+// LIBRARY: BIONICLE 0x5b4d90
+// _allshl

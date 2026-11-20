@@ -221,6 +221,83 @@ typedef struct AISCRIPTPROCESS_s {
     AISTATE *returnToState;
 } AISCRIPTPROCESS;
 
+/* aiscript.c: the parsed form of an AI script. */
+typedef struct AISCRIPTCONDITIONDEF_s AICONDITIONDEF;
+typedef struct AISCRIPTACTIONDEF_s AIACTIONDEF;
+
+struct AIREFSCRIPT_s {
+    NULISTLNK lnk;
+    char *name;
+    AISCRIPT *script;
+    char *returnstatename;
+    AISTATE *returnstate;
+    unsigned int checkglobalscripts : 1;
+    unsigned int checklevelscripts : 1;
+    NULISTHDR conditions;
+};
+
+typedef struct AICONDITION_s AICONDITION;
+struct AICONDITION_s {
+    NULISTLNK lnk;
+    float param;
+    char type;
+    char paramix;
+    unsigned short _and : 1;
+    unsigned short useparamix : 1;
+    unsigned short complexparam : 1;
+    char *paramarg;
+    char *arg;
+    void *varg;
+    AICONDITIONDEF *conditiondef;
+    char *nextstatename;
+    AISTATE *nextstate;
+    AICONDITION *paramCondition;
+};
+
+typedef struct AIACTION_s {
+    NULISTLNK lnk;
+    char **params;
+    int nparams;
+    AIACTIONDEF *actiondef;
+} AIACTION;
+
+typedef struct AICONDITIONMACRO_s {
+    NULISTLNK lnk;
+    char *name;
+    NULISTHDR conditions;
+} AICONDITIONMACRO;
+
+typedef struct AIACTIONMACRO_s {
+    NULISTLNK lnk;
+    char *name;
+    NULISTHDR actions;
+} AIACTIONMACRO;
+
+typedef struct AISCRIPTPARAMS_s {
+    char *name;
+    float default_value;
+} AISCRIPTPARAMS;
+
+typedef struct AICONSTPARAMS_s {
+    char name[32];
+    float default_value;
+} AICONSTPARAMS;
+
+struct AISCRIPT_s {
+    NULISTLNK lnk;
+    char *name;
+    char *derived_from;
+    NULISTHDR states;
+    AISCRIPTPARAMS scriptparams[4];
+    AISTATE *base;
+    unsigned int levelscript : 1;
+    unsigned int needs_deriving : 1;
+    unsigned int derived_from_level_script : 1;
+    NULISTHDR refscripts;
+    NULISTHDR conditionmacros;
+    NULISTHDR actionmacros;
+};
+
 typedef struct AIROW_s {
     AIPATHINFO pathinfo;
     NUVEC p;
@@ -492,12 +569,14 @@ typedef float GETMAXVIEWHEIGHTFN();
 typedef float GETMINVIEWHEIGHTFN();
 typedef int FINDALTERNATIVESPECIALOBJECT();
 typedef int AIACTIONPARSESPEED();
+typedef void SCRIPTPROCESSFIRSTTIMEACTION(struct AISYS_s *aisys, AIPACKET *ai, AISCRIPTPROCESS *processor);
 typedef int AIRESPAWNONPATH();
+typedef int AIBIGJUMPTODESTINATION(APIOBJECT *apiobj, NUVEC *dest);
 typedef void GAMEAILOAD();
 typedef int GAMEPARAMTOFLOAT();
 typedef int PREPARINGFORSPECIALMOVE();
 typedef int MIDSPECIALMOVE();
-typedef APIOBJECT *GETNAMEDAPIOBJECT();
+typedef APIOBJECT *GETNAMEDAPIOBJECT(struct AISYS_s *aisys, char *name);
 
 void AiSysUsePackFile(int b);
 void AiSysOnlyUsePakFile(int b);
@@ -570,6 +649,54 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
 AISYS *AISysLoad(VARIPTR *buff, VARIPTR *endbuff, int buffsize, NUGSCN *scene, char *levpath, char *levname, char *foldername);
 
 /* aiscript.c */
+enum {
+    AIMOVE_NONE = 0,
+    AIMOVE_TOWARDS = 1,
+    AIMOVE_RETREAT = 2,
+    AIMOVE_CIRCLE = 3,
+    AIMOVE_WANDER = 4,
+    AIMOVE_FORMATION = 5,
+    AIMOVE_TOWARDS_AVOIDCAMERA = 6,
+    AIMOVE_DIRECTLYTOWARDS = 7
+};
+
+typedef float AICONDITIONFN(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg);
+typedef void *AICONDITIONINITFN(AISYS *aisys, char *arg);
+typedef int AIACTIONFN(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char **params, int nparams, int init, float dt);
+
+struct AISCRIPTCONDITIONDEF_s {
+    char *name;
+    AICONDITIONFN *fn;
+    AICONDITIONINITFN *init;
+};
+
+struct AISCRIPTACTIONDEF_s {
+    char *name;
+    AIACTIONFN *fn;
+};
+
+extern NULISTHDR global_aiscripts;
+extern GAMEPARAMTOFLOAT *GameParamToFloatFn;
+extern AIBIGJUMPTODESTINATION *AIBigJumpToDestinationFn;
+extern SCRIPTPROCESSFIRSTTIMEACTION *ScriptProcessFirstTimeActionFn;
+extern AIACTIONPARSESPEED *AIActionParseSpeedFn;
+extern GETNAMEDAPIOBJECT *GetNamedAPIObjectFn;
+extern float ai_moveradius;
+extern int ai_usepackfile;
+extern GETVIEWRANGEFN *GetViewRangeFn;
+extern GETHEARDISTANCEFN *GetHearDistanceFn;
+extern GETMAXVIEWHEIGHTFN *GetMaxViewHeightFn;
+extern GETMINVIEWHEIGHTFN *GetMinViewHeightFn;
+void RegisterAIScriptActions(AIACTIONDEF *def);
+void RegisterAIScriptConditions(AICONDITIONDEF *def);
+AISCRIPT *AIScriptFind(AISYS *aisys, char *name, int can_use_default, int look_on_level_list, int look_on_global_list);
+void AIScriptInitConditions(AISYS *aisys);
+void AIScriptProcessorInit(AISYS *aisys, AIPACKET *ai, AISCRIPTPROCESS *processor, AICREATURE *aicreat, char *scriptname, char *startstatename, int can_use_default_script, AISCRIPT *aiscript, AISTATE *startstate);
+void AIScriptLoadAll(char *path, VARIPTR *buff, VARIPTR *endbuff, AISYS *aisys);
+int AIScriptSetBaseScriptStateByName(AISCRIPTPROCESS *processor, char *name);
+float AIParamToFloat(AISCRIPTPROCESS *processor, char *param);
+float AIParamToFloatEx(AIPACKET *ai, AISCRIPTPROCESS *processor, char *param);
+void FollowAPIObject(APIOBJECT *apiobj, APIOBJECT *tgtobj, unsigned char flags, float goalrange);
 AISTATE *AIStateFind(char *name, AISCRIPT *aiscript);
 void AIScriptLoadAllPakFile(void *pakfile, char *path, VARIPTR *buff, VARIPTR *endbuff, AISYS *aisys);
 int AIScriptSetStateByName(AISCRIPTPROCESS *processor, char *name);
