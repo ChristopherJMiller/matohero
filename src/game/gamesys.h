@@ -16,6 +16,8 @@ extern "C" {
 
 struct leveldata_s;
 struct pipwindow_s;
+struct chardef_s;
+typedef chardef_s CHARDEF;
 
 /* Other game files' classes (only the members gamesys.cpp calls). */
 #include "profile.h"
@@ -35,7 +37,9 @@ struct FPSPlayer {
     unsigned int ClimbWallMode : 1;
     char pad_694[0x6e0 - 0x694];
     VuVec Pos;
-    char pad_6f0[0x12a4 - 0x6f0];
+    char pad_6f0[0x1178 - 0x6f0];
+    float Field1178; /* set to 1.0 when the pickups are unlocked from the debug flag */
+    char pad_117c[0x12a4 - 0x117c];
     /* The current Toa, by element: 0 Tahu (fire: can walk on fire), 1 Gali (water: on
      * water)...; indexes the Toa weapon levels too. */
     int Toa;
@@ -100,31 +104,23 @@ struct LEVELSAVAIL {
     int LevelSetSlot[50];
 };
 
-/* One pickup of the level (the debug menu toggles its unlock state). */
-struct PICKUP {
-    char pad_000[0x23];
-    unsigned char State;
-    signed char UnlockId;
-};
-
-struct Unk6529e8 {
-    char pad_000[0x740];
-    int Field740;
-    PICKUP *GetNext(int Reset);
-};
-
 /* Placeholder layouts of other game files' data the debug menus read. */
 struct Unk64ce84 {
     char pad_0000[0x1f88];
     int PirakaCost[7];
-    char pad_1fa4[0x3e48 - 0x1fa4];
+    char pad_1fa4[0x3d18 - 0x1fa4];
+    /* The masks' character definitions (CHARDEF *at +0 of each). */
+    CHARDEF **MaskDef[6];
+    char pad_3d30[0x3e48 - 0x3d30];
     struct {
         int Cost;
         char pad_004[0x28];
     } ToaWeapon[6];
     char pad_3f50[0x3fa0 - 0x3f50];
     int Field3fa0;
-    char pad_3fa4[0x40b0 - 0x3fa4];
+    char pad_3fa4[0x40a4 - 0x3fa4];
+    CHARDEF *BossMaskDef;
+    char pad_40a8[0x40b0 - 0x40a8];
     int Field40b0;
 };
 

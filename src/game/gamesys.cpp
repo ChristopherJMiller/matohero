@@ -2,6 +2,7 @@
 
 #include "gui/guimaker/guimaker.h"
 #include "support.h"
+#include "pickup.h"
 
 extern "C" {
 #include "folded.h"
@@ -81,7 +82,6 @@ struct VuVecData;
 extern VuVecData v000;
 extern int DAT_0064e498;
 extern LevelManager *DAT_006517c0;
-extern Unk6529e8 *DAT_006529e8;
 extern char *DAT_006509e8;
 extern float FRAMETIME;
 void ChangeLevel(char *name, int arg);
@@ -478,7 +478,7 @@ int GameSystem::CanPause() {
             return 0;
         }
     }
-    if (DAT_006529e8 != NULL && DAT_006529e8->Field740 > 0) {
+    if (ThePickupManager != NULL && ThePickupManager->PickupBossMask > 0) {
         return 0;
     }
     if (DisabledPause != 0) {
@@ -1327,15 +1327,15 @@ static void ChangeDifficultyMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int bu
 /* Toggles the state of every pickup with the item's unlock id (0 <-> 1; 2 stays). */
 // FUNCTION: BIONICLE 0x44dce0
 static void cbEdTogglePickupUnlock(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    PICKUP *p;
+    LEGOSTATIC *p;
 
-    DAT_006529e8->GetNext(1);
-    p = DAT_006529e8->GetNext(0);
+    ThePickupManager->GetNextUnlockPickup(1);
+    p = ThePickupManager->GetNextUnlockPickup(0);
     while (p != NULL) {
-        if (p->UnlockId == item->uval && p->State != 2) {
-            p->State = (p->State == 0);
+        if (p->UnlockId == item->uval && p->BeenCollected != 2) {
+            p->BeenCollected = (p->BeenCollected == 0);
         }
-        p = DAT_006529e8->GetNext(0);
+        p = ThePickupManager->GetNextUnlockPickup(0);
     }
 }
 
@@ -1343,7 +1343,7 @@ static void cbEdTogglePickupUnlock(EDUIMENU *menu, EDUIITEM *item, unsigned int 
 static void PickupUnlocksMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     char buf[0x20];
     EDUIMENU *sub;
-    PICKUP *p;
+    LEGOSTATIC *p;
     int count;
 
     // STRING: BIONICLE 0x5ccb0c
@@ -1352,15 +1352,15 @@ static void PickupUnlocksMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     edui_last_item->text_alignment = 2;
     if (sub != NULL) {
         count = 0;
-        DAT_006529e8->GetNext(1);
-        p = DAT_006529e8->GetNext(0);
+        ThePickupManager->GetNextUnlockPickup(1);
+        p = ThePickupManager->GetNextUnlockPickup(0);
         while (p != NULL) {
             // STRING: BIONICLE 0x5ccafc
             sprintf(buf, "%d) Unlock %d", count, p->UnlockId);
-            eduiMenuAddItem(sub, eduiItemToggleCreate(p->UnlockId, &DAT_006052ec, p->State != 0, p->UnlockId + 1, cbEdTogglePickupUnlock, buf));
-            edui_last_item->highlight = (p->State == 2);
+            eduiMenuAddItem(sub, eduiItemToggleCreate(p->UnlockId, &DAT_006052ec, p->BeenCollected != 0, p->UnlockId + 1, cbEdTogglePickupUnlock, buf));
+            edui_last_item->highlight = (p->BeenCollected == 2);
             count++;
-            p = DAT_006529e8->GetNext(0);
+            p = ThePickupManager->GetNextUnlockPickup(0);
         }
         if (count == 0) {
             // STRING: BIONICLE 0x5ccae8

@@ -414,6 +414,8 @@ extern CHARMODULEINFO char_modules[32];
 extern NULSTHDR *charinst_pool;
 void charbaseModuleFree(CHARINST *i);
 void charbaseFreeInst(CHARINST *ci);
+int charbaseUpdateInst(CHARINST *i, float time_inc);
+int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval);
 void charbaseModuleAlloc(CHARINST *i);
 CHARINST *charbaseAllocInstByCharDef(CHARDEF *cd);
 void charbaseModuleUpdate(CHARINST *i);
