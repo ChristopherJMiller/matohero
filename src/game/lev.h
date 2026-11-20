@@ -6,6 +6,7 @@ extern "C" {
 #include "numath.h"
 #include "nugscn.h"
 #include "nufpar.h"
+#include "gcutscn.h"
 }
 #include "support.h"
 #include "shootable.h"
@@ -106,7 +107,12 @@ struct CutInfo;
 struct creaturedata_s {
     char pad_000[0x2a8];
     /* 0x2a8 */ unsigned int IsBoss;
-    char pad_2ac[0x788 - 0x2ac];
+    char pad_2ac[0x554 - 0x2ac];
+    /* 0x554 */ int CharWallViewType;
+    /* 0x558 */ float CharWallHeightOffset;
+    /* 0x55c */ float CharWallCamDist;
+    /* 0x560 */ struct chardef_s *CharDef;
+    char pad_564[0x788 - 0x564];
     /* 0x788 */ int DiffRemapIndxA;
     /* 0x78c */ int DiffRemapIndxB;
 };
@@ -134,8 +140,7 @@ struct PUZZLE;
 struct PUZZLESEGMENT;
 struct FORCEFIELDINIT;
 struct PUZZLESFROMREF;
-struct NUGCUTSCENE;
-struct instNUGCUTSCENE;
+struct instNUGCUTSCENE_s;
 struct AIMESSAGE;
 struct PUZZLEREFCUTSCENES;
 
@@ -280,7 +285,7 @@ struct PUZZLESEGMENT {
     /* 0x10c */ int MagnetMode;
     /* 0x110 */ int CanisterHiddenId;
     /* 0x114 */ char *CutsceneName;
-    /* 0x118 */ instNUGCUTSCENE *ICut;
+    /* 0x118 */ instNUGCUTSCENE_s *ICut;
     /* 0x11c */ SHOOTABLE *Shootable;
     /* 0x120 */ float PlayRate;
     /* 0x124 */ float YOff;

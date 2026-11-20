@@ -45,7 +45,10 @@ struct FPSPlayer {
     int Toa;
     char pad_12a8[0x12c8 - 0x12a8];
     float Health;
-    char pad_12cc[0x17f0 - 0x12cc];
+    char pad_12cc[0x1740 - 0x12cc];
+    /* A second player position (the front end's map room doors face it). */
+    float Pos1740[3];
+    char pad_174c[0x17f0 - 0x174c];
     GenWeapon *Weapon[6];
     void TakeEdgeCollisionDamage();
     void PickupMask(int Id, int Flag);
@@ -54,11 +57,14 @@ struct FPSPlayer {
     void SetHealth(float Health, int Flags);
 };
 
-/* The cutscene manager (only what the level manager reads). */
+/* The cutscene manager (cutscn.cpp): only the members the game files call. Play is
+ * cutscn.cpp's Trigger (0x420290). */
 struct CUTSCENE;
+struct instNUGCUTSCENE_s;
 struct CutSceneManager {
     CUTSCENE *Find(unsigned int Node);
-    void Play(CUTSCENE *Cs, int a, int b, int c, int d, int e, int f, int g, int h, int i);
+    void Play(CUTSCENE *Cs, VuMtx *mtx, int forwards, int waitatend, int reset, int jump_to_end, char *audio_name, int sfxid, VuVec *sfxpos, int cut_none);
+    instNUGCUTSCENE_s *FindCutSceneInst(char *name);
     char pad_000[0xa0];
     int Field0a0;
     int Field0a4;
@@ -104,8 +110,59 @@ struct LEVELSAVAIL {
     int LevelSetSlot[50];
 };
 
+/* The game pad's state for one frame (PS2: gamepad_s, 0x40 bytes; the PC's is the same). */
+struct gamepad_s {
+    float DebugFloat[4];
+    int DebugInt[4];
+    float Turn;
+    float Move;
+    float Strafe;
+    float FreeLookX;
+    float FreeLookY;
+    float MouseX;
+    float MouseY;
+    unsigned int ChangeCharacter : 1;
+    unsigned int NextCharacter : 1;
+    unsigned int PrevCharacter : 1;
+    unsigned int FirePrimary : 1;
+    unsigned int CrouchAim : 1;
+    unsigned int AlterZoom : 1;
+    unsigned int DebugRun : 1;
+    unsigned int MenuUp : 1;
+    unsigned int MenuRight : 1;
+    unsigned int MenuDown : 1;
+    unsigned int MenuLeft : 1;
+    unsigned int MenuActivate : 1;
+    unsigned int MenuCancel : 1;
+    unsigned int MenuCheat : 1;
+    unsigned int SpecialAbility : 1;
+    unsigned int SpecialAbilityDB : 1;
+    unsigned int MenuLeftNoDB : 1;
+    unsigned int MenuRightNoDB : 1;
+    unsigned int MoveOrFreeLook : 1;
+    unsigned int ActivateGoldMode : 1;
+    unsigned int StrafeLock : 1;
+    unsigned int rastickl_db : 1;
+    unsigned int rastickr_db : 1;
+    unsigned int rasticku_db : 1;
+    unsigned int rastickd_db : 1;
+    unsigned int AnyButtonPressed : 1;
+    unsigned int BringOnHud : 1;
+};
+
+/* A background load request (download.cpp). */
+struct DOWNLOADINFO {
+    void (*Func)(DOWNLOADINFO *Info);
+    int BGAction;
+    int BGParamA;
+    int BGParamB;
+};
+
 /* Placeholder layouts of other game files' data the debug menus read. */
 struct Unk64ce84 {
+    int BGLoading();
+    void BGPostRequest(int Priority, DOWNLOADINFO *Info);
+    void BGPostRequest(int Priority, int Type, int ParamA, int ParamB);
     char pad_0000[0x1f88];
     int PirakaCost[7];
     char pad_1fa4[0x3d18 - 0x1fa4];

@@ -29,7 +29,7 @@ struct PUZZLE;
 struct PUZZLESEGMENT;
 struct CONTEXTMOVEINIT;
 struct FORCEFIELDINIT;
-struct BURNSET;
+struct burnset_s;
 struct COLLSPLINE;
 struct ABILITYINIT;
 struct CONTEXTCAMERAINIT;
@@ -203,7 +203,7 @@ struct GameProgressList {
 
 struct LevelManager : Thing {
     void *rtl;
-    BURNSET *burnset;
+    burnset_s *burnset;
     int rtldirhandle;
     NUVEC *rtldir;
     NUHSPECIAL special_object_handle[32];

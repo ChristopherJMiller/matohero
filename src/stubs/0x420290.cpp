@@ -1,6 +1,5 @@
 #include "gamesys.h"
-struct CUTSCENE;
 
 // STUB: BIONICLE 0x420290
-void CutSceneManager::Play(CUTSCENE *Cs, int a, int b, int c, int d, int e, int f, int g, int h, int i) {
+void CutSceneManager::Play(CUTSCENE *Cs, VuMtx *mtx, int forwards, int waitatend, int reset, int jump_to_end, char *audio_name, int sfxid, VuVec *sfxpos, int cut_none) {
 }
