@@ -1842,6 +1842,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       and destructor, `InitSlots` `0x432f50`, the zone table's callbacks.
       `ButtonWall::Init` `0x435650` and `CShopRoom::Initialise` `0x4375f0` are stubs.
 
+- [ ] `game/LoadingScreen.cpp` part 1 (from `0x47f5b0`; `0x47f310`–`0x47f5ac` is levelmgr's; a
+      Sonnet worker): 5 exact (`ProcessBuildInfoStage`, `ResetSparkleTimer`,
+      `PlayStatusSfx`, `ProcessSparkleSfx`, `LoadingScreenLoop_NoBgLoad`), `InfoScreenLoop`
+      96.6% (`Game.InsidePreLoop`). ~26 left, to about `0x484e28`
+      (`LoadingScreenLoop_NewStatus` is 3 KB). Placeholders `0x64e660` (Game+0x588) and
+      `0x64e1f8` (Game+0x120) sit inside `Game`: folding them into fields needs one change
+      across gamesys/levelmgr/... (their users drop if done piecemeal).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
