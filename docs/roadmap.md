@@ -1799,6 +1799,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `FPSPlayer+0x12a4` is the current Toa (`Toa`: walking on fire or water, and the
       weapon-level index).
 
+- [ ] `game/levelmgr.cpp` part 1 (from `0x46dff0`, a Sonnet worker): 47 of 83 exact. Owns
+      `LevelManager` (levelmgr.h; PC layout: PS2 offsets to `GuiOffSplines` 0x994, then 0x10
+      lower; size 0x2200): lights, day/night, checkpoints, context camera, cutscene trigger
+      splines, level progress, puzzles, footprints, halos (`SetLights` 3,093 calls in the
+      smoke test). `SHOOTABLEINIT` moved to shootable.h. Near (85–99%): `FindAutoPickup`,
+      the `Render*` helpers, `ProcessCheckpoints`, `ProcessComplexShadows` (the original
+      divides 25.0/4.0 at run time). Left (part 2): the shootables (SHOOTABLE's PC layout
+      is shifted −8 somewhere before 0xd4), abilities, context movement and edge
+      collision, `ProcessFaceOn3D` (stub), `BeginLevel`/`Initialise`, the constructor and
+      destructor, the puzzle state machines, `DayNightStuff::CheckSplines`/`Process`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

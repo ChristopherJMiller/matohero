@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A copied 4-float constant (`mov [..], [0x604b30]`) is a non-const, non-static global
+  array**; a `static const` one folds into immediates (`ProcessComplexShadows`).
+- **Read a field's offset from the compiler**: `char (*x)[offsetof(T, f) + 1] = 1;` fails
+  with the array size in the error.
 - **A free function's return type is part of its decorated name**: a local declaration
   with the wrong return type gives an unresolved external, not a warning
   (`RemoveDependanciesThings`).
