@@ -1,0 +1,191 @@
+#ifndef GAMESYS_H
+#define GAMESYS_H
+
+extern "C" {
+#include "nutypes.h"
+#include "numtl.h"
+#include "nupad.h"
+}
+
+/* game/gamesys.cpp: the game's top-level system object (PS2: Bionicle.ps2/gamesys.cpp).
+ * Names are the PS2 prototype's (orig/ps2proto/stdump/types.h); offsets are the PC's: the
+ * vtable pointer comes first (the PS2 has it last), so most offsets are the PS2's plus 4,
+ * and the PC has more fields further down (the pad recorder is 0x1c later). Only what
+ * gamesys.cpp touches is spelled out. */
+
+struct leveldata_s;
+struct pipwindow_s;
+
+/* Other game files' classes (only the members gamesys.cpp calls). */
+struct Profile {
+    void InitialiseOnce(VARIPTR *Buff, VARIPTR End);
+    int BlockingMenuInProgress();
+    int GetPrefWideScreen();
+    void Func_49c6b0();
+};
+
+struct LevelManager {
+    char pad_0000[0x21d8];
+    float Field21d8;
+    char pad_21dc[0x1c];
+    int Field21f8;
+    void SetDefaultComplexShadows();
+};
+
+/* The available levels' table (PS2: levelsavail_s; the layout here is only what is used). */
+struct LEVELSAVAIL {
+    char pad_000[0xc];
+    int Field00c;
+    char pad_010[0x690];
+    int Field06a0[50];
+    int Field0768[50];
+    char pad_830[0xa88 - 0x830];
+    int Field0a88[50];
+    int Field0b50[50];
+};
+
+struct Unk6529e8 {
+    char pad_000[0x740];
+    int Field740;
+};
+
+struct DebugSupport {
+    void Initialise(VARIPTR *Pntr, VARIPTR End);
+    void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    void Draw();
+};
+
+/* The memory watch tree (the debug menu's memory use per area). */
+struct memwatch_s {
+    char *Name;
+    int MemUsed;
+    unsigned int Start;
+    unsigned int Stop;
+    int Permanant;
+    memwatch_s *Next;
+    memwatch_s *Child;
+    memwatch_s *Parent;
+};
+
+typedef memwatch_s MEMWATCH;
+
+struct GameSystem {
+    /* 0x000 */ void *vptr;
+    /* 0x004 */ int IsPaused;
+    /* 0x008 */ int PausePending;
+    /* 0x00c */ int IsOnStatusScreen;
+    /* 0x010 */ unsigned short SuppressFireButton : 1;
+    unsigned short DisabledPause : 1;
+    unsigned short unused : 14;
+    char pad_012[0x2];
+    /* 0x014 */ void *CarsAvailable;
+    /* 0x018 */ LEVELSAVAIL *LevelsAvailable;
+    /* 0x01c */ int NeedToSetScreenOffsets;
+    /* 0x020 */ float HoldBlackAfterBlockingTimer;
+    /* 0x024 */ NUMTL *LoadingScreenMtl[8];
+    /* 0x044 */ NUMTL *LoadingMasksMtl[6];
+    /* 0x05c */ int LoadingScreenTexId[8];
+    /* 0x07c */ int LoadingMasksTexId[6];
+    char pad_094[0x8];
+    /* 0x09c */ VARIPTR LoadingScreenBufferStart;
+    /* 0x0a0 */ VARIPTR LoadingScreenBufferPntr;
+    /* 0x0a4 */ VARIPTR LoadingScreenBufferEnd;
+    /* 0x0a8 */ VARIPTR LoadingMasksStart;
+    /* 0x0ac */ VARIPTR LoadingMasksPntr;
+    /* 0x0b0 */ VARIPTR LoadingMasksEnd;
+    char pad_0b4[0x4];
+    /* 0x0b8 */ int SoftReset;
+    /* 0x0bc */ int HardwareCheckState;
+    /* 0x0c0 */ int BlockXButtonTillReleased;
+    char pad_0c4[0x18];
+    /* 0x0dc */ int ReturnToNewGameMainMenu;
+    /* 0x0e0 */ int WasFromNewGameMainMenu;
+    /* 0x0e4 */ MEMWATCH *MemoryWatchCurrent;
+    /* 0x0e8 */ MEMWATCH *MemoryWatchFirst;
+    /* 0x0ec */ int MemWatchMemPermanent;
+    /* 0x0f0 */ int NumPortalRooms;
+    /* 0x0f4 */ char *PortalRoomList;
+    char pad_0f8[0x4];
+    /* 0x0fc */ float AttractTimer;
+    /* 0x100 */ int NoMemCardCheckRequired;
+    /* 0x104 */ int DemoPan;
+    char pad_108[0x8];
+    /* 0x110 */ char *LevelName;
+    char pad_114[0xc];
+    /* 0x120 */ char *GenFlags;
+    char pad_124[0x3c];
+    /* 0x160 */ int ReserveMemSize;
+    char pad_164[0x134];
+    /* 0x298 */ int Quitting;
+    /* 0x29c */ float QuittingVal;
+    /* 0x2a0 */ float QuitBlackHoldTimer;
+    char pad_2a4[0xcc];
+    /* 0x370 */ int ScriptPrint;
+    char pad_374[0x50];
+    /* 0x3c4 */ int QuitFlag3c4;
+    /* 0x3c8 */ int QuitFlag3c8;
+    char pad_3cc[0x10];
+    /* 0x3dc */ int LevelSlotToLoad;
+    char pad_3e0[0x20];
+    /* 0x400 */ int NoEffects;
+    char pad_404[0x124];
+    /* 0x528 */ int TintStrength0;
+    char pad_52c[0x8c];
+    /* 0x5b8 */ int RecMode;
+    /* 0x5bc */ int RecIndx;
+    /* 0x5c0 */ int RecActive;
+    /* 0x5c4 */ int PadRecBufferSize;
+    /* 0x5c8 */ char *PadRecBuffer;
+    /* 0x5cc */ float AttractFadeOut;
+
+    void OkToCheckHardware();
+    int HardwareCheckCompleted();
+    int BlockingTrcMenu(int MemCardAsWell);
+    void Initialise(VARIPTR *Pntr, VARIPTR End);
+    int MaxGenFlag();
+    int SetGenFlag(char *Name, int Val);
+    void ExitGame(int reason);
+    void ReadyToPlay();
+    void GameQuitted();
+    void SetScreenOffsets(int Now);
+    void ProcessQuitting();
+    void LoadFailed();
+    void Render(pipwindow_s *PipWindow);
+    void RenderPostFx(pipwindow_s *PipWindow);
+    void PostRender(pipwindow_s *PipWindow);
+    void LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, int NumFiles, int a5,
+                           VARIPTR *Pntr, int Size, void *a8, void *a9, void *a10);
+    void DumpLoadingScreen(VARIPTR *End, int ResetEnd, int numScreens, int *TexIds,
+                           NUMTL **p_Mtl, int *Slot, VARIPTR *SavedEnd);
+    void LevelPreLoad(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    void Display();
+    void Effects();
+    void Pause(int pause);
+    int Paused();
+    int CanPause();
+    void UpdatePauseFlagAtEndOfFrame();
+    void ExitLevel(leveldata_s *Lev, int Completed);
+    void ResetGame();
+    void RemoveDependancies(int DepType, int Id);
+    void SetupRoomVisList(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void GetParamInfo(int id, char **name, float **ptr);
+    void AddAnalogueStickToDpad(NUPAD *Pad, unsigned int *paddata, unsigned int *paddata_db);
+    MEMWATCH *NextFreeMemWatch(char *Name);
+    void MemWatchResetToPermMem();
+    void MemWatchStart(char *Name);
+    void MemWatchStop();
+    void LoadLoadingScreen1(char *FileName, int a5, VARIPTR *Pntr, int Size);
+    void LoadLoadingMasks(int a5, VARIPTR *Pntr, int Size);
+    void RemoveTempOnly();
+    void AddOnceOnly(VARIPTR *Pntr, VARIPTR *End);
+    void AddLevelOnly(VARIPTR *Pntr, VARIPTR *End);
+};
+
+/* gamesys.cpp's globals and other game files' (placeholder names are DAT_<address>). */
+
+extern GameSystem Game;
+extern Profile TheProfile;
+extern DebugSupport GameDebug;
+
+#endif

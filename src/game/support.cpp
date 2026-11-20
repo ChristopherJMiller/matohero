@@ -93,10 +93,7 @@ public:
     virtual void Activate(int b);
 };
 
-struct GameSystem {
-    int RemoveDependancies(int DepType, int Id);
-};
-extern GameSystem Game;
+#include "gamesys.h"
 
 /* True if the point is strictly inside the box on all three axes (register arguments:
  * the original passes them in ecx, edx and esi). */

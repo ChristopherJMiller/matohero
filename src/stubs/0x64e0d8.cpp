@@ -1,7 +1,4 @@
-/* The game system object. */
-struct GameSystem {
-    int RemoveDependancies(int DepType, int Id);
-};
+#include "gamesys.h"
 
 // GLOBAL: BIONICLE 0x64e0d8
 GameSystem Game;
