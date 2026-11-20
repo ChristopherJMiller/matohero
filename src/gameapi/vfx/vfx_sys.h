@@ -14,6 +14,7 @@
 #include "nugscn.h"
 #include "gcutscn.h"
 #include "numtl.h"
+#include "nuqfnt.h"
 
 typedef enum {
     VFX_PARTICLE = 0,
@@ -167,6 +168,8 @@ typedef struct VFX_DATA_s {
 
 extern VFX_DATA *vfx_data;
 extern int editing_vfx_timeline; /* PS2: vfx_ed.c */
+extern VFX_DESC *editing_vfx; /* the VFX open in the editor (PS2: vfx_ed.c) */
+extern NUQFNT *vfx_qfont; /* the editor's font (PS2: vfx_ed.c) */
 extern int disable_level_draw;
 extern NUMTL *numtl_vfx_alpha; /* the editor's alpha material (PS2: vfx_ed.c); VFX_Init creates it here on PC */
 
@@ -209,6 +212,7 @@ int VFX_IsPlaying(int id);
 void VFX_Release(int id);
 int VFX_GetCount(void);
 char *VFX_GetName(int id);
+VFX_DESC *VFX_GetByNum(int id);
 int VFX_TriggerByName(char *vfx_name, NUMTX *mtx);
 int VFX_Trigger(int vfx_id, NUMTX *mtx);
 
