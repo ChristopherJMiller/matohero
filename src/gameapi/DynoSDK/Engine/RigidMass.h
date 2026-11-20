@@ -22,9 +22,15 @@ struct RigidMass : DynoMem<RigidMass> {
 
     RigidMass(float Mass, VuVec &Extents); /* a box's mass and inertia */
     RigidMass(float Mass, float Radius); /* a sphere's */
+    RigidMass(float Mass, VuMtx &Inertia); /* from an inertia tensor */
+    void SetCentreOfMass(VuVec &Com);
     void SetTransform(VuMtx *T);
     void Reset();
     void BodgeVelocities(VuMtx &OldT, VuMtx &NewT, float invdt);
 };
+
+/* Shifts an inertia tensor to a centre of mass offset by `Offset` (the parallel axis
+ * theorem; 0x5ab540, name ours). */
+void InertiaParallelAxis(VuMtx &I, float Mass, VuVec &Offset);
 
 #endif

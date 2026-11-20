@@ -10,6 +10,7 @@ extern "C" {
 #include "Toolkit/Memory.h"
 #include "Toolkit/ListNode.h"
 #include "Engine/Island.h"
+#include "Engine/DynoSetData.h"
 #include "Engine/Collider.h"
 #include "Engine/Material.h"
 #include "Geoms/Geom.h"
@@ -19,9 +20,18 @@ extern "C" {
 #include "Engine/RigidMass.h"
 #include "Entities/RigidBody.h"
 #include "Entities/SpecialObj.h"
+#include "Geoms/CapsuleGeom.h"
+#include "Geoms/ConvexMesh.h"
+#include "Geoms/CompoundGeom.h"
+#include "Joints/BallJoint.h"
+#include "Joints/HingeJoint.h"
 
+struct Encounter;
 struct BroadPhase : DynoMem<BroadPhase> {
-    char Layout[0x38];
+    char Layout[0x2c];
+    int NumEncounters;
+    int MaxEncounters;
+    struct Encounter *EncounterList;
 
     BroadPhase(int MaxColliders, int MaxEncounters);
     void RenderColliders();
@@ -29,9 +39,16 @@ struct BroadPhase : DynoMem<BroadPhase> {
     void RemoveCollider(Collider *C);
     int AABBCastColliders2D(DynoRay &Ray, VuVec &Extents, Collider **List, int MaxColliders);
 };
+struct Encounter {
+    Collider *C0;
+    Collider *C1;
+    int Type;
+};
 struct Constraint;
 struct Platform : ListNode<Platform>, DynoMem<Platform> {
     RigidBody *Body;
+
+    Platform(dynoPlatform &P, NUGSCN *Gscene, bool Debug);
 };
 
 /* gameapi/DynoSDK/Engine/DynoScene.cpp: the physics scene. PS2 names; the PC layout has no
@@ -127,6 +144,8 @@ struct DynoScene : DynoMem<DynoScene> {
     Geom *OldSphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsigned short GroupMask);
     Geom *RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsigned short GroupMask);
     Geom *SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsigned short GroupMask);
+    Geom *OldBionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsigned short GroupMask);
+    Geom *BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsigned short GroupMask);
     int GetAllBodies(int MaxBodies, RigidBody **Array);
     void SetGroupPriority(char Group, bool High);
     void EnableAllGroups();
@@ -141,5 +160,17 @@ struct DynoScene : DynoMem<DynoScene> {
     void RenderIslands();
     void RenderInstances();
 };
+
+/* The Agent constructor, inline everywhere: the shape with the lower type comes first. */
+__inline Agent::Agent(Geom *a, Geom *b) {
+    MyIsland = 0;
+    if (a->Type < b->Type) {
+        GeomA = a;
+        GeomB = b;
+    } else {
+        GeomA = b;
+        GeomB = a;
+    }
+}
 
 #endif

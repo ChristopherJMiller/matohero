@@ -76,7 +76,7 @@ struct Geom {
     virtual Geom *Clone();
     virtual float Volume();
     virtual void GetCentreOfMass(VuVec &com);
-    virtual void GetInertiaTensor(float *t);
+    virtual void GetInertiaTensor(float Mass, VuMtx &I);
     virtual bool AddToScene(DynoScene *Scene);
     virtual void RemoveFromScene(DynoScene *Scene);
 };

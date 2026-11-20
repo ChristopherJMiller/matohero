@@ -52,11 +52,15 @@ struct Agent : ListNode<Agent>, DynoMem<Agent> {
     Island *MyIsland;
     LinkedList<ContactJoint> Joints;
 
+    Agent(Geom *a, Geom *b);
     void RenderManifold();
 };
 
 /* gameapi/DynoSDK/Joints/Joint.cpp: the PC has the vtable first. */
 struct Joint : ListNode<Joint> {
+    bool Enabled;
+    RigidBody *Body1;
+    RigidBody *Body2;
     virtual void Render();
 };
 

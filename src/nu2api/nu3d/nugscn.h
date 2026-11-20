@@ -534,7 +534,7 @@ struct nugscn_s {
     void *KdTerrainBlock; /* PS2 names; the PS2 also has SpecialDataBlock */
     void *TerrainKd;
     void *DynoBlock;
-    void *DynoBlock2;
+    struct DynoSetData *DynoBlock2; /* gameapi/DynoSDK/Engine/DynoSetData.h */
 };
 
 /* Handle to a special: one of special/special_obj is set. */
