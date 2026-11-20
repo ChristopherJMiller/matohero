@@ -1850,6 +1850,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x64e1f8` (Game+0x120) sit inside `Game`: folding them into fields needs one change
       across gamesys/levelmgr/... (their users drop if done piecemeal).
 
+- [ ] `game/player.cpp` part 1 (`0x48e950`–`0x499150`, a Sonnet worker): 8 exact (the
+      character-slot getters, `ActivateLetterbox`, `GetGoldPrice`, `ZamorWindowActivate`,
+      `ForceLookAtTarget`, `GetCurrentWeaponAttrib`), `IsHUDRequired` 71%. Owns
+      `FPSPlayer` (player.h; PS2 names, PC = PS2 + 0x10 from `GoldModePrice` 0x1160 to the
+      weapons; `Weapon[7]` at 0x17f0; vtable `0x5d5498`, size unknown). Renamed across
+      src/game: `Toa` → `CurrentCharacterSlot`, `Health` → `PlayerHealth`, `Field1178` →
+      `ActivateLevelCompleteFlagTimer`, `Pos1740` → `UseCamMtx.m[3]`. Left: from
+      `ActivateHUD` `0x48ec30` on (`ProcessFreeLook`, `Terrain`, `ProcessTarget`,
+      `ProcessMove`...), the gaps `0x48e950`–`0x48ea20`, the constructor/destructor
+      (`0x498940`/`0x498890`; `DAT_00652cbc` is still a placeholder).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Check a layout at compile time with `(int)offsetof(...)`**: a plain `offsetof` is
+  `size_t`, so a negative-size check array wraps and passes (a 0x10 shift in FPSPlayer went
+  unnoticed for a build).
+- **A `.data` float static has its initial value in the exe** (`GoldPrice` 650.0f at
+  `0x6059a4`): read the bytes and initialise the definition.
 - **A placeholder global inside a known object splits it for reccmp**: the original's
   accesses past it show as raw addresses, so functions using the object's later fields
   drop (and in our build the placeholder is separate memory). Use the object's field
