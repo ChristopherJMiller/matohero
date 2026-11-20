@@ -20,12 +20,27 @@ struct RigidMass : DynoMem<RigidMass> {
     int Damped : 1;
     VuMtx *WorldInertia;
 
+    RigidMass(); /* the default: Initialise */
     RigidMass(float Mass, VuVec &Extents); /* a box's mass and inertia */
     RigidMass(float Mass, float Radius); /* a sphere's */
     RigidMass(float Mass, VuMtx &Inertia); /* from an inertia tensor */
+    float GetMass();
+    void SetMass(float kgmass);
     void SetCentreOfMass(VuVec &Com);
+    void SetInertia(float iXX, float iYY, float iZZ);
+    void SetInertia(VuMtx &LocalInertia);
+    void SetBoxInertia(float mass, VuVec &Extents);
+    void SetSphereInertia(float mass, float Radius);
+    void ApplyImpulseForce(VuVec &Force);
+    void ApplyImpulseForce(VuVec &Force, VuVec &WorldPoint);
+    void ApplyContactImpulse(VuVec &WorldPoint, VuVec &Normal, VuVec &Velocity, float PMass, float Restitution);
+    void IntegrateVelocity(float dt);
+    void IntegratePosition(float dt);
     void SetTransform(VuMtx *T);
+    void GetTransform(VuMtx *T);
     void Reset();
+    void Initialise();
+    void CalculateWorldInertia(VuMtx &WorldInertia);
     void BodgeVelocities(VuMtx &OldT, VuMtx &NewT, float invdt);
 };
 

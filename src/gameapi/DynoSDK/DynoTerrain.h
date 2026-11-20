@@ -59,18 +59,20 @@ struct DynoTri {
     short GetTerrainFilter() {
         return *(short *)&Verts[1].w;
     }
+    void CalculateNormal();
+    // FUNCTION: BIONICLE 0x59c8a0
+    void Init(VuVec &A, VuVec &B, VuVec &C) {
+        Verts[0] = A;
+        Verts[1] = B;
+        Verts[2] = C;
+        CalculateNormal();
+    }
+    void Init(VuVec &A, VuVec &B, VuVec &C, short Type, short Filter);
+    float SqrDistance(VuVec &P, VuVec &ClosestPoint);
     bool RayCast(DynoRay &ray, RayResult &result, RayFlags flags);
+    bool SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags);
 };
 
-/* The kd-tree terrain collision geometry (only its methods the game's terrain layer
- * calls). */
-struct KdTerrain : DynoMem<KdTerrain> {
-    char Layout[0x80]; /* the Geom and the terrain's tables: gameapi/DynoSDK/Geoms/KdTerrain.cpp */
-
-    KdTerrain(void *Descriptor);
-    unsigned short GetFilterMask();
-    void SetFilterMask(unsigned short mask);
-    int GetTrisNearVerticalLine(VuVec &origin, DynoTri *tri_list, int max_tris);
-};
+struct KdTerrain;
 
 #endif

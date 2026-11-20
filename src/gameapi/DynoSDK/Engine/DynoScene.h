@@ -16,6 +16,7 @@ extern "C" {
 #include "Geoms/Geom.h"
 #include "Geoms/BoxGeom.h"
 #include "Geoms/SphereGeom.h"
+#include "Geoms/KdTerrain.h"
 #include "Geoms/EllipseGeom.h"
 #include "Engine/RigidMass.h"
 #include "Entities/RigidBody.h"

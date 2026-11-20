@@ -59,6 +59,7 @@ struct Geom {
         UpdateMinMax();
     }
 
+    Geom();
     bool OverlapsAABB(VuVec &Min, VuVec &Max);
 
     virtual ~Geom();

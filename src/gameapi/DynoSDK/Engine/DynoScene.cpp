@@ -481,7 +481,7 @@ void DynoScene::LoadTerrainFromGscene(NUGSCN *Gscene) {
     if (Gscene) {
         void *Block = Gscene->TerrainKd;
         if (Block) {
-            TerrainGeom = new KdTerrain(Block);
+            TerrainGeom = new KdTerrain((KdTerrainDescriptor *)Block);
         }
     }
 }

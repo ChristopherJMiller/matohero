@@ -3,6 +3,7 @@ extern "C" {
 }
 #include "NewTerrain.h"
 #include "DynoSDK/DynoTerrain.h"
+#include "DynoSDK/Geoms/KdTerrain.h"
 
 /* The game's terrain layer over the scene's kd-tree terrain (PS2: gamelib/NewTerrain.cpp).
  * Only what the PC exe kept is here: the platform, wall spline and ray cast entry points
