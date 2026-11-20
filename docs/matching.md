@@ -216,6 +216,17 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A call to an empty function in the same file is deleted, even with noinline**: keep the
+  callee in another file (a stub) when the original calls it (`GUIMaker::LoadDataSet` →
+  `DataSetLoaded`, the folded `ret 4`).
+- **A `SYNTHETIC` copy constructor is named `Class::Class`, with no parameters**; when the
+  default constructor is emitted too, the name binds to it (`GUIInteraction`'s copy
+  constructor stays unmarked).
+- **Repeating `global->x` instead of caching the pointer in a local** gives the original's
+  reloads after each call (`GUIButton::Update` 58% → 84%).
+- **A PS2 name can belong to a function the tree already has under another address's
+  name**: grep the stubs for the address before defining it (`0x4b44b0` is
+  `SlowButSafeDiv`; `tools/regress.py` caught the duplicate).
 - **A store kept inside a loop needs a non-static global**: with `static`, MSVC sinks the
   store out of the loop (`ResetParts`'s `i_part`).
 - **Uninitialised globals are communal, so their order in the exe isn't source order**:

@@ -2164,11 +2164,22 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `SetLanguage` 86.5%, `PreScanString` 82.5%.
       - Far: `PreScanStringW` 69%, `CSListHeader::Insert` 65%, `FindWindowIncChildren` 60%,
         `SetQuery` 59%, `RegisterPakFile` 54%, `CloseAllWindowsImmediately` 31%.
-      - Left (part 2): from `0x4b8780` (`GUIList::ContainsPoint`) to the object's end, and
-        the big ones skipped before it: `GUIWindow::Animate`, `Render`, `Draw`,
-        `ContainsRotRectPoint`, `GUIText::Draw`, the `GUIList` code, `0x4b44f0`, the
-        vptr-only destructors, `GUIWindow`'s copy constructor `0x4b6a50`; the data before
-        `font_com` (PC order differs from the PS2's).
+      - Part 2 (another worker): 32 more exact: the `GUIList` selection and activation
+        code, `GuiDataBank::Clear`/`Initialise`, `GUIMaker::Initialise`, `DestroyWindow`,
+        `Backout`, `Load`/`UnloadDataSet`, `InitDataBanks`, `ActivateWindow`,
+        `FlashScreen`, the pool `CreateObject<T>`s, three copy constructors (`SYNTHETIC`).
+        `0x4b44b0` is `SlowButSafeDiv` (was a gamelib stub). Near: `GuiDataBank`'s
+        constructor 99.6% and `NewQuery` 97.1% (vtable names only), `GUIWindow`'s copy
+        constructor 99.3%, `Animate` 98% (`a * k + k` is factored to `(a + 1) * k`),
+        `Draw` 92.8%, `Render` 87.8%, `Process`/`CloneWindow` 84%, `GUIButton::Update`
+        84%; far: `GUIList::Render`/`Update`/`CreateDynamicEntries` 65–73%, `GUIText::Draw`
+        48%, `ProcessInput` 43%, `GUIIcon::Draw` 33%.
+      - Left: `GUIMaker`'s constructor `0x4b9290` and destructors `0x4b9930`/`0x4b9950`
+        (then `CreateObject<GUIMaker>` `0x4bb470` and `Create` `0x4bd980`), `Render`
+        `0x4b9c90`, the drawing helpers (`DrawBox` ×2, `DrawText`, `DrawChar`,
+        `0x4ba3a0`–`0x4bb090`), `ContainsRotRectPoint` `0x4b8000`, `0x4b44f0`, the
+        vptr-only destructors; the data before `font_com`. Placeholder globals
+        `gui_*_<addr>` (the menus' pad, input blocks, widescreen x, prescan buffer).
 - [ ] `gameapi/gui/gamemenu/apitext.c` (`0x4c3e50`–`0x4c5427`) and `apimenu.c`
       (`0x521d90`–`0x524f57`), new; a Sonnet worker: 15 of 30 exact (`MenuInitialise`,
       `DrawMenu` effective). `0x4c53e0` is `SetGameFont` (the PS2 name), not
