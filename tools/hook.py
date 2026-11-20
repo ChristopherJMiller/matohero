@@ -133,12 +133,24 @@ def library_functions():
 
 def global_name(code_line):
     """'unsigned int nu_current_thread_id;' -> 'nu_current_thread_id'. Also arrays of any
-    rank ('t[16][257];') and function pointers ('void (*fn)();')."""
-    m = re.search(r"\(\s*\*\s*(\w+)\s*\)\s*\(", code_line)
+    rank ('t[16][257];'), function pointers ('void (*fn)();') and static data members,
+    which keep their class ('char *GUIMaker::guiTypeName[22] = {' -> 'GUIMaker::guiTypeName')."""
+    m = re.search(r"\(\s*\*\s*((?:\w+::)*\w+)\s*\)\s*\(", code_line)
     if m:
         return m.group(1)
-    m = re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*(=|;)", code_line)
+    m = re.search(r"((?:\w+::)*\w+)\s*(?:\[[^\]]*\]\s*)*(=|;)", code_line)
     return m.group(1) if m else None
+
+
+def global_symbol_matches(sym, name):
+    """Whether sym is the decorated name of the global name: '_name' (C), '?name@@3...'
+    (C++), or for a static data member Class::name '?name@Class@@' and its access ('0'
+    private, '1' protected, '2' public)."""
+    parts = name.split("::")
+    if len(parts) == 1:
+        return sym == "_" + name or sym.startswith(f"?{name}@@3")
+    prefix = "?" + "@".join(reversed(parts)) + "@@"
+    return sym.startswith(prefix) and sym[len(prefix):len(prefix) + 1] in ("0", "1", "2")
 
 
 def game_lock():
@@ -231,7 +243,7 @@ def main():
             if func:
                 found = sym.startswith(f"?{name}@?") and f"??{func}@" in sym
             else:
-                found = sym == "_" + name or sym.startswith(f"?{name}@@3")
+                found = global_symbol_matches(sym, name)
             if defined and found:
                 globals_by_obj[path.name][sym] = (addr, storage == 3)
                 break
