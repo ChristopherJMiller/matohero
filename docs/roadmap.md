@@ -2144,6 +2144,23 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       exact or effective. Near: `FindNearestObject` 85%, `FindNearbyObject` 61%. `0x5352e0`
       (7 bytes, stores vtable `0x5df470`) unplaced. New `edclass.h`; the registry
       (`0x503990`–`0x504990`, `edregistary.cpp`) is stubbed.
+- [ ] `gameapi/charsys/charbase.cpp` part 1 (`0x4c5450`–`0x4cc810`, new; a Sonnet worker):
+      91 exact or effective. C in a `.cpp`: no classes, no vtable; the `.chr` script
+      parsers (`x*`, three `cfgtab` tables), loading, animation state and POI/joint
+      lookups, the per-frame helpers (`charbaseRequestJoint` 14,756 calls a level).
+      - Near: `charbaseGetEntryAnims` 91%, `xDefinePOI`/`xDefineJoint` 91%,
+        `IteratePOIData` 87%, `AllocInstByCharDef` 87%, `xActivateFunction` 86%,
+        `xActiveLayers` ×3 85%, `xAnimGroup` 82%, `DefineCharacterByName` 77%; far:
+        `xNextAnim` 65%, `AllocCharAnim` 57%, `charbaseAnimBuffEvalCB` 53%, `xAnimEntry` 50%.
+      - Left (part 2): `charbaseSetAnim` `0x4c8650` (2.1 KB, stubbed), `charbaseUpdateInst`
+        `0x4c92a0` (4 KB), `EvalInst` `0x4caf40`, `RenderInst` `0x4cb250`, `charbaseInit`
+        `0x4cb720`, the debug sphere `0x4cace0`, `xActivatePOI`/`POIOnce`/`GlobalPOI` and
+        `xEndCharacter` (`0x4cbd80`–`0x4cc270`, stubbed; make them `static` and drop the
+        stubs once defined). `charbaseKeepPart1()` isn't original: it keeps part 2's
+        `static` callees alive until their callers exist; delete it then.
+      - The data is split: `.data` `0x608028`–`0x60805c`, `.bss` `0x6c1500`–`0x6c1f28` and
+        `0x6c5f28`–`0x6c5f88`. `NuStrGetExt`/`Path`/`FilenameNoExt` take the
+        destination's size as a third (unused) argument on the PC.
 - [ ] `gameapi/effects/objects/part.c` (`0x4ff8e0`–`0x502190`, new; a Sonnet worker): 17
       of 21 exact. `0x4ff8e0`/`0x4ff920` are `ResetParts`/`InitParts` (PC `InitParts` takes
       `maxparts, VARIPTR *`); `0x4ffad0` `NewPartOrderedRotation`, `0x4ffb70`
@@ -2180,8 +2197,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `0x4ba3a0`–`0x4bb090`), `ContainsRotRectPoint` `0x4b8000`, `0x4b44f0`, the
         vptr-only destructors; the data before `font_com`. Placeholder globals
         `gui_*_<addr>` (the menus' pad, input blocks, widescreen x, prescan buffer).
-- [ ] `gameapi/gui/gamemenu/apitext.c` (`0x4c3e50`–`0x4c5427`) and `apimenu.c`
-      (`0x521d90`–`0x524f57`), new; a Sonnet worker: 15 of 30 exact (`MenuInitialise`,
+- [ ] `gameapi/gui/gamemenu/apitext.c` (`0x4c3e50`–`0x4c544c`) and `apimenu.c`
+      (`0x521d90`–`0x524f57`), new; a Sonnet worker: 16 of 31 exact (with
+      `SmartTextSetWidescreen` `0x4c5430`, added later) (`MenuInitialise`,
       `DrawMenu` effective). `0x4c53e0` is `SetGameFont` (the PS2 name), not
       `SmartTextSetWidescreen`. `NewMenu` keeps the PS2's three arguments (`level` unused).
       - Near: `MenuText3DEx` 96%, `MenuSmartTextEx` 92%, `MenuEnterSave` 91%,

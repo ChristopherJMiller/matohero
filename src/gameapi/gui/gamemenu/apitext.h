@@ -39,5 +39,6 @@ void SmartTextEx2(unsigned char *txt, float x, float y, float z, float scalex, f
 void SmartTextSetFont(void *font);
 void SetGameFont(void *font);
 void SetQFont2D(void);
+void SmartTextSetWidescreen(int enabled);
 
 #endif

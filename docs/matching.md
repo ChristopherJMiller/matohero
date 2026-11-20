@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An unreferenced `static` function isn't emitted**, so reccmp says "Failed to find
+  function symbol": until its caller is decompiled, call it from a keepalive function
+  (`charbaseKeepPart1`, not original) rather than dropping `static`.
+- **A reverse scan written `n = cnt; while (n != 0) { n--; ... }`** gives the original's
+  `dec` before use; `for (n = cnt - 1; n >= 0; n--)` doesn't (`FindPOIDataHandler`).
+- **A float returned through a stack temp** (`mov [esp], imm; fld [esp]`) is one local
+  assigned in each branch and a single `return`; separate `return 1.0f;`s load the
+  constant directly (`GetFVal`).
 - **A call to an empty function in the same file is deleted, even with noinline**: keep the
   callee in another file (a stub) when the original calls it (`GUIMaker::LoadDataSet` →
   `DataSetLoaded`, the folded `ret 4`).

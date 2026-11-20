@@ -1032,7 +1032,7 @@ void NuStrFixExt(char *dst, char *src, char *ext, int dst_size) {
 }
 
 // FUNCTION: BIONICLE 0x5698a0
-void NuStrGetFilenameNoExt(char *filename, char *filepath) {
+void NuStrGetFilenameNoExt(char *filename, char *filepath, int size) {
     char *dot;
     char *sep;
     char *sep2;
@@ -1056,7 +1056,7 @@ void NuStrGetFilenameNoExt(char *filename, char *filepath) {
 }
 
 // FUNCTION: BIONICLE 0x569950
-void NuStrGetPath(char *path, char *filepath) {
+void NuStrGetPath(char *path, char *filepath, int size) {
     char *sep;
     char *sep2;
     int s;
@@ -1075,7 +1075,7 @@ void NuStrGetPath(char *path, char *filepath) {
 }
 
 // FUNCTION: BIONICLE 0x5699d0
-void NuStrGetExt(char *ext, char *filepath) {
+void NuStrGetExt(char *ext, char *filepath, int size) {
     char *dot;
     char *end;
     char *sep;

@@ -67,8 +67,9 @@ int NuStringTableGetIdByName(char *stringname);
 NUWCHAR *NuStringTableGetByName(char *stringname);
 void NuStrFixExtPlatform(char *dst, char *src, char *ext, int dst_size, char *platform_string);
 void NuStrFixExt(char *dst, char *src, char *ext, int dst_size);
-void NuStrGetFilenameNoExt(char *filename, char *filepath);
-void NuStrGetPath(char *path, char *filepath);
-void NuStrGetExt(char *ext, char *filepath);
+/* The PC callers pass the destination's size too; these don't use it. */
+void NuStrGetFilenameNoExt(char *filename, char *filepath, int size);
+void NuStrGetPath(char *path, char *filepath, int size);
+void NuStrGetExt(char *ext, char *filepath, int size);
 
 #endif

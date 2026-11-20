@@ -739,3 +739,13 @@ void SetQFont2D(void) {
     NuQFntSet(QFont2D);
     NuQFntSetSpaceWidth(QFont2D, 12.0f);
 }
+
+/* Narrows the 2D text for a 16:9 display. */
+// FUNCTION: BIONICLE 0x4c5430
+void SmartTextSetWidescreen(int enabled) {
+    if (enabled) {
+        QFONTSCALEX = 0.75f;
+    } else {
+        QFONTSCALEX = 1.0f;
+    }
+}

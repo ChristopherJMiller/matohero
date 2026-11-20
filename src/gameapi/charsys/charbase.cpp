@@ -1889,9 +1889,9 @@ int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix) {
             char filename[256];
             char ext[8];
 
-            ((void (*)(char *, char *, int))NuStrGetExt)(ext, fname, 8);
-            ((void (*)(char *, char *, int))NuStrGetPath)(path, fname, 256);
-            ((void (*)(char *, char *, int))NuStrGetFilenameNoExt)(filename, fname, 256);
+            NuStrGetExt(ext, fname, 8);
+            NuStrGetPath(path, fname, 256);
+            NuStrGetFilenameNoExt(filename, fname, 256);
             NuStrCpy(fname, path);
             NuStrCat(fname, "\\");
             // STRING: BIONICLE 0x5c97e8
