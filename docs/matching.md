@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **The game project (`src/game`) needs no `/Op`**: plain `fild` conversions
+  (`AddAnalogueStickToDpad`, `RandomInt`).
+- **A frame with `and esp, -16` and no visible `VuVec` means an aligned `VuVec` local
+  existed**: add one (`VuVecMtxZDist` 34% → 100%, `VuVecDotRel` 19% → 100%).
+- **Static `VuVec` constants are `.data` on the PC**: aggregate-initialised aligned structs,
+  not constructors (`v000`...).
+- **A field of a global object (`Game.GenFlags`) doesn't match the original's bare address**
+  unless reccmp knows the field: keep such fields as placeholder globals until then
+  (`ProcessQuitting`).
 - **Two copies of one `static` helper in two objects make reccmp drop both** (its marker's
   line maps to two functions): keep every caller in the file with the marker (`MtxMul3`,
   `MtxInvertRigid`).

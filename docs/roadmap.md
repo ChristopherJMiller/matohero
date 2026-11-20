@@ -1744,6 +1744,34 @@ After that: `nu3d` (renderer-independent parts first), `gamelib`, then `gameapi`
 
 Notes for later units:
 
+### M3: the game code (`src/game`, the PS2's `Bionicle.ps2` objects)
+
+The game's own project (`__FILE__` strings `.\main.cpp`). **Flags: the `game` project's
+defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogueStickToDpad`,
+`RandomInt`), and constant divisions match without it.
+
+- [ ] `game/support.cpp` (`0x4a1650`–`0x4a5ac0`, a Sonnet worker): 30 of 55 exact. Spline,
+      vector, seek and timer helpers (`ProcessTimer` 46,366 calls in the smoke test,
+      `NewSeekHalfLife`), the name/id tables, `InitPowNameTable`. `0x4a1650` is a static
+      with register arguments (`InsideBox`, name ours). Near: `SafeCharBaseCloseCharDef`
+      94%, `RandomInt`/`RandomFloat` 93%, `VuVecTween` 90%, the spline functions 30–87%.
+      Left: `CalcFrameTimes` `0x4a2820` and `SetPalNtsc` `0x4a3000` (need ~55 float
+      globals `0x69a850`–`0x69aac8`, BASE_*/LIVE_*/FRAMESCALE/FPS), `FindBestSplineKVal`
+      `0x4a3ca0`, `0x4a4510`, `DrawSpline(COLLSPLINE)` `0x4a4ae0`, `0x4a4cf0`, `0x4a5aa0`.
+      From `0x4a5ac0` it's SceneMgr.cpp.
+- [ ] `game/gamesys.cpp` part 1 (`0x44b3a0`–`0x452840`, a Sonnet worker): 34 of 42 exact,
+      `GameSystem`'s small members (`Render`, `PostRender`, `Effects`, the pause and quit
+      handling, `AddAnalogueStickToDpad`, `GetParamInfo`, the memwatch helpers). The PC
+      layout is the PS2's +4 (vptr) up to ~0x2a0, then shifted (see gamesys.h). Near:
+      `AddLevelOnly` 91%, `MemWatchStart` 96%; far: `CanPause` 76%, `MemWatchStop` 70%,
+      `SetupRoomVisList` 45%, `LoadLoadingScreen1`/`LoadLoadingMasks` 47–48%. Left:
+      `InterpretPad` `0x44be00` (3 KB), `Process` `0x450ec0` (3.2 KB), the menu callbacks
+      `0x44cd90`–`0x450a80` and from `0x44dc20` (with the static `KillMenu` `0x44cca0`),
+      `MonitorHardwareTRC`, `ControllerValid`, `Reset`, the constructor `0x452480` (vtable
+      `0x5cc8b8`). Several `Game` fields are separate placeholder globals for now
+      (`0x64e1f8` is `Game+0x120`...): a `Game.field` operand doesn't match the original's
+      bare address.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
