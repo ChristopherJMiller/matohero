@@ -132,7 +132,7 @@ void GUI_ScrollToMe(GUIWindow *caller, GUINamed *param) {
         list = (GUIList *)caller->parent;
         if (list != NULL) {
             n = list->num_visible_entries;
-            list->current_topmost = caller->GetIndex() - (n >> 1);
+            list->current_topmost = caller->GetDepthFromParent() - (n >> 1);
             if (list->current_topmost > list->current_count - n) {
                 list->current_topmost = list->current_count - n;
             }
@@ -181,7 +181,7 @@ void GUI_KeyPressed(GUIWindow *caller, GUINamed *param) {
     int len;
 
     if (caller != NULL) {
-        x = caller->GetIndex();
+        x = caller->GetDepthFromParent();
         len = NuStrLenW(GUI_KeyEditString);
         if (GUI_Keys[x][0] == 'O' && GUI_Keys[x][1] == 'K') {
             NuStrCpyW(GUI_KeyFinalString, GUI_KeyEditString);
@@ -209,7 +209,7 @@ void GUI_SetTarget(GUIWindow *caller, GUINamed *param) {
 
 // FUNCTION: BIONICLE 0x4c1280
 void GUI_SetLanguage(GUIWindow *caller, GUINamed *param) {
-    switch (caller->GetIndex()) {
+    switch (caller->GetDepthFromParent()) {
     case 1:
         NuLanguageSet(2);
         break;
@@ -306,7 +306,7 @@ void GUI_GetParentState(GUIWindow *caller, void *destination, int param) {
 
 // FUNCTION: BIONICLE 0x4c1430
 void GUI_GetListNum(GUIWindow *caller, void *destination, int param) {
-    *(NUWCHAR **)destination = GUI_Numbers[caller->GetIndex() + 1];
+    *(NUWCHAR **)destination = GUI_Numbers[caller->GetDepthFromParent() + 1];
 }
 
 // FUNCTION: BIONICLE 0x4c1450
@@ -406,7 +406,7 @@ void GUI_Cycle(GUIWindow *caller, GUINamed *param) {
         if (sel != NULL) {
             next = (GUIWindow *)sel->next;
             if (next == NULL) {
-                next = (GUIWindow *)w->childList.list.head;
+                next = (GUIWindow *)w->childList.head;
             }
             if (w->bolt_on_list != NULL) {
                 w->bolt_on_list->SetSelected(next);
@@ -418,7 +418,7 @@ void GUI_Cycle(GUIWindow *caller, GUINamed *param) {
 // FUNCTION: BIONICLE 0x4c1670
 void GUI_HighlightTop(GUIWindow *caller, GUINamed *param) {
     if (caller->bolt_on_list != NULL) {
-        caller->bolt_on_list->SetSelected((GUIWindow *)caller->childList.list.head);
+        caller->bolt_on_list->SetSelected((GUIWindow *)caller->childList.head);
     }
 }
 
@@ -427,7 +427,7 @@ void GUI_HighlightTopButOne(GUIWindow *caller, GUINamed *param) {
     GUIWindow *w;
 
     if (caller->bolt_on_list != NULL) {
-        w = (GUIWindow *)caller->childList.list.head->next;
+        w = (GUIWindow *)caller->childList.head->next;
         if (w != NULL) {
             caller->bolt_on_list->SetSelected(w);
         }
@@ -437,7 +437,7 @@ void GUI_HighlightTopButOne(GUIWindow *caller, GUINamed *param) {
 // FUNCTION: BIONICLE 0x4c16b0
 void GUI_HighlightBottom(GUIWindow *caller, GUINamed *param) {
     if (caller->bolt_on_list != NULL) {
-        caller->bolt_on_list->SetSelected((GUIWindow *)caller->childList.list.tail);
+        caller->bolt_on_list->SetSelected((GUIWindow *)caller->childList.tail);
     }
 }
 

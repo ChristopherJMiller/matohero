@@ -664,7 +664,7 @@ static void GUIWindowOnEvent(NUFPAR *fp, EVENTTYPE type) {
                     NuFParGetInt(fp);
                     pGUI.window->bolt_on_interaction->onEventParam[i] = (GUINamed *)NuAToI(fp->wbuff);
                 } else {
-                    pGUI.window->bolt_on_interaction->onEventParam[i] = pGUIMaker->FindWindow(fp->wbuff);
+                    pGUI.window->bolt_on_interaction->onEventParam[i] = pGUIMaker->FindWindowIncChildren(fp->wbuff);
                     if (pGUI.window->bolt_on_interaction->onEventParam[i] == NULL) {
                         pGUI.window->bolt_on_interaction->onEventParam[i] = pGUIMaker->FindIcon(fp->wbuff);
                     }
@@ -1055,7 +1055,7 @@ static void fnGUIWindowDependency(NUFPAR *fp) {
     if (NuStrICmp(fp->wbuff, "previous") == 0) {
         pGUI.window->dependency = (GUIWindow *)pGUI.window->prev;
     } else {
-        pGUI.window->dependency = pGUIMaker->FindWindow(fp->wbuff);
+        pGUI.window->dependency = pGUIMaker->FindWindowIncChildren(fp->wbuff);
     }
 }
 
@@ -1094,7 +1094,7 @@ static void fnGUIWindowText(NUFPAR *fp) {
                     pGUI.window->bolt_on_text->DoPreScanForCode = 1;
                 }
             } else {
-                if (theGuiMaker->PreScanString(pGUI.window->bolt_on_text->wtext, 0, 0) >= 0) {
+                if (theGuiMaker->PreScanString((char *)pGUI.window->bolt_on_text->wtext, 0, 0) >= 0) {
                     pGUI.window->bolt_on_text->DoPreScanForCode = 1;
                 }
             }
@@ -1148,7 +1148,7 @@ static void fnGUIWindowAction(NUFPAR *fp) {
                 if (val != 0) {
                     pGUI.window->bolt_on_button->params[i] = (GUINamed *)val;
                 } else {
-                    pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindWindow(fp->wbuff);
+                    pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindWindowIncChildren(fp->wbuff);
                     if (pGUI.window->bolt_on_button->params[i] == NULL) {
                         pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindIcon(fp->wbuff);
                     }
@@ -1323,23 +1323,23 @@ static void fnParseBegin(short type) {
     switch (type) {
     case 2:
         pGUI.font = MemoryPoolAllocator::CreateObject<GUIFont>(theGuiMaker->m_DataBank[bank].FontPool);
-        pGUIMaker->m_DataBank[(char)bank].fonts.list.Append(pGUI.named);
+        pGUIMaker->m_DataBank[(char)bank].fonts.Append(pGUI.named);
         break;
     case 3:
         pGUI.image = MemoryPoolAllocator::CreateObject<GUIImage>(theGuiMaker->m_DataBank[bank].ImagePool);
-        pGUIMaker->m_DataBank[(char)bank].images.list.Append(pGUI.named);
+        pGUIMaker->m_DataBank[(char)bank].images.Append(pGUI.named);
         break;
     case 4:
         pGUI.movie = MemoryPoolAllocator::CreateObject<GUIMovie>(theGuiMaker->m_DataBank[bank].MoviePool);
-        pGUIMaker->m_DataBank[(char)bank].movies.list.Append(pGUI.named);
+        pGUIMaker->m_DataBank[(char)bank].movies.Append(pGUI.named);
         break;
     case 5:
         pGUI.icon = MemoryPoolAllocator::CreateObject<GUIIcon>(theGuiMaker->m_DataBank[bank].IconPool);
-        pGUIMaker->m_DataBank[(char)bank].icons.list.Append(pGUI.named);
+        pGUIMaker->m_DataBank[(char)bank].icons.Append(pGUI.named);
         break;
     case 6:
         pGUI.style = MemoryPoolAllocator::CreateObject<GUIStyle>(theGuiMaker->m_DataBank[bank].StylePool);
-        pGUIMaker->m_DataBank[(char)bank].styles.list.Append(pGUI.named);
+        pGUIMaker->m_DataBank[(char)bank].styles.Append(pGUI.named);
         break;
     case 7:
         pGUI.window = MemoryPoolAllocator::CreateObject<GUIWindow>(theGuiMaker->m_DataBank[bank].WindowPool);
@@ -1347,7 +1347,7 @@ static void fnParseBegin(short type) {
             pGUI.window->active = 0;
         }
         if (parent.named == NULL) {
-            pGUIMaker->m_DataBank[(char)bank].windows.Append(pGUI.window);
+            pGUIMaker->m_DataBank[(char)bank].windows.InsertWindow(pGUI.window);
         }
         pGUI.window->flags |= FLAG_NOBLOCKINPUT;
         break;
@@ -1360,7 +1360,7 @@ static void fnParseBegin(short type) {
         GUIList *list = parent.window->bolt_on_list;
 
         if (list == NULL || list->dynamic == NULL) {
-            parent.window->childList.Append(pGUI.window);
+            parent.window->childList.InsertWindow(pGUI.window);
             pGUI.window->parent = parent.window;
         } else if (list->template_win == NULL) {
             list->template_win = pGUI.window;
