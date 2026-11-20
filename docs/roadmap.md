@@ -2191,12 +2191,17 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
         `Draw` 92.8%, `Render` 87.8%, `Process`/`CloneWindow` 84%, `GUIButton::Update`
         84%; far: `GUIList::Render`/`Update`/`CreateDynamicEntries` 65–73%, `GUIText::Draw`
         48%, `ProcessInput` 43%, `GUIIcon::Draw` 33%.
-      - Left: `GUIMaker`'s constructor `0x4b9290` and destructors `0x4b9930`/`0x4b9950`
-        (then `CreateObject<GUIMaker>` `0x4bb470` and `Create` `0x4bd980`), `Render`
-        `0x4b9c90`, the drawing helpers (`DrawBox` ×2, `DrawText`, `DrawChar`,
-        `0x4ba3a0`–`0x4bb090`), `ContainsRotRectPoint` `0x4b8000`, `0x4b44f0`, the
-        vptr-only destructors; the data before `font_com`. Placeholder globals
-        `gui_*_<addr>` (the menus' pad, input blocks, widescreen x, prescan buffer).
+      - Part 3 (another worker) wrote the rest: 19 more exact. `DrawText` (effective; the
+        menus' text, 5,958 calls in the smoke test), `CreateObject<GUIMaker>`, the
+        deleting destructor, `0x4b44f0` (`NuRndrVtxCol2d`'s out-of-line copy, as
+        `GuiVtxColour2d`), the GUI classes' vptr-only destructors and vtables. Near:
+        `DrawChar` 97.4%, `Render` 96%, `ContainsRotRectPoint` 95%, `DrawBox` (6 args)
+        92%, `GUIMaker::GUIMaker` 86.7%, `GUIImage::Load` 86%, `Create` 81.6%,
+        `~GUIMaker` 81%; far: `DrawBox` (13 args) 42.7% (frame 8 bytes smaller).
+      - Left: naming the placeholder globals (`gui_*_<addr>` and the `0x607bb0`–`0x607c3c`,
+        `0x6a7348`–`0x6a7b8c` ones) and the data before `font_com`; `GUIInteraction`'s copy
+        constructor `0x4bb7e0` stays unmarked (`SYNTHETIC` binds the name to the default
+        constructor).
 - [ ] `gameapi/gui/gamemenu/apitext.c` (`0x4c3e50`–`0x4c544c`) and `apimenu.c`
       (`0x521d90`–`0x524f57`), new; a Sonnet worker: 16 of 31 exact (with
       `SmartTextSetWidescreen` `0x4c5430`, added later) (`MenuInitialise`,

@@ -216,6 +216,19 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A header `static __inline` the original also emitted out of line can't carry the
+  marker in the header** (reccmp doesn't find it): add a `static __declspec(noinline)`
+  copy in the .cpp with the marker and call it where the original calls
+  (`GuiVtxColour2d`, `0x4b44f0`, for `NuRndrVtxCol2d`).
+- **Assigning to dead parameters instead of new locals** keeps the original's slots
+  (`GUIMaker::DrawText` 80% → 100%).
+- **A free template function must be non-static**, or MSVC passes its arguments in
+  registers; call it as `::CreateObject<T>(...)` where a member template of that name
+  would win (`CreateObject<GUIMaker>`).
+- **Consecutive bitfield stores to one word are merged** into one `and`/`or` pair: ten
+  assignments in `GUIMaker::GUIMaker` are its `and 0xfbba07f0; or 0x3820000`.
+- **Float constants must round to the original's bits**: `182.04445f`, not `182.04444f`
+  (`GUIWindow::ContainsRotRectPoint`).
 - **An unreferenced `static` function isn't emitted**, so reccmp says "Failed to find
   function symbol": until its caller is decompiled, call it from a keepalive function
   (`charbaseKeepPart1`, not original) rather than dropping `static`.
