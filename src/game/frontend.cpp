@@ -201,9 +201,6 @@ int CShopRoom::NumItems[3] = {0, 0, 6};
 // GLOBAL: BIONICLE 0x64dc7c
 TOACFG *CShopRoom::curToa;
 
-/* The number of hints the shop.cfg declared (a copy the profile reads). */
-// GLOBAL: BIONICLE 0x653280
-int DAT_00653280;
 
 /* The unlock room's button walls' camera distances and starting angles (PS2:
  * ACHIEVEMENTSCAMDIST, MASKCAMDIST, CHARCAMDIST; ACHIEVEMENTSBACKUPANGY, MASKBACKUPANGY,
@@ -1675,7 +1672,7 @@ void CShopRoom::End(NUFPAR *fp) {
 // FUNCTION: BIONICLE 0x434680
 void CShopRoom::ShopEnd(NUFPAR *fp) {
     NuFParPopCom(fp);
-    DAT_00653280 = NumItems[1];
+    TheProfile.NumCheats = NumItems[1];
 }
 
 // FUNCTION: BIONICLE 0x4346a0

@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A placeholder global inside a known object splits it for reccmp**: the original's
+  accesses past it show as raw addresses, so functions using the object's later fields
+  drop (and in our build the placeholder is separate memory). Use the object's field
+  (`TheProfile.NumCheats` for `0x653280`; the frontend merge's ten placeholders).
+- **A switch over small ints gives `sub eax, 0; je; dec eax; je` ladders**; an if/else-if
+  chain of `==` doesn't (`CShopRoom::GetToaLevel`).
 - **Forward-declaring `struct X;` where another header has `typedef struct x_s X;` crashes
   MSVC 7.1 (C1001)**: include the header or use the `_s` tag (`NEWUNLOCK`, `NUGCUTSCENE`).
 - **`a / 10` and `a % 10` of one value share one `idiv`**; the original's two magic

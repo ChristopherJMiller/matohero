@@ -1829,6 +1829,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `Process`, `Render`, the dynamic ellipse and Lego functions, the Lego pickup screen,
       constructor and destructor; `DynDebris::Init` `0x48ce20` (stub).
 
+- [ ] `game/frontend.cpp` part 1 (from `0x42f8d0`; `0x42f240`–`0x42f8c0` is effectsmgr.o; a
+      Sonnet worker): 66 of 79 exact. The front end's rooms (MapRoomStuff,
+      PlayGRoomStuff, BossRoomStuff, CreatureRoomStuff, UnlockRoomStuff), ButtonWall, the
+      shop (CShopRoom's getters, the shop.cfg parser `0x434640`–`0x4349d0`),
+      `FrontEnd::InitAI`/`Initialise`; frontend.h has `FrontEnd` (0x4060) and the rooms.
+      Near: `MapRoomStuff::Initialise` 99.6%, `ProcessShelfMove` 99.7%, `ButtonWall::Load`
+      98%; far: the zone functions 34–55% (the original walks the zone table from `Exit`),
+      `UnlockRoomStuff::Exit` 38%. Left (part 2): `FrontEnd::Process` `0x439510`, the rooms'
+      `Process` functions, ButtonWall's `Init`/`Process`/`Render`/`ProcessLinkUpWindow`/
+      `Cleanup`, the shop's `Render`/`UpgradeToa`/`Buy`/..., `BeginLevel`, the constructor
+      and destructor, `InitSlots` `0x432f50`, the zone table's callbacks.
+      `ButtonWall::Init` `0x435650` and `CShopRoom::Initialise` `0x4375f0` are stubs.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
