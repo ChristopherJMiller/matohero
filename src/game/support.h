@@ -66,6 +66,7 @@ void NewSeekHalfLife(float *Val, float Target, float PowVal);
 void NewSeekHalfLife(VuVec *Val, VuVec *Target, float PowVal);
 void NewSeekHalfLife(short *Ang, short TargAng, float PowVal);
 int ProcessTimer(float &Timer);
+void CalcFrameTimes(); /* 0x4a2820 */
 class GUIWindow;
 void AlternateFlashGuiWindows(GUIWindow *WinA, GUIWindow *WinB, int &Toggle);
 float VuVecDistSqr(VuVec *A, VuVec *B);

@@ -73,6 +73,7 @@ struct CutSceneManager {
     int Func_46df70();
     int Func_420bc0(char *Name, VuMtx *Mtx, int Forwards, int WaitAtEnd, int Reset, int a, int b);
     int Func_405800();
+    void FadeIn(int Immediate); /* 0x41e7b0 */
 };
 
 #include "levelmgr.h"
@@ -234,7 +235,8 @@ struct GameSystem {
     /* 0x0b8 */ int SoftReset;
     /* 0x0bc */ int HardwareCheckState;
     /* 0x0c0 */ int BlockXButtonTillReleased;
-    char pad_0c4[0x18];
+    char pad_0c4[0x14];
+    /* 0x0d8 */ int InsidePreLoop;
     /* 0x0dc */ int ReturnToNewGameMainMenu;
     /* 0x0e0 */ int WasFromNewGameMainMenu;
     /* 0x0e4 */ MEMWATCH *MemoryWatchCurrent;
@@ -267,7 +269,9 @@ struct GameSystem {
     /* 0x400 */ int NoEffects;
     char pad_404[0x124];
     /* 0x528 */ int TintStrength0;
-    char pad_52c[0x8c];
+    char pad_52c[0x5c];
+    /* 0x588 */ int BuildInfo;
+    char pad_58c[0x2c];
     /* 0x5b8 */ int RecMode;
     /* 0x5bc */ int RecIndx;
     /* 0x5c0 */ int RecActive;
