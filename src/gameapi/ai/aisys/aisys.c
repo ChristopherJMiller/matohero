@@ -2862,12 +2862,15 @@ void AIMoveDirectlyToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, 
 // FUNCTION: BIONICLE 0x4e0870
 void ResetAIMessageSys(AIMESSAGESYS *sys) {
     int i;
+    NULISTHDR *hdr;
 
     if (sys != NULL) {
-        sys->free_messages.head = NULL;
-        sys->free_messages.tail = NULL;
-        sys->used_messages.head = NULL;
-        sys->used_messages.tail = NULL;
+        hdr = &sys->free_messages;
+        hdr->head = NULL;
+        hdr->tail = NULL;
+        hdr = &sys->used_messages;
+        hdr->head = NULL;
+        hdr->tail = NULL;
         memset(sys->message_array, 0, sys->nmessages * sizeof(AIMESSAGE));
         for (i = 0; i < sys->nmessages; i++) {
             NuListAppend(&sys->free_messages, &sys->message_array[i].lnk);
