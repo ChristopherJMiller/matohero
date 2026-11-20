@@ -379,6 +379,8 @@ void Debris(int pause);
 void AddFiniteShotDebrisEffect(int *key, int type, NUVEC *pos, int repeats);
 void AddDebrisEffect(int *keyptr, int type, float x, float y, float z);
 void DebrisPopulateInstance(int key, float time);
+void AddVariableShotDebrisEffectTimed1(int type, NUVEC *pos, int partspersec, float timeincrement, short emitrotz,
+                                       short emitroty, NUMTX *rotmtx);
 void AddVariableShotDebrisEffectTimed3(int type, NUVEC *pos, NUVEC *mom, int partspersec, float timeincrement,
                                        NUMTX *emitrotmtx, NUMTX *rotmtx);
 void DebrisOrientationMtx(int key, NUMTX *rotmtx);

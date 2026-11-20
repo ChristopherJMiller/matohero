@@ -172,7 +172,7 @@ extern NUMTL *numtl_vfx_alpha; /* the editor's alpha material (PS2: vfx_ed.c); V
 
 int PARTLookupType(char *name);
 char *GetPartName(int type);
-void RemovePARTEffect(int key); /* PS2: effects/objects/part.c, not decompiled yet */
+void RemovePARTEffect(int key); /* effects/objects/part.c */
 
 char *FindCutSceneNameById(int id);
 int FindCutSceneID(char *cutname);
