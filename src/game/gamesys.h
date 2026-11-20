@@ -32,24 +32,7 @@ struct GenWeapon {
 
 #include "player.h"
 
-/* The cutscene manager (cutscn.cpp): only the members the game files call. Play is
- * cutscn.cpp's Trigger (0x420290). */
-struct CUTSCENE;
-struct instNUGCUTSCENE_s;
-struct CutSceneManager {
-    CUTSCENE *Find(unsigned int Node);
-    void Play(CUTSCENE *Cs, VuMtx *mtx, int forwards, int waitatend, int reset, int jump_to_end, char *audio_name, int sfxid, VuVec *sfxpos, int cut_none);
-    instNUGCUTSCENE_s *FindCutSceneInst(char *name);
-    char pad_000[0xa0];
-    int Field0a0;
-    int Field0a4;
-    char pad_0a8[4];
-    struct CutSceneInfo *Field0ac;
-    int Func_46df70();
-    int Func_420bc0(char *Name, VuMtx *Mtx, int Forwards, int WaitAtEnd, int Reset, int a, int b);
-    int Func_405800();
-    void FadeIn(int Immediate); /* 0x41e7b0 */
-};
+#include "cutscn.h"
 
 #include "levelmgr.h"
 

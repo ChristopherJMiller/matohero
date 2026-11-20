@@ -30,7 +30,7 @@ extern float FRAMETIME;
 extern int DAT_006517d0;
 extern char DAT_00651740[128];
 extern char *DAT_0064dc80;
-extern CutSceneManager *DAT_00648c50;
+extern CutSceneManager *theCutSceneManager;
 extern FPSPlayer *DAT_00652cbc;
 extern GUIMaker *theGuiMaker;
 extern int DAT_006517c4;
@@ -243,9 +243,9 @@ void LevelManager::SetLights(NUCOLOUR3 *vCOL0, NUVEC *vDIR0, NUCOLOUR3 *vCOL1, N
 
 // FUNCTION: BIONICLE 0x46fe40
 int LevelManager::LevelComplete(VuVec *Vec, int FromPlayer, int IgnoreCinematic) {
-    if (IgnoreCinematic == 0 && DAT_00648c50 != NULL &&
-        ((DAT_00648c50->Field0ac != NULL && *(int *)(*(char **)((char *)DAT_00648c50->Field0ac + 0x58) + 0x10) != 0) || DAT_00648c50->Field0a0 != 0 || DAT_00648c50->Field0a4 != 0)) {
-        if (DAT_00648c50->Func_46df70() != 0) {
+    if (IgnoreCinematic == 0 && theCutSceneManager != NULL &&
+        ((theCutSceneManager->Field0ac != NULL && *(int *)(*(char **)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0)) {
+        if (theCutSceneManager->Func_46df70() != 0) {
             if (CutscenePendingSafetyTimer < 4.0f) {
                 CutscenePendingSafetyTimer += FRAMETIME;
                 return 0;
@@ -366,7 +366,7 @@ int LevelManager::TestCutsceneTriggerSplines(VuVec *Vec) {
     Hit = 0;
     for (i = 0; i < CutsceneTriggerCount; i++) {
         if (CutsceneTriggerBounds[i] != NULL && CutsceneTriggerFlag[i] == 0 && InsideSpline(CutsceneTriggerBounds[i], Vec) != 0) {
-            if (DAT_00648c50->Func_420bc0(CutsceneTriggerNames[i], NULL, 1, 0, 1, 0, 0) != 0) {
+            if (theCutSceneManager->Func_420bc0(CutsceneTriggerNames[i], NULL, 1, 0, 1, 0, 0) != 0) {
                 CutsceneTriggerFlag[i] = 1;
             }
             Hit = 1;
@@ -1777,7 +1777,7 @@ void LevelManager::ProcessCheckpoints() {
                 if (i > BestCheckpointAreaId) {
                     BestCheckpointAreaId = i;
                     if (Check->CutPan != NULL) {
-                        DAT_00648c50->Play((CUTSCENE *)Check->CutPan, 0, 1, 0, 0, 0, 0, -1, 0, 0);
+                        theCutSceneManager->Play((CUTSCENE *)Check->CutPan, 0, 1, 0, 0, 0, 0, -1, 0, 0);
                     }
                     m_RequestCheckPointWindow = 1;
                 }
@@ -1790,8 +1790,8 @@ void LevelManager::ProcessCheckpoints() {
         CurrentCheckpointArea = &CheckpointData[CurrentCheckpointAreaId];
     }
     if (m_RequestCheckPointWindow != 0 &&
-        (DAT_00648c50->Field0ac == NULL || *(int *)(*(char **)((char *)DAT_00648c50->Field0ac + 0x58) + 0x10) == 0) && DAT_00648c50->Field0a0 == 0 &&
-        DAT_00648c50->Field0a4 == 0) {
+        (theCutSceneManager->Field0ac == NULL || *(int *)(*(char **)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) == 0) && theCutSceneManager->Field0a0 == 0 &&
+        theCutSceneManager->Field0a4 == 0) {
         m_RequestCheckPointWindow = 0;
         theGuiMaker->ActivateWindow("CheckPoint", 1);
         if (DAT_00652cbc != NULL) {

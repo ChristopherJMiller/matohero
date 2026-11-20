@@ -5,8 +5,12 @@
 
 /* game/soundmgr.cpp: the game's sound manager (PS2: Bionicle.ps2/soundmgr.cpp). Only the
  * members other game files call are declared so far. */
+struct instNUGCUTSCENE_s;
 struct SoundManager : Thing {
     int FindStreamByName(char *name);
+    int PlayCutAudio(int Sfx, int Mode, instNUGCUTSCENE_s *inst);
+    void PreSeekMusicForAfterCutscene();
+    void ClearCutAudio();
 };
 
 extern SoundManager *theSoundManager;

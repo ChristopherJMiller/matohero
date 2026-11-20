@@ -39,7 +39,7 @@ extern int DAT_0064e6ac;
 extern float DAT_0064ebb4;
 extern float FRAMETIME;
 
-extern CutSceneManager *DAT_00648c50;
+extern CutSceneManager *theCutSceneManager;
 extern int DAT_006c9578;
 extern int DAT_0064e1d0;
 extern int DAT_0064e2a0;
@@ -1490,7 +1490,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
             SaveLoadInProgress = 3;
         }
         if ((DAT_0064dc44 != NULL && DAT_0064dc44[0x3010 / 4] == 1 && DAT_0064ebb4 > 1.0f) || DAT_0064e6ac != 0) {
-            if (DAT_00648c50 != NULL && DAT_00648c50->Func_405800() != 0) {
+            if (theCutSceneManager != NULL && theCutSceneManager->Func_405800() != 0) {
                 SaveTimer = 3.0f;
             }
             if (ProcessTimer(SaveTimer) != 0) {

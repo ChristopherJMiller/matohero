@@ -7,7 +7,6 @@
 
 extern CHARACTERATTRIB DAT_0063a7c0[6];
 extern GUIMaker *theGuiMaker;
-extern CutSceneManager *DAT_00648c50;
 extern SoundManager *theSoundManager;
 extern FPSPlayer *DAT_00652cbc;
 extern int *DAT_0064dc44;
@@ -17,7 +16,8 @@ extern int DAT_0064e4cc;
 extern int DAT_0064e510;
 extern LevelManager *DAT_006517c0;
 extern char *DAT_006509e8;
-extern char *DAT_00648bf8;
+struct CreatureManager;
+extern CreatureManager *theCreatureManager;
 extern Profile TheProfile;
 
 /* GetGoldPrice's price and its step (initialised statics). */
@@ -67,7 +67,7 @@ int FPSPlayer::HasCharacter(int Slot) {
 
 // FUNCTION: BIONICLE 0x48eb40
 int FPSPlayer::IsHUDRequired() {
-    if (DAT_00648c50 != 0 && ((DAT_00648c50->Field0ac != 0 && *(int *)(*(int *)((char *)DAT_00648c50->Field0ac + 0x58) + 0x10) != 0) || DAT_00648c50->Field0a0 != 0 || DAT_00648c50->Field0a4 != 0)) {
+    if (theCutSceneManager != 0 && ((theCutSceneManager->Field0ac != 0 && *(int *)(*(int *)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0)) {
         return 0;
     }
     if (DAT_00652cbc != 0 && DAT_00652cbc->HudOffTimer > 0.0f) {
@@ -172,10 +172,10 @@ float FPSPlayer::GetGoldPrice() {
 // FUNCTION: BIONICLE 0x48f2a0
 void FPSPlayer::ZamorWindowActivate() {
     if (IsHUDRequired() && DAT_0064e4cc == 0 && ZamorWindow != 0) {
-        if (DAT_00648c50 != 0 && DAT_00648c50->Func_405800() != 0) {
+        if (theCutSceneManager != 0 && theCutSceneManager->Func_405800() != 0) {
             return;
         }
-        if (*(int *)(DAT_00648bf8 + 0x2398) == 0) {
+        if (*(int *)((char *)theCreatureManager + 0x2398) == 0) {
             ZamorWindow->Activate(1);
         }
     }

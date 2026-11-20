@@ -1,2 +1,6 @@
+#include "gamesys.h"
+
+struct CreatureManager;
+
 // GLOBAL: BIONICLE 0x648bf8
-char *DAT_00648bf8;
+CreatureManager *theCreatureManager;

@@ -44,7 +44,7 @@ extern LevelManager *DAT_006517c0;
 extern int *DAT_0064dc44;
 extern float DAT_0064ebb4;
 extern FPSPlayer *DAT_00652cbc;
-extern CutSceneManager *DAT_00648c50;
+extern CutSceneManager *theCutSceneManager;
 extern float FRAMETIME;
 extern Unk64ce84 *DAT_0064ce84;
 extern int DAT_0064e484;
@@ -403,7 +403,7 @@ int MapRoomStuff::Enter() {
     for (i = 0; i < 8; i++) {
         if (ZoneUnlockCuts[i] != NULL) {
             if (TheProfile.PlayedZoneUnlockCutscene[i] != 0) {
-                DAT_00648c50->Play((CUTSCENE *)ZoneUnlockCuts[i], 0, 1, 0, 0, 1, 0, -1, 0, 0);
+                theCutSceneManager->Play((CUTSCENE *)ZoneUnlockCuts[i], 0, 1, 0, 0, 1, 0, -1, 0, 0);
             } else {
                 instNuGCutSceneReset(ZoneUnlockCuts[i]);
             }
@@ -413,7 +413,7 @@ int MapRoomStuff::Enter() {
         for (j = 0; j < 4; j++) {
             if (LevelUnlockCuts[i][j] != NULL) {
                 if (((char *)TheProfile.PlayedLevelUnlockCutscene)[i * 4 + j] != 0) {
-                    DAT_00648c50->Play((CUTSCENE *)LevelUnlockCuts[i][j], 0, 1, 0, 0, 1, 0, -1, 0, 0);
+                    theCutSceneManager->Play((CUTSCENE *)LevelUnlockCuts[i][j], 0, 1, 0, 0, 1, 0, -1, 0, 0);
                 } else {
                     instNuGCutSceneReset(LevelUnlockCuts[i][j]);
                 }
@@ -528,11 +528,11 @@ void MapRoomStuff::Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer,
         for (i = 0; i < 8; i++) {
             // STRING: BIONICLE 0x5ca994
             sprintf(Name, "%sZone_Entrance", DAT_0064e0f0->LevelSet[i + 2].Name);
-            ZoneUnlockCuts[i] = DAT_00648c50->FindCutSceneInst(Name);
+            ZoneUnlockCuts[i] = theCutSceneManager->FindCutSceneInst(Name);
             for (j = 0; j < 4; j++) {
                 // STRING: BIONICLE 0x5ca984
                 sprintf(Name, "%s%d_Entrance", DAT_0064e0f0->LevelSet[i + 2].Name, j + 1);
-                LevelUnlockCuts[i][j] = DAT_00648c50->FindCutSceneInst(Name);
+                LevelUnlockCuts[i][j] = theCutSceneManager->FindCutSceneInst(Name);
             }
         }
         // STRING: BIONICLE 0x5ca97c
@@ -567,7 +567,7 @@ void MapRoomStuff::Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer,
     for (i = 0; i < 8; i++) {
         if (ZoneUnlockCuts[i] != NULL) {
             if (TheProfile.PlayedZoneUnlockCutscene[i] != 0) {
-                DAT_00648c50->Play((CUTSCENE *)ZoneUnlockCuts[i], 0, 1, 0, 0, 1, 0, -1, 0, 0);
+                theCutSceneManager->Play((CUTSCENE *)ZoneUnlockCuts[i], 0, 1, 0, 0, 1, 0, -1, 0, 0);
             } else {
                 instNuGCutSceneReset(ZoneUnlockCuts[i]);
             }
@@ -647,7 +647,7 @@ int PlayGRoomStuff::Process() {
     }
     if (CutSceneLoadingId != -1 && TheFrontEnd->PlayGround.instPirCs != NULL && CutSceneTriggered == 0) {
         CutSceneTriggered = 1;
-        DAT_00648c50->Play((CUTSCENE *)instPirCs, 0, 1, 0, 1, 0, PirSfxList[CutSceneLoadingId - 1].Name, -1, 0, 0);
+        theCutSceneManager->Play((CUTSCENE *)instPirCs, 0, 1, 0, 1, 0, PirSfxList[CutSceneLoadingId - 1].Name, -1, 0, 0);
     }
     if (TheFrontEnd->PlayGround.instPirCs != NULL) {
         if (instNuGCutSceneTimeLeft(TheFrontEnd->PlayGround.instPirCs) <= 0.0f) {
@@ -798,7 +798,7 @@ void BossRoomStuff::SwitchBoss(int dir) {
                 if (SelIndx >= 12) {
                     SelIndx = 0;
                 }
-                DAT_00648c50->Play((CUTSCENE *)CutScenes[0], 0, 1, 0, 1, 0, 0, -1, 0, 0);
+                theCutSceneManager->Play((CUTSCENE *)CutScenes[0], 0, 1, 0, 1, 0, 0, -1, 0, 0);
             }
         } else if (dir == -1) {
             if (State == 0) {
@@ -807,7 +807,7 @@ void BossRoomStuff::SwitchBoss(int dir) {
                 if (SelIndx < 0) {
                     SelIndx = 11;
                 }
-                DAT_00648c50->Play((CUTSCENE *)CutScenes[0], 0, 0, 1, 1, 0, 0, -1, 0, 0);
+                theCutSceneManager->Play((CUTSCENE *)CutScenes[0], 0, 0, 1, 1, 0, 0, -1, 0, 0);
             }
         } else if (dir == 2) {
             if (State == 0) {
@@ -821,7 +821,7 @@ void BossRoomStuff::SwitchBoss(int dir) {
                     BossDescWin->Activate(1);
                 }
                 AnimVal = -1;
-                DAT_00648c50->Play((CUTSCENE *)CutScenes[1], 0, 1, 1, 1, 0, 0, -1, 0, 0);
+                theCutSceneManager->Play((CUTSCENE *)CutScenes[1], 0, 1, 1, 1, 0, 0, -1, 0, 0);
             }
         } else if (dir == 3) {
             if (State == 5) {
@@ -829,7 +829,7 @@ void BossRoomStuff::SwitchBoss(int dir) {
                 PlaySfxByIdAndSetPitch(SfxId[2], NULL, 0.5f);
                 State = 4;
                 BossDescWin->Activate(0);
-                DAT_00648c50->Play((CUTSCENE *)CutScenes[1], 0, 0, 1, 1, 0, 0, -1, 0, 0);
+                theCutSceneManager->Play((CUTSCENE *)CutScenes[1], 0, 0, 1, 1, 0, 0, -1, 0, 0);
             }
         }
     }
@@ -883,11 +883,11 @@ void BossRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
     // STRING: BIONICLE 0x5cab5c
     NuSpecialFind(DonorScene, &LidSp, "RisingCan0", 0);
     // STRING: BIONICLE 0x5cab4c
-    CutScenes[0] = DAT_00648c50->FindCutSceneInst("ViewAIRotate");
+    CutScenes[0] = theCutSceneManager->FindCutSceneInst("ViewAIRotate");
     NuGCutSceneFixUp(CutScenes[0]->cutscene, DonorScene, NULL, 0);
     CutScenes[0] = instNuGCutSceneCreate(CutScenes[0]->cutscene, DonorScene, NULL, NULL, &Slot->BufferPntr, 0);
     // STRING: BIONICLE 0x5cab3c
-    CutScenes[1] = DAT_00648c50->FindCutSceneInst("ViewAISelect");
+    CutScenes[1] = theCutSceneManager->FindCutSceneInst("ViewAISelect");
     NuGCutSceneFixUp(CutScenes[1]->cutscene, DonorScene, NULL, 0);
     CutScenes[1] = instNuGCutSceneCreate(CutScenes[1]->cutscene, DonorScene, NULL, NULL, &Slot->BufferPntr, 0);
     CutScenes[1]->rate = 30.0f;
@@ -1984,14 +1984,14 @@ void CShopRoom::ProcessShelfMove() {
             }
             if (Diff < 0.0f) {
                 if (!Cut->is_playing) {
-                    DAT_00648c50->Play((CUTSCENE *)Cut, 0, 0, 0, 1, 0, 0, -1, 0, 0);
+                    theCutSceneManager->Play((CUTSCENE *)Cut, 0, 0, 0, 1, 0, 0, -1, 0, 0);
                     CurSelection[Row]--;
                     if (CurSelection[Row] < 0) {
                         CurSelection[Row] = Count - 1;
                     }
                 }
             } else if (Diff > 0.0f && !Cut->is_playing) {
-                DAT_00648c50->Play((CUTSCENE *)Cut, 0, 1, 0, 1, 0, 0, -1, 0, 0);
+                theCutSceneManager->Play((CUTSCENE *)Cut, 0, 1, 0, 1, 0, 0, -1, 0, 0);
                 FixItVal[curRow] = 0;
             }
         }

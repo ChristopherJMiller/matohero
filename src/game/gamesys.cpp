@@ -740,7 +740,7 @@ extern float DAT_0064e53c;
 extern float DAT_0064e458;
 extern float DAT_0064e45c;
 extern float DAT_0064e460;
-extern CutSceneManager *DAT_00648c50;
+extern CutSceneManager *theCutSceneManager;
 extern WEAPENTRY DAT_0069b2e0[];
 extern int DAT_006a7130;
 extern unsigned int DAT_0064eccc;
@@ -2242,9 +2242,9 @@ static void cbEdWeaponConfig(EDUIMENU *menu, EDUIITEM *item, unsigned int button
 static void cbEdCutscenePlay(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     CUTSCENE *cs;
 
-    if (DAT_00648c50 != NULL) {
-        cs = DAT_00648c50->Find(item->uval);
-        DAT_00648c50->Play(cs, 0, 1, 0, 1, 0, 0, -1, 0, 0);
+    if (theCutSceneManager != NULL) {
+        cs = theCutSceneManager->Find(item->uval);
+        theCutSceneManager->Play(cs, 0, 1, 0, 1, 0, 0, -1, 0, 0);
         CloseAllMenus = 1;
     } else {
         // STRING: BIONICLE 0x5cd07c
@@ -2256,8 +2256,8 @@ static void cbEdCutscenePlay(EDUIMENU *menu, EDUIITEM *item, unsigned int button
 static void cbEdCutsceneTime(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     CUTSCENE *cs;
 
-    if (DAT_00648c50 != NULL) {
-        cs = DAT_00648c50->Find(item->uval);
+    if (theCutSceneManager != NULL) {
+        cs = theCutSceneManager->Find(item->uval);
         if (cs != NULL) {
             cs->Time = cs->Data->Duration * ((EDUIITEM_SLIDER *)item)->val;
         }
@@ -2269,8 +2269,8 @@ static void cbEdCutscenePick(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     CUTSCENE *cs;
     EDUIMENU *sub;
 
-    if (DAT_00648c50 != NULL) {
-        cs = DAT_00648c50->Find(item->uval);
+    if (theCutSceneManager != NULL) {
+        cs = theCutSceneManager->Find(item->uval);
         if (cs != NULL) {
             sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, cs->Name);
             if (sub != NULL) {
@@ -2280,7 +2280,7 @@ static void cbEdCutscenePick(EDUIMENU *menu, EDUIITEM *item, unsigned int button
                     eduiMenuAttach(menu, sub);
                     return;
                 }
-                DAT_00648c50->Play(cs, 0, 1, 0, 1, 0, 0, -1, 0, 0);
+                theCutSceneManager->Play(cs, 0, 1, 0, 1, 0, 0, -1, 0, 0);
                 // STRING: BIONICLE 0x5cd0bc
                 eduiMenuAddItem(sub, eduiItemSliderCreate(item->uval, &DAT_006052ec, 0, cbEdCutsceneTime, 0.0f, instNuGCutSceneTotalTime((struct instNUGCUTSCENE_s *)cs), 0.0f, "Time Slider (s)"));
                 eduiMenuAttach(menu, sub);
@@ -2631,14 +2631,14 @@ static void cbEdCutsceneCinematic(EDUIMENU *menu, EDUIITEM *item, unsigned int b
     CUTSCENE *cs;
     CUTSCENELIST *list;
 
-    if (DAT_00648c50 != NULL) {
+    if (theCutSceneManager != NULL) {
         // STRING: BIONICLE 0x5cd2b4
         sub = eduiMenuCreate(menu->x + 30, menu->y + 10, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Cinematic Cutscenes");
         if (sub != NULL) {
             list = *(CUTSCENELIST **)(DAT_006509e8 + 0xc78);
             if (list != NULL && list->First != NULL) {
                 for (node = list->First; node != NULL; node = node->Next) {
-                    cs = DAT_00648c50->Find((unsigned int)node);
+                    cs = theCutSceneManager->Find((unsigned int)node);
                     if (cs != NULL && cs->Cinematic != 0) {
                         eduiMenuAddItem(sub, eduiItemSelCreate((unsigned int)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
                     }
@@ -2661,14 +2661,14 @@ static void cbEdCutsceneIncidental(EDUIMENU *menu, EDUIITEM *item, unsigned int 
     int none;
 
     none = 1;
-    if (DAT_00648c50 != NULL) {
+    if (theCutSceneManager != NULL) {
         // STRING: BIONICLE 0x5cd2c8
         sub = eduiMenuCreate(menu->x + 30, menu->y + 10, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Incidental Cutscenes");
         if (sub != NULL) {
             list = *(CUTSCENELIST **)(DAT_006509e8 + 0xc78);
             if (list != NULL) {
                 for (node = list->First; node != NULL; node = node->Next) {
-                    cs = DAT_00648c50->Find((unsigned int)node);
+                    cs = theCutSceneManager->Find((unsigned int)node);
                     if (cs != NULL && cs->Cinematic == 0) {
                         eduiMenuAddItem(sub, eduiItemSelCreate((unsigned int)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
                         none = 0;
@@ -2687,7 +2687,7 @@ static void cbEdCutsceneIncidental(EDUIMENU *menu, EDUIITEM *item, unsigned int 
 static void cbEdCutscenePickType(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIMENU *sub;
 
-    if (DAT_00648c50 != NULL) {
+    if (theCutSceneManager != NULL) {
         // STRING: BIONICLE 0x5cd2f8
         sub = eduiMenuCreate(menu->x + 30, menu->y + 10, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Cutscene type");
         if (sub != NULL) {

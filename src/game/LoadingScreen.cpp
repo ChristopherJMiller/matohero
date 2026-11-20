@@ -24,7 +24,6 @@ extern unsigned int DAT_006518d4;
 extern int DAT_006518d8;
 extern int DAT_0065183c;
 extern float DAT_00604de8;
-extern CutSceneManager *DAT_00648c50;
 void FUN_004862e0();
 
 /* This file's statics (the PS2's SparkleTimer and SfxId1..6). */
@@ -166,7 +165,7 @@ void LoadingScreenLoop_NoBgLoad(LoadingBgFn *dofn, int total) {
     dofn(0);
     DAT_0065183c = 1;
     theGuiMaker->CloseAllWindows(NULL);
-    DAT_00648c50->FadeIn(1);
+    theCutSceneManager->FadeIn(1);
     exitTimer = 30;
     do {
         if (theGuiMaker != NULL) {
