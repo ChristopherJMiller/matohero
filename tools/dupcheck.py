@@ -16,6 +16,8 @@ comparison. Errors:
     has no string literal: reccmp drops it, and with it the function it sits in;
   * a STRING marker whose literal isn't the text at its address in the original exe, e.g.
     a marker that went to the first of two literals on its line.
+  * a FUNCTION or STUB marker whose signature is wrapped onto more lines: reccmp reads only
+    the first and drops the function without an alert.
 Warnings: a non-static function name at two addresses (C++ overloads may share one); a
 GLOBAL whose name tools/hook.py reads differently from reccmp (hook.global_name), since
 the hook DLL binds globals by that name.
@@ -77,6 +79,7 @@ def annotations(files, alerts=None):
             for a in parser.alerts:
                 code = lines[a.line_number - 1].strip() if 0 < a.line_number <= len(lines) else ""
                 alerts.append((rel, a.line_number, a.code.name, code))
+            alerts.extend(wrapped_signatures(rel, lines))
         for s in parser.iter_symbols(TARGET):
             # line_number is the definition's line.
             code = lines[s.line_number - 1] if 0 < s.line_number <= len(lines) else ""
@@ -87,6 +90,26 @@ def annotations(files, alerts=None):
             out.append(Annotation(s.type.name, s.offset, name, rel, s.line_number,
                                   getattr(s, "is_folded", False), bool(re.search(r"\bstatic\b", code)), symbol,
                                   getattr(s, "is_widechar", False)))
+    return out
+
+
+FUNCTION_MARKER = re.compile(r"\s*// (?:FUNCTION|STUB): BIONICLE 0x[0-9a-fA-F]+")
+
+
+def wrapped_signatures(rel, lines):
+    """FUNCTION/STUB markers whose signature continues past its first line: reccmp reads
+    only that line, finds no match ("Failed to find a match") and leaves the function out
+    of the report without an alert, and tools/hook.py then has no address for it."""
+    out = []
+    for i, line in enumerate(lines):
+        if not FUNCTION_MARKER.match(line):
+            continue
+        j = i + 1
+        while j < len(lines) and (not lines[j].strip() or lines[j].lstrip().startswith("//")):
+            j += 1
+        sig = lines[j] if j < len(lines) else ""
+        if sig.count("(") != sig.count(")"):
+            out.append((rel, j + 1, "WRAPPED_SIGNATURE", sig.strip()))
     return out
 
 
