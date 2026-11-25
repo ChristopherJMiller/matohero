@@ -156,7 +156,10 @@ struct creaturedata_s {
 
 /* The creature data table (PS2: CreatureData CData). */
 struct CreatureData {
+    /* 0x000 */ creaturedata_s *m_CData[96];
+    /* 0x180 */ int m_NumCData;
     creaturedata_s *GetCData(char *name);
+    void FixUpCreatureData(creaturedata_s *CData);
 };
 
 /* rigidexplosion: one rigid body explosion of the level config. */

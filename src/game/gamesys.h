@@ -28,6 +28,7 @@ struct weapattrib_s;
 struct GenWeapon {
     void Reset();
     void InitWeapon(weapattrib_s *Attrib);
+    static void FixUpAnims(CHARDEF *cd);
 };
 
 #include "player.h"

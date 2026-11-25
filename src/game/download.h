@@ -28,15 +28,23 @@ struct chardef_s;
 typedef chardef_s CHARDEF;
 struct creaturedata_s;
 typedef creaturedata_s CREATUREDATA;
-struct toyattrib_s;
+/* The attributes of the resident data (PS2: the CHARACTERATTRIB's members; the PC's offsets
+ * are the same: toy 0x8, face 0x260, spine 0x2a0, weapons 0x2b0 + level * 0x130). */
+struct toyattrib_s {
+    CHARDEF *CharDef;
+    int Anim[149];
+};
 typedef toyattrib_s TOYATTRIB;
-struct weapattrib_s;
+struct weapattrib_s; /* download.cpp has the layout (gamesys.cpp has its own partial one) */
 typedef weapattrib_s WEAPATTRIB;
 struct FACEATTRIB {
     CHARDEF *CharDef;
     int Anim[15];
 };
-struct SPINEATTRIB;
+struct SPINEATTRIB {
+    CHARDEF *CharDef;
+    int DefaultAnim;
+};
 typedef struct eduimenu_s EDUIMENU;
 struct bgprocinfo_s;
 struct csiPtrArray_s;
@@ -118,6 +126,8 @@ struct CharacterResidentManager {
     void ProcessEvenWhenPaused(NUPAD **Pad);
     void BgProcStandard(DOWNLOADINFO *Info);
     void BgProcPermanent(DOWNLOADINFO *Info);
+    void UpdatePermCreatures();
+    void ProcessDebugStuff(NUPAD **Pad);
 };
 
 /* The Toa's face (the head's CHARINST, its look-at and the laser sight). */
@@ -146,6 +156,8 @@ struct FaceResidentManager {
     void LoadAll(VARIPTR *Buffer, VARIPTR End);
     void BgProc(DOWNLOADINFO *Info);
     void ProcessEvenWhenPaused();
+    void SetCharInst(int Slot);
+    int Unload();
 };
 
 /* The Toa's spine (the body's joints between the legs and the head). */
@@ -163,6 +175,8 @@ struct SpineResidentManager {
     void LoadAll(VARIPTR *Buffer, VARIPTR End, DownloadManager *_Parent);
     void BgProc(DOWNLOADINFO *Info);
     void ProcessEvenWhenPaused();
+    int ProcessCharInst();
+    int Unload();
 };
 
 /* The Toa's weapons (one per slot) and their animation states. */
@@ -180,6 +194,11 @@ struct WeaponResidentManager {
     void BeginFire(int WeapId);
     void BgProc(DOWNLOADINFO *Info);
     void ProcessEvenWhenPaused();
+    void SetCharInst(int Slot);
+    int Unload(int Slot);
+    int UnloadSlot6();
+    void LoadAll();
+    void ProcessAnims();
 };
 
 /* The Toa and Piraka bodies (the player's and the front end's). */
@@ -262,6 +281,31 @@ struct ToyResidentManager {
 
     void InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadManager *_Parent);
     void ResetIdleTimer();
+    int GetCurrentBody();
+    void FixupVFX();
+    void LoadFixToaMaterialScene(VARIPTR *Buffer, VARIPTR End);
+    void LoadFixPirakaGoldMaterialScene(VARIPTR *Buffer, VARIPTR End);
+    void InitWeaponJoints();
+    void LoadFixPirakaMaterialScene(VARIPTR *Buffer, VARIPTR End);
+    void RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_off, float blend);
+    void ProcessCharAnim(gamepad_s *GamePad);
+    void toyMoveIdle();
+    void toyMoveRun();
+    void toyMoveRecoil();
+    void toyMoveLand();
+    void toyMoveJump();
+    void toyMoveJumpIdle();
+    void toyMoveJumpIdleToLand();
+    void toyMoveJumpToJumpIdle();
+    void toyMoveVortexJump();
+    void toyMoveDead();
+    void toyMoveDizzy();
+    void toyMoveDizzyTo();
+    void toyMoveDizzyFrom();
+    void toyMoveConstract();
+    void toyMoveHero();
+    void toyMoveHit();
+    int SetBodyAnim(int Anim, int Flags);
     void ResetToy();
     void BgProc(DOWNLOADINFO *Info);
     void BgLoadIdle(DOWNLOADINFO *Info);

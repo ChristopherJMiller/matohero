@@ -1,0 +1,2 @@
+// GLOBAL: BIONICLE 0x5fa70c
+int DAT_005fa70c = -1;
