@@ -11,6 +11,18 @@ extern "C" {
  * factors, small vector and seek helpers). C++; names and layouts are the PS2's
  * (Bionicle.ps2/support.cpp), with VuMtx as the Dyno SDK's. */
 
+/* The Dyno SDK's constant vectors: dynamic constructors on the PS2, static data on PC, so
+ * plain structs (support.cpp has the data). */
+struct __declspec(align(16)) VuVecData {
+    float x;
+    float y;
+    float z;
+    float w;
+};
+extern VuVecData v111;
+
+void NuGScnRemoveEmpty(NUGSCN **ScenePtrPtr);
+
 typedef enum splinetype {
     SPLINE_STANDARD = 0,
     SPLINE_EDBSPLINE = 1

@@ -22,13 +22,7 @@ extern "C" {
 /* game/support.cpp (PC 0x4a1650-0x4a5e10). */
 
 /* The Dyno SDK's constant vectors: dynamic constructors on the PS2, static data on PC, so
- * plain structs here. */
-struct __declspec(align(16)) VuVecData {
-    float x;
-    float y;
-    float z;
-    float w;
-};
+ * plain structs here (VuVecData, in support.h). */
 
 // GLOBAL: BIONICLE 0x607610
 VuVecData v000 = {0.0f, 0.0f, 0.0f, 1.0f};

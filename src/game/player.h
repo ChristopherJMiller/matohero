@@ -301,6 +301,7 @@ struct FPSPlayer {
     float GetGoldPrice();
     void ZamorWindowActivate();
     void ActivateLetterbox(bool bActivate);
+    void ActivateHUD(bool bActivate, bool SniperToo);
     void ForceLookAtTarget(int TargetId);
     weapattrib_s *GetCurrentWeaponAttrib();
     void TakeEdgeCollisionDamage();

@@ -21,6 +21,7 @@ extern "C" {
  * layout is the PS2's (orig/ps2proto/stdump/types.h), vptr first. */
 
 struct FrontEnd;
+struct leveldata_s;
 struct CONTEXTMOVEDATA;
 struct creaturedata_s;
 struct PUZZLE;
@@ -59,6 +60,36 @@ struct UNLOCKBONUSDATA {
     char Ability[4];
 };
 
+/* A fake target the front end's rooms give the camera (PS2: TARGETHOLDER, 0xc0: a
+ * TargetInfo (0x60, fields up to 0x44 named) then its box and matrix). */
+struct TARGETHOLDER {
+    /* 0x00 */ float Radius;
+    /* 0x04 */ float RadiusSqr;
+    /* 0x08 */ float RadiusYScale;
+    /* 0x0c */ float MaxTargetRange;
+    /* 0x10 */ float ExtraWidth;
+    /* 0x14 */ int NumSubTargets;
+    /* 0x18 */ VuVec *RadiusVec;
+    /* 0x1c */ VuVec *pMin;
+    /* 0x20 */ VuVec *pMax;
+    /* 0x24 */ unsigned int Lockable : 1;
+    unsigned int Targetable : 1;
+    unsigned int Vortex : 1;
+    unsigned int Creature : 1;
+    unsigned int Pickup : 1;
+    /* 0x28 */ int ContactDamageAmount;
+    /* 0x2c */ VuVec *SubTargetOffsets;
+    /* 0x30 */ VuMtx *Mtx;
+    /* 0x34 */ VuVec *Velocity;
+    /* 0x38 */ void *SubTargetFn;
+    /* 0x3c */ void *DamageFn;
+    /* 0x40 */ void *DamageFnDataParent;
+    char pad_44[0x1c];
+    /* 0x60 */ VuVec Min;
+    /* 0x70 */ VuVec Max;
+    /* 0x80 */ VuMtx Mtx0;
+};
+
 struct CreatureRoomStuff {
     /* 0x00 */ CONTEXTMOVEDATA *ContextArea;
     /* 0x04 */ char *BaseName;
@@ -82,12 +113,13 @@ struct PlayGRoomStuff {
     /* 0x0c */ int CutSceneLoadingId;
     /* 0x10 */ int RequestLoadCutscene;
     /* 0x14 */ int CutSceneTriggered;
-    /* 0x18 */ char PirCutInfo[0x38];
+    /* 0x18 */ CutInfo PirCutInfo;
     /* 0x50 */ char PircsInfo[0x48];
     /* 0x98 */ instNUGCUTSCENE *instPirCs;
 
     int RequestLoadCutScene(int Id);
     int Process();
+    int PirCutFinished(int id);
     void BgLoadCutScene(DOWNLOADINFO *Info);
 };
 
@@ -138,6 +170,9 @@ struct BossRoomStuff {
     void LoadTempStuff(FENDMEMSLOT *Slot);
     void UpdateLoc();
     void Process(gamepad_s *GamePad);
+    void BGLoad(DOWNLOADINFO *Info);
+    static void BGLoadCallback(DOWNLOADINFO *Info);
+    void Cleanup();
 };
 
 struct MapRoomStuff {
@@ -201,7 +236,7 @@ struct ButtonWall {
     /* 0x08c */ NUHSPECIAL *Button;
     /* 0x090 */ NUHSPECIAL LockedButton[5];
     char pad_0cc[4];
-    /* 0x0d0 */ char TargetH[0xc0];
+    /* 0x0d0 */ TARGETHOLDER TargetH;
     /* 0x190 */ RTLDATA RtlLights;
     /* 0x2d4 */ int CursorX;
     /* 0x2d8 */ int CursorY;
@@ -232,6 +267,15 @@ struct ButtonWall {
     void SetCharInst();
     void DumpCurrentScreen();
     int DumpCurrentModel();
+    void LoadCurrentModel(VARIPTR *Start, VARIPTR *End);
+    int RemoveStuff();
+    void InitTargetHolder();
+    void Render();
+    void BGLoad(DOWNLOADINFO *Info);
+    static void BGLoadImageCallback(DOWNLOADINFO *Info);
+    static void BGLoadModelCallback(DOWNLOADINFO *Info);
+    void Process(int Active, int Current, gamepad_s *GamePad, int &MenuDepth, CONTEXTMOVEDATA *ContextArea);
+    __forceinline int Cleanup(int Force);
 };
 
 struct UnlockRoomStuff {
@@ -257,6 +301,9 @@ struct UnlockRoomStuff {
     void LoadTempStuff(FENDMEMSLOT *Slot);
     int Exit();
     void Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void Cleanup();
+    static void BGLoadCallback(DOWNLOADINFO *Info);
+    void Process(gamepad_s *GamePad);
 };
 
 /* A shop upgrade's price and text (PS2: TOAUPGRADEINFO, TOACFG: the shop.cfg's tables). */
@@ -312,7 +359,7 @@ struct CShopRoom {
     /* 0x198 */ char CurAnim;
     char pad_199[3];
     /* 0x19c */ int ConfirmPrice;
-    /* 0x1a0 */ char TargetH[0xc0];
+    /* 0x1a0 */ TARGETHOLDER TargetH;
     /* 0x260 */ VuMtx Centre;
     /* 0x2a0 */ int FixItVal[3];
     /* 0x2ac */ int ToaUpgradeRotate;
@@ -353,6 +400,7 @@ struct CShopRoom {
     /* 0x398 */ unsigned char bActive : 1;
     unsigned char bAutosave : 1;
     unsigned char bUnlockChecked : 1;
+    unsigned char bit3 : 1;
     char pad_399[1];
     /* 0x39a */ char UpgradeAttrib; /* the PC's fields from here on are the PS2's, +1 up to 0x39c */
     /* 0x39b */ unsigned char HintStateContext;
@@ -384,6 +432,12 @@ struct CShopRoom {
     int FindActiveUpgrade();
     int GetToaName();
     void Initialise(int SoftReset, FrontEnd *_Parent);
+    void InitTargetHolder();
+    int Exit();
+    void ExitLevel();
+    void Process(gamepad_s *GamePad);
+    void UpgradeToa(int attrib);
+    void Buy(bool yesno);
     bool CanBuy();
     bool CheckForUnlock(char frontendcheck);
     void ProcessShelfMove();
@@ -489,6 +543,11 @@ struct FrontEnd : Thing {
     void ProcessZones();
     void ExitAllZones();
     void InitZones(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void Process(gamepad_s *GamePad, NUPAD **Pad);
+    void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    void ExitLevel(leveldata_s *Lev, int Completed);
+    void InitSlots(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    __forceinline void InitSlot(FENDMEMSLOT *Slot, float SizeK, VARIPTR *Buffer, VARIPTR *BufferEnd);
 };
 
 #endif
