@@ -105,16 +105,20 @@ struct NUANGVECS {
 struct CutInfo;
 /* creaturedata_s (CREATUREDATA): only the fields lev.cpp touches. */
 struct creaturedata_s {
-    char pad_000[0x2a8];
+    char pad_000[0x270];
+    /* 0x270 */ int BossKamikazee;
+    char pad_274[0x2a8 - 0x274];
     /* 0x2a8 */ unsigned int IsBoss;
     char pad_2ac[0x554 - 0x2ac];
     /* 0x554 */ int CharWallViewType;
     /* 0x558 */ float CharWallHeightOffset;
     /* 0x55c */ float CharWallCamDist;
     /* 0x560 */ struct chardef_s *CharDef;
-    char pad_564[0x788 - 0x564];
+    /* 0x564 */ int id;
+    char pad_568[0x788 - 0x568];
     /* 0x788 */ int DiffRemapIndxA;
     /* 0x78c */ int DiffRemapIndxB;
+    /* 0x790 */ char *BossMask; /* the boss's health icon's name */
 };
 
 /* The creature data table (PS2: CreatureData CData). */

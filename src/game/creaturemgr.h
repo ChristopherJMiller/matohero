@@ -1,0 +1,156 @@
+#ifndef CREATUREMGR_H
+#define CREATUREMGR_H
+
+extern "C" {
+#include "nutypes.h"
+#include "numtl.h"
+}
+#include <string.h>
+#include "DynoSDK/VuVec.h"
+#include "things.h"
+#include "creature.h"
+
+/* game/creaturemgr.cpp (PC 0x419ad0-0x41d330; PS2: Bionicle.ps2/creaturemgr.cpp). Names
+ * and layouts are the PS2 prototype's (orig/ps2proto/stdump/types.h); the PC's CreatureManager
+ * is the PS2's with the vtable first, 32 glass materials instead of 16, and is 0x23a4 bytes
+ * (Boss creature at 0x2398). */
+
+struct AIMESSAGE;
+struct AIAREA;
+struct SHOOTABLE;
+struct PUZZLE;
+struct contextmovedata_s;
+class GUIIcon;
+struct AISYS_s;
+
+/* What a creature set's switch watches (PS2: CreatureSwitch; 0x1c bytes). */
+struct CreatureSwitch {
+    /* 0x00 */ AIMESSAGE *Message;
+    /* 0x04 */ AIAREA *Area;
+    /* 0x08 */ SHOOTABLE *Shootable;
+    /* 0x0c */ PUZZLE *Puzzle;
+    /* 0x10 */ contextmovedata_s *Context;
+    /* 0x14 */ int SetId;
+    /* 0x18 */ int Val;
+
+    int GetState();
+    void GetName(char *name, int len);
+};
+
+/* A set of creatures that activate, respawn and deactivate together (PS2: CreatureSet; 0x64 bytes). */
+struct CreatureSet {
+    /* 0x00 */ char NumAlive;
+    /* 0x01 */ char NumActive;
+    /* 0x02 */ char NumWaiting;
+    /* 0x03 */ char NumRespawn;
+    /* 0x04 */ char MaxAlive;
+    /* 0x05 */ char MaxRespawn;
+    /* 0x06 */ char TotalMembers;
+    /* 0x07 */ unsigned char State : 2;
+    unsigned char Respawn : 1;
+    unsigned char RespawnFilling : 1;
+    unsigned char RespawnOnEmpty : 1;
+    unsigned char bRespawnOffScreen : 1;
+    unsigned char PortalCheck : 1;
+    /* 0x08 */ float fRespawnOffScreenRangeXZ;
+    /* 0x0c */ float fResumeRangeXZ;
+    /* 0x10 */ CreatureSwitch ActivationSwitch;
+    /* 0x2c */ CreatureSwitch DeactivationSwitch;
+    /* 0x48 */ CreatureSwitch RespawnSwitch;
+
+    int GetNumActive();
+    int GetNumRespawned();
+
+    /* The state the manager's Reset puts every set in. */
+    void Reset() {
+        NumAlive = 0;
+        NumRespawn = 0;
+        MaxAlive = 0;
+        MaxRespawn = 0;
+        State = 0;
+        Respawn = 1;
+        RespawnFilling = 0;
+        RespawnOnEmpty = 0;
+        bRespawnOffScreen = 0;
+        fRespawnOffScreenRangeXZ = 3.0f;
+        fResumeRangeXZ = -1.0f;
+    }
+};
+
+/* Two areas' occupancy as a message (PS2: CreatureMsgCont; 0x20 bytes). */
+struct CreatureMsgCont {
+    /* 0x00 */ unsigned int iFlags;
+    /* 0x04 */ AIAREA *mpArea1;
+    /* 0x08 */ AIAREA *mpArea2;
+    /* 0x0c */ int iMode;
+    /* 0x10 */ char mcMessage[16];
+
+    void Reset() {
+        iFlags = 0;
+        mpArea1 = NULL;
+        mpArea2 = NULL;
+        iMode = 0;
+        memset(mcMessage, 0, sizeof(mcMessage));
+    }
+};
+
+struct CREATUREINFO {
+    /* 0x0 */ unsigned char Dead : 1;
+    unsigned char Suspended : 1;
+    unsigned char Group : 1;
+    /* 0x1 */ char RoomId;
+    /* 0x2 */ short NumRespawn;
+    /* 0x4 */ short Health;
+    /* 0x8 */ float NextCheckTime;
+    /* 0xc */ Creature *cr;
+};
+
+struct CREATURESHAREDINFO {
+    /* 0x0 */ int NumActive;
+    /* 0x4 */ int NumAttacking;
+};
+
+struct CREATUREGLASSMTL {
+    /* 0x0 */ NUMTL *Mtl;
+    /* 0x4 */ int Used;
+};
+
+struct CreatureManager : Thing {
+    /* 0x0008 */ CreatureList m_Creatures;
+    /* 0x0014 */ CreatureSet m_CreatureSets[33];
+    /* 0x0cf8 */ CreatureMsgCont m_MsgCont[8];
+    /* 0x0df8 */ unsigned __int64 m_LOSTable[48];
+    /* 0x0f78 */ Creature *m_LOSCreatures[2];
+    /* 0x0f80 */ int KamikazeeActive;
+    /* 0x0f84 */ float KamikazeeTime;
+    /* 0x0f88 */ int m_LOSPath;
+    /* 0x0f8c */ int m_LOSNode;
+    /* 0x0f90 */ int m_LOSLocatorGroup;
+    /* 0x0f94 */ int m_LOSLocatorIx;
+    /* 0x0f98 */ CREATUREINFO m_CreatureInfo[256];
+    /* 0x1f98 */ CREATURESHAREDINFO m_SharedInfo[96];
+    /* 0x2298 */ CREATUREGLASSMTL m_CreatureGlassMtls[32];
+    /* 0x2398 */ Creature *BossCreature;
+    /* 0x239c */ GUIIcon *BossMaskIcon;
+    /* 0x23a0 */ int FrameCreatureDeaths;
+
+    static NUMTL *m_CreatureHitMtl;
+    static NUMTL *m_CreatureGlassMtlPool[32];
+
+    virtual int RemoveDependancies(int DepType, int Id);
+    virtual void Reset();
+
+    Creature *FindNamedCreature(char *name);
+    void ReleaseGlassMtl(NUMTL *mtl);
+    void SetAttackStatus(Creature *cre, int AmAttacking);
+    void SetBossCreature(Creature *c);
+    void InitAICreatures(AISYS_s *aisys);
+    int GetNumAttackers(Creature *cre);
+    void KamikazeeCreatures();
+    int CreatureSet_GetState(int set);
+    void RemoveCreature(Creature *cr);
+};
+
+extern CreatureManager *theCreatureManager;
+
+#endif

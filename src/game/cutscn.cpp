@@ -18,6 +18,7 @@ extern "C" {
 #include "gui/guimaker/guimaker.h"
 #include "soundmgr.h"
 #include "levelmgr.h"
+#include "creaturemgr.h"
 
 /* game/cutscn.cpp (PS2: Bionicle.ps2/cutscn.cpp): 0x41dc40-0x4218b0. */
 
@@ -27,7 +28,6 @@ extern char *DAT_006509e8;
 extern LevelManager *DAT_006517c0;
 extern float FRAMETIME;
 char *readcfgStringAlloc(char *String);
-extern CreatureManager *theCreatureManager;
 extern char *DAT_0064d410;
 extern "C" int multithreaded;
 extern GUIMaker *theGuiMaker;
@@ -42,12 +42,6 @@ extern "C" float GetAIMessage(AIMESSAGESYS_s *sys, char *name, AIMESSAGE *messag
 #define LEVELCOMPLETEMSG (*(AIMESSAGE **)((char *)DAT_006517c0 + 0x8e0))
 
 /* The creature manager and creatures (other files' classes; only what cutscn.cpp calls). */
-struct CreatureManager {
-    Creature *FindNamedCreature(char *name);
-};
-struct Creature {
-    void MagnetiseToPoint(VuMtx *Mtx);
-};
 
 /* The AI system's creature lookup by name (PS2: GameAI::FindAIByName, 0x439ec0). */
 struct GameAI {
@@ -240,7 +234,7 @@ int CutSceneManager::Rewind(instNUGCUTSCENE *icut) {
 
 // FUNCTION: BIONICLE 0x41ec00
 void CutSceneController::SetCreatureSet(int iSet) {
-    mpCreatureSet = iSet > 0 && iSet < 33 ? (CreatureSet *)((char *)theCreatureManager + iSet * 100 + 0x14) : NULL;
+    mpCreatureSet = iSet > 0 && iSet < 33 ? &theCreatureManager->m_CreatureSets[iSet] : NULL;
 }
 
 // FUNCTION: BIONICLE 0x41ec30

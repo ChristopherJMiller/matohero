@@ -3,6 +3,7 @@
 #include "soundmgr.h"
 #include "lev.h"
 #include "levelmgr.h"
+#include "creaturemgr.h"
 #include "terrchar.h"
 #include "support.h"
 
@@ -19,8 +20,6 @@ extern int DAT_0064e4cc;
 extern int DAT_0064e510;
 extern LevelManager *DAT_006517c0;
 extern char *DAT_006509e8;
-struct CreatureManager;
-extern CreatureManager *theCreatureManager;
 extern Profile TheProfile;
 extern char *DAT_0064dc80;
 extern char *DAT_0064e1f8;
@@ -194,7 +193,7 @@ void FPSPlayer::ZamorWindowActivate() {
         if (theCutSceneManager != 0 && theCutSceneManager->Func_405800() != 0) {
             return;
         }
-        if (*(int *)((char *)theCreatureManager + 0x2398) == 0) {
+        if (theCreatureManager->BossCreature == 0) {
             ZamorWindow->Activate(1);
         }
     }
