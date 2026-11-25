@@ -12,7 +12,41 @@ extern "C" {
  * then differs (the flags word at PS2 0xf10 is at 0xf20 on the PC; Boss is bit 2 of the
  * word at 0xf24). */
 
-struct creaturedata_s;
+struct TerrainCharacter;
+struct RigidBody;
+struct TargetInfo;
+
+struct creaturedata_s; /* in lev.h */
+
+/* One queued animation or state (PS2: ANIMENTRY). */
+struct ANIMENTRY {
+    /* 0x00 */ int type; /* 0: an animation (set, id), 1: a state */
+    /* 0x04 */ int set;
+    /* 0x08 */ int id;
+    /* 0x0c */ int priority;
+    /* 0x10 */ int flags;
+    /* 0x14 */ float expires;
+};
+
+struct charinst_s;
+
+/* A creature's queue of requested animations, highest priority first. */
+struct CreatureAnimQueue {
+    /* 0x000 */ ANIMENTRY entries[16];
+    /* 0x180 */ int count;
+
+    void PushRaw(int type, int set, int id, int flags, float expires, int priority);
+    void PushAnim(int set, int id, int flags, float expires, int priority);
+    void PushState(int state, int id, int flags, float expires, int priority);
+    void Remove(int id);
+    void RemoveExpired();
+    int Exists(int id);
+    void Process(creaturedata_s *cdata, charinst_s *inst);
+};
+
+/* game/creature.cpp (PS2: Bionicle.ps2/creature.cpp): the creature class. Offsets are the
+ * PC's: the PS2's up to 0x43c, +4 around the body, and +0x10 from the terrain character
+ * (0x5e0) on. Only what is used is spelled out. */
 
 struct Creature {
     /* 0x000 */ Creature *next;
@@ -25,28 +59,107 @@ struct Creature {
     /* 0x020 */ creaturedata_s *cdata;
     char pad_024[0x74 - 0x24];
     /* 0x074 */ unsigned int ApiFlags; /* the APIOBJECT's flags */
-    char pad_078[0x16c - 0x78];
+    char pad_078[0xa8 - 0x78];
+    /* 0x0a8 */ void *ai_base_aiscript; /* ai.processor.base_aiscript */
+    /* 0x0ac */ char *ai_aiscript; /* AISCRIPT *: its scriptparams[k].name at 0x18 + 8 * k */
+    char pad_0b0[0xbc - 0xb0];
+    /* 0x0bc */ float ai_scriptparams[4];
+    char pad_0cc[0x16c - 0xcc];
     /* 0x16c */ void *ai_opponent; /* in the AI packet; cleared with Opponent */
     char pad_170[0x1b8 - 0x170];
     /* 0x1b8 */ unsigned char AiIndex; /* into the AI system's creatures; 0xff for none */
-    char pad_1b9[0x880 - 0x1b9];
+    char pad_1b9[0x428 - 0x1b9];
+    /* 0x428 */ int room_id;
+    /* 0x42c */ int on_screen;
+    char pad_430[4];
+    /* 0x434 */ float LastTimeDamaged;
+    /* 0x438 */ float LastTimeTargeted;
+    /* 0x43c */ charinst_s *CharInst;
+    char pad_440[0x540 - 0x440];
+    /* 0x540 */ VuMtx MagnetisedMtx;
+    char pad_580[0x5d0 - 0x580];
+    /* 0x5d0 */ RigidBody *Body;
+    char pad_5d4[0x5e0 - 0x5d4];
+    /* 0x5e0 */ __declspec(align(16)) char TerrCharMem[0x210]; /* TerrainCharacter */
+    char pad_7f0[0x880 - 0x7f0];
     /* 0x880 */ char Target[0x60]; /* TargetInfo */
-    char pad_8e0[0x928 - 0x8e0];
+    char pad_8e0[0x920 - 0x8e0];
+    /* 0x920 */ void *HitTargets;
+    char pad_924[4];
     /* 0x928 */ Creature *LastHitBy;
-    char pad_92c[0xde4 - 0x92c];
+    char pad_92c[0x954 - 0x92c];
+    /* 0x954 */ Creature *KilledBy;
+    char pad_958[0xaf8 - 0x958];
+    /* 0xaf8 */ float ConstractionProgress;
+    /* 0xafc */ int Health;
+    /* 0xb00 */ int MaxHealth;
+    char pad_b04[0xde4 - 0xb04];
     /* 0xde4 */ Creature *Opponent;
-    char pad_de8[0xf20 - 0xde8];
-    /* 0xf20:7 is HasSetAttackMode (PS2 0xf10), 0xf24:2 Boss (PS2 0xf14) */
-    /* 0xf20 */ unsigned int Flags0 : 7;
+    char pad_de8[0xe90 - 0xde8];
+    /* 0xe90 */ int ShieldVfxHandle;
+    char pad_e94[0xeb8 - 0xe94];
+    /* 0xeb8 */ float MutterSFXTime;
+    /* 0xebc */ float HitSFXTime;
+    char pad_ec0[0xf20 - 0xec0];
+    /* PS2 0xf10 */
+    /* 0xf20 */ unsigned int RequiresReflection : 1;
+    unsigned int RequiresHeight : 1;
+    unsigned int RequiresHiddenNode : 1;
+    unsigned int LastHitFlag : 1;
+    unsigned int SeekingVengeance : 1;
+    unsigned int MadeANoise : 1;
+    unsigned int CanLand : 1;
     unsigned int HasSetAttackMode : 1;
-    unsigned int Flags0Rest : 24;
-    /* 0xf24 */ unsigned int Flags1 : 2;
+    unsigned int DestroyImmediately : 1;
+    unsigned int Resurected : 1;
+    unsigned int UnDead : 1;
+    unsigned int Flying : 1;
+    unsigned int Constracting : 1;
+    unsigned int HaloLocator : 1;
+    unsigned int Targetable : 1;
+    unsigned int Pushable : 1;
+    unsigned int JumpFlag : 1;
+    unsigned int CanUseSpline : 1;
+    unsigned int OnResurrectedEnabled : 1;
+    unsigned int OnDeadEnabled : 1;
+    unsigned int OnHitEnabled : 1;
+    unsigned int Ball : 1;
+    unsigned int Invulnerable : 1;
+    unsigned int InvulnerableOneFrame : 1;
+    unsigned int ForceGlassOn : 1;
+    unsigned int ForceGlassOff : 1;
+    unsigned int ForceLookAtOpponent : 1;
+    unsigned int Magnetised : 1;
+    unsigned int WasMagnetised : 1;
+    unsigned int NoShockwaveImpulse : 1;
+    unsigned int DropLegoOnDamage : 1;
+    unsigned int CutsceneControl : 1;
+    /* 0xf24 */ unsigned int IgnoreHitAnim : 1;
+    unsigned int AllowedToTurnWhilstAnimLocked : 1;
     unsigned int Boss : 1;
-    unsigned int Flags1Rest : 29;
+    unsigned int Vezon : 1;
+    unsigned int NoCollision : 1;
+    unsigned int NoRadarBlip : 1;
+    unsigned int TurnWithoutAnim : 1;
+    unsigned int Flags1Rest : 25;
 
     ~Creature();
     void MagnetiseToPoint(VuMtx *Mtx);
     void Kamikazee();
+    int GetParam(char *name, float *param);
+    void SetAiScriptParams();
+    void UpdateMagnetised();
+    void UpdateSFX();
+    void UpdateOnScreen();
+    void Constract();
+    void Deconstract();
+    int IsFrozen();
+    void CreatePhysicsShadow();
+    void MovePhysicsShadow(VuVec &NewPos);
+    int RemoveDependancies(int DepType, int Id);
+    void ProcessBegin();
+    void ProcessAi();
+    void ProcessMove();
 };
 
 /* The creature list (PS2: CreatureList, a CSListHeader<Creature>). */
@@ -58,6 +171,10 @@ struct CreatureList {
     static NUMEMBLK *memblk;
 
     int RemoveDependancies(int DepType, int Id);
+    void ProcessBegin();
+    void ProcessAi();
+    void ProcessMove();
+    void ProcessOnPlayerDeath();
 
     /* CSListHeader<Creature>::Unlink, inlined. */
     void Unlink(Creature *link) {

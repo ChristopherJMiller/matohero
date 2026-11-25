@@ -103,19 +103,40 @@ struct NUANGVECS {
 };
 
 struct CutInfo;
-/* creaturedata_s (CREATUREDATA): only the fields lev.cpp touches. */
+/* creaturedata_s (CREATUREDATA): only the fields lev.cpp and creature.cpp touch (the PC's
+ * is the PS2's +4 from 0x2a4 on, and larger). */
 struct creaturedata_s {
-    char pad_000[0x270];
+    char pad_000[0x4c];
+    /* 0x04c */ float MINRANGE;
+    /* 0x050 */ float MAXRANGE;
+    /* 0x054 */ float SHORTRANGE;
+    /* 0x058 */ float LONGRANGE;
+    /* 0x05c */ float LONGATTACKRANGE;
+    /* 0x060 */ float SHORTATTACKRANGE;
+    /* 0x064 */ float RADIUS;
+    char pad_068[0x70 - 0x68];
+    /* 0x070 */ float SCALE;
+    char pad_074[0xfc - 0x74];
+    /* 0x0fc */ int GOLDFREEZE;
+    char pad_100[0x270 - 0x100];
     /* 0x270 */ int BossKamikazee;
     char pad_274[0x2a8 - 0x274];
     /* 0x2a8 */ unsigned int IsBoss;
-    char pad_2ac[0x554 - 0x2ac];
+    char pad_2ac[0x2f4 - 0x2ac];
+    /* 0x2f4 */ int HitSFXId; /* HitSFX.Id (an FXDATA is Name, Id) */
+    char pad_2f8[0x2fc - 0x2f8];
+    /* 0x2fc */ int MutterSFXId;
+    char pad_300[0x30c - 0x300];
+    /* 0x30c */ int Anims[4][21];
+    char pad_45c[0x554 - 0x45c];
     /* 0x554 */ int CharWallViewType;
     /* 0x558 */ float CharWallHeightOffset;
     /* 0x55c */ float CharWallCamDist;
     /* 0x560 */ struct chardef_s *CharDef;
     /* 0x564 */ int id;
-    char pad_568[0x788 - 0x568];
+    char pad_568[0x738 - 0x568];
+    /* 0x738 */ float JumpAttackRange;
+    char pad_73c[0x788 - 0x73c];
     /* 0x788 */ int DiffRemapIndxA;
     /* 0x78c */ int DiffRemapIndxB;
     /* 0x790 */ char *BossMask; /* the boss's health icon's name */
