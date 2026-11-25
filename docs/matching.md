@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`dec eax; je; dec eax; jne` is a `switch` with cases 1 and 2**; `if`/`else if` compiles
+  differently (`ButtonWall::RemoveStuff`).
+- **`(int)(f * 1024.0f) + x` gives `fmul -1024; sub`**: convert into a local first
+  (`int Size = (int)(SizeK * 1024.0f);`; `FrontEnd::InitSlots` 36% to exact).
+- **Several writes through a global object pointer want a local pointer to the member**
+  (`Boss = &TheFrontEnd->BossRoom;`); direct writes reload the global each time
+  (`BossRoomOnEnter` 34% to exact).
 - **`mov ecx, [0x64ce84]; add ecx, 0x10` before a member call is the global, not `this`**: write
   `TheDownloadManager->Toy.SetBodyAnim(...)` even inside a Toy member (`toyMoveJumpIdle`).
 - **A thiscall that ends `call f; ret 4` takes a stack argument** even if unused; without the

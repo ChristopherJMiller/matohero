@@ -1980,6 +1980,21 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x425ba0`, `0x425bc0`, `0x425d70`), `0x423b20` (a matrix helper).
       `UpdatePermCreatures` (29%) wants `BGPostRequest(2, ...)` inlined.
 
+- [ ] `game/frontend.cpp` part 2 (a Sonnet worker): 32 more exact. The zone table
+      `FrontEndSplines` (`0x600738`, was an all-zero stub) with its 16 enter/exit
+      callbacks, `BossRoomStuff::Process` and its loads, ButtonWall's loads, the shop's
+      `UpgradeToa`/`Exit`/`ExitLevel`, `InitSlots`, `UnlockRoomStuff::Cleanup`,
+      `FrontEnd::ExitLevel`; `BossNameList` `0x600448`. Near: `BeginLevel` 98%,
+      `CShopRoom::Buy` 95%, the `InitTargetHolder`s 85–87%, `ButtonWall::Render` 79%,
+      `FrontEnd::Process` 75%, `ButtonWall::Process` 74%, `UnlockRoomStuff::Process` 61%.
+      Left: `MapRoomStuff::Process` `0x4305f0` (3.6 KB, stub), the shop's `Process`
+      (stub)/`Render`/`Initialise` (stub)/link-up/pip/upgrades/`GetHintTextCost`,
+      `ButtonWall::Init` (stub; needs BaseCamera's constructor) and
+      `ProcessLinkUpWindow`, FrontEnd's constructor/destructor/vtable `0x5caed0`/
+      `ProcessEvenWhenPaused`/`Render` (together), the room destructors, `0x439a10`.
+      The source's `DumpCurrentScreen` is `0x432600` and `DumpCurrentModel` `0x432640`
+      (pc-names.csv and Ghidra have them swapped).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
