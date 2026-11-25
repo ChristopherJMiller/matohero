@@ -1948,6 +1948,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       state, damage, `Render`, the AI and movement code, the inline helpers
       `0x404020`–`0x405800`.
 
+- [ ] `game/gameaiscript.cpp` part 1 (`0x43cb40`–`0x44b0d0`, a Sonnet worker): 38 exact, the
+      game's AI script conditions (`0x43cbb0`–`0x43dbe0`). The PC registers them through
+      tables in `.data` (conditions `0x600a08`: name, fn, init; actions `0x600c48`: name,
+      fn); two keep-alive arrays hold the statics until part 2 writes the real tables.
+      gameaiscript.cpp includes aisys.h and renames AIMESSAGE/AIAREA around the game
+      headers (their forward declarations clash with aisys.h's typedefs). Near:
+      `InContextMoveInit` 98%, `CreatureExists` 94%, `MovingBeyondOpponent` 91%,
+      `GoToLevelPath` 98%, `AnimSet`/`SetShootableActive` 88%; far: `CanReachPlayer` 32%,
+      `IsCutScenePlaying` 67%. Left: the actions from `0x43dca0` (`SetMessage` 1.1 KB
+      and the rest), four conditions (`CSLocatorDist*`, `PercentComplete`,
+      `EverPlayedOutro`), the tables.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

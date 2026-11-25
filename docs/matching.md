@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`if (x != 0) { return (float)f(x); } return 0.0f;` and the reverse early return compile
+  differently**: six of the `NumInSet*`/`IsSet*` conditions match only the first form.
+- **A header that typedefs a name another header forward-declares as a struct** (aisys.h's
+  `AIMESSAGE`): `#define AIMESSAGE AIMESSAGE_s` around the game headers' includes avoids
+  the compiler crash (gameaiscript.cpp).
 - **A PS2 file's `.data` statics keep their order on the PC** (orig/ps2proto/stdump/globals.cpp
   names them): float tunables are mutable initialised globals, not literals (creature.cpp's
   `KAMDAMTIME`...).
