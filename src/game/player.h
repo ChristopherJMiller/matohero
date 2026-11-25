@@ -319,6 +319,8 @@ struct FPSPlayer {
     void SetupCharacterFromSlot(int Slot);
     void SetupMasksFromCheckpoint(int Indx);
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
+
+    void PickupCounter(int CounterType, int Indx);
 };
 
 #endif
