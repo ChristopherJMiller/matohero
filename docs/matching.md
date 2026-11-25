@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **New inline methods in a shared header can shift other functions' inlining** (VuVec.h:
+  `GetManifoldTerrainConvex` 95.2% to 94.4% from unused additions): put new inlines in the
+  .cpp that uses them.
+- **Bitfield stores through a typed member (`((TargetInfo *)p)->bit = ...`) share one load of
+  the flags word**; through a raw `unsigned *` they reload it (`Creature::ProcessMove` 84% to
+  exact).
 - **While a placeholder GLOBAL marks an address inside `Game`, keep using the placeholder**:
   reccmp names the original's operand after it, so the field form mismatches
   (`Game.ViewTargetCollision` for `DAT_0064e240` took `cbEdViewShootableCollision` from

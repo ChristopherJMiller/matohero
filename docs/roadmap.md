@@ -2051,6 +2051,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       empty on the PC), a bug in the game we keep. Left: `FindBestTarget` `0x4a7510` (3.6 KB; helpers `0x493e60`,
       `0x4758e0`, `0x4738d0`), `Render` (stub), the near ones from part 1.
 
+- [ ] `game/creature.cpp` part 2 (a Sonnet worker): 9 more exact (`VuVec::Normalise`
+      `0x4055d0`, `ProcessHealthGraphic`, `UpdateApiObject`, `ProcessPlayer`, every frame in
+      the smoke test; `AdjustTrajectory`, `RequestSpecialAnim`, `ProcessAi`, `ProcessMove`,
+      `EvalAnimRootCallback`, `SetCharInst`). Near: `DefaultMoveMagnetism` 97% (folded
+      `NuMtxCopy`), `UpdateAttack`/`GetDeathAnim`/`GetHitAnim` 88–89% (MSVC unrolls the
+      anim loops 4x), `IsInvulnerable` 80%, `UpdateShield` 78%, `UpdateJump` 76%,
+      `UpdateColliders` 75%; far: `GetFootPos` 69%, `GetMoveDirection2D` 53%, `GetFootMtx`
+      32%, `ProcessBegin` 30% (a hidden-return call into a matrix row; unsolved).
+      Identified but not added: the VuVec helpers `0x4055f0` (length²), `0x405660` (`*=`),
+      `0x4056e0` (`+=`), `0x405710` (`-=`), `0x405790` (`VuMtx *=`), `0x4057b0` (transform),
+      `0x405840` (the `DynoScene::RayCast` wrapper, 19 callers). Left: `GenericDamage`
+      (stub), the constructor, `UpdateAnimState` and the other `Update*` (stubs),
+      `Render`, the attacks, `0x404020`–`0x404860` (probably not creature.cpp's).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
