@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`mov eax, [g]; inc eax; mov [g], eax` for `g++` means `g` is `volatile`**; a plain global
+  gives `inc [g]`. The extern and the definition must agree (the decorated name differs)
+  (`RegisterTarget`).
+- **Shrink-wrapped early returns**: declare the pointers a function sets up after its
+  `if (x == NULL) { f(); return; }`, or MSVC saves registers up front (`GenerateTargetMtx`).
 - **`fild dword ptr [const]` means the original's int operand was a variable**: a literal
   `20 + f` folds to a float constant (`KamikazeeCreatures`).
 - **An `__int64 &= ~(1 << id)` done in memory (`and [ecx], eax; and [ecx+4], edx`) needs the

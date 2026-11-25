@@ -1927,6 +1927,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `CreatureMsgCont::Process`, `Initialise`, the constructor/destructor, the LOS and push
       processing, `ManageAICreatures`, `Process`, gaps `0x419ad0`–`0x419b60`.
 
+- [ ] `game/target.cpp` part 1 (`0x4a5b30`–`0x4a8e80`, a Sonnet worker): 17 exact or
+      effective. Owns `TargetManager` (target.h, vtable `0x5d8858`) and
+      `TheTargetManager` (`0x69aad4`); `0x4a5b30`–`0x4a5d80` are TargetManager's, not
+      SceneMgr's. `RegisterTarget` 1,780 calls and `Process` every frame in the smoke test.
+      Near: `CollideContactDamageTargets` 98%, `ProcessTargetDamage` 97%, the destructor
+      83% (vtable operand); far: `RegisterTargetDamage` 74%, `TargetMightBeTargetable`
+      69%, `GenerateTargetMtx(VuVec *)` 64%. Left: `FindBestTarget` `0x4a7510` (3.6 KB),
+      `HitTarget`, `HitTargetElectric`, `SplashDamage`, `Render` (stub). `0x4a5ac0` is
+      unowned (stub `LevelManager::ShootableUsesSpecialObj`, name ours).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
