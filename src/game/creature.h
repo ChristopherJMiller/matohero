@@ -243,6 +243,7 @@ struct Creature {
     void Constract();
     void Deconstract();
     int IsFrozen();
+    void UpdateShield();
     void CreatePhysicsShadow();
     void MovePhysicsShadow(VuVec &NewPos);
     int RemoveDependancies(int DepType, int Id);
@@ -260,6 +261,13 @@ struct CreatureList {
 
     static NUMEMBLK *memblk;
 
+    CreatureList() {
+        if (this != NULL) {
+            head = NULL;
+            tail = NULL;
+            m_count = 0;
+        }
+    }
     int RemoveDependancies(int DepType, int Id);
     void ProcessBegin();
     void ProcessAi();

@@ -33,6 +33,15 @@ struct CreatureSwitch {
     /* 0x14 */ int SetId;
     /* 0x18 */ int Val;
 
+    CreatureSwitch() {
+        Message = NULL;
+        Area = NULL;
+        Shootable = NULL;
+        Puzzle = NULL;
+        Context = NULL;
+        SetId = 0;
+        Val = 0;
+    }
     int GetState();
     void GetName(char *name, int len);
 };
@@ -58,6 +67,10 @@ struct CreatureSet {
     /* 0x2c */ CreatureSwitch DeactivationSwitch;
     /* 0x48 */ CreatureSwitch RespawnSwitch;
 
+    void Update();
+    CreatureSet() {
+        Reset();
+    }
     int GetNumActive();
     int GetNumRespawned();
     int GetNumAlive();
@@ -81,12 +94,28 @@ struct CreatureSet {
 
 /* Two areas' occupancy as a message (PS2: CreatureMsgCont; 0x20 bytes). */
 struct CreatureMsgCont {
-    /* 0x00 */ unsigned int iFlags;
+    union {
+        struct {
+            unsigned int bPrevState1 : 1;
+            unsigned int bPrevState2 : 1;
+            unsigned int bStickyState1 : 1;
+            unsigned int bStickyState2 : 1;
+        };
+        /* 0x00 */ unsigned int iFlags;
+    };
     /* 0x04 */ AIAREA *mpArea1;
     /* 0x08 */ AIAREA *mpArea2;
     /* 0x0c */ int iMode;
     /* 0x10 */ char mcMessage[16];
 
+    CreatureMsgCont() {
+        mpArea1 = NULL;
+        mpArea2 = NULL;
+        iMode = 0;
+        iFlags = 0;
+        memset(mcMessage, 0, sizeof(mcMessage));
+    }
+    void Process();
     void Reset() {
         iFlags = 0;
         mpArea1 = NULL;
@@ -141,6 +170,10 @@ struct CreatureManager : Thing {
 
     virtual int RemoveDependancies(int DepType, int Id);
     virtual void Reset();
+    CreatureManager();
+    virtual ~CreatureManager();
+    static void Initialise(VARIPTR *Buffer, VARIPTR BufferEnd);
+    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
 
     Creature *FindNamedCreature(char *name);
     void ReleaseGlassMtl(NUMTL *mtl);
@@ -149,6 +182,10 @@ struct CreatureManager : Thing {
     void InitAICreatures(AISYS_s *aisys);
     int GetNumAttackers(Creature *cre);
     int GotLOS(Creature *a, Creature *b);
+    void SetLOS(Creature *cr0, Creature *cr1, int b);
+    CreatureMsgCont *GetMsgCont();
+    NUMTL *GetGlassMtl();
+    Creature *GetCreById(int id);
 
     /* The set accessors the AI conditions use: out-of-range set numbers read as 0. */
     int CreatureSet_NumAlive(int set) {
@@ -189,6 +226,11 @@ struct CreatureManager : Thing {
         return 0;
     }
     void KamikazeeCreatures();
+    void ProcessCreatureLOS();
+    void ProcessNodeLOS();
+    void ProcessLocatorLOS();
+    void ProcessPush();
+    void ManageAICreatures(AISYS_s *aisys);
     int CreatureSet_GetState(int set);
     void RemoveCreature(Creature *cr);
 };

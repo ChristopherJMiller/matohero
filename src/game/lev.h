@@ -166,6 +166,8 @@ struct CreatureData {
     /* 0x180 */ int m_NumCData;
     creaturedata_s *GetCData(char *name);
     void FixUpCreatureData(creaturedata_s *CData);
+    void ReleaseLevelCreatures();
+    void LoadLevelCreatures();
 };
 
 /* rigidexplosion: one rigid body explosion of the level config. */
