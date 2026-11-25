@@ -8,6 +8,7 @@ extern "C" {
 #include "nuspecial.h"
 #include "nufpar.h"
 }
+#include <string.h>
 #include "DynoSDK/VuVec.h"
 #include "things.h"
 
@@ -18,6 +19,7 @@ extern "C" {
 
 struct TargetInfo;
 struct RayResult;
+struct Geom;
 
 /* One kind of bullet, as the weapon config describes it (0x15c bytes). */
 struct bulletdef_s {
@@ -144,10 +146,48 @@ struct AmmoType {
     NUHSPECIAL Special;
 };
 
-/* The water weapon's arc (WaterWeaponArc.cpp; 0x1d60 bytes, only what the manager uses). */
+/* The water weapon's arc (WaterWeaponArc.cpp; a Thing of 0x1d60 bytes, only what the manager
+ * uses). Declared with the PC vtable's slot numbers: 4 RemoveDependancies, 5 Process,
+ * 19 Render(). */
+struct gamepad_s;
+extern VARIPTR *DAT_0064ecd0;
 struct WaterWeaponArc {
     WaterWeaponArc(VARIPTR *Buffer, VARIPTR *BufferEnd);
     virtual ~WaterWeaponArc();
+    virtual void Slot1();
+    virtual void Slot2();
+    virtual void Slot3();
+    virtual int RemoveDependancies(int DepType, int Id);
+    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void Slot6();
+    virtual void Slot7();
+    virtual void Slot8();
+    virtual void Slot9();
+    virtual void Slot10();
+    virtual void Slot11();
+    virtual void Slot12();
+    virtual void Slot13();
+    virtual void Slot14();
+    virtual void Slot15();
+    virtual void Slot16();
+    virtual void Slot17();
+    virtual void Slot18();
+    virtual void Render();
+    char Data[0x1d5c];
+
+    /* Taken from the level's buffer, 16-byte aligned and cleared. */
+    static void *operator new(size_t size) {
+        void *mem;
+
+        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        DAT_0064ecd0->intaddr += size;
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        memset(mem, 0, size);
+        return mem;
+    }
+    static void operator delete(void *mem) {
+    }
 };
 
 struct WeaponManager : Thing {
@@ -167,7 +207,18 @@ struct WeaponManager : Thing {
 
     WeaponManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
     virtual ~WeaponManager();
+    virtual void ExitLevel(leveldata_s *Lev, int Completed);
+    virtual int RemoveDependancies(int DepType, int Id);
+    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void Render(int Flags);
+    virtual void PostRender(int Flags);
+    virtual void Reset();
     void Initialise();
+    void ProcessBullets();
+    void RenderBullets();
+    Geom *BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &Result, VuVec &NewPos);
+    Geom *BulletBrutakaSword(BULLET *Bullet, float &ToFi, RayResult &Result, VuVec &NewPos);
+    void DrawWeaponEffect(BULLETDEF *BulletDef, VuVec *source_pos, VuVec *target_pos);
     BULLET *GetFreeBullet();
     BULLETDEF *GetBulletDef(int BulletType);
     int FindBulletType(char *Name);
