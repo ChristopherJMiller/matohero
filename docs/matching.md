@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A dead first store to a global (`g = 10; g = 20;`) is folded**; the original kept it, so
+  write the first through a `volatile` cast (`InitLevelObj`).
+- **A constructor or destructor tops out at the vtable operand** (reccmp names it on one
+  side only): `DownloadManager`'s 97% and 67% are otherwise identical.
 - **`deg * (1/360) * 65536` as two `fmul`s needs the literal reciprocal**:
   `(f * 0.0027777778f) * 65536.0f`; `1.0f / 360.0f` is folded (`xBulletElectricStreamParticle`).
 - **A config table can point at functions the exe folded with others**: define them as

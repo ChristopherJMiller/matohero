@@ -1904,6 +1904,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       destructor, `BulletComplexMove`, `RenderBullets`, `DrawWeaponEffect`,
       `BulletBrutakaSword`, `ProcessBullets`, `FireBullet`, the vtable functions.
 
+- [ ] `game/download.cpp` part 1 (`0x423b20`–`0x42bab0`, a Sonnet worker): 13 exact. Owns
+      `DownloadManager` (download.h; `Thing`, 0x4100 bytes; `TheDownloadManager` at
+      `0x64ce84`, was the placeholder `Unk64ce84`/`DAT_0064ce84`) and its resident managers'
+      layouts (Toy, Spine, Face, Weapon, Character). Exact: the background-load requests
+      (`BGPostRequest` ×2, `BGLoading`, `BGDo`, `BGAck`...), `BeginLevel`, `ExitLevel`,
+      `Render`, `ProcessEvenWhenPaused`, `Reset`. Near: the constructor 97% and destructor
+      67% (only the vtable operand), `LoadLevelData` 96%, `Initialise` 91%. Left: the
+      resident managers' own code (~90 functions, `0x423b20`–`0x42b6a0`).
+- [ ] `game/main.cpp` part 1 (`0x486240`–`0x489be0`, a Sonnet worker): `SummonPauseMenu` exact,
+      `InitLevelObj` effective, `ProcessInputs` 95% (calls `InterpretPad`, still a stub).
+      Owns `jpad[2]` (`0x651e20`, was `gui_pad_651e20`) and `GamePad[2]` (`0x651da0`).
+      Left: ~25 (`DrawObj`, `OpenCmdFile`, `SetOverrides`, `FogPalCalc`, `MainRender3d`,
+      `MainRender2d`, `MainLevelLoop`, `PlayLevel`, `NuMain`...).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
