@@ -1918,6 +1918,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       Left: ~25 (`DrawObj`, `OpenCmdFile`, `SetOverrides`, `FogPalCalc`, `MainRender3d`,
       `MainRender2d`, `MainLevelLoop`, `PlayLevel`, `NuMain`...).
 
+- [ ] `game/creaturemgr.cpp` part 1 (`0x419ad0`–`0x41d330`, a Sonnet worker): 11 exact. Owns
+      `CreatureManager` (creaturemgr.h; `Thing`, 0x23a4 bytes; 32 glass materials, 48
+      `__int64` LOS entries, `BossCreature` at 0x2398) and `theCreatureManager`
+      (`0x648bf8`); creature.h has a partial `Creature` (PC flags at 0xf20/0xf24 = PS2
+      + 0x10). Near: `RemoveCreature` 99.2%, `KamikazeeCreatures` 96.7%, `Reset` 92%.
+      Left: `CreatureSwitch::GetState`, `CreatureSet::Update`,
+      `CreatureMsgCont::Process`, `Initialise`, the constructor/destructor, the LOS and push
+      processing, `ManageAICreatures`, `Process`, gaps `0x419ad0`–`0x419b60`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

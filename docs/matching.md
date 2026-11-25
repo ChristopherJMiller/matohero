@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`fild dword ptr [const]` means the original's int operand was a variable**: a literal
+  `20 + f` folds to a float constant (`KamikazeeCreatures`).
+- **An `__int64 &= ~(1 << id)` done in memory (`and [ecx], eax; and [ecx+4], edx`) needs the
+  mask in an `int` local first** (`CreatureManager::RemoveCreature`).
 - **A dead first store to a global (`g = 10; g = 20;`) is folded**; the original kept it, so
   write the first through a `volatile` cast (`InitLevelObj`).
 - **A constructor or destructor tops out at the vtable operand** (reccmp names it on one
