@@ -60,6 +60,8 @@ struct CreatureSet {
 
     int GetNumActive();
     int GetNumRespawned();
+    int GetNumAlive();
+    int CanRespawn();
 
     /* The state the manager's Reset puts every set in. */
     void Reset() {
@@ -146,6 +148,46 @@ struct CreatureManager : Thing {
     void SetBossCreature(Creature *c);
     void InitAICreatures(AISYS_s *aisys);
     int GetNumAttackers(Creature *cre);
+    int GotLOS(Creature *a, Creature *b);
+
+    /* The set accessors the AI conditions use: out-of-range set numbers read as 0. */
+    int CreatureSet_NumAlive(int set) {
+        if (set > 0 && set < 33) {
+            return m_CreatureSets[set].GetNumAlive();
+        }
+        return 0;
+    }
+    int CreatureSet_NumActive(int set) {
+        if (set > 0 && set < 33) {
+            return m_CreatureSets[set].GetNumActive();
+        }
+        return 0;
+    }
+    int CreatureSet_NumRespawned(int set) {
+        if (set > 0 && set < 33) {
+            return m_CreatureSets[set].GetNumRespawned();
+        }
+        return 0;
+    }
+    int CreatureSet_CanRespawn(int set) {
+        if (set > 0 && set < 33) {
+            return m_CreatureSets[set].CanRespawn();
+        }
+        return 0;
+    }
+    int CreatureSet_IsEmpty(int set) {
+        if (set > 0 && set < 33) {
+            return m_CreatureSets[set].NumAlive == 0;
+        }
+        return 0;
+    }
+    int CreatureSet_IsFull(int set) {
+        if (set > 0 && set < 33) {
+            CreatureSet *cs = &m_CreatureSets[set];
+            return cs->NumAlive == cs->TotalMembers;
+        }
+        return 0;
+    }
     void KamikazeeCreatures();
     int CreatureSet_GetState(int set);
     void RemoveCreature(Creature *cr);

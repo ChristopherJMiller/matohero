@@ -103,8 +103,16 @@ struct NUANGVECS {
 };
 
 struct CutInfo;
-/* creaturedata_s (CREATUREDATA): only the fields lev.cpp and creature.cpp touch (the PC's
- * is the PS2's +4 from 0x2a4 on, and larger). */
+/* One attack's description in the creature's data (PC 0x38 bytes; the PS2's ATTACKDATA is
+ * 0x2c): only the shot count is known. */
+struct CREATUREATTACKDATA {
+    char pad_00[0x30];
+    /* 0x30 */ int NumShots;
+    char pad_34[4];
+};
+
+/* creaturedata_s (CREATUREDATA): only the fields lev.cpp, creature.cpp and the AI
+ * conditions touch (the PC's is the PS2's +4 from 0x2a4 on, and larger). */
 struct creaturedata_s {
     char pad_000[0x4c];
     /* 0x04c */ float MINRANGE;
@@ -118,7 +126,9 @@ struct creaturedata_s {
     /* 0x070 */ float SCALE;
     char pad_074[0xfc - 0x74];
     /* 0x0fc */ int GOLDFREEZE;
-    char pad_100[0x270 - 0x100];
+    char pad_100[0x114 - 0x100];
+    /* 0x114 */ int NumSubTargets;
+    char pad_118[0x270 - 0x118];
     /* 0x270 */ int BossKamikazee;
     char pad_274[0x2a8 - 0x274];
     /* 0x2a8 */ unsigned int IsBoss;
@@ -134,7 +144,9 @@ struct creaturedata_s {
     /* 0x55c */ float CharWallCamDist;
     /* 0x560 */ struct chardef_s *CharDef;
     /* 0x564 */ int id;
-    char pad_568[0x738 - 0x568];
+    char pad_568[0x570 - 0x568];
+    /* 0x570 */ CREATUREATTACKDATA Attacks[8];
+    char pad_730[0x738 - 0x730];
     /* 0x738 */ float JumpAttackRange;
     char pad_73c[0x788 - 0x73c];
     /* 0x788 */ int DiffRemapIndxA;

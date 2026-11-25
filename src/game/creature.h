@@ -48,6 +48,28 @@ struct CreatureAnimQueue {
  * PC's: the PS2's up to 0x43c, +4 around the body, and +0x10 from the terrain character
  * (0x5e0) on. Only what is used is spelled out. */
 
+/* A creature's attack state (PS2: ATTACKINFO, 0x40 bytes). */
+struct ATTACKINFO {
+    char pad_00[0x34];
+    /* 0x34 */ int ShotsFired;
+    /* 0x38 */ float StartTime;
+    /* 0x3c */ float FireTime;
+};
+
+/* The name of one of a creature's hit targets (PS2: SUBTARGET, 0x48 bytes). */
+struct SUBTARGET {
+    /* 0x00 */ char *Name;
+    char pad_04[0x44];
+};
+
+/* One of a creature's hit targets (PS2: HITTARGET, 0xe0 bytes). */
+struct HITTARGET {
+    /* 0x00 */ struct Creature *Owner;
+    /* 0x04 */ SUBTARGET *Data;
+    /* 0x08 */ int Health;
+    char pad_0c[0xe0 - 0xc];
+};
+
 struct Creature {
     /* 0x000 */ Creature *next;
     /* 0x004 */ Creature *prev;
@@ -68,7 +90,9 @@ struct Creature {
     /* 0x16c */ void *ai_opponent; /* in the AI packet; cleared with Opponent */
     char pad_170[0x1b8 - 0x170];
     /* 0x1b8 */ unsigned char AiIndex; /* into the AI system's creatures; 0xff for none */
-    char pad_1b9[0x428 - 0x1b9];
+    char pad_1b9[0x2dc - 0x1b9];
+    /* 0x2dc */ void *aispline; /* BIOSPLINE * */
+    char pad_2e0[0x428 - 0x2e0];
     /* 0x428 */ int room_id;
     /* 0x42c */ int on_screen;
     char pad_430[4];
@@ -84,24 +108,34 @@ struct Creature {
     char pad_7f0[0x880 - 0x7f0];
     /* 0x880 */ char Target[0x60]; /* TargetInfo */
     char pad_8e0[0x920 - 0x8e0];
-    /* 0x920 */ void *HitTargets;
+    /* 0x920 */ HITTARGET *HitTargets;
     char pad_924[4];
     /* 0x928 */ Creature *LastHitBy;
     char pad_92c[0x954 - 0x92c];
     /* 0x954 */ Creature *KilledBy;
-    char pad_958[0xaf8 - 0x958];
+    char pad_958[0xaec - 0x958];
+    /* 0xaec */ int AnimSet;
+    char pad_af0[0xaf8 - 0xaf0];
     /* 0xaf8 */ float ConstractionProgress;
     /* 0xafc */ int Health;
     /* 0xb00 */ int MaxHealth;
-    char pad_b04[0xde4 - 0xb04];
+    /* 0xb04 */ int MinHealth;
+    char pad_b08[0xb60 - 0xb08];
+    /* 0xb60 */ ATTACKINFO AttackInfo[8];
+    char pad_d60[0xde0 - 0xd60];
+    /* 0xde0 */ void *HiddenNode; /* AIPATHNODE * */
     /* 0xde4 */ Creature *Opponent;
-    char pad_de8[0xe90 - 0xde8];
+    char pad_de8[0xe38 - 0xde8];
+    /* 0xe38 */ float ContactDamageTime;
+    char pad_e3c[0xe48 - 0xe3c];
+    /* 0xe48 */ int FireCount;
+    char pad_e4c[0xe90 - 0xe4c];
     /* 0xe90 */ int ShieldVfxHandle;
     char pad_e94[0xeb8 - 0xe94];
     /* 0xeb8 */ float MutterSFXTime;
     /* 0xebc */ float HitSFXTime;
     char pad_ec0[0xf20 - 0xec0];
-    /* PS2 0xf10 */
+    /* 0xf20 (PS2 0xf10): the flag bits; 0xf24 (PS2 0xf14) */
     /* 0xf20 */ unsigned int RequiresReflection : 1;
     unsigned int RequiresHeight : 1;
     unsigned int RequiresHiddenNode : 1;
