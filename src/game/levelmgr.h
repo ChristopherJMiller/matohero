@@ -439,6 +439,7 @@ struct LevelManager : Thing {
     void RenderFootPrints();
     void ProcessAnimRotate();
     void FindShootablesForPuzzles();
+    int ShootableUsesSpecialObj(SHOOTABLE *Shootable, NUHSPECIAL *Obj);
     void FindFinalBossPositions();
     void AddShootableExtra();
     void ShutdownShootable();
