@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`mov ecx, [0x64ce84]; add ecx, 0x10` before a member call is the global, not `this`**: write
+  `TheDownloadManager->Toy.SetBodyAnim(...)` even inside a Toy member (`toyMoveJumpIdle`).
+- **A thiscall that ends `call f; ret 4` takes a stack argument** even if unused; without the
+  parameter MSVC tail-jumps instead (`ToyResidentManager::ProcessCharAnim`).
+- **A pointer-walking loop that ends with a signed `jl`**: `(int)p < (int)end`
+  (`PickupManager::Initialise`).
+- **An array destructor pointer at `int3` padding** (`~PickupManager`'s `DynDebris` array):
+  the element destructor is empty and folded away; it gets no marker.
 - **`if (x != 0) { return (float)f(x); } return 0.0f;` and the reverse early return compile
   differently**: six of the `NumInSet*`/`IsSet*` conditions match only the first form.
 - **A header that typedefs a name another header forward-declares as a struct** (aisys.h's

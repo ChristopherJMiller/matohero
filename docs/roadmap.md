@@ -1960,6 +1960,26 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       and the rest), four conditions (`CSLocatorDist*`, `PercentComplete`,
       `EverPlayedOutro`), the tables.
 
+- [ ] `game/pickup.cpp` part 2 (a Sonnet worker): 6 more exact (`AnyCounterActive`,
+      `FindLegoPickupScreen`, `AddLegoCount`, `ForceFreeDynLego`, `ProcessMask`,
+      `DestroyDynLegoBlock`), effective: `GenerateDynamicElipseOnStack` (folded `NuMtxCopy`),
+      `GenerateDynamicEllipseCheckStack` (the original's ellipse arrays are adjacent),
+      `Initialise`, the destructor (vtable operand). PickupManager's vtable is `0x5d5100`
+      (slot 0 deleting destructor `0x48e950`; 1 and 2 the empty `0x48a030`; 3 `ExitLevel`
+      `0x48a020`; 5 `Process` `0x48df50`; 9 `Render` `0x48bf50`; 12 `0x48c460`; 14 `Reset`
+      `0x48ccc0`, 92%, register swap). Near: `PickBlock` 97% (a `.data` float written as a
+      literal). Left: `DynDebris::Init` (stub), `Find`, the large ellipse functions, the
+      Lego pickup screen, `Process`, `Render`, the constructor.
+- [ ] `game/download.cpp` part 2 (`0x423b20`–`0x42b6a0`, a Sonnet worker): 26 more exact (the
+      resident managers' small members, `ToyRootFn`, `Spine::LoadAll`, the simple toy
+      moves), ~25 near (the loaders and `BgProc`s, 44–98%: functionally right). Toy moves
+      call `TheDownloadManager->Toy` through the global, not `this`. `ProcessDebugStuff`
+      starts at `0x427800` (objinfo says `0x427829`). Left: the Toa/Piraka material fixes
+      (`0x425400`, `0x425670`, `0x425770`), `InitWeaponJoints`, the remaining toy moves and
+      `toyAnmBegin*`, the render/draw/link functions, the POI handlers (`0x424520`,
+      `0x425ba0`, `0x425bc0`, `0x425d70`), `0x423b20` (a matrix helper).
+      `UpdatePermCreatures` (29%) wants `BGPostRequest(2, ...)` inlined.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
