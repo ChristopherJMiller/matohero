@@ -1,0 +1,2 @@
+// GLOBAL: BIONICLE 0x60106c
+float DAT_0060106c = 1.6f;

@@ -19,6 +19,11 @@ extern "C" {
 #include "soundmgr.h"
 #include "levelmgr.h"
 #include "creaturemgr.h"
+#include "scenemgr.h"
+#include "charsys/charbase.h"
+#include "profile.h"
+#include "download.h"
+#include "player.h"
 
 /* game/cutscn.cpp (PS2: Bionicle.ps2/cutscn.cpp): 0x41dc40-0x4218b0. */
 
@@ -31,6 +36,34 @@ char *readcfgStringAlloc(char *String);
 extern char *DAT_0064d410;
 extern "C" int multithreaded;
 extern GUIMaker *theGuiMaker;
+void NuGScnRemoveEmpty(NUGSCN **ScenePtrPtr);
+extern "C" char VFX_CutsceneUnloaded(char *name, NUGCUTSCENE *cut);
+extern "C" char VFX_CutsceneLoaded(char *name, NUGCUTSCENE *cut);
+extern "C" NUMTX cutscenecammtx;
+extern "C" void *NuFilePakLoad(char *fname, VARIPTR *ptr, VARIPTR end, int alignment);
+extern "C" int NuFilePakGetItem(void *fph, char *iname);
+extern "C" int NuFilePakGetItemInfo(void *fph, int ihandle, void **addr, int *size);
+extern "C" NUANIMDATA2 *NuAnimData2LoadBuff(char *file, VARIPTR *buff, VARIPTR *endbuff);
+/* Set by NuGCutSceneFixUp: whether it changed anything (0x648c60), and whether to make instances even without a level scene (0x648c64). */
+extern int DAT_00648c64;
+CutSceneInfo *CreateCutSceneInfo(MemoryBuffer &Mem);
+SceneInfo *CreateSceneInfo(MemoryBuffer &Mem);
+CharacterInfo *CreateCharacterInfo(MemoryBuffer &Mem);
+CutInfo *CreateCutInfo(MemoryBuffer &Mem);
+extern "C" int sprintf(char *buffer, const char *format, ...);
+extern VARIPTR *DAT_0064ecd0;
+extern unsigned int DAT_0064eccc;
+extern int DAT_0064e068;
+extern GUIWindow *DAT_0064e06c;
+extern int *DAT_0064dc44;
+extern float DAT_0064dd28;
+extern float DAT_0060106c;
+extern float DAT_005fa3d8;
+extern FPSPlayer *DAT_00652cbc;
+extern "C" void SmartTextSetWidescreen(int enabled);
+void CUT_EvalCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame);
+void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame, int paused);
+void CUT_SFXUpdate(NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int lpaused);
 
 struct AIMESSAGESYS_s;
 extern "C" AIMESSAGE *SetAIMessage(AIMESSAGESYS_s *sys, char *name, float val, AIMESSAGE *message);
@@ -59,6 +92,9 @@ CutInfo *CutSceneManager::WeaponCutInfo;
 
 // GLOBAL: BIONICLE 0x648c5c
 NUMEMBLK *CutSfx::memblk;
+
+// GLOBAL: BIONICLE 0x648c60
+static int DAT_00648c60;
 
 // GLOBAL: BIONICLE 0x648c6c
 int CutSceneManager::nTotalCutscenes;
@@ -111,6 +147,19 @@ void CutSceneManager::LoadingGlobal(VARIPTR *ptr, VARIPTR *end, char Slot) {
     CharacterSlot = Slot;
     TempBuffPtr = ptr;
     TempBuffEnd = end;
+}
+
+// FUNCTION: BIONICLE 0x41e670
+cutcharproxy_s *CutSceneManager::FindProxy(char *name) {
+    CUTCHARPROXY *p;
+
+    for (p = &proxys[num_proxys]; p != &proxys[0];) {
+        p--;
+        if (NuStrICmp(p->name, name) == 0) {
+            return p;
+        }
+    }
+    return NULL;
 }
 
 // FUNCTION: BIONICLE 0x41e6c0
@@ -839,6 +888,1044 @@ void CutSceneManager::LoadScenes(CutInfo *info) {
             if (bMemWatch) {
                 Game.MemWatchStop();
             }
+        }
+    }
+}
+
+/* A node out of a list (0x41ee10: one copy for the three node types). */
+// FUNCTION: BIONICLE 0x41ee10
+void CSListRaw::RemoveNode(CSNode *node) {
+    if (node->next != NULL) {
+        node->next->prev = node->prev;
+    } else {
+        tail = node->prev;
+    }
+    if (node->prev != NULL) {
+        node->prev->next = node->next;
+    } else {
+        head = node->next;
+    }
+    node->next = NULL;
+    node->prev = NULL;
+    m_count--;
+}
+
+// FUNCTION: BIONICLE 0x41ee50
+template <> void CSListHdr<CutSfx>::FreeAll() {
+    CutSfx *node;
+    CutSfx *cur;
+
+    node = head;
+    while (node != NULL) {
+        cur = node;
+        node = node->next;
+        NuMemBlkFree(CutSfx::memblk, cur);
+    }
+    m_count = 0;
+    head = NULL;
+    tail = NULL;
+}
+
+// FUNCTION: BIONICLE 0x41ef90
+void CutInfo::Release() {
+    SceneInfo *si;
+    CharacterInfo *ci;
+    CutSceneInfo *csi;
+
+    for (si = sceneInfo.head; si != NULL; si = si->next) {
+        NuGScnRemoveEmpty(&si->gscene);
+        si->gscene = NULL;
+    }
+    for (ci = characterInfo.head; ci != NULL; ci = ci->next) {
+        if (ci->obj != NULL) {
+            NuHGobjDestroy(ci->obj);
+        }
+        ci->obj = NULL;
+    }
+    for (csi = cutSceneInfo.head; csi != NULL; csi = csi->next) {
+        if (csi->gcutscene != NULL) {
+            VFX_CutsceneUnloaded(csi->name, csi->gcutscene);
+            NuGCutSceneDestroy(csi->gcutscene);
+            csi->gcutscene = NULL;
+            if (csi->inst != NULL) {
+                instNuGCutSceneDestroy(csi->inst);
+            }
+            csi->inst = NULL;
+        }
+    }
+    loaded = 0;
+}
+
+// FUNCTION: BIONICLE 0x41f880
+bool CutSceneManager::RemoveWeaponCSI(CutSceneInfo *refcsi) {
+    CharacterInfo *ci;
+    SceneInfo *si;
+
+    if (WeaponCutInfo == NULL) {
+        return false;
+    }
+    VFX_CutsceneUnloaded(refcsi->name, refcsi->gcutscene);
+    if (refcsi->gcutscene != NULL) {
+        NuGCutSceneDestroy(refcsi->gcutscene);
+    }
+    if (refcsi->next != NULL || refcsi->prev != NULL || WeaponCutInfo->cutSceneInfo.head == refcsi) {
+        WeaponCutInfo->cutSceneInfo.Unlink(refcsi);
+    }
+    ci = refcsi->charinfo;
+    if (ci != NULL) {
+        if (ci->next != NULL || ci->prev != NULL || WeaponCutInfo->characterInfo.head == ci) {
+            WeaponCutInfo->characterInfo.Remove(ci);
+        }
+        if (refcsi->charinfo->obj != NULL) {
+            NuHGobjDestroy(refcsi->charinfo->obj);
+        }
+    }
+    if (refcsi->sceneinfo != NULL) {
+        if (refcsi->sceneinfo->gscene != NULL) {
+            NuGScnRemove(refcsi->sceneinfo->gscene);
+        }
+        si = refcsi->sceneinfo;
+        if (si->next != NULL || si->prev != NULL || WeaponCutInfo->sceneInfo.head == si) {
+            WeaponCutInfo->sceneInfo.Remove(si);
+        }
+    }
+    return true;
+}
+
+// FUNCTION: BIONICLE 0x421230
+void CutSceneManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
+    CutInfo *info;
+    VARIPTR *ptr;
+
+    num_proxys = 0;
+    memset(proxys, 0, sizeof(proxys));
+    m_CutSfxList.FreeAll();
+    if (((leveldata_s *)DAT_006509e8)->LevelCutscenes != NULL) {
+        usepakfile = 1;
+        Game.MemWatchStart("Level Cutscenes");
+        info = ((leveldata_s *)DAT_006509e8)->LevelCutscenes;
+        ptr = DAT_0064ecd0;
+        info->Mem.MemPtr = ptr;
+        info->Mem.MemEnd = (VARIPTR *)&DAT_0064eccc;
+        info->Mem.Allocated = 0;
+        info->Mem.Remaining = DAT_0064eccc - ptr->intaddr;
+        LevelCutInfo = Lev->LevelCutscenes;
+        LoadFunc(LevelCutInfo, 0, Lev->Scene);
+        Game.MemWatchStop();
+        usepakfile = 0;
+    }
+    FirstCutsceneOfLevelPlayed = 0;
+    FirstCutsceneOfLevelTriggered = 0;
+    TimeInLevel = 0.0f;
+}
+
+// FUNCTION: BIONICLE 0x420500
+void CutSceneController::Process() {
+    int bState;
+    int bTimerKick;
+    NUANIMTIME atime;
+    NUGCUTLOCATOR *loc;
+    int j;
+    char cBuffer[16];
+
+    bTimerKick = 0;
+    if (mfTimerInit != 0.0f && mfTimer == 0.0f) {
+        if (mpCutsceneWait != NULL) {
+            bState = mpCutsceneWait->is_finished;
+            if (bState && !bDBCutsceneFinished) {
+                bTimerKick = 1;
+            }
+            bDBCutsceneFinished = bState;
+        } else if (mpCreatureSet != NULL) {
+            if (mpCreatureSet->NumAlive == mpCreatureSet->TotalMembers && mpCreatureSet->State == 1) {
+                bState = 1;
+                if (!bDBSetFullAndActive) {
+                    bTimerKick = 1;
+                }
+            } else {
+                bState = 0;
+            }
+            bDBSetFullAndActive = bState;
+        }
+        if (bTimerKick) {
+            mfTimer = mfTimerInit;
+        }
+    }
+    if (mfTimer != 0.0f) {
+        mfTimer = mfTimer - FRAMETIME <= 0.0f ? 0.0f : mfTimer - FRAMETIME;
+        if (mfTimer <= 0.0f) {
+            AIMagnetCreature[0] = NULL;
+            AIMagnetCreature[1] = NULL;
+            AIMagnetCreature[2] = NULL;
+            AIMagnetCreature[3] = NULL;
+            if (NuStrLen(mcMessage) != 0) {
+                SetAIMessage(AIMESSAGES, mcMessage, mfMessageVal, NULL);
+            }
+            if (mpCutscene != NULL) {
+                theCutSceneManager->Play((CUTSCENE *)mpCutscene, NULL, 1, 0, 1, 0, NULL, -1, NULL, 0);
+            }
+        }
+    }
+    if (mpCutscene != NULL && mpCutscene->is_playing) {
+        for (j = 0; j < 4; j++) {
+            if (AIMagnetLocIx[j] >= 0) {
+                loc = &mpCutscene->cutscene->locators->locators[AIMagnetLocIx[j]];
+                if (loc != NULL && loc->anim != NULL) {
+                    NuAnimData2CalcTime(loc->anim, mpCutscene->eval_frame, &atime);
+                    NuGCutLocatorCalcMtx(loc, mpCutscene->eval_frame, (NUMTX *)&AIMagnetMtx[j], &atime);
+                }
+                if (AIMagnetCreature[j] == NULL) {
+                    sprintf(cBuffer, "aiLock_%x", j + 1);
+                    AIMagnetCreature[j] = theCreatureManager->FindNamedCreature(cBuffer);
+                    if (AIMagnetCreature[j] == NULL) {
+                        continue;
+                    }
+                }
+                AIMagnetCreature[j]->MagnetiseToPoint(&AIMagnetMtx[j]);
+            }
+        }
+        if (AIQueryLocIx >= 0) {
+            loc = &mpCutscene->cutscene->locators->locators[AIQueryLocIx];
+            if (loc != NULL && loc->anim != NULL) {
+                NuAnimData2CalcTime(loc->anim, mpCutscene->eval_frame, &atime);
+                NuGCutLocatorCalcMtx(loc, mpCutscene->eval_frame, (NUMTX *)&AIQueryMtx, &atime);
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x41d960
+char *MemoryBuffer::MemAllocString(char *String) {
+    unsigned int size;
+    char *p;
+
+    size = NuStrLen(String) + 1;
+    p = NULL;
+    if (size < MemEnd->intaddr - MemPtr->intaddr) {
+        p = MemPtr->s8;
+        MemPtr->intaddr += size;
+        memset(p, 0, size);
+        Allocated += size;
+        Remaining -= size;
+        if (p != NULL) {
+            NuStrCpy(p, String);
+        }
+    }
+    return p;
+}
+
+// FUNCTION: BIONICLE 0x4207c0
+CutSceneInfo *CreateCutSceneInfo(MemoryBuffer &Mem) {
+    CutSceneInfo *p;
+    CutSceneInfo *obj;
+
+    p = NULL;
+    if (sizeof(CutSceneInfo) < Mem.MemEnd->intaddr - Mem.MemPtr->intaddr) {
+        Mem.MemPtr->intaddr = (Mem.MemPtr->intaddr + 15) & ~15;
+        obj = (CutSceneInfo *)Mem.MemPtr->s8;
+        Mem.MemPtr->s8 = (char *)obj + sizeof(CutSceneInfo);
+        memset(obj, 0, sizeof(CutSceneInfo));
+        Mem.Allocated += sizeof(CutSceneInfo);
+        Mem.Remaining -= sizeof(CutSceneInfo);
+        if (obj != NULL) {
+            obj->next = NULL;
+            obj->prev = NULL;
+            p = obj;
+        }
+    }
+    return p;
+}
+
+// FUNCTION: BIONICLE 0x420830
+SceneInfo *CreateSceneInfo(MemoryBuffer &Mem) {
+    SceneInfo *p;
+    SceneInfo *obj;
+
+    p = NULL;
+    if (sizeof(SceneInfo) < Mem.MemEnd->intaddr - Mem.MemPtr->intaddr) {
+        Mem.MemPtr->intaddr = (Mem.MemPtr->intaddr + 15) & ~15;
+        obj = (SceneInfo *)Mem.MemPtr->s8;
+        Mem.MemPtr->s8 = (char *)obj + sizeof(SceneInfo);
+        memset(obj, 0, sizeof(SceneInfo));
+        Mem.Allocated += sizeof(SceneInfo);
+        Mem.Remaining -= sizeof(SceneInfo);
+        if (obj != NULL) {
+            obj->next = NULL;
+            obj->prev = NULL;
+            p = obj;
+        }
+    }
+    return p;
+}
+
+// FUNCTION: BIONICLE 0x4208a0
+CharacterInfo *CreateCharacterInfo(MemoryBuffer &Mem) {
+    CharacterInfo *p;
+    CharacterInfo *obj;
+
+    p = NULL;
+    if (sizeof(CharacterInfo) < Mem.MemEnd->intaddr - Mem.MemPtr->intaddr) {
+        Mem.MemPtr->intaddr = (Mem.MemPtr->intaddr + 15) & ~15;
+        obj = (CharacterInfo *)Mem.MemPtr->s8;
+        Mem.MemPtr->s8 = (char *)obj + sizeof(CharacterInfo);
+        memset(obj, 0, sizeof(CharacterInfo));
+        Mem.Allocated += sizeof(CharacterInfo);
+        Mem.Remaining -= sizeof(CharacterInfo);
+        if (obj != NULL) {
+            obj->next = NULL;
+            obj->prev = NULL;
+            p = obj;
+        }
+    }
+    return p;
+}
+
+// FUNCTION: BIONICLE 0x4216f0
+CutInfo *CreateCutInfo(MemoryBuffer &Mem) {
+    CutInfo *p;
+    CutInfo *obj;
+
+    p = NULL;
+    if (sizeof(CutInfo) < Mem.MemEnd->intaddr - Mem.MemPtr->intaddr) {
+        Mem.MemPtr->intaddr = (Mem.MemPtr->intaddr + 15) & ~15;
+        obj = (CutInfo *)Mem.MemPtr->s8;
+        Mem.MemPtr->s8 = (char *)obj + sizeof(CutInfo);
+        memset(obj, 0, sizeof(CutInfo));
+        Mem.Allocated += sizeof(CutInfo);
+        Mem.Remaining -= sizeof(CutInfo);
+        if (obj != NULL) {
+            obj->sceneInfo.head = NULL;
+            obj->sceneInfo.tail = NULL;
+            obj->sceneInfo.m_count = 0;
+            obj->characterInfo.head = NULL;
+            obj->characterInfo.tail = NULL;
+            obj->characterInfo.m_count = 0;
+            obj->cutSceneInfo.head = NULL;
+            obj->cutSceneInfo.tail = NULL;
+            obj->cutSceneInfo.m_count = 0;
+            obj->Mem.MemPtr = NULL;
+            obj->Mem.MemEnd = NULL;
+            p = obj;
+        }
+    }
+    return p;
+}
+
+// FUNCTION: BIONICLE 0x420910
+CutSceneInfo *CutSceneManager::AddCutsceneInfo(CutInfo *OverloadCutInfo, char *refname, char *cutpath, char *scene, char *character, VARIPTR *buff, VARIPTR *buffEnd) {
+    char tmp[256];
+    CutSceneInfo *csi;
+    SceneInfo *si;
+    CharacterInfo *ci;
+
+    if (refname != NULL && cutpath != NULL) {
+        CutMemBuf CMem;
+        MemoryBuffer &Mem = (MemoryBuffer &)CMem;
+        if (buff == NULL) {
+            CMem = OverloadCutInfo->Mem;
+        } else {
+            CMem.Init(buff, buffEnd);
+        }
+        if (Mem.Remaining >= 0x38) {
+            csi = CreateCutSceneInfo(Mem);
+            csi->next = NULL;
+            csi->prev = OverloadCutInfo->cutSceneInfo.tail;
+            if (OverloadCutInfo->cutSceneInfo.tail != NULL) {
+                OverloadCutInfo->cutSceneInfo.tail->next = csi;
+            }
+            OverloadCutInfo->cutSceneInfo.tail = csi;
+            if (OverloadCutInfo->cutSceneInfo.head == NULL) {
+                OverloadCutInfo->cutSceneInfo.head = csi;
+            }
+            OverloadCutInfo->cutSceneInfo.m_count++;
+            csi->name = Mem.MemAllocString(refname);
+            if (*cutpath != '\0') {
+                NuStrCpy(tmp, cutpath);
+                csi->file = readcfgStringAlloc(tmp);
+                csi->force_instanced = 0;
+                csi->rate = 30.0f;
+                csi->gcutscene = NULL;
+                csi->inst = NULL;
+            }
+            if (scene != NULL && *scene != '\0') {
+                for (si = OverloadCutInfo->sceneInfo.head; si != NULL; si = si->next) {
+                    if (NuStrICmp(scene, si->file) == 0) {
+                        break;
+                    }
+                }
+                if (si == NULL) {
+                    si = CreateSceneInfo(Mem);
+                    si->next = NULL;
+                    si->prev = OverloadCutInfo->sceneInfo.tail;
+                    if (OverloadCutInfo->sceneInfo.tail != NULL) {
+                        OverloadCutInfo->sceneInfo.tail->next = si;
+                    }
+                    OverloadCutInfo->sceneInfo.tail = si;
+                    if (OverloadCutInfo->sceneInfo.head == NULL) {
+                        OverloadCutInfo->sceneInfo.head = si;
+                    }
+                    OverloadCutInfo->sceneInfo.m_count++;
+                    si->file = Mem.MemAllocString(scene);
+                }
+                if (buff != NULL) {
+                    si->OverrideBuff = buff;
+                    si->OverrideBuffEnd = *buffEnd;
+                }
+                csi->sceneinfo = si;
+            }
+            if (character != NULL && *character != '\0') {
+                for (ci = OverloadCutInfo->characterInfo.head; ci != NULL; ci = ci->next) {
+                    if (NuStrICmp(character, ci->file) == 0) {
+                        break;
+                    }
+                }
+                if (ci == NULL) {
+                    ci = CreateCharacterInfo(Mem);
+                    ci->next = NULL;
+                    ci->prev = OverloadCutInfo->characterInfo.tail;
+                    if (OverloadCutInfo->characterInfo.tail != NULL) {
+                        OverloadCutInfo->characterInfo.tail->next = ci;
+                    }
+                    OverloadCutInfo->characterInfo.tail = ci;
+                    if (OverloadCutInfo->characterInfo.head == NULL) {
+                        OverloadCutInfo->characterInfo.head = ci;
+                    }
+                    OverloadCutInfo->characterInfo.m_count++;
+                    ci->name = Mem.MemAllocString(csi->name);
+                    ci->file = Mem.MemAllocString(character);
+                }
+                if (buff != NULL) {
+                    ci->OverrideBuff = buff;
+                    ci->OverrideBuffEnd = *buffEnd;
+                }
+                csi->charinfo = ci;
+            }
+            OverloadCutInfo->loaded = 0;
+            if (buff != NULL) {
+                csi->OverrideBuff = buff;
+                csi->OverrideBuffEnd = *buffEnd;
+            }
+            csi->CreatureType = CharacterSlot;
+            return csi;
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x421500
+bool CutSceneManager::LoadVFXCutscene(char *cutName) {
+    int id;
+    char *dir;
+    char cutpath[256];
+    char scene[256];
+    char character[256];
+    CutInfo *info;
+
+    if (cutName == NULL) {
+        return false;
+    }
+    id = FindVFXCutsceneID(cutName);
+    dir = FindDirectory(id);
+    if (id >= 0 && dir != NULL) {
+        cutpath[0] = 0;
+        character[0] = 0;
+        scene[0] = 0;
+        if (CutsceneArrayData[id].CutsceneName != NULL) {
+            NuStrCpy(cutpath, dir);
+            NuStrCat(cutpath, CutsceneArrayData[id].CutsceneName);
+        }
+        if (CutsceneArrayData[id].SceneName != NULL) {
+            NuStrCpy(scene, dir);
+            NuStrCat(scene, CutsceneArrayData[id].SceneName);
+        }
+        if (CutsceneArrayData[id].CharacterName != NULL) {
+            NuStrCpy(character, dir);
+            NuStrCat(character, CutsceneArrayData[id].CharacterName);
+        }
+        if (TempBuffPtr != NULL && WeaponCutInfo != NULL) {
+            theCutSceneManager->AddCutsceneInfo(WeaponCutInfo, CutsceneArrayData[id].CutRef, cutpath, scene, character, TempBuffPtr, TempBuffEnd);
+            info = WeaponCutInfo;
+        } else {
+            theCutSceneManager->AddCutsceneInfo(LevelCutInfo, CutsceneArrayData[id].CutRef, cutpath, scene, character, NULL, NULL);
+            info = LevelCutInfo;
+        }
+        LoadFunc(info, 1, NULL);
+    }
+    return true;
+}
+
+// FUNCTION: BIONICLE 0x420060
+static void CUT_FindCharacters(NUGCUTSCENE *cutscene) {
+    NUGCUTCHARSYS *charsys;
+    NUGCUTCHAR *cutchar;
+    int i;
+    CUTCHARPROXY *p;
+    NUHGOBJ *obj;
+    CHARDEF *cd;
+    char *name;
+    int isChar;
+
+    charsys = cutscene->chars;
+    for (i = 0; i < charsys->nchars; i++) {
+        cutchar = &charsys->chars[i];
+        name = cutchar->name;
+        isChar = cutchar->flags & 2;
+        if (((theCutSceneManager->LevelCutInfo == NULL || theCutSceneManager->LevelCutInfo->loaded == 0) ||
+             (obj = theCutSceneManager->LevelCutInfo->FindCharacter(name)) == NULL) &&
+            ((CutSceneManager::WeaponCutInfo == NULL || CutSceneManager::WeaponCutInfo->loaded == 0) ||
+             (obj = CutSceneManager::WeaponCutInfo->FindCharacter(name)) == NULL)) {
+            if (isChar == 0 || (cd = charbaseFindCharDef(name)) == NULL) {
+                obj = NULL;
+            } else {
+                obj = cd->obj;
+            }
+        }
+        cutchar->character = obj;
+        if (obj == NULL) {
+            cutchar->type = 2;
+            p = theCutSceneManager->FindProxy(cutchar->name);
+            if (p == NULL) {
+                theCutSceneManager->proxys[theCutSceneManager->num_proxys].c = NULL;
+                p = &theCutSceneManager->proxys[theCutSceneManager->num_proxys];
+                theCutSceneManager->proxys[theCutSceneManager->num_proxys].gobj = NULL;
+                theCutSceneManager->proxys[theCutSceneManager->num_proxys].name = cutchar->name;
+                theCutSceneManager->proxys[theCutSceneManager->num_proxys].used = 1;
+                theCutSceneManager->proxys[theCutSceneManager->num_proxys].warned_no_ai = 0;
+                theCutSceneManager->num_proxys++;
+            }
+            cutchar->character = p;
+        } else {
+            cutchar->type = 1;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x41d9d0
+static void CUT_CreateCharacterInstance(NUGCUTCHAR *cutchar, instNUGCUTCHAR *icutchar, VARIPTR *buff) {
+    if (cutchar->type > 0 && cutchar->type <= 2) {
+        icutchar->character = cutchar->character;
+    }
+}
+
+// FUNCTION: BIONICLE 0x41d9f0
+static void CUT_ResetCharacters(instNUGCUTSCENE *icutscene) {
+    NUGCUTSCENE *cutscene;
+    NUGCUTCHARSYS *charsys;
+    instNUGCUTCHARSYS *icharsys;
+    instNUGCUTCHAR *icutchar;
+    NUGCUTCHAR *cutchar;
+    int i;
+    VuMtx mtx;
+    VuMtx wm;
+    int is_visible;
+    int layerbits;
+    float animrate;
+    float blendframes;
+    float startframe;
+    unsigned int animix;
+
+    icharsys = icutscene->ichars;
+    cutscene = icutscene->cutscene;
+    charsys = cutscene->chars;
+    layerbits = -1;
+    for (i = 0; i < charsys->nchars; i++) {
+        cutchar = &charsys->chars[i];
+        icutchar = &icharsys->ichars[i];
+        icutchar->blend = 0.0f;
+        icutchar->flags = 0;
+        icutchar->prev_animix = 0xff;
+        NuGCutCharAnimProcess(cutchar, 1.0f, (NUMTX *)&mtx, &is_visible, &animix, &animrate, &blendframes, &startframe, &layerbits);
+        if (icutscene->has_mtx) {
+            NuMtxMul((NUMTX *)&wm, (NUMTX *)&mtx, &icutscene->mtx);
+        } else {
+            wm = mtx;
+        }
+        if (cutchar->type == 2) {
+            icutchar->mtxblend = 1.0f;
+        }
+    }
+}
+
+/* The point of interest's matrix of a character's object (PS2: CalcPoiMtx). */
+// FUNCTION: BIONICLE 0x41dbe0
+VuMtx *CalcPoiMtx(NUHGOBJ *GObj, VuMtx *MtxArray, int Id) {
+    struct PoiMtxHolder : VuMtx {
+        PoiMtxHolder() {
+        }
+    };
+    static PoiMtxHolder PoiMtx;
+
+    if (Id >= 0 && Id < GObj->num_poi_ixs) {
+        NuHGobjPOILocalMtxFromIX(GObj, GObj->poi_ixs[Id], (NUMTX *)MtxArray, (NUMTX *)&PoiMtx);
+        return &PoiMtx;
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x41e130
+int CUT_GetSFXID(char *name) {
+    int iID;
+
+    iID = GetSfxId(name);
+    if (iID != -1 && theSoundManager != NULL) {
+        theSoundManager->SFXAddSoundByID(iID);
+    }
+    return iID;
+}
+
+// FUNCTION: BIONICLE 0x41e270
+static void shakeBig(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int l_paused) {
+    VuMtx mtx;
+    NUANIMTIME atime;
+    float rate;
+    int draw;
+
+    if (locator->anim != NULL) {
+        NuAnimData2CalcTime(locator->anim, current_frame, &atime);
+        draw = NuGCutLocatorIsVisble(locator, current_frame, &atime, &rate);
+        NuGCutLocatorCalcMtx(locator, current_frame, (NUMTX *)&mtx, &atime);
+    } else {
+        mtx = *(VuMtx *)locator;
+    }
+    if (wm != NULL) {
+        NuMtxMul((NUMTX *)&mtx, (NUMTX *)&mtx, wm);
+    }
+    if (SceneMgr != NULL && draw) {
+        SceneMgr->AddTremor(1.0f, 1.0f, 30.0f, *(VuVec *)&((NUMTX *)&mtx)->_30);
+    }
+}
+
+// FUNCTION: BIONICLE 0x41e320
+static void shakeSmall(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int l_paused) {
+    VuMtx mtx;
+    NUANIMTIME atime;
+    float rate;
+    int draw;
+
+    if (locator->anim != NULL) {
+        NuAnimData2CalcTime(locator->anim, current_frame, &atime);
+        draw = NuGCutLocatorIsVisble(locator, current_frame, &atime, &rate);
+        NuGCutLocatorCalcMtx(locator, current_frame, (NUMTX *)&mtx, &atime);
+    } else {
+        mtx = *(VuMtx *)locator;
+    }
+    if (wm != NULL) {
+        NuMtxMul((NUMTX *)&mtx, (NUMTX *)&mtx, wm);
+    }
+    if (SceneMgr != NULL && draw) {
+        SceneMgr->AddTremor(0.5f, 1.0f, 20.0f, *(VuVec *)&((NUMTX *)&mtx)->_30);
+    }
+}
+
+// FUNCTION: BIONICLE 0x41e3d0
+static void deathShockWave(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int l_paused) {
+    VuMtx mtx;
+    NUANIMTIME atime;
+    float rate;
+    int draw;
+
+    if (locator->anim != NULL) {
+        NuAnimData2CalcTime(locator->anim, current_frame, &atime);
+        draw = NuGCutLocatorIsVisble(locator, current_frame, &atime, &rate);
+        NuGCutLocatorCalcMtx(locator, current_frame, (NUMTX *)&mtx, &atime);
+    } else {
+        mtx = *(VuMtx *)locator;
+    }
+    if (wm != NULL) {
+        NuMtxMul((NUMTX *)&mtx, (NUMTX *)&mtx, wm);
+    }
+    if (SceneMgr != NULL && draw) {
+        SetAIMessage(AIMESSAGES, "deathshockwave", 1.0f, NULL);
+        SceneMgr->AddShockWave("KillAllAI", *(VuVec *)&((NUMTX *)&mtx)->_30, NULL, 0);
+    }
+}
+
+/* The cutscene system's locator types (the folded empty function is the puzzle ones' update). */
+// GLOBAL: BIONICLE 0x5fa3e8
+static NUGCUTLOCFNDATA CutLocatorFns[7] = {
+    {"puzzleTrigger", NULL, NULL, NULL, (NUGCUTLOC_UPDATEFN *)NuEmptyFolded},
+    {"playerLock", NULL, NULL, NULL, (NUGCUTLOC_UPDATEFN *)NuEmptyFolded},
+    {"shakeBig", NULL, NULL, NULL, shakeBig},
+    {"shakeSmall", NULL, NULL, NULL, shakeSmall},
+    {"halo", NULL, NULL, NULL, (NUGCUTLOC_UPDATEFN *)NuEmptyFolded},
+    {"deathshockwave", NULL, NULL, NULL, deathShockWave},
+    {NULL, NULL, NULL, NULL, NULL},
+};
+
+// FUNCTION: BIONICLE 0x4212f0
+void CutSceneManager::Initialise() {
+    CharacterSlot = -1;
+    ConsoleId = -1;
+    num_proxys = 0;
+    memset(proxys, 0, sizeof(proxys));
+    m_PendingCutscene.icut = NULL;
+    m_PendingCutscene.mtx = NULL;
+    m_PendingCutscene.forwards = 1;
+    m_PendingCutscene.jump_to_end = 0;
+    m_PendingCutscene.reset = 0;
+    m_PendingCutscene.waitatend = 0;
+    NuGCutSceneSysInit(CutLocatorFns);
+    NuSetCutSceneFindCharactersFn(CUT_FindCharacters);
+    NuSetCutSceneCharacterCreateDataFn(CUT_CreateCharacterInstance);
+    NuSetCutSceneResetCharactersFn((NUCUTSCENERESETCHARACTERS *)CUT_ResetCharacters);
+    NuSetCutSceneCharacterEvalFn(CUT_EvalCharacter);
+    NuSetCutSceneCharacterRenderFn(CUT_DrawCharacter);
+    NuSetCutSceneSFXFixUpFn(CUT_GetSFXID);
+    NuSetCutSceneSFXUpdateFn(CUT_SFXUpdate);
+    if (GlobalCutInfo != NULL) {
+        Game.MemWatchStart("Global Cut Info");
+        GlobalCutInfo->Mem.MemPtr = DAT_0064ecd0;
+        GlobalCutInfo->Mem.MemEnd = (VARIPTR *)&DAT_0064eccc;
+        GlobalCutInfo->Mem.Allocated = 0;
+        GlobalCutInfo->Mem.Remaining = DAT_0064eccc - DAT_0064ecd0->intaddr;
+        LevelCutInfo = GlobalCutInfo;
+        LoadFunc(GlobalCutInfo, 0, NULL);
+        Game.MemWatchStop();
+    }
+    if (WeaponCutInfo != NULL) {
+        Game.MemWatchStart("Weapon Cut Info");
+        LevelCutInfo = WeaponCutInfo;
+        LoadFunc(WeaponCutInfo, 0, NULL);
+        Game.MemWatchStop();
+        bgLoadComplete = 1;
+    }
+    m_PreSeekFailed = 0;
+    m_ShutterMode = 0;
+    m_ShutterOnSfx = GetSfxId("shutter_close");
+    m_ShutterOffSfx = GetSfxId("shutter_open");
+    CutCameraInUseCount = 0;
+    CutCameraSceneName = NULL;
+    draw = 1;
+    if (theGuiMaker != NULL) {
+        m_FadeinWin = theGuiMaker->FindWindow("Fadein_cutscene", 1);
+        m_FadeoutWin = theGuiMaker->FindWindow("Fadeout_cutscene", 1);
+        m_FadeinShutterWin = theGuiMaker->FindWindow("Fadein_shutter", 1);
+        m_FadeoutShutterWin = theGuiMaker->FindWindow("Fadeout_shutter", 1);
+        m_FadeoutEndWin = theGuiMaker->FindWindow("Fadeout", 1);
+    }
+    m_CutSfxList.FreeAll();
+}
+
+// FUNCTION: BIONICLE 0x420c40
+void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
+    int i;
+    int seeking;
+    CutSfx *sfx;
+    CutSfx *rem;
+    float total;
+    float elapsed;
+    float vol;
+    float fov;
+
+    if (bgLoadComplete != 0 && bgProc == NULL) {
+        bgLoadComplete = 0;
+        NuGCutSceneSysPostBackgroundLoad();
+    }
+    TimeInLevel = FRAMETIME + TimeInLevel;
+    if (TimeInLevel > 2.0f && FirstCutsceneOfLevelTriggered == 0) {
+        FirstCutsceneOfLevelPlayed = 1;
+    }
+    for (i = 0; i < 8; i++) {
+        m_ControlledCutscenes[i].Process();
+    }
+    if (m_FadeTimer > 0.0f) {
+        m_FadeTimer = m_FadeTimer - FRAMETIME;
+        if (m_FadeTimer <= 0.0f) {
+            m_FadeTimer = 0.0f;
+        }
+    }
+    if (m_PreseekTimeout > 0.0f) {
+        m_PreseekTimeout = m_PreseekTimeout - FRAMETIME;
+        if (m_PreseekTimeout <= 0.0f) {
+            m_PreseekTimeout = 0.0f;
+        }
+    }
+    if (m_PendingCutscene.icut != NULL) {
+        seeking = MusicSeeking();
+        if (!(m_FadeTimer <= 0.0f)) {
+            return;
+        }
+        if (MusicState() == 0xb) {
+            return;
+        }
+        if (MusicState() == 0xc) {
+            return;
+        }
+        if (m_PendingCutscene.id != -1 && m_PreseekTimeout > 0.0f && seeking != 0) {
+            return;
+        }
+        if (m_PendingCutscene.streamed != 0 && m_PreSeekFailed == 0 && (seeking == 0 || m_PreseekTimeout > 0.0f) && theSoundManager != NULL &&
+            theSoundManager->PlayCutAudio(m_PendingCutscene.id, (m_PendingCutscene.cut_none != 0) + 11, m_PendingCutscene.icut) != 0) {
+            m_PreSeekFailed = 1;
+            return;
+        }
+        StartPlayingCutscene(m_PendingCutscene.icut, m_PendingCutscene.mtx, m_PendingCutscene.forwards, m_PendingCutscene.waitatend, m_PendingCutscene.reset, m_PendingCutscene.jump_to_end);
+        m_PreSeekFailed = 0;
+        m_PendingCutscene.icut = NULL;
+        m_PendingCutscene.mtx = NULL;
+        m_PendingCutscene.forwards = 1;
+        m_PendingCutscene.jump_to_end = 0;
+        m_PendingCutscene.reset = 0;
+        m_PendingCutscene.waitatend = 0;
+    }
+    rem = NULL;
+    sfx = m_CutSfxList.head;
+    while (sfx != NULL) {
+        total = instNuGCutSceneTotalTime(sfx->icut);
+        elapsed = instCutSceneTimeElapsed(sfx->icut);
+        if (elapsed < total) {
+            SetSfxBit_On(sfx->sfxid);
+            PlaySfxById(sfx->sfxid, (NUVEC *)&sfx->pos);
+        } else {
+            rem = sfx;
+        }
+        sfx = sfx->next;
+        if (rem != NULL) {
+            m_CutSfxList.Unlink(rem);
+            NuMemBlkFree(CutSfx::memblk, rem);
+            rem = NULL;
+        }
+    }
+    if (set_cutscenecammtx != 0) {
+        *(NUMTX *)CutCamNuCam = cutscenecammtx;
+        if (DAT_006509e8 != NULL) {
+            if (((leveldata_s *)DAT_006509e8)->FarPlane > 0.0f) {
+                CutCamNuCam->farclip = ((leveldata_s *)DAT_006509e8)->FarPlane;
+            }
+            if (((leveldata_s *)DAT_006509e8)->NearPlane > 0.0f) {
+                CutCamNuCam->nearclip = ((leveldata_s *)DAT_006509e8)->NearPlane;
+            }
+        }
+        fov = DAT_005fa3d8;
+        if (TheProfile.GetPrefWideScreen() != 0) {
+            fov = DAT_005fa3d8 * 0.75f;
+            CutCamNuCam->aspect = 0.5625f;
+            CutCamNuCam->fov = (fov + DAT_005fa3d8) * 0.5f;
+        } else {
+            CutCamNuCam->aspect = 0.75f;
+            CutCamNuCam->fov = fov;
+        }
+        SmartTextSetWidescreen(TheProfile.GetPrefWideScreen());
+        if (CutCameraInUseCount == 0) {
+            if (DAT_00652cbc != NULL) {
+                SetAIMessage(AIMESSAGES, CutCameraSceneName, 1.0f, NULL);
+            }
+        } else {
+            DAT_00652cbc->ActivateLetterbox(1);
+            TheDownloadManager->Toy.ResetIdleTimer();
+            vol = 1.0f;
+            total = instNuGCutSceneTotalTime(CutCameraScene);
+            elapsed = instCutSceneTimeElapsed(CutCameraScene);
+            if (elapsed > total - 0.35f) {
+                if (CutCameraScene == NULL || GetAIMessage(AIMESSAGES, "LevelComplete", LEVELCOMPLETEMSG) <= 0.0f) {
+                    FadeOut(1);
+                } else if (m_FadeoutEndWin != NULL) {
+                    m_FadeoutEndWin->Activate(1);
+                }
+                vol = (total - elapsed) * 3.0f;
+                if (1.0f < vol) {
+                    vol = 1.0f;
+                }
+            }
+            if (m_PendingCutscene.id >= 0 && m_PendingCutscene.streamed == 0) {
+                PlaySfxByIdAndSetVolume(m_PendingCutscene.id, NULL, vol);
+            }
+        }
+        CutCameraInUseCount = 3;
+        set_cutscenecammtx = 0;
+        return;
+    }
+    if (CutCameraInUseCount == 3) {
+        m_ShutterMode = 0;
+        if (DAT_00652cbc != NULL) {
+            SetAIMessage(AIMESSAGES, CutCameraSceneName, 2.0f, NULL);
+        }
+        if (m_ShutterMode == 0 || m_FadeoutShutterWin == NULL) {
+            if (m_FadeinWin != NULL) {
+                m_FadeinWin->ActivateWithoutAnim(0);
+            }
+            if (m_FadeoutWin != NULL) {
+                m_FadeoutWin->Activate(0);
+            }
+        } else {
+            m_FadeinShutterWin->Activate(0);
+        }
+        if (FirstCutsceneOfLevelPlayed == 0 && DAT_0064dc44 == NULL && DAT_0064e068 == 0) {
+            DAT_0064e068 = 1;
+            DAT_0064dd28 = DAT_0060106c;
+            if (DAT_0064e06c != NULL) {
+                DAT_0064e06c->Activate(1);
+            }
+            FirstCutsceneOfLevelPlayed = 1;
+        } else {
+            theGuiMaker->ActivateWindow("Fadein", 1);
+        }
+        if (theSoundManager != NULL) {
+            theSoundManager->ClearCutAudio();
+        }
+        CutCameraScene = NULL;
+        CutCameraSceneName = NULL;
+        m_CamPanning = 0;
+    }
+    if (CutCameraInUseCount > 0) {
+        CutCameraInUseCount--;
+    }
+}
+
+// FUNCTION: BIONICLE 0x41f260
+void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscene) {
+    CutSceneInfo *csi;
+    NUGSCN *scene;
+    int bMemWatch;
+    char path[256];
+    void *pak;
+    void *data;
+    int size;
+    int item;
+    int len;
+    int k;
+    int j;
+    NUGCUTCHAR *cutchar;
+    char *p;
+    VARIPTR *buff;
+    VARIPTR *end;
+    int debris;
+
+    csi = info->cutSceneInfo.head;
+    scene = NULL;
+    if (Game.MemoryWatchCurrent == NULL || Game.MemoryWatchCurrent->MemUsed != -1) {
+        bMemWatch = 0;
+    } else {
+        bMemWatch = 1;
+    }
+    if (usepakfile != 0) {
+        sprintf(path, "%s/cutscene_cu2.pak", ((leveldata_s *)DAT_006509e8)->Path);
+        pak = NuFilePakLoad(path, info->Mem.MemPtr, *info->Mem.MemEnd, 16);
+        if (pak == NULL) {
+            sprintf(path, "%s/cutscene.pak", ((leveldata_s *)DAT_006509e8)->Path);
+            pak = NuFilePakLoad(path, info->Mem.MemPtr, *info->Mem.MemEnd, 16);
+            if (pak == NULL) {
+                usepakfile = 0;
+            }
+        }
+    }
+    while (csi != NULL) {
+        if (csi->Loaded) {
+            csi = csi->next;
+            continue;
+        }
+        if (bMemWatch) {
+            Game.MemWatchStart(csi->name);
+        }
+        NuStrCpy(path, csi->file);
+        if (bMemWatch) {
+            Game.MemWatchStart(path);
+        }
+        if (usepakfile == 0) {
+            if (csi->OverrideBuff == NULL) {
+                buff = info->Mem.MemPtr;
+                end = info->Mem.MemEnd;
+            } else {
+                buff = csi->OverrideBuff;
+                end = &csi->OverrideBuffEnd;
+            }
+            csi->gcutscene = NuGCutSceneLoad(path, buff, end, 0);
+        } else {
+            len = NuStrLen(((leveldata_s *)DAT_006509e8)->Path);
+            item = NuFilePakGetItem(pak, path + len + 1);
+            if (item != 0) {
+                NuFilePakGetItemInfo(pak, item, &data, &size);
+                if (size > 0) {
+                    csi->gcutscene = NuGCutSceneLoadAddr(path + len + 1, data, size, info->Mem.MemPtr, info->Mem.MemEnd, 0);
+                }
+            }
+        }
+        if (bMemWatch) {
+            Game.MemWatchStop();
+        }
+        if (csi->gcutscene == NULL) {
+            NuStrICmp(path, "dummy");
+        } else {
+            if (csi->sceneinfo != NULL) {
+                scene = csi->sceneinfo->gscene;
+                if (scene == NULL && levelscene != NULL) {
+                    scene = levelscene;
+                }
+            }
+            if (DAT_006509e8 != NULL && scene == NULL) {
+                scene = ((leveldata_s *)DAT_006509e8)->Scene;
+            }
+            j = FindVFXCutsceneID(csi->name);
+            if (j > -1 && j <= nTotalCutscenes) {
+                CutsceneArrayData[j].CutPtr = csi->gcutscene;
+            }
+            if (csi->gcutscene->chars != NULL && csi->gcutscene->chars->nchars != 0) {
+                for (k = 0; k < csi->gcutscene->chars->nchars; k++) {
+                    cutchar = &csi->gcutscene->chars->chars[k];
+                    if (csi->force_instanced) {
+                        cutchar->flags |= 2;
+                    }
+                    for (j = 0; j < 3; j++) {
+                        if (NuStrICmp(csi->search[j], cutchar->name) == 0) {
+                            cutchar->name = csi->replace[j];
+                        }
+                    }
+                }
+            }
+            csi->lastminutefixup = 1;
+            DAT_00648c60 = 0;
+            if (DAT_0064d410 == NULL) {
+                debris = 0;
+            } else {
+                debris = *(int *)(DAT_0064d410 + 0x1ce0);
+            }
+            NuGCutSceneFixUp(csi->gcutscene, scene, NULL, debris);
+            if (DAT_00648c60 != 0) {
+                csi->lastminutefixup = 1;
+            }
+            if (csi->gcutscene->chars != NULL && csi->gcutscene->chars->nchars != 0) {
+                for (k = 0; k < csi->gcutscene->chars->nchars; k++) {
+                    cutchar = &csi->gcutscene->chars->chars[k];
+                    NuStrCpy(path, csi->file);
+                    p = NuStrRChr(path, '\\');
+                    if (p == NULL) {
+                        p = NuStrRChr(path, '/');
+                    }
+                    p[1] = 0;
+                    NuStrCat(path, cutchar->name);
+                    NuStrCat(path, ".bsa");
+                    if (NuFileExists(path) != 0) {
+                        if (bMemWatch) {
+                            Game.MemWatchStart(path);
+                        }
+                        if (csi->OverrideBuff == NULL) {
+                            buff = info->Mem.MemPtr;
+                            end = info->Mem.MemEnd;
+                        } else {
+                            buff = csi->OverrideBuff;
+                            end = &csi->OverrideBuffEnd;
+                        }
+                        cutchar->face_anim = NuAnimData2LoadBuff(path, buff, end);
+                        if (bMemWatch) {
+                            Game.MemWatchStop();
+                        }
+                    }
+                }
+            }
+            if (levelscene != NULL || DAT_00648c64 != 0) {
+                buff = csi->OverrideBuff;
+                if (buff == NULL) {
+                    buff = info->Mem.MemPtr;
+                }
+                csi->inst = instNuGCutSceneCreate(csi->gcutscene, NULL, NULL, csi->name, buff, bgload);
+                csi->inst->rate = csi->rate;
+            }
+            csi->Loaded = 1;
+            VFX_CutsceneLoaded(csi->name, csi->gcutscene);
+        }
+        csi = csi->next;
+        if (bMemWatch) {
+            Game.MemWatchStop();
         }
     }
 }

@@ -9,6 +9,7 @@ extern "C" {
 #include "nustring.h"
 #include "gcutscn.h"
 #include "numemblk.h"
+#include "nucamera.h"
 }
 #include "things.h"
 #include "DynoSDK/VuVec.h"
@@ -36,6 +37,13 @@ struct CutMemBuf {
     VARIPTR *MemEnd;
     int Allocated;
     int Remaining;
+
+    void Init(VARIPTR *ptr, VARIPTR *end) {
+        MemPtr = ptr;
+        MemEnd = end;
+        Allocated = 0;
+        Remaining = end->intaddr - ptr->intaddr;
+    }
 };
 
 /* The editor's name for an instNUGCUTSCENE (gamesys.cpp has its own view of it). */
@@ -92,10 +100,46 @@ struct CutSceneInfo {
 };
 
 /* The PS2's CSListHdr<T>: a doubly linked list with a count. */
+struct CSNode {
+    CSNode *next;
+    CSNode *prev;
+};
+
+/* The list header's untyped part: the one copy of the unlink every node type shares (0x41ee10). */
+struct CSListRaw {
+    CSNode *head;
+    CSNode *tail;
+    int m_count;
+
+    void RemoveNode(CSNode *node);
+};
+
 template <class T> struct CSListHdr {
     T *head;
     T *tail;
     int m_count;
+
+    /* The membership test callers make, then the unlink (0x41ee10, one copy for every T). */
+    void Remove(T *node) {
+        ((CSListRaw *)this)->RemoveNode((CSNode *)node);
+    }
+    void FreeAll();
+    /* The unlink as the one caller that inlines it has it. */
+    __forceinline void Unlink(T *node) {
+        if (node->next != NULL) {
+            node->next->prev = node->prev;
+        } else {
+            tail = node->prev;
+        }
+        if (node->prev != NULL) {
+            node->prev->next = node->next;
+        } else {
+            head = node->next;
+        }
+        node->next = NULL;
+        node->prev = NULL;
+        m_count--;
+    }
 };
 
 /* A cutscene file set's scenes, characters and cutscenes (PS2: CutInfo, 0x38). */
@@ -210,8 +254,9 @@ struct preLoadCSDir {
 struct CutSceneManager : Thing {
     /* 0x08 */ bgprocinfo_s *bgProc;
     /* 0x0c */ CutInfo *LevelCutInfo;
-    char pad_010[0x40 - 0x10];
-    /* 0x40 */ char CutCamera[0x60]; /* BaseCamera */
+    /* 0x10 */ char CutCamera[8]; /* BaseCamera (0x90 bytes: its Thing part, then ...) */
+    /* 0x18 */ NUCAMERA *CutCamNuCam; /* CutCamera.NuCam */
+    char CutCameraRest[0xa0 - 0x1c];
     union {
         /* 0xa0 */ int CutCameraInUseCount; /* a countdown while the cutscene fades */
         int Field0a0;
@@ -267,9 +312,12 @@ struct CutSceneManager : Thing {
     int Func_405800();
 
     void Initialise();
+    bool LoadVFXCutscene(char *cutName);
+    CutSceneInfo *AddCutsceneInfo(CutInfo *OverloadCutInfo, char *refname, char *cutpath, char *scene, char *character, VARIPTR *buff, VARIPTR *buffEnd);
     char *FindDirectory(int id);
     void LoadingGlobal(VARIPTR *ptr, VARIPTR *end, char Slot);
     int FindVFXCutsceneID(char *refName);
+    cutcharproxy_s *FindProxy(char *name);
     int FixProxy(char *name, Creature *c);
     int RemoveProxy(Creature *c);
     void CheckProxies();
