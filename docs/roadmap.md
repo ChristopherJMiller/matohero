@@ -2031,6 +2031,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       merge named `0x4a0a30` `SceneManager::AddShockWave` (the PS2's name-lookup
       overload; cutscn's "KillAllAI" call) and gave `AddTremor` the PS2's signature.
 
+- [ ] `game/WeaponManager.cpp` part 2 (a Sonnet worker): 8 more exact, the manager's own
+      members (`Initialise`, `ExitLevel`, `Reset`, `RemoveDependancies`, `Process`,
+      `Render`, `PostRender`, every frame in the smoke test) and `RotateYStatic` `0x4afeb0`
+      (an inline rotation emitted at a gap address). Constructor 99% and destructor 92%
+      (vtable operand only). Near: `BulletBrutakaSword` 99% (folded `NuMtxCopy`),
+      `RenderBullets` 97%, `DrawWeaponEffect` 95%, `RotateZStatic` 89%; far:
+      `BulletComplexMove` 33% (frame 0x10 larger). Left: `ProcessBullets` `0x4b1d90`
+      (stub), `FireBullet` `0x4b3640`; `WaterWeaponArc` (constructor stub `0x4afb20`, its
+      virtuals unmarked in the stub file). scenemgr.h now also has `EffectsManager`
+      (instance `DAT_0064d410`, scene pointer at +0x21c).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

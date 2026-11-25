@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`x = a - b;` with `VuVec::operator-` copies through a temporary**; `VuVec x = a - b;`
+  initialised at its declaration doesn't (`DrawWeaponEffect` 78% to 95%). Likewise
+  `d *= s; Out = d + pos;` for `Out = pos + d * s` (`BulletBrutakaSword` 80% to 99%).
+- **A class with an inline `operator new` whose constructor is a stub** still needs every
+  virtual defined somewhere, or the vtable the constructor emits doesn't link
+  (`WaterWeaponArc`).
 - **One out-of-line function the original shares across a template's instantiations** (a
   list unlink): a non-template function plus an inline template wrapper that casts to it;
   a marker on a template member finds no match (`CSListRaw::RemoveNode`).
