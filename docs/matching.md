@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A PS2 file's `.data` statics keep their order on the PC** (orig/ps2proto/stdump/globals.cpp
+  names them): float tunables are mutable initialised globals, not literals (creature.cpp's
+  `KAMDAMTIME`...).
+- **MSVC moves the shared body of `if (A || B) {X} else if ...` to the end of the function**;
+  the original kept it inline (`Creature::GetParam`, unsolved).
 - **`mov eax, [g]; inc eax; mov [g], eax` for `g++` means `g` is `volatile`**; a plain global
   gives `inc [g]`. The extern and the definition must agree (the decorated name differs)
   (`RegisterTarget`).

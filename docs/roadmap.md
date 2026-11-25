@@ -1937,6 +1937,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `HitTarget`, `HitTargetElectric`, `SplashDamage`, `Render` (stub). `0x4a5ac0` is
       unowned (stub `LevelManager::ShootableUsesSpecialObj`, name ours).
 
+- [ ] `game/creature.cpp` part 1 (`0x404020`–`0x40fc50`, a Sonnet worker): 22 more exact.
+      `CreatureAnimQueue`, `Creature`'s small members (`CreatePhysicsShadow`,
+      `UpdateSFX`, `UpdateOnScreen`, `Constract`/`Deconstract`, `Kamikazee`, `IsFrozen`,
+      the destructor), the `CreatureList` loops (`ProcessBegin`/`Ai`/`Move`, every frame
+      in the smoke test); `0x405800` is the cutscene manager's `CinematicInProgress`
+      (linked into creature.o). creature.h's `Creature` is much fuller (no vtable).
+      Near: `MagnetiseToPoint` 98% (folded `NuMtxCopy`), `GetParam` 91%. Left: the
+      constructor, `Creature::ProcessBegin`/`ProcessAi`/`ProcessMove` (stubs), animation
+      state, damage, `Render`, the AI and movement code, the inline helpers
+      `0x404020`–`0x405800`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
