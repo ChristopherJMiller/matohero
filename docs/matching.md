@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A switch whose cases each call one function with a different literal**: write the call
+  in every case; MSVC tail-merges the calls, as in the original (`TriggerLoadingPtl`).
+- **`a >= 0` gives `test reg, reg; jl`, `a > -1` gives `cmp reg, -1; jle`**
+  (`CalcWibbleFriendsForce`).
 - **A derived class's constructor or destructor inlines its base's vptr store only if the
   base's virtuals are defined inline** (`Thing`, in things.h).
 - **Stores to a struct written in field order are scheduled in pairs as the original's**;

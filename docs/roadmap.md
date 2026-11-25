@@ -1846,7 +1846,12 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       Sonnet worker): 5 exact (`ProcessBuildInfoStage`, `ResetSparkleTimer`,
       `PlayStatusSfx`, `ProcessSparkleSfx`, `LoadingScreenLoop_NoBgLoad`), `InfoScreenLoop`
       96.6% (`Game.InsidePreLoop`). ~26 left, to about `0x484e28`
-      (`LoadingScreenLoop_NewStatus` is 3 KB). Placeholders `0x64e660` (Game+0x588) and
+      (`LoadingScreenLoop_NewStatus` is 3 KB). Part 2 (another worker): 4 more exact
+      (`LoadingScreenAck` `0x47f5a0`, `TriggerLoadingPtl`, the achievements wibble
+      helpers); `NewStatusLevelBoss::Init` 93%, `NewStatusBoss3D::Init` 77%,
+      `LoadingScreenLoop` 80%. Left: `LoadingScreenLoop_MainIntro`, the NewStatus screens'
+      `Process`/`Render`/`SubProcess` functions, `DrawLoadingPiraka`,
+      `LoadingScreenLoop_NewStatus`. Placeholders `0x64e660` (Game+0x588) and
       `0x64e1f8` (Game+0x120) sit inside `Game`: folding them into fields needs one change
       across gamesys/levelmgr/... (their users drop if done piecemeal).
 
@@ -1860,6 +1865,12 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ActivateHUD` `0x48ec30` on (`ProcessFreeLook`, `Terrain`, `ProcessTarget`,
       `ProcessMove`...), the gaps `0x48e950`–`0x48ea20`, the constructor/destructor
       (`0x498940`/`0x498890`; `DAT_00652cbc` is still a placeholder).
+      Part 2 (another worker): 8 more exact (`AddRecoil`, `ProcessBossKill`, `SetHealth`,
+      `PickupMask`, `TakeEdgeCollisionDamage`, `SetPlayerToFinalPosition`,
+      `ResetToCheckpoint` `0x499040`); near: `AddTheMask` 97%, `ResetToMtx` 91%,
+      `CanIFireYet` 85% (the original has a jump table), `ProcessRecoil` 59%,
+      `UpdateTheMaskGivenChoice` 47%. Still left: `ActivateHUD`, `VortexJump`, the
+      per-frame movement and camera functions, the constructor/destructor.
 
 - [ ] `game/cutscn.cpp` part 1 (`0x41e4a0`–`0x420bc0`, a Sonnet worker): 33 exact. Owns
       `CutSceneManager` (cutscn.h; 0x10e0 bytes, PS2 − 0x60 from 0xa0) and
