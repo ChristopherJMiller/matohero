@@ -18,6 +18,8 @@ struct RigidBody;
 struct TargetInfo;
 
 struct creaturedata_s; /* in lev.h */
+struct AISYS_s;
+struct AIPACKET_s;
 
 /* One queued animation or state (PS2: ANIMENTRY). */
 struct ANIMENTRY {
@@ -49,6 +51,21 @@ struct CreatureAnimQueue {
 /* game/creature.cpp (PS2: Bionicle.ps2/creature.cpp): the creature class. Offsets are the
  * PC's: the PS2's up to 0x43c, +4 around the body, and +0x10 from the terrain character
  * (0x5e0) on. Only what is used is spelled out. */
+
+/* A creature's AI pad: what the AI asks the creature to do this frame (PS2: CREATUREPAD). */
+struct CREATUREPAD {
+    /* 0x00 */ VuVec movedir;
+    /* 0x10 */ VuVec facedir;
+    /* 0x20 */ float speed;
+    /* 0x24 */ int attacks;
+    /* 0x28 */ int jump : 1;
+    int strafe : 1;
+    int defend : 1;
+    int aijump : 1;
+    int aijumphigh : 1;
+    int aijumplong : 1;
+    char pad_2c[4];
+};
 
 /* A creature's attack state (PS2: ATTACKINFO, 0x40 bytes). */
 struct ATTACKINFO {
@@ -94,20 +111,6 @@ struct COLLIDER {
     /* 0x08 */ int Active;
     /* 0x0c */ int Enabled;
     /* 0x10 */ float Pos[4]; /* a VuVec; the model-space position, then the world one */
-};
-
-/* A creature's pad: what the AI or the player asks of it this frame (PS2: CREATUREPAD). */
-struct CREATUREPAD {
-    /* 0x00 */ VuVec movedir;
-    /* 0x10 */ VuVec facedir;
-    /* 0x20 */ float speed;
-    /* 0x24 */ int attacks; /* a bit per attack */
-    /* 0x28 */ int jump : 1;
-    int strafe : 1;
-    int defend : 1;
-    int aijump : 1;
-    int aijumphigh : 1;
-    int aijumplong : 1;
 };
 
 struct Creature;
@@ -192,7 +195,8 @@ struct Creature {
     /* 0x920 */ HITTARGET *HitTargets;
     /* 0x924 */ COLLIDER *Colliders;
     /* 0x928 */ Creature *LastHitBy;
-    char pad_92c[0x18];
+    char pad_92c[0x14];
+    /* 0x940 */ float TimeLastHit;
     /* 0x944 */ float TimeLastShotAt;
     /* 0x948 */ float TimeLastTargeted;
     char pad_94c[0x8];
@@ -216,7 +220,9 @@ struct Creature {
     /* 0xd70 */ float AIGravityAccel;
     /* 0xd74 */ float FallSpeedCap;
     /* 0xd78 */ float JumpTime;
-    char pad_d7c[0x10];
+    char pad_d7c[0x4];
+    /* 0xd80 */ NUVEC *JumpToPos;
+    char pad_d84[0x8];
     /* 0xd8c */ float CruisingHeight;
     char pad_d90[0x8];
     /* 0xd98 */ int MovementMode;
@@ -228,7 +234,7 @@ struct Creature {
     /* 0xe30 */ void *ContactDamage; /* POIDODAMAGEDATA * */
     char pad_e34[0x4];
     /* 0xe38 */ float ContactDamageTime;
-    char pad_e3c[0x4];
+    /* 0xe3c */ Creature *LastTouched;
     /* 0xe40 */ float ClampTurnSpeed;
     /* 0xe44 */ float SpeedOverride;
     /* 0xe48 */ int FireCount;
@@ -346,6 +352,13 @@ struct Creature {
     void ProcessAi();
     void ProcessMove();
     int GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, SUBTARGET *sub, int Flags);
+    int BrutakaProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
+    int RahkshiProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
+    int PanrahkProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
+    int LerahkProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
+    int VorahkProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
+    int SidorakProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
+    int NidhikiProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
 };
 
 /* The creature list (PS2: CreatureList, a CSListHeader<Creature>). */

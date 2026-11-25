@@ -590,9 +590,9 @@ void Creature::ProcessAi() {
         }
         if (ContextMove == 1) {
             TERRCHAR(this).EdgeCollision = 0;
-            TERRCHAR(this).EdgeCollisionTimer = 0.5f;
-        } else if (TERRCHAR(this).EdgeCollisionTimer > 0.0f) {
-            if (ProcessTimer(TERRCHAR(this).EdgeCollisionTimer) != 0) {
+            TERRCHAR(this).EdgeCollisionTime = 0.5f;
+        } else if (TERRCHAR(this).EdgeCollisionTime > 0.0f) {
+            if (ProcessTimer(TERRCHAR(this).EdgeCollisionTime) != 0) {
                 TERRCHAR(this).EdgeCollision = cdata->EDGECOLLISION;
             }
         }

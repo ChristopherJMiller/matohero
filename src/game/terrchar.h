@@ -32,8 +32,10 @@ struct TerrainCharacter {
     /* 0x084 */ int WasOnGround;
     /* 0x088 */ int ShouldBeOnGround;
     /* 0x08c */ int EdgeCollision;
-    /* 0x090 */ float EdgeCollisionTimer;
-    char pad_94[0xc];
+    /* 0x090 */ float EdgeCollisionTime;
+    /* 0x094 */ int TerrainType;
+    /* 0x098 */ float Height;
+    /* 0x09c */ float SimulateStepHeight;
     /* 0x0a0 */ unsigned int RequiresHeight : 1;
     unsigned int CanWalkOnWalls : 1;
     unsigned int ClimbWallMode : 1;

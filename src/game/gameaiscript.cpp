@@ -16,6 +16,7 @@ float GetAIMessage(AIMESSAGESYS *sys, char *name, AIMESSAGE *message);
 #include "gamelib/audio.h"
 #include "gamelib/edbits.h"
 #include "numath.h"
+#include "numtx.h"
 #include "nurand.h"
 #include "nuspecial.h"
 #include "vfx/vfx_sys.h"
@@ -41,7 +42,9 @@ float GetAIMessage(AIMESSAGESYS *sys, char *name, AIMESSAGE *message);
 #undef AIAREA
 
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
+
 
 /* Placeholder globals of other game files. */
 extern char *DAT_0064dc80;
@@ -87,6 +90,18 @@ __inline float VuVecLength(VuVec *v) {
     }
     return result;
 }
+
+/* A creature's terrain character, the player's (at 0x5f0 of FPSPlayer), and a matrix row. */
+#define TERRCHAR(cr) ((TerrainCharacter *)(cr)->TerrCharMem)
+#define PLAYER_TERRCHAR(p) ((TerrainCharacter *)((char *)(p) + 0x5f0))
+#define TC_ROW(tc, n) (*(VuVec *)(tc)->Mtx.m[n])
+/* The API object inside a creature (PS2: Creature::apiobj). */
+#define CREATURE_APIOBJ(cr) ((APIOBJECT *)((char *)(cr) + 0x28))
+typedef char OffsetCheck9[offsetof(APIOBJECT, dead) == 0x6a ? 1 : -1];
+/* The AI packet inside a creature (PS2: Creature::ai). */
+#define CREATURE_AI(cr) ((AIPACKET *)((char *)(cr) + 0xa8))
+typedef char OffsetCheck7[offsetof(AIPACKET, pathinfo) == 0x144 ? 1 : -1];
+typedef char OffsetCheck8[offsetof(AIPACKET, pathpos) == 0x15c ? 1 : -1];
 
 /* The creature behind an AI packet. */
 #define AI_CREATURE(ai) ((Creature *)(ai)->apiobj->objptr)
@@ -1284,22 +1299,22 @@ GAMEACT(SetMinHealth) {
         if (init) {
             for (i = 0; i < nparams; i++) {
                 pC = NuStrIStr(params[i], "creature=");
-                if (pC == NULL) {
-                    pC = NuStrIStr(params[i], "percent=");
-                    if (pC == NULL) {
-                        pC = NuStrIStr(params[i], "value=");
-                        if (pC == NULL) {
-                            iVal = (int)AIParamToFloatEx(ai, processor, params[i]);
-                        } else {
-                            iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("value="));
-                        }
-                    } else {
-                        iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("percent="));
-                    }
-                } else {
+                if (pC != NULL) {
                     pObj = theCreatureManager->FindNamedCreature(pC + NuStrLen("creature="));
                     if (pObj != NULL) {
                         iVal = pObj->MaxHealth;
+                    }
+                } else {
+                    pC = NuStrIStr(params[i], "percent=");
+                    if (pC != NULL) {
+                        iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("percent="));
+                    } else {
+                        pC = NuStrIStr(params[i], "value=");
+                        if (pC != NULL) {
+                            iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("value="));
+                        } else {
+                            iVal = (int)AIParamToFloatEx(ai, processor, params[i]);
+                        }
                     }
                 }
             }
@@ -2302,62 +2317,1804 @@ GAMEACT(SetVezon) {
     return 1;
 }
 
+#include "charsys/charbase.h"
+#include "gui/guimaker/guimaker.h"
+extern GUIMaker *theGuiMaker;
+extern CreatureData CData;
+int charbaseSetAnim(CHARINST *i, int state, int flags);
+#include "support.h"
+struct VuVecData;
+extern VuVecData v010;
+#define V010 (*(VuVec *)&v010)
+
+// FUNCTION: BIONICLE 0x4447b0
+GAMEACT(VisorakSpawnRandomNormal) {
+    VuVec v;
+    Creature *cr;
+    TerrainCharacter *tc;
+
+    if (ai != NULL && ai->apiobj != NULL && ai->apiobj->objptr != NULL && init) {
+        cr = AI_CREATURE(ai);
+        tc = TERRCHAR(cr);
+        v.Set(0.0f, 0.0f, 1.0f);
+        NuVecRotateY((NUVEC *)&v, (NUVEC *)&v, NuRandInt());
+        tc->Upwards = v;
+        TC_ROW(tc, 1) = v;
+        TC_ROW(tc, 2) = -V010;
+        NuVecCross((NUVEC *)&v, (NUVEC *)&TC_ROW(tc, 1), (NUVEC *)&TC_ROW(tc, 2));
+        TC_ROW(tc, 0) = v;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x4448e0
+GAMEACT(VisorakSpawnPlayerNormal) {
+    Creature *cr;
+    VuVec v;
+
+    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && DAT_00652cbc != NULL && init) {
+        TERRCHAR(cr)->Upwards = PLAYER_TERRCHAR(DAT_00652cbc)->Upwards;
+        TC_ROW(TERRCHAR(cr), 1) = TERRCHAR(cr)->Upwards;
+        TC_ROW(TERRCHAR(cr), 2) = -TC_ROW(PLAYER_TERRCHAR(DAT_00652cbc), 2);
+        NuVecCross((NUVEC *)&TC_ROW(TERRCHAR(cr), 0), (NUVEC *)&TC_ROW(TERRCHAR(cr), 1), (NUVEC *)&TC_ROW(TERRCHAR(cr), 2));
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x444980
+GAMEACT(VisorakWallMove) {
+    Creature *cr;
+    Creature *opponent;
+
+    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
+        if (TERRCHAR(cr)->OnGround != 0 && ai->opponent != NULL && ai->opponent->ai != NULL &&
+            (opponent = (Creature *)ai->opponent->objptr) != NULL) {
+            AIMoveInstruction(ai, &CREATURE_AI(opponent)->pathpos, 0.0f, &CREATURE_AI(opponent)->pathinfo, 1, 0.0f);
+        }
+        return 0;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x441290
+GAMEACT(VisorakWebGlide) {
+    Creature *cr;
+
+    if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+        return 1;
+    }
+    if (init) {
+        // STRING: BIONICLE 0x5cc054
+        processor->action_data1 = charbaseFindAnimStateByDef(cr->cdata->CharDef, "web_glide_dismount");
+        processor->action_data2 = 0;
+        cr->JumpFlag = 1;
+        cr->JumpTime = DAT_0064ebb4 + 0.5f;
+    }
+    if (TERRCHAR(cr)->OnGround == 0) {
+        if (TERRCHAR(cr)->Height > 0.0f) {
+            processor->action_data2 = 1;
+        }
+        if (!(TERRCHAR(cr)->Height > 1.0f) && processor->action_data2 != 0) {
+            cr->AnimQueue.PushState(processor->action_data1, 13, 0, 0.5f, -1);
+            return 0;
+        }
+        cr->AnimQueue.PushAnim(cr->AnimSet, 13, 0, 0.5f, -1);
+        return 0;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x443750
+GAMEACT(GetSpline) {
+    Creature *cr = NULL;
+    char *c;
+    char *name;
+    float range;
+    int i;
+
+    if (init) {
+        if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+            cr = AI_CREATURE(ai);
+        }
+        name = NULL;
+        range = 1.0f;
+        for (i = 0; i < nparams; i++) {
+            c = NuStrIStr(params[i], "name=");
+            if (c != NULL) {
+                name = c + 5;
+            } else {
+                // STRING: BIONICLE 0x5cc2b0
+                c = NuStrIStr(params[i], "range=");
+                if (c != NULL) {
+                    range = AIParamToFloatEx(ai, processor, c + 6);
+                }
+            }
+        }
+        if (cr != NULL) {
+            if (cr->CanUseSpline) {
+                ((GameAI *)DAT_0064dc80)->AssignSplinePath(cr, name, range);
+                return 1;
+            }
+            cr->aispline = NULL;
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x449cf0
+GAMEACT(RestoreAnims) {
+    Creature *cr = AI_CREATURE(ai);
+    char *from = NULL;
+    char *c;
+    int i;
+    creaturedata_s *from_data;
+
+    for (i = 0; i < nparams; i++) {
+        // STRING: BIONICLE 0x5cc78c
+        c = NuStrIStr(params[i], "From=");
+        if (c != NULL) {
+            from = c + NuStrLen("From=");
+        }
+    }
+    if (from != NULL) {
+        from_data = CData.GetCData(from);
+        if (from_data != NULL) {
+            for (i = 0; i < cr->CharInst->cd->anim_group_cnt; i++) {
+                cr->CharInst->cd->anim_groups[i] = from_data->CharDef->anim_groups[i];
+                cr->CharInst->cd->anim_groups[i].name++;
+            }
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x44a3d0
+GAMEACT(ResetCutscene) {
+    float frame = 1.0f;
+    int i;
+    char *c;
+    char *name = NULL;
+    instNUGCUTSCENE *inst;
+
+    for (i = 0; i < nparams; i++) {
+        c = NuStrIStr(params[i], "name=");
+        if (c != NULL) {
+            name = c + NuStrLen("name=");
+        } else {
+            // STRING: BIONICLE 0x5cc7d0
+            c = NuStrIStr(params[i], "frame=");
+            if (c != NULL) {
+                frame = AIParamToFloatEx(ai, processor, c + NuStrLen("frame="));
+            }
+        }
+    }
+    if (name != NULL) {
+        inst = theCutSceneManager->FindCutSceneInst(name);
+        if (inst != NULL) {
+            if (frame > inst->cutscene->nframes) {
+                frame = inst->cutscene->nframes - 1.0f;
+            }
+            theCutSceneManager->Play((CUTSCENE *)inst, NULL, 1, 0, 1, 0, NULL, -1, NULL, 0);
+            inst->cframe = 1.0f > frame ? 1.0f : frame;
+            inst->is_paused = 1;
+        }
+    }
+    return 1;
+}
+// GLOBAL: BIONICLE 0x64eea8
+static float AI_PRINT_TIMER;
+// GLOBAL: BIONICLE 0x64f390
+static int AI_PRINT_INDEX;
+// GLOBAL: BIONICLE 0x64ed28
+static int LastDeadCount;
+// GLOBAL: BIONICLE 0x64dd04
+static GUIWindow *printWin;
+
+// FUNCTION: BIONICLE 0x444f50
+GAMEACT(SidorakHide) {
+    float &wait_time = processor->action_data4;
+    char *pC;
+    float min_time;
+    float max_time;
+    int i;
+
+    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+        if (init) {
+            min_time = 0.0f;
+            max_time = 10.0f;
+            for (i = 0; i < nparams; i++) {
+                // STRING: BIONICLE 0x5cc37c
+                pC = NuStrIStr(params[i], "mintime=");
+                if (pC != NULL) {
+                    min_time = AIParamToFloatEx(ai, processor, pC + NuStrLen("mintime="));
+                } else {
+                    // STRING: BIONICLE 0x5cc370
+                    pC = NuStrIStr(params[i], "maxtime=");
+                    if (pC != NULL) {
+                        max_time = AIParamToFloatEx(ai, processor, pC + NuStrLen("maxtime="));
+                    }
+                }
+            }
+            wait_time = (max_time - min_time) * NuRandFloat() + min_time;
+        }
+        // STRING: BIONICLE 0x5cc364
+        AI_CREATURE(ai)->RequestSpecialAnim("cover_idle", "idle", 5.0f, 1.0f);
+        wait_time -= dt;
+        if (!(wait_time <= 0.0f)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x44ad00
+GAMEACT(PlayerFaceCreature) {
+    Creature *cr = NULL;
+    char *c;
+    int i;
+    VuVec dv;
+
+    if (init && 0 < nparams) {
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc17c
+            c = NuStrIStr(params[i], "creature=");
+            if (c != NULL) {
+                cr = theCreatureManager->FindNamedCreature(c + NuStrLen("creature="));
+            }
+            // STRING: BIONICLE 0x5cc804
+            if (NuStrIStr(params[i], "boss") != NULL) {
+                cr = theCreatureManager->BossCreature;
+            }
+        }
+        if (cr != NULL && DAT_00652cbc != NULL) {
+            VuVec v;
+
+            dv = cr->GetPos() - DAT_00652cbc->Pos;
+            v = dv;
+            v.y = 0.0f;
+            NuVecNorm((NUVEC *)&v, (NUVEC *)&v);
+            v.w = 1.0f;
+            NuMtxAlignZ((NUMTX *)&PLAYER_TERRCHAR(DAT_00652cbc)->Mtx, (NUVEC *)&v);
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x449b80
+GAMEACT(OverrideAnim) {
+    Creature *cr = AI_CREATURE(ai);
+    char *animname = NULL;
+    char *replacement = NULL;
+    char *c;
+    int i;
+    int ane;
+    int rne;
+    CHARANIMGROUP temp;
+
+    for (i = 0; i < nparams; i++) {
+        c = NuStrIStr(params[i], "From=");
+        if (c != NULL) {
+            animname = c + NuStrLen("From=");
+        } else {
+            // STRING: BIONICLE 0x5cc788
+            c = NuStrIStr(params[i], "To=");
+            if (c != NULL) {
+                replacement = c + NuStrLen("To=");
+            }
+        }
+    }
+    if (animname != NULL && replacement != NULL) {
+        ane = -1;
+        rne = -1;
+        for (i = 0; i < cr->CharInst->cd->anim_group_cnt; i++) {
+            if (NuStrICmp(animname, cr->CharInst->cd->anim_groups[i].name + cr->CharInst->cd->text_base) == 0) {
+                ane = i;
+            }
+            if (NuStrICmp(replacement, cr->CharInst->cd->anim_groups[i].name + cr->CharInst->cd->text_base) == 0) {
+                rne = i;
+            }
+        }
+        if (rne != -1 && ane != -1) {
+            temp = cr->CharInst->cd->anim_groups[ane];
+            cr->CharInst->cd->anim_groups[ane] = cr->CharInst->cd->anim_groups[rne];
+            cr->CharInst->cd->anim_groups[rne] = temp;
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x449e30
+GAMEACT(PrintToScreen) {
+    char *c;
+    int i;
+
+    if (theGuiMaker == NULL) {
+        return 1;
+    }
+    if (init) {
+        AI_PRINT_TIMER = 0.0f;
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc7c0
+            c = NuStrIStr(params[i], "index");
+            if (c != NULL) {
+                // STRING: BIONICLE 0x5cc7b8
+                AI_PRINT_INDEX = (int)AIParamToFloatEx(ai, processor, c + NuStrLen("index="));
+            } else {
+                // STRING: BIONICLE 0x5cc12c
+                c = NuStrIStr(params[i], "time=");
+                if (c != NULL) {
+                    AI_PRINT_TIMER = (float)(int)AIParamToFloatEx(ai, processor, c + NuStrLen("time="));
+                }
+            }
+        }
+        if (AI_PRINT_INDEX == 2) {
+            // STRING: BIONICLE 0x5cc7ac
+            LastDeadCount = (int)GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "DeadCount", NULL);
+        }
+        if (printWin == NULL) {
+            // STRING: BIONICLE 0x5cc7a0
+            printWin = theGuiMaker->FindWindow("AI_PRINT", 1);
+        }
+    }
+    if (printWin != NULL) {
+        printWin->Activate(1);
+    }
+    if (AI_PRINT_TIMER > 0.0f) {
+        AI_PRINT_TIMER -= FRAMETIME;
+        return 0;
+    }
+    return 1;
+}
+// FUNCTION: BIONICLE 0x4444c0
+GAMEACT(NidhikiFlyingAttack) {
+    Creature *cr;
+    Creature *opponent;
+    unsigned char &attackmode = processor->action_data1;
+    float &firedelay = processor->action_data4;
+    float &pauseafterfire = processor->action_data5;
+    int i;
+
+    if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+        return 1;
+    }
+    if (init) {
+        attackmode = 0;
+        firedelay = 0.0f;
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc314
+            if (NuStrICmp(params[i], "mouth") == 0) {
+                attackmode = 1;
+                firedelay = 0.5f;
+                pauseafterfire = 2.0f;
+            }
+            // STRING: BIONICLE 0x5cc30c
+            else if (NuStrICmp(params[i], "cannon") == 0) {
+                attackmode = 2;
+                firedelay = 1.0f;
+                pauseafterfire = 2.0f;
+            }
+        }
+        processor->action_timer = firedelay;
+    }
+    if (ai->opponent != NULL && ai->opponent->ai != NULL && (opponent = (Creature *)ai->opponent->objptr) != NULL) {
+        if (processor->action_timer >= 0.0f && processor->action_timer - dt < 0.0f) {
+            switch (attackmode) {
+            case 1:
+                cr->CPad.attacks = 1;
+                break;
+            case 2:
+                cr->CPad.attacks = 2;
+                break;
+            }
+        }
+        ai->facepos = &opponent->ApiPos;
+        processor->action_timer -= dt;
+        if (-pauseafterfire <= processor->action_timer) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x444360
+GAMEACT(SetPath) {
+    char *c;
+    int i;
+    int j;
+    AIPATH *path = NULL;
+
+    if (ai != NULL && ai->apiobj != NULL && init) {
+        if (nparams > 0) {
+            for (i = 0; i < nparams; i++) {
+                // STRING: BIONICLE 0x5cc304
+                if (NuStrICmp(params[i], "level") == 0) {
+                    path = aisys->aipathsys->levelpath;
+                }
+                // STRING: BIONICLE 0x5cc2f8
+                else if (NuStrICmp(params[i], "opponent") == 0) {
+                    if (ai->opponent != NULL && ai->opponent->ai->pathinfo.path != NULL) {
+                        path = ai->opponent->ai->pathinfo.path;
+                    }
+                } else {
+                    c = NuStrIStr(params[i], "name=");
+                    if (c != NULL) {
+                        c += NuStrLen("name=");
+                        for (j = 0; j < GAMEAI_AISYS(DAT_0064dc80)->aipathsys->npaths; j++) {
+                            if (NuStrICmp(c, GAMEAI_AISYS(DAT_0064dc80)->aipathsys->paths[i]->name) == 0) {
+                                path = GAMEAI_AISYS(DAT_0064dc80)->aipathsys->paths[i];
+                            }
+                        }
+                    }
+                }
+            }
+            if (path != NULL && ai->pathinfo.path != path) {
+                AISysCharacterSetPath(ai, path);
+                AISysGetCharacterPathPos(aisys, ai->apiobj, ai, 255, 1);
+            }
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x441890
+GAMEACT(StaticSniperAttack) {
+    Creature *opponent;
+    char *c;
+    int i;
+    float &firedelay = processor->action_data5;
+    float &fireRange = processor->action_data4;
+    VuVec vCreatureToOpponent;
+
+    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+        if (init) {
+            firedelay = 0.0f;
+            processor->action_data1 = 0;
+            processor->action_timer = 0.0f;
+            AI_CREATURE(ai)->FireCount = 0;
+            for (i = 0; i < nparams; i++) {
+                // STRING: BIONICLE 0x5cc014
+                c = NuStrIStr(params[i], "delaytime");
+                if (c != NULL) {
+                    firedelay = AIParamToFloatEx(ai, &ai->processor, c + 10);
+                }
+                // STRING: BIONICLE 0x5cc040
+                c = NuStrIStr(params[i], "firerange");
+                if (c != NULL) {
+                    fireRange = AIParamToFloatEx(ai, &ai->processor, c + 10);
+                }
+            }
+        }
+        if (ai->opponent != NULL && ai->opponent->ai != NULL && ai->opponent->objptr != NULL) {
+            opponent = (Creature *)ai->opponent->objptr;
+            processor->action_timer -= dt;
+            NuVecSub((NUVEC *)&vCreatureToOpponent, &opponent->ApiPos, &AI_CREATURE(ai)->ApiPos);
+            vCreatureToOpponent.w = 0.0f;
+            if (NuVecMagSqr((NUVEC *)&vCreatureToOpponent) < fireRange * fireRange) {
+                ai->facepos = &opponent->ApiPos;
+                if (processor->action_timer <= 0.0f) {
+                    AI_CREATURE(ai)->CPad.attacks = 2;
+                    processor->action_timer = firedelay;
+                }
+            }
+        }
+        return 0;
+    }
+    return 1;
+}
+
+int FindDodgeLocation(AISYS *aisys, AIPATH *aipath, Creature *cr, float range, VuVec &dest);
+
+// FUNCTION: BIONICLE 0x442620
+GAMEACT(Dodge) {
+    Creature *cr = AI_CREATURE(ai);
+    VuVec dodge_pos;
+    char *c;
+    int i;
+    float distance;
+
+    if (cr != NULL) {
+        if (init) {
+            processor->action_timer = 0.0f;
+            distance = 3.0f;
+            for (i = 0; i < nparams; i++) {
+                c = NuStrIStr(params[i], "time=");
+                if (c != NULL) {
+                    processor->action_timer = AIParamToFloatEx(ai, &ai->processor, c + 5);
+                }
+                // STRING: BIONICLE 0x5cc124
+                c = NuStrIStr(params[i], "dist=");
+                if (c != NULL) {
+                    distance = AIParamToFloatEx(ai, &ai->processor, c + 5);
+                }
+            }
+            if (FindDodgeLocation(aisys, ai->pathinfo.path, cr, distance, dodge_pos) == 0) {
+                processor->action_timer = 0.0f;
+            } else {
+                processor->action_pos.x = dodge_pos.x;
+                processor->action_pos.y = dodge_pos.y;
+                processor->action_pos.z = dodge_pos.z;
+            }
+        }
+        AIMoveInstruction(ai, &processor->action_pos, ai->mover, &ai->pathinfo, 1, 0.1f);
+        if (ai->opponent != NULL) {
+            ai->facepos = &ai->opponent->pos;
+        }
+        cr->CPad.jump = 1;
+        processor->action_timer -= dt;
+        if (processor->action_timer <= 0.0f) {
+            return 1;
+        }
+        return 0;
+    }
+    return 1;
+}
+// FUNCTION: BIONICLE 0x441a10
+GAMEACT(SetVelocity) {
+    Creature *cr;
+    int i;
+    char *c;
+
+    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && init) {
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc0e8
+            c = NuStrIStr(params[i], "x=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.x = AIParamToFloatEx(ai, processor, c + NuStrLen("x="));
+            }
+            // STRING: BIONICLE 0x5cc0e4
+            c = NuStrIStr(params[i], "y=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.y = AIParamToFloatEx(ai, processor, c + NuStrLen("y="));
+            }
+            // STRING: BIONICLE 0x5cc0e0
+            c = NuStrIStr(params[i], "z=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.z = AIParamToFloatEx(ai, processor, c + NuStrLen("z="));
+            }
+            // STRING: BIONICLE 0x5cc0dc
+            c = NuStrIStr(params[i], "x+=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.x = AIParamToFloatEx(ai, processor, c + NuStrLen("x+=")) + TERRCHAR(cr)->Velocity.x;
+            }
+            // STRING: BIONICLE 0x5cc0d8
+            c = NuStrIStr(params[i], "y+=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.y = AIParamToFloatEx(ai, processor, c + NuStrLen("y+=")) + TERRCHAR(cr)->Velocity.y;
+            }
+            // STRING: BIONICLE 0x5cc0d4
+            c = NuStrIStr(params[i], "z+=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.z = AIParamToFloatEx(ai, processor, c + NuStrLen("z+=")) + TERRCHAR(cr)->Velocity.z;
+            }
+            // STRING: BIONICLE 0x5cc0d0
+            c = NuStrIStr(params[i], "x-=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.x = TERRCHAR(cr)->Velocity.x - AIParamToFloatEx(ai, processor, c + NuStrLen("x-="));
+            }
+            // STRING: BIONICLE 0x5cc0cc
+            c = NuStrIStr(params[i], "y-=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.y = TERRCHAR(cr)->Velocity.y - AIParamToFloatEx(ai, processor, c + NuStrLen("y-="));
+            }
+            // STRING: BIONICLE 0x5cc0c8
+            c = NuStrIStr(params[i], "z-=");
+            if (c != NULL) {
+                TERRCHAR(cr)->Velocity.z = TERRCHAR(cr)->Velocity.z - AIParamToFloatEx(ai, processor, c + NuStrLen("z-="));
+            }
+            // STRING: BIONICLE 0x5c7e24
+            if (NuStrIStr(params[i], "jump") != NULL) {
+                cr->JumpFlag = 1;
+                cr->JumpTime = DAT_0064ebb4 + 0.5f;
+            }
+        }
+    }
+    return 1;
+}
+// FUNCTION: BIONICLE 0x448300
+GAMEACT(SetHealth) {
+    int i;
+    int iVal;
+    int iPrevVal;
+    int iNoDisplay;
+    char *pC;
+    Creature *pObj = NULL;
+
+    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+        pObj = AI_CREATURE(ai);
+        iPrevVal = pObj->Health;
+        iVal = pObj->MaxHealth;
+    }
+    iNoDisplay = 0;
+    if (init && 0 < nparams) {
+        for (i = 0; i < nparams; i++) {
+            pC = NuStrIStr(params[i], "creature=");
+            if (pC != NULL) {
+                pObj = theCreatureManager->FindNamedCreature(pC + NuStrLen("creature="));
+                if (pObj != NULL) {
+                    iPrevVal = pObj->Health;
+                    iVal = pObj->MaxHealth;
+                }
+            }
+            // STRING: BIONICLE 0x5cc70c
+            else if ((pC = NuStrIStr(params[i], "percent=")) != NULL) {
+                if (pObj != NULL) {
+                    iVal = (int)(AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("percent=")) * (float)pObj->MaxHealth);
+                }
+            }
+            // STRING: BIONICLE 0x5cc704
+            else if ((pC = NuStrIStr(params[i], "value=")) != NULL) {
+                iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("value="));
+            }
+            // STRING: BIONICLE 0x5cc6f8
+            else if (NuStrIStr(params[i], "nodisplay") != NULL) {
+                iNoDisplay = 1;
+            } else if (NuStrIStr(params[i], "NearlyDead") != NULL) {
+                iVal = 25;
+            }
+            // STRING: BIONICLE 0x5cc6ec
+            else if ((pC = NuStrIStr(params[i], "if_higher")) != NULL) {
+                if (pObj != NULL) {
+                    iVal = (int)(AIParamToFloatEx(ai, &ai->processor, pC + 1 + NuStrLen("if_higher")) * (float)pObj->MaxHealth);
+                    if (iVal < pObj->Health) {
+                        iVal = pObj->Health;
+                    }
+                }
+            }
+            // STRING: BIONICLE 0x5cc6dc
+            else if ((pC = NuStrIStr(params[i], "if_higher_value")) != NULL) {
+                if (pObj != NULL) {
+                    iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC + 1 + NuStrLen("if_higher_value"));
+                    if (iVal < pObj->Health) {
+                        iVal = pObj->Health;
+                    }
+                }
+            } else {
+                iVal = (int)AIParamToFloatEx(ai, processor, params[i]);
+            }
+        }
+    }
+    if (pObj != NULL) {
+        pObj->Health = iVal;
+        if (pObj->MaxHealth < iVal) {
+            pObj->MaxHealth = iVal;
+        }
+        if (!iNoDisplay && !pObj->Boss) {
+            TheTargetManager->RegisterTargetDamage((TargetInfo *)pObj->Target, (float)iPrevVal / (float)pObj->MaxHealth, (float)iVal / (float)pObj->MaxHealth, 0);
+        }
+        if (pObj->Health == 0) {
+            CREATURE_APIOBJ(pObj)->dead = 1;
+        }
+    }
+    return 1;
+}
+// FUNCTION: BIONICLE 0x442280
+GAMEACT(BohrokFlyingAttack) {
+    Creature *opponent;
+    char *c;
+    unsigned char &mode = processor->action_data1;
+    float &firedelay = processor->action_data5;
+    int i;
+    Creature *cr;
+
+    if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+        return 1;
+    }
+    if (init) {
+        mode = 0;
+        firedelay = 0.0f;
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc114
+            if (NuStrICmp(params[i], "trackopponent") == 0) {
+                mode |= 1;
+            } else {
+                c = NuStrIStr(params[i], "delaytime");
+                if (c != NULL) {
+                    firedelay = AIParamToFloatEx(ai, &ai->processor, c + 10);
+                }
+                // STRING: BIONICLE 0x5cc00c
+                else if (NuStrICmp(params[i], "once") == 0) {
+                    mode |= 2;
+                }
+            }
+        }
+        processor->action_timer = 0.0f;
+    }
+    if (ai->opponent != NULL && ai->opponent->ai != NULL && (opponent = (Creature *)ai->opponent->objptr) != NULL) {
+        ai->facepos = &opponent->ApiPos;
+        if (mode & 1) {
+            cr->CruisingHeight = opponent->GetPos().y;
+            cr->MovementMode = 3;
+        }
+        if (processor->action_timer >= 0.0f && processor->action_timer - dt < 0.0f) {
+            cr->CPad.attacks = 1;
+        }
+        processor->action_timer -= dt;
+        if (processor->action_timer < -firedelay) {
+            processor->action_timer = 0.0f;
+            if (mode & 2) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x43f860
+GAMEACT(JumpToGoalPos) {
+    Creature *cr = AI_CREATURE(ai);
+    NUVEC &target_pos = processor->action_pos;
+    unsigned char &pre_jump = processor->action_data1;
+    int finished = 0;
+    VuVec v;
+    AIPATHNODE *tonode;
+    int toix;
+
+    if (!init) {
+        if (pre_jump == 0) {
+            if (cr->ContextMove == 0) {
+                finished = 1;
+            }
+            goto draw;
+        }
+    } else {
+        toix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
+        tonode = &ai->pathinfo.path->nodes[toix];
+        target_pos = tonode->p;
+        cr->JumpToPos = &target_pos;
+        pre_jump = 1;
+    }
+    finished = 0;
+    if (cr->ContextMove == 0) {
+        cr->CPad.aijump = 1;
+        cr->LastTouched = NULL;
+    } else {
+        pre_jump = 0;
+    }
+draw:
+    if (Game.GenFlags[12] != 0) {
+        v = VuVec(target_pos.x, target_pos.y, target_pos.z);
+        DrawDebugSphere3(&v, 1.0f, NuRandInt(), 0, 2, 2500.0f);
+    }
+    return finished;
+}
+// FUNCTION: BIONICLE 0x4427a0
+GAMEACT(Defend) {
+    Creature *cr = AI_CREATURE(ai);
+    float MinDelay;
+    float MaxDelay;
+    float LastTime;
+    unsigned char &Mode = processor->action_data1;
+    float &LastHitTime = processor->action_data4;
+    int i;
+    char *c;
+
+    if (init) {
+        Mode = 1;
+        LastHitTime = 0.5f;
+        MaxDelay = 0.1f;
+        MinDelay = 0.1f;
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc170
+            c = NuStrIStr(params[i], "lasthit=");
+            if (c != NULL) {
+                LastHitTime = AIParamToFloatEx(ai, &ai->processor, c + 8);
+                Mode = 1;
+            }
+            // STRING: BIONICLE 0x5cc164
+            c = NuStrIStr(params[i], "lastshotat=");
+            if (c != NULL) {
+                LastHitTime = AIParamToFloatEx(ai, &ai->processor, c + 11);
+                Mode = 2;
+            }
+            // STRING: BIONICLE 0x5cc154
+            c = NuStrIStr(params[i], "lasttargeted=");
+            if (c != NULL) {
+                LastHitTime = AIParamToFloatEx(ai, &ai->processor, c + 13);
+                Mode = 3;
+            } else {
+                // STRING: BIONICLE 0x5cc14c
+                c = NuStrIStr(params[i], "delay=");
+                if (c != NULL) {
+                    MaxDelay = AIParamToFloatEx(ai, &ai->processor, c + 6);
+                    MinDelay = MaxDelay;
+                } else {
+                    // STRING: BIONICLE 0x5cc140
+                    c = NuStrIStr(params[i], "mindelay=");
+                    if (c != NULL) {
+                        MinDelay = AIParamToFloatEx(ai, &ai->processor, c + 9);
+                    } else {
+                        // STRING: BIONICLE 0x5cc134
+                        c = NuStrIStr(params[i], "maxdelay=");
+                        if (c != NULL) {
+                            MaxDelay = AIParamToFloatEx(ai, &ai->processor, c + 9);
+                        }
+                    }
+                }
+            }
+        }
+        processor->action_timer = NuRandFloatRange(MinDelay, MaxDelay);
+    }
+    if (ai->opponent != NULL) {
+        ai->facepos = &ai->opponent->pos;
+    }
+    if (processor->action_timer >= 0.0f) {
+        processor->action_timer -= dt;
+        return 0;
+    }
+    if (Mode == 1) {
+        LastTime = DAT_0064ebb4 - cr->TimeLastHit;
+    } else if (Mode == 2) {
+        LastTime = DAT_0064ebb4 - cr->TimeLastShotAt;
+    } else if (Mode == 3) {
+        LastTime = DAT_0064ebb4 - cr->TimeLastTargeted;
+    }
+    if (LastHitTime <= LastTime) {
+        return 1;
+    }
+    cr->CPad.defend = 1;
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x4408e0
+GAMEACT(RequestAnim) {
+    int i;
+    char *c;
+    unsigned char &wait = processor->action_data1;
+    unsigned char &state = processor->action_data2;
+    char *anim;
+    char *type;
+    float expires;
+    float priority;
+    int force;
+    Creature *cr;
+
+    if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+        return 1;
+    }
+    if (init) {
+        wait = 0;
+        // STRING: BIONICLE 0x5c8468
+        type = "attack";
+        anim = NULL;
+        expires = 5.0f;
+        priority = -1.0f;
+        force = 0;
+        if (nparams <= 0) {
+            return 1;
+        }
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc004
+            c = NuStrIStr(params[i], "type=");
+            if (c != NULL) {
+                type = c + 5;
+            }
+            // STRING: BIONICLE 0x5cbffc
+            c = NuStrIStr(params[i], "anim=");
+            if (c != NULL) {
+                anim = c + 5;
+            }
+            // STRING: BIONICLE 0x5cbff0
+            c = NuStrIStr(params[i], "expires=");
+            if (c != NULL) {
+                expires = AIParamToFloatEx(ai, &ai->processor, c + 8);
+            }
+            // STRING: BIONICLE 0x5cbfe4
+            c = NuStrIStr(params[i], "priority=");
+            if (c != NULL) {
+                priority = AIParamToFloatEx(ai, &ai->processor, c + 9);
+            }
+            c = NuStrIStr(params[i], "priority=");
+            if (c != NULL) {
+                priority = AIParamToFloatEx(ai, &ai->processor, c + 9);
+            }
+            c = NuStrIStr(params[i], "wait");
+            if (c != NULL) {
+                wait = 1;
+            }
+            // STRING: BIONICLE 0x5cbfd4
+            c = NuStrIStr(params[i], "force");
+            if (c != NULL) {
+                force = 1;
+            }
+        }
+        if (anim != NULL && type != NULL) {
+            if (force) {
+                charbaseSetAnim(cr->CharInst, charbaseFindAnimStateByDef(cr->cdata->CharDef, anim), 3);
+            } else {
+                cr->RequestSpecialAnim(anim, type, expires, priority);
+            }
+            if (wait == 0) {
+                return 1;
+            }
+            state = charbaseFindAnimStateByDef(cr->cdata->CharDef, anim);
+        }
+    }
+    if (wait == 0) {
+        return 1;
+    }
+    if (!init) {
+        if (cr->CharInst->cur_state.state == state) {
+            if (cr->CharInst->cur_state.cycle_time <= 0.99f) {
+                return 0;
+            }
+        } else {
+            if (cr->CharInst->next_state.state == state) {
+                return 0;
+            }
+            if (cr->AnimQueue.Exists(state) != 0) {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+// FUNCTION: BIONICLE 0x447d00
+GAMEACT(MsgController) {
+    int iMode;
+    AIAREA *pArea1;
+    AIAREA *pArea2;
+    char *pC;
+    char *pcMessage;
+    CreatureMsgCont *pCont;
+    int i;
+
+    i = 0;
+    if (!init) {
+        return 1;
+    }
+    pcMessage = NULL;
+    iMode = 0;
+    pArea1 = NULL;
+    pArea2 = NULL;
+    if (0 < nparams) {
+        do {
+            // STRING: BIONICLE 0x5cc6a8
+            pC = NuStrIStr(params[i], "area1=");
+            if (pC != NULL) {
+                pArea1 = AISysFindArea(aisys, pC + NuStrLen("area1="));
+            } else {
+                // STRING: BIONICLE 0x5cc6a0
+                pC = NuStrIStr(params[i], "area2=");
+                if (pC != NULL) {
+                    pArea2 = AISysFindArea(aisys, pC + NuStrLen("area2="));
+                } else {
+                    // STRING: BIONICLE 0x5cc698
+                    pC = NuStrIStr(params[i], "cond=");
+                    if (pC != NULL) {
+                        pC += NuStrLen("cond=");
+                        if (NuStrICmp(pC, "and") == 0) {
+                            iMode = 0;
+                        }
+                        // STRING: BIONICLE 0x5cc690
+                        else if (NuStrICmp(pC, "or") == 0) {
+                            iMode = 1;
+                        }
+                        // STRING: BIONICLE 0x5cc688
+                        else if (NuStrICmp(pC, "then") == 0) {
+                            iMode = 2;
+                        }
+                    } else {
+                        // STRING: BIONICLE 0x5cc558
+                        pC = NuStrIStr(params[i], "message=");
+                        if (pC != NULL) {
+                            pcMessage = pC + NuStrLen("message=");
+                        }
+                    }
+                }
+            }
+            i++;
+        } while (i < nparams);
+    }
+    pCont = theCreatureManager->GetMsgCont();
+    if (pCont != NULL) {
+        pCont->mpArea1 = pArea1;
+        pCont->mpArea2 = pArea2;
+        pCont->iMode = iMode;
+        if (pcMessage != NULL) {
+            NuStrNCpy(pCont->mcMessage, pcMessage, 15);
+        }
+    }
+    return 1;
+}
+// FUNCTION: BIONICLE 0x447220
+GAMEACT(Wait) {
+    float mintime;
+    float maxtime;
+    float time;
+    int i;
+    int randparams;
+    char *c;
+    unsigned char &state = processor->action_data1;
+    unsigned char &cutscene = processor->action_data2;
+    float &initial_health = processor->action_data4;
+    float &health_drop = processor->action_data5;
+    float &waittime = processor->action_timer;
+    Creature *cr;
+
+    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+        processor->action_data3 = AI_CREATURE(ai);
+    }
+    cr = (Creature *)processor->action_data3;
+    if (init) {
+        initial_health = 0.0f;
+        health_drop = 0.0f;
+        waittime = 0.0f;
+        state = 255;
+        time = 0.0f;
+        maxtime = 0.0f;
+        mintime = 0.0f;
+        randparams = 0;
+        cutscene = 0;
+        if (cr != NULL) {
+            initial_health = (float)cr->Health;
+        }
+        if (0 < nparams) {
+            for (i = 0; i < nparams; i++) {
+                c = NuStrIStr(params[i], "creature=");
+                if (c != NULL) {
+                    cr = theCreatureManager->FindNamedCreature(c + NuStrLen("creature="));
+                    if (cr != NULL) {
+                        processor->action_data3 = cr;
+                        initial_health = (float)cr->Health;
+                    }
+                } else if ((c = NuStrIStr(params[i], "mintime=")) != NULL) {
+                    mintime = AIParamToFloatEx(ai, &ai->processor, c + 8);
+                    randparams++;
+                } else if ((c = NuStrIStr(params[i], "maxtime=")) != NULL) {
+                    maxtime = AIParamToFloatEx(ai, &ai->processor, c + 8);
+                    randparams++;
+                } else if ((c = NuStrIStr(params[i], "time=")) != NULL) {
+                    time = AIParamToFloatEx(ai, &ai->processor, c + 5);
+                }
+                // STRING: BIONICLE 0x5cc5d8
+                else if ((c = NuStrIStr(params[i], "healthdrop=")) != NULL) {
+                    if (cr != NULL) {
+                        health_drop = AIParamToFloatEx(ai, &ai->processor, c + 11) * (float)cr->MaxHealth;
+                        if (health_drop == 0.0f) {
+                            health_drop = AIParamToFloatEx(ai, processor, c + 11) * (float)cr->MaxHealth;
+                        }
+                    }
+                } else if ((c = NuStrIStr(params[i], "anim=")) != NULL) {
+                    if (cr != NULL) {
+                        state = charbaseFindAnimState(cr->CharInst, c + 5);
+                    }
+                } else if (NuStrIStr(params[i], "cutscene") != NULL) {
+                    // STRING: BIONICLE 0x5cc5bc
+                    theGuiMaker->ActivateWindow("A_Black_Screen", 1);
+                    cutscene = 1;
+                } else {
+                    time = AIParamToFloatEx(ai, &ai->processor, params[i]);
+                }
+                if (randparams == 2) {
+                    time = NuRandFloatRange(mintime, maxtime);
+                }
+            }
+            if (time != 0.0f) {
+                waittime = DAT_0064ebb4 + time;
+            } else {
+                waittime = 0.0f;
+            }
+        } else {
+            waittime = 0.0f;
+        }
+    }
+    if ((cr == NULL || state == 255 || cr->CharInst->cur_state.state == state) &&
+        ((cutscene != 0 && theCutSceneManager->Func_405800() == 0) || (waittime > 0.0f && waittime < DAT_0064ebb4) ||
+         (cr != NULL && health_drop > 0.0f && (float)cr->Health < initial_health - health_drop))) {
+        return 1;
+    }
+    return 0;
+}
+// FUNCTION: BIONICLE 0x4463a0
+GAMEACT(MoveToRandomNode) {
+    float dist;
+    int i;
+    int j;
+    AIPATHNODE *node;
+    NUVEC dp;
+    AIPATH *mypath;
+    float minrange;
+    float maxrange;
+    int use_player_range;
+    char *c;
+    int candidateNodes[256];
+    int nCandidateNodes;
+    int dodistcheck;
+    int currentnodeix;
+
+    if (ai == NULL || ai->apiobj == NULL || ai->pathinfo.path == NULL || ai->pathinfo.cnx == NULL) {
+        return 1;
+    }
+    if (!init) {
+        node = (AIPATHNODE *)processor->action_data3;
+        if (node == NULL) {
+            return 1;
+        }
+        dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
+        AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, ai->goalrange);
+        if (dist < node->r2) {
+            return 1;
+        }
+        return 0;
+    }
+    if (nparams != 0) {
+        minrange = 0.0f;
+        maxrange = 3.4028235e38f;
+        use_player_range = 0;
+        nCandidateNodes = 0;
+        for (i = 0; i < nparams; i++) {
+            if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &ai->speed)) {
+                ai->goalrange = AIParamToFloatEx(ai, processor, params[i]);
+            } else {
+                // STRING: BIONICLE 0x5cc484
+                c = NuStrIStr(params[i], "min_range");
+                if (c != NULL) {
+                    minrange = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("min_range") + 1);
+                } else {
+                    // STRING: BIONICLE 0x5cc478
+                    c = NuStrIStr(params[i], "max_range");
+                    if (c != NULL) {
+                        maxrange = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("max_range") + 1);
+                    } else {
+                        // STRING: BIONICLE 0x5cc464
+                        c = NuStrIStr(params[i], "max_player_range");
+                        if (c != NULL) {
+                            maxrange = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("max_player_range") + 1);
+                            use_player_range = 1;
+                        }
+                    }
+                }
+            }
+        }
+        mypath = ai->pathinfo.path;
+        if (mypath != NULL) {
+            if (minrange > 0.0f || maxrange < 3.4028235e38f) {
+                dodistcheck = 1;
+            } else {
+                dodistcheck = 0;
+            }
+            for (i = 0; i < mypath->nnodes; i++) {
+                if (ai->insidenodeix != i) {
+                    if (dodistcheck) {
+                        if (use_player_range) {
+                            dist = NuVecXZDistSqr(&aisys->player->pos, &mypath->nodes[i].p, &dp);
+                        } else {
+                            dist = NuVecXZDistSqr(&ai->aipos, &mypath->nodes[i].p, &dp);
+                        }
+                        if (dist < minrange || maxrange < dist) {
+                            continue;
+                        }
+                    }
+                    if (ai->insidenodeix == -1) {
+                        currentnodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
+                    } else {
+                        currentnodeix = ai->insidenodeix;
+                    }
+                    if (ai->pathinfo.path->routes[currentnodeix][i] != 255) {
+                        candidateNodes[nCandidateNodes] = i;
+                        nCandidateNodes++;
+                    }
+                }
+            }
+            if (nCandidateNodes != 0) {
+                node = &mypath->nodes[candidateNodes[NuRandInt() % nCandidateNodes]];
+                processor->action_data3 = node;
+                if (node == NULL || node->ncnx == 0) {
+                    return 0;
+                }
+                processor->action_pathinfo.path = ai->pathinfo.path;
+                processor->action_pathinfo.cnx = node->cnxs[0];
+                if (processor->action_pathinfo.cnx->ix[0] == node - ai->pathinfo.path->nodes) {
+                    processor->action_pathinfo.dist = 0.0f;
+                } else {
+                    processor->action_pathinfo.dist = 1.0f;
+                }
+                processor->action_pathinfo.onpath = 1;
+                processor->action_pathinfo.dir = 0;
+                processor->action_pathinfo.width = 0.0f;
+                AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, ai->goalrange);
+                return 0;
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+// FUNCTION: BIONICLE 0x441f00
+GAMEACT(HideFromPlayer) {
+    int i;
+    AIPATHNODE *node;
+    NUVEC dp;
+    Creature *obj = AI_CREATURE(ai);
+    AIPACKET *pai;
+
+    if (ai->apiobj != NULL && ai->pathinfo.path != NULL && ai->pathinfo.cnx != NULL) {
+        if (!init) {
+            node = (AIPATHNODE *)obj->HiddenNode;
+            if (processor->action_data3 != node) {
+                processor->action_data3 = node;
+                if (obj->HiddenNode != NULL) {
+                    processor->action_pathinfo.path = ai->pathinfo.path;
+                    processor->action_pathinfo.cnx = node->cnxs[0];
+                    if (processor->action_pathinfo.cnx->ix[0] == node - ai->pathinfo.path->nodes) {
+                        processor->action_pathinfo.dist = 0.0f;
+                    } else {
+                        processor->action_pathinfo.dist = 1.0f;
+                    }
+                    processor->action_pathinfo.onpath = 1;
+                    processor->action_pathinfo.dir = 0;
+                    processor->action_pathinfo.width = 0.0f;
+                }
+            }
+            if (node == NULL) {
+                if (aisys->player != NULL) {
+                    pai = aisys->player->ai;
+                    AIMoveInstruction(ai, &pai->pathpos, pai->mover, &pai->pathinfo, 2, ai->goalrange);
+                }
+            } else if (NuVecXZDistSqr(&ai->aipos, &node->p, &dp) > node->r2) {
+                AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, 0.0f);
+                return 0;
+            }
+        } else {
+            processor->action_data3 = NULL;
+            ai->goalrange = 50.0f;
+            for (i = 0; i < nparams; i++) {
+                if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &ai->speed)) {
+                    ai->goalrange = AIParamToFloatEx(ai, processor, params[i]);
+                }
+            }
+        }
+        return 0;
+    }
+    return 1;
+}
+// GLOBAL: BIONICLE 0x64dd1c
+static float preseek_timeout;
+
+// FUNCTION: BIONICLE 0x440220
+GAMEACT(PlayCutscene) {
+    int stop;
+    float rate;
+    int i;
+    char *c;
+    char *name;
+    char *sfxname;
+    unsigned char &iFlags = processor->action_data2;
+    int dummycut;
+    instNUGCUTSCENE *icut;
+    float &levelend = processor->action_data4;
+    int cut_none;
+
+    i = 0;
+    stop = 0;
+    rate = 30.0f;
+    sfxname = NULL;
+    dummycut = 0;
+    icut = NULL;
+    cut_none = 0;
+    if (Game.GenFlags[0x77] == 0) {
+        if (init) {
+            preseek_timeout = 0.0f;
+            levelend = -1.0f;
+            if (0 < nparams) {
+                do {
+                    c = NuStrIStr(params[i], "name");
+                    if (c != NULL) {
+                        name = c + NuStrLen("name") + 1;
+                        if (NuStrICmp(name, "dummy") == 0) {
+                            dummycut = 1;
+                        } else {
+                            icut = theCutSceneManager->FindCutSceneInst(name);
+                            processor->action_data3 = icut;
+                            if (icut != NULL) {
+                                if (icut->cutscene->cameras != NULL) {
+                                    iFlags |= 1;
+                                }
+                                rate = icut->rate;
+                            }
+                        }
+                    } else if ((c = NuStrIStr(params[i], "rate")) != NULL) {
+                        rate = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("rate"));
+                    }
+                    // STRING: BIONICLE 0x5cbfc0
+                    else if (NuStrIStr(params[i], "looped") != NULL ||
+                             // STRING: BIONICLE 0x5cbfb8
+                             NuStrIStr(params[i], "nohold") != NULL) {
+                        iFlags |= 8;
+                    }
+                    // STRING: BIONICLE 0x5cbfa8
+                    else if (NuStrIStr(params[i], "LoopCutScene") != NULL) {
+                        icut->looping = 1;
+                    }
+                    // STRING: BIONICLE 0x5cbfa0
+                    else if (NuStrIStr(params[i], "reverse") != NULL) {
+                        iFlags |= 4;
+                    }
+                    // STRING: BIONICLE 0x5cbf90
+                    else if (NuStrIStr(params[i], "untilfinished") != NULL) {
+                        iFlags |= 1;
+                    }
+                    // STRING: BIONICLE 0x5cbf88
+                    else if (NuStrIStr(params[i], "pause") != NULL) {
+                        iFlags |= 16;
+                    }
+                    // STRING: BIONICLE 0x5cbf84
+                    else if ((c = NuStrIStr(params[i], "sfx")) != NULL) {
+                        sfxname = c + NuStrLen("sfx") + 1;
+                    }
+                    // STRING: BIONICLE 0x5cbf7c
+                    else if (NuStrIStr(params[i], "stop") != NULL) {
+                        stop = 1;
+                    }
+                    // STRING: BIONICLE 0x5cbf6c
+                    else if ((c = NuStrIStr(params[i], "levelcomplete=")) != NULL) {
+                        cut_none = 1;
+                        levelend = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("levelcomplete="));
+                    }
+                    i++;
+                } while (i < nparams);
+            }
+            icut = (instNUGCUTSCENE *)processor->action_data3;
+            if (icut != NULL && !dummycut) {
+                if (stop) {
+                    instNuGCutSceneReset(icut);
+                    instNuGCutSceneEnd((instNUGCUTSCENE *)processor->action_data3);
+                    return 1;
+                }
+                icut->rate = rate;
+                if (iFlags & 16) {
+                    Game.Pause(1);
+                }
+                theCutSceneManager->Play((CUTSCENE *)processor->action_data3, NULL, ~(iFlags >> 2) & 1, ~(iFlags >> 3) & 1, 1, 0, sfxname, -1, NULL, cut_none);
+            }
+        }
+        if (iFlags & 2) {
+            if (MusicSeeking() != 0) {
+                return 0;
+            }
+            Game.Pause(0);
+            iFlags &= 253;
+        }
+        if ((iFlags & 1) && (icut = (instNUGCUTSCENE *)processor->action_data3) != NULL) {
+            if (levelend != -1.0f && icut->cutscene->nframes - icut->rate * levelend < icut->cframe) {
+                // STRING: BIONICLE 0x5cbf5c
+                theGuiMaker->ActivateWindow("LevCompTicker", 1);
+                if (DAT_00652cbc != NULL) {
+                    PlaySfxById(*(int *)((char *)DAT_00652cbc + 0x1eb4), 0);
+                }
+                levelend = -1.0f;
+            }
+            return instNuGCutSceneIsFinished((instNUGCUTSCENE *)processor->action_data3);
+        }
+        if (theCutSceneManager->Field0ac != NULL && !theCutSceneManager->Field0ac->is_playing) {
+            return 0;
+        }
+    }
+    return 1;
+}
+// FUNCTION: BIONICLE 0x446fb0
+GAMEACT(CutsceneController) {
+    int i;
+    int iSet;
+    float fDelay;
+    float fMessageVal;
+    char *pC;
+    char *pcCutscene;
+    char *pcCutsceneWait;
+    char *pcMessage;
+    char *pcUniqueName;
+    CutSceneController *pCont;
+
+    i = 0;
+    iSet = 0;
+    fDelay = 0.0f;
+    fMessageVal = 1.0f;
+    pcCutscene = NULL;
+    pcCutsceneWait = NULL;
+    pcMessage = NULL;
+    pcUniqueName = NULL;
+    if (init && 0 < nparams) {
+        do {
+            pC = NuStrIStr(params[i], "set=");
+            if (pC != NULL) {
+                iSet = (int)AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("set="));
+            } else {
+                pC = NuStrIStr(params[i], "delay=");
+                if (pC != NULL) {
+                    fDelay = AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("delay="));
+                } else {
+                    // STRING: BIONICLE 0x5cc54c
+                    pC = NuStrIStr(params[i], "cutscene=");
+                    if (pC != NULL) {
+                        pcCutscene = pC + NuStrLen("cutscene=");
+                    } else {
+                        // STRING: BIONICLE 0x5cc5a8
+                        pC = NuStrIStr(params[i], "waitfinish=");
+                        if (pC != NULL) {
+                            pcCutsceneWait = pC + NuStrLen("waitfinish=");
+                        } else {
+                            // STRING: BIONICLE 0x5cc59c
+                            pC = NuStrIStr(params[i], "setmessage=");
+                            if (pC != NULL) {
+                                pcMessage = pC + NuStrLen("setmessage=");
+                            } else {
+                                // STRING: BIONICLE 0x5cc590
+                                pC = NuStrIStr(params[i], "messageval=");
+                                if (pC != NULL) {
+                                    fMessageVal = AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("messageval="));
+                                } else {
+                                    // STRING: BIONICLE 0x5cc584
+                                    pC = NuStrIStr(params[i], "uniquename=");
+                                    if (pC != NULL) {
+                                        pcUniqueName = pC + NuStrLen("uniquename=");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            i++;
+        } while (i < nparams);
+        if (fDelay == 0.0f && (iSet != 0 || pcCutsceneWait != NULL)) {
+            fDelay = 1.1920929e-07f;
+        }
+        if (pcCutscene != NULL || pcCutsceneWait != NULL) {
+            if (pcUniqueName == NULL) {
+                pCont = theCutSceneManager->AllocController();
+            } else {
+                pCont = theCutSceneManager->AllocUniqueController(pcUniqueName);
+            }
+            if (pCont != NULL) {
+                if (pcCutscene != NULL) {
+                    pCont->SetCutscene(pcCutscene, fDelay);
+                }
+                if (0 < iSet) {
+                    pCont->SetCreatureSet(iSet);
+                }
+                if (pcCutsceneWait != NULL) {
+                    pCont->SetCutsceneWait(pcCutsceneWait);
+                }
+                if (pcMessage != NULL) {
+                    pCont->SetMessage(pcMessage, fMessageVal);
+                }
+            }
+        }
+        return 1;
+    }
+    return 1;
+}
+// GLOBAL: BIONICLE 0x6009d0
+static int PirakaSetA = -1;
+// GLOBAL: BIONICLE 0x6009d4
+static int PirakaSetB = -1;
+// GLOBAL: BIONICLE 0x6009d8
+static int PirakaSetC = -1;
+
+// FUNCTION: BIONICLE 0x43dca0
+GAMEACT(SetMessage) {
+    char aa[1024];
+    AIMESSAGE *message;
+    int i;
+    int j;
+    int mode;
+    float val;
+    char *c;
+    char *name;
+    bool PickPiraka;
+    int pickIndex;
+    int chosenSet;
+    float closest;
+    Creature *PirakaCre;
+    char pirakaName[64];
+    VuVec distVec;
+    float fMag;
+
+    i = 0;
+    mode = 0;
+    val = 0.0f;
+    name = NULL;
+    PickPiraka = false;
+    chosenSet = 1;
+    if (!init) {
+        return 1;
+    }
+    if (GAMEAI_MSGSYS(DAT_0064dc80) == NULL) {
+        return 1;
+    }
+    if (nparams == 0) {
+        return 1;
+    }
+    if (nparams < 1) {
+        return 1;
+    }
+    do {
+        c = NuStrIStr(params[i], "name");
+        if (c != NULL) {
+            name = c + NuStrLen("name") + 1;
+        }
+        // STRING: BIONICLE 0x5cbdb0
+        else if (NuStrIStr(params[i], "value=timer") != NULL) {
+            val = (float)(int)processor->script_timer;
+        }
+        // STRING: BIONICLE 0x5cbda8
+        else if ((c = NuStrIStr(params[i], "value")) != NULL) {
+            val = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("value") + 1);
+        } else if ((c = NuStrIStr(params[i], "param")) != NULL) {
+            c = c + NuStrLen("param") + 1;
+            for (j = 0; j < 4; j++) {
+                if (processor->aiscript->scriptparams[j].name != NULL && NuStrICmp(processor->aiscript->scriptparams[j].name, c) == 0) {
+                    val = processor->scriptparams[j];
+                    break;
+                }
+            }
+        }
+        // STRING: BIONICLE 0x5cbd94
+        else if ((c = NuStrIStr(params[i], "increment")) != NULL) {
+            val = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("increment") + 1);
+            mode = 1;
+        }
+        // STRING: BIONICLE 0x5cbd88
+        else if ((c = NuStrIStr(params[i], "decrement")) != NULL) {
+            val = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("decrement") + 1);
+            mode = -1;
+        }
+        // STRING: BIONICLE 0x5cbd7c
+        else if (NuStrIStr(params[i], "PickPiraka") != NULL) {
+            PickPiraka = true;
+        }
+        // STRING: BIONICLE 0x5cbd78
+        else if (NuStrIStr(params[i], "A") != NULL) {
+            chosenSet = 1;
+            PirakaSetA = -1;
+        }
+        // STRING: BIONICLE 0x5cbd74
+        else if (NuStrIStr(params[i], "B") != NULL) {
+            chosenSet = 2;
+            PirakaSetB = -1;
+        }
+        // STRING: BIONICLE 0x5cbd70
+        else if (NuStrIStr(params[i], "C") != NULL) {
+            chosenSet = 3;
+            PirakaSetC = -1;
+        }
+        i++;
+    } while (i < nparams);
+    if (name == NULL) {
+        return 1;
+    }
+    message = CheckAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), name, NULL);
+    if (message == NULL) {
+        return 1;
+    }
+    if (PickPiraka) {
+        pickIndex = -1;
+        closest = 1000.0f;
+        for (j = 0; j < 6; j++) {
+            if (j != PirakaSetA - 1 && j != PirakaSetB - 1 && j != PirakaSetC - 1) {
+                // STRING: BIONICLE 0x5cbd64
+                sprintf(pirakaName, "AIPiraka%i", j + 1);
+                PirakaCre = theCreatureManager->FindNamedCreature(pirakaName);
+                if (PirakaCre != NULL) {
+                    distVec = DAT_00652cbc->Pos - PirakaCre->GetPos();
+                    fMag = distVec.Magnitude();
+                    if (fMag < closest) {
+                        closest = fMag;
+                        pickIndex = j + 1;
+                    }
+                }
+            }
+        }
+        if (chosenSet == 1) {
+            PirakaSetA = pickIndex;
+        } else if (chosenSet == 2) {
+            PirakaSetB = pickIndex;
+        } else if (chosenSet == 3) {
+            PirakaSetC = pickIndex;
+        }
+        val = (float)pickIndex;
+        message->val = val;
+    } else if (mode == -1) {
+        val = message->val - val;
+        message->val = val;
+    } else if (mode == 0) {
+        message->val = val;
+    } else if (mode == 1) {
+        val = val + message->val;
+        message->val = val;
+    }
+    // STRING: BIONICLE 0x5cbd50
+    sprintf(aa, "Message: %s - %.2f", name, (double)message->val);
+    return 1;
+}
+// FUNCTION: BIONICLE 0x44a1c0
+GAMEACT(ProcessBoss) {
+    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+        if (init) {
+            processor->action_data6 = 9;
+            if (NuStrICmp(params[0], "Brutaka") == 0) {
+                processor->action_data6 = 0;
+            }
+            // STRING: BIONICLE 0x5ca864
+            else if (NuStrICmp(params[0], "Turahk") == 0) {
+                processor->action_data6 = 1;
+            }
+            // STRING: BIONICLE 0x5ca85c
+            else if (NuStrICmp(params[0], "Guurahk") == 0) {
+                processor->action_data6 = 2;
+            }
+            // STRING: BIONICLE 0x5ca84c
+            else if (NuStrICmp(params[0], "Panrahk") == 0) {
+                processor->action_data6 = 3;
+            }
+            // STRING: BIONICLE 0x5ca854
+            else if (NuStrICmp(params[0], "Lerahk") == 0) {
+                processor->action_data6 = 4;
+            }
+            // STRING: BIONICLE 0x5ca844
+            else if (NuStrICmp(params[0], "Kurahk") == 0) {
+                processor->action_data6 = 5;
+            }
+            // STRING: BIONICLE 0x5ca83c
+            else if (NuStrICmp(params[0], "Vorahk") == 0) {
+                processor->action_data6 = 6;
+            } else if (NuStrICmp(params[0], "Sidorak") == 0) {
+                processor->action_data6 = 7;
+            } else if (NuStrICmp(params[0], "Nidhiki") == 0) {
+                processor->action_data6 = 8;
+            }
+        }
+        switch (processor->action_data6) {
+        case 0:
+            return AI_CREATURE(ai)->BrutakaProcess(aisys, ai);
+        case 1:
+        case 2:
+            return AI_CREATURE(ai)->RahkshiProcess(aisys, ai);
+        case 3:
+            return AI_CREATURE(ai)->PanrahkProcess(aisys, ai);
+        case 4:
+        case 5:
+            return AI_CREATURE(ai)->LerahkProcess(aisys, ai);
+        case 6:
+            return AI_CREATURE(ai)->VorahkProcess(aisys, ai);
+        case 7:
+            return AI_CREATURE(ai)->SidorakProcess(aisys, ai);
+        case 8:
+            return AI_CREATURE(ai)->NidhikiProcess(aisys, ai);
+        default:
+            return 1;
+        }
+    }
+    return 1;
+}
+// FUNCTION: BIONICLE 0x447ef0
+GAMEACT(FaceDirection) {
+    float mintime;
+    float maxtime;
+    char *c;
+    int i;
+    NUANG iFacing;
+    float &fFacing = processor->action_data4;
+    int at_opponent;
+    int immediate;
+    VuVec dv;
+    VuVec v;
+    Creature *cr;
+
+    i = 0;
+    if (ai == NULL || processor == NULL) {
+        return 1;
+    }
+    if (init) {
+        mintime = 0.0f;
+        maxtime = 0.0f;
+        at_opponent = 0;
+        immediate = 0;
+        if (0 < nparams) {
+            do {
+                c = NuStrIStr(params[i], "mintime");
+                if (c != NULL) {
+                    mintime = AIParamToFloatEx(ai, processor, c + 1 + NuStrLen("mintime"));
+                } else {
+                    c = NuStrIStr(params[i], "maxtime");
+                    if (c != NULL) {
+                        maxtime = AIParamToFloatEx(ai, processor, c + 1 + NuStrLen("maxtime"));
+                    } else {
+                        c = NuStrIStr(params[i], "time");
+                        if (c != NULL) {
+                            maxtime = AIParamToFloatEx(ai, processor, c + 1 + NuStrLen("maxtime"));
+                            mintime = maxtime;
+                        }
+                        // STRING: BIONICLE 0x5cc6b0
+                        else if (NuStrIStr(params[i], "immediate") != NULL) {
+                            immediate = 1;
+                        } else if (NuStrIStr(params[i], "opponent") != NULL) {
+                            at_opponent = 1;
+                        } else {
+                            fFacing = AIParamToFloatEx(ai, processor, params[i]);
+                        }
+                    }
+                }
+                i++;
+            } while (i < nparams);
+            if (immediate && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
+                if (!at_opponent) {
+                    return 1;
+                }
+                if (cr->Opponent == NULL) {
+                    return 1;
+                }
+                dv = cr->GetPos() - cr->Opponent->GetPos();
+                v = dv;
+                v.y = 0.0f;
+                v.Normalise();
+                NuMtxAlignZ((NUMTX *)&TC_ROW(TERRCHAR(cr), 0), (NUVEC *)&v);
+                return 1;
+            }
+        }
+        if (processor->action_timer == 0.0f && mintime != 0.0f && maxtime != 0.0f) {
+            processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
+        }
+        iFacing = (int)(fFacing * 182.04445f);
+        processor->action_pos.x = NU_SIN_LUT(iFacing) * 5.0f;
+        processor->action_pos.z = NU_COS_LUT(iFacing) * 5.0f;
+        NuVecAdd(&processor->action_pos, &ai->apiobj->pos, &processor->action_pos);
+    }
+    ai->facepos = &processor->action_pos;
+    if (0.0f < processor->action_timer) {
+        processor->action_timer -= dt;
+        if (processor->action_timer <= 0.0f) {
+            processor->action_timer = 0.0f;
+            return 1;
+        }
+    }
+    return 0;
+}
+/* PART3 */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* Actions not decompiled yet: stubs in src/stubs/ (named Action_<script name>). */
 #define GAMEACT_EXT(n) int Action_##n(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char **params, int nparams, int init, float dt)
-GAMEACT_EXT(SetMessage);
 GAMEACT_EXT(EngageOpponent);
 GAMEACT_EXT(EngageShootable);
 GAMEACT_EXT(ChargeAttack);
 GAMEACT_EXT(JumpAttack);
-GAMEACT_EXT(JumpToGoalPos);
 GAMEACT_EXT(CreateCreatures);
-GAMEACT_EXT(PlayCutscene);
-GAMEACT_EXT(RequestAnim);
 GAMEACT_EXT(VisorakAttackLong);
 GAMEACT_EXT(VisorakAttackShort);
-GAMEACT_EXT(VisorakWebGlide);
 GAMEACT_EXT(BohrokLaunch);
 GAMEACT_EXT(VisorakLaunch);
-GAMEACT_EXT(StaticSniperAttack);
-GAMEACT_EXT(SetVelocity);
-GAMEACT_EXT(HideFromPlayer);
-GAMEACT_EXT(BohrokFlyingAttack);
-GAMEACT_EXT(Dodge);
-GAMEACT_EXT(Defend);
 GAMEACT_EXT(GetLocatorFromGroup);
 GAMEACT_EXT(MoveToLocator);
-GAMEACT_EXT(GetSpline);
 GAMEACT_EXT(FollowSpline);
 GAMEACT_EXT(SetLocator);
-GAMEACT_EXT(SetPath);
-GAMEACT_EXT(NidhikiFlyingAttack);
 GAMEACT_EXT(NidhikiGroundedState);
-GAMEACT_EXT(VisorakSpawnRandomNormal);
-GAMEACT_EXT(VisorakSpawnPlayerNormal);
-GAMEACT_EXT(VisorakWallMove);
 GAMEACT_EXT(CreateSplineCreatures);
 GAMEACT_EXT(FollowSpline3d);
-GAMEACT_EXT(SidorakHide);
 GAMEACT_EXT(RoodakaMove);
 GAMEACT_EXT(RoodakaEngageOpponent);
 GAMEACT_EXT(StrafeAttack);
 GAMEACT_EXT(StrafeAttack2);
-GAMEACT_EXT(MoveToRandomNode);
 GAMEACT_EXT(SpinAround);
 GAMEACT_EXT(CnxController);
-GAMEACT_EXT(CutsceneController);
-GAMEACT_EXT(Wait);
 GAMEACT_EXT(CreatureSet);
-GAMEACT_EXT(MsgController);
-GAMEACT_EXT(FaceDirection);
-GAMEACT_EXT(SetHealth);
 GAMEACT_EXT(GetBoomerangTarget);
-GAMEACT_EXT(OverrideAnim);
-GAMEACT_EXT(RestoreAnims);
-GAMEACT_EXT(PrintToScreen);
-GAMEACT_EXT(ProcessBoss);
-GAMEACT_EXT(ResetCutscene);
-GAMEACT_EXT(PlayerFaceCreature);
 extern "C" int Action_OverrideAnimation(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char **params, int nparams, int init, float dt);
 
 /* The AI conditions registered with the interpreter (RegisterAIScriptConditions). */

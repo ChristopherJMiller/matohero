@@ -17,6 +17,8 @@ struct GameAI {
     char pad_000[0x10];
     /* 0x10 */ AISYS_s *aisys;
     /* 0x14 */ AiLocatorGroupSys *LocatorGroups;
+
+    void AssignSplinePath(Creature *cr, char *name, float range);
 };
 
 #endif
