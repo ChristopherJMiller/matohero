@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **While a placeholder GLOBAL marks an address inside `Game`, keep using the placeholder**:
+  reccmp names the original's operand after it, so the field form mismatches
+  (`Game.ViewTargetCollision` for `DAT_0064e240` took `cbEdViewShootableCollision` from
+  exact to 50%). Folding placeholders into fields has to remove the placeholder and switch
+  every user in one change.
+- **A debug block the original keeps out of line inside a loop**: set a flag and test it
+  after (`if (!Blocked) {...} else if (debug) {...}`) instead of `if (c) { debug; continue; }`
+  (`SplashDamage` 92% to 98.5%).
 - **`x = a - b;` with `VuVec::operator-` copies through a temporary**; `VuVec x = a - b;`
   initialised at its declaration doesn't (`DrawWeaponEffect` 78% to 95%). Likewise
   `d *= s; Out = d + pos;` for `Out = pos + d * s` (`BulletBrutakaSword` 80% to 99%).
