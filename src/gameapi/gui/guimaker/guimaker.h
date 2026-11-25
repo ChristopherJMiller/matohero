@@ -913,6 +913,7 @@ public:
     void ActiveWindowRemove(GUIWindow *win);
     void CloseAllWindows(GUIWindow *except);
     void CloseAllWindowsImmediately(GUIWindow *except);
+    void ResetBuffer(VARIPTR start, VARIPTR end); /* empty on the PC (folded into a ret 8; name ours) */
     int AnyWindowsActive();
     GUIWindow *GetTopmostParent(GUIWindow *w);
     __forceinline GUIWindow *GetTopmostParentInline(GUIWindow *w) {

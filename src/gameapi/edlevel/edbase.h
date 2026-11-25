@@ -215,16 +215,7 @@ public:
     void Serialise(EdStream &Stream);
 };
 
-/* gameapi/edlevel/edsubsys.cpp: the editor's subsystems, one instance (theEdSystem). */
-class EdSystem {
-public:
-    int SubSystems[3];
-
-    void Reset(VARIPTR &mem, VARIPTR &end);
-    void Initalise(VARIPTR &mem, VARIPTR &end, int editmode);
-};
-
-extern EdSystem theEdSystem;
+#include "edlevel/edsubsys.h"
 
 /* A block of the editor's data file (EditorSettings and the editors' blocks). */
 struct BlockHeader {

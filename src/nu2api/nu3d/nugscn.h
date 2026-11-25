@@ -555,6 +555,7 @@ void NuGScnGetSpecial(NUHSPECIAL *spec, NUGSCN *gsc, int i);
 void NuGSceneProcessCrossFade(NUGSCN *sc);
 void NuGScnSetPCParams(float a, float b, int c);
 void NuGScnReleasePC(NUGSCN *scn);
+void NuGScnRndr3(NUGSCN *scn);
 void NuGScnRemove(NUGSCN *scn);
 void *NuGScnBufferAllocAligned(int size, int alignment);
 int NuGScnLoad(VARIPTR *buffer, VARIPTR buffend, char *gscfile);
