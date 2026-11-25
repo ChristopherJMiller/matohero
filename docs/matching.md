@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`c = NuStrIStr(...); if (c != NULL) {...} else {...}`, the found branch first**:
+  `MsgController` 66% to 95%, `Defend` 67% to 92%.
+- **Chained zeroing `x = y = z = 0` stores the last one first** (descending); separate
+  statements store in order (`ShootableManualDraw`).
+- **`NuStrIStr(...) ? 1 : 0` as an argument gives branches** (`push 1`/`push 0`); `!= NULL`
+  gives `neg; sbb; neg` (`FindPuzzles`).
 - **New inline methods in a shared header can shift other functions' inlining** (VuVec.h:
   `GetManifoldTerrainConvex` 95.2% to 94.4% from unused additions): put new inlines in the
   .cpp that uses them.

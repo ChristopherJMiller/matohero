@@ -2065,6 +2065,29 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       (stub), the constructor, `UpdateAnimState` and the other `Update*` (stubs),
       `Render`, the attacks, `0x404020`–`0x404860` (probably not creature.cpp's).
 
+- [ ] `game/gameaiscript.cpp` part 3 (a Sonnet worker): 30 more actions written (there were
+      54 action stubs, not 78): `VisorakSpawnPlayerNormal`, `VisorakWallMove` exact,
+      `VisorakWebGlide` 99%, `PlayerFaceCreature` effective; `Defend` 96%,
+      `MsgController`/`PrintToScreen` 95%, `OverrideAnim` 94%, `RestoreAnims`/`SetPath`
+      92%, the rest 26–89% (functionally written). Left: 24 actions (stubs; the big ones
+      `EngageOpponent`, `RoodakaMove`, `EngageShootable`, `FollowSpline`, `CreateCreatures`,
+      `CreatureSet`, `MoveToLocator`, and `JumpAttack`, `ChargeAttack`, the Visorak/Bohrok
+      attacks and launches, `StrafeAttack`(2), `SpinAround`, `CnxController`...);
+      `FindDodgeLocation` `0x442410` (stub returning 0); the seven boss `Process` members
+      (`0x410630`... stubs).
+- [ ] `game/levelmgr.cpp` part 3 (a Sonnet worker): `ShootableSetManualDraw`,
+      `ShootableManualDraw` exact; `Render`, `ProcessEvenWhenPaused`, `~LevelManager`
+      identical under offsetmatch (hooked: `Render` 1,437 calls in the smoke test);
+      `RenderContextMovement` 99%, `Process` 98%, `ResetShootable` 94%, `FindCheckpoints`
+      92%, `FindPuzzles` 90%, `BeginLevel` 89%, `ShootableUpdateMtx` 77%, `RenderSkydome`
+      75%, `RenderAbilityTrigger` 63%, `CalcLevelProgress` 61%. shootable.h's
+      `EditorObject` has its real PC vtable. levelmgr.cpp reaches `Game` fields through
+      `GAME_I`/`GAME_F` offset macros. Left (stubs): the shootable/puzzle/context/POI
+      processing and rendering (`ProcessShootable` `0x47b7e0`, `ProcessPuzzles`,
+      `ProcessContextMovement`, `RenderShootable`, `RenderPuzzle`, the halos...),
+      `DayNightStuff`, `ProcessCustomFade`, `FindEdgeCollision`, `InitShootable`,
+      `TriggerShootable`, `ProcessFaceOn3D`, `ResetPuzzle`, `Initialise`; `AmbSfxMgr`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
