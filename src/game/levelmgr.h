@@ -59,6 +59,9 @@ struct AmbSfxMgr {
     short m_NumSoundsUsed;
     int m_iSounds[10];
     int Disable;
+
+    void ProcessEvenWhenPaused();
+    void Process();
 };
 
 struct ABILITYTRIGGER {
@@ -226,7 +229,7 @@ struct LevelManager : Thing {
     DayNightStuff DayNight;
     AmbSfxMgr AmbSfx;
     int AbilityParticleId[7];
-    unsigned int pickup_rotation;
+    int pickup_rotation;
     NUVEC pickup_scale;
     float pickup_bob;
     float vortex_pulsate;
@@ -443,6 +446,11 @@ struct LevelManager : Thing {
     void FindFinalBossPositions();
     void AddShootableExtra();
     void ShutdownShootable();
+    void ShootableUpdateMtx(SHOOTABLE *Data, VuVec *Position);
+    int CalcLevelProgress(VuVec *Pos, int Indx);
+    void ShootableSetManualDraw(SHOOTABLE *Shoot, int ManualDraw);
+    void ShootableManualDraw(SHOOTABLE *Shoot);
+    void InitShootable();
     void CalcCanistersCollected();
     void SortProgressList();
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
@@ -459,6 +467,7 @@ struct LevelManager : Thing {
     void ProcessShootable();
     void ProcessPuzzles(gamepad_s *GamePad);
     void ProcessPuzzleSfx();
+    void ProcessMagnet();
     void ProcessHalo();
     void RenderContextMovement();
     void RenderAbilityTrigger();
@@ -469,7 +478,7 @@ struct LevelManager : Thing {
     void RenderHalo(VuMtx &HaloMtx, float HaloAlpha, int HaloIndx);
     void RenderHaloColumn();
     void ResetShootable();
-    void ResetShootable(SHOOTABLE *Data);
+    static void ResetShootable(SHOOTABLE *Data);
     void ResetPuzzles();
     void ResetPuzzle(PUZZLE *puzz, int stage);
     SHOOTABLEINIT *FindNamedShootableInit(char *Name);
@@ -479,6 +488,27 @@ struct LevelManager : Thing {
     void AddProgressTask(ABILITYTRIGGER *task);
     void AddProgressTask(PUZZLE *task);
 };
+
+/* PC offsets (checked against the exe). */
+typedef char levelmgr_check_skyObj[(int)&((LevelManager *)0)->skyObj == 0x19c ? 1 : -1];
+typedef char levelmgr_check_numSkyObj[(int)&((LevelManager *)0)->numSkyObj == 0x304 ? 1 : -1];
+typedef char levelmgr_check_numSkyEd[(int)&((LevelManager *)0)->numSkyEd == 0x308 ? 1 : -1];
+typedef char levelmgr_check_numSkyScale[(int)&((LevelManager *)0)->numSkyScale == 0x30c ? 1 : -1];
+typedef char levelmgr_check_DayNight[(int)&((LevelManager *)0)->DayNight == 0x310 ? 1 : -1];
+typedef char levelmgr_check_AmbSfx[(int)&((LevelManager *)0)->AmbSfx == 0x3c8 ? 1 : -1];
+typedef char levelmgr_check_pickup_rotation[(int)&((LevelManager *)0)->pickup_rotation == 0x414 ? 1 : -1];
+typedef char levelmgr_check_pickup_bob[(int)&((LevelManager *)0)->pickup_bob == 0x424 ? 1 : -1];
+typedef char levelmgr_check_m_NewHaloAlpha[(int)&((LevelManager *)0)->m_NewHaloAlpha == 0x480 ? 1 : -1];
+typedef char levelmgr_check_m_NewHaloMtx[(int)&((LevelManager *)0)->m_NewHaloMtx == 0x610 ? 1 : -1];
+typedef char levelmgr_check_NumAbilityTriggers[(int)&((LevelManager *)0)->NumAbilityTriggers == 0x8ec ? 1 : -1];
+typedef char levelmgr_check_AbilityTrigger[(int)&((LevelManager *)0)->AbilityTrigger == 0x8f0 ? 1 : -1];
+typedef char levelmgr_check_NumContextMove[(int)&((LevelManager *)0)->NumContextMove == 0x92c ? 1 : -1];
+typedef char levelmgr_check_ContextMoveData[(int)&((LevelManager *)0)->ContextMoveData == 0x930 ? 1 : -1];
+typedef char levelmgr_check_DebugEdgeCollisionSplineTimer[(int)&((LevelManager *)0)->DebugEdgeCollisionSplineTimer == 0x964 ? 1 : -1];
+typedef char levelmgr_check_ShootableData[(int)&((LevelManager *)0)->ShootableData == 0xb04 ? 1 : -1];
+typedef char levelmgr_check_NumShootable[(int)&((LevelManager *)0)->NumShootable == 0xb08 ? 1 : -1];
+typedef char levelmgr_check_FadeOutLevelNow[(int)&((LevelManager *)0)->FadeOutLevelNow == 0x21e0 ? 1 : -1];
+typedef char levelmgr_check_WaitIntroCutscene[(int)&((LevelManager *)0)->WaitIntroCutscene == 0x21f8 ? 1 : -1];
 
 int GetCheckpointDefaultMask(int Indx);
 int GetCheckpointInitialMasks(int Indx);

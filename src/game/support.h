@@ -70,6 +70,8 @@ void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines);
 int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder);
 float MoveAlongSpline(BIOSPLINE *Spline, float KVal, float MoveDist);
 void DrawSpline(BIOSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags, float ViewDistSqr);
+struct COLLSPLINE;
+void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags);
 int MaxNameIdList(NAMEID *List);
 int ConvertNameToId(NAMEID *List, char *Name);
 char *ConvertIdToName(NAMEID *List, int Id);
