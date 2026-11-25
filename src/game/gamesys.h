@@ -160,7 +160,9 @@ struct GameSystem {
     /* 0x0b8 */ int SoftReset;
     /* 0x0bc */ int HardwareCheckState;
     /* 0x0c0 */ int BlockXButtonTillReleased;
-    char pad_0c4[0x14];
+    /* 0x0c4 */ int IsInteractive;
+    /* 0x0c8 */ int InOptionsMenu;
+    char pad_0cc[0xc];
     /* 0x0d8 */ int InsidePreLoop;
     /* 0x0dc */ int ReturnToNewGameMainMenu;
     /* 0x0e0 */ int WasFromNewGameMainMenu;
@@ -187,14 +189,18 @@ struct GameSystem {
     /* 0x2a0 */ float QuitBlackHoldTimer;
     char pad_2a4[0xcc];
     /* 0x370 */ int ScriptPrint;
-    char pad_374[0x50];
+    char pad_374[0x4c];
+    /* 0x3c0 */ int Field3c0; /* PS2 WaitForGame? (the keyboard UI override and pause gate) */
     /* 0x3c4 */ int QuitFlag3c4;
     /* 0x3c8 */ int QuitFlag3c8;
     char pad_3cc[0x10];
     /* 0x3dc */ int LevelSlotToLoad;
     char pad_3e0[0x20];
     /* 0x400 */ int NoEffects;
-    char pad_404[0x124];
+    char pad_404[0x34];
+    /* 0x438 */ int Field438; /* a nonzero value ignores the pad (a modal screen) */
+    /* 0x43c */ int Field43c; /* the pause menu is allowed while nonzero */
+    char pad_440[0xe8];
     /* 0x528 */ int TintStrength0;
     char pad_52c[0x5c];
     /* 0x588 */ int BuildInfo;
@@ -205,6 +211,8 @@ struct GameSystem {
     /* 0x5c4 */ int PadRecBufferSize;
     /* 0x5c8 */ char *PadRecBuffer;
     /* 0x5cc */ float AttractFadeOut;
+    char pad_5d0[0xae4 - 0x5d0];
+    /* 0xae4 */ float PadIdleTimer; /* seconds the pad has gone without input (ProcessInputs) */
 
     void OkToCheckHardware();
     int HardwareCheckCompleted();
@@ -250,6 +258,7 @@ struct GameSystem {
     void AddLevelOnly(VARIPTR *Pntr, VARIPTR *End);
     GameSystem();
     void MonitorHardwareTRC(NUPAD *JPad);
+    void InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs);
     void Process();
     void Reset();
 };

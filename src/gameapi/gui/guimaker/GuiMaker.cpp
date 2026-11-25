@@ -2918,11 +2918,11 @@ void GUIMaker::ProcessInput(float dt) {
             accept = over;
             m_AcceptOverride = 0;
         }
-        if ((gui_pad_651e20->paddata_db & accept) == 0) {
+        if ((jpad[0]->paddata_db & accept) == 0) {
             in->Set(ACCEPT, 0.0f, dt);
-            if ((gui_pad_651e20->paddata & cancel) == 0) {
+            if ((jpad[0]->paddata & cancel) == 0) {
                 in->Set(CANCEL, 0.0f, dt);
-                if ((char)gui_pad_651e20->paddata_db < 0) {
+                if ((char)jpad[0]->paddata_db < 0) {
                     v = 1.0f;
                 } else {
                     v = 0.0f;
@@ -2937,22 +2937,22 @@ void GUIMaker::ProcessInput(float dt) {
             type = ACCEPT;
         }
         in->Set(type, v, dt);
-        if ((gui_pad_651e20->paddata & 0xf) == 0) {
+        if ((jpad[0]->paddata & 0xf) == 0) {
             v = 0.0f;
         } else {
             v = 1.0f;
         }
         in->Set(SHIFT, v, dt);
-        if ((char)(gui_pad_651e20->paddata >> 8) < 0) {
+        if ((char)(jpad[0]->paddata >> 8) < 0) {
             v = -1.0f;
-        } else if ((gui_pad_651e20->paddata & 0x2000) == 0) {
+        } else if ((jpad[0]->paddata & 0x2000) == 0) {
             v = 0.0f;
         } else {
             v = 1.0f;
         }
         in->Set(AX, v, dt);
-        if ((gui_pad_651e20->paddata & 0x1000) == 0) {
-            if ((gui_pad_651e20->paddata & 0x4000) != 0) {
+        if ((jpad[0]->paddata & 0x1000) == 0) {
+            if ((jpad[0]->paddata & 0x4000) != 0) {
                 in->Set(AY, 1.0f, dt);
                 return;
             }

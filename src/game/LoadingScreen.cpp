@@ -1,4 +1,5 @@
 #include "LoadingScreen.h"
+#include "main.h"
 #include "gamesys.h"
 #include "profile.h"
 #include "support.h"
@@ -33,7 +34,6 @@ extern unsigned int DAT_006518d4;
 extern int DAT_006518d8;
 extern int DAT_0065183c;
 extern float DAT_00604de8;
-void FUN_004862e0();
 
 /* This file's statics (the PS2's SparkleTimer and SfxId1..6). */
 // GLOBAL: BIONICLE 0x6518fc
@@ -61,27 +61,27 @@ void LoadingScreenAck(bgprocinfo_s *info) {
  * screens. */
 // FUNCTION: BIONICLE 0x47f5b0
 void ProcessBuildInfoStage(int &Stage) {
-    if (gui_pad_651e20 != NULL && DAT_006518f4 != 0) {
+    if (jpad[0] != NULL && DAT_006518f4 != 0) {
         Stage = 11;
-        if ((gui_pad_651e20->paddata & 4) != 0) {
-            if ((gui_pad_651e20->paddata & 1) != 0 && (gui_pad_651e20->paddata & 8) != 0 && (gui_pad_651e20->paddata & 2) != 0) {
-                if ((gui_pad_651e20->paddata & 0x100) != 0) {
+        if ((jpad[0]->paddata & 4) != 0) {
+            if ((jpad[0]->paddata & 1) != 0 && (jpad[0]->paddata & 8) != 0 && (jpad[0]->paddata & 2) != 0) {
+                if ((jpad[0]->paddata & 0x100) != 0) {
                     DAT_0064e660 = 60;
                 }
-                if ((gui_pad_651e20->paddata & 0x200) != 0 && (gui_pad_651e20->paddata & 0x400) != 0) {
+                if ((jpad[0]->paddata & 0x200) != 0 && (jpad[0]->paddata & 0x400) != 0) {
                     DAT_0064e660 = 60;
                     DAT_0064e1f8[0x4d] = 1;
                     DAT_0064e1f8[0x6a] = 1;
                 }
-                if ((gui_pad_651e20->paddata & 0x10) != 0) {
+                if ((jpad[0]->paddata & 0x10) != 0) {
                     DAT_0064e660 = 60;
                     DAT_0064e1f8[0x78] = 1;
                 }
-                if ((gui_pad_651e20->paddata & 0x20) != 0) {
+                if ((jpad[0]->paddata & 0x20) != 0) {
                     DAT_0064e660 = 60;
                     DAT_0064e1f8[2] = 1;
                 }
-                if ((gui_pad_651e20->paddata & 0x80) != 0) {
+                if ((jpad[0]->paddata & 0x80) != 0) {
                     DAT_0064e660 = 60;
                     DAT_0064e1f8[0x74] = 1;
                 }
@@ -220,7 +220,7 @@ void InfoScreenLoop() {
         NuRndrEndScene();
         FRAMETIME = NuFrameEnd();
         CalcFrameTimes();
-        FUN_004862e0();
+        ProcessInputs();
         if (ProcessTimer(HardwareTimer) != 0) {
             Game.OkToCheckHardware();
             Game.InsidePreLoop = 1;

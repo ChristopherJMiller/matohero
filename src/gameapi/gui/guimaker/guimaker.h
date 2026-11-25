@@ -968,7 +968,7 @@ union GUIPTR {
 };
 
 extern GUIMaker *theGuiMaker;
-extern NUPAD *gui_pad_651e20;
+extern NUPAD *jpad[2];
 extern int gui_input_blocked_65251c;
 extern int gui_input_blocked_6a7b78;
 extern float gui_wide_x_6a7b70;
