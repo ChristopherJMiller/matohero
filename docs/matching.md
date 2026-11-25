@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`deg * (1/360) * 65536` as two `fmul`s needs the literal reciprocal**:
+  `(f * 0.0027777778f) * 65536.0f`; `1.0f / 360.0f` is folded (`xBulletElectricStreamParticle`).
+- **A config table can point at functions the exe folded with others**: define them as
+  unannotated aliases (`xEndWeaponStuff`, which is `CShopRoom::End`).
 - **A switch whose cases each call one function with a different literal**: write the call
   in every case; MSVC tail-merges the calls, as in the original (`TriggerLoadingPtl`).
 - **`a >= 0` gives `test reg, reg; jl`, `a > -1` gives `cmp reg, -1; jle`**

@@ -1894,6 +1894,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ProcessCustomFade` (per-frame, many unknown globals), `Initialise` and
       `ResetPuzzle` (stubs).
 
+- [ ] `game/WeaponManager.cpp` part 1 (`0x4afb20`–`0x4b44a0`, a Sonnet worker): 46 exact. The
+      bullet config (`GetBulletDef` 7,914 calls in the smoke test, `FindBulletType`, every
+      `xBullet*` callback, the `cfgtab_*` tables), `DamageGetSourceFlags`,
+      `DefineWeaponStuff`; `WeaponManager::BulletDefs[140]`/`NumBulletTypes` were
+      placeholders. Two callbacks are ICF-folded with others (`xEndWeaponStuff` =
+      `CShopRoom::End`, `xBulletBulletVfx` = `xStatus`): unannotated aliases. Near:
+      `xBulletNewBeam` 94%, `GetFreeBullet` 92%. Left: the constructor, `Initialise`,
+      destructor, `BulletComplexMove`, `RenderBullets`, `DrawWeaponEffect`,
+      `BulletBrutakaSword`, `ProcessBullets`, `FireBullet`, the vtable functions.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
