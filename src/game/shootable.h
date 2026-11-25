@@ -147,7 +147,7 @@ struct ParentData {
 struct TargetInfo;
 /* Called when a target is damaged (PS2: TARGETDAMAGEFN, parameters unknown there; the PC
  * call in CollideContactDamageTargets passes seven). */
-typedef void (*TARGETDAMAGEFN)(TargetInfo *Target, int Damage, int Flags, int Id, int A, int B, int C);
+typedef void (*TARGETDAMAGEFN)(TargetInfo *Target, int Damage, int Flags, int Id, TargetInfo *Aggressor, int B, VuVec *Impulse);
 
 /* What can be aimed at (PS2: TargetInfo, 0x60; the PC's is 0x58, which shifts everything
  * after it in SHOOTABLE by -8). */

@@ -61,6 +61,9 @@ struct TargetManager : Thing {
     void RegisterTargetDamage(TargetInfo *Target, float OldValue, float NewValue, int Numeric);
     void ProcessTargetDamage();
     TargetInfo *GetTargetFromGeom(Geom *C);
+    TargetInfo *HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int FavouredTargetId, TargetInfo *Self, int *SubTargetId);
+    TargetInfo *HitTargetElectric(VuVec &Start, VuVec &Dir, float &ToFi, float fWidth, TargetInfo *Self);
+    void SplashDamage(VuVec &Start, float InnerRadius, float OuterRadius, float RadiusA, float RadiusB, float BaseDamage, int DamageFlags, TargetInfo *Owner);
 };
 
 
