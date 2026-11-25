@@ -3,6 +3,7 @@
 #include "gui/guimaker/guimaker.h"
 #include "support.h"
 #include "pickup.h"
+#include "WeaponManager.h"
 
 extern "C" {
 #include "folded.h"
@@ -684,11 +685,6 @@ struct weapattrib_s {
     float Cool;
 };
 
-struct WEAPENTRY {
-    char *Name;
-    char pad_004[0x158];
-};
-
 struct CUTSCENEDATA {
     char pad_000[8];
     float Duration;
@@ -738,8 +734,6 @@ extern float DAT_0064e53c;
 extern float DAT_0064e458;
 extern float DAT_0064e45c;
 extern float DAT_0064e460;
-extern WEAPENTRY DAT_0069b2e0[];
-extern int DAT_006a7130;
 extern unsigned int DAT_0064eccc;
 extern int DAT_0064ecc4;
 extern int DAT_0064ecc0;
@@ -2137,7 +2131,7 @@ static void cbEdWeaponSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     EDUIITEM *it;
 
     CurrWeapAttrib->Field28 = item->uval;
-    CurrWeapAttrib->Field24 = DAT_0069b2e0[item->uval].Name;
+    CurrWeapAttrib->Field24 = WeaponManager::BulletDefs[item->uval].Name;
     for (it = menu->top; it != NULL; it = it->succ) {
         it->highlight = 0;
     }
@@ -2155,9 +2149,9 @@ static void cbEdWeaponList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
 
     sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 240, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, BigBlankName);
     NuStrCpy(sub->title, CurrWeapAttrib->Field24);
-    for (i = 0; i < DAT_006a7130; i++) {
-        same = NuStrICmp(DAT_0069b2e0[i].Name, CurrWeapAttrib->Field24) == 0;
-        it = eduiMenuAddItem(sub, eduiItemSelCreate(i, &DAT_006052ec, same, 0, cbEdWeaponSelect, DAT_0069b2e0[i].Name));
+    for (i = 0; i < WeaponManager::NumBulletTypes; i++) {
+        same = NuStrICmp(WeaponManager::BulletDefs[i].Name, CurrWeapAttrib->Field24) == 0;
+        it = eduiMenuAddItem(sub, eduiItemSelCreate(i, &DAT_006052ec, same, 0, cbEdWeaponSelect, WeaponManager::BulletDefs[i].Name));
         if (it != NULL && same) {
             sub->curr = it;
         }
