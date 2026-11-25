@@ -1995,6 +1995,29 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       The source's `DumpCurrentScreen` is `0x432600` and `DumpCurrentModel` `0x432640`
       (pc-names.csv and Ghidra have them swapped).
 
+- [ ] `game/gameaiscript.cpp` part 2 (a Sonnet worker): the real handler tables
+      (`game_conditions` `0x600a08`, `game_actions` `0x600c48`; every name and function
+      pointer checked against the original), the four leftover conditions
+      (`CSLocatorDistInit`, `PercentComplete`, `EverPlayedOutro` exact; `CSLocatorDist`
+      75%), `PlayerToShootable`, 47 of 125 actions (21 exact: the flag and parameter
+      setters, `SetGravity`, `CapFallSpeed`, `RequiresHeight`, `AddLocatorGroup`,
+      `DestroySelf`, `PlayDead`, the hit-target/collider setters...). Two table entries
+      point at engine code (`Print` = `Action_OverrideAnimation` `0x55baa0`; `NumInArea`'s
+      init = aiscript.c's `Condition_TriggerAreaInit`, now non-static). New headers
+      gameai.h (`GameAI`, `AiLocatorGroupSys`) and scenemgr.h (`SceneManager`;
+      terrchar.cpp still has a local one: fold it). Left: 78 actions (stubs, ~30 KB; the
+      big ones `EngageOpponent`, `RoodakaMove`, `EngageShootable`, `FollowSpline`,
+      `CreateCreatures`, `CreatureSet`, `MoveToLocator`, `SetMessage`).
+- [ ] `game/creaturemgr.cpp` part 2 (a Sonnet worker): 9 more exact, `CreatureManager::Process`
+      (every frame), `CreatureSwitch::GetState` (6,831 calls in the smoke test),
+      `CreatureSet::CanRespawn`/`GetNumAlive`, `SetLOS`, `GetMsgCont`, `GetGlassMtl`,
+      `GetCreById`. Near: the constructor 99% (vtable operand), `Initialise` 99% (a
+      static, cdecl), `CreatureSet::Update` 91%, `~CreatureManager` 81%,
+      `CreatureMsgCont::Process` 66% (xor-merge bitfield insert). Left (stubs):
+      `ManageAICreatures` `0x41c5a0` (2.6 KB), `ProcessPush`, `ProcessCreatureLOS`/
+      `NodeLOS`/`LocatorLOS` (need the ray-cast helpers `0x405690`, `0x405840`).
+      Several FPSPlayer/LevelManager fields are raw offsets in creaturemgr.cpp.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

@@ -216,6 +216,18 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Declare locals in the PS2 listing's order and reuse its variables** (stdump's locals):
+  `ResetHitTarget`, `SetHitTargetEnabled` and `SetColliderEnabled` went from 35–60% to exact.
+- **A `// STRING:` marker between `}` and `} else if` inside a function makes reccmp drop the
+  function** ("Failed to find a match"; `Action_SetMovementMode`): keep markers on
+  statements.
+- **An inlined member constructor that starts `lea eax, [edi+8]; cmp eax, ebx; je`** comes
+  from `if (this != NULL) { ... }` in that constructor's body (`CreatureList()` in
+  `CreatureManager::CreatureManager`, 80% to 99%).
+- **An array member's unrolled zero stores are its element constructor inlined**: define the
+  element constructor in the header (`CreatureSwitch`, `CreatureSet` calling `Reset`).
+- **A loop that compares a pointer against the next global's address needs the neighbouring
+  globals defined in address order**, unused ones included (`CreatureManager::Initialise`).
 - **`dec eax; je; dec eax; jne` is a `switch` with cases 1 and 2**; `if`/`else if` compiles
   differently (`ButtonWall::RemoveStuff`).
 - **`(int)(f * 1024.0f) + x` gives `fmul -1024; sub`**: convert into a local first
