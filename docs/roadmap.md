@@ -2045,10 +2045,10 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
 - [ ] `game/target.cpp` part 2 (a Sonnet worker): `VuVecLengthSqr` `0x4a5aa0` exact (a file
       static, argument in eax); `SplashDamage` 98.5% (a thiscall that reads
       `TheTargetManager`, not `this`); `HitTargetElectric` 41% and `HitTarget` 36% written
-      (frames 0x20 off, registers). Check: the worker says the original's box path in both
-      reads `LocalPos`/`LocalDir` uninitialised (the transform compiling to nothing), and
-      `HitTargetElectric` ends with `ToFi = NewToFi`: verify against the disassembly before
-      trusting either. Left: `FindBestTarget` `0x4a7510` (3.6 KB; helpers `0x493e60`,
+      (frames 0x20 off, registers). `HitTargetElectric`'s box path reads `LocalPos`/`LocalDir`
+      uninitialised in the original too (checked: after the two `NuVecCross` calls at
+      `0x4a6f36` it loads them straight from the stack; the PS2's VU inline transform is
+      empty on the PC), a bug in the game we keep. Left: `FindBestTarget` `0x4a7510` (3.6 KB; helpers `0x493e60`,
       `0x4758e0`, `0x4738d0`), `Render` (stub), the near ones from part 1.
 
 ### M3: gameapi (game framework)
