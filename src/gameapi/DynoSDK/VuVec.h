@@ -68,6 +68,9 @@ struct __declspec(align(16)) VuVec {
     }
 
     float Magnitude();
+
+    /* Normalise in place (NuVecNorm), w = 1; out of line, in VuVec.cpp. */
+    void Normalise();
 };
 
 // FUNCTION: BIONICLE 0x41d8d0

@@ -102,11 +102,33 @@ struct NUANGVECS {
     short z;
 };
 
+/* A hit reaction in the creature's data (PS2: HITANIM, 0x10 bytes). */
+struct HITANIM {
+    /* 0x0 */ int Anim;
+    /* 0x4 */ int AnimSet;
+    /* 0x8 */ int DamageFlags;
+    /* 0xc */ float Weight;
+};
+
+/* A death animation in the creature's data (PS2: DEATHANIM, 0x1c bytes). */
+struct DEATHANIM {
+    /* 0x00 */ int Anim;
+    /* 0x04 */ int FallAnim;
+    /* 0x08 */ int AnimSet;
+    /* 0x0c */ int DamageFlags;
+    /* 0x10 */ float Weight;
+    /* 0x14 */ float MinTime;
+    /* 0x18 */ float MaxTime;
+};
+
 struct CutInfo;
 /* One attack's description in the creature's data (PC 0x38 bytes; the PS2's ATTACKDATA is
  * 0x2c): only the shot count is known. */
 struct CREATUREATTACKDATA {
-    char pad_00[0x30];
+    /* 0x00 */ int Fn[4]; /* the attack function (a member function pointer) */
+    /* 0x10 */ int Anim;
+    /* 0x14 */ int AnimSet;
+    char pad_18[0x30 - 0x18];
     /* 0x30 */ int NumShots;
     char pad_34[4];
 };
@@ -124,7 +146,11 @@ struct creaturedata_s {
     /* 0x064 */ float RADIUS;
     char pad_068[0x70 - 0x68];
     /* 0x070 */ float SCALE;
-    char pad_074[0xfc - 0x74];
+    char pad_74[0xc];
+    /* 0x080 */ int INVULNERABILITY;
+    char pad_84[0x54];
+    /* 0x0d8 */ int EDGECOLLISION;
+    char pad_dc[0x20];
     /* 0x0fc */ int GOLDFREEZE;
     char pad_100[0x114 - 0x100];
     /* 0x114 */ int NumSubTargets;
@@ -136,13 +162,19 @@ struct creaturedata_s {
     /* 0x2a8 */ unsigned int IsBoss;
     char pad_2ac[0x4];
     /* 0x2b0 */ unsigned int IsBossMask; /* PS2 0x2ac; SetRadarFriendly writes it */
-    char pad_2b4[0x40];
+    char pad_2b4[0x20];
+    /* 0x2d4 */ int ShieldVfxId; /* ShieldVFX.Id */
+    char pad_2d8[0x1c];
     /* 0x2f4 */ int HitSFXId; /* HitSFX.Id (an FXDATA is Name, Id) */
     char pad_2f8[0x2fc - 0x2f8];
     /* 0x2fc */ int MutterSFXId;
     char pad_300[0x30c - 0x300];
     /* 0x30c */ int Anims[4][21];
-    char pad_45c[0x554 - 0x45c];
+    char pad_45c[0x24];
+    /* 0x480 */ HITANIM HitAnims[4];
+    /* 0x4c0 */ int NumHitAnims;
+    /* 0x4c4 */ DEATHANIM DeathAnims[5];
+    /* 0x550 */ int NumDeathAnims;
     /* 0x554 */ int CharWallViewType;
     /* 0x558 */ float CharWallHeightOffset;
     /* 0x55c */ float CharWallCamDist;
@@ -158,6 +190,8 @@ struct creaturedata_s {
     /* 0x788 */ int DiffRemapIndxA;
     /* 0x78c */ int DiffRemapIndxB;
     /* 0x790 */ char *BossMask; /* the boss's health icon's name */
+    /* 0x794 */ int NoShadow;
+    /* 0x798 */ void *BossContactDamage; /* POIDODAMAGEDATA * */
 };
 
 /* The creature data table (PS2: CreatureData CData). */
@@ -166,6 +200,7 @@ struct CreatureData {
     /* 0x180 */ int m_NumCData;
     creaturedata_s *GetCData(char *name);
     void FixUpCreatureData(creaturedata_s *CData);
+    int GetAnimIdFromName(char *name);
     void ReleaseLevelCreatures();
     void LoadLevelCreatures();
 };

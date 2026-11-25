@@ -30,6 +30,7 @@ struct ANIMENTRY {
 };
 
 struct charinst_s;
+typedef charinst_s CHARINST;
 
 /* A creature's queue of requested animations, highest priority first. */
 struct CreatureAnimQueue {
@@ -51,7 +52,9 @@ struct CreatureAnimQueue {
 
 /* A creature's attack state (PS2: ATTACKINFO, 0x40 bytes). */
 struct ATTACKINFO {
-    char pad_00[0x34];
+    char pad_00[0x30];
+    /* 0x30 */ int Attack : 1;
+    int Initialise : 1;
     /* 0x34 */ int ShotsFired;
     /* 0x38 */ float StartTime;
     /* 0x3c */ float FireTime;
@@ -90,8 +93,31 @@ struct COLLIDER {
     /* 0x04 */ COLLIDERDATA *Data;
     /* 0x08 */ int Active;
     /* 0x0c */ int Enabled;
-    char pad_10[0x10];
+    /* 0x10 */ float Pos[4]; /* a VuVec; the model-space position, then the world one */
 };
+
+/* A creature's pad: what the AI or the player asks of it this frame (PS2: CREATUREPAD). */
+struct CREATUREPAD {
+    /* 0x00 */ VuVec movedir;
+    /* 0x10 */ VuVec facedir;
+    /* 0x20 */ float speed;
+    /* 0x24 */ int attacks; /* a bit per attack */
+    /* 0x28 */ int jump : 1;
+    int strafe : 1;
+    int defend : 1;
+    int aijump : 1;
+    int aijumphigh : 1;
+    int aijumplong : 1;
+};
+
+struct Creature;
+
+/* The radar (PS2: RadarManager, theRadar; its file isn't decompiled yet: only the blip call
+ * Creature::ProcessMove needs). */
+struct RadarManager {
+    void AddBlip(Creature *cr);
+};
+extern RadarManager *theRadar;
 
 struct Creature {
     /* 0x000 */ Creature *next;
@@ -104,20 +130,31 @@ struct Creature {
     /* 0x020 */ creaturedata_s *cdata;
     char pad_024[0x3c - 0x24];
     /* 0x03c */ NUVEC ApiPos; /* the APIOBJECT's pos (the object's position for the AI) */
-    char pad_048[0x74 - 0x48];
+    /* 0x048 */ NUVEC ApiMin;
+    /* 0x054 */ NUVEC ApiMax;
+    char pad_60[0x14];
     /* 0x074 */ unsigned int ApiFlags; /* the APIOBJECT's flags */
-    char pad_078[0xa8 - 0x78];
+    char pad_78[0x14];
+    /* 0x08c */ short ApiAngY; /* the APIOBJECT's facing */
+    char pad_8e[0x4];
+    /* 0x092 */ char ApiDead; /* APIOBJECT.dead */
+    char pad_93[0x3];
+    /* 0x096 */ short ApiAngZ;
+    char pad_98[0x10];
     /* 0x0a8 */ void *ai_base_aiscript; /* ai.processor.base_aiscript */
     /* 0x0ac */ char *ai_aiscript; /* AISCRIPT *: its scriptparams[k].name at 0x18 + 8 * k */
     char pad_0b0[0xbc - 0xb0];
     /* 0x0bc */ float ai_scriptparams[4];
     char pad_0cc[0x16c - 0xcc];
     /* 0x16c */ void *ai_opponent; /* in the AI packet; cleared with Opponent */
-    char pad_170[0x1b8 - 0x170];
+    char pad_170[0x28];
+    /* 0x198 */ NUVEC ai_movep; /* ai.movep */
+    char pad_1a4[0x14];
     /* 0x1b8 */ unsigned char AiIndex; /* into the AI system's creatures; 0xff for none */
     char pad_1b9[0x23];
     /* 0x1dc */ void *ai_locator; /* ai.locator (AILOCATOR *) */
-    char pad_1e0[0xfc];
+    /* 0x1e0 */ NUVEC AiLocatorPos; /* ailocator.pos */
+    char pad_1ec[0xf0];
     /* 0x2dc */ void *aispline; /* BIOSPLINE * */
     char pad_2e0[0x428 - 0x2e0];
     /* 0x428 */ int room_id;
@@ -126,26 +163,47 @@ struct Creature {
     /* 0x434 */ float LastTimeDamaged;
     /* 0x438 */ float LastTimeTargeted;
     /* 0x43c */ charinst_s *CharInst;
-    char pad_440[0x540 - 0x440];
+    char pad_440[0x10];
+    /* 0x450 */ NUVEC AABBMin;
+    char pad_45c[0x4];
+    /* 0x460 */ NUVEC AABBMax;
+    char pad_46c[0x4];
+    /* 0x470 */ VuMtx RenderMtx;
+    /* 0x4b0 */ VuVec JitterVec;
+    char pad_4c0[0x10];
+    /* 0x4d0 */ VuMtx ReflectionMtx;
+    char pad_510[0x30];
     /* 0x540 */ VuMtx MagnetisedMtx;
-    char pad_580[0x5d0 - 0x580];
+    char pad_580[0x10];
+    /* 0x590 */ CREATUREPAD CPad;
+    char pad_5c0[0x8];
+    /* 0x5c8 */ float GlassAlpha;
+    char pad_5cc[0x4];
     /* 0x5d0 */ RigidBody *Body;
     char pad_5d4[0x5e0 - 0x5d4];
     /* 0x5e0 */ __declspec(align(16)) char TerrCharMem[0x210]; /* TerrainCharacter */
-    char pad_7f0[0x880 - 0x7f0];
+    char pad_7f0[0x44];
+    /* 0x834 */ short Facing;
+    char pad_836[0x4a];
     /* 0x880 */ char Target[0x60]; /* TargetInfo */
-    char pad_8e0[0x920 - 0x8e0];
+    char pad_8e0[0x30];
+    /* 0x910 */ NUVEC TargetMtxPos; /* TargetMatrix's translation */
+    char pad_91c[0x4];
     /* 0x920 */ HITTARGET *HitTargets;
     /* 0x924 */ COLLIDER *Colliders;
     /* 0x928 */ Creature *LastHitBy;
-    char pad_92c[0x954 - 0x92c];
+    char pad_92c[0x18];
+    /* 0x944 */ float TimeLastShotAt;
+    /* 0x948 */ float TimeLastTargeted;
+    char pad_94c[0x8];
     /* 0x954 */ Creature *KilledBy;
     char pad_958[0x8];
     /* 0x960 */ int DeathAnimState;
     char pad_964[0x4];
     /* 0x968 */ CreatureAnimQueue AnimQueue;
     /* 0xaec */ int AnimSet;
-    char pad_af0[0xaf8 - 0xaf0];
+    /* 0xaf0 */ int AnimSetAuto;
+    char pad_af4[0x4];
     /* 0xaf8 */ float ConstractionProgress;
     /* 0xafc */ int Health;
     /* 0xb00 */ int MaxHealth;
@@ -162,10 +220,13 @@ struct Creature {
     /* 0xd8c */ float CruisingHeight;
     char pad_d90[0x8];
     /* 0xd98 */ int MovementMode;
-    char pad_d9c[0x44];
+    /* 0xd9c */ int ContextMove;
+    char pad_da0[0x40];
     /* 0xde0 */ void *HiddenNode; /* AIPATHNODE * */
     /* 0xde4 */ Creature *Opponent;
-    char pad_de8[0xe38 - 0xde8];
+    char pad_de8[0x48];
+    /* 0xe30 */ void *ContactDamage; /* POIDODAMAGEDATA * */
+    char pad_e34[0x4];
     /* 0xe38 */ float ContactDamageTime;
     char pad_e3c[0x4];
     /* 0xe40 */ float ClampTurnSpeed;
@@ -175,10 +236,13 @@ struct Creature {
     /* 0xe90 */ int ShieldVfxHandle;
     char pad_e94[0x8];
     /* 0xe9c */ int ForceShieldInvisible;
-    char pad_ea0[0x18];
+    char pad_ea0[0x10];
+    /* 0xeb0 */ float ShowHealthTimer;
+    /* 0xeb4 */ float OffPathTime;
     /* 0xeb8 */ float MutterSFXTime;
     /* 0xebc */ float HitSFXTime;
-    char pad_ec0[0x8];
+    char pad_ec0[0x4];
+    /* 0xec4 */ float TimeSinceLastOnHit;
     /* 0xec8 */ float MaxOnHitFrequency;
     /* 0xecc */ void *PickupLocator; /* AILOCATOR * */
     /* 0xed0 */ Creature *AttachedTo;
@@ -244,6 +308,37 @@ struct Creature {
     void Deconstract();
     int IsFrozen();
     void UpdateShield();
+    CHARINST *SetCharInst();
+    void EvalAnimRoot(NUMTX *mtx, NUVEC *_t0, NUVEC *_t1, NUVEC *loc_off, float blend);
+    static void EvalAnimRootCallback(NUMTX *mtx, void *data, NUVEC *trans1, NUVEC *trans2, NUVEC *loc_off, float blend);
+    void UpdateHiddenNode();
+    void ChooseOpponent();
+    void UpdateTargVel();
+    void UpdateAiPad();
+    void UpdateAnimState();
+    void UpdateAiJump();
+    void UpdateTerrChar();
+    void UpdateWeapon();
+    void UpdateHitTargets();
+    void UpdateGlass();
+    void UpdateConstraction();
+    void GetShieldMtx(VuMtx &ShieldMtx, VuVec *Dir);
+    void UpdateJump();
+    void UpdateAttack();
+    void ProcessPlayer();
+    void RequestSpecialAnim(char *animstate, char *animname, float expires, float priority);
+    int GetMoveDirection2D(VuVec &VelIn, float speed);
+    void LimitTrajectory(VuVec &Dir, int Limit);
+    void AdjustTrajectory(VuVec &Dir, int BulletType);
+    int GetHitAnim(int flags);
+    void GetDeathAnim(int flags, int &deathanim, int &fallanim, float &cycletime);
+    VuVec GetFootPos();
+    void GetFootMtx(VuMtx *Mtx);
+    int IsInvulnerable();
+    void UpdateApiObject();
+    void DefaultMoveMagnetism();
+    void UpdateColliders();
+    void ProcessHealthGraphic();
     void CreatePhysicsShadow();
     void MovePhysicsShadow(VuVec &NewPos);
     int RemoveDependancies(int DepType, int Id);

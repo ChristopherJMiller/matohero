@@ -1,3 +1,6 @@
+extern "C" {
+#include "nuvec.h"
+}
 #include "DynoSDK/VuVec.h"
 
 /* The vector's length (SSE inline assembly on PC; the PS2 uses the VU). */
@@ -18,4 +21,10 @@ float VuVec::Magnitude() {
         movss result, xmm0
     }
     return result;
+}
+
+// FUNCTION: BIONICLE 0x4055d0
+void VuVec::Normalise() {
+    NuVecNorm((NUVEC *)this, (NUVEC *)this);
+    w = 1.0f;
 }
