@@ -44,7 +44,6 @@ extern int *DAT_0064dc44;
 extern float DAT_0064ebb4;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
-extern Unk64ce84 *DAT_0064ce84;
 extern int DAT_0064e484;
 extern char *DAT_0064dc80;
 extern NAMEID CDiffCreNameList[];
@@ -104,11 +103,6 @@ struct PLAYERVIEW {
     int Field14b4;
 };
 #define PLAYER ((PLAYERVIEW *)DAT_00652cbc)
-/* DownloadManager::ToyRes (0x10) and its idle timer. */
-struct ToyResidentManager {
-    void ResetIdleTimer();
-};
-#define DOWNLOAD_TOYRES ((ToyResidentManager *)((char *)DAT_0064ce84 + 0x10))
 #define DrawDebugSphere3 ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
 
 /* The front end's data, in the PC's order (names are the PS2's; the PC keeps the zero
@@ -632,8 +626,8 @@ int PlayGRoomStuff::Process() {
         SetSoundBitsBySingleId(SfxId, SetSfxBit_On);
     }
     if (RequestLoadCutscene != -1 && CutSceneLoadingId == -1) {
-        if (DAT_0064ce84->BGLoading() == 0) {
-            DAT_0064ce84->BGPostRequest(1, 9, RequestLoadCutscene, 0);
+        if (TheDownloadManager->BGLoading() == 0) {
+            TheDownloadManager->BGPostRequest(1, 9, RequestLoadCutscene, 0);
         }
     }
     if (CutSceneLoadingId == RequestLoadCutscene) {
@@ -1007,7 +1001,7 @@ void CreatureRoomStuff::Process(gamepad_s *GamePad) {
                 Info.BGParamA = BaseType;
                 Info.BGParamB = 0;
                 Info.Func = BGLoadCallback;
-                DAT_0064ce84->BGPostRequest(1, &Info);
+                TheDownloadManager->BGPostRequest(1, &Info);
             }
             if (Active != 0) {
                 if (ContextArea == NULL) {
@@ -1024,7 +1018,7 @@ void CreatureRoomStuff::Process(gamepad_s *GamePad) {
             CTX(ContextArea)->ForcedExit = 0;
             CTX(ContextArea)->ForcedInterestPoint = -1;
         } else {
-            DOWNLOAD_TOYRES->ResetIdleTimer();
+            (&TheDownloadManager->Toy)->ResetIdleTimer();
             if (CTX(ContextArea)->ForcedInterestPoint == -1) {
                 CTX(ContextArea)->ForcedInterestPoint = 0;
             }
@@ -1592,7 +1586,7 @@ bool CShopRoom::CanBuy() {
 
 // FUNCTION: BIONICLE 0x433dc0
 void CShopRoom::InitUpgradeWindow() {
-    ToaWeapon = charbaseAllocInstByCharDef((*(CHARINST **)((char *)DAT_0064ce84 + 0x3e30 + PendingSelection[2] * 0x2c))->cd);
+    ToaWeapon = charbaseAllocInstByCharDef(TheDownloadManager->Weapon.PermWeap[PendingSelection[2]].CharInst->cd);
     if (ToaWeapon != NULL) {
         ToaBody->disable_shadow = 1;
         ToaBody->rootfn = NULL;

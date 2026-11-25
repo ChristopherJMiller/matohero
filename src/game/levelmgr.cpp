@@ -43,7 +43,6 @@ extern int DAT_006517dc;
 extern char *DAT_0064d410;
 extern int DAT_0064e480;
 extern char *DAT_0064e1cc;
-extern Unk64ce84 *DAT_0064ce84;
 extern int *DAT_0064dc44;
 struct VuVecData;
 extern VuVecData v010;
@@ -1023,8 +1022,8 @@ void LevelManager::ProcessCharDefAreas() {
         } else {
             CurrentCharDefArea = &CharDefAreaData[CurrentCharDefAreaId];
         }
-        if (CurrentCharDefArea != NULL && DAT_0064ce84 != NULL) {
-            DAT_0064ce84->Field40b0 = CurrentCharDefArea->DownloadId;
+        if (CurrentCharDefArea != NULL && TheDownloadManager != NULL) {
+            TheDownloadManager->Character.RequestArea = CurrentCharDefArea->DownloadId;
         }
     }
 }

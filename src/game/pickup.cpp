@@ -18,7 +18,6 @@ extern SceneManager *SceneMgr;
 
 /* game/pickup.cpp (PS2: Bionicle.ps2/pickup.cpp): 0x489db0-0x48ea70. */
 
-extern Unk64ce84 *DAT_0064ce84;
 extern float FRAMETIME;
 extern char *DAT_0064e1f8;
 extern FPSPlayer *DAT_00652cbc;
@@ -77,12 +76,12 @@ void PickupManager::InitMask() {
         MaskCharInst[i] = NULL;
     }
     for (i = 0; i < 6; i++) {
-        if (DAT_0064ce84->MaskDef[i] != NULL) {
-            MaskCharInst[i] = charbaseAllocInstByCharDef(*DAT_0064ce84->MaskDef[i]);
+        if (TheDownloadManager->Face.CurrentAttrib[i] != NULL) {
+            MaskCharInst[i] = charbaseAllocInstByCharDef(TheDownloadManager->Face.CurrentAttrib[i]->CharDef);
         }
     }
-    if (DAT_0064ce84->BossMaskDef != NULL) {
-        MaskCharInst[6] = charbaseAllocInstByCharDef(DAT_0064ce84->BossMaskDef);
+    if (TheDownloadManager->Character.BossMaskCharDef != NULL) {
+        MaskCharInst[6] = charbaseAllocInstByCharDef(TheDownloadManager->Character.BossMaskCharDef);
     }
 }
 
@@ -92,8 +91,8 @@ void PickupManager::ProcessMask() {
 
     for (i = 0; i < 7; i++) {
         if (MaskCharInst[i] == NULL) {
-            if (DAT_0064ce84->MaskDef[i] != NULL) {
-                MaskCharInst[i] = charbaseAllocInstByCharDef(*DAT_0064ce84->MaskDef[i]);
+            if (TheDownloadManager->Face.CurrentAttrib[i] != NULL) {
+                MaskCharInst[i] = charbaseAllocInstByCharDef(TheDownloadManager->Face.CurrentAttrib[i]->CharDef);
             }
         } else {
             charbaseUpdateInst(MaskCharInst[i], FRAMETIME);
@@ -103,11 +102,11 @@ void PickupManager::ProcessMask() {
     do {
         if (MaskCharInst[i] == NULL) {
             if (i == 6) {
-                if (DAT_0064ce84->BossMaskDef != NULL) {
-                    MaskCharInst[6] = charbaseAllocInstByCharDef(DAT_0064ce84->BossMaskDef);
+                if (TheDownloadManager->Character.BossMaskCharDef != NULL) {
+                    MaskCharInst[6] = charbaseAllocInstByCharDef(TheDownloadManager->Character.BossMaskCharDef);
                 }
-            } else if (DAT_0064ce84->MaskDef[i] != NULL) {
-                MaskCharInst[i] = charbaseAllocInstByCharDef(*DAT_0064ce84->MaskDef[i]);
+            } else if (TheDownloadManager->Face.CurrentAttrib[i] != NULL) {
+                MaskCharInst[i] = charbaseAllocInstByCharDef(TheDownloadManager->Face.CurrentAttrib[i]->CharDef);
             }
         } else {
             charbaseUpdateInst(MaskCharInst[i], FRAMETIME);

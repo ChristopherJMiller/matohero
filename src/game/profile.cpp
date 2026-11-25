@@ -55,7 +55,6 @@ extern char DAT_00651e28[128];
 extern int DAT_006518f4;
 extern float DAT_0064e0f8;
 extern CHARACTERATTRIB DAT_0063a7c0[6];
-extern Unk64ce84 *DAT_0064ce84;
 extern FPSPlayer *DAT_00652cbc;
 
 /* The PS2's DummyLockItem (a static of GetLockItem). */
@@ -1229,8 +1228,8 @@ void Profile::MemStateFixUpWeapon() {
 
     for (i = 0; i < 6; i++) {
         Weap = (weapattrib_s *)&DAT_0063a7c0[i];
-        if (DAT_0064ce84 != NULL) {
-            DAT_0064ce84->Field3fa0 = 0;
+        if (TheDownloadManager != NULL) {
+            TheDownloadManager->Weapon.AllLoaded = 0;
         }
         if (DAT_00652cbc != NULL && Weap != NULL) {
             DAT_00652cbc->Weapon[i]->Reset();

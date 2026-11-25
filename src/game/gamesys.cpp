@@ -715,7 +715,6 @@ int ChangeLevel(int NextSlot, int FEndStart);
 
 extern int DAT_0064e270;
 extern CHARACTERATTRIB DAT_0063a7c0[6];
-extern Unk64ce84 *DAT_0064ce84;
 extern NAMEID ColourList[];
 extern int DAT_0064e190;
 extern int DAT_0065250c;
@@ -1358,7 +1357,7 @@ static void PickupUnlocksMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 // FUNCTION: BIONICLE 0x44de90
 static void UpgradePiraka(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     TheProfile.SetPirakaUnlocked(item->uval, TheProfile.GetPirakaUnlocked(item->uval) == 0);
-    DAT_0064ce84->Field3fa0 = 0;
+    TheDownloadManager->Weapon.AllLoaded = 0;
 }
 
 // FUNCTION: BIONICLE 0x44ded0
@@ -1369,7 +1368,7 @@ static void UpgradeToaWeapon(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     toa = item->uval;
     weap = (weapattrib_s *)&DAT_0063a7c0[toa];
     TheProfile.ToaWeaponLevel[toa] = (char)(int)(((EDUIITEM_SLIDER *)item)->actval * 5.0f);
-    DAT_0064ce84->Field3fa0 = 0;
+    TheDownloadManager->Weapon.AllLoaded = 0;
     if (DAT_00652cbc != NULL && weap != NULL) {
         DAT_00652cbc->Weapon[item->uval]->Reset();
         DAT_00652cbc->Weapon[item->uval]->InitWeapon((weapattrib_s *)((char *)weap + TheProfile.GetToaWeaponLevel(item->uval) * 0x130 + 0x2b0));
@@ -1393,7 +1392,7 @@ static void CharacterWeaponUpgradesMenu(EDUIMENU *menu, EDUIITEM *item, unsigned
     if (sub != NULL) {
         for (i = 0; i < 6; i++) {
             // STRING: BIONICLE 0x5ccb1c
-            sprintf(buf, "Toa %s {%dk}", ConvertIdToName(ColourList, i), DAT_0064ce84->ToaWeapon[i].Cost / 1024);
+            sprintf(buf, "Toa %s {%dk}", ConvertIdToName(ColourList, i), TheDownloadManager->Weapon.PermWeap[i].MaxMemUsed / 1024);
             eduiMenuAddItem(sub, eduiItemSliderCreateInt(i, &DAT_006052ec, 0, UpgradeToaWeapon, 0, 2, TheProfile.GetToaWeaponLevel(i), buf));
         }
         for (i = 0; i < 7; i++) {
@@ -1445,7 +1444,7 @@ static void PirakaUnlockMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     if (sub != NULL) {
         for (i = 0; i < 7; i++) {
             // STRING: BIONICLE 0x5ccb6c
-            sprintf(buf, "%s (%d)", ConvertIdToName(ColourList, i + 8), DAT_0064ce84->PirakaCost[i]);
+            sprintf(buf, "%s (%d)", ConvertIdToName(ColourList, i + 8), TheDownloadManager->Toy.PirakaMemUsed[i + 8]);
             eduiMenuAddItem(sub, eduiItemToggleCreate(i, &DAT_006052ec, TheProfile.GetPirakaUnlocked(i), i + 1, PirakaUnlockToggle, buf));
         }
     }

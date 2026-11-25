@@ -109,36 +109,7 @@ struct gamepad_s {
     unsigned int BringOnHud : 1;
 };
 
-/* A background load request (download.cpp). */
-struct DOWNLOADINFO {
-    void (*Func)(DOWNLOADINFO *Info);
-    int BGAction;
-    int BGParamA;
-    int BGParamB;
-};
-
-/* Placeholder layouts of other game files' data the debug menus read. */
-struct Unk64ce84 {
-    int BGLoading();
-    void BGPostRequest(int Priority, DOWNLOADINFO *Info);
-    void BGPostRequest(int Priority, int Type, int ParamA, int ParamB);
-    char pad_0000[0x1f88];
-    int PirakaCost[7];
-    char pad_1fa4[0x3d18 - 0x1fa4];
-    /* The masks' character definitions (CHARDEF *at +0 of each). */
-    CHARDEF **MaskDef[6];
-    char pad_3d30[0x3e48 - 0x3d30];
-    struct {
-        int Cost;
-        char pad_004[0x28];
-    } ToaWeapon[6];
-    char pad_3f50[0x3fa0 - 0x3f50];
-    int Field3fa0;
-    char pad_3fa4[0x40a4 - 0x3fa4];
-    CHARDEF *BossMaskDef;
-    char pad_40a8[0x40b0 - 0x40a8];
-    int Field40b0;
-};
+#include "download.h"
 
 struct DebugSupport {
     void Initialise(VARIPTR *Pntr, VARIPTR End);

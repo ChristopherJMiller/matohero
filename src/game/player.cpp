@@ -25,7 +25,6 @@ extern Profile TheProfile;
 extern char *DAT_0064dc80;
 extern char *DAT_0064e1f8;
 extern char *DAT_006509b8;
-extern Unk64ce84 *DAT_0064ce84;
 extern float DAT_0060598c;
 extern float FRAMETIME;
 extern float CALCPOW_0_05f;
@@ -269,7 +268,7 @@ int FPSPlayer::CanIFireYet() {
         Result = 1;
         break;
     case 5:
-        if (Level != 0 || *(int *)((char *)DAT_0064ce84 + 0x3fbc) == 0) {
+        if (Level != 0 || TheDownloadManager->Weapon.AnimState[5] == 0) {
             Result = 1;
         }
         break;
