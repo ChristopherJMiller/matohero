@@ -474,6 +474,7 @@ struct LevelManager : Thing {
     void ResetPuzzle(PUZZLE *puzz, int stage);
     SHOOTABLEINIT *FindNamedShootableInit(char *Name);
     SHOOTABLE *FindShootableByName(char *name);
+    void TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Aggressor);
     void AddProgressTask(SHOOTABLEINIT *task);
     void AddProgressTask(ABILITYTRIGGER *task);
     void AddProgressTask(PUZZLE *task);

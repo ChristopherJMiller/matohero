@@ -20,6 +20,9 @@ struct __declspec(align(16)) VuVec {
         w = 1.0f;
     }
 
+    /* From a three-float vector (an NUVEC), w = 1; out-of-line copy at 0x4055b0. */
+    VuVec(float *v);
+
     void Set(float vx, float vy, float vz) {
         x = vx;
         y = vy;
@@ -74,6 +77,14 @@ inline VuVec &VuVec::operator=(const VuVec &v) {
     z = v.z;
     w = v.w;
     return *this;
+}
+
+// FUNCTION: BIONICLE 0x4055b0
+inline VuVec::VuVec(float *v) {
+    x = v[0];
+    y = v[1];
+    z = v[2];
+    w = 1.0f;
 }
 
 // FUNCTION: BIONICLE 0x405690

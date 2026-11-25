@@ -136,7 +136,7 @@ COND(PlayerOnPath);
 COND(OpponentOnPath);
 COND(TimeOffPath);
 COND(CurrentLocatorIs);
-CONDINIT(TriggerAreaInit);
+void *Condition_TriggerAreaInit(AISYS *aisys, char *arg);
 COND(InTriggerArea);
 COND(PlayerRange);
 COND(NearestPlayerRange);
@@ -1311,7 +1311,7 @@ COND(GotTriggerArea) {
 }
 
 // FUNCTION: BIONICLE 0x4d2fa0
-CONDINIT(TriggerAreaInit) {
+void *Condition_TriggerAreaInit(AISYS *aisys, char *arg) {
     if (arg != NULL) {
         return AISysFindArea(aisys, arg);
     }

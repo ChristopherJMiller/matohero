@@ -11,6 +11,7 @@ struct SoundManager : Thing {
     int PlayCutAudio(int Sfx, int Mode, instNUGCUTSCENE_s *inst);
     void PreSeekMusicForAfterCutscene();
     void ClearCutAudio();
+    void SetMusicOverride(short music);
 };
 
 extern SoundManager *theSoundManager;

@@ -307,6 +307,7 @@ struct FPSPlayer {
     void TakeEdgeCollisionDamage();
     int PickupMask(int Id, int Flag);
     void ResetToCheckpoint(int Indx, int KeepMasks);
+    void ResetToCheckpoint(char *Name, int KeepMasks);
     void ResetToMtx(struct numtx_s *Mtx);
     void SetHealth(float Health, int Flags);
     void SetPlayerToFinalPosition();
@@ -322,6 +323,7 @@ struct FPSPlayer {
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
 
     void PickupCounter(int CounterType, int Indx);
+    int Func_4947d0(int LevelSlot); /* name not known: the level's pending-complete state (PercentComplete) */
 };
 
 #endif

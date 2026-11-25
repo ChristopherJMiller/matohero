@@ -128,11 +128,15 @@ struct creaturedata_s {
     /* 0x0fc */ int GOLDFREEZE;
     char pad_100[0x114 - 0x100];
     /* 0x114 */ int NumSubTargets;
-    char pad_118[0x270 - 0x118];
+    char pad_118[0x4];
+    /* 0x11c */ int NumColliderData;
+    char pad_120[0x150];
     /* 0x270 */ int BossKamikazee;
     char pad_274[0x2a8 - 0x274];
     /* 0x2a8 */ unsigned int IsBoss;
-    char pad_2ac[0x2f4 - 0x2ac];
+    char pad_2ac[0x4];
+    /* 0x2b0 */ unsigned int IsBossMask; /* PS2 0x2ac; SetRadarFriendly writes it */
+    char pad_2b4[0x40];
     /* 0x2f4 */ int HitSFXId; /* HitSFX.Id (an FXDATA is Name, Id) */
     char pad_2f8[0x2fc - 0x2f8];
     /* 0x2fc */ int MutterSFXId;
@@ -148,7 +152,9 @@ struct creaturedata_s {
     /* 0x570 */ CREATUREATTACKDATA Attacks[8];
     char pad_730[0x738 - 0x730];
     /* 0x738 */ float JumpAttackRange;
-    char pad_73c[0x788 - 0x73c];
+    char pad_73c[0x14];
+    /* 0x750 */ float GlassFadeTime;
+    char pad_754[0x34];
     /* 0x788 */ int DiffRemapIndxA;
     /* 0x78c */ int DiffRemapIndxB;
     /* 0x790 */ char *BossMask; /* the boss's health icon's name */

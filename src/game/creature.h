@@ -4,6 +4,7 @@
 extern "C" {
 #include "nutypes.h"
 #include "numemblk.h"
+#include "numath.h"
 }
 #include "DynoSDK/VuVec.h"
 
@@ -56,10 +57,13 @@ struct ATTACKINFO {
     /* 0x3c */ float FireTime;
 };
 
-/* The name of one of a creature's hit targets (PS2: SUBTARGET, 0x48 bytes). */
+/* A creature's hit target description (PS2: SUBTARGET, 0x48 bytes). */
 struct SUBTARGET {
     /* 0x00 */ char *Name;
-    char pad_04[0x44];
+    /* 0x04 */ float Radius;
+    /* 0x08 */ float YScale;
+    /* 0x0c */ int InitialHealth;
+    char pad_10[0x48 - 0x10];
 };
 
 /* One of a creature's hit targets (PS2: HITTARGET, 0xe0 bytes). */
@@ -67,7 +71,26 @@ struct HITTARGET {
     /* 0x00 */ struct Creature *Owner;
     /* 0x04 */ SUBTARGET *Data;
     /* 0x08 */ int Health;
-    char pad_0c[0xe0 - 0xc];
+    /* 0x0c */ int Active;
+    /* 0x10 */ float FlashTime;
+    /* 0x14 */ int Enabled;
+    char pad_18[0x80 - 0x18];
+    /* 0x80 */ char Target[0x60]; /* TargetInfo */
+};
+
+/* A creature's collider description (PS2: COLLIDERDATA, 0x20 bytes). */
+struct COLLIDERDATA {
+    /* 0x00 */ char *Name;
+    char pad_04[0x1c];
+};
+
+/* One of a creature's colliders (PS2: COLLIDER, 0x20 bytes). */
+struct COLLIDER {
+    /* 0x00 */ struct Creature *Owner;
+    /* 0x04 */ COLLIDERDATA *Data;
+    /* 0x08 */ int Active;
+    /* 0x0c */ int Enabled;
+    char pad_10[0x10];
 };
 
 struct Creature {
@@ -79,7 +102,9 @@ struct Creature {
     char pad_014[4];
     /* 0x018 */ unsigned __int64 m_KnowsAbout;
     /* 0x020 */ creaturedata_s *cdata;
-    char pad_024[0x74 - 0x24];
+    char pad_024[0x3c - 0x24];
+    /* 0x03c */ NUVEC ApiPos; /* the APIOBJECT's pos (the object's position for the AI) */
+    char pad_048[0x74 - 0x48];
     /* 0x074 */ unsigned int ApiFlags; /* the APIOBJECT's flags */
     char pad_078[0xa8 - 0x78];
     /* 0x0a8 */ void *ai_base_aiscript; /* ai.processor.base_aiscript */
@@ -90,7 +115,9 @@ struct Creature {
     /* 0x16c */ void *ai_opponent; /* in the AI packet; cleared with Opponent */
     char pad_170[0x1b8 - 0x170];
     /* 0x1b8 */ unsigned char AiIndex; /* into the AI system's creatures; 0xff for none */
-    char pad_1b9[0x2dc - 0x1b9];
+    char pad_1b9[0x23];
+    /* 0x1dc */ void *ai_locator; /* ai.locator (AILOCATOR *) */
+    char pad_1e0[0xfc];
     /* 0x2dc */ void *aispline; /* BIOSPLINE * */
     char pad_2e0[0x428 - 0x2e0];
     /* 0x428 */ int room_id;
@@ -109,32 +136,53 @@ struct Creature {
     /* 0x880 */ char Target[0x60]; /* TargetInfo */
     char pad_8e0[0x920 - 0x8e0];
     /* 0x920 */ HITTARGET *HitTargets;
-    char pad_924[4];
+    /* 0x924 */ COLLIDER *Colliders;
     /* 0x928 */ Creature *LastHitBy;
     char pad_92c[0x954 - 0x92c];
     /* 0x954 */ Creature *KilledBy;
-    char pad_958[0xaec - 0x958];
+    char pad_958[0x8];
+    /* 0x960 */ int DeathAnimState;
+    char pad_964[0x4];
+    /* 0x968 */ CreatureAnimQueue AnimQueue;
     /* 0xaec */ int AnimSet;
     char pad_af0[0xaf8 - 0xaf0];
     /* 0xaf8 */ float ConstractionProgress;
     /* 0xafc */ int Health;
     /* 0xb00 */ int MaxHealth;
     /* 0xb04 */ int MinHealth;
-    char pad_b08[0xb60 - 0xb08];
+    char pad_b08[0x8];
+    /* 0xb10 */ float InvulnerableTime;
+    char pad_b14[0x4c];
     /* 0xb60 */ ATTACKINFO AttackInfo[8];
-    char pad_d60[0xde0 - 0xd60];
+    char pad_d60[0x10];
+    /* 0xd70 */ float AIGravityAccel;
+    /* 0xd74 */ float FallSpeedCap;
+    /* 0xd78 */ float JumpTime;
+    char pad_d7c[0x10];
+    /* 0xd8c */ float CruisingHeight;
+    char pad_d90[0x8];
+    /* 0xd98 */ int MovementMode;
+    char pad_d9c[0x44];
     /* 0xde0 */ void *HiddenNode; /* AIPATHNODE * */
     /* 0xde4 */ Creature *Opponent;
     char pad_de8[0xe38 - 0xde8];
     /* 0xe38 */ float ContactDamageTime;
-    char pad_e3c[0xe48 - 0xe3c];
+    char pad_e3c[0x4];
+    /* 0xe40 */ float ClampTurnSpeed;
+    /* 0xe44 */ float SpeedOverride;
     /* 0xe48 */ int FireCount;
     char pad_e4c[0xe90 - 0xe4c];
     /* 0xe90 */ int ShieldVfxHandle;
-    char pad_e94[0xeb8 - 0xe94];
+    char pad_e94[0x8];
+    /* 0xe9c */ int ForceShieldInvisible;
+    char pad_ea0[0x18];
     /* 0xeb8 */ float MutterSFXTime;
     /* 0xebc */ float HitSFXTime;
-    char pad_ec0[0xf20 - 0xec0];
+    char pad_ec0[0x8];
+    /* 0xec8 */ float MaxOnHitFrequency;
+    /* 0xecc */ void *PickupLocator; /* AILOCATOR * */
+    /* 0xed0 */ Creature *AttachedTo;
+    char pad_ed4[0x4c];
     /* 0xf20 (PS2 0xf10): the flag bits; 0xf24 (PS2 0xf14) */
     /* 0xf20 */ unsigned int RequiresReflection : 1;
     unsigned int RequiresHeight : 1;
@@ -177,6 +225,13 @@ struct Creature {
     unsigned int TurnWithoutAnim : 1;
     unsigned int Flags1Rest : 25;
 
+    /* The terrain character's matrix translation (TerrChar.Mtx._30). */
+    VuVec &GetPos() {
+        return *(VuVec *)(TerrCharMem + 0xf0);
+    }
+
+    static int HitTargetHaloEnabled;
+
     ~Creature();
     void MagnetiseToPoint(VuMtx *Mtx);
     void Kamikazee();
@@ -194,6 +249,7 @@ struct Creature {
     void ProcessBegin();
     void ProcessAi();
     void ProcessMove();
+    int GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, SUBTARGET *sub, int Flags);
 };
 
 /* The creature list (PS2: CreatureList, a CSListHeader<Creature>). */

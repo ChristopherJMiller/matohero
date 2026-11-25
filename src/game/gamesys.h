@@ -201,11 +201,14 @@ struct GameSystem {
     char pad_404[0x34];
     /* 0x438 */ int Field438; /* a nonzero value ignores the pad (a modal screen) */
     /* 0x43c */ int Field43c; /* the pause menu is allowed while nonzero */
-    char pad_440[0xe8];
+    char pad_440[0x524 - 0x440];
+    /* 0x524 */ float CameraShake; /* PS2 0x508; the largest shake this frame */
     /* 0x528 */ int TintStrength0;
     char pad_52c[0x5c];
     /* 0x588 */ int BuildInfo;
-    char pad_58c[0x2c];
+    char pad_58c[0x24];
+    /* 0x5b0 */ int ForcePlayerOpponent; /* PS2 0x594 */
+    char pad_5b4[0x4];
     /* 0x5b8 */ int RecMode;
     /* 0x5bc */ int RecIndx;
     /* 0x5c0 */ int RecActive;
