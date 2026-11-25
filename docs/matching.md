@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **One out-of-line function the original shares across a template's instantiations** (a
+  list unlink): a non-template function plus an inline template wrapper that casts to it;
+  a marker on a template member finds no match (`CSListRaw::RemoveNode`).
+- **`x * 0.75f + x` folds to `x * 1.75f`** unless the original's statement order puts a store
+  between the two reads (`CutSceneManager::Process`, the widescreen fov).
+- **A function-local `static VuMtx` with a guard flag** needs a holder type with an empty
+  constructor; a POD static gets no guard (`CalcPoiMtx`).
 - **Declare locals in the PS2 listing's order and reuse its variables** (stdump's locals):
   `ResetHitTarget`, `SetHitTargetEnabled` and `SetColliderEnabled` went from 35–60% to exact.
 - **A `// STRING:` marker between `}` and `} else if` inside a function makes reccmp drop the

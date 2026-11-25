@@ -2018,6 +2018,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `NodeLOS`/`LocatorLOS` (need the ray-cast helpers `0x405690`, `0x405840`).
       Several FPSPlayer/LevelManager fields are raw offsets in creaturemgr.cpp.
 
+- [ ] `game/cutscn.cpp` part 2 (a Sonnet worker): 10 more exact (`CSListRaw::RemoveNode`,
+      the non-template unlink the node lists share; `CSListHdr<CutSfx>::FreeAll`,
+      `CutInfo::Release`, `RemoveWeaponCSI`, `MemoryBuffer::MemAllocString`,
+      `CUT_GetSFXID`, `FindProxy`...). cutscn.h's camera: `BaseCamera` at 0x10, its `NuCam`
+      at 0x18. Near: `AddCutsceneInfo` 95%, `deathShockWave` 97%, `CreateCutSceneInfo` 93%,
+      `CUT_ResetCharacters` 89%, `Process` 86% (registers, compares),
+      `CutSceneController::Process` 78%, `Initialise` 80%, `LoadVFXCutscene` 80%,
+      `LoadLevelData` 73%; far: `CUT_FindCharacters` 58%, `CreateSceneInfo`/
+      `CreateCharacterInfo` 41–42%, `LoadCutScenes` 41%, `CreateCutInfo` 28%. Left: the
+      constructor `0x421780`, `CUT_EvalCharacter`/`DrawCharacter`/`SFXUpdate` (stubs). The
+      merge named `0x4a0a30` `SceneManager::AddShockWave` (the PS2's name-lookup
+      overload; cutscn's "KillAllAI" call) and gave `AddTremor` the PS2's signature.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
