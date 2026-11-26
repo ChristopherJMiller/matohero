@@ -23,6 +23,9 @@ int LookupDebrisEffectPage(char *name, char pageid);
 #include "Geoms/KdTerrain.h"
 #include "nuvec.h"
 #include "aicreat.h"
+extern "C" {
+#include "gamelib/audio.h"
+}
 
 /* game/creaturemgr.cpp (PC 0x419ad0-0x41d330; PS2: Bionicle.ps2/creaturemgr.cpp). */
 
@@ -310,6 +313,11 @@ void CreatureManager::InitAICreatures(AISYS_s *aisys) {
         }
         aisys->done_reset = 0;
     }
+}
+
+// FUNCTION: BIONICLE 0x41a710
+void CreatureManager::ProcessOnPlayerDeath() {
+    m_Creatures.ProcessOnPlayerDeath();
 }
 
 // FUNCTION: BIONICLE 0x41a720
@@ -1473,6 +1481,78 @@ void CreatureManager::ProcessCreatureLOS() {
 // GLOBAL: BIONICLE 0x5fa37c
 int KAMIKAZEETIME = 20;
 
+/* How far from the player a creature type's sounds are loaded. */
+// GLOBAL: BIONICLE 0x5fa3d0
+static float creature_sfx_range = 80.0f;
+
+// FUNCTION: BIONICLE 0x41ba90
+void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
+    VuVec range_min;
+    VuVec range_max;
+    CREATUREINFO *cinfo;
+    AICREATURE *aicreat;
+    CREATUREDATA *cdata;
+    CHARDEF *nearby_types[32];
+    int i;
+    int t;
+    int num_nearby_types;
+    Creature *cr;
+
+    num_nearby_types = 0;
+    {
+        float x = DAT_00652cbc->Pos.x;
+        float y = DAT_00652cbc->Pos.y;
+        float z = DAT_00652cbc->Pos.z;
+
+        range_min.x = x - creature_sfx_range;
+        range_min.z = z - creature_sfx_range;
+        range_min.y = y - creature_sfx_range;
+        range_max.x = creature_sfx_range + DAT_00652cbc->Pos.x;
+        range_max.z = creature_sfx_range + DAT_00652cbc->Pos.z;
+        range_max.y = creature_sfx_range + DAT_00652cbc->Pos.y;
+    }
+    for (cr = m_Creatures.head; cr != NULL; cr = cr->next) {
+        VuVec *p = (VuVec *)((char *)cr + 0x6d0);
+
+        if (p->x > range_min.x && p->x < range_max.x && p->y > range_min.y && p->y < range_max.y && p->z > range_min.z &&
+            p->z < range_max.z) {
+            for (t = 0; t < num_nearby_types; t++) {
+                if (nearby_types[t] == cr->cdata->CharDef) {
+                    break;
+                }
+            }
+            if (t >= num_nearby_types) {
+                nearby_types[num_nearby_types++] = cr->cdata->CharDef;
+            }
+        }
+    }
+    if (aisys != NULL) {
+        for (i = 0; i < aisys->ncreatures; i++) {
+            aicreat = &aisys->creatures[i];
+            cinfo = &m_CreatureInfo[i];
+            if (aicreat->aitype != 0xff && cinfo->Dead == 0 && cinfo->cr == NULL) {
+                if (aicreat->pos.x > range_min.x && aicreat->pos.x < range_max.x && aicreat->pos.y > range_min.y &&
+                    aicreat->pos.y < range_max.y && aicreat->pos.z > range_min.z && aicreat->pos.z < range_max.z &&
+                    aicreat->aitype >= 0 && (cdata = CData.m_CData[aicreat->aitype]) != NULL) {
+                    for (t = 0; t < num_nearby_types; t++) {
+                        if (nearby_types[t] == cdata->CharDef) {
+                            break;
+                        }
+                    }
+                    if (t >= num_nearby_types) {
+                        nearby_types[num_nearby_types++] = cdata->CharDef;
+                    }
+                }
+            }
+        }
+    }
+    for (t = 0; t < num_nearby_types; t++) {
+        if (nearby_types[t]->appdata != NULL) {
+            ((CREATUREAPPDATA *)nearby_types[t]->appdata)->m_sounds.LoadSounds();
+        }
+    }
+}
+
 // FUNCTION: BIONICLE 0x41bd50
 void CreatureManager::KamikazeeCreatures() {
     int KamActive;
@@ -1509,4 +1589,15 @@ void CreatureSounds::AttachSounds(short *SoundIds, short NumSoundIds, VARIPTR *M
     Mem->intaddr = (Mem->intaddr + 3) & ~3;
     Mem->intaddr += NumSounds * 4;
     NuMemMove(Sounds, SoundIds, NumSounds * 4);
+}
+
+// FUNCTION: BIONICLE 0x41d330
+void CreatureSounds::LoadSounds() {
+    int s;
+
+    for (s = 0; s < NumSounds; s++) {
+        if (Sounds[s] != -1) {
+            SetSoundBitsBySingleId(Sounds[s], SetSfxBit_On);
+        }
+    }
 }

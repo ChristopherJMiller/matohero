@@ -233,6 +233,8 @@ struct CreatureManager : Thing {
     }
     void KamikazeeCreatures();
     void ProcessCreatureLOS();
+    void ProcessCreatureSFX(AISYS_s *aisys);
+    void ProcessOnPlayerDeath();
     void ProcessNodeLOS();
     void ProcessLocatorLOS();
     void ProcessPush();

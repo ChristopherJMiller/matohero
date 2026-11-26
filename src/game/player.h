@@ -48,16 +48,32 @@ struct gamepad_s;
 struct characterattrib_s {
     int Type;
     char *Name;
-    char pad_008[0x644 - 8];
+    char pad_008[0x640 - 8]; /* ToyAttrib 0x8, FaceAttrib 0x260, SpineAttrib 0x2a0, NewWeaponAttrib[3] 0x2b0 */
+    /* 0x640 */ float RadiusXZ;
     /* 0x644 */ float StandHeight;
-    char pad_648[0x64c - 0x648];
+    /* 0x648 */ float CrouchHeight;
     /* 0x64c */ float WalkSpeed;
-    char pad_650[0x674 - 0x650];
+    /* 0x650 */ float SideStepSpeed;
+    /* 0x654 */ float TurnSpeed;
+    /* 0x658 */ float GlideSpeed;
+    /* 0x65c */ float GlideYSpeed;
+    /* 0x660 */ float JumpYSpeed;
+    /* 0x664 */ float SineMoveMagX;
+    /* 0x668 */ float SineMoveMagY;
+    /* 0x66c */ float SineMovePeriodX;
+    /* 0x670 */ float SineMovePeriodY;
     /* 0x674 */ float FOV;
-    char pad_678[0x684 - 0x678];
+    /* 0x678 */ int HudType;
+    /* 0x67c */ char *HudReticleName;
+    /* 0x680 */ char *HudReticleTargetedName;
     /* 0x684 */ char *HudBorderName;
-    char pad_688[0x690 - 0x688];
+    /* 0x688 */ char *HeadExplosionPartName;
+    /* 0x68c */ char *HeadExplosionParticleName;
 };
+typedef char chk_CharAttrib_Radius[(int)&((characterattrib_s *)0)->RadiusXZ == 0x640 ? 1 : -1];
+typedef char chk_CharAttrib_Fov[(int)&((characterattrib_s *)0)->FOV == 0x674 ? 1 : -1];
+typedef char chk_CharAttrib_Hud[(int)&((characterattrib_s *)0)->HudBorderName == 0x684 ? 1 : -1];
+typedef char chk_CharAttrib_Size[sizeof(characterattrib_s) == 0x690 ? 1 : -1];
 typedef characterattrib_s CHARACTERATTRIB;
 
 struct MASKDATA {

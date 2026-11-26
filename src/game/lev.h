@@ -313,6 +313,7 @@ struct CreatureSounds {
     /* 0x0 */ int NumSounds;
     /* 0x4 */ short *Sounds;
     void AttachSounds(short *SoundIds, short NumSoundIds, VARIPTR *Mem, VARIPTR End);
+    void LoadSounds();
 };
 
 struct CREATUREAPPDATA {
