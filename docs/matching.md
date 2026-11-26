@@ -216,6 +216,9 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Two calls differing only in a constant argument share a tail in the original**: write
+  an if/else of two calls, not `f(c ? 0xff00 : 0xffff)` (which gives neg/sbb/and):
+  `CollideWithContextCamera`.
 - **A `return 1;` also written at the end of the `if (...)` block, before the final
   `return 1;`, gives the original's shared epilogue**; without it the early exits get their
   own `mov eax, 1; ret` and the pushes move (`Action_SetPickupLocator` 85% to exact, and 7

@@ -2959,6 +2959,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       logic fix in `Action_CutsceneController` (it calls `FindController` and adds 0.5f).
       Not reached: most of the 90-96% GUI/player/levelmgr/creature functions.
 
+- [ ] Game stubs part 2 (a Sonnet worker): `GenerateEdgeCollSpline` `0x4701e0` exact (the
+      register-argument helper: esi holder, edi/ebx patterns); written, run with `--also`
+      (the level plays): `InitHardware` `0x4025f0` 99.6% (biomain.cpp; a CRT printf reccmp
+      can't name; runs once at boot), `FindEdgeCollision` 95%, `TriggerShootable` 81%,
+      `CollideWithContextCamera` 57% (507 calls). main.cpp: `tbhandle` (0x652438, the gap
+      variable), `DVD`, `dll_path`, `sys_path`, `DefaultServerPath`. New stubs:
+      `InputCreateCallback` `0x401f20` (the PC default pad/key bindings: ~60
+      `AddInputRecord` calls), `DAT_00604a70` (the context camera's ray switch). Left:
+      `CollideWithContextMovement`, `RegisterShootableSingle`, `MapRoomStuff::Process`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
