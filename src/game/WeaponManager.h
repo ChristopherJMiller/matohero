@@ -147,6 +147,26 @@ struct AmmoType {
     NUHSPECIAL Special;
 };
 
+/* An identity matrix with a translation: PS2's VuMtx constructor taking a position (the PC's
+ * copy at 0x419ad0; VuMtx itself has no constructors, which would change its users' code). */
+struct VuMtxAt : VuMtx {
+    VuMtxAt(VuVec &pos);
+};
+
+// FUNCTION: BIONICLE 0x419ad0
+inline VuMtxAt::VuMtxAt(VuVec &pos) {
+    m[0][1] = m[0][2] = m[0][3] = 0.0f;
+    m[0][0] = 1.0f;
+    m[1][0] = m[1][2] = m[1][3] = 0.0f;
+    m[1][1] = 1.0f;
+    m[2][0] = m[2][1] = m[2][3] = 0.0f;
+    m[2][2] = 1.0f;
+    m[3][0] = pos.x;
+    m[3][1] = pos.y;
+    m[3][2] = pos.z;
+    m[3][3] = 1.0f;
+}
+
 struct gamepad_s;
 
 struct WeaponManager;

@@ -17,6 +17,7 @@ struct SceneManager {
     /* 0x08 */ DynoScene *Scene;
     void AddShockWave(char *name, VuVec &Pos, TargetInfo *Owner, int DamageFlags);
     void AddTremor(float strength, float inner, float outer, VuVec &Pos);
+    void AddShockWave(int Id, VuVec &Pos, TargetInfo *Owner, int DamageFlags);
     int GetShockWaveId(char *Name);
     Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float YScale, float &Tofi, RayResult *Result);
     Geom *RayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result);
