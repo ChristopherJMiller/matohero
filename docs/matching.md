@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A file-`static` global whose address is never taken lets MSVC move loads above stores to
+  it**; making it non-static restored the original's order (`fnCharAttribFace` 98% to exact).
+- **`p->Arr[i].f` with `Arr` a real member folds the array offset into each field access**
+  (`esi+0x2b0+off`); a `(char *)p + 0x2b0` cast gives `lea esi, [ecx+edx+0x2b0]` instead
+  (`fnCharAttribNumCutscenes` 85% to exact).
 - **An `inline` member definition keeps its out-of-line copy exact and inlines into later
   callers** (`FPSPlayer::GetCharacterFromSlot`; `FaceInfo::Process` 64% to 99%).
 - **A two-case `switch` gives `sub 0; je; dec; jne`** where an if/else chain doesn't

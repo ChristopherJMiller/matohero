@@ -2761,6 +2761,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       reccmp's address test (count a constant as an address only if the symbol it lands in
       is matched); not done without asking, since it changes how matches are counted.
 
+- [ ] `game/charattrib.cpp` part 2 (a Sonnet worker): 48 more handlers exact (the float
+      setters, HUD, Face/Spine/ToyWeapon blocks, the weapon handlers, `NumCutscenes`), and the
+      tables are real definitions: `cfgtab_CharInclude[10]` `0x5f9750`,
+      `cfgtab_CharAttrib[59]` `0x5f9810` (HudReticle*/CUTSCENE point at `NuEmptyFolded`).
+      Near: `ToyBodyBegin`/`PirakaBodyBegin` 89% (`CurrentToyAttrib` stored after the pushes),
+      `WeaponFireDelay`/`WeaponHeat` 64%, `WeaponMuzzleFade` 68%. player.h:
+      `characterattrib_s::NewWeaponAttrib[3]` (0x2b0) is real; the toy/face/spine parts are
+      still padding. New data stubs: `FaceAnimNames` `0x5f96d0`, `ToyWeapAnimList`
+      `0x5f9230`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
