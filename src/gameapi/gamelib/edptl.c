@@ -2057,9 +2057,9 @@ void edptlcbBounceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
         edptl_bounce_menu = eduiMenuCreate(70, 70, 200, 300, ed_fnt, edptlcbCancelBounceMenu, "Particle Bounce");
         if (edptl_bounce_menu != NULL) {
             eduiMenuAddItem(edptl_bounce_menu,
-                            eduiItemSliderCreate(0, &attr, 0, edptlcbApplyBounceOffset, (float)superscale * 4.0f,
+                            eduiItemSliderCreate(0, &attr, 0, edptlcbApplyBounceOffset, (float)superscale * -2.0f,
                                                  // STRING: BIONICLE 0x5dcf40
-                                                 (float)superscale * -2.0f, dk->refoff, "Plane Offset"));
+                                                 (float)superscale * 4.0f, dk->refoff, "Plane Offset"));
             eduiMenuAddItem(edptl_bounce_menu, eduiItemSliderCreate(0, &attr, 0, edptlcbApplyBounceFactor, 0.0f, 2.0f,
                                                                     // STRING: BIONICLE 0x5dcf30
                                                                     dk->refbounce, "Bounce Factor"));

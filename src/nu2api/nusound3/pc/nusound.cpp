@@ -1360,6 +1360,7 @@ int WavReader::Open(const char *path, WAVEFORMATEX *out) {
     DWORD header[3];
     DWORD got;
 
+    *(volatile HANDLE *)&file = NULL;
     file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file != INVALID_HANDLE_VALUE) {
         if (ReadFile(file, header, 0xc, &got, NULL) && got == 0xc && header[0] == 0x46464952 && header[2] == 0x45564157) {

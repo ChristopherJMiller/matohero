@@ -100,7 +100,7 @@ __inline void MtxToQuat(VuMtx *M, VuVec *q) {
     float *m = &M->m[0][0];
     float *Q = &q->x;
     int next[3] = {1, 2, 0};
-    float tr = m[0] + m[5] + m[10];
+    float tr = m[10] + (m[0] + m[5]);
     if (tr > 0.0f) {
         float s = (float)sqrt(tr + 1.0f);
         q->w = 0.5f * s;

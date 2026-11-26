@@ -1961,6 +1961,7 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
     int i;
     NUMTL *mtl;
     NUMTL *origmtl;
+    NUMTL *mtl8;
 
     debrischunks = numchunks;
     maxdebkeys = numkeys;
@@ -2117,7 +2118,7 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
     NuMtlUpdate(DebMat[7]);
     origmtl = DebMat[0];
     if (DebMat[0] == NULL) {
-        DebMat[8] = NULL;
+        mtl8 = NULL;
     } else {
         mtl = NuMtlCreate(1);
         mtl->attrib.alpha = 6;
@@ -2134,8 +2135,9 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
         mtl->sort_pri = origmtl->sort_pri;
         mtl->attrib.afail = 1;
         NuMtlUpdate(mtl);
-        DebMat[8] = mtl;
+        mtl8 = mtl;
     }
+    DebMat[8] = mtl8;
     for (lp = 0; debtab[lp] != NULL; lp++) {
         if (debtab[lp]->rate == 0) {
             debtab[lp]->rate = 1;
@@ -2701,70 +2703,74 @@ void DebrisProcessTriggers(void) {
     for (current_deb_key = debris_keystack; current_deb_key != NULL; current_deb_key = next_deb_key) {
         next_deb_key = current_deb_key->next;
         debinfo = debtab[current_deb_key->type];
-        if (current_deb_key->trigger_type == 1 && current_deb_key->active != 2) {
-            if (current_deb_key->trigger_id != -1) {
-                switch (object_switches[current_deb_key->trigger_id]) {
-                case 0:
-                    current_deb_key->active = 0;
-                    break;
-                case 1:
-                    current_deb_key->active = 1;
-                    break;
-                case 2:
-                    setswitchptr = (setswitchptr + 1) & 0x1f;
-                    setswitch[setswitchptr][1] = 3;
-                    current_deb_key->active = 2;
-                    setswitch[setswitchptr][0] = current_deb_key->trigger_id;
-                    break;
-                case 3:
-                    setswitchptr = (setswitchptr + 1) & 0x1f;
-                    setswitch[setswitchptr][1] = 0;
-                    setswitch[setswitchptr][0] = current_deb_key->trigger_id;
-                    break;
-                case 4:
-                    setswitchptr = (setswitchptr + 1) & 0x1f;
-                    setswitch[setswitchptr][1] = 0;
-                    current_deb_key->active = 2;
-                    setswitch[setswitchptr][0] = current_deb_key->trigger_id;
-                    break;
+        switch (current_deb_key->trigger_type) {
+        case 1:
+            if (current_deb_key->active != 2) {
+                if (current_deb_key->trigger_id != -1) {
+                    switch (object_switches[current_deb_key->trigger_id]) {
+                    case 0:
+                        current_deb_key->active = 0;
+                        break;
+                    case 1:
+                        current_deb_key->active = 1;
+                        break;
+                    case 2:
+                        setswitchptr = (setswitchptr + 1) & 0x1f;
+                        setswitch[setswitchptr][1] = 3;
+                        current_deb_key->active = 2;
+                        setswitch[setswitchptr][0] = current_deb_key->trigger_id;
+                        break;
+                    case 3:
+                        setswitchptr = (setswitchptr + 1) & 0x1f;
+                        setswitch[setswitchptr][1] = 0;
+                        setswitch[setswitchptr][0] = current_deb_key->trigger_id;
+                        break;
+                    case 4:
+                        setswitchptr = (setswitchptr + 1) & 0x1f;
+                        setswitch[setswitchptr][1] = 0;
+                        current_deb_key->active = 2;
+                        setswitch[setswitchptr][0] = current_deb_key->trigger_id;
+                        break;
+                    }
                 }
-            }
-            if (current_deb_key->active == 2) {
-                DebrisStartOffsetEx(current_deb_key, 0.0f);
-                current_deb_key->delay = 0;
-                timediff = current_deb_key->ontime - globaltime;
-                current_deb_key->ontime = current_deb_key->ontime - timediff;
-                current_deb_key->offtime = current_deb_key->offtime - timediff;
-                current_deb_key->lastpart = globaltime;
-                if (current_deb_key->sounds != 0) {
-                    localvolmul = 0.0f;
-                    current_deb_key->camdist = CameraEmitterDistance((NUVEC *)&current_deb_key->x);
-                    if (debinfo->soundcutoff == 0.0f) {
-                        if (debinfo->drawcutoff == 0.0f) {
-                            localsoundcutoff = debinfo->cutoff;
+                if (current_deb_key->active == 2) {
+                    DebrisStartOffsetEx(current_deb_key, 0.0f);
+                    current_deb_key->delay = 0;
+                    timediff = current_deb_key->ontime - globaltime;
+                    current_deb_key->ontime = current_deb_key->ontime - timediff;
+                    current_deb_key->offtime = current_deb_key->offtime - timediff;
+                    current_deb_key->lastpart = globaltime;
+                    if (current_deb_key->sounds != 0) {
+                        localvolmul = 0.0f;
+                        current_deb_key->camdist = CameraEmitterDistance((NUVEC *)&current_deb_key->x);
+                        if (debinfo->soundcutoff == 0.0f) {
+                            if (debinfo->drawcutoff == 0.0f) {
+                                localsoundcutoff = debinfo->cutoff;
+                            } else {
+                                localsoundcutoff = debinfo->drawcutoff;
+                            }
                         } else {
-                            localsoundcutoff = debinfo->drawcutoff;
+                            localsoundcutoff = debinfo->soundcutoff;
                         }
-                    } else {
-                        localsoundcutoff = debinfo->soundcutoff;
-                    }
-                    if (current_deb_key->camdist < localsoundcutoff) {
-                        for (i = 0; i < 4; i++) {
-                            if (debinfo->sounds[i].id != -1) {
-                                SetSfxBit_On(debinfo->sounds[i].id);
+                        if (current_deb_key->camdist < localsoundcutoff) {
+                            for (i = 0; i < 4; i++) {
+                                if (debinfo->sounds[i].id != -1) {
+                                    SetSfxBit_On(debinfo->sounds[i].id);
+                                }
                             }
+                            localvolmul = (localsoundcutoff - current_deb_key->camdist) / localsoundcutoff;
                         }
-                        localvolmul = (localsoundcutoff - current_deb_key->camdist) / localsoundcutoff;
-                    }
-                    if (current_deb_key->camdist < localsoundcutoff) {
-                        for (i = 0; i < 4; i++) {
-                            if (debinfo->sounds[i].id != -1 && debinfo->sounds[i].type == 1) {
-                                PlaySfxByIdEx(debinfo->sounds[i].id, (NUVEC *)&current_deb_key->x, localvolmul, 1.0f);
+                        if (current_deb_key->camdist < localsoundcutoff) {
+                            for (i = 0; i < 4; i++) {
+                                if (debinfo->sounds[i].id != -1 && debinfo->sounds[i].type == 1) {
+                                    PlaySfxByIdEx(debinfo->sounds[i].id, (NUVEC *)&current_deb_key->x, localvolmul, 1.0f);
+                                }
                             }
                         }
                     }
                 }
             }
+            break;
         }
     }
     for (i = 0; i <= setswitchptr; i++) {

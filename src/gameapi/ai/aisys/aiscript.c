@@ -3860,10 +3860,10 @@ void AIScriptLoadAllPakFile(void *pakfile, char *path, VARIPTR *buff, VARIPTR *e
     AISCRIPT *aiscript;
     int finished;
 
-    if (aisys == NULL) {
-        scriptlist = &global_aiscripts;
-    } else {
+    if (aisys != NULL) {
         scriptlist = &aisys->aiscripts;
+    } else {
+        scriptlist = &global_aiscripts;
     }
     // STRING: BIONICLE 0x5dada0
     if (pakfile == NULL || (hndl = NuFilePakGetItem(pakfile, "script.txt")) == 0) {

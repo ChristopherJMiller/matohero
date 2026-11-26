@@ -3766,7 +3766,7 @@ void AIRetreatFromDestination2(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, in
     NuVecAdd(&ai->goalp, &ai->dest_pos, &dp);
     ai->goalr = 0.0f;
     dist = NuVecXZDist(&ai->goalp, &apiobj->pos, &dp);
-    if (ai_moveradius < dist) {
+    if (dist > ai_moveradius) {
         NuVecScale(&dp, &dp, ai_moveradius / dist);
         NuVecAdd(&ai->goalp, &apiobj->pos, &dp);
     }

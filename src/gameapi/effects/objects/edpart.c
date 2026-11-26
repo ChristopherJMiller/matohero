@@ -2492,21 +2492,21 @@ int edpartLoadPage(char *file, char list, NUGSCN *base_scene) {
             return -1;
         }
         count = EdFileReadInt();
+        i = 0;
         skipped = 0;
         if (part_types_used + count > MAX_PART_TYPES) {
             skipped = part_types_used + count - MAX_PART_TYPES;
             count -= skipped;
         }
-        i = 0;
         for (; count > 0; count--) {
             while (part_types[i].id[0] != '\0') {
                 i++;
             }
             edpartLoadSingleType(&part_types[i], version, base_scene);
             if (part_types[i].id[0] != '\0') {
+                part_types[i].pageid = page;
                 part_types[i].listid = list;
                 part_types_used++;
-                part_types[i].pageid = page;
             }
         }
         for (; skipped > 0; skipped--) {
