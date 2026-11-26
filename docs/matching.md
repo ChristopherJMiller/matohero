@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A `for` with constant bounds is unrolled; `i = 0; do { ... i += 5; } while (i < 20);`
+  stays rolled** as in the original (`NewStatusBoss3D::Render` 56% to 86%).
+- **`a * b` on two globals loads `b` first**: for `fld FRAMETIME; fmul K` write
+  `K * FRAMETIME` (`DrawLoadingPiraka`).
+- **A nested call's result fed into arithmetic (`f(g(x)) - 6`) differs from the same through a
+  local** (`sub eax, 6` in edx vs `add eax, -6`): `NewStatusBoss3D::Init` 85% to exact.
+- **`tools/msvctest.py` on a few-line variant file** settles an expression-shape question in a
+  minute, without a full build.
 - **`VuVec v = F();` as a declaration passes `&v` as the hidden return slot; `v = F();` goes
   through a temporary** (+0x10 frame: `SetShadow`).
 - **Small scalars fill the alignment holes beside 16-byte vector locals**, so their

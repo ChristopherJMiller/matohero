@@ -2695,6 +2695,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       address. Left: the near-misses (`GetFootMtx` 32%: the original passes `&Mtx->m[3]`
       straight as `GetFootPos`'s return slot).
 
+- [ ] `game/LoadingScreen.cpp` part 5 (a Sonnet worker): no LoadingScreen stubs left.
+      `LoadingScreenLoop_New` `0x484e60` 73% (the smoke test's level load goes through it),
+      `LoadingScreenLoop_NewStatus` `0x4841e0` 60%, `DrawLoadingPiraka` `0x481880` 98% and
+      `NewStatusBoss3D::Render` 56% to 98% (folded `CalcPoiMtx`/`NuMtxCopy` only),
+      `NewStatusBoss3D::Init` exact. Globals named from the PS2's globals.cpp order (partly
+      guessed); the `LoadScreens[10][6]` picture table `0x604bb0`. New stubs:
+      `ShowUnlockMessage` `0x45d960` (name ours), `DAT_00652554`. `Game.InOptionsMenu`
+      (Game+0xc8) is what the loops write: the name may be wrong for the PC. The original's
+      `LoadScreens[0][0] + rnd` (a pointer offset, not an index) is kept.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
