@@ -2111,6 +2111,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x48e980` look like inline vector helpers. Its placeholder `0x64e278` (the level
       ranking) is inside `Game`: fold it with the others.
 
+- [ ] Near-miss pass 2026-11-25 (two Sonnet workers, the 95–99.9% list): 27 exact. Game
+      code 20 (LevelManager's `RenderContextCamera`/`RenderCheckpoints`/
+      `RenderCharDefAreas`, `ButtonWall::Load`, five actions, `RemoveTarget`,
+      `NumTargetsWithinBounds`, `AddTheMask`, the profile's unlock readers, `AddOnceOnly`,
+      `DayNightStuff::Render`, the resident managers' `ProcessEvenWhenPaused`...); engine 7
+      (`DebrisProcessTriggers`, `MtxToQuat`, `AIScriptLoadAllPakFile`, `DebrisSetup2`,
+      `WavReader::Open`, `edptlcbBounceMenu`, `AIRetreatFromDestination2`). Need a header
+      change (the original ends `ret N`: undeclared stack arguments):
+      `CShopRoom::ProcessShelfMove` (99.7%, `ret 4`), `LevelManager::FindReflectionBoxes`
+      (`ret 4`), `WeaponManager::DrawWeaponEffect` (`ret 0xc`). The engine list was checked
+      down to ~97.4% (`GUIMaker::DrawChar`); below that, unchecked.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

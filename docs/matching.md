@@ -216,6 +216,16 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A loop's pointer step goes in the for-increment** (`for (...; i++, p++)`): in the body it
+  is emitted before `inc i` (five functions in the 2026-11-25 near-miss pass:
+  `RenderContextCamera`, `RenderCheckpoints`, `ButtonWall::Load`...).
+- **`x = c + NuStrLen("lit")` with `c` dead after gives `add eax, esi`**; the original's
+  `add esi, eax` is `c += NuStrLen("lit")` (`Action_BossHit`, `Action_MsgController`...).
+- **A pointer local with an initializer is hoisted above an earlier compare**: declare it
+  bare and assign it in each branch (`Profile::MemStateReadCharacterUnlocks`).
+- **`Z + (X + Y)` gives the leaf order Y, X, Z**; `X + Y + Z` gave Z, X, Y (`MtxToQuat`).
+- **A dead store at function entry before an assigning call** needs a volatile cast
+  (`*(volatile HANDLE *)&file = NULL;`, `WavReader::Open`).
 - **A signed char `> -1` compiles to `cmp al, 0xff; jle`; `>= 0` to `test al, al; jl`**
   (`CalcRanking`).
 - **A switch's cases are laid out in source order** (the jump table is by value): copy the
