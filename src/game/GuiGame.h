@@ -80,4 +80,18 @@ struct BOSSHEART {
     float HealthMax;
 };
 
+/* One animated icon of the unlock screens (PS2: MASKCANDATA, 0x2c): the status screen's masks
+ * and characters. */
+struct MASKCANDATA {
+    int state;
+    float x;
+    float y;
+    float scale;
+    float timer;
+    float alpha;
+    float Jiggy[2];
+    float JiggySpin[2];
+    GUIIcon *icon;
+};
+
 #endif

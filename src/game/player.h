@@ -310,6 +310,7 @@ struct FPSPlayer {
     int HasCharacter(int Slot);
     int IsHUDRequired();
     float GetGoldPrice();
+    float GetHealthNormalised(int characterslot);
     void ZamorWindowActivate();
     void ActivateLetterbox(bool bActivate);
     void ActivateHUD(bool bActivate, bool SniperToo);
