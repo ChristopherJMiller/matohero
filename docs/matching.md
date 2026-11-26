@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`for (i = 0; i <= 5; i++)` gives `cmp 5; jle`; `i < 6` gives `cmp 6; jl`**
+  (`LoadFixToaMaterialScene`).
+- **A switch on a `char` gives `movsx`; on `(unsigned char)` `movzx`** (`CShopRoom::Process`,
+  52% to 90% with that and the original's case order).
 - **`if (a <= b)` and `if (!(a > b))` compile to different x87 compares** (`cbFogAdjNear`).
 - **A chain of flag tests in the original's order**: `if (x & 8) {A} else if (x & 0x10) {B}
   else if (x & 0x20) {C} else return 0;` (`Action_Circle` 95% to exact).

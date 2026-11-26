@@ -2155,6 +2155,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       the room destructors, both `ProcessLinkUpWindow`s, `MapRoomStuff::Process`, the
       0x42f750 `MtxMul` helper (ecx/eax operands; ours is unmarked).
 
+- [ ] `game/download.cpp` part 3 (a Sonnet worker): 21 more exact. The toy moves (`Recoil`,
+      `Jump`, `JumpIdleToLand`, `Constract`, `Run`, `VortexJump`, `Hero`), `toyAnmBegin*`
+      (`Idle`, `Run`, `Climb`, `Jump`, `Land`, `VortexJump`, `Hero`),
+      `LoadFixToaMaterialScene`, six POI callbacks (`PoiToyBodyBitCallback` 5,746 calls in the
+      smoke test). Effective: `LoadFixPirakaGoldMaterialScene`, `InitWeaponJoints` (literals
+      reccmp names as addresses). Near: `toyMoveIdle` 88%, `LoadFixPirakaMaterialScene` 81%;
+      far: `toyAnmBeginConstract` 66%, `RemapAnim` 36%, `UpdatePermCreatures` 32%. Left:
+      `HoldWeaponTwoHands`, `WeaponJointFunc`, `DieExplode`, `ProcessDebugStuff` (stub),
+      `DrawLinks`, `ProcessLink(s)`, `LookAt`, `DrawLaser`, `InitCharBaseToys` (needs the
+      POI handlers `0x425ec0`, `0x425f60`, `0x425c60` footsteps, `0x429340`, `0x42ac20`),
+      `0x423b20`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
