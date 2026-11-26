@@ -2341,6 +2341,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `TriggerShootable`, `ProcessFaceOn3D`, `ResetPuzzle`, `Initialise`, the constructor,
       the part 3 near-misses.
 
+- [ ] `game/player.cpp` part 4 (a Sonnet worker): 12 more exact (`VortexJump`,
+      `ProcessRadiusChange`, `ProcessMegaJump`, `TintWindowActivate`, `ProcessLookLimits`,
+      `ProcessCrouchAim`, `ProcessHealthBar`, `GetHealthNormalised`, `ProcessPrediction`,
+      `ProcessCharInst` (every frame), `FreeWeaponsAndFace` `0x497a60` (name ours, the
+      destructor's helper), `ProcessFreeLook` 99.7% (an unnamed `TheProfile` operand));
+      `ResetCharacterSlots` `0x48e9b0` effective, `CalcCameraMtx` 97.5% (folded
+      `NuMtxCopy`), `GetPredictedPosition` 52%. Left: `ProcessAutoLook`, `Terrain`,
+      `ProcessTarget`, `ProcessMove`, `ProcessContextMovement`, `ProcessZoom(Drift)`,
+      `ProcessHitZone`, `Jump`, `ProcessMasks`, `0x492e50` (mask reorder); the
+      constructor/destructor need `FPSPlayer : Thing, Creature` (Creature at +0x10) for EH:
+      player.h is flat; `0x48e950`/`0x48e960`/`0x48e980` are register-convention helpers.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

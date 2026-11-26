@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A float literal the original reads from .data (`2.0f` at `0x605a2c`)** is an initialised
+  static: a literal `2.0f * x` folds to `x + x` (`FPSPlayer::CalcCameraMtx`).
+- **Re-read a member instead of copying it into a local** when the original keeps a register
+  copy (`mov dl, [m]; mov cl, dl`): `ProcessFreeLook` 92% to 99.7%.
 - **Check whose structure a field is read from**: `Action_Dodge` reads `mover`/`pathinfo`
   from the creature's own AI packet (`CREATURE_AI(cr)`), not the `ai` parameter (45% to 84%).
 - **A function-local `static` initialised mid-function puts its guard code there**: declare it
