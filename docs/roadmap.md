@@ -2969,6 +2969,24 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `AddInputRecord` calls), `DAT_00604a70` (the context camera's ray switch). Left:
       `CollideWithContextMovement`, `RegisterShootableSingle`, `MapRoomStuff::Process`.
 
+- [ ] PC layer, called-but-unmarked part 2 (a Sonnet worker, 40 written, 31 exact): new
+      nu3d/pc/nurndrshadow.c (shadow-map setup; `PCShadowViewInit` 98%,
+      `NuRndrGetShadowCamera` 96%), nurndrstencil.cpp (stencil volumes, all exact),
+      nugobj.c (`NuPCGeomRelease`, `NuGobjDestroy`), nushaderobjectbase.cpp
+      (`BuildWaterTable` 95%, `NuWaterSpeed`), nushaderkey.cpp (`Crc16`/`Crc16Reverse`, 1,281
+      calls), nuwin32/nvcpl.cpp (the NVIDIA control-panel query, all exact),
+      gamelib/pc/debris_pc.c, charsys's charvfx/charptl/charsfx.cpp (tracking effects),
+      gui/gamemenu/apisave.c (`ChecksumSaveData`); `RenderBufferSwap` (3,041 calls),
+      `PCShaderUnpackColour`, `PCShaderSetMaterialParameters` 69%, apimenu.c's save/backup
+      helpers. Left (bytes): the render group `0x534570` (1790, debris draw), `0x53bf10`–
+      `0x53d8b0` (5; need NURNDRITEM/NUDYNAMICLIGHT), `0x556230` (4251), `0x558f50` (3232),
+      the stencil-volume builder `0x557310`–`0x557dd0` (6), the item draw handlers
+      `0x559c00`–`0x55ade0` (6); the shader layer's probe/create/filter-view/key
+      generators and its compiler/parser/lexer `0x58d640`–`0x594060` (the Format* statics
+      need their callers first); the DynoSDK editor cluster `0x59e280`–`0x59eb10`; class
+      constructors/accessors needing their classes; gui/vfx `0x523380`–`0x52d6xx`,
+      `0x531770`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

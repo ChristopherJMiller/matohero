@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **In C (/Ob1), a non-static function inlines into its neighbours only when defined
+  `__inline`, and then still keeps its out-of-line copy** (`PCShadowViewInit` 3% to exact).
+- **Making a helper `static` can give it register arguments the original's cdecl helper
+  didn't have** (`MenuSaveMemory` from `BackupMenuNoFn`); and a `static` global can be kept
+  in a register where the original re-reads a plain global (`charvfxAddTrackingEffect`).
+- **`tools/odrank.py --fit <addr> --apply`** finds /Od local names that give the original's
+  stack slots (`NvCplQuery` 83% to exact).
 - **Two calls differing only in a constant argument share a tail in the original**: write
   an if/else of two calls, not `f(c ? 0xff00 : 0xffff)` (which gives neg/sbb/and):
   `CollideWithContextCamera`.
