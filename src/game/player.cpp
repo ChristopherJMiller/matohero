@@ -815,7 +815,7 @@ void FPSPlayer::UpdateTheMaskGivenChoice(int Character) {
 // GLOBAL: BIONICLE 0x605a54
 static int HitCounterAmount[3] = {1, 10, 100};
 // GLOBAL: BIONICLE 0x605a60
-static int LegoAmount[3] = {1, 5, 25};
+int LegoAmount[3] = {1, 5, 25};
 // GLOBAL: BIONICLE 0x605ab8
 static float HealthGlowTime = 0.2f;
 

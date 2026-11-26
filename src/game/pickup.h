@@ -7,6 +7,7 @@
 #include "DynoSDK/VuVec.h"
 extern "C" {
 #include "numemblk.h"
+#include "nuquat.h"
 }
 
 /* game/pickup.cpp (PS2: Bionicle.ps2/pickup.cpp): the pickups (masks, Lego pieces, health).
@@ -14,6 +15,7 @@ extern "C" {
  * in this dump, so they agree); only what pickup.cpp touches is spelled out. */
 
 struct RigidBody;
+struct RIGIDEXPLOSION;
 struct chardef_s;
 struct charinst_s;
 typedef charinst_s CHARINST;
@@ -98,6 +100,8 @@ struct LegoPickupScreen {
     /* 0x7c */ int Unique;
 
     void Init(VuMtx *_Mtx, VuVec *_Vel, NUHSPECIAL *_Obj, NUMTL *_ForceMtl, int _Type, int _CounterType, int _Indx, int Unique);
+    void Process();
+    void Render();
 };
 
 struct DYNAMICPICKUPINIT {
@@ -122,18 +126,35 @@ struct DYNAMICPICKUPINIT {
     /* 0x58 */ int Unique;
 };
 
+/* The user data of a rigid body (PS2: RigidBodyData, 0x40 bytes; only what the pickups set). */
+struct __declspec(align(16)) RigidBodyData {
+    /* 0x00 */ void *Owner;
+    /* 0x04 */ char Type;
+    /* 0x05 */ char Damage;
+    /* 0x06 */ char DamageType;
+    /* 0x07 */ unsigned char Flags;
+    /* 0x08 */ char TerrainType;
+    char pad_009[0x20 - 0x9];
+    /* 0x20 */ VuVec ContactNormal;
+    /* 0x30 */ char TerrType;
+};
+
 /* A bit of debris flying about under the physics engine. */
 struct __declspec(align(16)) DynDebris {
     /* 0x00 */ float Life;
     /* 0x04 */ RigidBody *Body;
-    char pad_008[0x50 - 0x8]; /* 0x10: RigidBodyData */
+    char pad_008[0x10 - 0x8];
+    /* 0x10 */ RigidBodyData BodyData;
     /* 0x50 */ NUMTL *Mtl;
     /* 0x54 */ CHARINST *CharInst;
     /* 0x58 */ NUHSPECIAL *Special;
     /* 0x5c */ VuVec *DrawOffset;
     /* 0x60 */ ParentData Parent;
 
-    /* The PC's array destructor calls 0x48ce10, which holds only padding (int3). */
+    /* The PC's array constructor calls 0x48b330 (VuVec's, folded) and the destructor 0x48ce10,
+     * which holds only padding (int3). */
+    DynDebris() {
+    }
     ~DynDebris() {
     }
     void Render();
@@ -141,31 +162,61 @@ struct __declspec(align(16)) DynDebris {
     void Remove();
 };
 
+/* The PS2's DynLegoBlockList: head, tail and count of the dynamic blocks. */
+struct DynLegoBlockList {
+    DynLegoBlock *Head;
+    DynLegoBlock *Tail;
+    int Count;
+
+    __inline DynLegoBlockList() {
+        if (this != NULL) {
+            Head = NULL;
+            Tail = NULL;
+            Count = 0;
+        }
+    }
+};
+
 struct PickupManager : Thing {
-    char pad_008[0xc - 0x8];
+    /* 0x008 */ int ConsoleId;
     /* 0x00c */ int FlashCounter;
     /* 0x010 */ int UniqueIndxCounter;
     char pad_014[0x20 - 0x14];
     /* 0x020 */ VuMtx PickupAngDeltaMtx[4][4];
-    char pad_420[0x460 - 0x420];
+    /* 0x420 */ VuMtx LegoSpinningDrawMtx;
     /* 0x460 */ VuMtx LegoStaticDrawMtx[5];
-    char pad_5a0[0x718 - 0x5a0];
+    /* 0x5a0 */ VuMtx MaskScreenMtx;
+    /* 0x5e0 */ NUQUAT MaskScreenQuat;
+    /* 0x5f0 */ short NewDrawAngX[5];
+    /* 0x5fa */ short NewDrawAngY[5];
+    /* 0x604 */ short SpinningAngY;
+    char pad_606[0x718 - 0x606];
     /* 0x718 */ CHARINST *MaskCharInst[7];
     char pad_734[0x740 - 0x734];
     /* 0x740 */ int PickupBossMask;
     /* 0x744 */ LEGOSTATIC *StaticPickups;
-    char pad_748[0x754 - 0x748];
+    char pad_748[0x750 - 0x748];
+    /* 0x750 */ unsigned short *StaticRoomCounts;
     /* 0x754 */ int NumStatic;
     char pad_758[0x760 - 0x758];
     /* 0x760 */ DynDebris DynDebrisBits[16];
-    /* 0xe60 */ DynLegoBlock *DynamicHead;
-    /* 0xe64 */ DynLegoBlock *DynamicTail;
-    /* 0xe68 */ int DynamicCount;
+    /* 0xe60 */ DynLegoBlockList DynamicList;
     char pad_e6c[4];
     /* 0xe70 */ LegoPickupScreen LegoPick2d[32];
-    char pad_1e70[0x1e80 - 0x1e70];
+    /* 0x1e70 */ int DynamicParticleId;
+    /* 0x1e74 */ int CollectibleParticleId;
+    char pad_1e78[0x1e80 - 0x1e78];
 
-    ~PickupManager();
+    static void operator delete(void *mem) {
+    }
+    PickupManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    virtual ~PickupManager();
+    virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    virtual void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    virtual void ExitLevel(leveldata_s *Lev, int Completed);
+    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void Render(int Flags);
+    virtual void Slot30();
     virtual void Reset();
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
     void Find(VARIPTR *Buffer, VARIPTR *BufferEnd);
@@ -178,18 +229,31 @@ struct PickupManager : Thing {
     void AddLegoCount(VuMtx *Mtx, VuVec *Vel, NUHSPECIAL *Obj, NUMTL *ForceMtl, int Type, int Unique);
     void GenerateDynamicEllipseCheckStack();
     int GenerateDynamicElipseOnStack(DYNAMICPICKUPINIT *InitData, int InstantCollect);
+    void GenerateDynamicEllipse(DYNAMICPICKUPINIT *InitData);
+    void GenerateDynamicEllipse_(VuMtx *Mtx, int Quantity, VuVec *BaseImpulse, float Radius, float RadiusYScale, float ImpScaleXZMin, float ImpScaleXZMax, float ImpScaleYMin, float ImpScaleYMax, float MaxSpin, float BaseTime, RIGIDEXPLOSION *rigidExplosion, int InstantCollect, int ForcedType, int Unique);
     int GenerateDynamicEllipseEmitBitsWithLimit(DYNAMICPICKUPINIT *InitData, int InstantCollect, int EmitLimit);
 
+    void ProcessLegoPickupScreen();
     void InitMask();
     void AddPickupsUnlocked();
     void ProcessMask();
     void RemoveMask();
+    void RenderStaticLegoBlock(LEGOSTATIC *LegoBlock);
+    void RenderMask(VuMtx *SourceMtx, int Slot, int Real3D, float Alpha);
     DynDebris *FindFreeDynDebris();
     void RemoveMyDynDebris(ParentData *Parent);
     void AddDynDebris(DYNDEBRISINIT *Init);
     void SetStaticPickupHidden(int HiddenId, int Val);
     LEGOSTATIC *GetNextUnlockPickup(int Init);
 };
+
+typedef char chk_DynamicList[(int)&((PickupManager *)0)->DynamicList == 0xe60 ? 1 : -1];
+typedef char chk_LegoPick2d[(int)&((PickupManager *)0)->LegoPick2d == 0xe70 ? 1 : -1];
+typedef char chk_DynamicParticleId[(int)&((PickupManager *)0)->DynamicParticleId == 0x1e70 ? 1 : -1];
+typedef char chk_StaticRoomCounts[(int)&((PickupManager *)0)->StaticRoomCounts == 0x750 ? 1 : -1];
+typedef char chk_SpinningAngY[(int)&((PickupManager *)0)->SpinningAngY == 0x604 ? 1 : -1];
+typedef char chk_MaskScreenQuat[(int)&((PickupManager *)0)->MaskScreenQuat == 0x5e0 ? 1 : -1];
+typedef char chk_MaskCharInst[(int)&((PickupManager *)0)->MaskCharInst == 0x718 ? 1 : -1];
 
 void GetCounterTypeIndx(int Type, int &CounterType, int &Indx);
 

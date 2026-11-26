@@ -1,24 +1,34 @@
 #include "pickup.h"
 #include "gamesys.h"
+#include "player.h"
+#include "download.h"
+#include "support.h"
+#include "levelmgr.h"
+#include "scenemgr.h"
+#include "soundmgr.h"
+#include "gui/guimaker/guimaker.h"
+extern "C" {
+#include "gamelib/audio.h"
+}
 
 extern "C" {
 #include "nuspecial.h"
+#include "nuvec.h"
+#include "nutrig.h"
+#include "debris.h"
 #include "numtx.h"
 }
 #include "charsys/charbase.h"
 #include "DynoSDK/Engine/DynoScene.h"
 #include "DynoSDK/Entities/RigidBody.h"
+#include "DynoSDK/Engine/RigidMass.h"
+#include "DynoSDK/Geoms/Geom.h"
 
-/* The game's scene manager (SceneMgr.cpp): only its Dyno scene is used here. */
-struct SceneManager {
-    char pad_000[8];
-    DynoScene *Dyno;
-};
-extern SceneManager *SceneMgr;
 
 /* game/pickup.cpp (PS2: Bionicle.ps2/pickup.cpp): 0x489db0-0x48ea70. */
 
 extern float FRAMETIME;
+extern LevelManager *DAT_006517c0;
 extern FPSPlayer *DAT_00652cbc;
 extern Profile TheProfile;
 
@@ -187,7 +197,7 @@ void PickupManager::AddPickupsUnlocked() {
 // FUNCTION: BIONICLE 0x48b440
 void DynDebris::Remove() {
     if (Body != NULL) {
-        SceneMgr->Dyno->RemoveBody(Body);
+        SceneMgr->Scene->RemoveBody(Body);
         delete Body;
         Body = NULL;
     }
@@ -302,16 +312,16 @@ void PickupManager::DestroyDynLegoBlock(DynLegoBlock *p) {
         if (p->next != NULL) {
             p->next->prev = p->prev;
         } else {
-            DynamicTail = p->prev;
+            DynamicList.Tail = p->prev;
         }
         if (p->prev != NULL) {
             p->prev->next = p->next;
         } else {
-            DynamicHead = p->next;
+            DynamicList.Head = p->next;
         }
         p->next = NULL;
         p->prev = NULL;
-        DynamicCount--;
+        DynamicList.Count--;
         if (p->CharInst != NULL) {
             charbaseFreeInst(p->CharInst);
             p->CharInst = NULL;
@@ -324,7 +334,7 @@ void PickupManager::DestroyDynLegoBlock(DynLegoBlock *p) {
 void PickupManager::ForceFreeDynLego() {
     DynLegoBlock *p;
 
-    for (p = DynamicHead; p != NULL; p = p->next) {
+    for (p = DynamicList.Head; p != NULL; p = p->next) {
         if (p->Type >= 100 || (p->Type >= 18 && p->Type <= 21)) {
             continue;
         }
@@ -357,6 +367,7 @@ static int PickupAngDeltas[16][2] = {
 };
 
 extern float DAT_0069a9b0;
+extern float DAT_0069a9e0;
 
 // FUNCTION: BIONICLE 0x48cc10
 void PickupManager::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
@@ -448,7 +459,7 @@ void PickupManager::Reset() {
         DynDebris *d = &DynDebrisBits[i];
         if (d->Life != 0.0f) {
             if (d->Body != NULL) {
-                SceneMgr->Dyno->RemoveBody(d->Body);
+                SceneMgr->Scene->RemoveBody(d->Body);
                 delete d->Body;
                 d->Body = NULL;
             }
@@ -466,20 +477,20 @@ void PickupManager::Reset() {
             Static[i].RespawnTime = 0.0f;
         }
     }
-    while ((p = DynamicHead) != NULL) {
+    while ((p = DynamicList.Head) != NULL) {
         if (p->next != NULL) {
             p->next->prev = p->prev;
         } else {
-            DynamicTail = p->prev;
+            DynamicList.Tail = p->prev;
         }
         if (p->prev != NULL) {
             p->prev->next = p->next;
         } else {
-            DynamicHead = p->next;
+            DynamicList.Head = p->next;
         }
         p->next = NULL;
         p->prev = NULL;
-        DynamicCount--;
+        DynamicList.Count--;
         if (p->CharInst != NULL) {
             charbaseFreeInst(p->CharInst);
             p->CharInst = NULL;
@@ -488,4 +499,841 @@ void PickupManager::Reset() {
     }
     *(int *)&EllipseStackActive[0] = 0;
     *(int *)&EllipseStackActive[4] = 0;
+}
+
+/* Static tunables (PS2 names; 0x605720-0x605760 are the PC's, in the PS2's order). */
+// GLOBAL: BIONICLE 0x605720
+static float MASKSCALEVAL = 3.0f;
+
+// GLOBAL: BIONICLE 0x60572c
+static float MAGCREDVAL = 0.005f;
+
+// GLOBAL: BIONICLE 0x605730
+static float MAGCREDVALMASK = 0.015f;
+
+// GLOBAL: BIONICLE 0x605734
+static float LOCALPICKUPSPEED = 1.0f;
+
+// GLOBAL: BIONICLE 0x605738
+static float Local2dPickupScale[6] = {0.065f, 0.015f, 0.125f, 0.065f, 0.05f, 0.125f};
+
+// GLOBAL: BIONICLE 0x605718
+static float LOCALPICKUPFACING = 0.5f;
+
+/* The spots (screen-local) the pickups fly to, per counter type; w is 1. */
+// GLOBAL: BIONICLE 0x605910
+static float Local2dPickupPos[6][4] = {
+    {0.0f, 0.275f, 1.0f, 1.0f},    {0.2f, -0.25f, 1.0f, 1.0f},  {-0.38f, -0.335f, 1.0f, 1.0f},
+    {0.0f, 0.275f, 1.0f, 1.0f},    {0.0f, 0.34f, 1.0f, 1.0f},   {-0.225f, 0.31f, 1.0f, 1.0f},
+};
+
+// GLOBAL: BIONICLE 0x6057d0
+static int RECALCSCEENMASKMTX = 1;
+
+extern float CALCPOW_0_3f;
+extern float CALCPOW_0_2f;
+
+/* VuVec::Magnitude expanded in place (the SSE code with a pointer local; see ContactPoint.h). */
+#define VU_MAGNITUDE(vec, result) \
+    { \
+        VuVec *vp_ = &(vec); \
+        __asm mov eax, vp_ \
+        __asm movaps xmm0, [eax] \
+        __asm mulps xmm0, xmm0 \
+        __asm movaps xmm1, xmm0 \
+        __asm shufps xmm1, xmm1, 0x55 \
+        __asm addss xmm0, xmm1 \
+        __asm movhlps xmm1, xmm0 \
+        __asm addss xmm0, xmm1 \
+        __asm sqrtss xmm0, xmm0 \
+        __asm movss result, xmm0 \
+    }
+
+/* The camera's matrices (the PC's camera object: view matrix at 0x110, its inverse at 0x150). */
+extern char *DAT_0063a2cc;
+#define CAM_INV_MTX ((NUMTX *)(DAT_0063a2cc + 0x110))
+#define CAM_MTX ((NUMTX *)(DAT_0063a2cc + 0x150))
+
+// FUNCTION: BIONICLE 0x48a040
+void LegoPickupScreen::Init(VuMtx *_Mtx, VuVec *_Vel, NUHSPECIAL *_Obj, NUMTL *_ForceMtl, int _Type, int _CounterType, int _Indx, int Unique) {
+    VuVec Rel;
+    VuVec OldLocal;
+    VuVec *Pos;
+    VuVec *SrcPos;
+
+    Obj = _Obj;
+    ForceMtl = _ForceMtl;
+    Type = _Type;
+    CounterType = _CounterType;
+    Indx = _Indx;
+    Active = 1;
+    Locked = 0;
+    VelSeekScale = 1.0f;
+    this->Unique = Unique;
+    NuVecInvMtxRotate((NUVEC *)&Vel, (NUVEC *)_Vel, CAM_INV_MTX);
+    NuVecInvMtxRotate((NUVEC *)&Mtx.m[0][0], (NUVEC *)&_Mtx->m[0][0], CAM_INV_MTX);
+    NuVecInvMtxRotate((NUVEC *)&Mtx.m[1][0], (NUVEC *)&_Mtx->m[1][0], CAM_INV_MTX);
+    NuVecInvMtxRotate((NUVEC *)&Mtx.m[2][0], (NUVEC *)&_Mtx->m[2][0], CAM_INV_MTX);
+    SrcPos = (VuVec *)&_Mtx->m[3][0];
+    Pos = (VuVec *)&Mtx.m[3][0];
+    NuVecInvMtxTransform((NUVEC *)Pos, (NUVEC *)SrcPos, CAM_INV_MTX);
+    NuVecInvMtxTransform((NUVEC *)&OldLocal, (NUVEC *)SrcPos, CAM_MTX);
+    Rel.x = Pos->x - OldLocal.x;
+    Rel.y = Pos->y - OldLocal.y;
+    Rel.z = Pos->z - OldLocal.z;
+    VuVecScaleAccum(&Vel, &Rel, DAT_0069a9e0);
+    if (Mtx.m[3][2] > 0.2f) {
+        Scale = 1.0f / Mtx.m[3][2];
+    } else {
+        Scale = 1.0f;
+    }
+    Vel *= Scale;
+    *Pos *= Scale;
+    switch (CounterType) {
+    case 5:
+        Scale = MASKSCALEVAL * Scale;
+        break;
+    case 4:
+        DAT_00652cbc->ZamorWindowActivate();
+        break;
+    case 1:
+        if (Indx == 0 && DAT_00652cbc->CanistWinSilv != NULL) {
+            DAT_00652cbc->CanistWinSilv->Activate(1);
+        }
+        if (Indx == 1 && DAT_00652cbc->CanistWinGold != NULL) {
+            DAT_00652cbc->CanistWinGold->Activate(1);
+        }
+        break;
+    case 3:
+        DAT_00652cbc->ZamorWindowActivate();
+        if (DAT_00652cbc != NULL) {
+            if (Indx == 2) {
+                PlaySfxById(DAT_00652cbc->SfxIdCollectBlue, NULL);
+            } else {
+                PlaySfxById(DAT_00652cbc->SfxIdCollectSilverGold, NULL);
+            }
+        }
+        break;
+    }
+    {
+        float Dist2d = VuVecDist((VuVec *)Local2dPickupPos[CounterType], (VuVec *)&Mtx.m[3][0]);
+        if (Dist2d != 0.0f) {
+            InitScaleVal = (Scale - Local2dPickupScale[CounterType]) / Dist2d;
+            ActiveTimer = 0.0f;
+        } else {
+            InitScaleVal = 0.00001f;
+            ActiveTimer = 0.0f;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x48a2d0
+void LegoPickupScreen::Process() {
+    VuVec DestVel;
+    VuVec Rel;
+    VuVec Temp;
+    VuVec RelXY;
+    NUQUAT TempQuat;
+    NUQUAT TempQuat2;
+    float MagXY;
+    float PickDist;
+    float fMag;
+    VuVec *Pos;
+    VuVec *Target;
+
+    ActiveTimer = FRAMETIME + ActiveTimer;
+    if (CounterType == 5) {
+        PickDist = MAGCREDVALMASK;
+    } else {
+        PickDist = MAGCREDVAL;
+    }
+    Target = (VuVec *)Local2dPickupPos[CounterType];
+    Pos = (VuVec *)&Mtx.m[3][0];
+    Rel.x = Target->x - Pos->x;
+    Rel.y = Target->y - Pos->y;
+    Rel.z = Target->z - Pos->z;
+    RelXY.x = Rel.x;
+    RelXY.y = Rel.y;
+    RelXY.z = 0.0f;
+    RelXY.w = 0.0f;
+    VU_MAGNITUDE(RelXY, fMag)
+    MagXY = fMag;
+    if (MagXY == 0.0f) {
+        MagXY = 0.00001f;
+    }
+    if (ActiveTimer > 5.0f && MagXY > 40.0f) {
+        PickDist = MagXY;
+    }
+    if (ActiveTimer > 1.0f) {
+        PickDist = PickDist * ActiveTimer;
+    }
+    {
+        float s = LOCALPICKUPSPEED / MagXY;
+        DestVel.x = Rel.x * s;
+        DestVel.y = Rel.y * s;
+        DestVel.z = Rel.z * s;
+    }
+    NewSeekHalfLife(&Vel, &DestVel, (CALCPOW_0_3f - 1.0f) * VelSeekScale + 1.0f);
+    VuVecAddScale(&Temp, Pos, &Vel, FRAMETIME);
+    if (LOCALPICKUPSPEED * FRAMETIME > MagXY || Locked != 0) {
+        VuVecTween(Pos, (VuVec *)Local2dPickupPos[CounterType], &Temp, VelSeekScale);
+    } else {
+        *Pos = Temp;
+    }
+    if (MagXY < PickDist && Rel.z * Rel.z + Rel.y * Rel.y + Rel.x * Rel.x < PickDist * PickDist) {
+        if (CounterType != 5 || Mtx.m[2][2] * ThePickupManager->MaskScreenMtx.m[2][2] + Mtx.m[2][1] * ThePickupManager->MaskScreenMtx.m[2][1] + Mtx.m[2][0] * ThePickupManager->MaskScreenMtx.m[2][0] >= LOCALPICKUPFACING) {
+            DAT_00652cbc->PickupCounter(CounterType, Indx);
+            Active = 0;
+            return;
+        }
+        Locked = 1;
+        VelSeekScale = 0.0f;
+    }
+    if (CounterType == 5) {
+        if (VelSeekScale == 0.0f) {
+            DAT_00652cbc->PickupCounter(CounterType, Indx);
+            Active = 0;
+            return;
+        }
+        Temp = *Pos;
+        NuMtxToQuat((NUMTX *)&Mtx, &TempQuat);
+        NuQuatSlerp(&TempQuat2, &TempQuat, &ThePickupManager->MaskScreenQuat, CALCPOW_0_2f);
+        NuQuatToMtx(&TempQuat2, (NUMTX *)&Mtx);
+        *Pos = Temp;
+    }
+    Scale = MagXY * InitScaleVal + Local2dPickupScale[CounterType];
+    VelSeekScale = VelSeekScale - FRAMETIME;
+    if (VelSeekScale < 0.0f) {
+        VelSeekScale = 0.0f;
+    }
+}
+
+/* The PS2's VuMtx product, out of line (A in eax, B in ecx, the destination on the stack). */
+// FUNCTION: BIONICLE 0x489e00
+static void VuMtxMul(VuMtx *Dest, VuMtx *B, VuMtx *A) {
+    VuMtx T;
+
+    T.m[0][0] = B->m[0][2] * A->m[2][0] + A->m[1][0] * B->m[0][1] + B->m[0][0] * A->m[0][0];
+    T.m[0][1] = A->m[1][1] * B->m[0][1] + A->m[0][1] * B->m[0][0] + B->m[0][2] * A->m[2][1];
+    T.m[0][2] = A->m[1][2] * B->m[0][1] + B->m[0][0] * A->m[0][2] + A->m[2][2] * B->m[0][2];
+    T.m[0][3] = 0.0f;
+    T.m[1][0] = B->m[1][0] * A->m[0][0] + B->m[1][1] * A->m[1][0] + B->m[1][2] * A->m[2][0];
+    T.m[1][1] = B->m[1][1] * A->m[1][1] + A->m[0][1] * B->m[1][0] + B->m[1][2] * A->m[2][1];
+    T.m[1][2] = B->m[1][0] * A->m[0][2] + B->m[1][2] * A->m[2][2] + B->m[1][1] * A->m[1][2];
+    T.m[1][3] = 0.0f;
+    T.m[2][0] = B->m[2][0] * A->m[0][0] + A->m[1][0] * B->m[2][1] + B->m[2][2] * A->m[2][0];
+    T.m[2][1] = A->m[0][1] * B->m[2][0] + A->m[1][1] * B->m[2][1] + B->m[2][2] * A->m[2][1];
+    T.m[2][2] = B->m[2][0] * A->m[0][2] + B->m[2][2] * A->m[2][2] + A->m[1][2] * B->m[2][1];
+    T.m[2][3] = 0.0f;
+    T.m[3][0] = B->m[3][1] * A->m[1][0] + B->m[3][2] * A->m[2][0] + B->m[3][0] * A->m[0][0] + A->m[3][0];
+    T.m[3][1] = B->m[3][1] * A->m[1][1] + B->m[3][0] * A->m[0][1] + B->m[3][2] * A->m[2][1] + A->m[3][1];
+    T.m[3][2] = B->m[3][0] * A->m[0][2] + A->m[2][2] * B->m[3][2] + A->m[1][2] * B->m[3][1] + A->m[3][2];
+    T.m[3][3] = 1.0f;
+    NuMtxCopy((NUMTX *)Dest, (NUMTX *)&T);
+}
+
+// FUNCTION: BIONICLE 0x48b340
+void LegoPickupScreen::Render() {
+    VuMtx DrawMtx;
+    float DrawScale;
+
+    DrawScale = Scale;
+    DrawMtx.m[3][0] = Mtx.m[3][0];
+    DrawMtx.m[3][1] = Mtx.m[3][1];
+    DrawMtx.m[3][2] = Mtx.m[3][2];
+    DrawMtx.m[0][3] = 0.0f;
+    DrawMtx.m[1][3] = 0.0f;
+    DrawMtx.m[2][3] = 0.0f;
+    DrawMtx.m[3][3] = 1.0f;
+    DrawMtx.m[0][0] = DrawScale * Mtx.m[0][0];
+    DrawMtx.m[0][1] = DrawScale * Mtx.m[0][1];
+    DrawMtx.m[0][2] = DrawScale * Mtx.m[0][2];
+    DrawMtx.m[1][0] = DrawScale * Mtx.m[1][0];
+    DrawMtx.m[1][1] = DrawScale * Mtx.m[1][1];
+    DrawMtx.m[1][2] = DrawScale * Mtx.m[1][2];
+    DrawMtx.m[2][0] = DrawScale * Mtx.m[2][0];
+    DrawMtx.m[2][1] = DrawScale * Mtx.m[2][1];
+    DrawMtx.m[2][2] = DrawScale * Mtx.m[2][2];
+    VuMtxMul(&DrawMtx, &DrawMtx, (VuMtx *)CAM_INV_MTX);
+    NuSpecialForceMtl(ForceMtl);
+    if (CounterType >= 0) {
+        if (CounterType > 4) {
+            if (CounterType == 5) {
+                ThePickupManager->RenderMask(&DrawMtx, Indx, 0, 1.0f);
+            }
+        } else {
+            NuSpecialDrawAt(Obj, (NUMTX *)&DrawMtx);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x48a620
+void PickupManager::ProcessLegoPickupScreen() {
+    int i;
+    LegoPickupScreen *p;
+
+    if (TheDownloadManager != NULL && RECALCSCEENMASKMTX != 0) {
+        NuVecInvMtxRotate((NUVEC *)&MaskScreenMtx.m[0][0], (NUVEC *)&TheDownloadManager->Face.DrawMtx.m[0][0], CAM_INV_MTX);
+        NuVecInvMtxRotate((NUVEC *)&MaskScreenMtx.m[1][0], (NUVEC *)&TheDownloadManager->Face.DrawMtx.m[1][0], CAM_INV_MTX);
+        NuVecInvMtxRotate((NUVEC *)&MaskScreenMtx.m[2][0], (NUVEC *)&TheDownloadManager->Face.DrawMtx.m[2][0], CAM_INV_MTX);
+        NuVecInvMtxTransform((NUVEC *)&MaskScreenMtx.m[3][0], (NUVEC *)&TheDownloadManager->Face.DrawMtx.m[3][0], CAM_INV_MTX);
+        if (MaskScreenMtx.m[3][2] > 0.1f) {
+            float s = 1.0f / MaskScreenMtx.m[3][2];
+            Local2dPickupScale[5] = s;
+            *(VuVec *)&MaskScreenMtx.m[3][0] *= Local2dPickupScale[5];
+            NuMtxToQuat((NUMTX *)&MaskScreenMtx, &MaskScreenQuat);
+            NuQuatNormalise(&MaskScreenQuat, &MaskScreenQuat);
+            *(VuVec *)Local2dPickupPos[5] = *(VuVec *)&MaskScreenMtx.m[3][0];
+        }
+    }
+    for (i = 0; i < 32; i++) {
+        p = &LegoPick2d[i];
+        if (p->Active != 0) {
+            p->Process();
+        }
+    }
+}
+
+/* The PS2's PickupManager(PickupManager*, int, void) wrapper at 0x48e950 (the destructor
+ * thunk, no delete) and the empty slots are compiled from the class declaration. */
+
+// FUNCTION: BIONICLE 0x48a030
+void PickupManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
+}
+
+void PickupManager::BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
+}
+
+// FUNCTION: BIONICLE 0x48a020
+void PickupManager::ExitLevel(leveldata_s *Lev, int Completed) {
+    Reset();
+}
+
+// FUNCTION: BIONICLE 0x48d0c0
+PickupManager::PickupManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    int i;
+    int size;
+
+    Type = TT_PICKUPMANAGER;
+    ThePickupManager = this;
+    ConsoleId = -1;
+    Initialise(0, Buffer, BufferEnd);
+    size = NuMemBlkSize(0x90, 0xc0, 0xf);
+    Buffer->intaddr = (Buffer->intaddr + 0xf) & ~0xf;
+    DynLegoBlock::memblk = NuMemBlkCreateEx(0x90, 0xc0, 0xf, Buffer->voidptr);
+    Buffer->intaddr += size;
+    // STRING: BIONICLE 0x5d50f0
+    DynamicParticleId = LookupDebrisEffectPage("DynamicPickup", 0);
+    // STRING: BIONICLE 0x5d50e0
+    CollectibleParticleId = LookupDebrisEffectPage("collect_orbit", 0);
+    InitMask();
+    for (i = 0; i < 32; i++) {
+        LegoPick2d[i].Active = 0;
+    }
+}
+
+/* Static vectors (PS2: bss statics; initialised in the PC's data). */
+// GLOBAL: BIONICLE 0x6058d0
+static float MASKCOLLSIZE[4] = {0.1f, 0.15f, 0.1f, 1.0f};
+
+// GLOBAL: BIONICLE 0x6058e0
+static float MASKINITIMPULSE[4] = {0.0f, 1.45f, -3.5f, 1.0f};
+
+// GLOBAL: BIONICLE 0x605724
+static float MASKMASS = 10.0f;
+
+// GLOBAL: BIONICLE 0x605728
+static float MASKSPIN = 4.0f;
+
+/* The PS2's vector rotation by a matrix's 3x3, out of line (vector in ecx, matrix in eax,
+ * destination on the stack) at 0x489db0. */
+// FUNCTION: BIONICLE 0x489db0
+static void VuVecRotate(VuVec *Dest, VuVec *V, VuMtx *M) {
+    float x, y, z;
+
+    x = M->m[2][0] * V->z + M->m[1][0] * V->y + V->x * M->m[0][0];
+    y = M->m[2][1] * V->z + V->x * M->m[0][1] + M->m[1][1] * V->y;
+    z = M->m[2][2] * V->z + V->x * M->m[0][2] + M->m[1][2] * V->y;
+    Dest->z = z;
+    Dest->x = x;
+    Dest->y = y;
+}
+
+// FUNCTION: BIONICLE 0x48ce20
+void DynDebris::Init(DYNDEBRISINIT *Init) {
+    VuVec CollSize;
+    VuVec Max;
+    VuVec Min;
+    VuVec Temp;
+    VuVec v;
+    VuMtx Mtx;
+    float SpinY, SpinZ;
+    Geom *G;
+
+    if (Init == NULL) {
+        return;
+    }
+    if (Init->CharDef != NULL) {
+        CharInst = charbaseAllocInstByCharDef(Init->CharDef);
+        CollSize = *(VuVec *)MASKCOLLSIZE;
+    } else {
+        CharInst = NULL;
+    }
+    if (Init->BoxSize == NULL) {
+        if (Init->Special != NULL) {
+            NuSpecialGetBounds(Init->Special, (NUVEC *)&Min, (NUVEC *)&Max);
+            CollSize = (Max - Min) * 0.5f;
+        }
+    } else {
+        CollSize = *Init->BoxSize;
+    }
+    if (CharInst != NULL || Init->Special != NULL) {
+        Body = DynoScene::CreateBox(MASKMASS, CollSize);
+        if (Body != NULL) {
+            NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)Init->Mtx);
+            BodyData.Type = 0;
+            BodyData.Owner = NULL;
+            BodyData.Damage = 0;
+            G = Body->Geometry;
+            if (G != NULL) {
+                G->Castable = 0;
+            }
+            Body->SetUserData((DynoUserData *)&BodyData);
+            VuVecRotate((VuVec *)&Body->MyRigidMass->LinearVelocity, (VuVec *)MASKINITIMPULSE, Init->Mtx);
+            SpinZ = (NuRandFloat() - 0.5f) * MASKSPIN;
+            SpinY = (NuRandFloat() - 0.5f) * MASKSPIN;
+            Body->MyRigidMass->AngularVelocity.Set((NuRandFloat() - 0.5f) * MASKSPIN, SpinY, SpinZ);
+            Body->WakeUp();
+            if ((DrawOffset = Init->Offset) != NULL) {
+                VuVecRotate(&Temp, Init->Offset, &Mtx);
+                Mtx.m[3][0] = Mtx.m[3][0] - Temp.x;
+                Mtx.m[3][1] = Mtx.m[3][1] - Temp.y;
+                Mtx.m[3][2] = Mtx.m[3][2] - Temp.z;
+            }
+            Body->SetTransform(Mtx);
+            SceneMgr->Scene->AddBody(Body);
+            Special = Init->Special;
+            Life = Init->Life;
+            Mtl = Init->Mtl;
+            Parent = Init->Parent;
+            DrawOffset = Init->Offset;
+            return;
+        }
+    }
+    Remove();
+}
+
+// FUNCTION: BIONICLE 0x48ab40
+void PickupManager::CalcFaceMtx(VuMtx *DestMtx, VuMtx *SourceMtx, int ScaleIt) {
+    VuVec Dir;
+    VuVec *SrcPos;
+    VuVec *Row1;
+    VuVec *Row2;
+
+    SrcPos = (VuVec *)&SourceMtx->m[3][0];
+    Dir.x = SrcPos->x - DAT_00652cbc->UseCamMtx.m[3][0];
+    Dir.y = SrcPos->y - DAT_00652cbc->UseCamMtx.m[3][1];
+    Dir.z = SrcPos->z - DAT_00652cbc->UseCamMtx.m[3][2];
+    Dir.y = 0.0f;
+    NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
+    Row2 = (VuVec *)&DestMtx->m[2][0];
+    *Row2 = VuVec(Dir.x, Dir.y, Dir.z);
+    Row1 = (VuVec *)&DestMtx->m[1][0];
+    *Row1 = *(VuVec *)&v010;
+    NuVecCross((NUVEC *)DestMtx, (NUVEC *)Row1, (NUVEC *)Row2);
+    VuMtxMul(DestMtx, &LegoStaticDrawMtx[0], DestMtx);
+    if (ScaleIt != 0) {
+        DestMtx->m[0][0] = MASKSCALEVAL * DestMtx->m[0][0];
+        DestMtx->m[0][1] = MASKSCALEVAL * DestMtx->m[0][1];
+        DestMtx->m[0][2] = MASKSCALEVAL * DestMtx->m[0][2];
+        DestMtx->m[1][0] = MASKSCALEVAL * DestMtx->m[1][0];
+        DestMtx->m[1][1] = MASKSCALEVAL * DestMtx->m[1][1];
+        DestMtx->m[1][2] = MASKSCALEVAL * DestMtx->m[1][2];
+        DestMtx->m[2][0] = MASKSCALEVAL * DestMtx->m[2][0];
+        DestMtx->m[2][1] = MASKSCALEVAL * DestMtx->m[2][1];
+        DestMtx->m[2][2] = MASKSCALEVAL * DestMtx->m[2][2];
+    }
+    *(VuVec *)&DestMtx->m[3][0] = *SrcPos;
+    DestMtx->m[0][3] = 0.0f;
+    DestMtx->m[1][3] = 0.0f;
+    DestMtx->m[2][3] = 0.0f;
+}
+
+// GLOBAL: BIONICLE 0x6056f0
+static float PICKUPFLASHVAL = 2.0f;
+
+// GLOBAL: BIONICLE 0x60587c
+static float SPINXSPEED = 12000.0f;
+
+// GLOBAL: BIONICLE 0x605828
+static float MASKHALOALPHA = 0.5f;
+
+// GLOBAL: BIONICLE 0x60582c
+static float HALOMASKOFF = 0.25f;
+
+// GLOBAL: BIONICLE 0x605830
+static float HALOMASKOFFBOSS = -0.2f;
+
+// GLOBAL: BIONICLE 0x605864
+static float DELTALEGOANGY[5] = {16384.0f, 16384.0f, -16384.0f, 8192.0f, -8192.0f};
+
+// GLOBAL: BIONICLE 0x605878
+static float DELTALEGOANGY2 = 40000.0f;
+
+// GLOBAL: BIONICLE 0x6529f0
+static float HALOMASKOFFBOSSPIRAK;
+
+// GLOBAL: BIONICLE 0x6529f4
+static int DRAWPICKUPCOLL;
+
+extern int DAT_0064cdd4;
+
+/* The debug draw call (empty on PC, folded into 0x5af030). */
+#define DrawDebugSphere ((void (*)(VuVec *, float, float, int, int, int, float))NuEmptyFolded)
+void NuEmptyFolded();
+
+// FUNCTION: BIONICLE 0x48bf50
+void PickupManager::Render(int Flags) {
+    int i, j;
+    int Flash[4];
+    float Sin;
+    short AngX;
+    int HaloIdx;
+    float HaloOff;
+    DynLegoBlock *p;
+    LEGOSTATIC *Static;
+    VuMtx FaceMtx;
+
+    for (i = 0; i < 16; i++) {
+        if (DynDebrisBits[i].Life != 0.0f) {
+            DynDebrisBits[i].Render();
+        }
+    }
+    if (Game.Field3c0 == 0) {
+        for (i = 0; i < 5; i++) {
+            NewDrawAngY[i] += (short)(FRAMETIME * DELTALEGOANGY[i]);
+        }
+    }
+    SpinningAngY += (short)(DELTALEGOANGY2 * FRAMETIME);
+    NuMtxSetRotationX((NUMTX *)&LegoSpinningDrawMtx, 0x71c);
+    NuMtxRotateY((NUMTX *)&LegoSpinningDrawMtx, SpinningAngY);
+    Sin = NU_SIN_LUT((int)(Game.LevelTime * SPINXSPEED));
+    NuMtxSetRotationY((NUMTX *)&LegoStaticDrawMtx[0], NewDrawAngY[0]);
+    NuMtxRotateX((NUMTX *)&LegoStaticDrawMtx[0], 0x71c);
+    NuMtxRotateY((NUMTX *)&LegoStaticDrawMtx[0], -NewDrawAngY[0]);
+    AngX = (short)(Sin * 1820.0f);
+    for (i = 1; i < 5; i++) {
+        NewDrawAngX[i] = AngX;
+        NuMtxSetRotationX((NUMTX *)&LegoStaticDrawMtx[i], AngX);
+        NuMtxRotateY((NUMTX *)&LegoStaticDrawMtx[i], NewDrawAngY[i]);
+    }
+    for (i = 0; i < 32; i++) {
+        if (LegoPick2d[i].Active != 0) {
+            LegoPick2d[i].Render();
+        }
+    }
+    NuSpecialForceMtl(NULL);
+    Static = StaticPickups;
+    for (i = 0; i < (int)StaticRoomCounts[0]; i++, Static++) {
+        if (Static->ActiveState != 0 && Static->Hidden == 0) {
+            RenderStaticLegoBlock(Static);
+        }
+    }
+    for (j = 0; j < Game.NumPortalRooms; j++) {
+        if (Game.PortalRoomList[j] != 0) {
+            if (StaticRoomCounts[j] != StaticRoomCounts[j + 1]) {
+                i = StaticRoomCounts[j];
+                Static = StaticPickups + i;
+                for (; i < (int)StaticRoomCounts[j + 1]; i++, Static++) {
+                    if (Static->ActiveState != 0 && Static->Hidden == 0) {
+                        RenderStaticLegoBlock(Static);
+                    }
+                }
+            }
+        }
+    }
+    NuSpecialForceMtl(NULL);
+    Flash[0] = FlashCounter & 4;
+    Flash[1] = (FlashCounter + 2) & 4;
+    Flash[2] = (FlashCounter - 4) & 4;
+    Flash[3] = (FlashCounter - 2) & 4;
+    for (p = DynamicList.Head; p != NULL; p = p->next) {
+        if (p->Time > PICKUPFLASHVAL || Flash[p->UniqueIndx & 3] != 0 || p->CanBePicked == 0) {
+            NuSpecialForceMtl(p->ForceMtl);
+            if (p->CharInst != NULL) {
+                *(VuVec *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVec *)&p->Mtx.m[3][0];
+                CalcFaceMtx(&FaceMtx, &LegoStaticDrawMtx[0], 1);
+                FaceMtx.m[3][1] = LEGOBLOCKLIFT + FaceMtx.m[3][1];
+                *(VuMtx *)&p->CharInst->mtx = FaceMtx;
+                charbaseRenderInst(p->CharInst, NULL, NULL, NULL, 0);
+                if (p->Type == 106) {
+                    HaloIdx = 7;
+                    HaloOff = HALOMASKOFFBOSS;
+                } else {
+                    HaloIdx = p->Type - 99;
+                    HaloOff = HALOMASKOFF;
+                }
+                FaceMtx.m[3][1] = HaloOff + FaceMtx.m[3][1];
+                DAT_006517c0->RenderHalo(FaceMtx, MASKHALOALPHA, HaloIdx);
+            } else if (p->Type >= 100) {
+                *(VuVec *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVec *)&p->Mtx.m[3][0];
+                CalcFaceMtx(&FaceMtx, &LegoStaticDrawMtx[0], 1);
+                FaceMtx.m[3][1] = LEGOBLOCKLIFT + FaceMtx.m[3][1];
+                NuSpecialDrawAt(p->Obj, (NUMTX *)&FaceMtx);
+                if (p->Type == 106) {
+                    FaceMtx.m[3][1] = HALOMASKOFFBOSSPIRAK + FaceMtx.m[3][1];
+                    DAT_006517c0->RenderHalo(FaceMtx, MASKHALOALPHA, 7);
+                } else {
+                    FaceMtx.m[3][1] = HALOMASKOFF + FaceMtx.m[3][1];
+                    DAT_006517c0->RenderHalo(FaceMtx, MASKHALOALPHA, p->Type - 99);
+                }
+            } else if (p->Type >= 20 && p->Type <= 21) {
+                *(VuVec *)&LegoSpinningDrawMtx.m[3][0] = *(VuVec *)&p->Mtx.m[3][0];
+                NuSpecialDrawAt(p->Obj, (NUMTX *)&LegoSpinningDrawMtx);
+            } else {
+                NuSpecialDrawAt(p->Obj, (NUMTX *)&p->Mtx);
+            }
+        }
+    }
+    NuSpecialForceMtl(NULL);
+    if (DRAWPICKUPCOLL != 0 && DAT_0064cdd4 != 0) {
+        for (p = DynamicList.Head; p != NULL; p = p->next) {
+            DrawDebugSphere((VuVec *)&p->Mtx.m[3][0], p->Radius, 1.0f, 0xff0000, 1, 2, 10000.0f);
+        }
+    }
+}
+
+
+// FUNCTION: BIONICLE 0x48c460
+void PickupManager::Slot30() {
+    int i, j;
+    int Flash[4];
+    float Sin;
+    short AngX;
+    DynLegoBlock *p;
+    LEGOSTATIC *Static;
+    VuMtx FaceMtx;
+
+    for (i = 0; i < 16; i++) {
+        if (DynDebrisBits[i].Life != 0.0f) {
+            DynDebrisBits[i].Render();
+        }
+    }
+    NuMtxSetRotationX((NUMTX *)&LegoSpinningDrawMtx, 0x71c);
+    NuMtxRotateY((NUMTX *)&LegoSpinningDrawMtx, SpinningAngY);
+    Sin = NU_SIN_LUT((int)(Game.LevelTime * SPINXSPEED));
+    NuMtxSetRotationY((NUMTX *)&LegoStaticDrawMtx[0], NewDrawAngY[0]);
+    NuMtxRotateX((NUMTX *)&LegoStaticDrawMtx[0], 0x71c);
+    NuMtxRotateY((NUMTX *)&LegoStaticDrawMtx[0], -NewDrawAngY[0]);
+    AngX = (short)(Sin * 1820.0f);
+    for (i = 1; i < 5; i++) {
+        NewDrawAngX[i] = AngX;
+        NuMtxSetRotationX((NUMTX *)&LegoStaticDrawMtx[i], AngX);
+        NuMtxRotateY((NUMTX *)&LegoStaticDrawMtx[i], NewDrawAngY[i]);
+    }
+    for (i = 0; i < 32; i++) {
+        if (LegoPick2d[i].Active != 0) {
+            LegoPick2d[i].Render();
+        }
+    }
+    NuSpecialForceMtl(NULL);
+    Static = StaticPickups;
+    for (i = 0; i < (int)StaticRoomCounts[0]; i++, Static++) {
+        if (Static->ActiveState != 0 && Static->Hidden == 0) {
+            RenderStaticLegoBlock(Static);
+        }
+    }
+    for (j = 0; j < Game.NumPortalRooms; j++) {
+        if (Game.PortalRoomList[j] != 0) {
+            if (StaticRoomCounts[j] != StaticRoomCounts[j + 1]) {
+                i = StaticRoomCounts[j];
+                Static = StaticPickups + i;
+                for (; i < (int)StaticRoomCounts[j + 1]; i++, Static++) {
+                    if (Static->ActiveState != 0 && Static->Hidden == 0) {
+                        RenderStaticLegoBlock(Static);
+                    }
+                }
+            }
+        }
+    }
+    NuSpecialForceMtl(NULL);
+    Flash[0] = FlashCounter & 4;
+    Flash[1] = (FlashCounter + 2) & 4;
+    Flash[2] = (FlashCounter - 4) & 4;
+    Flash[3] = (FlashCounter - 2) & 4;
+    for (p = DynamicList.Head; p != NULL; p = p->next) {
+        if (p->Time > PICKUPFLASHVAL || Flash[p->UniqueIndx & 3] != 0 || p->CanBePicked == 0) {
+            NuSpecialForceMtl(p->ForceMtl);
+            if (p->CharInst != NULL) {
+                *(VuVec *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVec *)&p->Mtx.m[3][0];
+                CalcFaceMtx(&FaceMtx, &LegoStaticDrawMtx[0], 1);
+                FaceMtx.m[3][1] = LEGOBLOCKLIFT + FaceMtx.m[3][1];
+                *(VuMtx *)&p->CharInst->mtx = FaceMtx;
+                charbaseRenderInst(p->CharInst, NULL, NULL, NULL, 0);
+            } else if (p->Type >= 100) {
+                *(VuVec *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVec *)&p->Mtx.m[3][0];
+                CalcFaceMtx(&FaceMtx, &LegoStaticDrawMtx[0], 1);
+                FaceMtx.m[3][1] = LEGOBLOCKLIFT + FaceMtx.m[3][1];
+                NuSpecialDrawAt(p->Obj, (NUMTX *)&FaceMtx);
+            } else if (p->Type >= 20 && p->Type <= 21) {
+                *(VuVec *)&LegoSpinningDrawMtx.m[3][0] = *(VuVec *)&p->Mtx.m[3][0];
+                NuSpecialDrawAt(p->Obj, (NUMTX *)&LegoSpinningDrawMtx);
+            } else {
+                NuSpecialDrawAt(p->Obj, (NUMTX *)&p->Mtx);
+            }
+        }
+    }
+    NuSpecialForceMtl(NULL);
+}
+
+// FUNCTION: BIONICLE 0x48da60
+int PickupManager::GenerateDynamicEllipseEmitBitsWithLimit(DYNAMICPICKUPINIT *InitData, int InstantCollect, int EmitLimit) {
+    int temp;
+    int i;
+
+    temp = InitData->NumHealth;
+    if (temp > EmitLimit && EmitLimit != 0) {
+        temp = EmitLimit;
+    }
+    GenerateDynamicEllipse_(InitData->Mtx, temp, InitData->BaseImpulse, InitData->Radius, InitData->RadiusYScale, InitData->ImpScaleXZMin, InitData->ImpScaleXZMax, InitData->ImpScaleYMin, InitData->ImpScaleYMax, 5.0f, InitData->BaseTime, NULL, InstantCollect, 20, -1);
+    if (EmitLimit != 0) {
+        InitData->NumHealth -= temp;
+        EmitLimit -= temp;
+        if (EmitLimit <= 0) {
+            return 0;
+        }
+    }
+    temp = InitData->NumGoldHealth;
+    if (temp > EmitLimit && EmitLimit != 0) {
+        temp = EmitLimit;
+    }
+    GenerateDynamicEllipse_(InitData->Mtx, temp, InitData->BaseImpulse, InitData->Radius, InitData->RadiusYScale, InitData->ImpScaleXZMin, InitData->ImpScaleXZMax, InitData->ImpScaleYMin, InitData->ImpScaleYMax, 5.0f, InitData->BaseTime, NULL, InstantCollect, 21, -1);
+    if (EmitLimit != 0) {
+        InitData->NumGoldHealth -= temp;
+        EmitLimit -= temp;
+        if (EmitLimit <= 0) {
+            return 0;
+        }
+    }
+    for (i = 0; i < 3; i++) {
+        temp = InitData->NumZamorSpheres[i];
+        if (temp > EmitLimit && EmitLimit != 0) {
+            temp = EmitLimit;
+        }
+        GenerateDynamicEllipse_(InitData->Mtx, temp, InitData->BaseImpulse, InitData->Radius, InitData->RadiusYScale, InitData->ImpScaleXZMin, InitData->ImpScaleXZMax, InitData->ImpScaleYMin, InitData->ImpScaleYMax, 5.0f, InitData->BaseTime, NULL, InstantCollect, i + 25, -1);
+        if (EmitLimit != 0) {
+            InitData->NumZamorSpheres[i] -= temp;
+            EmitLimit -= temp;
+            if (EmitLimit <= 0) {
+                return 0;
+            }
+        }
+    }
+    for (i = 0; i < 3; i++) {
+        temp = InitData->NumColLego[i];
+        if (temp > EmitLimit && EmitLimit != 0) {
+            temp = EmitLimit;
+        }
+        GenerateDynamicEllipse_(InitData->Mtx, temp, InitData->BaseImpulse, InitData->Radius, InitData->RadiusYScale, InitData->ImpScaleXZMin, InitData->ImpScaleXZMax, InitData->ImpScaleYMin, InitData->ImpScaleYMax, 5.0f, InitData->BaseTime, NULL, InstantCollect, i + 22, -1);
+        if (EmitLimit != 0) {
+            InitData->NumColLego[i] -= temp;
+            EmitLimit -= temp;
+            if (EmitLimit <= 0) {
+                return 0;
+            }
+        }
+    }
+    temp = InitData->NumRandomLego;
+    if (temp > EmitLimit && EmitLimit != 0) {
+        temp = EmitLimit;
+    }
+    GenerateDynamicEllipse_(InitData->Mtx, temp, InitData->BaseImpulse, InitData->Radius, InitData->RadiusYScale, InitData->ImpScaleXZMin, InitData->ImpScaleXZMax, InitData->ImpScaleYMin, InitData->ImpScaleYMax, 5.0f, InitData->BaseTime, NULL, InstantCollect, 0, -1);
+    if (EmitLimit != 0) {
+        InitData->NumRandomLego -= temp;
+        if (EmitLimit - temp <= 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+extern int LegoAmount[3];
+
+// FUNCTION: BIONICLE 0x48dd00
+void PickupManager::GenerateDynamicEllipse(DYNAMICPICKUPINIT *InitData) {
+    int InstantCollect;
+    int Temp;
+    int Health, Gold;
+
+#define CLAMP100(field) \
+    Temp = (field); \
+    if (Temp > 100) { \
+        Temp = 100; \
+    } \
+    (field) = Temp;
+    CLAMP100(InitData->NumRandomLego)
+    CLAMP100(InitData->NumColLego[0])
+    CLAMP100(InitData->NumColLego[1])
+    CLAMP100(InitData->NumColLego[2])
+    CLAMP100(InitData->NumZamorSpheres[0])
+    CLAMP100(InitData->NumZamorSpheres[1])
+    CLAMP100(InitData->NumZamorSpheres[2])
+#undef CLAMP100
+    Health = 100;
+    if (InitData->NumHealth <= 100) {
+        Health = InitData->NumHealth;
+    }
+    Gold = InitData->NumGoldHealth;
+    InitData->NumHealth = Health;
+    if (Gold > 100) {
+        Gold = 100;
+    }
+    InitData->NumGoldHealth = Gold;
+    if (Gold != 0 && DAT_00652cbc->PlayerHealth > 30.0f) {
+        InitData->NumHealth = Gold + Health;
+        InitData->NumGoldHealth = 0;
+    }
+    if (DAT_00652cbc->PlayerHealth > 50.0f) {
+        if (NuRandFloat() < 0.5f) {
+            InitData->NumHealth = 0;
+            InitData->NumGoldHealth = 0;
+        }
+    }
+    if (Game.GenFlags[0x42] == 0) {
+        InitData->NumColLego[0] += InitData->NumZamorSpheres[0];
+        InitData->NumZamorSpheres[0] = 0;
+        InitData->NumColLego[1] += InitData->NumZamorSpheres[1];
+        InitData->NumZamorSpheres[1] = 0;
+        InitData->NumColLego[2] += InitData->NumZamorSpheres[2];
+        InitData->NumZamorSpheres[2] = 0;
+        Temp = InitData->NumRandomLego;
+        if (Temp > 15) {
+            Temp = 15;
+        }
+        InitData->NumRandomLego -= Temp;
+        InitData->NumColLego[0] += Temp;
+        while (InitData->NumRandomLego >= LegoAmount[2]) {
+            InitData->NumRandomLego -= LegoAmount[2];
+            InitData->NumColLego[2]++;
+        }
+        while (InitData->NumRandomLego >= LegoAmount[1]) {
+            InitData->NumRandomLego -= LegoAmount[1];
+            InitData->NumColLego[1]++;
+        }
+        InitData->NumColLego[1] += InitData->NumRandomLego;
+        InitData->NumRandomLego = 0;
+    }
+    InstantCollect = InitData->InstantCollect;
+    if (DAT_006517c0->InsideAutoPickup((VuVec *)&InitData->Mtx->m[3][0]) != 0) {
+        InstantCollect = 1;
+    }
+    if (InitData->MaskType != 0) {
+        GenerateDynamicEllipse_(InitData->Mtx, 1, InitData->BaseImpulse, InitData->Radius, InitData->RadiusYScale, InitData->ImpScaleXZMin, InitData->ImpScaleXZMax, InitData->ImpScaleYMin, InitData->ImpScaleYMax, 5.0f, InitData->BaseTime, NULL, InstantCollect, InitData->MaskType, -1);
+    }
+    if (InitData->CanisterType != 0) {
+        GenerateDynamicEllipse_(InitData->Mtx, 1, InitData->BaseImpulse, InitData->Radius, InitData->RadiusYScale, InitData->ImpScaleXZMin, InitData->ImpScaleXZMax, InitData->ImpScaleYMin, InitData->ImpScaleYMax, 5.0f, InitData->BaseTime, NULL, InstantCollect, InitData->CanisterType, 3);
+    }
+    if (GenerateDynamicElipseOnStack(InitData, InstantCollect) == 0) {
+        GenerateDynamicEllipseEmitBitsWithLimit(InitData, InstantCollect, 0);
+    }
 }

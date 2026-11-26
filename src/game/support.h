@@ -21,6 +21,7 @@ struct __declspec(align(16)) VuVecData {
 };
 extern VuVecData v000;
 extern VuVecData v111;
+extern VuVecData v010;
 
 void NuGScnRemoveEmpty(NUGSCN **ScenePtrPtr);
 
