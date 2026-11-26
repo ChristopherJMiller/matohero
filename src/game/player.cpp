@@ -4069,6 +4069,13 @@ Limits:
 // GLOBAL: BIONICLE 0x5c878c
 static float VortexScaleLimit = 0.99f;
 
+/* Terrain saves the whole terrain matrix before TerrainCharacter::Move but restores only
+ * its orientation (rows 0-2, 12 dwords): row 3 is Pos, which Move has just updated. */
+struct TerrRot {
+    VuVec Row[3];
+};
+#define TERR_RESTORE_ROT(m) (*(TerrRot *)&TerrMtx() = *(TerrRot *)&(m))
+
 // FUNCTION: BIONICLE 0x48ff30
 void FPSPlayer::Terrain() {
     VuMtx Mtx;
@@ -4158,9 +4165,9 @@ void FPSPlayer::Terrain() {
             ((Creature *)((char *)this + 0x10))->PushVel.w = 1.0f;
             if (Dead == 0) {
                 TerrChar()->Move(EdgeNormal, EdgeHitTimer);
-                TerrMtx() = Mtx;
+                TERR_RESTORE_ROT(Mtx);
             } else {
-                TerrMtx() = Mtx;
+                TERR_RESTORE_ROT(Mtx);
             }
         } else {
             Pos.x = TerrChar()->TargetMove.x + Pos.x;
@@ -4204,7 +4211,7 @@ void FPSPlayer::Terrain() {
         if (Dead == 0) {
             TerrChar()->Move(EdgeNormal, EdgeHitTimer);
         }
-        TerrMtx() = Mtx;
+        TERR_RESTORE_ROT(Mtx);
     }
     ((Creature *)((char *)this + 0x10))->MovePhysicsShadow(Pos);
     TerrChar()->TargetMove = V000;

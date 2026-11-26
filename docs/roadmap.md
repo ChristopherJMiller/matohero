@@ -2844,6 +2844,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `SetCollisioGroups` `0x49fc40`, `AttachRigidBodyData` `0x49fcb0`, three terrain
       setters `0x528c30`–`0x528d40`. Left: `RigidBodyPool::Reset`/`Clear` (DynoSDK).
 
+- [ ] `game/player.cpp` part 9 (a Sonnet worker): every FPSPlayer function now has code.
+      `Process` `0x4995b0` 92%, `ProcessAutoLook` 83%, `ProcessTarget` 72%, `ProcessMove`
+      58%, `Terrain` `0x48ff30` 51%. Run with `--also`: the first run tilted the view; a
+      bisect (`--also` on subsets) found `Terrain`, which copied the whole saved terrain
+      matrix back after `TerrainCharacter::Move` where the original restores only rows 0-2
+      (row 3 is `Pos`, which `Move` had just updated). Fixed; all five hooked, the level
+      plays as with the original's code. New stubs: `CollideWithContextCamera` `0x4717b0`,
+      `GetClimbStrafeMtx` `0x472e50`. `NormaliseRow` stays copied in jiggy.cpp and
+      player.cpp (a shared header copy cost `AddJiggy` 2%).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

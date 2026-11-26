@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A struct copy can be partial in the original**: count the dword moves before writing
+  `a = b` (12 moves after a 16-dword save is rows 0-2 of a matrix only). `FPSPlayer::Terrain`
+  restored all four rows and reset the position `Move` had just computed: wrong in the
+  game, not just in the score.
+- **Caching a repeatedly dereferenced global in a local** (`Avail = Game.LevelsAvailable`):
+  `FPSPlayer::Process` 75% to 92%.
 - **An inlined list `AddTail` plus constructor stores `next = prev = NULL` after the memset,
   then `next = NULL; prev = tail` again**: write both (`SceneManager::AddShockWave` exact).
 - **A member defined `__inline` in the .cpp before its inlined use gives both the out-of-line

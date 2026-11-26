@@ -87,7 +87,9 @@ or identical); everything still mismatching stays the exe's, so the default smok
 runs it. `tools/hook.py --install --also A,B` hooks the named functions (names or prefixes)
 anyway, to check that written-but-mismatching code works in the game. The trace counts only
 calls that come in from the exe, so a function called from other hooked code shows 0 even
-when it runs.
+when it runs. Bisect a broken `--also` run the same way as a broken hook: hook halves of the
+list (2026-11-26: `FPSPlayer::Terrain`, found in three runs, restored a whole matrix where
+the original restores three rows).
 
 **Finding a function that breaks the game:** bisect with `tools/hook.py --skip`. A skipped
 function is unbound in the DLL as well, so the DLL's own callers use the exe's copy. Two

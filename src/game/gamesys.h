@@ -605,7 +605,6 @@ GS_OFFSET(MaxFCompFrames, 0x3b4);
 GS_OFFSET(AviOnPad1, 0x3bc);
 GS_OFFSET(BigBufferFailed, 0x3e0);
 GS_OFFSET(MaxFrameRate, 0x3e4);
-GS_OFFSET(NoAutoLook, 0x3e8);
 GS_OFFSET(UseOriginalGUIScripts, 0x570);
 GS_OFFSET(SkipLanguageSelect, 0x580);
 GS_OFFSET(AutoGui, 0x584);
