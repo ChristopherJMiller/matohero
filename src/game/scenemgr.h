@@ -3,6 +3,7 @@
 
 #include "DynoSDK/VuVec.h"
 #include "things.h"
+#include "Engine/Material.h"
 extern "C" {
 #include "nufpar.h"
 #include "numemblk.h"
@@ -16,6 +17,7 @@ struct RayResult;
 struct Geom;
 struct DynoScene;
 struct KdTerrain;
+struct RigidBody;
 
 /* A kind of shock wave, from the CFG's SHOCKWAVE blocks (PS2: ShockWaveDesc). */
 struct ShockWaveDesc {
@@ -43,9 +45,13 @@ struct ShockWave {
     /* 0x28 */ ShockWaveDesc *Desc;
     /* 0x2c */ TargetInfo *Owner;
     /* 0x30 */ unsigned int DamageFlags;
+    char pad_34[0x40 - 0x34];
+
+    int Process(int NumBodies, RigidBody **BodyList); /* 0x4a0090 (stub) */
 
     static NUMEMBLK *memblk; /* the waves' memory block (0x69a828) */
 };
+typedef char check_ShockWave_size[sizeof(ShockWave) == 0x40 ? 1 : -1];
 typedef char check_ShockWave_Owner[(int)&((ShockWave *)0)->Owner == 0x2c ? 1 : -1];
 
 /* PS2: ShockWaveList (a CSListHeader<ShockWave>). */
@@ -53,6 +59,14 @@ struct ShockWaveList {
     ShockWave *head;
     ShockWave *tail;
     int m_count;
+
+    ShockWaveList() {
+        if (this != NULL) {
+            head = NULL;
+            tail = NULL;
+            m_count = 0;
+        }
+    }
 };
 
 /* The pool of rigid bodies the scene manager hands out (one global at 0x3543174, not decompiled
@@ -72,7 +86,7 @@ extern RigidBodyPool TheBodyPool;
 struct SceneManager : Thing {
     /* 0x08 */ DynoScene *Scene;
     /* 0x0c */ ShockWaveList m_ShockWaves;
-    char pad_18[0x28 - 0x18];
+    /* 0x18 */ Material PlayerMaterial;
 
     static int MAXPAIRS;
     static int MAXCONTACTS;
@@ -93,10 +107,12 @@ struct SceneManager : Thing {
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
     virtual void Render(int Param);
     virtual void Reset();
-    void Initialise(); /* 0x4a0680 (stub) */
+    void Initialise();
+    void SetCollisioGroups(); /* 0x49fc40 (stub) */
+    void AttachRigidBodyData(); /* 0x49fcb0 (stub) */
     void ClearShockWaves();
-    void ProcessShockWaves(); /* 0x4a08d0 (stub) */
-    void ProcessBodies(); /* 0x49ffa0 (stub) */
+    void ProcessShockWaves();
+    void ProcessBodies();
     static void xMaxPairs(NUFPAR *Fp);
     static void xMaxContacts(NUFPAR *Fp);
     static void xMaxConstraints(NUFPAR *Fp);
@@ -114,6 +130,8 @@ struct SceneManager : Thing {
     Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float YScale, float &Tofi, RayResult *Result);
     Geom *RayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result);
 };
+
+typedef char check_SceneManager_size[sizeof(SceneManager) == 0x28 ? 1 : -1];
 
 extern SceneManager *SceneMgr;
 

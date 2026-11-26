@@ -97,6 +97,7 @@ extern NUFPCOMJMP cfgtab_ShootableExtra[3];
 extern NUFPCOMJMP cfgtab_Shootable[52];
 extern NUFPCOMJMP cfgtab_ForceField[7];
 extern NUFPCOMJMP cfgtab_PuzzleCutscene[46];
+extern NUFPCOMJMP cfgtab_Level[48];
 extern NUFPCOMJMP cfgtab_Puzzle[20];
 extern NUFPCOMJMP cfgtab_upgradeWeaponLevels[3];
 extern NUFPCOMJMP cfgtab_upgradeHealthLevels[3];
@@ -1615,6 +1616,97 @@ void xPuzzleCutsceneBegin(NUFPAR *Fp) {
     NuFParPushCom(Fp, cfgtab_PuzzleCutscene);
 }
 
+// GLOBAL: BIONICLE 0x650a40
+static leveldata_s LevelBuf;
+
+/* The level named "Default" (a template the other levels' blocks can start from). */
+// GLOBAL: BIONICLE 0x6509f4
+static leveldata_s *DefaultLev;
+
+// FUNCTION: BIONICLE 0x46ba60
+void DefineLevel(NUFPAR *Fp) {
+    int i;
+    int j;
+
+    Lev = &LevelBuf;
+    memset(Lev, 0, sizeof(leveldata_s));
+    Lev->EnvBright = 0x20000000;
+    Lev->IntEnvBright = -1;
+    Lev->SkydomeIndex[0] = -1;
+    Lev->SkydomeIndex[1] = -1;
+    Lev->FarPlane = -1.0f;
+    Lev->NearPlane = -1.0f;
+    Lev->DesiredZamors = 3000;
+    Lev->NumLevelExtraThings = 0;
+    Lev->BitDepth = 32;
+    Lev->NewToaId = -1;
+    Lev->DefaultGoldAmount = 650;
+    Lev->NumCharAreas = 0;
+    Lev->NumLevelChars = 0;
+    // STRING: BIONICLE 0x5d36d4
+    Lev->CharAreaName[Lev->NumCharAreas] = "Common";
+    Lev->CharAreaStart[Lev->NumCharAreas] = 0;
+    Lev->NumCharAreas++;
+    Lev->CreatureKillY = -500.0f;
+    Lev->MaskCheckpointInitial[0] = 0;
+    Lev->NumMaskCheckpoints = 1;
+    Lev->LevelMusicCount = 0;
+    memset(Lev->LevelMusic, 0, sizeof(Lev->LevelMusic));
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseGameCriticalProgress = 0;
+    for (i = 0; i < 15; i++) {
+        Lev->TintColours[i].Name = NULL;
+        Lev->TintColours[i].Col = -1;
+        Lev->TintColours[i].Mode = -1;
+    }
+    for (i = 0; i < 10; i++) {
+        Lev->TintSplines[i].Name = NULL;
+        Lev->TintSplines[i].InSpline = NULL;
+        Lev->TintSplines[i].OutSpline = NULL;
+        for (j = 0; j < 8; j++) {
+            Lev->TintSplines[i].TintColour[j] = NULL;
+            Lev->TintSplines[i].Alphas[j] = -1.0f;
+        }
+    }
+    for (i = 0; i < 8; i++) {
+        Lev->DayTransitions[i] = 0.0f;
+    }
+    for (i = 0; i < 10; i++) {
+        Lev->AmbSfx[i].Name = NULL;
+        Lev->AmbSfx[i].Vol = 0.0f;
+        Lev->AmbSfx[i].MinTime = -1;
+        Lev->AmbSfx[i].MaxTime = -1;
+        Lev->AmbSfx[i].Timer = 0.0f;
+        Lev->AmbSfx[i].Looping = 0;
+    }
+    for (i = 0; i < 7; i++) {
+        Lev->AmbArea[i].Name = NULL;
+        Lev->AmbArea[i].Vol = 0.0f;
+        for (j = 0; j < 4; j++) {
+            Lev->AmbArea[i].Sfx[j] = NULL;
+        }
+        Lev->AmbArea[i].InSpline = NULL;
+        Lev->AmbArea[i].OutSpline = NULL;
+        Lev->AmbArea[i].Active = 0;
+    }
+    Control = &Lev->LevelControl;
+    Control->ContextCameraInit = NULL;
+    Control->ContextMoveInit = NULL;
+    Control->ShootableInit = NULL;
+    Control->PuzzleInit = NULL;
+    Control->ShootableExtra = NULL;
+    NuFParPushCom(Fp, cfgtab_Level);
+    NuFParGetWord(Fp);
+    Lev->Name = readcfgStringAlloc(Fp->wbuff);
+    // STRING: BIONICLE 0x5d36cc
+    if (NuStrICmp(Lev->Name, "Default") == 0) {
+        DefaultLev = Lev;
+    }
+    for (i = 0; i < 6; i++) {
+        Lev->Lights[i] = DefaultLights;
+    }
+}
+
 // FUNCTION: BIONICLE 0x46c0b0
 void DefineSceneLights(NUFPAR *Fp) {
     char *Name;
@@ -2664,6 +2756,12 @@ void xRigidExplosion(NUFPAR *Fp) {
     }
 }
 
+/* The LIGHTS keyword: a bare jump to DefineSceneLights. */
+// FUNCTION: BIONICLE 0x46d950
+static void xLights(NUFPAR *Fp) {
+    DefineSceneLights(Fp);
+}
+
 // FUNCTION: BIONICLE 0x46d960
 void xPuzzle(NUFPAR *Fp) {
     NuFParGetWord(Fp);
@@ -3067,6 +3165,146 @@ NUFPCOMJMP cfgtab_SceneLight[6] = {
     {"SPECULAR", xSpecular},
     // STRING: BIONICLE 0x5d3420
     {"ENDLIGHTS", xEndLights},
+    {NULL, NULL},
+};
+
+/* The LEVEL block's keywords (the exe has a terminator before the FMV table; the PS2's table
+ * has 46 entries). */
+// GLOBAL: BIONICLE 0x604178
+NUFPCOMJMP cfgtab_Level[48] = {
+    // STRING: BIONICLE 0x5d3418
+    {"STATUS", xStatus},
+    {"PATH", xPath},
+    {"SCENE", xScene},
+    // STRING: BIONICLE 0x5d33f4
+    {"WAITINTROCUTSCENE", xWaitIntroCutscene},
+    // STRING: BIONICLE 0x5d33e0
+    {"CANIGNOREDIFFREMAP", xCanIgnoreRemap},
+    {"INCLUDE", readcfgInclude},
+    // STRING: BIONICLE 0x5d33d8
+    {"RADAR", xRadar},
+    // STRING: BIONICLE 0x5d33d0
+    {"CONTROL", xLevelControl},
+    // STRING: BIONICLE 0x5d33c4
+    {"STARTMASK", xStartMask},
+    // STRING: BIONICLE 0x5d33bc
+    {"NEWTOA", xNewToa},
+    // STRING: BIONICLE 0x5d33b0
+    {"STARTPOS", xStartPos},
+    // STRING: BIONICLE 0x5d33a8
+    {"LIGHTS", xLights},
+    // STRING: BIONICLE 0x5d33a0
+    {"SKIES", xSkies},
+    // STRING: BIONICLE 0x5d339c
+    {"FOG", xWeatherFog},
+    // STRING: BIONICLE 0x5d3390
+    {"FOGCOLOUR", xWeatherFogCol},
+    // STRING: BIONICLE 0x5d3388
+    {"FOGNEAR", xWeatherFogNear},
+    // STRING: BIONICLE 0x5d3380
+    {"FOGFAR", xWeatherFogFar},
+    // STRING: BIONICLE 0x5d3378
+    {"TINT", (nufpcomfn *)NuEmptyFolded},
+    // STRING: BIONICLE 0x5d336c
+    {"TINTCOLOUR", (nufpcomfn *)NuEmptyFolded},
+    // STRING: BIONICLE 0x5d3360
+    {"TINTMODE", (nufpcomfn *)NuEmptyFolded},
+    // STRING: BIONICLE 0x5d3354
+    {"TINTSPLINE", xTintSpline},
+    // STRING: BIONICLE 0x5d3348
+    {"TINT_COLOUR", xTintColour},
+    // STRING: BIONICLE 0x5d3338
+    {"TINT_COLOURPC", xTintColourMatch},
+    // STRING: BIONICLE 0x5d3328
+    {"TINT_COLOUR360", (nufpcomfn *)NuEmptyFolded},
+    // STRING: BIONICLE 0x5d331c
+    {"DAY_NIGHT", xDayNight},
+    // STRING: BIONICLE 0x5d3310
+    {"AMB_AREA", xAmbArea},
+    // STRING: BIONICLE 0x5d3308
+    {"AMB_SFX", xAmbSfx},
+    // STRING: BIONICLE 0x5d32fc
+    {"FARPLANE", xFarPlane},
+    // STRING: BIONICLE 0x5d32f4
+    {"BURNOUT", xBurnoutIntensity},
+    // STRING: BIONICLE 0x5d32e0
+    {"BURNOUTINTENSITY", xBurnoutIntensity},
+    // STRING: BIONICLE 0x5d32cc
+    {"BURNOUTTHRESHOLD", xBurnoutThreshold},
+    // STRING: BIONICLE 0x5d32bc
+    {"BURNOUTFLARE", xBurnoutFlare},
+    // STRING: BIONICLE 0x5d32b0
+    {"ENDLEVEL", xEndLevel},
+    // STRING: BIONICLE 0x5d32a4
+    {"ENVBRIGHT", xEnvBright},
+    // STRING: BIONICLE 0x5d3294
+    {"INTENVBRIGHT", xIntEnvBright},
+    // STRING: BIONICLE 0x5d3288
+    {"BITDEPTH", xBitDepth},
+    {"MUSIC", xMusic}, /* "MUSIC" is pooled: marked in main.cpp */
+    // STRING: BIONICLE 0x5d3274
+    {"SFXPAKFILE", xSfxPakFile},
+    // STRING: BIONICLE 0x5d3268
+    {"EXTRATHING", xLevelExtraThing},
+    // STRING: BIONICLE 0x5d3260
+    {"ZAMORS", xZamorsAmount},
+    // STRING: BIONICLE 0x5d3258
+    {"GOLD", xDefaultGold},
+    // STRING: BIONICLE 0x5d324c
+    {"CHARMEM_PC", xSetCharMem},
+    {"CREATURE", xCreature},
+    // STRING: BIONICLE 0x5d323c
+    {"CREATUREAREA", xCreatureArea},
+    {"GSCENE", xGScene},
+    {"CUTSCENE", xCutscene},
+    // STRING: BIONICLE 0x5d3228
+    {"GUISCRIPT", xGUIScript},
+    {NULL, NULL},
+};
+
+/* The FMV keyword: unreachable from the LEVEL table (it sits after that table's terminator). */
+// GLOBAL: BIONICLE 0x6042f8
+NUFPCOMJMP cfgtab_FMV[2] = {
+    // STRING: BIONICLE 0x5cd5c0
+    {"FMV", xFMV},
+    {NULL, NULL},
+};
+
+/* The PUZZLE block's keywords. */
+// GLOBAL: BIONICLE 0x6047b0
+NUFPCOMJMP cfgtab_Puzzle[20] = {
+    {"END", xEndPuzzle},
+    // STRING: BIONICLE 0x5d2eb4
+    {"REFONLY", xPuzzleReference},
+    // STRING: BIONICLE 0x5d2cc4
+    {"UNLOCKEDBYSHOP", xPuzzleUnlockedBy},
+    // STRING: BIONICLE 0x5d2cb8
+    {"UNLOCKEDBY", xPuzzleUnlockedBy},
+    // STRING: BIONICLE 0x5d2ca8
+    {"UNLOCKEDBYCUT", xPuzzleUnlockedByCut},
+    // STRING: BIONICLE 0x5d2c9c
+    {"COMPLETEDBY", xPuzzleCompletedByUnlockY_},
+    {"SETMESSAGE", xPuzzleSetMessage},
+    // STRING: BIONICLE 0x5d3068
+    {"ADDMESSAGE", xPuzzleAddMessage},
+    {"COLOUR", xPuzzleColour},
+    // STRING: BIONICLE 0x5d2f80
+    {"HIDDEN", xPuzzleHiddenByPuzzleName_},
+    // STRING: BIONICLE 0x5d2c8c
+    {"HIDDENBYSHOOT", xPuzzleHiddenByShootableName_},
+    {"CUTSCENE", (nufpcomfn *)NuEmptyFolded},
+    // STRING: BIONICLE 0x5d2c7c
+    {"CUTSCENEBEGIN", xPuzzleCutsceneBegin},
+    // STRING: BIONICLE 0x5d2d38
+    {"REPEAT", xPuzzleRepeat},
+    // STRING: BIONICLE 0x5d2c70
+    {"REPEATTIME", xPuzzleRepeatTime},
+    // STRING: BIONICLE 0x5d2c60
+    {"SPAWNYOFFSET", xPuzzleYOffset},
+    {"RADAR", xPuzzleRadarVisible_},
+    {"PROGRESS", xPuzzleCritProgress},
+    // STRING: BIONICLE 0x5d2c4c
+    {"RESETTOCHECKPOINT", xPuzzleResetToCheckpoint},
     {NULL, NULL},
 };
 

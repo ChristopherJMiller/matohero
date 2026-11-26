@@ -86,8 +86,10 @@ struct AMB_AREA {
 struct LEVELMUSIC {
     short Track;
     short NumSeek;
-    float Seek[6];
+    float Seek[5];
+    short SeekCurrent;
 };
+typedef char check_LEVELMUSIC_size[sizeof(LEVELMUSIC) == 0x1c ? 1 : -1];
 
 struct NUANGVECS {
     short x;

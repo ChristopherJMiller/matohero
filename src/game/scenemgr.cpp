@@ -2,11 +2,25 @@
 #include "DynoSDK/Engine/DynoScene.h"
 #include "gamesys.h"
 #include "support.h"
+#include "WeaponManager.h"
+#include "pickup.h"
+#include "DynoSDK/Geoms/KdTerrain.h"
+#include "DynoSDK/Toolkit/Memory.h"
+#include "lev.h"
+#include "DynoSDK/Entities/RigidBody.h"
 
 extern "C" {
 #include "numemblk.h"
+#include "nustring.h"
 }
 
+extern NUCAMERA global_camera;
+extern "C" void edbitsRegisterBaseTerrain(void *ter);
+void EdTerrainSetScene(DynoScene *scene, int mode);
+void EdTerrainSetRayTerrain(KdTerrain *terrain);
+void EdTerrainSetTerrain(KdTerrain *terrain);
+extern char *DAT_006509e8;
+extern VARIPTR *DAT_0064ecd0;
 extern ShockWaveDesc **DAT_0069a820;
 extern VARIPTR *ParseBufferPtr;
 extern float FRAMETIME;
@@ -223,4 +237,165 @@ void SceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
 // FUNCTION: BIONICLE 0x4a0970
 void SceneManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
     Initialise();
+}
+
+// FUNCTION: BIONICLE 0x49fee0
+int SceneManager::GetShockWaveId(char *Name) {
+    int i;
+
+    for (i = 0; i < m_NumShockWaveDescs; i++) {
+        if (NuStrICmp(Name, m_ShockWaveDescs[i]->Name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// FUNCTION: BIONICLE 0x4a0810
+void SceneManager::AddShockWave(int Id, VuVec &Pos, TargetInfo *Owner, int DamageFlags) {
+    ShockWave *wave;
+
+    wave = (ShockWave *)NuMemBlkAlloc(ShockWave::memblk);
+    if (wave != NULL) {
+        memset(wave, 0, sizeof(ShockWave));
+        wave->next = NULL;
+        wave->prev = NULL;
+        wave->Pos = Pos;
+        wave->T = 0.0f;
+        wave->R = 0.0f;
+        wave->Desc = m_ShockWaveDescs[Id];
+        wave->Owner = Owner;
+        wave->DamageFlags = DamageGetSourceFlags(Owner) | wave->Desc->DamageFlags | DamageFlags;
+        wave->next = NULL;
+        wave->prev = m_ShockWaves.tail;
+        if (m_ShockWaves.tail != NULL) {
+            m_ShockWaves.tail->next = wave;
+        }
+        m_ShockWaves.tail = wave;
+        if (m_ShockWaves.head == NULL) {
+            m_ShockWaves.head = wave;
+        }
+        m_ShockWaves.m_count++;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4a0a30
+void SceneManager::AddShockWave(char *name, VuVec &Pos, TargetInfo *Owner, int DamageFlags) {
+    int id;
+
+    id = GetShockWaveId(name);
+    if (id != -1) {
+        AddShockWave(id, Pos, Owner, 0);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4a08d0
+void SceneManager::ProcessShockWaves() {
+    RigidBody *bodies[500];
+    int n;
+    ShockWave *wave;
+    ShockWave *next;
+
+    n = Scene->GetAllBodies(500, bodies);
+    for (wave = m_ShockWaves.head; wave != NULL; wave = next) {
+        next = wave->next;
+        if (wave->Process(n, bodies) != 0) {
+            if (wave->next != NULL) {
+                wave->next->prev = wave->prev;
+            } else {
+                m_ShockWaves.tail = wave->prev;
+            }
+            if (wave->prev != NULL) {
+                wave->prev->next = wave->next;
+            } else {
+                m_ShockWaves.head = wave->next;
+            }
+            wave->next = NULL;
+            wave->prev = NULL;
+            m_ShockWaves.m_count--;
+            NuMemBlkFree(ShockWave::memblk, wave);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x49ff30
+void SceneManager::AddTremor(float strength, float inner, float outer, VuVec &Pos) {
+    VuVec campos(global_camera.mtx._30, global_camera.mtx._31, global_camera.mtx._32);
+
+    if (VuVecDist(&Pos, &campos) <= outer && strength > Game.CameraShake) {
+        Game.CameraShake = strength;
+    }
+}
+
+// FUNCTION: BIONICLE 0x49ffa0
+void SceneManager::ProcessBodies() {
+    RigidBody *bodies[500];
+    int n;
+    int i;
+    RigidBodyData *data;
+
+    n = Scene->GetAllBodies(500, bodies);
+    for (i = 0; i < n; i++) {
+        if (!bodies[i]->Sleeping) {
+            data = (RigidBodyData *)bodies[i]->AppData;
+            if (data != NULL) {
+                data->Flags &= ~2;
+            }
+        }
+    }
+}
+
+/* The Dyno SDK's pool (0x2a800 bytes) and the two bump pointers handed to Memory::Initialise. */
+// GLOBAL: BIONICLE 0x670018
+static DynoVariPtr PoolEnd;
+// GLOBAL: BIONICLE 0x670020
+static char PhysicsPool[0x2a800];
+// GLOBAL: BIONICLE 0x69a824
+static DynoVariPtr PoolBegin;
+
+/* The game's Dyno scene (SceneMgr->Scene). */
+// GLOBAL: BIONICLE 0x69a830
+DynoScene *DAT_0069a830;
+
+// FUNCTION: BIONICLE 0x4a05e0
+SceneManager::SceneManager() {
+    Scene = NULL;
+    Type = TT_SCENEMANAGER;
+    SceneMgr = this;
+}
+
+// FUNCTION: BIONICLE 0x4a0680
+void SceneManager::Initialise() {
+    KdTerrain *terrain;
+    VARIPTR *Buffer;
+    int size;
+
+    PoolBegin.addr = (unsigned int)PhysicsPool;
+    PoolEnd.addr = PoolBegin.addr + sizeof(PhysicsPool);
+    Memory::Initialise(PoolBegin, PoolEnd);
+    Scene = new DynoScene(MAXBODIES, MAXPAIRS);
+    DAT_0069a830 = Scene;
+    TheBodyPool.Scene = Scene;
+    Scene->SetTimeStep(1.0f / 30.0f);
+    Scene->SetSolverAccuracy(4);
+    Scene->LoadFromGscene(((leveldata_s *)DAT_006509e8)->Scene);
+    edbitsRegisterBaseTerrain(Scene->GetTerrain());
+    terrain = Scene->GetTerrain();
+    if (terrain != NULL) {
+        terrain->SetFilterMask(1);
+    }
+    PlayerMaterial.Friction = 0.0f;
+    SetCollisioGroups();
+    AttachRigidBodyData();
+    if (PARTTERRAIN != 0) {
+        EdTerrainSetScene(Scene, 2);
+    }
+    terrain = Scene->GetTerrain();
+    EdTerrainSetRayTerrain(terrain);
+    EdTerrainSetTerrain(terrain);
+    Buffer = DAT_0064ecd0;
+    size = NuMemBlkSize(0x40, 8, 0xf);
+    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+    ShockWave::memblk = NuMemBlkCreateEx(0x40, 8, 0xf, Buffer->voidptr);
+    Buffer->intaddr += size;
 }

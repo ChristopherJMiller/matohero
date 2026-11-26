@@ -214,6 +214,13 @@ struct RadarBlipList {
     RadarBlip *tail;
     int count;
 
+    RadarBlipList() {
+        if (this != NULL) {
+            head = NULL;
+            tail = NULL;
+            count = 0;
+        }
+    }
     void Clear(); /* 0x49efb0: frees every blip */
 };
 
@@ -240,7 +247,7 @@ struct RadarManager : Thing {
     void ClearBlips(); /* 0x49eff0 */
     void AddBlip(Creature *cr);
     void AddBlip(PUZZLESEGMENT *seg);
-    RadarBlip *AddBlipInternal(VuVec *vec, int critical); /* 0x49f160 (stub) */
+    RadarBlip *AddBlipInternal(VuVec *vec, int critical);
 };
 typedef char RadarManagerCheck_prog[(int)&((RadarManager *)0)->prog == 0x14 ? 1 : -1];
 typedef char RadarBlipCheck_pos[(int)&((RadarBlip *)0)->pos == 0x10 ? 1 : -1];
