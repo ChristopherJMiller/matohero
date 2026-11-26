@@ -2674,8 +2674,10 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       and its jmp thunks `0x49f860`–`0x49f8c0`, whose targets `0x46ba60`, `0x4053b0`,
       `0x41edb0` have no functions yet; `RadarManager::AddBlipInternal` `0x49f160` (stub).
 
-- [ ] Game functions with no marker at all (found 2026-11-26): every call target in
-      `0x401000`–`0x4b8000` has a marker, but 139 of Ghidra's functions there (68 KB, in
+- [ ] Game functions with no marker at all (found 2026-11-26): 31 call targets in
+      `0x401000`–`0x4b8000` have no marker (an earlier scan said none: its `call` regex never
+      matched llvm-objdump's AT&T `calll`; use `-M intel`), and the engine range has 327.
+      Besides, 139 of Ghidra's functions there (68 KB, in
       ghidra/export/functions.csv) have none: they're reached only through vtables,
       function pointers or `jmp` thunks, so no stub was ever made for them. Some are mis-split
       tails of marked functions. By neighbouring file: player.cpp 28 (~25 KB: the FPSPlayer
@@ -2808,6 +2810,25 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       78% (54 calls); `xLevel` `0x46c6b0` 57% wasn't hooked (readcfg.cpp's thunk is also
       `xLevel`: `--also` by name can't tell them apart). Left: `cfgtab_Puzzle` and the main
       level table `0x604178` (placeholders), `DefineLevel` `0x46ba60` (stub).
+
+- [ ] `game/main.cpp` part 4 (a Sonnet worker): 14 more exact: `main` `0x401ee0` (new
+      biomain.cpp), `MainProcessFrame`, `StartGame` `0x489480` (Ghidra had merged it into
+      `NuMain` because `NuMain` ends in `jmp StartGame`), `LoadStartFn`, `LoadTCRStrings`,
+      `PlayAttract`/`PlayIntro`/`PlayTrailer`, and the PicInPic methods in a new
+      picinpic.cpp (in main.cpp they cost `ProcessScreenDump` its match: the caller learns
+      which registers they keep). Written: `SetOverrides` `0x486810` 95%, `NuMain` 93%,
+      `PicInPic::FindPipWindow` 91%, `PadRecordInit` `0x4877f0` 47%; run at boot with
+      `--also` (the exact `WinMain` calls our `main`, which runs our `NuMain` and
+      `SetOverrides`: the game boots into the level). gamesys.h: two dozen more `Game` fields
+      named from `SetOverrides`' options. New stubs: `InitHardware` `0x4025f0`,
+      `GameSystem::Process` `0x450ec0`, `InitHardwareSFX` `0x4a1250`, `SetPalNtsc`
+      `0x4a3000`, `InitGlobalAllocator` `0x454f30`, `tvProc` `0x525ea0`, the pak-file CFG
+      reader `0x49f990`. Left: `MainRender3d` 85%.
+- [x] offsetmatch.py's layout-noise check also accepts `(DATA)` (2026-11-26): a constant
+      equal to the start of one of our symbols (`or eax, 0x808080` shown as `__pioinfo
+      (DATA)`) is the same artifact as the `(OFFSET)` case, and as with that one the
+      instruction bytes must be identical; only immediates, not memory operands. The main4
+      merge had five such "regressions" (`GUI_GetTextureNow` and others).
 
 ### M3: gameapi (game framework)
 

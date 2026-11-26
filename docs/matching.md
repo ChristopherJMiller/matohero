@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A function in the same file as its caller leaks which registers it keeps**: the caller
+  stops reloading `ecx` around the call. The original's PicInPic methods were a separate
+  object (`ProcessScreenDump` 100% to 97% until they moved to picinpic.cpp).
+- **A last call to a `__declspec(noreturn)` function, with no `return` after it, is a bare
+  `jmp`** (`NuMain`'s `jmp StartGame`); `return f()` isn't. A `jmp` into code that starts
+  with pushes is a separate function Ghidra may have merged.
+- **Scanning llvm-objdump output for calls: use `-M intel`**; AT&T prints `calll`, and a
+  `call\s+0x` pattern silently matches nothing.
 - **A pointer scan over .data finds string bytes too** ("ILE\0", wide "FF"): read the bytes
   before calling an address a jump-table target (`0x454c49`, `0x460046`).
 - **A helper the PS2 inlines can be a real function on the PC, yet the original still expands
