@@ -52,6 +52,8 @@ struct FPSPlayer {
     char pad_674[0x690 - 0x674];
     unsigned int unk690 : 2;
     unsigned int ClimbWallMode : 1;
+    unsigned int WalkWaterMode : 1;
+    unsigned int WalkFireMode : 1;
     char pad_694[0x6e0 - 0x694];
     VuVec Pos;
     char pad_6f0[0xb10 - 0x6f0];

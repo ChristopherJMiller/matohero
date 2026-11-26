@@ -1,5 +1,6 @@
 #include "GuiGame.h"
 #include "gamesys.h"
+#include "help.h"
 #include "lev.h"
 #include "profile.h"
 #include "player.h"
@@ -30,7 +31,6 @@ extern int DAT_00648c40;
 extern float DAT_0064dfd0;
 extern FPSPlayer *DAT_00652cbc;
 extern LevelManager *DAT_006517c0;
-extern char *DAT_006509b8;
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
 #define CreditsData ((char *)DAT_00648c40)
 
@@ -429,7 +429,7 @@ void GUI_GetHintCurrent(GUIWindow *caller, void *destination, int param) {
         if (depth <= 4) {
             *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
             // STRING: BIONICLE 0x5d1194
-            sprintf(text, "%s%i", *(char **)(DAT_006509b8 + 0x1a0), depth + 1);
+            sprintf(text, "%s%i", TheHelp->CurrentHintText, depth + 1);
             *(NUWCHAR **)destination = NuStringTableGetByName(text);
             if (frac < 1.0f) {
                 caller->parent->parent->timeout = 0.0f;
@@ -448,7 +448,7 @@ void GUI_GetNumHelpLines(GUIWindow *caller, void *destination, int param) {
     NumHelpLines = i = 0;
     do {
         i++;
-        sprintf(text, "%s%i", *(char **)(DAT_006509b8 + 0x1a0), i);
+        sprintf(text, "%s%i", TheHelp->CurrentHintText, i);
         if (NuStringTableGetByName(text) == NULL) {
             *(int *)destination = NumHelpLines;
             return;

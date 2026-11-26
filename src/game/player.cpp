@@ -1,4 +1,5 @@
 #include "gamesys.h"
+#include "help.h"
 #include "gui/guimaker/guimaker.h"
 #include "soundmgr.h"
 #include "lev.h"
@@ -26,7 +27,6 @@ extern LevelManager *DAT_006517c0;
 extern char *DAT_006509e8;
 extern Profile TheProfile;
 extern char *DAT_0064dc80;
-extern char *DAT_006509b8;
 extern float DAT_0060598c;
 extern float FRAMETIME;
 extern float CALCPOW_0_05f;
@@ -572,8 +572,8 @@ void FPSPlayer::ProcessCharacters(gamepad_s *GamePad) {
         } else {
             if (InhibitCharacterChange == 0) {
                 if (GamePad->ChangeCharacter && (TheDownloadManager->Toy.Anim_State < 0x16 || TheDownloadManager->Toy.Anim_State > 0x19)) {
-                    if (DAT_006509b8 != 0 && *(short *)(DAT_006509b8 + 0xb0) != -1 && IdealCharacterChangeTimer == 0.0f) {
-                        Slot = *(short *)(DAT_006509b8 + 0xb0);
+                    if (TheHelp != 0 && TheHelp->IdealToa != -1 && IdealCharacterChangeTimer == 0.0f) {
+                        Slot = TheHelp->IdealToa;
                         if (DAT_00652cbc->CurrentCharacterSlot == Slot) {
                             IdealCharacterChangeTimer = CharacterChangeDelay;
                             goto next;
@@ -693,8 +693,8 @@ void FPSPlayer::ProcessCheckpoints(gamepad_s *GamePad) {
 // FUNCTION: BIONICLE 0x497ab0
 int FPSPlayer::PickupMask(int Id, int Flag) {
     if (Flag != 0) {
-        if (DAT_006509b8 != 0) {
-            *(int *)(DAT_006509b8 + 0x194) = Id;
+        if (TheHelp != 0) {
+            TheHelp->PickedMask = Id;
         }
         if (Id == 6) {
             SetAIMessage(AISYS, "MaskCollected", 1.0f, 0);
