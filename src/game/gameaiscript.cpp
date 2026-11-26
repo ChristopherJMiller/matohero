@@ -43,6 +43,7 @@ float GetAIMessage(AIMESSAGESYS *sys, char *name, AIMESSAGE *message);
 #undef AIMESSAGE
 #undef AIAREA
 
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -257,10 +258,7 @@ static float Condition_IsCutScenePlaying(AISYS *aisys, AISCRIPTPROCESS *processo
     if (varg == NULL) {
         return 0.0f;
     }
-    if (((instNUGCUTSCENE *)varg)->is_playing) {
-        return 1.0f;
-    }
-    return 0.0f;
+    return ((instNUGCUTSCENE *)varg)->is_playing ? 1.0f : 0.0f;
 }
 
 // FUNCTION: BIONICLE 0x43cf40
@@ -2890,9 +2888,7 @@ GAMEACT(Dodge) {
         }
         cr->CPad.jump = 1;
         processor->action_timer -= dt;
-        if (processor->action_timer > 0.0f) {
-            return 0;
-        }
+        return processor->action_timer <= 0.0f ? 1 : 0;
     }
     return 1;
 }
@@ -4949,16 +4945,31 @@ GAMEACT(GetLocatorFromGroup) {
                             name = c + 5;
                         } else if (NuStrICmp(params[i], "random") == 0) {
                             randtab_ptr = 1;
-                        } else if (NuStrICmp(params[i], "player_range") == 0) {
-                            player_range = 1;
-                        } else if (NuStrICmp(params[i], "player_hidden") == 0) {
-                            los_check = 1;
-                        } else if (NuStrICmp(params[i], "player_visiable") == 0) {
-                            los_check = 2;
-                        } else if (NuStrICmp(params[i], "player_visible") == 0) {
-                            los_check = 2;
-                        } else if (NuStrICmp(params[i], "nofallback") == 0) {
-                            nofallback = 1;
+                        } else {
+                            // STRING: BIONICLE 0x5cc1cc
+                            if (NuStrICmp(params[i], "player_range") == 0) {
+                                player_range = 1;
+                            } else {
+                                // STRING: BIONICLE 0x5cc1bc
+                                if (NuStrICmp(params[i], "player_hidden") == 0) {
+                                    los_check = 1;
+                                } else {
+                                    // STRING: BIONICLE 0x5cc1ac
+                                    if (NuStrICmp(params[i], "player_visiable") == 0) {
+                                        los_check = 2;
+                                    } else {
+                                        // STRING: BIONICLE 0x5cc19c
+                                        if (NuStrICmp(params[i], "player_visible") == 0) {
+                                            los_check = 2;
+                                        } else {
+                                            // STRING: BIONICLE 0x5cc190
+                                            if (NuStrICmp(params[i], "nofallback") == 0) {
+                                                nofallback = 1;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -5311,6 +5322,762 @@ GAMEACT(CreateSplineCreatures) {
     }
     return 1;
 }
+
+/* A masked copy of the float's bits (the original's inline absolute value). */
+static __inline float FAbsCopy(float f) {
+    int i = *(int *)&f & 0x7fffffff;
+
+    return *(float *)&i;
+}
+
+/* The AI script parameters EngageOpponent and EngageShootable share (processor state:
+ * action_data1 flags, action_data2 shots left, action_data6 hold time, action_data4 fire range,
+ * action_data5 fire interval, action_timer the countdown to the next shot). */
+// FUNCTION: BIONICLE 0x43e120
+GAMEACT(EngageOpponent) {
+    Creature *cr;
+    Creature *opponent;
+    NUVEC dp;
+    float dist;
+    float mover;
+    float goalrange;
+    float randstart;
+    int i;
+    int los;
+    int fof;
+    int set_fire_interval = 0;
+    char *c;
+    unsigned char speed;
+    unsigned char &flags = processor->action_data1;
+    unsigned char &shots = processor->action_data2;
+    float &firerange = processor->action_data4;
+    float &fireinterval = processor->action_data5;
+    unsigned short &holdtime = processor->action_data6;
+    VuVec LocalPos;
+    float az;
+    int num_attacks;
+
+    if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+        return 1;
+    }
+    if (init) {
+        cr->AttackMode = -1;
+        processor->action_data3 = NULL;
+        ai->goalrange = AIFloat_6009dc;
+        flags = 0;
+        shots = 0xff;
+        firerange = 9999.9f;
+        fireinterval = AIFloat_6009e0;
+        holdtime = 0;
+        randstart = NuRandFloat();
+        speed = 0xff;
+        for (i = 0; i < nparams; i++) {
+            if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &speed)) {
+                // STRING: BIONICLE 0x5cbe80
+                c = NuStrIStr(params[i], "firerange=");
+                if (c != NULL) {
+                    firerange = AIParamToFloatEx(ai, processor, c + 10);
+                } else {
+                    // STRING: BIONICLE 0x5cbe74
+                    c = NuStrIStr(params[i], "goalrange=");
+                    if (c != NULL) {
+                        ai->goalrange = AIParamToFloatEx(ai, processor, c + 10);
+                    } else {
+                        c = NuStrIStr(params[i], "minrange=");
+                        if (c != NULL) {
+                            ai->goalrange = AIParamToFloatEx(ai, processor, c + 9);
+                            flags |= 2;
+                        } else {
+                            // STRING: BIONICLE 0x5cbe60
+                            c = NuStrIStr(params[i], "static");
+                            if (c != NULL) {
+                                ai->goalrange = 0.0f;
+                            } else {
+                                // STRING: BIONICLE 0x5cbe54
+                                if (NuStrIStr(params[i], "offscreen") != NULL) {
+                                    flags |= 1;
+                                } else {
+                                    // STRING: BIONICLE 0x5cbe40
+                                    if (NuStrIStr(params[i], "no_fire_in_minicut") != NULL) {
+                                        flags |= 4;
+                                    } else {
+                                        // STRING: BIONICLE 0x5cbe38
+                                        if (NuStrIStr(params[i], "circle") != NULL) {
+                                            ai->clockwise ^= 1;
+                                            flags |= 8;
+                                        } else {
+                                            // STRING: BIONICLE 0x5cbe30
+                                            if (NuStrIStr(params[i], "nolos") != NULL) {
+                                                ai->clockwise ^= 1;
+                                                flags |= 0x80;
+                                            } else {
+                                                // STRING: BIONICLE 0x5cbe20
+                                                c = NuStrIStr(params[i], "fireinterval=");
+                                                if (c != NULL) {
+                                                    fireinterval = AIParamToFloatEx(ai, processor, c + 0xd);
+                                                    set_fire_interval = 1;
+                                                } else {
+                                                    // STRING: BIONICLE 0x5cbe14
+                                                    c = NuStrIStr(params[i], "opponent=");
+                                                    if (c == NULL) {
+                                                        // STRING: BIONICLE 0x5cbe0c
+                                                        c = NuStrIStr(params[i], "instant");
+                                                        if (c != NULL) {
+                                                            randstart = 0.0f;
+                                                        } else {
+                                                            // STRING: BIONICLE 0x5cbe04
+                                                            c = NuStrIStr(params[i], "attack=");
+                                                            if (c != NULL) {
+                                                                cr->AttackMode = (int)AIParamToFloatEx(ai, processor, c + 7);
+                                                            } else {
+                                                                // STRING: BIONICLE 0x5cbdfc
+                                                                c = NuStrIStr(params[i], "shots=");
+                                                                if (c != NULL) {
+                                                                    shots = (int)AIParamToFloatEx(ai, processor, c + 6);
+                                                                } else {
+                                                                    // STRING: BIONICLE 0x5cbdf4
+                                                                    c = NuStrIStr(params[i], "hold=");
+                                                                    if (c != NULL) {
+                                                                        holdtime = (unsigned char)(int)AIParamToFloatEx(ai, processor, c + 5);
+                                                                    } else {
+                                                                        // STRING: BIONICLE 0x5cbde8
+                                                                        if (NuStrIStr(params[i], "ignorefof") != NULL) {
+                                                                            flags |= 0x20;
+                                                                        } else {
+                                                                            // STRING: BIONICLE 0x5cbde0
+                                                                            if (NuStrIStr(params[i], "sync") != NULL) {
+                                                                                flags |= 0x10;
+                                                                            } else {
+                                                                                // STRING: BIONICLE 0x5cbdd8
+                                                                                c = NuStrIStr(params[i], "Attach=");
+                                                                                if (c != NULL) {
+                                                                                    processor->action_data3 = theCreatureManager->FindNamedCreature(c + NuStrLen("Attach="));
+                                                                                } else {
+                                                                                    // STRING: BIONICLE 0x5cbdc8
+                                                                                    if (NuStrIStr(params[i], "HackDontFace") != NULL) {
+                                                                                        flags |= 1;
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (!set_fire_interval) {
+            if (cr->AttackMode != -1) {
+                fireinterval = cr->cdata->Attacks[cr->AttackMode].Cycle;
+            } else {
+                fireinterval = cr->cdata->Attacks[0].Cycle;
+            }
+        }
+        processor->action_timer = randstart * fireinterval;
+        if (speed == 1) {
+            flags |= 0x10;
+        } else if (speed == 0) {
+            flags |= 0x20;
+        }
+    }
+    if (ai->opponent == NULL || ai->opponent->ai == NULL || (opponent = (Creature *)ai->opponent->objptr) == NULL) {
+        return 1;
+    }
+    dist = NuVecDistSqr(&ai->apiobj->pos, &opponent->ApiPos, &dp);
+    if (flags & 0x80) {
+        los = 1;
+    } else {
+        los = theCreatureManager->GotLOS(cr, opponent);
+    }
+    NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&TC_ROW(TERRCHAR(opponent), 3), (NUMTX *)&TERRCHAR(cr)->Mtx);
+    fof = 1;
+    if (LocalPos.z >= -0.5f) {
+        fof = 0;
+    } else {
+        az = FAbsCopy(LocalPos.z);
+        if (LocalPos.x <= 0.0f) {
+            if (LocalPos.x < -az) {
+                fof = 0;
+            }
+        } else if (az < LocalPos.x) {
+            fof = 0;
+        }
+    }
+    if (flags & 0x20) {
+        fof = 1;
+    }
+    if (ai->goalrange == 0.0f || los) {
+        goalrange = ai->goalrange;
+        if (goalrange == 0.0f) {
+            ai->facepos = &opponent->ApiPos;
+            goto timer;
+        }
+    } else {
+        goalrange = 0.1f;
+    }
+    mover = goalrange < CREATURE_AI(opponent)->mover ? goalrange : CREATURE_AI(opponent)->mover;
+    if ((goalrange - AIFloat_6009e4) * (goalrange - AIFloat_6009e4) > dist) {
+        AIMoveInstruction(ai, &CREATURE_AI(opponent)->pathpos, mover, &CREATURE_AI(opponent)->pathinfo, 2, goalrange);
+        ai->speed = ~(flags >> 5) & 1;
+    } else if ((AIFloat_6009e4 + goalrange) * (AIFloat_6009e4 + goalrange) < dist && !(flags & 2)) {
+        AIMoveInstruction(ai, &CREATURE_AI(opponent)->pathpos, mover, &CREATURE_AI(opponent)->pathinfo, 1, goalrange);
+        ai->speed = (flags >> 4) & 1;
+    } else if (flags & 8) {
+        AIMoveInstruction(ai, &CREATURE_AI(opponent)->pathpos, mover, &CREATURE_AI(opponent)->pathinfo, 3, goalrange);
+        ai->speed = (flags >> 4) & 1;
+        cr->CPad.strafe = 1;
+    }
+timer:
+    processor->action_timer = processor->action_timer - dt;
+    if (opponent->ApiDead == 0) {
+        if (flags & 0x40) {
+            cr->GlassDisabledTime = Game.LevelTime + 2.0f;
+            if (processor->action_timer <= 0.0f) {
+                flags &= 0xbf;
+                processor->action_timer = fireinterval;
+            } else {
+                ai->facepos = &opponent->ApiPos;
+                cr->CPad.attacks = 1 << cr->AttackMode;
+            }
+        } else {
+            if (los && dist < firerange * firerange) {
+                if (processor->action_timer <= 1.0f) {
+                    cr->GlassDisabledTime = Game.LevelTime + 2.0f;
+                }
+                if (processor->action_timer <= 0.0f && shots != 0) {
+                    if (cr->CharInst->cur_state.state != cr->cdata->Attacks[cr->AttackMode].Anim
+                        && cr->CharInst->next_state.state != cr->cdata->Attacks[cr->AttackMode].Anim
+                        && (ai->facepos = &opponent->ApiPos, fof != 0)) {
+                        num_attacks = 0;
+                        if (cr->AttackMode == -1) {
+                            if (cr->cdata->Attacks[0].Anim != -1) {
+                                num_attacks++;
+                            }
+                            if (cr->cdata->Attacks[1].Anim != -1) {
+                                num_attacks++;
+                            }
+                            if (cr->cdata->Attacks[2].Anim != -1) {
+                                num_attacks++;
+                            }
+                            if (cr->cdata->Attacks[3].Anim != -1) {
+                                num_attacks++;
+                            }
+                            if (cr->cdata->Attacks[4].Anim != -1) {
+                                num_attacks++;
+                            }
+                            if (cr->cdata->Attacks[5].Anim != -1) {
+                                num_attacks++;
+                            }
+                            if (cr->cdata->Attacks[6].Anim != -1) {
+                                num_attacks++;
+                            }
+                            if (cr->cdata->Attacks[7].Anim != -1) {
+                                num_attacks++;
+                            }
+                            cr->AttackMode = NuRandInt() % num_attacks;
+                        }
+                        if (holdtime > 0) {
+                            processor->action_timer = (float)holdtime;
+                            flags |= 0x40;
+                        } else {
+                            processor->action_timer = fireinterval;
+                        }
+                        cr->CPad.attacks = 1 << cr->AttackMode;
+                        if (shots != 0xff) {
+                            shots--;
+                        }
+                        if (num_attacks != 0) {
+                            cr->AttackMode = -1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (flags & 1) {
+        cr->ai_facepos = NULL;
+    }
+    if (shots == 0 && !(flags & 0x40) && cr->CPad.attacks == 0) {
+        cr->GlassDisabledTime = Game.LevelTime + 1.0f;
+        return cr->CharInst->cur_state.state != cr->cdata->Attacks[cr->AttackMode].Anim;
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x43ea50
+GAMEACT(EngageShootable) {
+    Creature *cr;
+    NUVEC dp;
+    float dist;
+    float goalrange;
+    float randstart;
+    int i;
+    int set_fire_interval = 0;
+    char *c;
+    char *name = NULL;
+    int fof;
+    unsigned char speed;
+    SHOOTABLE *shootable;
+    unsigned char &flags = processor->action_data1;
+    unsigned char &shots = processor->action_data2;
+    float &firerange = processor->action_data4;
+    float &fireinterval = processor->action_data5;
+    unsigned short &holdtime = processor->action_data6;
+    VuVec dir;
+    VuVec LocalPos;
+    VuVec crPos;
+    float az;
+    int num_attacks;
+
+    if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+        return 1;
+    }
+    if (init) {
+        cr->AttackMode = -1;
+        processor->action_data3 = NULL;
+        ai->goalrange = AIFloat_6009dc;
+        flags = 0;
+        shots = 0xff;
+        firerange = 9999.9f;
+        fireinterval = AIFloat_6009e0;
+        holdtime = 0;
+        randstart = NuRandFloat();
+        speed = 0xff;
+        for (i = 0; i < nparams; i++) {
+            if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &speed)) {
+                c = NuStrIStr(params[i], "firerange=");
+                if (c != NULL) {
+                    firerange = AIParamToFloatEx(ai, processor, c + 10);
+                } else {
+                    c = NuStrIStr(params[i], "goalrange=");
+                    if (c != NULL) {
+                        ai->goalrange = AIParamToFloatEx(ai, processor, c + 10);
+                    } else {
+                        c = NuStrIStr(params[i], "minrange=");
+                        if (c != NULL) {
+                            ai->goalrange = AIParamToFloatEx(ai, processor, c + 9);
+                            flags |= 2;
+                        } else {
+                            c = NuStrIStr(params[i], "static");
+                            if (c != NULL) {
+                                ai->goalrange = 0.0f;
+                            } else {
+                                if (NuStrIStr(params[i], "offscreen") != NULL) {
+                                    flags |= 1;
+                                } else {
+                                    if (NuStrIStr(params[i], "no_fire_in_minicut") != NULL) {
+                                        flags |= 4;
+                                    } else {
+                                        if (NuStrIStr(params[i], "circle") != NULL) {
+                                            ai->clockwise ^= 1;
+                                            flags |= 8;
+                                        } else {
+                                            c = NuStrIStr(params[i], "fireinterval=");
+                                            if (c != NULL) {
+                                                fireinterval = AIParamToFloatEx(ai, processor, c + 0xd);
+                                                set_fire_interval = 1;
+                                            } else {
+                                                c = NuStrIStr(params[i], "opponent=");
+                                                if (c == NULL) {
+                                                    c = NuStrIStr(params[i], "instant");
+                                                    if (c != NULL) {
+                                                        randstart = 0.0f;
+                                                    } else {
+                                                        c = NuStrIStr(params[i], "attack=");
+                                                        if (c != NULL) {
+                                                            cr->AttackMode = (int)AIParamToFloatEx(ai, processor, c + 7);
+                                                        } else {
+                                                            c = NuStrIStr(params[i], "shots=");
+                                                            if (c != NULL) {
+                                                                shots = (int)AIParamToFloatEx(ai, processor, c + 6);
+                                                            } else {
+                                                                c = NuStrIStr(params[i], "hold=");
+                                                                if (c != NULL) {
+                                                                    holdtime = (unsigned char)(int)AIParamToFloatEx(ai, processor, c + 5);
+                                                                } else {
+                                                                    c = NuStrIStr(params[i], "name=");
+                                                                    if (c != NULL) {
+                                                                        name = c + NuStrLen("name") + 1;
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (!set_fire_interval) {
+            if (cr->AttackMode != -1) {
+                fireinterval = cr->cdata->Attacks[cr->AttackMode].Cycle;
+            } else {
+                fireinterval = cr->cdata->Attacks[0].Cycle;
+            }
+        }
+        processor->action_timer = randstart * fireinterval;
+        if (speed == 1) {
+            flags |= 0x10;
+        } else if (speed == 0) {
+            flags |= 0x20;
+        }
+        processor->action_data3 = DAT_006517c0->FindShootableByName(name);
+    }
+    shootable = (SHOOTABLE *)processor->action_data3;
+    if (shootable == NULL || shootable->Triggered != 0) {
+        return 1;
+    }
+    dist = NuVecDistSqr(&ai->apiobj->pos, (NUVEC *)&shootable->Mtx.m[3][0], &dp);
+    DrawDebugSphere3((VuVec *)&shootable->Mtx.m[3][0], 1.0f, -1, 0, 2, 2500.0f);
+    NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&shootable->Mtx.m[3][0], (NUMTX *)&TERRCHAR(cr)->Mtx);
+    fof = 1;
+    az = FAbsCopy(LocalPos.z);
+    if ((LocalPos.x > 0.0f && LocalPos.x > az) || -az > LocalPos.x) {
+        fof = 0;
+    }
+    goalrange = ai->goalrange;
+    if (goalrange == 0.0f) {
+        ai->facepos = (NUVEC *)&shootable->Mtx.m[3][0];
+    } else if ((goalrange - AIFloat_6009e4) * (goalrange - AIFloat_6009e4) > dist) {
+        AIMoveInstruction(ai, (NUVEC *)&shootable->Mtx.m[3][0], goalrange, NULL, 2, goalrange);
+        ai->speed = ~(flags >> 5) & 1;
+    } else if ((AIFloat_6009e4 + goalrange) * (AIFloat_6009e4 + goalrange) < dist && !(flags & 2)) {
+        AIMoveInstruction(ai, (NUVEC *)&shootable->Mtx.m[3][0], goalrange, NULL, 1, goalrange);
+        ai->speed = (flags >> 4) & 1;
+    } else if (flags & 8) {
+        AIMoveInstruction(ai, (NUVEC *)&shootable->Mtx.m[3][0], goalrange, NULL, 3, goalrange);
+        ai->speed = (flags >> 4) & 1;
+        cr->CPad.strafe = 1;
+    }
+    dt = processor->action_timer - dt;
+    processor->action_timer = dt;
+    if (shootable->Triggered == 0) {
+        if (flags & 0x40) {
+            if (dt <= 0.0f) {
+                flags &= 0xbf;
+                processor->action_timer = fireinterval;
+                return 0;
+            }
+            ai->facepos = (NUVEC *)&shootable->Mtx.m[3][0];
+            crPos.x = ai->apiobj->pos.x;
+            crPos.y = ai->apiobj->pos.y;
+            crPos.z = ai->apiobj->pos.z;
+            dir = *(VuVec *)&shootable->Mtx.m[3][0] - crPos;
+            TheWeaponManager->FireBullet(cr->cdata->Attacks[cr->AttackMode].BulletType, crPos, dir, NULL, &shootable->Target, 0.0f, 0.0f, 0);
+            return 0;
+        }
+        if (dist < firerange * firerange && dt <= 0.0f && shots != 0
+            && cr->CharInst->cur_state.state != cr->cdata->Attacks[cr->AttackMode].Anim
+            && (ai->facepos = (NUVEC *)&shootable->Mtx.m[3][0], fof != 0)) {
+            num_attacks = 0;
+            if (cr->AttackMode == -1) {
+                if (cr->cdata->Attacks[0].Anim != -1) {
+                    num_attacks++;
+                }
+                if (cr->cdata->Attacks[1].Anim != -1) {
+                    num_attacks++;
+                }
+                if (cr->cdata->Attacks[2].Anim != -1) {
+                    num_attacks++;
+                }
+                if (cr->cdata->Attacks[3].Anim != -1) {
+                    num_attacks++;
+                }
+                if (cr->cdata->Attacks[4].Anim != -1) {
+                    num_attacks++;
+                }
+                if (cr->cdata->Attacks[5].Anim != -1) {
+                    num_attacks++;
+                }
+                if (cr->cdata->Attacks[6].Anim != -1) {
+                    num_attacks++;
+                }
+                if (cr->cdata->Attacks[7].Anim != -1) {
+                    num_attacks++;
+                }
+                cr->AttackMode = NuRandInt() % num_attacks;
+            }
+            if (holdtime > 0) {
+                processor->action_timer = (float)holdtime;
+                flags |= 0x40;
+            } else {
+                processor->action_timer = fireinterval;
+            }
+            cr->CPad.attacks = 1 << cr->AttackMode;
+            if (shots != 0xff) {
+                shots--;
+            }
+            if (num_attacks != 0) {
+                cr->AttackMode = -1;
+                return 0;
+            }
+        }
+    }
+    return 0;
+}
+
+/* A float rounded down (0x43cb40: the CRT's floor on a widened float). */
+// FUNCTION: BIONICLE 0x43cb40
+static float FloorF(float x) {
+    return (float)floor(x);
+}
+
+/* A vector scaled by a count (0x43cb60). */
+// FUNCTION: BIONICLE 0x43cb60
+VuVec ScaleVec(int n, VuVec *v) {
+    float s = (float)n;
+    VuVec r;
+
+    r.x = s * v->x;
+    r.y = s * v->y;
+    r.z = s * v->z;
+    return r;
+}
+
+typedef char OffsetCheck10[offsetof(AIPACKET, movep) == 0xf0 ? 1 : -1];
+
+#define SPLINE ((BIOSPLINE *)processor->action_data3)
+
+// FUNCTION: BIONICLE 0x445090
+GAMEACT(RoodakaMove) {
+    Creature *cr;
+    int i;
+    char *c;
+    unsigned char &iFlags = processor->action_data2;
+    float &fSplinePos = processor->action_data4;
+    float &fJumpDelayInit = processor->action_pos.x;
+    float &fJumpDelay = processor->action_pos.y;
+    float &fJumpTime = processor->action_pos.z;
+    float fSplineSize;
+    float fLeftDistSq;
+    float fRightDistSq;
+    float fCurrentDistSq;
+    VuVec vTargetPos;
+    VuVec *vMove;
+    float t;
+    float inv;
+
+    if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+        return 1;
+    }
+    if (init) {
+        iFlags = 0;
+        fJumpDelayInit = 0.0f;
+        fJumpDelay = 0.0f;
+        fJumpTime = 0.0f;
+        processor->action_data3 = NULL;
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc344
+            c = NuStrIStr(params[i], "spline=");
+            if (c != NULL) {
+                // STRING: BIONICLE 0x5cc404
+                ((GameAI *)DAT_0064dc80)->GetAllSplinePaths(c + 1 + NuStrLen("spline"), (BIOSPLINE **)&processor->action_data3, 1);
+            } else {
+                // STRING: BIONICLE 0x5cc3f8
+                c = NuStrIStr(params[i], "jumpdelay");
+                if (c != NULL) {
+                    fJumpDelay = fJumpDelayInit = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("jumpdelay"));
+                } else {
+                    // STRING: BIONICLE 0x5cc3ec
+                    c = NuStrIStr(params[i], "jumptime");
+                    if (c != NULL) {
+                        fJumpTime = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("jumptime"));
+                    } else {
+                        // STRING: BIONICLE 0x5cc3e4
+                        if (NuStrICmp(params[i], "topjump") == 0) {
+                            iFlags |= 0x10;
+                        } else {
+                            // STRING: BIONICLE 0x5cc3dc
+                            if (NuStrICmp(params[i], "topdrop") == 0) {
+                                iFlags |= 0x20;
+                            } else if (NuStrICmp(params[i], "jump") == 0) {
+                                iFlags |= 1;
+                            } else {
+                                // STRING: BIONICLE 0x5cc3d4
+                                if (NuStrICmp(params[i], "hold") == 0) {
+                                    iFlags |= 2;
+                                } else if (NuStrICmp(params[i], "start") == 0) {
+                                    iFlags |= 4;
+                                } else if (NuStrICmp(params[i], "end") == 0) {
+                                    iFlags |= 8;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (SPLINE == NULL) {
+        return 0;
+    }
+    fSplineSize = (float)SPLINE->NumPoints;
+    VuVec vCurrentPos = cr->GetFootPos();
+    if (fJumpDelay > 0.0f) {
+        dt = fJumpDelay - dt;
+        if (dt <= 0.0f) {
+            dt = 0.0f;
+        }
+        fJumpDelay = dt;
+    }
+    if (iFlags & 4) {
+        if (!init) {
+            return 1;
+        }
+        FindBestSplinePoint(SPLINE, 1.0f, &vCurrentPos, 0);
+        TERRCHAR(cr)->SetPos(vCurrentPos);
+        return 1;
+    }
+    if (iFlags & 8) {
+        if (!init) {
+            return 1;
+        }
+        FindBestSplinePoint(SPLINE, fSplineSize, &vCurrentPos, 0);
+        TERRCHAR(cr)->SetPos(vCurrentPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
+        return 1;
+    }
+    if (iFlags & 1) {
+        if (init) {
+            fSplinePos = FindBestSplineKVal3d(SPLINE, &vCurrentPos);
+            if (!(iFlags & 2)) {
+                fSplinePos = FloorF(fSplinePos + 0.9f);
+                FindBestSplinePoint(SPLINE, fSplinePos, &TERRCHAR(cr)->Velocity, 0);
+                *(PushVec *)&TERRCHAR(cr)->Velocity -= vCurrentPos;
+                t = fJumpTime - fJumpDelay;
+                if (t == 0.0f) {
+                    t = 1.0f;
+                }
+                inv = 1.0f / t;
+                TERRCHAR(cr)->Velocity.x = inv * TERRCHAR(cr)->Velocity.x;
+                TERRCHAR(cr)->Velocity.y = inv * TERRCHAR(cr)->Velocity.y - t * cr->AIGravityAccel * 0.5f;
+                TERRCHAR(cr)->Velocity.z = inv * TERRCHAR(cr)->Velocity.z;
+                if (FloorF(fSplinePos + 0.5f) + 0.1f >= SPLINE->NumPoints) {
+                    TERRCHAR(cr)->Velocity.x = 0.0f;
+                    TERRCHAR(cr)->Velocity.y = 0.0f;
+                    TERRCHAR(cr)->Velocity.z = 0.0f;
+                    TERRCHAR(cr)->Velocity.w = 1.0f;
+                    AIScriptSetStateByName(processor, "GetInPosition");
+                    return 1;
+                }
+            }
+        }
+        if (!(iFlags & 2)) {
+            // STRING: BIONICLE 0x5cc398
+            cr->RequestSpecialAnim("lighthouse_jump", "attack", 0.5f, 5.0f);
+        } else {
+            // STRING: BIONICLE 0x5cc3a8
+            cr->RequestSpecialAnim("lighthouse_idle", "attack", 0.5f, -1.0f);
+        }
+        if ((iFlags & 2) || TERRCHAR(cr)->Velocity.y >= -0.5f) {
+            if (fJumpDelay != 0.0f) {
+                return 0;
+            }
+            FindBestSplinePoint(SPLINE, fSplinePos, &vTargetPos, 0);
+            ai->movep.x = vTargetPos.x;
+            ai->movep.y = vTargetPos.y;
+            ai->movep.z = vTargetPos.z;
+            return 0;
+        }
+        if (FloorF(fSplinePos + 0.5f) >= SPLINE->NumPoints) {
+            // STRING: BIONICLE 0x5cc3b8
+            AIScriptSetStateByName(processor, "GetInPosition");
+        }
+        return 1;
+    }
+    if (iFlags & 0x10) {
+        if (init) {
+            FindBestSplinePoint(SPLINE, 1.0f, &TERRCHAR(cr)->Velocity, 0);
+            *(PushVec *)&TERRCHAR(cr)->Velocity -= vCurrentPos;
+            t = fJumpTime - fJumpDelay;
+            if (t == 0.0f) {
+                t = 1.0f;
+            }
+            TERRCHAR(cr)->Velocity.x = 0.0f;
+            TERRCHAR(cr)->Velocity.z = 0.0f;
+            TERRCHAR(cr)->Velocity.y = TERRCHAR(cr)->Velocity.y / t - t * cr->AIGravityAccel * 0.5f;
+        }
+        cr->RequestSpecialAnim("lighthouse_jump", "attack", 0.5f, 5.0f);
+        fSplinePos = FindBestSplineKVal3d(SPLINE, &vCurrentPos);
+        if (0.9f <= fSplinePos) {
+            TERRCHAR(cr)->Velocity.x = 0.0f;
+            TERRCHAR(cr)->Velocity.y = 0.0f;
+            TERRCHAR(cr)->Velocity.z = 0.0f;
+            TERRCHAR(cr)->Velocity.w = 1.0f;
+        }
+        return 0;
+    }
+    if (iFlags & 0x20) {
+        if (init) {
+            FindBestSplinePoint(SPLINE, fSplineSize, &vTargetPos, 0);
+            TERRCHAR(cr)->SetPos(vTargetPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
+            TERRCHAR(cr)->Velocity.x = 0.0f;
+            TERRCHAR(cr)->Velocity.y = 0.0f;
+            TERRCHAR(cr)->Velocity.z = 0.0f;
+            TERRCHAR(cr)->Velocity.w = 1.0f;
+        }
+        cr->RequestSpecialAnim("lighthouse_jump", "attack", 0.5f, 5.0f);
+        FindBestSplinePoint(SPLINE, 0.0f, &vTargetPos, 0);
+        if (vCurrentPos.y > vTargetPos.y) {
+            return 0;
+        }
+        // STRING: BIONICLE 0x5cc38c
+        cr->RequestSpecialAnim("topdropland", "attack", 0.5f, -1.0f);
+        vCurrentPos.y = vTargetPos.y;
+        TERRCHAR(cr)->SetPos(vCurrentPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
+        TERRCHAR(cr)->Velocity.x = 0.0f;
+        TERRCHAR(cr)->Velocity.y = 0.0f;
+        TERRCHAR(cr)->Velocity.z = 0.0f;
+        TERRCHAR(cr)->Velocity.w = 1.0f;
+        return 1;
+    }
+    {
+        VuVec vLeft;
+        VuVec vRight;
+
+        vTargetPos = ((Creature *)((char *)DAT_00652cbc + 0x10))->GetFootPos();
+        fSplinePos = FindBestSplineKVal3d(SPLINE, &vCurrentPos);
+        FindBestSplinePoint(SPLINE, fSplinePos, &vCurrentPos, 0);
+        DrawDebugSphere3(&vCurrentPos, 1.0f, 0xff, 0, 2, 2500.0f);
+        FindBestSplinePoint(SPLINE, fSplinePos - 0.2f, &vLeft, 0);
+        DrawDebugSphere3(&vLeft, 1.0f, 0xff, 0, 2, 2500.0f);
+        FindBestSplinePoint(SPLINE, fSplinePos + 0.2f, &vRight, 0);
+        DrawDebugSphere3(&vRight, 1.0f, 0xff, 0, 2, 2500.0f);
+        fCurrentDistSq = VuVecDistSqr(&vTargetPos, &vCurrentPos);
+        fLeftDistSq = VuVecDistSqr(&vTargetPos, &vLeft) - fCurrentDistSq;
+        fRightDistSq = VuVecDistSqr(&vTargetPos, &vRight) - fCurrentDistSq;
+        cr->CPad.strafe = 0;
+        if (fRightDistSq > fLeftDistSq && fRightDistSq > 0.01f) {
+            vMove = &vRight;
+        } else if (fLeftDistSq > fRightDistSq && fLeftDistSq > 0.01f) {
+            vMove = &vLeft;
+        } else {
+            vMove = NULL;
+        }
+        if (vMove != NULL) {
+            AIMoveInstruction(ai, (NUVEC *)vMove, 0.0f, NULL, 1, 0.0f);
+            cr->CPad.strafe = 1;
+        }
+    }
+    ai->facepos = (NUVEC *)((char *)DAT_00652cbc + 0x4c);
+    return 0;
+}
+#undef SPLINE
 
 /* StrafeAttack's state (PC .bss 0x64dd08-0x64dd18). */
 // GLOBAL: BIONICLE 0x64dd08
@@ -5668,15 +6435,18 @@ GAMEACT(CnxController) {
                                                     } else {
                                                         off_open = 1;
                                                     }
-                                                } else if (NuStrIStr(params[i], "OBSTACLE_CLOSED") != NULL) {
-                                                    if (on) {
-                                                        on_open = 0;
-                                                    } else {
-                                                        off_open = 0;
-                                                    }
                                                 } else {
-                                                    // STRING: BIONICLE 0x5cc4cc
-                                                    *flags |= NuStrICmp(c, "BLOCK") == 0 ? 0x80000000 : 0;
+                                                    // STRING: BIONICLE 0x5cc4f0
+                                                    if (NuStrIStr(params[i], "OBSTACLE_CLOSED") != NULL) {
+                                                        if (on) {
+                                                            on_open = 0;
+                                                        } else {
+                                                            off_open = 0;
+                                                        }
+                                                    } else {
+                                                        // STRING: BIONICLE 0x5cc4cc
+                                                        *flags |= NuStrICmp(c, "BLOCK") == 0 ? 0x80000000 : 0;
+                                                    }
                                                 }
                                             }
                                         }
@@ -5707,10 +6477,13 @@ GAMEACT(CnxController) {
                         // STRING: BIONICLE 0x5cc4e0
                         if (NuStrICmp(str, "lastframe-1") == 0) {
                             fromframe = -2;
-                        } else if (NuStrICmp(str, "lastframe") == 0) {
-                            fromframe = -1;
                         } else {
-                            fromframe = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, str);
+                            // STRING: BIONICLE 0x5cc4d4
+                            if (NuStrICmp(str, "lastframe") == 0) {
+                                fromframe = -1;
+                            } else {
+                                fromframe = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, str);
+                            }
                         }
                         if (NuStrICmp(c, "lastframe-1") == 0) {
                             toframe = -2;
@@ -6217,10 +6990,6 @@ GAMEACT(CreateCreatures) {
 }
 
 /* Actions not decompiled yet: stubs in src/stubs/ (named Action_<script name>). */
-#define GAMEACT_EXT(n) int Action_##n(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char **params, int nparams, int init, float dt)
-GAMEACT_EXT(EngageOpponent);
-GAMEACT_EXT(EngageShootable);
-GAMEACT_EXT(RoodakaMove);
 extern "C" int Action_OverrideAnimation(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char **params, int nparams, int init, float dt);
 
 /* The AI conditions registered with the interpreter (RegisterAIScriptConditions). */
