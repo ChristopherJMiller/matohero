@@ -33,7 +33,6 @@ extern char *DAT_006509e8;
 extern LevelManager *DAT_006517c0;
 extern float FRAMETIME;
 char *readcfgStringAlloc(char *String);
-extern char *DAT_0064d410;
 extern "C" int multithreaded;
 extern GUIMaker *theGuiMaker;
 void NuGScnRemoveEmpty(NUGSCN **ScenePtrPtr);
@@ -498,8 +497,8 @@ instNUGCUTSCENE *CutSceneInfo::GetLevelCutSceneInst(MemoryBuffer &Mem) {
             if (sceneinfo != NULL) {
                 scene = sceneinfo->gscene;
             }
-            if (DAT_0064d410 != NULL) {
-                debris = *(int *)(DAT_0064d410 + 0x1ce0);
+            if (TheEffectsManager != NULL) {
+                debris = TheEffectsManager->ParticlePage;
             } else {
                 debris = 0;
             }
@@ -1877,10 +1876,10 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
             }
             csi->lastminutefixup = 1;
             DAT_00648c60 = 0;
-            if (DAT_0064d410 == NULL) {
+            if (TheEffectsManager == NULL) {
                 debris = 0;
             } else {
-                debris = *(int *)(DAT_0064d410 + 0x1ce0);
+                debris = TheEffectsManager->ParticlePage;
             }
             NuGCutSceneFixUp(csi->gcutscene, scene, NULL, debris);
             if (DAT_00648c60 != 0) {

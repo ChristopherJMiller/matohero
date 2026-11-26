@@ -297,7 +297,7 @@ extern PART *Part;
 extern ADDPART Default_ADDPART;
 
 void ResetParts(void);
-void InitParts(int maxparts, VARIPTR *ptr);
+void InitParts(int maxparts, VARIPTR *ptr, VARIPTR *endptr);
 void NewPartRotation(PART *part);
 void NewPartOrderedRotation(PART *part);
 void PartTimeSlip(void);
@@ -317,6 +317,12 @@ PART *AddPart(ADDPART *ap);
 void UpdatePartEmits(float frametime);
 void UpdateParts(float frametime);
 void DrawParts(int paused);
+
+/* edpart.c: the effect pages (levels load theirs). */
+int edpartLoadPage(char *file, char list, NUGSCN *base_scene);
+void edpartStartPage(char pageid);
+void edpartStopPage(char pageid);
+void edpartClearPage(char pageid);
 
 /* PS2: another file's (collision against terrain), not decompiled yet. */
 void CastPart(PART *part, float time);

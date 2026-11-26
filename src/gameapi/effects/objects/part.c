@@ -92,7 +92,7 @@ void ResetParts(void) {
 
 /* Sets up the part array in the buffer and clears the types and emitters. */
 // FUNCTION: BIONICLE 0x4ff920
-void InitParts(int maxparts, VARIPTR *ptr) {
+void InitParts(int maxparts, VARIPTR *ptr, VARIPTR *endptr) {
     int i;
     int j;
 

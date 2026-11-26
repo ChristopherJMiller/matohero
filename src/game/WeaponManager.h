@@ -211,8 +211,4 @@ struct WeaponManager : Thing {
 int DamageGetSourceFlags(TargetInfo *Owner);
 unsigned int GetDamageType(struct nufpar_s *Fp); /* reads the damage type names of a config line */
 
-/* Request the cutscenes a bullet's effects need (0x42e2b0, 0x42e350; not decompiled yet). */
-void LoadBulletCutscenes(BULLETDEF *Bullet, int Slot, VARIPTR *Buffer, VARIPTR *End);
-void LoadBulletNameCutscenes(char *Name, int Mode, int Slot, VARIPTR *Buffer, VARIPTR *End);
-
 #endif

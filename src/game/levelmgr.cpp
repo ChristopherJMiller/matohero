@@ -47,7 +47,6 @@ extern GUIMaker *theGuiMaker;
 extern int DAT_006517c4;
 extern int DAT_006517d8;
 extern int DAT_006517dc;
-extern char *DAT_0064d410;
 extern int *DAT_0064dc44;
 struct VuVecData;
 extern VuVecData v010;
@@ -1159,10 +1158,10 @@ int LevelManager::IsPuzzleCompleted(PUZZLE *Puzzle) {
 // FUNCTION: BIONICLE 0x473fc0
 void LevelManager::FindFootPrints() {
     // STRING: BIONICLE 0x5d38f0
-    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &FootSpecials[0], "Halo1", 0);
-    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &FootSpecials[1], "Halo1", 0);
-    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &FootSpecials[2], "Halo1", 0);
-    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &FootSpecials[3], "Halo1", 0);
+    NuSpecialFind(TheEffectsManager->GeneralScene, &FootSpecials[0], "Halo1", 0);
+    NuSpecialFind(TheEffectsManager->GeneralScene, &FootSpecials[1], "Halo1", 0);
+    NuSpecialFind(TheEffectsManager->GeneralScene, &FootSpecials[2], "Halo1", 0);
+    NuSpecialFind(TheEffectsManager->GeneralScene, &FootSpecials[3], "Halo1", 0);
 }
 
 // FUNCTION: BIONICLE 0x474cc0
@@ -1355,53 +1354,53 @@ void LevelManager::FindHalo() {
         m_NewHaloScaleX[i] = 1.0f;
         m_NewHaloScaleY[i] = 1.0f;
     }
-    if (DAT_0064d410 != NULL) {
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[0][0], "Halo1", 0);
+    if (TheEffectsManager != NULL) {
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[0][0], "Halo1", 0);
         // STRING: BIONICLE 0x5d3a3c
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[0][1], "Halo2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[0][1], "Halo2", 0);
         // STRING: BIONICLE 0x5d3a30
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[1][0], "Halo_Red1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[1][0], "Halo_Red1", 0);
         // STRING: BIONICLE 0x5d3a24
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[1][1], "Halo_Red2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[1][1], "Halo_Red2", 0);
         // STRING: BIONICLE 0x5d3a18
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[2][0], "Halo_Blue1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[2][0], "Halo_Blue1", 0);
         // STRING: BIONICLE 0x5d3a0c
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[2][1], "Halo_Blue2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[2][1], "Halo_Blue2", 0);
         // STRING: BIONICLE 0x5d3a00
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[3][0], "Halo_Green1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[3][0], "Halo_Green1", 0);
         // STRING: BIONICLE 0x5d39f4
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[3][1], "Halo_Green2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[3][1], "Halo_Green2", 0);
         // STRING: BIONICLE 0x5d39e8
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[4][0], "Halo_White1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[4][0], "Halo_White1", 0);
         // STRING: BIONICLE 0x5d39dc
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[4][1], "Halo_White2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[4][1], "Halo_White2", 0);
         // STRING: BIONICLE 0x5d39d0
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[5][0], "Halo_Brown1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[5][0], "Halo_Brown1", 0);
         // STRING: BIONICLE 0x5d39c4
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[5][1], "Halo_Brown2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[5][1], "Halo_Brown2", 0);
         // STRING: BIONICLE 0x5d39b8
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[6][0], "Halo_Black1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[6][0], "Halo_Black1", 0);
         // STRING: BIONICLE 0x5d39ac
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[6][1], "Halo_Black2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[6][1], "Halo_Black2", 0);
         // STRING: BIONICLE 0x5d399c
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[7][0], "Halo_BossMask1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[7][0], "Halo_BossMask1", 0);
         // STRING: BIONICLE 0x5d398c
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[7][1], "Halo_BossMask2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[7][1], "Halo_BossMask2", 0);
         // STRING: BIONICLE 0x5d3974
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[9][0], "HALO_canisterSilver1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[9][0], "HALO_canisterSilver1", 0);
         // STRING: BIONICLE 0x5d395c
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[9][1], "HALO_canisterSilver2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[9][1], "HALO_canisterSilver2", 0);
         // STRING: BIONICLE 0x5d3948
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[10][0], "HALO_canisterGold1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[10][0], "HALO_canisterGold1", 0);
         // STRING: BIONICLE 0x5d3934
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[10][1], "HALO_canisterGold2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[10][1], "HALO_canisterGold2", 0);
         // STRING: BIONICLE 0x5d391c
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[8][0], "HALO_bossVulnerable1", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[8][0], "HALO_bossVulnerable1", 0);
         // STRING: BIONICLE 0x5d3904
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_NewHaloObj[8][1], "HALO_bossVulnerable2", 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &m_NewHaloObj[8][1], "HALO_bossVulnerable2", 0);
     }
     // STRING: BIONICLE 0x5d38f8
-    NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &m_HaloLightObj, "LightShaft", 0);
+    NuSpecialFind(TheEffectsManager->GeneralScene, &m_HaloLightObj, "LightShaft", 0);
     CurrentCriticalProgressSuppressed = 0;
     CurrentCriticalProgressSet = 0;
 }
@@ -2683,7 +2682,7 @@ void LevelManager::ShootableManualDraw(SHOOTABLE *Shoot) {
     rd.cols[1].r = rd.cols[1].g = rd.cols[1].b = 0.0f;
     rd.cols[2].r = rd.cols[2].g = rd.cols[2].b = 0.0f;
     DAT_006517c0->SetLights(&rd.cols[0], &rd.dirs[0], &rd.cols[1], &rd.dirs[1], &rd.cols[2], &rd.dirs[2], (NUVEC *)&rd.amb, &rd.specular_dir, rd.specular_intensity);
-    NuSpecialForceMtl(*(NUMTL **)(DAT_0064d410 + 0x1f4));
+    NuSpecialForceMtl(TheEffectsManager->EffectMtl[0]);
     for (i = 0; i < Shoot->NumOriginalObj; i++) {
         if (Shoot->OriginalObj[i] != NULL && Shoot->OriginalObj[i]->GetVisibility() == 0) {
             Shoot->OriginalObj[i]->Render();
@@ -3106,7 +3105,7 @@ void LevelManager::InitShootable() {
     int i;
 
     for (Init = LEV->LevelControl.ShootableInit; Init != NULL; Init = Init->Next) {
-        Init->DetonatePartId = ((EffectsManager *)DAT_0064d410)->GetPartDebris(Init->DetonatePartName);
+        Init->DetonatePartId = TheEffectsManager->GetPartDebris(Init->DetonatePartName);
         for (i = 0; i < 3; i++) {
             if (Init->DetonateParticleName[i] != NULL) {
                 Init->DetonateParticleId[i] = LookupDebrisEffectPage(Init->DetonateParticleName[i], 0);
@@ -3127,7 +3126,7 @@ void LevelManager::InitShootable() {
     }
     for (edShootableInit = (SHOOTABLEINIT *)DAT_0064d400.GetNextObject(NULL); edShootableInit != NULL;
          edShootableInit = (SHOOTABLEINIT *)DAT_0064d400.GetNextObject(edShootableInit)) {
-        edShootableInit->DetonatePartId = ((EffectsManager *)DAT_0064d410)->GetPartDebris(edShootableInit->DetonatePartName);
+        edShootableInit->DetonatePartId = TheEffectsManager->GetPartDebris(edShootableInit->DetonatePartName);
     }
     // STRING: BIONICLE 0x5d3a54
     sniper_particle = LookupDebrisEffectPage("sniper_glint", 0);

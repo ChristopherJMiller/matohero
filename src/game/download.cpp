@@ -47,9 +47,6 @@ extern VARIPTR *DAT_0064ecd0;
 extern int DAT_005fa70c;
 extern CreatureData CData;
 int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End);
-void LoadBulletCutscenes(BULLETDEF *Bullet, int Slot, VARIPTR *Buffer, VARIPTR *End);
-void LoadBulletNameCutscenes(char *Name, int Mode, int Slot, VARIPTR *Buffer, VARIPTR *End);
-extern char *DAT_0064d410;
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
 #define CURLEV ((leveldata_s *)DAT_006509e8)
 /* creaturedata_s members lev.h keeps in its padding. */
@@ -1410,10 +1407,10 @@ void WeaponResidentManager::BgProc(DOWNLOADINFO *Info) {
                             TheProfile.Preferences.Field18 == 0 ? NULL : (char *)"hr_");
         FIX_BODY_MATERIALS(Attrib->CharDef);
         Attrib = CHARATTR_WEAPON(Char, Info->BGParamA);
-        if (Attrib->BulletType != 0 && TheWeaponManager != NULL && DAT_0064d410 == NULL) {
-            LoadBulletCutscenes(TheWeaponManager->GetBulletDef(Attrib->BulletType), Slot, &Perm->BufferPntr, &Perm->BufferEnd);
-        } else if (Attrib->BulletTypeName != NULL && DAT_0064d410 == NULL) {
-            LoadBulletNameCutscenes(Attrib->BulletTypeName, 2, Slot, &Perm->BufferPntr, &Perm->BufferEnd);
+        if (Attrib->BulletType != 0 && TheWeaponManager != NULL && TheEffectsManager == NULL) {
+            EffectsManager::AddtoWeaponVFXLoadList(TheWeaponManager->GetBulletDef(Attrib->BulletType), Slot, &Perm->BufferPntr, &Perm->BufferEnd);
+        } else if (Attrib->BulletTypeName != NULL && TheEffectsManager == NULL) {
+            EffectsManager::AddtoWeaponVFXLoadList(Attrib->BulletTypeName, 2, Slot, &Perm->BufferPntr, &Perm->BufferEnd);
         } else {
             theCutSceneManager->LoadingGlobal(&Perm->BufferPntr, &Perm->BufferEnd, Slot);
             Bullet = TheWeaponManager->GetBulletDef(Attrib->BulletType);

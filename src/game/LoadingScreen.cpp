@@ -1,3 +1,4 @@
+#include "effectsmgr.h"
 #include "LoadingScreen.h"
 #include "main.h"
 #include "gamesys.h"
@@ -296,7 +297,6 @@ static float LEVBOSSPTLPOSD[4] = {-0.95f, -0.2f, 0.0f, 1.0f};
 // GLOBAL: BIONICLE 0x604f60
 static float LEVBOSSPTLPOSE[4] = {-1.1f, 0.0f, 0.0f, 1.0f};
 int ZonePirakaType(int slot);
-extern char *DAT_0064d410; /* the effects manager */
 void TidyMtx(VuMtx *Mtx);
 extern unsigned int DAT_006518d4;
 extern int DAT_006518d8;
@@ -1437,7 +1437,7 @@ void NewStatusGoldCanisters::Render() {
     VuMtx Mtx;
     float s;
 
-    if (DAT_0064d410 != NULL && Stage != 0 && NewStatusAllDone == 0 && SubCanisterId != -1 && Stage != 5) {
+    if (TheEffectsManager != NULL && Stage != 0 && NewStatusAllDone == 0 && SubCanisterId != -1 && Stage != 5) {
         s = GOLDOBJSCALE * SubCanisterScale;
         GridSize = GGRIDSIZE;
         s = s * GGRIDSIZE;
@@ -1455,7 +1455,7 @@ void NewStatusGoldCanisters::Render() {
         NuMtxRotateX((NUMTX *)&Mtx, SubCanisterAngX);
         *(VuVec *)Mtx.m[3] = *(VuVec *)SubCanisterMtx.m[3];
         TidyMtx(&Mtx);
-        NuSpecialDrawAt((NUHSPECIAL *)(DAT_0064d410 + 0x128), (NUMTX *)&Mtx);
+        NuSpecialDrawAt(&TheEffectsManager->LegoObj[19], (NUMTX *)&Mtx);
     }
 }
 
@@ -1466,7 +1466,7 @@ void NewStatusSilverCanisters::Render() {
     int Draw;
     int i;
 
-    if (DAT_0064d410 != NULL && Stage != 0 && NewStatusAllDone == 0) {
+    if (TheEffectsManager != NULL && Stage != 0 && NewStatusAllDone == 0) {
         if (SubCanisterId != -1 && Stage != 5) {
             s = SILOBJSCALE * SubCanisterScale;
             GridSize = SGRIDSIZE;
@@ -1485,7 +1485,7 @@ void NewStatusSilverCanisters::Render() {
             NuMtxRotateX((NUMTX *)&Mtx, SubCanisterAngX);
             *(VuVec *)Mtx.m[3] = *(VuVec *)SubCanisterMtx.m[3];
             TidyMtx(&Mtx);
-            NuSpecialDrawAt((NUHSPECIAL *)(DAT_0064d410 + 0x11c), (NUMTX *)&Mtx);
+            NuSpecialDrawAt(&TheEffectsManager->LegoObj[18], (NUMTX *)&Mtx);
         }
         if (ICONCANISTERDRAW != 0) {
             Draw = 0;
@@ -1509,7 +1509,7 @@ void NewStatusSilverCanisters::Render() {
                 Mtx.m[2][1] = Mtx.m[2][1] * s;
                 Mtx.m[2][2] = Mtx.m[2][2] * s;
                 TidyMtx(&Mtx);
-                NuSpecialDrawAt((NUHSPECIAL *)(DAT_0064d410 + 0x11c), (NUMTX *)&Mtx);
+                NuSpecialDrawAt(&TheEffectsManager->LegoObj[18], (NUMTX *)&Mtx);
             }
         }
     }
@@ -1563,7 +1563,7 @@ void NewStatusAchievements::Render() {
     float s;
 
     i = 0;
-    if (DAT_0064d410 != NULL && NewStatusAllDone == 0 && Stage != 0) {
+    if (TheEffectsManager != NULL && NewStatusAllDone == 0 && Stage != 0) {
         Indx = 0;
         for (; i < 49; i += 7) {
             for (j = 0; j < 7; j++) {
@@ -1585,7 +1585,7 @@ void NewStatusAchievements::Render() {
                         Mtx.m[3][2] = Mtx.m[3][2] + QUESTIONOFF;
                     }
                     TidyMtx(&Mtx);
-                    NuSpecialDrawAt((NUHSPECIAL *)(DAT_0064d410 + 8 + VisualAchievements[Indx] * 0xc), (NUMTX *)&Mtx);
+                    NuSpecialDrawAt(&TheEffectsManager->AchievementObj[VisualAchievements[Indx]], (NUMTX *)&Mtx);
                 }
                 Indx++;
             }
@@ -1605,7 +1605,7 @@ void NewStatusAchievements::Render() {
             NuMtxRotateY((NUMTX *)&Mtx, SubAchievementAngY);
             VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)SubAchievementMtx.m[3], GridSize);
             TidyMtx(&Mtx);
-            NuSpecialDrawAt((NUHSPECIAL *)(DAT_0064d410 + 8 + NewAchievements[SubAchievementId] * 0xc), (NUMTX *)&Mtx);
+            NuSpecialDrawAt(&TheEffectsManager->AchievementObj[NewAchievements[SubAchievementId]], (NUMTX *)&Mtx);
         }
         if (DRAWTARGETPOS != 0) {
             s = GridSize;
@@ -1625,7 +1625,7 @@ void NewStatusAchievements::Render() {
             NuMtxRotateZ((NUMTX *)&Mtx, ANGZ);
             VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)&TARGETSCREENPOS, GridSize);
             TidyMtx(&Mtx);
-            NuSpecialDrawAt((NUHSPECIAL *)(DAT_0064d410 + 0x38), (NUMTX *)&Mtx);
+            NuSpecialDrawAt(&TheEffectsManager->AchievementObj[4], (NUMTX *)&Mtx);
         }
     }
 }

@@ -98,6 +98,10 @@ void edppHighlightNearest(void);
 void edppRender(void);
 void edppDrawCursor(void);
 void edppDeleteEffect(int effectid);
+int edppLoadPage(char *file, char list, NUGSCN *base_scene);
+void edppStartPage(char pageid);
+void edppStopPage(char pageid);
+void edppClearPage(char pageid);
 
 /* gameapi/gamelib/debris.c / debris_pc.c functions the editor calls (PS2 names). */
 void DebrisOrientation(int key, short rotz, short roty);

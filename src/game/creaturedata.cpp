@@ -55,7 +55,6 @@ struct MOVEANIMFUNCNAMETOFUNC {
 
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
-extern char *DAT_0064d410; /* the effects manager (its scene pointer is at +0x21c) */
 extern float CALCPOW_0_1f;
 extern NAMEID ColourList[18];
 extern VARIPTR *ParseBufferPtr;
@@ -2177,9 +2176,9 @@ void CreatureData::FixUpCreatureData(creaturedata_s *CData) {
         for (i = 0; i < 8; i++) {
             CData->Attacks[i].BulletType = TheWeaponManager->FindBulletType(CData->Attacks[i].BulletName);
             if (CData->Attacks[i].BulletType != 0 && TheWeaponManager) {
-                LoadBulletCutscenes(TheWeaponManager->GetBulletDef(CData->Attacks[i].BulletType), -1, NULL, NULL);
+                EffectsManager::AddtoWeaponVFXLoadList(TheWeaponManager->GetBulletDef(CData->Attacks[i].BulletType), -1, NULL, NULL);
             } else if (CData->Attacks[i].BulletName) {
-                LoadBulletNameCutscenes(CData->Attacks[i].BulletName, 2, -1, NULL, NULL);
+                EffectsManager::AddtoWeaponVFXLoadList(CData->Attacks[i].BulletName, 2, -1, NULL, NULL);
             }
         }
         if (CData->ShieldVFX.Name) {
@@ -2219,11 +2218,11 @@ void CreatureData::FixUpCreatureData(creaturedata_s *CData) {
             CData->BounceSFX.Id = GetSfxId(CData->BounceSFX.Name);
         }
         for (i = 0; i < CData->NumLegoParts; i++) {
-            CData->LegoParts[i].Id = ((EffectsManager *)DAT_0064d410)->GetPartDebris(CData->LegoParts[i].Name);
+            CData->LegoParts[i].Id = TheEffectsManager->GetPartDebris(CData->LegoParts[i].Name);
         }
         memset(&iterator, 0, sizeof(iterator));
         while (charbaseIteratePOIData(CData->CharDef, Creature::PoiObjectCallback, &iterator, (void **)&poiobject) != 0) {
-            if (NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &poiobject->obj, poiobject->name, 0) == 0) {
+            if (NuSpecialFind(TheEffectsManager->GeneralScene, &poiobject->obj, poiobject->name, 0) == 0) {
                 NuSpecialFind(LEV->Scene, &poiobject->obj, poiobject->name, 0);
             }
         }

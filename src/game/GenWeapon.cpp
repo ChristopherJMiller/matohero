@@ -26,7 +26,6 @@ extern "C" {
 /* Other files' globals (placeholders in src/stubs/ under their addresses). */
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
-extern char *DAT_0064d410; /* the effects manager */
 extern char *DAT_0063a2cc;
 extern LevelManager *DAT_006517c0;
 extern TargetManager *TheTargetManager;
@@ -224,7 +223,7 @@ void GenWeapon::InitWeapon(weapattrib_s *_WeapAttrib) {
             WeapAttrib->LegoWeapon = 1;
         }
         for (i = 0; i < WeapAttrib->NumMuzzleObj; i++) {
-            NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &WeapAttrib->MuzzleObj[i], WeapAttrib->MuzzleObjName[i], 0);
+            NuSpecialFind(TheEffectsManager->GeneralScene, &WeapAttrib->MuzzleObj[i], WeapAttrib->MuzzleObjName[i], 0);
         }
         for (i = 0; i < WeapAttrib->NumMuzzleVfx; i++) {
             WeapAttrib->MuzzleVfx[i] = VFX_GetByName(WeapAttrib->MuzzleVfxName[i]);
@@ -767,11 +766,11 @@ void GenWeapon::PoiSnapBeam(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
     int i;
 
     Inst = TheDownloadManager->Toy.BodyCharInst[TheDownloadManager->Toy.GetCurrentBody()];
-    if (Inst != NULL && WeapAttrib != NULL && DAT_0064d410 != NULL && *(int *)(DAT_0064d410 + 0x284) >= 0) {
-        VFX_GetMtx(*(int *)(DAT_0064d410 + 0x284), (NUMTX *)&mtx);
+    if (Inst != NULL && WeapAttrib != NULL && TheEffectsManager != NULL && TheEffectsManager->PlasMgr.Plasma_instances[0].m_PlasmaVfxHandle >= 0) {
+        VFX_GetMtx(TheEffectsManager->PlasMgr.Plasma_instances[0].m_PlasmaVfxHandle, (NUMTX *)&mtx);
         VuVec move = *(VuVec *)&FirePositionMtx.m[3] - *(VuVec *)&mtx.m[3];
         for (i = 0; i < 4; i++) {
-            VFX_OffsetPos(*(int *)(DAT_0064d410 + 0x284 + i * 0x2d4), (NUVEC *)&move);
+            VFX_OffsetPos(TheEffectsManager->PlasMgr.Plasma_instances[i].m_PlasmaVfxHandle, (NUVEC *)&move);
         }
     }
 }
@@ -855,7 +854,7 @@ void GenWeapon::PoiTendril(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
     }
     pSlot->PosB = (VuVec *)&poiMtx[poi->id].m[3][0];
     pSlot->MidEffect = 0;
-    ((SquiggleMgr *)(DAT_0064d410 + 0x1960))->Add((int)pSlot, pSlot->iSquigID, *pSlot->PosA, *pSlot->PosB, TheWeaponManager->GetBulletDef(pWpnAttr->BulletType), 0.2f);
+    TheEffectsManager->SquigMgr.Add((int)pSlot, pSlot->iSquigID, *pSlot->PosA, *pSlot->PosB, TheWeaponManager->GetBulletDef(pWpnAttr->BulletType), 0.2f);
 }
 
 // FUNCTION: BIONICLE 0x453d40

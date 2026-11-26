@@ -29,7 +29,6 @@ extern "C" {
 
 /* Other files' globals (placeholders in src/stubs/ under their addresses). */
 extern char *DAT_006509e8; /* the level's data (leveldata_s) */
-extern char *DAT_0064d410;
 extern VARIPTR *DAT_0064ecd0;
 extern FPSPlayer *DAT_00652cbc;
 extern int gui_text_raised_65245c;
@@ -182,14 +181,14 @@ WeaponManager::WeaponManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     BulletIndxCount = 0;
     Def = BulletDefs;
     for (i = 0; i < NumBulletTypes; i++, Def++) {
-        NuSpecialFind(*(NUGSCN **)(DAT_0064d410 + 0x21c), &Def->Object, Def->ObjName, 0);
+        NuSpecialFind(TheEffectsManager->GeneralScene, &Def->Object, Def->ObjName, 0);
         for (j = 0; j < Def->NumTrailParticles; j++) {
             Def->TrailParticle[j] = LookupDebrisEffectPage(Def->TrailParticleName[j], 0);
         }
         Def->TendrilMtl = -1;
         Def->BeamParticle = LookupDebrisEffectPage(Def->BeamParticleName, 0);
         Def->HitParticle = LookupDebrisEffectPage(Def->HitParticleName, 0);
-        Def->HitPart = ((EffectsManager *)DAT_0064d410)->GetPartDebrisPageOnly(Def->HitPartName, 0);
+        Def->HitPart = TheEffectsManager->GetPartDebrisPageOnly(Def->HitPartName, 0);
         Def->BeamVfx = VFX_GetByName(Def->BeamVfxName);
         Def->MuzzleVfx = VFX_GetByName(Def->MuzzleVfxName);
         Def->PlasmaVfx = VFX_GetByName(Def->PlasmaVfxName);
@@ -419,9 +418,9 @@ void WeaponManager::DrawWeaponEffect(BULLETDEF *BulletDef, VuVec *source_pos, Vu
         }
     }
     if (BulletDef->HitPart != -1) {
-        ((EffectsManager *)DAT_0064d410)->AddShotPart(BulletDef->HitPart, target_pos);
+        TheEffectsManager->AddPartDebris(BulletDef->HitPart, target_pos);
         if (DAT_006517c0->GetReflectionPos(*target_pos, ReflectionPos) != 0) {
-            ((EffectsManager *)DAT_0064d410)->AddShotPart(BulletDef->HitPart, &ReflectionPos);
+            TheEffectsManager->AddPartDebris(BulletDef->HitPart, &ReflectionPos);
         }
     }
 }
@@ -1011,7 +1010,7 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                 Bullet->AttachedParticleHandle = -1;
                 Bullet->AttachedReflectedParticleHandle = -1;
                 if (Bullet->Def->Lego != 0) {
-                    Bullet->Obj = (NUHSPECIAL *)(DAT_0064d410 - 4) + (LegoIndx + Bullet->Def->Lego * 6);
+                    Bullet->Obj = (NUHSPECIAL *)((char *)TheEffectsManager - 4) + (LegoIndx + Bullet->Def->Lego * 6);
                     Bullet->ColourId = (char)DAT_00652cbc->CurrentCharacterSlot;
                 }
                 LegoIndx++;
@@ -1546,9 +1545,9 @@ void WeaponManager::ProcessBullets() {
                     }
                 }
                 if (Bullet->Def->HitPart != -1) {
-                    ((EffectsManager *)DAT_0064d410)->AddShotPart(Bullet->Def->HitPart, (VuVec *)&Bullet->Mtx.m[3][0]);
+                    TheEffectsManager->AddPartDebris(Bullet->Def->HitPart, (VuVec *)&Bullet->Mtx.m[3][0]);
                     if (Bullet->RequiresReflection) {
-                        ((EffectsManager *)DAT_0064d410)->AddShotPart(Bullet->Def->HitPart, (VuVec *)&Bullet->ReflectionMtx.m[3][0]);
+                        TheEffectsManager->AddPartDebris(Bullet->Def->HitPart, (VuVec *)&Bullet->ReflectionMtx.m[3][0]);
                     }
                 }
                 if (Bullet->Def->DetonateVfx != -1) {

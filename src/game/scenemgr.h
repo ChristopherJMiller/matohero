@@ -11,6 +11,7 @@ struct TargetInfo;
 struct RayResult;
 struct Geom;
 struct DynoScene;
+struct KdTerrain;
 
 struct SceneManager {
     char pad_00[0x8];
@@ -19,24 +20,14 @@ struct SceneManager {
     void AddTremor(float strength, float inner, float outer, VuVec &Pos);
     void AddShockWave(int Id, VuVec &Pos, TargetInfo *Owner, int DamageFlags);
     int GetShockWaveId(char *Name);
+    KdTerrain *GetTerrain();
     Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float YScale, float &Tofi, RayResult *Result);
     Geom *RayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result);
 };
 
 extern SceneManager *SceneMgr;
 
-/* The bullet beams (PS2: SquiggleMgr, 0x380; at 0x1960 in the PC's EffectsManager, 0x19d0
- * on the PS2). */
-struct bulletdef_s;
-struct SquiggleMgr {
-    int Add(int UniqueId, int &Indx, VuVec &A, VuVec &B, bulletdef_s *pDef, float fValidTime);
-};
-
-/* The effects manager (instance DAT_0064d410, not decompiled yet). */
-struct EffectsManager {
-    int GetPartDebris(char *Name);
-    int GetPartDebrisPageOnly(char *Name, int PageId);
-    void AddShotPart(int Part, VuVec *Pos);
-};
+/* The effects manager and its beams are in effectsmgr.h. */
+#include "effectsmgr.h"
 
 #endif

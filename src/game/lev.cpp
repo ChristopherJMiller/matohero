@@ -1,3 +1,4 @@
+#include "effectsmgr.h"
 #include "lev.h"
 #include "gamesys.h"
 #include "soundmgr.h"
@@ -28,7 +29,6 @@ extern char *DAT_006509e8;
 extern NAMEID CDiffCreNameList[4];
 extern NAMEID LevTypeConvertList[11];
 extern CreatureData CData;
-extern RIGIDEXPLOSION *DAT_0064d414;
 extern NAMEID BossCDataNameList[13];
 extern LevelManager *DAT_006517c0;
 extern int *DAT_0064dc44;
@@ -2230,7 +2230,7 @@ void xRigidExplosion(NUFPAR *Fp) {
     RIGIDEXPLOSION *prev;
 
     prev = 0;
-    pointer = DAT_0064d414;
+    pointer = EffectsManager::RigidExplosion;
     if (pointer != 0) {
         while (pointer != 0) {
             prev = pointer;
@@ -2243,7 +2243,7 @@ void xRigidExplosion(NUFPAR *Fp) {
     if (prev != 0) {
         prev->next = pointer;
     } else {
-        DAT_0064d414 = pointer;
+        EffectsManager::RigidExplosion = pointer;
     }
     if (pointer != 0) {
         memset(pointer, 0, sizeof(RIGIDEXPLOSION));

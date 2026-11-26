@@ -1,3 +1,4 @@
+#include "effectsmgr.h"
 #include "frontend.h"
 #include "main.h"
 
@@ -70,7 +71,6 @@ extern NAMEID BossCDataNameList[13];
 extern float DAT_00605970;
 /* A debug switch of the front end's: draw the scenes' bounds once (PS2: DrawSceneBounds?). */
 extern int DAT_0064dc40;
-extern char *DAT_0064d410;
 extern TargetManager *TheTargetManager;
 extern CHARACTERATTRIB DAT_0063a7c0[6];
 
@@ -2841,7 +2841,7 @@ void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
     }
     if (DAT_0064dc40 != 0) {
         ((void (*)(NUGSCN *))NuEmptyFolded)(*(NUGSCN **)(DAT_006509e8 + 0xc));
-        ((void (*)(void *))NuEmptyFolded)(*(void **)(DAT_0064d410 + 0x21c));
+        ((void (*)(void *))NuEmptyFolded)(TheEffectsManager->GeneralScene);
         DAT_0064dc40 = 0;
     }
     if (DAT_00652cbc != NULL && DAT_00652cbc->InFrontEnd == 0) {
