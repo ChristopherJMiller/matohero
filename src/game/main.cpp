@@ -524,7 +524,7 @@ void InitCharBase() {
                  CB_CHARMAXANIMFLAGS, 200, CB_CHARMAXINSTS, 0x4e, CB_CHARMAXPOIREQS, 0x180,
                  CB_CHARMAXANIMPOIS, 0x898, CB_ALLOC, Func_49f790, CB_STRINGALLOC, readcfgStringAlloc,
                  CB_APPDATAALLOC, CreatureData::AppDataAlloc, CB_APPDATAPARSE, CreatureData::AppDataParse,
-                 CB_USEPAKFILE, Game.CharUsePakFile, CB_DONTUSEPAKFILE, Game.CharDontUsePakFile, CB_MODULE,
+                 CB_USEPAKFILE, Game.OnlyUsePakFile, CB_DONTUSEPAKFILE, Game.DontUsePakFile, CB_MODULE,
                  &CharModuleC, CB_MODULE, &CharModuleB, CB_MODULE, &CharModuleVfx, CB_END);
     InitCharBaseWeapons();
     InitCharBaseToys();

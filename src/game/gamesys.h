@@ -323,8 +323,8 @@ struct GameSystem {
     char pad_580[0x8];
     /* 0x588 */ int BuildInfo;
     char pad_58c[0x18];
-    /* 0x5a4 */ int CharDontUsePakFile; /* charbaseInit's CB_DONTUSEPAKFILE value */
-    /* 0x5a8 */ int CharUsePakFile;     /* ... and CB_USEPAKFILE's */
+    /* 0x5a4 */ int DontUsePakFile; /* PC only, command line: charbaseInit's CB_DONTUSEPAKFILE; GameAI turns AiSysUsePackFile off */
+    /* 0x5a8 */ int OnlyUsePakFile; /* PC only, command line: charbaseInit's CB_USEPAKFILE; GameAI's AiSysOnlyUsePakFile */
     /* 0x5ac */ int CreaturePhysics;
     /* 0x5b0 */ int ForcePlayerOpponent; /* PS2 0x594 */
     /* 0x5b4 */ int StringsLoaded;
@@ -338,7 +338,8 @@ struct GameSystem {
     /* 0x5d4 */ int Field5d4; /* PC only */
     /* 0x5d8 */ float LastAnaloguePadStoreVals[2][2];
     /* 0x5e8 */ int PadAnalogueIgnoreState[2];
-    char pad_5f0[0xc0];
+    char pad_5f0[0x80];
+    /* 0x670 */ char CmdLineLevel[0x40]; /* PC only: a level name from the command line (GameAI::LoadLevelData) */
     /* 0x6b0 */ int CreatureDiffLevels[32][3][2];
     /* 0x9b0 */ creaturedata_s *CreatureDiffRemaps[18]; /* PS2 [3][6] */
     /* 0x9f8 */ creaturedata_s *CreatureColourRemaps[18]; /* PS2 [3][6] */
@@ -554,8 +555,8 @@ GS_OFFSET(SortPrioritySky, 0x574);
 GS_OFFSET(SortPriorityHorizon, 0x578);
 GS_OFFSET(SortPrioritySpecular, 0x57c);
 GS_OFFSET(BuildInfo, 0x588);
-GS_OFFSET(CharDontUsePakFile, 0x5a4);
-GS_OFFSET(CharUsePakFile, 0x5a8);
+GS_OFFSET(DontUsePakFile, 0x5a4);
+GS_OFFSET(OnlyUsePakFile, 0x5a8);
 GS_OFFSET(CreaturePhysics, 0x5ac);
 GS_OFFSET(ForcePlayerOpponent, 0x5b0);
 GS_OFFSET(StringsLoaded, 0x5b4);
@@ -568,6 +569,7 @@ GS_OFFSET(AttractFadeOut, 0x5cc);
 GS_OFFSET(Field5d4, 0x5d4);
 GS_OFFSET(LastAnaloguePadStoreVals, 0x5d8);
 GS_OFFSET(PadAnalogueIgnoreState, 0x5e8);
+GS_OFFSET(CmdLineLevel, 0x670);
 GS_OFFSET(CreatureDiffLevels, 0x6b0);
 GS_OFFSET(CreatureDiffRemaps, 0x9b0);
 GS_OFFSET(CreatureColourRemaps, 0x9f8);

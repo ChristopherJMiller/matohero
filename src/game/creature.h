@@ -449,6 +449,7 @@ struct Creature {
     int GetHitAnim(int flags);
     void GetDeathAnim(int flags, int &deathanim, int &fallanim, float &cycletime);
     VuVec GetFootPos();
+    void TargetDamage(int Damage, int DamageType, int HitLocation, TargetInfo *Aggressor, int Flags, VuVec *Impulse);
     void GetAimDirection(VuVec &FirePos, int BulletType, float Delay, VuVec &vAimDirOut);
     void GetFootMtx(VuMtx *Mtx);
     int IsInvulnerable();

@@ -29,6 +29,7 @@ extern "C" {
 }
 #include "terrchar.h"
 #include "player.h"
+#include "gameai.h"
 
 /* game/cutscn.cpp (PS2: Bionicle.ps2/cutscn.cpp): 0x41dc40-0x4218b0. */
 
@@ -78,11 +79,6 @@ extern "C" float GetAIMessage(AIMESSAGESYS_s *sys, char *name, AIMESSAGE *messag
 #define LEVELCOMPLETEMSG (*(AIMESSAGE **)((char *)DAT_006517c0 + 0x8e0))
 
 /* The creature manager and creatures (other files' classes; only what cutscn.cpp calls). */
-
-/* The AI system's creature lookup by name (PS2: GameAI::FindAIByName, 0x439ec0). */
-struct GameAI {
-    char *FindAIByName(char *name);
-};
 
 // GLOBAL: BIONICLE 0x648c50
 CutSceneManager *theCutSceneManager;
@@ -729,7 +725,7 @@ void CutSceneManager::CheckProxies() {
         p--;
         gobj = NULL;
         if (DAT_0064dc80 != NULL) {
-            c = ((GameAI *)DAT_0064dc80)->FindAIByName(p->name);
+            c = (char *)((GameAI *)DAT_0064dc80)->FindAIByName(p->name);
             if (c != NULL) {
                 gobj = *(NUHGOBJ **)(*(char **)(c + 0x560) + 0x1c);
             }
