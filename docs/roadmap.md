@@ -2987,6 +2987,23 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       constructors/accessors needing their classes; gui/vfx `0x523380`–`0x52d6xx`,
       `0x531770`.
 
+- [ ] Engine stubs part 1 (`0x4b8000`-`0x530000`, a Sonnet worker): 43 stubs removed, 33 more
+      exact. New files: edtools/edmain.c (the editor's camera, menu and render), edsubsys.cpp
+      (`EdSystem`), edlevel/edterr.cpp, edspecial.cpp (`SpecialObjectManager`, the
+      `EdObjectNameControl` constructor: in its own .cpp so its base constructor isn't
+      inlined), eddraw.cpp (`EdDrawLine`), charsys/cstbr.c (`tbrRelease`); the charsys POI
+      callbacks and module setters (merged with part 2's tracking effects: one global per
+      address, `numTrackingVFX`/`PLT`/`numLoopingSFX` non-static); apisave.c's
+      `TriggerAutoSave`; `MenuCallSystemOptions` `0x526490` (name ours);
+      `GenDebIndexBounceY` and `edrtlDrawLights` to exact (`edrtlDrawLight` takes `n` in
+      eax). Written, run with `--also` (the level plays): the three charsys `*Fixup` (42-56%),
+      `edmainProcess` 50%, `SaveSystemInitialiseEx` 96%, `loadsaveCallEachFrame` 93%,
+      `SolveQuadratic` 87%; not run: the EdDraw* and edrtl draw functions (editor only).
+      Left: `edpartDrawCursor` (~4.7 KB), `edppDrawCursor` (~5.5 KB), `edrtlDrawRTLInfo`,
+      `EffectsEdDrawTimeline`, `CastPart` `0x528e40`, `GetButtonIconString` (needs
+      `0x526a20`/`0x526700`), the nuconfig parser group `0x5277b0`-`0x528c20` (write the file
+      at once: register arguments), `SpecialInstance`'s constructor.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

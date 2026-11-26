@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`new T` with an out-of-line constructor gets an SEH frame under /EHsc; declaring the
+  constructor `throw()` removes it** (`SpecialObjectManager::CreateObject` 77% to 98%).
+- **A `__declspec(align(16))` local matrix reproduces `and esp, -16`** (`charvfxPoiCB`), and
+  `__declspec(align(8)) int it[2]` an `and esp, -8` iterator (`charvfxFixup`).
+- **Calling a function folded into `NuEmptyFolded` with float arguments from C needs a
+  prototyped function-pointer cast** (an unprototyped call promotes floats to double).
 - **In C (/Ob1), a non-static function inlines into its neighbours only when defined
   `__inline`, and then still keeps its out-of-line copy** (`PCShadowViewInit` 3% to exact).
 - **Making a helper `static` can give it register arguments the original's cdecl helper
