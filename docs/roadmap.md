@@ -2356,6 +2356,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       constructor/destructor need `FPSPlayer : Thing, Creature` (Creature at +0x10) for EH:
       player.h is flat; `0x48e950`/`0x48e960`/`0x48e980` are register-convention helpers.
 
+- [ ] `game/WeaponManager.cpp` part 3 (a Sonnet worker): the last stubs replaced.
+      `DamageTarget` `0x4b34f0` exact; `FireBullet` 56% and `ProcessBullets` 50% written
+      (functionally; frames/registers differ), `BulletComplexMove` 33% to 79%. WeaponManager.h
+      has `VuMtxAt : VuMtx` (the identity-plus-translation constructor, `0x419ad0`, kept out
+      of VuVec.h: a constructor on `VuMtx` shifted the GetManifoldTerrain* matches). Raw
+      offsets left: the player's `TargetInfo` (`DAT_00652cbc` +0x890), the firing creature's
+      +0x10/+0x604/+0x6c0/+0x6d0/+0x710. New stub: `SceneManager::AddShockWave(int Id, ...)`
+      `0x4a0810`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

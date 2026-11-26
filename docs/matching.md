@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Don't add a constructor to a widely used math type for one caller**: a `VuMtx` constructor
+  shifted `GetManifoldTerrainBox`/`Convex`; a derived `VuMtxAt` with its own constructor in
+  the using header didn't (`FireBullet`).
+- **`Dir * t + Pos` into a local is two temporaries in the original**: `TempDir = Dir * t;
+  TempPos = TempDir + Pos; Out = TempPos;` (`FireBullet`, `ProcessBullets`).
 - **A float local used once gets forwarded into the call; used twice it keeps its slot**
   (`GUI_DrawBossHealthIcon`: named `barsize`/`barHeight` 93%, inline 87%).
 - **An x87 sum's operand order can follow where an operand was first computed**:
