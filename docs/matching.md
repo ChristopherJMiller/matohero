@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Shrinking an oversized array can expose an undefined neighbour**: `cmdfile_buffer[1032]`
+  had been standing in for the word at `0x652438`; at the right size, `ApplyFog`'s statics
+  shifted and lost offsetmatch's "identical". Define the gap variable (by address) instead
+  of padding an array. Check `tools/progress.py`'s total as well as regress: a lost
+  "identical" doesn't show in regress.
+- **Check the PS2 `globals.cpp`/`types.h` size first when globalcheck flags an array**
+  (`ColliderBuffer[8]`, `HitTargetBuffer[10]`); a loop bound in the original isn't proof of
+  the size (`NuPSFileOpen` loops 64 over `fhandles[32]`).
 - **A `thiscall` function ending in `mov eax, ecx` returns `this`**
   (`VirtualStackAllocator::Init` 12% to exact).
 - **Stack-argument helpers with no `this` (`mov eax, [esp+4]`; plain `ret`) are `static`

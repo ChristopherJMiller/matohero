@@ -2924,15 +2924,21 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `PCShaderSetMaterialParameters` `0x58c490`); the rest of the shader layer (managers
       and vtables `0x58d640`–`0x58dbc0`, key generators, the compiler `0x58e010`–`0x590e30`,
       the parser/lexer `0x5915a0`–`0x593e00`, STL helpers `0x592510`–`0x5935b0`).
-- [ ] `tools/globalcheck.py` (2026-11-26): lists annotated globals whose original address is
+- [x] `tools/globalcheck.py` (2026-11-26): lists annotated globals whose original address is
       inside another annotated global (by our PDB's type sizes), the mistake behind five
       lost matches on 2026-11-26 (`0x36074b4` in `global_camera`, `0x64cdd0` in `GameDebug`,
       `0x6c7710` in `theLevelEditor`, `0x3612a1c` in `NuTrigTable`, ...). Workers are told to
-      run it (docs/parallel.md). Backlog: 122 hits on main, each either a marker inside a
-      field (fix the marker: use the field) or one of our types/arrays declared bigger than
-      the original's (fix the type): e.g. `ColliderBuffer` (0x5c0 here) covers `CData` and
-      `CreatureManager::m_CreatureHitMtl`; `fhandles` covers `fpk_err`; `pc_vertex_declarations`
-      covers the draw counters; `nurndr_unk_3606ce0` covers `nurndr_unk_36071c0`.
+      run it (docs/parallel.md). The backlog of 122 hits went to 2 (a Sonnet worker): mostly
+      arrays declared bigger than the original's (`ColliderBuffer[8]` (was 46: 64 hits),
+      `HitTargetBuffer[10]`, `fhandles[32]` (the original's loops still run to 64),
+      `pc_vertex_declarations[28]`, `pc_chain_textures/surfaces[8]`, `CutList_com[3]`,
+      `PcInputPovBits[8]`, `cmdfile_buffer[1024]`, `DAT_00651d8c[16]`, the two GUI text
+      buffers), and markers that were fields (`CData.AF_DONTDRAWGUN`, `FeatureA/B.Cp`). Left:
+      `LoadingCam` at the end of `SilverCanistersGot` (the PDB size looks padded) and
+      `nurndr_unk_36071c0` inside `nurndr_unk_3606ce0`'s last record (unclear). Shrinking
+      `cmdfile_buffer` from 1032 to 1024 cost `ApplyFog` its offsetmatch "identical" (its
+      statics shifted 8 bytes from their anchor): the 8 extra bytes had stood in for an
+      undefined variable at `0x652438` (an `InitHardware` out-parameter), now defined.
 
 - [ ] Remaining game stubs (a Sonnet worker): `SceneManager::SetCollisioGroups`,
       `AttachRigidBodyData` exact, `ShockWave::Process` 99.8% (a constant reccmp names);
