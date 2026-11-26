@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`x * c + x * c - 1.0f` gives `fmul; fadd st, st; fsub`**; `x * c * 2.0f` folds into another
+  constant (`TargetManager::Render`).
 - **Five matrix helpers with register arguments (`0x41d750`, `0x423b20`, `0x452620`,
   `0x489e00`, `0x405430`) all miss on the order of the sum terms**: temporaries
   `x = ..; y = ..; z = ..; r = x + y + z;` got `0x423b20` to 88%; no form is exact yet.

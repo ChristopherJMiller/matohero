@@ -2451,6 +2451,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `CutSceneManager` constructor `0x421780`, the `0x4218b0` stub (`LoadWeaponCutscenes`,
       name unchecked), the near-misses from part 2.
 
+- [ ] `game/target.cpp` part 3 (a Sonnet worker): every function now has code.
+      `TargetMightBeTargetable` exact; `Render` `0x4a8a60` 67% (the original copies
+      `*Target->Min` through two more temporaries), `FindBestTarget` `0x4a7510` 44%
+      (functionally complete; stack offsets and scheduling), `HitTargetElectric` 44% (frame
+      now 0x154 like the original), `HitTarget` 36%. New stubs (PS2 names):
+      `FPSPlayer::RemoveTargetIdRef` `0x493e60`, `LevelManager::ShootableIsGeomMine`
+      `0x4758e0`, `GetPointOfInterest` `0x4738d0`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
