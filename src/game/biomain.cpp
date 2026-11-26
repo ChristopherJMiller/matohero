@@ -1,4 +1,12 @@
+#include <stdio.h>
 #include "main.h"
+#include "gamesys.h"
+#include "profile.h"
+#include "folded.h"
+#include "nufile.h"
+#include "nustring.h"
+extern "C" int NOSOUND;
+#include "pcapi.h"
 
 /* game/biomain.cpp (PS2: Bionicle.ps2/ps2/biomain.cpp; the PC's main, 0x401ee0): with no
  * command line it runs with a default one. */
@@ -48,4 +56,108 @@ int main(int argc, char **argv) {
         argc = 16;
     }
     return NuMain(argc, argv);
+}
+
+/* The first values of the screen's size token (PS2: none; the PC's window). */
+// GLOBAL: BIONICLE 0x5f911c
+int InitScreenWidth = 1024;
+// GLOBAL: BIONICLE 0x5f9120
+int InitScreenHeight = 768;
+
+/* Set to 0x10 by InitHardware (the first of the PC's logging words; its readers aren't known). */
+// GLOBAL: BIONICLE 0x34bec8c
+int DAT_034bec8c;
+
+/* main.cpp's start-up options and out-parameters of NuInitHardware. */
+extern char app_path[64];
+extern char dll_path[64];
+extern char sys_path[64];
+extern char *DefaultServerPath;
+extern char *dfs_name;
+extern int cur_fs;
+extern int DVD;
+extern int tbhandle;
+extern int DAT_0063a280;
+extern "C" int PCGetConfigValue(int index);
+extern "C" void PCSetConfigValue(int index, int value);
+extern "C" void PCSetGamma(float gamma, float brightness);
+extern NuKeyboardOwner nu_keyboard_owner;
+extern "C" void PcInput_SetCreateCallback(void (*callback)(PC_INPUT_RUNTIME *));
+extern "C" int NuInitHardware(VARIPTR *ptr, VARIPTR *end, int heap_size, ...);
+extern "C" PC_INPUT_RUNTIME *PcInput_GetRuntime(void);
+void InputCreateCallback(PC_INPUT_RUNTIME *rt);
+extern VARIPTR *DAT_0064ecd0;
+extern unsigned int DAT_0064eccc;
+extern NUPAD *jpad[2];
+
+/* Starts the engine with the game's settings, then reads the saved ones (gamma, brightness,
+ * volumes, the screen mode) from the PC config. */
+// FUNCTION: BIONICLE 0x4025f0
+void InitHardware(int *tbcols) {
+    char title[256];
+    int val;
+
+    if (app_path[0] == '\0' && cur_fs == 0) {
+        NuStrCpy(app_path, DefaultServerPath);
+    }
+    NuFileSetCurrentDirectory(app_path);
+    NuFileSetCurrentSysDirectory(sys_path);
+    NuFileSetCurrentDllDirectory(dll_path);
+    // STRING: BIONICLE 0x5c747c
+    sprintf(title, "Bionicle Heroes - %s", app_path);
+    if (Game.GenFlags[0x2c] != 0) {
+        // STRING: BIONICLE 0x5c7464
+        sprintf(title, "Bionicle Heroes Demo");
+    }
+    // STRING: BIONICLE 0x5c7454
+    sprintf(title, "BIONICLE Heroes");
+    PcInput_SetCreateCallback(InputCreateCallback);
+    NuInitHardware(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0, 4, cur_fs, 0x16, dfs_name, 0x17, dfs_name, 0x18, 0x602, 0x15, 1, 5, &DVD, 9,
+                   &tbhandle, &tbcols, (NOSOUND != 0 ? 0x1a : 10), 0, 0x3b8, 0, 0, 0xb, 5, 0x1fff, 0xe, &jpad[0], 0xf, &jpad[1], 0x2a,
+                   title,
+                   // STRING: BIONICLE 0x5c7438
+                   0x2b, "BIONICLEHeroesPC",
+                   // STRING: BIONICLE 0x5c744c
+                   0x2c, "EIDOS", 0x2d, "BIONICLE Heroes", 0x2e, NuEmptyFolded, 0x2f, DAT_0063a280, 0x30, InitScreenWidth,
+                   InitScreenHeight, 0x31, 2, 0x31, 3, 0x31, 6, 0x31, 9, 0x31, 4, 0x31, 1, 0x31, 10, 0x32, 1, 0x33, 20000, 0x34,
+                   20000, 0x35, 0x20000, 0);
+    DAT_034bec8c = 0x10;
+    PC_INPUT_RUNTIME *rt = PcInput_GetRuntime();
+    rt->AutoConfigurePads(2);
+    if (jpad[0] != NULL) {
+        jpad[0]->deadzone = 1;
+    }
+    if (jpad[1] != NULL) {
+        jpad[1]->deadzone = 1;
+    }
+    // STRING: BIONICLE 0x5c741c
+    printf("Hardware Init Complete!\n");
+    if (nu_keyboard_owner.device_count == 0) {
+        Game.GenFlags[0x7a] = 1;
+    }
+    nu_keyboard_owner.SetMouseCooperative(1);
+    if (PCGetConfigValue(0x17) > -1 && PCGetConfigValue(0x16) > -1) {
+        val = PCGetConfigValue(0x16);
+        PCSetGamma(2.0f - ((float)PCGetConfigValue(0x17) * 0.1f + 0.5f), (float)val * 0.2f);
+    }
+    val = PCGetConfigValue(9);
+    if (val < 0 || val > 9) {
+        val = 4;
+    }
+    PCSetConfigValue(9, val);
+    TheProfile.Preferences.Field20 = ((float)val + 1.0f) * 0.4f;
+    if (PCGetConfigValue(0x14) > -1) {
+        TheProfile.Preferences.Field18 = (char)PCGetConfigValue(0x14);
+    }
+    if (PCGetConfigValue(0x15) > -1) {
+        TheProfile.SetPrefWideScreen(PCGetConfigValue(0x15));
+    }
+    if (PCGetConfigValue(6) > -1) {
+        val = PCGetConfigValue(6);
+        TheProfile.SetPrefSFXVolume((float)val);
+    }
+    if (PCGetConfigValue(5) > -1) {
+        val = PCGetConfigValue(5);
+        TheProfile.SetPrefMusicVolume((float)val);
+    }
 }

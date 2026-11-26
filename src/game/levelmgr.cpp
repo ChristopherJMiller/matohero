@@ -64,6 +64,11 @@ extern char *DAT_0064dc80;
 extern FPSPlayer *DAT_00652cbc;
 extern GUIMaker *theGuiMaker;
 extern int DAT_006517c4;
+extern int DAT_00604a70;
+extern float DAT_00604a74;
+extern float DAT_00604a98;
+extern DynoScene *DAT_0069a830; /* the game's Dyno scene */
+extern NUPAD *jpad[2];
 extern int DAT_006517c8;
 extern int DAT_006517d8;
 extern int DAT_006517dc;
@@ -835,6 +840,96 @@ float LevelManager::ContextCameraCamDist() {
         return CurrentContextCameraArea->Init->CamDist;
     }
     return 1.0f;
+}
+
+/* The debug ray draw (the empty function folded into 0x5af030). */
+#define DrawDebugRay ((void (*)(VuVec *, VuVec *, float, int, int, int, float))NuEmptyFolded)
+
+/* Walks up to MaxPoints+1 points along the camera area's spline from the camera's closest point
+ * (stepping StepDist, the first step longer when the camera looks along the spline), pulls each
+ * onto the first thing a ray along the camera's up axis hits, and returns how many came out in
+ * RefPoints (-1: a first point with nothing under it; -2: the area's init disables it). */
+// FUNCTION: BIONICLE 0x4717b0
+int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int MaxPoints, float StepDist) {
+    float KVal;
+    int Count;
+    VuVec Dir;
+    VuVec *Point;
+    VuVec BasePoint;
+    VuVec Line;
+    float fDot;
+    float KValList[100];
+    int i;
+    int j;
+    DynoRay Ray;
+    RayResult Result;
+
+    if (CurrentContextCameraArea != NULL) {
+        if (CurrentContextCameraArea->Init != NULL && *(int *)((char *)CurrentContextCameraArea->Init + 0x1c) != 0) {
+            return -2;
+        }
+        if (CurrentContextCameraArea->Type == 0) {
+            KVal = FindBestSplineKVal(CurrentContextCameraArea->Spline, (VuVec *)&Mtx->m[3][0], 0);
+            FindSplineDirection(CurrentContextCameraArea->Spline, KVal, &Dir, 0);
+            Dir.y = 0.0f;
+            NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
+            Count = MaxPoints + 1;
+            fDot = Dir.x * Mtx->m[2][0] + Dir.y * Mtx->m[2][1] + Dir.z * Mtx->m[2][2];
+            Dir.w = 1.0f;
+            Line.x = -Mtx->m[1][0];
+            Line.y = -Mtx->m[1][1];
+            Line.z = -Mtx->m[1][2];
+            KValList[0] = KVal;
+            KValList[1] = MoveAlongSpline(CurrentContextCameraArea->Spline, KVal,
+                                          (fDot - 1.0f) * ((float)Count * StepDist) * 0.5f + StepDist);
+            if (KValList[1] < 0.0f) {
+                KValList[1] = 0.0f;
+            }
+            for (i = 1; i < MaxPoints; i++) {
+                KValList[i + 1] = MoveAlongSpline(CurrentContextCameraArea->Spline, KValList[i], StepDist);
+            }
+            j = 0;
+            Point = &BasePoint;
+            for (i = 0; i < Count; i++) {
+                if (KValList[i] > (float)CurrentContextCameraArea->Spline->NumPoints) {
+                    break;
+                }
+                FindBestSplinePoint(CurrentContextCameraArea->Spline, KValList[i], Point, 0);
+                if (DAT_00604a70 != 0) {
+                    if (j == 0) {
+                        DrawDebugRay(Point, &Line, 5.0f, 0xff00, 0, 2, 2500.0f);
+                    } else {
+                        DrawDebugRay(Point, &Line, 5.0f, 0xffff, 0, 2, 2500.0f);
+                    }
+                    Ray.Origin = *Point;
+                    Ray.Normal = Line;
+                    Ray.Length = 5.0f;
+                    Ray.MinTime = 0.0f;
+                    Ray.MaxTime = 5.0f;
+                    if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) == NULL) {
+                        if (j == 0) {
+                            return -1;
+                        }
+                        j--;
+                    } else {
+                        VuVecScaleAccum(Point, &Line, Result.Tofi);
+                    }
+                }
+                Point = &RefPoints[j];
+                j++;
+            }
+            j--;
+            if (DAT_006517c4 != 0) {
+                DrawDebugSphere(&BasePoint, 0.5f, 0xff, 1, 2, 2500.0f);
+                for (i = j; i > 0; i--) {
+                    DrawDebugSphere(RefPoints, 0.5f, 0xff0000, 1, 2, 2500.0f);
+                    RefPoints++;
+                }
+            }
+            return j;
+        }
+    }
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x471ae0
@@ -2396,6 +2491,134 @@ void LevelManager::ProcessActions() {
     }
 }
 
+/* Makes the collision spline for an "EdgeA..." spline: the name must match PatternA (the
+ * wildcard's part goes to WCName), and its partner is the spline PatternB names with that part. */
+// FUNCTION: BIONICLE 0x4701e0
+static COLLSPLINE *GenerateEdgeCollSpline(SPLINEHOLDER *Holder, char *PatternA, char *PatternB, VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    char WCName[64];
+    char MatchName[64];
+    SPLINEHOLDER MatchSpline;
+
+    if (NuStrICmpWC(PatternA, GenSplineGetName(Holder), WCName) == 0) {
+        NuStrCpyWC(MatchName, PatternB, WCName);
+        GenSplineFind(LEV->Scene, MatchName, &MatchSpline);
+        return GenerateCollSpline(Holder, &MatchSpline, Buffer, BufferEnd);
+    }
+    return NULL;
+}
+
+/* Builds the edge collision splines from the scene's "EdgeA..." splines (damage, water, fire,
+ * shoot, puzzle and message flags from the name), then the ability-entrance splines, then
+ * the wall edges the climbing checks. */
+// FUNCTION: BIONICLE 0x476a70
+void LevelManager::FindEdgeCollision(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER GenSplines[256];
+    char *Name;
+    int Count;
+    int NumWater;
+    int NumFire;
+    int i;
+    char *Sub;
+
+    DebugEdgeCollisionSpline = NULL;
+    DebugEdgeCollisionSplineTimer = 0.0f;
+    // STRING: BIONICLE 0x5d3b7c
+    Count = GenSplineFindAllBeg(LEV->Scene, "EdgeA", GenSplines, 256);
+    NumEdgeCollisionSplines = Count;
+    // STRING: BIONICLE 0x5d3b68
+    NumFire = GenSplineFindAllBeg(LEV->Scene, "EnterAbilityFire", GenSplines + NumEdgeCollisionSplines, 256 - NumEdgeCollisionSplines);
+    // STRING: BIONICLE 0x5d3b54
+    NumWater = GenSplineFindAllBeg(LEV->Scene, "EnterAbilityWater", GenSplines + NumEdgeCollisionSplines + NumFire, 256 - NumEdgeCollisionSplines - NumFire);
+    EdgeCollisionSpline = (COLLSPLINE **)((Buffer->intaddr + 3) & ~3);
+    Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+    Buffer->intaddr += (NumEdgeCollisionSplines + NumWater + NumFire) * 4;
+    Count = NumEdgeCollisionSplines;
+    NumEdgeCollisionSplines = 0;
+    for (i = 0; i < Count; i++) {
+        EdgeCollisionSpline[NumEdgeCollisionSplines] = GenerateEdgeCollSpline(&GenSplines[i],
+                                                                              // STRING: BIONICLE 0x5d3b44
+                                                                              "EdgeA*",
+                                                                              // STRING: BIONICLE 0x5d3b4c
+                                                                              "EdgeB*", Buffer, BufferEnd);
+        if (EdgeCollisionSpline[NumEdgeCollisionSplines] != NULL) {
+            Name = GenSplineGetName(&GenSplines[i]);
+            if (NuStrIStr(Name, "Damage") != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->Damage = 1;
+            }
+            // STRING: BIONICLE 0x5d3b38
+            if (NuStrIStr(Name, "OnlyWater") != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->OnlyWater = 1;
+            }
+            // STRING: BIONICLE 0x5d3b2c
+            if (NuStrIStr(Name, "OnlyFire") != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->OnlyFire = 1;
+            }
+            // STRING: BIONICLE 0x5d3b20
+            if (NuStrIStr(Name, "NotWater") != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->NotWater = 1;
+            }
+            // STRING: BIONICLE 0x5d3b18
+            if (NuStrIStr(Name, "NotFire") != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->NotFire = 1;
+            }
+            EdgeCollisionSpline[NumEdgeCollisionSplines]->Shootable = NULL;
+            EdgeCollisionSpline[NumEdgeCollisionSplines]->Puzzle = NULL;
+            EdgeCollisionSpline[NumEdgeCollisionSplines]->Message = NULL;
+            EdgeCollisionSpline[NumEdgeCollisionSplines]->PuzzleTurnOn = 0;
+            // STRING: BIONICLE 0x5d25e8
+            Sub = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Shoot");
+            if (Sub != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->Shootable = FindShootableByName(Sub + 5);
+            }
+            // STRING: BIONICLE 0x5d3b0c
+            Sub = NuStrIStr(GenSplineGetName(&GenSplines[i]), "OnPuzzle");
+            if (Sub != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->Puzzle = FindPuzzleByName(Sub + 8);
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->PuzzleTurnOn = 1;
+            } else {
+                Sub = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Puzzle");
+                if (Sub != NULL) {
+                    EdgeCollisionSpline[NumEdgeCollisionSplines]->Puzzle = FindPuzzleByName(Sub + 6);
+                }
+            }
+            Sub = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Message");
+            if (Sub != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->Message = SetAIMessage(AISYS, Sub + 7, 0.0f, NULL);
+            }
+            NumEdgeCollisionSplines++;
+        }
+    }
+    for (; i < Count + NumFire; i++) {
+        EdgeCollisionSpline[NumEdgeCollisionSplines] = GenerateCollSpline(&GenSplines[i], NULL, Buffer, BufferEnd);
+        if (EdgeCollisionSpline[NumEdgeCollisionSplines] != NULL) {
+            EdgeCollisionSpline[NumEdgeCollisionSplines]->NotFire = 1;
+            NumEdgeCollisionSplines++;
+        }
+    }
+    for (; i < Count + NumFire + NumWater; i++) {
+        EdgeCollisionSpline[NumEdgeCollisionSplines] = GenerateCollSpline(&GenSplines[i], NULL, Buffer, BufferEnd);
+        if (EdgeCollisionSpline[NumEdgeCollisionSplines] != NULL) {
+            EdgeCollisionSpline[NumEdgeCollisionSplines]->NotWater = 1;
+            NumEdgeCollisionSplines++;
+        }
+    }
+    // STRING: BIONICLE 0x5d3b00
+    NumClimbEdgeCollisionSplines = GenSplineFindAllBeg(LEV->Scene, "WallEdgeA", GenSplines, 256);
+    ClimbEdgeCollisionSpline = (COLLSPLINE **)((Buffer->intaddr + 3) & ~3);
+    Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+    Buffer->intaddr += NumClimbEdgeCollisionSplines * 4;
+    for (i = 0; i < NumClimbEdgeCollisionSplines; i++) {
+        ClimbEdgeCollisionSpline[i] = GenerateEdgeCollSpline(&GenSplines[i],
+                                                             // STRING: BIONICLE 0x5d3ae8
+                                                             "WallEdgeA*",
+                                                             // STRING: BIONICLE 0x5d3af4
+                                                             "WallEdgeB*", Buffer, BufferEnd);
+        if (ClimbEdgeCollisionSpline[i] != NULL) {
+            ClimbEdgeCollisionSpline[i]->OnlyClimb = 1;
+        }
+    }
+}
+
 // FUNCTION: BIONICLE 0x46e1a0
 void DayNightStuff::Init(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NUHSPECIAL LightFadeObj[1024];
@@ -2820,6 +3043,216 @@ void LevelManager::AddProgressTask(SHOOTABLEINIT *task) {
         }
         CriticalProgressList.m_count++;
     }
+}
+
+/* The pad rumble call (empty on PC, folded into 0x5af030). */
+#define PadRumbleHit ((void (*)(NUPAD *, float, int, float, int))NuEmptyFolded)
+
+/* What a destroyed shootable does: hides its objects and shows the replacements, plays its
+ * sound and effects, hurts the player (contact damage), sends its message, blasts what is
+ * in range, drops pickups, spawns critters, then grows its puzzle or ends. */
+// FUNCTION: BIONICLE 0x4791d0
+void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) {
+    int i;
+    DYNAMICPICKUPINIT InitPickups;
+    EditorObject *Obj;
+    RigidBody *Body;
+    SHOOTABLEINIT *Init;
+    VuVec *Pos;
+
+    ShootableSetManualDraw(Shootable, 0);
+    Shootable->Triggered = 1;
+    if (Shootable->RespawnGoldPuzzle != NULL && !Shootable->RespawnGoldPuzzle->PuzzleSegment->Completed) {
+        Shootable->RespawnTime = Game.ShootableRespawnTime + Game.LevelTime;
+    }
+    if (Shootable->RebuildCutscene != NULL) {
+        if (Shootable->StopByPuzzle == NULL || (!Shootable->StopByPuzzle->PuzzleSegment->Completed && DAT_00652cbc->CanGoGold == 0)) {
+            Init = Shootable->Init;
+            Shootable->ReadyToGrow = 0;
+            Shootable->Grown = 0;
+            Shootable->SpawnTimer = (Init->RandomTimeMax - Init->RandomTimeMin) * NuRandFloat() + Init->RandomTimeMin;
+        }
+        if (Shootable->StopByPuzzle == NULL) {
+            Shootable->Target.Mtx->m[3][1] = Shootable->Target.Mtx->m[3][1] - Shootable->Target.RadiusYScale * Shootable->Target.Radius;
+            Shootable->Target.Radius = Shootable->Target.Radius * 0.1f;
+        }
+    }
+    if (Shootable->Target.SniperTarget) {
+        if (TheProfile.ToolTips[44] != 0) {
+            TheProfile.ToolTips[44] = 0;
+        }
+        if (TheProfile.ToolTips[45] != 0) {
+            TheProfile.ToolTips[45] = 0;
+        }
+    }
+    for (i = 0; i < Shootable->NumOriginalObj; i++) {
+        Obj = Shootable->OriginalObj[i];
+        if (Obj != NULL) {
+            Shootable->OriginalObj[i]->SetVisibility(0);
+            Shootable->OriginalObj[i]->SetCollision(0);
+            Obj = Shootable->OriginalObj[i];
+            if (Obj->Type == 3) {
+                Body = *(RigidBody **)((char *)Obj + 0x10);
+                if (Body->InScene) {
+                    DAT_0069a830->RemoveBody(Body);
+                }
+            }
+        }
+    }
+    for (i = 0; i < Shootable->NumReplacementObj; i++) {
+        Obj = Shootable->ReplacementObj[i];
+        if (Obj != NULL) {
+            Shootable->ReplacementObj[i]->SetVisibility(1);
+            Shootable->ReplacementObj[i]->SetCollision(1);
+            Obj = Shootable->ReplacementObj[i];
+            if (Obj->Type == 3) {
+                Body = *(RigidBody **)((char *)Obj + 0x10);
+                if (!Body->InScene) {
+                    DAT_0069a830->AddBody(Body);
+                }
+            }
+        }
+    }
+    VFX_Trigger(Shootable->Init->EffectId, (NUMTX *)Shootable);
+    Pos = (VuVec *)&Shootable->Mtx.m[3][0];
+    PlaySfxById(Shootable->Init->DetonateSFXId, (NUVEC *)Pos);
+    if ((Shootable->Init->bits & 0x200000) != 0 && Agressor == NULL) {
+        DAT_00652cbc->Hurt = 1;
+        VFX_TriggerByName("PLAYER_HIT", (NUMTX *)&DAT_00652cbc->TerrMtx());
+        PadRumbleHit(jpad[0], 0.05f, 0x2d, 0.05f, 0);
+        DAT_00652cbc->SetHealth(DAT_00652cbc->PlayerHealth - (float)Shootable->Init->ContactDamageAmount, 0);
+    }
+    Init = Shootable->Init;
+    if (Init->MessageMode == 1 && Init->MessageName != NULL) {
+        SetAIMessage(AISYS, Init->MessageName, Init->MessageVal, NULL);
+    }
+    if (Shootable->Init->MessageMode == 2 && Shootable->Init->MessageName != NULL) {
+        SetAIMessage(AISYS, Shootable->Init->MessageName, GetAIMessage(AISYS, Shootable->Init->MessageName, NULL) + Shootable->Init->MessageVal, NULL);
+    }
+    if (Shootable->Init->DetonatePartId != -1) {
+        VuVec partvec;
+        VuVec ReflectionPos;
+
+        partvec = *Pos;
+        TheEffectsManager->AddPartDebris(Shootable->Init->DetonatePartId, &partvec);
+        if (GetReflectionPos(partvec, ReflectionPos) != 0) {
+            TheEffectsManager->AddPartDebris(Shootable->Init->DetonatePartId, &ReflectionPos);
+        }
+    }
+    for (i = 0; i < 3; i++) {
+        if (Shootable->Init->DetonateParticleId[i] != -1) {
+            int key;
+
+            key = -1;
+            AddFiniteShotDebrisEffect(&key, Shootable->Init->DetonateParticleId[i], (NUVEC *)Pos, 1);
+        }
+    }
+    if (Shootable->Init->BlastRadius > 0.0f) {
+        VuVec dv;
+        TargetInfo **TargetList;
+        TargetInfo *Target;
+        int NumTargets;
+
+        TargetList = TheTargetManager->Targets[1 - TheTargetManager->CurrentTargetList];
+        NumTargets = TheTargetManager->NumTargets[1 - TheTargetManager->CurrentTargetList];
+        for (i = 0; i < NumTargets; i++) {
+            Target = TargetList[i];
+            float dist;
+
+            dist = VuVecDistSqr(Pos, (VuVec *)&Target->Mtx->m[3][0], &dv);
+            if (dist < Shootable->Init->BlastRadius * Shootable->Init->BlastRadius) {
+                VuVec Impulse;
+
+                float Scale;
+                int Flags;
+
+                Impulse = *(VuVec *)&Target->Mtx->m[3][0] - *Pos;
+                NuVecNorm((NUVEC *)&Impulse, (NUVEC *)&Impulse);
+                Impulse.w = 1.0f;
+                Scale = (float)Shootable->Init->BlastDamage;
+                Impulse.x = Impulse.x * Scale;
+                Impulse.y = Impulse.y * Scale;
+                Impulse.z = Impulse.z * Scale;
+                Flags = DamageGetSourceFlags(Agressor);
+                if (Target->DamageFn != NULL) {
+                    Target->DamageFn(Target, Shootable->Init->BlastDamage, Flags, -1, Agressor, 0, &Impulse);
+                }
+            }
+        }
+    }
+    if (Shootable->RebuildCutscene == NULL || Shootable->RebuildCutsceneBank != NULL) {
+        memset(&InitPickups, 0, sizeof(InitPickups));
+        InitPickups.Mtx = Shootable->Target.Mtx;
+        InitPickups.ImpScaleXZMin = 2.0f;
+        InitPickups.ImpScaleXZMax = 4.0f;
+        InitPickups.ImpScaleYMin = 3.0f;
+        InitPickups.ImpScaleYMax = 5.0f;
+        if (Shootable->Init->MinLegoPickups != 0) {
+            InitPickups.NumRandomLego = RandomInt(Shootable->Init->MinLegoPickups, Shootable->Init->MaxLegoPickups);
+        }
+        InitPickups.RadiusYScale = Shootable->Target.RadiusYScale;
+        InitPickups.Radius = Shootable->Target.Radius;
+        InitPickups.BaseTime = DAT_00604a74;
+        InitPickups.InstantCollect = 0;
+        if (Shootable->Init->LegoMaskPickup != 0) {
+            InitPickups.MaskType = Shootable->Init->LegoMaskPickup + 99;
+        }
+        if (Shootable->Init->HealthPickupChance != 0.0f && NuRandFloat() < Shootable->Init->HealthPickupChance) {
+            if (NuRandFloat() < DAT_00604a98) {
+                InitPickups.NumGoldHealth = 1;
+            } else {
+                InitPickups.NumHealth = 1;
+            }
+        }
+        InitPickups.NumZamorSpheres[0] = Shootable->Init->NumZamorspheres[0];
+        InitPickups.NumZamorSpheres[1] = Shootable->Init->NumZamorspheres[1];
+        InitPickups.NumZamorSpheres[2] = Shootable->Init->NumZamorspheres[2];
+        if (Shootable->Init->NumCanisters[1] != 0) {
+            InitPickups.CanisterType = 0x13;
+        } else if (Shootable->Init->NumCanisters[0] != 0) {
+            InitPickups.CanisterType = 0x12;
+        }
+        ThePickupManager->GenerateDynamicEllipse(&InitPickups);
+    }
+    if (Shootable->Init->SpawnMax > 0 && Shootable->Init->SpawnCount > 0) {
+        int NumCritters;
+
+        NumCritters = NuRandIntRange(Shootable->Init->SpawnMin, Shootable->Init->SpawnMax);
+        for (; NumCritters > 0; NumCritters--) {
+            int id;
+            char *name;
+            VuVec pos;
+
+            Init = Shootable->Init;
+            name = Init->SpawnCritters[NuRandInt() % (unsigned int)Init->SpawnCount];
+            id = CData.GetID(name);
+            pos = *Pos;
+            pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
+            pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
+            pos.z = NuRandFloatRange(-0.5f, 0.5f) + pos.z;
+            theCreatureManager->AddDynamicCreature(id, pos, NuRandInt() & 0x10000, name, NULL, NULL, 0, 0);
+        }
+    }
+    if (Shootable->S2CLoop && Shootable->S2CLoopCnt <= Shootable->Init->S2CLoopMax) {
+        if (Shootable->Init->S2CLoopMax != 0) {
+            Shootable->S2CLoopCnt++;
+        }
+        Shootable->ToPuzzle->BecomeShootable = Shootable;
+        PlantPuzzle(Shootable);
+        Shootable->Active = 0;
+        return;
+    }
+    if (Shootable->ToPuzzle != NULL) {
+        if (NuRandFloatRange(0.0f, 1.0f) < Shootable->Init->SpawnPuzzleChance) {
+            Shootable->ToPuzzle->BecomeShootable = NULL;
+            PlantPuzzle(Shootable);
+            Shootable->Active = 0;
+            return;
+        }
+        Shootable->ToPuzzle->Complete = 1;
+        Shootable->ToPuzzle->PuzzleSegment->ICut = NULL;
+    }
+    Shootable->Active = 0;
 }
 
 // FUNCTION: BIONICLE 0x479a40

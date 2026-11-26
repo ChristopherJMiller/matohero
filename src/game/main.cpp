@@ -177,9 +177,12 @@ void DrawObj(pipwindow_s *PipWindow) {
 static char *cmdfile_argv[64];
 // GLOBAL: BIONICLE 0x652038
 static char cmdfile_buffer[1024];
-/* The word after cmdfile_buffer: an out-parameter of InitHardware (0x4025f0, still a stub). */
+/* The word after cmdfile_buffer: an out-parameter of InitHardware (NuInitHardware's tbhandle). */
 // GLOBAL: BIONICLE 0x652438
-int DAT_00652438;
+int tbhandle;
+/* The CD/DVD mode, the other out-parameter (PS2: DVD). */
+// GLOBAL: BIONICLE 0x652460
+int DVD;
 // GLOBAL: BIONICLE 0x652548
 static char cmdfile_buffer_pos;
 // GLOBAL: BIONICLE 0x65254c
@@ -1419,17 +1422,24 @@ void MainProcessFrame() {
 // GLOBAL: BIONICLE 0x605270
 // STRING: BIONICLE 0x5d47a0
 static char *DefaultStartPos = "StartPos";
+// GLOBAL: BIONICLE 0x605290
+char sys_path[64] = "sys300";
+// GLOBAL: BIONICLE 0x6052d0
+// STRING: BIONICLE 0x5d4764
+char *DefaultServerPath = "\\\\dev4\\drive\\projects\\bionicle\\working\\data";
 // GLOBAL: BIONICLE 0x6052d4
 // STRING: BIONICLE 0x5d4748
 static char *DefaultLocalPath = "c:\\localdata\\bionicledata\\";
 // GLOBAL: BIONICLE 0x60530c
-static char *dfs_name = "";
+char *dfs_name = "";
 // GLOBAL: BIONICLE 0x605498
 static char aviname[256] = "bionicle";
 // GLOBAL: BIONICLE 0x605598
 static char *space = " ";
 // GLOBAL: BIONICLE 0x652468
 char app_path[64];
+// GLOBAL: BIONICLE 0x6524a8
+char dll_path[64];
 // GLOBAL: BIONICLE 0x6524e8
 int cur_fs;
 // GLOBAL: BIONICLE 0x6524f8
