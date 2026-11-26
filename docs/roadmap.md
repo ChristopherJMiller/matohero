@@ -2617,6 +2617,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ResetPuzzleSegmentLocators` `0x478110`, `AmbSfxMgr::Init` `0x401a70` and `FindSplines`
       `0x4013a0`.
 
+- [ ] `game/player.cpp` part 6 (a Sonnet worker): `SetupCharacterFromSlot`,
+      `RemoveTargetIdRef` (163 bytes), `FaceInfo::beginIdle` `0x4946e0` and `InitOnce`
+      `0x494760` exact, `InitCharacters` `0x494b20` effective; `ProcessHitZone` 77%,
+      `Initialise` 73% (it runs at level start: the smoke test passes). GenWeapon.h: the
+      level-buffer `operator new(size, clear)`. Open: the name of `DAT_00652cb8` (the HUD
+      material). Left: the constructor/destructor, `ProcessAutoLook`, `Terrain`,
+      `ProcessTarget`, `ProcessMove`, `ProcessContextMovement`, `ProcessZoom`, the
+      near-misses.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

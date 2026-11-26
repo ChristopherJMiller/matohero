@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A float constant loaded twice from one address is a named static**: as literals MSVC
+  factors `r * 30 + 30` into `(r + 1) * 30` (`FaceInfo::beginIdle`, +20%).
+- **`a * 1.5258789e-05f * 360.0f` folds into one multiply**; the original's two came from
+  `((float)a * 1.5258789e-05f) * 360.0f` (`ProcessHitZone`).
+- **`cond ? "a" : "b"` needs one `// STRING:` per literal**: write it as an if/else into a
+  `char *` (two markers stacked on one statement fail) (`FPSPlayer::Initialise`).
 - **A stack temporary between `fstp` and an int copy (`fstp [tmp]; mov ecx, [tmp]; mov
   [dst], ecx`) is a VuVec built by its inline constructor**: `Data->TargetMin = VuVec(x, y,
   z)` (`ShootableUpdateMtx` 77% to 97%).
