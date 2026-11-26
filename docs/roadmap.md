@@ -2100,6 +2100,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       Follow-up: its placeholders `0x64e24c`, `0x64e504`, `0x64e514`, `0x64e608`,
       `0x64ebcc`, `0x64ecc8` sit inside `Game`: fold them with the others.
 
+- [ ] `game/player.cpp` part 3 (a Sonnet worker): `ActivateHUD`, `SetupMasksFromCheckpoint`,
+      `GetNextCharacterSlot`/`GetPrevCharacterSlot` (gap functions) exact,
+      `ResetToCheckpoint(char *, int)` effective (esi/edi swap). `0x4947d0` is the PS2's
+      `CalcRanking(int level_no)` (85%). Near: `PickupCounter` 98%, `ProcessWeapons` 93%;
+      far: `ProcessCheckpoints` 71%, `ProcessCharacters` 32% (the original puts most of a
+      goto chain out of line). Left: the constructor/destructor (need `FPSPlayer`'s base
+      and EH; `0x497a60`, `0x542720`), `VortexJump`, `ProcessRadiusChange`,
+      `ProcessMegaJump`, the camera and movement functions, `0x48e9b0`; `0x48e950`–
+      `0x48e980` look like inline vector helpers. Its placeholder `0x64e278` (the level
+      ranking) is inside `Game`: fold it with the others.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

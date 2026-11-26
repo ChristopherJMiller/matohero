@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A signed char `> -1` compiles to `cmp al, 0xff; jle`; `>= 0` to `test al, al; jl`**
+  (`CalcRanking`).
+- **A switch's cases are laid out in source order** (the jump table is by value): copy the
+  original's case order (`PickupCounter`: 0, 1, 4, 3, 2, 5).
 - **Constants chosen by `if`/`else` with a call in each branch give `push 2; jmp; push 3;
   call`**; a ternary argument gives `neg; sbb; add` (`PlayLevel`).
 - **`c = NuStrIStr(...); if (c != NULL) {...} else {...}`, the found branch first**:
