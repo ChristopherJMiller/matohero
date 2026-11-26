@@ -58,6 +58,9 @@ struct NAMEID {
 };
 
 void TidyMtx(VuMtx *Mtx);
+
+/* 0x439a10, defined in frontend.cpp. */
+VuVec operator*(float s, VuVec &v);
 void GenSplineGetPoint(SPLINEHOLDER *Holder, int AllPoints, int Indx, VuVec *Point);
 char *GenSplineGetName(SPLINEHOLDER *Holder);
 int GenSplineGetNumPoints(SPLINEHOLDER *Holder, int AllPoints);

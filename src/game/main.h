@@ -8,10 +8,20 @@ struct NUPAD_;
 
 #include "nutypes.h"
 
+extern "C" {
+#include "nucamera.h"
+#include "nuvport.h"
+}
+
 /* The picture-in-picture windows' camera (PS2: camera.cpp; only what main.cpp touches; the
  * vtable's other slots are placeholders so that Set lands in slot 19, the PC's 0x4c). */
 struct BaseCamera {
-    virtual void Slot0();
+    /* The PC allocates the cameras out of the level's buffer (PS2: operator new(size, clear)),
+     * 16-byte aligned, the block zeroed when clear is set; defined inline where it's used. */
+    static void *operator new(unsigned int size, int clear);
+    static void operator delete(void *mem, int clear);
+    BaseCamera(NUCAMERA *cam, NUVIEWPORT2 *vp);
+    virtual ~BaseCamera();
     virtual void Slot1();
     virtual void Slot2();
     virtual void Slot3();
@@ -33,7 +43,7 @@ struct BaseCamera {
     virtual void Set(int editor_active);
     char pad_04[0x4c - 0x04];
     int ChangedLastFrame;
-    char pad_50[0x10];
+    char pad_50[0x40];
 };
 
 /* A picture-in-picture window (PS2: pipwindow_s; the PC's is the same 0x1c bytes). */

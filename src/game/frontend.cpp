@@ -1,4 +1,5 @@
 #include "frontend.h"
+#include "main.h"
 
 #include "gamesys.h"
 #include "lev.h"
@@ -44,6 +45,7 @@ typedef char SizeCheck_Shop[sizeof(CShopRoom) == 0x3c0 ? 1 : -1];
 extern char *DAT_006509e8;
 extern LevelManager *DAT_006517c0;
 extern int *DAT_0064dc44;
+extern VARIPTR *DAT_0064ecd0;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
 extern char *DAT_0064dc80;
@@ -191,8 +193,16 @@ HintBox CShopRoom::BoxText[64];
 // GLOBAL: BIONICLE 0x64d440
 HintBox CShopRoom::CheatText[64];
 
+/* The shop cameras alive (CShopRoom::CamerasCreated counts the shop's own). */
+// GLOBAL: BIONICLE 0x64dc74
+static int ShopCamCount;
+
 // GLOBAL: BIONICLE 0x64dc78
 TOACFG *CShopRoom::Toa;
+
+/* How far apart the shop's three shelves are, for the camera's target. */
+// GLOBAL: BIONICLE 0x600870
+static float SHOPROWSPACING = 1.5f;
 
 // GLOBAL: BIONICLE 0x600874
 int CShopRoom::NumItems[3] = {0, 0, 6};
@@ -1456,6 +1466,41 @@ int CShopRoom::GetHintTextTitle() {
     return -1;
 }
 
+// FUNCTION: BIONICLE 0x4334c0
+int CShopRoom::GetHintTextCost() {
+    float mult;
+
+    if (curRow > 1) {
+        return 0;
+    }
+    mult = 1.0f;
+    if (TheProfile.GoodieLocks[1][0] != 0) {
+        mult = 0.5f;
+    }
+    if (curRow == 0) {
+        if ((Confirm->active && Confirm->animdir < 0.0f) || (UpgradeConfirm->active && UpgradeConfirm->animdir < 0.0f)) {
+            return ConfirmPrice;
+        }
+        if (TheProfile.GoodieLocks[0][PendingSelection[0]] != 0) {
+            if (!((Confirm->active && Confirm->animdir < 0.0f) || (UpgradeConfirm->active && UpgradeConfirm->animdir < 0.0f))) {
+                return 0;
+            }
+        }
+        ConfirmPrice = (int)((float)BoxText[PendingSelection[0]].Lego * mult);
+        return ConfirmPrice;
+    }
+    if (curRow == 1) {
+        if ((Confirm->active && Confirm->animdir < 0.0f) || (UpgradeConfirm->active && UpgradeConfirm->animdir < 0.0f)) {
+            return ConfirmPrice;
+        }
+        if (TheProfile.GoodieLocks[1][PendingSelection[1]] == 0) {
+            ConfirmPrice = (int)((float)CheatText[PendingSelection[1]].Lego * mult);
+            return ConfirmPrice;
+        }
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x433670
 int CShopRoom::GetAttribName() {
     int Level;
@@ -2304,6 +2349,112 @@ void ButtonWall::InitTargetHolder() {
     Max->x = v111.x + Centre.m[3][0];
     Max->y = v111.y + Centre.m[3][1];
     Max->z = v111.z + Centre.m[3][2];
+}
+
+/* The cameras' memory comes from the level's buffer (BaseCamera's operator new). */
+inline void *BaseCamera::operator new(unsigned int size, int clear) {
+    void *mem;
+
+    mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+    DAT_0064ecd0->intaddr += size;
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+    if (clear != 0) {
+        memset(mem, 0, size);
+    }
+    return mem;
+}
+
+/* Only run if a camera's constructor throws, which the PC's never does. */
+inline void BaseCamera::operator delete(void *mem, int clear) {
+}
+
+/* The field of view of the rooms' pip cameras. */
+// GLOBAL: BIONICLE 0x6006d4
+static float PIPCAMFOV = 0.5f;
+
+// FUNCTION: BIONICLE 0x435650
+void ButtonWall::Init(char *MainWindowName, char *SubWindowName, int _Width, int _Height, int _Indx, float _CamDist, NUHSPECIAL *_CentreObj, CONTEXTMOVEDATA *ContextArea, int BackupAngY, VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    int i;
+    int j;
+    int k;
+    NUCAMERA *NuCam;
+
+    Width = _Width;
+    Height = _Height;
+    Indx = _Indx;
+    CamDist = _CamDist;
+    // STRING: BIONICLE 0x5cad24
+    NuStrCpy(SubInfoText[0], "Line 1");
+    // STRING: BIONICLE 0x5cad1c
+    NuStrCpy(SubInfoText[1], "Line 2");
+    CurrentScreenMtl = NULL;
+    MainInfoWindow = theGuiMaker->FindWindow(MainWindowName, 1);
+    SubInfoWindow = theGuiMaker->FindWindow(SubWindowName, 1);
+    ButtonScale = (float *)((Buffer->intaddr + 3) & 0xfffffffc);
+    Buffer->intaddr = (Buffer->intaddr + 3) & 0xfffffffc;
+    Buffer->intaddr += Height * Width * 4;
+    Button = (NUHSPECIAL *)((Buffer->intaddr + 3) & 0xfffffffc);
+    Buffer->intaddr = (Buffer->intaddr + 3) & 0xfffffffc;
+    Buffer->intaddr += Height * Width * 0xc;
+    for (j = 0, k = 0; j < Height; j++) {
+        for (i = 0; i < Width; i++, k++) {
+            ButtonScale[k] = 1.0f;
+        }
+    }
+    memset(Button, 0, Height * Width * 0xc);
+    if (NuSpecialExistsFn(_CentreObj) != 0) {
+        Centre = *(VuMtx *)NuSpecialGetMtx(_CentreObj);
+        if (ContextArea != NULL && CTX(ContextArea)->InterestSpline != NULL && CTX(ContextArea)->InterestSpline->NumPoints >= _Indx) {
+            *(VuVec *)&((TARGETHOLDER *)CTX(ContextArea)->TargetHolder)[_Indx].Mtx0.m[3][0] = *(VuVec *)&Centre.m[3][0];
+            CTX(ContextArea)->InterestSpline->Points[_Indx] = *(VuVec *)&Centre.m[3][0];
+        }
+    } else {
+        if (ContextArea != NULL && CTX(ContextArea)->InterestSpline != NULL && CTX(ContextArea)->InterestSpline->NumPoints >= _Indx) {
+            NuMtxSetRotationY((NUMTX *)&Centre, BackupAngY);
+            *(VuVec *)&Centre.m[3][0] = CTX(ContextArea)->InterestSpline->Points[_Indx];
+            Centre.m[3][3] = 1.0f;
+        } else {
+            Centre.m[0][0] = ((float *)&numtx_identity)[0];
+            Centre.m[0][1] = ((float *)&numtx_identity)[1];
+            Centre.m[0][2] = ((float *)&numtx_identity)[2];
+            Centre.m[0][3] = ((float *)&numtx_identity)[3];
+            Centre.m[1][0] = ((float *)&numtx_identity)[4];
+            Centre.m[1][1] = ((float *)&numtx_identity)[5];
+            Centre.m[1][2] = ((float *)&numtx_identity)[6];
+            Centre.m[1][3] = ((float *)&numtx_identity)[7];
+            Centre.m[2][0] = ((float *)&numtx_identity)[8];
+            Centre.m[2][1] = ((float *)&numtx_identity)[9];
+            Centre.m[2][2] = ((float *)&numtx_identity)[10];
+            Centre.m[2][3] = ((float *)&numtx_identity)[11];
+            Centre.m[3][0] = ((float *)&numtx_identity)[12];
+            Centre.m[3][1] = ((float *)&numtx_identity)[13];
+            Centre.m[3][2] = ((float *)&numtx_identity)[14];
+            Centre.m[3][3] = ((float *)&numtx_identity)[15];
+        }
+    }
+    InitTargetHolder();
+    NuCam = NuCameraCreate();
+    if (NuCam != NULL) {
+        NuCam->scale.x = 1.0f;
+        NuCam->aspect = 0.75f;
+        NuCam->farclip = 3000.0f;
+        NuCam->nearclip = 0.3f;
+        NuCam->fov = PIPCAMFOV;
+    }
+    ViewPort.centre_x = 0.5f;
+    ViewPort.centre_y = 0.5f;
+    ViewPort.x = 5.0f;
+    ViewPort.y = 2.0f;
+    ViewPort.width = 170.0f;
+    ViewPort.height = 58.0f;
+    ViewPort.zmin = 8388607.0f;
+    ViewPort.zmax = 0.0f;
+    ViewPort.clipmin_x = 0.01f;
+    ViewPort.clipmin_y = 0.01f;
+    ViewPort.clipmax_x = 0.99f;
+    ViewPort.clipmax_y = 0.99f;
+    Cam = new (1) BaseCamera(NuCam, &ViewPort);
 }
 
 // FUNCTION: BIONICLE 0x434d60
@@ -3363,4 +3514,851 @@ void ButtonWall::Render() {
 // FUNCTION: BIONICLE 0x436f60
 void FrontEnd::ExitLevel(leveldata_s *Lev, int Completed) {
     ShopRoom.ExitLevel();
+}
+
+/* A vector scaled by a float, the scalar first (the player's code at 0x444d60 calls it). */
+// FUNCTION: BIONICLE 0x439a10
+VuVec operator*(float s, VuVec &v) {
+    return v * s;
+}
+
+// FUNCTION: BIONICLE 0x4374b0
+void FrontEnd::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
+    int i;
+
+    SetSfxBit_On(TheDownloadManager->Toy.JumpSfxId[2]);
+    SetSfxBit_On(MapRoom.PortalOpenSfx);
+    SetSfxBit_On(ShopRoom.CompleteSFX);
+    SetSfxBit_On(ShopRoom.UpgradeSFX);
+    SetSfxBit_On(ShopRoom.NonBuySFX);
+    SetSfxBit_On(ShopRoom.BuyCheatSFX);
+    SetSfxBit_On(ShopRoom.BuyHintSFX);
+    SetSfxBit_On(ShopRoom.ConveyorSFX);
+    if (theSoundManager != NULL) {
+        if (Game.QuitFlag3c8 != 0 || Game.DemoPan != 0) {
+            theSoundManager->SetMusicOverride(TitleMusic);
+        } else if (MapRoom.Active != 0 && MapRoom.ChosenZone >= 0 && MapRoom.ChosenZone < 6) {
+            theSoundManager->SetMusicOverride(ZoneMusic[MapRoom.ChosenZone]);
+        } else {
+            theSoundManager->SetMusicOverride(-1);
+        }
+        if (MapRoom.Active == 0 && MapRoom.GotTempStuff != 0) {
+            NuGScnRemoveEmpty(&MapRoom.DonorScene);
+            MapRoom.GotTempStuff = 0;
+        }
+        if (MainHub != 0) {
+            BossRoom.Cleanup();
+            UnlockRoom.Cleanup();
+            for (i = 0; i < 3; i++) {
+                if (CreatureRoom[i].Active == 0 && CreatureRoom[i].LoadingStage == 0) {
+                    CreatureRoom[i].RemoveStuff();
+                }
+            }
+        }
+    }
+}
+
+/* A PS2 method of the game system that returns 0 on the PC, folded into NuZeroFolded. */
+#define GameFoldedZero() (((int(__fastcall *)(GameSystem *))NuZeroFolded)(&Game))
+
+// FUNCTION: BIONICLE 0x438930
+void FrontEnd::Render(int Flags) {
+    if (Flags & 0x80) {
+        if (UnlockRoom.Active != 0 && UnlockRoom.MenuIndx == 2 && TheProfile.BlockingMenuInProgress() == 0 && Game.Field3c0 == 0 && GameFoldedZero() == 0) {
+            UnlockRoom.CharWall.RenderPipWindow();
+        }
+        ShopRoom.RenderPipWindow();
+    } else {
+        MapRoom.Render();
+        if (MainHub != 0) {
+            BossRoom.Render();
+            if (UnlockRoom.BaseLoaded != 0) {
+                UnlockRoom.MaskWall.Render();
+                UnlockRoom.CharWall.Render();
+                UnlockRoom.AchievementsWall.Render();
+            }
+            ShopRoom.Render();
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x433e60
+void CShopRoom::Render() {
+    VuMtx Mtx;
+    NUANIMTIME atime;
+    unsigned int n;
+    int Row;
+    NUHSPECIAL *Sold;
+    NUHSPECIAL *RowIcon;
+    NUHSPECIAL *Masks;
+    int *LocId;
+    int Count;
+    instNUGCUTSCENE *Cut;
+    NUHSPECIAL *Mask;
+    NUHSPECIAL *Draw;
+    NUGCUTLOCATOR *Loc;
+    int Sel;
+
+    Sold = NULL;
+    Row = 0;
+    do {
+        switch (Row) {
+        case 0:
+            Cut = TopShelfCut;
+            RowIcon = &HintIcon;
+            Masks = NULL;
+            Sel = CurSelection[0];
+            LocId = &TopLoc[0];
+            Count = NumItems[0];
+            break;
+        case 1:
+            Masks = NULL;
+            Cut = MidShelfCut;
+            RowIcon = &CheatIcon;
+            LocId = &MidLoc[0];
+            Sel = CurSelection[1];
+            Count = NumItems[1];
+            break;
+        case 2:
+            RowIcon = NULL;
+            Cut = BotShelfCut;
+            Masks = &MaskIcon[0];
+            Sel = CurSelection[2];
+            LocId = &BotLoc[0];
+            Count = NumItems[2];
+            break;
+        default:
+            return;
+        }
+        n = Cut->cutscene->locators->nlocators;
+        Sel -= 3;
+        if (n != 0) {
+            Mask = Masks + Sel;
+            do {
+                if (Sel < 0) {
+                    Sel += Count;
+                    Mask += Count;
+                }
+                if (Count <= Sel) {
+                    Sel -= Count;
+                    Mask -= Count;
+                }
+                Loc = &Cut->cutscene->locators->locators[*LocId];
+                if (Loc != NULL && Loc->anim != NULL) {
+                    if (Row < 2 && TheProfile.GoodieLocks[Row][Sel] == 0) {
+                        Sold = &SoldIcon;
+                    }
+                    NuAnimData2CalcTime(Loc->anim, Cut->cframe, &atime);
+                    NuGCutLocatorCalcMtx(Loc, Cut->cframe, (NUMTX *)&Mtx, &atime);
+                    Mtx.m[3][1] += 0.9f;
+                    NuMtxPreRotateY((NUMTX *)&Mtx, 0x8110);
+                    if (Masks == NULL) {
+                        Draw = RowIcon;
+                    } else {
+                        Draw = Mask;
+                    }
+                    if (NuSpecialExistsFn(Draw) != 0) {
+                        NuSpecialDrawAt(Draw, (NUMTX *)&Mtx);
+                    }
+                    if (Sold != NULL) {
+                        Mtx.m[3][2] += 0.25f;
+                        NuSpecialDrawAt(Sold, (NUMTX *)&Mtx);
+                        Sold = NULL;
+                    }
+                }
+                Mask++;
+                LocId++;
+                Sel++;
+                n--;
+            } while (n != 0);
+        }
+        Row++;
+    } while (Row < 3);
+}
+
+/* Not matched yet: the original (0x42f750, an inline VuMtx multiply) takes its operands in
+ * ecx and eax and builds the result in a temporary before copying it out. */
+static VuMtx MtxMul(VuMtx *A, VuMtx *B) {
+    VuMtx R;
+
+    R.m[0][0] = A->m[0][0] * B->m[0][0] + A->m[0][2] * B->m[2][0] + B->m[1][0] * A->m[0][1];
+    R.m[0][1] = A->m[0][2] * B->m[2][1] + B->m[1][1] * A->m[0][1] + B->m[0][1] * A->m[0][0];
+    R.m[0][2] = B->m[2][2] * A->m[0][2] + B->m[1][2] * A->m[0][1] + A->m[0][0] * B->m[0][2];
+    R.m[0][3] = 0.0f;
+    R.m[1][0] = A->m[1][2] * B->m[2][0] + A->m[1][0] * B->m[0][0] + A->m[1][1] * B->m[1][0];
+    R.m[1][1] = A->m[1][2] * B->m[2][1] + A->m[1][1] * B->m[1][1] + B->m[0][1] * A->m[1][0];
+    R.m[1][2] = A->m[1][1] * B->m[1][2] + A->m[1][0] * B->m[0][2] + A->m[1][2] * B->m[2][2];
+    R.m[1][3] = 0.0f;
+    R.m[2][0] = A->m[2][2] * B->m[2][0] + A->m[2][0] * B->m[0][0] + B->m[1][0] * A->m[2][1];
+    R.m[2][1] = A->m[2][2] * B->m[2][1] + B->m[0][1] * A->m[2][0] + B->m[1][1] * A->m[2][1];
+    R.m[2][2] = B->m[1][2] * A->m[2][1] + A->m[2][0] * B->m[0][2] + A->m[2][2] * B->m[2][2];
+    R.m[2][3] = 0.0f;
+    R.m[3][0] = A->m[3][1] * B->m[1][0] + A->m[3][2] * B->m[2][0] + A->m[3][0] * B->m[0][0] + B->m[3][0];
+    R.m[3][1] = A->m[3][1] * B->m[1][1] + A->m[3][0] * B->m[0][1] + A->m[3][2] * B->m[2][1] + B->m[3][1];
+    R.m[3][2] = A->m[3][0] * B->m[0][2] + B->m[2][2] * A->m[3][2] + B->m[1][2] * A->m[3][1] + B->m[3][2];
+    R.m[3][3] = 1.0f;
+    return R;
+}
+
+// FUNCTION: BIONICLE 0x4382f0
+void CShopRoom::RenderPipWindow() {
+    VuMtx Mtx;
+    VuMtx HeadMtx;
+    VuMtx WeaponMtx;
+    CHARINST *Body;
+    CHARINST *Head;
+    CHARINST *Weapon;
+    int Toa;
+
+    if (!UpgradeWindow->active || UpgradeWindow->animdir != 0.0f) {
+        return;
+    }
+    if (theGuiMaker->FindWindow("PauseMenuFrontEnd", 1) != NULL && theGuiMaker->FindWindow("PauseMenuFrontEnd", 1)->active) {
+        return;
+    }
+    if (TheProfile.BlockingMenuInProgress() != 0 || Game.Field3c0 != 0 || GameFoldedZero() != 0) {
+        return;
+    }
+    NuRndrClear(0x200, 0, 1.0f);
+    Body = ToaBody;
+    Toa = PendingSelection[2];
+    Head = TheDownloadManager->Face.CharInst[Toa];
+    Weapon = ToaWeapon;
+    NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
+    Mtx.m[3][1] -= Body->terr_sy * Body->terr_r + 0.1f;
+    NuSpecialForceMtl(TheDownloadManager->Toy.BodyMtl[Toa]);
+    charbaseRenderInst(Body, (NUMTX *)&Mtx, NULL, NULL, 0);
+    NuSpecialForceMtl(NULL);
+    if (Toa == 2 || Toa == 4 || (Toa == 0 && TheProfile.GetToaWeaponLevel(0) == 1) || (PendingSelection[2] == 0 && TheProfile.GetToaWeaponLevel(0) == 0) || (PendingSelection[2] == 1 && TheProfile.GetToaWeaponLevel(1) == 0) || (PendingSelection[2] == 5 && TheProfile.GetToaWeaponLevel(5) == 2)) {
+        Body->layer_on_mask = 3;
+    } else {
+        Body->layer_on_mask = 1;
+    }
+    if (Head != NULL) {
+        HeadMtx = MtxMul(&TheDownloadManager->Toy.HeadPositionMtx[0], &Mtx);
+        charbaseRenderInst(Head, (NUMTX *)&HeadMtx, NULL, NULL, 0);
+    }
+    if (Weapon != NULL) {
+        WeaponMtx = MtxMul(&TheDownloadManager->Toy.WeaponPositionMtx[0], &Mtx);
+        charbaseRenderInst(Weapon, (NUMTX *)&WeaponMtx, NULL, NULL, 0);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4375f0
+void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
+    char locname[256];
+    NUCAMERA *NuCam;
+    int *LocPtr;
+    int i;
+
+    if (SoftReset == 0) {
+        Parent = _Parent;
+        ContextArea = DAT_006517c0->FindContextMovementByName("ShopRoom");
+        // STRING: BIONICLE 0x5cb0cc
+        TopShelfCut = theCutSceneManager->FindCutSceneInst("topShelf");
+        // STRING: BIONICLE 0x5cb0c0
+        MidShelfCut = theCutSceneManager->FindCutSceneInst("middleShelf");
+        // STRING: BIONICLE 0x5cb0b4
+        BotShelfCut = theCutSceneManager->FindCutSceneInst("bottomShelf");
+        FixItVal[0] = 0;
+        FixItVal[1] = 0;
+        FixItVal[2] = 0;
+        NonBuySFX = GetSfxId("PB_negative");
+        BuyCheatSFX = GetSfxId("Shop_Buy_Cheat");
+        // STRING: BIONICLE 0x5cb094
+        BuyHintSFX = GetSfxId("Shop_Buy_Hint");
+        ConveyorSFX = GetSfxId("Shop_Conv");
+        UpgradeSFX = GetSfxId("Shop_Upgrade_Toa");
+        CompleteSFX = GetSfxId("medal");
+        if (TopShelfCut != NULL) {
+            TopShelfCut->rate = TopShelfCut->rate * 1.5f;
+            i = 0;
+            if (TopShelfCut->cutscene->locators->nlocators != 0) {
+                LocPtr = &TopLoc[0];
+                do {
+                    i++;
+                    // STRING: BIONICLE 0x5cb084
+                    sprintf(locname, "puzzleTrigger%d", i);
+                    *LocPtr = FindCutLocator(locname, TopShelfCut);
+                    LocPtr++;
+                } while (i < TopShelfCut->cutscene->locators->nlocators);
+            }
+        }
+        if (MidShelfCut != NULL) {
+            MidShelfCut->rate = MidShelfCut->rate * 1.5f;
+            i = 0;
+            if (MidShelfCut->cutscene->locators->nlocators != 0) {
+                LocPtr = &MidLoc[0];
+                do {
+                    sprintf(locname, "puzzleTrigger%d", i + 11);
+                    *LocPtr = FindCutLocator(locname, MidShelfCut);
+                    LocPtr++;
+                    i++;
+                } while (i < MidShelfCut->cutscene->locators->nlocators);
+            }
+        }
+        if (BotShelfCut != NULL) {
+            BotShelfCut->rate = BotShelfCut->rate * 1.5f;
+            i = 0;
+            if (BotShelfCut->cutscene->locators->nlocators != 0) {
+                LocPtr = &BotLoc[0];
+                do {
+                    sprintf(locname, "puzzleTrigger%d", i + 21);
+                    *LocPtr = FindCutLocator(locname, BotShelfCut);
+                    LocPtr++;
+                    i++;
+                } while (i < BotShelfCut->cutscene->locators->nlocators);
+            }
+        }
+        // STRING: BIONICLE 0x5cb078
+        HintWindow = theGuiMaker->FindWindow("HintSelect", 1);
+        // STRING: BIONICLE 0x5cb06c
+        BHintWindow = theGuiMaker->FindWindow("BoughtHints", 1);
+        // STRING: BIONICLE 0x5cb05c
+        UpgradeWindow = theGuiMaker->FindWindow("UpgradeDuncan", 1);
+        // STRING: BIONICLE 0x5cb050
+        Confirm = theGuiMaker->FindWindow("ConfirmBuy", 1);
+        // STRING: BIONICLE 0x5cb044
+        Debt = theGuiMaker->FindWindow("RedZamor", 1);
+        // STRING: BIONICLE 0x5cb034
+        Tint = theGuiMaker->FindWindow("ShopFadeWindow", 1);
+        // STRING: BIONICLE 0x5cb028
+        ShelfName = theGuiMaker->FindWindow("ShelfName", 1);
+        // STRING: BIONICLE 0x5cb014
+        LegoCount = theGuiMaker->FindWindow("frontendzamor_bar", 1);
+        // STRING: BIONICLE 0x5cb004
+        EnterShop = theGuiMaker->FindWindow("ShopRoomTitle", 1);
+        // STRING: BIONICLE 0x5caff8
+        ShopHelp = theGuiMaker->FindWindow("ShopHelp", 1);
+        // STRING: BIONICLE 0x5cafe0
+        UpgradeConfirmHealth = theGuiMaker->FindWindow("ConfirmHealthUpgrade", 1);
+        // STRING: BIONICLE 0x5cafc8
+        UpgradeConfirmAbility = theGuiMaker->FindWindow("ConfirmAbilityUpgrade", 1);
+        // STRING: BIONICLE 0x5cafb0
+        UpgradeConfirmWeapon = theGuiMaker->FindWindow("ConfirmWeaponUpgrade", 1);
+        // STRING: BIONICLE 0x5caf9c
+        UpgradeConfirm = theGuiMaker->FindWindow("ConfirmBuyUpgrade", 1);
+        // STRING: BIONICLE 0x5caf8c
+        Unlocked = theGuiMaker->FindWindow("ShopUnlockBonus", 1);
+        HintWindow->Activate(0);
+        BHintWindow->Activate(0);
+        UpgradeWindow->Activate(0);
+        InitTargetHolder();
+        Centre.m[0][0] = ((float *)&numtx_identity)[0];
+        Centre.m[0][1] = ((float *)&numtx_identity)[1];
+        Centre.m[0][2] = ((float *)&numtx_identity)[2];
+        Centre.m[0][3] = ((float *)&numtx_identity)[3];
+        Centre.m[1][0] = ((float *)&numtx_identity)[4];
+        Centre.m[1][1] = ((float *)&numtx_identity)[5];
+        Centre.m[1][2] = ((float *)&numtx_identity)[6];
+        Centre.m[1][3] = ((float *)&numtx_identity)[7];
+        Centre.m[2][0] = ((float *)&numtx_identity)[8];
+        Centre.m[2][1] = ((float *)&numtx_identity)[9];
+        Centre.m[2][2] = ((float *)&numtx_identity)[10];
+        Centre.m[2][3] = ((float *)&numtx_identity)[11];
+        Centre.m[3][0] = ((float *)&numtx_identity)[12];
+        Centre.m[3][1] = ((float *)&numtx_identity)[13];
+        Centre.m[3][2] = ((float *)&numtx_identity)[14];
+        Centre.m[3][3] = ((float *)&numtx_identity)[15];
+        Centre.m[3][0] = 0.3f;
+        Centre.m[3][1] = 13.6f;
+        Centre.m[3][2] = -39.4f;
+        Centre.m[3][3] = 1.0f;
+        ShopMtx.m[0][0] = ((float *)&numtx_identity)[0];
+        ShopMtx.m[0][1] = ((float *)&numtx_identity)[1];
+        ShopMtx.m[0][2] = ((float *)&numtx_identity)[2];
+        ShopMtx.m[0][3] = ((float *)&numtx_identity)[3];
+        ShopMtx.m[1][0] = ((float *)&numtx_identity)[4];
+        ShopMtx.m[1][1] = ((float *)&numtx_identity)[5];
+        ShopMtx.m[1][2] = ((float *)&numtx_identity)[6];
+        ShopMtx.m[1][3] = ((float *)&numtx_identity)[7];
+        ShopMtx.m[2][0] = ((float *)&numtx_identity)[8];
+        ShopMtx.m[2][1] = ((float *)&numtx_identity)[9];
+        ShopMtx.m[2][2] = ((float *)&numtx_identity)[10];
+        ShopMtx.m[2][3] = ((float *)&numtx_identity)[11];
+        ShopMtx.m[3][0] = ((float *)&numtx_identity)[12];
+        ShopMtx.m[3][1] = ((float *)&numtx_identity)[13];
+        ShopMtx.m[3][2] = ((float *)&numtx_identity)[14];
+        ShopMtx.m[3][3] = ((float *)&numtx_identity)[15];
+        NuMtxPreRotateY((NUMTX *)&ShopMtx, 0x8110);
+        ShopMtx.m[3][0] = 1.0f;
+        ShopMtx.m[3][1] = 13.0f;
+        ShopMtx.m[3][2] = -24.0f;
+        ShopMtx.m[3][3] = 1.0f;
+        CurSelection[2] = 3;
+        PendingSelection[2] = 3;
+        CurSelection[0] = 0;
+        PendingSelection[0] = 0;
+        CurSelection[1] = 0;
+        PendingSelection[1] = 0;
+        // STRING: BIONICLE 0x5caf80
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &HintIcon, "notepad1", 0);
+        // STRING: BIONICLE 0x5caf74
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &CheatIcon, "spinner1", 0);
+        // STRING: BIONICLE 0x5caf68
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &SoldIcon, "question1", 0);
+        // STRING: BIONICLE 0x5caf60
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &ClipFrame, "FRAME", 0);
+        // STRING: BIONICLE 0x5caf58
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[0], "redmask", 0);
+        // STRING: BIONICLE 0x5caf4c
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[1], "bluemask", 0);
+        // STRING: BIONICLE 0x5caf40
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[2], "greenmask", 0);
+        // STRING: BIONICLE 0x5caf34
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[3], "whitemask", 0);
+        // STRING: BIONICLE 0x5caf28
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[4], "brownmask", 0);
+        // STRING: BIONICLE 0x5caf1c
+        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[5], "blackmask", 0);
+        NuCam = NuCameraCreate();
+        if (NuCam != NULL) {
+            ShopCamCount++;
+            CamerasCreated++;
+            NuCam->scale.x = 1.0f;
+            NuCam->aspect = 0.75f;
+            NuCam->farclip = 3000.0f;
+            NuCam->nearclip = 0.3f;
+            NuCam->fov = PIPCAMFOV;
+        }
+        ViewPort.zmax = 0.0f;
+        ViewPort.centre_x = 0.5f;
+        ViewPort.centre_y = 0.5f;
+        ViewPort.x = 5.0f;
+        ViewPort.y = 2.0f;
+        ViewPort.width = 170.0f;
+        ViewPort.height = 58.0f;
+        ViewPort.zmin = 8388607.0f;
+        ViewPort.clipmin_x = 0.01f;
+        ViewPort.clipmin_y = 0.01f;
+        ViewPort.clipmax_x = 0.99f;
+        ViewPort.clipmax_y = 0.99f;
+        Cam = new (1) BaseCamera(NuCam, &ViewPort);
+    }
+    bUnlockChecked = 0;
+    TheFrontEnd->UnlockedCreature = TheProfile.SavedPuzzle[0][1];
+    TheFrontEnd->UnlockedPiraka = TheProfile.SavedPuzzle[0][2];
+    TheFrontEnd->UnlockedTrophy = TheProfile.SavedPuzzle[0][0];
+}
+
+// FUNCTION: BIONICLE 0x438520
+void CShopRoom::ProcessUpgrades(gamepad_s *GamePad) {
+    int Old;
+    char Attrib;
+    int Tries;
+    int Dir;
+
+    if (!bActive) {
+        return;
+    }
+    if (ConfirmValue == 2) {
+        Buy(true);
+        Tint->Activate(0);
+        return;
+    }
+    if (!UpgradeWindow->active) {
+        UpgradeWindow->Activate(1);
+    }
+    if (GamePad->MenuCancel) {
+        ChangeState(4);
+        UpgradeWindow->Activate(0);
+        if (ToaWeapon != NULL) {
+            charbaseFreeInst(ToaWeapon);
+            ToaWeapon = NULL;
+        }
+        return;
+    }
+    if (GamePad->MenuActivate) {
+        Attrib = UpgradeAttrib;
+        if (GetToaLevel(Attrib) >= 10) {
+            return;
+        }
+        if (Attrib < 0) {
+            return;
+        }
+        if (Attrib >= 3) {
+            return;
+        }
+        ConfirmValue = 1;
+        return;
+    }
+    Old = UpgradeAttrib;
+    Tries = 0;
+    Dir = 0;
+    if (GamePad->MenuDown) {
+        Attrib = UpgradeAttrib;
+        if (Attrib < 2) {
+            if (Attrib != -1) {
+                UpgradeAttrib = Attrib + 1;
+            }
+            goto DownDir;
+        } else if (Attrib == -1) {
+        DownDir:
+            Dir = 1;
+        }
+        while ((GetToaLevel(UpgradeAttrib) == 10 || UpgradeAttrib == -1) && Tries < 6) {
+            Attrib = UpgradeAttrib + (char)Dir;
+            Tries++;
+            UpgradeAttrib = Attrib;
+            if (Attrib > 2) {
+                Dir = 0;
+                Tries = 6;
+            }
+        }
+    }
+    if (GamePad->MenuUp) {
+        Attrib = UpgradeAttrib;
+        Tries = 0;
+        if (Attrib <= 0) {
+            if (Attrib == -1) {
+                goto UpDir;
+            }
+        } else {
+            UpgradeAttrib = Attrib - 1;
+        UpDir:
+            Dir = -1;
+        }
+        while ((GetToaLevel(UpgradeAttrib) == 10 || UpgradeAttrib == -1) && Tries < 6) {
+            Tries++;
+            Attrib = UpgradeAttrib + (char)Dir;
+            UpgradeAttrib = Attrib;
+            if (Attrib < 0) {
+                Dir = 1;
+                Tries = 6;
+            }
+        }
+    }
+    if (Tries < 6) {
+        if (Dir != 0) {
+            PlaySfx("SFX_MENUMOVE", NULL);
+        }
+    } else {
+        UpgradeAttrib = Old;
+    }
+    if (GamePad->MenuRightNoDB) {
+        TurnStage = 2;
+    } else {
+        TurnStage = GamePad->MenuLeftNoDB ? -2 : 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4389e0
+void CShopRoom::Process(gamepad_s *GamePad) {
+    int State;
+    int i;
+    float d;
+    VuVec *Min;
+    VuVec *Max;
+
+    if (FixTimer != 0.0f && ProcessTimer(FixTimer) != 0) {
+        CTX(ContextArea)->ForcedExit = 0;
+        CTX(ContextArea)->Active = 0;
+        FixTimer = 0.0f;
+    }
+    if (!bActive) {
+        if (ToaBody != NULL) {
+            charbaseFreeInst(ToaBody);
+        }
+        ToaBody = NULL;
+        if (ToaWeapon != NULL) {
+            charbaseFreeInst(ToaWeapon);
+        }
+        ToaWeapon = NULL;
+        return;
+    }
+    TheDownloadManager->Toy.ResetIdleTimer();
+    DAT_00652cbc->BlockFireTimer = DAT_00605970;
+    if (ShopState != 6 && ShopState != 1) {
+        ProcessShelfMove(GamePad);
+        LegoCount->Activate(1);
+        DAT_00652cbc->InhibitCharacterChange = 2;
+        Game.In3DMenu = 2;
+        if (!ShopHelp->active) {
+            ShopHelp->Activate(1);
+            HintStateContext = 0xff;
+        }
+        NuMtxCopy((NUMTX *)&TargetH.Mtx0, (NUMTX *)&Centre);
+        TargetH.Mtx0.m[3][1] -= (float)(curRow - 1) * SHOPROWSPACING;
+        Min = &TargetH.Min;
+        Max = &TargetH.Max;
+        Min->x = TargetH.Mtx0.m[3][0] - v111.x;
+        Min->y = TargetH.Mtx0.m[3][1] - v111.y;
+        Min->z = TargetH.Mtx0.m[3][2] - v111.z;
+        Max->x = v111.x + TargetH.Mtx0.m[3][0];
+        Max->y = v111.y + TargetH.Mtx0.m[3][1];
+        Max->z = v111.z + TargetH.Mtx0.m[3][2];
+        TheTargetManager->RegisterTarget((TargetInfo *)&TargetH);
+        DAT_00652cbc->ForceLookAtTarget((int)&TargetH);
+    }
+    State = ConfirmValue;
+    if (State != 0) {
+        if (!CanBuy()) {
+            bit3 = 0;
+            ConfirmValue = 0;
+            Confirm->Activate(0);
+            Tint->Activate(0);
+            if (Debt != NULL) {
+                Debt->Activate(1);
+            }
+            UpgradeConfirm->Activate(0);
+            SetAIMessage(AIMESSAGES, "BuyMe", 2.0f, NULL);
+            PlaySfx("PB_negative", NULL);
+            return;
+        }
+        if (ShopState == 7 || Confirm->active) {
+            if (!UpgradeConfirm->active && ShopState == 7) {
+                bit3 = 1;
+                UpgradeConfirm->Activate(1);
+            }
+        } else {
+            bit3 = 1;
+            Confirm->Activate(1);
+        }
+        if (GamePad->MenuDown || GamePad->MenuUp) {
+            PlaySfx("SFX_MENUMOVE", NULL);
+        }
+        if (State == 1) {
+            if (Tint == NULL) {
+                return;
+            }
+            Tint->Activate(1);
+            return;
+        }
+        if (State == 2) {
+            if (ShopHelp->active) {
+                ShopHelp->Activate(0);
+            }
+        } else if (State == 3) {
+            PlaySfx("SFX_MENUSELECT", NULL);
+            ConfirmValue = 0;
+            if (ShopHelp->active) {
+                ShopHelp->Activate(0);
+            }
+            Tint->Activate(0);
+            return;
+        }
+    } else {
+        if (Confirm->active || UpgradeConfirm->active) {
+            Confirm->Activate(0);
+            UpgradeConfirm->Activate(0);
+        }
+        bit3 = 0;
+    }
+    if ((BHintWindow != NULL && BHintWindow->active) || (Unlocked != NULL && Unlocked->active)) {
+        if (!GamePad->MenuActivate && !GamePad->MenuCancel) {
+            return;
+        }
+        if (ShopHelp->active) {
+            ShopHelp->Activate(0);
+        }
+        if (BHintWindow != NULL) {
+            BHintWindow->Activate(0);
+        }
+        if (Debt != NULL) {
+            Debt->Activate(0);
+        }
+        if (DebtUpgrade != NULL) {
+            DebtUpgrade->Activate(0);
+        }
+        if (Tint != NULL) {
+            Tint->Activate(0);
+        }
+        if (Unlocked == NULL) {
+            return;
+        }
+        if (!Unlocked->active) {
+            return;
+        }
+        Unlocked->Activate(0);
+        return;
+    }
+    if (NumUnlocks >= 0) {
+        NumUnlocks--;
+        if (NumUnlocks < 0) {
+            return;
+        }
+        Unlocked->Activate(1);
+        return;
+    }
+    TheDownloadManager->Toy.ResetIdleTimer();
+    switch ((unsigned char)ShopState) {
+    case 7:
+        ProcessUpgrades(GamePad);
+    
+    case 6:
+        DAT_00652cbc->BlockFireTimer = DAT_00605970;
+        NuMtxCopy((NUMTX *)&TargetH.Mtx0, (NUMTX *)&Centre);
+        CTX(ContextArea)->Active = 0;
+        d = ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->x * Centre.m[3][0] + ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->y * Centre.m[3][1] + ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->z * Centre.m[3][2];
+        CTX(ContextArea)->Backoff = 1;
+        if (d <= 20.0f || d >= 40.0f) {
+            if (!EnterShop->active) {
+                return;
+            }
+            EnterShop->Activate(0);
+            return;
+        }
+        SetAIMessage(AIMESSAGES, "CurShelf", -1.0f, NULL);
+        CTX(ContextArea)->Backoff = 0;
+        if (!EnterShop->active) {
+            EnterShop->Activate(1);
+        }
+        if (!GamePad->MenuActivate) {
+            return;
+        }
+        PlaySfx("SFX_MENUSELECT", NULL);
+        FixTimer = 0.0f;
+        Game.DisabledPause = 1;
+        Game.In3DMenu = 2;
+        theGuiMaker->stop_sfx = 0;
+        if (EnterShop->active) {
+            EnterShop->Activate(0);
+        }
+        if (ShopHelp != NULL) {
+            ShopHelp->Activate(1);
+        }
+        ChangeState(4);
+        CTX(ContextArea)->Active = 1;
+        curRow = 1;
+        SetAIMessage(AIMESSAGES, "CurShelf", 2.0f, NULL);
+        ShelfName->Activate(1);
+        CheckForUnlock(0);
+        TheFrontEnd->ForceCamera = 1;
+        NuMtxCopy((NUMTX *)&TheFrontEnd->ForceCameraMtx, (NUMTX *)&ShopMtx);
+        ToaBody = charbaseAllocInstByCharDef(TheDownloadManager->Toy.BodyCharInst[0]->cd);
+        if (ToaBody == NULL) {
+            return;
+        }
+        ToaBody->disable_shadow = 1;
+        ToaBody->rootfn = NULL;
+        ToaBody->rootdata = NULL;
+        ToaBody->poi_channel_data = ToaBody->rootdata;
+        return;
+    case 4:
+        if (!HintWindow->active) {
+            HintWindow->Activate(1);
+        }
+        if (!ShelfName->active) {
+            ShelfName->Activate(1);
+        }
+        if (State == 2) {
+            Buy(true);
+            Tint->Activate(1);
+            BHintWindow->Activate(1);
+            if (curRow == 1) {
+                PlaySfx("Shop_Buy_Cheat", NULL);
+                TheProfile.GoodieLocks[1][PendingSelection[1]] = 1;
+                TheProfile.UpdateBionicleUnlocksAchievments();
+            } else {
+                PlaySfx("Shop_Buy_Hint", NULL);
+                TheProfile.GoodieLocks[0][PendingSelection[0]] = 1;
+            }
+        }
+        if (GamePad->MenuCancel) {
+            ChangeState(1);
+        }
+        if (GamePad->MenuActivate && LegoCount->animdir == 0.0f) {
+            if (ShopHelp->active) {
+                ShopHelp->Activate(0);
+            }
+            HintWindow->Activate(0);
+            if (curRow == 2) {
+                i = PendingSelection[2];
+                while (i < 0) {
+                    PendingSelection[curRow] += NumItems[curRow];
+                    i = PendingSelection[curRow];
+                }
+                UpgradeAttrib = 0;
+                UpgradeAttrib = FindActiveUpgrade();
+                ShelfName->Activate(0);
+                InitUpgradeWindow();
+                ChangeState(7);
+                break;
+            }
+            if (Tint != NULL) {
+                Tint->Activate(1);
+            }
+            if (TheProfile.GoodieLocks[curRow][PendingSelection[curRow]] == 0) {
+                ConfirmValue = 1;
+            } else {
+                BHintWindow->Activate(1);
+            }
+        }
+        if (!GamePad->MenuRight) {
+            if (GamePad->MenuLeft && abs(PendingSelection[curRow] - CurSelection[curRow]) < 5) {
+                PlaySfx("SFX_MENUMOVE", NULL);
+                FixItVal[curRow] = 0;
+                PendingSelection[curRow]--;
+                if (PendingSelection[curRow] < 0) {
+                    PendingSelection[curRow] = NumItems[curRow] - 1;
+                }
+                UserDir[curRow] = -1;
+            }
+        } else if (abs(PendingSelection[curRow] - CurSelection[curRow]) < 5) {
+            PlaySfx("SFX_MENUMOVE", NULL);
+            FixItVal[curRow] = 1;
+            PendingSelection[curRow]++;
+            if (NumItems[curRow] - 1 < PendingSelection[curRow]) {
+                PendingSelection[curRow] = 0;
+            }
+            UserDir[curRow] = 1;
+        }
+        if (GamePad->MenuUp) {
+            if (curRow > 0) {
+                curRow--;
+                PlaySfx("SFX_MENUMOVE", NULL);
+            }
+            SetAIMessage(AIMESSAGES, "CurShelf", (float)curRow + 1.0f, NULL);
+        } else if (GamePad->MenuDown) {
+            if (curRow < 2) {
+                curRow++;
+                PlaySfx("SFX_MENUMOVE", NULL);
+            }
+            SetAIMessage(AIMESSAGES, "CurShelf", (float)curRow + 1.0f, NULL);
+        }
+        break;
+    case 1:
+        // STRING: BIONICLE 0x5cb124
+        SetAIMessage(AIMESSAGES, "CurShelf", -1.0f, NULL);
+        LegoCount->Activate(0);
+        theGuiMaker->stop_sfx = 1;
+        ShelfName->Activate(0);
+        HintWindow->Activate(0);
+        BHintWindow->Activate(0);
+        UpgradeWindow->Activate(0);
+        Debt->ActivateWithoutAnim(0);
+        Tint->Activate(0);
+        if (ShopHelp != NULL) {
+            ShopHelp->Activate(0);
+        }
+        TheFrontEnd->ForceCamera = 0;
+        Game.DisabledPause = 0;
+        FixTimer = 5.0f;
+        CTX(ContextArea)->ForcedExit = 1;
+        CTX(ContextArea)->Backoff = 1;
+        DAT_00652cbc->ForcedVelocityScale = 0.0f;
+        DAT_00652cbc->InsideContext = 1;
+        ChangeState(0);
+        bActive = 0;
+        break;
+    }
+    if (FixTimer != 0.0f && ShopState != 0 && ShopState != 1) {
+        FixTimer = 0.0f;
+    }
+    if (State == 2) {
+        bAutosave = 1;
+        GamePad->MenuActivate = 0;
+        ShopHelp->Activate(0);
+        GamePad->MenuCancel = 0;
+        ConfirmValue = 0;
+        Confirm->Activate(0);
+    }
+}
+
+// FUNCTION: BIONICLE 0x438900
+void FrontEnd::Reset() {
+    Initialise(1, NULL, NULL);
+    ExitAllZones();
+    MapRoom.AboutToPlayACutScene = 0;
+    InitAI();
 }

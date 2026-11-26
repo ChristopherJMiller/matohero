@@ -400,7 +400,7 @@ struct CShopRoom {
     /* 0x398 */ unsigned char bActive : 1;
     unsigned char bAutosave : 1;
     unsigned char bUnlockChecked : 1;
-    unsigned char bit3 : 1;
+    unsigned char bit3 : 1; /* the buy prompt is up (PS2 name unknown) */
     char pad_399[1];
     /* 0x39a */ char UpgradeAttrib; /* the PC's fields from here on are the PS2's, +1 up to 0x39c */
     /* 0x39b */ unsigned char HintStateContext;
@@ -427,6 +427,7 @@ struct CShopRoom {
     int GetUnlockMessage();
     int GetWeaponName();
     int GetHintTextDesc();
+    int GetHintTextCost();
     int GetUpgradeAttrib();
     int GetCurSelectedToa();
     int FindActiveUpgrade();
@@ -436,6 +437,9 @@ struct CShopRoom {
     int Exit();
     void ExitLevel();
     void Process(gamepad_s *GamePad);
+    void ProcessUpgrades(gamepad_s *GamePad);
+    void Render();
+    void RenderPipWindow();
     void UpgradeToa(int attrib);
     void Buy(bool yesno);
     bool CanBuy();
@@ -544,6 +548,9 @@ struct FrontEnd : Thing {
     void ExitAllZones();
     void InitZones(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void Process(gamepad_s *GamePad, NUPAD **Pad);
+    void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
+    void Render(int Flags);
+    void Reset();
     void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
     void ExitLevel(leveldata_s *Lev, int Completed);
     void InitSlots(VARIPTR *Buffer, VARIPTR *BufferEnd);
