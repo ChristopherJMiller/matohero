@@ -24,6 +24,7 @@
 /* game/player.cpp (PS2: Bionicle.ps2/player.cpp): the player, FPSPlayer. PC 0x48e950-0x499150. */
 
 extern CHARACTERATTRIB DAT_0063a7c0[];
+extern TargetManager *TheTargetManager;
 extern GUIMaker *theGuiMaker;
 extern SoundManager *theSoundManager;
 extern FPSPlayer *DAT_00652cbc;
@@ -67,6 +68,7 @@ void NewSeekHalfLife(short *Ang, short TargAng, float PowVal);
 
 extern float CALCPOW_0_05f;
 extern float CALCPOW_0_1f;
+extern float CALCPOW_0_03f;
 extern float CALCPOW_0_25f;
 extern "C" {
 #include "gamelib/audio.h"
@@ -3913,5 +3915,1358 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
     }
     if (ClimbWallMode == 0) {
         ClimbAbilityTrigger = 0;
+    }
+}
+
+/* ProcessAutoLook: the cast lengths, the range of the target search, and whether a missed cast stops the
+ * reference points counting. */
+// GLOBAL: BIONICLE 0x605a20
+static float AutoLookCastLen = 6.0f;
+// GLOBAL: BIONICLE 0x605a24
+static float AutoLookRange = 150.0f;
+// GLOBAL: BIONICLE 0x605a28
+static int AutoLookStopOnMiss = 1;
+/* Debug: draw the auto-look casts; force the floor look angle. */
+// GLOBAL: BIONICLE 0x652cd0
+static int DrawAutoLook;
+// GLOBAL: BIONICLE 0x652cd4
+static short DebugLookAngX;
+
+// FUNCTION: BIONICLE 0x48f940
+void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
+    float TargetPriority;
+    int DestAngX;
+    int Hit;
+    int NumValidPoints;
+    float Dist;
+    float MaxDist;
+    float ToFi;
+    float CountF;
+    float AngAccumF;
+    float Importance;
+    VuVec Temp;
+    VuVec Down;
+    VuVec Base;
+    VuVec Start;
+    VuVec TempStart;
+    VuVec ReferencePoints[3];
+    int i;
+    short Dest;
+
+    TargetPriority = 0.0f;
+    DestAngX = 0;
+    TargetLookAngX = 0;
+    if (LastTargetId == 0 && MegaJump == 0 && FreeLookMode == 0) {
+        if (Game.NoAutoLook != 0) {
+            goto NoFloor;
+        }
+        Hit = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 2, 0.6f, AutoLookRange, &TargetPriority);
+        LookTargetsAngX = (short)Hit;
+        TargetLookAngX = Hit & 0x10000;
+    }
+    if (Game.NoAutoLook == 0 && FreeLookMode == 0 && StrafeOn == 0) {
+        ToFi = AutoLookCastLen - 1.5f;
+        Down.x = -TerrMtx().m[1][0];
+        Down.y = -TerrMtx().m[1][1];
+        Down.z = -TerrMtx().m[1][2];
+        if (SceneMgr->RayCast(Pos, Down, ToFi, 6, 0) != 0) {
+            VuVecAddScale(&Base, &Pos, &Down, ToFi);
+            if (DrawAutoLook != 0) {
+                DrawDebugSeg(&Pos, &Base, 0xffff, 0, 2, 2500.0f);
+                DrawDebugPoint(&Base, 0.5f, 0xffff, 0, 2, 2500.0f);
+            }
+            NumValidPoints = DAT_006517c0->CollideWithContextCamera(&UseCamMtx, ReferencePoints, 3, 2.0f);
+            if (NumValidPoints >= 0) {
+                if (NumValidPoints < 3) {
+                    MaxDist = 6.5f;
+                    VuVecAddScale(&Start, &Pos, (VuVec *)((char *)this + 0x600), 1.5f);
+                    SceneMgr->RayCast(Start, *(VuVec *)&TerrMtx().m[2][0], MaxDist, 6, 0);
+                    if (DrawAutoLook != 0) {
+                        VuVecAddScale(&Temp, &Start, (VuVec *)&TerrMtx().m[2][0], MaxDist);
+                        DrawDebugSeg(&Start, &Temp, 0xffff00, 0, 2, 2500.0f);
+                        DrawDebugPoint(&Temp, 0.5f, 0xffff00, 0, 2, 2500.0f);
+                    }
+                    MaxDist = MaxDist - 0.3f;
+                    Dist = (float)(NumValidPoints + 1) + (float)(NumValidPoints + 1);
+                    for (i = NumValidPoints; i < 3; i++) {
+                        if (!(Dist < MaxDist)) {
+                            break;
+                        }
+                        VuVecAddScale(&TempStart, &Start, (VuVec *)&TerrMtx().m[2][0], Dist);
+                        ToFi = AutoLookCastLen;
+                        Hit = (int)SceneMgr->RayCast(TempStart, Down, ToFi, 6, 0);
+                        VuVecAddScale(&ReferencePoints[NumValidPoints], &TempStart, &Down, ToFi);
+                        if (DrawAutoLook != 0) {
+                            int Colour = 0xff00;
+                            if (Hit == 0) {
+                                Colour = 0xff0000;
+                            }
+                            DrawDebugPoint(&TempStart, 0.5f, Colour, 0, 2, 2500.0f);
+                            DrawDebugSeg(&TempStart, &ReferencePoints[NumValidPoints], Colour, 0, 2, 2500.0f);
+                            DrawDebugPoint(&ReferencePoints[NumValidPoints], 0.5f, Colour, 0, 2, 2500.0f);
+                        }
+                        if (Hit != 0 || AutoLookStopOnMiss == 0) {
+                            NumValidPoints++;
+                        }
+                        Dist += 2.0f;
+                    }
+                }
+                if (NumValidPoints >= 0) {
+                    if (NumValidPoints != 0) {
+                        AngAccumF = 0.0f;
+                        CountF = 0.0f;
+                        if (NumValidPoints > 0) {
+                            for (i = 0; i < NumValidPoints; i++) {
+                                float Right, Up, Fwd;
+
+                                Temp.x = ReferencePoints[i].x - Base.x;
+                                Temp.y = ReferencePoints[i].y - Base.y;
+                                Temp.z = ReferencePoints[i].z - Base.z;
+                                Right = Temp.x * TerrMtx().m[0][0] + Temp.y * TerrMtx().m[0][1] + Temp.z * TerrMtx().m[0][2];
+                                Up = Temp.x * TerrMtx().m[1][0] + Temp.y * TerrMtx().m[1][1] + Temp.z * TerrMtx().m[1][2];
+                                Fwd = Temp.x * TerrMtx().m[2][0] + Temp.y * TerrMtx().m[2][1] + Temp.z * TerrMtx().m[2][2];
+                                Dist = NuFsqrt(Right * Right + Fwd * Fwd);
+                                if (Fwd > 0.1f) {
+                                    Importance = Fwd / Dist;
+                                    AngAccumF += (float)NuAtan2D(-Up, Dist) * Importance;
+                                    CountF += Importance;
+                                }
+                            }
+                            if (CountF != 0.0f) {
+                                DestAngX = (int)(AngAccumF / CountF);
+                            } else {
+                                DestAngX = 0;
+                            }
+                        }
+                    }
+                    NewSeekHalfLife(&LookFloorAngX, (short)DestAngX, CALCPOW_0_1f);
+                }
+            }
+            goto Limits;
+        }
+    }
+NoFloor:
+    LookFloorAngX = 0;
+Limits:
+    if (DebugLookAngX != 0) {
+        LookFloorAngX = DebugLookAngX;
+    }
+    if (FreeLookMode == 0 && CurrentTargetId == 0 && MegaJump == 0) {
+        Dest = (short)((float)LookFloorAngX * (1.0f - TargetPriority) + (float)LookTargetsAngX * TargetPriority);
+        if (Dest < MaxLookUp) {
+            Dest = MaxLookUp;
+        } else if (Dest > MaxLookDown) {
+            Dest = MaxLookDown;
+        }
+        NewSeekHalfLife(&AngX, Dest, (1.0f - FreeLookScale) * CALCPOW_0_5f);
+        AngMomX = 0.0f;
+    }
+}
+
+#define V000 (*(VuVec *)&v000)
+
+/* Terrain: the vortex jump's pull-in time, and the lag of the cast from it. */
+// GLOBAL: BIONICLE 0x5c878c
+static float VortexScaleLimit = 0.99f;
+
+// FUNCTION: BIONICLE 0x48ff30
+void FPSPlayer::Terrain() {
+    VuMtx Mtx;
+    VuVec move;
+    int HeroIdle;
+    int SfxId;
+    int Body;
+    float timeScale;
+    int overrideAnimWait;
+    CHARINST *Inst;
+
+    HeroIdle = (Flags2 >> 27) & 1;
+    if (HeroIdle == 0 && (Flags2 & 0x10000000) == 0) {
+        MagnetisedErrorVal = 0.0f;
+    }
+    WasOnGround = TerrEdgeFlag;
+    if (InsideContext == 0 || DAT_006517c0->CurrentContextMoveArea == 0 || *(int *)((char *)DAT_006517c0->CurrentContextMoveArea + 0x50) != 1) {
+        if (VortexJumping != 0) {
+            SfxId = TheDownloadManager->Toy.JumpSfxId[2];
+            move.x = DAT_00652cbc->Pos.x;
+            move.y = DAT_00652cbc->Pos.y;
+            move.z = DAT_00652cbc->Pos.z;
+            if (VortexJumping == 1 && ProcessTimer(DAT_00652cc8) != 0) {
+                VortexJumping = VortexJumping + 1;
+                DAT_00652cc8 = 4.0f;
+                PlaySfxById(SfxId, (NUVEC *)&Pos);
+            }
+            if (VortexJumping == 2) {
+                if (TheDownloadManager->Face.BodyScale.x < VortexScaleLimit) {
+                    NewSeekHalfLife(&move.x, DAT_00652cbc->VortexJumpStage2.x, CALCPOW_0_1f);
+                    NewSeekHalfLife(&move.y, DAT_00652cbc->VortexJumpStage2.y - 2.8f, CALCPOW_0_1f);
+                    NewSeekHalfLife(&move.z, DAT_00652cbc->VortexJumpStage2.z, CALCPOW_0_1f);
+                } else {
+                    NewSeekHalfLife(&move.x, DAT_00652cbc->VortexJumpTarget.x, CALCPOW_0_5f);
+                    NewSeekHalfLife(&move.y, DAT_00652cbc->VortexJumpTarget.y, CALCPOW_0_5f);
+                    NewSeekHalfLife(&move.z, DAT_00652cbc->VortexJumpTarget.z, CALCPOW_0_5f);
+                }
+            }
+            Body = TheDownloadManager->Toy.GetCurrentBody();
+            Inst = TheDownloadManager->Toy.BodyCharInst[Body];
+            timeScale = Inst->cur_state.cycle_time;
+            if (Inst->cur_state.state != VortexAnim) {
+                timeScale = 0.0f;
+            }
+            overrideAnimWait = 0;
+            if (VortexJumping == 2 && ProcessTimer(DAT_00652cc8) != 0) {
+                overrideAnimWait = 1;
+            }
+            Pos = move;
+            Pos.w = 1.0f;
+            if (0.95f <= timeScale || overrideAnimWait != 0) {
+                if (((int *)DAT_0064dc44)[0x76c / 4] >= 0) {
+                    if (Game.LevelsAvailable->BonusStage[((int *)DAT_0064dc44)[0x76c / 4]] != 0) {
+                        TheProfile.CreatureDiffLev = 0;
+                    }
+                    ChangeLevel(((int *)DAT_0064dc44)[0x76c / 4], 0);
+                } else {
+                    ChangeLevel("FrontEnd_Hub", 2);
+                }
+            }
+        } else if (HeroIdle == 0) {
+            int Mega = MegaJump;
+            VuVec *Move = &TerrChar()->TargetMove;
+            Mtx = TerrMtx();
+            if (Mega != 0) {
+                TerrChar()->Velocity.x = MegaJumpVelocity.x;
+                TerrChar()->Velocity.y = MegaJumpVelocity.y;
+                TerrChar()->Velocity.z = MegaJumpVelocity.z;
+            }
+            VuVecScaleAccum(&TerrChar()->TargetMove, &TerrChar()->Velocity, FRAMETIME);
+            TerrChar()->EdgeCollision = MegaJump == 0;
+            if (TheDownloadManager != 0) {
+                VuVec *Root = &TheDownloadManager->Toy.RootMove;
+                Move->x = Root->x + Move->x;
+                Move->y = Root->y + Move->y;
+                Move->z = Root->z + Move->z;
+                TheDownloadManager->Toy.RootMove = V000;
+            }
+            if (ClimbWallMode == 0 && Game.NoAiCreatures == 0) {
+                TerrChar()->TargetMove.x = ((Creature *)((char *)this + 0x10))->PushVel.x + TerrChar()->TargetMove.x;
+                TerrChar()->TargetMove.y = ((Creature *)((char *)this + 0x10))->PushVel.y + TerrChar()->TargetMove.y;
+                TerrChar()->TargetMove.z = ((Creature *)((char *)this + 0x10))->PushVel.z + TerrChar()->TargetMove.z;
+            }
+            ((Creature *)((char *)this + 0x10))->PushVel.x = 0.0f;
+            ((Creature *)((char *)this + 0x10))->PushVel.y = 0.0f;
+            ((Creature *)((char *)this + 0x10))->PushVel.z = 0.0f;
+            ((Creature *)((char *)this + 0x10))->PushVel.w = 1.0f;
+            if (Dead == 0) {
+                TerrChar()->Move(EdgeNormal, EdgeHitTimer);
+                TerrMtx() = Mtx;
+            } else {
+                TerrMtx() = Mtx;
+            }
+        } else {
+            Pos.x = TerrChar()->TargetMove.x + Pos.x;
+            Pos.y = TerrChar()->TargetMove.y + Pos.y;
+            Pos.z = TerrChar()->TargetMove.z + Pos.z;
+            TheTargetManager->CollideContactDamageTargets(TerrMtx(), TerrChar()->RadiusVec);
+            if (TerrChar()->Body != 0) {
+                VuMtx &T = TerrChar()->Body->GetTransform();
+                T.m[3][0] = Pos.x;
+                T.m[3][1] = Pos.y;
+                T.m[3][2] = Pos.z;
+                T.m[3][3] = Pos.w;
+                TerrChar()->Body->UpdateTransforms();
+            }
+        }
+    } else {
+        VuVec *Move = &TerrChar()->TargetMove;
+        VuVec *Dir = (VuVec *)&AutoStraffeMtx.m[2][0];
+        Mtx = TerrMtx();
+        VuVecScaleAccum(&TerrChar()->TargetMove, &TerrChar()->Velocity, FRAMETIME);
+        if (TheDownloadManager != 0) {
+            VuVec *Root = &TheDownloadManager->Toy.RootMove;
+            Move->x = Root->x + Move->x;
+            Move->y = Root->y + Move->y;
+            Move->z = Root->z + Move->z;
+            TheDownloadManager->Toy.RootMove = V000;
+        }
+        if (ClimbWallMode == 0 && Game.NoAiCreatures == 0) {
+            TerrChar()->TargetMove += ((Creature *)((char *)this + 0x10))->PushVel;
+        }
+        ((Creature *)((char *)this + 0x10))->PushVel.x = 0.0f;
+        ((Creature *)((char *)this + 0x10))->PushVel.y = 0.0f;
+        ((Creature *)((char *)this + 0x10))->PushVel.z = 0.0f;
+        ((Creature *)((char *)this + 0x10))->PushVel.w = 1.0f;
+        VuVecScaleAccum(Move, Dir,
+                        -(((AutoStraffeMtx.m[3][0] - Pos.x) * Dir->x + (AutoStraffeMtx.m[3][1] - Pos.y) * Dir->y +
+                           (AutoStraffeMtx.m[3][2] - Pos.z) * Dir->z) -
+                          (Dir->x * Move->x + Dir->y * Move->y + Dir->z * Move->z)) *
+                        DAT_006517c0->CurrentContextMoveAreaFullyEntered);
+        TerrChar()->EdgeCollision = MegaJump == 0;
+        if (Dead == 0) {
+            TerrChar()->Move(EdgeNormal, EdgeHitTimer);
+        }
+        TerrMtx() = Mtx;
+    }
+    ((Creature *)((char *)this + 0x10))->MovePhysicsShadow(Pos);
+    TerrChar()->TargetMove = V000;
+}
+
+/* ProcessTarget's tunables: the target width when no context area narrows it, the time and
+ * tolerances of the lock, the range of the sniper's cast, and the range of the zoom-less
+ * character. */
+// GLOBAL: BIONICLE 0x605a34
+static float TargetReleaseTime = 0.33f;
+// GLOBAL: BIONICLE 0x605a38
+static float TargetWidthBase = 0.2f;
+// GLOBAL: BIONICLE 0x605a3c
+static float TargetScaleRate = 1.0f;
+// GLOBAL: BIONICLE 0x605a40
+static float TargetSweetMin = 0.45f;
+// GLOBAL: BIONICLE 0x605a44
+static float TargetSweetMax = 0.55f;
+// GLOBAL: BIONICLE 0x605a48
+static float TargetRangeNoZoom = 25.0f;
+/* Debug copies of the lego, use and ability targets, and a count of frames with no ability target. */
+// GLOBAL: BIONICLE 0x652cac
+static int DebugLegoTarget;
+// GLOBAL: BIONICLE 0x652cb0
+static int DebugUseTarget;
+// GLOBAL: BIONICLE 0x652cb4
+static int DebugAbilityTarget;
+// GLOBAL: BIONICLE 0x652ce4
+static int NoAbilityTargetFrames;
+
+#define TI(x) ((TargetInfo *)(x))
+/* A creature target whose creature isn't targetable (any more) is let go. */
+#define TARGET_GONE(Id) (Id != 0 && TI(Id)->Creature && TI(Id)->DamageFnDataParent != 0 && (*(unsigned int *)((char *)TI(Id)->DamageFnDataParent + 0xf20) & 0x4000) == 0)
+
+// FUNCTION: BIONICLE 0x490ae0
+void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
+    int NextTargetId;
+    int ForceReleased;
+    float DestTargetWidth;
+    float Range;
+    VuMtx WeaponRayOrigin;
+    VuVec LocalDir;
+    int OldLegoTarget;
+    int OldFireTarget;
+    GenWeapon *currentWeapon;
+    int LockTargetId;
+    int TargetId;
+    int CurrentTarget;
+
+    CurrentTarget = CurrentTargetId;
+    ForceReleased = 0;
+    Range = 1.0f;
+    if (LastTargetId != 0 && !TI(LastTargetId)->Targetable) {
+        LastTargetId = 0;
+    }
+    currentWeapon = Weapon[CurrentCharacterSlot];
+    if ((currentWeapon != 0 ? currentWeapon : Weapon[0]) != 0) {
+        if (currentWeapon == 0) {
+            currentWeapon = Weapon[0];
+        }
+        Range = currentWeapon->TargetRange;
+    }
+    if (CurrentCharacterSlot == 3 && ZoomState == 0) {
+        Range = TargetRangeNoZoom;
+    }
+    if (TARGET_GONE(UseTargetId)) {
+        UseTargetId = 0;
+    }
+    if (TARGET_GONE(CurrentTargetId)) {
+        CurrentTargetId = 0;
+    }
+    if (TARGET_GONE(FireTargetId)) {
+        FireTargetId = 0;
+    }
+    if (TARGET_GONE(LastTargetId)) {
+        LastTargetId = 0;
+    }
+    DestTargetWidth = TargetWidthBase;
+    OldLegoTarget = LegoTargetId;
+    OldFireTarget = FireTargetId;
+    AbilityTargetInfo = 0;
+    ShootableTargetInfo = 0;
+    if (InsideContext != 0 && DAT_006517c0->CurrentContextMoveArea != 0 &&
+        *(float *)((char *)DAT_006517c0->CurrentContextMoveArea->Init + 0x54) != 0.0f) {
+        DestTargetWidth = (*(float *)((char *)DAT_006517c0->CurrentContextMoveArea->Init + 0x54) - TargetWidthBase) * DAT_006517c0->CurrentContextMoveAreaFullyEntered + TargetWidthBase;
+    }
+    NewSeekHalfLife(&TargetWidth, DestTargetWidth, CALCPOW_0_1f);
+    TargetLocked = GPad->StrafeLock;
+    if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0 && ZoomState != 0) {
+        TargetLocked = 1;
+        UseTargetId = 0;
+        CurrentTargetId = 0;
+        FireTargetId = 0;
+        OldFireTarget = 0;
+        LastTargetId = 0;
+    }
+    if (ZoomState == 0 && GPad->FirePrimary && FreeLookMode == 0) {
+        TargetLocked = 1;
+    }
+    if (PcInput_PortIsKeyboard(0) != 0) {
+        TargetLocked = 0;
+    }
+    NextTargetId = ForcedTargetId;
+    if (NextTargetId != 0) {
+        TargetLocked = 1;
+        TargetTimer = FRAMETIME + TargetTimer;
+        TargetNotPressedTime = 0.0f;
+    } else if (TargetLocked != 0) {
+        TargetTimer = FRAMETIME + TargetTimer;
+        if (TargetNotPressedTime == 0.0f && CurrentTargetId != 0 && TheTargetManager->TargetValid(CurrentTargetId) == 0) {
+            CurrentTargetId = 0;
+            TargetNotPressedTime = 0.1f;
+            ForceReleased = 1;
+        }
+        NextTargetId = CurrentTarget;
+        if (CurrentTargetId == 0) {
+            TargetNotPressedTime = 0.1f;
+            NextTargetId = 0;
+        }
+        if (TargetNotPressedTime != 0.0f) {
+            NextTargetId = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, SubTargetId, 0, TargetWidth, Range, 0);
+        }
+        if (ForceReleased != 0 && NextTargetId == 0) {
+            LastTargetId = 0;
+        }
+        TargetNotPressedTime = 0.0f;
+    } else {
+        TargetTimer = 0.0f;
+        TargetSweetMet = 0;
+        NextTargetId = 0;
+        if (TargetNotPressedTime < TargetReleaseTime) {
+            TargetNotPressedTime = FRAMETIME + TargetNotPressedTime;
+            if (TargetNotPressedTime >= TargetReleaseTime) {
+                LastTargetId = 0;
+            }
+        }
+    }
+    LegoTargetId = 0;
+    if ((DAT_00652cbc->InsideContext == 0 ||
+         (DAT_006517c0->CurrentContextMoveArea != 0 && *(int *)((char *)DAT_006517c0->CurrentContextMoveArea->Init + 0x50) != 0)) &&
+        ZoomState == 0) {
+        AbilityTargetId = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 6, TargetWidth, 100.0f, 0);
+    } else {
+        AbilityTargetId = 0;
+    }
+    AbilityTargetInfo = (TargetInfo *)AbilityTargetId;
+    if (AbilityTargetId == 0) {
+        NoAbilityTargetFrames++;
+    }
+    StrafeOn = (TargetLocked == 0 && AutoStraffe == 0 && (ClimbWallMode == 0 || ClimbStrafeMode == 0)) ? 0 : 1;
+    if (PcInput_PortIsKeyboard(0) != 0 && AbilityTargetId == 0 && (ClimbWallMode == 0 || ClimbStrafeMode == 0) &&
+        Game.In3DMenu == 0 && DAT_00652cbc->InsideContext == 0 && DAT_0064dc44 != 0) {
+        StrafeOn = 0;
+    }
+    TargetScale = TargetScaleRate * TargetTimer;
+    if (TargetScale > 1.0f) {
+        TargetScale = 1.0f;
+    }
+    if (TargetScale >= TargetSweetMin && TargetScale <= TargetSweetMax) {
+        TargetSweet = 1;
+    } else {
+        TargetSweet = 0;
+    }
+    ChangedTarget = NextTargetId != CurrentTargetId;
+    if (ChangedTarget != 0) {
+        CurrentTargetId = NextTargetId;
+    }
+    if (NextTargetId == 0 || ChangedTarget != 0) {
+        TargetHeldTime = 0.0f;
+    } else {
+        TargetHeldTime = FRAMETIME + TargetHeldTime;
+    }
+    if (Game.GenFlags[0x23] != 0) {
+        TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, SubTargetId, 1, TargetWidth, Range, 0);
+    }
+    if (CurrentTargetId == 0) {
+        CurrentTargetTime = 0.0f;
+    } else {
+        LastTargetId = CurrentTargetId;
+        CurrentTargetTime = FRAMETIME + CurrentTargetTime;
+    }
+    TargetId = LastTargetId;
+    if (UseTargetId != TargetId) {
+        UseTargetId = TargetId;
+    }
+    LockedToLego = 0;
+    if (TargetId == 0 && (FreeLookMode == 0 || (Flags2 & 0x8000000) != 0)) {
+        UseTargetId = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 3, TargetWidth, Range, 0);
+    }
+    if (UseTargetId == 0) {
+        UseTargetId = LegoTargetId;
+    } else {
+        TargetId = LegoTargetId;
+        if (TargetId == 0 || !TI(TargetId)->HighPriority) {
+            LegoTargetId = 0;
+        } else {
+            float A = TheTargetManager->FindTargetVal(LegoTargetId, &UseCamMtx);
+            float B = TheTargetManager->FindTargetVal(UseTargetId, &UseCamMtx);
+            if (B < A) {
+                LegoTargetId = 0;
+            } else {
+                UseTargetId = LegoTargetId;
+            }
+        }
+    }
+    NuMtxCopy((NUMTX *)&WeaponRayOrigin, (NUMTX *)&PreZoomCameraMtx);
+    currentWeapon = Weapon[CurrentCharacterSlot];
+    if (currentWeapon != 0 || (currentWeapon = Weapon[0]) != 0) {
+        WeaponRayOrigin.m[3][0] = currentWeapon->FirePositionMtx.m[3][0];
+        WeaponRayOrigin.m[3][1] = currentWeapon->FirePositionMtx.m[3][1];
+        WeaponRayOrigin.m[3][2] = currentWeapon->FirePositionMtx.m[3][2];
+        WeaponRayOrigin.m[3][3] = currentWeapon->FirePositionMtx.m[3][3];
+        TargetId = UseTargetId;
+        FireTargetId = TargetId;
+        LockTargetId = TargetId;
+        if (TargetLocked != 0 && ForcedTargetId == 0 && LegoTargetId != 0) {
+            LockTargetId = LegoTargetId;
+        }
+        if (LockTargetId != 0 && (!TI(LockTargetId)->Lockable || (TI(LockTargetId)->Constraction != 0 && GPad->FirePrimary))) {
+            LockTargetId = 0;
+        }
+        if (ZoomState != 0) {
+            LockTargetId = 0;
+        }
+        if (TargetId != 0 && TI(TargetId)->Constraction != 0 && GPad->FirePrimary) {
+            FireTargetId = 0;
+        }
+        TheTargetManager->GenerateTargetMtx(&TargetMtx, LockTargetId, &PreZoomCameraMtx);
+        NuMtxCopy((NUMTX *)&WeaponRayOrigin, (NUMTX *)&PreZoomCameraMtx);
+        currentWeapon = Weapon[CurrentCharacterSlot];
+        if (currentWeapon != 0) {
+            WeaponRayOrigin.m[3][0] = currentWeapon->FirePositionMtx.m[3][0];
+            WeaponRayOrigin.m[3][1] = currentWeapon->FirePositionMtx.m[3][1];
+            WeaponRayOrigin.m[3][2] = currentWeapon->FirePositionMtx.m[3][2];
+            WeaponRayOrigin.m[3][3] = currentWeapon->FirePositionMtx.m[3][3];
+        }
+        TheTargetManager->GenerateTargetMtx(&TargetMtx2, FireTargetId, &WeaponRayOrigin);
+        NuMtxCopy((NUMTX *)&TargetMtxLego, (NUMTX *)&TargetMtx2);
+        if (LastTargetId != 0) {
+            NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&TargetMtx.m[2][0], (NUMTX *)&TerrMtx());
+            short Dest = (short)NuAtan2D(-LocalDir.y, NuFsqrt(LocalDir.z * LocalDir.z + LocalDir.x * LocalDir.x));
+            if (Dest < MaxLookUp) {
+                Dest = MaxLookUp;
+            } else if (Dest > MaxLookDown) {
+                Dest = MaxLookDown;
+            }
+            if (ZoomState == 1) {
+                NewSeekHalfLife(&AngX, Dest, CALCPOW_0_03f);
+            } else {
+                NewSeekHalfLife(&AngX, Dest, CALCPOW_0_2f * ZoomOutScale);
+            }
+            AngMomX = 0.0f;
+        }
+        if (FreeLookMode == 0 || (Flags2 & 0x8000000) != 0) {
+            ZoomTargetDistZ = ZoomTargetDistInit;
+        } else {
+            if (LastTargetId != 0) {
+                ZoomTargetDistZ = VuVecMtxZDist(GetTargetPos(LastTargetId), &PreZoomCameraMtx);
+            } else {
+                ZoomTargetDistZ = ZoomTargetDistInit;
+            }
+            VuVecAddScale(&LocalDir, (VuVec *)&TargetMtx.m[3][0], (VuVec *)&TargetMtx.m[2][0], ZoomTargetDistZ);
+            NuMtxCopy((NUMTX *)&WeaponRayOrigin, (NUMTX *)&PreZoomCameraMtx);
+            currentWeapon = Weapon[CurrentCharacterSlot];
+            if (currentWeapon != 0) {
+                WeaponRayOrigin.m[3][0] = currentWeapon->FirePositionMtx.m[3][0];
+                WeaponRayOrigin.m[3][1] = currentWeapon->FirePositionMtx.m[3][1];
+                WeaponRayOrigin.m[3][2] = currentWeapon->FirePositionMtx.m[3][2];
+                WeaponRayOrigin.m[3][3] = currentWeapon->FirePositionMtx.m[3][3];
+            }
+            TheTargetManager->GenerateTargetMtx(&TargetMtx2, &LocalDir, &WeaponRayOrigin);
+        }
+        {
+            float DestStraffe;
+            float Rate = CALCPOW_0_1f;
+
+            if (StrafeOn == 0) {
+                DestStraffe = 0.0f;
+            } else {
+                DestStraffe = ZoomLevel;
+                if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
+                    DestStraffe = 0.0f;
+                }
+                if (DAT_006517c0->CurrentContextMoveArea == 0) {
+                    DestStraffe = 1.0f - DestStraffe;
+                } else if (DAT_006517c0->CurrentContextMoveArea->ForcedExit == 0) {
+                    DestStraffe = 1.0f - DestStraffe;
+                    Rate = CALCPOW_0_1f * DAT_006517c0->CurrentContextMoveAreaFullyEntered;
+                } else {
+                    DestStraffe = 1.0f - DestStraffe;
+                }
+            }
+            NewSeekHalfLife(&StraffeScale, DestStraffe, Rate);
+        }
+        if (Weapon[3] == 0) {
+            SniperTargetId = 0;
+        } else {
+            SniperTargetId = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 7, TargetWidth, Weapon[3]->TargetRange, 0);
+        }
+        if (ZoomState == 2) {
+            TheTargetManager->GenerateTargetMtx(&WeaponTargetMtx, 0, &PreZoomCameraMtx);
+        } else {
+            NuMtxCopy((NUMTX *)&WeaponTargetMtx, (NUMTX *)&UseCamMtx);
+            *(VuVec *)&WeaponTargetMtx.m[3][0] = *(VuVec *)&TargetMtx.m[3][0];
+        }
+        if (TargetLocked == 0 && LastTargetId == 0) {
+            IsTargetted = 0;
+        } else {
+            IsTargetted = 1;
+        }
+        DebugUseTarget = UseTargetId;
+        DebugAbilityTarget = AbilityTargetId;
+        DebugLegoTarget = LegoTargetId;
+        if (OldFireTarget == FireTargetId) {
+            FireTargetTimer = FRAMETIME + FireTargetTimer;
+            if (FireTargetTimer > 1.0f) {
+                FireTargetTimer = 1.0f;
+            }
+        } else {
+            FireTargetTimer = 0.0f;
+        }
+        if (OldLegoTarget == LegoTargetId) {
+            LegoTargetTimer = FRAMETIME + LegoTargetTimer;
+            if (LegoTargetTimer > 1.0f) {
+                LegoTargetTimer = 1.0f;
+            }
+        } else {
+            LegoTargetTimer = 0.0f;
+        }
+        if (FireTargetId != 0 && TI(FireTargetId)->Creature && TI(FireTargetId)->type == 1) {
+            ((Creature *)TI(FireTargetId)->DamageFnDataParent)->LastTimeTargeted = Game.LevelTime;
+        }
+    }
+}
+
+/* ProcessMove's tunables: the friction rates, the turn and look rates, the speed thresholds of the animations. */
+// GLOBAL: BIONICLE 0x6059cc
+static float MoveFrictionXRate = 10.0f;
+// GLOBAL: BIONICLE 0x6059d0
+static float MoveFrictionZRate = 10.0f;
+// GLOBAL: BIONICLE 0x6059d4
+static float FreeLookTurnScale = 0.5f;
+// GLOBAL: BIONICLE 0x6059d8
+static float TurnAngRate = 21845.0f;
+// GLOBAL: BIONICLE 0x6059e4
+static float LockTurnScale = 5.0f;
+// GLOBAL: BIONICLE 0x6059ec
+static float LookTurnScale = 0.5f;
+// GLOBAL: BIONICLE 0x6059f0
+static float GlideTurnScale = 0.5f;
+// GLOBAL: BIONICLE 0x6059f4
+static float DebugRunScale = 5.0f;
+// GLOBAL: BIONICLE 0x6059f8
+static float RunSpeedSqr = 20.25f;
+// GLOBAL: BIONICLE 0x6059fc
+static float WalkSpeedSqr = 0.2025f;
+// GLOBAL: BIONICLE 0x605a00
+static float BackwardScale = 0.5f;
+// GLOBAL: BIONICLE 0x605a04
+static float TurnWalkLimit = 0.3f;
+// GLOBAL: BIONICLE 0x605a08
+static float MouseTurnScale = 1.5f;
+// GLOBAL: BIONICLE 0x605a0c
+static float MouseLookYScale = -1.5f;
+// GLOBAL: BIONICLE 0x605a10
+static float MouseStrafeScale = 1.5f;
+// GLOBAL: BIONICLE 0x605a14
+static float ZoomMoveScale = 0.5f;
+
+extern float DAT_006059e8;
+extern float CALCPOW_0_3f;
+#include "nufloat.h"
+
+// FUNCTION: BIONICLE 0x494fb0
+void FPSPlayer::ProcessMove(gamepad_s *GPad) {
+    float FrictionX;
+    float FrictionZ;
+    float Gravity;
+    float Turn;
+    float MoveSpeed;
+    float SideStepSpeed;
+    float DirectSideStepSpeed;
+    float Scale;
+    float MaxTurn;
+    float f;
+    float cur;
+    float prev;
+    float SideSum;
+    float SpeedSqr;
+    float KeyLook;
+    float WalkSpd;
+    int DeltaAngY;
+    int Dir;
+    int st;
+    unsigned int Bits;
+    VuMtx NewMtx;
+    VuVec StraffeDir;
+    VuVec LocalDir;
+    VuVec Temp;
+    VuVec FloorVel;
+
+    if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
+        NewSeekHalfLife(&MainSideStepSpeed, (1.0f - ZoomMoveScale * ZoomLevel) * CharAttrib->SideStepSpeed * DAT_00605974, CALCPOW_0_3f);
+        WalkSpd = (1.0f - ZoomMoveScale * ZoomLevel) * CharAttrib->WalkSpeed * DAT_00605974;
+    } else {
+        NewSeekHalfLife(&MainSideStepSpeed, DAT_00605974 * CharAttrib->SideStepSpeed, CALCPOW_0_3f);
+        WalkSpd = DAT_00605974 * CharAttrib->WalkSpeed;
+    }
+    NewSeekHalfLife(&MainWalkSpeed, WalkSpd, CALCPOW_0_3f);
+    NewSeekHalfLife(&MainTurnSpeed, CharAttrib->TurnSpeed, CALCPOW_0_3f);
+    if (InhibitStrafe != 0) {
+        MainSideStepSpeed = 0.0f;
+    }
+    FrictionX = FRAMETIME * MoveFrictionXRate;
+    FrictionZ = MoveFrictionZRate * FRAMETIME;
+    NuMtxCopy((NUMTX *)&NewMtx, &numtx_identity);
+    Turn = GPad->Turn;
+    DirectSideStepSpeed = GPad->Strafe * MainSideStepSpeed;
+    Scale = 1.0f;
+    Gravity = DAT_006059e8;
+    DeltaAngY = 0;
+    if (VortexJumping != 0) {
+        return;
+    }
+    if (StrafeOn == 0) {
+        f = MouseTurnScale * GPad->MouseX;
+    } else {
+        f = MouseStrafeScale * GPad->MouseX;
+    }
+    Turn = Turn + f;
+    MaxTurn = NuFabs(f);
+    if (MaxTurn < 1.0f) {
+        MaxTurn = 1.0f;
+    }
+    MoveSpeed = GPad->Move * MainWalkSpeed;
+    if (PcInput_PortIsKeyboard(0) != 0) {
+        GPad->FreeLookY = MouseLookYScale * GPad->MouseY + GPad->FreeLookY;
+        if (ZoomState == 2) {
+            GPad->FreeLookX = MouseTurnScale * GPad->MouseX + GPad->FreeLookX;
+        }
+    }
+    SideStepSpeed = Turn * MainSideStepSpeed;
+    Bits = *((unsigned int *)GPad + 0xf);
+    if (TheDownloadManager != 0 &&
+        ((((((Bits & 8) != 0 || GPad->Move != 0.0f) || Turn != 0.0f) || ((Bits & 0x84000) != 0 || GPad->FreeLookX != 0.0f)) || GPad->FreeLookY != 0.0f) ||
+         (Bits & 0x27) != 0)) {
+        TheDownloadManager->Toy.ResetIdleTimer();
+    }
+    if (MoveSpeed < 0.0f) {
+        f = BackwardScale;
+        if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
+            f = 1.0f - (1.0f - ZoomLevel) * BackwardScale;
+        }
+        MoveSpeed = f * MoveSpeed;
+    }
+    if (Game.In3DMenu != 0) {
+        DirectSideStepSpeed = 0.0f;
+    }
+    if (MegaJump != 0 ||
+        (TheDownloadManager != 0 && (TheDownloadManager->Toy.Anim_State == 0x15 || TheDownloadManager->Toy.Anim_State == 0x16)) ||
+        (theCutSceneManager != 0 && theCutSceneManager->CutCameraInUseCount != 0)) {
+        MoveSpeed = 0.0f;
+        SideStepSpeed = 0.0f;
+        DirectSideStepSpeed = 0.0f;
+    }
+    if ((*((unsigned int *)GPad + 0xf) & 0x40) != 0) {
+        MoveSpeed = DebugRunScale * MoveSpeed;
+        Gravity = DebugRunScale * Gravity;
+    }
+    if (ErroredInputTimer != 0.0f) {
+        f = 1.0f - ErroredInputTimer / ContextErrorTime;
+        if (Turn == 0.0f && GPad->Move == 0.0f) {
+            ErroredInputTimer = 0.0f;
+        }
+        ProcessTimer(ErroredInputTimer);
+        Turn = f * Turn;
+        MoveSpeed = f * MoveSpeed;
+        SideStepSpeed = f * SideStepSpeed;
+    }
+    if (((InsideContext != 0 && DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 1) ||
+         TheDownloadManager->Toy.Anim_State == 0x28) &&
+        (MoveSpeed = 0.0f, TheDownloadManager->Toy.Anim_State == 0x28)) {
+        SideStepSpeed = 0.0f;
+    }
+    if (Game.GenFlags[9] == 0) {
+        if (FreeLookMode == 0) {
+            if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
+                Turn = (1.0f - ZoomLevel) * Turn + FreeLookScale * GPad->FreeLookX * FreeLookTurnScale;
+            } else {
+                Turn = FreeLookScale * GPad->FreeLookX * FreeLookTurnScale + Turn;
+            }
+        } else {
+            GlideMode = 0;
+            if (CharAttrib->WalkSpeed != 0.0f || JustEnteredFreeLook == 0) {
+                MoveSpeed = 0.0f;
+                SideStepSpeed = 0.0f;
+            }
+            Turn = Turn + GPad->FreeLookX;
+            f = 1.0f;
+            if (Turn <= 1.0f && (f = Turn, Turn < -1.0f)) {
+                f = -1.0f;
+            }
+            Turn = FreeLookTurnScale * FreeLookScale * f;
+        }
+        if (Turn <= MaxTurn) {
+            if (Turn < -MaxTurn) {
+                Turn = -MaxTurn;
+            }
+        } else {
+            Turn = MaxTurn;
+        }
+    } else if (FreeLookMode != 0) {
+        Turn = 0.0f;
+        Scale = LookTurnScale * ZoomLookScale;
+        GlideMode = 0;
+        MoveSpeed = 0.0f;
+        SideStepSpeed = 0.0f;
+    }
+    if (GlideMode != 0) {
+        Scale = GlideTurnScale;
+    }
+    if (StrafeOn == 0) {
+        SideStepSpeed = 0.0f;
+    } else if (SideStepSpeed <= 6.0f) {
+        if (SideStepSpeed < -6.0f) {
+            SideStepSpeed = -6.0f;
+        }
+    } else {
+        SideStepSpeed = 6.0f;
+    }
+    if (StrafeOn != 0) {
+        if (ClimbWallMode != 0 && ClimbStrafeMode != 0) {
+            AutoStraffe = DAT_006517c0->GetClimbStrafeMtx(TerrMtx(), ClimbAbilityTrigger, ClimbStrafeMode, (float)ClimbStrafeSplineLookAhead, AutoStraffeMtx);
+        }
+        if (TargetLocked == 0 || ((LastTargetId == 0 && LockedToLego == 0) || ZoomState != 0)) {
+            if (AutoStraffe != 0 && FreeLookMode == 0) {
+                NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&AutoStraffeMtx, (NUMTX *)&TerrMtx());
+                Dir = NuAtan2D(LocalDir.x, LocalDir.z);
+                f = ZoomOutScale * StraffeScale;
+                Dir = Dir - 0x4000;
+                f = f * CALCPOW_0_2f;
+                NewSeekHalfLife((short *)&DeltaAngY, (short)Dir, f);
+            }
+        } else {
+            NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&TargetMtx.m[2][0], (NUMTX *)&TerrMtx());
+            Dir = NuAtan2D(LocalDir.x, LocalDir.z);
+            f = CALCPOW_0_03f;
+            if (ZoomState != 1) {
+                f = ZoomOutScale * StraffeScale * LockTurnScale;
+                f = f * CALCPOW_0_2f;
+            }
+            NewSeekHalfLife((short *)&DeltaAngY, (short)Dir, f);
+        }
+    }
+    if (ClimbWallMode == 0) {
+        ClimbStrafeMode = 0;
+    } else if (ForcedDirectionScale != 0.0f) {
+        NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&ForcedDirection, (NUMTX *)&TerrMtx());
+        Dir = NuAtan2D(LocalDir.x, LocalDir.z);
+        NewSeekHalfLife((short *)&DeltaAngY, (short)Dir, CALCPOW_0_2f * ForcedDirectionScale);
+    }
+    f = StraffeScale;
+    if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
+        f = (1.0f - ZoomLevel) * f;
+    }
+    f = 1.0f - f;
+    NewSeekHalfLife(&TurnSpeedScale, f * Scale, CALCPOW_0_2f);
+    NewSeekHalfLife(&AngMomY, TurnAngRate * ZoomLookScale * Turn * TurnSpeedScale * MainTurnSpeed, CALCPOW_0_1f);
+    DeltaAngY = DeltaAngY + (int)(f * AngMomY * FRAMETIME);
+    NuMtxCopy((NUMTX *)&NewMtx, &numtx_identity);
+    *(VuVec *)&NewMtx.m[1][0] = TerrChar()->Upwards;
+    NuVecCross((NUVEC *)&NewMtx.m[0][0], (NUVEC *)&NewMtx.m[1][0], (NUVEC *)&TerrMtx().m[2][0]);
+    NuVecNorm((NUVEC *)&NewMtx.m[0][0], (NUVEC *)&NewMtx.m[0][0]);
+    NewMtx.m[0][3] = 1.0f;
+    NuVecCross((NUVEC *)&NewMtx.m[2][0], (NUVEC *)&NewMtx.m[0][0], (NUVEC *)&NewMtx.m[1][0]);
+    NewMtx.m[0][3] = 0.0f;
+    NewMtx.m[1][3] = 0.0f;
+    NewMtx.m[2][3] = 0.0f;
+    NewMtx.m[3][3] = 1.0f;
+    NewMtx.m[3][0] = 1.0f;
+    NewMtx.m[3][1] = 0.0f;
+    NewMtx.m[3][2] = 0.0f;
+    NuMtxPreRotateY((NUMTX *)&NewMtx, (short)DeltaAngY);
+    if (TerrEdgeFlag == 0) {
+        OffGroundTimer = FRAMETIME + OffGroundTimer;
+        Scale = FRAMETIME * Gravity;
+        if (GlideMode != 0) {
+            Scale = Scale * 0.5f;
+        }
+        VuVecScaleAccum(&TerrChar()->Velocity, &TerrChar()->Upwards, Scale);
+        if (MegaJump != 0) {
+            MegaJumpVelocity.y = Scale + MegaJumpVelocity.y;
+        }
+    } else {
+        OffGroundTimer = 0.0f;
+    }
+    GlideMode = 0;
+    NuVecInvMtxRotate((NUVEC *)&Resolved, (NUVEC *)&TerrChar()->Velocity, (NUMTX *)&TerrMtx());
+    if (Resolved.x <= FrictionX) {
+        if (-FrictionX <= Resolved.x) {
+            Resolved.x = 0.0f;
+        } else {
+            Resolved.x = FrictionX + Resolved.x;
+        }
+    } else {
+        Resolved.x = Resolved.x - FrictionX;
+    }
+    if (Resolved.z <= FrictionZ) {
+        if (-FrictionZ <= Resolved.z) {
+            Resolved.z = 0.0f;
+        } else {
+            Resolved.z = FrictionZ + Resolved.z;
+        }
+    } else {
+        Resolved.z = Resolved.z - FrictionZ;
+    }
+    NewSeekHalfLife(&Resolved.z, MoveSpeed, CALCPOW_0_1f);
+    NuVecMtxRotate((NUVEC *)&TerrChar()->Velocity, (NUVEC *)&Resolved, (NUMTX *)&NewMtx);
+    if (MegaJump != 0) {
+        TerrChar()->Velocity.x = MegaJumpVelocity.x;
+        TerrChar()->Velocity.y = MegaJumpVelocity.y;
+        TerrChar()->Velocity.z = MegaJumpVelocity.z;
+    }
+    if (FreeLookMode == 0 || DirectSideStepSpeed != 0.0f) {
+        if (LastTargetId == 0 || ZoomState != 0) {
+            if (AutoStraffe == 0) {
+                StraffeDir = *(VuVec *)&NewMtx.m[0][0];
+            } else {
+                StraffeDir = *(VuVec *)&AutoStraffeMtx.m[0][0];
+            }
+        } else {
+            VuVec *TPos = GetTargetPos(LastTargetId);
+
+            Temp.x = Pos.x - TPos->x;
+            Temp.y = Pos.y - TPos->y;
+            Temp.z = Pos.z - TPos->z;
+            NuVecCross((NUVEC *)&Temp, (NUVEC *)&Temp, (NUVEC *)&TerrChar()->Upwards);
+            NuVecNorm((NUVEC *)&StraffeDir, (NUVEC *)&Temp);
+            StraffeDir.w = 1.0f;
+        }
+        f = StraffeScale;
+        if (MainSideStepSpeed < NuFabs(SideStepSpeed + DirectSideStepSpeed)) {
+            float k = MainSideStepSpeed / NuFabs(SideStepSpeed + DirectSideStepSpeed);
+
+            SideStepSpeed = SideStepSpeed * k;
+            DirectSideStepSpeed = k * DirectSideStepSpeed;
+        }
+        if (DirectSideStepSpeed != 0.0f) {
+            f = (SideStepSpeed * StraffeScale + DirectSideStepSpeed) / (SideStepSpeed + DirectSideStepSpeed);
+        }
+        cur = StraffeDir.x * TerrChar()->Velocity.x + StraffeDir.y * TerrChar()->Velocity.y + StraffeDir.z * TerrChar()->Velocity.z;
+        prev = cur;
+        NewSeekHalfLife(&cur, SideStepSpeed + DirectSideStepSpeed, CALCPOW_0_1f);
+        if (MegaJump == 0) {
+            VuVecScaleAccum(&TerrChar()->Velocity, &StraffeDir, (cur - prev) * f);
+        }
+        NuVecInvMtxRotate((NUVEC *)&Resolved, (NUVEC *)&TerrChar()->Velocity, (NUMTX *)&TerrMtx());
+    }
+    *(VuVec *)&TerrMtx().m[0][0] = *(VuVec *)&NewMtx.m[0][0];
+    *(VuVec *)&TerrMtx().m[1][0] = *(VuVec *)&NewMtx.m[1][0];
+    *(VuVec *)&TerrMtx().m[2][0] = *(VuVec *)&NewMtx.m[2][0];
+    if (ForcedVelocityScale != 0.0f) {
+        f = ForcedVelocity.z * ForcedVelocity.z + ForcedVelocity.y * ForcedVelocity.y + ForcedVelocity.x * ForcedVelocity.x;
+        if (f != 0.0f && MegaJump == 0) {
+            VuVecScaleAccum(&TerrChar()->Velocity, &ForcedVelocity,
+                            (1.0f - (ForcedVelocity.x * TerrChar()->Velocity.x + ForcedVelocity.y * TerrChar()->Velocity.y +
+                                     ForcedVelocity.z * TerrChar()->Velocity.z) / f) * ForcedVelocityScale);
+        }
+    }
+    VuVecAddScale(&FloorVel, &TerrChar()->Velocity, &TerrChar()->Upwards,
+                  -(TerrChar()->Upwards.x * TerrChar()->Velocity.x + TerrChar()->Upwards.y * TerrChar()->Velocity.y +
+                    TerrChar()->Upwards.z * TerrChar()->Velocity.z));
+    prev = 0.0f;
+    SpeedSqr = FloorVel.x * FloorVel.x + FloorVel.y * FloorVel.y + FloorVel.z * FloorVel.z;
+    SideSum = SideStepSpeed + DirectSideStepSpeed;
+    if (PcInput_PortIsKeyboard(0) != 0) {
+        prev = 0.5f;
+    }
+    if (ClimbWallMode == 0) {
+        goto Anim;
+    }
+    if (TheDownloadManager != 0) {
+        f = NuFabs(MoveSpeed);
+        if (MoveSpeed < WalkSpeedSqr) {
+            if (-WalkSpeedSqr < MoveSpeed) {
+                st = 0;
+            } else {
+                st = 2;
+            }
+        } else {
+            st = 1;
+        }
+        TheDownloadManager->Toy.toyAnmBeginClimb(st);
+        if (SideSum <= f) {
+            if (-f <= SideSum) {
+                goto Anim;
+            }
+            st = 4;
+        } else {
+            st = 3;
+        }
+        TheDownloadManager->Toy.toyAnmBeginClimb(st);
+        goto Anim;
+    }
+    goto Fixups;
+Anim:
+    if (TheDownloadManager != 0 && (st = TheDownloadManager->Toy.Anim_State, st != 0x16) && st != 0x15 && st != 0x17 && st != 0x18 && st != 0x19 &&
+        st != 10 && st != 0xb && st != 0xc && st != 8 && st != 9 && st != 0x1a && st != 0x28 && DizzyNowTimer == 0.0f) {
+        if (SpeedSqr < RunSpeedSqr) {
+            if (WalkSpeedSqr <= SpeedSqr || WalkSpeedSqr <= MoveSpeed * MoveSpeed + SideSum * SideSum) {
+                if (0.5f < GPad->Move || GPad->Move < -0.5f) {
+                    if (GPad->Move <= 0.0f) {
+                        MoveState = 4;
+                        st = 4;
+                    } else {
+                        MoveState = 3;
+                        st = 3;
+                    }
+                } else {
+                    MoveState = 1;
+                    if (GPad->Move <= 0.05f) {
+                        if (-0.05f <= GPad->Move) {
+                            goto Fixups;
+                        }
+                        MoveState = 2;
+                        st = 2;
+                    } else {
+                        st = 1;
+                    }
+                }
+            } else {
+                if (StrafeOn != 0 || (f = NuFabs(Turn)) <= prev || (DAT_00652cbc->Flags2 & 0x8000000) != 0 || ScopeOn != 0) {
+                    MoveState = 0;
+                    if (TheDownloadManager->Toy.Anim_State != 0x16 && TheDownloadManager->Toy.Anim_State != 0x15) {
+                        TheDownloadManager->Toy.toyAnmBeginIdle();
+                    }
+                    goto Fixups;
+                }
+                f = NuFabs(Turn);
+                if (f < TurnWalkLimit) {
+                    MoveState = 1;
+                    st = MoveState;
+                } else {
+                    MoveState = 3;
+                    st = 3;
+                }
+            }
+        } else {
+            MoveState = 3;
+            st = 3;
+        }
+        TheDownloadManager->Toy.toyAnmBeginRun(st);
+    }
+Fixups:
+    st = MoveState;
+    if (st == 1 || st == 3) {
+        f = NuFabs(MoveSpeed);
+        if (SideSum <= f) {
+            if (-f <= SideSum) {
+                if (0.0f <= MoveSpeed) {
+                    goto Final;
+                }
+                if (st == 3) {
+                    MoveState = 4;
+                    if (TheDownloadManager == 0) {
+                        goto Final;
+                    }
+                    st = 4;
+                } else {
+                    MoveState = 2;
+                    if (TheDownloadManager == 0) {
+                        goto Final;
+                    }
+                    st = 2;
+                }
+            } else {
+                MoveState = 5;
+                if (TheDownloadManager == 0) {
+                    goto Final;
+                }
+                st = 5;
+            }
+        } else {
+            MoveState = 6;
+            if (TheDownloadManager == 0) {
+                goto Final;
+            }
+            st = 6;
+        }
+        TheDownloadManager->Toy.toyAnmBeginRun(st);
+    }
+Final:
+    if ((Flags2 & 0x8000000) != 0 || StrafeOn != 0) {
+        Turn = 0.0f;
+    }
+    f = Turn;
+    if (TheDownloadManager != 0) {
+        TheDownloadManager->Toy.CurTurnSpeed = Turn;
+    }
+    NewSeekHalfLife(&TurnPredictionSpeedFast, Turn, CALCPOW_0_1f);
+    NewSeekHalfLife(&TurnPredictionSpeedSlow, f, CALCPOW_0_2f);
+}
+
+/* Process: how far the player may fall before dying, and the glow modes' times. */
+// GLOBAL: BIONICLE 0x605a9c
+static float OffGroundDeathTime = 1000.0f;
+// GLOBAL: BIONICLE 0x605abc
+static float GlowTimeHurt = 0.1f;
+/* Whether the creatures are to blow up (set by the cheats), and last frame's fire button. */
+// GLOBAL: BIONICLE 0x652cf8
+static int KamikazeeOn;
+// GLOBAL: BIONICLE 0x652cfc
+static int LastFirePressed;
+
+// FUNCTION: BIONICLE 0x4995b0
+void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
+    int FireDb;
+    int IsGameOver;
+    int Fire;
+    int i;
+    int LevSlot;
+    LEVELSAVAIL *Avail;
+
+    if (theCutSceneManager != 0 && (theCutSceneManager->CutCameraInUseCount != 0 || theCutSceneManager->CutCameraScene != 0)) {
+        return;
+    }
+    if (KamikazeeOn != 0 && theCreatureManager != 0) {
+        theCreatureManager->KamikazeeCreatures();
+    }
+    if (bProcessOnFlag == 0) {
+        return;
+    }
+    if (DAT_00648c40 != 0) {
+        return;
+    }
+    if (Game.DemoPan != 0) {
+        return;
+    }
+    if (OffGroundTimer > OffGroundDeathTime) {
+        Dead = 1;
+    }
+    FireDb = 0;
+    if (GamePad->FirePrimary != 0 && LastFirePressed != GamePad->FirePrimary) {
+        FireDb = 1;
+    }
+    LastFirePressed = GamePad->FirePrimary;
+    if (SwitchFireTimer > 0.0f && SwitchFireTimer < 0.55f && FireDb != 0 && LastCharacterSlot != CurrentCharacterSlot) {
+        SwitchFireTimer = SwitchFireTimer + 0.4f;
+    }
+    if (GamePad->FirePrimary != 0) {
+        LastCharacterSlot = CurrentCharacterSlot;
+    }
+    ProcessTimer(SwitchFireTimer);
+    if (GamePad->FirePrimary == 0) {
+        BlockFireTimer = 0.0f;
+    } else {
+        ProcessTimer(BlockFireTimer);
+    }
+    ProcessTimer(IdealCharacterChangeTimer);
+    Avail = Game.LevelsAvailable;
+    LevSlot = Avail->CurrentLevelSlot;
+    if (GamePad->BringOnHud != 0 && theCutSceneManager->CutCameraInUseCount == 0 && DAT_0064dc44 == 0 && Avail->BonusStage[LevSlot] == 0 && LevSlot > -1) {
+        if (CanistWinGold != 0) {
+            CanistWinGold->Activate(1);
+        }
+        if (CanistWinSilv != 0 && Avail->LevelTypeSlot[LevSlot] != 3 && Avail->LevelSetSlot[LevSlot] != 0) {
+            CanistWinSilv->Activate(1);
+        }
+        if (ZamorWindow != 0 && Avail->LevelTypeSlot[LevSlot] != 3 && Avail->LevelSetSlot[LevSlot] != 0) {
+            ZamorWindow->Activate(1);
+        }
+    }
+    if (ActivateLevelCompleteFlagTimer != 0.0f && ProcessTimer(ActivateLevelCompleteFlagTimer) != 0) {
+        Game.GenFlags[0x4b] = 1;
+    }
+    if (GuarenteeBossFinishTimer != 0.0f) {
+        if (ProcessTimer(GuarenteeBossFinishTimer) != 0) {
+            SetAIMessage(AISYS, "MaskCollected", 1.0f, 0);
+            ActivateLevelCompleteFlagTimer = 30.0f;
+        }
+    }
+    if (Game.GenFlags[4] != 0 || OnDeathFlag != 0) {
+        Game.GenFlags[4] = 0;
+        OnDeathFlag = 0;
+        OnDeath();
+    }
+    if (Game.GenFlags[5] == 1) {
+        if (DAT_0064dc44 != 0) {
+            for (i = 0; i < 6; i++) {
+                if (CharacterSlots[i] != 13) {
+                    UpdateTheMaskGivenChoice(i);
+                    CharacterPendingResurrection[i] = 0;
+                    if (Game.GenFlags[0xa] == 0) {
+                        SetupCharacterFromSlot(i);
+                    }
+                }
+            }
+        } else {
+            for (i = 0; i < 7; i++) {
+                if (CharacterSlots[i] != 13) {
+                    UpdateTheMaskGivenChoice(i);
+                    CharacterPendingResurrection[i] = 0;
+                    if (Game.GenFlags[0xa] == 0) {
+                        SetupCharacterFromSlot(i);
+                    }
+                }
+            }
+        }
+        Game.GenFlags[5] = 2;
+    }
+    if (Game.GenFlags[0x3e] != 0) {
+        Game.GenFlags[0x3e] = 0;
+        CurrentLegoCount = DAT_00652cbc->GetGoldPrice() + CurrentLegoCount;
+        CollectedLegoCount = DAT_00652cbc->GetGoldPrice() + CollectedLegoCount;
+    }
+    if (Game.GenFlags[0x89] != 0) {
+        Game.GenFlags[0x89] = 0;
+        CurrentLegoCount = CurrentLegoCount + 1000000.0f;
+        CollectedLegoCount = CollectedLegoCount + 1000000.0f;
+    }
+    if (InsideContext != 0 && DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 2) {
+        GamePad->Move = 0.0f;
+        GamePad->Turn = 0.0f;
+        GamePad->FreeLookX = 0.0f;
+        GamePad->FreeLookY = 0.0f;
+        GamePad->FirePrimary = 0;
+    }
+    ProcessTimer(ClimbWallModeEnterTimer);
+    ProcessTimer(InvulnerabilityTime);
+    if (ProcessTimer(RespawnInvulTime) == 0) {
+        InvulnerabilityTime = 0.1f;
+    } else if (Dead == 0) {
+        RespawnFullDeath = 0;
+    }
+    Attack = 0;
+    if (Game.GenFlags[0x40] != 0) {
+        Game.GenFlags[0x40] = 0;
+        {
+            float h = (float)((int)PlayerHealth + 20);
+            float m = (float)MaxHealth;
+
+            PlayerHealth = h <= m ? h : m;
+        }
+        if (GlowMode == 0) {
+            GlowMode = 2;
+            GlowModeTimer = HealthGlowTime;
+        }
+        PlaySfxById(SfxIdCollectHealth, 0);
+    }
+    TerrChar()->ProcessBegin();
+    *(VuVec *)((char *)this + 0x460) = Pos;
+    *(float *)((char *)this + 0x460) = *(float *)((char *)this + 0x460) - TerrChar()->RadiusVec.x;
+    *(float *)((char *)this + 0x464) = *(float *)((char *)this + 0x464) - TerrChar()->RadiusVec.y;
+    *(float *)((char *)this + 0x468) = *(float *)((char *)this + 0x468) - TerrChar()->RadiusVec.z;
+    *(VuVec *)((char *)this + 0x470) = Pos;
+    *(float *)((char *)this + 0x470) = *(float *)((char *)this + 0x470) + TerrChar()->RadiusVec.x;
+    *(float *)((char *)this + 0x474) = TerrChar()->RadiusVec.y + *(float *)((char *)this + 0x474);
+    *(float *)((char *)this + 0x478) = TerrChar()->RadiusVec.z + *(float *)((char *)this + 0x478);
+    ProcessDeath(GamePad);
+    if (ProcessTimer(GlowModeTimer) != 0) {
+        GlowMode = 0;
+    }
+    ProcessGoldMode(GamePad);
+    ProcessHealthPulse();
+    ProcessAbilityTrigger(GamePad);
+    ProcessCheckpoints(GamePad);
+    ProcessBossKill();
+    ProcessCrouchAim(GamePad);
+    ProcessRadiusChange(GamePad);
+    ProcessZoomDrift(GamePad);
+    ProcessMove(GamePad);
+    ProcessLookLimits(GamePad);
+    ProcessContextMovement(GamePad);
+    Terrain();
+    ProcessAutoLook(GamePad);
+    ProcessMegaJump(GamePad);
+    ProcessFreeLook(GamePad);
+    CalcCameraMtx();
+    if (DAT_006517c0 == 0 || *(int *)((char *)DAT_006517c0 + 0x21dc) == 0) {
+        ProcessTarget(GamePad);
+    }
+    ProcessZoom(GamePad);
+    ProcessCharacters(GamePad);
+    ProcessCharInst(GamePad);
+    ProcessWeapons(GamePad);
+    ProcessHealthBar();
+    ((Creature *)((char *)this + 0x10))->ProcessPlayer();
+    if (Face != 0) {
+        Face->Process(GamePad);
+    }
+    ProcessPrediction();
+    if (Hurt != 0) {
+        if (GlowMode == 0) {
+            GlowMode = 3;
+            GlowModeTimer = GlowTimeHurt;
+        }
+        PlaySfxById(HurtSfxId, (NUVEC *)&Pos);
+    }
+    Hurt = 0;
+    ForcedTargetId = 0;
+    ((Creature *)((char *)this + 0x10))->UpdateMagnetised();
+    IsGameOver = 1;
+    for (i = 0; i < 7; i++) {
+        if (CharacterDeathTime[i] == 0.0f && CharacterSlots[i] != 13) {
+            IsGameOver = 0;
+        }
+    }
+    if (IsGameOver != 0 && theGuiMaker != 0) {
+        theGuiMaker->ActivateWindow("GameOver", 1);
+    }
+    if (ZamorWindow != 0) {
+        if (CurrentZamorsCount >= ((leveldata_s *)DAT_006509e8)->DesiredZamors && theCutSceneManager->CutCameraInUseCount == 0) {
+            ZamorWindow->Activate(1);
+        }
+        if (theCutSceneManager->CutCameraInUseCount != 0 && ZamorWindow->active != 0) {
+            ZamorWindow->Activate(0);
+        }
+    }
+    TerrChar()->ProcessEnd();
+    Fire = 0;
+    if (AbilityTargetInfo != 0 && AbilityTargetInfo->type == 1 && DAT_00652cbc->CurrentCharacterSlot == 4) {
+        if (AbilityTargetInfo == CritterTargetInfo) {
+            Fire = GamePad->SpecialAbility;
+        } else {
+            Fire = GamePad->SpecialAbilityDB;
+        }
+        if (Fire != 0) {
+            ((Creature *)AbilityTargetInfo->DamageFnDataParent)->Constract();
+            CritterTargetInfo = AbilityTargetInfo;
+            DAT_00652cbc->ForcedTargetId = (int)AbilityTargetInfo;
+            TheDownloadManager->Toy.toyAnmBeginConstract(MoveState);
+        } else {
+            CritterTargetInfo = 0;
+        }
+    } else {
+        CritterTargetInfo = 0;
+    }
+    if (AbilityTargetInfo != 0 && AbilityTargetInfo->type == 3 && DAT_00652cbc->CurrentCharacterSlot == 4) {
+        if (AbilityTargetInfo == RebuildTargetInfo) {
+            Fire = GamePad->SpecialAbility;
+        } else {
+            Fire = GamePad->SpecialAbilityDB;
+        }
+        if (Fire != 0) {
+            *(unsigned int *)((char *)AbilityTargetInfo->Shootable + 0x11c) |= 0x200;
+            RebuildTargetInfo = AbilityTargetInfo;
+            DAT_00652cbc->ForcedTargetId = (int)AbilityTargetInfo;
+            TheDownloadManager->Toy.toyAnmBeginConstract(MoveState);
+        }
+    }
+    if (Fire == 0) {
+        RebuildTargetInfo = 0;
+    }
+    if (HudOffTimer > 0.0f) {
+        if (theCutSceneManager == 0 || theCutSceneManager->CutCameraInUseCount == 0) {
+            HudOffTimer = HudOffTimer - FRAMETIME;
+            if (HudOffTimer < 0.0f) {
+                HudOffTimer = 0.0f;
+            }
+        }
+    }
+    if (GoldMode != 0 || CanGoGold != 0) {
+        ZamorWindowActivate();
     }
 }

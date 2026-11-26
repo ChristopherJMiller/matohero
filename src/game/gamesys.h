@@ -532,6 +532,7 @@ GS_OFFSET(QuitLevelNow, 0x3d0);
 GS_OFFSET(Field3d4, 0x3d4);
 GS_OFFSET(Field3d8, 0x3d8);
 GS_OFFSET(LevelSlotToLoad, 0x3dc);
+GS_OFFSET(NoAutoLook, 0x3e8);
 GS_OFFSET(CollDrawOn, 0x3ec);
 GS_OFFSET(CollDrawOn2d, 0x3f0);
 GS_OFFSET(HudOff, 0x3f4);

@@ -443,6 +443,8 @@ struct LevelManager : Thing {
     void OrganisePuzzleList();
     int CountSplineGrowables();
     ABILITYTRIGGER *CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoints);
+    int CollideWithContextCamera(VuMtx *Mtx, VuVec *Out, int Count, float Step);
+    int GetClimbStrafeMtx(VuMtx &PlayerMtx, ABILITYTRIGGER *Trigger, int ClimbStrafeMode, float LookAhead, VuMtx &StrafeMtx);
     int CollideAbilityTriggerExit(VuVec *Pos, int Type);
     void FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void ResetPointsOfInterest();

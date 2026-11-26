@@ -476,6 +476,10 @@ struct FPSPlayer : Thing {
     void ProcessDeath(gamepad_s *GPad);
     void ProcessZoom(gamepad_s *GPad);
     void ProcessAbilityTrigger(gamepad_s *GamePad);
+    void ProcessAutoLook(gamepad_s *GPad);
+    void Terrain();
+    void ProcessTarget(gamepad_s *GPad);
+    void ProcessMove(gamepad_s *GPad);
 
     void PickupCounter(int CounterType, int Indx);
     int CalcRanking(int level_no);
