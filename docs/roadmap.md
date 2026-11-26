@@ -2660,6 +2660,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `LoadingScreenLoop_MainIntro`, `LoadingScreenLoop` and `LoadingScreenLoop_NewStatus`.
       Left: it, `DrawLoadingPiraka` `0x481880`, `LoadingScreenLoop_NewStatus` `0x4841e0`.
 
+- [ ] `game/profile.cpp` part 2 and `game/readcfg.cpp` (a Sonnet worker): `DrawAutoSaveFunc`,
+      `MemCardSlotDraw` exact; `UpdateBionicleUnlocksAchievments` 99.8% (the call into the
+      folded `NuEmptyFolded` only), `ProcessHardware` and both `RadarManager::AddBlip`
+      (`0x49f360`, `0x49f450`, in GuiGame.cpp) effective; `CalcGameCompletion` 40% (loop
+      induction variables, frame 0x14 vs 0x10). New readcfg.cpp (`0x49f760`–`0x49fab0`): all
+      8 exact (`CurrentDataPoolUsed`, `DataPoolNewLevel`, `readcfgAlloc` `0x49f790`,
+      `readcfgStringAllocBuff`, `readcfgStringAlloc`, `ParseCFG` `0x49f8d0`, `0x49fa80`,
+      `readcfgInclude`; 318 calls in the smoke test). Left: `CalcGamePendingCompletion`
+      `0x49d680` (stub; needs the pickup list iterator `0x48b190` and per-level counters),
+      `MemStateReadPending` 95%; the include table `cfgtab_Include` `0x605ba8` (placeholder)
+      and its jmp thunks `0x49f860`–`0x49f8c0`, whose targets `0x46ba60`, `0x4053b0`,
+      `0x41edb0` have no functions yet; `RadarManager::AddBlipInternal` `0x49f160` (stub).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

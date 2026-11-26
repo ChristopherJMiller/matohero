@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A loop pointer starting at an unexpected member came from a local copy of the first array
+  element used**: index the field directly, with no local (`UpdateBionicleUnlocksAchievments`
+  35% to 60%).
+- **A `test esi, esi` kept after arithmetic on a static array means an inlined allocator that
+  can return NULL** (`readcfgStringAlloc` inlining `readcfgAlloc(size, 1)`; to exact).
 - **`if (a == 10) {timer}` then `if (a == 10 || a == 11) {...}` gives the original's jump
   threading, which one `||` test doesn't** (`GUI_DrawMaskCan`).
 - **Big local arrays' initialisers run after an early return only when declared after it**;
