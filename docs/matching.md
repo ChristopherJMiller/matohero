@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`if (g && g->n == 0) g = NULL; return g;`** avoids the `neg; sbb; and` select that
+  `return g->n ? g : NULL` gives (`AiLocatorGroupSys::GetLocatorGroup` 33% to exact).
+- **Where `i = 0` sits decides whether the zero register is reused for float-zero stores**:
+  set it just before the loop to keep immediate stores (`AssignRandomLocator` 65% to exact).
 - **`fucompp` of a value against itself, then `jp`, is an `x == x` NaN guard** around the body
   (`TerrainCharacter::ProcessBegin` on `Mtx.m[3][0]`).
 - **A diff that ends in `+pop ecx; +ret` (or `+ret 8`) after the original's last line** is

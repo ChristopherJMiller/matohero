@@ -2512,6 +2512,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       local `SceneManager` view is folded into scenemgr.h. Left: `Move` `0x4aaea0`; `SetPos`
       97.5% / `SetMtx` 95% (folded `NuMtxCopy` only).
 
+- [ ] `game/gameai.cpp` (a Sonnet worker): gameai.o `0x439a60`–`0x43cb3b`; 37 of 51 exact
+      (`GameAI`: vtable `0x5cb220`, size 0x1570, constructor, `LoadLevelData`, `Process`,
+      `Display` (every frame in the smoke test), `Reset`, `RemapCreatureId`,
+      `AssignSplinePath`, the AI callbacks; `AiLocatorGroupSys`/`AiLocatorGroup`; the path
+      connection controller system), 11 partial (29–93%). Left (stubs):
+      `GlobalCharacterRender` `0x43a560`, `MidSpecialMove` `0x43ac50`,
+      `PreparingForSpecialMove` `0x43bd00` (statics in the original). `AIPathCnxControlSysReset`
+      clears 0xb4 bytes at 0x18-byte list headers in the original (kept). The merge named
+      Game+0x5a4/0x5a8 `DontUsePakFile`/`OnlyUsePakFile` (command-line switches both
+      charbase and the AI system read; the workers had called them Char*/Ai*); `CmdLineLevel`
+      Game+0x670.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
