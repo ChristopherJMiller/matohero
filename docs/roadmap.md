@@ -2212,6 +2212,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ProcessFire` 59%, `AddPoiTrackingEffect` 41%. `GenWeapon::CharInst` is never set on
       the PC (`Process` writes NULL). `DrawSpecialAlpha` `0x42b980` (a `jmp` thunk) is here.
 
+- [ ] `game/GuiGame.cpp` part 2 (a Sonnet worker, `0x460000`–`0x464c60`; in GuiGame2.cpp for
+      now: fold it into GuiGame.cpp once part 3 lands): 31 exact, among them both
+      registration functions (`GUI_AddGameSpecificQueries` `0x462ab0`,
+      `GUI_AddGameSpecificActions` `0x464360`; the smoke test's menus run through them)
+      and the option/fade/credit/Piraka queries. Near: `GUI_GetToaStyle` 99.5%,
+      `GetNewNumSilvCans`/`GoldCans` 98%, `GetHintCurrent` 96%; far (behave right):
+      `GetKeyName`, the key queries 77%, `GetLevelInfo` 72%, `AI_PRINT` 66%, `MemCardText`,
+      `GetShopHelp` 40%. Left: `GUI_DrawRadar` `0x461f30` (1.9 KB, stub),
+      `GUI_DrawTextTicker` `0x463400` (3.9 KB, stub). It added 150 stubs for registered
+      callbacks below `0x460000` (part 3's range): part 3's merge must delete each one it
+      defines and point the tables at the real name. Check: gamesys.h's `SpinnerAngle`
+      (0xcc) vs the new `SpinAngle` (0xd0) that `GUI_GetSpinnerAngle` advances; the Piraka
+      unlock queries read `TheDownloadManager` +0x20 through a cast.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

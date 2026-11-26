@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`Y = id / 6; X = id - Y * 6;` gives the original's magic multiply and subtract**; `id % 6`
+  uses one `idiv` for both (`GUI_GetLevelInfo` 49% to 72%).
+- **A switch whose cases each repeat an expression** matches only if the source repeats it
+  per case, not hoisted after the switch (`GUI_GetToaStyle` 16% to 99.5%).
+- **An inlined getter that loads its object once**: a `__forceinline` helper taking the object
+  (`TempText(theGuiMaker)`), not the member call (`GUI_GetNewNumSilvCans` 33% to 98%).
 - **A `VuMtx` copy written as four `*(VuVec *)&dst.m[k] = *(VuVec *)&src.m[k]`** gives the
   original's 16 unrolled moves; one `VuMtx` assignment gives `rep movsd` (`GenWeapon::Reset`).
 - **A static with two or more register arguments called from several places gets the
