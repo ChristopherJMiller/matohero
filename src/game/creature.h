@@ -18,6 +18,7 @@ struct TerrainCharacter;
 struct RigidBody;
 struct TargetInfo;
 
+struct BIOSPLINE; /* in support.h */
 struct creaturedata_s; /* in lev.h */
 struct AISYS_s;
 struct AIPACKET_s;
@@ -217,7 +218,8 @@ struct Creature {
     char pad_1b9[0x23];
     /* 0x1dc */ void *ai_locator; /* ai.locator (AILOCATOR *) */
     /* 0x1e0 */ NUVEC AiLocatorPos; /* ailocator.pos */
-    char pad_1ec[0xf0];
+    char pad_1ec[0x2a0 - 0x1ec];
+    /* 0x2a0 */ char AiLocatorMem[0x3c]; /* AILOCATOR (PS2: ailocator) */
     /* 0x2dc */ void *aispline; /* BIOSPLINE * */
     char pad_2e0[0x428 - 0x2e0];
     /* 0x428 */ int room_id;
@@ -259,7 +261,8 @@ struct Creature {
     /* 0x920 */ HITTARGET *HitTargets;
     /* 0x924 */ COLLIDER *Colliders;
     /* 0x928 */ Creature *LastHitBy;
-    char pad_92c[0x14];
+    char pad_92c[0x4];
+    /* 0x930 */ VuVec LastHitVec;
     /* 0x940 */ float TimeLastHit;
     /* 0x944 */ float TimeLastShotAt;
     /* 0x948 */ float TimeLastTargeted;
@@ -278,7 +281,9 @@ struct Creature {
     /* 0xb04 */ int MinHealth;
     char pad_b08[0x8];
     /* 0xb10 */ float InvulnerableTime;
-    char pad_b14[0x4c];
+    /* 0xb14 */ int AttackMode;
+    /* 0xb18 */ BIOSPLINE *FollowingSpline;
+    char pad_b1c[0x44];
     /* 0xb60 */ ATTACKINFO AttackInfo[8];
     char pad_d60[0x10];
     /* 0xd70 */ float AIGravityAccel;
@@ -295,7 +300,10 @@ struct Creature {
     /* 0xdd0 */ VuVec TargVel;
     /* 0xde0 */ void *HiddenNode; /* AIPATHNODE * */
     /* 0xde4 */ Creature *Opponent;
-    char pad_de8[0x48];
+    /* 0xde8 */ char OpponentLastSeenLocatorMem[0x3c]; /* AILOCATOR */
+    /* 0xe24 */ float OpponentLockTime;
+    /* 0xe28 */ float OpponentLOSTime;
+    /* 0xe2c */ float AimTime;
     /* 0xe30 */ void *ContactDamage; /* POIDODAMAGEDATA * */
     char pad_e34[0x4];
     /* 0xe38 */ float ContactDamageTime;
@@ -407,6 +415,7 @@ struct Creature {
     int GetHitAnim(int flags);
     void GetDeathAnim(int flags, int &deathanim, int &fallanim, float &cycletime);
     VuVec GetFootPos();
+    void GetAimDirection(VuVec &FirePos, int BulletType, float Delay, VuVec &vAimDirOut);
     void GetFootMtx(VuMtx *Mtx);
     int IsInvulnerable();
     void UpdateApiObject();
