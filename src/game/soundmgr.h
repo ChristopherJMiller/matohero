@@ -12,6 +12,7 @@ struct SoundManager : Thing {
     void PreSeekMusicForAfterCutscene();
     void ClearCutAudio();
     void SetMusicOverride(short music);
+    void ResetLevelMusic();
     void SFXAddSoundByID(int iSoundID);
 };
 

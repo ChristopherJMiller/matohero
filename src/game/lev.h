@@ -546,6 +546,7 @@ AMB_SFX *FindAmbSound(char *name);
 int FindLevelSlotByName(char *Name);
 leveldata_s *AssesAllAvailableLevels(VARIPTR *Ptr, VARIPTR End);
 int ChangeLevel(int NextSlot, int FEndStart);
+void ChangeLevel(char *Name, int FEndStart);
 int FindLevelByName(char *name);
 
 #endif

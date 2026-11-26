@@ -190,7 +190,8 @@ struct GameSystem {
     /* 0x0fc */ float AttractTimer;
     /* 0x100 */ int NoMemCardCheckRequired;
     /* 0x104 */ int DemoPan;
-    char pad_108[0x8];
+    /* 0x108 */ int Field108; /* PC: nonzero once the quit-level screen has been through (GUI_QuitLevel) */
+    char pad_10c[0x4];
     /* 0x110 */ char *LevelName;
     char pad_114[0x4];
     /* 0x118 */ char *LevelAvailName;
@@ -219,7 +220,11 @@ struct GameSystem {
     /* 0x19c */ int LastLevelPlayed;
     /* 0x1a0 */ int LastLevelCompleted;
     /* 0x1a4 */ int LevelMaskIds[4]; /* the level's four gold canisters' bonus unlock ids (Y * 10 + X) */
-    char pad_1b4[0x14];
+    /* 0x1b4 */ int NumLevelMaskIds;
+    /* 0x1b8 */ int LastMaskUnlocked;
+    /* 0x1bc */ int LastLevelUnlocked;
+    /* 0x1c0 */ int LastAchievmentUnlocked;
+    /* 0x1c4 */ int LastPirakaUnlocked;
     /* 0x1c8 */ int LastUnlockedChar;
     /* 0x1cc */ int PirakaUnlocked;
     /* 0x1d0 */ int NumAchievmentsUnlocked;
@@ -323,7 +328,7 @@ struct GameSystem {
     /* 0x5c4 */ int PadRecBufferSize;
     /* 0x5c8 */ char *PadRecBuffer;
     /* 0x5cc */ float AttractFadeOut;
-    char pad_5d0[0x4];
+    /* 0x5d0 */ int Field5d0; /* PC: cleared by GUI_PlayTrailer */
     /* 0x5d4 */ int Field5d4; /* PC only */
     /* 0x5d8 */ float LastAnaloguePadStoreVals[2][2];
     /* 0x5e8 */ int PadAnalogueIgnoreState[2];
@@ -457,6 +462,8 @@ GS_OFFSET(OverrideCreatureDifficulty, 0x198);
 GS_OFFSET(LastLevelPlayed, 0x19c);
 GS_OFFSET(LastLevelCompleted, 0x1a0);
 GS_OFFSET(LevelMaskIds, 0x1a4);
+GS_OFFSET(LastMaskUnlocked, 0x1b8);
+GS_OFFSET(LastPirakaUnlocked, 0x1c4);
 GS_OFFSET(LastUnlockedChar, 0x1c8);
 GS_OFFSET(PirakaUnlocked, 0x1cc);
 GS_OFFSET(NumAchievmentsUnlocked, 0x1d0);
@@ -482,6 +489,8 @@ GS_OFFSET(Field3c0, 0x3c0);
 GS_OFFSET(QuitFlag3c4, 0x3c4);
 GS_OFFSET(QuitFlag3c8, 0x3c8);
 GS_OFFSET(QuitLevelTimer, 0x3cc);
+GS_OFFSET(Field108, 0x108);
+GS_OFFSET(Field5d0, 0x5d0);
 GS_OFFSET(QuitLevelNow, 0x3d0);
 GS_OFFSET(Field3d4, 0x3d4);
 GS_OFFSET(Field3d8, 0x3d8);

@@ -852,7 +852,7 @@ public:
     NUMTL *GUIBackBuffCopy;
     void *m_FMVcache;
     int m_FMVcacheInUse;
-    char pad3[0xf74 - 0x4f4];
+    NUWCHAR m_TextBuffer[42][32];
     int m_TextBufferFree;
     unsigned short *m_Tooltip;
     int m_Decrypting;
@@ -936,6 +936,10 @@ public:
     float DrawChar(float x, float y, int origin, NUCOLOUR32 c, NUWCHAR *fmt, GUIStyle *s);
     void DrawBox(float x, float y, float w, float h, float u0, float v0, float u1, float v1, float angle, float px,
                  float py, NUCOLOUR32 c, void *mtl);
+    /* The whole-texture overload (GuiGame.cpp). */
+    void DrawBox(float x, float y, float w, float h, float angle, float px, float py, NUCOLOUR32 c, void *mtl);
+    /* A ring of 42 scratch strings the text queries return (GuiGame.cpp has the out-of-line copy). */
+    NUWCHAR *GetTempTextBuffer();
 
     /* Virtual (640x480) to screen coordinates, in the PS2's 1/16 pixel units. */
     __inline int GuiToScreenX(float x) { return (int)((physicalDisplay.x + x) * PhysToVirtualRatioWidth * 16.0f); }
