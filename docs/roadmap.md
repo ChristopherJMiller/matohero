@@ -2124,6 +2124,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `DrawWeaponEffect` already had its three: its diff is x87 (`fstp s; fld t; fadd s`). The engine list was checked
       down to ~97.4% (`GUIMaker::DrawChar`); below that, unchecked.
 
+- [ ] Near-miss pass 2, engine (a Sonnet worker, the 90–97.4% list): 9 exact
+      (`fnGUILanguage`, `Action_FollowPath`, `Action_SetInterrupt`, `AIScriptLoadAll`: its
+      parameter names were swapped and it read the wrong stack slots; `cbFogAdjNear`,
+      `Action_FacePlayer`, `BallJoint::BallJoint`, `AICircle`, `Action_Circle`),
+      `NuMtlCreateEx` effective, `GUIWindowOnEvent` 99%. ~50 of 150 covered; the diffs of
+      ~60 more are in the worker's scratch (gone with the workspace); the ~40 below 95%
+      were not inspected. Unsolved pattern in three: a curve call's result stored 0xc above
+      the constant branch's slot (`NuGCutLocatorCalcMtx`, `NuGCutRigidCalcMtx`,
+      `NuAnimCurve2SetApplyToMatrix`).
 - [x] Fold the placeholder globals inside `Game` (a Sonnet worker, 2026-11-25): all 86 are
       `GameSystem` fields now (gamesys.h, every field offset-checked, `sizeof == 0xbd0`;
       the PC has the vptr first; anchors: `CurrentLevelFMV[3]` at 0xaf4 and the static

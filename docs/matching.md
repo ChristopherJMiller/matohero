@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`if (a <= b)` and `if (!(a > b))` compile to different x87 compares** (`cbFogAdjNear`).
+- **A chain of flag tests in the original's order**: `if (x & 8) {A} else if (x & 0x10) {B}
+  else if (x & 0x20) {C} else return 0;` (`Action_Circle` 95% to exact).
+- **Check parameter order against the stack slots**: `AIScriptLoadAll`'s names were swapped
+  (it dereferences the third argument and passes the second on): 97% to exact, and a bug.
+- **A field store a constructor body repeats from its base constructor** shows up twice in
+  ours: drop it from the body (`BallJoint::BallJoint`).
 - **`GameSystem`'s PC offset = PS2 offset + a per-region delta**: up to 0xc0 +0 to +4,
   0xcc–0x370 +4, 0x378–0x3cc +8, 0x3dc–0x4fc +0x10, 0x518–0x5d0 +0x1c, from 0x5d8 +0x20
   (`GoldRegenSpeed` 0x380 = PS2 0x378). Anchor each name with a PC use before trusting it.
