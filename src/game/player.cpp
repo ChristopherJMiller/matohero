@@ -19,6 +19,7 @@
 #include "creature.h"
 #include "scenemgr.h"
 #include "numtx.h"
+#include "target.h"
 
 /* game/player.cpp (PS2: Bionicle.ps2/player.cpp): the player, FPSPlayer. PC 0x48e950-0x499150. */
 
@@ -1050,8 +1051,8 @@ void FPSPlayer::ProcessRadiusChange(gamepad_s *GPad) {
     }
     NewSeekHalfLife(&Width, DAT_00605974 * DestWidth, CALCPOW_0_5f);
     NewSeekHalfLife(&Height, DAT_00605974 * DestHeight, CALCPOW_0_5f);
-    TargetRadiusYScale = Height / Width;
-    TerrChar()->SetRadius(Width, TargetRadiusYScale, Radius2DNormal * DAT_00605974);
+    Target.RadiusYScale = Height / Width;
+    TerrChar()->SetRadius(Width, Target.RadiusYScale, Radius2DNormal * DAT_00605974);
     CamHeight = CamHeight - TerrChar()->RadiusOffset.y;
     DestCamOffset.x = CamHeight * TerrChar()->Upwards.x;
     DestCamOffset.y = CamHeight * TerrChar()->Upwards.y;
@@ -2142,7 +2143,7 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     memset(&Init, 0, sizeof(Init));
     Init.NumRandomLego = Quantity;
     Init.Mtx = (VuMtx *)&TerrMtx();
-    Init.RadiusYScale = TargetRadiusYScale;
+    Init.RadiusYScale = Target.RadiusYScale;
     Init.BaseImpulse = &Impulse;
     Init.InstantCollect = 0;
     Init.ImpScaleXZMin = 0.3f;
@@ -2153,7 +2154,7 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     Init.NumZamorSpheres[2] = Hundreds;
     Init.BaseTime = TimeTakesToDie * 0.8f;
     Init.NumZamorSpheres[0] = Ones + Rest;
-    Init.Radius = TargetRadius;
+    Init.Radius = Target.Radius;
     ThePickupManager->GenerateDynamicEllipse(&Init);
 }
 
@@ -2773,7 +2774,7 @@ void FPSPlayer::InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEn
     }
     Width = WidthNormal;
     Height = HeightNormal;
-    TargetRadiusYScale = HeightNormal / WidthNormal;
+    Target.RadiusYScale = HeightNormal / WidthNormal;
     TerrChar()->SetRadius(WidthNormal, HeightNormal / WidthNormal, 0.0f);
     if (DAT_006517c0 != 0) {
         *(int *)((char *)DAT_006517c0 + 0x8e4) = 0;
@@ -3385,5 +3386,532 @@ void FaceInfo::Process(gamepad_s *GPad) {
     }
     if (Game.HudOff == 0 && DAT_00652508 == 0) {
         ManagePipWindow();
+    }
+}
+
+/* ProcessGoldMode: how long the hero (gold) mode's pulse takes. */
+// GLOBAL: BIONICLE 0x605ab4
+static float GoldPulseTime = 1.5f;
+
+extern int DAT_00652cec;
+
+/* SetHealth with Regardless set, inlined (its `_Health` parameter is a stack slot). */
+static __inline void SetHealthInline(FPSPlayer *p, float _Health) {
+    if (_Health > (float)p->MaxHealth) {
+        _Health = (float)p->MaxHealth;
+    }
+    p->PlayerHealth = _Health;
+}
+
+// FUNCTION: BIONICLE 0x496770
+void FPSPlayer::ProcessGoldMode(gamepad_s *GamePad) {
+    float cycle;
+    float Health;
+    int i;
+    PUZZLESEGMENT *Seg;
+
+    GoldModePrice = GetGoldPrice();
+    if (Game.GenFlags[0x96] != 0 && GamePad->ActivateGoldMode != 0) {
+        if (GoldMode != 0) {
+            CurrentLegoCount = -0.1f;
+            GoldMode = 0;
+        } else {
+            CurrentLegoCount = 1.0f + GoldModePrice;
+        }
+    }
+    CanGoGold = ((Game.GenFlags[0x44] == 0 && !(GoldModePrice <= CurrentLegoCount)) || GoldMode != 0) ? 0 : 1;
+    if (DAT_00652cbc->InFrontEnd == 0 && CanGoGold != 0 &&
+        (Game.GenFlags[0x87] == 0 || GamePad->ActivateGoldMode != 0 || Game.GenFlags[0x44] != 0)) {
+        TheProfile.ToolTips[7] = 0;
+        GoldMode = 1;
+        PlaySfxById(SfxIdGoldMode, (NUVEC *)&CameraMtx.m[3][0]);
+        if (theSoundManager != 0) {
+            theSoundManager->PlayGoldMusic();
+        }
+        LegoAtGoldTime = (int)CurrentLegoCount;
+        Health = PlayerHealth + 20.0f;
+        DAT_00652cec = 0;
+        if (Health < (float)MaxHealth * 0.5f) {
+            Health = (float)MaxHealth * 0.5f;
+        }
+        SetHealthInline(this, Health);
+        GoldFovOutTimer = 1.0f;
+        // STRING: BIONICLE 0x5d52a0
+        theGuiMaker->ActivateWindow("Hero_Mode", 1);
+        // STRING: BIONICLE 0x5d5294
+        SceneMgr->AddShockWave("Goldmode", Pos, &Target, 0);
+        TheDownloadManager->Toy.toyAnmBeginHero();
+    }
+    if (CanGoGold != 0) {
+        if (GoldPulseTimer <= 0.0f) {
+            GoldPulseTimer = 0.5f;
+        }
+        GoldPulseTimer -= FRAMETIME;
+    }
+    if (GoldMode != 0) {
+        GlowMode = 1;
+        GlowModeTimer = 0.01f;
+        InvulnerabilityTime = DAT_0060598c;
+        if (GoldPulseTimer <= 0.0f) {
+            GoldPulseTimer = GoldPulseTime;
+        }
+        cycle = ((NuTrigTable[(int)(GoldPulseTimer / GoldPulseTime * 65536.0f) >> 1 & 0x7fff] + 1.0f) * 0.5f) * 0.08f;
+        for (i = 0; i < 6; i++) {
+            PulseHeart(i, cycle);
+        }
+        if (GoldPulseTimer >= 0.0f) {
+            GoldPulseTimer -= FRAMETIME;
+        }
+    }
+    if (GoldMode == 0) {
+        LegoAtGoldTime = -1;
+    }
+    if (DAT_006517c0->m_GoldModeOffMsg == 0) {
+        // STRING: BIONICLE 0x5d5288
+        DAT_006517c0->m_GoldModeOffMsg = (AIMESSAGE *)SetAIMessage(AISYS, "GOLDMODEOFF", 0.0f, 0);
+    }
+    if (GetAIMessage(AISYS, "GOLDMODEOFF", DAT_006517c0->m_GoldModeOffMsg) > 0.0f) {
+        GoldMode = 0;
+        if (DAT_006517c0 != 0 && DAT_006517c0->m_GoldModeOffMsg != 0) {
+            *(int *)((char *)DAT_006517c0->m_GoldModeOffMsg + 0x28) = 0;
+        }
+    }
+    if (GoldMode != 0) {
+        if (CurrentGoldConstraction != 0) {
+            if ((((char *)CurrentGoldConstraction)[0x1e0] & 1) == 0) {
+                return;
+            }
+            GoldMode = 0;
+            CurrentLegoCount = -0.1f;
+        } else {
+            if (AbilityTargetInfo == 0) {
+                return;
+            }
+            Seg = AbilityTargetInfo->Constraction;
+            if (Seg == 0 || Seg->SegColour != 7 || (((char *)Seg)[0x1e0] & 2) != 0 || Seg->ICut == 0 ||
+                (((char *)Seg->ICut)[0x88] & 2) == 0) {
+                return;
+            }
+            CurrentGoldConstraction = Seg;
+            return;
+        }
+    }
+    CurrentGoldConstraction = 0;
+}
+
+/* ProcessDeath: where the death camera drifts to (height scale, pitch), and the time a lost
+ * character stays dead. */
+// GLOBAL: BIONICLE 0x605ae0
+static float DeathCamHeightScaleDest = 1.0f;
+// GLOBAL: BIONICLE 0x605ae4
+static short DeathCamAngXDest = 0x71c;
+// GLOBAL: BIONICLE 0x605ae8
+static float CharacterDeathTimeFull = 20.0f;
+
+// FUNCTION: BIONICLE 0x499150
+void FPSPlayer::ProcessDeath(gamepad_s *GPad) {
+    int NoControl;
+    int AnyMasksQ;
+    int i;
+    int Indx;
+    VuMtx _Mtx;
+
+    NoControl = 0;
+    if ((((unsigned char *)this)[0x690] & 0x1c) == 0 && TerrEdgeFlag != 0 && MegaJump == 0 &&
+        DAT_006517c0->InSafeExclusion(&Pos) == 0) {
+        NuMtxCopy((NUMTX *)&LastSafeMtx, (NUMTX *)&TerrMtx());
+    }
+    if (CharacterDeathTime[CurrentCharacterSlot] != 0.0f) {
+        NoControl = 1;
+    }
+    if (DeathTime != 0.0f) {
+        if (DeathTime < TimeTakesToDie) {
+            TintWindowActivate();
+            DeathTime = FRAMETIME + DeathTime;
+            if (DeathTime >= TimeTakesToDie) {
+                AnyMasksQ = 0;
+                for (i = 0; i < 7; i++) {
+                    if (CurrentCharacterSlot != i && CharacterDeathTime[i] == 0.0f && CharacterSlots[i] != 0xd) {
+                        AnyMasksQ = 1;
+                    }
+                }
+                if (CurrentCharacterSlot == 1 && (((unsigned char *)this)[0x690] & 8) != 0) {
+                    NuMtxCopy((NUMTX *)&_Mtx, (NUMTX *)DAT_006517c0->GetCheckpointMtx(-1));
+                    NuMtxCopy((NUMTX *)&LastSafeMtx, (NUMTX *)&_Mtx);
+                }
+                if (AnyMasksQ != 0) {
+                    if (CurrentDeathSlot > -1) {
+                        CharacterDeathTime[CurrentDeathSlot] = CharacterDeathTimeFull;
+                    } else {
+                        CharacterDeathTime[CurrentCharacterSlot] = CharacterDeathTimeFull;
+                    }
+                    ResetToMtx((numtx_s *)&LastSafeMtx);
+                } else {
+                    if (CurrentDeathSlot > -1) {
+                        CharacterDeathTime[CurrentDeathSlot] = CharacterDeathTimeFull;
+                    } else {
+                        CharacterDeathTime[CurrentCharacterSlot] = CharacterDeathTimeFull;
+                    }
+                    Indx = DAT_006517c0->GetBestCheckpointId();
+                    SetupMasksFromCheckpoint(Indx);
+                    ResetToMtx((numtx_s *)DAT_006517c0->GetCheckpointMtx(Indx));
+                    DAT_006517c0->SetCheckpointMessage(Indx);
+                    DAT_006517c0->ResetPuzzlesForCheckpoint(Indx);
+                }
+                CurrentDeathSlot = -1;
+                theCreatureManager->ProcessOnPlayerDeath();
+                if (AnyMasksQ != 0) {
+                    SetupCharacterFromSlot(GetNextCharacterSlot());
+                }
+                SetHealthInline(this, (float)MaxHealth);
+                if (CharacterDeathTime[CurrentCharacterSlot] != 0.0f && Game.GenFlags[6] == 0) {
+                    CharacterDeathTime[CurrentCharacterSlot] = 0.0f;
+                }
+                DeathCamHeightScale = 1.0f;
+                DeathTime = 0.0f;
+                DeathCamAngZ = 0;
+                DeathCamAngX = 0;
+                *(char *)((char *)this + 0xa2) = 0;
+                *(unsigned int *)((char *)this + 0x84) |= 0x1000;
+            } else {
+                NewSeekHalfLife(&DeathCamHeightScale, DeathCamHeightScaleDest, CALCPOW_0_1f);
+                NewSeekHalfLife(&DeathCamAngX, DeathCamAngXDest, CALCPOW_0_1f);
+                NewSeekHalfLife(&DeathEffect, 1.0f, CALCPOW_0_1f);
+                SetHealthInline(this, 0.0f);
+                *(unsigned int *)((char *)GPad + 0x3c) &= 0xfffffff8;
+                NoControl = 1;
+            }
+        }
+    } else if (CharacterDeathTime[CurrentCharacterSlot] == 0.0f) {
+        NewSeekHalfLife(&DeathEffect, 0.0f, CALCPOW_0_1f);
+    }
+    if (NoControl != 0) {
+        GPad->Turn = 0.0f;
+        GPad->Move = 0.0f;
+        *(unsigned int *)((char *)GPad + 0x3c) &= 0xffff3f87;
+        GPad->Strafe = 0.0f;
+    }
+}
+
+/* ProcessZoom's tunables: the distance past which the zoom grows, how much of the zoom must be
+ * reached before it counts as in, the magnification below which it counts as out, the
+ * keyboard's blend, and whether the zoom keeps re-aiming at its target. */
+// GLOBAL: BIONICLE 0x605a6c
+static float ZoomTolerence = 3.0f;
+// GLOBAL: BIONICLE 0x605a70
+static float ZoomOutTolerence = 0.4f;
+// GLOBAL: BIONICLE 0x605a74
+static float ZoomLookDistTemp = 2.0f;
+// GLOBAL: BIONICLE 0x605a7c
+static float ZoomKeyBlend = 0.06f;
+// GLOBAL: BIONICLE 0x605a80
+static int UpdateZoomTarget = 1;
+
+extern float DAT_00652cc0;
+
+/* A matrix row, normalised (PS2: inline VuMtx method; the exe has one copy, 0x48e960, taking
+ * the vector in both esi and eax like jiggy.cpp's). */
+static void NormaliseRow(VuVec *dst, VuVec *src) {
+    NuVecNorm((NUVEC *)dst, (NUVEC *)src);
+    dst->w = 1.0f;
+}
+
+// FUNCTION: BIONICLE 0x491c40
+void FPSPlayer::ProcessZoom(gamepad_s *GPad) {
+    float DestZoom;
+    float DestTurnScale;
+    float DestOutScale;
+    float DestZoomLevel;
+    int PossZoomOn;
+    int ZoomAlready;
+    VuVec LocalDir;
+    short DeltaAngY;
+    VuVec *TPos;
+    VuVec *Dir;
+    VuVec &(VuVec::*Assign)(const VuVec &) = &VuVec::operator=;
+
+    DestTurnScale = 1.0f;
+    DestOutScale = 1.0f;
+    if (ZoomState == 1 || ZoomState == 2) {
+        ZoomAlready = 1;
+    } else {
+        ZoomAlready = 0;
+    }
+    if (Game.In3DMenu != 0 || DeathTime != 0.0f || CharacterDeathTime[CurrentCharacterSlot] != 0.0f ||
+        ((GPad->SpecialAbilityDB == 0 || ZoomAlready != 0) && (GPad->SpecialAbilityDB != 0 || ZoomAlready == 0))) {
+        PossZoomOn = 0;
+    } else {
+        PossZoomOn = 1;
+    }
+    if (AbilityTargetInfo != 0 && AbilityTargetInfo->Constraction != 0 &&
+        (AbilityTargetInfo->Constraction->SegColour == CurrentCharacterSlot ||
+         (AbilityTargetInfo->Constraction->SegColour == 7 && GoldMode != 0))) {
+        PossZoomOn = 0;
+    }
+    if (ScopeOn != 0 && TheDownloadManager != 0) {
+        TheDownloadManager->Toy.ResetIdleTimer();
+    }
+    if (Weapon[CurrentCharacterSlot] != 0 && Weapon[CurrentCharacterSlot]->TargetMagnification > 1.0f && PossZoomOn != 0) {
+        if (ZoomState == 0) {
+            ZoomTargetId = UseTargetId;
+            if (UseTargetId == 0) {
+                ZoomTargetId = SniperTargetId;
+            }
+            if (ZoomTargetId != 0) {
+                TPos = GetTargetPos(ZoomTargetId);
+                Dir = &ZoomTargetVec;
+                Dir->x = TPos->x - Pos.x;
+                Dir->y = TPos->y - Pos.y;
+                Dir->z = TPos->z - Pos.z;
+                NormaliseRow(Dir, Dir);
+            } else {
+                (ZoomTargetVec.*Assign)(*(VuVec *)&PreZoomCameraMtx.m[2][0]);
+            }
+            JustEnteredFreeLook = 1;
+        }
+        if (GPad->MoveOrFreeLook != 0 || GPad->MouseX != 0.0f) {
+            ZoomTargetId = 0;
+        }
+        NextFreeLookMode = 1;
+        if (ScopeOn == 0) {
+            ScopeOn = 1;
+            if (theGuiMaker != 0) {
+                theGuiMaker->ActivateWindow("Scope", 1);
+                if (CurrentGuiReticle != 0) {
+                    CurrentGuiReticle->Activate(0);
+                }
+            }
+            PlaySfx("wpn_sniper_on", 0);
+        }
+        DestTurnScale = Weapon[CurrentCharacterSlot]->TargetTurnScale;
+        DestZoom = Weapon[CurrentCharacterSlot]->TargetMagnification;
+        DestZoomLevel = 1.0f;
+        if (ZoomTargetDistZ > ZoomTolerence) {
+            DestZoom = ZoomTargetDistZ / ZoomTolerence;
+            DestTurnScale = 1.0f / DestZoom;
+            if (PcInput_PortIsKeyboard(0) != 0) {
+                DestTurnScale = (1.0f - DestTurnScale) * ZoomKeyBlend + DestTurnScale;
+            }
+        }
+        if (ZoomState == 2 || ZoomMagnification / DestZoom > 1.0f - ZoomOutTolerence) {
+            ZoomState = 2;
+        } else {
+            ZoomState = 1;
+        }
+        if (ZoomTargetId != 0) {
+            if (ZoomState == 1 && UpdateZoomTarget != 0) {
+                TPos = GetTargetPos(ZoomTargetId);
+                Dir = &ZoomTargetVec;
+                Dir->x = TPos->x - Pos.x;
+                Dir->y = TPos->y - Pos.y;
+                Dir->z = TPos->z - Pos.z;
+                NormaliseRow(Dir, Dir);
+            }
+            if (PcInput_PortIsKeyboard(0) != 0 && ZoomState != 2) {
+                NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&ZoomTargetVec, (NUMTX *)&PreZoomCameraMtx);
+                DeltaAngY = 0;
+                NewSeekHalfLife(&DeltaAngY, NuAtan2D(LocalDir.x, LocalDir.z), CALCPOW_0_1f);
+                NuMtxPreRotateY((NUMTX *)&TerrMtx(), DeltaAngY);
+                AngX += NuAtan2D(-LocalDir.y, NuFsqrt(LocalDir.z * LocalDir.z + LocalDir.x * LocalDir.x));
+            }
+        }
+    } else {
+        ZoomTargetId = 0;
+        SubTargetId = 0;
+        DestZoom = 1.0f;
+        DestZoomLevel = 0.0f;
+        if (ZoomState == 0 || ZoomMagnification < ZoomLookDistTemp) {
+            ZoomState = 0;
+        } else {
+            ZoomState = 3;
+            DestOutScale = 1.0f / ZoomMagnification;
+            QuickResetTime = 0.0f;
+            ZoomOutScale = DestOutScale;
+        }
+        if (ScopeOn != 0) {
+            ScopeOn = 0;
+            if (theGuiMaker != 0) {
+                theGuiMaker->ActivateWindow("Scope", 0);
+                if (CurrentGuiReticle != 0) {
+                    CurrentGuiReticle->Activate(1);
+                }
+            }
+            // STRING: BIONICLE 0x5d51a0
+            PlaySfx("wpn_sniper_off", 0);
+        }
+    }
+    SubTargetId = 0;
+    NewSeekHalfLife(&ZoomMagnification, DestZoom, CALCPOW_0_2f);
+    NewSeekHalfLife(&ZoomLookScale, DestTurnScale, CALCPOW_0_05f);
+    NewSeekHalfLife(&ZoomOutScale, DestOutScale, CALCPOW_0_2f);
+    NewSeekHalfLife(&ZoomLevel, DestZoomLevel, CALCPOW_0_2f);
+    DAT_00652cc0 = ZoomMagnification / DestZoom;
+}
+
+/* ProcessAbilityTrigger: how long the climb's entry lasts, the smallest up-vector that lets
+ * the forced climb direction apply, and that direction's length. */
+// GLOBAL: BIONICLE 0x605978
+static float ClimbEnterTime = 1.0f;
+// GLOBAL: BIONICLE 0x605aa4
+static float ClimbForceMinUp = 0.5f;
+// GLOBAL: BIONICLE 0x605aa8
+static float ClimbForceLength = 4.0f;
+
+// FUNCTION: BIONICLE 0x496b40
+void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
+    int Facing;
+    int CanDo;
+    int InClimbTrigger;
+    int i;
+    ABILITYTRIGGER *Trigger;
+    TargetInfo *Ability;
+    float fDot;
+    VuVec *Dir;
+    VuVec &(VuVec::*Assign)(const VuVec &) = &VuVec::operator=;
+
+    CurrentAbilityTrigger = DAT_006517c0->CollideAbilityTrigger(&Pos, (VuVec **)AbilityHelpPoints);
+    InClimbTrigger = 0;
+    WalkWaterMode = 0;
+    WalkFireMode = 0;
+    Ability = (TargetInfo *)AbilityTargetId;
+    if (Ability != 0 && Ability->AbilityJump != 0 &&
+        (Trigger = (ABILITYTRIGGER *)Ability->DamageFnDataParent, Game.GenFlags[0xf] != 0 || CurrentCharacterSlot == Trigger->Type - 1) &&
+        CharacterDeathTime[Trigger->Type - 1] == 0.0f && GamePad->SpecialAbility != 0 &&
+        TerrChar()->ShouldBeOnGround != 0 && TheDownloadManager != 0) {
+        MegaJumpSafety1 = 1.0f;
+        TheDownloadManager->Toy.toyAnmBeginJump();
+    }
+    if (ProcessTimer(MegaJumpSafety2) != 0) {
+        if (MegaJump != 0) {
+            TerrChar()->Velocity = *(VuVec *)&v000;
+        }
+        MegaJumpVelocity = *(VuVec *)&v000;
+        MegaJump = 0;
+    }
+    if (MegaJump == 0 && (JumpNow != 0 || (MegaJumpSafety1 != 0.0f && ProcessTimer(MegaJumpSafety1) != 0))) {
+        MegaJumpSafety2 = 2.5f;
+        MegaJumpSafety1 = 0.0f;
+        Jump();
+    }
+    Trigger = CurrentAbilityTrigger;
+    if (Trigger != 0) {
+        if (Game.GenFlags[0xf] == 0 && CurrentCharacterSlot != Trigger->Type - 1 && Trigger->Type != 0) {
+            CanDo = 0;
+        } else {
+            CanDo = 1;
+        }
+        if (CharacterDeathTime[Trigger->Type - 1] != 0.0f && Trigger->Type != 0) {
+            CanDo = 0;
+        }
+        switch (Trigger->Type) {
+        case 6:
+            fDot = TerrMtx().m[2][0] * Trigger->Mtx.m[2][0] +
+                   (TerrMtx().m[2][1] * Trigger->Mtx.m[2][1] + TerrMtx().m[2][2] * Trigger->Mtx.m[2][2]);
+            Facing = fDot > 0.0f;
+            if (CanDo != 0 && (ClimbWallModeEnterTimer != 0.0f || (GamePad->SpecialAbility != 0 && Facing != 0))) {
+                ClimbAbilityTrigger = Trigger;
+                if (TerrMtx().m[1][1] > ClimbForceMinUp && FullClimbMode == 0) {
+                    Dir = &ForcedDirection;
+                    Dir->x = ClimbForceLength * Trigger->Mtx.m[2][0];
+                    Dir->y = ClimbForceLength * Trigger->Mtx.m[2][1];
+                    Dir->z = ClimbForceLength * Trigger->Mtx.m[2][2];
+                    (ForcedVelocity.*Assign)(*Dir);
+                    InClimbTrigger = 1;
+                    ForcedVelocityScale = 1.0f;
+                    ForcedDirectionScale = 1.0f;
+                } else {
+                    ForcedVelocityScale = 0.0f;
+                    ForcedDirectionScale = 0.0f;
+                }
+                if (ClimbWallMode == 0) {
+                    NuMtxCopy((NUMTX *)&AutoStraffeMtx, (NUMTX *)&TerrMtx());
+                }
+                ClimbWallMode = 1;
+                if (ClimbWallModeEnterTimer == 0.0f) {
+                    ClimbWallModeEnterTimer = ClimbEnterTime;
+                }
+                if (TheDownloadManager != 0) {
+                    TheDownloadManager->Toy.toyAnmBeginClimb(0);
+                }
+                Trigger = CurrentAbilityTrigger;
+                if (Trigger->Init != 0) {
+                    ClimbStrafeMode = *(short *)((char *)Trigger->Init + 0x12);
+                    ClimbStrafeSplineLookAhead = (int)*(float *)((char *)Trigger->Init + 0x14);
+                } else {
+                    ClimbStrafeMode = 1;
+                    ClimbStrafeSplineLookAhead = 0;
+                }
+                if (Trigger->Triggered == 0) {
+                    if (Trigger->Init != 0 && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+                        DAT_006517c0->FinishedProgressTask(Trigger);
+                    }
+                    CurrentAbilityTrigger->Triggered = 1;
+                }
+                if (TheProfile.ToolTips[48] != 0) {
+                    TheProfile.ToolTips[48] = 0;
+                }
+                if (TheProfile.ToolTips[49] != 0) {
+                    TheProfile.ToolTips[49] = 0;
+                }
+            }
+            break;
+        case 1:
+            if (CanDo != 0) {
+                if (Trigger->Triggered == 0 && Trigger->Init != 0 && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+                    DAT_006517c0->FinishedProgressTask(Trigger);
+                    CurrentAbilityTrigger->Triggered = 1;
+                }
+                WalkFireMode = 1;
+                if (TheProfile.ToolTips[30] != 0) {
+                    TheProfile.ToolTips[30] = 0;
+                }
+                if (TheProfile.ToolTips[31] != 0) {
+                    TheProfile.ToolTips[31] = 0;
+                }
+            }
+            break;
+        case 2:
+            if (CanDo != 0) {
+                if (Trigger->Triggered == 0 && Trigger->Init != 0 && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+                    DAT_006517c0->FinishedProgressTask(Trigger);
+                    CurrentAbilityTrigger->Triggered = 1;
+                }
+                WalkWaterMode = 1;
+                if (TheProfile.ToolTips[35] != 0) {
+                    TheProfile.ToolTips[35] = 0;
+                }
+                if (TheProfile.ToolTips[34] != 0) {
+                    TheProfile.ToolTips[34] = 0;
+                }
+            }
+            break;
+        case 0:
+            if (CanDo != 0 && Trigger->Triggered == 0 && Trigger->Init != 0 && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+                DAT_006517c0->FinishedProgressTask(Trigger);
+                CurrentAbilityTrigger->Triggered = 1;
+            }
+            break;
+        }
+    }
+    if (ClimbWallMode != 0 && ClimbWallModeEnterTimer == 0.0f && TerrChar()->Upwards.y > 0.95f &&
+        ((i = DAT_006517c0->CollideAbilityTriggerExit(&Pos, 6)) == 6 || i == 0)) {
+        ClimbWallMode = 0;
+        if (TheDownloadManager != 0) {
+            TheDownloadManager->Toy.toyAnmBeginIdle();
+        }
+    }
+    for (i = 0; i < 7; i++) {
+        EdgeHitTimer[i] = FRAMETIME + EdgeHitTimer[i];
+    }
+    if (ClimbWallMode != 0 && InClimbTrigger == 0) {
+        FullClimbMode = 1;
+    } else {
+        FullClimbMode = 0;
+    }
+    if (TheDownloadManager != 0 && FullClimbMode != 0 && TheDownloadManager->Toy.Anim_State != 0xb) {
+        TheDownloadManager->Toy.toyAnmBeginClimb(0);
+    }
+    if (ClimbWallMode == 0) {
+        ClimbAbilityTrigger = 0;
     }
 }

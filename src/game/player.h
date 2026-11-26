@@ -10,6 +10,7 @@ extern "C" {
 }
 #include "DynoSDK/VuVec.h"
 #include "things.h"
+#include "shootable.h"
 #include "GenWeapon.h"
 
 /* game/player.cpp: the player (PS2: Bionicle.ps2/player.cpp, FPSPlayer: Thing, Creature).
@@ -66,8 +67,7 @@ typedef char chk_FaceInfo_Mtx[(int)&((FaceInfo *)0)->LocalMtx == 0x70 ? 1 : -1];
 typedef char chk_FaceInfo_Rtl[(int)&((FaceInfo *)0)->RtlLights == 0xc8 ? 1 : -1];
 typedef char chk_FaceInfo_Parent[(int)&((FaceInfo *)0)->Parent == 0x20c ? 1 : -1];
 typedef char chk_FaceInfo_State[(int)&((FaceInfo *)0)->FaceState == 0x224 ? 1 : -1];
-struct TargetInfo;
-struct abilitytrigger_s;
+struct ABILITYTRIGGER;
 struct GenWeapon;
 struct weapattrib_s;
 struct PUZZLESEGMENT;
@@ -150,10 +150,8 @@ struct FPSPlayer : Thing {
     char pad_738[0x744 - 0x738];
     /* 0x744 */ float TerrRadiusOffsetY; /* TerrainCharacter.RadiusOffset.y (TerrainCharacter is at 0x5f0) */
     char pad_748[0x890 - 0x748];
-    /* 0x890 */ float TargetRadius; /* Target.Radius (Target is at 0x890) */
-    char pad_894[4];
-    /* 0x898 */ float TargetRadiusYScale; /* Target.RadiusYScale (Target is at 0x890) */
-    char pad_89c[0xb10 - 0x89c];
+    /* 0x890 */ TargetInfo Target;
+    char pad_8e8[0xb10 - 0x8e8];
     int MaxHealth;
     char pad_b14[0xf30 - 0xb14];
     /* 0xf30 */ unsigned int Flags2; /* bit 27 selects the hero idle (PS2 0xf20 is Creature::FrozenVFX) */
@@ -225,8 +223,8 @@ struct FPSPlayer : Thing {
     /* 0x1324 */ float ZoomDriftCurrentY;
     /* 0x1328 */ float ZoomDriftAccumulatedX;
     /* 0x132c */ float ZoomDriftAccumulatedY;
-    /* 0x1330 */ abilitytrigger_s *CurrentAbilityTrigger;
-    /* 0x1334 */ abilitytrigger_s *ClimbAbilityTrigger;
+    /* 0x1330 */ ABILITYTRIGGER *CurrentAbilityTrigger;
+    /* 0x1334 */ ABILITYTRIGGER *ClimbAbilityTrigger;
     /* 0x1338 */ float CurrentLegoCount;
     /* 0x133c */ float CollectedLegoCount;
     /* 0x1340 */ int RankingPoints;
@@ -474,9 +472,16 @@ struct FPSPlayer : Thing {
     void InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
     void SetupMasksFromCheckpoint(int Indx);
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void ProcessGoldMode(gamepad_s *GamePad);
+    void ProcessDeath(gamepad_s *GPad);
+    void ProcessZoom(gamepad_s *GPad);
+    void ProcessAbilityTrigger(gamepad_s *GamePad);
 
     void PickupCounter(int CounterType, int Indx);
     int CalcRanking(int level_no);
 };
+
+typedef char chk_FPSPlayer_Target[(int)&((FPSPlayer *)0)->Target == 0x890 ? 1 : -1];
+typedef char chk_FPSPlayer_Hurt[(int)&((FPSPlayer *)0)->MaxHealth == 0xb10 ? 1 : -1];
 
 #endif

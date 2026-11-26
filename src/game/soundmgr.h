@@ -17,6 +17,7 @@ struct SoundManager : Thing {
     void SetMusicOverride(short music);
     void ResetLevelMusic();
     void SFXAddSoundByID(int iSoundID);
+    void PlayGoldMusic();
 };
 
 extern SoundManager *theSoundManager;

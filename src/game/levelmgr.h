@@ -442,6 +442,7 @@ struct LevelManager : Thing {
     PUZZLE *FindPuzzleByName(char *Name);
     void OrganisePuzzleList();
     int CountSplineGrowables();
+    ABILITYTRIGGER *CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoints);
     int CollideAbilityTriggerExit(VuVec *Pos, int Type);
     void FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void ResetPointsOfInterest();
