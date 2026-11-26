@@ -1430,7 +1430,7 @@ float CreatureHaloY = 0.5f;
 int use_halo_locator = 1;
 
 // FUNCTION: BIONICLE 0x4057b0
-static VuVec VuVecMtxTransform(VuVec &v, VuMtx &m) {
+VuVec VuVecMtxTransform(VuVec &v, VuMtx &m) {
     VuVec r;
 
     NuVecMtxTransform((NUVEC *)&r, (NUVEC *)&v, (NUMTX *)&m);
