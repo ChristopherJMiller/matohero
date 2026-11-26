@@ -245,6 +245,20 @@ void edcamGetPosAng(NUVEC *pos, int *ax, int *ay) {
     }
 }
 
+/* The same for the snapped position and angles. */
+// FUNCTION: BIONICLE 0x4f6ba0
+void edcamGetPosAngSnap(NUVEC *pos, int *ax, int *ay) {
+    if (pos != NULL) {
+        *pos = ed_cam->snap_pos;
+    }
+    if (ax != NULL) {
+        *ax = ed_cam->snap_ax;
+    }
+    if (ay != NULL) {
+        *ay = ed_cam->snap_ay;
+    }
+}
+
 // FUNCTION: BIONICLE 0x4f6be0
 float edcamGetDist(void) {
     return ed_cam->dist;

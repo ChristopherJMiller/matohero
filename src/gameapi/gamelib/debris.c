@@ -81,6 +81,38 @@ static void DebrisMtxRotateZ(NUMTX *m, NUANG a) {
     m->_31 = m30 * sinx + m->_31 * cosx;
 }
 
+/* The real roots of a*t^2 + b*t + c (both set; equal for a double or a linear root); 0 if there are none. */
+// FUNCTION: BIONICLE 0x4e37b0
+int SolveQuadratic(float a, float b, float c, float *t1, float *t2) {
+    float disc;
+    float bb;
+    float r;
+
+    if (a == 0.0f) {
+        if (b != 0.0f) {
+            *t2 = -(c / b);
+            *t1 = -(c / b);
+            return 1;
+        }
+        return 0;
+    }
+    disc = a * c * 4.0f;
+    bb = b * b;
+    if (disc > bb) {
+        return 0;
+    }
+    if (disc == bb) {
+        r = -(b / (a + a));
+        *t2 = r;
+        *t1 = r;
+        return 1;
+    }
+    r = NuFsqrt(bb - disc);
+    *t1 = (-b - r) / (a + a);
+    *t2 = (r - b) / (a + a);
+    return 1;
+}
+
 /* The game's particle ("debris") effects: effect types, running effects (keys) and the
  * chunks of particles they emit (gameapi/gamelib/debris.c on the PS2). */
 

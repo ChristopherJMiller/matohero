@@ -1,8 +1,14 @@
 #include "charsys/charvfx.h"
 
 extern "C" {
+#include "numtx.h"
+#include "nuvec.h"
 #include "vfx/vfx_sys.h"
 }
+
+/* The id charvfxInit was given for this module (what char_modules[] is indexed by). */
+// GLOBAL: BIONICLE 0x6c7588
+static int charvfx_id;
 
 /* gameapi/charsys/charvfx.cpp (PS2: charvfx.cpp), from 0x4f5870. */
 
@@ -62,4 +68,43 @@ void charvfxAddTrackingEffect(CHARVFXHNDL *hndls, int vfx_id, int poi_id, NUMTX 
             }
         }
     }
+}
+
+// FUNCTION: BIONICLE 0x4f5970
+void charvfxPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi) {
+    CHARVFXPOI *vp;
+    __declspec(align(16)) NUMTX mtx;
+
+    vp = (CHARVFXPOI *)poi->data;
+    if (vp->id >= 0) {
+        NuMtxMul(&mtx, lmtx, &i->mtx);
+        if (vp->attached) {
+            charvfxAddTrackingEffect((CHARVFXHNDL *)((char *)i + char_modules[charvfx_id].offset + sizeof(CHARINST)), vp->id,
+                                     poi->id, &mtx, vp->once);
+        } else {
+            VFX_Trigger(vp->id, &mtx);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4f5aa0
+void charvfxFixup(void) {
+    CHARDEF *cd;
+    __declspec(align(8)) int it[2];
+    CHARVFXPOI *vp;
+
+    for (cd = charbaseGetCharDef(0); cd; cd = charbaseGetCharDef(cd)) {
+        it[0] = 0;
+        it[1] = 0;
+        while (charbaseIteratePOIData(cd, (charpoifn *)charvfxPoiCB, (CHARITERATOR *)it, (void **)&vp)) {
+            vp->id = VFX_GetByName(vp->name);
+        }
+    }
+}
+
+/* Sets how many tracking effects each character holds (PS2: charvfxParams). */
+// FUNCTION: BIONICLE 0x4f5b60
+void CharModuleVfxSetMax(int n) {
+    numTrackingVFX = n;
+    CharModuleVfx.datasize = n * 0x48;
 }

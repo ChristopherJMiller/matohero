@@ -166,7 +166,7 @@ void SplineEditor::GetPos(VuVec *pos, int ix, int kx, int cx) {
 __inline int SplineEditor::SnapTerrainHeight(VuVec *pos, EdBSpline *spline) {
     float y;
 
-    y = EdTerrainHeight(pos, 0, 100.0f, 0);
+    y = EdTerrShadow((NUVEC *)pos, 0.0f, 100.0f, 0);
     if (spline) {
         y += spline->height;
     }
@@ -1198,7 +1198,7 @@ void SplineEditor::Process(EdInputContext &Input) {
         float y;
         int snapped;
 
-        y = EdTerrainHeight(&pos, 0, 100.0f, 0);
+        y = EdTerrShadow((NUVEC *)&pos, 0.0f, 100.0f, 0);
         snapped = 0;
         if (y < 2000000.0f) {
             pos.y = y;

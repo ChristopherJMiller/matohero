@@ -41,7 +41,7 @@ extern "C" {
  * tables that register them (GUI_AddGameSpecificActions/Queries). The PC order differs
  * from the PS2's; PC-only additions (resolution, shader, keys) are mixed in. */
 
-void FUN_00526490(int a);
+extern "C" void MenuCallSystemOptions(int a);
 
 /* Placeholder globals of other game files. */
 extern int *DAT_0064dc44;
@@ -300,7 +300,7 @@ void GUI_StartCheatLevel(GUIWindow *caller, GUINamed *param) {
 // FUNCTION: BIONICLE 0x455b80
 void GUI_CallSystemOptions(GUIWindow *caller, GUINamed *param) {
     DAT_00652510 = 1;
-    FUN_00526490(0);
+    MenuCallSystemOptions(0);
 }
 
 // FUNCTION: BIONICLE 0x455ba0

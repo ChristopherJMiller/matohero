@@ -1,0 +1,2 @@
+// GLOBAL: BIONICLE 0x6c9794
+int menu_6c9794;

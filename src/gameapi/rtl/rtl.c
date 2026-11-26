@@ -2973,11 +2973,8 @@ BURNSET *edrtlBurnoutLoad(char *file, VARIPTR *ptr, VARIPTR end) {
     return set;
 }
 
-/* The editor's drawing functions (not decompiled yet; stubs). */
-void edrtlDrawLight(int n);
-void edrtlDrawCursor(void);
+/* The editor's drawing functions (the info screens are not decompiled yet; stubs). */
 void edrtlDrawRTLInfo(void);
-void edrtlDrawFogInfo(void);
 void RndrOSphere(NUVEC *pos, float r, unsigned int col, int segs, NUMTL *mtl);
 void RndrOSquare(NUVEC *pos, float r, unsigned int col, NUMTL *mtl);
 void edmainExtCamera(NUCAMERA *cam);
@@ -3911,6 +3908,69 @@ void edrtlCalculateBurnout(BURNSET *set, float *threshold, float *intensity, flo
     *flare = set->CurrentFlare;
 }
 
+/* The line the editor draws with: the engine's 3d line, folded into the empty function (it
+ * takes the two ends and a colour). */
+typedef void EDLINEFN(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
+#define EDLINE ((EDLINEFN *)NuEmptyFolded)
+
+/* A white cross at the cursor. */
+// FUNCTION: BIONICLE 0x4f24e0
+static void edrtlDrawCursor(void) {
+    EDLINE(pcpos.x - cursor_size, pcpos.y, pcpos.z, cursor_size + pcpos.x, pcpos.y, pcpos.z, 0xffffffff);
+    EDLINE(pcpos.x, pcpos.y - cursor_size, pcpos.z, pcpos.x, cursor_size + pcpos.y, pcpos.z, 0xffffffff);
+    EDLINE(pcpos.x, pcpos.y, pcpos.z - cursor_size, pcpos.x, pcpos.y, cursor_size + pcpos.z, 0xffffffff);
+}
+
+/* Draws one light: a sphere for its radius (and falloff radius), with a line for the
+ * direction of a spot or directional light and a box round the selected one. */
+// FUNCTION: BIONICLE 0x4f2620
+static void edrtlDrawLight(int n) {
+    RTL *rtl;
+    unsigned int col;
+    NUVEC p;
+    NUVEC v;
+
+    rtl = &curr_set->rtls[n];
+    col = (((((char)0x80 << 8) | ((int)(rtl->hicol.b * 255.0f) & 0xff)) << 8 | ((int)(rtl->hicol.g * 255.0f) & 0xff)) << 8)
+          | ((int)(rtl->hicol.r * 255.0f) & 0xff);
+    switch (rtl->type) {
+    case 1:
+    case 2:
+    case 3:
+    case 6:
+    case 7:
+    case 8:
+        RndrOSphere(&rtl->pos, rtl->r, col, numsegs, mtls[rtl_zoff != 0]);
+        break;
+    case 4:
+        p = rtl->pos;
+        NuVecScale(&v, &rtl->dir, rtl->fr);
+        NuVecSub(&v, &p, &v);
+        EDLINE(p.x, p.y, p.z, v.x, v.y, v.z, col);
+        RndrOSphere(&rtl->pos, rtl->r, col, numsegs, mtls[rtl_zoff != 0]);
+        break;
+    case 5:
+        p = rtl->pos;
+        NuVecScale(&v, &rtl->dir, 2.0f);
+        NuVecMtxRotate(&v, &v, &global_camera.mtx);
+        NuVecSub(&v, &p, &v);
+        EDLINE(p.x, p.y, p.z, v.x, v.y, v.z, col);
+        RndrOSphere(&rtl->pos, 2.0f, col, numsegs, mtls[rtl_zoff != 0]);
+        if (rtl == curr_rtl) {
+            RndrOSquare(&rtl->pos, 2.0f, 0xffffffff, mtls[rtl_zoff != 0]);
+        }
+        return;
+    default:
+        return;
+    }
+    if (rtl->r < rtl->fr) {
+        RndrOSphere(&rtl->pos, rtl->fr, col, numsegs, mtls[rtl_zoff != 0]);
+    }
+    if (rtl == curr_rtl) {
+        RndrOSquare(&rtl->pos, rtl->fr, 0xffffffff, mtls[rtl_zoff != 0]);
+    }
+}
+
 /* Draws the shown lights: every chain head, or just the chain being edited. */
 // FUNCTION: BIONICLE 0x4f2970
 static void edrtlDrawLights(void) {
@@ -3972,6 +4032,58 @@ static void edrtlDrawBurnouts(void) {
             }
         }
     }
+}
+
+/* Prints the fog editor's mode and the selected fog's (or the cursor's) position, type and radius. */
+// FUNCTION: BIONICLE 0x4f33b0
+static void edrtlDrawFogInfo(void) {
+    char *type_names[3];
+    int h;
+    int y;
+
+    // STRING: BIONICLE 0x5db464
+    type_names[0] = "INVALID";
+    // STRING: BIONICLE 0x5db4a0
+    type_names[1] = "SPHERICAL";
+    // STRING: BIONICLE 0x5db404
+    type_names[2] = "ALSO INVALID";
+    NuQFntSet(system_qfont);
+    NuQFntSetScale(system_qfont, edrtl_text_scale, edrtl_text_scale);
+    NuQFntSetColour(system_qfont, 0x80ffffff);
+    h = (int)NuQFntHeight(system_qfont);
+    if (curr_fog != NULL) {
+        NuRndrRect2di(0x80, 0x200 - h, 0x12c0, 0x5a0, 0x20000080, mtls[2]);
+        NuQFntSet(system_qfont);
+        // STRING: BIONICLE 0x5db494
+        NuQFntPrintEx(system_qfont, 0x280, 0x200, 0, "Fog Editor");
+        y = h + 0x200;
+        if (fogmode == 0) {
+            // STRING: BIONICLE 0x5db480
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "FOGMODE: SELECTION");
+        } else {
+            // STRING: BIONICLE 0x5db46c
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "FOGMODE: CAMERA POS");
+        }
+        y += h;
+        // STRING: BIONICLE 0x5db344
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "POS: %.03f %.03f %.03f", curr_fog->pos.x, curr_fog->pos.y, curr_fog->pos.z);
+        y += h;
+        // STRING: BIONICLE 0x5db338
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "TYPE: %s", type_names[curr_fog->type]);
+        // STRING: BIONICLE 0x5db328
+        NuQFntPrintEx(system_qfont, 0x280, h + y, 0, "RADIUS: %.03f", curr_fog->r);
+        return;
+    }
+    NuRndrRect2di(0x80, 0x200 - h, 0x12c0, (h * 5) / 2, 0x20000080, mtls[2]);
+    NuQFntSet(system_qfont);
+    NuQFntPrintEx(system_qfont, 0x280, 0x200, 0, "Fog Editor");
+    y = h + 0x200;
+    if (fogmode == 0) {
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "FOGMODE: SELECTION");
+    } else {
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "FOGMODE: CAMERA POS");
+    }
+    NuQFntPrintEx(system_qfont, 0x280, y + h, 0, "POS: %.03f %.03f %.03f", pcpos.x, pcpos.y, pcpos.z);
 }
 
 /* Prints the burnout editor's counts and current values. */

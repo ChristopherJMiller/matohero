@@ -1,8 +1,19 @@
 #include "charsys/charsfx.h"
 
 extern "C" {
+#include "numtx.h"
+#include "nuvec.h"
+#include "nuvu0.h"
 #include "gamelib/audio.h"
 }
+
+/* The id charsfxInit was given for this module. */
+// GLOBAL: BIONICLE 0x6c7590
+static int charsfx_id;
+
+/* The console the sounds are for (set by the game; unused on the PC). */
+// GLOBAL: BIONICLE 0x6c7594
+static int charsfx_console_id;
 
 /* gameapi/charsys/charsfx.cpp (PS2: charsfx.cpp), from 0x4f6040. */
 
@@ -53,4 +64,47 @@ void charsfxAdd(CHARSFXHNDL *hndls, int sfx_id, int poi_id, NUVEC *pos) {
             PlaySfxById(h->sfx_id, &h->pos);
         }
     }
+}
+
+// FUNCTION: BIONICLE 0x4f6120
+void charsfxPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi) {
+    CHARSFXPOI *sp;
+    NUVEC pos;
+
+    sp = (CHARSFXPOI *)poi->data;
+    if (sp->id >= 0) {
+        NuVecMtxTransform(&pos, (NUVEC *)&lmtx->_30, &i->mtx);
+        if (IsSfxLooping(sp->id)) {
+            charsfxAdd((CHARSFXHNDL *)((char *)i + char_modules[charsfx_id].offset + sizeof(CHARINST)), sp->id, poi->id, &pos);
+        } else {
+            PlaySfxById(sp->id, &pos);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4f61f0
+void charsfxFixup(void) {
+    CHARDEF *cd;
+    __declspec(align(8)) int it[2];
+    CHARSFXPOI *sp;
+
+    for (cd = charbaseGetCharDef(0); cd; cd = charbaseGetCharDef(cd)) {
+        it[0] = 0;
+        it[1] = 0;
+        while (charbaseIteratePOIData(cd, (charpoifn *)charsfxPoiCB, (CHARITERATOR *)it, (void **)&sp)) {
+            sp->id = GetSfxId(sp->name);
+        }
+    }
+}
+
+/* Sets how many looping sounds each character holds (PS2: charsfxParams). */
+// FUNCTION: BIONICLE 0x4f62b0
+void CharModuleCSetMax(int n) {
+    numLoopingSFX = n;
+    CharModuleC.datasize = n << 4;
+}
+
+// FUNCTION: BIONICLE 0x4f62d0
+void charsfxSetConsoleId(int id) {
+    charsfx_console_id = id;
 }

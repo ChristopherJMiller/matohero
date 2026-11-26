@@ -194,6 +194,7 @@ public:
 
 /* Picks an editor object (PS2: EdObjectNameControl; only its constructor, 0x503250, is
  * used here). */
+// VTABLE: BIONICLE 0x5dc010
 class EdObjectNameControl : public EdStringControl {
 public:
     EditorObject *nearest;
@@ -279,12 +280,23 @@ public:
     char name[32];
     int visible;
 
-    SpecialInstance();
+    SpecialInstance() throw();
     virtual ~SpecialInstance();
 };
 
+/* The object manager's interface half, at its start in the PC build (the PS2 puts the
+ * EdSubSystem first): vtable, the limit, the list of SpecialInstances and a counter for
+ * their names. The rest (0xc bytes, the EdSubSystem part) is not worked out. */
 class SpecialObjectManager {
 public:
+    int vtable;
+    int MaxInstances;
+    SpecialInstance *head;
+    SpecialInstance *tail;
+    int count;
+    int NextObjId;
+    int subsystem[3];
+
     int GetNumObjects();
     void *GetNextObject(void *ptr);
     void *CreateObject();
@@ -297,7 +309,7 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour);
 void EdDrawCross(VuVec &pos, float radius, int colour);
 void EdDrawLine(VuVec &P0, VuVec &P1, int Colour);
 void EdDrawCircle(VuVec &Pos, float Radius, int Colour);
-float EdTerrainHeight(VuVec *pos, int a, float range, int b);
+float EdTerrShadow(NUVEC *pos, float size, float ytol, int mask);
 void cbEdLevelDestroyOnSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 void cbEdLevelSave(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 extern NUFNT *EdLevelFnt;

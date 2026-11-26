@@ -29,6 +29,10 @@ struct charvfxhndl_s {
 typedef charvfxhndl_s CHARVFXHNDL;
 
 void charvfxAddTrackingEffect(CHARVFXHNDL *hndls, int vfx_id, int poi_id, NUMTX *mtx, int once);
+
+extern CHARMODULE CharModuleVfx;
+
 void charvfxPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+void charvfxAddTrackingEffect(CHARVFXHNDL *hndls, int vfx_id, int poi_id, NUMTX *mtx, int once);
 
 #endif

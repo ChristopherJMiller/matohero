@@ -19,5 +19,21 @@ struct charptlhndl_s {
 typedef charptlhndl_s CHARPLTHNDL;
 
 void charptlAddTrackingEffect(CHARPLTHNDL *hndls, int ptl_id, int poi_id, NUMTX *mtx, int once);
+typedef charptlhndl_s CHARPTLHNDL; /* the PS2 spells it CHARPLTHNDL too */
+
+struct charptlpoi_s {
+    /* 0x0 */ char *name;
+    /* 0x4 */ short id;
+    /* 0x6:0 */ unsigned char attached : 1;
+    /* 0x6:1 */ unsigned char finite : 1;
+    /* 0x6:2 */ unsigned char once : 1;
+    /* 0x7 */ unsigned char count;
+};
+typedef charptlpoi_s CHARPTLPOI;
+
+extern CHARMODULE CharModuleB;
+
+void charptlPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+void charptlAddTrackingEffect(CHARPTLHNDL *hndls, int ptl_id, int poi_id, NUMTX *mtx, int once);
 
 #endif

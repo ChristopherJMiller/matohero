@@ -6,6 +6,7 @@
 #include "gui/guimaker/guimaker.h"
 extern "C" {
 #include "gui/gamemenu/apimenu.h"
+#include "gui/gamemenu/apisave.h"
 }
 
 extern "C" {
@@ -26,10 +27,7 @@ extern "C" int PCGetConfigValue(int index);
 extern "C" void PCSetConfigValue(int index, int value);
 extern "C" float MENUTEXTSCALE;
 extern "C" float MENUSCALE;
-extern "C" void apisaveInit(int slots, unsigned int (*savecode)(void), void *savemem, int savesize, int flag, void (*autosavefn)(void));
 extern char DAT_00651d8c[16];
-extern "C" int apisave_525c90(void);
-extern "C" void apisave_525cc0(void);
 extern int DAT_006c94a4;
 extern float FRAMETIME;
 extern float DAT_0069a9bc;
@@ -2154,7 +2152,7 @@ void Profile::InitialiseOnce(VARIPTR *Buff, VARIPTR End) {
 
     if (Game.GenFlags[0x6a] == 0) {
         saveloadInit(Buff, End, 0x1000, DAT_00651d8c, SaveIconName, SaveGameName, 8);
-        apisaveInit(3, SaveMemCardIntCB, SaveMem, 0x1000, 1, DrawAutoSaveFuncCB);
+        SaveSystemInitialiseEx(3, SaveMemCardIntCB, SaveMem, 0x1000, 1, DrawAutoSaveFuncCB);
         MenuInitialise(NULL, 0, 1, DrawMemCardSlotCB, 0, 0);
         MENUTEXTSCALE = 0.7f;
         MENUSCALE = 1.2f;
@@ -2270,7 +2268,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
                 if (PleaseAutoSaveGame != 0) {
                     PleaseAutoSaveGame = 0;
                     SaveLoadInProgress = 2;
-                    if (apisave_525c90() == 0) {
+                    if (TriggerAutoSave() == 0) {
                         PleaseSaveGame = 1;
                     }
                 }
@@ -2285,7 +2283,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
     }
     Debug3 = 10.0f;
     if (HaveCheckedHardware != 0) {
-        apisave_525cc0();
+        loadsaveCallEachFrame();
     }
     Debug3 = 11.0f;
     Game.AddAnalogueStickToDpad(Pad, &PadBits, &PadBitsDb);

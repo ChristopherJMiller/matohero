@@ -1270,3 +1270,19 @@ int MenuInMemoryCard(void) {
 void DrawMenuEntry(MENU *menu, char *txt) {
     DrawMenuEntryEx(menu, txt, MenuA);
 }
+
+/* Opens the system options menu (menu code 0x3ff) from the in-game GUI; the PC's own menu
+ * entry point (not in the PS2 list; name ours). The three words are state the options
+ * screens read, named by address. */
+extern int menu_6c978c;
+extern int menu_6c9790;
+extern int menu_6c9794;
+extern int menu_3546c24;
+
+// FUNCTION: BIONICLE 0x526490
+void MenuCallSystemOptions(int a) {
+    menu_6c9794 = a;
+    menu_3546c24 = 0;
+    menu_6c9790 = menu_6c978c;
+    NewMenu(0x3ff, 0, -1);
+}

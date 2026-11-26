@@ -638,3 +638,10 @@ void cbEdLevelSave(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
         }
     }
 }
+
+/* Closes the menu an item belongs to: a select callback for the editor's message boxes. */
+// FUNCTION: BIONICLE 0x52d860
+void cbEdLevelDestroyOnSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    eduiMenuDetach(menu);
+    eduiMenuDestroy(menu);
+}

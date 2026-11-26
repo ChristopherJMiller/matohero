@@ -29,7 +29,7 @@ void PcShutdown(void);
 __declspec(dllimport) void __stdcall Sleep(unsigned long ms);
 extern int saveload_autosave;
 }
-void Func_525d70();
+extern "C" void edmainClose(void);
 void cbEdLevelDestroyOnSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 void ChangeLevel(char *name, int arg);
 
@@ -190,7 +190,7 @@ void GameSystem::ExitGame(int reason) {
         SoundKillAll();
         NuEmptyFolded();
     }
-    Func_525d70();
+    edmainClose();
     NuEmptyFolded();
     PcShutdown();
     exit(reason);
@@ -2237,7 +2237,7 @@ static void EdGameChangesRender() {
 
 
 
-extern int DAT_006c95d8;
+extern "C" int DAT_006c95d8;
 extern int DAT_006c957c;
 extern int gui_input_blocked_65251c;
 extern GUIWindow *DAT_0064e050;

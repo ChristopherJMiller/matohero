@@ -91,7 +91,7 @@ void InfoScreenLoop();
 extern "C" void bgProcInit(void);
 extern "C" int multithreaded;
 extern FPSPlayer *DAT_00652cbc;
-int tvProc(float frametime, NUPAD *ctlpad);
+extern "C" int edmainProcess(float frametime, NUPAD *ctlpad);
 extern CreatureData CData;
 void InitEditorClasses();
 void Func_49fa80(VARIPTR *Buffer, VARIPTR End, char *File);
@@ -1381,7 +1381,7 @@ void MainProcessFrame() {
         theGuiMaker->Process(FRAMETIME);
     }
     if (gui_input_blocked_65251c != 0) {
-        if (tvProc(FRAMETIME, jpad[0]) == 1) {
+        if (edmainProcess(FRAMETIME, jpad[0]) == 1) {
             gui_input_blocked_65251c = 0;
             jpad[0]->paddata = 0;
             jpad[0]->paddata_db = 0;
