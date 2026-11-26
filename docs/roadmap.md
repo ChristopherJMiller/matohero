@@ -2926,8 +2926,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       the parser/lexer `0x5915a0`–`0x593e00`, STL helpers `0x592510`–`0x5935b0`).
 - [ ] Tool idea: dupcheck could flag a `// GLOBAL:` whose address lies inside another annotated
       global (`0x36074b4` in `global_camera`, `0x36074a0`, `0x64cdd0` in `GameDebug`,
-      `0x6c7710` in `theLevelEditor`: four times this week, each one costing other functions
-      their matches); it needs the globals' sizes (offsetmatch's `extents` has them).
+      `0x6c7710` in `theLevelEditor`, `0x3612a1c` in `NuTrigTable`: five times this week,
+      each one costing other functions their matches); it needs the globals' sizes
+      (offsetmatch's `extents` has them).
+
+- [ ] Remaining game stubs (a Sonnet worker): `SceneManager::SetCollisioGroups`,
+      `AttachRigidBodyData` exact, `ShockWave::Process` 99.8% (a constant reccmp names);
+      written, run with `--also` (the level plays): `PreparingForSpecialMove` 69%,
+      `GlobalCharacterRender` 62%, `Profile::CalcGamePendingCompletion` 58% (3 calls). The
+      merge replaced a new stub global `DAT_03612a1c` with `NuTrigTable[8647]`: the address
+      is inside the sine table (it had cost `RadarMap::Draw` its match). creature.h:
+      `SpecialMoveDist` 0xeac (name ours). Left: `MapRoomStuff::Process` `0x4305f0` (3.6 KB),
+      `CharacterResidentManager::ProcessDebugStuff` `0x427800`.
 
 ### M3: gameapi (game framework)
 
