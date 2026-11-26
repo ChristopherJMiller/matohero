@@ -25,31 +25,11 @@ typedef char SizeCheck_TintSpline[sizeof(TINTSPLINE) == 0x50 ? 1 : -1];
 
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
-extern char *DAT_0064e1f8;
-extern char *DAT_0064e1e8;
-extern char *DAT_0064e1f0;
-extern int DAT_0064e470;
-extern int DAT_0064e64c;
-extern int DAT_0064e650;
-extern int DAT_0064e654;
-extern int DAT_0064e234;
-extern int DAT_0064e230;
-extern int DAT_0064e238;
-extern int DAT_0064e208[3];
-extern int DAT_0064e214[7];
-extern int DifficultyLevel[32][3][2];
 extern NAMEID CDiffCreNameList[4];
 extern NAMEID LevTypeConvertList[11];
-extern LEVELFMV LevelFMV[3];
 extern CreatureData CData;
-extern int DAT_0064ebb0;
-extern char *DAT_0064eb30[16];
 extern RIGIDEXPLOSION *DAT_0064d414;
 extern NAMEID BossCDataNameList[13];
-extern int DAT_0064e1ac;
-extern int DAT_0064e4a4;
-extern int DAT_0064e4a8;
-extern int DAT_0064e4b4;
 extern LevelManager *DAT_006517c0;
 extern int *DAT_0064dc44;
 
@@ -196,10 +176,10 @@ leveldata_s *AssesAllAvailableLevels(VARIPTR *Ptr, VARIPTR End) {
 
 // FUNCTION: BIONICLE 0x46d5c0
 int ChangeLevel(int NextSlot, int FEndStart) {
-    DAT_0064e1ac = FEndStart;
-    if (NextSlot != -1 && DAT_0064e4a4 == 0 && DAT_0064e4a8 == 0 && LevelsAvail->LevelName[NextSlot] != 0) {
-        DAT_0064e4b4 = NextSlot;
-        DAT_0064e4a4 = 10;
+    Game.FrontEndEnterLocation = FEndStart;
+    if (NextSlot != -1 && Game.QuitLevelTimer == 0 && Game.QuitLevelNow == 0 && LevelsAvail->LevelName[NextSlot] != 0) {
+        Game.LevelSlotToLoad = NextSlot;
+        Game.QuitLevelTimer = 10;
         *(short *)((char *)DAT_006517c0 + 0x21e0) = 1;
         if (DAT_0064dc44 != 0) {
             DAT_0064dc44[0x2f68 / 4] = 1;
@@ -1190,7 +1170,7 @@ void xPuzzleReference(NUFPAR *Fp) {
 
 // FUNCTION: BIONICLE 0x46ab40
 void xPuzzleUnlockedBy(NUFPAR *Fp) {
-    if (DAT_0064e1f8[0x93] == 0) {
+    if (Game.GenFlags[0x93] == 0) {
         PuzzleInit->HiddenByUnlockY = NuFParGetInt(Fp);
         PuzzleInit->HiddenByUnlockX = NuFParGetInt(Fp);
     }
@@ -1198,7 +1178,7 @@ void xPuzzleUnlockedBy(NUFPAR *Fp) {
 
 // FUNCTION: BIONICLE 0x46ab80
 void xPuzzleUnlockedByCut(NUFPAR *Fp) {
-    if (DAT_0064e1f8[0x93] == 0) {
+    if (Game.GenFlags[0x93] == 0) {
         PuzzleInit->HiddenByUnlockCutY = NuFParGetInt(Fp);
         PuzzleInit->HiddenByUnlockCutX = NuFParGetInt(Fp);
     }
@@ -1484,33 +1464,33 @@ void DefineSceneLights(NUFPAR *Fp) {
 
 // FUNCTION: BIONICLE 0x46c110
 void xSkySortPri(NUFPAR *Fp) {
-    DAT_0064e64c = NuFParGetInt(Fp);
+    Game.SortPrioritySky = NuFParGetInt(Fp);
 }
 
 // FUNCTION: BIONICLE 0x46c130
 void xHorizonSortPri(NUFPAR *Fp) {
-    DAT_0064e650 = NuFParGetInt(Fp);
+    Game.SortPriorityHorizon = NuFParGetInt(Fp);
 }
 
 // FUNCTION: BIONICLE 0x46c150
 void xSpecularSortPri(NUFPAR *Fp) {
-    DAT_0064e654 = NuFParGetInt(Fp);
+    Game.SortPrioritySpecular = NuFParGetInt(Fp);
 }
 
 // FUNCTION: BIONICLE 0x46c170
 void xSetPirakaMem(NUFPAR *Fp) {
-    DAT_0064e234 = NuFParGetInt(Fp);
+    Game.PirakaMemSlotSize = NuFParGetInt(Fp);
 }
 
 // FUNCTION: BIONICLE 0x46c190
 void xSetIdleAnimMem(NUFPAR *Fp) {
-    DAT_0064e230 = NuFParGetInt(Fp);
+    Game.IdleAnimMemSize = NuFParGetInt(Fp);
 }
 
 // FUNCTION: BIONICLE 0x46c1b0
 void xSetReserveMem(NUFPAR *Fp) {
-    if (DAT_0064e1f8[0x85] == 0) {
-        DAT_0064e238 = NuFParGetInt(Fp);
+    if (Game.GenFlags[0x85] == 0) {
+        Game.ReserveMemSize = NuFParGetInt(Fp);
     }
 }
 
@@ -1518,9 +1498,9 @@ void xSetReserveMem(NUFPAR *Fp) {
 void xSetCharPermMem(NUFPAR *Fp) {
     int i;
 
-    if (DAT_0064e470 == 0) {
+    if (Game.NoAiCreatures == 0) {
         for (i = 0; i < 3; i++) {
-            DAT_0064e208[i] = NuFParGetInt(Fp);
+            Game.CharPermMemSize[i] = NuFParGetInt(Fp);
         }
     }
 }
@@ -1530,7 +1510,7 @@ void xSetWeapPermMem(NUFPAR *Fp) {
     int i;
 
     for (i = 0; i < 7; i++) {
-        DAT_0064e214[i] = NuFParGetInt(Fp) << 1;
+        Game.WeapPermMemSize[i] = NuFParGetInt(Fp) << 1;
     }
 }
 
@@ -1542,13 +1522,13 @@ void DefineGlobal(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46c4a0
 void xDefineDifficultyLevel(NUFPAR *Fp) {
     NuFParPushCom(Fp, cfgtab_DifficultyLevel);
-    memset(DifficultyLevel, -1, sizeof(DifficultyLevel));
+    memset(Game.CreatureDiffLevels, -1, sizeof(Game.CreatureDiffLevels));
 }
 
 // FUNCTION: BIONICLE 0x46c540
 void xEndLevelsAvail(NUFPAR *Fp) {
-    if (CurrentLevelsAvailMatched != 0 && DAT_0064e1e8 == 0 && LevelsAvail->NumLevelsAvail != 0) {
-        DAT_0064e1e8 = LevelsAvail->LevelName[0];
+    if (CurrentLevelsAvailMatched != 0 && Game.LevelName == 0 && LevelsAvail->NumLevelsAvail != 0) {
+        Game.LevelName = LevelsAvail->LevelName[0];
     }
     NuFParPopCom(Fp);
 }
@@ -1556,8 +1536,8 @@ void xEndLevelsAvail(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46c670
 void xDefault(NUFPAR *Fp) {
     NuFParGetWord(Fp);
-    if (CurrentLevelsAvailMatched != 0 && DAT_0064e1e8 == 0) {
-        DAT_0064e1e8 = readcfgStringAlloc(Fp->wbuff);
+    if (CurrentLevelsAvailMatched != 0 && Game.LevelName == 0) {
+        Game.LevelName = readcfgStringAlloc(Fp->wbuff);
     }
 }
 
@@ -1567,7 +1547,7 @@ void DefineLevelsAvail(NUFPAR *Fp) {
     int j;
 
     NuFParGetWord(Fp);
-    CurrentLevelsAvailMatched = NuStrICmp(DAT_0064e1f0, Fp->wbuff) == 0;
+    CurrentLevelsAvailMatched = NuStrICmp(Game.LevelAvailName, Fp->wbuff) == 0;
     if (CurrentLevelsAvailMatched != 0) {
         if (LevelsAvail == 0) {
             LevelsAvail = (LevelsAvailData *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
@@ -1726,7 +1706,7 @@ void xSetDifficultyLevel(NUFPAR *Fp) {
             CreIndx = ConvertNameToId(CDiffCreNameList, Fp->wbuff);
             if (CreIndx != -1) {
                 for (i = 0; i < 2; i++) {
-                    DifficultyLevel[LevIndx][CreIndx][i] = NuFParGetInt(Fp) - 1;
+                    Game.CreatureDiffLevels[LevIndx][CreIndx][i] = NuFParGetInt(Fp) - 1;
                 }
             }
             NuFParGetWord(Fp);
@@ -1741,20 +1721,20 @@ void xEndDifficultyLevel(NUFPAR *Fp) {
 
     NuFParPopCom(Fp);
     for (k = 0; k < 3; k++) {
-        if (DifficultyLevel[0][k][0] == -1) {
-            DifficultyLevel[0][k][0] = 0;
+        if (Game.CreatureDiffLevels[0][k][0] == -1) {
+            Game.CreatureDiffLevels[0][k][0] = 0;
         }
-        if (DifficultyLevel[0][k][1] == -1) {
-            DifficultyLevel[0][k][1] = 1;
+        if (Game.CreatureDiffLevels[0][k][1] == -1) {
+            Game.CreatureDiffLevels[0][k][1] = 1;
         }
     }
     for (j = 1; j < 32; j++) {
         for (k = 0; k < 3; k++) {
-            if (DifficultyLevel[j][k][0] == -1) {
-                DifficultyLevel[j][k][0] = DifficultyLevel[j - 1][k][0];
+            if (Game.CreatureDiffLevels[j][k][0] == -1) {
+                Game.CreatureDiffLevels[j][k][0] = Game.CreatureDiffLevels[j - 1][k][0];
             }
-            if (DifficultyLevel[j][k][1] == -1) {
-                DifficultyLevel[j][k][1] = DifficultyLevel[j - 1][k][1];
+            if (Game.CreatureDiffLevels[j][k][1] == -1) {
+                Game.CreatureDiffLevels[j][k][1] = Game.CreatureDiffLevels[j - 1][k][1];
             }
         }
     }
@@ -1955,27 +1935,27 @@ void xFMV(NUFPAR *Fp) {
     int i;
 
     for (i = 0; i < 3; i++) {
-        if (LevelFMV[i].Name[0] == 0) {
+        if (Game.CurrentLevelFMV[i].Name[0] == 0) {
             NuFParGetWord(Fp);
             // STRING: BIONICLE 0x5cebc4
             if (NuStrICmp(Fp->wbuff, "INTRO") == 0) {
-                LevelFMV[i].Type = 0;
+                Game.CurrentLevelFMV[i].Type = 0;
             // STRING: BIONICLE 0x5d35dc
             } else if (NuStrICmp(Fp->wbuff, "OUTRO") == 0) {
-                LevelFMV[i].Type = 1;
+                Game.CurrentLevelFMV[i].Type = 1;
             // STRING: BIONICLE 0x5d35d0
             } else if (NuStrICmp(Fp->wbuff, "OUTRO_WON") == 0) {
-                LevelFMV[i].Type = 2;
+                Game.CurrentLevelFMV[i].Type = 2;
             // STRING: BIONICLE 0x5d35c4
             } else if (NuStrICmp(Fp->wbuff, "OUTRO_LOST") == 0) {
-                LevelFMV[i].Type = 3;
+                Game.CurrentLevelFMV[i].Type = 3;
             }
             NuFParGetWord(Fp);
-            NuStrCpy(LevelFMV[i].Name, Fp->wbuff);
-            LevelFMV[i].Skippable = 1;
+            NuStrCpy(Game.CurrentLevelFMV[i].Name, Fp->wbuff);
+            Game.CurrentLevelFMV[i].Skippable = 1;
             // STRING: BIONICLE 0x5d35bc
             if (NuStrICmp(Fp->wbuff, "NOSKIP") == 0) {
-                LevelFMV[i].Skippable = 0;
+                Game.CurrentLevelFMV[i].Skippable = 0;
             }
             return;
         }
@@ -2068,7 +2048,7 @@ AMB_SFX *FindAmbSound(char *name) {
     AMB_SFX *Sfx;
     int i;
 
-    if (DAT_0064e1f8[0x55] != 0) {
+    if (Game.GenFlags[0x55] != 0) {
         return 0;
     }
     Sfx = 0;
@@ -2212,7 +2192,7 @@ void xSetCharMem(NUFPAR *Fp) {
 void xCreature(NUFPAR *Fp) {
     creaturedata_s *cdata;
 
-    if (DAT_0064e470 == 0) {
+    if (Game.NoAiCreatures == 0) {
         NuFParGetWord(Fp);
         cdata = CData.GetCData(Fp->wbuff);
         if (cdata != 0) {
@@ -2231,7 +2211,7 @@ void xCreature(NUFPAR *Fp) {
 
 // FUNCTION: BIONICLE 0x468870
 void xCreatureArea(NUFPAR *Fp) {
-    if (DAT_0064e470 == 0 && Lev->NumCharAreas < 8) {
+    if (Game.NoAiCreatures == 0 && Lev->NumCharAreas < 8) {
         NuFParGetWord(Fp);
         Lev->CharAreaName[Lev->NumCharAreas] = readcfgStringAlloc(Fp->wbuff);
         Lev->CharAreaStart[Lev->NumCharAreas] = Lev->NumLevelChars;
@@ -2409,7 +2389,7 @@ void xAmbArea(NUFPAR *Fp) {
     int id;
     int i;
 
-    if (DAT_0064e1f8[0x55] == 0) {
+    if (Game.GenFlags[0x55] == 0) {
         id = NuFParGetInt(Fp);
         NuFParGetLine(Fp);
         NuFParGetWord(Fp);
@@ -2451,7 +2431,7 @@ void xAmbSfx(NUFPAR *Fp) {
     int id;
     int i;
 
-    if (DAT_0064e1f8[0x55] == 0) {
+    if (Game.GenFlags[0x55] == 0) {
         id = 0;
         for (i = 0; i < 10; i++) {
             if (Lev->AmbSfx[i].Name == 0) {
@@ -2550,8 +2530,8 @@ void xCreaturePerm(NUFPAR *Fp) {
     MemoryBuffer Mem(ParseBufferPtr, &ParseBufferEnd);
 
     NuFParGetWord(Fp);
-    if (DAT_0064ebb0 < 16) {
-        DAT_0064eb30[DAT_0064ebb0] = Mem.MemAllocString(Fp->wbuff);
-        DAT_0064ebb0++;
+    if (Game.NumPermCreatures < 16) {
+        Game.PermCreatureName[Game.NumPermCreatures] = Mem.MemAllocString(Fp->wbuff);
+        Game.NumPermCreatures++;
     }
 }

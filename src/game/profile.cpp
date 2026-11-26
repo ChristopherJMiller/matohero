@@ -21,7 +21,6 @@ extern "C" {
 /* game/profile.cpp (PC 0x499f30-0x49ee60): the player's save profile. */
 
 /* Placeholder globals of other game files. */
-extern char *DAT_0064e1f8;
 extern "C" int PCGetConfigValue(int index);
 extern "C" void PCSetConfigValue(int index, int value);
 extern "C" float MENUTEXTSCALE;
@@ -30,30 +29,15 @@ extern "C" void apisaveInit(int slots, unsigned int (*savecode)(void), void *sav
 extern char DAT_00651d8c[128];
 extern "C" int apisave_525c90(void);
 extern "C" void apisave_525cc0(void);
-extern int DAT_0064e498;
-extern int DAT_0064e1b8;
-extern int DAT_0064e1b4;
 extern int DAT_006c94a4;
-extern int DAT_0064e6ac;
-extern float DAT_0064ebb4;
 extern float FRAMETIME;
 
 extern int DAT_006c9578;
-extern int DAT_0064e1d0;
-extern int DAT_0064e2a0;
-extern int DAT_0064e2a4;
-extern int DAT_0064e274;
-extern int DAT_0064e2a8;
-extern int DAT_0064e444;
 extern GUIMaker *theGuiMaker;
 extern int *DAT_0064dc44;
-extern int DAT_0064e544;
-extern float DAT_0064e5c8;
-extern int DAT_0064e5e4;
 extern char DAT_00651eb0[128];
 extern char DAT_00651e28[128];
 extern int DAT_006518f4;
-extern float DAT_0064e0f8;
 extern CHARACTERATTRIB DAT_0063a7c0[6];
 extern FPSPlayer *DAT_00652cbc;
 
@@ -156,7 +140,7 @@ LOCKITEM *Profile::GetLockItem(int Indx, int Y, int X) {
 
 // FUNCTION: BIONICLE 0x49a060
 int Profile::GetLevelUnlocked(int CompletionId) {
-    if (LevelsUnlocked[CompletionId] != 0 || DAT_0064e1f8[0x78] != 0) {
+    if (LevelsUnlocked[CompletionId] != 0 || Game.GenFlags[0x78] != 0) {
         return 1;
     }
     return 0;
@@ -165,10 +149,10 @@ int Profile::GetLevelUnlocked(int CompletionId) {
 // FUNCTION: BIONICLE 0x49a090
 int Profile::ActionPendingLegoCount(int Amount) {
     if (Amount <= PendingLegoCollected) {
-        DAT_0064e1d0 += Amount;
+        Game.LevelLegoCollected += Amount;
         PendingLegoCollected -= Amount;
     } else {
-        DAT_0064e1d0 += PendingLegoCollected;
+        Game.LevelLegoCollected += PendingLegoCollected;
         Amount = PendingLegoCollected;
         PendingLegoCollected = 0;
     }
@@ -178,7 +162,7 @@ int Profile::ActionPendingLegoCount(int Amount) {
 
 // FUNCTION: BIONICLE 0x49a0e0
 void Profile::AddLegoCollected(int Amount, int Immediate) {
-    DAT_0064e1d0 = 0;
+    Game.LevelLegoCollected = 0;
     if (Immediate != 0) {
         TotalLegoCollected += Amount;
         return;
@@ -324,7 +308,7 @@ void Profile::SetPrefWideScreen(int Val) {
 
 // FUNCTION: BIONICLE 0x49a430
 __inline int Profile::GetPirakaUnlocked(int Slot) {
-    int Cheat = DAT_0064e1f8[5] != 0 && Slot < 6;
+    int Cheat = Game.GenFlags[5] != 0 && Slot < 6;
 
     return PirakaUnlocked[Slot] | PirakaUnlocked[6] | Cheat;
 }
@@ -410,7 +394,7 @@ void Profile::CalcCreatureDifficulty() {
 // FUNCTION: BIONICLE 0x49a6e0
 void Profile::SetPirakaUnlocked(int Slot, int State) {
     if (State != 0 && GetPirakaUnlocked(Slot) == 0) {
-        DAT_0064e2a4 = Slot;
+        Game.PirakaUnlocked = Slot;
     }
     PirakaUnlocked[Slot] = State;
 }
@@ -499,7 +483,7 @@ __inline int Profile::GetToaWeaponLevel(int Slot) {
 
 // FUNCTION: BIONICLE 0x49a960
 int Profile::HardwareCheckCompleted() {
-    if (DAT_0064e1f8[0x6a] == 0 && HaveCheckedHardwareCompleted == 0) {
+    if (Game.GenFlags[0x6a] == 0 && HaveCheckedHardwareCompleted == 0) {
         return 0;
     }
     return 1;
@@ -513,7 +497,7 @@ int Profile::GetCollectedGoldCanisters(int *canisters) {
     int Y;
 
     if (canisters != NULL) {
-        if (Game.LevelsAvailable->GoldCanisterMask[DAT_0064e274][0] != -1) {
+        if (Game.LevelsAvailable->GoldCanisterMask[Game.LastLevelPlayed][0] != -1) {
             canisters[0] = 0;
             canisters[1] = 0;
             canisters[2] = 0;
@@ -522,7 +506,7 @@ int Profile::GetCollectedGoldCanisters(int *canisters) {
                 X = Pending[i].X;
                 Y = Pending[i].Y;
                 for (j = 0; j < 4; j++) {
-                    if (Game.LevelsAvailable->GoldCanisterMask[DAT_0064e274][j] == X + Y * 10) {
+                    if (Game.LevelsAvailable->GoldCanisterMask[Game.LastLevelPlayed][j] == X + Y * 10) {
                         canisters[j] = 1;
                     }
                 }
@@ -584,7 +568,7 @@ void Profile::ActionPendingBionicleLevel() {
         }
         CalcCreatureDifficulty();
     }
-    DAT_0064e2a0 = -1;
+    Game.LastUnlockedChar = -1;
     i = 0;
     while (LevelsCompleted[i] < 1 || WatchLevelsCompleted[i] != 0) {
         i++;
@@ -602,7 +586,7 @@ void Profile::ActionPendingBionicleLevel() {
         j++;
         LevelIndex = -1;
     } while (j < 48);
-    DAT_0064e2a0 = Game.LevelsAvailable->UnlockCharId[LevelIndex];
+    Game.LastUnlockedChar = Game.LevelsAvailable->UnlockCharId[LevelIndex];
     LevelCompletePending = 0;
 }
 
@@ -675,11 +659,11 @@ void Profile::BeginLevel() {
 // FUNCTION: BIONICLE 0x49b350
 void Profile::FixUpMouseSens() {
     if (Preferences.MouseSens > 0.0f) {
-        DAT_0064e544 = 1;
-        DAT_0064e5c8 = Preferences.MouseSens * 0.00035f;
+        Game.MouseLook = 1;
+        Game.MouseSensitivity = Preferences.MouseSens * 0.00035f;
     } else {
-        DAT_0064e544 = 0;
-        DAT_0064e5c8 = 0.0f;
+        Game.MouseLook = 0;
+        Game.MouseSensitivity = 0.0f;
     }
 }
 
@@ -697,9 +681,9 @@ void Profile::NewGame() {
     NumCheats = SavedNumCheats;
     CreatureDiffLev = 0;
     UpdateBionicleUnlocksAchievments();
-    DAT_0064e2a8 = 0;
-    DAT_0064e444 = 0;
-    DAT_0064e2a4 = -1;
+    Game.NumAchievmentsUnlocked = 0;
+    Game.NumLevelsUnlocked = 0;
+    Game.PirakaUnlocked = -1;
     if (DAT_0064dc44 != NULL) {
         DAT_0064dc44[0x2f6c / 4] = 1;
     }
@@ -771,7 +755,7 @@ void Profile::SetPrefMouseSens(float Sens) {
 void Profile::SetPrefLookupInverted(int Val) {
     if (Preferences.InvertedLookup != Val) {
         Preferences.InvertedLookup = Val;
-        DAT_0064e5e4 = Val;
+        Game.InvertedLookup = Val;
     }
 }
 
@@ -979,16 +963,16 @@ void Profile::MemStateReadPreferences(NUFILE Fh, PHDR *PHdr, int *Initialised) {
         Preferences.ScreenOffset[1] = NuFileReadInt(Fh);
     }
     if (PHdr->SubVersion >= 4 && NuFileReadInt(Fh) != 0) {
-        DAT_0064e1f8[0x78] = 1;
+        Game.GenFlags[0x78] = 1;
         DAT_006518f4 = 1;
     }
     if (PHdr->SubVersion >= 6) {
         if (NuFileReadInt(Fh) != 0) {
-            DAT_0064e1f8[5] = 1;
+            Game.GenFlags[5] = 1;
             DAT_006518f4 = 1;
         }
         if (NuFileReadInt(Fh) != 0) {
-            DAT_0064e1f8[0x4d] = 1;
+            Game.GenFlags[0x4d] = 1;
             DAT_006518f4 = 1;
         }
     }
@@ -1340,17 +1324,17 @@ void Profile::MemStateToGame() {
         } while (PHdr.Type != 6);
         NuFileClose(Fh);
         Game.SetScreenOffsets(0);
-        DAT_0064e0f8 = 0.5f;
+        Game.HoldBlackAfterBlockingTimer = 0.5f;
         SetSoundVolume(Preferences.SFXVol);
         SetMusicVolume(Preferences.MusicVol);
         if (Preferences.MouseSens > 0.0f) {
-            DAT_0064e544 = 1;
-            DAT_0064e5c8 = Preferences.MouseSens * 0.00035f;
+            Game.MouseLook = 1;
+            Game.MouseSensitivity = Preferences.MouseSens * 0.00035f;
         } else {
-            DAT_0064e544 = 0;
-            DAT_0064e5c8 = 0.0f;
+            Game.MouseLook = 0;
+            Game.MouseSensitivity = 0.0f;
         }
-        DAT_0064e5e4 = Preferences.InvertedLookup;
+        Game.InvertedLookup = Preferences.InvertedLookup;
         MemStateFixUpWeapon();
         FlushPending();
     }
@@ -1391,7 +1375,7 @@ void Profile::InitialiseOnce(VARIPTR *Buff, VARIPTR End) {
     int Val;
     float Vol;
 
-    if (DAT_0064e1f8[0x6a] == 0) {
+    if (Game.GenFlags[0x6a] == 0) {
         saveloadInit(Buff, End, 0x1000, DAT_00651d8c, SaveIconName, SaveGameName, 8);
         apisaveInit(3, SaveMemCardIntCB, SaveMem, 0x1000, 1, DrawAutoSaveFuncCB);
         MenuInitialise(NULL, 0, 1, DrawMemCardSlotCB, 0, 0);
@@ -1447,15 +1431,15 @@ void Profile::ProcessHardware(NUPAD *Pad) {
     unsigned int PadBits;
 
     Debug3 = 1.0f;
-    if (DAT_0064e1f8[0x6a] == 0 && HaveCheckedHardware == 0 && OkToCheckHardware != 0) {
+    if (Game.GenFlags[0x6a] == 0 && HaveCheckedHardware == 0 && OkToCheckHardware != 0) {
         NewMenu(0x3fa, -1, -1);
         HaveCheckedHardware = 1;
     }
     if (HaveCheckedHardware != 0 && HaveCheckedHardwareCompleted == 0 && (GameMenuLevel <= 0 || DAT_006c9578 != 0)) {
         HaveCheckedHardwareCompleted = 1;
     }
-    if (DAT_0064e1f8[0x69] != 0 && DAT_0064e498 == 0) {
-        DAT_0064e1f8[0x69] = 0;
+    if (Game.GenFlags[0x69] != 0 && Game.Field3c0 == 0) {
+        Game.GenFlags[0x69] = 0;
         PleaseAutoSaveGame = 1;
         SaveLoadInProgress = 1;
     }
@@ -1467,7 +1451,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
         PleaseNewGameCheck = 1;
         SaveLoadInProgress = 1;
         Game.ReadyToPlay();
-        DAT_0064e6ac = 1;
+        Game.Field5d4 = 1;
     }
     if (PleaseNewGameCheck != 0) {
         NewMenu(0x3fd, -1, -1);
@@ -1475,11 +1459,11 @@ void Profile::ProcessHardware(NUPAD *Pad) {
         SaveLoadInProgress = 4;
     }
     if (GameMenuLevel <= 0 && SaveLoadInProgress == 4) {
-        DAT_0064e1b8 = 1;
+        Game.WasFromNewGameMainMenu = 1;
         PleaseSaveGame = 1;
         SaveLoadInProgress = 1;
     }
-    if (DAT_0064e1f8[0x6a] != 0) {
+    if (Game.GenFlags[0x6a] != 0) {
         SaveLoadInProgress = 0;
     } else {
         Debug3 = 5.0f;
@@ -1490,7 +1474,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
             AwaitingLoading = 1;
             SaveLoadInProgress = 3;
         }
-        if ((DAT_0064dc44 != NULL && DAT_0064dc44[0x3010 / 4] == 1 && DAT_0064ebb4 > 1.0f) || DAT_0064e6ac != 0) {
+        if ((DAT_0064dc44 != NULL && DAT_0064dc44[0x3010 / 4] == 1 && Game.LevelTime > 1.0f) || Game.Field5d4 != 0) {
             if (theCutSceneManager != NULL && theCutSceneManager->Func_405800() != 0) {
                 SaveTimer = 3.0f;
             }
@@ -1498,8 +1482,8 @@ void Profile::ProcessHardware(NUPAD *Pad) {
                 Debug3 = 6.0f;
                 if (PleaseAutoSaveGame != 0 || PleaseSaveGame != 0) {
                     if (PleaseAutoSaveGame != 0) {
-                        DAT_0064e1b8 = 0;
-                        DAT_0064e1b4 = 0;
+                        Game.WasFromNewGameMainMenu = 0;
+                        Game.ReturnToNewGameMainMenu = 0;
                     }
                     DAT_006c94a4 = 0;
                     AwaitingLoading = 0;
@@ -1532,8 +1516,8 @@ void Profile::ProcessHardware(NUPAD *Pad) {
         PadBitsDb = 0;
         PadBits = 0;
     }
-    if (UpdateMenu(PadBits, PadBitsDb, 0, 0, FRAMETIME, 0x40, 0x10, 0x800, 0x100) == 2 && DAT_0064e1b8 != 0) {
-        DAT_0064e1b4 = 1;
+    if (UpdateMenu(PadBits, PadBitsDb, 0, 0, FRAMETIME, 0x40, 0x10, 0x800, 0x100) == 2 && Game.WasFromNewGameMainMenu != 0) {
+        Game.ReturnToNewGameMainMenu = 1;
     }
     if (GameMenuLevel > 0 && DAT_006c9578 == 0) {
         theGuiMaker->RequestBackout((GUINamed *)5);
@@ -1550,9 +1534,9 @@ void Profile::ProcessHardware(NUPAD *Pad) {
     if (AwaitingLoading != 0) {
         if (DAT_006c94a4 != 0) {
             MemStateToGame();
-            DAT_0064e2a8 = 0;
-            DAT_0064e444 = 0;
-            DAT_0064e2a4 = -1;
+            Game.NumAchievmentsUnlocked = 0;
+            Game.NumLevelsUnlocked = 0;
+            Game.PirakaUnlocked = -1;
             if (DAT_0064dc44 != NULL) {
                 DAT_0064dc44[0x2f6c / 4] = 1;
             }

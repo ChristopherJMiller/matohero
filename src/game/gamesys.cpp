@@ -63,24 +63,18 @@ void DisplayThings();
 void EffectsThings();
 
 /* Placeholder globals of other game files. */
-extern char *DAT_0064e1f8;
 extern int *DAT_0064dc44;
 extern int DAT_0064ce34;
-extern int DAT_0064e490;
-extern int DAT_0064e1ac;
-extern int DAT_0064e274;
 extern float DAT_0064dd28;
 extern int DAT_0064e068;
 extern float DAT_0064e028;
 extern float DAT_0064dfd0;
 extern GUIWindow *DAT_0064e06c;
 extern GUIWindow *DAT_0064e070;
-extern int DAT_0064ebc8;
 extern int DAT_0060107c;
 /* support.cpp's (0, 0, 0, 1), an aligned data struct there. */
 struct VuVecData;
 extern VuVecData v000;
-extern int DAT_0064e498;
 extern LevelManager *DAT_006517c0;
 extern char *DAT_006509e8;
 extern float FRAMETIME;
@@ -229,7 +223,6 @@ float QuitHoldTime = 0.1f;
 // FUNCTION: BIONICLE 0x44b620
 void GameSystem::ProcessQuitting() {
     int was;
-    int slot;
 
     if (Quitting != 0) {
         QuittingVal = FRAMETIME * QuitFadeSpeed + QuittingVal;
@@ -240,7 +233,7 @@ void GameSystem::ProcessQuitting() {
             if (DAT_0064dc44 != NULL && DAT_0064dc44[2] != 0) {
                 QuitBlackHoldTimer = QuitHoldTime;
                 QuitFlag3c4 = 0;
-                DAT_0064e1ac = 0;
+                Game.FrontEndEnterLocation = 0;
                 was = ReturnToNewGameMainMenu;
                 ReturnToNewGameMainMenu = 0;
                 SoftReset = 1;
@@ -249,8 +242,7 @@ void GameSystem::ProcessQuitting() {
             } else {
                 QuitFlag3c4 = 1;
                 QuitBlackHoldTimer = 0.5f;
-                slot = DAT_0064e274;
-                if (Game.LevelsAvailable->BonusStage[slot] == 0) {
+                if (Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] == 0) {
                     // STRING: BIONICLE 0x5caa98
                     ChangeLevel("FrontEnd_Hub", 2);
                 } else {
@@ -290,7 +282,7 @@ void GameSystem::Render(pipwindow_s *PipWindow) {
     }
     if (*(int *)((char *)PipWindow + 0x14) != 0) {
         /* An empty function folded into 0x5292e0 (see src/stubs/0x5292e0.cpp). */
-        ((GUIMaker *)&TheProfile)->DataSetLoaded(DAT_0064e498);
+        ((GUIMaker *)&TheProfile)->DataSetLoaded(Game.Field3c0);
     }
 }
 
@@ -322,7 +314,7 @@ void GameSystem::LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, 
     char *found;
     unsigned int addr;
 
-    if (DAT_0064e1f8[0xa4] != 0) {
+    if (Game.GenFlags[0xa4] != 0) {
         return;
     }
     for (i = 0; i < NumFiles; i++) {
@@ -382,7 +374,7 @@ void GameSystem::LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, 
 void GameSystem::DumpLoadingScreen(VARIPTR *End, int ResetEnd, int numScreens, int *TexIds, NUMTL **p_Mtl, int *Slot, VARIPTR *SavedEnd) {
     int i;
 
-    if (DAT_0064e1f8[0xa4] == 0) {
+    if (Game.GenFlags[0xa4] == 0) {
         for (i = 0; i < numScreens; i++) {
             if (TexIds[i] != 0) {
                 NuTexDestroy(TexIds[i]);
@@ -444,7 +436,7 @@ void GameSystem::BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
 
 // FUNCTION: BIONICLE 0x44bbd0
 void GameSystem::Display() {
-    if (DAT_0064e490 != 0) {
+    if (Game.DisplayFPS != 0) {
         ((void (*)(int))NuEmptyFolded)(0);
         ((void (*)(int, int))NuEmptyFolded)(0x20, 0x28);
         ((void (*)(unsigned int))NuEmptyFolded)(0x80808080);
@@ -494,7 +486,7 @@ void GameSystem::UpdatePauseFlagAtEndOfFrame() {
 // FUNCTION: BIONICLE 0x44bce0
 void GameSystem::ExitLevel(leveldata_s *Lev, int Completed) {
     RecActive = 0;
-    DAT_0064ebc8 = 0;
+    Game.IgnoreDiffRemap = 0;
     ExitLevelThings(Lev, Completed);
 }
 
@@ -713,26 +705,9 @@ struct CUTSCENELIST {
 extern "C" float instNuGCutSceneTotalTime(struct instNUGCUTSCENE_s *icutscene);
 int ChangeLevel(int NextSlot, int FEndStart);
 
-extern int DAT_0064e270;
 extern CHARACTERATTRIB DAT_0063a7c0[6];
 extern NAMEID ColourList[];
-extern int DAT_0064e190;
 extern int DAT_0065250c;
-extern int DAT_0064e1b8;
-extern float DAT_0064e4e8;
-extern float DAT_0064e4f4;
-extern float DAT_0064e4f8;
-extern float DAT_0064e4fc;
-extern float DAT_0064e500;
-extern unsigned int DAT_0064e634;
-extern float DAT_0064e638;
-extern float DAT_0064e63c;
-extern int DAT_0064e5f8;
-extern float DAT_0064e538;
-extern float DAT_0064e53c;
-extern float DAT_0064e458;
-extern float DAT_0064e45c;
-extern float DAT_0064e460;
 extern unsigned int DAT_0064eccc;
 extern int DAT_0064ecc4;
 extern int DAT_0064ecc0;
@@ -883,29 +858,8 @@ void cbEdMenuDestroy(EDUIMENU *menu, EDUIMENU *parent) {
     ActiveMenu = next;
 }
 
-/* The debug flags are GameSystem fields (placeholders until the layout is known): the PS2
- * names are in the comments. */
-extern int DAT_0064e660;   /* BuildInfo */
-extern int DAT_0064e23c;   /* InstantWeaponSwitch */
-extern int DAT_0064e240;   /* ViewTargetCollision */
-extern int DAT_0064e244[2]; /* WeaponOff */
-extern int DAT_0064e250;   /* RenderTerrain */
-extern int DAT_0064e254;   /* OverrideHaloScale */
-extern float DAT_0064e258; /* OverrideHaloScaleX */
-extern float DAT_0064e25c; /* OverrideHaloScaleY */
-extern int DAT_0064e260;   /* OverrideTargetScale */
-extern float DAT_0064e264; /* OverrideTargetScaleX */
-extern float DAT_0064e268; /* OverrideTargetScaleY */
-extern float DAT_0064e26c; /* OverrideTargetScaleZ */
-extern int DAT_0064e4c4;   /* CollDrawOn */
-extern int DAT_0064e4c8;   /* CollDrawOn2d */
 extern int DAT_0064cdd4;
 extern int DAT_0064cdd0;
-extern int DAT_0064e534;   /* BurnoutEnabled */
-extern int DAT_0064e478;   /* DebugFaceLoading */
-extern int DAT_0064e47c;   /* DebugWeaponLoading */
-extern int DAT_0064e480;   /* DebugCharacterLoading */
-extern int DAT_0064e474;   /* DebugToyLoading */
 extern NUFNT *DAT_006524ec;
 extern EDUIATTR DAT_006052ec;
 
@@ -913,68 +867,68 @@ extern FPSPlayer *DAT_00652cbc;
 
 // FUNCTION: BIONICLE 0x44ce40
 static void cbEdBuildInfoToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e660 = item->highlight;
+    Game.BuildInfo = item->highlight;
 }
 
 // FUNCTION: BIONICLE 0x44ce60
 static void cbEdHaloScaleOverrideToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e254 = !DAT_0064e254;
+    Game.OverrideHaloScale = !Game.OverrideHaloScale;
 }
 
 // FUNCTION: BIONICLE 0x44ce80
 static void cbEdSetHaloScaleX(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e258 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.OverrideHaloScaleX = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44ce90
 static void cbEdSetHaloScaleY(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e25c = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.OverrideHaloScaleY = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44cea0
 static void cbEdTargetScaleOverrideToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e260 = !DAT_0064e260;
+    Game.OverrideTargetScale = !Game.OverrideTargetScale;
 }
 
 // FUNCTION: BIONICLE 0x44cec0
 static void cbEdSetTargetScaleX(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e264 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.OverrideTargetScaleX = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44ced0
 static void cbEdSetTargetScaleY(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e268 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.OverrideTargetScaleY = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44cee0
 static void cbEdSetTargetScaleZ(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e26c = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.OverrideTargetScaleZ = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44cef0
 static void cbEdCollDrawToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e4c4 = item->highlight;
-    if (DAT_0064e4c4) {
+    Game.CollDrawOn = item->highlight;
+    if (Game.CollDrawOn) {
         DAT_0064cdd4 = 1;
     }
 }
 
 // FUNCTION: BIONICLE 0x44cf10
 static void cbEdCollDraw2dToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e4c8 = item->highlight;
-    if (DAT_0064e4c8) {
+    Game.CollDrawOn2d = item->highlight;
+    if (Game.CollDrawOn2d) {
         DAT_0064cdd4 = 1;
     }
 }
 
 // FUNCTION: BIONICLE 0x44cf30
 static void cbEdBurnoutToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e534 ^= 1;
+    Game.BurnoutEnabled ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cf40
 static void cbEdDisplayFPS(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e490 ^= 1;
+    Game.DisplayFPS ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cf50
@@ -984,43 +938,43 @@ static void cbEdClimbWallMode(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 
 // FUNCTION: BIONICLE 0x44cf70
 static void cbEdDebugFace(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e478 ^= 1;
+    Game.DebugFaceLoading ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cf80
 static void cbEdDebugWeapon(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e47c ^= 1;
+    Game.DebugWeaponLoading ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cf90
 static void cbEdDebugCharacter(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e480 ^= 1;
+    Game.DebugCharacterLoading ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cfa0
 static void cbEdInstantWeaponSwitch(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e23c ^= 1;
+    Game.InstantWeaponSwitch ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cfb0
 static void cbEdViewShootableCollision(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e240 ^= 1;
+    Game.ViewTargetCollision ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cfc0
 static void cbEdRenderTerrain(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e250 ^= 1;
+    Game.RenderTerrain ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cfd0
 static void cbEdWeaponOff(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e244[item->uval] ^= 1;
+    Game.WeaponOff[item->uval] ^= 1;
 }
 
 /* Toggles a general flag (the item's uval is its index). */
 // FUNCTION: BIONICLE 0x44cfe0
 static void cbEdGenFlag(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e1f8[item->uval] ^= 1;
+    Game.GenFlags[item->uval] ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44d000
@@ -1052,8 +1006,8 @@ static void CreateGenFlagMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     edui_last_item->text_alignment = 2;
     if (sub != NULL) {
         while (flag->Name != NULL) {
-            eduiMenuAddItem(sub, eduiItemToggleCreate(flag->Id, &DAT_006052ec, DAT_0064e1f8[flag->Id], flag->Id + 100, cbEdGenFlag, flag->Name));
-            edui_last_item->highlight = DAT_0064e1f8[flag->Id];
+            eduiMenuAddItem(sub, eduiItemToggleCreate(flag->Id, &DAT_006052ec, Game.GenFlags[flag->Id], flag->Id + 100, cbEdGenFlag, flag->Name));
+            edui_last_item->highlight = Game.GenFlags[flag->Id];
             flag++;
         }
     }
@@ -1074,40 +1028,40 @@ static void EdGameFlagsCreate() {
             // STRING: BIONICLE 0x5cca30
             eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, 0, 1, cbEdBuildInfoToggle, "Build Info"));
             // STRING: BIONICLE 0x5cca18
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e23c, 0x19, cbEdInstantWeaponSwitch, "Instant Weapon Switch"));
-            edui_last_item->highlight = DAT_0064e23c;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.InstantWeaponSwitch, 0x19, cbEdInstantWeaponSwitch, "Instant Weapon Switch"));
+            edui_last_item->highlight = Game.InstantWeaponSwitch;
             // STRING: BIONICLE 0x5cca00
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e240, 0x1b, cbEdViewShootableCollision, "ViewTargetCollision On"));
-            edui_last_item->highlight = DAT_0064e240;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.ViewTargetCollision, 0x1b, cbEdViewShootableCollision, "ViewTargetCollision On"));
+            edui_last_item->highlight = Game.ViewTargetCollision;
             // STRING: BIONICLE 0x5cc9f0
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e250, 0x1c, cbEdRenderTerrain, "Render Terrain"));
-            edui_last_item->highlight = DAT_0064e250;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.RenderTerrain, 0x1c, cbEdRenderTerrain, "Render Terrain"));
+            edui_last_item->highlight = Game.RenderTerrain;
             // STRING: BIONICLE 0x5cc9e4
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(0, &DAT_006052ec, DAT_0064e244[0], 0x1f, cbEdWeaponOff, "Weapon0 Off"));
-            edui_last_item->highlight = DAT_0064e244[0];
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(0, &DAT_006052ec, Game.WeaponOff[0], 0x1f, cbEdWeaponOff, "Weapon0 Off"));
+            edui_last_item->highlight = Game.WeaponOff[0];
             // STRING: BIONICLE 0x5cc9d8
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e244[1], 0x20, cbEdWeaponOff, "Weapon1 Off"));
-            edui_last_item->highlight = DAT_0064e244[1];
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.WeaponOff[1], 0x20, cbEdWeaponOff, "Weapon1 Off"));
+            edui_last_item->highlight = Game.WeaponOff[1];
             // STRING: BIONICLE 0x5cc9cc
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e4c4, 1, cbEdCollDrawToggle, "CollDraw"));
-            edui_last_item->highlight = DAT_0064e4c4;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.CollDrawOn, 1, cbEdCollDrawToggle, "CollDraw"));
+            edui_last_item->highlight = Game.CollDrawOn;
             // STRING: BIONICLE 0x5cc9c0
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e4c8, 1, cbEdCollDraw2dToggle, "CollDraw2d"));
-            edui_last_item->highlight = DAT_0064e4c8;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.CollDrawOn2d, 1, cbEdCollDraw2dToggle, "CollDraw2d"));
+            edui_last_item->highlight = Game.CollDrawOn2d;
             // STRING: BIONICLE 0x5cc9b4
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e490, 0x14, cbEdDisplayFPS, "Display FPS"));
-            edui_last_item->highlight = DAT_0064e490;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.DisplayFPS, 0x14, cbEdDisplayFPS, "Display FPS"));
+            edui_last_item->highlight = Game.DisplayFPS;
             // STRING: BIONICLE 0x5cc9a8
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e478, 0x16, cbEdDebugFace, "Debug Face"));
-            edui_last_item->highlight = DAT_0064e478;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.DebugFaceLoading, 0x16, cbEdDebugFace, "Debug Face"));
+            edui_last_item->highlight = Game.DebugFaceLoading;
             // STRING: BIONICLE 0x5cc998
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e47c, 0x17, cbEdDebugWeapon, "Debug Weapon"));
-            edui_last_item->highlight = DAT_0064e47c;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.DebugWeaponLoading, 0x17, cbEdDebugWeapon, "Debug Weapon"));
+            edui_last_item->highlight = Game.DebugWeaponLoading;
             // STRING: BIONICLE 0x5cc988
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e480, 0x18, cbEdDebugCharacter, "Debug Character"));
-            edui_last_item->highlight = DAT_0064e480;
-            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e474, 0x19, cbEdDebugFace, "Debug Face"));
-            edui_last_item->highlight = DAT_0064e474;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.DebugCharacterLoading, 0x18, cbEdDebugCharacter, "Debug Character"));
+            edui_last_item->highlight = Game.DebugCharacterLoading;
+            eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, Game.DebugToyLoading, 0x19, cbEdDebugFace, "Debug Face"));
+            edui_last_item->highlight = Game.DebugToyLoading;
             // STRING: BIONICLE 0x5cc978
             eduiMenuAddItem(GameFlagsMenu, eduiItemSliderCreateInt(1, &DAT_006052ec, 0, cbEdDrawTargMin, 0, 150, (int)DrawTargMin, "Draw Target Min"));
             // STRING: BIONICLE 0x5cc968
@@ -1286,7 +1240,7 @@ static void LevelCompletionMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int but
 
 // FUNCTION: BIONICLE 0x44dc00
 static void cbEdOverrideDiffLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e270 = (int)((EDUIITEM_SLIDER *)item)->actval;
+    Game.OverrideCreatureDifficulty = (int)((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44dc20
@@ -1295,11 +1249,11 @@ static void ChangeDifficultyMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int bu
     int saved;
     char buf[0x40];
 
-    saved = DAT_0064e270;
-    DAT_0064e270 = 0;
+    saved = Game.OverrideCreatureDifficulty;
+    Game.OverrideCreatureDifficulty = 0;
     // STRING: BIONICLE 0x5ccacc
     sprintf(buf, "Effect next load (Real %d)", TheProfile.CreatureDiffLev);
-    DAT_0064e270 = saved;
+    Game.OverrideCreatureDifficulty = saved;
     sub = eduiMenuCreate(menu->x + 10, 50, 256, 300, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, buf);
     if (sub != NULL) {
         // STRING: BIONICLE 0x5ccab8
@@ -1467,7 +1421,7 @@ static void SaveGame(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 
 // FUNCTION: BIONICLE 0x44e350
 static void NewGame(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    if (DAT_0064e1b8 == 0) {
+    if (Game.WasFromNewGameMainMenu == 0) {
         CloseAllMenus = 1;
         TheProfile.PleaseNewGame = 1;
         TheProfile.SaveLoadInProgress = 1;
@@ -1533,7 +1487,7 @@ static void CharWallConfigMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
 
 // FUNCTION: BIONICLE 0x44e660
 static void cbEdResetLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e190 = 1;
+    Game.SoftReset = 1;
     DAT_0065250c = 50;
     CloseAllMenus = 1;
 }
@@ -1613,33 +1567,33 @@ static int WaterEdFirst = 1;
 
 // FUNCTION: BIONICLE 0x44e990
 static void cbEdWaterSpeed(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e4f4 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.water_speed = ((EDUIITEM_SLIDER *)item)->actval;
     if (WaterEdFirst == 0) {
-        WaterSetOverrides(DAT_0064e4f4, 4294967296.0f, 4294967296.0f, 4294967296.0f);
+        WaterSetOverrides(Game.water_speed, 4294967296.0f, 4294967296.0f, 4294967296.0f);
     }
 }
 
 // FUNCTION: BIONICLE 0x44e9d0
 static void cbEdWaterMovement(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e4fc = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.water_movement = ((EDUIITEM_SLIDER *)item)->actval;
     if (WaterEdFirst == 0) {
-        WaterSetOverrides(4294967296.0f, 4294967296.0f, 4294967296.0f, DAT_0064e4fc);
+        WaterSetOverrides(4294967296.0f, 4294967296.0f, 4294967296.0f, Game.water_movement);
     }
 }
 
 // FUNCTION: BIONICLE 0x44ea10
 static void cbEdWaterRefraction(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e4f8 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.water_refraction = ((EDUIITEM_SLIDER *)item)->actval;
     if (WaterEdFirst == 0) {
-        WaterSetOverrides(4294967296.0f, DAT_0064e4f8, 4294967296.0f, 4294967296.0f);
+        WaterSetOverrides(4294967296.0f, Game.water_refraction, 4294967296.0f, 4294967296.0f);
     }
 }
 
 // FUNCTION: BIONICLE 0x44ea50
 static void cbEdWaterSpecular(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e500 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.water_specular = ((EDUIITEM_SLIDER *)item)->actval;
     if (WaterEdFirst == 0) {
-        WaterSetOverrides(4294967296.0f, 4294967296.0f, DAT_0064e500, 4294967296.0f);
+        WaterSetOverrides(4294967296.0f, 4294967296.0f, Game.water_specular, 4294967296.0f);
     }
 }
 
@@ -1650,13 +1604,13 @@ static void CreateWaterEdMenu() {
         WaterEdMenu = eduiMenuCreate(256, 10, 250, 400, DAT_006524ec, cbEdMenuDestroy, "Water Overrides");
         if (WaterEdMenu != NULL) {
             // STRING: BIONICLE 0x5ccc78
-            eduiMenuAddItem(WaterEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdWaterSpeed, 0.0f, 10.0f, DAT_0064e4f4, "Water Speed"));
+            eduiMenuAddItem(WaterEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdWaterSpeed, 0.0f, 10.0f, Game.water_speed, "Water Speed"));
             // STRING: BIONICLE 0x5ccc68
-            eduiMenuAddItem(WaterEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdWaterMovement, 0.0f, 10.0f, DAT_0064e4fc, "Water Movement"));
+            eduiMenuAddItem(WaterEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdWaterMovement, 0.0f, 10.0f, Game.water_movement, "Water Movement"));
             // STRING: BIONICLE 0x5ccc54
-            eduiMenuAddItem(WaterEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdWaterRefraction, 0.0f, 100.0f, DAT_0064e4f8, "Water Refraction"));
+            eduiMenuAddItem(WaterEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdWaterRefraction, 0.0f, 100.0f, Game.water_refraction, "Water Refraction"));
             // STRING: BIONICLE 0x5ccc44
-            eduiMenuAddItem(WaterEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdWaterSpecular, 0.0f, 10.0f, DAT_0064e500, "Water Specular"));
+            eduiMenuAddItem(WaterEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdWaterSpecular, 0.0f, 10.0f, Game.water_specular, "Water Specular"));
         }
         WaterEdFirst = 0;
     }
@@ -1666,10 +1620,10 @@ static void CreateWaterEdMenu() {
 static void cbEdFogAlpha(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     char buf[0x40];
 
-    DAT_0064e4e8 = ((EDUIITEM_SLIDER *)item)->actval;
-    DAT_0064e634 = ((int)(DAT_0064e4e8 * 128.0f) << 24) | (DAT_0064e634 & 0xffffff);
+    Game.Fog = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.FogColour = ((int)(Game.Fog * 128.0f) << 24) | (Game.FogColour & 0xffffff);
     // STRING: BIONICLE 0x5ccc94
-    sprintf(buf, "Fog - %d,%d,%d,%d", DAT_0064e634 & 0xff, (DAT_0064e634 >> 8) & 0xff, (DAT_0064e634 >> 16) & 0xff, DAT_0064e634 >> 24);
+    sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, (Game.FogColour >> 16) & 0xff, Game.FogColour >> 24);
     NuStrCpy(FogEdMenu->title, buf);
 }
 
@@ -1679,8 +1633,8 @@ static void cbEdFogColour(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
     EDUIITEM_COLOURPICK *cp;
 
     cp = (EDUIITEM_COLOURPICK *)item;
-    DAT_0064e634 = (((((int)(cp->b * 128.0f) & 0xff) | ((int)(DAT_0064e4e8 * 128.0f) << 8)) << 8 | ((int)(cp->g * 128.0f) & 0xff)) << 8) | ((int)(cp->r * 128.0f) & 0xff);
-    sprintf(buf, "Fog - %d,%d,%d,%d", DAT_0064e634 & 0xff, (DAT_0064e634 >> 8) & 0xff, (DAT_0064e634 >> 16) & 0xff, DAT_0064e634 >> 24);
+    Game.FogColour = (((((int)(cp->b * 128.0f) & 0xff) | ((int)(Game.Fog * 128.0f) << 8)) << 8 | ((int)(cp->g * 128.0f) & 0xff)) << 8) | ((int)(cp->r * 128.0f) & 0xff);
+    sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, (Game.FogColour >> 16) & 0xff, Game.FogColour >> 24);
     NuStrCpy(FogEdMenu->title, buf);
 }
 
@@ -1695,7 +1649,7 @@ static void cbEdFogColourMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     if (sub != NULL) {
         // STRING: BIONICLE 0x5ccca8
         colour = eduiItemColourPickCreate(0, &DAT_006052ec, cbEdFogColour, "Fog Colour");
-        eduiItemColourPickSetRGB(colour, (float)(DAT_0064e634 & 0xff), (float)((DAT_0064e634 >> 8) & 0xff), (float)((DAT_0064e634 >> 16) & 0xff));
+        eduiItemColourPickSetRGB(colour, (float)(Game.FogColour & 0xff), (float)((Game.FogColour >> 8) & 0xff), (float)((Game.FogColour >> 16) & 0xff));
         eduiMenuAddItem(sub, colour);
         eduiMenuAttach(menu, sub);
     }
@@ -1703,12 +1657,12 @@ static void cbEdFogColourMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 
 // FUNCTION: BIONICLE 0x44ede0
 static void cbEdFogNear(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e638 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.FogNearest = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44edf0
 static void cbEdFogFar(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e63c = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.FogFarthest = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44ee00
@@ -1720,13 +1674,13 @@ static void CreateFogEdMenu() {
         FogEdMenu = eduiMenuCreate(10, 10, 250, 200, DAT_006524ec, cbEdMenuDestroy, "Fog");
         if (FogEdMenu != NULL) {
             // STRING: BIONICLE 0x5cccd8
-            eduiMenuAddItem(FogEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdFogAlpha, 0.0f, 2.0f, DAT_0064e4e8, "Fog Alpha"));
+            eduiMenuAddItem(FogEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdFogAlpha, 0.0f, 2.0f, Game.Fog, "Fog Alpha"));
             eduiMenuAddItem(FogEdMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, cbEdFogColourMenu, "Fog Colour"));
             // STRING: BIONICLE 0x5ccccc
-            eduiMenuAddItem(FogEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdFogNear, 0.0f, 1000.0f, DAT_0064e638, "Fog Near"));
+            eduiMenuAddItem(FogEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdFogNear, 0.0f, 1000.0f, Game.FogNearest, "Fog Near"));
             // STRING: BIONICLE 0x5cccc4
-            eduiMenuAddItem(FogEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdFogFar, 0.1f, 1000.0f, DAT_0064e63c, "Fog Far"));
-            sprintf(buf, "Fog - %d,%d,%d,%d", DAT_0064e634 & 0xff, (DAT_0064e634 >> 8) & 0xff, (DAT_0064e634 >> 16) & 0xff, DAT_0064e634 >> 24);
+            eduiMenuAddItem(FogEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdFogFar, 0.1f, 1000.0f, Game.FogFarthest, "Fog Far"));
+            sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, (Game.FogColour >> 16) & 0xff, Game.FogColour >> 24);
             NuStrCpy(FogEdMenu->title, buf);
         }
     }
@@ -1735,12 +1689,12 @@ static void CreateFogEdMenu() {
 
 // FUNCTION: BIONICLE 0x44efb0
 static void cbEdBurnoutThreshold(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e538 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.BurnoutThreshold = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44efc0
 static void cbEdBurnoutIntensity(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e53c = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.BurnoutIntensity = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44efd0
@@ -1751,12 +1705,12 @@ static void CreateBurnoutMenu() {
         edui_last_item->text_alignment = 2;
         if (BurnoutMenu != NULL) {
             // STRING: BIONICLE 0x5ccd10
-            eduiMenuAddItem(BurnoutMenu, eduiItemToggleCreate(0, &DAT_006052ec, DAT_0064e534, 11, cbEdBurnoutToggle, "Burnout On/Off"));
-            edui_last_item->highlight = DAT_0064e534;
+            eduiMenuAddItem(BurnoutMenu, eduiItemToggleCreate(0, &DAT_006052ec, Game.BurnoutEnabled, 11, cbEdBurnoutToggle, "Burnout On/Off"));
+            edui_last_item->highlight = Game.BurnoutEnabled;
             // STRING: BIONICLE 0x5cccfc
-            eduiMenuAddItem(BurnoutMenu, eduiItemSliderCreate(0, &DAT_006052ec, 1, cbEdBurnoutThreshold, 0.0f, 2.0f, DAT_0064e538, "Burnout threshold"));
+            eduiMenuAddItem(BurnoutMenu, eduiItemSliderCreate(0, &DAT_006052ec, 1, cbEdBurnoutThreshold, 0.0f, 2.0f, Game.BurnoutThreshold, "Burnout threshold"));
             // STRING: BIONICLE 0x5ccce8
-            eduiMenuAddItem(BurnoutMenu, eduiItemSliderCreate(0, &DAT_006052ec, 1, cbEdBurnoutIntensity, 0.0f, 1.0f, DAT_0064e53c, "Burnout intensity"));
+            eduiMenuAddItem(BurnoutMenu, eduiItemSliderCreate(0, &DAT_006052ec, 1, cbEdBurnoutIntensity, 0.0f, 1.0f, Game.BurnoutIntensity, "Burnout intensity"));
         }
     }
     SetMenu(BurnoutMenu);
@@ -1782,7 +1736,7 @@ static void cbEdTintCol(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 
 // FUNCTION: BIONICLE 0x44f1f0
 static void cbEdSetForceDayNight(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e5f8 = (int)((EDUIITEM_SLIDER *)item)->actval;
+    Game.ForceDayNight = (int)((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44f210
@@ -2076,17 +2030,17 @@ static void cbEdSetInvulnTime(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 
 // FUNCTION: BIONICLE 0x450030
 static void cbEdSetGoldRegenSpeed(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e458 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.GoldRegenSpeed = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x450040
 static void cbEdSetRespawnPickupTime(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e45c = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.PickupRespawnTime = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x450050
 static void cbEdSetShootablePickupTime(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_0064e460 = ((EDUIITEM_SLIDER *)item)->actval;
+    Game.ShootableRespawnTime = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x450060
@@ -2097,29 +2051,29 @@ static void cbEdControlMethod(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Control");
     if (sub != NULL) {
         // STRING: BIONICLE 0x5cd028
-        eduiMenuAddItem(sub, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e254, 1, cbEdHaloScaleOverrideToggle, "Override HaloScale"));
+        eduiMenuAddItem(sub, eduiItemToggleCreate(1, &DAT_006052ec, Game.OverrideHaloScale, 1, cbEdHaloScaleOverrideToggle, "Override HaloScale"));
         // STRING: BIONICLE 0x5cd01c
-        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetHaloScaleX, 0.0f, 10.0f, DAT_0064e258, "HaloScale X"));
+        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetHaloScaleX, 0.0f, 10.0f, Game.OverrideHaloScaleX, "HaloScale X"));
         // STRING: BIONICLE 0x5cd010
-        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetHaloScaleY, 0.0f, 10.0f, DAT_0064e25c, "HaloScale Y"));
+        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetHaloScaleY, 0.0f, 10.0f, Game.OverrideHaloScaleY, "HaloScale Y"));
         // STRING: BIONICLE 0x5ccffc
         eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetInvulnTime, 0.0f, 10.0f, DAT_0060598c, "Player invuln time"));
-        if (DAT_0064e1f8[0x7f] != 0) {
+        if (Game.GenFlags[0x7f] != 0) {
             // STRING: BIONICLE 0x5ccfe8
-            eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetGoldRegenSpeed, 0.0f, 30.0f, DAT_0064e458, "Gold Regen Speed"));
+            eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetGoldRegenSpeed, 0.0f, 30.0f, Game.GoldRegenSpeed, "Gold Regen Speed"));
             // STRING: BIONICLE 0x5ccfd4
-            eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetRespawnPickupTime, 0.0f, 30.0f, DAT_0064e45c, "RespawnPickupTime"));
+            eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetRespawnPickupTime, 0.0f, 30.0f, Game.PickupRespawnTime, "RespawnPickupTime"));
             // STRING: BIONICLE 0x5ccfc0
-            eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetShootablePickupTime, 0.0f, 30.0f, DAT_0064e460, "ShootablePickupTime"));
+            eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetShootablePickupTime, 0.0f, 30.0f, Game.ShootableRespawnTime, "ShootablePickupTime"));
         }
         // STRING: BIONICLE 0x5ccfa8
-        eduiMenuAddItem(sub, eduiItemToggleCreate(1, &DAT_006052ec, DAT_0064e260, 1, cbEdTargetScaleOverrideToggle, "Override TargetScale"));
+        eduiMenuAddItem(sub, eduiItemToggleCreate(1, &DAT_006052ec, Game.OverrideTargetScale, 1, cbEdTargetScaleOverrideToggle, "Override TargetScale"));
         // STRING: BIONICLE 0x5ccf98
-        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetTargetScaleX, -20.0f, 40.0f, DAT_0064e264, "TargetScale X"));
+        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetTargetScaleX, -20.0f, 40.0f, Game.OverrideTargetScaleX, "TargetScale X"));
         // STRING: BIONICLE 0x5ccf88
-        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetTargetScaleY, -20.0f, 40.0f, DAT_0064e268, "TargetScale Y"));
+        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetTargetScaleY, -20.0f, 40.0f, Game.OverrideTargetScaleY, "TargetScale Y"));
         // STRING: BIONICLE 0x5ccf78
-        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetTargetScaleZ, -20.0f, 40.0f, DAT_0064e26c, "TargetScale Z"));
+        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdSetTargetScaleZ, -20.0f, 40.0f, Game.OverrideTargetScaleZ, "TargetScale Z"));
     }
     eduiMenuAttach(menu, sub);
 }
@@ -2295,17 +2249,10 @@ static void EdGameChangesRender() {
 }
 
 
-/* Raw fields of the GameSystem (not laid out in gamesys.h yet): int and float at a byte offset. */
-#define GF(off) (*(int *)((char *)this + (off)))
-#define GFF(off) (*(float *)((char *)this + (off)))
 
 extern int DAT_006c95d8;
 extern int DAT_006c957c;
 extern int gui_input_blocked_65251c;
-extern int DAT_0064e4a4;
-extern float DAT_0064ebb4;
-extern float DAT_0064e4ac;
-extern char DAT_0064e4b0;
 extern GUIWindow *DAT_0064e050;
 extern "C" void PcInput_SetKeyboardUiOverride(int value);
 extern "C" void DebrisSetSeed(unsigned int seed);
@@ -2333,7 +2280,7 @@ void GameSystem::MonitorHardwareTRC(NUPAD *JPad) {
         HardwareCheckState = 4;
         break;
     case 4:
-        if (GF(0x5b4) != 0) {
+        if (StringsLoaded != 0) {
             TheProfile.OkToCheckHardware = 1;
             HardwareCheckState = 5;
         }
@@ -2348,13 +2295,13 @@ void GameSystem::MonitorHardwareTRC(NUPAD *JPad) {
         break;
     }
     if (HardwareCheckState >= 3) {
-        if ((DAT_006517c0 == NULL || DAT_006517c0->LevelComplete(NULL, 0, 1) == 0) && (DAT_00652cbc == NULL || *(float *)((char *)DAT_00652cbc + 0x12f8) == 0.0f) && (CanPause() == 0 || GF(0xc8) == 0) && BlockXButtonTillReleased == 0) {
+        if ((DAT_006517c0 == NULL || DAT_006517c0->LevelComplete(NULL, 0, 1) == 0) && (DAT_00652cbc == NULL || *(float *)((char *)DAT_00652cbc + 0x12f8) == 0.0f) && (CanPause() == 0 || InOptionsMenu == 0) && BlockXButtonTillReleased == 0) {
             TheProfile.BlockingMenuInProgress();
         }
         BlockXButtonTillReleased = 0;
     }
     if (HardwareCheckState == 7) {
-        if (((CanPause() != 0 && GF(0xc8) != 0) || BlockXButtonTillReleased != 0 || TheProfile.BlockingMenuInProgress() != 0) && DAT_006c95d8 != 0 && DAT_006c957c != 0 && MenuInMemoryCard() == 0) {
+        if (((CanPause() != 0 && InOptionsMenu != 0) || BlockXButtonTillReleased != 0 || TheProfile.BlockingMenuInProgress() != 0) && DAT_006c95d8 != 0 && DAT_006c957c != 0 && MenuInMemoryCard() == 0) {
             NewMenu(0x3f3, 0, -1);
         }
     }
@@ -2362,33 +2309,33 @@ void GameSystem::MonitorHardwareTRC(NUPAD *JPad) {
 
 // FUNCTION: BIONICLE 0x450a80
 void GameSystem::Process() {
-    PcInput_SetKeyboardUiOverride((GF(0x3c0) != 0 || (DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 8) != 0)) ? 1 : 0);
-    if (DAT_0064e1f8[0xa8] != 0 && DAT_0064ebb4 > 2.0f && DAT_0064dc44 == NULL) {
-        DAT_0064e1f8[0x4b] = 1;
+    PcInput_SetKeyboardUiOverride((Field3c0 != 0 || (DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 8) != 0)) ? 1 : 0);
+    if (Game.GenFlags[0xa8] != 0 && Game.LevelTime > 2.0f && DAT_0064dc44 == NULL) {
+        Game.GenFlags[0x4b] = 1;
     }
     IsOnStatusScreen = 0;
-    if (gui_input_blocked_65251c == 0 && DAT_0064e498 == 0) {
-        GFF(0xadc) = FRAMETIME + GFF(0xadc);
+    if (gui_input_blocked_65251c == 0 && Game.Field3c0 == 0) {
+        LevelTime = FRAMETIME + LevelTime;
     }
-    GFF(0xae0) = FRAMETIME + GFF(0xae0);
-    if (GFF(0xadc) > 1.0f && DAT_0064e4a4 == 0 && GFF(0xadc) < 1.5f) {
-        DAT_0064e1ac = 0;
+    GlobalTime = FRAMETIME + GlobalTime;
+    if (LevelTime > 1.0f && Game.QuitLevelTimer == 0 && LevelTime < 1.5f) {
+        Game.FrontEndEnterLocation = 0;
     }
-    if (GF(0x3cc) != 0) {
+    if (QuitLevelTimer != 0) {
         NuEmptyFolded();
-        GF(0x3cc)--;
-        if (GF(0x3cc) == 0) {
-            GF(0x3d0) = 1;
+        QuitLevelTimer--;
+        if (QuitLevelTimer == 0) {
+            QuitLevelNow = 1;
         }
     }
-    if (GFF(0x524) > 0.0f) {
-        GFF(0x524) = GFF(0x524) - 0.05f;
+    if (CameraShake > 0.0f) {
+        CameraShake = CameraShake - 0.05f;
     }
-    if (GFF(0x524) < 0.001f) {
-        GF(0x524) = 0;
+    if (CameraShake < 0.001f) {
+        CameraShake = 0;
     }
-    if (DAT_0064e1f8[0x2c] != 0 && DAT_0064e4b0 != 0) {
-        if (ProcessTimer(DAT_0064e4ac) != 0) {
+    if (Game.GenFlags[0x2c] != 0 && Game.Field3d8 != 0) {
+        if (ProcessTimer(Game.Field3d4) != 0) {
             Game.ExitGame(0);
         }
         if (DAT_0064e050 == NULL) {
@@ -2428,13 +2375,13 @@ static int ValidFirst;
 
 // FUNCTION: BIONICLE 0x450c30
 void GameSystem::Reset() {
-    GF(0xaf0) = 0;
-    GF(0x5e8) = 1;
-    GF(0x5ec) = 1;
-    GF(0x5d8) = 0;
-    GF(0x5dc) = 0;
-    GF(0x5e0) = 0;
-    GF(0x5e4) = 0;
+    IgnoreDiffRemap = 0;
+    PadAnalogueIgnoreState[0] = 1;
+    PadAnalogueIgnoreState[1] = 1;
+    LastAnaloguePadStoreVals[0][0] = 0;
+    LastAnaloguePadStoreVals[0][1] = 0;
+    LastAnaloguePadStoreVals[1][0] = 0;
+    LastAnaloguePadStoreVals[1][1] = 0;
     srand(0);
     qrand_seed = 0x3039;
     NuRandSeed(0);
@@ -2443,8 +2390,8 @@ void GameSystem::Reset() {
     ValidFirst = 0;
     qseed = 0;
     TintStrength0 = 0;
-    GF(0xadc) = 0;
-    GF(0x524) = 0;
+    LevelTime = 0;
+    CameraShake = 0;
     RecIndx = 0;
     RecActive = 1;
     GameDebug.Reset();
@@ -2456,7 +2403,7 @@ void GameSystem::Reset() {
         // STRING: BIONICLE 0x5cd140
         OptionsWindowScreenAdjust = theGuiMaker->FindWindow("AdjustScreen", 1);
     }
-    GF(0xcc) = 0;
+    SpinnerAngle = 0;
     if (GenFlags[0x4d] != 0) {
         QuitFlag3c8 = 0;
     }
@@ -2504,9 +2451,9 @@ void GameSystem::Reset() {
     }
     ResetThings();
     GenFlags[0x4c] = 0;
-    GF(0x1a0) = 0;
-    GF(0x19c) = 0;
-    GF(0x5b0) = 0;
+    LastLevelCompleted = 0;
+    LastLevelPlayed = 0;
+    ForcePlayerOpponent = 0;
     DebFreeAllCreatedEffects();
     DebFreeAllChunksInstantly();
 }
@@ -2529,9 +2476,9 @@ void GameSystem::LoadLoadingMasks(int a5, VARIPTR *Pntr, int Size) {
         Table[i] = files[i];
     }
     // STRING: BIONICLE 0x5cd260
-    sprintf(files[4], "unlock\\imgs\\char_%i.pnt", Game.LevelsAvailable->UnlockBonusId[DAT_0064e274] + 1);
+    sprintf(files[4], "unlock\\imgs\\char_%i.pnt", Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed] + 1);
     Table[4] = files[4];
-    CannisterChar = Game.LevelsAvailable->UnlockCharId[DAT_0064e274];
+    CannisterChar = Game.LevelsAvailable->UnlockCharId[Game.LastLevelPlayed];
     if (CannisterChar == -1) {
         // STRING: BIONICLE 0x5cad2c
         sprintf(files[5], " ");
@@ -2783,43 +2730,43 @@ GameSystem::GameSystem() {
     vptr = GameSystemVtbl;
     HardwareCheckState = 0;
     BlockXButtonTillReleased = 0;
-    *(short *)((char *)this + 0x124) = MaxGenFlag() + 1;
+    GenFlagCount = MaxGenFlag() + 1;
     GenFlags = InitGenFlags_Buffer;
     memset(InitGenFlags_Buffer, 0, sizeof(InitGenFlags_Buffer));
-    DAT_0064e1f8[0x10] = 0;
-    GFF(0x384) = 15.0f;
-    GFF(0x388) = 15.0f;
-    GFF(0x380) = 5.0f;
-    GF(0x42c) = 0;
+    Game.GenFlags[0x10] = 0;
+    PickupRespawnTime = 15.0f;
+    ShootableRespawnTime = 15.0f;
+    GoldRegenSpeed = 5.0f;
+    ParticleThinning = 0;
     MemoryWatchCurrent = NULL;
     MemoryWatchFirst = NULL;
     MemWatchMemPermanent = 1;
     for (i = 0; i < 32; i++) {
         for (j = 0; j < 3; j++) {
-            ((int *)((char *)this + 0x6b0))[(i * 3 + j) * 2] = 0;
-            ((int *)((char *)this + 0x6b0))[(i * 3 + j) * 2 + 1] = 1;
+            CreatureDiffLevels[i][j][0] = 0;
+            CreatureDiffLevels[i][j][1] = 1;
         }
     }
     for (i = 0; i < 18; i++) {
-        GF(0x9b0 + i * 4) = 0;
+        CreatureDiffRemaps[i] = 0;
     }
-    GF(0x378) = 0;
-    GF(0x37c) = 0;
-    GF(0x464) = 0;
-    GF(0x524) = 0;
-    GF(0x528) = 0;
-    GF(0x46c) = 0;
-    GF(0x4fc) = 0;
-    GF(0x50c) = 0;
-    GF(0x510) = 0;
-    GF(0x514) = 0;
-    GF(0x394) = 13;
-    GFF(0x560) = 50.0f;
-    GFF(0x564) = 500.0f;
-    GFF(0x568) = 30.0f;
-    GFF(0x56c) = 400.0f;
-    GF(0x40c) = 1;
-    GF(0x45c) = 1;
-    GFF(0x410) = 1.0f;
-    GF(0xaec) = 1;
+    NumShotsFired = 0;
+    NumLegoFired = 0;
+    BurnoutIntensity = 0;
+    CameraShake = 0;
+    TintStrength0 = 0;
+    MouseLook = 0;
+    DofEnabled = 0;
+    InvertedLookup = 0;
+    Field510 = 0;
+    Field514 = 0;
+    EssentialRandSeed = 13;
+    FogNearest = 50.0f;
+    FogFarthest = 500.0f;
+    FogNearVariance = 30.0f;
+    FogFarVariance = 400.0f;
+    ShineLit = 1;
+    BurnoutEnabled = 1;
+    Fog = 1.0f;
+    difficulty = 1;
 }

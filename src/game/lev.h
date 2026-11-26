@@ -31,13 +31,6 @@ struct MemoryBuffer {
     char *MemAllocString(char *String);
 };
 
-/* One FMV the level plays (the level config's FMV section; 0x48 bytes). */
-struct LEVELFMV {
-    char Name[0x40];
-    int Type;
-    short Skippable;
-};
-
 /* lightdef_s: a level's lights. */
 struct LIGHTDEF {
     NUCOLOUR3 Colour[3];

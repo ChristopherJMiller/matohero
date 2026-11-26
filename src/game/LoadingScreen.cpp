@@ -20,12 +20,7 @@ int NuRndrBeginSceneEx(int id, int layer, int mode);
 
 /* Placeholder globals of other game files. */
 extern float FRAMETIME;
-extern char *DAT_0064e1f8;
-extern int DAT_0064e660; /* Game.BuildInfo (0x588) */
 extern int DAT_006518f4;
-extern int DAT_0064e510;
-extern int DAT_0064e274; /* Game: the current level slot */
-extern int DAT_0064e2a0;
 /* 0x651840: the level boss stage's "already got it" flag (set here only so far). */
 // GLOBAL: BIONICLE 0x651840
 int DAT_00651840;
@@ -66,24 +61,24 @@ void ProcessBuildInfoStage(int &Stage) {
         if ((jpad[0]->paddata & 4) != 0) {
             if ((jpad[0]->paddata & 1) != 0 && (jpad[0]->paddata & 8) != 0 && (jpad[0]->paddata & 2) != 0) {
                 if ((jpad[0]->paddata & 0x100) != 0) {
-                    DAT_0064e660 = 60;
+                    Game.BuildInfo = 60;
                 }
                 if ((jpad[0]->paddata & 0x200) != 0 && (jpad[0]->paddata & 0x400) != 0) {
-                    DAT_0064e660 = 60;
-                    DAT_0064e1f8[0x4d] = 1;
-                    DAT_0064e1f8[0x6a] = 1;
+                    Game.BuildInfo = 60;
+                    Game.GenFlags[0x4d] = 1;
+                    Game.GenFlags[0x6a] = 1;
                 }
                 if ((jpad[0]->paddata & 0x10) != 0) {
-                    DAT_0064e660 = 60;
-                    DAT_0064e1f8[0x78] = 1;
+                    Game.BuildInfo = 60;
+                    Game.GenFlags[0x78] = 1;
                 }
                 if ((jpad[0]->paddata & 0x20) != 0) {
-                    DAT_0064e660 = 60;
-                    DAT_0064e1f8[2] = 1;
+                    Game.BuildInfo = 60;
+                    Game.GenFlags[2] = 1;
                 }
                 if ((jpad[0]->paddata & 0x80) != 0) {
-                    DAT_0064e660 = 60;
-                    DAT_0064e1f8[0x74] = 1;
+                    Game.BuildInfo = 60;
+                    Game.GenFlags[0x74] = 1;
                 }
             }
         }
@@ -275,7 +270,7 @@ void TriggerLoadingPtl(int id, VuVec *pos) {
 void LoadingScreenLoop(LoadingBgFn *dofn, int total) {
     DAT_006518d8 = 0;
     DAT_0065183c = 0;
-    DAT_0064e510 = 1;
+    Game.Field438 = 1;
     bgPostRequest((bgprocdofn *)dofn, (bgprocackfn *)LoadingScreenAck, NULL, 0);
     if (DAT_0065183c == 0) {
         do {
@@ -292,8 +287,8 @@ void LoadingScreenLoop(LoadingBgFn *dofn, int total) {
             CalcFrameTimes();
         } while (DAT_0065183c == 0);
     }
-    DAT_0064e510 = 0;
-    DAT_0064e1f8[0x72] = 1;
+    Game.Field438 = 0;
+    Game.GenFlags[0x72] = 1;
 }
 
 // FUNCTION: BIONICLE 0x4802d0
@@ -303,8 +298,8 @@ void NewStatusLevelBoss::Init() {
     Stage = 0;
     Skipping = 0;
     SkipTimer = 0.0f;
-    InZoneIndx = Game.LevelsAvailable->pad_1000[DAT_0064e274];
-    if (TheProfile.LevelsCompleted[Game.LevelsAvailable->CompletionId[DAT_0064e274]] != 0 && (InZoneIndx == 0 || InZoneIndx == 2)) {
+    InZoneIndx = Game.LevelsAvailable->pad_1000[Game.LastLevelPlayed];
+    if (TheProfile.LevelsCompleted[Game.LevelsAvailable->CompletionId[Game.LastLevelPlayed]] != 0 && (InZoneIndx == 0 || InZoneIndx == 2)) {
         DAT_00651840 = 1;
     } else {
         DAT_00651840 = 0;
@@ -313,8 +308,8 @@ void NewStatusLevelBoss::Init() {
     if (DAT_00651840 != 0) {
         Getting = 1;
     }
-    DAT_0064e2a0 = Game.LevelsAvailable->UnlockCharId[DAT_0064e274];
-    if (DAT_0064e2a0 == -1) {
+    Game.LastUnlockedChar = Game.LevelsAvailable->UnlockCharId[Game.LastLevelPlayed];
+    if (Game.LastUnlockedChar == -1) {
         Getting = 0;
         DAT_00651840 = 0;
     }
@@ -327,13 +322,13 @@ void NewStatusBoss3D::Init() {
     Stage = 0;
     Skipping = 0;
     SkipTimer = 0.0f;
-    CompletionId = Game.LevelsAvailable->CompletionId[DAT_0064e274];
+    CompletionId = Game.LevelsAvailable->CompletionId[Game.LastLevelPlayed];
     Got = TheProfile.LevelsCompleted[CompletionId];
-    Getting = TheProfile.IsPirakaPending(ZonePirakaType(Game.LevelsAvailable->LevelType[DAT_0064e274]) + -6);
+    Getting = TheProfile.IsPirakaPending(ZonePirakaType(Game.LevelsAvailable->LevelType[Game.LastLevelPlayed]) + -6);
     if (Got != 0) {
         Getting = 1;
     }
-    if (Game.LevelsAvailable->pad_1000[DAT_0064e274] != 3 && CompletionId != 0x19) {
+    if (Game.LevelsAvailable->pad_1000[Game.LastLevelPlayed] != 3 && CompletionId != 0x19) {
         Getting = 0;
         Got = 0;
     }

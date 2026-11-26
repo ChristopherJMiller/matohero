@@ -44,19 +44,14 @@ typedef char SizeCheck_Shop[sizeof(CShopRoom) == 0x3c0 ? 1 : -1];
 extern char *DAT_006509e8;
 extern LevelManager *DAT_006517c0;
 extern int *DAT_0064dc44;
-extern float DAT_0064ebb4;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
-extern int DAT_0064e484;
 extern char *DAT_0064dc80;
 extern NAMEID CDiffCreNameList[];
-extern int DAT_0064ebc0;
 extern void Func_49fa80(VARIPTR *Buffer, VARIPTR End, char *File);
 extern void *Func_49f790(int Size, int Align);
 extern void Func_49f8d0(char *File, NUFPCOMJMP *Table);
 extern NAMEID ColourList[];
-extern char *DAT_0064e1f8;
-extern creaturedata_s *DAT_0064ead0[18];
 /* The front end (PS2: TheFrontEnd; the placeholder is typed int *). */
 /* The game's AI system's message system (PS2: TheGameAI->MessageSys). */
 #define AIMESSAGES (*(AIMESSAGESYS_s **)(DAT_0064dc80 + 0x1564))
@@ -66,7 +61,6 @@ extern creaturedata_s *DAT_0064ead0[18];
 int FORCEBEACHCUT = -1;
 extern GUIMaker *theGuiMaker;
 extern CreatureData CData;
-extern int DAT_0064ebc8;
 extern int DAT_0064cdd0;
 extern float CALCPOW_0_1f;
 extern NAMEID BossCDataNameList[13];
@@ -403,7 +397,7 @@ int MapRoomStuff::Enter() {
             break;
         }
     }
-    if (Parent->MainHub != 0 && DAT_0064ebb4 < 1.0f && AboutToPlayACutScene != 0 && DAT_006517c0 != NULL) {
+    if (Parent->MainHub != 0 && Game.LevelTime < 1.0f && AboutToPlayACutScene != 0 && DAT_006517c0 != NULL) {
         DAT_006517c0->WaitIntroCutscene = 1;
     }
     for (i = 0; i < 8; i++) {
@@ -967,7 +961,7 @@ void CreatureRoomStuff::BGLoad(DOWNLOADINFO *Info) {
     LoadingStage = 100;
     Parent->MemSlots->BufferPntr = Parent->MemSlots->BufferStart;
     for (i = 0; i < 6; i++) {
-        CData = DAT_0064ead0[BaseType * 6 + i];
+        CData = Game.CreatureColourRemaps[BaseType * 6 + i];
         if (CData != NULL && CData->CharDef != NULL && CData->CharDef->refcnt == 0) {
             charbaseInitCharDef(CData->CharDef, &Parent->MemSlots->BufferPntr, Parent->MemSlots->BufferEnd, NULL);
             CurrentCData[i] = CData;
@@ -1008,7 +1002,7 @@ void CreatureRoomStuff::Process(gamepad_s *GamePad) {
     DOWNLOADINFO Info;
 
     if (Active != 0) {
-        DAT_0064e484 = 2;
+        Game.In3DMenu = 2;
         if (Active != 0) {
             if (LoadingStage == 0 && AllLoaded == 0 && RemoveStuff() != 0) {
                 Info.BGAction = 8;
@@ -1352,7 +1346,7 @@ void FrontEnd::InitAI() {
 
     NumPiraka = 0;
     for (i = 0; i < 6; i++) {
-        if (TheProfile.LevelsCompleted[(i + 1) * 4] != 0 || DAT_0064e1f8[0x93] != 0) {
+        if (TheProfile.LevelsCompleted[(i + 1) * 4] != 0 || Game.GenFlags[0x93] != 0) {
             NumPiraka++;
             switch (i) {
             case 0:
@@ -1382,21 +1376,21 @@ void FrontEnd::InitAI() {
     sprintf(Name, "PirakaActive");
     SetAIMessage(AIMESSAGES, Name, (float)NumPiraka, NULL);
     for (i = 0; i < 6; i++) {
-        if (TheProfile.GetLocked(1, 0, i) == 0 || DAT_0064e1f8[0x93] != 0) {
+        if (TheProfile.GetLocked(1, 0, i) == 0 || Game.GenFlags[0x93] != 0) {
             // STRING: BIONICLE 0x5cac14
             sprintf(Name, "VisorakOn%i", i + 1);
             SetAIMessage(AIMESSAGES, Name, 1.0f, m_AITurnOnMsg[1][i]);
         }
     }
     for (i = 0; i < 6; i++) {
-        if (TheProfile.GetLocked(1, 1, i) == 0 || DAT_0064e1f8[0x93] != 0) {
+        if (TheProfile.GetLocked(1, 1, i) == 0 || Game.GenFlags[0x93] != 0) {
             // STRING: BIONICLE 0x5cac08
             sprintf(Name, "BohrokOn%i", i + 1);
             SetAIMessage(AIMESSAGES, Name, 1.0f, m_AITurnOnMsg[3][i]);
         }
     }
     for (i = 0; i < 6; i++) {
-        if (TheProfile.GetLocked(1, 2, i) == 0 || DAT_0064e1f8[0x93] != 0) {
+        if (TheProfile.GetLocked(1, 2, i) == 0 || Game.GenFlags[0x93] != 0) {
             // STRING: BIONICLE 0x5cabfc
             sprintf(Name, "VahkiOn%i", i + 1);
             SetAIMessage(AIMESSAGES, Name, 1.0f, m_AITurnOnMsg[2][i]);
@@ -2050,7 +2044,7 @@ void FrontEnd::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     TheFrontEnd->ForceCamera = 0;
     OnBeach = 0;
     NightTime = 0.0f;
-    DAT_0064ebc0 = 1;
+    Game.LevelWon = 1;
     if (Buffer != NULL) {
         // STRING: BIONICLE 0x5cb110
         Func_49fa80(Buffer, *BufferEnd, "Unlock/Unlock.cfg");
@@ -2521,7 +2515,7 @@ static int BohrokOnEnter() {
 
     Room = &TheFrontEnd->CreatureRoom[0];
     Room->Active = 1;
-    DAT_0064ebc8 = 1;
+    Game.IgnoreDiffRemap = 1;
     if (Room->ContextArea != NULL) {
         Room->ContextArea->DisableTargets = 0;
     }
@@ -2532,7 +2526,7 @@ static int BohrokOnEnter() {
 // FUNCTION: BIONICLE 0x4353a0
 static int BohrokOnExit() {
     TheFrontEnd->CreatureRoom[0].Active = 0;
-    DAT_0064ebc8 = 0;
+    Game.IgnoreDiffRemap = 0;
     DAT_00652cbc->ProhibitFire = 0;
     return 1;
 }
@@ -2543,7 +2537,7 @@ static int VisorakOnEnter() {
 
     Room = &TheFrontEnd->CreatureRoom[1];
     Room->Active = 1;
-    DAT_0064ebc8 = 1;
+    Game.IgnoreDiffRemap = 1;
     if (Room->ContextArea != NULL) {
         Room->ContextArea->DisableTargets = 0;
     }
@@ -2554,7 +2548,7 @@ static int VisorakOnEnter() {
 // FUNCTION: BIONICLE 0x435410
 static int VisorakOnExit() {
     TheFrontEnd->CreatureRoom[1].Active = 0;
-    DAT_0064ebc8 = 0;
+    Game.IgnoreDiffRemap = 0;
     DAT_00652cbc->ProhibitFire = 0;
     return 1;
 }
@@ -2565,7 +2559,7 @@ static int VahkiOnEnter() {
 
     Room = &TheFrontEnd->CreatureRoom[2];
     Room->Active = 1;
-    DAT_0064ebc8 = 1;
+    Game.IgnoreDiffRemap = 1;
     if (Room->ContextArea != NULL) {
         Room->ContextArea->DisableTargets = 0;
     }
@@ -2576,7 +2570,7 @@ static int VahkiOnEnter() {
 // FUNCTION: BIONICLE 0x435480
 static int VahkiOnExit() {
     TheFrontEnd->CreatureRoom[2].Active = 0;
-    DAT_0064ebc8 = 0;
+    Game.IgnoreDiffRemap = 0;
     DAT_00652cbc->ProhibitFire = 0;
     return 1;
 }
@@ -2633,7 +2627,7 @@ void UnlockRoomStuff::Process(gamepad_s *GamePad) {
     }
     if (Active != 0) {
         if (DAT_00652cbc->InsideContext == 2) {
-            DAT_0064e484 = 2;
+            Game.In3DMenu = 2;
         }
         if (ContextArea == NULL || ContextArea->InterestSpline == NULL || DAT_006517c0->CurrentContextMoveArea != ContextArea) {
             Game.DisabledPause = 0;
@@ -2943,7 +2937,7 @@ void BossRoomStuff::Process(gamepad_s *GamePad) {
         if (State == 2 || State == 1) {
             PlaySfxById(SfxId[0], NULL);
         }
-        DAT_0064e484 = 2;
+        Game.In3DMenu = 2;
         if (FirstLoad == 0 && DonorScene != NULL) {
             NuGScnUpdate(DonorScene, FRAMETIME);
         }

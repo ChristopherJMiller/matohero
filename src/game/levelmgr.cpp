@@ -32,9 +32,7 @@ void *SetAIMessage(void *sys, char *name, float val, void *message);
 /* game/levelmgr.cpp (PC 0x46dff0-0x47f420; PS2: Bionicle.ps2/levelmgr.cpp). */
 
 /* Placeholder globals of other game files. */
-extern int DAT_0064e1c8;
 extern char *DAT_006509e8;
-extern char *DAT_0064e1f8;
 extern float FRAMETIME;
 extern int DAT_006517d0;
 extern char DAT_00651740[128];
@@ -45,8 +43,6 @@ extern int DAT_006517c4;
 extern int DAT_006517d8;
 extern int DAT_006517dc;
 extern char *DAT_0064d410;
-extern int DAT_0064e480;
-extern char *DAT_0064e1cc;
 extern int *DAT_0064dc44;
 struct VuVecData;
 extern VuVecData v010;
@@ -54,15 +50,11 @@ extern VuVecData v010;
 #define DrawDebugSphere ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
 extern LevelManager *DAT_006517c0;
 extern NUMEMBLK *DAT_006517cc;
-extern float DAT_0064e538;
-extern float DAT_0064e53c;
-extern int DAT_0064e498;
 extern float DAT_006517f8;
 extern float DAT_00651824;
 extern float DAT_00651828;
 extern int DAT_0065069c;
 extern int gui_input_blocked_65251c;
-extern int DAT_0064e5f0;
 
 /* CutSceneManager's vtable slot 6, called through a view of the object (never constructed). */
 struct CsmVtable {
@@ -98,9 +90,7 @@ struct CsmVtable {
         _d[15] = _s[15]; \
     } while (0)
 #define LEV ((leveldata_s *)DAT_006509e8)
-#define GAME_I(off) (*(int *)((char *)&Game + (off)))
-#define GAME_F(off) (*(float *)((char *)&Game + (off)))
-#define GF(off) (DAT_0064e1f8[off])
+#define GF(off) (Game.GenFlags[off])
 #define PL_I(off) (*(int *)((char *)DAT_00652cbc + (off)))
 #define PL_F(off) (*(float *)((char *)DAT_00652cbc + (off)))
 #define AISYS (*(void **)(DAT_0064dc80 + 0x1564))
@@ -170,7 +160,7 @@ void SortRoomInfo(void *ObjListVoid, int ObjSize, short *RoomInfo, int NumObj, u
         MemSize = ((MemSize + 3) & ~3) + 2000;
     }
     NuMemMove(BackupRoomInfo, RoomInfo, NumObj * 2);
-    for (i = 0; i < DAT_0064e1c8 + 1; i++) {
+    for (i = 0; i < Game.NumPortalRooms + 1; i++) {
         NumInRoom[i] = 0;
     }
     for (i = 0; i < NumObj; i++) {
@@ -180,7 +170,7 @@ void SortRoomInfo(void *ObjListVoid, int ObjSize, short *RoomInfo, int NumObj, u
     }
     Count = 0;
     Dst = (char *)ObjListVoid;
-    for (i = 0; i < DAT_0064e1c8 + 1; i++) {
+    for (i = 0; i < Game.NumPortalRooms + 1; i++) {
         Indx = NumInRoom[i];
         if (Indx > 0) {
             short *p = RoomList[i];
@@ -998,7 +988,7 @@ void LevelManager::RenderCharDefAreas() {
     CHARDEFDOWNLOADDATA *Data;
     int i;
 
-    if (DAT_0064e480 != 0) {
+    if (Game.DebugCharacterLoading != 0) {
         Data = CharDefAreaData;
         for (i = 0; i < NumCharDefAreas; i++, Data++) {
             DrawSpline(Data->Bounds, 0.2f, 0xff00ff, 0xff00ff, 1, 2, 2500.0f);
@@ -1042,7 +1032,7 @@ void LevelManager::FindFaceOns3D(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 
     RoomFaceOn3dCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
     Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
-    Buffer->intaddr += 2 + DAT_0064e1c8 * 2;
+    Buffer->intaddr += 2 + Game.NumPortalRooms * 2;
     // STRING: BIONICLE 0x5d38bc
     NumFaceOns3D = NuSpecialFindMulti(LEV->Scene, Obj, "FaceOn", 1000, 0);
     Face = (FACEON3D *)((Buffer->intaddr + 15) & ~15);
@@ -1084,8 +1074,8 @@ void LevelManager::ProcessFaceOns3D() {
             Face++;
         } while (i < RoomFaceOn3dCounts[0]);
     }
-    for (i = 0; i < DAT_0064e1c8; i++) {
-        if (DAT_0064e1cc[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1]) {
+    for (i = 0; i < Game.NumPortalRooms; i++) {
+        if (Game.PortalRoomList[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1]) {
             j = RoomFaceOn3dCounts[i];
             Face = &FaceOns3D[j];
             if (j < RoomFaceOn3dCounts[i + 1]) {
@@ -1115,8 +1105,8 @@ void LevelManager::RenderFaceOns3D() {
                 Face++;
             } while (i < RoomFaceOn3dCounts[0]);
         }
-        for (i = 0; i < DAT_0064e1c8; i++) {
-            if (DAT_006517dc == 2 || (DAT_0064e1cc[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1])) {
+        for (i = 0; i < Game.NumPortalRooms; i++) {
+            if (DAT_006517dc == 2 || (Game.PortalRoomList[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1])) {
                 j = RoomFaceOn3dCounts[i];
                 Face = &FaceOns3D[j];
                 if (j < RoomFaceOn3dCounts[i + 1]) {
@@ -1294,7 +1284,7 @@ void LevelManager::FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     RoomPoiCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
     Spec = Obj;
     Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
-    Buffer->intaddr += 2 + DAT_0064e1c8 * 2;
+    Buffer->intaddr += 2 + Game.NumPortalRooms * 2;
     // STRING: BIONICLE 0x5d38e8
     NumPointsOfInterest = NuSpecialFindMulti(LEV->Scene, Obj, "CamPoi", 1000, 0);
     FindSpecialRooms(LEV->Scene, Obj, RoomInfo, NumPointsOfInterest);
@@ -2155,8 +2145,8 @@ void LevelManager::ShutdownShootable() {
 void LevelManager::ExitLevel(leveldata_s *Lev, int Completed) {
     ShutdownPuzzles();
     ShutdownShootable();
-    DAT_0064e53c = 0.0f;
-    DAT_0064e538 = 0.0f;
+    Game.BurnoutIntensity = 0.0f;
+    Game.BurnoutThreshold = 0.0f;
 }
 
 // FUNCTION: BIONICLE 0x476640
@@ -2409,8 +2399,8 @@ LevelManager::~LevelManager() {
     if (DAT_006517c0 == this) {
         DAT_006517c0 = NULL;
     }
-    DAT_0064e53c = 0.0f;
-    DAT_0064e5f0 = 0;
+    Game.BurnoutIntensity = 0.0f;
+    Game.PlayerTint = 0;
     for (i = 0; i < 4; i++) {
         NuMtlDestroy(DayNight.tint_mtl[i]);
     }
@@ -2508,23 +2498,23 @@ void LevelManager::BeginLevel(leveldata_s *Lev, VARIPTR *Buffer, VARIPTR *Buffer
     if (NuSpecialFind(LEV->Scene, &special_object_handle[0], name, 1) != 0) {
         special_object_count++;
     }
-    if (DAT_0064dc44 != NULL && DAT_0064dc44[2] != 0 && GAME_I(0xd4) == 2 && GAME_I(0x3c8) == 0) {
+    if (DAT_0064dc44 != NULL && DAT_0064dc44[2] != 0 && Game.FrontEndEnterLocation == 2 && Game.QuitFlag3c8 == 0) {
         WaitIntroCutscene = 1;
     } else {
         WaitIntroCutscene = 0;
     }
-    GAME_F(0x410) = Lev->FogAlpha;
-    GAME_I(0x55c) = Lev->FogColour;
-    GAME_F(0x560) = Lev->FogNear;
-    GAME_F(0x564) = Lev->FogFar;
-    GAME_I(0x534) = -1;
-    GAME_I(0x520) = -1;
-    GAME_I(0x538) = 0;
-    GAME_I(0x53c) = 0;
-    GAME_I(0x540) = 0;
-    GAME_I(0x544) = 0;
-    DAT_0064e53c = Lev->BurnoutIntensity;
-    DAT_0064e538 = Lev->BurnoutThreshold;
+    Game.Fog = Lev->FogAlpha;
+    Game.FogColour = Lev->FogColour;
+    Game.FogNearest = Lev->FogNear;
+    Game.FogFarthest = Lev->FogFar;
+    Game.TintScreenOverride = -1;
+    Game.ForceDayNight = -1;
+    Game.TintScreenNum[0] = 0;
+    Game.TintScreenNum[1] = 0;
+    Game.TintStrength[0] = 0;
+    Game.TintStrength[1] = 0;
+    Game.BurnoutIntensity = Lev->BurnoutIntensity;
+    Game.BurnoutThreshold = Lev->BurnoutThreshold;
     InitSkydome();
     InitShootable();
     // STRING: BIONICLE 0x5d3c04
@@ -2712,7 +2702,7 @@ void LevelManager::FindCheckpoints(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 NuMtxCopy((NUMTX *)&Data->Mtx, &numtx_identity);
                 VuVecAverage2((VuVec *)&Data->Mtx.m[3][0], &Data->Bounds->Min, &Data->Bounds->Max);
             }
-            if (NuStrICmp(*(char **)((char *)&Game + 0x430), Data->Bounds->Name) == 0) {
+            if (NuStrICmp(Game.DefaultStartPos, Data->Bounds->Name) == 0) {
                 GenSplineGetDirMtx(&Spline, &V010, &LEV->StartMtx);
             }
             Indx = 0;

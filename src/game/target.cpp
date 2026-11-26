@@ -48,9 +48,7 @@ extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
 extern GUIMaker *theGuiMaker;
 extern LevelManager *DAT_006517c0;
-extern int DAT_0064e240; /* Game.ViewTargetCollision */
 extern int DAT_006076dc;
-extern char *DAT_0064e1f8; /* Game.GenFlags */
 
 // GLOBAL: BIONICLE 0x69aad4
 TargetManager *TheTargetManager;
@@ -220,7 +218,7 @@ void TargetManager::SplashDamage(VuVec &Start, float InnerRadius, float OuterRad
     Max.x = RadiusB + Start.x;
     Max.y = RadiusB + Start.y;
     Max.z = RadiusB + Start.z;
-    if (DAT_0064e240) {
+    if (Game.ViewTargetCollision) {
         DrawDebugSphere7(&Start, RadiusA, 1.0f, 0xff, 0, 2, 2500.0f);
         DrawDebugSphere7(&Start, RadiusB, 1.0f, 0xff00, 0, 2, 2500.0f);
     }
@@ -247,9 +245,9 @@ void TargetManager::SplashDamage(VuVec &Start, float InnerRadius, float OuterRad
             Rel.z = Rel.z * Recip;
             Tofi = Dist - 0.5f;
             VuVecAddScale(&TempStart, &Start, &Rel, 0.5f);
-            if (DAT_0064e1f8[0x10] && SceneMgr->RayCast(TempStart, Rel, Tofi, 6, NULL)) {
+            if (Game.GenFlags[0x10] && SceneMgr->RayCast(TempStart, Rel, Tofi, 6, NULL)) {
                 VuVecAddScale(&Temp, &TempStart, &Rel, Tofi);
-                if (DAT_0064e240) {
+                if (Game.ViewTargetCollision) {
                     DrawDebugSphere(&Temp, 1.0f, 0xff0000, 0, 2, 2500.0f);
                 }
                 TargetPos = (VuVec *)&Target->Mtx->m[3][0];
@@ -270,7 +268,7 @@ void TargetManager::SplashDamage(VuVec &Start, float InnerRadius, float OuterRad
             } else {
                 Damage = (1.0f - (Dist - InnerRadius) / (OuterRadius - InnerRadius)) * BaseDamage;
             }
-            if (DAT_0064e240) {
+            if (Game.ViewTargetCollision) {
                 DrawDebugSphere((VuVec *)&Target->Mtx->m[3][0], 2.0f, 0xff00, 0, 2, 2500.0f);
             }
             DamageVal = (int)Damage;
@@ -286,7 +284,7 @@ void TargetManager::SplashDamage(VuVec &Start, float InnerRadius, float OuterRad
                     Target->DamageFn(Target, DamageVal, DamageFlags, -1, Owner, 0, &Impulse);
                 }
             }
-        } else if (DAT_0064e240) {
+        } else if (Game.ViewTargetCollision) {
             DrawDebugSphere((VuVec *)&Target->Mtx->m[3][0], 2.0f, 0xff, 0, 2, 2500.0f);
         }
     }

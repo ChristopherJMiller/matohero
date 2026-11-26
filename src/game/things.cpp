@@ -6,7 +6,6 @@ extern "C" {
 #include <stdio.h>
 }
 
-extern int DAT_0064e498;
 extern char *thingNames[];
 
 /* game/things.cpp (PS2: Bionicle.ps2/things.cpp): the list of things. The first
@@ -117,7 +116,7 @@ void ProcessThings(gamepad_s *GamePad, NUPAD **Pad, int Paused) {
             TIMEBAR_END(0)
         }
     }
-    if (DAT_0064e498 != 0) {
+    if (Game.Field3c0 != 0) {
         for (i = 0; i < NumThings; i++) {
             if (Things[i] != NULL) {
                 TIMEBAR_BEGIN(0, "PROC")

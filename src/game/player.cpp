@@ -18,21 +18,14 @@ extern FPSPlayer *DAT_00652cbc;
 extern int *DAT_0064dc44;
 extern GUIWindow *DAT_00652d00;
 extern int DAT_00648c40;
-extern int DAT_0064e274;
-extern int DAT_0064e278;
 int ZonePiraka(int LevSlot);
 extern int LastDeadCount;
 extern float DAT_006507a8, DAT_006507ac, DAT_006507b0, DAT_006507b4;
 void FUN_00458ca0();
-extern int DAT_0064e498;
-extern int DAT_0064e1dc;
-extern int DAT_0064e4cc;
-extern int DAT_0064e510;
 extern LevelManager *DAT_006517c0;
 extern char *DAT_006509e8;
 extern Profile TheProfile;
 extern char *DAT_0064dc80;
-extern char *DAT_0064e1f8;
 extern char *DAT_006509b8;
 extern float DAT_0060598c;
 extern float FRAMETIME;
@@ -56,8 +49,6 @@ static float GoldPrice = 650.0f;
 // GLOBAL: BIONICLE 0x6059a8
 static float GoldPriceStep = 25.0f;
 
-/* Game (0x64e0d8) fields: 0x64e1dc, 0x64e4cc and 0x64e510 stay placeholders (a field of a global
- * object doesn't match the original's bare address). */
 /* The front end's fields (frontend.h names few of them). */
 #define FE_I(off) (*(int *)((char *)DAT_0064dc44 + (off)))
 
@@ -127,10 +118,10 @@ int FPSPlayer::IsHUDRequired() {
     if (DAT_00652cbc != 0 && DAT_00652cbc->HudOffTimer > 0.0f) {
         return 0;
     }
-    if (DAT_0064e1dc > 0) {
+    if (Game.DemoPan > 0) {
         return 0;
     }
-    if (DAT_0064e498 != 0) {
+    if (Game.Field3c0 != 0) {
         return 0;
     }
     if (theSoundManager != 0 && *(int *)((char *)theSoundManager + 0x1cc) > 0) {
@@ -159,10 +150,10 @@ int FPSPlayer::IsHUDRequired() {
             return 0;
         }
     }
-    if (DAT_0064e4cc != 0) {
+    if (Game.HudOff != 0) {
         return 0;
     }
-    return DAT_0064e510 == 0;
+    return Game.Field438 == 0;
 }
 
 // FUNCTION: BIONICLE 0x48ec30
@@ -180,7 +171,7 @@ void FPSPlayer::ActivateHUD(bool bActivate, bool SniperToo) {
         if (CurrentGuiReticle != 0) {
             CurrentGuiReticle->Activate(0);
         }
-        if (DAT_0064e1f8[0x25] != 0 && CurrentGuiBorder != 0) {
+        if (Game.GenFlags[0x25] != 0 && CurrentGuiBorder != 0) {
             CurrentGuiBorder->Activate(1);
         }
         // STRING: BIONICLE 0x5d5184
@@ -189,7 +180,7 @@ void FPSPlayer::ActivateHUD(bool bActivate, bool SniperToo) {
             DAT_00652d00->Process(FRAMETIME, 1);
         }
         if (RadarWindow != 0) {
-            if ((DAT_0064dc44 == 0 || FE_I(0x3018) != 0) && DAT_0064e1f8[0x24] == 0 && (DAT_006517c0 == 0 || (((char *)DAT_006517c0)[0x988] & 2) == 0) && DAT_006517c0->GUIOffCanIActivate("radar") != 0) {
+            if ((DAT_0064dc44 == 0 || FE_I(0x3018) != 0) && Game.GenFlags[0x24] == 0 && (DAT_006517c0 == 0 || (((char *)DAT_006517c0)[0x988] & 2) == 0) && DAT_006517c0->GUIOffCanIActivate("radar") != 0) {
                 RadarWindow->Activate(1);
                 RadarWindow->Process(FRAMETIME, 1);
             } else {
@@ -261,7 +252,7 @@ int FPSPlayer::CalcRanking(int level_no) {
     if (RankingOverride != -1) {
         return RankingOverride;
     }
-    rules = Game.LevelsAvailable->RulesType[DAT_0064e274];
+    rules = Game.LevelsAvailable->RulesType[Game.LastLevelPlayed];
     if (level_no > -1) {
         rules = Game.LevelsAvailable->RulesType[level_no];
     }
@@ -439,7 +430,7 @@ float FPSPlayer::GetGoldPrice() {
 
 // FUNCTION: BIONICLE 0x48f2a0
 void FPSPlayer::ZamorWindowActivate() {
-    if (IsHUDRequired() && DAT_0064e4cc == 0 && ZamorWindow != 0) {
+    if (IsHUDRequired() && Game.HudOff == 0 && ZamorWindow != 0) {
         if (theCutSceneManager != 0 && theCutSceneManager->Func_405800() != 0) {
             return;
         }
@@ -500,7 +491,7 @@ int FPSPlayer::CanIFireYet() {
     int Result = 0;
     int Level;
 
-    if (DAT_0064e1f8[0x9b] != 0) {
+    if (Game.GenFlags[0x9b] != 0) {
         return 1;
     }
     if (SwitchFireTimer > 0.0f) {
@@ -633,11 +624,11 @@ void FPSPlayer::SetHealth(float Health, int Flags) {
         if (InvulnerabilityTime == 0.0f) {
             PlayerHealth = Health;
             InvulnerabilityTime = DAT_0060598c;
-            if (DAT_0064e4cc == 0 && Health < LastHealth) {
+            if (Game.HudOff == 0 && Health < LastHealth) {
                 ProcessHitZone();
             }
             if (PlayerHealth <= 0.0f) {
-                if (DAT_0064e1f8[2] != 0) {
+                if (Game.GenFlags[2] != 0) {
                     PlayerHealth = (float)MaxHealth;
                     return;
                 }
@@ -684,12 +675,12 @@ void FPSPlayer::ProcessCheckpoints(gamepad_s *GamePad) {
             TheProfile.AddCreatureKills(i, CreatureKills[i], 0);
         }
         TheProfile.AddTotalCreatureKills(TotalCreatureKills, 0);
-        DAT_0064e274 = Game.LevelsAvailable->CurrentLevelSlot;
-        if (Game.LevelsAvailable->CompletionId[DAT_0064e274] != 0) {
-            DAT_0064e1f8[0x4c] = 1;
+        Game.LastLevelPlayed = Game.LevelsAvailable->CurrentLevelSlot;
+        if (Game.LevelsAvailable->CompletionId[Game.LastLevelPlayed] != 0) {
+            Game.GenFlags[0x4c] = 1;
         }
-        DAT_0064e278 = CalcRanking(-1);
-        TheProfile.SetLevelCompleted(Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->CurrentLevelSlot], DAT_0064e278, 0);
+        Game.LastLevelCompleted = CalcRanking(-1);
+        TheProfile.SetLevelCompleted(Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->CurrentLevelSlot], Game.LastLevelCompleted, 0);
         if (theGuiMaker != 0) {
             // STRING: BIONICLE 0x5d5278
             theGuiMaker->ActivateWindow("Fadeout_instant", 1);
@@ -715,7 +706,7 @@ int FPSPlayer::PickupMask(int Id, int Flag) {
     }
     UpdateTheMaskGivenChoice(Id);
     CharacterPendingResurrection[Id] = 0;
-    if (DAT_0064e1f8[10] == 0) {
+    if (Game.GenFlags[10] == 0) {
         SetupCharacterFromSlot(Id);
     }
     return 1;
@@ -753,7 +744,7 @@ void FPSPlayer::SetupMasksFromCheckpoint(int Indx) {
     } else {
         InitialMasks &= ~0x40;
     }
-    if (DAT_0064e1f8[0x51] != 0) {
+    if (Game.GenFlags[0x51] != 0) {
         InitialMasks &= ~0x40;
     }
     for (i = 0; i < 7; i++) {

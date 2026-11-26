@@ -23,6 +23,7 @@ typedef chardef_s CHARDEF;
 #include "profile.h"
 
 struct weapattrib_s;
+struct creaturedata_s;
 
 /* The player's weapon (only what the debug menus touch). */
 struct GenWeapon {
@@ -137,6 +138,13 @@ struct memwatch_s {
 
 typedef memwatch_s MEMWATCH;
 
+/* One FMV the level plays (the level config's FMV section; 0x48 bytes). */
+struct LEVELFMV {
+    char Name[0x40];
+    int Type;
+    short Skippable;
+};
+
 struct GameSystem {
     /* 0x000 */ void *vptr;
     /* 0x004 */ int IsPaused;
@@ -167,7 +175,9 @@ struct GameSystem {
     /* 0x0c0 */ int BlockXButtonTillReleased;
     /* 0x0c4 */ int IsInteractive;
     /* 0x0c8 */ int InOptionsMenu;
-    char pad_0cc[0xc];
+    /* 0x0cc */ float SpinnerAngle;
+    char pad_0d0[0x4];
+    /* 0x0d4 */ int FrontEndEnterLocation;
     /* 0x0d8 */ int InsidePreLoop;
     /* 0x0dc */ int ReturnToNewGameMainMenu;
     /* 0x0e0 */ int WasFromNewGameMainMenu;
@@ -176,51 +186,163 @@ struct GameSystem {
     /* 0x0ec */ int MemWatchMemPermanent;
     /* 0x0f0 */ int NumPortalRooms;
     /* 0x0f4 */ char *PortalRoomList;
-    char pad_0f8[0x4];
+    /* 0x0f8 */ int LevelLegoCollected;
     /* 0x0fc */ float AttractTimer;
     /* 0x100 */ int NoMemCardCheckRequired;
     /* 0x104 */ int DemoPan;
     char pad_108[0x8];
     /* 0x110 */ char *LevelName;
-    char pad_114[0xc];
+    char pad_114[0x4];
+    /* 0x118 */ char *LevelAvailName;
+    char pad_11c[0x4];
     /* 0x120 */ char *GenFlags;
-    char pad_124[0x3c];
+    /* 0x124 */ short GenFlagCount;
+    char pad_126[0xa];
+    /* 0x130 */ int CharPermMemSize[3];
+    /* 0x13c */ int WeapPermMemSize[7];
+    /* 0x158 */ int IdleAnimMemSize;
+    /* 0x15c */ int PirakaMemSlotSize;
     /* 0x160 */ int ReserveMemSize;
-    char pad_164[0x40];
+    /* 0x164 */ int InstantWeaponSwitch;
+    /* 0x168 */ int ViewTargetCollision;
+    /* 0x16c */ int WeaponOff[2];
+    /* 0x174 */ int NumDebrisChunks;
+    /* 0x178 */ int RenderTerrain;
+    /* 0x17c */ int OverrideHaloScale;
+    /* 0x180 */ float OverrideHaloScaleX;
+    /* 0x184 */ float OverrideHaloScaleY;
+    /* 0x188 */ int OverrideTargetScale;
+    /* 0x18c */ float OverrideTargetScaleX;
+    /* 0x190 */ float OverrideTargetScaleY;
+    /* 0x194 */ float OverrideTargetScaleZ;
+    /* 0x198 */ int OverrideCreatureDifficulty;
+    /* 0x19c */ int LastLevelPlayed;
+    /* 0x1a0 */ int LastLevelCompleted;
     /* 0x1a4 */ int LevelMaskIds[4]; /* the level's four gold canisters' bonus unlock ids (Y * 10 + X) */
-    char pad_1b4[0xe4];
+    char pad_1b4[0x14];
+    /* 0x1c8 */ int LastUnlockedChar;
+    /* 0x1cc */ int PirakaUnlocked;
+    /* 0x1d0 */ int NumAchievmentsUnlocked;
+    char pad_1d4[0xc4];
     /* 0x298 */ int Quitting;
     /* 0x29c */ float QuittingVal;
     /* 0x2a0 */ float QuitBlackHoldTimer;
-    char pad_2a4[0xcc];
+    char pad_2a4[0xc8];
+    /* 0x36c */ int NumLevelsUnlocked;
     /* 0x370 */ int ScriptPrint;
-    char pad_374[0x4c];
-    /* 0x3c0 */ int Field3c0; /* PS2 WaitForGame? (the keyboard UI override and pause gate) */
+    char pad_374[0x4];
+    /* 0x378 */ int NumShotsFired;
+    /* 0x37c */ int NumLegoFired;
+    /* 0x380 */ float GoldRegenSpeed;
+    /* 0x384 */ float PickupRespawnTime;
+    /* 0x388 */ float ShootableRespawnTime;
+    char pad_38c[0x8];
+    /* 0x394 */ unsigned int EssentialRandSeed;
+    /* 0x398 */ int NoAiCreatures;
+    /* 0x39c */ int DebugToyLoading;
+    /* 0x3a0 */ int DebugFaceLoading;
+    /* 0x3a4 */ int DebugWeaponLoading;
+    /* 0x3a8 */ int DebugCharacterLoading;
+    /* 0x3ac */ int In3DMenu;
+    char pad_3b0[0x8];
+    /* 0x3b8 */ int DisplayFPS;
+    char pad_3bc[0x4];
+    /* 0x3c0 */ int Field3c0; /* PS2 UsePaused? (the keyboard UI override and pause gate) */
     /* 0x3c4 */ int QuitFlag3c4;
     /* 0x3c8 */ int QuitFlag3c8;
-    char pad_3cc[0x10];
+    /* 0x3cc */ int QuitLevelTimer;
+    /* 0x3d0 */ int QuitLevelNow;
+    /* 0x3d4 */ float Field3d4; /* PC only: a timer (Update, with Field3d8) */
+    /* 0x3d8 */ char Field3d8; /* PC only */
+    char pad_3d9[0x3];
     /* 0x3dc */ int LevelSlotToLoad;
-    char pad_3e0[0x20];
+    char pad_3e0[0xc];
+    /* 0x3ec */ int CollDrawOn;
+    /* 0x3f0 */ int CollDrawOn2d;
+    /* 0x3f4 */ int HudOff;
+    char pad_3f8[0x8];
     /* 0x400 */ int NoEffects;
-    char pad_404[0x34];
-    /* 0x438 */ int Field438; /* a nonzero value ignores the pad (a modal screen) */
-    /* 0x43c */ int Field43c; /* the pause menu is allowed while nonzero */
-    char pad_440[0x524 - 0x440];
+    char pad_404[0x8];
+    /* 0x40c */ int ShineLit;
+    /* 0x410 */ float Fog;
+    char pad_414[0x8];
+    /* 0x41c */ float water_speed;
+    /* 0x420 */ float water_refraction;
+    /* 0x424 */ float water_movement;
+    /* 0x428 */ float water_specular;
+    /* 0x42c */ float ParticleThinning;
+    /* 0x430 */ char *DefaultStartPos;
+    char pad_434[0x4];
+    /* 0x438 */ int Field438; /* PS2 BusyLoading? a nonzero value ignores the pad (a modal screen) */
+    /* 0x43c */ int Field43c; /* PS2 InGameEngine? the pause menu is allowed while nonzero */
+    char pad_440[0x1c];
+    /* 0x45c */ int BurnoutEnabled;
+    /* 0x460 */ float BurnoutThreshold;
+    /* 0x464 */ float BurnoutIntensity;
+    char pad_468[0x4];
+    /* 0x46c */ int MouseLook; /* PC: the mouse-look flag (PS2 MotionBlurEnabled's slot) */
+    char pad_470[0x80];
+    /* 0x4f0 */ float MouseSensitivity; /* PC: the mouse sensitivity scale */
+    char pad_4f4[0x8];
+    /* 0x4fc */ int DofEnabled;
+    char pad_500[0xc];
+    /* 0x50c */ int InvertedLookup; /* PC only */
+    /* 0x510 */ int Field510; /* PC only */
+    /* 0x514 */ int Field514; /* PC only */
+    /* 0x518 */ int PlayerTint;
+    char pad_51c[0x4];
+    /* 0x520 */ int ForceDayNight;
     /* 0x524 */ float CameraShake; /* PS2 0x508; the largest shake this frame */
     /* 0x528 */ int TintStrength0;
-    char pad_52c[0x5c];
+    char pad_52c[0x4];
+    /* 0x530 */ unsigned int BackgroundColour;
+    /* 0x534 */ int TintScreenOverride;
+    /* 0x538 */ int TintScreenNum[2];
+    /* 0x540 */ int TintStrength[2];
+    char pad_548[0x4];
+    /* 0x54c */ int TintMode[2];
+    char pad_554[0x8];
+    /* 0x55c */ unsigned int FogColour;
+    /* 0x560 */ float FogNearest;
+    /* 0x564 */ float FogFarthest;
+    /* 0x568 */ float FogNearVariance;
+    /* 0x56c */ float FogFarVariance;
+    char pad_570[0x4];
+    /* 0x574 */ int SortPrioritySky;
+    /* 0x578 */ int SortPriorityHorizon;
+    /* 0x57c */ int SortPrioritySpecular;
+    char pad_580[0x8];
     /* 0x588 */ int BuildInfo;
-    char pad_58c[0x24];
+    char pad_58c[0x20];
+    /* 0x5ac */ int CreaturePhysics;
     /* 0x5b0 */ int ForcePlayerOpponent; /* PS2 0x594 */
-    char pad_5b4[0x4];
+    /* 0x5b4 */ int StringsLoaded;
     /* 0x5b8 */ int RecMode;
     /* 0x5bc */ int RecIndx;
     /* 0x5c0 */ int RecActive;
     /* 0x5c4 */ int PadRecBufferSize;
     /* 0x5c8 */ char *PadRecBuffer;
     /* 0x5cc */ float AttractFadeOut;
-    char pad_5d0[0xae4 - 0x5d0];
-    /* 0xae4 */ float PadIdleTimer; /* seconds the pad has gone without input (ProcessInputs) */
+    char pad_5d0[0x4];
+    /* 0x5d4 */ int Field5d4; /* PC only */
+    /* 0x5d8 */ float LastAnaloguePadStoreVals[2][2];
+    /* 0x5e8 */ int PadAnalogueIgnoreState[2];
+    char pad_5f0[0xc0];
+    /* 0x6b0 */ int CreatureDiffLevels[32][3][2];
+    /* 0x9b0 */ creaturedata_s *CreatureDiffRemaps[18]; /* PS2 [3][6] */
+    /* 0x9f8 */ creaturedata_s *CreatureColourRemaps[18]; /* PS2 [3][6] */
+    char pad_a40[0x18];
+    /* 0xa58 */ char *PermCreatureName[16];
+    /* 0xa98 */ creaturedata_s *PermCreature[16];
+    /* 0xad8 */ int NumPermCreatures;
+    /* 0xadc */ float LevelTime;
+    /* 0xae0 */ float GlobalTime;
+    /* 0xae4 */ float PadIdleTimer; /* seconds the pad has gone without input (ProcessInputs); PS2 InactivityTime */
+    /* 0xae8 */ int LevelWon;
+    /* 0xaec */ int difficulty;
+    /* 0xaf0 */ int IgnoreDiffRemap;
+    /* 0xaf4 */ LEVELFMV CurrentLevelFMV[3];
+    /* 0xbcc */ char *ProductCode;
 
     void OkToCheckHardware();
     int HardwareCheckCompleted();
@@ -270,6 +392,168 @@ struct GameSystem {
     void Process();
     void Reset();
 };
+
+/* Offset checks (a wrong field offset is a compile error). */
+#define GS_OFFSET(f, o) typedef char gs_check_##f[(int)&((GameSystem *)0)->f == (o) ? 1 : -1]
+GS_OFFSET(vptr, 0x0);
+GS_OFFSET(IsPaused, 0x4);
+GS_OFFSET(PausePending, 0x8);
+GS_OFFSET(IsOnStatusScreen, 0xc);
+GS_OFFSET(CarsAvailable, 0x14);
+GS_OFFSET(LevelsAvailable, 0x18);
+GS_OFFSET(NeedToSetScreenOffsets, 0x1c);
+GS_OFFSET(HoldBlackAfterBlockingTimer, 0x20);
+GS_OFFSET(LoadingScreenMtl, 0x24);
+GS_OFFSET(LoadingMasksMtl, 0x44);
+GS_OFFSET(LoadingScreenTexId, 0x5c);
+GS_OFFSET(LoadingMasksTexId, 0x7c);
+GS_OFFSET(LoadingScreenBufferStart, 0x9c);
+GS_OFFSET(LoadingScreenBufferPntr, 0xa0);
+GS_OFFSET(LoadingScreenBufferEnd, 0xa4);
+GS_OFFSET(LoadingMasksStart, 0xa8);
+GS_OFFSET(LoadingMasksPntr, 0xac);
+GS_OFFSET(LoadingMasksEnd, 0xb0);
+GS_OFFSET(SoftReset, 0xb8);
+GS_OFFSET(HardwareCheckState, 0xbc);
+GS_OFFSET(BlockXButtonTillReleased, 0xc0);
+GS_OFFSET(IsInteractive, 0xc4);
+GS_OFFSET(InOptionsMenu, 0xc8);
+GS_OFFSET(SpinnerAngle, 0xcc);
+GS_OFFSET(FrontEndEnterLocation, 0xd4);
+GS_OFFSET(InsidePreLoop, 0xd8);
+GS_OFFSET(ReturnToNewGameMainMenu, 0xdc);
+GS_OFFSET(WasFromNewGameMainMenu, 0xe0);
+GS_OFFSET(MemoryWatchCurrent, 0xe4);
+GS_OFFSET(MemoryWatchFirst, 0xe8);
+GS_OFFSET(MemWatchMemPermanent, 0xec);
+GS_OFFSET(NumPortalRooms, 0xf0);
+GS_OFFSET(PortalRoomList, 0xf4);
+GS_OFFSET(LevelLegoCollected, 0xf8);
+GS_OFFSET(AttractTimer, 0xfc);
+GS_OFFSET(NoMemCardCheckRequired, 0x100);
+GS_OFFSET(DemoPan, 0x104);
+GS_OFFSET(LevelName, 0x110);
+GS_OFFSET(LevelAvailName, 0x118);
+GS_OFFSET(GenFlags, 0x120);
+GS_OFFSET(GenFlagCount, 0x124);
+GS_OFFSET(CharPermMemSize, 0x130);
+GS_OFFSET(WeapPermMemSize, 0x13c);
+GS_OFFSET(IdleAnimMemSize, 0x158);
+GS_OFFSET(PirakaMemSlotSize, 0x15c);
+GS_OFFSET(ReserveMemSize, 0x160);
+GS_OFFSET(InstantWeaponSwitch, 0x164);
+GS_OFFSET(ViewTargetCollision, 0x168);
+GS_OFFSET(WeaponOff, 0x16c);
+GS_OFFSET(NumDebrisChunks, 0x174);
+GS_OFFSET(RenderTerrain, 0x178);
+GS_OFFSET(OverrideHaloScale, 0x17c);
+GS_OFFSET(OverrideHaloScaleX, 0x180);
+GS_OFFSET(OverrideHaloScaleY, 0x184);
+GS_OFFSET(OverrideTargetScale, 0x188);
+GS_OFFSET(OverrideTargetScaleX, 0x18c);
+GS_OFFSET(OverrideTargetScaleY, 0x190);
+GS_OFFSET(OverrideTargetScaleZ, 0x194);
+GS_OFFSET(OverrideCreatureDifficulty, 0x198);
+GS_OFFSET(LastLevelPlayed, 0x19c);
+GS_OFFSET(LastLevelCompleted, 0x1a0);
+GS_OFFSET(LevelMaskIds, 0x1a4);
+GS_OFFSET(LastUnlockedChar, 0x1c8);
+GS_OFFSET(PirakaUnlocked, 0x1cc);
+GS_OFFSET(NumAchievmentsUnlocked, 0x1d0);
+GS_OFFSET(Quitting, 0x298);
+GS_OFFSET(QuittingVal, 0x29c);
+GS_OFFSET(QuitBlackHoldTimer, 0x2a0);
+GS_OFFSET(NumLevelsUnlocked, 0x36c);
+GS_OFFSET(ScriptPrint, 0x370);
+GS_OFFSET(NumShotsFired, 0x378);
+GS_OFFSET(NumLegoFired, 0x37c);
+GS_OFFSET(GoldRegenSpeed, 0x380);
+GS_OFFSET(PickupRespawnTime, 0x384);
+GS_OFFSET(ShootableRespawnTime, 0x388);
+GS_OFFSET(EssentialRandSeed, 0x394);
+GS_OFFSET(NoAiCreatures, 0x398);
+GS_OFFSET(DebugToyLoading, 0x39c);
+GS_OFFSET(DebugFaceLoading, 0x3a0);
+GS_OFFSET(DebugWeaponLoading, 0x3a4);
+GS_OFFSET(DebugCharacterLoading, 0x3a8);
+GS_OFFSET(In3DMenu, 0x3ac);
+GS_OFFSET(DisplayFPS, 0x3b8);
+GS_OFFSET(Field3c0, 0x3c0);
+GS_OFFSET(QuitFlag3c4, 0x3c4);
+GS_OFFSET(QuitFlag3c8, 0x3c8);
+GS_OFFSET(QuitLevelTimer, 0x3cc);
+GS_OFFSET(QuitLevelNow, 0x3d0);
+GS_OFFSET(Field3d4, 0x3d4);
+GS_OFFSET(Field3d8, 0x3d8);
+GS_OFFSET(LevelSlotToLoad, 0x3dc);
+GS_OFFSET(CollDrawOn, 0x3ec);
+GS_OFFSET(CollDrawOn2d, 0x3f0);
+GS_OFFSET(HudOff, 0x3f4);
+GS_OFFSET(NoEffects, 0x400);
+GS_OFFSET(ShineLit, 0x40c);
+GS_OFFSET(Fog, 0x410);
+GS_OFFSET(water_speed, 0x41c);
+GS_OFFSET(water_refraction, 0x420);
+GS_OFFSET(water_movement, 0x424);
+GS_OFFSET(water_specular, 0x428);
+GS_OFFSET(ParticleThinning, 0x42c);
+GS_OFFSET(DefaultStartPos, 0x430);
+GS_OFFSET(Field438, 0x438);
+GS_OFFSET(Field43c, 0x43c);
+GS_OFFSET(BurnoutEnabled, 0x45c);
+GS_OFFSET(BurnoutThreshold, 0x460);
+GS_OFFSET(BurnoutIntensity, 0x464);
+GS_OFFSET(MouseLook, 0x46c);
+GS_OFFSET(MouseSensitivity, 0x4f0);
+GS_OFFSET(DofEnabled, 0x4fc);
+GS_OFFSET(InvertedLookup, 0x50c);
+GS_OFFSET(Field510, 0x510);
+GS_OFFSET(Field514, 0x514);
+GS_OFFSET(PlayerTint, 0x518);
+GS_OFFSET(ForceDayNight, 0x520);
+GS_OFFSET(CameraShake, 0x524);
+GS_OFFSET(TintStrength0, 0x528);
+GS_OFFSET(BackgroundColour, 0x530);
+GS_OFFSET(TintScreenOverride, 0x534);
+GS_OFFSET(TintScreenNum, 0x538);
+GS_OFFSET(TintStrength, 0x540);
+GS_OFFSET(TintMode, 0x54c);
+GS_OFFSET(FogColour, 0x55c);
+GS_OFFSET(FogNearest, 0x560);
+GS_OFFSET(FogFarthest, 0x564);
+GS_OFFSET(FogNearVariance, 0x568);
+GS_OFFSET(FogFarVariance, 0x56c);
+GS_OFFSET(SortPrioritySky, 0x574);
+GS_OFFSET(SortPriorityHorizon, 0x578);
+GS_OFFSET(SortPrioritySpecular, 0x57c);
+GS_OFFSET(BuildInfo, 0x588);
+GS_OFFSET(CreaturePhysics, 0x5ac);
+GS_OFFSET(ForcePlayerOpponent, 0x5b0);
+GS_OFFSET(StringsLoaded, 0x5b4);
+GS_OFFSET(RecMode, 0x5b8);
+GS_OFFSET(RecIndx, 0x5bc);
+GS_OFFSET(RecActive, 0x5c0);
+GS_OFFSET(PadRecBufferSize, 0x5c4);
+GS_OFFSET(PadRecBuffer, 0x5c8);
+GS_OFFSET(AttractFadeOut, 0x5cc);
+GS_OFFSET(Field5d4, 0x5d4);
+GS_OFFSET(LastAnaloguePadStoreVals, 0x5d8);
+GS_OFFSET(PadAnalogueIgnoreState, 0x5e8);
+GS_OFFSET(CreatureDiffLevels, 0x6b0);
+GS_OFFSET(CreatureDiffRemaps, 0x9b0);
+GS_OFFSET(CreatureColourRemaps, 0x9f8);
+GS_OFFSET(PermCreatureName, 0xa58);
+GS_OFFSET(PermCreature, 0xa98);
+GS_OFFSET(NumPermCreatures, 0xad8);
+GS_OFFSET(LevelTime, 0xadc);
+GS_OFFSET(GlobalTime, 0xae0);
+GS_OFFSET(PadIdleTimer, 0xae4);
+GS_OFFSET(LevelWon, 0xae8);
+GS_OFFSET(difficulty, 0xaec);
+GS_OFFSET(IgnoreDiffRemap, 0xaf0);
+GS_OFFSET(CurrentLevelFMV, 0xaf4);
+GS_OFFSET(ProductCode, 0xbcc);
+typedef char gs_check_size[sizeof(GameSystem) == 0xbd0 ? 1 : -1];
 
 /* gamesys.cpp's globals and other game files' (placeholder names are DAT_<address>). */
 

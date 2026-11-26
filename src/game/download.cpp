@@ -19,9 +19,6 @@ extern "C" {
 /* game/download.cpp part 1 (PS2: Bionicle.ps2/download.cpp, PC 0x423b20-0x42bab0): the
  * download manager and its background loader. */
 
-extern char *DAT_0064e1f8;
-extern int DAT_0064e474;
-extern int DAT_0064e4a8;
 extern int *DAT_0064dc44;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
@@ -38,23 +35,11 @@ int GetSfxId(char *name);
 struct VuVecData;
 extern VuVecData v00m1;
 extern TOYATTRIB DAT_0063a2f8[2];
-extern int DAT_0064e230;
-extern int DAT_0064e234;
-extern int DAT_0064e47c;
-extern int DAT_0064e478;
 extern WeaponManager *TheWeaponManager;
 extern char *DAT_006509e8;
 extern unsigned int DAT_0064eccc;
 extern VARIPTR *DAT_0064ecd0;
-extern int DAT_0064ebb0;
-extern char *DAT_0064eb30[16];
-extern creaturedata_s *DAT_0064eb70[16];
-extern creaturedata_s *DAT_0064ea88[18];
-extern int DAT_0064e208[3];
-extern int DAT_0064e214[7];
-extern int DAT_0064ebc8;
 extern int DAT_005fa70c;
-extern int DifficultyLevel[32][3][2];
 extern CreatureData CData;
 int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End);
 void LoadBulletCutscenes(BULLETDEF *Bullet, int Slot, VARIPTR *Buffer, VARIPTR *End);
@@ -262,7 +247,7 @@ void DownloadManager::Reset() {
 // FUNCTION: BIONICLE 0x42b2a0
 void DownloadManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
     BGDoImmediately = 1;
-    if (DAT_0064e1f8[0x29] == 0) {
+    if (Game.GenFlags[0x29] == 0) {
         // STRING: BIONICLE 0x5c998c
         Game.MemWatchStart("Weapon");
         Game.MemWatchStop();
@@ -287,11 +272,11 @@ void DownloadManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *En
 
 // FUNCTION: BIONICLE 0x42b380
 void DownloadManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
-    if (DAT_0064e1f8[0x29] == 0) {
+    if (Game.GenFlags[0x29] == 0) {
         Weapon.ProcessEvenWhenPaused();
         Face.ProcessEvenWhenPaused();
         Spine.ProcessEvenWhenPaused();
-        if (DAT_0064e474 != 0 && Toy.ConsoleId == -1) {
+        if (Game.DebugToyLoading != 0 && Toy.ConsoleId == -1) {
             Toy.ConsoleId = -1;
         }
         Character.ProcessEvenWhenPaused(Pad);
@@ -301,8 +286,8 @@ void DownloadManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
     if (BGLoadTimer <= 0) {
         BGLoadTimer = 0;
     }
-    if (DAT_0064e1f8[0xa5] == 0 && BGProc == NULL && BGLoadTimer == 0 && BGInfo.BGAction != 0) {
-        if (DAT_0064e4a8 == 0) {
+    if (Game.GenFlags[0xa5] == 0 && BGProc == NULL && BGLoadTimer == 0 && BGInfo.BGAction != 0) {
+        if (Game.QuitLevelNow == 0) {
             BGProc = bgPostRequest((void (*)())BGDo, (void (*)())BGAck, &BGInfo, 0x10);
         } else {
             bgProcAbortAll();
@@ -671,7 +656,7 @@ void WeaponResidentManager::ProcessEvenWhenPaused() {
         Info.BGParamB = Parent->Toy.RequestPirakaCharacterIndx;
         TheDownloadManager->BGPostRequest(1, &Info);
     }
-    if (DAT_0064e47c != 0 && ConsoleId == -1) {
+    if (Game.DebugWeaponLoading != 0 && ConsoleId == -1) {
         ConsoleId = -1;
     }
 }
@@ -688,7 +673,7 @@ void FaceResidentManager::ProcessEvenWhenPaused() {
         Info.Func = DownloadManager::BGPostRequestCallback;
         TheDownloadManager->BGPostRequest(1, &Info);
     }
-    if (DAT_0064e478 != 0 && ConsoleId == -1) {
+    if (Game.DebugFaceLoading != 0 && ConsoleId == -1) {
         ConsoleId = -1;
     }
 }
@@ -738,7 +723,7 @@ void CharacterResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, Down
         for (j = 0; j < 2; j++) {
             PermCre[i][j].BufferStart.intaddr = (Buffer->intaddr + 15) & ~15;
             Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-            Buffer->intaddr += DAT_0064e208[i];
+            Buffer->intaddr += Game.CharPermMemSize[i];
             PermCre[i][j].BufferEnd.intaddr = Buffer->intaddr;
             PermCre[i][j].BufferPntr = PermCre[i][j].BufferStart;
             PermCre[i][j].CData = NULL;
@@ -748,13 +733,13 @@ void CharacterResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, Down
         }
     }
     Game.MemWatchStop();
-    for (i = 0; i < DAT_0064ebb0; i++) {
-        DAT_0064eb70[i] = CData.GetCData(DAT_0064eb30[i]);
-        if (DAT_0064eb70[i] != NULL) {
-            Game.MemWatchStart(DAT_0064eb30[i]);
-            DAT_0064eb70[i]->DiffRemapIndxA = -2;
-            charbaseInitCharDef(DAT_0064eb70[i]->CharDef, Buffer, End, NULL);
-            CData.FixUpCreatureData(DAT_0064eb70[i]);
+    for (i = 0; i < Game.NumPermCreatures; i++) {
+        Game.PermCreature[i] = CData.GetCData(Game.PermCreatureName[i]);
+        if (Game.PermCreature[i] != NULL) {
+            Game.MemWatchStart(Game.PermCreatureName[i]);
+            Game.PermCreature[i]->DiffRemapIndxA = -2;
+            charbaseInitCharDef(Game.PermCreature[i]->CharDef, Buffer, End, NULL);
+            CData.FixUpCreatureData(Game.PermCreature[i]);
             Game.MemWatchStop();
         }
     }
@@ -838,11 +823,11 @@ void CharacterResidentManager::UpdatePermCreatures() {
 
     StoreRemap = CURLEV->CanIgnoreCreatureRemaps;
     CURLEV->CanIgnoreCreatureRemaps = 0;
-    DAT_0064ebc8 = 0;
+    Game.IgnoreDiffRemap = 0;
     for (i = 0; i < 3; i++) {
-        NewCData[0] = DAT_0064ea88[DifficultyLevel[TheProfile.CreatureDiffLev][i][0] + i * 6];
+        NewCData[0] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.CreatureDiffLev][i][0] + i * 6];
         AlreadyGot[0] = 0;
-        NewCData[1] = DAT_0064ea88[DifficultyLevel[TheProfile.CreatureDiffLev][i][1] + i * 6];
+        NewCData[1] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.CreatureDiffLev][i][1] + i * 6];
         AlreadyGot[1] = 0;
         for (j = 0; j < 2; j++) {
             PermCre[i][j].NewCData = NULL;
@@ -900,7 +885,7 @@ void WeaponResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, Downloa
     Parent = _Parent;
     for (i = 0; i < 7; i++) {
         p = &PermWeap[i];
-        if (DAT_0064e214[i] == 0) {
+        if (Game.WeapPermMemSize[i] == 0) {
             p->BufferStart.intaddr = 0;
         } else {
             // STRING: BIONICLE 0x5c99b4
@@ -908,7 +893,7 @@ void WeaponResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, Downloa
             Game.MemWatchStart(Name);
             p->BufferStart.intaddr = (Buffer->intaddr + 15) & ~15;
             Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-            Buffer->intaddr += DAT_0064e214[i];
+            Buffer->intaddr += Game.WeapPermMemSize[i];
             Game.MemWatchStop();
         }
         p->BufferEnd.intaddr = Buffer->intaddr;
@@ -1123,20 +1108,20 @@ void ToyResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadMa
     Parent = _Parent;
     // STRING: BIONICLE 0x5c9910
     Game.MemWatchStart(" Piraka Buffer");
-    if (DAT_0064e234 == 0 || DAT_0064e1f8[0x51] != 0) {
+    if (Game.PirakaMemSlotSize == 0 || Game.GenFlags[0x51] != 0) {
         PirakaBufferStart.intaddr = 0;
         PirakaBufferEnd.intaddr = 0;
     } else {
         PirakaBufferStart.intaddr = (Buffer->intaddr + 15) & ~15;
         Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-        Buffer->intaddr += DAT_0064e234;
+        Buffer->intaddr += Game.PirakaMemSlotSize;
         PirakaBufferEnd.intaddr = (Buffer->intaddr + 15) & ~15;
     }
     Game.MemWatchStop();
-    if (DAT_0064e230 != 0) {
+    if (Game.IdleAnimMemSize != 0) {
         IdleBufferStart.intaddr = (Buffer->intaddr + 15) & ~15;
         Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-        Buffer->intaddr += DAT_0064e230;
+        Buffer->intaddr += Game.IdleAnimMemSize;
         IdleBufferEnd.intaddr = (Buffer->intaddr + 15) & ~15;
         IdleBufferPntr = IdleBufferStart;
     }

@@ -1,2 +1,0 @@
-// GLOBAL: BIONICLE 0x64e1dc
-int DAT_0064e1dc;

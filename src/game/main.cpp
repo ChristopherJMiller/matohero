@@ -35,18 +35,13 @@ void NuPCEmptyFolded(...);
 /* game/main.cpp (PC 0x486240-0x489be0; PS2: Bionicle.ps2/main.cpp). */
 
 /* Placeholder globals of other game files. */
-extern char *DAT_0064e1f8; /* Game.GenFlags (0x120) */
-extern int DAT_0064e510;
-extern int DAT_0064e498;
 void MainRenderFx(int rtarget, int ztarget, pipwindow_s *PipWindow);
-extern int DAT_0064e1dc;
 extern int DAT_0065250c;
 extern int gui_input_blocked_65251c;
 extern int DAT_00652540;
 extern int DAT_00652508;
 extern int DAT_00652450;
 extern int DAT_00648c40;
-extern int DAT_0064e4b4;
 extern char *DAT_006509e8;
 extern float DAT_00652528;
 extern int DAT_035bd250;
@@ -60,19 +55,12 @@ extern "C" void NuEmptyFolded();
 extern "C" void NuRndrClear(int flags, unsigned int colour, float depth);
 extern unsigned int DAT_0064eccc; /* the big buffer's end */
 extern VARIPTR *DAT_0064ecd0;     /* ... and its current position */
-extern LEVELFMV LevelFMV[3]; /* the level's movies (Game + 0xaf4) */
-extern int DAT_0064e24c;
-extern int DAT_0064e514;
 extern int DAT_00650658;
 extern int DAT_00652564;
 extern int DAT_00652448;
 extern unsigned int DAT_0064ecc8; /* the big buffer's start */
-extern int DAT_0064ebc0;
 extern NUFNT *DAT_006524ec;
-extern int DAT_0064e4a8; /* set when the level is over */
 extern float DEBUG_FRAMETIME;
-extern float DAT_0064e504; /* the debris thinning level */
-extern unsigned int DAT_0064e608;
 
 
 /* The two controllers' processed state (PS2: jpad) and the game's pad state for them. */
@@ -91,7 +79,7 @@ void DrawObj(pipwindow_s *PipWindow) {
     if ((PipWindow->Flags & 8) != 0) {
         if (DAT_006509e8 != NULL) {
             if (VFX_DisableLevelDrawRequested() == 0) {
-                if (DAT_0064e498 == 0 && Game.CameraShake > 0.0f) {
+                if (Game.Field3c0 == 0 && Game.CameraShake > 0.0f) {
                     NuCameraGet(&cam);
                     NuMtxPreRotateX(&cam.mtx, (NUANG)((NuRandFloat() * Game.CameraShake * 2.0f - Game.CameraShake) * 364.0f));
                     NuMtxPreRotateY(&cam.mtx, (NUANG)((NuRandFloat() * Game.CameraShake * 2.0f - Game.CameraShake) * 364.0f));
@@ -108,7 +96,7 @@ void DrawObj(pipwindow_s *PipWindow) {
     }
     Game.Render(PipWindow);
     if ((PipWindow->Flags & 1) != 0) {
-        if (DAT_0064e498 != 0) {
+        if (Game.Field3c0 != 0) {
             dt = 0.0f;
         } else {
             dt = FRAMETIME;
@@ -119,8 +107,8 @@ void DrawObj(pipwindow_s *PipWindow) {
     if ((PipWindow->Flags & 1) != 0) {
         theEdSystem.Render();
     }
-    if ((PipWindow->Flags & 1) != 0 && DAT_0064e1f8[0x68] == 0) {
-        Debris(DAT_0064e1dc != 0 || (DAT_0064e498 != 0 && gui_input_blocked_65251c == 0));
+    if ((PipWindow->Flags & 1) != 0 && Game.GenFlags[0x68] == 0) {
+        Debris(Game.DemoPan != 0 || (Game.Field3c0 != 0 && gui_input_blocked_65251c == 0));
     }
 }
 
@@ -222,8 +210,8 @@ void InitDebrisStuff() {
     int NumChunks;
 
     NumChunks = 0x80;
-    if (DAT_0064e24c != 0) {
-        NumChunks = DAT_0064e24c;
+    if (Game.NumDebrisChunks != 0) {
+        NumChunks = Game.NumDebrisChunks;
     }
     NuMtlSetCurrentRenderPlane(14);
     // STRING: BIONICLE 0x5d4b1c
@@ -232,7 +220,7 @@ void InitDebrisStuff() {
     NuMtlSetCurrentRenderPlane(0);
     DebrisRegisterCutoffCameraVec((NUVEC *)&global_camera.mtx._30);
     DebrisGlassInit();
-    DAT_0064e504 = 1.0f;
+    Game.ParticleThinning = 1.0f;
     DebrisSetThinningLevel(1.0f);
     DebrisSetForcedThinning(1);
 }
@@ -249,7 +237,7 @@ void MainRender3d(int rtarget, int ztarget, int clear, pipwindow_s *PipWindow) {
                                                                                : (char *)DAT_0063a2c8 + 0x50);
     }
     if ((PipWindow->Flags & 0x40) != 0) {
-        NuRndrClear(clear, DAT_0064e608, 1.0f);
+        NuRndrClear(clear, Game.BackgroundColour, 1.0f);
     }
     SetSceneLights();
     DrawObj(PipWindow);
@@ -276,7 +264,7 @@ void RenderPipWindow(pipwindow_s *PipWindow) {
     NuRndrEndScene();
     ((void(__fastcall *)(GameSystem *))NuEmptyFolded)(&Game);
     MainRenderFx(1, 2, PipWindow);
-    if (DAT_0064e1f8[1] == 0) {
+    if (Game.GenFlags[1] == 0) {
         NuRndrBeginSceneEx(1, 2, 1);
         SetSceneLights();
         Game.RenderPostFx(PipWindow);
@@ -293,7 +281,7 @@ char *DAT_0063a2cc;
 void MainLevelLoop() {
     int i;
 
-    DAT_0064e4a8 = 0;
+    Game.QuitLevelNow = 0;
     if (DAT_0063a2cc != NULL) {
         *(int *)(DAT_0063a2cc + 0x1d0) = 1;
     }
@@ -301,7 +289,7 @@ void MainLevelLoop() {
     NuEmptyFolded();
     do {
         ProcessScreenDump();
-    } while (DAT_0064e4a8 == 0 || (TheDownloadManager != NULL && TheDownloadManager->BGProc != NULL));
+    } while (Game.QuitLevelNow == 0 || (TheDownloadManager != NULL && TheDownloadManager->BGProc != NULL));
     NuVideoSetSwapMode(NUVIDEO_SWAPMODE_MIN2FIELD);
     Game.Pause(0);
     theGuiMaker->CloseAllWindowsImmediately(NULL);
@@ -325,10 +313,10 @@ int DAT_006052e4 = 12;
 void PlayLevelFMV(int type) {
     int i;
 
-    if (DAT_0064e1f8[0x2d] != 0) {
+    if (Game.GenFlags[0x2d] != 0) {
         for (i = 0; i < 3; i++) {
-            if (LevelFMV[i].Name[0] != 0 && LevelFMV[i].Type == type) {
-                PlayFMV(LevelFMV[i].Name, LevelFMV[i].Skippable, 1, NULL, NULL);
+            if (Game.CurrentLevelFMV[i].Name[0] != 0 && Game.CurrentLevelFMV[i].Type == type) {
+                PlayFMV(Game.CurrentLevelFMV[i].Name, Game.CurrentLevelFMV[i].Skippable, 1, NULL, NULL);
             }
         }
     }
@@ -340,9 +328,9 @@ void PlayLevel() {
     unsigned int len;
     char skip;
 
-    DAT_0064ebc0 = 0;
+    Game.LevelWon = 0;
     Game.Pause(0);
-    DAT_0064e514 = 1;
+    Game.Field43c = 1;
     DAT_00650658 = 0;
     GUI_ProcessStatusScr(LoadLevelFn, 0);
     Game.Reset();
@@ -358,13 +346,13 @@ void PlayLevel() {
     }
     DAT_006509e8 = NULL;
     TerrainSetCur(NULL);
-    skip = DAT_0064e1f8[0x2c];
+    skip = Game.GenFlags[0x2c];
     DAT_00652448 = 1;
     if (skip != 0) {
         // STRING: BIONICLE 0x5d4f18
         theGuiMaker->ActivateWindow("DemoSplash", 1);
     } else {
-        if (DAT_0064ebc0 != 0) {
+        if (Game.LevelWon != 0) {
             PlayLevelFMV(2);
         } else {
             PlayLevelFMV(3);
@@ -406,7 +394,7 @@ void ProcessInputs() {
     } else {
         Game.IsInteractive = 0;
     }
-    if (jpad[0]->paddata_db != 0 || DAT_0064e510 != 0 || jpad[0]->l_alg_x < 0x40 || jpad[0]->l_alg_y < 0x40 ||
+    if (jpad[0]->paddata_db != 0 || Game.Field438 != 0 || jpad[0]->l_alg_x < 0x40 || jpad[0]->l_alg_y < 0x40 ||
         jpad[0]->l_alg_x > 0xc0 || jpad[0]->l_alg_y > 0xc0 || jpad[0]->r_alg_x < 0x40 || jpad[0]->r_alg_y < 0x40 ||
         jpad[0]->r_alg_x > 0xc0 || jpad[0]->r_alg_y > 0xc0) {
         Game.PadIdleTimer = 0.0f;
@@ -417,14 +405,14 @@ void ProcessInputs() {
         memset(GamePad, 0, sizeof(GamePad));
     }
     if ((jpad[0]->paddata & 0xc) == 0 && theCutSceneManager != NULL) {
-        if (theCutSceneManager->Field0a4 != NULL && (jpad[0]->paddata_db & 0x1810) != 0 && DAT_0064e1f8[0x4e] != 0) {
+        if (theCutSceneManager->Field0a4 != NULL && (jpad[0]->paddata_db & 0x1810) != 0 && Game.GenFlags[0x4e] != 0) {
             theCutSceneManager->Skip(theCutSceneManager->Field0a4);
         }
     }
     if (theCutSceneManager == NULL ||
         !((theCutSceneManager->Field0ac != NULL && *(int *)(*(int *)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) ||
           theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)) {
-        if (DAT_0064e498 == 0 && (jpad[0]->paddata_db & 0x800) != 0 && DAT_0064e510 == 0 && DAT_0064e1dc == 0 &&
+        if (Game.Field3c0 == 0 && (jpad[0]->paddata_db & 0x800) != 0 && Game.Field438 == 0 && Game.DemoPan == 0 &&
             DAT_00648c40 == 0 && gui_input_blocked_65251c == 0 && Game.Paused() == 0 && Game.CanPause() != 0 &&
             Game.Field43c != 0 && theGuiMaker != NULL) {
             SummonPauseMenu();
@@ -457,10 +445,10 @@ void SummonPauseMenu() {
 void InitLevelObj(VARIPTR *Ptr, VARIPTR End) {
     *(volatile float *)&DAT_00652528 = 10.0f;
     DAT_00652528 = 20.0f;
-    DAT_006509e8 = (char *)LoadLevel(DAT_0064e4b4, Ptr, End);
+    DAT_006509e8 = (char *)LoadLevel(Game.LevelSlotToLoad, Ptr, End);
     DAT_035bd250 = 0;
     DAT_00652528 = 30.0f;
-    if (DAT_0064e4b4 >= 0) {
+    if (Game.LevelSlotToLoad >= 0) {
         DAT_00652528 = 40.0f;
     }
 }

@@ -50,7 +50,6 @@ float GetAIMessage(AIMESSAGESYS *sys, char *name, AIMESSAGE *message);
 extern char *DAT_0064dc80;
 extern FPSPlayer *DAT_00652cbc;
 extern LevelManager *DAT_006517c0;
-extern float DAT_0064ebb4;
 extern float FRAMETIME;
 extern char *DAT_006509e8; /* the level scene holder: the scene at +0xc */
 extern TargetManager *TheTargetManager;
@@ -319,7 +318,7 @@ static float Condition_MovingBeyondOpponent(AISYS *aisys, AISCRIPTPROCESS *proce
 // FUNCTION: BIONICLE 0x43d0c0
 static float Condition_DidContactDamage(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
-        if (AI_CREATURE(ai)->ContactDamageTime + 1.0f > DAT_0064ebb4) {
+        if (AI_CREATURE(ai)->ContactDamageTime + 1.0f > Game.LevelTime) {
             return 1.0f;
         }
         return 0.0f;
@@ -835,7 +834,7 @@ GAMEACT(SetGravity) {
             cr->AIGravityAccel = -AIParamToFloatEx(ai, &ai->processor, params[0]);
         }
         cr->JumpFlag = 1;
-        cr->JumpTime = DAT_0064ebb4 + 0.5f;
+        cr->JumpTime = Game.LevelTime + 0.5f;
     }
     return 1;
 }
@@ -1008,7 +1007,7 @@ GAMEACT(SetInvulnerable) {
                     }
                 } else if (cr != NULL) {
                     cr->InvulnerableTime = AIParamToFloatEx(ai, processor, pC + NuStrLen("time="));
-                    cr->InvulnerableTime = cr->InvulnerableTime + DAT_0064ebb4;
+                    cr->InvulnerableTime = cr->InvulnerableTime + Game.LevelTime;
                 }
             }
         }
@@ -1850,7 +1849,7 @@ GAMEACT(SetGlass) {
     int i;
 
     if (init) {
-        processor->action_data4 = DAT_0064ebb4;
+        processor->action_data4 = Game.LevelTime;
         for (i = 0; i < nparams; i++) {
             if (NuStrIStr(params[i], "true") != NULL) {
                 on = 1;
@@ -1867,7 +1866,7 @@ GAMEACT(SetGlass) {
         }
         cr->ForceGlassOff = !cr->ForceGlassOn;
     }
-    if (processor->action_data4 <= DAT_0064ebb4) {
+    if (processor->action_data4 <= Game.LevelTime) {
         return 1;
     }
     return 0;
@@ -1882,7 +1881,7 @@ GAMEACT(ForceLookAtOpponent) {
     if (!init) {
         return 1;
     }
-    processor->action_data4 = DAT_0064ebb4;
+    processor->action_data4 = Game.LevelTime;
     if (nparams > 0) {
         for (i = 0; i < nparams; i++) {
             if (NuStrIStr(params[i], "true") != NULL) {
@@ -2388,7 +2387,7 @@ GAMEACT(VisorakWebGlide) {
         processor->action_data1 = charbaseFindAnimStateByDef(cr->cdata->CharDef, "web_glide_dismount");
         processor->action_data2 = 0;
         cr->JumpFlag = 1;
-        cr->JumpTime = DAT_0064ebb4 + 0.5f;
+        cr->JumpTime = Game.LevelTime + 0.5f;
     }
     if (TERRCHAR(cr)->OnGround == 0) {
         if (TERRCHAR(cr)->Height > 0.0f) {
@@ -2907,7 +2906,7 @@ GAMEACT(SetVelocity) {
             // STRING: BIONICLE 0x5c7e24
             if (NuStrIStr(params[i], "jump") != NULL) {
                 cr->JumpFlag = 1;
-                cr->JumpTime = DAT_0064ebb4 + 0.5f;
+                cr->JumpTime = Game.LevelTime + 0.5f;
             }
         }
     }
@@ -3145,11 +3144,11 @@ GAMEACT(Defend) {
         return 0;
     }
     if (Mode == 1) {
-        LastTime = DAT_0064ebb4 - cr->TimeLastHit;
+        LastTime = Game.LevelTime - cr->TimeLastHit;
     } else if (Mode == 2) {
-        LastTime = DAT_0064ebb4 - cr->TimeLastShotAt;
+        LastTime = Game.LevelTime - cr->TimeLastShotAt;
     } else if (Mode == 3) {
-        LastTime = DAT_0064ebb4 - cr->TimeLastTargeted;
+        LastTime = Game.LevelTime - cr->TimeLastTargeted;
     }
     if (LastHitTime > LastTime) {
         cr->CPad.defend = 1;
@@ -3396,7 +3395,7 @@ GAMEACT(Wait) {
                 }
             }
             if (time != 0.0f) {
-                waittime = DAT_0064ebb4 + time;
+                waittime = Game.LevelTime + time;
             } else {
                 waittime = 0.0f;
             }
@@ -3405,7 +3404,7 @@ GAMEACT(Wait) {
         }
     }
     if ((cr == NULL || state == 255 || cr->CharInst->cur_state.state == state) &&
-        ((cutscene != 0 && theCutSceneManager->Func_405800() == 0) || (waittime > 0.0f && waittime < DAT_0064ebb4) ||
+        ((cutscene != 0 && theCutSceneManager->Func_405800() == 0) || (waittime > 0.0f && waittime < Game.LevelTime) ||
          (cr != NULL && health_drop > 0.0f && (float)cr->Health < initial_health - health_drop))) {
         return 1;
     }

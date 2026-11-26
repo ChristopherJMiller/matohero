@@ -32,12 +32,7 @@ extern "C" {
 extern char *DAT_006509e8;
 extern LevelManager *DAT_006517c0;
 extern FPSPlayer *DAT_00652cbc;
-extern float DAT_0064ebb4; /* Game.LevelTime */
-extern int DAT_0064e1c8; /* Game.NumPortalRooms */
-extern char *DAT_0064e1cc; /* Game.PortalRoomList */
-extern char *DAT_0064e1f8; /* Game.GenFlags */
 extern float FRAMETIME;
-extern int DAT_0064e684; /* Game.CreaturePhysics */
 extern DynoScene *DAT_0069a830; /* the game's Dyno scene (SceneMgr->Dyno) */
 struct CREATUREANIMINFO {
     char *name;
@@ -157,7 +152,7 @@ void CreatureAnimQueue::PushRaw(int type, int set, int id, int flags, float expi
                 if (priority > entries[i].priority) {
                     entries[i].priority = priority;
                     entries[i].flags = flags;
-                    entries[i].expires = DAT_0064ebb4 + expires;
+                    entries[i].expires = Game.LevelTime + expires;
                 }
                 break;
             }
@@ -168,7 +163,7 @@ void CreatureAnimQueue::PushRaw(int type, int set, int id, int flags, float expi
             entries[count].id = id;
             entries[count].priority = priority;
             entries[count].flags = flags;
-            entries[count].expires = DAT_0064ebb4 + expires;
+            entries[count].expires = Game.LevelTime + expires;
             count++;
         }
         while (i > 0 && entries[i].priority > entries[i - 1].priority) {
@@ -222,7 +217,7 @@ void CreatureAnimQueue::RemoveExpired() {
     int removed;
 
     for (i = 0, removed = 0; i < count; i++) {
-        if (entries[i].expires <= DAT_0064ebb4) {
+        if (entries[i].expires <= Game.LevelTime) {
             removed++;
         } else {
             entries[i - removed] = entries[i];
@@ -263,7 +258,7 @@ void CreatureAnimQueue::Process(creaturedata_s *cdata, charinst_s *inst) {
 
 // FUNCTION: BIONICLE 0x405d80
 void Creature::CreatePhysicsShadow() {
-    if (DAT_0064e684 != 0) {
+    if (Game.CreaturePhysics != 0) {
         Body = DynoScene::CreateEllipseY(0.0f, cdata->RADIUS, cdata->SCALE);
         if (Body != NULL) {
             Body->Pinned = 1;
@@ -376,14 +371,14 @@ void Creature::MagnetiseToPoint(VuMtx *Mtx) {
 
 // FUNCTION: BIONICLE 0x406130
 void Creature::UpdateSFX() {
-    if ((theCutSceneManager == NULL || !CinematicInProgress(theCutSceneManager)) && DAT_0064ebb4 > MutterSFXTime) {
+    if ((theCutSceneManager == NULL || !CinematicInProgress(theCutSceneManager)) && Game.LevelTime > MutterSFXTime) {
         if (MutterSFXTime > 0.0f) {
             PlaySfxById(cdata->MutterSFXId, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
         }
         if (Opponent != NULL) {
-            MutterSFXTime = (NuRandFloat() + 1.0f) * opponent_mutter_time + DAT_0064ebb4;
+            MutterSFXTime = (NuRandFloat() + 1.0f) * opponent_mutter_time + Game.LevelTime;
         } else {
-            MutterSFXTime = (NuRandFloat() + 1.0f) * idle_mutter_time + DAT_0064ebb4;
+            MutterSFXTime = (NuRandFloat() + 1.0f) * idle_mutter_time + Game.LevelTime;
         }
     }
 }
@@ -399,8 +394,8 @@ void Creature::UpdateOnScreen() {
             if (NuPortalClipTest(*(NUGSCN **)(DAT_006509e8 + 0xc), (NUVEC *)((char *)this + 0x3c), *(float *)((char *)this + 0x38), room_id & 0xffff) == 0) {
                 on_screen = 0;
             }
-        } else if (room_id < DAT_0064e1c8) {
-            on_screen = (int)DAT_0064e1cc[room_id];
+        } else if (room_id < Game.NumPortalRooms) {
+            on_screen = (int)Game.PortalRoomList[room_id];
         }
     }
     if (on_screen != 0) {
@@ -414,9 +409,9 @@ void Creature::Constract() {
     if (CharInst->cur_state.loopcnt > 0) {
         ConstractionProgress += OneOverCreatureConstractionTime * FRAMETIME * 2.0f;
     }
-    if (HitSFXTime < DAT_0064ebb4) {
+    if (HitSFXTime < Game.LevelTime) {
         PlaySfxById(cdata->HitSFXId, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
-        HitSFXTime = (NuRandFloat() + 1.0f) * constract_sfx_delay + DAT_0064ebb4;
+        HitSFXTime = (NuRandFloat() + 1.0f) * constract_sfx_delay + Game.LevelTime;
     }
 }
 
@@ -425,22 +420,22 @@ void Creature::Deconstract() {
     if (CharInst->cur_state.loopcnt > 0) {
         ConstractionProgress -= OneOverCreatureDeconstractionTime * FRAMETIME * 2.0f;
     }
-    if (DAT_0064ebb4 > MutterSFXTime) {
+    if (Game.LevelTime > MutterSFXTime) {
         PlaySfxById(cdata->MutterSFXId, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
-        MutterSFXTime = (NuRandFloat() + 1.0f) * constract_sfx_delay + DAT_0064ebb4;
+        MutterSFXTime = (NuRandFloat() + 1.0f) * constract_sfx_delay + Game.LevelTime;
     }
 }
 
 // FUNCTION: BIONICLE 0x408bc0
 void Creature::Kamikazee() {
     if (LastTimeDamaged == 0.0f) {
-        LastTimeDamaged = DAT_0064ebb4;
+        LastTimeDamaged = Game.LevelTime;
     }
     if (LastTimeTargeted == 0.0f) {
-        LastTimeTargeted = DAT_0064ebb4;
+        LastTimeTargeted = Game.LevelTime;
     }
-    if (!(KAMDAMTIME + LastTimeDamaged >= DAT_0064ebb4) && !(KAMTARTIME + LastTimeTargeted >= DAT_0064ebb4)) {
-        if ((DAT_0064ebb4 <= KAMDAMTIME2 + LastTimeDamaged || DAT_0064ebb4 <= KAMTARTIME2 + LastTimeTargeted) && TargetMightBeTargetable((TargetInfo *)Target) != 0) {
+    if (!(KAMDAMTIME + LastTimeDamaged >= Game.LevelTime) && !(KAMTARTIME + LastTimeTargeted >= Game.LevelTime)) {
+        if ((Game.LevelTime <= KAMDAMTIME2 + LastTimeDamaged || Game.LevelTime <= KAMTARTIME2 + LastTimeTargeted) && TargetMightBeTargetable((TargetInfo *)Target) != 0) {
             return;
         }
         DestroyImmediately = 1;
@@ -608,9 +603,9 @@ void Creature::ProcessAi() {
                 }
                 TimeSinceLastOnHit = FRAMETIME + TimeSinceLastOnHit;
                 if (*(char **)((char *)DAT_00652cbc + 0x1410) == (char *)Target) {
-                    TimeLastTargeted = DAT_0064ebb4;
+                    TimeLastTargeted = Game.LevelTime;
                     if (*(int *)((char *)DAT_00652cbc + 0x146c) != 0) {
-                        TimeLastShotAt = DAT_0064ebb4;
+                        TimeLastShotAt = Game.LevelTime;
                     }
                 }
             }
@@ -744,7 +739,7 @@ void Creature::ProcessBegin() {
         RequiresReflection = 1;
     }
     TERRCHAR(this).RequiresHeight = RequiresHeight;
-    if (Invulnerable != 0 && InvulnerableTime < DAT_0064ebb4 && InvulnerableTime > 0.0f) {
+    if (Invulnerable != 0 && InvulnerableTime < Game.LevelTime && InvulnerableTime > 0.0f) {
         Invulnerable = 0;
         InvulnerableTime = 0.0f;
     }
@@ -951,13 +946,13 @@ int Creature::IsFrozen() {
     int frozen = 0;
 
     if (cdata->GOLDFREEZE != 0) {
-        if (DAT_0064e1f8[0x7b] != 0) {
+        if (Game.GenFlags[0x7b] != 0) {
             frozen = *(int *)((char *)DAT_00652cbc + 0x1164);
         } else {
             frozen = *(int *)((char *)DAT_006517c0 + 0x21d4);
         }
     }
-    if (DAT_0064e1f8[0x7c] != 0) {
+    if (Game.GenFlags[0x7c] != 0) {
         frozen = 1;
     }
     return frozen;

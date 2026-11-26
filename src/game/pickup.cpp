@@ -19,7 +19,6 @@ extern SceneManager *SceneMgr;
 /* game/pickup.cpp (PS2: Bionicle.ps2/pickup.cpp): 0x489db0-0x48ea70. */
 
 extern float FRAMETIME;
-extern char *DAT_0064e1f8;
 extern FPSPlayer *DAT_00652cbc;
 extern Profile TheProfile;
 
@@ -169,7 +168,7 @@ void PickupManager::AddPickupsUnlocked() {
 
     GetNextUnlockPickup(1);
     while ((p = GetNextUnlockPickup(0)) != NULL) {
-        if (p->BeenCollected != 0 || DAT_0064e1f8[0x91] != 0) {
+        if (p->BeenCollected != 0 || Game.GenFlags[0x91] != 0) {
             if (p->UnlockId < 100) {
                 TheProfile.SetRequirement(0, p->UnlockId / 10, p->UnlockId - p->UnlockId / 10 * 10, 0, 1, 0, NULL);
             } else {
@@ -180,7 +179,7 @@ void PickupManager::AddPickupsUnlocked() {
             }
         }
     }
-    if (DAT_0064e1f8[0x91] != 0) {
+    if (Game.GenFlags[0x91] != 0) {
         DAT_00652cbc->ActivateLevelCompleteFlagTimer = 1.0f;
     }
 }

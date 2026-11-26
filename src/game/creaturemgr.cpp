@@ -36,20 +36,17 @@ extern "C" int sprintf(char *buffer, const char *format, ...);
 extern char *DAT_006509e8;
 extern char *DAT_0064dc80;
 extern int DAT_0063fd18;
-extern float DAT_0064ebb4;
 
 void InitBossHearts();
 typedef void NUMTLCREATEVARIANTS3(NUMTL *forced, unsigned int *shaders, int n);
 struct FPSPlayer;
 struct LevelManager;
 extern LevelManager *DAT_006517c0;
-extern char *DAT_0064e1f8;
 extern FPSPlayer *DAT_00652cbc;
 extern "C" void AISysProcess(AISYS_s *aisys, void *player, void *player2);
 extern "C" void AISysCreatureInteraction2D(AISYS_s *aisys, int nobjs, void **apiobjs, int *dontpush, float _FRAMETIME);
 extern CreatureData CData;
 extern VARIPTR *DAT_0064ecd0;
-extern int DAT_0064e470;
 extern int DAT_0063fd10;
 extern float FRAMETIME;
 
@@ -259,7 +256,7 @@ void CreatureSet::Update() {
         CreatureSwitch *sw = &RespawnSwitch;
         Respawn = sw->GetState();
         if (sw->Puzzle != NULL && *((char *)sw->Puzzle + 0x4c) == 7) {
-            if (*(char *)(DAT_0064e1f8 + 0x86) != 0 && NumAlive == 0) {
+            if (*(char *)(Game.GenFlags + 0x86) != 0 && NumAlive == 0) {
                 *(unsigned char *)((char *)DAT_006517c0 + 0x988) |= 8;
             }
             if (*(int *)((char *)DAT_00652cbc + 0x1164) != 0 || *(int *)((char *)DAT_00652cbc + 0x1168) != 0) {
@@ -630,7 +627,7 @@ void CreatureManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     if (theCreatureManager->FrameCreatureDeaths > 0) {
         theCreatureManager->FrameCreatureDeaths--;
     }
-    if (DAT_0064e470 == 0) {
+    if (Game.NoAiCreatures == 0) {
         if (theCutSceneManager != NULL && (theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)) {
             for (chr = m_Creatures.head; chr != NULL; chr = chr->next) {
                 chr->UpdateShield();
@@ -642,7 +639,7 @@ void CreatureManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                 return;
             }
         }
-        if (DAT_0064e1f8[0x95] == 0) {
+        if (Game.GenFlags[0x95] == 0) {
             KamikazeeCreatures();
         }
         ClearTerrColliders();
@@ -681,9 +678,9 @@ void CreatureManager::KamikazeeCreatures() {
         KamikazeeActive = 0;
         KamikazeeTime = 0.0f;
     } else if (KamikazeeTime == 0.0f) {
-        KamikazeeTime = 20 + DAT_0064ebb4;
+        KamikazeeTime = 20 + Game.LevelTime;
     }
-    if (KamikazeeTime != 0.0f && KamikazeeTime < DAT_0064ebb4) {
+    if (KamikazeeTime != 0.0f && KamikazeeTime < Game.LevelTime) {
         KamActive = 1;
     } else {
         KamActive = 0;

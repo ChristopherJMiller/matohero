@@ -21,7 +21,6 @@ extern VuVecData v010;
 
 extern float FRAMETIME;
 extern int DAT_0064cdd4;
-extern char *DAT_0064e1f8;
 extern LevelManager *DAT_006517c0;
 extern float CALCPOW_0_3f;
 
@@ -428,7 +427,7 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
     End.x = Pos->x + Move->x;
     End.y = Move->y + Pos->y;
     End.z = Move->z + Pos->z;
-    if (*(char *)(DAT_0064e1f8 + 0x1e) != 0 && DAT_0064cdd4 != 0) {
+    if (*(char *)(Game.GenFlags + 0x1e) != 0 && DAT_0064cdd4 != 0) {
         DrawDebugSphere3(Pos, 0.5f, 0xff0000, 0, 3, 2500.0f);
         DrawDebugLine(Pos, &End, 0xffff00, 0, 3, 2500.0f);
     }
