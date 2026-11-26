@@ -2319,6 +2319,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       one the vector constructor iterator calls). `CALCPOW_0_01f`/`02f`/`04f` (`0x69a854`,
       `0x69a858`, `0x69a9d0`, the last a guess) are stubs: support.cpp's to define.
 
+- [ ] `game/gameaiscript.cpp` part 4 (a Sonnet worker): 19 of the last 24 actions written,
+      `RoodakaEngageOpponent` exact; `GetLocatorFromGroup` 92%, `FollowSpline` 84%,
+      `MoveToLocator` 77%, the rest 25–75% (register allocation; functionally written).
+      Left (stubs): `CreatureSet` `0x447650`, `CreateCreatures`, `RoodakaMove`,
+      `CnxController`, `EngageOpponent`, `EngageShootable`. Held back: the worker's
+      `FindDodgeLocation` `0x442410` (89%, a static taking `cr` in eax) made
+      `Action_Dodge` drop 48.5% to 45% (register churn), so the merge kept the stub and
+      main's `Action_Dodge`; the body is on branch `worker/gameai4` (`d1cb1d9`, kept). Fix
+      `Action_Dodge` with it, then bring it in. The `0x6009dc`–`0x600a04` floats are the
+      file's .data tunables; `0x3612300 + 4n` reads are `NuTrigTable[n]`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A static called once, defined before its caller, gets its first argument in eax**
+  (Ghidra's `in_EAX`); a forward declaration or external linkage gives the stack
+  (`FindDodgeLocation`). Making it real can shift the caller's registers.
+- **Reads at `0x3612300 + 4n` are `NuTrigTable[n]`**: check there before adding a global for an
+  address below `0x3700000`.
 - **A stack cookie (`push ecx` plus the cookie check) with no buffer in sight** means a dead
   buffer local the original declared: declare it (`NUWCHAR x[16]`; `GUI_GetCheatText` 69% to
   exact).
