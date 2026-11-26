@@ -1433,19 +1433,20 @@ void LevelManager::SetCurrentProgressPos(VuVec *Pos) {
 }
 
 // FUNCTION: BIONICLE 0x475eb0
-void LevelManager::FindReflectionBoxes(VARIPTR *Buffer) {
+void LevelManager::FindReflectionBoxes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     VuVec Min;
     VuVec Max;
     VuMtx Mtx;
     int i;
 
     ReflectionBoxes = (NUHSPECIAL *)((Buffer->intaddr + 3) & ~3);
+    // STRING: BIONICLE 0x5d3a78
     NumReflectionBoxes = NuSpecialFindMulti(LEV->Scene, ReflectionBoxes, "ReflectionBox", 1024, 0);
     Buffer->intaddr = (unsigned int)ReflectionBoxes + NumReflectionBoxes * sizeof(NUHSPECIAL);
     ReflectionAAMin = (VuVec *)((Buffer->intaddr + 15) & ~15);
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumReflectionBoxes * sizeof(VuVec);
-    ReflectionAAMax = (VuVec *)Buffer->intaddr;
+    ReflectionAAMax = (VuVec *)((Buffer->intaddr + 15) & ~15);
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumReflectionBoxes * sizeof(VuVec);
     for (i = 0; i < NumReflectionBoxes; i++) {

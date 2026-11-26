@@ -440,7 +440,7 @@ struct CShopRoom {
     void Buy(bool yesno);
     bool CanBuy();
     bool CheckForUnlock(char frontendcheck);
-    void ProcessShelfMove();
+    void ProcessShelfMove(struct gamepad_s *GamePad);
     void InitUpgradeWindow();
     void CleanUpgradeWindow();
     void ChangeState(char state);

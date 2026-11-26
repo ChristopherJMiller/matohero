@@ -435,7 +435,7 @@ struct LevelManager : Thing {
     void ProcessActions();
     GameProgress *GetCurrentProgressTask();
     void SetCurrentProgressPos(VuVec *Pos);
-    void FindReflectionBoxes(VARIPTR *Buffer);
+    void FindReflectionBoxes(VARIPTR *Buffer, VARIPTR *BufferEnd);
     int GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &ReflectionMtx);
     int GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos);
     void ProcessFootPrints();

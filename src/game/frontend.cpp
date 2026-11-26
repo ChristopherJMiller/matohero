@@ -1928,7 +1928,7 @@ done:
 }
 
 // FUNCTION: BIONICLE 0x433bd0
-void CShopRoom::ProcessShelfMove() {
+void CShopRoom::ProcessShelfMove(gamepad_s *GamePad) {
     instNUGCUTSCENE *Cut;
     int Cur;
     int Target;

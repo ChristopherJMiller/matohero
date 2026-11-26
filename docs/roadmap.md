@@ -2117,10 +2117,11 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `NumTargetsWithinBounds`, `AddTheMask`, the profile's unlock readers, `AddOnceOnly`,
       `DayNightStuff::Render`, the resident managers' `ProcessEvenWhenPaused`...); engine 7
       (`DebrisProcessTriggers`, `MtxToQuat`, `AIScriptLoadAllPakFile`, `DebrisSetup2`,
-      `WavReader::Open`, `edptlcbBounceMenu`, `AIRetreatFromDestination2`). Need a header
-      change (the original ends `ret N`: undeclared stack arguments):
-      `CShopRoom::ProcessShelfMove` (99.7%, `ret 4`), `LevelManager::FindReflectionBoxes`
-      (`ret 4`), `WeaponManager::DrawWeaponEffect` (`ret 0xc`). The engine list was checked
+      `WavReader::Open`, `edptlcbBounceMenu`, `AIRetreatFromDestination2`). Afterwards
+      `CShopRoom::ProcessShelfMove(GAMEPAD *)` and `FindReflectionBoxes(Buffer,
+      BufferEnd)` got their missing PS2 parameters (the original ends `ret 4`/`ret 8`) and
+      are exact (`FindReflectionBoxes` also aligns `ReflectionAAMax` like `AAMin`).
+      `DrawWeaponEffect` already had its three: its diff is x87 (`fstp s; fld t; fadd s`). The engine list was checked
       down to ~97.4% (`GUIMaker::DrawChar`); below that, unchecked.
 
 - [x] Fold the placeholder globals inside `Game` (a Sonnet worker, 2026-11-25): all 86 are
