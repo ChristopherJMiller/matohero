@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A stack cookie (`push ecx` plus the cookie check) with no buffer in sight** means a dead
+  buffer local the original declared: declare it (`NUWCHAR x[16]`; `GUI_GetCheatText` 69% to
+  exact).
+- **Folding two .cpp files into one changes inlining**: a getter that was a call starts
+  inlining; wrap the callers in `#pragma inline_depth(0)` (`GUI_GetPirakaUnlock3dA`).
+- **`switch (v + 1)` with cases 2..4 gives `inc eax; sub eax, 2`**; `switch (v)` with 1..3 gives
+  `dec eax` (`GUI_GetShaderVersion`).
 - **A loop MSVC unrolls 4x that the original doesn't**: a `short` counter and no separate
   `if (n > 0)` guard give the original's single count-down loop (`WaterArc::Process` 27% to 59%).
 - **Force the out-of-line call of an inline method at one site** through a member-function

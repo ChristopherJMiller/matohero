@@ -2285,9 +2285,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `GammaSlider`/`BrightSlider`/`ControlChanged`/`MemFlash`/`SilvTotal`/`GoldTotal`/
       `BarMoving` lost `static` (GuiGame2.cpp uses them), `BarState` is LoadingScreen's
       `LegoFinishedCounting` (0x651938); `Profile::FindMemCardSlot` `0x49aa30` moved into
-      profile.cpp. Left: fold GuiGame2.cpp into GuiGame.cpp; ~60 of part 2's stubs below
-      `0x460000` are still stubs (the remaining callbacks); `GUI_DrawRadar`,
-      `GUI_DrawTextTicker`.
+      profile.cpp. Part 4 (a Sonnet worker) folded GuiGame2.cpp into GuiGame.cpp
+      (`GUI_GetPirakaUnlock3dA/B/C` need `#pragma inline_depth(0)` in the merged file) and
+      wrote 34 more callbacks (28 exact: the cheat/shop/level-price/options getters,
+      `ChangeKey`, `DrawCurSelImage`, `LaserMenu`, `TintDeathDraw`...). Left (20 stubs):
+      `StartButtonOnly`, the HUD draws (`DrawHealthIcon`, `DrawBossHealthIcon`,
+      `DrawMaskIcons`, `DrawMaskBar`, `DrawGoldModeBar`, `DrawHealthBar`, `DrawZamorSphere*`,
+      `DrawTempIcon`/`Needle`, `DrawMaskCan`), `WordWrap` (PS2 `DrawWrappedText`),
+      `ProcessStatusScr`, `WaitForKeyPress`, `AcceptControls`, `ControlCodeHandler`,
+      `StatusMaskIcon`, `GUI_DrawRadar`, `GUI_DrawTextTicker`.
 
 - [ ] `game/creature.cpp` part 3 (a Sonnet worker): 15 more exact, the `Poi*` members
       (`PoiAttackSrc`, `PoiObject`, `PoiTarget`, `PoiCollider`, `PoiTurn`, `PoiAttack`...),
