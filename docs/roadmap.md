@@ -2651,6 +2651,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       PUZZLESEGMENT flag at bit 10 is read where the PS2 names say `NoPressButton` but ours
       calls it `NoLockCamera`: one PS2-derived bit name is probably off by one.
 
+- [ ] The last GuiGame.cpp/LoadingScreen.cpp stubs (a Sonnet worker): `GUI_DrawMaskCan`
+      `0x459cc0` 98% (frame 0x10 vs 0x14), `GUI_DrawTextTicker` `0x463400` 51% (3.9 KB, SEH,
+      `GUIStyle Style[2]`; frame layout), `GUIStyle::operator=` `0x462730` (SYNTHETIC)
+      exact. The stub at `0x484e60` was misnamed `GUI_ProcessStatusScr` (that one is
+      `0x45b1f0`): it is the PS2's `LoadingScreenLoop_New(bgprocdofn *, int)`, renamed; the
+      PC's is 5 KB (a 0x244 frame), inlining much more, and calls `0x47f840` or
+      `LoadingScreenLoop_MainIntro`, `LoadingScreenLoop` and `LoadingScreenLoop_NewStatus`.
+      Left: it, `DrawLoadingPiraka` `0x481880`, `LoadingScreenLoop_NewStatus` `0x4841e0`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

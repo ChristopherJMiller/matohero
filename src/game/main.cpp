@@ -345,7 +345,7 @@ void PlayLevel() {
     Game.Pause(0);
     Game.Field43c = 1;
     DAT_00650658 = 0;
-    GUI_ProcessStatusScr(LoadLevelFn, 0);
+    LoadingScreenLoop_New(LoadLevelFn, 0);
     Game.Reset();
     DAT_00652564 = 1;
     ((void (*)(NUFNT *))NuEmptyFolded)(DAT_006524ec);

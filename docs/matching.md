@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`if (a == 10) {timer}` then `if (a == 10 || a == 11) {...}` gives the original's jump
+  threading, which one `||` test doesn't** (`GUI_DrawMaskCan`).
+- **Big local arrays' initialisers run after an early return only when declared after it**;
+  `char s[1024] = {' '}` stores a byte, `= " "` a word (`GUI_DrawTextTicker`).
 - **Ghidra's `FUN_` called with `mov ecx, [global]` inside a method means the source used the
   global object, not `this`** (`PuzzleSegmentCompleted`, `FindPuzzleCutscenes`).
 - **Fields set through one base register (`mov edx, [esi+0xb30]`) mean a local pointer to the

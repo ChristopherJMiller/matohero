@@ -59,7 +59,8 @@ void PlayFMV(char *fname, int skippable, int FinalClear, VARIPTR *BuffStart, VAR
 void PlayLevelFMV(int type);
 void LoadLevelFn(bgprocinfo_s *info);
 void LoadStartFn(bgprocinfo_s *info);
-void GUI_ProcessStatusScr(void (*fn)(bgprocinfo_s *info), int arg);
+/* PS2: LoadingScreenLoop_New(bgprocdofn *, int); the PC inlines much more of it (0x484e60, 5 KB). */
+void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total);
 void PlayLevel();
 void ProcessScreenDump();
 void MainLevelLoop();
