@@ -1154,6 +1154,14 @@ void CreatureManager::Reset() {
  * at 0xb8 is initialised to 0xb8..0xfc, then touched by offset). */
 #define MTL_I(off) (*(unsigned int *)((char *)mtl + (off)))
 
+// FUNCTION: BIONICLE 0x4059e0
+int CreatureManager::GotLOS(Creature *a, Creature *b) {
+    if ((m_LOSTable[a->m_id] & ((unsigned __int64)1 << b->m_id)) != 0) {
+        return 1;
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x419b60
 void CreatureManager::SetLOS(Creature *cr0, Creature *cr1, int b) {
     if (b) {

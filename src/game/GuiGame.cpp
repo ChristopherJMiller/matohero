@@ -2230,6 +2230,10 @@ void GUI_GetAbilityUpgradeText(GUIWindow *caller, void *destination, int param) 
 }
 #pragma inline_depth()
 
+/* Set when a mask's unlock message starts (ShowUnlockMessage 0). */
+// GLOBAL: BIONICLE 0x650724
+static char UnlockMessageShown;
+
 /* The number of achievements the player has (set by the status screen). */
 // GLOBAL: BIONICLE 0x650728
 static int AchieveCount;
@@ -4398,6 +4402,49 @@ static float StatusPulseTimer;
 // GLOBAL: BIONICLE 0x650830
 static char AllSilvCansUnlocked;
 
+/* Starts the status screen's animation for what the level just unlocked (0: a mask, 1: the
+ * characters' pair, 2: the silver canister set, 3: the bonus). */
+// FUNCTION: BIONICLE 0x45d960
+void ShowUnlockMessage(int type) {
+    switch (type) {
+    case 0:
+        MaskCans[9].state = 1;
+        MaskCans[9].x = 320.0f;
+        MaskCans[9].y = 240.0f;
+        MaskCans[9].scale = 0.0f;
+        UnlockMessageShown = 1;
+        break;
+    case 1:
+        if (TheProfile.LevelCompletePendingState > StatusLastComplete) {
+            MaskCans[10].state = 1;
+            MaskCans[10].x = 320.0f;
+            MaskCans[10].y = 240.0f;
+            MaskCans[10].scale = 0.0f;
+            MaskCans[11].state = 1;
+            MaskCans[11].x = 320.0f;
+            MaskCans[11].y = 240.0f;
+            MaskCans[11].scale = 0.0f;
+        }
+        break;
+    case 2:
+        if (MaskCans[12].state == 0) {
+            MaskCans[12].state = 1;
+            MaskCans[12].x = 320.0f;
+            MaskCans[12].y = 240.0f;
+            MaskCans[12].scale = 0.0f;
+        }
+        break;
+    case 3:
+        if (MaskCans[13].state == 0 && Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] != 3) {
+            MaskCans[13].state = 1;
+            MaskCans[13].x = 320.0f;
+            MaskCans[13].y = 240.0f;
+            MaskCans[13].scale = 0.0f;
+        }
+        break;
+    }
+}
+
 // FUNCTION: BIONICLE 0x45da90
 void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
     int SilvCansUnlocked;
@@ -6136,6 +6183,49 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
 }
 
 /* How far the window is from the middle of the list (1 at the start of the visible area, fading to 0). */
+// FUNCTION: BIONICLE 0x49f2c0
+void RadarManager::AddBlip(SHOOTABLE *shoot) {
+    int crit;
+    RadarBlip *blip;
+
+    if (prog != NULL && prog->Task == shoot->Init) {
+        crit = 1;
+    } else {
+        crit = 0;
+        if (show_all == 0) {
+            return;
+        }
+    }
+    blip = AddBlipInternal((VuVec *)&shoot->Mtx.m[3][0], crit);
+    if (blip != NULL) {
+        blip->type = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x49f300
+void RadarManager::AddBlip(ABILITYTRIGGER *trig) {
+    int crit;
+    RadarBlip *blip;
+
+    if (prog != NULL && prog->Task == trig) {
+        crit = 1;
+    } else {
+        crit = 0;
+        if (show_all == 0) {
+            return;
+        }
+    }
+    blip = AddBlipInternal((VuVec *)&trig->Mtx.m[3][0], crit);
+    if (blip != NULL) {
+        blip->type = 3;
+        if (trig->Type == 0) {
+            blip->colour = 4;
+        } else {
+            blip->colour = trig->Type - 1;
+        }
+    }
+}
+
 /* RadarManager::AddBlip: the puzzle segment's canister and trigger, and a creature (PS2:
  * Bionicle.ps2/radar; the PC's are far from the other radar code). */
 // FUNCTION: BIONICLE 0x49f360

@@ -304,6 +304,67 @@ static int GameParamToFloat(AIPACKET *ai, AISCRIPTPROCESS *processor, char *para
     return found;
 }
 
+/* The API object inside a creature (PS2: Creature::apiobj). */
+#define CREATURE_APIOBJ(cr) ((APIOBJECT *)((char *)(cr) + 0x28))
+extern char *DAT_006c89f4;
+extern float DAT_0069a9e8; /* the frame's time step (not FRAMETIME) */
+
+/* The AI's per-frame step of a special move (a jump to the node it is about to reach): it keeps
+ * the node as the goal while it is still good, and drops it when the creature is stuck. The
+ * scene at 0x6c89f4 is only read through its instance table (+0x68, 0x6c bytes each). */
+// FUNCTION: BIONICLE 0x43ac50
+int MidSpecialMove(AISYS_s *aisys, AIPACKET_s *ai, APIOBJECT_s *apiobj) {
+    Creature *cr;
+    AIPATHNODE *node;
+    AIPATH *path;
+    float timer;
+    int valid;
+    int ix;
+
+    cr = (Creature *)apiobj->objptr;
+    timer = cr->SpecialMoveTimer - DAT_0069a9e8;
+    cr->SpecialMoveTimer = timer;
+    if (timer < 0.0f) {
+        cr->SpecialMoveTimer = 0.0f;
+    }
+    if (cr->ai_x218 != NULL) {
+        if (ai->jumpmode == 5 && cr->ContextMove == 1) {
+            ai->jumpmode = 0;
+        }
+        node = (AIPATHNODE *)cr->ai_x218;
+        if (node->on_platform == 0 || (node->flags & 2) == 0) {
+            valid = 0;
+        } else {
+            path = (AIPATH *)cr->ai_pathinfo[0];
+            valid = 1;
+            if (path != NULL) {
+                ix = node - path->nodes;
+                if ((path->updatedpos[ix / 8] & (1 << (ix % 8))) == 0) {
+                    AIPathNodeUpdatePos(aisys, path, node);
+                }
+            }
+            if (cr->ApiGround != 0 && CREATURE_APIOBJ(cr)->platform != -1 && DAT_006c89f4 != NULL) {
+                if (NuSpecialGetInstanceix(&((AIPATHNODE *)cr->ai_x218)->platform) == *(short *)(*(char **)(DAT_006c89f4 + 0x68) + CREATURE_APIOBJ(cr)->platform * 0x6c + 0x4a)) {
+                    valid = 0;
+                }
+            }
+        }
+        if (apiobj->stuck_time > 2.0f || (valid == 0 && cr->ai_insidenodeix == (AIPATHNODE *)cr->ai_x218 - ((AIPATH *)cr->ai_pathinfo[0])->nodes) || (cr->ContextMove != 1 && CREATURE_APIOBJ(cr)->pos.y < ((AIPATHNODE *)cr->ai_x218)->miny)) {
+            cr->ai_x218 = NULL;
+        }
+        node = (AIPATHNODE *)cr->ai_x218;
+        if (node != NULL) {
+            cr->ai_goalp = *(NUVEC *)&node->p;
+            cr->ai_goalr = 0.0f;
+            apiobj->push_priority |= 0x4000;
+            return 1;
+        }
+    }
+    cr->SpecialMoveState[0] = 0;
+    cr->SpecialMoveState[1] = 0;
+    return 0;
+}
+
 /* The locator groups the game always creates: each is a list of locator name prefixes (the
  * first names the group), and the group's index in AiLocatorGroupSys is stored back in id. */
 struct LOCATORGROUPDEF {

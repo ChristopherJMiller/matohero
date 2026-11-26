@@ -55,6 +55,10 @@ extern char *DAT_006509e8;
 extern unsigned int DAT_0064eccc;
 extern VARIPTR *DAT_0064ecd0;
 extern int DAT_005fa70c;
+extern float DAT_005fa708;
+extern NUFNT *DAT_006524ec;
+extern EDUIATTR DAT_006052ec;
+void cbEdMenuDestroy(EDUIMENU *menu, EDUIMENU *parent);
 extern CreatureData CData;
 int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End);
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
@@ -850,6 +854,84 @@ int SpineResidentManager::ProcessCharInst() {
         return 1;
     }
     return 0;
+}
+
+/* The debug menu of the character memory: the area's use, then each character of the level
+ * with the size it takes. It is rebuilt when a load starts or finishes, or every 0.1 s. */
+// FUNCTION: BIONICLE 0x427800
+void CharacterResidentManager::ProcessDebugStuff(NUPAD **Pad) {
+    int i;
+    int Shown[96];
+    char Text[64];
+    EDUIITEM *Item;
+    creaturedata_s **p;
+    int Type;
+    int Active;
+
+    i = 0;
+    if (Game.DebugCharacterLoading != 0) {
+        if (TheDownloadManager->BGLoadTimer != 0 || TheDownloadManager->BGProc != NULL || TheDownloadManager->BGInfo.BGAction != 0) {
+            UpdateMenu = 1;
+            UpdateMenuTimer = DAT_005fa708;
+        }
+        if (UpdateMenuTimer != 0.0f && ProcessTimer(UpdateMenuTimer) != 0) {
+            UpdateMenu = 1;
+        }
+        if (UpdateMenu != 0) {
+            eduiMenuDestroy(DisplayMenu);
+            DisplayMenu = NULL;
+            UpdateMenu = 0;
+        }
+        if (ConsoleId == -1) {
+            ConsoleId = -1;
+        }
+        if (DisplayMenu == NULL) {
+            // STRING: BIONICLE 0x5c9894
+            sprintf(Text, "Wot cre's we got");
+            DisplayMenu = eduiMenuCreate(0x1a4, 200, 200, 200, DAT_006524ec, cbEdMenuDestroy, Text);
+            if (DisplayMenu != NULL) {
+                p = CURLEV->LevelChars;
+                if (RequestArea >= 0) {
+                    // STRING: BIONICLE 0x5c987c
+                    sprintf(Text, "%s %1.2f/%1.2f", CURLEV->CharAreaName[RequestArea],
+                            ((float)BufferPntr.intaddr - (float)BufferStart.intaddr) * 0.00000095367431640625f,
+                            ((float)BufferEnd.intaddr - (float)BufferStart.intaddr) * 0.00000095367431640625f);
+                    Item = eduiMenuAddItem(DisplayMenu, eduiItemSelCreate(0, &DAT_006052ec, 0, 0, NULL, Text));
+                    Item->text_alignment = 2;
+                }
+                for (Type = CURLEV->NumLevelChars; Type > 0; Type--) {
+                    Shown[(*p)->id] = 0;
+                    p++;
+                }
+                p = CURLEV->LevelChars;
+                while (i < CURLEV->NumLevelChars) {
+                    if (*p != NULL && (*p)->CharDef != NULL && Shown[(*p)->id] == 0 && (*p)->LoadType != 0) {
+                        Type = (*p)->LoadType;
+                        Active = Type != 1;
+                        // STRING: BIONICLE 0x5c9870
+                        sprintf(Text, "%s [%1.2f]", (char *)(*(int *)((char *)(*p)->CharDef + 0x44) + *(short *)((char *)(*p)->CharDef + 2)),
+                                Active != 0 ? ((float)(*p)->MemEnd.intaddr - (float)(*p)->MemStart.intaddr) * 0.00000095367431640625f : 0.0f);
+                        if ((*p)->LoadType == 3) {
+                            Item = eduiMenuAddItem(DisplayMenu, eduiItemSelCreate(0, &DAT_006052ec, 0, 0, NULL, Text));
+                            Item->highlight = 1;
+                        } else {
+                            Item = eduiMenuAddItem(DisplayMenu, eduiItemToggleCreate(0, &DAT_006052ec, Active, i, NULL, Text));
+                        }
+                        Item->text_alignment = 0;
+                        Shown[(*p)->id] = 1;
+                    }
+                    i++;
+                    p++;
+                }
+            }
+        }
+        if (DisplayMenu != NULL) {
+            eduiMenuProcess(DisplayMenu, FRAMETIME, *Pad);
+        }
+    } else if (DisplayMenu != NULL) {
+        eduiMenuDestroy(DisplayMenu);
+        DisplayMenu = NULL;
+    }
 }
 
 // FUNCTION: BIONICLE 0x427ba0

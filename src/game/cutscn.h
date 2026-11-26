@@ -13,6 +13,7 @@ extern "C" {
 #include <string.h>
 }
 #include "things.h"
+#include "camera.h"
 #include "DynoSDK/VuVec.h"
 
 /* game/cutscn.cpp (PS2: Bionicle.ps2/cutscn.cpp): the cutscene manager. Names are the
@@ -177,6 +178,13 @@ struct CutInfo {
     void Reset();
 };
 
+/* A matrix with a constructor: the controllers' VuMtx array gets a vector constructor iterator
+ * (the empty constructor 0x48b330, folded into VuVec's: see LoadMtx in LoadingScreen.cpp). */
+struct CutCtrlMtx : VuMtx {
+    CutCtrlMtx();
+};
+#pragma comment(linker, "/alternatename:??0CutCtrlMtx@@QAE@XZ=??0VuVec@@QAE@XZ")
+
 /* The AI's handle on a cutscene (PS2: CutSceneController, 0x1b0). */
 struct CutSceneController {
     float mfTimerInit;
@@ -195,7 +203,7 @@ struct CutSceneController {
         unsigned int miAllFlags;
     };
     char pad_03c[4];
-    VuMtx AIMagnetMtx[4];
+    CutCtrlMtx AIMagnetMtx[4];
     short AIMagnetLocIx[4];
     Creature *AIMagnetCreature[4];
     char pad_158[8];
@@ -203,6 +211,9 @@ struct CutSceneController {
     short AIQueryLocIx;
     char pad_1a2[0x1b0 - 0x1a2];
 
+    CutSceneController() {
+        Reset();
+    }
     int Used() {
         return mpCutscene != NULL || mpCutsceneWait != NULL || NuStrLen(mcUniqueName) != 0;
     }
@@ -293,9 +304,7 @@ struct CutSceneManager : Thing {
     CutSceneManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
     /* 0x08 */ bgprocinfo_s *bgProc;
     /* 0x0c */ CutInfo *LevelCutInfo;
-    /* 0x10 */ char CutCamera[8]; /* BaseCamera (0x90 bytes: its Thing part, then ...) */
-    /* 0x18 */ NUCAMERA *CutCamNuCam; /* CutCamera.NuCam */
-    char CutCameraRest[0xa0 - 0x1c];
+    /* 0x10 */ BaseCamera CutCamera;
     union {
         /* 0xa0 */ int CutCameraInUseCount; /* a countdown while the cutscene fades */
         int Field0a0;

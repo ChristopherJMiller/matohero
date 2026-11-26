@@ -75,6 +75,18 @@ extern int DAT_006076dc;
 // GLOBAL: BIONICLE 0x69aad4
 TargetManager *TheTargetManager;
 
+// FUNCTION: BIONICLE 0x4a5ac0
+int LevelManager::ShootableUsesSpecialObj(SHOOTABLE *Shootable, NUHSPECIAL *Obj) {
+    int i;
+
+    for (i = 0; i < Shootable->NumOriginalObj; i++) {
+        if (Shootable->OriginalObj[i] != NULL && CompareNuSpecialObj(Shootable->OriginalObj[i]->GetNuHSpecial(), Obj) != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x4a5b30
 void TargetManager::RemoveTargetDamage(GUIWindow *window) {
     int i;

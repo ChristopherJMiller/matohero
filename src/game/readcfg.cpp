@@ -1,10 +1,12 @@
 #include "lev.h"
 #include "gamesys.h"
 #include "cutscn.h"
+#include <stdio.h>
 
 extern "C" {
 #include "nustring.h"
 #include "nufpar.h"
+#include "nufile.h"
 }
 
 /* game/readcfg.cpp (PC 0x49f760-0x49fab0): the CFG reader's data pool and helpers. */
@@ -179,6 +181,37 @@ int ParseCFGCtx(char *File, NUFPCOMJMPCTX *Table, void *Data) {
         return 1;
     }
     return 0;
+}
+
+/* The condensed CFG ("<name>c"): loaded into the top of the buffer and parsed from memory. */
+// GLOBAL: BIONICLE 0x670014
+static int condensed;
+
+// FUNCTION: BIONICLE 0x49f990
+int Func_49f990(VARIPTR *Buffer, VARIPTR End, char *File) {
+    char name[256];
+    NUFILE fh;
+    NUFPAR *Fp;
+    unsigned int mem;
+    int size;
+
+    sprintf(name, "%sc", File);
+    mem = (End.intaddr - 0xaeff1) & 0xfffffff0;
+    size = NuFileLoadBuffer(name, (void *)mem, 0xaf000);
+    fh = NuMemFileOpen((void *)mem, size, (NUFILEMODE)0);
+    Fp = NuFParOpen(fh);
+    ParseBufferPtr = Buffer;
+    ParseBufferEnd.intaddr = mem;
+    condensed = 1;
+    NuFParPushCom(Fp, cfgtab_Include);
+    while (NuFParGetLine(Fp) != 0) {
+        NuFParGetWord(Fp);
+        NuFParInterpretWord(Fp);
+    }
+    condensed = 0;
+    NuFParDestroy(Fp);
+    NuFileClose(fh);
+    return 1;
 }
 
 /* PS2: ReadCFG(Ptr, End, Name), reading a file that INCLUDEs the others. */

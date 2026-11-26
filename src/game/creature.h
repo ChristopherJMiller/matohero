@@ -476,7 +476,8 @@ struct Creature {
     /* 0xe94 */ int ShieldHitVfxHandle;
     /* 0xe98 */ float ShieldHitTime;
     /* 0xe9c */ int ForceShieldInvisible;
-    char pad_ea0[0xc];
+    /* 0xea0 */ float SpecialMoveTimer; /* counts down in MidSpecialMove (name ours) */
+    /* 0xea4 */ int SpecialMoveState[2]; /* cleared by MidSpecialMove when the move is over (name ours) */
     /* 0xeac */ float SpecialMoveDist; /* the AI's distance to the connection it is about to jump (PreparingForSpecialMove; name ours) */
     /* 0xeb0 */ float ShowHealthTimer;
     /* 0xeb4 */ float OffPathTime;
@@ -669,6 +670,8 @@ struct Creature {
 
 typedef char CreatureCheck_EvalMtxArray[(int)&((Creature *)0)->EvalMtxArray == 0x440 ? 1 : -1];
 typedef char CreatureCheck_EvalLayerMask[(int)&((Creature *)0)->EvalLayerMask == 0x444 ? 1 : -1];
+typedef char CreatureCheck_SpecialMoveTimer[(int)&((Creature *)0)->SpecialMoveTimer == 0xea0 ? 1 : -1];
+typedef char CreatureCheck_SpecialMoveDist[(int)&((Creature *)0)->SpecialMoveDist == 0xeac ? 1 : -1];
 typedef char CreatureCheck_InvulnerableMtx[(int)&((Creature *)0)->InvulnerableMtx == 0xe50 ? 1 : -1];
 typedef char CreatureCheck_ShieldVfxHandle[(int)&((Creature *)0)->ShieldVfxHandle == 0xe90 ? 1 : -1];
 typedef char CreatureCheck_AngVelY[(int)&((Creature *)0)->AngVelY == 0x830 ? 1 : -1];

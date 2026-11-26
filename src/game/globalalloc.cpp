@@ -1,0 +1,31 @@
+#include "gamesys.h"
+
+/* GlobalAllocator.cpp (PS2: Bionicle.ps2/GlobalAllocator.o): the level buffer's bump pointer. */
+
+extern VARIPTR *DAT_0064ecd0;
+extern unsigned int DAT_0064eccc;
+extern int DAT_0064ecc0;
+extern int DAT_0064ecc4;
+
+// FUNCTION: BIONICLE 0x454f30
+void InitGlobalAllocator(VARIPTR *ptr, VARIPTR end) {
+    int start;
+
+    start = ptr->intaddr;
+    DAT_0064ecd0 = ptr;
+    DAT_0064eccc = end.intaddr;
+    DAT_0064ecc0 = start;
+    DAT_0064ecc4 = end.intaddr - start;
+}
+
+// FUNCTION: BIONICLE 0x454f60
+void *AllocMem16(int size) {
+    void *mem;
+
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+    mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+    DAT_0064ecd0->intaddr += size;
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+    return mem;
+}

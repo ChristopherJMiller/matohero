@@ -5292,6 +5292,55 @@ int FindNearestNodeConnectionInFOV(NUVEC *origin, NUVEC *dir, float minrange, fl
     return 0;
 }
 
+// FUNCTION: BIONICLE 0x443df0
+int SetLocatorInFov(AISYS *aisys, NUVEC *origin, NUVEC *dir, float minrange, float maxrange, int fov, NUVEC *pathpos, AIPATHINFO *pathinfo) {
+    AIPATH *path;
+    AIPATHNODE *a;
+    NUVEC step;
+    NUVEC cur;
+    NUVEC best;
+    NUVEC dv;
+    NUVEC pts[10];
+    float fovdp;
+    float dot;
+    unsigned int n;
+    int i;
+
+    path = pathinfo->path;
+    if (fov <= 0 && fov > 0x8000) {
+        fov = 0x8000;
+    }
+    fovdp = NuTrigTable[((fov + 0x4000) >> 1) & 0x7fff];
+    if (FindNearestNodeConnectionInFOV(origin, dir, minrange, maxrange, (float)fov, pathinfo) != 0) {
+        n = 0;
+        a = &path->nodes[pathinfo->cnx->ix[pathinfo->dir == 0]];
+        NuVecSub(&step, &path->nodes[pathinfo->cnx->ix[pathinfo->dir]].p, &a->p);
+        NuVecScale(&step, &step, 1.0f / 9.0f);
+        cur = a->p;
+        for (i = 10; i != 0; i--) {
+            NuVecSub(&dv, &cur, origin);
+            dv.y = origin->y;
+            NuVecNorm(&dv, &dv);
+            dot = NuVecDot(dir, &dv);
+            if (fovdp < dot) {
+                pts[n] = cur;
+                n++;
+            }
+            if (dot > -1.0f) {
+                best = cur;
+            }
+            NuVecAdd(&cur, &cur, &step);
+        }
+        if (n != 0) {
+            *pathpos = pts[NuRandInt() % n];
+            return 1;
+        }
+        *pathpos = best;
+        return 1;
+    }
+    return 0;
+}
+
 extern "C" LEVELCHARACTERTYPEID *LevelCharacterTypeIDFn;
 extern "C" GLOBALCHARACTERTYPEID *GlobalCharacterTypeIDFn;
 extern "C" LEVELCHARACTERGLOBALID *LevelCharacterGlobalIDFn;

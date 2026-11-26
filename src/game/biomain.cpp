@@ -5,6 +5,9 @@
 #include "folded.h"
 #include "nufile.h"
 #include "nustring.h"
+extern "C" {
+#include "numem.h"
+}
 extern "C" int NOSOUND;
 #include "pcapi.h"
 
@@ -89,6 +92,72 @@ void InputCreateCallback(PC_INPUT_RUNTIME *rt);
 extern VARIPTR *DAT_0064ecd0;
 extern unsigned int DAT_0064eccc;
 extern NUPAD *jpad[2];
+
+/* The default bindings of the PC's input runtime, made when it is created: the commands the
+ * PS2 pad's axes and buttons stand for, and the two keyboard configurations (the keyboard and
+ * mouse together, and the keyboard alone). */
+// FUNCTION: BIONICLE 0x401f20
+void InputCreateCallback(PC_INPUT_RUNTIME *rt) {
+    PC_INPUT_CONFIG *Dest;
+
+    rt->ResetInputRecords();
+    rt->AddInputRecord(3, -1, 6, 0);
+    rt->AddInputRecord(3, -1, 5, 0);
+    rt->AddInputRecord(3, -1, 4, 0);
+    rt->AddInputRecord(3, 6, 3, 0);
+    rt->AddInputRecord(3, 4, 2, 0);
+    rt->AddInputRecord(3, -1, 9, 0);
+    rt->AddInputRecord(3, -1, 10, 0);
+    rt->AddInputRecord(3, 7, 1, 0);
+    rt->AddInputRecord(1, 1, -1, 0);
+    rt->AddInputRecord(2, 1, -1, 0);
+    rt->AddInputRecord(1, 0, -1, 0);
+    rt->AddInputRecord(2, 0, -1, 0);
+    rt->AddInputRecord(1, 3, -1, 0);
+    rt->AddInputRecord(2, 3, -1, 0);
+    rt->AddInputRecord(3, -1, 0xb, 0);
+    rt->AddInputRecord(3, -1, 8, 0);
+    rt->AddInputRecord(3, -1, 0xc, 0);
+    rt->AddInputRecord(3, -1, 0xe, 0);
+    rt->AddInputRecord(3, -1, 0xf, 0);
+    rt->AddInputRecord(3, -1, 0xd, 0);
+    rt->AddInputRecord(1, 2, -1, 0);
+    rt->AddInputRecord(2, 2, -1, 0);
+    rt->AddInputRecord(3, 5, 0, 0);
+    rt->AddInputRecord(3, -1, 7, 0);
+    PC_INPUT_CONFIG KeyboardMouse = {
+        "KeyboardMouse",
+        1,
+        0,
+        0,
+        {0, 0, 0x50, 0x49, 0x44, 0x56, 0x49, 0x44},
+        0xff,
+        0,
+        0,
+        {0, 0, 0, 0, 0},
+        {{0xc, 0x1e, 0x20}, {0xa, 0xc8, 0xd0}, {0xc, 0xcb, 0xcd}, {0xd, 0xc8, 0xd0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+        {{0, 3}, {0, 10}, {6, 2}, {5, 2}, {7, 0x52}, {4, 1}, {4, 0}, {7, 0x39}, {7, 0x9d}, {7, 0xcb}, {7, 0xcd}, {7, 1}, {0, 0x52}, {0, 0x30}, {0, 0x2f}, {0, 0x2e}},
+    };
+    PC_INPUT_CONFIG Keyboard = {
+        // STRING: BIONICLE 0x5c73e8
+        "DeadKeyboard",
+        0,
+        0,
+        0,
+        {0, 0, 0x50, 0x49, 0x44, 0x56, 0x49, 0x44},
+        0,
+        0,
+        0,
+        {0, 0, 0, 0, 0},
+        {{0, 0x1e, 0x20}, {0, 0x11, 0x1f}, {0, 0xcb, 0xcd}, {0, 0xd0, 200}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+        {{0, 0x10}, {0, 0x49}, {0, 2}, {0, 0x37}, {0, 0x48}, {0, 0x4d}, {0, 0x50}, {0, 0x4b}, {0, 0x3b}, {0, 0x1d}, {0, 0x9d}, {0, 0x3c}, {0, 200}, {0, 0xcd}, {0, 0xd0}, {0, 0xcb}},
+    };
+
+    Dest = rt->FindConfigByName(1, "KeyboardMouse");
+    NuMemMove(Dest, &KeyboardMouse, sizeof(PC_INPUT_CONFIG));
+    Dest = rt->FindConfigByName(1, "Keyboard");
+    NuMemMove(Dest, &Keyboard, sizeof(PC_INPUT_CONFIG));
+}
 
 /* Starts the engine with the game's settings, then reads the saved ones (gamma, brightness,
  * volumes, the screen mode) from the PC config. */

@@ -1,3 +1,4 @@
+#include <new>
 #include "cutscn.h"
 
 extern "C" {
@@ -116,12 +117,11 @@ static char DirBuf[256];
 static int ScenePresent(CutInfo *Info, SceneInfo *Scene);
 extern int DAT_0337a3b0;
 
-/* The manager's destructor: the cutscene camera is a BaseCamera member (the header keeps it raw),
+/* The manager's destructor: the cutscene camera is a BaseCamera member (destroyed after the body),
  * its destructor body is 0x402a90. */
 // FUNCTION: BIONICLE 0x41e520
 CutSceneManager::~CutSceneManager() {
     theCutSceneManager = NULL;
-    ((BaseCamera *)&CutCamera)->BaseCamera::~BaseCamera();
 }
 
 // FUNCTION: BIONICLE 0x41e570
@@ -865,7 +865,7 @@ void CutSceneController::SetCutscene(char *pcCutscene, float fTimer) {
                 if (NuStrIStr(type, "aiLock") != 0) {
                     for (j = 0; j < 4; j++) {
                         if (AIMagnetLocIx[j] == -1) {
-                            AIMagnetMtx[j] = *(VuMtx *)loc;
+                            (VuMtx &)AIMagnetMtx[j] = *(VuMtx *)loc;
                             AIMagnetLocIx[j] = i;
                             break;
                         }
@@ -1978,6 +1978,30 @@ static NUGCUTLOCFNDATA CutLocatorFns[7] = {
     {NULL, NULL, NULL, NULL, NULL},
 };
 
+// FUNCTION: BIONICLE 0x421780
+CutSceneManager::CutSceneManager(VARIPTR *Buffer, VARIPTR *BufferEnd) : CutCamera(NULL, NULL) {
+    int size;
+
+    theCutSceneManager = this;
+    Type = (thingtype)5;
+    size = NuMemBlkSize(0x20, 0x14, 0xf);
+    Buffer->intaddr = (Buffer->intaddr + 0xf) & 0xfffffff0;
+    CutSfx::memblk = NuMemBlkCreateEx(0x20, 0x14, 0xf, Buffer->voidptr);
+    Buffer->intaddr += size;
+    Initialise();
+}
+
+// FUNCTION: BIONICLE 0x4218b0
+int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End) {
+    if ((unsigned int)(End.intaddr - Buffer->intaddr) < sizeof(CutInfo)) {
+        CutSceneManager::WeaponCutInfo = NULL;
+        return 0;
+    }
+    MemoryBuffer Mem(Buffer, &End);
+    CutSceneManager::WeaponCutInfo = CreateCutInfo(Mem);
+    return (int)CutSceneManager::WeaponCutInfo;
+}
+
 // FUNCTION: BIONICLE 0x4212f0
 void CutSceneManager::Initialise() {
     CharacterSlot = -1;
@@ -2113,23 +2137,23 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
         }
     }
     if (set_cutscenecammtx != 0) {
-        *(NUMTX *)CutCamNuCam = cutscenecammtx;
+        *(NUMTX *)CutCamera.NuCam = cutscenecammtx;
         if (DAT_006509e8 != NULL) {
             if (((leveldata_s *)DAT_006509e8)->FarPlane > 0.0f) {
-                CutCamNuCam->farclip = ((leveldata_s *)DAT_006509e8)->FarPlane;
+                CutCamera.NuCam->farclip = ((leveldata_s *)DAT_006509e8)->FarPlane;
             }
             if (((leveldata_s *)DAT_006509e8)->NearPlane > 0.0f) {
-                CutCamNuCam->nearclip = ((leveldata_s *)DAT_006509e8)->NearPlane;
+                CutCamera.NuCam->nearclip = ((leveldata_s *)DAT_006509e8)->NearPlane;
             }
         }
         fov = DAT_005fa3d8;
         if (TheProfile.GetPrefWideScreen() != 0) {
             fov = DAT_005fa3d8 * 0.75f;
-            CutCamNuCam->aspect = 0.5625f;
-            CutCamNuCam->fov = (fov + DAT_005fa3d8) * 0.5f;
+            CutCamera.NuCam->aspect = 0.5625f;
+            CutCamera.NuCam->fov = (fov + DAT_005fa3d8) * 0.5f;
         } else {
-            CutCamNuCam->aspect = 0.75f;
-            CutCamNuCam->fov = fov;
+            CutCamera.NuCam->aspect = 0.75f;
+            CutCamera.NuCam->fov = fov;
         }
         SmartTextSetWidescreen(TheProfile.GetPrefWideScreen());
         if (CutCameraInUseCount == 0) {

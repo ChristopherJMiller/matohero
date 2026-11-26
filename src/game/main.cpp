@@ -100,7 +100,7 @@ extern "C" int edppLoadPage(char *file, char list, NUGSCN *base_scene);
 extern "C" void edbitsRegisterSaveFormat(char *general_save_directory, char *general_save_name,
                                          char *general_save_extension, char *level_save_directory,
                                          char *level_save_name, char *level_save_extension);
-void Func_49f990(VARIPTR *Buffer, VARIPTR End, char *File);
+int Func_49f990(VARIPTR *Buffer, VARIPTR End, char *File);
 extern int DAT_00648c40;
 extern char *DAT_006509e8;
 extern float DAT_00652528;

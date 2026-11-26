@@ -782,6 +782,225 @@ void LevelManager::ResetContextMovement() {
     CurrentContextMoveAreaId = -1;
 }
 
+/* Moves the player (Mtx) along the current context movement area and puts the matrix the
+ * movement wants in StraffeMtx. Type 0: between the front and back splines (the way is the
+ * line between the points both give for one position along them); type 1: the same with a
+ * centre spline the player is pulled to; type 2: the player is walked to a point (or to the
+ * interest point). Returns 1 when it set StraffeMtx. */
+// FUNCTION: BIONICLE 0x470a80
+int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
+    CONTEXTMOVEDATA *Area;
+    float fNum;
+    float Half;
+    float K1;
+    float K2;
+    float Diff;
+    float K;
+    float Dot;
+    float Dot2;
+    VuVec *Pos;
+    VuVec *Dir;
+    VuVec *Up;
+    VuVec *Point;
+
+    Area = CurrentContextMoveArea;
+    if (Area != NULL) {
+        if (Area->Type == 1 && Game.GenFlags[0x11] == 0) {
+            Area->Type = 0;
+        } else if (Area->CentreSpline != NULL) {
+            Area->Type = 1;
+        }
+        Area = CurrentContextMoveArea;
+        switch (Area->Type) {
+        case 0: {
+            VuVec B;
+            VuVec A;
+            VuVec C;
+
+            fNum = (float)Area->FrontSpline->NumPoints;
+            Pos = (VuVec *)&Mtx.m[3][0];
+            Half = fNum * 0.5f;
+            K1 = FindBestSplineKVal(Area->FrontSpline, Pos, 0);
+            K2 = FindBestSplineKVal(CurrentContextMoveArea->BackSpline, Pos, 0);
+            Diff = K2 - K1;
+            if (Diff > Half) {
+                Diff = Diff - fNum;
+            } else if (Diff < -Half) {
+                Diff = Diff + fNum;
+            }
+            K = Diff + K1;
+            if (K >= fNum) {
+                K = K - fNum;
+            } else if (K < 0.0f) {
+                K = K + fNum;
+            }
+            FindBestSplinePoint(CurrentContextMoveArea->FrontSpline, K, &A, 0);
+            FindBestSplinePoint(CurrentContextMoveArea->BackSpline, K, &B, 0);
+            if (Game.GenFlags[0xe] != 0) {
+                DrawDebugLine(&A, Pos, 0xff, 0, 2, 2500.0f);
+                DrawDebugLine(&B, Pos, 0xff00, 0, 2, 2500.0f);
+            }
+            C.x = A.x - B.x;
+            C.y = A.y - B.y;
+            C.z = A.z - B.z;
+            NuVecNorm((NUVEC *)&StraffeMtx.m[2][0], (NUVEC *)&C);
+            Dir = (VuVec *)&StraffeMtx.m[2][0];
+            Dir->w = 1.0f;
+            Up = (VuVec *)&StraffeMtx.m[1][0];
+            Up->x = V010.x;
+            Up->y = V010.y;
+            Up->z = V010.z;
+            Up->w = V010.w;
+            NuVecCross((NUVEC *)&StraffeMtx.m[0][0], (NUVEC *)Up, (NUVEC *)Dir);
+            Dot = VuVecDotRel((VuVec *)&StraffeMtx.m[2][0], Pos, &B);
+            if (Dot < 0.0f) {
+                if (CurrentContextMoveAreaFullyEntered == 0.0f) {
+                    FindSplineMtx_90(CurrentContextMoveArea->BackSpline, K2, &V010, &StraffeMtx, 0);
+                    return 1;
+                }
+                StraffeMtx.m[3][0] = B.x;
+                StraffeMtx.m[3][2] = B.z;
+                StraffeMtx.m[3][1] = B.y;
+                StraffeMtx.m[3][3] = B.w;
+                return 1;
+            }
+            Dot2 = VuVecDotRel((VuVec *)&StraffeMtx.m[2][0], Pos, &A);
+            if (Dot2 <= 0.0f) {
+                VuVecAddScale((VuVec *)&StraffeMtx.m[3][0], &B, (VuVec *)&StraffeMtx.m[2][0], Dot);
+                CurrentContextMoveAreaFullyEntered = FRAMETIME + CurrentContextMoveAreaFullyEntered;
+                if (CurrentContextMoveAreaFullyEntered > 1.0f) {
+                    CurrentContextMoveAreaFullyEntered = 1.0f;
+                }
+                return 1;
+            }
+            if (CurrentContextMoveAreaFullyEntered == 0.0f) {
+                FindSplineMtx_90(CurrentContextMoveArea->FrontSpline, K1, &V010, &StraffeMtx, 0);
+                return 1;
+            }
+            StraffeMtx.m[3][0] = A.x;
+            StraffeMtx.m[3][3] = A.w;
+            StraffeMtx.m[3][1] = A.y;
+            StraffeMtx.m[3][2] = A.z;
+            return 1;
+        }
+        case 1: {
+            VuVec B;
+            VuVec A;
+            VuVec D;
+            VuVec C;
+
+            fNum = (float)Area->FrontSpline->NumPoints;
+            Pos = (VuVec *)&Mtx.m[3][0];
+            Half = fNum * 0.5f;
+            K1 = FindBestSplineKVal(Area->FrontSpline, Pos, 0);
+            K2 = FindBestSplineKVal(CurrentContextMoveArea->BackSpline, Pos, 0);
+            Diff = K2 - K1;
+            if (Diff > Half) {
+                Diff = Diff - fNum;
+            } else if (Diff < -Half) {
+                Diff = Diff + fNum;
+            }
+            K = Diff + K1;
+            if (K >= fNum) {
+                K = K - fNum;
+            } else if (K < 0.0f) {
+                K = K + fNum;
+            }
+            FindBestSplinePoint(CurrentContextMoveArea->FrontSpline, K, &A, 0);
+            FindBestSplinePoint(CurrentContextMoveArea->BackSpline, K, &B, 0);
+            D.x = A.x - B.x;
+            D.y = A.y - B.y;
+            D.z = A.z - B.z;
+            NuVecNorm((NUVEC *)&StraffeMtx.m[2][0], (NUVEC *)&D);
+            Dir = (VuVec *)&StraffeMtx.m[2][0];
+            Dir->w = 1.0f;
+            Up = (VuVec *)&StraffeMtx.m[1][0];
+            Up->x = V010.x;
+            Up->y = V010.y;
+            Up->z = V010.z;
+            Up->w = V010.w;
+            NuVecCross((NUVEC *)&StraffeMtx.m[0][0], (NUVEC *)Up, (NUVEC *)Dir);
+            K = FindBestSplineKVal(CurrentContextMoveArea->CentreSpline, Pos, 0);
+            FindBestSplinePoint(CurrentContextMoveArea->CentreSpline, K, &C, 0);
+            if (CurrentContextMoveAreaFullyEntered == 0.0f) {
+                FindSplineMtx_90(CurrentContextMoveArea->CentreSpline, K, &V010, &StraffeMtx, 0);
+            }
+            Dot = VuVecDotRel((VuVec *)&StraffeMtx.m[2][0], Pos, &C);
+            if (CurrentContextMoveAreaFullyEntered != 0.0f) {
+                VuVecAddScale((VuVec *)&StraffeMtx.m[3][0], &C, (VuVec *)&StraffeMtx.m[2][0], (1.0f - CurrentContextMoveAreaFullyEntered) * Dot);
+            }
+            if (Dot >= 0.0f) {
+                CurrentContextMoveAreaFullyEntered = FRAMETIME + CurrentContextMoveAreaFullyEntered;
+                if (CurrentContextMoveAreaFullyEntered > 1.0f) {
+                    CurrentContextMoveAreaFullyEntered = 1.0f;
+                }
+            }
+            if (Game.GenFlags[0xe] != 0) {
+                DrawDebugLine(&A, Pos, 0xff, 0, 2, 2500.0f);
+                DrawDebugLine(&B, Pos, 0xff00, 0, 2, 2500.0f);
+                DrawDebugLine(&C, Pos, 0xff0000, 0, 2, 2500.0f);
+            }
+            return 1;
+        }
+        case 2: {
+            if (Area->ForcedExit != 0) {
+                Point = &Area->PointSpline->Points[1];
+                CurrentContextMoveAreaFullyEntered = 0.0f;
+            } else {
+                Point = &Area->PointSpline->Points[0];
+            }
+            Pos = (VuVec *)&Mtx.m[3][0];
+            VuVec D0 = *Point - *Pos;
+            D0.y = 0.0f;
+            if (CurrentContextMoveAreaFullyEntered == 0.0f && D0.x * D0.x + D0.z * D0.z > 0.09f) {
+                if (Area->Backoff != 0) {
+                    D0.x = D0.x * -1.0f;
+                    D0.y = D0.y * -1.0f;
+                    D0.z = D0.z * -1.0f;
+                }
+                NuVecNorm((NUVEC *)&StraffeMtx.m[2][0], (NUVEC *)&D0);
+                Dir = (VuVec *)&StraffeMtx.m[2][0];
+                Dir->w = 1.0f;
+                Up = (VuVec *)&StraffeMtx.m[1][0];
+                Up->x = V010.x;
+                Up->y = V010.y;
+                Up->z = V010.z;
+                Up->w = V010.w;
+                NuVecCross((NUVEC *)&StraffeMtx.m[0][0], (NUVEC *)Up, (NUVEC *)Dir);
+                *(VuVec *)&StraffeMtx.m[3][0] = *Point;
+                return 1;
+            }
+            CurrentContextMoveAreaFullyEntered = FRAMETIME + CurrentContextMoveAreaFullyEntered;
+            if (CurrentContextMoveAreaFullyEntered > 1.0f) {
+                CurrentContextMoveAreaFullyEntered = 1.0f;
+            }
+            if (Area->InterestSpline != NULL && Area->ForcedInterestPoint != -1) {
+                D0 = Area->InterestSpline->Points[Area->ForcedInterestPoint] - *Pos;
+                if (Area->Backoff != 0) {
+                    D0.x = D0.x * -1.0f;
+                    D0.y = D0.y * -1.0f;
+                    D0.z = D0.z * -1.0f;
+                }
+                NuVecNorm((NUVEC *)&StraffeMtx.m[2][0], (NUVEC *)&D0);
+                Dir = (VuVec *)&StraffeMtx.m[2][0];
+                Dir->w = 1.0f;
+                Up = (VuVec *)&StraffeMtx.m[1][0];
+                Up->x = V010.x;
+                Up->y = V010.y;
+                Up->z = V010.z;
+                Up->w = V010.w;
+                NuVecCross((NUVEC *)&StraffeMtx.m[0][0], (NUVEC *)Up, (NUVEC *)Dir);
+                *(VuVec *)&StraffeMtx.m[3][0] = *Pos;
+                return 1;
+            }
+            NuMtxCopy((NUMTX *)&StraffeMtx, (NUMTX *)&Mtx);
+            return 1;
+        }
+        }
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x4715e0
 void LevelManager::FindContextCamera(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER Spline;
@@ -3755,7 +3974,7 @@ void LevelManager::RenderSkydome() {
         }
         NuMtxCopy((NUMTX *)&mtx, &numtx_identity);
         if (theCutSceneManager != NULL && (theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0)) {
-            Copy3((NUVEC *)&mtx.m[3][0], (NUVEC *)&theCutSceneManager->CutCamNuCam->mtx._30);
+            Copy3((NUVEC *)&mtx.m[3][0], (NUVEC *)&theCutSceneManager->CutCamera.NuCam->mtx._30);
         } else {
             Copy4((VuVec *)&mtx.m[3][0], &DAT_00652cbc->Pos);
         }

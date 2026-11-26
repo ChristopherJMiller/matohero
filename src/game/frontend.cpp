@@ -29,6 +29,7 @@ extern "C" void NuGScnRndr3(NUGSCN *scn);
 extern "C" void NuGScnUpdate(NUGSCN *scn, float dt);
 struct AIMESSAGESYS_s;
 extern "C" AIMESSAGE *SetAIMessage(AIMESSAGESYS_s *sys, char *name, float val, AIMESSAGE *message);
+extern "C" float GetAIMessage(AIMESSAGESYS_s *sys, char *name, AIMESSAGE *message);
 extern "C" void NuRndrClear(int flags, unsigned int colour, float depth);
 int SafeCharBaseCloseCharDef(CHARDEF *CharDef);
 int charbaseSetAnim(CHARINST *i, int state, int flags);
@@ -50,6 +51,11 @@ extern VARIPTR *DAT_0064ecd0;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
 extern char *DAT_0064dc80;
+extern int DAT_00648c64;
+extern int DAT_0064dc4c;
+extern int DAT_0064dc50;
+extern int DAT_0064dc54;
+extern int DAT_0064dc58;
 extern NAMEID CDiffCreNameList[];
 extern void Func_49fa80(VARIPTR *Buffer, VARIPTR End, char *File);
 extern void *Func_49f790(int Size, int Align);
@@ -437,6 +443,15 @@ int MapRoomStuff::Enter() {
     return 1;
 }
 
+// FUNCTION: BIONICLE 0x42fb40
+void MapRoomStuff::BGLoadCallback(DOWNLOADINFO *Info) {
+    MapRoomStuff *Map;
+
+    Map = &TheFrontEnd->MapRoom;
+    Map->LoadTempStuff(Map->Parent->MemSlots);
+    Map->GotTempStuff = 1;
+}
+
 // FUNCTION: BIONICLE 0x42fd70
 int MapRoomStuff::Exit() {
     Active = 0;
@@ -615,6 +630,309 @@ void MapRoomStuff::Render() {
                     TidyMtx(&TempMtx);
                     NuSpecialDrawAt(&NewDoors[i][j], (NUMTX *)&TempMtx);
                     NuSpecialForceMtl(NULL);
+                }
+            }
+        }
+    }
+}
+
+#define LEVINDX(z) (Game.LevelsAvailable->LevelSet[(z) + 2].Indx)
+#define COMPID(i) (Game.LevelsAvailable->CompletionId[i])
+#define CUTINPROGRESS() ((theCutSceneManager->Field0ac != NULL && theCutSceneManager->Field0ac->cutscene->cameras != NULL) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)
+
+/* The map room's per-frame work: which zone and level the player stands in (their splines),
+ * the unlock cutscenes, the vortex jump to a level, the info windows, and the doors' and
+ * vortexes' draw matrices. */
+// FUNCTION: BIONICLE 0x4305f0
+void MapRoomStuff::Process(gamepad_s *GamePad) {
+    int Facing;
+    int Cut;
+    int i;
+    int j;
+    int k;
+    int Id;
+    int Unlocked;
+    int Flag;
+    PUZZLE *Puzzle;
+    GUIWindow *Win;
+    VuVec Dir;
+    VuMtx Cur;
+    VuMtx Draw;
+    float Dot;
+
+    Facing = 0;
+    if (Active == 0) {
+        return;
+    }
+    if (GotTempStuff == 0 && TheDownloadManager->BGLoading() == 0) {
+        DOWNLOADINFO Info;
+
+        Info.Func = BGLoadCallback;
+        Info.BGAction = 8;
+        Info.BGParamA = 0;
+        Info.BGParamB = 0;
+        TheDownloadManager->BGPostRequest(1, &Info);
+    }
+    if (DAT_0064dc40 != 0 && DonorScene != NULL && (DAT_0064dc40 & 1) != 0) {
+        ((void (*)(NUGSCN *))NuEmptyFolded)(DonorScene);
+    }
+    Cut = 0;
+    MapRoomInfoOn = 0;
+    if (LevelSelected == 0) {
+        for (i = 0; i < 8; i++) {
+            if (InsideSpline(ZoneSelectSpline[i], &DAT_00652cbc->Pos) != 0) {
+                ChosenZone = i;
+                break;
+            }
+        }
+        if (ChosenZone != -1 && InsideSpline(NoZoneSelectSpline, &DAT_00652cbc->Pos) != 0) {
+            ChosenZone = -1;
+        }
+        ChosenLevelIndx = -1;
+        if (!CUTINPROGRESS()) {
+            if (ZoneCutTriggerSpline != NULL && InsideSpline(ZoneCutTriggerSpline, &DAT_00652cbc->Pos) != 0) {
+                for (i = 0; i < 8; i++) {
+                    if (TheProfile.PlayedZoneUnlockCutscene[i] == 0 && TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i))) != 0) {
+                        TheProfile.PlayedZoneUnlockCutscene[i] = 1;
+                        theCutSceneManager->Play((CUTSCENE *)ZoneUnlockCuts[i], 0, 1, 0, 0, 0, "Hub_head_key_unlock", -1, 0, 0);
+                        break;
+                    }
+                }
+            }
+        } else {
+            DAT_0064dc4c++;
+        }
+        Cut = 0;
+        if (CUTINPROGRESS()) {
+            Cut = 1;
+        }
+        for (i = 0; i < 8; i++) {
+            if (LevelCutTriggerSpline[i] != NULL && InsideSpline(LevelCutTriggerSpline[i], &DAT_00652cbc->Pos) != 0) {
+                ChosenZone = i;
+                if (Cut == 0) {
+                    for (j = 0; j < 4; j++) {
+                        if (LevelUnlockCuts[i][j] != NULL && TheProfile.PlayedLevelUnlockCutscene[i][j] == 0 && TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i)) + j) != 0) {
+                            TheProfile.PlayedLevelUnlockCutscene[i][j] = 1;
+                            theCutSceneManager->Play((CUTSCENE *)LevelUnlockCuts[i][j], 0, 1, 0, 0, 0, "Hub_head_key_unlock", -1, 0, 0);
+                            Cut = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+            for (j = 0; j < 4; j++) {
+                if (InsideSpline(LevelSelectSpline[i][j], &DAT_00652cbc->Pos) != 0) {
+                    Id = LEVINDX(i) + j;
+                    ChosenLevelIndx = Id;
+                    ChosenZone = i;
+                    Id = COMPID(Id);
+                    Unlocked = TheProfile.GetLevelUnlocked(Id);
+                    if ((Unlocked != 0 && LevelSelectPuzzles[i][j] == 0) || TheProfile.LevelsCompleted[Id] != 0 ||
+                        (LevelSelectPuzzles[i][j] != NULL && TheProfile.GetLevelUnlocked(Id) != 0 && DAT_006517c0->IsPuzzleCompleted(LevelSelectPuzzles[i][j]) != 0)) {
+                        if (NewDoors == NULL || NuSpecialExistsFn(&NewDoors[ChosenZone][j]) == 0) {
+                            Facing = -1;
+                        } else {
+                            NuVecSub((NUVEC *)&Dir, NuSpecialGetPos(&NewDoors[ChosenZone][j]), (NUVEC *)&DAT_00652cbc->Pos);
+                            Dir.y = 0.0f;
+                            NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
+                            Dir.w = 1.0f;
+                            if (0.85f < Dir.x * DAT_00652cbc->TerrMtx().m[2][0] + Dir.y * DAT_00652cbc->TerrMtx().m[2][1] + Dir.z * DAT_00652cbc->TerrMtx().m[2][2]) {
+                                Facing = 1;
+                            }
+                        }
+                        DAT_00652cbc->BlockFireTimer = DAT_00605970;
+                        if (GamePad->MenuActivate && Facing != 0) {
+                            if (NewDoors == NULL || NuSpecialExistsFn(&NewDoors[ChosenZone][j]) == 0 || DAT_00652cbc->CurrentCharacterSlot > 5) {
+                                // STRING: BIONICLE 0x5caaa8
+                                Win = theGuiMaker->FindWindow("Fadeout_Vortex", 1);
+                                vortexChosen = ChosenLevelIndx;
+                                if (Win == NULL) {
+                                    TheFrontEnd->ChangingLevel = 1;
+                                    if (vortexChosen < 0) {
+                                        ChangeLevel("FrontEnd_Hub", 2);
+                                    } else {
+                                        ChangeLevel(vortexChosen, 0);
+                                    }
+                                } else if (!Win->active) {
+                                    theGuiMaker->ActivateWindow("Fadeout_Vortex", 1);
+                                }
+                            } else {
+                                vortexChosen = ChosenLevelIndx;
+                                VuVec Target;
+
+                                Target = *(VuVec *)NuSpecialGetPos(&NewDoors[ChosenZone][j]);
+                                Target.w = 0.0f;
+                                DAT_00652cbc->VortexJump(&Target);
+                            }
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    if (ChosenZone != -1 && (ChosenZone < 6 || ChosenLevelIndx != -1) && TitleWindow != NULL && TitleWindow->active) {
+        TitleWindow->Activate(0);
+    }
+    if (TitleWindow == NULL || !TitleWindow->active) {
+        if (ChosenZone == -1 || ChosenLevelIndx != -1 || ChosenZone > 5) {
+            if (NewZoneSelectWindow->active) {
+                NewZoneSelectWindow->Activate(0);
+                if (ZoneInfoWindow->active) {
+                    ZoneInfoWindow->Activate(0);
+                }
+            }
+        } else if (TheProfile.GetLevelUnlocked(COMPID(LEVINDX(ChosenZone))) == 0 && !NewLevelSelectWindowC->active) {
+            NewLevelSelectWindowC->Activate(1);
+        }
+        if (LevelInfoWindowSpec != NULL && LevelInfoWindowBonus != NULL && LevelInfoWindow != NULL) {
+            i = ChosenLevelIndx;
+            if (Game.LevelsAvailable->BonusStage[i] == 0) {
+                Id = COMPID(i);
+                if (Id >= 1 && Id <= 0x18 && Id % 4 == 0) {
+                    Win = LevelInfoWindowSpec;
+                    Flag = !NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0;
+                } else if (Game.LevelsAvailable->LevelSetSlot[i] == 8) {
+                    Win = LevelInfoWindowSpec;
+                    Flag = !NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0;
+                } else {
+                    Win = LevelInfoWindow;
+                    Flag = !NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0;
+                }
+            } else {
+                Win = LevelInfoWindowBonus;
+                Flag = !NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[COMPID(i)] != 0;
+            }
+            Win->Activate(Flag);
+        }
+        if (ChosenLevelIndx == -1) {
+            if (LevelInfoWindowSpec != NULL && LevelInfoWindowSpec->active) {
+                LevelInfoWindowSpec->Activate(0);
+            }
+        }
+        if (ChosenLevelIndx == -1) {
+            if (LevelInfoWindowBonus != NULL && LevelInfoWindowBonus->active && 0.15f < LevelInfoWindowBonus->age) {
+                LevelInfoWindowBonus->Activate(0);
+            }
+        }
+        if (ChosenLevelIndx == -1) {
+            if (NewLevelSelectWindowA->active) {
+                NewLevelSelectWindowA->Activate(0);
+            }
+        } else {
+            if (!NewLevelSelectWindowA->active && !NewZoneSelectWindow->active) {
+                NewLevelSelectWindowA->Activate(1);
+            }
+            if (LevelSelected == 0) {
+                Id = COMPID(ChosenLevelIndx);
+                if (TheProfile.GetLevelUnlocked(Id) == 0) {
+                    if (!NewLevelSelectWindowC->active) {
+                        NewLevelSelectWindowC->Activate(1);
+                    }
+                } else {
+                    i = ChosenLevelIndx;
+                    j = LEVINDX(ChosenZone);
+                    if ((TheProfile.GetLevelUnlocked(Id) != 0 || TheProfile.LevelsCompleted[Id] != 0 ||
+                         LevelSelectPuzzles[ChosenZone][i - j] == NULL || DAT_006517c0->IsPuzzleCompleted(LevelSelectPuzzles[ChosenZone][i - j]) != 0) &&
+                        !NewLevelSelectWindowB->active && Facing != 0) {
+                        NewLevelSelectWindowB->Activate(1);
+                    }
+                }
+            }
+        }
+        if (ZoneWindowOn != NULL) {
+            Flag = 0;
+            if (ChosenZone < 0 || ChosenZone > 5 || InsideSpline(ZoneWindowOn, &DAT_00652cbc->Pos) == 0 || ZoneDirections[ChosenZone] == NULL ||
+                DAT_00652cbc->Pos.y <= -12.0f) {
+                if (ZoneInfoWindow != NULL && ZoneInfoWindow->active) {
+                    ZoneInfoWindow->Activate(0);
+                }
+                if (NewZoneSelectWindow != NULL) {
+                    if (NewZoneSelectWindow->active) {
+                        NewZoneSelectWindow->Activate(0);
+                    }
+                    Flag = 1;
+                }
+            } else {
+                VuVec ZoneDir;
+
+                ZoneDir = *ZoneDirections[ChosenZone]->Points;
+                Dir = ZoneDir - DAT_00652cbc->Pos;
+                NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
+                Dir.w = 1.0f;
+                Dot = DAT_00652cbc->TerrMtx().m[2][0] * Dir.x + DAT_00652cbc->TerrMtx().m[2][2] * Dir.z + DAT_00652cbc->TerrMtx().m[2][1] * Dir.y;
+                if (!NewZoneSelectWindow->active && !NewLevelSelectWindowA->active && !NewLevelSelectWindowB->active) {
+                    NewZoneSelectWindow->Activate(1);
+                }
+                if (0.65f < Dot && Cut == 0 && ZoneInfoWindow != NULL && !NewLevelSelectWindowA->active && !NewLevelSelectWindowB->active &&
+                    !NewLevelSelectWindowC->active) {
+                    ZoneInfoWindow->Activate(1);
+                } else if (ZoneInfoWindow != NULL) {
+                    ZoneInfoWindow->Activate(0);
+                }
+            }
+        }
+    }
+    if ((ZoneInfoWindow != NULL && ZoneInfoWindow->active) || (LevelInfoWindowSpec != NULL && LevelInfoWindowSpec->active) ||
+        (LevelInfoWindowBonus != NULL && LevelInfoWindowBonus->active) || (LevelInfoWindow != NULL && LevelInfoWindow->active)) {
+        MapRoomInfoOn = 1;
+    }
+    if (LevelSelected != 0) {
+        TheFrontEnd->ChangingLevel = 1;
+        i = ChosenLevelIndx;
+        if (i < 0) {
+            i = vortexChosen;
+        }
+        ChangeLevel(i, 0);
+    }
+    for (i = 0; i < 8; i++) {
+        for (j = 0; j < 4; j++) {
+            if (NuSpecialExistsFn(&LevelVortex[i][j]) != 0) {
+                Unlocked = TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i)) + j);
+                NuSpecialSetVisibility(&LevelVortex[i][j], Unlocked != 0);
+                Id = COMPID(LEVINDX(i)) + j;
+                if (TheProfile.LevelsCompleted[Id] == 0) {
+                    if (TheProfile.GetLevelUnlocked(Id) == 0) {
+                        NuSpecialSetDrawMtx(&LevelVortex[i][j], (NUMTX *)&BaseVortexDrawMtx[i][j]);
+                    }
+                } else {
+                    NuSpecialSetDrawMtx(&LevelVortex[i][j], NuSpecialGetMtx(&LevelVortex[i][j]));
+                }
+            }
+            if (NuSpecialExistsFn(&NewDoors[i][j]) != 0) {
+                Id = COMPID(LEVINDX(i));
+                if (TheProfile.LevelsCompleted[j + Id] == 0) {
+                    if (TheProfile.GetLevelUnlocked(Id + j) == 0) {
+                        NuSpecialSetDrawMtx(&NewDoors[i][j], (NUMTX *)&BaseDoorDrawMtx[i][j]);
+                    } else if (DAT_0064dc58 != 0 || (LevelSelectPuzzles[i][j] != NULL && DAT_006517c0->IsPuzzleCompleted(LevelSelectPuzzles[i][j]) != 0)) {
+                        Cur = *(VuMtx *)NuSpecialGetMtx(&NewDoors[i][j]);
+                        Draw = *(VuMtx *)NuSpecialGetDrawMtx(&NewDoors[i][j]);
+                        NewSeekHalfLife((VuVec *)&Draw.m[0][0], (VuVec *)&Cur.m[0][0], CALCPOW_0_2f);
+                        NewSeekHalfLife((VuVec *)&Draw.m[1][0], (VuVec *)&Cur.m[1][0], CALCPOW_0_2f);
+                        NewSeekHalfLife((VuVec *)&Draw.m[2][0], (VuVec *)&Cur.m[2][0], CALCPOW_0_2f);
+                        TidyMtx(&Draw);
+                        NuSpecialSetDrawMtx(&NewDoors[i][j], (NUMTX *)&Draw);
+                    }
+                } else {
+                    NuSpecialSetDrawMtx(&NewDoors[i][j], NuSpecialGetMtx(&NewDoors[i][j]));
+                }
+            }
+        }
+    }
+    if (DAT_0064dc54 != 0) {
+        for (i = 0; i < 8; i++) {
+            for (j = 0; j < 4; j++) {
+                if (NuSpecialExistsFn(&LevelVortex[i][j]) != 0) {
+                    NuSpecialSetVisibility(&LevelVortex[i][j], 0);
+                }
+            }
+        }
+    }
+    if (DAT_0064dc50 != 0) {
+        for (i = 0; i < 8; i++) {
+            for (j = 0; j < 4; j++) {
+                if (NuSpecialExistsFn(&LevelVortex[i][j]) != 0) {
+                    NuSpecialSetVisibility(&LevelVortex[i][j], 1);
                 }
             }
         }
@@ -2321,6 +2639,64 @@ int PlayGRoomStuff::PirCutFinished(int id) {
         return 1;
     }
     return 0;
+}
+
+/* The background load of a beach cutscene: the three Piraka it needs (their AI messages say which). */
+// FUNCTION: BIONICLE 0x434b00
+void PlayGRoomStuff::BgLoadCutScene(DOWNLOADINFO *Info) {
+    int Id;
+    char Name[64];
+    int PirA;
+    int PirB;
+    int PirC;
+    CutSceneInfo *Csi;
+    char *File;
+
+    Id = Info->BGParamA;
+    if (Id != 0) {
+        File = ConvertIdToName(PirCutList, Id);
+        TheFrontEnd->MemSlots[0].BufferPntr = TheFrontEnd->MemSlots[0].BufferStart;
+        PircsInfo.OverrideBuff = &TheFrontEnd->MemSlots[0].BufferPntr;
+        PircsInfo.OverrideBuffEnd = TheFrontEnd->MemSlots[0].BufferEnd;
+        PircsInfo.file = File;
+        PircsInfo.rate = 30.0f;
+        PirCutInfo.cutSceneInfo.head = NULL;
+        PirCutInfo.cutSceneInfo.tail = NULL;
+        PirCutInfo.cutSceneInfo.m_count = 0;
+        Csi = &PircsInfo;
+        Csi->next = NULL;
+        Csi->prev = PirCutInfo.cutSceneInfo.tail;
+        if (PirCutInfo.cutSceneInfo.tail != NULL) {
+            PirCutInfo.cutSceneInfo.tail->next = Csi;
+        }
+        PirCutInfo.cutSceneInfo.tail = Csi;
+        if (PirCutInfo.cutSceneInfo.head == NULL) {
+            PirCutInfo.cutSceneInfo.head = Csi;
+        }
+        PirCutInfo.cutSceneInfo.m_count++;
+        // STRING: BIONICLE 0x5cad10
+        sprintf(Name, "Thok_lod");
+        DAT_00648c64 = 1;
+        // STRING: BIONICLE 0x5cad00
+        PirA = (int)GetAIMessage(AIMESSAGES, "PirakaNeededA", NULL);
+        // STRING: BIONICLE 0x5cacf0
+        PirB = (int)GetAIMessage(AIMESSAGES, "PirakaNeededB", NULL);
+        // STRING: BIONICLE 0x5cace0
+        PirC = (int)GetAIMessage(AIMESSAGES, "PirakaNeededC", NULL);
+        PircsInfo.search[0] = ConvertIdToName(PirCreList, 1);
+        PircsInfo.replace[0] = ConvertIdToName(PirAIList, PirA);
+        PircsInfo.search[1] = ConvertIdToName(PirCreList, 2);
+        PircsInfo.replace[1] = ConvertIdToName(PirAIList, PirB);
+        PircsInfo.search[2] = ConvertIdToName(PirCreList, 3);
+        PircsInfo.replace[2] = ConvertIdToName(PirAIList, PirC);
+        PircsInfo.lastminutefixup = 0;
+        PircsInfo.Loaded = 0;
+        theCutSceneManager->LoadCutScenes(&PirCutInfo, 0, NULL);
+        theCutSceneManager->CheckProxies();
+        instPirCs = PircsInfo.GetLevelCutSceneInst((MemoryBuffer &)PirCutInfo.Mem);
+        DAT_00648c64 = 0;
+    }
+    CutSceneLoadingId = Id;
 }
 
 // FUNCTION: BIONICLE 0x432390

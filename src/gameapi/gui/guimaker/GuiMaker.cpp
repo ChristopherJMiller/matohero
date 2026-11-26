@@ -4454,3 +4454,8 @@ void GUIImage::Load(int set, VARIPTR *Pntr, VARIPTR *End) {
         NuMtlUpdate((NUMTL *)mtl);
     }
 }
+
+// FUNCTION: BIONICLE 0x41d8f0
+void *GuiMemBuf::MemAllocCall(unsigned int Size, int Align, int Clear) {
+    return MemAlloc(Size, Align, Clear);
+}

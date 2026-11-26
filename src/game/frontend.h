@@ -240,6 +240,7 @@ struct MapRoomStuff {
     void Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer, VARIPTR *BufferEnd);
     void Render();
     void Process(gamepad_s *GamePad);
+    static void BGLoadCallback(DOWNLOADINFO *Info);
 };
 
 struct ButtonWall {

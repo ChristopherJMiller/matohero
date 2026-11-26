@@ -26,7 +26,7 @@ pipwindow_s *PicInPic::NextWindow(int Mask, int Compare) {
         if (GameDebug.CameraEnabled != 0) {
             MainWindow.Cam = DebugCam;
         } else if (theCutSceneManager != NULL && theCutSceneManager->CutCameraInUseCount == 3) {
-            MainWindow.Cam = (BaseCamera *)theCutSceneManager->CutCamera;
+            MainWindow.Cam = &theCutSceneManager->CutCamera;
         } else {
             MainWindow.Cam = (BaseCamera *)DAT_0063a2cc;
         }
