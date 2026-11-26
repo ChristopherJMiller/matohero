@@ -5210,6 +5210,68 @@ GAMEACT(FollowSpline) {
     return 1;
 }
 
+/* The nearest node of the opponent's path in view, and its nearest connection. */
+// FUNCTION: BIONICLE 0x443bf0
+int FindNearestNodeConnectionInFOV(NUVEC *origin, NUVEC *dir, float minrange, float maxrange, float fov, AIPATHINFO *pathinfo) {
+    AIPATHNODE *node;
+    AIPATHNODE *nearest_node;
+    AIPATHCNX *cnx;
+    AIPATHCNX *nearest_cnx;
+    AIPATH *path;
+    NUVEC dv;
+    float nearest_dist;
+    float d2;
+    float minrange2;
+    float fovdp;
+    float inv;
+    int i;
+
+    if (fov <= 0.0f && fov > 32768.0f) {
+        fov = 32768.0f;
+    }
+    fovdp = NuTrigTable[((int)(fov + 16384.0f) >> 1) & 0x7fff];
+    path = pathinfo->path;
+    minrange2 = minrange * minrange;
+    nearest_dist = maxrange * maxrange;
+    nearest_node = NULL;
+    for (i = 0; i < path->nnodes; i++) {
+        node = &path->nodes[i];
+        NuVecSub(&dv, &node->p, origin);
+        d2 = NuVecMagSqr(&dv);
+        if (d2 < nearest_dist && d2 > minrange2) {
+            inv = 1.0f / NuFsqrt(d2);
+            NuVecScale(&dv, &dv, inv);
+            if (fovdp < NuVecDot(dir, &dv) && pathinfo->path->routes[pathinfo->cnx->ix[0]][i] != 0xff && (node->appflags & 2) == 0) {
+                nearest_node = node;
+                nearest_dist = d2;
+            }
+        }
+    }
+    if (nearest_node != NULL) {
+        nearest_cnx = NULL;
+        for (i = 0; i < nearest_node->ncnx; i++) {
+            cnx = nearest_node->cnxs[i];
+            node = &path->nodes[cnx->ix[0]];
+            if (node == nearest_node) {
+                node = &path->nodes[cnx->ix[1]];
+            }
+            NuVecSub(&dv, &node->p, origin);
+            d2 = NuVecMagSqr(&dv);
+            if (d2 < nearest_dist) {
+                nearest_dist = d2;
+                nearest_cnx = cnx;
+            }
+        }
+        if (nearest_cnx != NULL) {
+            pathinfo->onpath = 1;
+            pathinfo->cnx = nearest_cnx;
+            pathinfo->dir = 0;
+        }
+        return 1;
+    }
+    return 0;
+}
+
 extern "C" LEVELCHARACTERTYPEID *LevelCharacterTypeIDFn;
 extern "C" GLOBALCHARACTERTYPEID *GlobalCharacterTypeIDFn;
 extern "C" LEVELCHARACTERGLOBALID *LevelCharacterGlobalIDFn;

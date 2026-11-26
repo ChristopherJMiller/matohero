@@ -20,6 +20,7 @@
 #include "Geoms/Geom.h"
 #include "Entities/RigidBody.h"
 #include "Engine/DynoScene.h"
+#include "Engine/RigidMass.h"
 #include "Entities/SpecialObj.h"
 #include "edlevel/edobject.h"
 
@@ -38,6 +39,7 @@ extern "C" {
 #include "nuqfnt.h"
 #include "nuvec.h"
 #include "nutrig.h"
+#include "nufloat.h"
 #include "gcutscn.h"
 #include "rtl/rtl.h"
 #include "vfx/vfx_sys.h"
@@ -62,6 +64,7 @@ extern char *DAT_0064dc80;
 extern FPSPlayer *DAT_00652cbc;
 extern GUIMaker *theGuiMaker;
 extern int DAT_006517c4;
+extern int DAT_006517c8;
 extern int DAT_006517d8;
 extern int DAT_006517dc;
 extern int *DAT_0064dc44;
@@ -147,6 +150,7 @@ inline void *operator new(unsigned int, void *p) throw() {
 #define PL_F(off) (*(float *)((char *)DAT_00652cbc + (off)))
 #define AISYS (*(void **)(DAT_0064dc80 + 0x1564))
 
+extern VuVecData v0m10;
 // FUNCTION: BIONICLE 0x46df70
 int CutSceneManager::Func_46df70() {
     if (Field0ac != NULL && *(int *)(*(char **)((char *)Field0ac + 0x58) + 0x10) != 0 && Field0a0 == 0 && Field0a4 == 0) {
@@ -169,6 +173,86 @@ static int GetAbilityType(char *Name) {
             return 3;
         }
         return 2;
+    }
+    return 1;
+}
+
+extern float CALCPOW_0_2f;
+
+// FUNCTION: BIONICLE 0x472e50
+int LevelManager::GetClimbStrafeMtx(VuMtx &PlayerMtx, ABILITYTRIGGER *Trigger, int ClimbStrafeMode, float LookAhead, VuMtx &StrafeMtx) {
+    VuVec LeftPos;
+    VuVec RightPos;
+    VuVec LeftPosAhead;
+    VuVec RightPosAhead;
+    VuVec Dir;
+    float DotLeft;
+    float DotRight;
+    int ClosestAlgorithm;
+    float KValLeft;
+    float KValRight;
+    VuVec *Up;
+    VuVec *Side;
+
+    if (ClimbStrafeMode != 3 && ClimbStrafeMode != 4) {
+        if (ClimbStrafeMode == 1) {
+            *(VuVec *)&StrafeMtx.m[2][0] = *(VuVec *)&v010;
+        } else if (ClimbStrafeMode == 2) {
+            *(VuVec *)&StrafeMtx.m[2][0] = *(VuVec *)&v0m10;
+        } else {
+            *(VuVec *)&StrafeMtx.m[2][0] = *(VuVec *)&v010;
+        }
+        NuVecCross((NUVEC *)&StrafeMtx.m[0][0], (NUVEC *)&PlayerMtx.m[1][0], (NUVEC *)&StrafeMtx.m[2][0]);
+        NuVecNorm((NUVEC *)&StrafeMtx.m[0][0], (NUVEC *)&StrafeMtx.m[0][0]);
+        StrafeMtx.m[0][3] = 1.0f;
+        NuVecCross((NUVEC *)&StrafeMtx.m[1][0], (NUVEC *)&StrafeMtx.m[2][0], (NUVEC *)&StrafeMtx.m[0][0]);
+        return 1;
+    }
+    if (Trigger == NULL) {
+        return 0;
+    }
+    ClosestAlgorithm = 0;
+    if (ClimbStrafeMode == 4) {
+        ClosestAlgorithm = 1;
+    }
+    KValLeft = FindBestSplineKVal(Trigger->ClimbStrafeSpline[0], (VuVec *)&PlayerMtx.m[3][0], &PlayerMtx, 3.0f, 1, ClosestAlgorithm);
+    KValRight = FindBestSplineKVal(Trigger->ClimbStrafeSpline[1], (VuVec *)&PlayerMtx.m[3][0], &PlayerMtx, 3.0f, 1, ClosestAlgorithm);
+    FindBestSplinePoint(Trigger->ClimbStrafeSpline[0], KValLeft + LookAhead, &LeftPosAhead, 0);
+    FindBestSplinePoint(Trigger->ClimbStrafeSpline[1], KValRight + LookAhead, &RightPosAhead, 0);
+    FindBestSplinePoint(Trigger->ClimbStrafeSpline[0], KValLeft, &LeftPos, 0);
+    FindBestSplinePoint(Trigger->ClimbStrafeSpline[1], KValRight, &RightPos, 0);
+    Dir.x = RightPosAhead.x - LeftPosAhead.x;
+    Dir.y = RightPosAhead.y - LeftPosAhead.y;
+    Dir.z = RightPosAhead.z - LeftPosAhead.z;
+    Up = (VuVec *)&PlayerMtx.m[1][0];
+    VuVecScaleAccum(&Dir, Up, -(Up->x * StrafeMtx.m[0][0] + Up->y * StrafeMtx.m[0][1] + Up->z * StrafeMtx.m[0][2]));
+    NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
+    Dir.w = 1.0f;
+    NewSeekHalfLife((VuVec *)&StrafeMtx.m[0][0], &Dir, CALCPOW_0_2f);
+    NuVecNorm((NUVEC *)&StrafeMtx.m[0][0], (NUVEC *)&StrafeMtx.m[0][0]);
+    StrafeMtx.m[0][3] = 1.0f;
+    NuVecCross((NUVEC *)&StrafeMtx.m[2][0], (NUVEC *)&StrafeMtx.m[0][0], (NUVEC *)Up);
+    Side = (VuVec *)&StrafeMtx.m[2][0];
+    NuVecNorm((NUVEC *)Side, (NUVEC *)Side);
+    Side->w = 1.0f;
+    NuVecCross((NUVEC *)&StrafeMtx.m[1][0], (NUVEC *)Side, (NUVEC *)&StrafeMtx.m[0][0]);
+    DotLeft = VuVecDotRel((VuVec *)&StrafeMtx.m[0][0], &LeftPos, (VuVec *)&PlayerMtx.m[3][0]);
+    DotRight = VuVecDotRel((VuVec *)&StrafeMtx.m[0][0], &RightPos, (VuVec *)&PlayerMtx.m[3][0]);
+    if (DotLeft > 0.0f) {
+        VuVecScaleAccum((VuVec *)&PlayerMtx.m[3][0], (VuVec *)&StrafeMtx.m[0][0], DotLeft);
+    } else if (DotRight < 0.0f) {
+        VuVecScaleAccum((VuVec *)&PlayerMtx.m[3][0], (VuVec *)&StrafeMtx.m[0][0], DotRight);
+    } else {
+        *(VuVec *)&StrafeMtx.m[3][0] = *(VuVec *)&PlayerMtx.m[3][0];
+    }
+    if (Game.GenFlags[0xe] != 0) {
+        DrawDebugLine(&LeftPos, (VuVec *)&PlayerMtx.m[3][0], 0xffffff, 0, 2, 2500.0f);
+        DrawDebugLine(&RightPos, (VuVec *)&PlayerMtx.m[3][0], 0xffffff, 0, 2, 2500.0f);
+        DrawDebugLine(&LeftPosAhead, (VuVec *)&PlayerMtx.m[3][0], 0xff, 0, 2, 2500.0f);
+        DrawDebugLine(&RightPosAhead, (VuVec *)&PlayerMtx.m[3][0], 0xff00, 0, 2, 2500.0f);
+        DrawDebugSphere((VuVec *)&StrafeMtx.m[0][0], 1.0f, 0xff0000, 0, 2, 2500.0f);
+        DrawSpline(Trigger->ClimbStrafeSpline[0], 0.2f, 0xff0000, 0xff0000, 0, 2, 2500.0f);
+        DrawSpline(Trigger->ClimbStrafeSpline[1], 0.2f, 0xff0000, 0xff0000, 0, 2, 2500.0f);
     }
     return 1;
 }
@@ -1732,6 +1816,61 @@ void LevelManager::ProcessFootPrints() {
     }
 }
 
+/* The masked-copy absolute value (the original's two-register form). */
+static __inline float AbsCopy(float f) {
+    int i = *(int *)&f & 0x7fffffff;
+    return *(float *)&i;
+}
+
+/* AddJiggy's view cone: the sideways slope, the width scale and the far limit. */
+// GLOBAL: BIONICLE 0x604af4
+static float JiggyMaxSlope = 0.45f;
+// GLOBAL: BIONICLE 0x604af8
+static float JiggyWidthScale = 0.7f;
+// GLOBAL: BIONICLE 0x604afc
+static float JiggyFarZ = 50.0f;
+
+// FUNCTION: BIONICLE 0x474280
+void LevelManager::AddJiggy(PUZZLESEGMENT *Seg) {
+    VuVec LocalPos;
+    float Dist2DX;
+
+    if (TheJiggyManager != NULL && !Seg->NoJiggy && Seg->Trigger.Mtx != NULL) {
+        NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&Seg->Trigger.Mtx->m[3][0], (NUMTX *)&DAT_00652cbc->UseCamMtx);
+        if (LocalPos.z > 2.0f && LocalPos.z < JiggyFarZ) {
+            Dist2DX = AbsCopy(LocalPos.x) / (JiggyWidthScale * LocalPos.z);
+            if (Dist2DX < 1.0f) {
+                if (AbsCopy(LocalPos.y / LocalPos.z) < JiggyMaxSlope) {
+                    TheJiggyManager->AddJiggy(Seg, 1.0f - Dist2DX);
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x475d80
+void LevelManager::PlantPuzzle(SHOOTABLE *shoot) {
+    float dist;
+    VuVec down;
+    VuVec start;
+
+    if (shoot->ToPuzzle != NULL && !shoot->ToPuzzle->MovedToRoot) {
+        down.Set(0.0f, -1.0f, 0.0f);
+        dist = 10.0f;
+        start = *(VuVec *)&shoot->Mtx.m[3][0];
+if (start == *(VuVec *)&v000) {
+            shoot->ToPuzzle->Progress = shoot->ToPuzzle->NumSegments;
+            shoot->ToPuzzle->Complete = 1;
+            return;
+        }
+        SceneMgr->RayCast(start, down, dist, 2, NULL);
+        shoot->ToPuzzle->Pos = *(VuVec *)&shoot->Mtx.m[3][0];
+        shoot->ToPuzzle->Pos.y -= dist;
+        shoot->ToPuzzle->RootOffset = dist;
+        shoot->ToPuzzle->MovedToRoot = 1;
+    }
+}
+
 // FUNCTION: BIONICLE 0x474210
 void LevelManager::RenderFootPrints() {
     FOOTPRINT *Foot;
@@ -2532,6 +2671,122 @@ void LevelManager::ResetPuzzlesForCheckpoint(int Indx) {
     for (; Puzzle != NULL; Puzzle = Puzzle->Next) {
         if (Puzzle->ResetToCheckpointName != NULL && (Name == NULL || NuStrICmp(Name, Puzzle->ResetToCheckpointName) <= 0)) {
             ResetPuzzle(Puzzle, -1);
+        }
+    }
+}
+
+/* ShootableDamage's constants: the wobble scale and limit, and how long a hit flashes. */
+// GLOBAL: BIONICLE 0x604a9c
+static float ShootableFlashTime = 0.2f;
+// GLOBAL: BIONICLE 0x604b18
+static float ShootableWobbleScale = 0.1f;
+// GLOBAL: BIONICLE 0x604b1c
+static float ShootableWobbleMax = 0.5f;
+
+// FUNCTION: BIONICLE 0x47c180
+void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int DamageType, int SubTargetId, TargetInfo *Aggressor, int Flags, VuVec *Impulse) {
+    int KillAllType;
+    SHOOTABLE *Match;
+    float OldHits;
+    float WobbleDelta;
+    EditorObject *Obj;
+    int TriggerVal;
+    int j;
+
+    KillAllType = 0;
+    OldHits = (float)Shootable->Hits;
+    if ((char)DamageType < 0) {
+        return;
+    }
+    if (Shootable->ReadyToGrow) {
+        if (!(DamageType & 0x100000)) {
+            return;
+        }
+    } else {
+        if (Shootable->Init->NotVulnerable & DamageType) {
+            return;
+        }
+        if (Shootable->Growing) {
+            return;
+        }
+        if (!(Shootable->Init->Vulnerable & DamageType)) {
+            return;
+        }
+    }
+    if (Shootable->Hits > 0 && Shootable->Active != 0) {
+        if (Shootable->OriginalObj != NULL) {
+            Obj = *Shootable->OriginalObj;
+            if (Obj->Type == 3 && Impulse != NULL) {
+                /* The Rigid's body (Rigid isn't declared yet; its Body is at +0x10). */
+                (*(RigidBody **)((char *)Obj + 0x10))->WakeUp();
+                if ((*(RigidBody **)((char *)Obj + 0x10))->MyRigidMass != NULL) {
+                    (*(RigidBody **)((char *)Obj + 0x10))->MyRigidMass->ApplyImpulseForce(*Impulse);
+                }
+            }
+        }
+        if (!Shootable->ReadyToGrow) {
+            WobbleDelta = (float)DamageAmount * Shootable->Init->WobbleScale * ShootableWobbleScale;
+            if (Shootable->WobbleTime == 0.0f) {
+                Shootable->WobbleTime = FRAMETIME + Game.LevelTime + WobbleDelta;
+            } else {
+                Shootable->WobbleTime = WobbleDelta + Shootable->WobbleTime;
+            }
+            if (ShootableWobbleMax + Game.LevelTime < Shootable->WobbleTime) {
+                Shootable->WobbleTime = ShootableWobbleMax + Game.LevelTime;
+            }
+            if (DAT_006517c8 == 0) {
+                Shootable->Hits -= (short)DamageAmount;
+            }
+        } else {
+            Shootable->Hits -= (short)DamageAmount;
+        }
+        if (Shootable->Hits <= 0) {
+            if (Shootable->ReadyToGrow) {
+                Shootable->ReadyToGrow = 0;
+                Shootable->Growing = 1;
+                Shootable->Hits = (short)Shootable->Init->InitialHits;
+                Shootable->Timer = 0.0f;
+            } else {
+                Shootable->Init->CutTriggerCount++;
+                TriggerVal = 1;
+                if ((Shootable->Init->CutTriggerMode & 3) == 2) {
+                    TriggerVal = Shootable->Init->CutTriggerVal;
+                }
+                if (Shootable->Init->CutTriggerCount >= TriggerVal) {
+                    if (Shootable->Cutscene != NULL) {
+                        theCutSceneManager->Play((CUTSCENE *)Shootable->Cutscene, NULL, 1, 0, 1, 0, NULL, Shootable->Init->CutsceneSFXId, (VuVec *)&Shootable->Mtx.m[3][0], 0);
+                    }
+                    if (Shootable->Init->CutTriggerMode & 4) {
+                        SetAIMessage(AISYS, Shootable->Init->CutsceneName, 1.0f, NULL);
+                    }
+                    if (Shootable->Init->CutTriggerMode & 3) {
+                        KillAllType = 1;
+                    }
+                }
+                TriggerShootable(Shootable, Aggressor);
+                if (Shootable->Init->GameCriticalProgress != 0 && Shootable->Init->CutTriggerCount >= TriggerVal) {
+                    FinishedProgressTask(Shootable->Init);
+                }
+            }
+        } else if (!(DamageType & 0x100000)) {
+            ShootableSetManualDraw(Shootable, 1);
+            Shootable->Flash = 1;
+            Shootable->FlashTimer = ShootableFlashTime + Game.GlobalTime;
+        }
+    }
+    if (Shootable->Init->InitialHits != 0 && (float)Shootable->Hits != OldHits) {
+        if (!Shootable->ReadyToGrow) {
+            TheTargetManager->RegisterTargetDamage(&Shootable->Target, OldHits / (float)Shootable->Init->InitialHits, (float)Shootable->Hits / (float)Shootable->Init->InitialHits, 0);
+        } else {
+            TheTargetManager->RegisterTargetDamage(&Shootable->Target, OldHits, (float)Shootable->Hits, 1);
+        }
+    }
+    if (KillAllType != 0) {
+        Match = ShootableData;
+        for (j = 0; j < NumShootable; j++, Match++) {
+            if (Shootable->Init == Match->Init && Match->Active != 0) {
+                TriggerShootable(Match, NULL);
+            }
         }
     }
 }
@@ -3853,12 +4108,6 @@ void LevelManager::FindPuzzles(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     // STRING: BIONICLE 0x5d3ca8
     ConstrInterruptSFX = GetSfxId("constr_interrupt");
     ConstrDestructSFX = GetSfxId("constr_destr_end");
-}
-
-/* The masked-copy absolute value (the original's two-register form). */
-static __inline float AbsCopy(float f) {
-    int i = *(int *)&f & 0x7fffffff;
-    return *(float *)&i;
 }
 
 /* How far from a puzzle segment its sound is requested. */

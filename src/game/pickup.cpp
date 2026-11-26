@@ -1031,6 +1031,34 @@ static void VuMtxMul(VuMtx *Dest, VuMtx *B, VuMtx *A) {
     NuMtxCopy((NUMTX *)Dest, (NUMTX *)&T);
 }
 
+/* The PS2's SceneManager::SphereCast (origin, direction, radius, Tofi, group mask, result):
+ * out of line here, inlined elsewhere (not the 0x4029d0 one, which has a Y scale). A method of
+ * a derived stand-in so that scenemgr.h stays untouched; move it into the class when
+ * convenient. */
+struct SceneManagerCasts : SceneManager {
+    Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float &Tofi, int GroupMask, RayResult *Result);
+};
+
+// FUNCTION: BIONICLE 0x489f80
+Geom *SceneManagerCasts::SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float &Tofi, int GroupMask, RayResult *Result) {
+    DynoRay Ray;
+    RayResult Local;
+
+    if (Result == NULL) {
+        Result = &Local;
+    }
+    Ray.Origin = Origin;
+    Ray.Normal = Dir;
+    Ray.Length = Tofi;
+    Ray.MinTime = 0.0f;
+    Ray.MaxTime = Ray.Length;
+    Ray.Radius = Radius;
+    Ray.YScale = 1.0f;
+    Geom *G = Scene->SphereCast(Ray, *Result, (RayFlags)0, (unsigned short)GroupMask);
+    Tofi = Result->Tofi;
+    return G;
+}
+
 // FUNCTION: BIONICLE 0x48b340
 void LegoPickupScreen::Render() {
     VuMtx DrawMtx;
@@ -1404,6 +1432,75 @@ void PickupManager::Render(int Flags) {
 
 // GLOBAL: BIONICLE 0x6058b0
 static float STATICHALOALPHA = 0.5f;
+
+/* ProcessZamorSpheres' constants: the bobbing period, the amplitude, the limit scale, the
+ * smooth-motion switch, and the scale range. */
+// GLOBAL: BIONICLE 0x605844
+static float ZamorPeriod = 1.75f;
+// GLOBAL: BIONICLE 0x605848
+static float ZamorAmplitude = 0.25f;
+// GLOBAL: BIONICLE 0x60584c
+static float ZamorMaxScale = 1.5f;
+// GLOBAL: BIONICLE 0x605850
+static int ZamorSmooth = 1;
+// GLOBAL: BIONICLE 0x605854
+static float ZamorScaleLo = 0.5f;
+// GLOBAL: BIONICLE 0x605858
+static float ZamorScaleHi = 1.5f;
+
+extern float DAT_0069a9e0;
+
+/* An absolute value through a separate result (as the PS2's abs.s has one). */
+static __inline float AbsResult(float f) {
+    float result;
+
+    *(int *)&result = *(int *)&f & 0x7fffffff;
+    return result;
+}
+
+/* ProcessZamorSpheres, as a method of a stand-in (pickup.h untouched; it writes ZamorOffset[32] and
+ * [33], which pickup.h pads: ZamorOffset is really 34 floats). */
+struct PickupManagerZamor : PickupManager {
+    void ProcessZamorSpheres();
+};
+
+// FUNCTION: BIONICLE 0x48aea0
+void PickupManagerZamor::ProcessZamorSpheres() {
+    float Temp;
+    float Scale;
+    float DeltaScale;
+    float OldVal;
+    int i;
+    int Delta;
+    float Timer;
+
+    Temp = ZamorTimer / ZamorPeriod * 65536.0f;
+    Timer = FRAMETIME + ZamorTimer;
+    ZamorTimer = Timer;
+    if (ZamorSmooth != 0) {
+        Scale = ZamorScaleLo;
+        DeltaScale = (ZamorScaleHi - ZamorScaleLo) / 32.0f;
+        for (i = 0; i < 32; i++) {
+            OldVal = ZamorScale[i];
+            ZamorScale[i] = ZamorAmplitude * AbsResult(NuTrigTable[(unsigned short)(int)(Scale * Temp) >> 1]);
+            ZamorOffset[i + 1] = (ZamorScale[i] - OldVal) * DAT_0069a9e0;
+            Scale += DeltaScale;
+        }
+    } else {
+        if (Timer >= ZamorMaxScale * ZamorPeriod) {
+            ZamorTimer = Timer - ZamorMaxScale * ZamorPeriod;
+        }
+        Delta = (int)(ZamorMaxScale * 2048.0f);
+        for (i = 0; i < 32; i++) {
+            OldVal = ZamorScale[i];
+            ZamorScale[i] = ZamorAmplitude * AbsResult(NuTrigTable[(unsigned short)(int)Temp >> 1]);
+            ZamorOffset[i + 1] = (ZamorScale[i] - OldVal) * DAT_0069a9e0;
+            Temp += (float)Delta;
+        }
+    }
+    ZamorOffset[0] = 0.0f;
+    ZamorOffset[33] = 0.0f;
+}
 
 // FUNCTION: BIONICLE 0x48acb0
 void PickupManager::RenderMask(VuMtx *SourceMtx, int Slot, int Real3D, float Alpha) {

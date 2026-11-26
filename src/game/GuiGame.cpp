@@ -6191,6 +6191,147 @@ void RadarManager::AddBlip(Creature *cr) {
     }
 }
 
+/* The mask and Lego blip adders (PS2 RadarManager::AddBlip overloads), as methods of a derived
+ * stand-in so that creature.h stays untouched; move them into the class when convenient. */
+struct RadarManagerBlips : RadarManager {
+    void AddBlip(LEGOSTATIC *mask);
+    void AddBlip(DynLegoBlock *mask);
+};
+
+// FUNCTION: BIONICLE 0x49f4d0
+void RadarManagerBlips::AddBlip(LEGOSTATIC *mask) {
+    int crit;
+    RadarBlip *blip;
+
+    crit = 0;
+    if (mask->Type == 0x12 || mask->Type == 0x13) {
+        if (TheProfile.GoodieLocks[1][16] == 0 && Game.GenFlags[0xa1] == 0) {
+            return;
+        }
+        if (mask->BeenCollected != 0) {
+            return;
+        }
+    } else {
+        /* The player's per-type float at 0x113c (not in FPSPlayer yet). */
+        if (*(float *)((char *)DAT_00652cbc + 0x113c + mask->Type * 4) == 0.0f && show_all == 0) {
+            return;
+        }
+        if (prog != NULL && prog->Type == 1 && *(int *)((char *)prog->Task + 0x84) == mask->Type) {
+            crit = 1;
+        }
+    }
+    blip = AddBlipInternal(&mask->Pos, crit);
+    if (blip != NULL) {
+        if (mask->Type == 0x6a) {
+            blip->type = 0xb;
+            blip->colour = 8;
+            return;
+        }
+        if (mask->Type == 0x12) {
+            blip->type = 9;
+            return;
+        }
+        if (mask->Type == 0x13) {
+            blip->type = 10;
+            return;
+        }
+        blip->colour = mask->Type - 100;
+        blip->type = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x49f5a0
+void RadarManagerBlips::AddBlip(DynLegoBlock *mask) {
+    int colour;
+    RadarBlip *blip;
+    int index;
+    int Zone;
+
+    if (mask->Type - 100 < 6 && *(float *)((char *)DAT_00652cbc + 0x113c + mask->Type * 4) == 0.0f && show_all == 0) {
+        return;
+    }
+    blip = AddBlipInternal((VuVec *)&mask->Mtx.m[3][0], 0);
+    if (blip != NULL) {
+        colour = 0;
+        index = Game.LevelsAvailable->CurrentLevelSlot;
+        if (index >= 0) {
+            Zone = Game.LevelsAvailable->LevelType[index];
+            if (Game.LevelsAvailable->LevelTypeSlot[index] == 0) {
+                blip->type = 0xc;
+                switch (Zone) {
+                case 3:
+                    colour = 0;
+                    break;
+                case 4:
+                    colour = 1;
+                    break;
+                case 5:
+                    colour = 4;
+                    break;
+                case 6:
+                    colour = 3;
+                    break;
+                case 7:
+                    colour = 2;
+                    break;
+                case 8:
+                    colour = 5;
+                    break;
+                }
+            } else if (Game.LevelsAvailable->LevelTypeSlot[index] == 1) {
+                blip->type = 0xb;
+                blip->colour = 8;
+            } else if (Game.LevelsAvailable->LevelTypeSlot[index] == 2) {
+                blip->type = 0xc;
+                switch (Zone) {
+                case 3:
+                    colour = 7;
+                    break;
+                case 4:
+                    colour = 3;
+                    break;
+                case 5:
+                    colour = 1;
+                    break;
+                case 6:
+                    colour = 2;
+                    break;
+                case 7:
+                    colour = 0;
+                    break;
+                case 8:
+                    colour = 3;
+                    break;
+                }
+            } else if (Game.LevelsAvailable->LevelTypeSlot[index] == 3) {
+                blip->type = 0xc;
+                switch (Zone) {
+                case 3:
+                    colour = 0;
+                    break;
+                case 4:
+                    colour = 1;
+                    break;
+                case 5:
+                    colour = 4;
+                    break;
+                case 6:
+                    colour = 3;
+                    break;
+                case 7:
+                    colour = 2;
+                    break;
+                case 8:
+                    colour = 5;
+                    break;
+                }
+            }
+        }
+        blip->colour = colour;
+        blip->type = 0;
+    }
+}
+
 // FUNCTION: BIONICLE 0x462610
 void GUI_GetAlphaFromMid(GUIWindow *caller, void *destination, int param) {
     GUIWindow *start;

@@ -184,11 +184,14 @@ def named_constant(oi, ri, otext, rtext):
     ours, theirs = rtext.split("\t")[0], otext.split("\t")[0]
     if "(OFFSET)" in ours and "(OFFSET)" not in theirs:
         return re.search(r"0x[0-9a-f]+", theirs)
-    # A constant equal to the start of one of our symbols is tagged (DATA) instead
-    # (`or eax, 0x808080` shown as `or eax, __pioinfo (DATA)`). Only as an immediate: inside
-    # [...] it would be a memory reference.
-    if "(DATA)" in ours and "(DATA)" not in theirs and not re.search(r"\[[^\]]*\(DATA\)", ours):
-        return re.search(r"0x[0-9a-f]+", theirs)
+    # A constant equal to the start of one of our symbols is tagged (DATA) or (FUNCTION)
+    # instead (`or eax, 0x808080` shown as `or eax, __pioinfo (DATA)`; `or edx, 0x428020` as
+    # `Creature::ProcessPlayer (FUNCTION)`), and the original side may show the same value as
+    # a raw number or as a placeholder (`<OFFSET9>`). Only as an immediate: inside [...] it
+    # would be a memory reference.
+    for tag in ("(DATA)", "(FUNCTION)"):
+        if tag in ours and tag not in theirs and not re.search(r"\[[^\]]*" + re.escape(tag), ours):
+            return re.search(r"0x[0-9a-f]+|<OFFSET\d*>", theirs)
     return False
 
 

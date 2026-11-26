@@ -1477,6 +1477,19 @@ static void VuMtxMul(VuMtx *out, VuMtx *a, VuMtx *b) {
     NuMtxCopy((NUMTX *)out, (NUMTX *)&r);
 }
 
+/* The PS2's VuMtx::operator*= (in place), out of line. Declared here as a method of a
+ * derived stand-in: any new declaration in VuVec.h (even a free function) shifted
+ * GetManifoldTerrainBox's register allocation. */
+struct VuMtxMulOps : VuMtx {
+    VuMtx &MulAssign(VuMtx &b);
+};
+
+// FUNCTION: BIONICLE 0x405790
+VuMtx &VuMtxMulOps::MulAssign(VuMtx &b) {
+    VuMtxMul(this, this, &b);
+    return *this;
+}
+
 // FUNCTION: BIONICLE 0x409c00
 void Creature::PoiAttackSrc(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
     ATTACKINFO *attack = &AttackInfo[((POIATTACK *)poi->data)->slot];
