@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A global the PS2 declares non-static must be non-static here**: a `static` one lets MSVC
+  prove no aliasing and turn a store loop into `rep stosd` (`NewStatusSilverCanisters::Init`).
+- **An unused `VuVec` local makes MSVC align the frame** (`and esp, -16`): the PS2's `V128`
+  temps show up that way (`NewStatusGoldCanisters::Init`).
 - **Locals in disjoint blocks share frame space; the same locals at function level don't**
   (`Help::Initialise`: a block-scoped `Splines[16]` and `Name[64]`, 0x40 smaller frame).
 - **`a * 16384.0f + 16384.0f` folds to `(a + 1) * 16384`**; `(a * 16384.0f) + 16384.0f`

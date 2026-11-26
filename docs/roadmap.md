@@ -2250,6 +2250,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       jiggy.cpp). `0x48e960` `NormaliseRow` (static, 5 callers) is in jiggy.cpp.
       `0x467a40`/`0x467a70` write `Lev`/`CurrentLight`: lev.o's, unwritten.
 
+- [ ] `game/LoadingScreen.cpp` part 3 (a Sonnet worker): 6 exact and 1 effective, the
+      NewStatus screens: `NewStatusLevelBoss::Process`, the Gold/Silver canister and
+      achievement `Init`/`Process`; near: `SilverCanisters::Render` 97%,
+      `LegoCount::Process` 91%, the `SubProcess`es and `ProcessWibble` 66–83%,
+      `Boss3D::Process` 72%, `GoldCanisters::Render` 71%, `Achievements::Render` 46%;
+      `LoadingScreenLoop` 83%, `Boss3D::Init` 85%. LoadingScreen.cpp owns ~90 file globals
+      (PS2-named; it took over guigame2's `TotalSilvCans`/`TotalGoldCans` placeholders as
+      `NumSilverCanisters`/`NumGoldCanisters`). Left: `LoadingScreenLoop_MainIntro`
+      `0x47faa0` (needs the LOADITEM table `0x604dec`), `NewStatusBoss3D::Render`,
+      `DrawLoadingPiraka` (need charbase/CHARINST types), `LoadingScreenLoop_NewStatus`.
+      gamesys.h's `pad_094` is the PS2's `LoadingScreenCurrentSlotA/B` (Game+0x94/0x98);
+      `0x651928` is `LoadDebug`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
