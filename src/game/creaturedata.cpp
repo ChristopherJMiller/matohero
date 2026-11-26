@@ -69,36 +69,6 @@ struct MEMFN16 {
     int w[4];
 };
 
-/* What the point-of-interest parsers keep in a POI's data. */
-struct POITARGET {
-    char *name;
-    int ix;
-};
-
-struct POICOLLIDER {
-    char *name;
-    int ix;
-};
-
-struct POIOBJECT {
-    char *name;
-    NUHSPECIAL obj;
-    float start;
-    float end;
-};
-
-struct POIINCMESSAGE {
-    char *name;
-    char pad_04[0xc];
-    float value;
-    char pad_14[4];
-};
-
-struct POIATTACK {
-    int slot;
-    float *list;
-};
-
 struct INVULNERABLEDATA {
     float MaxAlpha;
     int PoiChannel;

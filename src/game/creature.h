@@ -5,6 +5,7 @@ extern "C" {
 #include "nutypes.h"
 #include "numemblk.h"
 #include "numath.h"
+#include "nuspecial.h"
 }
 #include "DynoSDK/VuVec.h"
 
@@ -72,7 +73,9 @@ struct CREATUREPAD {
 
 /* A creature's attack state (PS2: ATTACKINFO, 0x40 bytes). */
 struct ATTACKINFO {
-    char pad_00[0x30];
+    /* 0x00 */ VuVec FirePos;
+    /* 0x10 */ VuVec FireAcc1;
+    /* 0x20 */ VuVec FireAcc2;
     /* 0x30 */ int Attack : 1;
     int Initialise : 1;
     /* 0x34 */ int ShotsFired;
@@ -107,7 +110,10 @@ struct HITTARGET {
     /* 0x0c */ int Active;
     /* 0x10 */ float FlashTime;
     /* 0x14 */ int Enabled;
-    char pad_18[0x80 - 0x18];
+    char pad_18[0x20 - 0x18];
+    /* 0x20 */ VuVec AABBMin;
+    /* 0x30 */ VuVec AABBMax;
+    /* 0x40 */ VuMtx Mtx;
     /* 0x80 */ char Target[0x60]; /* TargetInfo */
 };
 
@@ -135,6 +141,36 @@ struct COLLIDER {
     /* 0x08 */ int Active;
     /* 0x0c */ int Enabled;
     /* 0x10 */ float Pos[4]; /* a VuVec; the model-space position, then the world one */
+};
+
+/* What the point-of-interest parsers keep in a POI's data. */
+struct POITARGET {
+    char *name;
+    int ix;
+};
+
+struct POICOLLIDER {
+    char *name;
+    int ix;
+};
+
+struct POIOBJECT {
+    char *name;
+    NUHSPECIAL obj;
+    float start;
+    float end;
+};
+
+struct POIINCMESSAGE {
+    char *name;
+    char pad_04[0xc];
+    float value;
+    char pad_14[4];
+};
+
+struct POIATTACK {
+    int slot;
+    float *list;
 };
 
 struct Creature;
@@ -197,21 +233,25 @@ struct Creature {
     char pad_46c[0x4];
     /* 0x470 */ VuMtx RenderMtx;
     /* 0x4b0 */ VuVec JitterVec;
-    char pad_4c0[0x10];
+    /* 0x4c0 */ VuVec HaloPos;
     /* 0x4d0 */ VuMtx ReflectionMtx;
-    char pad_510[0x30];
+    /* 0x510 */ VuVec RootMove;
+    /* 0x520 */ VuVec RootOldPos[2];
     /* 0x540 */ VuMtx MagnetisedMtx;
-    char pad_580[0x10];
+    /* 0x580 */ float RootAnimTime[2];
+    /* 0x588 */ int RootAnimState[2];
     /* 0x590 */ CREATUREPAD CPad;
-    char pad_5c0[0x8];
+    /* 0x5c0 */ struct numtl_s *GlassMtl[2];
     /* 0x5c8 */ float GlassAlpha;
-    char pad_5cc[0x4];
+    /* 0x5cc */ float GlassDisabledTime;
     /* 0x5d0 */ RigidBody *Body;
     char pad_5d4[0x5e0 - 0x5d4];
     /* 0x5e0 */ __declspec(align(16)) char TerrCharMem[0x210]; /* TerrainCharacter */
     char pad_7f0[0x44];
     /* 0x834 */ short Facing;
-    char pad_836[0x4a];
+    char pad_836[0x36];
+    /* 0x86c */ short AnimTurn;
+    char pad_86e[0x12];
     /* 0x880 */ char Target[0x60]; /* TargetInfo */
     char pad_8e0[0x30];
     /* 0x910 */ NUVEC TargetMtxPos; /* TargetMatrix's translation */
@@ -251,7 +291,8 @@ struct Creature {
     char pad_d90[0x8];
     /* 0xd98 */ int MovementMode;
     /* 0xd9c */ int ContextMove;
-    char pad_da0[0x40];
+    char pad_da0[0x30];
+    /* 0xdd0 */ VuVec TargVel;
     /* 0xde0 */ void *HiddenNode; /* AIPATHNODE * */
     /* 0xde4 */ Creature *Opponent;
     char pad_de8[0x48];
@@ -276,7 +317,8 @@ struct Creature {
     /* 0xec8 */ float MaxOnHitFrequency;
     /* 0xecc */ void *PickupLocator; /* AILOCATOR * */
     /* 0xed0 */ Creature *AttachedTo;
-    char pad_ed4[0x4c];
+    char pad_ed4[0xee0 - 0xed4];
+    /* 0xee0 */ VuMtx AttachedMtx;
     /* 0xf20 (PS2 0xf10): the flag bits; 0xf24 (PS2 0xf14) */
     /* 0xf20 */ unsigned int RequiresReflection : 1;
     unsigned int RequiresHeight : 1;
@@ -337,10 +379,12 @@ struct Creature {
     void Constract();
     void Deconstract();
     int IsFrozen();
+    __inline int IsFrozenInline();
     void UpdateShield();
     CHARINST *SetCharInst();
     void EvalAnimRoot(NUMTX *mtx, NUVEC *_t0, NUVEC *_t1, NUVEC *loc_off, float blend);
     static void EvalAnimRootCallback(NUMTX *mtx, void *data, NUVEC *trans1, NUVEC *trans2, NUVEC *loc_off, float blend);
+    void *FindHiddenNode();
     void UpdateHiddenNode();
     void ChooseOpponent();
     void UpdateTargVel();
@@ -396,6 +440,7 @@ struct Creature {
     void PoiAbilityHalo(NUMTX *lmtx, CHARANIMPOIINFO *poi);
     void PoiCameraShake(NUMTX *lmtx, CHARANIMPOIINFO *poi);
     void PoiAttachment(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void CheckFeetInWater(NUMTX *poiMtx);
     void SetInvulnerability(CHARANIMPOIINFO *poi, NUMTX *lmtx);
     void SetShieldEffect(CHARANIMPOIINFO *poi, NUMTX *lmtx);
     static void PoiAttackCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);

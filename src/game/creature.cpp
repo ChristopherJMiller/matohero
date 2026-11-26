@@ -1,3 +1,10 @@
+/* The attack function pointer type, formed while Creature is incomplete (16 bytes, as in
+ * creaturedata.cpp's tables). */
+struct Creature;
+struct ATTACKINFO;
+struct CREATUREATTACKDATA;
+typedef void (Creature::*AttackFn)(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags);
+
 #include "creature.h"
 
 extern "C" {
@@ -13,6 +20,8 @@ extern "C" {
 }
 #include "charsys/charbase.h"
 #include "gamesys.h"
+#include "creaturemgr.h"
+#include "scenemgr.h"
 #include "cutscn.h"
 #include "lev.h"
 #include "terrchar.h"
@@ -1021,4 +1030,639 @@ void CreatureList::ProcessMove() {
     for (; cr != NULL; cr = cr->next) {
         cr->ProcessMove();
     }
+}
+
+/* ---- part 3 ---- */
+
+extern "C" void *CheckAIMessage(void *sys, char *name, void *message);
+
+// GLOBAL: BIONICLE 0x5f9a80
+float SHOW_HEALTH_TIME = 1.0f;
+
+// FUNCTION: BIONICLE 0x405430
+static void VuMtxMul(VuMtx *out, VuMtx *a, VuMtx *b) {
+    VuMtx r;
+
+    r.m[0][0] = a->m[0][0] * b->m[0][0] + a->m[0][1] * b->m[1][0] + a->m[0][2] * b->m[2][0];
+    r.m[0][1] = a->m[0][0] * b->m[0][1] + a->m[0][1] * b->m[1][1] + a->m[0][2] * b->m[2][1];
+    r.m[0][2] = a->m[0][0] * b->m[0][2] + a->m[0][1] * b->m[1][2] + a->m[0][2] * b->m[2][2];
+    r.m[0][3] = 0.0f;
+    r.m[1][0] = a->m[1][0] * b->m[0][0] + a->m[1][1] * b->m[1][0] + a->m[1][2] * b->m[2][0];
+    r.m[1][1] = a->m[1][0] * b->m[0][1] + a->m[1][1] * b->m[1][1] + a->m[1][2] * b->m[2][1];
+    r.m[1][2] = a->m[1][0] * b->m[0][2] + a->m[1][1] * b->m[1][2] + a->m[1][2] * b->m[2][2];
+    r.m[1][3] = 0.0f;
+    r.m[2][0] = a->m[2][0] * b->m[0][0] + a->m[2][1] * b->m[1][0] + a->m[2][2] * b->m[2][0];
+    r.m[2][1] = a->m[2][0] * b->m[0][1] + a->m[2][1] * b->m[1][1] + a->m[2][2] * b->m[2][1];
+    r.m[2][2] = a->m[2][0] * b->m[0][2] + a->m[2][1] * b->m[1][2] + a->m[2][2] * b->m[2][2];
+    r.m[2][3] = 0.0f;
+    r.m[3][0] = a->m[3][0] * b->m[0][0] + a->m[3][1] * b->m[1][0] + a->m[3][2] * b->m[2][0] + b->m[3][0];
+    r.m[3][1] = a->m[3][0] * b->m[0][1] + a->m[3][1] * b->m[1][1] + a->m[3][2] * b->m[2][1] + b->m[3][1];
+    r.m[3][2] = a->m[3][0] * b->m[0][2] + a->m[3][1] * b->m[1][2] + a->m[3][2] * b->m[2][2] + b->m[3][2];
+    r.m[3][3] = 1.0f;
+    NuMtxCopy((NUMTX *)out, (NUMTX *)&r);
+}
+
+// FUNCTION: BIONICLE 0x409c00
+void Creature::PoiAttackSrc(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    ATTACKINFO *attack = &AttackInfo[((POIATTACK *)poi->data)->slot];
+
+    *(NUVEC *)&attack->FireAcc1 = *(NUVEC *)&lmtx->_30;
+    NuVecMtxTransform((NUVEC *)&attack->FireAcc1, (NUVEC *)&attack->FireAcc1, (NUMTX *)&RenderMtx);
+}
+
+// FUNCTION: BIONICLE 0x409c50
+void Creature::PoiObject(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    POIOBJECT *obj = (POIOBJECT *)poi->data;
+    float time = 0.0f;
+    VuMtx m;
+
+    if (CharInst->cur_state.state == poi->state_id) {
+        time = CharInst->cur_state.time;
+    } else if (CharInst->next_state.state == poi->state_id) {
+        time = CharInst->next_state.time;
+    }
+    if (obj->start <= time && time <= obj->end) {
+        m = *(VuMtx *)lmtx;
+        VuMtxMul(&m, &m, &RenderMtx);
+        if (Opponent != NULL) {
+            VuVec dir = *(VuVec *)((char *)Opponent + 0x6d0) - *(VuVec *)(m.m[3]);
+            NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
+            dir.w = 1.0f;
+            NuMtxAlignZ((NUMTX *)&m, (NUVEC *)&dir);
+        }
+        NuSpecialSetMtx(&obj->obj, (NUMTX *)&m);
+    }
+}
+
+// FUNCTION: BIONICLE 0x409d50
+void Creature::PoiIncMessage(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    POIINCMESSAGE *data = (POIINCMESSAGE *)poi->data;
+    char *message = (char *)CheckAIMessage(*(void **)(DAT_0064dc80 + 0x1564), data->name, NULL);
+
+    if (message != NULL) {
+        *(float *)(message + 0x28) = data->value + *(float *)(message + 0x28);
+    }
+}
+
+// FUNCTION: BIONICLE 0x409d90
+void Creature::PoiAbilityHalo(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    HaloLocator = 1;
+    *(NUVEC *)&HaloPos = *(NUVEC *)&lmtx->_30;
+}
+
+// FUNCTION: BIONICLE 0x409dc0
+void Creature::PoiCameraShake(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    if (Game.CameraShake < 0.1f) {
+        Game.CameraShake = 0.1f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x409de0
+void Creature::PoiAttachment(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    VuMtx m;
+
+    AttachedMtx = *(VuMtx *)lmtx;
+    m = *(VuMtx *)&TERRCHAR(this).Mtx;
+    NuVecNorm((NUVEC *)m.m[0], (NUVEC *)m.m[0]);
+    m.m[0][3] = 1.0f;
+    NuVecNorm((NUVEC *)m.m[1], (NUVEC *)m.m[1]);
+    m.m[1][3] = 1.0f;
+    NuVecNorm((NUVEC *)m.m[2], (NUVEC *)m.m[2]);
+    m.m[2][3] = 1.0f;
+    m.m[0][3] = 0.0f;
+    m.m[1][3] = 0.0f;
+    m = *(VuMtx *)&CharInst->mtx;
+    VuMtxMul(&AttachedMtx, &AttachedMtx, &m);
+    DrawDebugSphere3((VuVec *)AttachedMtx.m[3], 1.0f, NuRandInt(), 0, 3, 2500.0f);
+}
+
+// FUNCTION: BIONICLE 0x409ec0
+void Creature::PoiTarget(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    HITTARGET *hit = &HitTargets[((POITARGET *)poi->data)->ix];
+
+    hit->Active = 1;
+    hit->Mtx = *(VuMtx *)lmtx;
+}
+
+// FUNCTION: BIONICLE 0x409f00
+void Creature::PoiCollider(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    COLLIDER *col = &Colliders[((POICOLLIDER *)poi->data)->ix];
+
+    col->Active = 1;
+    *(NUVEC *)col->Pos = *(NUVEC *)&lmtx->_30;
+}
+
+// FUNCTION: BIONICLE 0x409f40
+void Creature::PoiTurn(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    float time = 0.0f;
+
+    if (poi->state_id == CharInst->cur_state.state) {
+        time = CharInst->cur_state.cycle_time;
+    }
+    if (poi->state_id == CharInst->next_state.state) {
+        time = CharInst->next_state.cycle_time;
+    }
+    AnimTurn = (short)(int)((float)poi->datatype * time);
+}
+
+// FUNCTION: BIONICLE 0x40bb80
+void Creature::SetInvulnerability(CHARANIMPOIINFO *poi, NUMTX *lmtx) {
+    InvulnerableOneFrame = 1;
+}
+
+// FUNCTION: BIONICLE 0x40d940
+void Creature::PoiAttack(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
+    ATTACKINFO *attack = &AttackInfo[poi->datatype];
+
+    *(NUVEC *)&attack->FirePos = *(NUVEC *)&lmtx->_30;
+    attack->Attack = 1;
+    attack->Initialise = (poi->first_call && CharInst->cur_state.loopcnt < 1 && poi->data == NULL) ? 1 : 0;
+    ShowHealthTimer = SHOW_HEALTH_TIME;
+}
+
+// FUNCTION: BIONICLE 0x4063e0
+void Creature::UpdateHiddenNode() {
+    if (RequiresHiddenNode != 0) {
+        if (HiddenNode != NULL && (((unsigned char *)HiddenNode)[0x29] & 2) == 0) {
+            HiddenNode = NULL;
+        }
+        if (HiddenNode == NULL) {
+            HiddenNode = FindHiddenNode();
+        }
+    } else {
+        HiddenNode = NULL;
+    }
+}
+
+// FUNCTION: BIONICLE 0x40e810
+void Creature::NidhikiMove() {
+    Flying = 0;
+    NewDefaultMove();
+}
+
+// FUNCTION: BIONICLE 0x4141a0
+int Creature::RoodakaMoveAnim() {
+    if (CPad.strafe != 0) {
+        VuMtx &m = *(VuMtx *)&TERRCHAR(this).Mtx;
+        float dot = CPad.movedir.x * m.m[0][0] + CPad.movedir.z * m.m[0][2] + m.m[0][1] * 0.0f;
+
+        if (dot > 0.0f) {
+            return 6;
+        }
+        return 7;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x409880
+void Creature::EvalAnimRoot(NUMTX *mtx, NUVEC *_t0, NUVEC *_t1, NUVEC *loc_off, float blend) {
+    NUVEC RootDelta[2];
+    NUVEC trans[2];
+
+    trans[0] = CharInst->cur_state.root_trans;
+    trans[1] = CharInst->next_state.root_trans;
+
+    if (CharInst->cur_state.state != -1 && CharInst->cur_state.entry->track_root != 0) {
+        if (RootAnimTime[0] > CharInst->cur_state.time || RootAnimState[0] != CharInst->cur_state.state) {
+            RootOldPos[0].x = trans[0].x;
+            RootOldPos[0].y = trans[0].y;
+            RootOldPos[0].z = trans[0].z;
+            RootOldPos[0].w = 1.0f;
+            RootAnimState[0] = CharInst->cur_state.state;
+        }
+        RootDelta[0].x = trans[0].x - RootOldPos[0].x;
+        RootDelta[0].y = 0.0f;
+        RootDelta[0].z = trans[0].z - RootOldPos[0].z;
+        RootOldPos[0].x = trans[0].x;
+        RootOldPos[0].y = trans[0].y;
+        RootOldPos[0].z = trans[0].z;
+        RootOldPos[0].w = 1.0f;
+        RootAnimTime[0] = CharInst->cur_state.time;
+    } else {
+        RootDelta[0] = nuvec_zero;
+        RootAnimTime[0] = 3.4028235e38f;
+    }
+    if (CharInst->next_state.state != -1 && CharInst->next_state.entry->track_root != 0) {
+        if (RootAnimTime[1] > CharInst->next_state.time || RootAnimState[1] != CharInst->next_state.state) {
+            RootOldPos[1].x = trans[1].x;
+            RootOldPos[1].y = trans[1].y;
+            RootOldPos[1].z = trans[1].z;
+            RootOldPos[1].w = 1.0f;
+            RootAnimState[1] = CharInst->next_state.state;
+        }
+        RootDelta[1].x = trans[1].x - RootOldPos[1].x;
+        RootDelta[1].y = 0.0f;
+        RootDelta[1].z = trans[1].z - RootOldPos[1].z;
+        RootOldPos[1].x = trans[1].x;
+        RootOldPos[1].y = trans[1].y;
+        RootOldPos[1].z = trans[1].z;
+        RootOldPos[1].w = 1.0f;
+        RootAnimTime[1] = CharInst->next_state.time;
+    } else {
+        RootDelta[1] = nuvec_zero;
+        RootAnimTime[1] = 3.4028235e38f;
+    }
+    mtx->_32 = 0.0f;
+    mtx->_30 = 0.0f;
+    NuVecMtxRotate(&RootDelta[0], &RootDelta[0], &CharInst->mtx);
+    RootDelta[0].y = 0.0f;
+    NuVecMtxRotate(&RootDelta[1], &RootDelta[1], &CharInst->mtx);
+    RootDelta[1].y = 0.0f;
+    NuVecLerp((NUVEC *)&RootMove, &RootDelta[1], &RootDelta[0], blend);
+}
+
+// FUNCTION: BIONICLE 0x4082a0
+void Creature::UpdateGlass() {
+    int i;
+    int on;
+
+    if (cdata->GlassFadeTime != 0.0f) {
+        on = Opponent != NULL;
+        if (Game.LevelTime < GlassDisabledTime) {
+            on = 0;
+        }
+        if (ForceGlassOn != 0) {
+            on = 1;
+        } else if (ForceGlassOff != 0) {
+            on = 0;
+        }
+        if (DAT_0064dc44 == NULL && on != 0) {
+            for (i = 0; i < 2; i++) {
+                if (GlassMtl[i] == NULL) {
+                    GlassMtl[i] = theCreatureManager->GetGlassMtl();
+                    if (GlassMtl[i] != NULL) {
+                        GlassMtl[i]->sort_pri = (i != 0) - 1 & 10;
+                        GlassMtl[i]->diffuse.r = cdata->GlassColR;
+                        GlassMtl[i]->diffuse.g = cdata->GlassColG;
+                        GlassMtl[i]->diffuse.b = cdata->GlassColB;
+                        GlassMtl[i]->desc[(0xcc - 0xb8) / 4] = ((((int)(cdata->GlassColB * 255.0f) | 0xffffff00) << 8 | ((int)(cdata->GlassColG * 255.0f) & 0xff)) << 8) | ((int)(cdata->GlassColR * 255.0f) & 0xff);
+                        NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20)->desc[(0xcc - 0xb8) / 4] = GlassMtl[i]->desc[(0xcc - 0xb8) / 4];
+                        NuMtlUpdate(GlassMtl[i]);
+                    }
+                    GlassAlpha = 0.0f;
+                }
+                if (GlassMtl[i] != NULL) {
+                    if (GlassAlpha < 1.0f) {
+                        if (i == 0) {
+                            GlassAlpha = 1.0f / cdata->GlassFadeTime * FRAMETIME + GlassAlpha;
+                        }
+                        if (1.0f < GlassAlpha) {
+                            GlassAlpha = 1.0f;
+                        }
+                        GlassMtl[i]->alpha = GlassAlpha;
+                        GlassMtl[i]->power = GlassAlpha * 0.0625f;
+                        NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20)->power = GlassMtl[i]->power;
+                        NuMtlUpdate(GlassMtl[i]);
+                    }
+                }
+            }
+            return;
+        }
+        for (i = 0; i < 2; i++) {
+            if (0.0f < GlassAlpha) {
+                if (i == 0) {
+                    GlassAlpha = GlassAlpha - 1.0f / cdata->GlassFadeTime * FRAMETIME;
+                }
+                if (GlassMtl[i] != NULL) {
+                    if (GlassAlpha > 0.0f) {
+                        GlassMtl[i]->alpha = GlassAlpha;
+                        GlassMtl[i]->power = GlassAlpha * 0.0625f;
+                        NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20)->power = GlassMtl[i]->power;
+                        NuMtlUpdate(GlassMtl[i]);
+                    } else {
+                        theCreatureManager->ReleaseGlassMtl(GlassMtl[i]);
+                        GlassMtl[i] = NULL;
+                        GlassAlpha = 0.0f;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// GLOBAL: BIONICLE 0x5f9a68
+float BossHaloX = 2.0f;
+
+// GLOBAL: BIONICLE 0x5f9a6c
+float BossHaloY = 2.0f;
+
+// FUNCTION: BIONICLE 0x408de0
+void Creature::UpdateHitTargets() {
+    HITTARGET *active_hit;
+    int active_hit_count = 0;
+    int i;
+
+    for (i = 0; i < cdata->NumSubTargets; i++) {
+        HITTARGET *hit = &HitTargets[i];
+
+        if (hit->Active != 0 && hit->Enabled != 0) {
+            ((TargetInfo *)hit->Target)->Radius = hit->Data->Radius;
+            ((TargetInfo *)hit->Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
+            ((TargetInfo *)hit->Target)->RadiusYScale = hit->Data->YScale;
+            VuMtxMul(&hit->Mtx, &hit->Mtx, &RenderMtx);
+            hit->AABBMin = *(VuVec *)hit->Mtx.m[3] - TERRCHAR(this).RadiusVec;
+            hit->AABBMax = TERRCHAR(this).RadiusVec + *(VuVec *)hit->Mtx.m[3];
+            if (TheTargetManager != NULL) {
+                TheTargetManager->RegisterTarget((TargetInfo *)hit->Target);
+                if (0.0f < (float)hit->Data->InitialHealth) {
+                    active_hit_count++;
+                    active_hit = hit;
+                }
+            }
+        }
+    }
+    if (active_hit_count == 1 && Creature::HitTargetHaloEnabled != 0) {
+        DAT_006517c0->m_NewHaloOn[0] = 1;
+        DAT_006517c0->m_NewHaloScaleX[0] = BossHaloX;
+        DAT_006517c0->m_NewHaloScaleY[0] = BossHaloY;
+        *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = *(VuVec *)active_hit->Mtx.m[3];
+    }
+}
+
+extern float DAT_0069a9e0; /* ONEOVERFRAMETIME */
+extern float CALCPOW_0_1f;
+
+__inline int Creature::IsFrozenInline() {
+    int frozen = 0;
+
+    if (cdata->GOLDFREEZE != 0) {
+        if (Game.GenFlags[0x7b] != 0) {
+            frozen = *(int *)((char *)DAT_00652cbc + 0x1164);
+        } else {
+            frozen = *(int *)((char *)DAT_006517c0 + 0x21d4);
+        }
+    }
+    if (Game.GenFlags[0x7c] != 0) {
+        frozen = 1;
+    }
+    return frozen;
+}
+
+// FUNCTION: BIONICLE 0x40cab0
+void Creature::UpdateTargVel() {
+    VuVec Vel;
+    VuVec v;
+
+    if (IsFrozenInline() != 0) {
+        TargVel.x = 0.0f;
+        TargVel.y = 0.0f;
+        TargVel.z = 0.0f;
+        TargVel.w = 1.0f;
+    } else {
+        v = GetPos() - TERRCHAR(this).OldPos;
+        Vel.x = DAT_0069a9e0 * v.x;
+        Vel.y = DAT_0069a9e0 * v.y;
+        Vel.z = DAT_0069a9e0 * v.z;
+        NewSeekHalfLife(&TargVel, &Vel, CALCPOW_0_1f);
+    }
+}
+
+// GLOBAL: BIONICLE 0x5f9a38
+float CreatureHaloX = 0.5f;
+
+// GLOBAL: BIONICLE 0x5f9a3c
+float CreatureHaloY = 0.5f;
+
+// GLOBAL: BIONICLE 0x5f9a44
+int use_halo_locator = 1;
+
+// FUNCTION: BIONICLE 0x4057b0
+static VuVec VuVecMtxTransform(VuVec &v, VuMtx &m) {
+    VuVec r;
+
+    NuVecMtxTransform((NUVEC *)&r, (NUVEC *)&v, (NUMTX *)&m);
+    return r;
+}
+
+// FUNCTION: BIONICLE 0x40d2b0
+void Creature::UpdateConstraction() {
+    VuMtx FootMtx;
+
+    if (((TargetInfo *)Target)->AbilityTarget != 0 && cdata->AutoConstractOffPath != 0 && OffPathTime > cdata->AutoConstractTime) {
+        Constracting = 1;
+    }
+    if (((TargetInfo *)Target)->AbilityTarget != 0 && DAT_00652cbc->AbilityTargetInfo == (TargetInfo *)Target) {
+        DAT_006517c0->m_NewHaloOn[0] = 1;
+        DAT_006517c0->m_NewHaloScaleX[0] = CreatureHaloX;
+        DAT_006517c0->m_NewHaloScaleY[0] = CreatureHaloY;
+        if (HaloLocator != 0 && use_halo_locator != 0) {
+            GetFootMtx(&FootMtx);
+            *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = VuVecMtxTransform(HaloPos, FootMtx);
+        } else {
+            *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = GetPos();
+        }
+    }
+    if (0.0f < ConstractionProgress) {
+        if (ConstractionProgress > 1.0f) {
+            ConstractionProgress = 0.0f;
+            GenericDamage(Health, 0x7f, NULL, NULL, 0);
+        } else {
+            ConstractionProgress = ConstractionProgress - FRAMETIME * OneOverCreatureConstractionTime;
+        }
+    }
+    if (ConstractionProgress < 0.0f) {
+        if (-1.0f >= ConstractionProgress) {
+            ConstractionProgress = 0.0f;
+            Constracting = 0;
+        } else {
+            ConstractionProgress = OneOverCreatureDeconstractionTime * FRAMETIME + ConstractionProgress;
+        }
+    }
+    HaloLocator = 0;
+}
+
+// FUNCTION: BIONICLE 0x40d9c0
+void Creature::FootstepPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    VuMtx tm;
+    VuMtx m;
+    VuMtx WorldPos;
+    int soundEffect;
+    Creature *cr = (Creature *)Data;
+
+    if (cr != NULL && !(Game.LevelTime < 0.5f)) {
+        WorldPos = *(VuMtx *)lmtx;
+        m = *(VuMtx *)&TERRCHAR(cr).Mtx;
+        VuMtxMul(&tm, &WorldPos, &m);
+        switch (TERRCHAR(cr).TerrainType) {
+        case 1:
+            soundEffect = cr->cdata->SfxIdFootSteps[1];
+            break;
+        case 2:
+            soundEffect = cr->cdata->SfxIdFootSteps[2];
+            cr->CheckFeetInWater(lmtx);
+            break;
+        case 6:
+            soundEffect = cr->cdata->SfxIdFootSteps[6];
+            break;
+        case 4:
+            soundEffect = cr->cdata->SfxIdFootSteps[4];
+            break;
+        case 5:
+            soundEffect = cr->cdata->SfxIdFootSteps[5];
+            break;
+        default:
+            if (TERRCHAR(cr).OnGround == 0) {
+                return;
+            }
+            soundEffect = cr->cdata->SfxIdFootSteps[5];
+            break;
+        }
+        if (soundEffect >= 0) {
+            if (Game.GenFlags[0x2c] != 0) {
+                PlaySfxByIdAndSetVolume(soundEffect, (NUVEC *)tm.m[3], 0.2f);
+                return;
+            }
+            PlaySfxById(soundEffect, (NUVEC *)tm.m[3]);
+        }
+    }
+}
+
+/* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
+__inline float VuVecLength(VuVec *v) {
+    float result;
+
+    __asm {
+        mov eax, v
+        movaps xmm0, [eax]
+        mulps xmm0, xmm0
+        movaps xmm1, xmm0
+        shufps xmm1, xmm1, 0x55
+        addss xmm0, xmm1
+        movhlps xmm1, xmm0
+        addss xmm0, xmm1
+        sqrtss xmm0, xmm0
+        movss result, xmm0
+    }
+    return result;
+}
+
+// FUNCTION: BIONICLE 0x40adb0
+int Creature::DefaultMoveAnim() {
+    int anim = 1;
+    VuVec vel;
+    float fMag;
+    int MoveDirection;
+
+    vel.x = TERRCHAR(this).Velocity.x;
+    vel.z = TERRCHAR(this).Velocity.z;
+    vel.w = TERRCHAR(this).Velocity.w;
+    vel.y = 0.0f;
+    fMag = VuVecLength(&vel);
+    MoveDirection = GetMoveDirection2D(vel, fMag);
+    switch (MoveDirection) {
+    case 1:
+        if (fMag > cdata->WALKSPEED + 0.1f && cdata->Anims[AnimSet][4] != -1) {
+            anim = 4;
+        } else {
+            anim = 2;
+        }
+        break;
+    case 2:
+        if (fMag > cdata->WALKSPEED + 0.1f && cdata->Anims[AnimSet][5] != -1) {
+            anim = 5;
+        } else {
+            anim = 3;
+        }
+        break;
+    case 3:
+        anim = 6;
+        break;
+    case 4:
+        anim = 7;
+        break;
+    case 0:
+        if (*(short *)((char *)this + 0x836) > 0 && TurnWithoutAnim == 0) {
+            anim = 0xe;
+        }
+        if (*(short *)((char *)this + 0x836) < 0 && TurnWithoutAnim == 0) {
+            anim = 0xf;
+        } else if (anim == -1) {
+            return anim;
+        }
+        break;
+    }
+    if (cdata->Anims[AnimSet][anim] != -1) {
+        return anim;
+    }
+    return (cdata->Anims[AnimSet][2] != -1) + 1;
+}
+
+// FUNCTION: BIONICLE 0x40af40
+int Creature::NidhikiMoveAnim() {
+    int anim;
+
+    if (TERRCHAR(this).OnGround != 0) {
+        int turn = (int)(FRAMETIME * CharInst->ratecontrols[0] * 65536.0f);
+
+        anim = 0xe;
+        if (turn < 0) {
+            turn = -turn;
+        }
+        if (turn >= 0x40) {
+            return anim;
+        }
+    }
+    return 4;
+}
+
+// FUNCTION: BIONICLE 0x40d0c0
+void Creature::UpdateWeapon() {
+    int i;
+    int Flags;
+    int CanShoot;
+    VuVec dv1;
+    VuVec dv2;
+    float fDot;
+
+    for (i = 0; i < 8; i++) {
+        if (AttackInfo[i].Attack != 0) {
+            CanShoot = 1;
+            Flags = 0;
+            if (!((Game.GenFlags[0x18] == 0 && Game.GenFlags[0x19] != 0) || Opponent == NULL)) {
+                dv2 = -*(VuVec *)((char *)Opponent + 0x6c0);
+                dv1 = *(VuVec *)((char *)Opponent + 0x6d0) - GetPos();
+                NuVecNorm((NUVEC *)&dv1, (NUVEC *)&dv1);
+                dv1.w = 1.0f;
+                fDot = dv1.x * dv2.x + dv1.y * dv2.y + dv1.z * dv2.z;
+                if (fDot < 0.70710677f) {
+                    if (Game.GenFlags[0x18] != 0) {
+                        CanShoot = 0;
+                    }
+                    if (Game.GenFlags[0x19] == 0) {
+                        Flags = 1;
+                    }
+                }
+            }
+            if (CanShoot != 0) {
+                AttackFn fn = *(AttackFn *)cdata->Attacks[i].Fn;
+
+                if (cdata->Attacks[i].Fn[0] == 0) {
+                    DefaultAttack(&AttackInfo[i], &cdata->Attacks[i], Flags);
+                } else {
+                    (this->*fn)(&AttackInfo[i], &cdata->Attacks[i], Flags);
+                }
+                AttackInfo[i].ShotsFired++;
+            }
+            MadeANoise = 1;
+            AttackInfo[i].Attack = 0;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x405840
+Geom *SceneManager::RayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result) {
+    RayResult tmp;
+    DynoRay ray;
+
+    if (Result == NULL) {
+        Result = &tmp;
+    }
+    ray.Origin = Origin;
+    ray.Normal = Dir;
+    ray.Length = Tofi;
+    ray.MinTime = 0.0f;
+    ray.MaxTime = ray.Length;
+    Geom *g = Scene->RayCast(ray, *Result, (RayFlags)0, (unsigned short)Flags);
+    Tofi = Result->Tofi;
+    return g;
 }
