@@ -22,25 +22,6 @@
  * names are the PS2's). The editor's menus, page loading and saving, cursor input and
  * registration; the cursor's drawing (0x504ff0) is still a stub. */
 
-/* An editor's registration (gameapi/edtools/ed.c on the PS2; the type is the PS2's). */
-typedef struct edreg_s EDREG;
-struct edreg_s {
-    EDREG *succ;
-    EDREG *prev;
-    char *name;
-    void (*Init)(void);
-    void (*Close)(void);
-    void (*Enter)(void);
-    void (*Leave)(void);
-    void (*Apply)(void);
-    void (*Write)(void);
-    void (*Read)(void);
-    int ckid;
-    int (*Proc)(float frametime, NUPAD *ctlpad);
-    void (*Render)(void);
-    int disabled;
-};
-
 /* The editor's state (PS2 names where known; the emitters are part_emits, which the editor
  * runs over 512 entries, as its debris-editor ancestor did). */
 #define EDPART_MAX_INSTANCES 512

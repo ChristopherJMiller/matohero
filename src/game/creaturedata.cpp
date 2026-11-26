@@ -158,7 +158,6 @@ static char *m_JointNames[3] = {
 };
 
 static void xInclude(NUFPAR *Fp);
-static void xCreature(NUFPAR *Fp);
 static void xCharacter(NUFPAR *Fp);
 static void xWalkSpeed(NUFPAR *Fp);
 static void xRunSpeed(NUFPAR *Fp);
@@ -336,7 +335,7 @@ CreatureData CData;
 static NUFPCOMJMP char_tab[3] = {
     {"INCLUDE", xInclude},
     // STRING: BIONICLE 0x5c8f34
-    {"CREATURE", xCreature},
+    {"CREATURE", CreatureData::xCreature},
     {0, 0},
 };
 
@@ -787,7 +786,7 @@ static void xInclude(NUFPAR *Fp) {
 }
 
 // FUNCTION: BIONICLE 0x4167b0
-static void xCreature(NUFPAR *Fp) {
+void CreatureData::xCreature(NUFPAR *Fp) {
     creaturedata_s *cd;
     int i;
 

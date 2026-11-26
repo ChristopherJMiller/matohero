@@ -360,6 +360,7 @@ struct CutSceneManager : Thing {
     void LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscene);
     void LoadFunc(CutInfo *info, int bgload, NUGSCN *levelscene);
     static void xfnCutscene(NUFPAR *fp);
+    static void xfnCutsceneList(NUFPAR *fp);
 
     virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);

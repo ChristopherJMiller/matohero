@@ -1,5 +1,6 @@
 #include "lev.h"
 #include "gamesys.h"
+#include "cutscn.h"
 
 extern "C" {
 #include "nustring.h"
@@ -8,7 +9,6 @@ extern "C" {
 
 /* game/readcfg.cpp (PC 0x49f760-0x49fab0): the CFG reader's data pool and helpers. */
 
-extern NUFPCOMJMP cfgtab_Include[10];
 extern VARIPTR *ParseBufferPtr;
 extern VARIPTR ParseBufferEnd;
 
@@ -84,6 +84,67 @@ char *readcfgStringAlloc(char *String) {
     return rv;
 }
 
+/* PS2: the main CFG table's keyword handlers, each only a call of the other file's function
+ * (they compile to a bare jmp). */
+// FUNCTION: BIONICLE 0x49f860
+static void xLevel(NUFPAR *Fp) {
+    DefineLevel(Fp);
+}
+
+// FUNCTION: BIONICLE 0x49f870
+static void xWeaponStuff(NUFPAR *Fp) {
+    DefineWeaponStuff(Fp);
+}
+
+// FUNCTION: BIONICLE 0x49f880
+static void xReadUpgradeCFG(NUFPAR *Fp) {
+    DefineUpgradeStuff(Fp);
+}
+
+// FUNCTION: BIONICLE 0x49f890
+static void xLevelsAvail(NUFPAR *Fp) {
+    DefineLevelsAvail(Fp);
+}
+
+// FUNCTION: BIONICLE 0x49f8a0
+static void xGlobal(NUFPAR *Fp) {
+    DefineGlobal(Fp);
+}
+
+// FUNCTION: BIONICLE 0x49f8b0
+static void xUnlockBonusBegin(NUFPAR *Fp) {
+    DefineUnlockBonus(Fp);
+}
+
+// FUNCTION: BIONICLE 0x49f8c0
+static void xCharacterAttrib(NUFPAR *Fp) {
+    DefineCharacterAttribs(Fp);
+}
+
+/* The keywords of the main CFG (PS2 cfgtab_main). */
+// GLOBAL: BIONICLE 0x605ba8
+static NUFPCOMJMP cfgtab_Include[11] = {
+    {"INCLUDE", readcfgInclude},
+    // STRING: BIONICLE 0x5d2af0
+    {"LEVEL", xLevel},
+    // STRING: BIONICLE 0x5d56bc
+    {"LEVELSAVAIL", xLevelsAvail},
+    // STRING: BIONICLE 0x5d56ac
+    {"CHARACTERATTRIB", xCharacterAttrib},
+    // STRING: BIONICLE 0x5d569c
+    {"CUTSCENELIST", CutSceneManager::xfnCutsceneList},
+    // STRING: BIONICLE 0x5d5694
+    {"SHOPCFG", xReadUpgradeCFG},
+    // STRING: BIONICLE 0x5d5688
+    {"WEAPONSTUFF", xWeaponStuff},
+    // STRING: BIONICLE 0x5d5680
+    {"GLOBAL", xGlobal},
+    {"CREATURE", CreatureData::xCreature},
+    // STRING: BIONICLE 0x5d566c
+    {"UNLOCKBONUSBEGIN", xUnlockBonusBegin},
+    {0, 0},
+};
+
 /* PS2: ParseCFG(Name, Table). */
 // FUNCTION: BIONICLE 0x49f8d0
 int Func_49f8d0(char *File, NUFPCOMJMP *Table) {
@@ -95,6 +156,24 @@ int Func_49f8d0(char *File, NUFPCOMJMP *Table) {
         while (NuFParGetLine(Fp) != 0) {
             NuFParGetWord(Fp);
             NuFParInterpretWord(Fp);
+        }
+        NuFParDestroy(Fp);
+        return 1;
+    }
+    return 0;
+}
+
+/* PS2: ParseCFG(Name, Table, Data), the same with a context pointer for the handlers. */
+// FUNCTION: BIONICLE 0x49f930
+int ParseCFGCtx(char *File, NUFPCOMJMPCTX *Table, void *Data) {
+    NUFPAR *Fp;
+
+    Fp = NuFParCreate(File);
+    if (Fp != NULL) {
+        NuFParPushCom(Fp, (NUFPCOMJMP *)Table);
+        while (NuFParGetLine(Fp) != 0) {
+            NuFParGetWord(Fp);
+            NuFParInterpretWordCTX(Fp, Data);
         }
         NuFParDestroy(Fp);
         return 1;
@@ -116,5 +195,14 @@ void readcfgInclude(NUFPAR *Fp) {
     NuFParGetWord(Fp);
     NuFParSuspend(Fp);
     Func_49f8d0(Fp->wbuff, Fp->comstack.jmp[Fp->compos]);
+    NuFParResume(Fp);
+}
+
+/* PS2: xInclude(Fp, Data), the INCLUDE of the character files' table. */
+// FUNCTION: BIONICLE 0x49faf0
+void readcfgIncludeCtx(NUFPAR *Fp, void *Data) {
+    NuFParGetWord(Fp);
+    NuFParSuspend(Fp);
+    ParseCFGCtx(Fp->wbuff, Fp->comstack.jmp_ctx[Fp->compos], Data);
     NuFParResume(Fp);
 }

@@ -2676,25 +2676,6 @@ static int EdGameChangesProc(float frametime, NUPAD *pad) {
 }
 
 /* The game's editor registration. */
-struct edreg_s;
-typedef struct edreg_s EDREG;
-struct edreg_s {
-    EDREG *succ;
-    EDREG *prev;
-    char *name;
-    void (*Init)(void);
-    void (*Close)(void);
-    void (*Enter)(void);
-    void (*Leave)(void);
-    void (*Apply)(void);
-    void (*Write)(void);
-    void (*Read)(void);
-    int ckid;
-    int (*Proc)(float frametime, NUPAD *ctlpad);
-    void (*Render)(void);
-    int disabled;
-};
-
 // GLOBAL: BIONICLE 0x6010c0
 EDREG EdGameChangesDesc = {NULL, NULL, "Game Changes", NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0x6e686367, EdGameChangesProc, EdGameChangesRender, 0};
 

@@ -337,6 +337,7 @@ struct CreatureData {
         m_ParThis = this;
     }
     int ReadCData(char *name);
+    static void xCreature(NUFPAR *Fp);
     void Initialise();
     creaturedata_s *GetCData(char *name);
     int GetID(char *name);
@@ -721,6 +722,15 @@ leveldata_s *AssesAllAvailableLevels(VARIPTR *Ptr, VARIPTR End);
 char *readcfgStringAlloc(char *String);
 char *readcfgStringAllocBuff(char *String, VARIPTR *Buff, VARIPTR End);
 void readcfgInclude(NUFPAR *Fp);
+void readcfgIncludeCtx(NUFPAR *Fp, void *Data);
+/* The main CFG table's keyword handlers in the other files (readcfg.cpp's thunks call them). */
+void DefineLevel(NUFPAR *Fp);
+void DefineLevelsAvail(NUFPAR *Fp);
+void DefineGlobal(NUFPAR *Fp);
+void DefineUnlockBonus(NUFPAR *Fp);
+void DefineUpgradeStuff(NUFPAR *Fp);
+void DefineWeaponStuff(NUFPAR *Fp);
+void DefineCharacterAttribs(NUFPAR *Fp);
 
 int ChangeLevel(int NextSlot, int FEndStart);
 void ChangeLevel(char *Name, int FEndStart);

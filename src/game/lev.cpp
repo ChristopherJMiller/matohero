@@ -2,6 +2,7 @@
 #include "lev.h"
 #include "gamesys.h"
 #include "soundmgr.h"
+#include "scenemgr.h"
 
 extern "C" {
 #include <string.h>
@@ -2535,3 +2536,62 @@ void xCreaturePerm(NUFPAR *Fp) {
         Game.NumPermCreatures++;
     }
 }
+
+/* The GLOBAL block's "}" (folded with the other empty-body NuFParPopCom handlers, 0x434670). */
+static void xEndGlobal(NUFPAR *Fp) {
+    NuFParPopCom(Fp);
+}
+
+/* GSCENE and CUTSCENE (0x46da70, 0x46db70) are stubs for now. */
+void xGscene(NUFPAR *Fp);
+void xCutscene(NUFPAR *Fp);
+
+/* The keywords of the CFG's GLOBAL block. */
+// GLOBAL: BIONICLE 0x6048b8
+NUFPCOMJMP cfgtab_Global[24] = {
+    // STRING: BIONICLE 0x5d2c34
+    {"SKYDOME_SORT_PRIORITY", xSkySortPri},
+    // STRING: BIONICLE 0x5d2c1c
+    {"HORIZON_SORT_PRIORITY", xHorizonSortPri},
+    // STRING: BIONICLE 0x5d2c04
+    {"SPECULAR_SORT_PRIORITY", xSpecularSortPri},
+    // STRING: BIONICLE 0x5d2bf8
+    {"EVRESER_PC", xSetReserveMem},
+    // STRING: BIONICLE 0x5d2be4
+    {"PERMCHARACTERMEM_PC", xSetCharPermMem},
+    // STRING: BIONICLE 0x5d2bd0
+    {"PERMWEAPONMEM_PC", xSetWeapPermMem},
+    // STRING: BIONICLE 0x5d2bc0
+    {"PIRAKAMEM_PC", xSetPirakaMem},
+    // STRING: BIONICLE 0x5d2bb0
+    {"IDLEBUFFER_PC", xSetIdleAnimMem},
+    // STRING: BIONICLE 0x5d3234
+    {"GSCENE", xGscene},
+    {"CUTSCENE", xCutscene},
+    // STRING: BIONICLE 0x5d2ba0
+    {"MAXSHOCKWAVES", SceneManager::xMaxShockWaves},
+    {"SHOCKWAVE", SceneManager::xShockWave},
+    // STRING: BIONICLE 0x5d2b90
+    {"RIGIDEXPLOSION", xRigidExplosion},
+    // STRING: BIONICLE 0x5d2b84
+    {"MAXPAIRS", SceneManager::xMaxPairs},
+    // STRING: BIONICLE 0x5d2b78
+    {"MAXCONTACTS", SceneManager::xMaxContacts},
+    // STRING: BIONICLE 0x5d2b68
+    {"MAXCONSTRAINTS", SceneManager::xMaxConstraints},
+    // STRING: BIONICLE 0x5d2b5c
+    {"MAXBODIES", SceneManager::xMaxBodies},
+    // STRING: BIONICLE 0x5d2b50
+    {"MAXBOXES", SceneManager::xMaxBoxes},
+    // STRING: BIONICLE 0x5d2b44
+    {"MAXSPHERES", SceneManager::xMaxSpheres},
+    // STRING: BIONICLE 0x5d2b38
+    {"MAXELLIPSES", SceneManager::xMaxEllipses},
+    // STRING: BIONICLE 0x5d2b28
+    {"DIFFICULTYREMAP", xDefineDifficultyLevel},
+    // STRING: BIONICLE 0x5d2b18
+    {"CREATUREPERM", xCreaturePerm},
+    // STRING: BIONICLE 0x5d2b0c
+    {"ENDGLOBAL", xEndGlobal},
+    {0, 0},
+};

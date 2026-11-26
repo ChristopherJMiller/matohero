@@ -6004,7 +6004,7 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
         lookAngle = NuAtan2D(target_pos.x, target_pos.z);
         rsin = NU_SIN_LUT(lookAngle);
         rcos = NU_COS_LUT(lookAngle);
-        blip = theRadar->Blips;
+        blip = theRadar->Blips.head;
         x_orig = caller->w * 0.5f;
         y_orig = caller->h * 0.5f;
         w = 1.0f / (RadarRange / RadarScale);

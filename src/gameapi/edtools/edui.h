@@ -54,6 +54,25 @@ typedef void eduiicb(EDUIMENU *m, EDUIITEM *i);
 typedef int eduicbr(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel);
 typedef unsigned int eduicbp(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad);
 
+/* An editor's registration (gameapi/edtools/ed.c on the PS2; the type is the PS2's). */
+typedef struct edreg_s EDREG;
+struct edreg_s {
+    EDREG *succ;
+    EDREG *prev;
+    char *name;
+    void (*Init)(void);
+    void (*Close)(void);
+    void (*Enter)(void);
+    void (*Leave)(void);
+    void (*Apply)(void);
+    void (*Write)(void);
+    void (*Read)(void);
+    int ckid;
+    int (*Proc)(float frametime, NUPAD *ctlpad);
+    void (*Render)(void);
+    int disabled;
+};
+
 /* Two colours for the text (normal, highlighted) and two for the background. */
 typedef struct eduiiattr_s {
     NUCOLOUR32 acol[2];

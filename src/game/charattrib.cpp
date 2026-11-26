@@ -13,6 +13,7 @@ extern "C" {
  * of the character attribute files (CHARACTER, TOYBODYCHAR, Begin, RadiusXZ, ...). */
 
 extern NUFPCOMJMP cfgtab_CharInclude[10];
+extern NUFPCOMJMP cfgtab_CharAttrib[59];
 extern NAMEID ToyAnimNames[];
 extern NAMEID CharNames[];
 extern VARIPTR *ParseBufferPtr;
@@ -997,6 +998,12 @@ void fnCharAttribHeadExplosionParticleName(NUFPAR *fp) {
     }
 }
 
+/* PS2: DefineCharacterAttribs, the CHARACTERATTRIB keyword of the main CFG table. */
+// FUNCTION: BIONICLE 0x4053b0
+void DefineCharacterAttribs(NUFPAR *Fp) {
+    NuFParPushCom(Fp, cfgtab_CharAttrib);
+}
+
 // FUNCTION: BIONICLE 0x4038b0
 void fnCharAttribEndCharacter(NUFPAR *fp) {
     NuFParPopCom(fp);
@@ -1008,7 +1015,7 @@ void NuEmptyFolded();
 /* The table the character files' include reader uses (INCLUDE, TOYBODYCHAREND, ... END). */
 // GLOBAL: BIONICLE 0x5f9750
 NUFPCOMJMP cfgtab_CharInclude[10] = {
-    {"INCLUDE", readcfgInclude},
+    {"INCLUDE", (nufpcomfn *)readcfgIncludeCtx},
     // STRING: BIONICLE 0x5c7aa4
     {"TOYBODYCHAREND", fnCharAttribToyBodyEnd},
     // STRING: BIONICLE 0x5c7a90

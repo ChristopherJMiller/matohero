@@ -238,7 +238,7 @@ void WeaponManager::ExitLevel(leveldata_s *Lev, int Completed) {
 }
 
 // FUNCTION: BIONICLE 0x4b1b70
-void WeaponManager::Reset() {
+void WeaponManager::ResetBullets() {
     BULLET *Bullet;
     int i;
 
@@ -253,6 +253,11 @@ void WeaponManager::Reset() {
         }
         Bullet++;
     }
+}
+
+// FUNCTION: BIONICLE 0x4b4490
+void WeaponManager::Reset() {
+    ResetBullets();
 }
 
 // FUNCTION: BIONICLE 0x4b0b40

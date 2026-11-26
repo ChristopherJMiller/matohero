@@ -21,10 +21,16 @@
 
 extern "C" {
 #include "nutimebar.h"
+#include "edtools/edui.h"
+#include "folded.h"
 #include <stdio.h>
 }
 
 extern char *thingNames[];
+extern NUFNT *DAT_006524ec;
+extern EDUIATTR DAT_006052ec;
+extern int DAT_006052e8;
+extern int TimeBarMode;
 
 /* game/things.cpp (PS2: Bionicle.ps2/things.cpp): the list of things. The first
  * NumOnceOnlyThings are made once at start-up; the rest per level. */
@@ -410,3 +416,60 @@ void EffectsThings() {
         }
     }
 }
+
+/* The editor's timings menu: picks the thing the time bar shows (tbThingIx; the first two
+ * items turn the bar off, or show the system's). */
+// GLOBAL: BIONICLE 0x69b2d4
+static EDUIMENU *edTimingMenu;
+
+// FUNCTION: BIONICLE 0x4ad5f0
+static void cbEdTrackCancel(EDUIMENU *menu, EDUIMENU *parent) {
+    eduiMenuDestroy(menu);
+    edTimingMenu = NULL;
+}
+
+// FUNCTION: BIONICLE 0x4ad610
+static void cbEdTimingSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    TimeBarMode = item->uval;
+    tbThingIx = item->uval - 2;
+    eduiMenuDestroy(menu);
+    edTimingMenu = NULL;
+}
+
+// FUNCTION: BIONICLE 0x4ad650
+static void edTimingInit() {
+    TimeBarMode = 0;
+}
+
+// FUNCTION: BIONICLE 0x4ad660
+static void edTimingEnter() {
+    int i;
+
+    // STRING: BIONICLE 0x5d88c8
+    edTimingMenu = eduiMenuCreate(30, 30, 180, 250, DAT_006524ec, cbEdTrackCancel, "Timings");
+    if (edTimingMenu != NULL) {
+        eduiMenuAddItem(edTimingMenu, eduiItemSelCreate(0, &DAT_006052ec, 0, 1, cbEdTimingSelect, "Off"));
+        // STRING: BIONICLE 0x5d8bf0
+        eduiMenuAddItem(edTimingMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 1, cbEdTimingSelect, "System"));
+        for (i = 0; i < NumThings; i++) {
+            eduiMenuAddItem(edTimingMenu,
+                            eduiItemSelCreate(i + 2, &DAT_006052ec, 0, 1, cbEdTimingSelect, thingNames[Things[i]->Type]));
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4ad740
+static int edTimingProc(float frametime, NUPAD *ctlpad) {
+    ((void (*)(NUFNT *))NuEmptyFolded)(DAT_006524ec);
+    ((void (*)(int, int))NuEmptyFolded)(DAT_006052e8, DAT_006052e8);
+    eduiMenuProcess(edTimingMenu, frametime, ctlpad);
+    return edTimingMenu != NULL ? 0 : 2;
+}
+
+// FUNCTION: BIONICLE 0x4ad790
+static void edTimingRender() {
+    eduiMenuRender(edTimingMenu);
+}
+
+// GLOBAL: BIONICLE 0x607828
+EDREG edTimingDesc = {NULL, NULL, "Timings", edTimingInit, NULL, edTimingEnter, NULL, NULL, NULL, NULL, 0x656d6974, edTimingProc, edTimingRender, 0};

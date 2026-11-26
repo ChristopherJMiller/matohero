@@ -25,25 +25,6 @@
 // STRING: BIONICLE 0x5ddc28
 // __FILE__, passed to NuMemAlloc: ".\\gamelib\\edgra.c"
 
-/* An editor's registration (gameapi/edtools/ed.c on the PS2; the type is the PS2's). */
-typedef struct edreg_s EDREG;
-struct edreg_s {
-    EDREG *succ;
-    EDREG *prev;
-    char *name;
-    void (*Init)(void);
-    void (*Close)(void);
-    void (*Enter)(void);
-    void (*Leave)(void);
-    void (*Apply)(void);
-    void (*Write)(void);
-    void (*Read)(void);
-    int ckid;
-    int (*Proc)(float frametime, NUPAD *ctlpad);
-    void (*Render)(void);
-    int disabled;
-};
-
 /* How many clumps/elements the game keeps (the editor keeps all). */
 // GLOBAL: BIONICLE 0x609238
 static int edgra_clumpthin = 1;

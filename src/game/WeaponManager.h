@@ -195,6 +195,7 @@ struct WeaponManager : Thing {
     virtual void Render(int Flags);
     virtual void PostRender(int Flags);
     virtual void Reset();
+    void ResetBullets();
     void Initialise();
     void ProcessBullets();
     void RenderBullets();

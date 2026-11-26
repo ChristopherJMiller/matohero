@@ -204,13 +204,24 @@ struct RadarBlip {
     short colour : 8;
     short critical : 1;
     short unused : 7;
+
+    static NUMEMBLK *memblk; /* the blips' memory block (0x654804) */
 };
 
-/* The radar (PS2: RadarManager, theRadar, a Thing; its file isn't decompiled yet: only the blip
- * call Creature::ProcessMove needs, and what GUI_DrawRadar reads). */
+/* PS2: RadarBlipList (a CSListHeader<RadarBlip>). */
+struct RadarBlipList {
+    RadarBlip *head;
+    RadarBlip *tail;
+    int count;
+
+    void Clear(); /* 0x49efb0: frees every blip */
+};
+
+/* The radar (PS2: RadarManager, theRadar, a Thing; radar.cpp has its virtuals, the blip adders
+ * are in GuiGame.cpp, the constructor and AddBlipInternal are stubs). */
+// VTABLE: BIONICLE 0x5d5620
 struct RadarManager : Thing {
-    RadarBlip *Blips; /* the list's head (PS2: RadarBlipList Blips: head, tail, count) */
-    char pad_0c[8]; /* tail, count */
+    RadarBlipList Blips;
     GameProgress *prog;
     short show_all : 1;
     short suspended : 1;
@@ -222,6 +233,11 @@ struct RadarManager : Thing {
     RadarMap radarMap;
 
     RadarManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    virtual ~RadarManager();
+    virtual void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    virtual void ExitLevel(leveldata_s *Lev, int Completed);
+    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
+    void ClearBlips(); /* 0x49eff0 */
     void AddBlip(Creature *cr);
     void AddBlip(PUZZLESEGMENT *seg);
     RadarBlip *AddBlipInternal(VuVec *vec, int critical); /* 0x49f160 (stub) */

@@ -55,6 +55,7 @@ void NuSoundPlayPri(int SSample, int VolL, int VolR, int Pitch, float BuzzTimer,
  * (one function at 0x572770 for both names). */
 #define NuSoundPlay ((void (*)(int, int, int, int, float, int, float, float))NuSoundPlayPri)
 void NuSoundStopStereoStream(int stereostream);
+void NuSoundStopSFX(void);
 void NuSoundResumeStereoStream(int stereostream);
 void NuSoundPauseStereoStream(int stereostream);
 void NuSoundSetStereoStreamVolume(int stereostream, int vol);
