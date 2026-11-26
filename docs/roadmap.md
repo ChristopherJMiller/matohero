@@ -2322,12 +2322,12 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
 - [ ] `game/gameaiscript.cpp` part 4 (a Sonnet worker): 19 of the last 24 actions written,
       `RoodakaEngageOpponent` exact; `GetLocatorFromGroup` 92%, `FollowSpline` 84%,
       `MoveToLocator` 77%, the rest 25–75% (register allocation; functionally written).
-      Left (stubs): `CreatureSet` `0x447650`, `CreateCreatures`, `RoodakaMove`,
-      `CnxController`, `EngageOpponent`, `EngageShootable`. Held back: the worker's
-      `FindDodgeLocation` `0x442410` (89%, a static taking `cr` in eax) made
-      `Action_Dodge` drop 48.5% to 45% (register churn), so the merge kept the stub and
-      main's `Action_Dodge`; the body is on branch `worker/gameai4` (`d1cb1d9`, kept). Fix
-      `Action_Dodge` with it, then bring it in. The `0x6009dc`–`0x600a04` floats are the
+      Left (stubs): `RoodakaMove` `0x445090`, `EngageShootable` `0x43ea50`,
+      `EngageOpponent` `0x43e120`. Part 5 brought `FindDodgeLocation` `0x442410` in
+      (89%, a static taking `cr` in eax) with `Action_Dodge` at 97% (it reads the
+      creature's own AI packet, `CREATURE_AI(cr)->mover`/`pathinfo`, not `ai`'s), and wrote
+      `CnxController` 98%, `CreateCreatures` 84%, `CreatureSet` 53%; aisys.h has
+      `AIPATHCNXCONTROLLER`, gameai.h the real `AiLocatorGroup`. The `0x6009dc`–`0x600a04` floats are the
       file's .data tunables; `0x3612300 + 4n` reads are `NuTrigTable[n]`.
 
 - [ ] `game/levelmgr.cpp` part 4 (a Sonnet worker): `ProcessPuzzleSfx`, `RenderPuzzleSfx`,

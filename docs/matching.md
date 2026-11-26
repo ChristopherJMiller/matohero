@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Check whose structure a field is read from**: `Action_Dodge` reads `mover`/`pathinfo`
+  from the creature's own AI packet (`CREATURE_AI(cr)`), not the `ai` parameter (45% to 84%).
 - **A function-local `static` initialised mid-function puts its guard code there**: declare it
   in a nested block after the code that precedes it (`LevelManager::ProcessMagnet`).
 - **Two locals with disjoint lifetimes that the original overlays**: put each in its own
