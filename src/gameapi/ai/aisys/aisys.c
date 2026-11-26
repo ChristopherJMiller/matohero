@@ -2744,10 +2744,10 @@ void AICircle(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground) {
     NUANG ang;
     float circle_radius;
 
-    if (ai->dest_radius <= ai->dest_goalrange) {
-        circle_radius = ai->dest_goalrange;
-    } else {
+    if (ai->dest_goalrange < ai->dest_radius) {
         circle_radius = ai->dest_radius;
+    } else {
+        circle_radius = ai->dest_goalrange;
     }
     NuVecSub(&dp, &apiobj->pos, &ai->dest_pos);
     ang = NuAtan2D(dp.x, dp.z);
@@ -2755,10 +2755,10 @@ void AICircle(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground) {
     dp.z = circle_radius;
     NuVecRotateY(&dp, &dp, ang);
     NuVecAdd(&goalp, &ai->dest_pos, &dp);
-    if (!ai->clockwise) {
-        ang = NuAngAdd(ang, 0x4000);
-    } else {
+    if (ai->clockwise) {
         ang = NuAngSub(ang, 0x4000);
+    } else {
+        ang = NuAngAdd(ang, 0x4000);
     }
     dp.x = 0.0f;
     dp.y = 0.0f;

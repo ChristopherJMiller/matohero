@@ -12,8 +12,6 @@ extern "C" {
 
 // FUNCTION: BIONICLE 0x5ad670
 BallJoint::BallJoint(RigidBody *A, RigidBody *B, VuVec &Point) {
-    Previous = 0;
-    Next = 0;
     Enabled = false;
     Body1 = 0;
     Body2 = 0;

@@ -988,10 +988,10 @@ NUMTL *NuMtlCreateEx(int cnt, int renderplane) {
         sm->attrib.aref = 127;
         sm->attrib.afail = 3;
         NuMtlInsert(sm, renderplane);
-        numtl_count++;
-        numtl_nmtls++;
         sm->next = prev;
         prev = sm;
+        numtl_count++;
+        numtl_nmtls++;
         NuMtlShaderDescInit(sm, 0);
     }
     return sm;

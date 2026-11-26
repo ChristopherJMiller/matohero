@@ -1928,7 +1928,7 @@ static void cbFogAdjNear(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (fogadjfar_item != NULL) {
         ((EDUIITEM_SLIDER *)fogadjfar_item)->start = game_nearclip + game_nearclip;
         t = game_nearclip + 1.0f;
-        if (game_farclip <= t) {
+        if (!(game_farclip > t)) {
             game_farclip = t;
         }
         eduiItemSliderSetValEx(fogadjfar_item, game_farclip, 0, 0);

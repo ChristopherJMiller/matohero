@@ -1909,22 +1909,19 @@ ACT(Circle) {
                 processor->action_pos = ai->aipos;
             }
         }
-        if ((processor->action_data1 & 8) == 0) {
-            if ((processor->action_data1 & 0x10) == 0) {
-                if ((processor->action_data1 & 0x20) == 0) {
-                    return 0;
-                }
-                aicreat = &aisys->creatures[ai->creatdataix];
-                pathinfo = &aicreat->pathinfo;
-                p = &aicreat->pos;
-            } else {
-                locator = (AILOCATOR *)processor->action_data3;
-                pathinfo = &locator->pathinfo;
-                p = &locator->pos;
-            }
-        } else {
+        if (processor->action_data1 & 8) {
             pathinfo = &ai->pathinfo;
             p = &processor->action_pos;
+        } else if (processor->action_data1 & 0x10) {
+            locator = (AILOCATOR *)processor->action_data3;
+            pathinfo = &locator->pathinfo;
+            p = &locator->pos;
+        } else if (processor->action_data1 & 0x20) {
+            aicreat = &aisys->creatures[ai->creatdataix];
+            pathinfo = &aicreat->pathinfo;
+            p = &aicreat->pos;
+        } else {
+            return 0;
         }
         if (pathinfo != NULL && p != NULL) {
             if (processor->action_data1 & 4) {
@@ -2202,7 +2199,7 @@ ACT(FacePlayer) {
                 i++;
             } while (i < nparams);
         }
-        if (processor->action_timer == 0.0f && mintime < maxtime) {
+        if (processor->action_timer == 0.0f && maxtime > mintime) {
             processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
         }
     }
@@ -3075,7 +3072,7 @@ ACT(FollowPath) {
                     }
                     i++;
                 } while (i < nparams);
-                if (mintime < maxtime) {
+                if (maxtime > mintime) {
                     processor->action_timer = (1.0f - NuRandFloat()) * mintime + NuRandFloat() * maxtime;
                 }
             }
@@ -3325,9 +3322,9 @@ ACT(SetInterrupt) {
             }
             i++;
         } while (i < nparams);
-        if (statename != NULL) {
-            AIScriptSetInterrupt(processor, priority, id, statename, time);
-        }
+    }
+    if (statename != NULL) {
+        AIScriptSetInterrupt(processor, priority, id, statename, time);
     }
     return 1;
 }
@@ -3919,7 +3916,7 @@ parsed:
 }
 
 // FUNCTION: BIONICLE 0x4d8580
-void AIScriptLoadAll(char *path, VARIPTR *buff, VARIPTR *endbuff, AISYS *aisys) {
+void AIScriptLoadAll(char *path, VARIPTR *endbuff, VARIPTR *buff, AISYS *aisys) {
     VARIPTR ptr;
     void *pakfile = NULL;
     char tbuf[128];

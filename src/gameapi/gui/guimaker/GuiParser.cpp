@@ -647,7 +647,7 @@ static void GUIWindowOnEvent(NUFPAR *fp, EVENTTYPE type) {
             break;
         }
     }
-    if (i == 3) {
+    if (i >= 3) {
         return;
     }
     if (i >= 0) {
@@ -1445,7 +1445,6 @@ static void fnGUIInclude(NUFPAR *fp) {
 // FUNCTION: BIONICLE 0x4c09a0
 static void fnGUILanguage(NUFPAR *fp) {
     char data[256];
-    char datasize;
     char file[256];
     char label[64];
     char language[64];
@@ -1520,10 +1519,9 @@ static void fnGUILanguage(NUFPAR *fp) {
     }
     NuFParResume(fp);
     data[0] = (char)lang;
-    datasize = NuStrLen(fp->wbuff);
-    data[1] = datasize;
+    data[1] = NuStrLen(fp->wbuff);
     NuStrCpy(&data[2], fp->wbuff);
-    pGUIMaker->Tokenize(TOK_LANGUAGE, datasize + 2, data);
+    pGUIMaker->Tokenize(TOK_LANGUAGE, data[1] + 2, data);
 }
 
 // FUNCTION: BIONICLE 0x4c0cf0

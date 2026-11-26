@@ -693,7 +693,7 @@ void *Condition_TriggerAreaInit(AISYS *aisys, char *arg); /* also the game's Num
 AISCRIPT *AIScriptFind(AISYS *aisys, char *name, int can_use_default, int look_on_level_list, int look_on_global_list);
 void AIScriptInitConditions(AISYS *aisys);
 void AIScriptProcessorInit(AISYS *aisys, AIPACKET *ai, AISCRIPTPROCESS *processor, AICREATURE *aicreat, char *scriptname, char *startstatename, int can_use_default_script, AISCRIPT *aiscript, AISTATE *startstate);
-void AIScriptLoadAll(char *path, VARIPTR *buff, VARIPTR *endbuff, AISYS *aisys);
+void AIScriptLoadAll(char *path, VARIPTR *endbuff, VARIPTR *buff, AISYS *aisys);
 int AIScriptSetBaseScriptStateByName(AISCRIPTPROCESS *processor, char *name);
 float AIParamToFloat(AISCRIPTPROCESS *processor, char *param);
 float AIParamToFloatEx(AIPACKET *ai, AISCRIPTPROCESS *processor, char *param);
