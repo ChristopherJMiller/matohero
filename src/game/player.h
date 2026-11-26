@@ -22,6 +22,7 @@ struct abilitytrigger_s;
 struct GenWeapon;
 struct weapattrib_s;
 struct PUZZLESEGMENT;
+struct gamepad_s;
 
 /* One character's attributes (PS2: characterattrib_s, 0x690 bytes; the PC's is the same).
  * The table of them is DAT_0063a7c0. */
@@ -294,6 +295,8 @@ struct FPSPlayer {
     /* 0x1f08 */ ANIMMASKDATA ClrAnmMasks[7];
     /* 0x1fb0 */ float mScrollOffset;
 
+    int GetNextCharacterSlot();
+    int GetPrevCharacterSlot();
     CHARACTERATTRIB *GetCharacterFromSlot(int Slot);
     int GetCharacterIndxFromSlot(int Slot);
     int HasCharacter(int Slot);
@@ -316,6 +319,9 @@ struct FPSPlayer {
     void AddRecoil(int Type, float Amount, float ThreshHold);
     int CanIFireYet();
     void ProcessHitZone();
+    void ProcessWeapons(gamepad_s *GamePad);
+    void ProcessCharacters(gamepad_s *GamePad);
+    void ProcessCheckpoints(gamepad_s *GamePad);
     void UpdateTheMaskGivenChoice(int Character);
     void AddTheMask(int Character);
     void SetupCharacterFromSlot(int Slot);
@@ -323,7 +329,7 @@ struct FPSPlayer {
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
 
     void PickupCounter(int CounterType, int Indx);
-    int Func_4947d0(int LevelSlot); /* name not known: the level's pending-complete state (PercentComplete) */
+    int CalcRanking(int level_no);
 };
 
 #endif

@@ -28,6 +28,9 @@ struct weapattrib_s;
 struct GenWeapon {
     void Reset();
     void InitWeapon(weapattrib_s *Attrib);
+    int Attack(int TriggerPressed, int CanIFire);
+    void Process(int Current);
+    void FlushPoiTrackingEffects();
     static void FixUpAnims(CHARDEF *cd);
 };
 
@@ -63,7 +66,8 @@ struct LEVELSAVAIL {
     char pad_8f8[0xa88 - 0x8f8];
     int AllMem[50];
     int BonusStage[50];
-    char pad_c18[0xe70 - 0xc18];
+    int RulesType[50]; /* how the level is ranked (PS2: RulesType; CalcRanking) */
+    char pad_ce0[0xe70 - 0xce0];
     int Status[50];
     int LevelType[50];
     int pad_1000[50];

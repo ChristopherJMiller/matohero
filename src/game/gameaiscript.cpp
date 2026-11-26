@@ -657,7 +657,7 @@ static float Condition_PercentComplete(AISYS *aisys, AISCRIPTPROCESS *processor,
     int savedState = TheProfile.LevelCompletePendingState;
 
     TheProfile.LevelCompletePending = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->CurrentLevelSlot];
-    TheProfile.LevelCompletePendingState = DAT_00652cbc->Func_4947d0(Game.LevelsAvailable->CurrentLevelSlot);
+    TheProfile.LevelCompletePendingState = DAT_00652cbc->CalcRanking(Game.LevelsAvailable->CurrentLevelSlot);
     TheProfile.CalcGamePendingCompletion(1);
     float percent = TheProfile.GameCompletion;
     TheProfile.LevelCompletePendingState = savedState;
@@ -2506,7 +2506,7 @@ static float AI_PRINT_TIMER;
 // GLOBAL: BIONICLE 0x64f390
 static int AI_PRINT_INDEX;
 // GLOBAL: BIONICLE 0x64ed28
-static int LastDeadCount;
+int LastDeadCount;
 // GLOBAL: BIONICLE 0x64dd04
 static GUIWindow *printWin;
 
