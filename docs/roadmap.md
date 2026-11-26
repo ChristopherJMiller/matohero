@@ -2330,6 +2330,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `Action_Dodge` with it, then bring it in. The `0x6009dc`–`0x600a04` floats are the
       file's .data tunables; `0x3612300 + 4n` reads are `NuTrigTable[n]`.
 
+- [ ] `game/levelmgr.cpp` part 4 (a Sonnet worker): `ProcessPuzzleSfx`, `RenderPuzzleSfx`,
+      `InitShootable` exact; `RenderHalo`, `RenderHaloColumn` effective (folded
+      `NuMtxCopy`); `ProcessMagnet` 97% (a static-init guard flag `0x651830`),
+      `ProcessPointsOfInterest` 91%, `ProcessPuzzles` 55%, `ProcessContextMovement` 36%
+      (functionally right). lev.h: `PUZZLESEGMENT` starts with a real `TargetInfo`. New
+      stubs: the 1.8–2.1 KB `PuzzleSegmentInProgress`/`Completed`/`WaitingToStart`
+      (`0x47a9c0`, `0x47c5d0`, `0x47ccc0`). Left: `ProcessShootable`, `RenderShootable`,
+      `RenderPuzzle`, `DayNightStuff`, `ProcessCustomFade`, `FindEdgeCollision`,
+      `TriggerShootable`, `ProcessFaceOn3D`, `ResetPuzzle`, `Initialise`, the constructor,
+      the part 3 near-misses.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

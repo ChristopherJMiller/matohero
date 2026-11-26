@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A function-local `static` initialised mid-function puts its guard code there**: declare it
+  in a nested block after the code that precedes it (`LevelManager::ProcessMagnet`).
+- **Two locals with disjoint lifetimes that the original overlays**: put each in its own
+  nested block (`ProcessPointsOfInterest`, frame 0x44 to 0x34).
+- **`test; je; push eax; jmp; push str; call`** is `if (x) id = f(x); else id = f("str");`; the
+  ternary `f(x ? x : "str")` gives `mov eax, str` (`InitShootable`).
 - **A static called once, defined before its caller, gets its first argument in eax**
   (Ghidra's `in_EAX`); a forward declaration or external linkage gives the stack
   (`FindDodgeLocation`). Making it real can shift the caller's registers.
