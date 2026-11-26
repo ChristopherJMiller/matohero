@@ -11,6 +11,7 @@ extern "C" {
 #include <string.h>
 #include "DynoSDK/VuVec.h"
 #include "things.h"
+#include "WeaponArc.h"
 
 /* game/WeaponManager.cpp (PS2: Bionicle.ps2/WeaponManager.cpp): the bullet pool, the
  * bullet definitions read from the weapon config, and the per-frame bullet movement and
@@ -146,49 +147,7 @@ struct AmmoType {
     NUHSPECIAL Special;
 };
 
-/* The water weapon's arc (WaterWeaponArc.cpp; a Thing of 0x1d60 bytes, only what the manager
- * uses). Declared with the PC vtable's slot numbers: 4 RemoveDependancies, 5 Process,
- * 19 Render(). */
 struct gamepad_s;
-extern VARIPTR *DAT_0064ecd0;
-struct WaterWeaponArc {
-    WaterWeaponArc(VARIPTR *Buffer, VARIPTR *BufferEnd);
-    virtual ~WaterWeaponArc();
-    virtual void Slot1();
-    virtual void Slot2();
-    virtual void Slot3();
-    virtual int RemoveDependancies(int DepType, int Id);
-    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
-    virtual void Slot6();
-    virtual void Slot7();
-    virtual void Slot8();
-    virtual void Slot9();
-    virtual void Slot10();
-    virtual void Slot11();
-    virtual void Slot12();
-    virtual void Slot13();
-    virtual void Slot14();
-    virtual void Slot15();
-    virtual void Slot16();
-    virtual void Slot17();
-    virtual void Slot18();
-    virtual void Render();
-    char Data[0x1d5c];
-
-    /* Taken from the level's buffer, 16-byte aligned and cleared. */
-    static void *operator new(size_t size) {
-        void *mem;
-
-        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
-        DAT_0064ecd0->intaddr += size;
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
-        memset(mem, 0, size);
-        return mem;
-    }
-    static void operator delete(void *mem) {
-    }
-};
 
 struct WeaponManager;
 extern WeaponManager *TheWeaponManager;
@@ -221,6 +180,7 @@ struct WeaponManager : Thing {
     void RenderBullets();
     Geom *BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &Result, VuVec &NewPos);
     Geom *BulletBrutakaSword(BULLET *Bullet, float &ToFi, RayResult &Result, VuVec &NewPos);
+    void DamageTarget(TargetInfo *Target, TargetInfo *Owner, int *SubPntr, int TargetSweet, int SubTargetIndx, BULLETDEF *BulletDef, VuVec &RayDir, VuVec &HitPos, VuVec &StartPos, float Damage, int Flags);
     void DrawWeaponEffect(BULLETDEF *BulletDef, VuVec *source_pos, VuVec *target_pos);
     BULLET *GetFreeBullet();
     BULLET *FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir, TargetInfo *Owner, TargetInfo *Target, float Speed, float Damage, int Flags);

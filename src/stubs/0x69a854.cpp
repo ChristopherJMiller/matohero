@@ -1,0 +1,2 @@
+// GLOBAL: BIONICLE 0x69a854
+float CALCPOW_0_01f;

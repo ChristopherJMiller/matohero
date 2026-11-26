@@ -11,8 +11,7 @@ struct __declspec(align(16)) VuVec {
     float z;
     float w;
 
-    VuVec() {
-    }
+    VuVec();
     VuVec(float vx, float vy, float vz) {
         x = vx;
         y = vy;
@@ -72,6 +71,12 @@ struct __declspec(align(16)) VuVec {
     /* Normalise in place (NuVecNorm), w = 1; out of line, in VuVec.cpp. */
     void Normalise();
 };
+
+/* The empty constructor: an out-of-line copy at 0x48b330, which the vector constructor
+ * iterators call (WaterWeaponArc's). */
+// FUNCTION: BIONICLE 0x48b330
+inline VuVec::VuVec() {
+}
 
 // FUNCTION: BIONICLE 0x41d8d0
 inline VuVec &VuVec::operator=(const VuVec &v) {
