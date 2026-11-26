@@ -976,6 +976,7 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
 // FUNCTION: BIONICLE 0x5677a0
 void NuFileClose(NUFILE fh) {
     FILEINFO *info;
+    int r;
 
     if (fh >= 0x1000) {
         NuMcClose(fh - 0x1000, 0);
@@ -986,7 +987,9 @@ void NuFileClose(NUFILE fh) {
         return;
     }
     fh--;
-    while (NuPSFileClose(fh) < 0) {
+    r = NuPSFileClose(fh);
+    while (r < 0) {
+        r = NuPSFileClose(fh);
     }
     info = &file_info[fh];
     if (info->buff != NULL) {

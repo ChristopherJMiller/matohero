@@ -3703,21 +3703,23 @@ void AIFormationFollow(AIPACKET *ai) {
     NUVEC p;
     NUVEC offset;
     int mode;
+    int half;
 
-    if (ai->group->nrows <= ai->row) {
+    if (ai->row >= ai->group->nrows) {
         return;
     }
     row = &ai->group->rows[ai->row];
-    if (!ai->commander) {
-        offset.x = (float)((ai->column + 1) / 2) * ai->group->xspacing;
-        if (ai->column & 1) {
-            offset.x = -offset.x;
-        }
-    } else {
+    half = (ai->column + 1) / 2;
+    if (ai->commander) {
         if (ai->group->nacross & 1) {
             offset.x = 0.0f;
         } else {
             offset.x = -(ai->group->xspacing * 0.5f);
+        }
+    } else {
+        offset.x = (float)half * ai->group->xspacing;
+        if (ai->column & 1) {
+            offset.x = -offset.x;
         }
     }
     if (ai->group->reversed) {
@@ -3823,6 +3825,9 @@ void AISysCharacterMovement(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int g
         case 1:
             AIMoveToDestination(aisys, ai, apiobj, ground);
             break;
+        case 6:
+            AIMoveToDestinationAvoidingCamera(aisys, ai, apiobj, ground);
+            break;
         case 2:
             AIRetreatFromDestination(aisys, ai, apiobj, ground);
             break;
@@ -3831,9 +3836,6 @@ void AISysCharacterMovement(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int g
             break;
         case 4:
             AIWander(aisys, ai, apiobj, ground);
-            break;
-        case 6:
-            AIMoveToDestinationAvoidingCamera(aisys, ai, apiobj, ground);
             break;
         case 7:
             AIMoveDirectlyToDestination(aisys, ai, apiobj, ground);
@@ -3915,6 +3917,7 @@ void AISysProcessCharacter(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int gr
 
     if (!ai->started_processing) {
         aistate = ai->processor.aistate;
+        // STRING: BIONICLE 0x5dae08
         if (AIScriptSetStateByName(&ai->processor, "Initialise")) {
             AIScriptProcess(aisys, apiobj, ai, &ai->processor, 0.0f);
             AIScriptSetState(&ai->processor, aistate);
@@ -4028,23 +4031,23 @@ void AISysProcessCharacter(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int gr
             }
             if (centre != NULL) {
                 dist = NuVecXZDistSqr(centre, &apiobj->pos, &dp);
-                if (!ai->move_range_returning) {
-                    if (ai->move_range * ai->move_range < dist) {
-                        range = ai->move_range + 0.5f;
-                        if (dist <= range * range) {
-                            vec.x = ai->goalp.x - apiobj->pos.x;
-                            vec.y = 0.0f;
-                            vec.z = ai->goalp.z - apiobj->pos.z;
-                            if (NuVecDot(&vec, &dp) < 0.0f) {
-                                ai->goalp = apiobj->pos;
-                                ai->goalr = 0.0f;
-                            }
-                        } else {
-                            ai->move_range_returning = 1;
+                if (ai->move_range_returning) {
+                    if (dist < ai->move_range * ai->move_range) {
+                        ai->move_range_returning = 0;
+                    }
+                } else if (ai->move_range * ai->move_range < dist) {
+                    range = ai->move_range + 0.5f;
+                    if (range * range < dist) {
+                        ai->move_range_returning = 1;
+                    } else {
+                        vec.x = ai->goalp.x - apiobj->pos.x;
+                        vec.y = 0.0f;
+                        vec.z = ai->goalp.z - apiobj->pos.z;
+                        if (NuVecDot(&vec, &dp) < 0.0f) {
+                            ai->goalp = apiobj->pos;
+                            ai->goalr = 0.0f;
                         }
                     }
-                } else if (dist < ai->move_range * ai->move_range) {
-                    ai->move_range_returning = 0;
                 }
             }
         }
@@ -4055,12 +4058,12 @@ movep:
     } else {
         extra = ai->mover;
     }
-    if (!move_3d) {
-        dist = NuVecXZDist(&ai->goalp, &apiobj->pos, &dp);
-    } else {
+    if (move_3d) {
         dist = NuVecDist(&ai->goalp, &apiobj->pos, &dp);
+    } else {
+        dist = NuVecXZDist(&ai->goalp, &apiobj->pos, &dp);
     }
-    if (ai->mover + ai->goalr + extra < dist) {
+    if (extra + (ai->goalr + ai->mover) < dist) {
         if (ai->mover == 0.0f || dist == 0.0f) {
             scale = 0.0f;
         } else {

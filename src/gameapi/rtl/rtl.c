@@ -3680,9 +3680,7 @@ static int edrtlProcBurn(float frametime, NUPAD *ctlpad) {
             edrtl_active_menu = edrtl_burn_main_menu;
         }
         if (ctlpad->paddata & 0x100) {
-            if (edrtl_edit_burnset->nearest_burn == -1) {
-                edrtlDetermineNearestBurn(-1.0f, edrtl_edit_burnset);
-            } else {
+            if (edrtl_edit_burnset->nearest_burn != -1) {
                 if (ctlpad->paddata_db & 0x8) {
                     do {
                         edrtl_edit_burnset->nearest_burn++;
@@ -3699,6 +3697,8 @@ static int edrtlProcBurn(float frametime, NUPAD *ctlpad) {
                         }
                     } while (!edrtl_edit_burnset->burn[edrtl_edit_burnset->nearest_burn].active);
                 }
+            } else {
+                edrtlDetermineNearestBurn(-1.0f, edrtl_edit_burnset);
             }
             if (edrtl_edit_burnset->nearest_burn != -1) {
                 edcamSetPos(&edrtl_edit_burnset->burn[edrtl_edit_burnset->nearest_burn].pos);

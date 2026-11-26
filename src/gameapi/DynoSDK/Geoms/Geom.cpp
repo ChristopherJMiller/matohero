@@ -19,6 +19,7 @@ Geom::Geom() {
     MyMaterial = 0;
     Transform = 0;
     Group = 0;
+    Convex = 0;
     Castable = 1;
     Terrainable = 1;
     Swept = 0;

@@ -846,7 +846,7 @@ void MenuEnterSave(MENU *menu) {
     apisave_6c95dc = 0;
     Menu_InSaveFlow = 1;
     Menu_LastFlow = 2;
-    if (SAVESLOTS < 7) {
+    if (SAVESLOTS <= 6) {
         menu->x_max = (short)SAVESLOTS - 1;
     } else {
         menu->x_max = (short)apisave_6c9604;

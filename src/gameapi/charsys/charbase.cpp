@@ -3428,7 +3428,7 @@ static void charbaseEvalAnimEntry(CHARINST *i, CHARANIMSTATE *cas, CHARANIMENTRY
 // FUNCTION: BIONICLE 0x4cae80
 static void charbaseGetEntryAnims(CHARINST *i, CHARANIMENTRY *cae, float *time, NUANIMDATA2 **anm, NUANIMDATA2 **bsa) {
     CHARDEF *cd;
-    float endframe;
+    volatile float endframe;
 
     cd = i->cd;
     if (cae->anim >= 0) {
@@ -3953,9 +3953,12 @@ static void xActivatePOI(NUFPAR *fp) {
     NuFParGetWord(fp);
     if (*fp->wbuff != '\0' && *fp->wbuff != ';') {
         poidh = FindPOIDataHandler(fp->wbuff);
-        if (poidh >= 0 || (poidh = FindPOIDataHandler("default")) >= 0) {
-            han = &char_anim_poidatahandlers[poidh];
+        if (poidh < 0) {
+            poidh = FindPOIDataHandler("default");
+        }
+        if (poidh >= 0) {
             poi->handler = poidh;
+            han = &char_anim_poidatahandlers[poidh];
             if (han->ParseFn != NULL) {
                 han->ParseFn(fp, poi);
             }
@@ -4011,9 +4014,12 @@ static void xActivatePOIOnce(NUFPAR *fp) {
     NuFParGetWord(fp);
     if (*fp->wbuff != '\0' && *fp->wbuff != ';') {
         poidh = FindPOIDataHandler(fp->wbuff);
-        if (poidh >= 0 || (poidh = FindPOIDataHandler("default")) >= 0) {
-            han = &char_anim_poidatahandlers[poidh];
+        if (poidh < 0) {
+            poidh = FindPOIDataHandler("default");
+        }
+        if (poidh >= 0) {
             poi->handler = poidh;
+            han = &char_anim_poidatahandlers[poidh];
             if (han->ParseFn != NULL) {
                 han->ParseFn(fp, poi);
             }
@@ -4059,7 +4065,10 @@ static void xActivateGlobalPOI(NUFPAR *fp) {
     NuFParGetWord(fp);
     if (*fp->wbuff != '\0' && *fp->wbuff != ';') {
         poidh = FindPOIDataHandler(fp->wbuff);
-        if (poidh >= 0 || (poidh = FindPOIDataHandler("default")) >= 0) {
+        if (poidh < 0) {
+            poidh = FindPOIDataHandler("default");
+        }
+        if (poidh >= 0) {
             han = &char_anim_poidatahandlers[poidh];
             poi->handler = poidh;
             if (han->ParseFn != NULL) {

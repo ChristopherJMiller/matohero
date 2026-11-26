@@ -429,98 +429,141 @@ static void fnAudioSample(NUFPAR *f) {
 
     InitSoundInfo(NumSfxInst);
     while (NuFParGetWord(f)) {
+        // STRING: BIONICLE 0x5d9948
         if (NuStrICmp(f->wbuff, "disable") == 0) {
             g_soundInfo[NumSfxInst].disable = 1;
-        } else if (NuStrICmp(f->wbuff, "comment") == 0) {
-            g_soundInfo[NumSfxInst].comment = 1;
-        } else if (NuStrICmp(f->wbuff, "name") == 0) {
-            NuFParGetWord(f);
-            NuStrNCpy(sfx_name[NumSfxInst], f->wbuff, 32);
-            g_soundInfo[NumSfxInst].name = sfx_name[NumSfxInst];
-            hash = CRC_ProcessStringIgnoreCase(g_soundInfo[NumSfxInst].name) & 0xff;
-            if (g_soundMap[hash] != -1) {
-                g_soundInfo[NumSfxInst].next = g_soundMap[hash];
-                g_soundMap[hash] = NumSfxInst;
-            } else {
-                g_soundMap[hash] = NumSfxInst;
-                g_soundInfo[NumSfxInst].next = -1;
-            }
-        } else if (NuStrICmp(f->wbuff, "fname") == 0) {
-            NuFParGetWord(f);
-            i = 0;
-            if (!(g_soundInfo[NumSfxInst].disable || g_soundInfo[NumSfxInst].comment)) {
-                for (i = 0; i < NumSfx; i++) {
-                    if (NuStrICmp(SfxInfo[i].Filename, f->wbuff) == 0) {
-                        g_soundInfo[NumSfxInst].index = i;
-                        g_soundInfo[NumSfxInst].fname = SfxInfo[i].Filename;
-                        sfx_refcount[i]++;
-                        break;
-                    }
-                }
-                if (i == NumSfx) {
-                    SfxInfo[NumSfx].Filename = sfx_filename[NumSfxNames];
-                    SfxInfo[NumSfx].Pitch = 0x75a;
-                    SfxInfo[NumSfx].ID = i - SFX_MUSIC_COUNT + 0x1000;
-                    SfxInfo[NumSfx].LoopInfo = 0;
-                    NuStrNCpy(sfx_filename[NumSfxNames++], f->wbuff, 64);
-                    g_soundInfo[NumSfxInst].fname = SfxInfo[NumSfx].Filename;
-                    g_soundInfo[NumSfxInst].index = NumSfx;
-                    sfx_refcount[NumSfx] = 1;
-                    NumSfx++;
+        } else {
+            // STRING: BIONICLE 0x5d9940
+            if (NuStrICmp(f->wbuff, "comment") == 0) {
+                g_soundInfo[NumSfxInst].comment = 1;
+            } else if (NuStrICmp(f->wbuff, "name") == 0) {
+                NuFParGetWord(f);
+                NuStrNCpy(sfx_name[NumSfxInst], f->wbuff, 32);
+                g_soundInfo[NumSfxInst].name = sfx_name[NumSfxInst];
+                hash = CRC_ProcessStringIgnoreCase(g_soundInfo[NumSfxInst].name) & 0xff;
+                if (g_soundMap[hash] != -1) {
+                    g_soundInfo[NumSfxInst].next = g_soundMap[hash];
+                    g_soundMap[hash] = NumSfxInst;
+                } else {
+                    g_soundMap[hash] = NumSfxInst;
+                    g_soundInfo[NumSfxInst].next = -1;
                 }
             } else {
-                g_soundInfo[NumSfxInst].index = -1;
-                for (i = 0; i < NumSfx; i++) {
-                    if (NuStrICmp(SfxInfo[i].Filename, f->wbuff) == 0) {
-                        g_soundInfo[NumSfxInst].fname = SfxInfo[i].Filename;
-                        sfx_refcount[i]++;
-                        break;
+                // STRING: BIONICLE 0x5d9938
+                if (NuStrICmp(f->wbuff, "fname") == 0) {
+                    NuFParGetWord(f);
+                    i = 0;
+                    if (!(g_soundInfo[NumSfxInst].disable || g_soundInfo[NumSfxInst].comment)) {
+                        for (i = 0; i < NumSfx; i++) {
+                            if (NuStrICmp(SfxInfo[i].Filename, f->wbuff) == 0) {
+                                g_soundInfo[NumSfxInst].index = i;
+                                g_soundInfo[NumSfxInst].fname = SfxInfo[i].Filename;
+                                sfx_refcount[i]++;
+                                break;
+                            }
+                        }
+                        if (i == NumSfx) {
+                            SfxInfo[NumSfx].Filename = sfx_filename[NumSfxNames];
+                            SfxInfo[NumSfx].Pitch = 0x75a;
+                            SfxInfo[NumSfx].ID = i - SFX_MUSIC_COUNT + 0x1000;
+                            SfxInfo[NumSfx].LoopInfo = 0;
+                            NuStrNCpy(sfx_filename[NumSfxNames++], f->wbuff, 64);
+                            g_soundInfo[NumSfxInst].fname = SfxInfo[NumSfx].Filename;
+                            g_soundInfo[NumSfxInst].index = NumSfx;
+                            sfx_refcount[NumSfx] = 1;
+                            NumSfx++;
+                        }
+                    } else {
+                        g_soundInfo[NumSfxInst].index = -1;
+                        for (i = 0; i < NumSfx; i++) {
+                            if (NuStrICmp(SfxInfo[i].Filename, f->wbuff) == 0) {
+                                g_soundInfo[NumSfxInst].fname = SfxInfo[i].Filename;
+                                sfx_refcount[i]++;
+                                break;
+                            }
+                        }
+                        if (i == NumSfx) {
+                            NuStrNCpy(sfx_filename[NumSfxNames++], f->wbuff, 64);
+                            g_soundInfo[NumSfxInst].fname = sfx_filename[NumSfxNames - 1];
+                        }
+                    }
+                } else {
+                    // STRING: BIONICLE 0x5d9930
+                    if (NuStrICmp(f->wbuff, "pitch") == 0) {
+                        g_soundInfo[NumSfxInst].pitch = NuFParGetInt(f);
+                    } else {
+                        // STRING: BIONICLE 0x5d992c
+                        if (NuStrICmp(f->wbuff, "pan") == 0) {
+                            pan = NuFParGetFloat(f);
+                            g_soundInfo[NumSfxInst].pan = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+                        } else {
+                            // STRING: BIONICLE 0x5d9928
+                            if (NuStrICmp(f->wbuff, "pri") == 0) {
+                                pri = NuFParGetInt(f);
+                                g_soundInfo[NumSfxInst].priority = pri < -128 ? -128 : (pri > 127 ? 127 : pri);
+                            } else {
+                                // STRING: BIONICLE 0x5d9920
+                                if (NuStrICmp(f->wbuff, "loop") == 0) {
+                                    g_soundInfo[NumSfxInst].loop = 1;
+                                } else {
+                                    // STRING: BIONICLE 0x5d9914
+                                    if (NuStrICmp(f->wbuff, "pitch_rnd") == 0) {
+                                        v = NuFParGetFloat(f);
+                                        g_soundInfo[NumSfxInst].pitch_rnd = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+                                    } else {
+                                        // STRING: BIONICLE 0x5d990c
+                                        if (NuStrICmp(f->wbuff, "volume") == 0) {
+                                            iv = NuFParGetInt(f);
+                                            g_soundInfo[NumSfxInst].volume = iv < 0 ? 0 : (iv > 0x3fff ? 0x3fff : iv);
+                                        } else {
+                                            // STRING: BIONICLE 0x5d9900
+                                            if (NuStrICmp(f->wbuff, "volume_rnd") == 0) {
+                                                v = NuFParGetFloat(f);
+                                                g_soundInfo[NumSfxInst].volume_rnd = v < -1.0f ? -1.0f : (v > 0.0f ? 0.0f : v);
+                                            } else {
+                                                // STRING: BIONICLE 0x5d98f8
+                                                if (NuStrICmp(f->wbuff, "near") == 0) {
+                                                    v = NuFParGetFloat(f);
+                                                    g_soundInfo[NumSfxInst].fallOff_near = v < 0.0f ? 0.0f : (v > 250.0f ? 250.0f : v);
+                                                } else {
+                                                    // STRING: BIONICLE 0x5d98f0
+                                                    if (NuStrICmp(f->wbuff, "far") == 0) {
+                                                        v = NuFParGetFloat(f);
+                                                        g_soundInfo[NumSfxInst].fallOff_far = v < 0.0f ? 0.0f : (v > 250.0f ? 250.0f : v);
+                                                    } else {
+                                                        // STRING: BIONICLE 0x5d98e8
+                                                        if (NuStrICmp(f->wbuff, "global") == 0) {
+                                                            g_soundInfo[NumSfxInst].global = 1;
+                                                        } else {
+                                                            // STRING: BIONICLE 0x5d98e0
+                                                            if (NuStrICmp(f->wbuff, "rumble") == 0) {
+                                                                v = NuFParGetFloat(f);
+                                                                iv = NuFParGetInt(f);
+                                                                g_soundInfo[NumSfxInst].buzzTimer = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
+                                                                g_soundInfo[NumSfxInst].rumbleStrength = iv < 0 ? 0 : (iv > 255 ? 255 : iv);
+                                                                v = NuFParGetFloat(f);
+                                                                g_soundInfo[NumSfxInst].rumbleSustain = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
+                                                                v = NuFParGetFloat(f);
+                                                                g_soundInfo[NumSfxInst].rumbleRelease = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
+                                                            } else {
+                                                                // STRING: BIONICLE 0x5d98d8
+                                                                if (NuStrICmp(f->wbuff, "fcat") == 0) {
+                                                                    iv = NuFParGetInt(f);
+                                                                    g_soundInfo[NumSfxInst].category = iv < 0 ? 0 : (iv > 0xffff ? 0xffff : iv);
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-                if (i == NumSfx) {
-                    NuStrNCpy(sfx_filename[NumSfxNames++], f->wbuff, 64);
-                    g_soundInfo[NumSfxInst].fname = sfx_filename[NumSfxNames - 1];
-                }
             }
-        } else if (NuStrICmp(f->wbuff, "pitch") == 0) {
-            g_soundInfo[NumSfxInst].pitch = NuFParGetInt(f);
-        } else if (NuStrICmp(f->wbuff, "pan") == 0) {
-            pan = NuFParGetFloat(f);
-            g_soundInfo[NumSfxInst].pan = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
-        } else if (NuStrICmp(f->wbuff, "pri") == 0) {
-            pri = NuFParGetInt(f);
-            g_soundInfo[NumSfxInst].priority = pri < -128 ? -128 : (pri > 127 ? 127 : pri);
-        } else if (NuStrICmp(f->wbuff, "loop") == 0) {
-            g_soundInfo[NumSfxInst].loop = 1;
-        } else if (NuStrICmp(f->wbuff, "pitch_rnd") == 0) {
-            v = NuFParGetFloat(f);
-            g_soundInfo[NumSfxInst].pitch_rnd = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-        } else if (NuStrICmp(f->wbuff, "volume") == 0) {
-            iv = NuFParGetInt(f);
-            g_soundInfo[NumSfxInst].volume = iv < 0 ? 0 : (iv > 0x3fff ? 0x3fff : iv);
-        } else if (NuStrICmp(f->wbuff, "volume_rnd") == 0) {
-            v = NuFParGetFloat(f);
-            g_soundInfo[NumSfxInst].volume_rnd = v < -1.0f ? -1.0f : (v > 0.0f ? 0.0f : v);
-        } else if (NuStrICmp(f->wbuff, "near") == 0) {
-            v = NuFParGetFloat(f);
-            g_soundInfo[NumSfxInst].fallOff_near = v < 0.0f ? 0.0f : (v > 250.0f ? 250.0f : v);
-        } else if (NuStrICmp(f->wbuff, "far") == 0) {
-            v = NuFParGetFloat(f);
-            g_soundInfo[NumSfxInst].fallOff_far = v < 0.0f ? 0.0f : (v > 250.0f ? 250.0f : v);
-        } else if (NuStrICmp(f->wbuff, "global") == 0) {
-            g_soundInfo[NumSfxInst].global = 1;
-        } else if (NuStrICmp(f->wbuff, "rumble") == 0) {
-            v = NuFParGetFloat(f);
-            iv = NuFParGetInt(f);
-            g_soundInfo[NumSfxInst].buzzTimer = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
-            g_soundInfo[NumSfxInst].rumbleStrength = iv < 0 ? 0 : (iv > 255 ? 255 : iv);
-            v = NuFParGetFloat(f);
-            g_soundInfo[NumSfxInst].rumbleSustain = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
-            v = NuFParGetFloat(f);
-            g_soundInfo[NumSfxInst].rumbleRelease = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
-        } else if (NuStrICmp(f->wbuff, "fcat") == 0) {
-            iv = NuFParGetInt(f);
-            g_soundInfo[NumSfxInst].category = iv < 0 ? 0 : (iv > 0xffff ? 0xffff : iv);
         }
     }
     g_soundInfo[NumSfxInst].dirty = 0;

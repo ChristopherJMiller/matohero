@@ -681,8 +681,7 @@ static void AIScriptCopyConditions(NULISTHDR *source_conditions, NULISTHDR *dest
         if (aicondition != NULL) {
             memset(aicondition, 0, sizeof(AICONDITION));
             NuMemMove(aicondition, source_condition, sizeof(AICONDITION));
-            aicondition->lnk.next = NULL;
-            aicondition->lnk.prev = NULL;
+            memset(&aicondition->lnk, 0, sizeof(NULISTLNK));
             aicondition->arg = AIScriptStrDup(buff, endbuff, source_condition->arg);
             aicondition->nextstatename = AIScriptStrDup(buff, endbuff, source_condition->nextstatename);
             NuListAppend(dest_conditions, &aicondition->lnk);
@@ -2284,22 +2283,25 @@ ACT(FaceLocator) {
         if (init) {
             processor->action_data1 = 0;
             processor->action_data3 = ai->locator;
-            if (nparams != 0 && nparams > 0) {
+            if (nparams != 0) {
                 i = 0;
-                do {
-                    if ((AIActionParseSpeedFn == NULL || !AIActionParseSpeedFn(params[i], &ai->speed)) &&
-                        (c = NuStrIStr(params[i], "name")) != NULL) {
+                if (nparams > 0) {
+                    do {
+                        if ((AIActionParseSpeedFn == NULL || !AIActionParseSpeedFn(params[i], &ai->speed)) &&
+                            (c = NuStrIStr(params[i], "name")) != NULL) {
+                            i++;
+                            processor->action_data3 = AIPathFindLocator(aisys, c + 5);
+                        }
                         i++;
-                        processor->action_data3 = AIPathFindLocator(aisys, c + 5);
-                    }
-                    i++;
-                } while (i < nparams);
+                    } while (i < nparams);
+                }
             }
         }
-        if (processor->action_data3 == NULL) {
+        if (processor->action_data3 != NULL) {
+            ai->facepos = &((AILOCATOR *)processor->action_data3)->pos;
+        } else {
             return 0;
         }
-        ai->facepos = &((AILOCATOR *)processor->action_data3)->pos;
     }
     return 1;
 }
@@ -3485,14 +3487,12 @@ ACT(NotifyStateChange) {
             }
             i++;
         } while (i < nparams);
-        if (notify) {
-            AiSysSetStateDebugee(processor);
-            return 1;
-        }
-        AiSysSetStateDebugee(NULL);
-        return 1;
     }
-    AiSysSetStateDebugee(processor);
+    if (notify) {
+        AiSysSetStateDebugee(processor);
+    } else {
+        AiSysSetStateDebugee(NULL);
+    }
     return 1;
 }
 
@@ -3825,18 +3825,17 @@ static AISCRIPT *AIScriptLoadPakFile(void *pakfile, char *name, char *path, VARI
     AIScriptOpenPakFileParse(&aiscript, pakfile, name, path, buff, endbuff);
     load_path = NULL;
     load_pakfile = NULL;
-    if (aiscript == NULL) {
-        return NULL;
-    }
-    for (aistate = (AISTATE *)NuListGetHead(&aiscript->states); aistate != NULL;
-         aistate = (AISTATE *)NuListGetNext(&aiscript->states, &aistate->lnk)) {
-        for (aicondition = (AICONDITION *)NuListGetHead(&aistate->conditions); aicondition != NULL;
-             aicondition = (AICONDITION *)NuListGetNext(&aistate->conditions, &aicondition->lnk)) {
-            aicondition->nextstate = AIStateFind(aicondition->nextstatename, aiscript);
-        }
-        for (aistate2 = (AISTATE *)NuListGetNext(&aiscript->states, &aistate->lnk); aistate2 != NULL;
-             aistate2 = (AISTATE *)NuListGetNext(&aiscript->states, &aistate2->lnk)) {
-            NuStrICmp(aistate->name, aistate2->name);
+    if (aiscript != NULL) {
+        for (aistate = (AISTATE *)NuListGetHead(&aiscript->states); aistate != NULL;
+             aistate = (AISTATE *)NuListGetNext(&aiscript->states, &aistate->lnk)) {
+            for (aicondition = (AICONDITION *)NuListGetHead(&aistate->conditions); aicondition != NULL;
+                 aicondition = (AICONDITION *)NuListGetNext(&aistate->conditions, &aicondition->lnk)) {
+                aicondition->nextstate = AIStateFind(aicondition->nextstatename, aiscript);
+            }
+            for (aistate2 = (AISTATE *)NuListGetNext(&aiscript->states, &aistate->lnk); aistate2 != NULL;
+                 aistate2 = (AISTATE *)NuListGetNext(&aiscript->states, &aistate2->lnk)) {
+                NuStrICmp(aistate->name, aistate2->name);
+            }
         }
     }
     return aiscript;

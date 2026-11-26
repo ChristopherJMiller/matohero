@@ -2633,7 +2633,7 @@ void DebrisPopulateInstance(int key, float time) {
     float nextemit;
     float emitival;
 
-    if (0.0f <= time && key != -1) {
+    if (!(time < 0.0f) && key != -1) {
         current_deb_key = &debkeydata[key];
         debinfo = debtab[current_deb_key->type];
         if ((float)debinfo->partspersec != 0.0f) {
@@ -2641,7 +2641,7 @@ void DebrisPopulateInstance(int key, float time) {
                 time = debinfo->etime;
             }
             if (debinfo->drawflag == 4) {
-                endtime = timeincrement + panelglobaltime;
+                endtime = panelglobaltime + timeincrement;
                 localtime = panelglobaltime - time;
             } else {
                 endtime = globaltime + timeincrement;

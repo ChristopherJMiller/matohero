@@ -650,7 +650,7 @@ static int eduicbRenderSelWithClipColour(EDUIMENU *menu, EDUIITEM *item, int x, 
     } else {
         HSVtoRGB(0.0f, 0.0f, clipg, &r, &g, &b);
     }
-    col = (((((0x80 << 8) | (int)(b * 255.0f)) << 8) | (int)(g * 255.0f)) << 8) | (int)(r * 255.0f);
+    col = (((((0x80 << 8) + (int)(b * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(r * 255.0f);
     eduiRenderGradBar(x + w - 45, y, 40, h, 0.0f, 1.0f, col, col);
     return h;
 }
@@ -978,7 +978,7 @@ int eduiGradPickRead(EDUIITEM *i, EDUIGPDATA *data, int dcnt) {
             data[scnt].r = r;
             data[scnt].g = g;
             data[scnt].b = b;
-            data[scnt].col = (((((char)0x80 << 8) | (int)(b * 255.0f)) << 8 | (int)(g * 255.0f)) << 8) | (int)(r * 255.0f);
+            data[scnt].col = (((((0x80 << 8) + (int)(b * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(r * 255.0f);
             data[scnt].data = gs->data;
         }
         scnt++;
@@ -1533,8 +1533,8 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
 // FUNCTION: BIONICLE 0x4fa4e0
 static int eduicbRenderSlider(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
     EDUIITEM_SLIDER *s;
-    int h;
     int yoff;
+    int h;
     char tmp[512];
 
     s = (EDUIITEM_SLIDER *)item;
@@ -1548,7 +1548,7 @@ static int eduicbRenderSlider(EDUIMENU *menu, EDUIITEM *item, int x, int y, int 
     NuStrCpy(tmp, item->txt);
     NuStrCat(tmp, s->fmt);
     NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, tmp, s->actval);
-    if (s->val >= 0.0 && s->val < 1.0) {
+    if (s->val >= 0.0 && s->val <= 1.0) {
         NuRndrLine2di((int)((float)(w - 2) * s->val + (float)(x + 1)) << 4, (y + h) << 3,
                       (int)((float)(w - 2) * s->val + (float)(x + 1)) << 4, (h + y + h) * 8 - 8,
                       item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);

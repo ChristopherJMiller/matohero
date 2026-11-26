@@ -266,7 +266,9 @@ public:
     int m_count;
 
     __inline CSListHeaderBaseEditor() {
-        Reset();
+        if (this != NULL) {
+            Reset();
+        }
     }
     __inline void Reset() {
         head = 0;

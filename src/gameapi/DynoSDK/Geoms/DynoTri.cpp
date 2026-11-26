@@ -194,24 +194,24 @@ bool DynoTri::RayCast(DynoRay &ray, RayResult &result, RayFlags flags) {
     VuVec p;
     NuVecCross((NUVEC *)&p, (NUVEC *)&ray.Normal, (NUVEC *)&e2);
     float det = p.x * e1.x + p.z * e1.z + p.y * e1.y;
-    if (det >= 1e-7f) {
+    if (!(det < 1e-7f)) {
         VuVec s;
         s.x = ray.Origin.x - Verts[0].x;
         s.y = ray.Origin.y - Verts[0].y;
         s.z = ray.Origin.z - Verts[0].z;
         float u = p.x * s.x + s.y * p.y + s.z * p.z;
-        if (u >= 0.0f && u <= det) {
+        if (!(u < 0.0f) && !(u > det)) {
             VuVec q;
             NuVecCross((NUVEC *)&q, (NUVEC *)&s, (NUVEC *)&e1);
             float v = q.x * ray.Normal.x + q.y * ray.Normal.y + q.z * ray.Normal.z;
-            if (v >= 0.0f) {
-                if (det < u + v) {
+            if (!(v < 0.0f)) {
+                if (u + v > det) {
                     return false;
                 }
                 float t = (1.0f / det) * (q.x * e2.x + q.y * e2.y + q.z * e2.z);
                 result.Tofi = t;
-                if (t <= ray.MaxTime) {
-                    if (ray.MinTime <= t) {
+                if (!(t > ray.MaxTime)) {
+                    if (!(ray.MinTime > t)) {
                         result.HitNormal = Normal;
                         result.HitPoint = ray.Origin + ray.Normal * result.Tofi;
                         return true;
