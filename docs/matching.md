@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`int x; if (c) x = 1; else x = 0; f(x);` gives two call sites** (`mov eax, 1; push eax;
+  call` / `xor eax, eax; push eax; call`); a ternary argument merges them (`EffectsManager::Slot30`).
+- **Several literals in one call each need their own `// STRING:` line**: put each argument on
+  its own line with the marker directly above it (`EffectsManager::EffectsManager`).
+- **A local `VARIPTR &ptr = *Buf.MemPtr` keeps the pointer in a register**; using the global
+  reloads it each time (`InitEditorClasses`).
 - **`fild`/`fld`/`fsub` of a `.data` address is a mutable tunable**: define the global with its
   exe value and a GLOBAL marker (`KAMIKAZEETIME`, `LEGOBLOCKLIFT`, `ACTIONDAMAGE`).
 - **A single-case `switch` gives `dec reg; jne`; `if (x == 1)` gives `cmp [m], 1`**

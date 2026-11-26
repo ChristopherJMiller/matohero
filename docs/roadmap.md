@@ -2395,6 +2395,26 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ApplyContactDamage`, `ManageAiState`, `ResetAICreature`. Left: the part 2
       near-misses; raw FPSPlayer/LevelManager offsets.
 
+- [x] `game/effectsmgr.cpp` (a Sonnet worker): 28 exact, 2 effective. effectsmgr.o runs
+      `0x42db00`–`0x42f745` (`0x42f750` `MtxMul` is frontend.o's, `0x42dad0` editor.o's).
+      effectsmgr.h: `EffectsManager` (vtable `0x5ca160`, offset-checked), `SquiggleMgr`,
+      `Squiggle`, `PlasmaMgr`, `Plasma`; `TheEffectsManager` replaces the `DAT_0064d410`
+      placeholder everywhere. `Process`, `PostRender`, `ProcessEvenWhenPaused` run every frame
+      in the smoke test. `LoadBulletCutscenes`/`LoadBulletNameCutscenes` were the two
+      `AddtoWeaponVFXLoadList` overloads. Near: `SquiggleMgr::Add` 96%, `Squiggle::Process`
+      93%, `InitEffectMtls` 87%, `PlasmaMgr::IsPlasmaCutscene` 84%, `PlasmaMgr::Process` 79%
+      (alignment pad). `~EffectsManager` `0x42f240` needs an out-of-line `Thing::~Thing`
+      (`0x402980`; `0x4a1530` has the same shape): things.h inlines it now.
+- [x] `game/editor.cpp` (a Sonnet worker): editor.o `0x42b990`–`0x42daf6` written, ~27
+      exact (the message/part/effect/cut-scene controls, `EdShootableHelper`,
+      `InitEditorClasses` 4.5 KB, the `EditorObject`/`EdClassInterface`/`StaticPoolAllocator`
+      vtable bodies, `MemoryManager::PoolAlloc`). New edobject.h (`EditorObject`, vtable
+      `0x5c9b58`), edclassiface.h, edshootable.h (a light header: edbase.h's `CStack`
+      clashes with guimaker.h's); `edShootableHelper` `0x64d400`, `GlobalMemory` `0x61a740`;
+      LIBRARY markers for the eh vector constructor/destructor iterators. Partial:
+      `EdShootable::EdShootable` 79%, `~SpecialInstance` 60%, `CreateObject<EdShootable>` 46%
+      (the original null-checks `this` for a second base: unsolved).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
