@@ -2459,6 +2459,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `FPSPlayer::RemoveTargetIdRef` `0x493e60`, `LevelManager::ShootableIsGeomMine`
       `0x4758e0`, `GetPointOfInterest` `0x4738d0`.
 
+- [ ] `game/creature_*.cpp` (the boss creatures; creature.cpp part 4, a Sonnet worker): one
+      file per boss as on the PS2 (brutaka, rahkshi, nidhiki, panrahk, lerahk, sidorak,
+      vorahk) plus creatureboss.h/.cpp (`BossDamageMessage` `0x412230`: the PC folded the
+      seven copies). 89 functions, ~47 exact or effective (37 new exact), the rest 45–98%
+      (register allocation; the `__asm` magnitude gives the Process functions an ebp frame).
+      The boss helpers start at `0x40fc70` (Brutaka's). The stubs at `0x4112e0` and
+      `0x413d70` had the names swapped: `0x4112e0` is `RahkshiProcess`, `0x413d70`
+      `LerahkProcess`. `CurrentBoss` `0x63fd18` (was `DAT_0063fd18`). Left: `RoodakaMove`
+      `0x414200` (stub), `RoodakaMoveAnim` 48%.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

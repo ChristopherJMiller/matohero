@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A call's argument that is itself a call (`Move(AIPathFindLocator(...), 5.0f, 1)`) gets
+  its constant pushes hoisted**: a local for the inner result restores the original order
+  (`Brutaka_ProcessConstraction` 45% to 97%).
+- **A sum of `char`s loads in reverse source order** (`[1] + [5] + ... + [21]` loads `[21]`
+  first; `BrutakaProcess`).
+- **`reccmp --verbose` in a pipe can hang** (wineserver inherits it): redirect to a file.
 - **`x * c + x * c - 1.0f` gives `fmul; fadd st, st; fsub`**; `x * c * 2.0f` folds into another
   constant (`TargetManager::Render`).
 - **Five matrix helpers with register arguments (`0x41d750`, `0x423b20`, `0x452620`,
