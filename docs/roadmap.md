@@ -2144,6 +2144,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `BusyLoading`, `InGameEngine`, `IntoLevelTime`. `TheProfile` had no placeholders
       inside it.
 
+- [ ] `game/frontend.cpp` part 3 (a Sonnet worker): `ButtonWall::Init`,
+      `FrontEnd::ProcessEvenWhenPaused`, `Render` (every frame in the smoke test), `Reset`
+      (vtable slot 14), `operator*(float, VuVec &)` `0x439a10` exact; the shop:
+      `CShopRoom::Process` 91%, `GetHintTextCost` 80%, `RenderPipWindow` 59%,
+      `Initialise` 57%, `ProcessUpgrades` 54%, `Render` 26% (functionally complete).
+      main.h's `BaseCamera` has its destructor, constructor (`0x403380`, camera.cpp's; a
+      stub) and size 0x90. Left: FrontEnd's constructor `0x439910`, destructor `0x4371f0`
+      and vtable `0x5caed0` (the constructor needs `PircsInfo` as a real `CutSceneInfo`),
+      the room destructors, both `ProcessLinkUpWindow`s, `MapRoomStuff::Process`, the
+      0x42f750 `MtxMul` helper (ecx/eax operands; ours is unmarked).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
