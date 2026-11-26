@@ -80,6 +80,8 @@ struct TerrainCharacter {
     void SetMtx(VuMtx &mtx, int SmallMove);
     void Reset(int FullReset);
     void UpdateWallNorms();
+    int SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDir, float MoveMag, int SlideFlags);
+    int DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDir, float MoveMag, int SlideFlags);
     void Destroy();
     void ProcessBegin();
     void ProcessEnd();

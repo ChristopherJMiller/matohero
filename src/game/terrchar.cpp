@@ -6,6 +6,8 @@ extern "C" {
 #include "nutrig.h"
 #include "nurand.h"
 #include "numtx.h"
+#include "nuvec.h"
+#include "nuvu0.h"
 #include "folded.h"
 }
 
@@ -23,12 +25,7 @@ extern float FRAMETIME;
 extern LevelManager *DAT_006517c0;
 extern float CALCPOW_0_3f;
 
-/* The game's scene manager (SceneMgr.cpp): only its Dyno scene is used here. */
-struct SceneManager {
-    char pad_000[8];
-    DynoScene *Dyno;
-};
-extern SceneManager *SceneMgr;
+#include "scenemgr.h"
 
 /* The debug draw calls (empty on PC, folded into 0x5af030). */
 #define DrawDebugSphere3 ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
@@ -107,6 +104,71 @@ static int NumTerrColliders;
 static TERRCOLLIDER TerrColliders[4];
 // GLOBAL: BIONICLE 0x69ab90
 static TERRSEGMENT TerrSegs[16];
+
+/* The floor-sensing triangle's corners, in the character's space (ProcessBegin). */
+// GLOBAL: BIONICLE 0x607790
+static VuVec FloorSenseDir[3] = {VuVec(0.0f, 0.0f, 1.0f), VuVec(-0.866f, 0.0f, -0.5f), VuVec(0.866f, 0.0f, -0.5f)};
+
+/* ProcessBegin's cast distances and scale. */
+// GLOBAL: BIONICLE 0x607744
+static float FloorHeightCast = 1000.0f;
+// GLOBAL: BIONICLE 0x607748
+static float FloorSenseScale = 1.0f;
+// GLOBAL: BIONICLE 0x60774c
+static float FloorSenseRayLen = 3.0f;
+
+/* Draws the floor-sensing debug lines. */
+// GLOBAL: BIONICLE 0x69aaec
+static int DrawSenseStuff;
+
+/* SceneManager::RayCast (0x405840), inlined where the original inlined it. */
+static __forceinline Geom *InlineRayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result) {
+    RayResult tmp;
+    DynoRay ray;
+
+    if (Result == NULL) {
+        Result = &tmp;
+    }
+    ray.Origin = Origin;
+    ray.Normal = Dir;
+    ray.Length = Tofi;
+    ray.MinTime = 0.0f;
+    ray.MaxTime = ray.Length;
+    Geom *g = SceneMgr->Scene->RayCast(ray, *Result, (RayFlags)0, (unsigned short)Flags);
+    Tofi = Result->Tofi;
+    return g;
+}
+
+static __forceinline Geom *InlineRayCastNoOut(VuVec &Origin, VuVec &Dir, float Tofi, int Flags, RayResult *Result) {
+    RayResult tmp;
+    DynoRay ray;
+
+    if (Result == NULL) {
+        Result = &tmp;
+    }
+    ray.Origin = Origin;
+    ray.Normal = Dir;
+    ray.Length = Tofi;
+    ray.MinTime = 0.0f;
+    ray.MaxTime = ray.Length;
+    return SceneMgr->Scene->RayCast(ray, *Result, (RayFlags)0, (unsigned short)Flags);
+}
+
+/* Draws SimpleTerrCast's debug lines (the PS2's DEBUGSIMPLETTERRCAST). */
+// GLOBAL: BIONICLE 0x69aafc
+static int DebugSimpleTerrCastOn;
+
+/* Set when a cast starts embedded and errored in a slide mode 2 cast. */
+// GLOBAL: BIONICLE 0x652ccc
+static int TerrCastEmbedError;
+
+/* A hit surface steeper than this (dot with Upwards) counts as a wall. */
+// GLOBAL: BIONICLE 0x607734
+static float SteepDot = 0.7f;
+
+/* The debug cast's colours. */
+// GLOBAL: BIONICLE 0x607764
+static int DebugCastCols[8] = {0xffffff, 0xff, 0xff00, 0xff0000, 0xff00ff, 0xffff00, 0xff00ff, 0xffff};
 
 /* The segment index to draw while debugging (-1: none). */
 // GLOBAL: BIONICLE 0x607714
@@ -207,7 +269,7 @@ void TerrainCharacter::Initialise(Creature *Parent, float _Mass, float _Radius, 
 // FUNCTION: BIONICLE 0x4a97f0
 void TerrainCharacter::Activate() {
     if (Body != NULL && Active == 0) {
-        SceneMgr->Dyno->AddBody(Body);
+        SceneMgr->Scene->AddBody(Body);
         Active = 1;
     }
 }
@@ -216,7 +278,7 @@ void TerrainCharacter::Activate() {
 void TerrainCharacter::Deactivate() {
     if (Body != NULL && Active != 0) {
         if (SceneMgr != NULL) {
-            SceneMgr->Dyno->RemoveBody(Body);
+            SceneMgr->Scene->RemoveBody(Body);
         }
         Body->Next = NULL;
         Active = 0;
@@ -322,7 +384,7 @@ void TerrainCharacter::Destroy() {
     if (Body != NULL) {
         if (Active != 0) {
             if (SceneMgr != NULL) {
-                SceneMgr->Dyno->RemoveBody(Body);
+                SceneMgr->Scene->RemoveBody(Body);
             }
             Body->Next = NULL;
             Active = 0;
@@ -506,4 +568,309 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
         }
     }
     return Hit;
+}
+
+// FUNCTION: BIONICLE 0x4a9b20
+void TerrainCharacter::ProcessBegin() {
+    VuVec Point[3];
+    VuVec Norm;
+    VuVec AB;
+    VuVec BC;
+    VuVec Down;
+    VuVec Dir;
+    VuVec Start;
+    VuVec Delta;
+    VuMtx *pm0;
+    int i;
+    int AnyHit;
+    float ToFi;
+    RayResult Result;
+    RayResult Result2;
+
+    if (OnGround != 0 && JumpClearanceTimer == 0.0f) {
+        ShouldBeOnGround = 1;
+    }
+    if (MTXPOS(Mtx).x == MTXPOS(Mtx).x) {
+        if (ClimbWallMode) {
+            AnyHit = 0;
+            ToFi = 0.0f;
+            pm0 = &Mtx;
+            Down.x = -Upwards.x;
+            Down.y = -Upwards.y;
+            Down.z = -Upwards.z;
+            for (i = 0; i < 3; i++) {
+                Delta.x = FloorSenseScale * FloorSenseDir[i].x;
+                Delta.y = FloorSenseScale * FloorSenseDir[i].y;
+                Delta.z = FloorSenseScale * FloorSenseDir[i].z;
+                NuVecMtxTransform((NUVEC *)&Delta, (NUVEC *)&Delta, (NUMTX *)pm0);
+                if (InlineRayCastNoOut(Delta, Down, FloorSenseRayLen, 6, &Result) != NULL) {
+                    AnyHit = 1;
+                    Point[i] = Delta + Down * Result.Tofi;
+                } else {
+                    Start = MTXPOS(Mtx);
+                    Dir.z = pm0->m[1][2] * FloorSenseDir[i].y + pm0->m[0][2] * FloorSenseDir[i].x + pm0->m[2][2] * FloorSenseDir[i].z;
+                    Dir.x = pm0->m[1][0] * FloorSenseDir[i].y + pm0->m[2][0] * FloorSenseDir[i].z + FloorSenseDir[i].x * pm0->m[0][0];
+                    Dir.y = pm0->m[1][1] * FloorSenseDir[i].y + pm0->m[0][1] * FloorSenseDir[i].x + pm0->m[2][1] * FloorSenseDir[i].z;
+                    ToFi = FloorSenseScale;
+                    if (InlineRayCast(Start, Dir, ToFi, 6, &Result2) == NULL) {
+                        VuVecScaleAccum(&Start, &Down, FloorSenseRayLen);
+                        Dir.x = -Dir.x;
+                        Dir.y = -Dir.y;
+                        Dir.z = -Dir.z;
+                        ToFi = FloorSenseScale;
+                        if (SceneMgr->RayCast(Start, Dir, ToFi, 6, NULL) == NULL && SomeContact != 0) {
+                            break;
+                        }
+                        Point[i] = Start + Dir * ToFi;
+                    }
+                    Point[i] = Start + Dir * ToFi;
+                    if (DrawSenseStuff != 0) {
+                        DrawDebugSphere3(&Point[i], 0.3f, 0xff0000, 0, 2, 2500.0f);
+                        DrawDebugLine(&MTXPOS(Mtx), &Point[i], 0xffff00, 0, 2, 2500.0f);
+                    }
+                }
+            }
+            if (AnyHit == 0) {
+                Norm = V010;
+            } else {
+                AB.x = Point[1].x - Point[0].x;
+                AB.y = Point[1].y - Point[0].y;
+                AB.z = Point[1].z - Point[0].z;
+                BC.x = Point[2].x - Point[1].x;
+                BC.y = Point[2].y - Point[1].y;
+                BC.z = Point[2].z - Point[1].z;
+                NuVecCross((NUVEC *)&Norm, (NUVEC *)&BC, (NUVEC *)&AB);
+                NuVecNorm((NUVEC *)&Norm, (NUVEC *)&Norm);
+                Norm.w = 1.0f;
+                if (DrawSenseStuff != 0) {
+                    for (i = 0; i < 3; i++) {
+                        DrawDebugSphere3(&Point[i], 0.3f, 0xff0000, 0, 2, 2500.0f);
+                        DrawDebugLine(&Point[i], &Norm, 0xffff00, 0, 2, 2500.0f);
+                    }
+                }
+            }
+            NewSeekHalfLife(&Upwards, &Norm, UpSeekSpeed);
+            NuVecNorm((NUVEC *)&Upwards, (NUVEC *)&Upwards);
+            Upwards.w = 1.0f;
+            if (DrawSenseStuff != 0) {
+                DrawDebugLine(&MTXPOS(Mtx), &Upwards, 0xff00, 0, 2, 2500.0f);
+                DrawDebugLine(&MTXPOS(Mtx), &Norm, 0xff0000, 0, 2, 2500.0f);
+            }
+        } else if (Upwards.y > 0.99f) {
+            Upwards = V010;
+        } else {
+            NewSeekHalfLife(&Upwards, &V010, UpSeekSpeed);
+            NuVecNorm((NUVEC *)&Upwards, (NUVEC *)&Upwards);
+            Upwards.w = 1.0f;
+        }
+        if (RequiresHeight && OnGround == 0 && SceneMgr != NULL) {
+            Down.x = -Upwards.x;
+            Down.y = -Upwards.y;
+            Down.z = -Upwards.z;
+            ToFi = FloorHeightCast;
+            SceneMgr->RayCast(MTXPOS(Mtx), Down, ToFi, 6, NULL);
+            Height = ToFi - RadiusOffset.y;
+            if (Height >= 0.0f) {
+                return;
+            }
+        }
+        Height = 0.0f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4aa4c0
+int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDir, float MoveMag, int SlideFlags) {
+    RayResult Result;
+    VuVec TempPos;
+    VuVec TempDir;
+    float ToFi;
+    float RemainingToMoveDist;
+    int Depth;
+    int Exit;
+    int NewHitFlags;
+    int TFlag;
+    int Steep;
+    Geom *C;
+    float fDot;
+    float fMag;
+    float Push;
+
+    TempPos = *Pos;
+    TempDir = *MoveDir;
+    RemainingToMoveDist = MoveMag;
+    Depth = 3;
+    Exit = 0;
+    NewHitFlags = 0;
+    FloorNormal = Upwards;
+    TerrainType = 0;
+    TFlag = 0;
+    while (1) {
+        ToFi = RemainingToMoveDist;
+        C = SceneMgr->SphereCast(TempPos, TempDir, Radius, ScaleY, ToFi, &Result);
+        RemainingToMoveDist -= ToFi;
+        VuVecScaleAccum(&TempPos, &TempDir, ToFi);
+        HitNormal = Result.HitNormal;
+        if (C != NULL) {
+            fDot = Result.HitNormal.x * TempDir.x + Result.HitNormal.y * TempDir.y + Result.HitNormal.z * TempDir.z;
+            if (TerrainType == 0) {
+                TerrainType = Result.TerrainType;
+            }
+            if (Result.Embedded) {
+                if (SlideFlags == 2 && Result.Errored != 0) {
+                    TerrCastEmbedError = 1;
+                    Result.Embedded = 0;
+                }
+                if (SlideFlags == 2) {
+                    DrawDebugLine(&Result.HitPoint, &Result.HitNormal, DebugCastCols[Depth], 0, 2, 2500.0f);
+                    DrawDebugSphere3(&Result.HitPoint, 0.2f, DebugCastCols[Depth], 0, 2, 2500.0f);
+                }
+                if (SlideFlags == 2 && fDot >= 0.0f) {
+                    Result.Embedded = 0;
+                    Push = Result.EmbeddedDist;
+                } else {
+                    Push = Result.EmbeddedDist + 0.01f;
+                }
+                VuVecScaleAccum(&TempPos, &Result.HitNormal, Push);
+                if (TFlag != 0) {
+                    Exit = 1;
+                }
+            }
+            if (!Result.Embedded) {
+                NewHitFlags |= 1;
+                Steep = Result.HitNormal.x * Upwards.x + Result.HitNormal.y * Upwards.y + Result.HitNormal.z * Upwards.z < SteepDot;
+                if (SlideFlags == 2) {
+                    DrawDebugLine(&Result.HitPoint, &Result.HitNormal, DebugCastCols[Depth + 4], 0, 2, 2500.0f);
+                    DrawDebugSphere3(&Result.HitPoint, 0.2f, DebugCastCols[Depth], 0, 2, 2500.0f);
+                }
+                if (TFlag == 0) {
+                    FloorNormal = Result.HitNormal;
+                    TFlag = !Steep + 1;
+                }
+                if (SlideFlags == 2 || (SlideFlags == 1 && Steep)) {
+                    VuVecScaleAccum(&TempPos, &Result.HitNormal, 0.01f);
+                    if (fDot < 0.0f) {
+                        VuVecScaleAccum(&TempDir, &Result.HitNormal, -fDot);
+                        fMag = VuVecLength(&TempDir);
+                        if (fMag != 0.0f) {
+                            fDot = 1.0f / fMag;
+                            TempDir.x = TempDir.x * fDot;
+                            TempDir.y = TempDir.y * fDot;
+                            TempDir.z = TempDir.z * fDot;
+                        }
+                        RemainingToMoveDist = fMag * RemainingToMoveDist;
+                    }
+                } else {
+                    Exit = 1;
+                }
+                if (Result.Errored) {
+                    Exit = 1;
+                    VuVecScaleAccum(&TempPos, &TempDir, RemainingToMoveDist);
+                }
+            }
+        }
+        Depth--;
+        if (Depth == 0 || C == NULL || Exit) {
+            HitFlags |= NewHitFlags;
+            FinalMove->x = TempPos.x - Pos->x;
+            FinalMove->y = TempPos.y - Pos->y;
+            FinalMove->z = TempPos.z - Pos->z;
+            return TFlag;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4aaa70
+int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDir, float MoveMag, int SlideFlags) {
+    RayResult Result;
+    VuVec TempPos;
+    VuVec TempDir;
+    float ToFi;
+    float RemainingToMoveDist;
+    int Depth;
+    int Exit;
+    int NewHitFlags;
+    int TFlag;
+    int Steep;
+    Geom *C;
+    float fDot;
+    float fMag;
+    float Push;
+
+    TempPos = *Pos;
+    TempDir = *MoveDir;
+    RemainingToMoveDist = MoveMag;
+    Depth = 3;
+    Exit = 0;
+    NewHitFlags = 0;
+    if (DebugSimpleTerrCastOn != 0) {
+        return DebugSimpleTerrCast(Pos, FinalMove, MoveDir, MoveMag, SlideFlags);
+    }
+    FloorNormal = Upwards;
+    TerrainType = 0;
+    TFlag = 0;
+    while (1) {
+        ToFi = RemainingToMoveDist;
+        C = SceneMgr->SphereCast(TempPos, TempDir, Radius, ScaleY, ToFi, &Result);
+        RemainingToMoveDist -= ToFi;
+        VuVecScaleAccum(&TempPos, &TempDir, ToFi);
+        HitNormal = Result.HitNormal;
+        if (C != NULL) {
+            fDot = Result.HitNormal.x * TempDir.x + Result.HitNormal.y * TempDir.y + Result.HitNormal.z * TempDir.z;
+            if (TerrainType == 0) {
+                TerrainType = Result.TerrainType;
+            }
+            if (Result.Embedded) {
+                if (SlideFlags == 2 && Result.Errored != 0) {
+                    TerrCastEmbedError = 1;
+                    Result.Embedded = 0;
+                }
+                if (SlideFlags == 2 && fDot >= 0.0f) {
+                    Result.Embedded = 0;
+                    Push = Result.EmbeddedDist;
+                } else {
+                    Push = Result.EmbeddedDist + 0.01f;
+                }
+                VuVecScaleAccum(&TempPos, &Result.HitNormal, Push);
+                if (TFlag != 0) {
+                    Exit = 1;
+                }
+            }
+            if (!Result.Embedded) {
+                NewHitFlags |= 1;
+                Steep = Result.HitNormal.x * Upwards.x + Result.HitNormal.y * Upwards.y + Result.HitNormal.z * Upwards.z < SteepDot;
+                if (TFlag == 0) {
+                    FloorNormal = Result.HitNormal;
+                    TFlag = !Steep + 1;
+                }
+                if (SlideFlags == 2 || (SlideFlags == 1 && Steep)) {
+                    VuVecScaleAccum(&TempPos, &Result.HitNormal, 0.01f);
+                    if (fDot < 0.0f) {
+                        VuVecScaleAccum(&TempDir, &Result.HitNormal, -fDot);
+                        fMag = VuVecLength(&TempDir);
+                        if (fMag != 0.0f) {
+                            fDot = 1.0f / fMag;
+                            TempDir.x = TempDir.x * fDot;
+                            TempDir.y = TempDir.y * fDot;
+                            TempDir.z = TempDir.z * fDot;
+                        }
+                        RemainingToMoveDist = fMag * RemainingToMoveDist;
+                    }
+                } else {
+                    Exit = 1;
+                }
+                if (Result.Errored) {
+                    Exit = 1;
+                    VuVecScaleAccum(&TempPos, &TempDir, RemainingToMoveDist);
+                }
+            }
+        }
+        Depth--;
+        if (Depth == 0 || C == NULL || Exit) {
+            HitFlags |= NewHitFlags;
+            FinalMove->x = TempPos.x - Pos->x;
+            FinalMove->y = TempPos.y - Pos->y;
+            FinalMove->z = TempPos.z - Pos->z;
+            return TFlag;
+        }
+    }
 }
