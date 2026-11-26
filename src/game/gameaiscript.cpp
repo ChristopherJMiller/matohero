@@ -2294,7 +2294,7 @@ GAMEACT(SetRadarFriendly) {
                 friendly = 0;
             }
         }
-        cr->cdata->IsBossMask = friendly;
+        cr->cdata->IsFriendly = friendly;
     }
     return 1;
 }

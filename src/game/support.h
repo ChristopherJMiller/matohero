@@ -116,5 +116,6 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
 BIOSPLINE *GenerateBioSpline(NUGSPLINE *Source, int AllPoints, int Closed, int Simple, float MinMaxY, VARIPTR *Buffer, VARIPTR *BufferEnd);
 void InitPowNameTable();
 float *GetLiveCalcPowAddress(char *name);
+int SafeCharBaseCloseCharDef(struct chardef_s *CharDef);
 
 #endif

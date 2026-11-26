@@ -34,11 +34,6 @@ extern LevelManager *DAT_006517c0;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
 extern DynoScene *DAT_0069a830; /* the game's Dyno scene (SceneMgr->Dyno) */
-struct CREATUREANIMINFO {
-    char *name;
-    int priority;
-};
-extern CREATUREANIMINFO DAT_005f9d10[]; /* CreatureData::m_Anims: the default priority per animation id */
 
 extern "C" int AIScriptSetBaseScriptStateByName(void *processor, char *name);
 extern "C" void AIScriptProcess(void *aisys, void *apiobj, void *ai, void *processor, float dt);
@@ -179,7 +174,7 @@ void CreatureAnimQueue::PushRaw(int type, int set, int id, int flags, float expi
 void CreatureAnimQueue::PushAnim(int set, int id, int flags, float expires, int priority) {
     if (priority < 0) {
         if (id >= 0) {
-            priority = DAT_005f9d10[id].priority;
+            priority = CreatureData::m_Anims[id].priority;
         } else {
             priority = 0;
         }
@@ -191,7 +186,7 @@ void CreatureAnimQueue::PushAnim(int set, int id, int flags, float expires, int 
 void CreatureAnimQueue::PushState(int state, int id, int flags, float expires, int priority) {
     if (priority < 0) {
         if (id >= 0) {
-            priority = DAT_005f9d10[id].priority;
+            priority = CreatureData::m_Anims[id].priority;
         } else {
             priority = 0;
         }
@@ -299,7 +294,7 @@ int Creature::GetParam(char *name, float *param) {
     // STRING: BIONICLE 0x5c85f8
     } else if (NuStrICmp(name, "JumpAttackRange") == 0) {
         found = 1;
-        *param = cdata->JumpAttackRange;
+        *param = cdata->ChargeAttack.Range;
     // STRING: BIONICLE 0x5c85f0
     } else if (NuStrICmp(name, "Health") == 0) {
         if (MaxHealth != 0) {
@@ -373,7 +368,7 @@ void Creature::MagnetiseToPoint(VuMtx *Mtx) {
 void Creature::UpdateSFX() {
     if ((theCutSceneManager == NULL || !CinematicInProgress(theCutSceneManager)) && Game.LevelTime > MutterSFXTime) {
         if (MutterSFXTime > 0.0f) {
-            PlaySfxById(cdata->MutterSFXId, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
+            PlaySfxById(cdata->MutterSFX.Id, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
         }
         if (Opponent != NULL) {
             MutterSFXTime = (NuRandFloat() + 1.0f) * opponent_mutter_time + Game.LevelTime;
@@ -410,7 +405,7 @@ void Creature::Constract() {
         ConstractionProgress += OneOverCreatureConstractionTime * FRAMETIME * 2.0f;
     }
     if (HitSFXTime < Game.LevelTime) {
-        PlaySfxById(cdata->HitSFXId, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
+        PlaySfxById(cdata->HitSFX.Id, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
         HitSFXTime = (NuRandFloat() + 1.0f) * constract_sfx_delay + Game.LevelTime;
     }
 }
@@ -421,7 +416,7 @@ void Creature::Deconstract() {
         ConstractionProgress -= OneOverCreatureDeconstractionTime * FRAMETIME * 2.0f;
     }
     if (Game.LevelTime > MutterSFXTime) {
-        PlaySfxById(cdata->MutterSFXId, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
+        PlaySfxById(cdata->MutterSFX.Id, (NUVEC *)&TERRCHAR(this).Mtx.m[3][0]);
         MutterSFXTime = (NuRandFloat() + 1.0f) * constract_sfx_delay + Game.LevelTime;
     }
 }
@@ -546,8 +541,8 @@ void Creature::UpdateShield() {
         ShieldOn = 1;
     }
     if ((theCutSceneManager == NULL || (theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == NULL)) && ShieldOn != 0) {
-        if (ShieldVfxHandle == -1 && cdata->ShieldVfxId >= 0) {
-            ShieldVfxHandle = VFX_Trigger(cdata->ShieldVfxId, (NUMTX *)&ShieldMtx);
+        if (ShieldVfxHandle == -1 && cdata->ShieldVFX.Id >= 0) {
+            ShieldVfxHandle = VFX_Trigger(cdata->ShieldVFX.Id, (NUMTX *)&ShieldMtx);
         }
         if (ShieldVfxHandle >= 0) {
             if (Opponent == NULL) {
@@ -566,7 +561,7 @@ void Creature::UpdateShield() {
             VFX_UpdateMtx(ShieldVfxHandle, (NUMTX *)&ShieldMtx);
             if (VFX_IsPlaying(ShieldVfxHandle) == 0) {
                 VFX_Release(ShieldVfxHandle);
-                ShieldVfxHandle = VFX_Trigger(cdata->ShieldVfxId, (NUMTX *)&ShieldMtx);
+                ShieldVfxHandle = VFX_Trigger(cdata->ShieldVFX.Id, (NUMTX *)&ShieldMtx);
             }
         }
     } else if (ShieldVfxHandle >= 0) {
@@ -680,7 +675,7 @@ CHARINST *Creature::SetCharInst() {
             CharInst->rootdata = this;
             CharInst->poi_channel_data = this;
             CharInst->sem_data = this;
-            AnimQueue.PushRaw(0, AnimSet, 1, 0, 0.5f, DAT_005f9d10[1].priority);
+            AnimQueue.PushRaw(0, AnimSet, 1, 0, 0.5f, CreatureData::m_Anims[1].priority);
         }
     }
     return CharInst;
@@ -760,7 +755,7 @@ void Creature::ProcessBegin() {
  * inline there, with the range check). */
 static __forceinline int AnimPriority(int id) {
     if (id >= 0) {
-        return DAT_005f9d10[id].priority;
+        return CreatureData::m_Anims[id].priority;
     }
     return 0;
 }

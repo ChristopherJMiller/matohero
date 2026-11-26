@@ -115,21 +115,96 @@ struct DEATHANIM {
 };
 
 struct CutInfo;
+struct SUBTARGET;
+struct COLLIDERDATA;
+struct POIDODAMAGEDATA;
+struct chardef_s;
+typedef char *charptrArray;
+
+/* The default priority of an animation id (PS2: CREATUREANIMINFO). */
+struct CREATUREANIMINFO {
+    char *name;
+    int priority;
+};
+
+/* A creature effect: its name in the config and the id FixUpCreatureData looks up (PS2:
+ * FXDATA; download.h has another FXDATA, the resident data's). */
+struct CREATUREFXDATA {
+    /* 0x0 */ char *Name;
+    /* 0x4 */ int Id;
+};
+
+/* A joint the creature turns to look (PS2: LOOKJOINTDATA, 0x28 bytes). */
+struct LOOKJOINTDATA {
+    /* 0x00 */ int JointId;
+    /* 0x04 */ int Type;
+    /* 0x08 */ int AnimFlag;
+    /* 0x0c */ int Ang;
+    /* 0x10 */ int BaseAngY;
+    /* 0x14 */ int BaseAngX;
+    /* 0x18 */ float InitialLookY;
+    /* 0x1c */ float InitialLookX;
+    /* 0x20 */ float *InitialSeekY;
+    /* 0x24 */ float *InitialSeekX;
+};
+
+/* A jump's animations (PS2: JUMPDATA, 0x10 bytes). */
+struct JUMPDATA {
+    /* 0x0 */ int Anim[3];
+    /* 0xc */ short Set;
+    /* 0xe */ short Flags;
+};
+
+/* A charge attack (PS2: CHARGEATTACKDATA, 0x1c bytes). */
+struct CHARGEATTACKDATA {
+    /* 0x00 */ int Anim1;
+    /* 0x04 */ int Anim2;
+    /* 0x08 */ float Range;
+    /* 0x0c */ float PauseTime;
+    /* 0x10 */ int ScaleAnim;
+    /* 0x14 */ int Damage;
+    /* 0x18 */ float Shake;
+};
+
 /* One attack's description in the creature's data (PC 0x38 bytes; the PS2's ATTACKDATA is
- * 0x2c): only the shot count is known. */
+ * 0x2c: the attack function is a 16-byte member function pointer here). */
 struct CREATUREATTACKDATA {
     /* 0x00 */ int Fn[4]; /* the attack function (a member function pointer) */
     /* 0x10 */ int Anim;
     /* 0x14 */ int AnimSet;
-    char pad_18[0x30 - 0x18];
+    /* 0x18 */ char *BulletName;
+    /* 0x1c */ int BulletType;
+    /* 0x20 */ float Accuracy;
+    /* 0x24 */ float Duration;
+    /* 0x28 */ float Cycle;
+    /* 0x2c */ float Reload;
     /* 0x30 */ int NumShots;
     char pad_34[4];
 };
 
-/* creaturedata_s (CREATUREDATA): only the fields lev.cpp, creature.cpp and the AI
- * conditions touch (the PC's is the PS2's +4 from 0x2a4 on, and larger). */
+/* creaturedata_s (CREATUREDATA): a creature's definition, read from its config file
+ * (PS2: creaturedata_s, 0x728 bytes; the PC's is 0x7a0: it differs from 0x2a8 on and from 0x570 by
+ * 16-byte member function pointers). */
 struct creaturedata_s {
-    char pad_000[0x4c];
+    /* 0x000 */ char *name;
+    /* 0x004 */ charptrArray *RefCutName;
+    /* 0x008 */ charptrArray *CutScene;
+    /* 0x00c */ charptrArray *Character;
+    /* 0x010 */ charptrArray *Scene;
+    /* 0x014 */ int NumWeaponCutscenes;
+    /* 0x018 */ float WALKSPEED;
+    /* 0x01c */ float RUNSPEED;
+    /* 0x020 */ float CHARGESPEED;
+    /* 0x024 */ float FLYINGSPEED;
+    /* 0x028 */ float TURNSPEED;
+    /* 0x02c */ int VIEWANGLE;
+    /* 0x030 */ float COSVIEWANGLE;
+    /* 0x034 */ float VIEWDISTANCE;
+    /* 0x038 */ float VIEWDISTANCE2;
+    /* 0x03c */ float HEARDISTANCE;
+    /* 0x040 */ float HEARDISTANCE2;
+    /* 0x044 */ float MAX_VIEWHEIGHT;
+    /* 0x048 */ float MIN_VIEWHEIGHT;
     /* 0x04c */ float MINRANGE;
     /* 0x050 */ float MAXRANGE;
     /* 0x054 */ float SHORTRANGE;
@@ -137,33 +212,71 @@ struct creaturedata_s {
     /* 0x05c */ float LONGATTACKRANGE;
     /* 0x060 */ float SHORTATTACKRANGE;
     /* 0x064 */ float RADIUS;
-    char pad_068[0x70 - 0x68];
+    /* 0x068 */ int PUSHPRIORITY;
+    /* 0x06c */ float MASS;
     /* 0x070 */ float SCALE;
-    char pad_74[0xc];
+    /* 0x074 */ float YOFFSET;
+    /* 0x078 */ float VENGEANCE;
+    /* 0x07c */ int HEALTH;
     /* 0x080 */ int INVULNERABILITY;
-    char pad_84[0x54];
+    /* 0x084 */ float DIEWAIT[2];
+    /* 0x08c */ float RESURECTION;
+    /* 0x090 */ float RESURECTIONHEALTH;
+    /* 0x094 */ float VS_ELEMENTAL[16];
+    /* 0x0d4 */ int AIMANIMSET;
     /* 0x0d8 */ int EDGECOLLISION;
-    char pad_dc[0x20];
+    /* 0x0dc */ float TARGETHEIGHT;
+    /* 0x0e0 */ int TERRAINMODE;
+    /* 0x0e4 */ float SUSPENDDIST;
+    /* 0x0e8 */ float RESUMEDIST;
+    /* 0x0ec */ float SUSPENDDISTSQR;
+    /* 0x0f0 */ float SUSPENDDIST2SQR;
+    /* 0x0f4 */ float RESUMEDIST2SQR;
+    /* 0x0f8 */ int ABILITIES;
     /* 0x0fc */ int GOLDFREEZE;
-    char pad_100[0x114 - 0x100];
+    /* 0x100 */ int GOLDDAMAGE;
+    /* 0x104 */ float FXBRIGHT;
+    /* 0x108 */ float PRIORITY;
+    /* 0x10c */ float HITDELAYTIME;
+    /* 0x110 */ SUBTARGET *SubTargets;
     /* 0x114 */ int NumSubTargets;
-    char pad_118[0x4];
+    /* 0x118 */ COLLIDERDATA *ColliderData;
     /* 0x11c */ int NumColliderData;
-    char pad_120[0x150];
+    /* 0x120 */ LOOKJOINTDATA LookJoints[4];
+    /* 0x1c0 */ int NumLookJoints;
+    /* 0x1c4 */ CREATUREFXDATA LegoParts[16];
+    /* 0x244 */ int NumLegoParts;
+    /* 0x248 */ int MinLegoPickups;
+    /* 0x24c */ int MaxLegoPickups;
+    /* 0x250 */ int InstantCollect;
+    /* 0x254 */ int NumZamorspheres[6];
+    /* 0x26c */ int LegoMaskPickup;
     /* 0x270 */ int BossKamikazee;
-    char pad_274[0x2a8 - 0x274];
+    /* 0x274 */ float HealthPickupChance;
+    /* 0x278 */ int SfxIdFootSteps[11];
+    /* 0x2a4 */ unsigned int NoShockwaveImpulse : 1;
+    unsigned int DropLegoOnDamage : 1;
+    unsigned int AbilityTarget : 1;
+    unsigned int AutoConstractOffPath : 1;
     /* 0x2a8 */ unsigned int IsBoss;
-    char pad_2ac[0x4];
-    /* 0x2b0 */ unsigned int IsBossMask; /* PS2 0x2ac; SetRadarFriendly writes it */
-    char pad_2b4[0x20];
-    /* 0x2d4 */ int ShieldVfxId; /* ShieldVFX.Id */
-    char pad_2d8[0x1c];
-    /* 0x2f4 */ int HitSFXId; /* HitSFX.Id (an FXDATA is Name, Id) */
-    char pad_2f8[0x2fc - 0x2f8];
-    /* 0x2fc */ int MutterSFXId;
-    char pad_300[0x30c - 0x300];
+    /* 0x2ac */ unsigned int IsBossMask;
+    /* 0x2b0 */ unsigned int IsFriendly; /* SetRadarFriendly writes it */
+    /* 0x2b4 */ float AutoConstractTime;
+    /* 0x2b8 */ char *RigidExplosionName[5];
+    /* 0x2cc */ int RigidExplosionId;
+    /* 0x2d0 */ CREATUREFXDATA ShieldVFX;
+    /* 0x2d8 */ CREATUREFXDATA ShieldHitVFX;
+    /* 0x2e0 */ CREATUREFXDATA DeathVFX;
+    /* 0x2e8 */ CREATUREFXDATA DeathSFX;
+    /* 0x2f0 */ CREATUREFXDATA HitSFX;
+    /* 0x2f8 */ CREATUREFXDATA MutterSFX;
+    /* 0x300 */ CREATUREFXDATA BounceSFX;
+    /* 0x308 */ int ShieldPoi;
     /* 0x30c */ int Anims[4][21];
-    char pad_45c[0x24];
+    /* 0x45c */ int Pois[3];
+    /* 0x468 */ int Joints[3];
+    /* 0x474 */ JUMPDATA *Jumps[2];
+    /* 0x47c */ int NumJumps;
     /* 0x480 */ HITANIM HitAnims[4];
     /* 0x4c0 */ int NumHitAnims;
     /* 0x4c4 */ DEATHANIM DeathAnims[5];
@@ -173,29 +286,72 @@ struct creaturedata_s {
     /* 0x55c */ float CharWallCamDist;
     /* 0x560 */ struct chardef_s *CharDef;
     /* 0x564 */ int id;
-    char pad_568[0x570 - 0x568];
+    /* 0x568 */ int LoadType;
+    char pad_56c[4];
     /* 0x570 */ CREATUREATTACKDATA Attacks[8];
-    char pad_730[0x738 - 0x730];
-    /* 0x738 */ float JumpAttackRange;
-    char pad_73c[0x14];
+    /* 0x730 */ CHARGEATTACKDATA ChargeAttack;
+    char pad_74c[4];
     /* 0x750 */ float GlassFadeTime;
-    char pad_754[0x34];
+    /* 0x754 */ float GlassColR;
+    /* 0x758 */ float GlassColG;
+    /* 0x75c */ float GlassColB;
+    /* 0x760 */ int MoveFn[4]; /* a member function pointer */
+    /* 0x770 */ int MoveAnimFn[4]; /* a member function pointer */
+    /* 0x780 */ VARIPTR MemStart;
+    /* 0x784 */ VARIPTR MemEnd;
     /* 0x788 */ int DiffRemapIndxA;
     /* 0x78c */ int DiffRemapIndxB;
-    /* 0x790 */ char *BossMask; /* the boss's health icon's name */
+    /* 0x790 */ char *BossMask; /* PS2: BossIconName, the boss's health icon's name */
     /* 0x794 */ int NoShadow;
-    /* 0x798 */ void *BossContactDamage; /* POIDODAMAGEDATA * */
+    /* 0x798 */ POIDODAMAGEDATA *BossContactDamage;
+    char pad_79c[4];
 };
 
-/* The creature data table (PS2: CreatureData CData). */
+/* What a character's appdata holds (PS2: CREATUREAPPDATA); see CreatureSounds. */
+/* A creature's attached sounds (PS2: CreatureSounds). */
+struct CreatureSounds {
+    /* 0x0 */ int NumSounds;
+    /* 0x4 */ short *Sounds;
+    void AttachSounds(short *SoundIds, short NumSoundIds, VARIPTR *Mem, VARIPTR End);
+};
+
+struct CREATUREAPPDATA {
+    /* 0x0 */ CreatureSounds m_sounds;
+};
+
+/* The creature data table (PS2: CreatureData CData). The config parser's callbacks and
+ * tables are file statics of creaturedata.cpp. */
 struct CreatureData {
     /* 0x000 */ creaturedata_s *m_CData[96];
     /* 0x180 */ int m_NumCData;
+    /* 0x184 */ int AF_JUMP;
+    /* 0x188 */ int AF_DONTDRAWGUN;
+    /* 0x18c */ int AF_LOCKED;
+
+    static CREATUREANIMINFO m_Anims[21];
+    static CreatureData *m_ParThis;
+    static int ms_iQuitParser;
+
+    CreatureData() {
+        m_ParThis = this;
+    }
+    int ReadCData(char *name);
+    void Initialise();
     creaturedata_s *GetCData(char *name);
+    int GetID(char *name);
+    creaturedata_s *GetCData(int id) {
+        if (id >= 0) {
+            return m_CData[id];
+        }
+        return NULL;
+    }
     void FixUpCreatureData(creaturedata_s *CData);
     int GetAnimIdFromName(char *name);
     void ReleaseLevelCreatures();
     void LoadLevelCreatures();
+    static void *AppDataAlloc();
+    static void AppDataParse(NUFPAR *fp, struct chardef_s *cd);
+    static void ReadPoiAttackList(NUFPAR *fp, struct charanimpoiinfo_s *poiinfo, int slot);
 };
 
 /* rigidexplosion: one rigid body explosion of the level config. */
@@ -545,6 +701,11 @@ TINTCOLOUR *FindTintColour(char *name);
 AMB_SFX *FindAmbSound(char *name);
 int FindLevelSlotByName(char *Name);
 leveldata_s *AssesAllAvailableLevels(VARIPTR *Ptr, VARIPTR End);
+/* The config reader's shared helpers (readcfg; 0x49f7d0, 0x49f810, 0x49fab0). */
+char *readcfgStringAlloc(char *String);
+char *readcfgStringAllocBuff(char *String, VARIPTR *Buff, VARIPTR End);
+void readcfgInclude(NUFPAR *Fp);
+
 int ChangeLevel(int NextSlot, int FEndStart);
 void ChangeLevel(char *Name, int FEndStart);
 int FindLevelByName(char *name);

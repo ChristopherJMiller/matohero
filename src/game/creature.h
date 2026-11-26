@@ -33,6 +33,9 @@ struct ANIMENTRY {
 
 struct charinst_s;
 typedef charinst_s CHARINST;
+struct charanimpoiinfo_s;
+typedef charanimpoiinfo_s CHARANIMPOIINFO;
+struct CREATUREATTACKDATA;
 
 /* A creature's queue of requested animations, highest priority first. */
 struct CreatureAnimQueue {
@@ -83,7 +86,17 @@ struct SUBTARGET {
     /* 0x04 */ float Radius;
     /* 0x08 */ float YScale;
     /* 0x0c */ int InitialHealth;
-    char pad_10[0x48 - 0x10];
+    /* 0x10 */ int MaxShotDamage;
+    /* 0x14 */ int MtlIds[4];
+    /* 0x24 */ int NumMtlIds;
+    /* 0x28 */ char *MessageName;
+    /* 0x2c */ int MessageMode;
+    /* 0x30 */ float MessageVal;
+    /* 0x34 */ char *ScriptState;
+    /* 0x38 */ int ScriptHealthDrop;
+    /* 0x3c */ float DamageMultiplyer;
+    /* 0x40 */ int HitAnim;
+    /* 0x44 */ int DeathAnim;
 };
 
 /* One of a creature's hit targets (PS2: HITTARGET, 0xe0 bytes). */
@@ -98,10 +111,21 @@ struct HITTARGET {
     /* 0x80 */ char Target[0x60]; /* TargetInfo */
 };
 
+/* What a contact does to its victim (PS2: POIDODAMAGEDATA, 0x14 bytes). */
+struct POIDODAMAGEDATA {
+    /* 0x00 */ int DamageAmount;
+    /* 0x04 */ int DamageType;
+    /* 0x08 */ int DamageHits;
+    /* 0x0c */ float DamageDelay;
+    /* 0x10 */ float CameraShake;
+};
+
 /* A creature's collider description (PS2: COLLIDERDATA, 0x20 bytes). */
 struct COLLIDERDATA {
     /* 0x00 */ char *Name;
-    char pad_04[0x1c];
+    /* 0x04 */ float Radius;
+    /* 0x08 */ float YScale;
+    /* 0x0c */ POIDODAMAGEDATA Damage;
 };
 
 /* One of a creature's colliders (PS2: COLLIDER, 0x20 bytes). */
@@ -352,6 +376,43 @@ struct Creature {
     void ProcessAi();
     void ProcessMove();
     int GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, SUBTARGET *sub, int Flags);
+    void DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags);
+    void SweepAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags);
+    void NewDefaultMove();
+    void NidhikiMove();
+    void RoodakaMove();
+    int DefaultMoveAnim();
+    int NidhikiMoveAnim();
+    int RoodakaMoveAnim();
+    /* The point-of-interest channels (creaturedata.cpp's callbacks hand them to these). */
+    void PoiAttack(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiAttackMidPt(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiAttackSrc(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiTarget(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiCollider(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiTurn(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiObject(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiIncMessage(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiAbilityHalo(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiCameraShake(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void PoiAttachment(NUMTX *lmtx, CHARANIMPOIINFO *poi);
+    void SetInvulnerability(CHARANIMPOIINFO *poi, NUMTX *lmtx);
+    void SetShieldEffect(CHARANIMPOIINFO *poi, NUMTX *lmtx);
+    static void PoiAttackCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiAttackMidPtCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiAttackSrcCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiTargetCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiColliderCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiTurnCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiObjectCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiIncMessageCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiAbilityHaloCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiCameraShakeCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void PoiAttachmentCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void SetInvulnerabilityCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void SetShieldEffectCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void FootstepPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
+    static void SetDoDamageCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi);
     int BrutakaProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
     int RahkshiProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
     int PanrahkProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);

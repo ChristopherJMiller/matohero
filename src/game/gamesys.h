@@ -328,7 +328,7 @@ struct GameSystem {
     /* 0x6b0 */ int CreatureDiffLevels[32][3][2];
     /* 0x9b0 */ creaturedata_s *CreatureDiffRemaps[18]; /* PS2 [3][6] */
     /* 0x9f8 */ creaturedata_s *CreatureColourRemaps[18]; /* PS2 [3][6] */
-    char pad_a40[0x18];
+    /* 0xa40 */ char *CreatureDiffSimpleName[3][2]; /* PS2 0xa20 */
     /* 0xa58 */ char *PermCreatureName[16];
     /* 0xa98 */ creaturedata_s *PermCreature[16];
     /* 0xad8 */ int NumPermCreatures;
@@ -560,6 +560,9 @@ typedef char gs_check_size[sizeof(GameSystem) == 0xbd0 ? 1 : -1];
 /* gamesys.cpp's globals and other game files' (placeholder names are DAT_<address>). */
 
 extern GameSystem Game;
+
+/* GlobalAllocator.cpp (0x454f60): 16-byte aligned memory from the level buffer. */
+void *AllocMem16(int size);
 extern DebugSupport GameDebug;
 
 #endif

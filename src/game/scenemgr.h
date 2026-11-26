@@ -30,6 +30,7 @@ struct SquiggleMgr {
 
 /* The effects manager (instance DAT_0064d410, not decompiled yet). */
 struct EffectsManager {
+    int GetPartDebris(char *Name);
     int GetPartDebrisPageOnly(char *Name, int PageId);
     void AddShotPart(int Part, VuVec *Pos);
 };

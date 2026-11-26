@@ -480,4 +480,10 @@ int charbaseFindAnimState(CHARINST *i, char *name);
 int charbaseFindAnimStateByDef(CHARDEF *cd, char *name);
 CHARANIMNEXT *EvalNextAnim(CHARINST *i, CHARANIMSTATE *st, CHARANIMENTRY *en, int nextstate);
 
+/* The other charsys modules' level-load fixups (charsfx, charptl, charvfx; not decompiled yet). */
+void charsfxSetConsoleId(int id);
+void charsfxFixup(void);
+void charptlFixup(void);
+void charvfxFixup(void);
+
 #endif
