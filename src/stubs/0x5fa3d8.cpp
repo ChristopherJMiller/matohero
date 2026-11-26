@@ -1,2 +1,0 @@
-// GLOBAL: BIONICLE 0x5fa3d8
-float DAT_005fa3d8 = 0.75f;

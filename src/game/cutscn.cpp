@@ -23,6 +23,11 @@ extern "C" {
 #include "charsys/charbase.h"
 #include "profile.h"
 #include "download.h"
+#include "effectsmgr.h"
+extern "C" {
+#include "nutrig.h"
+}
+#include "terrchar.h"
 #include "player.h"
 
 /* game/cutscn.cpp (PS2: Bionicle.ps2/cutscn.cpp): 0x41dc40-0x4218b0. */
@@ -57,7 +62,6 @@ extern GUIWindow *DAT_0064e06c;
 extern int *DAT_0064dc44;
 extern float DAT_0064dd28;
 extern float DAT_0060106c;
-extern float DAT_005fa3d8;
 extern FPSPlayer *DAT_00652cbc;
 extern "C" void SmartTextSetWidescreen(int enabled);
 void CUT_EvalCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame);
@@ -327,6 +331,41 @@ CutSceneController *CutSceneManager::FindController(instNUGCUTSCENE *pCut) {
         }
     }
     return NULL;
+}
+
+static inline char *CutsceneRefName(int id) {
+    if (id >= 0 && id <= CutSceneManager::nTotalCutscenes) {
+        return CutSceneManager::CutsceneArrayData[id].CutRef;
+    }
+    return NULL;
+}
+
+static inline NUGCUTSCENE *CutscenePtr(int id) {
+    if (id >= 0 && id <= CutSceneManager::nTotalCutscenes) {
+        return CutSceneManager::CutsceneArrayData[id].CutPtr;
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x41eb70
+void fnGetCutsceneInfo(int id, char **name, int *info) {
+    *name = (id >= 0 && id <= CutSceneManager::nTotalCutscenes) ? CutSceneManager::CutsceneArrayData[id].CutRef : NULL;
+    *info = (int)CutscenePtr(id);
+}
+
+// FUNCTION: BIONICLE 0x41ebc0
+void fnGetCutsceneName(int id, char **name) {
+    *name = CutsceneRefName(id);
+}
+
+// FUNCTION: BIONICLE 0x41ebf0
+int fnGetNumCutscenes() {
+    return CutSceneManager::nTotalCutscenes;
+}
+
+// FUNCTION: BIONICLE 0x4216d0
+char fnRequestCutscene(char *name) {
+    return theCutSceneManager->LoadVFXCutscene(name);
 }
 
 // FUNCTION: BIONICLE 0x41fe30
@@ -1446,6 +1485,73 @@ static void CUT_ResetCharacters(instNUGCUTSCENE *icutscene) {
     }
 }
 
+// FUNCTION: BIONICLE 0x41db20
+void CUT_EvalCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame) {
+    int is_visible;
+    VuMtx mtx;
+    Creature *cr;
+    CUTCHARPROXY *p;
+    TerrainCharacter *tc;
+    NUVEC *pos;
+
+    NuGCutCharAnimProcess(cutchar, current_frame, (NUMTX *)&mtx, &is_visible, NULL, NULL, NULL, NULL, NULL);
+    if (icutscene->has_mtx) {
+        NuMtxMul((NUMTX *)&mtx, (NUMTX *)&mtx, &icutscene->mtx);
+    }
+    switch (cutchar->type) {
+    case 2:
+        if ((cutchar->flags & 2) == 0) {
+            p = (CUTCHARPROXY *)icutchar->character;
+            cr = p->c;
+            if (cr != NULL) {
+                cr->ApiPos = *(NUVEC *)&mtx.m[3][0];
+                tc = (TerrainCharacter *)cr->TerrCharMem;
+                NuMtxCopy((NUMTX *)&tc->Mtx, (NUMTX *)&mtx);
+                tc->Mtx.m[3][1] += 1.0f;
+                pos = (NUVEC *)&tc->Mtx.m[3][0];
+                cr->ApiPos = *pos;
+            }
+        }
+        break;
+    }
+}
+
+/* A matrix product with the right-hand matrix in a register (PS2: VuMtx's operator*). */
+// FUNCTION: BIONICLE 0x41d750
+static void MulMtx(VuMtx *a, VuMtx *b, VuMtx *dst) {
+    VuMtx r;
+
+    r.m[0][0] = a->m[0][0] * b->m[0][0] + a->m[0][2] * b->m[2][0] + b->m[1][0] * a->m[0][1];
+    r.m[0][1] = a->m[0][2] * b->m[2][1] + b->m[1][1] * a->m[0][1] + b->m[0][1] * a->m[0][0];
+    r.m[0][2] = b->m[2][2] * a->m[0][2] + b->m[1][2] * a->m[0][1] + a->m[0][0] * b->m[0][2];
+    r.m[0][3] = 0.0f;
+    r.m[1][0] = a->m[1][2] * b->m[2][0] + a->m[1][0] * b->m[0][0] + a->m[1][1] * b->m[1][0];
+    r.m[1][1] = a->m[1][2] * b->m[2][1] + a->m[1][1] * b->m[1][1] + b->m[0][1] * a->m[1][0];
+    r.m[1][2] = a->m[1][1] * b->m[1][2] + a->m[1][0] * b->m[0][2] + a->m[1][2] * b->m[2][2];
+    r.m[1][3] = 0.0f;
+    r.m[2][0] = a->m[2][2] * b->m[2][0] + a->m[2][0] * b->m[0][0] + b->m[1][0] * a->m[2][1];
+    r.m[2][1] = a->m[2][2] * b->m[2][1] + b->m[0][1] * a->m[2][0] + b->m[1][1] * a->m[2][1];
+    r.m[2][2] = b->m[1][2] * a->m[2][1] + a->m[2][0] * b->m[0][2] + a->m[2][2] * b->m[2][2];
+    r.m[2][3] = 0.0f;
+    r.m[3][0] = a->m[3][1] * b->m[1][0] + a->m[3][2] * b->m[2][0] + a->m[3][0] * b->m[0][0] + b->m[3][0];
+    r.m[3][1] = a->m[3][1] * b->m[1][1] + a->m[3][0] * b->m[0][1] + a->m[3][2] * b->m[2][1] + b->m[3][1];
+    r.m[3][2] = a->m[3][0] * b->m[0][2] + b->m[2][2] * a->m[3][2] + b->m[1][2] * a->m[3][1] + b->m[3][2];
+    r.m[3][3] = 1.0f;
+    NuMtxCopy((NUMTX *)dst, (NUMTX *)&r);
+}
+
+/* Cutscene character data (cutscn.o's .data and .bss before CutLocatorFns). */
+// GLOBAL: BIONICLE 0x5fa3d8
+static float DAT_005fa3d8 = 0.75f;
+// GLOBAL: BIONICLE 0x5fa3dc
+static short DAT_005fa3dc = 1;
+// GLOBAL: BIONICLE 0x5fa3e0
+static int DAT_005fa3e0 = 2;
+// GLOBAL: BIONICLE 0x5fa3e4
+static int DAT_005fa3e4 = 3;
+// GLOBAL: BIONICLE 0x648c80
+static VuMtx CutMtxArray[256];
+
 /* The point of interest's matrix of a character's object (PS2: CalcPoiMtx). */
 // FUNCTION: BIONICLE 0x41dbe0
 VuMtx *CalcPoiMtx(NUHGOBJ *GObj, VuMtx *MtxArray, int Id) {
@@ -1462,6 +1568,153 @@ VuMtx *CalcPoiMtx(NUHGOBJ *GObj, VuMtx *MtxArray, int Id) {
     return NULL;
 }
 
+// FUNCTION: BIONICLE 0x41dc40
+void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame, int paused) {
+    VuMtx WeaponMtx;
+    VuMtx HeadMtx;
+    VuMtx mtx;
+    VuMtx wm;
+    NUHGOBJ *obj;
+    NUANIMDATA2 *anim;
+    NUANIMDATA2 *anim_bsa;
+    DEFORMERWEIGHTSARRAY **dwa;
+    unsigned int animix;
+    float animrate;
+    float blendframes;
+    float startframe;
+    int i;
+    int is_visible;
+    int layerbits;
+    int numlayers;
+    short layerlist[32];
+    CUTCHARPROXY *p;
+    NUMTX *xmtx;
+    short xid[16];
+    short xcnt;
+    int seg;
+    int Slot;
+    VuMtx *PoiHeadMtx;
+    VuMtx *PoiWeaponMtx;
+    NUVEC dir;
+    CHARINST *Inst;
+    int plasma;
+
+    dwa = NULL;
+    layerbits = -1;
+    xmtx = NULL;
+    xcnt = 0;
+    if (DAT_005fa3dc != 0 && TheEffectsManager != NULL) {
+        plasma = TheEffectsManager->PlasMgr.IsPlasmaCutscene((instNUGCUTSCENE_s *)icutscene);
+        if (plasma > 0 && icutchar->character != NULL) {
+            xcnt = TheEffectsManager->PlasMgr.GetPlasmaJointMatrices(plasma - 1, ((NUHGOBJ *)icutchar->character)->num_joints, &xmtx);
+            for (i = 0; i < xcnt; i++) {
+                xid[i] = i;
+            }
+        }
+    }
+    NuGCutCharAnimProcess(cutchar, current_frame, (NUMTX *)&mtx, &is_visible, &animix, &animrate, &blendframes, &startframe, &layerbits);
+    if (paused != 0) {
+        animrate = 0.0f;
+    }
+    if (icutscene->has_mtx) {
+        NuMtxMul((NUMTX *)&wm, (NUMTX *)&mtx, &icutscene->mtx);
+    } else {
+        wm = mtx;
+    }
+    if (is_visible == 0) {
+        return;
+    }
+    numlayers = 0;
+    seg = 0;
+    while (layerbits != 0 && numlayers < 32) {
+        if (layerbits & 1) {
+            layerlist[numlayers] = seg;
+            numlayers++;
+        }
+        layerbits >>= 1;
+        seg++;
+    }
+    switch (cutchar->type) {
+    case 1:
+        anim = cutchar->joint_anim;
+        anim_bsa = cutchar->face_anim;
+        obj = (NUHGOBJ *)icutchar->character;
+        icutchar->frame1 = current_frame;
+        if (anim_bsa != NULL) {
+            dwa = NuHGobjEvalDwa2(numlayers, layerlist, anim_bsa, current_frame);
+        }
+        if (TheDownloadManager != NULL && TheDownloadManager->Toy.BodyCharInst[0] != NULL && TheDownloadManager->Toy.BodyCharInst[0]->cd != NULL && obj == TheDownloadManager->Toy.BodyCharInst[0]->cd->obj) {
+            Slot = 0;
+            if (DAT_00652cbc != NULL && DAT_00652cbc->CurrentCharacterSlot < 6) {
+                Slot = DAT_00652cbc->CurrentCharacterSlot;
+            }
+            NuHGobjEvalAnim2X(obj, xmtx, xid, xcnt, anim, current_frame, (NUMTX *)CutMtxArray, NULL, NULL);
+            PoiHeadMtx = CalcPoiMtx(obj, CutMtxArray, DAT_005fa3e0);
+            if (PoiHeadMtx != NULL) {
+                MulMtx(PoiHeadMtx, &wm, &HeadMtx);
+            }
+            PoiWeaponMtx = CalcPoiMtx(obj, CutMtxArray, DAT_005fa3e4);
+            if (PoiWeaponMtx != NULL) {
+                MulMtx(PoiWeaponMtx, &wm, &WeaponMtx);
+            }
+            NuSpecialForceMtl(TheDownloadManager->Toy.BodyMtl[Slot]);
+            NuHGobjRndrMtxDwa(obj, (NUMTX *)&wm, numlayers, layerlist, (NUMTX *)CutMtxArray, dwa, 1);
+            NuSpecialForceMtl(NULL);
+            if (PoiHeadMtx != NULL) {
+                Inst = TheDownloadManager->Face.CharInst[Slot];
+                if (Inst != NULL) {
+                    *(VuMtx *)Inst = HeadMtx;
+                    charbaseRenderInst(Inst, NULL, NULL, NULL, 0);
+                }
+            }
+            if (PoiWeaponMtx != NULL) {
+                Inst = TheDownloadManager->Weapon.PermWeap[Slot].CharInst;
+                if (Inst != NULL) {
+                    *(VuMtx *)Inst = WeaponMtx;
+                    charbaseRenderInst(Inst, NULL, NULL, NULL, 0);
+                }
+            }
+        } else {
+            NuHGobjEvalAnim2X(obj, xmtx, xid, xcnt, anim, current_frame, (NUMTX *)CutMtxArray, NULL, NULL);
+            NuHGobjRndrMtxDwa(obj, (NUMTX *)&wm, numlayers, layerlist, (NUMTX *)CutMtxArray, dwa, 1);
+        }
+        break;
+    case 2:
+        p = (CUTCHARPROXY *)icutchar->character;
+        if (p != NULL) {
+            obj = p->gobj;
+            if (p->c == NULL) {
+                if (p->warned_no_ai == 0) {
+                    p->warned_no_ai = 1;
+                }
+            } else {
+                obj = p->c->cdata->CharDef->obj;
+                dir.x = ((NUMTX *)&wm)->_20;
+                dir.y = ((NUMTX *)&wm)->_21;
+                dir.z = ((NUMTX *)&wm)->_22;
+                NuAtan2(dir.x, dir.z);
+                p->c->ApiPos = *(NUVEC *)&wm.m[3][0];
+                NuMtxCopy((NUMTX *)&((TerrainCharacter *)p->c->TerrCharMem)->Mtx, (NUMTX *)&wm);
+                p->c->CutsceneControl = 1;
+                rtlApplySetScale(DAT_006517c0->rtl, (RTLDATA *)((char *)p->c + 0x2e0), (NUVEC *)&wm.m[3][0], NULL, -1, 1.0f);
+                rtlSetLights((RTLDATA *)((char *)p->c + 0x2e0));
+            }
+            if (obj != NULL) {
+                anim = cutchar->joint_anim;
+                anim_bsa = cutchar->face_anim;
+                icutchar->frame1 = current_frame;
+                if (anim_bsa != NULL) {
+                    dwa = NuHGobjEvalDwa2(numlayers, layerlist, anim_bsa, current_frame);
+                }
+                NuHGobjEvalAnim2X(obj, xmtx, xid, xcnt, anim, current_frame, (NUMTX *)CutMtxArray, NULL, NULL);
+                NuHGobjRndrMtxDwa(obj, (NUMTX *)&wm, numlayers, layerlist, (NUMTX *)CutMtxArray, dwa, 1);
+            }
+        }
+        break;
+    }
+    NuSpecialMtlMap(0, NULL);
+}
+
 // FUNCTION: BIONICLE 0x41e130
 int CUT_GetSFXID(char *name) {
     int iID;
@@ -1471,6 +1724,40 @@ int CUT_GetSFXID(char *name) {
         theSoundManager->SFXAddSoundByID(iID);
     }
     return iID;
+}
+
+// FUNCTION: BIONICLE 0x41e160
+void CUT_SFXUpdate(NUGCUTLOCATORSYS *locatorsys, instNUGCUTLOCATOR *ilocator, NUGCUTLOCATOR *locator, float current_frame, NUMTX *wm, int lpaused) {
+    NUGCUTLOCATORTYPE *loctypes;
+    NUANIMTIME atime;
+    unsigned short sfx_type;
+    instNUGCUTSFX *icutsfx;
+    NUMTX mtx;
+
+    loctypes = locatorsys->locator_types;
+    sfx_type = loctypes[locator->locator_type].ix;
+    if (sfx_type != 0xffff) {
+        if (locator->anim != NULL) {
+            NuAnimData2CalcTime(locator->anim, current_frame, &atime);
+        }
+        icutsfx = (instNUGCUTSFX *)ilocator->data;
+        if (NuGCutLocatorIsVisble(locator, current_frame, &atime, NULL) == 0) {
+            icutsfx->been_played = 0;
+            return;
+        }
+        if (IsSfxLooping(sfx_type) != 0 || (icutsfx->been_played == 0 && lpaused == 0)) {
+            NuGCutLocatorCalcMtx(locator, current_frame, &mtx, &atime);
+            if (locator->flags & LOCATOR_GOT_PIVOT) {
+                NuMtxPreTranslate(&mtx, &locator->pivot);
+            }
+            if (wm != NULL) {
+                NuMtxMul(&mtx, &mtx, wm);
+            }
+            icutsfx->p = *(NUVEC *)&mtx._30;
+            PlaySfxById(sfx_type, &icutsfx->p);
+            icutsfx->been_played = 1;
+        }
+    }
 }
 
 // FUNCTION: BIONICLE 0x41e270
