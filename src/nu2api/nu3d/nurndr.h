@@ -54,6 +54,7 @@ void d3dCreateVertexBuffer(unsigned int length, unsigned long usage, unsigned lo
 void d3dVBLock(unsigned int offset, unsigned int size, void **data, unsigned long flags, void *vb);
 void d3dVBUnlock(void *vb);
 int PCBeginScene(int target);
+void *PCGetGpuRecord(void);
 
 /* The PC renderer (pc/nurndr.c, and stubs for its callees; names ours where the PS2 has
  * none). */
@@ -263,6 +264,7 @@ void NuRndrQueueDraw(void);
 void NuRndrQueueDrawScreen(void);
 void NuRndrStencilShadows(void);
 void NuRndrFlushPrims(void);
+void NuRndrFlush(int endflags);
 
 /* Render target size in pixels (nurndr_gen.c). */
 extern int nurndr_pixel_width;

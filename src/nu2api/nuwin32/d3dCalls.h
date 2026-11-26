@@ -124,6 +124,6 @@ struct PCGPURECORD {
     const char *name2;
 };
 
-PCGPURECORD *PCGetGpuRecord(void);
+extern "C" PCGPURECORD *PCGetGpuRecord(void);
 
 #endif

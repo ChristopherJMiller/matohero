@@ -188,6 +188,62 @@ void NuRndrInitBuffers(void) {
     nurndr_nstreams = 0;
 }
 
+/* Eight stream slots, each a 0x144-byte record in the pool above: a count, then up to
+ * nine (slot, value) pairs. A slot's tag says which draw it belongs to (names ours). */
+typedef struct nurndr_streamrec_s {
+    int count;
+    char pad[0x20];
+    struct {
+        int slot;
+        int value;
+    } ent[10];
+    char pad2[0x144 - 0x24 - 0x50];
+} NURNDR_STREAMREC;
+
+// GLOBAL: BIONICLE 0x337a324
+int nurndr_slot_tags[8];
+
+// GLOBAL: BIONICLE 0x337a344
+NURNDR_STREAMREC *nurndr_slot_recs[8];
+
+// FUNCTION: BIONICLE 0x53ab40
+void NuRndrStreamSlotNew(int slot) {
+    NURNDR_STREAMREC *rec = (NURNDR_STREAMREC *)((char *)nurndr_streams + nurndr_nstreams * 0x144);
+
+    nurndr_nstreams++;
+    if (slot < 8) {
+        nurndr_slot_recs[slot] = rec;
+        rec->count = 0;
+        nurndr_slot_tags[slot] = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x53ab80
+NURNDR_STREAMREC *NuRndrStreamSlotFind(int tag, int slot, int value) {
+    NURNDR_STREAMREC *rec;
+    int n;
+
+    if (!PCGetGpuRecord()) {
+        return NULL;
+    }
+    if (slot >= 8) {
+        return NULL;
+    }
+    rec = nurndr_slot_recs[slot];
+    if (rec == NULL) {
+        return NULL;
+    }
+    if (tag == nurndr_slot_tags[slot]) {
+        n = rec->count;
+        if (n == 0 || n >= 10) {
+            nurndr_slot_recs[slot] = NULL;
+        } else if (rec->ent[n].slot == slot) {
+            return rec->ent[n].value != value ? NULL : rec;
+        }
+    }
+    return NULL;
+}
+
 // FUNCTION: BIONICLE 0x53ac50
 __inline void NuRndrShadowDirCol(NUVEC *lightdir, unsigned int col, float fadedist, float fadefar) {
     curlight = *lightdir;
@@ -271,6 +327,42 @@ DEFORMERWEIGHTSARRAY **NuRndrCreateBlendShapeDWAPointers(int nlayers) {
     return &nurndr_dwaptr_pool[nurndr_dwaptr_free];
 }
 
+/* Effect state NuRndrFx's laser pass calls (names ours): the value in force, the one saved
+ * for the next pass, an enable flag and a colour constant. */
+// GLOBAL: BIONICLE 0x337a384
+float nurndr_fx_value;
+
+// GLOBAL: BIONICLE 0x616ab8
+float nurndr_fx_cur = -10000.0f;
+
+// GLOBAL: BIONICLE 0x616abc
+float nurndr_fx_saved = -10000.0f;
+
+// GLOBAL: BIONICLE 0x616ac0
+int nurndr_fx_enabled = 1;
+
+// GLOBAL: BIONICLE 0x36071c0
+unsigned int nurndr_unk_36071c0;
+
+/* The empty function folded into 0x5af030. */
+void NuEmptyFolded();
+
+// FUNCTION: BIONICLE 0x53af90
+void NuRndrFxUpdate(int restore) {
+    if (nurndr_fx_value != 0.0f) {
+        nurndr_fx_cur = nurndr_fx_value;
+        nurndr_unk_36071c0 = 0xc04080c0;
+    }
+    if (restore) {
+        nurndr_fx_cur = nurndr_fx_saved;
+    } else {
+        nurndr_fx_saved = nurndr_fx_cur;
+    }
+    if (nurndr_fx_cur > -10000.0f && global_camera.mtx._31 /* 0x36074b4: the camera height */ - 0.5f < nurndr_fx_cur && nurndr_fx_enabled) {
+        NuEmptyFolded();
+    }
+}
+
 // FUNCTION: BIONICLE 0x53b040
 int NuRndrBurstObjBegin(NUGOBJ *gobj, nurndrburst_fn *fn) {
     nurndr_burst_gobj = gobj;
@@ -341,6 +433,12 @@ void NuRndrInitPC(void) {
         rec++;
     } while ((int)rec < (int)&nurndr_unk_36071e0);
     nurndr_alpha = -1.0f;
+}
+
+/* PS2 NuRndrFlush(endflags): the PC ignores the flags. */
+// FUNCTION: BIONICLE 0x53b590
+void NuRndrFlush(int endflags) {
+    NuMtlRender();
 }
 
 // FUNCTION: BIONICLE 0x53ccb0

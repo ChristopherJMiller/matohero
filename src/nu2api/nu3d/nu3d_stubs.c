@@ -90,17 +90,6 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
 void NuRndrUpdateCameraPlane(void) {
 }
 
-/* Sets a shader description to its defaults (name ours). */
-/* Releases and builds the PC shader of a material's description (names ours). */
-// STUB: BIONICLE 0x58b980
-void NuPCShaderRelease(int shader) {
-}
-
-// STUB: BIONICLE 0x58ba70
-int NuPCShaderCreate(NUSHADERMTLDESC *desc, NUMTL *mtl) {
-    return 0;
-}
-
 /* pc/nugobj.c: releases a geometry's buffers (name ours). */
 // STUB: BIONICLE 0x558670
 void NuPCGeomRelease(void *geom) {
