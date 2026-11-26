@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Constants chosen by `if`/`else` with a call in each branch give `push 2; jmp; push 3;
+  call`**; a ternary argument gives `neg; sbb; add` (`PlayLevel`).
 - **`c = NuStrIStr(...); if (c != NULL) {...} else {...}`, the found branch first**:
   `MsgController` 66% to 95%, `Defend` 67% to 92%.
 - **Chained zeroing `x = y = z = 0` stores the last one first** (descending); separate

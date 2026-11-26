@@ -2088,6 +2088,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `DayNightStuff`, `ProcessCustomFade`, `FindEdgeCollision`, `InitShootable`,
       `TriggerShootable`, `ProcessFaceOn3D`, `ResetPuzzle`, `Initialise`; `AmbSfxMgr`.
 
+- [ ] `game/main.cpp` part 2 (a Sonnet worker): `InitSpecialMaterials`, `InitDebrisStuff`,
+      `RenderPipWindow`, `MainLevelLoop` exact, `PlayLevel` effective (the smoke test starts
+      the level through it; `DrawObj` 94%, 516 calls). Near: `PlayLevelFMV` 96%,
+      `MainRender3d` 85% (registers). `OpenCmdFile` is written but unreferenced (a static:
+      dropped until `SetOverrides` exists). `LevelFMV[3]` (`0x64ebcc`) was declared but
+      never defined (lev.cpp); now a placeholder. `EdSystem` moved to edsubsys.h (edbase.h
+      includes it). Left: `SetOverrides` (~70 string compares), `FogPalCalc` (its palette
+      loop writes one past `FogPal[256]` `0x651988` in the original), `InitCharBase`,
+      `ApplyFog`, `MainRenderFx`, `MainRender2d`, `ProcessScreenDump`, `NuMain`.
+      Follow-up: its placeholders `0x64e24c`, `0x64e504`, `0x64e514`, `0x64e608`,
+      `0x64ebcc`, `0x64ecc8` sit inside `Game`: fold them with the others.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
