@@ -2482,6 +2482,23 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       PuzzleSegment functions, the constructor, the near-misses. `DAT_006509e8` is a
       `leveldata_s *`; LevelManager 0x21d8/0x21dc are `MagnetFadeVal`/`MagnetFadeMode`.
 
+- [ ] `game/main.cpp` part 3 (a Sonnet worker): 7 more exact (`InitCharBase`, `cbPlayVideo`,
+      `PlayFMV`, `LoadLevelFn`, `MainRenderFx`, `MainRender2d`, `ProcessScreenDump`);
+      `ApplyFog` 92% (only function-static operands reccmp names `<OFFSET>`), `FogPalCalc`
+      9% (semantics right, keeps the one-past-the-end write). gamesys.h: the motion-blur,
+      DOF, rain and tint fields (`MotionBlurEnabled`/`ShutterSpeed` overlay `MouseLook`/
+      `MouseSensitivity` as unions). Left: `SetOverrides`, `NuMain`, `MainRender3d` 85%,
+      `0x4877f0`, `LoadTCRStrings` `0x487d50`, `LoadStartFn` `0x488020` (stub), the FMV
+      wrappers `0x4885b0`–`0x488690`, `MainProcessFrame` `0x4886c0` (stub), `0x4897c0`, the
+      PicInPic methods `0x489aa0`–`0x489be0`. main.cpp has a local one-method
+      `class LevelEditor` (edcontrol.h's `MemoryBuffer`/`CStack` clash with the game's).
+- [ ] `game/player.cpp` part 5 (a Sonnet worker): `ProcessZoomDrift`, `ProcessCheckpoints`,
+      `CalcRanking` exact (the first two every frame); `RotateMasksTo` `0x492e50` 98% (name
+      ours), `Jump` 87%, `ProcessMasks` 41%. Left: `ProcessAutoLook`, `Terrain`,
+      `ProcessTarget`, `ProcessMove`, `ProcessContextMovement`, `ProcessZoom`,
+      `ProcessHitZone` (stub `0x492490`), the constructor/destructor; `ProcessCharacters`
+      31%, `GetPredictedPosition` 52%.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

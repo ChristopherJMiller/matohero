@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Named bitfield tests load the flags word once into a register**; a cast-and-mask gives
+  `test byte ptr [m], k` (`FPSPlayer::ProcessCheckpoints` 71% to exact).
+- **A tail the original duplicates in each switch case** is a full `return` in each case; a
+  shared tail after `break` gets one copy and jumps (`CalcRanking` 85% to exact).
+- **A thiscall through a pointer the original never null-checks still needs the member
+  declaration**: `((GUIMaker *)p)->DataSetLoaded(1)` gives `mov ecx, p`; a C declaration
+  passes it in eax (`LoadLevelFn`).
 - **`x = g * FRAMETIME + x` gives `fld g; fmul FT`; `x += FRAMETIME * g` the reverse**
   (`LevelManager::ProcessCustomFade`).
 - **A call's argument that is itself a call (`Move(AIPathFindLocator(...), 5.0f, 1)`) gets
