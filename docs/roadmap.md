@@ -2603,6 +2603,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `TerrainCharacter::Move` `0x4aaea0` (4.6 KB, terrchar.cpp). Left: those, the
       near-misses, `0x404020`–`0x404860`.
 
+- [ ] `game/levelmgr.cpp` part 6 (a Sonnet worker): 6 more exact (`Initialise`, the
+      constructor `0x47f310` (VTABLE `0x5d3a90`), `DayNightStuff::RenderTints`,
+      `ShootableIsGeomMine`, `ResetShootable()` `0x478ff0`, `~LevelManager`);
+      `ShootableUpdateMtx` 97% (folded `NuMtxCopy` only); written: `AmbSfxMgr::Display` 90%,
+      `ResetShootable(SHOOTABLE *)` `0x478d00` 81% (the old marker at `0x475370` is
+      `ShootableResetDrawPos`), `DayNightStuff::CheckSplines` 75%, `AmbSfxMgr::CheckSplines`
+      71%, `GetPointOfInterest` 66%, `ResetPuzzle` 66%, `RenderShootable` 65%,
+      `DayNightStuff::Process` 56%, `RenderPuzzle` 55%. Still stubs: `ProcessShootable`,
+      `TriggerShootable`, `FindEdgeCollision`, the three `PuzzleSegment*` (2–3 KB each), and
+      new ones in the object: `FindPuzzleCutscenes` `0x478640`, `FindContextMovement`
+      `0x4772c0`, `FindShootable` `0x47e9f0`, `FindAbilityTrigger` `0x47a020`,
+      `ResetPuzzleSegmentLocators` `0x478110`, `AmbSfxMgr::Init` `0x401a70` and `FindSplines`
+      `0x4013a0`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

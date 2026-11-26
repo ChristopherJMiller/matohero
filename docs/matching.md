@@ -216,6 +216,17 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A stack temporary between `fstp` and an int copy (`fstp [tmp]; mov ecx, [tmp]; mov
+  [dst], ecx`) is a VuVec built by its inline constructor**: `Data->TargetMin = VuVec(x, y,
+  z)` (`ShootableUpdateMtx` 77% to 97%).
+- **An empty method the linker folded into `NuEmptyFolded`** (`lea ecx, [esi+0x60]; call
+  0x5af030`): declare it only and alias it with `#pragma comment(linker,
+  "/alternatename:?DebugDraw@TargetInfo@@QAEXXZ=_NuEmptyFolded")` (`ResetShootable`).
+- **A function-local static of a type with a constructor gets a guard flag**; the original's
+  had none, so use a POD holder (`GetPointOfInterest`'s `TempPoi`).
+- **A loop unrolled four times that breaks on an invariant flag** is `do { if (!Active)
+  break; B(0) ... } while (0);` written out (MSVC doesn't unroll the `for`):
+  `DayNightStuff::Process` 40% to 56%.
 - **Two block-scope locals share a stack slot only in sibling blocks**, never when one block
   encloses the other: `DefaultAttack`'s `v` temporary needs its own `{}` beside the block
   holding `Up` and `Left`.
