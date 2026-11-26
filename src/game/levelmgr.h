@@ -478,6 +478,10 @@ struct LevelManager : Thing {
     void FindPuzzles(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void FindShootable(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    SHOOTABLE *RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position);
+    void RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName, PUZZLESEGMENT *Seg, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position);
+    SHOOTABLE *FindSplineGrowables(char *SplineName, SHOOTABLE *Data, SHOOTABLEINIT *init, VARIPTR *buff, VARIPTR *buffEnd);
+    PUZZLE *CreateInstPuzzleByName(char *szPuzzleName, VuVec *pos, SHOOTABLE *shoot, VARIPTR *buff, VARIPTR *buffend, SHOOTABLE *data);
     void FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void FindCheckpoints(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd);
@@ -486,6 +490,9 @@ struct LevelManager : Thing {
     void ProcessPointsOfInterest();
     void ProcessShootable();
     void ProcessPuzzles(gamepad_s *GamePad);
+    int IsGamePadAbility(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int RequiredState);
+    int IsGamePadAbilityDB(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int RequiredState);
+    void SpawnPuzzlePickups(PUZZLESEGMENT *seg);
     void PuzzleSegmentInProgress(PUZZLE *puzz, PUZZLESEGMENT *seg, gamepad_s *GamePad);
     void PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg);
     void PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg, gamepad_s *GamePad);

@@ -117,6 +117,7 @@ void FindSplineMtx_90(BIOSPLINE *Spline, float KVal, VuVec *Upwards, VuMtx *Mtx,
 int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints);
 BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, int Simple, float MinMaxY, VARIPTR *Buffer, VARIPTR *BufferEnd);
 BIOSPLINE *GenerateBioSpline(NUGSPLINE *Source, int AllPoints, int Closed, int Simple, float MinMaxY, VARIPTR *Buffer, VARIPTR *BufferEnd);
+COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, VARIPTR *Buffer, VARIPTR *BufferEnd);
 void InitPowNameTable();
 float *GetLiveCalcPowAddress(char *name);
 int SafeCharBaseCloseCharDef(struct chardef_s *CharDef);

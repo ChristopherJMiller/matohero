@@ -99,6 +99,28 @@ static __forceinline VuVec VecSub(VuVec &a, VuVec &b) {
     return r;
 }
 
+// FUNCTION: BIONICLE 0x4013a0
+void AmbSfxMgr::FindSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline;
+    int i;
+    char name[32];
+
+    for (i = 1; i < 7; i++) {
+        if (LEV->AmbArea[i].Name != NULL) {
+            // STRING: BIONICLE 0x5c732c
+            sprintf(name, "AMB_%s_IN", LEV->AmbArea[i].Name);
+            if (GenSplineFind(LEV->Scene, name, &Spline) != 0) {
+                LEV->AmbArea[i].InSpline = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+            }
+            // STRING: BIONICLE 0x5c7320
+            sprintf(name, "AMB_%s_OUT", LEV->AmbArea[i].Name);
+            if (GenSplineFind(LEV->Scene, name, &Spline) != 0) {
+                LEV->AmbArea[i].OutSpline = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+            }
+        }
+    }
+}
+
 /* VuVec::Magnitude expanded in place (the SSE code with a pointer local). */
 #define VU_MAGNITUDE(vec, result) \
     { \
@@ -211,6 +233,38 @@ void AmbSfxMgr::DetachSound(int soundId) {
             m_NumSoundsUsed--;
         }
     }
+}
+
+// FUNCTION: BIONICLE 0x401a70
+void AmbSfxMgr::Init(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    int j;
+    float min;
+    float difference;
+    float result;
+
+    FindSplines(Buffer, BufferEnd);
+    Disable = 0;
+    LEV->AmbArea[0].Transition = 0.0f;
+    LEV->AmbArea[1].Transition = 0.0f;
+    LEV->AmbArea[2].Transition = 0.0f;
+    LEV->AmbArea[3].Transition = 0.0f;
+    LEV->AmbArea[4].Transition = 0.0f;
+    LEV->AmbArea[5].Transition = 0.0f;
+    LEV->AmbArea[6].Transition = 0.0f;
+    for (j = 0; j < 10; j++) {
+        /* PS2: AmbSfxMgr::NewTime, inlined. */
+        min = (float)LEV->AmbSfx[j].MinTime;
+        difference = (float)LEV->AmbSfx[j].MaxTime - min;
+        result = NuRandFloat() * difference + min;
+        LEV->AmbSfx[j].Timer = NuRandFloat() * result;
+        LEV->AmbSfx[j].Playing = -1.0f;
+        LEV->AmbSfx[j].id = GetSfxId(LEV->AmbSfx[j].Sample);
+        if (LEV->AmbSfx[j].id == -1) {
+            Disable = 1;
+            return;
+        }
+    }
+    m_NumSoundsUsed = 0;
 }
 
 // FUNCTION: BIONICLE 0x401b90
