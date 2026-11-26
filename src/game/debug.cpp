@@ -1,0 +1,354 @@
+#include "debug.h"
+
+extern "C" {
+#include "numath.h"
+#include "numtx.h"
+#include "nucamera.h"
+#include "nurndr.h"
+#include "nuvec.h"
+#include "nutrig.h"
+#include "nufloat.h"
+}
+#include "gamesys.h"
+#include "player.h"
+#include "support.h"
+#include "folded.h"
+extern "C" {
+#include "edtools/edcam.h"
+}
+
+/* game/debug.cpp (PS2: Bionicle.ps2/debug.cpp; PC 0x421910-0x423b20). */
+
+/* 16 bytes copied as four ints (the PS2's V128). */
+struct V128 {
+    int v[4];
+};
+
+/* Other files' data. */
+extern char *DAT_0063a2cc;
+extern FPSPlayer *DAT_00652cbc;
+extern int gui_input_blocked_65251c;
+
+/* The debug draw buffer: Initialise takes a block of the level buffer (DebDrawData); the
+ * draw list (DebDrawMemLeft, DebDrawPntr) is reset every frame. */
+// GLOBAL: BIONICLE 0x64ce48
+char *DebDrawData;
+
+/* The draw list: bytes left (the PS2 counts down from the buffer's end; zero stops drawing,
+ * -8 is a fresh frame) and the write pointer. */
+// GLOBAL: BIONICLE 0x64ce68
+int DebDrawMemLeft;
+
+// GLOBAL: BIONICLE 0x64ce6c
+char *DebDrawPntr;
+
+/* Set by Process when the frame number reaches ResetAtFrame (never read in the PC build). */
+// GLOBAL: BIONICLE 0x64ce70
+int DebugResetNow;
+
+// GLOBAL: BIONICLE 0x64ce4c
+BaseCamera *DebugCam;
+
+// GLOBAL: BIONICLE 0x64cdc8
+DebugSupport GameDebug;
+
+// FUNCTION: BIONICLE 0x421910
+void DebugSupport::Reset() {
+    int _Enabled = Enabled;
+    int _DrawEnabled = DrawEnabled;
+    int _StepAtFrame = StepAtFrame;
+    int _ResetAtFrame = ResetAtFrame;
+    int _CameraEnabled = CameraEnabled;
+    int _DebugDisplay = DebugDisplay;
+    int _DebugHud = DebugHud;
+    int _FinalMenus = FinalMenus;
+    int _Gui_NoBGLoad = Gui_NoBGLoad;
+    int _Gui_NoGfx = Gui_NoGfx;
+    int _MenuTrack = MenuTrack;
+    int _FullScreenEffect = FullScreenEffect;
+    int _DisableFog = DisableFog;
+    int _MaxRalliesInChamp = MaxRalliesInChamp;
+    int _StartChampAtRally = StartChampAtRally;
+    int _AutoChamp = AutoChamp;
+    int _Cam2 = Cam2;
+    int _DisableWeather = DisableWeather;
+    int _DisableRain = DisableRain;
+    int _ForceRain = ForceRain;
+
+    memset(this, 0, sizeof(DebugSupport));
+    ResetAtFrame = _ResetAtFrame;
+    CameraEnabled = _CameraEnabled;
+    DebugDisplay = _DebugDisplay;
+    DebugHud = _DebugHud;
+    FinalMenus = _FinalMenus;
+    Gui_NoBGLoad = _Gui_NoBGLoad;
+    Gui_NoGfx = _Gui_NoGfx;
+    MenuTrack = _MenuTrack;
+    FullScreenEffect = _FullScreenEffect;
+    DisableFog = _DisableFog;
+    MaxRalliesInChamp = _MaxRalliesInChamp;
+    StartChampAtRally = _StartChampAtRally;
+    AutoChamp = _AutoChamp;
+    Cam2 = _Cam2;
+    Enabled = _Enabled;
+    DrawEnabled = _DrawEnabled;
+    StepAtFrame = _StepAtFrame;
+    DisableWeather = _DisableWeather;
+    DisableRain = _DisableRain;
+    ForceRain = _ForceRain;
+}
+
+// FUNCTION: BIONICLE 0x421a30
+void DebugSupport::Initialise(VARIPTR *Pntr, VARIPTR End) {
+    DebDrawData = (char *)((Pntr->intaddr + 0xf) & 0xfffffff0);
+    Pntr->intaddr = ((Pntr->intaddr + 0xf) & 0xfffffff0) + 4;
+}
+
+// FUNCTION: BIONICLE 0x421a60
+void DebugSupport::BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
+    Reset();
+}
+
+/* The 2D debug view (the editor's top-down minimap): the line is drawn at X * VIEW2DSCALEX +
+ * VIEW2DOFFX, VIEW2DOFFY - Z * VIEW2DSCALEZ, in 1/16 pixels, clipped to the view box. */
+// GLOBAL: BIONICLE 0x5fa490
+static float VIEW2DSCALEX = 512.0f;
+// GLOBAL: BIONICLE 0x5fa494
+static float VIEW2DSCALEZ = 256.0f;
+// GLOBAL: BIONICLE 0x5fa498
+static float VIEW2DOFFX = 8000.0f;
+// GLOBAL: BIONICLE 0x5fa49c
+static float VIEW2DOFFY = 1920.0f;
+// GLOBAL: BIONICLE 0x5fa4a0
+static float VIEW2DCLIPMINX = 5760.0f;
+// GLOBAL: BIONICLE 0x5fa4a4
+static float VIEW2DCLIPMAXX = 10240.0f;
+// GLOBAL: BIONICLE 0x64ce78
+static float VIEW2DCLIPMINY = 0.0f;
+// GLOBAL: BIONICLE 0x5fa4a8
+static float VIEW2DCLIPMAXY = 3840.0f;
+
+/* A debug line, in the world (View & 2) and/or the 2D view (View & 1); not drawn when both
+ * ends are further than DrawDistSqr from the camera (register arguments: P1 comes in edi). */
+// FUNCTION: BIONICLE 0x421a70
+static void DrawLine_Now(VuVec *P0, VuVec *P1, int Colour, int DrawRegardless, int View, float DrawDistSqr) {
+    if (GameDebug.DrawEnabled != 0 || DrawRegardless != 0) {
+        {
+            VuVec CamPos;
+
+            *(NUVEC *)&CamPos = *(NUVEC *)&global_camera.mtx._30;
+            if (!(VuVecDistSqr(&CamPos, P0) < DrawDistSqr) && !(VuVecDistSqr(&CamPos, P1) < DrawDistSqr)) {
+                return;
+            }
+        }
+        if ((View & 2) != 0) {
+            NuRndr3dLine(P0->x, P0->y, P0->z, P1->x, P1->y, P1->z, Colour);
+        }
+        if ((View & 1) != 0 && DAT_0063a2cc != NULL) {
+            NUMTX *CamMtx = (NUMTX *)(DAT_0063a2cc + 0xd0);
+            if (CamMtx != NULL) {
+                VuVec A;
+                NUVEC B;
+
+                NuVecInvMtxTransform((NUVEC *)&A, (NUVEC *)P0, CamMtx);
+                NuVecInvMtxTransform(&B, (NUVEC *)P1, CamMtx);
+                A.x = VIEW2DSCALEX * A.x + VIEW2DOFFX;
+                A.z = VIEW2DOFFY - VIEW2DSCALEZ * A.z;
+                B.x = VIEW2DSCALEX * B.x + VIEW2DOFFX;
+                B.z = VIEW2DOFFY - VIEW2DSCALEZ * B.z;
+                if ((A.x >= VIEW2DCLIPMINX && A.x <= VIEW2DCLIPMAXX && A.z >= VIEW2DCLIPMINY && A.z <= VIEW2DCLIPMAXY) ||
+                    (B.x >= VIEW2DCLIPMINX && B.x <= VIEW2DCLIPMAXX && B.z >= VIEW2DCLIPMINY && B.z <= VIEW2DCLIPMAXY)) {
+                    NuRndrLine2di((int)A.x, (int)A.z, (int)B.x, (int)B.z, Colour, NULL);
+                }
+            }
+        }
+    }
+}
+
+/* A debug sphere: rings of lines (register arguments: pos comes in esi). */
+// FUNCTION: BIONICLE 0x421c60
+static void DrawSphere_Now(VuVec *pos, float radius, float y_scale, int Colour, int DrawRegardless, int View, float DrawDistSqr) {
+    float tr;
+    float tr2;
+    float ty;
+    int i;
+    int xrot;
+    int j;
+    float ty2;
+    float CosXRot;
+    float SinXRot;
+    VuVec P0;
+    VuVec P1;
+
+    xrot = 0;
+    i = 0x7000;
+    do {
+        if (i > 0x3000) {
+            tr = radius * NU_SIN_LUT(xrot);
+        } else {
+            tr = radius * NU_SIN_LUT(i + 0x1000);
+        }
+        if (i > 0x4000) {
+            tr2 = radius * NU_SIN_LUT(xrot + 0x1000);
+        } else {
+            tr2 = radius * NU_SIN_LUT(i);
+        }
+        ty = NuFsqrt(radius * radius - tr * tr) * y_scale;
+        ty2 = NuFsqrt(radius * radius - tr2 * tr2) * y_scale;
+        if (i < 0x3000) {
+            ty = -ty;
+        }
+        if (i < 0x4000) {
+            ty2 = -ty2;
+        }
+        ty = ty + pos->y;
+        ty2 = ty2 + pos->y;
+        for (j = 0; j < 0x10000; j += 0x2000) {
+            CosXRot = NU_COS_LUT(j);
+            SinXRot = NU_SIN_LUT(j);
+            P0.x = tr * CosXRot + pos->x;
+            P0.y = ty;
+            P0.z = tr * SinXRot + pos->z;
+            P0.w = 1.0f;
+            P1.x = tr2 * CosXRot + pos->x;
+            P1.y = ty2;
+            P1.z = tr2 * SinXRot + pos->z;
+            P1.w = 1.0f;
+            DrawLine_Now(&P0, &P1, Colour, DrawRegardless, View, DrawDistSqr);
+            if (i != 0x7000) {
+                P1.x = tr * NU_COS_LUT(j + 0x2000) + pos->x;
+                P1.y = ty;
+                P1.z = tr * NU_SIN_LUT(j + 0x2000) + pos->z;
+                P1.w = 1.0f;
+                DrawLine_Now(&P0, &P1, Colour, DrawRegardless, View, DrawDistSqr);
+            }
+        }
+        i -= 0x1000;
+        xrot += 0x1000;
+    } while (i > -0x1000);
+}
+
+// FUNCTION: BIONICLE 0x4237e0
+void DbugCamera::GrabCameraPosition() {
+    VuVec *vIn = (VuVec *)(DAT_0063a2cc + 0x140);
+    float z = vIn->z;
+    float y = vIn->y;
+    float x = vIn->x;
+
+    CamPos.x = x;
+    CamPos.y = y;
+    CamPos.z = z;
+    CamPos.w = 1.0f;
+}
+
+// FUNCTION: BIONICLE 0x423820
+DbugCamera2::DbugCamera2() : BaseCamera(NULL, NULL) {
+    Type = TT_DBUGCAM2;
+    DebugCam = this;
+}
+
+// FUNCTION: BIONICLE 0x423850
+void DbugCamera2::GrabCameraPosition() {
+    edCamPos = *(NUVEC *)(DAT_0063a2cc + 0x140);
+    edcamSetPos(&edCamPos);
+}
+
+// FUNCTION: BIONICLE 0x423880
+void DbugCamera2::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **CtrlPads) {
+    if (GameDebug.CameraEnabled != 0) {
+        edcamMove(CtrlPads[1]);
+        NuMtxSetTranslation(&NuCam->mtx, edcamGetPosPointer());
+    }
+}
+
+// FUNCTION: BIONICLE 0x4238b0
+void DbugCamera2::Display() {
+    if (GameDebug.CameraEnabled != 0) {
+        edcamGetPosAng(&edCamPos, &edCamAx, &edCamAy);
+    }
+}
+
+void DbugCamera2::Set(int editor_active) {
+}
+
+// FUNCTION: BIONICLE 0x4238e0
+void DebugSupport::Process(int Paused, NUPAD *PadA, NUPAD *PadB) {
+    Frame = Game.RecIndx;
+    if (StepAtFrame != 0 && Frame == StepAtFrame) {
+        SingleStepEnabled = 1;
+    }
+    if (ResetAtFrame != 0 && Frame == ResetAtFrame) {
+        DebugResetNow = 1;
+    }
+    if (gui_input_blocked_65251c == 0 && Game.Paused() == 0) {
+        if (PadA != NULL && (PadA->paddata_db & 2) != 0) {
+            DebugDisplay++;
+        }
+        if (PadB != NULL && Enabled != 0 && (PadB->paddata_db & 0x800) != 0) {
+            DebugDisplay++;
+        }
+        if ((Enabled != 0 && DebugDisplay >= 5) || (Enabled == 0 && DebugDisplay >= 2)) {
+            DebugDisplay = 0;
+        }
+        if (PadB != NULL && Enabled != 0) {
+            LatchData = InvOldPadData & PadB->paddata;
+            if ((LatchData & 0x100) != 0) {
+                DrawEnabled = (DrawEnabled == 0);
+            }
+            if ((LatchData & 0x10) != 0 && DebugCam != NULL) {
+                CameraEnabled++;
+                if (CameraEnabled >= 3) {
+                    CameraEnabled = 0;
+                }
+                if (CameraEnabled == 1) {
+                    if (DebugCam->Type == TT_DBUGCAM1) {
+                        ((DbugCamera *)DebugCam)->GrabCameraPosition();
+                    }
+                    if (DebugCam->Type == TT_DBUGCAM2) {
+                        ((DbugCamera2 *)DebugCam)->GrabCameraPosition();
+                    }
+                }
+            }
+            if (CameraEnabled == 2) {
+                if (DebugCam->Type == TT_DBUGCAM1) {
+                    ((DbugCamera *)DebugCam)->GrabCameraPosition();
+                }
+                if (DebugCam->Type == TT_DBUGCAM2) {
+                    ((DbugCamera2 *)DebugCam)->GrabCameraPosition();
+                }
+            }
+            if ((LatchData & 0x20) != 0 && DebugCam != NULL && DAT_00652cbc != NULL && Game.RecMode == 0) {
+                VuVec vuCamPos((float *)edcamGetPosPointer());
+                *(V128 *)&DAT_00652cbc->Pos = *(V128 *)&vuCamPos;
+                DAT_00652cbc->Pos.w = 1.0f;
+                DAT_00652cbc->ResetToMtx((numtx_s *)((char *)DAT_00652cbc + 0x6b0));
+            }
+            InvOldPadData = ~PadB->paddata;
+        }
+    }
+    if (((GameDebug.SingleStepEnabled != 0 && GameDebug.SingleStepNow == 0) | Paused) != 0) {
+        DebDrawMemLeft = 0;
+        return;
+    }
+    DebDrawPntr = DebDrawData;
+    DebDrawMemLeft = -8;
+    *(int *)DebDrawData = 0;
+}
+
+// FUNCTION: BIONICLE 0x423b10
+void DebugSupport::Draw() {
+    if (GameDebug.DrawEnabled != 0) {
+        DrawDebugDraw();
+    }
+}
+
+/* Placeholder body: the real one (the draw list walk, with DrawRect_Now and the segment
+ * drawing inlined) is not written yet. */
+// STUB: BIONICLE 0x421ec0
+void DrawDebugDraw() {
+    VuVec A;
+    VuVec B;
+
+    DrawSphere_Now(&A, 1.0f, 1.0f, 0, 0, 0, 0.0f);
+    DrawLine_Now(&A, &B, 0, 0, 0, 0.0f);
+}

@@ -64,7 +64,6 @@ void EffectsThings();
 
 /* Placeholder globals of other game files. */
 extern int *DAT_0064dc44;
-extern int DAT_0064ce34;
 extern float DAT_0064dd28;
 extern int DAT_0064e068;
 extern float DAT_0064e028;
@@ -277,7 +276,7 @@ void GameSystem::Render(pipwindow_s *PipWindow) {
     if (*(int *)((char *)PipWindow + 0x14) != 0) {
         GameDebug.Draw();
     }
-    if (DAT_0064ce34 == 0) {
+    if (GameDebug.DisableRenderThings == 0) {
         RenderThings(PipWindow);
     }
     if (*(int *)((char *)PipWindow + 0x14) != 0) {
@@ -288,14 +287,14 @@ void GameSystem::Render(pipwindow_s *PipWindow) {
 
 // FUNCTION: BIONICLE 0x44b7a0
 void GameSystem::RenderPostFx(pipwindow_s *PipWindow) {
-    if (DAT_0064ce34 == 0) {
+    if (GameDebug.DisableRenderThings == 0) {
         RenderThingsPostFx(PipWindow);
     }
 }
 
 // FUNCTION: BIONICLE 0x44b7c0
 void GameSystem::PostRender(pipwindow_s *PipWindow) {
-    if (DAT_0064ce34 == 0) {
+    if (GameDebug.DisableRenderThings == 0) {
         NuRndrShadowDirCol((NUVEC *)&v000, 0, 0.0f, 0.0f);
         PostRenderThings(PipWindow);
         if (DAT_006517c0 != 0) {
@@ -843,8 +842,6 @@ void cbEdMenuDestroy(EDUIMENU *menu, EDUIMENU *parent) {
     ActiveMenu = next;
 }
 
-extern int DAT_0064cdd4;
-extern int DAT_0064cdd0;
 extern NUFNT *DAT_006524ec;
 extern EDUIATTR DAT_006052ec;
 
@@ -894,7 +891,7 @@ static void cbEdSetTargetScaleZ(EDUIMENU *menu, EDUIITEM *item, unsigned int but
 static void cbEdCollDrawToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     Game.CollDrawOn = item->highlight;
     if (Game.CollDrawOn) {
-        DAT_0064cdd4 = 1;
+        GameDebug.DrawEnabled = 1;
     }
 }
 
@@ -902,7 +899,7 @@ static void cbEdCollDrawToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
 static void cbEdCollDraw2dToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     Game.CollDrawOn2d = item->highlight;
     if (Game.CollDrawOn2d) {
-        DAT_0064cdd4 = 1;
+        GameDebug.DrawEnabled = 1;
     }
 }
 
@@ -2632,7 +2629,7 @@ static void EdGameChangesCreate() {
         GameChangesMenu = eduiMenuCreate(70, 70, 180, 320, DAT_006524ec, cbEdMenuDestroy, "Game Changes");
         if (GameChangesMenu != NULL) {
             eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, (eduicb *)cbEdResetMenu, "Reset"));
-            if (DAT_0064cdd0 != 0) {
+            if (GameDebug.Enabled != 0) {
                 // STRING: BIONICLE 0x5cd354
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, cbEdGameChangeLevel, "Change Level"));
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, (eduicb *)cbEdGameFlags, "Game Flags"));

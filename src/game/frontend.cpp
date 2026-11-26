@@ -64,7 +64,6 @@ extern NAMEID ColourList[];
 int FORCEBEACHCUT = -1;
 extern GUIMaker *theGuiMaker;
 extern CreatureData CData;
-extern int DAT_0064cdd0;
 extern float CALCPOW_0_1f;
 extern float CALCPOW_0_2f;
 extern NAMEID BossCDataNameList[13];
@@ -3314,7 +3313,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             if (GamePad->MenuLeft || GamePad->MenuRight || GamePad->MenuDown || GamePad->MenuUp) {
                 PlaySfx("SFX_MENUMOVE", NULL);
             }
-            if (DAT_0064cdd0 != 0 && GamePad->MenuCheat) {
+            if (GameDebug.Enabled != 0 && GamePad->MenuCheat) {
                 Locked = TheProfile.GetLocked(Indx - 1, CursorY, CursorX);
                 TheProfile.SetLocked(Indx - 1, CursorY, CursorX, Locked == 0);
             }

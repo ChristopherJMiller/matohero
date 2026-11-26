@@ -109,12 +109,7 @@ struct gamepad_s {
 
 #include "download.h"
 
-struct DebugSupport {
-    void Initialise(VARIPTR *Pntr, VARIPTR End);
-    void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
-    void Draw();
-    void Reset();
-};
+#include "debug.h"
 
 /* The memory watch tree (the debug menu's memory use per area). */
 struct memwatch_s {
@@ -566,6 +561,5 @@ extern GameSystem Game;
 
 /* GlobalAllocator.cpp (0x454f60): 16-byte aligned memory from the level buffer. */
 void *AllocMem16(int size);
-extern DebugSupport GameDebug;
 
 #endif

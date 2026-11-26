@@ -62,7 +62,6 @@ extern int DAT_0065069c;
 extern int DAT_006517e4;
 extern TargetManager *TheTargetManager;
 extern int DAT_006517e0;
-extern int DAT_0064cdd4;
 extern NUQFNT *DAT_006524f0;
 void DbgPrint(int x, int y, int z, unsigned int colour, char *fmt, ...);
 extern int gui_input_blocked_65251c;
@@ -3078,7 +3077,7 @@ void LevelManager::ProcessPointsOfInterest() {
         if (NextPointOfInterestVisCheck >= NumPointsOfInterest) {
             NextPointOfInterestVisCheck = 0;
         }
-        if (GF(0x20) != 0 && DAT_0064cdd4 != 0) {
+        if (GF(0x20) != 0 && GameDebug.DrawEnabled != 0) {
             Poi = PointOfInterest;
             for (i = 0; i < NumPointsOfInterest; i++, Poi++) {
                 if (Poi->Active != 0) {
