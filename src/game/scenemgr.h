@@ -4,9 +4,8 @@
 #include "DynoSDK/VuVec.h"
 
 /* game/SceneMgr.cpp (PS2: Bionicle.ps2/SceneMgr.cpp): the scene manager (global SceneMgr,
- * 0x69a838). Only the members other game files call are declared so far (pickup.cpp and
- * terrchar.cpp still have local views: fold them in). The PS2's static lookups are members
- * on the PC, called through the instance pointer. */
+ * 0x69a838). Only the members other game files call are declared so far. The PS2's static
+ * lookups are members on the PC, called through the instance pointer. */
 struct TargetInfo;
 struct RayResult;
 struct Geom;

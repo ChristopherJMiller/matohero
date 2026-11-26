@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`fucompp` of a value against itself, then `jp`, is an `x == x` NaN guard** around the body
+  (`TerrainCharacter::ProcessBegin` on `Mtx.m[3][0]`).
 - **A diff that ends in `+pop ecx; +ret` (or `+ret 8`) after the original's last line** is
   reccmp cutting the original's range short, not a source problem (`NuVecDist`, `NuPowFast`).
 - **Run the permuter on every near-miss whose diff is only register or slot shuffling**: it

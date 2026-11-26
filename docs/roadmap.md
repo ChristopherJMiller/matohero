@@ -2506,6 +2506,12 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ProcessHitZone` (stub `0x492490`), the constructor/destructor; `ProcessCharacters`
       31%, `GetPredictedPosition` 52%.
 
+- [ ] `game/terrchar.cpp` part 2 (a Sonnet worker): `ProcessBegin` `0x4a9b20` (58%; it
+      inlines `SceneManager::RayCast` as a `__forceinline` copy), `SimpleTerrCast` `0x4aaa70`
+      63%, `DebugSimpleTerrCast` `0x4aa4c0` 57% written (stack layout/registers); terrchar.cpp's
+      local `SceneManager` view is folded into scenemgr.h. Left: `Move` `0x4aaea0`; `SetPos`
+      97.5% / `SetMtx` 95% (folded `NuMtxCopy` only).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
