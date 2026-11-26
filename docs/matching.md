@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`VuVec x(*p);` mid-function copies four dwords through a pointer register; `x = *p` goes
+  through the member-wise `operator=`** (`Rahkshi_AttackOpponent` 78% to 87%).
+- **`sub eax, 0; je; sub eax, 2; je` chains with a `push "str"; jmp` per case are a `switch`
+  calling directly in each case**, not an if chain setting a name
+  (`Vorahk_ProcessPreConstraction`, `Vorahk_ProcessStairs`: to exact).
+- **`push ebx; call NuFloatRand` is `NuFloatRand(NULL)`, a different function from
+  `NuRandFloat()`** (`Sidorak_AttackOpponent`).
 - **A float constant loaded twice from one address is a named static**: as literals MSVC
   factors `r * 30 + 30` into `(r + 1) * 30` (`FaceInfo::beginIdle`, +20%).
 - **`a * 1.5258789e-05f * 360.0f` folds into one multiply**; the original's two came from

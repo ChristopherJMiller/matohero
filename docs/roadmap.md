@@ -2626,6 +2626,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ProcessTarget`, `ProcessMove`, `ProcessContextMovement`, `ProcessZoom`, the
       near-misses.
 
+- [ ] Boss near-miss pass (a Sonnet worker): 6 exact (`Vorahk_ProcessStairs`,
+      `Vorahk_MoveToLocator`, `Vorahk_ProcessPreConstraction` (a `switch` with a call per
+      case), `BossDamageMessage`, `Lerahk_Wait`, `Nidhiki_ProcessPreConstraction`); the
+      seven `*_AttackOpponent` from 50–70% to 91–94% (`VuVec facing(*row)`, a `VuVec *` to
+      the opponent's position, the short-range block first; open: a hoisted zero in `edi` in
+      the last block); `RoodakaMove` `0x414200` 82% in the new creature_roodaka.cpp (stack
+      slots; the statics `0x6488c0`–`c8` are named by guess). Gave up: the five
+      `*_TauntOpponent` (a register shuffle; permute exhausted), `PoiAttackMidPtCallback` and
+      `SetShieldEffectCallback` 89% (the original calls an ICF-folded copy), `xCreature(1)`
+      85%. Follow-up: move `RoodakaMoveAnim` `0x4141a0` (48%) from creature.cpp into
+      creature_roodaka.cpp.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
