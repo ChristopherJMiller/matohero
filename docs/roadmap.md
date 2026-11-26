@@ -2565,6 +2565,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       and reccmp ties that name to the C++ `floor(float)` overload our build also emits.
       Left: `CanReachPlayer` 32%, `FollowSpline` 84%, `CreateCreatures` 84%, `Dodge` 97%.
 
+- [ ] `game/download.cpp` part 5 (a Sonnet worker): everything but `ProcessDebugStuff`
+      (stub, a debug menu) has code. Exact: `SpineResidentManager::ProcessLinks`,
+      `ExtraJointCB` `0x426490` and `WeaponJointCB` `0x429400` (names ours; Ghidra missed
+      both; 3–4k calls in the smoke test), `VuVecMagOut` `0x48e980` (an out-of-line
+      `Magnitude`); `DieExplode` 99.5%, Face `RenderCharInst` 92%; 32–82%: Toy
+      `RenderCharInst`, `WeaponJointFunc`, `DrawLinks`, `LookAt`, Spine `RenderCharInst`,
+      `DrawLaser`, `ProcessLink`, `HoldWeaponTwoHands`. Follow-up: charbase.h's `charinst_s`
+      is 0x14 off before its 0x1e0 field (Toy `RenderCharInst` uses a raw cast).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

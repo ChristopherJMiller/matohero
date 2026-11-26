@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`memset(&x, 0, sizeof x)` keeps zero stores that field-by-field zeroing loses** to
+  dead-store elimination when fields are assigned after (`DieExplode` 36% to 58%).
+- **Ghidra's function list misses small real functions** (`0x426490`, `0x429400`): check the
+  gaps between marked functions before calling a unit done.
 - **Ghidra's x87 compares can flip the relation**: `(a < b) != (a == b)` is `a <= b`, and
   `(a < b) == (a == b)` is `a > b`; read the `test ah` mask and jump in the listing
   (`Action_EngageOpponent`).
