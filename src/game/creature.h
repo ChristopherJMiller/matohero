@@ -476,7 +476,8 @@ struct Creature {
     /* 0xe94 */ int ShieldHitVfxHandle;
     /* 0xe98 */ float ShieldHitTime;
     /* 0xe9c */ int ForceShieldInvisible;
-    char pad_ea0[0x10];
+    char pad_ea0[0xc];
+    /* 0xeac */ float SpecialMoveDist; /* the AI's distance to the connection it is about to jump (PreparingForSpecialMove; name ours) */
     /* 0xeb0 */ float ShowHealthTimer;
     /* 0xeb4 */ float OffPathTime;
     /* 0xeb8 */ float MutterSFXTime;

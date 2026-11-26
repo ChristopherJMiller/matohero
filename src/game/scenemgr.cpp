@@ -8,6 +8,10 @@
 #include "DynoSDK/Toolkit/Memory.h"
 #include "lev.h"
 #include "DynoSDK/Entities/RigidBody.h"
+#include "DynoSDK/Engine/RigidMass.h"
+#include "creaturemgr.h"
+#include "terrchar.h"
+#include "target.h"
 
 extern "C" {
 #include "numemblk.h"
@@ -15,6 +19,10 @@ extern "C" {
 }
 
 extern NUCAMERA global_camera;
+extern float FRAMETIME;
+#define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))
+extern TargetManager *TheTargetManager;
+extern CreatureManager *theCreatureManager;
 extern "C" void edbitsRegisterBaseTerrain(void *ter);
 void EdTerrainSetScene(DynoScene *scene, int mode);
 void EdTerrainSetRayTerrain(KdTerrain *terrain);
@@ -289,6 +297,117 @@ void SceneManager::AddShockWave(char *name, VuVec &Pos, TargetInfo *Owner, int D
     }
 }
 
+// FUNCTION: BIONICLE 0x4a0090
+int ShockWave::Process(int NumBodies, RigidBody **BodyList) {
+    RigidBodyData *BodyData;
+    VuVec dv;
+    VuVec im_vec;
+    float dist2;
+    float oldR;
+    float oldR2;
+    float R2;
+    float InnerRadius2;
+    float l;
+    float im;
+    int done;
+    int i;
+    RigidBody *Body;
+    VuMtx *T;
+    Creature *cr;
+
+    oldR = R;
+    oldR2 = oldR * oldR;
+    R = FRAMETIME / Desc->Time * Desc->OuterRadius + R;
+    if (R > Desc->OuterRadius) {
+        R = Desc->OuterRadius;
+    }
+    R2 = R * R;
+    InnerRadius2 = Desc->InnerRadius * Desc->InnerRadius;
+    for (i = 0; i < NumBodies; i++) {
+        Body = BodyList[i];
+        BodyData = (RigidBodyData *)Body->AppData;
+        if (BodyData != NULL && (BodyData->Flags & 2) != 0 &&
+            (BodyData->Owner == NULL || ((Creature *)BodyData->Owner)->NoShockwaveImpulse == 0)) {
+            T = &Body->GetTransform();
+            dist2 = VuVecDistSqr(&Pos, (VuVec *)&T->m[3][0], &dv);
+            if (dist2 >= oldR2 && dist2 < R2 && (Desc->DamageFlags & 0xc00000) != 0) {
+                if (dist2 < InnerRadius2) {
+                    im = Desc->Velocity;
+                } else {
+                    l = NuFsqrt(dist2);
+                    im = (1.0f - (l - Desc->InnerRadius) / (Desc->OuterRadius - Desc->InnerRadius)) * Desc->Velocity;
+                }
+                Body->WakeUp();
+                if ((Desc->DamageFlags & 0x400000) != 0) {
+                    im_vec = BodyData->ContactNormal;
+                    if (Desc->Deviation > 0.0f) {
+                        NuVecRotateX((NUVEC *)&im_vec, (NUVEC *)&im_vec, (NUANG)(NuRandFloat() * Desc->Deviation));
+                        NuVecRotateY((NUVEC *)&im_vec, (NUVEC *)&im_vec, (NUANG)(NuRandFloat() * Desc->Deviation));
+                        NuVecRotateZ((NUVEC *)&im_vec, (NUVEC *)&im_vec, (NUANG)(NuRandFloat() * Desc->Deviation));
+                    }
+                    im_vec.x = im_vec.x * im;
+                    im_vec.y = im_vec.y * im;
+                    im_vec.z = im_vec.z * im;
+                    T = &Body->GetTransform();
+                    Body->MyRigidMass->ApplyContactImpulse(*(VuVec *)&T->m[3][0], BodyData->ContactNormal, im_vec, 0.0f, Desc->Restitution);
+                }
+                if ((Desc->DamageFlags & 0x800000) != 0) {
+                    im_vec = dv;
+                    NuVecNorm((NUVEC *)&im_vec, (NUVEC *)&im_vec);
+                    im_vec.x = im_vec.x * im;
+                    im_vec.w = 1.0f;
+                    im_vec.y = im_vec.y * im;
+                    im_vec.z = im_vec.z * im;
+                    T = &Body->GetTransform();
+                    Body->MyRigidMass->ApplyImpulseForce(im_vec, *(VuVec *)&T->m[3][0]);
+                }
+            }
+        }
+    }
+    if ((Desc->DamageFlags & 0x400000) != 0) {
+        for (cr = theCreatureManager->m_Creatures.head; cr != NULL; cr = cr->next) {
+            if (cr->cdata->PUSHPRIORITY < 300) {
+                dist2 = VuVecDistSqr(&Pos, &cr->GetPos(), &dv);
+                if (dist2 >= oldR2 && dist2 < R2 && TERRCHAR(cr).OnGround != 0) {
+                    if (dist2 < InnerRadius2) {
+                        im = Desc->Velocity;
+                    } else {
+                        l = NuFsqrt(dist2);
+                    im = (1.0f - (l - Desc->InnerRadius) / (Desc->OuterRadius - Desc->InnerRadius)) * Desc->Velocity;
+                    }
+                    im = NuRandFloat() * Desc->Velocity * 0.1f + im;
+                    im_vec = TERRCHAR(cr).Upwards;
+                    if (Desc->Deviation > 0.0f) {
+                        NuVecRotateX((NUVEC *)&im_vec, (NUVEC *)&im_vec, (NUANG)(NuRandFloat() * Desc->Deviation));
+                        NuVecRotateY((NUVEC *)&im_vec, (NUVEC *)&im_vec, (NUANG)(NuRandFloat() * Desc->Deviation));
+                        NuVecRotateZ((NUVEC *)&im_vec, (NUVEC *)&im_vec, (NUANG)(NuRandFloat() * Desc->Deviation));
+                    }
+                    im_vec.x = im_vec.x * im;
+                    im_vec.y = im_vec.y * im;
+                    im_vec.z = im_vec.z * im;
+                    TERRCHAR(cr).Velocity.x = im_vec.x + TERRCHAR(cr).Velocity.x;
+                    TERRCHAR(cr).Velocity.y = im_vec.y + TERRCHAR(cr).Velocity.y;
+                    TERRCHAR(cr).Velocity.z = im_vec.z + TERRCHAR(cr).Velocity.z;
+                }
+            }
+        }
+    }
+    TheTargetManager->SplashDamage(Pos, Desc->InnerRadius, Desc->OuterRadius, oldR, R, Desc->Damage, DamageFlags, Owner);
+    if (SceneMgr != NULL) {
+        VuVec campos(global_camera.mtx._30, global_camera.mtx._31, global_camera.mtx._32);
+
+        dist2 = VuVecDistSqr(&Pos, &campos);
+        if (dist2 >= oldR2 && dist2 < R2) {
+            SceneMgr->AddTremor(Desc->CameraShake, Desc->InnerRadius, Desc->OuterRadius, Pos);
+        }
+    }
+    done = 0;
+    if (R >= Desc->OuterRadius) {
+        done = 1;
+    }
+    return done;
+}
+
 // FUNCTION: BIONICLE 0x4a08d0
 void SceneManager::ProcessShockWaves() {
     RigidBody *bodies[500];
@@ -356,6 +475,48 @@ static DynoVariPtr PoolBegin;
 /* The game's Dyno scene (SceneMgr->Scene). */
 // GLOBAL: BIONICLE 0x69a830
 DynoScene *DAT_0069a830;
+
+// FUNCTION: BIONICLE 0x49fc40
+void SceneManager::SetCollisioGroups() {
+    KdTerrain *Terrain;
+    RigidBody *BodyList[500];
+    int NumBodies;
+    int i;
+
+    Terrain = Scene->GetTerrain();
+    if (Terrain != NULL) {
+        Terrain->SetGroup(1);
+    }
+    Scene->SetPlatformGroup(2);
+    Scene->SetGroupPriority(4, 0);
+    NumBodies = Scene->GetAllBodies(500, BodyList);
+    for (i = 0; i < NumBodies; i++) {
+        BodyList[i]->Geometry->SetGroup(2);
+    }
+}
+
+// FUNCTION: BIONICLE 0x49fcb0
+void SceneManager::AttachRigidBodyData() {
+    RigidBody *Body;
+    RigidBodyData *BodyData;
+    RigidBody *BodyList[500];
+    int NumBodies;
+    int i;
+
+    NumBodies = Scene->GetAllBodies(500, BodyList);
+    for (i = 0; i < NumBodies; i++) {
+        Body = BodyList[i];
+        BodyData = (RigidBodyData *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        DAT_0064ecd0->intaddr += sizeof(RigidBodyData);
+        BodyData->Type = 0;
+        BodyData->Owner = NULL;
+        BodyData->Damage = 0;
+        BodyData->DamageType = 0;
+        BodyData->Flags = (BodyData->Flags & 0xfc) | 4;
+        Body->SetUserData((DynoUserData *)BodyData);
+    }
+}
 
 // FUNCTION: BIONICLE 0x4a05e0
 SceneManager::SceneManager() {

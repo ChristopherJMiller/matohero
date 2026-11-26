@@ -11,6 +11,9 @@ extern "C" {
 #include "numtx.h"
 #include "nucamera.h"
 #include "nurand.h"
+#include "nutrig.h"
+#include "nurndr.h"
+#include "nuvu0.h"
 #include "nuqfnt.h"
 #include "nulist.h"
 #include "nuspecial.h"
@@ -34,6 +37,7 @@ extern "C" {
 #include "cutscn.h"
 #include "levelmgr.h"
 #include "gameai.h"
+#include "terrchar.h"
 #undef AIMESSAGE
 #undef AIAREA
 
@@ -1222,6 +1226,306 @@ int MakeLayerList(NUHGOBJ *obj, short *layertab, unsigned int layerbits) {
         }
     }
     return count;
+}
+
+/* The editor's locator and creature records (PS2: EDLOCATOR, EDCREATURE; only the members read here). */
+struct EDLOCATOR {
+    char pad_00[0x18];
+    /* 0x18 */ NUVEC pos;
+};
+
+struct EDCREATURE {
+    char pad_00[0x18];
+    /* 0x18 */ char scriptname[16];
+    /* 0x28 */ NUVEC pos;
+    char pad_34[0x80 - 0x34];
+    /* 0x80 */ EDLOCATOR *edlocator;
+};
+typedef char check_EDCREATURE_edlocator[(int)&((EDCREATURE *)0)->edlocator == 0x80 ? 1 : -1];
+
+/* The number of segments of a launch's trajectory, and the time it spans (0x6009b8, 0x6009bc). */
+// GLOBAL: BIONICLE 0x6009b8
+int AINumLaunchSteps = 32;
+// GLOBAL: BIONICLE 0x6009bc
+float AILaunchTime = 3.0f;
+
+extern "C" void AiRndrLine3dDbg(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
+extern float AIFloat_6009fc;
+
+static __inline VuVec MakeVuVec(float x, float y, float z) {
+    VuVec r;
+    r.x = x;
+    r.y = y;
+    r.z = z;
+    return r;
+}
+
+// FUNCTION: BIONICLE 0x43a560
+void GlobalCharacterRender(NUVEC *p, short roty, int id, int highlight, EDCREATURE *edcreat) {
+    NUMTX m;
+    int layerbits;
+    short layertab[32];
+    NUHGOBJ *obj;
+    creaturedata_s *cdata;
+    int count;
+    VuVec pos;
+    VuVec loc;
+    VuVec s;
+    VuVec u;
+    VuVec a;
+    VuVec p0;
+    VuVec p1;
+    VuVec v1;
+    VuVec v2;
+    VuVec v3;
+    float t;
+    float dt;
+    int i;
+
+    if (DAT_0064dc80 != NULL) {
+        id = ((GameAI *)DAT_0064dc80)->RemapCreatureId(id);
+    }
+    if (id >= 0 && (cdata = CData.m_CData[id]) != NULL && cdata->CharDef != NULL && (obj = cdata->CharDef->obj) != NULL &&
+        (count = MakeLayerList(obj, layertab, 0xffffffff >> (0x20 - obj->num_layers))) > 0) {
+        roty = (short)NuAngAdd(roty, 0x8000);
+        NuMtxSetTranslation(&m, p);
+        NuMtxPreRotateY(&m, roty);
+        NuMtxPreScaleUVU0(&m, cdata->SCALE);
+        NuHGobjRndr(obj, &m, count, layertab);
+    }
+    if (edcreat != NULL) {
+        if ((NuStrICmp(edcreat->scriptname, "BohrokLaunch") == 0 || NuStrICmp(edcreat->scriptname, "VisorakLaunch") == 0) && edcreat->edlocator != NULL) {
+            pos = *(VuVec *)&edcreat->pos;
+            p0 = pos;
+            loc = *(VuVec *)&edcreat->edlocator->pos;
+            s = (loc - pos) * AIFloat_6009fc;
+            dt = AILaunchTime / (float)AINumLaunchSteps;
+            for (i = 0; i < AINumLaunchSteps; i++) {
+                t = (float)i * dt;
+                a = MakeVuVec(0.0f, -9.8f, 0.0f);
+                u = a * t;
+                v1 = u * t;
+                v2 = s * t;
+                v3 = v2 + v1;
+                p1 = pos + v3;
+                AiRndrLine3dDbg(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, 0x80800000);
+                p0 = p1;
+            }
+        }
+    }
+}
+
+/* 0x3612a1c, the threshold PreparingForSpecialMove compares the facing dot product with, is an
+ * entry of the sine table (0x360a300), not a global of its own. */
+extern "C" float NuTrigTable[32768];
+#define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))
+#define CR_AI(c) ((AIPACKET *)((char *)(c) + 0xa8))
+
+// FUNCTION: BIONICLE 0x43bd00
+int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
+    AIPATHCNX *obj_cnx;
+    float dist;
+    float r;
+    NUVEC dp;
+    int toix;
+    int moveflags;
+    int inposition;
+    AIPATHNODE *fromnode;
+    AIPATHNODE *tonode;
+    Creature *checkcr;
+    Creature *cr;
+    VuVec facedir;
+    VuVec jumpdir;
+    VuVec topos;
+    float fDot;
+    float dx;
+    float dz;
+
+    cr = (Creature *)apiobj->objptr;
+    obj_cnx = NULL;
+    toix = 0;
+    inposition = 0;
+    fromnode = NULL;
+    tonode = NULL;
+    if (ai->pathinfo.cnx->flags[ai->pathinfo.dir] == 0) {
+        return 0;
+    }
+    if ((ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x40000000) != 0) {
+        return 0;
+    }
+    moveflags = ai->capabilities & ai->pathinfo.cnx->flags[ai->pathinfo.dir];
+    if (moveflags == 0 || (ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x98000000) != 0) {
+        ai->goalp = apiobj->pos;
+        ai->goalr = 0.0f;
+        apiobj->push_priority |= 0x2000;
+        return 1;
+    }
+    if ((moveflags & 7) == 0) {
+        return 0;
+    }
+    if (ai->pathinfo.onpath == 0) {
+        ai->jumpmode = 0;
+    } else {
+        obj_cnx = ai->pathinfo.cnx;
+        fromnode = &ai->pathinfo.path->nodes[obj_cnx->ix[ai->pathinfo.dir]];
+        toix = obj_cnx->ix[ai->pathinfo.dir == 0];
+        tonode = &ai->pathinfo.path->nodes[toix];
+        dist = NuVecXZDistSqr(&apiobj->pos, &tonode->p, &dp);
+        if (dist < tonode->r2) {
+            ai->jumpmode = 0;
+        } else if ((obj_cnx->flags[ai->pathinfo.dir] & 0x200) == 0 && ai->insidenodeix != toix &&
+                   (ai->pathinfo.path->occupied[toix >> 3] & (1 << (toix & 7))) != 0) {
+            ai->jumpmode = 1;
+        } else if (ai->jumpmode == 0) {
+            r = ai->pathinfo.dist * obj_cnx->xzdist;
+            ai->jumpmode = 1;
+            if (ai->pathinfo.dir == 0) {
+                if (obj_cnx->xzdist - tonode->r < r) {
+                    ai->jumpmode = 0;
+                }
+            } else if (r < fromnode->r) {
+                ai->jumpmode = 0;
+            }
+        }
+    }
+    if (ai->jumpmode == 0) {
+        return 0;
+    }
+    dp.x = tonode->p.x - fromnode->p.x;
+    dp.y = 0.0f;
+    dp.z = tonode->p.z - fromnode->p.z;
+    r = fromnode->r;
+    if (r < 0.0f) {
+        r = 0.0f;
+    }
+    NuVecScale(&dp, &dp, r / obj_cnx->xzdist);
+    NuVecAdd(&ai->goalp, &fromnode->p, &dp);
+    dist = NuVecXZDistSqr(&apiobj->pos, &ai->goalp, &dp);
+    if (ground != 0 && (dist < 1.0f * 1.0f || cr->StuckTime > 0.1f)) {
+        ai->goalp = apiobj->pos;
+        inposition = 1;
+    }
+    r = 5.0f;
+    ai->goalr = 0.0f;
+    if ((ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x800) != 0) {
+        ai->jumpmode = 1;
+        ai->stuck_dont_jump_now = 1;
+    }
+    switch (ai->jumpmode) {
+    case 1:
+        if (inposition != 0) {
+            ai->facepos = &tonode->p;
+            cr->LookAng = 0;
+            facedir.x = TERRCHAR(cr).Mtx.m[2][0];
+            facedir.y = 0.0f;
+            facedir.z = TERRCHAR(cr).Mtx.m[2][2];
+            topos.x = tonode->p.x;
+            topos.y = tonode->p.y;
+            topos.z = tonode->p.z;
+            jumpdir = cr->GetPos() - topos;
+            jumpdir.y = 0.0f;
+            jumpdir.Normalise();
+            fDot = jumpdir.x * facedir.x + jumpdir.z * facedir.z + jumpdir.y * facedir.y;
+            if ((NuTrigTable[8647] < fDot || (obj_cnx->flags[ai->pathinfo.dir] & 8) != 0) &&
+                ((obj_cnx->flags[ai->pathinfo.dir] & 0x200) != 0 || ai->insidenodeix == toix ||
+                 (ai->pathinfo.path->occupied[toix >> 3] & (1 << (toix & 7))) == 0) &&
+                (ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x800) == 0) {
+                if ((ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x400) == 0 && ((tonode->flags | fromnode->flags) & 2) != 0 &&
+                    NuSpecialCompare(&fromnode->platform, &tonode->platform) == 0) {
+                    ai->jumpmode = 2;
+                    apiobj->push_priority |= 0x2000;
+                    return 1;
+                }
+                ai->jumpmode = 4;
+                apiobj->push_priority |= 0x2000;
+                return 1;
+            }
+        }
+        break;
+    case 2:
+        if ((ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x400) != 0) {
+            ai->jumpmode = 4;
+            apiobj->push_priority |= 0x2000;
+            return 1;
+        }
+        dist = NuVecDist(&apiobj->pos, &tonode->p, &dp);
+        if (((fromnode->flags | tonode->flags) & 2) == 0 || r < dist - tonode->r) {
+            ai->jumpmode = 3;
+            if ((tonode->flags & 2) == 0) {
+                cr->SpecialMoveDist = dist;
+                apiobj->push_priority |= 0x2000;
+                return 1;
+            }
+            cr->SpecialMoveDist = 0.0f;
+        }
+        break;
+    case 3:
+        if ((ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x400) != 0) {
+            ai->jumpmode = 4;
+            apiobj->push_priority |= 0x2000;
+            return 1;
+        }
+        dist = NuVecDist(&apiobj->pos, &tonode->p, &dp);
+        if (((tonode->flags | fromnode->flags) & 2) == 0 || dist - tonode->r < r) {
+            if (((tonode->flags | fromnode->flags) & 2) == 0) {
+                cr->SpecialMoveDist = 0.0f;
+            }
+            if (dist <= cr->SpecialMoveDist) {
+                cr->SpecialMoveDist = dist;
+                apiobj->push_priority |= 0x2000;
+                return 1;
+            }
+            ai->jumpmode = 4;
+            cr->SpecialMoveDist = 0.0f;
+        }
+        break;
+    case 4:
+        ai->jumpmode = 5;
+    case 5:
+        if ((obj_cnx->flags[ai->pathinfo.dir] & 0x200) == 0) {
+            for (checkcr = theCreatureManager->m_Creatures.head; checkcr != NULL; checkcr = checkcr->next) {
+                if ((checkcr->ApiFlags & 1) != 0 && checkcr != cr && (checkcr->ApiFlags & 0x1000) != 0 && checkcr->ApiDead == 0 &&
+                    (CR_AI(checkcr)->pathinfo.cnx != ai->pathinfo.cnx || CR_AI(checkcr)->jumptonode != NULL ||
+                     ai->jumpmode <= CR_AI(checkcr)->jumpmode)) {
+                    r = 0.5f + tonode->p.y;
+                    if (cr->ApiMin.y <= r) {
+                        r = tonode->p.y - 0.5f;
+                        if (r <= cr->ApiMin.y || r <= checkcr->ApiMin.y) {
+                            goto checkpos;
+                        }
+                    } else if (checkcr->ApiMin.y <= r) {
+                    checkpos:
+                        r = checkcr->ai_mover + checkcr->ai_mover + ai->mover;
+                        dx = checkcr->ApiPos.x - tonode->p.x;
+                        if (dx < r && -r < dx) {
+                            dz = checkcr->ApiPos.z - tonode->p.z;
+                            if (dz < r && tonode->p.y <= checkcr->ApiMax.y &&
+                                checkcr->ApiMin.y <= cr->cdata->RADIUS + tonode->p.y && dx * dx + dz * dz < r * r) {
+                                ai->jumpmode = 1;
+                                apiobj->push_priority |= 0x2000;
+                                return 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ai->jumptonode = tonode;
+        if ((moveflags & 1) != 0) {
+            cr->CPad.aijump = 1;
+        }
+        if ((moveflags & 2) != 0) {
+            cr->CPad.aijumphigh = 1;
+        }
+        if ((moveflags & 4) != 0) {
+            cr->CPad.aijumplong = 1;
+            apiobj->push_priority |= 0x2000;
+            return 1;
+        }
+        break;
+    }
+    apiobj->push_priority |= 0x2000;
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x43a9f0

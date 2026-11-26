@@ -1,4 +1,5 @@
 #include "profile.h"
+#include "pickup.h"
 #include "gamesys.h"
 #include "support.h"
 #include "folded.h"
@@ -43,6 +44,8 @@ extern char DAT_00651e28[128];
 extern int DAT_006518f4;
 extern CHARACTERATTRIB DAT_0063a7c0[6];
 extern FPSPlayer *DAT_00652cbc;
+extern PickupManager *ThePickupManager;
+extern LevelManager *DAT_006517c0;
 
 /* The PS2's DummyLockItem (a static of GetLockItem). */
 // GLOBAL: BIONICLE 0x6547f4
@@ -969,6 +972,294 @@ void Profile::CalcGameCompletion() {
     if (is_100_pct == 0) {
         GameCompletion = progress;
     } else {
+        GameCompletion = 100.0f;
+    }
+}
+
+// FUNCTION: BIONICLE 0x49d680
+void Profile::CalcGamePendingCompletion(int use_current_level) {
+    int rank;
+    int i;
+    int local;
+    int num_unlocked_this_level;
+    int num_collected;
+    int unlock_character;
+    int slot;
+    int add;
+    LOCKITEM *lock;
+    LEGOSTATIC *LegoBlock;
+
+    CalcGameCompletion();
+    if (use_current_level != 0 || (use_current_level = LevelCompletePending, use_current_level != 0 && LevelCompletePendingState != 0)) {
+        use_current_level = LevelCompletePending;
+        if (use_current_level == 0 || LevelCompletePendingState == 0) {
+            use_current_level = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->CurrentLevelSlot];
+            rank = LevelsCompleted[use_current_level];
+        } else {
+            rank = LevelsCompleted[use_current_level];
+        }
+        if ((float)use_current_level <= 25.0f) {
+            if (rank == 0 && LevelCompletePendingState != 0) {
+                GameCompletion = GameCompletion + 0.08163265f;
+            }
+            if (LevelCompletePendingState > rank) {
+                if (rank > 0) {
+                    GameCompletion = GameCompletion - ((float)rank * 0.2f + 1.2f);
+                }
+                GameCompletion = (float)LevelCompletePendingState * 0.2f + 1.2f + GameCompletion;
+            }
+        }
+    }
+    num_collected = 0;
+    num_unlocked_this_level = 0;
+    if (ThePickupManager == NULL || DAT_006517c0 == NULL || DAT_0064dc44 != NULL) {
+        if (NumPending != 0) {
+            num_unlocked_this_level = 0;
+            unlock_character = 0;
+            for (i = 0; i < NumPending; i++) {
+                if (Pending[i].Indx == 0 && GetRequirement(0, Pending[i].Y, Pending[i].X, Pending[i].Requirement) == 0) {
+                    GameCompletion = GameCompletion + 0.15f;
+                } else if (Pending[i].Indx == 1) {
+                    unlock_character++;
+                }
+            }
+            num_collected = 0;
+            slot = Game.LevelsAvailable->UnlockBonusId[use_current_level];
+            lock = GetLockItem(1, slot / 6, slot % 6);
+            if (lock != NULL) {
+                i = lock->NumRequirementsNeeded;
+                num_unlocked_this_level = i;
+                if (lock->Locked != 0) {
+                    num_unlocked_this_level = num_collected;
+                    for (local = 0; local < i; local++) {
+                        if (lock->Requirements[local] != 0) {
+                            num_collected++;
+                        }
+                        num_unlocked_this_level = num_collected;
+                    }
+                }
+                if (num_unlocked_this_level != i && unlock_character == i) {
+                    GameCompletion = GameCompletion + 0.2777778f;
+                }
+            }
+        }
+        local = CreatureKills[0];
+        if (PendingCreatureKills[0] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureKills[0] + local >= 500 && local < 500) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureKills[0] + local >= 1000 && local < 1000) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = CreatureKills[1];
+        if (PendingCreatureKills[1] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureKills[1] + local >= 500 && local < 500) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureKills[1] + local >= 1000 && local < 1000) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = CreatureKills[2];
+        if (PendingCreatureKills[2] + local >= 50 && local < 50) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureKills[2] + local >= 250 && local < 250) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureKills[2] + local >= 500 && local < 500) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[0];
+        if (PendingCreatureWeaponKills[0] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureWeaponKills[0] + local >= 250 && local < 250) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[2];
+        if (PendingCreatureWeaponKills[2] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureWeaponKills[2] + local >= 250 && local < 250) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[4];
+        if (PendingCreatureWeaponKills[4] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureWeaponKills[4] + local >= 250 && local < 250) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[5];
+        if (PendingCreatureWeaponKills[5] + local >= 50 && local < 50) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureWeaponKills[5] + local >= 150 && local < 150) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[1];
+        if (PendingCreatureWeaponKills[1] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureWeaponKills[1] + local >= 200 && local < 200) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[3];
+        if (PendingCreatureWeaponKills[3] + local >= 50 && local < 50) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingCreatureWeaponKills[3] + local >= 150 && local < 150) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalLegoCollected;
+        if (PendingLegoCollected + local >= 250000 && local < 250000) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (PendingLegoCollected + local >= 500000 && local < 500000) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+    } else {
+        ThePickupManager->GetNextUnlockPickup(1);
+        while ((LegoBlock = ThePickupManager->GetNextUnlockPickup(0)) != NULL) {
+            if (LegoBlock->UnlockId < 100) {
+                lock = &MaskLocks[0][LegoBlock->UnlockId];
+                if (lock != NULL && lock->Locked == 0) {
+                    num_unlocked_this_level++;
+                }
+            }
+        }
+        if (Game.LevelsAvailable->BonusStage[Game.LevelsAvailable->CurrentLevelSlot] != 0) {
+            DAT_006517c0->CollCannisters = 0;
+            DAT_006517c0->CollBonCannisters = 0;
+        }
+        GameCompletion = (float)(DAT_006517c0->CollBonCannisters - num_unlocked_this_level) * 0.15f + GameCompletion;
+        slot = Game.LevelsAvailable->UnlockBonusId[Game.LevelsAvailable->CurrentLevelSlot];
+        lock = GetLockItem(1, slot / 6, slot % 6);
+        if (lock != NULL) {
+            i = lock->NumRequirementsNeeded;
+            num_unlocked_this_level = i;
+            if (lock->Locked != 0) {
+                num_unlocked_this_level = num_collected;
+                for (local = 0; local < i; local++) {
+                    if (lock->Requirements[local] != 0) {
+                        num_collected++;
+                    }
+                    num_unlocked_this_level = num_collected;
+                }
+            }
+            if (i != num_unlocked_this_level && DAT_006517c0->CollCannisters == i) {
+                GameCompletion = GameCompletion + 0.2777778f;
+            }
+        }
+        local = CreatureKills[0];
+        if (DAT_00652cbc->CreatureKills[0] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureKills[0] + local >= 500 && local < 500) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureKills[0] + local >= 1000 && local < 1000) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = CreatureKills[1];
+        if (DAT_00652cbc->CreatureKills[1] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureKills[1] + local >= 500 && local < 500) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureKills[1] + local >= 1000 && local < 1000) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = CreatureKills[2];
+        if (DAT_00652cbc->CreatureKills[2] + local >= 50 && local < 50) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureKills[2] + local >= 250 && local < 250) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureKills[2] + local >= 500 && local < 500) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[0];
+        if (DAT_00652cbc->CreatureWeaponKills[0] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureWeaponKills[0] + local >= 250 && local < 250) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[2];
+        if (DAT_00652cbc->CreatureWeaponKills[2] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureWeaponKills[2] + local >= 250 && local < 250) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[4];
+        if (DAT_00652cbc->CreatureWeaponKills[4] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureWeaponKills[4] + local >= 250 && local < 250) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[5];
+        if (DAT_00652cbc->CreatureWeaponKills[5] + local >= 50 && local < 50) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureWeaponKills[5] + local >= 150 && local < 150) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[1];
+        if (DAT_00652cbc->CreatureWeaponKills[1] + local >= 100 && local < 100) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureWeaponKills[1] + local >= 200 && local < 200) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalCreatureWeaponKills[3];
+        if (DAT_00652cbc->CreatureWeaponKills[3] + local >= 50 && local < 50) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (DAT_00652cbc->CreatureWeaponKills[3] + local >= 150 && local < 150) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        local = TotalLegoCollected;
+        if (250000.0f <= (float)local + DAT_00652cbc->CollectedLegoCount && local < 250000) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+        if (500000.0f <= (float)local + DAT_00652cbc->CollectedLegoCount && local < 500000) {
+            GameCompletion = GameCompletion + 0.08163265f;
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        if (PirakaUnlocked[i] == 0 && PirakaUnlocked[6] == 0 && Game.GenFlags[5] == 0) {
+            slot = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[i] + 1].Indx - 1];
+            if (LevelCompletePending == slot || LevelsCompleted[slot] != 0) {
+                add = 1;
+            } else {
+                add = 0;
+            }
+        } else {
+            add = 0;
+        }
+        GameCompletion = (float)add * 0.2857143f + GameCompletion;
+    }
+    if (PirakaUnlocked[6] == 0) {
+        slot = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[6] + 1].Indx - 1];
+        if (LevelCompletePending == slot || LevelsCompleted[slot] != 0) {
+            add = 1;
+        } else {
+            add = 0;
+        }
+    } else {
+        add = 0;
+    }
+    GameCompletion = (float)add * 0.2857143f + GameCompletion;
+    if (99.999f < 0.08163265f + GameCompletion) {
         GameCompletion = 100.0f;
     }
 }

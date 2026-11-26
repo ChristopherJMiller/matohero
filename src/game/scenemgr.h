@@ -47,7 +47,7 @@ struct ShockWave {
     /* 0x30 */ unsigned int DamageFlags;
     char pad_34[0x40 - 0x34];
 
-    int Process(int NumBodies, RigidBody **BodyList); /* 0x4a0090 (stub) */
+    int Process(int NumBodies, RigidBody **BodyList);
 
     static NUMEMBLK *memblk; /* the waves' memory block (0x69a828) */
 };
@@ -108,8 +108,8 @@ struct SceneManager : Thing {
     virtual void Render(int Param);
     virtual void Reset();
     void Initialise();
-    void SetCollisioGroups(); /* 0x49fc40 (stub) */
-    void AttachRigidBodyData(); /* 0x49fcb0 (stub) */
+    void SetCollisioGroups();
+    void AttachRigidBodyData();
     void ClearShockWaves();
     void ProcessShockWaves();
     void ProcessBodies();
