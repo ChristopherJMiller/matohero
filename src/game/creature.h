@@ -7,6 +7,7 @@ extern "C" {
 #include "numath.h"
 #include "nuspecial.h"
 }
+#include <string.h>
 #include "DynoSDK/VuVec.h"
 
 /* game/creature.cpp (PS2: Bionicle.ps2/creature.cpp): the creature class. Only what
@@ -22,6 +23,8 @@ struct BIOSPLINE; /* in support.h */
 struct creaturedata_s; /* in lev.h */
 struct AISYS_s;
 struct AIPACKET_s;
+struct AIPATHINFO_s;
+struct AIGROUP_s;
 
 /* One queued animation or state (PS2: ANIMENTRY). */
 struct ANIMENTRY {
@@ -185,6 +188,15 @@ struct RadarManager {
 };
 extern RadarManager *theRadar;
 
+struct CreatureList;
+
+/* The push velocity: a VuVec with the out-of-line -= (0x405710) that only creaturemgr.cpp
+ * calls. It is a subclass because a new member in VuVec itself changes the code of the
+ * Dyno contact functions (GetManifoldTerrainBox drops to 91%). */
+struct PushVec : VuVec {
+    void operator-=(const VuVec &b);
+};
+
 struct Creature {
     /* 0x000 */ Creature *next;
     /* 0x004 */ Creature *prev;
@@ -204,7 +216,8 @@ struct Creature {
     /* 0x08c */ short ApiAngY; /* the APIOBJECT's facing */
     char pad_8e[0x4];
     /* 0x092 */ char ApiDead; /* APIOBJECT.dead */
-    char pad_93[0x3];
+    char pad_93[0x1];
+    /* 0x094 */ unsigned short ApiPushPriority; /* APIOBJECT.push_priority */
     /* 0x096 */ short ApiAngZ;
     char pad_98[0x10];
     /* 0x0a8 */ void *ai_base_aiscript; /* ai.processor.base_aiscript */
@@ -217,16 +230,21 @@ struct Creature {
     /* 0x198 */ NUVEC ai_movep; /* ai.movep */
     char pad_1a4[0x14];
     /* 0x1b8 */ unsigned char AiIndex; /* into the AI system's creatures; 0xff for none */
-    char pad_1b9[0x23];
+    char pad_1b9[0x1f];
+    /* 0x1d8 */ void *ai_area; /* ai.area (AIAREA *) */
     /* 0x1dc */ void *ai_locator; /* ai.locator (AILOCATOR *) */
     /* 0x1e0 */ NUVEC AiLocatorPos; /* ailocator.pos */
-    char pad_1ec[0x2a0 - 0x1ec];
+    char pad_1ec[0x244 - 0x1ec];
+    /* 0x244 */ void *ai_respawn_locator; /* ai.respawn_locator (AILOCATOR *) */
+    char pad_248[0x28c - 0x248];
+    /* 0x28c */ int ai_n_times_spawned; /* ai.n_times_spawned */
+    char pad_290[0x2a0 - 0x290];
     /* 0x2a0 */ char AiLocatorMem[0x3c]; /* AILOCATOR (PS2: ailocator) */
     /* 0x2dc */ void *aispline; /* BIOSPLINE * */
     char pad_2e0[0x428 - 0x2e0];
     /* 0x428 */ int room_id;
     /* 0x42c */ int on_screen;
-    char pad_430[4];
+    /* 0x430 */ int Set; /* the creature set it belongs to */
     /* 0x434 */ float LastTimeDamaged;
     /* 0x438 */ float LastTimeTargeted;
     /* 0x43c */ charinst_s *CharInst;
@@ -255,7 +273,8 @@ struct Creature {
     /* 0x834 */ short Facing;
     char pad_836[0x36];
     /* 0x86c */ short AnimTurn;
-    char pad_86e[0x12];
+    char pad_86e[0x2];
+    /* 0x870 */ PushVec PushVel;
     /* 0x880 */ char Target[0x60]; /* TargetInfo */
     char pad_8e0[0x30];
     /* 0x910 */ NUVEC TargetMtxPos; /* TargetMatrix's translation */
@@ -276,7 +295,7 @@ struct Creature {
     /* 0x968 */ CreatureAnimQueue AnimQueue;
     /* 0xaec */ int AnimSet;
     /* 0xaf0 */ int AnimSetAuto;
-    char pad_af4[0x4];
+    /* 0xaf4 */ int TeamId;
     /* 0xaf8 */ float ConstractionProgress;
     /* 0xafc */ int Health;
     /* 0xb00 */ int MaxHealth;
@@ -378,9 +397,18 @@ struct Creature {
 
     static int HitTargetHaloEnabled;
 
+    /* From the creature block's pool (CreatureList::memblk), cleared. */
+    static void *operator new(size_t size);
+    static void operator delete(void *mem) {
+    }
+    Creature(int id, int isplayer);
     ~Creature();
+    void ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, int creature_set);
     void MagnetiseToPoint(VuMtx *Mtx);
     void Kamikazee();
+    int ManageAiState();
+    void ResetAICreature(AISYS_s *aisys);
+    void ApplyContactDamage(Creature *Aggressor, void *DamageParams);
     int GetParam(char *name, float *param);
     void SetAiScriptParams();
     void UpdateMagnetised();
@@ -498,6 +526,7 @@ struct CreatureList {
     void ProcessAi();
     void ProcessMove();
     void ProcessOnPlayerDeath();
+    void Add(Creature *link);
 
     /* CSListHeader<Creature>::Unlink, inlined. */
     void Unlink(Creature *link) {
@@ -516,5 +545,13 @@ struct CreatureList {
         m_count--;
     }
 };
+
+inline void *Creature::operator new(size_t size) {
+    void *mem = NuMemBlkAlloc(CreatureList::memblk);
+    if (mem != NULL) {
+        memset(mem, 0, 0xf40);
+    }
+    return mem;
+}
 
 #endif

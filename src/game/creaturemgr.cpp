@@ -1,9 +1,14 @@
 extern "C" {
 #include "nustring.h"
 #include "numemblk.h"
+#include "numem.h"
 int LookupDebrisEffectPage(char *name, char pageid);
 
 #include "nuportal.h"
+#include "nufloat.h"
+#include "nurand.h"
+#include "nucamera.h"
+#include <math.h>
 }
 #include "creaturemgr.h"
 #include "lev.h"
@@ -11,6 +16,12 @@ int LookupDebrisEffectPage(char *name, char pageid);
 #include "cutscn.h"
 #include "gamesys.h"
 #include "terrchar.h"
+#include "gameai.h"
+#include "scenemgr.h"
+#include "support.h"
+#include "Engine/DynoScene.h"
+#include "Geoms/KdTerrain.h"
+#include "nuvec.h"
 
 /* game/creaturemgr.cpp (PC 0x419ad0-0x41d330; PS2: Bionicle.ps2/creaturemgr.cpp). */
 
@@ -20,10 +31,51 @@ struct AICREATURE {
     char name[16];
     char scriptname[16];
     NUVEC pos;
-    char pad_2c[0xa4 - 0x2c];
+    char pad_2c[0x4c - 0x2c];
+    /* 0x4c */ unsigned char set;
+    char pad_4d;
+    /* 0x4e */ short aitype;
+    char pad_50[0x74 - 0x50];
+    /* 0x74 */ char *activate_area; /* AIAREA * */
+    /* 0x78 */ void *area;
+    /* 0x7c */ void *locator;
+    /* 0x80 */ void *respawn_locator;
+    char pad_84;
+    /* 0x85 */ char min_n_respawns;
+    /* 0x86 */ char max_n_respawns;
+    /* 0x87 */ unsigned char activate_type;
+    /* 0x88 */ float min_t_respawn;
+    /* 0x8c */ float max_t_respawn;
+    char pad_90[0xa4 - 0x90];
+};
+/* The path system's nodes (AIPATHSYS, AIPATH, AIPATHNODE of gameai/aisys): the LOS checks
+ * walk them. */
+struct LOSPATHNODE {
+    char pad_00[4];
+    NUVEC p;
+    char pad_10[0x29 - 0x10];
+    unsigned char appflags; /* bit 1: out of the player's line of sight */
+    char pad_2a[0x58 - 0x2a];
+};
+struct LOSPATH {
+    char pad_00[0x10];
+    unsigned char nnodes;
+    char pad_11[0x7c - 0x11];
+    LOSPATHNODE *nodes;
+};
+struct LOSPATHSYS {
+    unsigned char npaths;
+    char pad_01[3];
+    LOSPATH **paths;
+};
+/* An AI locator (AILOCATOR): only the position. */
+struct LOSLOCATOR {
+    char name[16];
+    NUVEC pos;
 };
 struct AISYS_s {
-    char pad_000[0x10];
+    char pad_000[0xc];
+    LOSPATHSYS *aipathsys;
     int ncreatures;
     AICREATURE *creatures;
     char pad_018[0x137a - 0x18];
@@ -46,11 +98,28 @@ extern FPSPlayer *DAT_00652cbc;
 extern "C" void AISysProcess(AISYS_s *aisys, void *player, void *player2);
 extern "C" void AISysCreatureInteraction2D(AISYS_s *aisys, int nobjs, void **apiobjs, int *dontpush, float _FRAMETIME);
 extern CreatureData CData;
+extern VuVecData v010;
 extern VARIPTR *DAT_0064ecd0;
 extern int DAT_0063fd10;
 extern float FRAMETIME;
 
 extern "C" void *SetAIMessage(void *sys, char *name, float val, void *message);
+
+/* VuVec::Magnitude expanded in place (the SSE code with a pointer local; see ContactPoint.h). */
+#define VU_MAGNITUDE(vec, result) \
+    { \
+        VuVec *vp_ = &(vec); \
+        __asm mov eax, vp_ \
+        __asm movaps xmm0, [eax] \
+        __asm mulps xmm0, xmm0 \
+        __asm movaps xmm1, xmm0 \
+        __asm shufps xmm1, xmm1, 0x55 \
+        __asm addss xmm0, xmm1 \
+        __asm movhlps xmm1, xmm0 \
+        __asm addss xmm0, xmm1 \
+        __asm sqrtss xmm0, xmm0 \
+        __asm movss result, xmm0 \
+    }
 
 /* Whether the player (its slot in the 64-bit area mask at AIAREA + 0x30) stands in an area. */
 #define PLAYER_IN_AREA(area) \
@@ -58,6 +127,10 @@ extern "C" void *SetAIMessage(void *sys, char *name, float val, void *message);
 
 // GLOBAL: BIONICLE 0x608f10
 int DAT_00608f10 = 0x10;
+
+/* How many line-of-sight rays the three LOS passes may cast per frame. */
+// GLOBAL: BIONICLE 0x5fa378
+int LOSChecksPerFrame = 2;
 
 // GLOBAL: BIONICLE 0x648b70
 NUMTL *CreatureManager::m_CreatureHitMtl;
@@ -89,6 +162,133 @@ int CreatureManager::RemoveDependancies(int DepType, int Id) {
         BossMaskIcon = NULL;
     }
     return m_Creatures.RemoveDependancies(DepType, Id);
+}
+
+// FUNCTION: BIONICLE 0x419ed0
+void CreatureManager::ProcessNodeLOS() {
+    Creature *cr0;
+    AISYS_s *aisys = ((GameAI *)DAT_0064dc80)->aisys;
+    LOSPATHNODE *node;
+    VuVec dir;
+    VuVec dv;
+    VuVec p;
+    int num_checks = LOSChecksPerFrame;
+
+    if (aisys->aipathsys != NULL && aisys->aipathsys->npaths != 0 && aisys->aipathsys->paths[0]->nnodes != 0 && DAT_00652cbc != NULL) {
+        if (m_LOSPath >= aisys->aipathsys->npaths) {
+            m_LOSPath = 0;
+            m_LOSNode = 0;
+        }
+        if (m_LOSNode >= aisys->aipathsys->paths[m_LOSPath]->nnodes) {
+            m_LOSNode = 0;
+        }
+        cr0 = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+        if (num_checks != 0) {
+            do {
+                node = &aisys->aipathsys->paths[m_LOSPath]->nodes[m_LOSNode];
+                if (node != NULL) {
+                    *(NUVEC *)&p = node->p;
+                    VuVec r;
+                    r.x = p.x - cr0->GetPos().x;
+                    r.y = (p.y + 0.5f) - cr0->GetPos().y;
+                    r.z = p.z - cr0->GetPos().z;
+                    dv = r;
+                    float fMagSqr = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
+                    if (fMagSqr >= 10000.0f) {
+                        node->appflags |= 2;
+                    } else {
+                        VuVec v = dv;
+                        float fMag;
+                        VU_MAGNITUDE(v, fMag)
+                        dir = dv * (1.0f / fMag);
+                        if (SceneMgr->RayCast(cr0->GetPos(), dir, fMag, 6, NULL) == NULL) {
+                            node->appflags &= ~2;
+                        } else {
+                            node->appflags |= 2;
+                        }
+                        num_checks--;
+                    }
+                }
+                m_LOSNode++;
+                if (m_LOSNode >= aisys->aipathsys->paths[m_LOSPath]->nnodes) {
+                    m_LOSPath++;
+                    m_LOSNode = 0;
+                    if (m_LOSPath >= aisys->aipathsys->npaths) {
+                        m_LOSPath = 0;
+                        return;
+                    }
+                }
+            } while (num_checks != 0);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x41a170
+void CreatureManager::ProcessLocatorLOS() {
+    Creature *cr0;
+    AiLocatorGroupSys *lgsys = ((GameAI *)DAT_0064dc80)->LocatorGroups;
+    AiLocatorGroup *lg;
+    LOSLOCATOR *loc;
+    VuVec dir;
+    VuVec dv;
+    VuVec p;
+    int num_checks = LOSChecksPerFrame;
+
+    if (DAT_00652cbc != NULL) {
+        if (m_LOSLocatorGroup >= lgsys->ngroups) {
+            m_LOSLocatorGroup = 0;
+            m_LOSLocatorIx = 0;
+        }
+        if (m_LOSLocatorIx >= lgsys->groups[m_LOSLocatorGroup].nlocators) {
+            m_LOSLocatorIx = 0;
+        }
+        cr0 = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+        if (num_checks != 0) {
+            do {
+                loc = (LOSLOCATOR *)lgsys->groups[m_LOSLocatorGroup].locators[m_LOSLocatorIx];
+                lg = &lgsys->groups[m_LOSLocatorGroup];
+                if (loc != NULL) {
+                    *(NUVEC *)&p = loc->pos;
+                    VuVec r;
+                    r.x = p.x - cr0->GetPos().x;
+                    r.y = (p.y + 0.5f) - cr0->GetPos().y;
+                    r.z = p.z - cr0->GetPos().z;
+                    dv = r;
+                    float fMagSqr = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
+                    if (fMagSqr >= 10000.0f) {
+                        lg->flags[m_LOSLocatorIx] |= 2;
+                    } else {
+                        VuVec v = dv;
+                        float fMag;
+                        VU_MAGNITUDE(v, fMag)
+                        dir = dv * (1.0f / fMag);
+                        DynoRay Ray;
+                        RayResult Result;
+                        Ray.Origin = cr0->GetPos();
+                        Ray.Normal = dir;
+                        Ray.Length = fMag;
+                        Ray.MinTime = 0.0f;
+                        Ray.MaxTime = fMag;
+                        if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) == NULL) {
+                            lg->flags[m_LOSLocatorIx] &= ~2;
+                        } else {
+                            lg->flags[m_LOSLocatorIx] |= 2;
+                        }
+                        num_checks--;
+                    }
+                }
+                m_LOSLocatorIx++;
+                if (m_LOSLocatorIx >= lgsys->groups[m_LOSLocatorGroup].nlocators) {
+                    m_LOSLocatorGroup++;
+                    m_LOSLocatorIx = 0;
+                    if (m_LOSLocatorGroup >= lgsys->ngroups) {
+                        m_LOSLocatorGroup = 0;
+                        return;
+                    }
+                }
+            } while (num_checks != 0);
+        }
+    }
 }
 
 // FUNCTION: BIONICLE 0x41a5f0
@@ -300,6 +500,88 @@ void CreatureSwitch::GetName(char *name, int len) {
     }
 }
 
+// FUNCTION: BIONICLE 0x405710
+inline void PushVec::operator-=(const VuVec &b) {
+    x = x - b.x;
+    y = y - b.y;
+    z = z - b.z;
+}
+
+static VuVec CrossVec(VuVec &a, VuVec &b) {
+    VuVec r;
+    NuVecCross((NUVEC *)&r, (NUVEC *)&a, (NUVEC *)&b);
+    return r;
+}
+
+// FUNCTION: BIONICLE 0x41ab60
+Creature *CreatureManager::NewCreature(int id) {
+    int cdid = ((GameAI *)DAT_0064dc80)->RemapCreatureId(id);
+    Creature *cr = new Creature(cdid, 0);
+
+    if (cr != NULL) {
+        if (cr->m_ok == 0) {
+            cr->~Creature();
+            NuMemBlkFree(CreatureList::memblk, cr);
+        } else {
+            m_Creatures.Add(cr);
+            return cr;
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: BIONICLE 0x41ac30
+Creature *CreatureManager::AddDynamicCreature(int id, VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, int set_on_surface, int creature_set) {
+    Creature *cr = NewCreature(id);
+
+    if (cr == NULL) {
+        return NULL;
+    }
+    cr->ResetDynamicCreature(pos, yrot, scriptname, pathinfo, group, NULL, set_on_surface, creature_set);
+    return cr;
+}
+
+// FUNCTION: BIONICLE 0x41ac80
+Creature *CreatureManager::AddDynamicSplineCreature(int id, char *scriptname, AIGROUP_s *group, BIOSPLINE *spline, VuVec *offset) {
+    Creature *cr = NewCreature(id);
+    VuVec vStart;
+    VuVec vPointAlongSpline;
+    VuVec vDir;
+    VuVec vClosestPoint;
+
+    if (cr == NULL) {
+        return NULL;
+    }
+    TerrainCharacter *tc = (TerrainCharacter *)cr->TerrCharMem;
+    FindBestSplinePoint(spline, 0.0f, &vStart, 0);
+    cr->ApiAngY = 0;
+    cr->ApiPos = *(NUVEC *)&vStart;
+    cr->ResetDynamicCreature(vStart, 0, scriptname, NULL, group, NULL, 0, 0);
+    cr->FollowingSpline = spline;
+    KdTerrain *terrain = SceneMgr->Scene->GetTerrain();
+    if (terrain->SqrDistanceFromPoint(vStart, vClosestPoint, 2.0f) <= 4.0f) {
+        VuVec n = vStart - vClosestPoint;
+        (*(VuVec *)tc->Mtx.m[1]) = n;
+        NuVecNorm((NUVEC *)&(*(VuVec *)tc->Mtx.m[1]), (NUVEC *)&(*(VuVec *)tc->Mtx.m[1]));
+        (*(VuVec *)tc->Mtx.m[1]).w = 1.0f;
+    } else {
+        (*(VuVec *)tc->Mtx.m[1]) = *(VuVec *)&v010;
+    }
+    tc->Upwards = (*(VuVec *)tc->Mtx.m[1]);
+    FindBestSplinePoint(spline, 0.1f, &vPointAlongSpline, 0);
+    vDir = vStart - vPointAlongSpline;
+    NuVecNorm((NUVEC *)&vDir, (NUVEC *)&vDir);
+    vDir.w = 1.0f;
+    (*(VuVec *)tc->Mtx.m[0]) = CrossVec((*(VuVec *)tc->Mtx.m[1]), vDir);
+    NuVecNorm((NUVEC *)&(*(VuVec *)tc->Mtx.m[0]), (NUVEC *)&(*(VuVec *)tc->Mtx.m[0]));
+    (*(VuVec *)tc->Mtx.m[0]).w = 1.0f;
+    (*(VuVec *)tc->Mtx.m[1]) = CrossVec(vDir, (*(VuVec *)tc->Mtx.m[0]));
+    (*(VuVec *)tc->Mtx.m[2]) = vDir;
+    tc->CanWalkOnWalls = 1;
+    tc->ClimbWallMode = 1;
+    return cr;
+}
+
 // FUNCTION: BIONICLE 0x41af70
 CreatureMsgCont *CreatureManager::GetMsgCont() {
     int i;
@@ -441,6 +723,359 @@ void CreatureManager::RemoveCreature(Creature *cr) {
     m_Creatures.Unlink(cr);
     cr->~Creature();
     NuMemBlkFree(CreatureList::memblk, cr);
+}
+
+/* A sorted list of the creatures that want to spawn this frame, fewest respawns first
+ * (PS2: SpawnList, local to creaturemgr.cpp). */
+struct SpawnList {
+    struct {
+        AICREATURE *creat;
+        CREATUREINFO *info;
+        int ix;
+    } entries[16];
+    int count;
+
+    SpawnList() {
+        count = 0;
+    }
+    void Add(AICREATURE *creat, CREATUREINFO *info, int ix);
+};
+
+// FUNCTION: BIONICLE 0x41aa80
+void SpawnList::Add(AICREATURE *creat, CREATUREINFO *info, int ix) {
+    int i;
+    int j;
+
+    for (i = 0; i < count; i++) {
+        if (info->NumRespawn < entries[i].info->NumRespawn) {
+            break;
+        }
+    }
+    if (i < count) {
+        if (count < 16) {
+            count++;
+        }
+        for (j = count - 1; j > i; j--) {
+            entries[j] = entries[j - 1];
+        }
+        entries[i].creat = creat;
+        entries[i].info = info;
+        entries[i].ix = ix;
+    } else if (count < 16) {
+        entries[count].creat = creat;
+        entries[count].info = info;
+        entries[count].ix = ix;
+        count++;
+    }
+}
+
+/* The creature counts ManageAICreatures keeps (names ours): the creatures managed, and the
+ * ones whose target flag at Target + 0x25 bit 1 is set. */
+// GLOBAL: BIONICLE 0x648c20
+int NumCreatures;
+// GLOBAL: BIONICLE 0x648c24
+int NumTargetFlagCreatures;
+
+#define CREATURE_TARGET_FLAG(cr) (*(unsigned int *)((cr)->Target + 0x24) & 0x200)
+
+/* The creature set accessors ManageAICreatures has expanded in place (PS2: CreatureManager's
+ * inline CreatureSet_*; out-of-range sets read as 0). */
+static __forceinline int SetIsActive(CreatureManager *m, int set) {
+    if (set > 0 && set < 33) {
+        return m->m_CreatureSets[set].State == 1;
+    }
+    return 0;
+}
+static __forceinline float SetResumeRange(CreatureManager *m, int set) {
+    if (set > 0 && set < 33) {
+        return m->m_CreatureSets[set].fResumeRangeXZ;
+    }
+    return 0.0f;
+}
+static __forceinline int SetPortalCheck(CreatureManager *m, int set) {
+    if (set > 0 && set < 33) {
+        return m->m_CreatureSets[set].PortalCheck;
+    }
+    return 0;
+}
+static __forceinline int SetRespawnOffScreen(CreatureManager *m, int set) {
+    if (set > 0 && set < 33) {
+        return m->m_CreatureSets[set].bRespawnOffScreen;
+    }
+    return 0;
+}
+static __forceinline float SetRespawnOffScreenRangeXZ(CreatureManager *m, int set) {
+    if (set > 0 && set < 33) {
+        return m->m_CreatureSets[set].fRespawnOffScreenRangeXZ;
+    }
+    return 0.0f;
+}
+static __forceinline int SetCanRespawn(CreatureManager *m, int set) {
+    if (set > 0 && set < 33) {
+        CreatureSet *cs = &m->m_CreatureSets[set];
+        int ret = 0;
+        if (cs->Respawn) {
+            ret = 1;
+            if (cs->MaxAlive > 0 && cs->NumAlive >= cs->MaxAlive) {
+                ret = 0;
+            }
+            if (cs->MaxRespawn > 0 && cs->NumRespawn >= cs->MaxRespawn) {
+                ret = 0;
+            }
+        }
+        return ret;
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x41c5a0
+void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
+    SpawnList spawnlist;
+    AICREATURE *aicreat;
+    Creature *next;
+    Creature *cr;
+    CREATUREINFO *cinfo;
+    int i;
+    int add;
+    int remove;
+    int clipremove;
+    float d2;
+    float d2_spawn;
+    VuVec vPos;
+    VuVec vPos2;
+    VuVec vPos3;
+    VuVec vMax;
+    VuVec vMin;
+    VuMtx Mtx;
+
+    for (i = 0; i < 33; i++) {
+        m_CreatureSets[i].NumAlive = 0;
+        m_CreatureSets[i].NumActive = 0;
+        m_CreatureSets[i].NumWaiting = 0;
+        m_CreatureSets[i].TotalMembers = 0;
+    }
+    for (cr = m_Creatures.head; cr != NULL; cr = cr->next) {
+        m_CreatureSets[cr->Set].NumAlive++;
+        m_CreatureSets[cr->Set].NumActive++;
+    }
+    for (i = 0; i < aisys->ncreatures; i++) {
+        aicreat = &aisys->creatures[i];
+        cinfo = &m_CreatureInfo[i];
+        if (aicreat->aitype != 0xff) {
+            m_CreatureSets[aicreat->set].TotalMembers++;
+            if (!cinfo->Dead && cinfo->cr == NULL) {
+                if ((cinfo->NumRespawn > 0 && !cinfo->Suspended) || m_CreatureSets[aicreat->set].MaxAlive > 0) {
+                    m_CreatureSets[aicreat->set].NumWaiting++;
+                } else {
+                    m_CreatureSets[aicreat->set].NumAlive++;
+                }
+            }
+        }
+    }
+    NumCreatures = 0;
+    NumTargetFlagCreatures = 0;
+    for (i = 0; i < 33; i++) {
+        m_CreatureSets[i].Update();
+    }
+    for (i = 0; i < 8; i++) {
+        m_MsgCont[i].Process();
+    }
+    for (cr = m_Creatures.head; cr != NULL;) {
+        next = cr->next;
+        unsigned char ix = cr->AiIndex;
+        if (ix != 0xff) {
+            cinfo = &m_CreatureInfo[ix];
+            aicreat = &aisys->creatures[ix];
+        } else {
+            cinfo = NULL;
+            aicreat = NULL;
+        }
+        remove = cr->ManageAiState();
+        clipremove = 0;
+        d2 = VuVecDistSqr(&cr->GetPos(), (VuVec *)((char *)DAT_00652cbc + 0x6e0));
+        if (aicreat != NULL) {
+            vPos.Set(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+            d2_spawn = VuVecDistSqr(&vPos, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
+            if (d2_spawn < d2) {
+                d2 = d2_spawn;
+            }
+        }
+        if (d2 > cr->cdata->SUSPENDDISTSQR) {
+            if (cr->room_id == -1 || Game.PortalRoomList[cr->room_id] != 0) {
+                goto check_resume;
+            } else if (cinfo != NULL) {
+                if (cinfo->RoomId != -1 && Game.PortalRoomList[cinfo->RoomId] == 0) {
+                    clipremove = 1;
+                } else {
+                check_resume:
+                    float resumeRange = 0.0f;
+                    if (aicreat != NULL && aicreat->set != 0) {
+                        resumeRange = SetResumeRange(this, aicreat->set);
+                    }
+                    if (d2 > cr->cdata->SUSPENDDIST2SQR && d2 > resumeRange * resumeRange) {
+                        clipremove = 1;
+                    }
+                }
+            } else {
+                clipremove = 1;
+            }
+        }
+        if (aicreat == NULL || aicreat->activate_type == 0) {
+            if (clipremove) {
+                remove = 1;
+            }
+        } else {
+            clipremove = 0;
+        }
+        if ((cr->Set > 0 && !SetIsActive(this, cr->Set)) || remove) {
+            if (cinfo != NULL) {
+                if (clipremove && cr->ApiDead == 0) {
+                    cinfo->Suspended = 1;
+                    cinfo->Health = (short)cr->Health;
+                    cinfo->Dead = 0;
+                    cinfo->NextCheckTime = (NuRandFloat() + 1.0f) * 0.5f + Game.LevelTime;
+                } else {
+                    int max;
+                    if (aicreat->max_n_respawns == -1) {
+                        max = cr->ai_n_times_spawned + 1;
+                    } else {
+                        float a = (float)Game.difficulty * 0.11111111f;
+                        max = (int)((1.0f - a) * aicreat->min_n_respawns + aicreat->max_n_respawns * a);
+                    }
+                    if (cr->ai_n_times_spawned < max) {
+                        float u = 1.0f - ((float)Game.difficulty - 1.0f) * 0.11111111f;
+                        cinfo->Dead = 0;
+                        cinfo->NextCheckTime = u * aicreat->max_t_respawn + (1.0f - u) * aicreat->min_t_respawn + Game.LevelTime;
+                    } else {
+                        cinfo->Dead = 1;
+                        cinfo->NextCheckTime = 0.0f;
+                    }
+                    cinfo->NumRespawn = (short)cr->ai_n_times_spawned;
+                    cinfo->Suspended = 0;
+                }
+                cinfo->cr = NULL;
+            }
+            RemoveCreature(cr);
+            cr = next;
+        } else {
+            NumCreatures++;
+            if (CREATURE_TARGET_FLAG(cr)) {
+                NumTargetFlagCreatures++;
+            }
+            cr = next;
+        }
+    }
+    for (i = 0; i < aisys->ncreatures; i++) {
+        aicreat = &aisys->creatures[i];
+        cinfo = &m_CreatureInfo[i];
+        if (aicreat->aitype == 0xff || cinfo->Dead || cinfo->cr != NULL || !(cinfo->NextCheckTime < Game.LevelTime)) {
+            continue;
+        }
+        add = 0;
+        if (aicreat->activate_type == 0) {
+            add = 1;
+            if (aicreat->set != 0 && !SetPortalCheck(this, aicreat->set)) {
+                goto distance_check;
+            }
+            if (cinfo->RoomId >= 0 && Game.PortalRoomList[cinfo->RoomId] == 0) {
+                add = 0;
+            } else {
+            distance_check:
+                vPos2.Set(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+                float d2 = VuVecDistSqr(&vPos2, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
+                float resume;
+                if (aicreat->set != 0 && SetResumeRange(this, aicreat->set) > 0.0f) {
+                    resume = SetResumeRange(this, aicreat->set) * SetResumeRange(this, aicreat->set);
+                } else {
+                    resume = CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
+                }
+                if (resume < d2) {
+                    add = 0;
+                } else if (aicreat->set != 0) {
+                    if (SetIsActive(this, aicreat->set)) {
+                        if (cinfo->Suspended || cinfo->NumRespawn <= 0) {
+                            goto area_check;
+                        }
+                        if (SetCanRespawn(this, aicreat->set)) {
+                            goto area_check;
+                        }
+                    }
+                    add = 0;
+                }
+            }
+        }
+    area_check:
+        if (aicreat->activate_area != NULL && DAT_00652cbc != NULL && PLAYER_IN_AREA(aicreat->activate_area)) {
+            add = 1;
+        }
+        if ((Game.GenFlags[0x7b] == 0 || (*(int *)((char *)DAT_00652cbc + 0x1164) == 0 && *(int *)((char *)DAT_006517c0 + 0x21d4) != 1)) && add) {
+            if (aicreat->set == 0 || !SetRespawnOffScreen(this, aicreat->set)) {
+                spawnlist.Add(aicreat, cinfo, i);
+            } else {
+                float dz = aicreat->pos.z - *(float *)((char *)DAT_00652cbc + 0x6e8);
+                float dx = aicreat->pos.x - *(float *)((char *)DAT_00652cbc + 0x6e0);
+                float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
+                if (range * range <= dx * dx + dz * dz) {
+                    float r = CData.GetCData(aicreat->aitype)->RADIUS;
+                    vPos3.Set(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+                    vMax.Set(r, r, r);
+                    vMin.Set(-r, -r, -r);
+                    Mtx.m[0][0] = 1.0f;
+                    Mtx.m[0][1] = 0.0f;
+                    Mtx.m[0][2] = 0.0f;
+                    Mtx.m[0][3] = 0.0f;
+                    Mtx.m[1][0] = 0.0f;
+                    Mtx.m[1][1] = 1.0f;
+                    Mtx.m[1][2] = 0.0f;
+                    Mtx.m[1][3] = 0.0f;
+                    Mtx.m[2][0] = 0.0f;
+                    Mtx.m[2][1] = 0.0f;
+                    Mtx.m[2][2] = 1.0f;
+                    Mtx.m[2][3] = 0.0f;
+                    Mtx.m[3][0] = aicreat->pos.x;
+                    Mtx.m[3][1] = aicreat->pos.y;
+                    Mtx.m[3][2] = aicreat->pos.z;
+                    Mtx.m[3][3] = 1.0f;
+                    if (NuCameraClipTestExtents((NUVEC *)&vMin, (NUVEC *)&vMax, (NUMTX *)&Mtx, 0.0f, 0) == 0) {
+                        spawnlist.Add(aicreat, cinfo, i);
+                        continue;
+                    }
+                }
+                cinfo->NextCheckTime = (NuRandFloat() + 1.0f) * 0.5f + Game.LevelTime;
+            }
+        }
+    }
+    for (i = 0; i < spawnlist.count; i++) {
+        aicreat = spawnlist.entries[i].creat;
+        cinfo = spawnlist.entries[i].info;
+        add = 1;
+        if (m_CreatureSets[aicreat->set].MaxAlive > 0 && m_CreatureSets[aicreat->set].NumAlive >= m_CreatureSets[aicreat->set].MaxAlive) {
+            add = 0;
+        }
+        if (*(int *)((char *)DAT_006517c0 + 0x21d4) == 0 && add && (cr = NewCreature(aicreat->aitype)) != NULL) {
+            cinfo->cr = cr;
+            cr->ApiFlags &= ~0x1000;
+            *(unsigned int *)((char *)cr + 0x70) |= 0x400;
+            cr->AiIndex = (unsigned char)spawnlist.entries[i].ix;
+            cr->ai_area = aicreat->area;
+            cr->ai_locator = aicreat->locator;
+            cr->ai_respawn_locator = aicreat->respawn_locator;
+            cr->ai_n_times_spawned = cinfo->NumRespawn;
+            cr->ResetAICreature(aisys);
+            if (cinfo->Suspended) {
+                cr->Health = cinfo->Health;
+            }
+            NumCreatures++;
+            if (CREATURE_TARGET_FLAG(cr)) {
+                NumTargetFlagCreatures++;
+            }
+            if (aicreat->set != 0 && (cinfo->NumRespawn > 0 || m_CreatureSets[aicreat->set].MaxAlive > 0)) {
+                m_CreatureSets[aicreat->set].NumRespawn++;
+                m_CreatureSets[cr->Set].NumAlive++;
+            }
+            theCutSceneManager->FixProxy(aicreat->name, cr);
+        }
+    }
 }
 
 // FUNCTION: BIONICLE 0x41d020
@@ -668,6 +1303,192 @@ void CreatureManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     }
 }
 
+// FUNCTION: BIONICLE 0x41b150
+void CreatureManager::ProcessPush() {
+    Creature *creature1;
+    Creature *creature2;
+    VuVec dv;
+    VuVec total_vel;
+    float d;
+    float d2;
+    float mindist;
+    float move;
+    float h1;
+    float h2;
+    float total_rspeed;
+    Creature *player = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+
+    for (creature1 = m_Creatures.head; creature1 != NULL; creature1 = creature1->next) {
+        if ((player->ApiFlags & 0x1000) && player->ApiDead == 0 && (creature1->ApiFlags & 0x1000) && creature1->ApiDead == 0) {
+            TerrainCharacter *ptc = (TerrainCharacter *)player->TerrCharMem;
+            TerrainCharacter *ctc = (TerrainCharacter *)creature1->TerrCharMem;
+            VuVec &ppos = player->GetPos();
+            VuVec &cpos = creature1->GetPos();
+            h1 = ptc->RadiusVec.y;
+            h2 = ctc->RadiusVec.y;
+            if (h1 + ppos.y > cpos.y - h2 && ppos.y - h1 < h2 + cpos.y) {
+                dv = ppos - cpos;
+                dv.y = 0.0f;
+                d2 = dv.x * dv.x + dv.z * dv.z;
+                mindist = ctc->Radius + ptc->Radius;
+                mindist += mindist;
+                if (d2 < mindist * mindist) {
+                    d = NuFsqrt(d2);
+                    NuVecNorm((NUVEC *)&dv, (NUVEC *)&dv);
+                    dv.w = 1.0f;
+                    move = mindist - d;
+                    dv.x *= move;
+                    dv.y *= move;
+                    dv.z *= move;
+                    if (player->ApiPushPriority < creature1->ApiPushPriority) {
+                        total_vel = ptc->Velocity + ctc->Velocity;
+                        total_rspeed = total_vel.Magnitude();
+                        if (total_rspeed > 0.0f) {
+                            total_rspeed = 1.0f / total_rspeed;
+                        }
+                        float pmag = ptc->Velocity.Magnitude();
+                        float cmag = ctc->Velocity.Magnitude();
+                        if (player->Pushable) {
+                            player->PushVel += dv * (pmag * total_rspeed);
+                        }
+                        if (creature1->Pushable) {
+                            creature1->PushVel -= dv * (cmag * total_rspeed);
+                        }
+                    } else if (creature1->Pushable) {
+                        creature1->PushVel -= dv;
+                    }
+                    if (player->ContactDamage != NULL) {
+                        creature1->ApplyContactDamage(player, player->ContactDamage);
+                    }
+                    if (creature1->ContactDamage != NULL) {
+                        player->ApplyContactDamage(creature1, creature1->ContactDamage);
+                    }
+                    player->LastTouched = creature1;
+                    creature1->LastTouched = player;
+                }
+            }
+        }
+    }
+    for (creature1 = m_Creatures.head; creature1 != NULL; creature1 = creature1->next) {
+        for (creature2 = creature1->next; creature2 != NULL; creature2 = creature2->next) {
+            if ((creature1->ApiFlags & 0x1000) && creature1->ApiDead == 0 && (creature2->ApiFlags & 0x1000) && creature2->ApiDead == 0) {
+                TerrainCharacter *tc1 = (TerrainCharacter *)creature1->TerrCharMem;
+                TerrainCharacter *tc2 = (TerrainCharacter *)creature2->TerrCharMem;
+                h1 = tc1->RadiusVec.y;
+                h2 = tc2->RadiusVec.y;
+                if (h1 + creature1->GetPos().y > creature2->GetPos().y - h2 && creature1->GetPos().y - h1 < h2 + creature2->GetPos().y) {
+                    dv = creature1->GetPos() - creature2->GetPos();
+                    dv.y = 0.0f;
+                    d2 = dv.x * dv.x + dv.z * dv.z;
+                    mindist = tc2->Radius + tc1->Radius;
+                    mindist += mindist;
+                    if (d2 < mindist * mindist) {
+                        d = NuFsqrt(d2);
+                        NuVecNorm((NUVEC *)&dv, (NUVEC *)&dv);
+                        dv.w = 1.0f;
+                        move = mindist - d;
+                        dv.x *= move;
+                    dv.y *= move;
+                    dv.z *= move;
+                        if (creature1->ApiPushPriority < creature2->ApiPushPriority) {
+                            if (creature1->Pushable) {
+                                creature1->PushVel += dv;
+                            }
+                        } else if (creature2->Pushable) {
+                            creature2->PushVel -= dv;
+                        }
+                        if (creature1->ContactDamage != NULL) {
+                            creature2->ApplyContactDamage(creature1, creature1->ContactDamage);
+                        }
+                        if (creature2->ContactDamage != NULL) {
+                            creature1->ApplyContactDamage(creature2, creature2->ContactDamage);
+                        }
+                        creature1->LastTouched = creature2;
+                        creature2->LastTouched = creature1;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x41b670
+void CreatureManager::ProcessCreatureLOS() {
+    Creature *cr0;
+    Creature *cr1;
+    int num_checks = LOSChecksPerFrame;
+    int cr0_inviewrange;
+    int cr1_inviewrange;
+    float cr0_viewdistance;
+    float cr1_viewdistance;
+    VuVec dv;
+    VuVec dir;
+    VuVec vStart;
+
+    if (m_LOSCreatures[0] == NULL) {
+        m_LOSCreatures[0] = m_Creatures.head;
+        m_LOSCreatures[1] = NULL;
+    }
+    m_LOSCreatures[1] = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+    if (num_checks != 0) {
+        while (true) {
+            cr0 = m_LOSCreatures[0];
+            cr1 = m_LOSCreatures[1];
+            if (cr0 == NULL || cr1 == NULL) {
+                break;
+            }
+            if (cr0->TeamId != cr1->TeamId) {
+                vStart = cr0->GetPos();
+                dv.x = cr1->GetPos().x - vStart.x;
+                dv.y = cr1->GetPos().y - (vStart.y + ((TerrainCharacter *)cr0->TerrCharMem)->RadiusVec.y);
+                dv.z = cr1->GetPos().z - vStart.z;
+                dv.y = dv.y + ((TerrainCharacter *)cr1->TerrCharMem)->RadiusVec.y;
+                cr0_viewdistance = cr0->cdata->VIEWDISTANCE;
+                cr1_viewdistance = cr1->cdata->VIEWDISTANCE;
+                float fMagSqr = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
+                if (cr0_viewdistance * cr0_viewdistance <= fMagSqr || cr0->cdata->MAX_VIEWHEIGHT <= dv.y || dv.y <= cr0->cdata->MIN_VIEWHEIGHT) {
+                    cr0_inviewrange = 0;
+                } else {
+                    cr0_inviewrange = 1;
+                }
+                if (cr1_viewdistance * cr1_viewdistance <= fMagSqr || cr1->cdata->MAX_VIEWHEIGHT <= dv.y || dv.y <= cr1->cdata->MIN_VIEWHEIGHT) {
+                    cr1_inviewrange = 0;
+                } else {
+                    cr1_inviewrange = 1;
+                }
+                if (cr0_inviewrange == 0 && cr1_inviewrange == 0) {
+                    m_LOSTable[cr0->m_id] &= ~((unsigned __int64)1 << cr1->m_id);
+                    m_LOSTable[cr1->m_id] &= ~((unsigned __int64)1 << cr0->m_id);
+                } else {
+                    VuVec v = dv;
+                        float fMag;
+                        VU_MAGNITUDE(v, fMag)
+                    dir = dv * (1.0f / fMag);
+                    DynoRay Ray;
+                    RayResult Result;
+                    Ray.Origin = vStart;
+                    Ray.Normal = dir;
+                    Ray.Length = fMag;
+                    Ray.MinTime = 0.0f;
+                    Ray.MaxTime = fMag;
+                    if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) == NULL) {
+                        SetLOS(cr0, cr1, cr0_inviewrange);
+                        SetLOS(cr1, cr0, cr1_inviewrange);
+                    } else {
+                        m_LOSTable[cr0->m_id] &= ~((unsigned __int64)1 << cr1->m_id);
+                        m_LOSTable[cr1->m_id] &= ~((unsigned __int64)1 << cr0->m_id);
+                    }
+                    num_checks--;
+                }
+            }
+            m_LOSCreatures[0] = m_LOSCreatures[0]->next;
+            if (m_LOSCreatures[0] == NULL || num_checks == 0) {
+                return;
+            }
+        }
+    }
+}
+
 // FUNCTION: BIONICLE 0x41bd50
 void CreatureManager::KamikazeeCreatures() {
     int KamActive;
@@ -695,4 +1516,13 @@ void CreatureManager::KamikazeeCreatures() {
             }
         }
     }
+}
+
+// FUNCTION: BIONICLE 0x41d2e0
+void CreatureSounds::AttachSounds(short *SoundIds, short NumSoundIds, VARIPTR *Mem, VARIPTR End) {
+    NumSounds = NumSoundIds;
+    Sounds = (short *)((Mem->intaddr + 3) & ~3);
+    Mem->intaddr = (Mem->intaddr + 3) & ~3;
+    Mem->intaddr += NumSounds * 4;
+    NuMemMove(Sounds, SoundIds, NumSounds * 4);
 }

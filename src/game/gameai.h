@@ -24,12 +24,15 @@ struct AiLocatorGroup {
 };
 
 struct AiLocatorGroupSys {
+    /* 0x0000 */ AiLocatorGroup groups[16];
+    /* 0x3780 */ int ngroups;
     void AddLocatorGroup(AISYS_s *aisys, char *Name, int always_create);
     AiLocatorGroup *GetLocatorGroup(char *Name);
     void ReleaseLocator(Creature *cr);
 };
 
 typedef char AiLocatorGroupCheck[sizeof(AiLocatorGroup) == 0x378 ? 1 : -1];
+typedef char AiLocatorGroupSysCheck[sizeof(AiLocatorGroupSys) == 0x3784 ? 1 : -1];
 
 struct GameAI {
     char pad_000[0x10];
@@ -41,6 +44,7 @@ struct GameAI {
     /* 0x1568 */ BIOSPLINE **AiSplines;
     /* 0x156c */ int NumAiSplines;
 
+    int RemapCreatureId(int Id);
     void AssignSplinePath(Creature *cr, char *name, float range);
     int GetAllSplinePaths(char *name, BIOSPLINE **ppSplines, int maxsplines);
 };

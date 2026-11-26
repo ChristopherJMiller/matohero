@@ -44,6 +44,7 @@ struct __declspec(align(16)) VuVec {
 
     /* In place; the addend is a temporary (a copy of it shows in
      * GjkSimplex::ComputeVector). */
+    // FUNCTION: BIONICLE 0x4056e0
     void operator+=(const VuVec &b) {
         x = b.x + x;
         y = b.y + y;
