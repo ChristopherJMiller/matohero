@@ -527,6 +527,7 @@ extern int pc_config_table[];
 void PCSetConfigValue(int index, int value);
 void PCStencilBuffers(int flag);
 void PCReleaseStencilBuffers(void);
+extern int pc_depth_texture_supported;
 }
 
 /* The listed display modes (pointers into the mode array) and their count (names ours). */

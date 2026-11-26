@@ -36,7 +36,18 @@ struct PC_SHADER_HEADER {
 
 struct PC_SHADER_PARAMETER_ENTRY {
     PC_SHADER_PARAMETER_LOCAL param;
-    int unknown_0c;
+    PC_SHADER_PARAMETER_ENTRY *next; /* the next active parameter (see PCSHADEROBJECT::active) */
+};
+
+/* One of the 98 shader parameters the engine knows (table at 0x636f60; layout ours): the
+ * name it has in the shader, its flags, and the default value uploaded for it. */
+struct PCSHADERSEMANTIC {
+    const char *name;
+    int unknown_04;
+    int unknown_08;
+    unsigned int flags; /* bit 0: found in the vertex shader, bit 1: in the pixel shader */
+    int unknown_10;
+    float value[16];
 };
 
 #include <windows.h>
@@ -46,7 +57,7 @@ struct PCSHADEROBJECT {
     IUnknown *vertex_shader;
     IUnknown *pixel_shader;
     PC_SHADER_PARAMETER_ENTRY params[98];
-    int unknown_634;
+    PC_SHADER_PARAMETER_ENTRY *active; /* the parameters the shader uses, chained by next */
     int unknown_638;
     int *unknown_63c; /* reference counted at +4 */
 };
@@ -67,6 +78,8 @@ struct PC_SHADER_MANAGER_VIEW {
     PCSHADEROBJECT *AllocateSlot(void);
     PCSHADEROBJECT *FindOrCreateShader(int a, int b, int c);
 };
+
+extern PCSHADERSEMANTIC pc_shader_semantics[98];
 
 void NuShaderObjectUnInit(PCSHADEROBJECT *obj);
 void PCShaderBind(PCSHADEROBJECT *obj);

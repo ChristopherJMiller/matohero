@@ -144,3 +144,64 @@ void *DisplayListCreateSkinTransformPS(VARIPTR *buff, NUMTX *mtx, DEFORMERWEIGHT
     }
     return start.voidptr;
 }
+
+/* The two halves of the PC's item buffer, the bytes used of the current half, the most
+ * ever used, the size of a half and which half is current (names ours). */
+// GLOBAL: BIONICLE 0x3492e3c
+unsigned int render_buffer_a;
+
+// GLOBAL: BIONICLE 0x3492e40
+unsigned int render_buffer_used;
+
+// GLOBAL: BIONICLE 0x3492e44
+unsigned int render_buffer_peak;
+
+// GLOBAL: BIONICLE 0x3492e48
+unsigned int render_buffer_b;
+
+// GLOBAL: BIONICLE 0x3492e4c
+unsigned int render_buffer_size;
+
+// GLOBAL: BIONICLE 0x3492e50
+int render_buffer_current;
+
+/* Points the item buffer at the current half, 16-byte aligned (name ours). */
+// FUNCTION: BIONICLE 0x5560c0
+static void RenderBufferSelect(void) {
+    switch (render_buffer_current) {
+    case 0:
+        render_buffer.intaddr = render_buffer_a;
+        render_buffer_end.intaddr = render_buffer_a + render_buffer_size;
+        break;
+    case 1:
+        render_buffer.intaddr = render_buffer_b;
+        render_buffer_end.intaddr = render_buffer_b + render_buffer_size;
+        break;
+    }
+    if ((render_buffer.intaddr & 0xf) != 0) {
+        render_buffer.intaddr = (render_buffer.intaddr + 0xf) & 0xfffffff0;
+    }
+}
+
+/* End of the frame's items: records how much of the half was used (hanging if it overran)
+ * and flips to the other half (name ours). */
+// FUNCTION: BIONICLE 0x556120
+void RenderBufferSwap(void) {
+    switch (render_buffer_current) {
+    case 0:
+        render_buffer_used = render_buffer.intaddr - render_buffer_a;
+        break;
+    case 1:
+        render_buffer_used = render_buffer.intaddr - render_buffer_b;
+        break;
+    }
+    if (render_buffer_used > render_buffer_peak) {
+        render_buffer_peak = render_buffer_used;
+    }
+    if (render_buffer_used > render_buffer_size) {
+        for (;;) {
+        }
+    }
+    render_buffer_current = (render_buffer_current + 1) % 2;
+    RenderBufferSelect();
+}

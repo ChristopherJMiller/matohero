@@ -492,6 +492,19 @@ void MenuRegisterSoundFX(int move, int select, int back, int noentry) {
     MENUSFX_MENUNOENTRY = noentry;
 }
 
+/* Remembers the cursor position in the menu's type, for those that keep one. */
+// FUNCTION: BIONICLE 0x522130
+void MenuSaveMemory(MENU *menu) {
+    if (menu->menu != -1) {
+        if (MenuInfo[menu->menu].memory_x != -1) {
+            MenuInfo[menu->menu].memory_x = menu->x;
+        }
+        if (MenuInfo[menu->menu].memory_y != -1) {
+            MenuInfo[menu->menu].memory_y = menu->y;
+        }
+    }
+}
+
 // FUNCTION: BIONICLE 0x522180
 MENU *NewMenu(int menucode, int y, int level) {
     MENU *menu;
@@ -593,6 +606,82 @@ MENU *NewMenu(int menucode, int y, int level) {
     MenuAlpha = 0.0f;
     MenuA = 0;
     return NULL;
+}
+
+/* Leaves the current menu, with its exit function, and returns to the one below: that one's
+ * enter function runs again. Without a menu left, the keyboard override goes. */
+// FUNCTION: BIONICLE 0x5223f0
+void BackupMenu(void) {
+    MENU *menu;
+    MENU *child;
+
+    child = &GameMenu[GameMenuLevel];
+    if (MenuInfo[child->menu].exitfn != NULL) {
+        MenuInfo[child->menu].exitfn(child);
+    }
+    if (child->menu != -1) {
+        if (MenuInfo[child->menu].memory_x != -1) {
+            MenuInfo[child->menu].memory_x = child->x;
+        }
+        if (MenuInfo[child->menu].memory_y != -1) {
+            MenuInfo[child->menu].memory_y = child->y;
+        }
+    }
+    GameMenuLevel--;
+    child->menu = -1;
+    child->dummy = 0;
+    child->post = 0;
+    child->pre = 1;
+    menu = &GameMenu[GameMenuLevel];
+    menu->pre = 1;
+    menu->dummy = 1;
+    menu->sfx = MENUSFX_MENUBACK;
+    menu->init = 0;
+    menu->next_menu = 0;
+    menu->menu_time = 0.0f;
+    if (menu->menu != -1) {
+        if (MenuInfo[menu->menu].enterfn != NULL) {
+            MenuInfo[menu->menu].enterfn(menu);
+        }
+    }
+    MenuAlpha = 0.0f;
+    MenuA = 0;
+    if (GameMenuLevel == 0) {
+        PcInput_SetKeyboardUiOverride(-1);
+    }
+}
+
+/* BackupMenu without the enter function of the menu returned to (and, if the level is 0
+ * before the call, without doing anything). */
+// FUNCTION: BIONICLE 0x5224f0
+void BackupMenuNoFn(void) {
+    MENU *menu;
+    MENU *child;
+
+    if (GameMenuLevel != 0) {
+        child = &GameMenu[GameMenuLevel];
+        if (MenuInfo[child->menu].exitfn != NULL) {
+            MenuInfo[child->menu].exitfn(child);
+        }
+        MenuSaveMemory(child);
+        GameMenuLevel--;
+        child->menu = -1;
+        child->dummy = 0;
+        child->post = 0;
+        child->pre = 1;
+        menu = &GameMenu[GameMenuLevel];
+        menu->pre = 1;
+        menu->dummy = 1;
+        menu->sfx = MENUSFX_MENUBACK;
+        menu->init = 0;
+        menu->next_menu = 0;
+        menu->menu_time = 0.0f;
+        if (GameMenuLevel == 0) {
+            PcInput_SetKeyboardUiOverride(-1);
+        }
+        MenuAlpha = 0.0f;
+        MenuA = 0;
+    }
 }
 
 // FUNCTION: BIONICLE 0x5225b0
@@ -1174,4 +1263,10 @@ int MenuInMemoryCard(void) {
         return 1;
     }
     return 0;
+}
+
+/* A menu entry's text, at the menu's current alpha. */
+// FUNCTION: BIONICLE 0x524f60
+void DrawMenuEntry(MENU *menu, char *txt) {
+    DrawMenuEntryEx(menu, txt, MenuA);
 }

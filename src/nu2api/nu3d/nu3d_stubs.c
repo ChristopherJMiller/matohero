@@ -62,11 +62,6 @@ int PS2_SREZ_W = 4096;
 // GLOBAL: BIONICLE 0x616be4
 int PS2_SREZ_H = 4096;
 
-/* nuwater.c (PC): theta_step = speed * 0.1. */
-// STUB: BIONICLE 0x58baf0
-void NuWaterSpeed(float speed) {
-}
-
 
 
 // STUB: BIONICLE 0x53b5a0
@@ -88,11 +83,6 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
  * position and its distance along the view direction (name ours). */
 // STUB: BIONICLE 0x533560
 void NuRndrUpdateCameraPlane(void) {
-}
-
-/* pc/nugobj.c: releases a geometry's buffers (name ours). */
-// STUB: BIONICLE 0x558670
-void NuPCGeomRelease(void *geom) {
 }
 
 /* The PC shader data for a vertex shader id (name ours). */
@@ -137,12 +127,6 @@ void NuRndrStencilShadows(void) {
 void NuRndrFlushPrims(void) {
 }
 
-/* The camera of a shadow-casting light, or -1 if there isn't one (name ours). */
-// STUB: BIONICLE 0x558240
-int NuRndrGetShadowCamera(int index, NUCAMERA *camera) {
-    return -1;
-}
-
 /* Whether stencil shadows are on: a check of PC device and option flags (name ours). */
 // STUB: BIONICLE 0x558140
 int NuRndrShadowsEnabled(void) {
@@ -174,11 +158,6 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
 
 
 
-
-/* pc/nugobj.c */
-// STUB: BIONICLE 0x5586d0
-void NuGobjDestroy(NUGOBJ *gobj) {
-}
 
 /* nurndr_gen.c: draws a matrix's axes as arrows (debug) */
 // STUB: BIONICLE 0x543f50

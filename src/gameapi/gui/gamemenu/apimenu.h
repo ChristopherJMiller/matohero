@@ -144,10 +144,17 @@ void MenuSetPulsateSpeed(float speed);
 void MenuReset(void);
 void MenuRegisterSoundFX(int move, int select, int back, int noentry);
 MENU *NewMenu(int menucode, int y, int level);
+void MenuSaveMemory(MENU *menu);
+void BackupMenu(void);
+void BackupMenuNoFn(void);
 void MenuRepeat(int *key, int *out, float *time, unsigned char *count, float delay, float frametime);
 int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bits, unsigned int l_bits_db, float frametime, int BUTTON_MENUSELECT, int BUTTON_MENUCANCEL, int BUTTON_START, int BUTTON_SELECT);
 void DrawMenuHeader(void);
 void DrawMenuEntryEx(MENU *menu, char *txt, unsigned char alpha);
+void DrawMenuEntry(MENU *menu, char *txt);
+
+/* apisave.c */
+unsigned int ChecksumSaveData(void *data, int size);
 void DrawMenu(int paused);
 void MenuEnterSave(MENU *menu);
 void APIMenuDrawGameState(float x, float y, int highlight, int slot);

@@ -48,16 +48,7 @@ extern int nurndr_pixel_height;
 extern int PS2_VCNTR_X;
 extern int PS2_VCNTR_Y;
 
-/* The NVIDIA driver's details, if it's an NVIDIA card (pc/nvcpl, not decompiled yet; the
- * layout's names are ours). */
-struct PC_NV_DRIVER_INFO {
-    int unknown_00[4];
-    int version;      /* +0x10: 0 unknown */
-    int unknown_14[2];
-    int level;        /* +0x1c */
-    unsigned int flags; /* +0x20 */
-};
-PC_NV_DRIVER_INFO *PCQueryNvidiaDriver(void);
+#include "nvcpl.h"
 
 /* Writes nuconfig.txt (game code: a wrapper of 0x528bc0; name ours). */
 extern "C" void PCWriteNuConfig(void);
@@ -4184,7 +4175,7 @@ extern int pc_shadow_map_supported;
 extern int pc_extra_targets_enabled;
 extern int pc_extra_targets_supported;
 extern int pc_depth_texture_enabled;
-extern int pc_depth_texture_supported;
+extern "C" int pc_depth_texture_supported;
 extern int pc_feature_3513dd0;
 extern int pc_feature_3513e3c;
 
@@ -4753,12 +4744,12 @@ extern "C" void PCDetectHardwareFeatures(void) {
     } else {
         pc_nv_driver = PCQueryNvidiaDriver();
         if (pc_nv_driver != NULL) {
-            if (pc_nv_driver->level >= 2 && (pc_nv_driver->flags & 0x10000000) && !(pc_nv_driver->flags & 4)) {
+            if (pc_nv_driver->sli_gpu_count >= 2 && (pc_nv_driver->sli_flags & 0x10000000) && !(pc_nv_driver->sli_flags & 4)) {
                 pc_nv_driver_ok = 1;
             } else {
                 pc_nv_driver_ok = 0;
             }
-            switch (pc_nv_driver->version) {
+            switch (pc_nv_driver->aa_mode) {
             case 0:
                 pc_unknown_618af4 = -1;
                 break;

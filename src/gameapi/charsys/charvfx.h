@@ -14,6 +14,21 @@ struct charvfxpoi_s {
 };
 typedef charvfxpoi_s CHARVFXPOI;
 
+/* A tracking effect a character has running (0x48 bytes; the PS2's CHARVFXHNDL): the matrix
+ * it follows, the effect's key, which effect and point of interest, and flags. */
+struct charvfxhndl_s {
+    NUMTX mtx;
+    int key;
+    short vfx_id;
+    unsigned char poi_id;
+    unsigned char used : 1;
+    unsigned char active : 1;
+    unsigned char once : 1;
+    unsigned char unused : 5;
+};
+typedef charvfxhndl_s CHARVFXHNDL;
+
+void charvfxAddTrackingEffect(CHARVFXHNDL *hndls, int vfx_id, int poi_id, NUMTX *mtx, int once);
 void charvfxPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
 
 #endif

@@ -19,6 +19,9 @@
 // LIBRARY: BIONICLE 0x5b4c0e
 // sprintf
 
+// LIBRARY: BIONICLE 0x5b4ca5
+// printf
+
 // LIBRARY: BIONICLE 0x5b5349
 // `eh vector destructor iterator'
 
