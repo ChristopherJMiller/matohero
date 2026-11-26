@@ -96,7 +96,6 @@ void Nidhiki_MoveToRandomAttackLocator() {
 
 // FUNCTION: BIONICLE 0x4117d0
 void Nidhiki_AttackOpponent(int shots_requested) {
-    VuVec facing;
     VuVec to_opp;
     float fMag;
     float fDot;
@@ -105,20 +104,21 @@ void Nidhiki_AttackOpponent(int shots_requested) {
         Timer = 0.0f;
     }
     if (AttackAnim != -1) {
-        int anim = CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim;
-        if (CurrentBoss->CharInst->cur_state.state == anim) {
+        if (CurrentBoss->CharInst->cur_state.state == CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim) {
             return;
         }
-        if (CurrentBoss->CharInst->next_state.state == anim) {
+        if (CurrentBoss->CharInst->next_state.state == CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim) {
             return;
         }
         AttackAnim = -1;
     }
     CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
-    facing = *(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0];
-    to_opp.x = CurrentBoss->GetPos().x - CurrentBoss->Opponent->GetPos().x;
-    to_opp.y = CurrentBoss->GetPos().y - CurrentBoss->Opponent->GetPos().y;
-    to_opp.z = CurrentBoss->GetPos().z - CurrentBoss->Opponent->GetPos().z;
+    VuVec facing(*(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0]);
+    VuVec *op = &CurrentBoss->Opponent->GetPos();
+    to_opp.x = CurrentBoss->GetPos().x - op->x;
+    to_opp.y = CurrentBoss->GetPos().y - op->y;
+    to_opp.z = CurrentBoss->GetPos().z - op->z;
+    VU_MAGNITUDE(to_opp, fMag)
     NuVecNorm((NUVEC *)&facing, (NUVEC *)&facing);
     facing.w = 1.0f;
     NuVecNorm((NUVEC *)&to_opp, (NUVEC *)&to_opp);
@@ -128,11 +128,11 @@ void Nidhiki_AttackOpponent(int shots_requested) {
     }
     fDot = facing.x * to_opp.x + facing.y * to_opp.y + facing.z * to_opp.z;
     if (!(fDot < 0.9f) && Timer == 0.0f) {
-        CurrentBoss->AttackMode = (NuRandFloat() >= 0.5f);
+        CurrentBoss->AttackMode = (NuFloatRand(NULL) < 0.5f) ? 0 : 1;
         if (ShotCount >= shots_requested) {
+            SubPhase++;
             CurrentBoss->AllowedToTurnWhilstAnimLocked = 0;
             ShotCount = 0;
-            SubPhase++;
             Timer = -1.0f;
             return;
         }
@@ -201,15 +201,9 @@ next:
         }
         break;
     }
-    if (SubPhase == 2) {
-        if (Summoned != 0) {
-            goto after;
-        }
-    } else if (SubPhase != 3) {
-        goto after;
+    if ((SubPhase == 2 && Summoned == 0) || SubPhase == 3) {
+        SubPhase = 0;
     }
-    SubPhase = 0;
-after:
     if (GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossConstraction", NULL) == 1.0f) {
         Phase++;
         SubPhase = 0;

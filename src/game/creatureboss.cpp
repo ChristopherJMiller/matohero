@@ -6,6 +6,8 @@
 void BossDamageMessage() {
     float count;
 
-    count = GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossDamage", NULL) + 1.0f;
+    // STRING: BIONICLE 0x5c8768
+    count = GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossDamage", NULL);
+    count++;
     SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossDamage", count, NULL);
 }

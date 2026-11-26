@@ -159,8 +159,8 @@ void Sidorak_TauntOpponent(float vulnerable_time) {
 
 // FUNCTION: BIONICLE 0x414990
 void Sidorak_AttackOpponent(int shots_requested) {
-    VuVec facing;
     VuVec to_opp;
+    float fMag;
     float fDot;
     float rnd;
     int health;
@@ -200,13 +200,13 @@ void Sidorak_AttackOpponent(int shots_requested) {
             if (BeckonMode != 0) {
                 return;
             }
-            if (CurrentBoss->Health > 2) {
+            if (CurrentBoss->Health >= 3) {
                 return;
             }
             if (AttackAnim != CurrentBoss->cdata->Attacks[2].Anim) {
                 return;
             }
-            if (NuRandFloat() < 0.4f) {
+            if (NuFloatRand(NULL) < 0.4f) {
                 BeckonMode = 2;
                 return;
             }
@@ -216,10 +216,12 @@ void Sidorak_AttackOpponent(int shots_requested) {
         AttackAnim = -1;
     }
     CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
-    facing = *(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0];
-    to_opp.x = CurrentBoss->GetPos().x - CurrentBoss->Opponent->GetPos().x;
-    to_opp.y = CurrentBoss->GetPos().y - CurrentBoss->Opponent->GetPos().y;
-    to_opp.z = CurrentBoss->GetPos().z - CurrentBoss->Opponent->GetPos().z;
+    VuVec facing(*(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0]);
+    VuVec *op = &CurrentBoss->Opponent->GetPos();
+    to_opp.x = CurrentBoss->GetPos().x - op->x;
+    to_opp.y = CurrentBoss->GetPos().y - op->y;
+    to_opp.z = CurrentBoss->GetPos().z - op->z;
+    VU_MAGNITUDE(to_opp, fMag)
     NuVecNorm((NUVEC *)&facing, (NUVEC *)&facing);
     facing.w = 1.0f;
     NuVecNorm((NUVEC *)&to_opp, (NUVEC *)&to_opp);
@@ -232,21 +234,21 @@ void Sidorak_AttackOpponent(int shots_requested) {
         if (BeckonMode == 1) {
             BeckonMode = 0;
         }
-        rnd = NuRandFloat();
+        rnd = NuFloatRand(NULL);
         if (BeckonMode == 3) {
             rnd = rnd + rnd;
         } else {
             rnd = rnd * 3.0f;
         }
-        if (rnd <= 1.0f) {
-            CurrentBoss->AttackMode = 0;
-        } else {
+        if (rnd > 1.0f) {
             CurrentBoss->AttackMode = 1;
+        } else {
+            CurrentBoss->AttackMode = 0;
         }
         if (ShotCount >= shots_requested) {
+            SubPhase++;
             CurrentBoss->AllowedToTurnWhilstAnimLocked = 0;
             ShotCount = 0;
-            SubPhase++;
             Timer = -1.0f;
             return;
         }

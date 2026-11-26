@@ -73,11 +73,11 @@ void Vorahk_MoveToLocator(AILOCATOR *locator, float range) {
     locator_pos.y = vIn.y;
     locator_pos.z = vIn.z;
     locator_pos.w = 1.0f;
-    if (5.0f < fabsf(locator_pos.y - CurrentBoss->GetPos().y)) {
-        CurrentBoss->GetPos().x = locator_pos.x;
-        CurrentBoss->GetPos().y = locator_pos.y;
-        CurrentBoss->GetPos().z = locator_pos.z;
-        CurrentBoss->GetPos().w = 1.0f;
+    float d = locator_pos.y - CurrentBoss->GetPos().y;
+    float result;
+    *(int *)&result = *(int *)&d & 0x7fffffff;
+    if (result > 5.0f) {
+        CurrentBoss->GetPos() = locator_pos;
     }
     if (VuVecDistSqr(&locator_pos, &CurrentBoss->GetPos()) < range * range) {
         SubPhase++;
@@ -156,7 +156,6 @@ void Vorahk_TauntOpponent(float vulnerable_time) {
 
 // FUNCTION: BIONICLE 0x415a20
 void Vorahk_AttackOpponent(int shots_requested) {
-    VuVec facing;
     VuVec to_opp;
     float fMag;
     float fDot;
@@ -165,20 +164,20 @@ void Vorahk_AttackOpponent(int shots_requested) {
         Timer = 0.0f;
     }
     if (AttackAnim != -1) {
-        int anim = CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim;
-        if (CurrentBoss->CharInst->cur_state.state == anim) {
+        if (CurrentBoss->CharInst->cur_state.state == CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim) {
             return;
         }
-        if (CurrentBoss->CharInst->next_state.state == anim) {
+        if (CurrentBoss->CharInst->next_state.state == CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim) {
             return;
         }
         AttackAnim = -1;
     }
     CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
-    facing = *(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0];
-    to_opp.x = CurrentBoss->GetPos().x - CurrentBoss->Opponent->GetPos().x;
-    to_opp.y = CurrentBoss->GetPos().y - CurrentBoss->Opponent->GetPos().y;
-    to_opp.z = CurrentBoss->GetPos().z - CurrentBoss->Opponent->GetPos().z;
+    VuVec facing(*(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0]);
+    VuVec *op = &CurrentBoss->Opponent->GetPos();
+    to_opp.x = CurrentBoss->GetPos().x - op->x;
+    to_opp.y = CurrentBoss->GetPos().y - op->y;
+    to_opp.z = CurrentBoss->GetPos().z - op->z;
     VU_MAGNITUDE(to_opp, fMag)
     NuVecNorm((NUVEC *)&facing, (NUVEC *)&facing);
     facing.w = 1.0f;
@@ -189,22 +188,22 @@ void Vorahk_AttackOpponent(int shots_requested) {
     }
     fDot = facing.x * to_opp.x + facing.y * to_opp.y + facing.z * to_opp.z;
     if (!(fDot < 0.9f) && Timer == 0.0f) {
-        if (fMag >= LongRangeAttackDistance) {
-            if (Difficulty < 2) {
-                CurrentBoss->AttackMode = 3;
-                shots_requested = (int)((float)shots_requested * 1.5f);
+        if (fMag < LongRangeAttackDistance) {
+            if (Difficulty == 0 || Difficulty == 2) {
+                CurrentBoss->AttackMode = 1;
             } else {
-                CurrentBoss->AttackMode = 2;
+                CurrentBoss->AttackMode = 0;
             }
-        } else if (Difficulty == 0 || Difficulty == 2) {
-            CurrentBoss->AttackMode = 1;
+        } else if (Difficulty < 2) {
+            CurrentBoss->AttackMode = 3;
+            shots_requested = (int)((float)shots_requested * 1.5f);
         } else {
-            CurrentBoss->AttackMode = 0;
+            CurrentBoss->AttackMode = 2;
         }
         if (ShotCount >= shots_requested) {
+            SubPhase++;
             CurrentBoss->AllowedToTurnWhilstAnimLocked = 0;
             ShotCount = 0;
-            SubPhase++;
             Timer = -1.0f;
             return;
         }
@@ -218,7 +217,6 @@ void Vorahk_AttackOpponent(int shots_requested) {
 
 // FUNCTION: BIONICLE 0x415ce0
 void Vorahk_ProcessPreConstraction() {
-    char *name;
     int wave;
 
     if (GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossWave", NULL) == 0.0f) {
@@ -237,22 +235,28 @@ void Vorahk_ProcessPreConstraction() {
     SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossWave", 0.0f, NULL);
 next:
     CurrentBoss->Invulnerable = 1;
-    if (SubPhase == 0) {
-        if (Phase == 0) {
+    switch (SubPhase) {
+    case 0:
+        switch (Phase) {
+        case 0:
             // STRING: BIONICLE 0x5c89cc
-            name = "WindowLeft";
-        } else if (Phase == 2) {
+            Vorahk_MoveToAttackLocator("WindowLeft");
+            break;
+        case 2:
             // STRING: BIONICLE 0x5c89d8
-            name = "WindowRight";
-        } else if (Phase == 4) {
+            Vorahk_MoveToAttackLocator("WindowRight");
+            break;
+        case 4:
             // STRING: BIONICLE 0x5c89e4
-            name = "WindowMiddle";
-        } else {
+            Vorahk_MoveToAttackLocator("WindowMiddle");
+            break;
+        default:
             goto after;
         }
-        Vorahk_MoveToAttackLocator(name);
-    } else if (SubPhase == 1) {
+        break;
+    case 1:
         Vorahk_AttackOpponent(1);
+        break;
     }
     if (SubPhase == 2) {
         SubPhase = 0;
@@ -291,21 +295,19 @@ void Vorahk_ProcessConstraction() {
 // FUNCTION: BIONICLE 0x415f30
 void Vorahk_ProcessStairs() {
     AILOCATOR *locator;
-    char *name;
 
-    if (SubPhase == 0) {
+    switch (SubPhase) {
+    case 0:
         // STRING: BIONICLE 0x5c89f4
-        name = "Upstairs";
-    } else {
-        if (SubPhase != 1) {
-            goto done;
-        }
+        locator = AIPathFindLocator(AiSys, "Upstairs");
+        Vorahk_MoveToLocator(locator, 5.0f);
+        break;
+    case 1:
         // STRING: BIONICLE 0x5c8a00
-        name = "Downstairs";
+        locator = AIPathFindLocator(AiSys, "Downstairs");
+        Vorahk_MoveToLocator(locator, 5.0f);
+        break;
     }
-    locator = AIPathFindLocator(AiSys, name);
-    Vorahk_MoveToLocator(locator, 5.0f);
-done:
     if (SubPhase == 2) {
         Phase++;
         SubPhase = 0;

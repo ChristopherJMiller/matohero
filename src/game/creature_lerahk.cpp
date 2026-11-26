@@ -162,7 +162,6 @@ void Lerahk_TauntOpponent(float vulnerable_time) {
 
 // FUNCTION: BIONICLE 0x4134d0
 void Lerahk_AttackOpponent(int shots_requested) {
-    VuVec facing;
     VuVec to_opp;
     float fMag;
     float fDot;
@@ -171,20 +170,20 @@ void Lerahk_AttackOpponent(int shots_requested) {
         Timer = 0.0f;
     }
     if (AttackAnim != -1) {
-        int anim = CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim;
-        if (CurrentBoss->CharInst->cur_state.state == anim) {
+        if (CurrentBoss->CharInst->cur_state.state == CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim) {
             return;
         }
-        if (CurrentBoss->CharInst->next_state.state == anim) {
+        if (CurrentBoss->CharInst->next_state.state == CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Anim) {
             return;
         }
         AttackAnim = -1;
     }
     CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
-    facing = *(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0];
-    to_opp.x = CurrentBoss->GetPos().x - CurrentBoss->Opponent->GetPos().x;
-    to_opp.y = CurrentBoss->GetPos().y - CurrentBoss->Opponent->GetPos().y;
-    to_opp.z = CurrentBoss->GetPos().z - CurrentBoss->Opponent->GetPos().z;
+    VuVec facing(*(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0]);
+    VuVec *op = &CurrentBoss->Opponent->GetPos();
+    to_opp.x = CurrentBoss->GetPos().x - op->x;
+    to_opp.y = CurrentBoss->GetPos().y - op->y;
+    to_opp.z = CurrentBoss->GetPos().z - op->z;
     VU_MAGNITUDE(to_opp, fMag)
     NuVecNorm((NUVEC *)&facing, (NUVEC *)&facing);
     facing.w = 1.0f;
@@ -195,22 +194,22 @@ void Lerahk_AttackOpponent(int shots_requested) {
     }
     fDot = facing.x * to_opp.x + facing.y * to_opp.y + facing.z * to_opp.z;
     if (!(fDot < 0.9f) && Timer == 0.0f) {
-        if (fMag >= LongRangeAttackDistance) {
-            if (Difficulty < 2) {
-                CurrentBoss->AttackMode = 3;
-                shots_requested = (int)((float)shots_requested * 1.5f);
+        if (fMag < LongRangeAttackDistance) {
+            if (Difficulty == 0 || Difficulty == 2) {
+                CurrentBoss->AttackMode = 1;
             } else {
-                CurrentBoss->AttackMode = 2;
+                CurrentBoss->AttackMode = 0;
             }
-        } else if (Difficulty == 0 || Difficulty == 2) {
-            CurrentBoss->AttackMode = 1;
+        } else if (Difficulty < 2) {
+            CurrentBoss->AttackMode = 3;
+            shots_requested = (int)((float)shots_requested * 1.5f);
         } else {
-            CurrentBoss->AttackMode = 0;
+            CurrentBoss->AttackMode = 2;
         }
         if (ShotCount >= shots_requested) {
+            SubPhase++;
             CurrentBoss->AllowedToTurnWhilstAnimLocked = 0;
             ShotCount = 0;
-            SubPhase++;
             Timer = -1.0f;
             return;
         }
@@ -240,8 +239,8 @@ void Lerahk_Wait() {
     }
     if (Timer > 0.0f) {
         if (ProcessTimer(Timer) != 0) {
-            SubPhase++;
             Timer = -1.0f;
+            SubPhase++;
         }
     }
 }
