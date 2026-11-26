@@ -487,6 +487,7 @@ struct LevelManager : Thing {
     void FindCheckpoints(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void FindEdgeCollision(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, struct TerrainCharacter *Char);
     void ProcessContextMovement();
     void ProcessPointsOfInterest();
     void ProcessShootable();

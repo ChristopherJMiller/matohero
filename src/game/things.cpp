@@ -1,5 +1,23 @@
 #include "things.h"
 #include "gamesys.h"
+#include "gamemgr.h"
+#include "jiggy.h"
+#include "soundmgr.h"
+#include "download.h"
+#include "cutscn.h"
+#include "effectsmgr.h"
+#include "gameai.h"
+#include "scenemgr.h"
+#include "frontend.h"
+#include "creaturemgr.h"
+#include "target.h"
+#include "WeaponManager.h"
+#include "creature.h"
+#include "pickup.h"
+#include "help.h"
+#include "camera.h"
+#include "debug.h"
+#include "credits.h"
 
 extern "C" {
 #include "nutimebar.h"
@@ -23,6 +41,162 @@ static int AddThingAfterCount;
 int tbThings;
 // GLOBAL: BIONICLE 0x69b2d0
 int tbThingIx;
+
+/* The sizes AddOnceOnlyThings, AddLevelExtraThing and AddLevelOnlyThings allocate. */
+typedef char check_size_SoundManager[sizeof(SoundManager) == 0x1d0 ? 1 : -1];
+typedef char check_size_DownloadManager[sizeof(DownloadManager) == 0x4100 ? 1 : -1];
+typedef char check_size_CutSceneManager[sizeof(CutSceneManager) == 0x10c0 ? 1 : -1];
+typedef char check_size_EffectsManager[sizeof(EffectsManager) == 0x1cf0 ? 1 : -1];
+typedef char check_size_SceneManager[sizeof(SceneManager) == 0x28 ? 1 : -1];
+typedef char check_size_CreatureManager[sizeof(CreatureManager) == 0x23a8 ? 1 : -1];
+typedef char check_size_TargetManager[sizeof(TargetManager) == 0x6a0 ? 1 : -1];
+typedef char check_size_WeaponManager[sizeof(WeaponManager) == 0x93b0 ? 1 : -1];
+typedef char check_size_FPSPlayer[sizeof(FPSPlayer) == 0x1fc0 ? 1 : -1];
+typedef char check_size_LevelManager[sizeof(LevelManager) == 0x2200 ? 1 : -1];
+typedef char check_size_PickupManager[sizeof(PickupManager) == 0x1e80 ? 1 : -1];
+typedef char check_size_Help[sizeof(Help) == 0x220 ? 1 : -1];
+typedef char check_size_RadarManager[sizeof(RadarManager) == 0x1c4 ? 1 : -1];
+typedef char check_size_Camera[sizeof(Camera) == 0x1f0 ? 1 : -1];
+typedef char check_size_FrontEnd[sizeof(FrontEnd) == 0x4060 ? 1 : -1];
+typedef char check_size_DbugCamera2[sizeof(DbugCamera2) == 0xa4 ? 1 : -1];
+
+extern char *DAT_006509e8; /* the level's data (leveldata_s) */
+int NuStrICmp(char *a, char *b);
+
+/* Inlined where the original calls it (the PS2's AddThing): the thing goes in the list,
+ * and the ones it asked to follow it (AddThingAfterThis) are skipped over. */
+static __forceinline void AddThing(Thing *Summit) {
+    if (Summit != NULL && NumThings < 75) {
+        Things[NumThings] = Summit;
+        NumThings++;
+    }
+    NumThings += AddThingAfterCount;
+    AddThingAfterCount = 0;
+}
+
+// FUNCTION: BIONICLE 0x4ac0f0
+void AddOnceOnlyThings(VARIPTR *Pntr, VARIPTR *End) {
+    NumThings = 0;
+    AddThingAfterCount = 0;
+    // STRING: BIONICLE 0x5d8b00
+    Game.MemWatchStart("TimingBars");
+    tbThings = NuTimeBarCreateSet(NULL);
+    Game.MemWatchStop();
+    // STRING: BIONICLE 0x5d8aec
+    Game.MemWatchStart("Game Manager Code");
+    AddThing(new (1) GameManager(Pntr, End));
+    Game.MemWatchStop();
+    if (Game.GenFlags[0x2a] == 0) {
+        // STRING: BIONICLE 0x5d8ad8
+        Game.MemWatchStart("Jiggy Manager Code");
+        AddThing(new (1) JiggyManager(Pntr, End));
+        Game.MemWatchStop();
+    }
+    if (Game.AudioOff == 0) {
+        // STRING: BIONICLE 0x5d8ac4
+        Game.MemWatchStart("Sound Manager Code");
+        AddThing(new (1) SoundManager());
+        Game.MemWatchStop();
+    }
+    // STRING: BIONICLE 0x5d8aac
+    Game.MemWatchStart("Download Manager Code");
+    AddThing(new (1) DownloadManager(Pntr, End));
+    Game.MemWatchStop();
+    // STRING: BIONICLE 0x5d8a94
+    Game.MemWatchStart("Cutscene Manager Code");
+    AddThing(new (1) CutSceneManager(Pntr, End));
+    Game.MemWatchStop();
+    // STRING: BIONICLE 0x5d8a7c
+    Game.MemWatchStart("Effects Manager Code");
+    AddThing(new (1) EffectsManager());
+    Game.MemWatchStop();
+    // STRING: BIONICLE 0x5d8a6c
+    Game.MemWatchStart("game AI code");
+    AddThing(new (1) GameAI());
+    Game.MemWatchStop();
+    // STRING: BIONICLE 0x5d8a5c
+    Game.MemWatchStart("Scene Manager");
+    AddThing(new (1) SceneManager());
+    Game.MemWatchStop();
+    NumOnceOnlyThings = NumThings;
+}
+
+// FUNCTION: BIONICLE 0x4ac680
+void AddLevelExtraThing(leveldata_s *LevData, char *Name, int Param, VARIPTR *Pntr, VARIPTR *End) {
+    // STRING: BIONICLE 0x5d8bb0
+    if (NuStrICmp("HubCode", Name) == 0) {
+    }
+    // STRING: BIONICLE 0x5d8ba0
+    if (NuStrICmp("FrontEndCode", Name) == 0) {
+        Game.MemWatchStart(Name);
+        AddThing(new (1) FrontEnd(LevData, Param, Pntr, End));
+        Game.MemWatchStop();
+    }
+    // STRING: BIONICLE 0x5d8b94
+    if (NuStrICmp("Standard", Name) == 0) {
+        // STRING: BIONICLE 0x5d8b7c
+        Game.MemWatchStart("Creature Manager Code");
+        AddThing(new (1) CreatureManager());
+        Game.MemWatchStop();
+        // STRING: BIONICLE 0x5d8b6c
+        Game.MemWatchStart("Target manager");
+        AddThing(new (1) TargetManager(Pntr, End));
+        Game.MemWatchStop();
+        // STRING: BIONICLE 0x5d8b5c
+        Game.MemWatchStart("Weapon Manager");
+        AddThing(new (1) WeaponManager(Pntr, End));
+        Game.MemWatchStop();
+        // STRING: BIONICLE 0x5d8b50
+        Game.MemWatchStart("FPS Player");
+        AddThing((Thing *)new (1) FPSPlayer(Pntr, End));
+        Game.MemWatchStop();
+        // STRING: BIONICLE 0x5d8b40
+        Game.MemWatchStart("Level Manager");
+        AddThing(new (1) LevelManager(Pntr, End));
+        Game.MemWatchStop();
+        // STRING: BIONICLE 0x5d8b30
+        Game.MemWatchStart("Pickup Manager");
+        AddThing(new (1) PickupManager(Pntr, End));
+        Game.MemWatchStop();
+        Game.MemWatchStart(Name);
+        AddThing(new (1) Help(LevData, Param, Pntr, End));
+        Game.MemWatchStop();
+        if (Game.GenFlags[0xa6] == 0) {
+            // STRING: BIONICLE 0x5d8b24
+            Game.MemWatchStart("Radar mgr");
+            AddThing(new (1) RadarManager(Pntr, End));
+            Game.MemWatchStop();
+        }
+    }
+    // STRING: BIONICLE 0x5d8b1c
+    if (NuStrICmp("Camera", Name) == 0) {
+        // STRING: BIONICLE 0x5d8b0c
+        Game.MemWatchStart("FPS Game cam");
+        AddThing(new (1) Camera(NULL, NULL));
+        Game.MemWatchStop();
+    }
+    if (NuStrICmp("Credits", Name) == 0) {
+        Game.MemWatchStart("Credits");
+        AddThing(new (1) Credits(Pntr, End));
+        Game.MemWatchStop();
+    }
+}
+
+// FUNCTION: BIONICLE 0x4ace50
+void AddLevelOnlyThings(VARIPTR *Pntr, VARIPTR *End) {
+    leveldata_s *Lev = (leveldata_s *)DAT_006509e8;
+    int i;
+
+    for (i = 0; i < Lev->NumLevelExtraThings; i++) {
+        AddLevelExtraThing(Lev, Lev->LevelExtraThingNames[i], Lev->LevelExtraThingParams[i], Pntr, End);
+    }
+    if (GameDebug.Enabled != 0) {
+        // STRING: BIONICLE 0x5d8bb8
+        Game.MemWatchStart("Deb cam2");
+        AddThing(new (1) DbugCamera2());
+        Game.MemWatchStop();
+    }
+}
 
 // FUNCTION: BIONICLE 0x4acf70
 void RemoveTemporaryThings() {

@@ -264,11 +264,12 @@ struct preLoadCSDir {
     preLoadCSDir *Next;
 };
 
-/* The cutscene manager (PS2: CutSceneManager, 0x1140; the PC's is 0x10e0). Play is the
+/* The cutscene manager (PS2: CutSceneManager, 0x1140; the PC's is 0x10c0). Play is the
  * PS2's Trigger(instNUGCUTSCENE *...) (0x420290), Func_420bc0 its by-name Trigger,
  * Func_405800 the inline CinematicInProgress, Find the PS2's GetLevelCutSceneInst(
  * CutSceneInfo *). */
 struct CutSceneManager : Thing {
+    CutSceneManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
     /* 0x08 */ bgprocinfo_s *bgProc;
     /* 0x0c */ CutInfo *LevelCutInfo;
     /* 0x10 */ char CutCamera[8]; /* BaseCamera (0x90 bytes: its Thing part, then ...) */
@@ -313,7 +314,7 @@ struct CutSceneManager : Thing {
     /* 0x10ac */ int CharacterSlot;
     /* 0x10b0 */ VARIPTR *TempBuffPtr;
     /* 0x10b4 */ VARIPTR *TempBuffEnd;
-    char pad_10b8[0x10e0 - 0x10b8];
+    char pad_10b8[0x10c0 - 0x10b8]; /* the original allocates 0x10c0 bytes (AddOnceOnlyThings) */
 
     static CutInfo *GlobalCutInfo;
     static CutInfo *WeaponCutInfo;

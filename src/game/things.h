@@ -4,6 +4,7 @@
 extern "C" {
 #include "nutypes.h"
 #include "nupad.h"
+#include <string.h>
 }
 
 /* game/things.cpp (PS2: Bionicle.ps2/things.cpp): the game's list of "things" (managers,
@@ -44,10 +45,32 @@ enum thingtype {
 
 struct gamepad_s;
 
+/* The level buffer's bump pointer (a stub global, gamesys.h's type). */
+extern VARIPTR *DAT_0064ecd0;
+
 // VTABLE: BIONICLE 0x5c7498
 struct Thing {
     /* 0x00 vtable */
     /* 0x04 */ thingtype Type;
+
+    /* Things come out of the level's buffer (16-byte aligned), zeroed when clear is set;
+     * the deletes are empty. */
+    static void *operator new(unsigned int size, int clear) {
+        void *mem;
+
+        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        DAT_0064ecd0->intaddr += size;
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        if (clear != 0) {
+            memset(mem, 0, size);
+        }
+        return mem;
+    }
+    static void operator delete(void *mem) {
+    }
+    static void operator delete(void *mem, int clear) {
+    }
 
     /* Inline and empty, as the PC's base vtable is (0x5c7498: slots at the exe-wide empty
      * functions, the destructor at 0x4029a0): a derived constructor or destructor inlines

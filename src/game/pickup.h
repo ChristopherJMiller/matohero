@@ -213,6 +213,8 @@ struct PickupManager : Thing {
 
     static void operator delete(void *mem) {
     }
+    static void operator delete(void *mem, int clear) {
+    }
     PickupManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
     virtual ~PickupManager();
     virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);

@@ -2,6 +2,7 @@
 #define SCENEMGR_H
 
 #include "DynoSDK/VuVec.h"
+#include "things.h"
 
 /* game/SceneMgr.cpp (PS2: Bionicle.ps2/SceneMgr.cpp): the scene manager (global SceneMgr,
  * 0x69a838). Only the members other game files call are declared so far. The PS2's static
@@ -12,9 +13,11 @@ struct Geom;
 struct DynoScene;
 struct KdTerrain;
 
-struct SceneManager {
-    char pad_00[0x8];
+struct SceneManager : Thing {
     /* 0x08 */ DynoScene *Scene;
+    char pad_0c[0x28 - 0xc];
+
+    SceneManager();
     void AddShockWave(char *name, VuVec &Pos, TargetInfo *Owner, int DamageFlags);
     void AddTremor(float strength, float inner, float outer, VuVec &Pos);
     void AddShockWave(int Id, VuVec &Pos, TargetInfo *Owner, int DamageFlags);

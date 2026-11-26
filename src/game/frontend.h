@@ -566,6 +566,8 @@ struct FrontEnd : Thing {
 
     static void operator delete(void *mem) {
     }
+    static void operator delete(void *mem, int clear) {
+    }
     FrontEnd(leveldata_s *LevData, int Param, VARIPTR *Buffer, VARIPTR *BufferEnd);
     virtual ~FrontEnd();
     void InitAI();

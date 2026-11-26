@@ -10,6 +10,7 @@ extern "C" {
 #include <string.h>
 #include "DynoSDK/VuVec.h"
 #include "radarmap/radarmap.h"
+#include "things.h"
 
 /* game/creature.cpp (PS2: Bionicle.ps2/creature.cpp): the creature class. Only what
  * creaturemgr.cpp touches is spelled out; the PC's layout is the PS2's up to 0x2c0-ish and
@@ -207,8 +208,7 @@ struct RadarBlip {
 
 /* The radar (PS2: RadarManager, theRadar, a Thing; its file isn't decompiled yet: only the blip
  * call Creature::ProcessMove needs, and what GUI_DrawRadar reads). */
-struct RadarManager {
-    char pad_00[8];
+struct RadarManager : Thing {
     RadarBlip *Blips; /* the list's head (PS2: RadarBlipList Blips: head, tail, count) */
     char pad_0c[8]; /* tail, count */
     GameProgress *prog;
@@ -221,6 +221,7 @@ struct RadarManager {
     float m_HostileRange;
     RadarMap radarMap;
 
+    RadarManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void AddBlip(Creature *cr);
     void AddBlip(PUZZLESEGMENT *seg);
     RadarBlip *AddBlipInternal(VuVec *vec, int critical); /* 0x49f160 (stub) */

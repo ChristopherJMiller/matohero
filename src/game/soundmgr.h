@@ -7,6 +7,9 @@
  * members other game files call are declared so far. */
 struct instNUGCUTSCENE_s;
 struct SoundManager : Thing {
+    char pad_008[0x1d0 - 0x8];
+
+    SoundManager();
     int FindStreamByName(char *name);
     int PlayCutAudio(int Sfx, int Mode, instNUGCUTSCENE_s *inst);
     void PreSeekMusicForAfterCutscene();

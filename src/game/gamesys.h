@@ -311,7 +311,8 @@ struct GameSystem {
     /* 0x540 */ int TintStrength[2];
     char pad_548[0x4];
     /* 0x54c */ int TintMode[2];
-    char pad_554[0x8];
+    /* 0x554 */ int AudioOff; /* PS2 0x538 */
+    /* 0x558 */ int MusicOff;
     /* 0x55c */ unsigned int FogColour;
     /* 0x560 */ float FogNearest;
     /* 0x564 */ float FogFarthest;
@@ -551,6 +552,8 @@ GS_OFFSET(TintScreenOverride, 0x534);
 GS_OFFSET(TintScreenNum, 0x538);
 GS_OFFSET(TintStrength, 0x540);
 GS_OFFSET(TintMode, 0x54c);
+GS_OFFSET(AudioOff, 0x554);
+GS_OFFSET(MusicOff, 0x558);
 GS_OFFSET(FogColour, 0x55c);
 GS_OFFSET(FogNearest, 0x560);
 GS_OFFSET(FogFarthest, 0x564);

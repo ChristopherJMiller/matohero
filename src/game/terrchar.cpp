@@ -1,6 +1,8 @@
 #include "terrchar.h"
 #include "support.h"
 #include "gamesys.h"
+#include "creature.h"
+#include "creaturemgr.h"
 
 extern "C" {
 #include "nutrig.h"
@@ -19,6 +21,9 @@ extern "C" {
 struct VuVecData;
 extern VuVecData v010;
 #define V010 (*(VuVec *)&v010)
+#define V000 (*(VuVec *)&v000)
+extern VuVecData vp2p2p2;
+#define VP2 vp2p2p2
 #define MTXPOS(mx) (*(VuVec *)&(mx).m[3][0])
 
 extern float FRAMETIME;
@@ -73,8 +78,11 @@ struct TERRSEGMENT {
 };
 
 struct TERRCOLLIDER {
+    Creature *Owner;
+    COLLIDERDATA *Data;
+    int Active;
+    int Enabled;
     VuVec Pos;
-    VuVec Radius;
 };
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
@@ -873,4 +881,376 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
             return TFlag;
         }
     }
+}
+
+/* Creatures push each other apart (the master switch, 1 in the shipped data). */
+// GLOBAL: BIONICLE 0x607784
+static int TerrCreatureCollisions = 1;
+
+// GLOBAL: BIONICLE 0x607788
+static float MaxCreaturePush = 0.3f;
+
+// GLOBAL: BIONICLE 0x60778c
+static float ConstractPushSpeed = 5.0f;
+
+// GLOBAL: BIONICLE 0x60773c
+static int TerrEdgeCollisions = 1;
+
+// GLOBAL: BIONICLE 0x607740
+static float EdgeSeekDownLimit = -5.0f;
+
+/* Debug: force the airborne path; skip the airborne cast. */
+// GLOBAL: BIONICLE 0x69ab00
+static int DebugForceAirborne;
+
+// GLOBAL: BIONICLE 0x69ab04
+static int DebugNoAirCast;
+
+extern float DAT_0069a9e0;
+extern FPSPlayer *DAT_00652cbc;
+extern float CALCPOW_0_05f;
+extern float CALCPOW_0_1f;
+
+// FUNCTION: BIONICLE 0x4aaea0
+void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
+    VuVec Dir;
+    VuVec Start;
+    VuVec Move_;
+    float mindist;
+    float mindist2;
+    float move;
+    float Mag;
+    float UpMove;
+    float UpVel;
+    float Dot;
+    float Fall;
+    int Hit;
+    int i;
+    Creature *PlayerCreature;
+    Creature *OtherCreature;
+    VuVec (VuVec::*pAdd)(const VuVec &) const = &VuVec::operator+;
+    VuVec (VuVec::*pSub)(const VuVec &) const = &VuVec::operator-;
+
+    FPSPlayer *Player = DAT_00652cbc;
+
+    TerrCastEmbedError = 0;
+    OldPos = MTXPOS(Mtx);
+    HitFlags = 0;
+    if (CreatureCollision && TerrCreatureCollisions != 0 && ParentCreature != NULL && Game.NoAiCreatures == 0 && (ParentPlayer == NULL || Player->MegaJump == 0)) {
+        VuVec dv;
+        VuVec terr_pos;
+
+        terr_pos = (MTXPOS(Mtx).*pAdd)(TargetMove);
+        PlayerCreature = NULL;
+        if (ParentPlayer == NULL && Player != NULL) {
+            PlayerCreature = (Creature *)((char *)Player + 0x10);
+        }
+        OtherCreature = PlayerCreature;
+        if (OtherCreature == NULL) {
+            OtherCreature = theCreatureManager->m_Creatures.head;
+        }
+        while (OtherCreature != NULL) {
+            if (OtherCreature != ParentCreature && (OtherCreature->ApiFlags & 0x1000) != 0 && OtherCreature->ApiDead == 0 && OtherCreature->NoCollision == 0 && (ParentCreature->ApiPushPriority < OtherCreature->ApiPushPriority || OtherCreature->m_IsPlayer != 0)) {
+                TerrainCharacter *OtherTC = (TerrainCharacter *)OtherCreature->TerrCharMem;
+                float cr_height = OtherTC->RadiusVec.y;
+                VuVec *cr_pos = &MTXPOS(OtherTC->Mtx);
+                if (Game.GenFlags[0x9f] != 0 && ParentPlayer != NULL) {
+                    DrawDebugSphere3(cr_pos, OtherTC->Radius2D, 0xff0000, 0, 3, 2500.0f);
+                }
+                if (cr_pos->y - cr_height < terr_pos.y + RadiusVec.y && terr_pos.y - RadiusVec.y < cr_height + cr_pos->y) {
+                    const VuVec &d = (terr_pos.*pSub)(*cr_pos);
+                    dv.Set(d.x, 0.0f, d.z);
+                    mindist2 = dv.Magnitude();
+                    mindist = OtherTC->Radius2D + Radius2D;
+                    if (mindist2 < mindist * mindist) {
+                        mindist2 = NuFsqrt(mindist2);
+                        if (mindist2 > 0.0f) {
+                            dv *= 1.0f / mindist2;
+                            move = mindist - mindist2;
+                            if (MaxCreaturePush < move) {
+                                move = MaxCreaturePush;
+                            }
+                            dv *= move;
+                            TargetMove += dv;
+                        }
+                        if (ParentCreature->ContactDamage != NULL) {
+                            OtherCreature->ApplyContactDamage(ParentCreature, ParentCreature->ContactDamage);
+                        }
+                        if (OtherCreature->ContactDamage != NULL) {
+                            ParentCreature->ApplyContactDamage(OtherCreature, OtherCreature->ContactDamage);
+                        }
+                        ParentCreature->LastTouched = OtherCreature;
+                        OtherCreature->LastTouched = ParentCreature;
+                        if (Game.GenFlags[0x97] == 0) {
+                            if (!ParentCreature->Flying) {
+                                ((TerrainCharacter *)ParentCreature->TerrCharMem)->EdgeCollision = 1;
+                                ((TerrainCharacter *)ParentCreature->TerrCharMem)->EdgeCollisionTime = 2.0f;
+                            }
+                            if (!OtherCreature->Flying) {
+                                OtherTC->EdgeCollision = 1;
+                                OtherTC->EdgeCollisionTime = 2.0f;
+                            }
+                        }
+                    }
+                }
+            }
+            if (PlayerCreature != NULL) {
+                OtherCreature = theCreatureManager->m_Creatures.head;
+                PlayerCreature = NULL;
+            } else {
+                OtherCreature = OtherCreature->next;
+            }
+        }
+    }
+    if ((GoldCollision || ParentPlayer != NULL) && DAT_006517c0->ConstractionCollisionActive != 0 && DAT_006517c0->ConstractionCollisionPos != NULL) {
+        VuVec *cpos = DAT_006517c0->ConstractionCollisionPos;
+        VuVec terr_pos;
+
+        terr_pos = (MTXPOS(Mtx).*pAdd)(TargetMove);
+        const VuVec &d = (terr_pos.*pSub)(*cpos);
+        float dx = d.x;
+        float dz = d.z;
+        float d2 = dz * dz + dx * dx;
+        float sum = Radius2D + DAT_006517c0->ConstractionCollisionRadius2D;
+        float sum2 = sum * sum;
+        if (Game.GenFlags[0x9f] != 0) {
+            DrawDebugSphere3(cpos, DAT_006517c0->ConstractionCollisionRadius2D, 0xff00, 0, 3, 2500.0f);
+        }
+        if (d2 < sum2) {
+            Mag = NuFsqrt(d2);
+            if (Mag > 0.0f) {
+                float s = 1.0f / Mag;
+                float push = sum - Mag;
+                if (MaxCreaturePush < push) {
+                    push = MaxCreaturePush;
+                }
+                dx = dx * s * push;
+                float dy = 0.0f * s * push;
+                TargetMove.x = dx + TargetMove.x;
+                TargetMove.y = dy + TargetMove.y;
+                TargetMove.z = push * s * dz + TargetMove.z;
+            }
+        }
+    }
+    if (NumTerrColliders != 0 && ParentCreature != NULL && ParentCreature->m_IsPlayer != 0) {
+        for (i = 0; i < NumTerrColliders; i++) {
+            VuVec dv;
+            VuVec terr_pos;
+
+            terr_pos = MTXPOS(Mtx) + TargetMove;
+            VuVec cr_pos = TerrColliders[i].Pos;
+            if (Game.GenFlags[0x9f] != 0) {
+                DrawDebugSphere3(&cr_pos, TerrColliders[i].Data->Radius, 0xff, 0, 3, 2500.0f);
+            }
+            dv = terr_pos - cr_pos;
+            float d2 = dv.z * dv.z + dv.x * dv.x;
+            float sum = TerrColliders[i].Data->Radius + Radius2D;
+            if (d2 < sum * sum) {
+                Mag = NuFsqrt(d2);
+                if (Mag > 0.0f) {
+                    float s = 1.0f / Mag;
+                    float push = sum - Mag;
+                    if (MaxCreaturePush < push) {
+                        push = MaxCreaturePush;
+                    }
+                    float ax = dv.x * s * push;
+                    float ay = 0.0f * s * push;
+                    TargetMove.x = ax + TargetMove.x;
+                    TargetMove.y = ay + TargetMove.y;
+                    TargetMove.z = push * s * dv.z + TargetMove.z;
+                    ParentCreature->ApplyContactDamage(TerrColliders[i].Owner, &TerrColliders[i].Data->Damage);
+                }
+            }
+        }
+    }
+    if ((GoldCollision || ParentPlayer != NULL) && DAT_006517c0->ConstractionCollisionActive != 0 && DAT_006517c0->ConstractionCollisionSpline != NULL) {
+        VuVec ClosestPoint = (MTXPOS(Mtx).*pAdd)(TargetMove);
+        VuVec Rel;
+        VuVec TanDir;
+        VuVec A;
+        VuVec B;
+        VuVec Dir2;
+        float KVal = FindBestSplineKVal(DAT_006517c0->ConstractionCollisionSpline, &ClosestPoint, &Mtx, 50.0f, 1, 0);
+        if (Game.GenFlags[0x9f] != 0) {
+            DrawSpline(DAT_006517c0->ConstractionCollisionSpline, 0.1f, 0xff00, 0xff00, 0, 3, 2500.0f);
+        }
+        FindBestSplinePoint(DAT_006517c0->ConstractionCollisionSpline, KVal, &A, 0);
+        Rel.x = A.x - ClosestPoint.x;
+        Rel.z = A.z - ClosestPoint.z;
+        FindBestSplinePoint(DAT_006517c0->ConstractionCollisionSpline, KVal - 0.1f, &B, 1);
+        FindBestSplinePoint(DAT_006517c0->ConstractionCollisionSpline, KVal + 0.1f, &TanDir, 1);
+        TanDir.x = TanDir.x - B.x;
+        TanDir.z = TanDir.z - B.z;
+        TanDir.y = 0.0f;
+        NuVecCross((NUVEC *)&Dir2, (NUVEC *)&TanDir, (NUVEC *)&V010);
+        Dot = Dir2.y * 0.0f + Dir2.z * Rel.z + Rel.x * Dir2.x;
+        if (Dot < 0.0f) {
+            NuVecNorm((NUVEC *)&Dir2, (NUVEC *)&Dir2);
+            Dir2.w = 1.0f;
+            move = -(FRAMETIME * ConstractPushSpeed);
+            Mag = Dir2.x * TargetMove.x + Dir2.y * TargetMove.y + Dir2.z * TargetMove.z;
+            if (Mag > 0.0f) {
+                move = move - Mag;
+            }
+            if (move < Dot) {
+                move = Dot;
+            }
+            VuVecScaleAccum(&TargetMove, &Dir2, move);
+            Mag = Dir2.x * Velocity.x + Dir2.y * Velocity.y + Dir2.z * Velocity.z;
+            if (Mag < 0.0f) {
+                VuVecScaleAccum(&Velocity, &Dir2, ConstractPushSpeed - Mag);
+            }
+        }
+    }
+    if (EdgeCollision != 0 && TerrEdgeCollisions != 0) {
+        VuVec Min;
+        VuVec Max;
+        VuVec Base;
+        VuVec Before;
+        VuVec Delta;
+        VuVec Norm;
+
+        Base.x = MTXPOS(Mtx).x + FloorOffset.x;
+        Base.y = MTXPOS(Mtx).y + FloorOffset.y;
+        Base.z = MTXPOS(Mtx).z + FloorOffset.z;
+        NuVecMin((NUVEC *)&Min, (NUVEC *)&v000, (NUVEC *)&TargetMove);
+        NuVecMax((NUVEC *)&Max, (NUVEC *)&v000, (NUVEC *)&TargetMove);
+        NumTerrSegs = 0;
+        Min.x = (Min.x + Base.x) - VP2.x;
+        Min.y = (Min.y + Base.y) - VP2.y;
+        Min.z = (Min.z + Base.z) - VP2.z;
+        Max.x = Max.x + Base.x + VP2.x;
+        Max.y = Max.y + Base.y + VP2.y;
+        Max.z = VP2.z + Max.z + Base.z;
+        DAT_006517c0->AddEdgeCollisionToTerrSeg(&Min, &Max, this);
+        Before = TargetMove;
+        if (CollideTerrSegmentCache(&MTXPOS(Mtx), &TargetMove, EdgeNormals, EdgeHitTimers, ParentPlayer) != 0) {
+            Delta.x = TargetMove.x - Before.x;
+            Delta.y = TargetMove.y - Before.y;
+            Delta.z = TargetMove.z - Before.z;
+            NuVecNorm((NUVEC *)&Norm, (NUVEC *)&Delta);
+            Norm.w = 1.0f;
+            Dot = Norm.x * Velocity.x + Norm.y * Velocity.y + Norm.z * Velocity.z;
+            if (Dot < 0.0f) {
+                VuVecScaleAccum(&Velocity, &Norm, -Dot);
+            }
+            if (OnGround == 0) {
+                Dot = Velocity.x * Upwards.x + Velocity.y * Upwards.y + Velocity.z * Upwards.z;
+                if (EdgeSeekDownLimit < Dot) {
+                    UpVel = Dot;
+                    NewSeekHalfLife(&UpVel, EdgeSeekDownLimit, CALCPOW_0_05f);
+                    VuVecScaleAccum(&Velocity, &Upwards, UpVel - Dot);
+                }
+            }
+        }
+    }
+    if (TerrainMode == 1 && DebugForceAirborne != 0) {
+        OnGround = 0;
+    }
+    if (OnGround == 0) {
+        Start = MTXPOS(Mtx);
+        Move_ = TargetMove;
+        Mag = VuVecLength(&TargetMove);
+        if (Mag == 0.0f) {
+            Dir = V000;
+        } else {
+            float s = 1.0f / Mag;
+            Dir.x = s * TargetMove.x;
+            Dir.y = s * TargetMove.y;
+            Dir.z = s * TargetMove.z;
+        }
+        if (DebugNoAirCast == 0) {
+            Hit = SimpleTerrCast(&Start, &Move_, &Dir, Mag, 2);
+        } else {
+            Hit = 0;
+        }
+        Start.x = Move_.x + Start.x;
+        Start.y = Move_.y + Start.y;
+        Start.z = Move_.z + Start.z;
+        if (Hit == 2) {
+            OnGround = 1;
+        }
+        MTXPOS(Mtx).x = Start.x;
+        MTXPOS(Mtx).y = Start.y;
+    } else {
+        VuVec Down;
+
+        Start = MTXPOS(Mtx);
+        Move_ = TargetMove;
+        UpMove = Upwards.x * TargetMove.x + TargetMove.y * Upwards.y + TargetMove.z * Upwards.z;
+        Down.x = V000.x - Upwards.x;
+        Down.y = V000.y - Upwards.y;
+        Down.z = V000.z - Upwards.z;
+        Down.w = 0.0f;
+        SimpleTerrCast(&Start, &Move_, &Upwards, MaxStepUp, 0);
+        Move_.x = Move_.x * 0.9f;
+        Move_.y = Move_.y * 0.9f;
+        Move_.z = Move_.z * 0.9f;
+        UpVel = Move_.x * Upwards.x + Move_.y * Upwards.y + Move_.z * Upwards.z;
+        Start.x = Move_.x + Start.x;
+        Start.y = Move_.y + Start.y;
+        Start.z = Move_.z + Start.z;
+        VuVecAddScale(&Move_, &TargetMove, &Upwards, -UpMove);
+        Mag = VuVecLength(&Move_);
+        if (Mag == 0.0f) {
+            Dir = V000;
+        } else {
+            float s = 1.0f / Mag;
+            Dir.x = Move_.x * s;
+            Dir.y = Move_.y * s;
+            Dir.z = Move_.z * s;
+        }
+        Hit = SimpleTerrCast(&Start, &Move_, &Dir, Mag, 2);
+        Start.x = Move_.x + Start.x;
+        Start.y = Move_.y + Start.y;
+        Start.z = Move_.z + Start.z;
+        if (Hit != 0) {
+            HitFlags |= 2;
+        }
+        Fall = UpMove - UpVel;
+        Hit = SimpleTerrCast(&Start, &Move_, &Down, ExtraStepDown - Fall, 1);
+        Dot = Move_.x * Upwards.x + Move_.y * Upwards.y + Move_.z * Upwards.z;
+        if (Dot == 0.0f) {
+            Dot = 1.0f;
+        }
+        if (Hit == 2 || (Hit != 0 && Fall < Dot)) {
+            Start.x = Move_.x + Start.x;
+            Start.y = Move_.y + Start.y;
+            Start.z = Move_.z + Start.z;
+        } else {
+            VuVecScaleAccum(&Start, &Move_, Fall / Dot);
+        }
+        if (Hit >= 0) {
+            if (Hit < 2) {
+                OnGround = 0;
+            } else if (Hit == 2) {
+                OnGround = 1;
+            }
+        }
+        MTXPOS(Mtx).x = Start.x;
+        MTXPOS(Mtx).y = Start.y;
+    }
+    MTXPOS(Mtx).z = Start.z;
+    MTXPOS(Mtx).w = Start.w;
+    TargetMove.x = MTXPOS(Mtx).x - OldPos.x;
+    TargetMove.y = MTXPOS(Mtx).y - OldPos.y;
+    TargetMove.z = MTXPOS(Mtx).z - OldPos.z;
+    UpVel = Upwards.x * Velocity.x + Velocity.y * Upwards.y + Velocity.z * Upwards.z;
+    if ((HitFlags & 2) != 0) {
+        Velocity.x = DAT_0069a9e0 * TargetMove.x;
+        Velocity.y = DAT_0069a9e0 * TargetMove.y;
+        Velocity.z = DAT_0069a9e0 * TargetMove.z;
+        VuVecScaleAccum(&Velocity, &Upwards, UpVel - (Velocity.x * Upwards.x + Velocity.y * Upwards.y + Velocity.z * Upwards.z));
+    }
+    if (OnGround == 0) {
+        if (ShouldBeOnGround != 0 && UpVel > 0.0f) {
+            Dot = UpVel;
+            NewSeekHalfLife(&Dot, 0.0f, CALCPOW_0_1f);
+            VuVecScaleAccum(&Velocity, &Upwards, Dot - UpVel);
+        }
+        return;
+    }
+    Dot = UpVel;
+    NewSeekHalfLife(&Dot, (TargetMove.x * Upwards.x + TargetMove.y * Upwards.y + TargetMove.z * Upwards.z) * DAT_0069a9e0, CALCPOW_0_1f);
+    VuVecScaleAccum(&Velocity, &Upwards, Dot - UpVel);
 }
