@@ -2949,6 +2949,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `SpecialMoveDist` 0xeac (name ours). Left: `MapRoomStuff::Process` `0x4305f0` (3.6 KB),
       `CharacterResidentManager::ProcessDebugStuff` `0x427800`.
 
+- [ ] Game near-miss pass 5 (a Sonnet worker, 167 functions at 85-99.9%): 21 exact, most from
+      one pattern in gameaiscript.cpp's actions (a `return 1;` also written inside the
+      `if (ai ...)` block gives the original's shared epilogue: `SetLockable`,
+      `SetPickupLocator`, `CanWalkOnWalls`, `AnimSet`, `RestoreAnims`, `OverrideAnim`,
+      `GetLocatorFromGroup`, `SetShootableActive`; the reverse for `CnxController`,
+      `MsgController`, `Dodge`), file-static globals (`GUI_GetNewNumSilvCans`/`GoldCans`,
+      `BgLoadIdle`), missing STRING markers (`SetPlayerToa`, `GetAbilityType`), and a real
+      logic fix in `Action_CutsceneController` (it calls `FindController` and adds 0.5f).
+      Not reached: most of the 90-96% GUI/player/levelmgr/creature functions.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A `return 1;` also written at the end of the `if (...)` block, before the final
+  `return 1;`, gives the original's shared epilogue**; without it the early exits get their
+  own `mov eax, 1; ret` and the pushes move (`Action_SetPickupLocator` 85% to exact, and 7
+  more GAMEACT actions). Sometimes the opposite: drop an inner return (`CnxController`).
+- **A local initialised at its declaration puts the `xor reg, reg` (and the pushes) before
+  the `init` test**; assign it inside `if (init)` (`Action_SetVulnerability`).
+- **A load the original does above a store to `this->field` needs the global file-`static`**
+  (MSVC can then prove no alias): `BgLoadIdle`, `GUI_GetNewNumSilvCans`.
 - **Shrinking an oversized array can expose an undefined neighbour**: `cmdfile_buffer[1032]`
   had been standing in for the word at `0x652438`; at the right size, `ApplyFog`'s statics
   shifted and lost offsetmatch's "identical". Define the gap variable (by address) instead
