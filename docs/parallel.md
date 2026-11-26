@@ -85,6 +85,13 @@ than that.
 
 Header statics folded by the original's linker, like `numtx.h`'s `NuMtxCopy`, may be called from any file (`tools/offsetmatch.py` scores the callers; `docs/matching.md`).
 
+A new `// GLOBAL:` (or a placeholder in `src/stubs/`) at an address inside an existing global
+is a field of that global, not a variable of its own: name it through the existing one
+(`global_camera.mtx._31`, `NuTrigTable[8647]`, `GameDebug.DrawEnabled`). Otherwise every
+function reading it drops to "identical apart from unnamed addresses" (five times on
+2026-11-26). `tools/globalcheck.py` (after a build) lists annotated globals inside others
+with the offset to use; check that your new ones aren't among them.
+
 A brief should name the workspace path and say: commit on your branch when done, leave
 nothing uncommitted, and run `tools/dupcheck.py` before handing back.
 

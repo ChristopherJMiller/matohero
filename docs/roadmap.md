@@ -2924,11 +2924,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `PCShaderSetMaterialParameters` `0x58c490`); the rest of the shader layer (managers
       and vtables `0x58d640`–`0x58dbc0`, key generators, the compiler `0x58e010`–`0x590e30`,
       the parser/lexer `0x5915a0`–`0x593e00`, STL helpers `0x592510`–`0x5935b0`).
-- [ ] Tool idea: dupcheck could flag a `// GLOBAL:` whose address lies inside another annotated
-      global (`0x36074b4` in `global_camera`, `0x36074a0`, `0x64cdd0` in `GameDebug`,
-      `0x6c7710` in `theLevelEditor`, `0x3612a1c` in `NuTrigTable`: five times this week,
-      each one costing other functions their matches); it needs the globals' sizes
-      (offsetmatch's `extents` has them).
+- [ ] `tools/globalcheck.py` (2026-11-26): lists annotated globals whose original address is
+      inside another annotated global (by our PDB's type sizes), the mistake behind five
+      lost matches on 2026-11-26 (`0x36074b4` in `global_camera`, `0x64cdd0` in `GameDebug`,
+      `0x6c7710` in `theLevelEditor`, `0x3612a1c` in `NuTrigTable`, ...). Workers are told to
+      run it (docs/parallel.md). Backlog: 122 hits on main, each either a marker inside a
+      field (fix the marker: use the field) or one of our types/arrays declared bigger than
+      the original's (fix the type): e.g. `ColliderBuffer` (0x5c0 here) covers `CData` and
+      `CreatureManager::m_CreatureHitMtl`; `fhandles` covers `fpk_err`; `pc_vertex_declarations`
+      covers the draw counters; `nurndr_unk_3606ce0` covers `nurndr_unk_36071c0`.
 
 - [ ] Remaining game stubs (a Sonnet worker): `SceneManager::SetCollisioGroups`,
       `AttachRigidBodyData` exact, `ShockWave::Process` 99.8% (a constant reccmp names);
