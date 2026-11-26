@@ -455,6 +455,17 @@ struct FORCEFIELDINIT {
     /* 0x24 */ FORCEFIELDINIT *Next;
 };
 
+/* The puzzles an instanced reference puzzle made (PS2: PUZZLESFROMREF, 0xc8). */
+struct PUZZLESFROMREF {
+    PUZZLE *child[50];
+};
+
+/* The cutscene instances a reference puzzle's segment plays (PS2: PUZZLEREFCUTSCENES, 0x28). */
+struct PUZZLEREFCUTSCENES {
+    instNUGCUTSCENE_s *RefCuts[6];
+    PUZZLESEGMENT *CurOwner[6]; /* the PC clears six (PS2: [4]) */
+};
+
 /* puzzle_s: a puzzle of the level config. */
 struct PUZZLE {
     /* 0x00 */ PUZZLESEGMENT *PuzzleSegment;
@@ -598,6 +609,9 @@ struct PUZZLESEGMENT {
     short SegColourUpgrade : 1;
     short NoLoopSfx : 1;
     short LockCamera : 1;
+
+    /* The empty function folded into 0x5af030 (declared only; levelmgr.cpp aliases it). */
+    void DebugDraw();
 };
 
 /* leveldata_s: one level's data (0xcf0 on the PS2). */

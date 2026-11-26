@@ -65,7 +65,7 @@ struct LEVELSAVAIL {
     char pad_ce0[0xe70 - 0xce0];
     int Status[50];
     int LevelType[50];
-    int pad_1000[50];
+    int LevelTypeSlot[50];
     int LevelSetSlot[50];
 };
 

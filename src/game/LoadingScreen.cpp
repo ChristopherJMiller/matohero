@@ -886,7 +886,7 @@ void NewStatusLevelBoss::Init() {
     Stage = 0;
     Skipping = 0;
     SkipTimer = 0.0f;
-    InZoneIndx = Game.LevelsAvailable->pad_1000[Game.LastLevelPlayed];
+    InZoneIndx = Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed];
     if (TheProfile.LevelsCompleted[Game.LevelsAvailable->CompletionId[Game.LastLevelPlayed]] != 0 && (InZoneIndx == 0 || InZoneIndx == 2)) {
         GotLevelBoss = 1;
     } else {
@@ -1016,7 +1016,7 @@ void NewStatusBoss3D::Init() {
     if (Got != 0) {
         Getting = 1;
     }
-    if (Game.LevelsAvailable->pad_1000[Game.LastLevelPlayed] != 3 && CompletionId != 0x19) {
+    if (Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] != 3 && CompletionId != 0x19) {
         Getting = 0;
         Got = 0;
     }
@@ -1928,7 +1928,7 @@ void NewStatusSilverCanisters::Init() {
     SilverCanistersGot[3] = 0;
     SilverCanistersGot[4] = 0;
     NumSilverCanisters = TheProfile.GetCollectedSilverCanisters(Getting);
-    if (Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed] == -1 || (NumSilverCanisters = 5, Game.LevelsAvailable->pad_1000[Game.LastLevelPlayed] == 3)) {
+    if (Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed] == -1 || (NumSilverCanisters = 5, Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] == 3)) {
         NumSilverCanisters = 0;
     }
     GridSize = 0.15f;

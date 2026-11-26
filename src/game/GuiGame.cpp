@@ -4522,7 +4522,7 @@ void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
         Y = UnlockCharId / 6;
         X = UnlockCharId - Y * 6;
         if (UnlockCharId == -1 || TheProfile.GetRequirement(1, Y, X, 0) != 0) {
-            if (Game.LevelsAvailable->pad_1000[Game.LastLevelPlayed] != 3) {
+            if (Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] != 3) {
                 MaskCans[13].state = 5;
             }
         } else {

@@ -193,6 +193,9 @@ struct TargetInfo {
     /* 0x48 */ PUZZLESEGMENT *Constraction;
     /* 0x4c */ SHOOTABLE *Shootable;
     /* 0x50 */ ParentData Parent;
+
+    /* The empty function folded into 0x5af030 (declared only; levelmgr.cpp aliases it). */
+    void DebugDraw();
 };
 
 /* A growing shootable's cutscene bank (PS2: SPLINEGROWABLE, 0x40). */

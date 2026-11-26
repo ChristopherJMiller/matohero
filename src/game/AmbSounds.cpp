@@ -3,10 +3,14 @@
 #include "gamesys.h"
 
 extern "C" {
+#include <stdio.h>
 #include "nurand.h"
+#include "nuqfnt.h"
 #include "gamelib/audio.h"
 }
 #include "support.h"
+#include "folded.h"
+#include "player.h"
 
 /* game/AmbSounds.cpp (PC 0x401000-0x401f20; PS2: Bionicle.ps2/AmbSounds.cpp). */
 
@@ -15,7 +19,187 @@ extern FPSPlayer *DAT_00652cbc;
 extern int DAT_005f90d0;
 extern float FRAMETIME;
 #define LEV ((leveldata_s *)DAT_006509e8)
+#define GF(off) (Game.GenFlags[off])
 #define PL_F(off) (*(float *)((char *)DAT_00652cbc + (off)))
+
+// FUNCTION: BIONICLE 0x4010c0
+void AmbSfxMgr::Display() {
+    char Text[64];
+    char Text2[64];
+    int i;
+    int j;
+
+    if (GF(0x56) != 0) {
+        // STRING: BIONICLE 0x5c7310
+        sprintf(Text, "Active Areas: ");
+        NuQFntPushPrintMode(2);
+        NuQFntPushCoordinateSystem((NUQFNT_CSMODE)3);
+        NuQFntSet(NULL);
+        NuQFntSetScale(NULL, 1.0f, 1.0f);
+        NuQFntSetColour(NULL, 0x80008000);
+        NuQFntMove(NULL, -0.8f, 0.85f, 0.0f);
+        NuQFntPrintU(NULL, Text);
+        NuQFntPopCoordinateSystem();
+        NuQFntPopPrintMode();
+        for (i = 0; i < 7; i++) {
+            if (LEV->AmbArea[i].Active) {
+                // STRING: BIONICLE 0x5c7300
+                sprintf(Text2, "Area %i:- %s", i, LEV->AmbArea[i].Name);
+                NuQFntPushPrintMode(2);
+                NuQFntPushCoordinateSystem((NUQFNT_CSMODE)3);
+                NuQFntSet(NULL);
+                NuQFntSetScale(NULL, 1.0f, 1.0f);
+                NuQFntSetColour(NULL, 0x80808080);
+                NuQFntMove(NULL, -0.8f, 0.8f - (float)i * 0.08f, 0.0f);
+                NuQFntPrintU(NULL, Text2);
+                NuQFntPopCoordinateSystem();
+                NuQFntPopPrintMode();
+            }
+        }
+        // STRING: BIONICLE 0x5c72e8
+        sprintf(Text, "Now Playing: ");
+        NuQFntPushPrintMode(2);
+        NuQFntPushCoordinateSystem((NUQFNT_CSMODE)3);
+        NuQFntSet(NULL);
+        NuQFntSetScale(NULL, 1.0f, 1.0f);
+        NuQFntSetColour(NULL, 0x80000080);
+        NuQFntMove(NULL, -0.3f, 0.85f, 0.0f);
+        NuQFntPrintU(NULL, Text);
+        NuQFntPopCoordinateSystem();
+        NuQFntPopPrintMode();
+        for (i = 0; i < 7; i++) {
+            if (LEV->AmbArea[i].Active) {
+                for (j = 0; j < 4; j++) {
+                    if (LEV->AmbArea[i].Sfx[j] != NULL && LEV->AmbArea[i].Sfx[j]->Playing != -1.0f) {
+                        sprintf(Text2, "%s", LEV->AmbArea[i].Sfx[j]->Name);
+                        NuQFntPushPrintMode(2);
+                        NuQFntPushCoordinateSystem((NUQFNT_CSMODE)3);
+                        NuQFntSet(NULL);
+                        NuQFntSetScale(NULL, 1.0f, 1.0f);
+                        NuQFntSetColour(NULL, 0x80808080);
+                        NuQFntMove(NULL, (float)j * 0.25f - 0.3f, 0.8f - (float)i * 0.08f, 0.0f);
+                        NuQFntPrintU(NULL, Text2);
+                        NuQFntPopCoordinateSystem();
+                        NuQFntPopPrintMode();
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* The debug sphere (the empty function folded into 0x5af030) and VuVec::operator- inlined. */
+#define DrawDebugSphere ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
+static __forceinline VuVec VecSub(VuVec &a, VuVec &b) {
+    VuVec r;
+
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
+/* VuVec::Magnitude expanded in place (the SSE code with a pointer local). */
+#define VU_MAGNITUDE(vec, result) \
+    { \
+        VuVec *vp_ = &(vec); \
+        __asm mov eax, vp_ \
+        __asm movaps xmm0, [eax] \
+        __asm mulps xmm0, xmm0 \
+        __asm movaps xmm1, xmm0 \
+        __asm shufps xmm1, xmm1, 0x55 \
+        __asm addss xmm0, xmm1 \
+        __asm movhlps xmm1, xmm0 \
+        __asm addss xmm0, xmm1 \
+        __asm sqrtss xmm0, xmm0 \
+        __asm movss result, xmm0 \
+    }
+
+// FUNCTION: BIONICLE 0x4014a0
+void AmbSfxMgr::CheckSplines() {
+    VuVec Vec;
+    int insideNumOutSplines;
+    int i;
+    VuVec InSplinePos;
+    VuVec OutSplinePos;
+    VuVec DistApart;
+    VuVec DistFromInPoint;
+    float KOut;
+    float KIn;
+    float fMag;
+
+    if (DAT_00652cbc != NULL) {
+        insideNumOutSplines = 0;
+        if (LEV->AmbArea[0].Name != NULL) {
+            LEV->AmbArea[0].Active = 1;
+            LEV->AmbArea[0].Transition = 1.0f;
+        }
+        LEV->AmbArea[1].Transition = 0.0f;
+        LEV->AmbArea[2].Transition = 0.0f;
+        LEV->AmbArea[3].Transition = 0.0f;
+        LEV->AmbArea[4].Transition = 0.0f;
+        LEV->AmbArea[5].Transition = 0.0f;
+        LEV->AmbArea[6].Transition = 0.0f;
+        for (i = 1; i < 7; i++) {
+            Vec.w = DAT_00652cbc->Pos.w;
+            Vec.x = DAT_00652cbc->Pos.x;
+            Vec.z = DAT_00652cbc->Pos.z;
+            Vec.y = 0.0f;
+            if (LEV->AmbArea[i].InSpline != NULL && LEV->AmbArea[i].OutSpline != NULL) {
+                if (InsideSpline(LEV->AmbArea[i].InSpline, &Vec) == 0) {
+                    if (InsideSpline(LEV->AmbArea[i].OutSpline, &Vec) == 0) {
+                        LEV->AmbArea[i].Active = 0;
+                    } else {
+                        insideNumOutSplines++;
+                        KOut = FindBestSplineKVal(LEV->AmbArea[i].OutSpline, &Vec, 1);
+                        KIn = FindBestSplineKVal(LEV->AmbArea[i].InSpline, &Vec, 1);
+                        FindBestSplinePoint(LEV->AmbArea[i].OutSpline, KOut, &OutSplinePos, 1);
+                        FindBestSplinePoint(LEV->AmbArea[i].InSpline, KIn, &InSplinePos, 1);
+                        if (GF(0x56) != 0) {
+                            DrawDebugSphere(&OutSplinePos, 0.1f, 0xff0000ff, 1, 3, 2500.0f);
+                            DrawDebugSphere(&Vec, 0.1f, 0xff00ff00, 1, 3, 2500.0f);
+                            DrawDebugSphere(&InSplinePos, 0.1f, 0xff00ff00, 1, 3, 2500.0f);
+                            DrawSpline(LEV->AmbArea[i].InSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
+                            DrawSpline(LEV->AmbArea[i].OutSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
+                        }
+                        OutSplinePos.y = 0.0f;
+                        InSplinePos.y = 0.0f;
+                        DistApart = VecSub(InSplinePos, OutSplinePos);
+                        DistFromInPoint = VecSub(Vec, InSplinePos);
+                        LEV->AmbArea[i].Active = 1;
+                        VU_MAGNITUDE(DistApart, KOut)
+                        VU_MAGNITUDE(DistFromInPoint, KIn)
+                        if (KIn != 0.0f && KOut != 0.0f) {
+                            fMag = KIn / KOut;
+                        } else {
+                            fMag = 0.0f;
+                        }
+                        LEV->AmbArea[i].Transition = 1.0f - fMag;
+                        if (LEV->AmbArea[i].Transition > 1.0f) {
+                            LEV->AmbArea[i].Transition = 1.0f;
+                        }
+                        if (LEV->AmbArea[i].Transition < 0.0f) {
+                            LEV->AmbArea[i].Transition = 0.0f;
+                        }
+                        LEV->AmbArea[0].Transition = 1.0f - LEV->AmbArea[i].Transition;
+                    }
+                } else {
+                    LEV->AmbArea[i].Active = 1;
+                    if (LEV->AmbArea[i].Type == 0) {
+                        LEV->AmbArea[0].Active = 0;
+                        LEV->AmbArea[0].Transition = 0.0f;
+                    } else {
+                        LEV->AmbArea[0].Active = 1;
+                    }
+                    LEV->AmbArea[i].Transition = 1.0f;
+                }
+                if (insideNumOutSplines > 1) {
+                    LEV->AmbArea[0].Active = 0;
+                }
+            }
+        }
+    }
+}
 
 // FUNCTION: BIONICLE 0x4019f0
 void AmbSfxMgr::DetachSound(int soundId) {

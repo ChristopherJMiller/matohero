@@ -66,6 +66,7 @@ VuVec operator*(float s, VuVec &v);
 void GenSplineGetPoint(SPLINEHOLDER *Holder, int AllPoints, int Indx, VuVec *Point);
 char *GenSplineGetName(SPLINEHOLDER *Holder);
 int GenSplineGetNumPoints(SPLINEHOLDER *Holder, int AllPoints);
+float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, int Linear);
 float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos);
 int InsideSpline(BIOSPLINE *Spline, VuVec *Pos);
 int FindBestSplineIndxForwards(BIOSPLINE *Spline, VuVec *Pos, int Indx);

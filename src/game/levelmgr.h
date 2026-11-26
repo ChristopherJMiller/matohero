@@ -61,6 +61,8 @@ struct AmbSfxMgr {
     int m_iSounds[10];
     int Disable;
 
+    void Init(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void FindSplines(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void Display();
     void CheckSplines();
     void DetachSound(int soundId);
@@ -208,12 +210,21 @@ struct GameProgressList {
     GameProgress *tail;
     int m_count;
 
+    /* Inline in LevelManager's constructor (the original's `this != NULL` test stays). */
+    GameProgressList() {
+        if (this != NULL) {
+            head = NULL;
+            tail = NULL;
+            m_count = 0;
+        }
+    }
     void Clear();
     void InsertBefore(GameProgress *link, GameProgress *at);
 };
 
 struct Geom;
 
+// VTABLE: BIONICLE 0x5d3a90
 struct LevelManager : Thing {
     virtual ~LevelManager();
     virtual void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
@@ -490,9 +501,11 @@ struct LevelManager : Thing {
     void RenderHalo(VuMtx &HaloMtx, float HaloAlpha, int HaloIndx);
     void RenderHaloColumn();
     void ResetShootable();
-    static void ResetShootable(SHOOTABLE *Data);
+    static void ShootableResetDrawPos(SHOOTABLE *Data);
+    void ResetShootable(SHOOTABLE *Data);
     void ResetPuzzles();
     void ResetPuzzle(PUZZLE *puzz, int stage);
+    void ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg);
     SHOOTABLEINIT *FindNamedShootableInit(char *Name);
     SHOOTABLE *FindShootableByName(char *name);
     void TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Aggressor);

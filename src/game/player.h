@@ -80,7 +80,9 @@ struct FPSPlayer {
     unsigned int WalkFireMode : 1;
     char pad_694[0x6e0 - 0x694];
     VuVec Pos;
-    char pad_6f0[0x744 - 0x6f0];
+    char pad_6f0[0x734 - 0x6f0];
+    /* 0x734 */ float TerrRadiusVecY; /* TerrainCharacter.RadiusVec.y (TerrainCharacter is at 0x5f0) */
+    char pad_738[0x744 - 0x738];
     /* 0x744 */ float TerrRadiusOffsetY; /* TerrainCharacter.RadiusOffset.y (TerrainCharacter is at 0x5f0) */
     char pad_748[0x898 - 0x748];
     /* 0x898 */ float TargetRadiusYScale; /* Target.RadiusYScale (Target is at 0x890) */
