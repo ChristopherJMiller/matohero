@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A float local used once gets forwarded into the call; used twice it keeps its slot**
+  (`GUI_DrawBossHealthIcon`: named `barsize`/`barHeight` 93%, inline 87%).
+- **An x87 sum's operand order can follow where an operand was first computed**:
+  `uv[1][0] = uv[0][0] + icon->w` (the stored uv) matched, `icon->u + icon->w` didn't
+  (`GUI_DrawZamorSphere`).
 - **A float literal the original reads from .data (`2.0f` at `0x605a2c`)** is an initialised
   static: a literal `2.0f * x` folds to `x + x` (`FPSPlayer::CalcCameraMtx`).
 - **Re-read a member instead of copying it into a local** when the original keeps a register

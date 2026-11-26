@@ -2288,12 +2288,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       profile.cpp. Part 4 (a Sonnet worker) folded GuiGame2.cpp into GuiGame.cpp
       (`GUI_GetPirakaUnlock3dA/B/C` need `#pragma inline_depth(0)` in the merged file) and
       wrote 34 more callbacks (28 exact: the cheat/shop/level-price/options getters,
-      `ChangeKey`, `DrawCurSelImage`, `LaserMenu`, `TintDeathDraw`...). Left (20 stubs):
-      `StartButtonOnly`, the HUD draws (`DrawHealthIcon`, `DrawBossHealthIcon`,
-      `DrawMaskIcons`, `DrawMaskBar`, `DrawGoldModeBar`, `DrawHealthBar`, `DrawZamorSphere*`,
-      `DrawTempIcon`/`Needle`, `DrawMaskCan`), `WordWrap` (PS2 `DrawWrappedText`),
-      `ProcessStatusScr`, `WaitForKeyPress`, `AcceptControls`, `ControlCodeHandler`,
-      `StatusMaskIcon`, `GUI_DrawRadar`, `GUI_DrawTextTicker`.
+      `ChangeKey`, `DrawCurSelImage`, `LaserMenu`, `TintDeathDraw`...). Part 5 wrote 14 more
+      (`StartButtonOnly`, `DrawZamorSphereStatus`, `AcceptControls` exact;
+      `DrawMaskIcons`/`DrawZamorSphere` 99.4%, `DrawMaskBar` 98%, `DrawTempIcon`/
+      `WaitForKeyPress` 95%, `DrawBossHealthIcon` 93%, `DrawTempNeedle` 80%,
+      `DrawHealthBar` 73%, `DrawGoldModeBar` 66%, `DrawHealthIcon` 56%, `WordWrap` 54%);
+      `0x6507d8` is `ControlTaken[23]` (the placeholder at `0x6507d9` was off by one). Left
+      (6 stubs): `DrawMaskCan` `0x459cc0`, `ProcessStatusScr` `0x45b1f0`,
+      `ControlCodeHandler` `0x45d540`, `StatusMaskIcon` `0x45da90`, `GUI_DrawRadar`
+      `0x461f30`, `GUI_DrawTextTicker` `0x463400`.
 
 - [ ] `game/creature.cpp` part 3 (a Sonnet worker): 15 more exact, the `Poi*` members
       (`PoiAttackSrc`, `PoiObject`, `PoiTarget`, `PoiCollider`, `PoiTurn`, `PoiAttack`...),
