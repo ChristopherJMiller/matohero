@@ -10,6 +10,7 @@ extern "C" {
 }
 #include "DynoSDK/VuVec.h"
 #include "things.h"
+#include "GenWeapon.h"
 
 /* game/player.cpp: the player (PS2: Bionicle.ps2/player.cpp, FPSPlayer: Thing, Creature).
  * Names are the PS2 prototype's (orig/ps2proto/stdump/types.h); offsets are the PC's. The
@@ -77,7 +78,8 @@ struct gamepad_s;
 struct characterattrib_s {
     int Type;
     char *Name;
-    char pad_008[0x640 - 8]; /* ToyAttrib 0x8, FaceAttrib 0x260, SpineAttrib 0x2a0, NewWeaponAttrib[3] 0x2b0 */
+    char pad_008[0x2b0 - 8]; /* ToyAttrib 0x8, FaceAttrib 0x260, SpineAttrib 0x2a0 (download.h's TOYATTRIB etc.) */
+    /* 0x2b0 */ weapattrib_s NewWeaponAttrib[3];
     /* 0x640 */ float RadiusXZ;
     /* 0x644 */ float StandHeight;
     /* 0x648 */ float CrouchHeight;
@@ -99,6 +101,7 @@ struct characterattrib_s {
     /* 0x688 */ char *HeadExplosionPartName;
     /* 0x68c */ char *HeadExplosionParticleName;
 };
+typedef char chk_CharAttrib_Weap[(int)&((characterattrib_s *)0)->NewWeaponAttrib == 0x2b0 ? 1 : -1];
 typedef char chk_CharAttrib_Radius[(int)&((characterattrib_s *)0)->RadiusXZ == 0x640 ? 1 : -1];
 typedef char chk_CharAttrib_Fov[(int)&((characterattrib_s *)0)->FOV == 0x674 ? 1 : -1];
 typedef char chk_CharAttrib_Hud[(int)&((characterattrib_s *)0)->HudBorderName == 0x684 ? 1 : -1];
