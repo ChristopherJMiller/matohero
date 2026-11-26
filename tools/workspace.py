@@ -438,6 +438,12 @@ def check_and_commit(main, st, record, state, args):
     if not ok:
         print(f"{out}\nbuild failed{fail}")
         return 1
+    # The link runs under /FORCE, so a symbol one branch renamed and another still uses
+    # (a placeholder folded into a field meanwhile) links "fine" and only breaks the hook.
+    m = re.search(r"\((\d+) unresolved externals\)", out)
+    if m and int(m.group(1)):
+        print(f"{out}\n{m.group(1)} unresolved externals after the merge{fail}")
+        return 1
     ok, out = run_step("reccmp", [str(st / "tools" / "reccmp"), "reccmp", "--target", "BIONICLE", "--silent",
                                   "--json", "build/report.json"], st)
     if not ok:

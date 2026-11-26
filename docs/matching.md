@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A jump-table case that points at the default block is left out of the source**; keep
+  `default` separate from an identical case (`ToyFootstepPoiCB` 89% to exact).
+- **`if (!a) return 0; if (!b) return 0; ... return 1;`** gives a shared early-return tail;
+  nested ifs put it at the end (`DirectLoadPiraka`).
 - **A static helper with no non-static caller yet is dropped**: a `// STUB` caller in the same
   file keeps it emitted until the real caller exists (`DrawLine_Now` via `DrawDebugDraw`).
 - **A member that reads a global instance's fields compiles to absolute addresses through the

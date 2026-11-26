@@ -986,7 +986,6 @@ static float HALOMASKOFFBOSSPIRAK;
 // GLOBAL: BIONICLE 0x6529f4
 static int DRAWPICKUPCOLL;
 
-extern int DAT_0064cdd4;
 
 /* The debug draw call (empty on PC, folded into 0x5af030). */
 #define DrawDebugSphere ((void (*)(VuVec *, float, float, int, int, int, float))NuEmptyFolded)
@@ -1096,7 +1095,7 @@ void PickupManager::Render(int Flags) {
         }
     }
     NuSpecialForceMtl(NULL);
-    if (DRAWPICKUPCOLL != 0 && DAT_0064cdd4 != 0) {
+    if (DRAWPICKUPCOLL != 0 && GameDebug.DrawEnabled != 0) {
         for (p = DynamicList.Head; p != NULL; p = p->next) {
             DrawDebugSphere((VuVec *)&p->Mtx.m[3][0], p->Radius, 1.0f, 0xff0000, 1, 2, 10000.0f);
         }

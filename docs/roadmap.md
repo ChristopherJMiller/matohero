@@ -2423,6 +2423,26 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `Process` 86%, `DrawSphere_Now` 65%. Left: `DrawDebugDraw` `0x421ec0` (6.4 KB; a
       `// STUB` in debug.cpp, which keeps the static draw helpers emitted).
 
+- [ ] `game/pickup.cpp` part 3 (a Sonnet worker): 6 more exact (`ExitLevel`, `LoadLevelData`,
+      `LegoPickupScreen::Init`/`Render`, `ProcessLegoPickupScreen` (every frame),
+      `GenerateDynamicEllipseEmitBitsWithLimit`); near: `GenerateDynamicEllipse` 98%, the
+      constructor 96% (folded vector-iterator names), `DynDebris::Init` 96%,
+      `LegoPickupScreen::Process` 86%, `Render` 79%, `Slot30` 62%, `CalcFaceMtx` 50%; the
+      static helpers `0x489db0`/`0x489e00` 0%. Left: `Process` `0x48df50` (stub), `Find`,
+      `GenerateDynamicEllipse_` `0x48d630`, `RenderMask`, `RenderStaticLegoBlock`, the launch
+      functions `0x48d2a0`/`0x48c8f0`.
+- [ ] `game/download.cpp` part 4 (a Sonnet worker): 12 more exact (`ToyFootstepPoiCB`, the
+      wrist-link and spine-link POI callbacks, `PoiToyIdleCameraCB`, `SetIdleCamMtx`,
+      `InitCharBaseToys`, `WeaponResidentManager::RenderCharInst`/`MoveFire`,
+      `FaceResidentManager::ProcessCharInst`, `DownloadBGPostRequest`), `DirectLoadPiraka`
+      effective; `SceneManager::GetTerrain` `0x49fc30` exact in a new scenemgr.cpp. Near:
+      `MtxMul` `0x423b20` 88% (same code as GenWeapon's `0x452620`), `Toy::ProcessCharInst`
+      85%, `MtxInvTransform` 81% (we tail-call `TidyMtx`), `ProcessAnims` 66%. Left:
+      `HoldWeaponTwoHands`, `WeaponJointFunc`, `DieExplode`, `ProcessDebugStuff` (stub),
+      `LookAt`, `DrawLaser`, `DrawLinks`, `ProcessLink(s)`, the Spine/Face/Toy
+      `RenderCharInst`; the LookAt/DrawLaser statics `0x64ce88`–`0x64cec4` are mapped in
+      the worker's report (not defined yet).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
