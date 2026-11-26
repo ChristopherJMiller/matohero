@@ -2443,6 +2443,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `RenderCharInst`; the LookAt/DrawLaser statics `0x64ce88`–`0x64cec4` are mapped in
       the worker's report (not defined yet).
 
+- [ ] `game/cutscn.cpp` part 3 (a Sonnet worker): the VFX cutscene callbacks the effects
+      manager registers (`fnGetCutsceneInfo`/`Name`, `fnGetNumCutscenes`,
+      `fnRequestCutscene`) and `CUT_SFXUpdate` exact, `CUT_EvalCharacter` effective;
+      `CUT_DrawCharacter` 64% (frame 0x1a4 vs 0x1b4), its static `MulMtx` `0x41d750` 66%
+      (ecx/eax register arguments; the sum order). `CutMtxArray` `0x648c80`. Left: the
+      `CutSceneManager` constructor `0x421780`, the `0x4218b0` stub (`LoadWeaponCutscenes`,
+      name unchecked), the near-misses from part 2.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

@@ -216,6 +216,9 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Five matrix helpers with register arguments (`0x41d750`, `0x423b20`, `0x452620`,
+  `0x489e00`, `0x405430`) all miss on the order of the sum terms**: temporaries
+  `x = ..; y = ..; z = ..; r = x + y + z;` got `0x423b20` to 88%; no form is exact yet.
 - **A jump-table case that points at the default block is left out of the source**; keep
   `default` separate from an identical case (`ToyFootstepPoiCB` 89% to exact).
 - **`if (!a) return 0; if (!b) return 0; ... return 1;`** gives a shared early-return tail;
