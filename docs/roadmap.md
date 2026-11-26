@@ -2123,6 +2123,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       (`ret 4`), `WeaponManager::DrawWeaponEffect` (`ret 0xc`). The engine list was checked
       down to ~97.4% (`GUIMaker::DrawChar`); below that, unchecked.
 
+- [x] Fold the placeholder globals inside `Game` (a Sonnet worker, 2026-11-25): all 86 are
+      `GameSystem` fields now (gamesys.h, every field offset-checked, `sizeof == 0xbd0`;
+      the PC has the vptr first; anchors: `CurrentLevelFMV[3]` at 0xaf4 and the static
+      `OldAnaloguePadData` right after the object at `0x64eca8`). The raw-offset macros
+      (`GF`/`GFF`, `GAME_I`/`GAME_F`) are gone. 13 more exact. `DAT_0064e0xx` below
+      `0x64e0d8` and `DAT_0064ecxx` from `0x64eca8` are other files' statics. Probable PS2
+      names for fields still called `Field3c0`, `QuitFlag3c4`, `QuitFlag3c8`, `Field438`,
+      `Field43c`, `TintStrength0`: `UsePaused`, `QuitGameOnLoad`, `WaitForGame`,
+      `BusyLoading`, `InGameEngine`, `IntoLevelTime`. `TheProfile` had no placeholders
+      inside it.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

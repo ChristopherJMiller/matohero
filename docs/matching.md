@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`GameSystem`'s PC offset = PS2 offset + a per-region delta**: up to 0xc0 +0 to +4,
+  0xcc–0x370 +4, 0x378–0x3cc +8, 0x3dc–0x4fc +0x10, 0x518–0x5d0 +0x1c, from 0x5d8 +0x20
+  (`GoldRegenSpeed` 0x380 = PS2 0x378). Anchor each name with a PC use before trusting it.
+- **Folding a placeholder into a field can change load order**: index with the field
+  directly instead of through a local copy (`ProcessQuitting`:
+  `BonusStage[Game.LastLevelPlayed]`, 94% back to exact).
 - **A loop's pointer step goes in the for-increment** (`for (...; i++, p++)`): in the body it
   is emitted before `inc i` (five functions in the 2026-11-25 near-miss pass:
   `RenderContextCamera`, `RenderCheckpoints`, `ButtonWall::Load`...).
