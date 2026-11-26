@@ -12,11 +12,14 @@
 #include "target.h"
 #include "creature.h"
 #include "pickup.h"
+#include "terrchar.h"
+#include "WeaponManager.h"
 #include "camera.h"
 #include "frontend.h"
 #include "support.h"
 #include "Geoms/Geom.h"
 #include "Entities/RigidBody.h"
+#include "Engine/DynoScene.h"
 #include "Entities/SpecialObj.h"
 #include "edlevel/edobject.h"
 
@@ -135,6 +138,9 @@ struct CsmVtable {
         _d[14] = _s[14]; \
         _d[15] = _s[15]; \
     } while (0)
+inline void *operator new(unsigned int, void *p) throw() {
+    return p;
+}
 #define LEV ((leveldata_s *)DAT_006509e8)
 #define GF(off) (Game.GenFlags[off])
 #define PL_I(off) (*(int *)((char *)DAT_00652cbc + (off)))
@@ -5343,6 +5349,1033 @@ done:
             seg->ICut = seg->InstCutScenes->RefCuts[1];
             seg->InstCutScenes->CurOwner[seg->RefPuzzleLink] = NULL;
             seg->RefPuzzleLink = 0;
+        }
+    }
+}
+
+extern float DAT_00604a74;
+
+// FUNCTION: BIONICLE 0x474940
+void LevelManager::SpawnPuzzlePickups(PUZZLESEGMENT *seg) {
+    DYNAMICPICKUPINIT InitPickups;
+
+    memset(&InitPickups, 0, sizeof(InitPickups));
+    InitPickups.ImpScaleXZMin = 2.0f;
+    InitPickups.ImpScaleXZMax = 4.0f;
+    InitPickups.ImpScaleYMin = 3.0f;
+    InitPickups.ImpScaleYMax = 5.0f;
+    InitPickups.Mtx = seg->Trigger.Mtx;
+    InitPickups.NumRandomLego = RandomInt(seg->MinLegoPickups, seg->MaxLegoPickups);
+    InitPickups.Radius = seg->Trigger.Radius;
+    InitPickups.RadiusYScale = seg->Trigger.RadiusYScale;
+    InitPickups.BaseTime = DAT_00604a74;
+    InitPickups.InstantCollect = 0;
+    if (seg->LegoMaskPickup != 0) {
+        InitPickups.MaskType = seg->LegoMaskPickup + 99;
+    }
+    InitPickups.NumZamorSpheres[0] = seg->NumZamorspheres[0];
+    InitPickups.NumZamorSpheres[1] = seg->NumZamorspheres[1];
+    InitPickups.NumZamorSpheres[2] = seg->NumZamorspheres[2];
+    if (seg->NumCanisters[1] != 0) {
+        InitPickups.CanisterType = 0x13;
+    } else if (seg->NumCanisters[0] != 0) {
+        InitPickups.CanisterType = 0x12;
+    }
+    ThePickupManager->GenerateDynamicEllipse(&InitPickups);
+    seg->bPickupDelayComp = 1;
+    if (seg->Automatic == 0) {
+        PlaySfxById(ConstrDestructSFX, (NUVEC *)&seg->TriggerMtx.m[3][0]);
+    }
+}
+
+// FUNCTION: BIONICLE 0x474a60
+int LevelManager::IsGamePadAbility(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int RequiredState) {
+    int UseFlag;
+
+    UseFlag = GamePad->SpecialAbilityDB;
+    if (Seg != NULL && Seg->MagnetLocIx != -1) {
+        if (Seg->MagnetMode == 0 && DAT_00652cbc->AbilityTargetId == (int)Seg && UseFlag != 0 &&
+            DAT_00652cbc->CurrentCharacterSlot == Seg->SegColour) {
+            MagnetFadeMode = 1;
+            Seg->MagnetMode = 1;
+        }
+        UseFlag = 0;
+        if (Seg->MagnetMode != 0) {
+            if (Seg->MagnetMode < 3) {
+                DAT_00652cbc->ForcedTargetId = (int)Seg;
+                if (DAT_00652cbc->AbilityTargetId == (int)Seg) {
+                    DAT_00652cbc->InhibitCharacterChange = 2;
+                } else {
+                    Seg->MagnetMode = 0;
+                }
+            }
+            if (Seg->MagnetMode == 1 && (MagnetFadeVal >= 1.5f || MagnetFadeMode == 0)) {
+                Seg->MagnetMode = 2;
+            }
+            if (Seg->MagnetMode == 2) {
+                UseFlag = 1;
+                Seg->MagnetMode = 3;
+            }
+            if (Seg->MagnetMode == 3 && (Seg->ICut == NULL || Seg->ICut->is_playing == 0)) {
+                Seg->MagnetMode = 0;
+            }
+        }
+    }
+    if (RequiredState != 0) {
+        return UseFlag;
+    }
+    return UseFlag == 0;
+}
+
+// FUNCTION: BIONICLE 0x474b90
+int LevelManager::IsGamePadAbilityDB(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int RequiredState) {
+    int UseFlag;
+
+    UseFlag = GamePad->SpecialAbility;
+    if (Seg != NULL && Seg->MagnetLocIx != -1) {
+        if (Seg->MagnetMode == 0 && DAT_00652cbc->AbilityTargetId == (int)Seg && GamePad->SpecialAbilityDB != 0 &&
+            DAT_00652cbc->CurrentCharacterSlot == Seg->SegColour) {
+            MagnetFadeMode = 1;
+            Seg->MagnetMode = 1;
+        }
+        UseFlag = 0;
+        if (Seg->MagnetMode != 0) {
+            if (Seg->MagnetMode < 3) {
+                DAT_00652cbc->ForcedTargetId = (int)Seg;
+                if (DAT_00652cbc->AbilityTargetId == (int)Seg) {
+                    DAT_00652cbc->InhibitCharacterChange = 2;
+                } else {
+                    Seg->MagnetMode = 0;
+                }
+            }
+            if (Seg->MagnetMode == 1 && (MagnetFadeVal >= 1.5f || MagnetFadeMode == 0)) {
+                Seg->MagnetMode = 2;
+            }
+            if (Seg->MagnetMode >= 2) {
+                UseFlag = 1;
+                Seg->MagnetMode = 3;
+            }
+            if (Seg->MagnetMode == 3 && (Seg->ICut == NULL || Seg->ICut->is_playing == 0)) {
+                Seg->MagnetMode = 0;
+            }
+        }
+    }
+    if (RequiredState != 0) {
+        return UseFlag;
+    }
+    return UseFlag == 0;
+}
+
+// FUNCTION: BIONICLE 0x47e0e0
+SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position) {
+    char WCMatchNames[100][20];
+    int Num;
+    SHOOTABLEINIT *BaseInit;
+    SHOOTABLEINIT *AmendMatch;
+    int Count;
+    char InstanceName[64];
+
+    if (Init->Amend == NULL) {
+        if (Init->Objs[0].Name != NULL) {
+            Num = NuSpecialFindMultiWC(LEV->Scene, NULL, WCMatchNames, Init->Objs[0].Name, 100, 1);
+        } else {
+            Num = 0;
+        }
+    } else {
+        Num = 1;
+        WCMatchNames[0][0] = '\0';
+    }
+    Init->CutTriggerVal = (char)Num;
+    Init->CutTriggerCount = 0;
+    for (Count = 0; Count < Num; Count++) {
+        if (ShootableCount >= NumShootable) {
+            return Data;
+        }
+        AmendMatch = NULL;
+        if (Init->Amended != 0) {
+            NuStrCpyWC(InstanceName, Init->Name, WCMatchNames[Count]);
+            for (BaseInit = LEV->LevelControl.ShootableInit; BaseInit != NULL; BaseInit = BaseInit->Next) {
+                if (BaseInit->Amend != NULL) {
+                    if (AmendMatch != NULL) {
+                        goto next;
+                    }
+                    break;
+                }
+                if (AmendMatch != NULL) {
+                    goto next;
+                }
+            }
+        }
+        RegisterShootableSingle(Init, WCMatchNames[Count], NULL, Buffer, BufferEnd, Data, NULL);
+    next:
+        Data++;
+    }
+    return Data;
+}
+
+// GLOBAL: BIONICLE 0x604b00
+float DAT_00604b00 = 0.15f;
+
+// GLOBAL: BIONICLE 0x604b04
+float DAT_00604b04 = 0.5f;
+
+// GLOBAL: BIONICLE 0x604b08
+float DAT_00604b08 = 0.5f;
+
+// GLOBAL: BIONICLE 0x604b68
+int DAT_00604b68 = 1;
+
+// FUNCTION: BIONICLE 0x47b7e0
+void LevelManager::ProcessShootable() {
+    SHOOTABLE *Data;
+    PUZZLE *nextPuzzle;
+    GameProgress *Prog;
+    int i;
+    int active;
+    int hidden;
+    EditorObject *Obj;
+    float t;
+    float WobbleTime;
+    float WobbleScale;
+    float x;
+    float y;
+    float z;
+    NUVEC *Pos;
+    int finished;
+    int Count;
+
+    Data = ShootableData;
+    nextPuzzle = NULL;
+    for (Prog = CurrentCriticalProgressTask; Prog != NULL; Prog = Prog->next) {
+        if (Prog->Type == 2) {
+            nextPuzzle = (PUZZLE *)Prog->Task;
+            break;
+        }
+    }
+    if (TheTargetManager == NULL) {
+        return;
+    }
+    for (Count = 0; Count < NumShootable; Count++, Data++) {
+        if (Data->Init != NULL && Data->Init->SplineName != NULL) {
+            if (GF(0x86) != 0) {
+                if (Data->Grown == 0) {
+                    if (Data->StopByPuzzle == nextPuzzle && (TriggerGrowable & 1) != 0) {
+                        goto growblock;
+                    }
+                inactive:
+                    if (Data->Grown == 0) {
+                        Data->Active = 0;
+                    }
+                }
+                goto normal;
+            }
+            if (Data->Grown != 0) {
+                goto normal;
+            }
+            if (Data->StopByPuzzle != nextPuzzle) {
+                goto inactive;
+            }
+            goto growblock;
+        }
+    normal:
+        if (Data->Active != 0) {
+            Obj = NULL;
+            if (Data->OriginalObj != NULL && (Obj = Data->OriginalObj[0]) != NULL && Obj->Type == 3 &&
+                (*(unsigned short *)(*(char **)((char *)Obj + 0x10) + 0x1e) & 2) != 0 && (*(unsigned short *)(*(char **)((char *)Obj + 0x10) + 0x1e) & 4) == 0) {
+                ShootableUpdateMtx(Data, NULL);
+            }
+            active = 1;
+            hidden = 0;
+            if (Data->Init->HiddenByShootable != NULL || Data->Init->HiddenByPuzzle != NULL || Data->StopByPuzzle != NULL) {
+                if (Data->Init->HiddenByShootable != NULL && Data->Init->HiddenByShootable->Active != 0) {
+                    active = 0;
+                    hidden = 1;
+                } else if (Data->Init->HiddenByPuzzle == NULL || Data->Init->HiddenByPuzzle->Complete != 0) {
+                    if (Data->StopByPuzzle == NULL || Data->StopByPuzzle->Complete == 0) {
+                        if (Data->SpawnTimer > 0.0f) {
+                            hidden = 1;
+                            active = 0;
+                        } else {
+                            if (Data->ReadyToGrow == 0 && Data->FromPuzzle == NULL && Data->RebuildCutsceneBank == NULL && Data->OriginalObj != NULL &&
+                                Data->OriginalObj[0] != NULL && Data->OriginalObj[0]->GetVisibility() == 0) {
+                                for (i = 0; i < Data->NumOriginalObj; i++) {
+                                    if (Data->OriginalObj[i] != NULL) {
+                                        Data->OriginalObj[i]->SetVisibility(1);
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        hidden = 0;
+                        active = 0;
+                    }
+                } else {
+                    active = 0;
+                    hidden = 1;
+                }
+            }
+            if (Data->FromPuzzle != NULL && Data->FromPuzzle->Complete == 0) {
+                active = 0;
+                hidden = 1;
+            }
+            if ((Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) && active != 0) {
+                if (DAT_00604b68 != 0) {
+                    Data->SfxRequested = 1.0f;
+                }
+                if (Data->FlashTimer != 0.0f) {
+                    if (Data->FlashTimer > Game.GlobalTime) {
+                        ShootableSetManualDraw(Data, 1);
+                        Data->Flash = 1;
+                    } else {
+                        ShootableSetManualDraw(Data, 0);
+                        Data->FlashTimer = 0.0f;
+                        Data->Flash = 0;
+                    }
+                }
+                if (Data->Init->TargetHiddenByShootable != NULL) {
+                    if (Data->Init->TargetHiddenByShootable->Active != 0) {
+                        Data->Target.Targetable = 0;
+                    } else {
+                        Data->Target.Targetable = 1;
+                    }
+                }
+                if (Data->SpecialCase != 0 && (Data->Init->Vulnerable & 0x7f) == 8 && Data->ParticleKey == -1) {
+                    AddDebrisEffect(&Data->ParticleKey, sniper_particle, Data->Mtx.m[3][0], Data->Mtx.m[3][1], Data->Mtx.m[3][2]);
+                }
+                if (Data->WobbleTime != 0.0f) {
+                    WobbleTime = Data->WobbleTime - Game.LevelTime;
+                    if (WobbleTime > 0.0f) {
+                        WobbleScale = DAT_00604b00 * WobbleTime;
+                        z = (NuRandFloat() - 0.5f) * WobbleScale;
+                        y = (NuRandFloat() - 0.5f) * WobbleScale;
+                        x = (NuRandFloat() - 0.5f) * WobbleScale;
+                        for (i = 0; i < Data->NumOriginalObj; i++) {
+                            Obj = Data->OriginalObj[i];
+                            if (Obj != NULL) {
+                                VuVec Temp(Pos->x + x, Pos->y + y, Pos->z + z);
+                                Temp = VuVec(Pos->x + x, Pos->y + y, Pos->z + z);
+                                Obj->SetDrawPosition((NUVEC *)&Temp);
+                            }
+                        }
+                    } else {
+                        ShootableResetDrawPos(Data);
+                    }
+                }
+            }
+            if (hidden == 0) {
+                if (theRadar != NULL) {
+                    theRadar->AddBlip(Data);
+                }
+                if (Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) {
+                    Data->Target.AbilityTarget = 0;
+                    TheTargetManager->RegisterTarget(&Data->Target);
+                }
+            }
+        } else {
+            if (Data->SpecialCase != 0 && (Data->Init->Vulnerable & 0x7f) == 8 && Data->ParticleKey != -1) {
+                DebFree(&Data->ParticleKey);
+            }
+            if (Data->Init != NULL && Data->Init->RebuildCutsceneName != NULL) {
+                if (Data->Rebuilding == 0 || Data->Grown != 0) {
+                    if (Data->Cutscene != NULL && instNuGCutSceneIsFinished(Data->Cutscene) != 0) {
+                        Data->Target.AbilityTarget = 1;
+                        if (Data->Init->RebuildCutsceneDir == 0) {
+                            Data->Target.Targetable = 0;
+                        } else {
+                            Data->Target.Targetable = 1;
+                        }
+                        Data->Target.Lockable = 0;
+                        TheTargetManager->RegisterTarget(&Data->Target);
+                    }
+                } else if (Data->RebuildCutscene != NULL) {
+                    if (Data->Init->RebuildCutsceneDir != 0) {
+                        finished = instNuGCutSceneIsFinished(Data->RebuildCutscene);
+                    } else {
+                        finished = Data->RebuildCutscene->cframe <= 1.0f;
+                    }
+                    if (finished != 0) {
+                        if (Data->StopByPuzzle == NULL && Data->Rebuilding != 0) {
+                            Data->Target.Radius = Data->Target.Radius * 10.0f;
+                            Data->Target.Mtx->m[3][1] = Data->Target.Radius * Data->Target.RadiusYScale + Data->Target.Mtx->m[3][1];
+                        }
+                        ResetShootable(Data);
+                        Data->Grown = 1;
+                        if (Data->RebuildCutsceneBank != NULL) {
+                            Data->RebuildCutsceneBank->started = 1;
+                        }
+                        Data->SpawnTimer = 0.0f;
+                        Data->Rebuilding = 0;
+                    }
+                }
+                if (DAT_00652cbc->AbilityTargetInfo == &Data->Target && Data->SpawnTimer == 0.0f) {
+                    DAT_006517c0->m_NewHaloOn[0] = 1;
+                    DAT_006517c0->m_NewHaloScaleX[0] = DAT_00604b04;
+                    DAT_006517c0->m_NewHaloScaleY[0] = DAT_00604b08;
+                    DAT_006517c0->m_NewHaloMtx[0].m[3][0] = Data->Mtx.m[3][0];
+                    DAT_006517c0->m_NewHaloMtx[0].m[3][1] = Data->Mtx.m[3][1];
+                    DAT_006517c0->m_NewHaloMtx[0].m[3][2] = Data->Mtx.m[3][2];
+                    DAT_006517c0->m_NewHaloMtx[0].m[3][3] = Data->Mtx.m[3][3];
+                    if (Data->Constract != 0) {
+                        theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
+                        Data->Rebuilding = 1;
+                    }
+                }
+            }
+            if (Data->RespawnTime != 0.0f && Data->RespawnTime < Game.LevelTime) {
+                ResetShootable(Data);
+            }
+        }
+        if (Data->SfxRequested > 0.0f) {
+            Data->SfxRequested = Data->SfxRequested - FRAMETIME;
+            if (Data->SfxRequested < 0.0f) {
+                Data->SfxRequested = 0.0f;
+            }
+            if (Data->SfxRequested > 0.0f) {
+                if (Data->Init->CutsceneSFXId >= 0) {
+                    SetSfxBit_On(Data->Init->CutsceneSFXId);
+                }
+                if (Data->Init->DetonateSFXId >= 0) {
+                    SetSfxBit_On(Data->Init->DetonateSFXId);
+                }
+            }
+        }
+        goto next;
+    growblock:
+        if (Data->RebuildCutsceneBank == NULL || Data->RebuildCutsceneBank->started != 2) {
+            if (nextPuzzle != NULL && (VuVecDistSqr(&DAT_00652cbc->Pos, (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
+                                       Data->RebuildCutsceneBank->started == 1)) {
+                if (Data->SpawnTimer < 0.0f) {
+                    t = Data->Init->RandomTimeMax - Data->Init->RandomTimeMin;
+                    Data->SpawnTimer = t * NuRandFloat() + Data->Init->RandomTimeMin;
+                    if (GF(0x86) == 0) {
+                        Data->SpawnTimer = Data->SpawnTimer + Data->Init->SpawnDelay;
+                    }
+                    Data->Rebuilding = 0;
+                    Data->ReadyToGrow = 0;
+                    Data->Growing = 0;
+                    Data->Grown = 0;
+                    continue;
+                }
+                finished = ProcessTimer(Data->SpawnTimer);
+                if ((finished != 0 && Data->StopByPuzzle != NULL && Data->StopByPuzzle->PuzzleSegment->Completed == 0 && DAT_00652cbc->CanGoGold == 0 &&
+                     DAT_00652cbc->GoldMode == 0 && Data->ReadyToGrow == 0) ||
+                    Data->StopByPuzzle == NULL) {
+                    Data->Rebuilding = 1;
+                    Data->ReadyToGrow = 1;
+                }
+                if (Data->ReadyToGrow != 0 && Data->Growing == 0) {
+                    if (Data->RebuildCutsceneBank->location >= 12) {
+                        Data->RebuildCutsceneBank->location = 0;
+                    }
+                    Data->RebuildCutscene = Data->RebuildCutsceneBank->icut[Data->RebuildCutsceneBank->location];
+                    Data->RebuildCutsceneBank->location++;
+                    instNuGCutSceneSetPos(Data->RebuildCutscene, (NUVEC *)&Data->Mtx.m[3][0]);
+                    theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
+                    Data->ReadyToGrow = 0;
+                    Data->Growing = 1;
+                    Data->Grown = 0;
+                    Data->RebuildCutsceneBank->started = 1;
+                    Data->Active = 0;
+                }
+                if (DAT_00652cbc->GoldMode != 0 || Data->StopByPuzzle->PuzzleSegment->Completed != 0) {
+                    Data->RebuildCutsceneBank->started = 2;
+                    if (GF(0x86) != 0) {
+                        TriggerGrowable = 0;
+                    }
+                }
+            }
+            goto normal;
+        }
+        continue;
+    next:;
+    }
+}
+
+/* VuVec::MagnitudeSqr (an out-of-line copy; VuVec has no member for it). */
+// FUNCTION: BIONICLE 0x4055f0
+float __fastcall VuVecMagnitudeSqr(VuVec *v) {
+    return v->x * v->x + v->y * v->y + v->z * v->z;
+}
+
+// FUNCTION: BIONICLE 0x47ccc0
+void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg, gamepad_s *GamePad) {
+    int i;
+    int k;
+    char triggered;
+    char within_spline;
+    int ok;
+    VuVec range;
+    int count;
+    int id;
+    char *name;
+    PUZZLEREFCUTSCENES *Inst;
+
+    if (puzz->FromRef != 0 && seg->RefPuzzleLink != 0) {
+        seg->ICut = seg->InstCutScenes->RefCuts[0];
+        seg->InstCutScenes->CurOwner[seg->RefPuzzleLink] = NULL;
+        seg->RefPuzzleLink = 0;
+    }
+    if (seg->WaitMessageName != NULL && seg->WaitMessage == NULL) {
+        seg->WaitMessage = (AIMESSAGE *)CheckAIMessage(AISYS, seg->WaitMessageName, NULL);
+    }
+    if (seg->WaitMessage != NULL && GetAIMessage(AISYS, seg->WaitMessageName, seg->WaitMessage) != seg->WaitMessageVal) {
+        return;
+    }
+    triggered = 0;
+    within_spline = 0;
+    if (seg->ICut != NULL && seg->HiddenByShootable != NULL && seg->HideEntireCutscene != 0) {
+        instNuGCutSceneEnable(seg->ICut);
+    }
+    if (seg->Automatic == 0) {
+        if (InsideSpline(seg->TriggerBounds, &DAT_00652cbc->Pos) != 0) {
+            within_spline = 1;
+        }
+        if (seg->TriggerBounds != NULL && !within_spline) {
+            if (puzz->FromRef != 0) {
+                seg->ICut = seg->InstCutScenes->RefCuts[0];
+            }
+        } else {
+            TheTargetManager->RegisterTarget(&seg->Trigger);
+            if (puzz->FromRef != 0) {
+                seg->ICut = seg->InstCutScenes->RefCuts[0];
+            }
+            AddJiggy(seg);
+        }
+        if (theRadar != NULL) {
+            theRadar->AddBlip(seg);
+        }
+    }
+    if ((seg->Automatic != 0 && seg->Stage == puzz->Progress) ||
+        (seg->NoPressButton != 0 && seg->Stage == puzz->Progress && (seg->TriggerBounds == NULL || within_spline))) {
+        triggered = 1;
+    } else if (&seg->Trigger == DAT_00652cbc->AbilityTargetInfo && seg->NoPressButton == 0) {
+        ok = 1;
+        m_NewHaloOn[0] = 1;
+        m_NewHaloScaleX[0] = seg->HaloX;
+        m_NewHaloScaleY[0] = seg->HaloY;
+        new (&m_NewHaloMtx[0]) VuMtxAt(seg->HaloPos);
+        if (seg->SegColour >= 14) {
+            if (DAT_00652cbc->CharacterDeathTime[6] != 0.0f || DAT_00652cbc->CurrentCharacterSlot != 6 || TheDownloadManager->Toy.PirakaCharacterIndx != 12) {
+                ok = 0;
+            }
+        } else if (seg->SegColour >= 8) {
+            if (DAT_00652cbc->CharacterDeathTime[6] != 0.0f || DAT_00652cbc->CurrentCharacterSlot != 6) {
+                ok = 0;
+            }
+        } else if (seg->SegColour == 7) {
+            ok = DAT_00652cbc->GoldMode;
+        } else {
+            if (GF(0xf) == 0 && DAT_00652cbc->CurrentCharacterSlot != seg->SegColour) {
+                ok = 0;
+            }
+            if (DAT_00652cbc->CharacterDeathTime[seg->SegColour] != 0.0f) {
+                ok = 0;
+            }
+            if (DAT_00652cbc->CurrentCharacterSlot != seg->SegColour) {
+                ok = 0;
+            }
+            if (seg->SegColourUpgrade != 0 && TheProfile.GetToaAbilityLevel(seg->SegColour) == 0) {
+                ok = 0;
+            }
+        }
+        range = *(VuVec *)&seg->Trigger.Mtx->m[3][0];
+        range = DAT_00652cbc->Pos - range;
+        if (IsGamePadAbility(GamePad, seg, 1) != 0 && ok != 0 && VuVecMagnitudeSqr(&range) < seg->TriggerRadius * seg->TriggerRadius) {
+            GamePad->SpecialAbilityDB = 0;
+            triggered = 1;
+        }
+        if (IsGamePadAbilityDB(GamePad, seg, 1) != 0 && ok != 0 && seg->Shootable != NULL) {
+            triggered = 1;
+        }
+    }
+    if (DAT_006517e4 == 0 && !triggered) {
+        return;
+    }
+    if (puzz->FromRef != 0) {
+        Inst = seg->InstCutScenes;
+        for (i = 0; i < 4; i++) {
+            if (Inst->CurOwner[i] == seg) {
+                if (seg->ICut != Inst->RefCuts[i + 2]) {
+                    seg->ICut = Inst->RefCuts[i + 2];
+                }
+                break;
+            }
+        }
+        if (i == 4) {
+            for (i = 0; i < 4; i++) {
+                if (Inst->CurOwner[i] == NULL) {
+                    break;
+                }
+            }
+            seg->ICut = Inst->RefCuts[i + 1];
+            if (seg->ICut != NULL) {
+                Inst->CurOwner[i] = seg;
+                seg->RefPuzzleLink = i;
+                instNuGCutSceneReset(seg->ICut);
+                instNuGCutSceneEnable(seg->ICut);
+            }
+        }
+        if (seg->ICut != NULL) {
+            instNuGCutSceneSetPos(seg->ICut, (NUVEC *)&puzz->Pos);
+        }
+    }
+    if (seg->MessageName != NULL) {
+        if (seg->MessageMode == 3 || seg->MessageMode == 5) {
+            SetAIMessage(AISYS, seg->MessageName, seg->MessageVal, NULL);
+        }
+        if (seg->MessageMode == 4 || seg->MessageMode == 6) {
+            SetAIMessage(AISYS, seg->MessageName, GetAIMessage(AISYS, seg->MessageName, NULL) + seg->MessageVal, NULL);
+        }
+    }
+    if (seg->SpawnMode == 0 && seg->CritterSpawned == 0 && seg->SpawnMax > 0 && seg->SpawnCount > 0) {
+        VuVec pos;
+        count = NuRandIntRange(seg->SpawnMin, seg->SpawnMax);
+        if (count > 0) {
+            do {
+                k = NuRandInt();
+                name = seg->SpawnCritters[(unsigned int)k % seg->SpawnCount];
+                id = CData.GetID(name);
+                pos = seg->CritterPos;
+                pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
+                pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
+                pos.z = NuRandFloatRange(-0.5f, 0.5f) + pos.z;
+                theCreatureManager->AddDynamicCreature(id, pos, NuRandInt() & 0x10000, name, NULL, NULL, 0, 0);
+                count--;
+            } while (count != 0);
+        }
+        seg->CritterSpawned = 1;
+    }
+    if (seg->ICut == NULL) {
+        if (seg->Shootable != NULL) {
+            if (seg->FailTime < 3.0f) {
+                Game.CameraShake = seg->FailTime * 0.1f;
+            }
+            if (seg->NoLockCamera == 0) {
+                DAT_00652cbc->ForceLookAtTarget((int)seg);
+                TheDownloadManager->Toy.toyAnmBeginConstract(DAT_00652cbc->MoveState);
+            }
+            if (seg->FailTime < seg->HoldDuration) {
+                seg->FailTime = FRAMETIME + seg->FailTime;
+                goto done;
+            }
+        }
+        PuzzleSegmentCompleted(puzz, seg);
+    } else {
+        if (seg->MessageMode == 8) {
+            seg->MessageMode = 7;
+        }
+        if (puzz->FromRef == 0) {
+            instNuGCutSceneEnable(seg->ICut);
+        }
+        if (seg->ResetToFrame != -1) {
+            instNuGCutSceneReset(seg->ICut);
+        }
+        instNuGCutScenePause(seg->ICut, 0);
+        instNuGCutScenePlay(seg->ICut, 1);
+        DAT_006517e8 = 0;
+        PlaySfxById(ConstrStartSFX, (NUVEC *)&seg->TriggerMtx.m[3][0]);
+    }
+done:
+    if (seg->ShockwaveName != NULL) {
+        SceneMgr->AddShockWave(seg->ShockwaveName, DAT_00652cbc->Pos, &DAT_00652cbc->Target, 0);
+    }
+    if (seg->ShockwaveVFX != NULL) {
+        VFX_TriggerByName(seg->ShockwaveVFX, (NUMTX *)&seg->TriggerMtx);
+    }
+    if ((seg->SegColour == 7 || seg->SegColour == 15) && seg->NoGoldShockwave == 0 && seg->Automatic == 0) {
+        if (seg->ShockwaveName == NULL) {
+            // STRING: BIONICLE 0x5d3ce0
+            SceneMgr->AddShockWave("Goldwave", DAT_00652cbc->Pos, &DAT_00652cbc->Target, 0);
+        }
+        if (seg->ShockwaveVFX == NULL) {
+            // STRING: BIONICLE 0x5d3cd0
+            VFX_TriggerByName("GOLD_SHOCKWAVE", (NUMTX *)&seg->TriggerMtx);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x473230
+ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoints) {
+    ABILITYTRIGGER *Trigger;
+    ABILITYTRIGGER *Found;
+    VuVec Rel;
+    float FabsDist2DX;
+    float Dist2DY;
+    VuVec *BestPoints[16];
+    VuVec Dir;
+    float BestPointVals[16];
+    float Dist;
+    float Best;
+    int i;
+    int j;
+    int n;
+    int Slot;
+    int BestIdx;
+
+    Trigger = AbilityTrigger;
+    Found = NULL;
+    NumAbilityHelpPoints[5] = 0;
+    for (i = 0; i < NumAbilityTriggers; i++, Trigger++) {
+        if ((Trigger->HiddenByShootable == NULL || Trigger->HiddenByShootable->Active == 0) &&
+            (Trigger->HiddenByPuzzle == NULL || Trigger->HiddenByPuzzle->Progress > Trigger->HiddenByPuzzle->NumSegments)) {
+            if (theRadar != NULL) {
+                theRadar->AddBlip(Trigger);
+            }
+            if (Trigger->Type == 6) {
+                Dist = (Trigger->Mtx.m[3][0] - Pos->x) * (Trigger->Mtx.m[3][0] - Pos->x) + (Trigger->Mtx.m[3][1] - Pos->y) * (Trigger->Mtx.m[3][1] - Pos->y) +
+                       (Trigger->Mtx.m[3][2] - Pos->z) * (Trigger->Mtx.m[3][2] - Pos->z);
+                if (Trigger->Bounds != NULL) {
+                    if (InsideSpline(Trigger->Bounds, Pos) != 0) {
+                        Found = Trigger;
+                    }
+                } else if (Dist < 4.0f) {
+                    Found = Trigger;
+                }
+                if (Dist < 900.0f && NumAbilityHelpPoints[5] < 8) {
+                    VuVec *Pts = AbilityHelpPoints[5] + NumAbilityHelpPoints[5];
+                    NumAbilityHelpPoints[5]++;
+                    *Pts = *(VuVec *)&Trigger->TargetMtx.m[3][0];
+                }
+            } else if (Trigger->Bounds != NULL && InsideSpline(Trigger->Bounds, Pos) != 0) {
+                if (Trigger->Target == NULL) {
+                    Found = Trigger;
+                } else if (TheTargetManager != NULL) {
+                    TheTargetManager->RegisterTarget(Trigger->Target);
+                }
+            }
+        }
+    }
+    for (Slot = 0; Slot < 6; Slot++) {
+        HelpPoints[Slot] = NULL;
+        n = 0;
+        for (j = 0; j < NumAbilityHelpPoints[Slot]; j++) {
+            if ((Slot == 5 || Game.PortalRoomList[*(int *)((char *)&AbilityHelpPoints[Slot][j] + 0xc)] != 0)) {
+                NuVecInvMtxTransform((NUVEC *)&Rel, (NUVEC *)&AbilityHelpPoints[Slot][j], (NUMTX *)&DAT_00652cbc->UseCamMtx);
+                if (Rel.z <= 30.0f && Rel.z > 0.3f) {
+                    FabsDist2DX = AbsCopy(Rel.x) * (1.0f / Rel.z);
+                    Dist2DY = AbsCopy(Rel.y * (1.0f / Rel.z));
+                    if (FabsDist2DX < 0.6f && Dist2DY < 0.45f && n < 16) {
+                        BestPoints[n] = &AbilityHelpPoints[Slot][j];
+                        n++;
+                        BestPointVals[n - 1] = AbsCopy(Rel.y) * 0.5f + AbsCopy(Rel.x);
+                    }
+                }
+            }
+        }
+        while (1) {
+            BestIdx = -1;
+            j = 0;
+            Best = 10000.0f;
+            if (n >= 4) {
+                do {
+                    if (BestPointVals[j] < Best) {
+                        Best = BestPointVals[j];
+                        BestIdx = j;
+                    }
+                    if (BestPointVals[j + 1] < Best) {
+                        BestIdx = j + 1;
+                        Best = BestPointVals[j + 1];
+                    }
+                    if (BestPointVals[j + 2] < Best) {
+                        BestIdx = j + 2;
+                        Best = BestPointVals[j + 2];
+                    }
+                    if (BestPointVals[j + 3] < Best) {
+                        BestIdx = j + 3;
+                        Best = BestPointVals[j + 3];
+                    }
+                    j += 4;
+                } while (j < n - 3);
+            }
+            for (; j < n; j++) {
+                if (BestPointVals[j] < Best) {
+                    Best = BestPointVals[j];
+                    BestIdx = j;
+                }
+            }
+            if (BestIdx == -1) {
+                break;
+            }
+            Dir.x = BestPoints[BestIdx]->x - DAT_00652cbc->UseCamMtx.m[3][0];
+            Dir.y = BestPoints[BestIdx]->y - DAT_00652cbc->UseCamMtx.m[3][1];
+            Dir.z = BestPoints[BestIdx]->z - DAT_00652cbc->UseCamMtx.m[3][2];
+            VU_MAGNITUDE(Dir, Dist);
+            if (Dist <= 1.0f) {
+                HelpPoints[Slot] = BestPoints[BestIdx];
+                break;
+            }
+            {
+                DynoRay Ray;
+                RayResult Result;
+                Dir.x = Dir.x * (1.0f / Dist);
+                Dir.y = Dir.y * (1.0f / Dist);
+                Dir.z = Dir.z * (1.0f / Dist);
+                Ray.Origin = *(VuVec *)&DAT_00652cbc->UseCamMtx.m[3][0];
+                Ray.Normal = Dir;
+                Ray.Length = Dist;
+                Ray.MinTime = 0.0f;
+                Ray.MaxTime = Dist;
+                if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) == NULL) {
+                    HelpPoints[Slot] = BestPoints[BestIdx];
+                    break;
+                }
+            }
+            BestPointVals[BestIdx] = 10000000.0f;
+        }
+    }
+    return Found;
+}
+
+// FUNCTION: BIONICLE 0x47e6c0
+SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, SHOOTABLEINIT *init, VARIPTR *buff, VARIPTR *buffEnd) {
+    SPLINEHOLDER GrowSpline;
+    char *CurSplineData; /* an EdBSpline: knots at 0x20, numKnots at 0x24; an EdKnot is 0x40 bytes, its first VuVec the position */
+    int i;
+    VuVec Pos;
+    NUGCUTSCENE *cutscene;
+    SPLINEGROWABLE *rebuildBank;
+    int j;
+    float dist;
+    VuVec down;
+    VuVec start;
+    DynoRay Ray;
+    RayResult Result;
+
+    cutscene = theCutSceneManager->FindCutScene(init->RebuildCutsceneName);
+    rebuildBank = NULL;
+    GenSplineFind(LEV->Scene, SplineName, &GrowSpline);
+    CurSplineData = (char *)GrowSpline.Data;
+    if (CurSplineData != NULL && cutscene != NULL) {
+        for (i = 0; i < *(int *)(CurSplineData + 0x24); i++) {
+            if (rebuildBank == NULL) {
+                rebuildBank = (SPLINEGROWABLE *)buff->voidptr;
+                buff->intaddr += sizeof(SPLINEGROWABLE);
+                rebuildBank->location = 0;
+                for (j = 0; j < 12; j++) {
+                    rebuildBank->icut[j] = (instNUGCUTSCENE_s *)instNuGCutSceneCreate(cutscene, LEV->Scene, NULL, init->RebuildCutsceneName, buff, 0);
+                    if (rebuildBank->icut[j] != NULL) {
+                        rebuildBank->icut[j]->rate = 30.0f;
+                    }
+                }
+                rebuildBank->EndMtx = (VuMtx *)((buff->intaddr + 15) & ~15);
+                buff->intaddr = (buff->intaddr + 15) & ~15;
+                buff->intaddr += cutscene->rigids->nrigids * sizeof(VuMtx);
+                rebuildBank->EndMtx = (VuMtx *)((buff->intaddr + 15) & ~15);
+                buff->intaddr = (buff->intaddr + 15) & ~15;
+                buff->intaddr += cutscene->rigids->nrigids * sizeof(VuMtx);
+                if (rebuildBank->EndMtx != NULL) {
+                    memset(rebuildBank->EndMtx, 0, (int)cutscene->nframes * sizeof(VuMtx));
+                    for (j = 0; j < cutscene->rigids->nrigids; j++) {
+                        NuGCutRigidCalcMtx(&cutscene->rigids->rigids[j], cutscene->nframes - 1.0f, (NUMTX *)&rebuildBank->EndMtx[j]);
+                    }
+                }
+            }
+            Pos = *(VuVec *)(*(char **)(CurSplineData + 0x20) + i * 0x40);
+            if (init->NoRayCast == 0) {
+                start = *(VuVec *)(*(char **)(CurSplineData + 0x20) + i * 0x40);
+                down = VuVec(0.0f, -1.0f, 0.0f);
+                Ray.Origin = start;
+                Ray.Normal = down;
+                Ray.Length = 10.0f;
+                Ray.MinTime = 0.0f;
+                Ray.MaxTime = 10.0f;
+                SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 2);
+                Pos.y = Pos.y - Result.Tofi;
+            }
+            RegisterShootableSingle(init, NULL, NULL, buff, buffEnd, Data, &Pos);
+            Data->SpawnTimer = -1.0f;
+            Data->RebuildCutsceneBank = rebuildBank;
+            Data++;
+        }
+    }
+    return Data;
+}
+
+/* CreateInstPuzzleByName 0x47e240 is written (97.6%: one bitfield clear comes out as
+ * load/and/store) but parked: defined in this file it changes FindShootable's register
+ * allocation (58.7% to 58.2%; MSVC uses what it knows of a callee in the same compiland), so
+ * it stays a stub (src/stubs/0x47e240.cpp) until it matches exactly. */
+#if 0
+/* (parked; the marker goes back with it) FUNCTION 0x47e240 */
+PUZZLE *LevelManager::CreateInstPuzzleByName(char *szPuzzleName, VuVec *pos, SHOOTABLE *shoot, VARIPTR *buff, VARIPTR *buffend, SHOOTABLE *data) {
+    PUZZLE *puzz;
+    PUZZLE *refPuzz;
+    PUZZLESEGMENT *seg;
+    PUZZLESEGMENT *oldnewSeg;
+    PUZZLESEGMENT *newSeg;
+    SHOOTABLEINIT *init;
+    VuVec vec;
+    VuVec *v1;
+    int i;
+
+    oldnewSeg = NULL;
+    if (LEV->LevelControl.PuzzleRef == NULL) {
+        return NULL;
+    }
+    refPuzz = FindRefPuzzleByName(szPuzzleName);
+    if (refPuzz == NULL) {
+        return NULL;
+    }
+    seg = refPuzz->PuzzleSegment;
+    v1 = (VuVec *)&seg->TriggerMtx.m[3][0];
+    vec.x = pos->x - v1->x;
+    vec.y = pos->y - v1->y;
+    vec.z = pos->z - v1->z;
+    puzz = (PUZZLE *)((buff->intaddr + 15) & ~15);
+    buff->intaddr = ((buff->intaddr + 15) & ~15) + sizeof(PUZZLE);
+    NuMemMove(puzz, refPuzz, sizeof(PUZZLE));
+    puzz->HiddenByShootable = shoot;
+    puzz->Ref = 0;
+    puzz->FromRef = 1;
+    puzz->Pos = *pos;
+    if (shoot != NULL) {
+        puzz->Pos.y = shoot->Init->PuzzYOff + puzz->Pos.y;
+        puzz->RoomId = shoot->RoomId;
+    }
+    for (seg = refPuzz->PuzzleSegment; seg != NULL; seg = seg->Next) {
+        newSeg = (PUZZLESEGMENT *)((buff->intaddr + 15) & ~15);
+        buff->intaddr = ((buff->intaddr + 15) & ~15) + sizeof(PUZZLESEGMENT);
+        NuMemMove(newSeg, seg, sizeof(PUZZLESEGMENT));
+        newSeg->Parent = puzz;
+        if (oldnewSeg != NULL) {
+            oldnewSeg->Next = seg;
+            newSeg->Prev = oldnewSeg;
+        } else {
+            puzz->PuzzleSegment = newSeg;
+            newSeg->Prev = NULL;
+        }
+        newSeg->Next = NULL;
+        if (newSeg->BecomeShootableType != NULL && (init = FindNamedShootableInit(newSeg->BecomeShootableType)) != NULL) {
+            newSeg->BecomeShootable = data;
+            RegisterShootableSingle(init, newSeg->BecomeShootableName, newSeg, buff, buffend, data, NULL);
+            *(VuVec *)&newSeg->BecomeShootable->Mtx.m[3][0] = *(VuVec *)&shoot->Mtx.m[3][0];
+            newSeg->BecomeShootable->SpecialCase = 1;
+            newSeg->BecomeShootable->RoomId = shoot->RoomId;
+        }
+        *(VuVec *)&newSeg->MagnetMtx.m[3][0] = VuVec(vec.x, vec.y, vec.z);
+        newSeg->TriggerMtx.m[3][0] = vec.x + newSeg->TriggerMtx.m[3][0];
+        newSeg->TriggerMtx.m[3][1] = vec.y + newSeg->TriggerMtx.m[3][1];
+        newSeg->TriggerMtx.m[3][2] = vec.z + newSeg->TriggerMtx.m[3][2];
+        newSeg->CritterPos.x = vec.x + newSeg->CritterPos.x;
+        newSeg->CritterPos.y = vec.y + newSeg->CritterPos.y;
+        newSeg->CritterPos.z = vec.z + newSeg->CritterPos.z;
+        newSeg->HaloPos.x = vec.x + newSeg->HaloPos.x;
+        newSeg->HaloPos.y = vec.y + newSeg->HaloPos.y;
+        newSeg->HaloPos.z = vec.z + newSeg->HaloPos.z;
+        puzz->MovedToRoot = 0;
+        newSeg->Trigger.Mtx = &newSeg->TriggerMtx;
+        newSeg->ICut = newSeg->InstCutScenes->RefCuts[0];
+        instNuGCutSceneReset(newSeg->ICut);
+        oldnewSeg = newSeg;
+    }
+    puzz->Prev = LEV->LevelControl.PuzzleRef->Prev;
+    puzz->Prev->Next = puzz;
+    LEV->LevelControl.PuzzleRef->Prev = puzz;
+    for (i = 0; i < 50; i++) {
+        if (refPuzz->Child->child[i] == NULL) {
+            refPuzz->Child->child[i] = puzz;
+            return puzz;
+        }
+    }
+    return puzz;
+}
+#endif
+
+extern int DAT_006517d4;
+/* The offsets of terrchar.cpp's COLLSPLINE that this file reads. */
+#define CS_FLAGS(s) (*(unsigned int *)((char *)(s) + 0x48))
+#define CS_SHOOTABLE(s) (*(SHOOTABLE **)((char *)(s) + 0x28))
+#define CS_PUZZLE(s) (*(PUZZLE **)((char *)(s) + 0x2c))
+#define CS_MESSAGE(s) (*(char **)((char *)(s) + 0x30))
+#define CS_MAX(s) ((VuVec *)((char *)(s) + 0x10))
+
+/* terrchar.cpp's box overlap test (the original's copy at 0x4a8e80, registers for arguments). */
+static int BoxesOverlapTC(VuVec *bmin, VuVec *amax, VuVec *bmax, VuVec *amin) {
+    if (amax->x < bmin->x || amax->y < bmin->y || amax->z < bmin->z || bmax->x < amin->x || bmax->y < amin->y || bmax->z < amin->z) {
+        return 0;
+    }
+    return 1;
+}
+
+// GLOBAL: BIONICLE 0x604abc
+int DAT_00604abc = 1;
+
+// GLOBAL: BIONICLE 0x604ac0
+int DAT_00604ac0 = -1;
+
+// GLOBAL: BIONICLE 0x604ac4
+int DAT_00604ac4 = 22;
+
+// GLOBAL: BIONICLE 0x604b44
+int CLIMBCOLS[6] = {0xffff, 0xffff00, 0xff00ff, 0xff0000, 0xff00, 0xff};
+
+// FUNCTION: BIONICLE 0x476f90
+void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainCharacter *Char) {
+    int Draw;
+    int RandCol;
+    int Colour;
+    int i;
+    int k;
+    COLLSPLINE *Spline;
+
+    if (GF(0x1e) == 0 || GameDebug.DrawEnabled == 0) {
+        Draw = 0;
+    } else {
+        Draw = 1;
+    }
+    RandCol = RandomInt(0, 0xffffff);
+    if (DAT_006517d4 == 0) {
+        if (Char->ClimbWallMode == 0) {
+            for (i = 0; i < NumEdgeCollisionSplines; i++) {
+                Spline = EdgeCollisionSpline[i];
+                if (Spline != NULL && (!(CS_FLAGS(Spline) & 2) || Char->WalkWaterMode == 0) && (!(CS_FLAGS(Spline) & 8) || Char->WalkFireMode == 0) &&
+                    (!(CS_FLAGS(Spline) & 4) || Char->WalkWaterMode != 0) && (!(CS_FLAGS(Spline) & 0x10) || Char->WalkFireMode != 0) &&
+                    (CS_SHOOTABLE(Spline) == NULL || CS_SHOOTABLE(Spline)->Active != 0) &&
+                    (CS_PUZZLE(Spline) == NULL ||
+                     (((CS_FLAGS(Spline) & 1) != 0 || IsPuzzleCompleted(CS_PUZZLE(Spline)) == 0) && ((CS_FLAGS(Spline) & 1) == 0 || IsPuzzleCompleted(CS_PUZZLE(Spline)) != 0))) &&
+                    (CS_MESSAGE(Spline) == NULL || *(float *)(CS_MESSAGE(Spline) + 0x28) == 0.0f)) {
+                    Colour = 0xff00ff;
+                    if (DebugEdgeCollisionSpline == Spline) {
+                        Colour = RandCol;
+                    }
+                    if (i == DAT_00604ac4) {
+                        Colour = 0xffff00;
+                    }
+                    AddTerrSegmentsFromSpline(Spline, Min, Max);
+                    if (Draw != 0 && BoxesOverlapTC(CS_MAX(Spline), Min, Max, (VuVec *)Spline) != 0) {
+                        DrawSpline(EdgeCollisionSpline[i], 0.2f, Colour, Colour, 0, 3);
+                    }
+                }
+            }
+        } else if (DAT_00604abc != 0) {
+            if (DAT_00604ac0 != -1 && Draw != 0) {
+                DrawSpline(ClimbEdgeCollisionSpline[DAT_00604ac0], 0.2f, CLIMBCOLS[DAT_00604ac0], CLIMBCOLS[DAT_00604ac0], 0, 2);
+            }
+            k = 0;
+            for (i = 0; i < NumClimbEdgeCollisionSplines; i++) {
+                AddTerrSegmentsFromSpline(ClimbEdgeCollisionSpline[i], Min, Max);
+                if (DAT_00604ac0 == -1 && Draw != 0) {
+                    if (k >= 6) {
+                        k = 0;
+                    }
+                    Colour = RandCol;
+                    if (DebugEdgeCollisionSpline != ClimbEdgeCollisionSpline[i]) {
+                        Colour = CLIMBCOLS[i];
+                    }
+                    DrawSpline(ClimbEdgeCollisionSpline[i], 0.2f, Colour, CLIMBCOLS[i], 0, 2);
+                }
+                k++;
+            }
+        }
+        if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->EdgeSpline != NULL) {
+            AddTerrSegmentsFromSpline(CurrentContextMoveArea->EdgeSpline, Min, Max);
+            if (Draw != 0 && BoxesOverlapTC(CS_MAX(CurrentContextMoveArea->EdgeSpline), Min, Max, (VuVec *)CurrentContextMoveArea->EdgeSpline) != 0) {
+                Colour = RandCol;
+                if (DebugEdgeCollisionSpline != CurrentContextMoveArea->EdgeSpline) {
+                    Colour = 0xffff00;
+                }
+                DrawSpline(CurrentContextMoveArea->EdgeSpline, 0.2f, Colour, 0xffff00, 0, 2);
+            }
         }
     }
 }

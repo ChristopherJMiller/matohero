@@ -498,6 +498,7 @@ struct LevelManager : Thing {
     int IsGamePadAbility(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int RequiredState);
     int IsGamePadAbilityDB(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int RequiredState);
     void SpawnPuzzlePickups(PUZZLESEGMENT *seg);
+    void AddJiggy(PUZZLESEGMENT *Seg); /* 0x474280 (a stub until the unmarked-functions pass defines it) */
     void PuzzleSegmentInProgress(PUZZLE *puzz, PUZZLESEGMENT *seg, gamepad_s *GamePad);
     void PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg);
     void PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg, gamepad_s *GamePad);
