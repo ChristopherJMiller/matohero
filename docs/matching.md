@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`fild`/`fld`/`fsub` of a `.data` address is a mutable tunable**: define the global with its
+  exe value and a GLOBAL marker (`KAMIKAZEETIME`, `LEGOBLOCKLIFT`, `ACTIONDAMAGE`).
+- **A single-case `switch` gives `dec reg; jne`; `if (x == 1)` gives `cmp [m], 1`**
+  (`LevelManager::ProcessActions`).
+- **`fadd 4294967296.0` after a conversion means our operand is unsigned where the original's
+  was int**: cast `(float)(int)(...)` (`cbEdMemWatch`).
 - **Any new member in VuVec.h, even a declaration, shifts the Dyno contact files' matches**
   (`GetManifoldTerrainBox` 92.1% to 91.3%): use a subclass or a local type (`PushVec`).
 - **An accessor the original expands in one caller only**: a local `static __forceinline`

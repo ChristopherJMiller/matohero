@@ -2149,6 +2149,13 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       95%, `RayCastTri` effective...). ~60 fixed by hand, ~25 given up (the pool-alloc
       inline in DynoScene/SphereGeom/RigidBody ~93%: the original keeps the free-list head
       in eax; `NuMtxInv`/`MtxInvertRigid` x87 tail), the large-diff rest not opened.
+- [ ] Near-miss pass 3, game (a Sonnet worker, 103 functions at 85–99.9%): 15 exact
+      (`KamikazeeCreatures`, `deathShockWave`, `CalcCreatureDifficulty`, `PickBlock`,
+      `FindLevelProgress`, `LoadFunc`, `CUT_ResetCharacters`, `NewSeekHalfLife`,
+      `VuVecTween`, `VuVecSplinePointSafe`, `SetCutsceneWait`, `FindActions`,
+      `ProcessActions`, `cbEdMemWatch`, `Help::GenAbility`); three `.data` tunables found
+      (`KAMIKAZEETIME` `0x5fa37c`, `LEGOBLOCKLIFT` `0x605834`, `ACTIONDAMAGE` `0x604ab8`).
+      Unsolved: `inc [mem]` coming out as load/inc/store (`xJumpAnim`, `AddJiggy`).
 - [x] Fold the placeholder globals inside `Game` (a Sonnet worker, 2026-11-25): all 86 are
       `GameSystem` fields now (gamesys.h, every field offset-checked, `sizeof == 0xbd0`;
       the PC has the vptr first; anchors: `CurrentLevelFMV[3]` at 0xaf4 and the static
