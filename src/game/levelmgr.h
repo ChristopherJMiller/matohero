@@ -60,9 +60,13 @@ struct AmbSfxMgr {
     int m_iSounds[10];
     int Disable;
 
+    void Display();
+    void CheckSplines();
+    void DetachSound(int soundId);
     void ProcessEvenWhenPaused();
     void Process();
 };
+typedef char levelmgr_check_AmbSfxMgr[sizeof(AmbSfxMgr) == 0x30 ? 1 : -1];
 
 struct ABILITYTRIGGER {
     VuMtx Mtx;

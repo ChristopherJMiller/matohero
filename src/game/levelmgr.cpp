@@ -58,6 +58,8 @@ extern NUMEMBLK *DAT_006517cc;
 extern float DAT_006517f8;
 extern float DAT_00651824;
 extern float DAT_00651828;
+extern float DAT_0065173c;
+extern GUIWindow *DAT_00651738;
 extern int DAT_0065069c;
 extern int DAT_006517e4;
 extern TargetManager *TheTargetManager;
@@ -1069,6 +1071,85 @@ void LevelManager::FindFaceOns3D(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     }
 }
 
+// FUNCTION: BIONICLE 0x472810
+void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
+    short DeltaAngZ;
+    VuMtx Mtx;
+    VuVec Rel;
+    VuMtx cutcam;
+    float dot0;
+    float dot1;
+    float dot2;
+    float dot3;
+    char *cut;
+
+    Mtx = *(VuMtx *)NuSpecialGetDrawMtx(&FaceOn->Gfx);
+    if ((theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == 0) || theCutSceneManager->Field0a4 == 0) {
+        Rel.x = Mtx.m[3][0] - DAT_00652cbc->UseCamMtx.m[3][0];
+        Rel.y = Mtx.m[3][1] - DAT_00652cbc->UseCamMtx.m[3][1];
+        Rel.z = Mtx.m[3][2] - DAT_00652cbc->UseCamMtx.m[3][2];
+    } else {
+        cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)((char *)theCutSceneManager->Field0a4 + 0x58) + 0x10) + 4) +
+                            theCutSceneManager->Field0a0 * 0x50);
+        Rel.x = Mtx.m[3][0] - cutcam.m[3][0];
+        Rel.y = Mtx.m[3][1] - cutcam.m[3][1];
+        Rel.z = Mtx.m[3][2] - cutcam.m[3][2];
+        Rel.w = 1.0f;
+    }
+    switch (FaceOn->Type) {
+    case 0:
+        Rel.y = 0.0f;
+        NuVecNorm((NUVEC *)&Rel, (NUVEC *)&Rel);
+        Mtx.m[2][0] = Rel.x;
+        Mtx.m[2][1] = Rel.y;
+        Mtx.m[2][2] = Rel.z;
+        Mtx.m[1][0] = V010.x;
+        Mtx.m[1][1] = V010.y;
+        Mtx.m[1][2] = V010.z;
+        Mtx.m[1][3] = V010.w;
+        Rel.w = 1.0f;
+        Mtx.m[2][3] = 1.0f;
+        NuVecCross((NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[1][0], (NUVEC *)&Mtx.m[2][0]);
+        break;
+    case 1:
+        cut = (char *)theCutSceneManager->Field0ac;
+        if (((cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0)) &&
+            theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == 0) {
+            dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
+            dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
+            dot2 = Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
+            dot3 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
+        } else if (cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0) {
+            dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
+            dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
+            dot2 = Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
+            dot3 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
+        } else {
+            cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
+                                *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
+            dot0 = cutcam.m[2][2] * Rel.y + cutcam.m[2][0] * Rel.x + cutcam.m[2][1] * Rel.z;
+            dot1 = cutcam.m[0][1] * Rel.y + cutcam.m[0][0] * Rel.x + cutcam.m[0][2] * Rel.z;
+            dot2 = cutcam.m[1][0] * Rel.x + cutcam.m[1][2] * Rel.z;
+            dot3 = cutcam.m[1][1] * Rel.y;
+        }
+        DeltaAngZ = NuAtan2D(dot3 + dot2 + dot1, dot0) * -2 - FaceOn->Data;
+        FaceOn->Data += DeltaAngZ;
+        NuMtxPreRotateZ((NUMTX *)&Mtx, DeltaAngZ);
+        NuVecNorm((NUVEC *)&Mtx.m[2][0], (NUVEC *)&Rel);
+        Mtx.m[2][3] = 1.0f;
+        NuVecCross((NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[1][0], (NUVEC *)&Mtx.m[2][0]);
+        NuVecNorm((NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[0][0]);
+        Mtx.m[0][3] = 1.0f;
+        NuVecCross((NUVEC *)&Mtx.m[1][0], (NUVEC *)&Mtx.m[2][0], (NUVEC *)&Mtx.m[0][0]);
+        break;
+    }
+    Mtx.m[0][3] = 0.0f;
+    Mtx.m[1][3] = 0.0f;
+    Mtx.m[2][3] = 0.0f;
+    Mtx.m[3][3] = 1.0f;
+    NuSpecialSetDrawMtx(&FaceOn->Gfx, (NUMTX *)&Mtx);
+}
+
 // FUNCTION: BIONICLE 0x472bf0
 void LevelManager::ProcessFaceOns3D() {
     FACEON3D *Face;
@@ -1638,6 +1719,142 @@ void LevelManager::FindActions(VARIPTR *Buffer, VARIPTR *BufferEnd) {
         if (PuzzleName != NULL) {
             Actions[i].Puzzle = FindPuzzleByName(PuzzleName + 6);
         }
+    }
+}
+
+// GLOBAL: BIONICLE 0x604aa8
+float CustomFadeMagnetSpeed = 3.0f;
+
+// GLOBAL: BIONICLE 0x604aac
+float CustomFadeInSpeed = 3.0f;
+
+// GLOBAL: BIONICLE 0x604ab0
+float CustomFadeOutSpeed = 2.0f;
+
+// GLOBAL: BIONICLE 0x604ab4
+float CustomFadeForce = -1.0f;
+
+// FUNCTION: BIONICLE 0x46f5a0
+void LevelManager::ProcessCustomFade() {
+    int Paused;
+    char *FE;
+
+    if (Game.Field3c0 == 0 && Game.DemoPan == 0) {
+        Paused = 0;
+    } else {
+        Paused = 1;
+    }
+    if (DAT_006517c0 != NULL && !Paused) {
+        if (DAT_006517c0->MagnetFadeMode == 1) {
+            DAT_006517c0->MagnetFadeVal = FRAMETIME * CustomFadeMagnetSpeed + DAT_006517c0->MagnetFadeVal;
+            if (DAT_006517c0->MagnetFadeVal >= 2.0f) {
+                DAT_006517c0->MagnetFadeMode = 0;
+            }
+        }
+        if (DAT_006517c0->MagnetFadeMode == 0) {
+            DAT_006517c0->MagnetFadeVal = DAT_006517c0->MagnetFadeVal - FRAMETIME * CustomFadeMagnetSpeed;
+            if (DAT_006517c0->MagnetFadeVal <= 0.0f) {
+                DAT_006517c0->MagnetFadeVal = 0.0f;
+            }
+        }
+    }
+    if (DAT_00651738 == NULL) {
+        return;
+    }
+    FE = (char *)DAT_0064dc44;
+    if (DAT_006517c0 != NULL) {
+        if (FE == NULL) {
+            if (DAT_006517c0->FadeOutLevelNow != 0) {
+                DAT_0065173c = CustomFadeInSpeed * FRAMETIME + DAT_0065173c;
+                if (DAT_0065173c > 1.0f) {
+                    DAT_0065173c = 1.0f;
+                }
+            } else {
+                DAT_0065173c = DAT_006517c0->MagnetFadeVal;
+            }
+        after_in:
+            if (DAT_006517c0 == NULL || DAT_006517c0->WaitIntroCutscene == 0) {
+                goto no_level;
+            }
+            goto full;
+        }
+    } else if (FE == NULL) {
+        goto no_level;
+    }
+frontend:
+    if ((Game.FrontEndEnterLocation == 3 || *(int *)(FE + 8) == 0) && Game.LevelTime < 1.5f) {
+        if (!(Game.LevelTime > 0.6f) && (*(int *)(FE + 8) == 0 || !(Game.LevelTime > 0.25f))) {
+            DAT_0065173c = 1.0f;
+            goto done;
+        }
+    } else {
+        if (FE == NULL || *(int *)(FE + 0x758) != 0 || DAT_006517c0->WaitIntroCutscene != 0 ||
+            !(Game.LevelTime < 0.5f) || (!(Game.LevelTime > 0.1f) && Game.DemoPan == 0)) {
+            goto after_in;
+        }
+        if (!(Game.LevelTime < 1.0f)) {
+            goto done;
+        }
+    }
+fade_out:
+    DAT_0065173c -= CustomFadeOutSpeed * FRAMETIME;
+    if (!(DAT_0065173c < 0.0f)) {
+        goto done;
+    }
+    goto zero;
+no_level:
+    if (Game.LevelTime < 0.2f) {
+        if (FE == NULL) {
+            goto done;
+        }
+        if (*(int *)(FE + 8) != 0) {
+            goto full;
+        }
+    }
+    if (FE == NULL) {
+        goto done;
+    }
+    if (Game.DemoPan != 0 || Game.QuitFlag3c8 != 0) {
+        goto fade_out;
+    }
+    if (*(int *)(FE + 0x2f68) != 0) {
+        DAT_0065173c += CustomFadeInSpeed * FRAMETIME;
+        goto done;
+    }
+zero:
+    DAT_0065173c = 0.0f;
+    goto done;
+full:
+    DAT_0065173c = 1.0f;
+done:
+    if (Game.Quitting != 0) {
+        DAT_0065173c = Game.QuittingVal;
+    }
+    if (Game.HoldBlackAfterBlockingTimer != 0.0f) {
+        DAT_0065173c = 1.0f;
+    }
+    if (Game.QuitBlackHoldTimer != 0.0f) {
+        ProcessTimer(Game.QuitBlackHoldTimer);
+        DAT_0065173c = 1.0f;
+    }
+    if (CustomFadeForce >= 0.0f) {
+        DAT_0065173c = CustomFadeForce;
+    }
+    if (Game.GenFlags[0xa2] != 0) {
+        DAT_0065173c = 0.0f;
+    }
+    if (DAT_0064dc44 != NULL && DAT_0064dc44[2] != 0 && Game.AttractFadeOut != 0.0f) {
+        DAT_0065173c = 2.0f - Game.AttractFadeOut;
+    }
+    if (DAT_0065173c <= 0.0f) {
+        if (DAT_00651738->active) {
+            DAT_00651738->Activate(0);
+        }
+    } else if (!DAT_00651738->active) {
+        DAT_00651738->Activate(1);
+    }
+    if (DAT_0065173c >= 1.0f) {
+        DAT_0065173c = 1.0f;
     }
 }
 
