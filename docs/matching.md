@@ -224,6 +224,11 @@ exact; `tools/permute.py` automates some of them.
 - **`reccmp --verbose` in a pipe can hang** (wineserver inherits it): redirect to a file.
 - **`x * c + x * c - 1.0f` gives `fmul; fadd st, st; fsub`**; `x * c * 2.0f` folds into another
   constant (`TargetManager::Render`).
+- **Check a helper's argument convention before its arithmetic**: a "static" helper whose
+  original takes stack arguments (`[ebp+8]` return pointer) is non-static; dropping `static`
+  made `VuVecMtxTransform` exact (52% to 100%).
+- **Product operand order isn't the source's**: swapping `a * b` changed nothing in 8 of 8
+  trials; the term's position and the sum's form decide it (`MtxMul` `0x423b20`).
 - **Five matrix helpers with register arguments (`0x41d750`, `0x423b20`, `0x452620`,
   `0x489e00`, `0x405430`) all miss on the order of the sum terms**: temporaries
   `x = ..; y = ..; z = ..; r = x + y + z;` got `0x423b20` to 88%; no form is exact yet.

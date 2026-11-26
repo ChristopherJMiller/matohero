@@ -2467,7 +2467,11 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       The boss helpers start at `0x40fc70` (Brutaka's). The stubs at `0x4112e0` and
       `0x413d70` had the names swapped: `0x4112e0` is `RahkshiProcess`, `0x413d70`
       `LerahkProcess`. `CurrentBoss` `0x63fd18` (was `DAT_0063fd18`). Left: `RoodakaMove`
-      `0x414200` (stub), `RoodakaMoveAnim` 48%.
+      `0x414200` (stub), `RoodakaMoveAnim` 48%. The matrix-helper unit made
+      `VuVecMtxTransform` `0x4057b0` exact (the original's is non-static: stack arguments)
+      but couldn't reach the sum order of the six register-argument helpers (`0x41d750`,
+      `0x423b20`, `0x452620`, `0x489e00`, `0x489db0`, `0x405430`): a beam search over sum
+      forms and term orders tops out at 95 of 111 tokens for `0x423b20`.
 
 ### M3: gameapi (game framework)
 
