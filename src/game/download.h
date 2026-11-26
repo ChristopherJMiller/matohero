@@ -160,6 +160,9 @@ struct FaceResidentManager {
     void SetCharInst(int Slot);
     int ProcessCharInst();
     int Unload();
+    void LookAt(VuMtx *target);
+    void DrawLaser();
+    int RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender);
     static void PoiFaceSpineLinkCallback(struct charinst_s *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
 };
 
@@ -180,6 +183,10 @@ struct SpineResidentManager {
     void ProcessEvenWhenPaused();
     int ProcessCharInst();
     int Unload();
+    void DrawLinks();
+    void ProcessLinks();
+    void ProcessLink(int LockLast, int *Links, int NumLinks, float TweenMultDelta, float InitialTween);
+    int RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender);
 };
 
 /* The Toa's weapons (one per slot) and their animation states. */
@@ -348,6 +355,12 @@ struct ToyResidentManager {
     void SetIdleCamMtx(NUMTX *lmtx);
     static void PoiSpineLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
     static void PoiToyIdleCameraCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+    static void ExtraJointCB(CHARINST *Inst, NUMTX *Mtx, void *Data);
+    static void WeaponJointCB(CHARINST *Inst, NUMTX *Mtx, void *Data);
+    void WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data);
+    void HoldWeaponTwoHands();
+    void DieExplode(int Slot, int FullBodyExplosion);
+    int RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights, int PostRender);
 };
 
 void PoiToyHeadCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);

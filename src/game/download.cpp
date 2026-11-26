@@ -2,6 +2,8 @@
 #include "gamesys.h"
 
 #include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 extern "C" {
 #include "numtx.h"
 bgprocinfo_s *bgPostRequest(void (*dofn)(), void (*ackfn)(), void *data, int datasize);
@@ -17,6 +19,11 @@ extern "C" {
 #include "lev.h"
 #include "cutscn.h"
 #include "scenemgr.h"
+#include "effectsmgr.h"
+#include "pickup.h"
+extern "C" {
+#include "debris.h"
+}
 #include "DynoSDK/Geoms/KdTerrain.h"
 extern "C" void PlaySfxById(int id, NUVEC *pos);
 extern "C" void SetSfxBit_On(int sfx);
@@ -41,6 +48,7 @@ int GetSfxId(char *name);
 }
 struct VuVecData;
 extern VuVecData v00m1;
+extern VuVecData v010;
 extern TOYATTRIB DAT_0063a2f8[2];
 extern WeaponManager *TheWeaponManager;
 extern char *DAT_006509e8;
@@ -72,6 +80,7 @@ int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End);
     }
 extern "C" {
 #include "nuvec.h"
+#include "nuvu0.h"
 }
 int SafeCharBaseCloseCharDef(CHARDEF *CharDef);
 int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix);
@@ -98,6 +107,32 @@ OFFCHK(chk_spine_all, 0xb50 + 0x3070, (int)offsetof(DownloadManager, Spine) + (i
 OFFCHK(chk_face_laser, 0x240 + 0x3bd0, (int)offsetof(DownloadManager, Face) + (int)offsetof(FaceResidentManager, LaserRange));
 OFFCHK(chk_weap_anim, 0x188 + 0x3e20, (int)offsetof(DownloadManager, Weapon) + (int)offsetof(WeaponResidentManager, AnimState));
 OFFCHK(chk_char_ui, 0xec + 0x3fd0, (int)offsetof(DownloadManager, Character) + (int)offsetof(CharacterResidentManager, UpdateMenu));
+
+/* Part 5's layout checks (the PC's offsets in the resident managers and the player). */
+OFFCHK(chk_face_laseroff, 0x16c, (int)offsetof(FaceResidentManager, SpineLinkMtx) - 4);
+OFFCHK(chk_face_scale, 0x1f0, (int)offsetof(FaceResidentManager, BodyScale));
+OFFCHK(chk_face_targetpos, 0x200, (int)offsetof(FaceResidentManager, targetPos));
+OFFCHK(chk_face_facepos, 0x210, (int)offsetof(FaceResidentManager, facePos));
+OFFCHK(chk_face_delta, 0x220, (int)offsetof(FaceResidentManager, deltaTargetPos));
+OFFCHK(chk_face_cross, 0x230, (int)offsetof(FaceResidentManager, crossPos));
+OFFCHK(chk_spine_joffset, 0x10, (int)offsetof(SpineResidentManager, JointOffsetMtx));
+OFFCHK(chk_spine_jnu, 0x510, (int)offsetof(SpineResidentManager, JointNuMtx));
+OFFCHK(chk_spine_head, 0xb10, (int)offsetof(SpineResidentManager, HeadLinkMtx));
+OFFCHK(chk_toy_aimscale, 0x24, (int)offsetof(ToyResidentManager, WeaponAimScale));
+OFFCHK(chk_toy_aimdir, 0x30, (int)offsetof(ToyResidentManager, WeaponAimDirLoc));
+OFFCHK(chk_toy_lefthand, 0xd0, (int)offsetof(ToyResidentManager, NewDefaultLeftHandLocMtx));
+OFFCHK(chk_toy_aimtype, 0x49c, (int)offsetof(ToyResidentManager, CurrentWeaponAimType));
+OFFCHK(chk_toy_lookang, 0x4a8, (int)offsetof(ToyResidentManager, LookAngX));
+OFFCHK(chk_toy_evalmtx, 0x4c0, (int)offsetof(ToyResidentManager, EvalMtxBuffer));
+OFFCHK(chk_toy_bodymtl, 0x1ec4, (int)offsetof(ToyResidentManager, BodyMtl));
+OFFCHK(chk_toy_goldmtl, 0x1ef8, (int)offsetof(ToyResidentManager, GoldMtl));
+OFFCHK(chk_toy_partvalid, 0x25e4, (int)offsetof(ToyResidentManager, BodyPartMtxValid));
+OFFCHK(chk_toy_partmtx, 0x2620, (int)offsetof(ToyResidentManager, BodyPartMtx));
+OFFCHK(chk_player_gold, 0x1164, (int)offsetof(FPSPlayer, GoldMode));
+OFFCHK(chk_player_recoil, 0x123c, (int)offsetof(FPSPlayer, RecoilScale));
+OFFCHK(chk_player_freelook, 0x1e3c, (int)offsetof(FPSPlayer, FreeLookScale));
+OFFCHK(chk_player_angx, 0x1e48, (int)offsetof(FPSPlayer, AngX));
+OFFCHK(chk_player_floorang, 0x1e4c, (int)offsetof(FPSPlayer, LookFloorAngX));
 
 // GLOBAL: BIONICLE 0x64ce84
 DownloadManager *TheDownloadManager;
@@ -393,6 +428,11 @@ void InitCharBaseToys();
 void xPoiToyWristLink(NUFPAR *Fp, struct charanimpoiinfo_s *PoiInfo);
 void PoiToyWristLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
 extern float CALCPOW_0_03f;
+extern float CALCPOW_0_3f;
+extern float CALCPOW_0_05f;
+extern float CALCPOW_0_2f;
+extern float CALCPOW_0_0f;
+extern float CALCPOW_0_25f;
 extern LevelManager *DAT_006517c0;
 
 static __forceinline void ScaleRow(VuVec *d, VuVec *r, float s) {
@@ -2894,5 +2934,1002 @@ void ToyResidentManager::toyMoveIdle() {
             NuMtxCopy((NUMTX *)&IdleCamMtx, (NUMTX *)&DAT_00652cbc->CameraMtx);
         }
         PirakaIdleTimer = FRAMETIME + PirakaIdleTimer;
+    }
+}
+
+/* The debug draw calls (empty on PC, folded into 0x5af030). */
+#define DrawDebugSphere2 ((void (*)(VuMtx *, float, int, int, int, float))NuEmptyFolded)
+#define DrawDebugSphere3 ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
+#define DrawDebugLine ((void (*)(VuVec *, VuVec *, int, int, int, float))NuEmptyFolded)
+
+/* The spine's link table: the joints of each chain (PS2: SpineLinks; a negative last entry
+ * locks that end), their colours and how many are active. */
+// GLOBAL: BIONICLE 0x5fa71c
+static int SpineCols[6] = {0x00ff0000, 0x0000ff00, 0x000000ff, 0x00ffffff, 0x0000ff00, 0x000000ff};
+// GLOBAL: BIONICLE 0x5fa750
+static int SpineLinks[6][10] = {
+    {5, 5, 6, 7, 8, 9, 0, 0, 0, 0},
+    {6, 6, 10, 11, 12, 13, -14, 0, 0, 0},
+    {6, 6, 15, 16, 17, 18, -19, 0, 0, 0},
+    {5, 0, -1, -2, -3, -4, 0, 0, 0, 0},
+    {6, 14, 13, 12, 11, 10, -6, 0, 0, 0},
+    {6, 19, 18, 17, 16, 15, -6, 0, 0, 0}};
+// GLOBAL: BIONICLE 0x5fa858
+static int NUMSPINESDRAW = 4;
+// GLOBAL: BIONICLE 0x5fa868
+static int DRAWLINKSMETHOD = 1;
+
+/* A matrix copied float by float (the compiler copies each through a register). */
+static __forceinline void CopyMtx16(VuMtx *d, VuMtx *s) {
+    d->m[0][0] = s->m[0][0];
+    d->m[0][1] = s->m[0][1];
+    d->m[0][2] = s->m[0][2];
+    d->m[0][3] = s->m[0][3];
+    d->m[1][0] = s->m[1][0];
+    d->m[1][1] = s->m[1][1];
+    d->m[1][2] = s->m[1][2];
+    d->m[1][3] = s->m[1][3];
+    d->m[2][0] = s->m[2][0];
+    d->m[2][1] = s->m[2][1];
+    d->m[2][2] = s->m[2][2];
+    d->m[2][3] = s->m[2][3];
+    d->m[3][0] = s->m[3][0];
+    d->m[3][1] = s->m[3][1];
+    d->m[3][2] = s->m[3][2];
+    d->m[3][3] = s->m[3][3];
+}
+
+// FUNCTION: BIONICLE 0x424b30
+void SpineResidentManager::DrawLinks() {
+    VuMtx Mtx[20];
+    VuMtx OrigMtx[20];
+    int *Links;
+    int NumLinks;
+    int i;
+    int j;
+
+    for (i = 0; i < 20; i++) {
+        MtxMul(&OrigMtx[i], &Parent->Toy.SpineJointsMtx[i], &Parent->Toy.DrawMtx);
+        CopyMtx16(&Mtx[i], &Parent->Toy.SpineJointsMtx[i]);
+        MtxMul(&Mtx[i], &JointOffsetMtx[i], &Parent->Toy.SpineJointsMtx[i]);
+        Mtx[i].m[3][0] = JointOffsetMtx[i].m[3][0] + Parent->Toy.SpineJointsMtx[i].m[3][0];
+        Mtx[i].m[3][1] = JointOffsetMtx[i].m[3][1] + Parent->Toy.SpineJointsMtx[i].m[3][1];
+        Mtx[i].m[3][2] = Parent->Toy.SpineJointsMtx[i].m[3][2] + JointOffsetMtx[i].m[3][2];
+        MtxMul(&Mtx[i], &Mtx[i], &Parent->Toy.DrawMtx);
+    }
+    if (DRAWLINKSMETHOD == 0) {
+        for (i = 0; i < 20; i++) {
+            DrawDebugSphere2(&Mtx[i], 0.3f, 0xff, 1, 2, 2500.0f);
+        }
+    }
+    if (DRAWLINKSMETHOD == 1) {
+        for (i = 0; i < NUMSPINESDRAW; i++) {
+            Links = &SpineLinks[i][1];
+            NumLinks = Links[-1];
+            for (j = 1; j < NumLinks; j++) {
+                DrawDebugLine((VuVec *)&OrigMtx[Links[j]].m[3][0], (VuVec *)&OrigMtx[abs(Links[j - 1])].m[3][0], 0xff, 1, 2, 2500.0f);
+            }
+            for (j = 1; j < NumLinks; j++) {
+                DrawDebugLine((VuVec *)&Mtx[Links[j]].m[3][0], (VuVec *)&Mtx[abs(Links[j - 1])].m[3][0], SpineCols[i], 1, 2, 2500.0f);
+            }
+        }
+    }
+}
+
+/* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
+static __inline float VuVecMag(VuVec *v) {
+    float result;
+
+    __asm {
+        mov eax, v
+        movaps xmm0, [eax]
+        mulps xmm0, xmm0
+        movaps xmm1, xmm0
+        shufps xmm1, xmm1, 0x55
+        addss xmm0, xmm1
+        movhlps xmm1, xmm0
+        addss xmm0, xmm1
+        sqrtss xmm0, xmm0
+        movss result, xmm0
+    }
+    return result;
+}
+
+/* The face's look-at state (PS2: statics of download.cpp; zero-initialised ones are bss on
+ * the PC). */
+// GLOBAL: BIONICLE 0x64ce88
+static float hadTargetTimer;
+// GLOBAL: BIONICLE 0x64ce8c
+static float HadTargetScale;
+// GLOBAL: BIONICLE 0x64ce90
+static short HACKANGLOOKY;
+// GLOBAL: BIONICLE 0x64ce94
+static short HACKANGLOOKX;
+// GLOBAL: BIONICLE 0x64ce98
+static short ActHackAngLookY;
+// GLOBAL: BIONICLE 0x64ce9c
+static float alpha;
+// GLOBAL: BIONICLE 0x5fa710
+static float eyeOffsetX = 0.1f;
+// GLOBAL: BIONICLE 0x5fa714
+static float eyeOffsetY = 0.3f;
+// GLOBAL: BIONICLE 0x5fa718
+static float eyeOffsetZ = 0.2f;
+// GLOBAL: BIONICLE 0x64cebc
+static int DRAWSPINEANYWAY;
+
+// FUNCTION: BIONICLE 0x4246a0
+void FaceResidentManager::LookAt(VuMtx *target) {
+    VuVec LookVec;
+    NUVEC lookRay;
+    VuMtx Mtx;
+
+    LookVec = *(VuVec *)&v000;
+    facePos = *(VuVec *)&DrawMtx.m[3][0];
+    NewSeekHalfLife(&ActHackAngLookY, HACKANGLOOKY, CALCPOW_0_3f);
+    if (LaserLookOff == 0 || HACKANGLOOKY != 0) {
+        if (target == NULL || HACKANGLOOKY != 0) {
+            Mtx = DAT_00652cbc->TerrMtx();
+            NuMtxPreRotateY((NUMTX *)&Mtx, HACKANGLOOKY != 0 ? ActHackAngLookY : 0);
+            NuMtxPreRotateX((NUMTX *)&Mtx, HACKANGLOOKX != 0 ? HACKANGLOOKX : Parent->Toy.LookAngX);
+            VuVecAddScale(&targetPos, &facePos, (VuVec *)&Mtx.m[2][0], 5.0f);
+            NewSeekHalfLife(&deltaTargetPos, &targetPos, CALCPOW_0_05f);
+        } else {
+            targetPos = *(VuVec *)&target->m[3][0];
+            NewSeekHalfLife(&deltaTargetPos, &targetPos, CALCPOW_0_05f);
+            crossPos = deltaTargetPos;
+            hadTargetTimer = 1.0f;
+            NewSeekHalfLife(&HadTargetScale, 1.0f, CALCPOW_0_2f);
+        }
+    } else {
+        lookRay.x = v000.x;
+        lookRay.y = v000.y;
+        lookRay.z = v000.z;
+        targetPos = facePos;
+        NuVecScale(&lookRay, (NUVEC *)&DrawMtx.m[2][0], 10.0f);
+        targetPos.x = targetPos.x - lookRay.x;
+        targetPos.y = targetPos.y - lookRay.y;
+        targetPos.z = targetPos.z - lookRay.z;
+        NewSeekHalfLife(&deltaTargetPos, &targetPos, CALCPOW_0_05f);
+        crossPos = deltaTargetPos;
+        hadTargetTimer = 1.0f;
+        NewSeekHalfLife(&HadTargetScale, 1.0f, CALCPOW_0_0f);
+    }
+    LookVec.x = deltaTargetPos.x - facePos.x;
+    LookVec.y = deltaTargetPos.y - facePos.y;
+    LookVec.z = deltaTargetPos.z - facePos.z;
+    NuVecNorm((NUVEC *)&DrawMtx.m[2][0], (NUVEC *)&LookVec);
+    DrawMtx.m[2][3] = 1.0f;
+    NuVecCross((NUVEC *)&DrawMtx.m[0][0], (NUVEC *)&DAT_00652cbc->TerrMtx().m[1][0], (NUVEC *)&DrawMtx.m[2][0]);
+    NuVecNorm((NUVEC *)&DrawMtx.m[0][0], (NUVEC *)&DrawMtx.m[0][0]);
+    DrawMtx.m[0][3] = 1.0f;
+    NuVecCross((NUVEC *)&DrawMtx.m[1][0], (NUVEC *)&DrawMtx.m[2][0], (NUVEC *)&DrawMtx.m[0][0]);
+    NuMtxPreRotateY180((NUMTX *)&DrawMtx);
+    DrawMtx.m[0][3] = 0.0f;
+    DrawMtx.m[1][3] = 0.0f;
+    DrawMtx.m[2][3] = 0.0f;
+    DrawMtx.m[3][3] = 1.0f;
+}
+
+extern "C" int NuSpecialExistsFn(NUHSPECIAL *sph);
+
+// FUNCTION: BIONICLE 0x427c60
+void FaceResidentManager::DrawLaser() {
+    VuVec eye1;
+    VuVec eye2;
+    VuMtx eye1Draw;
+    VuMtx eye2Draw;
+    float targetAlpha;
+    float fMag;
+    VuVec v;
+
+    if (LaserLookOff != 0 || DAT_00652cbc->UseTargetId == 0) {
+        targetAlpha = 0.0f;
+    } else {
+        targetAlpha = 1.0f;
+    }
+    NewSeekHalfLife(&alpha, targetAlpha, CALCPOW_0_25f);
+    if (targetAlpha == 0.0f && alpha <= 0.01f) {
+        alpha = 0.0f;
+    }
+    eye1.x = eyeOffsetX;
+    eye1.y = eyeOffsetY;
+    eye1.z = eyeOffsetZ;
+    eye1.w = facePos.w;
+    eye2.x = -eyeOffsetX;
+    eye2.y = eyeOffsetY;
+    eye2.z = eyeOffsetZ;
+    eye2.w = facePos.w;
+    v = deltaTargetPos - facePos;
+    fMag = VuVecMag(&v);
+    NuMtxCopy((NUMTX *)&eye1Mtx, &numtx_identity);
+    NuMtxCopy((NUMTX *)&eye2Mtx, &numtx_identity);
+    eye1Mtx.m[0][0] = 20.0f;
+    eye1Mtx.m[1][1] = 1.0f;
+    eye1Mtx.m[2][2] = fMag;
+    eye1Mtx.m[3][3] = 1.0f;
+    eye2Mtx.m[0][0] = 20.0f;
+    eye2Mtx.m[1][1] = 1.0f;
+    eye2Mtx.m[2][2] = fMag;
+    eye2Mtx.m[3][3] = 1.0f;
+    NuMtxRotateZ((NUMTX *)&eye1Mtx, 0x4000);
+    NuMtxRotateZ((NUMTX *)&eye2Mtx, 0x4000);
+    eye1Mtx.SetTrans(eye1);
+    eye2Mtx.SetTrans(eye2);
+    NuMtxMul((NUMTX *)&eye1Draw, (NUMTX *)&eye1Mtx, (NUMTX *)&DrawMtx);
+    NuMtxMul((NUMTX *)&eye2Draw, (NUMTX *)&eye2Mtx, (NUMTX *)&DrawMtx);
+    NuMtxLookAtZ((NUMTX *)&eye1Draw, (NUVEC *)&deltaTargetPos);
+    NuMtxLookAtZ((NUMTX *)&eye2Draw, (NUVEC *)&deltaTargetPos);
+    NuMtxPreRotateY180((NUMTX *)&eye1Draw);
+    NuMtxPreRotateY180((NUMTX *)&eye2Draw);
+    if (NuSpecialExistsFn(&TheEffectsManager->LaserEyeObj) != 0) {
+        NuSpecialDrawAtAlpha(&TheEffectsManager->LaserEyeObj, (NUMTX *)&eye1Draw, alpha);
+        NuSpecialDrawAtAlpha(&TheEffectsManager->LaserEyeObj, (NUMTX *)&eye2Draw, alpha);
+    }
+    if (Game.GenFlags[0x2b] != 0) {
+        DrawDebugSphere3(&crossPos, 0.2f, 0xff00ffff, 1, 2, 2500.0f);
+    }
+}
+
+// FUNCTION: BIONICLE 0x428f80
+int SpineResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender) {
+    CHARINST *Inst;
+    VuMtx Mtx;
+    int JIndx;
+    short layerlist[1];
+    int JId;
+
+    Inst = CharInst;
+    layerlist[0] = 0;
+    if (PostRender == 0 && Game.GenFlags[0x50] != 0) {
+        DrawLinks();
+    }
+    if (Inst != NULL) {
+        if (DAT_006517c0 != NULL) {
+            DAT_006517c0->SetLights(&RtlLights->cols[0], &RtlLights->dirs[0], &RtlLights->cols[1], &RtlLights->dirs[1], &RtlLights->cols[2], &RtlLights->dirs[2], (NUVEC *)&RtlLights->amb, &RtlLights->specular_dir, RtlLights->specular_intensity);
+        }
+        Inst->mtx = Parent->Toy.BodyCharInst[1]->mtx;
+        if (FlashMtl != NULL) {
+            NuSpecialForceMtl((NUMTL *)FlashMtl);
+        } else if (DAT_00652cbc != NULL && DAT_00652cbc->GoldMode != 0) {
+            NuSpecialForceMtl(Parent->Toy.GoldGeneralMtl);
+        }
+        NuMtxSetIdentity((NUMTX *)&JointNuMtx[0]);
+        ProcessLinks();
+        for (JIndx = 0; JIndx < 20; JIndx++) {
+            CopyMtx16(&Mtx, &Parent->Toy.SpineJointsMtx[JIndx]);
+            MtxMul(&Mtx, &JointOffsetMtx[JIndx], &Parent->Toy.SpineJointsMtx[JIndx]);
+            Mtx.m[3][0] = JointOffsetMtx[JIndx].m[3][0] + Parent->Toy.SpineJointsMtx[JIndx].m[3][0];
+            Mtx.m[3][1] = JointOffsetMtx[JIndx].m[3][1] + Parent->Toy.SpineJointsMtx[JIndx].m[3][1];
+            Mtx.m[3][2] = Parent->Toy.SpineJointsMtx[JIndx].m[3][2] + JointOffsetMtx[JIndx].m[3][2];
+            JId = Inst->cd->obj->joint_ixs[JIndx];
+            *(VuMtx *)&JointNuMtx[JId] = Mtx;
+        }
+        if (Game.GenFlags[0x50] == 0 || DRAWSPINEANYWAY != 0) {
+            NuHGobjRndrMtxDwa(Inst->cd->obj, &Inst->mtx, 1, layerlist, JointNuMtx, NULL, 0);
+        }
+        NuSpecialForceMtl(NULL);
+        return 1;
+    }
+    return 0;
+}
+// FUNCTION: BIONICLE 0x42a1e0
+int FaceResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender) {
+    CHARINST *Inst;
+    VuMtx *Mtx;
+    int slot;
+
+    if (DAT_00652cbc == NULL) {
+        slot = 0;
+    } else {
+        slot = DAT_00652cbc->GetCharacterIndxFromSlot(-1);
+        if (slot >= 6) {
+            slot = 6;
+        }
+    }
+    Inst = CharInst[slot];
+    if (Inst != NULL) {
+        if (DAT_006517c0 != NULL) {
+            DAT_006517c0->SetLights(&RtlLights->cols[0], &RtlLights->dirs[0], &RtlLights->cols[1], &RtlLights->dirs[1], &RtlLights->cols[2], &RtlLights->dirs[2], (NUVEC *)&RtlLights->amb, &RtlLights->specular_dir, RtlLights->specular_intensity);
+        }
+        if (PostRender != 0) {
+            Mtx = &BackupDrawMtx;
+        } else {
+            *(NUVEC *)&BodyScale = NuMtxGetScale(&CharInst[slot]->mtx);
+            MtxMul(&DrawMtx, &Parent->Toy.HeadPositionMtx[0], &Parent->Toy.DrawMtx);
+            BodyScale.x = VuVecMag((VuVec *)&DrawMtx.m[0][0]);
+            BodyScale.y = VuVecMag((VuVec *)&DrawMtx.m[1][0]);
+            BodyScale.z = VuVecMag((VuVec *)&DrawMtx.m[2][0]);
+            LookAt(DAT_00652cbc->UseTargetId != 0 ? ((TargetInfo *)DAT_00652cbc->UseTargetId)->Mtx : NULL);
+            NuMtxPreScaleVU0((NUMTX *)&DrawMtx, (NUVEC *)&BodyScale);
+            DrawLaser();
+            Mtx = &DrawMtx;
+        }
+        Inst->mtx = *(NUMTX *)Mtx;
+        if (FlashMtl != NULL) {
+            NuSpecialForceMtl((NUMTL *)FlashMtl);
+        } else if (DAT_00652cbc != NULL && DAT_00652cbc->GoldMode != 0) {
+            NuSpecialForceMtl(Parent->Toy.GoldGeneralMtl);
+        }
+        charbaseRenderInst(Inst, NULL, NULL, NULL, 0);
+        NuSpecialForceMtl(NULL);
+        if (PostRender == 0) {
+            MtxMul(&Parent->Spine.HeadLinkMtx, &SpineLinkMtx, &DrawMtx);
+            NuMtxCopy((NUMTX *)&BackupDrawMtx, (NUMTX *)&DrawMtx);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* The spine links' tuning (PS2: SpineLinksDelta, SpineLinksInitTween; the zero-initialised
+ * InitTween is bss on the PC), the head's angles and VuMtx::SetTrans inline. */
+// GLOBAL: BIONICLE 0x5fa734
+static float SpineLinksDelta[6] = {2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f};
+// GLOBAL: BIONICLE 0x64cea0
+static float SpineLinksInitTween[6];
+// GLOBAL: BIONICLE 0x5fa85c
+static short HEADANGOFFZ = -6144;
+// GLOBAL: BIONICLE 0x5fa860
+static short HEADANGMAKEFLATZ = -4258;
+// GLOBAL: BIONICLE 0x5fa864
+static float FIXUPANGZ = 12144.0f;
+
+#define ROW(mtx_, k_) (*(VuVec *)&(mtx_).m[k_][0])
+
+static __forceinline void SetTransInl(VuMtx *m, VuVec &v) {
+    m->m[3][0] = v.x;
+    m->m[3][1] = v.y;
+    m->m[3][2] = v.z;
+    m->m[3][3] = v.w;
+    m->m[3][3] = 1.0f;
+}
+
+static __forceinline void SetMtxIdentityInl(VuMtx *d) {
+    d->m[0][0] = numtx_identity._00;
+    d->m[0][1] = numtx_identity._01;
+    d->m[0][2] = numtx_identity._02;
+    d->m[0][3] = numtx_identity._03;
+    d->m[1][0] = numtx_identity._10;
+    d->m[1][1] = numtx_identity._11;
+    d->m[1][2] = numtx_identity._12;
+    d->m[1][3] = numtx_identity._13;
+    d->m[2][0] = numtx_identity._20;
+    d->m[2][1] = numtx_identity._21;
+    d->m[2][2] = numtx_identity._22;
+    d->m[2][3] = numtx_identity._23;
+    d->m[3][0] = numtx_identity._30;
+    d->m[3][1] = numtx_identity._31;
+    d->m[3][2] = numtx_identity._32;
+    d->m[3][3] = numtx_identity._33;
+}
+
+// FUNCTION: BIONICLE 0x428950
+void SpineResidentManager::ProcessLinks() {
+    VuMtx HeadControlMtx;
+    VuMtx TempMtx;
+    VuMtx TempMtx2;
+    float AngOffZ;
+    float fDot;
+    int DestIndx;
+    int i;
+
+    for (i = 0; i < 20; i++) {
+        SetMtxIdentityInl(&JointOffsetMtx[i]);
+    }
+    AngOffZ = (float)HEADANGOFFZ;
+    CopyMtx16(&HeadControlMtx, &HeadLinkMtx);
+    NuMtxPreRotateZ((NUMTX *)&HeadControlMtx, HEADANGMAKEFLATZ);
+    fDot = ROW(HeadControlMtx, 0).Dot(ROW(Parent->Toy.DrawMtx, 1));
+    if (fDot > 0.0f) {
+        AngOffZ = fDot * FIXUPANGZ + AngOffZ;
+    }
+    CopyMtx16(&TempMtx, &HeadLinkMtx);
+    NuMtxPreRotateZ((NUMTX *)&TempMtx, (short)AngOffZ);
+    NuVecInvMtxRotate((NUVEC *)&TempMtx.m[0][0], (NUVEC *)&TempMtx.m[0][0], (NUMTX *)&Parent->Toy.DrawMtx);
+    NuVecInvMtxRotate((NUVEC *)&TempMtx.m[1][0], (NUVEC *)&TempMtx.m[1][0], (NUMTX *)&Parent->Toy.DrawMtx);
+    NuVecInvMtxRotate((NUVEC *)&TempMtx.m[2][0], (NUVEC *)&TempMtx.m[2][0], (NUMTX *)&Parent->Toy.DrawMtx);
+    NuVecInvMtxTransform((NUVEC *)&TempMtx.m[3][0], (NUVEC *)&HeadLinkMtx.m[3][0], (NUMTX *)&Parent->Toy.DrawMtx);
+    TidyMtx(&TempMtx);
+    MtxMul(&HeadControlMtx, &TempMtx, &Parent->Toy.DrawMtx);
+    DestIndx = abs(SpineLinks[0][1]);
+    TempMtx2.m[3][0] = TempMtx.m[3][0] - Parent->Toy.SpineJointsMtx[DestIndx].m[3][0];
+    TempMtx2.m[3][1] = TempMtx.m[3][1] - Parent->Toy.SpineJointsMtx[DestIndx].m[3][1];
+    TempMtx2.m[3][2] = TempMtx.m[3][2] - Parent->Toy.SpineJointsMtx[DestIndx].m[3][2];
+    NuVecInvMtxRotate((NUVEC *)&TempMtx2.m[0][0], (NUVEC *)&TempMtx.m[0][0], (NUMTX *)&Parent->Toy.SpineJointsMtx[DestIndx]);
+    NuVecInvMtxRotate((NUVEC *)&TempMtx2.m[1][0], (NUVEC *)&TempMtx.m[1][0], (NUMTX *)&Parent->Toy.SpineJointsMtx[DestIndx]);
+    NuVecInvMtxRotate((NUVEC *)&TempMtx2.m[2][0], (NUVEC *)&TempMtx.m[2][0], (NUMTX *)&Parent->Toy.SpineJointsMtx[DestIndx]);
+    TempMtx2.m[0][3] = 0.0f;
+    TempMtx2.m[1][3] = 0.0f;
+    TempMtx2.m[2][3] = 0.0f;
+    CopyMtx16(&JointOffsetMtx[DestIndx], &TempMtx2);
+    for (i = 0; i < 4; i++) {
+        ProcessLink(0, &SpineLinks[i][1], SpineLinks[i][0], SpineLinksDelta[i], SpineLinksInitTween[i]);
+    }
+    SetMtxIdentityInl(&JointOffsetMtx[abs(SpineLinks[4][1])]);
+    SetMtxIdentityInl(&JointOffsetMtx[abs(SpineLinks[5][1])]);
+    for (i = 4; i < 6; i++) {
+        ProcessLink(0, &SpineLinks[i][1], SpineLinks[i][0], SpineLinksDelta[i], SpineLinksInitTween[i]);
+    }
+}
+
+extern VuVecData v100;
+extern VuVecData v001;
+
+// FUNCTION: BIONICLE 0x427f40
+void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, float TweenMultDelta, float InitialTween) {
+    VuVec TempVec;
+    VuVec TempVec2;
+    VuVec TweenVec;
+    float BaseTweenVal;
+    VuMtx LastJointMtx;
+    VuMtx CurrentJointMtx;
+    VuMtx DMtx;
+    VuMtx TempMtx;
+    VuVec NewTempVec;
+    VuMtx DefaultLocalMtx[20];
+    VuVec DefaultLocalPos[20];
+    VuMtx *LinkMtxCurrent;
+    VuMtx *LinkMtxLast;
+    VuMtx *First;
+    int JointIdCurrent;
+    int JointIdLast;
+    int i;
+    int j;
+
+    if (InitialTween != 0.0f) {
+        First = &JointOffsetMtx[abs(Links[0])];
+        VuVecTween(&ROW(*First, 0), &ROW(*First, 0), (VuVec *)&v100, InitialTween);
+        VuVecTween(&ROW(*First, 1), &ROW(*First, 1), (VuVec *)&v010, InitialTween);
+        VuVecTween(&ROW(*First, 2), &ROW(*First, 2), (VuVec *)&v001, InitialTween);
+        NuVecNorm((NUVEC *)&ROW(*First, 0), (NUVEC *)&ROW(*First, 0));
+        First->m[0][3] = 1.0f;
+        NuVecNorm((NUVEC *)&ROW(*First, 1), (NUVEC *)&ROW(*First, 1));
+        First->m[1][3] = 1.0f;
+        NuVecCross((NUVEC *)&ROW(*First, 2), (NUVEC *)&ROW(*First, 0), (NUVEC *)&ROW(*First, 1));
+        NuVecCross((NUVEC *)&ROW(*First, 1), (NUVEC *)&ROW(*First, 2), (NUVEC *)&ROW(*First, 0));
+        First->m[0][3] = 0.0f;
+        First->m[1][3] = 0.0f;
+        First->m[2][3] = 0.0f;
+    }
+    if (NumLinks > 1) {
+        for (int i1 = 1; i1 < NumLinks; i1++) {
+            JointIdCurrent = abs(Links[i1]);
+            JointIdLast = abs(Links[i1 - 1]);
+            LinkMtxCurrent = &Parent->Toy.SpineJointsMtx[JointIdCurrent];
+            LinkMtxLast = &Parent->Toy.SpineJointsMtx[JointIdLast];
+            if (i1 == 1) {
+                CopyMtx16(&LastJointMtx, LinkMtxLast);
+            } else {
+                CopyMtx16(&LastJointMtx, LinkMtxLast);
+                MtxMul(&LastJointMtx, &JointOffsetMtx[JointIdLast], LinkMtxLast);
+                LastJointMtx.m[3][0] = JointOffsetMtx[JointIdLast].m[3][0] + LinkMtxLast->m[3][0];
+                LastJointMtx.m[3][1] = JointOffsetMtx[JointIdLast].m[3][1] + LinkMtxLast->m[3][1];
+                LastJointMtx.m[3][2] = JointOffsetMtx[JointIdLast].m[3][2] + LinkMtxLast->m[3][2];
+            }
+            CopyMtx16(&CurrentJointMtx, LinkMtxCurrent);
+            MtxMul(&CurrentJointMtx, &JointOffsetMtx[JointIdCurrent], LinkMtxCurrent);
+            CurrentJointMtx.m[3][0] = JointOffsetMtx[JointIdCurrent].m[3][0] + LinkMtxCurrent->m[3][0];
+            CurrentJointMtx.m[3][1] = JointOffsetMtx[JointIdCurrent].m[3][1] + LinkMtxCurrent->m[3][1];
+            CurrentJointMtx.m[3][2] = JointOffsetMtx[JointIdCurrent].m[3][2] + LinkMtxCurrent->m[3][2];
+            NuVecInvMtxTransform((NUVEC *)&DefaultLocalPos[JointIdCurrent], (NUVEC *)&ROW(CurrentJointMtx, 3), (NUMTX *)&LastJointMtx);
+            NuVecNorm((NUVEC *)&ROW(DefaultLocalMtx[JointIdCurrent], 2), (NUVEC *)&DefaultLocalPos[JointIdCurrent]);
+            DefaultLocalMtx[JointIdCurrent].m[2][3] = 1.0f;
+            NuVecCross((NUVEC *)&ROW(DefaultLocalMtx[JointIdCurrent], 0), (NUVEC *)&v010, (NUVEC *)&ROW(DefaultLocalMtx[JointIdCurrent], 2));
+            NuVecCross((NUVEC *)&ROW(DefaultLocalMtx[JointIdCurrent], 1), (NUVEC *)&ROW(DefaultLocalMtx[JointIdCurrent], 2), (NUVEC *)&ROW(DefaultLocalMtx[JointIdCurrent], 0));
+            DefaultLocalMtx[JointIdCurrent].m[0][3] = 0.0f;
+            DefaultLocalMtx[JointIdCurrent].m[1][3] = 0.0f;
+            DefaultLocalMtx[JointIdCurrent].m[2][3] = 0.0f;
+            SetTransInl(&DefaultLocalMtx[JointIdCurrent], *(VuVec *)&v000);
+        }
+        DefaultLocalMtx[0] = DefaultLocalMtx[1];
+        SetTransInl(&DefaultLocalMtx[0], *(VuVec *)&v000);
+        BaseTweenVal = 1.0f;
+        for (j = 0; j < NumLinks - 2; j++) {
+            BaseTweenVal = (1.0f / TweenMultDelta) * BaseTweenVal;
+        }
+        if (LockLast != 0) {
+            NumLinks--;
+        }
+        for (i = 1; i < NumLinks; i++) {
+            if (Links[i] >= 0) {
+                JointIdCurrent = abs(Links[i]);
+                JointIdLast = abs(Links[i - 1]);
+                LinkMtxLast = &Parent->Toy.SpineJointsMtx[JointIdLast];
+                LinkMtxCurrent = &Parent->Toy.SpineJointsMtx[JointIdCurrent];
+                CopyMtx16(&LastJointMtx, LinkMtxLast);
+                MtxMul(&LastJointMtx, &JointOffsetMtx[JointIdLast], LinkMtxLast);
+                LastJointMtx.m[3][0] = JointOffsetMtx[JointIdLast].m[3][0] + LinkMtxLast->m[3][0];
+                LastJointMtx.m[3][1] = JointOffsetMtx[JointIdLast].m[3][1] + LinkMtxLast->m[3][1];
+                LastJointMtx.m[3][2] = JointOffsetMtx[JointIdLast].m[3][2] + LinkMtxLast->m[3][2];
+                CopyMtx16(&CurrentJointMtx, LinkMtxCurrent);
+                MtxMul(&CurrentJointMtx, &JointOffsetMtx[JointIdCurrent], LinkMtxCurrent);
+                CurrentJointMtx.m[3][0] = JointOffsetMtx[JointIdCurrent].m[3][0] + LinkMtxCurrent->m[3][0];
+                CurrentJointMtx.m[3][1] = JointOffsetMtx[JointIdCurrent].m[3][1] + LinkMtxCurrent->m[3][1];
+                CurrentJointMtx.m[3][2] = JointOffsetMtx[JointIdCurrent].m[3][2] + LinkMtxCurrent->m[3][2];
+                NuVecMtxTransform((NUVEC *)&TempVec, (NUVEC *)&DefaultLocalPos[JointIdCurrent], (NUMTX *)&LastJointMtx);
+                VuVecTween(&TweenVec, &TempVec, &ROW(CurrentJointMtx, 3), BaseTweenVal);
+                MtxMul(&DMtx, &DefaultLocalMtx[JointIdCurrent], &LastJointMtx);
+                DMtx.m[0][3] = 0.0f;
+                DMtx.m[1][3] = 0.0f;
+                DMtx.m[2][3] = 0.0f;
+                DMtx.m[3][3] = 1.0f;
+                NuVecInvMtxTransform((NUVEC *)&TempVec2, (NUVEC *)&TweenVec, (NUMTX *)&DMtx);
+                NuVecNorm((NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&TempVec2);
+                TempMtx.m[2][3] = 1.0f;
+                NuVecCross((NUVEC *)&ROW(TempMtx, 0), (NUVEC *)&v010, (NUVEC *)&ROW(TempMtx, 2));
+                NuVecCross((NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&ROW(TempMtx, 0));
+                SetTransInl(&TempMtx, *(VuVec *)&v000);
+                TempMtx.m[0][3] = 0.0f;
+                TempMtx.m[1][3] = 0.0f;
+                TempMtx.m[2][3] = 0.0f;
+                NewTempVec.x = TweenVec.x - LinkMtxCurrent->m[3][0];
+                NewTempVec.y = TweenVec.y - LinkMtxCurrent->m[3][1];
+                NewTempVec.z = TweenVec.z - LinkMtxCurrent->m[3][2];
+                SetMtxIdentityInl(&JointOffsetMtx[JointIdCurrent]);
+                ROW(JointOffsetMtx[JointIdCurrent], 0) = ROW(TempMtx, 0);
+                ROW(JointOffsetMtx[JointIdCurrent], 1) = ROW(TempMtx, 1);
+                ROW(JointOffsetMtx[JointIdCurrent], 2) = ROW(TempMtx, 2);
+                ROW(JointOffsetMtx[JointIdCurrent], 3) = *(VuVec *)&v000;
+                SetTransInl(&JointOffsetMtx[JointIdCurrent], NewTempVec);
+                JointOffsetMtx[JointIdCurrent].m[0][3] = 0.0f;
+                JointOffsetMtx[JointIdCurrent].m[1][3] = 0.0f;
+                JointOffsetMtx[JointIdCurrent].m[2][3] = 0.0f;
+                JointOffsetMtx[JointIdCurrent].m[3][3] = 1.0f;
+            }
+            BaseTweenVal = BaseTweenVal * TweenMultDelta;
+        }
+    }
+}
+
+/* The weapon arms' aim tuning (PS2: OVERRIDEWEAPONAIMTYPE, WEAPONTERRAINANGA/B). */
+// GLOBAL: BIONICLE 0x5fa870
+static int OVERRIDEWEAPONAIMTYPE = -1;
+// GLOBAL: BIONICLE 0x5fa874
+static float WEAPONTERRAINANGA = 500.0f;
+// GLOBAL: BIONICLE 0x5fa878
+static float WEAPONTERRAINANGB = 1500.0f;
+
+extern float CALCPOW_0_1f;
+VuVec *GetTargetPos(int TargetId);
+int charbaseEvalInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval);
+
+/* The joint request callback of the extra (finger) joints: it stores the joint's matrix by
+ * index (name ours). */
+// FUNCTION: BIONICLE 0x426490
+void ToyResidentManager::ExtraJointCB(CHARINST *Inst, NUMTX *Mtx, void *Data) {
+    int Body;
+    ToyResidentManager *Toy = &TheDownloadManager->Toy;
+
+    if (DAT_00652cbc != NULL && DAT_00652cbc->CurrentCharacterSlot >= 6) {
+        Body = 1;
+    } else {
+        Body = 0;
+    }
+    Toy->NewWeaponJointExtraMtxs[Body][(int)Data] = (VuMtx *)Mtx;
+}
+
+/* The callback of the arms' joints (name ours): the joint stuff of the current weapon. */
+// FUNCTION: BIONICLE 0x429400
+void ToyResidentManager::WeaponJointCB(CHARINST *Inst, NUMTX *Mtx, void *Data) {
+    TheDownloadManager->Toy.WeaponJointFunc(Inst, (VuMtx *)Mtx, Data);
+}
+
+// FUNCTION: BIONICLE 0x42a480
+int ToyResidentManager::RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights, int PostRender) {
+    float DestWeaponAimScale;
+    CHARINST *Inst;
+    int Body;
+    int Slot;
+    VuMtx Mtx;
+    weapattrib_s *WeapAttrib;
+    VuVec *TargetPos;
+    VuVec TargetRel;
+    VuVec Temp;
+    VuMtx TempM;
+    int i;
+
+    if (DAT_00652cbc != NULL && DAT_00652cbc->CurrentCharacterSlot >= 6) {
+        Body = 1;
+    } else {
+        Body = 0;
+    }
+    if (DAT_00652cbc != NULL && DAT_00652cbc->CurrentCharacterSlot >= 6) {
+        Slot = PirakaCharacterIndx;
+    } else {
+        Slot = DAT_00652cbc->CurrentCharacterSlot;
+    }
+    Inst = BodyCharInst[Body];
+    CurrentWeaponAimType = -1;
+    if (DAT_00652cbc == NULL) {
+        LookAngX = 0;
+    } else {
+        RecoilScale = DAT_00652cbc->RecoilScale;
+        WeapAttrib = DAT_00652cbc->GetCurrentWeaponAttrib();
+        if (WeapAttrib != NULL) {
+            CurrentWeaponAimType = WeapAttrib->WeaponAimType;
+        }
+        float fA = (float)DAT_00652cbc->LookFloorAngX;
+        float fB = (float)DAT_00652cbc->AngX;
+        LookAngX = (short)(fA * (1.0f - DAT_00652cbc->FreeLookScale) + fB * DAT_00652cbc->FreeLookScale);
+    }
+    if (OVERRIDEWEAPONAIMTYPE != -1) {
+        CurrentWeaponAimType = OVERRIDEWEAPONAIMTYPE;
+    }
+    if (CurrentWeaponAimType == -1) {
+        WeaponAimOff = 1;
+        RecoilScale = 0.0f;
+        WeaponAimScale = 0.0f;
+        WeaponAimQuickSeekVal = 0.0f;
+        WeaponAimQuickSeekValDest = 0.0f;
+    }
+    if (Inst != NULL) {
+        *(unsigned int *)((char *)Inst + 0x1e0) |= 2;
+        DestWeaponAimScale = -0.1f;
+        if (DAT_00652cbc->UseTargetId != 0 && (TargetPos = GetTargetPos(DAT_00652cbc->UseTargetId)) != NULL) {
+            NuVecMtxTransform((NUVEC *)&Temp, (NUVEC *)&WeaponPositionMtx[0].m[3][0], (NUMTX *)&DrawMtx);
+            if (WeaponAimOff == 0) {
+                DestWeaponAimScale = 1.0f;
+            }
+            TargetRel.x = TargetPos->x - Temp.x;
+            TargetRel.y = TargetPos->y - Temp.y;
+            TargetRel.z = TargetPos->z - Temp.z;
+            NuVecInvMtxRotate((NUVEC *)&WeaponAimDirLoc, (NUVEC *)&TargetRel, (NUMTX *)&DrawMtx);
+            NuVecNorm((NUVEC *)&WeaponAimDirLoc, (NUVEC *)&WeaponAimDirLoc);
+            WeaponAimDirLoc.w = 1.0f;
+        } else {
+            NuMtxSetRotationX((NUMTX *)&Mtx, -LookAngX);
+            WeaponAimDirLoc.x = -Mtx.m[2][0];
+            WeaponAimDirLoc.y = -Mtx.m[2][1];
+            WeaponAimDirLoc.z = -Mtx.m[2][2];
+            if (WeaponAimOff == 0) {
+                float TempF;
+                float TempAbs;
+                TempF = (float)LookAngX;
+                *(int *)&TempAbs = *(int *)&TempF & 0x7fffffff;
+                if (TempAbs > WEAPONTERRAINANGB) {
+                    TempF = 1.0f;
+                } else if (TempAbs > WEAPONTERRAINANGA) {
+                    TempF = (TempAbs - WEAPONTERRAINANGA) * 1.1f / (WEAPONTERRAINANGB - WEAPONTERRAINANGA) - 0.1f;
+                } else {
+                    TempF = DestWeaponAimScale;
+                }
+                DestWeaponAimScale = (1.0f - DAT_00652cbc->FreeLookScale) * TempF + DAT_00652cbc->FreeLookScale;
+            }
+        }
+        NewSeekHalfLife(&WeaponAimScale, DestWeaponAimScale, CALCPOW_0_1f);
+        NewSeekHalfLife(&WeaponAimQuickSeekVal, WeaponAimQuickSeekValDest, CALCPOW_0_1f);
+        NewSeekHalfLife(&WeaponAimQuickSeekValDest, 0.0f, CALCPOW_0_2f);
+        if (WeaponAimScale < 0.0f) {
+            WeaponAimScale = 0.0f;
+        }
+        if (PostRender == 0) {
+            if (Game.GenFlags[0x84] == 0 && WeaponAimOff == 0 && CurrentWeaponAimType != -1) {
+                for (i = 0; i < 9; i++) {
+                    if (NewWeaponJoint[CurrentWeaponAimType][i].JointId != -1) {
+                        charbaseRequestJoint(Inst, NewWeaponJoint[CurrentWeaponAimType][i].JointId, (charjointfn *)WeaponJointCB, (void *)i);
+                    }
+                }
+                for (i = 0; i < 8; i++) {
+                    if (NewWeaponJointExtraIds[Body][i] != -1) {
+                        charbaseRequestJoint(Inst, NewWeaponJointExtraIds[Body][i], (charjointfn *)ExtraJointCB, (void *)i);
+                    }
+                }
+            }
+            charbaseEvalInst(Inst, NULL, (NUMTX *)EvalMtxBuffer, &EvalLayerMask, 0);
+            if (Game.GenFlags[0x84] == 0 && CurrentWeaponAimType != -1) {
+                HoldWeaponTwoHands();
+            }
+        }
+        if (DAT_006517c0 != NULL) {
+            DAT_006517c0->SetLights(&UseRtlLights->cols[0], &UseRtlLights->dirs[0], &UseRtlLights->cols[1], &UseRtlLights->dirs[1], &UseRtlLights->cols[2], &UseRtlLights->dirs[2], (NUVEC *)&UseRtlLights->amb, &UseRtlLights->specular_dir, UseRtlLights->specular_intensity);
+        }
+        if (MtlOveride == NULL) {
+            if (DAT_00652cbc->GoldMode == 0) {
+                MtlOveride = (NUMTX *)BodyMtl[Slot];
+            } else {
+                MtlOveride = (NUMTX *)GoldMtl[Body];
+            }
+        }
+        NuSpecialForceMtl((NUMTL *)MtlOveride);
+        charbaseRenderInst(Inst, NULL, (NUMTX *)EvalMtxBuffer, &EvalLayerMask, 0);
+        NuSpecialForceMtl(NULL);
+        if (Game.GenFlags[0x3f] != 0) {
+            for (i = 0; i < 13; i++) {
+                if (BodyPartMtxValid[i] != 0) {
+                    MtxMul(&TempM, &BodyPartMtx[i], &DrawMtx);
+                    DrawDebugSphere2(&TempM, 0.5f, 0xff, 1, 2, 2500.0f);
+                }
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* The arms' aim debug switches and tuning (PS2: DRAWTEST, ALLOWIT, RECALCJOINTS). */
+// GLOBAL: BIONICLE 0x5fa8f0
+static int DRAWTEST = -1;
+// GLOBAL: BIONICLE 0x5fa8f4
+static int ALLOWIT = 1;
+// GLOBAL: BIONICLE 0x64cec4
+static int RECALCJOINTS;
+extern float CALCPOW_1_0f;
+
+// FUNCTION: BIONICLE 0x4264d0
+void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data) {
+    int Indx;
+    WEAPONJOINTSTUFF *Joint;
+    VuMtx OriginalMtx;
+    VuMtx TempMtx;
+    VuVec ScaleVec;
+    VuVec RegenVecB;
+    VuVec RegenVecA;
+    float UseSeekSpeedRatio;
+    float fDot;
+    float fDot4;
+    float fDot5;
+    float fDot6;
+    float s;
+
+    Indx = (int)Data;
+    Joint = &NewWeaponJoint[CurrentWeaponAimType][Indx];
+    UseSeekSpeedRatio = (1.0f - WeaponAimQuickSeekVal) * Joint->SeekSpeedRatio + WeaponAimQuickSeekVal;
+    if (UseSeekSpeedRatio < Joint->SeekSpeedRatio) {
+        UseSeekSpeedRatio = Joint->SeekSpeedRatio;
+    }
+    s = WeaponAimScale;
+    ScaleVec.x = s * Joint->RatioVec.x;
+    ScaleVec.y = s * Joint->RatioVec.y;
+    ScaleVec.z = s * Joint->RatioVec.z;
+    Joint->JointMtx = Mtx;
+    if (RECALCJOINTS != 0) {
+        NuMtxSetRotationY((NUMTX *)&Joint->DirMtx, Joint->BaseAngY);
+        NuMtxRotateX((NUMTX *)&Joint->DirMtx, Joint->BaseAngX);
+        NuMtxRotateZ((NUMTX *)&Joint->DirMtx, Joint->BaseAngZ);
+        NuMtxInv((NUMTX *)&Joint->InvDirMtx, (NUMTX *)&Joint->DirMtx);
+    }
+    NuMtxCopy((NUMTX *)&OriginalMtx, (NUMTX *)Mtx);
+    MtxMul(&TempMtx, &Joint->DirMtx, &OriginalMtx);
+    if (Indx == DRAWTEST) {
+        MtxMul(&OriginalMtx, &TempMtx, &DrawMtx);
+        DrawDebugSphere2(&OriginalMtx, 0.5f, 0xff0000, 1, 2, 2500.0f);
+    }
+    if (ALLOWIT != 0) {
+        NewSeekHalfLife(&Joint->TargetVec, &WeaponAimDirLoc, CALCPOW_0_05f * UseSeekSpeedRatio + (1.0f - UseSeekSpeedRatio) * CALCPOW_1_0f);
+        RegenVecB.x = ROW(TempMtx, 0).Dot(ROW(TempMtx, 2));
+        fDot4 = ROW(TempMtx, 1).Dot(ROW(TempMtx, 2));
+        fDot5 = ROW(TempMtx, 2).Dot(ROW(TempMtx, 2));
+        RegenVecA.x = ROW(TempMtx, 0).Dot(Joint->TargetVec);
+        RegenVecA.y = ROW(TempMtx, 1).Dot(Joint->TargetVec);
+        fDot6 = ROW(TempMtx, 2).Dot(Joint->TargetVec);
+        s = ScaleVec.z * fDot6 + Joint->RecoilVec.z * RecoilScale + (1.0f - ScaleVec.z) * fDot5;
+        ROW(TempMtx, 2).x = ROW(TempMtx, 2).x * s;
+        ROW(TempMtx, 2).y = ROW(TempMtx, 2).y * s;
+        ROW(TempMtx, 2).z = ROW(TempMtx, 2).z * s;
+        VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 1), ScaleVec.y * RegenVecA.y + Joint->RecoilVec.y * RecoilScale + (1.0f - ScaleVec.y) * fDot4);
+        VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 0), ScaleVec.x * RegenVecA.x + Joint->RecoilVec.x * RecoilScale + (1.0f - ScaleVec.x) * RegenVecB.x);
+        NuVecCross((NUVEC *)&ROW(TempMtx, 0), (NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2));
+        NuVecCross((NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&ROW(TempMtx, 0));
+        MtxMul(Mtx, &Joint->InvDirMtx, &TempMtx);
+        NuVecNorm((NUVEC *)&Mtx->m[0][0], (NUVEC *)&Mtx->m[0][0]);
+        Mtx->m[0][3] = 1.0f;
+        NuVecNorm((NUVEC *)&Mtx->m[1][0], (NUVEC *)&Mtx->m[1][0]);
+        Mtx->m[1][3] = 1.0f;
+        NuVecNorm((NUVEC *)&Mtx->m[2][0], (NUVEC *)&Mtx->m[2][0]);
+        Mtx->m[2][3] = 1.0f;
+        TidyMtx(Mtx);
+    }
+}
+
+/* The two-hand IK's tuning (PS2: TWOHANDSDEPTH, TESTSHOULDERSCALE, ACCEPTABLEERROR,
+ * ACCEPTABLEERROR2, WEAPFIVVAL2). */
+// GLOBAL: BIONICLE 0x5fa8dc
+static int TWOHANDSDEPTH = 5;
+// GLOBAL: BIONICLE 0x5fa8e0
+static int TESTSHOULDERSCALE = 1;
+// GLOBAL: BIONICLE 0x5fa8e4
+static float ACCEPTABLEERROR = 0.01f;
+// GLOBAL: BIONICLE 0x5fa8e8
+static float ACCEPTABLEERROR2 = 0.05f;
+// GLOBAL: BIONICLE 0x5fa8ec
+static float WEAPFIVVAL2 = 0.5f;
+
+/* VuVec::Magnitude as an out-of-line static (the original calls this copy, in player.o's
+ * range, from here; name ours). */
+// FUNCTION: BIONICLE 0x48e980
+static float VuVecMagOut(VuVec *v) {
+    float result;
+
+    __asm {
+        mov eax, v
+        movaps xmm0, [eax]
+        mulps xmm0, xmm0
+        movaps xmm1, xmm0
+        shufps xmm1, xmm1, 0x55
+        addss xmm0, xmm1
+        movhlps xmm1, xmm0
+        addss xmm0, xmm1
+        sqrtss xmm0, xmm0
+        movss result, xmm0
+    }
+    return result;
+}
+
+// FUNCTION: BIONICLE 0x425f80
+void ToyResidentManager::HoldWeaponTwoHands() {
+    int Body;
+    VuMtx ShoulderElbow;
+    VuMtx TempMtx;
+    VuMtx ApparantElbowMtx;
+    VuMtx NewWristMtx;
+    VuVec ForearmRel;
+    VuVec ForearmOff;
+    VuVec UpperarmRel;
+    float Scale;
+    float fMag;
+    float fAbs;
+    float fDiff;
+    int i;
+
+    if (DAT_00652cbc != NULL && DAT_00652cbc->CurrentCharacterSlot >= 6) {
+        Body = 1;
+    } else {
+        Body = 0;
+    }
+    if ((WeaponAimScale != 0.0f || WeaponAimOff == 0) && NewDefaultLeftHandLocMtxInitialised[CurrentWeaponAimType] != 0) {
+        if (NewWeaponJoint[CurrentWeaponAimType][8].JointMtx != NULL && NewWeaponJoint[CurrentWeaponAimType][7].JointMtx != NULL && NewWeaponJoint[CurrentWeaponAimType][6].JointMtx != NULL && NewWeaponJoint[CurrentWeaponAimType][4].JointMtx != NULL) {
+            MtxInvTransform(&ShoulderElbow, NewWeaponJoint[CurrentWeaponAimType][7].JointMtx, NewWeaponJoint[CurrentWeaponAimType][6].JointMtx);
+            ForearmRel.x = NewWeaponJoint[CurrentWeaponAimType][8].JointMtx->m[3][0] - NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][0];
+            ForearmRel.y = NewWeaponJoint[CurrentWeaponAimType][8].JointMtx->m[3][1] - NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][1];
+            ForearmRel.z = NewWeaponJoint[CurrentWeaponAimType][8].JointMtx->m[3][2] - NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][2];
+            Scale = VuVecMagOut(&ForearmRel);
+            UpperarmRel.x = NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][0] - NewWeaponJoint[CurrentWeaponAimType][6].JointMtx->m[3][0];
+            UpperarmRel.y = NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][1] - NewWeaponJoint[CurrentWeaponAimType][6].JointMtx->m[3][1];
+            UpperarmRel.z = NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][2] - NewWeaponJoint[CurrentWeaponAimType][6].JointMtx->m[3][2];
+            fMag = VuVecMagOut(&UpperarmRel);
+            MtxMul(&NewWristMtx, &NewDefaultLeftHandLocMtx[CurrentWeaponAimType], NewWeaponJoint[CurrentWeaponAimType][4].JointMtx);
+            TidyMtx(&NewWristMtx);
+            for (i = 0; i < 8; i++) {
+                if (NewWeaponJointExtraMtxs[Body][i] != NULL) {
+                    MtxInvTransform(&TempMtx, NewWeaponJointExtraMtxs[Body][i], NewWeaponJoint[CurrentWeaponAimType][8].JointMtx);
+                    MtxMul(NewWeaponJointExtraMtxs[Body][i], &TempMtx, &NewWristMtx);
+                    TidyMtx(NewWeaponJointExtraMtxs[Body][i]);
+                }
+            }
+            NuMtxCopy((NUMTX *)NewWeaponJoint[CurrentWeaponAimType][8].JointMtx, (NUMTX *)&NewWristMtx);
+            i = TWOHANDSDEPTH;
+            if (i > 0) {
+                fMag = 1.0f / fMag;
+                do {
+                    MtxMul(&ApparantElbowMtx, &ShoulderElbow, NewWeaponJoint[CurrentWeaponAimType][6].JointMtx);
+                    ForearmRel.x = NewWeaponJoint[CurrentWeaponAimType][8].JointMtx->m[3][0] - ApparantElbowMtx.m[3][0];
+                    ForearmRel.y = NewWeaponJoint[CurrentWeaponAimType][8].JointMtx->m[3][1] - ApparantElbowMtx.m[3][1];
+                    ForearmRel.z = NewWeaponJoint[CurrentWeaponAimType][8].JointMtx->m[3][2] - ApparantElbowMtx.m[3][2];
+                    MtxMul(&TempMtx, &NewWeaponJoint[CurrentWeaponAimType][7].DirMtx, &ApparantElbowMtx);
+                    NuVecNorm((NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&ForearmRel);
+                    TempMtx.m[2][3] = 1.0f;
+                    VuVecAddScale(&ForearmOff, &ForearmRel, &ROW(TempMtx, 2), -Scale);
+                    NuVecCross((NUVEC *)&ROW(TempMtx, 0), (NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2));
+                    NuVecNorm((NUVEC *)&ROW(TempMtx, 0), (NUVEC *)&ROW(TempMtx, 0));
+                    TempMtx.m[0][3] = 1.0f;
+                    NuVecCross((NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&ROW(TempMtx, 0));
+                    MtxMul(NewWeaponJoint[CurrentWeaponAimType][7].JointMtx, &NewWeaponJoint[CurrentWeaponAimType][7].InvDirMtx, &TempMtx);
+                    TidyMtx(NewWeaponJoint[CurrentWeaponAimType][7].JointMtx);
+                    NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][0] = ForearmOff.x + NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][0];
+                    NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][1] = ForearmOff.y + NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][1];
+                    NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][2] = ForearmOff.z + NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][2];
+                    UpperarmRel.x = NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][0] - NewWeaponJoint[CurrentWeaponAimType][6].JointMtx->m[3][0];
+                    UpperarmRel.y = NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][1] - NewWeaponJoint[CurrentWeaponAimType][6].JointMtx->m[3][1];
+                    UpperarmRel.z = NewWeaponJoint[CurrentWeaponAimType][7].JointMtx->m[3][2] - NewWeaponJoint[CurrentWeaponAimType][6].JointMtx->m[3][2];
+                    MtxMul(&TempMtx, &NewWeaponJoint[CurrentWeaponAimType][6].DirMtx, NewWeaponJoint[CurrentWeaponAimType][6].JointMtx);
+                    NuVecNorm((NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&UpperarmRel);
+                    TempMtx.m[2][3] = 1.0f;
+                    NuVecCross((NUVEC *)&ROW(TempMtx, 0), (NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2));
+                    NuVecNorm((NUVEC *)&ROW(TempMtx, 0), (NUVEC *)&ROW(TempMtx, 0));
+                    TempMtx.m[0][3] = 1.0f;
+                    NuVecCross((NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&ROW(TempMtx, 0));
+                    Scale = fMag * VuVecMag(&UpperarmRel);
+                    fDiff = Scale - 1.0f;
+                    *(int *)&fAbs = *(int *)&fDiff & 0x7fffffff;
+                    if (fAbs < ACCEPTABLEERROR || (i == 1 && TESTSHOULDERSCALE != 0)) {
+                        ROW(TempMtx, 2).x = ROW(TempMtx, 2).x * Scale;
+                        ROW(TempMtx, 2).y = ROW(TempMtx, 2).y * Scale;
+                        ROW(TempMtx, 2).z = ROW(TempMtx, 2).z * Scale;
+                    }
+                    MtxMul(NewWeaponJoint[CurrentWeaponAimType][6].JointMtx, &NewWeaponJoint[CurrentWeaponAimType][6].InvDirMtx, &TempMtx);
+                    TidyMtx(NewWeaponJoint[CurrentWeaponAimType][6].JointMtx);
+                    i--;
+                } while (i > 0);
+            }
+            fDiff = Scale - 1.0f;
+            *(int *)&fAbs = *(int *)&fDiff & 0x7fffffff;
+            if (ACCEPTABLEERROR2 <= fAbs) {
+                WeaponAimQuickSeekValDest = WEAPFIVVAL2;
+            }
+        }
+    }
+}
+
+/* The mask's and weapon's debris boxes (PS2: MASKBOXCOLLSIZE, MASKBOXOFFSET,
+ * WEAPONBOXCOLLSIZE, WEAPONBOXOFFSET). */
+// GLOBAL: BIONICLE 0x6000c0
+static VuVecData MASKBOXCOLLSIZE = {0.25f, 0.25f, 0.25f, 1.0f};
+// GLOBAL: BIONICLE 0x6000d0
+static VuVecData MASKBOXOFFSET = {0.0f, -0.18f, 0.1f, 1.0f};
+// GLOBAL: BIONICLE 0x6000e0
+static VuVecData WEAPONBOXCOLLSIZE = {0.3f, 0.4f, 1.3f, 1.0f};
+// GLOBAL: BIONICLE 0x6000f0
+static VuVecData WEAPONBOXOFFSET = {0.0f, 0.0f, 0.9f, 1.0f};
+
+// FUNCTION: BIONICLE 0x4271c0
+void ToyResidentManager::DieExplode(int Slot, int FullBodyExplosion) {
+    VuMtx Mtx;
+    DYNDEBRISINIT DebrisInit;
+    int ObjId;
+    int i;
+
+    if (ThePickupManager != NULL) {
+        if (FullBodyExplosion != 0) {
+            for (i = 0; i < 13; i++) {
+                if (BodyPartMtxValid[i] != 0) {
+                    ObjId = BodyPartRemapTable[i];
+                    if (NuSpecialExistsFn(&ToaBodyPartObj[ObjId]) != 0) {
+                        MtxMul(&Mtx, &BodyPartMtx[i], &DrawMtx);
+                        memset(&DebrisInit, 0, sizeof(DebrisInit));
+                        DebrisInit.Parent.Pntr = DAT_00652cbc;
+                        DebrisInit.Mtx = &Mtx;
+                        DebrisInit.Parent.Type = PARENT_PLAYER;
+                        DebrisInit.Special = &ToaBodyPartObj[ObjId];
+                        DebrisInit.Life = 10.0f;
+                        DebrisInit.Mtl = BodyMtl[Slot];
+                        ThePickupManager->AddDynDebris(&DebrisInit);
+                    }
+                }
+            }
+        } else {
+            CHARACTERATTRIB *CharAttrib;
+            VuVec PartVec;
+            int Key;
+            int DetonatePartId;
+            int DetonateParticleId;
+
+            CharAttrib = DAT_00652cbc->GetCharacterFromSlot(Slot);
+            MtxMul(&Mtx, &HeadPositionMtx[0], &DrawMtx);
+            PartVec = *(VuVec *)&Mtx.m[3][0];
+            Key = -1;
+            DetonatePartId = TheEffectsManager->GetPartDebris(*(char **)((char *)CharAttrib + 0x688));
+            if (DetonatePartId != -1) {
+                TheEffectsManager->AddPartDebris(DetonatePartId, &PartVec);
+            }
+            DetonateParticleId = LookupDebrisEffectPage(*(char **)((char *)CharAttrib + 0x68c), 0);
+            if (DetonateParticleId != -1) {
+                AddFiniteShotDebrisEffect(&Key, DetonateParticleId, (NUVEC *)&PartVec, 1);
+            }
+        }
+        if (Parent->Face.CharInst[Slot] != NULL) {
+            MtxMul(&Mtx, &HeadPositionMtx[0], &DrawMtx);
+            memset(&DebrisInit, 0, sizeof(DebrisInit));
+            DebrisInit.Parent.Pntr = DAT_00652cbc;
+            DebrisInit.Mtx = &Mtx;
+            DebrisInit.Parent.Type = PARENT_PLAYER;
+            DebrisInit.CharDef = Parent->Face.CharInst[Slot]->cd;
+            DebrisInit.BoxSize = (VuVec *)&MASKBOXCOLLSIZE;
+            DebrisInit.Offset = (VuVec *)&MASKBOXOFFSET;
+            DebrisInit.Life = 10.0f;
+            ThePickupManager->AddDynDebris(&DebrisInit);
+        }
+        if (Parent->Weapon.PermWeap[Slot].CharInst != NULL) {
+            MtxMul(&Mtx, &WeaponPositionMtx[0], &DrawMtx);
+            memset(&DebrisInit, 0, sizeof(DebrisInit));
+            DebrisInit.Parent.Pntr = DAT_00652cbc;
+            DebrisInit.Mtx = &Mtx;
+            DebrisInit.Parent.Type = PARENT_PLAYER;
+            DebrisInit.CharDef = Parent->Weapon.PermWeap[Slot].CharInst->cd;
+            DebrisInit.BoxSize = (VuVec *)&WEAPONBOXCOLLSIZE;
+            DebrisInit.Offset = (VuVec *)&WEAPONBOXOFFSET;
+            DebrisInit.Life = 10.0f;
+            ThePickupManager->AddDynDebris(&DebrisInit);
+        }
     }
 }
