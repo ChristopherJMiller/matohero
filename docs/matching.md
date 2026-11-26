@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`x = g * FRAMETIME + x` gives `fld g; fmul FT`; `x += FRAMETIME * g` the reverse**
+  (`LevelManager::ProcessCustomFade`).
 - **A call's argument that is itself a call (`Move(AIPathFindLocator(...), 5.0f, 1)`) gets
   its constant pushes hoisted**: a local for the inner result restores the original order
   (`Brutaka_ProcessConstraction` 45% to 97%).

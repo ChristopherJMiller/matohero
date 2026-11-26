@@ -2473,6 +2473,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x423b20`, `0x452620`, `0x489e00`, `0x489db0`, `0x405430`): a beam search over sum
       forms and term orders tops out at 95 of 111 tokens for `0x423b20`.
 
+- [ ] `game/levelmgr.cpp` part 5 (a Sonnet worker): `ProcessCustomFade` exact,
+      `ProcessFaceOn3D` 47% (the original keeps the argument in ebx, the player in eax);
+      new AmbSounds.cpp: `AmbSfxMgr::Process`, `ProcessEvenWhenPaused`, `DetachSound`
+      `0x4019f0` exact (`Display` `0x4010c0`, `CheckSplines` `0x4014a0` stubs). Left:
+      `RenderPuzzle`, `ResetPuzzle`, `ProcessShootable`, `RenderShootable`,
+      `TriggerShootable`, `Initialise`, `FindEdgeCollision`, `DayNightStuff`, the three
+      PuzzleSegment functions, the constructor, the near-misses. `DAT_006509e8` is a
+      `leveldata_s *`; LevelManager 0x21d8/0x21dc are `MagnetFadeVal`/`MagnetFadeMode`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
