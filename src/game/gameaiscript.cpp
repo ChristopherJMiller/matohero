@@ -2508,9 +2508,9 @@ GAMEACT(ResetCutscene) {
     return 1;
 }
 // GLOBAL: BIONICLE 0x64eea8
-static float AI_PRINT_TIMER;
+float AI_PRINT_TIMER;
 // GLOBAL: BIONICLE 0x64f390
-static int AI_PRINT_INDEX;
+int AI_PRINT_INDEX;
 // GLOBAL: BIONICLE 0x64ed28
 int LastDeadCount;
 // GLOBAL: BIONICLE 0x64dd04

@@ -168,7 +168,7 @@ struct GameSystem {
     /* 0x0c4 */ int IsInteractive;
     /* 0x0c8 */ int InOptionsMenu;
     /* 0x0cc */ float SpinnerAngle;
-    char pad_0d0[0x4];
+    /* 0x0d0 */ float SpinAngle; /* what GUI_GetSpinnerAngle advances (360 degrees round); the PS2's SpinnerAngle is above */
     /* 0x0d4 */ int FrontEndEnterLocation;
     /* 0x0d8 */ int InsidePreLoop;
     /* 0x0dc */ int ReturnToNewGameMainMenu;
@@ -416,6 +416,7 @@ GS_OFFSET(BlockXButtonTillReleased, 0xc0);
 GS_OFFSET(IsInteractive, 0xc4);
 GS_OFFSET(InOptionsMenu, 0xc8);
 GS_OFFSET(SpinnerAngle, 0xcc);
+GS_OFFSET(SpinAngle, 0xd0);
 GS_OFFSET(FrontEndEnterLocation, 0xd4);
 GS_OFFSET(InsidePreLoop, 0xd8);
 GS_OFFSET(ReturnToNewGameMainMenu, 0xdc);

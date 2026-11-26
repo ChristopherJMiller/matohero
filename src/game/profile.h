@@ -140,6 +140,7 @@ struct Profile {
 
     void InitialiseOnce(VARIPTR *Buff, VARIPTR End);
     int BlockingMenuInProgress();
+    int GetMemCardSlot(GUIWindow *Win); /* the memory card slot of a menu slot (name ours; src/stubs/0x49aa30.cpp) */
     LOCKITEM *GetLockItem(int Indx, int Y, int X);
     int GetLevelUnlocked(int CompletionId);
     int ActionPendingLegoCount(int Amount);
