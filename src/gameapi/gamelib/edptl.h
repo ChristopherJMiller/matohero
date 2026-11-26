@@ -99,6 +99,7 @@ void edppRender(void);
 void edppDrawCursor(void);
 void edppDeleteEffect(int effectid);
 int edppLoadPage(char *file, char list, NUGSCN *base_scene);
+void edppDestroyAllPages(void);
 void edppStartPage(char pageid);
 void edppStopPage(char pageid);
 void edppClearPage(char pageid);

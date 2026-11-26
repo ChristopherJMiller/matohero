@@ -166,7 +166,7 @@ struct GameSystem {
     /* 0x0a8 */ VARIPTR LoadingMasksStart;
     /* 0x0ac */ VARIPTR LoadingMasksPntr;
     /* 0x0b0 */ VARIPTR LoadingMasksEnd;
-    char pad_0b4[0x4];
+    /* 0x0b4 */ int GameType; /* PS2 0x0b0 */
     /* 0x0b8 */ int SoftReset;
     /* 0x0bc */ int HardwareCheckState;
     /* 0x0c0 */ int BlockXButtonTillReleased;
@@ -188,11 +188,11 @@ struct GameSystem {
     /* 0x100 */ int NoMemCardCheckRequired;
     /* 0x104 */ int DemoPan;
     /* 0x108 */ int Field108; /* PC: nonzero once the quit-level screen has been through (GUI_QuitLevel) */
-    char pad_10c[0x4];
+    /* 0x10c */ char *CfgName; /* PS2 0x108 */
     /* 0x110 */ char *LevelName;
-    char pad_114[0x4];
+    /* 0x114 */ char *CarAvailName;
     /* 0x118 */ char *LevelAvailName;
-    char pad_11c[0x4];
+    /* 0x11c */ char *FakeMemCardPath;
     /* 0x120 */ char *GenFlags;
     /* 0x124 */ short GenFlagCount;
     char pad_126[0xa];
@@ -232,7 +232,7 @@ struct GameSystem {
     /* 0x2a4 */ int LevelsUnlocked[50]; /* likewise (NumLevelsUnlocked is the count) */
     /* 0x36c */ int NumLevelsUnlocked;
     /* 0x370 */ int ScriptPrint;
-    char pad_374[0x4];
+    /* 0x374 */ int ScriptPrintCmd; /* PC only: set by the SCRIPTPRINT argument */
     /* 0x378 */ int NumShotsFired;
     /* 0x37c */ int NumLegoFired;
     /* 0x380 */ float GoldRegenSpeed;
@@ -246,9 +246,10 @@ struct GameSystem {
     /* 0x3a4 */ int DebugWeaponLoading;
     /* 0x3a8 */ int DebugCharacterLoading;
     /* 0x3ac */ int In3DMenu;
-    char pad_3b0[0x8];
+    /* 0x3b0 */ int MinFCompFrames;
+    /* 0x3b4 */ int MaxFCompFrames;
     /* 0x3b8 */ int DisplayFPS;
-    char pad_3bc[0x4];
+    /* 0x3bc */ int AviOnPad1;
     /* 0x3c0 */ int Field3c0; /* PS2 UsePaused? (the keyboard UI override and pause gate) */
     /* 0x3c4 */ int QuitFlag3c4;
     /* 0x3c8 */ int QuitFlag3c8;
@@ -258,7 +259,9 @@ struct GameSystem {
     /* 0x3d8 */ char Field3d8; /* PC only */
     char pad_3d9[0x3];
     /* 0x3dc */ int LevelSlotToLoad;
-    char pad_3e0[0xc];
+    /* 0x3e0 */ int BigBufferFailed;
+    /* 0x3e4 */ int MaxFrameRate;
+    /* 0x3e8 */ int NoAutoLook;
     /* 0x3ec */ int CollDrawOn;
     /* 0x3f0 */ int CollDrawOn2d;
     /* 0x3f4 */ int HudOff;
@@ -275,10 +278,17 @@ struct GameSystem {
     /* 0x428 */ float water_specular;
     /* 0x42c */ float ParticleThinning;
     /* 0x430 */ char *DefaultStartPos;
-    char pad_434[0x4];
+    /* 0x434 */ int GameSetupCompleted; /* PS2 0x424 */
     /* 0x438 */ int Field438; /* PS2 BusyLoading? a nonzero value ignores the pad (a modal screen) */
     /* 0x43c */ int Field43c; /* PS2 InGameEngine? the pause menu is allowed while nonzero */
-    char pad_440[0x1c];
+    /* 0x440 */ int Unlocked;
+    /* 0x444 */ unsigned int ATSSignals;
+    /* 0x448 */ unsigned short ATSMask;
+    /* 0x44a */ unsigned short ATSPauseMask;
+    /* 0x44c */ unsigned int UVMtlMask;
+    /* 0x450 */ unsigned int UVMtlPauseMask;
+    /* 0x454 */ int cdrom;
+    /* 0x458 */ int ReverseTrack;
     /* 0x45c */ int BurnoutEnabled;
     /* 0x460 */ float BurnoutThreshold;
     /* 0x464 */ float BurnoutIntensity;
@@ -324,15 +334,19 @@ struct GameSystem {
     /* 0x564 */ float FogFarthest;
     /* 0x568 */ float FogNearVariance;
     /* 0x56c */ float FogFarVariance;
-    char pad_570[0x4];
+    /* 0x570 */ int UseOriginalGUIScripts; /* PC: 1 = GUI_SOURCE, 2 = GUI_CONDENSE; the GUIMaker's m_UseRawScripts */
     /* 0x574 */ int SortPrioritySky;
     /* 0x578 */ int SortPriorityHorizon;
     /* 0x57c */ int SortPrioritySpecular;
-    char pad_580[0x8];
+    /* 0x580 */ int SkipLanguageSelect;
+    /* 0x584 */ int AutoGui;
     /* 0x588 */ int BuildInfo;
-    char pad_58c[0x8];
+    char pad_58c[0x4];
+    /* 0x590 */ int CondensedCfg; /* the CFGC argument: LoadStartFn reads the CFG through the pak file */
     /* 0x594 */ int CreatureDbg; /* PS2 0x578: Creature::Display's switch (GenFlags[0xc]) */
-    char pad_598[0xc];
+    /* 0x598 */ int NoDynos;
+    /* 0x59c */ int DrawGeoms;
+    /* 0x5a0 */ int DrawColliders;
     /* 0x5a4 */ int DontUsePakFile; /* PC only, command line: charbaseInit's CB_DONTUSEPAKFILE; GameAI turns AiSysUsePackFile off */
     /* 0x5a8 */ int OnlyUsePakFile; /* PC only, command line: charbaseInit's CB_USEPAKFILE; GameAI's AiSysOnlyUsePakFile */
     /* 0x5ac */ int CreaturePhysics;
@@ -412,6 +426,7 @@ struct GameSystem {
     void MonitorHardwareTRC(NUPAD *JPad);
     void InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs);
     void Process();
+    void Process(gamepad_s *GamePad, NUPAD **Pad, int Val);
     void Reset();
 };
 
@@ -569,6 +584,33 @@ GS_OFFSET(SortPrioritySky, 0x574);
 GS_OFFSET(SortPriorityHorizon, 0x578);
 GS_OFFSET(SortPrioritySpecular, 0x57c);
 GS_OFFSET(BuildInfo, 0x588);
+GS_OFFSET(CfgName, 0x10c);
+GS_OFFSET(CarAvailName, 0x114);
+GS_OFFSET(FakeMemCardPath, 0x11c);
+GS_OFFSET(GameSetupCompleted, 0x434);
+GS_OFFSET(Unlocked, 0x440);
+GS_OFFSET(ATSSignals, 0x444);
+GS_OFFSET(ATSMask, 0x448);
+GS_OFFSET(ATSPauseMask, 0x44a);
+GS_OFFSET(UVMtlMask, 0x44c);
+GS_OFFSET(UVMtlPauseMask, 0x450);
+GS_OFFSET(cdrom, 0x454);
+GS_OFFSET(ReverseTrack, 0x458);
+GS_OFFSET(CondensedCfg, 0x590);
+GS_OFFSET(GameType, 0xb4);
+GS_OFFSET(ScriptPrintCmd, 0x374);
+GS_OFFSET(MinFCompFrames, 0x3b0);
+GS_OFFSET(MaxFCompFrames, 0x3b4);
+GS_OFFSET(AviOnPad1, 0x3bc);
+GS_OFFSET(BigBufferFailed, 0x3e0);
+GS_OFFSET(MaxFrameRate, 0x3e4);
+GS_OFFSET(NoAutoLook, 0x3e8);
+GS_OFFSET(UseOriginalGUIScripts, 0x570);
+GS_OFFSET(SkipLanguageSelect, 0x580);
+GS_OFFSET(AutoGui, 0x584);
+GS_OFFSET(NoDynos, 0x598);
+GS_OFFSET(DrawGeoms, 0x59c);
+GS_OFFSET(DrawColliders, 0x5a0);
 GS_OFFSET(CreatureDbg, 0x594);
 GS_OFFSET(DontUsePakFile, 0x5a4);
 GS_OFFSET(OnlyUsePakFile, 0x5a8);

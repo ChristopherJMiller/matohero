@@ -93,6 +93,45 @@ extern int MenuStopDraw;
 extern int GameMenuLevel;
 extern MENU GameMenu[10];
 extern MENUFNINFO MenuInfo[100];
+/* The save/load texts (loaded by LoadTCRStrings in game/main.cpp). */
+extern char *apiGameName;
+extern char *apitxt_YES;
+extern char *apitxt_NO;
+extern char *apitxt_OK;
+extern char *apitxt_CANCEL;
+extern char *apitxt_RETRY;
+extern char *apitxt_SLOT;
+extern char *apitxt_PRESENT;
+extern char *apitxt_EMPTY;
+extern char *apitxt_NOSPACE;
+extern char *apitxt_CONTINUE;
+extern char *apitxt_SAVEGAME;
+extern char *apitxt_LOADGAME;
+extern char *apitxt_DELETEGAME;
+extern char *apitxt_GAMESAVED;
+extern char *apitxt_GAMELOADED;
+extern char *apitxt_DELETING;
+extern char *apitxt_FORMATTING;
+extern char *apitxt_GAMEOVERWRITING;
+extern char *apitxt_CORRUPTLOAD;
+extern char *apitxt_CONFIRMLOAD;
+extern char *apitxt_CONFIRMSAVE;
+extern char *apitxt_CONFIRMOVERWRITE;
+extern char *apitxt_DOYOUWANTTOSTART;
+extern char *apitxt_DOYOUWANTTOABORT;
+extern char *apitxt_DOYOUWANTTOABORTLOAD;
+extern char *apitxt_CONTINUEWITHOUTSAVING;
+extern char *apitxt_NEWSAVE;
+extern char *apitxt_GAMESAVING;
+extern char *apitxt_GAMELOADING;
+extern char *apitxt_FAILEDTOLOAD;
+extern char *apitxt_FAILEDTOSAVE;
+extern char *apitxt_FAILEDTOOVERWRITE;
+extern char *apitxt_NODATAAVAILABLE;
+extern char *apitxt_AUTOSAVE_ENABLED;
+extern char *apitxt_FORMATTINGCOMPLETE;
+extern char *apitxt_DELETECOMPLETE;
+extern char *apitxt_NOTENOUGHSPACE;
 
 void MenuSmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, float scaley, float scalez, int align,
                      unsigned char r, unsigned char g, unsigned char b, float maxwidth, int maxlines,

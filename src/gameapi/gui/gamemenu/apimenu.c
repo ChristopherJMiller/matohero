@@ -269,6 +269,129 @@ char *apitxt_SAVEGAME = "Save Game";
 // STRING: BIONICLE 0x5ddd9c
 char *apitxt_NEWSAVE = "New Save";
 
+/* The save/load screens' texts, loaded from the TCR string table by LoadTCRStrings (game/main.cpp). */
+// GLOBAL: BIONICLE 0x609328
+char *apitxt_YES = "Yes";
+
+// GLOBAL: BIONICLE 0x60932c
+char *apitxt_NO = "No";
+
+// GLOBAL: BIONICLE 0x609330
+// STRING: BIONICLE 0x5ddf1c
+char *apitxt_OK = "OK";
+
+// GLOBAL: BIONICLE 0x609334
+// STRING: BIONICLE 0x5ddf14
+char *apitxt_CANCEL = "Cancel";
+
+// GLOBAL: BIONICLE 0x609338
+// STRING: BIONICLE 0x5ddf0c
+char *apitxt_RETRY = "Retry";
+
+// GLOBAL: BIONICLE 0x60934c
+// STRING: BIONICLE 0x5ddee4
+char *apitxt_CONTINUE = "Continue";
+
+// GLOBAL: BIONICLE 0x609354
+// STRING: BIONICLE 0x5ddecc
+char *apitxt_LOADGAME = "Load Game";
+
+// GLOBAL: BIONICLE 0x609358
+// STRING: BIONICLE 0x5ddec0
+char *apitxt_DELETEGAME = "Delete Game";
+
+// GLOBAL: BIONICLE 0x60935c
+// STRING: BIONICLE 0x5ddeb4
+char *apitxt_GAMESAVED = "Game Saved";
+
+// GLOBAL: BIONICLE 0x609360
+// STRING: BIONICLE 0x5ddea8
+char *apitxt_GAMELOADED = "Game Loaded";
+
+// GLOBAL: BIONICLE 0x609364
+// STRING: BIONICLE 0x5dde9c
+char *apitxt_DELETING = "Deleting...";
+
+// GLOBAL: BIONICLE 0x609368
+// STRING: BIONICLE 0x5dde8c
+char *apitxt_FORMATTING = "Formatting...";
+
+// GLOBAL: BIONICLE 0x60936c
+// STRING: BIONICLE 0x5dde78
+char *apitxt_GAMEOVERWRITING = "Overwriting data...";
+
+// GLOBAL: BIONICLE 0x609370
+// STRING: BIONICLE 0x5dde68
+char *apitxt_CORRUPTLOAD = "Load Corrupted";
+
+// GLOBAL: BIONICLE 0x609374
+// STRING: BIONICLE 0x5dde58
+char *apitxt_CONFIRMLOAD = "Confirm Load?";
+
+// GLOBAL: BIONICLE 0x609378
+// STRING: BIONICLE 0x5dde48
+char *apitxt_CONFIRMSAVE = "Confirm Save?";
+
+// GLOBAL: BIONICLE 0x60937c
+// STRING: BIONICLE 0x5dde20
+char *apitxt_CONFIRMOVERWRITE = "Do you wish to overwrite previous Save?";
+
+// GLOBAL: BIONICLE 0x609380
+// STRING: BIONICLE 0x5dde00
+char *apitxt_DOYOUWANTTOSTART = "Do you want to start the game?";
+
+// GLOBAL: BIONICLE 0x609384
+// STRING: BIONICLE 0x5ddde0
+char *apitxt_DOYOUWANTTOABORT = "Do you want to cancel the Save?";
+
+// GLOBAL: BIONICLE 0x609388
+// STRING: BIONICLE 0x5dddc0
+char *apitxt_DOYOUWANTTOABORTLOAD = "Do you want to cancel the Load?";
+
+// GLOBAL: BIONICLE 0x60938c
+// STRING: BIONICLE 0x5ddda8
+char *apitxt_CONTINUEWITHOUTSAVING = "Continue without Saving";
+
+// GLOBAL: BIONICLE 0x609394
+// STRING: BIONICLE 0x5ddd8c
+char *apitxt_GAMESAVING = "Saving game...";
+
+// GLOBAL: BIONICLE 0x609398
+// STRING: BIONICLE 0x5ddd7c
+char *apitxt_GAMELOADING = "Loading game...";
+
+// GLOBAL: BIONICLE 0x60939c
+// STRING: BIONICLE 0x5ddd6c
+char *apitxt_FAILEDTOLOAD = "Failed to Load";
+
+// GLOBAL: BIONICLE 0x6093a0
+// STRING: BIONICLE 0x5ddd5c
+char *apitxt_FAILEDTOSAVE = "Failed to Save";
+
+// GLOBAL: BIONICLE 0x6093a4
+// STRING: BIONICLE 0x5ddd48
+char *apitxt_FAILEDTOOVERWRITE = "Failed to Overwrite";
+
+// GLOBAL: BIONICLE 0x6093a8
+// STRING: BIONICLE 0x5ddd34
+char *apitxt_NODATAAVAILABLE = "No %s data present";
+
+// GLOBAL: BIONICLE 0x6093ac
+// STRING: BIONICLE 0x5ddd14
+char *apitxt_AUTOSAVE_ENABLED = "Autosave will now use Game %i";
+
+// GLOBAL: BIONICLE 0x6093b0
+// STRING: BIONICLE 0x5ddd00
+char *apitxt_FORMATTINGCOMPLETE = "Formatting complete";
+
+// GLOBAL: BIONICLE 0x6093b4
+// STRING: BIONICLE 0x5ddcf0
+char *apitxt_DELETECOMPLETE = "Delete complete";
+
+// GLOBAL: BIONICLE 0x6093b8
+// STRING: BIONICLE 0x5ddcc8
+char *apitxt_NOTENOUGHSPACE = "Insufficient drive space to save games.";
+
 /* The pulsating colour of the selected item: the flash colours blended by menu_pulsate. */
 #define PULSE(a, b) ((int)((float)(a) * (1.0f - menu_pulsate) + (float)(b) * menu_pulsate))
 

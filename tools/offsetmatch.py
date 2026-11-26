@@ -181,7 +181,15 @@ def named_constant(oi, ri, otext, rtext):
     Relative branches are excluded: equal bytes at different places are different targets."""
     if bytes(oi.bytes) != bytes(ri.bytes) or oi.mnemonic.startswith("j") or oi.mnemonic in ("call", "loop"):
         return False
-    return "(OFFSET)" in rtext and "(OFFSET)" not in otext and re.search(r"0x[0-9a-f]+", otext.split("\t")[0])
+    ours, theirs = rtext.split("\t")[0], otext.split("\t")[0]
+    if "(OFFSET)" in ours and "(OFFSET)" not in theirs:
+        return re.search(r"0x[0-9a-f]+", theirs)
+    # A constant equal to the start of one of our symbols is tagged (DATA) instead
+    # (`or eax, 0x808080` shown as `or eax, __pioinfo (DATA)`). Only as an immediate: inside
+    # [...] it would be a memory reference.
+    if "(DATA)" in ours and "(DATA)" not in theirs and not re.search(r"\[[^\]]*\(DATA\)", ours):
+        return re.search(r"0x[0-9a-f]+", theirs)
+    return False
 
 
 def pairs(entry):

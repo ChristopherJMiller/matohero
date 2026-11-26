@@ -44,6 +44,10 @@ struct PicInPic {
     int RequestPipWindow(PIPWINDOWREQ *Req);
     void ResetForRender();
     pipwindow_s *NextWindow(int Mask, int Compare);
+    pipwindow_s *FindPipWindow(int Id);
+    __forceinline pipwindow_s *GetFreeWindow();
+    void ProcessAllPipWindows();
+    void Process();
 };
 extern PicInPic ThePicInPic;
 
@@ -57,11 +61,15 @@ void InitDebrisStuff();
 struct bgprocinfo_s;
 void PlayFMV(char *fname, int skippable, int FinalClear, VARIPTR *BuffStart, VARIPTR *BuffEnd);
 void PlayLevelFMV(int type);
+void PlayAttract(VARIPTR *BuffStart, VARIPTR *BuffEnd);
+void PlayIntro();
+void PlayTrailer(VARIPTR *BuffStart, VARIPTR *BuffEnd);
 void LoadLevelFn(bgprocinfo_s *info);
 void LoadStartFn(bgprocinfo_s *info);
 /* PS2: LoadingScreenLoop_New(bgprocdofn *, int); the PC inlines much more of it (0x484e60, 5 KB). */
 void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total);
 void PlayLevel();
+int NuMain(int argc, char **argv);
 void ProcessScreenDump();
 void MainLevelLoop();
 void InitLevelObj(VARIPTR *Ptr, VARIPTR End);
