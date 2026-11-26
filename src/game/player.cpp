@@ -13,6 +13,12 @@
 #include "camera.h"
 #include "effectsmgr.h"
 #include "GenWeapon.h"
+#include "main.h"
+#include "Entities/RigidBody.h"
+#include "debug.h"
+#include "creature.h"
+#include "scenemgr.h"
+#include "numtx.h"
 
 /* game/player.cpp (PS2: Bionicle.ps2/player.cpp): the player, FPSPlayer. PC 0x48e950-0x499150. */
 
@@ -21,6 +27,17 @@ extern GUIMaker *theGuiMaker;
 extern SoundManager *theSoundManager;
 extern FPSPlayer *DAT_00652cbc;
 extern int LastPlayerSel;
+extern int DAT_00652508;
+void NuRndrShadowDirCol(NUVEC *lightdir, unsigned int col, float fadedist, float fadefar);
+extern NUMTL *DAT_00652cb8;
+#include <new>
+extern "C" void NuMtlDestroy(NUMTL *mtl);
+extern PickupManager *ThePickupManager;
+void PulseHeart(int Indx, float Val);
+extern int DAT_00652d04;
+extern int DAT_00648b68;
+extern "C" unsigned int NuRandInt(void);
+int charbaseUpdateInst(CHARINST *i, float time_inc);
 extern int *DAT_0064dc44;
 extern GUIWindow *DAT_00652d00;
 extern int DAT_00648c40;
@@ -96,7 +113,7 @@ int FPSPlayer::GetPrevCharacterSlot() {
 }
 
 // FUNCTION: BIONICLE 0x48eac0
-CHARACTERATTRIB *FPSPlayer::GetCharacterFromSlot(int Slot) {
+inline CHARACTERATTRIB *FPSPlayer::GetCharacterFromSlot(int Slot) {
     int Indx;
 
     if (Slot == -1) {
@@ -1895,15 +1912,709 @@ void FPSPlayer::RemoveTargetIdRef(int Id) {
     }
 }
 
+/* PostFxRender's lights: the toy's lights get this much brighter (the scale), and each
+ * colour is at least the floor. */
+// GLOBAL: BIONICLE 0x605af8
+static float PostFxLightScale = 3.25f;
+
+// FUNCTION: BIONICLE 0x493f60
+void FPSPlayer::PostFxRender(int Flags) {
+    RTLDATA Rtl;
+    int Body;
+    int i;
+
+    if (VFX_UsingEditor() == 0 && (theCutSceneManager == 0 || theCutSceneManager->Field0a0 == 0) && Dead == 0 &&
+        GlowMode != 0 && DAT_00652d04 == 0 && Game.GenFlags[0x29] == 0) {
+        Rtl = TheDownloadManager->Toy.RtlLights;
+        Rtl.amb.r = PostFxLightScale * Rtl.amb.r;
+        Rtl.amb.g = PostFxLightScale * Rtl.amb.g;
+        Rtl.amb.b = PostFxLightScale * Rtl.amb.b;
+        if (Rtl.amb.r < 1.1f) {
+            Rtl.amb.r = 1.1f;
+        }
+        if (Rtl.amb.g < 1.1f) {
+            Rtl.amb.g = 1.1f;
+        }
+        if (Rtl.amb.b < 1.1f) {
+            Rtl.amb.b = 1.1f;
+        }
+        Body = TheDownloadManager->Toy.GetCurrentBody();
+        TheDownloadManager->Toy.RenderCharInst(0, &Rtl, 1);
+        TheDownloadManager->Face.RenderCharInst(0, &Rtl, 1);
+        if ((TheDownloadManager->Toy.BodyCharInst[Body]->anim_flags & (1 << DAT_00648b68)) == 0) {
+            TheDownloadManager->Weapon.RenderCharInst(0, &Rtl, 1);
+        }
+        if (Body != 0) {
+            TheDownloadManager->Spine.RenderCharInst(0, &Rtl, 1);
+        }
+        if ((Flags & 1) != 0 && Game.WeaponOff[0] == 0) {
+            for (i = 0; i < 7; i++) {
+                if (Weapon[i] != 0) {
+                    Weapon[i]->Render();
+                }
+            }
+        }
+    }
+}
+
+/* ProcessHealthPulse: how long the health border pulses for, in seconds. */
+// GLOBAL: BIONICLE 0x605aec
+static float HealthPulseTime = 1.2f;
+
+/* ProcessContextMovement: how long the input counts as an error after walking into the wrong way. */
+// GLOBAL: BIONICLE 0x605980
+static float ContextErrorTime = 2.0f;
+
+// FUNCTION: BIONICLE 0x491820
+void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
+    int WasStraffing;
+    VuVec *Fwd;
+    float Dot;
+    float Speed;
+    float Scale;
+    float Dist;
+    VuVec Dir;
+    int Bits;
+
+    WasStraffing = AutoStraffe;
+    AutoStraffe = 0;
+    ForcedVelocity.x = 0.0f;
+    ForcedVelocity.y = 0.0f;
+    ForcedVelocity.z = 0.0f;
+    ForcedVelocity.w = 1.0f;
+    ForcedDirection.x = 0.0f;
+    ForcedDirection.y = 0.0f;
+    ForcedDirection.z = 0.0f;
+    ForcedDirection.w = 1.0f;
+    NewSeekHalfLife(&ForcedDirectionScale, 0.0f, CALCPOW_0_1f);
+    if ((Flags2 & 0x8000000) != 0) {
+        VuVec *Vel = (VuVec *)((char *)this + 0x700);
+
+        Vel->x = *(float *)((char *)this + 0x580) - Pos.x;
+        Vel->y = *(float *)((char *)this + 0x584) - Pos.y;
+        Vel->z = *(float *)((char *)this + 0x588) - Pos.z;
+        NextFreeLookMode = 1;
+        return;
+    }
+    if (DAT_006517c0->ContextMovementDisabled == 0 && DAT_006517c0->CollideWithContextMovement(TerrMtx(), AutoStraffeMtx) != 0) {
+        float *Strf = (float *)&AutoStraffeMtx;
+
+        if (WasStraffing == 0 &&
+            PreZoomCameraMtx.m[0][2] * Strf[2] + PreZoomCameraMtx.m[0][1] * Strf[1] + PreZoomCameraMtx.m[0][0] * Strf[0] <
+                0.866f) {
+            ErroredInputTimer = ContextErrorTime;
+        }
+        if (Game.GenFlags[0xe] != 0) {
+            ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)((VuVec *)&AutoStraffeMtx, 0.3f, 0xff0000, 0, 2, 2500.0f);
+            ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)((VuVec *)&TerrMtx(), 0.3f, 0xff00, 0, 2, 2500.0f);
+            ((void (*)(VuVec *, VuVec *, int, int, int, float))NuEmptyFolded)((VuVec *)&AutoStraffeMtx.m[3][0], &Pos, 0xff00ff, 0, 2, 2500.0f);
+        }
+        Fwd = (VuVec *)&AutoStraffeMtx.m[2][0];
+        Speed = 10.0f;
+        Dot = VuVecDotRel(Fwd, (VuVec *)&AutoStraffeMtx.m[3][0], &Pos);
+        NewSeekHalfLife(&ForcedVelocityScale, 1.0f, CALCPOW_0_1f);
+        if (InsideContext == 2) {
+            *(float *)((char *)this + 0x700) = Dot * Fwd->x;
+            *(float *)((char *)this + 0x704) = Dot * Fwd->y;
+            *(float *)((char *)this + 0x708) = Dot * Fwd->z;
+            AutoStraffe = 1;
+            return;
+        }
+        if (DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 2) {
+            Bits = *(int *)&Dot & 0x7fffffff;
+            Dist = ((VuVec *)((char *)this + 0x720))->Magnitude();
+            if (Dist <= 0.1f) {
+                Dir = *(VuVec *)((char *)this + 0x6d0);
+            } else {
+                Dist = 1.0f / Dist;
+                Dir.x = Dist * ((VuVec *)((char *)this + 0x720))->x;
+                Dir.y = Dist * ((VuVec *)((char *)this + 0x720))->y;
+                Dir.z = Dist * ((VuVec *)((char *)this + 0x720))->z;
+            }
+            Dist = VuVecDotXZNormFirst(&Dir, Fwd);
+            if (*(float *)&Bits < 1.0f) {
+                Speed = *(float *)&Bits * 10.0f;
+                if (Speed < 1.0f) {
+                    Speed = 1.0f;
+                }
+            }
+            if (DAT_006517c0->CurrentContextMoveArea->ForcedExit != 0) {
+                if (Dist <= 0.99f) {
+                    Dist = 0.0f;
+                }
+            } else if (Dist <= 0.1f) {
+                Dist = 0.1f;
+            }
+            if (DAT_006517c0->CurrentContextMoveArea->Backoff == 0) {
+                Speed = Dist * Speed;
+            }
+        }
+        if (InsideContext == 0) {
+            InsideContext = 1;
+        }
+        if (Dot > 0.01f) {
+            *(float *)((char *)this + 0x1770) = Speed * Fwd->x;
+            *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
+            *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
+            AutoStraffe = 1;
+            return;
+        }
+        if (Dot >= -0.01f) {
+            InsideContext = 2;
+            AutoStraffe = 1;
+            return;
+        }
+        Speed = -Speed;
+        *(float *)((char *)this + 0x1770) = Speed * Fwd->x;
+        *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
+        *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
+        AutoStraffe = 1;
+        return;
+    }
+    InsideContext = 0;
+    ForcedVelocityScale = 0.0f;
+}
+
+/* DropLegoPickups: the factor on the forward vector, as an initialised static. */
+// GLOBAL: BIONICLE 0x605ac0
+static float DropForwardScale = 1.0f;
+/* OnDeath: how long the death takes after losing a mask, and after the last one. */
+// GLOBAL: BIONICLE 0x605ac4
+static float DeathTimeMaskLost = 2.0f;
+// GLOBAL: BIONICLE 0x605ac8
+static float DeathTimeFull = 5.0f;
+/* DropLegoPickups: the pickups' impulse is the forward vector times this. */
+// GLOBAL: BIONICLE 0x605acc
+static float DropImpulseScale = 3.0f;
+/* OnDeath: the fractions of the Lego and the Zamors dropped, on a full death and on losing a mask. */
+// GLOBAL: BIONICLE 0x605ad0
+static float LegoDropFull = 0.1f;
+// GLOBAL: BIONICLE 0x605ad4
+static float ZamorDropFull = 0.1f;
+// GLOBAL: BIONICLE 0x605ad8
+static float LegoDropMask = 0.1f;
+// GLOBAL: BIONICLE 0x605adc
+static float ZamorDropMask = 0.05f;
+
+// FUNCTION: BIONICLE 0x493780
+void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
+    DYNAMICPICKUPINIT Init;
+    VuMtx Mtx;
+    VuVec Impulse;
+    int Hundreds;
+    int Tens;
+    int Ones;
+    unsigned int Rest;
+    unsigned int n;
+
+    if (GoldMode != 0 || CanGoGold != 0) {
+        ZamorWindowActivate();
+    }
+    NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)&TerrMtx());
+    VuVecScaleAccum((VuVec *)&Mtx.m[3][0], (VuVec *)&Mtx.m[2][0], DropForwardScale);
+    Impulse.x = DropImpulseScale * Mtx.m[2][0];
+    Hundreds = 0;
+    Tens = 0;
+    Impulse.y = DropImpulseScale * Mtx.m[2][1];
+    Impulse.z = DropImpulseScale * Mtx.m[2][2];
+    Ones = 15;
+    if (ZamorQuantity <= 15) {
+        Ones = ZamorQuantity;
+    }
+    Rest = ZamorQuantity - Ones;
+    if ((int)Rest >= 100) {
+        n = Rest / 100;
+        Rest -= n * 100;
+        Hundreds = 0;
+        do {
+            Hundreds++;
+            n--;
+        } while (n != 0);
+    }
+    if ((int)Rest >= 10) {
+        n = Rest / 10;
+        Rest -= n * 10;
+        do {
+            Tens++;
+            n--;
+        } while (n != 0);
+    }
+    memset(&Init, 0, sizeof(Init));
+    Init.NumRandomLego = Quantity;
+    Init.Mtx = (VuMtx *)&TerrMtx();
+    Init.RadiusYScale = TargetRadiusYScale;
+    Init.BaseImpulse = &Impulse;
+    Init.InstantCollect = 0;
+    Init.ImpScaleXZMin = 0.3f;
+    Init.ImpScaleXZMax = 0.5f;
+    Init.ImpScaleYMin = 3.0f;
+    Init.ImpScaleYMax = 3.0f;
+    Init.NumZamorSpheres[1] = Tens;
+    Init.NumZamorSpheres[2] = Hundreds;
+    Init.BaseTime = TimeTakesToDie * 0.8f;
+    Init.NumZamorSpheres[0] = Ones + Rest;
+    Init.Radius = TargetRadius;
+    ThePickupManager->GenerateDynamicEllipse(&Init);
+}
+
+/* OnDeath's test that a character other than the current one is still alive. */
+#define OTHER_ALIVE(i) (CurrentCharacterSlot != (i) && CharacterDeathTime[i] == 0.0f && CharacterSlots[i] != 13)
+
+// FUNCTION: BIONICLE 0x493910
+void FPSPlayer::OnDeath() {
+    int LostMask;
+    int Zamors;
+    int ZamorsLost;
+    int Lego;
+    int LegoLost;
+    int Collected;
+    int CollectedLost;
+    float ZamorFrac;
+    float LegoFrac;
+
+    LostMask = 0;
+    if (OTHER_ALIVE(0)) {
+        LostMask = 1;
+    }
+    if (OTHER_ALIVE(1)) {
+        LostMask = 1;
+    }
+    if (OTHER_ALIVE(2)) {
+        LostMask = 1;
+    }
+    if (OTHER_ALIVE(3)) {
+        LostMask = 1;
+    }
+    if (OTHER_ALIVE(4)) {
+        LostMask = 1;
+    }
+    if (OTHER_ALIVE(5)) {
+        LostMask = 1;
+    }
+    if (OTHER_ALIVE(6)) {
+        LostMask = 1;
+    }
+    NumMasksLost++;
+    if (LostMask != 0) {
+        TimeTakesToDie = DeathTimeMaskLost;
+        ZamorFrac = ZamorDropMask;
+        LegoFrac = LegoDropMask;
+    } else {
+        NumDeaths++;
+        TimeTakesToDie = DeathTimeFull;
+        ZamorFrac = ZamorDropFull;
+        LegoFrac = LegoDropFull;
+    }
+    Zamors = CurrentZamorsCount;
+    ZamorsLost = (int)(((float)Zamors + 0.8f) * ZamorFrac);
+    if (ZamorsLost > Zamors) {
+        ZamorsLost = Zamors;
+    }
+    LegoLost = (int)((CurrentLegoCount + 0.8f) * LegoFrac);
+    Lego = (int)CurrentLegoCount;
+    if (LegoLost > Lego) {
+        LegoLost = Lego;
+    }
+    CollectedLost = (int)((CollectedLegoCount + 0.8f) * LegoFrac);
+    Collected = (int)CollectedLegoCount;
+    if (CollectedLost > Collected) {
+        CollectedLost = Collected;
+    }
+    CurrentZamorsCount = Zamors - ZamorsLost;
+    CollectedLegoCount = CollectedLegoCount - (float)CollectedLost;
+    CurrentLegoCount = CurrentLegoCount - (float)LegoLost;
+    if (DeathTime == 0.0f) {
+        DeathTime = 0.01f;
+    }
+    DropLegoPickups(CollectedLost, ZamorsLost);
+    ClrAnmMasks[CurrentCharacterSlot].active = -1;
+    ClrAnmMasks[CurrentCharacterSlot].timer = 0.0f;
+    if (LostMask == 0) {
+        Dead = 1;
+        RespawnFullDeath = 1;
+        TerrChar()->Active = 0;
+        PlaySfxById(SfxIdDeath, 0);
+    } else {
+        Stunned = 1;
+        if (TheHelp != 0) {
+            TheHelp->LostMask = 1;
+        }
+        PlaySfxById(SfxIdLoseMask, 0);
+        switch (CurrentCharacterSlot) {
+        case 0:
+            // STRING: BIONICLE 0x5d5224
+            theGuiMaker->ActivateWindow("MaskLostRed", 1);
+            break;
+        case 1:
+            // STRING: BIONICLE 0x5d5204
+            theGuiMaker->ActivateWindow("MaskLostBlue", 1);
+            break;
+        case 2:
+            // STRING: BIONICLE 0x5d5214
+            theGuiMaker->ActivateWindow("MaskLostGreen", 1);
+            break;
+        case 3:
+            // STRING: BIONICLE 0x5d51f4
+            theGuiMaker->ActivateWindow("MaskLostWhite", 1);
+            break;
+        case 4:
+            // STRING: BIONICLE 0x5d51e4
+            theGuiMaker->ActivateWindow("MaskLostBrown", 1);
+            break;
+        case 5:
+            // STRING: BIONICLE 0x5d51d4
+            theGuiMaker->ActivateWindow("MaskLostBlack", 1);
+            break;
+        }
+    }
+    if (TheDownloadManager != 0) {
+        TheDownloadManager->Toy.DieExplode(CurrentCharacterSlot, LostMask == 0);
+    }
+    CurrentDeathSlot = CurrentCharacterSlot;
+}
+
+// FUNCTION: BIONICLE 0x493ca0
+void FPSPlayer::ProcessHealthPulse() {
+    float Val;
+
+    if ((theCutSceneManager->Field0ac != 0 && *(int *)(*(int *)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) ||
+        theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0) {
+        if (CurrentHealthBorder != 0 && CurrentHealthBorder->active) {
+            CurrentHealthBorder->ActivateWithoutAnim(0);
+        }
+    } else {
+        if (Dead == 0) {
+            Val = PlayerHealth / (float)MaxHealth;
+            if (Val <= 0.2f && HealthPulseTimer <= 0.0f && Val > 0.0f) {
+                if (Val > 0.1f) {
+                    HealthPulseTimer = HealthPulseTime;
+                    PulseHeart(0, 1.0f);
+                    SceneMgr->AddTremor(0.2f, 1.0f, 10.0f, Pos);
+                } else {
+                    HealthPulseTimer = HealthPulseTime * 0.5f;
+                    PulseHeart(0, 1.0f);
+                    SceneMgr->AddTremor(0.4f, 1.0f, 10.0f, Pos);
+                }
+                if (CurrentHealthBorder != 0 && theGuiMaker != 0) {
+                    CurrentHealthBorder->Activate(1);
+                }
+                if (SfxIdHeartBeat != 0) {
+                    PlaySfxById(SfxIdHeartBeat, (NUVEC *)&DAT_00652cbc->CameraMtx.m[3][0]);
+                }
+            }
+        }
+        if (HealthPulseTimer <= 0.0f && CurrentHealthBorder != 0 && CurrentHealthBorder->active) {
+            CurrentHealthBorder->Activate(0);
+        }
+        if (HealthPulseTimer >= 0.0f) {
+            HealthPulseTimer -= FRAMETIME;
+        }
+    }
+}
+
+/* Render: the debug draws (empty on PC, folded into 0x5af030): a sphere at a point, and a line. */
+#define DrawDebugPoint ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
+#define DrawDebugSeg ((void (*)(VuVec *, VuVec *, int, int, int, float))NuEmptyFolded)
+
+/* Render: the respawn flash's rate, and the fraction of it that shows the flash. */
+// GLOBAL: BIONICLE 0x605af0
+static float InvulFlashRate = 6.0f;
+// GLOBAL: BIONICLE 0x605af4
+static float InvulFlashFrac = 0.5f;
+
+extern float DAT_00604b10;
+extern int DAT_00652d08;
+
+// FUNCTION: BIONICLE 0x494140
+void FPSPlayer::Render(int Flags) {
+    RTLDATA *Rtl;
+    RTLDATA LocalRtl;
+    int Body;
+    int Override;
+    NUMTL *FaceMtl;
+    NUMTL *ToyMtl;
+    int i;
+    VuVec P;
+    VuVec D;
+    VuVec Q;
+    float f;
+
+    Rtl = &TheDownloadManager->Toy.RtlLights;
+    FaceMtl = 0;
+    Body = 0;
+    if (GameDebug.DrawEnabled != 0) {
+        DrawDebugPoint(&Pos, 0.5f, 0xff00ff, 1, 1, 2500.0f);
+        if (Game.GenFlags[0x9f] != 0) {
+            ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&Pos, TerrChar()->Radius2D, 0xff00ff, 1, 1, 2500.0f);
+        }
+    }
+    if (VFX_UsingEditor() != 0) {
+        return;
+    }
+    if (DAT_00648c40 != 0) {
+        return;
+    }
+    if (Game.DemoPan != 0) {
+        return;
+    }
+    if (theCutSceneManager != 0 && theCutSceneManager->Field0a0 == 3) {
+        return;
+    }
+    if (Dead != 0) {
+        return;
+    }
+    if (DAT_0064dc44 != 0 && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0 && ((char *)DAT_0064dc44)[0x3ac] == 7) {
+        return;
+    }
+    if (DAT_00652d08 != 0) {
+        GlowMode = 3;
+    }
+    if (Game.GenFlags[0x49] == 0) {
+        NuRndrShadowDirCol((NUVEC *)&v000, 0, 0, 0);
+    }
+    if (Game.GenFlags[0x29] == 0) {
+        ToyMtl = 0;
+        if (RespawnInvulTime != 0.0f) {
+            f = InvulFlashRate * RespawnInvulTime;
+            if (f - (float)(int)f > InvulFlashFrac) {
+                FaceMtl = TheEffectsManager->EffectMtl[9];
+                if (RespawnFullDeath != 0) {
+                    ToyMtl = FaceMtl;
+                }
+            }
+        }
+        Override = Body;
+        if (Game.GenFlags[1] == 0 && DAT_00652d04 == 0 && GlowMode != 0) {
+            if (GlowMode == 1) {
+                FaceMtl = TheEffectsManager->EffectMtl[7];
+                ToyMtl = FaceMtl;
+            } else if (GlowMode == 2) {
+                FaceMtl = TheEffectsManager->EffectMtl[1];
+                ToyMtl = FaceMtl;
+            } else if (GlowMode == 3) {
+                FaceMtl = TheEffectsManager->EffectMtl[0];
+                ToyMtl = FaceMtl;
+            }
+            Override = 1;
+        }
+        if (TheDownloadManager != 0) {
+            if (Override != 0) {
+                Rtl = &LocalRtl;
+                rtlResetEx(Rtl, 1);
+                LocalRtl.specular_intensity = DAT_00604b10;
+                LocalRtl.amb.r = 2.0f;
+                LocalRtl.amb.g = 2.0f;
+                LocalRtl.amb.b = 2.0f;
+                for (i = 0; i < 3; i++) {
+                    LocalRtl.cols[i].r = 0.0f;
+                    LocalRtl.cols[i].g = 0.0f;
+                    LocalRtl.cols[i].b = 0.0f;
+                }
+            }
+            ((Creature *)((char *)this + 0x10))->SetShadow(Rtl, 1);
+            TheDownloadManager->Toy.RenderCharInst((NUMTX *)ToyMtl, Rtl, 0);
+            if (Stunned == 0) {
+                TheDownloadManager->Face.RenderCharInst((NUMTX *)FaceMtl, Rtl, 0);
+                Body = TheDownloadManager->Toy.GetCurrentBody();
+                if (TheDownloadManager->Toy.BodyCharInst[Body] != 0 &&
+                    (TheDownloadManager->Toy.BodyCharInst[Body]->anim_flags & (1 << DAT_00648b68)) == 0) {
+                    TheDownloadManager->Weapon.RenderCharInst((NUMTX *)ToyMtl, Rtl, 0);
+                }
+                if (Body != 0) {
+                    TheDownloadManager->Spine.RenderCharInst((NUMTX *)ToyMtl, Rtl, 0);
+                }
+            }
+        }
+        if ((Flags & 1) != 0 && Game.WeaponOff[0] == 0) {
+            for (i = 0; i < 7; i++) {
+                if (Weapon[i] != 0) {
+                    Weapon[i]->Render();
+                }
+            }
+        }
+    }
+    if (Game.GenFlags[0x33] != 0 && TerrChar()->Body != 0) {
+        TerrChar()->Body->RenderGeoms();
+    }
+    if (Game.GenFlags[0x32] != 0) {
+        TerrChar()->Render();
+        P = Pos;
+        D = *(VuVec *)((char *)this + 0x880);
+        D.Normalise();
+        D.x = D.x * 3.0f + P.x;
+        D.y = D.y * 3.0f + P.y;
+        D.z = D.z * 3.0f + P.z;
+        DrawDebugSeg(&P, &D, NuRandInt(), 1, 2, 2500.0f);
+    }
+    if (Game.GenFlags[0x3a] != 0) {
+        P = Pos;
+        Q = Pos - *(VuVec *)((char *)this + 0x6d0) * 2.0f;
+        DrawDebugSeg(&P, &Q, 0x80808080, 1, 2, 2500.0f);
+    }
+    if (Game.GenFlags[0x3b] != 0) {
+        P.x = *(float *)((char *)this + 0x2c0);
+        P.y = *(float *)((char *)this + 0x2c4);
+        P.z = *(float *)((char *)this + 0x2c8);
+        DrawDebugPoint(&P, 1.0f, NuRandInt(), 1, 2, 2500.0f);
+    }
+    DAT_006517c0->SetDefaultComplexShadows();
+    ProcessMasks(0);
+}
+
+// FUNCTION: BIONICLE 0x493f10
+int FPSPlayer::RemoveDependancies(int DepType, int Id) {
+    int Ret;
+    int i;
+
+    Ret = 1;
+    if (DepType == 1) {
+        RemoveTargetIdRef(Id);
+    }
+    for (i = 0; i < 7; i++) {
+        if (Weapon[i] != 0) {
+            if (Weapon[i]->RemoveDependancies(DepType, Id) == 0) {
+                Ret = 0;
+            }
+        }
+    }
+    return Ret;
+}
+
+// FUNCTION: BIONICLE 0x4936f0
+void FPSPlayer::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
+    int Status;
+    int Required;
+    int i;
+
+    if (DAT_00652d00 != 0 && DAT_00652d00->active) {
+        Status = 1;
+    } else {
+        Status = 0;
+    }
+    HUDStatus = Status;
+    Required = IsHUDRequired();
+    if (Status != Required) {
+        if (Game.Paused() != 0) {
+            ActivateHUD(Required != 0, 0);
+        } else {
+            ActivateHUD(Required != 0, 1);
+        }
+    }
+    for (i = 0; i < 7; i++) {
+        if (Weapon[i] != 0) {
+            Weapon[i]->ProcessEvenWhenPaused(i == CurrentCharacterSlot);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x498890
+FPSPlayer::~FPSPlayer() {
+    FreeWeaponsAndFace();
+    if (DAT_00652cbc == this) {
+        DAT_00652cbc = 0;
+    }
+    if (DAT_00652cb8 != 0) {
+        NuMtlDestroy(DAT_00652cb8);
+        DAT_00652cb8 = 0;
+    }
+    if (Face != 0) {
+        BaseCamera *Cam = Face->Cam;
+        if (Cam != 0) {
+            delete Cam;
+        }
+    }
+    ((Creature *)((char *)this + 0x10))->~Creature();
+}
+
+// FUNCTION: BIONICLE 0x498940
+FPSPlayer::FPSPlayer(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    ::new ((char *)this + 0x10) Creature(0, 1);
+    Type = TT_FPSPLAYER;
+    DAT_00652cbc = this;
+    *(int *)((char *)this + 0x20) = 1;
+    *(unsigned int *)((char *)this + 0x80) |= 0x4002;
+    *(unsigned int *)((char *)this + 0x84) |= 0x1080;
+    CurrentGuiBorder = 0;
+    CurrentGuiReticle = 0;
+    CurrentGuiReticle2 = 0;
+    CurrentGuiReticleConstract = 0;
+    CurrentGuiReticleJump = 0;
+    CurrentGuiReticleLego = 0;
+    CurrentGuiReticleShootable = 0;
+    CurrentGuiReticleIcon = 0;
+    CurrentGuiReticleTIcon = 0;
+    GuiLetterbox = 0;
+    // STRING: BIONICLE 0x5d54e4
+    HurtSfxId = GetSfxId("Hurt");
+    Initialise(0, Buffer, BufferEnd);
+    HudOffTimer = 1.0f;
+}
+
+// FUNCTION: BIONICLE 0x498a40
+void FPSPlayer::Reset() {
+    if (Game.GenFlags[5] != 0) {
+        Game.GenFlags[5] = 1;
+    }
+    NuMtxCopy((NUMTX *)&TheDownloadManager->Toy.HeadPositionMtx[0], &numtx_identity);
+    NuMtxCopy((NUMTX *)&TheDownloadManager->Toy.WeaponPositionMtx[0], &numtx_identity);
+    TheDownloadManager->Toy.ResetToy();
+    Initialise(1, 0, 0);
+    LastCharacterSlot = CurrentCharacterSlot;
+}
+
+/* Plays one of the face's animations on the slot's face instance. */
+// FUNCTION: BIONICLE 0x4946b0
+void FaceInfo::SetAnim(int Anim, int Flags, int Slot) {
+    if (Anim != -1 && TheDownloadManager != 0) {
+        charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, Flags);
+    }
+}
+
 /* The face's idle time (seconds): the next idle change is rand * time + time away. */
 // GLOBAL: BIONICLE 0x605afc
 static float FaceIdleTime = 30.0f;
+
+/* The pip window's camera: its position is the forward axis times this, and its field of view. */
+// GLOBAL: BIONICLE 0x605b00
+static float PipPosScale = -1.0f;
+// GLOBAL: BIONICLE 0x605b04
+static float PipFov = 0.5f;
+
+/* The face's state variables (initialised statics, all -1): which attack, hurt and death
+ * animation the current state plays. */
+// GLOBAL: BIONICLE 0x605b08
+static int FaceAttackType = -1;
+// GLOBAL: BIONICLE 0x605b0c
+static int FaceHurtType = -1;
+// GLOBAL: BIONICLE 0x605b10
+static int FaceDeadType = -1;
 
 // FUNCTION: BIONICLE 0x4946e0
 void FaceInfo::beginIdle() {
     IdleTimer = (NuRandFloat() * FaceIdleTime) + FaceIdleTime;
     FaceState = 0;
     RandomState = -1;
+}
+
+// FUNCTION: BIONICLE 0x494710
+void FaceInfo::stateDead(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst) {
+    int Anim;
+
+    switch (FaceDeadType) {
+    case 0:
+        Anim = FaceAttrib->Anim[10];
+        break;
+    case 1:
+        Anim = FaceAttrib->Anim[11];
+        break;
+    default:
+        return;
+    }
+    if (Anim != -1) {
+        if (TheDownloadManager != 0) {
+            charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, 0);
+        }
+    }
 }
 
 // FUNCTION: BIONICLE 0x494de0
@@ -2446,5 +3157,233 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     TurnPredictionSpeedSlow = 0.0f;
     if (SoftReset != 2) {
         CurrentDeathSlot = -1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x497520
+void FaceInfo::ManagePipWindow() {
+    PIPWINDOWREQ Req;
+    VuMtx Mtx;
+
+    Req.UniqueId = (int)this;
+    Req.OwnerId = (int)this;
+    Req.Flags = 4;
+    Req.Cam = Cam;
+    Req.SpecificThing = DAT_00652cbc;
+    ThePicInPic.RequestPipWindow(&Req);
+    NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
+    Mtx.m[3][0] = PipPosScale * Mtx.m[2][0];
+    Mtx.m[3][1] = PipPosScale * Mtx.m[2][1];
+    Mtx.m[3][2] = PipPosScale * Mtx.m[2][2];
+    *(VuMtx *)Cam->NuCam = Mtx;
+    Cam->NuCam->fov = PipFov;
+}
+
+// FUNCTION: BIONICLE 0x4975c0
+void FaceInfo::stateIdle(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst) {
+    if (IdleTimer > 0.0f) {
+        IdleTimer -= FRAMETIME;
+    }
+    if (IdleTimer <= 0.0f) {
+        if (RandomState == -1) {
+            RandomState = NuRandInt() % 3;
+        } else if (CharInst->cur_state.cycle_time == 1.0f) {
+            beginIdle();
+            return;
+        }
+        switch (RandomState) {
+        case 0:
+            SetAnim(FaceAttrib->Anim[5], 0, Slot);
+            break;
+        case 1:
+            SetAnim(FaceAttrib->Anim[1], 0, Slot);
+            break;
+        case 2:
+            SetAnim(FaceAttrib->Anim[6], 0, Slot);
+            break;
+        }
+    } else {
+        if (FaceAttrib->Anim[0] != -1 && TheDownloadManager != 0) {
+            charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], FaceAttrib->Anim[0], 0);
+        }
+    }
+    if (Parent->Dead == 0 && Parent->DeathTime == 0.0f) {
+        if (Parent->Hurt != 0) {
+            FaceState = 4;
+            FaceHurtType = NuRandInt() & 1;
+            return;
+        }
+        if (Parent->Attack != 0) {
+            FaceState = 3;
+            FaceAttackType = 0;
+            return;
+        }
+        if (Parent->MoveState == 1 || Parent->MoveState == 5 || Parent->MoveState == 6) {
+            FaceState = 1;
+        } else if (Parent->MoveState == 3) {
+            FaceState = 2;
+        }
+    } else {
+        FaceState = 5;
+        FaceDeadType = NuRandInt() & 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x497790
+void FaceInfo::stateAttack(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst) {
+    if (Parent->Dead == 0 && Parent->DeathTime == 0.0f) {
+        if (Parent->Attack == 0) {
+            beginIdle();
+            return;
+        }
+    } else {
+        FaceState = 5;
+        FaceDeadType = NuRandInt() & 1;
+    }
+    if (FaceAttackType == 0 && FaceAttrib->Anim[12] != -1 && TheDownloadManager != 0) {
+        charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], FaceAttrib->Anim[12], 4);
+    }
+}
+
+// FUNCTION: BIONICLE 0x497820
+void FaceInfo::stateRun(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst) {
+    if (Parent->Dead == 0 && Parent->DeathTime == 0.0f) {
+        if (Parent->Hurt != 0) {
+            FaceState = 4;
+            FaceHurtType = NuRandInt() & 1;
+            return;
+        }
+        if (Parent->Attack != 0) {
+            FaceAttackType = 0;
+            FaceState = 3;
+            return;
+        }
+        if (Parent->MoveState != 3) {
+            beginIdle();
+            return;
+        }
+    } else {
+        FaceState = 5;
+        FaceDeadType = NuRandInt() & 1;
+    }
+    if (FaceAttrib->Anim[13] != -1 && TheDownloadManager != 0) {
+        charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], FaceAttrib->Anim[13], 0);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4978f0
+void FaceInfo::stateWalk(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst) {
+    if (Parent->Dead == 0 && Parent->DeathTime == 0.0f) {
+        if (Parent->Hurt != 0) {
+            FaceState = 4;
+            FaceHurtType = NuRandInt() & 1;
+            return;
+        }
+        if (Parent->Attack != 0) {
+            FaceAttackType = 0;
+            FaceState = 3;
+            return;
+        }
+        if (Parent->MoveState != 1) {
+            beginIdle();
+            return;
+        }
+    } else {
+        FaceState = 5;
+        FaceDeadType = NuRandInt() & 1;
+    }
+    if (FaceAttrib->Anim[13] != -1 && TheDownloadManager != 0) {
+        charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], FaceAttrib->Anim[13], 0);
+    }
+}
+
+// FUNCTION: BIONICLE 0x4979c0
+void FaceInfo::stateHurt(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst) {
+    int Anim;
+
+    if (Parent->Dead == 0 && Parent->DeathTime == 0.0f) {
+        if (CharInst->cur_state.cycle_time == 1.0f) {
+            beginIdle();
+            return;
+        }
+    } else {
+        FaceState = 5;
+        FaceDeadType = NuRandInt() & 1;
+    }
+    switch (FaceHurtType) {
+    case 0:
+        Anim = FaceAttrib->Anim[8];
+        break;
+    case 1:
+        Anim = FaceAttrib->Anim[9];
+        break;
+    default:
+        return;
+    }
+    if (Anim != -1 && TheDownloadManager != 0) {
+        charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, 0);
+    }
+}
+
+// FUNCTION: BIONICLE 0x498de0
+void FaceInfo::Process(gamepad_s *GPad) {
+    int Slot;
+    CHARACTERATTRIB *Char;
+    CHARINST *CharInst;
+    FACEATTRIB *FaceAttrib;
+    short Ang;
+    VuVec Tr;
+
+    Slot = Parent->CurrentCharacterSlot;
+    Char = Parent->GetCharacterFromSlot(Slot);
+    Active = 0;
+    if (Char != 0 && TheDownloadManager != 0 && TheDownloadManager->Face.CurrentAttrib[Slot] != 0 &&
+        TheDownloadManager->Face.CurrentAttrib[Slot] == (FACEATTRIB *)((char *)Char + 0x260) &&
+        TheDownloadManager->Face.CharInst[Slot] != 0) {
+        Active = 1;
+    }
+    if (Game.HudOff != 0 || DAT_00652508 != 0) {
+        Active = 0;
+    }
+    if (Active != 0 && TheDownloadManager != 0) {
+        CharInst = TheDownloadManager->Face.CharInst[Slot];
+        FaceAttrib = TheDownloadManager->Face.CurrentAttrib[Slot];
+        switch (FaceState) {
+        case 0:
+            stateIdle(FaceAttrib, Slot, CharInst);
+            break;
+        case 1:
+            stateWalk(FaceAttrib, Slot, CharInst);
+            break;
+        case 2:
+            stateRun(FaceAttrib, Slot, CharInst);
+            break;
+        case 3:
+            stateAttack(FaceAttrib, Slot, CharInst);
+            break;
+        case 4:
+            stateHurt(FaceAttrib, Slot, CharInst);
+            break;
+        case 5:
+            stateDead(FaceAttrib, Slot, CharInst);
+            break;
+        }
+        Tr = *(VuVec *)&LocalMtx._30;
+        NuMtxSetRotationX(&LocalMtx, AngX);
+        NuMtxRotateY(&LocalMtx, AngY);
+        NuMtxRotateZ(&LocalMtx, AngZ);
+        NuMtxScale(&LocalMtx, (NUVEC *)&Scale);
+        LocalMtx._30 = Tr.x;
+        LocalMtx._31 = Tr.y;
+        LocalMtx._32 = Tr.z;
+        LocalMtx._33 = Tr.w;
+        CharInst->mtx = *(NUMTX *)&Parent->TerrMtx();
+        charbaseUpdateInst(CharInst, FRAMETIME);
+        if (DAT_006517c0 != 0) {
+            rtlApplySetScale(DAT_006517c0->rtl, &RtlLights, (NUVEC *)&v000, NULL, -1, 1.0f);
+        }
+    }
+    if (Game.HudOff == 0 && DAT_00652508 == 0) {
+        ManagePipWindow();
     }
 }

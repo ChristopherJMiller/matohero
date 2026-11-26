@@ -409,6 +409,7 @@ struct LevelManager : Thing {
     int GUIOffCanIActivate(char *name);
     CONTEXTMOVEDATA *FindContextMovementByName(char *name);
     void ResetContextMovement();
+    int CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx);
     void FindContextCamera(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void RenderContextCamera();
     float ContextCameraCamDist();

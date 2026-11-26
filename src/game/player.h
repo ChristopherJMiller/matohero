@@ -5,8 +5,11 @@ extern "C" {
 #include "nutypes.h"
 #include "numtl.h"
 #include "nugscn.h"
+#include "nuvport.h"
+#include "rtl/rtl.h"
 }
 #include "DynoSDK/VuVec.h"
+#include "things.h"
 
 /* game/player.cpp: the player (PS2: Bionicle.ps2/player.cpp, FPSPlayer: Thing, Creature).
  * Names are the PS2 prototype's (orig/ps2proto/stdump/types.h); offsets are the PC's. The
@@ -18,14 +21,26 @@ extern "C" {
 class GUIWindow;
 class GUIIcon;
 struct BaseCamera;
-/* The face window (PS2: FaceInfo, 0x230; only the camera is spelled out so far). */
+struct FPSPlayer;
+struct charinst_s;
+struct FACEATTRIB;
+struct gamepad_s;
+/* The face window (PS2: FaceInfo, 0x230; the PC's layout is the same). */
 struct FaceInfo {
-    char pad_000[0x40];
+    /* 0x00 */ NUVIEWPORT2 FaceVP;
     /* 0x40 */ BaseCamera *Cam;
     /* 0x44 */ NUHSPECIAL Window;
     /* 0x50 */ NUHSPECIAL Clock;
     /* 0x5c */ NUHSPECIAL ClockHand;
-    char pad_068[0x210 - 0x68];
+    char pad_068[8];
+    /* 0x70 */ NUMTX LocalMtx;
+    /* 0xb0 */ VuVec Scale;
+    /* 0xc0 */ short AngX;
+    /* 0xc2 */ short AngY;
+    /* 0xc4 */ short AngZ;
+    /* 0xc6 */ short Active;
+    /* 0xc8 */ RTLDATA RtlLights;
+    /* 0x20c */ FPSPlayer *Parent;
     /* 0x210 */ int Hurt;
     /* 0x214 */ int Dead;
     /* 0x218 */ int Attack;
@@ -35,7 +50,21 @@ struct FaceInfo {
 
     void beginIdle();
     void InitOnce();
+    void SetAnim(int Anim, int Flags, int Slot);
+    void ManagePipWindow();
+    void Process(gamepad_s *GPad);
+    void stateIdle(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst);
+    void stateWalk(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst);
+    void stateRun(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst);
+    void stateAttack(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst);
+    void stateHurt(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst);
+    void stateDead(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst);
 };
+typedef char chk_FaceInfo_Cam[(int)&((FaceInfo *)0)->Cam == 0x40 ? 1 : -1];
+typedef char chk_FaceInfo_Mtx[(int)&((FaceInfo *)0)->LocalMtx == 0x70 ? 1 : -1];
+typedef char chk_FaceInfo_Rtl[(int)&((FaceInfo *)0)->RtlLights == 0xc8 ? 1 : -1];
+typedef char chk_FaceInfo_Parent[(int)&((FaceInfo *)0)->Parent == 0x20c ? 1 : -1];
+typedef char chk_FaceInfo_State[(int)&((FaceInfo *)0)->FaceState == 0x224 ? 1 : -1];
 struct TargetInfo;
 struct abilitytrigger_s;
 struct GenWeapon;
@@ -96,10 +125,11 @@ struct PREDICTIONDATA {
     int pad[3];
 };
 
-struct FPSPlayer {
+// VTABLE: BIONICLE 0x5d5498
+struct FPSPlayer : Thing {
     /* TerrainCharacter.Mtx (0x6b0; its row 3 is Pos, 0x6e0). */
     VuMtx &TerrMtx() { return *(VuMtx *)((char *)this + 0x6b0); }
-    char pad_000[0x30];
+    char pad_008[0x30 - 0x8]; /* Thing (vtable, Type), then Creature from 0x10 */
     /* 0x030 */ struct creaturedata_s *cdata; /* Creature::cdata (Creature is at 0x10) */
     char pad_034[0x670 - 0x34];
     /* 0x670 */ int TerrEdgeFlag; /* TerrainCharacter+0x90 (TerrCharMem is at 0x5e0), tested as an int */
@@ -116,7 +146,9 @@ struct FPSPlayer {
     /* 0x734 */ float TerrRadiusVecY; /* TerrainCharacter.RadiusVec.y (TerrainCharacter is at 0x5f0) */
     char pad_738[0x744 - 0x738];
     /* 0x744 */ float TerrRadiusOffsetY; /* TerrainCharacter.RadiusOffset.y (TerrainCharacter is at 0x5f0) */
-    char pad_748[0x898 - 0x748];
+    char pad_748[0x890 - 0x748];
+    /* 0x890 */ float TargetRadius; /* Target.Radius (Target is at 0x890) */
+    char pad_894[4];
     /* 0x898 */ float TargetRadiusYScale; /* Target.RadiusYScale (Target is at 0x890) */
     char pad_89c[0xb10 - 0x89c];
     int MaxHealth;
@@ -395,6 +427,24 @@ struct FPSPlayer {
     void ActivateHUD(bool bActivate, bool SniperToo);
     void ForceLookAtTarget(int TargetId);
     void RemoveTargetIdRef(int Id);
+    FPSPlayer(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    virtual ~FPSPlayer();
+    virtual int RemoveDependancies(int DepType, int Id);
+    virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void Render(int Flags);
+    virtual void PostFxRender(int Flags);
+    virtual void Reset();
+    virtual int CamInterest(char *Name, int LocalIndx) {
+        return 0;
+    }
+    virtual int GetNumCamInterest() {
+        return 0;
+    }
+    void ProcessHealthPulse();
+    void ProcessContextMovement(gamepad_s *GPad);
+    void OnDeath();
+    void DropLegoPickups(int Quantity, int ZamorQuantity);
     weapattrib_s *GetCurrentWeaponAttrib();
     void TakeEdgeCollisionDamage();
     int PickupMask(int Id, int Flag);
