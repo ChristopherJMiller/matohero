@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A `VuMtx` copy written as four `*(VuVec *)&dst.m[k] = *(VuVec *)&src.m[k]`** gives the
+  original's 16 unrolled moves; one `VuMtx` assignment gives `rep movsd` (`GenWeapon::Reset`).
+- **A static with two or more register arguments called from several places gets the
+  `eax`/`ecx` convention** with the destination on the stack (`MtxMul` `0x452620`).
+- **An ICF-folded function in a table can't be matched through an alias**: put the shared
+  function itself in the table (`InitCharBaseWeapons`: `xPoiSnapBeam`, `NuEmptyFolded`).
 - **x87 compares, negated forms**: `test ah, 5; jnp` is `!(x < y)` (for `>=`), `test ah, 0x41;
   je` is `!(x > y)` (for `<=`); a plain `<=` gives `test ah, 0x41; jp` (`RayCastTri`,
   `DebrisPopulateInstance`).

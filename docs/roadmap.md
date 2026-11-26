@@ -2201,6 +2201,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       canister animations, `0x45b850`–, the unlock-room texts `0x45edc0`–`0x45f140`,
       `InitBossHearts` (stub `0x457180`), `0x458ca0` (stub).
 
+- [x] `game/GenWeapon.cpp` (a Sonnet worker): all 43 functions, 26 more exact. GenWeapon.o
+      runs `0x452620`–`0x454f2a` (objinfo's `0x452480` is the GameSystem constructor;
+      `0x454f30`, 34 bytes setting `0x64ecc0`–`0x64ecd0`, is another file's). GenWeapon.h:
+      `GenWeapon` (0x8e0, offset-checked), the full `weapattrib_s` (0x130; download.cpp's
+      and gamesys.cpp's partial copies are gone), `WPNATTACKINFO`, the POI tracking effects.
+      The smoke test runs `Process` (1,932 calls), `ProcessPoiTrackingEffects`, `Attack`.
+      Effective: `Attack`, `PoiTendril`, `Process` (folded `NuMtxCopy`). Not exact: the
+      constructor 79%, `MtxMul` `0x452620` 63% (register-argument static), `Render` 59%,
+      `ProcessFire` 59%, `AddPoiTrackingEffect` 41%. `GenWeapon::CharInst` is never set on
+      the PC (`Process` writes NULL). `DrawSpecialAlpha` `0x42b980` (a `jmp` thunk) is here.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
