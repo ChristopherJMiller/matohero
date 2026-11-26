@@ -149,6 +149,7 @@ struct CREATUREGLASSMTL {
     /* 0x4 */ int Used;
 };
 
+// VTABLE: BIONICLE 0x5c9210
 struct CreatureManager : Thing {
     /* 0x0008 */ CreatureList m_Creatures;
     /* 0x0014 */ CreatureSet m_CreatureSets[33];
@@ -177,6 +178,12 @@ struct CreatureManager : Thing {
     virtual ~CreatureManager();
     static void Initialise(VARIPTR *Buffer, VARIPTR BufferEnd);
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void Render(int Param);
+    virtual void PostFxRender(int Param);
+    virtual void PostRender(int Param);
+    virtual void Slot30();
+    virtual void Display();
 
     Creature *FindNamedCreature(char *name);
     void ReleaseGlassMtl(NUMTL *mtl);

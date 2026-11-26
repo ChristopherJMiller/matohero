@@ -368,6 +368,7 @@ void PoiToyBodyBitCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanim
 void PoiToyWeaponCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
 void xPoiToyBodyBit(NUFPAR *Fp, struct charanimpoiinfo_s *PoiInfo);
 
+// VTABLE: BIONICLE 0x5c98a8
 struct DownloadManager : Thing {
     /* 0x0010 */ ToyResidentManager Toy;
     /* 0x3070 */ SpineResidentManager Spine;

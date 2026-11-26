@@ -30,6 +30,7 @@ extern "C" {
 #include "terrchar.h"
 #include "player.h"
 #include "gameai.h"
+#include "camera.h"
 
 /* game/cutscn.cpp (PS2: Bionicle.ps2/cutscn.cpp): 0x41dc40-0x4218b0. */
 
@@ -38,6 +39,11 @@ extern char *DAT_0064dc80;
 extern char *DAT_006509e8;
 extern LevelManager *DAT_006517c0;
 extern float FRAMETIME;
+extern float DEBUG_FRAMETIME;
+extern VARIPTR *ParseBufferPtr;
+void *Func_49f790(int Size, int Align);
+// GLOBAL: BIONICLE 0x648c68
+static int DAT_00648c68;
 char *readcfgStringAlloc(char *String);
 extern "C" int multithreaded;
 extern GUIMaker *theGuiMaker;
@@ -109,6 +115,14 @@ static char DirBuf[256];
 
 static int ScenePresent(CutInfo *Info, SceneInfo *Scene);
 extern int DAT_0337a3b0;
+
+/* The manager's destructor: the cutscene camera is a BaseCamera member (the header keeps it raw),
+ * its destructor body is 0x402a90. */
+// FUNCTION: BIONICLE 0x41e520
+CutSceneManager::~CutSceneManager() {
+    theCutSceneManager = NULL;
+    ((BaseCamera *)&CutCamera)->BaseCamera::~BaseCamera();
+}
 
 // FUNCTION: BIONICLE 0x41e570
 int CutSceneManager::FindVFXCutsceneID(char *refName) {
@@ -257,6 +271,14 @@ void CutSceneManager::Skip(instNUGCUTSCENE *icut) {
     }
 }
 
+// FUNCTION: BIONICLE 0x41ea10
+void CutSceneManager::PostRender(int Param) {
+    if (DAT_00648c68 == 0 && bgProc == NULL && bgLoadComplete == 0 && LevelCutInfo != NULL && draw != 0) {
+        SetSceneLights();
+        NuGCutSceneSysRender(Game.Field3c0);
+    }
+}
+
 // FUNCTION: BIONICLE 0x41ea50
 CutSceneController *CutSceneManager::AllocController() {
     int i;
@@ -278,6 +300,80 @@ int CutSceneManager::Rewind(instNUGCUTSCENE *icut) {
         return 1;
     }
     return 0;
+}
+
+// FUNCTION: BIONICLE 0x41fbf0
+void CutSceneManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
+    if (Game.Field3c0 != 0) {
+        m_CutSfxList.FreeAll();
+    }
+    if (draw != 0) {
+        NuGCutSceneSysUpdate(Game.Field3c0, 0, DEBUG_FRAMETIME);
+    }
+}
+
+// FUNCTION: BIONICLE 0x41fc30
+void CutSceneManager::ExitLevel(leveldata_s *Lev, int Completed) {
+    PUZZLE *puzz;
+    PUZZLESEGMENT *seg;
+    int i;
+    int j;
+
+    m_PendingCutscene.icut = NULL;
+    m_PendingCutscene.mtx = NULL;
+    m_PendingCutscene.forwards = 1;
+    m_PendingCutscene.jump_to_end = 0;
+    m_PendingCutscene.reset = 0;
+    m_PendingCutscene.waitatend = 0;
+    if (((leveldata_s *)DAT_006509e8)->LevelCutscenes != NULL) {
+        ((leveldata_s *)DAT_006509e8)->LevelCutscenes->Release();
+    }
+    for (i = 0; i < 8; i++) {
+        m_ControlledCutscenes[i].Reset();
+    }
+    if (Game.GenFlags[0x6c] == 0) {
+        puzz = ((leveldata_s *)DAT_006509e8)->LevelControl.PuzzleRef;
+        if (puzz != NULL) {
+            do {
+                seg = puzz->PuzzleSegment;
+                if (seg != NULL) {
+                    do {
+                        for (j = 0; j < 6; j++) {
+                            if (seg->InstCutScenes->RefCuts[j] != NULL) {
+                                ClearLinkedCutSceneMusic((instNUGCUTSCENE *)seg->InstCutScenes->RefCuts[j]);
+                                instNuGCutSceneDestroy((instNUGCUTSCENE *)seg->InstCutScenes->RefCuts[j]);
+                                seg->InstCutScenes->RefCuts[j] = NULL;
+                            }
+                        }
+                        seg->ICut = NULL;
+                        seg = seg->Next;
+                    } while (seg != NULL);
+                }
+                if (puzz->RefCutScene != NULL) {
+                    NuGCutSceneDestroy(puzz->RefCutScene);
+                }
+                puzz->RefCutScene = NULL;
+                puzz = puzz->Next;
+            } while (puzz != NULL);
+        }
+    }
+    LevelCutInfo = NULL;
+    ((leveldata_s *)DAT_006509e8)->LevelCutscenes = NULL;
+    CutCameraScene = NULL;
+    CutCameraSceneName = NULL;
+}
+
+// FUNCTION: BIONICLE 0x41fda0
+void CutSceneManager::Reset() {
+    int i;
+
+    set_cutscenecammtx = 0;
+    if (((leveldata_s *)DAT_006509e8)->LevelCutscenes != NULL) {
+        ((leveldata_s *)DAT_006509e8)->LevelCutscenes->Reset();
+    }
+    for (i = 0; i < 8; i++) {
+        m_ControlledCutscenes[i].Reset();
+    }
 }
 
 // FUNCTION: BIONICLE 0x41ec00
@@ -673,6 +769,14 @@ int CutSceneManager::Func_420bc0(char *Name, VuMtx *Mtx, int Forwards, int WaitA
     return 0;
 }
 
+// FUNCTION: BIONICLE 0x41f720
+int CutSceneManager::RemoveDependancies(int DepType, int Id) {
+    if (DepType == 2) {
+        return RemoveProxy((Creature *)Id);
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x41f740
 CutSceneInfo *CutSceneManager::FindPlayerCutScene(char *name, char creat) {
     CutSceneInfo *csi;
@@ -785,6 +889,22 @@ void CutSceneController::SetCutsceneWait(char *pcCutsceneWait) {
                          : NULL;
 }
 
+// FUNCTION: BIONICLE 0x41ec60
+void CutSceneManager::xfnDir(NUFPAR *fp) {
+    preLoadCSDir *curDir;
+
+    curDir = (preLoadCSDir *)Func_49f790(8, 16);
+    NuFParGetWord(fp);
+    curDir->Dir = readcfgStringAlloc(fp->wbuff);
+    curDir->Next = CutsceneDirData;
+    CutsceneDirData = curDir;
+}
+
+/* The "END" of the list: folded with CShopRoom::End (0x434670). */
+void CutSceneManager::xfnEnd(NUFPAR *fp) {
+    NuFParPopCom(fp);
+}
+
 // FUNCTION: BIONICLE 0x41eca0
 void CutSceneManager::xfnCutscene(NUFPAR *fp) {
     int scanning;
@@ -806,6 +926,28 @@ void CutSceneManager::xfnCutscene(NUFPAR *fp) {
     } while (scanning != 0);
     nTotalCutscenes++;
 }
+
+// FUNCTION: BIONICLE 0x41edb0
+void CutSceneManager::xfnCutsceneList(NUFPAR *fp) {
+    if (CutsceneArrayData == NULL) {
+        CutsceneArrayData = (preLoadCSInfo *)((ParseBufferPtr->intaddr + 0xf) & 0xfffffff0);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & 0xfffffff0;
+        ParseBufferPtr->intaddr += 0x1400;
+        memset(CutsceneArrayData, 0, 0x1400);
+        nTotalCutscenes = 0;
+        NuFParPushCom(fp, CutList_com);
+    }
+}
+
+/* The CUTSCENELIST block's keywords. */
+// GLOBAL: BIONICLE 0x5fa474
+NUFPCOMJMP CutSceneManager::CutList_com[4] = {
+    // STRING: BIONICLE 0x5c9348
+    {"DIR", CutSceneManager::xfnDir},
+    {"CUTSCENE", CutSceneManager::xfnCutscene},
+    {"END", CutSceneManager::xfnEnd},
+    {NULL, NULL},
+};
 
 // FUNCTION: BIONICLE 0x4201e0
 void CutSceneManager::LoadFunc(CutInfo *info, int bgload, NUGSCN *levelscene) {

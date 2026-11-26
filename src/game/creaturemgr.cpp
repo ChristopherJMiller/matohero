@@ -8,6 +8,7 @@ int LookupDebrisEffectPage(char *name, char pageid);
 #include "nufloat.h"
 #include "nurand.h"
 #include "nucamera.h"
+#include "nuqfnt.h"
 #include <math.h>
 }
 #include "creaturemgr.h"
@@ -74,6 +75,9 @@ typedef void NUMTLCREATEVARIANTS3(NUMTL *forced, unsigned int *shaders, int n);
 struct FPSPlayer;
 struct LevelManager;
 extern LevelManager *DAT_006517c0;
+extern NUQFNT *DAT_006524f0;
+extern int gui_input_blocked_65251c;
+void DbgPrint(int x, int y, int origin, unsigned int colour, char *fmt, ...);
 extern FPSPlayer *DAT_00652cbc;
 extern "C" void AISysProcess(AISYS_s *aisys, void *player, void *player2);
 extern "C" void AISysCreatureInteraction2D(AISYS_s *aisys, int nobjs, void **apiobjs, int *dontpush, float _FRAMETIME);
@@ -267,6 +271,58 @@ void CreatureManager::ProcessLocatorLOS() {
                     }
                 }
             } while (num_checks != 0);
+        }
+    }
+}
+
+/* The AI editor's flags word (aisys.h's AIEDITOR; it can't be included here, this file has its
+ * own AISYS_s): bit 1 is `active`. */
+extern "C" char *aieditor;
+#define AIEDITOR_ACTIVE() ((*(unsigned char *)(aieditor + 0x24c74) & 2) != 0)
+
+/* The cutscene camera is on (the PS2 inlines it in Render and Slot30). */
+static __forceinline int CutCamActive(CutSceneManager *m) {
+    if (m->CutCameraInUseCount != 0 || m->CutCameraScene != NULL) {
+        return 1;
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x41a4d0
+void CreatureManager::Render(int Param) {
+    if (theCutSceneManager == NULL || !CutCamActive(theCutSceneManager) ||
+        (CutCamActive(theCutSceneManager) && theCutSceneManager->m_CamPanning != 0)) {
+        if (aieditor == NULL || !AIEDITOR_ACTIVE()) {
+            m_Creatures.Render();
+        }
+        DAT_006517c0->SetDefaultComplexShadows();
+    }
+}
+
+// FUNCTION: BIONICLE 0x41a530
+void CreatureManager::PostRender(int Param) {
+    if (theCutSceneManager == NULL || theCutSceneManager->CutCameraInUseCount != 3) {
+        if (aieditor == NULL || !AIEDITOR_ACTIVE()) {
+            m_Creatures.PostRender();
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x41a560
+void CreatureManager::PostFxRender(int Param) {
+    if (theCutSceneManager == NULL || theCutSceneManager->CutCameraInUseCount != 3) {
+        if (aieditor == NULL || !AIEDITOR_ACTIVE()) {
+            m_Creatures.PostFxRender();
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x41a590
+void CreatureManager::Slot30() {
+    if (theCutSceneManager == NULL || !CutCamActive(theCutSceneManager) ||
+        (CutCamActive(theCutSceneManager) && theCutSceneManager->m_CamPanning != 0)) {
+        if (aieditor == NULL || !AIEDITOR_ACTIVE()) {
+            m_Creatures.Render();
         }
     }
 }
@@ -1553,6 +1609,11 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
     }
 }
 
+// FUNCTION: BIONICLE 0x41bd30
+void CreatureManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
+    ProcessCreatureSFX(((GameAI *)DAT_0064dc80)->aisys);
+}
+
 // FUNCTION: BIONICLE 0x41bd50
 void CreatureManager::KamikazeeCreatures() {
     int KamActive;
@@ -1578,6 +1639,55 @@ void CreatureManager::KamikazeeCreatures() {
             if (KamActive && Cre->cdata->DiffRemapIndxA >= 0 && Cre->cdata->DiffRemapIndxA < 3) {
                 Cre->Kamikazee();
             }
+        }
+    }
+}
+
+// GLOBAL: BIONICLE 0x5fa380
+float SetDbgScale = 0.75f;
+
+// GLOBAL: BIONICLE 0x5fa384
+int SetDbgX = 350;
+
+// GLOBAL: BIONICLE 0x5fa388
+int SetDbgY = 50;
+
+// FUNCTION: BIONICLE 0x41be20
+void CreatureManager::Display() {
+    int dy;
+    int x;
+    int y;
+    int respawn;
+    char activation_name[64];
+    char deactivation_name[64];
+    char respawn_name[64];
+    int i;
+
+    if (gui_input_blocked_65251c == 0) {
+        m_Creatures.Display();
+        if (Game.GenFlags[0x17] != 0) {
+            NuQFntPushPrintMode(2);
+            NuQFntPushCoordinateSystem((NUQFNT_CSMODE)1);
+            NuQFntSet(DAT_006524f0);
+            NuQFntSetScale(DAT_006524f0, SetDbgScale, SetDbgScale);
+            NuQFntSetColour(DAT_006524f0, 0x80808080);
+            dy = (int)NuQFntHeight(DAT_006524f0);
+            x = SetDbgX;
+            y = SetDbgY;
+            for (i = 0; i < 33; i++) {
+                if (m_CreatureSets[i].State == 1) {
+                    respawn = m_CreatureSets[i].Respawn;
+                    m_CreatureSets[i].ActivationSwitch.GetName(activation_name, 64);
+                    m_CreatureSets[i].DeactivationSwitch.GetName(deactivation_name, 64);
+                    m_CreatureSets[i].RespawnSwitch.GetName(respawn_name, 64);
+                    // STRING: BIONICLE 0x5c925c
+                    DbgPrint(x, y, 0, 0x40000000, "Set %d - a(%s), d(%s), r(%s)=%d", i, activation_name, deactivation_name,
+                             respawn_name, respawn);
+                    y += dy;
+                }
+            }
+            NuQFntPopCoordinateSystem();
+            NuQFntPopPrintMode();
         }
     }
 }

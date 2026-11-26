@@ -63,12 +63,18 @@ struct LEVELSAVAIL {
     int AllMem[50];
     int BonusStage[50];
     int RulesType[50]; /* how the level is ranked (PS2: RulesType; CalcRanking) */
-    char pad_ce0[0xe70 - 0xce0];
+    char *LevelCFGPath[50];
+    int Unlocked[50]; /* per level: the player can pick it (PS2: Unlocked) */
     int Status[50];
     int LevelType[50];
     int LevelTypeSlot[50];
     int LevelSetSlot[50];
+    int InitUnlocked[50]; /* the Unlocked table a new game starts from (GameManager::ResetGame) */
 };
+
+typedef char check_LEVELSAVAIL_Unlocked[(int)&((LEVELSAVAIL *)0)->Unlocked == 0xda8 ? 1 : -1];
+typedef char check_LEVELSAVAIL_Status[(int)&((LEVELSAVAIL *)0)->Status == 0xe70 ? 1 : -1];
+typedef char check_LEVELSAVAIL_InitUnlocked[(int)&((LEVELSAVAIL *)0)->InitUnlocked == 0x1190 ? 1 : -1];
 
 /* The game pad's state for one frame (PS2: gamepad_s, 0x40 bytes; the PC's is the same). */
 struct gamepad_s {

@@ -6,6 +6,7 @@
 
 extern "C" {
 #include <string.h>
+#include <stdio.h>
 }
 
 extern "C" {
@@ -29,6 +30,7 @@ typedef char SizeCheck_TintSpline[sizeof(TINTSPLINE) == 0x50 ? 1 : -1];
 extern char *DAT_006509e8;
 extern NAMEID CDiffCreNameList[4];
 extern NAMEID LevTypeConvertList[11];
+extern NAMEID LevelStatusList[10];
 extern CreatureData CData;
 extern NAMEID BossCDataNameList[13];
 extern LevelManager *DAT_006517c0;
@@ -108,6 +110,10 @@ extern NUFPCOMJMP cfgtab_LevelsAvail[5];
 extern NUFPCOMJMP cfgtab_UnlockBonus[5];
 char *readcfgStringAlloc(char *String);
 char *readcfgStringAllocBuff(char *String, VARIPTR *Buff, VARIPTR End);
+CutInfo *CreateCutInfo(MemoryBuffer &Mem);
+CutSceneInfo *CreateCutSceneInfo(MemoryBuffer &Mem);
+SceneInfo *CreateSceneInfo(MemoryBuffer &Mem);
+CharacterInfo *CreateCharacterInfo(MemoryBuffer &Mem);
 extern VARIPTR *ParseBufferPtr;
 extern VARIPTR ParseBufferEnd;
 
@@ -208,6 +214,167 @@ int FindLevelByName(char *name) {
 // FUNCTION: BIONICLE 0x46da50
 void ChangeLevel(char *Name, int FEndStart) {
     ChangeLevel(FindLevelByName(Name), FEndStart);
+}
+
+// FUNCTION: BIONICLE 0x46da70
+void xGScene(NUFPAR *Fp) {
+    MemoryBuffer Mem(ParseBufferPtr, &ParseBufferEnd);
+    CutInfo *info;
+    SceneInfo *si;
+
+    if (Lev != 0) {
+        if (Lev->LevelCutscenes == 0) {
+            Lev->LevelCutscenes = CreateCutInfo(Mem);
+        }
+        info = Lev->LevelCutscenes;
+    } else {
+        if (CutSceneManager::GlobalCutInfo == 0) {
+            CutSceneManager::GlobalCutInfo = CreateCutInfo(Mem);
+        }
+        info = CutSceneManager::GlobalCutInfo;
+    }
+    NuFParGetWord(Fp);
+    for (si = info->sceneInfo.head; si != 0; si = si->next) {
+        if (NuStrICmp(Fp->wbuff, si->file) == 0) {
+            return;
+        }
+    }
+    si = CreateSceneInfo(Mem);
+    si->next = 0;
+    si->prev = info->sceneInfo.tail;
+    if (info->sceneInfo.tail != 0) {
+        info->sceneInfo.tail->next = si;
+    }
+    info->sceneInfo.tail = si;
+    if (info->sceneInfo.head == 0) {
+        info->sceneInfo.head = si;
+    }
+    info->sceneInfo.m_count++;
+    si->file = Mem.MemAllocString(Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x46db70
+void xCutscene(NUFPAR *Fp) {
+    MemoryBuffer Mem(ParseBufferPtr, &ParseBufferEnd);
+    char *File;
+    char Str[256];
+    CutSceneInfo *csi;
+    CutInfo *info;
+    SceneInfo *si;
+    CharacterInfo *ci;
+    int scanning;
+
+    if (Lev != 0) {
+        if (Lev->LevelCutscenes == 0) {
+            Lev->LevelCutscenes = CreateCutInfo(Mem);
+        }
+        info = Lev->LevelCutscenes;
+    } else {
+        if (CutSceneManager::GlobalCutInfo == 0) {
+            CutSceneManager::GlobalCutInfo = CreateCutInfo(Mem);
+        }
+        info = CutSceneManager::GlobalCutInfo;
+    }
+    csi = CreateCutSceneInfo(Mem);
+    csi->next = 0;
+    csi->prev = info->cutSceneInfo.tail;
+    if (info->cutSceneInfo.tail != 0) {
+        info->cutSceneInfo.tail->next = csi;
+    }
+    info->cutSceneInfo.tail = csi;
+    if (info->cutSceneInfo.head == 0) {
+        info->cutSceneInfo.head = csi;
+    }
+    info->cutSceneInfo.m_count++;
+    NuFParGetWord(Fp);
+    csi->name = Mem.MemAllocString(Fp->wbuff);
+    scanning = 2;
+    do {
+        NuFParGetWord(Fp);
+        if (NuStrIStr(Fp->wbuff, ".cu2") != 0) {
+            if (Lev != 0) {
+                NuStrCpy(Str, Lev->Path);
+                NuStrCat(Str, "\\");
+            } else {
+                NuStrCpy(Str, "");
+            }
+            NuStrCat(Str, Fp->wbuff);
+            csi->file = readcfgStringAlloc(Str);
+            csi->force_instanced = 0;
+            csi->rate = 30.0f;
+            csi->gcutscene = 0;
+            csi->inst = 0;
+        } else {
+            // STRING: BIONICLE 0x5d37f4
+            if (NuStrICmp(Fp->wbuff, "instanced") == 0) {
+                csi->force_instanced = 1;
+            } else {
+                // STRING: BIONICLE 0x5d37ec
+                if (NuStrIStr(Fp->wbuff, "search") != 0) {
+                    csi->search[0] = Mem.MemAllocString(Fp->wbuff + NuStrLen("search="));
+                } else {
+                    // STRING: BIONICLE 0x5d37e4
+                    if (NuStrIStr(Fp->wbuff, "replace") != 0) {
+                        // STRING: BIONICLE 0x5d37d8
+                        csi->replace[0] = Mem.MemAllocString(Fp->wbuff + NuStrLen("replace="));
+                    } else if (NuStrIStr(Fp->wbuff, ".ghg") != 0) {
+                        for (ci = info->characterInfo.head; ci != 0; ci = ci->next) {
+                            if (NuStrICmp(Fp->wbuff, ci->file) == 0) {
+                                break;
+                            }
+                        }
+                        if (ci == 0) {
+                            ci = CreateCharacterInfo(Mem);
+                            ci->next = 0;
+                            ci->prev = info->characterInfo.tail;
+                            if (info->characterInfo.tail != 0) {
+                                info->characterInfo.tail->next = ci;
+                            }
+                            if (info->characterInfo.head == 0) {
+                                info->characterInfo.head = ci;
+                            }
+                            info->characterInfo.tail = ci;
+                            info->characterInfo.m_count++;
+                            ci->name = Mem.MemAllocString(csi->name);
+                            ci->file = Mem.MemAllocString(Fp->wbuff);
+                        }
+                        csi->charinfo = ci;
+                    } else if (NuStrIStr(Fp->wbuff, ".gsc") != 0) {
+                        File = Fp->wbuff;
+                        for (si = info->sceneInfo.head; si != 0; si = si->next) {
+                            if (NuStrICmp(File, si->file) == 0) {
+                                break;
+                            }
+                        }
+                        if (si == 0) {
+                            si = CreateSceneInfo(Mem);
+                            si->next = 0;
+                            si->prev = info->sceneInfo.tail;
+                            if (info->sceneInfo.tail != 0) {
+                                info->sceneInfo.tail->next = si;
+                            }
+                            info->sceneInfo.tail = si;
+                            if (info->sceneInfo.head == 0) {
+                                info->sceneInfo.head = si;
+                            }
+                            info->sceneInfo.m_count++;
+                            si->file = Mem.MemAllocString(File);
+                        }
+                        csi->sceneinfo = si;
+                        NuFParGetWord(Fp);
+                        // STRING: BIONICLE 0x5d37d0
+                        if (NuStrICmp(Fp->wbuff, "NOLOAD") == 0) {
+                            csi->sceneinfo->NoLoad = 1;
+                        } else {
+                            csi->sceneinfo->NoLoad = 0;
+                        }
+                    } else if (*Fp->wbuff == 0) {
+                        scanning--;
+                    }
+                }
+            }
+        }
+    } while (scanning != 0);
 }
 
 // FUNCTION: BIONICLE 0x468b00
@@ -1542,6 +1709,193 @@ void xDefault(NUFPAR *Fp) {
     }
 }
 
+/* LEVEL <name> [UNLOCK n] [<status> | Levels <cfg> <status>] ...: adds a level to the available
+ * levels, or inserts it into the set being read (LevelSetInsert). */
+// FUNCTION: BIONICLE 0x46c6b0
+void xLevel(NUFPAR *Fp) {
+    char *Name;
+    char *RemapName;
+    char *UnlockName;
+    char *CFGPath;
+    char *UnlockChar;
+    int LevType;
+    int Status;
+    int AllMem;
+    int CompleteId;
+    int BossUnlock;
+    int UnlockBy;
+    int BonusStage;
+    int Rules;
+    signed char Masks[4];
+    int i;
+    int Indx;
+    int Pos;
+
+    NuFParGetWord(Fp);
+    Status = 0;
+    if (CurrentLevelsAvailMatched != 0) {
+        LevType = 0;
+        UnlockName = 0;
+        UnlockChar = 0;
+        CompleteId = 0;
+        UnlockBy = 0;
+        BossUnlock = 0;
+        AllMem = 0;
+        BonusStage = 0;
+        Rules = 0;
+        Masks[0] = -1;
+        Masks[1] = -1;
+        Masks[2] = -1;
+        Masks[3] = -1;
+        Name = readcfgStringAlloc(Fp->wbuff);
+        NuFParGetWord(Fp);
+        // STRING: BIONICLE 0x5d3758
+        if (NuStrNICmp("UNLOCK", Fp->wbuff, -1) == 0) {
+            NuFParGetWord(Fp);
+            UnlockName = readcfgStringAlloc(Fp->wbuff);
+            NuFParGetWord(Fp);
+        }
+        CFGPath = 0;
+        if (Fp->wbuff[0] != 0) {
+            // STRING: BIONICLE 0x5d3750
+            if (NuStrNICmp("Levels", Fp->wbuff, -1) == 0) {
+                CFGPath = readcfgStringAlloc(Fp->wbuff);
+                NuFParGetWord(Fp);
+                Status = ConvertNameToId(LevelStatusList, Fp->wbuff);
+                LevType = Status;
+                if (Status == -1) {
+                    Status = 0;
+                    LevType = 0;
+                }
+            } else {
+                LevType = ConvertNameToId(LevelStatusList, Fp->wbuff);
+                if (LevType == -1) {
+                    LevType = 0;
+                }
+                Status = LevType;
+                NuFParGetWord(Fp);
+                if (NuStrNICmp("UNLOCK", Fp->wbuff, -1) == 0) {
+                    NuFParGetWord(Fp);
+                    UnlockName = readcfgStringAlloc(Fp->wbuff);
+                    NuFParGetWord(Fp);
+                }
+                CFGPath = readcfgStringAlloc(Fp->wbuff);
+            }
+        }
+        NuFParGetWord(Fp);
+        // STRING: BIONICLE 0x5d3748
+        if (NuStrNICmp("Allmem", Fp->wbuff, -1) == 0) {
+            AllMem = 1;
+            NuFParGetWord(Fp);
+        }
+        // STRING: BIONICLE 0x5d373c
+        if (NuStrNICmp("AllmemNGC", Fp->wbuff, -1) == 0) {
+            NuFParGetWord(Fp);
+        }
+        if (NuStrNICmp("UNLOCK", Fp->wbuff, -1) == 0) {
+            NuFParGetWord(Fp);
+            UnlockName = readcfgStringAlloc(Fp->wbuff);
+            NuFParGetWord(Fp);
+        }
+        // STRING: BIONICLE 0x5d3730
+        if (NuStrNICmp("COMPLETEID", Fp->wbuff, -1) == 0) {
+            CompleteId = NuFParGetInt(Fp);
+            NuFParGetWord(Fp);
+        }
+        // STRING: BIONICLE 0x5d3724
+        if (NuStrNICmp("BOSSUNLOCK", Fp->wbuff, -1) == 0) {
+            BossUnlock = 1;
+            NuFParGetWord(Fp);
+        }
+        // STRING: BIONICLE 0x5d3718
+        if (NuStrNICmp("UNLOCKBY", Fp->wbuff, -1) == 0) {
+            UnlockBy = NuFParGetInt(Fp);
+            NuFParGetWord(Fp);
+        }
+        // STRING: BIONICLE 0x5d3710
+        if (NuStrNICmp("MASKS", Fp->wbuff, -1) == 0) {
+            for (i = 0; i < 4; i++) {
+                Masks[i] = NuFParGetInt(Fp);
+            }
+        }
+        RemapName = Name;
+        if (Fp->wbuff[0] != 0) {
+            RemapName = readcfgStringAlloc(Fp->wbuff);
+        }
+        // STRING: BIONICLE 0x5d3704
+        if (NuStrNICmp("BONUSSTAGE", Fp->wbuff, -1) == 0) {
+            BonusStage = NuFParGetInt(Fp);
+            Rules = 2;
+        }
+        NuFParGetWord(Fp);
+        // STRING: BIONICLE 0x5d36f8
+        if (NuStrNICmp("UNLOCKCHAR", Fp->wbuff, -1) == 0) {
+            NuFParGetWord(Fp);
+            UnlockChar = readcfgStringAlloc(Fp->wbuff);
+            NuFParGetWord(Fp);
+        }
+        // STRING: BIONICLE 0x5d36ec
+        if (NuStrNICmp("STAGERULES", Fp->wbuff, -1) == 0) {
+            Rules = NuFParGetInt(Fp);
+        }
+        Pos = LevelSetInsertIndx;
+        Indx = LevelsAvail->NumLevelsAvail;
+        if (Indx < 50) {
+            if (LevelSetInsert == 0) {
+                LevelsAvail->LevelName[Indx] = Name;
+                LevelsAvail->RemapName[LevelsAvail->NumLevelsAvail] = RemapName;
+                if (UnlockName == 0) {
+                    LevelsAvail->UnlockBonusId[Indx] = -1;
+                } else {
+                    LevelsAvail->UnlockBonusId[Indx] = ConvertNameToId(BossCDataNameList, UnlockName);
+                }
+                if (UnlockChar == 0) {
+                    LevelsAvail->UnlockCharId[Indx] = -1;
+                } else {
+                    LevelsAvail->UnlockCharId[Indx] = ConvertNameToId(BossCDataNameList, UnlockChar);
+                }
+                if (Game.GenFlags[0x67] != 0) {
+                    AllMem = 1;
+                }
+                LevelsAvail->CompletionId[Indx] = CompleteId;
+                LevelsAvail->BossUnlock[Indx] = BossUnlock;
+                LevelsAvail->UnlockedById[Indx] = UnlockBy;
+                LevelsAvail->AllMem[Indx] = AllMem;
+                LevelsAvail->BonusStage[Indx] = BonusStage;
+                LevelsAvail->RulesType[Indx] = Rules;
+                LevelsAvail->LevelCFGPath[LevelsAvail->NumLevelsAvail] = CFGPath;
+                LevelsAvail->Status[LevelsAvail->NumLevelsAvail] = Status;
+                LevelsAvail->GoldMasksAvailable[LevelsAvail->NumLevelsAvail][0] = Masks[0];
+                LevelsAvail->GoldMasksAvailable[LevelsAvail->NumLevelsAvail][1] = Masks[1];
+                LevelsAvail->GoldMasksAvailable[LevelsAvail->NumLevelsAvail][2] = Masks[2];
+                LevelsAvail->GoldMasksAvailable[LevelsAvail->NumLevelsAvail][3] = Masks[3];
+                LevelsAvail->NumLevelsAvail++;
+                return;
+            }
+            if (LevelsAvail->LevelSet[Pos].Indx < Indx) {
+                do {
+                    LevelsAvail->LevelName[Indx] = LevelsAvail->LevelName[Indx - 1];
+                    LevelsAvail->RemapName[Indx] = LevelsAvail->RemapName[Indx - 1];
+                    LevelsAvail->LevelCFGPath[Indx] = LevelsAvail->LevelCFGPath[Indx - 1];
+                    LevelsAvail->Status[Indx] = LevelsAvail->Status[Indx - 1];
+                    LevelsAvail->RulesType[Indx] = Rules;
+                    Indx--;
+                } while (LevelsAvail->LevelSet[Pos].Indx < Indx);
+            }
+            LevelsAvail->LevelName[Indx] = Name;
+            LevelsAvail->RemapName[Indx] = RemapName;
+            LevelsAvail->LevelCFGPath[Indx] = CFGPath;
+            LevelsAvail->Status[Indx] = Status;
+            for (Pos++; Pos < LevelsAvail->NumLevelSets; Pos++) {
+                LevelsAvail->LevelSet[Pos].Indx++;
+            }
+            LevelsAvail->NumLevelsAvail++;
+        }
+    } else {
+        NuFParGetWord(Fp);
+    }
+}
+
 // FUNCTION: BIONICLE 0x46cce0
 void DefineLevelsAvail(NUFPAR *Fp) {
     int i;
@@ -1692,6 +2046,39 @@ void xAbilityGeneric(NUFPAR *Fp) {
     }
     AbilityInit->Next = Control->AbilityInit;
     Control->AbilityInit = AbilityInit;
+}
+
+// FUNCTION: BIONICLE 0x46c2d0
+void xCreatureRemap(NUFPAR *Fp) {
+    char EasyName[64];
+    char HardName[64];
+    int CreId;
+    int i;
+    creaturedata_s *cdata;
+
+    NuFParGetWord(Fp);
+    // STRING: BIONICLE 0x5d36e4
+    sprintf(EasyName, "%s Easy", Fp->wbuff);
+    // STRING: BIONICLE 0x5d36dc
+    sprintf(HardName, "%s Hard", Fp->wbuff);
+    CreId = ConvertNameToId(CDiffCreNameList, Fp->wbuff);
+    if (CreId != -1 && Game.CharPermMemSize[CreId] != 0) {
+        for (i = 0; i < 6; i++) {
+            NuFParGetWord(Fp);
+            cdata = CData.GetCData(Fp->wbuff);
+            if (cdata != NULL) {
+                Game.CreatureDiffRemaps[CreId * 6 + i] = cdata;
+                cdata->DiffRemapIndxA = CreId;
+                cdata->DiffRemapIndxB = cdata->name[0] - '1';
+                Game.CreatureColourRemaps[CreId * 6 + cdata->DiffRemapIndxB] = cdata;
+                if (cdata->DiffRemapIndxB != 0) {
+                    cdata->DiffRemapIndxB = 1;
+                }
+                Game.CreatureDiffSimpleName[CreId][cdata->DiffRemapIndxB] =
+                    readcfgStringAllocBuff(cdata->DiffRemapIndxB != 0 ? HardName : EasyName, ParseBufferPtr, ParseBufferEnd);
+            }
+        }
+    }
 }
 
 // FUNCTION: BIONICLE 0x46c410
@@ -1984,6 +2371,22 @@ void xEndLevel(NUFPAR *Fp) {
         Lev->MaskCheckpointInitial[0] = 0x3f;
     }
     NuFParPopCom(Fp);
+}
+
+// FUNCTION: BIONICLE 0x467a40
+void xFarPlane(NUFPAR *Fp) {
+    if (Lev != 0) {
+        Lev->FarPlane = NuFParGetFloat(Fp);
+    }
+}
+
+// FUNCTION: BIONICLE 0x467a70
+void xAmbient(NUFPAR *Fp) {
+    if (CurrentLight != 0) {
+        CurrentLight->Ambient.x = NuFParGetFloat(Fp) * 0.0078125f;
+        CurrentLight->Ambient.y = NuFParGetFloat(Fp) * 0.0078125f;
+        CurrentLight->Ambient.z = NuFParGetFloat(Fp) * 0.0078125f;
+    }
 }
 
 // FUNCTION: BIONICLE 0x467ad0
@@ -2295,6 +2698,24 @@ void xUpgradeEnd(NUFPAR *Fp) {
     TheProfile.ToaAbilityLevel[5] = 0;
 }
 
+// FUNCTION: BIONICLE 0x46d6b0
+void xUpgradeWeaponLevel(NUFPAR *Fp) {
+    int Val = 0;
+    int Lev;
+
+    Lev = NuFParGetInt(Fp);
+    if (Lev <= 11 && Lev >= 0) {
+        NuFParGetWord(Fp);
+        NuFParGetInt(Fp);
+        if (Lev > 0) {
+            Val = TheProfile.GetToaWeaponLevel(xCurColour);
+        }
+        NuFParGetOptionalInt(Fp, &Val);
+        TheProfile.FillUpgradeToaLevel(xCurColour, 0, Lev, (float)Val);
+        TheProfile.ToaWeaponLevel[xCurColour] = Lev;
+    }
+}
+
 // FUNCTION: BIONICLE 0x46d740
 void xUpgradeWeapon(NUFPAR *Fp) {
     NuFParGetWord(Fp);
@@ -2304,12 +2725,48 @@ void xUpgradeWeapon(NUFPAR *Fp) {
     }
 }
 
+// FUNCTION: BIONICLE 0x46d780
+void xUpgradeHealthLevel(NUFPAR *Fp) {
+    float Val = 0;
+    int Lev;
+
+    Lev = NuFParGetInt(Fp);
+    if (Lev <= 11 && Lev >= 0) {
+        NuFParGetWord(Fp);
+        NuFParGetInt(Fp);
+        if (Lev > 0) {
+            Val = (float)TheProfile.GetToaWeaponLevel(xCurColour);
+        }
+        NuFParGetOptionalFloat(Fp, &Val);
+        TheProfile.FillUpgradeToaLevel(xCurColour, 2, Lev, Val);
+        TheProfile.ToaStrengthLevel[xCurColour] = Lev;
+    }
+}
+
 // FUNCTION: BIONICLE 0x46d810
 void xUpgradeHealth(NUFPAR *Fp) {
     NuFParGetWord(Fp);
     xCurColour = ConvertNameToId(ColourList, Fp->wbuff);
     if (xCurColour <= 6 && xCurColour >= 0) {
         NuFParPushCom(Fp, cfgtab_upgradeHealthLevels);
+    }
+}
+
+// FUNCTION: BIONICLE 0x46d850
+void xUpgradeAbilityLevel(NUFPAR *Fp) {
+    int Val = 0;
+    int Lev;
+
+    Lev = NuFParGetInt(Fp);
+    if (Lev <= 11 && Lev >= 0) {
+        NuFParGetWord(Fp);
+        NuFParGetInt(Fp);
+        if (Lev > 0) {
+            Val = TheProfile.GetToaWeaponLevel(xCurColour);
+        }
+        NuFParGetOptionalInt(Fp, &Val);
+        TheProfile.FillUpgradeToaLevel(xCurColour, 1, Lev, (float)Val);
+        TheProfile.ToaAbilityLevel[xCurColour] = Lev;
     }
 }
 
@@ -2542,10 +2999,6 @@ static void xEndGlobal(NUFPAR *Fp) {
     NuFParPopCom(Fp);
 }
 
-/* GSCENE and CUTSCENE (0x46da70, 0x46db70) are stubs for now. */
-void xGscene(NUFPAR *Fp);
-void xCutscene(NUFPAR *Fp);
-
 /* The keywords of the CFG's GLOBAL block. */
 // GLOBAL: BIONICLE 0x6048b8
 NUFPCOMJMP cfgtab_Global[24] = {
@@ -2566,7 +3019,7 @@ NUFPCOMJMP cfgtab_Global[24] = {
     // STRING: BIONICLE 0x5d2bb0
     {"IDLEBUFFER_PC", xSetIdleAnimMem},
     // STRING: BIONICLE 0x5d3234
-    {"GSCENE", xGscene},
+    {"GSCENE", xGScene},
     {"CUTSCENE", xCutscene},
     // STRING: BIONICLE 0x5d2ba0
     {"MAXSHOCKWAVES", SceneManager::xMaxShockWaves},
@@ -2594,4 +3047,97 @@ NUFPCOMJMP cfgtab_Global[24] = {
     // STRING: BIONICLE 0x5d2b0c
     {"ENDGLOBAL", xEndGlobal},
     {0, 0},
+};
+
+/* The "}" of the UNLOCKBONUS block: the exe folded it with CShopRoom::End (0x434670). */
+static void xUnlockBonusEnd(NUFPAR *Fp) {
+    NuFParPopCom(Fp);
+}
+
+/* The light block's keywords (LIGHTS <name> ... ENDLIGHTS). */
+// GLOBAL: BIONICLE 0x604144
+NUFPCOMJMP cfgtab_SceneLight[6] = {
+    // STRING: BIONICLE 0x5d344c
+    {"AMBIENT", xAmbient},
+    // STRING: BIONICLE 0x5d3444
+    {"COLOUR", xColour},
+    // STRING: BIONICLE 0x5d3438
+    {"DIRECTION", xDirection},
+    // STRING: BIONICLE 0x5d342c
+    {"SPECULAR", xSpecular},
+    // STRING: BIONICLE 0x5d3420
+    {"ENDLIGHTS", xEndLights},
+    {NULL, NULL},
+};
+
+/* The difficulty remap block's keywords (no terminator in the exe). */
+// GLOBAL: BIONICLE 0x604978
+NUFPCOMJMP cfgtab_DifficultyLevel[3] = {
+    // STRING: BIONICLE 0x5d2af8
+    {"ENDDIFFICULTYREMAP", xEndDifficultyLevel},
+    {"LEVEL", xSetDifficultyLevel}, /* "LEVEL" is pooled: marked in readcfg.cpp */
+    // STRING: BIONICLE 0x5d2ae0
+    {"CREATUREREMAP", xCreatureRemap},
+};
+
+/* The levels-available block of another game version: only its end counts. */
+// GLOBAL: BIONICLE 0x604990
+NUFPCOMJMP cfgtab_LevelsAvailIgnore[2] = {
+    // STRING: BIONICLE 0x5d2ad0
+    {"ENDLEVELSAVAIL", xEndLevelsAvail},
+    {NULL, NULL},
+};
+
+// GLOBAL: BIONICLE 0x6049a0
+NUFPCOMJMP cfgtab_LevelsAvail[5] = {
+    {"ENDLEVELSAVAIL", xEndLevelsAvail},
+    {"DEFAULT", xDefault},
+    {"LEVEL", xLevel},
+    // STRING: BIONICLE 0x5d2ac4
+    {"LEVELSET", xLevelSet},
+    {NULL, NULL},
+};
+
+// GLOBAL: BIONICLE 0x6049c8
+NUFPCOMJMP cfgtab_UnlockBonus[5] = {
+    // STRING: BIONICLE 0x5d2ab8
+    {"UNLOCKBONUS", xUnlockBonus},
+    // STRING: BIONICLE 0x5d2aac
+    {"UNLOCKMASK", xUnlockMask},
+    // STRING: BIONICLE 0x5d2a9c
+    {"UNLOCKACHIEVE", xUnlockAchieve},
+    // STRING: BIONICLE 0x5d2a8c
+    {"UNLOCKBONUSEND", xUnlockBonusEnd},
+    {NULL, NULL},
+};
+
+/* The LVL blocks of the upgrade tables (one per colour: weapon, health, ability). */
+// GLOBAL: BIONICLE 0x6049f4
+NUFPCOMJMP cfgtab_upgradeWeaponLevels[3] = {
+    {"LVL", xUpgradeWeaponLevel},
+    {"END", xUpgradeEnd},
+    {NULL, NULL},
+};
+
+// GLOBAL: BIONICLE 0x604a0c
+NUFPCOMJMP cfgtab_upgradeHealthLevels[3] = {
+    {"LVL", xUpgradeHealthLevel},
+    {"END", xUpgradeEnd},
+    {NULL, NULL},
+};
+
+// GLOBAL: BIONICLE 0x604a24
+NUFPCOMJMP cfgtab_upgradeAbilityLevels[3] = {
+    {"LVL", xUpgradeAbilityLevel},
+    {"END", xUpgradeEnd},
+    {NULL, NULL},
+};
+
+// GLOBAL: BIONICLE 0x604a3c
+NUFPCOMJMP cfgtab_upgradeLevels[5] = {
+    {"WEAPON", xUpgradeWeapon},
+    {"HEALTH", xUpgradeHealth},
+    {"ABILITY", xUpgradeAbility},
+    {"SHOPEND", xUpgradeEnd},
+    {NULL, NULL},
 };

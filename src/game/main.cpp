@@ -453,6 +453,67 @@ void SummonPauseMenu() {
     }
 }
 
+/* The debug menu's items at 0x605444 ("dbgt", "tv01": the time bars and the texture viewer):
+ * their callbacks. The viewer's state: the texture shown, its zoom and its mip level. */
+// GLOBAL: BIONICLE 0x605454
+float TexViewScale = 1.0f;
+// GLOBAL: BIONICLE 0x652520
+int TexViewIndex;
+// GLOBAL: BIONICLE 0x652524
+int TexViewMip;
+
+extern int TimeBarMode;
+
+/* The time bar item: switches TimeBarMode between its two values. */
+// FUNCTION: BIONICLE 0x486160
+int DebugTimeBarToggle(int Param) {
+    TimeBarMode = 1 - TimeBarMode;
+    return 2;
+}
+
+/* The texture viewer's pad: the d-pad and the shoulder buttons pick the texture, its zoom and mip. */
+// FUNCTION: BIONICLE 0x486180
+int TexViewProcess(int Param, NUPAD *Pad) {
+    unsigned int Down = Pad->paddata_db;
+    unsigned int Held;
+
+    if ((Down & 8) != 0) {
+        TexViewIndex++;
+    }
+    if ((Down & 4) != 0) {
+        TexViewIndex--;
+    }
+    Held = Pad->paddata;
+    if ((Held & 2) != 0) {
+        TexViewIndex++;
+    }
+    if ((Held & 1) != 0) {
+        TexViewIndex--;
+    }
+    if (TexViewIndex < 0) {
+        TexViewIndex = 0;
+    }
+    if ((Down & 0x1000) != 0) {
+        TexViewScale += 0.1f;
+    }
+    if ((Down & 0x4000) != 0) {
+        TexViewScale -= 0.1f;
+    }
+    if ((Down & 0x20) != 0) {
+        TexViewMip++;
+        if (TexViewMip > 7) {
+            TexViewMip = 0;
+        }
+    }
+    return (Down >> 11) & 1;
+}
+
+/* The viewer's text (the PS2's print is empty on PC). */
+// FUNCTION: BIONICLE 0x486220
+void TexViewDisplay() {
+    ((void (*)(int, float, int))NuEmptyFolded)(TexViewIndex, TexViewScale, TexViewMip);
+}
+
 /* Loads the level in the current slot (the PC's loading progress goes 10, 20, then 30 or 40). */
 // FUNCTION: BIONICLE 0x486240
 void InitLevelObj(VARIPTR *Ptr, VARIPTR End) {

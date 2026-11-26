@@ -25,7 +25,12 @@ typedef struct AIEDITOR_s {
     NUVEC cam_pos;
     int cam_ax;
     int cam_ay;
+    char pad_3c[0x24c74 - 0x3c];
+    int over_selected : 1;
+    int active : 1; /* the editor is open: the creatures draw their debug sets */
+    int dont_move_cursor : 1;
 } AIEDITOR;
+typedef char check_AIEDITOR_flags[sizeof(AIEDITOR) == 0x24c78 ? 1 : -1];
 
 /* aisys.c: the AI editor while it's open. */
 extern AIEDITOR *aieditor;

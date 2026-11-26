@@ -10,6 +10,7 @@ extern "C" {
 #include "gcutscn.h"
 #include "numemblk.h"
 #include "nucamera.h"
+#include <string.h>
 }
 #include "things.h"
 #include "DynoSDK/VuVec.h"
@@ -210,6 +211,25 @@ struct CutSceneController {
     void SetCutsceneWait(char *pcCutsceneWait);
     void SetCreatureSet(int iSet);
     void SetMessage(char *pcMessage, float fVal);
+
+    /* Drops the cutscene, its message and its creature set (the AI's magnets and query too). */
+    void Reset() {
+        int k;
+
+        mpCreatureSet = NULL;
+        mpCutscene = NULL;
+        mpCutsceneWait = NULL;
+        miAllFlags = 0;
+        for (k = 0; k < 4; k++) {
+            AIMagnetLocIx[k] = -1;
+        }
+        for (k = 0; k < 4; k++) {
+            AIMagnetCreature[k] = NULL;
+        }
+        memset(mcMessage, 0, 16);
+        memset(mcUniqueName, 0, 16);
+        AIQueryLocIx = -1;
+    }
 };
 
 /* A sound effect waiting for its cutscene to start (PS2: CutSfx, 0x20). */
@@ -268,6 +288,7 @@ struct preLoadCSDir {
  * PS2's Trigger(instNUGCUTSCENE *...) (0x420290), Func_420bc0 its by-name Trigger,
  * Func_405800 the inline CinematicInProgress, Find the PS2's GetLevelCutSceneInst(
  * CutSceneInfo *). */
+// VTABLE: BIONICLE 0x5c93a8
 struct CutSceneManager : Thing {
     CutSceneManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
     /* 0x08 */ bgprocinfo_s *bgProc;
@@ -360,10 +381,19 @@ struct CutSceneManager : Thing {
     void LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscene);
     void LoadFunc(CutInfo *info, int bgload, NUGSCN *levelscene);
     static void xfnCutscene(NUFPAR *fp);
+    static void xfnDir(NUFPAR *fp);
+    static void xfnEnd(NUFPAR *fp);
     static void xfnCutsceneList(NUFPAR *fp);
+    static NUFPCOMJMP CutList_com[4];
 
+    virtual ~CutSceneManager();
     virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
+    virtual void ExitLevel(leveldata_s *Lev, int Completed);
+    virtual int RemoveDependancies(int DepType, int Id);
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
+    virtual void PostRender(int Param);
+    virtual void Reset();
 };
 
 /* cutscn.cpp (PS2 name; was DAT_00648c50). */
