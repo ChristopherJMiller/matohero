@@ -2549,6 +2549,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `NewDefaultMove`, `Render` `0x40b210`, `GenerateLegoParts` `0x40d5e0` (stub), the
       near-misses, `0x404020`–`0x404860`.
 
+- [ ] `game/pickup.cpp` part 4 (a Sonnet worker): `RenderMask` exact; written:
+      `GenerateDynamicEllipse_` 94%, `PickBlock(LEGOSTATIC *)` `0x48c8f0` 91%,
+      `LaunchDynLegoBlock` `0x48d2a0` 69%, `RenderStaticLegoBlock` 68%. `Reset` is 68% on a
+      fresh build (the 92% noted for part 2 was stale). pickup.h: `ZamorTimer`,
+      `ZamorScale[32]`/`ZamorOffset[32]` (placeholder names), `BossMaskSpecial`. Left: `Find`
+      `0x48b570` (2.3 KB) and `Process` `0x48df50` (2.5 KB, raycasts), both stubs;
+      `ProcessZamorSpheres` `0x48aea0`; the near-misses.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
