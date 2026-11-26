@@ -1085,7 +1085,11 @@ void CreatureManager::Reset() {
     BossCreature = NULL;
     BossMaskIcon = NULL;
     Creature *cr;
-    for (cr = m_Creatures.head; cr != NULL; cr = m_Creatures.head) {
+    while (1) {
+        cr = m_Creatures.head;
+        if (cr == NULL) {
+            break;
+        }
         RemoveCreature(cr);
     }
     KamikazeeActive = 0;
@@ -1489,6 +1493,9 @@ void CreatureManager::ProcessCreatureLOS() {
     }
 }
 
+// GLOBAL: BIONICLE 0x5fa37c
+int KAMIKAZEETIME = 20;
+
 // FUNCTION: BIONICLE 0x41bd50
 void CreatureManager::KamikazeeCreatures() {
     int KamActive;
@@ -1499,7 +1506,7 @@ void CreatureManager::KamikazeeCreatures() {
         KamikazeeActive = 0;
         KamikazeeTime = 0.0f;
     } else if (KamikazeeTime == 0.0f) {
-        KamikazeeTime = 20 + Game.LevelTime;
+        KamikazeeTime = KAMIKAZEETIME + Game.LevelTime;
     }
     if (KamikazeeTime != 0.0f && KamikazeeTime < Game.LevelTime) {
         KamActive = 1;

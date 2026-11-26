@@ -402,6 +402,9 @@ void PickupManager::AddLegoCount(VuMtx *Mtx, VuVec *Vel, NUHSPECIAL *Obj, NUMTL 
     }
 }
 
+// GLOBAL: BIONICLE 0x605834
+float LEGOBLOCKLIFT = 2.5f;
+
 // FUNCTION: BIONICLE 0x48cb50
 void PickupManager::PickBlock(DynLegoBlock *LegoBlock) {
     int CounterType, Indx;
@@ -411,7 +414,7 @@ void PickupManager::PickBlock(DynLegoBlock *LegoBlock) {
     if (CounterType == 5) {
         *(VuVec *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVec *)&LegoBlock->Mtx.m[3][0];
         CalcFaceMtx(&Mtx, &LegoStaticDrawMtx[0], 0);
-        Mtx.m[3][1] = 2.5f + Mtx.m[3][1];
+        Mtx.m[3][1] = LEGOBLOCKLIFT + Mtx.m[3][1];
         AddLegoCount(&Mtx, &LegoBlock->Velocity, NULL, NULL, LegoBlock->Type, -1);
     } else {
         AddLegoCount(&LegoBlock->Mtx, &LegoBlock->Velocity, LegoBlock->Obj, LegoBlock->ForceMtl, LegoBlock->Type, -1);

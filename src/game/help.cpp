@@ -1409,16 +1409,9 @@ void Help::GenAbility(VuVec *TargetPos, int Colour, int CorrectType, int InRange
     if (Prompt_GenAbility[Colour] != NULL && Prompt_GenToa[Colour] != NULL && Prompt_GenChange[Colour] != NULL) {
         if (CorrectType != 0 && TargetPos != NULL) {
             VuVec v;
-            VuVec *dst = &GenPromptLocation[Colour];
 
-            v.x = TargetPos->x;
-            v.y = TargetPos->y;
-            *(int *)&v.z = *(int *)&TargetPos->z;
-            *(int *)&v.w = *(int *)&TargetPos->w;
-            dst->x = v.x;
-            dst->y = v.y;
-            *(int *)&dst->z = *(int *)&v.z;
-            *(int *)&dst->w = *(int *)&v.w;
+            v = *TargetPos;
+            GenPromptLocation[Colour] = v;
             GenPromptLocationActive[Colour] = 1;
             IdealToa = Colour;
             DoAbilityStuff = 1;

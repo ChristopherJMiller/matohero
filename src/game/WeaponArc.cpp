@@ -425,8 +425,8 @@ int WaterArc::FindTargets() {
 
     VuVec RayDir = m_Target - m_Source;
     m_TargetCount = 0;
-    NewStart = m_Source;
     Time = m_Bullet->Range;
+    NewStart = m_Source;
     if (m_Locked) {
         VuVec (VuVec::*pSub)(const VuVec &) const = &VuVec::operator-;
         RayDir = (m_Target.*pSub)(m_Source);
@@ -447,7 +447,7 @@ int WaterArc::FindTargets() {
     if (Target) {
         HitPos = *(VuVec *)Target->Mtx->m[3];
     }
-    nMax = 3 - (Target != 0);
+    nMax = 3 - (0 != Target);
     for (i = 0; i < nMax; i++) {
         OldTime = Time;
         Hit = TheTargetManager->HitTargetElectric(NewStart, RayDir, Time, fRayCheckWidthG, m_Owner);

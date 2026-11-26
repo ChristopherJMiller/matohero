@@ -560,17 +560,16 @@ void NewSeekHalfLife(float *Val, float Target, float PowVal) {
 // FUNCTION: BIONICLE 0x4a2760
 void NewSeekHalfLife(VuVec *Val, VuVec *Target, float PowVal) {
     VuVec D;
-    VuVec R;
 
     D.x = Target->x - Val->x;
     D.y = Target->y - Val->y;
     D.z = Target->z - Val->z;
-    R.x = D.x * PowVal;
-    R.y = D.y * PowVal;
-    R.z = D.z * PowVal;
-    Val->x = R.x + Val->x;
-    Val->y = R.y + Val->y;
-    Val->z = R.z + Val->z;
+    D.x *= PowVal;
+    D.y *= PowVal;
+    D.z *= PowVal;
+    Val->x = D.x + Val->x;
+    Val->y = D.y + Val->y;
+    Val->z = D.z + Val->z;
 }
 
 // FUNCTION: BIONICLE 0x4a27b0
@@ -673,17 +672,16 @@ float VuVecDist(VuVec *A, VuVec *B, VuVec *Dist) {
 // FUNCTION: BIONICLE 0x4a3590
 void VuVecTween(VuVec *Dest, VuVec *A, VuVec *B, float Scale) {
     VuVec D;
-    VuVec R;
 
     D.x = B->x - A->x;
     D.y = B->y - A->y;
     D.z = B->z - A->z;
-    R.x = D.x * Scale;
-    R.y = D.y * Scale;
-    R.z = D.z * Scale;
-    Dest->x = R.x + A->x;
-    Dest->y = R.y + A->y;
-    Dest->z = R.z + A->z;
+    D.x *= Scale;
+    D.y *= Scale;
+    D.z *= Scale;
+    Dest->x = D.x + A->x;
+    Dest->y = D.y + A->y;
+    Dest->z = D.z + A->z;
 }
 
 // FUNCTION: BIONICLE 0x4a35f0
@@ -877,9 +875,13 @@ void VuVecSplinePointSafe(VuVec *Dest, VuVec *P, float Val, int MaxSeg, int Line
     Seg = (int)Val;
     T = Val - (float)Seg;
     if (Seg <= 0) {
-        D.x = (P[1].x - P[0].x) * (T + (float)Seg);
-        D.y = (P[1].y - P[0].y) * (T + (float)Seg);
-        D.z = (P[1].z - P[0].z) * (T + (float)Seg);
+        float S = T + (float)Seg;
+        D.x = P[1].x - P[0].x;
+        D.y = P[1].y - P[0].y;
+        D.z = P[1].z - P[0].z;
+        D.x *= S;
+        D.y *= S;
+        D.z *= S;
         Dest->x = D.x + P[0].x;
         Dest->y = D.y + P[0].y;
         Dest->z = D.z + P[0].z;

@@ -758,10 +758,7 @@ void LevelManager::FindLevelProgress(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 
     // STRING: BIONICLE 0x5d3888
     Num = GenSplineFindAllBeg(LEV->Scene, "ExcludeLevelProgress", Spline, 256);
-    if (Num == 0) {
-        LevelProgress.Exclusions = NULL;
-        LevelProgress.NumExclusions = 0;
-    } else {
+    if (Num != 0) {
         LevelProgress.Exclusions = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + Num * 4;
         LevelProgress.NumExclusions = 0;
@@ -772,13 +769,13 @@ void LevelManager::FindLevelProgress(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 LevelProgress.NumExclusions++;
             }
         }
+    } else {
+        LevelProgress.Exclusions = NULL;
+        LevelProgress.NumExclusions = 0;
     }
     // STRING: BIONICLE 0x5d3878
     Num = GenSplineFindAllBeg(LEV->Scene, "LevelProgress", Spline, 256);
-    if (Num < 1) {
-        LevelProgress.Splines = NULL;
-        LevelProgress.NumSplines = 0;
-    } else {
+    if (Num > 0) {
         GenSplineSort(Spline, Num);
         LevelProgress.Splines = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + Num * 4;
@@ -792,6 +789,9 @@ void LevelManager::FindLevelProgress(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 LevelProgress.NumSplines++;
             }
         }
+    } else {
+        LevelProgress.Splines = NULL;
+        LevelProgress.NumSplines = 0;
     }
 }
 
@@ -1626,6 +1626,7 @@ void DayNightStuff::Render() {
 void LevelManager::FindActions(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER Spline[256];
     int i;
+    char *PuzzleName;
 
     NumActions = GenSplineFindAllBeg(LEV->Scene, "Action", Spline, 256);
     Actions = (LEVACTION *)((Buffer->intaddr + 3) & ~3);
@@ -1640,11 +1641,15 @@ void LevelManager::FindActions(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             Actions[i].Action = 1;
         }
         // STRING: BIONICLE 0x5d3adc
-        if (NuStrIStr(Actions[i].Name, "Puzzle") != NULL) {
-            Actions[i].Puzzle = FindPuzzleByName(NuStrIStr(Actions[i].Name, "Puzzle") + 6);
+        PuzzleName = NuStrIStr(Actions[i].Name, "Puzzle");
+        if (PuzzleName != NULL) {
+            Actions[i].Puzzle = FindPuzzleByName(PuzzleName + 6);
         }
     }
 }
+
+// GLOBAL: BIONICLE 0x604ab8
+float ACTIONDAMAGE = 10.0f;
 
 // FUNCTION: BIONICLE 0x4769d0
 void LevelManager::ProcessActions() {
@@ -1655,8 +1660,12 @@ void LevelManager::ProcessActions() {
         Pos = &DAT_00652cbc->Pos;
         for (i = 0; i < NumActions; i++) {
             if (InsideSpline(Actions[i].Bounds, Pos) != 0) {
-                if ((Actions[i].Puzzle == NULL || IsPuzzleCompleted(Actions[i].Puzzle) == 0) && Actions[i].Action == 1) {
-                    DAT_00652cbc->SetHealth(DAT_00652cbc->PlayerHealth - 10.0f, 0);
+                if (Actions[i].Puzzle == NULL || IsPuzzleCompleted(Actions[i].Puzzle) == 0) {
+                    switch (Actions[i].Action) {
+                    case 1:
+                        DAT_00652cbc->SetHealth(DAT_00652cbc->PlayerHealth - ACTIONDAMAGE, 0);
+                        break;
+                    }
                 }
             }
         }

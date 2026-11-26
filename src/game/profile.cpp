@@ -381,7 +381,7 @@ void Profile::CalcCreatureDifficulty() {
     int i;
 
     CreatureDiffLev = 0;
-    for (i = 0; i < 24; i++) {
+    for (i = 1; i <= 24; i++) {
         if (LevelsCompleted[i] != 0) {
             CreatureDiffLev++;
         }
@@ -1528,7 +1528,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
     }
     Debug3 = 11.0f;
     Game.AddAnalogueStickToDpad(Pad, &PadBits, &PadBitsDb);
-    if (NuZeroFolded() != 0) {
+    if (((int(__fastcall *)(GameSystem *))NuZeroFolded)(&Game) != 0) {
         PadBitsDb = 0;
         PadBits = 0;
     }
@@ -1566,6 +1566,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
     Debug3 = 15.0f;
     if (GameMenuLevel > 0 && DAT_006c9578 == 0) {
         if (SaveBackdropWindow == NULL && theGuiMaker != NULL) {
+            // STRING: BIONICLE 0x5d560c
             SaveBackdropWindow = theGuiMaker->FindWindow("SaveBackdrop", 1);
         }
         if (SaveBackdropWindow != NULL && theGuiMaker != NULL) {

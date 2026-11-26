@@ -746,11 +746,9 @@ void CutSceneController::SetCutsceneWait(char *pcCutsceneWait) {
     CutInfo *&info = theCutSceneManager->LevelCutInfo;
     CutSceneInfo *csi;
 
-    if (info != NULL && info->loaded != 0 && (csi = info->FindCutSceneInfo(pcCutsceneWait)) != NULL) {
-        mpCutsceneWait = csi->GetLevelCutSceneInst((MemoryBuffer &)info->Mem);
-        return;
-    }
-    mpCutsceneWait = NULL;
+    mpCutsceneWait = (info != NULL && info->loaded != 0 && (csi = info->FindCutSceneInfo(pcCutsceneWait)) != NULL)
+                         ? csi->GetLevelCutSceneInst((MemoryBuffer &)info->Mem)
+                         : NULL;
 }
 
 // FUNCTION: BIONICLE 0x41eca0
@@ -783,7 +781,8 @@ void CutSceneManager::LoadFunc(CutInfo *info, int bgload, NUGSCN *levelscene) {
     info->loaded = 1;
     if (Game.MemoryWatchCurrent == NULL || Game.MemoryWatchCurrent->MemUsed != -1) {
         bMemWatch = 0;
-    } else {
+    }
+    if (bMemWatch) {
         // STRING: BIONICLE 0x5c9468
         Game.MemWatchStart("Scenes");
     }
@@ -1424,9 +1423,9 @@ static void CUT_ResetCharacters(instNUGCUTSCENE *icutscene) {
     float startframe;
     unsigned int animix;
 
-    icharsys = icutscene->ichars;
     cutscene = icutscene->cutscene;
     charsys = cutscene->chars;
+    icharsys = icutscene->ichars;
     layerbits = -1;
     for (i = 0; i < charsys->nchars; i++) {
         cutchar = &charsys->chars[i];
@@ -1440,8 +1439,10 @@ static void CUT_ResetCharacters(instNUGCUTSCENE *icutscene) {
         } else {
             wm = mtx;
         }
-        if (cutchar->type == 2) {
-            icutchar->mtxblend = 1.0f;
+        switch (cutchar->type) {
+        case 2:
+            icutchar->frame1 = 1.0f;
+            break;
         }
     }
 }
@@ -1535,7 +1536,9 @@ static void deathShockWave(instNUGCUTSCENE *icutscene, NUGCUTLOCATORSYS *locator
         NuMtxMul((NUMTX *)&mtx, (NUMTX *)&mtx, wm);
     }
     if (SceneMgr != NULL && draw) {
+        // STRING: BIONICLE 0x5c934c
         SetAIMessage(AIMESSAGES, "deathshockwave", 1.0f, NULL);
+        // STRING: BIONICLE 0x5c9398
         SceneMgr->AddShockWave("KillAllAI", *(VuVec *)&((NUMTX *)&mtx)->_30, NULL, 0);
     }
 }

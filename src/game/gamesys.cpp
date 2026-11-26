@@ -1907,7 +1907,7 @@ static void cbEdMemWatch2(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
 // FUNCTION: BIONICLE 0x44fbc0
 static void cbEdMemWatch(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     char line[0x80];
-    char buf[0x84];
+    char buf[0x7c];
     MEMWATCH *top;
     MEMWATCH *p;
     EDUIMENU *sub;
@@ -1931,7 +1931,7 @@ static void cbEdMemWatch(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
         sprintf(line, "%s Size %1.2fM Unnac %1.1fM", top->Parent->Name, (double)((float)used * 9.5367431640625e-07f), (double)((float)(top->Parent->MemUsed - used) * 9.5367431640625e-07f));
     } else {
         // STRING: BIONICLE 0x5ccf34
-        sprintf(line, "Size %1.2fM Free %1.2fM Unnac %1.1fM", (double)((float)DAT_0064ecc4 * 9.5367431640625e-07f), (double)(freeMem * 9.5367431640625e-07f), (double)((float)(((DAT_0064ecd0->intaddr - DAT_0064eccc) - used) + DAT_0064ecc4) * 9.5367431640625e-07f));
+        sprintf(line, "Size %1.2fM Free %1.2fM Unnac %1.1fM", (double)((float)DAT_0064ecc4 * 9.5367431640625e-07f), (double)(freeMem * 9.5367431640625e-07f), (double)((float)(int)(((DAT_0064ecd0->intaddr - DAT_0064eccc) - used) + DAT_0064ecc4) * 9.5367431640625e-07f));
     }
     if (DAT_0064e074 > 0) {
         // STRING: BIONICLE 0x5ccf1c

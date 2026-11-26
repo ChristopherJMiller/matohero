@@ -879,7 +879,7 @@ int NewStatusLegoCount::Process(int Flags) {
             if (SuppressLegoSfx == 0) {
                 PlaySfxByIdAndSetVolume(NewStatSfx[3], NULL, RandomFloat(0.5f, 1.0f));
                 Delay = 10.0f - lego_sfx_rate * ActionAmountSpeed;
-                if (Delay <= 0.0f) {
+                if (!(Delay > 0.0f)) {
                     Delay = 0.0f;
                 }
                 SuppressLegoSfx = (int)Delay;

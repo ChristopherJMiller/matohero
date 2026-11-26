@@ -1089,6 +1089,9 @@ void ToyResidentManager::BgProc(DOWNLOADINFO *Info) {
     PirakaLoadBlocked = 0;
 }
 
+// GLOBAL: BIONICLE 0x600100
+float IDLELOADTIME = 2.0f;
+
 // FUNCTION: BIONICLE 0x424d70
 void ToyResidentManager::BgLoadIdle(DOWNLOADINFO *Info) {
     int Anim = Info->BGParamA;
@@ -1100,8 +1103,8 @@ void ToyResidentManager::BgLoadIdle(DOWNLOADINFO *Info) {
     IdleBufferPntr = IdleBufferStart;
     charbaseLoadAnimationStateId(BodyCharInst[Body]->cd, Anim, &IdleBufferPntr, IdleBufferEnd);
     CurrentSelectedAnimBody = Body;
+    IdleLoadTimer = IDLELOADTIME;
     CurrentSelectedAnimState = Anim;
-    IdleLoadTimer = 2.0f;
 }
 
 // FUNCTION: BIONICLE 0x42a9a0

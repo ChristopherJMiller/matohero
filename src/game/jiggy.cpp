@@ -137,6 +137,7 @@ void JiggyManager::AddJiggy(PUZZLESEGMENT *PuzzleSegment, float HowMuch) {
     int i;
 
     if (!(HowMuch < MinRequestVal) && !(PuzzleSegment->HopScale < 0.1f) && PuzzleSegment->ICut != NULL &&
+        ((instNUGCUTSCENE_s *)PuzzleSegment->ICut)->cutscene != NULL &&
         ((instNUGCUTSCENE_s *)PuzzleSegment->ICut)->cutscene->rigids != NULL &&
         ((instNUGCUTSCENE_s *)PuzzleSegment->ICut)->irigids != NULL) {
         PuzzleSegment->bJiggying = 1;
@@ -159,6 +160,7 @@ void JiggyManager::AddJiggy(PUZZLESEGMENT *PuzzleSegment, float HowMuch) {
                         Rigid = &RigidSys->rigids[i];
                         IRigid = &IRigidSys->irigids[i];
                         if (NuSpecialExistsFn(&IRigid->special) != 0 &&
+                            // STRING: BIONICLE 0x5d2a28
                             NuStrNICmp("NoJib", NuSpecialGetName(&IRigid->special), -1) != 0) {
                             JiggyBit = GetFreeBit();
                             if (JiggyBit != NULL) {
