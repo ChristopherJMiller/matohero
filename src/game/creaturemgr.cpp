@@ -87,7 +87,6 @@ extern "C" int sprintf(char *buffer, const char *format, ...);
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
 extern char *DAT_0064dc80;
-extern int DAT_0063fd18;
 
 void InitBossHearts();
 typedef void NUMTLCREATEVARIANTS3(NUMTL *forced, unsigned int *shaders, int n);
@@ -1095,7 +1094,7 @@ void CreatureManager::Reset() {
     KamikazeeActive = 0;
     KamikazeeTime = 0.0f;
     InitAICreatures(*(AISYS_s **)(DAT_0064dc80 + 0x10));
-    DAT_0063fd18 = 0;
+    CurrentBoss = NULL;
     m_LOSCreatures[0] = NULL;
     m_LOSCreatures[1] = NULL;
     m_LOSPath = 0;
@@ -1218,7 +1217,7 @@ CreatureManager::CreatureManager() {
     DAT_00608f10 = 0x20;
     KamikazeeActive = 0;
     KamikazeeTime = 0.0f;
-    DAT_0063fd18 = 0;
+    CurrentBoss = NULL;
     Type = TT_CHARACTERMANAGER;
     theCreatureManager = this;
     // STRING: BIONICLE 0x5c9298

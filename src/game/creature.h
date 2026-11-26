@@ -226,7 +226,9 @@ struct Creature {
     /* 0x0bc */ float ai_scriptparams[4];
     char pad_0cc[0x16c - 0xcc];
     /* 0x16c */ void *ai_opponent; /* in the AI packet; cleared with Opponent */
-    char pad_170[0x28];
+    char pad_170[0x188 - 0x170];
+    /* 0x188 */ NUVEC ai_goalp; /* ai.goalp */
+    /* 0x194 */ float ai_goalr; /* ai.goalr */
     /* 0x198 */ NUVEC ai_movep; /* ai.movep */
     char pad_1a4[0x14];
     /* 0x1b8 */ unsigned char AiIndex; /* into the AI system's creatures; 0xff for none */
@@ -236,7 +238,9 @@ struct Creature {
     /* 0x1e0 */ NUVEC AiLocatorPos; /* ailocator.pos */
     char pad_1ec[0x244 - 0x1ec];
     /* 0x244 */ void *ai_respawn_locator; /* ai.respawn_locator (AILOCATOR *) */
-    char pad_248[0x28c - 0x248];
+    char pad_248[0x274 - 0x248];
+    /* 0x274 */ NUVEC *ai_facepos; /* ai.facepos */
+    char pad_278[0x28c - 0x278];
     /* 0x28c */ int ai_n_times_spawned; /* ai.n_times_spawned */
     char pad_290[0x2a0 - 0x290];
     /* 0x2a0 */ char AiLocatorMem[0x3c]; /* AILOCATOR (PS2: ailocator) */
@@ -505,6 +509,9 @@ struct Creature {
     int SidorakProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
     int NidhikiProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
 };
+
+/* The boss creature the Process members above are running (set on their first call; Reset clears it). */
+extern Creature *CurrentBoss;
 
 /* The creature list (PS2: CreatureList, a CSListHeader<Creature>). */
 struct CreatureList {

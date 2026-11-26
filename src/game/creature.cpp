@@ -101,6 +101,9 @@ float KAMDAMTIME2 = 30.0f;
 // GLOBAL: BIONICLE 0x5f9a54
 float KAMTARTIME2 = 30.0f;
 
+// GLOBAL: BIONICLE 0x63fd18
+Creature *CurrentBoss;
+
 extern int HitTargetBufferUsed;
 extern int ColliderBufferUsed;
 extern int DAT_0063fd24; /* creatures on screen this frame (ProcessMove resets it) */
