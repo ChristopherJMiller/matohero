@@ -682,10 +682,10 @@ void FaceResidentManager::ProcessEvenWhenPaused() {
 
     if (Parent->Toy.PirakaBufferStage == 3) {
         RequestAttrib[6] = CHARATTR_FACE(&DAT_0063a7c0[Parent->Toy.RequestPirakaCharacterIndx]);
-        Info.Func = DownloadManager::BGPostRequestCallback;
         Info.BGAction = 1;
         Info.BGParamA = 0;
         Info.BGParamB = 0;
+        Info.Func = DownloadManager::BGPostRequestCallback;
         TheDownloadManager->BGPostRequest(1, &Info);
     }
     if (DAT_0064e478 != 0 && ConsoleId == -1) {
@@ -699,10 +699,10 @@ void SpineResidentManager::ProcessEvenWhenPaused() {
 
     if (Parent->Toy.PirakaBufferStage == 2) {
         RequestAttrib = CHARATTR_SPINE(&DAT_0063a7c0[Parent->Toy.RequestPirakaCharacterIndx]);
-        Info.Func = DownloadManager::BGPostRequestCallback;
         Info.BGAction = 2;
         Info.BGParamA = 0;
         Info.BGParamB = 0;
+        Info.Func = DownloadManager::BGPostRequestCallback;
         TheDownloadManager->BGPostRequest(1, &Info);
     }
 }
@@ -944,10 +944,10 @@ void WeaponResidentManager::LoadAll() {
             Attrib = CHARATTR_WEAPON(Char, Level);
             PermWeap[i].RequestAttrib = Attrib;
             if (Attrib != NULL && Attrib != PermWeap[i].CurrentAttrib && Attrib->CharDef != NULL) {
-                Info.Func = DownloadManager::BGPostRequestCallback;
                 Info.BGAction = 4;
                 Info.BGParamA = TheProfile.GetToaWeaponLevel(i);
                 Info.BGParamB = i;
+                Info.Func = DownloadManager::BGPostRequestCallback;
                 TheDownloadManager->BGPostRequest(4, &Info);
             }
         }

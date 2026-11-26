@@ -269,11 +269,10 @@ static void *Condition_InContextMoveInit(AISYS *aisys, char *arg) {
 
     if (DAT_006517c0 != NULL && DAT_006517c0->NumContextMove != 0 && arg != NULL) {
         cm = DAT_006517c0->ContextMoveData;
-        for (i = 0; i < DAT_006517c0->NumContextMove; i++) {
+        for (i = 0; i < DAT_006517c0->NumContextMove; i++, cm++) {
             if (NuStrICmp(DAT_006517c0->ContextMoveData[i].Name, arg) == 0) {
                 return cm;
             }
-            cm++;
         }
     }
     return NULL;
@@ -2106,7 +2105,8 @@ GAMEACT(BossHit) {
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "creature=");
             if (c != NULL) {
-                cr = theCreatureManager->FindNamedCreature(c + NuStrLen("creature="));
+                c += NuStrLen("creature=");
+                cr = theCreatureManager->FindNamedCreature(c);
             }
         }
         if (cr != NULL) {
@@ -2559,7 +2559,8 @@ GAMEACT(PlayerFaceCreature) {
             // STRING: BIONICLE 0x5cc17c
             c = NuStrIStr(params[i], "creature=");
             if (c != NULL) {
-                cr = theCreatureManager->FindNamedCreature(c + NuStrLen("creature="));
+                c += NuStrLen("creature=");
+                cr = theCreatureManager->FindNamedCreature(c);
             }
             // STRING: BIONICLE 0x5cc804
             if (NuStrIStr(params[i], "boss") != NULL) {
@@ -2638,12 +2639,14 @@ GAMEACT(PrintToScreen) {
             c = NuStrIStr(params[i], "index");
             if (c != NULL) {
                 // STRING: BIONICLE 0x5cc7b8
-                AI_PRINT_INDEX = (int)AIParamToFloatEx(ai, processor, c + NuStrLen("index="));
+                c += NuStrLen("index=");
+                AI_PRINT_INDEX = (int)AIParamToFloatEx(ai, processor, c);
             } else {
                 // STRING: BIONICLE 0x5cc12c
                 c = NuStrIStr(params[i], "time=");
                 if (c != NULL) {
-                    AI_PRINT_TIMER = (float)(int)AIParamToFloatEx(ai, processor, c + NuStrLen("time="));
+                    c += NuStrLen("time=");
+                    AI_PRINT_TIMER = (float)(int)AIParamToFloatEx(ai, processor, c);
                 }
             }
         }
@@ -3148,11 +3151,11 @@ GAMEACT(Defend) {
     } else if (Mode == 3) {
         LastTime = DAT_0064ebb4 - cr->TimeLastTargeted;
     }
-    if (LastHitTime <= LastTime) {
-        return 1;
+    if (LastHitTime > LastTime) {
+        cr->CPad.defend = 1;
+        return 0;
     }
-    cr->CPad.defend = 1;
-    return 0;
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x4408e0
@@ -3272,12 +3275,14 @@ GAMEACT(MsgController) {
             // STRING: BIONICLE 0x5cc6a8
             pC = NuStrIStr(params[i], "area1=");
             if (pC != NULL) {
-                pArea1 = AISysFindArea(aisys, pC + NuStrLen("area1="));
+                pC += NuStrLen("area1=");
+                pArea1 = AISysFindArea(aisys, pC);
             } else {
                 // STRING: BIONICLE 0x5cc6a0
                 pC = NuStrIStr(params[i], "area2=");
                 if (pC != NULL) {
-                    pArea2 = AISysFindArea(aisys, pC + NuStrLen("area2="));
+                    pC += NuStrLen("area2=");
+                    pArea2 = AISysFindArea(aisys, pC);
                 } else {
                     // STRING: BIONICLE 0x5cc698
                     pC = NuStrIStr(params[i], "cond=");

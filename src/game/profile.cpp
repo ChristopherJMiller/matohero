@@ -1045,9 +1045,10 @@ void Profile::MemStateReadCharacterUnlocks(NUFILE Fh, PHDR *PHdr, int *Initialis
     int i;
     int j;
     int k;
-    LOCKITEM *LockItem = &CharLocks[0][0];
+    LOCKITEM *LockItem;
 
     if (PHdr->SubVersion >= 2) {
+        LockItem = &CharLocks[0][0];
         for (i = 0; i < 6; i++) {
             for (j = 0; j < 6; j++) {
                 LockItem->NumRequirementsNeeded = NuFileReadChar(Fh);
@@ -1065,6 +1066,7 @@ void Profile::MemStateReadCharacterUnlocks(NUFILE Fh, PHDR *PHdr, int *Initialis
             }
         }
     } else {
+        LockItem = &CharLocks[0][0];
         for (i = 0; i < 6; i++) {
             for (j = 0; j < 6; j++) {
                 LockItem->NumRequirementsNeeded = 5;
@@ -1108,9 +1110,10 @@ void Profile::MemStateReadMaskUnlocks(NUFILE Fh, PHDR *PHdr, int *Initialised) {
     int i;
     int j;
     int k;
-    LOCKITEM *LockItem = &MaskLocks[0][0];
+    LOCKITEM *LockItem;
 
     if (PHdr->SubVersion >= 2) {
+        LockItem = &MaskLocks[0][0];
         for (i = 0; i < 10; i++) {
             for (j = 0; j < 10; j++) {
                 LockItem->NumRequirementsNeeded = NuFileReadChar(Fh);
@@ -1128,6 +1131,7 @@ void Profile::MemStateReadMaskUnlocks(NUFILE Fh, PHDR *PHdr, int *Initialised) {
             }
         }
     } else {
+        LockItem = &MaskLocks[0][0];
         for (i = 0; i < 10; i++) {
             for (j = 0; j < 10; j++) {
                 LockItem->NumRequirementsNeeded = 1;

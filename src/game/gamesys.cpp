@@ -1426,7 +1426,7 @@ static void CharacterAbilityUpgradesMenu(EDUIMENU *menu, EDUIITEM *item, unsigne
 static void PirakaUnlockToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     TheProfile.SetPirakaUnlocked(item->uval, TheProfile.GetPirakaUnlocked(item->uval) == 0);
     if (DAT_00652cbc != NULL) {
-        if ((item->uval == 6 && TheProfile.GetPirakaUnlocked(6) != 0) || Game.LevelsAvailable->LevelType[Game.LevelsAvailable->CurrentLevelSlot] - 3 == item->uval) {
+        if ((item->uval == 6 && TheProfile.GetPirakaUnlocked(6) != 0) || item->uval == Game.LevelsAvailable->LevelType[Game.LevelsAvailable->CurrentLevelSlot] - 3) {
             DAT_00652cbc->PickupMask(6, 0);
         }
     }
@@ -2440,8 +2440,8 @@ void GameSystem::Reset() {
     NuRandSeed(0);
     DebrisSetSeed(0);
     NuRandSetSeed(NULL, 0);
-    qseed = 0;
     ValidFirst = 0;
+    qseed = 0;
     TintStrength0 = 0;
     GF(0xadc) = 0;
     GF(0x524) = 0;
@@ -2557,8 +2557,9 @@ void GameSystem::RemoveTempOnly() {
 void GameSystem::AddOnceOnly(VARIPTR *Pntr, VARIPTR *End) {
     // STRING: BIONICLE 0x5cd2a0
     Game.MemWatchStart("Evreser");
-    DAT_0064dd48 = Pntr->intaddr;
-    Pntr->intaddr = ReserveMemSize + DAT_0064dd48;
+    int start = Pntr->intaddr;
+    Pntr->intaddr = ReserveMemSize + start;
+    DAT_0064dd48 = start;
     Game.MemWatchStop();
     // STRING: BIONICLE 0x5cd290
     Game.MemWatchStart("Asses Levels");

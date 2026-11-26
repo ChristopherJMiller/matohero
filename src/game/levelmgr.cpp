@@ -696,10 +696,9 @@ void LevelManager::RenderContextCamera() {
 
     if (DAT_006517c4 != 0) {
         Data = ContextCameraData;
-        for (i = 0; i < NumContextCamera; i++) {
+        for (i = 0; i < NumContextCamera; i++, Data++) {
             DrawSpline(Data->Bounds, 0.2f, 0xffffff, 0xffffff, 1, 2, 2500.0f);
             DrawSpline(Data->Spline, 0.2f, 0xffff, 0xffff, 1, 2, 2500.0f);
-            Data++;
         }
     }
 }
@@ -896,10 +895,9 @@ void LevelManager::RenderCheckpoints() {
 
     if (GF(0x16) != 0) {
         Check = CheckpointData;
-        for (i = 0; i < NumCheckpoints; i++) {
+        for (i = 0; i < NumCheckpoints; i++, Check++) {
             DrawSpline(Check->Bounds, 0.2f, 0xff00ff, 0xff00ff, 1, 3, 90000.0f);
             DrawDebugSphere((VuVec *)Check, 0.4f, 0xffff00, 1, 3, 90000.0f);
-            Check++;
         }
     }
 }
@@ -1002,9 +1000,8 @@ void LevelManager::RenderCharDefAreas() {
 
     if (DAT_0064e480 != 0) {
         Data = CharDefAreaData;
-        for (i = 0; i < NumCharDefAreas; i++) {
+        for (i = 0; i < NumCharDefAreas; i++, Data++) {
             DrawSpline(Data->Bounds, 0.2f, 0xff00ff, 0xff00ff, 1, 2, 2500.0f);
-            Data++;
         }
     }
 }
@@ -1601,11 +1598,11 @@ void DayNightStuff::Render() {
         for (j = 0; j < 4; j++) {
             Alpha[j] = 0.0f;
         }
-        if ((State & 1) == 0) {
-            Alpha[Section] = 1.0f;
-        } else {
+        if (State & 1) {
             Alpha[Section] = StateTimers[State] / LEV->DayTransitions[State];
             Alpha[NextSection] = 1.0f - StateTimers[State] / LEV->DayTransitions[State];
+        } else {
+            Alpha[Section] = 1.0f;
         }
     }
     for (i = 0; i < 10; i++) {

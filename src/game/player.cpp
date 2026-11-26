@@ -779,7 +779,7 @@ void FPSPlayer::AddTheMask(int Character) {
 
     Position = -1;
     for (i = 0; i < 7; i++) {
-        if (TheMasks[i].character == Character) {
+        if (Character == TheMasks[i].character) {
             Position = i;
             break;
         }

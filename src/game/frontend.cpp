@@ -1142,20 +1142,17 @@ void ButtonWall::Load(FENDMEMSLOT *Slot, char *Base, char *FileName) {
     sprintf(Name, "%s\\%s.gsc", *(char **)(DAT_006509e8 + 4), FileName);
     DonorScene = NuGScnRead(&Slot->BufferPntr, Slot->BufferEnd, Name);
     memset(Button, 0, Width * Height * sizeof(NUHSPECIAL));
-    Count = 0;
-    for (j = 0; j < Height; j++) {
-        for (i = 0; i < Width; i++) {
+    for (j = 0, Count = 0; j < Height; j++) {
+        for (i = 0; i < Width; i++, Count++) {
             ButtonScale[Count] = 1.0f;
-            Count++;
         }
     }
     if (DonorScene != NULL) {
         Count = 0;
         for (j = 0; j < Height; j++) {
-            for (i = 0; i < Width; i++) {
+            for (i = 0; i < Width; i++, Count++) {
                 sprintf(Name, "%s%d", Base, Count);
                 NuSpecialFind(DonorScene, &Button[Count], Name, 0);
-                Count++;
             }
         }
         // STRING: BIONICLE 0x5cab88

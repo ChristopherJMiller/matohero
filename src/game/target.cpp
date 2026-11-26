@@ -87,7 +87,7 @@ void TargetManager::RemoveTarget(TargetInfo *target) {
     for (list = 0; list < 2; list++) {
         TargetList = Targets[list];
         for (i = NumTargets[list] - 1; i >= 0; i--) {
-            if (TargetList[i] == target) {
+            if (target == TargetList[i]) {
                 for (j = i; j < NumTargets[list]; j++) {
                     TargetList[j] = TargetList[j + 1];
                 }
@@ -342,9 +342,10 @@ VuVec *GetTargetPos(int TargetId) {
 // FUNCTION: BIONICLE 0x4a7330
 int TargetManager::NumTargetsWithinBounds(BIOSPLINE *Bounds, int CreaturesOnly) {
     int i;
-    int Count = 0;
+    int Count;
     TargetInfo **TargetList = Targets[1 - CurrentTargetList];
 
+    Count = 0;
     for (i = 0; i < NumTargets[1 - CurrentTargetList]; i++) {
         TargetInfo *Target = TargetList[i];
 

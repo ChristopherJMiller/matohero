@@ -516,10 +516,10 @@ void CreatureManager::Initialise(VARIPTR *Buffer, VARIPTR BufferEnd) {
     MTL_I(0xf0) = 0x3f800000;
     MTL_I(0xec) = 0x3f800000;
     NuMtlUpdate(mtl);
+    m_CreatureHitMtl = mtl;
     shaders[0] = mtl->shader_flags | 0x28000;
     shaders[1] = 0x28f09;
     shaders[2] = 0x28f29;
-    m_CreatureHitMtl = mtl;
     ((NUMTLCREATEVARIANTS3 *)NuMtlCreateVariants)(mtl, shaders, 3);
     for (i = 0; i < 32; i++) {
         mtl = NuMtlCreateBuff(1, Buffer, BufferEnd);

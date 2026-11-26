@@ -219,9 +219,9 @@ void CreatureAnimQueue::Remove(int id) {
 // FUNCTION: BIONICLE 0x405c80
 void CreatureAnimQueue::RemoveExpired() {
     int i;
-    int removed = 0;
+    int removed;
 
-    for (i = 0; i < count; i++) {
+    for (i = 0, removed = 0; i < count; i++) {
         if (entries[i].expires <= DAT_0064ebb4) {
             removed++;
         } else {
