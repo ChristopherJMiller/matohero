@@ -181,6 +181,13 @@ struct POIATTACK {
 struct Creature;
 struct PUZZLESEGMENT;
 
+/* One of a creature's look-at joints (PS2: LOOKJOINT; the data is a LOOKJOINTDATA of lev.h). */
+struct CREATURELOOKJOINT {
+    /* 0x0 */ void *Data;
+    char pad_4[4];
+    /* 0x8 */ Creature *Owner;
+};
+
 /* One blip of the radar (PS2: RadarBlip, a CSListLink first: next/prev). */
 struct RadarBlip {
     RadarBlip *next;
@@ -236,17 +243,28 @@ struct Creature {
     char pad_014[4];
     /* 0x018 */ unsigned __int64 m_KnowsAbout;
     /* 0x020 */ creaturedata_s *cdata;
-    char pad_024[0x3c - 0x24];
+    char pad_024[0x30 - 0x24];
+    /* 0x030 */ Creature *ApiOwner;
+    /* 0x034 */ void *ApiAi; /* the APIOBJECT's AI packet (AIPACKET *, at 0xa8 in the creature) */
+    /* 0x038 */ float ApiRadius;
     /* 0x03c */ NUVEC ApiPos; /* the APIOBJECT's pos (the object's position for the AI) */
     /* 0x048 */ NUVEC ApiMin;
     /* 0x054 */ NUVEC ApiMax;
-    char pad_60[0x14];
+    char pad_60[0xc];
+    /* 0x06c */ float StuckTime; /* how long it has tried to move without getting anywhere */
+    /* 0x070 */ unsigned int ApiFlags0; /* the APIOBJECT's flags (bit 0x4000: set by ResetAICreature) */
     /* 0x074 */ unsigned int ApiFlags; /* the APIOBJECT's flags */
-    char pad_78[0x14];
+    char pad_78[0x4];
+    /* 0x07c */ float ApiViewDistance;
+    /* 0x080 */ float ApiHearDistance;
+    /* 0x084 */ float ApiMaxViewHeight;
+    /* 0x088 */ float ApiMinViewHeight;
     /* 0x08c */ short ApiAngY; /* the APIOBJECT's facing */
-    char pad_8e[0x4];
+    char pad_8e[0x2];
+    /* 0x090 */ unsigned char ApiType;
+    /* 0x091 */ char ApiGround;
     /* 0x092 */ char ApiDead; /* APIOBJECT.dead */
-    char pad_93[0x1];
+    /* 0x093 */ unsigned char ApiId; /* the creature's id */
     /* 0x094 */ unsigned short ApiPushPriority; /* APIOBJECT.push_priority */
     /* 0x096 */ short ApiAngZ;
     char pad_98[0x10];
@@ -254,28 +272,60 @@ struct Creature {
     /* 0x0ac */ char *ai_aiscript; /* AISCRIPT *: its scriptparams[k].name at 0x18 + 8 * k */
     char pad_0b0[0xbc - 0xb0];
     /* 0x0bc */ float ai_scriptparams[4];
-    char pad_0cc[0x16c - 0xcc];
+    char pad_0cc[0x158 - 0xcc];
+    /* The AI packet's (AIPACKET) tail, from 0xa8 (ai_base_aiscript is its processor's). */
+    /* 0x158 */ void *ai_apiobj;
+    /* 0x15c */ void *ai_nearest_opponent;
+    /* 0x160 */ float ai_nearest_opponent_range;
+    /* 0x164 */ void *ai_working_nearest_opponent;
+    /* 0x168 */ float ai_working_nearest_opponent_range;
     /* 0x16c */ void *ai_opponent; /* in the AI packet; cleared with Opponent */
-    char pad_170[0x188 - 0x170];
+    /* 0x170 */ float ai_opponent_rng;
+    /* 0x174 */ void *ai_working_opponent;
+    /* 0x178 */ float ai_working_opponent_rng;
+    char pad_17c[4];
+    /* 0x180 */ unsigned __int64 ai_knows_about;
     /* 0x188 */ NUVEC ai_goalp; /* ai.goalp */
     /* 0x194 */ float ai_goalr; /* ai.goalr */
     /* 0x198 */ NUVEC ai_movep; /* ai.movep */
-    char pad_1a4[0x14];
+    /* 0x1a4 */ float ai_mover;
+    /* 0x1a8 */ short ai_insidenodeix;
+    char pad_1aa[0x6];
+    /* 0x1b0 */ unsigned __int64 ai_typemask;
     /* 0x1b8 */ unsigned char AiIndex; /* into the AI system's creatures; 0xff for none */
-    char pad_1b9[0x1f];
+    char pad_1b9[0x3];
+    /* 0x1bc */ unsigned char ai_current_route;
+    /* 0x1bd */ unsigned char ai_next_route;
+    /* 0x1be */ unsigned char ai_state;
+    /* 0x1bf */ unsigned char ai_x1bf;
+    char pad_1c0[0x10];
+    /* 0x1d0 */ AIGROUP_s *ai_group;
+    /* 0x1d4 */ unsigned char ai_groupix; /* its place in the group's members */
+    /* 0x1d5 */ unsigned char ai_formx; /* the creature's place in its group's formation */
+    /* 0x1d6 */ unsigned char ai_formz;
+    char pad_1d7[1];
     /* 0x1d8 */ void *ai_area; /* ai.area (AIAREA *) */
     /* 0x1dc */ void *ai_locator; /* ai.locator (AILOCATOR *) */
     /* 0x1e0 */ NUVEC AiLocatorPos; /* ailocator.pos */
-    char pad_1ec[0x244 - 0x1ec];
+    /* 0x1ec */ int ai_pathinfo[6]; /* AIPATHINFO */
+    char pad_204[0x218 - 0x204];
+    /* 0x218 */ int ai_x218;
+    char pad_21c[4];
+    /* 0x220 */ int ai_x220;
+    char pad_224[0x244 - 0x224];
     /* 0x244 */ void *ai_respawn_locator; /* ai.respawn_locator (AILOCATOR *) */
     char pad_248[0x274 - 0x248];
     /* 0x274 */ NUVEC *ai_facepos; /* ai.facepos */
-    char pad_278[0x28c - 0x278];
+    /* 0x278 */ unsigned int ai_flags; /* bit 7: aicreat flag 1; bit 17 set on reset */
+    char pad_27c[0x284 - 0x27c];
+    /* 0x284 */ int ai_abilities;
+    char pad_288[0x4];
     /* 0x28c */ int ai_n_times_spawned; /* ai.n_times_spawned */
     char pad_290[0x2a0 - 0x290];
     /* 0x2a0 */ char AiLocatorMem[0x3c]; /* AILOCATOR (PS2: ailocator) */
     /* 0x2dc */ void *aispline; /* BIOSPLINE * */
-    char pad_2e0[0x428 - 0x2e0];
+    /* 0x2e0 */ char RtlDataMem[0x144]; /* RTLDATA (PS2: rtl) */
+    /* 0x424 */ int field_424;
     /* 0x428 */ int room_id;
     /* 0x42c */ int on_screen;
     /* 0x430 */ int Set; /* the creature set it belongs to */
@@ -303,9 +353,13 @@ struct Creature {
     /* 0x5d0 */ RigidBody *Body;
     char pad_5d4[0x5e0 - 0x5d4];
     /* 0x5e0 */ __declspec(align(16)) char TerrCharMem[0x210]; /* TerrainCharacter */
-    char pad_7f0[0x44];
+    /* 0x7f0 */ VuMtx FacingMtx;
+    char pad_830[0x4];
     /* 0x834 */ short Facing;
-    char pad_836[0x36];
+    char pad_836[0x2];
+    /* 0x838 */ short FacingGoal;
+    char pad_83a[0x2];
+    /* 0x83c */ CREATURELOOKJOINT LookJoints[4];
     /* 0x86c */ short AnimTurn;
     char pad_86e[0x2];
     /* 0x870 */ PushVec PushVel;
@@ -321,11 +375,13 @@ struct Creature {
     /* 0x940 */ float TimeLastHit;
     /* 0x944 */ float TimeLastShotAt;
     /* 0x948 */ float TimeLastTargeted;
-    char pad_94c[0x8];
+    /* 0x94c */ float DamageFlashTime;
+    /* 0x950 */ int DamageFlashHits;
     /* 0x954 */ Creature *KilledBy;
-    char pad_958[0x8];
+    /* 0x958 */ float DeathTime;
+    /* 0x95c */ int DeathFallMode;
     /* 0x960 */ int DeathAnimState;
-    char pad_964[0x4];
+    /* 0x964 */ float DeathCycleTime;
     /* 0x968 */ CreatureAnimQueue AnimQueue;
     /* 0xaec */ int AnimSet;
     /* 0xaf0 */ int AnimSetAuto;
@@ -348,10 +404,13 @@ struct Creature {
     /* 0xd80 */ NUVEC *JumpToPos;
     char pad_d84[0x8];
     /* 0xd8c */ float CruisingHeight;
-    char pad_d90[0x8];
+    /* 0xd90 */ float CruisingHeightBob;
+    char pad_d94[0x4];
     /* 0xd98 */ int MovementMode;
     /* 0xd9c */ int ContextMove;
-    char pad_da0[0x30];
+    char pad_da0[0x10];
+    /* 0xdb0 */ VuVec AimUp; /* starts as v010 */
+    char pad_dc0[0x10];
     /* 0xdd0 */ VuVec TargVel;
     /* 0xde0 */ void *HiddenNode; /* AIPATHNODE * */
     /* 0xde4 */ Creature *Opponent;
@@ -359,23 +418,25 @@ struct Creature {
     /* 0xe24 */ float OpponentLockTime;
     /* 0xe28 */ float OpponentLOSTime;
     /* 0xe2c */ float AimTime;
-    /* 0xe30 */ void *ContactDamage; /* POIDODAMAGEDATA * */
-    char pad_e34[0x4];
+    /* 0xe30 */ POIDODAMAGEDATA *ContactDamage;
+    /* 0xe34 */ int ContactDamageHits;
     /* 0xe38 */ float ContactDamageTime;
     /* 0xe3c */ Creature *LastTouched;
     /* 0xe40 */ float ClampTurnSpeed;
     /* 0xe44 */ float SpeedOverride;
     /* 0xe48 */ int FireCount;
-    char pad_e4c[0xe90 - 0xe4c];
+    char pad_e4c[0xe80 - 0xe4c];
+    /* 0xe80 */ VuVec ShieldOffset; /* where the shield sits, from the creature's feet */
     /* 0xe90 */ int ShieldVfxHandle;
-    char pad_e94[0x8];
+    /* 0xe94 */ int ShieldHitVfxHandle;
+    /* 0xe98 */ float ShieldHitTime;
     /* 0xe9c */ int ForceShieldInvisible;
     char pad_ea0[0x10];
     /* 0xeb0 */ float ShowHealthTimer;
     /* 0xeb4 */ float OffPathTime;
     /* 0xeb8 */ float MutterSFXTime;
     /* 0xebc */ float HitSFXTime;
-    char pad_ec0[0x4];
+    /* 0xec0 */ float NextHitTime;
     /* 0xec4 */ float TimeSinceLastOnHit;
     /* 0xec8 */ float MaxOnHitFrequency;
     /* 0xecc */ void *PickupLocator; /* AILOCATOR * */
@@ -423,6 +484,8 @@ struct Creature {
     unsigned int NoRadarBlip : 1;
     unsigned int TurnWithoutAnim : 1;
     unsigned int Flags1Rest : 25;
+    /* 0xf28 */ int FootWaterFx[2]; /* debris effect pages for a foot in water (-1 for none) */
+    /* 0xf30 */ int FrozenVFX;
 
     /* The terrain character's matrix translation (TerrChar.Mtx._30). */
     VuVec &GetPos() {
@@ -437,12 +500,14 @@ struct Creature {
     }
     Creature(int id, int isplayer);
     ~Creature();
-    void ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, int creature_set);
+    void ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set);
     void MagnetiseToPoint(VuMtx *Mtx);
     void Kamikazee();
     int ManageAiState();
+    void GenerateLegoParts();
+    void ProcessShieldHit();
     void ResetAICreature(AISYS_s *aisys);
-    void ApplyContactDamage(Creature *Aggressor, void *DamageParams);
+    void ApplyContactDamage(Creature *Aggressor, POIDODAMAGEDATA *DamageParams);
     int GetParam(char *name, float *param);
     void SetAiScriptParams();
     void UpdateMagnetised();
@@ -459,6 +524,11 @@ struct Creature {
     void *FindHiddenNode();
     void UpdateHiddenNode();
     void ChooseOpponent();
+    int CanSeeOpponent(Creature *other, float dist, VuVec &dv);
+    void TargetDamage(int Damage, int DamageType, int HitLocation, TargetInfo *Aggressor, int Flags, VuVec *Impulse);
+    void HitTargetDamage(HITTARGET *Hit, int Damage, int DamageType, int HitLocation, TargetInfo *Aggressor, int Flags, VuVec *Impulse);
+    static void TargetDamageCallback(TargetInfo *Who, int DamageAmount, int DamageType, int SubTargetId, TargetInfo *Aggressor, int Flags, VuVec *Impulse);
+    static void HitTargetDamageCallback(TargetInfo *Who, int DamageAmount, int DamageType, int SubTargetId, TargetInfo *Aggressor, int Flags, VuVec *Impulse);
     void UpdateTargVel();
     void UpdateAiPad();
     void UpdateAnimState();
@@ -479,7 +549,6 @@ struct Creature {
     int GetHitAnim(int flags);
     void GetDeathAnim(int flags, int &deathanim, int &fallanim, float &cycletime);
     VuVec GetFootPos();
-    void TargetDamage(int Damage, int DamageType, int HitLocation, TargetInfo *Aggressor, int Flags, VuVec *Impulse);
     void GetAimDirection(VuVec &FirePos, int BulletType, float Delay, VuVec &vAimDirOut);
     void GetFootMtx(VuMtx *Mtx);
     int IsInvulnerable();

@@ -1,0 +1,2 @@
+// GLOBAL: BIONICLE 0x63fd38
+float DAT_0063fd38;

@@ -756,7 +756,7 @@ void Creature::SetShieldEffectCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHA
 // FUNCTION: BIONICLE 0x4166e0
 void Creature::SetDoDamageCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
     if (Data != NULL) {
-        ((Creature *)Data)->ContactDamage = poi->data;
+        ((Creature *)Data)->ContactDamage = (POIDODAMAGEDATA *)poi->data;
     }
 }
 

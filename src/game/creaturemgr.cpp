@@ -22,32 +22,10 @@ int LookupDebrisEffectPage(char *name, char pageid);
 #include "Engine/DynoScene.h"
 #include "Geoms/KdTerrain.h"
 #include "nuvec.h"
+#include "aicreat.h"
 
 /* game/creaturemgr.cpp (PC 0x419ad0-0x41d330; PS2: Bionicle.ps2/creaturemgr.cpp). */
 
-/* The AI system's creature list (gameapi/ai/aisys, not includable next to the game headers'
- * forward declarations of AIMESSAGE and AIAREA): only what this file reads. */
-struct AICREATURE {
-    char name[16];
-    char scriptname[16];
-    NUVEC pos;
-    char pad_2c[0x4c - 0x2c];
-    /* 0x4c */ unsigned char set;
-    char pad_4d;
-    /* 0x4e */ short aitype;
-    char pad_50[0x74 - 0x50];
-    /* 0x74 */ char *activate_area; /* AIAREA * */
-    /* 0x78 */ void *area;
-    /* 0x7c */ void *locator;
-    /* 0x80 */ void *respawn_locator;
-    char pad_84;
-    /* 0x85 */ char min_n_respawns;
-    /* 0x86 */ char max_n_respawns;
-    /* 0x87 */ unsigned char activate_type;
-    /* 0x88 */ float min_t_respawn;
-    /* 0x8c */ float max_t_respawn;
-    char pad_90[0xa4 - 0x90];
-};
 /* The path system's nodes (AIPATHSYS, AIPATH, AIPATHNODE of gameai/aisys): the LOS checks
  * walk them. */
 struct LOSPATHNODE {
