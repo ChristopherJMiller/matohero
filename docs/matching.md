@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An empty constructor the original's linker folded into another one**: declare it only, and
+  alias it with `#pragma comment(linker, "/alternatename:??0X@@QAE@XZ=??0VuVec@@QAE@XZ")`;
+  a body in the same file lets the compiler drop the vector-constructor-iterator call, and a
+  body in a separate file has no original address for the hook (`LoadMtx`).
+- **A global the original never caches is `volatile`** (`mov eax, [g]; inc eax; mov [g], eax`,
+  repeated `cmp [g], imm`): `LoadingScreenLoop` 83% to 98%; every extern must say volatile too.
+- **`#pragma pointers_to_members(full_generality, multiple_inheritance)` before the class's
+  first declaration** gives the original's `this += adj` member-pointer calls
+  (`Creature::UpdateWeapon` 67% to 80%).
 - **`if (vol != Pref)` stores the float to a dead argument slot and reloads it; `if (Pref !=
   vol)` keeps it on the FPU stack**: put the local's side first (`GUI_SFXVolProcess`).
 - **`x->p->f = Call()` loads `p` after the call; `T *b = x->p; b->f = Call();` before it**

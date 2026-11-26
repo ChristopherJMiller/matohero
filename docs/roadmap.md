@@ -2528,6 +2528,27 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       charbase and the AI system read; the workers had called them Char*/Ai*); `CmdLineLevel`
       Game+0x670.
 
+- [ ] `game/LoadingScreen.cpp` part 4 (a Sonnet worker): `LoadingScreenLoop` 83% to effective
+      (`DAT_006518d8` is volatile), `GoldCanisters::Render` 94%, `LoadingScreenLoop_MainIntro`
+      `0x47faa0` 88% and `NewStatusBoss3D::Render` 56% written; `MtxMul` `0x47f420` 88% (the
+      matrix-helper sum order again). The LOADITEM intro table (`CurrentLoadItem` `0x604dec`,
+      `LoadOrder_PC` `0x605160`). `LoadMtx`'s empty constructor is an `/alternatename` alias
+      of VuVec's (`0x48b330`, folded in the original; a body in the same file would drop the
+      vector-constructor-iterator call). The merge pointed the intro's four cleared globals
+      at GuiGame's `TooltipIcon*` (`0x65081c`–`0x650828`). Left: `DrawLoadingPiraka`
+      `0x481880`, `LoadingScreenLoop_NewStatus` `0x4841e0`, the near-misses.
+- [ ] `game/creature.cpp` part 5 (a Sonnet worker): 8 more exact (`CreatureList::Add`,
+      `ApplyContactDamage`, `GetAimDirection`, `ManageAiState`, `HitTargetDamage`, the two
+      damage callbacks, `ProcessShieldHit` (names ours for the unnamed four)); written:
+      `ResetAICreature` 97%, `TargetDamage` 92%, `CanSeeOpponent` 86%, the constructor 75%,
+      `GenericDamage` 74%, `UpdateTerrChar` 72%, `UpdateAiPad` 69%, `ResetDynamicCreature`
+      65%, `ChooseOpponent` 62%, `FindHiddenNode` 53%, `CheckFeetInWater` 38%,
+      `GetShieldMtx` 36%; `UpdateWeapon` 80% (`#pragma pointers_to_members(full_generality,
+      multiple_inheritance)` before the first `struct Creature;`). aicreat.h: `AICREATURE`,
+      `AILOCATOR`. Left: `UpdateAiJump`, `UpdateAnimState`, `DefaultAttack`, `SweepAttack`,
+      `NewDefaultMove`, `Render` `0x40b210`, `GenerateLegoParts` `0x40d5e0` (stub), the
+      near-misses, `0x404020`–`0x404860`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

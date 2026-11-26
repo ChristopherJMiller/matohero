@@ -369,10 +369,13 @@ static short PIRAKAPREVIEWANGSYC[4] = {0x1000, 0x5800, -0x6800, -0x1000};
 static short PIRAKADRAWANGX;
 
 /* A matrix with a constructor: the PS2's VuMtx array locals get a vector constructor
- * iterator (the empty constructor 0x48b330). */
+ * iterator (the empty constructor 0x48b330). The constructor is only declared here: an empty
+ * body in this file would let the compiler drop the iterator call, and the original's linker
+ * folded it into VuVec's empty constructor, so the symbol is an alias of that one. */
 struct LoadMtx : VuMtx {
     LoadMtx();
 };
+#pragma comment(linker, "/alternatename:??0LoadMtx@@QAE@XZ=??0VuVec@@QAE@XZ")
 
 /* The background load's ack function: the load has finished. */
 // FUNCTION: BIONICLE 0x47f5a0
