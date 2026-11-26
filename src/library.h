@@ -67,6 +67,9 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5b5820
 // strstr
 
+// LIBRARY: BIONICLE 0x5b58c0
+// strrchr
+
 /* d3dx9_30.dll's import thunks (the D3DX headers don't declare dllimport, so calls go
  * through a jmp to the import). Addresses from the jmp's import slot. */
 // LIBRARY: BIONICLE 0x587dc2

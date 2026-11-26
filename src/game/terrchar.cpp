@@ -39,31 +39,6 @@ extern float CALCPOW_0_3f;
 #define DrawDebugSphere2 ((void (*)(VuMtx *, float, int, int, int, float))NuEmptyFolded)
 
 /* A segment of a collision spline near the player (PS2: TERRSEGMENT). */
-struct COLLSPLINE {
-    VuVec Min;
-    VuVec Max;
-    int NumPoints;
-    char *Name;
-    void *Shootable;
-    void *Puzzle;
-    void *Message;
-    VuVec *Points;
-    VuVec *SegMin;
-    VuVec *SegMax;
-    VuVec *SegTan;
-    unsigned char *EndFlags;
-    unsigned int PuzzleTurnOn : 1;
-    unsigned int NotWater : 1;
-    unsigned int OnlyWater : 1;
-    unsigned int NotFire : 1;
-    unsigned int OnlyFire : 1;
-    unsigned int NotClimb : 1;
-    unsigned int OnlyClimb : 1;
-    unsigned int TwoD : 1;
-    unsigned int Damage : 1;
-    int SourceType;
-};
-
 struct TERRSEGMENT {
     VuVec A;
     VuVec B;

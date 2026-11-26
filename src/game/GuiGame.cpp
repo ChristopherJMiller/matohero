@@ -99,7 +99,7 @@ static int NumHelpLines;
 
 /* The start text's fade. */
 // GLOBAL: BIONICLE 0x650854
-static float StartTextFade;
+float StartTextFade; /* GameSystem::Process counts it down too */
 
 /* The level name the level select shows. */
 // GLOBAL: BIONICLE 0x650924

@@ -1208,3 +1208,762 @@ float *GetLiveCalcPowAddress(char *name) {
     }
     return (float *)Id;
 }
+
+/* The other multipliers in CalcFrameTimes's family (the stubs held them as placeholders). */
+// GLOBAL: BIONICLE 0x69a854
+float CALCPOW_0_01f;
+
+// GLOBAL: BIONICLE 0x69a858
+float CALCPOW_0_02f;
+
+// GLOBAL: BIONICLE 0x69a9d0
+float CALCPOW_0_04f;
+
+// GLOBAL: BIONICLE 0x69a874
+float CALCPOW_0_06f;
+
+// GLOBAL: BIONICLE 0x69a9c8
+float DAT_0069a9c8; /* CALCPOW_0_07 */
+
+// GLOBAL: BIONICLE 0x69a9ac
+float CALCPOW_0_08f;
+
+// GLOBAL: BIONICLE 0x69aa74
+float CALCPOW_0_09f;
+
+// GLOBAL: BIONICLE 0x69aa20
+float CALCPOW_0_11f;
+
+// GLOBAL: BIONICLE 0x69a9bc
+float DAT_0069a9bc; /* CALCPOW_0_15 */
+
+/* Frame-time derived values (PS2: FRAMESCALE and friends). */
+// GLOBAL: BIONICLE 0x69aa64
+float FrameAccelBase;
+
+// GLOBAL: BIONICLE 0x69aa90
+float FrameAccel;
+
+// GLOBAL: BIONICLE 0x69a9f4
+float FrameAccelSqr;
+
+// GLOBAL: BIONICLE 0x69aa14
+float FrameTimeScale; /* zero: off */
+
+// GLOBAL: BIONICLE 0x69a998
+int FramesPerSecond;
+
+// GLOBAL: BIONICLE 0x69aa58
+float FRAMESCALE;
+
+// GLOBAL: BIONICLE 0x69a9ec
+float FrameScaleFps;
+
+// GLOBAL: BIONICLE 0x69a9a8
+float ONEOVERFRAMESCALE;
+
+// GLOBAL: BIONICLE 0x69aa18
+float FrameTimeBase;
+
+// GLOBAL: BIONICLE 0x69aa54
+float FrameTimeBaseScaled;
+
+// GLOBAL: BIONICLE 0x69a9e0
+float DAT_0069a9e0; /* ONEOVERFRAMETIME */
+
+// GLOBAL: BIONICLE 0x69a9c4
+float FrameTimeFixed;
+
+// GLOBAL: BIONICLE 0x69aa50
+float OneOverFrameTimeFixed;
+
+// GLOBAL: BIONICLE 0x69aabc
+float FRAMESCALE2;
+
+#define CALC_POW(var, k) var = 1.0f - 1.0f / NuPow(2.0f, FRAMETIME * (k))
+
+// FUNCTION: BIONICLE 0x4a2820
+void CalcFrameTimes() {
+    float NumFrames;
+
+    if (Game.IntoLevelTime < 1.0f && FRAMETIME > 0.1f) {
+        FRAMETIME = 0.1f;
+    } else if (FRAMETIME > 0.5f) {
+        FRAMETIME = 0.5f;
+    }
+    NumFrames = FRAMETIME * 60.0f;
+    FrameAccel = FrameAccelBase * NumFrames * NumFrames;
+    FrameAccelSqr = FrameAccel * FrameAccel;
+    if (FrameTimeScale != 0.0f) {
+        FRAMETIME = FrameTimeScale * FRAMETIME;
+    }
+    CALCPOW_0_0f = 1.0f;
+    CALC_POW(CALCPOW_0_02f, 100.0f);
+    CALC_POW(CALCPOW_0_01f, 50.0f);
+    CALC_POW(CALCPOW_0_03f, 33.333336f);
+    CALC_POW(CALCPOW_0_04f, 25.0f);
+    CALC_POW(CALCPOW_0_05f, 20.0f);
+    CALC_POW(CALCPOW_0_06f, 16.666668f);
+    CALC_POW(DAT_0069a9c8, 14.285714f);
+    CALC_POW(CALCPOW_0_075f, 13.333333f);
+    CALC_POW(CALCPOW_0_08f, 12.5f);
+    CALC_POW(CALCPOW_0_09f, 11.111111f);
+    CALC_POW(CALCPOW_0_1f, 10.0f);
+    CALC_POW(CALCPOW_0_11f, 9.090909f);
+    CALC_POW(CALCPOW_0_125f, 8.0f);
+    CALC_POW(DAT_0069a9bc, 6.6666665f);
+    CALC_POW(CALCPOW_0_2f, 5.0f);
+    CALC_POW(CALCPOW_0_25f, 4.0f);
+    CALC_POW(CALCPOW_0_3f, 3.3333333f);
+    CALC_POW(CALCPOW_0_4f, 2.5f);
+    CALCPOW_0_5f = 1.0f - 1.0f / NuPow(2.0f, FRAMETIME + FRAMETIME);
+    CALC_POW(CALCPOW_0_75f, 1.3333334f);
+    CALCPOW_1_0f = 1.0f - 1.0f / NuPow(2.0f, FRAMETIME);
+    CALC_POW(CALCPOW_1_5f, 0.6666667f);
+    CALC_POW(CALCPOW_2_0f, 0.5f);
+    CALC_POW(CALCPOW_3_0f, 0.33333334f);
+    CALC_POW(CALCPOW_4_0f, 0.25f);
+    FrameScaleFps = (float)FramesPerSecond * NumFrames;
+    FRAMESCALE = NumFrames;
+    if (NumFrames == 0.0f) {
+        ONEOVERFRAMESCALE = 1.0f;
+    } else {
+        ONEOVERFRAMESCALE = 1.0f / NumFrames;
+    }
+    FrameTimeBaseScaled = FrameTimeBase * NumFrames;
+    if (FRAMETIME == 0.0f) {
+        DAT_0069a9e0 = 1.0f;
+    } else {
+        DAT_0069a9e0 = 1.0f / FRAMETIME;
+    }
+    FrameTimeFixed = FRAMETIME * 65536.0f;
+    if (FrameTimeFixed != 0.0f) {
+        OneOverFrameTimeFixed = 1.0f / FrameTimeFixed;
+    } else {
+        OneOverFrameTimeFixed = 1.0f;
+    }
+    FRAMESCALE2 = NumFrames;
+}
+
+/* SetPalNtsc's tables: the seek decay factors per frame rate and their working copies
+ * (names are placeholders). */
+// GLOBAL: BIONICLE 0x69aa48
+int DAT_0069aa48;
+
+// GLOBAL: BIONICLE 0x69a87c
+int DAT_0069a87c;
+
+// GLOBAL: BIONICLE 0x69a9f8
+int DAT_0069a9f8;
+
+// GLOBAL: BIONICLE 0x69a984
+int DAT_0069a984;
+
+// GLOBAL: BIONICLE 0x69aa80
+int DAT_0069aa80;
+
+// GLOBAL: BIONICLE 0x69a9a0
+int DAT_0069a9a0;
+
+// GLOBAL: BIONICLE 0x69aa3c
+int DAT_0069aa3c;
+
+// GLOBAL: BIONICLE 0x69a980
+int DAT_0069a980;
+
+// GLOBAL: BIONICLE 0x69aa7c
+int DAT_0069aa7c;
+
+// GLOBAL: BIONICLE 0x69aa44
+int DAT_0069aa44;
+
+// GLOBAL: BIONICLE 0x69a860
+int DAT_0069a860;
+
+// GLOBAL: BIONICLE 0x69a990
+int DAT_0069a990;
+
+// GLOBAL: BIONICLE 0x69aa68
+int DAT_0069aa68;
+
+// GLOBAL: BIONICLE 0x69a99c
+int DAT_0069a99c;
+
+// GLOBAL: BIONICLE 0x69aa0c
+int DAT_0069aa0c;
+
+// GLOBAL: BIONICLE 0x69a9b4
+float DAT_0069a9b4;
+
+// GLOBAL: BIONICLE 0x69a9c0
+float DAT_0069a9c0;
+
+// GLOBAL: BIONICLE 0x69aa30
+float DAT_0069aa30;
+
+// GLOBAL: BIONICLE 0x69aa28
+float DAT_0069aa28;
+
+// GLOBAL: BIONICLE 0x69aa24
+float DAT_0069aa24;
+
+// GLOBAL: BIONICLE 0x69aa34
+float DAT_0069aa34;
+
+// GLOBAL: BIONICLE 0x69aaa4
+float DAT_0069aaa4;
+
+// GLOBAL: BIONICLE 0x69a9dc
+float DAT_0069a9dc;
+
+// GLOBAL: BIONICLE 0x69aa40
+float DAT_0069aa40;
+
+// GLOBAL: BIONICLE 0x69a86c
+float DAT_0069a86c;
+
+// GLOBAL: BIONICLE 0x69aa94
+float DAT_0069aa94;
+
+// GLOBAL: BIONICLE 0x69aa2c
+float DAT_0069aa2c;
+
+// GLOBAL: BIONICLE 0x69aa10
+float DAT_0069aa10;
+
+// GLOBAL: BIONICLE 0x69aa38
+float DAT_0069aa38;
+
+// GLOBAL: BIONICLE 0x69aaa0
+float DAT_0069aaa0;
+
+// GLOBAL: BIONICLE 0x69a9d4
+float DAT_0069a9d4;
+
+// GLOBAL: BIONICLE 0x69aa04
+float DAT_0069aa04;
+
+// GLOBAL: BIONICLE 0x69a870
+float DAT_0069a870;
+
+// GLOBAL: BIONICLE 0x69aa78
+float DAT_0069aa78;
+
+// GLOBAL: BIONICLE 0x69a864
+float DAT_0069a864;
+
+// GLOBAL: BIONICLE 0x69aa08
+float DAT_0069aa08;
+
+// GLOBAL: BIONICLE 0x69aaac
+float DAT_0069aaac;
+
+// GLOBAL: BIONICLE 0x69a988
+float DAT_0069a988;
+
+// GLOBAL: BIONICLE 0x69a9e4
+float DAT_0069a9e4;
+
+// GLOBAL: BIONICLE 0x69aa00
+float DAT_0069aa00;
+
+// GLOBAL: BIONICLE 0x69aa98
+float DAT_0069aa98;
+
+// GLOBAL: BIONICLE 0x69a868
+float DAT_0069a868;
+
+// GLOBAL: BIONICLE 0x69aab0
+float DAT_0069aab0;
+
+// GLOBAL: BIONICLE 0x69aa1c
+float DAT_0069aa1c;
+
+// GLOBAL: BIONICLE 0x69aa4c
+float DAT_0069aa4c;
+
+// GLOBAL: BIONICLE 0x69a9b0
+float DAT_0069a9b0;
+
+// GLOBAL: BIONICLE 0x69a9e8
+float DAT_0069a9e8;
+
+// GLOBAL: BIONICLE 0x69a9fc
+float DAT_0069a9fc;
+
+// GLOBAL: BIONICLE 0x69a9cc
+int DAT_0069a9cc;
+
+// GLOBAL: BIONICLE 0x69a878
+int DAT_0069a878;
+
+// GLOBAL: BIONICLE 0x69a9a4
+int DAT_0069a9a4;
+
+
+// FUNCTION: BIONICLE 0x4a3000
+void SetPalNtsc(int Pal) {
+    InitPowNameTable();
+    DAT_0069a9b4 = 1.0f;
+    if (Pal) {
+        DAT_0069aa48 = 0x3e77f401;
+        DAT_0069a87c = 0x3e2ccff7;
+        DAT_0069a9f8 = 0x3e048e63;
+        DAT_0069a984 = 0x3dd6fd1b;
+        DAT_0069aa80 = 0x3d8925fa;
+        DAT_0069a9a0 = 0x3d5cf2a8;
+        DAT_0069aa3c = 0x3d38f807;
+        DAT_0069a980 = 0x3d0b8664;
+        DAT_0069aa7c = 0x3ce002c3;
+        DAT_0069aa44 = 0x3c96077b;
+        DAT_0069a860 = 0x3c61906a;
+        DAT_0069a990 = 0x3c16b93e;
+        DAT_0069aa68 = 0x3be257f8;
+        DAT_0069a99c = 0x3b9711e0;
+        DAT_0069aa0c = 0x3b62bc7c;
+        DAT_0069a9b0 = 0.02f;
+        DAT_0069aa04 = 50.0f;
+        DAT_0069a988 = DAT_0069a9e8 * 65536.0f;
+        if (DAT_0069a988 == 0.0f) {
+            DAT_0069a9e4 = 1.0f;
+        } else {
+            DAT_0069a9e4 = 1.0f / DAT_0069a988;
+        }
+        FramesPerSecond = 50;
+        DAT_0069a870 = 1.2f;
+        DAT_0069aa78 = 1.0f;
+        DAT_0069a878 = -4;
+        DAT_0069aaac = DAT_0069a864 = 0.370039463f;
+        FrameTimeBase = DAT_0069aa08 = 0.0399999991f;
+    } else {
+        DAT_0069aa48 = 0x3e53402c;
+        DAT_0069a87c = 0x3e122ea3;
+        DAT_0069a9f8 = 0x3ddf707d;
+        DAT_0069a984 = 0x3db4cada;
+        DAT_0069aa80 = 0x3d65e418;
+        DAT_0069a9a0 = 0x3d38f807;
+        DAT_0069aa3c = 0x3d1abb26;
+        DAT_0069a980 = 0x3ce935da;
+        DAT_0069aa7c = 0x3cbb1aeb;
+        DAT_0069aa44 = 0x3c7a6ed7;
+        DAT_0069a860 = 0x3c3c2fba;
+        DAT_0069a990 = 0x3bfb656f;
+        DAT_0069aa68 = 0x3bbcbb1d;
+        DAT_0069a99c = 0x3b7be138;
+        DAT_0069aa0c = 0x3b3d0010;
+        DAT_0069a9b0 = 0.016666668f;
+        DAT_0069aa04 = 60.0f;
+        DAT_0069a988 = DAT_0069a9e8 * 65536.0f;
+        if (DAT_0069a988 == 0.0f) {
+            DAT_0069a9e4 = 1.0f;
+        } else {
+            DAT_0069a9e4 = 1.0f / DAT_0069a988;
+        }
+        FramesPerSecond = 60;
+        DAT_0069a870 = 1.0f;
+        DAT_0069aa78 = 0.93333334f;
+        DAT_0069a878 = 0;
+        DAT_0069aaac = DAT_0069a864 = 0.3196050227f;
+        FrameTimeBase = DAT_0069aa08 = 0.0333333351f;
+    }
+    DAT_0069a9cc = 1;
+    FrameAccelBase = 0.002f;
+    DAT_0069aa00 = 4.00000044e-06f;
+    if (DAT_0069a870 == 0.0f) {
+        DAT_0069aa98 = 1.0f;
+    } else {
+        DAT_0069aa98 = 1.0f / DAT_0069a870;
+    }
+    DAT_0069a9c0 = DAT_0069aa48;
+    DAT_0069aa30 = DAT_0069a984;
+    DAT_0069aa28 = DAT_0069a9a0;
+    DAT_0069aa24 = DAT_0069a9f8;
+    DAT_0069aa34 = DAT_0069a980;
+    DAT_0069aaa4 = DAT_0069aa80;
+    DAT_0069a9dc = DAT_0069aa44;
+    DAT_0069aa40 = DAT_0069aa3c;
+    DAT_0069a86c = DAT_0069a990;
+    DAT_0069aa94 = DAT_0069aa7c;
+    DAT_0069aa2c = DAT_0069a99c;
+    DAT_0069aa10 = DAT_0069a860;
+    DAT_0069a9fc = DAT_0069a870;
+    DAT_0069aa38 = DAT_0069aa68;
+    DAT_0069aaa0 = 1.0f;
+    DAT_0069a9d4 = DAT_0069aa0c;
+    DAT_0069a9e8 = DAT_0069a9b0;
+    if (DAT_0069a9b0 == 0.0f) {
+        DAT_0069a868 = 1.0f;
+    } else {
+        DAT_0069a868 = 1.0f / DAT_0069a9b0;
+    }
+    DAT_0069aab0 = DAT_0069a9b0 * 65536.0f;
+    if (DAT_0069aab0 == 0.0f) {
+        DAT_0069aa1c = 1.0f;
+    } else {
+        DAT_0069aa1c = 1.0f / DAT_0069aab0;
+    }
+    DAT_0069a9a4 = FramesPerSecond;
+    if (DAT_0069a870 != 0.0f) {
+        DAT_0069aa4c = 1.0f / DAT_0069a870;
+        CalcFrameTimes();
+        return;
+    }
+    DAT_0069aa4c = 1.0f;
+    CalcFrameTimes();
+}
+
+// FUNCTION: BIONICLE 0x4a1870
+float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
+    float BestDistSqr;
+    float BestK;
+    int BestIndx;
+    int NumSegs;
+    int i;
+    float ABdotAP;
+    float SegMagSqr;
+    float DistSqr;
+    float t;
+    VuVec AP;
+    VuVec v;
+
+    BestDistSqr = FLT_MAX;
+    NumSegs = Spline->NumPoints - 1;
+    BestIndx = -1;
+    for (i = 0; i < NumSegs; i++) {
+        AP.x = Pos->x - Spline->Points[i].x;
+        AP.y = Pos->y - Spline->Points[i].y;
+        AP.z = Pos->z - Spline->Points[i].z;
+        ABdotAP = AP.x * Spline->SegDir[i].x + AP.y * Spline->SegDir[i].y + AP.z * Spline->SegDir[i].z;
+        if (ABdotAP <= 0.0f) {
+            DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
+            if (DistSqr < BestDistSqr) {
+                BestDistSqr = DistSqr;
+                BestIndx = i;
+                BestK = 0.0f;
+            }
+        } else {
+            SegMagSqr = Spline->SegDir[i].z * Spline->SegDir[i].z + Spline->SegDir[i].y * Spline->SegDir[i].y + Spline->SegDir[i].x * Spline->SegDir[i].x;
+            if (ABdotAP >= SegMagSqr) {
+                AP.x = Pos->x - Spline->Points[i + 1].x;
+                AP.y = Pos->y - Spline->Points[i + 1].y;
+                AP.z = Pos->z - Spline->Points[i + 1].z;
+                DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
+                if (DistSqr < BestDistSqr) {
+                    BestDistSqr = DistSqr;
+                    BestIndx = i;
+                    BestK = 1.0f;
+                }
+            } else {
+                t = ABdotAP / SegMagSqr;
+                v = Spline->SegDir[i] * t + Spline->Points[i];
+                AP.x = Pos->x - v.x;
+                AP.y = Pos->y - v.y;
+                AP.z = Pos->z - v.z;
+                DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
+                if (DistSqr < BestDistSqr) {
+                    BestDistSqr = DistSqr;
+                    BestIndx = i;
+                    BestK = t;
+                }
+            }
+        }
+    }
+    if (BestIndx == -1) {
+        return -10000.0f;
+    }
+    return (float)BestIndx + BestK;
+}
+
+/* GenSplineGetNumPoints(Holder, AllPoints) as GenerateCollSpline has it: expanded in place. */
+__inline int GenSplineGetNumPointsInline(SPLINEHOLDER *Holder, int AllPoints) {
+    if (Holder != NULL && Holder->Data != NULL) {
+        return GenSplineGetNumPoints(Holder->Data, Holder->Type, AllPoints);
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x4a4cf0
+COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    COLLSPLINE *Dest;
+    VuVec Norm = V010;
+    VuVec SegDir;
+    VuVec C;
+    VuVec D;
+    VuVec AC;
+    VuVec BD;
+    int NumSegments;
+    int NumOriginalPoints;
+    int MemSize;
+    int NumMatchPoints;
+    int i;
+    float fDot;
+
+    if (Holder == NULL || Holder->Data == NULL) {
+        return NULL;
+    }
+    NumOriginalPoints = GenSplineGetNumPoints(Holder->Data, Holder->Type, 1);
+    NumMatchPoints = GenSplineGetNumPointsInline(MatchHolder, 1);
+    if (NumOriginalPoints < 2 || (NumMatchPoints != 0 && NumOriginalPoints != NumMatchPoints)) {
+        return NULL;
+    }
+    MemSize = NumOriginalPoints * 0x41 + 0x1f;
+    Dest = (COLLSPLINE *)((Buffer->intaddr + 15) & ~15);
+    Buffer->intaddr = (Buffer->intaddr + 15 & ~15) + MemSize;
+    memset(Dest, 0, MemSize);
+    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+    Dest->SourceType = Holder->Type;
+    Dest->NumPoints = NumOriginalPoints;
+    Dest->Name = GenSplineGetNameInline(Holder);
+    Dest->Points = (VuVec *)((char *)Dest + 0x50);
+    Dest->SegMin = Dest->Points + NumOriginalPoints;
+    Dest->SegMax = Dest->SegMin + (NumOriginalPoints - 1);
+    Dest->SegTan = Dest->SegMax + (NumOriginalPoints - 1);
+    Dest->EndFlags = (unsigned char *)(Dest->SegTan + (NumOriginalPoints - 1));
+    Dest->TwoD = NumMatchPoints == 0;
+    for (i = 0; i < NumOriginalPoints; i++) {
+        GenSplineGetPoint(Holder->Data, Holder->Type, 1, i, &Dest->Points[i]);
+    }
+    Dest->Min = Dest->Points[0];
+    Dest->Max = Dest->Points[0];
+    for (i = 1; i < NumOriginalPoints; i++) {
+        NuVecMin((NUVEC *)&Dest->Min, (NUVEC *)&Dest->Min, (NUVEC *)&Dest->Points[i]);
+        NuVecMax((NUVEC *)&Dest->Max, (NUVEC *)&Dest->Max, (NUVEC *)&Dest->Points[i]);
+    }
+    Dest->Min.x = Dest->Min.x - v111.x;
+    Dest->Min.y = Dest->Min.y - v111.y;
+    Dest->Min.z = Dest->Min.z - v111.z;
+    Dest->Max.x = v121.x + Dest->Max.x;
+    Dest->Max.y = v121.y + Dest->Max.y;
+    Dest->Max.z = v121.z + Dest->Max.z;
+    NumSegments = Dest->NumPoints - 1;
+    for (i = 0; i < NumSegments; i++) {
+        SegDir.x = Dest->Points[i + 1].x - Dest->Points[i].x;
+        SegDir.y = Dest->Points[i + 1].y - Dest->Points[i].y;
+        SegDir.z = Dest->Points[i + 1].z - Dest->Points[i].z;
+        NuVecMin((NUVEC *)&Dest->SegMin[i], (NUVEC *)&Dest->Points[i], (NUVEC *)&Dest->Points[i + 1]);
+        NuVecMax((NUVEC *)&Dest->SegMax[i], (NUVEC *)&Dest->Points[i], (NUVEC *)&Dest->Points[i + 1]);
+        if (NumMatchPoints == 0) {
+            NuVecCross((NUVEC *)&Dest->SegTan[i], (NUVEC *)&SegDir, (NUVEC *)&Norm);
+            Dest->SegTan[i].y = 0.0f;
+        } else {
+            GenSplineGetPoint(MatchHolder->Data, MatchHolder->Type, 1, i + 1, &C);
+            GenSplineGetPoint(MatchHolder->Data, MatchHolder->Type, 1, i, &D);
+            AC.x = C.x - Dest->Points[i].x;
+            AC.y = C.y - Dest->Points[i].y;
+            AC.z = C.z - Dest->Points[i].z;
+            BD.x = D.x - Dest->Points[i + 1].x;
+            BD.y = D.y - Dest->Points[i + 1].y;
+            BD.z = D.z - Dest->Points[i + 1].z;
+            NuVecCross((NUVEC *)&Dest->SegTan[i], (NUVEC *)&AC, (NUVEC *)&BD);
+        }
+        NuVecNorm((NUVEC *)&Dest->SegTan[i], (NUVEC *)&Dest->SegTan[i]);
+        Dest->SegTan[i].w = 1.0f;
+        Dest->SegMin[i].x = Dest->SegMin[i].x - v111.x;
+        Dest->SegMin[i].y = Dest->SegMin[i].y - v111.y;
+        Dest->SegMin[i].z = Dest->SegMin[i].z - v111.z;
+        Dest->SegMax[i].x = v121.x + Dest->SegMax[i].x;
+        Dest->SegMax[i].y = v121.y + Dest->SegMax[i].y;
+        Dest->SegMax[i].z = v121.z + Dest->SegMax[i].z;
+    }
+    for (i = 0; i < NumSegments; i++) {
+        Dest->EndFlags[i] = 0;
+        if (i > 0) {
+            Dest->EndFlags[i] |= (Dest->EndFlags[i - 1] >> 2) & 3;
+        }
+        if (i < Dest->NumPoints - 2) {
+            fDot = (Dest->Points[i + 2].x - Dest->Points[i + 1].x) * Dest->SegTan[i].x + (Dest->Points[i + 2].y - Dest->Points[i + 1].y) * Dest->SegTan[i].y + (Dest->Points[i + 2].z - Dest->Points[i + 1].z) * Dest->SegTan[i].z;
+            if (fDot <= 0.0f) {
+                Dest->EndFlags[i] |= 4;
+                fDot = Dest->SegTan[i].x * Dest->SegTan[i + 1].x + Dest->SegTan[i].y * Dest->SegTan[i + 1].y + Dest->SegTan[i].z * Dest->SegTan[i + 1].z;
+                if (fDot <= 0.0f) {
+                    Dest->EndFlags[i] |= 8;
+                }
+            }
+        }
+    }
+    return Dest;
+}
+
+/* The collision spline's debug draw settings (placeholder names). */
+// GLOBAL: BIONICLE 0x6075e0
+float CollDrawViewDistSqr = 625.0f;
+// GLOBAL: BIONICLE 0x6075e4
+float CollDrawNormScale = -1.0f;
+// GLOBAL: BIONICLE 0x6075e8
+int CollDrawLinesOnly = 1;
+
+#define DrawDebugQuad ((void (*)(VuVec *, VuVec *, VuVec *, VuVec *, int, int, int, float))NuEmptyFolded)
+#define DrawDebugArrow ((void (*)(VuVec *, VuVec *, float, int, int, int, float))NuEmptyFolded)
+
+// FUNCTION: BIONICLE 0x4a4ae0
+void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags) {
+    VuVec Temp;
+    VuVec Rel;
+    VuVec DrawNorm;
+    VuVec C;
+    VuVec D;
+    VuVec Mid;
+    int j;
+
+    if (Spline != NULL) {
+        for (j = 0; j < Spline->NumPoints - 1; j++) {
+            Rel.x = Spline->Points[j + 1].x - Spline->Points[j].x;
+            Rel.y = Spline->Points[j + 1].y - Spline->Points[j].y;
+            Rel.z = Spline->Points[j + 1].z - Spline->Points[j].z;
+            NuVecCross((NUVEC *)&Temp, (NUVEC *)&Rel, (NUVEC *)&Spline->SegTan[j]);
+            NuVecNorm((NUVEC *)&Temp, (NUVEC *)&Temp);
+            DrawNorm.x = CollDrawNormScale * Temp.x;
+            Temp.w = 1.0f;
+            C.x = DrawNorm.x + Spline->Points[j + 1].x;
+            C.y = Temp.y * CollDrawNormScale + Spline->Points[j + 1].y;
+            C.z = Temp.z * CollDrawNormScale + Spline->Points[j + 1].z;
+            D.x = DrawNorm.x + Spline->Points[j].x;
+            D.y = Temp.y * CollDrawNormScale + Spline->Points[j].y;
+            D.z = Temp.z * CollDrawNormScale + Spline->Points[j].z;
+            if (CollDrawLinesOnly != 0) {
+                DrawDebugLine(&Spline->Points[j], &Spline->Points[j + 1], ColA, DrawNow, DrawFlags, CollDrawViewDistSqr);
+            } else {
+                DrawDebugQuad(&Spline->Points[j], &Spline->Points[j + 1], &C, &D, ColA, DrawNow, DrawFlags, CollDrawViewDistSqr);
+            }
+            Mid.x = (Spline->Points[j].x + Spline->Points[j + 1].x + C.x + D.x) * 0.25f;
+            Mid.y = (Spline->Points[j].y + Spline->Points[j + 1].y + C.y + D.y) * 0.25f;
+            Mid.z = (Spline->Points[j].z + Spline->Points[j + 1].z + C.z + D.z) * 0.25f;
+            DrawDebugArrow(&Mid, &Spline->SegTan[j], -0.5f, ColB, DrawNow, DrawFlags, CollDrawViewDistSqr);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4a3ca0
+float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYDist, int Linear, int Style) {
+    float KVal[100];
+    float YDist[100];
+    float PerpDist[100];
+    float PlaneDistSqr[100];
+    int NumSegs;
+    int i;
+    int BestIndx;
+    float BestDist;
+    float BestK;
+    float AlongX;
+    float AlongZ;
+    float dx;
+    float dy;
+    float dz;
+    float Dist;
+
+    NumSegs = Spline->NumPoints - 1;
+    for (i = 0; i < NumSegs; i++) {
+        dx = Pos->x - Spline->Points[i].x;
+        dy = Pos->y - Spline->Points[i].y;
+        dz = Pos->z - Spline->Points[i].z;
+        KVal[i] = (dz * Spline->SegDir[i].z + dx * Spline->SegDir[i].x + dy * Spline->SegDir[i].y) / Spline->SegMagSqr[i];
+        AlongX = dy * Axis->m[0][1] + dx * Axis->m[0][0] + dz * Axis->m[0][2];
+        AlongZ = dx * Axis->m[2][0] + dz * Axis->m[2][2] + dy * Axis->m[2][1];
+        PerpDist[i] = NuFabs((Axis->m[2][0] * Spline->SegDir[i].x + Spline->SegDir[i].y * Axis->m[2][1] + Spline->SegDir[i].z * Axis->m[2][2]) * AlongX - (Axis->m[0][0] * Spline->SegDir[i].x + Spline->SegDir[i].z * Axis->m[0][2] + Spline->SegDir[i].y * Axis->m[0][1]) * AlongZ) / Spline->SegMag[i];
+        YDist[i] = NuFabs(dz * Axis->m[1][2] + dx * Axis->m[1][0] + dy * Axis->m[1][1]);
+        PlaneDistSqr[i] = AlongX * AlongX + AlongZ * AlongZ;
+    }
+    BestIndx = -1;
+    BestDist = 100.0f;
+    if (Style == 0 || Style == 2) {
+        for (i = 0; i < NumSegs; i++) {
+            if (PerpDist[i] < BestDist && KVal[i] >= 0.0f && KVal[i] <= 1.0f && YDist[i] <= MaxYDist) {
+                BestK = KVal[i];
+                BestDist = PerpDist[i];
+                BestIndx = i;
+            }
+        }
+    }
+    if (Style == 1 || Style == 2) {
+        BestDist = BestDist * BestDist;
+        for (i = 0; i < NumSegs; i++) {
+            if (PlaneDistSqr[i] < BestDist && KVal[i] >= 0.0f && KVal[i] <= 1.0f && YDist[i] <= MaxYDist) {
+                BestK = KVal[i];
+                BestDist = PlaneDistSqr[i];
+                BestIndx = i;
+            }
+        }
+        BestDist = NuFsqrt(BestDist);
+    }
+    for (i = 1; i < NumSegs; i++) {
+        if (KVal[i - 1] > 1.0f && KVal[i] < 0.0f && YDist[i] <= MaxYDist) {
+            dx = Spline->Points[i].x - Pos->x;
+            dy = Spline->Points[i].y - Pos->y;
+            dz = Spline->Points[i].z - Pos->z;
+            Dist = NuFsqrt(dx * dx + dy * dy + dz * dz);
+            if (Dist < BestDist) {
+                BestK = 0.0f;
+                BestIndx = i;
+                BestDist = Dist;
+            }
+        }
+    }
+    if (BestIndx != -1) {
+        return (float)BestIndx + BestK;
+    }
+    BestIndx = -1;
+    BestDist = 10000.0f;
+    for (i = 0; i < Spline->NumPoints; i++) {
+        Dist = (Spline->Points[i].x - Pos->x) * (Spline->Points[i].x - Pos->x) + (Spline->Points[i].y - Pos->y) * (Spline->Points[i].y - Pos->y) + (Spline->Points[i].z - Pos->z) * (Spline->Points[i].z - Pos->z);
+        if (Dist < BestDist) {
+            BestIndx = i;
+            BestDist = Dist;
+        }
+    }
+    if (BestIndx == -1) {
+        return -10000.0f;
+    }
+    return (float)BestIndx;
+}
+
+// FUNCTION: BIONICLE 0x4a4510
+float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, int Linear) {
+    VuVec AP;
+    float SegmentKVal[100];
+    float SegmentDist2D[100];
+    int NumSegments;
+    int BestSegment;
+    float BestSegmentFraction;
+    float BestDist;
+    float Dist;
+    float fDot;
+    float fAbs;
+    int i;
+
+    NumSegments = Spline->NumPoints - 1;
+    for (i = 0; i < NumSegments; i++) {
+        AP.x = Pos->x - Spline->Points[i].x;
+        AP.y = Pos->y - Spline->Points[i].y;
+        AP.z = Pos->z - Spline->Points[i].z;
+        SegmentKVal[i] = (AP.z * Spline->SegDir[i].z + AP.x * Spline->SegDir[i].x + AP.y * Spline->SegDir[i].y) / Spline->SegMagSqr[i];
+        fDot = AP.x * Spline->SegDir[i].z - AP.z * Spline->SegDir[i].x;
+        *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
+        SegmentDist2D[i] = fAbs / Spline->SegMag[i];
+    }
+    BestSegment = -1;
+    BestDist = 100.0f;
+    for (i = 0; i < NumSegments; i++) {
+        if (SegmentDist2D[i] < BestDist && SegmentKVal[i] >= 0.0f && SegmentKVal[i] <= 1.0f) {
+            BestSegmentFraction = SegmentKVal[i];
+            BestDist = SegmentDist2D[i];
+            BestSegment = i;
+        }
+    }
+    for (i = 1; i < NumSegments; i++) {
+        if (SegmentKVal[i - 1] > 1.0f && SegmentKVal[i] < 0.0f) {
+            AP.x = Spline->Points[i].x - Pos->x;
+            AP.y = Spline->Points[i].y - Pos->y;
+            AP.z = Spline->Points[i].z - Pos->z;
+            Dist = NuFsqrt(AP.x * AP.x + AP.y * AP.y + AP.z * AP.z);
+            if (Dist < BestDist) {
+                BestSegmentFraction = 0.0f;
+                BestSegment = i;
+                BestDist = Dist;
+            }
+        }
+    }
+    if (BestSegment == -1) {
+        return -10000.0f;
+    }
+    return (float)BestSegment + BestSegmentFraction;
+}

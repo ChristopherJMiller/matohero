@@ -77,7 +77,34 @@ void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines);
 int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder);
 float MoveAlongSpline(BIOSPLINE *Spline, float KVal, float MoveDist);
 void DrawSpline(BIOSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags, float ViewDistSqr);
-struct COLLSPLINE;
+/* A collision spline (PS2: collspline_s, 0x50 bytes): the segments' bounds and tangents
+ * and the end flags GenerateCollSpline fills. */
+struct COLLSPLINE {
+    /* 0x00 */ VuVec Min;
+    /* 0x10 */ VuVec Max;
+    /* 0x20 */ int NumPoints;
+    /* 0x24 */ char *Name;
+    /* 0x28 */ void *Shootable; /* SHOOTABLE * */
+    /* 0x2c */ void *Puzzle; /* PUZZLE * */
+    /* 0x30 */ void *Message; /* AIMESSAGE * */
+    /* 0x34 */ VuVec *Points;
+    /* 0x38 */ VuVec *SegMin;
+    /* 0x3c */ VuVec *SegMax;
+    /* 0x40 */ VuVec *SegTan;
+    /* 0x44 */ unsigned char *EndFlags;
+    /* 0x48 */ unsigned int PuzzleTurnOn : 1;
+    unsigned int NotWater : 1;
+    unsigned int OnlyWater : 1;
+    unsigned int NotFire : 1;
+    unsigned int OnlyFire : 1;
+    unsigned int NotClimb : 1;
+    unsigned int OnlyClimb : 1;
+    unsigned int TwoD : 1;
+    unsigned int Damage : 1;
+    /* 0x4c */ splinetype SourceType;
+};
+typedef char check_COLLSPLINE_SourceType[(int)&((COLLSPLINE *)0)->SourceType == 0x4c ? 1 : -1];
+typedef char check_COLLSPLINE_EndFlags[(int)&((COLLSPLINE *)0)->EndFlags == 0x44 ? 1 : -1];
 void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags);
 int MaxNameIdList(NAMEID *List);
 int ConvertNameToId(NAMEID *List, char *Name);
@@ -88,6 +115,7 @@ void NewSeekHalfLife(VuVec *Val, VuVec *Target, float PowVal);
 void NewSeekHalfLife(short *Ang, short TargAng, float PowVal);
 int ProcessTimer(float &Timer);
 void CalcFrameTimes(); /* 0x4a2820 */
+void SetPalNtsc(int Pal); /* 0x4a3000 */
 class GUIWindow;
 void AlternateFlashGuiWindows(GUIWindow *WinA, GUIWindow *WinB, int &Toggle);
 float VuVecDistSqr(VuVec *A, VuVec *B);

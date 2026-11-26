@@ -3379,3 +3379,141 @@ NUFPCOMJMP cfgtab_upgradeLevels[5] = {
     {"SHOPEND", xUpgradeEnd},
     {NULL, NULL},
 };
+
+/* LoadLevel's progress through the loading bar (10 to 130). */
+// GLOBAL: BIONICLE 0x650a30
+float LoadLevelProgress;
+
+void Func_49fa80(VARIPTR *Buffer, VARIPTR End, char *File);
+int ZonePiraka(int LevSlot);
+extern "C" NUGSCN *NuGScnRead(VARIPTR *buffer, VARIPTR buffend, char *gscfile);
+extern "C" void NuEmptyFolded(void);
+#include "pickup.h"
+#include "frontend.h"
+extern "C" {
+#include "numtx.h"
+#include "nuspecial.h"
+#include "nulang.h"
+}
+extern GUIMaker *theGuiMaker;
+class LevelEditor;
+extern LevelEditor theLevelEditor;
+/* The editor's scene (gameapi/edlevel/edcontrol.h's LevelEditor::Scene, offset 0x60). */
+#define EDITOR_SCENE (*(NUGSCN **)((char *)&theLevelEditor + 0x60))
+
+// FUNCTION: BIONICLE 0x46d140
+leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
+    leveldata_s *Level;
+    int Piraka;
+    int Unlocked;
+    int Skydome;
+    char *Slash;
+    char *GuiName;
+    NUHSPECIAL Special;
+    SPLINEHOLDER Holder;
+    char FileName[256];
+    char GuiFile[256];
+    char Path[256];
+
+    Level = NULL;
+    LoadLevelProgress = 10.0f;
+    LoadLevelProgress = 20.0f;
+    if (LevSlot == -1 || LevSlot >= LevelsAvail->NumLevelsAvail) {
+        return NULL;
+    }
+    // STRING: BIONICLE 0x5d37b8
+    Game.MemWatchStart("Level CFG");
+    if (((int (*)(VARIPTR *, VARIPTR, char *))Func_49fa80)(Ptr, End, LevelsAvail->LevelCFGPath[LevSlot]) != 0) {
+        Level = Lev;
+    }
+    Game.MemWatchStop();
+    LevelsAvail->CurrentLevelSlot = LevSlot;
+    LoadLevelProgress = 30.0f;
+    Piraka = ZonePiraka(-1);
+    if (TheProfile.IsPirakaPending(6) == 0 && TheProfile.GetPirakaUnlocked(6) == 0) {
+        if (Piraka != -1) {
+            Unlocked = TheProfile.GetPirakaUnlocked(Piraka - 6);
+        } else {
+            Piraka = ZonePiraka(Game.LastLevelPlayed);
+            if (Piraka == -1) {
+                goto NoPiraka;
+            }
+            Unlocked = TheProfile.IsPirakaPending(Piraka - 6);
+        }
+        if (Unlocked == 0 || Piraka == -1) {
+            goto NoPiraka;
+        }
+    } else {
+        Piraka = 12;
+    }
+    if (Piraka != TheDownloadManager->Toy.PirakaCharacterIndx) {
+        TheDownloadManager->Toy.DirectLoadPiraka(Piraka);
+    }
+NoPiraka:
+    LoadLevelProgress = 40.0f;
+    if (theSoundManager != NULL) {
+        ((PickupManager *)theSoundManager)->PickupManager::LoadLevelData(Level, Ptr, &End);
+    }
+    LoadLevelProgress = 50.0f;
+    if (theGuiMaker != NULL) {
+        if (NuLanguageGet() != 12 && NuLanguageGet() != 11) {
+            GuiName = Level->GUIScript;
+        } else {
+            NuStrCpy(GuiFile, Level->GUIScript);
+            // STRING: BIONICLE 0x5d37ac
+            if (strstr(GuiFile, "frontend") != NULL) {
+                // STRING: BIONICLE 0x5d3798
+                NuStrCpy(GuiFile, "GUI\\frontend_ru.gui");
+            }
+            GuiName = GuiFile;
+        }
+        theGuiMaker->LoadDataSet(1, Ptr, &End, GuiName);
+    }
+    LoadLevelProgress = 60.0f;
+    strcpy(Path, Level->Path);
+    Level->Scene = NULL;
+    Level->Skydome = NULL;
+    sprintf(FileName, "%s\\%s.gsc", Path, Level->SceneName);
+    // STRING: BIONICLE 0x5d378c
+    Game.MemWatchStart("Scene Main");
+    Level->Scene = NuGScnRead(Ptr, End, FileName);
+    Game.MemWatchStop();
+    ((void (*)(NUGSCN *))NuEmptyFolded)(Level->Scene);
+    Level->RndrCnt = 0;
+    Level->RndrTab = NULL;
+    LoadLevelProgress = 70.0f;
+    if (Level->Scene != NULL) {
+        if (NuSpecialFind(Level->Scene, &Special, Game.DefaultStartPos, 0) != 0) {
+            Level->StartMtx = *(VuMtx *)NuSpecialGetMtx(&Special);
+        } else if (GenSplineFindAllBeg(Level->Scene, Game.DefaultStartPos, &Holder, 1) != 0) {
+            GenSplineGetDirMtx(&Holder, (VuVec *)&v010, &Level->StartMtx);
+        } else {
+            NuMtxSetTranslation((NUMTX *)&Level->StartMtx, &Level->StartPos);
+        }
+    }
+    LoadLevelProgress = 80.0f;
+    Skydome = Level->SkydomeIndex[1];
+    if (Skydome >= 0 && ((Slash = strrchr(Path, '/')) != NULL || (Slash = strrchr(Path, '\\')) != NULL)) {
+        *Slash = 0;
+        // STRING: BIONICLE 0x5d3780
+        strcat(Path, "\\skydomes");
+        // STRING: BIONICLE 0x5d3770
+        sprintf(FileName, "%s\\Sky%d.gsc", Path, Skydome);
+        // STRING: BIONICLE 0x5d3760
+        Game.MemWatchStart("Scene Sky Dome");
+        Level->Skydome = NuGScnRead(Ptr, End, FileName);
+        Game.MemWatchStop();
+    }
+    LoadLevelProgress = 90.0f;
+    Level->CurrentLightType = 6;
+    LoadLevelProgress = 100.0f;
+    Ptr->intaddr = (Ptr->intaddr + 15) & ~15;
+    LoadLevelProgress = 110.0f;
+    EDITOR_SCENE = Level->Scene;
+    LoadLevelProgress = 120.0f;
+    if (LevSlot == 3) {
+        CShopRoom::ReadShopCFG();
+    }
+    LoadLevelProgress = 130.0f;
+    return Level;
+}

@@ -1,6 +1,9 @@
 #include "gamesys.h"
 
 #include "gui/guimaker/guimaker.h"
+#include "main.h"
+#include "soundmgr.h"
+#include "frontend.h"
 #include "support.h"
 #include "pickup.h"
 #include "WeaponManager.h"
@@ -2373,7 +2376,7 @@ void GameSystem::Reset() {
     NuRandSetSeed(NULL, 0);
     ValidFirst = 0;
     qseed = 0;
-    TintStrength0 = 0;
+    IntoLevelTime = 0.0f;
     LevelTime = 0;
     CameraShake = 0;
     RecIndx = 0;
@@ -2503,7 +2506,7 @@ void GameSystem::AddOnceOnly(VARIPTR *Pntr, VARIPTR *End) {
 
 // FUNCTION: BIONICLE 0x451d80
 void GameSystem::AddLevelOnly(VARIPTR *Pntr, VARIPTR *End) {
-    TintStrength0 = 0;
+    IntoLevelTime = 0.0f;
     if (DAT_006518d8 == 0) {
         DAT_006518d8 = 2;
     }
@@ -2719,7 +2722,7 @@ GameSystem::GameSystem() {
     NumLegoFired = 0;
     BurnoutIntensity = 0;
     CameraShake = 0;
-    TintStrength0 = 0;
+    IntoLevelTime = 0.0f;
     MouseLook = 0;
     DofEnabled = 0;
     InvertedLookup = 0;
@@ -2734,4 +2737,568 @@ GameSystem::GameSystem() {
     BurnoutEnabled = 1;
     Fog = 1.0f;
     difficulty = 1;
+}
+
+/* The analogue sticks' dead zone and scale, the second stick's trigger scale and the
+ * threshold a stick must pass to count as a menu press (placeholder names). */
+// GLOBAL: BIONICLE 0x6010a4
+static float AnalogueDeadZone = 42.0f;
+// GLOBAL: BIONICLE 0x6010a8
+static float TriggerScale = 1.3f;
+// GLOBAL: BIONICLE 0x6010ac
+static float MenuStickThreshold = 0.3f;
+
+/* The previous frame's stick values (PS2: a static in InterpretPad). */
+// GLOBAL: BIONICLE 0x64dd38
+static float OldDPad[4];
+
+extern NUPAD *jpad[2];
+extern "C" int PcInput_KeyChanged(int scan_code);
+extern "C" int PcInput_KeyDown(int scan_code);
+extern "C" int PcInput_PortIsKeyboard(int pad);
+extern "C" float PcInput_GetMouseDeltaX(void);
+extern "C" float PcInput_GetMouseDeltaY(void);
+
+#define CLAMP_STICK(Out)      \
+    if (Out > 1.0f) {         \
+        Out = 1.0f;           \
+    } else if (Out < -1.0f) { \
+        Out = -1.0f;          \
+    }
+
+#define NUPAD_STICK(Out, Stick)                                                 \
+    if (Stick > AnalogueDeadZone) {                                             \
+        Out = (Stick - AnalogueDeadZone) * 1.02f / (128.0f - AnalogueDeadZone); \
+    } else if (Stick < -AnalogueDeadZone) {                                     \
+        Out = (AnalogueDeadZone + Stick) * 1.02f / (128.0f - AnalogueDeadZone); \
+    } else {                                                                    \
+        Out = 0.0f;                                                             \
+    }                                                                           \
+    CLAMP_STICK(Out)
+
+#define GAMEPAD_FLAGS (*(unsigned int *)((char *)GamePad + 0x3c))
+
+// FUNCTION: BIONICLE 0x44be00
+void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
+    float DPad[4];
+    float Sens;
+    unsigned int Old;
+    int Temp;
+    NUFILE Handle;
+
+    if (GamePad == NULL) {
+        return;
+    }
+    if (Pad[0] == NULL || DAT_0064dd28 != 0.0f || (DAT_0064dc44 != NULL && AttractFadeOut != 0.0f)) {
+        GamePad->AnyButtonPressed = 0;
+        GamePad->CrouchAim = 0;
+        GamePad->SpecialAbilityDB = 0;
+        GamePad->BringOnHud = 0;
+        GamePad->Strafe = 0.0f;
+        GamePad->Turn = 0.0f;
+        GamePad->Move = 0.0f;
+        GamePad->FreeLookX = 0.0f;
+        GamePad->FreeLookY = 0.0f;
+        GamePad->ChangeCharacter = 0;
+        GamePad->NextCharacter = 0;
+        GamePad->PrevCharacter = 0;
+        GamePad->FirePrimary = 0;
+        GamePad->AlterZoom = 0;
+        GamePad->DebugRun = 0;
+        GamePad->MenuUp = 0;
+        GamePad->MenuRight = 0;
+        GamePad->MenuDown = 0;
+        GamePad->MenuLeft = 0;
+        GamePad->MenuActivate = 0;
+        GamePad->MenuCancel = 0;
+        GamePad->MenuCheat = 0;
+        GamePad->SpecialAbility = 0;
+        GamePad->MouseX = 0.0f;
+        GamePad->MouseY = 0.0f;
+        GamePad->StrafeLock = 0;
+    } else {
+        DPad[0] = (float)Pad[0]->l_alg_x - 127.0f;
+        DPad[1] = (float)Pad[0]->l_alg_y - 127.0f;
+        DPad[2] = (float)Pad[0]->r_alg_x - 127.0f;
+        DPad[3] = (float)Pad[0]->r_alg_y - 127.0f;
+        NUPAD_STICK(DPad[0], DPad[0]);
+        NUPAD_STICK(DPad[1], DPad[1]);
+        NUPAD_STICK(DPad[2], DPad[2]);
+        NUPAD_STICK(DPad[3], DPad[3]);
+        CLAMP_STICK(DPad[0]);
+        CLAMP_STICK(DPad[1]);
+        CLAMP_STICK(DPad[2]);
+        CLAMP_STICK(DPad[3]);
+        GamePad->Move = -DPad[1];
+        GamePad->Turn = DPad[0];
+        GamePad->FreeLookX = DPad[2];
+        GamePad->FreeLookY = -DPad[3];
+        if (PcInput_KeyChanged(1) != 0) {
+            Pad[0]->paddata_db |= 0x800;
+        }
+        if (PcInput_PortIsKeyboard(0) == 0 ||
+            (DAT_0064dc44 != NULL && DAT_006517c0 != NULL && DAT_006517c0->CurrentContextMoveArea != NULL &&
+             DAT_006517c0->CurrentContextMoveArea->Active != 0)) {
+            GamePad->MouseX = 0.0f;
+            GamePad->MouseY = 0.0f;
+        } else {
+            Sens = TheProfile.Preferences.Field20;
+            GamePad->MouseX = -(PcInput_GetMouseDeltaX() * 0.007874016f);
+            GamePad->MouseY = -(PcInput_GetMouseDeltaY() * 0.007874016f);
+            GamePad->MouseX = (0.016666668f / FRAMETIME) * GamePad->MouseX * Sens;
+            GamePad->MouseY = (0.016666668f / FRAMETIME) * GamePad->MouseY * Sens;
+        }
+        if (Game.Field3c0 != 0) {
+            SuppressFireButton = 1;
+        } else if ((Pad[0]->paddata & 0x40) == 0) {
+            SuppressFireButton = 0;
+        }
+        GamePad->CrouchAim = 0;
+        GamePad->ChangeCharacter = Game.In3DMenu == 0 && (Pad[0]->paddata_db & 0x10) != 0;
+        GamePad->NextCharacter = Pad[0]->paddata_db >> 3;
+        GamePad->PrevCharacter = Pad[0]->paddata_db >> 2;
+        GamePad->FirePrimary = (Pad[0]->paddata & 0x40) != 0 && !SuppressFireButton;
+        GamePad->ActivateGoldMode = Pad[0]->paddata_db >> 7;
+        GamePad->SpecialAbility = Pad[0]->paddata >> 5;
+        GamePad->SpecialAbilityDB = Pad[0]->paddata_db >> 5;
+        GamePad->AlterZoom = 0;
+        GamePad->DebugRun = GameDebug.DisableRenderThings != 0 && (Pad[0]->paddata & 0x4000) != 0 && !(DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0);
+        GamePad->MenuActivate = Pad[0]->paddata_db >> 6;
+        GamePad->MenuCancel = Pad[0]->paddata_db >> 4;
+        GamePad->MenuCheat = (Pad[0]->paddata_db & 0x80) != 0 && (Pad[0]->paddata & 0x20) != 0;
+        GamePad->MenuLeftNoDB = (Pad[0]->paddata & 0x8000) != 0 || DPad[0] < 0.0f;
+        GamePad->MenuRightNoDB = (Pad[0]->paddata & 0x2000) != 0 || DPad[0] > 0.0f;
+        GamePad->MenuUp = (Pad[0]->paddata_db & 0x1000) != 0 || (DPad[1] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[1]);
+        GamePad->MenuDown = (Pad[0]->paddata_db & 0x4000) != 0 || (DPad[1] > MenuStickThreshold && OldDPad[1] <= MenuStickThreshold);
+        GamePad->MenuRight = (Pad[0]->paddata_db & 0x2000) != 0 || (DPad[0] > MenuStickThreshold && OldDPad[0] <= MenuStickThreshold) || (Pad[0]->paddata_db & 0x400) != 0;
+        GamePad->MenuLeft = (Pad[0]->paddata_db & 0x8000) != 0 || (DPad[0] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[0]) || (Pad[0]->paddata_db & 0x200) != 0;
+        GamePad->BringOnHud = Pad[0]->paddata_db >> 8;
+        OldDPad[0] = DPad[0];
+        OldDPad[1] = DPad[1];
+        OldDPad[2] = DPad[2];
+        OldDPad[3] = DPad[3];
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(200) & 1) << 7;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xcd) & 1) << 8;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xd0) & 1) << 9;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xcb) & 1) << 10;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0x9c) != 0 || PcInput_KeyChanged(0x1c) != 0) << 11;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(1) & 1) << 12;
+        GAMEPAD_FLAGS |= (PcInput_KeyDown(0xcb) & 1) << 16;
+        Temp = PcInput_KeyDown(0xcd);
+        Old = GAMEPAD_FLAGS;
+        GAMEPAD_FLAGS = Old | (Temp & 1) << 17;
+        if ((Old & 0x1000) != 0) {
+            GAMEPAD_FLAGS = Old | (Temp & 1) << 17;
+        }
+        if (GenFlags[0x79] == 0) {
+            GamePad->Strafe = 0.0f;
+            GamePad->StrafeLock = (Pad[0]->paddata & 3) != 0;
+        } else {
+            GamePad->Strafe = (float)(Pad[0]->r1_alg - Pad[0]->l1_alg) * TriggerScale * 0.003921569f;
+            if (GamePad->Strafe > 1.0f) {
+                GamePad->Strafe = 1.0f;
+            } else if (GamePad->Strafe < -1.0f) {
+                GamePad->Strafe = -1.0f;
+            }
+            GamePad->StrafeLock = 0;
+        }
+        GamePad->Strafe = 0.0f;
+        if ((jpad[0]->paddata & 0x400) != 0 && (DAT_0064dc44 == NULL || DAT_006517c0 == NULL || DAT_006517c0->CurrentContextMoveArea == NULL || DAT_006517c0->CurrentContextMoveArea->Active == 0)) {
+            GamePad->Strafe = 1.0f;
+        }
+        if ((jpad[0]->paddata & 0x200) != 0 && (DAT_0064dc44 == NULL || DAT_006517c0 == NULL || DAT_006517c0->CurrentContextMoveArea == NULL || DAT_006517c0->CurrentContextMoveArea->Active == 0)) {
+            GamePad->Strafe = -1.0f;
+        }
+        GamePad->AnyButtonPressed = 0;
+        if (Pad[0]->paddata != 0) {
+            GamePad->AnyButtonPressed = 1;
+        }
+        if (DPad[0] != 0.0f) {
+            GamePad->AnyButtonPressed = 1;
+        }
+        if (DPad[1] != 0.0f) {
+            GamePad->AnyButtonPressed = 1;
+        }
+        if (DPad[2] != 0.0f) {
+            GamePad->AnyButtonPressed = 1;
+        }
+        if (DPad[3] != 0.0f) {
+            GamePad->AnyButtonPressed = 1;
+        }
+    }
+    if (GamePad->Move == 0.0f && GamePad->Turn == 0.0f && GamePad->FreeLookX == 0.0f && GamePad->FreeLookY == 0.0f) {
+        GamePad->MoveOrFreeLook = 0;
+    } else {
+        GamePad->MoveOrFreeLook = 1;
+    }
+    GamePad->DebugFloat[0] = LevelTime;
+    GamePad->DebugInt[0] = RecIndx;
+    if (RecMode != 0 && RecActive != 0) {
+        if (RecMode == 1) {
+            if (RecIndx < 0x1518) {
+                memcpy(PadRecBuffer + RecIndx * sizeof(gamepad_s), GamePad, sizeof(gamepad_s));
+            }
+            if ((Pad[1]->paddata_db & 0x7ffffff) != 0) {
+                Handle = NuFileOpen("Test.Rec", NUFILE_WRITE);
+                if (Handle != 0) {
+                    NuFileWrite(Handle, PadRecBuffer, PadRecBufferSize);
+                    NuFileClose(Handle);
+                }
+            }
+        } else if (RecMode == 2 && RecIndx < 0x1518) {
+            memcpy(GamePad, PadRecBuffer + RecIndx * sizeof(gamepad_s), sizeof(gamepad_s));
+        }
+    }
+    if (In3DMenu != 0) {
+        In3DMenu--;
+    }
+}
+
+/* Process's statics (names are placeholders). */
+// GLOBAL: BIONICLE 0x601064
+static int LevelAutoReloadTime = 100;
+// GLOBAL: BIONICLE 0x601068
+static int AttractWaitTime = 30;
+// GLOBAL: BIONICLE 0x60104c
+static float InfoScreenTime = 5.0f;
+// GLOBAL: BIONICLE 0x601070
+static float DAT_00601070 = 2.0f;
+// GLOBAL: BIONICLE 0x601074
+static float DAT_00601074 = 1.0f;
+// GLOBAL: BIONICLE 0x601078
+static float QuitBlackHoldTime = 0.75f;
+// GLOBAL: BIONICLE 0x605274
+static int MaxLevelSize = 0x4100000;
+// GLOBAL: BIONICLE 0x64e054
+static float InfoScreenTimer;
+// GLOBAL: BIONICLE 0x64e064
+static int NumSoakLevels;
+// GLOBAL: BIONICLE 0x64ecac
+static int ProcessFrames;
+// GLOBAL: BIONICLE 0x64ecb0
+static int SoakTimer;
+
+extern float StartTextFade;
+extern float DAT_0060106c;
+extern int DAT_00648c40;
+extern NAMEID LevelStatusList[10];
+extern CutSceneManager *theCutSceneManager;
+extern "C" int VFX_UsingEditor(void);
+extern "C" int sprintf(char *buffer, const char *format, ...);
+void PlayAttract(VARIPTR *BuffStart, VARIPTR *BuffEnd);
+void PlayTrailer(VARIPTR *BuffStart, VARIPTR *BuffEnd);
+
+#define WINDOW_ACTIVE(w) ((*(unsigned char *)((char *)(w) + 0x58) & 1) != 0)
+#define CUTSCENE_BUSY() ((theCutSceneManager->Field0ac != NULL && *(int *)(*(int *)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)
+
+// FUNCTION: BIONICLE 0x450ec0
+void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
+    int _Paused;
+    int BufferLimit;
+    int NewInOptionsMenu;
+    int OkToProgress;
+    int NextLevelSlot;
+    int NextNotOk;
+    NUFILE FileHandle;
+    char String[256];
+    char SubString[32];
+    int MaxMem[3];
+    int NumMasks;
+    int NumDistinctMasks;
+    int MasksFound[100];
+    int i;
+    int j;
+    int Slot;
+    char *Dst;
+    char *Src;
+    char Chr;
+
+    if ((OptionsWindowMain == NULL || !WINDOW_ACTIVE(OptionsWindowMain)) && (OptionsWindowScreenAdjust == NULL || !WINDOW_ACTIVE(OptionsWindowScreenAdjust))) {
+        NewInOptionsMenu = 0;
+    } else {
+        NewInOptionsMenu = 1;
+    }
+    if (NewInOptionsMenu != *(int *)&SpinnerAngle) {
+        *(int *)&SpinnerAngle = NewInOptionsMenu;
+        if (NewInOptionsMenu != 0) {
+            TheProfile.NewBackupPreferences[0] = TheProfile.Preferences;
+        }
+    }
+    if (TheProfile.BlockingMenuInProgress() == 0) {
+        ProcessTimer(HoldBlackAfterBlockingTimer);
+    }
+    if (NeedToSetScreenOffsets != 0 && DemoPan == 0 && TheProfile.BlockingMenuInProgress() == 0 && HoldBlackAfterBlockingTimer == 0.0f) {
+        NeedToSetScreenOffsets = 0;
+    }
+    if (DAT_0064dc44 != NULL && TheProfile.BlockingMenuInProgress() == 0 && Game.ReturnToNewGameMainMenu != 0) {
+        Quitting = 1;
+        QuittingVal = 1.0f;
+    }
+    ProcessQuitting();
+    if (DAT_0064dc44 != NULL) {
+        if (Game.WasFromNewGameMainMenu != 0 && TheProfile.BlockingMenuInProgress() == 0 && TheProfile.SaveLoadInProgress == 0) {
+            // STRING: BIONICLE 0x5cd250
+            theGuiMaker->ActivateWindow("IconHelpText", 1);
+        }
+    }
+    if (DAT_0064dc44 == NULL || (DemoPan == 0 && TheProfile.BlockingMenuInProgress() == 0)) {
+        Game.WasFromNewGameMainMenu = 0;
+    }
+    if (Field3c0 != 0 || LevelTime > 0.5f) {
+        InOptionsMenu = 1;
+    }
+    IntoLevelTime = 0.0f;
+    if (LevelsAvailable != NULL && GenFlags[0x4d] != 0) {
+        NextLevelSlot = Game.LevelsAvailable->CurrentLevelSlot + 1;
+        NextNotOk = 1;
+        do {
+            if (NextLevelSlot > Game.LevelsAvailable->NumLevelsAvail - 1) {
+                NextLevelSlot = 0;
+                NextNotOk = LevelsAvailable->Status[NextLevelSlot] == 0;
+            } else if (NextLevelSlot >= 0) {
+                NextNotOk = LevelsAvailable->Status[NextLevelSlot] == 0;
+            }
+            if (NextNotOk) {
+                NextLevelSlot++;
+            }
+        } while (NextNotOk);
+        if (CUTSCENE_BUSY()) {
+            SoakTimer = 0;
+        }
+        if (Game.LevelSlotToLoad != NextLevelSlot && SoakTimer++ > LevelAutoReloadTime) {
+            // STRING: BIONICLE 0x5cd240
+            FileHandle = NuFileOpen("SoakLog_PC.txt", NUFILE_WRITE);
+            BufferLimit = MaxLevelSize;
+            if (FileHandle != 0) {
+                // STRING: BIONICLE 0x5cd228
+                NuFileWriteStringV(FileHandle, "NumLevels SoFar %d\r\n", NumSoakLevels);
+                // STRING: BIONICLE 0x5cd208
+                NuFileWriteStringV(FileHandle, "Max level size allowed= %1.2f\r\n", (double)((float)BufferLimit * 9.5367431640625e-07f));
+                if (LevelsAvailable != NULL) {
+                    for (i = 0; i < LevelsAvailable->NumLevelsAvail; i++) {
+                        memset(String, ' ', sizeof(String));
+                        if (i == Game.LevelsAvailable->CurrentLevelSlot) {
+                            // STRING: BIONICLE 0x5cd200
+                            sprintf(SubString, "%d>>", i);
+                        } else {
+                            // STRING: BIONICLE 0x5cd1fc
+                            sprintf(SubString, "%d)", i);
+                        }
+                        CopyStringAt(String, SubString, 0);
+                        sprintf(SubString, "%s", LevelsAvailable->LevelName[i]);
+                        CopyStringAt(String, SubString, 5);
+                        sprintf(SubString, "%s", ConvertIdToName(LevelStatusList, LevelsAvailable->Status[i]));
+                        CopyStringAt(String, SubString, 0x19);
+                        if (LevelsAvailable->Status[i] != 0) {
+                            // STRING: BIONICLE 0x5cd1f0
+                            sprintf(SubString, "Mem -- %d", LevelsAvailable->BufferSizeUsed[i]);
+                            CopyStringAt(String, SubString, 0x28);
+                            // STRING: BIONICLE 0x5cd1e4
+                            sprintf(SubString, "(%1.2fM)", (double)((float)LevelsAvailable->BufferSizeUsed[i] * 9.5367431640625e-07f));
+                            CopyStringAt(String, SubString, 0x3c);
+                        }
+                        for (j = 0; j < 4; j++) {
+                            if (LevelsAvailable->GoldCanisterMask[i][j] != -1) {
+                                // STRING: BIONICLE 0x5cd1dc
+                                sprintf(SubString, "[%d]", LevelsAvailable->GoldCanisterMask[i][j]);
+                                Dst = String + 0x49 + j * 5;
+                                Src = SubString;
+                                while (*Src != 0) {
+                                    *Dst++ = *Src++;
+                                }
+                            }
+                        }
+                        for (j = 0; j < 4; j++) {
+                            if (LevelsAvailable->OriginalGoldCanisterMask[i][j] != -1) {
+                                if (LevelsAvailable->OriginalGoldCanisterMask[i][j] == LevelsAvailable->GoldCanisterMask[i][j]) {
+                                    // STRING: BIONICLE 0x5cd1cc
+                                    sprintf(SubString, " [%d] ", LevelsAvailable->OriginalGoldCanisterMask[i][j]);
+                                } else {
+                                    // STRING: BIONICLE 0x5cd1d4
+                                    sprintf(SubString, "-{%d}-", LevelsAvailable->OriginalGoldCanisterMask[i][j]);
+                                }
+                                Dst = String + 0x64 + j * 6;
+                                Src = SubString;
+                                while (*Src != 0) {
+                                    *Dst++ = *Src++;
+                                }
+                            }
+                        }
+                        if (BufferLimit != 0 && LevelsAvailable->BufferSizeUsed[i] >= BufferLimit) {
+                            // STRING: BIONICLE 0x5cd1b8
+                            sprintf(SubString, "TOO BIG BY %1.1fK", (double)((float)(LevelsAvailable->BufferSizeUsed[i] - BufferLimit) * 0.0009765625f));
+                            if (SubString[0] != 0) {
+                                Slot = 0;
+                                Chr = SubString[0];
+                                do {
+                                    String[0x82 + Slot] = Chr;
+                                    Chr = SubString[Slot + 1];
+                                    Slot++;
+                                } while (Chr != 0);
+                            }
+                        }
+                        String[0xa0] = 0;
+                        NuFileWriteString(FileHandle, String);
+                        NuFileWriteString(FileHandle, "\r\n");
+                    }
+                }
+                MaxMem[0] = TheDownloadManager->Character.PermCre[0][0].MaxMemUsed;
+                if (MaxMem[0] <= TheDownloadManager->Character.PermCre[0][1].MaxMemUsed) {
+                    MaxMem[0] = TheDownloadManager->Character.PermCre[0][1].MaxMemUsed;
+                }
+                MaxMem[1] = TheDownloadManager->Character.PermCre[1][1].MaxMemUsed;
+                if (TheDownloadManager->Character.PermCre[1][1].MaxMemUsed < TheDownloadManager->Character.PermCre[1][0].MaxMemUsed) {
+                    MaxMem[1] = TheDownloadManager->Character.PermCre[1][0].MaxMemUsed;
+                }
+                MaxMem[2] = TheDownloadManager->Character.PermCre[2][0].MaxMemUsed;
+                if (MaxMem[2] <= TheDownloadManager->Character.PermCre[2][1].MaxMemUsed) {
+                    MaxMem[2] = TheDownloadManager->Character.PermCre[2][1].MaxMemUsed;
+                }
+                // STRING: BIONICLE 0x5cd198
+                NuFileWriteStringV(FileHandle, "Permcre slots (%d) (%d) (%d)\r\n", MaxMem[0], MaxMem[1], MaxMem[2]);
+                memset(MasksFound, 0, sizeof(MasksFound));
+                NumMasks = 0;
+                NumDistinctMasks = 0;
+                for (i = 0; i < LevelsAvailable->NumLevelsAvail; i++) {
+                    for (j = 0; j < 4; j++) {
+                        if (LevelsAvailable->GoldCanisterMask[i][j] >= 0 && LevelsAvailable->GoldCanisterMask[i][j] < 100) {
+                            MasksFound[LevelsAvailable->GoldCanisterMask[i][j]]++;
+                        }
+                    }
+                }
+                for (i = 0; i < 100; i++) {
+                    if (MasksFound[i] != 1) {
+                        // STRING: BIONICLE 0x5cd17c
+                        NuFileWriteStringV(FileHandle, "Mask %d found %d times\r\n", i, MasksFound[i]);
+                    }
+                    NumMasks += MasksFound[i];
+                    if (MasksFound[i] != 0) {
+                        NumDistinctMasks++;
+                    }
+                }
+                // STRING: BIONICLE 0x5cd15c
+                NuFileWriteStringV(FileHandle, "Found %d Masks (%d distinct)\r\n", NumMasks, NumDistinctMasks);
+                NuFileClose(FileHandle);
+            }
+            NumSoakLevels++;
+            SoakTimer = 0;
+            TheProfile.SetLevelCompleted(LevelsAvailable->CompletionId[LevelsAvailable->CurrentLevelSlot], 1, 0);
+            ChangeLevel(NextLevelSlot, 0);
+        }
+    }
+    ProcessFrames++;
+    if (DAT_0064dc44 != NULL && AttractFadeOut != 0.0f) {
+        AttractFadeOut -= FRAMETIME + FRAMETIME;
+        if (AttractFadeOut <= 0.0f) {
+            QuitBlackHoldTimer = QuitBlackHoldTime;
+            AttractFadeOut = 0.0f;
+            AttractTimer = 0.0f;
+            ((FrontEnd *)DAT_0064dc44)->MemSlots->CurrentOwner = SLOTOWNER_FMV;
+            if (Field5d0 != 0) {
+                PlayAttract(&((FrontEnd *)DAT_0064dc44)->MemSlots->BufferStart, &((FrontEnd *)DAT_0064dc44)->MemSlots->BufferEnd);
+            } else {
+                PlayTrailer(&((FrontEnd *)DAT_0064dc44)->MemSlots->BufferStart, &((FrontEnd *)DAT_0064dc44)->MemSlots->BufferEnd);
+            }
+            ((FrontEnd *)DAT_0064dc44)->MemSlots->CurrentOwner = SLOTOWNER_NULL;
+            if (theSoundManager != NULL) {
+                theSoundManager->ResetLevelMusic();
+            }
+        }
+    }
+    if (Game.Field5d4 != 0 && TheProfile.SaveLoadInProgress == 0) {
+        Game.Field5d4 = 0;
+        ((void (*)(int, int))NuEmptyFolded)(0, 0);
+    }
+    if (DemoPan == 1 && GenFlags[0x2c] == 0) {
+        if ((*(unsigned int *)((char *)GamePad + 0x3c) & 0x2000000) != 0 || TheProfile.BlockingMenuInProgress() != 0) {
+            AttractTimer = 0.0f;
+        }
+        if (DemoPanScreenWindow4 != NULL && WINDOW_ACTIVE(DemoPanScreenWindow4)) {
+            AttractTimer = 0.0f;
+        }
+        if (PCOptionsWindow != NULL && WINDOW_ACTIVE(PCOptionsWindow)) {
+            AttractTimer = 0.0f;
+        }
+        if (ControlConfigWindow != NULL && WINDOW_ACTIVE(ControlConfigWindow)) {
+            AttractTimer = 0.0f;
+        }
+        if (GenFlags[0x2d] != 0) {
+            AttractTimer = FRAMETIME + AttractTimer;
+        }
+        if ((float)AttractWaitTime < AttractTimer && AttractFadeOut == 0.0f) {
+            Field5d0 = 1;
+            AttractFadeOut = 2.0f;
+        }
+    } else {
+        AttractTimer = 0.0f;
+    }
+    if (DemoPan == 2) {
+        if (DemoPanScreenWindow == NULL || (!WINDOW_ACTIVE(DemoPanScreenWindow) && (DemoPanScreenWindow2 == NULL || !WINDOW_ACTIVE(DemoPanScreenWindow2)))) {
+            if (InfoScreenWindow == NULL) {
+                DemoPan = 0;
+            } else {
+                InfoScreenWindow->Activate(1);
+                DemoPan = 3;
+                Game.PausePending = 1;
+                InfoScreenTimer = InfoScreenTime;
+            }
+        }
+    } else if (DemoPan == 3 && (ProcessTimer(InfoScreenTimer) != 0 || (*(unsigned int *)((char *)GamePad + 0x3c) & 0x1000) != 0)) {
+        if (Game.GenFlags[0x2c] == 0) {
+            if (InfoScreenWindow != NULL && WINDOW_ACTIVE(InfoScreenWindow)) {
+                goto NoDemoPanChange;
+            }
+        } else {
+            InfoScreenWindow->Activate(0);
+            InfoScreenWindow = NULL;
+            Game.PausePending = 0;
+        }
+        DemoPan = 0;
+    }
+NoDemoPanChange:
+    OkToProgress = GameDebug.Process(Val, Pad[0], Pad[1]);
+    OkToProgress |= Game.DemoPan;
+    Field3c0 = ((BlockXButtonTillReleased == 0 && TheProfile.BlockingMenuInProgress() == 0 && OkToProgress == 0 && IsPaused == 0) || VFX_UsingEditor() != 0) ? 0 : 1;
+    if (IsPaused != 0 || TheProfile.BlockingMenuInProgress() != 0) {
+        DAT_0064dfd0 = DAT_0064dfd0 - DAT_00601070 * FRAMETIME;
+        if (DAT_0064dfd0 < 0.0f) {
+            DAT_0064dfd0 = 0.0f;
+        }
+    }
+    if (DAT_0064e028 != 0.0f && (DAT_0064e068 != 0 || CUTSCENE_BUSY())) {
+        DAT_0064e028 = 0.0f;
+    }
+    if (DAT_0064dc44 == NULL && DAT_00648c40 == 0 && DAT_0064e068 == 0) {
+        if (DAT_0064e028 != 0.0f && ProcessTimer(DAT_0064e028) != 0) {
+            DAT_0064dd28 = DAT_0060106c;
+            DAT_0064e068 = 1;
+            if (DAT_0064e06c != NULL) {
+                DAT_0064e06c->Activate(1);
+            }
+        }
+    }
+    if (DAT_0064e068 != 0 && DAT_006517c0 != NULL) {
+        DAT_006517c0->WaitIntroCutscene = 0;
+    }
+    if (DAT_0064e06c != NULL && WINDOW_ACTIVE(DAT_0064e06c)) {
+        DAT_0064dd28 = DAT_0060106c;
+    }
+    if (DAT_0064dd28 != 0.0f && ProcessTimer(DAT_0064dd28) != 0) {
+        DAT_0064dd28 = 0.0f;
+    }
+    StartTextFade = StartTextFade - DAT_00601074 * FRAMETIME;
+    if (StartTextFade < 0.0f) {
+        StartTextFade = 1.0f;
+    }
+    ProcessThings(GamePad, Pad, OkToProgress);
+    if (RecActive != 0 && Game.Field3c0 == 0) {
+        RecIndx++;
+    }
+    ThePicInPic.Process();
+    if (theCutSceneManager != NULL && theCutSceneManager->Field0a4 != NULL) {
+        InOptionsMenu = 0;
+    }
+    if (DAT_0064dc44 == NULL || (DemoPan == 0 && TheProfile.BlockingMenuInProgress() == 0)) {
+        Game.WasFromNewGameMainMenu = 0;
+    }
 }

@@ -51,7 +51,7 @@ struct DebugSupport {
     void Initialise(VARIPTR *Pntr, VARIPTR End);
     void Reset();
     void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
-    void Process(int Paused, NUPAD *PadA, NUPAD *PadB);
+    int Process(int Paused, NUPAD *PadA, NUPAD *PadB);
     void Draw();
 };
 

@@ -272,7 +272,9 @@ void DbugCamera2::Set(int editor_active) {
 }
 
 // FUNCTION: BIONICLE 0x4238e0
-void DebugSupport::Process(int Paused, NUPAD *PadA, NUPAD *PadB) {
+int DebugSupport::Process(int Paused, NUPAD *PadA, NUPAD *PadB) {
+    int Result;
+
     Frame = Game.RecIndx;
     if (StepAtFrame != 0 && Frame == StepAtFrame) {
         SingleStepEnabled = 1;
@@ -326,13 +328,15 @@ void DebugSupport::Process(int Paused, NUPAD *PadA, NUPAD *PadB) {
             InvOldPadData = ~PadB->paddata;
         }
     }
-    if (((GameDebug.SingleStepEnabled != 0 && GameDebug.SingleStepNow == 0) | Paused) != 0) {
+    Result = (GameDebug.SingleStepEnabled != 0 && GameDebug.SingleStepNow == 0) | Paused;
+    if (Result != 0) {
         DebDrawMemLeft = 0;
-        return;
+        return Result;
     }
     DebDrawPntr = DebDrawData;
     DebDrawMemLeft = -8;
     *(int *)DebDrawData = 0;
+    return Result;
 }
 
 // FUNCTION: BIONICLE 0x423b10

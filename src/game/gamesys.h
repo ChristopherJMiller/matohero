@@ -52,7 +52,7 @@ struct LEVELSAVAIL {
     char pad_0d8[0x1a0 - 0xd8];
     int BufferSizeUsed[50]; /* the big buffer a level took (PS2: BufferSizeUsed) */
     signed char GoldCanisterMask[50][4]; /* per level: the 4 canisters' unlock ids (Y * 10 + X), -1 if none (Profile) */
-    char pad_330[0x3f8 - 0x330];
+    signed char OriginalGoldCanisterMask[50][4]; /* the masks at the level's start (PS2: OriginalGoldMasksAvailable) */
     int DataPoolSize[50]; /* the CFG data pool a level used (PS2: DataPoolSize) */
     LEVELSET LevelSet[30];
     int UnlockCharId[50];
@@ -74,6 +74,8 @@ struct LEVELSAVAIL {
 
 typedef char check_LEVELSAVAIL_Unlocked[(int)&((LEVELSAVAIL *)0)->Unlocked == 0xda8 ? 1 : -1];
 typedef char check_LEVELSAVAIL_Status[(int)&((LEVELSAVAIL *)0)->Status == 0xe70 ? 1 : -1];
+typedef char check_LEVELSAVAIL_OriginalGoldCanisterMask[(int)&((LEVELSAVAIL *)0)->OriginalGoldCanisterMask == 0x330 ? 1 : -1];
+typedef char check_LEVELSAVAIL_CompletionId[(int)&((LEVELSAVAIL *)0)->CompletionId == 0x830 ? 1 : -1];
 typedef char check_LEVELSAVAIL_InitUnlocked[(int)&((LEVELSAVAIL *)0)->InitUnlocked == 0x1190 ? 1 : -1];
 
 /* The game pad's state for one frame (PS2: gamepad_s, 0x40 bytes; the PC's is the same). */
@@ -319,7 +321,7 @@ struct GameSystem {
     /* 0x51c */ unsigned int PlayerTintColour;
     /* 0x520 */ int ForceDayNight;
     /* 0x524 */ float CameraShake; /* PS2 0x508; the largest shake this frame */
-    /* 0x528 */ int TintStrength0;
+    /* 0x528 */ float IntoLevelTime; /* PS2 0x50c */
     char pad_52c[0x4];
     /* 0x530 */ unsigned int BackgroundColour;
     /* 0x534 */ int TintScreenOverride;
@@ -568,7 +570,7 @@ GS_OFFSET(PlayerTint, 0x518);
 GS_OFFSET(PlayerTintColour, 0x51c);
 GS_OFFSET(ForceDayNight, 0x520);
 GS_OFFSET(CameraShake, 0x524);
-GS_OFFSET(TintStrength0, 0x528);
+GS_OFFSET(IntoLevelTime, 0x528);
 GS_OFFSET(BackgroundColour, 0x530);
 GS_OFFSET(TintScreenOverride, 0x534);
 GS_OFFSET(TintScreenNum, 0x538);
