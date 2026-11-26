@@ -9,6 +9,7 @@ extern "C" {
 }
 #include <string.h>
 #include "DynoSDK/VuVec.h"
+#include "radarmap/radarmap.h"
 
 /* game/creature.cpp (PS2: Bionicle.ps2/creature.cpp): the creature class. Only what
  * creaturemgr.cpp touches is spelled out; the PC's layout is the PS2's up to 0x2c0-ish and
@@ -180,12 +181,41 @@ struct POIATTACK {
 struct Creature;
 struct PUZZLESEGMENT;
 
-/* The radar (PS2: RadarManager, theRadar; its file isn't decompiled yet: only the blip call
- * Creature::ProcessMove needs). */
+/* One blip of the radar (PS2: RadarBlip, a CSListLink first: next/prev). */
+struct RadarBlip {
+    RadarBlip *next;
+    RadarBlip *prev;
+    char pad_08[8];
+    VuVec pos;
+    float range_sqr;
+    short type;
+    short colour : 8;
+    short critical : 1;
+    short unused : 7;
+};
+
+/* The radar (PS2: RadarManager, theRadar, a Thing; its file isn't decompiled yet: only the blip
+ * call Creature::ProcessMove needs, and what GUI_DrawRadar reads). */
 struct RadarManager {
+    char pad_00[8];
+    RadarBlip *Blips; /* the list's head (PS2: RadarBlipList Blips: head, tail, count) */
+    char pad_0c[12]; /* tail, count, prog */
+    short show_all : 1;
+    short suspended : 1;
+    short found_hostile : 1;
+    short hostiles_nearby : 1;
+    short unused : 12;
+    short mask_required;
+    float m_HostileRange;
+    RadarMap radarMap;
+
     void AddBlip(Creature *cr);
     void AddBlip(PUZZLESEGMENT *seg);
 };
+typedef char RadarBlipCheck_pos[(int)&((RadarBlip *)0)->pos == 0x10 ? 1 : -1];
+typedef char RadarBlipCheck_type[(int)&((RadarBlip *)0)->type == 0x24 ? 1 : -1];
+typedef char RadarManagerCheck_mask[(int)&((RadarManager *)0)->mask_required == 0x1a ? 1 : -1];
+typedef char RadarManagerCheck_map[(int)&((RadarManager *)0)->radarMap == 0x20 ? 1 : -1];
 extern RadarManager *theRadar;
 
 struct CreatureList;

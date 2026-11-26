@@ -27,9 +27,14 @@ extern "C" {
 #include "nupad.h"
 #include "nurand.h"
 #include "nurndr.h"
+#include "nuqfnt.h"
 }
 #include <math.h>
 #include "pcdisplay.h"
+
+#ifdef FindWindow
+#undef FindWindow /* windows.h: the member is GUIMaker::FindWindow */
+#endif
 
 /* game/GuiGame.cpp (PS2: Bionicle.ps2/GuiGame.cpp), part 1: PC 0x455030 on. The game's GUI
  * glue: the actions and queries the GUI scripts call (GUI_*), the HUD drawing, and the
@@ -1716,6 +1721,297 @@ void GUI_UpgradeToaPipLinkUp(GUIWindow *caller, GUINamed *param) {
             y += p->y;
         }
         TheFrontEnd->ShopRoom.ProcessLinkUpWindow(x - 5.0f, y * 0.46666667f - 4.0f, w + 16.5f, h * 0.46666667f + 10.0f);
+    }
+}
+
+/* The windows of the status (level complete) screen, looked up once by name. */
+// GLOBAL: BIONICLE 0x64ee30
+static GUIWindow *Win_LevCompleteTitle;
+
+// GLOBAL: BIONICLE 0x64edf0
+static GUIWindow *Win_LoadingInfo;
+
+// GLOBAL: BIONICLE 0x64ee04
+static GUIWindow *Win_LoadingStatusNew;
+
+// GLOBAL: BIONICLE 0x64edf8
+static GUIWindow *Win_LoadingStatusMaskUnlock;
+
+// GLOBAL: BIONICLE 0x64edfc
+static GUIWindow *Win_LoadingStatusCharacterUnlock;
+
+// GLOBAL: BIONICLE 0x64ee00
+static GUIWindow *Win_StatusLevel;
+
+// GLOBAL: BIONICLE 0x64edf4
+static GUIWindow *Win_StatusCompleted;
+
+// GLOBAL: BIONICLE 0x64ee10
+static GUIWindow *Win_StatusLoadingUnlockCharacter;
+
+// GLOBAL: BIONICLE 0x64ee14
+static GUIWindow *Win_StatusLoadingUnlockMask;
+
+// GLOBAL: BIONICLE 0x64ee18
+static GUIWindow *Win_StatusLoadingUnlockLevel;
+
+// GLOBAL: BIONICLE 0x64ee1c
+static GUIWindow *Win_StatusLoadingUnlockPiraka;
+
+// GLOBAL: BIONICLE 0x64ee20
+static GUIWindow *Win_StatusLoadingLegoCount;
+
+// GLOBAL: BIONICLE 0x64ee28
+static GUIWindow *Win_StatusLoadingUnlockAchievment;
+
+// GLOBAL: BIONICLE 0x64ee0c
+static GUIWindow *Win_StatusLoadingDone;
+
+// GLOBAL: BIONICLE 0x64ee34
+static GUIWindow *Win_StatusTick[8];
+
+/* The status screen's state machine: the timer, the step, the pending unlock being shown, and the
+ * speed the lego count runs up at (it accelerates to ActionAmountSpeed). */
+// GLOBAL: BIONICLE 0x6507b8
+static float StatusScrTimer;
+
+// GLOBAL: BIONICLE 0x6507bc
+static int StatusScrState;
+
+// GLOBAL: BIONICLE 0x6507c0
+static int PendingIndx;
+
+// GLOBAL: BIONICLE 0x6507c4
+static float LegoActionSpeed;
+
+// GLOBAL: BIONICLE 0x603de0
+static float STATUS_WAIT_A = 3.0f;
+
+// GLOBAL: BIONICLE 0x603de4
+static float STATUS_WAIT_B = 2.0f;
+
+// GLOBAL: BIONICLE 0x603de8
+static float STATUS_WAIT_C = 1.0f;
+
+// GLOBAL: BIONICLE 0x603dec
+static float ActionAmountSpeed = 10000.0f;
+
+// GLOBAL: BIONICLE 0x603df0
+static float LEGOACTIONSPEEDB = 1000.0f;
+
+
+// FUNCTION: BIONICLE 0x45b1f0
+void GUI_ProcessStatusScr(GUIWindow *caller, GUINamed *param) {
+    NEWUNLOCK NewUnlock;
+
+    if (theGuiMaker == NULL) {
+        return;
+    }
+    if (caller->age < 0.1f) {
+        StatusScrTimer = STATUS_WAIT_C;
+        LegoActionSpeed = 0.0f;
+        PendingIndx = 0;
+        StatusScrState = 0;
+    }
+    if (Win_LevCompleteTitle == NULL) {
+        // STRING: BIONICLE 0x5d0d88
+        Win_LevCompleteTitle = theGuiMaker->FindWindow("LevCompleteTitle", 1);
+    }
+    if (Win_LoadingInfo == NULL) {
+        // STRING: BIONICLE 0x5d0d7c
+        Win_LoadingInfo = theGuiMaker->FindWindow("LoadingInfo", 1);
+    }
+    if (Win_LoadingStatusNew == NULL) {
+        // STRING: BIONICLE 0x5d0d68
+        Win_LoadingStatusNew = theGuiMaker->FindWindow("LoadingStatusNew", 1);
+    }
+    if (Win_LoadingStatusMaskUnlock == NULL) {
+        // STRING: BIONICLE 0x5d0d50
+        Win_LoadingStatusMaskUnlock = theGuiMaker->FindWindow("LoadingStatusMaskUnlock", 1);
+    }
+    if (Win_LoadingStatusCharacterUnlock == NULL) {
+        // STRING: BIONICLE 0x5d0d30
+        Win_LoadingStatusCharacterUnlock = theGuiMaker->FindWindow("LoadingStatusCharacterUnlock", 1);
+    }
+    if (Win_StatusLevel == NULL) {
+        // STRING: BIONICLE 0x5d0d24
+        Win_StatusLevel = theGuiMaker->FindWindow("StatusLevel", 1);
+    }
+    if (Win_StatusCompleted == NULL) {
+        // STRING: BIONICLE 0x5d0d14
+        Win_StatusCompleted = theGuiMaker->FindWindow("StatusCompleted", 1);
+    }
+    if (Win_StatusLoadingUnlockCharacter == NULL) {
+        // STRING: BIONICLE 0x5d0cf4
+        Win_StatusLoadingUnlockCharacter = theGuiMaker->FindWindow("StatusLoadingUnlockCharacter", 1);
+    }
+    if (Win_StatusLoadingUnlockMask == NULL) {
+        // STRING: BIONICLE 0x5d0cdc
+        Win_StatusLoadingUnlockMask = theGuiMaker->FindWindow("StatusLoadingUnlockMask", 1);
+    }
+    if (Win_StatusLoadingUnlockLevel == NULL) {
+        // STRING: BIONICLE 0x5d0cc0
+        Win_StatusLoadingUnlockLevel = theGuiMaker->FindWindow("StatusLoadingUnlockLevel", 1);
+    }
+    if (Win_StatusLoadingUnlockPiraka == NULL) {
+        // STRING: BIONICLE 0x5d0ca4
+        Win_StatusLoadingUnlockPiraka = theGuiMaker->FindWindow("StatusLoadingUnlockPiraka", 1);
+    }
+    if (Win_StatusLoadingLegoCount == NULL) {
+        // STRING: BIONICLE 0x5d0c8c
+        Win_StatusLoadingLegoCount = theGuiMaker->FindWindow("StatusLoadingLegoCount", 1);
+    }
+    if (Win_StatusLoadingUnlockAchievment == NULL) {
+        // STRING: BIONICLE 0x5d0c6c
+        Win_StatusLoadingUnlockAchievment = theGuiMaker->FindWindow("StatusLoadingUnlockAchievment", 1);
+    }
+    if (Win_StatusLoadingDone == NULL) {
+        // STRING: BIONICLE 0x5d0c58
+        Win_StatusLoadingDone = theGuiMaker->FindWindow("StatusLoadingDone", 1);
+    }
+    if (Win_StatusTick[0] == NULL) {
+        // STRING: BIONICLE 0x5d0c4c
+        Win_StatusTick[0] = theGuiMaker->FindWindow("StatusTick1", 1);
+    }
+    if (Win_StatusTick[1] == NULL) {
+        // STRING: BIONICLE 0x5d0c40
+        Win_StatusTick[1] = theGuiMaker->FindWindow("StatusTick2", 1);
+    }
+    if (Win_StatusTick[2] == NULL) {
+        // STRING: BIONICLE 0x5d0c34
+        Win_StatusTick[2] = theGuiMaker->FindWindow("StatusTick3", 1);
+    }
+    if (Win_StatusTick[3] == NULL) {
+        // STRING: BIONICLE 0x5d0c28
+        Win_StatusTick[3] = theGuiMaker->FindWindow("StatusTick4", 1);
+    }
+    if (Win_StatusTick[4] == NULL) {
+        // STRING: BIONICLE 0x5d0c1c
+        Win_StatusTick[4] = theGuiMaker->FindWindow("StatusTick5", 1);
+    }
+    if (Win_StatusTick[5] == NULL) {
+        // STRING: BIONICLE 0x5d0c10
+        Win_StatusTick[5] = theGuiMaker->FindWindow("StatusTick6", 1);
+    }
+    if (Win_StatusTick[6] == NULL) {
+        // STRING: BIONICLE 0x5d0c04
+        Win_StatusTick[6] = theGuiMaker->FindWindow("StatusTick7", 1);
+    }
+    if (Win_StatusTick[7] == NULL) {
+        // STRING: BIONICLE 0x5d0bf8
+        Win_StatusTick[7] = theGuiMaker->FindWindow("StatusTick8", 1);
+    }
+    if (StatusScrState == 0) {
+        Win_LevCompleteTitle->Activate(1);
+        if (Win_LoadingStatusNew != NULL && !Win_LoadingStatusNew->active) {
+            Win_LoadingStatusNew->Activate(1);
+        }
+    } else if (StatusScrState == 1) {
+        if (Win_StatusLevel != NULL && !Win_StatusLevel->active) {
+            Win_StatusLevel->Activate(1);
+        }
+        if (!Win_StatusTick[0]->active) {
+            Win_StatusTick[0]->Activate(1);
+        }
+        if (StatusScrTimer < STATUS_WAIT_B) {
+            if (!Win_StatusTick[1]->active) {
+                Win_StatusTick[1]->Activate(1);
+            }
+        }
+    } else if (StatusScrState == 2) {
+        if (Win_StatusLevel != NULL && Win_StatusLevel->active) {
+            Win_StatusLevel->Activate(0);
+        }
+        if (Win_StatusLoadingLegoCount != NULL && !Win_StatusCompleted->active) {
+            Win_StatusLoadingLegoCount->Activate(1);
+        }
+        LegoActionSpeed = FRAMETIME * LEGOACTIONSPEEDB + LegoActionSpeed;
+        if (LegoActionSpeed > ActionAmountSpeed) {
+            LegoActionSpeed = ActionAmountSpeed;
+        }
+        if (TheProfile.PendingLegoCollected > 0) {
+            TheProfile.ActionPendingLegoCount((int)(FRAMETIME * LegoActionSpeed));
+        } else {
+            StatusScrTimer = STATUS_WAIT_A;
+            StatusScrState++;
+        }
+        if (!Win_StatusTick[2]->active) {
+            Win_StatusTick[2]->Activate(1);
+        }
+    } else if (StatusScrState == 3) {
+    } else if (StatusScrState == 4) {
+        Win_StatusLoadingLegoCount->Activate(0);
+        if (Win_LoadingStatusCharacterUnlock != NULL && !Win_LoadingStatusCharacterUnlock->active) {
+            Win_LoadingStatusCharacterUnlock->Activate(1);
+        }
+        if (!Win_StatusTick[3]->active) {
+            Win_StatusTick[3]->Activate(1);
+        }
+    } else if (StatusScrState == 5) {
+        Win_LoadingStatusCharacterUnlock->Activate(0);
+        if (Win_LoadingStatusMaskUnlock != NULL && !Win_LoadingStatusMaskUnlock->active) {
+            Game.LastMaskUnlocked = NewUnlock.UnlockId;
+            Win_LoadingStatusMaskUnlock->Activate(1);
+        }
+        if (!Win_StatusTick[4]->active) {
+            Win_StatusTick[4]->Activate(1);
+        }
+    } else if (StatusScrState == 6) {
+        Win_LoadingStatusMaskUnlock->Activate(0);
+        Win_StatusLoadingUnlockMask->Activate(0);
+        if (!Win_StatusTick[5]->active) {
+            Win_StatusTick[5]->Activate(1);
+        }
+        if (Win_StatusLoadingUnlockLevel != NULL && !Win_StatusLoadingUnlockLevel->active) {
+            Game.NumLevelsUnlocked--;
+            Game.LastLevelUnlocked = Game.LevelsUnlocked[Game.NumLevelsUnlocked];
+            Win_StatusLoadingUnlockLevel->Activate(1);
+        }
+    } else if (StatusScrState == 7) {
+        Win_StatusLoadingUnlockLevel->Activate(0);
+        if (!Win_StatusLoadingUnlockPiraka->active) {
+            Game.LastPirakaUnlocked = Game.PirakaUnlocked;
+            Game.PirakaUnlocked = -1;
+            Win_StatusLoadingUnlockPiraka->Activate(1);
+        }
+        if (!Win_StatusTick[6]->active) {
+            Win_StatusTick[6]->Activate(1);
+        }
+    } else if (StatusScrState == 8) {
+        Win_StatusLoadingUnlockPiraka->Activate(0);
+        Game.LastAchievmentUnlocked = -1;
+        if (!Win_StatusLoadingUnlockAchievment->active) {
+            Game.NumAchievmentsUnlocked--;
+            Game.LastAchievmentUnlocked = Game.AchievmentsUnlocked[Game.NumAchievmentsUnlocked];
+            Win_StatusLoadingUnlockAchievment->Activate(1);
+        }
+        if (!Win_StatusTick[7]->active) {
+            Win_StatusTick[7]->Activate(1);
+        }
+    } else if (StatusScrState >= 9) {
+        if (StatusScrState >= 9) {
+            Win_LevCompleteTitle->Activate(0);
+            Win_StatusLoadingUnlockAchievment->Activate(0);
+            if (!Win_StatusLoadingDone->active) {
+                Win_StatusLoadingDone->Activate(1);
+            }
+        }
+    }
+    if (ProcessTimer(StatusScrTimer) && StatusScrState <= 11 && StatusScrState != 2) {
+        StatusScrState++;
+        switch (StatusScrState) {
+        case 0:
+        case 3:
+            StatusScrTimer = STATUS_WAIT_A;
+            break;
+        case 1:
+        case 4:
+            StatusScrTimer = STATUS_WAIT_A;
+            break;
+        default:
+            StatusScrTimer = STATUS_WAIT_A;
+            break;
+        }
     }
 }
 
@@ -3934,10 +4230,308 @@ void GUI_RecoverOptions1(GUIWindow *caller, GUINamed *param) {
     Game.SetScreenOffsets(1);
 }
 
+/* The tooltip icons the text control codes ("fire", "change", "back", "action", "gold") draw;
+ * looked up on first use, cleared when a level loads. */
+// GLOBAL: BIONICLE 0x65081c
+GUIIcon *TooltipIconFire;
+
+// GLOBAL: BIONICLE 0x650820
+GUIIcon *TooltipIconChange;
+
+// GLOBAL: BIONICLE 0x650824
+GUIIcon *TooltipIconConst;
+
+// GLOBAL: BIONICLE 0x650828
+GUIIcon *TooltipIconGold;
+
+// GLOBAL: BIONICLE 0x65082c
+GUIIcon *TooltipIconBack;
+
+// GLOBAL: BIONICLE 0x603e58
+float TooltipIconOffsetX = 1.0f;
+
+// GLOBAL: BIONICLE 0x603e5c
+float TooltipIconOffsetY = 4.0f;
+
+/* The prescan callback of the GUI's text control codes: draws the icon a code like "fire"
+ * names at the place in the line where the code stood (a = the window, b = the code's index in
+ * the text, c = the code, d = the full text). */
+// FUNCTION: BIONICLE 0x45d540
+void GUI_ControlCodeHandler(int a, int b, int c, int d) {
+    GUIWindow *caller;
+    int len;
+    char *code;
+    NUWCHAR *string;
+    GUIIcon *icon;
+    GUIStyle *s;
+    GUIText *t;
+    float ICON_RADIUS;
+    float squash_adjust;
+    float screen_w;
+    float screen_h;
+    float qb;
+    float strlen;
+    float offset;
+    float xPos;
+    float yPos;
+    float iconX;
+    float iconY;
+    NUWCHAR wtemp[512];
+    NUWCHAR wtempfull[512];
+
+    caller = (GUIWindow *)a;
+    len = b;
+    code = (char *)c;
+    string = (NUWCHAR *)d;
+    if (theGuiMaker != NULL && caller != NULL) {
+        ICON_RADIUS = 16.0f;
+        if (TooltipIconFire == NULL) {
+            // STRING: BIONICLE 0x5d0f28
+            TooltipIconFire = theGuiMaker->FindIcon("Tooltip_fire");
+        }
+        if (TooltipIconChange == NULL) {
+            // STRING: BIONICLE 0x5d0f1c
+            TooltipIconChange = theGuiMaker->FindIcon("ChangeToa");
+        }
+        if (TooltipIconConst == NULL) {
+            TooltipIconConst = theGuiMaker->FindIcon("Tooltip_const");
+        }
+        if (TooltipIconBack == NULL) {
+            // STRING: BIONICLE 0x5d0efc
+            TooltipIconBack = theGuiMaker->FindIcon("ButtonEscBack");
+        }
+        // STRING: BIONICLE 0x5d0ef4
+        if (NuStrICmp(code, "fire") == 0) {
+            icon = TooltipIconFire;
+        } else {
+            // STRING: BIONICLE 0x5d0eec
+            if (NuStrICmp(code, "change") == 0) {
+                icon = TooltipIconChange;
+            } else {
+                // STRING: BIONICLE 0x5d0ee4
+                if (NuStrICmp(code, "back") == 0) {
+                    icon = TooltipIconBack;
+                } else {
+                    if (NuStrICmp(code, "action") == 0) {
+                        icon = TooltipIconConst;
+                    } else {
+                        // STRING: BIONICLE 0x5d0ed4
+                        if (NuStrICmp(code, "gold") == 0) {
+                            icon = TooltipIconGold;
+                        } else {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        if (icon == NULL) {
+            return;
+        }
+        s = caller->style[caller->state];
+        NuStrCpyW(wtemp, string);
+        NuQFntEncodeUnicodeString((NUQFNT *)s->font->qfnt, wtemp);
+        NuStrCpyW(wtempfull, wtemp);
+        wtemp[len] = 0;
+        screen_w = theGuiMaker->virtualDisplay.w * 0.5f;
+        screen_h = theGuiMaker->virtualDisplay.h * 0.5f;
+        NuQFntSet((NUQFNT *)s->font->qfnt);
+        squash_adjust = TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f;
+        squash_adjust = (s->fontScale[0] * 0.0625f) * squash_adjust;
+        NuQFntSetScale((NUQFNT *)s->font->qfnt, squash_adjust, 1.0f);
+        qb = NuQFntBaseline((NUQFNT *)s->font->qfnt) * screen_h;
+        strlen = NuQFntPrintLenW((NUQFNT *)s->font->qfnt, wtempfull) * screen_w;
+        if (strlen > caller->w) {
+            NuQFntSetScale((NUQFNT *)s->font->qfnt, ((squash_adjust * caller->w) * 0.95f) / strlen, 1.0f);
+            strlen = NuQFntPrintLenW((NUQFNT *)s->font->qfnt, wtempfull) * screen_w;
+        }
+        offset = NuQFntPrintLenW((NUQFNT *)s->font->qfnt, wtemp) * screen_w;
+        t = caller->bolt_on_text;
+        switch (t->alignment) {
+        case 3:
+            xPos = offset + t->margin_x;
+            break;
+        case 4:
+            xPos = offset + (caller->w - t->margin_x - strlen);
+            break;
+        default:
+            xPos = offset + (caller->w * 0.5f - strlen * 0.5f);
+            break;
+        }
+        switch (t->valignment) {
+        case 0:
+            yPos = t->margin_y + 16.0f;
+            break;
+        case 2:
+            yPos = caller->h - t->margin_y - 16.0f - qb * 0.5f;
+            break;
+        default:
+            yPos = caller->h * 0.5f;
+            break;
+        }
+        xPos = TooltipIconOffsetX + xPos;
+        yPos = TooltipIconOffsetY + yPos;
+        if (Game.InsidePreLoop) {
+            ICON_RADIUS = 8.0f;
+            yPos -= 3.0f;
+        }
+        iconX = xPos - (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f) * ICON_RADIUS;
+        iconY = yPos - ICON_RADIUS;
+        theGuiMaker->DrawBox(iconX, iconY, (ICON_RADIUS + ICON_RADIUS) * (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f),
+                             ICON_RADIUS + ICON_RADIUS, icon->u, icon->v, icon->w + icon->u, icon->h + icon->v, 0.0f,
+                             0.0f, 0.0f, icon->col, icon->image->mtl);
+    }
+}
+
 /* The status screen's unlock icons: the masks (0 to 3) and the characters (4 to 8) of the
  * level's unlock, then the other canister and mask animations. */
 // GLOBAL: BIONICLE 0x64f118
 static MASKCANDATA MaskCans[14];
+
+/* The status screen's pulse timer (0 to 1) and whether all five silver canisters are won. */
+// GLOBAL: BIONICLE 0x650730
+static float StatusPulseTimer;
+
+// GLOBAL: BIONICLE 0x650830
+static char AllSilvCansUnlocked;
+
+// FUNCTION: BIONICLE 0x45da90
+void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
+    int SilvCansUnlocked;
+    int CompletionId;
+    int UnlockCharId;
+    int Id;
+    int Y;
+    int X;
+    int i;
+
+    SilvCansUnlocked = 0;
+    if (caller->age < 0.1f) {
+        CompletionId = Game.LevelsAvailable->CompletionId[Game.LastLevelPlayed];
+        if (CompletionId > 0) {
+            StatusLastComplete = TheProfile.LevelsCompleted[CompletionId];
+        }
+    }
+    if (caller->age < 0.1f) {
+        for (i = 0; i < 4; i++) {
+            Id = Game.LevelMaskIds[i];
+            MaskCans[i].state = 0;
+            MaskCans[i].icon = NULL;
+            MaskCans[i].scale = 1.0f;
+            MaskCans[i].alpha = 1.0f;
+            MaskCans[i].x = 0.0f;
+            MaskCans[i].y = 0.0f;
+            Y = Id / 10;
+            X = Id - Y * 10;
+            MaskCans[i].state = TheProfile.GetRequirement(0, Y, X, 0) != 0 ? 5 : 0;
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        if (MaskCans[i].state == 0) {
+            Id = Game.LevelMaskIds[i];
+            Y = Id / 10;
+            X = Id - Y * 10;
+            if (TheProfile.GetRequirement(0, Y, X, 0) != 0 && MaskCans[i].state != 5) {
+                MaskCans[i].state = 1;
+                MaskCans[i].x = 320.0f;
+                MaskCans[i].y = 240.0f;
+                MaskCans[i].scale = 0.0f;
+            }
+        }
+    }
+    if (caller->age < 0.1f) {
+        AllSilvCansUnlocked = 0;
+        for (i = 4; i < 9; i++) {
+            UnlockCharId = Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed];
+            MaskCans[i].state = 0;
+            MaskCans[i].icon = NULL;
+            MaskCans[i].scale = 1.0f;
+            MaskCans[i].alpha = 1.0f;
+            MaskCans[i].x = 0.0f;
+            MaskCans[i].y = 0.0f;
+            if (UnlockCharId == -1) {
+                MaskCans[i].state = 7;
+            } else {
+                Y = UnlockCharId / 6;
+                X = UnlockCharId - Y * 6;
+                if (TheProfile.GetRequirement(1, Y, X, i - 4) != 0) {
+                    SilvCansUnlocked++;
+                    MaskCans[i].state = 5;
+                } else {
+                    MaskCans[i].state = 0;
+                }
+            }
+        }
+        if (SilvCansUnlocked >= 5) {
+            AllSilvCansUnlocked = 1;
+            MaskCans[12].state = 5;
+        }
+    }
+    for (i = 4; i < 9; i++) {
+        if (MaskCans[i].state == 0) {
+            UnlockCharId = Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed];
+            if (UnlockCharId == -1) {
+                MaskCans[i].state = 7;
+            }
+            Y = UnlockCharId / 6;
+            X = UnlockCharId - Y * 6;
+            if (TheProfile.GetRequirement(1, Y, X, i - 4) != 0 && MaskCans[i].state != 5) {
+                MaskCans[i].state = 1;
+                MaskCans[i].x = 320.0f;
+                MaskCans[i].y = 240.0f;
+                MaskCans[i].scale = 0.0f;
+                continue;
+            }
+        }
+        if (MaskCans[i].state == 5 || MaskCans[i].state == 6) {
+            SilvCansUnlocked++;
+        }
+    }
+    if (SilvCansUnlocked >= 5) {
+        for (i = 4; i < 9; i++) {
+            if (MaskCans[i].state == 5) {
+                MaskCans[i].state = 6;
+            }
+        }
+        if (AllSilvCansUnlocked == 0 && MaskCans[12].state == 0) {
+            MaskCans[12].state = 1;
+            MaskCans[12].x = 320.0f;
+            MaskCans[12].y = 240.0f;
+            MaskCans[12].scale = 0.0f;
+        }
+    }
+    if (caller->age < 0.1f) {
+        AchieveCount = 0;
+        for (i = 0; i < 0x31; i++) {
+            if (TheProfile.AchievmentsUnlocked[i] != 0) {
+                AchieveCount++;
+            }
+        }
+        if (AchieveCount == 0) {
+            MaskCans[9].state = 0;
+        }
+        MaskCans[10].state = 0;
+        MaskCans[11].state = 0;
+        if (AllSilvCansUnlocked == 0) {
+            MaskCans[12].state = 0;
+        }
+        UnlockCharId = Game.LevelsAvailable->UnlockCharId[Game.LastLevelPlayed];
+        Y = UnlockCharId / 6;
+        X = UnlockCharId - Y * 6;
+        if (UnlockCharId == -1 || TheProfile.GetRequirement(1, Y, X, 0) != 0) {
+            if (Game.LevelsAvailable->pad_1000[Game.LastLevelPlayed] != 3) {
+                MaskCans[13].state = 5;
+            }
+        } else {
+            MaskCans[13].state = 0;
+        }
+    }
+    if (StatusPulseTimer < 1.0f) {
+        StatusPulseTimer = FRAMETIME + StatusPulseTimer;
+    } else {
+        StatusPulseTimer -= 1.0f;
+    }
+}
 
 // FUNCTION: BIONICLE 0x45dec0
 void GUI_StatusCharIcon(GUIWindow *caller, GUINamed *param) {
@@ -4164,7 +4758,6 @@ void GUI_GetCurrentSFXVol(GUIWindow *caller, GUINamed *param) {
     }
 }
 
-#pragma optimize("p", on)
 // FUNCTION: BIONICLE 0x457e90
 void GUI_SFXVolProcess(GUIWindow *caller, GUINamed *param) {
     GUIButton *b;
@@ -4173,14 +4766,13 @@ void GUI_SFXVolProcess(GUIWindow *caller, GUINamed *param) {
     if (!(caller->animdir < 0.0f)) {
         b = caller->bolt_on_button;
         vol = (float)b->slider_value / (b->slider_max - b->slider_min);
-        if (TheProfile.Preferences.SFXVol != vol) {
+        if (vol != TheProfile.Preferences.SFXVol) {
             SetSoundVolume(vol);
             TheProfile.SetPrefSFXVolume(vol);
         }
     }
 }
 
-#pragma optimize("p", off)
 // FUNCTION: BIONICLE 0x457f00
 void GUI_GetCurrentMusicVol(GUIWindow *caller, GUINamed *param) {
     GUIButton *b = caller->bolt_on_button;
@@ -4211,7 +4803,6 @@ void GUI_GetCurrentScreenPosY(GUIWindow *caller, GUINamed *param) {
     ScreenY = (short)TheProfile.Preferences.ScreenOffset[1];
 }
 
-#pragma optimize("p", on)
 // FUNCTION: BIONICLE 0x457fc0
 void GUI_MusicVolProcess(GUIWindow *caller, GUINamed *param) {
     GUIButton *b;
@@ -4220,13 +4811,14 @@ void GUI_MusicVolProcess(GUIWindow *caller, GUINamed *param) {
     if (!(caller->animdir < 0.0f)) {
         b = caller->bolt_on_button;
         vol = (float)b->slider_value / (b->slider_max - b->slider_min);
-        if (TheProfile.Preferences.MusicVol != vol) {
+        if (vol != TheProfile.Preferences.MusicVol) {
             SetMusicVolume(vol);
             TheProfile.SetPrefMusicVolume(vol);
         }
     }
 }
 
+#pragma optimize("p", on)
 // FUNCTION: BIONICLE 0x458030
 void GUI_MotionBlurProcess(GUIWindow *caller, GUINamed *param) {
     float sens;
@@ -4239,6 +4831,7 @@ void GUI_MotionBlurProcess(GUIWindow *caller, GUINamed *param) {
     }
 }
 
+#pragma optimize("p", off)
 // FUNCTION: BIONICLE 0x458080
 void GUI_AdofProcess(GUIWindow *caller, GUINamed *param) {
     float v;
@@ -4251,7 +4844,6 @@ void GUI_AdofProcess(GUIWindow *caller, GUINamed *param) {
     }
 }
 
-#pragma optimize("p", off)
 // FUNCTION: BIONICLE 0x4580d0
 void GUI_ScreenPosProcessX(GUIWindow *caller, GUINamed *param) {
     int v;
@@ -4278,19 +4870,23 @@ void GUI_ScreenPosProcessY(GUIWindow *caller, GUINamed *param) {
 
 // FUNCTION: BIONICLE 0x458150
 void GUI_GetCurrentInvert(GUIWindow *caller, GUINamed *param) {
-    caller->bolt_on_button->slider_value = PCGetConfigValue(8);
+    GUIButton *b = caller->bolt_on_button;
+
+    b->slider_value = PCGetConfigValue(8);
 }
 
 // FUNCTION: BIONICLE 0x458170
 void GUI_GetCurrentVibration(GUIWindow *caller, GUINamed *param) {
-    short v = TheProfile.Preferences.Vibration != 0;
+    bool v = TheProfile.Preferences.Vibration != 0;
 
     caller->bolt_on_button->slider_value = v;
 }
 
 // FUNCTION: BIONICLE 0x458190
 void GUI_GetCurrentWidescreen(GUIWindow *caller, GUINamed *param) {
-    caller->bolt_on_button->slider_value = PCGetConfigValue(0x15);
+    GUIButton *b = caller->bolt_on_button;
+
+    b->slider_value = PCGetConfigValue(0x15);
 }
 
 // FUNCTION: BIONICLE 0x45be90
@@ -5108,6 +5704,209 @@ void GUI_GetCreditStyle(GUIWindow *caller, void *destination, int param) {
         }
     }
     *(GUIStyle **)destination = NULL;
+}
+
+/* The radar window's tuning: the world range it covers, where the fade starts and ends, the
+ * blip sizes and the colours of the blip types. */
+// GLOBAL: BIONICLE 0x603d60
+float RadarRange = 25.0f;
+
+// GLOBAL: BIONICLE 0x603d64
+float RadarFadeEnd = 100.0f;
+
+// GLOBAL: BIONICLE 0x603d68
+float RadarEdgeScale = 0.7f;
+
+// GLOBAL: BIONICLE 0x603d6c
+float RadarBlipSize = 4.0f;
+
+// GLOBAL: BIONICLE 0x603d74
+float RadarBlipSizeLarge = 6.0f;
+
+// GLOBAL: BIONICLE 0x603d78
+unsigned int RadarColours[8] = {0x80000080, 0x80800000, 0x80008000, 0x80808080,
+                                0x80286480, 0x80000000, 0x80000080, 0x80007680};
+
+// GLOBAL: BIONICLE 0x603eb0
+float RadarSizeX = 9500.0f;
+
+// GLOBAL: BIONICLE 0x603eb4
+float RadarPosX = 10400.0f;
+
+// GLOBAL: BIONICLE 0x603eb8
+float RadarPosY = 3600.0f;
+
+// GLOBAL: BIONICLE 0x603ebc
+float RadarAspect = 0.4f;
+
+extern float RadarScale;
+
+// FUNCTION: BIONICLE 0x461f30
+void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
+    GUIIcon *current_blob;
+    NUCOLOUR32 col;
+    RadarBlip *blip;
+    float x_mul;
+    float y_mul;
+    int lookAngle;
+    float rsin;
+    float rcos;
+    float diameter;
+    float rotAngle;
+    float x_orig;
+    float y_orig;
+    float x;
+    float progress_pulsate;
+    float blipAnim;
+    float rad;
+    VuVec target_pos;
+    float w;
+    float result;
+
+    if (theGuiMaker != NULL && theRadar != NULL && caller != NULL && DAT_00652cbc != NULL) {
+        theRadar->radarMap.Draw(
+            NULL, caller->w * theGuiMaker->PhysToVirtualRatioWidth * RadarSizeX * 0.5f - 70.0f,
+            (caller->parent->x * theGuiMaker->PhysToVirtualRatioWidth + theGuiMaker->physicalDisplay.x) * RadarPosX + 35.0f,
+            (caller->parent->y * theGuiMaker->PhysToVirtualRatioHeight + theGuiMaker->physicalDisplay.y) * RadarPosY + 35.0f,
+            (theGuiMaker->PhysToVirtualRatioHeight / theGuiMaker->PhysToVirtualRatioWidth) * RadarAspect, 1.3f);
+        progress_pulsate = 0.0f;
+        if (TheLevelManager != NULL) {
+            progress_pulsate = RadarBlipSize * TheLevelManager->fast_pulsate * 0.5f;
+        }
+        target_pos.x = DAT_00652cbc->CameraMtx.m[2][0];
+        target_pos.z = DAT_00652cbc->CameraMtx.m[2][2];
+        lookAngle = NuAtan2D(target_pos.x, target_pos.z);
+        rsin = NU_SIN_LUT(lookAngle);
+        rcos = NU_COS_LUT(lookAngle);
+        blip = theRadar->Blips;
+        x_orig = caller->w * 0.5f;
+        y_orig = caller->h * 0.5f;
+        w = 1.0f / (RadarRange / RadarScale);
+        x_mul = x_orig * w * RadarEdgeScale;
+        y_mul = w * y_orig * RadarEdgeScale;
+        for (; blip != NULL; blip = blip->next) {
+            target_pos.x = blip->pos.x;
+            target_pos.z = blip->pos.z;
+            rotAngle = 0.0f;
+            blipAnim = 1.0f;
+            rad = 1.0f / RadarScale * RadarRange;
+            if (rad * rad < blip->range_sqr) {
+                x = NuFsqrt(blip->range_sqr);
+                w = RadarRange / RadarScale;
+                target_pos.x = target_pos.x * (w / x);
+                target_pos.z = w / x * target_pos.z;
+                blipAnim = RadarFadeEnd - w;
+                x = x - w;
+                if (x != 0.0f && 0.0f != blipAnim) {
+                    result = x / blipAnim;
+                } else {
+                    result = 0.0f;
+                }
+                blipAnim = 1.0f - result;
+            }
+            if (blip->critical == 0 && blip->type != 5) {
+                rad = RadarBlipSize;
+            } else {
+                blipAnim = 1.0f;
+                rad = RadarBlipSizeLarge + progress_pulsate;
+            }
+            switch (blip->type) {
+            case 0:
+                current_blob = Icon_radar_blob_mask;
+                col = RadarColours[blip->colour];
+                if (theRadar->mask_required == blip->colour || blip->colour >= 6) {
+                    rad = RadarBlipSizeLarge + progress_pulsate;
+                } else {
+                    rad = RadarBlipSizeLarge;
+                }
+                break;
+            case 1:
+                current_blob = Icon_radar_blob_filled;
+                col = ((int)(blipAnim * 128.0f) << 24) | 0x8080;
+                if (blip->critical) {
+                    current_blob = Icon_radar_blob_arrow;
+                }
+                break;
+            case 2:
+                current_blob = Icon_radar_blob_filled;
+                col = ((int)(blipAnim * 128.0f) << 24) | 0x286480;
+                if (0.0f != DAT_00652cbc->CharacterDeathTime[4]) {
+                    current_blob = Icon_radar_blob_hollow;
+                }
+                if (theRadar->mask_required == 4) {
+                    rad = RadarBlipSizeLarge;
+                }
+                break;
+            case 3:
+                col = RadarColours[blip->colour];
+                if (DAT_00652cbc->CharacterDeathTime[blip->colour] != 0.0f) {
+                    current_blob = Icon_radar_blob_hollow;
+                } else {
+                    current_blob = Icon_radar_blob_filled;
+                    if (blip->critical) {
+                        current_blob = Icon_radar_blob_arrow;
+                    }
+                }
+                if (theRadar->mask_required == blip->colour) {
+                    rad = RadarBlipSize;
+                }
+                break;
+            case 4:
+                col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
+                current_blob = Icon_radar_blob_enemy;
+                if (blip->critical) {
+                    current_blob = Icon_radar_blob_arrow;
+                }
+                break;
+            case 5:
+                col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
+                current_blob = Icon_radar_blob_boss;
+                break;
+            case 6:
+                col = ((int)(blipAnim * 128.0f) << 24) | 0x8000;
+                current_blob = Icon_radar_blob_enemy;
+                break;
+            case 7:
+            case 8:
+                col = (((int)((TheLevelManager->fast_pulsate + 1.0f) * 64.0f) & 0xff) | ((int)(blipAnim * 128.0f) << 16)) << 8 | 0x80;
+                current_blob = Icon_radar_blob_filled;
+                if (blip->critical) {
+                    current_blob = Icon_radar_blob_arrow;
+                }
+                break;
+            case 9:
+                col = RadarColours[3];
+                current_blob = Icon_radar_blob_canister;
+                break;
+            case 10:
+                col = RadarColours[7];
+                current_blob = Icon_radar_blob_canister;
+                break;
+            default:
+                col = 0;
+                current_blob = NULL;
+                rad = 0.0f;
+                break;
+            }
+            if (current_blob == Icon_radar_blob_arrow) {
+                rotAngle = (float)(NuAtan2D(target_pos.x, target_pos.z) - lookAngle) * (1.0f / 65536.0f) * 360.0f;
+            }
+            if (col != 0 && current_blob != NULL && rad != 0.0f) {
+                diameter = rad + rad + rad * 0.0f;
+                w = diameter * 0.5f;
+                theGuiMaker->DrawBox((target_pos.x * rcos - target_pos.z * rsin) * x_mul + x_orig - w,
+                                     y_orig - (target_pos.x * rsin + target_pos.z * rcos) * y_mul - w, diameter,
+                                     diameter, current_blob->u, current_blob->v, current_blob->w + current_blob->u,
+                                     current_blob->h + current_blob->v, rotAngle, w, w, col,
+                                     current_blob->image->mtl);
+            }
+        }
+        theGuiMaker->DrawBox(x_orig - 4.0f, y_orig - 4.0f, 8.0f, 8.0f, Icon_radar_blob_enemy->u, Icon_radar_blob_enemy->v,
+                             Icon_radar_blob_enemy->w + Icon_radar_blob_enemy->u,
+                             Icon_radar_blob_enemy->h + Icon_radar_blob_enemy->v, 0.0f, 0.0f, 0.0f, 0x80808080,
+                             Icon_radar_blob_enemy->image->mtl);
+        NuAtan2D(target_pos.x, target_pos.z);
+    }
 }
 
 /* How far the window is from the middle of the list (1 at the start of the visible area, fading to 0). */
@@ -5964,8 +6763,8 @@ void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
                 barHeight = caller->h;
             }
         } else {
-            barGoldLevel = goldLevel;
             barHeight = caller->h;
+            barGoldLevel = goldLevel;
         }
         barScale = barGoldLevel * caller->w;
         theGuiMaker->DrawBox(-(caller->w * scaleup), -(caller->h * scaleup), barScale, barHeight, caller->icon->u,
@@ -6390,8 +7189,8 @@ void GUI_DrawTempNeedle(GUIWindow *caller, GUINamed *param) {
         caller->icon->image != NULL && caller->icon->image->mtl != NULL) {
         H = caller->h;
         W = caller->w;
-        temp = DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot]->Temperature;
         rndrUvs[0] = caller->icon->u;
+        temp = DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot]->Temperature;
         rndrUvs[1] = caller->icon->v;
         rndrUvs[2] = caller->icon->u + caller->icon->w;
         rndrUvs[3] = caller->icon->v;
@@ -6527,12 +7326,8 @@ void GUI_AcceptControls(GUIWindow *caller, GUINamed *param) {
 }
 
 /* The callbacks below 0x460000 (part 1; the ones it hasn't reached yet are stubs in src/stubs). */
-void GUI_ControlCodeHandler(int a, int b, int c, int d);
 void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param);
-void GUI_DrawRadar(GUIWindow *caller, GUINamed *param);
 void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param);
-void GUI_ProcessStatusScr(GUIWindow *caller, GUINamed *param);
-void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param);
 
 /* The three words the pause screens print (looked up once the string table is loaded). */
 // GLOBAL: BIONICLE 0x64ed90

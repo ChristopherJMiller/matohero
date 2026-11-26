@@ -218,11 +218,11 @@ struct GameSystem {
     /* 0x1c8 */ int LastUnlockedChar;
     /* 0x1cc */ int PirakaUnlocked;
     /* 0x1d0 */ int NumAchievmentsUnlocked;
-    char pad_1d4[0xc4];
+    /* 0x1d4 */ int AchievmentsUnlocked[49]; /* the pending list: the status screen pops from the end */
     /* 0x298 */ int Quitting;
     /* 0x29c */ float QuittingVal;
     /* 0x2a0 */ float QuitBlackHoldTimer;
-    char pad_2a4[0xc8];
+    /* 0x2a4 */ int LevelsUnlocked[50]; /* likewise (NumLevelsUnlocked is the count) */
     /* 0x36c */ int NumLevelsUnlocked;
     /* 0x370 */ int ScriptPrint;
     char pad_374[0x4];
@@ -477,9 +477,11 @@ GS_OFFSET(LastPirakaUnlocked, 0x1c4);
 GS_OFFSET(LastUnlockedChar, 0x1c8);
 GS_OFFSET(PirakaUnlocked, 0x1cc);
 GS_OFFSET(NumAchievmentsUnlocked, 0x1d0);
+GS_OFFSET(AchievmentsUnlocked, 0x1d4);
 GS_OFFSET(Quitting, 0x298);
 GS_OFFSET(QuittingVal, 0x29c);
 GS_OFFSET(QuitBlackHoldTimer, 0x2a0);
+GS_OFFSET(LevelsUnlocked, 0x2a4);
 GS_OFFSET(NumLevelsUnlocked, 0x36c);
 GS_OFFSET(ScriptPrint, 0x370);
 GS_OFFSET(NumShotsFired, 0x378);
