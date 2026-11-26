@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A 3-float copy `*(NUVEC *)&dst = *(NUVEC *)&src->_30`** gives the original's pointer-based
+  loads and stores; per-component assignment doesn't (`Creature::PoiAttackSrc`).
+- **`VuVec v = a - b;` at a declaration uses NRVO and a call; `v = a - b;` inlines
+  `operator-`** with a stack temporary (`PoiObject`, `UpdateTargVel`): try both.
+- **A small helper the original inlines but also emits out of line** (`IsFrozen` inside
+  `UpdateTargVel`): a local `__inline` copy fixes the block layout (47% to 80%); writing the
+  body by hand doesn't.
 - **`__inline` on a base constructor defined in the .cpp** makes the derived constructor inline
   it and keeps an out-of-line copy (`Camera::Camera` 60% to exact).
 - **A derived destructor that is just `jmp ~Base`** has no explicit declaration: the implicit

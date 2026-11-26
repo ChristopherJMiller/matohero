@@ -2289,6 +2289,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x460000` are still stubs (the remaining callbacks); `GUI_DrawRadar`,
       `GUI_DrawTextTicker`.
 
+- [ ] `game/creature.cpp` part 3 (a Sonnet worker): 15 more exact, the `Poi*` members
+      (`PoiAttackSrc`, `PoiObject`, `PoiTarget`, `PoiCollider`, `PoiTurn`, `PoiAttack`...),
+      `SetInvulnerability`, `NidhikiMove`, `UpdateHiddenNode`, `FootstepPoiCB`, and
+      `SceneManager::RayCast` `0x405840` (the Dyno ray wrapper, 4,783 calls in the smoke
+      test). The POI structs moved into creature.h. Partial: `NidhikiMoveAnim` 87%,
+      `UpdateTargVel` 80%, `DefaultMoveAnim` 69%, `UpdateWeapon` 67%, `VuMtxMul` `0x405430`
+      63% (register static: ecx/eax + stack), `UpdateHitTargets` 55%, `VuVecMtxTransform`
+      `0x4057b0` 52%, `UpdateConstraction` 52%, `EvalAnimRoot`/`RoodakaMoveAnim` 48%,
+      `UpdateGlass` 47%. Left: the boss `Process` members, `ChooseOpponent`,
+      `GenericDamage`, `GetShieldMtx`, `UpdateAiJump`/`AiPad`/`TerrChar`/`AnimState`,
+      `DefaultAttack`, `SweepAttack`, `NewDefaultMove`, `RoodakaMove`, the constructor,
+      `Render`; `Creature::Target` is still a `char[0x60]` cast to `TargetInfo`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
