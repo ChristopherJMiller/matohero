@@ -16,7 +16,12 @@ extern "C" {
 
 class GUIWindow;
 class GUIIcon;
-struct FaceInfo;
+struct BaseCamera;
+/* The face window (PS2: FaceInfo, 0x230; only the camera is spelled out so far). */
+struct FaceInfo {
+    char pad_000[0x40];
+    /* 0x40 */ BaseCamera *Cam;
+};
 struct TargetInfo;
 struct abilitytrigger_s;
 struct GenWeapon;
@@ -29,7 +34,11 @@ struct gamepad_s;
 struct characterattrib_s {
     int Type;
     char *Name;
-    char pad_008[0x674 - 8];
+    char pad_008[0x644 - 8];
+    /* 0x644 */ float StandHeight;
+    char pad_648[0x64c - 0x648];
+    /* 0x64c */ float WalkSpeed;
+    char pad_650[0x674 - 0x650];
     /* 0x674 */ float FOV;
     char pad_678[0x690 - 0x678];
 };
@@ -48,6 +57,13 @@ struct ANIMMASKDATA {
     float animSize;
 };
 
+struct PREDICTIONDATA {
+    VuVec Pos;
+    VuVec Vel;
+    float Time;
+    int pad[3];
+};
+
 struct FPSPlayer {
     char pad_000[0x670];
     /* 0x670 */ int TerrEdgeFlag; /* TerrainCharacter+0x90 (TerrCharMem is at 0x5e0), tested as an int */
@@ -58,7 +74,9 @@ struct FPSPlayer {
     unsigned int WalkFireMode : 1;
     char pad_694[0x6e0 - 0x694];
     VuVec Pos;
-    char pad_6f0[0xb10 - 0x6f0];
+    char pad_6f0[0x898 - 0x6f0];
+    /* 0x898 */ float TargetRadiusYScale; /* Target.RadiusYScale (Target is at 0x890) */
+    char pad_89c[0xb10 - 0x89c];
     int MaxHealth;
     char pad_b14[0xf30 - 0xb14];
     /* 0xf30 */ unsigned int Flags2; /* bit 27 selects the hero idle (PS2 0xf20 is Creature::FrozenVFX) */
@@ -232,7 +250,7 @@ struct FPSPlayer {
     /* 0x17ec */ float ClimbWallModeEnterTimer;
     GenWeapon *Weapon[7];
     char pad_180c[4];
-    /* 0x1810 */ char PredictionData[0x600];
+    /* 0x1810 */ PREDICTIONDATA PredictionData[32];
     /* 0x1e10 */ float PredictionStep;
     /* 0x1e14 */ int PredictionStart;
     /* 0x1e18 */ float ErroredInputTimer;
@@ -303,6 +321,22 @@ struct FPSPlayer {
     /* 0x1f08 */ ANIMMASKDATA ClrAnmMasks[7];
     /* 0x1fb0 */ float mScrollOffset;
 
+    struct TerrainCharacter *TerrChar() { return (struct TerrainCharacter *)((char *)this + 0x5f0); }
+    void VortexJump(VuVec *JumpTo);
+    void GetPredictedPosition(VuVec &pos, float delay, float amount);
+    void CalcCameraMtx();
+    void FreeWeaponsAndFace();
+    void ProcessCharInst(gamepad_s *GamePad);
+    void ProcessHealthBar();
+    float GetHealthNormalised(int characterslot);
+    void ProcessPrediction();
+    void ProcessCrouchAim(gamepad_s *GPad);
+    void TintWindowActivate();
+    void ProcessLookLimits(gamepad_s *GPad);
+    void ProcessFreeLook(gamepad_s *GPad);
+    void ResetCharacterSlots();
+    void ProcessMegaJump(gamepad_s *GPad);
+    void ProcessRadiusChange(gamepad_s *GPad);
     int GetNextCharacterSlot();
     int GetPrevCharacterSlot();
     CHARACTERATTRIB *GetCharacterFromSlot(int Slot);
@@ -310,7 +344,6 @@ struct FPSPlayer {
     int HasCharacter(int Slot);
     int IsHUDRequired();
     float GetGoldPrice();
-    float GetHealthNormalised(int characterslot);
     void ZamorWindowActivate();
     void ActivateLetterbox(bool bActivate);
     void ActivateHUD(bool bActivate, bool SniperToo);

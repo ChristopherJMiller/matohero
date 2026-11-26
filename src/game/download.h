@@ -158,6 +158,7 @@ struct FaceResidentManager {
     void BgProc(DOWNLOADINFO *Info);
     void ProcessEvenWhenPaused();
     void SetCharInst(int Slot);
+    int ProcessCharInst();
     int Unload();
     static void PoiFaceSpineLinkCallback(struct charinst_s *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
 };
@@ -307,6 +308,7 @@ struct ToyResidentManager {
     void InitWeaponJoints();
     void LoadFixPirakaMaterialScene(VARIPTR *Buffer, VARIPTR End);
     void RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_off, float blend);
+    int ProcessCharInst();
     void ProcessCharAnim(gamepad_s *GamePad);
     void toyMoveIdle();
     void toyMoveRun();

@@ -9,6 +9,7 @@
 #include "support.h"
 #include "pickup.h"
 #include "download.h"
+#include "camera.h"
 
 /* game/player.cpp (PS2: Bionicle.ps2/player.cpp): the player, FPSPlayer. PC 0x48e950-0x499150. */
 
@@ -29,6 +30,18 @@ extern Profile TheProfile;
 extern char *DAT_0064dc80;
 extern float DAT_0060598c;
 extern float FRAMETIME;
+extern float DAT_00652cc8;
+extern float DAT_00605974;
+extern float DAT_00652cd8;
+extern char *DAT_0063a2cc;
+extern float CALCPOW_0_2f;
+extern "C" int PcInput_PortIsKeyboard(int pad);
+extern float DAT_00605970;
+void NewSeekHalfLife(float *Val, float Target, float PowVal);
+void NewSeekHalfLife(VuVec *Val, VuVec *Target, float PowVal);
+extern float CALCPOW_0_5f;
+void NewSeekHalfLife(short *Ang, short TargAng, float PowVal);
+
 extern float CALCPOW_0_05f;
 extern float CALCPOW_0_1f;
 extern float CALCPOW_0_25f;
@@ -952,3 +965,478 @@ char (*chk_c)[(int)offsetof(FPSPlayer, Weapon) == 0x17f0 ? 1 : -1];
 char (*chk_d)[(int)offsetof(FPSPlayer, PredictionStep) == 0x1e10 ? 1 : -1];
 char (*chk_e)[(int)offsetof(FPSPlayer, AngX) == 0x1e48 ? 1 : -1];
 char (*chk_f)[(int)offsetof(FPSPlayer, ClrAnmMasks) == 0x1f08 ? 1 : -1];
+
+// FUNCTION: BIONICLE 0x48ef20
+void FPSPlayer::VortexJump(VuVec *JumpTo) {
+    VuVec start;
+    VuVec ray;
+    VuVec end;
+    VuVec off;
+
+    VortexScale = 1.0f;
+    start = *JumpTo;
+    ray = *(VuVec *)&DAT_00652cbc->TerrChar()->Mtx.m[0][0];
+    NuVecNorm((NUVEC *)&ray, (NUVEC *)&ray);
+    ray.w = 1.0f;
+    off = ray * 0.6f;
+    end = start + off;
+    VortexJumpStage2 = end;
+    DAT_00652cc8 = 0.56666666f;
+    VortexJumpTarget = start;
+    VortexJumping = 1;
+    TheDownloadManager->Toy.toyAnmBeginVortexJump();
+}
+
+/* ProcessRadiusChange's tunables (initialised statics). */
+// GLOBAL: BIONICLE 0x6059b4
+static float WidthNormal = 1.2f;
+// GLOBAL: BIONICLE 0x6059b8
+static float HeightNormal = 1.7f;
+// GLOBAL: BIONICLE 0x6059bc
+static float Radius2DNormal = 3.0f;
+// GLOBAL: BIONICLE 0x6059c0
+static float WidthClimb = 1.12f;
+// GLOBAL: BIONICLE 0x6059c4
+static float HeightClimb = 1.12f;
+// GLOBAL: BIONICLE 0x6059c8
+static float CamHeightClimb = 1.2f;
+
+// FUNCTION: BIONICLE 0x48f170
+void FPSPlayer::ProcessRadiusChange(gamepad_s *GPad) {
+    float DestWidth;
+    float DestHeight;
+    float CamHeight;
+    VuVec DestCamOffset;
+
+    DestWidth = WidthNormal;
+    DestHeight = HeightNormal;
+    CamHeight = DAT_00605974 * CharAttrib->StandHeight * DeathCamHeightScale;
+    if (ClimbWallMode) {
+        DestHeight = HeightClimb;
+        DestWidth = WidthClimb;
+        CamHeight = CamHeightClimb * DeathCamHeightScale;
+    }
+    NewSeekHalfLife(&Width, DAT_00605974 * DestWidth, CALCPOW_0_5f);
+    NewSeekHalfLife(&Height, DAT_00605974 * DestHeight, CALCPOW_0_5f);
+    TargetRadiusYScale = Height / Width;
+    TerrChar()->SetRadius(Width, TargetRadiusYScale, Radius2DNormal * DAT_00605974);
+    CamHeight = CamHeight - TerrChar()->RadiusOffset.y;
+    DestCamOffset.x = CamHeight * TerrChar()->Upwards.x;
+    DestCamOffset.y = CamHeight * TerrChar()->Upwards.y;
+    DestCamOffset.z = CamHeight * TerrChar()->Upwards.z;
+    NewSeekHalfLife(&CameraOffset, &DestCamOffset, CALCPOW_0_5f);
+}
+
+/* ProcessMegaJump's tunables. */
+// GLOBAL: BIONICLE 0x605a4c
+static short MegaJumpLookAng = 0x1000;
+// GLOBAL: BIONICLE 0x605a50
+static float MegaJumpMinVelY = -40.0f;
+
+// FUNCTION: BIONICLE 0x4916b0
+void FPSPlayer::ProcessMegaJump(gamepad_s *GPad) {
+    TerrainCharacter *Terr = TerrChar();
+
+    if (Terr->JumpClearanceTimer > 0.0f) {
+        Terr->JumpClearanceTimer = Terr->JumpClearanceTimer - FRAMETIME;
+    } else {
+        Terr->JumpClearanceTimer = 0.0f;
+    }
+    if (TerrEdgeFlag != 0 && Terr->JumpClearanceTimer == 0.0f) {
+        if (MegaJump != 0 && TheDownloadManager != NULL) {
+            TheDownloadManager->Toy.toyAnmBeginLand();
+            if (TheProfile.ToolTips[38] != 0) {
+                TheProfile.ToolTips[38] = 0;
+            }
+            if (TheProfile.ToolTips[39] != 0) {
+                TheProfile.ToolTips[39] = 0;
+            }
+            Terr->Velocity = *(VuVec *)&v000;
+        }
+        MegaJump = 0;
+        MegaJumpVelocity = *(VuVec *)&v000;
+    }
+    if (MegaJump != 0) {
+        BlockFireTimer = DAT_00605970;
+        NewSeekHalfLife(&AngX, MegaJumpLookAng, CALCPOW_0_5f);
+        if (Terr->Velocity.y < MegaJumpMinVelY) {
+            Terr->Velocity.y = MegaJumpMinVelY;
+        }
+    } else if (TheDownloadManager->Toy.Anim_State >= 0x17 && TheDownloadManager->Toy.Anim_State <= 0x19) {
+        TheDownloadManager->Toy.toyAnmBeginLand();
+    }
+}
+
+/* The default slot table (inline in InitCharacters on the PS2; our name). */
+// FUNCTION: BIONICLE 0x48e9b0
+void FPSPlayer::ResetCharacterSlots() {
+    CharacterSlots[0] = 0;
+    CharacterSlots[1] = 1;
+    CharacterSlots[2] = 2;
+    CharacterSlots[3] = 3;
+    CharacterSlots[4] = 4;
+    CharacterSlots[5] = 5;
+    CharacterSlots[6] = 13;
+    CharacterSlots[6] = ZonePiraka(-1);
+    if (CharacterSlots[6] == -1) {
+        CharacterSlots[6] = 13;
+    }
+}
+
+/* ProcessFreeLook's tunables. */
+// GLOBAL: BIONICLE 0x605a1c
+static float FreeLookResetTime = 3.0f;
+// GLOBAL: BIONICLE 0x6059dc
+static float FreeLookSpeedX = 10923.0f;
+// GLOBAL: BIONICLE 0x6059e0
+static float FreeLookSpeedY = 10923.0f;
+// GLOBAL: BIONICLE 0x605a18
+static float MaxLookAngle = 6000.0f;
+
+// FUNCTION: BIONICLE 0x48f370
+void FPSPlayer::ProcessFreeLook(gamepad_s *GPad) {
+    float LookLeftRight;
+    float LookUpDown;
+    float AngOffMagSqr;
+    float Scale;
+    float MaxLookAngSqr;
+    float MaxLookAng;
+    float Temp;
+    int Mode;
+
+    if (MoveState == 0 && GPad->Move == 0.0f && GPad->Turn == 0.0f && (GPad->FreeLookX != 0.0f || GPad->FreeLookY != 0.0f || FreeLookMode == 2)) {
+        NextFreeLookMode = 2;
+    }
+    if (NextFreeLookMode == 0 && CharAttrib->WalkSpeed == 0.0f) {
+        NextFreeLookMode = 1;
+    }
+    if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
+        NextFreeLookMode = 0;
+    }
+    if (Game.GenFlags[9] == 0) {
+        Mode = ZoomState;
+        if ((Mode == 0 || Mode == 3) && (Flags2 & 0x8000000) == 0 && CharAttrib->WalkSpeed != 0.0f) {
+            JustEnteredFreeLook = 0;
+            NextFreeLookMode = 0;
+        }
+        if (GPad->FreeLookX == 0.0f && GPad->FreeLookY == 0.0f && (Flags2 & 0x8000000) == 0 && (Mode == 0 || Mode == 3)) {
+            if (MoveState == 0) {
+                if (ProcessTimer(QuickResetTime)) {
+                    DestMasterFreeLookScale = 0.0f;
+                }
+            } else {
+                QuickResetTime = 0.0f;
+                DestMasterFreeLookScale = 0.0f;
+            }
+        } else {
+            DestMasterFreeLookScale = 2.0f;
+            QuickResetTime = FreeLookResetTime;
+        }
+        if (DestMasterFreeLookScale > FreeLookScale) {
+            NewSeekHalfLife(&MasterFreeLookScale, DestMasterFreeLookScale, CALCPOW_0_05f);
+        } else {
+            NewSeekHalfLife(&MasterFreeLookScale, DestMasterFreeLookScale, CALCPOW_0_5f);
+        }
+        if (MasterFreeLookScale > 1.0f) {
+            FreeLookScale = 1.0f;
+        } else {
+            FreeLookScale = MasterFreeLookScale;
+        }
+    } else if (NextFreeLookMode != 0) {
+        FreeLookScale = 1.0f;
+    } else {
+        FreeLookScale = 0.0f;
+    }
+    FreeLookMode = NextFreeLookMode;
+    NextFreeLookMode = 0;
+    if (FreeLookMode == 0 && Game.GenFlags[9] != 0) {
+        NewSeekHalfLife(&AngOffX, 0, CALCPOW_0_2f);
+        NewSeekHalfLife(&AngOffY, 0, CALCPOW_0_2f);
+        AngOffMomX = 0.0f;
+        AngOffMomY = 0.0f;
+    } else {
+        if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
+            LookUpDown = 1.0f - (1.0f - ZoomLevel) * StraffeScale;
+        } else {
+            LookUpDown = 1.0f - StraffeScale;
+        }
+        LookUpDown = LookUpDown * GPad->FreeLookY;
+        LookUpDown = LookUpDown * FreeLookScale;
+        if (GPad->Move == 0.0f) {
+            JustEnteredFreeLook = 0;
+        }
+        if (JustEnteredFreeLook == 0 && FreeLookMode != 0) {
+            LookUpDown = LookUpDown + GPad->Move;
+        } else if (InsideContext != 0 && DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 1) {
+            LookUpDown = DAT_006517c0->CurrentContextMoveAreaFullyEntered * GPad->Move + LookUpDown;
+        }
+        if (PcInput_PortIsKeyboard(0)) {
+            if (LookUpDown > 4.0f) {
+                LookUpDown = 4.0f;
+            } else if (LookUpDown < -4.0f) {
+                LookUpDown = -4.0f;
+            }
+        } else {
+            if (LookUpDown > 1.0f) {
+                LookUpDown = 1.0f;
+            } else if (LookUpDown < -1.0f) {
+                LookUpDown = -1.0f;
+            }
+        }
+        if (Game.GenFlags[9] == 0) {
+            LookLeftRight = 0.0f;
+        } else {
+            LookLeftRight = GPad->FreeLookX * FreeLookScale + GPad->Turn;
+            if (LookLeftRight > 1.0f) {
+                LookLeftRight = 1.0f;
+            } else if (LookLeftRight < -1.0f) {
+                LookLeftRight = -1.0f;
+            }
+        }
+        if (TheProfile.Preferences.Field1c == 0) {
+            LookUpDown = -LookUpDown;
+        }
+        Temp = FreeLookSpeedX * ZoomLookScale;
+        NewSeekHalfLife(&AngOffMomX, Temp * LookUpDown, CALCPOW_0_1f);
+        AngOffX += (short)(FRAMETIME * AngOffMomX);
+        Temp = FreeLookSpeedY * ZoomLookScale;
+        NewSeekHalfLife(&AngOffMomY, Temp * LookLeftRight, CALCPOW_0_1f);
+        AngOffY += (short)(FRAMETIME * AngOffMomY + 0.5f);
+        AngOffMagSqr = (float)AngOffX * (float)AngOffX + (float)AngOffY * (float)AngOffY;
+        MaxLookAng = MaxLookAngle * ZoomLookScale;
+        MaxLookAngSqr = MaxLookAng * MaxLookAng;
+        if (AngOffMagSqr > MaxLookAngSqr) {
+            Scale = MaxLookAng / NuFsqrt(AngOffMagSqr);
+            AngOffX = (short)((float)AngOffX * Scale);
+            AngOffY = (short)((float)AngOffY * Scale);
+        }
+        if (AngX + AngOffX < MaxLookUp) {
+            AngOffX = MaxLookUp - AngX;
+        } else if (AngX + AngOffX > MaxLookDown) {
+            AngOffX = MaxLookDown - AngX;
+        }
+    }
+    if (ChangedTarget != 0 || CurrentTargetId == 0) {
+        AngX += AngOffX;
+        NuMtxPreRotateY((NUMTX *)&TerrChar()->Mtx, AngOffY);
+        AngOffX = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x48f2f0
+void FPSPlayer::TintWindowActivate() {
+    if (Game.HudOff == 0 && TintWindow != 0) {
+        if (theCutSceneManager != 0 && theCutSceneManager->Func_405800() != 0) {
+            return;
+        }
+        TintWindow->Activate(1);
+    }
+}
+
+/* The look limits for the zoom. */
+// GLOBAL: BIONICLE 0x605984
+static float MaxLookUpScale = -6400.0f;
+// GLOBAL: BIONICLE 0x605988
+static float MaxLookDownScale = 6400.0f;
+
+// FUNCTION: BIONICLE 0x48f330
+void FPSPlayer::ProcessLookLimits(gamepad_s *GPad) {
+    float s;
+
+    s = NuFsqrt(ZoomMagnification);
+    MaxLookUp = (short)(MaxLookUpScale * s);
+    MaxLookDown = (short)(MaxLookDownScale * s);
+}
+
+/* Crouch aim (inline in ProcessMove on the PS2; our name). */
+// FUNCTION: BIONICLE 0x48f8d0
+void FPSPlayer::ProcessCrouchAim(gamepad_s *GPad) {
+    if (GPad->CrouchAim && TerrEdgeFlag != 0) {
+        if (CrouchAimMode == 0) {
+            JustEnteredFreeLook = 1;
+            JustCrouched = 1;
+            CrouchAimMode = 1;
+        }
+    } else {
+        CrouchAimMode = 0;
+    }
+    if (CrouchAimMode != 0) {
+        if (GPad->Move == 0.0f) {
+            JustCrouched = 0;
+        }
+    }
+    if (CrouchAimMode != 0) {
+        NextFreeLookMode = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x492420
+void FPSPlayer::ProcessHealthBar() {
+    float Ratio;
+
+    Ratio = PlayerHealth / (float)MaxHealth;
+    if (Ratio <= 0.0f) {
+        HealthBars = 0;
+    } else if (Ratio >= 1.0f) {
+        HealthBars = 9;
+    } else {
+        HealthBars = 1 - (int)(Ratio * -9.0f);
+    }
+}
+
+// FUNCTION: BIONICLE 0x492830
+float FPSPlayer::GetHealthNormalised(int characterslot) {
+    return PlayerHealth / (float)MaxHealth;
+}
+
+// FUNCTION: BIONICLE 0x492840
+void FPSPlayer::ProcessPrediction() {
+    int Next;
+
+    if (PredictionData[PredictionStart].Time + PredictionStep < Game.LevelTime) {
+        Next = PredictionStart + 1;
+        PredictionStart = Next;
+        if (Next >= 32) {
+            PredictionStart = 0;
+        }
+        PredictionData[PredictionStart].Pos = Pos;
+        PredictionData[PredictionStart].Vel = *(VuVec *)&TerrChar()->Velocity;
+        PredictionData[PredictionStart].Time = Game.LevelTime;
+    }
+}
+
+// FUNCTION: BIONICLE 0x492dc0
+void FPSPlayer::ProcessCharInst(gamepad_s *GamePad) {
+    if (TheDownloadManager != 0 && Game.GenFlags[0x29] == 0) {
+        TheDownloadManager->Toy.IdleCamActive = 0;
+        TheDownloadManager->Toy.ProcessCharAnim(GamePad);
+        if (Game.GenFlags[0x9b] == 0) {
+            TheDownloadManager->Weapon.ProcessAnims();
+        }
+        TheDownloadManager->Toy.ProcessCharInst();
+        TheDownloadManager->Face.ProcessCharInst();
+        TheDownloadManager->Weapon.ProcessCharInst();
+    }
+    IsConstracting = 0;
+}
+
+/* Frees the weapons and the face window (the destructor calls it; our name). */
+// FUNCTION: BIONICLE 0x497a60
+void FPSPlayer::FreeWeaponsAndFace() {
+    int i;
+
+    for (i = 0; i < 7; i++) {
+        if (Weapon[i] != 0) {
+            Weapon[i]->UpdateLights();
+            Weapon[i] = 0;
+        }
+        if (Face != 0) {
+            if (Face->Cam != 0) {
+                delete Face->Cam;
+            }
+            Face = 0;
+        }
+    }
+}
+
+/* The shoulder camera's base offsets (PS2: DEFAULTBASESHOULDERCAM, BACKTOTHEWALLSHOULDERCAM,
+ * CURRENTBASESHOULDERCAM). */
+// GLOBAL: BIONICLE 0x605b20
+static VuVecData DEFAULTBASESHOULDERCAM_D = {0.375f, 1.0f, -0.25f, 1.0f};
+// GLOBAL: BIONICLE 0x605b30
+static VuVecData BACKTOTHEWALLSHOULDERCAM_D = {0.5f, 1.2f, -0.5f, 1.0f};
+// GLOBAL: BIONICLE 0x652d10
+static VuVec CURRENTBASESHOULDERCAM;
+#define DEFAULTBASESHOULDERCAM (*(VuVec *)&DEFAULTBASESHOULDERCAM_D)
+#define BACKTOTHEWALLSHOULDERCAM (*(VuVec *)&BACKTOTHEWALLSHOULDERCAM_D)
+
+// GLOBAL: BIONICLE 0x605a2c
+static float DeathCamDistScale = 2.0f;
+
+// FUNCTION: BIONICLE 0x490690
+void FPSPlayer::CalcCameraMtx() {
+    VuVec Scale;
+    float CamDist;
+    weapattrib_s *WAttrib;
+    GenWeapon *w;
+    int AngOffsetSum;
+    VuVec *CamPos;
+
+    Scale.x = 1.0f;
+    Scale.y = 1.0f;
+    Scale.z = 1.0f / ZoomMagnification;
+    Scale.w = 1.0f;
+    CamDist = DAT_006517c0->ContextCameraCamDist();
+    if (DAT_00652cd8 != 0.0f) {
+        CamDist = DAT_00652cd8;
+    }
+    if (VortexJumping == 0) {
+        NuMtxCopy((NUMTX *)&CameraMtx, (NUMTX *)&TerrChar()->Mtx);
+        CamPos = (VuVec *)CameraMtx.m[3];
+        CamPos->x = CameraOffset.x + CamPos->x;
+        CamPos->y = CameraOffset.y + CamPos->y;
+        CamPos->z = CameraOffset.z + CamPos->z;
+        AngOffsetSum = AngOffX + DeathCamAngX + AngX;
+        NuMtxPreRotateX((NUMTX *)&CameraMtx, AngOffsetSum);
+        NuMtxCopy((NUMTX *)&OldPreZoomCameraMtx, (NUMTX *)&PreZoomCameraMtx);
+        NuMtxCopy((NUMTX *)&PreZoomCameraMtx, (NUMTX *)&CameraMtx);
+        if (DeathCamAngZ != 0) {
+            NuMtxPreRotateZ((NUMTX *)&CameraMtx, DeathCamAngZ);
+        }
+        if (Dead != 0) {
+            CamDist = (1.0f - DeathEffect) * CamDist + DeathCamDistScale * DeathEffect;
+        }
+        NuMtxPreScale((NUMTX *)&CameraMtx, (NUVEC *)&Scale);
+        w = Weapon[CurrentCharacterSlot];
+        if (w != 0) {
+            WAttrib = *(weapattrib_s **)((char *)w + 0x610);
+        } else {
+            WAttrib = 0;
+        }
+        if (((Camera *)DAT_0063a2cc)->CurrentCamDist < 2.5f && (CurrentCharacterSlot == 0 || CurrentCharacterSlot == 2 || CurrentCharacterSlot == 1)) {
+            NewSeekHalfLife(&CURRENTBASESHOULDERCAM, &BACKTOTHEWALLSHOULDERCAM, CALCPOW_0_1f);
+        } else {
+            NewSeekHalfLife(&CURRENTBASESHOULDERCAM, &DEFAULTBASESHOULDERCAM, CALCPOW_0_1f);
+        }
+        if (WAttrib != 0 && *(float *)((char *)WAttrib + 0x34) != 0.0f) {
+            NewSeekHalfLife(&BaseShoulderCam, (VuVec *)((char *)WAttrib + 0x30), CALCPOW_0_1f);
+        } else {
+            NewSeekHalfLife(&BaseShoulderCam, &CURRENTBASESHOULDERCAM, CALCPOW_0_1f);
+        }
+    }
+    if (DAT_0063a2cc != 0 && VortexJumping == 0) {
+        ((Camera *)DAT_0063a2cc)->UpdatePlayerCamera(this, &UseCamMtx, DAT_00605974 * CamDist, &BaseShoulderCam);
+    } else {
+        NuMtxCopy((NUMTX *)&UseCamMtx, (NUMTX *)&PreZoomCameraMtx);
+    }
+}
+
+// FUNCTION: BIONICLE 0x492910
+void FPSPlayer::GetPredictedPosition(VuVec &pos, float delay, float amount) {
+    float dt;
+    float time;
+    int ix;
+    int PredictionEnd;
+
+    time = Game.LevelTime - delay;
+    ix = PredictionStart;
+    PredictionEnd = ix + 1;
+    if (PredictionEnd > 32) {
+        PredictionEnd = 0;
+    }
+    if (ix != PredictionEnd) {
+        do {
+            if (PredictionData[ix].Time < time) {
+                goto found;
+            }
+            ix--;
+            if (ix < 0) {
+                ix = 31;
+            }
+        } while (ix != PredictionEnd);
+        return;
+    found:
+        dt = Game.LevelTime - PredictionData[ix].Time;
+        pos = PredictionData[ix].Pos + PredictionData[ix].Vel * dt * amount;
+    }
+}
