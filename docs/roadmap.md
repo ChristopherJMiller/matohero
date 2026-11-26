@@ -2415,6 +2415,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `EdShootable::EdShootable` 79%, `~SpecialInstance` 60%, `CreateObject<EdShootable>` 46%
       (the original null-checks `this` for a second base: unsolved).
 
+- [ ] `game/debug.cpp` (a Sonnet worker): debug.o `0x421910`–`0x423b20` (`0x421500`–`0x4218b0`
+      are cutscn.o's). 10 exact: `DebugSupport::Reset`/`Initialise`/`BeginLevel`/`Draw`,
+      `DrawLine_Now`, the debug cameras (`DbugCamera2`, vtable `0x5c9528`). `GameDebug`
+      (`0x64cdc8`) is a real `DebugSupport` now (debug.h, offset-checked; it moved out of
+      gamesys.h), replacing the `DAT_0064cdd0`/`cdd4`/`ce34` placeholders with its fields.
+      `Process` 86%, `DrawSphere_Now` 65%. Left: `DrawDebugDraw` `0x421ec0` (6.4 KB; a
+      `// STUB` in debug.cpp, which keeps the static draw helpers emitted).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

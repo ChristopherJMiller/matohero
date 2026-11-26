@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A static helper with no non-static caller yet is dropped**: a `// STUB` caller in the same
+  file keeps it emitted until the real caller exists (`DrawLine_Now` via `DrawDebugDraw`).
+- **A member that reads a global instance's fields compiles to absolute addresses through the
+  global, `[esi+N]` through `this`**: write `GameDebug.X` where the original has absolutes
+  (`DebugSupport::Draw`).
 - **`int x; if (c) x = 1; else x = 0; f(x);` gives two call sites** (`mov eax, 1; push eax;
   call` / `xor eax, eax; push eax; call`); a ternary argument merges them (`EffectsManager::Slot30`).
 - **Several literals in one call each need their own `// STRING:` line**: put each argument on
