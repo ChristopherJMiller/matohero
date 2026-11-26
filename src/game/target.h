@@ -63,6 +63,7 @@ struct TargetManager : Thing {
     TargetInfo *GetTargetFromGeom(Geom *C);
     TargetInfo *HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int FavouredTargetId, TargetInfo *Self, int *SubTargetId);
     TargetInfo *HitTargetElectric(VuVec &Start, VuVec &Dir, float &ToFi, float fWidth, TargetInfo *Self);
+    int FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, int SearchMode, float WidthCheck, float Range, float *Priority);
     void SplashDamage(VuVec &Start, float InnerRadius, float OuterRadius, float RadiusA, float RadiusB, float BaseDamage, int DamageFlags, TargetInfo *Owner);
 };
 

@@ -356,6 +356,7 @@ struct FPSPlayer {
     void ActivateLetterbox(bool bActivate);
     void ActivateHUD(bool bActivate, bool SniperToo);
     void ForceLookAtTarget(int TargetId);
+    void RemoveTargetIdRef(int Id);
     weapattrib_s *GetCurrentWeaponAttrib();
     void TakeEdgeCollisionDamage();
     int PickupMask(int Id, int Flag);

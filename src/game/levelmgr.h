@@ -207,6 +207,8 @@ struct GameProgressList {
     void InsertBefore(GameProgress *link, GameProgress *at);
 };
 
+struct Geom;
+
 struct LevelManager : Thing {
     virtual ~LevelManager();
     virtual void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
@@ -443,6 +445,8 @@ struct LevelManager : Thing {
     void ProcessAnimRotate();
     void FindShootablesForPuzzles();
     int ShootableUsesSpecialObj(SHOOTABLE *Shootable, NUHSPECIAL *Obj);
+    int ShootableIsGeomMine(SHOOTABLE *Shoot, Geom *Geo);
+    POINTOFINTEREST *GetPointOfInterest(int First, VuMtx *Mtx);
     void FindFinalBossPositions();
     void AddShootableExtra();
     void ShutdownShootable();

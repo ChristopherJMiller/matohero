@@ -4,6 +4,8 @@ extern "C" {
 #include "nuvec4.h"
 #include "numtx.h"
 #include "nucamera.h"
+#include "nuqfnt.h"
+#include "nutrig.h"
 }
 #include <math.h>
 #include "nufloat.h"
@@ -19,6 +21,7 @@ extern "C" {
 #include "Entities/SpecialObj.h"
 #include "Geoms/Geom.h"
 #include "scenemgr.h"
+#include "Engine/DynoScene.h"
 
 /* game/target.cpp (PC 0x4a5b30-0x4a8e80; PS2: Bionicle.ps2/target.cpp). */
 
@@ -33,6 +36,25 @@ extern "C" float NuFsqrt(float f);
 static __inline float AbsCopy(float f) {
     int i = *(int *)&f & 0x7fffffff;
     return *(float *)&i;
+}
+
+/* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
+__inline float VuVecLength(VuVec *v) {
+    float result;
+
+    __asm {
+        mov eax, v
+        movaps xmm0, [eax]
+        mulps xmm0, xmm0
+        movaps xmm1, xmm0
+        shufps xmm1, xmm1, 0x55
+        addss xmm0, xmm1
+        movhlps xmm1, xmm0
+        addss xmm0, xmm1
+        sqrtss xmm0, xmm0
+        movss result, xmm0
+    }
+    return result;
 }
 
 extern "C" int sprintf(char *buffer, const char *format, ...);
@@ -377,18 +399,20 @@ int TargetMightBeTargetable(TargetInfo *Target) {
     VuVec Pos;
     float Recip;
 
-    if (DAT_00652cbc != NULL) {
-        NuVecInvMtxTransform((NUVEC *)&Pos, (NUVEC *)&Target->Mtx->m[3][0], (NUMTX *)&DAT_00652cbc->UseCamMtx);
-        if (Pos.z > 0.3f && Pos.z <= 30.0f) {
-            Recip = 1.0f / Pos.z;
-            float Yr = Pos.y * Recip;
-            if (AbsCopy(Pos.x) * Recip < 0.6f && NuFabs(Yr) < 0.6f) {
-                return 1;
-            }
-        }
-        return 0;
+    if (DAT_00652cbc == NULL) {
+        return 1;
     }
-    return 1;
+    NuVecInvMtxTransform((NUVEC *)&Pos, (NUVEC *)&Target->Mtx->m[3][0], (NUMTX *)&DAT_00652cbc->UseCamMtx);
+    if (Pos.z > 0.3f && Pos.z <= 30.0f) {
+        Recip = 1.0f / Pos.z;
+        float AbsX = AbsCopy(Pos.x);
+        float Yr = Pos.y * Recip;
+        float AbsY = AbsCopy(Yr);
+        if (AbsX * Recip < 0.6f && AbsY < 0.6f) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x4a8690
@@ -497,6 +521,325 @@ void TargetManager::ProcessTargetDamage() {
     }
 }
 
+/* Thresholds of FindBestTarget (read from memory, so they stay variables). */
+// GLOBAL: BIONICLE 0x6076c0
+float TargetHeightCheck = 0.45f;
+// GLOBAL: BIONICLE 0x6076c4
+float PoiHeightCheck = 1.0f;
+// GLOBAL: BIONICLE 0x6076e0
+float LookIndirectOffset = 0.2f;
+// GLOBAL: BIONICLE 0x6076e4
+float LookIndirectRange = 0.1f;
+// GLOBAL: BIONICLE 0x6076e8
+float TargetRayStartDist = 1.0f;
+// GLOBAL: BIONICLE 0x6076f0
+float TargetBehindDot = 2.0f;
+// GLOBAL: BIONICLE 0x6076f4
+float ZoomHeightScale = 0.7f;
+// GLOBAL: BIONICLE 0x6076f8
+float ZoomWidthScale = 0.7f;
+// GLOBAL: BIONICLE 0x69aadc
+int DrawLookPoints;
+
+#define DrawDebugSphere6 ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
+
+/* The auto-aim: collects the targets inside the cone of the view matrix Mtx (up to 16) and returns
+ * the best one (or, in the look mode, the angle to look up or down by; Priority gets its weight). */
+// FUNCTION: BIONICLE 0x4a7510
+int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, int SearchMode, float WidthCheck, float Range, float *Priority) {
+    TargetInfo **TargetList;
+    VuVec TempPosList[16];
+    float TempList2DY[16];
+    float TempVals[16];
+    TargetInfo *TempList[16];
+    float TempListFabs2DX[16];
+    VuVec LocalPos;
+    VuVec Line;
+    VuVec Dir;
+    float FabsDist2DX;
+    float Dist2DY;
+    float FabsDistX;
+    float Best;
+    float TotalPriorityCount;
+    float TotalPriority2DY;
+    float Look2DY;
+    float LookPriority;
+    float LookScale;
+    float TempPriority;
+    float MaxRange;
+    int NumValidTargets;
+    int BestIdent;
+    int CalcYLook;
+    int AbilityOnly;
+    int NotAbility;
+    int LegoOnly;
+    int NotLego;
+    int LockableOnly;
+    int JustDraw;
+    int OnlyTargetable;
+    float HeightCheck;
+    short XLookAng;
+    int SniperOnly;
+    int NotSniper;
+    float UseMinTargetZ;
+    float ClosestToCentreVal;
+    VuVec Temp;
+    int JustHighPriority;
+    POINTOFINTEREST *Poi;
+    TargetInfo *Target;
+    unsigned int Flags;
+    Geom *Geo;
+    int i;
+
+    TargetList = Targets[1 - CurrentTargetList];
+    CalcYLook = SearchMode == 2;
+    AbilityOnly = SearchMode == 6;
+    BestIdent = -1;
+    NotAbility = SearchMode == 6 || CalcYLook ? 0 : 1;
+    LegoOnly = SearchMode == 5;
+    NotLego = SearchMode != 5;
+    LockableOnly = SearchMode == 0;
+    JustDraw = SearchMode == 1 || SearchMode == 4 ? 1 : 0;
+    OnlyTargetable = SearchMode != 4;
+    HeightCheck = TargetHeightCheck;
+    SniperOnly = SearchMode == 7;
+    NotSniper = SearchMode == 7 || CalcYLook ? 0 : 1;
+    UseMinTargetZ = DAT_006076c8;
+    if (Game.GenFlags[0x7e] != 0) {
+        return 0;
+    }
+    if (CalcYLook) {
+        HeightCheck = TargetHeightCheck * 1.5f;
+    }
+    NumValidTargets = 0;
+    NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&PlayerMtx.m[3][0], (NUMTX *)&Mtx);
+    UseMinTargetZ = LocalPos.z + UseMinTargetZ;
+    if (DAT_00652cbc->ZoomState != 0) {
+        WidthCheck = ZoomWidthScale * WidthCheck;
+        HeightCheck = ZoomHeightScale * HeightCheck;
+    }
+    for (i = 0; i < NumTargets[1 - CurrentTargetList]; i++) {
+        if (NumValidTargets >= 16) {
+            continue;
+        }
+        Target = TargetList[i];
+        if (OnlyTargetable && (*(unsigned int *)((char *)Target + 0x24) & 2) == 0) {
+            continue;
+        }
+        if (!JustDraw) {
+            Flags = *(unsigned int *)((char *)Target + 0x24);
+            if (NotAbility && (Flags & 0x200) != 0 && (Flags & 0x20000) == 0) {
+                continue;
+            }
+            if (AbilityOnly && (Flags & 0x200) == 0) {
+                continue;
+            }
+            if (NotLego && (Flags & 0x60) != 0) {
+                continue;
+            }
+            if (LegoOnly && (Flags & 0x60) == 0) {
+                continue;
+            }
+            if (!SniperOnly && (Flags & 0x400) != 0) {
+                continue;
+            }
+            if (!NotSniper && (Flags & 0x400) == 0) {
+                continue;
+            }
+            if ((Flags & 1) == 0 && LockableOnly) {
+                continue;
+            }
+            if (CalcYLook && ((char)Flags < 0 || ((Flags & 8) != 0 && (Flags & 2) == 0))) {
+                continue;
+            }
+        }
+        NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&TargetList[i]->Mtx->m[3][0], (NUMTX *)&Mtx);
+        Target = TargetList[i];
+        MaxRange = Range;
+        if (Target->MaxTargetRange != 0.0f) {
+            MaxRange = Target->MaxTargetRange;
+        }
+        if (LocalPos.z > 0.3f && LocalPos.z <= MaxRange && (UseMinTargetZ < LocalPos.z || (Target->AbilityTarget))) {
+            if (Target->Constraction != NULL && *(char **)((char *)Target->Constraction + 0x130) != NULL &&
+                (*(unsigned char *)(*(char **)((char *)Target->Constraction + 0x130) + 0x4d) & 4) != 0 && DAT_00652cbc != NULL &&
+                VuVecDotRel((VuVec *)&Mtx.m[2][0], (VuVec *)&Target->Mtx->m[3][0], (VuVec *)&Mtx.m[3][0]) < TargetBehindDot) {
+                DAT_00652cbc->RemoveTargetIdRef((int)TargetList[i]);
+            }
+            FabsDistX = AbsCopy(LocalPos.x);
+            TempListFabs2DX[NumValidTargets] = LocalPos.x;
+            FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
+            Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
+            if (FabsDist2DX < WidthCheck + TargetList[i]->ExtraWidth && AbsCopy(Dist2DY) < HeightCheck) {
+                TempList[NumValidTargets] = TargetList[i];
+                TempPosList[NumValidTargets] = *(VuVec *)&TargetList[i]->Mtx->m[3][0];
+                NumValidTargets++;
+                TempVals[NumValidTargets - 1] = AbsCopy(LocalPos.y) * 0.5f + FabsDistX;
+                TempListFabs2DX[NumValidTargets - 1] = FabsDist2DX;
+                TempList2DY[NumValidTargets - 1] = Dist2DY;
+            }
+        }
+    }
+    if (JustDraw) {
+        if (Game.GenFlags[0x23] != 0) {
+            for (i = 0; i < NumValidTargets; i++) {
+                DrawDebugSphere7((VuVec *)&TempList[i]->Mtx->m[3][0], TempList[i]->Radius, TempList[i]->RadiusYScale, 0xffffff, 0, 2, 2500.0f);
+            }
+        }
+        return NumValidTargets;
+    }
+    if (!CalcYLook) {
+        JustHighPriority = 1;
+        while (1) {
+            Best = 100000.0f;
+            for (i = 0; i < NumValidTargets; i++) {
+                if ((!JustHighPriority || (TempList[i]->HighPriority)) && TempVals[i] < Best) {
+                    Best = TempVals[i];
+                    BestIdent = i;
+                }
+            }
+            if (Best == 100000.0f) {
+                if (!JustHighPriority) {
+                    return 0;
+                }
+                JustHighPriority = 0;
+                continue;
+            }
+            Target = TempList[BestIdent];
+            if (Target->NoLineSightReq) {
+                break;
+            }
+            Line = TempPosList[BestIdent] - *(VuVec *)&Mtx.m[3][0];
+            Best = VuVecLength(&Line);
+            if (Best <= TargetRayStartDist) {
+                break;
+            }
+            Dir = Line * (1.0f / Best);
+            {
+                DynoRay Ray;
+                RayResult Result;
+                Best = Best - TargetRayStartDist;
+                Ray.Origin = *(VuVec *)&Mtx.m[3][0];
+                Ray.Normal = Dir;
+                Ray.Length = Best;
+                Ray.MinTime = 0.0f;
+                Ray.MaxTime = Best;
+                Geo = SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6);
+            }
+            if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) != 0 || Geo == NULL) {
+                break;
+            }
+            TempVals[BestIdent] = 100000.0f;
+        }
+        return (int)TempList[BestIdent];
+    }
+    TotalPriorityCount = 0.0f;
+    TotalPriority2DY = 0.0f;
+    ClosestToCentreVal = 0.0f;
+    if (NumValidTargets > 0) {
+        float InvWidth = 1.0f / WidthCheck;
+        for (i = 0; i < NumValidTargets; i++) {
+            LookPriority = 1.0f - InvWidth * TempListFabs2DX[i];
+            if (LookPriority > 0.0f) {
+                Target = TempList[i];
+                if (!Target->NoLineSightReq) {
+                    Line = TempPosList[i] - *(VuVec *)&Mtx.m[3][0];
+                    if (DrawLookPoints != 0) {
+                        DrawDebugSphere6(&TempPosList[i], 10.0f, 0xffffff, 0, 2, 2500.0f);
+                    }
+                    Best = VuVecLength(&Line);
+                    if (TargetRayStartDist < Best) {
+                        Dir = Line * (1.0f / Best);
+                        Best = Best - TargetRayStartDist;
+                        Geo = SceneMgr->RayCast(*(VuVec *)&Mtx.m[3][0], Dir, Best, 6, NULL);
+                        if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) == 0 && Geo != NULL) {
+                            LookPriority = 0.0f;
+                        }
+                    }
+                }
+            }
+            if (LookPriority > 0.0f) {
+                Look2DY = TempList2DY[i];
+                if (TempList[i]->LookIndirectlyAt) {
+                    Look2DY = Look2DY - LookIndirectOffset;
+                    if (Look2DY < 0.0f) {
+                        continue;
+                    }
+                    if (Look2DY < LookIndirectRange) {
+                        LookPriority = (Look2DY / LookIndirectRange) * LookPriority;
+                    }
+                }
+                if (LookPriority > 0.0f) {
+                    TotalPriorityCount = LookPriority + TotalPriorityCount;
+                    TotalPriority2DY = LookPriority * Look2DY + TotalPriority2DY;
+                    if (ClosestToCentreVal < LookPriority) {
+                        ClosestToCentreVal = LookPriority;
+                    }
+                }
+            }
+        }
+    }
+    if (DAT_006517c0 != NULL) {
+        for (Poi = DAT_006517c0->GetPointOfInterest(1, &Mtx); Poi != NULL; Poi = DAT_006517c0->GetPointOfInterest(0, &Mtx)) {
+            if (!Poi->Visible) {
+                continue;
+            }
+            if (DrawLookPoints != 0) {
+                DrawDebugSphere6(&Poi->Pos, 10.0f, 0xff00ff, 0, 2, 2500.0f);
+            }
+            NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&Poi->Pos, (NUMTX *)&Mtx);
+            if (UseMinTargetZ < LocalPos.z) {
+                FabsDistX = AbsCopy(LocalPos.x);
+                FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
+                Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
+                if (FabsDist2DX < WidthCheck && AbsCopy(Dist2DY) < PoiHeightCheck) {
+                    LookPriority = 1.0f - FabsDist2DX / WidthCheck;
+                    if (LookPriority > 0.0f) {
+                        Look2DY = Dist2DY;
+                        if (!Poi->IgnoreHeightExtraCheck) {
+                            Look2DY = Dist2DY - LookIndirectOffset;
+                            if (Look2DY < 0.0f) {
+                                continue;
+                            }
+                            if (Look2DY < LookIndirectRange) {
+                                LookPriority = (Look2DY / LookIndirectRange) * LookPriority;
+                            }
+                        }
+                        if (LookPriority > 0.0f) {
+                            TotalPriorityCount = TotalPriorityCount + 0.5f * LookPriority;
+                            TotalPriority2DY = 0.5f * LookPriority * Look2DY + TotalPriority2DY;
+                            if (ClosestToCentreVal < LookPriority) {
+                                ClosestToCentreVal = LookPriority;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (TotalPriorityCount > 0.0f) {
+        TempPriority = TotalPriority2DY / TotalPriorityCount;
+        Temp.x = 0.0f;
+        Temp.y = TempPriority * 20.0f;
+        Temp.z = 20.0f;
+        Temp.w = 1.0f;
+        NuVecMtxTransform((NUVEC *)&Temp, (NUVEC *)&Temp, (NUMTX *)&Mtx);
+        XLookAng = NuAtan2D(-TempPriority, 1.0f);
+        XLookAng = XLookAng + DAT_00652cbc->AngX;
+        LookScale = 1.0f;
+        if (ClosestToCentreVal <= 0.5f) {
+            LookScale = ClosestToCentreVal + ClosestToCentreVal;
+        }
+        if (Priority != NULL) {
+            *Priority = LookScale;
+        }
+        return (int)XLookAng | 0x10000;
+    }
+    if (Priority != NULL) {
+        *Priority = 0.0f;
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x4a8340
 void TargetManager::GenerateTargetScreenCoordsFromLoc(VuVec *Pos, VuMtx *CamMtx, float *XPos, float *YPos) {
     VuVec Diff;
@@ -522,25 +865,6 @@ void TargetManager::GenerateTargetScreenCoordsFromLoc(VuVec *Pos, VuMtx *CamMtx,
     if (TheProfile.GetPrefWideScreen()) {
         *XPos = *XPos * 1.333f;
     }
-}
-
-/* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
-__inline float VuVecLength(VuVec *v) {
-    float result;
-
-    __asm {
-        mov eax, v
-        movaps xmm0, [eax]
-        mulps xmm0, xmm0
-        movaps xmm1, xmm0
-        shufps xmm1, xmm1, 0x55
-        addss xmm0, xmm1
-        movhlps xmm1, xmm0
-        addss xmm0, xmm1
-        sqrtss xmm0, xmm0
-        movss result, xmm0
-    }
-    return result;
 }
 
 // FUNCTION: BIONICLE 0x4a6520
@@ -735,20 +1059,20 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
     TargetInfo **TargetList;
     TargetInfo *Target;
     TargetInfo *HitId;
-    VuVec Stop;
-    VuVec Off;
-    VuVec Min;
-    VuVec Max;
-    VuVec PX;
-    VuVec LocalPos;
-    VuVec LocalDir;
-    VuVec LocalDirRec;
-    VuVec VecA;
-    VuVec VecB;
-    VuVec RVecA;
-    VuVec RVecB;
-    VuVec VecMin;
     VuVec VecMax;
+    VuVec VecMin;
+    VuVec RVecB;
+    VuVec RVecA;
+    VuVec VecB;
+    VuVec VecA;
+    VuVec LocalDirRec;
+    VuVec LocalDir;
+    VuVec LocalPos;
+    VuVec Stop;
+    VuVec Max;
+    VuVec Min;
+    VuVec PX;
+    VuVec Off;
     VuMtx Mtx;
     float fMaxSrcOffSqr;
     float NewToFi;
@@ -756,15 +1080,13 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
     float TimeOut;
     float fWidthSq;
     float fMagSqr;
-    float fMag;
     float fDot;
-    float Abs;
     int i;
     int j;
 
     fWidthSq = fWidth * fWidth;
-    NewToFi = ToFi;
     TargetList = Targets[1 - CurrentTargetList];
+    NewToFi = ToFi;
     HitId = NULL;
     fMaxSrcOffSqr = 0.0f;
     VuVecAddScale(&Stop, &Start, &Dir, NewToFi);
@@ -795,8 +1117,7 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
             }
             fDot = Off.x * Dir.x + Off.y * Dir.y + Off.z * Dir.z;
             if (fDot > 0.0f) {
-                fMag = VuVecLength(&Off);
-                if (fMag < ToFi + Target->Radius) {
+                if (VuVecLength(&Off) < ToFi + Target->Radius) {
                     VuVecAddScale(&PX, &Start, &Dir, fDot);
                     if (VuVecDistSqr((VuVec *)&Target->Mtx->m[3][0], &PX) < fWidthSq + Target->RadiusSqr &&
                         fMaxSrcOffSqr < fMagSqr) {
@@ -863,8 +1184,7 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
                         break;
                     }
                 } else {
-                    Abs = AbsCopy(((float *)&LocalPos)[j]);
-                    if (Abs > ((float *)Target->RadiusVec)[j]) {
+                    if (AbsCopy(((float *)&LocalPos)[j]) > ((float *)Target->RadiusVec)[j]) {
                         break;
                     }
                 }
@@ -942,4 +1262,130 @@ void TargetManager::GenerateTargetMtx(VuMtx *MtxPtr, VuVec *TPos, VuMtx *CamMtxP
 // FUNCTION: BIONICLE 0x4a8550
 void TargetManager::GenerateTargetMtx(VuMtx *MtxPtr, int TargetId, VuMtx *CamMtxPtr) {
     GenerateTargetMtx(MtxPtr, TargetId != 0 ? (VuVec *)&((TargetInfo *)TargetId)->Mtx->m[3][0] : NULL, CamMtxPtr);
+}
+
+/* Debug draw calls (empty on PC, folded into 0x5af030): a box from a matrix and radii, a box from
+ * its corners, and a vector from a position. */
+#define DrawDebugBoxMtx ((void (*)(VuMtx *, VuVec *, int, int, int, float))NuEmptyFolded)
+#define DrawDebugBox ((void (*)(VuVec *, VuVec *, int, int, int, float))NuEmptyFolded)
+#define DrawDebugVec ((void (*)(VuVec *, VuVec *, float, int, int, int, float))NuEmptyFolded)
+
+extern char *DAT_0063a2cc;
+extern float DrawTargMin;
+extern float DrawTargMax;
+
+// GLOBAL: BIONICLE 0x6076b8
+int DrawTargetsHigh = -1;
+// GLOBAL: BIONICLE 0x6076bc
+float DrawTargetVecScale = 1.0f;
+// GLOBAL: BIONICLE 0x607708
+unsigned char TargetNameAlpha = 0x40;
+// GLOBAL: BIONICLE 0x69aad8
+int DrawTargetsLow;
+
+// FUNCTION: BIONICLE 0x4a8a60
+void TargetManager::Render(int Flags) {
+    int DrawList;
+    TargetInfo **TargetPntr;
+    char Text[64];
+    char TargetName[64];
+    VuVec TargetDist;
+    float x;
+    float y;
+    int Colour;
+    float RadiusX;
+    float RadiusY;
+    VuVec TargetMin;
+    VuVec TargetMax;
+    int i;
+    unsigned int col;
+    TargetInfo *Target;
+
+    if (Game.GenFlags[0x21] != 0) {
+        DrawList = 1 - CurrentTargetList;
+        TargetPntr = Targets[DrawList];
+        for (i = 0; i < NumTargets[DrawList]; i++, TargetPntr++) {
+            Target = *TargetPntr;
+            if (i < DrawTargetsLow || i > DrawTargetsHigh) {
+                Colour = 0xff00ff;
+            } else {
+                Colour = 0xff0000;
+            }
+            if (Game.OverrideTargetScale != 0) {
+                RadiusX = Game.OverrideTargetScaleX;
+                RadiusY = Game.OverrideTargetScaleY;
+                if (Target->Min != NULL) {
+                    VuVec Scale;
+                    Scale.x = Game.OverrideTargetScaleX;
+                    Scale.y = Game.OverrideTargetScaleY;
+                    Scale.z = Game.OverrideTargetScaleZ;
+                    NuVecSub((NUVEC *)&TargetMin, (NUVEC *)&Target->Mtx->m[3][0], (NUVEC *)&Scale);
+                }
+                if (Target->Max != NULL) {
+                    VuVec Scale;
+                    Scale.x = Game.OverrideTargetScaleX;
+                    Scale.y = Game.OverrideTargetScaleY;
+                    Scale.z = Game.OverrideTargetScaleZ;
+                    NuVecAdd((NUVEC *)&TargetMax, (NUVEC *)&Target->Mtx->m[3][0], (NUVEC *)&Scale);
+                }
+            } else {
+                RadiusX = Target->Radius;
+                RadiusY = Target->RadiusYScale;
+                if (Target->Min != NULL) {
+                    TargetMin = *Target->Min;
+                }
+                if (Target->Max != NULL) {
+                    TargetMax = *Target->Max;
+                }
+            }
+            if (Target->RadiusVec != NULL) {
+                DrawDebugBoxMtx(Target->Mtx, Target->RadiusVec, Colour, 1, 2, 2500.0f);
+            } else {
+                DrawDebugSphere7((VuVec *)&Target->Mtx->m[3][0], RadiusX, RadiusY, Colour, 1, 2, 2500.0f);
+            }
+            if (Target->Min != NULL) {
+                DrawDebugBox(&TargetMin, &TargetMax, 0xffffff, 1, 2, 2500.0f);
+            }
+            if (Target->Velocity != NULL) {
+                DrawDebugVec((VuVec *)&Target->Mtx->m[3][0], Target->Velocity, DrawTargetVecScale, Colour, 1, 2, 2500.0f);
+            }
+            if (Target->Mtx != NULL) {
+                VuMtx *Mtx = Target->Mtx;
+                TargetDist.x = ((VuVec *)(DAT_0063a2cc + 0x140))->x - Mtx->m[3][0];
+                TargetDist.y = ((VuVec *)(DAT_0063a2cc + 0x140))->y - Mtx->m[3][1];
+                TargetDist.z = ((VuVec *)(DAT_0063a2cc + 0x140))->z - Mtx->m[3][2];
+                float Dist = VuVecLength(&TargetDist);
+                if (TheTargetManager != NULL) {
+                    TheTargetManager->GetName(TargetName, Target);
+                }
+                if (Dist > DrawTargMin && Dist <= DrawTargMax) {
+                    // STRING: BIONICLE 0x5d88bc
+                    sprintf(Text, "%s: [%1.1f]", TargetName, (double)Dist);
+                    col = (unsigned int)TargetNameAlpha << 24;
+                    switch (Target->type) {
+                    case 1:
+                        col |= 0x80;
+                        break;
+                    case 2:
+                        col |= 0x8000;
+                        break;
+                    default:
+                        col |= 0x808080;
+                        break;
+                    }
+                    NuQFntPushPrintMode(2);
+                    NuQFntSet(NULL);
+                    NuQFntSetScale(NULL, 2.0f, 2.0f);
+                    NuQFntSetColour(NULL, col);
+                    GenerateTargetScreenCoordsFromLoc((VuVec *)&Target->Mtx->m[3][0], &DAT_00652cbc->CameraMtx, &x, &y);
+                    x = x * 0.0015625f + x * 0.0015625f - 1.0f;
+                    y = -(y * 0.0020833334f + y * 0.0020833334f - 1.0f);
+                    NuQFntMove(NULL, x, y, 0.0f);
+                    NuQFntPrintU(NULL, Text);
+                    NuQFntSetScale(NULL, 1.0f, 1.0f);
+                    NuQFntPopPrintMode();
+                }
+            }
+        }
+    }
 }
