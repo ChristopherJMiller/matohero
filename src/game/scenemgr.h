@@ -10,12 +10,15 @@
 struct TargetInfo;
 struct RayResult;
 struct Geom;
+struct DynoScene;
 
 struct SceneManager {
+    char pad_00[0x8];
+    /* 0x08 */ DynoScene *Scene;
     void AddShockWave(char *name, VuVec &Pos, TargetInfo *Owner, int DamageFlags);
     void AddTremor(float strength, float inner, float outer, VuVec &Pos);
     int GetShockWaveId(char *Name);
-    Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float MaxTime, float &Tofi, RayResult &Result);
+    Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float YScale, float &Tofi, RayResult *Result);
     Geom *RayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result);
 };
 

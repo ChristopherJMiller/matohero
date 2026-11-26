@@ -129,6 +129,10 @@ inline VuVec VuVec::operator-() const {
 
 struct __declspec(align(16)) VuMtx {
     float m[4][4];
+
+    /* Sets the translation row (all four words copied, then w forced to 1; defined inline in
+     * game/camera.cpp, where the out-of-line copy at 0x402950 is). */
+    void SetTrans(VuVec &v);
 };
 
 #endif

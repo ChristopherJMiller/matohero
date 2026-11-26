@@ -253,6 +253,9 @@ void NuRndrAddVtx3d(float x, float y, float z);
 
 /* PC renderer pieces, not decompiled yet (nu3d_stubs.c; names ours). */
 int NuRndrFogEnable(int enable);
+/* Takes the environment mapping matrix (0x53aee0, a stub; the name is ours): copies it to the
+ * renderer's and flips the sign of its _11. Returns -1. */
+int NuRndrSetEnvMapMtx(NUMTX *mtx);
 void NuRndrItem(NURNDRITEM *item);
 void NuRndrFlushVerts(void);
 void NuRndrUpdateEnvRotation(void);

@@ -832,7 +832,7 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
     NewPos = *(VuVec *)&Bullet->Mtx.m[3][0];
     do {
         ToFi = RemainingToMoveDist;
-        C = SceneMgr->SphereCast(NewPos, Bullet->RayDir, BulletSphereRadius, 1.0f, ToFi, Result);
+        C = SceneMgr->SphereCast(NewPos, Bullet->RayDir, BulletSphereRadius, 1.0f, ToFi, &Result);
         RemainingToMoveDist = RemainingToMoveDist - ToFi;
         VuVecScaleAccum(&NewPos, &Bullet->RayDir, ToFi);
         if (C != 0) {

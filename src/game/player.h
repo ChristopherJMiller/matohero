@@ -29,7 +29,9 @@ struct gamepad_s;
 struct characterattrib_s {
     int Type;
     char *Name;
-    char pad_008[0x690 - 8];
+    char pad_008[0x674 - 8];
+    /* 0x674 */ float FOV;
+    char pad_678[0x690 - 0x678];
 };
 typedef characterattrib_s CHARACTERATTRIB;
 

@@ -44,6 +44,7 @@ enum thingtype {
 
 struct gamepad_s;
 
+// VTABLE: BIONICLE 0x5c7498
 struct Thing {
     /* 0x00 vtable */
     /* 0x04 */ thingtype Type;
@@ -60,7 +61,7 @@ struct Thing {
     virtual void ExitLevel(leveldata_s *Lev, int Completed) {
     }
     virtual int RemoveDependancies(int DepType, int Id) {
-        return 0;
+        return 1;
     }
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad) {
     }

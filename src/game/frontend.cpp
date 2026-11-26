@@ -2351,24 +2351,6 @@ void ButtonWall::InitTargetHolder() {
     Max->z = v111.z + Centre.m[3][2];
 }
 
-/* The cameras' memory comes from the level's buffer (BaseCamera's operator new). */
-inline void *BaseCamera::operator new(unsigned int size, int clear) {
-    void *mem;
-
-    mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
-    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
-    DAT_0064ecd0->intaddr += size;
-    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
-    if (clear != 0) {
-        memset(mem, 0, size);
-    }
-    return mem;
-}
-
-/* Only run if a camera's constructor throws, which the PC's never does. */
-inline void BaseCamera::operator delete(void *mem, int clear) {
-}
-
 /* The field of view of the rooms' pip cameras. */
 // GLOBAL: BIONICLE 0x6006d4
 static float PIPCAMFOV = 0.5f;
