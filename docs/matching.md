@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An inlined list `AddTail` plus constructor stores `next = prev = NULL` after the memset,
+  then `next = NULL; prev = tail` again**: write both (`SceneManager::AddShockWave` exact).
+- **A member defined `__inline` in the .cpp before its inlined use gives both the out-of-line
+  copy and the inlined one** (`MusicTempo`; `MusicChangeRequired` 44% to 91%).
 - **A function in the same file as its caller leaks which registers it keeps**: the caller
   stops reloading `ecx` around the call. The original's PicInPic methods were a separate
   object (`ProcessScreenDump` 100% to 97% until they moved to picinpic.cpp).

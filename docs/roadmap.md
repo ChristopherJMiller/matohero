@@ -2830,6 +2830,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       instruction bytes must be identical; only immediates, not memory operands. The main4
       merge had five such "regressions" (`GUI_GetTextureNow` and others).
 
+- [ ] Scene, sound and radar managers part 2 (a Sonnet worker): 29 more exact. SceneManager:
+      the constructor, `GetShockWaveId`, both `AddShockWave`s, `ProcessShockWaves`,
+      `ProcessBodies`, `AddTremor` (the physics pool `PhysicsPool` `0x670020`, 0x2a800
+      bytes); SoundManager: `ResetLevelMusic` (25 bytes), `MusicTempo`, the stream and
+      cut-audio functions; `RadarManager`'s constructor and its map loaders `0x49ee40`/
+      `0x49ee60` (names ours); lev.cpp's `DefineLevel` and the `xLights` thunk; the tables
+      `cfgtab_Level` `0x604178` (48 entries, FMV after a null one), `cfgtab_FMV`,
+      `cfgtab_Puzzle`. Written, run in the game with `--also` (the level plays):
+      `AddBlipInternal` 86%, `SceneManager::Initialise` 79%, the SoundManager constructor
+      83%, `MusicChangeAllowed` 86%, `MusicChangeRequired` 91%, `ProcessLevelMusic` 56%
+      (0 and -1 kept in ebx/ebp). New stubs: `ShockWave::Process` `0x4a0090`,
+      `SetCollisioGroups` `0x49fc40`, `AttachRigidBodyData` `0x49fcb0`, three terrain
+      setters `0x528c30`–`0x528d40`. Left: `RigidBodyPool::Reset`/`Clear` (DynoSDK).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
