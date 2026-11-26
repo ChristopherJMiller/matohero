@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A `thiscall` function ending in `mov eax, ecx` returns `this`**
+  (`VirtualStackAllocator::Init` 12% to exact).
+- **Stack-argument helpers with no `this` (`mov eax, [esp+4]`; plain `ret`) are `static`
+  members** (`PC_SHADER_HEADER::Reset`).
 - **`NuMtxCopy(dst, &numtx_identity)` gives 16 dword moves through a register;
   `*dst = *(VuMtx *)&numtx_identity` gives `rep movsd`** (`PickupManager::Find`).
 - **A "more faithful" rewrite can lose**: calling `NuStrLen` once into a temp, as the

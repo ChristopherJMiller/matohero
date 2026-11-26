@@ -2907,6 +2907,28 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       Left: the near-misses (`Reset` 68%: register choice only, `RenderStaticLegoBlock`,
       `LaunchDynLegoBlock`, `PickBlock(LEGOSTATIC *)`, `GenerateDynamicEllipse_`, ...).
 
+- [ ] PC layer, called-but-unmarked part 1 (a Sonnet worker, 38 of 152 written): new
+      pc/nushadermanager_gen.cpp (`pc_shader_manager` `0x3532c10`, `FindOrCreateShader`,
+      `NuShaderManagerSetCurrent` (948k calls in the smoke test), `NuPCShaderCreate`/
+      `Release`), pc/nushaderobject_pc.cpp (`NuShaderObjectCreate`, the Set* functions),
+      pc/nushaderparam_pc.cpp (`PC_SHADER_HEADER`), pc/shader_buffer_allocator.cpp
+      (`VirtualStackAllocator`, `ShaderCompilerBufferAllocator`; `AppendBytes`/`AppendText`
+      effective); pc/nurndr.c's `NuRndrStreamSlotNew`/`Find`, `NuRndrFxUpdate`,
+      `NuRndrFlush`. The shader layer `0x58b830`–`0x594060` is /O2 C++ in nu3d, and its
+      callees sit in separate objects (same-file callees changed `NuShaderObjectCreate`).
+      The merge replaced a new global at `0x36074b4` with `global_camera.mtx._31` (it was
+      inside `global_camera`; it had cost NuWind*/NuRain* their matches). Left (sizes in
+      bytes): the render group `0x5335c0` (265), `0x534570` (1790), `0x53bf10`–`0x53d8b0`
+      (5 functions), `0x556120`–`0x55a8b0` (9, two over 1.8 KB); `BuildWaterTable`
+      `0x58bb10`; `PCShaderUnpackColour` `0x58be90` (a register-argument static before
+      `PCShaderSetMaterialParameters` `0x58c490`); the rest of the shader layer (managers
+      and vtables `0x58d640`–`0x58dbc0`, key generators, the compiler `0x58e010`–`0x590e30`,
+      the parser/lexer `0x5915a0`–`0x593e00`, STL helpers `0x592510`–`0x5935b0`).
+- [ ] Tool idea: dupcheck could flag a `// GLOBAL:` whose address lies inside another annotated
+      global (`0x36074b4` in `global_camera`, `0x36074a0`, `0x64cdd0` in `GameDebug`,
+      `0x6c7710` in `theLevelEditor`: four times this week, each one costing other functions
+      their matches); it needs the globals' sizes (offsetmatch's `extents` has them).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
