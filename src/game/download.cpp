@@ -1478,7 +1478,7 @@ void ToyResidentManager::BgProc(DOWNLOADINFO *Info) {
 }
 
 // GLOBAL: BIONICLE 0x600100
-float IDLELOADTIME = 2.0f;
+static float IDLELOADTIME = 2.0f;
 
 // FUNCTION: BIONICLE 0x424d70
 void ToyResidentManager::BgLoadIdle(DOWNLOADINFO *Info) {

@@ -1274,10 +1274,10 @@ static int SilvState;
 static int LevelCharState;
 
 // GLOBAL: BIONICLE 0x650754
-int SilvTotal;
+static int SilvTotal;
 
 // GLOBAL: BIONICLE 0x650758
-int GoldTotal;
+static int GoldTotal;
 
 // GLOBAL: BIONICLE 0x65075c
 static float GoldAlpha[4];

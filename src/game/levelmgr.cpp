@@ -1469,10 +1469,13 @@ int LevelManager::CollideAbilityTriggerExit(VuVec *Pos, int Type) {
             if (AbilityExitSpline[i] != NULL && InsideSpline(AbilityExitSpline[i], Pos) != 0) {
                 SplName = AbilityExitSpline[i]->Name;
                 if (Type == 6) {
+                    // STRING: BIONICLE 0x5d38c4
                     Name = "Climb";
                 } else if (Type == 2) {
+                    // STRING: BIONICLE 0x5d3484
                     Name = "Water";
                 } else if (Type == 1) {
+                    // STRING: BIONICLE 0x5d38cc
                     Name = "Fire";
                 } else {
                     continue;
