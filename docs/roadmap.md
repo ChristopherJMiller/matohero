@@ -2577,12 +2577,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
 - [ ] Game near-miss pass 4 (a Sonnet worker, 150 functions at 85–99.9%, the top ~60 worked):
       5 exact (`Brutaka_Hide`, `GUI_GetHintCurrent`, `GetCharacterGoalSpeed` (the two speed
       cases were swapped), `cbEdWeaponList`, `CanSeeOpponent`), `GUI_ToggleWidescreen`
-      effective; 43 already effective. Open: the six boss `*Process` functions (Nidhiki,
-      Sidorak, Lerahk, Panrahk, Rahkshi, Vorahk, 83–87%) get an `ebp` frame where the
-      original is `esp`-based: only with both `AiSys = ai_system` and `AiPacket = ai_packet`
-      present, with the inline asm writing `fMag` over the first argument's slot; five
-      `*_ProcessConstraction` (89–98%) differ only in the first `jp` target; the five
-      `TauntOpponent`s (89%) are a register shuffle. Not reached: below ~85.7%.
+      effective; 43 already effective. The six boss `*Process` functions (83–87%, an `ebp`
+      frame) were then fixed by hand to 99.1–99.6%, five of them effective: the magnitude
+      is an inline function holding the asm (`BossVecMagnitude`), and the cinematic test an
+      inline function returning 1/0 (`BossCinematic`). Left in them: the `Difficulty` store
+      scheduled after `CurrentBoss`'s. `Sidorak_ProcessConstraction`'s marker was on the
+      previous function's jump table (`0x415060`; the code starts at `0x415070`): 88% to 98%,
+      and `Sidorak_ProcessPreConstraction` exact. Open: the five `*_ProcessConstraction`s
+      (89–98%) send the message test's `jp` to the last `ret` where the original's goes to
+      the one after the `health < 1` block (an early `return`, `!=` with an early return and
+      `health >= 1` first don't do it); the five `TauntOpponent`s (89%) are a register
+      shuffle. Not reached: below ~85.7%.
 
 ### M3: gameapi (game framework)
 

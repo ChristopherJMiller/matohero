@@ -46,26 +46,35 @@ extern FPSPlayer *DAT_00652cbc;
         __asm movss result, xmm0 \
     }
 
-/* The same for a static vector: its address is an immediate (RahkshiProcess). */
-#define VU_MAGNITUDE_STATIC(vec, result) \
-    { \
-        __asm mov eax, offset vec \
-        __asm movaps xmm0, [eax] \
-        __asm mulps xmm0, xmm0 \
-        __asm movaps xmm1, xmm0 \
-        __asm shufps xmm1, xmm1, 0x55 \
-        __asm addss xmm0, xmm1 \
-        __asm movhlps xmm1, xmm0 \
-        __asm addss xmm0, xmm1 \
-        __asm sqrtss xmm0, xmm0 \
-        __asm movss result, xmm0 \
+/* VuVec::Magnitude as an inline function holding the asm (as creature.cpp's VuVecLength). */
+__inline float BossVecMagnitude(VuVec *v) {
+    float result;
+
+    __asm {
+        mov eax, v
+        movaps xmm0, [eax]
+        mulps xmm0, xmm0
+        movaps xmm1, xmm0
+        shufps xmm1, xmm1, 0x55
+        addss xmm0, xmm1
+        movhlps xmm1, xmm0
+        addss xmm0, xmm1
+        sqrtss xmm0, xmm0
+        movss result, xmm0
     }
+    return result;
+}
 
 #define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))
 
 /* The cutscene manager's CinematicInProgress, inline (PS2: the same test in UpdateSFX). */
-#define BOSS_CINEMATIC(m) \
-    (((m)->Field0ac != NULL && (m)->Field0ac->cutscene->cameras != NULL) || (m)->Field0a0 != 0 || (m)->Field0a4 != NULL)
+static __forceinline int BossCinematic(CutSceneManager *m) {
+    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
+        return 1;
+    }
+    return 0;
+}
+#define BOSS_CINEMATIC(m) BossCinematic(m)
 
 /* PS2: Brutaka_/Rahkshi_/... IncrementDamageMessage, one per boss file; the PC's linker folded
  * them into this one function (creatureboss.cpp). */

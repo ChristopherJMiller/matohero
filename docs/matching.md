@@ -216,6 +216,17 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Inline `__asm` written straight into a function that also uses its arguments gives it an
+  `ebp` frame**; the original's `esp` frame came from an inline function holding the asm
+  (`float BossVecMagnitude(VuVec *v)`; `mov eax, v` becomes `mov eax, offset g` for a
+  static): the six boss `*Process` functions, 84–87% to 99%.
+- **An early-return test laid out inline (`jne ret_block` ... `je skip`, the return block in
+  the middle)** came from an inline function returning 1/0 (`if (...) return 1; return 0;`)
+  instead of the bare `||` condition (`BossCinematic`, the same six functions).
+- **A marker can sit on the previous function's jump table**: when the original's first
+  bytes at a marker read as code addresses just below it, the function starts after the
+  table (`Sidorak_ProcessConstraction` `0x415060` to `0x415070`, 88% to 98%; it also made
+  the previous function exact).
 - **`g++` comes out as `inc [g]` when nothing else is stored after it**; the original's
   load/inc/store came from `Timer = -1.0f; SubPhase++;` (the other store first):
   `Brutaka_Hide` 94% to exact.

@@ -327,7 +327,7 @@ next:
     }
 }
 
-// FUNCTION: BIONICLE 0x415060
+// FUNCTION: BIONICLE 0x415070
 void Sidorak_ProcessConstraction() {
     AILOCATOR *locator;
     char *name;
@@ -447,10 +447,7 @@ int Creature::SidorakProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet) {
         return 0;
     }
     if (CutsceneHold != 0) {
-        float fMag;
-
-        VU_MAGNITUDE_STATIC(SavedPos, fMag)
-        if (fMag > 0.0f) {
+        if (BossVecMagnitude(&SavedPos) > 0.0f) {
             GetPos() = SavedPos;
             CutsceneHold = 0;
         }
