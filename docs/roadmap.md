@@ -2275,6 +2275,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `Thing::RemoveDependancies` returns 1 as the original's slot does (it returned 0;
       `RemoveDependanciesThings` ANDs the results).
 
+- [ ] `game/GuiGame.cpp` part 3 (a Sonnet worker, below `0x460000`): 65 more exact
+      (`InitGuiGame`, the HUD draw functions, the lego counter, the status icons, the
+      character/canister animations, `PulseZamor`...; the worker stalled before its
+      report, so the branch was merged as it stood). The merge reconciled part 2's 91
+      placeholder stubs with the real functions (4 renamed in GuiGame2.cpp's tables; the
+      three `GUI_GetRackColour*` are action-shaped, registered with a cast) and 20
+      placeholder globals with GuiGame.cpp's and LoadingScreen.cpp's definitions;
+      `GammaSlider`/`BrightSlider`/`ControlChanged`/`MemFlash`/`SilvTotal`/`GoldTotal`/
+      `BarMoving` lost `static` (GuiGame2.cpp uses them), `BarState` is LoadingScreen's
+      `LegoFinishedCounting` (0x651938); `Profile::FindMemCardSlot` `0x49aa30` moved into
+      profile.cpp. Left: fold GuiGame2.cpp into GuiGame.cpp; ~60 of part 2's stubs below
+      `0x460000` are still stubs (the remaining callbacks); `GUI_DrawRadar`,
+      `GUI_DrawTextTicker`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

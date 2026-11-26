@@ -432,7 +432,7 @@ def main():
         lines.append(f"EXTERN {name}:PROC")
     lines += ["_TEXT ENDS", "END", ""]
     glue.write_text("\n".join(lines))
-    r = msvc("ml", "/nologo", "/c", "/coff", f"/Fo{winpath(OUT / 'glue.obj')}", winpath(glue))
+    r = msvc("ml", "/nologo", "/c", "/coff", "/Cp", f"/Fo{winpath(OUT / 'glue.obj')}", winpath(glue))
     if r.returncode:
         sys.exit(r.stdout)
     second = link([OUT / "glue.obj"])
