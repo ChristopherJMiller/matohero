@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A flat sum of three products compiles to one of three fixed term orders, whatever the
+  source order**: only the bracketing changes it (`NuVecMtxTransformArrayPC`).
+- **A hand-aligned `char buf[N]` triggers the /GS cookie; `int buf[N/4]` doesn't**
+  (`PCStencilPols`).
+- **Declare huge pools at one element**: a full-size array makes reccmp read large
+  immediates as offsets into it (dozens of false "only constants" drops; `nurndr_items`).
 - **`new T` with an out-of-line constructor gets an SEH frame under /EHsc; declaring the
   constructor `throw()` removes it** (`SpecialObjectManager::CreateObject` 77% to 98%).
 - **A `__declspec(align(16))` local matrix reproduces `and esp, -16`** (`charvfxPoiCB`), and

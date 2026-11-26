@@ -3004,6 +3004,21 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x526a20`/`0x526700`), the nuconfig parser group `0x5277b0`-`0x528c20` (write the file
       at once: register arguments), `SpecialInstance`'s constructor.
 
+- [ ] PC layer part 3 (a Sonnet worker): exact: `PCStencilDirAngles` `0x557bc0`,
+      `PCStencilRotate` `0x557c30`, `NuVecMtxTransformOutcodePC` `0x53d8b0` (inline SSE,
+      976k calls); written, run with `--also` (the level renders as with the original's code):
+      `PCRndrDrawItem` `0x559c00` 89% (388k calls), `PCRndrDrawItemSimple` 89%,
+      `PCRndrDrawItemInstanced` 53% (new pc/nurndritem.cpp), `NuRndrQueueGobj` 90% (1,694),
+      `NuRndrQueueGobjEx` 97%, `NuVecMtxTransformArrayPC` 50%, the stencil builder
+      (`PCStencilEllipsoid` 42%, `PCStencilPols` 73%, `PCStencilSetup` 99%, `PCStencilBuild`
+      39%, `NuRndrStencilShadows` 65%; nurndrstencil.h). numtl.h's NURNDRITEM and
+      NURNDRITEMGEOM laid out; nugscn.h's NUGEOM/NUGEOMPRIM; d3dx9_api.h's ID3DXEffect
+      methods. The item pools (`nurndr_items` `0x2bd9f18`, `nurndr_itemdata` `0x2cb9fe0`) are
+      declared at one element: full-size declarations made reccmp read big immediates as
+      offsets into them. Left (bytes): the morph draw `0x55a8b0` (836, read), `0x559f20`
+      (1875), `0x55ade0` (1499), `0x53d300` (731), stubs `PCStencilCylinder` `0x556230`
+      (4251) and `PCRndrDrawItemSkin` `0x558f50` (3232).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
