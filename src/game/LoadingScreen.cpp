@@ -6,6 +6,9 @@
 #include "support.h"
 #include "soundmgr.h"
 #include "gui/guimaker/guimaker.h"
+#include "download.h"
+#include "charsys/charbase.h"
+#include "numtx.h"
 
 extern "C" {
 #include "nuapi.h"
@@ -299,7 +302,10 @@ static float LEVBOSSPTLPOSE[4] = {-1.1f, 0.0f, 0.0f, 1.0f};
 int ZonePirakaType(int slot);
 void TidyMtx(VuMtx *Mtx);
 extern unsigned int DAT_006518d4;
-extern int DAT_006518d8;
+/* The loading stage counter the background load's callers step (volatile in the original: every
+ * access is a memory access). */
+// GLOBAL: BIONICLE 0x6518d8
+volatile int DAT_006518d8;
 extern int DAT_0065183c;
 extern float DAT_00604de8;
 
@@ -318,6 +324,55 @@ int SfxId4 = -1;
 int SfxId5 = -1;
 // GLOBAL: BIONICLE 0x604dc4
 int SfxId6 = -1;
+
+/* The matrix product at 0x47f420 (an inline VuMtx multiply, one copy per file): dst = A * B,
+ * rotation and translation only. Same code as download.cpp's and GenWeapon.cpp's. */
+// FUNCTION: BIONICLE 0x47f420
+static void MtxMul(VuMtx *dst, VuMtx *A, VuMtx *B) {
+    VuMtx R;
+
+    {float x = A->m[0][0] * B->m[0][0]; float y = A->m[0][2] * B->m[2][0]; float z = B->m[1][0] * A->m[0][1]; R.m[0][0] = x + y + z;}
+    {float x = A->m[0][2] * B->m[2][1]; float y = B->m[1][1] * A->m[0][1]; float z = B->m[0][1] * A->m[0][0]; R.m[0][1] = x + y + z;}
+    {float x = B->m[2][2] * A->m[0][2]; float y = B->m[1][2] * A->m[0][1]; float z = A->m[0][0] * B->m[0][2]; R.m[0][2] = x + y + z;}
+    {float x = A->m[1][2] * B->m[2][0]; float y = A->m[1][0] * B->m[0][0]; float z = A->m[1][1] * B->m[1][0]; R.m[1][0] = x + y + z;}
+    {float x = A->m[1][2] * B->m[2][1]; float y = A->m[1][1] * B->m[1][1]; float z = B->m[0][1] * A->m[1][0]; R.m[1][1] = x + y + z;}
+    {float x = A->m[1][1] * B->m[1][2]; float y = A->m[1][0] * B->m[0][2]; float z = A->m[1][2] * B->m[2][2]; R.m[1][2] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][0]; float y = A->m[2][0] * B->m[0][0]; float z = B->m[1][0] * A->m[2][1]; R.m[2][0] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][1]; float y = B->m[0][1] * A->m[2][0]; float z = B->m[1][1] * A->m[2][1]; R.m[2][1] = x + y + z;}
+    {float x = B->m[1][2] * A->m[2][1]; float y = A->m[2][0] * B->m[0][2]; float z = A->m[2][2] * B->m[2][2]; R.m[2][2] = x + y + z;}
+    {float x = A->m[3][1] * B->m[1][0]; float y = A->m[3][2] * B->m[2][0]; float z = A->m[3][0] * B->m[0][0]; R.m[3][0] = x + y + z + B->m[3][0];}
+    {float x = A->m[3][1] * B->m[1][1]; float y = A->m[3][0] * B->m[0][1]; float z = A->m[3][2] * B->m[2][1]; R.m[3][1] = x + y + z + B->m[3][1];}
+    {float x = A->m[3][0] * B->m[0][2]; float y = B->m[2][2] * A->m[3][2]; float z = B->m[1][2] * A->m[3][1]; R.m[3][2] = x + y + z + B->m[3][2];}
+    R.m[0][3] = 0.0f;
+    R.m[1][3] = 0.0f;
+    R.m[2][3] = 0.0f;
+    R.m[3][3] = 1.0f;
+    NuMtxCopy((NUMTX *)dst, (NUMTX *)&R);
+}
+
+/* The PS2's point of interest ids of the loading Piraka's head and weapon, the spine's joint
+ * order, the angles the preview turns through and the draw angle (PS2 LOADINGPOIIDHEAD/WEAPON,
+ * SpineJointConversion, PIRAKAPREVIEWANGSYA/B/C, PIRAKADRAWANGX). */
+VuMtx *CalcPoiMtx(NUHGOBJ *GObj, VuMtx *MtxArray, int Id);
+extern int SpineJointConversion[20];
+// GLOBAL: BIONICLE 0x604b74
+static int LOADINGPOIIDHEAD = 6;
+// GLOBAL: BIONICLE 0x604b78
+static int LOADINGPOIIDWEAPON = 5;
+// GLOBAL: BIONICLE 0x604b84
+static short PIRAKAPREVIEWANGSYA[4] = {0x1000, -0x1000, 0x1000, -0x1000};
+// GLOBAL: BIONICLE 0x604b8c
+static short PIRAKAPREVIEWANGSYB[4] = {0x1000, 0x4800, -0x4800, -0x1000};
+// GLOBAL: BIONICLE 0x604b94
+static short PIRAKAPREVIEWANGSYC[4] = {0x1000, 0x5800, -0x6800, -0x1000};
+// GLOBAL: BIONICLE 0x6518f8
+static short PIRAKADRAWANGX;
+
+/* A matrix with a constructor: the PS2's VuMtx array locals get a vector constructor
+ * iterator (the empty constructor 0x48b330). */
+struct LoadMtx : VuMtx {
+    LoadMtx();
+};
 
 /* The background load's ack function: the load has finished. */
 // FUNCTION: BIONICLE 0x47f5a0
@@ -497,6 +552,263 @@ void InfoScreenLoop() {
             theGuiMaker->Process(FRAMETIME);
         }
     }
+}
+
+/* One entry of the intro's load order (PS2 LOADITEM; Type 1 is a static screen). */
+struct LOADITEM {
+    char *Name;
+    int Type;
+    float Time;
+    int CanSkip;
+};
+/* The PC's intro screens (the table the PS2 calls LoadOrder_PC; the names were left out). */
+// GLOBAL: BIONICLE 0x605160
+static LOADITEM LoadOrder_PC[3] = {{NULL, 1, 5.0f, 0}, {NULL, 1, 20.0f, 0}, {NULL, 0, 0.0f, 0}};
+// GLOBAL: BIONICLE 0x604dec
+static LOADITEM *CurrentLoadItem = LoadOrder_PC;
+// GLOBAL: BIONICLE 0x651924
+static LOADITEM *LastLoadItem;
+// GLOBAL: BIONICLE 0x651844
+static float LoadItemTimer;
+/* The progress through the intro (PS2 LoadDebug: written at each step of the loop). */
+// GLOBAL: BIONICLE 0x651928
+float LoadDebug;
+// GLOBAL: BIONICLE 0x651918
+int DAT_00651918;
+// GLOBAL: BIONICLE 0x652558
+int DAT_00652558;
+// GLOBAL: BIONICLE 0x6518e4
+static int BuildInfoStage;
+/* GuiGame.cpp's tooltip icons (0x65081c-0x650828), cleared by the intro loop. */
+extern GUIIcon *TooltipIconFire;
+extern GUIIcon *TooltipIconChange;
+extern GUIIcon *TooltipIconConst;
+extern GUIIcon *TooltipIconGold;
+extern GUIWindow *DAT_00651738;
+extern float DAT_0065173c;
+extern unsigned int DAT_0064eccc;
+extern VARIPTR *DAT_0064ecd0;
+extern int LoadingProgress;
+extern "C" void DrawMenu(int paused);
+
+// FUNCTION: BIONICLE 0x47faa0
+void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
+    struct {
+        float AlphaTestVal;
+        char *List[8];
+    } Intro;
+    int NumStaticScreens;
+    LOADITEM *LoadItem;
+    int Finished = 0;
+    int Done = 0;
+    int AlmostFinished = 0;
+    float FadeTimer = 0.0f;
+    int RequestedAutoSave;
+    int WindowsClosed;
+    int CheckHardware;
+    int WaitHardware;
+    int Toggle;
+    int NextSlot[2];
+    GUIWindow *StatWindow[21];
+    int i;
+    int wide;
+    GUIMaker *gm;
+
+    Intro.AlphaTestVal = 10.0f;
+    DAT_006518d8 = 0;
+    DAT_00651918 = 0;
+    Game.LoadingScreenCurrentSlotA = -1;
+    Game.LoadingScreenCurrentSlotB = 0;
+    DAT_00651738 = theGuiMaker->FindWindow("CustomFade", 1);
+    if (DAT_00651738 != NULL) {
+        DAT_00651738->Activate(0);
+    }
+    DAT_0065173c = 0.0f;
+    LoadItem = CurrentLoadItem;
+    NumStaticScreens = 0;
+    while (LoadItem->Name != NULL && NumStaticScreens < 8) {
+        if (LoadItem->Type == 1) {
+            Intro.List[NumStaticScreens] = LoadItem->Name;
+            NumStaticScreens++;
+        }
+        LoadItem++;
+    }
+    Game.LoadLoadingScreen(Intro.List, Game.LoadingScreenMtl, Game.LoadingScreenTexId, NumStaticScreens, (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, NumStaticScreens << 21, &Game.LoadingScreenBufferStart, &Game.LoadingScreenBufferEnd, &Game.LoadingMasksPntr);
+    for (i = 0; i < 21; i++) {
+        StatWindow[i] = NULL;
+    }
+    DAT_00652558 = total;
+    WaitHardware = 1;
+    LoadDebug = 1.0f;
+    Game.Field438 = 1;
+    RequestedAutoSave = 0;
+    WindowsClosed = 0;
+    CheckHardware = 0;
+    LoadingProgress = 0;
+    DAT_0065183c = 0;
+    // STRING: BIONICLE 0x5d44ac
+    StatWindow[0] = theGuiMaker->FindWindow("LoadingMainA", 1);
+    // STRING: BIONICLE 0x5d449c
+    StatWindow[1] = theGuiMaker->FindWindow("LoadingMainB", 1);
+    StatWindow[2] = theGuiMaker->FindWindow("LoadingInfo", 1);
+    // STRING: BIONICLE 0x5d4488
+    StatWindow[9] = theGuiMaker->FindWindow("StatusLoadingBar", 1);
+    theGuiMaker->CloseAllWindowsImmediately(NULL);
+    if (StatWindow[0] != NULL) {
+        StatWindow[0]->Activate(1);
+    }
+    if (StatWindow[2] != NULL) {
+        StatWindow[2]->Activate(1);
+    }
+    bgPostRequest((bgprocdofn *)dofn, (bgprocackfn *)LoadingScreenAck, NULL, 0);
+    NextSlot[0] = 0;
+    NextSlot[1] = -1;
+    Toggle = 0;
+    theGuiMaker->ActivateWindow("LegalPC", 1);
+    if (StatWindow[9] != NULL) {
+        StatWindow[9]->Activate(1);
+    }
+    do {
+        LoadDebug = 2.0f;
+        if (CurrentLoadItem->Name != NULL) {
+            if (CurrentLoadItem != LastLoadItem) {
+                if (theGuiMaker->FindWindow("LegalPC", 1) != NULL && theGuiMaker->FindWindow("LegalPC", 1)->active && LastLoadItem != NULL) {
+                    theGuiMaker->FindWindow("LegalPC", 1)->ActivateWithoutAnim(0);
+                }
+                Toggle = 1 - Toggle;
+                LoadItemTimer = CurrentLoadItem->Time;
+                LastLoadItem = CurrentLoadItem;
+                if (StatWindow[0] != NULL) {
+                    StatWindow[0]->Activate(Toggle);
+                }
+                if (StatWindow[1] != NULL) {
+                    StatWindow[1]->Activate(Toggle == 0);
+                }
+                NextSlot[Toggle] += 2;
+            }
+            if (ProcessTimer(LoadItemTimer) != 0) {
+                CurrentLoadItem++;
+            }
+            if (StatWindow[0] == NULL || !StatWindow[0]->active) {
+                Game.LoadingScreenCurrentSlotA = NextSlot[0];
+            }
+            if (StatWindow[1] == NULL || !StatWindow[1]->active) {
+                Game.LoadingScreenCurrentSlotB = NextSlot[1];
+            }
+        }
+        if (DAT_006518d8 >= 2 || DAT_0065183c != 0) {
+            if (RequestedAutoSave == 0 && DAT_00651918 == 1) {
+                RequestedAutoSave = 1;
+                TheProfile.PleaseAutoSaveGame = 1;
+                TheProfile.SaveLoadInProgress = 1;
+            }
+            AlmostFinished = 1;
+        }
+        LoadDebug = 4.0f;
+        if (WindowsClosed != 0 || (CheckHardware == 0 && (AlmostFinished == 0 || (jpad[0] != NULL && (jpad[0]->paddata & 0x40) != 0)))) {
+            CheckHardware = 0;
+        } else {
+            CheckHardware = 1;
+        }
+        if (StatWindow[9] != NULL && (CurrentLoadItem == NULL || CurrentLoadItem->Name == NULL)) {
+            StatWindow[9]->Activate(AlmostFinished == 0);
+        }
+        LoadDebug = 6.0f;
+        if (DAT_006518d8 >= 2 && WaitHardware == 0) {
+            if (StatWindow[0] != NULL) {
+                StatWindow[0]->Activate(0);
+            }
+            if (StatWindow[1] != NULL) {
+                StatWindow[1]->Activate(0);
+            }
+            if (Game.LevelsAvailable->AllMem[Game.LevelsAvailable->CurrentLevelSlot] == 0) {
+                DAT_006518d8 = 50;
+            } else if ((StatWindow[0] == NULL || !StatWindow[0]->active) && (StatWindow[1] == NULL || !StatWindow[1]->active)) {
+                DAT_006518d8++;
+            }
+            if (StatWindow[2] != NULL) {
+                StatWindow[2]->Activate(0);
+            }
+        }
+        LoadDebug = 8.0f;
+        if (AlmostFinished != 0 && WindowsClosed == 0 && WaitHardware == 0) {
+            for (i = 0; i < 21; i++) {
+                if (StatWindow[i] != NULL) {
+                    StatWindow[i]->Activate(0);
+                }
+            }
+            WindowsClosed = 1;
+        }
+        LoadDebug = 9.0f;
+        if (AlmostFinished != 0 && DAT_00651738 != NULL) {
+            DAT_00651738->Activate(1);
+            FadeTimer = FRAMETIME + FRAMETIME + FadeTimer;
+            DAT_0065173c = FadeTimer;
+            if (FadeTimer > 1.0f) {
+                DAT_0065173c = 1.0f;
+            }
+        }
+        if (Done == 0 && WindowsClosed != 0 && Game.LoadingScreenMtl[0] == NULL) {
+            Done = 1;
+            for (i = 0; i < 21; i += 3) {
+                if (StatWindow[i] != NULL && StatWindow[i]->active) {
+                    Done = 0;
+                }
+                if (StatWindow[i + 1] != NULL && StatWindow[i + 1]->active) {
+                    Done = 0;
+                }
+                if (StatWindow[i + 2] != NULL && StatWindow[i + 2]->active) {
+                    Done = 0;
+                }
+            }
+            if (Done != 0) {
+                theCutSceneManager->FadeIn(1);
+            }
+        }
+        LoadDebug = 10.0f;
+        if (Done != 0 && DAT_0065183c != 0) {
+            Finished = 1;
+        }
+        ProcessInputs();
+        ProcessBuildInfoStage(BuildInfoStage);
+        LoadDebug = 13.0f;
+        if (CheckHardware != 0) {
+            Game.OkToCheckHardware();
+        }
+        if (Game.HardwareCheckCompleted() != 0) {
+            WaitHardware = 0;
+        }
+        if (theGuiMaker != NULL) {
+            theGuiMaker->Process(FRAMETIME);
+        }
+        LoadDebug = 16.0f;
+        NuFrameBegin();
+        LoadDebug = 17.0f;
+        NuRndrBeginSceneEx(1, 2, 1);
+        LoadDebug = 19.0f;
+        if (theGuiMaker != NULL) {
+            wide = TheProfile.GetPrefWideScreen();
+            gm = theGuiMaker;
+            gm->m_Widescreen = wide;
+            gm->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
+            theGuiMaker->Render();
+        }
+        if (Game.BlockingTrcMenu(0) == 0) {
+            DrawMenu(0);
+        }
+        LoadDebug = 22.0f;
+        NuRndrEndScene();
+        LoadDebug = 23.0f;
+        FRAMETIME = NuFrameEnd();
+        CalcFrameTimes();
+    } while (Finished == 0);
+    TooltipIconFire = NULL;
+    TooltipIconChange = NULL;
+    TooltipIconConst = NULL;
+    TooltipIconGold = NULL;
+    Game.Field438 = 0;
+    Game.GenFlags[0x72] = 1;
+    LoadDebug = 25.0f;
 }
 
 /* Level-complete sparkle: a debris burst (page spblastsilver/gold/all) at pos, scaled down. */
@@ -941,6 +1253,87 @@ int NewStatusLegoCount::Process(int Flags) {
     }
     BlockLegoCounter = 0;
     return Ret;
+}
+
+// FUNCTION: BIONICLE 0x481d70
+void NewStatusBoss3D::Render() {
+    VuMtx DrawMtx;
+    VuMtx HeadMtx;
+    VuMtx WeaponMtx;
+    VuMtx Ident;
+    VuMtx *TempMtx;
+    NUMTX JointNuMtx[24];
+    CHARINST *Inst;
+    int i;
+
+    if (TheEffectsManager == NULL || Stage == 0 || NewStatusAllDone != 0) {
+        return;
+    }
+    if (ZonePirakaType(Game.LevelsAvailable->LevelType[Game.LastLevelPlayed]) != TheDownloadManager->Toy.PirakaCharacterIndx) {
+        return;
+    }
+    {
+    LoadMtx SpineMtx[20];
+    NewPirakaDrawAngleY += (short)(int)(FRAMETIME * NewRotationSpeedY);
+    NewSeekHalfLife(&NewPirakaDrawAngleY, PIRAKAPREVIEWANGSYA[NewPirakaTurnStage], CALCPOW_0_2f);
+    NuMtxSetRotationY((NUMTX *)&DrawMtx, NewPirakaDrawAngleY);
+    NuMtxPreRotateX((NUMTX *)&DrawMtx, PIRAKADRAWANGX);
+    *(VuVec *)DrawMtx.m[3] = NewBasePirakaPos;
+    Inst = TheDownloadManager->Toy.BodyCharInst[1];
+    if (Inst == NULL) {
+        return;
+    }
+    Inst->mtx = *(NUMTX *)&DrawMtx;
+    if ((NewPirakaTurnStage == 1 && Stage > 4 && (i = charbaseFindAnimStateByDef(Inst->cd, "Idle")) != -1) || (i = charbaseFindAnimStateByDef(Inst->cd, "Walk")) != -1) {
+        charbaseSetAnim(Inst, i, 0);
+    }
+    charbaseUpdateInst(Inst, FRAMETIME);
+    charbaseEvalInst(Inst, NULL, (NUMTX *)TheDownloadManager->Toy.EvalMtxBuffer, &TheDownloadManager->Toy.EvalLayerMask, 0);
+    for (i = 0; i < 20; i++) {
+        TempMtx = CalcPoiMtx(Inst->cd->obj, TheDownloadManager->Toy.EvalMtxBuffer, i + 8);
+        if (TempMtx != NULL) {
+            NuMtxCopy((NUMTX *)&SpineMtx[SpineJointConversion[i]], (NUMTX *)TempMtx);
+        }
+    }
+    TempMtx = CalcPoiMtx(Inst->cd->obj, TheDownloadManager->Toy.EvalMtxBuffer, LOADINGPOIIDHEAD);
+    if (TempMtx != NULL) {
+        MtxMul(&HeadMtx, TempMtx, &DrawMtx);
+    }
+    TempMtx = CalcPoiMtx(Inst->cd->obj, TheDownloadManager->Toy.EvalMtxBuffer, LOADINGPOIIDWEAPON);
+    if (TempMtx != NULL) {
+        MtxMul(&WeaponMtx, TempMtx, &DrawMtx);
+    }
+    NuSpecialForceMtl(TheDownloadManager->Toy.BodyMtl[TheDownloadManager->Toy.PirakaCharacterIndx]);
+    charbaseRenderInst(Inst, NULL, (NUMTX *)TheDownloadManager->Toy.EvalMtxBuffer, &TheDownloadManager->Toy.EvalLayerMask, 0);
+    NuSpecialForceMtl(NULL);
+    Inst = TheDownloadManager->Spine.CharInst;
+    if (Inst != NULL) {
+        short layerlist[1];
+        Inst->mtx = *(NUMTX *)&DrawMtx;
+        layerlist[0] = 0;
+        NuMtxCopy((NUMTX *)&Ident, &numtx_identity);
+        JointNuMtx[0] = *(NUMTX *)&Ident;
+        memcpy(&JointNuMtx[1], &JointNuMtx[0], sizeof(NUMTX) * 23);
+        for (i = 0; i < 20; i += 5) {
+            JointNuMtx[Inst->cd->obj->joint_ixs[i]] = *(NUMTX *)&SpineMtx[i];
+            JointNuMtx[Inst->cd->obj->joint_ixs[i + 1]] = *(NUMTX *)&SpineMtx[i + 1];
+            JointNuMtx[Inst->cd->obj->joint_ixs[i + 2]] = *(NUMTX *)&SpineMtx[i + 2];
+            JointNuMtx[Inst->cd->obj->joint_ixs[i + 3]] = *(NUMTX *)&SpineMtx[i + 3];
+            JointNuMtx[Inst->cd->obj->joint_ixs[i + 4]] = *(NUMTX *)&SpineMtx[i + 4];
+        }
+        NuHGobjRndrMtxDwa(Inst->cd->obj, &Inst->mtx, 1, layerlist, JointNuMtx, NULL, 0);
+    }
+    Inst = TheDownloadManager->Face.CharInst[6];
+    if (Inst != NULL) {
+        Inst->mtx = *(NUMTX *)&HeadMtx;
+        charbaseRenderInst(Inst, NULL, NULL, NULL, 0);
+    }
+    Inst = TheDownloadManager->Weapon.PermWeap[6].CharInst;
+    if (Inst != NULL) {
+        Inst->mtx = *(NUMTX *)&WeaponMtx;
+        charbaseRenderInst(Inst, NULL, NULL, NULL, 0);
+    }
+    }
 }
 
 // FUNCTION: BIONICLE 0x4821a0
@@ -1436,6 +1829,8 @@ int NewStatusSilverCanisters::Process(int Flags) {
 void NewStatusGoldCanisters::Render() {
     VuMtx Mtx;
     float s;
+    /* the original calls VuVec::operator= out of line (0x41d8d0) */
+    VuVec &(VuVec::*Assign)(const VuVec &) = &VuVec::operator=;
 
     if (TheEffectsManager != NULL && Stage != 0 && NewStatusAllDone == 0 && SubCanisterId != -1 && Stage != 5) {
         s = GOLDOBJSCALE * SubCanisterScale;
@@ -1453,7 +1848,7 @@ void NewStatusGoldCanisters::Render() {
         NuMtxRotateX((NUMTX *)&Mtx, ICONCANISTERANGX);
         NuMtxRotateY((NUMTX *)&Mtx, IconCanisterAngY);
         NuMtxRotateX((NUMTX *)&Mtx, SubCanisterAngX);
-        *(VuVec *)Mtx.m[3] = *(VuVec *)SubCanisterMtx.m[3];
+        (((VuVec *)Mtx.m[3])->*Assign)(*(VuVec *)SubCanisterMtx.m[3]);
         TidyMtx(&Mtx);
         NuSpecialDrawAt(&TheEffectsManager->LegoObj[19], (NUMTX *)&Mtx);
     }

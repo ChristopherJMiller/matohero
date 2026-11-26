@@ -82,7 +82,7 @@ void ChangeLevel(char *name, int arg);
 extern int DAT_0064e074;
 extern VARIPTR *DAT_0064ecd0;
 extern int DAT_0064dd48;
-extern int DAT_006518d8;
+extern volatile int DAT_006518d8;
 leveldata_s *AssesAllAvailableLevels(VARIPTR *Pntr, VARIPTR End);
 int FindLevelSlotByName(char *name);
 void AddOnceOnlyThings(VARIPTR *Pntr, VARIPTR *End);
