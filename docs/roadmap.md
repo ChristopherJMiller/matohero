@@ -2307,10 +2307,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `DrawMaskIcons`/`DrawZamorSphere` 99.4%, `DrawMaskBar` 98%, `DrawTempIcon`/
       `WaitForKeyPress` 95%, `DrawBossHealthIcon` 93%, `DrawTempNeedle` 80%,
       `DrawHealthBar` 73%, `DrawGoldModeBar` 66%, `DrawHealthIcon` 56%, `WordWrap` 54%);
-      `0x6507d8` is `ControlTaken[23]` (the placeholder at `0x6507d9` was off by one). Left
-      (6 stubs): `DrawMaskCan` `0x459cc0`, `ProcessStatusScr` `0x45b1f0`,
-      `ControlCodeHandler` `0x45d540`, `StatusMaskIcon` `0x45da90`, `GUI_DrawRadar`
-      `0x461f30`, `GUI_DrawTextTicker` `0x463400`.
+      `0x6507d8` is `ControlTaken[23]` (the placeholder at `0x6507d9` was off by one). Part 6
+      (a Sonnet worker): `ControlCodeHandler` (the tooltip prescan) and `ProcessStatusScr`
+      (the status screen's unlock state machine) exact, six option getters/processes exact
+      (`GUI_GetCurrentInvert`/`Vibration`/`Widescreen`, the SFX/music/ADOF `*Process`);
+      `GUI_DrawRadar` 38% (frame layout), `StatusMaskIcon` 70%, `DrawTempNeedle` 91%.
+      creature.h's `RadarManager` has `Blips`, `radarMap`; gamesys.h `AchievmentsUnlocked`
+      0x1d4, `LevelsUnlocked` 0x2a4. Left (stubs): `DrawMaskCan` `0x459cc0`,
+      `GUI_DrawTextTicker` `0x463400`.
 
 - [ ] `game/creature.cpp` part 3 (a Sonnet worker): 15 more exact, the `Poi*` members
       (`PoiAttackSrc`, `PoiObject`, `PoiTarget`, `PoiCollider`, `PoiTurn`, `PoiAttack`...),

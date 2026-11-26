@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`if (vol != Pref)` stores the float to a dead argument slot and reloads it; `if (Pref !=
+  vol)` keeps it on the FPU stack**: put the local's side first (`GUI_SFXVolProcess`).
+- **`x->p->f = Call()` loads `p` after the call; `T *b = x->p; b->f = Call();` before it**
+  (`GUI_GetCurrentInvert`).
+- **windows.h turns `GUIMaker::FindWindow` into `FindWindowA`**: `#undef FindWindow` in files
+  that include pcdisplay.h.
 - **`if (g && g->n == 0) g = NULL; return g;`** avoids the `neg; sbb; and` select that
   `return g->n ? g : NULL` gives (`AiLocatorGroupSys::GetLocatorGroup` 33% to exact).
 - **Where `i = 0` sits decides whether the zero register is reused for float-zero stores**:
