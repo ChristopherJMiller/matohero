@@ -217,7 +217,9 @@ void edrtlLeave(void);
 int edrtlProc(float frametime, NUPAD *ctlpad);
 void edrtlRender(void);
 FOGSET *edrtlGetFogSet(void);
+extern int RTL_EditorActive; /* the editor is up (rtl.c) */
 void edrtlInitBurnset(BURNSET *set);
+void edrtlCalculateBurnout(BURNSET *set, float *threshold, float *intensity, float *flare, NUVEC *pos, float frametime);
 BURNSET *edrtlBurnoutLoad(char *file, VARIPTR *ptr, VARIPTR end);
 int edrtlBurnoutLoadSet(char *file, BURNSET *set);
 int edrtlBurnoutSave(char *file, BURNSET *set);

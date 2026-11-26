@@ -393,4 +393,6 @@ void DownloadBGPostRequest(int Priority, DOWNLOADINFO *Info);
 /* Toy, Spine, Face, Weapon and Character BgProc handlers (the background load callbacks). */
 extern DownloadManager *TheDownloadManager;
 
+void InitCharBaseToys();
+
 #endif

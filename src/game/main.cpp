@@ -1,10 +1,16 @@
 #include <string.h>
+#include <stdio.h>
 #include "main.h"
 #include "gamesys.h"
+#include "levelmgr.h"
 #include "lev.h"
 #include "cutscn.h"
 #include "profile.h"
 #include "download.h"
+#include "GenWeapon.h"
+#include "effectsmgr.h"
+#include "soundmgr.h"
+#include "charsys/charbase.h"
 #include "support.h"
 #include "gui/guimaker/guimaker.h"
 
@@ -14,6 +20,7 @@ extern "C" {
 #include "debris.h"
 #include "vfx/vfx_sys.h"
 #include "nuapi.h"
+#include "numem.h"
 #include "nucamera.h"
 #include "nuportal.h"
 #include "nugscn.h"
@@ -25,17 +32,23 @@ extern "C" {
 #include "nulight.h"
 #include "nufpar.h"
 #include "nuvideo.h"
+#include "nufmv.h"
+#include "gamelib/audio.h"
+#include "nulang.h"
 #include "gamelib/NewTerrain.h"
 #include "nustring.h"
+#include "nurain.h"
+#include "nutimebar.h"
 #include "nurndr.h"
 #include "gamelib/edgra.h"
+#include "rtl/rtl.h"
+#include "nurndr.h"
 void NuPCEmptyFolded(...);
 }
 
 /* game/main.cpp (PC 0x486240-0x489be0; PS2: Bionicle.ps2/main.cpp). */
 
 /* Placeholder globals of other game files. */
-void MainRenderFx(int rtarget, int ztarget, pipwindow_s *PipWindow);
 extern int DAT_0065250c;
 extern int gui_input_blocked_65251c;
 extern int DAT_00652540;
@@ -451,4 +464,528 @@ void InitLevelObj(VARIPTR *Ptr, VARIPTR End) {
     if (Game.LevelSlotToLoad >= 0) {
         DAT_00652528 = 40.0f;
     }
+}
+
+/* The fog palette (PS2: FogPal) and the two fog colours it blends between. */
+// GLOBAL: BIONICLE 0x651988
+int FogPal[256];
+// GLOBAL: BIONICLE 0x652530
+unsigned int FogPalFrom;
+// GLOBAL: BIONICLE 0x65253c
+unsigned int FogPalTo;
+
+/* Blends the fog colour into a 256-entry palette (the original writes FogPal[1..256]). */
+// FUNCTION: BIONICLE 0x487670
+void FogPalCalc() {
+    int lp;
+    int rf, gf, bf, af;
+    int rn, gn, bn, an;
+
+    if (FogPalTo != 0) {
+        gf = (FogPalFrom >> 8) & 0xff;
+        bf = (FogPalFrom >> 16) & 0xff;
+        af = (FogPalFrom >> 24) & 0xff;
+        gn = (FogPalTo >> 8) & 0xff;
+        bn = (FogPalTo >> 16) & 0xff;
+        an = (FogPalTo >> 24) & 0xff;
+        rf = FogPalFrom & 0xff;
+        rn = FogPalTo & 0xff;
+        for (lp = 0; lp < 256; lp++) {
+            FogPal[256 - lp] = ((((an << 8) - lp * an + lp * af) & 0xff00) << 16) |
+                               ((((bn << 8) - lp * bn + lp * bf) & 0xff00) << 8) |
+                               (((gn << 8) - lp * gn + lp * gf) & 0xff00) | ((((rn << 8) - lp * rn + lp * rf) >> 8) & 0xff);
+        }
+        ((void (*)(int *))NuEmptyFolded)(FogPal);
+    } else {
+        ((void (*)(int *))NuEmptyFolded)(NULL);
+    }
+}
+
+/* The character modules' sizes (set before charbaseInit adds them). */
+void CharModuleVfxSetMax(int n);
+void CharModuleBSetMax(int n);
+void CharModuleCSetMax(int n);
+extern CHARMODULE CharModuleVfx;
+extern CHARMODULE CharModuleB;
+extern CHARMODULE CharModuleC;
+void *Func_49f790(int Size, int Align);
+char *readcfgStringAlloc(char *String);
+
+/* Sets up the character system with the game's sizes and callbacks, then the weapons and toys. */
+// FUNCTION: BIONICLE 0x487b00
+void InitCharBase() {
+    CharModuleCSetMax(1);
+    CharModuleBSetMax(8);
+    CharModuleVfxSetMax(8);
+    charbaseInit(DAT_0064ecd0, *(VARIPTR *)&DAT_0064eccc, CB_CHARMAXCHARDEFS, 0x6e, CB_CHARMAXANIMS, 0x654,
+                 CB_CHARMAXANIMNEXTS, 700, CB_CHARMAXANIMSEMS, 0x80, CB_CHARMAXANIMENTRYS, 0x69a,
+                 CB_CHARMAXANIMGROUPS, 0x62c, CB_CHARMAXPOIDEFS, 600, CB_CHARMAXPOIDATAHANDLERS, 0x20,
+                 CB_CHARMAXSEMHANDLERS, 0x20, CB_CHARMAXANIMLAYERS, 800, CB_CHARMAXJOINTDEFS, 200,
+                 CB_CHARMAXANIMFLAGS, 200, CB_CHARMAXINSTS, 0x4e, CB_CHARMAXPOIREQS, 0x180,
+                 CB_CHARMAXANIMPOIS, 0x898, CB_ALLOC, Func_49f790, CB_STRINGALLOC, readcfgStringAlloc,
+                 CB_APPDATAALLOC, CreatureData::AppDataAlloc, CB_APPDATAPARSE, CreatureData::AppDataParse,
+                 CB_USEPAKFILE, Game.CharUsePakFile, CB_DONTUSEPAKFILE, Game.CharDontUsePakFile, CB_MODULE,
+                 &CharModuleC, CB_MODULE, &CharModuleB, CB_MODULE, &CharModuleVfx, CB_END);
+    InitCharBaseWeapons();
+    InitCharBaseToys();
+}
+
+/* Movie state: whether it can be skipped, its minimum play time, whether it was. */
+// GLOBAL: BIONICLE 0x60559c
+int FMVSkippable;
+// GLOBAL: BIONICLE 0x605418
+float FMVSkipDelay = -1.0f;
+// GLOBAL: BIONICLE 0x652514
+int FMVSkipped;
+// GLOBAL: BIONICLE 0x652518
+float FMVTimer;
+// GLOBAL: BIONICLE 0x652550
+int FMVDrawGui;
+
+extern "C" int PCGetConfigValue(int index);
+extern "C" int PcInput_KeyChanged(int scan_code);
+extern "C" void PcInput_ClearPolledFlags(void);
+extern "C" int PcInput_PollKeyboard(void);
+
+/* The movie player's per-frame callback: returns 1 when the player skips it. */
+// FUNCTION: BIONICLE 0x487850
+static NUFMV_CMD cbPlayVideo() {
+    NUFMV_CMD status;
+    int canskip;
+    int wide;
+    GUIMaker *gm;
+
+    status = (NUFMV_CMD)0;
+    NuPadUpdatePads();
+    PcInput_ClearPolledFlags();
+    FRAMETIME = 1.0f / 60.0f;
+    canskip = ProcessTimer(FMVTimer);
+    if (canskip != 0 && FMVSkipDelay > -1.0f) {
+        canskip = ProcessTimer(FMVSkipDelay) == 0;
+    }
+    if (FMVSkippable != 0 && canskip != 0) {
+        if (PcInput_KeyChanged(0x1c) != 0 || PcInput_KeyChanged(0x39) != 0 || PcInput_KeyChanged(1) != 0) {
+            PcInput_ClearPolledFlags();
+            PcInput_PollKeyboard();
+            status = (NUFMV_CMD)1;
+            FMVSkipped = 1;
+        }
+        if ((jpad[0]->valid && (jpad[0]->paddata_db & 0x840) != 0) || (jpad[1]->valid && (jpad[1]->paddata_db & 0x840) != 0)) {
+            status = (NUFMV_CMD)1;
+            FMVSkipped = 1;
+        }
+    }
+    if (FMVDrawGui != 0 && theGuiMaker != NULL) {
+        wide = TheProfile.GetPrefWideScreen();
+        gm = theGuiMaker;
+        gm->m_Widescreen = wide;
+        gm->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
+        theGuiMaker->Render();
+    }
+    return status;
+}
+
+/* Plays a movie (the intro's sound track depends on the language), then clears the screen. */
+// FUNCTION: BIONICLE 0x487980
+void PlayFMV(char *fname, int skippable, int FinalClear, VARIPTR *BuffStart, VARIPTR *BuffEnd) {
+    char temp[256];
+    int i;
+    int audio;
+
+    if (fname != NULL) {
+        if (BuffStart == NULL) {
+            BuffStart = (VARIPTR *)&DAT_0064ecc8;
+        }
+        if (BuffEnd == NULL) {
+            BuffEnd = (VARIPTR *)&DAT_0064eccc;
+        }
+        if (BuffStart->intaddr == 0) {
+            return;
+        }
+        NuStrCpy(temp, fname);
+        NuStrCat(temp, ".bik");
+        FMVSkippable = skippable;
+        FMVTimer = 3.0f;
+        audio = 0;
+        // STRING: BIONICLE 0x5d4ae8
+        if (NuStrCmp(fname, "movies\\Bionicle_IntroV3_PC_1109") == 0) {
+            switch (NuLanguageGet()) {
+            case 3:
+                audio = 5;
+                break;
+            case 2:
+                audio = 2;
+                break;
+            case 4:
+                audio = 3;
+                break;
+            case 5:
+                audio = 4;
+                break;
+            case 8:
+                audio = 1;
+                break;
+            default:
+                audio = 0;
+            }
+        }
+        NuFmvPlayV(NUFMV_PLAYTOK_FILENAME, temp, NUFMV_PLAYTOK_HASAUDIO, NUFMV_PLAYTOK_BUFFER, BuffStart, *BuffEnd, NUFMV_PLAYTOK_ASPECT,
+                   PCGetConfigValue(0x15) != 0 ? 3 : 1, NUFMV_PLAYTOK_AUDIOCHANNEL, audio, NUFMV_PLAYTOK_CALLBACK, cbPlayVideo,
+                   NUFMV_PLAYTOK_END);
+    }
+    if (FinalClear != 0) {
+        for (i = 3; i != 0; i--) {
+            NuFrameBegin();
+            NuRndrBeginSceneEx(1, 2, 1);
+            NuRndrClear(0xb00, 0, 1.0f);
+            NuRndrEndScene();
+            NuFrameEnd();
+        }
+    }
+}
+
+/* The loading screen's progress: the stage, a running count, and the stage's name. */
+// GLOBAL: BIONICLE 0x6055a4
+float LoadingStage;
+// GLOBAL: BIONICLE 0x6055a0
+int LoadStartPending;
+// GLOBAL: BIONICLE 0x65255c
+int LoadingProgress;
+// GLOBAL: BIONICLE 0x651d9c
+char *LoadingText;
+
+/* The level and the CFG data pool's progress (readcfg.cpp). */
+int CurrentDataPoolUsed();
+void DataPoolNewLevel();
+extern int DAT_0064ecc0; /* where the level started in the big buffer */
+
+/* edlevel/edcontrol.h can't be included here: the editor library's MemoryBuffer and CStack
+ * clash with the game's (lev.h, guimaker.h). Only Load is used, so this stands in for it (the
+ * symbols are the same). */
+class LevelEditor {
+public:
+    int Load(char *filename, VARIPTR *mem, VARIPTR *end);
+};
+extern LevelEditor theLevelEditor;
+
+#define CURLEV ((leveldata_s *)DAT_006509e8)
+
+/* The background loader's level load: the level object, effects, editor data, the wind, the level's data. */
+// FUNCTION: BIONICLE 0x488340
+void LoadLevelFn(bgprocinfo_s *info) {
+    char filename[128];
+
+    LoadingStage = 16.0f;
+    SoundStopMusic();
+    if (theSoundManager != NULL) {
+        /* a SoundManager member, folded into the empty GUIMaker::DataSetLoaded */
+        ((GUIMaker *)theSoundManager)->DataSetLoaded(1);
+    }
+    if (LoadStartPending != 0) {
+        LoadStartFn(info);
+    }
+    DataPoolNewLevel();
+    LoadingProgress += 10000;
+    LoadingText = "Level"; /* (the string is the editor's, edptl.c's 0x5ca0a0) */
+    InitLevelObj(DAT_0064ecd0, *(VARIPTR *)&DAT_0064eccc);
+    LoadingProgress += 10000;
+    // STRING: BIONICLE 0x5d4e9c
+    LoadingText = "Effects Data";
+    if (TheEffectsManager != NULL) {
+        TheEffectsManager->LoadEffectsData(CURLEV, DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
+    }
+    LoadingProgress += 10000;
+    // STRING: BIONICLE 0x5d4e8c
+    LoadingText = "Level Pre Load";
+    Game.LevelPreLoad(CURLEV, DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
+    LoadingProgress += 10000;
+    // STRING: BIONICLE 0x5d4e7c
+    LoadingText = "LevEdit Data";
+    // STRING: BIONICLE 0x5d4e70
+    sprintf(filename, "%s/%s.led", CURLEV->Path, CURLEV->Name);
+    // STRING: BIONICLE 0x5d4e5c
+    Game.MemWatchStart("Level Editor Load");
+    theLevelEditor.Load(filename, DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
+    Game.MemWatchStop();
+    LoadingProgress += 10000;
+    // STRING: BIONICLE 0x5d4e4c
+    LoadingText = "Wind Fade Data";
+    NuWindInit();
+    NuFadeObjInit();
+    LoadingProgress += 10000;
+    // STRING: BIONICLE 0x5d4e3c
+    LoadingText = "Add Level Only";
+    Game.AddLevelOnly(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
+    Game.BeginLevel(CURLEV, DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
+    Game.LevelsAvailable->BufferSizeUsed[Game.LevelsAvailable->CurrentLevelSlot] = DAT_0064ecd0->intaddr - DAT_0064ecc0;
+    Game.LevelsAvailable->DataPoolSize[Game.LevelsAvailable->CurrentLevelSlot] = CurrentDataPoolUsed();
+    LoadingProgress += 10000;
+    // STRING: BIONICLE 0x5d4dc8
+    LoadingText = "Done";
+    if (theSoundManager != NULL) {
+        ((GUIMaker *)theSoundManager)->DataSetLoaded(0);
+    }
+}
+
+extern LevelManager *DAT_006517c0;
+extern float DAT_0069a9e8; /* the frame's time step */
+
+/* Blends the fog between the last set and the one the camera is in (PS2: static in main.cpp). */
+// FUNCTION: BIONICLE 0x488900
+void ApplyFog() {
+    // GLOBAL: BIONICLE 0x652578
+    static FOGSET blended;
+    // GLOBAL: BIONICLE 0x6525c4
+    static float blend;
+    // GLOBAL: BIONICLE 0x6525c8
+    static FOGSET *to;
+    // GLOBAL: BIONICLE 0x6525d0
+    static FOGSET from;
+    // GLOBAL: BIONICLE 0x652620
+    static FOGSET none;
+    // GLOBAL: BIONICLE 0x65266c
+    static short initialised;
+    FOGSET *fog;
+    unsigned char a;
+    unsigned char r;
+    unsigned char g;
+    unsigned char b;
+
+    if (initialised == 0) {
+        memset(&none, 0, sizeof(none));
+        initialised = 1;
+    }
+    fog = NULL;
+    if (gui_input_blocked_65251c != 0) {
+        fog = edrtlGetFogSet();
+    } else if (DAT_006517c0 != NULL) {
+        fog = rtlGetFogSet(DAT_006517c0->rtl, (NUVEC *)&global_camera.mtx._30);
+    }
+    if (fog == NULL) {
+        fog = &none;
+    }
+    if (from.fog_density > 0.1f) {
+        from.fog_density = 0.1f;
+    }
+    if (to != NULL && to->fog_density > 0.1f) {
+        to->fog_density = 0.1f;
+    }
+    if (gui_input_blocked_65251c != 0) {
+        blend = 0.99999f;
+        NuMemMove(&from, &blended, sizeof(FOGSET));
+        to = fog;
+    } else if (to != fog) {
+        if (DAT_00652564 != 0) {
+            NuMemMove(&from, fog, sizeof(FOGSET));
+            NuMemMove(&blended, fog, sizeof(FOGSET));
+            DAT_00652564 = 0;
+        } else {
+            blend = 0.0f;
+            NuMemMove(&from, &blended, sizeof(FOGSET));
+        }
+        to = fog;
+    }
+    if (blend < 1.0f) {
+        a = (unsigned char)(int)((float)((unsigned char *)&to->colour)[3] * blend + (float)((unsigned char *)&from.colour)[3] * (1.0f - blend));
+        b = (unsigned char)(int)((float)((unsigned char *)&to->colour)[2] * blend + (float)((unsigned char *)&from.colour)[2] * (1.0f - blend));
+        g = (unsigned char)(int)((float)((unsigned char *)&to->colour)[1] * blend + (float)((unsigned char *)&from.colour)[1] * (1.0f - blend));
+        r = (unsigned char)(int)((float)(to->colour & 0xff) * blend + (float)(from.colour & 0xff) * (1.0f - blend));
+        blended.colour = ((((a << 8) | b) << 8 | g) << 8) | r;
+        blended.start = blend * to->start + from.start * (1.0f - blend);
+        blended.end = blend * to->end + (1.0f - blend) * from.end;
+        blended.fog_density = blend * to->fog_density + (1.0f - blend) * from.fog_density;
+        blend = DAT_0069a9e8 + blend;
+    }
+    NuLightFogG(blended.start, blended.end, blended.colour, 0, 0, 1, blended.fog_density);
+}
+
+/* The post effects' calls (engine functions without headers yet). */
+extern "C" void NuLgtRenderAll(int paused, NUVEC *pos);
+extern "C" void NuBurnoutRender(int paused, float threshold, float intensity, float flare);
+extern int DAT_00618afc;
+extern int tbThings;
+
+/* Draws a window's effects: the debris and fog, then the burnout, motion blur, depth of field and shadows. */
+// FUNCTION: BIONICLE 0x488ba0
+void MainRenderFx(int rtarget, int ztarget, pipwindow_s *PipWindow) {
+    int PipFlags;
+    float BurnoutThreshold;
+    float BurnoutIntensity;
+    float BurnoutFlare;
+    bool BloomEnabled;
+    bool DofOn;
+    bool ShadowsOn;
+
+    PipFlags = PipWindow->Flags;
+    if ((PipFlags & 0x200) != 0) {
+        DebrisDraw(0, 1);
+        FogPalCalc();
+        ApplyFog();
+        DebrisDraw(0, 0);
+        DebrisRenderToTarget();
+        NuLgtRenderAll(Game.Paused(), (NUVEC *)&global_camera.mtx._30);
+    }
+    if ((PipFlags & 0x100) != 0 && Game.GenFlags[0x4f] == 0) {
+        DAT_00618afc = 8;
+        ((void (*)(int))NuEmptyFolded)(0);
+        if ((DAT_006517c0 != NULL && DAT_006517c0->burnset->dataloaded != 0) || RTL_EditorActive != 0) {
+            edrtlCalculateBurnout(DAT_006517c0->burnset, &BurnoutThreshold, &BurnoutIntensity, &BurnoutFlare,
+                                  (NUVEC *)&global_camera.mtx._30, FRAMETIME);
+            BloomEnabled = true;
+        } else if (Game.BurnoutEnabled != 0 && Game.BurnoutIntensity > 0.0f) {
+            BurnoutThreshold = Game.BurnoutThreshold;
+            BurnoutIntensity = Game.BurnoutIntensity + Game.BurnoutIntensity;
+            BurnoutFlare = Game.BurnoutFlare;
+            BloomEnabled = true;
+        } else {
+            BloomEnabled = false;
+        }
+        DofOn = Game.DofEnabled != 0 && theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == NULL;
+        ShadowsOn = Game.Field514 != 0 && theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == NULL &&
+                    Game.DemoPan == 0;
+        if (BloomEnabled || Game.MotionBlurEnabled != 0 || DofOn || ShadowsOn) {
+            NuRndrBeginSceneEx(rtarget, ztarget, 1);
+            if (BloomEnabled) {
+                NuBurnoutRender(Game.Paused(), BurnoutThreshold, BurnoutIntensity, BurnoutFlare);
+            }
+            if (Game.MotionBlurEnabled != 0) {
+                NuCameraMotionBlurEffect(&Game.MotionBlurViewProj, &Game.MotionBlurPreViewProj, Game.MotionBlurTimeElapsed,
+                                         Game.MotionBlurShutterSpeed, Game.MotionBlurThreshold);
+            }
+            if (DofOn) {
+                NuDepthOfFieldEffect(Game.DofAperture, Game.DofFocalLength, Game.DofPlaneInFocus);
+            }
+            if (ShadowsOn) {
+                NuDynamicLightingRenderShadows();
+            }
+            NuRndrEndScene();
+        }
+    }
+}
+
+/* More of the render calls' state: the debug-call values, the editor's render, the time bar flags. */
+// GLOBAL: BIONICLE 0x6052e8
+int DAT_006052e8 = 12;
+// GLOBAL: BIONICLE 0x652500
+int TimeBarMode;
+extern "C" void edmainRender(void);
+extern "C" void DrawMenu(int paused);
+
+/* Draws the 2d layer: the day and night tint, the player tint, the GUI, the menus, the rain. */
+// FUNCTION: BIONICLE 0x488de0
+void MainRender2d(int rtarget, int ztarget) {
+    GUIMaker *gm;
+    int wide;
+
+    NuRndrBeginSceneEx(rtarget, ztarget, 1);
+    DAT_006517c0->DayNight.RenderTints();
+    if (Game.PlayerTint != 0) {
+        NuRndrRect2di(0, 0, 0x2800, 0xf00, *(NUCOLOUR32 *)&Game.PlayerTintColour, PlayerTintMtl);
+    }
+    if (theGuiMaker != NULL) {
+        if (gui_input_blocked_65251c == 0) {
+            theGuiMaker->render_gui = Game.GenFlags[0x64] == 0;
+        }
+        wide = TheProfile.GetPrefWideScreen();
+        gm = theGuiMaker;
+        gm->m_Widescreen = wide;
+        gm->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
+        Game.Display();
+        theGuiMaker->Render();
+        if (Game.BlockingTrcMenu(0) == 0) {
+            DrawMenu(0);
+        }
+    }
+    NuRainProcess(gui_input_blocked_65251c);
+    if (gui_input_blocked_65251c != 0) {
+        ((void (*)(int, int))NuEmptyFolded)(DAT_006052e8, DAT_006052e8);
+        edmainRender();
+    }
+    ((void (*)(int, int))NuEmptyFolded)(DAT_006052e4 * 2, DAT_006052e4 * 2);
+    if (TimeBarMode != 0 && GameDebug.DebugDisplay == 0) {
+        if (TimeBarMode > 1) {
+            NuTimeBarSetRender(tbThings);
+        } else {
+            NuTimeBarSetRender(0);
+        }
+    }
+    NuRndrEndScene();
+}
+
+/* The portal, rain and picture-in-picture state ProcessScreenDump drives. */
+extern "C" int NuPortalEnabled(int on);
+extern "C" void NuRainSetFall(float fall);
+extern "C" void NuPause(int paused);
+extern "C" void DebrisSetTimeIncrement(float ti);
+extern "C" void NuPortalRoomClipTestAll(NUGSCN *gsc, char *RoomList);
+void MainProcessFrame();
+void CalcFrameTimes();
+extern char *DAT_0063a2cc;
+// GLOBAL: BIONICLE 0x605490
+float FogNearestNow = 100.0f;
+// GLOBAL: BIONICLE 0x605494
+float FogFarthestNow = 500.0f;
+// GLOBAL: BIONICLE 0x605310
+float ScreenshotRatioX = 0.9f;
+// GLOBAL: BIONICLE 0x605314
+float ScreenshotRatioY = 1.2f;
+
+/* One frame: reads the inputs and runs the game, then renders each window and the 2d layer. */
+// FUNCTION: BIONICLE 0x489000
+void ProcessScreenDump() {
+    pipwindow_s *Window;
+    int PortalOn;
+
+    PortalOn = 1;
+    if (gui_input_blocked_65251c != 0 || (char *)DAT_0063a2c8 != DAT_0063a2cc) {
+        PortalOn = 0;
+    }
+    NuPortalEnabled(PortalOn);
+    NuFrameBegin();
+    if (Game.Fog > 0.0f) {
+        if (Game.Rain != 0) {
+            NuRainSetFall(Game.RainStrength);
+        } else {
+            NuRainSetFall(0.0f);
+        }
+        FogPalFrom = ((int)((float)(Game.FogColour >> 24) * Game.Fog) << 24) + (Game.FogColour & 0xffffff);
+        FogNearestNow = Game.FogNearest;
+        FogFarthestNow = Game.FogFarthest;
+    }
+    if (FogNearestNow >= FogFarthestNow) {
+        FogNearestNow = FogFarthestNow - 0.01f;
+    }
+    MainProcessFrame();
+    if (Game.Paused() != 0 && gui_input_blocked_65251c == 0) {
+        NuWaterTimeScale(0.0f);
+        NuPause(1);
+    } else {
+        NuWaterTimeScale(FRAMETIME * 60.0f);
+        NuPause(0);
+    }
+    ThePicInPic.ResetForRender();
+    while ((Window = ThePicInPic.NextWindow(2, 0)) != NULL) {
+        RenderPipWindow(Window);
+    }
+    MainRender2d(1, 2);
+    ThePicInPic.ResetForRender();
+    while ((Window = ThePicInPic.NextWindow(2, 2)) != NULL) {
+        RenderPipWindow(Window);
+    }
+    DAT_0063a2c8 = GameDebug.CameraEnabled != 0 ? DebugCam : (BaseCamera *)DAT_0063a2cc;
+    DAT_0063a2c8->Set(gui_input_blocked_65251c);
+    if (Game.PortalRoomList != NULL) {
+        NuPortalRoomClipTestAll(CURLEV->Scene, Game.PortalRoomList);
+    }
+    if (DAT_00652508 != 0) {
+        if (DAT_00652508 == 1) {
+            // STRING: BIONICLE 0x5d4ad8
+            ((void (*)(char *, int, float, float, int, int, int))NuPCEmptyFolded)("pictures\\scr", 1, ScreenshotRatioX, ScreenshotRatioY, -1, 0, 0);
+            Game.Pause(0);
+        }
+        DAT_00652508--;
+    }
+    DEBUG_FRAMETIME = FRAMETIME = NuFrameEnd();
+    DebrisSetTimeIncrement(FRAMETIME);
+    CalcFrameTimes();
 }

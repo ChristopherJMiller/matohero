@@ -42,18 +42,23 @@ struct PicInPic {
     /* 0x100 */ float Timer;
 
     int RequestPipWindow(PIPWINDOWREQ *Req);
+    void ResetForRender();
+    pipwindow_s *NextWindow(int Mask, int Compare);
 };
 extern PicInPic ThePicInPic;
 
 void DrawObj(pipwindow_s *PipWindow);
 void RenderPipWindow(pipwindow_s *PipWindow);
 void MainRender3d(int rtarget, int ztarget, int clear, pipwindow_s *PipWindow);
+void MainRenderFx(int rtarget, int ztarget, pipwindow_s *PipWindow);
+void MainRender2d(int rtarget, int ztarget);
 void InitSpecialMaterials(VARIPTR *ptr, VARIPTR end);
 void InitDebrisStuff();
 struct bgprocinfo_s;
 void PlayFMV(char *fname, int skippable, int FinalClear, VARIPTR *BuffStart, VARIPTR *BuffEnd);
 void PlayLevelFMV(int type);
 void LoadLevelFn(bgprocinfo_s *info);
+void LoadStartFn(bgprocinfo_s *info);
 void GUI_ProcessStatusScr(void (*fn)(bgprocinfo_s *info), int arg);
 void PlayLevel();
 void ProcessScreenDump();

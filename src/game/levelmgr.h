@@ -49,6 +49,7 @@ struct DayNightStuff {
     void Init(VARIPTR *Buffer, VARIPTR *BufferEnd);
     int IsNightTime();
     void FindSplines(VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void RenderTints(); /* src/stubs/0x46f210.cpp */
     void Render();
     void CheckSplines();
     void Process();

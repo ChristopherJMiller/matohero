@@ -49,9 +49,11 @@ struct LEVELSAVAIL {
     int NumLevelSets;
     int CurrentLevelSlot;
     char *LevelName[50];
-    char pad_0d8[0x268 - 0xd8];
+    char pad_0d8[0x1a0 - 0xd8];
+    int BufferSizeUsed[50]; /* the big buffer a level took (PS2: BufferSizeUsed) */
     signed char GoldCanisterMask[50][4]; /* per level: the 4 canisters' unlock ids (Y * 10 + X), -1 if none (Profile) */
-    char pad_330[0x4c0 - 0x330];
+    char pad_330[0x3f8 - 0x330];
+    int DataPoolSize[50]; /* the CFG data pool a level used (PS2: DataPoolSize) */
     LEVELSET LevelSet[30];
     int UnlockCharId[50];
     int UnlockBonusId[50];
@@ -258,7 +260,8 @@ struct GameSystem {
     char pad_404[0x8];
     /* 0x40c */ int ShineLit;
     /* 0x410 */ float Fog;
-    char pad_414[0x8];
+    /* 0x414 */ int Rain;
+    /* 0x418 */ float RainStrength;
     /* 0x41c */ float water_speed;
     /* 0x420 */ float water_refraction;
     /* 0x424 */ float water_movement;
@@ -272,18 +275,31 @@ struct GameSystem {
     /* 0x45c */ int BurnoutEnabled;
     /* 0x460 */ float BurnoutThreshold;
     /* 0x464 */ float BurnoutIntensity;
-    char pad_468[0x4];
-    /* 0x46c */ int MouseLook; /* PC: the mouse-look flag (PS2 MotionBlurEnabled's slot) */
-    char pad_470[0x80];
-    /* 0x4f0 */ float MouseSensitivity; /* PC: the mouse sensitivity scale */
-    char pad_4f4[0x8];
+    /* 0x468 */ float BurnoutFlare;
+    /* 0x46c: PC: the mouse-look flag, which is also the slot MainRenderFx reads as the PS2's
+     * MotionBlurEnabled (the two uses share it) */
+    union {
+        int MouseLook;
+        int MotionBlurEnabled;
+    };
+    /* 0x470 */ NUMTX MotionBlurViewProj;
+    /* 0x4b0 */ NUMTX MotionBlurPreViewProj;
+    /* 0x4f0: PC: the mouse sensitivity scale, also the PS2's MotionBlurShutterSpeed's slot */
+    union {
+        float MouseSensitivity;
+        float MotionBlurShutterSpeed;
+    };
+    /* 0x4f4 */ float MotionBlurThreshold;
+    /* 0x4f8 */ float MotionBlurTimeElapsed;
     /* 0x4fc */ int DofEnabled;
-    char pad_500[0xc];
+    /* 0x500 */ float DofAperture;
+    /* 0x504 */ float DofFocalLength;
+    /* 0x508 */ float DofPlaneInFocus;
     /* 0x50c */ int InvertedLookup; /* PC only */
     /* 0x510 */ int Field510; /* PC only */
     /* 0x514 */ int Field514; /* PC only */
     /* 0x518 */ int PlayerTint;
-    char pad_51c[0x4];
+    /* 0x51c */ unsigned int PlayerTintColour;
     /* 0x520 */ int ForceDayNight;
     /* 0x524 */ float CameraShake; /* PS2 0x508; the largest shake this frame */
     /* 0x528 */ int TintStrength0;
@@ -306,7 +322,9 @@ struct GameSystem {
     /* 0x57c */ int SortPrioritySpecular;
     char pad_580[0x8];
     /* 0x588 */ int BuildInfo;
-    char pad_58c[0x20];
+    char pad_58c[0x18];
+    /* 0x5a4 */ int CharDontUsePakFile; /* charbaseInit's CB_DONTUSEPAKFILE value */
+    /* 0x5a8 */ int CharUsePakFile;     /* ... and CB_USEPAKFILE's */
     /* 0x5ac */ int CreaturePhysics;
     /* 0x5b0 */ int ForcePlayerOpponent; /* PS2 0x594 */
     /* 0x5b4 */ int StringsLoaded;
@@ -492,6 +510,7 @@ GS_OFFSET(HudOff, 0x3f4);
 GS_OFFSET(NoEffects, 0x400);
 GS_OFFSET(ShineLit, 0x40c);
 GS_OFFSET(Fog, 0x410);
+GS_OFFSET(RainStrength, 0x418);
 GS_OFFSET(water_speed, 0x41c);
 GS_OFFSET(water_refraction, 0x420);
 GS_OFFSET(water_movement, 0x424);
@@ -503,13 +522,21 @@ GS_OFFSET(Field43c, 0x43c);
 GS_OFFSET(BurnoutEnabled, 0x45c);
 GS_OFFSET(BurnoutThreshold, 0x460);
 GS_OFFSET(BurnoutIntensity, 0x464);
+GS_OFFSET(BurnoutFlare, 0x468);
 GS_OFFSET(MouseLook, 0x46c);
+GS_OFFSET(MotionBlurViewProj, 0x470);
+GS_OFFSET(MotionBlurPreViewProj, 0x4b0);
 GS_OFFSET(MouseSensitivity, 0x4f0);
+GS_OFFSET(MotionBlurThreshold, 0x4f4);
+GS_OFFSET(MotionBlurTimeElapsed, 0x4f8);
 GS_OFFSET(DofEnabled, 0x4fc);
+GS_OFFSET(DofAperture, 0x500);
+GS_OFFSET(DofPlaneInFocus, 0x508);
 GS_OFFSET(InvertedLookup, 0x50c);
 GS_OFFSET(Field510, 0x510);
 GS_OFFSET(Field514, 0x514);
 GS_OFFSET(PlayerTint, 0x518);
+GS_OFFSET(PlayerTintColour, 0x51c);
 GS_OFFSET(ForceDayNight, 0x520);
 GS_OFFSET(CameraShake, 0x524);
 GS_OFFSET(TintStrength0, 0x528);
@@ -527,6 +554,8 @@ GS_OFFSET(SortPrioritySky, 0x574);
 GS_OFFSET(SortPriorityHorizon, 0x578);
 GS_OFFSET(SortPrioritySpecular, 0x57c);
 GS_OFFSET(BuildInfo, 0x588);
+GS_OFFSET(CharDontUsePakFile, 0x5a4);
+GS_OFFSET(CharUsePakFile, 0x5a8);
 GS_OFFSET(CreaturePhysics, 0x5ac);
 GS_OFFSET(ForcePlayerOpponent, 0x5b0);
 GS_OFFSET(StringsLoaded, 0x5b4);
