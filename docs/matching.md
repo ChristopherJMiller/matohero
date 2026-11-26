@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Ghidra's `FUN_` called with `mov ecx, [global]` inside a method means the source used the
+  global object, not `this`** (`PuzzleSegmentCompleted`, `FindPuzzleCutscenes`).
+- **Fields set through one base register (`mov edx, [esi+0xb30]`) mean a local pointer to the
+  member struct** (`Init = &...; Init->...`: `FindShootable`).
 - **`VuVec x(*p);` mid-function copies four dwords through a pointer register; `x = *p` goes
   through the member-wise `operator=`** (`Rahkshi_AttackOpponent` 78% to 87%).
 - **`sub eax, 0; je; sub eax, 2; je` chains with a `push "str"; jmp` per case are a `switch`

@@ -2638,6 +2638,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       85%. Follow-up: move `RoodakaMoveAnim` `0x4141a0` (48%) from creature.cpp into
       creature_roodaka.cpp.
 
+- [ ] `game/levelmgr.cpp` part 7 (a Sonnet worker): `AmbSfxMgr::Init` exact,
+      `PuzzleSegmentInProgress` 99.6%, `AmbSfxMgr::FindSplines` 94%, `FindContextMovement`
+      83%; 50–59%: `FindPuzzleCutscenes`, `FindShootable`, `PuzzleSegmentCompleted`,
+      `FindAbilityTrigger`, `ResetPuzzleSegmentLocators` (a zero kept in `ebx` where the
+      original uses immediates and `test`). Still stubs: `PuzzleSegmentWaitingToStart`,
+      `ProcessShootable`, `TriggerShootable`, `FindEdgeCollision`; new stubs in the object:
+      `RegisterShootableSingle` `0x47d770`, `RegisterShootable` `0x47e0e0`,
+      `FindSplineGrowables` `0x47e6c0`, `CreateInstPuzzleByName` `0x47e240`,
+      `IsGamePadAbility` `0x474a60`, `0x474b90` (name ours), `SpawnPuzzlePickups`
+      `0x474940`; support.cpp's `GenerateCollSpline` `0x4a4cf0`. Follow-up: the PC
+      PUZZLESEGMENT flag at bit 10 is read where the PS2 names say `NoPressButton` but ours
+      calls it `NoLockCamera`: one PS2-derived bit name is probably off by one.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
