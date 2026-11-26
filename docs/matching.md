@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A flag-less scalar deleting thunk (`call dtor; mov eax, esi; ret 4`)** comes from an empty
+  `static void operator delete(void *)` on the class (`FrontEnd`, `0x4388f0`).
+- **Inlined cleanup touching several sub-objects wants a local pointer per sub-object**
+  (`Map = &MapRoom; Boss = &BossRoom;`): `FrontEnd::~FrontEnd` 84% to exact.
+- **An inlined member destructor with an out-of-line copy** is `__inline X::~X()` in the .cpp,
+  defined before the caller that inlines it (`~CShopRoom` into `~FrontEnd`).
 - **Don't add a constructor to a widely used math type for one caller**: a `VuMtx` constructor
   shifted `GetManifoldTerrainBox`/`Convex`; a derived `VuMtxAt` with its own constructor in
   the using header didn't (`FireBullet`).

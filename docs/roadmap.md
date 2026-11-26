@@ -2365,6 +2365,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       +0x10/+0x604/+0x6c0/+0x6d0/+0x710. New stub: `SceneManager::AddShockWave(int Id, ...)`
       `0x4a0810`.
 
+- [ ] `game/frontend.cpp` part 4 (a Sonnet worker): FrontEnd's constructor `0x439910` (ran in
+      the smoke test) and destructor `0x4371f0` exact, the deleting thunk `0x4388f0`
+      byte-identical, vtable `0x5caed0` marked (35% only because the inherited Thing slots
+      are unannotated); the room destructors (`~ButtonWall`, `~UnlockRoomStuff`,
+      `~CShopRoom`) exact; `ButtonWall::ProcessLinkUpWindow` 97%,
+      `CShopRoom::ProcessLinkUpWindow` 92%. main.h: `PIPWINDOWREQ`, `PicInPic`,
+      `ThePicInPic` (`0x6055e8`; `RequestPipWindow` `0x489d20` is a stub). cutscn.h:
+      `CSListHdr()`/`CutSceneInfo()` constructors with `if (this != NULL)`; `PircsInfo` is a
+      real `CutSceneInfo`. Left: `MapRoomStuff::Process` `0x4305f0` (3.6 KB, stub), the
+      `0x42f750` `MtxMul` helper, `CShopRoom::Process` 91%, `GetHintTextCost` 80%.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
