@@ -220,6 +220,7 @@ struct WeaponManager : Thing {
     Geom *BulletBrutakaSword(BULLET *Bullet, float &ToFi, RayResult &Result, VuVec &NewPos);
     void DrawWeaponEffect(BULLETDEF *BulletDef, VuVec *source_pos, VuVec *target_pos);
     BULLET *GetFreeBullet();
+    BULLET *FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir, TargetInfo *Owner, TargetInfo *Target, float Speed, float Damage, int Flags);
     BULLETDEF *GetBulletDef(int BulletType);
     int FindBulletType(char *Name);
 };

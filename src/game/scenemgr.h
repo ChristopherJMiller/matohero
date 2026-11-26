@@ -21,6 +21,13 @@ struct SceneManager {
 
 extern SceneManager *SceneMgr;
 
+/* The bullet beams (PS2: SquiggleMgr, 0x380; at 0x1960 in the PC's EffectsManager, 0x19d0
+ * on the PS2). */
+struct bulletdef_s;
+struct SquiggleMgr {
+    int Add(int UniqueId, int &Indx, VuVec &A, VuVec &B, bulletdef_s *pDef, float fValidTime);
+};
+
 /* The effects manager (instance DAT_0064d410, not decompiled yet). */
 struct EffectsManager {
     int GetPartDebrisPageOnly(char *Name, int PageId);

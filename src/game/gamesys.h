@@ -25,15 +25,7 @@ typedef chardef_s CHARDEF;
 struct weapattrib_s;
 struct creaturedata_s;
 
-/* The player's weapon (only what the debug menus touch). */
-struct GenWeapon {
-    void Reset();
-    void InitWeapon(weapattrib_s *Attrib);
-    int Attack(int TriggerPressed, int CanIFire);
-    void Process(int Current);
-    void FlushPoiTrackingEffects();
-    static void FixUpAnims(CHARDEF *cd);
-};
+#include "GenWeapon.h"
 
 #include "player.h"
 

@@ -79,15 +79,6 @@ int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix);
 int charbaseSetAnim(CHARINST *i, int state, int flags);
 void TidyMtx(VuMtx *Mtx);
 
-/* A weapon's attributes (PS2: weapattrib_s, 0x130; same offsets on the PC). */
-struct weapattrib_s {
-    /* 0x000 */ CHARDEF *CharDef;
-    /* 0x004 */ int Anim[8];
-    /* 0x024 */ char *BulletTypeName;
-    /* 0x028 */ int BulletType;
-    char pad_02c[0x130 - 0x2c];
-};
-
 /* Layout checks against the PC's code. */
 #define OFFCHK(name, off, expr) extern char name[((int)(expr) == (off)) ? 1 : -1]
 OFFCHK(chk_spine, 0x3070, (int)offsetof(DownloadManager, Spine));

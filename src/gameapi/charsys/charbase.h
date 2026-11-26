@@ -415,6 +415,7 @@ extern NULSTHDR *charinst_pool;
 void charbaseModuleFree(CHARINST *i);
 void charbaseFreeInst(CHARINST *ci);
 int charbaseUpdateInst(CHARINST *i, float time_inc);
+int charbaseSetAnim(CHARINST *i, int state, int flags);
 int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval);
 void charbaseModuleAlloc(CHARINST *i);
 CHARINST *charbaseAllocInstByCharDef(CHARDEF *cd);

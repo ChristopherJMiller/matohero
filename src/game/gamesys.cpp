@@ -661,21 +661,6 @@ struct WEAPNAMEINFO {
     int Base;
 };
 
-struct weapattrib_s {
-    WEAPNAMEINFO *Info;
-    char pad_004[0x20];
-    char *Field24;
-    int Field28;
-    char pad_02c[0xf8 - 0x2c];
-    int ShotsPerRound;
-    float Magnify;
-    float Spread;
-    float Delay;
-    char pad_108[0x114 - 0x108];
-    float Heat;
-    char pad_118[4];
-    float Cool;
-};
 
 struct CUTSCENEDATA {
     char pad_000[8];
@@ -2085,14 +2070,14 @@ static void cbEdControlMethod(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 static void cbEdWeaponSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIITEM *it;
 
-    CurrWeapAttrib->Field28 = item->uval;
-    CurrWeapAttrib->Field24 = WeaponManager::BulletDefs[item->uval].Name;
+    CurrWeapAttrib->BulletType = item->uval;
+    CurrWeapAttrib->BulletTypeName = WeaponManager::BulletDefs[item->uval].Name;
     for (it = menu->top; it != NULL; it = it->succ) {
         it->highlight = 0;
     }
     item->highlight = 1;
-    NuStrCpy(menu->title, CurrWeapAttrib->Field24);
-    NuStrCpy(menu->parent->top->txt, CurrWeapAttrib->Field24);
+    NuStrCpy(menu->title, CurrWeapAttrib->BulletTypeName);
+    NuStrCpy(menu->parent->top->txt, CurrWeapAttrib->BulletTypeName);
 }
 
 // FUNCTION: BIONICLE 0x450330
@@ -2103,9 +2088,9 @@ static void cbEdWeaponList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
     int same;
 
     sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 240, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, BigBlankName);
-    NuStrCpy(sub->title, CurrWeapAttrib->Field24);
+    NuStrCpy(sub->title, CurrWeapAttrib->BulletTypeName);
     for (i = 0; i < WeaponManager::NumBulletTypes; i++) {
-        same = NuStrICmp(WeaponManager::BulletDefs[i].Name, CurrWeapAttrib->Field24) == 0;
+        same = NuStrICmp(WeaponManager::BulletDefs[i].Name, CurrWeapAttrib->BulletTypeName) == 0;
         it = eduiMenuAddItem(sub, eduiItemSelCreate(i, &DAT_006052ec, same, 0, cbEdWeaponSelect, WeaponManager::BulletDefs[i].Name));
         if (it != NULL && same) {
             sub->curr = it;
@@ -2116,7 +2101,7 @@ static void cbEdWeaponList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
 
 // FUNCTION: BIONICLE 0x450400
 static void cbEdSetWeaponHeat(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    CurrWeapAttrib->Heat = ((EDUIITEM_SLIDER *)item)->actval;
+    CurrWeapAttrib->NewHeat[0] = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x450420
@@ -2126,7 +2111,7 @@ static void cbEdSetWeaponCool(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 
 // FUNCTION: BIONICLE 0x450440
 static void cbEdSetWeaponDelay(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    CurrWeapAttrib->Delay = ((EDUIITEM_SLIDER *)item)->actval;
+    CurrWeapAttrib->NewFireDelay[0] = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x450460
@@ -2155,22 +2140,22 @@ static void cbEdWeaponConfig(EDUIMENU *menu, EDUIITEM *item, unsigned int button
         if (def != NULL) {
             CurrWeapAttrib = (weapattrib_s *)((char *)def + TheProfile.GetToaWeaponLevel(DAT_00652cbc->CurrentCharacterSlot) * 0x130 + 0x2b0);
             if (CurrWeapAttrib != NULL) {
-                if (CurrWeapAttrib->Info != NULL) {
-                    sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, (char *)(CurrWeapAttrib->Info->NameOffset + CurrWeapAttrib->Info->Base));
+                if (CurrWeapAttrib->CharDef != NULL) {
+                    sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, (char *)(((WEAPNAMEINFO *)CurrWeapAttrib->CharDef)->NameOffset + ((WEAPNAMEINFO *)CurrWeapAttrib->CharDef)->Base));
                 } else {
                     sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, def->Name);
                 }
                 if (sub != NULL) {
                     it = eduiMenuAddItem(sub, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, cbEdWeaponList, BigBlankName));
                     if (it != NULL) {
-                        NuStrCpy(it->txt, CurrWeapAttrib->Field24);
+                        NuStrCpy(it->txt, CurrWeapAttrib->BulletTypeName);
                     }
                     // STRING: BIONICLE 0x5cd074
-                    eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 1, cbEdSetWeaponHeat, 0.0f, 1.0f, CurrWeapAttrib->Heat, "Heat"));
+                    eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 1, cbEdSetWeaponHeat, 0.0f, 1.0f, CurrWeapAttrib->NewHeat[0], "Heat"));
                     // STRING: BIONICLE 0x5cd06c
                     eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 1, cbEdSetWeaponCool, 0.0f, 20.0f, CurrWeapAttrib->Cool, "Cool"));
                     // STRING: BIONICLE 0x5cd064
-                    eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 1, cbEdSetWeaponDelay, 0.0f, 5.0f, CurrWeapAttrib->Delay, "Delay"));
+                    eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 1, cbEdSetWeaponDelay, 0.0f, 5.0f, CurrWeapAttrib->NewFireDelay[0], "Delay"));
                     // STRING: BIONICLE 0x5cd05c
                     eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 1, cbEdSetWeaponSpread, 0.0f, 0.5f, CurrWeapAttrib->Spread, "Spread"));
                     // STRING: BIONICLE 0x5cd054
