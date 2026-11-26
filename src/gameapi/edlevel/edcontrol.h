@@ -9,6 +9,7 @@ extern "C" {
 }
 #include "DynoSDK/VuVec.h"
 #include "edbase.h"
+#include "edobject.h"
 
 /* gameapi/edlevel/edcontrol.cpp: the level editor's property controls. Each control edits
  * one member of an object through its EdRef (the registry's description of the member)
@@ -47,6 +48,14 @@ public:
         return Mem;
     }
     static void operator delete(void *, MemoryBuffer *) {
+    }
+    static void *operator new(unsigned int size, VARIPTR &Ptr) {
+        void *Mem = (void *)((Ptr.intaddr + 0xf) & ~0xf);
+
+        Ptr.intaddr = ((Ptr.intaddr + 0xf) & ~0xf) + size;
+        return Mem;
+    }
+    static void operator delete(void *, VARIPTR &) {
     }
 
     EdRef() {
@@ -89,6 +98,16 @@ class EdControl {
 public:
     EdRef *pRef;
     void *pObject;
+
+    /* The PS2's MemBufferAllocator base: placement into the editor's memory, 16-byte aligned. */
+    static void *operator new(unsigned int size, VARIPTR &Ptr) {
+        void *Mem = (void *)((Ptr.intaddr + 0xf) & ~0xf);
+
+        Ptr.intaddr = ((Ptr.intaddr + 0xf) & ~0xf) + size;
+        return Mem;
+    }
+    static void operator delete(void *, VARIPTR &) {
+    }
 
     EdControl();
     virtual void AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object);
@@ -173,6 +192,15 @@ public:
     virtual void Render();
 };
 
+/* Picks an editor object (PS2: EdObjectNameControl; only its constructor, 0x503250, is
+ * used here). */
+class EdObjectNameControl : public EdStringControl {
+public:
+    EditorObject *nearest;
+
+    EdObjectNameControl();
+};
+
 /* gameapi/edlevel/edlevel.cpp: the editor itself (the one instance, theLevelEditor). */
 class LevelEditor {
 public:
@@ -233,17 +261,33 @@ public:
 
 extern LevelEditor theLevelEditor;
 
-/* gameapi/edlevel/edspecial.cpp: the editor's placed special objects (only the name is used
- * here; SpecialInstance's PS2 layout has it at 0x6c). */
-struct SpecialInstance {
-    char pad[0x6c];
+/* gameapi/edlevel/edspecial.cpp: the editor's placed special objects (PS2: SpecialInstance,
+ * 0x90 bytes: an EditorObject, a StaticPoolAllocator and a list link, then the matrix, the
+ * NuSpecial it stands for and its name). Only the destructor (game/editor.cpp, which also
+ * has the bases' defaults) and the name are used so far. */
+// VTABLE: BIONICLE 0x5c9b2c
+class StaticPoolAllocator {
+public:
+    virtual ~StaticPoolAllocator() {
+    }
+};
+
+class SpecialInstance : public EditorObject, public StaticPoolAllocator, public CSListLink<SpecialInstance> {
+public:
+    VuMtx mtx;
+    NUHSPECIAL obj;
     char name[32];
+    int visible;
+
+    SpecialInstance();
+    virtual ~SpecialInstance();
 };
 
 class SpecialObjectManager {
 public:
     int GetNumObjects();
     void *GetNextObject(void *ptr);
+    void *CreateObject();
 };
 
 extern SpecialObjectManager theSpecialObjectManager;

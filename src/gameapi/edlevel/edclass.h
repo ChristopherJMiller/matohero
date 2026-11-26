@@ -2,28 +2,15 @@
 #define EDCLASS_H
 
 #include "edcontrol.h"
+#include "edclassiface.h"
 
 /* The class registry (gameapi/edlevel/edregistary.cpp) and the class editor
  * (gameapi/edlevel/edclass.cpp). C++; the types and names are the PS2's. None of these has
- * a constructor or an own virtual here: the globals are zeroed BSS (the exe's own
+ * a constructor or an own virtual here (EdClassInterface's destructor and defaults are in game/editor.cpp): the globals are zeroed BSS (the exe's own
  * initialisers fill them), and the editor's virtuals are defined where the vtable is. */
 
 /* What a class registers for its objects: how to walk, create, copy and draw them. The
  * slots after the destructor are the PS2's, one less (no type_info slot). */
-class EdClassInterface {
-public:
-    virtual void Destructor() = 0;
-    virtual int GetNumObjects() = 0;
-    virtual void *GetNextObject(void *Object) = 0;
-    virtual void *CreateObject() = 0;
-    virtual void DestroyObject(void *Object) = 0;
-    virtual void CopyConstruct(void *To, void *From) = 0;
-    virtual void Process(void *Object) = 0;
-    virtual void Render(void *Object, int Selected) = 0;
-    virtual void EnterEditor() = 0;
-    virtual void ExitEditor() = 0;
-};
-
 /* EdClass::Attributes. */
 enum {
     EDCLASS_POSITION = 0x1,

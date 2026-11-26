@@ -2,6 +2,7 @@
 #define SHOOTABLE_H
 
 #include "support.h"
+#include "edlevel/edobject.h"
 
 /* game/levelmgr.cpp's shootables: the level config's description of one (PS2:
  * SHOOTABLEINIT). Split from lev.h so that levelmgr.h can hold one by value. */
@@ -126,34 +127,6 @@ struct SHOOTABLEINIT {
 
 
 struct instNUGCUTSCENE_s;
-
-/* What the editor wraps a level object in (PS2: EditorObject, vtable-based; the PC's slots are
- * the PS2's minus the leading one). Only called through the shootables' arrays, never built here.
- * Slot 0 is the destructor; the slots are NuSpecial wrappers. */
-struct EditorObject {
-    virtual ~EditorObject();
-    virtual NUHSPECIAL *GetNuHSpecial();
-    virtual int Exists();
-    virtual char *GetName();
-    virtual int GetNumMtls();
-    virtual NUMTL *GetMtl(int i);
-    virtual int GetVisibility();
-    virtual void SetVisibility(int Visible);
-    virtual int GetCollision();
-    virtual void SetCollision(int Collision);
-    virtual float GetRadius();
-    virtual NUMTX *GetMatrix();
-    virtual void SetMatrix(NUMTX *Mtx);
-    virtual NUMTX *GetDrawMatrix();
-    virtual void SetDrawMatrix(NUMTX *Mtx);
-    virtual NUVEC *GetPosition();
-    virtual void SetPosition(NUVEC *Pos);
-    virtual NUVEC *GetDrawPosition();
-    virtual void SetDrawPosition(NUVEC *Pos);
-    virtual void Render();
-    virtual void RenderAt(NUMTX *Mtx);
-    int Type;
-};
 
 enum parenttype {
     PARENT_NULL = 0,

@@ -1,0 +1,100 @@
+#ifndef EDITOR_H
+#define EDITOR_H
+
+#include "shootable.h"
+#include "edshootable.h"
+#include "edlevel/edclass.h"
+#include "edlevel/edcontrol.h"
+
+/* game/editor.cpp (PS2: Bionicle.ps2/editor.cpp, PC 0x42b990-0x42daf6): the game's classes
+ * for the level editor. The shootable descriptions the level config defines can be placed and
+ * edited in the editor (EdShootable, EdShootableHelper), and the message, part, effect and
+ * cut-scene members get controls that pick from the game's lists. InitEditorClasses registers
+ * all of it with the registry (gameapi/edlevel/edregistary.cpp). */
+
+/* A table of free-list pools of 32-byte steps over a MemoryBuffer (PS2: MemoryManager, 0x204).
+ * Only the allocation is here. */
+class MemoryManager {
+public:
+    MemoryBuffer *Memory;
+    void *Pools[128];
+
+    void *PoolAlloc(unsigned int Size, int Flag);
+};
+
+class EdShootable;
+
+/* A shootable description the editor places (PS2: EdShootable, 0x630). Its names are
+ * 32-byte strings in the editor's memory. */
+class EdShootable : public SHOOTABLEINIT, public CSListLink<EdShootable> {
+public:
+    VuVec EditorPos;
+    SpecialInstance EdSpecInst[8];
+
+    EdShootable();
+    ~EdShootable();
+
+    static void *operator new(unsigned int size, MemoryManager *Memory) {
+        return Memory->PoolAlloc(size, 1);
+    }
+    static void operator delete(void *, MemoryManager *) {
+    }
+};
+
+typedef char SizeCheck_EdShootable[sizeof(EdShootable) == 0x630 ? 1 : -1];
+typedef char OffsetCheck_EdShootable_next[(int)&((EdShootable *)0)->next == 0x190 ? 1 : -1];
+typedef char OffsetCheck_EdShootable_pos[(int)&((EdShootable *)0)->EditorPos == 0x1a0 ? 1 : -1];
+typedef char OffsetCheck_EdShootable_special[(int)&((EdShootable *)0)->EdSpecInst == 0x1b0 ? 1 : -1];
+
+__inline void EdShootableList::Append(EdShootable *link) {
+    link->next = 0;
+    link->prev = tail;
+    if (tail) {
+        tail->next = link;
+    }
+    tail = link;
+    if (!head) {
+        head = link;
+    }
+    m_count++;
+}
+
+/* Picks an AI message's name for a string member. */
+// VTABLE: BIONICLE 0x5c9bb4
+class EdMessageControl : public EdStringControl {
+public:
+    EdMessageControl() {
+    }
+    virtual void AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object);
+};
+
+/* Picks a part of the debris system. */
+// VTABLE: BIONICLE 0x5c9bd8
+class EdPartControl : public EdStringControl {
+public:
+    EdPartControl() {
+    }
+    virtual void AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object);
+};
+
+/* Picks a VFX effect. */
+// VTABLE: BIONICLE 0x5c9bf4
+class EdEffectControl : public EdStringControl {
+public:
+    EdEffectControl() {
+    }
+    virtual void AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object);
+};
+
+/* Picks a cut-scene (the list is empty on PC). */
+// VTABLE: BIONICLE 0x5c9c14
+class EdCutSceneControl : public EdStringControl {
+public:
+    EdCutSceneControl() {
+    }
+    virtual void AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object);
+};
+
+void InitEditorClasses();
+
+#endif

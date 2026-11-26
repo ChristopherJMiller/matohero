@@ -1,4 +1,5 @@
 #include "levelmgr.h"
+#include "edshootable.h"
 #include "gamesys.h"
 #include "lev.h"
 #include "profile.h"
@@ -60,12 +61,6 @@ extern float DAT_00651828;
 extern int DAT_0065069c;
 extern int DAT_006517e4;
 extern TargetManager *TheTargetManager;
-/* The editor's shootable list, with its one call (PS2: EdShootableHelper). */
-struct EdShootableHelper {
-    char pad[0x10];
-    void *GetNextObject(void *Prev);
-};
-extern EdShootableHelper DAT_0064d400;
 extern int DAT_006517e0;
 extern int DAT_0064cdd4;
 extern NUQFNT *DAT_006524f0;
@@ -3124,8 +3119,8 @@ void LevelManager::InitShootable() {
         }
         Init->EffectId = VFX_GetByName(Init->EffectName);
     }
-    for (edShootableInit = (SHOOTABLEINIT *)DAT_0064d400.GetNextObject(NULL); edShootableInit != NULL;
-         edShootableInit = (SHOOTABLEINIT *)DAT_0064d400.GetNextObject(edShootableInit)) {
+    for (edShootableInit = (SHOOTABLEINIT *)edShootableHelper.GetNextObject(NULL); edShootableInit != NULL;
+         edShootableInit = (SHOOTABLEINIT *)edShootableHelper.GetNextObject(edShootableInit)) {
         edShootableInit->DetonatePartId = TheEffectsManager->GetPartDebris(edShootableInit->DetonatePartName);
     }
     // STRING: BIONICLE 0x5d3a54

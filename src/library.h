@@ -19,6 +19,12 @@
 // LIBRARY: BIONICLE 0x5b4c0e
 // sprintf
 
+// LIBRARY: BIONICLE 0x5b5349
+// `eh vector destructor iterator'
+
+// LIBRARY: BIONICLE 0x5b53a9
+// `eh vector constructor iterator'
+
 // GLOBAL: BIONICLE 0x639088
 extern unsigned int __security_cookie;
 
