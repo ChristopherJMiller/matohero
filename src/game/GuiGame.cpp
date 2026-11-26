@@ -4574,6 +4574,229 @@ void GUI_StatusCharIcon(GUIWindow *caller, GUINamed *param) {
     }
 }
 
+extern float CALCPOW_0_04f;
+extern float CALCPOW_0_02f;
+extern int DAT_00651920;
+
+/* The status screen's last sine value (the bonus icons bob on it). */
+// GLOBAL: BIONICLE 0x65072c
+static float StatusMaskSin;
+
+/* One unlock icon of the status screen (`param` is its index plus one: the masks 0 to 3, the characters
+ * 4 to 8, the achievements 9, the complete discs 10 and 11, the bonus slots 12 and 13): moves it
+ * through its states (fly in, wait, settle, bob) and draws it. */
+// FUNCTION: BIONICLE 0x459cc0
+void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
+    float width;
+    float height;
+    float scale;
+    GUIIcon *tempBuff;
+    GUIIcon *icon;
+    int Indx;
+    int Option;
+    NUCOLOUR32 col;
+
+    if (theGuiMaker == NULL || caller == NULL) {
+        return;
+    }
+    Indx = (int)param - 1;
+    theGuiMaker->GetTopmostParent(caller);
+    icon = NULL;
+    if (Indx < 4) {
+        icon = Icon_can_gold_bg;
+    } else if (Indx < 9) {
+        icon = Icon_can_sil_bg;
+    } else if (Indx < 10) {
+        icon = Icon_acheiveStar;
+    } else if (Indx < 12) {
+        GUI_GetStatusCompleteIcon(NULL, &tempBuff, 0);
+        icon = tempBuff;
+    }
+    if (MaskCans[Indx].state == 7) {
+        return;
+    }
+    switch (MaskCans[Indx].state) {
+    case 0:
+        MaskCans[Indx].x = caller->x;
+        MaskCans[Indx].y = caller->y;
+        MaskCans[Indx].scale = 0.0f;
+        MaskCans[Indx].alpha = 0.0f;
+        break;
+    case 1:
+        MaskCans[Indx].state = 2;
+        MaskCans[Indx].timer = 1.0f;
+        if (DAT_00651920 != 0) {
+            MaskCans[Indx].scale = 1.0f;
+            MaskCans[Indx].state = 5;
+            MaskCans[Indx].alpha = 1.0f;
+            if (Indx == 9) {
+                AchieveCount++;
+            }
+        }
+        break;
+    case 2:
+        if (Indx >= 12 && Indx <= 13) {
+            NewSeekHalfLife(&MaskCans[Indx].alpha, 1.0f, CALCPOW_0_25f);
+            MaskCans[Indx].x = 0.0f;
+            MaskCans[Indx].y = 0.0f;
+            MaskCans[Indx].scale = 1.0f;
+            if (MaskCans[Indx].alpha >= 0.95f) {
+                MaskCans[Indx].alpha = 1.0f;
+                MaskCans[Indx].state = 5;
+            }
+        } else {
+            NewSeekHalfLife(&MaskCans[Indx].timer, 0.0f, CALCPOW_0_04f);
+            MaskCans[Indx].alpha = 1.0f;
+            MaskCans[Indx].scale = (1.0f - MaskCans[Indx].timer) * 2.5f;
+            if (MaskCans[Indx].scale >= 2.25f) {
+                MaskCans[Indx].scale = 2.5f;
+                MaskCans[Indx].alpha = 1.0f;
+                MaskCans[Indx].state++;
+                MaskCans[Indx].timer = 0.0f;
+                ResetSparkleTimer();
+                PlayStatusSfx(1);
+            }
+            width = caller->w * MaskCans[Indx].scale;
+            height = caller->h * MaskCans[Indx].scale;
+            MaskCans[Indx].x = ((320.0f - width * 0.5f) - theGuiMaker->GetTopmostParent(caller)->x) - caller->x;
+            MaskCans[Indx].y = ((240.0f - height * 0.5f) - theGuiMaker->GetTopmostParent(caller)->y) - caller->y;
+        }
+        break;
+    case 3:
+        if (MaskCans[Indx].timer < (Indx == 12 || Indx == 13 ? 1.6f : 0.95f)) {
+            MaskCans[Indx].timer = FRAMETIME + MaskCans[Indx].timer;
+        } else {
+            MaskCans[Indx].state = 4;
+            MaskCans[Indx].timer = 0.0f;
+        }
+        break;
+    case 4:
+        if (Indx < 4) {
+            NewSeekHalfLife(&MaskCans[Indx].scale, 1.0f, CALCPOW_0_03f);
+        } else {
+            NewSeekHalfLife(&MaskCans[Indx].scale, 1.0f, CALCPOW_0_03f);
+        }
+        if (Indx < 4) {
+            NewSeekHalfLife(&MaskCans[Indx].x, 16.0f, CALCPOW_0_03f);
+            NewSeekHalfLife(&MaskCans[Indx].y, 0.0f, CALCPOW_0_03f);
+            if (MaskCans[Indx].x >= -16.5f && MaskCans[Indx].x <= 16.5f) {
+                MaskCans[Indx].alpha = 0.0f;
+                MaskCans[Indx].state++;
+                PlayStatusSfx(4);
+            }
+        } else {
+            NewSeekHalfLife(&MaskCans[Indx].x, 0.0f, CALCPOW_0_03f);
+            NewSeekHalfLife(&MaskCans[Indx].y, 0.0f, CALCPOW_0_03f);
+            if (MaskCans[Indx].x >= -0.5f && MaskCans[Indx].x <= 0.5f) {
+                MaskCans[Indx].state++;
+                PlayStatusSfx(4);
+                MaskCans[Indx].timer = 0.0f;
+                if (Indx == 9) {
+                    AchieveCount++;
+                }
+            }
+        }
+        break;
+    case 5:
+        if (Indx == 10) {
+            if (MaskCans[10].timer < 1.0f) {
+                MaskCans[10].timer = MaskCans[10].timer + FRAMETIME;
+            } else {
+                MaskCans[10].timer = MaskCans[10].timer - 1.0f;
+            }
+        }
+        if (Indx == 10 || Indx == 11) {
+            scale = NU_SIN_LUT((int)(MaskCans[10].timer * 32768.0f)) * 0.1f + 1.0f;
+            MaskCans[Indx].scale = scale;
+            height = scale * caller->h;
+            width = scale * caller->w;
+            MaskCans[Indx].x = -((width - caller->w) * 0.5f);
+            MaskCans[Indx].y = -((height - caller->h) * 0.5f);
+        } else {
+            MaskCans[Indx].x = 0.0f;
+            MaskCans[Indx].y = 0.0f;
+            MaskCans[Indx].scale = 1.0f;
+            if (Indx < 4) {
+                NewSeekHalfLife(&MaskCans[Indx].alpha, 1.0f, CALCPOW_0_25f);
+            }
+        }
+        if (Indx != 10 && Indx != 11 && Indx != 9 && Indx != 12) {
+            icon = MaskCans[Indx].icon;
+        }
+        break;
+    case 6:
+        StatusMaskSin = NU_SIN_LUT((int)((((float)Indx - 4.0f) * 0.2f + StatusPulseTimer) * 65536.0f));
+        MaskCans[Indx].x = 0.0f;
+        NewSeekHalfLife(&MaskCans[Indx].y, (1.0f - StatusMaskSin) * 6.0f, CALCPOW_0_02f);
+        break;
+    }
+    width = MaskCans[Indx].scale * caller->w;
+    height = MaskCans[Indx].scale * caller->h;
+    if (MaskCans[Indx].state < 5 && Indx >= 10 && Indx <= 13) {
+        if (Indx == 12 || Indx == 13) {
+            Option = 0;
+            if (Indx == 12) {
+                Option = 4;
+            } else if (Indx == 13) {
+                Option = 5;
+            }
+            if (Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] != 3) {
+                theGuiMaker->DrawBox(0.0f, 0.0f, caller->w, caller->h, 0.0f, 0.0f, 0.0f, 0x20000000,
+                                     Game.LoadingMasksMtl[Option]);
+            }
+        }
+        if (Indx <= 11) {
+            GUIIcon *tempBuff2;
+
+            tempBuff2 = NULL;
+            GUI_GetStatusLastCompleteIcon(NULL, &tempBuff2, 0);
+            if (tempBuff2 == NULL) {
+                theGuiMaker->DrawBox(0.0f, 0.0f, caller->w, caller->h, 0.0f, 0.0f, 0.0f, 0x20000000,
+                                     icon->image->mtl);
+            } else {
+                theGuiMaker->DrawBox(0.0f, 0.0f, caller->w, caller->h, 0.0f, 0.0f, 0.0f, 0x80808080,
+                                     tempBuff2->image->mtl);
+            }
+        }
+    }
+    if (Indx < 4) {
+        if (MaskCans[Indx].state == 5) {
+            theGuiMaker->DrawBox(0.0f, 0.0f, caller->w * 2.0f, caller->h, 0.0f, 0.0f, 0.0f,
+                                 ((int)(MaskCans[Indx].alpha * 128.0f) << 24) | 0x808080,
+                                 Game.LoadingMasksMtl[Indx]);
+        } else {
+            theGuiMaker->DrawBox(0.0f, 0.0f, caller->w * 2.0f, caller->h, 0.0f, 0.0f, 0.0f, 0x20000000,
+                                 Game.LoadingMasksMtl[Indx]);
+        }
+    } else if (Indx != 10 && Indx != 11 && Indx != 12 && Indx != 13) {
+        if (MaskCans[Indx].state >= 5 && Indx != 9) {
+            theGuiMaker->DrawBox(MaskCans[Indx].x, MaskCans[Indx].y, caller->w, caller->h, 0.0f, 0.0f, 0.0f,
+                                 0x80808080, Icon_canister_silver->image->mtl);
+        } else if (Indx != 9) {
+            theGuiMaker->DrawBox(0.0f, 0.0f, caller->w, caller->h, 0.0f, 0.0f, 0.0f, 0x20000000,
+                                 Icon_can_null_sil->image->mtl);
+        } else if (AchieveCount == 0) {
+            theGuiMaker->DrawBox(0.0f, 0.0f, caller->w, caller->h, 0.0f, 0.0f, 0.0f, 0x80808080,
+                                 Icon_acheiveStarNull->image->mtl);
+        } else {
+            theGuiMaker->DrawBox(0.0f, 0.0f, caller->w, caller->h, 0.0f, 0.0f, 0.0f, 0x80808080,
+                                 Icon_acheiveStar->image->mtl);
+        }
+    }
+    col = ((int)(MaskCans[Indx].alpha * 128.0f) << 24) | 0x808080;
+    if (icon != NULL && Indx != 13 && Indx != 12 &&
+        (MaskCans[Indx].state < 5 || Indx == 10 || Indx == 11 || Indx == 9)) {
+        theGuiMaker->DrawBox(MaskCans[Indx].x, MaskCans[Indx].y, width, height, 0.0f, 0.0f, 0.0f, col,
+                             icon->image->mtl);
+    } else if (Indx == 12) {
+        theGuiMaker->DrawBox(MaskCans[Indx].x, MaskCans[Indx].y, width, height, 0.0f, 0.0f, 0.0f, col,
+                             Game.LoadingMasksMtl[4]);
+    } else if (Indx == 13) {
+        theGuiMaker->DrawBox(MaskCans[13].x, MaskCans[13].y, width, height, 0.0f, 0.0f, 0.0f, col,
+                             Game.LoadingMasksMtl[5]);
+    }
+}
+
 /* The button's parameter is stored in debug flag 0x8f. */
 // FUNCTION: BIONICLE 0x45dfd0
 void GUI_SetFlag8f(GUIWindow *caller, GUINamed *param) {
@@ -6895,6 +7118,406 @@ void GUI_DrawHealthBar(GUIWindow *caller, GUINamed *param) {
             theGuiMaker->DrawBox(barsize - width * 0.5f, 0.0f, width - barsize, height, uv[0][0], uv[0][1], uv[1][0],
                                  uv[1][1], 0.0f, 0.0f, 0.0f, 0x80808080, Icon_EnemyHealthBar_red->image->mtl);
         }
+    }
+}
+
+/* The text ticker's timing and spacing (PS2 TELEPRINTSPEEDPERCHAR, CHARSTRANSALPHA, CHARSTRANSLETTERS,
+ * PREPRINTWAIT; the character and line distances are set from the style each call). */
+// GLOBAL: BIONICLE 0x603d04
+static float TELEPRINTSPEEDPERCHAR = 0.05f;
+
+// GLOBAL: BIONICLE 0x603d08
+static float CHARSTRANSALPHA = 5.0f;
+
+// GLOBAL: BIONICLE 0x603d0c
+static float CHARSTRANSLETTERS = 5.0f;
+
+// GLOBAL: BIONICLE 0x603d10
+static float PREPRINTWAIT = 2.0f;
+
+// GLOBAL: BIONICLE 0x603d14
+static float CHARDISTAPART = 10.0f;
+
+// GLOBAL: BIONICLE 0x603d18
+static float LINEDISTAPART = 15.0f;
+
+/* How far each character of the ticker text has faded in (PS2 CurrentUnlockTimer) and how far the
+ * scrolling text has moved up. */
+// GLOBAL: BIONICLE 0x64f498
+static float CurrentUnlockTimer[1024];
+
+// GLOBAL: BIONICLE 0x650698
+static float teleMoveY;
+
+// SYNTHETIC: BIONICLE 0x462730
+// GUIStyle::operator=
+
+/* The typewriter text of the unlock, boss and status screens (`param` says which text: -1 the window's
+ * own, 0 to 9 the unlock room's character, mask and achievement texts, 10 a boss description, 11 a
+ * creature, 12 to 19 the status screen headings, anything else a string). The characters appear one
+ * at a time (`~n` waits n seconds, `*` and `@` break the line, `^X` inserts a status value). Drawn
+ * twice: the shadow style first, then the main style. */
+// FUNCTION: BIONICLE 0x463400
+void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
+    int NoEndChar;
+    int centered;
+    float centreOffset;
+    float scrollY;
+    float cycle;
+    float alpha;
+    NUCOLOUR32 col;
+    int scrollText;
+    float charPos;
+    int iProgress;
+    int isEnd;
+    int firstPass;
+    int stringLength;
+    int nextSpace;
+    int SearchDist;
+    int s;
+    int id;
+    int n;
+    float age;
+    NUWCHAR *tempBuff;
+    GUIQuery *q;
+    char *LevelName;
+    float timerD;
+    float barProgress;
+    float fProgress;
+    float individualProg;
+    GUIWindow *top;
+    int i;
+    float x;
+    NUWCHAR letter[2];
+    NUWCHAR wCharBuff[20];
+    float y;
+    float fi;
+
+    if (theGuiMaker == NULL) {
+        return;
+    }
+    char tableString[1024] = {' '};
+    NUWCHAR buffer[1024] = {' '};
+    GUIStyle Style[2];
+    letter[0] = 0;
+    letter[1] = 0;
+    scrollText = 0;
+    NoEndChar = 0;
+    Style[0] = *caller->style[0];
+    Style[1] = *caller->style[1];
+    centered = 0;
+    if ((int)param != 10) {
+        NuStrCpy(tableString, TheFrontEnd->UnlockRoom.GetCurrentSubStr((int)param));
+    }
+    if ((int)param == 0 || (caller->bolt_on_text != NULL && caller->bolt_on_text->alignment == 1)) {
+        centered = 1;
+    }
+    Style[0].fontScale[0] = (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f) * Style[0].fontScale[0];
+    Style[1].fontScale[0] = (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f) * Style[1].fontScale[0];
+    CHARDISTAPART = Style[0].fontScale[0] * 1.05f;
+    LINEDISTAPART = Style[0].fontScale[1] * 1.75f;
+    top = theGuiMaker->GetTopmostParent(caller);
+    firstPass = 1;
+    if ((int)param == -1) {
+        if (caller->bolt_on_text != NULL && (q = caller->GetQueryForType(0, NULL)) != NULL &&
+            caller->bolt_on_text != NULL) {
+            q->fn(caller, &caller->bolt_on_text->wtext, 0);
+        }
+        NuStrCpyW(buffer, caller->bolt_on_text->wtext);
+    } else if ((int)param == 10) {
+        sprintf(tableString, "Boss%i_Desc", TheFrontEnd->BossRoom.SelIndx + 1);
+        NuStrCpyW(buffer, NuStringTableGetByName(tableString));
+    } else if ((int)param == 11) {
+        if (TheFrontEnd->SelCreatSet == -1) {
+            return;
+        }
+        // STRING: BIONICLE 0x5d1d2c
+        sprintf(tableString, "Creat_%i", TheFrontEnd->SelCreatSet);
+        NuStrCpyW(buffer, NuStringTableGetByName(tableString));
+    } else if ((int)param >= 12 && (int)param <= 19) {
+        NoEndChar = 1;
+        switch ((int)param) {
+        case 12:
+            // STRING: BIONICLE 0x5d1d14
+            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_LEVEL_COMPLETED"));
+            break;
+        case 13:
+            // STRING: BIONICLE 0x5d1d04
+            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_GRADE"));
+            break;
+        case 14:
+            // STRING: BIONICLE 0x5d1cf8
+            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_LEGO"));
+            break;
+        case 15:
+            // STRING: BIONICLE 0x5d1ce8
+            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_SILVERC"));
+            break;
+        case 16:
+            // STRING: BIONICLE 0x5d1cd8
+            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_GOLDC"));
+            break;
+        case 17:
+            // STRING: BIONICLE 0x5d1cc4
+            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_LEVEL_UNLOCK"));
+            break;
+        case 18:
+            // STRING: BIONICLE 0x5d1cac
+            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_PIRAKA_UNLOCK"));
+            break;
+        case 19:
+            // STRING: BIONICLE 0x5d1c98
+            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_ACHEIVEMENT"));
+            break;
+        default:
+            NuStrCpyW(buffer, (NUWCHAR *)param);
+            break;
+        }
+    } else if ((int)param == 0 || (int)param == 6 || (int)param == 8) {
+        NuAsciiToUnicode(buffer, tableString);
+    } else {
+        NuStrCpyW(buffer, NuStringTableGetByName(tableString));
+    }
+    stringLength = NuStrLenW(buffer);
+    for (i = 0; i < stringLength; i++) {
+        if (buffer[i] == '^') {
+            if (buffer[i + 1] == 'L') {
+                buffer[i] = 0;
+                LevelName = TheFrontEnd->UnlockRoom.GetCurrentSubInfo(1);
+                if (LevelName != NULL) {
+                    RemapLevelName(LevelName);
+                    NuStrCpy(tableString, LevelName);
+                } else {
+                    NuStrCpy(tableString, "");
+                }
+                NuStrCatW(buffer, NuStringTableGetByName(tableString));
+                stringLength = NuStrLenW(buffer);
+            } else if (buffer[i + 1] == 'S' || buffer[i + 1] == 'T' || buffer[i + 1] == 'U' || buffer[i + 1] == 'V' ||
+                       buffer[i + 1] == 'W' || buffer[i + 1] == 'X' || buffer[i + 1] == 'Y' || buffer[i + 1] == 'Z') {
+                if (buffer[i + 1] == 'S') {
+                    GUI_GetStatusLevel(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'T') {
+                    GUI_GetStatusComplete(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'U') {
+                    tempBuff = wCharBuff;
+                    GUI_SPrintInt(wCharBuff, (int)LegoLastScore);
+                } else if (buffer[i + 1] == 'V') {
+                    GUI_GetStatusUnlockedCharacter(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'W') {
+                    GUI_GetStatusUnlockedMask(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'X') {
+                    GUI_GetStatusUnlockedLevel(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'Y') {
+                    GUI_GetStatusUnlockedPiraka(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'Z') {
+                    GUI_GetStatusUnlockedAchievment(NULL, &tempBuff, 0);
+                }
+                NuStrCatW(&buffer[stringLength], tempBuff);
+                stringLength = NuStrLenW(buffer);
+            }
+        }
+    }
+    if ((int)param == 7 || (int)param == 1 || (int)param == 9 || (int)param == 10) {
+        scrollText = 1;
+    }
+    if ((int)param == 0 || (int)param == 11) {
+        age = PREPRINTWAIT * 0.33333334f;
+        if (top->age < age) {
+            memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
+            teleMoveY = 0.0f;
+        }
+        age = top->age - age;
+    } else if ((int)param == -1) {
+        age = top->age;
+    } else {
+        if (top->age < PREPRINTWAIT) {
+            memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
+            teleMoveY = 0.0f;
+        }
+        age = top->age - PREPRINTWAIT;
+    }
+    if (age < 0.0f) {
+        age = 0.0f;
+    }
+    while (1) {
+        fProgress = (age / TELEPRINTSPEEDPERCHAR) * 0.0009765625f;
+        if (top->age > 1.0f && (jpad[0]->paddata & 0x40) != 0 && fProgress <= 1.0f) {
+            top->age = FRAMETIME + FRAMETIME + top->age;
+        }
+        if (firstPass == 0) {
+            fProgress = fProgress - CHARSTRANSLETTERS * 0.0009765625f;
+        }
+        charPos = fProgress * 1024.0f;
+        iProgress = (int)charPos;
+        x = 0.0f;
+        y = 0.0f;
+        i = 0;
+        if (iProgress >= 0) {
+            for (;;) {
+                isEnd = 0;
+                if (iProgress == i) {
+                    isEnd = 1;
+                }
+                if (i == stringLength && NoEndChar == 0) {
+                    isEnd = 1;
+                }
+                if (i > stringLength) {
+                    break;
+                }
+                if (buffer[i] == '~') {
+                    n = NuAToIW(&buffer[i + 1]);
+                    if ((float)iProgress >= (float)i + (float)n / TELEPRINTSPEEDPERCHAR) {
+                        fProgress = fProgress - ((float)n / TELEPRINTSPEEDPERCHAR) * 0.0009765625f;
+                        charPos = fProgress * 1024.0f;
+                        iProgress = (int)charPos;
+                        i += 2;
+                    } else {
+                        isEnd = 1;
+                    }
+                }
+                fi = (float)i;
+                individualProg = charPos - fi;
+                if (charPos > CHARSTRANSLETTERS && firstPass == 1) {
+                    individualProg = individualProg - CHARSTRANSLETTERS;
+                    if (individualProg < 0.0f) {
+                        CurrentUnlockTimer[i] = 1.0f;
+                    } else if (individualProg <= CHARSTRANSALPHA) {
+                        CurrentUnlockTimer[i] = 1.0f - individualProg / CHARSTRANSALPHA;
+                    } else {
+                        CurrentUnlockTimer[i] = 0.0f;
+                    }
+                } else if (individualProg < 0.0f || individualProg > CHARSTRANSALPHA) {
+                    CurrentUnlockTimer[i] = 1.0f;
+                } else {
+                    CurrentUnlockTimer[i] = individualProg / CHARSTRANSALPHA;
+                }
+                nextSpace = 0;
+                SearchDist = 20;
+                if (stringLength - i < SearchDist) {
+                    SearchDist = stringLength - i;
+                }
+                if (buffer[i] == ' ') {
+                    for (s = 1; s < SearchDist; s++) {
+                        nextSpace++;
+                        if (buffer[i + s] == ' ' || buffer[i + s] == 0) {
+                            break;
+                        }
+                    }
+                }
+                if (buffer[i] == '*' ||
+                    (nextSpace != 0 &&
+                     caller->parent->w * 0.95f < (float)(nextSpace + 1) * CHARDISTAPART + x)) {
+                    x = 0.0f;
+                    y = y + LINEDISTAPART;
+                } else if (buffer[i] == '@') {
+                    x = 0.0f;
+                    y = LINEDISTAPART * 0.5f + y;
+                } else if (buffer[i] == '^') {
+                    if (firstPass != 1 && (id = NuAToIW(&buffer[i + 1])) != 0) {
+                        timerD = (float)stringLength * 0.0009765625f;
+                        barProgress = (fProgress - fi * 0.0009765625f) * 3.0f;
+                        barProgress = SafeDivInline(barProgress, timerD);
+                        if (barProgress > 1.0f) {
+                            barProgress = 1.0f;
+                        }
+                        DrawPowerBar(caller, 100.0f, (float)TheFrontEnd->UnlockRoom.GetCurrentInt(5, id - 1),
+                                     barProgress, 64.0f, 11.5f, (x + caller->x) + 10.0f,
+                                     (y + caller->y) - 4.0f);
+                    }
+                    i++;
+                } else {
+                    if (isEnd == 0 && i != iProgress) {
+                        letter[0] = buffer[i];
+                        alpha = caller->alpha * CurrentUnlockTimer[i];
+                    } else {
+                        if ((int)param != 0) {
+                            if (((int)param > 0 &&
+                                 ((top->age - PREPRINTWAIT * 0.33333334f) / TELEPRINTSPEEDPERCHAR) * 0.0009765625f >
+                                     0.01171875f) ||
+                                ((int)param == -1 && isEnd != 0)) {
+                                letter[0] = 0xa3;
+                            } else {
+                                letter[0] = buffer[i];
+                            }
+                        } else if ((float)stringLength * 0.0009765625f > fProgress) {
+                            letter[0] = 0xa3;
+                        } else {
+                            letter[0] = buffer[i];
+                        }
+                        if (letter[0] == 0xa3) {
+                            cycle = NuFmod(top->age, 1.0f);
+                            if (i == iProgress && age != 0.0f) {
+                                alpha = caller->alpha;
+                            } else if (isEnd == 0 && age != 0.0f) {
+                                alpha = caller->alpha;
+                            } else if (cycle < 0.8f) {
+                                alpha = (1.0f - cycle * 1.25f) * caller->alpha;
+                            } else {
+                                alpha = 0.0f;
+                            }
+                        } else {
+                            alpha = caller->alpha * CurrentUnlockTimer[i];
+                        }
+                    }
+                    if ((firstPass == 1 || letter[0] == 0xa3) && (firstPass == 0 || letter[0] != 0xa3)) {
+                        col = ((((int)(alpha * 128.0f) << 8 | ((Style[1].fontColour >> 16) & 0xff)) << 8 |
+                                ((Style[1].fontColour >> 8) & 0xff))
+                               << 8) |
+                              (Style[1].fontColour & 0xff);
+                        if (letter[0] != ' ' && letter[0] != 0xa3) {
+                            letter[0] = NuToLower(letter[0]);
+                            if ((char)letter[0] < 'a' || (char)letter[0] > 'z') {
+                                letter[0] = letter[0] % 26 + 'a';
+                            }
+                            scrollY = 0.0f;
+                            if (scrollText != 0) {
+                                scrollY = teleMoveY;
+                            }
+                            centreOffset = 0.0f;
+                            if (centered != 0) {
+                                centreOffset = (float)stringLength * CHARDISTAPART * -0.5f;
+                            }
+                            if (scrollText == 0 || scrollY + y >= 0.0f) {
+                                theGuiMaker->DrawChar(centreOffset + x, (Style[1].fontScale[1] * 0.5f + scrollY) + y, 2,
+                                                      col, letter, &Style[1]);
+                            }
+                        }
+                    } else {
+                        col = ((((int)(alpha * 128.0f) << 8 | ((Style[0].fontColour >> 16) & 0xff)) << 8 |
+                                ((Style[0].fontColour >> 8) & 0xff))
+                               << 8) |
+                              (Style[0].fontColour & 0xff);
+                        scrollY = 0.0f;
+                        if (scrollText != 0) {
+                            scrollY = teleMoveY;
+                        }
+                        centreOffset = 0.0f;
+                        if (centered != 0) {
+                            centreOffset = (float)stringLength * CHARDISTAPART * -0.5f;
+                        }
+                        if (scrollText == 0 || scrollY + y >= 0.0f) {
+                            theGuiMaker->DrawChar(centreOffset + x, scrollY + y, 2, col, letter, &Style[0]);
+                        }
+                    }
+                    x = x + CHARDISTAPART;
+                }
+                if (isEnd != 0 && scrollText != 0) {
+                    centreOffset = caller->parent->h * 0.9f;
+                    if (y > centreOffset) {
+                        NewSeekHalfLife(&teleMoveY, -(y - centreOffset), CALCPOW_0_1f);
+                    }
+                    break;
+                }
+                i++;
+                if (i > iProgress) {
+                    break;
+                }
+            }
+        }
+        if (firstPass != 1) {
+            return;
+        }
+        firstPass = 0;
     }
 }
 
