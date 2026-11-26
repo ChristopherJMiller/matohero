@@ -216,6 +216,18 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **x87 compares, negated forms**: `test ah, 5; jnp` is `!(x < y)` (for `>=`), `test ah, 0x41;
+  je` is `!(x > y)` (for `<=`); a plain `<=` gives `test ah, 0x41; jp` (`RayCastTri`,
+  `DebrisPopulateInstance`).
+- **`call f; test; jge` then a loop of `call f; test; jl`** is `r = f(); while (r < 0) { r =
+  f(); }`; `while (f() < 0) {}` gives one call (`NuFileClose`).
+- **A shared `return x;` with the early-out as an extra epilogue** is the body wrapped in
+  `if (x != NULL) { ... }`, not an early `return NULL` (`AIScriptLoadPakFile`).
+- **A `volatile float` local**: `mov [esp], imm32; fld [esp]` in one branch and `fstp [esp];
+  fld [esp]` in the other (`charbaseGetEntryAnims`).
+- **A list header's inlined constructor starting `lea eax, [esi+N]; cmp eax, ebp; je`** needs
+  `if (this != NULL)` in that constructor (`CSListHeaderBaseEditor`;
+  `LevelEditor::LevelEditor` 95% to exact).
 - **A call the original didn't inline**: wrap the caller in `#pragma inline_depth(0)` ...
   `#pragma inline_depth()` (`GUI_GetStatusLevel`).
 - **An inlined member that also has an out-of-line copy**: declare it plain in the class and

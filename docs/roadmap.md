@@ -2140,6 +2140,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `GetDeathAnim`, `AddCutsceneInfo`, `LevelSetSelectedCompletion` (it calls
       `eduiItemToggleCreate`). ~20 of 70 examined; ~35 left (GAMEACT actions at 85–92%,
       creaturemgr, levelmgr's Find*/Process*).
+- [ ] Near-miss pass 3, engine (a Sonnet worker, 85–96.5%, 177 functions): 15 exact
+      (`DebrisPopulateInstance`, `AISysCharacterMovement`, `LevelEditor::LevelEditor`,
+      `eduiGradPickRead`, `charbaseGetEntryAnims`, `AIScriptCopyConditions`,
+      `AIScriptLoadPakFile`, `edrtlProcBurn`, the three `xActivate*POI`,
+      `Action_NotifyStateChange`, `AIFormationFollow`, `NuFileClose`,
+      `Action_FaceLocator`), 8 improved (`AISysProcessCharacter` 95%, `DynoTri::RayCast`
+      95%, `RayCastTri` effective...). ~60 fixed by hand, ~25 given up (the pool-alloc
+      inline in DynoScene/SphereGeom/RigidBody ~93%: the original keeps the free-list head
+      in eax; `NuMtxInv`/`MtxInvertRigid` x87 tail), the large-diff rest not opened.
 - [x] Fold the placeholder globals inside `Game` (a Sonnet worker, 2026-11-25): all 86 are
       `GameSystem` fields now (gamesys.h, every field offset-checked, `sizeof == 0xbd0`;
       the PC has the vptr first; anchors: `CurrentLevelFMV[3]` at 0xaf4 and the static
