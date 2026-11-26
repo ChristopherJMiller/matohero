@@ -2868,6 +2868,24 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `CollideWithContextMovement`, `FindEdgeCollision` (needs the register-argument helper
       `0x4701e0`).
 
+- [ ] Unmarked game functions part 4 (called-but-unmarked, a Sonnet worker): exact:
+      `ProcessZamorSpheres` `0x48aea0` (496 calls), `AddJiggy` `0x474280`, the 6-argument
+      `SceneManager::SphereCast` `0x489f80`, `FindNearestNodeConnectionInFOV` `0x443bf0`,
+      `VuMtx::operator*=` `0x405790`, `RadarManager::AddBlip(LEGOSTATIC *)` `0x49f4d0`;
+      written, run with `--also` (the level plays): `GetClimbStrafeMtx` 99% (effective),
+      `PlantPuzzle` 93%, `ShootableDamage` 69%, `EffectsMtxMul` `0x42f750` 61% (a copy of
+      `VuMtxMul` with register arguments), `AddBlip(DynLegoBlock *)` 56%. The merge moved
+      the LevelManager stand-in methods onto the class (levelmgr.h) and dropped the stubs
+      for `0x474280` and `0x472e50`; still on derived stand-ins in their .cpp files:
+      `RadarManagerBlips` (GuiGame.cpp), `SceneManagerCasts`/`PickupManagerZamor`
+      (pickup.cpp), `VuMtxMulOps` (creature.cpp): fold them into the classes. Any new
+      declaration in VuVec.h costs `GetManifoldTerrainBox` 1% (so `0x4055f0`/`0x405660`
+      stay out of VuVec.h). pickup.h's `ZamorOffset` should be `[34]`.
+- [x] offsetmatch.py's layout-noise check also accepts `(FUNCTION)` tags and an original-side
+      placeholder (`<OFFSETn>`): `or edx, 0x428020` shown as `Creature::ProcessPlayer
+      (FUNCTION)` against `<OFFSET9>` (`LoadFixPirakaMaterialScene`, the unmarked4 merge).
+      Same rule as before: identical bytes, not a jump or call, an immediate operand.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
