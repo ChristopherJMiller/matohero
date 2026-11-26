@@ -100,8 +100,9 @@ static float StartTextFade;
 // GLOBAL: BIONICLE 0x650924
 static NUWCHAR *SelectedLevelName;
 
-/* Which controls are taken (the PC's key list). */
-extern char DAT_006507d9[23];
+/* Which controls are not bound yet (by their position in the key list, from 1; AcceptControls sets them). */
+// GLOBAL: BIONICLE 0x6507d8
+static char ControlTaken[23];
 extern int AI_PRINT_INDEX;
 extern float AI_PRINT_TIMER;
 extern int LastDeadCount;
@@ -2192,6 +2193,130 @@ int NuPadGetFirstActivePad(void);
 /* How many frames ChangeControlDevice has scanned without an input (a new device needs a steady press). */
 // GLOBAL: BIONICLE 0x65091d
 static signed char DeviceScanFrames;
+
+extern "C" {
+int PcInput_KeyDown(int scan_code);
+int PcInput_PortIsKeyboardMouse(int pad);
+void PcInput_AssignBinding(int index, int port, unsigned int kind, int value, int unknown, int shared);
+}
+extern char **TextInputKeyNames;
+
+/* The input the key-binding screen scanned this frame (the port, what kind of input and which one) and
+ * last frame, and how many frames in a row it has seen nothing. */
+// GLOBAL: BIONICLE 0x650904
+static int KeyScanPrevValue;
+
+// GLOBAL: BIONICLE 0x650908
+static int KeyScanPrevKind;
+
+// GLOBAL: BIONICLE 0x65090c
+static int KeyScanPrevPort;
+
+// GLOBAL: BIONICLE 0x650910
+static int KeyScanValue;
+
+// GLOBAL: BIONICLE 0x650914
+static int KeyScanKind;
+
+// GLOBAL: BIONICLE 0x650918
+static int KeyScanPort;
+
+// GLOBAL: BIONICLE 0x65091c
+static signed char KeyScanIdle;
+
+/* Waits for the input to bind to the control being changed (ChangeKey): escape cancels; an input
+ * is taken once it is let go again, and keys that can't be bound are refused. */
+// FUNCTION: BIONICLE 0x45c1a0
+void GUI_WaitForKeyPress(GUIWindow *caller, GUINamed *param) {
+    PC_INPUT_RUNTIME *runtime;
+    int pad;
+    int kind;
+    int button;
+    int unknown;
+    int axis;
+    int valid;
+
+    if (ChangeKeyIndex != 0) {
+        if (caller->state == SELECTED || (int)caller->state == 5) {
+            if (PcInput_KeyDown(1) != 0) {
+                theGuiMaker->SetSuppressControls(0);
+                // STRING: BIONICLE 0x5d0e08
+                theGuiMaker->ActivateWindow("AssignKey", 0);
+                ChangeKeyIndex = 0;
+                KeyScanIdle = 0;
+                return;
+            }
+            pad = PcInput_GetPadPort(0);
+            runtime = PcInput_GetRuntime();
+            if (PcInput_PortIsKeyboard(0) != 0) {
+                kind = runtime->GetSharedBindingKind(ChangeKeyIndex - 1);
+                if (kind == 12 || kind == 13) {
+                    theGuiMaker->SetSuppressControls(0);
+                    ChangeKeyIndex = 0;
+                    return;
+                }
+            }
+            if (PcInput_PortIsKeyboardMouse(0) != 0) {
+                runtime->GetInputRecord(ChangeKeyIndex - 1, &kind, &axis, &button, &unknown);
+                if (button == 11) {
+                    theGuiMaker->SetSuppressControls(0);
+                    ChangeKeyIndex = 0;
+                    return;
+                }
+            }
+            theGuiMaker->ActivateWindow("AssignKey", 1);
+            KeyScanPrevPort = KeyScanPort;
+            KeyScanPrevKind = KeyScanKind;
+            KeyScanPrevValue = KeyScanValue;
+            KeyScanPort = PcInput_ScanForAnyInput(0, 0, &KeyScanKind, &KeyScanValue);
+            if (KeyScanIdle < 4) {
+                if (KeyScanPort < 0) {
+                    KeyScanIdle++;
+                } else {
+                    KeyScanIdle = 0;
+                }
+                return;
+            }
+            if (KeyScanPrevPort >= 0) {
+                if (KeyScanPort >= 0) {
+                    PcInput_CommitMouseRanges();
+                    return;
+                }
+                if (KeyScanPrevPort != pad) {
+                    NuPadSetStatus(0, 0);
+                    NuPadMapPortToPS2Port(0, KeyScanPrevPort);
+                    NuPadSetStatus(0, 1);
+                    runtime->BindPreferredConfig(3, KeyScanPrevPort);
+                    PcInput_CopyBindings(KeyScanPrevPort, 1);
+                } else {
+                    valid = 1;
+                    if (KeyScanPrevKind != 7) {
+                        if ((KeyScanPrevKind == 5 || KeyScanPrevKind == 6) && KeyScanPrevValue != 2) {
+                            return;
+                        }
+                    } else {
+                        if ((KeyScanPrevValue >= 100 && KeyScanPrevValue < 141) ||
+                            (KeyScanPrevValue > 141 && KeyScanPrevValue < 156) ||
+                            (KeyScanPrevValue > 157 && KeyScanPrevValue < 181) ||
+                            (KeyScanPrevValue > 184 && KeyScanPrevValue < 197) ||
+                            (KeyScanPrevValue > 211 && KeyScanPrevValue < 219) || KeyScanPrevValue == 183 ||
+                            KeyScanPrevValue >= 221) {
+                            valid = 0;
+                        }
+                        if (TextInputKeyNames[KeyScanPrevValue][0] == 0 || valid == 0) {
+                            return;
+                        }
+                    }
+                    PcInput_AssignBinding(ChangeKeyIndex - 1, KeyScanPrevPort, KeyScanPrevKind, KeyScanPrevValue, 1, 1);
+                }
+                theGuiMaker->SetSuppressControls(0);
+                theGuiMaker->ActivateWindow("AssignKey", 0);
+                ChangeKeyIndex = 0;
+                KeyScanIdle = 0;
+            }
+        }
+    }
+}
 
 // FUNCTION: BIONICLE 0x45c7b0
 void GUI_ChangeControlDevice(GUIWindow *caller, GUINamed *param) {
@@ -4629,14 +4754,14 @@ void GUI_GetKeyName(GUIWindow *caller, void *destination, int param) {
             }
         }
         if (caller->state != 4 && caller->state != 5 && ctrl >= 0 && ctrl < 23) {
-            if (DAT_006507d9[ctrl] != 0) {
+            if (ControlTaken[ctrl + 1] != 0) {
                 if (caller->parent != NULL) {
                     caller->parent->SetState((STATE)4);
                 }
                 caller->SetState((STATE)4);
             }
         }
-        if (DAT_006507d9[ctrl] == 0 && caller->state == 4 && caller->parent != NULL) {
+        if (ControlTaken[ctrl + 1] == 0 && caller->state == 4 && caller->parent != NULL) {
             caller->parent->SetState(ENABLED);
         }
         if (caller->parent != NULL) {
@@ -5344,27 +5469,1070 @@ void GUI_GetLevelInfo(GUIWindow *caller, void *destination, int param) {
     }
 }
 
+/* Set once the start button has bound a controller (PS2: the start button picks the pad). */
+// GLOBAL: BIONICLE 0x65067c
+static int StartButtonBound;
+
+// FUNCTION: BIONICLE 0x4558c0
+void GUI_StartButtonOnly(GUIWindow *caller, GUINamed *param) {
+    PC_INPUT_CONFIG config;
+    int buttons;
+    int axes;
+    int povs;
+    int kind;
+    int value;
+    int port;
+    PC_INPUT_RUNTIME *runtime;
+
+    if (theGuiMaker != NULL) {
+        theGuiMaker->SetAcceptOverride(0x80000000);
+        runtime = PcInput_GetRuntime();
+        port = PcInput_ScanForAnyInput(0, 1, &kind, &value);
+        if (port >= 0) {
+            runtime->GetDeviceCounts(port, &buttons, &axes, &povs);
+            if (buttons >= 1 && (povs >= 1 || buttons >= 3)) {
+                if (runtime->HasConfig(port, 3) != 0 && StartButtonBound == 0) {
+                    NuPadSetStatus(0, 0);
+                    NuPadMapPortToPS2Port(0, port);
+                    NuPadSetStatus(0, 1);
+                    runtime->BindPreferredConfig(3, port);
+                    theGuiMaker->ActivateWindow("MainMenu", 0);
+                    theGuiMaker->ActivateWindow("MainMenu2", 1);
+                    theGuiMaker->SetAcceptOverride(0);
+                    return;
+                }
+                PcInput_ClearBindings(port, 0);
+                if (axes >= 2) {
+                    PcInput_RebindAction(1, 1, port, 2, 1, 1, 0);
+                    PcInput_RebindAction(1, 2, port, 2, 1, 1, 0);
+                    PcInput_RebindAction(0, 1, port, 2, 0, 1, 0);
+                    PcInput_RebindAction(0, 2, port, 2, 0, 1, 0);
+                }
+                runtime->ExportConfig(port, &config);
+                runtime->PromoteConfig(&config);
+                runtime->BindPreferredConfig(2, port);
+                NuPadSetStatus(0, 0);
+                NuPadMapPortToPS2Port(0, port);
+                NuPadSetStatus(0, 1);
+                StartButtonBound = 1;
+                PcInput_CopyBindings(port, 1);
+                theGuiMaker->ActivateWindow("MainMenu", 0);
+                theGuiMaker->ActivateWindow("ControlConfig", 1);
+            } else {
+                // STRING: BIONICLE 0x5d0a60
+                theGuiMaker->ActivateWindow("NotEnoughButtons", 1);
+            }
+        }
+    }
+}
+
+/* The health the heart icons saw last frame (PS2 PrevHealth), per heart. */
+// GLOBAL: BIONICLE 0x603cec
+static float PrevHealth[6] = {100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f};
+
+/* PulseHeart, inlined by the original here. */
+static __forceinline void PulseHeartInline(int Indx, float Val) {
+    if (Indx >= 0) {
+        PulseTimers[Indx] = Val;
+    }
+}
+
+/* One heart of the health display: `param` is its number (1-6), 20 health points each. The heart
+ * is drawn full, half or not at all by the player's health, silver over the normal icon where the
+ * toa's strength upgrade has covered it, and pulses (PulseHeart) when health crosses a step. */
+// FUNCTION: BIONICLE 0x456e50
+void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
+    float heartTop;
+    float playerHealth;
+    float barHeight;
+    float barsize;
+    float heartHalf;
+    float scale;
+    float timeSin;
+    float playerStrength;
+    int halfHeartSilv;
+    GUIIcon *icon;
+
+    if (theGuiMaker != NULL && caller != NULL && DAT_00652cbc != NULL && caller->icon != NULL &&
+        caller->icon->image != NULL && caller->icon->image->mtl != NULL) {
+        halfHeartSilv = 0;
+        playerStrength = 1.0f - (TheProfile.GetToaStrengthLevel(DAT_00652cbc->CurrentCharacterSlot) - 0.5f) * 2.0f;
+        if (DAT_00652cbc->GoldMode != 0 && Icon_heart_gold != NULL) {
+            icon = Icon_heart_gold;
+        } else if (playerStrength >= (float)(int)param * 0.2f - 0.01f) {
+            icon = Icon_heart_silver;
+        } else {
+            icon = caller->icon;
+            if (!(playerStrength < (float)(int)param * 0.2f - 0.101f)) {
+                halfHeartSilv = 1;
+            }
+        }
+        playerHealth = DAT_00652cbc->GetHealthNormalised(-1) * 100.0f;
+        heartTop = (float)(int)param * 20.0f;
+        if (PrevHealth[(int)param - 1] > heartTop && playerHealth <= heartTop) {
+            PulseHeartInline((int)param - 1, 1.0f);
+        } else if (PrevHealth[(int)param - 1] >= heartTop - 10.0f && playerHealth < heartTop - 10.0f) {
+            PulseHeartInline((int)param - 1, 0.5f);
+        } else if (PrevHealth[(int)param - 1] < heartTop - 10.0f && playerHealth >= heartTop - 10.0f) {
+            PulseHeartInline((int)param - 1, 1.0f);
+        } else if (PrevHealth[(int)param - 1] < heartTop - 20.0f && playerHealth >= heartTop - 20.0f) {
+            PulseHeartInline((int)param - 1, 0.5f);
+        }
+        PrevHealth[(int)param - 1] = playerHealth;
+        heartHalf = heartTop - 10.0f;
+        for (;;) {
+            if (playerHealth > heartHalf) {
+                scale = 1.0f;
+                if (halfHeartSilv == 2) {
+                    scale = 0.5f;
+                }
+            } else if (heartTop - 20.0f >= playerHealth) {
+                scale = 0.0f;
+            } else {
+                scale = 0.5f;
+                if (halfHeartSilv == 2) {
+                    scale = 0.5f;
+                }
+            }
+            barHeight = caller->h;
+            barsize = scale * caller->w;
+            timeSin = NU_SIN_LUT((int)(PulseTimers[(int)param - 1] * 32768.0f));
+            theGuiMaker->DrawBox(barsize * timeSin * -0.5f, barHeight * timeSin * -0.5f, (timeSin + 1.0f) * barsize,
+                                 (timeSin + 1.0f) * barHeight, 0.0f, 0.0f, scale * icon->w, icon->h, 0.0f, 0.0f, 0.0f,
+                                 caller->icon->col, icon->image->mtl);
+            if (halfHeartSilv == 1) {
+                icon = Icon_heart_silver;
+                halfHeartSilv = 2;
+                continue;
+            }
+            if (halfHeartSilv == 2 || halfHeartSilv == 0) {
+                break;
+            }
+        }
+        ProcessHeartPulse((int)param - 1);
+    }
+}
+
+/* Debug overrides of the boss's health (negative: use the real one) and of whether it is
+ * invulnerable. */
+// GLOBAL: BIONICLE 0x603d2c
+static float BossHealthOverride = -1.0f;
+
+// GLOBAL: BIONICLE 0x603d30
+static int BossInvulnerableOverride = -1;
+
+extern float CALCPOW_0_2f;
+
+/* One column of the boss's health display: two hearts (a normal one and a silver one over it, shown
+ * while the boss can't be hurt) per tenth of its health, pulsing when their size changes. `param`
+ * is the column's number (1-10). */
+// FUNCTION: BIONICLE 0x457290
+void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param) {
+    int Invulnerable;
+    float BossHealth;
+    float timeSin;
+    float barsize;
+    float barHeight;
+    int i;
+    int j;
+    GUIIcon *icons[2];
+    GUIIcon *icon;
+    BOSSHEART *heart;
+
+    if (theCreatureManager->BossCreature != NULL && theGuiMaker != NULL && caller != NULL && (icon = caller->icon) != NULL &&
+        icon->image != NULL && icon->image->mtl != NULL) {
+        if (BossHealthOverride >= 0.0f) {
+            BossHealth = BossHealthOverride;
+        } else {
+            BossHealth = (float)theCreatureManager->BossCreature->Health / theCreatureManager->BossCreature->MaxHealth;
+        }
+        if (BossInvulnerableOverride >= 0) {
+            Invulnerable = BossInvulnerableOverride;
+        } else if (theCreatureManager->BossCreature->HitTargets == NULL) {
+            Invulnerable = theCreatureManager->BossCreature->IsInvulnerable();
+        } else {
+            Invulnerable = 1;
+            for (j = 0; j < theCreatureManager->BossCreature->cdata->NumSubTargets; j++) {
+                if (Invulnerable == 0) {
+                    break;
+                }
+                if (theCreatureManager->BossCreature->HitTargets[j].Enabled != 0 &&
+                    theCreatureManager->BossCreature->HitTargets[j].Active != 0) {
+                    Invulnerable = 0;
+                }
+            }
+        }
+        icons[0] = icon;
+        icons[1] = Icon_heart_silver;
+        for (i = 0; i < 2; i++) {
+            heart = &BossHearts[(int)param - 1][i];
+            heart->PrevScale = heart->TargetScale;
+            if (BossHealth > heart->HealthMax) {
+                heart->TargetScale = 1.0f;
+            } else if (BossHealth > heart->HealthMin) {
+                heart->TargetScale = 0.5f;
+            } else {
+                heart->TargetScale = 0.0f;
+            }
+            if (i == 1 && Invulnerable == 0) {
+                heart->TargetScale = 0.0f;
+            }
+            if (heart->PrevScale != heart->TargetScale) {
+                heart->PulseTime = 1.0f;
+            } else if (heart->PulseTime > 0.0f) {
+                heart->PulseTime -= FRAMETIME * 2.0f;
+            }
+            if (heart->PulseTime < 0.0f) {
+                heart->PulseTime = 0.0f;
+            }
+            NewSeekHalfLife(&heart->CurrentScale, heart->TargetScale, CALCPOW_0_2f);
+            if ((i == 1 || BossHearts[(int)param - 1][1].CurrentScale < 0.999f) && heart->CurrentScale > 0.001f) {
+                barsize = caller->w * heart->CurrentScale;
+                barHeight = caller->h;
+                timeSin = NU_SIN_LUT((int)(heart->PulseTime * 32768.0f));
+                theGuiMaker->DrawBox(barsize * timeSin * -0.5f, barHeight * timeSin * -0.5f, (timeSin + 1.0f) * barsize,
+                                     (timeSin + 1.0f) * barHeight, 0.0f, 0.0f, icons[i]->w * heart->CurrentScale,
+                                     icons[i]->h, 0.0f, 0.0f, 0.0f, caller->icon->col, icons[i]->image->mtl);
+            }
+        }
+    }
+}
+
+/* The mask bar (the toa's masks along the top of the screen): its spacing, how far its slide
+ * has got (maskAnimTimer, while MaskAnimState is 1), where the masks are, and how many. */
+// GLOBAL: BIONICLE 0x603d34
+float MASK_OFFSET = 35.0f;
+
+// GLOBAL: BIONICLE 0x603d38
+static int MaskAnimState = -1;
+
+// GLOBAL: BIONICLE 0x603d3c
+static float PLUSOFFX = -5.0f;
+
+// GLOBAL: BIONICLE 0x603d40
+static float PLUSOFFY = -5.0f;
+
+// GLOBAL: BIONICLE 0x603d44
+static float PLUSWIDTH = 20.0f;
+
+// GLOBAL: BIONICLE 0x603d48
+static float PLUSHEIGHT = 20.0f;
+
+// GLOBAL: BIONICLE 0x6506b0
+static float pulseTimer;
+
+// GLOBAL: BIONICLE 0x6506b4
+static float maskAnimTimer;
+
+// GLOBAL: BIONICLE 0x6506b8
+static float AnimX;
+
+// GLOBAL: BIONICLE 0x6506bc
+static float AnimY;
+
+// GLOBAL: BIONICLE 0x6506c0
+static int lastNumMasks;
+
+// GLOBAL: BIONICLE 0x6506c4
+static int numMasks;
+
+/* (the mask bar's own lastSelected: the mask that last swelled) */
+// GLOBAL: BIONICLE 0x6506c8
+static int lastSelectedMask;
+
+// GLOBAL: BIONICLE 0x6506cc
+static float animMaskBarSize;
+
+extern float CALCPOW_0_1f;
+
+/* The toa's mask icons along the top of the screen: each one slides to its place (DestOffset, less the
+ * bar's scroll), fades at both ends, swells while selected or suggested, and gets a little "+" cross
+ * where it has an ability upgrade (drawn after all the masks). */
+// FUNCTION: BIONICLE 0x457550
+void GUI_DrawMaskIcons(GUIWindow *caller, GUINamed *param) {
+    int Ability;
+    GUIIcon *currentMask;
+    float width;
+    float height;
+    float alpha;
+    float PlusX[7];
+    float PlusY[7];
+    float PlusW[7];
+    float PlusH[7];
+    int PlusCol[7];
+    int NumPlus;
+    int IdealToa;
+    int i;
+    float offset;
+    float offsetY;
+    float xOff;
+    float yOff;
+    NUCOLOUR32 col;
+    float sin;
+
+    if (theGuiMaker != NULL && caller != NULL && DAT_00652cbc != NULL) {
+        NumPlus = 0;
+        IdealToa = TheHelp != NULL ? TheHelp->IdealToa : -1;
+        numMasks = 0;
+        pulseTimer += FRAMETIME * 1.5f;
+        if (pulseTimer > 1.0f) {
+            pulseTimer = NuFmod(pulseTimer, 1.0f);
+        }
+        for (i = 0; i < 7; i++) {
+            if (DAT_00652cbc->ClrAnmMasks[i].active != 0) {
+                numMasks++;
+            }
+            if (IdealToa == i) {
+                NewSeekHalfLife(&DAT_00652cbc->ClrAnmMasks[i].animSize, 1.25f, CALCPOW_0_1f);
+            } else {
+                NewSeekHalfLife(&DAT_00652cbc->ClrAnmMasks[i].animSize, 1.0f, CALCPOW_0_1f);
+            }
+        }
+        lastNumMasks = numMasks;
+        for (i = 0; i < 7; i++) {
+            if (DAT_00652cbc->ClrAnmMasks[i].active != 0) {
+                Ability = 0;
+                if (i <= 5) {
+                    currentMask = MaskIcon[i];
+                    Ability = TheProfile.GetToaAbilityLevel(i);
+                } else {
+                    currentMask = MaskIcon[TheDownloadManager->Toy.PirakaCharacterIndx + 2];
+                }
+                alpha = 1.0f;
+                offset = DAT_00652cbc->ClrAnmMasks[i].DestOffset - DAT_00652cbc->mScrollOffset;
+                offsetY = MASK_OFFSET * 0.25f;
+                if (offset > ((float)numMasks - 0.5f) || offset <= -0.5f) {
+                    alpha = (offset - ((float)numMasks - 0.5f)) * 2.0f;
+                } else if (offset > (float)numMasks - 0.95f) {
+                    alpha = 1.0f - (offset - ((float)numMasks - 1.0f)) * 2.0f;
+                }
+                if (offset < 0.0f && offset >= -1.0f) {
+                    alpha = (-offset - 0.5f) * 2.0f;
+                    if (offset >= -0.5f) {
+                        alpha = offset * 2.0f + 1.0f;
+                    }
+                }
+                if (offset > (float)numMasks || offset < -1.0f) {
+                    alpha = 1.0f;
+                }
+                if (DAT_00652cbc->ClrAnmMasks[i].timer == 1.0f) {
+                    alpha = 0.0f;
+                }
+                if (offset > ((float)numMasks - 0.5f)) {
+                    offsetY += (float)numMasks * MASK_OFFSET;
+                } else if (offset <= -0.5f) {
+                    offsetY -= (float)numMasks * MASK_OFFSET;
+                }
+                if (DAT_00652cbc->CurrentCharacterSlot == i) {
+                    if (lastSelectedMask != i) {
+                        pulseTimer = 0.0f;
+                    }
+                    sin = NU_SIN_LUT((int)(pulseTimer * 65536.0f));
+                    lastSelectedMask = i;
+                    DAT_00652cbc->ClrAnmMasks[i].animSize = sin * 0.25f + 1.5f;
+                    if (offset <= -0.5f) {
+                        DAT_00652cbc->ClrAnmMasks[i].animSize = 1.0f;
+                        pulseTimer = 0.0f;
+                    }
+                }
+                width = (DAT_00652cbc->ClrAnmMasks[i].animSize * 32.0f) * alpha;
+                height = (DAT_00652cbc->ClrAnmMasks[i].animSize * 32.0f) * alpha;
+                if (DAT_00652cbc->ClrAnmMasks[i].active == -1) {
+                    width = width * (1.0f - DAT_00652cbc->ClrAnmMasks[i].timer);
+                    height = (1.0f - DAT_00652cbc->ClrAnmMasks[i].timer) * height;
+                }
+                if (DAT_00652cbc->ClrAnmMasks[i].active == 2) {
+                    width = width * DAT_00652cbc->ClrAnmMasks[i].timer;
+                    height = height * DAT_00652cbc->ClrAnmMasks[i].timer;
+                }
+                xOff = ((float)(numMasks - 1) * MASK_OFFSET + offsetY - MASK_OFFSET * DAT_00652cbc->ClrAnmMasks[i].DestOffset +
+                        MASK_OFFSET * DAT_00652cbc->mScrollOffset) +
+                       (32.0f - width) * 0.5f;
+                yOff = (32.0f - height) * 0.5f;
+                col = ((int)(alpha * 128.0f) << 24) | 0x808080;
+                if (currentMask != NULL) {
+                    theGuiMaker->DrawBox(AnimX + xOff, AnimY + yOff, width, height, 0.0f, 0.0f, 1.0f,
+                                         1.0f, 0.0f, 0.0f, 0.0f, col, currentMask->image->mtl);
+                }
+                if (Ability != 0) {
+                    PlusCol[NumPlus] = col;
+                    NumPlus++;
+                    PlusX[NumPlus - 1] = PLUSOFFX * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha + AnimX + xOff;
+                    PlusY[NumPlus - 1] = PLUSOFFY * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha + AnimY + yOff;
+                    PlusW[NumPlus - 1] = PLUSWIDTH * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha;
+                    PlusH[NumPlus - 1] = PLUSHEIGHT * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha;
+                }
+            }
+        }
+        if (Icon_upgrade_cross != NULL) {
+            for (i = 0; i < NumPlus; i++) {
+                theGuiMaker->DrawBox(PlusX[i], PlusY[i], PlusW[i], PlusH[i], Icon_upgrade_cross->u, Icon_upgrade_cross->v,
+                                     Icon_upgrade_cross->u + Icon_upgrade_cross->w,
+                                     Icon_upgrade_cross->v + Icon_upgrade_cross->h, 0.0f, 0.0f, 0.0f, PlusCol[i],
+                                     Icon_upgrade_cross->image->mtl);
+            }
+        }
+    }
+}
+
+/* The frame the mask icons sit in: an end cap on each side (the right one turned round) and the middle
+ * stretched to the animated length. */
+// FUNCTION: BIONICLE 0x457ad0
+void GUI_DrawMaskBar(GUIWindow *caller, GUINamed *param) {
+    float animSize;
+
+    if (theGuiMaker != NULL && caller != NULL && DAT_00652cbc != NULL && Icon_frame_middle != NULL &&
+        Icon_frame_end != NULL) {
+        animSize = 0.0f;
+        if (MaskAnimState == 1) {
+            animSize = -(MASK_OFFSET * maskAnimTimer);
+        }
+        NewSeekHalfLife(&animMaskBarSize, (float)numMasks, CALCPOW_0_2f);
+        caller->w = animMaskBarSize * MASK_OFFSET;
+        theGuiMaker->DrawBox(0.0f, 0.0f, MASK_OFFSET * 0.5f, caller->h, Icon_frame_end->u, Icon_frame_end->v,
+                             Icon_frame_end->u + Icon_frame_end->w, Icon_frame_end->v + Icon_frame_end->h, 0.0f, 0.0f,
+                             0.0f, Icon_frame_end->col, Icon_frame_end->image->mtl);
+        theGuiMaker->DrawBox(MASK_OFFSET * 0.5f, 0.0f, animSize + caller->w - MASK_OFFSET * 0.5f, caller->h,
+                             Icon_frame_middle->u, Icon_frame_middle->v, Icon_frame_middle->u + Icon_frame_middle->w,
+                             Icon_frame_middle->v + Icon_frame_middle->h, 0.0f, 0.0f, 0.0f, Icon_frame_middle->col,
+                             Icon_frame_middle->image->mtl);
+        theGuiMaker->DrawBox(animSize + caller->w - 3.0f, 0.0f, MASK_OFFSET * 0.5f, caller->h, Icon_frame_end->u,
+                             Icon_frame_end->v, Icon_frame_end->u + Icon_frame_end->w,
+                             Icon_frame_end->v + Icon_frame_end->h, 180.0f, MASK_OFFSET * 0.25f, caller->h * 0.5f,
+                             Icon_frame_end->col, Icon_frame_end->image->mtl);
+    }
+}
+
+/* The gold mode bar: whether the player was in gold mode last frame, the lego count when that
+ * changed, and the (smoothed) level the bar shows. */
+// GLOBAL: BIONICLE 0x6506f4
+static float maxLego;
+
+// GLOBAL: BIONICLE 0x6506f8
+static bool wasGold;
+
+// GLOBAL: BIONICLE 0x6506fc
+static float animGoldLevel;
+
+extern float CALCPOW_0_5f;
+
+/* The lego bar that fills towards the gold price and, in gold mode, empties again. `param` says
+ * which half: 1 the first half of the bar, 2 the second, otherwise the whole of it. */
+// FUNCTION: BIONICLE 0x458490
+void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
+    float barScale;
+    float barHeight;
+    float goldLevel;
+    float scaleup;
+    float barGoldLevel;
+
+    if (theGuiMaker != NULL && caller != NULL && caller->icon != NULL && caller->icon->image != NULL &&
+        caller->icon->image->mtl != NULL && DAT_00652cbc != NULL && DAT_00652cbc->InFrontEnd == 0) {
+        scaleup = 0.0f;
+        if (wasGold != DAT_00652cbc->GoldMode) {
+            maxLego = DAT_00652cbc->CurrentLegoCount;
+        }
+        if (DAT_00652cbc->GoldMode != 0) {
+            if ((float)DAT_00652cbc->LegoAtGoldTime != 0.0f) {
+                goldLevel = DAT_00652cbc->CurrentLegoCount / (float)DAT_00652cbc->LegoAtGoldTime;
+            } else {
+                goldLevel = 0.0f;
+            }
+        } else {
+            goldLevel = DAT_00652cbc->CurrentLegoCount / DAT_00652cbc->GoldModePrice;
+        }
+        if (goldLevel > 1.0f) {
+            goldLevel = 1.0f;
+        } else if (goldLevel < 0.0f) {
+            goldLevel = 0.0f;
+        }
+        NewSeekHalfLife(&animGoldLevel, goldLevel, CALCPOW_0_5f);
+        if ((int)param == 1) {
+            if (animGoldLevel < 0.5f) {
+                barGoldLevel = 0.0f;
+                barHeight = caller->h;
+            } else {
+                barGoldLevel = (animGoldLevel - 0.5f) * 2.0f;
+                barHeight = caller->h;
+            }
+        } else if ((int)param == 2) {
+            if (animGoldLevel > 0.5f) {
+                barGoldLevel = 1.0f;
+                barHeight = caller->h;
+            } else {
+                barGoldLevel = animGoldLevel * 2.0f;
+                barHeight = caller->h;
+            }
+        } else {
+            barGoldLevel = goldLevel;
+            barHeight = caller->h;
+        }
+        barScale = barGoldLevel * caller->w;
+        theGuiMaker->DrawBox(-(caller->w * scaleup), -(caller->h * scaleup), barScale, barHeight, caller->icon->u,
+                             caller->icon->v, caller->icon->u + barGoldLevel * caller->icon->w,
+                             caller->icon->v + caller->icon->h, 0.0f, 0.0f, 0.0f, 0x80808080,
+                             caller->icon->image->mtl);
+        wasGold = DAT_00652cbc->GoldMode != 0;
+    }
+}
+
+/* The distances between which a target's health bar shrinks with distance. */
+// GLOBAL: BIONICLE 0x603d58
+static float MaxDistance = 50.0f;
+
+// GLOBAL: BIONICLE 0x603d5c
+static float MinDistance = 10.0f;
+
+extern float CALCPOW_0_02f;
+
+/* VuVec::Magnitude, inlined (SSE inline assembly on PC); the original calls an out-of-line copy. */
+__inline float VuVecLength(VuVec *v) {
+    float result;
+
+    __asm {
+        mov eax, v
+        movaps xmm0, [eax]
+        mulps xmm0, xmm0
+        movaps xmm1, xmm0
+        shufps xmm1, xmm1, 0x55
+        addss xmm0, xmm1
+        movhlps xmm1, xmm0
+        addss xmm0, xmm1
+        sqrtss xmm0, xmm0
+        movss result, xmm0
+    }
+    return result;
+}
+
+/* VuVec::operator-, inlined here by the original. */
+static __forceinline VuVec VuVecSub(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
+/* The floating health bar over a target: a dark surround, the green part up to the health and
+ * the red part after it, shrinking with the distance from the player (never below 0.3). */
+// FUNCTION: BIONICLE 0x4586c0
+void GUI_DrawHealthBar(GUIWindow *caller, GUINamed *param) {
+    TargetInfo *Target;
+    float HealthValue;
+    VuVec Distance;
+    float ScaleDistance;
+    float height;
+    float width;
+    float barsize;
+    float uv[2][2];
+    float gradOffset;
+    int i;
+    TargetManager *tm;
+
+    if (theGuiMaker != NULL && caller != NULL && (tm = TheTargetManager) != NULL && Icon_EnemyHealthBar_green != NULL &&
+        Icon_EnemyHealthBar_red != NULL && Icon_EnemyHealthSur != NULL && theCutSceneManager->Func_405800() == 0) {
+        width = caller->w;
+        height = caller->h;
+        for (i = 0; i < 10; i++) {
+            if (tm->TargetHealthBars[i].window == caller) {
+                break;
+            }
+        }
+        if (i == 10) {
+            return;
+        }
+        Target = tm->TargetHealthBars[i].Target;
+        HealthValue = tm->TargetHealthBars[i].animHealth;
+        NewSeekHalfLife(&tm->TargetHealthBars[i].animHealth, tm->TargetHealthBars[i].newHealth,
+                        CALCPOW_0_02f);
+        if (Target != NULL && Target->Mtx != NULL) {
+            Distance = *(VuVec *)&Target->Mtx->m[3][0];
+            Distance.x -= DAT_00652cbc->Pos.x;
+            Distance.y -= DAT_00652cbc->Pos.y;
+            Distance.z -= DAT_00652cbc->Pos.z;
+            ScaleDistance = VuVecLength(&Distance);
+            if (ScaleDistance < MinDistance) {
+                ScaleDistance = 1.0f;
+            } else if (ScaleDistance >= MinDistance && ScaleDistance <= MaxDistance) {
+                ScaleDistance = ((MaxDistance - MinDistance) - (ScaleDistance - MinDistance)) / (MaxDistance - MinDistance);
+            }
+            if (ScaleDistance < 0.3f) {
+                ScaleDistance = 0.3f;
+            } else if (ScaleDistance > 1.0f) {
+                ScaleDistance = 1.0f;
+            }
+            height = height * ScaleDistance;
+            width = width * ScaleDistance;
+            if (HealthValue < 0.0f) {
+                HealthValue = 0.0f;
+            } else if (HealthValue > 1.0f) {
+                HealthValue = 1.0f;
+            }
+            barsize = HealthValue * caller->w * ScaleDistance;
+            uv[0][0] = Icon_EnemyHealthSur->u;
+            uv[0][1] = Icon_EnemyHealthSur->v;
+            uv[1][0] = Icon_EnemyHealthSur->u + Icon_EnemyHealthSur->w;
+            uv[1][1] = Icon_EnemyHealthSur->v + Icon_EnemyHealthSur->h;
+            theGuiMaker->DrawBox(-3.0f * ScaleDistance - width * 0.5f, -3.0f * ScaleDistance, 6.0f * ScaleDistance + width,
+                                 6.0f * ScaleDistance + height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f, 0.0f,
+                                 0x80808080, Icon_EnemyHealthSur->image->mtl);
+            uv[0][0] = Icon_EnemyHealthBar_green->u;
+            uv[0][1] = Icon_EnemyHealthBar_green->v;
+            uv[1][0] = Icon_EnemyHealthBar_green->u + Icon_EnemyHealthBar_green->w;
+            uv[1][1] = Icon_EnemyHealthBar_green->v + Icon_EnemyHealthBar_green->h;
+            theGuiMaker->DrawBox(width * -0.5f, 0.0f, barsize, height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f,
+                                 0.0f, 0x80808080, Icon_EnemyHealthBar_green->image->mtl);
+            gradOffset = 0.0f;
+            if (HealthValue <= 0.1f) {
+                gradOffset = 0.1f;
+            }
+            uv[0][0] = gradOffset + Icon_EnemyHealthBar_red->u;
+            uv[0][1] = Icon_EnemyHealthBar_red->v;
+            uv[1][0] = Icon_EnemyHealthBar_red->u + Icon_EnemyHealthBar_red->w;
+            uv[1][1] = Icon_EnemyHealthBar_red->v + Icon_EnemyHealthBar_red->h;
+            theGuiMaker->DrawBox(barsize - width * 0.5f, 0.0f, width - barsize, height, uv[0][0], uv[0][1], uv[1][0],
+                                 uv[1][1], 0.0f, 0.0f, 0.0f, 0x80808080, Icon_EnemyHealthBar_red->image->mtl);
+        }
+    }
+}
+
+/* The window's text (from its query, if it has one) wrapped over up to five lines, drawn
+ * centred a line apart (PS2: GUI_DrawWrappedText). */
+// FUNCTION: BIONICLE 0x458ea0
+void GUI_WordWrap(GUIWindow *caller, GUINamed *param) {
+    float windowW;
+    float windowMid;
+    float y;
+    float CHARDISTAPART;
+    float WWLINEDISTAPART;
+    int MAXCHARSPERLINE;
+    int strLen;
+    int OrigStrLen;
+    int charsinLine[5];
+    int numLines;
+    NUWCHAR OrigString[1024];
+    int curNumPerLine;
+    int lastLineEnd;
+    NUWCHAR strings[5][32];
+    GUIQuery *q;
+    int i;
+    int line;
+
+    if (caller != NULL && theGuiMaker != NULL && TheFrontEnd != NULL) {
+        if (caller->bolt_on_text != NULL) {
+            caller->bolt_on_text->DoPreScanForCode = 1;
+        }
+        windowMid = caller->w * 0.5f;
+        y = 0.0f;
+        CHARDISTAPART = caller->style[0]->fontScale[0] * 1.05f;
+        WWLINEDISTAPART = caller->style[0]->fontScale[1] * 1.75f;
+        windowW = caller->w * 0.95f;
+        MAXCHARSPERLINE = (int)(windowW / CHARDISTAPART);
+        numLines = 0;
+        if (caller->bolt_on_text != NULL && (q = caller->GetQueryForType(0, NULL)) != NULL &&
+            caller->bolt_on_text != NULL) {
+            q->fn(caller, &caller->bolt_on_text->wtext, 0);
+            NuStrCpyW(OrigString, caller->bolt_on_text->wtext);
+        }
+        OrigStrLen = NuStrLenW(caller->bolt_on_text->wtext);
+        strLen = OrigStrLen;
+        lastLineEnd = 0;
+        while (OrigStrLen > MAXCHARSPERLINE) {
+            curNumPerLine = MAXCHARSPERLINE;
+            for (i = MAXCHARSPERLINE; i > 0; i--) {
+                if (OrigString[lastLineEnd + i] == ' ') {
+                    curNumPerLine = i;
+                    OrigStrLen -= i;
+                    break;
+                }
+            }
+            charsinLine[numLines] = curNumPerLine;
+            numLines++;
+            lastLineEnd = curNumPerLine;
+        }
+        charsinLine[numLines] = OrigStrLen;
+        numLines++;
+        for (i = numLines - 1; i >= 0; i--) {
+            strLen -= charsinLine[i];
+            NuStrCpyW(strings[i], &OrigString[strLen]);
+            OrigString[strLen] = 0;
+        }
+        for (line = 0; line < numLines; line++) {
+            if (line > 0) {
+                y = WWLINEDISTAPART + y;
+            }
+            theGuiMaker->DrawChar(windowMid, y, 2, caller->style[0]->fontColour, strings[line], caller->style[0]);
+        }
+    }
+}
+
+/* The Zamor sphere meter: eight spheres (`param` is the sphere's number, 0-7), each filling over
+ * its eighth of the gold mode price; once gold mode can be entered they all pulse. Each swells
+ * when its eighth is passed (PulseZamor) and fades with its level. */
+// FUNCTION: BIONICLE 0x459070
+void GUI_DrawZamorSphere(GUIWindow *caller, GUINamed *param) {
+    float ZamorLevel;
+    float SinCycle;
+    float width;
+    float height;
+    float uv[2][2];
+    NUCOLOUR32 col;
+    float alphaDif;
+    float alpha;
+    float ZamorScore;
+    float halfZamor;
+    float result;
+
+    if (Icon_zamor_sphere_gold != NULL && DAT_00652cbc->InFrontEnd == 0) {
+        halfZamor = (float)(int)param * 0.125f + 0.0625f;
+        if (DAT_00652cbc->GoldMode != 0) {
+            ZamorScore = DAT_00652cbc->CurrentLegoCount / (float)DAT_00652cbc->LegoAtGoldTime;
+        } else {
+            ZamorScore = DAT_00652cbc->CurrentLegoCount / DAT_00652cbc->GoldModePrice;
+        }
+        ZamorLevel = ZamorScore;
+        if (DAT_00652cbc->CanGoGold != 0) {
+            SinCycle = NU_SIN_LUT((int)((TheLevelManager->anim_rotate2 * 0.0027777778f) * 65536.0f));
+            result = (halfZamor - (SinCycle + 1.0f) * 0.5f) * 3.0f;
+            result = FabsMask(result * result);
+            ZamorLevel = 1.0f - result;
+            if (ZamorLevel < 0.0f) {
+                ZamorLevel = 0.0f;
+            }
+        } else if (halfZamor - 0.0625f + 0.125f < ZamorScore) {
+            ZamorLevel = 1.0f;
+        } else if (ZamorScore > halfZamor - 0.0625f) {
+            ZamorLevel = SlowButSafeDiv(ZamorScore - (halfZamor - 0.0625f), 0.125f);
+        } else {
+            ZamorLevel = 0.0f;
+        }
+        NewSeekHalfLife(&ZamorPulse[(int)param], ZamorLevel, CALCPOW_0_1f);
+        NewSeekHalfLife(&ZamorPulseScale[(int)param], 1.0f, CALCPOW_0_1f);
+        width = caller->w * ZamorPulseScale[(int)param];
+        height = caller->h * ZamorPulseScale[(int)param];
+        alphaDif = -SafeDivInline(width, 2.0f);
+        alpha = -SafeDivInline(height, 2.0f);
+        uv[0][0] = Icon_zamor_sphere_gold->u;
+        uv[0][1] = Icon_zamor_sphere_gold->v;
+        uv[1][0] = uv[0][0] + Icon_zamor_sphere_gold->w;
+        uv[1][1] = uv[0][1] + Icon_zamor_sphere_gold->h;
+        col = ((int)(ZamorPulse[(int)param] * 128.0f) << 24) | (Icon_zamor_sphere_gold->col & 0xffffff);
+        theGuiMaker->DrawBox(alphaDif, alpha, width, height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f, 0.0f, col,
+                             Icon_zamor_sphere_gold->image->mtl);
+    }
+}
+
+/* The Zamor sphere meter of the status screen (it pulses while the lego counts up). */
+// GLOBAL: BIONICLE 0x650720
+static float anim_rotatestatus;
+
+extern int LegoCountGot;
+
+// FUNCTION: BIONICLE 0x4592e0
+void GUI_DrawZamorSphereStatus(GUIWindow *caller, GUINamed *param) {
+    float ZamorLevel;
+    float SinCycle;
+    float width;
+    float height;
+    float uv[2][2];
+    NUCOLOUR32 col;
+    float alphaDif;
+    float alpha;
+    float halfZamor;
+    float result;
+
+    if (Icon_zamor_sphere_gold != NULL) {
+        halfZamor = (float)(int)param * 0.125f + 0.0625f;
+        if ((int)param == 0) {
+            if (LegoFinishedCounting >= 2 && LegoCountGot > 0) {
+                anim_rotatestatus = FRAMETIME * 180.0f + anim_rotatestatus;
+                if (anim_rotatestatus > 360.0f) {
+                    anim_rotatestatus = anim_rotatestatus - 360.0f;
+                }
+            } else {
+                anim_rotatestatus = 180.0f;
+            }
+        }
+        if (LegoFinishedCounting >= 2 && LegoCountGot > 0) {
+            SinCycle = NU_SIN_LUT((int)((anim_rotatestatus * 0.0027777778f) * 65536.0f));
+            result = (halfZamor - (SinCycle + 1.0f) * 0.5f) * 3.0f;
+            result = FabsMask(result * result);
+            ZamorLevel = 1.0f - result;
+            if (ZamorLevel < 0.0f) {
+                ZamorLevel = 0.0f;
+            }
+        } else {
+            ZamorLevel = 0.0f;
+        }
+        NewSeekHalfLife(&ZamorPulse[(int)param], ZamorLevel, CALCPOW_0_1f);
+        NewSeekHalfLife(&ZamorPulseScale[(int)param], 1.0f, CALCPOW_0_1f);
+        width = caller->w * ZamorPulseScale[(int)param];
+        height = caller->h * ZamorPulseScale[(int)param];
+        alphaDif = -SafeDivInline(width, 2.0f);
+        alpha = -SafeDivInline(height, 2.0f);
+        uv[0][0] = Icon_zamor_sphere_gold->u;
+        uv[0][1] = Icon_zamor_sphere_gold->v;
+        uv[1][0] = uv[0][0] + Icon_zamor_sphere_gold->w;
+        uv[1][1] = uv[0][1] + Icon_zamor_sphere_gold->h;
+        col = ((int)(ZamorPulse[(int)param] * 128.0f) << 24) | (Icon_zamor_sphere_gold->col & 0xffffff);
+        theGuiMaker->DrawBox(alphaDif, alpha, width, height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f, 0.0f, col,
+                             Icon_zamor_sphere_gold->image->mtl);
+    }
+}
+
+/* The weapon heat gauge's icon: the lit icon shakes (judders) as the weapon heats up past 0.7, and
+ * is tinted while it is overheated. */
+// FUNCTION: BIONICLE 0x4596f0
+void GUI_DrawTempIcon(GUIWindow *caller, GUINamed *param) {
+    float temp;
+    float scaleTemp;
+    float judderOffsetX;
+    float judderOffsetY;
+    float H;
+    float W;
+    int rndrPoints[8];
+    float rndrUvs[8];
+    float x[4];
+    float y[4];
+    NUCOLOUR32 col;
+    int j;
+    int i;
+
+    if (theGuiMaker != NULL && DAT_00652cbc != NULL && caller != NULL && caller->icon != NULL &&
+        caller->icon->image != NULL && caller->icon->image->mtl != NULL) {
+        if (DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot] != NULL) {
+            temp = DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot]->Temperature;
+        } else {
+            temp = 0.0f;
+        }
+        scaleTemp = SlowButSafeDiv(temp - 0.7f, 0.3f);
+        if (scaleTemp > 1.0f) {
+            scaleTemp = 1.0f;
+        } else if (scaleTemp < 0.0f) {
+            scaleTemp = 0.0f;
+        }
+        judderOffsetX = 0.0f;
+        if (scaleTemp > 0.0f) {
+            judderOffsetX = NuRandFloat() * scaleTemp * 4.0f;
+        }
+        judderOffsetY = 0.0f;
+        if (scaleTemp > 0.0f) {
+            judderOffsetY = NuRandFloat() * scaleTemp * 4.0f;
+        }
+        caller->x = judderOffsetX + caller->x;
+        caller->y = judderOffsetY + caller->y;
+        H = caller->h;
+        W = caller->w;
+        rndrUvs[0] = caller->icon->u;
+        rndrUvs[1] = caller->icon->v;
+        rndrUvs[2] = caller->icon->u + caller->icon->w;
+        rndrUvs[3] = caller->icon->v;
+        rndrUvs[4] = caller->icon->u;
+        rndrUvs[5] = caller->icon->h + caller->icon->v;
+        rndrUvs[6] = caller->icon->u + caller->icon->w;
+        rndrUvs[7] = caller->icon->h + caller->icon->v;
+        x[0] = 0.0f;
+        y[0] = 0.0f;
+        y[1] = 0.0f;
+        x[2] = 0.0f;
+        y[2] = H;
+        x[1] = W;
+        x[3] = W;
+        y[3] = H;
+        for (j = 0; j < 4; j++) {
+            rndrPoints[j * 2] = (int)((x[j] + caller->parent->x) + caller->x);
+            rndrPoints[j * 2 + 1] = (int)((y[j] + caller->parent->y) + caller->y);
+        }
+        for (j = 0; j < 4; j++) {
+            rndrPoints[j * 2] = (int)(((float)rndrPoints[j * 2] + theGuiMaker->physicalDisplay.x) *
+                                      theGuiMaker->PhysToVirtualRatioWidth * 16.0f);
+            rndrPoints[j * 2 + 1] = (int)(((float)rndrPoints[j * 2 + 1] + theGuiMaker->physicalDisplay.y) *
+                                          theGuiMaker->PhysToVirtualRatioHeight * 16.0f);
+        }
+        if (temp > 0.7f) {
+            col = ((((int)((1.0f - scaleTemp) * 128.0f) & 0xff) << 8 | ((int)((1.0f - scaleTemp) * 128.0f) & 0xff)) << 8) |
+                  0x80000080;
+        } else {
+            col = 0x80808080;
+        }
+        if (DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot]->Overheated != 0) {
+            if (temp > 0.2f) {
+                col = 0x80000080;
+            } else {
+                col = ((((int)((1.0f - temp * 5.0f) * 128.0f) & 0xff) << 8 | ((int)((1.0f - temp * 5.0f) * 128.0f) & 0xff))
+                       << 8) |
+                      0x80000080;
+            }
+        }
+        NuRndrTriStrip2di(rndrPoints, rndrUvs, 4, col, (NUMTL *)caller->icon->image->mtl);
+    }
+}
+
+/* The needle of the weapon heat gauge: turned by the temperature, up to 0x471c. */
+// FUNCTION: BIONICLE 0x459a00
+void GUI_DrawTempNeedle(GUIWindow *caller, GUINamed *param) {
+    float temp;
+    float H;
+    float W;
+    int rndrPoints[8];
+    float rndrUvs[8];
+    short ang;
+    float sin;
+    float cos;
+    float x[4];
+    float y[4];
+    float tx;
+    float ty;
+    int j;
+    int i;
+
+    if (theGuiMaker != NULL && DAT_00652cbc != NULL && caller != NULL && caller->icon != NULL &&
+        caller->icon->image != NULL && caller->icon->image->mtl != NULL) {
+        H = caller->h;
+        W = caller->w;
+        temp = DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot]->Temperature;
+        rndrUvs[0] = caller->icon->u;
+        rndrUvs[1] = caller->icon->v;
+        rndrUvs[2] = caller->icon->u + caller->icon->w;
+        rndrUvs[3] = caller->icon->v;
+        rndrUvs[4] = caller->icon->u;
+        rndrUvs[5] = caller->icon->h + caller->icon->v;
+        rndrUvs[6] = caller->icon->u + caller->icon->w;
+        rndrUvs[7] = caller->icon->h + caller->icon->v;
+        ang = (short)(int)(temp * 16384.0f);
+        if (ang > 0x471c) {
+            ang = 0x471c;
+        }
+        sin = NuTrigTable[(unsigned short)ang >> 1];
+        cos = NU_SIN_LUT(ang + 0x4000);
+        x[0] = 0.0f;
+        y[0] = 0.0f;
+        y[1] = 0.0f;
+        x[2] = 0.0f;
+        x[1] = W;
+        y[2] = H;
+        x[3] = W;
+        y[3] = H;
+        for (j = 0; j < 4; j++) {
+            tx = x[j] - W * 0.5f + caller->pivx;
+            ty = y[j] + caller->pivy;
+            rndrPoints[j * 2] = (int)(tx * cos - ty * sin);
+            rndrPoints[j * 2 + 1] = (int)(ty * cos + tx * sin);
+            rndrPoints[j * 2] += (int)(caller->parent->parent->x + caller->parent->x + caller->x + W * 0.5f);
+            rndrPoints[j * 2 + 1] += (int)(caller->parent->parent->y + caller->parent->y + caller->y);
+        }
+        for (j = 0; j < 4; j++) {
+            rndrPoints[j * 2] = (int)(((float)rndrPoints[j * 2] + theGuiMaker->physicalDisplay.x) *
+                                      theGuiMaker->PhysToVirtualRatioWidth * 16.0f);
+            rndrPoints[j * 2 + 1] = (int)(((float)rndrPoints[j * 2 + 1] + theGuiMaker->physicalDisplay.y) *
+                                          theGuiMaker->PhysToVirtualRatioHeight * 16.0f);
+        }
+        NuRndrTriStrip2di(rndrPoints, rndrUvs, 4, 0x80808080, (NUMTL *)caller->icon->image->mtl);
+    }
+}
+
+#undef FindWindow /* windows.h's FindWindowA */
+extern "C" void PcInput_SavePlayerConfig(int pad);
+extern "C" unsigned int PcInput_GetActiveActionMask(void);
+
+/* The actions that must be bound for the controls to be accepted (the keyboard's set and the
+ * pad's: either is enough). */
+// GLOBAL: BIONICLE 0x603ce4
+static unsigned int RequiredActionsKeyboard = 0x7f67;
+
+// GLOBAL: BIONICLE 0x603ce8
+static unsigned int RequiredActionsPad = 0x7f87;
+
+/* The OK button of the controls screen: if the actions that must be bound all are, the bindings are
+ * kept and saved and the screen is left; otherwise the unbound controls' buttons turn red
+ * (ControlTaken says which) and the screen that tells the player is shown. */
+// FUNCTION: BIONICLE 0x45cb80
+void GUI_AcceptControls(GUIWindow *caller, GUINamed *param) {
+    GUIWindow *actionButton;
+    GUIWindow *moveButton;
+    GUIWindow *menuButton;
+    GUIWindow *top;
+    GUIWindow *next;
+    unsigned int mask;
+    unsigned int bit;
+    int i;
+
+    if (theGuiMaker != NULL && caller != NULL) {
+        // STRING: BIONICLE 0x5d0e84
+        actionButton = theGuiMaker->FindWindowIncChildren("CTRLActionButton");
+        // STRING: BIONICLE 0x5d0e74
+        moveButton = theGuiMaker->FindWindowIncChildren("CTRLMoveButton");
+        // STRING: BIONICLE 0x5d0e64
+        menuButton = theGuiMaker->FindWindowIncChildren("CTRLMenuButton");
+        mask = PcInput_GetActiveActionMask();
+        if ((RequiredActionsPad & mask) != RequiredActionsPad && (RequiredActionsKeyboard & mask) != RequiredActionsKeyboard) {
+            mask = PcInput_GetActiveActionMask();
+            for (i = 0; i < 22; i++) {
+                bit = 1 << i;
+                if ((mask & bit) == 0 && ((RequiredActionsPad & bit) != 0 || (RequiredActionsKeyboard & bit) != 0)) {
+                    ControlTaken[i + 1] = 1;
+                    if ((bit & 0xc01f) != 0 && actionButton != NULL) {
+                        actionButton->SetState((STATE)4);
+                    }
+                    if ((bit & 0x303fe0) != 0 && moveButton != NULL) {
+                        moveButton->SetState((STATE)4);
+                    }
+                    if ((bit & 0x90000) != 0 && menuButton != NULL) {
+                        menuButton->SetState((STATE)4);
+                    }
+                } else {
+                    ControlTaken[i + 1] = 0;
+                }
+            }
+            // STRING: BIONICLE 0x5d0e54
+            theGuiMaker->ActivateWindow("FillinBlanks", 1);
+            return;
+        }
+        PcInput_CopyBindings(PcInput_GetPadPort(0), 0);
+        PcInput_SavePlayerConfig(0);
+        GUI_ChangeMouseSens(caller, param);
+        GUI_ChangeInvertY(caller, param);
+        TheProfile.WriteNuConfig();
+        theGuiMaker->Backout(caller, 0);
+        memset(ControlTaken, 0, 23);
+        if (actionButton != NULL) {
+            actionButton->SetState(ENABLED);
+        }
+        if (menuButton != NULL) {
+            menuButton->SetState(ENABLED);
+        }
+        if (moveButton != NULL) {
+            moveButton->SetState(ENABLED);
+        }
+        if (StartButtonBound != 0) {
+            StartButtonBound = 0;
+            top = theGuiMaker->GetTopmostParent(theGuiMaker->FindWindow("ControlConfig", 1));
+            // STRING: BIONICLE 0x5d0e48
+            next = theGuiMaker->FindWindow("mainmenu2", 1);
+            if (top != NULL && next != NULL) {
+                top->Activate(0);
+                next->previous = top;
+                theGuiMaker->SetNewPage(next);
+            }
+        } else {
+            top = theGuiMaker->GetTopmostParent(theGuiMaker->FindWindow("ControlConfig", 1));
+            next = theGuiMaker->FindWindow("PCOptions", 1);
+            if (top != NULL && next != NULL) {
+                top->Activate(0);
+                next->previous = top;
+                theGuiMaker->SetNewPage(next);
+            }
+        }
+    }
+}
+
 /* The callbacks below 0x460000 (part 1; the ones it hasn't reached yet are stubs in src/stubs). */
 void GUI_ControlCodeHandler(int a, int b, int c, int d);
-void GUI_AcceptControls(GUIWindow *caller, GUINamed *param);
-void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param);
-void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param);
-void GUI_DrawHealthBar(GUIWindow *caller, GUINamed *param);
-void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param);
-void GUI_DrawMaskBar(GUIWindow *caller, GUINamed *param);
 void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param);
-void GUI_DrawMaskIcons(GUIWindow *caller, GUINamed *param);
 void GUI_DrawRadar(GUIWindow *caller, GUINamed *param);
-void GUI_DrawTempIcon(GUIWindow *caller, GUINamed *param);
-void GUI_DrawTempNeedle(GUIWindow *caller, GUINamed *param);
 void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param);
-void GUI_DrawZamorSphere(GUIWindow *caller, GUINamed *param);
-void GUI_DrawZamorSphereStatus(GUIWindow *caller, GUINamed *param);
 void GUI_ProcessStatusScr(GUIWindow *caller, GUINamed *param);
-void GUI_StartButtonOnly(GUIWindow *caller, GUINamed *param);
 void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param);
-void GUI_WaitForKeyPress(GUIWindow *caller, GUINamed *param);
-void GUI_WordWrap(GUIWindow *caller, GUINamed *param);
 
 /* The three words the pause screens print (looked up once the string table is loaded). */
 // GLOBAL: BIONICLE 0x64ed90
