@@ -22,7 +22,7 @@ extern int DAT_00648c40;
 int ZonePiraka(int LevSlot);
 extern int LastDeadCount;
 extern float DAT_006507a8, DAT_006507ac, DAT_006507b0, DAT_006507b4;
-void FUN_00458ca0();
+void PulseZamor();
 extern LevelManager *DAT_006517c0;
 extern char *DAT_006509e8;
 extern Profile TheProfile;
@@ -851,7 +851,7 @@ void FPSPlayer::PickupCounter(int CounterType, int Indx) {
             CollectedLegoCount += (float)LegoAmount[Indx];
         }
         ZamorWindowActivate();
-        FUN_00458ca0();
+        PulseZamor();
         PlaySfxById(SfxIdCollectHitCounter, 0);
         break;
     case 2:

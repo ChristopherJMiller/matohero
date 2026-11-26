@@ -489,6 +489,20 @@ int Profile::HardwareCheckCompleted() {
     return 1;
 }
 
+/* The memory card slot whose window is the given window's topmost parent (-1: none). */
+// FUNCTION: BIONICLE 0x49aa30
+int Profile::FindMemCardSlot(GUIWindow *w) {
+    GUIWindow *top = theGuiMaker->GetTopmostParent(w);
+    int i;
+
+    for (i = 0; i < 6; i++) {
+        if (top == MemCardWindow[i]) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 // FUNCTION: BIONICLE 0x49bba0
 int Profile::GetCollectedGoldCanisters(int *canisters) {
     int i;

@@ -43,11 +43,9 @@ extern "C" void PCSetGamma(float gamma, float brightness);
 
 /* The PC's video settings: gamma and brightness are slider positions (the gamma ramp is built
  * from them), the control method is 0 keyboard, 2 gamepad... */
-// GLOBAL: BIONICLE 0x603e40
-float PcGamma = 6.0f;
+extern float GammaSlider;
 
-// GLOBAL: BIONICLE 0x603e48
-float PcBrightness = 6.0f;
+extern float BrightSlider;
 
 // GLOBAL: BIONICLE 0x603e54
 int PcControlMethod = 2;
@@ -60,8 +58,7 @@ float GuiSpinSpeed = 360.0f;
 float GuiVerticalFadeRange = 100.0f;
 
 /* Which control method the last query saw. */
-// GLOBAL: BIONICLE 0x6507f8
-static int LastControlMethod;
+extern int ControlChanged;
 
 /* The hint text's fade-in, and how many lines of help text there are. */
 // GLOBAL: BIONICLE 0x650850
@@ -81,11 +78,11 @@ static NUWCHAR *SelectedLevelName;
 /* Which controls are taken (the PC's key list). */
 extern char DAT_006507d9[23];
 /* The canister counts the pause and status screens show: collected so far and in the level. */
-extern int NewSilvCans;
+extern int SilvTotal;
 extern int NumSilverCanisters;
-extern int NewGoldCans;
+extern int GoldTotal;
 extern int NumGoldCanisters;
-extern int NewLegoAlphaOn;
+extern int BarMoving;
 extern int AI_PRINT_INDEX;
 extern float AI_PRINT_TIMER;
 extern int LastDeadCount;
@@ -116,8 +113,8 @@ void GUI_GetPCBrightness(GUIWindow *caller, void *destination, int param) {
         // STRING: BIONICLE 0x5d1080
         NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("PCBRIGHTNESS"));
         GUI_SPrintInt(num, button->slider_value);
-        PcBrightness = (float)button->slider_value;
-        PCSetGamma(2.0f - (PcGamma * 0.1f + 0.5f), PcBrightness * 0.2f);
+        BrightSlider = (float)button->slider_value;
+        PCSetGamma(2.0f - (GammaSlider * 0.1f + 0.5f), BrightSlider * 0.2f);
         NuStrCatW(*(NUWCHAR **)destination, num);
     }
 }
@@ -133,11 +130,11 @@ void GUI_GetPCGamma(GUIWindow *caller, void *destination, int param) {
         if (button != NULL) {
             buf = theGuiMaker->GetTempTextBuffer();
             *(NUWCHAR **)destination = buf;
-            PcGamma = (float)button->slider_value;
+            GammaSlider = (float)button->slider_value;
             // STRING: BIONICLE 0x5d1090
             NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("PCGAMMA"));
-            GUI_SPrintInt(num, (int)PcGamma);
-            PCSetGamma(2.0f - (PcGamma * 0.1f + 0.5f), PcBrightness * 0.2f);
+            GUI_SPrintInt(num, (int)GammaSlider);
+            PCSetGamma(2.0f - (GammaSlider * 0.1f + 0.5f), BrightSlider * 0.2f);
             NuStrCatW(*(NUWCHAR **)destination, num);
         }
     }
@@ -377,12 +374,12 @@ void GUI_PredefControls(GUIWindow *caller, void *destination, int param) {
             PcControlMethod = 3;
             break;
         }
-        if (LastControlMethod != method) {
+        if (ControlChanged != method) {
             PcInput_CopyBindings(PcInput_GetPadPort(0), 1);
         }
         // STRING: BIONICLE 0x5d1184
         theGuiMaker->ActivateWindow("UserControls", method == 2);
-        LastControlMethod = method;
+        ControlChanged = method;
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
         // STRING: BIONICLE 0x5d1174
         NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("CONTROLMETHOD"));
@@ -636,7 +633,7 @@ void GUI_GetNewNumSilvCans(GUIWindow *caller, void *destination, int param) {
 
     if (theGuiMaker != NULL) {
         *(NUWCHAR **)destination = TempText(theGuiMaker);
-        sprintf(text, "%i/%i", NewSilvCans, NumSilverCanisters);
+        sprintf(text, "%i/%i", SilvTotal, NumSilverCanisters);
         NuAsciiToUnicode(*(NUWCHAR **)destination, text);
     }
 }
@@ -647,7 +644,7 @@ void GUI_GetNewNumGoldCans(GUIWindow *caller, void *destination, int param) {
 
     if (theGuiMaker != NULL) {
         *(NUWCHAR **)destination = TempText(theGuiMaker);
-        sprintf(text, "%i/%i", NewGoldCans, NumGoldCanisters);
+        sprintf(text, "%i/%i", GoldTotal, NumGoldCanisters);
         NuAsciiToUnicode(*(NUWCHAR **)destination, text);
     }
 }
@@ -711,16 +708,16 @@ void GUI_GetShootKey(GUIWindow *caller, void *destination, int param) {
 void GUI_SlotSelected(GUIWindow *caller, void *destination, int param) {
     int slot;
 
-    slot = TheProfile.GetMemCardSlot(caller);
+    slot = TheProfile.FindMemCardSlot(caller);
     if (slot >= 0) {
-        *(int *)destination = *(int *)(TheProfile.MemCardInfo[slot] + 0x2c) == 0;
+        *(int *)destination = TheProfile.MemCardInfo[slot].Selected == 0;
     }
 }
 
 // FUNCTION: BIONICLE 0x461980
 void GUI_SilvCansTextAlpha(GUIWindow *caller, void *destination, int param) {
     if (theGuiMaker != NULL && caller != NULL) {
-        if (NumSilverCanisters != 0 && NewSilvCans < 5) {
+        if (NumSilverCanisters != 0 && SilvTotal < 5) {
             *(float *)destination = 1.0f;
         } else {
             *(float *)destination = 0.0f;
@@ -731,7 +728,7 @@ void GUI_SilvCansTextAlpha(GUIWindow *caller, void *destination, int param) {
 // FUNCTION: BIONICLE 0x4619c0
 void GUI_GetNewLegoAlpha(GUIWindow *caller, void *destination, int param) {
     if (theGuiMaker != NULL && caller != NULL) {
-        if (NewLegoAlphaOn != 0) {
+        if (BarMoving != 0) {
             *(float *)destination = 1.0f;
         } else {
             *(float *)destination = 0.0f;
@@ -872,7 +869,7 @@ void GUI_GetAlphaFromMid2(GUIWindow *caller, void *destination, int param) {
 }
 
 /* A memory card slot's pulse timer (the empty slot's text pulses). */
-extern float MemSlotPulse;
+extern float MemFlash;
 
 /* The save slot screens' texts, by slot (the slot is found from the window): 0 the slot number,
  * 1 the profile's name, 2 its second line, 3 the completion percentage, 4 "MEM_SLOT" and the number,
@@ -887,11 +884,11 @@ void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
     float scale;
 
     *(NUWCHAR **)destination = TempText(theGuiMaker);
-    slot = TheProfile.GetMemCardSlot(caller);
+    slot = TheProfile.FindMemCardSlot(caller);
     if (slot < 0) {
         return;
     }
-    info = (int *)TheProfile.MemCardInfo[slot];
+    info = (int *)&TheProfile.MemCardInfo[slot];
     switch (param) {
     case 0:
         sprintf(text, "%i", info[0xc] + 1);
@@ -939,7 +936,7 @@ void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
         if (info[0] == 0) {
             *(NUWCHAR **)destination = NuStringTableGetByName("MEM_EMPTY");
             if (info[0xb] != 0) {
-                angle = (int)(MemSlotPulse * 65536.0f);
+                angle = (int)(MemFlash * 65536.0f);
                 scale = NuTrigTable[(angle >> 1) & 0x7fff] * 0.18f + 1.0f;
                 caller->style[2]->fontScale[0] = (float)(int)(17.5f * scale);
                 caller->style[2]->fontScale[1] = (float)(int)(scale * 15.0f);
@@ -954,12 +951,12 @@ void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
 
 /* The HUD styles of the Toa (indexed by the current Toa, all but the last found by name when the HUD is set
  * up) and the style that blends from the current Toa's colour to the next. */
-extern GUIStyle *DAT_006505a0;
-extern GUIStyle *DAT_006505a4;
-extern GUIStyle *DAT_0064edd8;
-extern GUIStyle *DAT_0064eea4;
-extern GUIStyle *DAT_0064eec8;
-extern GUIStyle *DAT_0064ecdc;
+extern GUIStyle *Style_TINTWHITE1;
+extern GUIStyle *Style_TINTRED1;
+extern GUIStyle *Style_TINTBLUE1;
+extern GUIStyle *Style_TINTGREEN1;
+extern GUIStyle *Style_TINTBROWN1;
+extern GUIStyle *Style_TINTBLACK1;
 
 // GLOBAL: BIONICLE 0x650858
 GUIStyle ToaStyleTemp;
@@ -982,42 +979,42 @@ void GUI_GetToaStyle(GUIWindow *caller, void *destination, int param) {
     float b;
 
     if (DAT_00652cbc != NULL) {
-        ToaStyleTemp = *DAT_006505a0;
+        ToaStyleTemp = *Style_TINTWHITE1;
         switch (DAT_00652cbc->CurrentCharacterSlot) {
         case 0:
-            r = (float)(DAT_006505a4->bkgColour & 0xff);
-            g = (float)((DAT_006505a4->bkgColour >> 8) & 0xff);
-            b = (float)((DAT_006505a4->bkgColour >> 16) & 0xff);
+            r = (float)(Style_TINTRED1->bkgColour & 0xff);
+            g = (float)((Style_TINTRED1->bkgColour >> 8) & 0xff);
+            b = (float)((Style_TINTRED1->bkgColour >> 16) & 0xff);
             break;
         case 1:
-            r = (float)(DAT_0064edd8->bkgColour & 0xff);
-            g = (float)((DAT_0064edd8->bkgColour >> 8) & 0xff);
-            b = (float)((DAT_0064edd8->bkgColour >> 16) & 0xff);
+            r = (float)(Style_TINTBLUE1->bkgColour & 0xff);
+            g = (float)((Style_TINTBLUE1->bkgColour >> 8) & 0xff);
+            b = (float)((Style_TINTBLUE1->bkgColour >> 16) & 0xff);
             break;
         case 2:
-            r = (float)(DAT_0064eea4->bkgColour & 0xff);
-            g = (float)((DAT_0064eea4->bkgColour >> 8) & 0xff);
-            b = (float)((DAT_0064eea4->bkgColour >> 16) & 0xff);
+            r = (float)(Style_TINTGREEN1->bkgColour & 0xff);
+            g = (float)((Style_TINTGREEN1->bkgColour >> 8) & 0xff);
+            b = (float)((Style_TINTGREEN1->bkgColour >> 16) & 0xff);
             break;
         case 3:
-            r = (float)(DAT_006505a0->bkgColour & 0xff);
-            g = (float)((DAT_006505a0->bkgColour >> 8) & 0xff);
-            b = (float)((DAT_006505a0->bkgColour >> 16) & 0xff);
+            r = (float)(Style_TINTWHITE1->bkgColour & 0xff);
+            g = (float)((Style_TINTWHITE1->bkgColour >> 8) & 0xff);
+            b = (float)((Style_TINTWHITE1->bkgColour >> 16) & 0xff);
             break;
         case 4:
-            r = (float)(DAT_0064eec8->bkgColour & 0xff);
-            g = (float)((DAT_0064eec8->bkgColour >> 8) & 0xff);
-            b = (float)((DAT_0064eec8->bkgColour >> 16) & 0xff);
+            r = (float)(Style_TINTBROWN1->bkgColour & 0xff);
+            g = (float)((Style_TINTBROWN1->bkgColour >> 8) & 0xff);
+            b = (float)((Style_TINTBROWN1->bkgColour >> 16) & 0xff);
             break;
         case 5:
-            r = (float)(DAT_0064ecdc->bkgColour & 0xff);
-            g = (float)((DAT_0064ecdc->bkgColour >> 8) & 0xff);
-            b = (float)((DAT_0064ecdc->bkgColour >> 16) & 0xff);
+            r = (float)(Style_TINTBLACK1->bkgColour & 0xff);
+            g = (float)((Style_TINTBLACK1->bkgColour >> 8) & 0xff);
+            b = (float)((Style_TINTBLACK1->bkgColour >> 16) & 0xff);
             break;
         default:
-            r = (float)(DAT_006505a0->bkgColour & 0xff);
-            g = (float)((DAT_006505a0->bkgColour >> 8) & 0xff);
-            b = (float)((DAT_006505a0->bkgColour >> 16) & 0xff);
+            r = (float)(Style_TINTWHITE1->bkgColour & 0xff);
+            g = (float)((Style_TINTWHITE1->bkgColour >> 8) & 0xff);
+            b = (float)((Style_TINTWHITE1->bkgColour >> 16) & 0xff);
             break;
         }
         NewSeekHalfLife(&ToaColourR, r, CALCPOW_0_75f);
@@ -1192,7 +1189,7 @@ void GUI_GetLevelInfo(GUIWindow *caller, void *destination, int param) {
 /* The callbacks below 0x460000 (part 1; the ones it hasn't reached yet are stubs in src/stubs). */
 void GUI_ControlCodeHandler(int a, int b, int c, int d);
 void GUI_AI_PRINT(GUIWindow *caller, void *destination, int param);
-void GUI_AbilityUpgradeText(GUIWindow *caller, void *destination, int param);
+void GUI_GetAbilityUpgradeText(GUIWindow *caller, void *destination, int param);
 void GUI_AcceptControls(GUIWindow *caller, GUINamed *param);
 void GUI_ActivateConfirm(GUIWindow *caller, GUINamed *param);
 void GUI_AdjustRes(GUIWindow *caller, GUINamed *param);
@@ -1282,7 +1279,7 @@ void GUI_GetJonMode(GUIWindow *caller, void *destination, int param);
 void GUI_GetJumpCheckpointText(GUIWindow *caller, void *destination, int param);
 void GUI_GetLegoCount(GUIWindow *caller, void *destination, int param);
 void GUI_GetLevelInfo(GUIWindow *caller, void *destination, int param);
-void GUI_GetLevelSelPos(GUIWindow *caller, void *destination, int param);
+void GUI_LevelSelPos(GUIWindow *caller, void *destination, int param);
 void GUI_GetLevelToUnlock(GUIWindow *caller, void *destination, int param);
 void GUI_GetMotionBlur(GUIWindow *caller, void *destination, int param);
 void GUI_GetMusicVolume(GUIWindow *caller, void *destination, int param);
@@ -1298,9 +1295,9 @@ void GUI_GetNumCheckpoints(GUIWindow *caller, void *destination, int param);
 void GUI_GetNumGenFlags(GUIWindow *caller, void *destination, int param);
 void GUI_GetNumHealthBars(GUIWindow *caller, void *destination, int param);
 void GUI_GetPulsatingAlpha(GUIWindow *caller, void *destination, int param);
-void GUI_GetRackColour(GUIWindow *caller, void *destination, int param);
-void GUI_GetRackColour1(GUIWindow *caller, void *destination, int param);
-void GUI_GetRackColour2(GUIWindow *caller, void *destination, int param);
+void GUI_GetRackColour(GUIWindow *caller, GUINamed *param);
+void GUI_GetRackColour1(GUIWindow *caller, GUINamed *param);
+void GUI_GetRackColour2(GUIWindow *caller, GUINamed *param);
 void GUI_GetRequiredConstractChangeIcon(GUIWindow *caller, void *destination, int param);
 void GUI_GetRequiredConstractIcon(GUIWindow *caller, void *destination, int param);
 void GUI_GetResolution(GUIWindow *caller, void *destination, int param);
@@ -1338,7 +1335,7 @@ void GUI_GetWWasherColour(GUIWindow *caller, void *destination, int param);
 void GUI_GetWidescreen(GUIWindow *caller, void *destination, int param);
 void GUI_GetZamorCount(GUIWindow *caller, void *destination, int param);
 void GUI_GiveAllToa(GUIWindow *caller, GUINamed *param);
-void GUI_HealthUpgradeText(GUIWindow *caller, void *destination, int param);
+void GUI_GetHealthUpgradeText(GUIWindow *caller, void *destination, int param);
 void GUI_HighlightCurrentToa(GUIWindow *caller, GUINamed *param);
 void GUI_InitNewCannistersGold(GUIWindow *caller, GUINamed *param);
 void GUI_InitNewCannistersSilv(GUIWindow *caller, GUINamed *param);
@@ -1412,7 +1409,7 @@ void GUI_UpdateCanisterPulse(GUIWindow *caller, GUINamed *param);
 void GUI_UpgradeToaPipLinkUp(GUIWindow *caller, GUINamed *param);
 void GUI_VorticesDeathSentence(GUIWindow *caller, GUINamed *param);
 void GUI_WaitForKeyPress(GUIWindow *caller, GUINamed *param);
-void GUI_WeaponUpgradeText(GUIWindow *caller, void *destination, int param);
+void GUI_GetWeaponUpgradeText(GUIWindow *caller, void *destination, int param);
 void GUI_WordWrap(GUIWindow *caller, GUINamed *param);
 void GUI_changeSFXVolume(GUIWindow *caller, GUINamed *param);
 
@@ -1623,19 +1620,19 @@ void GUI_AddGameSpecificQueries(GUIMaker *pGUIMaker) {
     // STRING: BIONICLE 0x5d15e4
     list->NewQuery("SelectedLevelName", GUI_GetSelectedLevelName);
     // STRING: BIONICLE 0x5d15d8
-    list->NewQuery("LevelSelPos", GUI_GetLevelSelPos);
+    list->NewQuery("LevelSelPos", GUI_LevelSelPos);
     // STRING: BIONICLE 0x5d15c8
-    list->NewQuery("GetRackColour", GUI_GetRackColour);
+    list->NewQuery("GetRackColour", (GUIQUERYFN *)GUI_GetRackColour);
     // STRING: BIONICLE 0x5d15b8
-    list->NewQuery("GetRackColour1", GUI_GetRackColour1);
+    list->NewQuery("GetRackColour1", (GUIQUERYFN *)GUI_GetRackColour1);
     // STRING: BIONICLE 0x5d15a8
-    list->NewQuery("GetRackColour2", GUI_GetRackColour2);
+    list->NewQuery("GetRackColour2", (GUIQUERYFN *)GUI_GetRackColour2);
     // STRING: BIONICLE 0x5d1590
-    list->NewQuery("GetWeaponUpgradeText", GUI_WeaponUpgradeText);
+    list->NewQuery("GetWeaponUpgradeText", GUI_GetWeaponUpgradeText);
     // STRING: BIONICLE 0x5d1578
-    list->NewQuery("GetAbilityUpgradeText", GUI_AbilityUpgradeText);
+    list->NewQuery("GetAbilityUpgradeText", GUI_GetAbilityUpgradeText);
     // STRING: BIONICLE 0x5d1560
-    list->NewQuery("GetHealthUpgradeText", GUI_HealthUpgradeText);
+    list->NewQuery("GetHealthUpgradeText", GUI_GetHealthUpgradeText);
     // STRING: BIONICLE 0x5d1550
     list->NewQuery("PulsateHealth", (GUIQUERYFN *)GUI_PulsateHealth);
     // STRING: BIONICLE 0x5d1540
@@ -1936,7 +1933,6 @@ void GUI_AddGameSpecificActions(GUIMaker *pGUIMaker) {
     list->NewAction("SaveVidOptions", GUI_SaveVidOptions);
     // STRING: BIONICLE 0x5d1ea0
     list->NewAction("SaveAudioOptions", GUI_SaveAudioOptions);
-    // STRING: BIONICLE 0x5d0e9c
     list->NewAction("ResetChanges", GUI_ResetChanges);
     // STRING: BIONICLE 0x5d1e94
     list->NewAction("SetShader", GUI_SetShader);

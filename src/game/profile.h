@@ -59,6 +59,17 @@ struct preferences_s {
 };
 typedef preferences_s PREFERENCES;
 
+/* One memory card slot's save info (PS2: MemCardInfoStuff, 0x30; the PC's is 4 bytes bigger). */
+struct MemCardInfoStuff {
+    /* 0x00 */ int active;
+    /* 0x04 */ char Time[16];
+    /* 0x14 */ char Date[16];
+    /* 0x24 */ int Percent;
+    /* 0x28 */ int Mask;
+    /* 0x2c */ int Selected;
+    /* 0x30 */ int pad_30;
+};
+
 struct TOAUPGRADEINFO1 {
     char level;
     int stringID;
@@ -134,13 +145,12 @@ struct Profile {
     /* 0x1964 */ GUIWindow *SaveBackdropWindow;
     /* 0x1968 */ GUIWindow *MemCardWindow[6];
     /* 0x1980 */ float GameCompletion;
-    /* 0x1984 */ char MemCardInfo[6][0x34];
+    /* 0x1984 */ MemCardInfoStuff MemCardInfo[6];
 
     static TOACFG1 *ToaUpgrade;
 
     void InitialiseOnce(VARIPTR *Buff, VARIPTR End);
     int BlockingMenuInProgress();
-    int GetMemCardSlot(GUIWindow *Win); /* the memory card slot of a menu slot (name ours; src/stubs/0x49aa30.cpp) */
     LOCKITEM *GetLockItem(int Indx, int Y, int X);
     int GetLevelUnlocked(int CompletionId);
     int ActionPendingLegoCount(int Amount);
@@ -208,6 +218,9 @@ struct Profile {
     int GetCollectedSilverCanisters(int *canisters);
     void BeginLevel();
     void ProcessHardware(NUPAD *Pad);
+    void CalcGameCompletion(); /* 0x49c940 (src/stubs) */
+    void WriteNuConfig(); /* 0x49bb00: writes nuconfig.txt (PCWriteNuConfig); name ours */
+    int FindMemCardSlot(GUIWindow *w); /* 0x49aa30; name ours */
 };
 
 void xCreateToaUpgradeList();

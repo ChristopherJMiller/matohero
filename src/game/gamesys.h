@@ -154,7 +154,8 @@ struct GameSystem {
     /* 0x044 */ NUMTL *LoadingMasksMtl[6];
     /* 0x05c */ int LoadingScreenTexId[8];
     /* 0x07c */ int LoadingMasksTexId[6];
-    char pad_094[0x8];
+    /* 0x094 */ int LoadingScreenCurrentSlotA;
+    /* 0x098 */ int LoadingScreenCurrentSlotB;
     /* 0x09c */ VARIPTR LoadingScreenBufferStart;
     /* 0x0a0 */ VARIPTR LoadingScreenBufferPntr;
     /* 0x0a4 */ VARIPTR LoadingScreenBufferEnd;
@@ -404,6 +405,8 @@ GS_OFFSET(LoadingScreenMtl, 0x24);
 GS_OFFSET(LoadingMasksMtl, 0x44);
 GS_OFFSET(LoadingScreenTexId, 0x5c);
 GS_OFFSET(LoadingMasksTexId, 0x7c);
+GS_OFFSET(LoadingScreenCurrentSlotA, 0x94);
+GS_OFFSET(LoadingScreenCurrentSlotB, 0x98);
 GS_OFFSET(LoadingScreenBufferStart, 0x9c);
 GS_OFFSET(LoadingScreenBufferPntr, 0xa0);
 GS_OFFSET(LoadingScreenBufferEnd, 0xa4);

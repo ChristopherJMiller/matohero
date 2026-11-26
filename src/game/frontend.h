@@ -275,6 +275,7 @@ struct ButtonWall {
     static void BGLoadImageCallback(DOWNLOADINFO *Info);
     static void BGLoadModelCallback(DOWNLOADINFO *Info);
     void Process(int Active, int Current, gamepad_s *GamePad, int &MenuDepth, CONTEXTMOVEDATA *ContextArea);
+    void ProcessLinkUpWindow(float X, float Y, float Width, float Height); /* 0x4365c0 (src/stubs) */
     __forceinline int Cleanup(int Force);
 };
 
@@ -422,6 +423,7 @@ struct CShopRoom {
 
     int GetAttribPrice(int attrib);
     int GetToaLevel(int attrib);
+    void ProcessLinkUpWindow(float X, float Y, float Width, float Height); /* 0x438040 (src/stubs) */
     int GetHintTextTitle();
     int GetAttribName();
     int GetUnlockMessage();
