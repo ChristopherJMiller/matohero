@@ -233,6 +233,13 @@ def main():
     for n in list(funcs):
         for alias in names_at[publics[n][0]]:
             orig_of.setdefault(alias, funcs[n][0])
+    # A stub file (src/stubs/0xADDR.*) is one original address: an unannotated function next
+    # to the STUB is an alias the original folded into it (creaturedata's empty Creature
+    # members in 0x49ef90.cpp beside GUIMaker::ResetBuffer).
+    for pname, (_, is_func, obj) in publics.items():
+        m = re.fullmatch(r"(0x[0-9a-f]+)\.obj", obj or "")
+        if is_func and m:
+            orig_of.setdefault(pname, int(m.group(1), 16))
     obj_paths = {p.name: p for p in (BUILD / "obj").rglob("*.obj")}
 
     # Annotated globals -> the symbol their object defines (static or not).

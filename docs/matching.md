@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A pointer-to-member of a class that is incomplete where the typedef is formed is 16 bytes**
+  and tables of them get dynamic initialisers: form the typedef and table before the header
+  that completes the class (creaturedata.cpp's attack/move tables).
+- **A `static` function with one caller can get register arguments**: a class member gets plain
+  cdecl (`CreatureData::ReadPoiAttackList`).
+- **`if (id >= 0) return a[id]; return 0;`** gives the original's `jl` to the zero path;
+  `if (id < 0) return 0;` reverses it (inlined `GetCData`).
 - **`Y = id / 6; X = id - Y * 6;` gives the original's magic multiply and subtract**; `id % 6`
   uses one `idiv` for both (`GUI_GetLevelInfo` 49% to 72%).
 - **A switch whose cases each repeat an expression** matches only if the source repeats it

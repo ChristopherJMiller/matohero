@@ -151,3 +151,8 @@ The listman-only run:
      35780 00565860 NuLstGetNext
        259 00565890 NuLstAlloc
 ```
+
+A run can miss the level when a slow boot (machine load) shifts the timeline: the title
+screen still showing at t90 means the first `Return` only left it and the later keys landed
+one screen early (Down picks Load Game: "No BIONICLE Heroes data present"). Rerun once
+before suspecting the code (2026-11-25, the creaturedata merge).

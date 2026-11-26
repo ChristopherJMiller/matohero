@@ -2226,6 +2226,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       (0xcc) vs the new `SpinAngle` (0xd0) that `GUI_GetSpinnerAngle` advances; the Piraka
       unlock queries read `TheDownloadManager` +0x20 through a cast.
 
+- [x] `game/creaturedata.cpp` (a Sonnet worker): 156 of 163 exact. creaturedata.o runs
+      `0x416540`–`0x419ac2` (objinfo's start, `0x415e80`–`0x416510`, is boss `Process` code:
+      `0x416180` is `Creature::VorahkProcess`); 15 POI callback thunks, `ReadCData`, the
+      config parser callbacks and tables, `CreatureData`'s loaders, `AppDataParse`; the
+      smoke test runs `xAttack*` (172 calls), `AppDataParse`, `GetID`. lev.h's
+      `creaturedata_s` is complete (0x7a0, offset-checked; PC-only `IsFriendly` 0x2b0,
+      `ChargeAttack` 0x730, `MoveFn` 0x760). Its three member-function tables are built by
+      dynamic initialisers, as in the exe (pointer-to-member typedefs formed while
+      `Creature` is incomplete: 16 bytes). Near: `xCollider` effective, `xEndCreature` 98%,
+      `xJumpAnim` 97%, `xCreature` 85%, `AppDataAlloc` 67%, two callbacks 89% (callee folded
+      into `0x49ef90`). tools/hook.py now maps unannotated functions in a stub file
+      (`src/stubs/0xADDR.*`) to that address (folded aliases next to a STUB).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
