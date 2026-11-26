@@ -2620,7 +2620,8 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
 - [ ] `game/player.cpp` part 6 (a Sonnet worker): `SetupCharacterFromSlot`,
       `RemoveTargetIdRef` (163 bytes), `FaceInfo::beginIdle` `0x4946e0` and `InitOnce`
       `0x494760` exact, `InitCharacters` `0x494b20` effective; `ProcessHitZone` 77%,
-      `Initialise` 73% (it runs at level start: the smoke test passes). GenWeapon.h: the
+      `Initialise` 73% (it runs at level start; the default smoke test hooks matched code
+      only, so it first ran in the game with `hook.py --also` on 2026-11-26: the level loads). GenWeapon.h: the
       level-buffer `operator new(size, clear)`. Open: the name of `DAT_00652cb8` (the HUD
       material). Left: the constructor/destructor, `ProcessAutoLook`, `Terrain`,
       `ProcessTarget`, `ProcessMove`, `ProcessContextMovement`, `ProcessZoom`, the
@@ -2696,7 +2697,8 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       straight as `GetFootPos`'s return slot).
 
 - [ ] `game/LoadingScreen.cpp` part 5 (a Sonnet worker): no LoadingScreen stubs left.
-      `LoadingScreenLoop_New` `0x484e60` 73% (the smoke test's level load goes through it),
+      `LoadingScreenLoop_New` `0x484e60` 73% (run in the game with `hook.py --also` on
+      2026-11-26: the level loads through it; the default smoke test runs matched code only),
       `LoadingScreenLoop_NewStatus` `0x4841e0` 60%, `DrawLoadingPiraka` `0x481880` 98% and
       `NewStatusBoss3D::Render` 56% to 98% (folded `CalcPoiMtx`/`NuMtxCopy` only),
       `NewStatusBoss3D::Init` exact. Globals named from the PS2's globals.cpp order (partly
@@ -2733,6 +2735,31 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x48ff30`, `ProcessTarget` `0x490ae0`, `ProcessZoom` `0x491c40`, `ProcessMove`
       `0x494fb0`, `ProcessGoldMode` `0x496770`, `ProcessAbilityTrigger` `0x496b40`,
       `0x499150` (`ProcessDeath`?), and `Process` itself.
+
+- [ ] `game/things.cpp` part 2 and `terrchar.cpp` part 3 (a Sonnet worker): the level-setup
+      allocators `AddOnceOnlyThings`, `AddLevelExtraThing` `0x4ac680` (it had no marker) and
+      `AddLevelOnlyThings` exact (`Thing::operator new(size, clear)` and its placement
+      delete; `Credits` needed the placement delete too, or `new Credits` loses its EH
+      states). `TerrainCharacter::Move` `0x4aaea0` written, 38% (frame 0xb4 vs 0xa4: the
+      original reuses locals across sections); run in the game with `hook.py --also` (458
+      calls, the level plays). New stubs: the `GameManager`, `SoundManager`,
+      `CutSceneManager`, `SceneManager`, `RadarManager` constructors,
+      `AddEdgeCollisionToTerrSeg` `0x476f90`, the 6-argument `FindBestSplineKVal` `0x4a3ca0`.
+      `CutSceneManager` is 0x10c0 bytes (the allocator's size). `0x4055f0` is VuVec's
+      squared `Magnitude` and `0x405660` `operator*=(float)`: neither has a marker yet.
+- [x] `tools/hook.py --also A,B` (2026-11-26): the default smoke test hooks matched code
+      only, so a written-but-mismatching function never ran in the game. `--also` hooks
+      named mismatching functions anyway. First run: `TerrainCharacter::Move`,
+      `FPSPlayer::Initialise`, `LoadingScreenLoop_New`, `Creature::Render`,
+      `UpdateAnimState`, `NewDefaultMove`: the level loads and plays.
+- [ ] Layout noise in the exact count: with no relocation table in either exe, reccmp
+      names a constant in our build whenever it falls inside any of our symbols, and our
+      data now covers `0x7f7f7f`–`0x800000` with the CRT's `_bufin`. `NuRandFloat`,
+      `NuRandFloatSeeded`, `SetInvulnerability`, `GUIWindow::Activate`,
+      `NuRndrShadowDirCol` and `LoadFixPirakaGoldMaterialScene` are exact apart from that
+      (regress.py marks them "identical apart from unnamed addresses"). A fix would be in
+      reccmp's address test (count a constant as an address only if the symbol it lands in
+      is matched); not done without asking, since it changes how matches are counted.
 
 ### M3: gameapi (game framework)
 

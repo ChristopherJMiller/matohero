@@ -82,6 +82,13 @@ renderer, against far fewer at the save prompt. Timeline: title at about 80 s, m
 The older check `--headless=115 --keys "90:Return 92:Return 100:Return"` stops at the save
 prompt. It covers boot and input only.
 
+**Running mismatching code:** the hook replaces only matched functions (exact, effective
+or identical); everything still mismatching stays the exe's, so the default smoke test never
+runs it. `tools/hook.py --install --also A,B` hooks the named functions (names or prefixes)
+anyway, to check that written-but-mismatching code works in the game. The trace counts only
+calls that come in from the exe, so a function called from other hooked code shows 0 even
+when it runs.
+
 **Finding a function that breaks the game:** bisect with `tools/hook.py --skip`. A skipped
 function is unbound in the DLL as well, so the DLL's own callers use the exe's copy. Two
 cautions. The match is by name prefix (`NuMtlRender` also skips `NuMtlRenderItems`). And

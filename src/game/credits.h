@@ -32,6 +32,10 @@ struct Credits : Thing {
 
     static void operator delete(void *mem) {
     }
+    /* Thing::operator new(size, clear)'s placement delete: declaring only the one above would
+     * hide Thing's, and AddLevelExtraThing would lose the EH states around `new Credits`. */
+    static void operator delete(void *mem, int clear) {
+    }
 
     Credits(VARIPTR *Buffer, VARIPTR *BufferEnd);
     virtual ~Credits();

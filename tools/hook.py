@@ -29,6 +29,9 @@ relocating.
                              bhhook-trace.txt next to the exe every 5 s
   tools/hook.py --skip A,B   leave functions A and B (names or name prefixes) to the exe,
                              e.g. to bisect a hook that breaks the game
+  tools/hook.py --also A,B   hook functions A and B although they don't match yet: the
+                             default smoke test only runs matched code, so this is how a
+                             written-but-mismatching function gets run in the game
 """
 import argparse
 import collections
@@ -181,8 +184,11 @@ def main():
     ap.add_argument("--install", action="store_true", help="copy the DLL into run/game")
     ap.add_argument("--trace", action="store_true", help="count calls per hooked function")
     ap.add_argument("--skip", default="", help="comma-separated function names/prefixes to leave to the exe")
+    ap.add_argument("--also", default="", help="comma-separated names/prefixes of still-mismatching functions "
+                    "to hook anyway, to test that they work in the game")
     args = ap.parse_args()
     skip = [p for p in args.skip.split(",") if p]
+    also = [p for p in args.also.split(",") if p]
     if args.install:
         import workspace
         if workspace.info(ROOT):
@@ -219,6 +225,8 @@ def main():
             status = "matched"
         else:
             status = "partial"
+        if status == "partial" and any(e["name"].startswith(p) for p in also):
+            status = "matched"
         if status == "matched" and any(e["name"].startswith(p) for p in skip):
             status = "partial"
         funcs[name] = (int(e["address"], 16), status, obj)
