@@ -3,6 +3,7 @@
 
 extern "C" {
 #include "nutypes.h"
+#include "nufpar.h"
 #include "numath.h"
 #include "nugscn.h"
 #include "nuspecial.h"
@@ -158,6 +159,7 @@ struct FaceResidentManager {
     void ProcessEvenWhenPaused();
     void SetCharInst(int Slot);
     int Unload();
+    static void PoiFaceSpineLinkCallback(struct charinst_s *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
 };
 
 /* The Toa's spine (the body's joints between the legs and the head). */
@@ -202,6 +204,22 @@ struct WeaponResidentManager {
 };
 
 /* The Toa and Piraka bodies (the player's and the front end's). */
+/* One joint of the weapon-holding arms (PS2: WEAPONJOINTSTUFF, 0xc0; same on the PC). */
+struct WEAPONJOINTSTUFF {
+    /* 0x00 */ short JointId;
+    /* 0x02 */ short BaseAngX;
+    /* 0x04 */ short BaseAngY;
+    /* 0x06 */ short BaseAngZ;
+    /* 0x08 */ float SeekSpeedRatio;
+    /* 0x0c */ VuMtx *JointMtx;
+    /* 0x10 */ VuVec RatioVec;
+    /* 0x20 */ VuVec RecoilVec;
+    /* 0x30 */ VuVec TargetVec;
+    /* 0x40 */ VuMtx DirMtx;
+    /* 0x80 */ VuMtx InvDirMtx;
+};
+typedef char check_wjs[sizeof(WEAPONJOINTSTUFF) == 0xc0 ? 1 : -1];
+
 struct ToyResidentManager {
     /* 0x0000 */ DownloadManager *Parent;
     /* 0x0004 */ VARIPTR PirakaBufferStart;
@@ -220,6 +238,7 @@ struct ToyResidentManager {
     /* 0x0044 */ VARIPTR IdleBufferPntr;
     /* 0x0048 */ VARIPTR IdleBufferEnd;
     /* 0x004c */ float IdleLoadTimer;
+    static WEAPONJOINTSTUFF NewWeaponJoint[13][9];
     /* 0x0050 */ VuMtx *NewWeaponJointExtraMtxs[2][8];
     /* 0x0090 */ int NewWeaponJointExtraIds[2][8];
     /* 0x00d0 */ VuMtx NewDefaultLeftHandLocMtx[13];
@@ -305,12 +324,27 @@ struct ToyResidentManager {
     void toyMoveConstract();
     void toyMoveHero();
     void toyMoveHit();
+    int RemapAnim(int *anim);
+    void toyAnmBeginIdle();
+    void toyAnmBeginRun(int type);
+    void toyAnmBeginClimb(int state);
+    void toyAnmBeginJump();
+    void toyAnmBeginLand();
+    void toyAnmBeginConstract(int type);
+    void toyAnmBeginHero();
+    static void xPoiToySpineLink(NUFPAR *Fp, struct charanimpoiinfo_s *PoiInfo);
+    void toyAnmBeginVortexJump();
     int SetBodyAnim(int Anim, int Flags);
     void ResetToy();
     void BgProc(DOWNLOADINFO *Info);
     void BgLoadIdle(DOWNLOADINFO *Info);
     void EnterLevel();
 };
+
+void PoiToyHeadCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+void PoiToyBodyBitCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+void PoiToyWeaponCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+void xPoiToyBodyBit(NUFPAR *Fp, struct charanimpoiinfo_s *PoiInfo);
 
 struct DownloadManager : Thing {
     /* 0x0010 */ ToyResidentManager Toy;

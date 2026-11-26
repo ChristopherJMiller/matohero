@@ -1,0 +1,19 @@
+#ifndef CHARVFX_H
+#define CHARVFX_H
+
+#include "charsys/charbase.h"
+
+/* gameapi/charsys/charvfx.cpp (PS2: charvfx.cpp): effects a character's animations spawn at
+ * points of interest. The PS2's CHARVFXPOI (0xc bytes; same on the PC). */
+struct charvfxpoi_s {
+    /* 0x0 */ char *name;
+    /* 0x4 */ int id;
+    /* 0x8:0 */ unsigned char attached : 1;
+    /* 0x8:1 */ unsigned char once : 1;
+    /* 0x8:2 */ unsigned char unused : 6;
+};
+typedef charvfxpoi_s CHARVFXPOI;
+
+void charvfxPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+
+#endif

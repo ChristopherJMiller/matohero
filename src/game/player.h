@@ -47,14 +47,18 @@ struct ANIMMASKDATA {
 };
 
 struct FPSPlayer {
-    char pad_000[0x690];
+    char pad_000[0x670];
+    /* 0x670 */ int TerrEdgeFlag; /* TerrainCharacter+0x90 (TerrCharMem is at 0x5e0), tested as an int */
+    char pad_674[0x690 - 0x674];
     unsigned int unk690 : 2;
     unsigned int ClimbWallMode : 1;
     char pad_694[0x6e0 - 0x694];
     VuVec Pos;
     char pad_6f0[0xb10 - 0x6f0];
     int MaxHealth;
-    char pad_b14[0x1160 - 0xb14];
+    char pad_b14[0xf30 - 0xb14];
+    /* 0xf30 */ unsigned int Flags2; /* bit 27 selects the hero idle (PS2 0xf20 is Creature::FrozenVFX) */
+    char pad_f34[0x1160 - 0xf34];
     PUZZLESEGMENT *CurrentGoldConstraction;
     int GoldMode;
     int CanGoGold;

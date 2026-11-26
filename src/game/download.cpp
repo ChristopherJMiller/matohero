@@ -12,9 +12,14 @@ extern "C" {
 }
 #include "frontend.h"
 #include "charsys/charbase.h"
+#include "charsys/charvfx.h"
 #include "WeaponManager.h"
 #include "lev.h"
 #include "cutscn.h"
+#include "scenemgr.h"
+extern "C" void PlaySfxById(int id, NUVEC *pos);
+extern "C" void SetSfxBit_On(int sfx);
+extern "C" unsigned int NuRandInt(void);
 
 /* game/download.cpp part 1 (PS2: Bionicle.ps2/download.cpp, PC 0x423b20-0x42bab0): the
  * download manager and its background loader. */
@@ -864,12 +869,20 @@ void CharacterResidentManager::UpdatePermCreatures() {
     }
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 2; j++) {
-            if (PermCre[i][j].NewCData != NULL && PermCre[i][j].CData == NULL && PermCre[i][j].NewCData != NULL) {
+            if (PermCre[i][j].NewCData != NULL && PermCre[i][j].CData == NULL && PermCre[i][j].NewCData != PermCre[i][j].CData) {
                 Info.Func = DownloadManager::BGPostRequestCallback;
                 Info.BGAction = 6;
                 Info.BGParamA = (int)&PermCre[i][j];
                 Info.BGParamB = 0;
-                Parent->BGPostRequest(2, &Info);
+                /* BGPostRequest(2, &Info), inlined */
+                if (Parent->BGDoImmediately != 0) {
+                    Info.Func(&Info);
+                } else if (2 > Parent->BGReq_Priority) {
+                    Parent->BGReq_Priority = 2;
+                    Parent->BGReq = Info;
+                }
+                BGRequestsPending++;
+                BGRequestsPosted++;
             }
         }
     }
@@ -1562,5 +1575,941 @@ void ToyResidentManager::toyMoveDizzyFrom() {
         }
         Parent->Face.LaserLookOff = 0;
         Parent->Toy.WeaponAimOff = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x426ca0
+void ToyResidentManager::toyMoveRecoil() {
+    int Body;
+
+    switch (Anim_State) {
+    case 0xf:
+        SetBodyAnim(0x64, 0);
+        break;
+    case 0x10:
+        SetBodyAnim(0x65, 0);
+        break;
+    case 0xd:
+        SetBodyAnim(0x62, 0);
+        break;
+    case 0xe:
+        SetBodyAnim(0x63, 0);
+        break;
+    }
+    if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+        Body = 0;
+    } else {
+        Body = 1;
+    }
+    if (BodyCharInst[Body]->cur_state.cycle_time == 1.0f && DAT_00652cbc->IsConstracting == 0) {
+        Anim_State = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x426d90
+void ToyResidentManager::toyMoveJump() {
+    int Body;
+
+    TheDownloadManager->Toy.SetBodyAnim(0x6a, 0);
+    if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+        Body = 0;
+    } else {
+        Body = 1;
+    }
+    if (BodyCharInst[Body]->cur_state.cycle_time >= 0.5f) {
+        Anim_State = 0x19;
+        PlaySfxById(JumpSfxId[0], (NUVEC *)&DAT_00652cbc->Pos);
+        DAT_00652cbc->JumpNow = 1;
+    }
+}
+
+// FUNCTION: BIONICLE 0x426e90
+void ToyResidentManager::toyMoveJumpIdleToLand() {
+    int Body;
+
+    TheDownloadManager->Toy.SetBodyAnim(0x6d, 0);
+    if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+        Body = 0;
+    } else {
+        Body = 1;
+    }
+    if (BodyCharInst[Body]->cur_state.cycle_time >= 1.0f) {
+        toyAnmBeginLand();
+    }
+}
+
+// FUNCTION: BIONICLE 0x426a20
+void ToyResidentManager::toyAnmBeginLand() {
+    int Body;
+
+    Anim_State = 0x15;
+    SceneMgr->AddTremor(1.0f, 1.0f, 30.0f, DAT_00652cbc->Pos);
+    if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+        Body = 0;
+    } else {
+        Body = 1;
+    }
+    if (BodyCharInst[Body]->cur_state.cycle_time == 1.0f && DAT_00652cbc->IsConstracting == 0) {
+        Anim_State = 0;
+    }
+    PlaySfxById(JumpSfxId[1], (NUVEC *)&DAT_00652cbc->Pos);
+}
+
+// FUNCTION: BIONICLE 0x426f50
+void ToyResidentManager::toyMoveConstract() {
+    int Anim;
+
+    Anim = -1;
+    switch (Anim_State) {
+    case 0x21:
+        Anim = 0x7a;
+        break;
+    case 0x22:
+        Anim = 0x7c;
+        break;
+    case 0x23:
+        Anim = 0x7b;
+        break;
+    case 0x26:
+        Anim = 0x7d;
+        break;
+    case 0x27:
+        Anim = 0x7e;
+        break;
+    case 0x24:
+        Anim = 0x7f;
+        break;
+    case 0x25:
+        Anim = 0x80;
+        break;
+    }
+    TheDownloadManager->Toy.SetBodyAnim(Anim, 0);
+    if (DAT_00652cbc->ForcedTargetId == 0 && DAT_00652cbc->IsConstracting == 0) {
+        Anim_State = 0;
+    }
+}
+
+#define RemapAdd(anim, n) \
+    { \
+        int add_ = (n); \
+        *(anim) = *(anim) + add_; \
+        return 1; \
+    }
+
+// FUNCTION: BIONICLE 0x427110
+int ToyResidentManager::RemapAnim(int *anim) {
+    int Slot;
+    int Level;
+
+    Slot = DAT_00652cbc->CurrentCharacterSlot;
+    Level = TheProfile.GetToaWeaponLevel(Slot);
+    if (Slot == 2) {
+        if (Level == 0) {
+            RemapAdd(anim, 1)
+        }
+        if (Level == 2) {
+            RemapAdd(anim, 3)
+        }
+    } else if (Slot == 0) {
+        if (Level == 1) {
+            RemapAdd(anim, 2)
+        }
+        if (Level == 0) {
+            RemapAdd(anim, 4)
+        }
+    } else if (Slot == 1) {
+        if (Level == 0 || Level == 1) {
+            RemapAdd(anim, 4)
+        }
+    }
+    RemapAdd(anim, 0)
+}
+
+// FUNCTION: BIONICLE 0x429590
+void ToyResidentManager::toyMoveVortexJump() {
+    int Anim;
+
+    Anim = 0x6f;
+    RemapAnim(&Anim);
+    TheDownloadManager->Character.AllDone = 0;
+    TheDownloadManager->Toy.SetBodyAnim(Anim, 0);
+    DAT_00652cbc->VortexAnim = TheDownloadManager->Toy.BodyCurrentAttrib[0]->Anim[Anim];
+}
+
+// FUNCTION: BIONICLE 0x4295f0
+void ToyResidentManager::toyMoveHero() {
+    int Body;
+    int Anim;
+
+    Anim = 0x87;
+    RemapAnim(&Anim);
+    TheDownloadManager->Toy.SetBodyAnim(Anim, 0);
+    if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+        Body = 0;
+    } else {
+        Body = 1;
+    }
+    if (BodyCharInst[Body]->cur_state.cycle_time == 1.0f && DAT_00652cbc->IsConstracting == 0) {
+        Anim_State = 0;
+    }
+}
+
+/* The weapon arm's joints, by id (PS2: the name list of InitWeaponJoints' first loop). */
+// GLOBAL: BIONICLE 0x5fa888
+static NAMEID WeapJointNames[10] = {
+    // STRING: BIONICLE 0x5c95d0
+    {0, "shoulder_root"},
+    // STRING: BIONICLE 0x5c95c4
+    {1, "r_shoulder"},
+    // STRING: BIONICLE 0x5c95b8
+    {2, "r_upper_arm"},
+    // STRING: BIONICLE 0x5c95ac
+    {3, "r_forearm"},
+    // STRING: BIONICLE 0x5c95a4
+    {4, "r_wrist"},
+    // STRING: BIONICLE 0x5c9598
+    {5, "l_shoulder"},
+    // STRING: BIONICLE 0x5c958c
+    {6, "l_upper_arm"},
+    // STRING: BIONICLE 0x5c9580
+    {7, "l_forearm"},
+    // STRING: BIONICLE 0x5c9578
+    {8, "l_wrist"},
+    {-1, NULL}};
+
+// GLOBAL: BIONICLE 0x5fa900
+WEAPONJOINTSTUFF ToyResidentManager::NewWeaponJoint[13][9];
+
+// FUNCTION: BIONICLE 0x425da0
+void ToyResidentManager::InitWeaponJoints() {
+    char Name[64];
+    int i;
+    int j;
+    char *JointName;
+
+    for (i = 0; i < 13; i++) {
+        for (j = 0; j < 9; j++) {
+            JointName = ConvertIdToName(WeapJointNames, j);
+            if (JointName == NULL || BodyCharInst[i < 7] == NULL) {
+                NewWeaponJoint[i][j].JointId = -1;
+            } else {
+                NewWeaponJoint[i][j].JointId = charbaseFindJoint(BodyCharInst[i < 7], JointName);
+            }
+            NuMtxSetRotationY((NUMTX *)&NewWeaponJoint[i][j].DirMtx, NewWeaponJoint[i][j].BaseAngY);
+            NuMtxRotateX((NUMTX *)&NewWeaponJoint[i][j].DirMtx, NewWeaponJoint[i][j].BaseAngX);
+            NuMtxRotateZ((NUMTX *)&NewWeaponJoint[i][j].DirMtx, NewWeaponJoint[i][j].BaseAngZ);
+            NuMtxInv((NUMTX *)&NewWeaponJoint[i][j].InvDirMtx, (NUMTX *)&NewWeaponJoint[i][j].DirMtx);
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 8; j++) {
+            // STRING: BIONICLE 0x5c9864
+            sprintf(Name, "l_finger_%d", j + 1);
+            if (BodyCharInst[i] != NULL) {
+                NewWeaponJointExtraIds[i][j] = charbaseFindJoint(BodyCharInst[i], Name);
+            }
+        }
+    }
+}
+
+/* The Toa and Piraka material scenes' file names (PS2: ToaDonorName, PirakaDonorName). */
+// GLOBAL: BIONICLE 0x5fa87c
+static char *ToaDonorName = "Toys\\Toa\\Toa_Materials.Gsc";
+// GLOBAL: BIONICLE 0x5fa880
+static char *PirakaDonorName = "Toys\\Piraka\\Piraka_Material_%s.Gsc";
+
+/* The Toa body parts' objects, by ToaBodyPartObj slot (PS2: BodyPartList). */
+// GLOBAL: BIONICLE 0x5fa620
+NAMEID BodyPartList[8] = {
+    // STRING: BIONICLE 0x5c9708
+    {0, "Body"},
+    // STRING: BIONICLE 0x5c96fc
+    {1, "Arm_Upper"},
+    // STRING: BIONICLE 0x5c96f0
+    {2, "Fore_Arm"},
+    // STRING: BIONICLE 0x5c96e8
+    {3, "Thigh"},
+    // STRING: BIONICLE 0x5c96e0
+    {4, "Shin"},
+    // STRING: BIONICLE 0x5c96d8
+    {5, "Hand"},
+    // STRING: BIONICLE 0x5c96d0
+    {6, "Foot"},
+    {-1, NULL}};
+
+/* The body materials' colour names (PS2: BodyMtlColourList). */
+// GLOBAL: BIONICLE 0x5f91c0
+static NAMEID BodyMtlColourList[14] = {
+    // STRING: BIONICLE 0x5c85d4
+    {0, "Red"},
+    // STRING: BIONICLE 0x5c85cc
+    {1, "Blue"},
+    // STRING: BIONICLE 0x5c85c4
+    {2, "Green"},
+    // STRING: BIONICLE 0x5c85bc
+    {3, "White"},
+    // STRING: BIONICLE 0x5c85b4
+    {4, "Brown"},
+    // STRING: BIONICLE 0x5c85ac
+    {5, "Black"},
+    {6, "Red"},
+    {7, "Blue"},
+    {8, "Green"},
+    {9, "White"},
+    {10, "Brown"},
+    {11, "Black"},
+    // STRING: BIONICLE 0x5c85a4
+    {12, "Vezon"},
+    {-1, NULL}};
+
+typedef void CREATEVARIANTS3(NUMTL *forced, unsigned int *shaders, int n);
+#define CreateVariants3 ((CREATEVARIANTS3 *)NuMtlCreateVariants)
+
+// FUNCTION: BIONICLE 0x425400
+void ToyResidentManager::LoadFixToaMaterialScene(VARIPTR *Buffer, VARIPTR End) {
+    NUHSPECIAL Special;
+    unsigned int shaders[4];
+    int i;
+    int NumMtls;
+    NUMTL *Mtl;
+    NAMEID *Obj;
+
+    GoldGeneralMtl = numtl_defaultmtl3d;
+    if (ToaScene == NULL) {
+        ToaScene = NuGScnRead(Buffer, End, ToaDonorName);
+    }
+    if (ToaScene != NULL) {
+        // STRING: BIONICLE 0x5c9858
+        if (NuSpecialFind(ToaScene, &Special, "gold_face", 0) != 0) {
+            NumMtls = NuSpecialNumMtls(&Special);
+            for (i = 0; i < NumMtls; i++) {
+                Mtl = NuSpecialGetMtl(&Special, i);
+                if (Mtl->fxid != 0x81 && Mtl->fxid != 0x83) {
+                    GoldGeneralMtl = Mtl;
+                    GoldMtl[0] = Mtl;
+                    break;
+                }
+            }
+            shaders[0] = GoldMtl[0]->shader_flags | 0x28000;
+            shaders[1] = shaders[0] | 0x20;
+            shaders[2] = (GoldGeneralMtl->shader_flags & 0xffffcfff) | 0x28820;
+            CreateVariants3(GoldMtl[0], shaders, 2);
+            CreateVariants3(GoldGeneralMtl, &shaders[2], 1);
+        }
+        // STRING: BIONICLE 0x5c9850
+        if (NuSpecialFind(ToaScene, &Special, "Gold", 0) != 0) {
+            NumMtls = NuSpecialNumMtls(&Special);
+            for (i = 0; i < NumMtls; i++) {
+                Mtl = NuSpecialGetMtl(&Special, i);
+                if (Mtl->fxid != 0x81 && Mtl->fxid != 0x83) {
+                    GoldMtl[0] = Mtl;
+                    break;
+                }
+            }
+            shaders[0] = GoldMtl[0]->shader_flags | 0x28000;
+            shaders[1] = (shaders[0] & 0xffffffdf) | 0x400000;
+            CreateVariants3(GoldMtl[0], shaders, 2);
+        }
+        for (i = 0; i <= 5; i++) {
+            if (NuSpecialFind(ToaScene, &Special, ConvertIdToName(BodyMtlColourList, i), 0) != 0) {
+                BodyMtl[i] = NuSpecialGetMtl(&Special, 0);
+                BodyMtl[i]->sort_pri = 0xd2;
+                BodyMtl[i]->attrib.alpha = 1;
+                shaders[0] = BodyMtl[i]->shader_flags | 0x28000;
+                shaders[1] = (shaders[0] & 0xffffffdf) | 0x400000;
+                CreateVariants3(BodyMtl[i], shaders, 2);
+            }
+        }
+        for (Obj = BodyPartList; Obj->Name != NULL; Obj++) {
+            NuSpecialFind(ToaScene, &ToaBodyPartObj[Obj->Id], Obj->Name, 0);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x425670
+void ToyResidentManager::LoadFixPirakaGoldMaterialScene(VARIPTR *Buffer, VARIPTR End) {
+    NUHSPECIAL Special;
+    char Name[128];
+    unsigned int shaders[4];
+    NUMTL *Mtl;
+
+    if (PirakaGoldScene == NULL) {
+        sprintf(Name, PirakaDonorName, "Gold");
+        PirakaGoldScene = NuGScnRead(Buffer, End, Name);
+    }
+    if (PirakaGoldScene != NULL) {
+        if (NuSpecialFind(PirakaGoldScene, &Special, "Gold", 0) != 0) {
+            Mtl = NuSpecialGetMtl(&Special, 0);
+            GoldMtl[1] = Mtl;
+            shaders[0] = Mtl->shader_flags | 0x28020;
+            shaders[1] = (Mtl->shader_flags & 0xffffffdf) | 0x428000;
+            shaders[2] = (Mtl->shader_flags & 0xffffffdf) | 0x28000;
+            shaders[3] = Mtl->shader_flags;
+            CreateVariants3(Mtl, shaders, 4);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x425770
+void ToyResidentManager::LoadFixPirakaMaterialScene(VARIPTR *Buffer, VARIPTR End) {
+    NUHSPECIAL Special;
+    char Name[128];
+    unsigned int shaders[5];
+    unsigned int flags;
+    NUMTL **pm;
+
+    if (PirakaScene == NULL) {
+        if (RequestPirakaCharacterIndx != 13) {
+            sprintf(Name, PirakaDonorName, ConvertIdToName(BodyMtlColourList, RequestPirakaCharacterIndx));
+            PirakaScene = NuGScnRead(Buffer, End, Name);
+        }
+        if (PirakaScene == NULL) {
+            return;
+        }
+    }
+    if (NuSpecialFind(PirakaScene, &Special, ConvertIdToName(BodyMtlColourList, RequestPirakaCharacterIndx), 0) != 0) {
+        BodyMtl[RequestPirakaCharacterIndx] = NuSpecialGetMtl(&Special, 0);
+        BodyMtl[RequestPirakaCharacterIndx]->sort_pri = 0xd2;
+        BodyMtl[RequestPirakaCharacterIndx]->attrib.alpha = 1;
+        flags = BodyMtl[RequestPirakaCharacterIndx]->shader_flags;
+        pm = &BodyMtl[RequestPirakaCharacterIndx];
+        shaders[0] = flags | 0x28000;
+        flags = shaders[0] & 0xffffffdf;
+        shaders[1] = flags | 0x400000;
+        shaders[2] = flags;
+        shaders[3] = ((*pm)->shader_flags & 0xfffd7fff) | 0x20;
+        shaders[4] = (*pm)->shader_flags | 0x428020;
+        CreateVariants3(*pm, shaders, 5);
+    }
+}
+
+// FUNCTION: BIONICLE 0x429420
+void ToyResidentManager::toyMoveRun() {
+    int Anim;
+
+    Anim = -1;
+    if (Game.GenFlags[0x63] != 0) {
+        switch (Anim_State) {
+        case 1:
+            if (DAT_00652cbc->CurrentCharacterSlot > 2) {
+                TheDownloadManager->Toy.SetBodyAnim(7, 0);
+                return;
+            }
+            TheDownloadManager->Toy.SetBodyAnim(0, 0);
+            return;
+        case 2:
+            TheDownloadManager->Toy.SetBodyAnim(8, 0);
+            return;
+        case 6:
+            TheDownloadManager->Toy.SetBodyAnim(0x4a, 0);
+            return;
+        case 7:
+            TheDownloadManager->Toy.SetBodyAnim(0x51, 0);
+            return;
+        case 4:
+            TheDownloadManager->Toy.SetBodyAnim(0x3c, 0);
+            return;
+        case 5:
+            TheDownloadManager->Toy.SetBodyAnim(0x43, 0);
+            return;
+        }
+    } else {
+        switch (Anim_State) {
+        case 1:
+            Anim = 0;
+            break;
+        case 2:
+            Anim = 8;
+            break;
+        case 6:
+            Anim = 0x4a;
+            break;
+        case 7:
+            Anim = 0x51;
+            break;
+        case 4:
+            Anim = 0x3c;
+            break;
+        case 5:
+            Anim = 0x43;
+            break;
+        }
+        RemapAnim(&Anim);
+        TheDownloadManager->Toy.SetBodyAnim(Anim, 0);
+    }
+}
+
+// FUNCTION: BIONICLE 0x426820
+void ToyResidentManager::toyAnmBeginIdle() {
+    if (DAT_00652cbc->IsConstracting == 0) {
+        Anim_State = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x426840
+void ToyResidentManager::toyAnmBeginRun(int type) {
+    if (DAT_00652cbc->IsConstracting == 0) {
+        switch (type) {
+        case 3:
+            Anim_State = 1;
+            break;
+        case 5:
+            Anim_State = 6;
+            break;
+        case 6:
+            Anim_State = 7;
+            break;
+        case 4:
+            Anim_State = 2;
+            break;
+        case 1:
+            Anim_State = 4;
+            break;
+        case 2:
+            Anim_State = 5;
+            break;
+        }
+        IdleTimer = 30.0f;
+        Parent->Face.LaserLookOff = 0;
+        Parent->Toy.WeaponAimOff = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x4268e0
+void ToyResidentManager::toyAnmBeginClimb(int state) {
+    switch (state) {
+    case 0:
+        Anim_State = 0xc;
+        break;
+    case 1:
+        Anim_State = 8;
+        break;
+    case 2:
+        Anim_State = 9;
+        break;
+    case 3:
+        Anim_State = 0xb;
+        break;
+    case 4:
+        Anim_State = 10;
+        break;
+    }
+    IdleTimer = 30.0f;
+    Parent->Face.LaserLookOff = 0;
+    Parent->Toy.WeaponAimOff = 0;
+}
+
+// FUNCTION: BIONICLE 0x426960
+void ToyResidentManager::toyAnmBeginJump() {
+    int Body;
+
+    if (Anim_State != 0x19 && Anim_State != 0x16 && DAT_00652cbc->TerrEdgeFlag != 0) {
+        Anim_State = 0x16;
+        IdleTimer = 30.0f;
+        if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+            Body = 0;
+        } else {
+            Body = 1;
+        }
+        BodyCharInst[Body]->cur_state.realtime = 0.0f;
+        if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+            Body = 0;
+        } else {
+            Body = 1;
+        }
+        BodyCharInst[Body]->cur_state.cycle_time = 0.0f;
+        Parent->Face.LaserLookOff = 1;
+        Parent->Toy.WeaponAimOff = 1;
+        if (DAT_00652cbc != NULL) {
+            DAT_00652cbc->JumpTargetId = DAT_00652cbc->AbilityTargetId;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x426ac0
+void ToyResidentManager::toyAnmBeginVortexJump() {
+    Anim_State = 0x1a;
+    IdleTimer = 30.0f;
+    Parent->Face.LaserLookOff = 1;
+    Parent->Toy.WeaponAimOff = 1;
+    PlaySfxById(JumpSfxId[0], (NUVEC *)&DAT_00652cbc->Pos);
+}
+
+// FUNCTION: BIONICLE 0x426b10
+void ToyResidentManager::toyAnmBeginConstract(int type) {
+    int slot;
+    int idx;
+    int correct_vfx;
+    CHARDEF *cd;
+    CHARVFXPOI *vfx_poi;
+
+    DAT_00652cbc->IsConstracting = 1;
+    DAT_00652cbc->BlockFireTimer = 0.25f;
+    switch (type) {
+    case 0:
+        Anim_State = 0x21;
+        break;
+    case 3:
+        Anim_State = 0x22;
+        break;
+    case 5:
+        Anim_State = 0x26;
+        break;
+    case 6:
+        Anim_State = 0x27;
+        break;
+    case 4:
+        Anim_State = 0x23;
+        break;
+    case 1:
+        Anim_State = 0x24;
+        break;
+    case 2:
+        Anim_State = 0x25;
+        break;
+    }
+    if (DAT_00652cbc == NULL || (slot = DAT_00652cbc->CurrentCharacterSlot) < 6) {
+        slot = DAT_00652cbc->CurrentCharacterSlot;
+        idx = slot;
+    } else {
+        idx = PirakaCharacterIndx;
+    }
+    if (idx >= 6) {
+        idx = 6;
+    }
+    correct_vfx = HandVFX[idx];
+    if (CurrentHandVFX != correct_vfx) {
+        cd = BodyCharInst[slot >= 6]->cd;
+        if (cd) {
+            CHARITERATOR iterator;
+            ((int *)&iterator)[0] = 0;
+            ((int *)&iterator)[1] = 0;
+            while (charbaseIteratePOIData(cd, charvfxPoiCB, &iterator, (void **)&vfx_poi) != 0) {
+                vfx_poi->id = correct_vfx;
+            }
+        }
+        CurrentHandVFX = correct_vfx;
+    }
+    Parent->Toy.WeaponAimOff = 1;
+}
+
+// FUNCTION: BIONICLE 0x426c80
+void ToyResidentManager::toyAnmBeginHero() {
+    Anim_State = 0x28;
+    Parent->Toy.WeaponAimOff = 1;
+}
+
+/* The spine's joints in the PC's order (PS2: SpineJointConversion). */
+// GLOBAL: BIONICLE 0x5fa528
+int SpineJointConversion[20] = {5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 0, 1, 2, 3, 4};
+
+/* The spine's joints by id (PS2: SpineTwinningList). */
+// GLOBAL: BIONICLE 0x5fa578
+NAMEID SpineTwinningList[21] = {
+    // STRING: BIONICLE 0x5c97d0
+    {0, "Tail1"},
+    // STRING: BIONICLE 0x5c97c8
+    {1, "Tail2"},
+    // STRING: BIONICLE 0x5c97c0
+    {2, "Tail3"},
+    // STRING: BIONICLE 0x5c97b8
+    {3, "Tail4"},
+    // STRING: BIONICLE 0x5c97b0
+    {4, "Tail5"},
+    // STRING: BIONICLE 0x5c97a8
+    {5, "Spine1"},
+    // STRING: BIONICLE 0x5c97a0
+    {6, "Spine2"},
+    // STRING: BIONICLE 0x5c9798
+    {7, "Spine3"},
+    // STRING: BIONICLE 0x5c9790
+    {8, "Spine4"},
+    // STRING: BIONICLE 0x5c9788
+    {9, "Spine5"},
+    // STRING: BIONICLE 0x5c977c
+    {10, "R_Spine1"},
+    // STRING: BIONICLE 0x5c9770
+    {11, "R_Spine2"},
+    // STRING: BIONICLE 0x5c9764
+    {12, "R_Spine3"},
+    // STRING: BIONICLE 0x5c9758
+    {13, "R_Spine4"},
+    // STRING: BIONICLE 0x5c974c
+    {14, "R_Spine5"},
+    // STRING: BIONICLE 0x5c9740
+    {15, "L_Spine1"},
+    // STRING: BIONICLE 0x5c9734
+    {16, "L_Spine2"},
+    // STRING: BIONICLE 0x5c9728
+    {17, "L_Spine3"},
+    // STRING: BIONICLE 0x5c971c
+    {18, "L_Spine4"},
+    // STRING: BIONICLE 0x5c9710
+    {19, "L_Spine5"},
+    {-1, NULL}};
+
+/* Which of BodyPartList's parts each of the 13 unique body parts hangs on (PS2: BodyPartRemapTable). */
+// GLOBAL: BIONICLE 0x5fa660
+int BodyPartRemapTable[13] = {0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6};
+
+/* The 13 unique body parts' names (PS2: UniqueBodyPartList). */
+// GLOBAL: BIONICLE 0x5fa698
+NAMEID UniqueBodyPartList[14] = {
+    {0, "Body"},
+    // STRING: BIONICLE 0x5c96c0
+    {1, "LeftUpperArm"},
+    // STRING: BIONICLE 0x5c96b0
+    {2, "RightUpperArm"},
+    // STRING: BIONICLE 0x5c96a0
+    {3, "LeftLowerArm"},
+    // STRING: BIONICLE 0x5c9690
+    {4, "RightLowerArm"},
+    // STRING: BIONICLE 0x5c9680
+    {5, "LeftUpperLeg"},
+    // STRING: BIONICLE 0x5c9670
+    {6, "RightUpperLeg"},
+    // STRING: BIONICLE 0x5c9660
+    {7, "LeftLowerLeg"},
+    // STRING: BIONICLE 0x5c9650
+    {8, "RightLowerLeg"},
+    // STRING: BIONICLE 0x5c9644
+    {9, "LeftHand"},
+    // STRING: BIONICLE 0x5c9638
+    {10, "RightHand"},
+    // STRING: BIONICLE 0x5c962c
+    {11, "LeftFoot"},
+    // STRING: BIONICLE 0x5c9620
+    {12, "RightFoot"},
+    {-1, NULL}};
+
+// FUNCTION: BIONICLE 0x424520
+void FaceResidentManager::PoiFaceSpineLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    TheDownloadManager->Face.SpineLinkMtx = *(VuMtx *)lmtx;
+}
+
+// FUNCTION: BIONICLE 0x425ba0
+void PoiToyHeadCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    TheDownloadManager->Toy.HeadPositionMtx[0] = *(VuMtx *)lmtx;
+}
+
+// FUNCTION: BIONICLE 0x425bc0
+void xPoiToyBodyBit(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
+    NuFParGetWord(Fp);
+    PoiInfo->data = (void *)ConvertNameToId(UniqueBodyPartList, Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x425d70
+void ToyResidentManager::xPoiToySpineLink(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
+    NuFParGetWord(Fp);
+    PoiInfo->data = (void *)ConvertNameToId(SpineTwinningList, Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x425bf0
+void PoiToyBodyBitCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    ToyResidentManager *Toy;
+    int Id;
+
+    Toy = &TheDownloadManager->Toy;
+    Id = (int)poi->data;
+    Toy->BodyPartMtxValid[Id] = 1;
+    Toy->BodyPartMtx[Id] = *(VuMtx *)lmtx;
+}
+
+// FUNCTION: BIONICLE 0x425c30
+void PoiToyWeaponCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    if (TheDownloadManager->Toy.BodyCharInst[0] != NULL) {
+        TheDownloadManager->Toy.WeaponPositionMtx[0] = *(VuMtx *)lmtx;
+    }
+}
+
+/* The idle variant chosen last (PS2: chosenAltIdle). */
+// GLOBAL: BIONICLE 0x5fa8f8
+static int chosenAltIdle = -1;
+
+extern char *DAT_0063a2cc;
+
+// FUNCTION: BIONICLE 0x42ac40
+void ToyResidentManager::toyMoveIdle() {
+    int Anim;
+    int PirakaAnimIdle;
+    int Sfx;
+    int Body;
+    int slot;
+    int chosen;
+
+    PirakaAnimIdle = 0;
+    if (Game.GenFlags[0x63] != 0) {
+        if (IdleTimer > 0.0f) {
+            chosenAltIdle = -1;
+            IdleTimer = IdleTimer - FRAMETIME;
+        }
+        chosen = chosenAltIdle;
+        if (IdleTimer <= 0.0f) {
+            if (chosen == -1) {
+                chosen = NuRandInt() & 3;
+                chosenAltIdle = chosen;
+            }
+            switch (chosen) {
+            case 0:
+                // STRING: BIONICLE 0x5c9964
+                Sfx = GetSfxId("screen_tap_idle");
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                SetBodyAnim(0x1f, 0);
+                break;
+            case 1:
+                // STRING: BIONICLE 0x5c9950
+                Sfx = GetSfxId("football_idle_01");
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                SetBodyAnim(0x26, 0);
+                break;
+            case 2:
+                // STRING: BIONICLE 0x5c828c
+                Sfx = GetSfxId("idle_asleep");
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                SetBodyAnim(0x2d, 0);
+                break;
+            case 3:
+                // STRING: BIONICLE 0x5c9944
+                Sfx = GetSfxId("scratching");
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                SetBodyAnim(0x34, 0);
+                break;
+            }
+            Parent->Face.LaserLookOff = 1;
+            Parent->Toy.WeaponAimOff = 1;
+            if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+                Body = 0;
+            } else {
+                Body = 1;
+            }
+            if (BodyCharInst[Body]->cur_state.cycle_time == 1.0f) {
+                IdleTimer = 30.0f;
+                Parent->Face.LaserLookOff = 0;
+                Parent->Toy.WeaponAimOff = 0;
+            }
+        } else {
+            Parent->Face.LaserLookOff = 0;
+            Parent->Toy.WeaponAimOff = 0;
+            if (DAT_00652cbc->ScopeOn != 0) {
+                SetBodyAnim(0x3b, 0);
+            } else {
+                SetBodyAnim(0x11, 0);
+            }
+        }
+        return;
+    }
+    Anim = -1;
+    if (IdleTimer > 0.0f) {
+        IdleLoadTimer = 0.0f;
+        chosenAltIdle = -1;
+        IdleTimer = IdleTimer - FRAMETIME;
+    }
+    chosen = chosenAltIdle;
+    if (IdleTimer <= 0.0f) {
+        if (chosen == -1) {
+            PirakaIdleTimer = 0.0f;
+            chosen = NuRandInt() & 3;
+            chosenAltIdle = chosen;
+            TheDownloadManager->Character.AllDone = 0;
+        }
+        if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+            slot = DAT_00652cbc->CurrentCharacterSlot;
+        } else {
+            slot = PirakaCharacterIndx;
+        }
+        Sfx = PirakaAnimIdle;
+        if (slot < 6) {
+            switch (chosen) {
+            case 0:
+                Sfx = GetSfxId("screen_tap_idle");
+                Anim = 0x1f;
+                break;
+            case 1:
+                Sfx = GetSfxId("football_idle_01");
+                Anim = 0x26;
+                break;
+            case 2:
+                Sfx = GetSfxId("idle_asleep");
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                Anim = 0x2d;
+                break;
+            case 3:
+                // STRING: BIONICLE 0x5c81f0
+                Sfx = GetSfxId("idle_scratching");
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                Anim = 0x34;
+                break;
+            }
+        } else if (*(int *)(DAT_0063a2cc + 0x1e8) == 0) {
+            // STRING: BIONICLE 0x5c9930
+            Sfx = GetSfxId("screen_grab_idle_01");
+            Anim = 0x1f;
+            PirakaAnimIdle = 1;
+        } else {
+            IdleTimer = 30.0f;
+        }
+        RemapAnim(&Anim);
+        if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
+            Body = 0;
+        } else {
+            Body = 1;
+        }
+        if (TheDownloadManager->Character.AllDone == 0) {
+            TheDownloadManager->BGPostRequest(0, 7, TheDownloadManager->Toy.BodyCurrentAttrib[Body]->Anim[Anim], Body);
+            Anim = 0x11;
+            RemapAnim(&Anim);
+            SetBodyAnim(Anim, 0);
+            return;
+        }
+        Parent->Face.LaserLookOff = 1;
+        Parent->Toy.WeaponAimOff = 1;
+        if (Sfx >= 0) {
+            SetSfxBit_On(Sfx);
+        }
+        if (IdleLoadTimer > 0.0f) {
+            Anim = 0x11;
+            IdleLoadTimer = IdleLoadTimer - FRAMETIME;
+            RemapAnim(&Anim);
+            SetBodyAnim(Anim, 0);
+            return;
+        }
+        if (Sfx >= 0 && IdleLoadTimer <= 0.0) {
+            PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+        }
+        if (BodyCharInst[Body]->cur_state.cycle_time == 1.0f) {
+            IdleTimer = 30.0f;
+            Parent->Face.LaserLookOff = 0;
+            Parent->Toy.WeaponAimOff = 0;
+        }
+    } else {
+        Parent->Face.LaserLookOff = 0;
+        Parent->Toy.WeaponAimOff = 0;
+        if (DAT_00652cbc->ScopeOn != 0) {
+            Anim = 0x3b;
+            RemapAnim(&Anim);
+        } else if ((DAT_00652cbc->Flags2 & 0x8000000) != 0) {
+            Anim = 0x8e;
+            RemapAnim(&Anim);
+        } else if (DAT_00652cbc->StrafeOn != 0) {
+            Anim = ((DAT_00652cbc->CurrentCharacterSlot == 6) - 1 & 7) + 0x11;
+            RemapAnim(&Anim);
+        } else {
+            Anim = 0x11;
+            RemapAnim(&Anim);
+        }
+    }
+    SetBodyAnim(Anim, 0);
+    if (PirakaAnimIdle != 0) {
+        IdleCamActive = 1;
+        if (PirakaIdleTimer > 0.4f && PirakaIdleTimer < 1.0f) {
+            IdleCamActive = 2;
+        } else if (PirakaIdleTimer >= 1.0f && PirakaIdleTimer < 8.5f) {
+            IdleCamActive = 3;
+        } else if (PirakaIdleTimer >= 8.5f) {
+            IdleCamActive = 4;
+        } else {
+            NuMtxCopy((NUMTX *)&IdleCamMtx, (NUMTX *)&DAT_00652cbc->CameraMtx);
+        }
+        PirakaIdleTimer = FRAMETIME + PirakaIdleTimer;
     }
 }
