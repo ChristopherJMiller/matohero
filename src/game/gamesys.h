@@ -323,7 +323,9 @@ struct GameSystem {
     /* 0x57c */ int SortPrioritySpecular;
     char pad_580[0x8];
     /* 0x588 */ int BuildInfo;
-    char pad_58c[0x18];
+    char pad_58c[0x8];
+    /* 0x594 */ int CreatureDbg; /* PS2 0x578: Creature::Display's switch (GenFlags[0xc]) */
+    char pad_598[0xc];
     /* 0x5a4 */ int DontUsePakFile; /* PC only, command line: charbaseInit's CB_DONTUSEPAKFILE; GameAI turns AiSysUsePackFile off */
     /* 0x5a8 */ int OnlyUsePakFile; /* PC only, command line: charbaseInit's CB_USEPAKFILE; GameAI's AiSysOnlyUsePakFile */
     /* 0x5ac */ int CreaturePhysics;
@@ -558,6 +560,7 @@ GS_OFFSET(SortPrioritySky, 0x574);
 GS_OFFSET(SortPriorityHorizon, 0x578);
 GS_OFFSET(SortPrioritySpecular, 0x57c);
 GS_OFFSET(BuildInfo, 0x588);
+GS_OFFSET(CreatureDbg, 0x594);
 GS_OFFSET(DontUsePakFile, 0x5a4);
 GS_OFFSET(OnlyUsePakFile, 0x5a8);
 GS_OFFSET(CreaturePhysics, 0x5ac);

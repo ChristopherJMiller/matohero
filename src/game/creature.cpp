@@ -8,6 +8,8 @@ typedef void (Creature::*AttackFn)(ATTACKINFO *Info, CREATUREATTACKDATA *Data, i
 typedef void (Creature::*MoveFn)();
 typedef int (Creature::*MoveAnimFn)();
 
+#include <stdarg.h>
+#include <stdio.h>
 #include "creature.h"
 
 extern "C" {
@@ -17,6 +19,8 @@ extern "C" {
 #include "nuportal.h"
 #include "nufloat.h"
 #include "nurndr.h"
+#include "nuqfnt.h"
+#include "numtl.h"
 #include "numem.h"
 #include "rtl/rtl.h"
 #include "nuvec.h"
@@ -1611,20 +1615,6 @@ void Creature::NidhikiMove() {
     NewDefaultMove();
 }
 
-// FUNCTION: BIONICLE 0x4141a0
-int Creature::RoodakaMoveAnim() {
-    if (CPad.strafe != 0) {
-        VuMtx &m = *(VuMtx *)&TERRCHAR(this).Mtx;
-        float dot = CPad.movedir.x * m.m[0][0] + CPad.movedir.z * m.m[0][2] + m.m[0][1] * 0.0f;
-
-        if (dot > 0.0f) {
-            return 6;
-        }
-        return 7;
-    }
-    return 1;
-}
-
 // FUNCTION: BIONICLE 0x409880
 void Creature::EvalAnimRoot(NUMTX *mtx, NUVEC *_t0, NUVEC *_t1, NUVEC *loc_off, float blend) {
     NUVEC RootDelta[2];
@@ -1790,6 +1780,7 @@ void Creature::UpdateHitTargets() {
     }
 }
 
+extern NUQFNT *DAT_006524f0;
 extern float DAT_0069a9e0; /* ONEOVERFRAMETIME */
 extern float CALCPOW_0_1f;
 
@@ -2599,6 +2590,151 @@ extern int DAT_0063fd10; /* Creature::EvalMtxCount */
 typedef char CharInstCheck_terr_r[(int)&((CHARINST *)0)->terr_r == 0x150 ? 1 : -1];
 typedef char CharInstCheck_terr_sy[(int)&((CHARINST *)0)->terr_sy == 0x154 ? 1 : -1];
 
+/* PS2: statics of creature.cpp (DRAWJOINTS and the JointBase pair are in .bss on the PC). */
+// GLOBAL: BIONICLE 0x5f9a84
+int LOOKJOINTS = 1;
+// GLOBAL: BIONICLE 0x63fd2c
+int DRAWJOINTS;
+// GLOBAL: BIONICLE 0x63fd30
+float JointBaseY;
+// GLOBAL: BIONICLE 0x63fd34
+float JointBaseX;
+
+#define LJD ((LOOKJOINTDATA *)lookjoint->Data)
+
+// FUNCTION: BIONICLE 0x40a210
+void Creature::JointLookAt(CHARINST *i, NUMTX *WT, CREATURELOOKJOINT *lookjoint) {
+    VuMtx mWT;
+    NUMTX mRotY;
+    NUMTX mRotX;
+    VuVec LookPos;
+    VuVec Axis;
+    VuVec Origin;
+    short AngY;
+    short AngX;
+    float fMag;
+
+    mWT = *(VuMtx *)WT;
+    if (DRAWJOINTS != 0) {
+        Origin.x = 0.0f;
+        Origin.y = 0.0f;
+        Origin.z = 0.0f;
+        Origin.w = 1.0f;
+        NuVecMtxTransform((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)&mWT);
+        NuVecMtxTransform((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)&TERRCHAR(this).Mtx);
+        Axis.x = 1.0f;
+        Axis.y = 0.0f;
+        Axis.z = 0.0f;
+        Axis.w = 1.0f;
+        NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&mWT);
+        NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&TERRCHAR(this).Mtx);
+        DrawDebugLine(&Origin, &Axis, 0xff000040, 0, 2, 2500.0f);
+        Axis.x = 0.0f;
+        Axis.y = 1.0f;
+        Axis.z = 0.0f;
+        Axis.w = 1.0f;
+        NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&mWT);
+        NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&TERRCHAR(this).Mtx);
+        DrawDebugLine(&Origin, &Axis, 0xff004000, 0, 2, 2500.0f);
+        Axis.x = 0.0f;
+        Axis.y = 0.0f;
+        Axis.z = 1.0f;
+        Axis.w = 1.0f;
+        NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&mWT);
+        NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&TERRCHAR(this).Mtx);
+        DrawDebugLine(&Origin, &Axis, 0xff400000, 0, 2, 2500.0f);
+    }
+    if (ai_facepos != NULL && LOOKJOINTS != 0) {
+        if (LJD->Ang > LookAng) {
+            LookAng = (short)LJD->Ang;
+        }
+        *(NUVEC *)&LookPos = *ai_facepos;
+        if (DRAWJOINTS != 0) {
+            DrawDebugSphere3(&LookPos, 1.0f, NuRandInt(), 1, 2, 2500.0f);
+        }
+        NuVecInvMtxTransform((NUVEC *)&LookPos, (NUVEC *)&LookPos, (NUMTX *)&TERRCHAR(this).Mtx);
+        NuVecInvMtxTransform((NUVEC *)&LookPos, (NUVEC *)&LookPos, (NUMTX *)&mWT);
+        VU_MAGNITUDE(LookPos, fMag);
+        if (DRAWJOINTS != 0) {
+            Origin.x = LookPos.x;
+            Origin.y = LookPos.y;
+            Origin.z = LookPos.z;
+            Origin.w = LookPos.w;
+            NuVecMtxTransform((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)&mWT);
+            NuVecMtxTransform((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)&TERRCHAR(this).Mtx);
+            DrawDebugSphere3(&Origin, 1.0f, NuRandInt(), 1, 2, 2500.0f);
+        }
+        if (LJD->Type == 0) {
+            AngY = (short)(int)((float)NuAtan2D(-LookPos.x, -LookPos.z) * LJD->InitialLookY);
+            AngX = (short)(int)((float)NuAtan2D(LookPos.y, fMag) * LJD->InitialLookX);
+            AngY += (unsigned short)((short)LJD->BaseAngY - (short)(int)(JointBaseY * -182.04445f));
+            AngX += (unsigned short)((short)LJD->BaseAngX - (short)(int)(JointBaseX * -182.04445f));
+            if (AngY > LJD->Ang) {
+                AngY = (short)LJD->Ang;
+            }
+            if (AngY < -LJD->Ang) {
+                AngY = -(short)LJD->Ang;
+            }
+            if (AngX > LJD->Ang) {
+                AngX = (short)LJD->Ang;
+            }
+            if (AngX < -LJD->Ang) {
+                AngX = -(short)LJD->Ang;
+            }
+            NewSeekHalfLife(&lookjoint->AngY, AngY, *LJD->InitialSeekY);
+            NewSeekHalfLife(&lookjoint->AngX, AngX, *LJD->InitialSeekX);
+            NuMtxSetRotationY(&mRotY, lookjoint->AngY);
+            NuMtxMul(WT, &mRotY, WT);
+            NuMtxSetRotationX(&mRotX, lookjoint->AngX);
+            NuMtxMul(WT, &mRotX, WT);
+        }
+        if (LJD->Type == 1) {
+            AngY = (short)(int)((float)NuAtan2D(LookPos.z, LookPos.y) * LJD->InitialLookY);
+            AngX = (short)(int)((float)NuAtan2D(-LookPos.x, fMag) * LJD->InitialLookX);
+            AngX += (unsigned short)((short)LJD->BaseAngX - (short)(int)(JointBaseX * -182.04445f));
+            AngY += (unsigned short)((short)LJD->BaseAngY - (short)(int)(JointBaseY * -182.04445f));
+            NewSeekHalfLife(&lookjoint->AngY, AngY, *LJD->InitialSeekY);
+            NewSeekHalfLife(&lookjoint->AngX, AngX, *LJD->InitialSeekX);
+            NuMtxSetRotationX(&mRotY, lookjoint->AngY);
+            NuMtxMul(WT, &mRotY, WT);
+            NuMtxSetRotationZ(&mRotX, lookjoint->AngX);
+            NuMtxMul(WT, &mRotX, WT);
+        }
+        if (DRAWJOINTS != 0) {
+            mWT = *(VuMtx *)WT;
+            Origin.x = 0.0f;
+            Origin.y = 0.0f;
+            Origin.z = 0.0f;
+            Origin.w = 1.0f;
+            NuVecMtxTransform((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)&mWT);
+            NuVecMtxTransform((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)&TERRCHAR(this).Mtx);
+            Axis.x = 1.0f;
+            Axis.y = 0.0f;
+            Axis.z = 0.0f;
+            Axis.w = 1.0f;
+            NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&mWT);
+            NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&TERRCHAR(this).Mtx);
+            DrawDebugLine(&Origin, &Axis, 0xff0000ff, 0, 2, 2500.0f);
+            Axis.x = 0.0f;
+            Axis.y = 1.0f;
+            Axis.z = 0.0f;
+            Axis.w = 1.0f;
+            NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&mWT);
+            NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&TERRCHAR(this).Mtx);
+            DrawDebugLine(&Origin, &Axis, 0xff00ff00, 0, 2, 2500.0f);
+            Axis.x = 0.0f;
+            Axis.y = 0.0f;
+            Axis.z = 1.0f;
+            Axis.w = 1.0f;
+            NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&mWT);
+            NuVecMtxTransform((NUVEC *)&Axis, (NUVEC *)&Axis, (NUMTX *)&TERRCHAR(this).Mtx);
+            DrawDebugLine(&Origin, &Axis, 0xffff0000, 0, 2, 2500.0f);
+        }
+    }
+}
+
+#undef LJD
+
 // FUNCTION: BIONICLE 0x40c060
 void Creature::JointLookAtCallback(CHARINST *i, NUMTX *mtx, void *Data) {
     ((CREATURELOOKJOINT *)Data)->Owner->JointLookAt(i, mtx, (CREATURELOOKJOINT *)Data);
@@ -2621,6 +2757,64 @@ extern float CALCPOW_0_5f;
 extern float CALCPOW_0_2f;
 
 #define RTLD ((RTLDATA *)RtlDataMem)
+
+// FUNCTION: BIONICLE 0x40af80
+void Creature::SetShadow(RTLDATA *RtlLights, int always) {
+    VuVec pos;
+
+    if (Game.GenFlags[0x88] != 0) {
+        DAT_006517c0->SetDefaultComplexShadows();
+        return;
+    }
+    if (Flying == 0 && !(TERRCHAR(this).Height > 2.0f)) {
+        if (RtlLights->shadow_intensity >= 1.0f) {
+            *(NUVEC *)&pos = RtlLights->shadow_dir;
+        } else if (RtlLights->shadow_intensity != 0.0f) {
+            NuVecLerp((NUVEC *)&pos, &RtlLights->shadow_dir, (NUVEC *)&DAT_006517c0->DefaultShadowLightDir, RtlLights->shadow_intensity);
+            pos.Normalise();
+        } else {
+            pos = DAT_006517c0->DefaultShadowLightDir;
+        }
+        if (CharInst != NULL) {
+            if (cdata->NoShadow != 0) {
+                CharInst->disable_shadow = 1;
+            } else {
+                CharInst->disable_shadow = 0;
+            }
+        }
+        VuVec dv = GetFootPos();
+
+        NuCameraTransformScreenClip((NUVEC *)&dv, (NUVEC *)&dv, 1, 0);
+        if (!(dv.z < 0.3f)) {
+            float f;
+
+            f = dv.x;
+            *(int *)&dv.x = *(int *)&f & 0x7fffffff;
+            f = dv.y;
+            *(int *)&dv.y = *(int *)&f & 0x7fffffff;
+            if (dv.x > dv.y) {
+                dv.y = dv.x;
+            }
+            if (!(dv.y < 1.0f) && always == 0) {
+                if (dv.y < 1.2f) {
+                    float a = (1.2f - dv.y) * 5.0f;
+                    NuRndrShadowDirCol((NUVEC *)&pos, (int)(a * 32.0f) << 24, DAT_006517c0->DefaultShadowFadeDist, DAT_006517c0->DefaultShadowFadeFar);
+                    return;
+                }
+                if (CharInst != NULL) {
+                    CharInst->disable_shadow = 1;
+                }
+                NuRndrShadowDirCol((NUVEC *)&pos, 0, DAT_006517c0->DefaultShadowFadeDist, DAT_006517c0->DefaultShadowFadeFar);
+                return;
+            }
+            NuRndrShadowDirCol((NUVEC *)&pos, 0x20000000, DAT_006517c0->DefaultShadowFadeDist, DAT_006517c0->DefaultShadowFadeFar);
+            return;
+        }
+    }
+    if (CharInst != NULL) {
+        CharInst->disable_shadow = 1;
+    }
+}
 
 // FUNCTION: BIONICLE 0x40b210
 void Creature::Render() {
@@ -2777,6 +2971,138 @@ void Creature::Render() {
     if (Game.GenFlags[0x82] != 0) {
         DrawDebugSphere3(&MTXPOS(MagnetisedMtx), 1.0f, NuRandInt(), 1, 3, 2500.0f);
     }
+}
+
+// FUNCTION: BIONICLE 0x40b990
+void Creature::PostRender() {
+    nuhgobjevalanimblendrootfn *fn;
+
+    if (GlassMtl[0] != NULL && GlassAlpha > 0.0f && Game.LevelTime > DamageFlashTime) {
+        DAT_006517c0->SetLights(&RTLD->cols[0], &RTLD->dirs[0], &RTLD->cols[1], &RTLD->dirs[1], &RTLD->cols[2], &RTLD->dirs[2], (NUVEC *)&RTLD->amb, &RTLD->specular_dir, RTLD->specular_intensity);
+        fn = CharInst->rootfn;
+        CharInst->rootfn = NULL;
+        NuSpecialForceMtl(GlassMtl[0]);
+        charbaseRenderInst(CharInst, NULL, (NUMTX *)EvalMtxArray, &EvalLayerMask, 0);
+        if (GlassMtl[1] != NULL && RequiresReflection != 0) {
+            NuSpecialForceMtl(GlassMtl[1]);
+            if (TERRCHAR(this).Height >= 0.0f) {
+                NUVEC dirs[3];
+
+                NuMemMove(dirs, RTLD->dirs, 0x24);
+                dirs[0].y = dirs[0].y * -1.0f;
+                dirs[1].y = dirs[1].y * -1.0f;
+                dirs[2].y = dirs[2].y * -1.0f;
+                DAT_006517c0->SetLights(&RTLD->cols[0], &dirs[0], &RTLD->cols[1], &dirs[1], &RTLD->cols[2], &dirs[2], (NUVEC *)&RTLD->amb, &RTLD->specular_dir, RTLD->specular_intensity);
+                if (Game.GenFlags[0x49] == 0) {
+                    NuRndrShadowDirCol((NUVEC *)&v000, 0, 0.0f, 0.0f);
+                }
+                charbaseRenderInst(CharInst, (NUMTX *)&ReflectionMtx, (NUMTX *)EvalMtxArray, &EvalLayerMask, 0);
+            }
+        }
+        CharInst->rootfn = fn;
+        NuSpecialForceMtl(NULL);
+    }
+}
+
+/* Debug text at (x, y) on a shaded background; origin 1 right-aligns, 2 centres. */
+// FUNCTION: BIONICLE 0x40bb90
+void DbgPrint(int x, int y, int origin, unsigned int colour, char *fmt, ...) {
+    char text[1024];
+    int len;
+    int h;
+    va_list args;
+
+    va_start(args, fmt);
+    vsprintf(text, fmt, args);
+    len = (int)NuQFntPrintLenU(DAT_006524f0, text);
+    va_end(args);
+    switch (origin) {
+    case 1:
+        x = x - len;
+        break;
+    case 2:
+        x = x - (len >> 1);
+        break;
+    }
+    h = (int)NuQFntHeight(DAT_006524f0);
+    NuRndrRect2di(x, y, len + 0x40, h, colour, numtl_defaultmtl2d);
+    NuQFntSet(DAT_006524f0);
+    y = y + (int)NuQFntBaseline(DAT_006524f0);
+    NuQFntMove(DAT_006524f0, (float)x, (float)y, 0.0f);
+    NuQFntPrintU(DAT_006524f0, text);
+}
+
+// GLOBAL: BIONICLE 0x5f9a8c
+float CreatureDbgScale = 0.75f;
+
+// FUNCTION: BIONICLE 0x40bd30
+void Creature::Display() {
+    int dy;
+    int x;
+    int y;
+    char *action_name;
+    VuVec LocalPos;
+    VuVec Temp;
+
+    Game.CreatureDbg = Game.GenFlags[0xc] != 0;
+    NuQFntPushPrintMode(2);
+    NuQFntPushCoordinateSystem((NUQFNT_CSMODE)1);
+    NuQFntSet(DAT_006524f0);
+    NuQFntSetScale(DAT_006524f0, CreatureDbgScale, CreatureDbgScale);
+    NuQFntSetColour(DAT_006524f0, 0x80808080);
+    dy = (int)NuQFntHeight(DAT_006524f0);
+    if (Game.CreatureDbg != 0) {
+        GameDebug.DrawEnabled = 1;
+    }
+    /* the default action name is set between the first two tests (the comma keeps the original's scheduling) */
+    if (Game.CreatureDbg == 1 && (action_name = "None", on_screen != 0) && (ApiFlags & 0x1000) != 0 && ApiDead == 0) {
+        LocalPos.x = GetPos().x;
+        LocalPos.y = GetPos().y - TERRCHAR(this).RadiusOffset.y;
+        LocalPos.z = GetPos().z;
+        LocalPos.w = GetPos().w;
+        NuCameraTransformScreen((NUVEC *)&Temp, (NUVEC *)&LocalPos, 1, 0);
+        if (Temp.z > 0.3f) {
+            x = (int)Temp.x << 4;
+            y = (int)Temp.y << 3;
+            // STRING: BIONICLE 0x5c86fc
+            DbgPrint(x, y, 2, 0, "script %s", *(char **)(ai_aiscript + 8));
+            y += dy;
+            // STRING: BIONICLE 0x5c86f0
+            DbgPrint(x, y, 2, 0, "state %s", *(char **)((char *)ai_aistate + 0x18));
+            y += dy;
+            if (ai_aiactionlnk != NULL && *(char ***)((char *)ai_aiactionlnk + 0x10) != NULL) {
+                action_name = **(char ***)((char *)ai_aiactionlnk + 0x10);
+            }
+            // STRING: BIONICLE 0x5c86e4
+            DbgPrint(x, y, 2, 0, "action %s", action_name);
+            y += dy;
+            if (CharInst != NULL && CharInst->cur_state.group != NULL) {
+                // STRING: BIONICLE 0x5c86dc
+                char *locked = " LOCKED";
+
+                if (!(CharInst->cur_state.lock_before_time > CharInst->cur_state.cycle_time)) {
+                    // STRING: BIONICLE 0x5c86d9
+                    locked = "";
+                }
+                // STRING: BIONICLE 0x5c86c8
+                DbgPrint(x, y, 2, 0, "%s (%s)%s t:%.2f", CharInst->cd->text_base + CharInst->cur_state.group->name, CharInst->cd->text_base + CharInst->cur_state.entry->name, locked, (double)CharInst->cur_state.cycle_time);
+                y += dy;
+            }
+            if (CharInst != NULL && CharInst->next_state.group != NULL) {
+                char *locked = " LOCKED";
+
+                if (!(CharInst->next_state.lock_before_time > CharInst->next_state.cycle_time)) {
+                    locked = "";
+                }
+                DbgPrint(x, y, 2, 0, "%s (%s)%s t:%.2f", CharInst->cd->text_base + CharInst->next_state.group->name, CharInst->cd->text_base + CharInst->next_state.entry->name, locked, (double)CharInst->next_state.cycle_time);
+                y += dy;
+            }
+            // STRING: BIONICLE 0x5c86b8
+            DbgPrint(x, y, 2, 0, "AnimTurn %d(%d)", AnimTurn, AnimTurnPrev);
+        }
+    }
+    NuQFntPopCoordinateSystem();
+    NuQFntPopPrintMode();
 }
 
 #undef RTLD

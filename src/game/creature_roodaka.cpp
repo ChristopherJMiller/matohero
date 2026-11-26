@@ -1,6 +1,5 @@
 /* game/creature_roodaka.cpp (PC 0x414200; PS2: Bionicle.ps2/creature_roodaka.cpp): Roodaka's move
- * function, a spline-following jump around the arena's centre spline. (RoodakaMoveAnim, 0x4141a0,
- * is still in creature.cpp.) */
+ * function, a spline-following jump around the arena's centre spline. (with RoodakaMoveAnim, 0x4141a0.) */
 
 #include "creatureboss.h"
 #include "gameai.h"
@@ -16,6 +15,26 @@ static float fJumpTime;
 static float fJumpStart;
 // GLOBAL: BIONICLE 0x6488c8
 static float fJumpEnd;
+
+// FUNCTION: BIONICLE 0x4141a0
+int Creature::RoodakaMoveAnim() {
+    VuVec vDir;
+    VuMtx &m = *(VuMtx *)&TERRCHAR(this).Mtx;
+
+    if (CPad.strafe != 0) {
+        float fx = CPad.movedir.x;
+        float fz = CPad.movedir.z;
+        vDir.x = fx;
+        vDir.y = 0.0f;
+        vDir.z = fz;
+        float fDot = m.m[0][0] * vDir.x + m.m[0][1] * vDir.y + m.m[0][2] * vDir.z;
+        if (fDot > 0.0f) {
+            return 6;
+        }
+        return 7;
+    }
+    return 1;
+}
 
 // FUNCTION: BIONICLE 0x414200
 void Creature::RoodakaMove() {

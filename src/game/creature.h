@@ -187,7 +187,8 @@ struct GameProgress;
 /* One of a creature's look-at joints (PS2: LOOKJOINT; the data is a LOOKJOINTDATA of lev.h). */
 struct CREATURELOOKJOINT {
     /* 0x0 */ void *Data;
-    char pad_4[4];
+    /* 0x4 */ short AngX; /* the angles the joint has turned to (eased towards the target) */
+    /* 0x6 */ short AngY;
     /* 0x8 */ Creature *Owner;
 };
 
@@ -276,7 +277,9 @@ struct Creature {
     char pad_98[0x10];
     /* 0x0a8 */ void *ai_base_aiscript; /* ai.processor.base_aiscript */
     /* 0x0ac */ char *ai_aiscript; /* AISCRIPT *: its scriptparams[k].name at 0x18 + 8 * k */
-    char pad_0b0[0xbc - 0xb0];
+    /* 0x0b0 */ struct AISTATE_s *ai_aistate; /* ai.processor.aistate */
+    /* 0x0b4 */ struct nulistlnk_s *ai_aiactionlnk; /* an AIACTION (its link is first) */
+    char pad_0b8[0xbc - 0xb8];
     /* 0x0bc */ float ai_scriptparams[4];
     char pad_0cc[0x158 - 0xcc];
     /* The AI packet's (AIPACKET) tail, from 0xa8 (ai_base_aiscript is its processor's). */
