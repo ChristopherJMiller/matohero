@@ -2239,6 +2239,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       into `0x49ef90`). tools/hook.py now maps unannotated functions in a stub file
       (`src/stubs/0xADDR.*`) to that address (folded aliases next to a STUB).
 
+- [x] `game/help.cpp` and `game/jiggy.cpp` (a Sonnet worker): both complete, 15 exact.
+      help.o `0x464c60`–`0x467180` (`Help`, vtable `0x5d26a8`, `TheHelp` `0x6509b8`, was a
+      placeholder): `Initialise`, `Reset`, `Render` (every frame), the constructor exact;
+      `GenAbility` 88% (an inlined VuVec copy: x/y through the x87, z/w as ints),
+      `Process` 72%, `ProcessHints` 71% (6.5 KB, registers), the destructor 83% (vtable
+      operand). jiggy.o `0x467180`–`0x467a3a` (`JiggyManager`, vtable `0x5d2a30`,
+      `TheJiggyManager` `0x6509d4`): all exact but `AddJiggy` 89% and the destructor;
+      `ExitLevel` is the exe-wide `this->Reset(); ret 8` at `0x48a020` (unannotated in
+      jiggy.cpp). `0x48e960` `NormaliseRow` (static, 5 callers) is in jiggy.cpp.
+      `0x467a40`/`0x467a70` write `Lev`/`CurrentLight`: lev.o's, unwritten.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

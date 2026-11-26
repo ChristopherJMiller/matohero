@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Locals in disjoint blocks share frame space; the same locals at function level don't**
+  (`Help::Initialise`: a block-scoped `Splines[16]` and `Name[64]`, 0x40 smaller frame).
+- **`a * 16384.0f + 16384.0f` folds to `(a + 1) * 16384`**; `(a * 16384.0f) + 16384.0f`
+  keeps `fmul; fadd` (`JiggyManager::Process`).
+- **A function's zero-initialised statics go to .bss and unreferenced ones are dropped**, so
+  the PC's .bss order isn't the PS2's; initialised ones stay in .data in PS2 order
+  (`Help::ProcessHints`).
 - **A pointer-to-member of a class that is incomplete where the typedef is formed is 16 bytes**
   and tables of them get dynamic initialisers: form the typedef and table before the header
   that completes the class (creaturedata.cpp's attack/move tables).
