@@ -2771,6 +2771,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       still padding. New data stubs: `FaceAnimNames` `0x5f96d0`, `ToyWeapAnimList`
       `0x5f9230`.
 
+- [ ] `game/player.cpp` part 8 (a Sonnet worker): `ProcessGoldMode` exact; `ProcessZoom` 95%
+      (it calls our copy of jiggy.cpp's folded static `NormaliseRow` `0x48e960`: share it
+      in a header), `ProcessAbilityTrigger` 87%, `ProcessDeath` `0x499150` 79%; all three run
+      in the game with `hook.py --also` (419 calls each; the level plays). `FPSPlayer::Target`
+      is a real `TargetInfo` (0x890). New stubs: `SoundManager::PlayGoldMusic` `0x4a0b00`,
+      `LevelManager::CollideAbilityTrigger` `0x473230`. Left: `ProcessAutoLook` `0x48f940`,
+      `Terrain` `0x48ff30`, `ProcessTarget` `0x490ae0`, `ProcessMove` `0x494fb0`, then
+      `Process` `0x4995b0` (2.4 KB, 60 calls; Ghidra can't decompile it).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

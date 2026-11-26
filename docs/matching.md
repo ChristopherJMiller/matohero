@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Switch case bodies are emitted in source order**: the jump table's target order gives the
+  original's case order (6, 1, 2, 0 in `ProcessAbilityTrigger`: 73% to 84%).
+- **An inlined member whose parameter lives in a stack slot** (`SetHealth` with a float) is a
+  `static __inline` helper taking the object and a by-value float (`ProcessGoldMode`: 87% to
+  exact).
 - **A file-`static` global whose address is never taken lets MSVC move loads above stores to
   it**; making it non-static restored the original's order (`fnCharAttribFace` 98% to exact).
 - **`p->Arr[i].f` with `Arr` a real member folds the array offset into each field access**
