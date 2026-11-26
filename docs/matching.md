@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Any new member in VuVec.h, even a declaration, shifts the Dyno contact files' matches**
+  (`GetManifoldTerrainBox` 92.1% to 91.3%): use a subclass or a local type (`PushVec`).
+- **An accessor the original expands in one caller only**: a local `static __forceinline`
+  copy there, not `inline` on the shared definition (`ManageAICreatures`' set accessors).
 - **A flag-less scalar deleting thunk (`call dtor; mov eax, esi; ret 4`)** comes from an empty
   `static void operator delete(void *)` on the class (`FrontEnd`, `0x4388f0`).
 - **Inlined cleanup touching several sub-objects wants a local pointer per sub-object**

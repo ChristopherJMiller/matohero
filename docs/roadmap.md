@@ -2376,6 +2376,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       real `CutSceneInfo`. Left: `MapRoomStuff::Process` `0x4305f0` (3.6 KB, stub), the
       `0x42f750` `MtxMul` helper, `CShopRoom::Process` 91%, `GetHintTextCost` 80%.
 
+- [ ] `game/creaturemgr.cpp` part 3 (a Sonnet worker): every stub replaced. Exact:
+      `NewCreature` `0x41ab60` (a PC-only allocator helper; ran in the smoke test),
+      `AddDynamicCreature`, `SpawnList::Add` `0x41aa80`, `CreatureSounds::AttachSounds`
+      (`NuMemMove`). Written: `ProcessPush` 84%, `ManageAICreatures` 61% (functionally
+      complete), `AddDynamicSplineCreature` 61%, the three LOS functions 32–40% (the
+      original's direction-vector temporaries; frame 0x84 vs 0x54). creature.h: a class
+      `operator new` (from `CreatureList::memblk`, cleared), `PushVec : VuVec` (the
+      out-of-line `-=` `0x405710`), named fields with checks. New stubs for the creature's
+      constructor `0x40ee60`, `ResetDynamicCreature`, `CreatureList::Add`,
+      `ApplyContactDamage`, `ManageAiState`, `ResetAICreature`. Left: the part 2
+      near-misses; raw FPSPlayer/LevelManager offsets.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
