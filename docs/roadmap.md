@@ -2574,6 +2574,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `DrawLaser`, `ProcessLink`, `HoldWeaponTwoHands`. Follow-up: charbase.h's `charinst_s`
       is 0x14 off before its 0x1e0 field (Toy `RenderCharInst` uses a raw cast).
 
+- [ ] Game near-miss pass 4 (a Sonnet worker, 150 functions at 85–99.9%, the top ~60 worked):
+      5 exact (`Brutaka_Hide`, `GUI_GetHintCurrent`, `GetCharacterGoalSpeed` (the two speed
+      cases were swapped), `cbEdWeaponList`, `CanSeeOpponent`), `GUI_ToggleWidescreen`
+      effective; 43 already effective. Open: the six boss `*Process` functions (Nidhiki,
+      Sidorak, Lerahk, Panrahk, Rahkshi, Vorahk, 83–87%) get an `ebp` frame where the
+      original is `esp`-based: only with both `AiSys = ai_system` and `AiPacket = ai_packet`
+      present, with the inline asm writing `fMag` over the first argument's slot; five
+      `*_ProcessConstraction` (89–98%) differ only in the first `jp` target; the five
+      `TauntOpponent`s (89%) are a register shuffle. Not reached: below ~85.7%.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

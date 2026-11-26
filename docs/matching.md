@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`g++` comes out as `inc [g]` when nothing else is stored after it**; the original's
+  load/inc/store came from `Timer = -1.0f; SubPhase++;` (the other store first):
+  `Brutaka_Hide` 94% to exact.
+- **Look-alike functions can use swapped fields** (`WALKSPEED` 0x18 / `RUNSPEED` 0x1c): read
+  the offsets in the diff before changing the logic (`GetCharacterGoalSpeed`).
 - **`memset(&x, 0, sizeof x)` keeps zero stores that field-by-field zeroing loses** to
   dead-store elimination when fields are assigned after (`DieExplode` 36% to 58%).
 - **Ghidra's function list misses small real functions** (`0x426490`, `0x429400`): check the
