@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A constant argument pushed after an inner call means the inner call was its own
+  statement**: `size = NuFileLoadBuffer(...); NuMemFileOpen(mem, size, 0)` (`0x49f990`).
+- **`mov ecx, [global]; mov [member], ecx` is a float memory-to-memory copy**: assign the
+  global straight to the member; a local in between gives `fld`/`fstp`
+  (`ProcessDebugStuff`).
+- **`(float)unsigned` shows as `fild; test; jge; fadd [2^32]`** (`ProcessDebugStuff`).
 - **A flat sum of three products compiles to one of three fixed term orders, whatever the
   source order**: only the bracketing changes it (`NuVecMtxTransformArrayPC`).
 - **A hand-aligned `char buf[N]` triggers the /GS cookie; `int buf[N/4]` doesn't**

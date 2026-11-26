@@ -3019,6 +3019,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       (1875), `0x55ade0` (1499), `0x53d300` (731), stubs `PCStencilCylinder` `0x556230`
       (4251) and `PCRndrDrawItemSkin` `0x558f50` (3232).
 
+- [ ] Game stubs part 3 (a Sonnet worker, 17 of 24): exact: `CreatureManager::GotLOS`
+      `0x4059e0` (430 calls), `GuiMemBuf::MemAllocCall`, the `CutSceneManager` constructor
+      (cutscn.h: `CutCamera` is a real `BaseCamera` member at 0x10), new globalalloc.cpp
+      (`InitGlobalAllocator`, `AllocMem16`), `RadarManager::AddBlip(SHOOTABLE *)`/
+      `(ABILITYTRIGGER *)`, the condensed-CFG reader `0x49f990`,
+      `ShootableUsesSpecialObj`, `ShowUnlockMessage`, `InitHardwareSFX` (the 326-entry
+      music table `0x605c50`), `InputCreateCallback` `0x401f20` (the default bindings),
+      `MapRoomStuff::BGLoadCallback` `0x42fb40`. Written, run with `--also` (the level
+      plays): `BgLoadCutScene` 98% (effective), `MidSpecialMove` 98%,
+      `CollideWithContextMovement` 87% (431 calls), `ProcessDebugStuff` 76% (1,541),
+      `SetLocatorInFov` 66%, `MapRoomStuff::Process` 57% (431; only partly checked against
+      the listing), `LoadWeaponCutscenes` 36%. Left: `RegisterShootableSingle` `0x47d770`,
+      `DrawDebugDraw` `0x421ec0`, and the parked `CreateInstPuzzleByName`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
