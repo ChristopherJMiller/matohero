@@ -2780,6 +2780,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `Terrain` `0x48ff30`, `ProcessTarget` `0x490ae0`, `ProcessMove` `0x494fb0`, then
       `Process` `0x4995b0` (2.4 KB, 60 calls; Ghidra can't decompile it).
 
+- [ ] Unmarked game functions part 3 (`0x499200` up, a Sonnet worker): all 46 data-pointer
+      hits classified, 47 more exact. New files: radar.cpp (`RadarManager::Process` 448
+      calls, `BeginLevel`, `ExitLevel`, the destructor, `RadarBlipList`), soundmgr.cpp
+      (VTABLE `0x5d86b0`; `ProcessEvenWhenPaused` 1,700 calls), vfx_callbacks.cpp
+      (`callback_list` `0x607860`: `fnShockwave`, `fnTremor`, `fnGetNumGameFuncs` exact,
+      `fnFlashScreen` 96%, run with `--also`). SceneManager (VTABLE `0x5d56d0`): `Process`,
+      `Render` (1,700 calls), `Reset`, `ExitLevel`, `LoadLevelData`, the `xMax*` handlers of
+      the now-real `cfgtab_Global` (lev.cpp). readcfg.cpp: the seven `x*` include thunks
+      (bare `jmp`s), `readcfgIncludeCtx`, `ParseCFGCtx`, the real `cfgtab_Include` (11
+      entries). things.cpp: `edTiming*` and `edTimingDesc`. `0x4b1b70` was `ResetBullets`;
+      `WeaponManager::Reset` is `0x4b4490`. Stubs left: `DefineLevel` `0x46ba60`,
+      `SceneManager::Initialise`/`ProcessBodies`/`ProcessShockWaves`,
+      `SoundManager::ProcessLevelMusic` `0x4a0dd0`, `RigidBodyPool::Reset`/`Clear`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
