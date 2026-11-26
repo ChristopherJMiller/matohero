@@ -2557,6 +2557,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x48b570` (2.3 KB) and `Process` `0x48df50` (2.5 KB, raycasts), both stubs;
       `ProcessZamorSpheres` `0x48aea0`; the near-misses.
 
+- [ ] `game/gameaiscript.cpp` part 6 (a Sonnet worker): no action stubs left. Written:
+      `EngageShootable` 95%, `EngageOpponent` 81%, `RoodakaMove` 76% (frame 0x64 vs 0x54);
+      `ScaleVec` `0x43cb60` exact (non-static: stack arguments), `IsCutScenePlaying` 67% to
+      exact; `CnxController` 99%, `GetLocatorFromGroup` 94%. `FloorF` `0x43cb40` is the same
+      code as the original but 83%: `0x5b5500` is the CRT's `floor` (now a LIBRARY marker),
+      and reccmp ties that name to the C++ `floor(float)` overload our build also emits.
+      Left: `CanReachPlayer` 32%, `FollowSpline` 84%, `CreateCreatures` 84%, `Dodge` 97%.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

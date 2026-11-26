@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Ghidra's x87 compares can flip the relation**: `(a < b) != (a == b)` is `a <= b`, and
+  `(a < b) == (a == b)` is `a > b`; read the `test ah` mask and jump in the listing
+  (`Action_EngageOpponent`).
+- **`int i = 0;` at the declaration vs `i = 0;` before the loop moves the counter's register**
+  either way: try both (`Action_EngageShootable` 77% to 85%).
 - **An empty constructor the original's linker folded into another one**: declare it only, and
   alias it with `#pragma comment(linker, "/alternatename:??0X@@QAE@XZ=??0VuVec@@QAE@XZ")`;
   a body in the same file lets the compiler drop the vector-constructor-iterator call, and a
