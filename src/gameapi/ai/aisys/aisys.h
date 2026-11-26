@@ -552,6 +552,34 @@ typedef struct AIMESSAGESYS_s {
     NULISTHDR used_messages;
 } AIMESSAGESYS;
 
+/* A path connection a game object (cutscene, shootable, puzzle or message) opens and closes
+ * (game/gameai.cpp's AIPathCnxController*; 0xb4 bytes). */
+typedef struct AIPATHCNXCONTROLLER_s {
+    /* 0x00 */ NULISTLNK lnk;
+    /* 0x08 */ AIPATHCNX *cnx;
+    /* 0x0c */ NUHSPECIAL hspecial;
+    /* 0x18 */ struct instNUGCUTSCENE_s *cutscene;
+    /* 0x1c */ void *shootable;
+    /* 0x20 */ void *puzzle;
+    /* 0x24 */ AIMESSAGE *message;
+    /* 0x28 */ unsigned int on_flags;
+    /* 0x2c */ unsigned int off_flags;
+    /* 0x30 */ unsigned int bitfield[32];
+    /* 0xb0:0 */ unsigned int dir : 1;
+    /* 0xb0:1 */ unsigned int bothways : 1;
+    /* 0xb0:2 */ unsigned int checkvisible : 1;
+    /* 0xb0:3 */ unsigned int on_open : 1;
+    /* 0xb0:4 */ unsigned int off_open : 1;
+} AIPATHCNXCONTROLLER;
+typedef char OffsetCheckCnxCtl[sizeof(AIPATHCNXCONTROLLER) == 0xb4 ? 1 : -1];
+
+typedef struct AIPATHCNXCONTROLSYS_s {
+    int ncontrollers;
+    AIPATHCNXCONTROLLER *controllers;
+    NULISTHDR free_controllers;
+    NULISTHDR used_controllers;
+} AIPATHCNXCONTROLSYS;
+
 typedef void CHECKANTINODEFN(APIOBJECT *apiobj, AIANTINODE *antinode, NUVEC *dp, float min_dist_apart);
 
 /* Callbacks the game registers (PS2 typedefs have unknown parameters). */

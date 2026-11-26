@@ -2813,15 +2813,55 @@ GAMEACT(StaticSniperAttack) {
     return 1;
 }
 
-int FindDodgeLocation(AISYS *aisys, AIPATH *aipath, Creature *cr, float range, VuVec &dest);
+// FUNCTION: BIONICLE 0x442410
+static int FindDodgeLocation(AISYS *aisys, AIPATH *aipath, Creature *cr, float range, VuVec &dest) {
+    VuVec dir;
+    VuVec pos[2];
+    AIPATHINFO pathinfo;
+    int i;
+
+    if (!CREATURE_AI(cr)->pathinfo.onpath) {
+        return 0;
+    }
+    if (cr->LastHitBy != NULL && Game.GlobalTime - cr->TimeLastHit < 0.1f) {
+        dir = cr->LastHitVec;
+        NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
+        dir.w = 1.0f;
+    } else if (cr->Opponent != NULL) {
+        dir = TC_ROW(TERRCHAR(cr->Opponent), 3) - TC_ROW(TERRCHAR(cr), 3);
+        NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
+        dir.w = 1.0f;
+    } else {
+        dir = TC_ROW(TERRCHAR(cr), 2);
+    }
+    dir.x = dir.x * range;
+    dir.y = dir.y * range;
+    dir.z = dir.z * range;
+    pos[0] = cr->GetFootPos();
+    pos[1] = pos[0];
+    pos[0].x = pos[0].x - dir.z;
+    pos[0].z = pos[0].z + dir.x;
+    pos[1].x = pos[1].x + dir.z;
+    pos[1].z = pos[1].z - dir.x;
+    for (i = 0; i < 2; i++) {
+        pathinfo = CREATURE_AI(cr)->pathinfo;
+        pathinfo.nextcheck = 0;
+        AISysGetPathPos(aisys, (NUVEC *)&pos[i], &pathinfo, aipath, 0);
+        if (pathinfo.onpath) {
+            dest = pos[i];
+            return 1;
+        }
+    }
+    return 0;
+}
 
 // FUNCTION: BIONICLE 0x442620
 GAMEACT(Dodge) {
     Creature *cr = AI_CREATURE(ai);
     VuVec dodge_pos;
+    float distance;
     char *c;
     int i;
-    float distance;
 
     if (cr != NULL) {
         if (init) {
@@ -2838,24 +2878,21 @@ GAMEACT(Dodge) {
                     distance = AIParamToFloatEx(ai, &ai->processor, c + 5);
                 }
             }
-            if (FindDodgeLocation(aisys, ai->pathinfo.path, cr, distance, dodge_pos) == 0) {
-                processor->action_timer = 0.0f;
+            if (FindDodgeLocation(aisys, ai->pathinfo.path, cr, distance, dodge_pos) != 0) {
+                *(NUVEC *)&processor->action_pos = *(NUVEC *)&dodge_pos;
             } else {
-                processor->action_pos.x = dodge_pos.x;
-                processor->action_pos.y = dodge_pos.y;
-                processor->action_pos.z = dodge_pos.z;
+                processor->action_timer = 0.0f;
             }
         }
-        AIMoveInstruction(ai, &processor->action_pos, ai->mover, &ai->pathinfo, 1, 0.1f);
+        AIMoveInstruction(ai, &processor->action_pos, CREATURE_AI(cr)->mover, &CREATURE_AI(cr)->pathinfo, 1, 0.1f);
         if (ai->opponent != NULL) {
             ai->facepos = &ai->opponent->pos;
         }
         cr->CPad.jump = 1;
         processor->action_timer -= dt;
-        if (processor->action_timer <= 0.0f) {
-            return 1;
+        if (processor->action_timer > 0.0f) {
+            return 0;
         }
-        return 0;
     }
     return 1;
 }
@@ -5163,6 +5200,7 @@ GAMEACT(FollowSpline) {
 }
 
 extern "C" LEVELCHARACTERTYPEID *LevelCharacterTypeIDFn;
+extern "C" GLOBALCHARACTERTYPEID *GlobalCharacterTypeIDFn;
 extern "C" LEVELCHARACTERGLOBALID *LevelCharacterGlobalIDFn;
 
 // FUNCTION: BIONICLE 0x4449e0
@@ -5539,14 +5577,650 @@ GAMEACT(StrafeAttack2) {
     return finished;
 }
 
+// FUNCTION: BIONICLE 0x446b00
+GAMEACT(CnxController) {
+    char *fromname;
+    char *toname;
+    char *objname;
+    char *cutname;
+    int checkvisible;
+    char *c;
+    int i;
+    unsigned int on_flags;
+    unsigned int off_flags;
+    unsigned int *flags;
+    int bothways;
+    int fromframe;
+    int toframe;
+    int on;
+    int on_open;
+    int off_open;
+    AIPATHCNXCONTROLLER *controller;
+    char str[64];
+    AIPATH *aipath;
+
+    fromname = NULL;
+    toname = NULL;
+    objname = NULL;
+    cutname = NULL;
+    checkvisible = 0;
+    on_flags = 0;
+    off_flags = 0;
+    bothways = 0;
+    on_open = 0;
+    off_open = 0;
+    aipath = NULL;
+    if (init) {
+        for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc578
+            c = NuStrIStr(params[i], "on_frames");
+            if (c == NULL) {
+                // STRING: BIONICLE 0x5cc570
+                c = NuStrIStr(params[i], "from=");
+                if (c != NULL) {
+                    fromname = c + 5;
+                } else {
+                    // STRING: BIONICLE 0x5cc56c
+                    c = NuStrIStr(params[i], "to=");
+                    if (c != NULL) {
+                        toname = c + 3;
+                    } else {
+                        c = NuStrIStr(params[i], "obj=");
+                        if (c != NULL) {
+                            objname = c + 4;
+                        } else {
+                            c = NuStrIStr(params[i], "message=");
+                            if (c != NULL) {
+                                objname = c + 8;
+                            } else {
+                                c = NuStrIStr(params[i], "cutscene=");
+                                if (c != NULL) {
+                                    cutname = c + 9;
+                                } else {
+                                    // STRING: BIONICLE 0x5cc540
+                                    c = NuStrIStr(params[i], "pathname=");
+                                    if (c != NULL) {
+                                        aipath = AISysFindPath(aisys, c + 9);
+                                    } else {
+                                        // STRING: BIONICLE 0x5cc530
+                                        if (NuStrIStr(params[i], "CheckVisible") != NULL) {
+                                            checkvisible = 1;
+                                        } else if (NuStrIStr(params[i], "bothways") != NULL) {
+                                            bothways = 1;
+                                        } else {
+                                            // STRING: BIONICLE 0x5cc51c
+                                            c = NuStrIStr(params[i], "on_flag");
+                                            // STRING: BIONICLE 0x5cc510
+                                            if (c != NULL || (c = NuStrIStr(params[i], "off_flag")) != NULL) {
+                                                if (NuStrIStr(params[i], "on_flag") != NULL) {
+                                                    on = 1;
+                                                    flags = &on_flags;
+                                                    c += 8;
+                                                } else {
+                                                    on = 0;
+                                                    flags = &off_flags;
+                                                    c += 9;
+                                                }
+                                                // STRING: BIONICLE 0x5cc500
+                                                if (NuStrIStr(params[i], "OBSTACLE_OPEN") != NULL) {
+                                                    if (on) {
+                                                        on_open = 1;
+                                                    } else {
+                                                        off_open = 1;
+                                                    }
+                                                } else if (NuStrIStr(params[i], "OBSTACLE_CLOSED") != NULL) {
+                                                    if (on) {
+                                                        on_open = 0;
+                                                    } else {
+                                                        off_open = 0;
+                                                    }
+                                                } else {
+                                                    // STRING: BIONICLE 0x5cc4cc
+                                                    *flags |= NuStrICmp(c, "BLOCK") == 0 ? 0x80000000 : 0;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        controller = AIPathCnxControllerCreate(((GameAI *)DAT_0064dc80)->aipathcnxcontrolsys, ((GameAI *)DAT_0064dc80)->aisys, aipath, fromname, toname, objname, cutname);
+        if (controller != NULL) {
+            controller->on_flags = on_flags;
+            controller->off_flags = off_flags;
+            controller->bothways = bothways;
+            controller->checkvisible = checkvisible;
+            controller->on_open = on_open;
+            controller->off_open = off_open;
+            for (i = 0; i < nparams; i++) {
+                c = NuStrIStr(params[i], "on_frames");
+                if (c != NULL) {
+                    NuStrCpy(str, c + 10);
+                    c = NuStrIStr(str, "to");
+                    if (c != NULL) {
+                        *c = 0;
+                        c += 2;
+                        // STRING: BIONICLE 0x5cc4e0
+                        if (NuStrICmp(str, "lastframe-1") == 0) {
+                            fromframe = -2;
+                        } else if (NuStrICmp(str, "lastframe") == 0) {
+                            fromframe = -1;
+                        } else {
+                            fromframe = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, str);
+                        }
+                        if (NuStrICmp(c, "lastframe-1") == 0) {
+                            toframe = -2;
+                        } else if (NuStrICmp(c, "lastframe") == 0) {
+                            toframe = -1;
+                        } else {
+                            toframe = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c);
+                        }
+                        if (toframe >= fromframe || toframe == -1 || toframe == -2) {
+                            AIPathCnxControllerSetOnRange(controller, fromframe, toframe);
+                        }
+                    }
+                }
+            }
+        }
+        return 1;
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x447650
+GAMEACT(CreatureSet) {
+    int mode;
+    CreatureSet *pSet;
+    AIMESSAGE *message;
+    AIAREA *area;
+    SHOOTABLE *shootable;
+    PUZZLE *puzzle;
+    CONTEXTMOVEDATA *context;
+    int i;
+    int set;
+    int triggerset;
+    int val;
+    int maxalive;
+    int maxrespawn;
+    int on_empty;
+    int respawnoffscreen;
+    int portalcheck;
+    int maxaliveadd;
+    float respawnoffscreenrangexz;
+    float fRange;
+    char *c;
+
+    if (init) {
+        val = -1;
+        on_empty = -1;
+        mode = 0;
+        CreatureSwitch state;
+        message = NULL;
+        area = NULL;
+        shootable = NULL;
+        puzzle = NULL;
+        context = NULL;
+        set = 0;
+        triggerset = 0;
+        maxalive = 0;
+        maxrespawn = 0;
+        respawnoffscreen = 0;
+        portalcheck = 1;
+        maxaliveadd = 0;
+        respawnoffscreenrangexz = -1.0f;
+        fRange = -1.0f;
+        for (i = 0; i < nparams; i++) {
+            c = NuStrIStr(params[i], "set=");
+            if (c != NULL) {
+                set = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + NuStrLen("set="));
+            } else {
+                // STRING: BIONICLE 0x5cc680
+                c = NuStrIStr(params[i], "state=");
+                if (c != NULL) {
+                    c += NuStrLen("state=");
+                    // STRING: BIONICLE 0x5cc674
+                    if (NuStrIStr(params[i], "deactivate") != NULL) {
+                        mode = 2;
+                    } else {
+                        // STRING: BIONICLE 0x5cc668
+                        if (NuStrIStr(params[i], "activate") != NULL) {
+                            mode = 1;
+                        } else {
+                            // STRING: BIONICLE 0x5cc660
+                            if (NuStrIStr(params[i], "respawn") != NULL) {
+                                mode = 3;
+                            }
+                        }
+                    }
+                } else {
+                    // STRING: BIONICLE 0x5cc654
+                    if (NuStrIStr(params[i], "on_empty") != NULL || NuStrIStr(params[i], "onempty") != NULL) {
+                        c = NuStrChr(params[i], '=');
+                        if (c != NULL) {
+                            on_empty = (int)(AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 1) + 0.5f);
+                        } else {
+                            on_empty = 1;
+                        }
+                    } else {
+                        // STRING: BIONICLE 0x5cc638
+                        if (NuStrICmp(params[i], "respawnoffscreen") == 0) {
+                            respawnoffscreen = 1;
+                        } else {
+                            // STRING: BIONICLE 0x5cc620
+                            c = NuStrIStr(params[i], "respawnoffscreenrangexz");
+                            if (c != NULL) {
+                                respawnoffscreenrangexz = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + NuStrLen("respawnoffscreenrangexz") + 1);
+                            } else {
+                                // STRING: BIONICLE 0x5cc614
+                                c = NuStrIStr(params[i], "maxalive=");
+                                if (c != NULL) {
+                                    maxalive = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + NuStrLen("maxalive="));
+                                } else {
+                                    // STRING: BIONICLE 0x5cc608
+                                    c = NuStrIStr(params[i], "maxalive+=");
+                                    if (c != NULL) {
+                                        maxalive = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + NuStrLen("maxalive+="));
+                                        maxaliveadd = 1;
+                                    } else {
+                                        // STRING: BIONICLE 0x5cc5fc
+                                        c = NuStrIStr(params[i], "maxrespawn=");
+                                        if (c != NULL) {
+                                            maxrespawn = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + NuStrLen("maxrespawn="));
+                                        } else {
+                                            c = NuStrIStr(params[i], "range=");
+                                            if (c != NULL) {
+                                                fRange = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + NuStrLen("range="));
+                                            } else {
+                                                // STRING: BIONICLE 0x5cc5ec
+                                                c = NuStrIStr(params[i], "portalcheck=");
+                                                if (c != NULL) {
+                                                    portalcheck = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + NuStrLen("portalcheck="));
+                                                } else {
+                                                    c = NuStrIStr(params[i], "message=");
+                                                    if (c != NULL) {
+                                                        message = CheckAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), c + NuStrLen("message="), NULL);
+                                                    } else {
+                                                        c = NuStrIStr(params[i], "obj=");
+                                                        if (c != NULL) {
+                                                            c += NuStrLen("obj=");
+                                                            context = DAT_006517c0->FindContextMovementByName(c);
+                                                            if (context == NULL) {
+                                                                shootable = DAT_006517c0->FindShootableByName(c);
+                                                                if (shootable == NULL) {
+                                                                    puzzle = DAT_006517c0->FindPuzzleByName(c);
+                                                                    if (puzzle == NULL) {
+                                                                        area = AISysFindArea(aisys, c);
+                                                                        if (area == NULL) {
+                                                                            triggerset = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c);
+                                                                            if (triggerset < 1 || triggerset > 33) {
+                                                                                triggerset = 0;
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        } else {
+                                                            // STRING: BIONICLE 0x5cc5e4
+                                                            c = NuStrIStr(params[i], "val=");
+                                                            if (c != NULL) {
+                                                                c += NuStrLen("val=");
+                                                                if (NuStrIStr(params[i], "deactivate") != NULL) {
+                                                                    val = 2;
+                                                                } else if (NuStrIStr(params[i], "activate") != NULL) {
+                                                                    val = 1;
+                                                                } else {
+                                                                    val = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c);
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (set > 0 && set < 33 && (pSet = &theCreatureManager->m_CreatureSets[set]) != NULL) {
+            if (maxalive > 0) {
+                if (maxaliveadd == 0) {
+                    pSet->MaxAlive = maxalive;
+                } else {
+                    pSet->MaxAlive += maxalive;
+                }
+            }
+            if (maxrespawn > 0) {
+                pSet->MaxRespawn = maxrespawn;
+            }
+            if (on_empty >= 0) {
+                pSet->RespawnOnEmpty = on_empty != 0;
+            }
+            if (respawnoffscreen != 0) {
+                pSet->bRespawnOffScreen = 1;
+            }
+            if (respawnoffscreenrangexz >= 0.0f) {
+                pSet->fRespawnOffScreenRangeXZ = respawnoffscreenrangexz;
+            }
+            if (fRange > -1.0f) {
+                pSet->fResumeRangeXZ = fRange;
+            }
+            pSet->PortalCheck = portalcheck;
+            if (message != NULL) {
+                state.Message = message;
+                state.Shootable = NULL;
+                state.Context = NULL;
+                state.SetId = 0;
+                state.Puzzle = NULL;
+                state.Area = NULL;
+                state.Val = val;
+            } else if (area != NULL) {
+                state.Message = NULL;
+                state.Area = area;
+                state.Shootable = NULL;
+                state.Puzzle = NULL;
+                state.Context = NULL;
+                state.SetId = 0;
+                state.Val = val;
+            } else if (shootable != NULL) {
+                state.Message = NULL;
+                state.Shootable = shootable;
+                state.Area = NULL;
+                state.Puzzle = NULL;
+                state.Context = NULL;
+                state.SetId = 0;
+                state.Val = val;
+            } else if (puzzle != NULL) {
+                state.Message = NULL;
+                state.Puzzle = puzzle;
+                state.Area = NULL;
+                state.Shootable = NULL;
+                state.Context = NULL;
+                state.SetId = 0;
+                state.Val = val;
+            } else if (context != NULL) {
+                state.Message = NULL;
+                state.Context = (contextmovedata_s *)context;
+                state.Area = NULL;
+                state.Shootable = NULL;
+                state.Puzzle = NULL;
+                state.SetId = 0;
+                state.Val = val;
+            } else if (triggerset > 0) {
+                state.Message = NULL;
+                state.SetId = triggerset;
+                state.Area = NULL;
+                state.Shootable = NULL;
+                state.Puzzle = NULL;
+                state.Context = NULL;
+                state.Val = val;
+            } else {
+                state.Message = NULL;
+                state.Area = NULL;
+                state.Shootable = NULL;
+                state.Puzzle = NULL;
+                state.Context = NULL;
+                state.SetId = 0;
+                state.Val = val;
+            }
+            switch (mode) {
+            case 1:
+                pSet->ActivationSwitch = state;
+                break;
+            case 2:
+                pSet->DeactivationSwitch = state;
+                break;
+            case 3:
+                pSet->RespawnSwitch = state;
+                break;
+            }
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: BIONICLE 0x43fa50
+GAMEACT(CreateCreatures) {
+    int i;
+    int j;
+    int min;
+    int max;
+    int ntypes;
+    int grouped;
+    int num_to_create;
+    int set_on_surface;
+    unsigned char types[10];
+    unsigned char type;
+    AILOCATOR *locator;
+    AILOCATOR *locators[32] = {0};
+    AiLocatorGroup *locator_group;
+    int nlocators;
+    char *c;
+    char scriptname[64] = "default";
+    int creature_set;
+    AIGROUP *group;
+    int nacross;
+    float xspacing;
+    float zspacing;
+    NUVEC startpos;
+    int roty;
+    NUVEC offset = {0.0f, 0.0f, 0.0f};
+
+    min = -1;
+    max = -1;
+    ntypes = 0;
+    nlocators = 0;
+    *(char *)&creature_set = 0;
+    grouped = 1;
+    num_to_create = 1;
+    set_on_surface = 1;
+    nacross = 2;
+    xspacing = 0.8f;
+    zspacing = 0.8f;
+    if (!init) {
+        return 1;
+    }
+    if (ai != NULL && ai->apiobj != NULL) {
+        startpos = *(NUVEC *)&ai->apiobj->pos;
+    }
+    i = 0;
+    if (0 < nparams) {
+        do {
+            c = NuStrIStr(params[i], "mingroupsize");
+            if (c != NULL) {
+                min = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 13);
+            } else {
+                c = NuStrIStr(params[i], "maxgroupsize");
+                if (c != NULL) {
+                    max = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 13);
+                } else {
+                    c = NuStrIStr(params[i], "groupsize");
+                    if (c != NULL) {
+                        num_to_create = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 10);
+                    } else {
+                        // STRING: BIONICLE 0x5cbf08
+                        c = NuStrIStr(params[i], "locator_group=");
+                        if (c != NULL) {
+                            locator_group = ((GameAI *)DAT_0064dc80)->LocatorGroups->GetLocatorGroup(c + 14);
+                            if (locator_group != NULL) {
+                                for (j = 0; j < locator_group->nlocators; j++) {
+                                    if (nlocators >= 32) {
+                                        break;
+                                    }
+                                    if (locator_group->assigned[j] == NULL) {
+                                        locators[nlocators] = locator_group->locators[j];
+                                        nlocators++;
+                                    }
+                                }
+                            }
+                        } else {
+                            c = NuStrIStr(params[i], "locator");
+                            if (c != NULL) {
+                                if (nlocators < 32) {
+                                    locator = AIPathFindLocator(aisys, c + 8);
+                                    if (locator != NULL) {
+                                        locators[nlocators] = locator;
+                                        nlocators++;
+                                    }
+                                }
+                            } else {
+                                c = NuStrIStr(params[i], "type");
+                                if (c != NULL) {
+                                    if (LevelCharacterTypeIDFn != NULL && LevelCharacterGlobalIDFn != NULL) {
+                                        type = ((unsigned char (*)(char *))GlobalCharacterTypeIDFn)(c + 5);
+                                        if (type != 0xff && ntypes < 10) {
+                                            types[ntypes] = type;
+                                            ntypes++;
+                                        }
+                                    }
+                                } else {
+                                    c = NuStrIStr(params[i], "script");
+                                    if (c != NULL) {
+                                        NuStrCpy(scriptname, c + 7);
+                                    } else {
+                                        // STRING: BIONICLE 0x5cbee4
+                                        c = NuStrIStr(params[i], "xspacing");
+                                        if (c != NULL) {
+                                            xspacing = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 9);
+                                        } else {
+                                            // STRING: BIONICLE 0x5cbed8
+                                            c = NuStrIStr(params[i], "zspacing");
+                                            if (c != NULL) {
+                                                zspacing = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 9);
+                                            } else {
+                                                // STRING: BIONICLE 0x5cbed0
+                                                c = NuStrIStr(params[i], "xoffset");
+                                                if (c != NULL) {
+                                                    offset.x = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 8);
+                                                } else {
+                                                    // STRING: BIONICLE 0x5cbec8
+                                                    c = NuStrIStr(params[i], "yoffset");
+                                                    if (c != NULL) {
+                                                        offset.y = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 8);
+                                                    } else {
+                                                        // STRING: BIONICLE 0x5cbec0
+                                                        c = NuStrIStr(params[i], "zoffset");
+                                                        if (c != NULL) {
+                                                            offset.z = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 8);
+                                                        } else {
+                                                            // STRING: BIONICLE 0x5cbeb8
+                                                            c = NuStrIStr(params[i], "nacross");
+                                                            if (c != NULL) {
+                                                                nacross = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 8);
+                                                            } else {
+                                                                // STRING: BIONICLE 0x5cbeac
+                                                                if (NuStrICmp("not_grouped", params[i]) == 0) {
+                                                                    grouped = 0;
+                                                                } else {
+                                                                    // STRING: BIONICLE 0x5cbe98
+                                                                    if (NuStrICmp("dont_set_on_surface", params[i]) == 0) {
+                                                                        set_on_surface = 0;
+                                                                    } else {
+                                                                        c = NuStrIStr(params[i], "set");
+                                                                        if (c != NULL) {
+                                                                            *(char *)&creature_set = (char)(int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 4);
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            i++;
+        } while (i < nparams);
+        if (min >= 0) {
+            if (min < max) {
+                num_to_create = NuRand(NULL) % (max - min + 1) + min;
+            } else if (max == min) {
+                num_to_create = min;
+            }
+        }
+        if (num_to_create == 0) {
+            return 1;
+        }
+    }
+    do {
+        int valid_ix[32];
+        int nvalid;
+        int n;
+        if (nlocators == 0) {
+            return 1;
+        }
+        nvalid = 0;
+        n = nlocators;
+        if (n > 32) {
+            n = 32;
+        }
+        for (i = 0; i < n; i++) {
+            if (locators[i] != NULL) {
+                valid_ix[nvalid] = i;
+                nvalid++;
+            }
+        }
+        if (nvalid == 0) {
+            return 1;
+        }
+        j = NuRandInt() % (unsigned int)nvalid;
+        locator = locators[j];
+        locators[j] = NULL;
+        if (locator == NULL) {
+            return 1;
+        }
+        startpos = *(NUVEC *)&locator->pos;
+        roty = locator->roty;
+        if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
+            NuVecRotateY(&offset, &offset, roty);
+            NuVecAdd(&startpos, &startpos, &offset);
+        }
+        if (ntypes != 0 && num_to_create > 0) {
+            VuVec pos;
+            Creature *cr;
+            group = NULL;
+            type = types[NuRand(NULL) % ntypes];
+            n = num_to_create;
+            if (grouped == 0) {
+                n = 1;
+            }
+            num_to_create -= n;
+            for (j = 0; j < n; j++) {
+                if (j == 0 && n > 1) {
+                    group = CreateAIGroup(aisys, nacross, xspacing, zspacing, CData.GetCData((int)type)->RUNSPEED);
+                }
+                pos.x = startpos.x;
+                pos.y = startpos.y;
+                pos.z = startpos.z;
+                pos.w = 1.0f;
+                cr = theCreatureManager->AddDynamicCreature(type, pos, roty, scriptname, &locator->pathinfo, group, set_on_surface, creature_set);
+                if (cr != NULL) {
+                    CREATURE_AI(cr)->respawn_locator = locator;
+                }
+            }
+        }
+    } while (num_to_create != 0);
+    return 1;
+}
+
 /* Actions not decompiled yet: stubs in src/stubs/ (named Action_<script name>). */
 #define GAMEACT_EXT(n) int Action_##n(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char **params, int nparams, int init, float dt)
 GAMEACT_EXT(EngageOpponent);
 GAMEACT_EXT(EngageShootable);
-GAMEACT_EXT(CreateCreatures);
 GAMEACT_EXT(RoodakaMove);
-GAMEACT_EXT(CnxController);
-GAMEACT_EXT(CreatureSet);
 extern "C" int Action_OverrideAnimation(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char **params, int nparams, int init, float dt);
 
 /* The AI conditions registered with the interpreter (RegisterAIScriptConditions). */

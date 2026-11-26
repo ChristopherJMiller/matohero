@@ -23,6 +23,7 @@ struct contextmovedata_s;
 class GUIIcon;
 struct AISYS_s;
 struct AIGROUP_s;
+struct AIPATHINFO_s;
 struct BIOSPLINE;
 
 /* What a creature set's switch watches (PS2: CreatureSwitch; 0x1c bytes). */
@@ -182,6 +183,7 @@ struct CreatureManager : Thing {
     void SetAttackStatus(Creature *cre, int AmAttacking);
     void SetBossCreature(Creature *c);
     void InitAICreatures(AISYS_s *aisys);
+    Creature *AddDynamicCreature(int id, VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, int set_on_surface, int creature_set);
     Creature *AddDynamicSplineCreature(int id, char *scriptname, AIGROUP_s *group, BIOSPLINE *spline, VuVec *offset);
     int GetNumAttackers(Creature *cre);
     int GotLOS(Creature *a, Creature *b);
