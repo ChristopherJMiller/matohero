@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A pointer scan over .data finds string bytes too** ("ILE\0", wide "FF"): read the bytes
+  before calling an address a jump-table target (`0x454c49`, `0x460046`).
+- **A helper the PS2 inlines can be a real function on the PC, yet the original still expands
+  it inline in some branches**: match each branch to what the listing does
+  (`GameManager::ExitLevel`).
 - **A static wrapper that only passes its arguments on is a bare `jmp`**, still its own
   16-byte-aligned function in the original: mark it (readcfg's `xLevel` and friends).
 - **A stub global at an address inside an existing global** (`0x36074a0`, a row of

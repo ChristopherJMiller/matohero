@@ -2794,6 +2794,21 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `SceneManager::Initialise`/`ProcessBodies`/`ProcessShockWaves`,
       `SoundManager::ProcessLevelMusic` `0x4a0dd0`, `RigidBodyPool::Reset`/`Clear`.
 
+- [ ] Unmarked game functions part 2 (below `0x48e950`, a Sonnet worker): all 49 data-pointer
+      hits classified (5 were string bytes, 14 scalar deleting destructors, 3 thunks), 29
+      more exact. CreatureManager's virtuals (VTABLE `0x5c9210`; `Render`/`PostRender` 1,700
+      calls), CutSceneManager's (VTABLE `0x5c93a8`; `PostRender`, `Reset`, the destructor,
+      `xfnCutsceneList`, `CutList_com`; `ExitLevel` 95%), new GameMgr.cpp (VTABLE
+      `0x5cc810`: the constructor, destructor, `ExitLevel`, `ResetGame`, the level lookups),
+      DownloadManager's VTABLE marker `0x5c98a8`, lev.cpp's upgrade/far-plane/ambient
+      handlers and its tables (`cfgtab_SceneLight`, `DifficultyLevel`, `LevelsAvail`,
+      `UnlockBonus`, the upgrade tables) as real definitions; main.cpp's debug-menu callbacks
+      (`DebugTimeBarToggle`, `TexViewProcess`, `TexViewDisplay`: names ours). Mismatching,
+      run with `--also` (the level plays): `xGScene` 93%, `xCreatureRemap` 90%, `xCutscene`
+      78% (54 calls); `xLevel` `0x46c6b0` 57% wasn't hooked (readcfg.cpp's thunk is also
+      `xLevel`: `--also` by name can't tell them apart). Left: `cfgtab_Puzzle` and the main
+      level table `0x604178` (placeholders), `DefineLevel` `0x46ba60` (stub).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
