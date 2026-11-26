@@ -82,9 +82,9 @@ static NUWCHAR *SelectedLevelName;
 extern char DAT_006507d9[23];
 /* The canister counts the pause and status screens show: collected so far and in the level. */
 extern int NewSilvCans;
-extern int TotalSilvCans;
+extern int NumSilverCanisters;
 extern int NewGoldCans;
-extern int TotalGoldCans;
+extern int NumGoldCanisters;
 extern int NewLegoAlphaOn;
 extern int AI_PRINT_INDEX;
 extern float AI_PRINT_TIMER;
@@ -636,7 +636,7 @@ void GUI_GetNewNumSilvCans(GUIWindow *caller, void *destination, int param) {
 
     if (theGuiMaker != NULL) {
         *(NUWCHAR **)destination = TempText(theGuiMaker);
-        sprintf(text, "%i/%i", NewSilvCans, TotalSilvCans);
+        sprintf(text, "%i/%i", NewSilvCans, NumSilverCanisters);
         NuAsciiToUnicode(*(NUWCHAR **)destination, text);
     }
 }
@@ -647,7 +647,7 @@ void GUI_GetNewNumGoldCans(GUIWindow *caller, void *destination, int param) {
 
     if (theGuiMaker != NULL) {
         *(NUWCHAR **)destination = TempText(theGuiMaker);
-        sprintf(text, "%i/%i", NewGoldCans, TotalGoldCans);
+        sprintf(text, "%i/%i", NewGoldCans, NumGoldCanisters);
         NuAsciiToUnicode(*(NUWCHAR **)destination, text);
     }
 }
@@ -720,7 +720,7 @@ void GUI_SlotSelected(GUIWindow *caller, void *destination, int param) {
 // FUNCTION: BIONICLE 0x461980
 void GUI_SilvCansTextAlpha(GUIWindow *caller, void *destination, int param) {
     if (theGuiMaker != NULL && caller != NULL) {
-        if (TotalSilvCans != 0 && NewSilvCans < 5) {
+        if (NumSilverCanisters != 0 && NewSilvCans < 5) {
             *(float *)destination = 1.0f;
         } else {
             *(float *)destination = 0.0f;

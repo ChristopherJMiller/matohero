@@ -56,6 +56,64 @@ struct NewStatusBoss3D {
     void Render();
 };
 
+struct NewStatusLegoCount {
+    /* 0x00 */ int Stage;
+    /* 0x04 */ float Timer;
+    /* 0x08 */ int LegoCountGetting;
+    /* 0x0c */ int Skipping;
+    /* 0x10 */ float SkipTimer;
+    /* 0x14 */ float ActionAmountSpeed;
+    /* 0x18 */ int SuppressLegoSfx;
+    /* 0x1c */ int SuppressDelay;
+    /* 0x20 */ int TriggeredFinalSound;
+
+    int Process(int Flags);
+};
+typedef char check_NewStatusLegoCount_TriggeredFinalSound[(int)&((NewStatusLegoCount *)0)->TriggeredFinalSound == 0x20 ? 1 : -1];
+
+/* The canister stages: the gold and silver ones share a layout. */
+struct NewStatusCanisters {
+    /* 0x000 */ int Stage;
+    /* 0x004 */ int SubStage;
+    /* 0x008 */ int SubCanisterId;
+    /* 0x00c */ float SubTimer;
+    /* 0x010 */ float Timer;
+    /* 0x014 */ int Getting[5];
+    /* 0x028 */ float GridSize;
+    char pad_02c[0x4];
+    /* 0x030 */ VuMtx GridMtx[5];
+    /* 0x170 */ VuMtx IconCanisterMtx;
+    /* 0x1b0 */ short IconCanisterAngY;
+    /* 0x1b4 */ float IconCanisterScale;
+    /* 0x1b8 */ float SubCanisterScale;
+    /* 0x1bc */ int Skipping;
+    /* 0x1c0 */ float SkipTimer;
+    char pad_1c4[0xc];
+    /* 0x1d0 */ VuMtx SubCanisterMtx;
+    /* 0x210 */ VuVec SubCanisterVel;
+    /* 0x220 */ float SubCanisterVelAngX;
+    /* 0x224 */ short SubCanisterAngX;
+    /* 0x228 */ float IconCanisterAngYSpeed;
+    char pad_22c[0x4];
+};
+typedef char check_NewStatusCanisters_size[sizeof(NewStatusCanisters) == 0x230 ? 1 : -1];
+typedef char check_NewStatusCanisters_SubCanisterMtx[(int)&((NewStatusCanisters *)0)->SubCanisterMtx == 0x1d0 ? 1 : -1];
+typedef char check_NewStatusCanisters_SubCanisterAngX[(int)&((NewStatusCanisters *)0)->SubCanisterAngX == 0x224 ? 1 : -1];
+
+struct NewStatusGoldCanisters : NewStatusCanisters {
+    int Process(int Flags);
+    int SubProcess(int SkipNow);
+    void Init();
+    void Render();
+};
+
+struct NewStatusSilverCanisters : NewStatusCanisters {
+    int Process(int Flags);
+    int SubProcess(int SkipNow);
+    void Init();
+    void Render();
+};
+
 struct NewStatusAchievements {
     /* 0x000 */ int Stage;
     /* 0x004 */ int SubStage;
@@ -89,6 +147,11 @@ struct NewStatusAchievements {
     /* 0xee0 */ float SkipTimer;
     char pad_ee4[0xc];
 
+    void Init();
+    void ProcessWibble();
+    void Render();
+    int Process(int Flags);
+    int SubProcess(int SkipNow);
     void CalcWibbleFriendsForce(int MeX, int MeY, int ThemX, int ThemY, float ForceVal);
     void AddWibble(int Indx, float MinVal, float MaxVal);
 };
