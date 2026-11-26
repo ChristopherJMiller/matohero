@@ -2174,6 +2174,24 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       POI handlers `0x425ec0`, `0x425f60`, `0x425c60` footsteps, `0x429340`, `0x42ac20`),
       `0x423b20`.
 
+- [ ] `game/GuiGame.cpp` part 1 (a Sonnet worker, below `0x460000`): 70 exact. GuiGame.o
+      runs `0x454fe0`–`~0x464c60` (help.o's `Help::Initialise` follows;
+      `0x454f60`–`0x455021` is GlobalAllocator's; `tools/objinfo.py GuiGame` mispairs it and
+      Ghidra knows ~65 of its ~280 functions: boundaries by int3 padding). The registration
+      code's push fn / push name pairs name ~265 callbacks. Done: the dialog text getters,
+      the menu actions (`GUI_NewGame`, called by the smoke test's menu path, `GUI_LoadGame`,
+      `GUI_ResumeGame`, `GUI_RestartLevel`...), `DrawPowerBar`, `PulseHeart`/
+      `ProcessHeartPulse` (every frame), the status getters, the options getters/stores,
+      the cheat toggles, the washer colours; `GUIMaker::GetTempTextBuffer` and the 9-argument
+      `DrawBox` live here. Near/far (9): `GUI_MotionBlurProcess` 96%, the volume/adof
+      `*Process` 60–66% (the original keeps its float temp in the dead argument slot),
+      `GUI_GetCurrentInvert`/`Vibration`/`Widescreen` 13–43%, `GUI_SelectLanguage360` 69%,
+      `GUI_GetFlagIcon` 72%. Left below `0x460000`: `InitGuiGame` `0x455080`, `0x4558c0`,
+      `GUI_QuitLevel`, the lego counter and status icons `0x456490`–`0x456e50`,
+      `DrawHealthIcon`, the HUD draw functions `0x457220`–`0x45a5d0`, the character and
+      canister animations, `0x45b850`–, the unlock-room texts `0x45edc0`–`0x45f140`,
+      `InitBossHearts` (stub `0x457180`), `0x458ca0` (stub).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

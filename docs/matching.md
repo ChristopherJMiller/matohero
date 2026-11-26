@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A call the original didn't inline**: wrap the caller in `#pragma inline_depth(0)` ...
+  `#pragma inline_depth()` (`GUI_GetStatusLevel`).
+- **An inlined member that also has an out-of-line copy**: declare it plain in the class and
+  define it `__inline` in the .cpp (`GUIMaker::GetTempTextBuffer`, `RemapLevelName`).
+- **`#pragma optimize("p", on)` (/Op) in a game file reproduces a float spill-and-reload
+  compare** (`GUI_MotionBlurProcess` 78% to 96%).
+- **Loose-looking globals in `0x652d38`–`0x6546f0` are `TheProfile` fields**; placeholders
+  there break the profile's other users (`PleaseNewGame` `0x65467c`...).
 - **A call to a raw address (`call <OFFSET1>`) into the CRT needs that function's
   `// LIBRARY:` marker in src/library.h** (`rand` `0x5b562a`: `RandomInt` 94% to exact).
 - **A frame bigger by a few bytes with nothing else different is a bigger `char buf[]`**
