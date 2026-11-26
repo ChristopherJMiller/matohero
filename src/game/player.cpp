@@ -37,7 +37,7 @@ extern "C" void NuMtlDestroy(NUMTL *mtl);
 extern PickupManager *ThePickupManager;
 void PulseHeart(int Indx, float Val);
 extern int DAT_00652d04;
-extern int DAT_00648b68;
+extern CreatureData CData;
 extern "C" unsigned int NuRandInt(void);
 int charbaseUpdateInst(CHARINST *i, float time_inc);
 extern int *DAT_0064dc44;
@@ -1944,7 +1944,7 @@ void FPSPlayer::PostFxRender(int Flags) {
         Body = TheDownloadManager->Toy.GetCurrentBody();
         TheDownloadManager->Toy.RenderCharInst(0, &Rtl, 1);
         TheDownloadManager->Face.RenderCharInst(0, &Rtl, 1);
-        if ((TheDownloadManager->Toy.BodyCharInst[Body]->anim_flags & (1 << DAT_00648b68)) == 0) {
+        if ((TheDownloadManager->Toy.BodyCharInst[Body]->anim_flags & (1 << CData.AF_DONTDRAWGUN)) == 0) {
             TheDownloadManager->Weapon.RenderCharInst(0, &Rtl, 1);
         }
         if (Body != 0) {
@@ -2420,7 +2420,7 @@ void FPSPlayer::Render(int Flags) {
                 TheDownloadManager->Face.RenderCharInst((NUMTX *)FaceMtl, Rtl, 0);
                 Body = TheDownloadManager->Toy.GetCurrentBody();
                 if (TheDownloadManager->Toy.BodyCharInst[Body] != 0 &&
-                    (TheDownloadManager->Toy.BodyCharInst[Body]->anim_flags & (1 << DAT_00648b68)) == 0) {
+                    (TheDownloadManager->Toy.BodyCharInst[Body]->anim_flags & (1 << CData.AF_DONTDRAWGUN)) == 0) {
                     TheDownloadManager->Weapon.RenderCharInst((NUMTX *)ToyMtl, Rtl, 0);
                 }
                 if (Body != 0) {

@@ -176,7 +176,7 @@ void DrawObj(pipwindow_s *PipWindow) {
 // GLOBAL: BIONICLE 0x651f30
 static char *cmdfile_argv[64];
 // GLOBAL: BIONICLE 0x652038
-static char cmdfile_buffer[1032];
+static char cmdfile_buffer[1024];
 // GLOBAL: BIONICLE 0x652548
 static char cmdfile_buffer_pos;
 // GLOBAL: BIONICLE 0x65254c

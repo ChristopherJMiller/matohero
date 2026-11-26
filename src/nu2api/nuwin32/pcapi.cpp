@@ -207,7 +207,7 @@ char *PcInputBindingKindNames[14] = {
 
 /* The hat switch's four directions as button bits, by DirectInput POV angle / 4500. */
 // GLOBAL: BIONICLE 0x618990
-signed char PcInputPovBits[9] = {1, 3, 2, 6, 4, 12, 8, 9, 1};
+signed char PcInputPovBits[8] = {1, 3, 2, 6, 4, 12, 8, 9};
 
 /* The pad's stick directions as menu buttons: axis, the command's drive (1 = negative
  * direction), PS2 button bit. */
@@ -4425,7 +4425,7 @@ extern "C" void PCCheckDevice(void) {
 /* The vertex declarations, by VTXDCLTYPE (PCCreateVertexDeclarations makes them; name
  * ours). */
 // GLOBAL: BIONICLE 0x3513ce8
-void *pc_vertex_declarations[48];
+void *pc_vertex_declarations[28];
 
 // FUNCTION: BIONICLE 0x57de30
 extern "C" void PCSetVertexDeclaration(int type) {

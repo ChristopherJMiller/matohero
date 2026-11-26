@@ -709,10 +709,10 @@ IDirect3DTexture9 *pc_extra_texture;
 IDirect3DTexture9 *pc_small_textures[4];
 
 // GLOBAL: BIONICLE 0x351e660
-IDirect3DTexture9 *pc_chain_textures[16];
+IDirect3DTexture9 *pc_chain_textures[8];
 
 // GLOBAL: BIONICLE 0x351e680
-IDirect3DSurface9 *pc_chain_surfaces[16];
+IDirect3DSurface9 *pc_chain_surfaces[8];
 
 // GLOBAL: BIONICLE 0x351e6b4
 IDirect3DSurface9 *pc_small_surfaces[4];

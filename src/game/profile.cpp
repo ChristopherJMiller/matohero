@@ -27,7 +27,7 @@ extern "C" void PCSetConfigValue(int index, int value);
 extern "C" float MENUTEXTSCALE;
 extern "C" float MENUSCALE;
 extern "C" void apisaveInit(int slots, unsigned int (*savecode)(void), void *savemem, int savesize, int flag, void (*autosavefn)(void));
-extern char DAT_00651d8c[128];
+extern char DAT_00651d8c[16];
 extern "C" int apisave_525c90(void);
 extern "C" void apisave_525cc0(void);
 extern int DAT_006c94a4;

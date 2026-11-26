@@ -422,7 +422,6 @@ int ToyResidentManager::GetCurrentBody() {
     return 0;
 }
 
-extern int DAT_00648b68;
 void NuEmptyFolded();
 void InitCharBaseToys();
 void xPoiToyWristLink(NUFPAR *Fp, struct charanimpoiinfo_s *PoiInfo);
@@ -465,7 +464,7 @@ int ToyResidentManager::ProcessCharInst() {
     if (DAT_00652cbc->CurrentCharacterSlot == 2 || DAT_00652cbc->CurrentCharacterSlot == 4
         || (DAT_00652cbc->CurrentCharacterSlot == 0 && TheProfile.GetToaWeaponLevel(0) == 1)
         || (DAT_00652cbc->CurrentCharacterSlot == 5 && TheProfile.GetToaWeaponLevel(5) == 2)
-        || (Inst->anim_flags & (1 << DAT_00648b68)) != 0) {
+        || (Inst->anim_flags & (1 << CData.AF_DONTDRAWGUN)) != 0) {
         Inst->layer_on_mask = 3;
     } else {
         Inst->layer_on_mask = 1;

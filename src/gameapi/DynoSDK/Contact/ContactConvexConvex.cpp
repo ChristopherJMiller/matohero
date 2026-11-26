@@ -17,13 +17,6 @@ GjkFeature FeatureA;
 // GLOBAL: BIONICLE 0x3543600
 GjkFeature FeatureB;
 
-/* GJK's closest points (PS2: statics of GjkConvex's callers). */
-// GLOBAL: BIONICLE 0x35438c0
-VuVec PenPointA;
-
-// GLOBAL: BIONICLE 0x3543750
-VuVec PenPointB;
-
 /* The polygon Poly (NumPoints corners) clipped against each of NumPlanes planes (xyz normal,
  * w offset; the inside is where the signed distance is negative); the result goes to Result
  * and the number of corners is returned. */
@@ -161,11 +154,11 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
 // FUNCTION: BIONICLE 0x5a81a0
 void GetManifoldConvex(ContactPoint2 *&Manifold, GjkConvex &A, GjkConvex &B) {
     VuVec Normal;
-    float PenDepth = GjkConvex::PenDepth(A, B, PenPointA, PenPointB, Normal) - 0.001f;
+    float PenDepth = GjkConvex::PenDepth(A, B, FeatureA.Cp, FeatureB.Cp, Normal) - 0.001f;
     if (!(PenDepth <= 0.0f)) {
         VuVec MinusNorm = -Normal;
-        Normal.w = PenPointB.z * Normal.z + PenPointB.y * Normal.y + PenPointB.x * Normal.x;
-        MinusNorm.w = PenPointA.z * MinusNorm.z + PenPointA.y * MinusNorm.y + PenPointA.x * MinusNorm.x;
+        Normal.w = FeatureB.Cp.z * Normal.z + FeatureB.Cp.y * Normal.y + FeatureB.Cp.x * Normal.x;
+        MinusNorm.w = FeatureA.Cp.z * MinusNorm.z + FeatureA.Cp.y * MinusNorm.y + FeatureA.Cp.x * MinusNorm.x;
         A.SupportFeature(Normal, FeatureA);
         B.SupportFeature(MinusNorm, FeatureB);
         ClipFeatures(Manifold, &FeatureA, &FeatureB, Normal, PenDepth);

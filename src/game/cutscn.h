@@ -384,7 +384,7 @@ struct CutSceneManager : Thing {
     static void xfnDir(NUFPAR *fp);
     static void xfnEnd(NUFPAR *fp);
     static void xfnCutsceneList(NUFPAR *fp);
-    static NUFPCOMJMP CutList_com[4];
+    static NUFPCOMJMP CutList_com[3];
 
     virtual ~CutSceneManager();
     virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);

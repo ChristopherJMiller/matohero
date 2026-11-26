@@ -941,12 +941,11 @@ void CutSceneManager::xfnCutsceneList(NUFPAR *fp) {
 
 /* The CUTSCENELIST block's keywords. */
 // GLOBAL: BIONICLE 0x5fa474
-NUFPCOMJMP CutSceneManager::CutList_com[4] = {
+NUFPCOMJMP CutSceneManager::CutList_com[3] = {
     // STRING: BIONICLE 0x5c9348
     {"DIR", CutSceneManager::xfnDir},
     {"CUTSCENE", CutSceneManager::xfnCutscene},
     {"END", CutSceneManager::xfnEnd},
-    {NULL, NULL},
 };
 
 // FUNCTION: BIONICLE 0x4201e0

@@ -4120,10 +4120,10 @@ extern float CALCPOW_0_05f;
 int PhysicsShadowsEnabled = 1;
 
 // GLOBAL: BIONICLE 0x63fd50
-HITTARGET HitTargetBuffer[156];
+HITTARGET HitTargetBuffer[10];
 
 // GLOBAL: BIONICLE 0x648620
-COLLIDER ColliderBuffer[46];
+COLLIDER ColliderBuffer[8];
 
 // FUNCTION: BIONICLE 0x40ee60
 Creature::Creature(int id, int isplayer) {

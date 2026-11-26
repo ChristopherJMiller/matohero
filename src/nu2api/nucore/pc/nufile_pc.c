@@ -17,7 +17,7 @@ NUFILE_DEVICE host_device = {
 };
 
 // GLOBAL: BIONICLE 0x34c5710
-static FILE *fhandles[64];
+static FILE *fhandles[32]; /* the loops run to 64: the original walks past it */
 
 // FUNCTION: BIONICLE 0x56b4b0
 int NuFileExists(char *fname) {
