@@ -2302,6 +2302,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `DefaultAttack`, `SweepAttack`, `NewDefaultMove`, `RoodakaMove`, the constructor,
       `Render`; `Creature::Target` is still a `char[0x60]` cast to `TargetInfo`.
 
+- [x] `game/WeaponArc.cpp` (a Sonnet worker): written, 9 exact. WeaponArc.o runs
+      `0x4ad8e0`–`0x4afea5` (`RotateYStatic` `0x4afeb0` and `RotateZStatic` are
+      WeaponManager.o's; `0x4ad5f0`–`0x4ad8c0` is another file's). WeaponArc.h:
+      `ArcTarget`, `ArcTargetList`, `WaterArc` (0x390), `WaterWeaponArc` (0x1d60, vtable
+      `0x5d8c20`; no offset checks yet). `WaterWeaponArc::Process`/`Render` run every frame
+      in the smoke test. Near: `WaterArc::Process` 98% (the order of a three-term squared
+      sum), `FindTargets` 96%; far: `WaterArc::Render` 68% (one more copy in the position
+      chain). VuVec.h's empty `VuVec()` has its out-of-line copy marked (`0x48b330`, the
+      one the vector constructor iterator calls). `CALCPOW_0_01f`/`02f`/`04f` (`0x69a854`,
+      `0x69a858`, `0x69a9d0`, the last a guess) are stubs: support.cpp's to define.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

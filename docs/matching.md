@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A loop MSVC unrolls 4x that the original doesn't**: a `short` counter and no separate
+  `if (n > 0)` guard give the original's single count-down loop (`WaterArc::Process` 27% to 59%).
+- **Force the out-of-line call of an inline method at one site** through a member-function
+  pointer: `VuVec (VuVec::*p)(const VuVec &) const = &VuVec::operator-; r = (a.*p)(b);`
+  (`WaterArc::FindTargets` 89% to 96%).
+- **A three-term squared sum compiles in the same order whatever the source order**
+  (`WaterArc::Process`, unsolved).
 - **A 3-float copy `*(NUVEC *)&dst = *(NUVEC *)&src->_30`** gives the original's pointer-based
   loads and stores; per-component assignment doesn't (`Creature::PoiAttackSrc`).
 - **`VuVec v = a - b;` at a declaration uses NRVO and a call; `v = a - b;` inlines
