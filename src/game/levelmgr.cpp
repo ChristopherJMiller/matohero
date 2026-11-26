@@ -4,6 +4,9 @@
 #include "profile.h"
 #include "gui/guimaker/guimaker.h"
 #include "cutscn.h"
+#include "scenemgr.h"
+#include "target.h"
+#include "creature.h"
 
 extern "C" {
 #include <stdio.h>
@@ -13,8 +16,10 @@ extern "C" {
 #include "folded.h"
 #include "numem.h"
 #include "numemblk.h"
+#include "debris.h"
 #include "nustring.h"
 #include "nurndr.h"
+#include "nuqfnt.h"
 #include "nuvec.h"
 #include "nutrig.h"
 #include "gcutscn.h"
@@ -54,6 +59,18 @@ extern float DAT_006517f8;
 extern float DAT_00651824;
 extern float DAT_00651828;
 extern int DAT_0065069c;
+extern int DAT_006517e4;
+extern TargetManager *TheTargetManager;
+/* The editor's shootable list, with its one call (PS2: EdShootableHelper). */
+struct EdShootableHelper {
+    char pad[0x10];
+    void *GetNextObject(void *Prev);
+};
+extern EdShootableHelper DAT_0064d400;
+extern int DAT_006517e0;
+extern int DAT_0064cdd4;
+extern NUQFNT *DAT_006524f0;
+void DbgPrint(int x, int y, int z, unsigned int colour, char *fmt, ...);
 extern int gui_input_blocked_65251c;
 
 /* CutSceneManager's vtable slot 6, called through a view of the object (never constructed). */
@@ -2815,4 +2832,497 @@ void LevelManager::FindPuzzles(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     // STRING: BIONICLE 0x5d3ca8
     ConstrInterruptSFX = GetSfxId("constr_interrupt");
     ConstrDestructSFX = GetSfxId("constr_destr_end");
+}
+
+/* The masked-copy absolute value (the original's two-register form). */
+static __inline float AbsCopy(float f) {
+    int i = *(int *)&f & 0x7fffffff;
+    return *(float *)&i;
+}
+
+/* How far from a puzzle segment its sound is requested. */
+// GLOBAL: BIONICLE 0x604b40
+static float puzzle_sfx_range = 30.0f;
+
+// FUNCTION: BIONICLE 0x474d00
+void LevelManager::ProcessPuzzleSfx() {
+    PUZZLE *puzz;
+    PUZZLESEGMENT *seg;
+    float seg_range;
+    VuVec range;
+    VuVec v;
+    VuVec p;
+
+    for (puzz = LEV->LevelControl.PuzzleInit; puzz != NULL; puzz = puzz->Next) {
+        for (seg = puzz->PuzzleSegment; seg != NULL; seg = seg->Next) {
+            if (seg->ICut != NULL && seg->SfxId >= 0 && seg->Completed == 0) {
+                if (seg->ICut->is_playing != 0) {
+                    seg->SfxRequested = 1;
+                } else if (seg->Stage == puzz->Progress || seg->Stage == puzz->Progress + 1) {
+                    p = *(VuVec *)&seg->Trigger.Mtx->m[3][0];
+                    range = DAT_00652cbc->Pos - p;
+                    v = range;
+                    seg_range = AbsCopy(v.x + v.z);
+                    if (seg_range < puzzle_sfx_range) {
+                        seg->SfxRequested = 1;
+                    } else if (seg_range > puzzle_sfx_range + 20.0f) {
+                        seg->SfxRequested = 0;
+                    }
+                } else {
+                    seg->SfxRequested = 0;
+                }
+                if (seg->SfxRequested != 0 && puzzle_sfx_range > 0.0f) {
+                    SetSfxBit_On(seg->SfxId);
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x474ea0
+void LevelManager::RenderPuzzleSfx() {
+    PUZZLE *puzz;
+    PUZZLESEGMENT *seg;
+    int dy;
+    int y;
+
+    if (GF(0x58) != 0) {
+        puzz = LEV->LevelControl.PuzzleInit;
+        NuQFntPushPrintMode(2);
+        NuQFntPushCoordinateSystem((NUQFNT_CSMODE)1);
+        NuQFntSet(DAT_006524f0);
+        NuQFntSetScale(DAT_006524f0, 0.8f, 0.8f);
+        NuQFntSetColour(DAT_006524f0, 0x80808080);
+        dy = (int)NuQFntHeight(DAT_006524f0);
+        y = 20;
+        for (; puzz != NULL; puzz = puzz->Next) {
+            for (seg = puzz->PuzzleSegment; seg != NULL; seg = seg->Next) {
+                if (seg->SfxId >= 0 && SfxBit(seg->SfxId) != 0) {
+                    // STRING: BIONICLE 0x5d3a44
+                    DbgPrint(20, y, 0, 0x40000000, "%s = %s", seg->CutsceneName, seg->SfxName);
+                    y += dy;
+                }
+            }
+        }
+        NuQFntSetScale(DAT_006524f0, 1.0f, 1.0f);
+        NuQFntPopCoordinateSystem();
+        NuQFntPopPrintMode();
+    }
+}
+
+/* VuVec::Magnitude expanded in place (the SSE code with a pointer local; see ContactPoint.h). */
+#define VU_MAGNITUDE(vec, result) \
+    { \
+        VuVec *vp_ = &(vec); \
+        __asm mov eax, vp_ \
+        __asm movaps xmm0, [eax] \
+        __asm mulps xmm0, xmm0 \
+        __asm movaps xmm1, xmm0 \
+        __asm shufps xmm1, xmm1, 0x55 \
+        __asm addss xmm0, xmm1 \
+        __asm movhlps xmm1, xmm0 \
+        __asm addss xmm0, xmm1 \
+        __asm sqrtss xmm0, xmm0 \
+        __asm movss result, xmm0 \
+    }
+
+/* The critical progress halo: nearer than MagnetNear it is hidden, then it fades in over
+ * MagnetRange. */
+// GLOBAL: BIONICLE 0x604b5c
+static float MagnetNear = 12.0f;
+// GLOBAL: BIONICLE 0x604b60
+static float MagnetRange = 20.0f;
+
+// FUNCTION: BIONICLE 0x477d10
+void LevelManager::ProcessMagnet() {
+    float Dist;
+
+    if (CurrentCriticalProgressHaloTransition > 0.0f) {
+        CurrentCriticalProgressHaloTransition -= FRAMETIME;
+    }
+    VuVec Diff = CurrentCriticalProgressPos - DAT_00652cbc->Pos;
+    Diff.y = 0.0f;
+    {
+        // GLOBAL: BIONICLE 0x65182c
+        static float InvRange = 1.0f / MagnetRange;
+
+        VU_MAGNITUDE(Diff, Dist)
+        if (Dist < MagnetNear) {
+            CurrentCriticalProgressHaloAlpha = 0.0f;
+        } else if (Dist > MagnetNear + MagnetRange) {
+            CurrentCriticalProgressHaloAlpha = 1.0f;
+        } else {
+            CurrentCriticalProgressHaloAlpha = (Dist - MagnetNear) * InvRange;
+        }
+    }
+    CurrentCriticalProgressSuppressed = 0;
+    if (CurrentCriticalProgressSet == 0) {
+        VuVec Pos;
+
+        Pos.x = 0.0f;
+        Pos.y = -10000.0f;
+        Pos.z = 0.0f;
+        Pos.w = 1.0f;
+        SetCurrentProgressPos(&Pos);
+        CurrentCriticalProgressSuppressed = 0;
+    }
+    CurrentCriticalProgressSet = 0;
+}
+
+// FUNCTION: BIONICLE 0x474710
+void LevelManager::RenderHalo(VuMtx &HaloMtx, float HaloAlpha, int HaloIndx) {
+    VuMtx TempMtx;
+    float Scale;
+
+    if ((theCutSceneManager == NULL ||
+         ((theCutSceneManager->Field0ac == NULL || *(int *)(*(char **)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) == 0) && theCutSceneManager->Field0a0 == 0 &&
+          theCutSceneManager->Field0a4 == 0)) &&
+        HaloAlpha > 0.0f) {
+        if (NuSpecialExistsFn(&m_NewHaloObj[HaloIndx][0]) != 0 && NuSpecialExistsFn(&m_NewHaloObj[HaloIndx][1]) != 0) {
+            NuMtxCopy((NUMTX *)&TempMtx, (NUMTX *)&HaloMtx);
+            TempMtx.m[2][0] = DAT_00652cbc->UseCamMtx.m[3][0] - HaloMtx.m[3][0];
+            TempMtx.m[2][1] = DAT_00652cbc->UseCamMtx.m[3][1] - HaloMtx.m[3][1];
+            TempMtx.m[2][2] = DAT_00652cbc->UseCamMtx.m[3][2] - HaloMtx.m[3][2];
+            NuVecNorm((NUVEC *)TempMtx.m[2], (NUVEC *)TempMtx.m[2]);
+            TempMtx.m[2][3] = 1.0f;
+            NuVecCross((NUVEC *)TempMtx.m[0], (NUVEC *)DAT_00652cbc->UseCamMtx.m[1], (NUVEC *)TempMtx.m[2]);
+            NuVecNorm((NUVEC *)TempMtx.m[0], (NUVEC *)TempMtx.m[0]);
+            TempMtx.m[0][3] = 1.0f;
+            NuVecCross((NUVEC *)TempMtx.m[1], (NUVEC *)TempMtx.m[2], (NUVEC *)TempMtx.m[0]);
+            TempMtx.m[3][0] = HaloMtx.m[3][0];
+            TempMtx.m[3][1] = HaloMtx.m[3][1];
+            TempMtx.m[3][2] = HaloMtx.m[3][2];
+            if (Game.OverrideHaloScale != 0) {
+                m_NewHaloScaleX[HaloIndx] = Game.OverrideHaloScaleX;
+                m_NewHaloScaleY[HaloIndx] = Game.OverrideHaloScaleY;
+            }
+            Scale = m_NewHaloScaleX[HaloIndx] * 3.0f;
+            TempMtx.m[0][3] = 0.0f;
+            TempMtx.m[1][3] = 0.0f;
+            TempMtx.m[2][3] = 0.0f;
+            TempMtx.m[3][3] = 1.0f;
+            TempMtx.m[0][0] *= Scale;
+            TempMtx.m[0][1] *= Scale;
+            TempMtx.m[0][2] *= Scale;
+            Scale = m_NewHaloScaleY[HaloIndx] * 3.0f;
+            TempMtx.m[1][0] *= Scale;
+            TempMtx.m[1][1] *= Scale;
+            TempMtx.m[1][2] *= Scale;
+            NuMtxCopy((NUMTX *)&HaloMtx, (NUMTX *)&TempMtx);
+            NuSpecialForceMtl(NULL);
+            NuSpecialDrawAtAlpha(&m_NewHaloObj[HaloIndx][0], (NUMTX *)&HaloMtx, HaloAlpha);
+            NuSpecialDrawAtAlpha(&m_NewHaloObj[HaloIndx][1], (NUMTX *)&HaloMtx, HaloAlpha);
+        }
+    }
+}
+
+/* The point-of-interest visibility limits: squared distances, how steep a look still counts,
+ * and the debug draw's highlighted point and radius. */
+// GLOBAL: BIONICLE 0x604adc
+static float PoiFarSqr = 250000.0f;
+// GLOBAL: BIONICLE 0x604ae0
+static float PoiNearSqr = 4.0f;
+// GLOBAL: BIONICLE 0x604ae4
+static int PoiDebugIndex = -1;
+// GLOBAL: BIONICLE 0x604ae8
+static float PoiDebugRadius = 10.0f;
+// GLOBAL: BIONICLE 0x604aec
+static float PoiMaxSlope = 0.25f;
+
+// FUNCTION: BIONICLE 0x473d00
+void LevelManager::ProcessPointsOfInterest() {
+    POINTOFINTEREST *Poi;
+    int Colour;
+    int i;
+
+    if (NumPointsOfInterest != 0) {
+        Poi = &PointOfInterest[NextPointOfInterestVisCheck];
+        if (Poi->Active == 0 || (DAT_006517e0 == 0 && Poi->RoomId >= 0 && Game.PortalRoomList[Poi->RoomId] == 0)) {
+            Poi->Visible = 0;
+        } else {
+            VuVec Rel;
+            float RelY;
+            float fMagSqr;
+
+            Rel.x = DAT_00652cbc->OldPreZoomCameraMtx.m[3][0] - Poi->Pos.x;
+            Rel.y = DAT_00652cbc->OldPreZoomCameraMtx.m[3][1] - Poi->Pos.y;
+            Rel.z = DAT_00652cbc->OldPreZoomCameraMtx.m[3][2] - Poi->Pos.z;
+            RelY = Rel.y * Rel.y;
+            fMagSqr = Rel.x * Rel.x + Rel.z * Rel.z + RelY;
+            Poi->Visible = fMagSqr < PoiFarSqr && fMagSqr > PoiNearSqr;
+            if (Poi->Visible != 0 && RelY / fMagSqr > PoiMaxSlope) {
+                Poi->Visible = 0;
+            }
+            if (Poi->Visible != 0 && Poi->NoRayCast == 0) {
+                VuVec Line;
+                VuVec Dir;
+                float fMag;
+
+                Line.x = Poi->Pos.x - DAT_00652cbc->OldPreZoomCameraMtx.m[3][0];
+                Line.y = Poi->Pos.y - DAT_00652cbc->OldPreZoomCameraMtx.m[3][1];
+                Line.z = Poi->Pos.z - DAT_00652cbc->OldPreZoomCameraMtx.m[3][2];
+                fMag = Line.Magnitude();
+                Dir = Line * (1.0f / fMag);
+                if (SceneMgr->RayCast(*(VuVec *)&DAT_00652cbc->OldPreZoomCameraMtx.m[3][0], Dir, fMag, 2, NULL) != 0) {
+                    Poi->Visible = 0;
+                }
+            }
+            if (Poi->Visible != 0 && Poi->AreaBounds != NULL && InsideSpline(Poi->AreaBounds, &DAT_00652cbc->Pos) == 0) {
+                Poi->Visible = 0;
+            }
+        }
+        NextPointOfInterestVisCheck++;
+        if (NextPointOfInterestVisCheck >= NumPointsOfInterest) {
+            NextPointOfInterestVisCheck = 0;
+        }
+        if (GF(0x20) != 0 && DAT_0064cdd4 != 0) {
+            Poi = PointOfInterest;
+            for (i = 0; i < NumPointsOfInterest; i++, Poi++) {
+                if (Poi->Active != 0) {
+                    Colour = Poi->Visible != 0 ? 0xff00 : 0xff;
+                    if (i == PoiDebugIndex) {
+                        Colour = 0xffffff;
+                    }
+                    DrawDebugSphere((VuVec *)Poi, PoiDebugRadius, Colour, 0, 2, 2500.0f);
+                }
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4757c0
+void LevelManager::InitShootable() {
+    SHOOTABLEINIT *Init;
+    SHOOTABLEINIT *edShootableInit;
+    int i;
+
+    for (Init = LEV->LevelControl.ShootableInit; Init != NULL; Init = Init->Next) {
+        Init->DetonatePartId = ((EffectsManager *)DAT_0064d410)->GetPartDebris(Init->DetonatePartName);
+        for (i = 0; i < 3; i++) {
+            if (Init->DetonateParticleName[i] != NULL) {
+                Init->DetonateParticleId[i] = LookupDebrisEffectPage(Init->DetonateParticleName[i], 0);
+            }
+        }
+        if (Init->DetonateSFXName != NULL) {
+            Init->DetonateSFXId = GetSfxId(Init->DetonateSFXName);
+        } else {
+            // STRING: BIONICLE 0x5d3a64
+            Init->DetonateSFXId = GetSfxId("struc_dest_small");
+        }
+        if (Init->CutsceneSfxName != NULL) {
+            Init->CutsceneSFXId = GetSfxId(Init->CutsceneSfxName);
+        } else {
+            Init->CutsceneSFXId = -1;
+        }
+        Init->EffectId = VFX_GetByName(Init->EffectName);
+    }
+    for (edShootableInit = (SHOOTABLEINIT *)DAT_0064d400.GetNextObject(NULL); edShootableInit != NULL;
+         edShootableInit = (SHOOTABLEINIT *)DAT_0064d400.GetNextObject(edShootableInit)) {
+        edShootableInit->DetonatePartId = ((EffectsManager *)DAT_0064d410)->GetPartDebris(edShootableInit->DetonatePartName);
+    }
+    // STRING: BIONICLE 0x5d3a54
+    sniper_particle = LookupDebrisEffectPage("sniper_glint", 0);
+}
+
+// GLOBAL: BIONICLE 0x604b64
+static float column_alpha = 0.6f;
+
+// FUNCTION: BIONICLE 0x477ea0
+void LevelManager::RenderHaloColumn() {
+    float length;
+    float alpha;
+    VuVec ray;
+    VuMtx TempMtx;
+
+    if (NuSpecialExistsFn(&m_HaloLightObj) != 0) {
+        NuMtxCopy((NUMTX *)&TempMtx, &numtx_identity);
+        TempMtx.m[0][0] *= CurrentCriticalProgressScale;
+        *(VuVec *)TempMtx.m[3] = CurrentCriticalProgressPos;
+        TempMtx.m[1][1] = CurrentCriticalProgressScale * 4.0f;
+        TempMtx.m[2][2] *= CurrentCriticalProgressScale;
+        ray.x = 0.0f;
+        ray.y = -1.0f;
+        ray.z = 0.0f;
+        ray.w = 1.0f;
+        length = 100.0f;
+        SceneMgr->RayCast(*(VuVec *)TempMtx.m[3], ray, length, 2, NULL);
+        if (length != 100.0f) {
+            TempMtx.m[3][1] = (25.0f - length) + TempMtx.m[3][1];
+        }
+        alpha = 1.0f < ((pickup_bob * 0.05f + column_alpha) * CurrentCriticalProgressHaloAlpha) * (1.0f - CurrentCriticalProgressHaloTransition) ? 1.0f : ((pickup_bob * 0.05f + column_alpha) * CurrentCriticalProgressHaloAlpha) * (1.0f - CurrentCriticalProgressHaloTransition);
+        NuSpecialDrawAtAlpha(&m_HaloLightObj, (NUMTX *)&TempMtx, alpha);
+        if (CurrentCriticalProgressHaloTransition > 0.0f) {
+            NuMtxCopy((NUMTX *)&TempMtx, &numtx_identity);
+            TempMtx.m[0][0] *= CurrentCriticalProgressScaleOld;
+            *(VuVec *)TempMtx.m[3] = CurrentCriticalProgressPosOld;
+            TempMtx.m[1][1] *= (CurrentCriticalProgressScaleOld * 4.0f);
+            TempMtx.m[2][2] *= CurrentCriticalProgressScaleOld;
+            length = 100.0f;
+            SceneMgr->RayCast(*(VuVec *)TempMtx.m[3], ray, length, 2, NULL);
+            if (length != 100.0f) {
+                TempMtx.m[3][1] = (25.0f - length) + TempMtx.m[3][1];
+            }
+            alpha = 1.0f < (pickup_bob * 0.05f + column_alpha) * CurrentCriticalProgressHaloAlphaOld * CurrentCriticalProgressHaloTransition ? 1.0f : (pickup_bob * 0.05f + column_alpha) * CurrentCriticalProgressHaloAlphaOld * CurrentCriticalProgressHaloTransition;
+            NuSpecialDrawAtAlpha(&m_HaloLightObj, (NUMTX *)&TempMtx, alpha);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4712b0
+void LevelManager::ProcessContextMovement() {
+    CONTEXTMOVEDATA *NextCheck;
+    CONTEXTMOVEDATA *Area;
+    CONTEXTMOVEINIT *Init;
+    char *Name;
+    int Completed;
+    int Valid;
+    int Met;
+    int i;
+
+    if (NumContextMove != 0) {
+        if (CurrentContextMoveArea != NULL) {
+            if (CurrentContextMoveArea->Active == 0 || InsideSpline(CurrentContextMoveArea->Bounds, &DAT_00652cbc->Pos) == 0) {
+                CurrentContextMoveAreaId = -1;
+            }
+        } else {
+            NextCheck = &ContextMoveData[NextCheckContextMoveAreaId];
+            CurrentContextMoveAreaFullyEntered = 0.0f;
+            if (NextCheck->Active != 0 && InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
+                CurrentContextMoveAreaId = NextCheckContextMoveAreaId;
+            }
+            NextCheckContextMoveAreaId++;
+            if (NextCheckContextMoveAreaId >= NumContextMove) {
+                NextCheckContextMoveAreaId = 0;
+            }
+        }
+        if (CurrentContextMoveAreaId == -1) {
+            CurrentContextMoveAreaFullyEntered = 0.0f;
+            CurrentContextMoveArea = NULL;
+        } else {
+            CurrentContextMoveArea = &ContextMoveData[CurrentContextMoveAreaId];
+        }
+    }
+    if (CurrentContextMoveArea != NULL && (Name = CurrentContextMoveArea->Init->WaitStartMessageName) != NULL) {
+        Area = CurrentContextMoveArea;
+        Init = Area->Init;
+        if ((int)GetAIMessage(AISYS, Name, Area->WaitStartMessage) != Init->WaitStartMessageVal) {
+            if ((Name = Init->SetMessageName) != NULL) {
+                SetAIMessage(AISYS, Name, 0.0f, Area->SetMessage);
+            }
+            CurrentContextMoveArea = NULL;
+            CurrentContextMoveAreaId = -1;
+            CurrentContextMoveAreaFullyEntered = 0.0f;
+        }
+    }
+    if (CurrentContextMoveArea == NULL) {
+        return;
+    }
+    Completed = 0;
+    Valid = 1;
+    if ((Name = CurrentContextMoveArea->Init->WaitEndMessageName) != NULL) {
+        Area = CurrentContextMoveArea;
+        if ((int)GetAIMessage(AISYS, Name, Area->WaitEndMessage) == Area->Init->WaitEndMessageVal) {
+            Completed = 1;
+            Area->ConditionsMetTimer = 1.0f;
+        }
+    }
+    Area = CurrentContextMoveArea;
+    Met = 0;
+    if (Area->Type >= 0 && Area->Type <= 1 && Area->Init->WaitEndMessageName == NULL) {
+        if (Area->TargetShootable != NULL) {
+            Met = Area->TargetShootable->Active == 0;
+        } else if (TheTargetManager->NumTargetsWithinBounds(Area->Bounds, 1) == 0) {
+            if (CurrentContextMoveArea->TargetSpline == NULL) {
+                Met = 1;
+            } else {
+                Met = TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->TargetSpline, 1) == 0;
+            }
+        }
+    }
+    if (Met || Completed) {
+        CurrentContextMoveArea->ConditionsMetTimer = FRAMETIME + CurrentContextMoveArea->ConditionsMetTimer;
+        if (CurrentContextMoveArea->ConditionsMetTimer >= 1.0f) {
+            Valid = 0;
+            CurrentContextMoveArea->Active = 0;
+        }
+    } else {
+        CurrentContextMoveArea->ConditionsMetTimer = 0.0f;
+    }
+    Area = CurrentContextMoveArea;
+    if (Area->Init->SetMessageName != NULL) {
+        if (Valid == 0) {
+            SetAIMessage(AISYS, Area->Init->SetMessageName, 0.0f, Area->SetMessage);
+            return;
+        }
+        SetAIMessage(AISYS, Area->Init->SetMessageName, (float)Area->Init->SetMessageVal, Area->SetMessage);
+    }
+    if (Valid != 0 && CurrentContextMoveArea->TargetHolder != NULL && CurrentContextMoveArea->DisableTargets == 0 && CurrentContextMoveArea->NumTargets > 0) {
+        for (i = 0; i < CurrentContextMoveArea->NumTargets; i++) {
+            TheTargetManager->RegisterTarget((TargetInfo *)((char *)CurrentContextMoveArea->TargetHolder + i * 0xc0));
+            DrawDebugSphere((VuVec *)((char *)CurrentContextMoveArea->TargetHolder + 0xb0 + i * 0xc0), 1.0f, 0xffffff, 0, 2, 2500.0f);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x47d500
+void LevelManager::ProcessPuzzles(gamepad_s *GamePad) {
+    PUZZLE *puzz;
+    PUZZLESEGMENT *seg;
+    int CompletionId;
+
+    puzz = LEV->LevelControl.PuzzleInit;
+    GoldPuzzleActive = 0;
+    ConstractionCollisionActive = 0;
+    for (; puzz != NULL && puzz != LEV->LevelControl.PuzzleRef; puzz = puzz->Next) {
+        if (puzz->Complete != 0 && puzz->RepeatTime == 0.0f) {
+            continue;
+        }
+        if (puzz->HiddenByPuzzle != NULL && puzz->HiddenByPuzzle->NumSegments >= puzz->HiddenByPuzzle->Progress) {
+            continue;
+        }
+        if (puzz->HiddenByShootable != NULL && puzz->HiddenByShootable->Active != 0) {
+            continue;
+        }
+        if (puzz->HiddenByUnlockY >= 0 && TheProfile.GoodieLocks[puzz->HiddenByUnlockY][puzz->HiddenByUnlockX] == 0) {
+            continue;
+        }
+        if (puzz->HiddenByUnlockCutY >= 0 && TheProfile.SavedPuzzle[puzz->HiddenByUnlockCutY][puzz->HiddenByUnlockCutX] == 0) {
+            continue;
+        }
+        if (puzz->LevelAccessId != 0) {
+            CompletionId = Game.LevelsAvailable->CompletionId[puzz->LevelAccessId];
+            if (TheProfile.GetLevelUnlocked(CompletionId) == 0 || TheProfile.LevelsCompleted[CompletionId] != 0) {
+                continue;
+            }
+        }
+        if (puzz->RepeatTimer != 0.0f) {
+            puzz->RepeatTimer = puzz->RepeatTimer - FRAMETIME;
+            if (puzz->RepeatTimer <= 0.0f) {
+                puzz->RepeatTimer = 0.0f;
+                ResetPuzzle(puzz, -1);
+            }
+        }
+        for (seg = puzz->PuzzleSegment; seg != NULL; seg = seg->Next) {
+            seg->bJiggying = 0;
+            if (seg->CanisterHiddenId != -1 && theRadar != NULL) {
+                theRadar->AddBlip(seg);
+            }
+            if (seg->Completed == 0) {
+                if (seg->ICut != NULL && instNuGCutSceneIsFinished(seg->ICut) != 0) {
+                    PuzzleSegmentCompleted(puzz, seg);
+                } else if (seg->ICut != NULL && seg->ICut->is_playing != 0 && seg->ICut->is_paused == 0) {
+                    PuzzleSegmentInProgress(puzz, seg, GamePad);
+                    if (seg->SegColour == 7 && seg->Automatic == 0) {
+                        GoldPuzzleActive = 1;
+                    }
+                } else if (seg->Stage <= puzz->Progress + (seg->HideHotSpot == 0) && (seg->HiddenByShootable == NULL || seg->HiddenByShootable->Active == 0)) {
+                    PuzzleSegmentWaitingToStart(puzz, seg, GamePad);
+                }
+            }
+        }
+    }
+    DAT_006517e4 = 0;
+    if (ConstractionCollisionActive == 0) {
+        ConstractionCollisionRadius2D = 0.0f;
+    }
 }

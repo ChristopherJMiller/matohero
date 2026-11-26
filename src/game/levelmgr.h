@@ -466,6 +466,9 @@ struct LevelManager : Thing {
     void ProcessPointsOfInterest();
     void ProcessShootable();
     void ProcessPuzzles(gamepad_s *GamePad);
+    void PuzzleSegmentInProgress(PUZZLE *puzz, PUZZLESEGMENT *seg, gamepad_s *GamePad);
+    void PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg);
+    void PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg, gamepad_s *GamePad);
     void ProcessPuzzleSfx();
     void ProcessMagnet();
     void ProcessHalo();
@@ -507,6 +510,8 @@ typedef char levelmgr_check_ContextMoveData[(int)&((LevelManager *)0)->ContextMo
 typedef char levelmgr_check_DebugEdgeCollisionSplineTimer[(int)&((LevelManager *)0)->DebugEdgeCollisionSplineTimer == 0x964 ? 1 : -1];
 typedef char levelmgr_check_ShootableData[(int)&((LevelManager *)0)->ShootableData == 0xb04 ? 1 : -1];
 typedef char levelmgr_check_NumShootable[(int)&((LevelManager *)0)->NumShootable == 0xb08 ? 1 : -1];
+typedef char levelmgr_check_ConstractionCollisionActive[(int)&((LevelManager *)0)->ConstractionCollisionActive == 0xcc0 ? 1 : -1];
+typedef char levelmgr_check_GoldPuzzleActive[(int)&((LevelManager *)0)->GoldPuzzleActive == 0x21d4 ? 1 : -1];
 typedef char levelmgr_check_FadeOutLevelNow[(int)&((LevelManager *)0)->FadeOutLevelNow == 0x21e0 ? 1 : -1];
 typedef char levelmgr_check_WaitIntroCutscene[(int)&((LevelManager *)0)->WaitIntroCutscene == 0x21f8 ? 1 : -1];
 

@@ -506,7 +506,8 @@ struct PUZZLE {
 
 /* puzzlesegment_s: one stage of a puzzle cutscene (0x1f0 bytes). */
 struct PUZZLESEGMENT {
-    /* 0x000 */ char Trigger[0x60];
+    /* 0x000 */ TargetInfo Trigger;
+    char pad_58[8];
     /* 0x060 */ VuMtx TriggerMtx;
     /* 0x0a0 */ VuMtx MagnetMtx;
     /* 0x0e0 */ VuVec HaloPos;

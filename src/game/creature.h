@@ -175,11 +175,13 @@ struct POIATTACK {
 };
 
 struct Creature;
+struct PUZZLESEGMENT;
 
 /* The radar (PS2: RadarManager, theRadar; its file isn't decompiled yet: only the blip call
  * Creature::ProcessMove needs). */
 struct RadarManager {
     void AddBlip(Creature *cr);
+    void AddBlip(PUZZLESEGMENT *seg);
 };
 extern RadarManager *theRadar;
 
