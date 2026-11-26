@@ -699,6 +699,7 @@ GAMEACT(PlaySfx) {
                 // STRING: BIONICLE 0x5cbf50
                 c = NuStrIStr(params[i], "duration=");
                 if (c != NULL) {
+                    // STRING: BIONICLE 0x5cbf44
                     processor->action_data5 = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("duration") + 1);
                 }
             }
@@ -1378,10 +1379,11 @@ GAMEACT(SetVulnerability) {
 
     if (init) {
         for (i = 0; i < nparams; i++) {
+            // STRING: BIONICLE 0x5cc564
             c = NuStrIStr(params[i], "obj=");
             if (c != NULL) {
                 c += NuStrLen("obj=");
-                for (; find_shootable < DAT_006517c0->NumShootable && shootable == NULL; find_shootable++) {
+                for (; find_shootable < DAT_006517c0->ShootableCount && shootable == NULL; find_shootable++) {
                     if (NuStrIStr(DAT_006517c0->ShootableData[find_shootable].Name, c) != NULL) {
                         shootable = &DAT_006517c0->ShootableData[find_shootable];
                     }
@@ -1586,14 +1588,19 @@ GAMEACT(DamageCreature) {
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "name=");
             if (c != NULL) {
-                cr = theCreatureManager->FindNamedCreature(c + NuStrLen("name="));
+                c += NuStrLen("name=");
+                cr = theCreatureManager->FindNamedCreature(c);
             } else {
                 c = NuStrIStr(params[i], "value=");
                 if (c != NULL) {
-                    damage = (int)AIParamToFloatEx(ai, processor, c + NuStrLen("value="));
-                } else if (NuStrIStr(params[i], "killcreature") != NULL && cr != NULL) {
-                    damage = cr->MaxHealth;
-                    cr->MinHealth = 0;
+                    c += NuStrLen("value=");
+                    damage = (int)AIParamToFloatEx(ai, processor, c);
+                } else {
+                    // STRING: BIONICLE 0x5cc750
+                    if (NuStrIStr(params[i], "killcreature") != NULL && cr != NULL) {
+                        cr->MinHealth = 0;
+                        damage = cr->MaxHealth;
+                    }
                 }
             }
         }

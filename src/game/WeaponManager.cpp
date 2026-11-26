@@ -666,12 +666,19 @@ static void xBulletPlasma(NUFPAR *Fp) {
 static void xBulletNewBeam(NUFPAR *Fp) {
     BulletDef->Electric = 1;
     while (NuFParGetWord(Fp)) {
+        // STRING: BIONICLE 0x5d8f9c
         if (NuStrICmp(Fp->wbuff, "speed") == 0) {
             BulletDef->BeamSpeed = NuFParGetFloat(Fp);
-        } else if (NuStrICmp(Fp->wbuff, "spacing") == 0) {
-            BulletDef->BeamSpacing = NuFParGetFloat(Fp);
-        } else if (NuStrICmp(Fp->wbuff, "wobble") == 0) {
-            BulletDef->BeamAmp = NuFParGetFloat(Fp);
+        } else {
+            // STRING: BIONICLE 0x5d8f94
+            if (NuStrICmp(Fp->wbuff, "spacing") == 0) {
+                BulletDef->BeamSpacing = NuFParGetFloat(Fp);
+            } else {
+                // STRING: BIONICLE 0x5d8f8c
+                if (NuStrICmp(Fp->wbuff, "wobble") == 0) {
+                    BulletDef->BeamAmp = NuFParGetFloat(Fp);
+                }
+            }
         }
     }
 }

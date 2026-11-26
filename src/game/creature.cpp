@@ -853,8 +853,8 @@ int Creature::GetHitAnim(int flags) {
             add = 0;
         }
         if ((cdata->HitAnims[i].AnimSet < 0 || cdata->HitAnims[i].AnimSet == AnimSet) && add) {
-            total += cdata->HitAnims[i].Weight;
             HitAnims[count] = &cdata->HitAnims[i];
+            total += cdata->HitAnims[i].Weight;
             count++;
         }
     }
@@ -864,7 +864,7 @@ int Creature::GetHitAnim(int flags) {
         val = 1.0f;
         for (i = 0; i < count; i++) {
             val -= total * HitAnims[i]->Weight;
-            if (val < rnd) {
+            if (rnd > val) {
                 return HitAnims[i]->Anim;
             }
         }
@@ -879,8 +879,8 @@ void Creature::GetDeathAnim(int flags, int &deathanim, int &fallanim, float &cyc
     float rnd;
     float val;
     int i;
-    int add;
     int count = 0;
+    int add;
 
     fallanim = -1;
     deathanim = -1;
@@ -890,8 +890,8 @@ void Creature::GetDeathAnim(int flags, int &deathanim, int &fallanim, float &cyc
             add = 0;
         }
         if ((cdata->DeathAnims[i].AnimSet < 0 || cdata->DeathAnims[i].AnimSet == AnimSet) && add) {
-            total += cdata->DeathAnims[i].Weight;
             DeathAnims[count] = &cdata->DeathAnims[i];
+            total += cdata->DeathAnims[i].Weight;
             count++;
         }
     }
@@ -901,7 +901,7 @@ void Creature::GetDeathAnim(int flags, int &deathanim, int &fallanim, float &cyc
         val = 1.0f;
         for (i = 0; i < count; i++) {
             val -= total * DeathAnims[i]->Weight;
-            if (val < rnd) {
+            if (rnd > val) {
                 if (DeathAnims[i]->MinTime >= 0.0f && DeathAnims[i]->MaxTime <= 1.0f) {
                     cycletime = (DeathAnims[i]->MaxTime - DeathAnims[i]->MinTime) * NuRandFloat() + DeathAnims[i]->MinTime;
                 } else {

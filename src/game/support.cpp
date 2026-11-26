@@ -841,9 +841,9 @@ int RandomInt(int a, int b) {
     float f;
     float n;
 
-    f = (float)(rand() % 0x4000) * 6.1035156e-05f;
+    f = (float)(rand() % 0x4000);
     n = (float)(b - a + 1);
-    r = (int)(f * n) + a;
+    r = (int)((f * 6.1035156e-05f) * n) + a;
     if (r < a) {
         r = a;
     }
@@ -857,7 +857,8 @@ int RandomInt(int a, int b) {
 float RandomFloat(float a, float b) {
     float r;
 
-    r = (float)(rand() % 0x4000) * 6.1035156e-05f * (b - a + 0.1f) + a;
+    r = (float)(rand() % 0x4000);
+    r = (r * 6.1035156e-05f) * (b - a + 0.1f) + a;
     if (r < a) {
         r = a;
     }

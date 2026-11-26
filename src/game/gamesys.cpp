@@ -1178,7 +1178,7 @@ static void LevelSetSelectedCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned 
     int i;
     int id;
     int count;
-    char buf[0x18];
+    char buf[0x40];
 
     LevelSetFrom = Game.LevelsAvailable->LevelSet[item->uval].Indx;
     if (item->uval + 1 < 30 && Game.LevelsAvailable->LevelSet[item->uval + 1].Name != NULL) {
@@ -1202,7 +1202,7 @@ static void LevelSetSelectedCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned 
         }
         if (count == 0) {
             // STRING: BIONICLE 0x5cca6c
-            eduiMenuAddItem(sub, eduiItemSelCreate(0, &DAT_006052ec, 0, 0, NULL, "No completable levels"));
+            eduiMenuAddItem(sub, eduiItemToggleCreate(0, &DAT_006052ec, 0, 0, NULL, "No completable levels"));
         }
     }
     eduiMenuAttach(menu, sub);
@@ -1390,7 +1390,7 @@ static void PirakaUnlockToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
 static void PirakaUnlockMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIMENU *sub;
     int i;
-    char buf[0x1c];
+    char buf[0x20];
 
     // STRING: BIONICLE 0x5ccb74
     sub = eduiMenuCreate(menu->x + 10, 30, 250, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Piraka Unlock Menu");
@@ -1631,10 +1631,12 @@ static void cbEdFogAlpha(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 static void cbEdFogColour(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     char buf[0x40];
     EDUIITEM_COLOURPICK *cp;
+    unsigned int c;
 
     cp = (EDUIITEM_COLOURPICK *)item;
     Game.FogColour = (((((int)(cp->b * 128.0f) & 0xff) | ((int)(Game.Fog * 128.0f) << 8)) << 8 | ((int)(cp->g * 128.0f) & 0xff)) << 8) | ((int)(cp->r * 128.0f) & 0xff);
-    sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, (Game.FogColour >> 16) & 0xff, Game.FogColour >> 24);
+    c = Game.FogColour >> 16;
+    sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, c & 0xff, (c >> 8) & 0xff);
     NuStrCpy(FogEdMenu->title, buf);
 }
 

@@ -1221,10 +1221,10 @@ CutSceneInfo *CutSceneManager::AddCutsceneInfo(CutInfo *OverloadCutInfo, char *r
     if (refname != NULL && cutpath != NULL) {
         CutMemBuf CMem;
         MemoryBuffer &Mem = (MemoryBuffer &)CMem;
-        if (buff == NULL) {
-            CMem = OverloadCutInfo->Mem;
-        } else {
+        if (buff != NULL) {
             CMem.Init(buff, buffEnd);
+        } else {
+            CMem = OverloadCutInfo->Mem;
         }
         if (Mem.Remaining >= 0x38) {
             csi = CreateCutSceneInfo(Mem);
@@ -1242,8 +1242,8 @@ CutSceneInfo *CutSceneManager::AddCutsceneInfo(CutInfo *OverloadCutInfo, char *r
             if (*cutpath != '\0') {
                 NuStrCpy(tmp, cutpath);
                 csi->file = readcfgStringAlloc(tmp);
-                csi->force_instanced = 0;
                 csi->rate = 30.0f;
+                csi->force_instanced = 0;
                 csi->gcutscene = NULL;
                 csi->inst = NULL;
             }

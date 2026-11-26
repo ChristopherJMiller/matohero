@@ -1139,6 +1139,7 @@ void Profile::MemStateReadMaskUnlocks(NUFILE Fh, PHDR *PHdr, int *Initialised) {
 // FUNCTION: BIONICLE 0x49b7c0
 void Profile::MemStateWritePending(NUFILE Fh) {
     int i;
+    PENDINGUNLOCK *p;
 
     MemStateMarkPHdr(Fh);
     NuFileWriteInt(Fh, PendingLegoCollected);
@@ -1148,11 +1149,12 @@ void Profile::MemStateWritePending(NUFILE Fh) {
     NuFileWriteInt(Fh, PendingAdditionalCreatureKills);
     NuFileWriteInt(Fh, NumPending);
     for (i = 0; i < NumPending; i++) {
-        NuFileWriteInt(Fh, Pending[i].Indx);
-        NuFileWriteInt(Fh, Pending[i].X);
-        NuFileWriteInt(Fh, Pending[i].Y);
-        NuFileWriteInt(Fh, Pending[i].Requirement);
-        NuFileWriteInt(Fh, Pending[i].State);
+        p = &Pending[i];
+        NuFileWriteInt(Fh, p->Indx);
+        NuFileWriteInt(Fh, p->X);
+        NuFileWriteInt(Fh, p->Y);
+        NuFileWriteInt(Fh, p->Requirement);
+        NuFileWriteInt(Fh, p->State);
     }
     NuFileWriteInt(Fh, LevelCompletePending);
     NuFileWriteInt(Fh, LevelCompletePendingState);
