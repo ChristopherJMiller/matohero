@@ -155,7 +155,11 @@ typedef struct nugeom_s {
     struct nugeom_s *next;
     NUMTL *mtl;
     int mtl_id;
-    int unknown_0c[(0x2c - 0x0c) / 4];
+    int unknown_0c;
+    int nverts; /* of the vertex buffer (the count of a draw without an index buffer) */
+    int unknown_14[3];
+    int unknown_20; /* an allocation NuPCGeomRelease frees */
+    int unknown_24[(0x2c - 0x24) / 4];
     struct nugeomprim_s *prim;
     int unknown_30[2];
     NUGEOMVBSET *vbset; /* a display list's geometry holds a NUGEOMDLSET here */
@@ -168,9 +172,17 @@ typedef struct nugeom_s {
 /* A geometry's primitive list entry (PC; 0x50 bytes, names ours). */
 typedef struct nugeomprim_s {
     struct nugeomprim_s *next;
-    int unknown_04[2];
+    int type; /* 2: a list of triangles, 3: a strip (drawn without an index buffer if unknown_08 is 0) */
+    short unknown_08;
+    short unknown_0a;
     int unknown_0c; /* set to 1 by the loader */
-    int unknown_10[(0x50 - 0x10) / 4];
+    int unknown_10[(0x38 - 0x10) / 4];
+    int primtype; /* the D3DPT: 4 or 5 */
+    int vtxcount; /* the vertex buffer's vertices used (the stream's size is this times the vertex size) */
+    int minindex; /* the draw call's arguments: */
+    int numverts;
+    int startindex;
+    int primcount;
 } NUGEOMPRIM;
 
 /* What a display list's geometry holds in place of the NUGEOMVBSET (layout ours). */

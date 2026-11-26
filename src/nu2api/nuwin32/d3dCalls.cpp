@@ -1685,7 +1685,7 @@ int PCCreateEffects(void) {
 
 /* Ends the item's effect. */
 // FUNCTION: BIONICLE 0x583e00
-int PCEffectEnd(NURNDRITEM *item, void *arg) {
+int PCEffectEnd(NURNDRITEM *item, void *arg, void *unused) {
     if (item->effect) {
         return pc_effects[item->effect].End(item, arg);
     }
@@ -1694,7 +1694,7 @@ int PCEffectEnd(NURNDRITEM *item, void *arg) {
 
 /* Begins the item's effect. */
 // FUNCTION: BIONICLE 0x583e40
-int PCEffectBegin(NURNDRITEM *item, void *arg) {
+int PCEffectBegin(NURNDRITEM *item, void *arg, void *unused) {
     if (item->effect) {
         return pc_effects[item->effect].Begin(item, arg);
     }

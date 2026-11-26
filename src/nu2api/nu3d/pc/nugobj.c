@@ -59,10 +59,10 @@ void NuPCGeomRelease(void *geom_) {
     NUGEOMPRIM *next;
 
     prim = geom->prim;
-    if (geom->unknown_0c[5] != 0) {
+    if (geom->unknown_20 != 0) {
         // STRING: BIONICLE 0x5e0648
-        NuMemFreeFn((void *)geom->unknown_0c[5], ".\\pc\\nugobj.c", 0x285);
-        geom->unknown_0c[5] = 0;
+        NuMemFreeFn((void *)geom->unknown_20, ".\\pc\\nugobj.c", 0x285);
+        geom->unknown_20 = 0;
     }
     while (prim != NULL) {
         next = prim->next;

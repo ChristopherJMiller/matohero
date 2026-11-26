@@ -102,8 +102,9 @@ int PCReleaseEffectPool(void);
 void PCEffectsOnLostDevice(void);
 void PCEffectsOnResetDevice(void);
 int PCCreateEffects(void);
-int PCEffectEnd(struct nurndritem_s *item, void *arg);
-int PCEffectBegin(struct nurndritem_s *item, void *arg);
+/* Their callers (the item draw handlers) pass a third argument, which these ignore. */
+int PCEffectEnd(struct nurndritem_s *item, void *arg, void *unused);
+int PCEffectBegin(struct nurndritem_s *item, void *arg, void *unused);
 int PCSelectEffect(struct nurndritem_s *item);
 int PCDetectGpuVendor(void);
 UINT PCGetAdapterVendorId(void);

@@ -52,10 +52,24 @@ typedef struct nurndritemmtlref_s {
     struct numtl_s *mtl;
 } NURNDRITEMMTLREF;
 
+/* A colour with 1.0 after it, as the shader takes them. */
+typedef struct nurndritemcol_s {
+    NUCOLOUR3 col;
+    float one;
+} NURNDRITEMCOL;
+
 typedef struct nurndritemgeom_s {
-    unsigned char unknown_000[0x1a8];
-    int unknown_1a8;
-    struct numtl_s *mtl; /* the material it's drawn with, if not its own */
+    NUMTX view;            /* 0x000 */
+    NUMTX projection;      /* 0x040 */
+    NUMTX viewproj;        /* 0x080 */
+    NUMTX world;           /* 0x0c0 (the item's matrix, copied in by its draw handler) */
+    float alpha;           /* 0x100 */
+    NUVEC light_dir[3];    /* 0x104 the directional lights as the shader takes them */
+    NURNDRITEMCOL light_col[3]; /* 0x128 their colours */
+    NURNDRITEMCOL ambient; /* 0x158 */
+    NUMTX specular;        /* 0x168 */
+    int unknown_1a8;       /* NuRndIsReflectionGobj at queue time */
+    struct numtl_s *mtl;   /* the material it's drawn with, if not its own */
 } NURNDRITEMGEOM;
 
 /* Something to draw with a material (PC; drawn by pc/nurndr's item renderer, which
@@ -64,15 +78,19 @@ typedef struct nurndritem_s {
     struct nurndritem_s *next;
     int type;
     int flags;
-    int unknown_0c[3];
+    int unknown_0c;
+    int unknown_10;
+    short unknown_14; /* 1 */
+    short unknown_16;
     short unknown_18; /* set from the material's bytes at 0x24 and 0x25 */
     short unknown_1a;
-    int unknown_1c;
-    NURNDRITEMMTLREF *unknown_20;
+    void *unknown_1c; /* the matrix, or the array of them */
+    NUGEOM *unknown_20; /* the geometry (its mtl is the item's unless unknown_24 says otherwise) */
     NURNDRITEMMTLREF *unknown_24; /* the material, when unknown_20 is NULL */
-    int unknown_28;
+    void *unknown_28;
     int effect; /* the PCEFFECT slot to draw with (0: none) */
-    int unknown_30;
+    short unknown_30; /* the number of matrices of an item of type 9 */
+    short unknown_32;
     NURNDRITEMGEOM *unknown_34;
 } NURNDRITEM;
 

@@ -534,3 +534,363 @@ NUMTX *NuCameraGetViewMtxPC(NUMTX *mtx) {
     *mtx = vmtx;
     return mtx;
 }
+
+/* Transforms a run of points by a matrix, four at a time, then the rest (PC; the PS2's
+ * VU0 array transform; name ours). */
+// FUNCTION: BIONICLE 0x53d6c0
+void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
+    int i = 0;
+    unsigned int blocks;
+
+    if (n >= 4) {
+        blocks = ((unsigned int)(n - 4) >> 2) + 1;
+        i = blocks * 4;
+        do {
+            dst[0] = src[1] * m[4] + m[8] * src[2] + src[0] * m[0] + m[0xc];
+            dst[1] = m[5] * src[1] + m[9] * src[2] + src[0] * m[1] + m[0xd];
+            dst[2] = m[6] * src[1] + m[10] * src[2] + src[0] * m[2] + m[0xe];
+            dst[3] = src[3] * m[0] + src[4] * m[4] + m[8] * src[5] + m[0xc];
+            dst[4] = src[3] * m[1] + m[5] * src[4] + m[9] * src[5] + m[0xd];
+            dst[5] = m[6] * src[4] + m[10] * src[5] + src[3] * m[2] + m[0xe];
+            dst[6] = src[8] * m[8] + src[6] * m[0] + src[7] * m[4] + m[0xc];
+            dst[7] = src[7] * m[5] + src[8] * m[9] + src[6] * m[1] + m[0xd];
+            dst[8] = src[8] * m[10] + src[6] * m[2] + src[7] * m[6] + m[0xe];
+            dst[9] = src[9] * m[0] + src[10] * m[4] + m[8] * src[11] + m[0xc];
+            dst[10] = src[9] * m[1] + m[5] * src[10] + m[9] * src[11] + m[0xd];
+            dst[11] = m[6] * src[10] + m[10] * src[11] + src[9] * m[2] + m[0xe];
+            src += 12;
+            dst += 12;
+            blocks--;
+        } while (blocks != 0);
+    }
+    if (i < n) {
+        n -= i;
+        do {
+            n--;
+            dst[0] = src[1] * m[4] + m[8] * src[2] + src[0] * m[0] + m[0xc];
+            dst[1] = m[5] * src[1] + m[9] * src[2] + src[0] * m[1] + m[0xd];
+            dst[2] = m[6] * src[1] + m[10] * src[2] + src[0] * m[2] + m[0xe];
+            src += 3;
+            dst += 3;
+        } while (n != 0);
+    }
+}
+
+/* The PC's frustum test tables: masks for the outcode bits (near 0x20, far 0x10, left 1,
+ * right 2, top 8, bottom 4; each four times over), minus one and one, for the SSE code
+ * below (PS2 VU0 tables; names ours). */
+typedef __declspec(align(16)) struct pcvu4_s {
+    unsigned int u[4];
+} PCVU4;
+
+// GLOBAL: BIONICLE 0x616af0
+PCVU4 pcvu_out_near = {{0x20, 0x20, 0x20, 0x20}};
+
+// GLOBAL: BIONICLE 0x616b00
+PCVU4 pcvu_out_far = {{0x10, 0x10, 0x10, 0x10}};
+
+// GLOBAL: BIONICLE 0x616b10
+PCVU4 pcvu_out_left = {{1, 1, 1, 1}};
+
+// GLOBAL: BIONICLE 0x616b20
+PCVU4 pcvu_out_right = {{2, 2, 2, 2}};
+
+// GLOBAL: BIONICLE 0x616b30
+PCVU4 pcvu_out_top = {{8, 8, 8, 8}};
+
+// GLOBAL: BIONICLE 0x616b40
+PCVU4 pcvu_out_bottom = {{4, 4, 4, 4}};
+
+// GLOBAL: BIONICLE 0x616b50
+PCVU4 pcvu_minus_one = {{0xbf800000, 0xbf800000, 0xbf800000, 0xbf800000}};
+
+// GLOBAL: BIONICLE 0x616b70
+PCVU4 pcvu_one = {{0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000}};
+
+/* Transforms points by a matrix four at a time (the matrix transposed per component, as
+ * four vectors of 4 x, 4 y and 4 z in, 4 x, 4 y and 4 z out) and builds their frustum
+ * outcodes (PC; the PS2's VU0 transform and clip test; name ours). */
+// FUNCTION: BIONICLE 0x53d8b0
+void NuVecMtxTransformOutcodePC(float *dst, float *src, float *mtx, int n, unsigned int *oc) {
+    n = (n + 3) >> 2;
+    if (n > 0) {
+        __asm {
+            push esi
+            push edi
+            push ebx
+            push ecx
+            push edx
+            mov edi, dst
+            mov esi, src
+            mov ebx, oc
+            mov ecx, mtx
+            mov edx, n
+            movaps xmm4, [ecx]
+            movaps xmm5, [ecx + 0x10]
+            movaps xmm6, [ecx + 0x20]
+            movaps xmm7, [ecx + 0x30]
+        top:
+            movaps xmm0, [esi]
+            movaps xmm1, xmm4
+            shufps xmm1, xmm1, 0x0
+            mulps xmm1, xmm0
+            movaps xmm0, [esi + 0x10]
+            movaps xmm2, xmm5
+            shufps xmm2, xmm2, 0x0
+            mulps xmm2, xmm0
+            movaps xmm0, [esi + 0x20]
+            movaps xmm3, xmm6
+            shufps xmm3, xmm3, 0x0
+            mulps xmm3, xmm0
+            movaps xmm0, xmm7
+            shufps xmm0, xmm0, 0x0
+            addps xmm0, xmm1
+            addps xmm0, xmm2
+            addps xmm0, xmm3
+            movaps [edi], xmm0
+            add edi, 0x10
+            movaps xmm0, [esi]
+            movaps xmm1, xmm4
+            shufps xmm1, xmm1, 0x55
+            mulps xmm1, xmm0
+            movaps xmm0, [esi + 0x10]
+            movaps xmm2, xmm5
+            shufps xmm2, xmm2, 0x55
+            mulps xmm2, xmm0
+            movaps xmm0, [esi + 0x20]
+            movaps xmm3, xmm6
+            shufps xmm3, xmm3, 0x55
+            mulps xmm3, xmm0
+            movaps xmm0, xmm7
+            shufps xmm0, xmm0, 0x55
+            addps xmm0, xmm1
+            addps xmm0, xmm2
+            addps xmm0, xmm3
+            movaps [edi], xmm0
+            add edi, 0x10
+            movaps xmm0, [esi]
+            movaps xmm1, xmm4
+            shufps xmm1, xmm1, 0xaa
+            mulps xmm1, xmm0
+            movaps xmm0, [esi + 0x10]
+            movaps xmm2, xmm5
+            shufps xmm2, xmm2, 0xaa
+            mulps xmm2, xmm0
+            movaps xmm0, [esi + 0x20]
+            movaps xmm3, xmm6
+            shufps xmm3, xmm3, 0xaa
+            mulps xmm3, xmm0
+            movaps xmm0, xmm7
+            shufps xmm0, xmm0, 0xaa
+            addps xmm0, xmm1
+            addps xmm0, xmm2
+            addps xmm0, xmm3
+            movaps [edi], xmm0
+            add edi, 0x10
+            movaps xmm3, xmm0
+            movss xmm1, global_camera.nearclip
+            shufps xmm1, xmm1, 0x0
+            cmpltps xmm0, xmm1
+            andps xmm0, pcvu_out_near
+            movaps xmm2, xmm0
+            movaps xmm0, xmm3
+            cmpnleps xmm0, pcvu_one
+            andps xmm0, pcvu_out_far
+            orps xmm2, xmm0
+            movss xmm1, zx
+            shufps xmm1, xmm1, 0x0
+            mulps xmm1, xmm3
+            mulps xmm1, pcvu_minus_one
+            movaps xmm0, [edi - 0x30]
+            cmpltps xmm0, xmm1
+            andps xmm0, pcvu_out_left
+            orps xmm2, xmm0
+            mulps xmm1, pcvu_minus_one
+            movaps xmm0, [edi - 0x30]
+            cmpnleps xmm0, xmm1
+            andps xmm0, pcvu_out_right
+            orps xmm2, xmm0
+            movss xmm1, zy
+            shufps xmm1, xmm1, 0x0
+            mulps xmm1, xmm3
+            mulps xmm1, pcvu_minus_one
+            movaps xmm0, [edi - 0x20]
+            cmpltps xmm0, xmm1
+            andps xmm0, pcvu_out_top
+            orps xmm2, xmm0
+            mulps xmm1, pcvu_minus_one
+            movaps xmm0, [edi - 0x20]
+            cmpnleps xmm0, xmm1
+            andps xmm0, pcvu_out_bottom
+            orps xmm2, xmm0
+            movaps [ebx], xmm2
+            add ebx, 0x10
+            add esi, 0x30
+            dec edx
+            jne top
+            pop edx
+            pop ecx
+            pop ebx
+            pop edi
+            pop esi
+        }
+    }
+}
+
+/* The item pool (0x4000 entries, taken from the top), each with 0x1b0 bytes of data (the
+ * matrices, lights and so on at the time), and the state items are queued with (names
+ * ours). Only the first of each is declared (as for nurndr_dwa_pool: reccmp reads any
+ * immediate inside a declared array as an offset into it, and these span 14 MB). */
+// GLOBAL: BIONICLE 0x2bd9f18
+NURNDRITEM nurndr_items[1];
+
+// GLOBAL: BIONICLE 0x2cb9fe0
+NURNDRITEMGEOM nurndr_itemdata[1];
+
+// GLOBAL: BIONICLE 0x337a288
+int nurndr_unk_337a288;
+
+// GLOBAL: BIONICLE 0x2cb9f18
+int nurndr_unk_2cb9f18;
+
+/* A material that draws everything with itself, if set. */
+// GLOBAL: BIONICLE 0x337a28c
+NUMTL *nurndr_override_mtl;
+
+/* Queues one item (type 2) per geometry of a graphics object (the right level of detail
+ * for its distance) with its matrix, to draw in the order of the render lists. Returns the
+ * flag (PC; names ours). */
+// FUNCTION: BIONICLE 0x53bf10
+int NuRndrQueueGobj(NUGOBJ *gobj, void *unused, NUMTX *wm, void *mtxarg, int flag) {
+    NUGEOM *geom;
+    NURNDRITEM *item;
+    NUMTL *mtl;
+    float dist;
+
+    if (gobj->flags & 2) {
+        dist = NuCameraDistSqr((NUVEC *)&wm->_30);
+        if (nurndr_force_lod == 0) {
+            while ((gobj->flags & 2) && dist < gobj->exdata.lod.dist2) {
+                gobj = gobj->next_gobj;
+            }
+        }
+    }
+    for (geom = gobj->geom; geom != NULL; geom = geom->next) {
+        if (nurndr_unk_616a34 != 0) {
+            nurndr_unk_616a34--;
+            item = &nurndr_items[nurndr_unk_616a34];
+            item->type = 2;
+            item->flags = nurndr_unk_337a294;
+            if (flag == 1) {
+                item->flags = nurndr_unk_337a294 | 1;
+            }
+            item->unknown_0c = nurndr_unk_337a288;
+            item->unknown_10 = nurndr_unk_2cb9f18;
+            item->unknown_14 = 1;
+            item->unknown_1c = mtxarg;
+            item->unknown_20 = geom;
+            item->unknown_24 = NULL;
+            item->effect = PCSelectEffect(item);
+            item->unknown_34 = &nurndr_itemdata[nurndr_unk_616a34];
+            item->unknown_34->alpha = nurndr_alpha;
+            item->unknown_34->viewproj = *NuCameraGetVPMtx();
+            item->unknown_34->view = *NuCameraGetViewMtx();
+            item->unknown_34->projection = *NuCameraGetProjectionMtx();
+            item->unknown_34->light_dir[0] = render_state.light_direction[0];
+            item->unknown_34->light_dir[1] = render_state.light_direction[1];
+            item->unknown_34->light_dir[2] = render_state.light_direction[2];
+            item->unknown_34->light_col[0].col = render_state.light_intensity[0];
+            item->unknown_34->light_col[0].one = 1.0f;
+            item->unknown_34->light_col[1].col = render_state.light_intensity[1];
+            item->unknown_34->light_col[1].one = 1.0f;
+            item->unknown_34->light_col[2].col = render_state.light_intensity[2];
+            item->unknown_34->light_col[2].one = 1.0f;
+            item->unknown_34->ambient.col = render_state.ambient_intensity;
+            item->unknown_34->ambient.one = 1.0f;
+            NuRndrGetSpecularMtx(&item->unknown_34->specular, geom->mtl);
+            item->unknown_34->unknown_1a8 = NuRndIsReflectionGobj();
+            mtl = nurndr_override_mtl;
+            if (mtl == NULL
+                && (nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0
+                    || (mtl = nurndr_forced_mtl_table[geom->mtl->special_id]) == NULL)
+                && (mtl = nurndr_forced_mtl) == NULL) {
+                mtl = geom->mtl;
+            }
+            NuMtlAddRndrItem(mtl, item);
+        }
+    }
+    return flag;
+}
+
+/* Queues one item (type 3, with a second argument at 0x28) per geometry of a graphics object (the right level of detail
+ * for its distance) with its matrix, to draw in the order of the render lists. Returns the
+ * flag (PC; names ours). */
+// FUNCTION: BIONICLE 0x53c1e0
+int NuRndrQueueGobjEx(NUGOBJ *gobj, void *unused, NUMTX *wm, void *arg28, void *mtxarg, int flag) {
+    NUGEOM *geom;
+    NURNDRITEM *item;
+    NUMTL *mtl;
+    float dist;
+
+    if (gobj->flags & 2) {
+        dist = NuCameraDistSqr((NUVEC *)&wm->_30);
+        if (nurndr_force_lod == 0) {
+            while ((gobj->flags & 2) && dist < gobj->exdata.lod.dist2) {
+                gobj = gobj->next_gobj;
+            }
+        }
+    }
+    for (geom = gobj->geom; geom != NULL; geom = geom->next) {
+        if (nurndr_unk_616a34 != 0) {
+            nurndr_unk_616a34--;
+            item = &nurndr_items[nurndr_unk_616a34];
+            item->type = 3;
+            item->flags = nurndr_unk_337a294;
+            if (flag == 1) {
+                item->flags = nurndr_unk_337a294 | 1;
+            }
+            item->unknown_0c = nurndr_unk_337a288;
+            item->unknown_10 = nurndr_unk_2cb9f18;
+            item->unknown_14 = 1;
+            item->unknown_28 = arg28;
+            item->unknown_1c = mtxarg;
+            item->unknown_20 = geom;
+            item->unknown_24 = NULL;
+            item->effect = PCSelectEffect(item);
+            item->unknown_34 = &nurndr_itemdata[nurndr_unk_616a34];
+            item->unknown_34->alpha = nurndr_alpha;
+            item->unknown_34->viewproj = *NuCameraGetVPMtx();
+            item->unknown_34->view = *NuCameraGetViewMtx();
+            item->unknown_34->projection = *NuCameraGetProjectionMtx();
+            item->unknown_34->light_dir[0] = render_state.light_direction[0];
+            item->unknown_34->light_dir[1] = render_state.light_direction[1];
+            item->unknown_34->light_dir[2] = render_state.light_direction[2];
+            item->unknown_34->light_col[0].col = render_state.light_intensity[0];
+            item->unknown_34->light_col[0].one = 1.0f;
+            item->unknown_34->light_col[1].col = render_state.light_intensity[1];
+            item->unknown_34->light_col[1].one = 1.0f;
+            item->unknown_34->light_col[2].col = render_state.light_intensity[2];
+            item->unknown_34->light_col[2].one = 1.0f;
+            item->unknown_34->ambient.col = render_state.ambient_intensity;
+            item->unknown_34->ambient.one = 1.0f;
+            NuRndrGetSpecularMtx(&item->unknown_34->specular, geom->mtl);
+            item->unknown_34->unknown_1a8 = NuRndIsReflectionGobj();
+            mtl = nurndr_override_mtl;
+            if (mtl == NULL) {
+                if (nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0) {
+                    mtl = nurndr_forced_mtl;
+                    if (mtl == NULL) {
+                        mtl = geom->mtl;
+                    }
+                } else {
+                    mtl = nurndr_forced_mtl_table[geom->mtl->special_id];
+                    if (mtl == NULL) {
+                        continue;
+                    }
+                }
+            }
+            NuMtlAddRndrItem(mtl, item);
+        }
+    }
+    return flag;
+}

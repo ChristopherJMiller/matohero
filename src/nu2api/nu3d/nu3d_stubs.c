@@ -119,10 +119,6 @@ void NuRndrUpdateEnvRotation(void) {
 }
 
 
-// STUB: BIONICLE 0x558c30
-void NuRndrStencilShadows(void) {
-}
-
 // STUB: BIONICLE 0x5340b0
 void NuRndrFlushPrims(void) {
 }
