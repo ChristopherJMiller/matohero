@@ -4,6 +4,7 @@
 extern "C" {
 #include "nutypes.h"
 #include "numtl.h"
+#include "nugscn.h"
 }
 #include "DynoSDK/VuVec.h"
 
@@ -21,6 +22,19 @@ struct BaseCamera;
 struct FaceInfo {
     char pad_000[0x40];
     /* 0x40 */ BaseCamera *Cam;
+    /* 0x44 */ NUHSPECIAL Window;
+    /* 0x50 */ NUHSPECIAL Clock;
+    /* 0x5c */ NUHSPECIAL ClockHand;
+    char pad_068[0x210 - 0x68];
+    /* 0x210 */ int Hurt;
+    /* 0x214 */ int Dead;
+    /* 0x218 */ int Attack;
+    /* 0x21c */ float IdleTimer;
+    /* 0x220 */ int RandomState;
+    /* 0x224 */ int FaceState;
+
+    void beginIdle();
+    void InitOnce();
 };
 struct TargetInfo;
 struct abilitytrigger_s;
@@ -40,7 +54,9 @@ struct characterattrib_s {
     /* 0x64c */ float WalkSpeed;
     char pad_650[0x674 - 0x650];
     /* 0x674 */ float FOV;
-    char pad_678[0x690 - 0x678];
+    char pad_678[0x684 - 0x678];
+    /* 0x684 */ char *HudBorderName;
+    char pad_688[0x690 - 0x688];
 };
 typedef characterattrib_s CHARACTERATTRIB;
 
@@ -90,7 +106,9 @@ struct FPSPlayer {
     int MaxHealth;
     char pad_b14[0xf30 - 0xb14];
     /* 0xf30 */ unsigned int Flags2; /* bit 27 selects the hero idle (PS2 0xf20 is Creature::FrozenVFX) */
-    char pad_f34[0x1160 - 0xf34];
+    char pad_f34[0x10e0 - 0xf34];
+    /* 0x10e0 */ VuMtx LastSafeMtx;
+    char pad_1120[0x1160 - 0x1120];
     PUZZLESEGMENT *CurrentGoldConstraction;
     int GoldMode;
     int CanGoGold;
@@ -331,6 +349,8 @@ struct FPSPlayer {
     /* 0x1f08 */ ANIMMASKDATA ClrAnmMasks[7];
     /* 0x1fb0 */ float mScrollOffset;
 
+    /* Creature::LastHitVec (Creature is at 0x10). */
+    VuVec &LastHitVec() { return *(VuVec *)((char *)this + 0x940); }
     struct TerrainCharacter *TerrChar() { return (struct TerrainCharacter *)((char *)this + 0x5f0); }
     void VortexJump(VuVec *JumpTo);
     void GetPredictedPosition(VuVec &pos, float delay, float amount);
@@ -382,6 +402,7 @@ struct FPSPlayer {
     void UpdateTheMaskGivenChoice(int Character);
     void AddTheMask(int Character);
     void SetupCharacterFromSlot(int Slot);
+    void InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
     void SetupMasksFromCheckpoint(int Indx);
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
 

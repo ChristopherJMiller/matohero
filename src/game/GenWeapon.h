@@ -9,6 +9,10 @@ extern "C" {
 }
 #include "charsys/charbase.h"
 #include "DynoSDK/VuVec.h"
+#include <string.h>
+
+/* The level buffer's bump pointer (a stub global). */
+extern VARIPTR *DAT_0064ecd0;
 
 /* game/GenWeapon.cpp (PS2: Bionicle.ps2/GenWeapon.cpp): the player's weapon (one per
  * character slot, FPSPlayer::Weapon[7]). Names and layouts are the PS2's (orig/ps2proto/
@@ -163,6 +167,25 @@ struct GenWeapon {
     /* 0x8b8 */ float AnimFrame[8];
     /* 0x8d8 */ int AnimNum;
     char pad_8dc[4];
+
+    /* Out of the level's buffer (16-byte aligned), zeroed when clear is set (see
+     * BaseCamera::operator new). */
+    static void *operator new(unsigned int size, int clear) {
+        void *mem;
+
+        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        DAT_0064ecd0->intaddr += size;
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        if (clear != 0) {
+            memset(mem, 0, size);
+        }
+        return mem;
+    }
+    static void operator delete(void *mem) {
+    }
+    static void operator delete(void *mem, int clear) {
+    }
 
     GenWeapon(int SlotIndx);
     void Reset();
