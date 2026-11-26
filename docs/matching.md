@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A call to a raw address (`call <OFFSET1>`) into the CRT needs that function's
+  `// LIBRARY:` marker in src/library.h** (`rand` `0x5b562a`: `RandomInt` 94% to exact).
+- **A frame bigger by a few bytes with nothing else different is a bigger `char buf[]`**
+  (`PirakaUnlockMenu` 0x1c to 0x20, `LevelSetSelectedCompletion` 0x18 to 0x40).
 - **`for (i = 0; i <= 5; i++)` gives `cmp 5; jle`; `i < 6` gives `cmp 6; jl`**
   (`LoadFixToaMaterialScene`).
 - **A switch on a `char` gives `movsx`; on `(unsigned char)` `movzx`** (`CShopRoom::Process`,

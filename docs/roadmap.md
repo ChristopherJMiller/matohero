@@ -2133,6 +2133,13 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       were not inspected. Unsolved pattern in three: a curve call's result stored 0xc above
       the constant branch's slot (`NuGCutLocatorCalcMtx`, `NuGCutRigidCalcMtx`,
       `NuAnimCurve2SetApplyToMatrix`).
+- [ ] Near-miss pass 2, game (a Sonnet worker, the 85–95% list): 9 exact
+      (`xBulletNewBeam`, `MemStateWritePending`, `RandomInt`/`RandomFloat`: the original
+      calls the CRT's `rand` `0x5b562a`, now a LIBRARY marker; `PirakaUnlockMenu`,
+      `cbEdFogColour`, `Action_DamageCreature`, `GetHitAnim`...), effective:
+      `GetDeathAnim`, `AddCutsceneInfo`, `LevelSetSelectedCompletion` (it calls
+      `eduiItemToggleCreate`). ~20 of 70 examined; ~35 left (GAMEACT actions at 85–92%,
+      creaturemgr, levelmgr's Find*/Process*).
 - [x] Fold the placeholder globals inside `Game` (a Sonnet worker, 2026-11-25): all 86 are
       `GameSystem` fields now (gamesys.h, every field offset-checked, `sizeof == 0xbd0`;
       the PC has the vptr first; anchors: `CurrentLevelFMV[3]` at 0xaf4 and the static
