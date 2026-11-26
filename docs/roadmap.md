@@ -2263,6 +2263,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       gamesys.h's `pad_094` is the PS2's `LoadingScreenCurrentSlotA/B` (Game+0x94/0x98);
       `0x651928` is `LoadDebug`.
 
+- [x] `game/camera.cpp` (a Sonnet worker): 9 of 16 exact, 2 effective. camera.o runs
+      `0x402950`–`0x4038b0` (`0x402950` is `VuMtx::SetTrans`, `0x402980`–`0x4029a0` Thing's
+      inline members, unmarked). camera.h: `BaseCamera : Thing` (0x90, vtable `0x5c7508`)
+      and `Camera` (0x1f0, vtable `0x5c7578`); `CurrentCam` `0x63a2c8`, `GameCam`,
+      `GameCam2` (main.cpp still calls the first two `DAT_0063a2c8`/`cc`: rename).
+      `BaseCamera::Set` (7,655 calls in the smoke test), `SceneManager::SphereCast`
+      `0x4029d0`, `WidescreenCode`, the constructors, `Reset` exact. Near: `Initialise`
+      98%, `ProcessOnlyWhenPaused` 96% (folded `NuMtxCopy`), `UpdatePlayerCamera` 86%,
+      `Process` 81%, `CalcPlayerCamera` 55%. things.h: `Thing`'s vtable `0x5c7498`, and
+      `Thing::RemoveDependancies` returns 1 as the original's slot does (it returned 0;
+      `RemoveDependanciesThings` ANDs the results).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

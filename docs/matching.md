@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`__inline` on a base constructor defined in the .cpp** makes the derived constructor inline
+  it and keeps an out-of-line copy (`Camera::Camera` 60% to exact).
+- **A derived destructor that is just `jmp ~Base`** has no explicit declaration: the implicit
+  one drops the vptr store (`Camera::~Camera`).
+- **`if (a == this)` and `if (this == a)` compile with opposite `cmp` operand order**
+  (`~BaseCamera` 82% to exact).
 - **A global the PS2 declares non-static must be non-static here**: a `static` one lets MSVC
   prove no aliasing and turn a store loop into `rep stosd` (`NewStatusSilverCanisters::Init`).
 - **An unused `VuVec` local makes MSVC align the frame** (`and esp, -16`): the PS2's `V128`
