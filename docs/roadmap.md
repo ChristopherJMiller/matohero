@@ -2673,6 +2673,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       and its jmp thunks `0x49f860`–`0x49f8c0`, whose targets `0x46ba60`, `0x4053b0`,
       `0x41edb0` have no functions yet; `RadarManager::AddBlipInternal` `0x49f160` (stub).
 
+- [ ] Game functions with no marker at all (found 2026-11-26): every call target in
+      `0x401000`–`0x4b8000` has a marker, but 139 of Ghidra's functions there (68 KB, in
+      ghidra/export/functions.csv) have none: they're reached only through vtables,
+      function pointers or `jmp` thunks, so no stub was ever made for them. Some are mis-split
+      tails of marked functions. By neighbouring file: player.cpp 28 (~25 KB: the FPSPlayer
+      virtuals; player.cpp part 7 is on them), stubs/ 34, camera.cpp 10, levelmgr.cpp 9,
+      creaturemgr.cpp 9, main.cpp 7 (`0x486810` 3.7 KB, `0x4897c0`, `0x487d50`),
+      gameaiscript.cpp 6, readcfg.cpp 4 (the `cfgtab_Include` targets), GuiGame.cpp 4, and
+      a few each elsewhere. Units after the stubs run out: one per file, identifying each
+      function from the vtables and the PS2 list first.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
