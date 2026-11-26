@@ -84,6 +84,7 @@ struct TerrainCharacter {
     int DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDir, float MoveMag, int SlideFlags);
     void Destroy();
     void ProcessBegin();
+    void Move(VuVec *EdgeNormals, float *EdgeHitTimers);
     void ProcessEnd();
 };
 

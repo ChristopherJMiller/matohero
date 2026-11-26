@@ -48,4 +48,42 @@ struct AILOCATOR {
     /* 0x38 */ int pathroty;
 };
 
+/* A node of an AI path (AIPATHNODE, 0x58 bytes): what the flying height code reads. */
+struct AIPATHNODE_s {
+    char pad_00[0x18];
+    /* 0x18 */ float miny;
+    char pad_1c[4];
+    /* 0x20 */ float maxy;
+    char pad_24[0x58 - 0x24];
+};
+
+/* A connection of two nodes (AIPATHCNX): the node indices at 0x10. */
+struct AIPATHCNX_s {
+    char pad_00[0x10];
+    /* 0x10 */ unsigned char ix[2];
+    char pad_12[0x2c - 0x12];
+};
+
+/* An AI path (AIPATH): its nodes at 0x7c. */
+struct AIPATH_s {
+    char pad_00[0x7c];
+    /* 0x7c */ AIPATHNODE_s *nodes;
+};
+
+/* What a creature keeps of its place on a path (AIPATHINFO, 0x18 bytes). */
+struct AIPATHINFO_s {
+    /* 0x00 */ AIPATH_s *path;
+    /* 0x04 */ AIPATHCNX_s *cnx;
+    /* 0x08 */ unsigned char dir;
+    char pad_09;
+    /* 0x0a */ unsigned short gameflags;
+    /* 0x0c */ unsigned short nextcheck;
+    /* 0x0e */ unsigned short onpath : 1;
+    unsigned short onpathlast : 1;
+    unsigned short checkedroute : 1;
+    unsigned short narrow_path : 1;
+    /* 0x10 */ float dist;
+    /* 0x14 */ float width;
+};
+
 #endif

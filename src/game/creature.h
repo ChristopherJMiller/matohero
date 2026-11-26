@@ -17,6 +17,8 @@ extern "C" {
  * word at 0xf24). */
 
 struct TerrainCharacter;
+struct rtldata_s;
+typedef rtldata_s RTLDATA;
 struct RigidBody;
 struct TargetInfo;
 
@@ -293,7 +295,8 @@ struct Creature {
     char pad_1aa[0x6];
     /* 0x1b0 */ unsigned __int64 ai_typemask;
     /* 0x1b8 */ unsigned char AiIndex; /* into the AI system's creatures; 0xff for none */
-    char pad_1b9[0x3];
+    /* 0x1b9 */ unsigned char ai_x1b9;
+    char pad_1ba[0x2];
     /* 0x1bc */ unsigned char ai_current_route;
     /* 0x1bd */ unsigned char ai_next_route;
     /* 0x1be */ unsigned char ai_state;
@@ -308,8 +311,9 @@ struct Creature {
     /* 0x1dc */ void *ai_locator; /* ai.locator (AILOCATOR *) */
     /* 0x1e0 */ NUVEC AiLocatorPos; /* ailocator.pos */
     /* 0x1ec */ int ai_pathinfo[6]; /* AIPATHINFO */
-    char pad_204[0x218 - 0x204];
-    /* 0x218 */ int ai_x218;
+    /* 0x204 */ NUVEC ai_pathpos; /* ai.pathpos */
+    char pad_210[0x218 - 0x210];
+    /* 0x218 */ char *ai_x218; /* an APIOBJECT (its pos at +4) */
     char pad_21c[4];
     /* 0x220 */ int ai_x220;
     char pad_224[0x244 - 0x224];
@@ -332,7 +336,9 @@ struct Creature {
     /* 0x434 */ float LastTimeDamaged;
     /* 0x438 */ float LastTimeTargeted;
     /* 0x43c */ charinst_s *CharInst;
-    char pad_440[0x10];
+    /* 0x440 */ VuMtx *EvalMtxArray;
+    /* 0x444 */ unsigned short EvalLayerMask;
+    char pad_446[0xa];
     /* 0x450 */ NUVEC AABBMin;
     char pad_45c[0x4];
     /* 0x460 */ NUVEC AABBMax;
@@ -354,19 +360,17 @@ struct Creature {
     char pad_5d4[0x5e0 - 0x5d4];
     /* 0x5e0 */ __declspec(align(16)) char TerrCharMem[0x210]; /* TerrainCharacter */
     /* 0x7f0 */ VuMtx FacingMtx;
-    char pad_830[0x4];
+    /* 0x830 */ float AngVelY;
     /* 0x834 */ short Facing;
-    char pad_836[0x2];
+    /* 0x836 */ short RotY;
     /* 0x838 */ short FacingGoal;
-    char pad_83a[0x2];
+    /* 0x83a */ short LookAng;
     /* 0x83c */ CREATURELOOKJOINT LookJoints[4];
     /* 0x86c */ short AnimTurn;
-    char pad_86e[0x2];
+    /* 0x86e */ short AnimTurnPrev;
     /* 0x870 */ PushVec PushVel;
     /* 0x880 */ char Target[0x60]; /* TargetInfo */
-    char pad_8e0[0x30];
-    /* 0x910 */ NUVEC TargetMtxPos; /* TargetMatrix's translation */
-    char pad_91c[0x4];
+    /* 0x8e0 */ VuMtx TargetMtx; /* its translation is at 0x910 */
     /* 0x920 */ HITTARGET *HitTargets;
     /* 0x924 */ COLLIDER *Colliders;
     /* 0x928 */ Creature *LastHitBy;
@@ -396,19 +400,21 @@ struct Creature {
     /* 0xb18 */ BIOSPLINE *FollowingSpline;
     char pad_b1c[0x44];
     /* 0xb60 */ ATTACKINFO AttackInfo[8];
-    char pad_d60[0x10];
+    /* 0xd60 */ VuVec AttackPos;
     /* 0xd70 */ float AIGravityAccel;
     /* 0xd74 */ float FallSpeedCap;
     /* 0xd78 */ float JumpTime;
-    char pad_d7c[0x4];
+    /* 0xd7c */ int JumpRatio;
     /* 0xd80 */ NUVEC *JumpToPos;
-    char pad_d84[0x8];
+    /* 0xd84 */ struct JUMPDATA *JumpData;
+    /* 0xd88 */ int Bounce;
     /* 0xd8c */ float CruisingHeight;
     /* 0xd90 */ float CruisingHeightBob;
-    char pad_d94[0x4];
+    /* 0xd94 */ float TargetFlyingHeight;
     /* 0xd98 */ int MovementMode;
     /* 0xd9c */ int ContextMove;
-    char pad_da0[0x10];
+    /* 0xda0 */ int ContextStage;
+    char pad_da4[0xc];
     /* 0xdb0 */ VuVec AimUp; /* starts as v010 */
     char pad_dc0[0x10];
     /* 0xdd0 */ VuVec TargVel;
@@ -425,8 +431,8 @@ struct Creature {
     /* 0xe40 */ float ClampTurnSpeed;
     /* 0xe44 */ float SpeedOverride;
     /* 0xe48 */ int FireCount;
-    char pad_e4c[0xe80 - 0xe4c];
-    /* 0xe80 */ VuVec ShieldOffset; /* where the shield sits, from the creature's feet */
+    char pad_e4c[0xe50 - 0xe4c];
+    /* 0xe50 */ VuMtx InvulnerableMtx; /* the shield's matrix: its translation (0xe80) is where it sits, from the creature's feet */
     /* 0xe90 */ int ShieldVfxHandle;
     /* 0xe94 */ int ShieldHitVfxHandle;
     /* 0xe98 */ float ShieldHitTime;
@@ -493,6 +499,7 @@ struct Creature {
     }
 
     static int HitTargetHaloEnabled;
+    static VuMtx EvalMtxBuffer[512];
 
     /* From the creature block's pool (CreatureList::memblk), cleared. */
     static void *operator new(size_t size);
@@ -533,6 +540,14 @@ struct Creature {
     void UpdateAiPad();
     void UpdateAnimState();
     void UpdateAiJump();
+    void Render();
+    void PostRender();
+    void Display();
+    void SetShadow(RTLDATA *RtlLights, int always);
+    void SetTargetFlyingHeight(float AbsoluteHeight);
+    void SetTargetFlyingHeightAboveGround(float Height);
+    void JointLookAt(CHARINST *i, NUMTX *WT, CREATURELOOKJOINT *lookjoint);
+    static void JointLookAtCallback(CHARINST *i, NUMTX *mtx, void *Data);
     void UpdateTerrChar();
     void UpdateWeapon();
     void UpdateHitTargets();
@@ -545,6 +560,8 @@ struct Creature {
     void RequestSpecialAnim(char *animstate, char *animname, float expires, float priority);
     int GetMoveDirection2D(VuVec &VelIn, float speed);
     void LimitTrajectory(VuVec &Dir, int Limit);
+    void GetPredictedTargetPos(VuVec &FirePos, int BulletType, VuVec &TargetPos, int PredictedPos);
+    void AdjustTargetPos(VuVec &TargetPos);
     void AdjustTrajectory(VuVec &Dir, int BulletType);
     int GetHitAnim(int flags);
     void GetDeathAnim(int flags, int &deathanim, int &fallanim, float &cycletime);
@@ -610,6 +627,23 @@ struct Creature {
     int NidhikiProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
 };
 
+typedef char CreatureCheck_EvalMtxArray[(int)&((Creature *)0)->EvalMtxArray == 0x440 ? 1 : -1];
+typedef char CreatureCheck_EvalLayerMask[(int)&((Creature *)0)->EvalLayerMask == 0x444 ? 1 : -1];
+typedef char CreatureCheck_InvulnerableMtx[(int)&((Creature *)0)->InvulnerableMtx == 0xe50 ? 1 : -1];
+typedef char CreatureCheck_ShieldVfxHandle[(int)&((Creature *)0)->ShieldVfxHandle == 0xe90 ? 1 : -1];
+typedef char CreatureCheck_AngVelY[(int)&((Creature *)0)->AngVelY == 0x830 ? 1 : -1];
+typedef char CreatureCheck_RotY[(int)&((Creature *)0)->RotY == 0x836 ? 1 : -1];
+typedef char CreatureCheck_LookAng[(int)&((Creature *)0)->LookAng == 0x83a ? 1 : -1];
+typedef char CreatureCheck_AnimTurn[(int)&((Creature *)0)->AnimTurn == 0x86c ? 1 : -1];
+typedef char CreatureCheck_TargetMtx[(int)&((Creature *)0)->TargetMtx == 0x8e0 ? 1 : -1];
+typedef char CreatureCheck_HitTargets[(int)&((Creature *)0)->HitTargets == 0x920 ? 1 : -1];
+typedef char CreatureCheck_pathpos[(int)&((Creature *)0)->ai_pathpos == 0x204 ? 1 : -1];
+typedef char CreatureCheck_TargetFlyingHeight[(int)&((Creature *)0)->TargetFlyingHeight == 0xd94 ? 1 : -1];
+typedef char CreatureCheck_AttackPos[(int)&((Creature *)0)->AttackPos == 0xd60 ? 1 : -1];
+typedef char CreatureCheck_JumpRatio[(int)&((Creature *)0)->JumpRatio == 0xd7c ? 1 : -1];
+typedef char CreatureCheck_JumpData[(int)&((Creature *)0)->JumpData == 0xd84 ? 1 : -1];
+typedef char CreatureCheck_ContextStage[(int)&((Creature *)0)->ContextStage == 0xda0 ? 1 : -1];
+
 /* The boss creature the Process members above are running (set on their first call; Reset clears it). */
 extern Creature *CurrentBoss;
 
@@ -633,6 +667,10 @@ struct CreatureList {
     void ProcessAi();
     void ProcessMove();
     void ProcessOnPlayerDeath();
+    void Render();
+    void PostRender();
+    void PostFxRender();
+    void Display();
     void Add(Creature *link);
 
     /* CSListHeader<Creature>::Unlink, inlined. */
