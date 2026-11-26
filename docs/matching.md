@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A diff that ends in `+pop ecx; +ret` (or `+ret 8`) after the original's last line** is
+  reccmp cutting the original's range short, not a source problem (`NuVecDist`, `NuPowFast`).
+- **Run the permuter on every near-miss whose diff is only register or slot shuffling**: it
+  found a one-statement move or a comparison flip that reading missed (`GUIWindow::Activate`,
+  `EdInputContext::Update`); sibling functions often take the same fix
+  (`GetManifoldTerrainEllipse`/`Sphere`).
 - **Named bitfield tests load the flags word once into a register**; a cast-and-mask gives
   `test byte ptr [m], k` (`FPSPlayer::ProcessCheckpoints` 71% to exact).
 - **A tail the original duplicates in each switch case** is a full `return` in each case; a

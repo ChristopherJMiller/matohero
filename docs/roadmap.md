@@ -2156,6 +2156,13 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `ProcessActions`, `cbEdMemWatch`, `Help::GenAbility`); three `.data` tunables found
       (`KAMIKAZEETIME` `0x5fa37c`, `LEGOBLOCKLIFT` `0x605834`, `ACTIONDAMAGE` `0x604ab8`).
       Unsolved: `inc [mem]` coming out as load/inc/store (`xJumpAnim`, `AddJiggy`).
+- [ ] Near-miss pass 4, engine (a Sonnet worker, 319 functions at 80–99.9%): 6 exact (`xVel`,
+      `AISysLoad`: missing STRING markers; `GUIWindow::Activate`, `EdInputContext::Update`,
+      `GetManifoldTerrainEllipse`/`Sphere`: permuter), 6 improved (`GetManifoldTerrainConvex`
+      99.6%...). Open: `AIScriptCopyState` 21% (the original takes `buff` in eax: a register
+      argument a static parameter reorder doesn't move), the `NuAnimCurve2CalcValEx` result
+      stored before `add esp` (five functions), `DebrisRenderToTarget`'s deferred `add esp`.
+      The permuter queue stopped at `NewCast` (~12 of 86 left).
 - [x] Fold the placeholder globals inside `Game` (a Sonnet worker, 2026-11-25): all 86 are
       `GameSystem` fields now (gamesys.h, every field offset-checked, `sizeof == 0xbd0`;
       the PC has the vptr first; anchors: `CurrentLevelFMV[3]` at 0xaf4 and the static
