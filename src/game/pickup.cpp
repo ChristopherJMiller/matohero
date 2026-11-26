@@ -2091,12 +2091,6 @@ static int FREEZEDYNTIME;
 extern float FRAMESCALE2;
 extern char *DAT_0064dc80;
 
-/* The radar's mask blips, as GuiGame.cpp defines them (a stand-in class of the same name). */
-struct RadarManagerBlips : RadarManager {
-    void AddBlip(LEGOSTATIC *mask);
-    void AddBlip(DynLegoBlock *mask);
-};
-
 /* The cutscene camera is on (the PS2 inlines it). */
 static __forceinline int PickupCutCamActive(CutSceneManager *m) {
     if (m->CutCameraInUseCount != 0 || m->CutCameraScene != NULL) {
@@ -2256,7 +2250,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             DestroyDynLegoBlock(p);
         } else {
             if (p->Type >= 100 && theRadar != NULL) {
-                ((RadarManagerBlips *)theRadar)->AddBlip(p);
+                theRadar->AddBlip(p);
             }
             if (p->Sleeping == 0 && DynamicParticleId != -1) {
                 AddVariableShotDebrisEffect(DynamicParticleId, (NUVEC *)&p->Mtx.m[3][0], 1, 0, 0);
@@ -2283,7 +2277,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             }
         }
         if (theRadar != NULL) {
-            ((RadarManagerBlips *)theRadar)->AddBlip(*MaskPickupPntr);
+            theRadar->AddBlip(*MaskPickupPntr);
         }
     }
     if (CanPickup != 0) {

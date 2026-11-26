@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`NuMtxCopy(dst, &numtx_identity)` gives 16 dword moves through a register;
+  `*dst = *(VuMtx *)&numtx_identity` gives `rep movsd`** (`PickupManager::Find`).
+- **A "more faithful" rewrite can lose**: calling `NuStrLen` once into a temp, as the
+  original does, took `Find` from 66% to 53% (register pressure). Compare scores before
+  keeping it.
 - **An address inside an existing object is a field, not a new global**: `0x64cdd0` is
   `GameDebug.DisableRenderThings`, `0x6c7710` `theLevelEditor.Scene`; separate globals
   there gave 8 false "unnamed address" drops (`LoadLevel`).

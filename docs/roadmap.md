@@ -2898,6 +2898,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       (`InOptionsMenu`/`SpinnerAngle`) look swapped on the PC (`Process` compares an int at
       +0xcc); `Func_49fa80` returns int (readcfg.cpp declares it void).
 
+- [ ] `game/pickup.cpp` part 5 (a Sonnet worker): no pickup stubs left. `PickupManager::Process`
+      `0x48df50` 80% (456 calls with `--also`; the level plays) and `Find` `0x48b570` 66%
+      written; `ProcessZamorSpheres` and the 6-argument `SceneManager::SphereCast` moved onto
+      their classes (still exact); pickup.h's `ZamorOffset[34]`, `MaskStaticPickups`,
+      `NumStaticMasks`. The integrator then moved the two `AddBlip` overloads of the
+      `RadarManagerBlips` stand-in (GuiGame.cpp, copied into pickup.cpp) onto `RadarManager`.
+      Left: the near-misses (`Reset` 68%: register choice only, `RenderStaticLegoBlock`,
+      `LaunchDynLegoBlock`, `PickBlock(LEGOSTATIC *)`, `GenerateDynamicEllipse_`, ...).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

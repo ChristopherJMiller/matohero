@@ -185,6 +185,8 @@ struct Creature;
 struct PUZZLESEGMENT;
 struct SHOOTABLE;
 struct ABILITYTRIGGER;
+struct legostatic_s;
+struct DynLegoBlock;
 struct GameProgress;
 
 /* One of a creature's look-at joints (PS2: LOOKJOINT; the data is a LOOKJOINTDATA of lev.h). */
@@ -251,6 +253,8 @@ struct RadarManager : Thing {
     void AddBlip(PUZZLESEGMENT *seg);
     void AddBlip(SHOOTABLE *shoot); /* 0x49f2c0 (stub) */
     void AddBlip(ABILITYTRIGGER *trig); /* 0x49f300 (stub) */
+    void AddBlip(legostatic_s *mask); /* 0x49f4d0 (LEGOSTATIC) */
+    void AddBlip(DynLegoBlock *mask); /* 0x49f5a0 */
     RadarBlip *AddBlipInternal(VuVec *vec, int critical);
 };
 typedef char RadarManagerCheck_prog[(int)&((RadarManager *)0)->prog == 0x14 ? 1 : -1];

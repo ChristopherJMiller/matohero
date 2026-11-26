@@ -6191,15 +6191,9 @@ void RadarManager::AddBlip(Creature *cr) {
     }
 }
 
-/* The mask and Lego blip adders (PS2 RadarManager::AddBlip overloads), as methods of a derived
- * stand-in so that creature.h stays untouched; move them into the class when convenient. */
-struct RadarManagerBlips : RadarManager {
-    void AddBlip(LEGOSTATIC *mask);
-    void AddBlip(DynLegoBlock *mask);
-};
-
+/* The mask and Lego blip adders (PS2 RadarManager::AddBlip overloads). */
 // FUNCTION: BIONICLE 0x49f4d0
-void RadarManagerBlips::AddBlip(LEGOSTATIC *mask) {
+void RadarManager::AddBlip(LEGOSTATIC *mask) {
     int crit;
     RadarBlip *blip;
 
@@ -6241,7 +6235,7 @@ void RadarManagerBlips::AddBlip(LEGOSTATIC *mask) {
 }
 
 // FUNCTION: BIONICLE 0x49f5a0
-void RadarManagerBlips::AddBlip(DynLegoBlock *mask) {
+void RadarManager::AddBlip(DynLegoBlock *mask) {
     int colour;
     RadarBlip *blip;
     int index;
