@@ -2350,13 +2350,13 @@ int Creature::CanSeeOpponent(Creature *other, float dist, VuVec &dv) {
     if (dist > 0.0f) {
         dot = dot / dist;
     }
-    if (dot < cdata->COSVIEWANGLE) {
-        if (dist < cdata->HEARDISTANCE && other->MadeANoise != 0) {
-            return 1;
-        }
-        return 0;
+    if (dot >= cdata->COSVIEWANGLE) {
+        return 1;
     }
-    return 1;
+    if (dist < cdata->HEARDISTANCE && other->MadeANoise != 0) {
+        return 1;
+    }
+    return 0;
 }
 
 struct PATHINFO24 {

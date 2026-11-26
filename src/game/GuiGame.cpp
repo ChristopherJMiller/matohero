@@ -1658,9 +1658,12 @@ void GUI_ToggleWidescreen(GUIWindow *caller, GUINamed *param) {
     GUIButton *button;
 
     if (theGuiMaker != NULL && caller != NULL && !(caller->animdir < 0.0f)) {
+        int value;
+
         button = caller->bolt_on_button;
-        button->slider_value = button->slider_value == 0;
-        TheProfile.SetPrefWideScreen(button->slider_value);
+        value = (short)(button->slider_value == 0);
+        button->slider_value = (short)value;
+        TheProfile.SetPrefWideScreen(value);
     }
 }
 
@@ -5303,10 +5306,10 @@ void GUI_GetHintCurrent(GUIWindow *caller, void *destination, int param) {
             // STRING: BIONICLE 0x5d1194
             sprintf(text, "%s%i", TheHelp->CurrentHintText, depth + 1);
             *(NUWCHAR **)destination = NuStringTableGetByName(text);
-            if (frac < 1.0f) {
-                caller->parent->parent->timeout = 0.0f;
-            } else {
+            if (frac >= 1.0f) {
                 caller->parent->parent->timeout = 0.5f;
+            } else {
+                caller->parent->parent->timeout = 0.0f;
             }
         }
     }

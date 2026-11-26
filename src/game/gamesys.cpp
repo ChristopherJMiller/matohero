@@ -2089,7 +2089,7 @@ static void cbEdWeaponList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
     for (i = 0; i < WeaponManager::NumBulletTypes; i++) {
         same = NuStrICmp(WeaponManager::BulletDefs[i].Name, CurrWeapAttrib->BulletTypeName) == 0;
         it = eduiMenuAddItem(sub, eduiItemSelCreate(i, &DAT_006052ec, same, 0, cbEdWeaponSelect, WeaponManager::BulletDefs[i].Name));
-        if (it != NULL && same) {
+        if (same) {
             sub->curr = it;
         }
     }

@@ -209,8 +209,8 @@ void Brutaka_Hide() {
         }
     }
     CurrentBoss->AllowedToTurnWhilstAnimLocked = 0;
-    SubPhase++;
     Timer = -1.0f;
+    SubPhase++;
 }
 
 // FUNCTION: BIONICLE 0x4102e0

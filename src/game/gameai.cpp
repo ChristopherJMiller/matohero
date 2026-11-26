@@ -234,9 +234,9 @@ static float GetCharacterGoalSpeed(APIOBJECT *apiobj) {
         c = (Creature *)apiobj->objptr;
         switch (apiobj->ai->speed) {
         case 0:
-            return FRAMETIME * c->cdata->WALKSPEED;
-        case 1:
             return FRAMETIME * c->cdata->RUNSPEED;
+        case 1:
+            return FRAMETIME * c->cdata->WALKSPEED;
         case 2:
             return FRAMETIME * c->cdata->CHARGESPEED;
         }
