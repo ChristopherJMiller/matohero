@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Two block-scope locals share a stack slot only in sibling blocks**, never when one block
+  encloses the other: `DefaultAttack`'s `v` temporary needs its own `{}` beside the block
+  holding `Up` and `Left`.
+- **The same inline written at two sites can come out once inlined and once called**, as in
+  the original: `Dir = -*(VuVec *)row` in both branches (`LimitTrajectory` exact).
 - **Inline `__asm` written straight into a function that also uses its arguments gives it an
   `ebp` frame**; the original's `esp` frame came from an inline function holding the asm
   (`float BossVecMagnitude(VuVec *v)`; `mov eax, v` becomes `mov eax, offset g` for a

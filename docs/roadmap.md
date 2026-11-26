@@ -2589,6 +2589,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `health >= 1` first don't do it); the five `TauntOpponent`s (89%) are a register
       shuffle. Not reached: below ~85.7%.
 
+- [ ] `game/creature.cpp` part 6 (a Sonnet worker): 9 more exact (`GetPredictedTargetPos`,
+      `AdjustTargetPos`, `LimitTrajectory`, `JointLookAtCallback`, the four `CreatureList`
+      loops (`Render`, `PostRender`, `PostFxRender`, `Display`),
+      `SetTargetFlyingHeightAboveGround`); written: `SetTargetFlyingHeight` 74%,
+      `UpdateAiJump` 67%, `Render` `0x40b210` 58%, `UpdateAnimState` 55%,
+      `MovePhysicsShadow` 54%, `DefaultAttack`/`SweepAttack` 52%, `NewDefaultMove` 47%,
+      `GenerateLegoParts` 28%. creature.h: `InvulnerableMtx` 0xe50 (the old `ShieldOffset`
+      was its translation row), `TargetMtx` 0x8e0, jump/flying fields; aicreat.h: partial
+      AIPATH structs. Globals: `EvalMtxBuffer[512]` `0x640610`, `BadJumpPos` `0x648610`.
+      New stubs: `JointLookAt` `0x40a210` (2.6 KB), `Display` `0x40bd30` (debug overlay),
+      `SetShadow` `0x40af80`, `PostRender` `0x40b990` (name a guess),
+      `TerrainCharacter::Move` `0x4aaea0` (4.6 KB, terrchar.cpp). Left: those, the
+      near-misses, `0x404020`–`0x404860`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
