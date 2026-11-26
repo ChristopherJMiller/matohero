@@ -18,6 +18,7 @@ void LoadingScreenLoop_NoBgLoad(LoadingBgFn *dofn, int total);
 void InfoScreenLoop();
 void LoadingScreenLoop(LoadingBgFn *dofn, int total);
 void TriggerLoadingPtl(int id, VuVec *pos);
+void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total);
 
 /* The status screen's stages (PS2 names and layouts; the PC's are the same). The loop owns one
  * of each as locals. Process returns the stage's wish for the status screen (0 none, 1-3
