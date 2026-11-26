@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A scalar deleting destructor with no flag test (`call dtor; mov eax, esi; ret 4`) is
+  compiler-generated**: it needs no marker (`Credits`, `CreatureManager`, `Camera`).
+- **reccmp rejects a comment between a `// GLOBAL:` marker and its declaration**
+  (`NO_SUITABLE_NAME`): put the comment above the marker.
+- **`for (i = 3; i != 0; i--, w++)` with a stepping pointer stays a loop** where
+  `for (i = 0; i < 3; i++)` is unrolled (`fnCharAttribBegin`).
 - **A `for` with constant bounds is unrolled; `i = 0; do { ... i += 5; } while (i < 20);`
   stays rolled** as in the original (`NewStatusBoss3D::Render` 56% to 86%).
 - **`a * b` on two globals loads `b` first**: for `fld FRAMETIME; fmul K` write

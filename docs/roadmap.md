@@ -2705,6 +2705,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       (Game+0xc8) is what the loops write: the name may be wrong for the PC. The original's
       `LoadScreens[0][0] + rnd` (a pointer offset, not an index) is kept.
 
+- [ ] Unmarked game functions part 1 (camera/creaturemgr ranges, a Sonnet worker): 13 exact.
+      New `game/charattrib.cpp` (PS2 charattrib.o; the `{name, fn}` tables at
+      `0x5f9750`–`0x5f99d8`): `fnCharAttribCharacter` (46 calls), `Begin`, `HudType`,
+      `ToyBody`, `PirakaBody`, `GetAttribInt`, `ParseCharCFG` `0x404020` (a static copy of
+      `ParseCFG`) exact, `NumCutscenes` 85%. New `game/credits.cpp`: the `Credits`
+      constructor, destructor, `Reset`, `BeginLevel` exact, `Process` 87%.
+      `CreatureSounds::LoadSounds` `0x41d330` (15,886 calls) and
+      `CreatureManager::ProcessOnPlayerDeath` exact, `ProcessCreatureSFX` 17%. Five of the 19
+      were compiler-generated (`Thing::Thing`, the scalar deleting destructors of
+      `BaseCamera`, `Camera`, `CreatureManager`, `Credits`): no marker. Left in
+      charattrib.cpp: the other callbacks at `0x403a50`–`0x405370` (RadiusXZ, StandHeight,
+      the Weapon* handlers; Ghidra has no functions there) and the Face/Spine/NewToyWeapon
+      handlers at `0x404300`–`0x404c40`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
