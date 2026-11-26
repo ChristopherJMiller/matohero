@@ -1,3 +1,4 @@
+#include <math.h>
 #include "gamesys.h"
 #include "help.h"
 #include "gui/guimaker/guimaker.h"
@@ -36,6 +37,7 @@ extern float DAT_00652cd8;
 extern char *DAT_0063a2cc;
 extern float CALCPOW_0_2f;
 extern "C" int PcInput_PortIsKeyboard(int pad);
+extern "C" float NuRandFloat(void);
 extern float DAT_00605970;
 void NewSeekHalfLife(float *Val, float Target, float PowVal);
 void NewSeekHalfLife(VuVec *Val, VuVec *Target, float PowVal);
@@ -311,7 +313,14 @@ int FPSPlayer::CalcRanking(int level_no) {
         } else {
             pts = ((LastDeadCount > 150) - 1 & -40) + 130;
         }
-        break;
+        RankingPoints = pts;
+        if (pts <= 50) {
+            return 1;
+        }
+        if (pts <= 70) {
+            return 2;
+        }
+        return (pts > 90) + 3;
     case 3:
         if (LastDeadCount <= 5) {
             pts = 0;
@@ -322,7 +331,14 @@ int FPSPlayer::CalcRanking(int level_no) {
         } else {
             pts = ((LastDeadCount > 100) - 1 & -40) + 130;
         }
-        break;
+        RankingPoints = pts;
+        if (pts <= 50) {
+            return 1;
+        }
+        if (pts <= 70) {
+            return 2;
+        }
+        return (pts > 90) + 3;
     case 4:
         if (LastDeadCount <= 5) {
             pts = 0;
@@ -333,7 +349,14 @@ int FPSPlayer::CalcRanking(int level_no) {
         } else {
             pts = ((LastDeadCount > 55) - 1 & -40) + 130;
         }
-        break;
+        RankingPoints = pts;
+        if (pts <= 50) {
+            return 1;
+        }
+        if (pts <= 70) {
+            return 2;
+        }
+        return (pts > 90) + 3;
     default:
         pts = 5 - NumMasksLost * 2 - NumDeaths * 3;
         ProcessBossKill();
@@ -373,14 +396,6 @@ int FPSPlayer::CalcRanking(int level_no) {
         }
         return (pts > 90) + 3;
     }
-    RankingPoints = pts;
-    if (pts <= 50) {
-        return 1;
-    }
-    if (pts <= 70) {
-        return 2;
-    }
-    return (pts > 90) + 3;
 }
 
 // FUNCTION: BIONICLE 0x48eef0
@@ -570,17 +585,15 @@ void FPSPlayer::ProcessCharacters(gamepad_s *GamePad) {
     int OldSlot;
     int Slot;
     GenWeapon *w;
-    unsigned int Flags;
 
     OldSlot = CurrentCharacterSlot;
     w = Weapon[OldSlot] ? Weapon[OldSlot] : Weapon[0];
     if (VFX_UsingEditor() == 0) {
-        Flags = *(unsigned int *)((char *)this + 0x690);
-        if ((Flags & 4) != 0) {
+        if (ClimbWallMode != 0) {
             Slot = 5;
-        } else if ((Flags & 8) != 0) {
+        } else if (WalkWaterMode != 0) {
             Slot = 1;
-        } else if ((Flags & 0x10) != 0) {
+        } else if (WalkFireMode != 0) {
             Slot = 0;
         } else {
             if (InhibitCharacterChange == 0) {
@@ -664,12 +677,10 @@ void FPSPlayer::TakeEdgeCollisionDamage() {
 void FPSPlayer::ProcessCheckpoints(gamepad_s *GamePad) {
     int Prog;
     int i;
-    unsigned int Flags;
 
     Prog = DAT_006517c0->CalcLevelProgress(&Pos, LevelProgressIndx);
     LevelProgressIndx = Prog;
-    Flags = *(unsigned int *)((char *)this + 0x690);
-    if ((Flags & 0x1c) == 0 && (*(unsigned int *)((char *)this + 0xf30) & 0x18000000) == 0 && *(int *)((char *)this + 0x670) != 0) {
+    if (ClimbWallMode == 0 && WalkWaterMode == 0 && WalkFireMode == 0 && (Flags2 & 0x18000000) == 0 && TerrEdgeFlag != 0) {
         MaxLevelProgressIndx = Prog;
     } else {
         MinLevelProgressIndx = Prog + 1;
@@ -1438,5 +1449,313 @@ void FPSPlayer::GetPredictedPosition(VuVec &pos, float delay, float amount) {
     found:
         dt = Game.LevelTime - PredictionData[ix].Time;
         pos = PredictionData[ix].Pos + PredictionData[ix].Vel * dt * amount;
+    }
+}
+
+extern int DAT_00652ce8;
+extern float DAT_006059e8;
+
+// FUNCTION: BIONICLE 0x492b50
+void FPSPlayer::Jump() {
+    int TargetId;
+    ABILITYTRIGGER *Trigger;
+    float Time;
+    float Sxz;
+    float Ratio;
+    VuVec Rel;
+
+    TargetId = AbilityTargetId;
+    if (JumpTargetId != 0) {
+        TargetId = JumpTargetId;
+    }
+    JumpTargetId = 0;
+    if (TargetId != 0) {
+        Trigger = (ABILITYTRIGGER *)((TargetInfo *)TargetId)->DamageFnDataParent;
+        if (Trigger == NULL) {
+            return;
+        }
+        MegaJump = 1;
+        TerrChar()->JumpClearanceTimer = 0.3f;
+        Ratio = Trigger->Mtx.m[2][1] / NuFsqrt(Trigger->Mtx.m[2][2] * Trigger->Mtx.m[2][2] + Trigger->Mtx.m[2][0] * Trigger->Mtx.m[2][0]);
+        Rel.x = Trigger->Mtx.m[3][0] - Pos.x;
+        Rel.y = Trigger->Mtx.m[3][1] - Pos.y;
+        Rel.z = Trigger->Mtx.m[3][2] - Pos.z;
+        Rel.x += TerrChar()->RadiusOffset.x;
+        Rel.y += TerrChar()->RadiusOffset.y;
+        Rel.z += TerrChar()->RadiusOffset.z;
+        Sxz = NuFsqrt(Rel.x * Rel.x + Rel.z * Rel.z);
+        float Sy = Rel.y;
+        if (DAT_00652ce8 != 0) {
+            Rel.x = -Rel.x;
+            Rel.z = -Rel.z;
+            Ratio = -Ratio;
+            Sxz = -Sxz;
+            Sy = Ratio;
+        }
+        Time = NuFsqrt(DAT_006059e8 * Sxz * Sxz / ((Sy - Sxz * Ratio) + (Sy - Sxz * Ratio)));
+        Ratio = Ratio * Time;
+        if (DAT_00652ce8 != 0) {
+            Ratio = Sxz / Time * DAT_006059e8 + Ratio;
+        }
+        Time = Time / Sxz;
+        TerrChar()->Velocity.x = Rel.x * Time;
+        TerrChar()->Velocity.y = 0.0f * Time;
+        TerrChar()->Velocity.z = Time * Rel.z;
+        MegaJumpVelocity = TerrChar()->Velocity;
+        VuVecScaleAccum(&TerrChar()->Velocity, (VuVec *)&v010, Ratio);
+        MegaJumpVelocity = TerrChar()->Velocity;
+        ForcedVelocityScale = 0.0f;
+        ForcedVelocity = *(VuVec *)&v000;
+        TerrChar()->ShouldBeOnGround = 0;
+        TerrEdgeFlag = 0;
+        if (Trigger->Init != NULL && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+            DAT_006517c0->FinishedProgressTask(Trigger);
+            JumpNow = 0;
+            return;
+        }
+    } else {
+        TheDownloadManager->Toy.toyAnmBeginLand();
+    }
+    JumpNow = 0;
+}
+
+static __inline float ZoomAbs(float f) {
+    float result;
+    *(int *)&result = *(int *)&f & 0x7fffffff;
+    return result;
+}
+
+/* ProcessZoomDrift's tunables: the drift's amount and limit (pad, then keyboard), and the
+ * timer's base and spread. */
+// GLOBAL: BIONICLE 0x605a84
+static float ZoomDriftAmountPad = 0.15f;
+// GLOBAL: BIONICLE 0x605a88
+static float ZoomDriftAmountKey = 0.03f;
+// GLOBAL: BIONICLE 0x605a8c
+static float ZoomDriftTimerBase = 0.25f;
+// GLOBAL: BIONICLE 0x605a90
+static float ZoomDriftTimerSpread = 0.5f;
+// GLOBAL: BIONICLE 0x605a94
+static float ZoomDriftTotalPad = 0.5f;
+// GLOBAL: BIONICLE 0x605a98
+static float ZoomDriftTotalKey = 0.4f;
+
+// FUNCTION: BIONICLE 0x492130
+void FPSPlayer::ProcessZoomDrift(gamepad_s *GPad) {
+    float l_DriftMaxAmount;
+    float l_ZoomMaxTotalDrift;
+    float OldDriftTimer;
+    float r;
+
+    if (PcInput_PortIsKeyboard(0) == 0) {
+        l_DriftMaxAmount = ZoomDriftAmountPad;
+        l_ZoomMaxTotalDrift = ZoomDriftTotalPad;
+    } else {
+        l_DriftMaxAmount = ZoomDriftAmountKey;
+        l_ZoomMaxTotalDrift = ZoomDriftTotalKey;
+    }
+    if (ScopeOn != 0 && ZoomState == 2) {
+        if (GPad->MoveOrFreeLook || GPad->MouseX != 0.0f || GPad->MouseY != 0.0f) {
+            ZoomDriftTimer = -(NuRandFloat() * ZoomDriftTimerSpread + ZoomDriftTimerBase);
+        }
+        OldDriftTimer = ZoomDriftTimer;
+        if (ZoomDriftTimer >= 0.0f) {
+            ZoomDriftTimer = ZoomDriftTimer - FRAMETIME;
+            if (OldDriftTimer >= 0.0f) {
+                if (ZoomDriftTimer < 0.0f) {
+                    if (ZoomAbs(ZoomDriftAccumulatedX) < l_ZoomMaxTotalDrift) {
+                        r = NuRandFloat();
+                        ZoomDriftTargetX = r * l_DriftMaxAmount + r * l_DriftMaxAmount - l_DriftMaxAmount;
+                    } else {
+                        r = NuRandFloat();
+                        ZoomDriftTargetX = r * l_DriftMaxAmount;
+                        if (ZoomDriftAccumulatedX > 0.0f) {
+                            ZoomDriftTargetX = -(r * l_DriftMaxAmount);
+                        }
+                    }
+                    if (ZoomAbs(ZoomDriftAccumulatedY) < l_ZoomMaxTotalDrift) {
+                        r = NuRandFloat();
+                        ZoomDriftTargetY = r * l_DriftMaxAmount + r * l_DriftMaxAmount - l_DriftMaxAmount;
+                    } else {
+                        r = NuRandFloat();
+                        ZoomDriftTargetY = r * l_DriftMaxAmount;
+                        if (ZoomDriftAccumulatedY > 0.0f) {
+                            ZoomDriftTargetY = -(r * l_DriftMaxAmount);
+                        }
+                    }
+                    ZoomDriftTimer = NuRandFloat() * ZoomDriftTimerSpread + ZoomDriftTimerBase;
+                }
+                NewSeekHalfLife(&ZoomDriftCurrentX, ZoomDriftTargetX, CALCPOW_0_5f);
+                NewSeekHalfLife(&ZoomDriftCurrentY, ZoomDriftTargetY, CALCPOW_0_5f);
+                ZoomDriftAccumulatedX = ZoomDriftAccumulatedX + ZoomDriftCurrentX;
+                ZoomDriftAccumulatedY = ZoomDriftCurrentY + ZoomDriftAccumulatedY;
+                GPad->FreeLookX = ZoomDriftCurrentX;
+                GPad->FreeLookY = ZoomDriftCurrentY;
+            }
+        } else {
+            ZoomDriftTimer = FRAMETIME + ZoomDriftTimer;
+            ZoomDriftAccumulatedY = 0.0f;
+            ZoomDriftAccumulatedX = 0.0f;
+            ZoomDriftTargetY = 0.0f;
+            ZoomDriftTargetX = 0.0f;
+            ZoomDriftCurrentY = 0.0f;
+            ZoomDriftCurrentX = 0.0f;
+            if (ZoomDriftTimer > 0.0f) {
+                ZoomDriftTimer = 0.0f;
+            }
+        }
+    } else {
+        ZoomDriftTimer = 0.0f;
+        ZoomDriftTargetX = 0.0f;
+        ZoomDriftCurrentX = 0.0f;
+        ZoomDriftTargetY = 0.0f;
+        ZoomDriftCurrentY = 0.0f;
+        ZoomDriftAccumulatedY = 0.0f;
+        ZoomDriftAccumulatedX = 0.0f;
+    }
+}
+
+/* The masks' count after the last reorder and its change (+1 gained, -1 lost, 0 same). */
+// GLOBAL: BIONICLE 0x652cf0
+int MaskCountChange;
+// GLOBAL: BIONICLE 0x652cf4
+int MaskCount;
+
+/* Rotates TheMasks to start at Character, keeping the living masks (our name; the PS2 has
+ * no such function: its UpdateTheMaskGivenChoice has the same NewMasks[7] local). */
+// FUNCTION: BIONICLE 0x492e50
+void FPSPlayer::RotateMasksTo(int Character) {
+    int NewMasks[7];
+    int NumMasks;
+    int Indx;
+    int i;
+    int OldCount;
+    int Count;
+    int Position;
+
+    Position = -1;
+    NumMasks = 0;
+    Count = 0;
+    for (i = 0; i < 7; i++) {
+        if (Character == TheMasks[i].character) {
+            Position = i;
+            break;
+        }
+    }
+    Indx = Position;
+    if (Indx >= 7) {
+        Indx = Indx - 7;
+    }
+    for (i = 0; i < 7; i++) {
+        if (TheMasks[Indx].character != -1 && CharacterDeathTime[TheMasks[Indx].character] == 0.0f) {
+            NewMasks[NumMasks] = TheMasks[Indx].character;
+            NumMasks++;
+        }
+        Indx++;
+        if (Indx >= 7) {
+            Indx -= 7;
+        }
+    }
+    for (i = 0; i < NumMasks; i++) {
+        TheMasks[i].character = NewMasks[i];
+    }
+    for (; i < 7; i++) {
+        TheMasks[i].character = -1;
+    }
+    for (i = 0; i < 7; i++) {
+        if (TheMasks[i].character > -1) {
+            Count++;
+        }
+    }
+    OldCount = MaskCount;
+    MaskCount = Count;
+    if (MaskCount > OldCount) {
+        MaskCountChange = 1;
+    } else {
+        MaskCountChange = (MaskCount >= OldCount) - 1;
+    }
+}
+
+/* ProcessMasks's copy of the mask order from the last frame. */
+// GLOBAL: BIONICLE 0x652c90
+int MaskHistory[7];
+
+// FUNCTION: BIONICLE 0x493080
+void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
+    int Count;
+    int Pos;
+    int i;
+    int c;
+    float f;
+    ANIMMASKDATA *a;
+
+    Pos = 0;
+    Count = 0;
+    if (TheMasks[0].character > -1) {
+        Count = 1;
+    }
+    for (i = 1; i < 7; i++) {
+        if (TheMasks[i].character > -1) {
+            Count++;
+        }
+    }
+    for (i = 0; i < 7; i++) {
+        c = TheMasks[i].character;
+        if (c > -1 && ClrAnmMasks[c].active != 0) {
+            if (MaskCountChange == 1) {
+                ClrAnmMasks[c].DestOffset = ClrAnmMasks[TheMasks[i + 1].character].DestOffset - 1.0f;
+                mScrollOffset = mScrollOffset - 1.0f;
+            } else if (MaskCountChange == -1) {
+                ClrAnmMasks[c].DestOffset = 0.0f;
+                mScrollOffset = 0.0f;
+            }
+            Pos = (int)ClrAnmMasks[c].DestOffset;
+            break;
+        }
+    }
+    for (i = 0; i < 7; i++) {
+        if (ClrAnmMasks[i].active != 2 && (ClrAnmMasks[i].active != -1 || ClrAnmMasks[i].timer == 1.0f)) {
+            ClrAnmMasks[i].active = 0;
+        }
+    }
+    for (i = 0; i < 7; i++) {
+        if (TheMasks[i].character > -1) {
+            a = &ClrAnmMasks[TheMasks[i].character];
+            if (a->active != -1 && a->active != 2) {
+                a->active = 1;
+            }
+            if (Count <= MaskCount) {
+                if (Count < 3 || MaskHistory[Count - 1] != TheMasks[0].character) {
+                    f = (float)Pos;
+                } else {
+                    f = (float)Pos - (float)Count;
+                }
+                a->DestOffset = f;
+            }
+            Pos++;
+        }
+    }
+    NewSeekHalfLife(&mScrollOffset, ClrAnmMasks[TheMasks[0].character].DestOffset, CALCPOW_0_1f);
+    for (i = 0; i < 7; i++) {
+        MaskHistory[i] = TheMasks[i].character;
+        if (ClrAnmMasks[i].active == -1) {
+            if (1.0f <= ClrAnmMasks[i].timer) {
+                ClrAnmMasks[i].timer = 1.0f;
+            } else {
+                ClrAnmMasks[i].timer = FRAMETIME + ClrAnmMasks[i].timer;
+            }
+        }
+        if (ClrAnmMasks[i].active == 2) {
+            if (1.0f <= ClrAnmMasks[i].timer) {
+                ClrAnmMasks[i].timer = 0.0f;
+                ClrAnmMasks[i].active = 1;
+            } else {
+                ClrAnmMasks[i].timer = FRAMETIME + ClrAnmMasks[i].timer;
+            }
+        }
+    }
+    MaskCount = Count;
+    if (MaskCountChange != 0) {
+        MaskCountChange = 0;
     }
 }

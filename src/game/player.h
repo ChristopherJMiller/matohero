@@ -370,6 +370,10 @@ struct FPSPlayer {
     void AddRecoil(int Type, float Amount, float ThreshHold);
     int CanIFireYet();
     void ProcessHitZone();
+    void Jump();
+    void ProcessMasks(gamepad_s *GamePad);
+    void RotateMasksTo(int Character);
+    void ProcessZoomDrift(gamepad_s *GPad);
     void ProcessWeapons(gamepad_s *GamePad);
     void ProcessCharacters(gamepad_s *GamePad);
     void ProcessCheckpoints(gamepad_s *GamePad);
