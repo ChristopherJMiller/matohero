@@ -53,7 +53,7 @@ extern char *DAT_0064dc80;
 extern NAMEID CDiffCreNameList[];
 extern void Func_49fa80(VARIPTR *Buffer, VARIPTR End, char *File);
 extern void *Func_49f790(int Size, int Align);
-extern void Func_49f8d0(char *File, NUFPCOMJMP *Table);
+extern int Func_49f8d0(char *File, NUFPCOMJMP *Table);
 extern NAMEID ColourList[];
 /* The front end (PS2: TheFrontEnd; the placeholder is typed int *). */
 /* The game's AI system's message system (PS2: TheGameAI->MessageSys). */

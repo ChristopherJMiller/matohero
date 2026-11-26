@@ -58,7 +58,8 @@ struct LEVELSAVAIL {
     int UnlockCharId[50];
     int UnlockBonusId[50];
     int CompletionId[50];
-    char pad_8f8[0xa88 - 0x8f8];
+    int UnlockedById[50]; /* the completion id that unlocks this level (0: none) */
+    int BossUnlock[50];
     int AllMem[50];
     int BonusStage[50];
     int RulesType[50]; /* how the level is ranked (PS2: RulesType; CalcRanking) */

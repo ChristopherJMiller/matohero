@@ -182,6 +182,7 @@ struct POIATTACK {
 
 struct Creature;
 struct PUZZLESEGMENT;
+struct GameProgress;
 
 /* One of a creature's look-at joints (PS2: LOOKJOINT; the data is a LOOKJOINTDATA of lev.h). */
 struct CREATURELOOKJOINT {
@@ -208,7 +209,8 @@ struct RadarBlip {
 struct RadarManager {
     char pad_00[8];
     RadarBlip *Blips; /* the list's head (PS2: RadarBlipList Blips: head, tail, count) */
-    char pad_0c[12]; /* tail, count, prog */
+    char pad_0c[8]; /* tail, count */
+    GameProgress *prog;
     short show_all : 1;
     short suspended : 1;
     short found_hostile : 1;
@@ -220,7 +222,9 @@ struct RadarManager {
 
     void AddBlip(Creature *cr);
     void AddBlip(PUZZLESEGMENT *seg);
+    RadarBlip *AddBlipInternal(VuVec *vec, int critical); /* 0x49f160 (stub) */
 };
+typedef char RadarManagerCheck_prog[(int)&((RadarManager *)0)->prog == 0x14 ? 1 : -1];
 typedef char RadarBlipCheck_pos[(int)&((RadarBlip *)0)->pos == 0x10 ? 1 : -1];
 typedef char RadarBlipCheck_type[(int)&((RadarBlip *)0)->type == 0x24 ? 1 : -1];
 typedef char RadarManagerCheck_mask[(int)&((RadarManager *)0)->mask_required == 0x1a ? 1 : -1];

@@ -6136,6 +6136,61 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
 }
 
 /* How far the window is from the middle of the list (1 at the start of the visible area, fading to 0). */
+/* RadarManager::AddBlip: the puzzle segment's canister and trigger, and a creature (PS2:
+ * Bionicle.ps2/radar; the PC's are far from the other radar code). */
+// FUNCTION: BIONICLE 0x49f360
+void RadarManager::AddBlip(PUZZLESEGMENT *seg) {
+    int crit;
+    int x;
+    int y;
+    RadarBlip *blip;
+
+    if (seg->CanisterHiddenId != -1) {
+        if (TheProfile.GoodieLocks[1][16] == 0 && Game.GenFlags[0xa1] == 0) {
+            return;
+        }
+        y = seg->CanisterHiddenId / 10;
+        x = seg->CanisterHiddenId - y * 10;
+        if (TheProfile.GetRequirement(0, y, x, 0) == 0 && seg->Parent->Pos.Magnitude() > 0.0f) {
+            blip = AddBlipInternal(&seg->Parent->Pos, 0);
+            if (blip != NULL) {
+                blip->type = (seg->CanisterHiddenId <= 100) + 9;
+            }
+        }
+    }
+    if (prog != NULL && prog->Task == seg->Parent) {
+        crit = 1;
+    } else {
+        crit = 0;
+        if (show_all == 0) {
+            return;
+        }
+    }
+    blip = AddBlipInternal((VuVec *)((char *)&seg->TriggerMtx + 0x30), crit);
+    if (blip != NULL) {
+        blip->type = 2;
+    }
+}
+
+// FUNCTION: BIONICLE 0x49f450
+void RadarManager::AddBlip(Creature *cr) {
+    RadarBlip *blip;
+
+    if (cr != NULL && !cr->cdata->AbilityTarget) {
+        blip = AddBlipInternal((VuVec *)(cr->TerrCharMem + 0xf0), 0);
+        if (blip != NULL) {
+            if (cr->cdata->IsBoss != 0) {
+                blip->type = 5;
+            } else {
+                blip->type = (cr->cdata->IsFriendly != 0) * 2 + 4;
+            }
+            if (blip->range_sqr < m_HostileRange * m_HostileRange) {
+                found_hostile = 1;
+            }
+        }
+    }
+}
+
 // FUNCTION: BIONICLE 0x462610
 void GUI_GetAlphaFromMid(GUIWindow *caller, void *destination, int param) {
     GUIWindow *start;

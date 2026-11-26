@@ -67,7 +67,7 @@ struct MemCardInfoStuff {
     /* 0x24 */ int Percent;
     /* 0x28 */ int Mask;
     /* 0x2c */ int Selected;
-    /* 0x30 */ int pad_30;
+    /* 0x30 */ int Slot;
 };
 
 struct TOAUPGRADEINFO1 {
@@ -218,7 +218,7 @@ struct Profile {
     int GetCollectedSilverCanisters(int *canisters);
     void BeginLevel();
     void ProcessHardware(NUPAD *Pad);
-    void CalcGameCompletion(); /* 0x49c940 (src/stubs) */
+    void CalcGameCompletion(); /* 0x49c940 */
     void WriteNuConfig(); /* 0x49bb00: writes nuconfig.txt (PCWriteNuConfig); name ours */
     int FindMemCardSlot(GUIWindow *w); /* 0x49aa30; name ours */
 };

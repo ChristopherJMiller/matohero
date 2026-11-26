@@ -31,6 +31,9 @@ extern "C" int apisave_525c90(void);
 extern "C" void apisave_525cc0(void);
 extern int DAT_006c94a4;
 extern float FRAMETIME;
+extern float DAT_0069a9bc;
+void NuEmptyFolded();
+int ZonePirakaType(int Type);
 
 extern int DAT_006c9578;
 extern GUIMaker *theGuiMaker;
@@ -489,6 +492,71 @@ int Profile::HardwareCheckCompleted() {
     return 1;
 }
 
+/* PS2 DrawAutoSaveFunc: shows the "Autosave" window (or "Autosave2" in a game menu). */
+// GLOBAL: BIONICLE 0x652d30
+static int AutoSaveDisabled;
+
+// FUNCTION: BIONICLE 0x49a980
+void Profile::DrawAutoSaveFunc() {
+    if (AutoSaveDisabled == 0) {
+        if (AutosaveWindow == NULL && theGuiMaker != NULL) {
+            // STRING: BIONICLE 0x5d55c8
+            AutosaveWindow = theGuiMaker->FindWindow("Autosave", 1);
+        }
+        if (AutosaveWindow2 == NULL && theGuiMaker != NULL) {
+            // STRING: BIONICLE 0x5d55bc
+            AutosaveWindow2 = theGuiMaker->FindWindow("Autosave2", 1);
+        }
+        if (GameMenuLevel > 0 && theGuiMaker != NULL) {
+            if (AutosaveWindow2 != NULL) {
+                AutosaveWindow2->Activate(1);
+            }
+        } else if (AutosaveWindow != NULL) {
+            AutosaveWindow->Activate(1);
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x49aa70
+void Profile::MemCardSlotDraw(float x, float y, int highlight, int slot) {
+    GUIWindow *w;
+    MemCardInfoStuff *info;
+    unsigned int code;
+    int idx;
+    float ww;
+
+    if (theGuiMaker != NULL) {
+        idx = slot % 6;
+        info = &MemCardInfo[idx];
+        w = MemCardWindow[idx];
+        if (w != NULL) {
+            info->active = (unsigned char)(saveload_slotused[slot] != 0);
+            info->Slot = slot;
+            code = saveload_slotcode[slot];
+            if (code != 0xff) {
+                info->Mask = code >> 16;
+                info->Percent = code & 0xffff;
+            } else {
+                info->Mask = 0;
+                info->Percent = 0;
+            }
+            w->Activate(1);
+            ww = w->w;
+            if (Preferences.WideScreenMode != 0) {
+                x *= 1.33f;
+            }
+            w->SetCurrentPos((x * 380.0f + 320.0f) - ww * 0.5f, (y * 480.0f + 315.0f) - w->h * 0.5f);
+            if (highlight == 0) {
+                NewSeekHalfLife(&w->aalpha[0], 0.4f, DAT_0069a9bc);
+                info->Selected = 0;
+            } else {
+                NewSeekHalfLife(&w->aalpha[0], 1.0f, DAT_0069a9bc);
+                info->Selected = 1;
+            }
+        }
+    }
+}
+
 /* The memory card slot whose window is the given window's topmost parent (-1: none). */
 // FUNCTION: BIONICLE 0x49aa30
 int Profile::FindMemCardSlot(GUIWindow *w) {
@@ -501,6 +569,408 @@ int Profile::FindMemCardSlot(GUIWindow *w) {
         }
     }
     return -1;
+}
+
+/* The PS2's achievement ids, one per achievement slot (NuOnlineAchievementAchieved is empty on PC). */
+// GLOBAL: BIONICLE 0x5d54f8
+static int AchievementIds[49] = {1,  2,  3,  4,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18,
+                                 19, 20, 21, 22, 23, 24, 25, 26, 30, 31, 32, 27, 28, 29, 33, 34, 35,
+                                 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52};
+
+void NuOnlineAchievementAchieved(int achievementID);
+#pragma comment(linker, "/alternatename:?NuOnlineAchievementAchieved@@YAXH@Z=_NuEmptyFolded")
+
+// FUNCTION: BIONICLE 0x49bcb0
+int Profile::UpdateBionicleUnlocksAchievments() {
+    int NewUnlocks[48];
+    int NewAchievments[49];
+    int BossLevelIndx;
+    int NumLev4Completed;
+    int NumZonesOpened;
+    int NumExtraUnlocksRequired;
+    int Indx;
+    int CompId;
+    int ZoneType;
+    int *Final;
+    int NoPiraka;
+    int i;
+    int j;
+
+    for (i = 0; i < 48; i++) {
+        NewUnlocks[i] = 0;
+    }
+    for (i = 0; i < 49; i++) {
+        NewAchievments[i] = 0;
+    }
+    for (i = 0; i < 50; i++) {
+        if (Game.LevelsAvailable->CompletionId[i] != 0 &&
+            (Game.LevelsAvailable->UnlockedById[i] == 0 ||
+             LevelsCompleted[Game.LevelsAvailable->UnlockedById[i]] != 0)) {
+            NewUnlocks[Game.LevelsAvailable->CompletionId[i]] = 1;
+        }
+    }
+    if (Game.GenFlags[0x9c] == 0) {
+        NumLev4Completed = 0;
+        for (i = 0; i < 6; i++) {
+            Indx = Game.LevelsAvailable->LevelSet[i + 2].Indx + Game.LevelsAvailable->LevelSet[i + 2].NumLevels;
+            if (LevelsCompleted[Game.LevelsAvailable->CompletionId[Indx - 1]] != 0) {
+                NumLev4Completed++;
+            }
+        }
+        NumZonesOpened = 0;
+        for (i = 0; i < 6; i++) {
+            Indx = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[i + 2].Indx];
+            if (NewUnlocks[Indx] != 0) {
+                NumZonesOpened++;
+            }
+        }
+        NumExtraUnlocksRequired = NumLev4Completed - NumZonesOpened + 3;
+        if (NumLev4Completed != 0 && NumExtraUnlocksRequired > 0) {
+            for (i = 0; i < 6; i++) {
+                if (NumExtraUnlocksRequired > 0) {
+                    Indx = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[i + 2].Indx];
+                    if (NewUnlocks[Indx] == 0) {
+                        NewUnlocks[Indx] = 1;
+                        NumExtraUnlocksRequired--;
+                    }
+                }
+            }
+        }
+    }
+    BossLevelIndx = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[8].Indx];
+    Final = &NewUnlocks[BossLevelIndx];
+    *Final = 1;
+    for (i = 0; i < 6; i++) {
+        Indx = Game.LevelsAvailable->LevelSet[i + 2].Indx + Game.LevelsAvailable->LevelSet[i + 2].NumLevels;
+        if (LevelsCompleted[Game.LevelsAvailable->CompletionId[Indx - 1]] == 0) {
+            *Final = 0;
+        }
+    }
+    for (i = 0; i < 50; i++) {
+        if (Game.LevelsAvailable->CompletionId[i] != 0 &&
+            LevelsCompleted[Game.LevelsAvailable->CompletionId[i]] != 0) {
+            ZoneType = ZonePirakaType(Game.LevelsAvailable->LevelType[i]) - 6;
+            if (ZoneType == 6 || (ZoneType >= 0 && Game.LevelsAvailable->LevelTypeSlot[i] == 3)) {
+                if (Game.GenFlags[5] == 0 || ZoneType >= 6) {
+                    NoPiraka = 0;
+                } else {
+                    NoPiraka = 1;
+                }
+                if ((PirakaUnlocked[6] | PirakaUnlocked[ZoneType] | NoPiraka) == 0) {
+                    Game.PirakaUnlocked = ZoneType;
+                }
+                PirakaUnlocked[ZoneType] = 1;
+            }
+        }
+    }
+    if (LevelsCompleted[BossLevelIndx] != 0) {
+        if (PirakaUnlocked[6] == 0) {
+            Game.PirakaUnlocked = 6;
+        }
+        PirakaUnlocked[6] = 1;
+    }
+    LevelsUnlocked[0] = 1;
+    for (i = 1; i < 48; i++) {
+        if (NewUnlocks[i] != 0 && LevelsUnlocked[i] == 0 && Game.NumLevelsUnlocked < 50) {
+            for (j = 0; j < 50; j++) {
+                if (Game.LevelsAvailable->CompletionId[j] == i) {
+                    Game.LevelsUnlocked[Game.NumLevelsUnlocked] = j;
+                    Game.NumLevelsUnlocked++;
+                }
+            }
+        }
+        LevelsUnlocked[i] = NewUnlocks[i];
+    }
+    LevelsUnlocked[26] = GoodieLocks[1][13];
+    LevelsUnlocked[27] = GoodieLocks[1][14];
+    LevelsUnlocked[28] = GoodieLocks[1][15];
+    for (i = 0; i < 25; i++) {
+        NewAchievments[i] = LevelsCompleted[i + 1];
+    }
+    if (CreatureKills[0] >= 100) {
+        NewAchievments[0x1c] = 4;
+    }
+    if (CreatureKills[0] >= 500) {
+        NewAchievments[0x1d] = 4;
+    }
+    if (CreatureKills[0] >= 1000) {
+        NewAchievments[0x1e] = 4;
+    }
+    if (CreatureKills[1] >= 100) {
+        NewAchievments[0x19] = 4;
+    }
+    if (CreatureKills[1] >= 500) {
+        NewAchievments[0x1a] = 4;
+    }
+    if (CreatureKills[1] >= 1000) {
+        NewAchievments[0x1b] = 4;
+    }
+    if (CreatureKills[2] >= 50) {
+        NewAchievments[0x1f] = 4;
+    }
+    if (CreatureKills[2] >= 250) {
+        NewAchievments[0x20] = 4;
+    }
+    if (CreatureKills[2] >= 500) {
+        NewAchievments[0x21] = 4;
+    }
+    if (TotalCreatureWeaponKills[0] >= 100) {
+        NewAchievments[0x22] = 4;
+    }
+    if (TotalCreatureWeaponKills[0] >= 250) {
+        NewAchievments[0x23] = 4;
+    }
+    if (TotalCreatureWeaponKills[2] >= 100) {
+        NewAchievments[0x24] = 4;
+    }
+    if (TotalCreatureWeaponKills[2] >= 250) {
+        NewAchievments[0x25] = 4;
+    }
+    if (TotalCreatureWeaponKills[4] >= 100) {
+        NewAchievments[0x26] = 4;
+    }
+    if (TotalCreatureWeaponKills[4] >= 250) {
+        NewAchievments[0x27] = 4;
+    }
+    if (TotalCreatureWeaponKills[5] >= 50) {
+        NewAchievments[0x28] = 4;
+    }
+    if (TotalCreatureWeaponKills[5] >= 150) {
+        NewAchievments[0x29] = 4;
+    }
+    if (TotalCreatureWeaponKills[1] >= 100) {
+        NewAchievments[0x2a] = 4;
+    }
+    if (TotalCreatureWeaponKills[1] >= 200) {
+        NewAchievments[0x2b] = 4;
+    }
+    if (TotalCreatureWeaponKills[3] >= 50) {
+        NewAchievments[0x2c] = 4;
+    }
+    if (TotalCreatureWeaponKills[3] >= 150) {
+        NewAchievments[0x2d] = 4;
+    }
+    if (TotalLegoCollected >= 250000) {
+        NewAchievments[0x2e] = 4;
+    }
+    if (TotalLegoCollected >= 500000) {
+        NewAchievments[0x2f] = 4;
+    }
+    TheProfile.CalcGamePendingCompletion(0);
+    if (TheProfile.GameCompletion >= 100.0f) {
+        NewAchievments[0x30] = 4;
+    }
+    Game.NumAchievmentsUnlocked = 0;
+    for (i = 0; i < 49; i++) {
+        if (NewAchievments[i] != 0 && AchievmentsUnlocked[i] == 0) {
+            Game.AchievmentsUnlocked[Game.NumAchievmentsUnlocked] = i;
+            Game.NumAchievmentsUnlocked++;
+            NuOnlineAchievementAchieved(AchievementIds[i]);
+        }
+        AchievmentsUnlocked[i] = NewAchievments[i];
+    }
+    return 0;
+}
+
+/* CalcGameCompletion inlines GetLockItem and GetLocked. */
+static __inline LOCKITEM *CalcGetLockItem(Profile *p, int Indx, int Y, int X) {
+    int i;
+    int id;
+    int numLevels;
+    int LevelIndex;
+    int CompletionId;
+
+    if (Indx == 0) {
+        return &p->MaskLocks[Y][X];
+    }
+    if (Indx == 1) {
+        if (Y < 3) {
+            return &p->CharLocks[Y][X];
+        }
+        id = Y * 6 + X;
+        numLevels = Game.LevelsAvailable->NumLevelsAvail;
+        LevelIndex = -1;
+        DummyLockItem.Locked = 1;
+        DummyLockItem.NumRequirementsNeeded = 1;
+        DummyLockItem.Requirements[0] = 0;
+        for (i = 0; i < numLevels; i++) {
+            if (Game.LevelsAvailable->UnlockCharId[i] == id) {
+                LevelIndex = i;
+                break;
+            }
+        }
+        if (LevelIndex > -1) {
+            CompletionId = Game.LevelsAvailable->CompletionId[LevelIndex];
+            if (p->LevelsCompleted[CompletionId] != 0) {
+                DummyLockItem.Locked = 0;
+                DummyLockItem.Requirements[0] = 1;
+            }
+        }
+        return &DummyLockItem;
+    }
+    return NULL;
+}
+
+static __inline int CalcGetLocked(Profile *p, int Indx, int Y, int X) {
+    int i;
+    int id;
+    int numLevels;
+    int LevelIndex;
+    int CompletionId;
+
+    if (Indx == 0) {
+        return p->MaskLocks[Y][X].Locked;
+    }
+    if (Indx == 1) {
+        if (Y < 3) {
+            return p->CharLocks[Y][X].Locked;
+        }
+        id = Y * 6 + X;
+        numLevels = Game.LevelsAvailable->NumLevelsAvail;
+        LevelIndex = -1;
+        for (i = 0; i < numLevels; i++) {
+            if (Game.LevelsAvailable->UnlockCharId[i] == id) {
+                LevelIndex = i;
+                break;
+            }
+        }
+        if (LevelIndex > -1) {
+            CompletionId = Game.LevelsAvailable->CompletionId[LevelIndex];
+            return p->LevelsCompleted[CompletionId] == 0;
+        }
+        return 1;
+    }
+    return p->AchievmentsUnlocked[Y * 7 + X] == 0;
+}
+
+// FUNCTION: BIONICLE 0x49c940
+void Profile::CalcGameCompletion() {
+    int is_100_pct;
+    float progress;
+    int i;
+    int j;
+    int k;
+    LOCKITEM *lock;
+    char lc;
+    float lvlscore;
+
+    progress = 0.0f;
+    is_100_pct = 1;
+    if (Game.GenFlags[0xac] != 0) {
+        Game.GenFlags[0xac] = 0;
+        for (i = 1; i <= 25; i++) {
+            LevelsCompleted[i] = 4;
+        }
+        for (i = 0; i < 6; i++) {
+            for (j = 0; j < 6; j++) {
+                lock = CalcGetLockItem(&TheProfile, 1, i, j);
+                lock->Locked = 0;
+                for (k = 0; k < lock->NumRequirementsNeeded; k++) {
+                    lock->Requirements[k] = 1;
+                }
+            }
+        }
+        for (i = 0; i < 10; i++) {
+            for (j = 0; j < 10; j++) {
+                lock = CalcGetLockItem(&TheProfile, 0, i, j);
+                lock->Locked = 0;
+                for (k = 0; k < lock->NumRequirementsNeeded; k++) {
+                    lock->Requirements[k] = 1;
+                }
+            }
+        }
+        for (i = 1; i <= 25; i++) {
+            LevelsCompleted[i] = 4;
+        }
+        CreatureKills[0] = 1000;
+        CreatureKills[1] = 1000;
+        CreatureKills[2] = 1000;
+        for (i = 0; i < 13; i++) {
+            TotalCreatureWeaponKills[i] = 1000;
+        }
+        TotalCreatureWeaponKills[5] = 149;
+        for (i = 1; i < 7; i++) {
+            PirakaUnlocked[i] = 1;
+        }
+        for (i = 0; i < 6; i++) {
+            TheProfile.ToaStrengthLevel[i] = 10;
+            TheProfile.ToaAbilityLevel[i] = 10;
+            TheProfile.ToaWeaponLevel[i] = 10;
+        }
+        for (i = 0; i < NumCheats; i++) {
+            GoodieLocks[1][i] = 1;
+        }
+        UpdateBionicleUnlocksAchievments();
+    }
+    for (i = 1; i <= 25; i++) {
+        if (LevelsCompleted[i] != 0) {
+            lvlscore = (float)LevelsCompleted[i] * 0.2f + 1.2f;
+            progress += lvlscore;
+        }
+        if (LevelsCompleted[i] != 4) {
+            is_100_pct = 0;
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        for (j = 0; j < 6; j++) {
+            progress += (float)(CalcGetLocked(&TheProfile, 1, i, j) == 0) * 0.2777778f;
+            if (CalcGetLocked(&TheProfile, 1, i, j) != 0) {
+                is_100_pct = 0;
+            }
+        }
+    }
+    for (i = 0; i < 10; i++) {
+        for (j = 0; j < 10; j++) {
+            progress += (float)(CalcGetLocked(&TheProfile, 0, i, j) == 0) * 0.15f;
+        }
+    }
+    for (i = 0; i < 7; i++) {
+        for (j = 0; j < 6; j++) {
+            if (CalcGetLocked(&TheProfile, 2, i, j) != 0) {
+                is_100_pct = 0;
+            }
+        }
+        for (j = 0; j < 7; j++) {
+            progress += (float)(CalcGetLocked(&TheProfile, 2, i, j) == 0) * 0.08163265f;
+        }
+        if (CalcGetLocked(&TheProfile, 2, i, 6) != 0 && i != 6) {
+            is_100_pct = 0;
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        if ((char)(TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6]) == 0 && Game.GenFlags[5] == 0) {
+            is_100_pct = 0;
+        }
+    }
+    if (TheProfile.PirakaUnlocked[6] == 0) {
+        is_100_pct = 0;
+    }
+    for (i = 0; i < 6; i++) {
+        if (TheProfile.ToaAbilityLevel[i] < 10 || TheProfile.ToaStrengthLevel[i] < 10 || TheProfile.ToaWeaponLevel[i] < 10) {
+            is_100_pct = 0;
+        }
+    }
+    for (i = 0; i < 6; i++) {
+        progress += (float)TheProfile.ToaWeaponLevel[i] * 0.07222222f + (float)TheProfile.ToaStrengthLevel[i] * 0.07222222f +
+                    (float)TheProfile.ToaAbilityLevel[i] * 0.07222222f;
+    }
+    for (i = 0; i < 6; i++) {
+        progress += (float)((char)(TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6]) | (Game.GenFlags[5] != 0)) * 0.2857143f;
+    }
+    progress += (float)TheProfile.PirakaUnlocked[6] * 0.2857143f;
+    if (NumCheats > 0) {
+        for (i = 0; i < NumCheats; i++) {
+            progress += (float)TheProfile.GoodieLocks[1][i] * (6.0f / (float)NumCheats);
+            if (TheProfile.GoodieLocks[1][i] == 0) {
+                is_100_pct = 0;
+            }
+        }
+    }
+    if (is_100_pct == 0) {
+        GameCompletion = progress;
+    } else {
+        GameCompletion = 100.0f;
+    }
 }
 
 // FUNCTION: BIONICLE 0x49bba0
