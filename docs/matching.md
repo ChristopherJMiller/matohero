@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A callee defined anywhere in the same file changes its callers' code**, not only when it
+  comes first: with `CreateInstPuzzleByName` (98%) defined in levelmgr.cpp, `FindShootable`
+  lost 0.5% (`#if 0` on the callee restored it exactly). A not-yet-exact callee can cost its
+  callers in the same compiland; the original's callers were built against the original
+  callee.
 - **A struct copy can be partial in the original**: count the dword moves before writing
   `a = b` (12 moves after a 16-dword save is rows 0-2 of a matrix only). `FPSPlayer::Terrain`
   restored all four rows and reset the position `Move` had just computed: wrong in the

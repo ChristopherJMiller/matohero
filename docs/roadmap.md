@@ -2854,6 +2854,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `GetClimbStrafeMtx` `0x472e50`. `NormaliseRow` stays copied in jiggy.cpp and
       player.cpp (a shared header copy cost `AddJiggy` 2%).
 
+- [ ] `game/levelmgr.cpp` part 8 (a Sonnet worker): `SpawnPuzzlePickups`, `IsGamePadAbility`,
+      `IsGamePadAbilityDB` `0x474b90`, `VuVecMagnitudeSqr` `0x4055f0` (VuVec's out-of-line
+      `MagnitudeSqr`, here as a `__fastcall` free function) exact; written, run with `--also`
+      (the level plays; `CollideAbilityTrigger` and `AddEdgeCollisionToTerrSeg` 508 calls):
+      `CreateInstPuzzleByName` 98% (parked, see below), `FindSplineGrowables` 91%,
+      `PuzzleSegmentWaitingToStart` 77%, `AddEdgeCollisionToTerrSeg` 69%, `ProcessShootable`
+      64%, `CollideAbilityTrigger` 62%, `RegisterShootable` 48%. `CreateInstPuzzleByName` is
+      parked behind `#if 0` with its stub back: defined in levelmgr.cpp it moved
+      `FindShootable` from 58.7% to 58.2% (MSVC uses what it knows about a callee in the same
+      compiland, wherever it's defined); it goes back in once it's exact (one bitfield clear
+      left). Still stubs: `TriggerShootable`, `RegisterShootableSingle` (SEH, editor objects),
+      `CollideWithContextMovement`, `FindEdgeCollision` (needs the register-argument helper
+      `0x4701e0`).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
