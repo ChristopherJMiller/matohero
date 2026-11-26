@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`VuVec v = F();` as a declaration passes `&v` as the hidden return slot; `v = F();` goes
+  through a temporary** (+0x10 frame: `SetShadow`).
+- **Small scalars fill the alignment holes beside 16-byte vector locals**, so their
+  declaration order sets the frame (`JointLookAt`).
+- **An immediate that happens to be an address in our build** (`and ecx, 0x7f7f7f` inside
+  `_bufin`) shows as an `(OFFSET)` operand and costs the exact match; it moves with our data
+  layout, not the code (`NuRndrShadowDirCol`).
 - **A loop pointer starting at an unexpected member came from a local copy of the first array
   element used**: index the field directly, with no local (`UpdateBionicleUnlocksAchievments`
   35% to 60%).

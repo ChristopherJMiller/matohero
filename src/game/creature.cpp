@@ -3081,7 +3081,7 @@ void Creature::Display() {
                 char *locked = " LOCKED";
 
                 if (!(CharInst->cur_state.lock_before_time > CharInst->cur_state.cycle_time)) {
-                    // STRING: BIONICLE 0x5c86d9
+                    /* "" is pooled with nufile.c's (0x5c86d9). */
                     locked = "";
                 }
                 // STRING: BIONICLE 0x5c86c8

@@ -2684,6 +2684,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       a few each elsewhere. Units after the stubs run out: one per file, identifying each
       function from the vtables and the PS2 list first.
 
+- [ ] `game/creature.cpp` part 7 (a Sonnet worker): `JointLookAt`, `SetShadow` (1,807 calls in
+      the smoke test), `PostRender` `0x40b990`, `Display`, `DbgPrint` `0x40bb90` exact: no
+      creature.cpp stubs left. `RoodakaMoveAnim` moved to creature_roodaka.cpp (51%).
+      gamesys.h: `CreatureDbg` 0x594. `0x404020`–`0x404860` isn't creature code: the
+      charbase/toy attribute parsers (`0x404120`/`0x404260` fill the TOYATTRIB anim tables
+      `0x63a2f8`/`0x63a550`), probably download.cpp's. `NuRndrShadowDirCol` `0x53ac50`
+      fell to 95% "identical apart from unnamed addresses": its `and ecx, 0x7f7f7f` is a
+      constant that our moved data layout now puts inside `_bufin`, so reccmp reads it as an
+      address. Left: the near-misses (`GetFootMtx` 32%: the original passes `&Mtx->m[3]`
+      straight as `GetFootPos`'s return slot).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

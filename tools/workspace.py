@@ -425,6 +425,9 @@ def check_and_commit(main, st, record, state, args):
     if markers:
         print(f"conflict markers left:\n{markers}{fail}")
         return 1
+    # The checks below read the working tree, so stage it: a fix made after a failed check
+    # (without git add) would otherwise pass the checks and be left out of the commit.
+    git("add", "-A", "--", "src", "tools", "docs", cwd=st)
     print(f"checking {branch} ({state['tip'][:7]}) in {st}:", flush=True)
     print("  dupcheck...", flush=True)
     old = {key for _, key, _, _ in dupcheck.problems(dupcheck.annotations(dupcheck.rev_files("HEAD", st)))}
