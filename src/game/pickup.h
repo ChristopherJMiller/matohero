@@ -190,9 +190,13 @@ struct PickupManager : Thing {
     /* 0x5f0 */ short NewDrawAngX[5];
     /* 0x5fa */ short NewDrawAngY[5];
     /* 0x604 */ short SpinningAngY;
-    char pad_606[0x718 - 0x606];
+    char pad_606[0x60c - 0x606];
+    /* 0x60c */ float ZamorTimer;
+    /* 0x610 */ float ZamorScale[32];
+    /* 0x690 */ float ZamorOffset[32];
+    char pad_710[0x718 - 0x710];
     /* 0x718 */ CHARINST *MaskCharInst[7];
-    char pad_734[0x740 - 0x734];
+    /* 0x734 */ NUHSPECIAL BossMaskSpecial;
     /* 0x740 */ int PickupBossMask;
     /* 0x744 */ LEGOSTATIC *StaticPickups;
     char pad_748[0x750 - 0x748];
@@ -224,7 +228,9 @@ struct PickupManager : Thing {
     LegoPickupScreen *FindLegoPickupScreen();
     void ForceFreeDynLego();
     void DestroyDynLegoBlock(DynLegoBlock *p);
+    void LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, VuVec &AngVel, float Time, int BigPieceFlag, int InstantCollect, int Unique);
     void PickBlock(DynLegoBlock *LegoBlock);
+    void PickBlock(LEGOSTATIC *LegoBlock);
     void CalcFaceMtx(VuMtx *DestMtx, VuMtx *SourceMtx, int ScaleIt);
     void AddLegoCount(VuMtx *Mtx, VuVec *Vel, NUHSPECIAL *Obj, NUMTL *ForceMtl, int Type, int Unique);
     void GenerateDynamicEllipseCheckStack();
@@ -253,6 +259,9 @@ typedef char chk_DynamicParticleId[(int)&((PickupManager *)0)->DynamicParticleId
 typedef char chk_StaticRoomCounts[(int)&((PickupManager *)0)->StaticRoomCounts == 0x750 ? 1 : -1];
 typedef char chk_SpinningAngY[(int)&((PickupManager *)0)->SpinningAngY == 0x604 ? 1 : -1];
 typedef char chk_MaskScreenQuat[(int)&((PickupManager *)0)->MaskScreenQuat == 0x5e0 ? 1 : -1];
+typedef char chk_ZamorScale[(int)&((PickupManager *)0)->ZamorScale == 0x610 ? 1 : -1];
+typedef char chk_BossMaskSpecial[(int)&((PickupManager *)0)->BossMaskSpecial == 0x734 ? 1 : -1];
+typedef char chk_PickupBossMask[(int)&((PickupManager *)0)->PickupBossMask == 0x740 ? 1 : -1];
 typedef char chk_MaskCharInst[(int)&((PickupManager *)0)->MaskCharInst == 0x718 ? 1 : -1];
 
 void GetCounterTypeIndx(int Type, int &CounterType, int &Indx);
