@@ -2886,6 +2886,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       (FUNCTION)` against `<OFFSET9>` (`LoadFixPirakaMaterialScene`, the unmarked4 merge).
       Same rule as before: identical bytes, not a jump or call, an immediate operand.
 
+- [ ] gamesys.cpp/support.cpp stubs (a Sonnet worker): all ten written, none exact yet; run
+      with `--also`, the level plays (`InterpretPad` 3,338 calls, `CalcFrameTimes` 1,590,
+      `GenerateCollSpline` 38). `CalcFrameTimes` 97% (two `add esp, 4` placements),
+      `LoadLevel` `0x46d140` 84% (lev.cpp), `InterpretPad` 73%, `GameSystem::Process`
+      `0x450ec0` 68% (frame 0x18 bigger), `DrawSpline(COLLSPLINE *)` 63%,
+      `GenerateCollSpline` 64%, `SetPalNtsc` 55%, `FindBestSplineKVal3d` 54%, the two
+      `FindBestSplineKVal` 31-35% (`and esp, -16` frames, 4x-unrolled loops). support.h:
+      the full `COLLSPLINE`; gamesys.h: `IntoLevelTime` (+0x528, was `TintStrength0`),
+      `OriginalGoldCanisterMask`; `DebugSupport::Process` returns int. Open: Game+0xc8/+0xcc
+      (`InOptionsMenu`/`SpinnerAngle`) look swapped on the PC (`Process` compares an int at
+      +0xcc); `Func_49fa80` returns int (readcfg.cpp declares it void).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

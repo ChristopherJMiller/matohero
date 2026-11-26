@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An address inside an existing object is a field, not a new global**: `0x64cdd0` is
+  `GameDebug.DisableRenderThings`, `0x6c7710` `theLevelEditor.Scene`; separate globals
+  there gave 8 false "unnamed address" drops (`LoadLevel`).
+- **Two stores of one float constant: `a = b = C`** gives the original's `fld; fst` with the
+  later store sunk past the join (`SetPalNtsc`).
 - **A callee defined anywhere in the same file changes its callers' code**, not only when it
   comes first: with `CreateInstPuzzleByName` (98%) defined in levelmgr.cpp, `FindShootable`
   lost 0.5% (`#if 0` on the callee restored it exactly). A not-yet-exact callee can cost its
