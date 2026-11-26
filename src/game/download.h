@@ -194,7 +194,9 @@ struct WeaponResidentManager {
     void InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadManager *_Parent);
     int GetCurrentSlot();
     int ProcessCharInst();
+    int RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender);
     void BeginFire(int WeapId);
+    void MoveFire(int WeapId);
     void BgProc(DOWNLOADINFO *Info);
     void ProcessEvenWhenPaused();
     void SetCharInst(int Slot);
@@ -341,6 +343,11 @@ struct ToyResidentManager {
     void BgProc(DOWNLOADINFO *Info);
     void BgLoadIdle(DOWNLOADINFO *Info);
     void EnterLevel();
+    int DirectLoadPiraka(int PirakaId);
+    void PoiWristLink(VuMtx *lmtx, struct charanimpoiinfo_s *poi, int Indx);
+    void SetIdleCamMtx(NUMTX *lmtx);
+    static void PoiSpineLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+    static void PoiToyIdleCameraCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
 };
 
 void PoiToyHeadCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
@@ -378,7 +385,10 @@ struct DownloadManager : Thing {
     virtual void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
     virtual void Render(int Param);
     virtual void Reset();
+    static void ToyFootstepPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
 };
+
+void DownloadBGPostRequest(int Priority, DOWNLOADINFO *Info);
 
 /* Toy, Spine, Face, Weapon and Character BgProc handlers (the background load callbacks). */
 extern DownloadManager *TheDownloadManager;

@@ -17,8 +17,10 @@ extern "C" {
 #include "lev.h"
 #include "cutscn.h"
 #include "scenemgr.h"
+#include "DynoSDK/Geoms/KdTerrain.h"
 extern "C" void PlaySfxById(int id, NUVEC *pos);
 extern "C" void SetSfxBit_On(int sfx);
+extern "C" void PlaySfxByIdAndSetVolume(int id, NUVEC *pos, float volume);
 extern "C" unsigned int NuRandInt(void);
 
 /* game/download.cpp part 1 (PS2: Bionicle.ps2/download.cpp, PC 0x423b20-0x42bab0): the
@@ -78,6 +80,10 @@ void TidyMtx(VuMtx *Mtx);
 
 /* Layout checks against the PC's code. */
 #define OFFCHK(name, off, expr) extern char name[((int)(expr) == (off)) ? 1 : -1]
+OFFCHK(chk_player_cdata, 0x30, (int)offsetof(FPSPlayer, cdata));
+OFFCHK(chk_player_terrtype, 0x684, (int)offsetof(FPSPlayer, TerrainType));
+OFFCHK(chk_player_radoff, 0x744, (int)offsetof(FPSPlayer, TerrRadiusOffsetY));
+OFFCHK(chk_player_pos, 0x6e0, (int)offsetof(FPSPlayer, Pos));
 OFFCHK(chk_spine, 0x3070, (int)offsetof(DownloadManager, Spine));
 OFFCHK(chk_face, 0x3bd0, (int)offsetof(DownloadManager, Face));
 OFFCHK(chk_weapon, 0x3e20, (int)offsetof(DownloadManager, Weapon));
@@ -125,6 +131,12 @@ void DownloadManager::BGPostRequest(int Priority, DOWNLOADINFO *Info) {
     }
     BGRequestsPending++;
     BGRequestsPosted++;
+}
+
+/* The global wrapper other files call (name ours; 0x49ee60 posts a BG_LOADEXTERNAL through it). */
+// FUNCTION: BIONICLE 0x429670
+void DownloadBGPostRequest(int Priority, DOWNLOADINFO *Info) {
+    TheDownloadManager->BGPostRequest(Priority, Info);
 }
 
 // FUNCTION: BIONICLE 0x429690
@@ -375,6 +387,86 @@ int ToyResidentManager::GetCurrentBody() {
     return 0;
 }
 
+extern int DAT_00648b68;
+void NuEmptyFolded();
+void InitCharBaseToys();
+void xPoiToyWristLink(NUFPAR *Fp, struct charanimpoiinfo_s *PoiInfo);
+void PoiToyWristLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s *poi);
+extern float CALCPOW_0_03f;
+extern LevelManager *DAT_006517c0;
+
+static __forceinline void ScaleRow(VuVec *d, VuVec *r, float s) {
+    d->x = s * r->x;
+    d->y = s * r->y;
+    d->z = s * r->z;
+}
+
+// FUNCTION: BIONICLE 0x424e60
+int ToyResidentManager::ProcessCharInst() {
+    int Body;
+    CHARINST *Inst;
+    VuMtx Mtx;
+    VuVec *r0 = (VuVec *)&ToyMtx.m[0][0];
+    VuVec *r1 = (VuVec *)&ToyMtx.m[1][0];
+    VuVec *r2 = (VuVec *)&ToyMtx.m[2][0];
+    VuVec *r3 = (VuVec *)&ToyMtx.m[3][0];
+    VuVec *d0 = (VuVec *)&DrawMtx.m[0][0];
+    VuVec *d1 = (VuVec *)&DrawMtx.m[1][0];
+    VuVec *d2 = (VuVec *)&DrawMtx.m[2][0];
+    VuVec *d3 = (VuVec *)&DrawMtx.m[3][0];
+
+    if (DAT_00652cbc != NULL && DAT_00652cbc->CurrentCharacterSlot >= 6) {
+        Body = 1;
+    } else {
+        Body = 0;
+    }
+    Inst = BodyCharInst[Body];
+    if (Inst != NULL) {
+    if (DAT_00652cbc->CurrentCharacterSlot == 2 || DAT_00652cbc->CurrentCharacterSlot == 4
+        || (DAT_00652cbc->CurrentCharacterSlot == 0 && TheProfile.GetToaWeaponLevel(0) == 1)
+        || (DAT_00652cbc->CurrentCharacterSlot == 5 && TheProfile.GetToaWeaponLevel(5) == 2)
+        || (Inst->anim_flags & (1 << DAT_00648b68)) != 0) {
+        Inst->layer_on_mask = 3;
+    } else {
+        Inst->layer_on_mask = 1;
+    }
+    if (DAT_00652cbc != NULL) {
+    Mtx = DAT_00652cbc->TerrMtx();
+    NuMtxPreRotateY((NUMTX *)&Mtx, (short)(DAT_00652cbc->TurnPredictionSpeedFast * 4096.0f));
+    NewSeekHalfLife(r0, (VuVec *)&Mtx.m[0][0], CALCPOW_0_03f);
+    NewSeekHalfLife(r1, (VuVec *)&Mtx.m[1][0], CALCPOW_0_03f);
+    NewSeekHalfLife(r2, (VuVec *)&Mtx.m[2][0], CALCPOW_0_03f);
+    NuVecNorm((NUVEC *)r0, (NUVEC *)r0);
+    r0->w = 1.0f;
+    NuVecNorm((NUVEC *)r1, (NUVEC *)r1);
+    r1->w = 1.0f;
+    NuVecNorm((NUVEC *)r2, (NUVEC *)r2);
+    r2->w = 1.0f;
+    *r3 = DAT_00652cbc->Pos;
+    ScaleRow(d0, r0, DAT_00652cbc->CharacterPlayerScale);
+    ScaleRow(d1, r1, DAT_00652cbc->CharacterPlayerScale);
+    ScaleRow(d2, r2, DAT_00652cbc->CharacterPlayerScale);
+    *d3 = *r3;
+    NuMtxPreRotateY180((NUMTX *)&DrawMtx);
+    VuVecScaleAccum(d3, r1, -DAT_00652cbc->TerrRadiusOffsetY);
+    DrawMtx.m[0][3] = 0.0f;
+    DrawMtx.m[1][3] = 0.0f;
+    DrawMtx.m[2][3] = 0.0f;
+    DrawMtx.m[3][3] = 1.0f;
+    Inst->mtx = *(NUMTX *)&DrawMtx;
+    if (DAT_006517c0 != NULL) {
+        rtlApplySetScale(*(void **)((char *)DAT_006517c0 + 8), &RtlLights, (NUVEC *)&DrawMtx.m[3][0], NULL, -1, 1.0f);
+    }
+    charbaseUpdateInst(Inst, FRAMETIME);
+    if (Body != 0) {
+        Parent->Spine.ProcessCharInst();
+    }
+    return 1;
+    }
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x4251d0
 void ToyResidentManager::FixupVFX() {
     // STRING: BIONICLE 0x5c9828
@@ -451,6 +543,121 @@ void FaceResidentManager::SetCharInst(int Slot) {
 #define CHARATTR_FACE(Char) ((FACEATTRIB *)((char *)(Char) + 0x260))
 #define CHARATTR_SPINE(Char) ((SPINEATTRIB *)((char *)(Char) + 0x2a0))
 #define CHARATTR_WEAPON(Char, Level) ((WEAPATTRIB *)((char *)(Char) + 0x2b0 + (Level) * 0x130))
+
+/* The matrix product at 0x423b20 (an inline VuMtx multiply, one copy per file): dst = A * B,
+ * rotation and translation only. Same code as GenWeapon.cpp's. */
+// FUNCTION: BIONICLE 0x423b20
+static void MtxMul(VuMtx *dst, VuMtx *A, VuMtx *B) {
+    VuMtx R;
+
+    {float x = A->m[0][0] * B->m[0][0]; float y = A->m[0][2] * B->m[2][0]; float z = B->m[1][0] * A->m[0][1]; R.m[0][0] = x + y + z;}
+    {float x = A->m[0][2] * B->m[2][1]; float y = B->m[1][1] * A->m[0][1]; float z = B->m[0][1] * A->m[0][0]; R.m[0][1] = x + y + z;}
+    {float x = B->m[2][2] * A->m[0][2]; float y = B->m[1][2] * A->m[0][1]; float z = A->m[0][0] * B->m[0][2]; R.m[0][2] = x + y + z;}
+    {float x = A->m[1][2] * B->m[2][0]; float y = A->m[1][0] * B->m[0][0]; float z = A->m[1][1] * B->m[1][0]; R.m[1][0] = x + y + z;}
+    {float x = A->m[1][2] * B->m[2][1]; float y = A->m[1][1] * B->m[1][1]; float z = B->m[0][1] * A->m[1][0]; R.m[1][1] = x + y + z;}
+    {float x = A->m[1][1] * B->m[1][2]; float y = A->m[1][0] * B->m[0][2]; float z = A->m[1][2] * B->m[2][2]; R.m[1][2] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][0]; float y = A->m[2][0] * B->m[0][0]; float z = B->m[1][0] * A->m[2][1]; R.m[2][0] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][1]; float y = B->m[0][1] * A->m[2][0]; float z = B->m[1][1] * A->m[2][1]; R.m[2][1] = x + y + z;}
+    {float x = B->m[1][2] * A->m[2][1]; float y = A->m[2][0] * B->m[0][2]; float z = A->m[2][2] * B->m[2][2]; R.m[2][2] = x + y + z;}
+    {float x = A->m[3][1] * B->m[1][0]; float y = A->m[3][2] * B->m[2][0]; float z = A->m[3][0] * B->m[0][0]; R.m[3][0] = x + y + z + B->m[3][0];}
+    {float x = A->m[3][1] * B->m[1][1]; float y = A->m[3][0] * B->m[0][1]; float z = A->m[3][2] * B->m[2][1]; R.m[3][1] = x + y + z + B->m[3][1];}
+    {float x = A->m[3][0] * B->m[0][2]; float y = B->m[2][2] * A->m[3][2]; float z = B->m[1][2] * A->m[3][1]; R.m[3][2] = x + y + z + B->m[3][2];}
+    R.m[0][3] = 0.0f;
+    R.m[1][3] = 0.0f;
+    R.m[2][3] = 0.0f;
+    R.m[3][3] = 1.0f;
+    NuMtxCopy((NUMTX *)dst, (NUMTX *)&R);
+}
+
+// FUNCTION: BIONICLE 0x424420
+int WeaponResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender) {
+    CHARINST *Inst;
+    int slot;
+
+    slot = GetCurrentSlotInline();
+    Inst = PermWeap[slot].CharInst;
+    if (Inst != NULL) {
+        MtxMul(&DrawMtx, &Parent->Toy.WeaponPositionMtx[0], &Parent->Toy.DrawMtx);
+        if (DAT_006517c0 != NULL) {
+            DAT_006517c0->SetLights(&RtlLights->cols[0], &RtlLights->dirs[0], &RtlLights->cols[1], &RtlLights->dirs[1], &RtlLights->cols[2], &RtlLights->dirs[2], (NUVEC *)&RtlLights->amb, &RtlLights->specular_dir, RtlLights->specular_intensity);
+        }
+        Inst->mtx = *(NUMTX *)&DrawMtx;
+        if (FlashMtl != NULL) {
+            NuSpecialForceMtl((NUMTL *)FlashMtl);
+        }
+        charbaseRenderInst(Inst, NULL, NULL, NULL, 0);
+        NuSpecialForceMtl(NULL);
+        return 1;
+    }
+    return 0;
+}
+
+/* dst = src * inverse(m): rotation rows and translation (PS2: inline in the wrist link). */
+// FUNCTION: BIONICLE 0x425180
+static void MtxInvTransform(VuMtx *dst, VuMtx *src, VuMtx *m) {
+    NuVecInvMtxRotate((NUVEC *)&dst->m[0][0], (NUVEC *)&src->m[0][0], (NUMTX *)m);
+    NuVecInvMtxRotate((NUVEC *)&dst->m[1][0], (NUVEC *)&src->m[1][0], (NUMTX *)m);
+    NuVecInvMtxRotate((NUVEC *)&dst->m[2][0], (NUVEC *)&src->m[2][0], (NUMTX *)m);
+    NuVecInvMtxTransform((NUVEC *)&dst->m[3][0], (NUVEC *)&src->m[3][0], (NUMTX *)m);
+    TidyMtx(dst);
+}
+
+/* Set while the wrist links are rebuilt every frame (0x5fa8d8). */
+// GLOBAL: BIONICLE 0x5fa8d8
+static int WristLinkAlways = 1;
+
+// FUNCTION: BIONICLE 0x425ee0
+void ToyResidentManager::PoiWristLink(VuMtx *lmtx, CHARANIMPOIINFO *poi, int Indx) {
+    VuMtx m;
+
+    if ((NewDefaultLeftHandLocMtxInitialised[Indx] == 0 || WristLinkAlways != 0) && NewWeaponJoint[Indx][4].JointMtx != NULL) {
+        m = *lmtx;
+        NewDefaultLeftHandLocMtxInitialised[Indx] = 1;
+        MtxInvTransform(&NewDefaultLeftHandLocMtx[Indx], &m, NewWeaponJoint[Indx][4].JointMtx);
+    }
+}
+
+// FUNCTION: BIONICLE 0x425ec0
+void xPoiToyWristLink(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
+    PoiInfo->data = (void *)NuFParGetInt(Fp);
+}
+
+// FUNCTION: BIONICLE 0x425f60
+void PoiToyWristLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    TheDownloadManager->Toy.PoiWristLink((VuMtx *)lmtx, poi, (int)poi->data);
+}
+
+// FUNCTION: BIONICLE 0x429340
+void ToyResidentManager::PoiSpineLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    if (TheDownloadManager != NULL && (int)poi->data >= 0 && (int)poi->data <= 20) {
+        TheDownloadManager->Toy.SpineJointsMtx[(int)poi->data] = *(VuMtx *)lmtx;
+    }
+}
+
+static __forceinline int GetCurrentBodyInline() {
+    if (DAT_00652cbc != NULL && DAT_00652cbc->CurrentCharacterSlot >= 6) {
+        return 1;
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x429380
+void ToyResidentManager::SetIdleCamMtx(NUMTX *lmtx) {
+    VuMtx Body;
+    VuMtx m;
+
+    Body = *(VuMtx *)BodyCharInst[GetCurrentBodyInline()];
+    m = *(VuMtx *)lmtx;
+    MtxMul(&m, &m, &Body);
+    IdleCamMtx = m;
+}
+
+// FUNCTION: BIONICLE 0x42ac20
+void ToyResidentManager::PoiToyIdleCameraCB(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    if (TheDownloadManager != NULL) {
+        TheDownloadManager->Toy.SetIdleCamMtx(lmtx);
+    }
+}
 
 // FUNCTION: BIONICLE 0x424180
 void ClearVFXCutscene(int vfx_id, int colourSlot) {
@@ -606,6 +813,43 @@ int SpineResidentManager::ProcessCharInst() {
     return 0;
 }
 
+// FUNCTION: BIONICLE 0x427ba0
+void WeaponResidentManager::MoveFire(int WeapId) {
+    int a;
+
+    if (PermWeap[WeapId].CharInst != NULL) {
+        a = PermWeap[WeapId].CurrentAttrib->Anim[2];
+        if (a != -1) {
+            charbaseSetAnim(PermWeap[WeapId].CharInst, a, 0);
+        }
+    }
+    if (PermWeap[WeapId].CharInst != NULL && PermWeap[WeapId].CharInst->cur_state.cycle_time >= 1.0f && WeapId >= 0 && WeapId < 7) {
+        AnimState[WeapId] = 0;
+    }
+}
+
+// FUNCTION: BIONICLE 0x427c00
+int FaceResidentManager::ProcessCharInst() {
+    int slot;
+    CHARINST *ci;
+
+    if (DAT_00652cbc == NULL) {
+        slot = 0;
+    } else {
+        slot = DAT_00652cbc->GetCharacterIndxFromSlot(-1);
+        if (slot >= 6) {
+            slot = 6;
+        }
+    }
+    ci = CharInst[slot];
+    if (ci != NULL) {
+        ci->mtx = *(NUMTX *)&DrawMtx;
+        charbaseUpdateInst(ci, FRAMETIME);
+        return 1;
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x429df0
 void WeaponResidentManager::ProcessEvenWhenPaused() {
     int i;
@@ -702,6 +946,26 @@ void SpineResidentManager::LoadAll(VARIPTR *Buffer, VARIPTR End, DownloadManager
         }
     }
     AllLoaded = 1;
+}
+
+// FUNCTION: BIONICLE 0x42b5f0
+void InitCharBaseToys() {
+    // STRING: BIONICLE 0x5c9a10
+    charbaseAddPOIDataHandler("TOYWRISTLINK", xPoiToyWristLink, PoiToyWristLinkCallback);
+    // STRING: BIONICLE 0x5c9a08
+    charbaseAddPOIDataHandler("TOYHEAD", (charbasepoidataparsefn *)NuEmptyFolded, PoiToyHeadCallback);
+    // STRING: BIONICLE 0x5c99fc
+    charbaseAddPOIDataHandler("TOYFOOTSTEP", NULL, DownloadManager::ToyFootstepPoiCB);
+    // STRING: BIONICLE 0x5c99f0
+    charbaseAddPOIDataHandler("TOYWEAPON", (charbasepoidataparsefn *)NuEmptyFolded, PoiToyWeaponCallback);
+    // STRING: BIONICLE 0x5c99e4
+    charbaseAddPOIDataHandler("TOYBODYBIT", xPoiToyBodyBit, PoiToyBodyBitCallback);
+    // STRING: BIONICLE 0x5c99dc
+    charbaseAddPOIDataHandler("SPINE", ToyResidentManager::xPoiToySpineLink, ToyResidentManager::PoiSpineLinkCallback);
+    // STRING: BIONICLE 0x5c99d0
+    charbaseAddPOIDataHandler("LINKSPINE", (charbasepoidataparsefn *)NuEmptyFolded, FaceResidentManager::PoiFaceSpineLinkCallback);
+    // STRING: BIONICLE 0x5c99c4
+    charbaseAddPOIDataHandler("IDLECAMERA", NULL, ToyResidentManager::PoiToyIdleCameraCB);
 }
 
 // FUNCTION: BIONICLE 0x423ca0
@@ -949,6 +1213,94 @@ void WeaponResidentManager::LoadAll() {
             }
         }
     }
+}
+
+// FUNCTION: BIONICLE 0x429f50
+void WeaponResidentManager::ProcessAnims() {
+    int i;
+    int a;
+    PERMWEAP *pw;
+    WeaponResidentManager *w = &TheDownloadManager->Weapon;
+
+    for (i = 0; i < 7; i++) {
+        pw = &PermWeap[i];
+        if (DAT_00652cbc != NULL && DAT_00652cbc->IsConstracting != 0) {
+            if (w->PermWeap[i].CharInst != NULL) {
+                a = w->PermWeap[i].CurrentAttrib->Anim[1];
+                if (a != -1) {
+                    charbaseSetAnim(w->PermWeap[i].CharInst, a, 0);
+                }
+            }
+        } else {
+            switch (AnimState[i]) {
+            case 0:
+                if (pw->CharInst != NULL) {
+                    a = pw->CurrentAttrib->Anim[0];
+                    if (a != -1) {
+                        charbaseSetAnim(pw->CharInst, a, 0);
+                    }
+                }
+                break;
+            case 1:
+                if (pw->CharInst != NULL) {
+                    a = pw->CurrentAttrib->Anim[1];
+                    if (a != -1) {
+                        charbaseSetAnim(pw->CharInst, a, 0);
+                    }
+                }
+                break;
+            case 2:
+                MoveFire(i);
+                break;
+            }
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x4291d0
+int ToyResidentManager::DirectLoadPiraka(int PirakaId) {
+    DOWNLOADINFO DownloadInfo;
+
+    if (PirakaBufferStage != 0) {
+        return 0;
+    }
+    NuGScnRemoveEmpty(&PirakaScene);
+    if (PirakaCharacterIndx != 13) {
+        BodyMtl[PirakaCharacterIndx] = NULL;
+    }
+    if (PirakaScene != NULL) {
+        return 0;
+    }
+    if (Parent->Face.Unload() == 0) {
+        return 0;
+    }
+    if (Parent->Weapon.UnloadSlot6() == 0) {
+        return 0;
+    }
+    if (Parent->Spine.Unload() == 0) {
+        return 0;
+    }
+    OfflineRequestPirakaCharacterIndx = PirakaId;
+    RequestPirakaCharacterIndx = PirakaId;
+    PirakaCharacterIndx = 13;
+    PirakaBufferPntr = PirakaBufferStart;
+    BgProc(NULL);
+    PirakaBufferStage = 1;
+    Parent->Weapon.PermWeap[6].RequestAttrib = CHARATTR_WEAPON(&DAT_0063a7c0[RequestPirakaCharacterIndx], 0);
+    DownloadInfo.Func = DownloadManager::BGPostRequestCallback;
+    DownloadInfo.BGAction = 4;
+    DownloadInfo.BGParamA = 0;
+    DownloadInfo.BGParamB = RequestPirakaCharacterIndx;
+    Parent->Weapon.BgProc(&DownloadInfo);
+    PirakaBufferStage = 2;
+    Parent->Spine.RequestAttrib = CHARATTR_SPINE(&DAT_0063a7c0[RequestPirakaCharacterIndx]);
+    Parent->Spine.BgProc(&DownloadInfo);
+    PirakaBufferStage = 3;
+    Parent->Face.RequestAttrib[6] = CHARATTR_FACE(&DAT_0063a7c0[RequestPirakaCharacterIndx]);
+    Parent->Face.BgProc(&DownloadInfo);
+    PirakaCharacterIndx = PirakaId;
+    PirakaBufferStage = 0;
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x42a010
@@ -2287,6 +2639,46 @@ void PoiToyHeadCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *p
 void xPoiToyBodyBit(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
     NuFParGetWord(Fp);
     PoiInfo->data = (void *)ConvertNameToId(UniqueBodyPartList, Fp->wbuff);
+}
+
+// FUNCTION: BIONICLE 0x425c60
+void DownloadManager::ToyFootstepPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
+    NUMTX WorldPos;
+    int soundEffect;
+    int terrType;
+    KdTerrain *scene;
+
+    NuMtxMul(&WorldPos, lmtx, (NUMTX *)&DAT_00652cbc->TerrMtx());
+    terrType = DAT_00652cbc->TerrainType;
+    scene = SceneMgr->GetTerrain();
+    if (scene != NULL) {
+        scene->GetFilterMask();
+    }
+    switch (terrType) {
+    case 1:
+        soundEffect = DAT_00652cbc->cdata->SfxIdFootSteps[1];
+        break;
+    case 2:
+        soundEffect = DAT_00652cbc->cdata->SfxIdFootSteps[2];
+        break;
+    case 6:
+        soundEffect = DAT_00652cbc->cdata->SfxIdFootSteps[6];
+        break;
+    case 4:
+        soundEffect = DAT_00652cbc->cdata->SfxIdFootSteps[4];
+        break;
+    case 5:
+        soundEffect = DAT_00652cbc->cdata->SfxIdFootSteps[5];
+        break;
+    default:
+        soundEffect = DAT_00652cbc->cdata->SfxIdFootSteps[4];
+        break;
+    }
+    if (Game.GenFlags[0x2c] != 0) {
+        PlaySfxByIdAndSetVolume(soundEffect, (NUVEC *)&WorldPos._30, 0.5f);
+    } else if (soundEffect >= 0) {
+        PlaySfxById(soundEffect, (NUVEC *)&WorldPos._30);
+    }
 }
 
 // FUNCTION: BIONICLE 0x425d70

@@ -65,16 +65,24 @@ struct PREDICTIONDATA {
 };
 
 struct FPSPlayer {
-    char pad_000[0x670];
+    /* TerrainCharacter.Mtx (0x6b0; its row 3 is Pos, 0x6e0). */
+    VuMtx &TerrMtx() { return *(VuMtx *)((char *)this + 0x6b0); }
+    char pad_000[0x30];
+    /* 0x030 */ struct creaturedata_s *cdata; /* Creature::cdata (Creature is at 0x10) */
+    char pad_034[0x670 - 0x34];
     /* 0x670 */ int TerrEdgeFlag; /* TerrainCharacter+0x90 (TerrCharMem is at 0x5e0), tested as an int */
-    char pad_674[0x690 - 0x674];
+    char pad_674[0x684 - 0x674];
+    /* 0x684 */ int TerrainType; /* TerrainCharacter.TerrainType (0x94) */
+    char pad_688[0x690 - 0x688];
     unsigned int unk690 : 2;
     unsigned int ClimbWallMode : 1;
     unsigned int WalkWaterMode : 1;
     unsigned int WalkFireMode : 1;
     char pad_694[0x6e0 - 0x694];
     VuVec Pos;
-    char pad_6f0[0x898 - 0x6f0];
+    char pad_6f0[0x744 - 0x6f0];
+    /* 0x744 */ float TerrRadiusOffsetY; /* TerrainCharacter.RadiusOffset.y (TerrainCharacter is at 0x5f0) */
+    char pad_748[0x898 - 0x748];
     /* 0x898 */ float TargetRadiusYScale; /* Target.RadiusYScale (Target is at 0x890) */
     char pad_89c[0xb10 - 0x89c];
     int MaxHealth;
