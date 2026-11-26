@@ -2719,6 +2719,21 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       the Weapon* handlers; Ghidra has no functions there) and the Face/Spine/NewToyWeapon
       handlers at `0x404300`–`0x404c40`.
 
+- [ ] `game/player.cpp` part 7 (a Sonnet worker, the unmarked functions): `FPSPlayer` derives
+      from `Thing` (VTABLE `0x5d5498`; slot 5 `Process` `0x4995b0` is a stub, 17/18
+      `CamInterest`/`GetNumCamInterest` inline `return 0`). Exact: `RemoveDependancies`,
+      `PostFxRender` (1,540 calls), `ProcessEvenWhenPaused` `0x4936f0` (1,541),
+      `FaceInfo::SetAnim` and four state callbacks; `FaceInfo::Process` 99%,
+      `ManagePipWindow` 98%, `Reset` `0x498a40` 93% (folded `NuMtxCopy`); 55–89%: `Render`,
+      the constructor `0x498940` and destructor `0x498890` (the Creature part is a
+      placement-new at +0x10: matching them needs `FPSPlayer : Thing, Creature` and the
+      aliased fields moved onto Creature's), `DropLegoPickups`, `OnDeath`,
+      `ProcessHealthPulse`, `ProcessContextMovement`, `stateDead`/`stateHurt`. Identified,
+      not written (all called from `Process`): `ProcessAutoLook` `0x48f940`, `Terrain`
+      `0x48ff30`, `ProcessTarget` `0x490ae0`, `ProcessZoom` `0x491c40`, `ProcessMove`
+      `0x494fb0`, `ProcessGoldMode` `0x496770`, `ProcessAbilityTrigger` `0x496b40`,
+      `0x499150` (`ProcessDeath`?), and `Process` itself.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

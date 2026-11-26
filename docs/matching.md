@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An `inline` member definition keeps its out-of-line copy exact and inlines into later
+  callers** (`FPSPlayer::GetCharacterFromSlot`; `FaceInfo::Process` 64% to 99%).
+- **A two-case `switch` gives `sub 0; je; dec; jne`** where an if/else chain doesn't
+  (`FaceInfo` states: 56% to exact).
 - **A scalar deleting destructor with no flag test (`call dtor; mov eax, esi; ret 4`) is
   compiler-generated**: it needs no marker (`Credits`, `CreatureManager`, `Camera`).
 - **reccmp rejects a comment between a `// GLOBAL:` marker and its declaration**
