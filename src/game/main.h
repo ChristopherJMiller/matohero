@@ -25,6 +25,26 @@ struct pipwindow_s {
     void *SpecificThing;
 };
 
+/* What a room asks the picture-in-picture manager for (PS2: PIPWINDOWREQ, 0x14). */
+struct PIPWINDOWREQ {
+    int UniqueId;
+    int OwnerId;
+    BaseCamera *Cam;
+    int Flags;
+    void *SpecificThing;
+};
+
+/* The picture-in-picture manager (PS2: PicInPic, 0x104; the global is at 0x6055e8). */
+struct PicInPic {
+    /* 0x000 */ pipwindow_s MainWindow;
+    /* 0x01c */ pipwindow_s Windows[8];
+    /* 0x0fc */ int CurrentWindow;
+    /* 0x100 */ float Timer;
+
+    int RequestPipWindow(PIPWINDOWREQ *Req);
+};
+extern PicInPic ThePicInPic;
+
 void DrawObj(pipwindow_s *PipWindow);
 void RenderPipWindow(pipwindow_s *PipWindow);
 void MainRender3d(int rtarget, int ztarget, int clear, pipwindow_s *PipWindow);

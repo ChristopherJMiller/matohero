@@ -114,7 +114,7 @@ struct PlayGRoomStuff {
     /* 0x10 */ int RequestLoadCutscene;
     /* 0x14 */ int CutSceneTriggered;
     /* 0x18 */ CutInfo PirCutInfo;
-    /* 0x50 */ char PircsInfo[0x48];
+    /* 0x50 */ CutSceneInfo PircsInfo;
     /* 0x98 */ instNUGCUTSCENE *instPirCs;
 
     int RequestLoadCutScene(int Id);
@@ -275,8 +275,9 @@ struct ButtonWall {
     static void BGLoadImageCallback(DOWNLOADINFO *Info);
     static void BGLoadModelCallback(DOWNLOADINFO *Info);
     void Process(int Active, int Current, gamepad_s *GamePad, int &MenuDepth, CONTEXTMOVEDATA *ContextArea);
-    void ProcessLinkUpWindow(float X, float Y, float Width, float Height); /* 0x4365c0 (src/stubs) */
+    void ProcessLinkUpWindow(float X, float Y, float Width, float Height);
     __forceinline int Cleanup(int Force);
+    ~ButtonWall();
 };
 
 struct UnlockRoomStuff {
@@ -305,6 +306,7 @@ struct UnlockRoomStuff {
     void Cleanup();
     static void BGLoadCallback(DOWNLOADINFO *Info);
     void Process(gamepad_s *GamePad);
+    ~UnlockRoomStuff();
 };
 
 /* A shop upgrade's price and text (PS2: TOAUPGRADEINFO, TOACFG: the shop.cfg's tables). */
@@ -423,7 +425,7 @@ struct CShopRoom {
 
     int GetAttribPrice(int attrib);
     int GetToaLevel(int attrib);
-    void ProcessLinkUpWindow(float X, float Y, float Width, float Height); /* 0x438040 (src/stubs) */
+    void ProcessLinkUpWindow(float X, float Y, float Width, float Height);
     int GetHintTextTitle();
     int GetAttribName();
     int GetUnlockMessage();
@@ -453,6 +455,8 @@ struct CShopRoom {
     unsigned char UpdateShopContext();
     static int NumItems[3];
     static int IsShopComplete();
+    CShopRoom();
+    ~CShopRoom();
 
     /* shop.cfg: the tables and what they call. */
     static NUFPCOMJMP shop_cfg[7];
@@ -495,6 +499,7 @@ struct FrontEndZoneSpline {
 };
 extern FrontEndZoneSpline FrontEndSplines[9];
 
+// VTABLE: BIONICLE 0x5caed0
 struct FrontEnd : Thing {
     /* 0x0008 */ int MainHub;
     /* 0x000c */ char pad_00c[4];
@@ -544,6 +549,10 @@ struct FrontEnd : Thing {
     /* 0x4054 */ GUIWindow *HudWin;
     char pad_4058[8];
 
+    static void operator delete(void *mem) {
+    }
+    FrontEnd(leveldata_s *LevData, int Param, VARIPTR *Buffer, VARIPTR *BufferEnd);
+    virtual ~FrontEnd();
     void InitAI();
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
     void ProcessZones();

@@ -65,6 +65,7 @@ extern GUIMaker *theGuiMaker;
 extern CreatureData CData;
 extern int DAT_0064cdd0;
 extern float CALCPOW_0_1f;
+extern float CALCPOW_0_2f;
 extern NAMEID BossCDataNameList[13];
 extern float DAT_00605970;
 /* A debug switch of the front end's: draw the scenes' bounds once (PS2: DrawSceneBounds?). */
@@ -4343,4 +4344,430 @@ void FrontEnd::Reset() {
     ExitAllZones();
     MapRoom.AboutToPlayACutScene = 0;
     InitAI();
+}
+
+// FUNCTION: BIONICLE 0x4326b0
+__inline ButtonWall::~ButtonWall() {
+    if (Cam != NULL) {
+        delete Cam;
+    }
+}
+
+// FUNCTION: BIONICLE 0x432ed0
+UnlockRoomStuff::~UnlockRoomStuff() {
+}
+
+// FUNCTION: BIONICLE 0x4338e0
+__inline CShopRoom::~CShopRoom() {
+    if (CamerasCreated != 0) {
+        if (Cam != NULL) {
+            delete Cam;
+        }
+        CamerasCreated--;
+        ShopCamCount--;
+    }
+}
+
+__inline CShopRoom::CShopRoom() {
+    ShopCamCount = 0;
+    CamerasCreated = 0;
+}
+
+// FUNCTION: BIONICLE 0x439910
+FrontEnd::FrontEnd(leveldata_s *LevData, int Param, VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    Type = TT_FRONTEND;
+    DAT_0064dc44 = (int *)this;
+    if (NuStrICmp("FrontEnd_Hub", LevData->Name) == 0) {
+        MainHub = 1;
+    }
+    if (Param == 0) {
+        Param = 30;
+    }
+    CamDist = -(float)Param;
+    CamRotate = 0x8000;
+    Initialise(0, Buffer, BufferEnd);
+}
+
+// FUNCTION: BIONICLE 0x4371f0
+FrontEnd::~FrontEnd() {
+    MapRoomStuff *Map;
+    BossRoomStuff *Boss;
+    UnlockRoomStuff *Unlock;
+    ButtonWall *Wall;
+    int i;
+
+    ExitAllZones();
+    Map = &MapRoom;
+    Map->Exit();
+    NuGScnRemoveEmpty(&Map->DonorScene);
+    Map->GotTempStuff = 0;
+    if (MainHub != 0) {
+        Boss = &BossRoom;
+        Boss->Exit();
+        Unlock = &UnlockRoom;
+        Unlock->Exit();
+        ShopRoom.Exit();
+        CreatureRoom[0].Active = 0;
+        DAT_00652cbc->ProhibitFire = 0;
+        CreatureRoom[1].Active = 0;
+        DAT_00652cbc->ProhibitFire = 0;
+        CreatureRoom[2].Active = 0;
+        Game.IgnoreDiffRemap = 0;
+        DAT_00652cbc->ProhibitFire = 0;
+        if (Boss->CharInst != NULL) {
+            charbaseFreeInst(Boss->CharInst);
+            Boss->CharInst = NULL;
+        }
+        if (Boss->CurrentCData == NULL || Boss->CurrentCData->CharDef == NULL || SafeCharBaseCloseCharDef(Boss->CurrentCData->CharDef) == 0) {
+            Boss->CurrentCData = NULL;
+        }
+        if (Boss->CutScenes[0] != NULL) {
+            instNuGCutSceneDestroy(Boss->CutScenes[0]);
+        }
+        if (Boss->CutScenes[1] != NULL) {
+            instNuGCutSceneDestroy(Boss->CutScenes[1]);
+        }
+        Boss->CutScenes[1] = NULL;
+        Boss->CutScenes[0] = NULL;
+        NuGScnRemoveEmpty(&Boss->DonorScene);
+        Boss->FirstLoad = 1;
+        Wall = &Unlock->CharWall;
+        switch (Wall->Indx) {
+        case 1:
+            if (Wall->CurrentScreenTexId != 0) {
+                NuTexDestroy(Wall->CurrentScreenTexId);
+            }
+            Wall->CurrentScreenTexId = 0;
+            if (Wall->CurrentScreenMtl != NULL) {
+                NuMtlDestroy(Wall->CurrentScreenMtl);
+            }
+            Wall->CurrentScreenMtl = NULL;
+            break;
+        case 2:
+            Wall->DumpCurrentModel();
+            break;
+        }
+        Wall->BgLoadFile = NULL;
+        NuGScnRemoveEmpty(&Wall->DonorScene);
+        Wall->RequestBgLoadFile = NULL;
+        Wall->BgReqMade = 0;
+        Wall = &Unlock->MaskWall;
+        switch (Wall->Indx) {
+        case 1:
+            Wall->DumpCurrentScreen();
+            break;
+        case 2:
+            Wall->DumpCurrentModel();
+            break;
+        }
+        Wall->BgLoadFile = NULL;
+        NuGScnRemoveEmpty(&Wall->DonorScene);
+        Wall->RequestBgLoadFile = NULL;
+        Wall->BgReqMade = 0;
+        Wall = &Unlock->AchievementsWall;
+        switch (Wall->Indx) {
+        case 1:
+            Wall->DumpCurrentScreen();
+            break;
+        case 2:
+            Wall->DumpCurrentModel();
+            break;
+        }
+        Wall->BgLoadFile = NULL;
+        NuGScnRemoveEmpty(&Wall->DonorScene);
+        Wall->RequestBgLoadFile = NULL;
+        Wall->BgReqMade = 0;
+        Unlock->BaseLoaded = 0;
+        for (i = 0; i < 3; i++) {
+            CreatureRoom[i].RemoveStuff();
+        }
+    }
+    if (DAT_0064dc44 == (int *)this) {
+        DAT_0064dc44 = NULL;
+    }
+}
+
+/* The button walls' linked-up camera (PS2: statics of ButtonWall::ProcessLinkUpWindow). */
+// GLOBAL: BIONICLE 0x6006d0
+static float LinkUpCamZ = -3.5f;
+
+// GLOBAL: BIONICLE 0x6006e0
+static float LinkUpCamDistScale = 600.0f;
+
+// GLOBAL: BIONICLE 0x6006e4
+static char *CharWallAnimsA[5] = {
+    // STRING: BIONICLE 0x5ca2d4
+    "CharWall",
+    "Idle",
+    // STRING: BIONICLE 0x5c7ac8
+    "Walk",
+    // STRING: BIONICLE 0x5ca2d0
+    "Run",
+    NULL,
+};
+
+// GLOBAL: BIONICLE 0x6006f8
+static char *CharWallAnimsB[5] = {
+    "CharWall",
+    "Walk",
+    "Run",
+    "Idle",
+    NULL,
+};
+
+// GLOBAL: BIONICLE 0x60070c
+static float CharWallWalkSpeedA = 2.0f;
+
+// GLOBAL: BIONICLE 0x600710
+static float CharWallWalkSpeedB = 3.0f;
+
+// GLOBAL: BIONICLE 0x600714
+static float CharWallWalkSpeedC = 9.0f;
+
+// GLOBAL: BIONICLE 0x600718
+static float CharWallTurnTime = 6.0f;
+
+// GLOBAL: BIONICLE 0x60071c
+static unsigned short CharWallTurnAngsA[4] = {0x1000, 0xf000, 0x1000, 0xf000};
+
+// GLOBAL: BIONICLE 0x600724
+static unsigned short CharWallTurnAngsB[4] = {0x1000, 0x4800, 0xb800, 0xf000};
+
+// GLOBAL: BIONICLE 0x60072c
+static unsigned short CharWallTurnAngsC[4] = {0x1000, 0x5800, 0x9800, 0xf000};
+
+// GLOBAL: BIONICLE 0x64dc68
+static short CharWallTiltX;
+
+// GLOBAL: BIONICLE 0x64dc6c
+static short CharWallTiltZ;
+
+// GLOBAL: BIONICLE 0x64dc70
+static short CharWallAngY;
+
+// FUNCTION: BIONICLE 0x4365c0
+void ButtonWall::ProcessLinkUpWindow(float X, float Y, float Width, float Height) {
+    VuMtx Mtx;
+    PIPWINDOWREQ PipReq;
+    float CharHeight;
+    float ScaleVal;
+    float HeightVal;
+    char **AnimList;
+    float WalkSpeed;
+    float CharWidth;
+    int AnimVal;
+
+    if (CharInst == NULL || CurrentCData == NULL) {
+        return;
+    }
+    WalkSpeed = 0.0f;
+    AnimList = CharWallAnimsA;
+    CharHeight = CharInst->terr_sy * CharInst->terr_r + CurrentCData->CharWallHeightOffset;
+    CharWidth = CharInst->terr_r / Width;
+    HeightVal = CharHeight / Height;
+    ScaleVal = CharWidth;
+    if (CharWidth < HeightVal) {
+        ScaleVal = HeightVal;
+    }
+    LinkUpCamZ = -(CurrentCData->CharWallCamDist != 0.0f ? CurrentCData->CharWallCamDist : LinkUpCamDistScale * ScaleVal);
+    PipReq.UniqueId = (int)this;
+    PipReq.OwnerId = (int)this;
+    PipReq.Cam = Cam;
+    PipReq.Flags = 0x82;
+    PipReq.SpecificThing = TheFrontEnd;
+    PipReq.Cam->NuVp.x = X;
+    PipReq.Cam->NuVp.y = Y;
+    PipReq.Cam->NuVp.width = Width;
+    PipReq.Cam->NuVp.height = Height;
+    ThePicInPic.RequestPipWindow(&PipReq);
+    NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
+    switch (CurrentCData->CharWallViewType) {
+    case 1:
+        TurnAngY += (short)(int)(FRAMETIME * 8192.0f);
+        NuMtxRotateY((NUMTX *)&Mtx, TurnAngY);
+        break;
+    case 2:
+        AnimList = CharWallAnimsB;
+        NuMtxRotateY((NUMTX *)&Mtx, 0x1000);
+        NuMtxPreRotateX((NUMTX *)&Mtx, 0x400);
+        WalkSpeed = CharWallWalkSpeedB;
+        break;
+    case 3:
+        TurnAngY += (short)(int)(FRAMETIME * 8192.0f);
+        NuMtxRotateY((NUMTX *)&Mtx, TurnAngY);
+        NuMtxPreRotateX((NUMTX *)&Mtx, CharWallTiltX);
+        NuMtxPreRotateZ((NUMTX *)&Mtx, CharWallTiltZ);
+        WalkSpeed = CharWallWalkSpeedB;
+        break;
+    case 4:
+        AnimList = CharWallAnimsB;
+        NuMtxRotateY((NUMTX *)&Mtx, CharWallAngY);
+        NuMtxPreRotateX((NUMTX *)&Mtx, CharWallTiltX);
+        NuMtxPreRotateZ((NUMTX *)&Mtx, CharWallTiltZ);
+        WalkSpeed = CharWallWalkSpeedB;
+        break;
+    case 5:
+        NewSeekHalfLife(&TurnAngY, CharWallTurnAngsA[TurnStage], CALCPOW_0_2f);
+        AnimList = CharWallAnimsB;
+        NuMtxRotateY((NUMTX *)&Mtx, TurnAngY);
+        NuMtxPreRotateX((NUMTX *)&Mtx, 0x400);
+        WalkSpeed = CharWallWalkSpeedB;
+        if (ProcessTimer(TurnTimer) != 0) {
+            TurnTimer = CharWallTurnTime;
+            TurnStage = (TurnStage + 1) & 3;
+        }
+        break;
+    case 6:
+        NewSeekHalfLife(&TurnAngY, CharWallTurnAngsB[TurnStage], CALCPOW_0_2f);
+        AnimList = CharWallAnimsB;
+        NuMtxRotateY((NUMTX *)&Mtx, TurnAngY);
+        NuMtxPreRotateX((NUMTX *)&Mtx, 0x400);
+        WalkSpeed = CharWallWalkSpeedB;
+        if (ProcessTimer(TurnTimer) != 0) {
+            TurnTimer = CharWallTurnTime;
+            TurnStage = (TurnStage + 1) & 3;
+        }
+        break;
+    case 7:
+        NewSeekHalfLife(&TurnAngY, CharWallTurnAngsA[TurnStage], CALCPOW_0_2f);
+        AnimList = CharWallAnimsB;
+        NuMtxRotateY((NUMTX *)&Mtx, TurnAngY);
+        NuMtxPreRotateX((NUMTX *)&Mtx, 0x400);
+        WalkSpeed = CharWallWalkSpeedC;
+        if (ProcessTimer(TurnTimer) != 0) {
+            TurnTimer = CharWallTurnTime;
+            TurnStage = (TurnStage + 1) & 3;
+        }
+        break;
+    case 8:
+        NewSeekHalfLife(&TurnAngY, CharWallTurnAngsC[TurnStage], CALCPOW_0_2f);
+        AnimList = CharWallAnimsB;
+        NuMtxRotateY((NUMTX *)&Mtx, TurnAngY);
+        NuMtxPreRotateX((NUMTX *)&Mtx, 0x400);
+        WalkSpeed = CharWallWalkSpeedA;
+        if (ProcessTimer(TurnTimer) != 0) {
+            TurnTimer = CharWallTurnTime;
+            TurnStage = (TurnStage + 1) & 3;
+        }
+        break;
+    case 9:
+        NewSeekHalfLife(&TurnAngY, CharWallTurnAngsA[TurnStage], CALCPOW_0_2f);
+        AnimList = CharWallAnimsB;
+        NuMtxRotateY((NUMTX *)&Mtx, TurnAngY);
+        NuMtxPreRotateX((NUMTX *)&Mtx, 0x400);
+        WalkSpeed = CharWallWalkSpeedA;
+        if (ProcessTimer(TurnTimer) != 0) {
+            TurnTimer = CharWallTurnTime;
+            TurnStage = (TurnStage + 1) & 3;
+        }
+        break;
+    }
+    ((VuVec *)&Mtx.m[3])->x = ((VuVec *)&Mtx.m[2])->x * LinkUpCamZ;
+    ((VuVec *)&Mtx.m[3])->y = ((VuVec *)&Mtx.m[2])->y * LinkUpCamZ;
+    ((VuVec *)&Mtx.m[3])->z = ((VuVec *)&Mtx.m[2])->z * LinkUpCamZ;
+    *(VuMtx *)Cam->NuCam = Mtx;
+    Cam->NuCam->fov = PIPCAMFOV;
+    AnimVal = -1;
+    while (*AnimList != NULL && AnimVal == -1) {
+        AnimVal = charbaseFindAnimStateByDef(CharInst->cd, *AnimList);
+        AnimList++;
+    }
+    if (AnimVal != -1) {
+        charbaseSetAnim(CharInst, AnimVal, 0);
+    }
+    NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
+    Mtx.m[3][1] -= CharHeight;
+    *(VuMtx *)CharInst = Mtx;
+    NuVecAddScale(&CharInst->lastpos, (NUVEC *)&Mtx.m[3], (NUVEC *)&Mtx.m[2], -(FRAMETIME * WalkSpeed));
+    charbaseUpdateInst(CharInst, FRAMETIME);
+}
+
+/* How far the shop's toa stands from the pip camera. */
+// GLOBAL: BIONICLE 0x60084c
+static float SHOPTOADIST = -7.0f;
+
+/* The toa's idles in the upgrade window, by CurAnim, first match wins. */
+// GLOBAL: BIONICLE 0x600854
+static char *ShopToaAnims[7] = {
+    // STRING: BIONICLE 0x5ca250
+    "shop_idle",
+    // STRING: BIONICLE 0x5ca240
+    "shop_hero_mode",
+    // STRING: BIONICLE 0x5ca230
+    "idle_handgun",
+    // STRING: BIONICLE 0x5ca220
+    "idle_shotgun",
+    // STRING: BIONICLE 0x5ca20c
+    "idle_shotgun_green",
+    // STRING: BIONICLE 0x5ca1f8
+    "idle_shotgun_red",
+    NULL,
+};
+
+// FUNCTION: BIONICLE 0x438040
+void CShopRoom::ProcessLinkUpWindow(float X, float Y, float Width, float Height) {
+    VuMtx Mtx;
+    PIPWINDOWREQ PipReq;
+    float CharHeight;
+    char **AnimList;
+    CHARINST *CharInst;
+    float WalkSpeed;
+    int AnimVal;
+
+    if (UpgradeWindow->animdir != -1.0f && UpgradeWindow->animdir != 1.0f) {
+        WalkSpeed = 0.0f;
+        toadist = SHOPTOADIST;
+        CharHeight = ToaBody->terr_sy * ToaBody->terr_r + 0.1f;
+        CharInst = ToaBody;
+        PipReq.UniqueId = (int)this;
+        PipReq.OwnerId = (int)this;
+        PipReq.Cam = Cam;
+        PipReq.Flags = 0x82;
+        PipReq.SpecificThing = TheFrontEnd;
+        PipReq.Cam->NuVp.x = X;
+        PipReq.Cam->NuVp.y = Y;
+        AnimList = ShopToaAnims;
+        PipReq.Cam->NuVp.width = Width;
+        PipReq.Cam->NuVp.height = Height;
+        PipReq.Cam->NuCam->scale.x = 1.75f;
+        ThePicInPic.RequestPipWindow(&PipReq);
+        NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
+        if (ToaUpgradeRotate == 0) {
+            TurnAngY += (short)(int)((float)TurnStage * FRAMETIME * 8192.0f);
+            NuMtxRotateY((NUMTX *)&Mtx, TurnAngY);
+            AnimList = &ShopToaAnims[CurAnim];
+            if (ToaBody->cur_state.cycle_time > 0.99f) {
+                CurAnim = 0;
+            }
+        }
+        if (ToaWeapon != NULL) {
+            // STRING: BIONICLE 0x5c8584
+            AnimVal = charbaseFindAnimStateByDef(ToaWeapon->cd, "idle_constract");
+            if (AnimVal != -1) {
+                charbaseSetAnim(ToaWeapon, AnimVal, 1);
+            } else {
+                AnimVal = charbaseFindAnimStateByDef(ToaWeapon->cd, "idle");
+                charbaseSetAnim(ToaWeapon, AnimVal, 0);
+            }
+        }
+        Mtx.m[3][1] = 0.1f;
+        Mtx.m[3][0] = Mtx.m[2][0] * toadist;
+        Mtx.m[3][2] = Mtx.m[2][2] * toadist;
+        *(VuMtx *)Cam->NuCam = Mtx;
+        Cam->NuCam->fov = 0.75f;
+        AnimVal = -1;
+        while (*AnimList != NULL && AnimVal == -1) {
+            AnimVal = charbaseFindAnimStateByDef(CharInst->cd, *AnimList);
+            AnimList++;
+        }
+        if (AnimVal != -1) {
+            charbaseSetAnim(CharInst, AnimVal, 0);
+        }
+        NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
+        Mtx.m[3][1] -= CharHeight;
+        NuVecAddScale(&CharInst->lastpos, (NUVEC *)&Mtx.m[3], (NUVEC *)&Mtx.m[2], FRAMETIME * WalkSpeed);
+        charbaseUpdateInst(CharInst, FRAMETIME);
+    } else {
+        CurAnim = 0;
+    }
 }

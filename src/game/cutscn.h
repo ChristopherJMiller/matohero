@@ -96,6 +96,12 @@ struct CutSceneInfo {
     VARIPTR *OverrideBuff;
     VARIPTR OverrideBuffEnd;
 
+    CutSceneInfo() {
+        if (this != NULL) {
+            next = NULL;
+            prev = NULL;
+        }
+    }
     instNUGCUTSCENE *GetLevelCutSceneInst(MemoryBuffer &Mem);
 };
 
@@ -119,6 +125,13 @@ template <class T> struct CSListHdr {
     T *tail;
     int m_count;
 
+    CSListHdr() {
+        if (this != NULL) {
+            head = NULL;
+            tail = NULL;
+            m_count = 0;
+        }
+    }
     /* The membership test callers make, then the unlink (0x41ee10, one copy for every T). */
     void Remove(T *node) {
         ((CSListRaw *)this)->RemoveNode((CSNode *)node);
@@ -150,6 +163,10 @@ struct CutInfo {
     CutMemBuf Mem;
     int loaded;
 
+    CutInfo() {
+        Mem.MemPtr = NULL;
+        Mem.MemEnd = NULL;
+    }
     CutSceneInfo *FindCutSceneInfo(char *name);
     NUGSCN *FindScene(char *file);
     NUHGOBJ *FindCharacter(char *name);
