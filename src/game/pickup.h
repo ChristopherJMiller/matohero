@@ -193,13 +193,13 @@ struct PickupManager : Thing {
     char pad_606[0x60c - 0x606];
     /* 0x60c */ float ZamorTimer;
     /* 0x610 */ float ZamorScale[32];
-    /* 0x690 */ float ZamorOffset[32];
-    char pad_710[0x718 - 0x710];
+    /* 0x690 */ float ZamorOffset[34];
     /* 0x718 */ CHARINST *MaskCharInst[7];
     /* 0x734 */ NUHSPECIAL BossMaskSpecial;
     /* 0x740 */ int PickupBossMask;
     /* 0x744 */ LEGOSTATIC *StaticPickups;
-    char pad_748[0x750 - 0x748];
+    /* 0x748 */ LEGOSTATIC **MaskStaticPickups;
+    /* 0x74c */ int NumStaticMasks;
     /* 0x750 */ unsigned short *StaticRoomCounts;
     /* 0x754 */ int NumStatic;
     char pad_758[0x760 - 0x758];
@@ -241,6 +241,7 @@ struct PickupManager : Thing {
     void GenerateDynamicEllipse_(VuMtx *Mtx, int Quantity, VuVec *BaseImpulse, float Radius, float RadiusYScale, float ImpScaleXZMin, float ImpScaleXZMax, float ImpScaleYMin, float ImpScaleYMax, float MaxSpin, float BaseTime, RIGIDEXPLOSION *rigidExplosion, int InstantCollect, int ForcedType, int Unique);
     int GenerateDynamicEllipseEmitBitsWithLimit(DYNAMICPICKUPINIT *InitData, int InstantCollect, int EmitLimit);
 
+    void ProcessZamorSpheres();
     void ProcessLegoPickupScreen();
     void InitMask();
     void AddPickupsUnlocked();
@@ -264,6 +265,8 @@ typedef char chk_MaskScreenQuat[(int)&((PickupManager *)0)->MaskScreenQuat == 0x
 typedef char chk_ZamorScale[(int)&((PickupManager *)0)->ZamorScale == 0x610 ? 1 : -1];
 typedef char chk_BossMaskSpecial[(int)&((PickupManager *)0)->BossMaskSpecial == 0x734 ? 1 : -1];
 typedef char chk_PickupBossMask[(int)&((PickupManager *)0)->PickupBossMask == 0x740 ? 1 : -1];
+typedef char chk_ZamorOffset[(int)&((PickupManager *)0)->ZamorOffset == 0x690 ? 1 : -1];
+typedef char chk_MaskStaticPickups[(int)&((PickupManager *)0)->MaskStaticPickups == 0x748 ? 1 : -1];
 typedef char chk_MaskCharInst[(int)&((PickupManager *)0)->MaskCharInst == 0x718 ? 1 : -1];
 
 void GetCounterTypeIndx(int Type, int &CounterType, int &Indx);

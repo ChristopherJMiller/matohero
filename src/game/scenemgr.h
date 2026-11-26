@@ -128,6 +128,7 @@ struct SceneManager : Thing {
     int GetShockWaveId(char *Name);
     KdTerrain *GetTerrain();
     Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float YScale, float &Tofi, RayResult *Result);
+    Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float &Tofi, int GroupMask, RayResult *Result);
     Geom *RayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result);
 };
 

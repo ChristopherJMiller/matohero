@@ -1,9 +1,11 @@
+#include "creatureboss.h"
 #include "pickup.h"
 #include "gamesys.h"
 #include "player.h"
 #include "download.h"
 #include "support.h"
 #include "levelmgr.h"
+#include "creature.h"
 #include "scenemgr.h"
 #include "soundmgr.h"
 #include "gui/guimaker/guimaker.h"
@@ -17,6 +19,8 @@ extern "C" {
 #include "nutrig.h"
 #include "debris.h"
 #include "numtx.h"
+#include "nuportal.h"
+#include "nustring.h"
 }
 #include "charsys/charbase.h"
 #include "DynoSDK/Engine/DynoScene.h"
@@ -1031,16 +1035,8 @@ static void VuMtxMul(VuMtx *Dest, VuMtx *B, VuMtx *A) {
     NuMtxCopy((NUMTX *)Dest, (NUMTX *)&T);
 }
 
-/* The PS2's SceneManager::SphereCast (origin, direction, radius, Tofi, group mask, result):
- * out of line here, inlined elsewhere (not the 0x4029d0 one, which has a Y scale). A method of
- * a derived stand-in so that scenemgr.h stays untouched; move it into the class when
- * convenient. */
-struct SceneManagerCasts : SceneManager {
-    Geom *SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float &Tofi, int GroupMask, RayResult *Result);
-};
-
 // FUNCTION: BIONICLE 0x489f80
-Geom *SceneManagerCasts::SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float &Tofi, int GroupMask, RayResult *Result) {
+Geom *SceneManager::SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float &Tofi, int GroupMask, RayResult *Result) {
     DynoRay Ray;
     RayResult Local;
 
@@ -1458,14 +1454,8 @@ static __inline float AbsResult(float f) {
     return result;
 }
 
-/* ProcessZamorSpheres, as a method of a stand-in (pickup.h untouched; it writes ZamorOffset[32] and
- * [33], which pickup.h pads: ZamorOffset is really 34 floats). */
-struct PickupManagerZamor : PickupManager {
-    void ProcessZamorSpheres();
-};
-
 // FUNCTION: BIONICLE 0x48aea0
-void PickupManagerZamor::ProcessZamorSpheres() {
+void PickupManager::ProcessZamorSpheres() {
     float Temp;
     float Scale;
     float DeltaScale;
@@ -1579,6 +1569,269 @@ void PickupManager::RenderStaticLegoBlock(LEGOSTATIC *LegoBlock) {
     if (LegoBlock->Type >= 100) {
         RenderMask(LegoBlock->BaseDrawMtx, LegoBlock->Type - 100, 1, 1.0f);
     }
+}
+
+/* Find's statics: what a debug hook reads, and the shuffled bounce-phase table. */
+// GLOBAL: BIONICLE 0x652950
+static int FindCounter;
+// GLOBAL: BIONICLE 0x652958
+static int BounceTable[32];
+// GLOBAL: BIONICLE 0x60585c
+static int FindNumStatic = 0;
+// GLOBAL: BIONICLE 0x605860
+static int FindIndx = 0;
+
+extern char *DAT_006509e8;
+extern NAMEID ColourList[18];
+#define LEV ((leveldata_s *)DAT_006509e8)
+
+// FUNCTION: BIONICLE 0x48b570
+void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER GenSplines[256];
+    int NumStaticLegoSplines;
+    int ObjType;
+    int NumInSpline;
+    short RoomId[1000];
+    LEGOSTATIC *LegoBlock;
+    char *SubName;
+    char *Terminator;
+    int j;
+    NUHSPECIAL *LegoObjs = TheEffectsManager->LegoObj;
+    int PickupRadiusIndx;
+    int BounceValIndx;
+    char *SplineName;
+    NUMTL *ForceMtl;
+    int UnlockId;
+    PUZZLE *RegenPuzzle;
+    char RegenPuzzleName[64];
+    int NumGoldMasksFound;
+    int BaseMtxIndx;
+    int Valid;
+    int i;
+    int Temp;
+    int SubType;
+    signed char Id;
+
+    NumGoldMasksFound = 0;
+    BaseMtxIndx = 0;
+    Game.NumLevelMaskIds = 0;
+    for (i = 0; i < 16; i++) {
+        DynDebrisBits[i].Life = 0.0f;
+    }
+    for (i = 0; i < 32; i++) {
+        BounceTable[i] = i;
+    }
+    for (i = 0; i < 32; i++) {
+        Temp = RandomInt(0, 31);
+        j = BounceTable[i];
+        BounceTable[i] = BounceTable[Temp];
+        BounceTable[Temp] = j;
+    }
+    NumStatic = 0;
+    for (i = 0; i < 5; i++) {
+        NewDrawAngX[i] = 0;
+        NewDrawAngY[i] = 0;
+    }
+    NumStaticLegoSplines = GenSplineFindAllBeg(LEV->Scene, "Lego", GenSplines, 256);
+    NumStatic = 0;
+    for (i = 0; i < NumStaticLegoSplines; i++) {
+        NumStatic += GenSplineGetNumPoints(&GenSplines[i], 1);
+    }
+    StaticPickups = (LEGOSTATIC *)((Buffer->intaddr + 0xf) & ~0xf);
+    Buffer->intaddr = ((Buffer->intaddr + 0xf) & ~0xf) + NumStatic * sizeof(LEGOSTATIC);
+    memset(StaticPickups, 0, NumStatic * sizeof(LEGOSTATIC));
+    LegoBlock = StaticPickups;
+    PickupRadiusIndx = 0;
+    NumStatic = 0;
+    for (i = 0; i < NumStaticLegoSplines; i++) {
+        UnlockId = -1;
+        Valid = 1;
+        RegenPuzzle = NULL;
+        SplineName = GenSplineGetName(&GenSplines[i]);
+        SubType = 0;
+        NumInSpline = GenSplineGetNumPoints(&GenSplines[i], 1);
+        ObjType = -1;
+        SubName = NuStrIStr(SplineName, "Puzzle");
+        if (SubName != NULL) {
+            SubName += 6;
+            Terminator = NuStrIStr(SubName, "?");
+            if (Terminator != NULL) {
+                NuStrNCpy(RegenPuzzleName, SubName, Terminator - SubName + 1);
+                SubName = RegenPuzzleName;
+            }
+            RegenPuzzle = DAT_006517c0->FindPuzzleByName(SubName);
+            if (Game.GenFlags[0x7f] == 0) {
+                Valid = 0;
+            }
+        }
+        Terminator = NuStrIStr(SplineName, "Type");
+        if (Terminator != NULL) {
+            ObjType = Terminator[4] - '0';
+            if (ObjType < 0) {
+                ObjType = -1;
+            }
+        } else if (NuStrIStr(SplineName, "Health") != NULL) {
+            ObjType = 0x14;
+        } else if (NuStrIStr(SplineName, "GoldHealth") != NULL) {
+            ObjType = 0x15;
+        } else if (NuStrIStr(SplineName, "ZamorSilver") != NULL) {
+            ObjType = 0x19;
+        } else if (NuStrIStr(SplineName, "ZamorGold") != NULL) {
+            ObjType = 0x1a;
+        } else if (NuStrIStr(SplineName, "ZamorBlack") != NULL) {
+            ObjType = 0x1b;
+        } else if (NuStrIStr(SplineName, "Canister") != NULL) {
+            SubType = 2;
+            if (NuStrIStr(SplineName, "Bonus") != NULL && NumInSpline < 5) {
+                ObjType = 0x13;
+                UnlockId = SplineName[NuStrLen(SplineName) - 2] * 10 + SplineName[NuStrLen(SplineName) - 1] - 0x210;
+                if (Game.NumLevelMaskIds < 4) {
+                    Game.LevelMaskIds[Game.NumLevelMaskIds] = UnlockId;
+                    Game.NumLevelMaskIds++;
+                }
+                if (NumGoldMasksFound < 4) {
+                    Game.LevelsAvailable->OriginalGoldCanisterMask[Game.LevelsAvailable->CurrentLevelSlot][NumGoldMasksFound] = UnlockId;
+                    if (Game.GenFlags[0x90] != 0) {
+                        Game.LevelsAvailable->GoldCanisterMask[Game.LevelsAvailable->CurrentLevelSlot][NumGoldMasksFound] = UnlockId;
+                        NumGoldMasksFound++;
+                    } else {
+                        UnlockId = Game.LevelsAvailable->GoldCanisterMask[Game.LevelsAvailable->CurrentLevelSlot][NumGoldMasksFound];
+                        NumGoldMasksFound++;
+                    }
+                }
+            } else {
+                ObjType = 0x12;
+                UnlockId = -2;
+            }
+        } else if (NuStrIStr(SplineName, "Mask") != NULL) {
+            SubType = 1;
+            for (j = 0; j < 6; j++) {
+                if (NuStrIStr(SplineName, ConvertIdToName(ColourList, j)) != NULL) {
+                    ObjType = j + 100;
+                    break;
+                }
+            }
+            if (j == 6) {
+                if (NuStrIStr(SplineName, "Next") != NULL || NuStrIStr(SplineName, "Boss") != NULL) {
+                    ObjType = 0x6a;
+                }
+            }
+        } else {
+            ObjType = 0x19;
+        }
+        ForceMtl = NULL;
+        if (Game.GenFlags[0x42] == 0) {
+            if (ObjType == -1 || ObjType == 0x19) {
+                ForceMtl = TheEffectsManager->EffectMtl[3];
+                ObjType = 0x16;
+            } else if (ObjType == 0x1a) {
+                ForceMtl = TheEffectsManager->EffectMtl[4];
+                ObjType = 0x17;
+            } else if (ObjType == 0x1b) {
+                ForceMtl = TheEffectsManager->EffectMtl[5];
+                ObjType = 0x18;
+            }
+        }
+        if (Valid != 0) {
+            Valid = 0;
+            for (j = 0; j < NumInSpline; j++) {
+                NumStatic++;
+                LegoBlock->ActiveState = 1;
+                LegoBlock->BeenCollected = 0;
+                LegoBlock->RegenPuzzle = RegenPuzzle;
+                LegoBlock->RespawnTime = 0.0f;
+                if (ObjType == 0x13 || ObjType == 0x12) {
+                    LegoBlock->HaloDrawMtx = (VuMtx *)((Buffer->intaddr + 0x3f) & ~0x3f);
+                    Buffer->intaddr = ((Buffer->intaddr + 0x3f) & ~0x3f) + 0x40;
+                    NuMtxCopy((NUMTX *)LegoBlock->HaloDrawMtx, &numtx_identity);
+                } else {
+                    LegoBlock->HaloDrawMtx = NULL;
+                }
+                PickupRadiusIndx++;
+                if (PickupRadiusIndx >= 32) {
+                    PickupRadiusIndx = 0;
+                }
+                if (UnlockId == -2) {
+                    LegoBlock->UnlockId = j + 100;
+                    Temp = Game.LevelsAvailable->UnlockBonusId[Game.LevelsAvailable->CurrentLevelSlot];
+                    if (Temp != -1) {
+                        if (TheProfile.GetRequirement(1, Temp / 6, Temp - Temp / 6 * 6, j) != 0) {
+                            LegoBlock->ActiveState = 0;
+                            LegoBlock->BeenCollected = 2;
+                        }
+                    }
+                } else {
+                    Id = (signed char)UnlockId;
+                    LegoBlock->UnlockId = Id;
+                    if (Id >= 0) {
+                        if (TheProfile.GetRequirement(0, Id / 10, Id - Id / 10 * 10, 0) != 0) {
+                            LegoBlock->ActiveState = 0;
+                            LegoBlock->BeenCollected = 2;
+                        }
+                    }
+                }
+                if (ZamorSmooth != 0) {
+                    LegoBlock->BounceIndx = BounceTable[PickupRadiusIndx];
+                } else {
+                    LegoBlock->BounceIndx = PickupRadiusIndx;
+                }
+                Temp = ObjType;
+                if (ObjType == -1) {
+                    Temp = RandomInt(0, 5);
+                }
+                LegoBlock->Type = Temp;
+                if (LegoBlock->Type < 100) {
+                    BaseMtxIndx++;
+                    LegoBlock->MtxIndx = (BaseMtxIndx & 3) + 1;
+                } else {
+                    LegoBlock->MtxIndx = 0;
+                }
+                LegoBlock->BaseDrawMtx = &LegoStaticDrawMtx[LegoBlock->MtxIndx];
+                GenSplineGetPoint(&GenSplines[i], 1, j, &LegoBlock->Pos);
+                LegoBlock->Pos.w = 1.0f;
+                LegoBlock->BasePosY = LegoBlock->Pos.y;
+                LegoBlock->ForceMtl = ForceMtl;
+                if (LegoBlock->Type >= 0x16 && LegoBlock->Type <= 0x18) {
+                    LegoBlock->Obj = &LegoObjs[RandomInt(0, 5)];
+                } else if (LegoBlock->Type < 100 && NuSpecialExistsFn(&LegoObjs[LegoBlock->Type]) != 0) {
+                    LegoBlock->Obj = &LegoObjs[LegoBlock->Type];
+                } else {
+                    LegoBlock->Obj = NULL;
+                }
+                LegoBlock->PickRadIndx = SubType;
+                LegoBlock++;
+            }
+        }
+    }
+    StaticRoomCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
+    Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
+    Buffer->intaddr += 2 + Game.NumPortalRooms * 2;
+    for (i = 0; i < NumStatic; i++) {
+        FindNumStatic = NumStatic;
+        FindIndx = i;
+        if (i == 0x290) {
+            FindCounter++;
+        }
+        RoomId[i] = NuPortalWhichRoom(LEV->Scene, (NUVEC *)&StaticPickups[i]);
+    }
+    SortRoomInfo(StaticPickups, sizeof(LEGOSTATIC), RoomId, NumStatic, StaticRoomCounts, *Buffer, BufferEnd);
+    NumStaticMasks = 0;
+    for (i = 0; i < NumStatic; i++) {
+        if ((StaticPickups[i].Type >= 100 && StaticPickups[i].Type <= 0x6a) || StaticPickups[i].Type == 0x12 || StaticPickups[i].Type == 0x13) {
+            NumStaticMasks++;
+        }
+    }
+    MaskStaticPickups = (LEGOSTATIC **)((Buffer->intaddr + 3) & ~3);
+    Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + NumStaticMasks * 4;
+    NumStaticMasks = 0;
+    for (i = 0; i < NumStatic; i++) {
+        if ((StaticPickups[i].Type >= 100 && StaticPickups[i].Type <= 0x6a) || StaticPickups[i].Type == 0x12 || StaticPickups[i].Type == 0x13) {
+            MaskStaticPickups[NumStaticMasks] = &StaticPickups[i];
+            NumStaticMasks++;
+        }
+    }
+    // STRING: BIONICLE 0x5d507c
+    NuSpecialFind(LEV->Scene, &BossMaskSpecial, "Boss_Head", 0);
 }
 
 // FUNCTION: BIONICLE 0x48c460
@@ -1813,4 +2066,281 @@ void PickupManager::GenerateDynamicEllipse(DYNAMICPICKUPINIT *InitData) {
     if (GenerateDynamicElipseOnStack(InitData, InstantCollect) == 0) {
         GenerateDynamicEllipseEmitBitsWithLimit(InitData, InstantCollect, 0);
     }
+}
+
+/* Process' constants: gravity, the floor-normal limit, the bounce damping per bounce count, the
+ * collect distance, the bounce push, the static pickups' radii (squared) and the cast time of
+ * the low types. */
+// GLOBAL: BIONICLE 0x6056f4
+static float DYNGRAVITY = -14.7f;
+// GLOBAL: BIONICLE 0x6056f8
+static float FLOORNORMALY = 0.5f;
+// GLOBAL: BIONICLE 0x6056fc
+static float BOUNCEDAMP[4] = {0.8f, 0.6f, 0.2f, 0.0f};
+// GLOBAL: BIONICLE 0x605714
+static float PICKUPDISTSQR = 36.0f;
+// GLOBAL: BIONICLE 0x60571c
+static float BOUNCEPUSH = 0.1f;
+// GLOBAL: BIONICLE 0x6058b8
+static float STATICPICKRADSQR[3] = {25.0f, 25.0f, 12.25f};
+// GLOBAL: BIONICLE 0x6058c4
+static float LOWTYPECASTTIME = 0.5f;
+// GLOBAL: BIONICLE 0x6529f8
+static int FREEZEDYNTIME;
+
+extern float FRAMESCALE2;
+extern char *DAT_0064dc80;
+
+/* The radar's mask blips, as GuiGame.cpp defines them (a stand-in class of the same name). */
+struct RadarManagerBlips : RadarManager {
+    void AddBlip(LEGOSTATIC *mask);
+    void AddBlip(DynLegoBlock *mask);
+};
+
+/* The cutscene camera is on (the PS2 inlines it). */
+static __forceinline int PickupCutCamActive(CutSceneManager *m) {
+    if (m->CutCameraInUseCount != 0 || m->CutCameraScene != NULL) {
+        return 1;
+    }
+    return 0;
+}
+
+// FUNCTION: BIONICLE 0x48df50
+void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
+    RayResult Result;
+    VuVec *PlayerPos;
+    VuVec RayDir;
+    VuVec *Normal;
+    float ToFi;
+    float OrigToFi;
+    int CanPickup;
+    int NormalMove;
+    LEGOSTATIC *LegoBlock;
+    LEGOSTATIC **MaskPickupPntr;
+    DynLegoBlock *p;
+    DynLegoBlock *Next;
+    float TimeBasePickupTime;
+    float fDot;
+    float fMag;
+    float Mag;
+    int i;
+    int j;
+
+    if (DAT_00652cbc != NULL && DAT_00652cbc->DeathTime == 0.0f) {
+        CanPickup = 1;
+    } else {
+        CanPickup = 0;
+    }
+    if (Game.GenFlags[0x4a] != 0) {
+        Game.GenFlags[0x4a] = 0;
+        GetNextUnlockPickup(1);
+        while (GetNextUnlockPickup(0) != NULL) {
+        }
+    }
+    ProcessZamorSpheres();
+    FlashCounter += (int)FRAMESCALE2;
+    PlayerPos = (VuVec *)((char *)DAT_00652cbc + 0x6e0);
+    for (i = 0; i < 16; i++) {
+        if (DynDebrisBits[i].Life != 0.0f) {
+            DynDebrisBits[i].Life = DynDebrisBits[i].Life - FRAMETIME;
+            if (DynDebrisBits[i].Life < 0.0f) {
+                DynDebrisBits[i].Remove();
+            } else if (DynDebrisBits[i].CharInst != NULL) {
+                charbaseUpdateInst(DynDebrisBits[i].CharInst, FRAMETIME);
+            }
+        }
+    }
+    p = DynamicList.Head;
+    TimeBasePickupTime = FRAMETIME;
+    if (((PickupCutCamActive(theCutSceneManager) != 0) && theCutSceneManager->m_CamPanning != 0) || FREEZEDYNTIME != 0) {
+        TimeBasePickupTime = 0.0f;
+    }
+    for (; p != NULL; p = Next) {
+        Next = p->next;
+        if (p->Type < 100) {
+            p->Time = p->Time - TimeBasePickupTime;
+        }
+        p->CanPickupTime = p->CanPickupTime - FRAMETIME;
+        if (p->CharInst != NULL) {
+            charbaseUpdateInst(p->CharInst, FRAMETIME);
+        }
+        if (p->Sleeping == 0) {
+            NormalMove = 1;
+            if (Game.LevelTime >= p->NextCollisionTime) {
+                if (p->Type >= 0x12) {
+                    ToFi = FRAMETIME;
+                } else {
+                    ToFi = LOWTYPECASTTIME;
+                }
+                Normal = &p->Velocity;
+                RayDir.x = ToFi * Normal->x;
+                RayDir.y = ToFi * Normal->y;
+                RayDir.z = ToFi * Normal->z;
+                RayDir.y = ToFi * ToFi * 0.5f * DYNGRAVITY + RayDir.y;
+                p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + ToFi;
+                VU_MAGNITUDE(RayDir, fMag);
+                OrigToFi = fMag;
+                if (fMag != 0.0f) {
+                    float InvMag;
+                    InvMag = 1.0f / fMag;
+                    RayDir.x = RayDir.x * InvMag;
+                    RayDir.y = RayDir.y * InvMag;
+                    RayDir.z = RayDir.z * InvMag;
+                    Geom *C;
+                    if (p->Type >= 0x12) {
+                        C = SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, 1.0f, OrigToFi, &Result);
+                    } else {
+                        C = SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, OrigToFi, 2, &Result);
+                    }
+                    if (C == NULL) {
+                        if (p->FirstFrame != 0) {
+                            p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + RandomFloat(0.0f, ToFi);
+                            p->FirstFrame = 0;
+                        }
+                    } else if (Result.Embedded != 0 && p->Type >= 0x12) {
+                        p->Sleeping = 1;
+                    } else {
+                        p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + InvMag * OrigToFi * ToFi;
+                        if (Game.LevelTime >= p->NextCollisionTime) {
+                            if (Result.HitNormal.y > FLOORNORMALY) {
+                                Normal = &Result.HitNormal;
+                            } else {
+                                Normal = (VuVec *)&v010;
+                            }
+                            fDot = p->Velocity.z * Normal->z + p->Velocity.y * Normal->y + p->Velocity.x * Normal->x;
+                            if (fDot > 0.0f) {
+                                VU_MAGNITUDE(p->Velocity, Mag);
+                            } else {
+                                VuVecScaleAccum(&p->Velocity, Normal, -((BOUNCEDAMP[p->BounceIndx] + 1.0f) * fDot));
+                                if (p->BounceIndx > 2) {
+                                    p->BounceIndx = 3;
+                                    if (Normal->y > FLOORNORMALY) {
+                                        p->Sleeping = 1;
+                                    } else {
+                                        VuVecScaleAccum(&p->Velocity, Normal, BOUNCEPUSH);
+                                    }
+                                } else {
+                                    p->BounceIndx = p->BounceIndx + 1;
+                                }
+                                if (p->Type >= 100) {
+                                    p->Mtx.m[3][1] = OrigToFi * RayDir.y + p->Mtx.m[3][1];
+                                } else {
+                                    VuVecScaleAccum((VuVec *)&p->Mtx.m[3][0], &RayDir, OrigToFi);
+                                }
+                                NormalMove = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            if (NormalMove != 0) {
+                if (p->Type >= 100) {
+                    p->Mtx.m[3][1] = FRAMETIME * p->Velocity.y + p->Mtx.m[3][1];
+                } else {
+                    VuVecScaleAccum((VuVec *)&p->Mtx.m[3][0], &p->Velocity, FRAMETIME);
+                }
+            }
+            p->Velocity.y = DYNGRAVITY * FRAMETIME + p->Velocity.y;
+        }
+        if (p->UniqueIndx < 4) {
+            VuMtxMul(&p->Mtx, &PickupAngDeltaMtx[p->UniqueIndx][p->BounceIndx], &p->Mtx);
+        }
+        if (p->AutoPickupTime != 0.0f && ProcessTimer(p->AutoPickupTime) != 0) {
+            if (p->Type == 0x6a) {
+                SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
+                DestroyDynLegoBlock(p);
+            } else {
+                PickBlock(p);
+            }
+        } else if (p->Time <= 0.0f) {
+            DestroyDynLegoBlock(p);
+        } else {
+            if (p->Type >= 100 && theRadar != NULL) {
+                ((RadarManagerBlips *)theRadar)->AddBlip(p);
+            }
+            if (p->Sleeping == 0 && DynamicParticleId != -1) {
+                AddVariableShotDebrisEffect(DynamicParticleId, (NUVEC *)&p->Mtx.m[3][0], 1, 0, 0);
+            }
+            if (p->CanBePicked != 0 && CanPickup != 0 && p->CanPickupTime <= 0.0f &&
+                VuVecDistSqr((VuVec *)&p->Mtx.m[3][0], PlayerPos) < PICKUPDISTSQR) {
+                if (p->Type == 0x6a) {
+                    SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
+                    DestroyDynLegoBlock(p);
+                } else {
+                    PickBlock(p);
+                }
+            }
+        }
+    }
+    MaskPickupPntr = MaskStaticPickups;
+    for (i = 0; i < NumStaticMasks; i++, MaskPickupPntr++) {
+        LegoBlock = *MaskPickupPntr;
+        if (LegoBlock->Type != 0x12 && LegoBlock->Type != 0x13 && LegoBlock->BeenCollected != 0 && LegoBlock->Type != 0x6a) {
+            if (DAT_00652cbc->CharacterDeathTime[LegoBlock->Type - 100] == 0.0f || DAT_00652cbc->CharacterPendingResurrection[LegoBlock->Type - 100] != 0) {
+                LegoBlock->ActiveState = 0;
+            } else {
+                LegoBlock->ActiveState = 1;
+            }
+        }
+        if (theRadar != NULL) {
+            ((RadarManagerBlips *)theRadar)->AddBlip(*MaskPickupPntr);
+        }
+    }
+    if (CanPickup != 0) {
+        LegoBlock = StaticPickups;
+        for (i = 0; i < StaticRoomCounts[0]; i++, LegoBlock++) {
+            if (LegoBlock->Hidden == 0) {
+                if (LegoBlock->ActiveState != 0) {
+                    if (VuVecDistSqr(&LegoBlock->Pos, PlayerPos) < STATICPICKRADSQR[LegoBlock->PickRadIndx]) {
+                        PickBlock(LegoBlock);
+                    }
+                } else if (LegoBlock->RespawnTime != 0.0f && Game.LevelTime >= LegoBlock->RespawnTime) {
+                    LegoBlock->RespawnTime = 0.0f;
+                    LegoBlock->ActiveState = 2;
+                    LegoBlock->ForceMtl = TheEffectsManager->EffectMtl[9];
+                }
+            }
+        }
+        for (i = 0; i < Game.NumPortalRooms; i++) {
+            if (StaticRoomCounts[i] != StaticRoomCounts[i + 1] && Game.PortalRoomList[i] != 0) {
+                LegoBlock = &StaticPickups[StaticRoomCounts[i]];
+                for (j = StaticRoomCounts[i]; j < StaticRoomCounts[i + 1]; j++, LegoBlock++) {
+                    if (LegoBlock->Hidden == 0) {
+                        if (LegoBlock->ActiveState != 0) {
+                            if (VuVecDistSqr(&LegoBlock->Pos, PlayerPos) < STATICPICKRADSQR[LegoBlock->PickRadIndx]) {
+                                if (LegoBlock->Type == 0x6a) {
+                                    SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
+                                    LegoBlock->BeenCollected = 1;
+                                    LegoBlock->ActiveState = 0;
+                                } else {
+                                    PickBlock(LegoBlock);
+                                }
+                            }
+                        } else if (LegoBlock->RespawnTime != 0.0f && Game.LevelTime >= LegoBlock->RespawnTime) {
+                            LegoBlock->RespawnTime = 0.0f;
+                            LegoBlock->ActiveState = 2;
+                            LegoBlock->ForceMtl = TheEffectsManager->EffectMtl[9];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    ProcessLegoPickupScreen();
+    for (i = 0; i < 7; i++) {
+        if (TheDownloadManager->Face.CurrentAttrib[i] != NULL) {
+            if (MaskCharInst[i] != NULL) {
+                charbaseSetAnim(MaskCharInst[i], TheDownloadManager->Face.CurrentAttrib[i]->Anim[14], 0);
+                charbaseUpdateInst(MaskCharInst[i], FRAMETIME);
+            } else if (i == 6) {
+                if (TheDownloadManager->Character.BossMaskCharDef != NULL) {
+                    MaskCharInst[6] = charbaseAllocInstByCharDef(TheDownloadManager->Character.BossMaskCharDef);
+                }
+            } else {
+                MaskCharInst[i] = charbaseAllocInstByCharDef(TheDownloadManager->Face.CurrentAttrib[i]->CharDef);
+            }
+        }
+    }
+    ProcessMask();
+    GenerateDynamicEllipseCheckStack();
 }
