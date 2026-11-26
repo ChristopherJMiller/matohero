@@ -1086,7 +1086,9 @@ static void xVel(NUFPAR *fp) {
             cur_anim_entry->vel_sin_offset = NuFParGetFloatRDP(fp);
         } else if (NuStrICmp(fp->wbuff, "FROM") == 0) {
             cur_anim_entry->vel_from = NuFParGetFloatRDP(fp);
-        } else if (NuStrICmp(fp->wbuff, "TO") == 0) {
+        } else if (
+            // STRING: BIONICLE 0x5d9d08
+            NuStrICmp(fp->wbuff, "TO") == 0) {
             cur_anim_entry->vel_to = NuFParGetFloatRDP(fp);
         }
         NuFParGetWord(fp);
@@ -3545,9 +3547,9 @@ int charbaseEvalInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned shor
 int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval) {
     CHARANIMENTRY *cae[2];
     NUANIMDATA2 *bsa[2];
+    short layerlist[16] = {0};
     NUMTX mtx;
     DEFORMERWEIGHTSARRAY **dwa_array;
-    short layerlist[16] = {0};
     int layer_cnt;
     int lval;
     int rv;
@@ -3567,9 +3569,9 @@ int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned sh
     }
     mtx = *altmtx;
     cae[0] = i->cur_state.entry;
-    times[0] = i->cur_state.time;
     cae[1] = i->next_state.entry;
     bsa[1] = NULL;
+    times[0] = i->cur_state.time;
     bsa[0] = NULL;
     times[1] = i->next_state.time;
     {
@@ -3594,7 +3596,7 @@ int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned sh
             }
             lval++;
             layer_bits >>= 1;
-        } while (layer_bits != 0);
+        } while (0 != layer_bits);
     } else {
         layerlist[0] = 0;
         layer_cnt = 1;
@@ -3612,7 +3614,7 @@ int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned sh
                 NUVEC terrpos;
 
                 NuVecMtxTransform(&terrpos, &i->terr_off, &i->mtx);
-                terrpos.y = i->terr_r * i->terr_sy + terrpos.y;
+                terrpos.y = i->terr_sy * i->terr_r + terrpos.y;
                 NuRndrSphereEx(&terrpos, i->terr_r, 0x80800000, i->terr_sy, 0x2000);
             }
             if (charbase_draw_collision != 0) {

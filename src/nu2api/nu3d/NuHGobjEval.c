@@ -38,12 +38,12 @@ void NuHGobjEval(NUHGOBJ *hgobj, int njanims, NUJOINTANIM *janim, NUMTX *mtx_arr
     }
     for (i = 0; i < hgobj->num_joints; i++) {
         WT = mtx_array + i;
-        if (njanims && janim_array[i] != NULL) {
+        if (njanims && NULL != janim_array[i]) {
             offset = janim_array[i];
             T = hgobj->T + i;
-            rf.x = (NUANG)(offset->rx * 10430.378f);
             LOCAL_T = *T;
             T = &LOCAL_T;
+            rf.x = (NUANG)(offset->rx * 10430.378f);
             rf.y = (NUANG)(offset->ry * 10430.378f);
             rf.z = (NUANG)(offset->rz * 10430.378f);
             NuMtxSetRotateXYZVU0(&offset_mtx, &rf);

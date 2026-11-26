@@ -93,8 +93,8 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
     float eht2 = 2000000.0f;
     VuVec enorm2;
     DynoTri *eterhit2 = 0;
-    DynoTri *tri;
     DynoRay ray;
+    DynoTri *tri;
     RayResult cast_result;
 
     ray.Origin = VuVec(pos.x, 0.0f, pos.z);
@@ -138,9 +138,9 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
                 norm = tri->Normal;
             } else if (cast_result.HitPoint.y > pos.y && cast_result.HitPoint.y <= ht2
                        && (cast_result.HitPoint.y != ht2 || tri->Normal.y < norm2.y)) {
-                ht2 = cast_result.HitPoint.y;
                 terhit2 = tri;
                 norm2 = tri->Normal;
+                ht2 = cast_result.HitPoint.y;
             }
         }
     }
@@ -150,10 +150,10 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
             rv.extra_roof_y = 2000000.0f;
             rv.extra_roof_info = -1;
         } else {
-            rv.extra_roof_norm.x = enorm2.x;
             rv.extra_roof_norm.y = enorm2.y;
-            rv.extra_roof_norm.z = enorm2.z;
+            rv.extra_roof_norm.x = enorm2.x;
             rv.extra_roof_y = eht2;
+            rv.extra_roof_norm.z = enorm2.z;
             rv.extra_roof_info = eterhit2->GetTerrainType();
         }
     } else {
@@ -163,8 +163,8 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
 
     if (eht2 < 2000000.0f && enorm2.y > 0.0f && eht2 < pos.y + eytol) {
         if (ht2 < 2000000.0f && norm2.y < 0.0f && ht2 < pos.y + eytol && ht2 < eht2) {
-            rv.extra_y = 2000000.0f;
             rv.extra_norm.y = 1.0f;
+            rv.extra_y = 2000000.0f;
             rv.extra_info = -1;
         } else {
             rv.extra_y = eht2;
@@ -205,8 +205,8 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
         rv.norm.x = norm.x;
         rv.norm.y = norm.y;
         rv.norm.z = norm.z;
-        rv.y = ht;
         rv.info = terhit1->GetTerrainType();
+        rv.y = ht;
     } else {
         rv.y = 2000000.0f;
         rv.norm.y = 1.0f;

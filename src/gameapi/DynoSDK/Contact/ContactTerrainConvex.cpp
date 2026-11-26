@@ -19,8 +19,8 @@ ContactPoint2 *GetManifoldTerrainConvex(Geom *terrain, Geom *convex) {
         KdQuad *Quad = &((KdTerrain *)terrain)->Quads[QuadList[i]];
         VuVec *A = &Verts[Quad->Indeces[0]];
         VuVec *B = &Verts[Quad->Indeces[1]];
-        VuVec *D = &Verts[Quad->Indeces[3]];
         VuVec *C = &Verts[Quad->Indeces[2]];
+        VuVec *D = &Verts[Quad->Indeces[3]];
         Tri.Initialise(*C, *B, *A);
         GetManifoldConvex(Manifold, Tri, *(GjkConvex *)convex);
         if (Quad->Indeces[2] != Quad->Indeces[3]) {

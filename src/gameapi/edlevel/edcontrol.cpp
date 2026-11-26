@@ -26,13 +26,13 @@ void EdInputContext::Update(VuVec &CURSORPOS, NUPAD *PAD, float FRAMETIME) {
 
     CursorPos = CURSORPOS;
     t = RepeatTime + 0.2f;
-    Frametime = FRAMETIME;
     Pad = PAD;
+    Frametime = FRAMETIME;
     pressed = PAD->paddata_db;
     released = PAD->paddata_dbr;
     buttons = PAD->paddata;
-    RepeatTime = t;
     repeat = 0;
+    RepeatTime = t;
     if (t > 1.0f || pressed) {
         RepeatTime = 0.0f;
         repeat = PAD->paddata;

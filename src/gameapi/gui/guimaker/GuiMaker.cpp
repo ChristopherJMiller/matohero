@@ -1634,9 +1634,9 @@ void GUIWindow::Activate(int b) {
     int on_closing;
 
     SetState((STATE)state);
-    on_closing = 0;
     on_activate = 0;
-    if (b != 0) {
+    on_closing = 0;
+    if (0 != b) {
         if (!active) {
             alpha = aalpha[1];
             angle = aangle[1];

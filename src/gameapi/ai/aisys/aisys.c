@@ -3244,6 +3244,7 @@ AISYS *AISysLoad(VARIPTR *buff, VARIPTR *endbuff, int buffsize, NUGSCN *scene, c
     pakbuff = *endbuff;
     pakfile = NULL;
     if (ai_usepackfile) {
+        // STRING: BIONICLE 0x5dadf4
         sprintf(path, "levels\\%s\\%s\\ai.pak", levpath, foldername);
         size = NuFileSize(path);
         if (size > 0) {

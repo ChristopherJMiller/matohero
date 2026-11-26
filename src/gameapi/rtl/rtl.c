@@ -3043,8 +3043,8 @@ static int dragundo = 1;
 // FUNCTION: BIONICLE 0x4f0820
 static RTL *FindNearestRTL(NUVEC *pos, int nobound) {
     int n;
-    int nearix;
     float neard;
+    int nearix;
     float d;
 
     nearix = -1;
@@ -3059,8 +3059,8 @@ static RTL *FindNearestRTL(NUVEC *pos, int nobound) {
                 + (curr_set->rtls[n].pos.y - pos->y) * (curr_set->rtls[n].pos.y - pos->y)
                 + (curr_set->rtls[n].pos.x - pos->x) * (curr_set->rtls[n].pos.x - pos->x);
             if ((nobound != 0 || d < curr_set->rtls[n].r * curr_set->rtls[n].r) && d < neard) {
-                nearix = n;
                 neard = d;
+                nearix = n;
             }
             n = curr_set->rtls[n].next_id;
         } while (n != -1);
@@ -3071,8 +3071,8 @@ static RTL *FindNearestRTL(NUVEC *pos, int nobound) {
                     + (curr_set->rtls[n].pos.y - pos->y) * (curr_set->rtls[n].pos.y - pos->y)
                     + (curr_set->rtls[n].pos.x - pos->x) * (curr_set->rtls[n].pos.x - pos->x);
                 if ((nobound != 0 || d < curr_set->rtls[n].r * curr_set->rtls[n].r) && d < neard) {
-                    nearix = n;
                     neard = d;
+                    nearix = n;
                 }
             }
         }
