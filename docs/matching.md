@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Keep a C file's file-local globals `static`**: un-static'ing vfx_ed.c's `editing_key` and
+  `timeline_zoom` to share them made MSVC reload them after every call, and 13 callbacks fell
+  (`cbEffectPasteKey` 100% to 56%).
+- **Calling a C++ thiscall member from C: `T __fastcall f(this, int unused, ...)` plus
+  `#pragma comment(linker, "/alternatename:@f@N=?mangled")`** (`EffectsEdProcessTimeline`
+  calling `VuMtxMulOps::MulAssign`); costs one `xor edx, edx` per call.
 - **The first block after a `jcc` is the `if` body: write the then/else in the original's
   block order** (`ShaderGenWriteVertexShader` 71% to 95%, `RegisterShootableSingle`,
   `PcCtlInitText`). Joins reached by `jmp` are the compiler's tail merging, not gotos.

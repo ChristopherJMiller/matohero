@@ -3109,6 +3109,12 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Last stubs (a Sonnet worker): `CreateInstPuzzleByName` `0x47e240` 98% in its own
+      src/game/levelmgr_puzzle.cpp (levelmgr.cpp's functions kept their scores; left: one
+      bitfield clear `and byte [edi+0x4d], 0xdf`), `EffectsEdProcessTimeline` `0x531770`
+      written (34%; it calls C++ thiscall members from C through `__fastcall` declarations and
+      `/alternatename`), `GenDebIndexRadial` 67% to 71%. Run with `--also`: the level renders.
+      Left: `DrawDebugDraw` `0x421ec0` (6386, debug-only drawing).
 - [ ] Shader generator done (a Sonnet worker): `ShaderGenCompile` exact, `WriteVertexShader`
       99.8% (only where the prologue loads `info`), `WriteVertexOutput` 70%. `PCRndrDrawItemSkin`
       `0x558f50` written (72%, in nurndritem.cpp): run with `--also` it drew every character
