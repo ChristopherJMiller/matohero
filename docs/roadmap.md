@@ -213,7 +213,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    orig/ps2proto/stdump; 261 near-misses, 130 in two lists): list 1 made
    `WeaponManager::RenderBullets`, `Action_CircleOpponent`, `BackupMenuNoFn` exact and renamed
    locals to the PS2's in ten functions; removing a pointer alias helps, removing a value
-   temporary usually hurts (13 of 24 removals fell: the original kept those values).
+   temporary usually hurts (13 of 24 removals fell: the original kept those values). List 2
+   raised three (`cbPtlColMenu` 92% to 96%, `FaceResidentManager::RenderCharInst`, `SetOverrides`)
+   and renamed locals to the PS2's in fifteen; 18 of 30 removals fell. The stdump's list of
+   locals is a naming source, not proof a local is invented: an int-to-float temporary feeding
+   several stores, a pointer reloaded around calls, a second stack buffer are often real.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

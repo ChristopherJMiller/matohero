@@ -235,6 +235,14 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Locals the stdump doesn't list are often real anyway: an int-to-float temporary feeding
+  several stores fixes the x87 order (`Scale = (float)DamageVal`: `SplashDamage`; `xOff`/`yOff`:
+  `GUI_DrawMaskIcons` 99% to 63% without them), a table pointer reloaded around calls
+  (`RigidBody::Reset`'s `sp`), a second stack buffer (`AmbSfxMgr::Display`'s `Text2`). Test each
+  removal.** What does go: a float temporary used only as call arguments (`tval = a / 255.0f`:
+  `cbPtlColMenu` 92% to 96%), a pointer that only selects between two matrices (assign in each
+  branch: `FaceResidentManager::RenderCharInst`), hand-written byte-copy loops (`strcpy`:
+  `SetOverrides`).
 - **Keep `// FUNCTION:` directly above its function: a comment line in between makes reccmp drop
   the function from the report** (`Action_CreateVisual`; dupcheck reports it as a parser alert
   on the next marker).
