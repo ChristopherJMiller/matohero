@@ -319,10 +319,10 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         ax.w = 1.0f;
         ax.z = cylinder->y_axis.z + cylinder->centre.z;
         NuVec4MtxTransformH(&ax, &ax, mtx);
-        ux = ax.x - c.x;
+        a.x = ax.x - c.x;
         ay.w = 1.0f;
-        uy = ax.y - c.y;
-        uz = ax.z - c.z;
+        a.y = ax.y - c.y;
+        a.z = ax.z - c.z;
         ay.x = cylinder->x_axis.x + cylinder->centre.x;
         ay.y = cylinder->x_axis.y + cylinder->centre.y;
         ay.z = cylinder->x_axis.z + cylinder->centre.z;
@@ -338,9 +338,9 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         d.x = az.x - c.x;
         d.y = az.y - c.y;
         d.z = az.z - c.z;
-        ux = ux;
-        uy = uy;
-        uz = uz;
+        ux = a.x;
+        uy = a.y;
+        uz = a.z;
         NuVecCross(&n, &a, ext);
         m = n.x * n.x + n.y * n.y + n.z * n.z;
         if (m > 0.0f) {
