@@ -3109,6 +3109,45 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] nu2api part 3 (a Sonnet worker): 34 exact. DynoEditor (new DynoSDK/Editor/DynoEditor.h):
+      `EdRefRigid` (vtable `0x5f0db0`, `SetMemberData`), `DynoEditorInitialise` `0x59e5b0`,
+      `Rigid`'s constructor/destructor and accessors, `RigidHelper` (scenemgr.h's
+      `RigidBodyPool` renamed; `theRigidHelper` `0x3543174`, `theEditorObjectHelper`
+      `0x6c7ee0`). The five `ShaderFormat*` helpers exact once `static` (eax destination).
+      The shader generator (new shadergen.h, pc/shadergen.cpp, pc/shadergen_tables.cpp: 60
+      tables `0x619e00`-`0x61a534`, 274 strings, generated from the exe): `ShaderGenGenerate`,
+      `AppendSemantic` exact. Written, run with `--also` (the level renders):
+      `ShaderCompilerBase::Configure` `0x58e9f0` 60% (frame layout; the inlined stage-0
+      predicates want inline members with early returns), `ShaderParameterDefault` 97% (now a
+      member), `WritePixelShader` 89%, `WriteVertexInput` 94%, `WriteHeader` 98%,
+      `AdaptDescriptor` 97%, `RigidHelper::CreateObject` 61%, `EdRefRigid::GetMemberData` 99%.
+      Left (stubs in src/stubs, kept out of shadergen.cpp so `Generate`'s calls survive):
+      `ShaderGenWriteVertexOutput` `0x58a100` (1664), `WriteVertexShader` `0x58a780` (1685),
+      `ShaderGenCompile` `0x58b290` (459).
+- [ ] nu2api part 4 (a Sonnet worker): 5 exact: new gamelib/pc/debris_pc.c (`DebrisInitChunk`,
+      `DebrisInitDmaDebType`, `NuPartDrawChunk`; debris.h's `PartHeader` is the PC's 0xa4c
+      layout, not the PS2's 0x890), `NuRndrItem` `0x53c4b0` (449,448 calls in the smoke test),
+      `NuRndrAxisArrowsMtx`. Written, run with `--also` (the level renders):
+      `GenericDebinfoDmaTypeUpdate` 46%, `NuPartSetRepeatBox` 45%, `NuInitBloom` 77%,
+      `NuRndrSetSpecularLight` 60%, `ANI_SimpleAni3PlayerV4Joint` 35% (didn't run in the test
+      level). Left: `NuRndrFlushPrims` `0x5340b0` (1199), `NuPartDrawBatch` `0x534570` (1790,
+      a 10-argument cdecl; new stub), `ANI_SimpleAni3PlayerV4Joint_Blend` `0x552180` (1238),
+      `NuHGobjRndrMtxDwa` `0x53cdc0` (1124), `NuRndrBurstObjEnd` `0x53c6b0` (1530),
+      `NuCameraClipTestExtents` `0x53da80` (2252), `NuRndrGScnObjClipFlag` `0x53b5a0` (2409),
+      `0x531770` (2674), `PCRndrDrawItemSkin` (3232), `PCStencilCylinder` (4251).
+- [ ] Near-miss pass 2 over 85-99.9% (lowest first, a Sonnet worker; 85-88.8% covered, about
+      230 of 336 not reached, mostly 89-99.9%): 8 exact: `Condition_CanSeeOpponent`,
+      `Action_AttachTo`, `GUI_ToggleVibration`, `Action_SetReturnToState`, `SolveQuadratic`,
+      `WeaponResidentManager::Unload`/`InitialiseOnce`, `charbaseIteratePOIData`. Effective:
+      six scalar deleting destructors at 90.91% (the base destructor folded),
+      `WeaponResidentManager`/`FaceResidentManager::LoadAll` (a loop bound's name),
+      `ButtonWall`/`CShopRoom::InitTargetHolder` (a folded `NuMtxCopy`). Given up:
+      `Condition_NearestPlayerToLocator` 92%, `MusicChangeAllowed` 86%,
+      `CRC_ProcessStringIgnoreCase` 86%, `AIScriptNextAction` 86% (a bitfield `|= 1`),
+      `Action_RetreatFromOpponent` 92%, `ProcessComplexShadows`, `NuFileSeek`,
+      `GUI_DrawGoldCanChris` 86%, `Credits::Process` 87%, `GUI_GetLegoCount` 90%,
+      `FPSPlayer::PickupCounter` 98%, `InitBossHearts` 86%, `NuFileAlign` 99%,
+      `DynoScene::UpdatePlatforms`, `NidhikiMoveAnim`.
 - [ ] nu2api stubs part 1 (`0x530000`-`0x570000`, a Sonnet worker): 45 exact: new
       edtools/stded.c (the colour picker and its callbacks, sub-menus,
       `NuRndrUpdateCameraPlane`), gamelib/pc/debris_d3d.cpp, edlevel/edbase.cpp (`BaseEditor`,

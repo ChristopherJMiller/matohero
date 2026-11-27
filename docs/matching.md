@@ -216,6 +216,25 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An empty stub in the same .cpp as its caller is inlined away, and the caller's call
+  disappears** (`ShaderGenGenerate` 44% to exact once its callees' stubs moved to src/stubs).
+- **A `static` helper used only in its own .cpp gets a register convention (here `eax` for
+  the destination)**: making the five `ShaderFormat*` helpers `static` made all five exact.
+- **When the original stores results into a parameter's stack slot, reuse the parameter as
+  the temporary** (`SolveQuadratic`: `a = -(b / (a + a))`, 87% to exact).
+- **Displacements 4 bytes past the fields, off `this + i*size`, mean `Array[i].field` written
+  each time; a local `p = &Array[i]` folds the offset into the pointer**
+  (`WeaponResidentManager::Unload`).
+- **Source case order follows the jump table's target addresses** (`NuRndrItem`: case 5
+  before 4). **Walking pointers in a small constant loop stopped MSVC unrolling it**
+  (`NuPartSetRepeatBox`).
+- **A /GS frame that copies pointer parameters into the frame needs a used local array**; an
+  unused one gives the cookie but not the copies (`DebrisInitChunk`).
+- **`return f() ? 1.0f : 0.0f;` gives the original's two `fld; ret` tails where an if/else
+  shares one** (`Condition_CanSeeOpponent`).
+- `tools/permute.py --try` can't score functions `find_function` resolves wrongly (the
+  `ACT`/`GAMEACT` macro functions, `Credits::Process`: every variant -1.0); test those with a
+  build. Keep `--try` batches to a few dozen in a big file (720 in GuiGame.cpp ran 20+ min).
 - **A class with a vtable needs its `// VTABLE:` marker, or its constructor and destructor
   stay at 94-99%** (`WeaponManager` `0x5d8f40`, `PickupManager` `0x5d5100`): the vtable store
   shows as `<OFFSET>`.
