@@ -2032,6 +2032,7 @@ ACT(CircleOpponent) {
     NUVEC dp;
     NUVEC *p;
     AIPACKET *oai;
+    AIPACKET **oaip;
 
     if (ai == NULL) {
         return 1;
@@ -2068,12 +2069,13 @@ ACT(CircleOpponent) {
         if (processor->action_data1 & 4) {
             ai->goalrange = NuVecXZDist(&ai->aipos, &ai->opponent->ai->pathpos, &dp);
         }
+        oaip = &ai->opponent->ai;
         if ((processor->action_data1 & 2) == 0) {
             p = &ai->opponent->ai->pathpos;
         } else {
             p = &ai->opponent->ai->aipos;
         }
-        oai = ai->opponent->ai;
+        oai = *oaip;
         AIMoveInstruction(ai, p, oai->mover, &oai->pathinfo, AIMOVE_CIRCLE, ai->goalrange);
         if (processor->action_data1 & 1) {
             ai->facepos = p;

@@ -1097,13 +1097,20 @@ void DrawParts(int paused) {
             drawn = 0;
             if (part->ptr_hspecial != NULL) {
                 drawn = NuSpecialDrawAt(&part->hspecial, m);
+                if (drawn != 0) {
+                    part->on_screen = 1;
+                    part->been_on_screen = 1;
+                    continue;
+                }
             } else if (part->gobj != NULL) {
                 drawn = NuRndrGScnObj(part->gobj, m);
+                if (drawn != 0) {
+                    part->on_screen = 1;
+                    part->been_on_screen = 1;
+                    continue;
+                }
             }
-            if (drawn != 0) {
-                part->on_screen = 1;
-                part->been_on_screen = 1;
-            } else if (paused == 0 && (!(part->flags & 0x10) || part->doomed)) {
+            if (paused == 0 && (!(part->flags & 0x10) || part->doomed)) {
                 KillPart(part, 0);
             }
         }

@@ -166,7 +166,7 @@ float SplineEditor::BezierLineLength(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2)
     pnts[4] = (pnts[2] + pnts[0]) * 0.5f;
     pnts[5] = (pnts[4] + pnts[3]) * 0.5f;
     VU_MAGNITUDE_OF((*p1 + *p2) * 0.5f - pnts[5], len);
-    if (len >= Tolerance && BezierLengthDepth < 2) {
+    if (!(len < Tolerance) && BezierLengthDepth < 2) {
         BezierLengthDepth++;
         l1 = BezierLineLength(p1, &pnts[1], &pnts[5], &pnts[3]);
         l1 += BezierLineLength(&pnts[5], &pnts[4], p2, &pnts[2]);
