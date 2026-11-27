@@ -3,6 +3,8 @@
 #include "saveload.h"
 #include "gui/gamemenu/apimenu.h"
 
+// STRING: BIONICLE 0x5ddf94
+// __FILE__, passed to NuMemAllocAt: ".\\gui\\gamemenu\\apisave.c"
 
 /* Memory-card state shared with the menus (named by address until the rest of the save
  * code is decompiled). */

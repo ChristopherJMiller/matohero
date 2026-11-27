@@ -633,6 +633,17 @@ static void fnGUIWindowTimeout(NUFPAR *fp) {
     pGUI.window->timeout = GUIGetFloat(fp);
 }
 
+__inline static int GUIFreeEventSlot(GUIInteraction *inter) {
+    int n;
+
+    for (n = 0; n < 3; n++) {
+        if (inter->onEvent[n] == NULL) {
+            return n;
+        }
+    }
+    return -1;
+}
+
 /* Adds an event handler to the window: the action, then its parameter (a number after
  * "int", else a window, icon or string-table entry by name). */
 // FUNCTION: BIONICLE 0x4bedd0
@@ -642,14 +653,7 @@ static void GUIWindowOnEvent(NUFPAR *fp, EVENTTYPE type) {
     if (pGUI.window->bolt_on_interaction == NULL) {
         pGUI.window->CreateBoltOnInteraction();
     }
-    for (i = 0; i < 3; i++) {
-        if (pGUI.window->bolt_on_interaction->onEvent[i] == NULL) {
-            break;
-        }
-    }
-    if (i >= 3) {
-        return;
-    }
+    i = GUIFreeEventSlot(pGUI.window->bolt_on_interaction);
     if (i >= 0) {
         NuFParGetWord(fp);
         NuStrLwr(fp->wbuff, fp->wbuff);

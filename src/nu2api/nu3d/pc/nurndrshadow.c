@@ -139,17 +139,17 @@ void PCShadowCamInit(PCSHADOWCAM *cam, PCSHADOWVIEW *view) {
 // FUNCTION: BIONICLE 0x558240
 int NuRndrGetShadowCamera(int index, NUCAMERA *camera) {
     PCSHADOWCAM *cam;
-    float near;
+    int near;
 
     if (pc_shadow_enabled != 0 && pc_shadow_cam_ready != 0 && index >= 0 && index < 1) {
         cam = &pc_shadow_cams[index];
         pc_shadow_current_cam = cam;
         if (cam->light != NULL) {
             camera->mtx = cam->light->projection;
-            near = pc_shadow_nearclip;
+            near = *(int *)&pc_shadow_nearclip;
             camera->fov = ((float *)cam->light)[0x88 / 4] * 0.5f;
             camera->aspect = 1.0f;
-            camera->nearclip = near;
+            *(int *)&camera->nearclip = near;
             camera->farclip = ((float *)cam->light)[0x2c / 4];
             camera->cnearclip = 1.0f;
             camera->cfarclip = ((float *)cam->light)[0x2c / 4];

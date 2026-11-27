@@ -3055,7 +3055,7 @@ static RTL *FindNearestRTL(NUVEC *pos, int nobound) {
             d = (curr_set->rtls[n].pos.z - pos->z) * (curr_set->rtls[n].pos.z - pos->z)
                 + (curr_set->rtls[n].pos.y - pos->y) * (curr_set->rtls[n].pos.y - pos->y)
                 + (curr_set->rtls[n].pos.x - pos->x) * (curr_set->rtls[n].pos.x - pos->x);
-            if ((nobound != 0 || d < curr_set->rtls[n].r * curr_set->rtls[n].r) && d < neard) {
+            if ((nobound != 0 || d < curr_set->rtls[n].fr * curr_set->rtls[n].fr) && d < neard) {
                 neard = d;
                 nearix = n;
             }
@@ -3067,17 +3067,17 @@ static RTL *FindNearestRTL(NUVEC *pos, int nobound) {
                 d = (curr_set->rtls[n].pos.z - pos->z) * (curr_set->rtls[n].pos.z - pos->z)
                     + (curr_set->rtls[n].pos.y - pos->y) * (curr_set->rtls[n].pos.y - pos->y)
                     + (curr_set->rtls[n].pos.x - pos->x) * (curr_set->rtls[n].pos.x - pos->x);
-                if ((nobound != 0 || d < curr_set->rtls[n].r * curr_set->rtls[n].r) && d < neard) {
+                if ((nobound != 0 || d < curr_set->rtls[n].fr * curr_set->rtls[n].fr) && d < neard) {
                     neard = d;
                     nearix = n;
                 }
             }
         }
     }
-    if (nearix == -1) {
-        return NULL;
+    if (nearix != -1) {
+        return &curr_set->rtls[nearix];
     }
-    return &curr_set->rtls[nearix];
+    return NULL;
 }
 
 /* Selects the next light (or, in a chain, the next link). */

@@ -1074,9 +1074,9 @@ void MenuEnterSave(MENU *menu) {
     slideleft = 0;
     slideright = 0;
     NuStrCpy(MenuHeader, apitxt_SAVEGAME);
-    header_b = MENUHEADERB;
     header_r = MENUHEADERR;
     header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
     menu->y_max = 1;
     if (apisave_61716c != 2) {
         NewMenu(0x3ea, -1, -1);

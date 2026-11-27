@@ -3187,9 +3187,9 @@ void AIPathBlockConnection(AIPATH *path, char *from, char *to, int block) {
 
 // FUNCTION: BIONICLE 0x4d6b70
 ACT(BlockPath) {
-    int i = 0;
     char *from = NULL;
     char *to = NULL;
+    int i = 0;
     int block = 1;
     int bothways = 0;
     char *c;
