@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An inlined `strlen` (`lea edi, [eax+1]; L: mov cl, [eax]; inc eax; test cl, cl; jne L;
+  sub eax, edi`) is the CRT intrinsic under /O2**, not `NuStrLen` (`NuConfigWrite`).
+- **Three stores of byte constants to int globals come out in a rotated order**: try the
+  source permutations (`MenuEnterSave`: r, g, b gave the original's b, r, g).
+- **A dead `char text[16]` local is what gives an otherwise empty function its `push ecx`
+  and cookie check**; `char[4]` is optimised away (`MenuDrawInsertCard`).
 - **A global defined in a .cpp and used from C needs `extern "C" { // GLOBAL ...; int x; }`**
   around the definition; `extern "C" int x;` alone only declares it (`pc_intel_extreme_graphics`).
 - **`shr N; test bl, 1` chains are bitfield reads**, not `x & mask` (the filter view's flags).

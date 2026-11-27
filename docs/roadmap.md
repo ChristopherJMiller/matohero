@@ -3053,6 +3053,21 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       generators `0x58cd40` (1998) and stub `0x58d510`, the manager objects and vtables
       `0x58d640`-`0x58dbc0`, the compiler/parser/lexer from `0x58e0d0`.
 
+- [ ] Engine stubs part 2 (`0x4b8000`-`0x530000`, a Sonnet worker): 72 exact. New
+      gui/gamemenu/nuconfig.c (the nuconfig.txt parser/writer; `NuConfigWrite` 87%),
+      apiinput.cpp (`GetButtonIconString`, `NuInputKeyName`, `NuInputPadBound`), edobject.cpp
+      (`EditorObjectHelper`); apimenu.c's memory-card menu screens (the Enter/Exit, Draw_*
+      and MenuDraw*/MenuUpdate* functions; `MenuUpdateSave` 304 calls at boot);
+      `LevelEditor::SetCursorPos`; `SpecialInstance`'s constructor 96% (folded copy).
+      edbase.h's `CSListLink` constructor tests `this != 0` (`EdShootable::EdShootable` to
+      exact, `EdRef` 90%, `EdClass::Serialise` 81%). library.h: isalnum, ispunct, sscanf.
+      Left: the language/string-table init `0x526ac0` (1494) and its thunk, the controls menu
+      `0x5277c0` and its code `0x526760`-`0x527c80` (~5 KB), `SpecialObject` and an unknown
+      class-interface's constructors (`0x5021e0`/`0x502210`, `0x502190`/`0x5024e0`),
+      `UpdateSaveSlots` `0x525600` (1667), `0x502b60`, `0x4ff6b0`/`0x4ff790`, `0x525f70`,
+      `0x528d60`, `0x52d610`-`0x52d6f0`, `CastPart`, `edrtlDrawRTLInfo`,
+      `EffectsEdDrawTimeline`, the two cursor functions.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
