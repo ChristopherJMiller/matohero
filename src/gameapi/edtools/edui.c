@@ -552,8 +552,13 @@ void eduiMenuHighlight(EDUIMENU *menu, EDUIITEM *item) {
 /* Sets an item's text, reallocating when the new text is longer. */
 // FUNCTION: BIONICLE 0x4f78c0
 int eduiItemSetText(EDUIITEM *i, char *txt) {
-    if (i->txt) {
-        if (NuStrLen(i->txt) < NuStrLen(txt)) {
+    char *cur;
+    int fl;
+
+    cur = i->txt;
+    if (cur) {
+        fl = NuStrLen(txt);
+        if (NuStrLen(cur) < fl) {
             NuMemFreeAt(i->txt, 1181);
             i->txt = NULL;
         }
@@ -583,7 +588,7 @@ static unsigned int eduicbProcessSel(EDUIMENU *m, EDUIITEM *item, float frametim
 
 /* Hatches a disabled item with four diagonal lines (x in 1/16 pixels, y in 1/8). */
 // FUNCTION: BIONICLE 0x4f7990
-static void eduiDrawDisabled(EDUIITEM *item, int x, int y, int w, int h) {
+static void eduiDrawDisabled(EDUIITEM *item, int x, int w, int h, int y) {
     int bottom;
 
     if (item->disabled) {
@@ -1200,9 +1205,9 @@ static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, 
                   ((y + h) << 3) - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
     h8 = w / 8;
     HSVtoRGB(cp->h, 1.0f, cp->v, &r, &g, &bl);
-    col1 = (((((char)0x80 << 8) | (int)(r * 255.0f)) << 8 | (int)(g * 255.0f)) << 8) | (int)(bl * 255.0f);
+    col1 = ((((((char)0x80 << 8) + (int)(r * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(bl * 255.0f);
     HSVtoRGB(cp->h, 0.0f, cp->v, &r, &g, &bl);
-    col0 = (((((char)0x80 << 8) | (int)(r * 255.0f)) << 8 | (int)(g * 255.0f)) << 8) | (int)(bl * 255.0f);
+    col0 = ((((((char)0x80 << 8) + (int)(r * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(bl * 255.0f);
     eduiRenderGradBar(x, y + h, w, h8, 0.0f, 1.0f, col0, col1);
     b = (h8 & ~1) + (y + h) * 2;
     NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, (y + h) << 3,
@@ -1221,7 +1226,7 @@ static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, 
                   (int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, ((y + h + h8) << 3) - 8, 0x80000000,
                   uimtls[UIMTL_SOLID]);
     HSVtoRGB(cp->h, cp->s, cp->v, &r, &g, &bl);
-    col0 = (((((char)0x80 << 8) | (int)(r * 255.0f)) << 8 | (int)(g * 255.0f)) << 8) | (int)(bl * 255.0f);
+    col0 = ((((((char)0x80 << 8) + (int)(r * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(bl * 255.0f);
     eduiRenderGradBar(x, y + h + h8, w, h8, 0.0f, 1.0f, col0, col0);
     return w;
 }
@@ -1348,13 +1353,12 @@ static int eduicbRenderTexturePick(EDUIMENU *menu, EDUIITEM *item, int x, int y,
     tp = (EDUIITEM_TEXTUREPICK *)item;
     item->xp = x;
     item->yp = y;
-    th = tw = 1.0 / tp->zoom;
     tx = tp->x[tp->which] - 0.5 / tp->zoom;
     ty = tp->y[tp->which] - 0.5 / tp->zoom;
-    tx = MAX(0.0f, tx);
-    tx = MIN(1.0f - tw, tx);
-    ty = MAX(0.0f, ty);
-    ty = MIN(1.0f - th, ty);
+    tw = 1.0 / tp->zoom;
+    th = 1.0 / tp->zoom;
+    tx = MIN(1.0f - tw, MAX(0.0f, tx));
+    ty = MIN(1.0f - th, MAX(0.0f, ty));
     for (i = 0; i < 2; i++) {
         ox[i] = (tp->x[i] - tx) / tw;
         ox[i] = MIN(1.0f, MAX(0.0f, ox[i]));
@@ -1621,7 +1625,7 @@ int eduiItemRender(EDUIITEM *item, EDUIMENU *menu, int x, int y, int w, int sel)
         NuRndrLineRect2di((x + 1) << 4, y << 3, (item_width << 4) - 16, h * 8 - 8, 0x80ffffff,
                           uimtls[UIMTL_SOLID]);
     }
-    eduiDrawDisabled(item, x, y, w, h);
+    eduiDrawDisabled(item, x, w, h, y);
     return h;
 }
 
@@ -1997,147 +2001,149 @@ static void eduiAddTextPickEnt(EDUIMENU *m, EDUIITEM *i) {
 // FUNCTION: BIONICLE 0x4fb510
 static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
     EDUIITEM_TEXTPICK *tp;
-    int up_pressed;
     int down_pressed;
+    int up_pressed;
     int left_pressed;
     int right_pressed;
     int n;
 
     tp = (EDUIITEM_TEXTPICK *)item;
-    up_pressed = 0;
-    down_pressed = 0;
-    left_pressed = 0;
-    right_pressed = 0;
-    if (tp->active == 0) {
-        if (pad->paddata_db & 0x40) {
-            eduiAddTextPickEnt(m, item);
-        }
-        return 0;
-    }
-    if (pad->paddata_db & 0x1000) {
-        up_pressed = 1;
-        tp_up_rept = 20.0f;
-    }
-    if ((pad->paddata & 0x1000) && tp_up_rept > 0.0f) {
-        tp_up_rept = tp_up_rept - frametime;
-        if (tp_up_rept <= 0.0f) {
+    if (tp->active != 0) {
+        up_pressed = 0;
+        down_pressed = 0;
+        left_pressed = 0;
+        right_pressed = 0;
+        if (pad->paddata_db & 0x1000) {
             up_pressed = 1;
-            tp_up_rept = 0.16666667f;
+            tp_up_rept = 20.0f;
         }
-    }
-    if (pad->paddata_db & 0x4000) {
-        down_pressed = 1;
-        tp_down_rept = 20.0f;
-    }
-    if ((pad->paddata & 0x4000) && tp_down_rept > 0.0f) {
-        tp_down_rept = tp_down_rept - frametime;
-        if (tp_down_rept <= 0.0f) {
+        if ((pad->paddata & 0x1000) && tp_up_rept > 0.0f) {
+            tp_up_rept = tp_up_rept - frametime;
+            if (tp_up_rept <= 0.0f) {
+                up_pressed = 1;
+                tp_up_rept = 0.16666667f;
+            }
+        }
+        if (pad->paddata_db & 0x4000) {
             down_pressed = 1;
-            tp_down_rept = 0.16666667f;
+            tp_down_rept = 20.0f;
         }
-    }
-    if (pad->paddata_db & 0x8000) {
-        left_pressed = 1;
-        tp_left_rept = 20.0f;
-    }
-    if ((pad->paddata & 0x8000) && tp_left_rept > 0.0f) {
-        tp_left_rept = tp_left_rept - frametime;
-        if (tp_left_rept <= 0.0f) {
+        if ((pad->paddata & 0x4000) && tp_down_rept > 0.0f) {
+            tp_down_rept = tp_down_rept - frametime;
+            if (tp_down_rept <= 0.0f) {
+                down_pressed = 1;
+                tp_down_rept = 0.16666667f;
+            }
+        }
+        if (pad->paddata_db & 0x8000) {
             left_pressed = 1;
-            tp_left_rept = 0.16666667f;
+            tp_left_rept = 20.0f;
         }
-    }
-    if (pad->paddata_db & 0x2000) {
-        right_pressed = 1;
-        tp_right_rept = 20.0f;
-    }
-    if ((pad->paddata & 0x2000) && tp_right_rept > 0.0f) {
-        tp_right_rept = tp_right_rept - frametime;
-        if (tp_right_rept <= 0.0f) {
+        if ((pad->paddata & 0x8000) && tp_left_rept > 0.0f) {
+            tp_left_rept = tp_left_rept - frametime;
+            if (tp_left_rept <= 0.0f) {
+                left_pressed = 1;
+                tp_left_rept = 0.16666667f;
+            }
+        }
+        if (pad->paddata_db & 0x2000) {
             right_pressed = 1;
-            tp_right_rept = 0.16666667f;
+            tp_right_rept = 20.0f;
         }
-    }
-    if (down_pressed) {
-        tp->y++;
-        if (tp->y > (tp->clipbuffer ? 5 : 3)) {
-            tp->y = 0;
-        }
-    }
-    if (up_pressed) {
-        tp->y--;
-        if (tp->y < 0) {
-            tp->y = tp->clipbuffer ? 5 : 3;
-        }
-    }
-    if (left_pressed && tp->y < 4) {
-        tp->x--;
-        if (tp->x < 0) {
-            tp->x = NuStrLen(textrow[tp->y]) - 1;
-        }
-    }
-    if (right_pressed && tp->y < 4) {
-        tp->x++;
-        if (tp->x >= NuStrLen(textrow[tp->y])) {
-            tp->x = 0;
-        }
-    }
-    if ((pad->paddata & 0xc) == 0xc) {
-        tp->curpos = 0;
-        tp->buff[0] = 0;
-        if (tp->clipbuffer && TextPickCopyBuffer[0]) {
-            NuStrNCpy(tp->buff, TextPickCopyBuffer, tp->maxlen - 1);
-            tp->buff[tp->maxlen - 1] = 0;
-            tp->curpos = NuStrLen(tp->buff);
-        }
-    }
-    if ((pad->paddata & 3) == 3 && tp->clipbuffer) {
-        NuStrNCpy(TextPickCopyBuffer, tp->buff, 64);
-        tp->buff[63] = 0;
-    }
-    if (pad->paddata_db & 4) {
-        tp->curpos = MAX(tp->curpos - 1, 0);
-    }
-    if (pad->paddata_db & 8) {
-        tp->curpos = MIN(tp->curpos + 1, NuStrLen(tp->buff));
-    }
-    if ((pad->paddata_db & 0x40) && NuStrLen(tp->buff) < tp->maxlen) {
-        if (tp->curpos < 256) {
-            for (n = 255; n > tp->curpos; n--) {
-                tp->buff[n] = tp->buff[n - 1];
+        if ((pad->paddata & 0x2000) && tp_right_rept > 0.0f) {
+            tp_right_rept = tp_right_rept - frametime;
+            if (tp_right_rept <= 0.0f) {
+                right_pressed = 1;
+                tp_right_rept = 0.16666667f;
             }
         }
-        tp->buff[tp->curpos] = textrow[tp->y][tp->x];
-        tp->curpos++;
-    }
-    if ((pad->paddata_db & 0x80) && tp->curpos != 0) {
-        n = tp->curpos;
-        tp->curpos--;
-        if (tp->buff[n] == 0) {
-            tp->buff[n - 1] = 0;
-        } else {
-            for (n = tp->curpos; n < 255; n++) {
-                tp->buff[n] = tp->buff[n + 1];
+        if (down_pressed) {
+            tp->y++;
+            if (tp->y > (tp->clipbuffer ? 5 : 3)) {
+                tp->y = 0;
             }
         }
-    }
-    if ((pad->paddata_db & 0x10) && tp->OnEnter) {
-        tp->OnEnter(m, item, pad->paddata);
-    }
-    if (pad->paddata_db & 0x20) {
-        if (textrow[1] == textcaps[1]) {
-            textrow[0] = textlow[0];
-            textrow[1] = textlow[1];
-            textrow[2] = textlow[2];
-            textrow[3] = textlow[3];
-        } else {
-            textrow[1] = textcaps[1];
-            textrow[0] = textcaps[0];
-            textrow[2] = textcaps[2];
-            textrow[3] = textcaps[3];
+        if (up_pressed) {
+            tp->y--;
+            if (tp->y < 0) {
+                tp->y = tp->clipbuffer ? 5 : 3;
+            }
         }
+        if (left_pressed && tp->y < 4) {
+            tp->x--;
+            if (tp->x < 0) {
+                tp->x = NuStrLen(textrow[tp->y]) - 1;
+            }
+        }
+        if (right_pressed && tp->y < 4) {
+            tp->x++;
+            if (tp->x >= strlen(textrow[tp->y])) {
+                tp->x = 0;
+            }
+        }
+        if ((pad->paddata & 0xc) == 0xc) {
+            tp->curpos = 0;
+            tp->buff[0] = 0;
+            if (tp->clipbuffer && TextPickCopyBuffer[0]) {
+                NuStrNCpy(tp->buff, TextPickCopyBuffer, tp->maxlen - 1);
+                tp->buff[tp->maxlen - 1] = 0;
+                tp->curpos = NuStrLen(tp->buff);
+            }
+        }
+        if ((pad->paddata & 3) == 3 && tp->clipbuffer) {
+            NuStrNCpy(TextPickCopyBuffer, tp->buff, 64);
+            tp->buff[63] = 0;
+        }
+        if (pad->paddata_db & 4) {
+            tp->curpos = (tp->curpos - 1 < 0) ? 0 : tp->curpos - 1;
+        }
+        if (pad->paddata_db & 8) {
+            tp->curpos = MIN(NuStrLen(tp->buff), tp->curpos + 1);
+        }
+        if ((pad->paddata_db & 0x40) && NuStrLen(tp->buff) < tp->maxlen) {
+            if (tp->curpos < 256) {
+                n = 255;
+                do {
+                    tp->buff[n] = tp->buff[n - 1];
+                    n--;
+                } while (n > tp->curpos);
+            }
+            tp->buff[tp->curpos] = textrow[tp->y][tp->x];
+            tp->curpos++;
+        }
+        if ((pad->paddata_db & 0x80) && tp->curpos != 0) {
+            n = tp->curpos;
+            tp->curpos--;
+            if (tp->buff[n] == 0) {
+                tp->buff[n - 1] = 0;
+            } else {
+                for (n = tp->curpos; n < 255; n++) {
+                    tp->buff[n] = tp->buff[n + 1];
+                }
+            }
+        }
+        if ((pad->paddata_db & 0x10) && tp->OnEnter) {
+            tp->OnEnter(m, item, pad->paddata);
+        }
+        if (pad->paddata_db & 0x20) {
+            if (textrow[1] == textcaps[1]) {
+                textrow[0] = textlow[0];
+                textrow[1] = textlow[1];
+                textrow[2] = textlow[2];
+                textrow[3] = textlow[3];
+            } else {
+                textrow[1] = textcaps[1];
+                textrow[0] = textcaps[0];
+                textrow[2] = textcaps[2];
+                textrow[3] = textcaps[3];
+            }
+        }
+        return 1;
     }
-    return 1;
+    if (pad->paddata_db & 0x40) {
+        eduiAddTextPickEnt(m, item);
+    }
+    return 0;
 }
 
 /* Gradient picker's add button: adds a stage between the picked one and the next, and

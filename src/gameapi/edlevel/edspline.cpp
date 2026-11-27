@@ -36,6 +36,38 @@ struct Pt4 {
     float w;
 };
 
+/* VuVec::Magnitude expanded in place (MSVC 7.1 never inlines a function holding __asm); w is
+ * not summed. */
+#define VU_MAGNITUDE_OF(expr, result) \
+    { \
+        const VuVec &r_ = (expr); \
+        VuVec *vp_ = (VuVec *)&r_; \
+        __asm mov eax, vp_ \
+        __asm movaps xmm0, [eax] \
+        __asm mulps xmm0, xmm0 \
+        __asm movaps xmm1, xmm0 \
+        __asm shufps xmm1, xmm1, 0x55 \
+        __asm addss xmm0, xmm1 \
+        __asm movhlps xmm1, xmm0 \
+        __asm addss xmm0, xmm1 \
+        __asm sqrtss xmm0, xmm0 \
+        __asm movss result, xmm0 \
+    }
+#define VU_MAGNITUDE(vec, result) \
+    { \
+        VuVec *vp_ = &(vec); \
+        __asm mov eax, vp_ \
+        __asm movaps xmm0, [eax] \
+        __asm mulps xmm0, xmm0 \
+        __asm movaps xmm1, xmm0 \
+        __asm shufps xmm1, xmm1, 0x55 \
+        __asm addss xmm0, xmm1 \
+        __asm movhlps xmm1, xmm0 \
+        __asm addss xmm0, xmm1 \
+        __asm sqrtss xmm0, xmm0 \
+        __asm movss result, xmm0 \
+    }
+
 /* The spline editor (gameapi/edlevel/edspline.cpp on the PS2): the editor for the
  * level's splines, each a chain of knots with two handles (a Bezier spline) or just the
  * knots (step under 0.1: a polyline), and the points generated along them. */
@@ -123,37 +155,26 @@ void SplineEditor::Initialise(VARIPTR &mem, VARIPTR &end, int editmode) {
 /* The length of a Bezier segment: halves it (de Casteljau) until it is nearly straight. */
 // FUNCTION: BIONICLE 0x5293d0
 float SplineEditor::BezierLineLength(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2) {
-    VuVec a;
-    VuVec b;
-    VuVec c;
-    VuVec ab;
-    VuVec bc;
-    VuVec abc;
-    VuVec d;
-    VuVec mid;
-    VuVec q;
     float len;
     float l1;
+    VuVec pnts[6];
 
-    a = (*c1 + *c2) * 0.5f;
-    b = (*p1 + *c1) * 0.5f;
-    c = (*p2 + *c2) * 0.5f;
-    ab = (b + a) * 0.5f;
-    bc = (c + a) * 0.5f;
-    abc = (ab + bc) * 0.5f;
-    d = (*p1 + *p2) * 0.5f - abc;
-    len = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    pnts[0] = (*c1 + *c2) * 0.5f;
+    pnts[1] = (*p1 + *c1) * 0.5f;
+    pnts[2] = (*p2 + *c2) * 0.5f;
+    pnts[3] = (pnts[1] + pnts[0]) * 0.5f;
+    pnts[4] = (pnts[2] + pnts[0]) * 0.5f;
+    pnts[5] = (pnts[4] + pnts[3]) * 0.5f;
+    VU_MAGNITUDE_OF((*p1 + *p2) * 0.5f - pnts[5], len);
     if (len >= Tolerance && BezierLengthDepth < 2) {
         BezierLengthDepth++;
-        q = ab;
-        mid = abc;
-        l1 = BezierLineLength(p1, &b, &mid, &q);
-        len = BezierLineLength(&mid, &bc, p2, &c);
+        l1 = BezierLineLength(p1, &pnts[1], &pnts[5], &pnts[3]);
+        len = BezierLineLength(&pnts[5], &pnts[4], p2, &pnts[2]);
         BezierLengthDepth--;
         return len + l1;
     }
-    return (float)sqrt((p1->x - p2->x) * (p1->x - p2->x) + (p1->y - p2->y) * (p1->y - p2->y) +
-                       (p1->z - p2->z) * (p1->z - p2->z));
+    VU_MAGNITUDE_OF(*p1 - *p2, len);
+    return len;
 }
 
 // FUNCTION: BIONICLE 0x5299f0
@@ -415,48 +436,54 @@ static void SelectPoint(VuVec *pos) {
     float nearest;
     float dist;
     EdKnot *knot;
+    VuVec a;
+    VuVec d;
 
-    splineIx = knotIx = cpIx = -1;
+    splineIx = -1;
+    knotIx = -1;
+    cpIx = -1;
     nearest = 3.4028235e38f;
     for (i = 0; i < theSplineEditor.numSplines; i++) {
         n = theSplineEditor.Splines[i].numKnots;
         for (j = 0; j < n; j++) {
             knot = &theSplineEditor.Splines[i].knots[j];
-            VuVec a(knot->cp[0].x, 0.0f, knot->cp[0].z);
-            VuVec d = a - *pos;
+            a.Set(knot->cp[0].x, 0.0f, knot->cp[0].z);
+            d = a - *pos;
             dist = d.Dot(d);
             if (dist < nearest) {
-                splineIx = i;
-                cpIx = 0;
-                knotIx = j;
                 nearest = dist;
+                splineIx = i;
+                knotIx = j;
+                cpIx = 0;
             }
             if (j != 0) {
-                VuVec a(knot->cp[1].x, 0.0f, knot->cp[1].z);
-                VuVec d = a - *pos;
+                a.Set(knot->cp[1].x, 0.0f, knot->cp[1].z);
+                d = a - *pos;
                 dist = d.Dot(d);
                 if (dist < nearest) {
-                    splineIx = i;
-                    cpIx = 1;
-                    knotIx = j;
                     nearest = dist;
+                    splineIx = i;
+                    knotIx = j;
+                    cpIx = 1;
                 }
             }
             if (j != n - 1) {
-                VuVec a(knot->cp[2].x, 0.0f, knot->cp[2].z);
-                VuVec d = a - *pos;
+                a.Set(knot->cp[2].x, 0.0f, knot->cp[2].z);
+                d = a - *pos;
                 dist = d.Dot(d);
                 if (dist < nearest) {
-                    splineIx = i;
-                    cpIx = 2;
-                    knotIx = j;
                     nearest = dist;
+                    splineIx = i;
+                    knotIx = j;
+                    cpIx = 2;
                 }
             }
         }
     }
     if (NuFsqrt(nearest) > theLevelEditor.Settings.Range) {
-        splineIx = knotIx = cpIx = -1;
+        splineIx = -1;
+        knotIx = -1;
+        cpIx = -1;
     }
 }
 
@@ -760,13 +787,12 @@ int SplineEditor::BezierLinePos(VuVec *pos, VuVec *p1, VuVec *c1, VuVec *p2, VuV
     t = 0.5f;
     dt = 0.25f;
     do {
-        u = 1.0f - t;
-        a = *c2 * u + *c1 * t;
-        b = *c1 * u + *p1 * t;
-        c = *p2 * u + *c2 * t;
-        ab = a * u + b * t;
-        bc = c * u + a * t;
-        abc = bc * u + ab * t;
+        a = *c2 * (1.0f - t) + *c1 * t;
+        b = *c1 * (1.0f - t) + *p1 * t;
+        c = *p2 * (1.0f - t) + *c2 * t;
+        ab = a * (1.0f - t) + b * t;
+        bc = c * (1.0f - t) + a * t;
+        abc = bc * (1.0f - t) + ab * t;
         abc.w = 1.0f;
         len = BezierLineLength(p1, &b, &abc, &ab);
         err = dist - len;
@@ -1132,9 +1158,9 @@ void SplineEditor::Process(EdInputContext &Input) {
     VuVec delta;
     VuVec cps[3];
     EdBSpline *spline;
+    int buttons;
     int pressed;
     int released;
-    int buttons;
     int i;
     int kx;
 
