@@ -503,6 +503,7 @@ void EdSpecialObjectControl::Process(EdInputContext &Input) {
     NUHSPECIAL min_obj;
     NUGSCN *Scene;
     NUVEC *p;
+    VuVec pos;
     VuVec dv;
     VuVec min_pos;
     float radius;
@@ -510,7 +511,6 @@ void EdSpecialObjectControl::Process(EdInputContext &Input) {
     int RadiusCheck;
     int i;
     int num;
-    VuVec v;
     float fMagSqr;
     float f;
     char text[128];
@@ -523,21 +523,19 @@ void EdSpecialObjectControl::Process(EdInputContext &Input) {
     for (i = 0; i < num; i++) {
         NuGScnGetSpecial(&obj, Scene, i);
         p = NuSpecialGetPos(&obj);
-        v.x = p->x;
-        v.y = p->y;
-        v.z = p->z;
-        dv.x = Input.CursorPos.x - v.x;
-        dv.y = Input.CursorPos.y - v.y;
-        dv.z = Input.CursorPos.z - v.z;
+        pos.x = p->x;
+        pos.y = p->y;
+        pos.z = p->z;
+        dv = Input.CursorPos - pos;
         fMagSqr = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
         if (fMagSqr < min_dist2) {
             min_dist2 = fMagSqr;
             min_obj = obj;
-            min_pos = v;
+            min_pos = pos;
         }
     }
     if (NuSpecialExistsFn(&min_obj) && RadiusCheck) {
-        NuSpecialGetRadius(&min_obj, (NUVEC *)&v, &radius);
+        NuSpecialGetRadius(&min_obj, (NUVEC *)&pos, &radius);
         f = NuFsqrt(min_dist2);
         if (f > radius) {
             NuSpecialClear(&min_obj);
@@ -722,6 +720,7 @@ void EdSpecialObjectNameControl::Process(EdInputContext &Input) {
     NUHSPECIAL min_obj;
     NUGSCN *Scene;
     NUVEC *p;
+    VuVec pos;
     VuVec dv;
     VuVec min_pos;
     float radius;
@@ -729,7 +728,6 @@ void EdSpecialObjectNameControl::Process(EdInputContext &Input) {
     int RadiusCheck;
     int i;
     int num;
-    VuVec v;
     float fMagSqr;
     float f;
     char text[128];
@@ -742,21 +740,19 @@ void EdSpecialObjectNameControl::Process(EdInputContext &Input) {
     for (i = 0; i < num; i++) {
         NuGScnGetSpecial(&obj, Scene, i);
         p = NuSpecialGetPos(&obj);
-        v.x = p->x;
-        v.y = p->y;
-        v.z = p->z;
-        dv.x = Input.CursorPos.x - v.x;
-        dv.y = Input.CursorPos.y - v.y;
-        dv.z = Input.CursorPos.z - v.z;
+        pos.x = p->x;
+        pos.y = p->y;
+        pos.z = p->z;
+        dv = Input.CursorPos - pos;
         fMagSqr = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
         if (fMagSqr < min_dist2) {
             min_dist2 = fMagSqr;
             min_obj = obj;
-            min_pos = v;
+            min_pos = pos;
         }
     }
     if (NuSpecialExistsFn(&min_obj) && RadiusCheck) {
-        NuSpecialGetRadius(&min_obj, (NUVEC *)&v, &radius);
+        NuSpecialGetRadius(&min_obj, (NUVEC *)&pos, &radius);
         f = NuFsqrt(min_dist2);
         if (f > radius) {
             NuSpecialClear(&min_obj);

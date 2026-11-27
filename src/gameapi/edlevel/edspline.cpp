@@ -155,8 +155,8 @@ void SplineEditor::Initialise(VARIPTR &mem, VARIPTR &end, int editmode) {
 /* The length of a Bezier segment: halves it (de Casteljau) until it is nearly straight. */
 // FUNCTION: BIONICLE 0x5293d0
 float SplineEditor::BezierLineLength(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2) {
-    float len;
     float l1;
+    float len;
     VuVec pnts[6];
 
     pnts[0] = (*c1 + *c2) * 0.5f;
@@ -169,9 +169,9 @@ float SplineEditor::BezierLineLength(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2)
     if (len >= Tolerance && BezierLengthDepth < 2) {
         BezierLengthDepth++;
         l1 = BezierLineLength(p1, &pnts[1], &pnts[5], &pnts[3]);
-        len = BezierLineLength(&pnts[5], &pnts[4], p2, &pnts[2]);
+        l1 += BezierLineLength(&pnts[5], &pnts[4], p2, &pnts[2]);
         BezierLengthDepth--;
-        return len + l1;
+        return l1;
     }
     VU_MAGNITUDE_OF(*p1 - *p2, len);
     return len;

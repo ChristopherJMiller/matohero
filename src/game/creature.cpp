@@ -1844,7 +1844,6 @@ __inline int Creature::IsFrozenInline() {
 
 // FUNCTION: BIONICLE 0x40cab0
 void Creature::UpdateTargVel() {
-    VuVec Vel;
     VuVec v;
 
     if (IsFrozenInline() != 0) {
@@ -1854,10 +1853,10 @@ void Creature::UpdateTargVel() {
         TargVel.w = 1.0f;
     } else {
         v = GetPos() - TERRCHAR(this).OldPos;
-        Vel.x = DAT_0069a9e0 * v.x;
-        Vel.y = DAT_0069a9e0 * v.y;
-        Vel.z = DAT_0069a9e0 * v.z;
-        NewSeekHalfLife(&TargVel, &Vel, CALCPOW_0_1f);
+        v.x *= DAT_0069a9e0;
+        v.y *= DAT_0069a9e0;
+        v.z *= DAT_0069a9e0;
+        NewSeekHalfLife(&TargVel, &v, CALCPOW_0_1f);
     }
 }
 

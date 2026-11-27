@@ -103,7 +103,6 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
             d3dVBUnlock(pc_offscreen_vb);
         } else {
             d3dVBLock(0, 0, &data, 0x2000, pc_offscreen_vb);
-            out = (NUVEC *)data;
             off = 0;
             for (vtx = 0; vtx < item->unknown_20->nverts; vtx++) {
                 NUVEC sum;
@@ -116,8 +115,8 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
                 for (t = 0; t < n; t++) {
                     BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t, (NURNDRBLEND *)item->unknown_28, off)
                 }
-                *out = sum;
-                out++;
+                *(NUVEC *)data = sum;
+                data = (NUVEC *)data + 1;
                 off += 0xc;
             }
             d3dVBUnlock(pc_offscreen_vb);

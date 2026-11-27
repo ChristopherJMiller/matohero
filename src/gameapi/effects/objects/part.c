@@ -834,7 +834,6 @@ void UpdateParts(float frametime) {
     PART *part;
     int i;
     int j;
-    int key;
     int ang;
     float dt;
 
@@ -906,6 +905,7 @@ kill:
                         }
                         if (part->gdeb_impact != -1) {
                             NUMTX orient;
+                            int key;
 
                             key = -1;
                             NuMtxCopy(&orient, &numtx_identity);
