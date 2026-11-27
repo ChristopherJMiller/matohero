@@ -775,15 +775,13 @@ int WeaponResidentManager::UnloadSlot6() {
 
 // FUNCTION: BIONICLE 0x4242d0
 int WeaponResidentManager::Unload(int Slot) {
-    PERMWEAP *Perm;
     BULLETDEF *Bullet;
 
     if (Slot < 0 || Slot > 6) {
         return 0;
     }
-    Perm = &PermWeap[Slot];
-    if (Perm->CurrentAttrib != NULL) {
-        Bullet = TheWeaponManager->GetBulletDef(Perm->CurrentAttrib->BulletType);
+    if (PermWeap[Slot].CurrentAttrib != NULL) {
+        Bullet = TheWeaponManager->GetBulletDef(PermWeap[Slot].CurrentAttrib->BulletType);
         if (Bullet != NULL) {
             if (Bullet->BeamVfx >= 0) {
                 ClearVFXCutscene(Bullet->BeamVfx, Slot);
@@ -799,14 +797,14 @@ int WeaponResidentManager::Unload(int Slot) {
             }
         }
     }
-    if (Perm->CharInst != NULL) {
-        charbaseFreeInst(Perm->CharInst);
-        Perm->CharInst = NULL;
+    if (PermWeap[Slot].CharInst != NULL) {
+        charbaseFreeInst(PermWeap[Slot].CharInst);
+        PermWeap[Slot].CharInst = NULL;
     }
-    if (Perm->CurrentAttrib != NULL && SafeCharBaseCloseCharDef(Perm->CurrentAttrib->CharDef) == 0) {
-        Perm->CurrentAttrib = NULL;
+    if (PermWeap[Slot].CurrentAttrib != NULL && SafeCharBaseCloseCharDef(PermWeap[Slot].CurrentAttrib->CharDef) == 0) {
+        PermWeap[Slot].CurrentAttrib = NULL;
     }
-    if (Perm->CurrentAttrib == NULL && Perm->CharInst == NULL) {
+    if (PermWeap[Slot].CurrentAttrib == NULL && PermWeap[Slot].CharInst == NULL) {
         return 1;
     }
     return 0;
@@ -1266,29 +1264,27 @@ void CharacterResidentManager::UpdatePermCreatures() {
 void WeaponResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadManager *_Parent) {
     int i;
     char Name[32];
-    PERMWEAP *p;
 
     Parent = _Parent;
     for (i = 0; i < 7; i++) {
-        p = &PermWeap[i];
-        if (Game.WeapPermMemSize[i] == 0) {
-            p->BufferStart.intaddr = 0;
-        } else {
+        if (Game.WeapPermMemSize[i] != 0) {
             // STRING: BIONICLE 0x5c99b4
             sprintf(Name, "Perm Buff %d", i);
             Game.MemWatchStart(Name);
-            p->BufferStart.intaddr = (Buffer->intaddr + 15) & ~15;
+            PermWeap[i].BufferStart.intaddr = (Buffer->intaddr + 15) & ~15;
             Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
             Buffer->intaddr += Game.WeapPermMemSize[i];
             Game.MemWatchStop();
+        } else {
+            PermWeap[i].BufferStart.intaddr = 0;
         }
-        p->BufferEnd.intaddr = Buffer->intaddr;
-        p->BufferPntr = p->BufferStart;
-        p->CharInst = NULL;
-        p->RequestAttrib = NULL;
-        p->CurrentAttrib = NULL;
-        p->MemUsed = 0;
-        p->MaxMemUsed = 0;
+        PermWeap[i].BufferEnd.intaddr = Buffer->intaddr;
+        PermWeap[i].BufferPntr = PermWeap[i].BufferStart;
+        PermWeap[i].CharInst = NULL;
+        PermWeap[i].RequestAttrib = NULL;
+        PermWeap[i].CurrentAttrib = NULL;
+        PermWeap[i].MemUsed = 0;
+        PermWeap[i].MaxMemUsed = 0;
     }
     // STRING: BIONICLE 0x5c99a0
     Game.MemWatchStart("Weapon cut stuff");

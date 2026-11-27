@@ -3463,6 +3463,7 @@ ACT(SetReturnToState) {
             }
         }
         processor->returnToState = state;
+        return 1;
     }
     return 1;
 }

@@ -1507,7 +1507,7 @@ void GUI_DrawGoldCanChris(GUIWindow *caller, GUINamed *param) {
                 break;
             }
             width = GoldScale[i] * caller->w;
-            height = GoldScale[i] * caller->h;
+            height = caller->h * GoldScale[i];
             xOffset = -SafeDivInline(width - caller->w, 2.0f);
             yOffset = -SafeDivInline(height - caller->h, 2.0f);
             theGuiMaker->DrawBox(xOffset + GoldOffset[i][0], yOffset + GoldOffset[i][1], width, height, 0.0f, 0.0f, 1.0f,
@@ -1646,12 +1646,10 @@ void GUI_ToggleVibration(GUIWindow *caller, GUINamed *param) {
             ((void (*)(int, int))NuEmptyFolded)(0, 0);
             ((void (*)(int, NUPAD *))NuEmptyFolded)(0, jpad[0]);
             ((void (*)(NUPAD *, float, int, int, int))NuEmptyFolded)(jpad[0], 0.1f, 0, 0, 0);
-            TheProfile.Preferences.Vibration = (char)button->slider_value;
-            return;
         } else {
             button->slider_value = 0;
-            TheProfile.Preferences.Vibration = (char)button->slider_value;
         }
+        TheProfile.Preferences.Vibration = (char)button->slider_value;
     }
 }
 

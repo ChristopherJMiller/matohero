@@ -86,7 +86,6 @@ static void DebrisMtxRotateZ(NUMTX *m, NUANG a) {
 int SolveQuadratic(float a, float b, float c, float *t1, float *t2) {
     float disc;
     float bb;
-    float r;
 
     if (a == 0.0f) {
         if (b != 0.0f) {
@@ -102,14 +101,16 @@ int SolveQuadratic(float a, float b, float c, float *t1, float *t2) {
         return 0;
     }
     if (disc == bb) {
-        r = -(b / (a + a));
-        *t2 = r;
-        *t1 = r;
+        a = -(b / (a + a));
+        *t2 = a;
+        *t1 = a;
         return 1;
     }
-    r = NuFsqrt(bb - disc);
-    *t1 = (-b - r) / (a + a);
-    *t2 = (r - b) / (a + a);
+    bb = bb - disc;
+    bb = NuFsqrt(bb);
+    a = a + a;
+    *t1 = (-b - bb) / a;
+    *t2 = (bb - b) / a;
     return 1;
 }
 

@@ -453,8 +453,8 @@ static float Condition_CanSeeOpponent(AISYS *aisys, AISCRIPTPROCESS *processor, 
 
     if (ai != NULL && ai->apiobj != NULL) {
         cr = AI_CREATURE(ai);
-        if (cr->Opponent != NULL && theCreatureManager->GotLOS(cr, cr->Opponent)) {
-            return 1.0f;
+        if (cr->Opponent != NULL) {
+            return theCreatureManager->GotLOS(cr, cr->Opponent) ? 1.0f : 0.0f;
         }
     }
     return 0.0f;
@@ -1532,10 +1532,10 @@ GAMEACT(AttachTo) {
         if (c != NULL) {
             name = c + NuStrLen("name=");
         }
-        if (name == NULL) {
-            cr->AttachedTo = NULL;
-        } else {
+        if (name != NULL) {
             cr->AttachedTo = theCreatureManager->FindNamedCreature(name);
+        } else {
+            cr->AttachedTo = NULL;
         }
     }
     return 1;

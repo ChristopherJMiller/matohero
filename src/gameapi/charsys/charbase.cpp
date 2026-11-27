@@ -3682,16 +3682,13 @@ int charbaseIteratePOIData(CHARDEF *cd, charpoifn *handler, CHARITERATOR *i, voi
     CHARANIMENTRY *e;
     CHARANIMPOIINFO *poi;
 
-    if (i->global_ix < cd->global_poi_cnt) {
-        do {
-            poi = &cd->activepoi_base[i->global_ix];
-            if (poi->handler >= 0 && char_anim_poidatahandlers[poi->handler].ChannelFn == handler) {
-                *rv = poi->data;
-                i->global_ix++;
-                return 1;
-            }
+    for (; i->global_ix < cd->global_poi_cnt; i->global_ix++) {
+        poi = &cd->activepoi_base[i->global_ix];
+        if (poi->handler >= 0 && char_anim_poidatahandlers[poi->handler].ChannelFn == handler) {
+            *rv = poi->data;
             i->global_ix++;
-        } while (i->global_ix < cd->global_poi_cnt);
+            return 1;
+        }
     }
     if (i->group_ix < cd->anim_group_cnt) {
         do {
