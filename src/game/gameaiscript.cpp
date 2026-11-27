@@ -2020,8 +2020,8 @@ GAMEACT(SetForceShieldInvisible) {
     return 1;
 }
 
-// FUNCTION: BIONICLE 0x44a050
 /* cr and vfx are left uninitialised as in the original (a script without creature= or vfx= reads garbage there). */
+// FUNCTION: BIONICLE 0x44a050
 GAMEACT(CreateVisual) {
     Creature *cr;
     char *vfx;

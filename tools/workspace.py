@@ -430,8 +430,13 @@ def check_and_commit(main, st, record, state, args):
     git("add", "-A", "--", "src", "tools", "docs", cwd=st)
     print(f"checking {branch} ({state['tip'][:7]}) in {st}:", flush=True)
     print("  dupcheck...", flush=True)
-    old = {key for _, key, _, _ in dupcheck.problems(dupcheck.annotations(dupcheck.rev_files("HEAD", st)))}
-    found = [p for p in dupcheck.problems(dupcheck.annotations(dupcheck.tree_files(st))) if p[1] not in old]
+    # Pass the alert lists too: without them a marker reccmp's parser rejects (which drops a
+    # function from the report) passed the merge unnoticed.
+    old_alerts, new_alerts = [], []
+    old = {key for _, key, _, _ in dupcheck.problems(
+        dupcheck.annotations(dupcheck.rev_files("HEAD", st), old_alerts), old_alerts)}
+    found = [p for p in dupcheck.problems(dupcheck.annotations(dupcheck.tree_files(st), new_alerts), new_alerts)
+             if p[1] not in old]
     if any(p[0] == "error" for p in found):
         dupcheck.report(found)
         print(f"annotation collisions{fail}")

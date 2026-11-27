@@ -3,8 +3,8 @@
 
   tools/regress.py before.json after.json
 
-Prints functions that lost an exact match (<), dropped in similarity (-), newly matched
-exactly (>) or improved (+). Exits 1 if anything got worse, so a loop iteration can't miss
+Prints functions that lost an exact match (<), dropped in similarity (-), left the report
+(!), newly matched exactly (>) or improved (+). Exits 1 if anything got worse, so a loop iteration can't miss
 a regression that isn't a lost 100% (e.g. 97% -> 60%)."""
 import json
 import sys
@@ -53,6 +53,12 @@ def main():
         name, old = before.get(addr, (None, None))
         new_name, new = after.get(addr, (None, None))
         name = new_name or name
+        if old is not None and new is None:
+            # Usually a broken marker (a comment between `// FUNCTION:` and the function made
+            # reccmp drop `Action_CreateVisual` unnoticed): count it as a regression.
+            print(f"! {addr} {name} {old:.2%} -> gone from the report")
+            worse = True
+            continue
         if old is None or new is None:
             continue
         if addr in identical and new < old:
