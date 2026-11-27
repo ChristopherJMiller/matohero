@@ -338,6 +338,7 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
     float cornerPointY;
     int triPoints[6];
     float triUV[6];
+    float uoff, voff;
     int i;
 
     if (segment->numPoints > 0) {
@@ -383,25 +384,25 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
             triPoints[3] = (int)rndrPoints[i * 2 + 1];
             triPoints[4] = (int)rndrPoints[i * 2 + 2];
             triPoints[5] = (int)rndrPoints[i * 2 + 3];
-            if (x1 == 0.0f) {
-                triUV[0] = 1.0f - x2 / realWidth;
-                triUV[2] = segment->coord[i].x / realWidth + triUV[0];
-                triUV[4] = segment->coord[i + 1].x / realWidth + triUV[0];
-                triUV[0] = centrePoint.x / realWidth + triUV[0];
-            } else {
+            if (x1 != 0.0f) {
                 triUV[0] = (centrePoint.x - x1) / realWidth;
                 triUV[2] = (segment->coord[i].x - x1) / realWidth;
                 triUV[4] = (segment->coord[i + 1].x - x1) / realWidth;
-            }
-            if (y1 == 0.0f) {
-                triUV[1] = 1.0f - y2 / realHeight;
-                triUV[3] = segment->coord[i].y / realWidth + triUV[1];
-                triUV[5] = segment->coord[i + 1].y / realWidth + triUV[1];
-                triUV[1] = centrePoint.y / realWidth + triUV[1];
             } else {
+                uoff = 1.0f - x2 / realWidth;
+                triUV[0] = centrePoint.x / realWidth + uoff;
+                triUV[2] = segment->coord[i].x / realWidth + uoff;
+                triUV[4] = segment->coord[i + 1].x / realWidth + uoff;
+            }
+            if (y1 != 0.0f) {
                 triUV[1] = (centrePoint.y - y1) / realWidth;
                 triUV[3] = (segment->coord[i].y - y1) / realWidth;
                 triUV[5] = (segment->coord[i + 1].y - y1) / realWidth;
+            } else {
+                voff = 1.0f - y2 / realHeight;
+                triUV[1] = centrePoint.y / realWidth + voff;
+                triUV[3] = segment->coord[i].y / realWidth + voff;
+                triUV[5] = segment->coord[i + 1].y / realWidth + voff;
             }
             FixTC2(&triUV[0]);
             FixTC2(&triUV[1]);
@@ -418,25 +419,25 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
         {
             float triUV[6];
 
-            if (x1 == 0.0f) {
-                triUV[0] = 1.0f - x2 / realWidth;
-                triUV[2] = segment->coord[segment->numPoints - 1].x / realWidth + triUV[0];
-                triUV[4] = segment->coord[0].x / realWidth + triUV[0];
-                triUV[0] = centrePoint.x / realWidth + triUV[0];
-            } else {
+            if (x1 != 0.0f) {
                 triUV[0] = (centrePoint.x - x1) / realWidth;
                 triUV[2] = (segment->coord[segment->numPoints - 1].x - x1) / realWidth;
                 triUV[4] = (segment->coord[0].x - x1) / realWidth;
-            }
-            if (y1 == 0.0f) {
-                triUV[1] = 1.0f - y2 / realHeight;
-                triUV[3] = segment->coord[segment->numPoints - 1].y / realWidth + triUV[1];
-                triUV[5] = segment->coord[0].y / realWidth + triUV[1];
-                triUV[1] = centrePoint.y / realWidth + triUV[1];
             } else {
+                uoff = 1.0f - x2 / realWidth;
+                triUV[0] = centrePoint.x / realWidth + uoff;
+                triUV[2] = segment->coord[segment->numPoints - 1].x / realWidth + uoff;
+                triUV[4] = segment->coord[0].x / realWidth + uoff;
+            }
+            if (y1 != 0.0f) {
                 triUV[1] = (centrePoint.y - y1) / realWidth;
                 triUV[3] = (segment->coord[segment->numPoints - 1].y - y1) / realWidth;
                 triUV[5] = (segment->coord[0].y - y1) / realWidth;
+            } else {
+                voff = 1.0f - y2 / realHeight;
+                triUV[1] = centrePoint.y / realWidth + voff;
+                triUV[3] = segment->coord[segment->numPoints - 1].y / realWidth + voff;
+                triUV[5] = segment->coord[0].y / realWidth + voff;
             }
             FixTC2(&triUV[0]);
             FixTC2(&triUV[1]);
@@ -462,6 +463,7 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
     float cornerPointY;
     float triPoints[6];
     float triUV[6];
+    float uoff, voff;
     int i;
 
     NuMtxSetTranslation(&mtx, &pos3d);
@@ -510,25 +512,25 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
             triPoints[3] = rndrPoints[i * 2 + 1];
             triPoints[4] = rndrPoints[i * 2 + 2];
             triPoints[5] = rndrPoints[i * 2 + 3];
-            if (x1 == 0.0f) {
-                triUV[0] = 1.0f - x2 / realWidth;
-                triUV[2] = segment->coord[i].x / realWidth + triUV[0];
-                triUV[4] = segment->coord[i + 1].x / realWidth + triUV[0];
-                triUV[0] = centrePoint.x / realWidth + triUV[0];
-            } else {
+            if (x1 != 0.0f) {
                 triUV[0] = (centrePoint.x - x1) / realWidth;
                 triUV[2] = (segment->coord[i].x - x1) / realWidth;
                 triUV[4] = (segment->coord[i + 1].x - x1) / realWidth;
-            }
-            if (y1 == 0.0f) {
-                triUV[1] = 1.0f - y2 / realHeight;
-                triUV[3] = segment->coord[i].y / realWidth + triUV[1];
-                triUV[5] = segment->coord[i + 1].y / realWidth + triUV[1];
-                triUV[1] = centrePoint.y / realWidth + triUV[1];
             } else {
+                uoff = 1.0f - x2 / realWidth;
+                triUV[0] = centrePoint.x / realWidth + uoff;
+                triUV[2] = segment->coord[i].x / realWidth + uoff;
+                triUV[4] = segment->coord[i + 1].x / realWidth + uoff;
+            }
+            if (y1 != 0.0f) {
                 triUV[1] = (centrePoint.y - y1) / realWidth;
                 triUV[3] = (segment->coord[i].y - y1) / realWidth;
                 triUV[5] = (segment->coord[i + 1].y - y1) / realWidth;
+            } else {
+                voff = 1.0f - y2 / realHeight;
+                triUV[1] = centrePoint.y / realWidth + voff;
+                triUV[3] = segment->coord[i].y / realWidth + voff;
+                triUV[5] = segment->coord[i + 1].y / realWidth + voff;
             }
             FixTC(&triUV[0]);
             FixTC(&triUV[1]);
@@ -553,25 +555,25 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
         triPoints[3] = (float)(int)rndrPoints[segment->numPoints * 2 - 1];
         triPoints[4] = (float)(int)rndrPoints[0];
         triPoints[5] = (float)(int)rndrPoints[1];
-        if (x1 == 0.0f) {
-            triUV[0] = 1.0f - x2 / realWidth;
-            triUV[2] = segment->coord[segment->numPoints - 1].x / realWidth + triUV[0];
-            triUV[4] = segment->coord[0].x / realWidth + triUV[0];
-            triUV[0] = centrePoint.x / realWidth + triUV[0];
-        } else {
+        if (x1 != 0.0f) {
             triUV[0] = (centrePoint.x - x1) / realWidth;
             triUV[2] = (segment->coord[segment->numPoints - 1].x - x1) / realWidth;
             triUV[4] = (segment->coord[0].x - x1) / realWidth;
-        }
-        if (y1 == 0.0f) {
-            triUV[1] = 1.0f - y2 / realHeight;
-            triUV[3] = segment->coord[segment->numPoints - 1].y / realWidth + triUV[1];
-            triUV[5] = segment->coord[0].y / realWidth + triUV[1];
-            triUV[1] = centrePoint.y / realWidth + triUV[1];
         } else {
+            uoff = 1.0f - x2 / realWidth;
+            triUV[0] = centrePoint.x / realWidth + uoff;
+            triUV[2] = segment->coord[segment->numPoints - 1].x / realWidth + uoff;
+            triUV[4] = segment->coord[0].x / realWidth + uoff;
+        }
+        if (y1 != 0.0f) {
             triUV[1] = (centrePoint.y - y1) / realWidth;
             triUV[3] = (segment->coord[segment->numPoints - 1].y - y1) / realWidth;
             triUV[5] = (segment->coord[0].y - y1) / realWidth;
+        } else {
+            voff = 1.0f - y2 / realHeight;
+            triUV[1] = centrePoint.y / realWidth + voff;
+            triUV[3] = segment->coord[segment->numPoints - 1].y / realWidth + voff;
+            triUV[5] = segment->coord[0].y / realWidth + voff;
         }
         FixTC(&triUV[0]);
         FixTC(&triUV[1]);

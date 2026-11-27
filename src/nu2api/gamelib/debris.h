@@ -376,9 +376,7 @@ void NuPartSetRepeatBox(NUVEC *box);
  * 0x82, drawn after the rest against a copy of the back buffer) and the distortion it was
  * built with. */
 typedef struct debrisvtx_s {
-    float x;
-    float y;
-    float z;
+    NUVEC pos;
     unsigned int diffuse;
     float u;
     float v;

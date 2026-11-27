@@ -95,7 +95,7 @@ int pc_nshadstore;
 }
 
 // GLOBAL: BIONICLE 0x3492e68
-int pc_stencil_nstarts;
+unsigned int pc_stencil_nstarts;
 
 // GLOBAL: BIONICLE 0x357d940
 int pc_stencil_starts[250];
@@ -456,11 +456,11 @@ extern "C" void PCStencilEllipsoid(NUELLIPSOID *e, NUMTX *mtx, NUVEC *ext, float
     d.y = az4.y - c.y;
     d.z = az4.z - c.z;
     la = NuFsqrt(a.x * a.x + a.y * a.y + a.z * a.z);
-    la = la == 0.0f ? 0.0f : 1.0f / la;
+    la = la != 0.0f ? 1.0f / la : 0.0f;
     lb = NuFsqrt(b.x * b.x + b.y * b.y + b.z * b.z);
-    lb = lb == 0.0f ? 0.0f : 1.0f / lb;
+    lb = lb != 0.0f ? 1.0f / lb : 0.0f;
     lc = NuFsqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-    lc = lc == 0.0f ? 0.0f : 1.0f / lc;
+    lc = lc != 0.0f ? 1.0f / lc : 0.0f;
     if (pc_stencil_nstarts < 250) {
         pc_stencil_starts[pc_stencil_nstarts] = pc_stencil_vertex_count;
         pc_stencil_nstarts++;
@@ -517,6 +517,7 @@ extern "C" void PCStencilPols(NUMTX *mtx, NUVEC4 *norms, NUVEC4 *verts, NUVEC *e
     _VUVEC *p = (_VUVEC *)((char *)m + 0x40);
     int nfaces, nv;
     NUVEC4 *vp;
+    int vc;
 
     NuCameraGetVPCSMtx();
     nfaces = *(int *)&verts->w;
@@ -526,7 +527,7 @@ extern "C" void PCStencilPols(NUMTX *mtx, NUVEC4 *norms, NUVEC4 *verts, NUVEC *e
             p[0].v4 = *norms;
             p[0].w = 1.0f;
             NuVec4MtxRotateVU0(&p[0].v4, &p[0].v4, &m->m);
-            if (p[0].x * ext->x + p[0].y * ext->y + ext->z * p[0].z <= 0.0f) {
+            if (!(p[0].x * ext->x + p[0].y * ext->y + ext->z * p[0].z > 0.0f)) {
                 nv = *(int *)&norms->w;
                 vp = verts;
                 if (nv > 0) {
@@ -550,23 +551,28 @@ extern "C" void PCStencilPols(NUMTX *mtx, NUVEC4 *norms, NUVEC4 *verts, NUVEC *e
                         p[3].x = p[1].x + ext->x;
                         p[3].y = p[1].y + ext->y;
                         p[3].z = p[1].z + ext->z;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 0].diffuse = 0xffffffff;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 0].x = p[0].x;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 0].y = p[0].y;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 0].z = p[0].z;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 1].diffuse = 0xffffffff;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 1].x = p[2].x;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 1].y = p[2].y;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 1].z = p[2].z;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 2].diffuse = 0xffffffff;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 2].x = p[3].x;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 2].y = p[3].y;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 2].z = p[3].z;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 3].diffuse = 0xffffffff;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 3].x = p[1].x;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 3].y = p[1].y;
-                        pc_stencil_vertices[pc_stencil_vertex_count + 3].z = p[1].z;
-                        pc_stencil_vertex_count += 4;
+                        vc = pc_stencil_vertex_count;
+                        pc_stencil_vertices[vc].diffuse = 0xffffffff;
+                        pc_stencil_vertices[vc].x = p[0].x;
+                        pc_stencil_vertices[vc].y = p[0].y;
+                        pc_stencil_vertices[vc].z = p[0].z;
+                        vc++;
+                        pc_stencil_vertices[vc].diffuse = 0xffffffff;
+                        pc_stencil_vertices[vc].x = p[2].x;
+                        pc_stencil_vertices[vc].y = p[2].y;
+                        pc_stencil_vertices[vc].z = p[2].z;
+                        vc++;
+                        pc_stencil_vertices[vc].diffuse = 0xffffffff;
+                        pc_stencil_vertices[vc].x = p[3].x;
+                        pc_stencil_vertices[vc].y = p[3].y;
+                        pc_stencil_vertices[vc].z = p[3].z;
+                        vc++;
+                        pc_stencil_vertices[vc].diffuse = 0xffffffff;
+                        pc_stencil_vertices[vc].x = p[1].x;
+                        pc_stencil_vertices[vc].y = p[1].y;
+                        pc_stencil_vertices[vc].z = p[1].z;
+                        vc++;
+                        pc_stencil_vertex_count = vc;
                         nv--;
                         vp += 1;
                     } while (nv > 0);
@@ -658,74 +664,69 @@ extern "C" void PCStencilBuild(unsigned int mask, unsigned int state) {
     }
     last = -1;
     type = 1;
-    i = 0;
-    e = pc_shadstore;
-    for (; i < pc_nshadstore; i++, e++) {
-        id = e->shadowid;
-        if (id == last) {
+    for (i = 0; i < pc_nshadstore; i++) {
+        if (pc_shadstore[i].shadowid == last) {
             if (!active) {
                 continue;
             }
         } else {
-            last = id;
-            if ((e->shade & mask) == state) {
-                fade = e->fade;
-                far_ = e->fadefar;
-                y = 1e7f;
-                y2 = -1e7f;
-                d2 = (e->mtx._32 - global_camera.mtx._32) * (e->mtx._32 - global_camera.mtx._32) +
-                     (e->mtx._31 - global_camera.mtx._31) * (e->mtx._31 - global_camera.mtx._31) +
-                     (e->mtx._30 - global_camera.mtx._30) * (e->mtx._30 - global_camera.mtx._30);
-                if (d2 < far_ * far_) {
-                    active = 1;
-                    if (e->ldir.x >= 65536.0f) {
-                        ext.x = 0.0f;
-                        ext.y = -1.0f;
-                        ext.z = 0.0f;
-                        PCStencilSetup(&ext);
-                        ext.y = -4.0f;
-                        if (type != 5 && e->ldir.z == 0.0f) {
-                            type = 5;
-                        }
-                        y = e->ldir.y;
-                        y2 = e->ldir.z;
-                    } else {
-                        ext.x = e->ldir.x;
-                        ext.y = e->ldir.y;
-                        ext.z = e->ldir.z;
-                        if (type != 1) {
-                            type = 1;
-                        }
-                        PCStencilSetup(&ext);
-                        ext.x = ext.x * 4.0f;
-                        ext.y = ext.y * 4.0f;
-                        ext.z = ext.z * 4.0f;
-                    }
-                    if (fade * fade < d2) {
-                        NuFsqrt(d2);
-                    }
-                } else {
-                    active = 0;
-                    continue;
-                }
-            } else {
+            last = pc_shadstore[i].shadowid;
+            if ((pc_shadstore[i].shade & mask) != state) {
                 active = 0;
                 continue;
             }
-        }
-        if (e->cylinders != NULL) {
-            for (j = 0; j < e->ncylinders; j++) {
-                PCStencilCylinder(e->cylinders + j, &e->mtx, &ext);
+            fade = pc_shadstore[i].fade;
+            far_ = pc_shadstore[i].fadefar;
+            y = 1e7f;
+            y2 = -1e7f;
+            d2 = (pc_shadstore[i].mtx._32 - global_camera.mtx._32) * (pc_shadstore[i].mtx._32 - global_camera.mtx._32) +
+                 (pc_shadstore[i].mtx._31 - global_camera.mtx._31) * (pc_shadstore[i].mtx._31 - global_camera.mtx._31) +
+                 (pc_shadstore[i].mtx._30 - global_camera.mtx._30) * (pc_shadstore[i].mtx._30 - global_camera.mtx._30);
+            if (d2 >= far_ * far_) {
+                active = 0;
+                continue;
+            }
+            active = 1;
+            if (pc_shadstore[i].ldir.x >= 65536.0f) {
+                ext.x = 0.0f;
+                ext.y = -1.0f;
+                ext.z = 0.0f;
+                PCStencilSetup(&ext);
+                ext.y = -4.0f;
+                if (type != 5 && pc_shadstore[i].ldir.z == 0.0f) {
+                    type = 5;
+                }
+                y = pc_shadstore[i].ldir.y;
+                y2 = pc_shadstore[i].ldir.z;
+            } else {
+                ext.x = pc_shadstore[i].ldir.x;
+                ext.y = pc_shadstore[i].ldir.y;
+                ext.z = pc_shadstore[i].ldir.z;
+                if (type != 1) {
+                    type = 1;
+                }
+                PCStencilSetup(&ext);
+                ext.x = ext.x * 4.0f;
+                ext.y = ext.y * 4.0f;
+                ext.z = ext.z * 4.0f;
+            }
+            if (fade * fade < d2) {
+                NuFsqrt(d2);
             }
         }
-        if (e->ellipsoids != NULL) {
-            for (j = 0; j < e->nellipsoids; j++) {
-                PCStencilEllipsoid(e->ellipsoids + j, &e->mtx, &ext, y, y2);
+        if (pc_shadstore[i].cylinders != NULL) {
+            for (j = 0; j < pc_shadstore[i].ncylinders; j++) {
+                PCStencilCylinder(pc_shadstore[i].cylinders + j, &pc_shadstore[i].mtx, &ext);
             }
         }
-        if (e->shadow_meshes != NULL) {
-            for (j = 0; j < e->nshadow_meshes; j++) {
-                PCStencilPols(&e->mtx, e->shadow_meshes->normals, e->shadow_meshes->verts, &ext);
+        if (pc_shadstore[i].ellipsoids != NULL) {
+            for (j = 0; j < pc_shadstore[i].nellipsoids; j++) {
+                PCStencilEllipsoid(pc_shadstore[i].ellipsoids + j, &pc_shadstore[i].mtx, &ext, y, y2);
+            }
+        }
+        if (pc_shadstore[i].shadow_meshes != NULL) {
+            for (j = 0; j < pc_shadstore[i].nshadow_meshes; j++) {
+                PCStencilPols(&pc_shadstore[i].mtx, pc_shadstore[i].shadow_meshes->normals, pc_shadstore[i].shadow_meshes->verts, &ext);
             }
         }
     }

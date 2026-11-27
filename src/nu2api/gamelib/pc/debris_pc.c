@@ -150,6 +150,7 @@ static __inline float DebrisUvBits(float v) {
 /* Fills a DMA particle type's 64 quads from its effect type: for each quad, the size,
  * rotation, jitter and colour at that point of the effect's life. Takes a DMA type from
  * the pool the first time. */
+#pragma optimize("p", on)
 // FUNCTION: BIONICLE 0x533720
 void GenericDebinfoDmaTypeUpdate(debinftype *debinfo) {
     PartHeader *Header;
@@ -171,6 +172,7 @@ void GenericDebinfoDmaTypeUpdate(debinftype *debinfo) {
     float *sinv;
     float *cosv;
     float f;
+    float wq, hq, hh, ca, sb, cc, cd, se, ce, x0, y0, x1, y1;
 
     if (freeDmaDebType == EDPP_MAX_DMADEBTYPES) {
         return;
@@ -186,71 +188,84 @@ void GenericDebinfoDmaTypeUpdate(debinftype *debinfo) {
     Header->u1 = DebrisUvBits(debinfo->u2) * 0.003921569f;
     Header->v1 = DebrisUvBits(debinfo->v2) * 0.003921569f;
     for (i = 0; i < 64; i++) {
-        PartData = &Header->Data[i];
-        vr = 0.0f;
-        vg = 0.0f;
-        vb = 0.0f;
         vh = 0.0f;
         vw = 0.0f;
         vrot = 0.0f;
         va = 0.0f;
+        vb = 0.0f;
+        vg = 0.0f;
+        vr = 0.0f;
         time = (float)i / 64.0f;
         for (j = 0; j < 7; j++) {
-            if (debinfo->wslot[j].t <= time && time <= debinfo->wslot[j + 1].t) {
+            if (debinfo->wslot[j].t <= time && debinfo->wslot[j + 1].t >= time) {
                 dt = debinfo->wslot[j + 1].t - debinfo->wslot[j].t;
                 tt = time - debinfo->wslot[j].t;
-                if (0.0f == tt) {
+                if (tt == 0.0f) {
                     vw = debinfo->wslot[j].w;
                 } else {
-                    vw = tt / dt * (debinfo->wslot[j + 1].w - debinfo->wslot[j].w) + debinfo->wslot[j].w;
+                    vw = (debinfo->wslot[j + 1].w - debinfo->wslot[j].w) * (tt / dt) + debinfo->wslot[j].w;
                 }
                 break;
             }
         }
         for (j = 0; j < 7; j++) {
-            if (debinfo->hslot[j].t <= time && time <= debinfo->hslot[j + 1].t) {
+            if (debinfo->hslot[j].t <= time && debinfo->hslot[j + 1].t >= time) {
                 dt = debinfo->hslot[j + 1].t - debinfo->hslot[j].t;
                 tt = time - debinfo->hslot[j].t;
-                if (0.0f == tt) {
+                if (tt == 0.0f) {
                     vh = debinfo->hslot[j].h;
                 } else {
-                    vh = tt / dt * (debinfo->hslot[j + 1].h - debinfo->hslot[j].h) + debinfo->hslot[j].h;
+                    vh = (debinfo->hslot[j + 1].h - debinfo->hslot[j].h) * (tt / dt) + debinfo->hslot[j].h;
                 }
                 break;
             }
         }
         for (j = 0; j < 7; j++) {
-            if (debinfo->rotslot[j].t <= time && time <= debinfo->rotslot[j + 1].t) {
+            if (debinfo->rotslot[j].t <= time && debinfo->rotslot[j + 1].t >= time) {
                 dt = debinfo->rotslot[j + 1].t - debinfo->rotslot[j].t;
                 tt = time - debinfo->rotslot[j].t;
-                if (0.0f == tt) {
+                if (tt == 0.0f) {
                     vrot = debinfo->rotslot[j].r;
                 } else {
-                    vrot = tt / dt * (debinfo->rotslot[j + 1].r - debinfo->rotslot[j].r) + debinfo->rotslot[j].r;
+                    vrot = (debinfo->rotslot[j + 1].r - debinfo->rotslot[j].r) * (tt / dt) + debinfo->rotslot[j].r;
                 }
                 break;
             }
         }
         vjx = NU_SIN_LUT((int)(time * debinfo->jibxfreq * 65536.0f)) * debinfo->jibxamp;
         vjy = NU_SIN_LUT((int)(time * debinfo->jibyfreq * 65536.0f)) * debinfo->jibyamp;
+        PartData = &((PartHeader *)debinfo->DmaDebTypePointer)->Data[i];
         vw = vw * 0.8f;
         vh = vh * 0.8f;
         cosv = &NuTrigTable[((int)(vrot + 16384.0f) >> 1) & 0x7fff];
+        wq = vw / 4.0f;
+        ca = wq * *cosv;
         sinv = &NuTrigTable[((int)vrot >> 1) & 0x7fff];
-        PartData->p0.x = (vjx - (vh / 4.0f * *sinv + vw / 4.0f * *cosv)) / 2048.0f;
-        PartData->p0.y = ((vw / 4.0f * *sinv - vh / 4.0f * *cosv) + vjy) / 2048.0f;
+        hq = vh / 4.0f;
+        sb = hq * *sinv;
+        x0 = vjx - (sb + ca);
+        cc = wq * *sinv;
+        cd = hq * *cosv;
+        y0 = (cc - cd) + vjy;
+        x1 = (ca - sb) + vjx;
+        y1 = vjy - (cd + cc);
+        hh = vh / 2.0f;
+        se = hh * *sinv;
+        ce = hh * *cosv;
+        PartData->p0.x = x0 / 2048.0f;
+        PartData->p0.y = y0 / 2048.0f;
         PartData->p0.z = 0.0f;
-        PartData->p1.x = ((vw / 4.0f * *cosv - vh / 4.0f * *sinv) + vjx) / 2048.0f;
-        PartData->p1.y = (vjy - (vh / 4.0f * *cosv + vw / 4.0f * *sinv)) / 2048.0f;
+        PartData->p1.x = x1 / 2048.0f;
+        PartData->p1.y = y1 / 2048.0f;
         PartData->p1.z = 0.0f;
-        PartData->p2.x = (vh / 2.0f * *sinv + ((vw / 4.0f * *cosv - vh / 4.0f * *sinv) + vjx)) / 2048.0f;
-        PartData->p2.y = (vh / 2.0f * *cosv + (vjy - (vh / 4.0f * *cosv + vw / 4.0f * *sinv))) / 2048.0f;
+        PartData->p2.x = (se + x1) / 2048.0f;
+        PartData->p2.y = (ce + y1) / 2048.0f;
         PartData->p2.z = 0.0f;
         for (j = 0; j < 7; j++) {
-            if (debinfo->colslot[j].t <= time && time <= debinfo->colslot[j + 1].t) {
+            if (debinfo->colslot[j].t <= time && debinfo->colslot[j + 1].t >= time) {
                 dt = debinfo->colslot[j + 1].t - debinfo->colslot[j].t;
                 tt = time - debinfo->colslot[j].t;
-                if (0.0f == tt) {
+                if (tt == 0.0f) {
                     vr = debinfo->colslot[j].r;
                     vg = debinfo->colslot[j].g;
                     vb = debinfo->colslot[j].b;
@@ -275,13 +290,13 @@ void GenericDebinfoDmaTypeUpdate(debinftype *debinfo) {
             vb = 255.0f;
         }
         for (j = 0; j < 7; j++) {
-            if (debinfo->alpslot[j].t <= time && time <= debinfo->alpslot[j + 1].t) {
+            if (debinfo->alpslot[j].t <= time && debinfo->alpslot[j + 1].t >= time) {
                 dt = debinfo->alpslot[j + 1].t - debinfo->alpslot[j].t;
                 tt = time - debinfo->alpslot[j].t;
-                if (0.0f == tt) {
+                if (tt == 0.0f) {
                     va = debinfo->alpslot[j].a;
                 } else {
-                    va = tt / dt * (debinfo->alpslot[j + 1].a - debinfo->alpslot[j].a) + debinfo->alpslot[j].a;
+                    va = (debinfo->alpslot[j + 1].a - debinfo->alpslot[j].a) * (tt / dt) + debinfo->alpslot[j].a;
                 }
                 break;
             }
@@ -289,6 +304,8 @@ void GenericDebinfoDmaTypeUpdate(debinftype *debinfo) {
         PartData->colour = ((((int)va << 8 | (int)vr) << 8 | (int)vg) << 8) | (int)vb;
     }
 }
+
+#pragma optimize("p", off)
 
 /* Draws a chunk of particles by walking its DMA chain: each tag's batch goes to
  * NuPartDrawBatch, the chain's end tag draws a full batch of 32 and stops. */
@@ -428,18 +445,19 @@ static float debris_gravity_scale = 1.89f;
  * placed in front of the camera by the batch's matrix) and queues them, with the batch's
  * material copied to a new record unless the previous batch's matches. Returns where the
  * batch's particles end (PC; PS2: the VU1 renderer). */
+#pragma optimize("p", on)
 // FUNCTION: BIONICLE 0x534570
 uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float ltime, NUMTX *mtx, float distortx, float distorty, int mode, float camcutoff) {
     float scale[16];
     uv1deb *deb;
-    DEBRISBATCH *rec;
-    DEBRISVTX *vtx;
     PartList *quad;
     NUVEC pa;
     NUVEC pb;
     NUVEC pc;
     NUVEC pos;
     float g;
+    float zclip;
+    unsigned int colour;
     float dt;
     float dist;
     float u0;
@@ -450,61 +468,57 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
     int cur;
     int nverts;
     int i;
-    int glass;
-    char same;
+    char same = 0;
     char used;
 
     if (nurndr_unknown_3513d58 & 2) {
         return NULL;
     }
     deb = (uv1deb *)((char *)start + 0x20);
-    g = hdr->ZClip / debris_zclip_div;
+    zclip = hdr->ZClip;
+    g = zclip / debris_zclip_div;
     D3DXMatrixScaling(scale, distortx * 25.0f, distorty * 25.0f, 1.0f);
     NuMtxCalcDebrisFaceOn(&debris_mtx);
     u0 = hdr->u0;
     v0 = hdr->v0;
     u1 = hdr->u1;
     v1 = hdr->v1;
-    nverts = debris_nverts;
-    used = 0;
-    same = 0;
     if (debris_nbatches > 0) {
-        rec = &debris_batches[debris_nbatches - 1];
         same = 1;
-        if (rec->mtl.tid != mtl->tid) {
+        if (debris_batches[debris_nbatches - 1].mtl.tid != mtl->tid) {
             same = 0;
         }
-        if (rec->mtl.fxid != mtl->fxid) {
+        if (debris_batches[debris_nbatches - 1].mtl.fxid != mtl->fxid) {
             same = 0;
         }
-        if (rec->mtl.sort_pri != mtl->sort_pri) {
+        if (debris_batches[debris_nbatches - 1].mtl.sort_pri != mtl->sort_pri) {
             same = 0;
         }
-        if ((((unsigned int *)mtl)[0x10] ^ ((unsigned int *)rec)[0x10]) & 0xf) {
+        if (mtl->attrib.alpha != debris_batches[debris_nbatches - 1].mtl.attrib.alpha) {
             same = 0;
         }
-        if ((((unsigned int *)mtl)[0x10] ^ ((unsigned int *)rec)[0x10]) & 0xc000) {
+        if (mtl->attrib.zmode != debris_batches[debris_nbatches - 1].mtl.attrib.zmode) {
             same = 0;
         }
-        if ((((unsigned int *)mtl)[0x11] ^ ((unsigned int *)rec)[0x11]) & 4) {
+        if (mtl->attrib.uvmode != debris_batches[debris_nbatches - 1].mtl.attrib.uvmode) {
             same = 0;
         }
-        if ((((unsigned int *)mtl)[0x10] ^ ((unsigned int *)rec)[0x10]) & 0x3000) {
+        if (mtl->attrib.cull != debris_batches[debris_nbatches - 1].mtl.attrib.cull) {
             same = 0;
         }
-        if ((((unsigned int *)mtl)[0x11] ^ ((unsigned int *)rec)[0x11]) & 3) {
+        if (mtl->attrib.afail != debris_batches[debris_nbatches - 1].mtl.attrib.afail) {
             same = 0;
         }
-        if ((((unsigned int *)mtl)[0x10] ^ ((unsigned int *)rec)[0x10]) & 0x700000) {
+        if (mtl->attrib.atst != debris_batches[debris_nbatches - 1].mtl.attrib.atst) {
             same = 0;
         }
-        if (rec->glass != (mtl->fxid == 0x82)) {
+        if (debris_batches[debris_nbatches - 1].glass != (char)(mtl->fxid == 0x82)) {
             same = 0;
         }
-        if (rec->distortx != distortx) {
+        if (debris_batches[debris_nbatches - 1].distortx != distortx) {
             same = 0;
         }
-        if (rec->distorty != distorty) {
+        if (debris_batches[debris_nbatches - 1].distorty != distorty) {
             same = 0;
         }
         if (same) {
@@ -519,28 +533,27 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
         if (cur >= 0x200) {
             return deb;
         }
-        rec = &debris_batches[cur];
-        rec->start = debris_nverts;
-        memcpy(&rec->mtl, mtl, sizeof(NUMTL));
-        rec->nverts = 0;
+        debris_batches[cur].start = debris_nverts;
+        memcpy(&debris_batches[cur].mtl, mtl, sizeof(NUMTL));
+        debris_batches[cur].nverts = 0;
         if (mtl->fxid == 0x82) {
             debris_glass_used = 1;
-            rec->glass = 1;
+            debris_batches[cur].glass = 1;
         } else {
-            rec->glass = 0;
+            debris_batches[cur].glass = 0;
         }
-        rec->distortx = distortx;
-        rec->distorty = distorty;
+        debris_batches[cur].distortx = distortx;
+        debris_batches[cur].distorty = distorty;
     }
-    vtx = &debris_verts[nverts];
-    glass = mtl->fxid == 0x82;
+    nverts = debris_nverts;
+    used = 0;
     for (i = 0x20; i != 0; i--) {
         dt = ltime - deb->time;
         idx = (int)(dt * deb->etime);
         if ((idx & 0xffffffc0) == 0) {
             used = 1;
             pos.x = dt * deb->mx + deb->x;
-            pos.y = debris_gravity_scale * dt * dt * g + dt * deb->my + deb->y;
+            pos.y = debris_gravity_scale * dt * dt * g + deb->my * dt + deb->y;
             pos.z = dt * deb->mz + deb->z;
             debris_mtx._30 = pos.x * mtx->_00 + pos.y * mtx->_10 + pos.z * mtx->_20 + mtx->_30;
             debris_mtx._31 = pos.x * mtx->_01 + pos.y * mtx->_11 + pos.z * mtx->_21 + mtx->_31;
@@ -549,54 +562,80 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
                 DebrisWrapPosition((NUVEC *)&debris_mtx._30);
             }
             dist = ed_camera_plane[0] * debris_mtx._30 + ed_camera_plane[1] * debris_mtx._31 + ed_camera_plane[2] * debris_mtx._32 + ed_camera_plane[3];
-            if (camcutoff <= dist) {
+            if (!(dist < camcutoff)) {
                 quad = &hdr->Data[idx];
+                colour = quad->colour;
                 DebrisTransformPoint(&pa, &quad->p0);
-                vtx[0].x = pa.x;
-                vtx[0].y = pa.y;
-                vtx[0].z = pa.z;
-                vtx[0].diffuse = quad->colour;
-                vtx[0].u = glass ? 0.0f : u1;
-                vtx[0].v = glass ? 1.0f : v1;
+                debris_verts[nverts].pos = pa;
+                debris_verts[nverts].diffuse = colour;
+                if (mtl->fxid == 0x82) {
+                    debris_verts[nverts].u = 0.0f;
+                    debris_verts[nverts].v = 1.0f;
+                } else {
+                    debris_verts[nverts].u = u1;
+                    debris_verts[nverts].v = v1;
+                }
                 debris_nverts++;
+                nverts++;
                 DebrisTransformPoint(&pb, &quad->p1);
-                vtx[1].x = pb.x;
-                vtx[1].y = pb.y;
-                vtx[1].z = pb.z;
-                vtx[1].diffuse = quad->colour;
-                vtx[1].u = glass ? 0.0f : u1;
-                vtx[1].v = glass ? 0.0f : v0;
+                debris_verts[nverts].pos = pb;
+                debris_verts[nverts].diffuse = colour;
+                if (mtl->fxid == 0x82) {
+                    debris_verts[nverts].u = 0.0f;
+                    debris_verts[nverts].v = 0.0f;
+                } else {
+                    debris_verts[nverts].u = u1;
+                    debris_verts[nverts].v = v0;
+                }
                 debris_nverts++;
+                nverts++;
                 DebrisTransformPoint(&pc, &quad->p2);
-                vtx[2].x = pc.x;
-                vtx[2].y = pc.y;
-                vtx[2].z = pc.z;
-                vtx[2].diffuse = quad->colour;
-                vtx[2].u = glass ? 1.0f : u0;
-                vtx[2].v = glass ? 0.0f : v0;
+                debris_verts[nverts].pos = pc;
+                debris_verts[nverts].diffuse = colour;
+                if (mtl->fxid == 0x82) {
+                    debris_verts[nverts].u = 1.0f;
+                    debris_verts[nverts].v = 0.0f;
+                } else {
+                    debris_verts[nverts].u = u0;
+                    debris_verts[nverts].v = v0;
+                }
                 debris_nverts++;
-                vtx[3].x = pa.x;
-                vtx[3].y = pa.y;
-                vtx[3].z = pa.z;
-                vtx[3].diffuse = quad->colour;
-                vtx[3].u = glass ? 0.0f : u1;
-                vtx[3].v = glass ? 1.0f : v1;
+                nverts++;
+                debris_verts[nverts].pos = pa;
+                debris_verts[nverts].diffuse = colour;
+                if (mtl->fxid == 0x82) {
+                    debris_verts[nverts].u = 0.0f;
+                    debris_verts[nverts].v = 1.0f;
+                } else {
+                    debris_verts[nverts].u = u1;
+                    debris_verts[nverts].v = v1;
+                }
                 debris_nverts++;
-                vtx[4].x = pc.x;
-                vtx[4].y = pc.y;
-                vtx[4].z = pc.z;
-                vtx[4].diffuse = quad->colour;
-                vtx[4].u = glass ? 1.0f : u0;
-                vtx[4].v = glass ? 0.0f : v0;
+                nverts++;
+                debris_verts[nverts].pos = pc;
+                debris_verts[nverts].diffuse = colour;
+                if (mtl->fxid == 0x82) {
+                    debris_verts[nverts].u = 1.0f;
+                    debris_verts[nverts].v = 0.0f;
+                } else {
+                    debris_verts[nverts].u = u0;
+                    debris_verts[nverts].v = v0;
+                }
                 debris_nverts++;
-                vtx[5].x = pc.x - pb.x + pa.x;
-                vtx[5].y = pc.y - pb.y + pa.y;
-                vtx[5].z = pc.z - pb.z + pa.z;
-                vtx[5].diffuse = quad->colour;
-                vtx[5].u = glass ? 1.0f : u0;
-                vtx[5].v = glass ? 1.0f : v1;
+                nverts++;
+                debris_verts[nverts].pos.x = pc.x - pb.x + pa.x;
+                debris_verts[nverts].pos.y = pc.y - pb.y + pa.y;
+                debris_verts[nverts].pos.z = pc.z - pb.z + pa.z;
+                debris_verts[nverts].diffuse = colour;
+                if (mtl->fxid == 0x82) {
+                    debris_verts[nverts].u = 1.0f;
+                    debris_verts[nverts].v = 1.0f;
+                } else {
+                    debris_verts[nverts].u = u0;
+                    debris_verts[nverts].v = v1;
+                }
                 debris_nverts++;
-                vtx += 6;
+                nverts++;
                 debris_batches[cur].nverts += 6;
             }
         }
@@ -607,3 +646,4 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
     }
     return deb;
 }
+#pragma optimize("p", off)
