@@ -3109,6 +3109,23 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] nu2api stubs part 2 (`0x570000` up, a Sonnet worker): 11 exact: `CompileToBuffer`
+      `0x591410`, `NuShaderManagerInit`/`Setfv`, the inline `ShaderSourceNode` constructor and
+      `SoundVoiceManagerPC::StopVoice` (markers on the in-class definitions), `RenderTri`,
+      `RigidBodyPool::Clear` (really `RigidHelper::ClearAll`; new
+      DynoSDK/Editor/DynoEditor.cpp), `NuRndrItemDistance`, `CpuDetectFeatures` `0x5840e0`
+      99% (new nuwin32/cpuid.cpp: one `__asm` block and `__try/__except`). Written, run with
+      `--also` (the level renders; the shader parser's functions ran 400-600 times):
+      `ParseDeclaration` 68%, `LoadInclude` 65%, `ParseExpression` 55%, `NuPCShaderLookup`
+      `0x58b470` 23% (new nushaderdecl.cpp; the 19440-entry declaration cache `0x351fc50`).
+      library.h: `_strdup`, `_except_handler3`, `vector::_Insert_n`, two d3dx imports.
+      `pc_gpu_table` is 269 entries (it overlapped the CPU vendor strings). Left: `Configure`
+      `0x58e9f0` (2946), the shader generator `0x5898c0`-`0x58b290` (~5.4 KB; ~20 string
+      tables at `0x619e00`-`0x61a524`), `RadarMap::cropToCircle2` (4117), DynoEditor's
+      `EdRefRigid` (vtable `0x5f0db0`) with `DynoEditorInitialise`, `Rigid`'s constructor and
+      destructor, `RigidHelper::CreateObject`, `RigidBodyPool::Reset` (scenemgr.h's
+      `RigidBodyPool` is really `RigidHelper`), the STL instantiations `0x591940`-`0x593520`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

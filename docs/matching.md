@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An in-class inline member or constructor the exe emitted out of line matches with the
+  `// FUNCTION:` marker directly above the in-class definition** (`SoundVoiceManagerPC::
+  StopVoice`, `ShaderSourceNode::ShaderSourceNode`): the quick fix for many "called, no
+  marker" entries.
+- **`cpuid`/`pushfd` sample code reproduces exactly as one `__asm {}` block with labels
+  written from the listing** (`CpuDetectFeatures`; `shr edi, 1`, not `shr edi`).
 - **A product feeding a sum can be forced first through a temp**: `t = v0->z * c; v->z = y * s
   + t;` (`NuVecRotateX`/`Z` 91% to exact); a flat dot product written in the opposite source
   order can give the original's term order (`GetManifoldConvex`).
