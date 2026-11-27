@@ -1335,6 +1335,12 @@ static void fnParseBegin(short type) {
         pGUIMaker->m_DataBank[(char)bank].styles.Append(pGUI.named);
         break;
     case 7:
+    case 8:
+    case 9:
+    case 10:
+        /* All four window kinds create a window (the original's jump table sends 7-10 to
+         * one block); with 8-10 as no-ops the stale pGUI, sometimes the parent itself,
+         * was linked into the parent's childList below and FindChild recursed forever. */
         pGUI.window = MemoryPoolAllocator::CreateObject<GUIWindow>(theGuiMaker->m_DataBank[bank].WindowPool);
         if (pGUI.window != NULL) {
             pGUI.window->active = 0;
@@ -1343,10 +1349,6 @@ static void fnParseBegin(short type) {
             pGUIMaker->m_DataBank[(char)bank].windows.InsertWindow(pGUI.window);
         }
         pGUI.window->flags |= FLAG_NOBLOCKINPUT;
-        break;
-    case 8:
-    case 9:
-    case 10:
         break;
     }
     if (parent.named != NULL) {
