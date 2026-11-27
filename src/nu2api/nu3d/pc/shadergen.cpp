@@ -320,12 +320,15 @@ void ShaderGenWriteVertexInput(PCEFFECTINFO *info, char *buf) {
         }
     }
     if (info->flags & 0x8000) {
-        NuStrCat(buf, (info->flags & 0x40000)
-                          // STRING: BIONICLE 0x5ee960
-                          ? "\tfloat  Index\t\t: TEXCOORD2;"
-                          // STRING: BIONICLE 0x5ee944
-                          : "\tfloat  Index\t\t: TEXCOORD1;");
-        NuStrCat(buf, "\n");
+        if (info->flags & 0x40000) {
+            // STRING: BIONICLE 0x5ee960
+            NuStrCat(buf, "\tfloat  Index\t\t: TEXCOORD2;");
+            NuStrCat(buf, "\n");
+        } else {
+            // STRING: BIONICLE 0x5ee944
+            NuStrCat(buf, "\tfloat  Index\t\t: TEXCOORD1;");
+            NuStrCat(buf, "\n");
+        }
     }
     if ((info->flags & 0x100)) {
         // STRING: BIONICLE 0x5ee920

@@ -986,10 +986,10 @@ int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints) {
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, 0, &A);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, NumPoints - 1, &B);
     DistSqr = (B.z - A.z) * (B.z - A.z) + (B.y - A.y) * (B.y - A.y) + (B.x - A.x) * (B.x - A.x);
-    if (DistSqr > ClosedPointMaxDistSqr) {
-        return 0;
+    if (DistSqr <= ClosedPointMaxDistSqr) {
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x4a52b0

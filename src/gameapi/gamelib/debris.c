@@ -2595,7 +2595,6 @@ void DebReAlloc2(debkeydatatype *debkey) {
     int diff;
     int i;
     int j;
-    int chunks;
     int panel;
 
     dt = debtab[debkey->type];
@@ -2636,7 +2635,7 @@ void DebReAlloc2(debkeydatatype *debkey) {
                 debkey->debcount += 12;
             }
             freedebchkptrg += diff;
-            chunks = debkey->count;
+            LinkDmaParticalSets((int **)debkey->chunk, debkey->count);
         } else {
             if (freedebchkptr + diff >= debrischunks) {
                 return;
@@ -2669,7 +2668,7 @@ void DebReAlloc2(debkeydatatype *debkey) {
                 debkey->debcount += 32;
             }
             freedebchkptr += diff;
-            chunks = debkey->count;
+            LinkDmaParticalSets((int **)debkey->chunk, debkey->count);
         }
     } else {
         i = diff;
@@ -2738,9 +2737,8 @@ void DebReAlloc2(debkeydatatype *debkey) {
         if (debkey->reqdebcount == 0) {
             return;
         }
-        chunks = debkey->reqcount;
+        LinkDmaParticalSets((int **)debkey->chunk, debkey->reqcount);
     }
-    LinkDmaParticalSets((int **)debkey->chunk, chunks);
 }
 
 /* Sets how many particles an effect keeps room for, and has the chunks it lacks allocated. */

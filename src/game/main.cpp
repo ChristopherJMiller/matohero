@@ -621,12 +621,14 @@ int PadRecPads = 1;
 static void PadRecordInit(VARIPTR *Mem) {
     int Base;
     int n;
+    int pads;
 
     if (DAT_00652450 > 0 && DAT_00652450 <= 2) {
-        n = PadRecLength * PadRecPads;
         Base = (Mem->intaddr + 15) & ~15;
+        pads = PadRecPads;
+        n = PadRecLength * pads;
         Mem->intaddr = (((Mem->intaddr + 15) & ~15) + n * 0x4b0 + 0x10 + 15) & ~15;
-        ((void (*)(char *, int, int, int, int))NuPCEmptyFolded)(DAT_0060526c, DAT_00652450, n * 0x3c, Base, PadRecPads);
+        ((void (*)(char *, int, int, int, int))NuPCEmptyFolded)(DAT_0060526c, DAT_00652450, n * 0x3c, Base, pads);
     }
 }
 

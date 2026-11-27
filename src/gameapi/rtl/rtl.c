@@ -1287,8 +1287,8 @@ static void rtlProcessLight(RTL *rtl, float frametime) {
             rtl->col.g = (1.0f - t) * rtl->locol.g + t * rtl->hicol.g;
             rtl->col.b = (1.0f - t) * rtl->locol.b + t * rtl->hicol.b;
             if (rtl->timer >= rtl->targtime) {
-                rtl->timer = 0.0f;
                 rtl->targtime = -rtl->t_low - NuRandFloat() * rtl->rt_low;
+                rtl->timer = 0.0f;
             }
         } else {
             rtl->timer -= frametime;
@@ -1297,8 +1297,8 @@ static void rtlProcessLight(RTL *rtl, float frametime) {
             rtl->col.g = (1.0f - t) * rtl->hicol.g + t * rtl->locol.g;
             rtl->col.b = (1.0f - t) * rtl->hicol.b + t * rtl->locol.b;
             if (rtl->timer <= rtl->targtime) {
-                rtl->timer = 0.0f;
                 rtl->targtime = NuRandFloat() * rtl->rt_hi + rtl->t_hi;
+                rtl->timer = 0.0f;
             }
         }
         break;

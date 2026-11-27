@@ -70,7 +70,7 @@ const char *ShaderCompilerBase::CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *fi
         out.WriteBytes(start, text.buffer, text.length);
         buf = &out;
         if (buf->length > 0 && buf->buffer[buf->length - 1] != 0) {
-            if (buf->capacity < buf->length + 1) {
+            if (buf->length + 1 > buf->capacity) {
                 buf->Resize((buf->length * 3 + 3) / 2);
             }
             buf->buffer[buf->length] = 0;
@@ -85,7 +85,7 @@ const char *ShaderCompilerBase::CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *fi
         d->Expand((ShaderNode *)unknown_20c, &text);
         buf = &text;
         if (buf->length > 0 && buf->buffer[buf->length - 1] != 0) {
-            if (buf->capacity < buf->length + 1) {
+            if (buf->length + 1 > buf->capacity) {
                 buf->Resize((buf->length * 3 + 3) / 2);
             }
             buf->buffer[buf->length] = 0;
