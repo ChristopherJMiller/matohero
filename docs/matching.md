@@ -216,6 +216,9 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **The original's inlined `VuVec` `+` can put the operands the other way round from the
+  out-of-line operator: a separate `__forceinline` member (`AddFwd`, `x + v.x`) for those
+  sites** (`GjkFacet::getClosestPoint` exact).
 - **A chained store `A.y = B.y = v` gives `fld; fst; fstp`; separate stores reload**
   (`DrawDebugDraw` 22% to 67%).
 - **An uninverted loop head that every back-edge jumps to means the source had a real `goto`

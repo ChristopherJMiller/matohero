@@ -64,10 +64,13 @@ The naming pass and the writing pass are done: every function has source (the la
 5641/6818 functions (82.7%), 50.97% of bytes; the unmatched bytes are mostly in functions
 below 70%, and per-file deep dives have now covered the 35 largest files (entries below).
 
-1. **Waiting for Chris:** branch `fix/parsebegin-windows` fixes `fnParseBegin`'s window
-   types 8-10 (a real bug: `GUIWindow::FindChild` recursed forever when ours ran) but lowers
-   that mismatching function 61.17% to 60.61%, which the no-regressions rule doesn't allow
-   without an OK.
+1. **Waiting for Chris:** two branches each fix a real behaviour difference but lower a
+   mismatching function's score, which the no-regressions rule doesn't allow without an OK:
+   - `fix/parsebegin-windows`: `fnParseBegin`'s window types 8-10 create windows (ours left a
+     stale `pGUI` that `GUIWindow::FindChild` recursed into forever); 61.17% to 60.61%.
+   - `fix/aiscriptprocess-refscript-loop`: `AIScriptProcess` pops finished reference scripts
+     in a loop, as the original's back-jump does (ours popped one per call); 43.65% to
+     43.40%; run with `--also` it renders the level (514 calls).
 2. **What still yields:** finisher passes over the 95-99.9% band with the newest
    matching.md lessons (each exact one adds its whole size); `tools/difftriage.py`
    candidates (few structural differences); deep dives into the remaining smaller files
@@ -3083,6 +3086,23 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Finisher pass 2 over 95-99.9% (a Sonnet worker; ~25 of 78): `GjkFacet::getClosestPoint`
+      exact, `computeClosest` effective (`VuVec::AddFwd`: the original's inlined `+` puts `x`
+      first, the out-of-line `operator+` at `0x405740` `v.x` first; changing `operator+` itself
+      broke `KdTerrain` callers), `ButtonWall::ProcessLinkUpWindow` 98.4%. Everything else in the
+      band it looked at is in the unsolved families (Next up item 3).
+- [ ] Loop-head pass 2 (a Sonnet worker; 6 candidates from a full-disassembly scan): five were
+      shared tails, switch breaks laid out before the cases, or a far else block; one
+      (`TerrainCharacter::Move`) already loops. Found a behaviour difference:
+      `AIScriptProcess`'s reference-script pop repeats in the original (on branch
+      `fix/aiscriptprocess-refscript-loop`, Next up item 1). A scan should also check that the
+      back-jump's target dominates the jump.
+- [ ] Mixed deep dive over ten smaller files (vfx_ed.c, nufile.c, lev.cpp, nugscn.c...; a
+      Sonnet worker): nothing gained. Found: calling the `__inline` `NuDatFileSeek` directly
+      in `NuDatFileLoadBuffer` (35% to 55%) changes how `NuFileSeek` inlines into the
+      standalone `NuDatFileSeek` and eight other nufile.c functions (all dropped);
+      `FixDisplayListBuffers`' one-case switch (`movzx; sub; jne`) needs a second real case;
+      `SfxBit`'s 16-bit ops; `PlaySfxByIdEx` keeps dead initialiser stores.
 - [ ] Loop-head pass (a Sonnet worker; 12 candidates from a scan of diffs where the original
       ends a loop with a backward `jmp` and ours with a conditional branch): exact:
       `CreatureManager::~CreatureManager`, `PickupManager::Reset` (also a `memset` for
