@@ -59,9 +59,8 @@ portable platform layer for Linux.
 unchecked task" while the list has entries. Each entry is still one or more single-unit
 iterations, and the detailed entries below get updated as usual.
 
-The naming pass and the writing pass are done: every function but `DrawDebugDraw` (6386 B,
-debug-only drawing) and a few folded or compiler-generated pieces has source, and the game
-plays with the default hook set. What's left is matching written code. As of 2026-11-27:
+The naming pass and the writing pass are done: every function has source (the last,
+`DrawDebugDraw`, on 2026-11-27), and the game plays with the default hook set. What's left is matching written code. As of 2026-11-27:
 5641/6818 functions (82.7%), 50.97% of bytes; the unmatched bytes are mostly in functions
 below 70%, and per-file deep dives have now covered the 35 largest files (entries below).
 
@@ -81,8 +80,9 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    hoists into a register; deferred `add esp` placement; float sum term order (MSVC
    canonicalises flat sums: only the tree shape steers it); a rotation of the same variables
    among ebx/esi/edi/ebp that declaration order doesn't move.
-4. `DrawDebugDraw` `0x421ec0` (6386 B): the last stub, debug-only; write it when the passes
-   above stop yielding.
+4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
+   left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
+   `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
 
 Smoke test (done 2026-11-18): the hook test now plays into the first level
 (`docs/running.md`, gameplay smoke test). On its first run it found that the hooked build
@@ -3083,6 +3083,11 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [x] `DrawDebugDraw` `0x421ec0` written (a Sonnet worker), 66%: the debug-draw queue's
+      record structs (`DEBCROSS`, `DEBLINE`, `DEBBOX`, `DEBSEGMENT`, `DEBSPHERE`, from the PS2
+      types; cast per case, since a struct holding `VuVec` can't be a union member), the cases
+      in jump-table order (1, 3, 2, 4, 5, 6, 7), `DrawRect_Now` and `DrawLineI` as `static
+      __forceinline` helpers. Left: the frame (0x2b4 vs our 0x2c4) and slot offsets.
 - [ ] nusound/part/edgra/apitext/edptl deep dive (a Sonnet worker; low yield): `SoundVoiceManagerPC::
       UpdateVoices` 55% to 80% (`voices[i].voice` read once into a local), `NuSoundPlayStereoV`
       81% to 83% (its jump table covers tokens 0-12: a NULL token ends the tag list, as in the

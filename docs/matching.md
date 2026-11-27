@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A chained store `A.y = B.y = v` gives `fld; fst; fstp`; separate stores reload**
+  (`DrawDebugDraw` 22% to 67%).
 - **An uninverted loop head that every back-edge jumps to means the source had a real `goto`
   to a label before the loop; a bare `for(;;)`/`while` gets inverted, its test duplicated
   into a shared tail** (`ShaderCompilerParser::ProcessDirective` 35% to exact,
