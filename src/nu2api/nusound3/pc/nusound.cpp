@@ -1035,14 +1035,16 @@ void SoundVoiceManagerPC::UpdateVoices(void) {
     int elapsed;
     LONG volume;
     int level;
+    IDirectSoundBuffer *buf;
 
     PCSoundLoopVoiceCount = 0;
     PCSoundOneShotVoiceCount = 0;
     PCSoundUpdateClock = timeGetTime() & 0x7fffffff;
     for (i = 0x20; i < 0x40; i++) {
-        if (voices[i].voice != NULL) {
+        buf = voices[i].voice;
+        if (buf != NULL) {
             PCSoundLoopVoiceCount++;
-            voices[i].voice->GetStatus(&status);
+            buf->GetStatus(&status);
             if (voices[i].sound_key != 0 && (status & DSBSTATUS_LOOPING) != 0) {
                 elapsed = PCSoundUpdateClock - voices[i].clock;
                 if (elapsed < 0) {
@@ -1069,9 +1071,10 @@ void SoundVoiceManagerPC::UpdateVoices(void) {
         }
     }
     for (i = 0; i < 0x20; i++) {
-        if (voices[i].voice != NULL) {
+        buf = voices[i].voice;
+        if (buf != NULL) {
             PCSoundOneShotVoiceCount++;
-            voices[i].voice->GetStatus(&status);
+            buf->GetStatus(&status);
             if ((status & DSBSTATUS_PLAYING) == 0) {
                 StopVoice(i);
             }
@@ -1275,6 +1278,9 @@ extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
         va_start(args, tok);
         while (tok != NUSOUNDPLAYTOK_END) {
             switch (tok) {
+            case NUSOUNDPLAYTOK_NULL:
+            case NUSOUNDPLAYTOK_END:
+                goto done;
             case NUSOUNDPLAYTOK_STEREOSTREAM:
                 i.stereostream = va_arg(args, int);
                 break;
@@ -1312,8 +1318,9 @@ extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
             }
             tok = (NUSOUNDPLAYTOK)va_arg(args, int);
         }
-        i.SSampleL = sampleL;
+    done:
         i.SSampleR = sampleR;
+        i.SSampleL = sampleL;
         if (sampleR == -1) {
             i.SSampleR = sampleL + 1;
         }
