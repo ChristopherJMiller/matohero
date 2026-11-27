@@ -3109,6 +3109,35 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] nu2api stubs part 1 (`0x530000`-`0x570000`, a Sonnet worker): 45 exact: new
+      edtools/stded.c (the colour picker and its callbacks, sub-menus,
+      `NuRndrUpdateCameraPlane`), gamelib/pc/debris_d3d.cpp, edlevel/edbase.cpp (`BaseEditor`,
+      `EditorSettings`, VTABLE `0x5df470`), edlevel/edpropertytool.cpp (a real `EdTool`, a new
+      `PropertyTool`), nurndr.c (`NuRndrClear`, `SwapScreen`, `ResetStreams` (16,603 calls in
+      the smoke test), `SetEnvMapMtx`, `NuLgtRenderAll`, `NuBurnoutRender`), the shadow and
+      stencil checks, `NuTexInit`, `NuSpecialClear`, `NuFileInitLock`. Written:
+      `NuRndrStreamInit` `0x556190` 88% (run with `--also`: the level renders),
+      `AddColourPick` 93%, `RndrOSphere`/`RndrOSquare` 97/91%, `PropertyTool::ProcessMenu`
+      88%, its deleting destructor 91% (folded `~EdTool` in the original). Placeholders
+      `src/stubs/0x3513de8.c`, `0x3513e08.c`, `0x34935b4.c`. Left (Ghidra sizes): `0x531770`
+      (2674), `GenericDebinfoDmaTypeUpdate` `0x533720` (1897), `DebrisInitChunk` `0x533e90`
+      (199) and `DebrisInitDmaDebType` `0x533f60` (97) (need debris.h's `PartHeader` at the
+      PS2's 0x890 bytes), `NuRndrFlushPrims` `0x5340b0` (1199), the debris draw `0x534570`
+      (1790), `NuPartDrawChunk` `0x534c80` (206), nu3d_stubs.c's `0x53b090` (816), `0x53b5a0`
+      (2409), `0x53c4b0` (463), `0x53c6b0` (1530), `0x53cdc0` (1124), `0x53da80` (2252),
+      `0x543f50` (773), `0x54f480` (787), `0x551ab0` (1732), `0x552180` (1238), `0x55ac00`
+      (462), `PCStencilCylinder` `0x556230` (4251), `PCRndrDrawItemSkin` `0x558f50` (3232).
+- [ ] Near-miss pass over 85-99.9% (a Sonnet worker; about 90 of 327 looked at, the top of the
+      never-tried list): 7 exact: `WeaponManager`'s constructor and destructor (a missing
+      VTABLE marker `0x5d8f40`), `edpartLoadPage` (the store goes to `0x6c8908`, now
+      `edbits_part_general_page`), `ShaderLexicalSlice::HeapCopy`, `cbPtlSelGCode`,
+      `edppPtlPlace`, `Action_SetCircleDirection`. `PickupManager`'s constructor/destructor
+      97-99% (VTABLE `0x5d5100` added; left: the array destructor's `DynDebris::~DynDebris`
+      push resolves to another folded copy than `0x48ce10`). Effective: `RefreshUI`,
+      `AISysCheckAntinode_Rectangle`, `FileLoadSingleEffectType`. Given up:
+      `Action_MoveAwayFromPlayer` and siblings (91-93%), `GUI_DrawVorticesCount` 92%,
+      `eduicbProcessTexturePick` 95%, `charbaseAllocInstByCharDef` 87%, `GUI_DrawMaskIcons`
+      99.4%, `Action_FaceOpponent` 86%, `IntegrateVelocity`/`IntegratePosition`.
 - [ ] nu2api stubs part 2 (`0x570000` up, a Sonnet worker): 11 exact: `CompileToBuffer`
       `0x591410`, `NuShaderManagerInit`/`Setfv`, the inline `ShaderSourceNode` constructor and
       `SoundVoiceManagerPC::StopVoice` (markers on the in-class definitions), `RenderTri`,

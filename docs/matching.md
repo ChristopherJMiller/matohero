@@ -216,6 +216,16 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A class with a vtable needs its `// VTABLE:` marker, or its constructor and destructor
+  stay at 94-99%** (`WeaponManager` `0x5d8f40`, `PickupManager` `0x5d5100`): the vtable store
+  shows as `<OFFSET>`.
+- **`new char[n]` calls `operator new[]`; an original calling scalar `operator new` wants
+  `(char *)operator new(n)`** (`ShaderLexicalSlice::HeapCopy`).
+- **A `?:` min/max gave the original's registers where an `if` clamp didn't**
+  (`cbTriggerSubMenu`, `AddColourPick`).
+- **A store to an unannotated address next to a named global shows as `<OFFSET>`: annotate
+  the variable at that exact address rather than reusing the neighbour**
+  (`edpartLoadPage`, `edbits_part_general_page` `0x6c8908`).
 - **An in-class inline member or constructor the exe emitted out of line matches with the
   `// FUNCTION:` marker directly above the in-class definition** (`SoundVoiceManagerPC::
   StopVoice`, `ShaderSourceNode::ShaderSourceNode`): the quick fix for many "called, no
