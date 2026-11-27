@@ -949,8 +949,8 @@ void Profile::CalcGameCompletion() {
         }
     }
     for (i = 0; i < 6; i++) {
-        progress += (float)TheProfile.ToaWeaponLevel[i] * 0.07222222f + (float)TheProfile.ToaStrengthLevel[i] * 0.07222222f +
-                    (float)TheProfile.ToaAbilityLevel[i] * 0.07222222f;
+        progress += (float)TheProfile.ToaWeaponLevel[i] * 0.072222225f + (float)TheProfile.ToaStrengthLevel[i] * 0.072222225f +
+                    (float)TheProfile.ToaAbilityLevel[i] * 0.072222225f;
     }
     for (i = 0; i < 6; i++) {
         progress += (float)((char)(TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6]) | (Game.GenFlags[5] != 0)) * 0.2857143f;
