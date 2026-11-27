@@ -1895,16 +1895,16 @@ void Creature::UpdateConstraction() {
             *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = GetPos();
         }
     }
-    if (0.0f < ConstractionProgress) {
+    if (ConstractionProgress > 0.0f) {
         if (ConstractionProgress > 1.0f) {
             ConstractionProgress = 0.0f;
             GenericDamage(Health, 0x7f, NULL, NULL, 0);
         } else {
-            ConstractionProgress = ConstractionProgress - FRAMETIME * OneOverCreatureConstractionTime;
+            ConstractionProgress = ConstractionProgress - OneOverCreatureConstractionTime * FRAMETIME;
         }
     }
     if (ConstractionProgress < 0.0f) {
-        if (-1.0f >= ConstractionProgress) {
+        if (ConstractionProgress < -1.0f) {
             ConstractionProgress = 0.0f;
             Constracting = 0;
         } else {

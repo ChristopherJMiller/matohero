@@ -1917,12 +1917,12 @@ void FPSPlayer::ProcessHitZone() {
                 }
                 NuVecSub(&Line1, &corners[B], &corners[i]);
                 NuLineLineIntersect(&midPoint, &centreLine, &corners[i], &Line1, &s, &t);
-                if (t > 0.0f && t < 1.0f && s > 0.0f && s < 1.0f) {
+                if (t > 0.0f && t <= 1.0f && s > 0.0f && s <= 1.0f) {
                     break;
                 }
             }
         }
-        if (s > 0.0f && s < 1.0f) {
+        if (s > 0.0f && s <= 1.0f) {
             hitWin->ay[0] = s * 500.0f;
         }
         hitWin->Activate(1);
@@ -2115,15 +2115,15 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
             AutoStraffe = 1;
             return;
         }
-        if (Dot >= -0.01f) {
-            InsideContext = 2;
+        if (Dot < -0.01f) {
+            Speed = -Speed;
+            *(float *)((char *)this + 0x1770) = Speed * Fwd->x;
+            *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
+            *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
             AutoStraffe = 1;
             return;
         }
-        Speed = -Speed;
-        *(float *)((char *)this + 0x1770) = Speed * Fwd->x;
-        *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
-        *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
+        InsideContext = 2;
         AutoStraffe = 1;
         return;
     }

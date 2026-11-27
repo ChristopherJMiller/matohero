@@ -2096,10 +2096,10 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
         if (MusicState() == 0xc) {
             return;
         }
-        if (m_PendingCutscene.id != -1 && m_PreseekTimeout > 0.0f && seeking != 0) {
+        if (m_PendingCutscene.id != -1 && !(m_PreseekTimeout <= 0.0f) && seeking != 0) {
             return;
         }
-        if (m_PendingCutscene.streamed != 0 && m_PreSeekFailed == 0 && (seeking == 0 || m_PreseekTimeout > 0.0f) && theSoundManager != NULL &&
+        if (m_PendingCutscene.streamed != 0 && m_PreSeekFailed == 0 && (seeking == 0 || !(m_PreseekTimeout <= 0.0f)) && theSoundManager != NULL &&
             theSoundManager->PlayCutAudio(m_PendingCutscene.id, (m_PendingCutscene.cut_none != 0) + 11, m_PendingCutscene.icut) != 0) {
             m_PreSeekFailed = 1;
             return;
@@ -2118,11 +2118,11 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     while (sfx != NULL) {
         total = instNuGCutSceneTotalTime(sfx->icut);
         elapsed = instCutSceneTimeElapsed(sfx->icut);
-        if (elapsed < total) {
+        if (elapsed >= total) {
+            rem = sfx;
+        } else {
             SetSfxBit_On(sfx->sfxid);
             PlaySfxById(sfx->sfxid, (NUVEC *)&sfx->pos);
-        } else {
-            rem = sfx;
         }
         sfx = sfx->next;
         if (rem != NULL) {
@@ -2167,10 +2167,7 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                 } else if (m_FadeoutEndWin != NULL) {
                     m_FadeoutEndWin->Activate(1);
                 }
-                vol = (total - elapsed) * 3.0f;
-                if (1.0f < vol) {
-                    vol = 1.0f;
-                }
+                vol = 1.0f < (total - elapsed) * 3.0f ? 1.0f : (total - elapsed) * 3.0f;
             }
             if (m_PendingCutscene.id >= 0 && m_PendingCutscene.streamed == 0) {
                 PlaySfxByIdAndSetVolume(m_PendingCutscene.id, NULL, vol);

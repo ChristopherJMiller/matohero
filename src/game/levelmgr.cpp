@@ -7186,7 +7186,7 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
                 DAT_00652cbc->ForceLookAtTarget((int)seg);
                 TheDownloadManager->Toy.toyAnmBeginConstract(DAT_00652cbc->MoveState);
             }
-            if (seg->FailTime < seg->HoldDuration) {
+            if (!(seg->FailTime >= seg->HoldDuration)) {
                 seg->FailTime = FRAMETIME + seg->FailTime;
                 goto done;
             }

@@ -1399,12 +1399,12 @@ void AIPathNodeUpdatePos(AISYS *aisys, AIPATH *path, AIPATHNODE *node1) {
                 }
                 cnx_2->roty = (int)(NuAtan2(dp.x, dp.z) * 10430.378f);
                 if (cnx_2->max_xzdist != 0.0f) {
-                    if (node2->r + node1->r + cnx_2->max_xzdist >= cnx_2->xzdist) {
-                        cnx_2->flags[0] &= ~0x08000000;
-                        cnx_2->flags[1] &= ~0x08000000;
-                    } else {
+                    if (node2->r + node1->r + cnx_2->max_xzdist < cnx_2->xzdist) {
                         cnx_2->flags[0] |= 0x08000000;
                         cnx_2->flags[1] |= 0x08000000;
+                    } else {
+                        cnx_2->flags[0] &= ~0x08000000;
+                        cnx_2->flags[1] &= ~0x08000000;
                     }
                 }
             }
@@ -1449,6 +1449,7 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
     int narrow_path;
     float result;
     float rng;
+    float cosdist;
 
     if (check_checksum) {
         if (cnx->last_checksum == path->search_checksum) {
@@ -1550,7 +1551,7 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
                 WC_FOUND();
             }
             return 0;
-        } else if (rotdp2.z > NU_COS_LUT(theta) * cnx->xzdist) {
+        } else if (cosdist = NU_COS_LUT(theta) * cnx->xzdist, rotdp2.z > cosdist) {
             if (p->y < node2->miny) {
                 return 0;
             }

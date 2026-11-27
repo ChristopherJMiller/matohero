@@ -4909,10 +4909,10 @@ GAMEACT(VisorakAttackShort) {
                     cr->CPad.strafe = 1;
                 } else {
                     AIMoveInstruction(ai, &CREATURE_AI(opponent)->pathpos, 0.0f, &CREATURE_AI(opponent)->pathinfo, 2, ai->goalrange);
-                    if (range <= dist * 4.0f) {
-                        ai->speed = 1;
-                    } else {
+                    if (dist * 4.0f < range) {
                         ai->speed = 0;
+                    } else {
+                        ai->speed = 1;
                     }
                 }
             }
@@ -5347,7 +5347,7 @@ GAMEACT(FollowSpline) {
                 splineix = 1;
             }
         }
-        if (range < pnt.y || pnt.y < -range) {
+        if (pnt.y > range || pnt.y < -range) {
             NuVecInvMtxTransform((NUVEC *)&pnt, (NUVEC *)&((BIOSPLINE *)cr->aispline)->Points[splineix], (NUMTX *)&TERRCHAR(cr)->Mtx);
             pnt.z = pnt.z - (range + 1.0f);
             NuVecMtxTransform((NUVEC *)&pnt, (NUVEC *)&pnt, (NUMTX *)&TERRCHAR(cr)->Mtx);
@@ -5769,17 +5769,17 @@ GAMEACT(EngageOpponent) {
     }
     NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&TC_ROW(TERRCHAR(opponent), 3), (NUMTX *)&TERRCHAR(cr)->Mtx);
     fof = 1;
-    if (LocalPos.z >= -0.5f) {
-        fof = 0;
-    } else {
+    if (LocalPos.z < -0.5f) {
         az = FAbsCopy(LocalPos.z);
-        if (LocalPos.x <= 0.0f) {
-            if (LocalPos.x < -az) {
+        if (LocalPos.x > 0.0f) {
+            if (LocalPos.x > az) {
                 fof = 0;
             }
-        } else if (az < LocalPos.x) {
+        } else if (LocalPos.x < -az) {
             fof = 0;
         }
+    } else {
+        fof = 0;
     }
     if (flags & 0x20) {
         fof = 1;
@@ -5794,10 +5794,10 @@ GAMEACT(EngageOpponent) {
         goalrange = 0.1f;
     }
     mover = goalrange < CREATURE_AI(opponent)->mover ? goalrange : CREATURE_AI(opponent)->mover;
-    if ((goalrange - AIFloat_6009e4) * (goalrange - AIFloat_6009e4) > dist) {
+    if (dist < (goalrange - AIFloat_6009e4) * (goalrange - AIFloat_6009e4)) {
         AIMoveInstruction(ai, &CREATURE_AI(opponent)->pathpos, mover, &CREATURE_AI(opponent)->pathinfo, 2, goalrange);
         ai->speed = ~(flags >> 5) & 1;
-    } else if ((AIFloat_6009e4 + goalrange) * (AIFloat_6009e4 + goalrange) < dist && !(flags & 2)) {
+    } else if (dist > (AIFloat_6009e4 + goalrange) * (AIFloat_6009e4 + goalrange) && !(flags & 2)) {
         AIMoveInstruction(ai, &CREATURE_AI(opponent)->pathpos, mover, &CREATURE_AI(opponent)->pathinfo, 1, goalrange);
         ai->speed = (flags >> 4) & 1;
     } else if (flags & 8) {
@@ -6023,10 +6023,10 @@ GAMEACT(EngageShootable) {
     goalrange = ai->goalrange;
     if (goalrange == 0.0f) {
         ai->facepos = (NUVEC *)&shootable->Mtx.m[3][0];
-    } else if ((goalrange - AIFloat_6009e4) * (goalrange - AIFloat_6009e4) > dist) {
+    } else if (dist < (goalrange - AIFloat_6009e4) * (goalrange - AIFloat_6009e4)) {
         AIMoveInstruction(ai, (NUVEC *)&shootable->Mtx.m[3][0], goalrange, NULL, 2, goalrange);
         ai->speed = ~(flags >> 5) & 1;
-    } else if ((AIFloat_6009e4 + goalrange) * (AIFloat_6009e4 + goalrange) < dist && !(flags & 2)) {
+    } else if (dist > (AIFloat_6009e4 + goalrange) * (AIFloat_6009e4 + goalrange) && !(flags & 2)) {
         AIMoveInstruction(ai, (NUVEC *)&shootable->Mtx.m[3][0], goalrange, NULL, 1, goalrange);
         ai->speed = (flags >> 4) & 1;
     } else if (flags & 8) {

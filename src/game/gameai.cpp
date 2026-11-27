@@ -1554,13 +1554,14 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
                     (CR_AI(checkcr)->pathinfo.cnx != ai->pathinfo.cnx || CR_AI(checkcr)->jumptonode != NULL ||
                      ai->jumpmode <= CR_AI(checkcr)->jumpmode)) {
                     r = AISpecialMoveHeightTol + tonode->p.y;
-                    if (cr->ApiMin.y <= r) {
-                        r = tonode->p.y - AISpecialMoveHeightTol;
-                        if (r <= cr->ApiMin.y || r <= checkcr->ApiMin.y) {
+                    if (r < cr->ApiMin.y) {
+                        if (!(r < checkcr->ApiMin.y)) {
                             goto checkpos;
                         }
-                    } else if (checkcr->ApiMin.y <= r) {
-                    checkpos:
+                    } else {
+                        r = tonode->p.y - AISpecialMoveHeightTol;
+                        if (r <= cr->ApiMin.y || r <= checkcr->ApiMin.y) {
+                        checkpos:
                         r = checkcr->ai_mover + checkcr->ai_mover + ai->mover;
                         dx = checkcr->ApiPos.x - tonode->p.x;
                         if (dx < r && -r < dx) {
@@ -1571,6 +1572,7 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
                                 apiobj->push_priority |= 0x2000;
                                 return 1;
                             }
+                        }
                         }
                     }
                 }

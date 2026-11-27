@@ -2358,7 +2358,7 @@ int NewStatusAchievements::SubProcess(int SkipNow) {
         if (NewStatus_NewAchievementAlpha > 0.0f) {
             NewStatus_NewAchievementAlpha = NewStatus_NewAchievementAlpha - FRAMETIME;
         }
-        if (CLOSEZVAL + GridMtx[SubAchievementY][SubAchievementX].m[3][2] <= SubAchievementMtx.m[3][2]) {
+        if (SubAchievementMtx.m[3][2] >= CLOSEZVAL + GridMtx[SubAchievementY][SubAchievementX].m[3][2]) {
             VisualAchievements[SubAchievementId] = (char)0xff;
         }
         if (SubAchievementMtx.m[3][2] >= 0.0f) {

@@ -2694,12 +2694,13 @@ ACT(GoToNode) {
         }
     } else {
         node = (AIPATHNODE *)processor->action_data3;
-        if (node != NULL) {
-            dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
-            AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
-            if (dist >= node->r2) {
-                return 0;
-            }
+        if (node == NULL) {
+            return 1;
+        }
+        dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
+        AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
+        if (!(dist < node->r2)) {
+            return 0;
         }
     }
     return 1;
@@ -2745,12 +2746,13 @@ ACT(GoToNodeRandom) {
         }
     } else {
         node = (AIPATHNODE *)processor->action_data3;
-        if (node != NULL) {
-            dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
-            AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
-            if (node->r2 <= dist) {
-                return 0;
-            }
+        if (node == NULL) {
+            return 1;
+        }
+        dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
+        AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
+        if (!(dist < node->r2)) {
+            return 0;
         }
     }
     return 1;
