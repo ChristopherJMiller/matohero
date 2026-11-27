@@ -3033,6 +3033,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       the listing), `LoadWeaponCutscenes` 36%. Left: `RegisterShootableSingle` `0x47d770`,
       `DrawDebugDraw` `0x421ec0`, and the parked `CreateInstPuzzleByName`.
 
+- [ ] Game near-miss pass 6 (a Sonnet worker, 122 functions, ~90 worked): 10 exact
+      (`CutSceneManager::ExitLevel`, `SpineResidentManager::BgProc`, `Squiggle::Process`,
+      `GlobalCharacterName`, `cbEdClimbWallMode`, `GUI_GetTotalLegoCount`,
+      `GUI_GetStatusLegoCount`, the three `GUI_GetRackColour*` (an if/else of two calls,
+      not a ternary argument)); raised: `CalcFrameTimes` 99%, `FaceResidentManager::
+      RenderCharInst` 98%, `GUI_GetLegoCount` 90%; `PickupManager`'s constructor effective
+      (`DynDebris`'s empty constructor aliased to VuVec's). Not reached: the tail at 85-88%
+      (`InsideAutoPickup` down to `MainRender3d`).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

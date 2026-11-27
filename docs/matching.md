@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A 1-bit field toggled with `^= 1`** gives the original's `not; xor; and; xor`
+  (`cbEdClimbWallMode`); `x = !bitfield` can be `0xffffffff - bits` (`Squiggle::Process`).
+- **A register copy after a null test (`test reg; je; mov ebp, reg`) is a second pointer
+  assigned inside the `if`** (`CutSceneManager::ExitLevel`).
+- **`if (p != NULL) { ...; return p->x; } return NULL;` gives one shared `xor eax, eax; ret`
+  tail**; `if (p == NULL) return NULL;` first doesn't (`GlobalCharacterName`).
 - **A constant argument pushed after an inner call means the inner call was its own
   statement**: `size = NuFileLoadBuffer(...); NuMemFileOpen(mem, size, 0)` (`0x49f990`).
 - **`mov ecx, [global]; mov [member], ecx` is a float memory-to-memory copy**: assign the
