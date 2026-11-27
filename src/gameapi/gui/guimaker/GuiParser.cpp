@@ -1133,10 +1133,7 @@ static void fnGUIWindowAction(NUFPAR *fp) {
     int val;
 
     if (GUIWindowAddButton()) {
-        for (i = 0; i < 3; i++) {
-            if (pGUI.window->bolt_on_button->action[i] == NULL) {
-                break;
-            }
+        for (i = 0; i < 3 && pGUI.window->bolt_on_button->action[i] != NULL; i++) {
         }
         if (i == 3) {
             return;

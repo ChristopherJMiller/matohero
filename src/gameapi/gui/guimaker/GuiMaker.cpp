@@ -851,9 +851,11 @@ void GUIMaker::RegisterDataBank(char bank, char *name) {
 
 // FUNCTION: BIONICLE 0x4b5dc0
 void GUIMaker::RegisterPakFile(char bank, char *name, char perm) {
-    int idx = bank * 73 + m_DataBank[bank].m_NumPakFiles;
+    int n = m_DataBank[bank].m_NumPakFiles;
+    char *buf = (char *)BigBuffer.MemAlloc(NuStrLen(name) + 1);
+    int idx = bank * 73 + n;
 
-    m_DataBank->m_PakFile[idx].Name = (char *)BigBuffer.MemAlloc(NuStrLen(name) + 1);
+    m_DataBank->m_PakFile[idx].Name = buf;
     NuStrCpy(m_DataBank->m_PakFile[idx].Name, name);
     m_DataBank->m_PakFile[idx].Permanent = perm;
     m_DataBank->m_PakFile[idx].Loaded = 0;
@@ -1760,6 +1762,15 @@ static __forceinline GUINamed *FindInline(GUINamedList *list, char *name) {
     return NULL;
 }
 
+static __inline GUINamed *FindPlain(GUINamedList *list, char *name) {
+    for (GUINamed *p = list->head; p != NULL; p = p->next) {
+        if (NuStrICmp(name, p->GetName()) == 0) {
+            return p;
+        }
+    }
+    return NULL;
+}
+
 // FUNCTION: BIONICLE 0x4bd470
 void GUIWindow::SetQuery(char *qname, QUERYTYPE type, int param) {
     int freeslot;
@@ -1775,10 +1786,11 @@ void GUIWindow::SetQuery(char *qname, QUERYTYPE type, int param) {
         }
     }
     NuStrToLower(qname);
-    GUINamed *q = FindInline(&theGuiMaker->queries, qname);
+    GUIQueryList *ql = &theGuiMaker->queries;
+    GUINamed *q = FindPlain(ql, qname);
 
     if (q == NULL) {
-        q = FindInline(&theGuiMaker->queries, "dummy");
+        q = FindInline(ql, "dummy");
     }
     bolt_on_interaction->query[freeslot] = (GUIQuery *)q;
     bolt_on_interaction->querytype[freeslot] = type;
@@ -2326,10 +2338,17 @@ void GUIList::CreateDynamicEntries() {
         }
         if (current_count - owner->childList.m_count > 0) {
             if (template_win != NULL) {
+                int kind;
+
                 switch (template_win->type) {
                 case 7:
+                    kind = 0;
+                    break;
                 case 8:
+                    kind = 1;
+                    break;
                 case 9:
+                    kind = 2;
                     break;
                 }
             }
@@ -2899,8 +2918,6 @@ void GUIMaker::ProcessInput(float dt) {
     unsigned int accept;
     GUIInput *in;
     unsigned int over;
-    int type;
-    float v;
 
     if (!suppressControls && m_BackoutRequested == NULL) {
         if (gui_input_blocked_65251c != 0 || gui_input_blocked_6a7b78 != 0 || anyWindowsAnimating) {
@@ -2921,48 +2938,40 @@ void GUIMaker::ProcessInput(float dt) {
             accept = over;
             m_AcceptOverride = 0;
         }
-        if ((jpad[0]->paddata_db & accept) == 0) {
+        if ((jpad[0]->paddata_db & accept) != 0) {
+            in->Set(ACCEPT, 1.0f, dt);
+        } else {
             in->Set(ACCEPT, 0.0f, dt);
-            if ((jpad[0]->paddata & cancel) == 0) {
-                in->Set(CANCEL, 0.0f, dt);
-                if ((char)jpad[0]->paddata_db < 0) {
-                    v = 1.0f;
-                } else {
-                    v = 0.0f;
-                }
-                type = INFO;
-            } else {
-                v = 1.0f;
-                type = CANCEL;
-            }
-        } else {
-            v = 1.0f;
-            type = ACCEPT;
         }
-        in->Set(type, v, dt);
-        if ((jpad[0]->paddata & 0xf) == 0) {
-            v = 0.0f;
+        if ((jpad[0]->paddata & cancel) != 0) {
+            in->Set(CANCEL, 1.0f, dt);
         } else {
-            v = 1.0f;
+            in->Set(CANCEL, 0.0f, dt);
         }
-        in->Set(SHIFT, v, dt);
+        if ((char)jpad[0]->paddata_db < 0) {
+            in->Set(INFO, 1.0f, dt);
+        } else {
+            in->Set(INFO, 0.0f, dt);
+        }
+        if ((jpad[0]->paddata & 0xf) != 0) {
+            in->Set(SHIFT, 1.0f, dt);
+        } else {
+            in->Set(SHIFT, 0.0f, dt);
+        }
         if ((char)(jpad[0]->paddata >> 8) < 0) {
-            v = -1.0f;
-        } else if ((jpad[0]->paddata & 0x2000) == 0) {
-            v = 0.0f;
+            in->Set(AX, -1.0f, dt);
+        } else if ((jpad[0]->paddata & 0x2000) != 0) {
+            in->Set(AX, 1.0f, dt);
         } else {
-            v = 1.0f;
+            in->Set(AX, 0.0f, dt);
         }
-        in->Set(AX, v, dt);
-        if ((jpad[0]->paddata & 0x1000) == 0) {
-            if ((jpad[0]->paddata & 0x4000) != 0) {
-                in->Set(AY, 1.0f, dt);
-                return;
-            }
+        if ((jpad[0]->paddata & 0x1000) != 0) {
+            in->Set(AY, -1.0f, dt);
+        } else if ((jpad[0]->paddata & 0x4000) != 0) {
+            in->Set(AY, 1.0f, dt);
+        } else {
             in->Set(AY, 0.0f, dt);
-            return;
         }
-        in->Set(AY, -1.0f, dt);
     } else {
         input.press = 0;
         input.press_db = 0;
@@ -2991,7 +3000,6 @@ void GUIMaker::Process(float dt) {
         if (!anyWindowsAnimating) {
             m_Backing_Out = 0;
         }
-        i = 0;
         if (gui_input_blocked_65251c != 0) {
             input.Clear();
         } else {
@@ -3008,7 +3016,7 @@ void GUIMaker::Process(float dt) {
                 m_SpecialEffectTime = 0.0f;
             }
         }
-        for (; i < m_DataBankCount; i++) {
+        for (i = 0; i < m_DataBankCount; i++) {
             for (GUINamed *m = m_DataBank[i].movies.head; m != NULL; m = m->next) {
                 m->Process(dt, 1);
             }
@@ -3325,7 +3333,10 @@ void GUIList::Render() {
                 t = (t - scrollOffset) * 0.4f + scrollOffset;
                 scrollOffset = t;
                 sx = 0.0f - t;
-                theGuiMaker->currentDisplay.Top()->x = theGuiMaker->currentDisplay.Top()->x - t;
+                {
+ float *f = &theGuiMaker->currentDisplay.Top()->x;
+ *f = *f - t;
+ }
             } else {
                 float t = (float)current_topmost;
 
@@ -3333,7 +3344,10 @@ void GUIList::Render() {
                 t = (t - scrollOffset) * 0.4f + scrollOffset;
                 scrollOffset = t;
                 sy = 0.0f - t;
-                theGuiMaker->currentDisplay.Top()->y = theGuiMaker->currentDisplay.Top()->y - t;
+                {
+ float *f = &theGuiMaker->currentDisplay.Top()->y;
+ *f = *f - t;
+ }
             }
         }
     }
@@ -3345,9 +3359,15 @@ children:
                     vis = 0;
                 }
                 if (sx + c->w + c->x > owner->w) {
-                    theGuiMaker->currentDisplay.Top()->x = theGuiMaker->currentDisplay.Top()->x - sx;
+                    {
+ float *f = &theGuiMaker->currentDisplay.Top()->x;
+ *f = *f - sx;
+ }
                     sx = 0.0f;
-                    theGuiMaker->currentDisplay.Top()->y = space + c->h + theGuiMaker->currentDisplay.Top()->y;
+                    {
+ float *f = &theGuiMaker->currentDisplay.Top()->y;
+ *f = space + c->h + *f;
+ }
                     sy = space + c->h + sy;
                 }
             }
@@ -3362,10 +3382,16 @@ children:
             if (vis) {
                 c->Render();
                 if (horizontal) {
-                    theGuiMaker->currentDisplay.Top()->x = space + theGuiMaker->currentDisplay.Top()->x;
+                    {
+ float *f = &theGuiMaker->currentDisplay.Top()->x;
+ *f = space + *f;
+ }
                     sx = sx + space;
                 } else {
-                    theGuiMaker->currentDisplay.Top()->y = space + theGuiMaker->currentDisplay.Top()->y;
+                    {
+ float *f = &theGuiMaker->currentDisplay.Top()->y;
+ *f = space + *f;
+ }
                     sy = sy + space;
                 }
             }
@@ -3373,10 +3399,16 @@ children:
     advance:
         if (horizontal) {
             sx = sx + c->w;
-            theGuiMaker->currentDisplay.Top()->x = theGuiMaker->currentDisplay.Top()->x + c->w;
+            {
+ float *f = &theGuiMaker->currentDisplay.Top()->x;
+ *f = *f + c->w;
+ }
         } else {
             sy = sy + c->h;
-            theGuiMaker->currentDisplay.Top()->y = theGuiMaker->currentDisplay.Top()->y + c->h;
+            {
+ float *f = &theGuiMaker->currentDisplay.Top()->y;
+ *f = c->h + *f;
+ }
         }
         vis = 1;
     }
@@ -3385,19 +3417,25 @@ children:
 
 // FUNCTION: BIONICLE 0x4bb890
 void GUIIcon::Draw(float sx, float sy, float sw, float sh, float angle, float px, float py, NUCOLOUR32 c) {
-    float u0 = 0.0f;
-    float v0 = 0.0f;
-    float u1 = 0.0f;
-    float v1 = 0.0f;
+    float u0;
+    float v0;
+    float u1;
+    float v1;
     void *mtl = NULL;
+    float *fm;
     NUCOLOUR32 col2;
 
+    u0 = 0.0f;
+    u1 = 0.0f;
+    v0 = 0.0f;
+    v1 = 0.0f;
     if (image != NULL) {
         if (!image->loaded) {
             return;
         }
-        mtl = image->mtl;
-        if (mtl != NULL) {
+        void *m = image->mtl;
+        if (m != NULL) {
+            mtl = m;
             u0 = u;
             u1 = w + u;
             v0 = v;
@@ -3407,7 +3445,7 @@ void GUIIcon::Draw(float sx, float sy, float sw, float sh, float angle, float px
     if (movie != NULL) {
         movie->visible = 1;
         if (movie->fmvmtl != NULL) {
-            float *fm = (float *)movie->fmvmtl;
+            fm = (float *)movie->fmvmtl;
 
             mtl = *(void **)fm;
             u0 = fm[3];
@@ -3419,15 +3457,15 @@ void GUIIcon::Draw(float sx, float sy, float sw, float sh, float angle, float px
     if (mtl == NULL && !theGuiMaker->editmode) {
         return;
     }
-    if (col == 0x7f7f7f7f) {
-        col2 = c;
-    } else {
-        col2 = ((((((((unsigned int)col >> 24) & 0xff) * (((unsigned int)c >> 24) & 0xff)) / 127) << 8) |
-                 ((((unsigned int)col >> 16) & 0xff) * (((unsigned int)c >> 16) & 0xff)) / 127)
+    if (col != 0x7f7f7f7f) {
+        col2 = ((((((((int)col >> 24) & 0xff) * (((int)c >> 24) & 0xff)) / 127) << 8) |
+                 ((((int)col >> 16) & 0xff) * (((int)c >> 16) & 0xff)) / 127)
                 << 8 |
-                ((((unsigned int)col >> 8) & 0xff) * (((unsigned int)c >> 8) & 0xff)) / 127)
+                ((((int)col >> 8) & 0xff) * (((int)c >> 8) & 0xff)) / 127)
                    << 8 |
-               ((unsigned int)col & 0xff) * ((unsigned int)c & 0xff) / 127;
+               ((int)col & 0xff) * ((int)c & 0xff) / 127;
+    } else {
+        col2 = c;
     }
     theGuiMaker->DrawBox(sx, sy, sw, sh, u0, v0, u1, v1, angle, px, py, col2, mtl);
 }
@@ -3512,12 +3550,13 @@ void GUIMaker::PreScanCallback(int a, int b, int c, int d) {
 // FUNCTION: BIONICLE 0x4bbd80
 void GUIText::Draw() {
     NUWCHAR *txt;
+    GUIStyle *s;
     NUWCHAR *cur;
     NUWCHAR *end;
     NUWCHAR *p;
-    GUIStyle *s;
     GUIQuery *q;
     GUIWindow *top;
+    GUIMaker *gm;
     NUCOLOUR32 colour;
     float mw;
     float mh;
@@ -3561,9 +3600,10 @@ void GUIText::Draw() {
         fh = NuQFntHeight((NUQFNT *)s->font->qfnt);
         fb = NuQFntBaseline((NUQFNT *)s->font->qfnt);
         colour = s->fontColour;
-        k = theGuiMaker->PhysToVirtualRatioHeight * 16.0f;
+        gm = theGuiMaker;
+        k = gm->PhysToVirtualRatioHeight * 16.0f;
         lineH = k * fh;
-        alpha = (unsigned char)((unsigned int)colour >> 24);
+        alpha = (unsigned char)((int)colour >> 24);
         baseline = k * fb;
         n = 0;
         for (p = txt; *p != 0; p++) {
@@ -3572,7 +3612,7 @@ void GUIText::Draw() {
             }
         }
         lines = n + 1;
-        lineStep = fh * theGuiMaker->virtualDisplay.h * 0.5f;
+        lineStep = fh * gm->virtualDisplay.h * 0.5f;
         total = (float)n * lineStep * 0.5f;
         cur = txt;
         while (lines != 0) {
@@ -3585,38 +3625,41 @@ void GUIText::Draw() {
                     break;
                 }
             }
-            if (this->alignment == 3) {
+            switch (this->alignment) {
+            case 3:
                 x = margin_x;
                 mw = mw - (margin_x + margin_x);
-            } else if (this->alignment == 4) {
+                break;
+            case 4:
                 origin = 1;
                 x = owner->w - margin_x;
                 mw = mw - (margin_x + margin_x);
-            } else if (this->alignment != 5) {
-                origin = 2;
-                x = owner->w * 0.5f;
-                mw = mw - (margin_x + margin_x);
-            } else {
+                break;
+            case 5:
                 x = margin_x;
                 mw = mw + mw;
                 margin_x = margin_x - 1.0f;
                 if (margin_x < -owner->w) {
                     margin_x = owner->w;
                 }
+                break;
+            default:
+                origin = 2;
+                x = owner->w * 0.5f;
+                mw = mw - (margin_x + margin_x);
+                break;
             }
-            if (this->valignment == 0) {
+            switch (this->valignment) {
+            case 0:
                 y = (lineH - baseline) * 0.5f;
                 y = y + margin_y;
                 mh = mh - (margin_y + margin_y);
-            } else if (this->valignment == 2) {
+                break;
+            case 2:
                 y = ((owner->h - margin_y) - baseline) - (lineH - baseline) * 0.5f;
                 mh = mh - (margin_y + margin_y);
-            } else if (this->valignment != 5) {
-                y = ((owner->h - baseline) - (lineH - baseline)) * 0.5f;
-                y = total + y;
-                y = y + margin_y;
-                mh = mh - (margin_y + margin_y);
-            } else {
+                break;
+            case 5:
                 y = margin_y;
                 if (margin_y < 0.0f) {
                     alpha = (unsigned char)(int)((lineH + margin_y) * (float)alpha / lineH);
@@ -3629,6 +3672,13 @@ void GUIText::Draw() {
                 if (margin_y < -lineH) {
                     margin_y = owner->h;
                 }
+                break;
+            default:
+                y = ((owner->h - baseline) - (lineH - baseline)) * 0.5f;
+                y = total + y;
+                y = y + margin_y;
+                mh = mh - (margin_y + margin_y);
+                break;
             }
             total = total - lineStep;
             top = theGuiMaker->GetTopmostParentInline(owner);
@@ -3660,6 +3710,8 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
     float ty;
     float nx;
     float ny;
+    float nw;
+    float nh;
     int i;
     unsigned char alpha;
 
@@ -3676,13 +3728,13 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
     alpha = (unsigned char)(int)((float)((c >> 24) & 0xff) * display.a);
     nx = x * PhysToVirtualRatioWidth + physicalDisplay.x;
     ny = y * PhysToVirtualRatioHeight + physicalDisplay.y;
-    w = w * PhysToVirtualRatioWidth;
-    h = h * PhysToVirtualRatioHeight;
+    nw = w * PhysToVirtualRatioWidth;
+    nh = h * PhysToVirtualRatioHeight;
     if (gui_box_override_6a7b80 != 0) {
         nx = gui_box_override_x_6a7b84;
         ny = gui_box_override_y_6a7b88;
-        w = gui_box_override_w_607c24;
-        h = gui_box_override_h_607c28;
+        nw = gui_box_override_w_607c24;
+        nh = gui_box_override_h_607c28;
     }
     if (alpha == 0) {
         return;
@@ -3695,9 +3747,9 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
         NuRndrAddVtx2d(nx, ny);
         GuiVtxColour2d(c);
         NuRndrVtxUV2d(u1, v1);
-        w = w + nx;
-        h = h + ny;
-        NuRndrAddVtx2d(w, h);
+        nw = nw + nx;
+        nh = nh + ny;
+        NuRndrAddVtx2d(nw, nh);
         NuRndrEnd2d();
         if (!editmode) {
             return;
@@ -3706,11 +3758,11 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
         GuiVtxColour2d(c);
         NuRndrAddVtx2d(nx, ny);
         GuiVtxColour2d(c);
-        NuRndrAddVtx2d(w, ny);
+        NuRndrAddVtx2d(nw, ny);
         GuiVtxColour2d(c);
-        NuRndrAddVtx2d(w, h);
+        NuRndrAddVtx2d(nw, nh);
         GuiVtxColour2d(c);
-        NuRndrAddVtx2d(nx, h);
+        NuRndrAddVtx2d(nx, nh);
         GuiVtxColour2d(c);
     } else {
         sin_a = NuTrigTable[((int)(angle * 182.04445f) >> 1) & 0x7fff];
