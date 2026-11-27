@@ -71,6 +71,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    - `fix/aiscriptprocess-refscript-loop`: `AIScriptProcess` pops finished reference scripts
      in a loop, as the original's back-jump does (ours popped one per call); 43.65% to
      43.40%; run with `--also` it renders the level (514 calls).
+   - `fix/capsulecapsule-new`: `GetManifoldCapsuleCapsule` allocates each `ContactPoint2`
+     with `new` (the original calls `DynoMemBase::operator new` at 0x5995d0; ours called
+     `Memory::Alloc` with a placement new); its call sequence then matches the original's
+     exactly, but the score falls 11.71% to 9.77%. The other `GetManifold*` builders use the
+     same pattern, unchecked.
    - Not a branch yet: `DrawDebugDraw`'s local record structs (`DEBLINE`, `DEBCROSS`, `DEBBOX`,
      `DEBSEGMENT`, `DEBSPHERE`, debug.cpp ~357-410) put `Start`/`Pos`/`Mtx` at 0x10/0x20 where
      the original reads 0x20/0x30 (about 8 sites); explicit padding would fix it. A worker's
@@ -166,6 +171,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `PCRndrDrawItemSkin` 77% to 93%, `UpdateParts` 87% to 97%, `BezierLineLength` 78% to 92%,
    `UpdateTargVel` 80% to 87%: every gain came from the set of locals and temporaries (a
    missing `VuVec` temporary, a merged or extra local), none from declaration order.
+   Call-target check (diff pairs where the two sides call different named functions, 15): two
+   bugs fixed (`Action_ProcessBoss` sent Lerahk/Kurahk to `LerahkProcess` and Turahk/Guurahk to
+   `RahkshiProcess`, swapped against the original's jump table; `DynoTri::SphereCast` cast the
+   first region's sphere at `Verts[0]`, the original at `Verts[1]`, 18% to 30%), one on a
+   branch (item 1), the rest pairing artifacts with identical call sequences.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

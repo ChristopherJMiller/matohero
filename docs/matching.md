@@ -230,6 +230,13 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **A call-target mismatch in a verbose diff is usually a pairing artifact: list both sides'
+  `call` sequences in order first** (12 of 15 checked were identical sequences). Fewer call
+  sites in ours with the same targets means ours cross-jumped identical tails (a switch's
+  `Get; Cpy; break` cases, `if` chains ending in the same call) where the original didn't
+  (`GUI_DrawTextTicker`, `DynoScene::AddAgent`). **`new T(...)` for a Dyno pool class calls
+  `DynoMemBase::operator new` out of line; `Memory::Alloc` plus a placement new doesn't**
+  (`GetManifoldCapsuleCapsule`).
 - **In /O2 code a stack-slot difference comes from the set of locals and temporaries, not their
   order or names** (declaration reorders moved nothing in seven functions; the `odrank` model is
   /Od only). **A frame 0x10 short is often a missing `VuVec` temporary: a by-value `dv = a - pos`
