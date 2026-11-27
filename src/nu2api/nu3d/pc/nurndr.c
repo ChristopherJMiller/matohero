@@ -1,4 +1,6 @@
 #include "nucamera.h"
+#include "nufloat.h"
+#include "nuvec.h"
 #include "nurndr.h"
 #include "numem.h"
 #include "numtl.h"
@@ -19,6 +21,20 @@ void d3dBeginScene(void);
 void d3dClear(unsigned long count, const void *rects, unsigned long flags, unsigned long colour, float z, unsigned long stencil);
 void d3dSetRenderTarget(unsigned long index, void *surface);
 void *PCGetBackBuffer(void);
+void d3dSetRenderState(unsigned long state, unsigned long value);
+void PCFrameLock(void);
+void PCFrameUnlock(void);
+void PCCopyBackBuffer(void *surface);
+void PCRndrDrawItem(NURNDRITEM *item);
+void PCRndrDrawItemSimple(NURNDRITEM *item);
+void PCRndrDrawItemInstanced(NURNDRITEM *item);
+void PCRndrDrawItemMorph(NURNDRITEM *item);
+void PCRndrDrawItemFaceOn(NURNDRITEM *item);
+extern int shader_model;
+extern void *pc_target_half_surface;
+extern int numtl_rndr_once_hi;
+extern int numtl_rndr_once_lo;
+extern unsigned char nurndr_unknown_3513d58;
 
 /* The PC renderer front end (PS2: nu3d/ps2/nurndr.c), which drives Direct3D through the
  * PC layer's wrappers. Names and locals from the PS2 prototype. PC moved NuCameraSet here
@@ -1112,4 +1128,204 @@ int NuRndrQueueGobjEx(NUGOBJ *gobj, void *unused, NUMTX *wm, void *arg28, void *
         }
     }
     return flag;
+}
+
+/* How many items of each kind were drawn this frame (names ours): all of types 0, 2 and 3,
+ * the faceon, instanced, simple and morph ones, and those of types 0, 2 and 3 without and with
+ * a stencil mode. */
+// GLOBAL: BIONICLE 0x3513d68
+int nurndr_stat_items;
+
+// GLOBAL: BIONICLE 0x3513d6c
+int nurndr_stat_instanced;
+
+// GLOBAL: BIONICLE 0x3513d70
+int nurndr_stat_faceon;
+
+// GLOBAL: BIONICLE 0x3513d74
+int nurndr_stat_simple;
+
+// GLOBAL: BIONICLE 0x3513d78
+int nurndr_stat_morph;
+
+// GLOBAL: BIONICLE 0x3513d7c
+int nurndr_stat_plain;
+
+// GLOBAL: BIONICLE 0x3513d80
+int nurndr_stat_stencil;
+
+/* Draws a render item with the handler for its type, under the frame lock; sets the fog
+ * the shader model 1 effects take. */
+// FUNCTION: BIONICLE 0x53c4b0
+void NuRndrItem(NURNDRITEM *item) {
+    NUGLOBALRNDRSTATE *state;
+    NUMTL *mtl;
+
+    if ((item->flags & 1) != 0) {
+        if (nurndr_unk_616a44 != 0) {
+            nurndr_unk_616a44 = 0;
+        }
+    } else if (nurndr_unk_616a44 == 0) {
+        nurndr_unk_616a44 = 1;
+    }
+    if (shader_model == 1) {
+        state = RndrStateGetSharedGlobalState();
+        d3dSetRenderState(0x1c, 1);
+        d3dSetRenderState(0x8c, 0);
+        d3dSetRenderState(0x23, 2);
+        d3dSetRenderState(0x22, state->fog_rgba);
+        d3dSetRenderState(0x26, *(unsigned int *)&state->fog_density);
+    }
+    PCFrameLock();
+    if (item->effect == 9) {
+        mtl = item->unknown_34->mtl;
+        if (mtl == NULL) {
+            mtl = item->unknown_20->mtl;
+        }
+        if ((mtl->desc[0] & 0x400) != 0) {
+            if (mtl->sort_pri <= 0) {
+                if (numtl_rndr_once_lo == 0) {
+                    PCCopyBackBuffer(pc_target_half_surface);
+                    numtl_rndr_once_lo = 1;
+                }
+            } else if (numtl_rndr_once_hi == 0) {
+                PCCopyBackBuffer(pc_target_half_surface);
+                numtl_rndr_once_hi++;
+            }
+        }
+    }
+    switch (item->type) {
+    case 0:
+    case 2:
+    case 3:
+        if (item->unknown_20 == NULL || (mtl = item->unknown_20->mtl) == NULL || (*(unsigned char *)&mtl->attrib & 0xf) == 0) {
+            nurndr_stat_plain++;
+        } else {
+            if ((nurndr_unknown_3513d58 & 8) != 0) {
+                PCFrameUnlock();
+                return;
+            }
+            nurndr_stat_stencil++;
+        }
+        nurndr_stat_items++;
+        PCRndrDrawItem(item);
+        break;
+    case 5:
+        nurndr_stat_instanced++;
+        PCRndrDrawItemInstanced(item);
+        break;
+    case 4:
+        nurndr_stat_faceon++;
+        PCRndrDrawItemFaceOn(item);
+        break;
+    case 7:
+        nurndr_stat_simple++;
+        PCRndrDrawItemSimple(item);
+        break;
+    case 8:
+        nurndr_stat_morph++;
+        PCRndrDrawItemMorph(item);
+        break;
+    }
+    PCFrameUnlock();
+    if (shader_model == 1) {
+        nurndr_fogon = 0;
+        d3dSetRenderState(0x1c, 0);
+        d3dSetRenderState(0x23, 0);
+    }
+}
+
+/* The specular light the last call set: its direction and intensity. */
+// GLOBAL: BIONICLE 0x616a48
+NUVEC specular_dir = {0.0f, 0.0f, 1.0f};
+
+// GLOBAL: BIONICLE 0x616a54
+NUCOLOUR4 specular_intensity = {1.0f, 1.0f, 1.0f, 1.0f};
+
+// GLOBAL: BIONICLE 0x616ac8
+NUVEC camvec = {0.0f, 0.0f, -1.0f};
+
+/* Sets the specular light (either part may be NULL, to keep the last) and builds the
+ * specular matrix for the camera: the half vector between the light and the view, as a
+ * basis whose spread follows how much the light faces the camera. */
+// FUNCTION: BIONICLE 0x53b090
+int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
+    NUVEC sldir;
+    NUMTX md;
+    NUVEC cv;
+    NUVEC lv;
+    NUVEC hv;
+    float dp;
+    float result;
+    float u;
+    float v;
+
+    if (dir != NULL) {
+        specular_dir.x = dir->x;
+        specular_dir.y = dir->y;
+        specular_dir.z = dir->z;
+    }
+    if (intensity != NULL) {
+        specular_intensity = *intensity;
+    }
+    NuVecInvMtxRotate(&sldir, &specular_dir, &global_camera.mtx);
+    NuVecLerp(&sldir, &sldir, &camvec, 0.5f);
+    NuVecMtxRotate(&sldir, &sldir, &global_camera.mtx);
+    NuVecNorm(&sldir, &sldir);
+    NuVecNorm(&lv, &specular_dir);
+    cv.x = -global_camera.mtx._20;
+    cv.y = -global_camera.mtx._21;
+    cv.z = -global_camera.mtx._22;
+    dp = NuVecDot(&cv, &lv);
+    md = numtx_identity;
+    result = NuFsqrt(sldir.x * sldir.x + sldir.z * sldir.z);
+    if (result <= 1.17549435e-38f) {
+        result = sldir.y;
+        md._22 = 0.0f;
+        md._11 = 0.0f;
+    } else {
+        u = 1.0f / result;
+        md._01 = 0.0f;
+        md._22 = sldir.z;
+        md._00 = sldir.z * u;
+        md._10 = sldir.y * u * sldir.x;
+        md._20 = -sldir.x;
+        md._11 = result;
+        md._02 = sldir.x * u;
+        result = u * sldir.y * sldir.z;
+    }
+    md._21 = sldir.y;
+    md._30 = 0.5f;
+    md._12 = -result;
+    md._31 = 0.5f;
+    if (dp < 0.0f) {
+        v = dp * dp * dp * dp;
+        v = v * v;
+        v = v * v;
+        v = v * v;
+        u = 1.0f - v;
+        result = lv.x * v;
+        if (lv.x * md._00 + lv.y * md._10 + lv.z * md._20 < 0.0f) {
+            md._00 = u * md._00 - result;
+            md._10 = u * md._10 - lv.y * v;
+            md._20 = u * md._20 - lv.z * v;
+        } else {
+            md._00 = u * md._00 + result;
+            md._10 = u * md._10 + lv.y * v;
+            md._20 = u * md._20 + lv.z * v;
+        }
+        hv.x = lv.y * v;
+        v = lv.z * v;
+        if (lv.z * sldir.y + lv.x * md._01 + lv.y * md._11 < 0.0f) {
+            md._01 = u * md._01 - result;
+            md._11 = md._11 * u - hv.x;
+            md._21 = u * sldir.y - v;
+        } else {
+            md._01 = u * md._01 + result;
+            md._11 = md._11 * u + hv.x;
+            md._21 = u * sldir.y + v;
+        }
+    }
+    NuRndrSetSpecularMtx(&md);
+    return 1;
 }

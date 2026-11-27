@@ -79,10 +79,6 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
     return 0;
 }
 
-// STUB: BIONICLE 0x53b090
-int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
-    return 0;
-}
 
 
 
@@ -92,12 +88,6 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 
 
 
-
-
-/* Draws a material's render item (name ours). */
-// STUB: BIONICLE 0x53c4b0
-void NuRndrItem(NURNDRITEM *item) {
-}
 
 // STUB: BIONICLE 0x5340b0
 void NuRndrFlushPrims(void) {
@@ -110,11 +100,6 @@ float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
 }
 
-// STUB: BIONICLE 0x551ab0
-int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, int NumJoints, int StartJoint) {
-    return 0;
-}
-
 // STUB: BIONICLE 0x552180
 int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, float ABlend, int NumJoints, int StartJoint, NUVEC *Trans1) {
     return 0;
@@ -122,11 +107,6 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
 
 
 
-
-/* nurndr_gen.c: draws a matrix's axes as arrows (debug) */
-// STUB: BIONICLE 0x543f50
-void NuRndrAxisArrowsMtx(NUMTX *mtx, float size, NUMTL *mtl) {
-}
 
 // STUB: BIONICLE 0x53c6b0
 void NuRndrBurstObjEnd(void) {

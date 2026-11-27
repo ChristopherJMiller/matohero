@@ -5160,7 +5160,7 @@ void NuRndrInitBuffers(void);
 void NuRndrInitEx(int streambuffersize, VARIPTR *buff, VARIPTR buffend);
 void NuTexInit(void);
 void NuInitUnknown5587b0(void);
-void NuInitUnknown55ac00(VARIPTR *buff, VARIPTR buffend);
+void NuInitBloom(VARIPTR *buff, VARIPTR buffend);
 void NuShaderManagerInit(VARIPTR *buff, VARIPTR buffend);
 void PCLoadNuConfig(void);
 extern int nurndrq_max_vtx2d;
@@ -5560,7 +5560,7 @@ extern "C" int NuInitHardware(VARIPTR *ptr, VARIPTR *end, int heap_size, ...) {
     NuLightMatInit();
     NuInitUnknown5587b0();
     NuInitFoldedEmpty(ptr, *end);
-    NuInitUnknown55ac00(ptr, *end);
+    NuInitBloom(ptr, *end);
     NuShaderManagerInit(ptr, *end);
     NuQFntInit(ptr, *end);
     NuAnimInit(0x80, ptr, *end);

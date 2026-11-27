@@ -154,11 +154,28 @@ typedef struct {
     float starratio;
 } debinftype;
 
-/* A DMA particle type's header (only the start of the PS2's 0x890 bytes). */
+/* One quad of a DMA particle type: three corners and a colour. The PC's layout (0x28
+ * bytes); the PS2's PartList is 0x20. */
+typedef struct {
+    NUVEC p0;
+    NUVEC p1;
+    NUVEC p2;
+    unsigned int colour;
+} PartList;
+
+/* A DMA particle type's header: the PS2's PartHeader (0x890 bytes) reshaped for the PC
+ * (0xa4c): the quads' texture coordinates, then 64 quads. */
 typedef struct {
     int DmaHeader[4];
     float ZClip;
     float grav;
+    int DmaBody[4];
+    float u0;
+    float v0;
+    float u1;
+    float v1;
+    int pad[5];
+    PartList Data[64];
 } PartHeader;
 
 /* One particle. */
@@ -332,6 +349,9 @@ extern float renderpanelglobaltime;
 extern float timeincrement;
 extern debinftype **debtab;
 extern debkeydatatype *debkeydata;
+extern PartHeader **DmaDebTypes;
+extern int freeDmaDebType;
+extern int EDPP_MAX_DMADEBTYPES;
 
 extern int edpp_page_used[8];
 extern unsigned char object_switches[128];
@@ -346,14 +366,17 @@ extern DEBGENFN gensorttab[13];
 extern DEBGENCODEFN gencodetab[7];
 
 void NuPartDrawChunk(void *chunk, PartHeader *hdr, NUMTL *mtl, float ltime, NUMTX *mtx, int mode, float distortx, float distorty, float cutoff, float camcutoff);
+int NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float ltime, NUMTX *mtx, float distortx, float distorty, int mode, float camcutoff);
 void NuPartSetRepeatBox(NUVEC *box);
 void DebrisDraw(int pause, int which);
 void DebrisRenderToTarget(void);
-void *DebrisInitChunk(int addr, int *size);
-void *DebrisInitDmaDebType(int addr, int *size);
+void *DebrisInitChunk(void *buffer, int *size);
+void *DebrisInitDmaDebType(void *buffer, int *size);
 void RemoveChunkFromRenderStack(particlechunkrendertype *chunk, particlechunkrendertype **stack);
 void AddChunkToRenderStack(particlechunkrendertype *chunk, particlechunkrendertype **stack);
 void LinkDmaParticalSets(int **table, int count);
+VARIPTR vpDmaTag_End(VARIPTR ptr);
+VARIPTR vpDmaTag_EndEx(VARIPTR ptr, unsigned int d0, unsigned int d1);
 int SolveQuadratic(float a, float b, float c, float *t1, float *t2);
 int DebAlloc(void);
 void AddChunkControlToStack(DEBRIS_CHUNK_CONTROL *chunk, DEBRIS_CHUNK_CONTROL **stack);

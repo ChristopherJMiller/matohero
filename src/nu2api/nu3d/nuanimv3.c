@@ -1,3 +1,4 @@
+#include "nuanimbuffer.h"
 #include "nuanimv3.h"
 
 /* The 'ANI3'/'ANI4' animation player (PS2: nu3d/nuanimv3.c), in PC order. */
@@ -209,6 +210,142 @@ void ANI_Ani3ExtractAllNodeCurves(ANI3_ANIMHEADER *AHdr, float Frame, float *Res
             break;
         }
     }
+}
+
+/* Which curve set flag bits say a joint has translation, rotation and scale curves. */
+// GLOBAL: BIONICLE 0x5e02dc
+static const unsigned char CurveSetMask[3] = {2, 1, 8};
+
+/* Decodes one curve of a joint at the current key block into *dst: a 6-bit blended pair of
+ * 8-bit keys, or a constant. */
+#define V4_JOINT_CURVE(dst, kt)                                                                                    \
+    if ((kt) == 6) {                                                                                               \
+        IValue0 = *(unsigned int *)Keys & 0xff;                                                                    \
+        IValue1 = *(unsigned int *)(Keys + CurveSize) & 0xff;                                                      \
+        IBlend0 = *(unsigned int *)Keys >> 8;                                                                      \
+        Blend = ((IBlend0 >> (ISubKey * 6)) & 0x3f) * 0.0158730205f;                                               \
+        if (ISubKey < 3) {                                                                                         \
+            Value0 = (float)IValue0;                                                                               \
+            *(dst) = (((float)IValue1 - Value0) *                                                                  \
+                          ((((IBlend0 >> ((ISubKey + 1) * 6)) & 0x3f) * 0.0158730205f - Blend) * FrameFrac + Blend) + \
+                      Value0) *                                                                                    \
+                         CurveScalesMins->Scale +                                                                  \
+                     CurveScalesMins->Min;                                                                         \
+        } else {                                                                                                   \
+            Value1 = (float)IValue1;                                                                               \
+            Value0 = (float)IValue0;                                                                               \
+            Value0 = (Value1 - Value0) * Blend + Value0;                                                           \
+            *(dst) = ((((float)((*(unsigned int *)(Keys + CurveSize) >> 8) & 0x3f) * 0.0158730205f *                \
+                            ((float)(*(unsigned int *)(Keys + CurveSize * 2) & 0xff) - Value1) +                   \
+                        Value1) -                                                                                   \
+                       Value0) *                                                                                    \
+                          FrameFrac +                                                                               \
+                      Value0) *                                                                                     \
+                         CurveScalesMins->Scale +                                                                   \
+                     CurveScalesMins->Min;                                                                          \
+        }                                                                                                          \
+        Keys += 4;                                                                                                 \
+        CurveScalesMins++;                                                                                         \
+    } else {                                                                                                       \
+        *(dst) = Constants[kt] * AHdr->ConstantScale + AHdr->ConstantBase;                                         \
+    }
+
+/* Plays an animation's joints (StartJoint on, NumJoints of them) at Frame into AnimBuf: for
+ * each joint with translation, rotation or scale curves, its three curves of each. */
+// FUNCTION: BIONICLE 0x551ab0
+int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, int NumJoints, int StartJoint) {
+    int IFrame;
+    int ISubKey;
+    float FrameFrac;
+    float *Results;
+    unsigned short *KeyTypes;
+    unsigned char *Keys;
+    unsigned short *Constants;
+    ANI3_SCALEMIN *CurveScalesMins;
+    unsigned int CurveSize;
+    int TriXYZ;
+    unsigned char *curvesetflags;
+    unsigned char *curvesetflagsEND;
+    char *DestCurveSetFlags;
+    char CurveSetFlag;
+    unsigned int IValue0;
+    unsigned int IValue1;
+    unsigned int IBlend0;
+    float Value0;
+    float Value1;
+    float Blend;
+
+    curvesetflags = AHdr->curvesetflags;
+    if (AHdr->NumFrames == 1) {
+        Frame = 0.0f;
+    } else {
+        Frame = (Frame - AHdr->FirstFrame) * (AHdr->NumFrames - 1) / (AHdr->OriginalNumFrames - 1);
+        if (Frame < 0.0f) {
+            Frame = 0.0f;
+        }
+        if (Frame >= AHdr->NumFrames - 1) {
+            Frame = AHdr->NumFrames - 1;
+        }
+    }
+    Results = (float *)AnimBuf->joints;
+    IFrame = Frame;
+    CurveSize = AHdr->CurveGroupSize;
+    KeyTypes = AHdr->KeyTypes;
+    CurveScalesMins = AHdr->CurveScalesMins;
+    Constants = AHdr->Constants - 16;
+    FrameFrac = Frame - IFrame;
+    Keys = (unsigned char *)AHdr->Keys + IFrame / 4 * CurveSize;
+    ISubKey = IFrame & 3;
+    if (NumJoints > AHdr->NumNodes) {
+        NumJoints = AHdr->NumNodes;
+    }
+    curvesetflagsEND = curvesetflags + StartJoint;
+    DestCurveSetFlags = AnimBuf->CurveSetFlags + StartJoint;
+    for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
+        for (TriXYZ = 0; TriXYZ < 3; TriXYZ++) {
+            if ((CurveSetMask[TriXYZ] & *curvesetflags) != 0) {
+                if (KeyTypes[0] < 16) {
+                    Keys += 4;
+                    CurveScalesMins++;
+                }
+                if (KeyTypes[1] < 16) {
+                    Keys += 4;
+                    CurveScalesMins++;
+                }
+                if (KeyTypes[2] < 16) {
+                    Keys += 4;
+                    CurveScalesMins++;
+                }
+            }
+            Results += 3;
+            KeyTypes += 3;
+        }
+    }
+    for (; curvesetflags < curvesetflagsEND + NumJoints; curvesetflags++) {
+        CurveSetFlag = *curvesetflags;
+        *DestCurveSetFlags = CurveSetFlag;
+        DestCurveSetFlags++;
+        for (TriXYZ = 0; TriXYZ < 3; TriXYZ++) {
+            if ((CurveSetMask[TriXYZ] & CurveSetFlag) == 0) {
+                if (TriXYZ == 2) {
+                    Results[0] = 1.0f;
+                    Results[1] = 1.0f;
+                    Results[2] = 1.0f;
+                } else {
+                    Results[0] = 0.0f;
+                    Results[1] = 0.0f;
+                    Results[2] = 0.0f;
+                }
+            } else {
+                V4_JOINT_CURVE(Results, KeyTypes[0])
+                V4_JOINT_CURVE(Results + 1, KeyTypes[1])
+                V4_JOINT_CURVE(Results + 2, KeyTypes[2])
+            }
+            Results += 3;
+            KeyTypes += 3;
+        }
+    }
+    return 0;
 }
 
 /* Relocates an 'ANI4' header's arrays by Offset. An 'ANI3' file is a NUANIMDATAHDR

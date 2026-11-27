@@ -467,6 +467,48 @@ extern "C" {
 void *pc_bloom_vertex_declaration;
 }
 
+/* Makes the bloom's render targets (512 pixels square, then each half the size of the last; with
+ * Intel's extreme graphics the last one is 32 square) and the vertex declaration of its quad
+ * (a position, a colour and four texture coordinate pairs). */
+// FUNCTION: BIONICLE 0x55ac00
+extern "C" void NuInitBloom(VARIPTR *buff, VARIPTR buffend) {
+    NUTEX tex;
+    int i;
+
+    if (pc_intel_extreme_graphics != 0) {
+        for (i = 0; i < 5; i++) {
+            tex.type = NUTEX_RTT24;
+            tex.width = (int)(512.0f / (float)(1 << i));
+            tex.height = tex.width;
+            tex.mmcnt = 1;
+            pc_bloom_rt[i] = NuTexCreate(&tex);
+        }
+        tex.type = NUTEX_RTT24;
+        tex.width = 32;
+        tex.height = 32;
+        tex.mmcnt = 1;
+        pc_bloom_rt[4] = NuTexCreate(&tex);
+    } else {
+        for (i = 0; i < 5; i++) {
+            tex.type = NUTEX_RTT24;
+            tex.width = (int)(512.0f / (float)(1 << i));
+            tex.height = tex.width;
+            tex.mmcnt = 1;
+            pc_bloom_rt[i] = NuTexCreate(&tex);
+        }
+    }
+    D3DVERTEXELEMENT9 decl[] = {
+        {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
+        {0, 12, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
+        {0, 16, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
+        {0, 24, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 1},
+        {0, 32, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 2},
+        {0, 40, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 3},
+        D3DDECL_END(),
+    };
+    d3dCreateVertexDeclaration(decl, &pc_bloom_vertex_declaration);
+}
+
 /* A vertex of the bloom's full-screen quad: a position, a colour and four texture coordinate
  * pairs, one for each tap of the blur. */
 typedef struct pcbloomvert_s {

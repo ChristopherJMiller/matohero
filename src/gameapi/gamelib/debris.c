@@ -370,21 +370,21 @@ void DebrisTrashableSetup(VARIPTR *trashbuffer, VARIPTR end, int numchunks) {
     left = debrischunks * 0x430;
     for (i = 0; i < debrischunks; i++) {
         size = left;
-        freedebchunks[i] = DebrisInitChunk(addr, &size);
+        freedebchunks[i] = DebrisInitChunk((void *)addr, &size);
         addr += size;
         left -= size;
     }
     left = debrischunksglass * 0x1b0;
     for (i = 0; i < debrischunksglass; i++) {
         size = left;
-        freedebchunksglass[i] = DebrisInitChunk(addr, &size);
+        freedebchunksglass[i] = DebrisInitChunk((void *)addr, &size);
         addr += size;
         left -= size;
     }
     freedebchkptr = 0;
     freedebchkptrg = 0;
     for (i = 0; i < EDPP_MAX_DMADEBTYPES; i++) {
-        DmaDebTypes[i] = DebrisInitDmaDebType(addr, &size);
+        DmaDebTypes[i] = DebrisInitDmaDebType((void *)addr, &size);
         addr += size;
     }
     trashbuffer->intaddr = addr;

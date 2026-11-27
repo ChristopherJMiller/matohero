@@ -672,8 +672,10 @@ IDirect3DSurface9 *pc_target_quarter_surface;
 // GLOBAL: BIONICLE 0x351878c
 IDirect3DTexture9 *pc_target_half_texture;
 
+extern "C" {
 // GLOBAL: BIONICLE 0x3518790
 IDirect3DSurface9 *pc_target_half_surface;
+}
 
 // GLOBAL: BIONICLE 0x3518794
 IDirect3DVertexBuffer9 *pc_offscreen_vb;

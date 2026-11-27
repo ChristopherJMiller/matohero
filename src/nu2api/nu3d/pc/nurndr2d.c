@@ -376,3 +376,52 @@ void NuRndrWireBox(NUVEC *min, NUVEC *max, NUMTX *mtx, NUCOLOUR32 col) {
     NuRndrAddVtx3d(max->x, min->y, max->z);
     NuRndrEnd3d();
 }
+
+/* Draws a matrix's axes as arrows: a line for each axis (red x, green y, blue z) and an
+ * arrowhead on its end, drawn through mtx. */
+// FUNCTION: BIONICLE 0x543f50
+void NuRndrAxisArrowsMtx(NUMTX *mtx, float size, NUMTL *mtl) {
+    float l2;
+    float w;
+
+    l2 = size * 0.8f;
+    w = size * 0.1f;
+    NuRndrBegin3d(2, 5, mtl, mtx);
+    NuRndrVtxCol3d(0xff0000ff);
+    NuRndrAddVtx3d(0.0f, 0.0f, 0.0f);
+    NuRndrVtxCol3d(0xff0000ff);
+    NuRndrAddVtx3d(size, 0.0f, 0.0f);
+    NuRndrVtxCol3d(0xff00ff00);
+    NuRndrAddVtx3d(0.0f, 0.0f, 0.0f);
+    NuRndrVtxCol3d(0xff00ff00);
+    NuRndrAddVtx3d(0.0f, size, 0.0f);
+    NuRndrVtxCol3d(0xffff0000);
+    NuRndrAddVtx3d(0.0f, 0.0f, 0.0f);
+    NuRndrVtxCol3d(0xffff0000);
+    NuRndrAddVtx3d(0.0f, 0.0f, size);
+    NuRndrEnd3d();
+    NuRndrBegin3d(3, 5, mtl, mtx);
+    NuRndrVtxCol3d(0xff0000ff);
+    NuRndrAddVtx3d(l2, -w, 0.0f);
+    NuRndrVtxCol3d(0xff0000ff);
+    NuRndrAddVtx3d(size, 0.0f, 0.0f);
+    NuRndrVtxCol3d(0xff0000ff);
+    NuRndrAddVtx3d(l2, w, 0.0f);
+    NuRndrEnd3d();
+    NuRndrBegin3d(3, 5, mtl, mtx);
+    NuRndrVtxCol3d(0xff00ff00);
+    NuRndrAddVtx3d(0.0f, l2, w);
+    NuRndrVtxCol3d(0xff00ff00);
+    NuRndrAddVtx3d(0.0f, size, 0.0f);
+    NuRndrVtxCol3d(0xff00ff00);
+    NuRndrAddVtx3d(0.0f, l2, -w);
+    NuRndrEnd3d();
+    NuRndrBegin3d(3, 5, mtl, mtx);
+    NuRndrVtxCol3d(0xffff0000);
+    NuRndrAddVtx3d(0.0f, w, l2);
+    NuRndrVtxCol3d(0xffff0000);
+    NuRndrAddVtx3d(0.0f, 0.0f, size);
+    NuRndrVtxCol3d(0xffff0000);
+    NuRndrAddVtx3d(0.0f, -w, l2);
+    NuRndrEnd3d();
+}
