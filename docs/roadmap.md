@@ -205,7 +205,15 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    same way, cause unknown). List 1 made `NuMain` (its callee `PadRecordInit` takes its
    argument in edi; now effective) and `rtlProcessLight` exact and raised six
    (`Action_CreateVisual` 90% to 98.6%: no `= NULL` initialisers, as the original; a script
-   without `vfx=`/`creature=` then reads garbage there, in the original too; a comment marks it).
+   without `vfx=`/`creature=` then reads garbage there, in the original too; a comment marks it;
+   that comment first sat between the `FUNCTION` marker and the function, which dropped the
+   function from the report unnoticed: `regress.py` now flags a function leaving the report,
+   and `workspace.py`'s merge check now sees dupcheck's parser alerts).
+   Invented locals (locals our source declares that the PS2 function doesn't, from
+   orig/ps2proto/stdump; 261 near-misses, 130 in two lists): list 1 made
+   `WeaponManager::RenderBullets`, `Action_CircleOpponent`, `BackupMenuNoFn` exact and renamed
+   locals to the PS2's in ten functions; removing a pointer alias helps, removing a value
+   temporary usually hurts (13 of 24 removals fell: the original kept those values).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

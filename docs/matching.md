@@ -230,6 +230,14 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **Of the locals our source has and the PS2 doesn't, drop only pointer aliases (`oai`, `pMtx`):
+  dropping a value temporary (`mask`, `sx`/`sy`, `State`, `invVol`, `Row1`) lowered the score 13
+  times in 24, because the original kept that value too; renaming a local to the PS2's name
+  never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
+  call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Keep `// FUNCTION:` directly above its function: a comment line in between makes reccmp drop
+  the function from the report** (`Action_CreateVisual`; dupcheck reports it as a parser alert
+  on the next marker).
 - **`mov ecx, [p]; test ecx, ecx; je; mov eax, ecx` is a common subexpression with no local: write
   the full chain at each use (`if (ai->opponent != NULL) f(&ai->opponent->ai->x, ...)`); a
   pointer local (`oai = ai->opponent->ai`) folds into the load register and the copy goes**
