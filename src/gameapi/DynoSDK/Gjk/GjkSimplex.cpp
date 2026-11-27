@@ -75,7 +75,7 @@ bool GjkFacet::isClosestInternal() {
 VuVec GjkFacet::getClosestPoint(VuVec *verts) {
     VuVec &p0 = verts[m_indices[0]];
 
-    return p0 + ((verts[m_indices[1]] - p0) * m_lambda1 + (verts[m_indices[2]] - p0) * m_lambda2) * (1.0f / m_det);
+    return p0 + (((verts[m_indices[1]] - p0) * m_lambda1).AddFwd((verts[m_indices[2]] - p0) * m_lambda2)) * (1.0f / m_det);
 }
 
 // FUNCTION: BIONICLE 0x5b2920

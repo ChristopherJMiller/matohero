@@ -5032,9 +5032,14 @@ void ButtonWall::ProcessLinkUpWindow(float X, float Y, float Width, float Height
         }
         break;
     }
-    ((VuVec *)&Mtx.m[3])->x = ((VuVec *)&Mtx.m[2])->x * LinkUpCamZ;
-    ((VuVec *)&Mtx.m[3])->y = ((VuVec *)&Mtx.m[2])->y * LinkUpCamZ;
-    ((VuVec *)&Mtx.m[3])->z = ((VuVec *)&Mtx.m[2])->z * LinkUpCamZ;
+    {
+        VuVec *d = (VuVec *)&Mtx.m[3];
+        VuVec *s = (VuVec *)&Mtx.m[2];
+        float zz = LinkUpCamZ;
+        d->x = s->x * zz;
+        d->y = s->y * zz;
+        d->z = s->z * zz;
+    }
     *(VuMtx *)Cam->NuCam = Mtx;
     Cam->NuCam->fov = PIPCAMFOV;
     AnimVal = -1;

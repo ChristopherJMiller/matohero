@@ -40,6 +40,17 @@ struct __declspec(align(16)) VuVec {
     /* The sum and difference; w is left unset. */
     VuVec operator+(const VuVec &v) const;
 
+    /* The same sum with the operands the other way round (`x + v.x`): some of the
+     * original's inlined sums (GjkFacet) compile with this operand order, while the
+     * out-of-line operator+ at 0x405740 is `v.x + x`. Name ours. */
+    __forceinline VuVec AddFwd(const VuVec &v) const {
+        VuVec r;
+        r.x = x + v.x;
+        r.y = y + v.y;
+        r.z = z + v.z;
+        return r;
+    }
+
     VuVec operator-(const VuVec &v) const;
 
     /* In place; the addend is a temporary (a copy of it shows in

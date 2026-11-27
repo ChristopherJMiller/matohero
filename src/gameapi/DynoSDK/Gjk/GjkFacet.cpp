@@ -49,7 +49,7 @@ bool GjkFacet::computeClosest(VuVec *verts) {
     m_lambda1 = v2p0 * v1v2 - v1p0 * v2v2;
     m_lambda2 = v1p0 * v1v2 - v2p0 * v1v1;
     if (m_det > 0.0f) {
-        m_closest = p0 + (v1 * m_lambda1 + v2 * m_lambda2) * (1.0f / m_det);
+        m_closest = p0 + (v1 * m_lambda1).AddFwd(v2 * m_lambda2) * (1.0f / m_det);
         m_dist2 = m_closest.z * m_closest.z + m_closest.y * m_closest.y + m_closest.x * m_closest.x;
         return true;
     }
