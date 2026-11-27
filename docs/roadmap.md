@@ -3109,6 +3109,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] player.cpp deep dive (a Sonnet worker): exact: `FPSPlayer::GetPredictedPosition` 53% to
+      exact (the original inlines `VuVec` `operator*`/`+` there: `static __forceinline`
+      copies), `ResetToMtx` 91% to exact (no local sub-object pointer). Raised:
+      `ProcessRecoil` 59% to 98% (`if (t == 1) {S} else if (t == 2) {S}`: duplicated bodies
+      the compiler cross-jumps), `ProcessHealthPulse` 76% to 88%, `Terrain` 51% to 63%,
+      `Render` 61% to 65% (a `GlowMode` switch: `Override` is set only for modes 1-3, as in
+      the original), `ProcessContextMovement` (calls the out-of-line `VuVecMagOut` `0x48e980`,
+      now defined in player.cpp), `OnDeath`, `stateHurt` (case order). Run with `--also`:
+      the level renders, the per-frame ones ran 400-1230 times. Left: `ProcessMasks` 41%,
+      `ProcessDeath`, `ProcessAutoLook`, `ProcessWeapons`, `RotateMasksTo`, `Jump`,
+      `ProcessAbilityTrigger` (allocation), `Initialise` 76% (three copies of one block in
+      the original), `IsHUDRequired`, the FPSPlayer constructor/destructor (need
+      `FPSPlayer : Thing, Creature`).
 - [ ] Float constants read from writable data, tree-wide (a Sonnet worker; new
       tools/floatdata.py lists the sites from a report): rare outside levelmgr.cpp. 10 globals
       added (`TURNPREDICTIONANGSCALE` `0x5fa520`, `NextCheckHalf` `0x5fa38c`,

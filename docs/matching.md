@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`if (a || b) {S}` vs the original's second compare jumping back into S: write
+  `if (a) {S} else if (b) {S}` with S duplicated; MSVC cross-jumps the copies**
+  (`FPSPlayer::ProcessRecoil` 59% to 98%, `ProcessHealthPulse`).
+- **A local pointer to a sub-object is CSE'd into a register where the original addresses
+  `[reg + const]`: use the accessor each time** (`FPSPlayer::ResetToMtx` 91% to exact).
+- **A struct of `VuVec` members copies through `operator=` calls; an `int[N]` struct of the
+  same size copies inline** (`FPSPlayer::Terrain`'s `TerrRot`).
 - **A float literal must round to the original's bits**: check the constant's hex in the
   exe (`0.07222222f` is `0x3d93e93e`, the original's 13/180 is `0x3d93e93f`:
   `0.072222225f`). reccmp compares float constants by value name, so a one-ulp difference
