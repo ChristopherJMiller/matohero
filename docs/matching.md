@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A conditional jump to a shared `ret` goes to the LAST `ret` copy for every source form and
+  every optimisation flag set tried** (30+ forms, nine flag sets; the five boss
+  `*_ProcessConstraction`, `SoundQueue::GetStatus`); only a tail call ending the last block
+  flips it. Where the original jumps to the first `ret`, leave it.
 - **The original's inlined `VuVec` `+` can put the operands the other way round from the
   out-of-line operator: a separate `__forceinline` member (`AddFwd`, `x + v.x`) for those
   sites** (`GjkFacet::getClosestPoint` exact).

@@ -77,7 +77,12 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    (`nusound.cpp`, `part.c`, `edgra.c`, `apitext.c`, `nuhgobj.c`, `edptl.c`...). Each deep dive
    also smoke-tests its raised functions with `--also`: today that found five logic bugs.
 3. **Unsolved families** (a tooling idea or a new lesson would unlock many at once): which
-   `ret` a conditional jump is retargeted to (the five boss `*_ProcessConstraction`, ~1 KB);
+   `ret` a conditional jump is retargeted to (the five boss `*_ProcessConstraction`, ~1 KB;
+   `SoundQueue::GetStatus`, `FPSPlayer::IsHUDRequired`; **closed 2026-11-27**: a research
+   unit tried 30+ source forms and I tried nine optimisation-flag sets on its minimal
+   reproduction (`/O1`, `/O2`, `/Ox`, `/Os`, `/Og`-style, `/Op`, `/Oy-`): MSVC 7.1 sends the
+   jump to the last `ret` every time, and 84 functions in our build do the same; only a
+   tail call ending the else flips it. Don't spend more passes on it);
    a parameter loaded early into a register (`ShaderGenWriteHeader`/`WriteVertexShader`
    99.8%, `FileLoadSingleEffectType`, the `*_TauntOpponent`s); which constant (0 or -1) MSVC
    hoists into a register; deferred `add esp` placement; float sum term order (MSVC
