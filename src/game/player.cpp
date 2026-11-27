@@ -4545,7 +4545,7 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
             } else {
                 ZoomTargetDistZ = ZoomTargetDistInit;
             }
-            VuVecAddScale(&LocalDir, (VuVec *)&TargetMtx.m[3][0], (VuVec *)&TargetMtx.m[2][0], ZoomTargetDistZ);
+            VuVecAddScale(&LocalDir, (VuVec *)&PreZoomCameraMtx.m[3][0], (VuVec *)&PreZoomCameraMtx.m[2][0], ZoomTargetDistZ);
             NuMtxCopy((NUMTX *)&WeaponRayOrigin, (NUMTX *)&PreZoomCameraMtx);
             currentWeapon = Weapon[CurrentCharacterSlot];
             if (currentWeapon != 0) {

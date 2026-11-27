@@ -3271,11 +3271,13 @@ int SpineResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, in
         NuMtxSetIdentity((NUMTX *)&JointNuMtx[0]);
         ProcessLinks();
         for (JIndx = 0; JIndx < 20; JIndx++) {
-            CopyMtx16(&Mtx, &Parent->Toy.SpineJointsMtx[JIndx]);
-            MtxMul(&Mtx, &JointOffsetMtx[JIndx], &Parent->Toy.SpineJointsMtx[JIndx]);
-            Mtx.m[3][0] = JointOffsetMtx[JIndx].m[3][0] + Parent->Toy.SpineJointsMtx[JIndx].m[3][0];
-            Mtx.m[3][1] = JointOffsetMtx[JIndx].m[3][1] + Parent->Toy.SpineJointsMtx[JIndx].m[3][1];
-            Mtx.m[3][2] = Parent->Toy.SpineJointsMtx[JIndx].m[3][2] + JointOffsetMtx[JIndx].m[3][2];
+            VuMtx *Spine = &Parent->Toy.SpineJointsMtx[JIndx];
+            VuMtx *Off = &JointOffsetMtx[JIndx];
+            CopyMtx16(&Mtx, Spine);
+            MtxMul(&Mtx, Off, Spine);
+            Mtx.m[3][0] = Off->m[3][0] + Spine->m[3][0];
+            Mtx.m[3][1] = Off->m[3][1] + Spine->m[3][1];
+            Mtx.m[3][2] = Spine->m[3][2] + Off->m[3][2];
             JId = Inst->cd->obj->joint_ixs[JIndx];
             *(VuMtx *)&JointNuMtx[JId] = Mtx;
         }

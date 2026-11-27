@@ -1326,16 +1326,16 @@ void WeaponManager::ProcessBullets() {
                     }
                 }
                 Mz = (VuVec *)&Bullet->Mtx.m[2][0];
-                Mx = (VuVec *)&Bullet->Mtx.m[0][0];
                 Mz->x = Bullet->Mtx.m[3][0] - TPos.x;
                 Mz->y = Bullet->Mtx.m[3][1] - TPos.y;
                 Mz->z = Bullet->Mtx.m[3][2] - TPos.z;
                 NuVecNorm((NUVEC *)Mz, (NUVEC *)Mz);
                 Mz->w = 1.0f;
+                Mx = (VuVec *)&Bullet->Mtx.m[0][0];
                 NuVecCross((NUVEC *)Mx, (NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)Mz);
                 NuVecNorm((NUVEC *)Mx, (NUVEC *)Mx);
                 Mx->w = 1.0f;
-                NuVecCross((NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)Mz, (NUVEC *)Mx);
+                NuVecCross((NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0], (NUVEC *)Mx);
                 Mx->w = 0.0f;
                 Bullet->Mtx.m[1][3] = 0.0f;
                 Mz->w = 0.0f;
@@ -1357,9 +1357,11 @@ void WeaponManager::ProcessBullets() {
                 if (DAT_006a7138 != 0) {
                     DrawDebugRay((VuVec *)&Bullet->Mtx.m[3][0], &Bullet->RayDir, ToFi, 0xff00ff, 0, 2, 2500.0f);
                 }
-                C = SceneMgr->RayCast(*(VuVec *)&Bullet->Mtx.m[3][0], Bullet->RayDir, ToFi, 6, &Result);
-                TempDir = Bullet->RayDir * ToFi;
-                TempPos = TempDir + *(VuVec *)&Bullet->Mtx.m[3][0];
+                VuVec *Dir = &Bullet->RayDir;
+                VuVec *Pos = (VuVec *)&Bullet->Mtx.m[3][0];
+                C = SceneMgr->RayCast(*Pos, *Dir, ToFi, 6, &Result);
+                TempDir = *Dir * ToFi;
+                TempPos = TempDir + *Pos;
                 NewPos = TempPos;
             }
             if (C != 0) {
@@ -1458,21 +1460,22 @@ void WeaponManager::ProcessBullets() {
                     Normal = V010;
                 }
                 if (Bullet->Def->Motion == 0) {
+                    VuVec *Dir = &Bullet->RayDir;
                     float fDot;
                     float fMag;
 
-                    fDot = Normal.x * Bullet->RayDir.x + Normal.y * Bullet->RayDir.y + Normal.z * Bullet->RayDir.z;
+                    fDot = Normal.x * Dir->x + Normal.y * Dir->y + Normal.z * Dir->z;
                     if (fDot < 0.0f) {
-                        VuVecScaleAccum(&Bullet->RayDir, &Normal, -((BulletBounceBoost + 1.0f) * fDot));
-                        fMag = VuVecLength(&Bullet->RayDir);
+                        VuVecScaleAccum(Dir, &Normal, -((BulletBounceBoost + 1.0f) * fDot));
+                        fMag = VuVecLength(Dir);
                         if (fMag == 0.0f) {
-                            Bullet->RayDir = *(VuVec *)&v000;
+                            *Dir = *(VuVec *)&v000;
                             Bullet->Speed = fMag * Bullet->Speed;
                         } else {
                             float s = 1.0f / fMag;
-                            Bullet->RayDir.x = s * Bullet->RayDir.x;
-                            Bullet->RayDir.y = s * Bullet->RayDir.y;
-                            Bullet->RayDir.z = s * Bullet->RayDir.z;
+                            Dir->x = s * Dir->x;
+                            Dir->y = s * Dir->y;
+                            Dir->z = s * Dir->z;
                             Bullet->Speed = fMag * Bullet->Speed;
                         }
                     }
@@ -1480,19 +1483,20 @@ void WeaponManager::ProcessBullets() {
             }
             Bullet->Life = Bullet->Life - FRAMETIME;
             if (Bullet->Def->GroundHugging) {
+                VuVec *Dir = &Bullet->RayDir;
                 float fMag;
                 float s = Bullet->Speed;
 
-                Temp.x = s * Bullet->RayDir.x;
-                Temp.z = s * Bullet->RayDir.z;
-                Temp.y = s * Bullet->RayDir.y - FRAMETIME * 9.8f;
+                Temp.x = s * Dir->x;
+                Temp.z = s * Dir->z;
+                Temp.y = s * Dir->y - FRAMETIME * 9.8f;
                 fMag = VuVecLength(&Temp);
                 Bullet->Speed = fMag;
                 if (fMag != 0.0f) {
                     s = 1.0f / fMag;
-                    Bullet->RayDir.x = Temp.x * s;
-                    Bullet->RayDir.y = Temp.y * s;
-                    Bullet->RayDir.z = Temp.z * s;
+                    Dir->x = Temp.x * s;
+                    Dir->y = Temp.y * s;
+                    Dir->z = Temp.z * s;
                 }
                 Bullet->GroundHugDropDist = FRAMETIME + FRAMETIME + Bullet->GroundHugDropDist;
                 if (Bullet->GroundHugDropDist > 2.0f) {
@@ -1500,16 +1504,17 @@ void WeaponManager::ProcessBullets() {
                 }
                 ToFi = Bullet->GroundHugDropDist;
                 if (SceneMgr->RayCast(*(VuVec *)&Bullet->Mtx.m[3][0], down, ToFi, 2, &Result) != 0) {
-                    VuVecScaleAccum(&Bullet->RayDir, &Result.HitNormal, -(Result.HitNormal.x * Bullet->RayDir.x + Result.HitNormal.y * Bullet->RayDir.y + Result.HitNormal.z * Bullet->RayDir.z));
-                    NuVecNorm((NUVEC *)&Bullet->RayDir, (NUVEC *)&Bullet->RayDir);
-                    Bullet->RayDir.w = 1.0f;
+                    VuVecScaleAccum(Dir, &Result.HitNormal, -(Result.HitNormal.x * Dir->x + Result.HitNormal.y * Dir->y + Result.HitNormal.z * Dir->z));
+                    NuVecNorm((NUVEC *)Dir, (NUVEC *)Dir);
+                    Dir->w = 1.0f;
                     Bullet->GroundY = Bullet->Mtx.m[3][1] - ToFi;
-                    Temp = -Bullet->RayDir;
+                    VuVec *Mx = (VuVec *)&Bullet->Mtx.m[0][0];
+                    Temp = -*Dir;
                     *(VuVec *)&Bullet->Mtx.m[2][0] = Temp;
-                    NuVecCross((NUVEC *)&Bullet->Mtx.m[0][0], (NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0]);
-                    NuVecNorm((NUVEC *)&Bullet->Mtx.m[0][0], (NUVEC *)&Bullet->Mtx.m[0][0]);
-                    Bullet->Mtx.m[0][3] = 1.0f;
-                    NuVecCross((NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0], (NUVEC *)&Bullet->Mtx.m[0][0]);
+                    NuVecCross((NUVEC *)Mx, (NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0]);
+                    NuVecNorm((NUVEC *)Mx, (NUVEC *)Mx);
+                    Mx->w = 1.0f;
+                    NuVecCross((NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0], (NUVEC *)Mx);
                     TidyMtx(&Bullet->Mtx);
                 } else {
                     Bullet->GroundY = Bullet->Mtx.m[3][1] - ToFi;

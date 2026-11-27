@@ -997,9 +997,10 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
     }
     if ((GoldCollision || ParentPlayer != NULL) && DAT_006517c0->ConstractionCollisionActive != 0 && DAT_006517c0->ConstractionCollisionPos != NULL) {
         VuVec *cpos = DAT_006517c0->ConstractionCollisionPos;
+        VuVec *tm = &TargetMove;
         VuVec terr_pos;
 
-        terr_pos = (MTXPOS(Mtx).*pAdd)(TargetMove);
+        terr_pos = (MTXPOS(Mtx).*pAdd)(*tm);
         const VuVec &d = (terr_pos.*pSub)(*cpos);
         float dx = d.x;
         float dz = d.z;
@@ -1019,9 +1020,9 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
                 }
                 dx = dx * s * push;
                 float dy = 0.0f * s * push;
-                TargetMove.x = dx + TargetMove.x;
-                TargetMove.y = dy + TargetMove.y;
-                TargetMove.z = push * s * dz + TargetMove.z;
+                tm->x = dx + tm->x;
+                tm->y = dy + tm->y;
+                tm->z = push * s * dz + tm->z;
             }
         }
     }
@@ -1103,11 +1104,14 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
         VuVec Delta;
         VuVec Norm;
 
-        Base.x = MTXPOS(Mtx).x + FloorOffset.x;
-        Base.y = MTXPOS(Mtx).y + FloorOffset.y;
-        Base.z = MTXPOS(Mtx).z + FloorOffset.z;
-        NuVecMin((NUVEC *)&Min, (NUVEC *)&v000, (NUVEC *)&TargetMove);
-        NuVecMax((NUVEC *)&Max, (NUVEC *)&v000, (NUVEC *)&TargetMove);
+        VuVec *pos = &MTXPOS(Mtx);
+        VuVec *tm = &TargetMove;
+
+        Base.x = pos->x + FloorOffset.x;
+        Base.y = pos->y + FloorOffset.y;
+        Base.z = pos->z + FloorOffset.z;
+        NuVecMin((NUVEC *)&Min, (NUVEC *)&v000, (NUVEC *)tm);
+        NuVecMax((NUVEC *)&Max, (NUVEC *)&v000, (NUVEC *)tm);
         NumTerrSegs = 0;
         Min.x = (Min.x + Base.x) - VP2.x;
         Min.y = (Min.y + Base.y) - VP2.y;
@@ -1116,11 +1120,11 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
         Max.y = Max.y + Base.y + VP2.y;
         Max.z = VP2.z + Max.z + Base.z;
         DAT_006517c0->AddEdgeCollisionToTerrSeg(&Min, &Max, this);
-        Before = TargetMove;
-        if (CollideTerrSegmentCache(&MTXPOS(Mtx), &TargetMove, EdgeNormals, EdgeHitTimers, ParentPlayer) != 0) {
-            Delta.x = TargetMove.x - Before.x;
-            Delta.y = TargetMove.y - Before.y;
-            Delta.z = TargetMove.z - Before.z;
+        Before = *tm;
+        if (CollideTerrSegmentCache(pos, tm, EdgeNormals, EdgeHitTimers, ParentPlayer) != 0) {
+            Delta.x = tm->x - Before.x;
+            Delta.y = tm->y - Before.y;
+            Delta.z = tm->z - Before.z;
             NuVecNorm((NUVEC *)&Norm, (NUVEC *)&Delta);
             Norm.w = 1.0f;
             Dot = Norm.x * Velocity.x + Norm.y * Velocity.y + Norm.z * Velocity.z;

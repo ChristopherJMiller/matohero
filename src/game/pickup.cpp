@@ -1884,8 +1884,9 @@ void PickupManager::Slot30() {
     }
     for (j = 0; j < Game.NumPortalRooms; j++) {
         if (Game.PortalRoomList[j] != 0) {
-            if (StaticRoomCounts[j] != StaticRoomCounts[j + 1]) {
-                i = StaticRoomCounts[j];
+            unsigned short *rc = &StaticRoomCounts[j];
+            if (rc[0] != rc[1]) {
+                i = rc[0];
                 Static = StaticPickups + i;
                 for (; i < (int)StaticRoomCounts[j + 1]; i++, Static++) {
                     if (Static->ActiveState != 0 && Static->Hidden == 0) {

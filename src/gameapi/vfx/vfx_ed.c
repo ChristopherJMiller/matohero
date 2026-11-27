@@ -1445,10 +1445,10 @@ void EffectsEdDrawTimeline(void) {
         }
         NuQFntSet(vfx_qfont);
         if (editing_key >= 0) {
-            if (tool_mode == 0) {
-                col = type_col[editing_vfx->key[editing_key].type];
-            } else {
+            if (tool_mode != 0) {
                 col = curscol;
+            } else {
+                col = type_col[editing_vfx->key[editing_key].type];
             }
             NuQFntSetColour(vfx_qfont, col);
             key = &editing_vfx->key[editing_key];
