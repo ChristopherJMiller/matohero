@@ -752,6 +752,8 @@ extern "C" void NuRndrStencilShadows(void) {
         d3dSetRenderState(0x1b, 0);
         d3dSetRenderState(0x16, 3);
         pc_stencil_vertex_count = 0;
+        pc_nshadstore = 0;
+        return;
     }
     pc_nshadstore = 0;
 }
