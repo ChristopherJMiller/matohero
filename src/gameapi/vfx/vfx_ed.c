@@ -15,7 +15,11 @@
 #include "numtl.h"
 #include "effects/objects/part.h"
 #include "gamelib/audio.h"
+#include "nufloat.h"
+#include "nupad.h"
+#include "nuvu0.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 /* The VFX editor (PS2: gameapi/vfx/vfx_ed.c): a menu on the in-game editor's UI (edui) for
  * creating, selecting and saving VFX, and a timeline to edit the keys of the one open. Only
@@ -1796,6 +1800,276 @@ void CreateKeyMenu(void) {
         }
     }
     key_menu = submenu;
+}
+
+/* The VuVec and VuMtx methods this uses are C++ (thiscall) and out of line (VuVec.h,
+ * creature.cpp, creaturemgr.cpp); a __fastcall declaration with a spare second argument
+ * puts `this` in ecx and the rest on the stack, as they take them. */
+float __fastcall VuVecMagnitude(_VUVEC *self, int unused);
+_VUVEC *__fastcall VuVecScale(_VUVEC *self, int unused, _VUVEC *result, float s);
+void __fastcall VuVecAddAssign(_VUVEC *self, int unused, _VUVEC *b);
+void __fastcall VuVecSubAssign(_VUVEC *self, int unused, _VUVEC *b);
+void __fastcall VuMtxMulAssign(NUMTX *self, int unused, NUMTX *b);
+#pragma comment(linker, "/alternatename:@VuVecMagnitude@8=?Magnitude@VuVec@@QAEMXZ")
+#pragma comment(linker, "/alternatename:@VuVecScale@16=??DVuVec@@QAE?AU0@M@Z")
+#pragma comment(linker, "/alternatename:@VuVecAddAssign@12=??YVuVec@@QAEXABU0@@Z")
+#pragma comment(linker, "/alternatename:@VuVecSubAssign@12=??ZPushVec@@QAEXABUVuVec@@@Z")
+#pragma comment(linker, "/alternatename:@VuMtxMulAssign@12=?MulAssign@VuMtxMulOps@@QAEAAUVuMtx@@AAU2@@Z")
+
+/* (0, 0, 0, 1): the translation a key's matrix is given while it is scaled or rotated. */
+// GLOBAL: BIONICLE 0x611cd0
+static _VUVEC vec_origin = {{0.0f, 0.0f, 0.0f, 1.0f}};
+
+/* Which of the keys sharing the selected one's time is selected (the d-pad steps through
+ * them). */
+// GLOBAL: BIONICLE 0x6cb424
+static short key_cycle;
+
+/* Reads the pad for the timeline editor. Left stick: moves the time cursor (or, with a key
+ * selected and a tool held, moves or turns the key); Square/Circle (1, 4 held) pick the
+ * position and rotation tools; the d-pad and shoulder buttons step through keys, zoom and
+ * turn the key by 90 degrees. paddata bits: 1 and 4 tool buttons, 2 and 8 modifiers; 0x40
+ * grab the key to the cursor. */
+// FUNCTION: BIONICLE 0x531770
+void EffectsEdProcessTimeline(NUPAD *pad) {
+    int x_move;
+    int y_move;
+    float current_key_time;
+    int matching;
+    int testing;
+    int best;
+    int cnt;
+    int k;
+    float actualtime;
+    VFX_KEY *key;
+    float t;
+    _VUVEC axes[3];
+    _VUVEC stored;
+    _VUVEC moved;
+    _VUVEC row;
+    float targettime;
+    VFX_DESC *vfx;
+
+    vfx = editing_vfx;
+    x_move = pad->l_alg_x - 0x80;
+    if (abs(x_move) < 0x20) {
+        x_move = 0;
+    }
+    y_move = pad->l_alg_y - 0x80;
+    if (abs(y_move) < 0x20) {
+        y_move = 0;
+    }
+    current_key_time = -1.0f;
+    tool_mode = 0;
+    if (editing_key >= 0) {
+        if ((pad->paddata & 1) != 0 && (pad->paddata_db & 1) == 0) {
+            tool_mode = 1;
+        } else if ((pad->paddata & 4) != 0 && (pad->paddata_db & 4) == 0) {
+            tool_mode = 2;
+        }
+        current_key_time = editing_vfx->key[editing_key].time;
+    }
+    if (tool_mode == 0) {
+        timeline_time = (float)x_move * timeline_zoom * 0.0001f + timeline_time;
+        if (timeline_time < 0.0f) {
+            timeline_time = 0.0f;
+        }
+        targettime = vfx->duration + 5.0f;
+        if (timeline_time > targettime) {
+            timeline_time = targettime;
+        }
+        if (timeline_time > timeline_zoom) {
+            timeline_zoom = timeline_time;
+        }
+        if ((pad->paddata_db & 0x40) == 0 && (pad->paddata_db & 0x4000) == 0) {
+            if ((pad->paddata_db & 0x1000) != 0) {
+                actualtime = 0.0f;
+                k = FindClosestKey(timeline_time, &actualtime);
+                matching = 0;
+                for (testing = 0; testing < vfx->key_count; testing++) {
+                    if (vfx->key[testing].time == actualtime) {
+                        matching++;
+                    }
+                }
+                if (actualtime == current_key_time) {
+                    key_cycle--;
+                }
+                if (key_cycle < matching) {
+                    if (key_cycle < 0) {
+                        key_cycle = (short)(matching - 1);
+                    }
+                } else {
+                    key_cycle = 0;
+                }
+                cnt = 0;
+                best = k;
+                for (testing = 0; testing < vfx->key_count; testing++) {
+                    if (vfx->key[testing].time == actualtime) {
+                        if (cnt == key_cycle) {
+                            best = testing;
+                            break;
+                        }
+                        cnt++;
+                    }
+                }
+                editing_key = (short)best;
+                if (best >= 0) {
+                    timeline_time = vfx->key[best].time;
+                }
+            } else if (editing_key >= 0) {
+                if ((pad->paddata_db & 0x8000) != 0) {
+                    k = FindPreviousKey(current_key_time, &current_key_time);
+                    if (k >= 0) {
+                        editing_key = (short)k;
+                        timeline_time = vfx->key[k].time;
+                        key_cycle = 0;
+                    }
+                } else if ((pad->paddata_db & 0x2000) != 0) {
+                    k = FindNextKey(current_key_time, &current_key_time);
+                    if (k >= 0) {
+                        editing_key = (short)k;
+                        timeline_time = vfx->key[k].time;
+                        key_cycle = 0;
+                    }
+                } else if ((pad->paddata & 0x40) != 0) {
+                    editing_vfx->key[editing_key].time = timeline_time;
+                    if (timeline_time > editing_vfx->duration) {
+                        editing_vfx->duration = timeline_time;
+                    }
+                }
+            }
+        } else {
+            actualtime = 0.0f;
+            k = FindClosestKey(timeline_time, &actualtime);
+            matching = 0;
+            for (testing = 0; testing < vfx->key_count; testing++) {
+                if (vfx->key[testing].time == actualtime) {
+                    matching++;
+                }
+            }
+            if (actualtime == current_key_time) {
+                key_cycle++;
+            }
+            if (key_cycle < matching) {
+                if (key_cycle < 0) {
+                    key_cycle = (short)(matching - 1);
+                }
+            } else {
+                key_cycle = 0;
+            }
+            cnt = 0;
+            best = k;
+            for (testing = 0; testing < vfx->key_count; testing++) {
+                if (vfx->key[testing].time == actualtime) {
+                    if (cnt == key_cycle) {
+                        best = testing;
+                        break;
+                    }
+                    cnt++;
+                }
+            }
+            editing_key = (short)best;
+            if (best >= 0) {
+                timeline_time = vfx->key[best].time;
+            }
+        }
+        if ((pad->paddata & 2) != 0 && timeline_zoom > 0.1f) {
+            timeline_zoom = timeline_zoom - timeline_zoom * 0.01f;
+        }
+        if ((pad->paddata & 8) != 0 && timeline_zoom < 120.0f) {
+            timeline_zoom = timeline_zoom * 1.01f;
+        }
+    } else {
+        key = &editing_vfx->key[editing_key];
+        if (tool_mode == 1) {
+            stored = *(_VUVEC *)&key->mtx._30;
+            if ((pad->paddata & 4) != 0 && (pad->paddata & 8) != 0) {
+                *(_VUVEC *)&key->mtx._30 = vec_origin;
+            } else if ((pad->paddata & 0x1000) != 0) {
+                *(_VUVEC *)&key->mtx._30 = vec_origin;
+                VuMtxMulAssign(&key->mtx, 0, &Scale_up.m);
+                *(_VUVEC *)&editing_vfx->key[editing_key].mtx._30 = stored;
+            } else if ((pad->paddata & 0x4000) != 0) {
+                *(_VUVEC *)&key->mtx._30 = vec_origin;
+                VuMtxMulAssign(&key->mtx, 0, &Scale_down.m);
+                *(_VUVEC *)&editing_vfx->key[editing_key].mtx._30 = stored;
+            } else {
+                axes[0] = local_VFX_axes_x;
+                axes[1] = v010;
+                axes[2] = local_VFX_axes_z;
+                VuVecSubAssign((_VUVEC *)&key->mtx._30, 0, VuVecScale(&axes[(pad->paddata & 2) != 0 ? 2 : 1], 0, &moved, (float)y_move * 0.0005f));
+                VuVecAddAssign((_VUVEC *)&key->mtx._30, 0, VuVecScale(&axes[0], 0, &moved, (float)x_move * 0.0005f));
+            }
+        } else if (tool_mode == 2) {
+            stored = *(_VUVEC *)&key->mtx._30;
+            *(_VUVEC *)&key->mtx._30 = vec_origin;
+            if (((pad->paddata_db & 4) != 0 && (pad->paddata & 8) != 0) || ((pad->paddata & 4) != 0 && (pad->paddata_db & 8) != 0)) {
+                row = *(_VUVEC *)&editing_vfx->key[editing_key].mtx;
+                t = NuFloor(VuVecMagnitude(&row, 0) * 100.0f) * 0.01f;
+                NuMtxCopy(&editing_vfx->key[editing_key].mtx, &numtx_identity);
+                key = &editing_vfx->key[editing_key];
+                key->mtx._00 = t;
+                key->mtx._11 = t;
+                key->mtx._22 = t;
+                key->mtx._33 = 1.0f;
+            }
+            key = &editing_vfx->key[editing_key];
+            if ((pad->paddata & 2) != 0) {
+                if ((pad->paddata_db & 0x8000) != 0) {
+                    VuMtxMul(&Rotate_90_RollLeft.m, &key->mtx, &key->mtx);
+                } else if ((pad->paddata_db & 0x2000) != 0) {
+                    VuMtxMul(&Rotate_90_RollRight.m, &key->mtx, &key->mtx);
+                }
+            } else if ((pad->paddata_db & 0x8000) != 0) {
+                VuMtxMulAssign(&key->mtx, 0, &Rotate_90_Left.m);
+            } else if ((pad->paddata_db & 0x2000) != 0) {
+                VuMtxMulAssign(&key->mtx, 0, &Rotate_90_Right.m);
+            }
+            if ((pad->paddata_db & 0x1000) != 0) {
+                VuMtxMul(&Rotate_90_Forward.m, &key->mtx, &key->mtx);
+            } else if ((pad->paddata_db & 0x4000) != 0) {
+                VuMtxMul(&Rotate_90_Back.m, &key->mtx, &key->mtx);
+            }
+            if ((pad->paddata & 2) != 0) {
+                if (x_move < -0x50) {
+                    VuMtxMul(&Rotate_RollLeft.m, &key->mtx, &key->mtx);
+                } else if (x_move > 0x50) {
+                    VuMtxMul(&Rotate_RollRight.m, &key->mtx, &key->mtx);
+                }
+            } else if (x_move < -0x50) {
+                VuMtxMulAssign(&key->mtx, 0, &Rotate_Left.m);
+            } else if (x_move > 0x50) {
+                VuMtxMulAssign(&key->mtx, 0, &Rotate_Right.m);
+            }
+            if (y_move < -0x50) {
+                VuMtxMul(&Rotate_Forward.m, &key->mtx, &key->mtx);
+            } else if (y_move > 0x50) {
+                VuMtxMul(&Rotate_Back.m, &key->mtx, &key->mtx);
+            }
+            *(_VUVEC *)&key->mtx._30 = stored;
+        }
+    }
+common:
+    if ((pad->paddata_db & 0x80) != 0) {
+        CreateKeyMenu();
+    }
+    if ((pad->paddata_db & 0x100) != 0) {
+        disable_level_draw = disable_level_draw == 0;
+    }
+    if ((pad->paddata_db & 0x20) != 0) {
+        if (preview_vfx >= 0) {
+            VFX_Release(preview_vfx);
+        }
+        preview_vfx = (short)VFX_TriggerByName(editing_vfx->name, &testmtx.m);
+        VFX_UpdateMtx(preview_vfx, &testmtx.m);
+    }
+    if ((pad->paddata_db & 0x10) != 0 || (pad->paddata_db & 0x800) != 0) {
+        editing_vfx_timeline = 0;
+        vfx_ed_parent = vfx_ed_menu;
+        timeline_time = 0.0f;
+        editing_key = -1;
+        editing_vfx = NULL;
+    }
 }
 
 /* A rotation about Z (inlined in EdEffectsEnter). */

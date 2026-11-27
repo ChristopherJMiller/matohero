@@ -413,10 +413,10 @@ uv1deb *GenDebIndexRadial(debkeydatatype *current_deb_key, debinftype *debinfo, 
     deb->etime = 64.0f / debinfo->etime;
     angy = (int)(NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.y * 2.0f - debinfo->variable_emit.y + debinfo->variable_start.y);
     angz = (int)(NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.z * 2.0f - debinfo->variable_emit.z + debinfo->variable_start.z);
-    if (debinfo->ramptime == 0.0f || (since = globaltime - current_deb_key->birth) >= debinfo->ramptime) {
-        vec.y = debinfo->variable_start.x;
-    } else {
+    if (debinfo->ramptime != 0.0f && (since = globaltime - current_deb_key->birth) < debinfo->ramptime) {
         vec.y = since / debinfo->ramptime * debinfo->variable_start.x;
+    } else {
+        vec.y = debinfo->variable_start.x;
     }
     vec.z = 0.0f;
     vec.x = 0.0f;
@@ -449,9 +449,9 @@ uv1deb *GenDebIndexRadial(debkeydatatype *current_deb_key, debinftype *debinfo, 
             current_deb_key->pointer = 0;
         }
         newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
-        i++;
         current_deb_key->pointer++;
         *newdeb = *deb;
+        i++;
         newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
