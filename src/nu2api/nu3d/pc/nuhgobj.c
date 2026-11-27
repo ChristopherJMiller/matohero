@@ -313,8 +313,8 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
                     prim = (NUPRIMPC *)((char *)geom + 0x98);
                     if (geom->prim != NULL) {
                         geom->prim = prim;
+                        geom->prim->flag = 1;
                         p = geom->prim;
-                        p->flag = 1;
                         prim = (NUPRIMPC *)((char *)prim + 0x50);
                         while (p->next != NULL) {
                             p->next = prim;
@@ -640,19 +640,18 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
  * ours. */
 // FUNCTION: BIONICLE 0x545fe0
 NUHGOBJ *NuGHGLoad(char *fname, VARIPTR *opbuff, VARIPTR end) {
-    VARIPTR *orig;
+    VARIPTR buf;
     VARIPTR start;
     NUHGOBJ *hgo;
     int i;
 
-    orig = opbuff;
+    buf.intaddr = (opbuff->intaddr + 3) & ~3;
     hgo = NULL;
-    opbuff = (VARIPTR *)((opbuff->intaddr + 3) & ~3);
-    if (NuFileLoadBuffer(fname, opbuff, end.intaddr) > 0) {
-        start.voidptr = opbuff;
-        opbuff = (VARIPTR *)((char *)opbuff + *start.s32);
-        hgo = NuGHGFixup(start, (VARIPTR *)&opbuff, end);
-        orig->voidptr = opbuff;
+    if (NuFileLoadBuffer(fname, buf.voidptr, end.intaddr) > 0) {
+        start = buf;
+        buf.intaddr += *start.s32;
+        hgo = NuGHGFixup(start, &buf, end);
+        opbuff->intaddr = buf.intaddr;
     }
     for (i = 0; i < hgo->nummtl; i++) {
         if (hgo->mtls[i]->unknown_b4 != 0) {

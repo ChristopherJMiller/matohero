@@ -361,7 +361,8 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
     int i;
     NUJOINT *ajoint;
     NUVEC *scale;
-    NUVEC trans1;
+    /* The original's frame is 8-aligned (and esp, -8); some 8-byte local is behind it. */
+    __declspec(align(8)) NUVEC trans1;
     NUVEC *parentscale;
     // GLOBAL: BIONICLE 0x3491090
     static NUVEC scale_array[256];
