@@ -3083,6 +3083,13 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] nusound/part/edgra/apitext/edptl deep dive (a Sonnet worker; low yield): `SoundVoiceManagerPC::
+      UpdateVoices` 55% to 80% (`voices[i].voice` read once into a local), `NuSoundPlayStereoV`
+      81% to 83% (its jump table covers tokens 0-12: a NULL token ends the tag list, as in the
+      original; ours ignored it). The rest: callee-saved register choice across nusound.cpp,
+      the valid-byte test's register, out-of-line block placement (`TextDecode`,
+      `edgraDoInput`), jump threading between repeated char tests (`FindNextBreak`).
+      `tools/permute.py` can't compile nusound.cpp's members or its `extern "C"` functions.
 - [ ] Shader compiler deep dive, shader_*.cpp/nushader*.cpp (a Sonnet worker): exact:
       `ProcessDirective` 35% (a `goto` to the loop head stops MSVC inverting the loop; the
       `#include` name is `operator delete`d, as `HeapCopy` used `operator new`), `EndIf`,
