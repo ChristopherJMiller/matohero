@@ -3109,6 +3109,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Mid-match pass 2 (a Sonnet worker; all 238 diffed, ~35 worked; the rest of the 60-85%
+      small-function band looks like allocation/layout noise): exact: `Profile::GetRequirement`,
+      `Profile::GetLocked` (a value read at entry is an initialised declaration; `Y <= 2` for
+      `cmp 2; jg`); effective: `CharacterResidentManager::ProcessDebugStuff` (`i = 0` just
+      before its loop). Raised: `Profile::NewGame` 75% to 88%, `GUI_GetNumHelpLines` 65% to
+      85%, `ProcessWibble` 83% to 88%, `Profile::GetAllAchievements`, `PlasmaMgr::Process`.
+      Not reproduced: `return 0` merged into the first occurrence in the original, the last in
+      ours (`SoundQueue::GetStatus`, `FPSPlayer::IsHUDRequired`); `FixDisplayListBuffers`' one-case
+      `switch`; `SfxBit`'s 16-bit `and ax`.
 - [ ] 95-99.9% band, largest first (a Sonnet worker; all 106 diffed): 4 exact:
       `Profile::UpdateBionicleUnlocksAchievments` (1982 B; its callee `0x56ca20` is a real
       `NuOnlineAchievementAchieved`, a `jmp` to `NuEmptyFolded`, now in nuvideo.c),

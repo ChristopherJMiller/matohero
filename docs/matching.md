@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A loop counter in a stack slot in ours but a register in the original: move `i = 0` to
+  just before the loop** (`CharacterResidentManager::ProcessDebugStuff`, 76% to effective).
+- **A value loaded at function entry, before the first branch, is an initialised
+  declaration** (`int n = Game.LevelsAvailable->NumLevelsAvail;`, `Profile::GetLocked`).
+- **`TheProfile.X()` from inside a `Profile` member loads `ecx` from the global; plain `X()`
+  passes `this`**: match what the original loads (`Profile::GetAllAchievements`).
 - **A float constant the original loads from memory (`fmul dword ptr [<OFFSET>]` where ours
   has an immediate) is a data global: annotate it (value from the exe) and use it**
   (`RenderFootPrints` `0x604af0`, `ProcessComplexShadows`: 5 levelmgr functions exact).
