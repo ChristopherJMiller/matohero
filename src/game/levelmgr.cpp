@@ -346,11 +346,17 @@ void LevelManager::SetDefaultComplexShadows() {
 // GLOBAL: BIONICLE 0x604b30
 static float ShadowDir[4] = {-2.0f, 0.0f, -5.0f, 1.0f};
 
+/* The shadow light's height: divided at run time (25 / 4). */
+// GLOBAL: BIONICLE 0x604aa0
+static float ShadowHeightDiv = 4.0f;
+// GLOBAL: BIONICLE 0x604aa4
+static float ShadowHeightNum = 25.0f;
+
 // FUNCTION: BIONICLE 0x46f500
 void LevelManager::ProcessComplexShadows() {
     float Height;
 
-    Height = 25.0f / 4.0f;
+    Height = ShadowHeightNum / ShadowHeightDiv;
     ComplexShadowsActive = GF(0x46) == 0;
     DefaultShadowLightDir = *(VuVec *)ShadowDir;
     DefaultShadowColour = 0x17000000;
@@ -462,9 +468,10 @@ void LevelManager::InitSkydome() {
     int i;
     int Num;
 
+    NUGSCN *Scene = LEV->Scene;
     numSkyObj = 0;
     // STRING: BIONICLE 0x5d3840
-    numSkyObj += NuSpecialFindMulti(LEV->Scene, skyObj, "skyDome", 30, 0);
+    numSkyObj += NuSpecialFindMulti(Scene, skyObj, "skyDome", 30, 0);
     // STRING: BIONICLE 0x5d3838
     numSkyObj += NuSpecialFindMulti(LEV->Scene, &skyObj[numSkyObj], "horizon", 30 - numSkyObj, 0);
     numSkyEd = numSkyObj;
@@ -1390,10 +1397,13 @@ int GetCheckpointInitialMasks(int Indx) {
 
 // FUNCTION: BIONICLE 0x4721f0
 VuMtx *LevelManager::GetCheckpointMtx(int Indx) {
-    if (Indx == -1 && (Indx = BestCheckpointAreaId) == -1) {
-        return &LEV->StartMtx;
+    if (Indx == -1) {
+        Indx = BestCheckpointAreaId;
     }
-    return &CheckpointData[Indx].Mtx;
+    if (Indx != -1) {
+        return &CheckpointData[Indx].Mtx;
+    }
+    return &LEV->StartMtx;
 }
 
 // FUNCTION: BIONICLE 0x472230
@@ -2083,12 +2093,14 @@ void LevelManager::FindReflectionBoxes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &ReflectionMtx) {
     int i;
     float Y;
+    VuVec *Min = ReflectionAAMin;
+    VuVec *Max = ReflectionAAMax;
 
     for (i = 0; i < NumReflectionBoxes; i++) {
-        if (ReflectionAAMin[i].x < Pos.x && Pos.x < ReflectionAAMax[i].x && ReflectionAAMin[i].y < Pos.y && Pos.y < ReflectionAAMax[i].y &&
-            ReflectionAAMin[i].z < Pos.z && Pos.z < ReflectionAAMax[i].z) {
-            Y = ReflectionAAMin[i].y;
-            ReflectionMtx = WorldMtx;
+        if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
+            Pos.z > Min[i].z && Pos.z < Max[i].z) {
+            Y = Min[i].y;
+            MTX_COPY(ReflectionMtx, WorldMtx);
             ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
             ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
             ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
@@ -2103,11 +2115,13 @@ int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &Reflectio
 int LevelManager::GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos) {
     int i;
     float Y;
+    VuVec *Min = ReflectionAAMin;
+    VuVec *Max = ReflectionAAMax;
 
     for (i = 0; i < NumReflectionBoxes; i++) {
-        if (ReflectionAAMin[i].x < Pos.x && Pos.x < ReflectionAAMax[i].x && ReflectionAAMin[i].y < Pos.y && Pos.y < ReflectionAAMax[i].y &&
-            ReflectionAAMin[i].z < Pos.z && Pos.z < ReflectionAAMax[i].z) {
-            Y = ReflectionAAMin[i].y;
+        if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
+            Pos.z > Min[i].z && Pos.z < Max[i].z) {
+            Y = Min[i].y;
             ReflectionPos = Pos;
             ReflectionPos.y = Y - (ReflectionPos.y - Y);
             return 1;
@@ -2125,13 +2139,13 @@ void LevelManager::ProcessFootPrints() {
     Foot = FootPrints;
     for (i = 0; i < 8; i++) {
         for (j = 0; j < 8; j++) {
-            if (!(Foot->lifeSpan > 0.0f)) {
-                Foot->active = 0;
-            } else if (Foot->active) {
-                Foot->lifeSpan -= FRAMETIME;
+            if (Foot[j].lifeSpan <= 0.0f) {
+                Foot[j].active = 0;
+            } else if (Foot[j].active) {
+                Foot[j].lifeSpan -= FRAMETIME;
             }
-            Foot++;
         }
+        Foot += 8;
     }
 }
 
@@ -2190,6 +2204,10 @@ if (start == *(VuVec *)&v000) {
     }
 }
 
+/* A footprint's life (the fade starts at half of it). */
+// GLOBAL: BIONICLE 0x604af0
+static float FootPrintLife = 5.0f;
+
 // FUNCTION: BIONICLE 0x474210
 void LevelManager::RenderFootPrints() {
     FOOTPRINT *Foot;
@@ -2202,8 +2220,8 @@ void LevelManager::RenderFootPrints() {
         if (Foot->active) {
             Gfx = &FootSpecials[Foot->type];
             Alpha = 1.0f;
-            if (Foot->lifeSpan < 5.0f * 0.5f) {
-                Alpha = Foot->lifeSpan / (5.0f * 0.5f);
+            if (Foot->lifeSpan < FootPrintLife * 0.5f) {
+                Alpha = Foot->lifeSpan / (FootPrintLife * 0.5f);
             }
             if (Gfx != NULL) {
                 NuSpecialDrawAtAlpha(Gfx, &Foot->mtx, Alpha);
@@ -5259,19 +5277,11 @@ void LevelManager::ProcessContextMovement() {
         }
     }
     Area = CurrentContextMoveArea;
-    Met = 0;
-    if (Area->Type >= 0 && Area->Type <= 1 && Area->Init->WaitEndMessageName == NULL) {
-        if (Area->TargetShootable != NULL) {
-            Met = Area->TargetShootable->Active == 0;
-        } else if (TheTargetManager->NumTargetsWithinBounds(Area->Bounds, 1) == 0) {
-            if (CurrentContextMoveArea->TargetSpline == NULL) {
-                Met = 1;
-            } else {
-                Met = TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->TargetSpline, 1) == 0;
-            }
-        }
-    }
-    if (Met || Completed) {
+    if ((Area->Type >= 0 && Area->Type <= 1 && Area->Init->WaitEndMessageName == NULL &&
+         ((Area->TargetShootable != NULL && Area->TargetShootable->Active == 0) ||
+          (Area->TargetShootable == NULL && TheTargetManager->NumTargetsWithinBounds(Area->Bounds, 1) == 0 &&
+           (CurrentContextMoveArea->TargetSpline == NULL || TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->TargetSpline, 1) == 0)))) ||
+        Completed) {
         CurrentContextMoveArea->ConditionsMetTimer = FRAMETIME + CurrentContextMoveArea->ConditionsMetTimer;
         if (CurrentContextMoveArea->ConditionsMetTimer >= 1.0f) {
             Valid = 0;
@@ -5592,12 +5602,12 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 TargetH->DamageFn = NULL;
                 TargetH->DamageFnDataParent = NULL;
                 TargetH->pMin = &TargetH->Min;
-                TargetH->Min.x = Point->x - 1.0f;
-                TargetH->Min.y = Point->y - 1.0f;
-                TargetH->Min.z = Point->z - 1.0f;
-                TargetH->pMax->x = Point->x + 1.0f;
-                TargetH->pMax->y = Point->y + 1.0f;
-                TargetH->pMax->z = Point->z + 1.0f;
+                TargetH->Min.x = Point->x - v111.x;
+                TargetH->Min.y = Point->y - v111.y;
+                TargetH->Min.z = Point->z - v111.z;
+                TargetH->pMax->x = v111.x + Point->x;
+                TargetH->pMax->y = v111.y + Point->y;
+                TargetH->pMax->z = v111.z + Point->z;
                 Copy4((VuVec *)&TargetH->Mtx0.m[3][0], Point);
                 TargetH->Mtx0.m[3][3] = 1.0f;
                 TargetH++;
@@ -7413,7 +7423,7 @@ extern int DAT_006517d4;
 #define CS_MAX(s) ((VuVec *)((char *)(s) + 0x10))
 
 /* terrchar.cpp's box overlap test (the original's copy at 0x4a8e80, registers for arguments). */
-static int BoxesOverlapTC(VuVec *bmin, VuVec *amax, VuVec *bmax, VuVec *amin) {
+static int BoxesOverlapTC(VuVec *amax, VuVec *bmin, VuVec *bmax, VuVec *amin) {
     if (amax->x < bmin->x || amax->y < bmin->y || amax->z < bmin->z || bmax->x < amin->x || bmax->y < amin->y || bmax->z < amin->z) {
         return 0;
     }
@@ -7465,7 +7475,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
                         Colour = 0xffff00;
                     }
                     AddTerrSegmentsFromSpline(Spline, Min, Max);
-                    if (Draw != 0 && BoxesOverlapTC(CS_MAX(Spline), Min, Max, (VuVec *)Spline) != 0) {
+                    if (Draw != 0 && BoxesOverlapTC(Min, CS_MAX(Spline), Max, (VuVec *)Spline) != 0) {
                         DrawSpline(EdgeCollisionSpline[i], 0.2f, Colour, Colour, 0, 3);
                     }
                 }
@@ -7492,7 +7502,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
         }
         if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->EdgeSpline != NULL) {
             AddTerrSegmentsFromSpline(CurrentContextMoveArea->EdgeSpline, Min, Max);
-            if (Draw != 0 && BoxesOverlapTC(CS_MAX(CurrentContextMoveArea->EdgeSpline), Min, Max, (VuVec *)CurrentContextMoveArea->EdgeSpline) != 0) {
+            if (Draw != 0 && BoxesOverlapTC(Min, CS_MAX(CurrentContextMoveArea->EdgeSpline), Max, (VuVec *)CurrentContextMoveArea->EdgeSpline) != 0) {
                 Colour = RandCol;
                 if (DebugEdgeCollisionSpline != CurrentContextMoveArea->EdgeSpline) {
                     Colour = 0xffff00;
