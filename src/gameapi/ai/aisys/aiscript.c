@@ -469,6 +469,35 @@ static __forceinline char *AIScriptStrDupInl(VARIPTR *buff, VARIPTR *endbuff, ch
     return copystr;
 }
 
+/* AIScriptAlloc forced inline, for the call sites where the original expands it. */
+static __forceinline void *AIScriptAllocInl(VARIPTR *buff, VARIPTR *endbuff, int size) {
+    void *ret = NULL;
+
+    if (buff != NULL && endbuff != NULL) {
+        if (buff->intaddr + size < endbuff->intaddr) {
+            ret = (void *)((buff->intaddr + 0xf) & ~0xf);
+            buff->intaddr = ((buff->intaddr + 0xf) & ~0xf) + size;
+            memset(ret, 0, size);
+        }
+    }
+    return ret;
+}
+
+/* The copy with the allocation expanded too (AIScriptCopyState's refscript names). */
+static __forceinline char *AIScriptStrDupInl2(VARIPTR *buff, VARIPTR *endbuff, char *str) {
+    char *copystr = NULL;
+    int size;
+
+    if (str != NULL) {
+        size = NuStrLen(str);
+        if (size != 0) {
+            copystr = AIScriptAllocInl(buff, endbuff, size + 1);
+            NuStrCpy(copystr, str);
+        }
+    }
+    return copystr;
+}
+
 /* Copy str into the load buffer; NULL for an empty string (the PS2 inlines it). */
 // FUNCTION: BIONICLE 0x4d1410
 static __inline char *AIScriptStrDup(VARIPTR *buff, VARIPTR *endbuff, char *str) {
@@ -731,23 +760,17 @@ static AISTATE *AIScriptCopyState(AISTATE *source_state, VARIPTR *buff, VARIPTR 
     AIREFSCRIPT *source_ref;
     AIREFSCRIPT *refscript;
 
-    if (buff == NULL) {
-        return NULL;
-    }
-    if (endbuff == NULL) {
-        return NULL;
-    }
-    aistate = AIScriptAlloc(buff, endbuff, sizeof(AISTATE));
+    aistate = AIScriptAllocInl(buff, endbuff, sizeof(AISTATE));
     if (aistate != NULL) {
-        aistate->name = AIScriptStrDup(buff, endbuff, source_state->name);
+        aistate->name = AIScriptStrDupInl(buff, endbuff, source_state->name);
         AIScriptCopyConditions(&source_state->conditions, &aistate->conditions, buff, endbuff);
         AIScriptCopyActions(&source_state->actions, &aistate->actions, buff, endbuff);
         for (source_ref = (AIREFSCRIPT *)NuListGetHead(&source_state->refscripts); source_ref != NULL;
              source_ref = (AIREFSCRIPT *)NuListGetNext(&source_state->refscripts, &source_ref->lnk)) {
-            refscript = AIScriptAlloc(buff, endbuff, sizeof(AIREFSCRIPT));
+            refscript = AIScriptAllocInl(buff, endbuff, sizeof(AIREFSCRIPT));
             if (refscript != NULL) {
-                refscript->name = AIScriptStrDup(buff, endbuff, source_ref->name);
-                refscript->returnstatename = AIScriptStrDup(buff, endbuff, source_ref->returnstatename);
+                refscript->name = AIScriptStrDupInl2(buff, endbuff, source_ref->name);
+                refscript->returnstatename = AIScriptStrDupInl2(buff, endbuff, source_ref->returnstatename);
                 refscript->checkglobalscripts = source_ref->checkglobalscripts;
                 refscript->checklevelscripts = source_ref->checklevelscripts;
                 AIScriptCopyConditions(&source_ref->conditions, &refscript->conditions, buff, endbuff);
@@ -811,7 +834,7 @@ static int AIScriptBuildDerivedScript(AISCRIPT *script, VARIPTR *buff, VARIPTR *
 }
 
 // FUNCTION: BIONICLE 0x4d2200
-static void AIScriptFindRefScripts(AISYS *aisys, AISCRIPT *aiscript) {
+void AIScriptFindRefScripts(AISYS *aisys, AISCRIPT *aiscript) {
     AIREFSCRIPT *refscript;
     AIREFSCRIPT *next;
     AISTATE *aistate;
@@ -823,9 +846,7 @@ static void AIScriptFindRefScripts(AISYS *aisys, AISCRIPT *aiscript) {
             next = (AIREFSCRIPT *)NuListGetNext(&aiscript->refscripts, &refscript->lnk);
             refscript->script = AIScriptFind(aisys, refscript->name, 1, refscript->checklevelscripts,
                                              refscript->checkglobalscripts);
-            if (refscript->script == NULL || refscript->script == aiscript) {
-                NuListRemove(&aiscript->refscripts, &refscript->lnk);
-            } else {
+            if (refscript->script != NULL && refscript->script != aiscript) {
                 refscript->returnstate = AIStateFind(refscript->returnstatename, aiscript);
                 for (aicondition = (AICONDITION *)NuListGetHead(&refscript->conditions); aicondition != NULL;
                      aicondition = (AICONDITION *)NuListGetNext(&refscript->conditions, &aicondition->lnk)) {
@@ -833,13 +854,15 @@ static void AIScriptFindRefScripts(AISYS *aisys, AISCRIPT *aiscript) {
                         aicondition->varg = aicondition->conditiondef->init(aisys, aicondition->arg);
                     }
                 }
+                refscript = next;
+            } else {
+                NuListRemove(&aiscript->refscripts, &refscript->lnk);
+                refscript = next;
             }
-            refscript = next;
         }
         for (aistate = (AISTATE *)NuListGetHead(&aiscript->states); aistate != NULL;
              aistate = (AISTATE *)NuListGetNext(&aiscript->states, &aistate->lnk)) {
-            refscript = (AIREFSCRIPT *)NuListGetHead(&aistate->refscripts);
-            while (refscript != NULL) {
+            for (refscript = (AIREFSCRIPT *)NuListGetHead(&aistate->refscripts); refscript != NULL; refscript = next) {
                 next = (AIREFSCRIPT *)NuListGetNext(&aistate->refscripts, &refscript->lnk);
                 refscript->script = AIScriptFind(aisys, refscript->name, 1, refscript->checklevelscripts,
                                                  refscript->checkglobalscripts);
@@ -853,7 +876,6 @@ static void AIScriptFindRefScripts(AISYS *aisys, AISCRIPT *aiscript) {
                         aicondition->varg = aicondition->conditiondef->init(aisys, aicondition->arg);
                     }
                 }
-                refscript = next;
             }
         }
     }
@@ -917,9 +939,9 @@ static int AIScriptNextAction(AISCRIPTPROCESS *processor) {
         if (lnk != NULL) {
             processor->aiactionlnk = lnk;
             processor->firsttimeaction |= 1;
-            return 1;
+        } else {
+            processor->aiactionlnk = NULL;
         }
-        processor->aiactionlnk = NULL;
         return 1;
     }
     return 0;
@@ -965,11 +987,13 @@ void AIScriptProcessorInit(AISYS *aisys, AIPACKET *ai, AISCRIPTPROCESS *processo
                 for (i = 0; i != 4; i++) {
                     processor->scriptparams[i] = aicreat->scriptparams[i];
                 }
-                for (i = 0; i < 4; i++) {
+                i = 0;
+                do {
                     if ((((u64)2 << i) & aicreat->flags) == 0) {
                         processor->scriptparams[i] = aiscript->scriptparams[i].default_value;
                     }
-                }
+                    i++;
+                } while (i < 4);
             } else {
                 for (i = 0; i != 4; i++) {
                     processor->scriptparams[i] = aiscript->scriptparams[i].default_value;
@@ -1741,8 +1765,9 @@ ACT(Idle) {
                 return 1;
             }
         } else if (processor->action_timer > 0.0f) {
-            processor->action_timer -= dt;
-            if (processor->action_timer <= 0.0f) {
+            dt = processor->action_timer - dt;
+            processor->action_timer = dt;
+            if (dt <= 0.0f) {
                 processor->action_timer = 0.0f;
                 return 1;
             }
@@ -2801,22 +2826,23 @@ ACT(GoToOrigin) {
     } else {
         v = &aicreat->pos;
         AIMoveInstruction(ai, v, 0.0f, &aicreat->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
-        if (processor->action_data2 == 0) {
-            dist = NuVecDistSqr(&ai->aipos, v, &dp);
-        } else {
+        if (processor->action_data2 != 0) {
             dist = NuVecXZDistSqr(&ai->aipos, v, &dp);
+        } else {
+            dist = NuVecDistSqr(&ai->aipos, v, &dp);
         }
-        r = dt * ai->apiobj->xz_vel + ai_moveradius + ai->goalrange;
+        r = ai_moveradius + ai->goalrange;
+        r = dt * ai->apiobj->xz_vel + r;
         if (dist < r * r) {
             ai->facepos = &processor->action_pos;
-            if (processor->action_timer <= 0.0f) {
-                return 1;
-            }
-            processor->action_timer -= dt;
-            if (processor->action_timer < 0.0f) {
-                processor->action_timer = 0.0f;
+            if (processor->action_timer > 0.0f) {
+                processor->action_timer -= dt;
+                if (processor->action_timer < 0.0f) {
+                    processor->action_timer = 0.0f;
+                }
                 return 0;
             }
+            return 1;
         }
     }
     return 0;
@@ -3114,6 +3140,8 @@ ACT(MoveAwayFromNode) {
     AIPATHNODE *nodes;
     NUVEC *p;
     NUVEC dp;
+    float dist;
+    int ix;
     int i;
 
     if (ai == NULL || ai->apiobj == NULL || ai->pathinfo.path == NULL || ai->pathinfo.cnx == NULL) {
@@ -3130,31 +3158,31 @@ ACT(MoveAwayFromNode) {
         }
         node = AIPathFindNode(aisys, ai->pathinfo.path, params[0]);
         processor->action_data3 = node;
-        if (node == NULL) {
-            return 1;
-        }
-        if (node->ncnx == 0) {
-            return 1;
-        }
-        nodes = ai->pathinfo.path->nodes;
-        AISysCharacterSetPath(ai, ai->pathinfo.path);
-        processor->action_pathinfo.cnx = node->cnxs[0];
-        if (processor->action_pathinfo.cnx->ix[0] == node - nodes) {
-            processor->action_pathinfo.dist = 0.0f;
+        if (node != NULL && node->ncnx != 0) {
+            nodes = ai->pathinfo.path->nodes;
+            ix = node - nodes;
+            AISysCharacterSetPath(ai, ai->pathinfo.path);
+            processor->action_pathinfo.cnx = node->cnxs[0];
+            if (processor->action_pathinfo.cnx->ix[0] == ix) {
+                processor->action_pathinfo.dist = 0.0f;
+            } else {
+                processor->action_pathinfo.dist = 1.0f;
+            }
+            processor->action_pathinfo.onpath |= 1;
+            processor->action_pathinfo.dir = 0;
+            processor->action_pathinfo.width = 0.0f;
+            p = &node->p;
         } else {
-            processor->action_pathinfo.dist = 1.0f;
+            return 1;
         }
-        processor->action_pathinfo.onpath |= 1;
-        processor->action_pathinfo.dir = 0;
-        processor->action_pathinfo.width = 0.0f;
-        p = &node->p;
     } else {
         node = (AIPATHNODE *)processor->action_data3;
         if (node == NULL) {
             return 1;
         }
         p = &node->p;
-        if (NuVecXZDistSqr(&ai->aipos, p, &dp) < node->r2) {
+        dist = NuVecXZDistSqr(&ai->aipos, p, &dp);
+        if (dist < node->r2) {
             return 1;
         }
     }
@@ -3781,7 +3809,7 @@ static void xRefScript(NUFPAR *fp) {
     if (load_refscripthdr != NULL) {
         buff = *load_buff;
         if (load_endbuff != NULL) {
-            refscript = AIScriptAlloc(load_buff, load_endbuff, sizeof(AIREFSCRIPT));
+            refscript = AIScriptAllocInl(load_buff, load_endbuff, sizeof(AIREFSCRIPT));
             if (refscript != NULL) {
                 memset(refscript, 0, sizeof(AIREFSCRIPT));
                 finished = 0;
