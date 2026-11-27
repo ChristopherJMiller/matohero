@@ -763,20 +763,21 @@ GAMEACT(RequestPirCutScene) {
 
 // FUNCTION: BIONICLE 0x4406d0
 GAMEACT(PlayMusic) {
+    AISCRIPTPROCESS *proc = processor;
     char *c;
     int i;
 
     if (theSoundManager != NULL) {
         if (init) {
-            processor->action_data4 = -1.0f;
+            proc->action_data4 = -1.0f;
             for (i = 0; i < nparams; i++) {
                 c = NuStrIStr(params[i], "name");
                 if (c != NULL) {
-                    processor->action_data4 = (float)theSoundManager->FindStreamByName(c + NuStrLen("name") + 1);
+                    proc->action_data4 = (float)theSoundManager->FindStreamByName(c + NuStrLen("name") + 1);
                 }
             }
         }
-        theSoundManager->SetMusicOverride((short)(int)processor->action_data4);
+        theSoundManager->SetMusicOverride((short)(int)proc->action_data4);
         return 1;
     }
     return 1;
@@ -2078,7 +2079,7 @@ GAMEACT(RenameShootableIfTriggered) {
     int i;
     char *c;
     char *from;
-    char *&to = *(char **)&init; /* the original keeps `to` in the dead `init` slot */
+    char *to;
     SHOOTABLE *shoot;
 
     if (init) {

@@ -379,8 +379,8 @@ uv1deb *GenDebIndex(debkeydatatype *current_deb_key, debinftype *debinfo, float 
         }
         current_deb_key->pointer++;
         *newdeb = *deb;
+        newdeb->time = (float)(i + 1) * debinfo->ghosttime + newdeb->time;
         i++;
-        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
         GenericDebinfoDmaTypeUpdate(debinfo);
@@ -451,8 +451,8 @@ uv1deb *GenDebIndexRadial(debkeydatatype *current_deb_key, debinftype *debinfo, 
         newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
         current_deb_key->pointer++;
         *newdeb = *deb;
+        newdeb->time = (float)(i + 1) * debinfo->ghosttime + newdeb->time;
         i++;
-        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
         GenericDebinfoDmaTypeUpdate(debinfo);
@@ -521,8 +521,8 @@ uv1deb *GenDebIndexRadialRotor(debkeydatatype *current_deb_key, debinftype *debi
         newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
         current_deb_key->pointer++;
         *newdeb = *deb;
+        newdeb->time = (float)(i + 1) * debinfo->ghosttime + newdeb->time;
         i++;
-        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
         GenericDebinfoDmaTypeUpdate(debinfo);
@@ -607,8 +607,8 @@ uv1deb *GenDebIndexImprovedRadial(debkeydatatype *current_deb_key, debinftype *d
         newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
         current_deb_key->pointer++;
         *newdeb = *deb;
+        newdeb->time = (float)(i + 1) * debinfo->ghosttime + newdeb->time;
         i++;
-        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
         GenericDebinfoDmaTypeUpdate(debinfo);
@@ -688,8 +688,8 @@ uv1deb *GenDebIndexRadialStar(debkeydatatype *current_deb_key, debinftype *debin
         newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
         current_deb_key->pointer++;
         *newdeb = *deb;
+        newdeb->time = (float)(i + 1) * debinfo->ghosttime + newdeb->time;
         i++;
-        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
         GenericDebinfoDmaTypeUpdate(debinfo);
@@ -2195,8 +2195,8 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
         }
         current_deb_key->pointer++;
         *newdeb = *deb;
+        newdeb->time = (float)(i + 1) * debinfo->ghosttime + newdeb->time;
         i++;
-        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
         GenericDebinfoDmaTypeUpdate(debinfo);
