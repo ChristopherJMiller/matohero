@@ -216,6 +216,20 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Switch case bodies are laid out in source order: read the order from the jump table's
+  targets and write the cases that way** (`ToyResidentManager::ProcessCharAnim`,
+  `toyMoveHit`: 83% to exact). Identical bodies written separately keep the jump table;
+  stacked labels collapse it into compares (`FPSPlayer::CanIFireYet`).
+- **When the original calls the second operand's function first (`NuStrLen(fmt)` before
+  `NuStrLen(cur)`), put that call in a local first** (`eduiItemTextPickSetFmt`).
+- **`memset(&hdr, 0, sizeof hdr)` on a two-pointer header gives the original's two dword
+  stores** (`ResetAIMessageSys` 64% to exact). **`dist = f(); rng = p->goal; if (rng * rng >
+  dist)`** matches where `f() < p->goal * p->goal` gives `fcompp` (`AIMoveDirectlyTo
+  Destination`).
+- **`cmp N; jl` is `x >= N`, not `x > N - 1`** (`AISysLoadPakFile`'s version tests).
+- **A per-function inline `operator new`: a tagged overload `operator new(size_t, int)`
+  `__forceinline`, defined before the marked one, used as `new (0) T(...)` behind a per-file
+  `#define`** (`DynoScene::CreateBox` 39% to 69%).
 - **A helper the original inlines in one caller but calls elsewhere: add a second `static
   __forceinline` copy for that caller** (`AIScriptStrDupInl` in `xConditions`, 80% to 98%).
 - **A byte load and `not cl; and ecx, 1` on a parameter means the source narrowed it:

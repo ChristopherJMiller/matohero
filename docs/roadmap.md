@@ -3109,6 +3109,29 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] aisys.c deep dive (a Sonnet worker): the original inlines `WithinConnection` four times
+      into `AISysGetPathPos` and calls it elsewhere: a second `static __forceinline` copy took
+      `AISysGetPathPos` 7% to 78% (~4.9 KB). Exact: `ResetAIMessageSys`,
+      `AIMoveDirectlyToDestination`. Raised: `WithinConnection` 43% to 69%,
+      `AISysLoadPakFile` 60% to 66%, `AIWander` 66% to 71%, `GetNextConnection`,
+      `CheckAIMessage`. Run with `--also` (the level renders; `AISysCharacterTestPathCnx` 1,216
+      calls). Unsolved across the file: whether MSVC keeps the constant 0 in a register
+      (`RowMoveTowards`, `AISysProcess` vs `RowMoveWander`, `AISysLoadPakFile`), and
+      callee-saved register choice (`AIPacketSelectRoute`). Lead: `CalculateRightIntersection`
+      takes 6 stack and 2 register arguments in the original; ours has 9 parameters, some in
+      ebx/ebp: a signature to check. `RowMoveTowards` 21%: the original's frame has one more
+      slot.
+- [ ] Mid-match pass over small functions at 60-85% (a Sonnet worker; ~35 of 269): 11 exact:
+      `ToyResidentManager::ProcessCharAnim`/`toyMoveHit`, `FPSPlayer::CanIFireYet` (case
+      bodies in the original's layout order), `Creature::DefaultMoveAnim`,
+      `Creature::UpdateJump`, `AIMoveInstruction`, `GUIMaker::CloneWindow`,
+      `CharacterResidentManager::ProcessEvenWhenPaused`, `eduiItemTextPickSetFmt`/
+      `eduiItemSliderSetFmt`, `Collider::SetMinMax`. `DynoScene::CreateBox`/`CreateSphere`/
+      `CreateEllipseY` 40% to 70% (a tagged `__forceinline operator new(size_t, int)` behind
+      `DYNO_INLINE_NEW`, defined before the marked one). Given up: the matrix-multiply family
+      (`NuMtxMul`, `VuMtxMul`, `MtxMul*`, 61-68%: each statement's sum term order differs),
+      `NuPCVertexSize` (a `case -1` jump table), `FPSPlayer::ProcessHealthPulse`,
+      `ShaderConditionPrecedence`, `CShopRoom::CanBuy`, `LevelManager::InitSkydome`.
 - [ ] Large functions (700+ bytes), two Sonnet passes; none reached exact, so the totals
       didn't move. 70-89% (~12 of 112 looked at): `xConditions` 80% to 98% (the `param=` test's
       order; `AIScriptStrDup` inlined via a second `static __forceinline` copy; `char` locals
