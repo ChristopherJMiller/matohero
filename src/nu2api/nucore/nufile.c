@@ -460,8 +460,8 @@ static void NuFileExtAdd(char *ext, char type, char platform) {
 // FUNCTION: BIONICLE 0x566610
 void NuFileExtInit(void) {
     if (ext_init_needed) {
-        memset(extensions, 0, sizeof(extensions));
         ext_init_needed = 0;
+        memset(extensions, 0, sizeof(extensions));
         num_extensions = 0;
         // STRING: BIONICLE 0x5e0908
         NuFileExtAdd(".ca3", 0, 6);
@@ -1193,8 +1193,8 @@ NUDATHDR *NuDatOpenEx(char *fname, VARIPTR *buff, int *req, short openmode) {
             ndh = (NUDATHDR *)NuMemAllocAt(size, 3889);
             ndh->intalloc = 1;
         }
-        ndh->name = (char *)(ndh + 1);
         hdr.intaddr = (unsigned int)(ndh + 1) + namesize;
+        ndh->name = (char *)(ndh + 1);
         NuStrCpy(ndh->name, lfile);
         while (NuFileRead(fh, hdr.voidptr, prehdr[1]) < 0) {
             while (NuFileSeek(fh, prehdr[0], 0) < 0) {

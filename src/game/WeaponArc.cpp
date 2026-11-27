@@ -386,12 +386,12 @@ int WaterArc::Process() {
         for (i = 0; i < m_TargetCount; i++) {
             pos = *(VuVec *)m_TargetArray[i]->Mtx->m[3];
             ray = pos - m_ReferencePoints[0];
-            fMagSqr = ray.y * ray.y + ray.z * ray.z + ray.x * ray.x;
+            fMagSqr = ray.Dot(ray);
             if (fMagSqr < m_FrontEdge * m_FrontEdge && fMagSqr > m_BackEdge * m_BackEdge - water_damage_min) {
                 fMin = fMagSqr;
                 for (j = 0; j < m_VisibleCount; j++) {
                     rel = pos - m_VisiblePoints[j];
-                    fDist = rel.y * rel.y + rel.z * rel.z + rel.x * rel.x;
+                    fDist = rel.Dot(rel);
                     if (fDist < fMin) {
                         fMin = fDist;
                     }
@@ -402,7 +402,7 @@ int WaterArc::Process() {
                 }
             }
         }
-        if (ray_length < m_FrontEdge && m_BackEdge < ray_length) {
+        if (m_FrontEdge > ray_length && m_BackEdge < ray_length) {
             AddVariableShotDebrisEffectTimed1(m_Bullet->HitParticle, (NUVEC *)&m_VisiblePoints[m_VisibleCount - 1], 300, FRAMETIME, 0, 0, NULL);
         }
     }

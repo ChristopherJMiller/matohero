@@ -61,3 +61,10 @@ NUVIDEO_SWAPMODE NuVideoSetSwapMode(NUVIDEO_SWAPMODE video_swap_mode) {
     NuVideoSetSwapModePS(video_swap_mode);
     return previous;
 }
+
+/* The PC's achievement hook (called by the game's profile): a tail call to the empty function.
+ * The file is a guess from the address. */
+// FUNCTION: BIONICLE 0x56ca20
+void NuOnlineAchievementAchieved(int achievementID) {
+    NuEmptyFolded();
+}

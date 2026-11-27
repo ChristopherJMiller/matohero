@@ -127,9 +127,9 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
                 enorm = tri->Normal;
             } else if (cast_result.HitPoint.y > pos.y && cast_result.HitPoint.y <= eht2
                        && (cast_result.HitPoint.y != eht2 || tri->Normal.y < enorm2.y)) {
-                eht2 = cast_result.HitPoint.y;
                 eterhit2 = tri;
                 enorm2 = tri->Normal;
+                eht2 = cast_result.HitPoint.y;
             }
         } else {
             if (cast_result.HitPoint.y <= pos.y && cast_result.HitPoint.y > ht && t == 1) {
@@ -150,9 +150,9 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
             rv.extra_roof_y = 2000000.0f;
             rv.extra_roof_info = -1;
         } else {
-            rv.extra_roof_norm.y = enorm2.y;
-            rv.extra_roof_norm.x = enorm2.x;
             rv.extra_roof_y = eht2;
+            rv.extra_roof_norm.x = enorm2.x;
+            rv.extra_roof_norm.y = enorm2.y;
             rv.extra_roof_norm.z = enorm2.z;
             rv.extra_roof_info = eterhit2->GetTerrainType();
         }
@@ -173,7 +173,7 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
             rv.extra_norm.z = enorm2.z;
             rv.extra_info = eterhit2->GetTerrainType();
         }
-    } else if (eht > -2000000.0f && (ht <= -2000000.0f || ht <= eht)) {
+    } else if (eht > -2000000.0f && (!(ht > -2000000.0f) || !(ht > eht))) {
         rv.extra_y = eht;
         rv.extra_norm.x = enorm.x;
         rv.extra_norm.y = enorm.y;

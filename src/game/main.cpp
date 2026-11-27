@@ -192,7 +192,6 @@ static int cmdfile_argc;
 // FUNCTION: BIONICLE 0x486720
 static void OpenCmdFile(char *fname, char ***argv, int *argc) {
     NUFPAR *fp;
-    char *word;
     int len;
 
     fp = NuFParCreate(fname);
@@ -203,11 +202,7 @@ static void OpenCmdFile(char *fname, char ***argv, int *argc) {
                     goto done;
                 }
                 cmdfile_argv[cmdfile_argc] = cmdfile_buffer + cmdfile_buffer_pos;
-                word = fp->wbuff;
-                len = 0;
-                while (word[len] != '\0') {
-                    len++;
-                }
+                len = strlen(fp->wbuff);
                 cmdfile_buffer_pos += len + 1;
                 NuStrCpy(cmdfile_argv[cmdfile_argc], fp->wbuff);
                 cmdfile_argc++;
@@ -1489,9 +1484,9 @@ void SetOverrides(int argc, char **argv) {
                 argc--;
                 ptr = argv;
                 OpenCmdFile(*argv, &ptr, &argc);
-                argv = ptr;
-                cmds[0] = 0;
                 last_argc = argc;
+                cmds[0] = 0;
+                argv = ptr;
                 p = argv;
                 while (*p != NULL) {
                     strcat(cmds, *p);
@@ -1569,14 +1564,14 @@ void SetOverrides(int argc, char **argv) {
             // STRING: BIONICLE 0x5d4a30
             if (NuStrICmp("NOINSTWEAPSWITCH", *argv) == 0) {
                 argc--;
-                argv++;
                 Game.InstantWeaponSwitch = 0;
+                argv++;
             }
             // STRING: BIONICLE 0x5d4a28
             if (NuStrICmp("LOCAL", *argv) == 0) {
                 Game.GenFlags[0x4e] = 1;
-                argc--;
                 NewAppPath = DefaultLocalPath;
+                argc--;
                 argv++;
             }
             // STRING: BIONICLE 0x5d4a1c
@@ -1805,8 +1800,8 @@ void SetOverrides(int argc, char **argv) {
             if (NuStrICmp(*argv, "MUSIC") == 0) {
                 Game.GenFlags[0x39] = 1;
                 argc--;
-                argv++;
                 NOMUSIC = 0;
+                argv++;
             }
             /* "UNLOCK" is pooled with lev.cpp's (0x5d3758). */
             if (NuStrICmp(*argv, "UNLOCK") == 0) {
@@ -1972,9 +1967,9 @@ void SetOverrides(int argc, char **argv) {
             // STRING: BIONICLE 0x5d47f0
             if (NuStrICmp(*argv, "loz") == 0) {
                 GameDebug.Enabled = 1;
+                GameDebug.DebugDisplay = 0;
                 GameDebug.Cam2 = 1;
                 dfs_name = "bionicle.dat";
-                GameDebug.DebugDisplay = 0;
                 Game.GenFlags[0x39] = 1;
                 NOMUSIC = 0;
                 NuLanguageSet(1);
@@ -1987,11 +1982,11 @@ void SetOverrides(int argc, char **argv) {
             // STRING: BIONICLE 0x5d47e8
             if (NuStrICmp(*argv, "lozcd") == 0) {
                 GameDebug.Enabled = 1;
+                GameDebug.DebugDisplay = 0;
                 GameDebug.Cam2 = 1;
                 cur_fs = 2;
                 Game.cdrom = 1;
                 dfs_name = "bionicle.dat";
-                GameDebug.DebugDisplay = 0;
                 Game.GenFlags[0x39] = 1;
                 NOMUSIC = 0;
                 NuLanguageSet(1);
@@ -2029,16 +2024,14 @@ void SetOverrides(int argc, char **argv) {
         Game.GenFlags[0x71] = 1;
     }
     Game.GenFlags[0x55] = 1;
-    if (NewAppPath == NULL) {
-        Game.GenFlags[0xa7] = 1;
-        return;
+    if (NewAppPath != NULL) {
+        src = NewAppPath;
+        do {
+            c = *src;
+            app_path[src - NewAppPath] = c;
+            src++;
+        } while (c != 0);
     }
-    dst = app_path;
-    do {
-        c = *NewAppPath;
-        *dst++ = c;
-        NewAppPath++;
-    } while (c != 0);
     Game.GenFlags[0xa7] = 1;
 }
 

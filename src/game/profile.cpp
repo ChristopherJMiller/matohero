@@ -578,8 +578,7 @@ static int AchievementIds[49] = {1,  2,  3,  4,  6,  7,  8,  9,  10, 11, 12, 13,
                                  19, 20, 21, 22, 23, 24, 25, 26, 30, 31, 32, 27, 28, 29, 33, 34, 35,
                                  36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52};
 
-void NuOnlineAchievementAchieved(int achievementID);
-#pragma comment(linker, "/alternatename:?NuOnlineAchievementAchieved@@YAXH@Z=_NuEmptyFolded")
+extern "C" void NuOnlineAchievementAchieved(int achievementID);
 
 // FUNCTION: BIONICLE 0x49bcb0
 int Profile::UpdateBionicleUnlocksAchievments() {

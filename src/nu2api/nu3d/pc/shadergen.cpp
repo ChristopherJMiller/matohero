@@ -84,7 +84,7 @@ void ShaderGenWriteHeader(char *buf, PCEFFECTINFO *info) {
         // STRING: BIONICLE 0x5ee6d4
         NuStrCat(buf, "// environment map\n");
     }
-    if ((info->flags & 0x10000)) {
+    if ((info->flags >> 16) & 1) {
         // STRING: BIONICLE 0x5ee6b8
         NuStrCat(buf, "// environment map layer\n");
     }
@@ -148,12 +148,10 @@ void ShaderGenWriteHeader(char *buf, PCEFFECTINFO *info) {
             NuStrCat(buf, "\n");
         }
     }
-    if (!(info->flags & 0x40)) {
-        if (((unsigned char *)&info->flags)[2] & 1) {
-            for (i = 0; i < 12; i++) {
-                NuStrCat(buf, (char *)shadergen_strings_619f04[i]);
-                NuStrCat(buf, "\n");
-            }
+    if ((info->flags & 0x40) || (info->flags & 0x10000)) {
+        for (i = 0; i < 12; i++) {
+            NuStrCat(buf, (char *)shadergen_strings_619f04[i]);
+            NuStrCat(buf, "\n");
         }
     }
     if ((info->flags & 0x20000)) {
@@ -440,7 +438,7 @@ int ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf) {
         shadergen_flags_b8 = 1;
         envmap = 1;
     }
-    if (((unsigned char *)&info->flags)[2] & 1) {
+    if (info->flags & 0x10000) {
         shadergen_flags_b4 |= 1;
         envmap = 1;
     }
