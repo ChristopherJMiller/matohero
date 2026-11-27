@@ -3219,10 +3219,10 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
                     if (strlen(creat->scriptname) == 0) {
                         strcpy(creat->scriptname, "default");
                     }
-                    if (version < 14) {
-                        EdFileRead(typename, 16);
-                    } else {
+                    if (version > 13) {
                         EdFileRead(typename, 32);
+                    } else {
+                        EdFileRead(typename, 16);
                     }
                     if (GlobalCharacterTypeIDFn != NULL) {
                         creat->aitype = GlobalCharacterTypeIDFn(typename);

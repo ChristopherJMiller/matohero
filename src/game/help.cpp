@@ -542,7 +542,6 @@ void Help::ProcessHints() {
         Prompt_GenHint1->Activate(0);
         HintActive = 0;
     }
-    State = TheProfile.ToolTips[52];
     if (TheFrontEnd != NULL) {
         if (Prompt_GenHint1->active && (TheFrontEnd->MapRoom.MapRoomInfoOn != 0 || Game.Paused() != 0)) {
             Prompt_GenHint1->Activate(0);
@@ -553,7 +552,6 @@ void Help::ProcessHints() {
             TheProfile.ToolTips[52] = 1000;
         }
         Shop = TheProfile.ToolTips[51];
-        State = TheProfile.ToolTips[52];
         if (HintActive == 0) {
             if (TheProfile.ToolTips[51] != 0) {
                 if (TheProfile.LvlsCompSinceShop < 1 || TheFrontEnd == NULL || CShopRoom::IsShopComplete() != 0) {
@@ -576,12 +574,10 @@ void Help::ProcessHints() {
                     }
                 }
                 TheProfile.ToolTips[51] = Shop;
-                State = TheProfile.ToolTips[52];
                 if (HintActive != 0 || Shop != 0) {
                     goto Level;
                 }
             }
-            State = TheProfile.ToolTips[52];
             if (TheProfile.ToolTips[52] != 0) {
                 if (TheProfile.LvlsCompSinceShop <= 1) {
                     State = 1000;
@@ -601,11 +597,11 @@ void Help::ProcessHints() {
                         State = 0;
                     }
                 }
+                TheProfile.ToolTips[52] = State;
             }
         }
     }
 Level:
-    TheProfile.ToolTips[52] = State;
     if (Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->CurrentLevelSlot] == 0) {
         return;
     }
