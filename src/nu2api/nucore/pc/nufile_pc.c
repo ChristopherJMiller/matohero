@@ -19,6 +19,21 @@ NUFILE_DEVICE host_device = {
 // GLOBAL: BIONICLE 0x34c5710
 static FILE *fhandles[32]; /* the loops run to 64: the original walks past it */
 
+/* The lock around the file layer, made on first use (names ours). */
+// GLOBAL: BIONICLE 0x34c56f8
+static CRITICAL_SECTION nufile_cs;
+
+// GLOBAL: BIONICLE 0x34c5790
+static int nufile_lock_initialised;
+
+// FUNCTION: BIONICLE 0x56b490
+void NuFileInitLock(void) {
+    if (!nufile_lock_initialised) {
+        InitializeCriticalSection(&nufile_cs);
+        nufile_lock_initialised = 1;
+    }
+}
+
 // FUNCTION: BIONICLE 0x56b4b0
 int NuFileExists(char *fname) {
     return NuFileSize(fname) > 0;

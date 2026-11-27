@@ -549,8 +549,10 @@ D3DDISPLAYMODE pc_found_mode;
 // GLOBAL: BIONICLE 0x3513e2c
 int pc_depth_texture_supported;
 
+extern "C" {
 // GLOBAL: BIONICLE 0x3513dc0
 int pc_depth_texture_enabled;
+}
 
 // GLOBAL: BIONICLE 0x3513e30
 int pc_extra_targets_supported;
@@ -558,8 +560,10 @@ int pc_extra_targets_supported;
 // GLOBAL: BIONICLE 0x3513dc4
 int pc_extra_targets_enabled;
 
+extern "C" {
 // GLOBAL: BIONICLE 0x3513e34
 int pc_shadow_map_supported;
+}
 
 // GLOBAL: BIONICLE 0x3513dc8
 int pc_shadow_map_enabled;

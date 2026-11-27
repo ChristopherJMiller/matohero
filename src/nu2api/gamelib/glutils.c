@@ -30,3 +30,17 @@ NUMTL *CreateAlphaBlendTexture(VARIPTR *buffer, VARIPTR buffend, char *filename,
     NuMtlUpdate(mtl);
     return mtl;
 }
+
+/* gamelib/ps2/nubridge.c on PS2; on PC it follows glutils. The index of instance in the
+ * scene's instance table, or -1. */
+// FUNCTION: BIONICLE 0x565930
+int NuBridgeLookupInstanceIndex(NUINSTANCE *instance, NUGSCN *scene) {
+    int i;
+
+    for (i = 0; i < scene->numinstance; i++) {
+        if (&scene->instances[i] == instance) {
+            return i;
+        }
+    }
+    return -1;
+}

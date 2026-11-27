@@ -563,3 +563,10 @@ int NuSpecialCompare(NUHSPECIAL *special1, NUHSPECIAL *special2) {
     }
     return 0;
 }
+
+// FUNCTION: BIONICLE 0x53ef50
+void NuSpecialClear(NUHSPECIAL *sph) {
+    sph->scene = NULL;
+    sph->special = NULL;
+    sph->special_obj = NULL;
+}

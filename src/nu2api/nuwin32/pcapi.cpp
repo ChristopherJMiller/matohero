@@ -4171,10 +4171,10 @@ extern "C" void LinkDmaParticalSets(int **table, int count) {
  * supports it (d3dCalls.cpp names those it uses; the rest are ours). */
 extern int pc_feature_3513e1c;
 extern int pc_shadow_map_enabled;
-extern int pc_shadow_map_supported;
+extern "C" int pc_shadow_map_supported;
 extern int pc_extra_targets_enabled;
 extern int pc_extra_targets_supported;
-extern int pc_depth_texture_enabled;
+extern "C" int pc_depth_texture_enabled;
 extern "C" int pc_depth_texture_supported;
 extern int pc_feature_3513dd0;
 extern int pc_feature_3513e3c;

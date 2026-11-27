@@ -112,6 +112,9 @@ public:
     __inline int Serialise(int &i) {
         return SerialiseBuffer(&i, 4, 1);
     }
+    __inline int Serialise(float &f) {
+        return SerialiseBuffer(&f, 4, 1);
+    }
 };
 
 // VTABLE: BIONICLE 0x5dfe4c
@@ -237,6 +240,7 @@ union DATAPTR {
 class EdInputContext;
 
 /* The editors the level editor runs (the class, spline... editors), chained in a list. */
+// VTABLE: BIONICLE 0x5df470
 class BaseEditor {
 public:
     BaseEditor *next;
@@ -256,6 +260,8 @@ public:
     virtual void AddMenuItems(EDUIMENU *menu) = 0;
 
     /* gameapi/edlevel/edbase.cpp: the helpers the editors write and read their blocks with. */
+    static int blockStart[8];
+    static int blockDepth;
     static void WriteBeginBlock(NUFILE fh, int type);
     static void WriteEndBlock(NUFILE fh);
     static void WriteMetaData(NUFILE fh, int size, int count, int exdata);

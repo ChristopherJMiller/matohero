@@ -79,12 +79,6 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
     return 0;
 }
 
-/* A PC camera-dependent helper NuRndrStateUpdateCameraState calls: stores the camera
- * position and its distance along the view direction (name ours). */
-// STUB: BIONICLE 0x533560
-void NuRndrUpdateCameraPlane(void) {
-}
-
 // STUB: BIONICLE 0x53b090
 int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     return 0;
@@ -105,28 +99,8 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
 void NuRndrItem(NURNDRITEM *item) {
 }
 
-/* PC end-of-scene passes NuMtlRender calls (names ours): flushing the buffered
- * vertices, the environment rotation from the camera's heading, the queued draws
- * (in world space, then on screen), the stencil shadows and the buffered primitives. */
-// STUB: BIONICLE 0x558e60
-void NuRndrUpdateEnvRotation(void) {
-}
-
-
 // STUB: BIONICLE 0x5340b0
 void NuRndrFlushPrims(void) {
-}
-
-/* Whether stencil shadows are on: a check of PC device and option flags (name ours). */
-// STUB: BIONICLE 0x558140
-int NuRndrShadowsEnabled(void) {
-    return 0;
-}
-
-/* Whether the fx item pass is off: a check of PC device and option flags (name ours). */
-// STUB: BIONICLE 0x558180
-int NuRndrFxItemsDisabled(void) {
-    return 0;
 }
 
 /* A render item's distance for the render lists: always 0.0f, from a constant (name

@@ -145,17 +145,15 @@ struct ClassObject {
 };
 
 /* A tool the class editor runs (the cursor tool, the property tool): a list link and a
- * vtable. Only the virtuals the editor calls. */
-class EdTool {
+ * vtable (gameapi/edlevel/edpropertytool.cpp on the PS2, where the base class is defined). */
+// VTABLE: BIONICLE 0x5dff88
+class EdTool : public CSListLink<EdTool> {
 public:
-    virtual void Destructor() = 0;
-    virtual void Initialise(VARIPTR &mem, VARIPTR &end) = 0;
-    virtual char *GetName() = 0;
-    virtual void Process(EdInputContext &Input) = 0;
-    virtual void Render() = 0;
-
-    EdTool *next;
-    EdTool *prev;
+    virtual ~EdTool();
+    virtual void Initialise(VARIPTR &mem, VARIPTR &end, int editmode);
+    virtual char *GetName();
+    virtual void Process(EdInputContext &Input);
+    virtual void Render();
 };
 
 struct EdToolList {
@@ -175,6 +173,27 @@ struct EdToolList {
         }
         m_count++;
     }
+};
+
+/* The tool that shows the selected object's properties as a menu (the cursor and spline tools
+ * derive from it; they are still char arrays below). */
+// VTABLE: BIONICLE 0x5e0068
+class PropertyTool : public EdTool {
+public:
+    EDUIATTR PropertyAttr[2];
+    EDUIMENU *PropertyMenu;
+    ClassObject PropertyObject;
+    int QualifiedNames;
+
+    PropertyTool();
+    virtual void Initialise(VARIPTR &mem, VARIPTR &end, int editmode);
+    virtual char *GetName();
+    virtual void Process(EdInputContext &Input);
+    virtual void Render();
+    void AddPropertyMenuItems(EDUIMENU *submenu, EdClass *Class, void *Object);
+    void CreatePropertyMenu(ClassObject &ObjectHndl);
+    void ProcessControls(EdInputContext &Input);
+    void ProcessMenu(EdInputContext &Input);
 };
 
 extern char theCursorTool[];

@@ -385,4 +385,13 @@ EDUIITEM *eduiItemColourSliderCreate(unsigned int uval, EDUIATTR *attr, int mxgr
                                      char *txt);
 void eduiSetGlobalSliderAccel(float accel);
 
+/* edtools/stded.c (the editors' shared helpers). */
+void cbTriggerSubMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+void cbCancelSubMenu(EDUIMENU *menu, EDUIMENU *parent);
+void cbNearClipAtCursor(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+void AddColourPick(EDUIMENU *menu, EDUIITEM *item, float *r, float *g, float *b, unsigned int *rgba);
+void CreateColourPicker(void);
+void RndrOSphere(NUVEC *pos, float r, unsigned int col, int segs, NUMTL *mtl);
+void RndrOSquare(NUVEC *pos, float r, unsigned int col, NUMTL *mtl);
+
 #endif

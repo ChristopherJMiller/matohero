@@ -194,6 +194,31 @@ static void PCShadowParamsInit(void) {
     pc_shadow_params.mtx._32 = -0.054f;
 }
 
+extern int pc_unknown_3513de8;
+extern int pc_unknown_3513e08;
+extern int pc_depth_texture_enabled;
+extern int pc_unknown_34935b4;
+
+/* Whether stencil shadows are on: a check of PC device and option flags (name ours). */
+// FUNCTION: BIONICLE 0x558140
+int NuRndrShadowsEnabled(void) {
+    if ((!pc_unknown_3513de8 || pc_unknown_3513e08) && pc_shadow_enabled && pc_depth_texture_supported &&
+        pc_depth_texture_enabled && pc_unknown_34935b4) {
+        return 1;
+    }
+    return 0;
+}
+
+/* Whether the fx item pass is off: a check of PC device and option flags (name ours). */
+// FUNCTION: BIONICLE 0x558180
+int NuRndrFxItemsDisabled(void) {
+    if ((!pc_unknown_3513de8 || pc_unknown_3513e08) && pc_shadow_enabled && pc_depth_texture_supported &&
+        pc_depth_texture_enabled && pc_unknown_34935b4) {
+        return pc_shadow_unknown_ac == 1;
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x558510
 void PCUnknown558510(void) {
     if (pc_depth_texture_supported == 0) {

@@ -4,8 +4,21 @@
 #include "numtl.h"
 #include "nuspecial.h"
 #include "nuvport.h"
+#include "nudlist.h"
+#include "nulight.h"
 
 #include <string.h>
+
+extern int pc_shadow_map_supported;
+extern int pc_render_flags;
+extern int numtl_fx_nitems;
+extern int pc_unknown_3513db0;
+int NuRndrFxItemsDisabled(void);
+int PCPresentFrame();
+void d3dBeginScene(void);
+void d3dClear(unsigned long count, const void *rects, unsigned long flags, unsigned long colour, float z, unsigned long stencil);
+void d3dSetRenderTarget(unsigned long index, void *surface);
+void *PCGetBackBuffer(void);
 
 /* The PC renderer front end (PS2: nu3d/ps2/nurndr.c), which drives Direct3D through the
  * PC layer's wrappers. Names and locals from the PS2 prototype. PC moved NuCameraSet here
@@ -244,6 +257,17 @@ NURNDR_STREAMREC *NuRndrStreamSlotFind(int tag, int slot, int value) {
     return NULL;
 }
 
+// FUNCTION: BIONICLE 0x53abf0
+void NuRndrResetStreams(void) {
+    int i;
+
+    nurndr_nstreams = 0;
+    for (i = 0; i < 8; i++) {
+        nurndr_slot_recs[i] = NULL;
+        nurndr_slot_tags[i] = 0;
+    }
+}
+
 // FUNCTION: BIONICLE 0x53ac50
 __inline void NuRndrShadowDirCol(NUVEC *lightdir, unsigned int col, float fadedist, float fadefar) {
     curlight = *lightdir;
@@ -265,6 +289,69 @@ int NuRndrBeginSceneEx(int hRT, int hZB, int use_ho) {
     nurndr_inscene = 1;
     nurndr_unk_337a2c4 = 0;
     return PCBeginScene(hRT) >= 0;
+}
+
+/* When the last frame's render target was reset (the frame counter, name ours). */
+// GLOBAL: BIONICLE 0x337a368
+int nurndr_unk_337a368;
+
+/* Clears the target (flags 0x100), depth (0x200) and stencil (0x1800) buffers; the colour is
+ * ABGR, Direct3D's ARGB. Leaves depth and stencil writes on. */
+// FUNCTION: BIONICLE 0x53ad10
+void NuRndrClear(int flags, unsigned int colour, float depth) {
+    unsigned int d3dflags;
+    int col;
+
+    int a;
+    int r;
+    int g;
+    int b;
+
+    a = (int)colour >> 24;
+    r = colour & 0xff;
+    g = (colour >> 8) & 0xff;
+    b = (colour >> 16) & 0xff;
+    d3dflags = 0;
+    col = (((((a << 8) + r) << 8) + g) << 8) + b;
+    d3dSetRenderState(7, 1);
+    d3dSetRenderState(14, 1);
+    d3dSetRenderState(0x34, 1);
+    if (flags & 0x100) {
+        d3dflags = 1;
+    }
+    if (flags & 0x200) {
+        d3dflags |= 2;
+    }
+    if (flags & 0x1800) {
+        d3dflags |= 4;
+    }
+    if (pc_shadow_map_supported && !NuRndrFxItemsDisabled() && nurndr_unk_337a368 != pc_render_flags) {
+        d3dSetRenderTarget(0, PCGetBackBuffer());
+        nurndr_unk_337a368 = pc_render_flags;
+    }
+    d3dClear(0, NULL, d3dflags, col, depth, 0x60);
+    d3dSetRenderState(0x34, 0);
+}
+
+/* Draws what was queued and shows the frame. */
+// GLOBAL: BIONICLE 0x3607668
+int nurndr_unk_3607668;
+
+// FUNCTION: BIONICLE 0x53ade0
+int NuRndrSwapScreen(int hRT) {
+    nurndr_unk_3607668 = 0;
+    numtl_fx_nitems = 0;
+    d3dBeginScene();
+    NuDisplayListSwapBuffersEndFrame();
+    RenderBufferSwap();
+    NuDisplayListDrawAll();
+    NuDisplayListSwapBuffersBeginFrame();
+    display_list_buffer = &render_buffer;
+    display_list_buffer_end = render_buffer_end;
+    NuRndrQueueReset();
+    d3dEndScene();
+    PCPresentFrame(hRT, 1);
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x53ae40
@@ -300,6 +387,14 @@ int NuRndrFogEnable(int enable) {
     nurndr_fogon = enable != 0;
     d3dSetRenderState(0x1c, nurndr_fogon); /* D3DRS_FOGENABLE */
     return old;
+}
+
+/* Sets the environment map's matrix (the y axis flipped). */
+// FUNCTION: BIONICLE 0x53aee0
+int NuRndrSetEnvMapMtx(NUMTX *mtx) {
+    nurndr_unk_36071e0 = *mtx;
+    nurndr_unk_36071e0._11 *= -1.0f;
+    return -1;
 }
 
 /* PC pools (the first indexes by a byte count, the second tests the other pool's counter;
@@ -361,6 +456,15 @@ void NuRndrFxUpdate(int restore) {
     if (nurndr_fx_cur > -10000.0f && global_camera.mtx._31 /* 0x36074b4: the camera height */ - 0.5f < nurndr_fx_cur && nurndr_fx_enabled) {
         NuEmptyFolded();
     }
+}
+
+/* Draws the scene's light effects (the lasers, and the fx update); the original ignores its
+ * second argument. */
+// FUNCTION: BIONICLE 0x53b020
+void NuLgtRenderAll(int paused, NUVEC *pos) {
+    NuLgtLaserDraw(paused);
+    NuLgtArcLaserDraw(paused);
+    NuRndrFxUpdate(paused);
 }
 
 // FUNCTION: BIONICLE 0x53b040
@@ -618,6 +722,19 @@ void NuRndrBloom(float threshold, float strength) {
     d3dSetRenderState(7, state_zenable);
     d3dSetRenderState(14, state_zwrite);
     d3dSetRenderState(0x34, state_stencil);
+}
+
+/* Draws the burnout (bloom) effect when it is on and has some intensity; the original
+ * ignores the flare. */
+// FUNCTION: BIONICLE 0x53d5e0
+void NuBurnoutRender(int paused, float threshold, float intensity, float flare) {
+    if (pc_unknown_3513db0 && intensity > 0.0f) {
+        NuRndrEndScene();
+        NuRndrBloom(threshold, intensity * 0.25f);
+        nurndr_inscene = 1;
+        nurndr_unk_337a2c4 = 0;
+        PCBeginScene(1);
+    }
 }
 
 // FUNCTION: BIONICLE 0x53d640

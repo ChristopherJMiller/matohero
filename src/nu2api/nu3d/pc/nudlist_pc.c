@@ -1,6 +1,9 @@
 #include "nudlist.h"
 
 #include "nuthread.h"
+#include "numem.h"
+
+#include <string.h>
 
 /* PC counterpart of the PS2's nu3d/ps2/nudlistPS2.c (file name ours). */
 
@@ -203,5 +206,27 @@ void RenderBufferSwap(void) {
         }
     }
     render_buffer_current = (render_buffer_current + 1) % 2;
+    RenderBufferSelect();
+}
+
+/* Makes the two halves of the item buffer (from buff when it is given, 32-byte aligned, else
+ * from the heap), clears them and selects the first (name ours). */
+// FUNCTION: BIONICLE 0x556190
+void NuRndrStreamInit(int streambuffersize, VARIPTR *buff) {
+    unsigned int b;
+
+    if (buff == NULL) {
+        // STRING: BIONICLE 0x5e0624
+        render_buffer_a = (unsigned int)NuMemAllocFn(streambuffersize, ".\\pc\\nustream.c", 0x6a);
+        b = (unsigned int)NuMemAllocFn(streambuffersize, ".\\pc\\nustream.c", 0x6b);
+    } else {
+        render_buffer_a = (buff->intaddr + 0x1f) & ~0x1f;
+        b = (render_buffer_a + streambuffersize + 0x1f) & ~0x1f;
+        buff->intaddr = b + streambuffersize;
+    }
+    memset((void *)render_buffer_a, 0, streambuffersize);
+    memset((void *)(render_buffer_b = b), 0, streambuffersize);
+    render_buffer_size = streambuffersize;
+    render_buffer_current = 0;
     RenderBufferSelect();
 }

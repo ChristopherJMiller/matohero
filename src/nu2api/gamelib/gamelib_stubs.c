@@ -9,9 +9,3 @@
 void GenericDebinfoDmaTypeUpdate(debinftype *debinfo) {
 }
 
-/* gamelib/ps2/nubridge.c on PS2; on PC it follows glutils. The index of instance in the
- * scene's instance table, or -1. */
-// STUB: BIONICLE 0x565930
-int NuBridgeLookupInstanceIndex(NUINSTANCE *instance, NUGSCN *scene) {
-    return -1;
-}

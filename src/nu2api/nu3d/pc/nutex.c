@@ -644,3 +644,16 @@ int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend) {
     NuStrFixExt(filename, fname, "dds", sizeof(filename));
     return NuTexCreateFromDDS(filename);
 }
+
+/* Clears the texture table (PS2 name) and loads the shared textures. */
+// FUNCTION: BIONICLE 0x54c300
+void NuTexInit(void) {
+    if (initialised) {
+        NuTexClose();
+    }
+    memset(tinfo, 0, sizeof(tinfo));
+    nutex_alloc_cnt = 0;
+    tpid = 0;
+    initialised = 1;
+    NuTexLoadDefaults();
+}

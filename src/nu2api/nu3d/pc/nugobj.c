@@ -117,3 +117,13 @@ void NuGobjDestroyAll(void) {
         nugobj_list = NULL;
     }
 }
+
+/* Starts the graphics object list (releasing the old one's objects first; name ours). */
+// FUNCTION: BIONICLE 0x5587b0
+void NuInitUnknown5587b0(void) {
+    if (nugobj_list_enabled) {
+        NuGobjDestroyAll();
+    }
+    nugobj_list = NULL;
+    nugobj_list_enabled = 1;
+}

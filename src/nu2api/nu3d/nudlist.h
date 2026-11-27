@@ -49,6 +49,10 @@ extern int nudlist_debug_level;
 extern int do_capture;
 extern NUFILE capture_fh;
 extern VARIPTR *display_list_buffer;
+extern VARIPTR display_list_buffer_end;
+extern VARIPTR render_buffer; /* pc/nudlist_pc.c */
+extern VARIPTR render_buffer_end;
+void RenderBufferSwap(void);
 
 void NuDisplayListCreate(NUDISPLAYSCENE *dlist, VARIPTR *buff, VARIPTR buffend, int nitems, int nmtls,
                          int nclip_objects, int nbounds, int nsort_pris, int nspecials, int alloc_mtls);

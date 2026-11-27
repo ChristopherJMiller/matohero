@@ -1,8 +1,10 @@
+#include <math.h>
 #include <string.h>
 
 #include "d3dCalls.h"
 extern "C" {
 #include "nucamera.h"
+#include "numtx.h"
 #include "nutrig.h"
 #include "nuvec4.h"
 #include "nuvu0.h"
@@ -490,6 +492,106 @@ extern "C" void PCStencilQuadCreate(void) {
         v[0].rhw = 1.0f;
         pc_stencil_quad_vb->Unlock();
     }
+}
+
+/* Makes the volumes' vertex buffer and index buffer (4 vertices a quad, 0x1000 quads: the
+ * indices of two triangles each), after releasing the old ones (name ours). */
+// FUNCTION: BIONICLE 0x558d20
+extern "C" void PCStencilBuffersCreate(void) {
+    unsigned short *indices;
+    int base;
+    int n;
+
+    if (pc_stencil_vb != NULL) {
+        pc_stencil_vb->Release();
+        pc_stencil_vb = NULL;
+    }
+    if (pc_stencil_ib != NULL) {
+        ((IDirect3DVertexBuffer9 *)pc_stencil_ib)->Release();
+        pc_stencil_ib = NULL;
+    }
+    d3dRelease((IUnknown **)&pc_stencil_vb);
+    d3dCreateVertexBuffer(0x40000, 0x208, 0, 0, (void **)&pc_stencil_vb);
+    PCStencilQuadCreate();
+    d3dCreateIndexBuffer(0xc000, 0, 0x65, 1, &pc_stencil_ib, NULL);
+    if (((IDirect3DVertexBuffer9 *)pc_stencil_ib)->Lock(0, 0, (void **)&indices, 0) >= 0) {
+        base = 0;
+        for (n = 0x1000; n > 0; n--) {
+            *indices++ = base;
+            *indices++ = base + 1;
+            *indices++ = base + 2;
+            *indices++ = base;
+            *indices++ = base + 2;
+            *indices++ = base + 3;
+            base += 4;
+        }
+        ((IDirect3DVertexBuffer9 *)pc_stencil_ib)->Unlock();
+    }
+}
+
+/* A PC renderer init step: the screen quad and the volume buffers (name ours). */
+// FUNCTION: BIONICLE 0x558e30
+extern "C" void NuRndrInitUnknown558e30(void) {
+    PCStencilQuadCreate();
+    PCStencilBuffersCreate();
+}
+
+/* The environment map's rotation about the vertical from the camera's heading: the matrix
+ * (initialised with the y and z axes swapped), the transposed environment matrix, the last
+ * heading, the turns counted so far (half a turn each time the heading wraps) and a flag
+ * (bit 0: the last heading is valid); names ours. */
+extern "C" {
+// GLOBAL: BIONICLE 0x616f60
+NUMTX nurndr_envrot = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+
+// GLOBAL: BIONICLE 0x34b69b0
+NUMTX nurndr_envrot_t;
+
+// GLOBAL: BIONICLE 0x34b69f0
+float nurndr_envrot_turns;
+
+// GLOBAL: BIONICLE 0x34b69f4
+float nurndr_envrot_last;
+
+// GLOBAL: BIONICLE 0x34b69f8
+unsigned int nurndr_envrot_flags;
+
+extern NUMTX nurndr_unk_36071e0;
+}
+
+/* PC end-of-scene pass NuMtlRender calls: updates the environment rotation. */
+// FUNCTION: BIONICLE 0x558e60
+extern "C" void NuRndrUpdateEnvRotation(void) {
+    NUMTX *vm;
+    float angle;
+    float last;
+    float t;
+    float s;
+    float c;
+
+    vm = NuCameraGetViewMtx();
+    angle = atan2(vm->_02, vm->_22) * 0.5f;
+    if (!(nurndr_envrot_flags & 1)) {
+        nurndr_envrot_flags |= 1;
+        last = angle;
+    } else {
+        last = nurndr_envrot_last;
+    }
+    if (last > 1.2566371f && angle < -1.2566371f) {
+        nurndr_envrot_turns += 3.1415927f;
+    }
+    if (last < -1.2566371f && angle > 1.2566371f) {
+        nurndr_envrot_turns -= 3.1415927f;
+    }
+    nurndr_envrot_last = angle;
+    t = nurndr_envrot_turns + angle;
+    s = sin(t);
+    c = cos(t);
+    nurndr_envrot._00 = c;
+    nurndr_envrot._01 = -s;
+    nurndr_envrot._20 = s;
+    nurndr_envrot._21 = c;
+    NuMtxTranspose(&nurndr_envrot_t, &nurndr_unk_36071e0);
 }
 
 /* Draws the collected quads, a chunk of up to 0x1000 at a time (uploading each into the
