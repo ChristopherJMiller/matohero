@@ -2091,9 +2091,10 @@ extern "C" void PCSetVideoMode(int width, int height, int refresh, int windowed)
 void GUI_AdjustRes(GUIWindow *caller, GUINamed *param) {
     GUIWindow *w;
     int sel;
-    int *size;
     int count;
     int closest;
+    int width;
+    int height;
 
     if (theGuiMaker != NULL && caller != NULL) {
         // STRING: BIONICLE 0x5d0dac
@@ -2101,14 +2102,15 @@ void GUI_AdjustRes(GUIWindow *caller, GUINamed *param) {
         if (w != NULL) {
             sel = w->bolt_on_button->slider_value;
             PCDisplayGetField188();
-            size = ResolutionTable[sel];
-            count = PCGetRefreshRates(size[0], size[1], RefreshRates);
+            count = PCGetRefreshRates(ResolutionTable[sel][0], ResolutionTable[sel][1], RefreshRates);
             if (count != 0) {
-                closest = PCPickClosestValue(size[0], RefreshRates, count);
-                if (PCGetScreenWidth() != size[0] || PCGetScreenHeight() != size[1]) {
-                    PCSetVideoMode(size[0], size[1], closest, DAT_0063a280);
-                    PCSetConfigValue(0, size[0]);
-                    PCSetConfigValue(1, size[1]);
+                closest = PCPickClosestValue(ResolutionTable[sel][0], RefreshRates, count);
+                width = PCGetScreenWidth();
+                height = PCGetScreenHeight();
+                if (width != ResolutionTable[sel][0] || height != ResolutionTable[sel][1]) {
+                    PCSetVideoMode(ResolutionTable[sel][0], ResolutionTable[sel][1], closest, DAT_0063a280);
+                    PCSetConfigValue(0, ResolutionTable[sel][0]);
+                    PCSetConfigValue(1, ResolutionTable[sel][1]);
                     TheProfile.WriteNuConfig();
                 }
                 theGuiMaker->Backout(caller, 0);
@@ -2354,13 +2356,18 @@ void GUI_SetShader(GUIWindow *caller, GUINamed *param) {
 
     // STRING: BIONICLE 0x5d0e20
     w = theGuiMaker->FindWindowIncChildren("Shader");
-    if (w != NULL && w->bolt_on_button != NULL) {
-        s = w->bolt_on_button->slider_value;
-        value = s;
-        if (PCGetConfigValue(0x13) != value + 1) {
-            PCSetConfigValue(0x13, s != 0 ? value + 1 : value);
-            VideoOptionsChanged = 1;
+    if (w == NULL || w->bolt_on_button == NULL) {
+        return;
+    }
+    s = w->bolt_on_button->slider_value;
+    value = s;
+    if (PCGetConfigValue(0x13) != value + 1) {
+        if (s != 0) {
+            PCSetConfigValue(0x13, value + 1);
+        } else {
+            PCSetConfigValue(0x13, value);
         }
+        VideoOptionsChanged = 1;
     }
 }
 
@@ -3771,8 +3778,7 @@ static float FlashTimer;
 void GUI_FlashWindow(GUIWindow *caller, GUINamed *param) {
     if (theGuiMaker != NULL && caller != NULL) {
         if (FlashTimer > 0.0f) {
-            FlashTimer = FlashTimer - FRAMETIME;
-            caller->aalpha[0] = FlashTimer;
+            caller->aalpha[0] = FlashTimer = FlashTimer - FRAMETIME;
         } else {
             caller->aalpha[0] = FlashTimer = 1.0f;
         }
@@ -6050,7 +6056,7 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
 
     if (theGuiMaker != NULL && theRadar != NULL && caller != NULL && DAT_00652cbc != NULL) {
         theRadar->radarMap.Draw(
-            NULL, caller->w * theGuiMaker->PhysToVirtualRatioWidth * RadarSizeX * 0.5f - 70.0f,
+            NULL, theGuiMaker->PhysToVirtualRatioWidth * caller->w * RadarSizeX * 0.5f - 70.0f,
             (caller->parent->x * theGuiMaker->PhysToVirtualRatioWidth + theGuiMaker->physicalDisplay.x) * RadarPosX + 35.0f,
             (caller->parent->y * theGuiMaker->PhysToVirtualRatioHeight + theGuiMaker->physicalDisplay.y) * RadarPosY + 35.0f,
             (theGuiMaker->PhysToVirtualRatioHeight / theGuiMaker->PhysToVirtualRatioWidth) * RadarAspect, 1.3f);
@@ -6068,7 +6074,7 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
         y_orig = caller->h * 0.5f;
         w = 1.0f / (RadarRange / RadarScale);
         x_mul = x_orig * w * RadarEdgeScale;
-        y_mul = w * y_orig * RadarEdgeScale;
+        y_mul = y_orig * w * RadarEdgeScale;
         for (; blip != NULL; blip = blip->next) {
             target_pos.x = blip->pos.x;
             target_pos.z = blip->pos.z;
@@ -6350,7 +6356,7 @@ void RadarManager::AddBlip(DynLegoBlock *mask) {
     if (blip != NULL) {
         colour = 0;
         index = Game.LevelsAvailable->CurrentLevelSlot;
-        if (index >= 0) {
+        if (index > -1) {
             Zone = Game.LevelsAvailable->LevelType[index];
             if (Game.LevelsAvailable->LevelTypeSlot[index] == 0) {
                 blip->type = 0xc;

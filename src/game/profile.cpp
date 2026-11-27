@@ -105,9 +105,10 @@ int __stdcall Profile::UpdateState(LOCKITEM *LockItem) {
 
 // FUNCTION: BIONICLE 0x499f90
 LOCKITEM *Profile::GetLockItem(int Indx, int Y, int X) {
+    LEVELSAVAIL *Avail = Game.LevelsAvailable;
+    int numLevels = Avail->NumLevelsAvail;
     int i;
     int id;
-    int numLevels;
     int LevelIndex;
     int CompletionId;
 
@@ -115,11 +116,10 @@ LOCKITEM *Profile::GetLockItem(int Indx, int Y, int X) {
         return &MaskLocks[Y][X];
     }
     if (Indx == 1) {
-        if (Y < 3) {
+        if (Y <= 2) {
             return &CharLocks[Y][X];
         }
         id = Y * 6 + X;
-        numLevels = Game.LevelsAvailable->NumLevelsAvail;
         LevelIndex = -1;
         DummyLockItem.Locked = 1;
         DummyLockItem.NumRequirementsNeeded = 1;
@@ -284,12 +284,12 @@ int Profile::GetLocked(int Indx, int Y, int X) {
 void Profile::ActionPendingBionicle() {
     int i;
 
-    CreatureKills[0] += PendingCreatureKills[0];
-    CreatureKills[1] += PendingCreatureKills[1];
-    CreatureKills[2] += PendingCreatureKills[2];
-    PendingCreatureKills[0] = 0;
-    PendingCreatureKills[1] = 0;
-    PendingCreatureKills[2] = 0;
+    for (i = 0; i < 3; i++) {
+        CreatureKills[i] += PendingCreatureKills[i];
+    }
+    for (i = 0; i < 3; i++) {
+        PendingCreatureKills[i] = 0;
+    }
     TotalCreatureKills += PendingAdditionalCreatureKills;
     PendingAdditionalCreatureKills = 0;
     for (i = 0; i < 13; i++) {
@@ -346,7 +346,7 @@ int Profile::SetRequirement(int Indx, int Y, int X, int Requirement, int State, 
             if (UpdateState(LockItem) != 0) {
                 if (NewUnlock != NULL) {
                     NewUnlock->UnlockType = Indx;
-                    NewUnlock->UnlockId = X + (Indx != 0 ? Y * 3 : Y * 5) * 2;
+                    NewUnlock->UnlockId = X + (Indx == 0 ? Y * 5 : Y * 3) * 2;
                 }
                 return 1;
             }
@@ -1266,25 +1266,26 @@ int Profile::GetCollectedGoldCanisters(int *canisters) {
     int X;
     int Y;
 
-    if (canisters != NULL) {
-        if (Game.LevelsAvailable->GoldCanisterMask[Game.LastLevelPlayed][0] != -1) {
-            canisters[0] = 0;
-            canisters[1] = 0;
-            canisters[2] = 0;
-            canisters[3] = 0;
-            for (i = 0; i < NumPending; i++) {
-                X = Pending[i].X;
-                Y = Pending[i].Y;
-                for (j = 0; j < 4; j++) {
-                    if (Game.LevelsAvailable->GoldCanisterMask[Game.LastLevelPlayed][j] == X + Y * 10) {
-                        canisters[j] = 1;
-                    }
-                }
+    if (canisters == NULL) {
+        return 0;
+    }
+    if (Game.LevelsAvailable->GoldCanisterMask[Game.LastLevelPlayed][0] == -1) {
+        return 0;
+    }
+    canisters[0] = 0;
+    canisters[1] = 0;
+    canisters[2] = 0;
+    canisters[3] = 0;
+    for (i = 0; i < NumPending; i++) {
+        X = Pending[i].X;
+        Y = Pending[i].Y;
+        for (j = 0; j < 4; j++) {
+            if (Game.LevelsAvailable->GoldCanisterMask[Game.LastLevelPlayed][j] == X + Y * 10) {
+                canisters[j] = 1;
             }
-            return 4;
         }
     }
-    return 0;
+    return 4;
 }
 
 // FUNCTION: BIONICLE 0x49bc50
@@ -1331,32 +1332,30 @@ void Profile::ActionPendingBionicleLevel() {
     int j;
     int LevelIndex;
 
-    memcpy(WatchLevelsCompleted, LevelsCompleted, 48);
+    for (i = 0; i < 48; i++) {
+        WatchLevelsCompleted[i] = LevelsCompleted[i];
+    }
     if (LevelCompletePending != 0) {
-        if (LevelCompletePending > 0 && LevelCompletePendingState > LevelsCompleted[LevelCompletePending]) {
-            LevelsCompleted[LevelCompletePending] = LevelCompletePendingState;
+        int State = LevelCompletePendingState;
+        if (LevelCompletePending > 0 && State > LevelsCompleted[LevelCompletePending]) {
+            LevelsCompleted[LevelCompletePending] = State;
         }
         CalcCreatureDifficulty();
     }
     Game.LastUnlockedChar = -1;
-    i = 0;
-    while (LevelsCompleted[i] < 1 || WatchLevelsCompleted[i] != 0) {
-        i++;
-        if (i > 47) {
-            LevelCompletePending = 0;
-            return;
-        }
-    }
-    j = 0;
-    do {
-        LevelIndex = j;
-        if (Game.LevelsAvailable->CompletionId[j] == i) {
+    for (i = 0; i < 48; i++) {
+        if (LevelsCompleted[i] > 0 && WatchLevelsCompleted[i] == 0) {
+            LevelIndex = -1;
+            for (j = 0; j < 48; j++) {
+                if (Game.LevelsAvailable->CompletionId[j] == i) {
+                    LevelIndex = j;
+                    break;
+                }
+            }
+            Game.LastUnlockedChar = Game.LevelsAvailable->UnlockCharId[LevelIndex];
             break;
         }
-        j++;
-        LevelIndex = -1;
-    } while (j < 48);
-    Game.LastUnlockedChar = Game.LevelsAvailable->UnlockCharId[LevelIndex];
+    }
     LevelCompletePending = 0;
 }
 
@@ -1462,9 +1461,7 @@ void Profile::NewGame() {
         ToaAbilityLevel[i] = 0;
         ToaWeaponLevel[i] = 0;
     }
-    *(int *)&PirakaUnlocked[0] = 0;
-    *(short *)&PirakaUnlocked[4] = 0;
-    PirakaUnlocked[6] = 0;
+    memset(PirakaUnlocked, 0, sizeof(PirakaUnlocked));
     for (i = 0; i < 10; i++) {
         for (j = 0; j < 10; j++) {
             LockItem = &MaskLocks[i][j];
@@ -1502,7 +1499,9 @@ void Profile::NewGame() {
         }
     }
     memset(GoodieLocks, 0, sizeof(GoodieLocks));
-    memset(SavedPuzzle, 0, sizeof(SavedPuzzle));
+    for (i = 0; i < 2; i++) {
+        memset(SavedPuzzle[i], 0, 12);
+    }
     for (i = 0; i < 53; i++) {
         ToolTips[i] = 1000;
     }
