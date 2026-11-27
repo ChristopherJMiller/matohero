@@ -179,6 +179,18 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    Slot pass 2 (40, ~15 reached; the PS2 locals first): `Action_ChargeAttack` 64% to 92%,
    `Creature::ChooseOpponent` 71% to 87%, `PreparingForSpecialMove`, `FPSPlayer::Render`,
    `PCRndrBloom` raised; the PS2's block scopes pointed at the cause in 4 of 5.
+   `tools/callsets.py` (new: near-misses whose set of called functions differs from the
+   original's): of ~25 leads triaged none was a logic bug; nearly all are tail merging
+   (cross-jumping) in one build and not the other; four raised (`ShaderGenWritePixelShader`,
+   `toyMoveIdle`, `GUI_GetLevelInfo`, `GUI_GetZamorCount`). A real wrong-callee lead:
+   `NuDatFileLoadBuffer` calls `NuFileSeek` where the original calls `NuDatFileSeek`
+   (0x566460), but `NuDatFileSeek` is `__inline` in nufile.c and switching to it reshuffles
+   that file's code (three functions fall); it needs an out-of-line `NuDatFileSeek` first.
+   Slot-order research (minimal reproductions): a spilled or address-taken local's slot is
+   by size class, then by its first read or address-take in code order (not declaration
+   order, use count, loop weight or last use; a store alone doesn't count; floats read both
+   by `fld` and by `mov; push` break it). It predicts `UpdateTotalPtls`'s order but no rewrite
+   moved it; `permute.py` found nothing on `NuRndrSphereMtx` (401 variants).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

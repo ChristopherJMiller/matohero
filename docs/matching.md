@@ -230,6 +230,20 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **Stack slots of spilled or address-taken locals (/O2): grouped by size class (1, 2, 4, 8, 12,
+  16, 24 bytes), and within a class ascending by the first read or address-take in code order
+  (call arguments push right to left, so the right-most argument's variable is read first).
+  Declaration order, use counts, loop weight and last use don't matter, and a store alone
+  doesn't count.** To move a slot, change which local the code touches first. Floats read both
+  by `fld` and as a pushed dword break the order (unsolved). `UpdateTotalPtls`' original
+  follows the rule, ours doesn't, and no rewrite tried moved it.
+- **A call-set difference where one side repeats the same call is tail merging (cross-jumping) in
+  one build and not the other, not missing code.** Reordering two statements before a shared
+  tail can stop or force the merge (`toyMoveIdle` 88% to 93%); a `goto` into the shared tail of
+  an if/else-if chain gives the original's merged tail (`ShaderGenWritePixelShader` 89% to 93%).
+  **`for (j = 0; j < 16; j++) x[i][j]` over an `[N][4]` array is a 4x4 nest in the original**
+  (`GUI_GetLevelInfo`). **A three-way compare is `if (a > b) .. else if (a < b) .. else ..`**
+  (`GUI_GetZamorCount` 75% to 85%).
 - **Follow the PS2 locals' block scopes: a `VuVec` the PS2 declares in two sibling blocks is two
   block-local declarations; one function-level variable costs a temporary slot for every
   inlined `operator*`/`operator+` result** (`Action_ChargeAttack` frame 0x54 to the original's

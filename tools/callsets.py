@@ -14,13 +14,12 @@ own statics, folded copies) and unknown original targets are left out.
   tools/callsets.py [--min 0] [--max 99.999]      after tools/build.py and a reccmp --json run
 
 Disassembles both exes with llvm-objdump (a minute or two; output cached under build/ by exe
-modification time). Function boundaries: Ghidra's function list for the original, the link map
-for ours.
+modification time). Function boundaries: our link map; an original function spans our copy's
+size plus a margin, capped at the next annotated function. 
 """
 import argparse
 import bisect
 import collections
-import csv
 import json
 import re
 import subprocess
@@ -42,13 +41,16 @@ def disassembly(exe, name):
     return cache
 
 
-def calls_by_function(path, starts):
+def calls_by_function(path, starts, sizes=None):
+    """Calls grouped by the function they sit in; `sizes` caps a function's extent (Ghidra's
+    next function start can lie past padding or an unlisted function)."""
     out = collections.defaultdict(list)
     for line in open(path):
         m = CALL.match(line)
         if m:
-            i = bisect.bisect_right(starts, int(m.group(1), 16)) - 1
-            if i >= 0:
+            addr = int(m.group(1), 16)
+            i = bisect.bisect_right(starts, addr) - 1
+            if i >= 0 and (sizes is None or not sizes.get(starts[i]) or addr < starts[i] + sizes[starts[i]]):
                 out[starts[i]].append(int(m.group(2), 16))
     return out
 
@@ -61,7 +63,6 @@ def main():
     report = [e for e in json.load(open(BUILD / "report.json"))["data"] if e.get("recomp")]
     orig_name = {int(e["address"], 16): e["name"] for e in report}
     recomp_to_orig = {int(e["recomp"], 16): int(e["address"], 16) for e in report}
-    ghidra = {int(r["address"], 16) for r in csv.DictReader(open(ROOT / "ghidra" / "export" / "functions.csv"))}
     ident = json.load(open(BUILD / "offset_identical.json"))
     ident = {int(a, 16) if isinstance(a, str) else a for a in (ident if isinstance(ident, list) else ident)}
     ours = {}
@@ -69,10 +70,20 @@ def main():
         m = MAP_LINE.match(line)
         if m and m.group(5) and m.group(1) == "0001":
             ours.setdefault(int(m.group(4), 16), m.group(3))
+    our_starts = sorted(set(ours) | set(recomp_to_orig))
+    # An original function's extent: our copy's size (the next symbol in our map) plus a
+    # margin, capped at the next annotated original function. Ghidra's boundaries are not
+    # used: it splits some functions at a jump (`ProcessDebugStuff` at 41 of ~900 bytes) and
+    # misses others, which attributes a neighbour's calls.
+    extent = {}
+    for e in report:
+        r = int(e["recomp"], 16)
+        i = bisect.bisect_right(our_starts, r)
+        if i < len(our_starts):
+            extent[int(e["address"], 16)] = (our_starts[i] - r) * 5 // 4 + 16
     orig_calls = calls_by_function(disassembly(ROOT / "orig" / "Bionicle.exe", "orig"),
-                                   sorted(set(orig_name) | ghidra))
-    our_calls = calls_by_function(disassembly(BUILD / "Bionicle.exe", "ours"),
-                                  sorted(set(ours) | set(recomp_to_orig)))
+                                   sorted(orig_name), extent)
+    our_calls = calls_by_function(disassembly(BUILD / "Bionicle.exe", "ours"), our_starts)
     rows = []
     for e in report:
         addr = int(e["address"], 16)
