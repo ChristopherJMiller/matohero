@@ -86,6 +86,7 @@ struct ShaderSourceNode {
     int unknown_18;
     int uses; /* how often the shader's source refers to it */
 
+    // FUNCTION: BIONICLE 0x58f600
     ShaderSourceNode(int k, int t, int a, char *n, int s, char *c, int u) : kind(k), type(t), array_size(a), name(n), semantic(s), custom_semantic(c), unknown_18(u), uses(0) {
     }
     const char *SemanticName(void);
@@ -249,6 +250,15 @@ struct ShaderNodeText : ShaderNode {
     ShaderNodeText(char *t, int n) : text(t), length(n) {
         kind = SHNODE_TEXT;
         next = 0;
+    }
+};
+
+/* A file #include has read: its name and its text. */
+struct ShaderIncludeFile {
+    char *name;
+    ShaderCompilerBufferAllocator data;
+
+    ShaderIncludeFile(const char *n, int size) : name(_strdup(n)), data(size, true) {
     }
 };
 

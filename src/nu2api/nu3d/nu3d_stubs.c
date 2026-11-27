@@ -85,12 +85,6 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
 void NuRndrUpdateCameraPlane(void) {
 }
 
-/* The PC shader data for a vertex shader id (name ours). */
-// STUB: BIONICLE 0x58b470
-void *NuPCShaderLookup(unsigned int flags) {
-    return NULL;
-}
-
 // STUB: BIONICLE 0x53b090
 int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     return 0;
@@ -137,7 +131,7 @@ int NuRndrFxItemsDisabled(void) {
 
 /* A render item's distance for the render lists: always 0.0f, from a constant (name
  * ours). */
-// STUB: BIONICLE 0x59f230
+// FUNCTION: BIONICLE 0x59f230
 float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
 }

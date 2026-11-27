@@ -1,6 +1,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern "C" {
+#include "nufile.h"
+#include "nustring.h"
+}
 #include "shadercompiler.h"
 
 /* The shader builder's parser (names after opensagadev/saga-pc's shader_parser.cpp, written
@@ -319,6 +323,376 @@ void ShaderCompilerParser::EmitDeclarations(int flags) {
     }
     *tail = node;
     tail = &node->next;
+}
+
+/* Reads a #pragma's declaration into the node it makes: nu2_use, nu2_declare, nu2_anchorPoint
+ * and nu2_showDefine, each with its arguments in brackets (the state is where in the
+ * arguments it is). */
+// FUNCTION: BIONICLE 0x592700
+void ShaderCompilerParser::ParseDeclaration(ShaderCompilerBufferAllocator *line, int *pos) {
+    char block[200];
+    VirtualStackAllocator scratch(block, 200);
+    char buf[16];
+    ShaderLexicalSlice token;
+    int state = 0;
+    int type = 0;
+    int kind;
+    int depth = 0;
+    int array_size = -1;
+    int semantic_id = 1;
+    int unknown = -1;
+    char *name = NULL;
+    char *semantic = NULL;
+
+    token.text = NULL;
+    token.length = 0;
+reset:
+    kind = 4;
+    for (;;) {
+        if (!reader.Next((ShaderLexicalSlice *)line, pos, &token)) {
+            return;
+        }
+        switch (state) {
+        case 0:
+            // STRING: BIONICLE 0x5f0c4c
+            if (token.Equals("nu2_use")) {
+                state = 2;
+                continue;
+            }
+            // STRING: BIONICLE 0x5f0c40
+            if (token.Equals("nu2_declare")) {
+                state = 7;
+                continue;
+            }
+            // STRING: BIONICLE 0x5f0c30
+            if (token.Equals("nu2_anchorPoint")) {
+                state = 0x16;
+                continue;
+            }
+            // STRING: BIONICLE 0x5f0c20
+            if (token.Equals("nu2_showDefine")) {
+                state = 1;
+                continue;
+            }
+            // STRING: BIONICLE 0x5f0bc8
+            token.Equals("nu2_debug");
+            return;
+        case 1:
+            if (token.Equals("true")) {
+                array_size = (array_size & ~0xff) | 1;
+                SetShowDefinitions((char)array_size);
+            } else {
+                if (token.Equals("false")) {
+                    array_size &= ~0xff;
+                }
+                SetShowDefinitions((char)array_size);
+            }
+            return;
+        case 2:
+            if (!token.Equals("(")) {
+                return;
+            }
+            state = 3;
+            continue;
+        case 3:
+            // STRING: BIONICLE 0x5f0c14
+            if (token.Equals("vs_local")) {
+                kind = 0;
+                state = 4;
+                continue;
+            }
+            // STRING: BIONICLE 0x5f0c08
+            if (token.Equals("fs_local")) {
+                kind = 1;
+                state = 4;
+                continue;
+            }
+            // STRING: BIONICLE 0x5f0c00
+            if (token.Equals("varying")) {
+                kind = 2;
+                state = 4;
+                continue;
+            }
+            // STRING: BIONICLE 0x5f0bf4
+            if (token.Equals("attribute")) {
+                kind = 3;
+                state = 4;
+                continue;
+            }
+            // STRING: BIONICLE 0x5f0bec
+            if (!token.Equals("uniform")) {
+                return;
+            }
+            state = 4;
+            goto reset;
+        case 4:
+            token.Equals(",");
+            state = 5;
+            continue;
+        case 5:
+            // STRING: BIONICLE 0x5cfd2c
+            if (token.Equals("*")) {
+                depth++;
+            } else {
+                name = token.ArenaCopy(&scratch);
+                state = 6;
+            }
+            continue;
+        case 6:
+            if (token.Equals(")")) {
+                UseDeclaration(kind, depth, name);
+            }
+            return;
+        case 7:
+            token.Equals("(");
+            state = 8;
+            continue;
+        case 8:
+            if (token.Equals("vs_local")) {
+                kind = 0;
+                state = 10;
+            } else if (token.Equals("fs_local")) {
+                kind = 1;
+                state = 10;
+            } else if (token.Equals("varying")) {
+                kind = 2;
+                state = 10;
+            } else if (token.Equals("attribute")) {
+                kind = 3;
+                state = 10;
+            } else if (token.Equals("uniform")) {
+                state = 10;
+                goto reset;
+            } else {
+                // STRING: BIONICLE 0x5f0be4
+                if (!token.Equals("shared")) {
+                    return;
+                }
+                state = 9;
+            }
+            continue;
+        case 9:
+            if (!token.Equals("uniform")) {
+                return;
+            }
+            kind = 5;
+            state = 10;
+            continue;
+        case 10:
+            token.Equals(",");
+            state = 11;
+            continue;
+        case 11:
+            type = 0;
+            if (token.Equals("1")) {
+                type = 1;
+            } else if (token.Equals("2")) {
+                type = 3;
+                // STRING: BIONICLE 0x5d05bc
+            } else if (token.Equals("3")) {
+                type = 4;
+                // STRING: BIONICLE 0x5d05b8
+            } else if (token.Equals("4")) {
+                type = 5;
+                // STRING: BIONICLE 0x5f05b0
+            } else if (token.Equals("float")) {
+                type = 1;
+            } else if (token.Equals("float1")) {
+                type = 2;
+            } else if (token.Equals("float2")) {
+                type = 3;
+            } else if (token.Equals("float3")) {
+                type = 4;
+            } else if (token.Equals("float4")) {
+                type = 5;
+                // STRING: BIONICLE 0x5f0584
+            } else if (token.Equals("float3x3")) {
+                type = 6;
+                // STRING: BIONICLE 0x5f0578
+            } else if (token.Equals("float4x4")) {
+                type = 7;
+                // STRING: BIONICLE 0x5f0570
+            } else if (token.Equals("bool")) {
+                type = 8;
+                // STRING: BIONICLE 0x5f0538
+            } else if (token.Equals("hook")) {
+                type = 0xe;
+            } else if (token.Equals("int")) {
+                type = 9;
+                // STRING: BIONICLE 0x5f0bdc
+            } else if (token.Equals("sampler")) {
+                type = 0xb;
+                // STRING: BIONICLE 0x5f0564
+            } else if (token.Equals("sampler1D")) {
+                type = 10;
+                // STRING: BIONICLE 0x5f0558
+            } else if (token.Equals("sampler2D")) {
+                type = 0xb;
+                // STRING: BIONICLE 0x5f054c
+            } else if (token.Equals("sampler3D")) {
+                type = 0xc;
+                // STRING: BIONICLE 0x5f0540
+            } else if (token.Equals("samplerCUBE")) {
+                type = 0xd;
+            }
+            if (type == 0) {
+                return;
+            }
+            state = 12;
+            continue;
+        case 12:
+            // STRING: BIONICLE 0x5f0bd8
+            if (token.Equals("[")) {
+                state = 13;
+                continue;
+            }
+            goto after_array;
+        case 13:
+            array_size = token.AsInteger();
+            state = 14;
+            continue;
+        case 14:
+            // STRING: BIONICLE 0x5f0bd4
+            if (!token.Equals("]")) {
+                return;
+            }
+            state = 15;
+            continue;
+        case 15:
+        after_array:
+            if (!token.Equals(",")) {
+                return;
+            }
+            state = 16;
+            continue;
+        case 16:
+            name = token.ArenaCopy(&scratch);
+            state = 17;
+            continue;
+        case 17:
+            token.Equals(",");
+            state = 18;
+            continue;
+        case 18:
+            semantic_id = ShaderDeclarationSemantic(&token);
+            if (semantic_id == 0) {
+                semantic = token.ArenaCopy(&scratch);
+            }
+            state = 19;
+            continue;
+        case 19:
+            if (!token.Equals(",")) {
+                if (token.Equals(")")) {
+                    AddDeclaration(kind, type, array_size, name, semantic_id, semantic, unknown);
+                }
+                return;
+            }
+            state = 20;
+            continue;
+        case 20:
+            if (token.length < 2 || (token.text[0] & 0x7f) != 'c') {
+                return;
+            }
+            strncpy(buf, token.text + 1, token.length - 1);
+            buf[token.length - 1] = 0;
+            unknown = NuAToI(buf);
+            state = 21;
+            continue;
+        case 21:
+            if (token.Equals(")")) {
+                AddDeclaration(kind, type, array_size, name, semantic_id, semantic, unknown);
+            }
+            return;
+        case 22:
+            token.Equals("(");
+            state = 23;
+            continue;
+        case 23:
+            if (token.Equals("uniform")) {
+                state = 24;
+                goto reset;
+            } else if (token.Equals("attribute")) {
+                kind = 3;
+                state = 24;
+            } else if (token.Equals("varying")) {
+                kind = 2;
+                state = 24;
+            } else if (token.Equals("vs_local")) {
+                kind = 0;
+                state = 24;
+            } else {
+                if (!token.Equals("fs_local")) {
+                    return;
+                }
+                kind = 1;
+                state = 24;
+            }
+            continue;
+        case 24:
+            if (token.Equals(")")) {
+                EmitDeclarations(kind);
+            }
+            return;
+        }
+    }
+}
+
+/* The text of an #include'd file: one already read, or the first of the include directories
+ * (separated by ';') that has it. NULL if it isn't found. */
+// FUNCTION: BIONICLE 0x593840
+ShaderCompilerBufferAllocator *ShaderCompilerParser::LoadInclude(const char *name) {
+    std::vector<ShaderCompilerBufferAllocator *>::iterator it;
+    char dir[256];
+    char path[256];
+    char *d;
+    const char *p;
+    int i;
+    int size;
+    NUFILE file;
+    ShaderIncludeFile *entry;
+
+    for (it = includes.begin(); it < includes.end(); it++) {
+        if (strcmp(*(char **)*it, name) == 0) {
+            return (ShaderCompilerBufferAllocator *)((char *)*it + 4);
+        }
+    }
+    file = 0;
+    i = 0;
+    for (;;) {
+        if (i >= (int)strlen(include_dirs)) {
+            break;
+        }
+        d = dir;
+        p = include_dirs + i;
+        while (*p != 0 && *p != ';') {
+            *d = *p;
+            d++;
+            p++;
+            i++;
+        }
+        *d = 0;
+        if (*p == ';') {
+            i++;
+        }
+        if (file != 0) {
+            break;
+        }
+        sprintf(path, "%s\\%s", dir, name);
+        file = NuFileOpen(path, NUFILE_READ);
+    }
+    size = NuFileOpenSize(file);
+    if (size <= 0) {
+        return NULL;
+    }
+    entry = new ShaderIncludeFile(name, size);
+    if (entry->data.capacity < size) {
+        entry->data.Resize(size);
+    }
+    entry->data.length = size;
+    includes.push_back((ShaderCompilerBufferAllocator *)entry);
+    NuFileRead(file, entry->data.buffer, entry->data.length);
+    NuFileClose(file);
+    return &entry->data;
 }
 
 /* Handles a # line: the keyword is the first token, then #define's name and value, #undef's

@@ -155,6 +155,15 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x58b462
 // _XInputGetState@8
 
+// LIBRARY: BIONICLE 0x5c4fad
+// _strdup
+
+// LIBRARY: BIONICLE 0x5935b0
+// std::vector<ShaderCompilerBufferAllocator *,std::allocator<ShaderCompilerBufferAllocator *> >::_Insert_n
+
+// LIBRARY: BIONICLE 0x5b74d4
+// _except_handler3
+
 // LIBRARY: BIONICLE 0x5b4a34
 // operator new(unsigned int)
 

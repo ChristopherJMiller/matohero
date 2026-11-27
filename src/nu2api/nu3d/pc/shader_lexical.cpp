@@ -428,3 +428,82 @@ ShaderExprNode *ShaderExprNode::AppendOperand(ShaderExprNode *operand) {
     right = operand;
     return operand;
 }
+
+#define SHADER_IS_SPECIAL(s) ((SHADER_CLASS(*(s)) & 4) || strcmp((s), "defined") == 0)
+
+/* Reads a condition's tokens into a tree of ShaderExprNodes (the operator binding the
+ * tightest at the bottom). A bracket group's "(" becomes \x80 once it is closed. */
+// FUNCTION: BIONICLE 0x592240
+ShaderExprNode *ShaderCompilerParser::ParseExpression(ShaderCompilerBufferAllocator *line, int *pos) {
+    ShaderExprNode *stack[100];
+    int count = 0;
+    ShaderLexicalSlice token;
+    ShaderExprNode *prev = NULL;
+    ShaderExprNode *cur;
+    ShaderExprNode *q;
+    char *text;
+
+    token.text = NULL;
+    token.length = 0;
+    while (reader.Next((ShaderLexicalSlice *)line, pos, &token)) {
+        text = token.ArenaCopy(arena);
+        cur = new (*arena) ShaderExprNode(text);
+        if (prev == NULL) {
+            goto assign;
+        }
+        // STRING: BIONICLE 0x5f0bc4
+        if (strcmp(text, "(") == 0) {
+            goto push;
+        }
+        if (strcmp(text, ")") == 0) {
+            do {
+                if (strcmp(prev->text, "(") == 0) {
+                    break;
+                }
+                if (count == 0) {
+                    prev = NULL;
+                    break;
+                }
+                prev = stack[--count];
+            } while (prev != NULL);
+            prev->text[0] = '\x80';
+            continue;
+        }
+        if (SHADER_IS_SPECIAL(text)) {
+            if (strcmp(prev->text, "(") == 0) {
+                stack[count++] = prev;
+                continue;
+            }
+            if (SHADER_IS_SPECIAL(prev->text) && ShaderConditionPrecedence(prev->text) < ShaderConditionPrecedence(text)) {
+                stack[count++] = prev;
+                prev = prev->AppendOperand(cur);
+                continue;
+            }
+            while (count != 0) {
+                q = stack[count - 1];
+                if (strcmp(q->text, "(") == 0) {
+                    cur->left = prev;
+                    q->left = cur;
+                    goto assign;
+                }
+                if (ShaderConditionPrecedence(q->text) < ShaderConditionPrecedence(text)) {
+                    cur->left = prev;
+                    q->right = cur;
+                    goto assign;
+                }
+                prev = stack[--count];
+            }
+            cur->left = prev;
+            goto assign;
+        }
+        if (strcmp(prev->text, "(") == 0 || SHADER_IS_SPECIAL(prev->text)) {
+        push:
+            stack[count++] = prev;
+            prev = prev->AppendOperand(cur);
+        }
+        continue;
+    assign:
+        prev = cur;
+    }
+    return stack[0];
+}

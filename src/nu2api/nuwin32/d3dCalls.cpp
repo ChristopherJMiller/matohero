@@ -695,7 +695,7 @@ UINT pc_device_id = 0xffffffff;
 
 /* The NVIDIA device table (its initial data, the names, isn't reproduced). */
 // GLOBAL: BIONICLE 0x618cd0
-PCGPURECORD pc_gpu_table[271];
+PCGPURECORD pc_gpu_table[269];
 
 /* The extra render targets (names ours): the first holds the scene when the back buffer is
  * redirected (the surface is rendertarget_cache_surface), the others are a chain of

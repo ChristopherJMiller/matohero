@@ -1,7 +1,30 @@
+#include "d3dx9_api.h"
+extern "C" {
+#include "numem.h"
+}
 #include "shadercompiler.h"
 
 /* The Direct3D 9 shader builder (names after opensagadev/saga-pc's shader_compiler.cpp,
  * written from our own assembly). */
+
+/* Compiles the source to an effect's code and copies it to the buffer (returning its size). */
+// FUNCTION: BIONICLE 0x591410
+int ShaderCompilerBase::CompileToBuffer(const char *source, int length, int a, int b) {
+    ID3DXBuffer *code;
+    ID3DXEffectCompiler *compiler;
+    DWORD size;
+
+    D3DXCreateBuffer(0x80, &code);
+    D3DXCreateEffectCompiler(source, length, NULL, NULL, 0, &compiler, NULL);
+    compiler->CompileEffect(0, &code, NULL);
+    size = code->GetBufferSize();
+    NuMemMove((void *)a, code->GetBufferPointer(), size);
+    code->Release();
+    if (compiler != NULL) {
+        compiler->Release();
+    }
+    return size;
+}
 
 /* Makes a filter view of the description and has Configure fill the dictionary for it. */
 // FUNCTION: BIONICLE 0x5914a0

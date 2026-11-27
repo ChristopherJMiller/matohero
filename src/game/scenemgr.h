@@ -78,7 +78,7 @@ struct RigidBodyPool {
     void *Tail;
 
     void Reset(); /* 0x59e310 (stub): puts every body back */
-    void Clear(); /* 0x59ea90 (stub): forgets the list */
+    void Clear(); /* 0x59ea90: forgets the list (the RigidHelper's ClearAll) */
 };
 extern RigidBodyPool TheBodyPool;
 

@@ -221,6 +221,7 @@ public:
     void ClearSamples(void);
     int AllocateVoice(int sample_id, int bank);
     void SetVoice(int voice_id, bool spatial, float volume, int parameter);
+    // FUNCTION: BIONICLE 0x572050
     void StopVoice(int voice_id) {
         if (voices[voice_id].voice != NULL) {
             if (voices[voice_id].aux != NULL) {

@@ -1,4 +1,4 @@
-#include "nushader.h"
+#include "shadercompiler.h"
 
 extern "C" {
 #include "numtl.h"
@@ -9,6 +9,24 @@ extern "C" {
 
 // GLOBAL: BIONICLE 0x3532c10
 PC_SHADER_MANAGER_VIEW *pc_shader_manager;
+
+/* Builds the shader manager (and its compiler) in the block, which it takes from the front. */
+// FUNCTION: BIONICLE 0x58b830
+extern "C" void NuShaderManagerInit(VARIPTR *buff, VARIPTR buffend) {
+    VirtualStackAllocator arena;
+    ShaderManagerHLSLPc *manager;
+
+    arena.Reset(buff->s8, buffend.s8 - buff->s8);
+    manager = new (arena) ShaderManagerHLSLPc(&arena);
+    pc_shader_manager = manager;
+    buff->s8 += arena.top - arena.base;
+}
+
+/* Sets a shader parameter on the manager's shaders. */
+// FUNCTION: BIONICLE 0x58b8a0
+extern "C" void NuShaderManagerSetfv(int semantic, const float *values) {
+    ((ShaderManagerHLSLPc *)pc_shader_manager)->SetUniformValues(semantic, values);
+}
 
 // FUNCTION: BIONICLE 0x58b8c0
 void PC_SHADER_MANAGER_VIEW::DestroyShaders(void) throw() {

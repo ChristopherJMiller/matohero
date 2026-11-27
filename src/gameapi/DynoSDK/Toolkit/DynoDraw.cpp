@@ -21,6 +21,11 @@ void RenderLine(VuVec &A, VuVec &B, int Colour) {
     NuRndrLine3d(Vtx, 0, 0);
 }
 
+// FUNCTION: BIONICLE 0x5ae590
+void RenderTri(VuVec &A, VuVec &B, VuVec &C, int Colour) {
+    NuRndrTriLines3d((NUVEC *)&A, (NUVEC *)&B, (NUVEC *)&C, Colour);
+}
+
 // FUNCTION: BIONICLE 0x5ae5a0
 void RenderPoint(VuVec &P, float Size, int Colour) {
     NUVEC Min;

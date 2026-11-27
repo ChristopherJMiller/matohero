@@ -50,6 +50,77 @@ struct ID3DXBuffer {
     virtual DWORD __stdcall GetBufferSize(void) = 0;
 };
 
+/* ID3DXEffectCompiler (d3dx9effect.h): ID3DXBaseEffect's methods (slots 3 to 56), SetLiteral,
+ * GetLiteral, then CompileEffect. Only the one the PC code calls is declared. */
+struct ID3DXEffectCompiler {
+    virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
+    virtual ULONG __stdcall AddRef(void) = 0;
+    virtual ULONG __stdcall Release(void) = 0;
+    virtual void __stdcall Slot3(void) = 0;
+    virtual void __stdcall Slot4(void) = 0;
+    virtual void __stdcall Slot5(void) = 0;
+    virtual void __stdcall Slot6(void) = 0;
+    virtual void __stdcall Slot7(void) = 0;
+    virtual void __stdcall Slot8(void) = 0;
+    virtual void __stdcall Slot9(void) = 0;
+    virtual void __stdcall Slot10(void) = 0;
+    virtual void __stdcall Slot11(void) = 0;
+    virtual void __stdcall Slot12(void) = 0;
+    virtual void __stdcall Slot13(void) = 0;
+    virtual void __stdcall Slot14(void) = 0;
+    virtual void __stdcall Slot15(void) = 0;
+    virtual void __stdcall Slot16(void) = 0;
+    virtual void __stdcall Slot17(void) = 0;
+    virtual void __stdcall Slot18(void) = 0;
+    virtual void __stdcall Slot19(void) = 0;
+    virtual void __stdcall Slot20(void) = 0;
+    virtual void __stdcall Slot21(void) = 0;
+    virtual void __stdcall Slot22(void) = 0;
+    virtual void __stdcall Slot23(void) = 0;
+    virtual void __stdcall Slot24(void) = 0;
+    virtual void __stdcall Slot25(void) = 0;
+    virtual void __stdcall Slot26(void) = 0;
+    virtual void __stdcall Slot27(void) = 0;
+    virtual void __stdcall Slot28(void) = 0;
+    virtual void __stdcall Slot29(void) = 0;
+    virtual void __stdcall Slot30(void) = 0;
+    virtual void __stdcall Slot31(void) = 0;
+    virtual void __stdcall Slot32(void) = 0;
+    virtual void __stdcall Slot33(void) = 0;
+    virtual void __stdcall Slot34(void) = 0;
+    virtual void __stdcall Slot35(void) = 0;
+    virtual void __stdcall Slot36(void) = 0;
+    virtual void __stdcall Slot37(void) = 0;
+    virtual void __stdcall Slot38(void) = 0;
+    virtual void __stdcall Slot39(void) = 0;
+    virtual void __stdcall Slot40(void) = 0;
+    virtual void __stdcall Slot41(void) = 0;
+    virtual void __stdcall Slot42(void) = 0;
+    virtual void __stdcall Slot43(void) = 0;
+    virtual void __stdcall Slot44(void) = 0;
+    virtual void __stdcall Slot45(void) = 0;
+    virtual void __stdcall Slot46(void) = 0;
+    virtual void __stdcall Slot47(void) = 0;
+    virtual void __stdcall Slot48(void) = 0;
+    virtual void __stdcall Slot49(void) = 0;
+    virtual void __stdcall Slot50(void) = 0;
+    virtual void __stdcall Slot51(void) = 0;
+    virtual void __stdcall Slot52(void) = 0;
+    virtual void __stdcall Slot53(void) = 0;
+    virtual void __stdcall Slot54(void) = 0;
+    virtual void __stdcall Slot55(void) = 0;
+    virtual void __stdcall Slot56(void) = 0;
+    virtual void __stdcall Slot57(void) = 0;
+    virtual void __stdcall Slot58(void) = 0;
+    virtual HRESULT __stdcall CompileEffect(DWORD flags, ID3DXBuffer **ppEffect, ID3DXBuffer **ppErrorMsgs) = 0;
+};
+
+extern "C" {
+HRESULT __stdcall D3DXCreateBuffer(DWORD num_bytes, ID3DXBuffer **ppBuffer);
+HRESULT __stdcall D3DXCreateEffectCompiler(const char *pSrcData, UINT SrcDataLen, const void *pDefines, void *pInclude,
+                                           DWORD Flags, ID3DXEffectCompiler **ppCompiler, ID3DXBuffer **ppParseErrors);
+}
+
 /* d3dx9shader.h's D3DXCONSTANT_DESC: where a shader constant lives. */
 struct D3DXCONSTANT_DESC {
     const char *Name;
