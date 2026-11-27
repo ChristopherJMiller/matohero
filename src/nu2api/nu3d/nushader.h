@@ -50,6 +50,95 @@ struct PCSHADERSEMANTIC {
     float value[16];
 };
 
+/* The indices of the shader parameters the engine knows (pc_shader_semantics; the names are the
+ * parameters' names in the shaders). */
+enum {
+    PCSEM_AMBIENT_COLOR = 0,
+    PCSEM_SCENE_AMBIENT_COLOR = 1,
+    PCSEM_INCANDESCENT_COLOR = 2,
+    PCSEM_LIGHT_COLOR0 = 3,
+    PCSEM_LIGHT_COLOR1 = 4,
+    PCSEM_LIGHT_COLOR2 = 5,
+    PCSEM_LIGHT_POSITION0 = 6,
+    PCSEM_LIGHT_POSITION1 = 7,
+    PCSEM_LIGHT_POSITION2 = 8,
+    PCSEM_BITANGENT_FLIP = 9,
+    PCSEM_SURFACE_K_NORMAL = 10,
+    PCSEM_DETAIL_SURFACE_K_NORMAL = 11,
+    PCSEM_SPECULAR_K_COS_POWER = 12,
+    PCSEM_SPECULAR_K_SPECULAR = 13,
+    PCSEM_FRESNEL_K_FRESNEL = 14,
+    PCSEM_FRESNEL_K_FRESNEL_POWER = 15,
+    PCSEM_SURFACE_PARALLAX_SCALE = 16,
+    PCSEM_SURFACE_PARALLAX_BIAS = 17,
+    PCSEM_ENVMAP_FACTOR = 18,
+    PCSEM_ENVMAP_LIGHTING = 19,
+    PCSEM_VTF_K_HEIGHT = 20,
+    PCSEM_VTF_K_NORMAL = 21,
+    PCSEM_CAMERA_POSITION = 22,
+    PCSEM_WORLD = 23,
+    PCSEM_VIEW = 24,
+    PCSEM_PROJECTION = 25,
+    PCSEM_VIEW_PROJ = 26,
+    PCSEM_VIEW_PROJ_INVERSE = 27,
+    PCSEM_WORLD_VIEW_PROJ = 28,
+    PCSEM_WORLD_VIEW = 29,
+    PCSEM_MOTION = 30,
+    PCSEM_WATER_TABLE = 31,
+    PCSEM_SKIN_MATRIX = 32,
+    PCSEM_SKIN_MATRIX_0 = 33, /* first of the array: skinMatrix[0] */
+    PCSEM_BLEND_SHAPES_COUNT = 41,
+    PCSEM_BLEND_SHAPES = 42,
+    PCSEM_BLEND_SHAPES_0 = 43, /* first of the array: blendShapes[0] */
+    PCSEM_SHADOW_TRANSFORM = 51,
+    PCSEM_LAYER0_SAMPLER = 52,
+    PCSEM_LAYER1_SAMPLER = 53,
+    PCSEM_LAYER2_SAMPLER = 54,
+    PCSEM_LAYER3_SAMPLER = 55,
+    PCSEM_SPECULAR_SAMPLER = 56,
+    PCSEM_SURFACE_SAMPLER = 57,
+    PCSEM_DETAIL_SURFACE_SAMPLER = 58,
+    PCSEM_VERTEX_FETCH_SAMPLER = 59,
+    PCSEM_ENVMAP_SAMPLER_CUBE = 60,
+    PCSEM_ENVMAP_SAMPLER_SPHERE = 61,
+    PCSEM_PS2_SHINEMAP_SAMPLER = 62,
+    PCSEM_VTF_NORMAL_SAMPLER = 63,
+    PCSEM_FRAGMENT_UNIFORMS_SAMPLER = 64,
+    PCSEM_LAYER0_DIFFUSE = 65,
+    PCSEM_LAYER1_DIFFUSE = 66,
+    PCSEM_LAYER2_DIFFUSE = 67,
+    PCSEM_LAYER3_DIFFUSE = 68,
+    PCSEM_LAYER0_K_DIFFUSE = 69,
+    PCSEM_LAYER1_K_DIFFUSE = 70,
+    PCSEM_LAYER2_K_DIFFUSE = 71,
+    PCSEM_LAYER3_K_DIFFUSE = 72,
+    PCSEM_K_TINT = 73,
+    PCSEM_SPECULAR_SPECULAR = 74,
+    PCSEM_REFRACTION_COLOR = 75,
+    PCSEM_REFRACTION_K_INDEX = 76,
+    PCSEM_BACK_BUFFER_SAMPLER = 77,
+    PCSEM_SCREEN_SIZE = 78,
+    PCSEM_TIME = 79,
+    PCSEM_UV_OFFSET0 = 80,
+    PCSEM_UV_OFFSET1 = 81,
+    PCSEM_UV_OFFSET2 = 82,
+    PCSEM_UV_OFFSET3 = 83,
+    PCSEM_FOG_COLOR = 84,
+    PCSEM_FOG_PARAMS = 85,
+    PCSEM_PROJECTION_PARAMS = 86,
+    PCSEM_FRUSTUM_PARAMS = 87,
+    PCSEM_LEGO_PARAMS = 88,
+    PCSEM_PS2_SHINE_MTX = 89,
+    PCSEM_NOISE_TEX_SIZE = 90,
+    PCSEM_AVERAGE_LIGHT_COLOR = 91,
+    PCSEM_AVERAGE_LIGHT_DIR = 92,
+    PCSEM_LIGHT_ROTATION_MTX = 93,
+    PCSEM_OFFSET_TABLE = 94,
+    PCSEM_VERTEX_GROUP_STATES = 95,
+    PCSEM_FX_ATTRIBUTES = 96,
+    PCSEM_LOD_LIMIT = 97,
+};
+
 #include <windows.h>
 
 struct PCSHADEROBJECT {
@@ -69,6 +158,13 @@ struct PCSHADEROBJECT {
 
 void NuShaderObjectCreate(PCSHADEROBJECT *obj);
 void NuShaderObjectDestroy(PCSHADEROBJECT *obj);
+
+/* Setting the parameters of the current shader (nushadermanager_gen.cpp, nushaderobject_pc.cpp):
+ * the manager sets one on the shader in use, the object on a given one. */
+extern "C" void NuShaderManagerSetfv(int semantic, const float *values);
+void NuShaderManagerSetCurrent(PCSHADEROBJECT *shader);
+void NuShaderObjectSetfv(PCSHADEROBJECT *obj, int index, const void *data);
+void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, struct numtl_s *mtl);
 
 /* The shader cache the renderer asks for shaders (ShaderManagerHLSLPc's base; saga-pc calls
  * it a view): 400 shader objects, reference counted. A free slot has no users. */

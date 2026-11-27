@@ -176,7 +176,10 @@ typedef struct nugeomprim_s {
     short unknown_08;
     short unknown_0a;
     int unknown_0c; /* set to 1 by the loader */
-    int unknown_10[(0x38 - 0x10) / 4];
+    int unknown_10;
+    signed char nbones; /* the matrices of a skinned geometry's part (type 9 items) */
+    char unknown_15;
+    short bones[17]; /* their indices in the item's array of matrices */
     int primtype; /* the D3DPT: 4 or 5 */
     int vtxcount; /* the vertex buffer's vertices used (the stream's size is this times the vertex size) */
     int minindex; /* the draw call's arguments: */

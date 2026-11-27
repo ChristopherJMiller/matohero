@@ -6,17 +6,21 @@ extern "C" {
 #include "nutex.h"
 #include "nuvec.h"
 }
+#include "nushader.h"
 #include "pcdisplay.h"
 
 #include <math.h>
+#include <string.h>
 
 /* The PC's draw handlers for render items (names ours): each sets the geometry's streams
  * and indices, begins the item's effect and draws the geometry with each of its passes. */
 
 extern "C" {
 int NuPCVertexSize(int vtxtype);
-void PCRndrDrawItemSkin(NURNDRITEM *item);
 void PCSetVertexDeclaration(int type);
+NUGLOBALRNDRSTATE *RndrStateGetSharedGlobalState(void);
+extern NUMTX nurndr_envrot;
+extern NUMTX nurndr_unk_36071e0;
 void NudxTx_GetTextureSurface(void *texture, int level, void **surface);
 IDirect3DSurface9 *PCGetBackBuffer(void);
 int NuRndrBeginScene(int hRT);
@@ -25,6 +29,358 @@ void NuRndrEndScene(void);
 
 /* The vertex type of a geometry (a field of the PC's NUGEOM past its buffers). */
 #define GEOM_VTXTYPE(g) (((int *)(g))[0x1a])
+
+/* The morph item's data as the skin handler sees it (names ours): two words, then the weight of
+ * each blend shape. */
+typedef struct nurndrblend_s {
+    int unknown_00;
+    int unknown_04;
+    float weight[1];
+} NURNDRBLEND;
+
+/* Adds a blend shape's offset for the vertex at byte offset off, scaled by its weight, to the
+ * vertex's sum (a blend shape with no data or no weight adds nothing). */
+#define BLEND_ADD(sum, items, idx, t, weights, off)                                                      \
+    if ((items)[t] != 0) {                                                                               \
+        w = (weights)->weight[(idx)[t]];                                                                 \
+        if (w != 0.0f) {                                                                                 \
+            v = *(NUVEC *)((char *)(items)[t] + (off));                                                  \
+            (sum).x = v.x * w + (sum).x;                                                                 \
+            (sum).y = v.y * w + (sum).y;                                                                 \
+            (sum).z = v.z * w + (sum).z;                                                                 \
+        }                                                                                                \
+    }
+
+/* Draws a skinned or morphing item (effect 9): the blend shapes are summed on the CPU into a
+ * vertex buffer for stream 1, the lights, camera and matrices go to the material's shader as
+ * its parameters, and the geometry is drawn once. */
+// FUNCTION: BIONICLE 0x558f50
+extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
+    NUMTL *mtl;
+    NUMTL *shmtl;
+    NUMTL *forced;
+    PCSHADEROBJECT *shader;
+    NURNDRITEMGEOM *g;
+    NUGEOMPRIM *prim;
+    NUGEOMDLSET *dlset;
+    NUGLOBALRNDRSTATE *rs;
+    NUVEC *out;
+    NUVEC *ld;
+    NURNDRITEMCOL *lc;
+    NUVEC sum;
+    NUVEC v;
+    NUVEC dir;
+    NUVEC col;
+    float tint[4];
+    float campos[4];
+    float params[4];
+    float fovy;
+    float aspect;
+    float znear;
+    float zfar;
+    float len;
+    float w;
+    float inv;
+    int stencil;
+    int n;
+    int t;
+    int vtx;
+    int off;
+    int i;
+    int cull;
+    unsigned int flags;
+    void *data;
+
+    if (item->unknown_20->vb[0] != 0) {
+        d3dSetStreamSource(0, (void *)item->unknown_20->vb[0], 0, ((int *)item->unknown_20)[0x22]);
+    }
+    mtl = item->unknown_20->mtl;
+    g = item->unknown_34;
+    if (g->unknown_1a8 != 0) {
+        cull = mtl->attrib.cull;
+        if (cull == 0) {
+            d3dSetRenderState(0x16, 2);
+        } else if (cull == 1) {
+            d3dSetRenderState(0x16, 3);
+        } else {
+            d3dSetRenderState(0x16, 1);
+        }
+    }
+    if (mtl->shader_flags & 0x400000) {
+        if (item->unknown_28 == NULL || (dlset = (NUGEOMDLSET *)item->unknown_20->vbset) == NULL) {
+            d3dVBLock(0, 0, &data, 0x2000, pc_offscreen_vb);
+            memset(data, 0, 6000 * 4);
+            d3dVBUnlock(pc_offscreen_vb);
+        } else {
+            d3dVBLock(0, 0, &data, 0x2000, pc_offscreen_vb);
+            out = (NUVEC *)data;
+            off = 0;
+            for (vtx = 0; vtx < item->unknown_20->nverts; vtx++) {
+                sum.x = 0.0f;
+                sum.y = 0.0f;
+                sum.z = 0.0f;
+                t = 0;
+                n = dlset->n;
+                for (; t <= n - 4; t += 4) {
+                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t, (NURNDRBLEND *)item->unknown_28, off)
+                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t + 1, (NURNDRBLEND *)item->unknown_28, off)
+                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t + 2, (NURNDRBLEND *)item->unknown_28, off)
+                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t + 3, (NURNDRBLEND *)item->unknown_28, off)
+                }
+                for (; t < n; t++) {
+                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t, (NURNDRBLEND *)item->unknown_28, off)
+                }
+                *out = sum;
+                out++;
+                off += 0xc;
+            }
+            d3dVBUnlock(pc_offscreen_vb);
+        }
+        d3dSetStreamSource(1, pc_offscreen_vb, 0, 0xc);
+    }
+    if (item->unknown_20->ib != 0) {
+        d3dSetIndices((void *)item->unknown_20->ib);
+    }
+    if (((item->type == 2 || item->type == 3) && item->unknown_34->unknown_1a8 == 0) ||
+        (item->type == 0 && item->unknown_20 != NULL && (mtl->attrib.fill))) {
+        stencil = 1;
+        d3dSetRenderState(0x34, 1);
+        d3dSetRenderState(0x37, 3);
+        d3dSetRenderState(0x38, 8);
+        d3dSetRenderState(0x36, 1);
+        d3dSetRenderState(0x39, 0x60);
+    } else {
+        stencil = 0;
+    }
+    forced = item->unknown_34->mtl;
+    shmtl = mtl;
+    if (forced != NULL) {
+        shmtl = forced;
+        if (mtl->shader_flags != forced->shader_flags) {
+            shmtl = NuMtlGetForcedVariant(mtl, forced);
+            if (shmtl == mtl) {
+                shmtl = item->unknown_34->mtl;
+            }
+        }
+    }
+    shader = (PCSHADEROBJECT *)shmtl->shader;
+    if (shader == NULL) {
+        return;
+    }
+    dir.x = 0.0f;
+    dir.y = 0.0f;
+    dir.z = 0.0f;
+    col.x = 0.0f;
+    col.y = 0.0f;
+    col.z = 0.0f;
+    if (shader->params[PCSEM_LIGHT_POSITION0].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
+        g = item->unknown_34;
+        ld = &g->light_dir[0];
+        inv = 1.0f / sqrtf(ld->z * ld->z + ld->x * ld->x +
+                           ld->y * ld->y);
+        ld->x = inv * ld->x;
+        ld->y = inv * ld->y;
+        ld->z = inv * ld->z;
+        dir.x = ld->x + dir.x;
+        dir.y = dir.y + ld->y;
+        dir.z = dir.z + ld->z;
+        if (shader->params[PCSEM_LIGHT_POSITION0].param.reg >= 0) {
+            NuShaderManagerSetfv(PCSEM_LIGHT_POSITION0, (float *)ld);
+        }
+    }
+    if (shader->params[PCSEM_LIGHT_POSITION1].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
+        g = item->unknown_34;
+        ld = &g->light_dir[1];
+        inv = 1.0f / sqrtf(ld->x * ld->x + ld->y * ld->y +
+                           ld->z * ld->z);
+        ld->x = inv * ld->x;
+        ld->y = inv * ld->y;
+        ld->z = inv * ld->z;
+        dir.x = ld->x + dir.x;
+        dir.y = dir.y + ld->y;
+        dir.z = dir.z + ld->z;
+        if (shader->params[PCSEM_LIGHT_POSITION1].param.reg >= 0) {
+            NuShaderManagerSetfv(PCSEM_LIGHT_POSITION1, (float *)ld);
+        }
+    }
+    if (shader->params[PCSEM_LIGHT_POSITION2].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
+        g = item->unknown_34;
+        ld = &g->light_dir[2];
+        inv = 1.0f / sqrtf(ld->x * ld->x + ld->y * ld->y +
+                           ld->z * ld->z);
+        ld->x = inv * ld->x;
+        ld->y = inv * ld->y;
+        ld->z = inv * ld->z;
+        dir.x = ld->x + dir.x;
+        dir.y = dir.y + ld->y;
+        dir.z = dir.z + ld->z;
+        if (shader->params[PCSEM_LIGHT_POSITION2].param.reg >= 0) {
+            NuShaderManagerSetfv(PCSEM_LIGHT_POSITION2, (float *)ld);
+        }
+    }
+    if (shader->params[PCSEM_LIGHT_COLOR0].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_COLOR].param.reg >= 0) {
+        g = item->unknown_34;
+        col.x = g->light_col[0].col.r;
+        col.y = g->light_col[0].col.g;
+        col.z = g->light_col[0].col.b;
+        if (shader->params[PCSEM_LIGHT_COLOR0].param.reg >= 0) {
+            NuShaderManagerSetfv(PCSEM_LIGHT_COLOR0, (float *)&g->light_col[0]);
+        }
+    }
+    if (shader->params[PCSEM_LIGHT_COLOR1].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_COLOR].param.reg >= 0) {
+        g = item->unknown_34;
+        lc = &g->light_col[1];
+        if (lc->col.r > col.x) {
+            col.x = lc->col.r;
+        }
+        if (lc->col.g > col.y) {
+            col.y = lc->col.g;
+        }
+        if (lc->col.b > col.z) {
+            col.z = lc->col.b;
+        }
+        if (shader->params[PCSEM_LIGHT_COLOR1].param.reg >= 0) {
+            NuShaderManagerSetfv(PCSEM_LIGHT_COLOR1, (float *)lc);
+        }
+    }
+    if (shader->params[PCSEM_LIGHT_COLOR2].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_COLOR].param.reg >= 0) {
+        g = item->unknown_34;
+        lc = &g->light_col[2];
+        if (lc->col.r > col.x) {
+            col.x = lc->col.r;
+        }
+        if (lc->col.g > col.y) {
+            col.y = lc->col.g;
+        }
+        if (lc->col.b > col.z) {
+            col.z = lc->col.b;
+        }
+        if (shader->params[PCSEM_LIGHT_COLOR2].param.reg >= 0) {
+            NuShaderManagerSetfv(PCSEM_LIGHT_COLOR2, (float *)lc);
+        }
+    }
+    if (shader->params[PCSEM_SCENE_AMBIENT_COLOR].param.reg >= 0) {
+        NuShaderManagerSetfv(PCSEM_SCENE_AMBIENT_COLOR, (float *)&item->unknown_34->ambient);
+    }
+    if (shader_model == 2 || shader_model == 1) {
+        if (shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
+            inv = 1.0f / sqrtf(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+            dir.x = dir.x * inv;
+            dir.y = dir.y * inv;
+            dir.z = inv * dir.z;
+            NuShaderManagerSetfv(PCSEM_AVERAGE_LIGHT_DIR, (float *)&dir);
+        }
+        if (shader->params[PCSEM_AVERAGE_LIGHT_COLOR].param.reg >= 0) {
+            NuShaderManagerSetfv(PCSEM_AVERAGE_LIGHT_COLOR, (float *)&col);
+        }
+        if (shader_model == 1 && shader->params[PCSEM_LIGHT_ROTATION_MTX].param.reg >= 0) {
+            NuShaderManagerSetfv(PCSEM_LIGHT_ROTATION_MTX, (float *)&item->unknown_34->specular);
+        }
+    }
+    if (shader->params[PCSEM_PS2_SHINE_MTX].param.reg >= 0) {
+        flags = mtl->desc[0];
+        if (flags & 0x20) {
+            if (flags & 0x20000) {
+                NuShaderManagerSetfv(PCSEM_PS2_SHINE_MTX, (float *)&nurndr_unk_36071e0);
+            }
+        } else if (flags & 0x20000) {
+            NuShaderManagerSetfv(PCSEM_PS2_SHINE_MTX, (float *)&nurndr_envrot);
+        }
+    }
+    if (shmtl->shader_flags & 0xc000) {
+        prim = item->unknown_20->prim;
+        for (i = 0; i < prim->nbones; i++) {
+            if (shader->params[PCSEM_SKIN_MATRIX_0 + i].param.reg >= 0) {
+                NuShaderObjectSetfv(shader, PCSEM_SKIN_MATRIX_0 + i,
+                                    (char *)item->unknown_1c + prim->bones[i] * 0x40);
+            }
+            prim = item->unknown_20->prim;
+        }
+    }
+    campos[3] = 1.0f;
+    inv = 1.0f / global_camera.mtx._33;
+    campos[0] = global_camera.mtx._30 * inv;
+    campos[1] = global_camera.mtx._31 * inv;
+    campos[2] = inv * global_camera.mtx._32;
+    if (shader->params[PCSEM_WORLD].param.reg >= 0) {
+        if (item->type == 5) {
+            NuShaderManagerSetfv(PCSEM_WORLD, (float *)&item->unknown_34->world);
+        } else {
+            NuShaderManagerSetfv(PCSEM_WORLD, (float *)item->unknown_1c);
+        }
+    }
+    if (shader->params[PCSEM_VIEW_PROJ].param.reg >= 0) {
+        NuShaderManagerSetfv(PCSEM_VIEW_PROJ, (float *)&item->unknown_34->viewproj);
+    }
+    if (shader->params[PCSEM_CAMERA_POSITION].param.reg >= 0) {
+        NuShaderManagerSetfv(PCSEM_CAMERA_POSITION, campos);
+    }
+    if (shader->params[PCSEM_VIEW].param.reg >= 0) {
+        NuShaderManagerSetfv(PCSEM_VIEW, (float *)&item->unknown_34->view);
+    }
+    if (shader->params[PCSEM_PROJECTION].param.reg >= 0) {
+        NuShaderManagerSetfv(PCSEM_PROJECTION, (float *)&item->unknown_34->projection);
+    }
+    if (shader->params[PCSEM_K_TINT].param.reg >= 0) {
+        tint[0] = 1.0f;
+        tint[1] = 1.0f;
+        tint[2] = 1.0f;
+        tint[3] = 1.0f;
+        if (item->unknown_34->alpha >= 0.0f) {
+            tint[3] = item->unknown_34->alpha;
+        }
+        NuShaderManagerSetfv(PCSEM_K_TINT, tint);
+    }
+    if (shader->params[PCSEM_PROJECTION_PARAMS].param.reg >= 0) {
+        NuMtxGetPerspectiveD3D(&item->unknown_34->projection, &fovy, &aspect, &znear, &zfar);
+        params[2] = zfar - znear;
+        params[3] = zfar / (zfar - znear);
+        params[0] = znear;
+        params[1] = zfar;
+        NuShaderManagerSetfv(PCSEM_PROJECTION_PARAMS, params);
+    }
+    if (shader->params[PCSEM_FOG_COLOR].param.reg >= 0) {
+        rs = RndrStateGetSharedGlobalState();
+        params[0] = (float)(rs->fog_rgba & 0xff) * (1.0f / 255.0f);
+        params[1] = (float)((unsigned char *)&rs->fog_rgba)[1] * (1.0f / 255.0f);
+        params[2] = (float)((unsigned char *)&rs->fog_rgba)[2] * (1.0f / 255.0f);
+        params[3] = (float)((unsigned char *)&rs->fog_rgba)[3] * (1.0f / 255.0f);
+        NuShaderManagerSetfv(PCSEM_FOG_COLOR, params);
+        params[0] = rs->fog_near;
+        params[1] = rs->fog_far;
+        params[2] = rs->fog_far - rs->fog_near;
+        params[3] = rs->fog_density;
+        NuShaderManagerSetfv(PCSEM_FOG_PARAMS, params);
+    }
+    PCShaderSetMaterialParameters(shader, shmtl);
+    NuShaderManagerSetCurrent(shader);
+    d3dSetVertexDeclaration(shmtl->unknown_210);
+    prim = item->unknown_20->prim;
+    if (prim->type == 3 && prim->unknown_08 == 0) {
+        d3dDrawPrimitive(5, item->unknown_20->prim->vtxcount, item->unknown_20->nverts - 2);
+    } else if (prim->type == 2 && prim->unknown_08 == 0) {
+        d3dDrawPrimitive(4, 0, item->unknown_20->nverts / 3);
+    } else if (prim->primtype == 4 || prim->primtype == 5) {
+        d3dDrawIndexedPrimitive(prim->primtype, prim->vtxcount, prim->minindex, prim->numverts, prim->startindex,
+                                prim->primcount);
+    }
+    NuShaderManagerSetCurrent(NULL);
+    if (stencil) {
+        d3dSetRenderState(0x34, 0);
+    }
+    if (item->unknown_34->unknown_1a8 != 0) {
+        cull = mtl->attrib.cull;
+        if (cull == 0) {
+            d3dSetRenderState(0x16, 3);
+            return;
+        }
+        if (cull == 1) {
+            d3dSetRenderState(0x16, 2);
+            return;
+        }
+        d3dSetRenderState(0x16, 1);
+    }
+}
 
 /* Draws an item (type 0, 2 or 3) with its effect: the geometry's own vertex buffer, in a
  * stencil mode for the types that cast shadows. */
@@ -522,7 +878,7 @@ typedef struct pcbloomvert_s {
 /* Draws the bloom: the frame is copied to the first target and each following one is the
  * last blurred at half the size (effect 8, TECHNIQUE_CHEAP_BLOOM; with Intel's extreme
  * graphics it only copies the frame down through the targets with the stretch filter). The
- * parameter is the high-pass threshold. */
+ * parameter is the high-pass threshold-> */
 // FUNCTION: BIONICLE 0x55ade0
 extern "C" void PCRndrBloom(float threshold) {
     IDirect3DSurface9 *surfaces[5];

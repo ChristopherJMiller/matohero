@@ -127,4 +127,7 @@ struct PCGPURECORD {
 
 extern "C" PCGPURECORD *PCGetGpuRecord(void);
 
+/* A vertex buffer the renderer fills from the CPU (the morph item's blended positions). */
+extern IDirect3DVertexBuffer9 *pc_offscreen_vb;
+
 #endif

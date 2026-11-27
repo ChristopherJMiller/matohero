@@ -35,11 +35,11 @@ void ShaderGenWriteHeader(char *buf, PCEFFECTINFO *info);
 void ShaderGenAdaptDescriptor(PCEFFECTINFO *dst, PCEFFECTINFO *src);
 char *ShaderGenAppendSemantic(const char *decl, int index, const char *comment);
 void ShaderGenWriteVertexInput(PCEFFECTINFO *info, char *buf);
-void ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf);
+int ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf);
 void ShaderGenWriteVertexShader(char *buf, PCEFFECTINFO *info);
 void ShaderGenWritePixelShader(char *buf, PCEFFECTINFO *info);
 void ShaderGenGenerate(char *buf, PCEFFECTINFO *info);
-extern "C" int ShaderGenCompile(void *unused, const void *info, char *buffer, int size);
+extern "C" int ShaderGenCompile(char *file, const void *info, char *buffer, int size);
 extern "C" int shader_model;
 
 /* The text a generation pass builds in: the vertex input and output structs, and the line the

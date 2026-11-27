@@ -591,7 +591,7 @@ PCEFFECT pc_effects[10];
 
 /* The embedded compiled effects (.rdata) and two PC functions PCCreateEffects calls. */
 extern "C" {
-int ShaderGenCompile(void *unused, const void *info, char *buffer, int size);
+int ShaderGenCompile(char *file, const void *info, char *buffer, int size);
 extern char pc_shader_buffer[];
 extern int pc_shader_count;
 extern const unsigned char pc_effect_1_data[];
