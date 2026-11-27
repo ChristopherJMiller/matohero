@@ -216,6 +216,21 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **MSVC hoists a constant (0, -1, a mask) into a register when its weighted count of immediate
+  uses reaches about 2 (about 4 if it must live across a call): dword/word stores and
+  non-zero compares count, more in loops and shared tails, less inside `if`s; byte stores and
+  `push imm` don't count but use the register once it exists; zero compares count only in a
+  loop. It then competes with the variables for callee-saved registers. Locals, `const`,
+  `register` copies of the constant are all propagated away, so steer it by the number and
+  place of uses: repeating a tail store inside the branch (`...; x = 0; return; } x = 0;`)
+  removed an unwanted zero register** (`NuRndrStencilShadows` 65% to exact).
+- **A function ending `call; ret` uses `pop ecx` for the 4-byte cleanup unless an integer return
+  value is live, then `add esp, 4`** (the matched originals with `add esp, 4` tails all return
+  ints or pointers; `NuVecDist`/`NuPowFast` are unexplained exceptions).
+- **A widened (`movsx`/`movzx`) argument inside an if/else arm that joins the next statement makes
+  MSVC pop the arguments before an esp-relative `fstp` of the call's float result; a `char`
+  parameter, a constant, an `int` flag or no join keep store-then-pop** (`NuGCutLocatorCalcMtx`,
+  unsolved there).
 - **A function with a `/GS` cookie (a used `char` array) loads every register parameter in the
   prologue; without one, MSVC sinks the load to the parameter's first use** (the exact
   `NuFParGetOptionalFloat`). Check for `xor eax, esp` before chasing an "early load"; copy

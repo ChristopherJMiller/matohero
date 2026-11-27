@@ -90,8 +90,17 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `FileLoadSingleEffectType` has a cookie but ours still loads `version` late. The
    `*_TauntOpponent`s are a different thing: `CurrentBoss->CharInst` is loaded before the
    pushes in the original, which our minimal tests only give when the value has a second
-   use before the call); which constant (0 or -1) MSVC hoists into a register (a research
-   unit is on it); deferred `add esp` placement; float sum term order (MSVC
+   use before the call); which constant (0 or -1) MSVC hoists into a register (researched
+   2026-11-27: a weighted count of immediate uses decides it, see matching.md;
+   `NuRndrStencilShadows` made exact; `PcCtlClearDuplicates`, `DebFree`, `NewMenu`,
+   `DrawParts` not yet; `ProcessHints`, `RowMoveTowards`, `AISysProcess`,
+   `AISysLoadPakFile`, `GUI_StatusMaskIcon`, `SoundQueue::FillBuffer` untried with the rule);
+   deferred `add esp` placement (researched 2026-11-27, unresolved: a widened (`movsx`)
+   argument inside a joining if/else arm makes MSVC pop before an esp-relative `fstp`
+   (`NuGCut*`, `NuAnimCurve2*`); a mid-function flush (`GUI_GetLevelToUnlock`,
+   `BinkPlayerUpdate`) only came from a test of the call's result; `NuVecDist`/`NuPowFast`
+   end `add esp, 4` where MSVC emits `pop ecx` unless an int return is live;
+   `AISysCheckAntinode_Rectangle`, `CalcFrameTimes`, `ProcessInputs` not reached); float sum term order (MSVC
    canonicalises flat sums: only the tree shape steers it); a rotation of the same variables
    among ebx/esi/edi/ebp that declaration order doesn't move.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
