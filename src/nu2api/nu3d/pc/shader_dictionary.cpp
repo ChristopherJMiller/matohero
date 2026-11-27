@@ -92,11 +92,11 @@ void ShaderCompilerDictionary::ResetExpansionState(void) {
 /* Copies a string into an arena. */
 // FUNCTION: BIONICLE 0x58f5c0
 char *ArenaCopyString(const char *s, VirtualStackAllocator *arena) {
-    int n = (int)strlen(s) + 1;
+    int n = (int)strlen(s);
     char *p = arena->top;
 
-    arena->top = p + n;
-    memcpy(p, s, n);
+    arena->top = p + n + 1;
+    memcpy(p, s, n + 1);
     return p;
 }
 
@@ -351,11 +351,11 @@ ShaderSourceNode *ShaderCompilerDictionary::FindASTExact(const char *name, int k
 
 /* Adds a #define (or sets the value of one already there). */
 static __inline char *ArenaStringInline(const char *s, VirtualStackAllocator *arena) {
-    int n = (int)strlen(s) + 1;
+    int n = (int)strlen(s);
     char *p = arena->top;
 
-    arena->top = p + n;
-    memcpy(p, s, n);
+    arena->top = p + n + 1;
+    memcpy(p, s, n + 1);
     return p;
 }
 
