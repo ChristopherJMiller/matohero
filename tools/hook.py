@@ -427,6 +427,16 @@ def main():
             for sym in ("_" + m.group(1),):
                 if sym in unresolved and sym not in orig_of:
                     orig_of[sym] = addr
+    # An /alternatename alias of a global (C code reading a C++ int: nurndr.c's
+    # `_cpu_sse=?cpu_sse@@3HA`) is the name the object asks for; it is the symbol it stands for.
+    for path in (ROOT / "src").rglob("*"):
+        if path.suffix not in (".c", ".cpp", ".h"):
+            continue
+        for alias, target in re.findall(r'/alternatename:([^=\s"]+)=([^\s"]+)', path.read_text(errors="replace")):
+            if alias in unresolved and alias not in orig_of and target in orig_of:
+                orig_of[alias] = orig_of[target]
+                if target in data_names:
+                    data_names.add(alias)
     unknown = sorted(u for u in unresolved if u not in orig_of and not u.startswith("_bh_"))  # glue defines _bh_*
     if unknown:
         sys.exit("no original address for: " + ", ".join(unknown))
