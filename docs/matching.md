@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A loop body repeated 4 times plus a remainder loop is MSVC's own unroll: write the plain
+  loop** (`PCRndrDrawItemSkin`). **A float clamp written as one ternary stays on the FPU
+  stack; an if-chain stores a local** (`NuRndrBloom`).
+- **Runs of six stores per sprite come from an append-one-vertex helper (`arr[n].pos = v; ...;
+  n++`), one induction pointer per field** (`PCRndrDrawItemFaceOn` 15% to 58%).
 - **`th = tw = x;` shares one slot; two statements `tw = x; th = x;` give the original's CSE
   temp copied into both** (`eduicbRenderTexturePick` 36% to 83%). An RGB pack written with `+`
   rather than `|` gives the original's `add 0x8000` form (`eduicbRenderColourPick`).

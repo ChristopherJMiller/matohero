@@ -3109,6 +3109,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] PC render core deep dive, nurndr.c/nurndritem.cpp (a Sonnet worker; none exact):
+      `PCRndrDrawItemFaceOn` 15% to 58% (vertices appended one at a time; `PCFACEONVERT`'s
+      position a `NUVEC`), `NuRndrBloom` 51% to 72% (a ternary clamp kept on the FPU stack),
+      `NuRndrEndScene` 60% to 76% (it inlines `NuRndrInitDefaults`' body),
+      `NuRndrGScnObjClipFlag` 39% to 50% (the face-on item queued after the loop; branch
+      order), `PCRndrDrawItemSkin` 72% to 77% (a plain loop MSVC unrolls itself;
+      block-scoped locals). Run with `--also`: the level renders and the frames match a
+      default run's to 0.5-0.6% RMSE (`PCRndrDrawItemSkin` 377,789 calls). Left:
+      `item->unknown_20` cached in esi in ours (`PCRndrDrawItem` 90%, `Morph` 93%,
+      `Instanced` 54%), `NuRndrBurstObjAdd`'s fld/fstp copy, the `0x2000` register order
+      (`NuRndrInitDefaults`). Not reached: `PCRndrBloom`, `NuInitBloom`,
+      `NuRndrSetSpecularLight`, `NuCameraClipTestExtents`, `NuHGobjRndrMtxDwa`.
 - [ ] Editor UI deep dive, edui.c/edspline.cpp (a Sonnet worker; none exact):
       `eduicbRenderTexturePick` 36% to 83% (`tw`/`th` as two statements; one nested `MIN(MAX)`),
       `SplineEditor::BezierLineLength` 20% to 78% (the PS2's `VuVec pnts[6]`, an inline SSE
