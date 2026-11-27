@@ -230,6 +230,13 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **A local holding a loaded value stored several times (`HANDLE ev = notify_event;`, then four
+  `positions[i].hEventNotify = ev`) loads it once into a register** (`SoundQueue::SoundQueue`
+  96% to exact). **A chain `a.pos = a.start = x;` stores `start` first** (`NuDatFileOpen`).
+  **`slot = idx < 6 ? idx : 6;` gives `cmp eax, 6; mov esi, eax; jl`; the `>= 6` form compares
+  the copy** (`FaceResidentManager::RenderCharInst`). **reccmp's verbose diff stops at the
+  first big misalignment: when jump targets differ by a constant, disassemble both sides to
+  find the missing block** (`NuDatFileOpen`'s separate `datfiles[-1].used = 0` tail).
 - **A dead test (`nparams < 1 ||` where `!on` already covers it, `nparams > 0 &&` where
   `Name != NULL` implies it) adds weight to its variable; dropping it swapped the registers**
   (`Action_SetGlass`, `Action_ResetPuzzle` exact). **A `static` helper returning a struct that
