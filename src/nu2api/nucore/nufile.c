@@ -903,7 +903,7 @@ NUFILE NuDatFileOpen(NUDATHDR *ndh, char *fname, NUFILEMODE mode) {
             datfiles[f].used = 0;
         } else {
             datfiles[f].ndh = ndh;
-            datfiles[f].start = datfiles[f].pos = ndh->finfo[ix].foffset;
+            datfiles[f].pos = datfiles[f].start = ndh->finfo[ix].foffset;
             datfiles[f].len = ndh->finfo[ix].flen;
             if (datfiles[f].len == 0) {
                 datfiles[f].used = 0;

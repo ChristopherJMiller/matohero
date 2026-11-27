@@ -1898,15 +1898,16 @@ SoundQueue::SoundQueue(IDirectSound8 *ds, int fmt) {
             command_event = CreateEventA(NULL, TRUE, FALSE, NULL);
             if (notify_event != (HANDLE)-1 && command_event != (HANDLE)-1) {
                 if (buffer->QueryInterface(PCIID_DirectSoundNotify, (void **)&notify) >= 0) {
+                    HANDLE ev = notify_event;
                     total = sections * format.nAvgBytesPerSec;
                     positions[1].dwOffset = total / 4;
                     positions[2].dwOffset = total * 2 / 4;
                     positions[3].dwOffset = total * 3 / 4;
                     positions[0].dwOffset = 0;
-                    positions[0].hEventNotify = notify_event;
-                    positions[1].hEventNotify = notify_event;
-                    positions[2].hEventNotify = notify_event;
-                    positions[3].hEventNotify = notify_event;
+                    positions[0].hEventNotify = ev;
+                    positions[1].hEventNotify = ev;
+                    positions[2].hEventNotify = ev;
+                    positions[3].hEventNotify = ev;
                     if (notify->SetNotificationPositions(4, positions) >= 0) {
                         thread = CreateThread(NULL, 0, PCSoundStreamWorker, this, CREATE_SUSPENDED, &thread_id);
                         if (thread != NULL) {

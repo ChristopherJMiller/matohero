@@ -3298,10 +3298,8 @@ int FaceResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int
     if (DAT_00652cbc == NULL) {
         slot = 0;
     } else {
-        slot = DAT_00652cbc->GetCharacterIndxFromSlot(-1);
-        if (slot >= 6) {
-            slot = 6;
-        }
+        int idx = DAT_00652cbc->GetCharacterIndxFromSlot(-1);
+        slot = idx < 6 ? idx : 6;
     }
     Inst = CharInst[slot];
     if (Inst != NULL) {

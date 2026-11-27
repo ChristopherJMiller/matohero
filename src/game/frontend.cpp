@@ -4070,9 +4070,9 @@ void CShopRoom::RenderPipWindow() {
     }
     NuRndrClear(0x200, 0, 1.0f);
     Body = ToaBody;
-    Drop = Body->terr_sy * Body->terr_r + ShopToaHeightPad;
     Toa = PendingSelection[2];
     Head = TheDownloadManager->Face.CharInst[Toa];
+    Drop = Body->terr_sy * Body->terr_r + ShopToaHeightPad;
     Weapon = ToaWeapon;
     NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
     Mtx.m[3][1] -= Drop;
