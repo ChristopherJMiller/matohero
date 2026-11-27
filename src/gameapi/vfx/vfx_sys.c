@@ -1818,7 +1818,7 @@ void VFX_Process(float dt) {
                 if (vfx != NULL) {
                     for (j = 0; j < vfx->key_count; j++) {
                         if ((editing_vfx_timeline == 0 || !(vfx->key[j].flags & VFX_KEY_FLAG_HIDE)) &&
-                            vfx_data->ActiveVFX[i].time <= vfx->key[j].time &&
+                            vfx->key[j].time >= vfx_data->ActiveVFX[i].time &&
                             vfx->key[j].time < dt + vfx_data->ActiveVFX[i].time) {
                             VuMtxMult(&m, &vfx->key[j].mtx, &vfx_data->ActiveVFX[i].mtx);
                             tm0.m = m;
@@ -1854,10 +1854,10 @@ void VFX_Process(float dt) {
                                     }
                                     if (ic != 16) {
                                         vfx_data->ActiveVFX[i].part_key[ic] = j;
-                                        if (PARTGetTotalOffTime(vfx->key[j].handle) <= 0.0f) {
-                                            vfx_data->ActiveVFX[i].part[ic] = AddPARTEffect(vfx->key[j].handle, (NUVEC *)&m2._30);
-                                        } else {
+                                        if (PARTGetTotalOffTime(vfx->key[j].handle) > 0.0f) {
                                             vfx_data->ActiveVFX[i].part[ic] = AddFiniteShotPART(vfx->key[j].handle, (NUVEC *)&m2._30, 1);
+                                        } else {
+                                            vfx_data->ActiveVFX[i].part[ic] = AddPARTEffect(vfx->key[j].handle, (NUVEC *)&m2._30);
                                         }
                                         PARTEmitterPos(vfx_data->ActiveVFX[i].part[ic], m2._30, m2._31, m2._32);
                                     }

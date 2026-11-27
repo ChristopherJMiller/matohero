@@ -3009,7 +3009,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
                             goto SetSpecialMtx;
                         }
                         if (Game.QuitFlag3c4 != 0) {
-                            goto DefaultMtx;
+                            goto DefaultMtx2;
                         }
                         Level = (leveldata_s *)DAT_006509e8;
                     }
@@ -3039,7 +3039,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         // STRING: BIONICLE 0x5d5388
         Found = NuSpecialFind(Level->Scene, &Special, "startposBonus", 0);
         if (Found == 0) {
-            goto DefaultMtx;
+            goto DefaultMtx2;
         }
     SetSpecialMtx:
         Mtx = *(VuMtx *)NuSpecialGetMtx(&Special);
@@ -4393,11 +4393,11 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
     if (Game.GenFlags[0x23] != 0) {
         TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, SubTargetId, 1, TargetWidth, Range, 0);
     }
-    if (CurrentTargetId == 0) {
-        CurrentTargetTime = 0.0f;
-    } else {
+    if (CurrentTargetId != 0) {
         LastTargetId = CurrentTargetId;
         CurrentTargetTime = FRAMETIME + CurrentTargetTime;
+    } else {
+        CurrentTargetTime = 0.0f;
     }
     TargetId = LastTargetId;
     if (UseTargetId != TargetId) {
@@ -4416,10 +4416,10 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
         } else {
             float A = TheTargetManager->FindTargetVal(LegoTargetId, &UseCamMtx);
             float B = TheTargetManager->FindTargetVal(UseTargetId, &UseCamMtx);
-            if (B < A) {
-                LegoTargetId = 0;
-            } else {
+            if (B >= A) {
                 UseTargetId = LegoTargetId;
+            } else {
+                LegoTargetId = 0;
             }
         }
     }
@@ -4490,32 +4490,26 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
             }
             TheTargetManager->GenerateTargetMtx(&TargetMtx2, &LocalDir, &WeaponRayOrigin);
         }
-        {
-            float DestStraffe;
-            float Rate = CALCPOW_0_1f;
+        if (StrafeOn != 0) {
+            float DestStraffe = ZoomLevel;
 
-            if (StrafeOn == 0) {
+            if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
                 DestStraffe = 0.0f;
-            } else {
-                DestStraffe = ZoomLevel;
-                if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
-                    DestStraffe = 0.0f;
-                }
-                if (DAT_006517c0->CurrentContextMoveArea == 0) {
-                    DestStraffe = 1.0f - DestStraffe;
-                } else if (DAT_006517c0->CurrentContextMoveArea->ForcedExit == 0) {
-                    DestStraffe = 1.0f - DestStraffe;
-                    Rate = CALCPOW_0_1f * DAT_006517c0->CurrentContextMoveAreaFullyEntered;
-                } else {
-                    DestStraffe = 1.0f - DestStraffe;
-                }
             }
-            NewSeekHalfLife(&StraffeScale, DestStraffe, Rate);
-        }
-        if (Weapon[3] == 0) {
-            SniperTargetId = 0;
+            if (DAT_006517c0->CurrentContextMoveArea == 0) {
+                NewSeekHalfLife(&StraffeScale, 1.0f - DestStraffe, CALCPOW_0_1f);
+            } else if (DAT_006517c0->CurrentContextMoveArea->ForcedExit != 0) {
+                NewSeekHalfLife(&StraffeScale, 1.0f - DestStraffe, CALCPOW_0_1f);
+            } else {
+                NewSeekHalfLife(&StraffeScale, 1.0f - DestStraffe, CALCPOW_0_1f * DAT_006517c0->CurrentContextMoveAreaFullyEntered);
+            }
         } else {
+            NewSeekHalfLife(&StraffeScale, 0.0f, CALCPOW_0_1f);
+        }
+        if (Weapon[3] != 0) {
             SniperTargetId = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 7, TargetWidth, Weapon[3]->TargetRange, 0);
+        } else {
+            SniperTargetId = 0;
         }
         if (ZoomState == 2) {
             TheTargetManager->GenerateTargetMtx(&WeaponTargetMtx, 0, &PreZoomCameraMtx);

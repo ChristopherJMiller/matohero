@@ -454,6 +454,21 @@ AISCRIPT *AIScriptFind(AISYS *aisys, char *name, int can_use_default, int look_o
     return NULL;
 }
 
+/* The same copy, forced inline where the original inlines it (xConditions). */
+static __forceinline char *AIScriptStrDupInl(VARIPTR *buff, VARIPTR *endbuff, char *str) {
+    char *copystr = NULL;
+    int size;
+
+    if (str != NULL) {
+        size = NuStrLen(str);
+        if (size != 0) {
+            copystr = AIScriptAlloc(buff, endbuff, size + 1);
+            NuStrCpy(copystr, str);
+        }
+    }
+    return copystr;
+}
+
 /* Copy str into the load buffer; NULL for an empty string (the PS2 inlines it). */
 // FUNCTION: BIONICLE 0x4d1410
 static __inline char *AIScriptStrDup(VARIPTR *buff, VARIPTR *endbuff, char *str) {
@@ -3500,13 +3515,13 @@ ACT(NotifyStateChange) {
 
 // FUNCTION: BIONICLE 0x4d74b0
 static void xConditions(NUFPAR *fp) {
-    char complexparamix = 0;
+    int complexparamix = 0;
     AICONDITIONDEF *aiconditiondef;
     AICONDITIONMACRO *macro;
     AICONDITION *aicondition;
     char *c;
     int i;
-    char ix;
+    int ix;
 
     while (NuFParGetLine(fp)) {
         NuFParGetWord(fp);
@@ -3560,7 +3575,13 @@ static void xConditions(NUFPAR *fp) {
                     NuFParGetWord(fp);
                     if (aicondition->paramCondition == NULL) {
                         c = NuStrIStr(fp->wbuff, "param");
-                        if (c == NULL) {
+                        if (c != NULL) {
+                            ix = NuAToI(c);
+                            aicondition->paramix = ix;
+                            if (ix >= 0 && ix < 4) {
+                                aicondition->useparamix = 1;
+                            }
+                        } else {
                             ix = 0;
                             for (i = 0x18; i < 0x38; i += 8) {
                                 if (*(char **)((char *)load_aiscript + i) != NULL &&
@@ -3570,12 +3591,6 @@ static void xConditions(NUFPAR *fp) {
                                     break;
                                 }
                                 ix++;
-                            }
-                        } else {
-                            ix = NuAToI(c);
-                            aicondition->paramix = ix;
-                            if (ix >= 0 && ix < 4) {
-                                aicondition->useparamix = 1;
                             }
                         }
                         if (!aicondition->useparamix) {
@@ -3595,7 +3610,7 @@ static void xConditions(NUFPAR *fp) {
                                     aicondition->complexparam = 1;
                                     aicondition->paramix = complexparamix;
                                     complexparamix++;
-                                    aicondition->paramarg = AIScriptStrDup(load_buff, load_endbuff, fp->wbuff);
+                                    aicondition->paramarg = AIScriptStrDupInl(load_buff, load_endbuff, fp->wbuff);
                                 }
                             }
                         }

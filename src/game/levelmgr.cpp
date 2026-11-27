@@ -7155,7 +7155,21 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
         }
         seg->CritterSpawned = 1;
     }
-    if (seg->ICut == NULL) {
+    if (seg->ICut != NULL) {
+        if (seg->MessageMode == 8) {
+            seg->MessageMode = 7;
+        }
+        if (puzz->FromRef == 0) {
+            instNuGCutSceneEnable(seg->ICut);
+        }
+        if (seg->ResetToFrame != -1) {
+            instNuGCutSceneReset(seg->ICut);
+        }
+        instNuGCutScenePause(seg->ICut, 0);
+        instNuGCutScenePlay(seg->ICut, 1);
+        DAT_006517e8 = 0;
+        PlaySfxById(ConstrStartSFX, (NUVEC *)&seg->TriggerMtx.m[3][0]);
+    } else {
         if (seg->Shootable != NULL) {
             if (seg->FailTime < 3.0f) {
                 Game.CameraShake = seg->FailTime * 0.1f;
@@ -7170,20 +7184,6 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
             }
         }
         PuzzleSegmentCompleted(puzz, seg);
-    } else {
-        if (seg->MessageMode == 8) {
-            seg->MessageMode = 7;
-        }
-        if (puzz->FromRef == 0) {
-            instNuGCutSceneEnable(seg->ICut);
-        }
-        if (seg->ResetToFrame != -1) {
-            instNuGCutSceneReset(seg->ICut);
-        }
-        instNuGCutScenePause(seg->ICut, 0);
-        instNuGCutScenePlay(seg->ICut, 1);
-        DAT_006517e8 = 0;
-        PlaySfxById(ConstrStartSFX, (NUVEC *)&seg->TriggerMtx.m[3][0]);
     }
 done:
     if (seg->ShockwaveName != NULL) {

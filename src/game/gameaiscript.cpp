@@ -6118,21 +6118,21 @@ GAMEACT(RoodakaMove) {
             // STRING: BIONICLE 0x5cc3a8
             cr->RequestSpecialAnim("lighthouse_idle", "attack", 0.5f, -1.0f);
         }
-        if ((iFlags & 2) || TERRCHAR(cr)->Velocity.y >= -0.5f) {
-            if (fJumpDelay != 0.0f) {
-                return 0;
+        if (!(iFlags & 2) && TERRCHAR(cr)->Velocity.y < -0.5f) {
+            if (FloorF(fSplinePos + 0.5f) >= SPLINE->NumPoints) {
+                // STRING: BIONICLE 0x5cc3b8
+                AIScriptSetStateByName(processor, "GetInPosition");
             }
-            FindBestSplinePoint(SPLINE, fSplinePos, &vTargetPos, 0);
-            ai->movep.x = vTargetPos.x;
-            ai->movep.y = vTargetPos.y;
-            ai->movep.z = vTargetPos.z;
+            return 1;
+        }
+        if (fJumpDelay != 0.0f) {
             return 0;
         }
-        if (FloorF(fSplinePos + 0.5f) >= SPLINE->NumPoints) {
-            // STRING: BIONICLE 0x5cc3b8
-            AIScriptSetStateByName(processor, "GetInPosition");
-        }
-        return 1;
+        FindBestSplinePoint(SPLINE, fSplinePos, &vTargetPos, 0);
+        ai->movep.x = vTargetPos.x;
+        ai->movep.y = vTargetPos.y;
+        ai->movep.z = vTargetPos.z;
+        return 0;
     }
     if (iFlags & 0x10) {
         if (init) {

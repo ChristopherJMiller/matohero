@@ -2264,11 +2264,11 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             }
             if (p->CanBePicked != 0 && CanPickup != 0 && p->CanPickupTime <= 0.0f &&
                 VuVecDistSqr((VuVec *)&p->Mtx.m[3][0], PlayerPos) < PICKUPDISTSQR) {
-                if (p->Type == 0x6a) {
+                if (p->Type != 0x6a) {
+                    PickBlock(p);
+                } else {
                     SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
                     DestroyDynLegoBlock(p);
-                } else {
-                    PickBlock(p);
                 }
             }
         }

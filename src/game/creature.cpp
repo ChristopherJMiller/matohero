@@ -3866,7 +3866,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
     int *HealthPntr = &Health;
     int PHealth;
     int LastHealth = Health;
-    int CanDamage = (~Flags) & 1;
+    int CanDamage = (~(unsigned char)Flags) & 1;
     int i;
     int count;
     float mul;
@@ -3902,11 +3902,11 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
             }
         }
         if (count > 0) {
-            Damage = (int)(mul / (float)count * (float)Damage);
+            Damage = (int)(mul / (float)count * Damage);
         }
     }
     if (sub != NULL) {
-        Damage = (int)((float)Damage * sub->DamageMultiplyer);
+        Damage = (int)(sub->DamageMultiplyer * (float)Damage);
     }
     if (Damage > 0) {
         if (Game.LevelTime > NextHitTime) {
@@ -3951,7 +3951,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
             }
             ((GameAI *)DAT_0064dc80)->LocatorGroups->ReleaseLocator(this);
             ai_locator = NULL;
-        } else if (NextHitTime < Game.LevelTime) {
+        } else if (Game.LevelTime > NextHitTime) {
             NextHitTime = Game.LevelTime + cdata->HITDELAYTIME;
             if (sub != NULL && sub->HitAnim >= 0) {
                 AnimQueue.PushRaw(1, 0, sub->HitAnim, 6, 0.5f, CreatureData::m_Anims[9].priority);
@@ -3972,12 +3972,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
             TheTargetManager->RegisterTargetDamage((TargetInfo *)LastHitBy->Target, mul, mul, 0);
         }
         if (DeadThisFrame != 0) {
-            if (sub != NULL || Resurected != 0 || NuRandFloat() >= cdata->RESURECTION) {
-                if (OnDeadEnabled == 0) {
-                    return DeadThisFrame;
-                }
-                state = "OnDead";
-            } else {
+            if (sub == NULL && Resurected == 0 && NuRandFloat() < cdata->RESURECTION) {
                 ApiDead = 0;
                 DeadThisFrame = 0;
                 Health = (int)cdata->RESURECTIONHEALTH;
@@ -3987,13 +3982,18 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
                 }
                 // STRING: BIONICLE 0x5c8680
                 state = "OnResurrected";
+            } else {
+                if (OnDeadEnabled == 0) {
+                    return DeadThisFrame;
+                }
+                state = "OnDead";
             }
             if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, state) != 0) {
                 AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
             }
             return DeadThisFrame;
         }
-        if (OnHitEnabled != 0 && MaxOnHitFrequency < TimeSinceLastOnHit) {
+        if (OnHitEnabled != 0 && TimeSinceLastOnHit > MaxOnHitFrequency) {
             TimeSinceLastOnHit = 0.0f;
             // STRING: BIONICLE 0x5c8670
             if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnHit") != 0) {
