@@ -3109,6 +3109,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Near-miss pass 5 over 90-97% (a Sonnet worker; ~40 of 155): exact: `NuMtxAlignZ` (860 B; a
+      masked-copy fabs through declared locals), `CShopRoom::CanBuy` (`bool ok = ...; return
+      ok;`). Given up: `Sidorak_AttackOpponent` 94%, `ProcessPush`/`GenerateDynamicEllipse`
+      (a scale kept on the FPU stack), `NuMain` 93%, `VuMtxRotateZ` 69% (sin/cos slot order),
+      `Action_SetPushable`/`SetUndead` 93%, `Action_RetreatFromOpponent`/`MoveAwayFrom*`
+      91-93%, `GenSplineAlreadyClosed` 92%, `MakeLayerList` 90%,
+      `GUIMaker::SetVirtualDisplaySize` 94%, `DebrisWrapPosition` 91%,
+      `GUIWindow::ContainsRotRectPoint` 95%, `ShootableResetDrawPos` 94%. The debris
+      orientation functions call vfx_sys.c's `VuMtxRotateZ` `0x4cc720` in the original (ours
+      debris.c's own copy); a shared header static can't count (it reads `NuTrigTable`).
 - [ ] profile.cpp/GuiGame.cpp deep dive (a Sonnet worker): exact: `Profile::GetLockItem` 49% to
       exact (values read at entry are initialised declarations; `Y <= 2`),
       `Profile::ActionPendingBionicleLevel` 43% to exact (its 48-byte `rep movsb` is a byte

@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A bool return compiled as `xor ecx, ecx; setge cl; mov al, cl` wants `bool ok = <cmp>;
+  return ok;` for the original's single `setge al`** (`CShopRoom::CanBuy` 91% to exact).
 - **`rep movsb` with a constant count is a byte `for` loop copying a char array; constant-size
   `memcpy` gives `movsd`** (`Profile::ActionPendingBionicleLevel` 43% to exact).
 - **Zero stores through eax right after `xor eax, eax` are a `memset` expansion; through a zero
