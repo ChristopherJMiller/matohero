@@ -246,11 +246,23 @@ exact; `tools/permute.py` automates some of them.
   gives `inc eax`** (`IndexLights`). **A switch table starting at 0 (`cmp eax, N; ja`, no
   `lea ecx, [eax-1]`) has an explicit `case 0:`** (`charbaseInit`). **A 1-bit `!b` compiled as
   `-1 - bit` is `1 - b`** (`Action_SetGlass`).
-- **Fake match, used once: `char *&to = *(char **)&init;` puts a local in a dead parameter's slot,
-  where the original's MSVC reused it** (`Action_RenameShootableIfTriggered` 62% to 82%; safe only
-  while the parameter is dead and 4 bytes wide; the same on a loop counter in `Action_SetHealth`
-  was enregistered anyway). **`RegisterBaseTypes` naming `SerialiseInt` for Short/Float/Enum is
-  the linker folding identical functions, not source.**
+- **MSVC reuses a dead parameter's stack slot for locals and temporaries only if the parameter is
+  read in the entry block; a first test of a global defeats it, a local copy of the parameter at
+  the top restores it** (`AISCRIPTPROCESS *proc = processor;`: `Action_PlayMusic` 57% to 63%).
+  A plain local then lands in the slot by itself (`char *to;`: `Action_RenameShootableIfTriggered`,
+  where a reference-cast fake had been used). **A float spill can't share the slot of the
+  variable its `fild` reads; `(float)(i + 1)` with `i++` after it makes the operand a temporary
+  whose slot the spill reuses** (`GenDebIndex`, `GenDebIndexRadial`, `GenDebIndexRadialRotor`
+  exact). **`RegisterBaseTypes` naming `SerialiseInt` for Short/Float/Enum is the linker
+  folding identical functions, not source.**
+- **`static __inline` can be over budget where the original inlined: `static __forceinline`**
+  (`AIRowStep`/`AIRowSetTurn`/`AIGroupReverse`: `RowMoveTowards` 21% to 51%). **`throw()` on a
+  constructor/destructor stops its members' constructors/destructors inlining under `/EHsc`**
+  (`SceneObjectHelper` constructor 43% and destructor 20% to exact). **A helper in our exe with
+  no original address is usually a linker fold, not an inline: check the original's call target
+  first** (`BoxesOverlapTC` vs `BoxesOverlap`; a deleting destructor stuck at 91% calls the
+  base's folded destructor). **Where the original calls `VuVecMagOut` (0x48e980), call it**
+  (`GUI_DrawHealthBar`; `NewStatusSilverCanisters::SubProcess` inlines it).
 - **An element pointer into a loop-indexed table (`VuMtx *Spine = &Parent->Toy.SpineJointsMtx[JIndx];`)
   lets MSVC strength-reduce the table as the original does** (`SpineResidentManager::RenderCharInst`
   54% to 95.6%). Where the original loads an element once and reloads after a call, use the

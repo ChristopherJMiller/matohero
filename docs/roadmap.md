@@ -75,6 +75,15 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
      `DEBSEGMENT`, `DEBSPHERE`, debug.cpp ~357-410) put `Start`/`Pos`/`Mtx` at 0x10/0x20 where
      the original reads 0x20/0x30 (about 8 sites); explicit padding would fix it. A worker's
      edit to these layouts was blocked by the permission system, so it waits for an OK.
+   - A counting proposal (changes how matches are counted, so not done): some near-misses
+     differ only in a call whose target the original's linker folded (/OPT:ICF) into another
+     function's copy: seven `scalar deleting destructor`s at 91% (`CapsuleGeom`, `SphereGeom`,
+     `ConvexMesh`, `SplineEditor`, `PropertyTool`, `RigidHelper`, `EdFileInputStream`: ours call
+     the derived destructor thunk, the original the base's identical one),
+     `SpecialObject`'s (83%), and callers of `BoxesOverlapTC`, `GetNumObjects`,
+     `CreateObject<GUIQuery>`, `VuMtxSetRotY`, `NormaliseRow`, `SetShieldEffect`/`PoiAttackMidPt`.
+     `tools/offsetmatch.py` could count a call as identical when our callee's bytes equal the
+     original target's, as it already does for header statics like `NuMtxCopy`.
 2. **What still yields:** finisher passes over the 95-99.9% band with the newest
    matching.md lessons (each exact one adds its whole size); `tools/difftriage.py`
    candidates (few structural differences); deep dives into the remaining smaller files
@@ -142,6 +151,13 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    rest of the band is blocked by the known families (a retargeted `ret`, a deferred `add esp`,
    the early parameter load, an `fild` temporary's slot: `GenDebIndex*`, 3.5 KB in four
    functions, put it in `i`'s own slot and restore it), plus statement scheduling.
+   Inlining scan (helpers in our exe with no original address that annotated functions call,
+   26): `SceneObjectHelper`'s constructor/destructor exact (`throw()` blocked inlining their
+   members), `AIRow*` `__forceinline` (`RowMoveTowards` 21% to 51%, `RowMoveWander` 33% to
+   55%); most others are linker folds (item 1's proposal). Slot research: `GenDebIndex`,
+   `GenDebIndexRadial`, `GenDebIndexRadialRotor` exact, `ImprovedRadial`/`RadialStar` 99%+ by
+   `(float)(i + 1)` then `i++`; `PickupCounter`'s slot and `GenDebIndexBounceXZ`'s
+   `fstp`/`lea`/`push` order unsolved.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
