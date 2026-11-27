@@ -866,7 +866,6 @@ void CharacterResidentManager::ProcessDebugStuff(NUPAD **Pad) {
     int Type;
     int Active;
 
-    i = 0;
     if (Game.DebugCharacterLoading != 0) {
         if (TheDownloadManager->BGLoadTimer != 0 || TheDownloadManager->BGProc != NULL || TheDownloadManager->BGInfo.BGAction != 0) {
             UpdateMenu = 1;
@@ -902,6 +901,7 @@ void CharacterResidentManager::ProcessDebugStuff(NUPAD **Pad) {
                     p++;
                 }
                 p = CURLEV->LevelChars;
+                i = 0;
                 while (i < CURLEV->NumLevelChars) {
                     if (*p != NULL && (*p)->CharDef != NULL && Shown[(*p)->id] == 0 && (*p)->LoadType != 0) {
                         Type = (*p)->LoadType;

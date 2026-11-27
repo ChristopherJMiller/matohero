@@ -5599,16 +5599,18 @@ void GUI_GetHintCurrent(GUIWindow *caller, void *destination, int param) {
 void GUI_GetNumHelpLines(GUIWindow *caller, void *destination, int param) {
     char text[64];
     int i;
+    int n;
 
     NumHelpLines = i = 0;
     do {
-        i++;
-        sprintf(text, "%s%i", TheHelp->CurrentHintText, i);
+        n = i + 1;
+        sprintf(text, "%s%i", TheHelp->CurrentHintText, n);
         if (NuStringTableGetByName(text) == NULL) {
             *(int *)destination = NumHelpLines;
             return;
         }
         NumHelpLines++;
+        i = n;
     } while (i < 7);
     *(int *)destination = NumHelpLines;
 }

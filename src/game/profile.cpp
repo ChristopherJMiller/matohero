@@ -220,7 +220,7 @@ int Profile::GetNumRequirements(LOCKITEM *LockItem) {
 int Profile::GetRequirement(int Indx, int Y, int X, int Requirement) {
     int i;
     int id;
-    int numLevels;
+    int numLevels = Game.LevelsAvailable->NumLevelsAvail;
     int LevelIndex;
     int CompletionId;
 
@@ -228,11 +228,10 @@ int Profile::GetRequirement(int Indx, int Y, int X, int Requirement) {
         return MaskLocks[Y][X].Requirements[Requirement];
     }
     if (Indx == 1) {
-        if (Y < 3) {
+        if (Y <= 2) {
             return CharLocks[Y][X].Requirements[Requirement];
         }
         id = Y * 6 + X;
-        numLevels = Game.LevelsAvailable->NumLevelsAvail;
         LevelIndex = -1;
         for (i = 0; i < numLevels; i++) {
             if (Game.LevelsAvailable->UnlockCharId[i] == id) {
@@ -253,7 +252,7 @@ int Profile::GetRequirement(int Indx, int Y, int X, int Requirement) {
 int Profile::GetLocked(int Indx, int Y, int X) {
     int i;
     int id;
-    int numLevels;
+    int numLevels = Game.LevelsAvailable->NumLevelsAvail;
     int LevelIndex;
     int CompletionId;
 
@@ -261,11 +260,10 @@ int Profile::GetLocked(int Indx, int Y, int X) {
         return MaskLocks[Y][X].Locked;
     }
     if (Indx == 1) {
-        if (Y < 3) {
+        if (Y <= 2) {
             return CharLocks[Y][X].Locked;
         }
         id = Y * 6 + X;
-        numLevels = Game.LevelsAvailable->NumLevelsAvail;
         LevelIndex = -1;
         for (i = 0; i < numLevels; i++) {
             if (Game.LevelsAvailable->UnlockCharId[i] == id) {
@@ -1467,9 +1465,9 @@ void Profile::NewGame() {
     *(int *)&PirakaUnlocked[0] = 0;
     *(short *)&PirakaUnlocked[4] = 0;
     PirakaUnlocked[6] = 0;
-    LockItem = &MaskLocks[0][0];
     for (i = 0; i < 10; i++) {
         for (j = 0; j < 10; j++) {
+            LockItem = &MaskLocks[i][j];
             if (LockItem != NULL) {
                 LockItem->NumRequirementsNeeded = 1;
                 for (k = 0; k < LockItem->NumRequirementsNeeded; k++) {
@@ -1483,7 +1481,6 @@ void Profile::NewGame() {
                     }
                 }
             }
-            LockItem++;
         }
     }
     for (i = 0; i < 6; i++) {
@@ -2431,7 +2428,7 @@ int Profile::GetAllAchievements(char *unlocks) {
         if (Total >= 500000) {
             Achieved[47] = 4;
         }
-        CalcGamePendingCompletion(0);
+        TheProfile.CalcGamePendingCompletion(0);
         if (TheProfile.GameCompletion >= 100.0f) {
             Achieved[48] = 4;
         }

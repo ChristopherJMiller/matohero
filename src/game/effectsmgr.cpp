@@ -593,7 +593,9 @@ void PlasmaMgr::Process() {
         } while (m_RippleTimer > 1.0f / 30.0f);
         if (increment > 0) {
             for (i = 0; i < 6; i++) {
-                if (i < 1 || m_Ripple[i] != -1 || NuRandFloat() >= 0.05f) {
+                if (i > 0 && m_Ripple[i] == -1 && NuRandFloat() < 0.05f) {
+                    m_Ripple[i] = 0;
+                } else {
                     if (m_Ripple[i] >= 0) {
                         m_Ripple[i] += increment;
                         if (i > 0 && m_Ripple[i] > PlasmaRippleLife * 4) {
@@ -604,8 +606,6 @@ void PlasmaMgr::Process() {
                             }
                         }
                     }
-                } else {
-                    m_Ripple[i] = 0;
                 }
             }
         }
