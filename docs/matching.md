@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`[edi+edx]` vs our `[edx+edi]`: index a typed array member (`p->scriptparams[ix].name`) or
+  take a `bank = m_DataBank + i` local, not byte-offset arithmetic** (`xConditions` exact,
+  `GUIMaker::Process` effective).
+- **Clamping through `float *` locals blocks the original's interleaved loads; write the member
+  names directly** (`FPSPlayer::ProcessRecoil` 97.6% to exact).
 - **A loop body repeated 4 times plus a remainder loop is MSVC's own unroll: write the plain
   loop** (`PCRndrDrawItemSkin`). **A float clamp written as one ternary stays on the FPU
   stack; an if-chain stores a local** (`NuRndrBloom`).

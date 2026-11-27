@@ -3109,6 +3109,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Finisher pass over 97-99.9% (a Sonnet worker; all 67 looked at): exact: `xConditions`
+      (1257 B; `load_aiscript->scriptparams[ix].name` instead of byte-offset arithmetic; the
+      char field compared after the store), `FPSPlayer::ProcessRecoil` (direct member names,
+      not `float *` locals); effective: `GUIMaker::Process` (a `bank = m_DataBank + i` local;
+      only the 0x800000 naming artifact left). Raised: `GUIWindow::Animate` 98%. Given up:
+      the deferred `add esp` family (`CalcFrameTimes`, `NuAnimCurve2SetApplyToJointTransLoc`,
+      `AISysCheckAntinode_Rectangle`, `NuGCutLocatorCalcMtx`, `NuGCutCharAnimProcess`); the
+      five `*_ProcessConstraction` (~1 KB together: byte-identical except one `jp` retargeted
+      to the first `ret` in the original, the last in ours); the early parameter load
+      (`ShaderGenWriteHeader`/`WriteVertexShader` 99.8%, `FileLoadSingleEffectType`);
+      `NuFileAlign`, `PickupCounter`, `GUIIcon::Draw`, `Squiggle::Init`, `FaceInfo::Process`,
+      `EdRefRigid::GetMemberData`, `xEndCreature`, `SplashDamage`.
 - [ ] vfx_sys.c/charbase.cpp deep dive (a Sonnet worker; low yield): `VFX_UpdateSystems` 30% to
       34%, `VFX_Process` 76% to 77%. Left: the original re-reads `VFXList[h].key` where ours
       hoists it (frame 0x204 vs 0x164), `charbaseUpdateInst` (one original local missing:
