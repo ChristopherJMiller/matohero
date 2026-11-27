@@ -1235,7 +1235,7 @@ void DynDebris::Init(DYNDEBRISINIT *Init) {
             Body->MyRigidMass->AngularVelocity.Set((NuRandFloat() - 0.5f) * MASKSPIN, SpinY, SpinZ);
             Body->WakeUp();
             if ((DrawOffset = Init->Offset) != NULL) {
-                VuVecRotate(&Temp, Init->Offset, &Mtx);
+                VuVecRotate(&Temp, DrawOffset, &Mtx);
                 Mtx.m[3][0] = Mtx.m[3][0] - Temp.x;
                 Mtx.m[3][1] = Mtx.m[3][1] - Temp.y;
                 Mtx.m[3][2] = Mtx.m[3][2] - Temp.z;

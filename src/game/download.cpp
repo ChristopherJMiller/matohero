@@ -727,18 +727,17 @@ void ClearVFXCutscene(int vfx_id, int colourSlot) {
 
 // FUNCTION: BIONICLE 0x423e80
 void WeaponResidentManager::SetCharInst(int Slot) {
-    PERMWEAP *Perm = &PermWeap[Slot];
-    WEAPATTRIB *Attrib = Perm->RequestAttrib;
+    WEAPATTRIB *Attrib = PermWeap[Slot].RequestAttrib;
 
     if (Attrib != NULL) {
-        Perm->CharInst = charbaseAllocInstByCharDef(Attrib->CharDef);
-        if (Perm->CharInst != NULL) {
-            GenWeapon::FixUpAnims(Perm->CharInst->cd);
-            Perm->CharInst->rootfn = NULL;
-            Perm->CharInst->rootdata = (void *)(Slot * 2);
-            Perm->CharInst->poi_channel_data = Perm->CharInst->rootdata;
+        PermWeap[Slot].CharInst = charbaseAllocInstByCharDef(Attrib->CharDef);
+        if (PermWeap[Slot].CharInst != NULL) {
+            GenWeapon::FixUpAnims(PermWeap[Slot].CharInst->cd);
+            PermWeap[Slot].CharInst->rootfn = NULL;
+            PermWeap[Slot].CharInst->rootdata = (void *)(Slot * 2);
+            PermWeap[Slot].CharInst->poi_channel_data = PermWeap[Slot].CharInst->rootdata;
         }
-        Perm->CurrentAttrib = Attrib;
+        PermWeap[Slot].CurrentAttrib = Attrib;
     }
 }
 
@@ -1158,7 +1157,6 @@ void CharacterResidentManager::BgProcPermanent(DOWNLOADINFO *Info) {
 void CharacterResidentManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
     int NumNow;
     int i;
-    creaturedata_s *c;
 
     UpdateMenu = 1;
     CurrentArea = -1;
@@ -1172,18 +1170,19 @@ void CharacterResidentManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VA
     BossMaskCharDef = NULL;
     NumNow = CURLEV->CharAreaStart[1];
     for (i = 0; i < NumNow; i++) {
-        c = CURLEV->LevelChars[i];
-        Game.MemWatchStart(CHARDEF_NAME(c->CharDef));
-        CD_MEMSTART(c) = DAT_0064ecd0->intaddr;
-        if (c->DiffRemapIndxA == -1) {
-            charbaseInitCharDef(c->CharDef, DAT_0064ecd0, *(VARIPTR *)&DAT_0064eccc, NULL);
-            if (BossMaskCharDef == NULL && CD_ISBOSSMASK(c) != 0) {
-                BossMaskCharDef = c->CharDef;
+#define LC CURLEV->LevelChars[i]
+        Game.MemWatchStart(CHARDEF_NAME(LC->CharDef));
+        CD_MEMSTART(LC) = DAT_0064ecd0->intaddr;
+        if (LC->DiffRemapIndxA == -1) {
+            charbaseInitCharDef(LC->CharDef, DAT_0064ecd0, *(VARIPTR *)&DAT_0064eccc, NULL);
+            if (BossMaskCharDef == NULL && CD_ISBOSSMASK(LC) != 0) {
+                BossMaskCharDef = LC->CharDef;
             }
         }
-        CD_MEMEND(c) = DAT_0064ecd0->intaddr;
-        CD_LOADTYPE(c) = 3;
+        CD_MEMEND(LC) = DAT_0064ecd0->intaddr;
+        CD_LOADTYPE(LC) = 3;
         Game.MemWatchStop();
+#undef LC
     }
     for (i = NumNow; i < CURLEV->NumLevelChars; i++) {
         CD_LOADTYPE(CURLEV->LevelChars[i]) = 0;
@@ -1340,15 +1339,16 @@ void WeaponResidentManager::ProcessAnims() {
     int i;
     int a;
     PERMWEAP *pw;
-    WeaponResidentManager *w = &TheDownloadManager->Weapon;
+    PERMWEAP *dw;
 
     for (i = 0; i < 7; i++) {
         pw = &PermWeap[i];
         if (DAT_00652cbc != NULL && DAT_00652cbc->IsConstracting != 0) {
-            if (w->PermWeap[i].CharInst != NULL) {
-                a = w->PermWeap[i].CurrentAttrib->Anim[1];
+            dw = &TheDownloadManager->Weapon.PermWeap[i];
+            if (dw->CharInst != NULL) {
+                a = dw->CurrentAttrib->Anim[1];
                 if (a != -1) {
-                    charbaseSetAnim(w->PermWeap[i].CharInst, a, 0);
+                    charbaseSetAnim(dw->CharInst, a, 0);
                 }
             }
         } else {
@@ -1663,8 +1663,6 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
     NUVEC b;
     int Body;
     CHARINST *ci;
-    CHARANIMSTATE *cur;
-    CHARANIMSTATE *next;
 
     if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
         Body = 0;
@@ -1672,13 +1670,11 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
         Body = 1;
     }
     ci = BodyCharInst[Body];
-    cur = &ci->cur_state;
-    next = &ci->next_state;
-    if (cur->state == -1 || (*(unsigned char *)((char *)cur->entry + 0x90) & 0x80) == 0) {
+    if (ci->cur_state.state == -1 || (*(unsigned char *)((char *)ci->cur_state.entry + 0x90) & 0x80) == 0) {
         a = nuvec_zero;
         RootAnimTime[0] = 3.4028235e+38f;
     } else {
-        if (cur->time < RootAnimTime[0] || RootAnimState[0] != cur->state) {
+        if (RootAnimTime[0] > ci->cur_state.time || RootAnimState[0] != ci->cur_state.state) {
             RootOldPos[0].x = t1->x;
             RootOldPos[0].y = t1->y;
             RootOldPos[0].w = 1.0f;
@@ -1695,12 +1691,11 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
         RootAnimTime[0] = BodyCharInst[Body]->cur_state.time;
     }
     ci = BodyCharInst[Body];
-    next = &ci->next_state;
-    if (next->state == -1 || (*(signed char *)((char *)next->entry + 0x90)) >= 0) {
+    if (ci->next_state.state == -1 || (*(signed char *)((char *)ci->next_state.entry + 0x90)) >= 0) {
         b = nuvec_zero;
         RootAnimTime[1] = 3.4028235e+38f;
     } else {
-        if (next->time < RootAnimTime[1] || RootAnimState[1] != next->state) {
+        if (RootAnimTime[1] > ci->next_state.time || RootAnimState[1] != ci->next_state.state) {
             RootOldPos[1].x = t2->x;
             RootOldPos[1].y = t2->y;
             RootOldPos[1].w = 1.0f;
@@ -1857,7 +1852,6 @@ void WeaponResidentManager::BgProc(DOWNLOADINFO *Info) {
     int Slot;
     PERMWEAP *Perm;
     CHARACTERATTRIB *Char;
-    WEAPATTRIB *Attrib;
     BULLETDEF *Bullet;
 
     Slot = Info->BGParamB;
@@ -1867,25 +1861,27 @@ void WeaponResidentManager::BgProc(DOWNLOADINFO *Info) {
     Perm = &PermWeap[Slot];
     Char = &DAT_0063a7c0[Info->BGParamB];
     Perm->Blocked = 100;
-    Attrib = CHARATTR_WEAPON(Char, Info->BGParamA);
-    if (Char != NULL && Attrib->CharDef != NULL) {
+#define WA CHARATTR_WEAPON(Char, Info->BGParamA)
+    if (Char != NULL && WA->CharDef != NULL) {
         Perm->Blocked = 10000;
-        if (Perm->BufferStart.intaddr == 0) {
-            Perm->BufferPntr.intaddr = Parent->Toy.PirakaBufferPntr.intaddr;
-        } else {
+        if (Perm->BufferStart.intaddr != 0) {
             Perm->BufferPntr = Perm->BufferStart;
+        } else {
+            Perm->BufferPntr.intaddr = Parent->Toy.PirakaBufferPntr.intaddr;
         }
-        charbaseInitCharDef(Attrib->CharDef, &Perm->BufferPntr, Perm->BufferEnd,
-                            TheProfile.Preferences.Field18 == 0 ? NULL : (char *)"hr_");
-        FIX_BODY_MATERIALS(Attrib->CharDef);
-        Attrib = CHARATTR_WEAPON(Char, Info->BGParamA);
-        if (Attrib->BulletType != 0 && TheWeaponManager != NULL && TheEffectsManager == NULL) {
-            EffectsManager::AddtoWeaponVFXLoadList(TheWeaponManager->GetBulletDef(Attrib->BulletType), Slot, &Perm->BufferPntr, &Perm->BufferEnd);
-        } else if (Attrib->BulletTypeName != NULL && TheEffectsManager == NULL) {
-            EffectsManager::AddtoWeaponVFXLoadList(Attrib->BulletTypeName, 2, Slot, &Perm->BufferPntr, &Perm->BufferEnd);
+        if (TheProfile.Preferences.Field18 == 0) {
+            charbaseInitCharDef(WA->CharDef, &Perm->BufferPntr, Perm->BufferEnd, NULL);
+        } else {
+            charbaseInitCharDef(WA->CharDef, &Perm->BufferPntr, Perm->BufferEnd, (char *)"hr_");
+        }
+        FIX_BODY_MATERIALS(WA->CharDef);
+        if (WA->BulletType != 0 && TheWeaponManager != NULL && TheEffectsManager == NULL) {
+            EffectsManager::AddtoWeaponVFXLoadList(TheWeaponManager->GetBulletDef(WA->BulletType), Slot, &Perm->BufferPntr, &Perm->BufferEnd);
+        } else if (WA->BulletTypeName != NULL && TheEffectsManager == NULL) {
+            EffectsManager::AddtoWeaponVFXLoadList(WA->BulletTypeName, 2, Slot, &Perm->BufferPntr, &Perm->BufferEnd);
         } else {
             theCutSceneManager->LoadingGlobal(&Perm->BufferPntr, &Perm->BufferEnd, Slot);
-            Bullet = TheWeaponManager->GetBulletDef(Attrib->BulletType);
+            Bullet = TheWeaponManager->GetBulletDef(WA->BulletType);
             if (Bullet != NULL) {
                 if (Bullet->BeamVfx >= 0) {
                     VFX_RequestCutscenes(Bullet->BeamVfx, 1);
@@ -1903,10 +1899,10 @@ void WeaponResidentManager::BgProc(DOWNLOADINFO *Info) {
             theCutSceneManager->LoadingGlobal(NULL, NULL, -1);
         }
         SetCharInst(Slot);
-        if (Perm->BufferStart.intaddr == 0) {
-            Parent->Toy.PirakaBufferPntr = Perm->BufferPntr;
-        } else {
+        if (Perm->BufferStart.intaddr != 0) {
             Perm->MemUsed = Perm->BufferPntr.intaddr - Perm->BufferStart.intaddr;
+        } else {
+            Parent->Toy.PirakaBufferPntr = Perm->BufferPntr;
         }
         if (Perm->MemUsed > Perm->MaxMemUsed) {
             Perm->MaxMemUsed = Perm->MemUsed;
@@ -1916,6 +1912,7 @@ void WeaponResidentManager::BgProc(DOWNLOADINFO *Info) {
         TheFrontEnd->ShopRoom.CleanUpgradeWindow();
         TheFrontEnd->ShopRoom.InitUpgradeWindow();
     }
+#undef WA
     Perm->Blocked = 0;
     if (Slot == 6) {
         Parent->Toy.PirakaBufferStage = 2;
@@ -2176,10 +2173,11 @@ int ToyResidentManager::RemapAnim(int *anim) {
             RemapAdd(anim, 2)
         }
         if (Level == 0) {
-            RemapAdd(anim, 4)
+            goto Add4;
         }
     } else if (Slot == 1) {
         if (Level == 0 || Level == 1) {
+        Add4:
             RemapAdd(anim, 4)
         }
     }
@@ -2602,7 +2600,6 @@ void ToyResidentManager::toyAnmBeginConstract(int type) {
     int idx;
     int correct_vfx;
     CHARDEF *cd;
-    CHARVFXPOI *vfx_poi;
 
     DAT_00652cbc->IsConstracting = 1;
     DAT_00652cbc->BlockFireTimer = 0.25f;
@@ -2643,10 +2640,9 @@ void ToyResidentManager::toyAnmBeginConstract(int type) {
         cd = BodyCharInst[slot >= 6]->cd;
         if (cd) {
             CHARITERATOR iterator;
-            ((int *)&iterator)[0] = 0;
-            ((int *)&iterator)[1] = 0;
-            while (charbaseIteratePOIData(cd, charvfxPoiCB, &iterator, (void **)&vfx_poi) != 0) {
-                vfx_poi->id = correct_vfx;
+            memset(&iterator, 0, sizeof(iterator));
+            while (charbaseIteratePOIData(cd, charvfxPoiCB, &iterator, (void **)&type) != 0) {
+                ((CHARVFXPOI *)type)->id = correct_vfx;
             }
         }
         CurrentHandVFX = correct_vfx;
