@@ -3109,6 +3109,30 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] nu2api render part 5 (a Sonnet worker): `RndrDebugLine` `0x5332d0` exact (out of line,
+      `__declspec(noinline)`; `RndrOSphere` now effective, `RndrOSquare` 93%). Written, run
+      with `--also` (the level renders; `NuCameraClipTestExtents` 223,679 calls,
+      `NuHGobjRndrMtxDwa` 3,321): `NuRndrBurstObjEnd` 92%, `NuCameraClipTestExtents` 86%,
+      `NuHGobjRndrMtxDwa` 77%, `NuRndrFlushPrims` 77%, `ANI_SimpleAni3PlayerV4Joint_Blend` 46%,
+      `NuRndrGScnObjClipFlag` 39%, `NuPartDrawBatch` 18% (frame 0xb4 vs our 0x8c).
+      `NURNDR_STREAMREC` is the full 0x144 bytes; `pc_shadstore` 0x118 entries; `pcvu_one`
+      `0x616b70` is really the far-clip splat (a union now).
+- [ ] Small leftovers (a Sonnet worker): 37 exact: 11 classes' flag-less scalar deleting
+      destructors (`SYNTHETIC`), `DynoMem<DynoScene/Platform>::operator delete`,
+      `SpecialObjectManager` as a real `EdSubSystem` + `EdClassInterface` class (vtables
+      `0x5dbffc`/`0x5dbfd4`, `0x6c7eac`), `EdObjectNameControl` (7), `SplineTool`/`CursorTool`
+      (`theSplineTool` `0x968a64`, `theCursorTool` `0x968aa0`), `GenerateRigidObject`,
+      `EdShootableHelper`'s constructor. Written: `CursorTool::Process` 78%, `EdDrawCube`
+      98%, `CalcPoiMtx` 93% (the guard flag `0x64ccc0` can't be annotated), `GenDebIndex`
+      95%, `GenDebIndexRadial` 67%, `GenDebIndexRadialRotor` 75%. Pieces of the function
+      before (nothing to write): `0x40f551`, `0x492dca`, `0x427829`. Not emitted out of line in
+      our build: `VuVec::operator*=`/`+=` `0x405660`/`0x4056e0`, `BoxGeom`'s constructor
+      `0x59fe20`; `0x4bb7e0` is `GUIInteraction`'s generated copy constructor. Left:
+      `GenDebIndexImprovedRadial` `0x4e4230` (862) and the star variant `0x4e45a0` (910),
+      `0x419b20` (a sized `operator delete` on `CreatureList::memblk`, owner unknown), the
+      language tables `0x526ac0` (1494; ~60 table globals), vfx_ed.c's `VuMtx` rotations
+      `0x52d610`/`0x52d680`, `0x52d6f0`, `EdEffectsEnter` `0x532290`, `0x531770` (2674),
+      `EffectsEdDrawTimeline` `0x52fba0` (2558), `edrtlDrawRTLInfo` `0x4f2c20` (1932).
 - [ ] nu2api part 3 (a Sonnet worker): 34 exact. DynoEditor (new DynoSDK/Editor/DynoEditor.h):
       `EdRefRigid` (vtable `0x5f0db0`, `SetMemberData`), `DynoEditorInitialise` `0x59e5b0`,
       `Rigid`'s constructor/destructor and accessors, `RigidHelper` (scenemgr.h's

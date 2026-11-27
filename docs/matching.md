@@ -216,6 +216,24 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A block the original inlines in several functions wants a `static __forceinline` helper**;
+  plain `__inline` stayed a call (`NuRndrBurstObjEnd` 19% to 92%). Not everywhere: the same
+  helper in `NuRndrQueueGobj` made it worse, so keep each caller's own shape.
+- **An empty-bodied virtual destructor that only resets base vtables is the implicit one**:
+  leave it undeclared and mark it `// SYNTHETIC:` `Class::~Class` (`SpecialObjectManager`
+  `0x502190`, 40% to exact).
+- **A class with two polymorphic bases compiles the secondary base's overrides with `this`
+  already adjusted**, so `[ecx+0x10]` field offsets come out right without thunks
+  (`SpecialObjectManager::GetNumObjects`).
+- **A 16-byte-aligned vector type (`_VUVEC`) for local positions fixes a 0x10 frame-size
+  gap** (`RndrDebugLine`, 72% to exact). `*(__int64 *)oc = 0` for a zeroed `char oc[8]` stops
+  the first `|=` folding into a `mov` (`NuCameraClipTestExtents`).
+- **A function-local `static` with a guard flag needs its type at file scope**; a struct
+  declared inside the function gives "debug data out of sync" (`CalcPoiMtx`).
+- **`a = b - c` on `VuVec` into a local gives the original's temporary plus copy**; field
+  stores or `VuVec(x, y, z)` don't (`EdObjectNameControl::Process` 63% to 99%).
+- **C code reading a C++ global: `#pragma comment(linker, "/alternatename:_x=?x@@3HA")`**
+  (nurndr.c's `cpu_sse`); hook.py resolves the alias to the global's address.
 - **An empty stub in the same .cpp as its caller is inlined away, and the caller's call
   disappears** (`ShaderGenGenerate` 44% to exact once its callees' stubs moved to src/stubs).
 - **A `static` helper used only in its own .cpp gets a register convention (here `eax` for
@@ -392,7 +410,9 @@ exact; `tools/permute.py` automates some of them.
 - **A two-case `switch` gives `sub 0; je; dec; jne`** where an if/else chain doesn't
   (`FaceInfo` states: 56% to exact).
 - **A scalar deleting destructor with no flag test (`call dtor; mov eax, esi; ret 4`) is
-  compiler-generated**: it needs no marker (`Credits`, `CreatureManager`, `Camera`).
+  compiler-generated**: its code comes out right by itself, and a
+  ``// SYNTHETIC: BIONICLE 0x... // Class::`scalar deleting destructor'`` marker makes reccmp
+  count it (11 exact this way: `Credits`, `CreatureManager`, `BaseCamera`, `LevelManager`...).
 - **reccmp rejects a comment between a `// GLOBAL:` marker and its declaration**
   (`NO_SUITABLE_NAME`): put the comment above the marker.
 - **`for (i = 3; i != 0; i--, w++)` with a stepping pointer stays a loop** where
