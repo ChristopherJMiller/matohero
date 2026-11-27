@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An empty `switch` is deleted; the original kept one whose cases assign a dead local**
+  (`GUIList::CreateDynamicEntries`). **`/ 127` on `(c >> 24) & 0xff` is signed: `(int)`
+  shifts** (`GUIIcon::Draw` 33% to 99%).
+- **Read a switch's jump table before deciding cases are no-ops**: `fnParseBegin`'s table
+  sends types 7-10 to one block; ours made 8-10 empty, a logic bug the smoke test found.
 - **A static helper that gets register arguments in our build where the original's callers
   push them: make it non-static** (`AIScriptFindRefScripts` 68% to 93%; it also made
   `AIScriptInitConditions` exact).

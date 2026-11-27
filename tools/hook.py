@@ -69,6 +69,23 @@ def msvc(*args, cwd=None):
     return subprocess.run([str(MSVC), *args], cwd=cwd, capture_output=True, text=True)
 
 
+def called_by(addrs, starts, by_recomp):
+    """Names of the functions our code at addrs calls directly (call rel32 targets)."""
+    import bisect
+    names = set()
+    for a in addrs:
+        i = bisect.bisect_right(starts, a)
+        end = starts[i] if i < len(starts) else a + 0x4000
+        out = subprocess.run(["llvm-objdump", "-d", "--no-show-raw-insn", f"--start-address={a:#x}",
+                              f"--stop-address={end:#x}", str(BUILD / "Bionicle.exe")],
+                             capture_output=True, text=True).stdout
+        for m in re.finditer(r"\bcall\s+0x([0-9a-f]+)", out):
+            target = by_recomp.get(int(m.group(1), 16))
+            if target:
+                names.add(target[0])
+    return names
+
+
 def parse_map(path):
     """Publics from a link /MAP: mangled name -> (address, is_function, object)."""
     out = {}
@@ -226,7 +243,7 @@ def main():
     # Every function the matching build knows: mangled -> (original address, status, object).
     funcs = {}
     display = {}
-    also_objs = set()  # objects holding an --also function
+    also_recomp = []  # our addresses of the --also functions
     for e in entries:
         recomp = int(e["recomp"], 16) if e.get("recomp") else None
         if recomp not in by_recomp:
@@ -250,12 +267,13 @@ def main():
             status = "partial"
         if status == "partial" and any(e["name"].startswith(p) for p in also):
             status = "matched"
-            also_objs.add(obj)
+            also_recomp.append(recomp)
         if status == "matched" and any(e["name"].startswith(p) for p in skip):
             status = "partial"
         funcs[name] = (int(e["address"], 16), status, obj)
         display[name] = e["name"]
     orig_of = {n: f[0] for n, f in funcs.items()}
+    also_callees = called_by(also_recomp, sorted(by_recomp), by_recomp)
     # A function can have more than one public name: an /alternatename alias (C code calling
     # a C++ function, vfx_ed.c's cbEdLevelDestroyOnSelect) sits next to the decorated name.
     # by_recomp keeps one of them; callers of the other need its original address too.
@@ -367,12 +385,15 @@ def main():
                         changes[name] = ("export", local)
                         display[local] = display[name]
                     hooks.append((orig, local))
-            elif static and objname in also_objs:
+            elif static and name in also_callees:
                 # MSVC may give a static its own register convention (frontend.cpp's
                 # FindCutLocator takes icut in ebx), chosen with its callers in the same
                 # object. An exactly matching caller calls it the original's way, but an
                 # --also caller may not: bound to the exe's copy, the call passes garbage
-                # (CShopRoom::Initialise crashed that way, 2026-11-27). Keep ours.
+                # (CShopRoom::Initialise crashed that way, 2026-11-27). Keep ours for the
+                # statics an --also function calls, and only those: keeping every static
+                # of the object ran unverified ones under matched callers too (GuiParser.cpp's
+                # recursed forever, 2026-11-27).
                 print(f"kept ours: {display[name]} (a static in an --also object)")
             else:
                 changes[name] = ("unbind", local)

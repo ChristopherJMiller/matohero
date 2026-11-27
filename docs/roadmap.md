@@ -3109,6 +3109,21 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] GUI maker deep dive (a Sonnet worker; none exact): `GUIIcon::Draw` 33% to 99% (a signed
+      colour modulate), `GUIMaker::Process` 84% to 99% (left: `[eax + edi]` vs our
+      `[edi + eax]`, plus `0x800000` shown as `pc_vertex_declarations_by_flags[7868]`, which
+      offsetmatch already ignores), `GUIList::Render` 73% to 93%, `GUIMaker::ProcessInput` 43%
+      to 68% (a logic fix: six independent input tests, not a nested chain), `DrawBox`,
+      `RegisterPakFile`, `CreateDynamicEntries` (an empty-bodied switch kept by dead
+      assignments), `SetQuery`, `GUIText::Draw` (two switches). Run with `--also` (the level
+      renders, menu input included).
+      **Bug found by the smoke test: `fnParseBegin` `0x4c04c0` creates a window only for type
+      7, but the original's jump table sends types 7-10 to the window block.** Ours leaves
+      `pGUI` stale for 8-10 and links it (sometimes the parent itself) into the parent's
+      `childList`, so `GUIWindow::FindChild` recursed until the stack overflowed (run with
+      `--also fnParseBegin`). The fix (`case 7: case 8: case 9: case 10:`) renders the level,
+      but lowers this mismatching function from 61.17% to 60.61% (the shared list append
+      moves), so it waits on branch `fix/parsebegin-windows` for Chris's OK.
 - [ ] aiscript.c deep dive (a Sonnet worker): exact: `AIScriptCopyState` 21% to exact (the
       original inlines `AIScriptAlloc` at its fixed-size sites: `AIScriptAllocInl`,
       `AIScriptStrDupInl2`; no explicit NULL guards), `AIScriptBuildDerivedScript` (it was

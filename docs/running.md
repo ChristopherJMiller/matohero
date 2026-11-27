@@ -97,10 +97,12 @@ operands in a different order, and prints `not hooked: NAME (...): effective, bu
 reordered`. A mismatching `static` that an `--also` function calls may have its own
 register convention in our build (MSVC picks one with its callers in the same object:
 frontend.cpp's `FindCutLocator` takes `icut` in ebx); bound to the exe's copy, the `--also`
-caller passed garbage and `CShopRoom::Initialise` crashed the game (2026-11-27). In objects
-holding an `--also` function, `hook.py` keeps such statics our own and prints `kept ours:
-NAME`. The default set is unaffected: an exactly matching caller calls a static the
-original's way.
+caller passed garbage and `CShopRoom::Initialise` crashed the game (2026-11-27). `hook.py`
+keeps ours the statics an `--also` function calls directly (read from the call targets in
+our build) and prints `kept ours: NAME`. Only those: keeping every mismatching static of the
+object also ran our unverified ones under matched callers, and GuiParser.cpp's
+`fnParseBegin` recursed forever (a logic bug: see the roadmap). The default set is
+unaffected: an exactly matching caller calls a static the original's way.
 
 **Finding a function that breaks the game:** bisect with `tools/hook.py --skip`. A skipped
 function is unbound in the DLL as well, so the DLL's own callers use the exe's copy. Two
