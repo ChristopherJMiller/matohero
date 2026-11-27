@@ -3083,6 +3083,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Loop-head pass (a Sonnet worker; 12 candidates from a scan of diffs where the original
+      ends a loop with a backward `jmp` and ours with a conditional branch): exact:
+      `CreatureManager::~CreatureManager`, `PickupManager::Reset` (also a `memset` for
+      `EllipseStackActive`), `AIScriptProcessStateConditions`; effective:
+      `CreatureManager::Reset` (both had been given up as "the unrotated `while (head)`").
+      Raised: `EvaluateCondition` 88% to 90%, `charbaseUpdateInst`, `Action_MoveToLocator`.
+      Four candidates had no loop at all (tail-merged returns also show a backward `jmp`), so a
+      better scan checks that the `jmp`'s target is a test with a forward exit branch.
 - [x] `DrawDebugDraw` `0x421ec0` written (a Sonnet worker), 66%: the debug-draw queue's
       record structs (`DEBCROSS`, `DEBLINE`, `DEBBOX`, `DEBSEGMENT`, `DEBSPHERE`, from the PS2
       types; cast per case, since a struct holding `VuVec` can't be a union member), the cases

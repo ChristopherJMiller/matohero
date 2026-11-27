@@ -221,7 +221,12 @@ exact; `tools/permute.py` automates some of them.
 - **An uninverted loop head that every back-edge jumps to means the source had a real `goto`
   to a label before the loop; a bare `for(;;)`/`while` gets inverted, its test duplicated
   into a shared tail** (`ShaderCompilerParser::ProcessDirective` 35% to exact,
-  `LoadSourceLines` 38% to 64%).
+  `LoadSourceLines` 38% to 64%). The working form is `L: x = head; while (x != NULL) { ...;
+  goto L; }`: the `goto` must end a `while`/`for(;;)` body; `L: if (x) { ...; goto L; }` is
+  inverted again (`CreatureManager::~CreatureManager`, `PickupManager::Reset`,
+  `AIScriptProcessStateConditions` exact). A backward `jmp` to a block ending in `ret` is
+  tail merging, not a loop: don't chase it with a `goto` (`WithinConnection` dropped 69% to
+  59%).
 - **Base fields stored before the payload: the derived class's init list calls a base
   constructor that sets them; body assignments store them after** (`ShaderNodeDefine`: 7
   parser functions exact).
