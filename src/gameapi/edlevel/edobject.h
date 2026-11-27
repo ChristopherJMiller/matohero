@@ -53,5 +53,6 @@ public:
     void AddObjectType(char *Name, EdClassInterface *Helper);
     EditorObject *FindObject(char *Name);
 };
+extern EditorObjectHelper theEditorObjectHelper;
 
 #endif

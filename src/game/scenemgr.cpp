@@ -173,7 +173,7 @@ void SceneManager::xShockWave(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x49fdc0
 void SceneManager::Reset() {
     Scene->Reset();
-    TheBodyPool.Reset();
+    theRigidHelper.Reset();
 }
 
 // FUNCTION: BIONICLE 0x4a0000
@@ -218,7 +218,7 @@ void SceneManager::ClearShockWaves() {
 
 // FUNCTION: BIONICLE 0x4a0660
 void SceneManager::ExitLevel(leveldata_s *Lev, int Completed) {
-    TheBodyPool.Clear();
+    theRigidHelper.ClearAll();
     ClearShockWaves();
 }
 
@@ -536,7 +536,7 @@ void SceneManager::Initialise() {
     Memory::Initialise(PoolBegin, PoolEnd);
     Scene = new DynoScene(MAXBODIES, MAXPAIRS);
     DAT_0069a830 = Scene;
-    TheBodyPool.Scene = Scene;
+    theRigidHelper.Scene = Scene;
     Scene->SetTimeStep(1.0f / 30.0f);
     Scene->SetSolverAccuracy(4);
     Scene->LoadFromGscene(((leveldata_s *)DAT_006509e8)->Scene);

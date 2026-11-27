@@ -99,35 +99,34 @@ const char *ShaderCompilerBase::CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *fi
     return result;
 }
 
-/* The default value of a shader parameter, as HLSL text (these are the original's register
- * argument statics: written here as ordinary functions since Configure, their only caller, isn't
- * written yet, so they only match in what they do). */
+/* The default value of a shader parameter, as HLSL text (the original's statics: MSVC gives them
+ * the register argument). */
 // FUNCTION: BIONICLE 0x58e0d0
-void ShaderFormatFloat(char *dst, float v) {
+static void ShaderFormatFloat(char *dst, float v) {
     // STRING: BIONICLE 0x5efe30
     sprintf(dst, "%f", v);
 }
 
 // FUNCTION: BIONICLE 0x58e0f0
-void ShaderFormatFloat2(const float *v, char *dst) {
+static void ShaderFormatFloat2(const float *v, char *dst) {
     // STRING: BIONICLE 0x5efe34
     sprintf(dst, "float2(%f, %f)", v[0], v[1]);
 }
 
 // FUNCTION: BIONICLE 0x58e120
-void ShaderFormatColour3(int c, char *dst) {
+static void ShaderFormatColour3(int c, char *dst) {
     // STRING: BIONICLE 0x5efe44
     sprintf(dst, "float3(%f, %f, %f)", (float)(c & 0xff) * (1.0f / 255.0f), (float)((c >> 8) & 0xff) * (1.0f / 255.0f), (float)((c >> 16) & 0xff) * (1.0f / 255.0f));
 }
 
 // FUNCTION: BIONICLE 0x58e190
-void ShaderFormatFloat4(char *dst, float a, float b, float c, float d) {
+static void ShaderFormatFloat4(char *dst, float a, float b, float c, float d) {
     // STRING: BIONICLE 0x5efe58
     sprintf(dst, "float4(%f, %f, %f, %f)", a, b, c, d);
 }
 
 // FUNCTION: BIONICLE 0x58e1d0
-void ShaderFormatColour4(int c, char *dst) {
+static void ShaderFormatColour4(int c, char *dst) {
     sprintf(dst, "float4(%f, %f, %f, %f)", (float)(c & 0xff) * (1.0f / 255.0f), (float)((c >> 8) & 0xff) * (1.0f / 255.0f), (float)((c >> 16) & 0xff) * (1.0f / 255.0f), (float)((c >> 24) & 0xff) * (1.0f / 255.0f));
 }
 
@@ -136,7 +135,7 @@ void ShaderFormatColour4(int c, char *dst) {
 
 /* Writes the default value of one of a description's shader parameters (by number). */
 // FUNCTION: BIONICLE 0x58e5d0
-void ShaderParameterDefault(NUSHADERMTLDESC *desc, int id, char *out, int unused) {
+void ShaderCompilerBase::ShaderParameterDefault(NUSHADERMTLDESC *desc, int id, char *out, int unused) {
     switch (id) {
     case 0:
         ShaderFormatColour4(DESC_INT(desc, 0x68), out);
@@ -225,5 +224,487 @@ void ShaderParameterDefault(NUSHADERMTLDESC *desc, int id, char *out, int unused
     case 0x53:
         ShaderFormatFloat2((const float *)((unsigned char *)desc + 0xf8), out);
         break;
+    }
+}
+
+/* What the filter view asks of the description for the plain pass (stage 0): the original's
+ * inline members, each testing the stage first (the description's bit fields read through
+ * inline code, so the compiler shifts and masks them). */
+#define STAGE0_FLAG(N, FIELD) \
+    static __inline bool Stage0Flag##N(PC_SHADER_MATERIAL_FILTER_VIEW *f) { \
+        if (f->stage != 0) { \
+            return false; \
+        } \
+        return f->desc->fb.FIELD; \
+    }
+STAGE0_FLAG(0, blend)
+STAGE0_FLAG(1, b1)
+STAGE0_FLAG(3, b3)
+STAGE0_FLAG(4, b4)
+STAGE0_FLAG(5, b5)
+STAGE0_FLAG(9, b9)
+STAGE0_FLAG(10, b10)
+STAGE0_FLAG(14, b14)
+STAGE0_FLAG(17, b17)
+STAGE0_FLAG(18, b18)
+STAGE0_FLAG(19, extra_pass)
+static __inline bool Stage0Flag16(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+    if (f->stage != 0) {
+        return false;
+    }
+    return *((unsigned char *)f->desc + 2) & 1;
+}
+static __inline bool Stage0BitsF8(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+    bool r;
+
+    r = false;
+    if (f->stage == 0) {
+        r = f->desc->bits.f8;
+    }
+    return r;
+}
+static __inline bool Flag2(NUSHADERDESCFLAGS b) {
+    return b.b2;
+}
+static __inline bool BitsPlain(NUSHADERDESCBITS b) {
+    return b.plain;
+}
+static __inline int BitsF8(NUSHADERDESCBITS b) {
+    return b.f8;
+}
+static __inline int BitsF19(NUSHADERDESCBITS b) {
+    return b.f19;
+}
+static __inline int BitsF24(NUSHADERDESCBITS b) {
+    return b.f24;
+}
+static __inline int BitsUVSets(NUSHADERDESCBITS b, int n) {
+    int r;
+
+    r = (int)b.uvsets >= n;
+    return r;
+}
+
+/* Adds the definitions a shader of the filter view needs: the shader model, the vertex
+ * transform, which layers and surface kinds the description has and how they combine, the
+ * lighting, reflection and refraction, and the outputs. (The UV sets a layer uses are noted as
+ * they go, and defined at the end.) */
+// FUNCTION: BIONICLE 0x58e9f0
+void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, ShaderCompilerDictionary *definitions) {
+    NUSHADERMTLDESC *desc = filter->desc;
+    int model = definitions->profile_a;
+    bool uvused[4] = {false, false, false, false};
+    const char *uvfunc[4] = {
+        // STRING: BIONICLE 0x5f0528
+        "FUNC_UVSET_0",
+        // STRING: BIONICLE 0x5f0518
+        "FUNC_UVSET_1",
+        // STRING: BIONICLE 0x5f0508
+        "FUNC_UVSET_2",
+        // STRING: BIONICLE 0x5f04f8
+        "FUNC_UVSET_3"};
+    const char *uvvarying[4] = {
+        // STRING: BIONICLE 0x5f04e8
+        "varying_uvSet0",
+        // STRING: BIONICLE 0x5f04d8
+        "varying_uvSet1",
+        // STRING: BIONICLE 0x5f04c8
+        "varying_uvSet2",
+        // STRING: BIONICLE 0x5f04b8
+        "varying_uvSet3"};
+    const char *combine[5] = {
+        // STRING: BIONICLE 0x5f04b0
+        "DISABLE",
+        // STRING: BIONICLE 0x5f04a0
+        "COMBINE_OVER",
+        // STRING: BIONICLE 0x5f0494
+        "COMBINE_ADD",
+        // STRING: BIONICLE 0x5f0480
+        "COMBINE_SUBTRACT",
+        // STRING: BIONICLE 0x5f046c
+        "COMBINE_MULTIPLY"};
+    const char *digits[4] = {"0", "1", "2", "3"};
+    char buf[0x50];
+    bool env;
+    int i;
+
+    if (model == 4) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0450
+            "VERTEX_SHADER_VERSION",
+            // STRING: BIONICLE 0x5f0468
+            "30", 0);
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f042c
+            "PIXEL_SHADER_VERSION", "30", 0);
+    } else if (model == 3) {
+        definitions->AddDefinition("VERTEX_SHADER_VERSION",
+            // STRING: BIONICLE 0x5f044c
+            "21", 0);
+        definitions->AddDefinition("PIXEL_SHADER_VERSION", "21", 0);
+    } else if (model == 2) {
+        definitions->AddDefinition("VERTEX_SHADER_VERSION",
+            // STRING: BIONICLE 0x5f0448
+            "20", 0);
+        definitions->AddDefinition("PIXEL_SHADER_VERSION", "20", 0);
+    } else if (model == 1) {
+        definitions->AddDefinition("VERTEX_SHADER_VERSION",
+            // STRING: BIONICLE 0x5f0444
+            "11", 0);
+        definitions->AddDefinition("PIXEL_SHADER_VERSION", "11", 0);
+    } else {
+        definitions->AddDefinition("VERTEX_SHADER_VERSION", "0", 0);
+        definitions->AddDefinition("PIXEL_SHADER_VERSION", "0", 0);
+    }
+    definitions->AddDefinition(
+        // STRING: BIONICLE 0x5f041c
+        "BUILD_EFFECT", NULL, 0);
+    if (Stage0Flag16(filter)) {
+        definitions->AddDefinition("LEGO", NULL, 0);
+    }
+
+    /* The vertex transform. */
+    if (Stage0Flag18(filter) && (desc->bits.skin0 || desc->bits.skin1) && !desc->bits.skin_alt) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f03dc
+            "FUNC_pipePosition",
+            // STRING: BIONICLE 0x5f03f0
+            "VERTEX_TRANSFORM_REFRACTED_GLASS_SKINNING", 0);
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f03ac
+            "FUNC_computeNormal",
+            // STRING: BIONICLE 0x5f03c0
+            "VERTEX_TRANSFORM_SKINNING", 0);
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0398
+            "FUNC_computeTangent", "VERTEX_TRANSFORM_SKINNING", 0);
+        if (filter->HasNoVariantAndFlag()) {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f0310
+                "FUNC_computeBitangent", "VERTEX_TRANSFORM_SKINNING", 0);
+        }
+    } else if (Stage0Flag18(filter)) {
+        definitions->AddDefinition("FUNC_pipePosition",
+            // STRING: BIONICLE 0x5f0374
+            "VERTEX_TRANSFORM_REFRACTED_GLASS", 0);
+    } else if (Stage0Flag9(filter)) {
+        definitions->AddDefinition("FUNC_pipePosition",
+            // STRING: BIONICLE 0x5f035c
+            "VERTEX_TRANSFORM_WATER", 0);
+    } else if (BitsPlain(desc->bits)) {
+        definitions->AddDefinition("FUNC_pipePosition",
+            // STRING: BIONICLE 0x5f0350
+            "VERTEX_RAW", 0);
+    } else if ((desc->bits.skin0 || desc->bits.skin1) && !desc->bits.skin_alt) {
+        definitions->AddDefinition("FUNC_pipePosition", "VERTEX_TRANSFORM_SKINNING", 0);
+        definitions->AddDefinition("FUNC_computeNormal", "VERTEX_TRANSFORM_SKINNING", 0);
+        definitions->AddDefinition("FUNC_computeTangent", "VERTEX_TRANSFORM_SKINNING", 0);
+        if (filter->HasNoVariantAndFlag()) {
+            definitions->AddDefinition("FUNC_computeBitangent", "VERTEX_TRANSFORM_SKINNING", 0);
+        }
+    } else if (filter->HasVertexSkinAlt()) {
+        definitions->AddDefinition("FUNC_pipePosition",
+            // STRING: BIONICLE 0x5f0328
+            "VERTEX_TRANSFORM_BLEND_ANIM_SKINNING", 0);
+        definitions->AddDefinition("FUNC_computeNormal", "VERTEX_TRANSFORM_SKINNING", 0);
+        definitions->AddDefinition("FUNC_computeTangent", "VERTEX_TRANSFORM_SKINNING", 0);
+        if (filter->HasNoVariantAndFlag()) {
+            definitions->AddDefinition("FUNC_computeBitangent", "VERTEX_TRANSFORM_SKINNING", 0);
+        }
+    }
+    if (BitsF19(desc->bits)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0300
+            "VERTEX_GROUP", NULL, 0);
+    }
+    if (BitsF24(desc->bits)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f02dc
+            "FUNC_WATERCOEF",
+            // STRING: BIONICLE 0x5f02ec
+            "WATERCOEF_AMPLITUDE", 1);
+    }
+
+    /* The surface. */
+    if (Stage0Flag14(filter)) {
+        uvused[desc->unknown_0a8 - 1] = true;
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f02a8
+            "FUNC_fs_computeVTFNormal",
+            // STRING: BIONICLE 0x5f02c4
+            "VTF_SURFACE_NORMAL_MAP", 0);
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0294
+            "VTF_NORMAL_UVSET", uvvarying[desc->unknown_0a8 - 1], 1);
+    }
+    if (Stage0Flag1(filter)) {
+        uvused[desc->unknown_0a9 - 1] = true;
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f026c
+            "SURFACE_TYPE",
+            // STRING: BIONICLE 0x5f027c
+            "SURFACE_PARALLAX_MAP", 0);
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f025c
+            "SURFACE_UVSET", uvvarying[desc->unknown_0a9 - 1], 1);
+    } else if (Stage0Flag0(filter)) {
+        uvused[desc->unknown_0a9 - 1] = true;
+        definitions->AddDefinition("SURFACE_TYPE",
+            // STRING: BIONICLE 0x5f0248
+            "SURFACE_NORMAL_MAP", 0);
+        definitions->AddDefinition("SURFACE_UVSET", uvvarying[desc->unknown_0a9 - 1], 1);
+    } else {
+        definitions->AddDefinition("SURFACE_TYPE",
+            // STRING: BIONICLE 0x5f0238
+            "SURFACE_SMOOTH", 0);
+    }
+    if (Stage0BitsF8(filter)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0228
+            "LAYER0_COLORSET", "0", 0);
+    }
+
+    /* The layers. */
+    if (filter->HasLayer(0)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0208
+            "COMBINE_OP_0",
+            // STRING: BIONICLE 0x5f0218
+            "COMBINE_BASE", 0);
+        if (filter->HasDiffuse(0)) {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f01f8
+                "LAYER0_UVSET", "varying_uvSet0", 1);
+            uvused[0] = true;
+        } else {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f01e0
+                "LAYER0_DIFFUSEENABLE", NULL, 0);
+        }
+    }
+    if (filter->HasLayer(1) && model != 1) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f01d0
+            "COMBINE_OP_1", combine[*((unsigned char *)desc + 0x44)], 1);
+        if (filter->stage == 0 && BitsUVSets(desc->bits, 1)) {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f01c0
+                "LAYER1_ALPHA", NULL, 0);
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f019c
+                "LAYER1_COLORSET",
+                // STRING: BIONICLE 0x5f01ac
+                "varying_colorSet1", 1);
+        }
+        if (filter->HasDiffuse(1)) {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f018c
+                "LAYER1_UVSET", uvvarying[*((unsigned char *)desc + 0xab) - 1], 1);
+            uvused[*((unsigned char *)desc + 0xab) - 1] = true;
+        } else {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f0174
+                "LAYER1_DIFFUSEENABLE", NULL, 0);
+        }
+    }
+    if (filter->HasLayer(2) && model != 1) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0164
+            "COMBINE_OP_2", combine[*((unsigned char *)desc + 0x45)], 1);
+        if (filter->stage == 0 && BitsUVSets(desc->bits, 2)) {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f0154
+                "LAYER2_ALPHA", NULL, 0);
+            definitions->AddDefinition("LAYER1_COLORSET", "varying_colorSet1", 1);
+        }
+        if (filter->HasDiffuse(2)) {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f0144
+                "LAYER2_UVSET", uvvarying[*((unsigned char *)desc + 0xac) - 1], 1);
+            uvused[*((unsigned char *)desc + 0xac) - 1] = true;
+        } else {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f012c
+                "LAYER2_DIFFUSEENABLE", NULL, 0);
+        }
+    }
+    if (filter->HasLayer(3) && model != 1) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f011c
+            "COMBINE_OP_3", combine[*((unsigned char *)desc + 0x46)], 1);
+        if (filter->stage == 0 && BitsUVSets(desc->bits, 3)) {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f010c
+                "LAYER3_ALPHA", NULL, 0);
+            definitions->AddDefinition("LAYER1_COLORSET", "varying_colorSet1", 1);
+        }
+        if (filter->HasDiffuse(3)) {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f00fc
+                "LAYER3_UVSET", uvvarying[*((unsigned char *)desc + 0xad) - 1], 1);
+            uvused[*((unsigned char *)desc + 0xad) - 1] = true;
+        } else {
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5f00e4
+                "LAYER3_DIFFUSEENABLE", NULL, 0);
+        }
+    }
+
+    /* The lighting and the specular. */
+    if (filter->stage == 0 && !(desc->flags & 0x1000)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f00c0
+            "LIGHTING_STAGE",
+            // STRING: BIONICLE 0x5f00d0
+            "LIGHTING_LAMBERT", 0);
+    } else {
+        definitions->AddDefinition("LIGHTING_STAGE", "DISABLE", 0);
+    }
+    definitions->AddDefinition(
+        // STRING: BIONICLE 0x5f00a8
+        "LIGHTING_LIGHTS_COUNT", "3", 0);
+    if (Stage0Flag4(filter)) {
+        uvused[0] = true;
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0088
+            "SPECULAR_STAGE",
+            // STRING: BIONICLE 0x5f0098
+            "SPECULAR_ANISO1", 0);
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0078
+            "SPECULAR_UVSET", "0", 0);
+    } else if (Stage0Flag3(filter)) {
+        definitions->AddDefinition("SPECULAR_STAGE",
+            // STRING: BIONICLE 0x5f0068
+            "SPECULAR_PHONG", 0);
+    }
+
+    /* The environment map. */
+    env = false;
+    if (Stage0Flag5(filter) && Stage0Flag17(filter)) {
+        env = true;
+        definitions->AddDefinition("ENVMAP_STAGE", "ENVMAP_SPHERE", 0);
+    } else {
+        if (Stage0Flag5(filter) || ((Stage0Flag16(filter) || Stage0Flag18(filter)) && model != 1)) {
+            env = true;
+            definitions->AddDefinition("ENVMAP_STAGE", "ENVMAP_CUBE", 0);
+            if (Stage0Flag18(filter) && model != 1) {
+                definitions->AddDefinition("SPECULAR_STAGE", "SPECULAR_PHONG", 0);
+            }
+        }
+        if (Stage0Flag17(filter)) {
+            env = true;
+            definitions->AddDefinition("ENVMAP_STAGE", "PS2_SHINEMAP", 0);
+        }
+    }
+    if (env || Stage0Flag3(filter)) {
+        if (model != 1) {
+            definitions->AddDefinition("REFLECTIVITY_STAGE", NULL, 0);
+        }
+        if (filter->stage == 0 && desc->unknown_038[4] > filter->parameter) {
+            definitions->AddDefinition("SPECULAR_UVSET", uvvarying[desc->unknown_0aa - 1], 1);
+            uvused[0] = true;
+        } else {
+            definitions->AddDefinition("SPECULAR_SPECULARENABLE", NULL, 0);
+        }
+    }
+    if (env || Stage0Flag3(filter) || Stage0Flag10(filter)) {
+        if (Flag2(desc->fb)) {
+            definitions->AddDefinition("FRESNEL_STAGE", NULL, 0);
+        }
+    }
+
+    /* The refraction. */
+    if (Stage0Flag10(filter)) {
+        if (Stage0Flag9(filter)) {
+            definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_WATER", 0);
+        } else if (Stage0Flag18(filter)) {
+            definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_GLASS", 0);
+        } else {
+            definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_DEFAULT", 0);
+        }
+    } else if (filter->stage != 0) {
+        definitions->AddDefinition("RENDER_WHITE", NULL, 0);
+    }
+    if (desc->flags & 0x400000) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5eff84
+            "SHIELD_HACK", NULL, 0);
+    }
+
+    /* The UV sets the layers use, and what the passes write. */
+    for (i = 0; i < 4; i++) {
+        if (uvused[i]) {
+            if (desc->layer_tid[i] == -1) {
+                definitions->AddDefinition(uvfunc[i],
+                    // STRING: BIONICLE 0x5eff64
+                    "UVSET_DEFAULT", 0);
+            } else {
+                definitions->AddDefinition(uvfunc[i],
+                    // STRING: BIONICLE 0x5eff74
+                    "UVSET_ANIMATION", 0);
+            }
+        }
+    }
+    if (filter->unknown_10) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5eff54
+            "NORMAL_OUTPUT", "1", 1);
+    }
+    if (Stage0Flag19(filter)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5eff48
+            "GLOW_OUTPUT", "1", 1);
+    }
+    if (filter->unknown_14) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5eff38
+            "MOTION_OUTPUT", "2", 1);
+    }
+    i = filter->unknown_18;
+    if (i < 1) {
+        i = 1;
+    }
+    definitions->AddDefinition(
+        // STRING: BIONICLE 0x5eff24
+        "RENDER_TARGET_COUNT", digits[i], 1);
+    if (filter->unknown_14 && filter->stage == 0 && !(desc->flags & 0x1000)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5eff0c
+            "HACK_MOTION_VECTOR_NULL", NULL, 0);
+    }
+    definitions->AddDefinition("COLOR_FACTOR", "1.0", 1);
+    definitions->AddDefinition(
+        // STRING: BIONICLE 0x5efee0
+        "BIONICLE_WARM_COLOR_HACK", NULL, 0);
+    if (!BitsPlain(desc->bits) && filter->stage == 0 && model != 1) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5efebc
+            "FOG_STAGE",
+            // STRING: BIONICLE 0x5efec8
+            "FOG_VERTEX_EXPONENTIAL2", 0);
+    }
+    if ((desc->unknown_100 & 8) || (desc->unknown_100 & 0x800000)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5efeac
+            "PACKED_NORMAL", NULL, 0);
+    }
+    if ((desc->unknown_100 & 0x20) || (desc->unknown_100 & 0x1000000)) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5efe9c
+            "PACKED_TANGENT", NULL, 0);
+    }
+    if ((signed char)desc->unknown_100 < 0) {
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5efe88
+            "PACKED_BITANGENT", NULL, 0);
+    }
+    if ((filter->flags >> 6) & 1) {
+        for (i = 0; i < 98; i++) {
+            if (pc_shader_semantics[i].flags & 4) {
+                ShaderParameterDefault(desc, i, buf, 0x50);
+                definitions->AddDefinition(pc_shader_semantics[i].name, buf, 1);
+            }
+        }
     }
 }

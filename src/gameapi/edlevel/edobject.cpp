@@ -32,3 +32,6 @@ EditorObject *EditorObjectHelper::FindObject(char *Name) {
     }
     return NULL;
 }
+
+// GLOBAL: BIONICLE 0x6c7ee0
+EditorObjectHelper theEditorObjectHelper;

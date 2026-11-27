@@ -4,6 +4,7 @@
 #include "DynoSDK/VuVec.h"
 #include "things.h"
 #include "Engine/Material.h"
+#include "Editor/DynoEditor.h"
 extern "C" {
 #include "nufpar.h"
 #include "numemblk.h"
@@ -69,18 +70,6 @@ struct ShockWaveList {
     }
 };
 
-/* The pool of rigid bodies the scene manager hands out (one global at 0x3543174, not decompiled
- * yet; the PS2's GetBox/GetSphere/GetEllipseY use it): +4 is the Dyno scene, +8 the bodies. */
-struct RigidBodyPool {
-    int unk0;
-    DynoScene *Scene;
-    void *Head;
-    void *Tail;
-
-    void Reset(); /* 0x59e310 (stub): puts every body back */
-    void Clear(); /* 0x59ea90: forgets the list (the RigidHelper's ClearAll) */
-};
-extern RigidBodyPool TheBodyPool;
 
 // VTABLE: BIONICLE 0x5d56d0
 struct SceneManager : Thing {

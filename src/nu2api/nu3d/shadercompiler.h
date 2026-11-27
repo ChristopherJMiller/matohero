@@ -327,6 +327,8 @@ struct ShaderCompilerBase {
     bool LoadFile(const char *data, int length);
     ShaderNode *ParseFile(const char *data, int length, ShaderCompilerBufferAllocator *buffer, int offset, VirtualStackAllocator *arena);
     int CompileToBuffer(const char *source, int length, int a, int b);
+    /* Writes the default value of one of a description's shader parameters (by number) as HLSL. */
+    void ShaderParameterDefault(struct nushadermtldesc_s *desc, int id, char *out, int unused);
 };
 
 /* The Direct3D 9 builder: the shaders are HLSL (vtable 0x5ef780). */
@@ -352,12 +354,5 @@ struct ShaderManagerHLSLPc : PC_SHADER_MANAGER_VIEW {
 
 /* The index of the shader parameter with a name, or NULL (a pointer into the table). */
 PCSHADERSEMANTIC *ShaderManagerFindSemanticByName(const char *name);
-
-/* shader_compiler.cpp: the default text of a shader parameter (Configure uses these). */
-void ShaderFormatFloat(char *dst, float v);
-void ShaderFormatFloat2(const float *v, char *dst);
-void ShaderFormatColour3(int c, char *dst);
-void ShaderFormatFloat4(char *dst, float a, float b, float c, float d);
-void ShaderFormatColour4(int c, char *dst);
 
 #endif

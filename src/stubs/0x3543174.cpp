@@ -1,4 +1,4 @@
-#include "scenemgr.h"
+#include "Editor/DynoEditor.h"
 
 // GLOBAL: BIONICLE 0x3543174
-RigidBodyPool TheBodyPool;
+RigidHelper theRigidHelper;
