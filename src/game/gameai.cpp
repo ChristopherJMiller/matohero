@@ -1255,16 +1255,16 @@ static int GlobalCharacterTypeID(char *name) {
 static char *GlobalCharacterName(int id) {
     creaturedata_s *cd = CData.GetCData(id);
 
-    if (cd == NULL) {
-        return NULL;
-    }
-    if (cd->DiffRemapIndxA >= 0 && LEV->CanIgnoreCreatureRemaps == 0) {
-        if (cd->DiffRemapIndxB < 2) {
-            return Game.CreatureDiffSimpleName[cd->DiffRemapIndxA][cd->DiffRemapIndxB];
+    if (cd != NULL) {
+        if (cd->DiffRemapIndxA >= 0 && LEV->CanIgnoreCreatureRemaps == 0) {
+            if (cd->DiffRemapIndxB < 2) {
+                return Game.CreatureDiffSimpleName[cd->DiffRemapIndxA][cd->DiffRemapIndxB];
+            }
+            return Game.CreatureDiffSimpleName[cd->DiffRemapIndxA][0];
         }
-        return Game.CreatureDiffSimpleName[cd->DiffRemapIndxA][0];
+        return cd->name;
     }
-    return cd->name;
+    return NULL;
 }
 
 // FUNCTION: BIONICLE 0x43a520

@@ -918,7 +918,7 @@ static void cbEdDisplayFPS(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
 
 // FUNCTION: BIONICLE 0x44cf50
 static void cbEdClimbWallMode(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    DAT_00652cbc->ClimbWallMode = ~DAT_00652cbc->ClimbWallMode;
+    DAT_00652cbc->ClimbWallMode ^= 1;
 }
 
 // FUNCTION: BIONICLE 0x44cf70

@@ -31,6 +31,10 @@ extern "C" {
 
 /* game/pickup.cpp (PS2: Bionicle.ps2/pickup.cpp): 0x489db0-0x48ea70. */
 
+/* DynDebris's empty constructor was folded into VuVec's by the original's linker (0x48b330);
+ * declared only in pickup.h so the array constructor keeps its iterator call. */
+#pragma comment(linker, "/alternatename:??0DynDebris@@QAE@XZ=??0VuVec@@QAE@XZ")
+
 extern float FRAMETIME;
 extern LevelManager *DAT_006517c0;
 extern FPSPlayer *DAT_00652cbc;

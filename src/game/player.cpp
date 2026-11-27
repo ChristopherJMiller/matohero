@@ -1668,7 +1668,7 @@ void FPSPlayer::RotateMasksTo(int Character) {
     }
     Indx = Position;
     if (Indx >= 7) {
-        Indx = Indx - 7;
+        Indx -= 7;
     }
     for (i = 0; i < 7; i++) {
         if (TheMasks[Indx].character != -1 && CharacterDeathTime[TheMasks[Indx].character] == 0.0f) {

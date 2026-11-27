@@ -1489,8 +1489,8 @@ void SpineResidentManager::BgProc(DOWNLOADINFO *Info) {
                 CharInst->rootdata = TheDownloadManager;
                 CharInst->poi_channel_data = TheDownloadManager;
             }
-            CurrentAttrib = Attrib;
         }
+        CurrentAttrib = Attrib;
     }
     CurrentAttrib = RequestAttrib;
     Parent->Toy.PirakaBufferStage = 3;
@@ -3321,7 +3321,11 @@ int FaceResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int
             BodyScale.x = VuVecMag((VuVec *)&DrawMtx.m[0][0]);
             BodyScale.y = VuVecMag((VuVec *)&DrawMtx.m[1][0]);
             BodyScale.z = VuVecMag((VuVec *)&DrawMtx.m[2][0]);
-            LookAt(DAT_00652cbc->UseTargetId != 0 ? ((TargetInfo *)DAT_00652cbc->UseTargetId)->Mtx : NULL);
+            if (DAT_00652cbc->UseTargetId != 0) {
+                LookAt(((TargetInfo *)DAT_00652cbc->UseTargetId)->Mtx);
+            } else {
+                LookAt(NULL);
+            }
             NuMtxPreScaleVU0((NUMTX *)&DrawMtx, (NUVEC *)&BodyScale);
             DrawLaser();
             Mtx = &DrawMtx;

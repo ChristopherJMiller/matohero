@@ -670,13 +670,13 @@ static float LegoSeekB;
 static int LegoLastCount;
 
 // GLOBAL: BIONICLE 0x603d1c
-static int LegoCountVal = 0;
+int LegoCountVal = 0;
 
 // GLOBAL: BIONICLE 0x603d20
-static int LegoFontW = 14;
+int LegoFontW = 14;
 
 // GLOBAL: BIONICLE 0x603d24
-static int LegoFontH = 12;
+int LegoFontH = 12;
 
 extern int DAT_0065069c;
 extern int LegoCountGot;
@@ -731,10 +731,12 @@ void GUI_GetNewStatusLegoGot(GUIWindow *caller, void *destination, int param) {
 // FUNCTION: BIONICLE 0x4566d0
 void GUI_GetStatusLegoCount(GUIWindow *caller, void *destination, int param) {
     int Delta;
+    float lastScore;
 
+    lastScore = LegoLastScore;
     *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
-    LegoDelta = (float)Game.LevelLegoCollected - LegoLastScore;
     LegoLastScore = (float)Game.LevelLegoCollected;
+    LegoDelta = LegoLastScore - lastScore;
     Delta = Game.LevelLegoCollected - LegoLastCount;
     LegoLastCount = Game.LevelLegoCollected;
     if (Game.Paused() == 0) {
@@ -2181,9 +2183,12 @@ void GUI_LevelSelPos(GUIWindow *caller, void *destination, int param) {
 void GUI_GetRackColour(GUIWindow *caller, GUINamed *param) {
     GUIStyle *old = caller->style[0];
 
-    caller->style[0] = theGuiMaker->FindStyle(TheFrontEnd->ShopRoom.GetUpgradeAttrib() == 0 ? "TINTRED1" :
-                                              // STRING: BIONICLE 0x5d0dc4
-                                              "WHITE128");
+    if (TheFrontEnd->ShopRoom.GetUpgradeAttrib() == 0) {
+        caller->style[0] = theGuiMaker->FindStyle("TINTRED1");
+    } else {
+        // STRING: BIONICLE 0x5d0dc4
+        caller->style[0] = theGuiMaker->FindStyle("WHITE128");
+    }
     if (caller->style[0] == NULL) {
         caller->style[0] = old;
     }
@@ -2197,7 +2202,11 @@ void GUI_GetRackColour(GUIWindow *caller, GUINamed *param) {
 void GUI_GetRackColour2(GUIWindow *caller, GUINamed *param) {
     GUIStyle *old = caller->style[0];
 
-    caller->style[0] = theGuiMaker->FindStyle(TheFrontEnd->ShopRoom.GetUpgradeAttrib() == 1 ? "TINTRED1" : "WHITE128");
+    if (TheFrontEnd->ShopRoom.GetUpgradeAttrib() == 1) {
+        caller->style[0] = theGuiMaker->FindStyle("TINTRED1");
+    } else {
+        caller->style[0] = theGuiMaker->FindStyle("WHITE128");
+    }
     if (caller->style[0] == NULL) {
         caller->style[0] = old;
     }
@@ -2207,7 +2216,11 @@ void GUI_GetRackColour2(GUIWindow *caller, GUINamed *param) {
 void GUI_GetRackColour1(GUIWindow *caller, GUINamed *param) {
     GUIStyle *old = caller->style[0];
 
-    caller->style[0] = theGuiMaker->FindStyle(TheFrontEnd->ShopRoom.GetUpgradeAttrib() == 2 ? "TINTRED1" : "WHITE128");
+    if (TheFrontEnd->ShopRoom.GetUpgradeAttrib() == 2) {
+        caller->style[0] = theGuiMaker->FindStyle("TINTRED1");
+    } else {
+        caller->style[0] = theGuiMaker->FindStyle("WHITE128");
+    }
     if (caller->style[0] == NULL) {
         caller->style[0] = old;
     }
@@ -4647,8 +4660,8 @@ void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
         return;
     }
     Indx = (int)param - 1;
-    theGuiMaker->GetTopmostParent(caller);
     icon = NULL;
+    theGuiMaker->GetTopmostParent(caller);
     if (Indx < 4) {
         icon = Icon_can_gold_bg;
     } else if (Indx < 9) {
@@ -7133,8 +7146,8 @@ void GUI_DrawMaskIcons(GUIWindow *caller, GUINamed *param) {
                         pulseTimer = 0.0f;
                     }
                     sin = NU_SIN_LUT((int)(pulseTimer * 65536.0f));
-                    lastSelectedMask = i;
                     DAT_00652cbc->ClrAnmMasks[i].animSize = sin * 0.25f + 1.5f;
+                    lastSelectedMask = i;
                     if (offset <= -0.5f) {
                         DAT_00652cbc->ClrAnmMasks[i].animSize = 1.0f;
                         pulseTimer = 0.0f;
@@ -8054,19 +8067,19 @@ void GUI_DrawTempIcon(GUIWindow *caller, GUINamed *param) {
             rndrPoints[j * 2 + 1] = (int)(((float)rndrPoints[j * 2 + 1] + theGuiMaker->physicalDisplay.y) *
                                           theGuiMaker->PhysToVirtualRatioHeight * 16.0f);
         }
-        if (temp > 0.7f) {
+        if (temp <= 0.7f) {
+            col = 0x80808080;
+        } else {
             col = ((((int)((1.0f - scaleTemp) * 128.0f) & 0xff) << 8 | ((int)((1.0f - scaleTemp) * 128.0f) & 0xff)) << 8) |
                   0x80000080;
-        } else {
-            col = 0x80808080;
         }
         if (DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot]->Overheated != 0) {
-            if (temp > 0.2f) {
-                col = 0x80000080;
-            } else {
+            if (temp <= 0.2f) {
                 col = ((((int)((1.0f - temp * 5.0f) * 128.0f) & 0xff) << 8 | ((int)((1.0f - temp * 5.0f) * 128.0f) & 0xff))
                        << 8) |
                       0x80000080;
+            } else {
+                col = 0x80000080;
             }
         }
         NuRndrTriStrip2di(rndrPoints, rndrUvs, 4, col, (NUMTL *)caller->icon->image->mtl);

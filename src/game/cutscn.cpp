@@ -332,8 +332,9 @@ void CutSceneManager::ExitLevel(leveldata_s *Lev, int Completed) {
         m_ControlledCutscenes[i].Reset();
     }
     if (Game.GenFlags[0x6c] == 0) {
-        puzz = ((leveldata_s *)DAT_006509e8)->LevelControl.PuzzleRef;
-        if (puzz != NULL) {
+        PUZZLE *first = ((leveldata_s *)DAT_006509e8)->LevelControl.PuzzleRef;
+        if (first != NULL) {
+            puzz = first;
             do {
                 seg = puzz->PuzzleSegment;
                 if (seg != NULL) {

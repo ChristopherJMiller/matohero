@@ -1325,16 +1325,16 @@ void CalcFrameTimes() {
     CALC_POW(CALCPOW_4_0f, 0.25f);
     FrameScaleFps = (float)FramesPerSecond * NumFrames;
     FRAMESCALE = NumFrames;
-    if (NumFrames == 0.0f) {
-        ONEOVERFRAMESCALE = 1.0f;
-    } else {
+    if (NumFrames != 0.0f) {
         ONEOVERFRAMESCALE = 1.0f / NumFrames;
+    } else {
+        ONEOVERFRAMESCALE = 1.0f;
     }
     FrameTimeBaseScaled = FrameTimeBase * NumFrames;
-    if (FRAMETIME == 0.0f) {
-        DAT_0069a9e0 = 1.0f;
-    } else {
+    if (FRAMETIME != 0.0f) {
         DAT_0069a9e0 = 1.0f / FRAMETIME;
+    } else {
+        DAT_0069a9e0 = 1.0f;
     }
     FrameTimeFixed = FRAMETIME * 65536.0f;
     if (FrameTimeFixed != 0.0f) {

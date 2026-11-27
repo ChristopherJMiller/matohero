@@ -502,7 +502,7 @@ void Squiggle::Process() {
     ValidTime = t > 0.0f ? t : 0.0f;
     fRandomLife -= FRAMETIME;
     if (fRandomLife <= 0.0f) {
-        bRandomStateOn = !bRandomStateOn;
+        bRandomStateOn = 0xffffffff - bRandomStateOn;
         if (bRandomStateOn != 0) {
             fRandomLife = NuRandFloat() * BeamFlickerOnSpread + BeamFlickerOnBase;
         } else {
@@ -510,7 +510,8 @@ void Squiggle::Process() {
         }
     }
     a = (int)(RotationOffsVal * 65536.0f);
-    fStep = NU_SIN_LUT(a) * BeamAmp * FRAMETIME * BeamSpeed;
+    fStep = NU_SIN_LUT(a) * BeamAmp * FRAMETIME;
+    fStep *= BeamSpeed;
     Rotations = fStep + FRAMETIME * BeamSpeed + Rotations;
     if (Rotations > 1.0f) {
         Rotations -= 1.0f;
