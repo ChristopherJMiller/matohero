@@ -80,6 +80,10 @@ write through the symlinks into the main tree), and anything outside its workspa
 Don't wait on a background job with `until ! pgrep -f permute.py; do sleep 5; done`: `pgrep -f`
 matches the waiting shell's own command line, so the loop never ends (two such loops outlived
 their worker on 2026-11-26). Wait on the PID you started (`wait $!`, or `while kill -0 $pid`).
+Better still, don't start background jobs at all: run long commands in the foreground. Two
+background `ls ... | head` pipes hung for an hour in workers' shells on 2026-11-27 (`ls` is
+aliased to `eza` here, and its stdin was the harness's socket); use `command ls` or `find`
+in scripts.
 
 Run your own scripts under a memory cap, in a subshell:
 `(ulimit -v 4000000; .venv/bin/python3 - <<'EOF' … EOF)`. A worker's inline analysis script

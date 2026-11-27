@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A function that re-reads a member or global in every statement has no local for it**:
+  write the full expression each time (a macro helps); a local pointer spreads the diff over
+  the whole function (`CharacterResidentManager::LoadLevelData` 46% and
+  `WeaponResidentManager::BgProc` 44% to exact).
+- **A local the original keeps in a dead parameter's stack slot is `(T *)&param`**: it fixes
+  the frame size (`toyAnmBeginConstract`'s `vfx_poi` in `type`, 66% to 95%).
+- **`cond ? NULL : "str"` as an argument, where the original pushes in two branches, is two
+  calls in an if/else** (`WeaponResidentManager::BgProc`).
 - **A call whose first argument depends on a branch: write the call in each branch**; the
   compiler cross-jumps the common tail as the original does (`ButtonWall::Render` 79% to 93%).
 - **A byte field returned with `movzx eax, [field]` reloaded at the end: the function

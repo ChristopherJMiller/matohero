@@ -3109,6 +3109,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] download.cpp/pickup.cpp deep dive (a Sonnet worker): exact:
+      `CharacterResidentManager::LoadLevelData` 46% to exact, `WeaponResidentManager::BgProc`
+      44% to exact, `SetCharInst` 79% to exact (no local pointers where the original re-reads
+      through the global each time). Raised: `toyAnmBeginConstract` 66% to 95% (its
+      `vfx_poi` lives in the dead `type` parameter's slot; `memset` the iterator),
+      `ProcessAnims` 66% to 85%, `DynDebris::Init` to 99.4% (effective by offsetmatch),
+      `RootMotion` 52% to 58%, `RemapAnim`. Run with `--also` (the level renders;
+      `RemapAnim` 386 calls). Unsolved: `VuVec` copies through an `operator=`-like sequence
+      (`FaceResidentManager::LookAt`, `PickBlock`, `RenderStaticLegoBlock`), constants held
+      in registers (`RemapAnim`), `MtxMul` `0x423b20` 88% (the sum term order isn't steered
+      by the source), `SpineResidentManager::ProcessLink` 35% (a 0x10 larger frame).
 - [ ] LoadingScreen.cpp/frontend.cpp deep dive (a Sonnet worker; only frontend.cpp changed):
       exact: `FrontEnd::InitZones` 34% to exact (a pointer walk, no index),
       `CShopRoom::UpdateShopContext` 72% to exact (returns `int`, one `return Field;`).
