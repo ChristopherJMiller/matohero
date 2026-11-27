@@ -216,6 +216,16 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An uninverted loop head that every back-edge jumps to means the source had a real `goto`
+  to a label before the loop; a bare `for(;;)`/`while` gets inverted, its test duplicated
+  into a shared tail** (`ShaderCompilerParser::ProcessDirective` 35% to exact,
+  `LoadSourceLines` 38% to 64%).
+- **Base fields stored before the payload: the derived class's init list calls a base
+  constructor that sets them; body assignments store them after** (`ShaderNodeDefine`: 7
+  parser functions exact).
+- **A local array zeroed with one store then `rep stosd` is `int a[N] = {0}`, not `memset`**
+  (`EmitAttribute`). **A caller's `movsx eax, ax` after a call means the callee returns
+  `short`** (`Crc16Reverse`).
 - **A nu2api file can still need `#pragma optimize("p", on)` around a float-heavy function
   whose original spills every float assignment (`fstp [x]; fld [x]`)** (`GenericDebinfoDma
   TypeUpdate` 46% to 99.6%, `NuPartDrawBatch`).

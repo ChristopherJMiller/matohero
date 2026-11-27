@@ -3083,6 +3083,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Shader compiler deep dive, shader_*.cpp/nushader*.cpp (a Sonnet worker): exact:
+      `ProcessDirective` 35% (a `goto` to the loop head stops MSVC inverting the loop; the
+      `#include` name is `operator delete`d, as `HeapCopy` used `operator new`), `EndIf`,
+      `DefineMacro`, `AddDeclaration`, `UseDeclaration`, `UndefineMacro`,
+      `SetShowDefinitions`, `EmitDeclarations` (node constructors: `ShaderNode(int k) : kind(k),
+      next(0)` called first in each derived init list; the parser's `ArenaString` in
+      `ArenaCopyString`'s form). Raised: `EmitAttribute` 63% to 86%,
+      `ShaderRegisterComponents` 69% to 84% (not static), `LoadSourceLines` 38% to 64%,
+      `LoadInclude`, `ParseDeclaration`, `Expand`. Run with `--also` (the level renders).
+      Unsolved: the lexer's `table[c] >> 1 & 1` bit tests (ours folds to `test byte, 2`:
+      `IsNumericToken`, `Next`), `NuShaderObjectKeyGenerate3` 14% (an ebp/aligned frame ours
+      has and the original doesn't; four `k[0x19]` stores ours eliminates), `NuPCShaderLookup`
+      23%.
 - [ ] PC stencil/radar/debris deep dive (a Sonnet worker; none exact):
       `GenericDebinfoDmaTypeUpdate` 46% to 99.6% (debris_pc.c needs `#pragma optimize("p", on)`
       though nu2api builds without /Op; named spill temporaries), `NuPartDrawBatch` 19% to 57%,
