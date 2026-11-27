@@ -1715,7 +1715,7 @@ ACT(Idle) {
                 return 0;
             }
         }
-        if (processor->action_timer == 0.0f && mintime < maxtime) {
+        if (processor->action_timer == 0.0f && maxtime > mintime) {
             processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
             return 0;
         }
@@ -1969,10 +1969,10 @@ ACT(CirclePlayer) {
             if (processor->action_data1 & 4) {
                 ai->goalrange = NuVecXZDist(&ai->aipos, &aisys->player->ai->pathpos, &dp);
             }
-            if ((processor->action_data1 & 2) == 0) {
-                p = &aisys->player->ai->pathpos;
-            } else {
+            if (processor->action_data1 & 2) {
                 p = &aisys->player->ai->aipos;
+            } else {
+                p = &aisys->player->ai->pathpos;
             }
             pai = aisys->player->ai;
             AIMoveInstruction(ai, p, pai->mover, &pai->pathinfo, AIMOVE_CIRCLE, ai->goalrange);
@@ -2006,10 +2006,10 @@ ACT(CircleOpponent) {
                     ai->clockwise ^= 1;
                 // STRING: BIONICLE 0x5dacc8
                 } else if (NuStrICmp(params[i], "RANDOM") == 0) {
-                    if (NuRandFloat() >= 0.5f) {
-                        ai->clockwise = 1;
-                    } else {
+                    if (NuRandFloat() < 0.5f) {
                         ai->clockwise = 0;
+                    } else {
+                        ai->clockwise = 1;
                     }
                 } else if (NuStrICmp(params[i], "facing") == 0) {
                     processor->action_data1 |= 1;
@@ -2244,7 +2244,7 @@ ACT(FaceOpponent) {
                 i++;
             } while (i < nparams);
         }
-        if (processor->action_timer == 0.0f && mintime < maxtime) {
+        if (processor->action_timer == 0.0f && maxtime > mintime) {
             processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
         }
     }
@@ -2665,7 +2665,7 @@ ACT(GoToNode) {
         if (node != NULL) {
             dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
             AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
-            if (node->r2 <= dist) {
+            if (dist >= node->r2) {
                 return 0;
             }
         }

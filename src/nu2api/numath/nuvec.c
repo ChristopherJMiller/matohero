@@ -72,10 +72,12 @@ void NuVecRotateX(NUVEC *v, NUVEC *v0, NUANG a) {
     float c = NU_COS_LUT(a);
     float s = NU_SIN_LUT(a);
     float y = v0->y;
+    float t;
 
     v->x = v0->x;
     v->y = y * c - v0->z * s;
-    v->z = y * s + v0->z * c;
+    t = v0->z * c;
+    v->z = y * s + t;
 }
 
 // FUNCTION: BIONICLE 0x570460
@@ -94,9 +96,11 @@ void NuVecRotateZ(NUVEC *v, NUVEC *v0, NUANG a) {
     float c = NU_COS_LUT(a);
     float s = NU_SIN_LUT(a);
     float x = v0->x;
+    float t;
 
     v->x = x * c - v0->y * s;
-    v->y = x * s + v0->y * c;
+    t = v0->y * c;
+    v->y = x * s + t;
     v->z = v0->z;
 }
 

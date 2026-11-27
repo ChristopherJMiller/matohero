@@ -11,8 +11,6 @@ extern "C" {
 
 // FUNCTION: BIONICLE 0x5ae1a0
 HingeJoint::HingeJoint(RigidBody *A, RigidBody *B, VuVec &Point, VuVec &Axis) {
-    Previous = 0;
-    Next = 0;
     LinearErp = 1.5f;
     AngularErp = 0.8f;
     NumConstraints = 5;

@@ -48,9 +48,10 @@ void MeshGeom::CalculateExtents() {
 
 // FUNCTION: BIONICLE 0x5b01f0
 void MeshGeom::GetWorldTri(int Index, VuVec &A, VuVec &B, VuVec &C) {
-    NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[Index * 3]], (NUMTX *)Transform);
-    NuVecMtxTransform((NUVEC *)&B, (NUVEC *)&Verts[Indeces[Index * 3 + 1]], (NUMTX *)Transform);
-    NuVecMtxTransform((NUVEC *)&C, (NUVEC *)&Verts[Indeces[Index * 3 + 2]], (NUMTX *)Transform);
+    int i3 = Index * 3;
+    NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[i3]], (NUMTX *)Transform);
+    NuVecMtxTransform((NUVEC *)&B, (NUVEC *)&Verts[Indeces[i3 + 1]], (NUMTX *)Transform);
+    NuVecMtxTransform((NUVEC *)&C, (NUVEC *)&Verts[Indeces[i3 + 2]], (NUMTX *)Transform);
 }
 
 /* Folded with CapsuleGeom::UpdateMinMax (0x5aa2f0, defined in CapsuleGeom.cpp). */

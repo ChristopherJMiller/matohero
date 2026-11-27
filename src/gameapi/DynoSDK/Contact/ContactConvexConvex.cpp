@@ -157,8 +157,8 @@ void GetManifoldConvex(ContactPoint2 *&Manifold, GjkConvex &A, GjkConvex &B) {
     float PenDepth = GjkConvex::PenDepth(A, B, FeatureA.Cp, FeatureB.Cp, Normal) - 0.001f;
     if (!(PenDepth <= 0.0f)) {
         VuVec MinusNorm = -Normal;
-        Normal.w = FeatureB.Cp.z * Normal.z + FeatureB.Cp.y * Normal.y + FeatureB.Cp.x * Normal.x;
-        MinusNorm.w = FeatureA.Cp.z * MinusNorm.z + FeatureA.Cp.y * MinusNorm.y + FeatureA.Cp.x * MinusNorm.x;
+        Normal.w = FeatureB.Cp.x * Normal.x + FeatureB.Cp.y * Normal.y + FeatureB.Cp.z * Normal.z;
+        MinusNorm.w = FeatureA.Cp.x * MinusNorm.x + FeatureA.Cp.y * MinusNorm.y + FeatureA.Cp.z * MinusNorm.z;
         A.SupportFeature(Normal, FeatureA);
         B.SupportFeature(MinusNorm, FeatureB);
         ClipFeatures(Manifold, &FeatureA, &FeatureB, Normal, PenDepth);

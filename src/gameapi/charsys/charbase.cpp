@@ -1396,8 +1396,8 @@ static void xActiveLayers(NUFPAR *fp) {
     }
     pCharAnimLayers = &cur_char_def->animlayer_base[cur_anim_entry->layers];
     ReadLayers(fp, pCharAnimLayers);
-    cur_anim_entry->layer_cnt++;
     char_anim_layer_cnt++;
+    cur_anim_entry->layer_cnt++;
     cur_char_def->animlayer_cnt++;
 }
 
@@ -1417,8 +1417,8 @@ static void xActiveLayersMaskOn(NUFPAR *fp) {
     }
     pCharAnimLayers = &cur_char_def->animlayer_base[cur_anim_entry->layers_on];
     ReadLayers(fp, pCharAnimLayers);
-    cur_anim_entry->layer_on_cnt++;
     char_anim_layer_cnt++;
+    cur_anim_entry->layer_on_cnt++;
     cur_char_def->animlayer_cnt++;
 }
 
@@ -1438,8 +1438,8 @@ static void xActiveLayersMaskOff(NUFPAR *fp) {
     }
     pCharAnimLayers = &cur_char_def->animlayer_base[cur_anim_entry->layers_off];
     ReadLayers(fp, pCharAnimLayers);
-    cur_anim_entry->layer_off_cnt++;
     char_anim_layer_cnt++;
+    cur_anim_entry->layer_off_cnt++;
     cur_char_def->animlayer_cnt++;
 }
 

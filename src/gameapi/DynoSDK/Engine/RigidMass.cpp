@@ -270,11 +270,13 @@ void RigidMass::IntegratePosition(float dt) {
 // FUNCTION: BIONICLE 0x5a1070
 void RigidMass::SetTransform(VuMtx *T) {
     MtxToQuat(T, &Rotation);
-    WorldCom.x = T->m[2][0] * LocalCom.z + T->m[1][0] * LocalCom.y + LocalCom.x * T->m[0][0];
-    WorldCom.y = T->m[2][1] * LocalCom.z + T->m[1][1] * LocalCom.y + T->m[0][1] * LocalCom.x;
+    float x = T->m[2][0] * LocalCom.z + T->m[1][0] * LocalCom.y + LocalCom.x * T->m[0][0];
+    float y = T->m[2][1] * LocalCom.z + T->m[1][1] * LocalCom.y + T->m[0][1] * LocalCom.x;
     WorldCom.z = T->m[2][2] * LocalCom.z + T->m[1][2] * LocalCom.y + T->m[0][2] * LocalCom.x;
-    WorldCom.x = WorldCom.x + T->m[3][0];
-    WorldCom.y = WorldCom.y + T->m[3][1];
+    WorldCom.x = x;
+    WorldCom.y = y;
+    WorldCom.x = x + T->m[3][0];
+    WorldCom.y = y + T->m[3][1];
     WorldCom.z = T->m[3][2] + WorldCom.z;
 }
 
@@ -405,9 +407,9 @@ void RigidMass::ApplyImpulseForce(VuVec &Force, VuVec &WorldPoint) {
     NuVecCross((NUVEC *)&Imp, (NUVEC *)&Force, (NUVEC *)&r);
     CalculateWorldInertia(WI);
     VuVec a;
-    a.z = Imp.z * WI.m[2][2] + Imp.y * WI.m[1][2] + Imp.x * WI.m[0][2];
-    a.x = Imp.z * WI.m[2][0] + Imp.y * WI.m[1][0] + Imp.x * WI.m[0][0];
-    a.y = Imp.z * WI.m[2][1] + Imp.y * WI.m[1][1] + Imp.x * WI.m[0][1];
+    a.z = Imp.x * WI.m[0][2] + Imp.y * WI.m[1][2] + Imp.z * WI.m[2][2];
+    a.x = Imp.x * WI.m[0][0] + Imp.y * WI.m[1][0] + Imp.z * WI.m[2][0];
+    a.y = Imp.x * WI.m[0][1] + Imp.y * WI.m[1][1] + Imp.z * WI.m[2][1];
     Add3(AngularVelocity, a);
 }
 

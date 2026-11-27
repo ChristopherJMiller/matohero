@@ -210,15 +210,18 @@ void NuMtxRotateZ(NUMTX *m, NUANG a) {
     float m10 = m->_10;
     float m20 = m->_20;
     float m30 = m->_30;
+    float t;
 
     m->_00 = m00 * cosx - m->_01 * sinx;
     m->_01 = m00 * sinx + m->_01 * cosx;
     m->_10 = m10 * cosx - m->_11 * sinx;
     m->_11 = m10 * sinx + m->_11 * cosx;
     m->_20 = m20 * cosx - m->_21 * sinx;
-    m->_21 = m20 * sinx + m->_21 * cosx;
+    t = m20 * sinx;
+    m->_21 = t + m->_21 * cosx;
     m->_30 = m30 * cosx - m->_31 * sinx;
-    m->_31 = m30 * sinx + m->_31 * cosx;
+    t = m->_31 * cosx;
+    m->_31 = m30 * sinx + t;
 }
 
 // FUNCTION: BIONICLE 0x56ea00
