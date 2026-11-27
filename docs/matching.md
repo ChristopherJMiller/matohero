@@ -230,6 +230,20 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **A dead test (`nparams < 1 ||` where `!on` already covers it, `nparams > 0 &&` where
+  `Name != NULL` implies it) adds weight to its variable; dropping it swapped the registers**
+  (`Action_SetGlass`, `Action_ResetPuzzle` exact). **A `static` helper returning a struct that
+  ours calls and the original inlines needs `static __inline`** (`CrossVec`:
+  `AddDynamicSplineCreature` 61% to 99%). **`z = (int)(a * 16.0f / b); z++` becomes
+  `1 - (int)(a * -16.0f / b)`; a float temporary first (`t = a * 16.0f / b; z = (int)t; z++`)
+  gives `inc eax`** (`IndexLights`). **A switch table starting at 0 (`cmp eax, N; ja`, no
+  `lea ecx, [eax-1]`) has an explicit `case 0:`** (`charbaseInit`). **A 1-bit `!b` compiled as
+  `-1 - bit` is `1 - b`** (`Action_SetGlass`).
+- **Fake match, used once: `char *&to = *(char **)&init;` puts a local in a dead parameter's slot,
+  where the original's MSVC reused it** (`Action_RenameShootableIfTriggered` 62% to 82%; safe only
+  while the parameter is dead and 4 bytes wide; the same on a loop counter in `Action_SetHealth`
+  was enregistered anyway). **`RegisterBaseTypes` naming `SerialiseInt` for Short/Float/Enum is
+  the linker folding identical functions, not source.**
 - **An element pointer into a loop-indexed table (`VuMtx *Spine = &Parent->Toy.SpineJointsMtx[JIndx];`)
   lets MSVC strength-reduce the table as the original does** (`SpineResidentManager::RenderCharInst`
   54% to 95.6%). Where the original loads an element once and reloads after a call, use the

@@ -133,7 +133,10 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    (`SpineResidentManager::RenderCharInst` 54% to 95.6%, `PickupManager::Slot30` 62% to 80%,
    `ProcessBullets`, `TerrainCharacter::Move`), one a wrong-member bug
    (`FPSPlayer::ProcessTarget` read `TargetMtx` for `PreZoomCameraMtx`), most false hits
-   (struct copies, call arguments, register ranking).
+   (struct copies, call arguments, register ranking). Register pass 4 (31): `Action_ResetPuzzle`,
+   `Action_SetGlass` exact, `AddDynamicSplineCreature` 61% to 99% and four more raised; the
+   rotation lists are now worked through (the rule explained about 1 in 3; the rest are hidden
+   weight, a hoisted constant against a hot variable, or structural).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

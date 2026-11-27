@@ -2078,7 +2078,7 @@ GAMEACT(RenameShootableIfTriggered) {
     int i;
     char *c;
     char *from;
-    char *&to = *(char **)&init;
+    char *&to = *(char **)&init; /* the original keeps `to` in the dead `init` slot */
     SHOOTABLE *shoot;
 
     if (init) {
