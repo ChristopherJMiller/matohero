@@ -140,11 +140,11 @@ void SpecialObject::RenderAt(NUMTX *Draw) {
 }
 
 // FUNCTION: BIONICLE 0x5024b0
-SceneObjectHelper::SceneObjectHelper() throw() {
+SceneObjectHelper::SceneObjectHelper() {
 }
 
 // FUNCTION: BIONICLE 0x5024e0
-SceneObjectHelper::~SceneObjectHelper() throw() {
+SceneObjectHelper::~SceneObjectHelper() {
 }
 
 // SYNTHETIC: BIONICLE 0x5024f0

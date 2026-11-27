@@ -288,8 +288,8 @@ public:
     SpecialObject obj;
     int NextId;
 
-    SceneObjectHelper() throw();
-    virtual ~SceneObjectHelper() throw();
+    SceneObjectHelper();
+    virtual ~SceneObjectHelper();
     virtual int GetNumObjects();
     virtual void *GetNextObject(void *Object);
     virtual void *CreateObject();

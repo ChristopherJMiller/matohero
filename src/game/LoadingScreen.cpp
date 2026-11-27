@@ -259,7 +259,10 @@ extern VuVecData v100;
 extern VuVecData v010;
 extern VuVecData v001;
 
-/* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
+/* VuVec::Magnitude as the out-of-line function (player.cpp, 0x48e980). */
+float VuVecMagOut(VuVec *v);
+
+/* VuVec::Magnitude, inlined (SSE inline assembly on PC); NewStatusSilverCanisters::SubProcess expands it. */
 __inline float VuVecLength(VuVec *v) {
     float result;
 
@@ -1604,7 +1607,7 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
             Rel.x = GridMtx[SubCanisterId].m[3][0] - SubCanisterMtx.m[3][0];
             Rel.y = GridMtx[SubCanisterId].m[3][1] - SubCanisterMtx.m[3][1];
             Rel.z = GridMtx[SubCanisterId].m[3][2] - SubCanisterMtx.m[3][2];
-            fMag = VuVecLength(&Rel);
+            fMag = VuVecMagOut(&Rel);
             if (fMag != 0.0f) {
                 s = 1.0f / fMag;
                 Dir.x = Rel.x * s;
@@ -2333,7 +2336,7 @@ int NewStatusAchievements::SubProcess(int SkipNow) {
             Rel.x = p[0] - SubAchievementMtx.m[3][0];
             Rel.y = p[1] - SubAchievementMtx.m[3][1];
             Rel.z = p[2] - SubAchievementMtx.m[3][2];
-            fMag = VuVecLength(&Rel);
+            fMag = VuVecMagOut(&Rel);
             if (fMag != 0.0f) {
                 s = 1.0f / fMag;
                 Dir.x = Rel.x * s;

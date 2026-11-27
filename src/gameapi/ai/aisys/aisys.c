@@ -2088,7 +2088,7 @@ typedef int AIFORMATIONMOVEFN(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJ
 
 /* Turn the group around at the end of a connection: every row about-faces and the
  * leader becomes the first living member from the other end (name ours). */
-static __inline void AIGroupReverse(AIGROUP *group) {
+static __forceinline void AIGroupReverse(AIGROUP *group) {
     int i;
     APIOBJECT *member;
 
@@ -2120,7 +2120,7 @@ static __inline void AIGroupReverse(AIGROUP *group) {
 
 /* Swing a row's heading towards the way it is going and step it forward at the
  * leader's speed (name ours). */
-static __inline void AIRowStep(AIGROUP *group, AIROW *row, APIOBJECT *leader) {
+static __forceinline void AIRowStep(AIGROUP *group, AIROW *row, APIOBJECT *leader) {
     NUANG angto;
     NUANG angdiff;
     NUVEC dp;
@@ -2148,7 +2148,7 @@ static __inline void AIRowStep(AIGROUP *group, AIROW *row, APIOBJECT *leader) {
 }
 
 /* Work out which way a row turns from its connection onto the next one (name ours). */
-static __inline void AIRowSetTurn(AIROW *row) {
+static __forceinline void AIRowSetTurn(AIROW *row) {
     NUANG angfrom;
     NUANG angto;
     NUANG angdiff;
@@ -2311,9 +2311,10 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
                 }
             }
         } else {
-            row->nextcnx = leadrow->pathinfo.cnx;
             if (row->pathinfo.cnx == leadrow->pathinfo.cnx) {
                 row->nextcnx = leadrow->nextcnx;
+            } else {
+                row->nextcnx = leadrow->pathinfo.cnx;
             }
         }
         if (row->nextcnx != NULL && row->nextcnx->flags[row->nextcnx->ix[0] != fromnodeix] == 0) {

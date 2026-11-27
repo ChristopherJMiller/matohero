@@ -7308,24 +7308,8 @@ static float MinDistance = 10.0f;
 
 extern float CALCPOW_0_02f;
 
-/* VuVec::Magnitude, inlined (SSE inline assembly on PC); the original calls an out-of-line copy. */
-__inline float VuVecLength(VuVec *v) {
-    float result;
-
-    __asm {
-        mov eax, v
-        movaps xmm0, [eax]
-        mulps xmm0, xmm0
-        movaps xmm1, xmm0
-        shufps xmm1, xmm1, 0x55
-        addss xmm0, xmm1
-        movhlps xmm1, xmm0
-        addss xmm0, xmm1
-        sqrtss xmm0, xmm0
-        movss result, xmm0
-    }
-    return result;
-}
+/* VuVec::Magnitude as the out-of-line function (player.cpp, 0x48e980). */
+float VuVecMagOut(VuVec *v);
 
 /* VuVec::operator-, inlined here by the original. */
 static __forceinline VuVec VuVecSub(const VuVec &a, const VuVec &b) {
@@ -7373,7 +7357,7 @@ void GUI_DrawHealthBar(GUIWindow *caller, GUINamed *param) {
             Distance.x -= DAT_00652cbc->Pos.x;
             Distance.y -= DAT_00652cbc->Pos.y;
             Distance.z -= DAT_00652cbc->Pos.z;
-            ScaleDistance = VuVecLength(&Distance);
+            ScaleDistance = VuVecMagOut(&Distance);
             if (ScaleDistance < MinDistance) {
                 ScaleDistance = 1.0f;
             } else if (ScaleDistance >= MinDistance && ScaleDistance <= MaxDistance) {
