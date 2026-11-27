@@ -4609,12 +4609,11 @@ GAMEACT(ChargeAttack) {
     float &charge_time = processor->action_data4;
     float &quit_time = processor->action_data5;
     int finished = 0;
-    VuVec dv;
-    VuVec pos;
     Creature *opponent;
     float range;
 
     if (init) {
+        VuVec dv;
         if (ai->opponent != NULL && ai->opponent->ai != NULL && ai->opponent->objptr != NULL) {
             opponent = (Creature *)ai->opponent->objptr;
             dv = TC_ROW(TERRCHAR(opponent), 3) - TC_ROW(TERRCHAR(cr), 3);
@@ -4624,6 +4623,7 @@ GAMEACT(ChargeAttack) {
             dv = TC_ROW(TERRCHAR(cr), 2);
         }
         range = cr->cdata->ChargeAttack.Range;
+        VuVec pos;
         pos = dv * range + TC_ROW(TERRCHAR(cr), 3);
         target_pos = *(NUVEC *)&pos;
         charge_time = Game.LevelTime + cr->cdata->ChargeAttack.PauseTime;
@@ -4634,10 +4634,12 @@ GAMEACT(ChargeAttack) {
         cr->AnimQueue.PushState(cr->cdata->ChargeAttack.Anim1, 0xb, 0, 1.0f, 10);
         ai->facepos = &target_pos;
     } else {
-        dv.x = target_pos.x - TC_ROW(TERRCHAR(cr), 3).x;
-        dv.y = target_pos.y - TC_ROW(TERRCHAR(cr), 3).y;
-        dv.z = target_pos.z - TC_ROW(TERRCHAR(cr), 3).z;
-        if (0.0f < dv.x * TC_ROW(TERRCHAR(cr), 2).x + dv.y * TC_ROW(TERRCHAR(cr), 2).y + dv.z * TC_ROW(TERRCHAR(cr), 2).z || quit_time < Game.LevelTime) {
+        VuVec dv;
+        dv.x = target_pos.x;
+        dv.y = target_pos.y;
+        dv.z = target_pos.z;
+        dv = dv - TC_ROW(TERRCHAR(cr), 3);
+        if (0.0f < dv.x * TC_ROW(TERRCHAR(cr), 2).x + dv.y * TC_ROW(TERRCHAR(cr), 2).y + dv.z * TC_ROW(TERRCHAR(cr), 2).z || Game.LevelTime > quit_time) {
             finished = 1;
         } else {
             cr->AnimQueue.PushState(cr->cdata->ChargeAttack.Anim2, 0xb, 0, 1.0f, 10);
@@ -4650,7 +4652,10 @@ GAMEACT(ChargeAttack) {
         finished = 1;
     }
     if (Game.GenFlags[12] != 0) {
-        pos = VuVec(target_pos.x, target_pos.y, target_pos.z);
+        VuVec pos;
+        pos.x = target_pos.x;
+        pos.y = target_pos.y;
+        pos.z = target_pos.z;
         DrawDebugSphere3(&pos, 1.0f, NuRandInt(), 0, 2, 2500.0f);
     }
     return finished;

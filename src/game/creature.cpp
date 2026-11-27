@@ -3746,6 +3746,7 @@ struct PATHINFO24 {
 // FUNCTION: BIONICLE 0x40cc50
 void Creature::ChooseOpponent() {
     unsigned __int64 bit;
+    unsigned __int64 known;
     VuVec dv;
     Creature *other;
     Creature *nearest = NULL;
@@ -3778,18 +3779,19 @@ void Creature::ChooseOpponent() {
         if ((others[ix]->ApiFlags & 0x1000) != 0 && others[ix]->ApiDead == 0 && Constracting == 0 && (TeamId != others[ix]->TeamId || SeekingVengeance != 0 || (cdata->AbilityTarget != 0 && others[ix]->cdata->AbilityTarget != 0 && others[ix]->Constracting != 0))) {
             dist = VuVecDist((VuVec *)&TERRCHAR(this).Mtx.m[3][0], (VuVec *)&TERRCHAR(others[ix]).Mtx.m[3][0], &dv);
             bit = (unsigned __int64)1 << others[ix]->m_id;
-            if ((m_KnowsAbout & (bit)) != 0) {
-                if (dist < cdata->VIEWDISTANCE) {
+            known = m_KnowsAbout;
+            if ((known & bit) != 0) {
+                if (dist >= cdata->VIEWDISTANCE) {
+                    m_KnowsAbout = known & ~bit;
+                } else {
                     if ((ai_flags & 0x20000) == 0 || theCreatureManager->GotLOS(this, others[ix]) != 0) {
                         OpponentLOSTime = Game.LevelTime;
                     } else if (Game.LevelTime - 15.0f > OpponentLOSTime) {
-                        m_KnowsAbout &= ~(bit);
+                        m_KnowsAbout = known & ~bit;
                     }
-                } else {
-                    m_KnowsAbout &= ~(bit);
                 }
             } else if (((ai_flags & 0x20000) == 0 || theCreatureManager->GotLOS(this, others[ix]) != 0) && CanSeeOpponent(others[ix], dist, dv) != 0) {
-                m_KnowsAbout |= bit;
+                m_KnowsAbout = known | bit;
                 OpponentLOSTime = Game.LevelTime;
             }
             if ((m_KnowsAbout & ((unsigned __int64)1 << others[ix]->m_id)) != 0) {

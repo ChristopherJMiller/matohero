@@ -2397,9 +2397,6 @@ void FPSPlayer::Render(int Flags) {
     NUMTL *FaceMtl;
     NUMTL *ToyMtl;
     int i;
-    VuVec P;
-    VuVec D;
-    VuVec Q;
     float f;
 
     Rtl = &TheDownloadManager->Toy.RtlLights;
@@ -2506,6 +2503,8 @@ void FPSPlayer::Render(int Flags) {
         TerrChar()->Body->RenderGeoms();
     }
     if (Game.GenFlags[0x32] != 0) {
+        VuVec P;
+        VuVec D;
         TerrChar()->Render();
         P = Pos;
         D = *(VuVec *)((char *)this + 0x880);
@@ -2516,11 +2515,14 @@ void FPSPlayer::Render(int Flags) {
         DrawDebugSeg(&P, &D, NuRandInt(), 1, 2, 2500.0f);
     }
     if (Game.GenFlags[0x3a] != 0) {
+        VuVec P;
+        VuVec Q;
         P = Pos;
         Q = Pos - *(VuVec *)((char *)this + 0x6d0) * 2.0f;
         DrawDebugSeg(&P, &Q, 0x80808080, 1, 2, 2500.0f);
     }
     if (Game.GenFlags[0x3b] != 0) {
+        VuVec P;
         P.x = *(float *)((char *)this + 0x2c0);
         P.y = *(float *)((char *)this + 0x2c4);
         P.z = *(float *)((char *)this + 0x2c8);

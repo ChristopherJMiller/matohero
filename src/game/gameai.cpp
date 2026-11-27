@@ -1401,7 +1401,6 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
     Creature *cr;
     VuVec facedir;
     VuVec jumpdir;
-    VuVec topos;
     float fDot;
     float dx;
     float dz;
@@ -1491,10 +1490,10 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
             facedir.x = TERRCHAR(cr).Mtx.m[2][0];
             facedir.y = 0.0f;
             facedir.z = TERRCHAR(cr).Mtx.m[2][2];
-            topos.x = tonode->p.x;
-            topos.y = tonode->p.y;
-            topos.z = tonode->p.z;
-            jumpdir = cr->GetPos() - topos;
+            jumpdir.x = tonode->p.x;
+            jumpdir.y = tonode->p.y;
+            jumpdir.z = tonode->p.z;
+            jumpdir = cr->GetPos() - jumpdir;
             jumpdir.y = 0.0f;
             jumpdir.Normalise();
             fDot = jumpdir.x * facedir.x + jumpdir.z * facedir.z + jumpdir.y * facedir.y;
