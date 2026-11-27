@@ -176,6 +176,9 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `RahkshiProcess`, swapped against the original's jump table; `DynoTri::SphereCast` cast the
    first region's sphere at `Verts[0]`, the original at `Verts[1]`, 18% to 30%), one on a
    branch (item 1), the rest pairing artifacts with identical call sequences.
+   Slot pass 2 (40, ~15 reached; the PS2 locals first): `Action_ChargeAttack` 64% to 92%,
+   `Creature::ChooseOpponent` 71% to 87%, `PreparingForSpecialMove`, `FPSPlayer::Render`,
+   `PCRndrBloom` raised; the PS2's block scopes pointed at the cause in 4 of 5.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

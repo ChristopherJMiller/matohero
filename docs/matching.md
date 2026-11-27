@@ -230,6 +230,14 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **Follow the PS2 locals' block scopes: a `VuVec` the PS2 declares in two sibling blocks is two
+  block-local declarations; one function-level variable costs a temporary slot for every
+  inlined `operator*`/`operator+` result** (`Action_ChargeAttack` frame 0x54 to the original's
+  0x34, 64% to 92%; `FPSPlayer::Render`'s debug-draw vectors; `PCRndrBloom`'s pre-loop arrays).
+  **Declare then assign (`VuVec pos; pos = a * s + b;`): an initialising declaration builds in
+  place and loses the original's return-buffer copy.** **`mov [esp+N], ecx; mov [esp+N+4], edx`
+  after loading a 64-bit member is a local copy of it** (`unsigned __int64 known =
+  m_KnowsAbout;`: `Creature::ChooseOpponent` 71% to 87%).
 - **A call-target mismatch in a verbose diff is usually a pairing artifact: list both sides'
   `call` sequences in order first** (12 of 15 checked were identical sequences). Fewer call
   sites in ours with the same targets means ours cross-jumped identical tails (a switch's
