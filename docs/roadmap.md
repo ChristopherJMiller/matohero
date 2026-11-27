@@ -3109,6 +3109,32 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] gameaiscript.cpp deep dive (a Sonnet worker): 10 exact (`Action_SetEvent` 16% to exact,
+      `Shockwave`, `SetVelocity`, `SetCollision`, `SetRadarBlip`, `ResetCutscene`,
+      `SpecialObject`, `OverrideRunSpeed`, `SetOnHitFrequency`, `GetSpline`), ~40 raised
+      (`CreatureSet` 53% to 97%, `VisorakAttackShort` 48% to 85%, `JumpToGoalPos` 26% to 69%,
+      `JumpAttack` 25% to 63%, `SetMinHealth` 41% to 76%, `HideFromPlayer` 38% to 65%...).
+      Shared causes: the original advances the `NuStrIStr` result in place
+      (`c += NuStrLen("x=")`, per site); `return 1;` at the end of the `if (ai)` block (per
+      function); ~25 missing `// STRING:` markers (one literal differed: `StrafeAttack`
+      searches `"times"`); block order. Logic bugs fixed: `SetMinHealth`'s `percent=` is a
+      fraction of `MaxHealth`; `Shockwave` runs only on `init`; `CreatureSet` uses
+      `NuStrRChr`; `JumpToGoalPos`/`JumpAttack` had the wrong body (the original builds and
+      normalises a direction inline with `sqrtss`: a `VUVEC_LENGTH` asm macro). Run with
+      `--also Action_` (every action, 5653 hooked): the level renders. Notes: `FloorF`
+      `0x43cb40` differs only by the callee's name (src/library.h's `floor` entry is
+      ambiguous); `"clockwise"` `0x5cc4c0` is its own literal in the original, pooled into
+      `"anticlockwise"` in ours (`SpinAround`). Not reached: `FollowSpline3d`,
+      `GetBoomerangTarget`, `SetVezon`, `CanReachPlayer`, `RoodakaMove`, `BohrokLaunch`.
+- [ ] creature.cpp deep dive (a Sonnet worker; none exact): `Creature::Render` 58% to 89%,
+      `UpdateAnimState` 55% to 88%, `GenerateLegoParts` 28% to 77%, `ProcessBegin` 30% to
+      60%, `ChooseOpponent` 62% to 71%, `CheckFeetInWater`. Shared: the original inlines
+      `NuMtxCopy` (16 unrolled moves) in some callers and calls it in others
+      (`NuMtxCopyInline`; `UpdateTerrChar` and the constructor keep the call). Bug fixed:
+      `GenerateLegoParts`' final-boss mask drop uses `FinalBossPositions[1]`. Unsolved: a
+      by-value `VuVec` return assigned to a member is passed the member's address as the
+      return slot in the original (`GetFootMtx` 32%, `ProcessBegin`, `UpdateTerrChar`);
+      MSVC 7.1 always uses a temp for an assignment. `NewDefaultMove` 48% (registers).
 - [ ] player.cpp deep dive (a Sonnet worker): exact: `FPSPlayer::GetPredictedPosition` 53% to
       exact (the original inlines `VuVec` `operator*`/`+` there: `static __forceinline`
       copies), `ResetToMtx` 91% to exact (no local sub-object pointer). Raised:

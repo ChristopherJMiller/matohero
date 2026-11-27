@@ -216,6 +216,18 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`c += NuStrLen("x="); f(c);` where the original adds in place (`add esi, eax; push esi`);
+  `f(c + NuStrLen("x="))` gives `add eax, esi`** (`Action_SetEvent` 16% to exact; per site).
+- **A raw `push 0x5cxxxx` on the original's side is a string literal without a `// STRING:`
+  marker: read it from the exe** (it can differ from ours: `StrafeAttack` searches `"times"`).
+- **A function that first tests the `init` argument with nothing loaded before has its whole
+  body under `if (init)`** (`Action_Shockwave`: ours ran every frame).
+- **`float pct = f(); (int)(pct * (float)x)` gives `fild; fmul st(1)`; inline it gives
+  `fimul`** (`Action_SetMinHealth`).
+- **`int c = NuRandInt(); draw(..., c, ...)` calls before the constant pushes, as the
+  original does; `draw(..., NuRandInt(), ...)` pushes first** (`Creature::Render`).
+- **Copy a `NUVEC` member into a `VuVec` local as `*(NUVEC *)&p = member;`** (one register
+  pointer, three moves), not three float assignments (`Creature::Render`).
 - **`if (a || b) {S}` vs the original's second compare jumping back into S: write
   `if (a) {S} else if (b) {S}` with S duplicated; MSVC cross-jumps the copies**
   (`FPSPlayer::ProcessRecoil` 59% to 98%, `ProcessHealthPulse`).
