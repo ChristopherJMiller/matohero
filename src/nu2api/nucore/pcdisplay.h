@@ -229,4 +229,7 @@ struct PCEFFECT {
 
 extern PCEFFECT pc_effects[10];
 
+extern "C" int pc_intel_extreme_graphics; /* pcapi.cpp: Intel chips get a simpler bloom */
+extern IDirect3DTexture9 *pc_white_texture; /* d3dCalls.cpp: PC\\white.bmp */
+
 #endif

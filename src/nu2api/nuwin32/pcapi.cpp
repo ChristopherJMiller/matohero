@@ -4935,8 +4935,10 @@ extern "C" void PCShutdownRender(void) {
 }
 
 /* The Intel Extreme Graphics chips (82865G, 82852/855GM, 82845G, 82830M; name ours). */
+extern "C" {
 // GLOBAL: BIONICLE 0x3513e44
 int pc_intel_extreme_graphics;
+}
 
 /* Picks the shader model: the configured one (config value 0x13) if the card has it, else
  * the best the card has, written back to nuconfig.txt. A card without pixel shaders 1.1

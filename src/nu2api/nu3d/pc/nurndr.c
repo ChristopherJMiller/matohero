@@ -518,6 +518,108 @@ int NuHGobjRndr(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers) {
     return NuHGobjRndrMtxDwa(hgobj, wm, nlayers, layers, mtx_array, NULL, 0);
 }
 
+/* The bloom's material (a full-screen additive quad of the blurred frame; made on first use). */
+// GLOBAL: BIONICLE 0x337a364
+NUMTL *nurndr_bloom_mtl;
+
+/* The screen rectangle the bloom quad covers: x, y, width, height (names ours). */
+// GLOBAL: BIONICLE 0x616a7c
+float nurndr_bloom_rect[4] = {0.0f, 0.0f, 640.0f, 224.0f};
+
+void NuEmptyFolded();
+
+/* Draws the frame's bloom: blurs the frame down through the bloom targets (PCRndrBloom,
+ * whose high-pass level is threshold), then adds the last target back over the screen with
+ * a strength between 0 and 1 (name ours). */
+// FUNCTION: BIONICLE 0x53d300
+void NuRndrBloom(float threshold, float strength) {
+    int alpha;
+    unsigned int col;
+    float fa;
+    float s;
+    unsigned int state_zwrite;
+    unsigned int state_zenable;
+    unsigned int state_stencil;
+    NUMTL *mtl;
+
+    s = strength * 0.6f;
+    if (threshold > 0.0f) {
+        if (threshold >= 1.0f) {
+            threshold = 1.0f;
+        }
+    } else {
+        threshold = 0.0f;
+    }
+    fa = 0.0f;
+    if (s > 0.0f) {
+        fa = s;
+        if (s >= 1.0f) {
+            fa = 1.0f;
+        }
+    }
+    fa = fa * 255.0f;
+    alpha = (int)fa;
+    d3dGetRenderState(14, &state_zwrite);
+    d3dGetRenderState(7, &state_zenable);
+    d3dGetRenderState(0x34, &state_stencil);
+    PCRndrBloom(threshold);
+    if (nurndr_bloom_mtl == NULL) {
+        mtl = NuMtlCreate(1);
+        mtl->attrib.utc = 1;
+        mtl->attrib.vtc = 1;
+        nurndr_bloom_mtl = mtl;
+        if (pc_intel_extreme_graphics == 0) {
+            mtl->attrib.alpha = 2;
+            mtl->tid = (short)pc_bloom_rt[3];
+        } else {
+            fa = fa * (1.0f / 127.5f);
+            mtl->attrib.alpha = 13;
+            mtl->diffuse.b = 1.0f;
+            mtl->diffuse.g = 1.0f;
+            mtl->diffuse.r = 1.0f;
+            if (fa >= 1.0f) {
+                fa = 1.0f;
+            }
+            mtl->alpha = fa;
+            mtl->tid = (short)pc_bloom_rt[4];
+        }
+        mtl->attrib.zmode = 3;
+        mtl->attrib.atst = 1;
+        mtl->attrib.sortpri = 0;
+        NuMtlUpdate(mtl);
+    }
+    nurndr_inscene = 1;
+    nurndr_unk_337a2c4 = 0;
+    PCBeginScene(1);
+    NuRndrBegin2d(4, 7, nurndr_bloom_mtl);
+    col = (alpha << 24) | 0xffffff;
+    NuRndrVtxCol2d(col);
+    if (pc_intel_extreme_graphics != 0) {
+        if (!nurndrq_skip2d) {
+            ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[0] = 0.0f;
+            ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[1] = 0.0f;
+        }
+    } else {
+        if (!nurndrq_skip2d) {
+            ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[0] = 0.03125f;
+            ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[1] = 0.03125f;
+        }
+    }
+    NuRndrAddVtx2d(nurndr_bloom_rect[0], nurndr_bloom_rect[1]);
+    NuRndrVtxCol2d(col);
+    if (!nurndrq_skip2d) {
+        ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[0] = 1.0f;
+        ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[1] = 1.0f;
+    }
+    NuRndrAddVtx2d(nurndr_bloom_rect[2] + nurndr_bloom_rect[0], nurndr_bloom_rect[3] + nurndr_bloom_rect[1]);
+    NuRndrEnd2d();
+    NuEmptyFolded();
+    NuRndrEndScene();
+    d3dSetRenderState(7, state_zenable);
+    d3dSetRenderState(14, state_zwrite);
+    d3dSetRenderState(0x34, state_stencil);
+}
+
 // FUNCTION: BIONICLE 0x53d640
 void NuCameraSet(NUCAMERA *camera) {
     NuCameraSetEx(camera, 0);

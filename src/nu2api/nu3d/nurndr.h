@@ -54,6 +54,11 @@ void d3dCreateVertexBuffer(unsigned int length, unsigned long usage, unsigned lo
 void d3dVBLock(unsigned int offset, unsigned int size, void **data, unsigned long flags, void *vb);
 void d3dVBUnlock(void *vb);
 int PCBeginScene(int target);
+
+/* pc/nurndritem.cpp: the bloom's render targets (texture ids) and its drawing (names ours). */
+extern int pc_bloom_rt[5];
+extern int pc_intel_extreme_graphics; /* nuwin32/pcapi.cpp */
+void PCRndrBloom(float threshold);
 void *PCGetGpuRecord(void);
 
 /* The PC renderer (pc/nurndr.c, and stubs for its callees; names ours where the PS2 has
