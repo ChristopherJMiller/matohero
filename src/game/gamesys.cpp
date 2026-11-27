@@ -1164,11 +1164,11 @@ static void SliderLevelCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned int b
 /* The completion of each level of a set (the item's uval is the set). */
 // FUNCTION: BIONICLE 0x44d950
 static void LevelSetSelectedCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    EDUIMENU *sub;
+    EDUIMENU *SubMenu;
     int i;
-    int id;
-    int count;
-    char buf[0x40];
+    int CompId;
+    int Count;
+    char Name[0x40];
 
     LevelSetFrom = Game.LevelsAvailable->LevelSet[item->uval].Indx;
     if (item->uval + 1 < 30 && Game.LevelsAvailable->LevelSet[item->uval + 1].Name != NULL) {
@@ -1177,25 +1177,25 @@ static void LevelSetSelectedCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned 
         LevelSetTo = Game.LevelsAvailable->NumLevelsAvail;
     }
     // STRING: BIONICLE 0x5cca8c
-    sub = eduiMenuCreate(menu->x + 10, 30, 200, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Rank Level Completion");
+    SubMenu = eduiMenuCreate(menu->x + 10, 30, 200, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Rank Level Completion");
     edui_last_item->text_alignment = 2;
-    count = 0;
-    if (sub != NULL) {
+    Count = 0;
+    if (SubMenu != NULL) {
         for (i = LevelSetFrom; i < LevelSetTo; i++) {
-            id = Game.LevelsAvailable->CompletionId[i];
-            if (id != 0) {
+            CompId = Game.LevelsAvailable->CompletionId[i];
+            if (CompId != 0) {
                 // STRING: BIONICLE 0x5cca84
-                sprintf(buf, "(%d) %s", id, Game.LevelsAvailable->LevelName[i]);
-                eduiMenuAddItem(sub, eduiItemSliderCreateInt(id, &DAT_006052ec, 0, SliderLevelCompletion, 0, 4, TheProfile.LevelsCompleted[id], buf));
-                count++;
+                sprintf(Name, "(%d) %s", CompId, Game.LevelsAvailable->LevelName[i]);
+                eduiMenuAddItem(SubMenu, eduiItemSliderCreateInt(CompId, &DAT_006052ec, 0, SliderLevelCompletion, 0, 4, TheProfile.LevelsCompleted[CompId], Name));
+                Count++;
             }
         }
-        if (count == 0) {
+        if (Count == 0) {
             // STRING: BIONICLE 0x5cca6c
-            eduiMenuAddItem(sub, eduiItemToggleCreate(0, &DAT_006052ec, 0, 0, NULL, "No completable levels"));
+            eduiMenuAddItem(SubMenu, eduiItemToggleCreate(0, &DAT_006052ec, 0, 0, NULL, "No completable levels"));
         }
     }
-    eduiMenuAttach(menu, sub);
+    eduiMenuAttach(menu, SubMenu);
 }
 
 // FUNCTION: BIONICLE 0x44dad0

@@ -126,35 +126,35 @@ void NuMtxPreScale(NUMTX *m, NUVEC *s) {
 void NuMtxRotateX(NUMTX *m, NUANG a) {
     float cosx = NU_COS_LUT(a);
     float sinx = NU_SIN_LUT(a);
-    float m01 = m->_01;
-    float m11 = m->_11;
-    float m21 = m->_21;
-    float m31 = m->_31;
+    float _01 = m->_01;
+    float _11 = m->_11;
+    float _21 = m->_21;
+    float _31 = m->_31;
 
-    m->_01 = m01 * cosx - m->_02 * sinx;
-    m->_02 = m01 * sinx + m->_02 * cosx;
-    m->_11 = m11 * cosx - m->_12 * sinx;
-    m->_12 = m11 * sinx + m->_12 * cosx;
-    m->_21 = m21 * cosx - m->_22 * sinx;
-    m->_22 = m21 * sinx + m->_22 * cosx;
-    m->_31 = m31 * cosx - m->_32 * sinx;
-    m->_32 = m31 * sinx + m->_32 * cosx;
+    m->_01 = _01 * cosx - m->_02 * sinx;
+    m->_02 = _01 * sinx + m->_02 * cosx;
+    m->_11 = _11 * cosx - m->_12 * sinx;
+    m->_12 = _11 * sinx + m->_12 * cosx;
+    m->_21 = _21 * cosx - m->_22 * sinx;
+    m->_22 = _21 * sinx + m->_22 * cosx;
+    m->_31 = _31 * cosx - m->_32 * sinx;
+    m->_32 = _31 * sinx + m->_32 * cosx;
 }
 
 // FUNCTION: BIONICLE 0x56e700
 void NuMtxPreRotateX(NUMTX *m, NUANG a) {
     float cosx = NU_COS_LUT(a);
     float sinx = NU_SIN_LUT(a);
-    float m10 = m->_10;
-    float m11 = m->_11;
-    float m12 = m->_12;
+    float _10 = m->_10;
+    float _11 = m->_11;
+    float _12 = m->_12;
 
-    m->_10 = cosx * m10 + m->_20 * sinx;
-    m->_11 = cosx * m11 + m->_21 * sinx;
-    m->_12 = cosx * m12 + m->_22 * sinx;
-    m->_20 = m->_20 * cosx - sinx * m10;
-    m->_21 = m->_21 * cosx - sinx * m11;
-    m->_22 = m->_22 * cosx - sinx * m12;
+    m->_10 = cosx * _10 + m->_20 * sinx;
+    m->_11 = cosx * _11 + m->_21 * sinx;
+    m->_12 = cosx * _12 + m->_22 * sinx;
+    m->_20 = m->_20 * cosx - sinx * _10;
+    m->_21 = m->_21 * cosx - sinx * _11;
+    m->_22 = m->_22 * cosx - sinx * _12;
 }
 
 // FUNCTION: BIONICLE 0x56e7a0

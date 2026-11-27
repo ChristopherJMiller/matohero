@@ -1590,7 +1590,7 @@ static void xDefaultTerrInfo(NUFPAR *fp) {
 
 // FUNCTION: BIONICLE 0x4c7540
 static void xDefinePOI(NUFPAR *fp) {
-    CHARPOIDEF *poi;
+    CHARPOIDEF *pd;
     CHARDEF *cd;
 
     if (char_poi_def_cnt >= maxcharpoidefs) {
@@ -1599,16 +1599,16 @@ static void xDefinePOI(NUFPAR *fp) {
     }
     NuFParGetWord(fp);
     cd = cur_char_def;
-    poi = &cd->poidefs[cd->poi_def_cnt];
-    poi->name = (short)(charbaseStringAlloc(fp->wbuff) - cd->text_base);
-    poi->id = (short)NuFParGetIntRDP(fp);
+    pd = &cd->poidefs[cd->poi_def_cnt];
+    pd->name = (short)(charbaseStringAlloc(fp->wbuff) - cd->text_base);
+    pd->id = (short)NuFParGetIntRDP(fp);
     char_poi_def_cnt++;
     cur_char_def->poi_def_cnt++;
 }
 
 // FUNCTION: BIONICLE 0x4c75c0
 static void xDefineJoint(NUFPAR *fp) {
-    CHARJOINTDEF *joint;
+    CHARJOINTDEF *jd;
     CHARDEF *cd;
 
     if (char_joint_def_cnt >= maxcharjointdefs) {
@@ -1617,9 +1617,9 @@ static void xDefineJoint(NUFPAR *fp) {
     }
     NuFParGetWord(fp);
     cd = cur_char_def;
-    joint = &cd->jointdefs[cd->joint_def_cnt];
-    joint->name = (short)(charbaseStringAlloc(fp->wbuff) - cd->text_base);
-    joint->id = (short)NuFParGetIntRDP(fp);
+    jd = &cd->jointdefs[cd->joint_def_cnt];
+    jd->name = (short)(charbaseStringAlloc(fp->wbuff) - cd->text_base);
+    jd->id = (short)NuFParGetIntRDP(fp);
     char_joint_def_cnt++;
     cur_char_def->joint_def_cnt++;
 }

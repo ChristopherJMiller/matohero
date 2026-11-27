@@ -274,7 +274,6 @@ void RndrOSphere(NUVEC *pos, float r, unsigned int col, int segs, NUMTL *mtl) {
     NUMTX mtx;
     NUVTX_TC1 p[2];
     int n;
-    int step;
 
     mtx = global_camera.mtx;
     mtx._30 = pos->x;
@@ -285,12 +284,11 @@ void RndrOSphere(NUVEC *pos, float r, unsigned int col, int segs, NUMTL *mtl) {
     p[0].pnt.x = r;
     p[0].pnt.y = 0.0f;
     p[0].pnt.z = 0.0f;
-    step = 0x10000 / segs;
-    NuVecRotateZ(&p[1].pnt, &p[0].pnt, step);
+    NuVecRotateZ(&p[1].pnt, &p[0].pnt, 0x10000 / segs);
     for (n = segs; n > 0; n--) {
         RndrDebugLine(&mtx, p);
         p[0].pnt = p[1].pnt;
-        NuVecRotateZ(&p[1].pnt, &p[1].pnt, step);
+        NuVecRotateZ(&p[1].pnt, &p[1].pnt, 0x10000 / segs);
     }
 }
 

@@ -826,22 +826,22 @@ void GUIMaker::SetStringTable(int lang, char *fname, char *label, char *language
 // FUNCTION: BIONICLE 0x4b5cf0
 void GUIMaker::LoadStrings() {
     char *label = string_table_files[current_language].label;
-    char *file = string_table_files[current_language].filename;
+    char *filename = string_table_files[current_language].filename;
     char *language = string_table_files[current_language].language;
-    int isCsv = 0;
-    char *ext = NuStrRChr(file, '.');
+    int isCSV = 0;
+    char *c = NuStrRChr(filename, '.');
 
-    if (ext != NULL) {
+    if (c != NULL) {
         // STRING: BIONICLE 0x5d91e4
-        if (NuStrICmp(ext, ".csv") == 0) {
-            isCsv = 1;
+        if (NuStrICmp(c, ".csv") == 0) {
+            isCSV = 1;
         }
     }
     NuStringTableSetBank(m_DataBankCurrent);
-    if (isCsv) {
-        NuStringTableLoadCSV(file, BigBuffer.MemPtr, *BigBuffer.MemEnd, label, language);
+    if (isCSV) {
+        NuStringTableLoadCSV(filename, BigBuffer.MemPtr, *BigBuffer.MemEnd, label, language);
     } else {
-        NuStringTableLoadTXT(file, BigBuffer.MemPtr, *BigBuffer.MemEnd);
+        NuStringTableLoadTXT(filename, BigBuffer.MemPtr, *BigBuffer.MemEnd);
     }
 }
 
@@ -1819,15 +1819,13 @@ GUIWindow *GUIWindow::ContainsPoint(float px, float py, int *depth) {
 
 // FUNCTION: BIONICLE 0x4b8640
 void GUIButton::Draw() {
-    GUIInteraction *inter = owner->bolt_on_interaction;
-
-    if (inter != NULL) {
+    if (owner->bolt_on_interaction != NULL) {
         for (int i = 0; i < 3; i++) {
-            if (inter->query[i] == NULL) {
+            if (owner->bolt_on_interaction->query[i] == NULL) {
                 return;
             }
-            if (inter->querytype[i] == Q_TOOLTIP) {
-                GUIQuery *q = inter->query[i];
+            if (owner->bolt_on_interaction->querytype[i] == Q_TOOLTIP) {
+                GUIQuery *q = owner->bolt_on_interaction->query[i];
 
                 if (q != NULL) {
                     int *result = (int *)&tooltip[owner->state];
@@ -3422,8 +3420,6 @@ void GUIIcon::Draw(float sx, float sy, float sw, float sh, float angle, float px
     float u1;
     float v1;
     void *mtl = NULL;
-    float *fm;
-    NUCOLOUR32 col2;
 
     u0 = 0.0f;
     u1 = 0.0f;
@@ -3445,29 +3441,25 @@ void GUIIcon::Draw(float sx, float sy, float sw, float sh, float angle, float px
     if (movie != NULL) {
         movie->visible = 1;
         if (movie->fmvmtl != NULL) {
-            fm = (float *)movie->fmvmtl;
-
-            mtl = *(void **)fm;
-            u0 = fm[3];
-            u1 = fm[4];
-            v0 = fm[1];
-            v1 = fm[2];
+            mtl = *(void **)movie->fmvmtl;
+            u0 = ((float *)movie->fmvmtl)[3];
+            u1 = ((float *)movie->fmvmtl)[4];
+            v0 = ((float *)movie->fmvmtl)[1];
+            v1 = ((float *)movie->fmvmtl)[2];
         }
     }
     if (mtl == NULL && !theGuiMaker->editmode) {
         return;
     }
     if (col != 0x7f7f7f7f) {
-        col2 = ((((((((int)col >> 24) & 0xff) * (((int)c >> 24) & 0xff)) / 127) << 8) |
+        c = ((((((((int)col >> 24) & 0xff) * (((int)c >> 24) & 0xff)) / 127) << 8) |
                  ((((int)col >> 16) & 0xff) * (((int)c >> 16) & 0xff)) / 127)
                 << 8 |
                 ((((int)col >> 8) & 0xff) * (((int)c >> 8) & 0xff)) / 127)
                    << 8 |
                ((int)col & 0xff) * ((int)c & 0xff) / 127;
-    } else {
-        col2 = c;
     }
-    theGuiMaker->DrawBox(sx, sy, sw, sh, u0, v0, u1, v1, angle, px, py, col2, mtl);
+    theGuiMaker->DrawBox(sx, sy, sw, sh, u0, v0, u1, v1, angle, px, py, c, mtl);
 }
 
 /* Game code (inline on PS2): a / b, or 0 when either is 0. The gamelib and the AI call it too. */

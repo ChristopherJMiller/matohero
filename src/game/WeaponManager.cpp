@@ -312,7 +312,6 @@ void WeaponManager::RenderBullets() {
     int i;
     VuMtx mtx;
     VuVec Rel;
-    VuMtx *pMtx;
 
     Bullet = Bullets;
     for (i = 0; i < 128; i++, Bullet++) {
@@ -341,17 +340,17 @@ void WeaponManager::RenderBullets() {
             NuVecCross((NUVEC *)&mtx.m[0][0], (NUVEC *)&mtx.m[1][0], (NUVEC *)&mtx.m[2][0]);
             TidyMtx(&mtx);
             if (Bullet->Obj != 0) {
-                pMtx = &mtx;
-                goto draw;
+                NuSpecialDrawAt(Bullet->Obj, (NUMTX *)&mtx);
+                if (Bullet->RequiresReflection && !Bullet->Def->GroundHugging) {
+                    NuSpecialDrawAt(Bullet->Obj, (NUMTX *)&Bullet->ReflectionMtx);
+                }
             }
         } else {
             if (Bullet->Def->LightColour != 0 && gui_text_raised_65245c == 0) {
                 DrawDebugSphere3((VuVec *)Bullet->Mtx.m[3], Bullet->Def->LightRadius, Bullet->Def->LightColour, Bullet->Def->LightBlend, 0, 0);
             }
             if (Bullet->Obj != 0) {
-                pMtx = &Bullet->Mtx;
-            draw:
-                NuSpecialDrawAt(Bullet->Obj, (NUMTX *)pMtx);
+                NuSpecialDrawAt(Bullet->Obj, (NUMTX *)&Bullet->Mtx);
                 if (Bullet->RequiresReflection && !Bullet->Def->GroundHugging) {
                     NuSpecialDrawAt(Bullet->Obj, (NUMTX *)&Bullet->ReflectionMtx);
                 }

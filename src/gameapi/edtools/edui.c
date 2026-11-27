@@ -1083,12 +1083,10 @@ void eduiItemColourPickSetRGB(EDUIITEM *i, float r, float g, float b) {
  * the saturation); the cross button calls the callback. */
 // FUNCTION: BIONICLE 0x4f8d20
 static unsigned int eduicbProcessColourPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
-    EDUIITEM_COLOURPICK *cp;
     int dx;
     int dy;
     float v;
 
-    cp = (EDUIITEM_COLOURPICK *)item;
     dx = pad->l_alg_x - 128;
     if (dx > 0) {
         if (dx < 32) {
@@ -1113,29 +1111,29 @@ static unsigned int eduicbProcessColourPick(EDUIMENU *m, EDUIITEM *item, float f
     } else {
         dy = (dy + 32) * 255 / 223;
     }
-    cp->x = (float)dx * frametime * 0.01f + cp->x;
-    cp->y = (float)dy * frametime * 0.01f + cp->y;
-    cp->x = MIN(1.0f, MAX(0.0f, cp->x));
-    cp->y = MIN(1.0f, MAX(0.0f, cp->y));
+    ((EDUIITEM_COLOURPICK *)item)->x = (float)dx * frametime * 0.01f + ((EDUIITEM_COLOURPICK *)item)->x;
+    ((EDUIITEM_COLOURPICK *)item)->y = (float)dy * frametime * 0.01f + ((EDUIITEM_COLOURPICK *)item)->y;
+    ((EDUIITEM_COLOURPICK *)item)->x = MIN(1.0f, MAX(0.0f, ((EDUIITEM_COLOURPICK *)item)->x));
+    ((EDUIITEM_COLOURPICK *)item)->y = MIN(1.0f, MAX(0.0f, ((EDUIITEM_COLOURPICK *)item)->y));
     if (pad->l2_alg) {
-        v = cp->s - (float)pad->l2_alg * frametime * 0.005f;
+        v = ((EDUIITEM_COLOURPICK *)item)->s - (float)pad->l2_alg * frametime * 0.005f;
         if (0.0f <= v) {
-            cp->s = v;
+            ((EDUIITEM_COLOURPICK *)item)->s = v;
             return 1;
         }
-        cp->s = 0.0f;
+        ((EDUIITEM_COLOURPICK *)item)->s = 0.0f;
         return 1;
     }
     if (pad->r2_alg) {
-        cp->s = (float)pad->r2_alg * frametime * 0.005f + cp->s;
-        cp->s = MIN(1.0f, cp->s);
+        ((EDUIITEM_COLOURPICK *)item)->s = (float)pad->r2_alg * frametime * 0.005f + ((EDUIITEM_COLOURPICK *)item)->s;
+        ((EDUIITEM_COLOURPICK *)item)->s = MIN(1.0f, ((EDUIITEM_COLOURPICK *)item)->s);
         return 1;
     }
-    cp->h = cp->x * 360.0f;
-    cp->v = cp->y;
-    HSVtoRGB(cp->h, cp->s, cp->v, &cp->r, &cp->g, &cp->b);
-    if ((pad->paddata_db & 0x40) && cp->cbOnPress) {
-        cp->cbOnPress(m, item, pad->paddata);
+    ((EDUIITEM_COLOURPICK *)item)->h = ((EDUIITEM_COLOURPICK *)item)->x * 360.0f;
+    ((EDUIITEM_COLOURPICK *)item)->v = ((EDUIITEM_COLOURPICK *)item)->y;
+    HSVtoRGB(((EDUIITEM_COLOURPICK *)item)->h, ((EDUIITEM_COLOURPICK *)item)->s, ((EDUIITEM_COLOURPICK *)item)->v, &((EDUIITEM_COLOURPICK *)item)->r, &((EDUIITEM_COLOURPICK *)item)->g, &((EDUIITEM_COLOURPICK *)item)->b);
+    if ((pad->paddata_db & 0x40) && ((EDUIITEM_COLOURPICK *)item)->cbOnPress) {
+        ((EDUIITEM_COLOURPICK *)item)->cbOnPress(m, item, pad->paddata);
     }
     return 0;
 }
@@ -1235,30 +1233,28 @@ static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, 
  * height. */
 // FUNCTION: BIONICLE 0x4f95d0
 static int eduicbRenderGreyPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
-    EDUIITEM_COLOURPICK *cp;
     int h;
     int b;
 
-    cp = (EDUIITEM_COLOURPICK *)item;
     h = w / 4;
     item->xp = x;
     item->yp = y;
     eduiRenderGradBar(x, y, w, h, 0.0f, 1.0f, 0x80000000, 0x80ffffff);
     b = (h & ~1) + y * 2;
-    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)(x + 1)) << 4, y << 3,
-                  (int)((float)(w - 2) * cp->v + (float)(x + 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)x) << 4, y << 3,
-                  (int)((float)(w - 2) * cp->v + (float)x) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)(x - 1)) << 4, y << 3,
-                  (int)((float)(w - 2) * cp->v + (float)(x - 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)(x + 1)) << 4, b * 4,
-                  (int)((float)(w - 2) * cp->v + (float)(x + 1)) << 4, ((y + h) << 3) - 8, 0x80000000,
+    NuRndrLine2di((int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)(x + 1)) << 4, y << 3,
+                  (int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)(x + 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)x) << 4, y << 3,
+                  (int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)x) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)(x - 1)) << 4, y << 3,
+                  (int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)(x - 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    NuRndrLine2di((int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)(x + 1)) << 4, b * 4,
+                  (int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)(x + 1)) << 4, ((y + h) << 3) - 8, 0x80000000,
                   uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)x) << 4, b * 4,
-                  (int)((float)(w - 2) * cp->v + (float)x) << 4, ((y + h) << 3) - 8, 0x80000000,
+    NuRndrLine2di((int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)x) << 4, b * 4,
+                  (int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)x) << 4, ((y + h) << 3) - 8, 0x80000000,
                   uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)(w - 2) * cp->v + (float)(x - 1)) << 4, b * 4,
-                  (int)((float)(w - 2) * cp->v + (float)(x - 1)) << 4, ((y + h) << 3) - 8, 0x80000000,
+    NuRndrLine2di((int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)(x - 1)) << 4, b * 4,
+                  (int)((float)(w - 2) * ((EDUIITEM_COLOURPICK *)item)->v + (float)(x - 1)) << 4, ((y + h) << 3) - 8, 0x80000000,
                   uimtls[UIMTL_SOLID]);
     return h;
 }
@@ -1267,14 +1263,12 @@ static int eduicbRenderGreyPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
  * which of the two cursors and cross calls the callback. */
 // FUNCTION: BIONICLE 0x4f97a0
 static unsigned int eduicbProcessTexturePick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
-    EDUIITEM_TEXTUREPICK *tp;
     int dx;
     int dy;
     int ladj;
     int radj;
     float v;
 
-    tp = (EDUIITEM_TEXTUREPICK *)item;
     dx = pad->l_alg_x - 128;
     if (dx > 0) {
         if (dx < 32) {
@@ -1299,10 +1293,10 @@ static unsigned int eduicbProcessTexturePick(EDUIMENU *m, EDUIITEM *item, float 
     } else {
         dy = (dy + 32) * 255 / 223;
     }
-    tp->x[tp->which] = (float)dx / (tp->zoom * 8192.0f) + tp->x[tp->which];
-    tp->y[tp->which] = (float)dy / (tp->zoom * 8192.0f) + tp->y[tp->which];
-    tp->x[tp->which] = MIN(1.0f, MAX(0.0f, tp->x[tp->which]));
-    tp->y[tp->which] = MIN(1.0f, MAX(0.0f, tp->y[tp->which]));
+    ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)dx / (((EDUIITEM_TEXTUREPICK *)item)->zoom * 8192.0f) + ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which];
+    ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)dy / (((EDUIITEM_TEXTUREPICK *)item)->zoom * 8192.0f) + ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which];
+    ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] = MIN(1.0f, MAX(0.0f, ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which]));
+    ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] = MIN(1.0f, MAX(0.0f, ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which]));
     ladj = pad->l2_alg;
     radj = pad->r2_alg;
     if (pad->l1_alg) {
@@ -1312,24 +1306,24 @@ static unsigned int eduicbProcessTexturePick(EDUIMENU *m, EDUIITEM *item, float 
         radj = pad->r1_alg;
     }
     if (ladj) {
-        v = tp->zoom - (float)ladj / 4192.0f;
-        tp->zoom = MAX(1.0f, v);
+        v = ((EDUIITEM_TEXTUREPICK *)item)->zoom - (float)ladj / 4192.0f;
+        ((EDUIITEM_TEXTUREPICK *)item)->zoom = MAX(1.0f, v);
         return 1;
     }
     if (radj) {
-        v = (float)radj / 4192.0f + tp->zoom;
-        tp->zoom = MIN(16.0f, v);
+        v = (float)radj / 4192.0f + ((EDUIITEM_TEXTUREPICK *)item)->zoom;
+        ((EDUIITEM_TEXTUREPICK *)item)->zoom = MIN(16.0f, v);
         return 1;
     }
     if (pad->paddata_db & 0x100) {
-        tp->x[tp->which] = (float)(int)(tp->x[tp->which] * 256.0f) / 256.0f;
-        tp->y[tp->which] = (float)(int)(tp->y[tp->which] * 256.0f) / 256.0f;
+        ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)(int)(((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f) / 256.0f;
+        ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)(int)(((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f) / 256.0f;
     }
     if (pad->paddata_db & 0x80) {
-        tp->which = tp->which != 1;
+        ((EDUIITEM_TEXTUREPICK *)item)->which = ((EDUIITEM_TEXTUREPICK *)item)->which != 1;
     }
-    if ((pad->paddata_db & 0x40) && tp->cbOnPress) {
-        tp->cbOnPress(m, item, pad->paddata);
+    if ((pad->paddata_db & 0x40) && ((EDUIITEM_TEXTUREPICK *)item)->cbOnPress) {
+        ((EDUIITEM_TEXTUREPICK *)item)->cbOnPress(m, item, pad->paddata);
     }
     return 0;
 }
@@ -1639,7 +1633,6 @@ void eduiMenuRender(EDUIMENU *m) {
     int y;
     int h;
     int yoff;
-    int ah;
     int track_down;
 
     y = m->y;
@@ -1660,13 +1653,13 @@ void eduiMenuRender(EDUIMENU *m) {
     if (i) {
         track_down = m->curr != NULL;
         if (i != m->items) {
-            ah = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 4;
-            NuRndrRect2di(m->x << 4, y << 3, m->w << 4, ah << 3, 0x80000000, uimtls[ui_bgmtl]);
-            NuRndrLine2di((m->w + m->x * 2) << 3, (y << 3) + 8, ((m->w + 4 + m->x * 2) << 3) - (ah << 4),
-                          ((ah + y) << 3) - 16, 0x80ffffff, uimtls[UIMTL_SOLID]);
-            NuRndrLine2di((m->w + m->x * 2) << 3, (y << 3) + 8, (m->w - 4 + (m->x + ah) * 2) << 3,
-                          ((ah + y) << 3) - 16, 0x80ffffff, uimtls[UIMTL_SOLID]);
-            y = ah + y;
+            h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 4;
+            NuRndrRect2di(m->x << 4, y << 3, m->w << 4, h << 3, 0x80000000, uimtls[ui_bgmtl]);
+            NuRndrLine2di((m->w + m->x * 2) << 3, (y << 3) + 8, ((m->w + 4 + m->x * 2) << 3) - (h << 4),
+                          ((h + y) << 3) - 16, 0x80ffffff, uimtls[UIMTL_SOLID]);
+            NuRndrLine2di((m->w + m->x * 2) << 3, (y << 3) + 8, (m->w - 4 + (m->x + h) * 2) << 3,
+                          ((h + y) << 3) - 16, 0x80ffffff, uimtls[UIMTL_SOLID]);
+            y = h + y;
         }
         m->bot = i;
         while (i) {
@@ -1680,12 +1673,12 @@ void eduiMenuRender(EDUIMENU *m) {
                 break;
             }
             if (y >= m->h + m->y) {
-                ah = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 4;
-                NuRndrRect2di(m->x << 4, y << 3, m->w << 4, ah << 3, 0x80000000, uimtls[ui_bgmtl]);
-                NuRndrLine2di((m->w + m->x * 2) << 3, ((ah + y) << 3) - 16,
-                              ((m->w + 4 + m->x * 2) << 3) - (ah << 4), (y << 3) + 8, 0x80ffffff,
+                h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 4;
+                NuRndrRect2di(m->x << 4, y << 3, m->w << 4, h << 3, 0x80000000, uimtls[ui_bgmtl]);
+                NuRndrLine2di((m->w + m->x * 2) << 3, ((h + y) << 3) - 16,
+                              ((m->w + 4 + m->x * 2) << 3) - (h << 4), (y << 3) + 8, 0x80ffffff,
                               uimtls[UIMTL_SOLID]);
-                NuRndrLine2di((m->w + m->x * 2) << 3, ((ah + y) << 3) - 16, (m->w - 4 + (m->x + ah) * 2) << 3,
+                NuRndrLine2di((m->w + m->x * 2) << 3, ((h + y) << 3) - 16, (m->w - 4 + (m->x + h) * 2) << 3,
                               (y << 3) + 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
                 break;
             }

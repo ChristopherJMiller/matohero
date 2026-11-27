@@ -1604,7 +1604,7 @@ COND(PlayerToLocator) {
 
 // FUNCTION: BIONICLE 0x4d35e0
 COND(NearestPlayerToLocator) {
-    float range = FLT_MAX;
+    float nearest = FLT_MAX;
     NUVEC dp;
     AILOCATOR *locator;
 
@@ -1613,21 +1613,21 @@ COND(NearestPlayerToLocator) {
             locator = (AILOCATOR *)varg;
             if (locator != NULL || (locator = ai->locator) != NULL) {
                 if (aisys->player != NULL) {
-                    range = NuVecDistSqr(&aisys->player->pos, &locator->pos, &dp);
+                    nearest = NuVecDistSqr(&aisys->player->pos, &locator->pos, &dp);
                 }
                 if (aisys->player2 != NULL) {
-                    float r2 = NuVecDistSqr(&aisys->player2->pos, &locator->pos, &dp);
-                    if (r2 < range) {
-                        range = r2;
+                    float nearest2 = NuVecDistSqr(&aisys->player2->pos, &locator->pos, &dp);
+                    if (nearest2 < nearest) {
+                        nearest = nearest2;
                     }
                 }
-                if (range != FLT_MAX) {
-                    range = NuFsqrt(range);
+                if (nearest != FLT_MAX) {
+                    nearest = NuFsqrt(nearest);
                 }
             }
         }
     }
-    return range;
+    return nearest;
 }
 
 // FUNCTION: BIONICLE 0x4d36b0
@@ -2031,8 +2031,6 @@ ACT(CircleOpponent) {
     int i;
     NUVEC dp;
     NUVEC *p;
-    AIPACKET *oai;
-    AIPACKET **oaip;
 
     if (ai == NULL) {
         return 1;
@@ -2069,14 +2067,12 @@ ACT(CircleOpponent) {
         if (processor->action_data1 & 4) {
             ai->goalrange = NuVecXZDist(&ai->aipos, &ai->opponent->ai->pathpos, &dp);
         }
-        oaip = &ai->opponent->ai;
-        if ((processor->action_data1 & 2) == 0) {
-            p = &ai->opponent->ai->pathpos;
-        } else {
+        if (processor->action_data1 & 2) {
             p = &ai->opponent->ai->aipos;
+        } else {
+            p = &ai->opponent->ai->pathpos;
         }
-        oai = *oaip;
-        AIMoveInstruction(ai, p, oai->mover, &oai->pathinfo, AIMOVE_CIRCLE, ai->goalrange);
+        AIMoveInstruction(ai, p, ai->opponent->ai->mover, &ai->opponent->ai->pathinfo, AIMOVE_CIRCLE, ai->goalrange);
         if (processor->action_data1 & 1) {
             ai->facepos = p;
         }

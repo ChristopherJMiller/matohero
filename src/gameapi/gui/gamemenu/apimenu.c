@@ -423,7 +423,7 @@ void MenuText3DEx(unsigned char *txt, float x, float y, float z, float scalex, f
 
 // FUNCTION: BIONICLE 0x521f20
 void MenuInitialise(MENUFNINFO *gamemenus, int numgamemenus, int Languages, void (*fn)(float x, float y, int highlight, int slot), int fadeenabled, int shadowenabled) {
-    char buf[64];
+    char bffr[64];
     int i;
 
     if (numgamemenus + 25 > 100) {
@@ -434,7 +434,7 @@ void MenuInitialise(MENUFNINFO *gamemenus, int numgamemenus, int Languages, void
     }
     MenusUsed = numgamemenus + 25;
     // STRING: BIONICLE 0x5ddf78
-    sprintf(buf, "Menus used: %d", MenusUsed);
+    sprintf(bffr, "Menus used: %d", MenusUsed);
     MenuLanguages = Languages;
     header_r = MENUHEADERR;
     header_g = MENUHEADERG;
@@ -672,10 +672,10 @@ void BackupMenuNoFn(void) {
         menu = &GameMenu[GameMenuLevel];
         menu->pre = 1;
         menu->dummy = 1;
-        menu->sfx = MENUSFX_MENUBACK;
         menu->init = 0;
         menu->next_menu = 0;
         menu->menu_time = 0.0f;
+        menu->sfx = MENUSFX_MENUBACK;
         if (GameMenuLevel == 0) {
             PcInput_SetKeyboardUiOverride(-1);
         }

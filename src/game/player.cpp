@@ -588,21 +588,21 @@ static float FireChangeDelay = 3.0f;
 
 // FUNCTION: BIONICLE 0x4963c0
 void FPSPlayer::ProcessWeapons(gamepad_s *GamePad) {
-    int Fire;
-    GenWeapon *w;
+    int FirePrimary;
+    GenWeapon *CurrentWeapon;
     int i;
 
-    Fire = 0;
+    FirePrimary = 0;
     if (GamePad->FirePrimary && BlockFireTimer == 0.0f) {
-        Fire = 1;
+        FirePrimary = 1;
         if (IdealCharacterChangeTimer != 0.0f && IdealCharacterChangeTimer < FireChangeDelay) {
             IdealCharacterChangeTimer = FireChangeDelay;
         }
     }
-    Attack |= Fire;
-    w = Weapon[CurrentCharacterSlot] ? Weapon[CurrentCharacterSlot] : Weapon[0];
-    if (w != 0 && ProhibitFire == 0) {
-        if (w->Attack(Attack, CanIFireYet()) != 0) {
+    Attack |= FirePrimary;
+    CurrentWeapon = Weapon[CurrentCharacterSlot] ? Weapon[CurrentCharacterSlot] : Weapon[0];
+    if (CurrentWeapon != 0 && ProhibitFire == 0) {
+        if (CurrentWeapon->Attack(Attack, CanIFireYet()) != 0) {
             TheDownloadManager->Weapon.BeginFire(TheDownloadManager->Weapon.GetCurrentSlot());
         }
     }

@@ -1438,16 +1438,16 @@ void Profile::FixUpMouseSens() {
 
 // FUNCTION: BIONICLE 0x49c790
 void Profile::NewGame() {
-    int SavedNumCheats = NumCheats;
-    PREFERENCES SavedPrefs = Preferences;
+    int tempNumCheats = NumCheats;
+    PREFERENCES TempPreferences = Preferences;
     int i;
     int j;
     int k;
     LOCKITEM *LockItem;
 
     memset(&DataStart, 0, (char *)&DataEnd - (char *)&DataStart);
-    Preferences = SavedPrefs;
-    NumCheats = SavedNumCheats;
+    Preferences = TempPreferences;
+    NumCheats = tempNumCheats;
     CreatureDiffLev = 0;
     UpdateBionicleUnlocksAchievments();
     Game.NumAchievmentsUnlocked = 0;
