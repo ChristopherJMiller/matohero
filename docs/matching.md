@@ -230,6 +230,20 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **A reference local of a field (`unsigned char &mode = processor->action_data1;`) weighs like a
+  pointer variable and leaves no code: writing the field at each use gives its weight back to
+  the real variables** (`Action_BohrokFlyingAttack` 62% to 99%, `Action_SidorakHide` exact; it
+  hurt `Action_Defend` and `Action_EngageShootable`, so try it per function).
+- **A register rotation can hide a logic bug**: the original decremented an address-taken
+  parameter in place before passing its address (`MaxIndex--; Range(&MaxIndex)`), ours passed
+  a copy (`EndPointList::RemoveInterval` 69% to exact). **When the original keeps the first
+  call's result in a callee-saved register across the second, give both results locals**
+  (`From = ..; To = ..; f(To, From)`: `EdClass::CopyObject` exact). **A flag stored as a byte
+  must be `char`; an `int` moves its rivals' registers** (`Action_DestroyShootable` 67% to
+  89%). **`if (ret >= 0) {...; return ret;} return -1;` instead of `else ret = -1;`**
+  (`GUIMaker::PreScanString` 83% to 93%). **A global passed to an inlined `__forceinline`
+  call keeps its own parameter copy in a register; a local copy is propagated away**
+  (`NuGobjDestroyAll` 48% to 71%).
 - **A value loaded into ecx, tested, then copied to its callee-saved home is a ternary `x = a > 0
   ? a : b`** (`EdClass::SerialiseObject` exact). **`int ok;` assigned `ok = 0;` later gives
   `xor eax, eax; setne al`; `bool` or `int ok = 0;` don't** (`GUIMaker::SetLanguage` exact).

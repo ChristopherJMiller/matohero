@@ -111,7 +111,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    near-misses: `Action_FaceOpponent` (given up three times) exact by moving `i = 0` into
    the `if` arm; `EdClass::SerialiseObject`, `GUIMaker::SetLanguage`, `rtlResetEx` exact,
    `RadarMap::BGLoadMapSegment` 91% to 98%; only ~1 in 6 of difftriage's "reg" diffs are
-   callee-saved rotations).
+   callee-saved rotations. Pass 2, on 17 of 45 rotation-dominated functions (the list in
+   build/scratch/rot.tsv's method: pairs differing only by one callee-saved register for
+   another): `Action_SidorakHide`, `EdClass::CopyObject`, `EndPointList::RemoveInterval` (a
+   logic bug) exact, `Action_BohrokFlyingAttack` effective, seven raised; the other 28 and the
+   rest of the 200 not yet reached).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
