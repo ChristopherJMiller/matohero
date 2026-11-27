@@ -468,7 +468,7 @@ struct CShopRoom {
     void InitUpgradeWindow();
     void CleanUpgradeWindow();
     void ChangeState(char state);
-    unsigned char UpdateShopContext();
+    int UpdateShopContext();
     static int NumItems[3];
     static int IsShopComplete();
     CShopRoom();

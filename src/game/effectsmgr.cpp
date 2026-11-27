@@ -908,33 +908,6 @@ void EffectsManager::PostRender(int Flags) {
     }
 }
 
-/* The PS2's VuMtx product, out of line (a in ecx, b in eax, the destination on the stack):
- * the same code as creature.cpp's copy at 0x405430, called only from the front end
- * (0x4384c1, 0x4384fa). Written as a global the compiler passes everything on the stack
- * (61%); the register convention needs an in-file caller of a static. */
-// FUNCTION: BIONICLE 0x42f750
-void EffectsMtxMul(VuMtx *out, VuMtx *a, VuMtx *b) {
-    VuMtx r;
-
-    r.m[0][0] = a->m[0][0] * b->m[0][0] + a->m[0][1] * b->m[1][0] + a->m[0][2] * b->m[2][0];
-    r.m[0][1] = a->m[0][0] * b->m[0][1] + a->m[0][1] * b->m[1][1] + a->m[0][2] * b->m[2][1];
-    r.m[0][2] = a->m[0][0] * b->m[0][2] + a->m[0][1] * b->m[1][2] + a->m[0][2] * b->m[2][2];
-    r.m[0][3] = 0.0f;
-    r.m[1][0] = a->m[1][0] * b->m[0][0] + a->m[1][1] * b->m[1][0] + a->m[1][2] * b->m[2][0];
-    r.m[1][1] = a->m[1][0] * b->m[0][1] + a->m[1][1] * b->m[1][1] + a->m[1][2] * b->m[2][1];
-    r.m[1][2] = a->m[1][0] * b->m[0][2] + a->m[1][1] * b->m[1][2] + a->m[1][2] * b->m[2][2];
-    r.m[1][3] = 0.0f;
-    r.m[2][0] = a->m[2][0] * b->m[0][0] + a->m[2][1] * b->m[1][0] + a->m[2][2] * b->m[2][0];
-    r.m[2][1] = a->m[2][0] * b->m[0][1] + a->m[2][1] * b->m[1][1] + a->m[2][2] * b->m[2][1];
-    r.m[2][2] = a->m[2][0] * b->m[0][2] + a->m[2][1] * b->m[1][2] + a->m[2][2] * b->m[2][2];
-    r.m[2][3] = 0.0f;
-    r.m[3][0] = a->m[3][0] * b->m[0][0] + a->m[3][1] * b->m[1][0] + a->m[3][2] * b->m[2][0] + b->m[3][0];
-    r.m[3][1] = a->m[3][0] * b->m[0][1] + a->m[3][1] * b->m[1][1] + a->m[3][2] * b->m[2][1] + b->m[3][1];
-    r.m[3][2] = a->m[3][0] * b->m[0][2] + a->m[3][1] * b->m[1][2] + a->m[3][2] * b->m[2][2] + b->m[3][2];
-    r.m[3][3] = 1.0f;
-    NuMtxCopy((NUMTX *)out, (NUMTX *)&r);
-}
-
 // FUNCTION: BIONICLE 0x42f240
 EffectsManager::~EffectsManager() {
 }

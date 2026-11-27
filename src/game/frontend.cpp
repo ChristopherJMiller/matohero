@@ -52,7 +52,7 @@ extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
 extern char *DAT_0064dc80;
 extern int DAT_00648c64;
-extern int DAT_0064dc4c;
+extern volatile int DAT_0064dc4c;
 extern int DAT_0064dc50;
 extern int DAT_0064dc54;
 extern int DAT_0064dc58;
@@ -1608,25 +1608,23 @@ void FrontEnd::ProcessZones() {
     }
     Zone = FrontEndSplines;
     for (i = 0; i < NumZones; i++, Zone++) {
-        if ((Zone->Exit == NULL || Zone->Inside == 0 || InsideSpline(Zone->Exit, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) && InsideSpline(Zone->Enter, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) == 0) {
-            if (Zone->Inside == 0 || Zone->OnExit == NULL || Zone->OnExit() != 0) {
-                Zone->Inside = 0;
-            } else {
-                Zone->Inside = 1;
-            }
-        } else {
+        if ((Zone->Exit != NULL && Zone->Inside != 0 && InsideSpline(Zone->Exit, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) == 0) || InsideSpline(Zone->Enter, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
+            int In;
+
             if (Zone->Inside == 0 && Zone->OnEnter != NULL) {
-                if (Zone->OnEnter() != 0) {
-                    Zone->Inside = 1;
-                } else {
-                    Zone->Inside = 0;
+                In = Zone->OnEnter();
+                if (In != 0) {
+                    In = 1;
                 }
             } else {
-                Zone->Inside = 1;
+                In = 1;
             }
-            if (Zone->Inside != 0) {
+            Zone->Inside = In;
+            if (In != 0) {
                 InsideZone = 1;
             }
+        } else {
+            Zone->Inside = Zone->Inside != 0 && Zone->OnExit != NULL && Zone->OnExit() == 0;
         }
     }
 }
@@ -1647,17 +1645,17 @@ void FrontEnd::ExitAllZones() {
 // FUNCTION: BIONICLE 0x432e00
 void FrontEnd::InitZones(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER Spline;
-    int i;
+    FrontEndZoneSpline *Zone;
 
     NumZones = 0;
-    for (i = 0; FrontEndSplines[i].SplineEnterName != NULL; i++) {
-        FrontEndSplines[i].Inside = 0;
-        FrontEndSplines[i].Enter = NULL;
-        FrontEndSplines[i].Exit = NULL;
-        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), FrontEndSplines[i].SplineEnterName, &Spline);
-        FrontEndSplines[i].Enter = GenerateBioSpline(&Spline, 0, 1, 0, 1.0f, Buffer, BufferEnd);
-        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), FrontEndSplines[i].SplineExitName, &Spline);
-        FrontEndSplines[i].Exit = GenerateBioSpline(&Spline, 0, 1, 0, 1.0f, Buffer, BufferEnd);
+    for (Zone = FrontEndSplines; Zone->SplineEnterName != NULL; Zone++) {
+        Zone->Inside = 0;
+        Zone->Enter = NULL;
+        Zone->Exit = NULL;
+        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Zone->SplineEnterName, &Spline);
+        Zone->Enter = GenerateBioSpline(&Spline, 0, 1, 0, 1.0f, Buffer, BufferEnd);
+        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Zone->SplineExitName, &Spline);
+        Zone->Exit = GenerateBioSpline(&Spline, 0, 1, 0, 1.0f, Buffer, BufferEnd);
         NumZones++;
     }
 }
@@ -1940,7 +1938,8 @@ bool CShopRoom::CanBuy() {
             Price = GetAttribPrice(UpgradeAttrib) << 1;
             break;
         }
-        return TheProfile.TotalLegoCollected - TheProfile.TotalLegoSpent >= GetAttribPrice(UpgradeAttrib);
+        Price = GetAttribPrice(UpgradeAttrib);
+        break;
     }
     if (Half != 0) {
         Price = (int)((float)Price * 0.5f);
@@ -1979,17 +1978,15 @@ void CShopRoom::ChangeState(char state) {
 }
 
 // FUNCTION: BIONICLE 0x434130
-unsigned char CShopRoom::UpdateShopContext() {
+int CShopRoom::UpdateShopContext() {
     if (ShopHelp->animdir >= 0.0f) {
         if ((DebtUpgrade != NULL && DebtUpgrade->active) || (BHintWindow != NULL && BHintWindow->active) || (Unlocked != NULL && Unlocked->active)) {
             HintStateContext = 10;
-            return HintStateContext;
-        }
-        if (ConfirmValue != 0) {
+        } else if (ConfirmValue != 0) {
             HintStateContext = 9;
-            return HintStateContext;
+        } else {
+            HintStateContext = ShopState;
         }
-        HintStateContext = ShopState;
     }
     return HintStateContext;
 }
@@ -3167,7 +3164,8 @@ void UnlockRoomStuff::Process(gamepad_s *GamePad) {
                         DAT_00652cbc->InsideContext = 1;
                         MenuDepth = -1;
                         MenuIndx = 0;
-                    } else if (DAT_00652cbc->InsideContext == 2 && GamePad->MenuActivate) {
+                    }
+                    if (DAT_00652cbc->InsideContext == 2 && GamePad->MenuActivate) {
                         MenuDepth = 1;
                         PlaySfx("SFX_MENUSELECT", NULL);
                     }
@@ -3686,8 +3684,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
                 PlaySfx("SFX_MENUMOVE", NULL);
             }
             if (GameDebug.Enabled != 0 && GamePad->MenuCheat) {
-                Locked = TheProfile.GetLocked(Indx - 1, CursorY, CursorX);
-                TheProfile.SetLocked(Indx - 1, CursorY, CursorX, Locked == 0);
+                TheProfile.SetLocked(Indx - 1, CursorY, CursorX, !TheProfile.GetLocked(Indx - 1, CursorY, CursorX));
             }
             if (MainInfoWindow != NULL && GamePad->MenuActivate && TheProfile.GetLocked(Indx - 1, CursorY, CursorX) == 0) {
                 PlaySfx("SFX_MENUSELECT", NULL);
@@ -3719,24 +3716,18 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             k++;
         }
     }
+    OffX = 0.0f;
+    OffY = 0.0f;
     if (Current != 0) {
-        switch (Indx) {
-        case 3:
+        if (Indx == 3) {
             OffX = 0.0f;
             OffY = 0.75f;
-            break;
-        case 1:
+        } else if (Indx == 1) {
             OffX = 0.5f;
             OffY = 0.35f;
-            break;
-        case 2:
+        } else if (Indx == 2) {
             OffX = 0.0f;
             OffY = 0.8f;
-            break;
-        default:
-            OffX = Zero;
-            OffY = 0.0f;
-            break;
         }
         if (MenuDepth > 0) {
             ButtonScale[Width * CursorY + CursorX] = WALLSELECTEDSCALE;
@@ -3830,7 +3821,6 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
 void ButtonWall::Render() {
     VuMtx Mtx;
     NUMTX *DrawMtx;
-    NUHSPECIAL *Special;
     int i;
     int j;
     int k;
@@ -3852,13 +3842,12 @@ void ButtonWall::Render() {
                 Mtx.m[1][3] = 0.0f;
                 Mtx.m[2][3] = 0.0f;
                 if (Indx == 3) {
-                    Special = &LockedButton[TheProfile.AchievmentsUnlocked[j * 7 + i]];
+                    NuSpecialDrawAt(&LockedButton[TheProfile.AchievmentsUnlocked[j * 7 + i]], (NUMTX *)&Mtx);
                 } else if (TheProfile.GetLocked(Indx - 1, j, i) != 0) {
-                    Special = &LockedButton[0];
+                    NuSpecialDrawAt(&LockedButton[0], (NUMTX *)&Mtx);
                 } else {
-                    Special = &Button[k];
+                    NuSpecialDrawAt(&Button[k], (NUMTX *)&Mtx);
                 }
-                NuSpecialDrawAt(Special, (NUMTX *)&Mtx);
             }
             k++;
         }
@@ -4030,28 +4019,30 @@ void CShopRoom::Render() {
     } while (Row < 3);
 }
 
-/* Not matched yet: the original (0x42f750, an inline VuMtx multiply) takes its operands in
- * ecx and eax and builds the result in a temporary before copying it out. */
-static VuMtx MtxMul(VuMtx *A, VuMtx *B) {
+/* The VuMtx product at 0x42f750 (the PS2's inline multiply; the original's linker folded this
+ * file's copy into the one in effectsmgr's range, so the calls resolve there): a in ecx, b in
+ * eax and the destination on the stack, which the compiler only does for a static with an
+ * in-file caller. */
+// FUNCTION: BIONICLE 0x42f750
+static void EffectsMtxMul(VuMtx *out, VuMtx *A, VuMtx *B) {
     VuMtx R;
-
-    R.m[0][0] = A->m[0][0] * B->m[0][0] + A->m[0][2] * B->m[2][0] + B->m[1][0] * A->m[0][1];
-    R.m[0][1] = A->m[0][2] * B->m[2][1] + B->m[1][1] * A->m[0][1] + B->m[0][1] * A->m[0][0];
-    R.m[0][2] = B->m[2][2] * A->m[0][2] + B->m[1][2] * A->m[0][1] + A->m[0][0] * B->m[0][2];
-    R.m[0][3] = 0.0f;
-    R.m[1][0] = A->m[1][2] * B->m[2][0] + A->m[1][0] * B->m[0][0] + A->m[1][1] * B->m[1][0];
-    R.m[1][1] = A->m[1][2] * B->m[2][1] + A->m[1][1] * B->m[1][1] + B->m[0][1] * A->m[1][0];
-    R.m[1][2] = A->m[1][1] * B->m[1][2] + A->m[1][0] * B->m[0][2] + A->m[1][2] * B->m[2][2];
-    R.m[1][3] = 0.0f;
-    R.m[2][0] = A->m[2][2] * B->m[2][0] + A->m[2][0] * B->m[0][0] + B->m[1][0] * A->m[2][1];
-    R.m[2][1] = A->m[2][2] * B->m[2][1] + B->m[0][1] * A->m[2][0] + B->m[1][1] * A->m[2][1];
-    R.m[2][2] = B->m[1][2] * A->m[2][1] + A->m[2][0] * B->m[0][2] + A->m[2][2] * B->m[2][2];
+    {float x = A->m[0][0] * B->m[0][0]; float y = A->m[0][2] * B->m[2][0]; float z = B->m[1][0] * A->m[0][1]; R.m[0][0] = x + y + z;}
+    {float x = A->m[0][2] * B->m[2][1]; float y = B->m[1][1] * A->m[0][1]; float z = B->m[0][1] * A->m[0][0]; R.m[0][1] = x + y + z;}
+    {float x = B->m[2][2] * A->m[0][2]; float y = B->m[1][2] * A->m[0][1]; float z = A->m[0][0] * B->m[0][2]; R.m[0][2] = x + y + z;}
+    {float x = A->m[1][2] * B->m[2][0]; float y = A->m[1][0] * B->m[0][0]; float z = A->m[1][1] * B->m[1][0]; R.m[1][0] = x + y + z;}
+    {float x = A->m[1][2] * B->m[2][1]; float y = A->m[1][1] * B->m[1][1]; float z = A->m[1][0] * B->m[0][1]; R.m[1][1] = x + y + z;}
+    {float x = A->m[1][1] * B->m[1][2]; float y = A->m[1][0] * B->m[0][2]; float z = A->m[1][2] * B->m[2][2]; R.m[1][2] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][0]; float y = A->m[2][0] * B->m[0][0]; float z = B->m[1][0] * A->m[2][1]; R.m[2][0] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][1]; float y = A->m[2][0] * B->m[0][1]; float z = B->m[1][1] * A->m[2][1]; R.m[2][1] = x + y + z;}
+    {float x = B->m[1][2] * A->m[2][1]; float y = A->m[2][0] * B->m[0][2]; float z = A->m[2][2] * B->m[2][2]; R.m[2][2] = x + y + z;}
+    {float x = A->m[3][1] * B->m[1][0]; float y = A->m[3][2] * B->m[2][0]; float z = A->m[3][0] * B->m[0][0]; R.m[3][0] = x + y + z + B->m[3][0];}
+    {float x = A->m[3][1] * B->m[1][1]; float y = A->m[3][0] * B->m[0][1]; float z = A->m[3][2] * B->m[2][1]; R.m[3][1] = x + y + z + B->m[3][1];}
+    {float x = A->m[3][0] * B->m[0][2]; float y = B->m[2][2] * A->m[3][2]; float z = B->m[1][2] * A->m[3][1]; R.m[3][2] = x + y + z + B->m[3][2];}
     R.m[2][3] = 0.0f;
-    R.m[3][0] = A->m[3][1] * B->m[1][0] + A->m[3][2] * B->m[2][0] + A->m[3][0] * B->m[0][0] + B->m[3][0];
-    R.m[3][1] = A->m[3][1] * B->m[1][1] + A->m[3][0] * B->m[0][1] + A->m[3][2] * B->m[2][1] + B->m[3][1];
-    R.m[3][2] = A->m[3][0] * B->m[0][2] + B->m[2][2] * A->m[3][2] + B->m[1][2] * A->m[3][1] + B->m[3][2];
+    R.m[0][3] = 0.0f;
+    R.m[1][3] = 0.0f;
     R.m[3][3] = 1.0f;
-    return R;
+    NuMtxCopy((NUMTX *)out, (NUMTX *)&R);
 }
 
 extern float ShopToaHeightPad;
@@ -4061,10 +4052,11 @@ void CShopRoom::RenderPipWindow() {
     VuMtx Mtx;
     VuMtx HeadMtx;
     VuMtx WeaponMtx;
-    CHARINST *Body;
+    int Toa;
     CHARINST *Head;
     CHARINST *Weapon;
-    int Toa;
+    CHARINST *Body;
+    float Drop;
 
     if (!UpgradeWindow->active || UpgradeWindow->animdir != 0.0f) {
         return;
@@ -4077,11 +4069,12 @@ void CShopRoom::RenderPipWindow() {
     }
     NuRndrClear(0x200, 0, 1.0f);
     Body = ToaBody;
+    Drop = Body->terr_sy * Body->terr_r + ShopToaHeightPad;
     Toa = PendingSelection[2];
     Head = TheDownloadManager->Face.CharInst[Toa];
     Weapon = ToaWeapon;
     NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
-    Mtx.m[3][1] -= Body->terr_sy * Body->terr_r + ShopToaHeightPad;
+    Mtx.m[3][1] -= Drop;
     NuSpecialForceMtl(TheDownloadManager->Toy.BodyMtl[Toa]);
     charbaseRenderInst(Body, (NUMTX *)&Mtx, NULL, NULL, 0);
     NuSpecialForceMtl(NULL);
@@ -4091,11 +4084,11 @@ void CShopRoom::RenderPipWindow() {
         Body->layer_on_mask = 1;
     }
     if (Head != NULL) {
-        HeadMtx = MtxMul(&TheDownloadManager->Toy.HeadPositionMtx[0], &Mtx);
+        EffectsMtxMul(&HeadMtx, &TheDownloadManager->Toy.HeadPositionMtx[0], &Mtx);
         charbaseRenderInst(Head, (NUMTX *)&HeadMtx, NULL, NULL, 0);
     }
     if (Weapon != NULL) {
-        WeaponMtx = MtxMul(&TheDownloadManager->Toy.WeaponPositionMtx[0], &Mtx);
+        EffectsMtxMul(&WeaponMtx, &TheDownloadManager->Toy.WeaponPositionMtx[0], &Mtx);
         charbaseRenderInst(Weapon, (NUMTX *)&WeaponMtx, NULL, NULL, 0);
     }
 }
