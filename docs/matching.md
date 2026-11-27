@@ -230,6 +230,22 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **`mov ecx, [p]; test ecx, ecx; je; mov eax, ecx` is a common subexpression with no local: write
+  the full chain at each use (`if (ai->opponent != NULL) f(&ai->opponent->ai->x, ...)`); a
+  pointer local (`oai = ai->opponent->ai`) folds into the load register and the copy goes**
+  (`Action_MoveAwayFromOpponent`, `MoveAwayFromPlayer`/`2`, `RetreatFromOpponent` 91-93% to
+  exact). **A pointer local the PS2 stdump doesn't list is probably not in the original: check
+  the stdump's locals before keeping one.**
+- **A register rotation at a call can come from the callee's register convention: a static
+  taking its pointer in edi (`PadRecordInit`) fixed `NuMain`'s esi/edi swap once matched**
+  (`NuMain` 93% to exact). **A constant live across a call is hoisted into a register; storing it
+  after the call stops that** (`rtlProcessLight`: `timer = 0.0f` after the `NuRandFloat` line,
+  exact). **A local the original never initialises (no store, the register preloaded from a
+  parameter) has no initialiser in the source** (`Action_CreateVisual` 90% to 98.6%). **Call a
+  shared callee in each arm rather than through a local set in each arm** (`DebReAlloc2` 91%
+  to 97%). **`len + 1 > cap` gives `cmp edx, ecx; jle`** (`CompileEffect`). **A ternary string
+  argument becomes an if/else with both calls in each arm** (`ShaderGenWriteVertexInput` 94% to
+  99%).
 - **The constant-hoist rule on bit-field pairs: `on_screen = 1; been_on_screen = 1; continue;`
   written in each arm of an if/else-if counts twice and hoists `0x600` into a register; one
   shared store after the arms doesn't** (`DrawParts` 93% to effective). **`test ah, 5; jnp` is

@@ -199,6 +199,13 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `DayNightStuff::FindSplines`); `Memory::Alloc` (Memory.h) is load-bearing for
    `CreateBox`/`CreateSphere`/`CreateEllipseY`, and the pool-`new` register choice in
    `AddShape`/`SetSpecial`/the `DynoScene` constructor (pool in eax, copy in ecx) is unsolved.
+   Research made four of those six exact (`Action_MoveAwayFromOpponent`, `MoveAwayFromPlayer`,
+   `MoveAwayFromPlayer2`, `RetreatFromOpponent`: the full chain at each use, no pointer local;
+   the PS2 locals have none); the two `FindSplines` stay open (a whole-value push copied the
+   same way, cause unknown). List 1 made `NuMain` (its callee `PadRecordInit` takes its
+   argument in edi; now effective) and `rtlProcessLight` exact and raised six
+   (`Action_CreateVisual` 90% to 98.6%: no `= NULL` initialisers, as the original; a script
+   without `vfx=`/`creature=` then reads garbage there, in the original too; a comment marks it).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
