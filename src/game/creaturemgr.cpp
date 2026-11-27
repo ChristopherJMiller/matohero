@@ -1433,15 +1433,13 @@ void CreatureManager::ProcessPush() {
     for (creature1 = m_Creatures.head; creature1 != NULL; creature1 = creature1->next) {
         for (creature2 = creature1->next; creature2 != NULL; creature2 = creature2->next) {
             if ((creature1->ApiFlags & 0x1000) && creature1->ApiDead == 0 && (creature2->ApiFlags & 0x1000) && creature2->ApiDead == 0) {
-                TerrainCharacter *tc1 = (TerrainCharacter *)creature1->TerrCharMem;
-                TerrainCharacter *tc2 = (TerrainCharacter *)creature2->TerrCharMem;
-                h1 = tc1->RadiusVec.y;
-                h2 = tc2->RadiusVec.y;
+                h1 = ((TerrainCharacter *)creature1->TerrCharMem)->RadiusVec.y;
+                h2 = ((TerrainCharacter *)creature2->TerrCharMem)->RadiusVec.y;
                 if (h1 + creature1->GetPos().y > creature2->GetPos().y - h2 && creature1->GetPos().y - h1 < h2 + creature2->GetPos().y) {
                     dv = creature1->GetPos() - creature2->GetPos();
                     dv.y = 0.0f;
                     d2 = dv.x * dv.x + dv.z * dv.z;
-                    mindist = tc2->Radius + tc1->Radius;
+                    mindist = ((TerrainCharacter *)creature2->TerrCharMem)->Radius + ((TerrainCharacter *)creature1->TerrCharMem)->Radius;
                     mindist += mindist;
                     if (d2 < mindist * mindist) {
                         d = NuFsqrt(d2);

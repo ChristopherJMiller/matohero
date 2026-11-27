@@ -4074,12 +4074,10 @@ void AISysProcessCharacter(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int gr
     // GLOBAL: BIONICLE 0x608808
     static int checkstep = 1;
     AISTATE *aistate;
-    AIPATH *path;
-    AIPATHCNX *cnx;
     AIPATHNODE *node1;
     AIPATHNODE *node2;
-    AICREATURE *creat;
-    NUVEC *centre;
+    AICREATURE *aicreat;
+    NUVEC *p;
     NUVEC dp;
     NUVEC vec;
     float dist;
@@ -4114,13 +4112,11 @@ void AISysProcessCharacter(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int gr
                 ai->time_off_path = 0.0f;
             }
         } else {
-            path = ai->pathinfo.path;
-            if (path != NULL && ai->pathinfo.cnx != NULL) {
-                cnx = ai->pathinfo.cnx;
-                node1 = &path->nodes[cnx->ix[0]];
-                node2 = &path->nodes[cnx->ix[1]];
-                if (node1->on_platform && !(path->updatedpos[cnx->ix[0] / 8] & (1 << (cnx->ix[0] % 8)))) {
-                    AIPathNodeUpdatePos(aisys, path, node1);
+            if (ai->pathinfo.path != NULL && ai->pathinfo.cnx != NULL) {
+                node1 = &ai->pathinfo.path->nodes[ai->pathinfo.cnx->ix[0]];
+                node2 = &ai->pathinfo.path->nodes[ai->pathinfo.cnx->ix[1]];
+                if (node1->on_platform && !(ai->pathinfo.path->updatedpos[ai->pathinfo.cnx->ix[0] / 8] & (1 << (ai->pathinfo.cnx->ix[0] % 8)))) {
+                    AIPathNodeUpdatePos(aisys, ai->pathinfo.path, node1);
                 }
                 if (node2->on_platform && !(ai->pathinfo.path->updatedpos[ai->pathinfo.cnx->ix[1] / 8] & (1 << (ai->pathinfo.cnx->ix[1] % 8)))) {
                     AIPathNodeUpdatePos(aisys, ai->pathinfo.path, node2);
@@ -4169,8 +4165,8 @@ void AISysProcessCharacter(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int gr
             switch (ai->move_range_type) {
             case 1:
                 if (ai->creatdataix != 255) {
-                    creat = &aisys->creatures[ai->creatdataix];
-                    AIMoveInstruction(ai, &creat->pos, 0.0f, &creat->pathinfo, 1, 0.0f);
+                    aicreat = &aisys->creatures[ai->creatdataix];
+                    AIMoveInstruction(ai, &aicreat->pos, 0.0f, &aicreat->pathinfo, 1, 0.0f);
                 }
                 break;
             case 2:
@@ -4191,19 +4187,19 @@ void AISysProcessCharacter(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int gr
                 if (ai->creatdataix == 255) {
                     goto movep;
                 }
-                centre = &aisys->creatures[ai->creatdataix].pos;
+                p = &aisys->creatures[ai->creatdataix].pos;
                 break;
             case 2:
                 if (ai->locator == NULL) {
                     goto movep;
                 }
-                centre = &ai->locator->pos;
+                p = &ai->locator->pos;
                 break;
             default:
                 goto movep;
             }
-            if (centre != NULL) {
-                dist = NuVecXZDistSqr(centre, &apiobj->pos, &dp);
+            if (p != NULL) {
+                dist = NuVecXZDistSqr(p, &apiobj->pos, &dp);
                 if (ai->move_range_returning) {
                     if (dist < ai->move_range * ai->move_range) {
                         ai->move_range_returning = 0;

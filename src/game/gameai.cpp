@@ -315,8 +315,6 @@ extern float DAT_0069a9e8; /* the frame's time step (not FRAMETIME) */
 // FUNCTION: BIONICLE 0x43ac50
 int MidSpecialMove(AISYS_s *aisys, AIPACKET_s *ai, APIOBJECT_s *apiobj) {
     Creature *cr;
-    AIPATHNODE *node;
-    AIPATH *path;
     float timer;
     int valid;
     int ix;
@@ -331,16 +329,14 @@ int MidSpecialMove(AISYS_s *aisys, AIPACKET_s *ai, APIOBJECT_s *apiobj) {
         if (ai->jumpmode == 5 && cr->ContextMove == 1) {
             ai->jumpmode = 0;
         }
-        node = (AIPATHNODE *)cr->ai_x218;
-        if (node->on_platform == 0 || (node->flags & 2) == 0) {
+        if (((AIPATHNODE *)cr->ai_x218)->on_platform == 0 || (((AIPATHNODE *)cr->ai_x218)->flags & 2) == 0) {
             valid = 0;
         } else {
-            path = (AIPATH *)cr->ai_pathinfo[0];
             valid = 1;
-            if (path != NULL) {
-                ix = node - path->nodes;
-                if ((path->updatedpos[ix / 8] & (1 << (ix % 8))) == 0) {
-                    AIPathNodeUpdatePos(aisys, path, node);
+            if ((AIPATH *)cr->ai_pathinfo[0] != NULL) {
+                ix = (AIPATHNODE *)cr->ai_x218 - ((AIPATH *)cr->ai_pathinfo[0])->nodes;
+                if ((((AIPATH *)cr->ai_pathinfo[0])->updatedpos[ix / 8] & (1 << (ix % 8))) == 0) {
+                    AIPathNodeUpdatePos(aisys, (AIPATH *)cr->ai_pathinfo[0], (AIPATHNODE *)cr->ai_x218);
                 }
             }
             if (cr->ApiGround != 0 && CREATURE_APIOBJ(cr)->platform != -1 && DAT_006c89f4 != NULL) {
@@ -352,9 +348,8 @@ int MidSpecialMove(AISYS_s *aisys, AIPACKET_s *ai, APIOBJECT_s *apiobj) {
         if (apiobj->stuck_time > 2.0f || (valid == 0 && cr->ai_insidenodeix == (AIPATHNODE *)cr->ai_x218 - ((AIPATH *)cr->ai_pathinfo[0])->nodes) || (cr->ContextMove != 1 && CREATURE_APIOBJ(cr)->pos.y < ((AIPATHNODE *)cr->ai_x218)->miny)) {
             cr->ai_x218 = NULL;
         }
-        node = (AIPATHNODE *)cr->ai_x218;
-        if (node != NULL) {
-            cr->ai_goalp = *(NUVEC *)&node->p;
+        if (cr->ai_x218 != NULL) {
+            cr->ai_goalp = *(NUVEC *)&((AIPATHNODE *)cr->ai_x218)->p;
             cr->ai_goalr = 0.0f;
             apiobj->push_priority |= 0x4000;
             return 1;

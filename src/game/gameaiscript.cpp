@@ -2430,12 +2430,10 @@ extern VuVecData v010;
 // FUNCTION: BIONICLE 0x4447b0
 GAMEACT(VisorakSpawnRandomNormal) {
     VuVec v;
-    Creature *cr;
     TerrainCharacter *tc;
 
     if (ai != NULL && ai->apiobj != NULL && ai->apiobj->objptr != NULL && init) {
-        cr = AI_CREATURE(ai);
-        tc = TERRCHAR(cr);
+        tc = TERRCHAR(AI_CREATURE(ai));
         v.Set(0.0f, 0.0f, 1.0f);
         NuVecRotateY((NUVEC *)&v, (NUVEC *)&v, NuRandInt());
         tc->Upwards = v;
@@ -2821,10 +2819,10 @@ GAMEACT(NidhikiFlyingAttack) {
         }
         ai->facepos = &opponent->ApiPos;
         processor->action_timer -= dt;
-        if (-processor->action_data5 <= processor->action_timer) {
-            return 0;
+        if (processor->action_timer < -processor->action_data5) {
+            return 1;
         }
-        return 1;
+        return 0;
     }
     return 1;
 }

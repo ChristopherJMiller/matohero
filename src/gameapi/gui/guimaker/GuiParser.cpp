@@ -514,10 +514,9 @@ static void fnGUIWindowIcon(NUFPAR *fp) {
 
 // FUNCTION: BIONICLE 0x4be960
 static void fnGUIWindowAlign(NUFPAR *fp) {
-    GUIText *text = pGUI.window->bolt_on_text;
     GUIWindow *parent = pGUI.window->parent;
 
-    if (text != NULL) {
+    if (pGUI.window->bolt_on_text != NULL) {
         NuFParGetWord(fp);
         NuStrLwr(fp->wbuff, fp->wbuff);
         // STRING: BIONICLE 0x5d95cc
@@ -538,29 +537,25 @@ static void fnGUIWindowAlign(NUFPAR *fp) {
             pGUI.window->bolt_on_text->margin_x = NuFParGetFloat(fp);
         }
     } else if (parent != NULL) {
-        GUIWindow *win;
-
         NuFParGetWord(fp);
         NuStrLwr(fp->wbuff, fp->wbuff);
-        win = pGUI.window;
         if (strcmp(fp->wbuff, "left") == 0) {
-            win->ax[0] = 0.0f;
+            pGUI.window->ax[0] = 0.0f;
         } else if (strcmp(fp->wbuff, "right") == 0) {
-            win->ax[0] = parent->aw[0] - win->aw[0];
+            pGUI.window->ax[0] = parent->aw[0] - pGUI.window->aw[0];
         } else if (strcmp(fp->wbuff, "center") == 0 || strcmp(fp->wbuff, "centre") == 0) {
-            win->ax[0] = (parent->aw[0] - win->aw[0]) * 0.5f;
+            pGUI.window->ax[0] = (parent->aw[0] - pGUI.window->aw[0]) * 0.5f;
         }
-        win->ax[1] = win->ax[0];
-        win->ax[2] = win->ax[0];
+        pGUI.window->ax[1] = pGUI.window->ax[0];
+        pGUI.window->ax[2] = pGUI.window->ax[0];
     }
 }
 
 // FUNCTION: BIONICLE 0x4beb20
 static void fnGUIWindowVAlign(NUFPAR *fp) {
-    GUIText *text = pGUI.window->bolt_on_text;
     GUIWindow *parent = pGUI.window->parent;
 
-    if (text != NULL) {
+    if (pGUI.window->bolt_on_text != NULL) {
         NuFParGetWord(fp);
         NuStrLwr(fp->wbuff, fp->wbuff);
         // STRING: BIONICLE 0x5d95dc
@@ -578,20 +573,17 @@ static void fnGUIWindowVAlign(NUFPAR *fp) {
             pGUI.window->bolt_on_text->margin_y = NuFParGetFloat(fp);
         }
     } else if (parent != NULL) {
-        GUIWindow *win;
-
         NuFParGetWord(fp);
         NuStrLwr(fp->wbuff, fp->wbuff);
-        win = pGUI.window;
         if (strcmp(fp->wbuff, "top") == 0) {
-            win->ay[0] = 0.0f;
+            pGUI.window->ay[0] = 0.0f;
         } else if (strcmp(fp->wbuff, "bottom") == 0) {
-            win->ay[0] = parent->ah[0] - win->ah[0];
+            pGUI.window->ay[0] = parent->ah[0] - pGUI.window->ah[0];
         } else if (strcmp(fp->wbuff, "center") == 0 || strcmp(fp->wbuff, "centre") == 0) {
-            win->ay[0] = (parent->ah[0] - win->ah[0]) * 0.5f;
+            pGUI.window->ay[0] = (parent->ah[0] - pGUI.window->ah[0]) * 0.5f;
         }
-        win->ay[1] = win->ay[0];
-        win->ay[2] = win->ay[0];
+        pGUI.window->ay[1] = pGUI.window->ay[0];
+        pGUI.window->ay[2] = pGUI.window->ay[0];
     }
 }
 

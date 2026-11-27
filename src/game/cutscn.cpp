@@ -2017,7 +2017,7 @@ void CutSceneManager::Initialise() {
         gmem->MemPtr = DAT_0064ecd0;
         gmem->MemEnd = (VARIPTR *)&DAT_0064eccc;
         gmem->Allocated = 0;
-        gmem->Remaining = DAT_0064eccc - DAT_0064ecd0->intaddr;
+        gmem->Remaining = DAT_0064eccc - gmem->MemPtr->intaddr;
         LoadFunc(LevelCutInfo = GlobalCutInfo, 0, NULL);
         Game.MemWatchStop();
     }

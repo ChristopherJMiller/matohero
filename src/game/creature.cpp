@@ -3502,8 +3502,8 @@ void Creature::UpdateAnimState() {
     int i;
 
     if (AttachedTo != NULL) {
-        CHARINST *other = AttachedTo->CharInst;
-        int state = charbaseFindAnimStateByDef(CharInst->cd, other->cd->text_base + other->cur_state.group->name);
+        CHARINST *inst = AttachedTo->CharInst;
+        int state = charbaseFindAnimStateByDef(CharInst->cd, inst->cd->text_base + inst->cur_state.group->name);
 
         if (CharInst->cur_state.state != state) {
             charbaseSetAnim(CharInst, state, 0);

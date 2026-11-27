@@ -1982,7 +1982,6 @@ ACT(CirclePlayer) {
     int i;
     NUVEC dp;
     NUVEC *p;
-    AIPACKET *pai;
 
     if (ai != NULL && aisys != NULL && aisys->player != NULL) {
         if (init) {
@@ -2015,8 +2014,7 @@ ACT(CirclePlayer) {
             } else {
                 p = &aisys->player->ai->pathpos;
             }
-            pai = aisys->player->ai;
-            AIMoveInstruction(ai, p, pai->mover, &pai->pathinfo, AIMOVE_CIRCLE, ai->goalrange);
+            AIMoveInstruction(ai, p, aisys->player->ai->mover, &aisys->player->ai->pathinfo, AIMOVE_CIRCLE, ai->goalrange);
             if (processor->action_data1 & 1) {
                 ai->facepos = p;
             }

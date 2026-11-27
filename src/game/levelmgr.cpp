@@ -3667,7 +3667,6 @@ void LevelManager::FindShootablesForPuzzles() {
 void LevelManager::FindFinalBossPositions() {
     SPLINEHOLDER Holder;
     VuVec Dir;
-    VuMtx *Mtx;
     int i;
     int j;
     int Active;
@@ -3685,17 +3684,16 @@ void LevelManager::FindFinalBossPositions() {
             GenSplineGetPoint(&Holder, 0, i, (VuVec *)&FinalBossPositions[i].m[3][0]);
         }
         for (j = 0; j < 2; j++) {
-            Mtx = &FinalBossPositions[j];
-            Dir.x = FinalBossPositions[1 - j].m[3][0] - Mtx->m[3][0];
-            Dir.y = FinalBossPositions[1 - j].m[3][1] - Mtx->m[3][1];
-            Dir.z = FinalBossPositions[1 - j].m[3][2] - Mtx->m[3][2];
-            NuVecNorm((NUVEC *)&Mtx->m[2][0], (NUVEC *)&Dir);
-            Mtx->m[2][3] = 1.0f;
-            NuVecCross((NUVEC *)&Mtx->m[0][0], (NUVEC *)&V010, (NUVEC *)&Mtx->m[2][0]);
-            NuVecNorm((NUVEC *)&Mtx->m[0][0], (NUVEC *)&Mtx->m[0][0]);
-            Mtx->m[0][3] = 1.0f;
-            NuVecCross((NUVEC *)&Mtx->m[2][0], (NUVEC *)&Mtx->m[0][0], (NUVEC *)&V010);
-            TidyMtx(Mtx);
+            Dir.x = FinalBossPositions[1 - j].m[3][0] - FinalBossPositions[j].m[3][0];
+            Dir.y = FinalBossPositions[1 - j].m[3][1] - FinalBossPositions[j].m[3][1];
+            Dir.z = FinalBossPositions[1 - j].m[3][2] - FinalBossPositions[j].m[3][2];
+            NuVecNorm((NUVEC *)&FinalBossPositions[j].m[2][0], (NUVEC *)&Dir);
+            FinalBossPositions[j].m[2][3] = 1.0f;
+            NuVecCross((NUVEC *)&FinalBossPositions[j].m[0][0], (NUVEC *)&V010, (NUVEC *)&FinalBossPositions[j].m[2][0]);
+            NuVecNorm((NUVEC *)&FinalBossPositions[j].m[0][0], (NUVEC *)&FinalBossPositions[j].m[0][0]);
+            FinalBossPositions[j].m[0][3] = 1.0f;
+            NuVecCross((NUVEC *)&FinalBossPositions[j].m[2][0], (NUVEC *)&FinalBossPositions[j].m[0][0], (NUVEC *)&V010);
+            TidyMtx(&FinalBossPositions[j]);
         }
     }
 }
