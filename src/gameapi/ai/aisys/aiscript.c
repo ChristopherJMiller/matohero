@@ -2087,7 +2087,6 @@ ACT(CircleOpponent) {
 // FUNCTION: BIONICLE 0x4d45b0
 ACT(MoveAwayFromOpponent) {
     int i;
-    AIPACKET *oai;
 
     if (ai == NULL) {
         return 1;
@@ -2104,8 +2103,8 @@ ACT(MoveAwayFromOpponent) {
             }
         }
     }
-    if (ai->opponent != NULL && (oai = ai->opponent->ai) != NULL) {
-        AIMoveInstruction(ai, &oai->pathpos, oai->mover, &oai->pathinfo, AIMOVE_RETREAT, ai->goalrange);
+    if (ai->opponent != NULL && ai->opponent->ai != NULL) {
+        AIMoveInstruction(ai, &ai->opponent->ai->pathpos, ai->opponent->ai->mover, &ai->opponent->ai->pathinfo, AIMOVE_RETREAT, ai->goalrange);
         if (processor->action_data1 != 0) {
             ai->facepos = &ai->opponent->pos;
         }
@@ -2116,7 +2115,6 @@ ACT(MoveAwayFromOpponent) {
 // FUNCTION: BIONICLE 0x4d4690
 ACT(MoveAwayFromPlayer) {
     int i;
-    AIPACKET *pai;
 
     if (ai == NULL) {
         return 1;
@@ -2133,8 +2131,7 @@ ACT(MoveAwayFromPlayer) {
         }
     }
     if (aisys->player != NULL) {
-        pai = aisys->player->ai;
-        AIMoveInstruction(ai, &pai->pathpos, pai->mover, &pai->pathinfo, AIMOVE_RETREAT, ai->goalrange);
+        AIMoveInstruction(ai, &aisys->player->ai->pathpos, aisys->player->ai->mover, &aisys->player->ai->pathinfo, AIMOVE_RETREAT, ai->goalrange);
     }
     return 0;
 }
@@ -2142,7 +2139,6 @@ ACT(MoveAwayFromPlayer) {
 // FUNCTION: BIONICLE 0x4d4760
 ACT(MoveAwayFromPlayer2) {
     int i;
-    AIPACKET *pai;
 
     if (ai == NULL) {
         return 1;
@@ -2159,8 +2155,7 @@ ACT(MoveAwayFromPlayer2) {
         }
     }
     if (aisys->player2 != NULL) {
-        pai = aisys->player2->ai;
-        AIMoveInstruction(ai, &pai->pathpos, pai->mover, &pai->pathinfo, AIMOVE_RETREAT, ai->goalrange);
+        AIMoveInstruction(ai, &aisys->player2->ai->pathpos, aisys->player2->ai->mover, &aisys->player2->ai->pathinfo, AIMOVE_RETREAT, ai->goalrange);
     }
     return 0;
 }
@@ -2168,7 +2163,6 @@ ACT(MoveAwayFromPlayer2) {
 // FUNCTION: BIONICLE 0x4d4830
 ACT(RetreatFromOpponent) {
     int i;
-    AIPACKET *oai;
 
     if (ai == NULL) {
         return 1;
@@ -2185,8 +2179,8 @@ ACT(RetreatFromOpponent) {
             } while (i < nparams);
         }
     }
-    if (ai->opponent != NULL && (oai = ai->opponent->ai) != NULL) {
-        AIMoveInstruction(ai, &oai->pathpos, oai->mover, &oai->pathinfo, AIMOVE_RETREAT, ai->goalrange);
+    if (ai->opponent != NULL && ai->opponent->ai != NULL) {
+        AIMoveInstruction(ai, &ai->opponent->ai->pathpos, ai->opponent->ai->mover, &ai->opponent->ai->pathinfo, AIMOVE_RETREAT, ai->goalrange);
     }
     return 0;
 }
