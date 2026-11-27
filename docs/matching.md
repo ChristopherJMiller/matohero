@@ -230,6 +230,12 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **The constant-hoist rule on bit-field pairs: `on_screen = 1; been_on_screen = 1; continue;`
+  written in each arm of an if/else-if counts twice and hoists `0x600` into a register; one
+  shared store after the arms doesn't** (`DrawParts` 93% to effective). **`test ah, 5; jnp` is
+  `!(len < Tolerance)`; `len >= Tolerance` gives `test ah, 1; jne`** (`BezierLineLength`).
+  **`AIPACKET **oaip = &ai->opponent->ai;` before an if/else gives the original's single field
+  address computation** (`Action_CircleOpponent` 91% to 93%).
 - **Stack slots of spilled or address-taken locals (/O2): grouped by size class (1, 2, 4, 8, 12,
   16, 24 bytes), and within a class ascending by the first read or address-take in code order
   (call arguments push right to left, so the right-most argument's variable is read first).

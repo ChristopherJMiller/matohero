@@ -191,6 +191,14 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    order, use count, loop weight or last use; a store alone doesn't count; floats read both
    by `fld` and by `mov; push` break it). It predicts `UpdateTotalPtls`'s order but no rewrite
    moved it; `permute.py` found nothing on `NuRndrSphereMtx` (401 variants).
+   90-95% band (134 functions, two lists by file): list 2 made `DrawParts` effective (93%;
+   only the folded `NuMtxCopy` call left) and raised two; new family: the original keeps a
+   loaded pointer in a second register (`mov ecx, [p]; test ecx, ecx; je; mov eax, ecx`) where
+   ours folds every local/nested-`if` form (`Action_MoveAwayFromOpponent`,
+   `Action_MoveAwayFromPlayer`/`2`, `Action_RetreatFromOpponent`, `AmbSfxMgr::FindSplines`,
+   `DayNightStuff::FindSplines`); `Memory::Alloc` (Memory.h) is load-bearing for
+   `CreateBox`/`CreateSphere`/`CreateEllipseY`, and the pool-`new` register choice in
+   `AddShape`/`SetSpecial`/the `DynoScene` constructor (pool in eax, copy in ecx) is unsolved.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
