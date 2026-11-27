@@ -3083,6 +3083,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] PC stencil/radar/debris deep dive (a Sonnet worker; none exact):
+      `GenericDebinfoDmaTypeUpdate` 46% to 99.6% (debris_pc.c needs `#pragma optimize("p", on)`
+      though nu2api builds without /Op; named spill temporaries), `NuPartDrawBatch` 19% to 57%,
+      `PCStencilBuild` 39% to 79% (`pc_shadstore[i].field`, not `e++`), `PCStencilPols` 73% to
+      90%, `RadarMap::drawSegment` 67% to 92%, `drawSegment3D` 71% to 90%,
+      `PCStencilEllipsoid` 42% to 45%. Run with `--also`: the frames match a default run's to
+      0.3-1.0% RMSE. The oversized stencil frames (`PCStencilCylinder` 0x2ac,
+      `PCStencilEllipsoid` 0x274, each 0x194 more than used) come from one aggregate whose
+      member address escapes to a call (MSVC keeps the whole aggregate); its member layout
+      is still unknown.
 - [ ] nu3d core deep dive, nuanimv3.c/nuhgobj.c/numtx.c/nuanimbuffer.c (a Sonnet worker):
       `NuGHGLoad` exact (a local `VARIPTR buf`, written back to `opbuff` at the end);
       `NuGHGFixupGobj` 34% to 42%, `NuAnimBuffEvaluate_3` 34% to 43% (an 8-aligned frame:

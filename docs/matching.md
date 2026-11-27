@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A nu2api file can still need `#pragma optimize("p", on)` around a float-heavy function
+  whose original spills every float assignment (`fstp [x]; fld [x]`)** (`GenericDebinfoDma
+  TypeUpdate` 46% to 99.6%, `NuPartDrawBatch`).
+- **Bitfield equality is `a->attrib.f != b->attrib.f`, not word casts** (`NuPartDrawBatch`).
 - **A colour block `r = F1; ...; if (flash) {r = F0; ...}` hoists the common loads; the original's
   `if (flash) {F0} else {F1}` doesn't** (`APIMenuDrawGameState` 44% to exact).
 - **A local copy compared against several constants gets jump-threaded; reading the field in
@@ -405,6 +409,10 @@ exact; `tools/permute.py` automates some of them.
   (`SpecialObject`, `RegisterShootableSingle`).
 - **`v = 0; if (a < b) v = 1;` gives `xor; test; jp; mov reg, 1`; `v = (a < b)` gives a
   `jmp`** (`cropToCircle2`).
+- **A frame much larger than the locals it touches is an aggregate (a struct or array) one of
+  whose member addresses escapes to a call: MSVC keeps the whole aggregate, while a dead
+  array on its own is dropped** (`PCStencilCylinder` 0x2ac, `PCStencilEllipsoid` 0x274, each
+  0x194 more than used; the member layout is still unknown).
 - **A frame much larger than the locals it touches can't be reproduced with a dead array**:
   MSVC drops it (`PCStencilCylinder`: 0x2ac reserved, ~0x118 used). Nor can a self-assignment
   (`m->_13 = m->_13`, `VuMtxSetRotateX`). Note these and move on.
