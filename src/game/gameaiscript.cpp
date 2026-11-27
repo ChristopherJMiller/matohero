@@ -4159,12 +4159,12 @@ GAMEACT(ProcessBoss) {
             return AI_CREATURE(ai)->BrutakaProcess(aisys, ai);
         case 1:
         case 2:
-            return AI_CREATURE(ai)->RahkshiProcess(aisys, ai);
+            return AI_CREATURE(ai)->LerahkProcess(aisys, ai);
         case 3:
             return AI_CREATURE(ai)->PanrahkProcess(aisys, ai);
         case 4:
         case 5:
-            return AI_CREATURE(ai)->LerahkProcess(aisys, ai);
+            return AI_CREATURE(ai)->RahkshiProcess(aisys, ai);
         case 6:
             return AI_CREATURE(ai)->VorahkProcess(aisys, ai);
         case 7:
