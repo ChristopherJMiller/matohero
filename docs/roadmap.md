@@ -3109,6 +3109,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Float constants read from writable data, tree-wide (a Sonnet worker; new
+      tools/floatdata.py lists the sites from a report): rare outside levelmgr.cpp. 10 globals
+      added (`TURNPREDICTIONANGSCALE` `0x5fa520`, `NextCheckHalf` `0x5fa38c`,
+      `ShopToaHeightPad` `0x600850`, gameai.cpp's `AIStuckTimeTol`/`AISpecialMoveDist`/
+      `AISpecialMoveHeightTol` `0x6009b0`-`0x6009c4`, levelmgr.cpp's
+      `AbilityTriggerNearSqr`/`HelpSqr` `0x604acc`/`0x604ad0`, debris_pc.c's two
+      `0x611d60`/`0x611d70`), and `ai_moveradius` `0x608804` used for the `+ 0.1f`s in
+      `Action_StrafeAttack2`/`Action_MoveToLocator`. Six functions raised a little
+      (`UpdateAiPad` 69% to 73%), none exact. Found on the way: `CalcGameCompletion`'s Toa
+      weight was one ulp off the original's 13/180 (fixed); `Action_JumpToGoalPos` `0x43f860`
+      26%: the original's body uses SSE `sqrtss`, so our source may be another function's;
+      `RayCastCapsule` compares a qword where the original reads a dword;
+      `NuRndrBurstObjAdd`/`GUI_FlashWindow` copy floats through the FPU in the original.
 - [ ] Mid-match pass 2 (a Sonnet worker; all 238 diffed, ~35 worked; the rest of the 60-85%
       small-function band looks like allocation/layout noise): exact: `Profile::GetRequirement`,
       `Profile::GetLocked` (a value read at entry is an initialised declaration; `Y <= 2` for

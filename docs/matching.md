@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A float literal must round to the original's bits**: check the constant's hex in the
+  exe (`0.07222222f` is `0x3d93e93e`, the original's 13/180 is `0x3d93e93f`:
+  `0.072222225f`). reccmp compares float constants by value name, so a one-ulp difference
+  doesn't show in the score (`Profile::CalcGameCompletion`).
+- **`tools/floatdata.py` lists hunks where the original reads a float from data and ours a
+  constant**; a float right after a named 4-byte global is its own global, not a field
+  (`NextCheckHalf` after `SetDbgY`). `mag / (A < B ? A : B)` with no local gives the
+  original's choice between two `fdiv [mem]` (`Creature::UpdateAiPad`).
 - **A loop counter in a stack slot in ours but a register in the original: move `i = 0` to
   just before the loop** (`CharacterResidentManager::ProcessDebugStuff`, 76% to effective).
 - **A value loaded at function entry, before the first branch, is an initialised
