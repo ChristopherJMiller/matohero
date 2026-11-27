@@ -32,6 +32,7 @@
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define CLAMP(v, lo, hi) (MIN(hi, v) < (lo) ? (lo) : ((hi) < (v) ? (hi) : (v)))
 
 /* Empty in the PC build. */
 static void NuError(char *msg) {
@@ -2999,6 +3000,10 @@ static int help_line = 190;
 // GLOBAL: BIONICLE 0x6c71b0
 static NUMTL *mtls[3];
 
+/* Whether the light editor lists the first ten lights' ids and links on screen. */
+// GLOBAL: BIONICLE 0x6c7584
+static int rtl_debug;
+
 // GLOBAL: BIONICLE 0x6c7548
 static NUCAMERA *usr_cam;
 
@@ -4143,6 +4148,188 @@ void edrtlDrawHelp(void) {
             y += (int)NuQFntHeight(system_qfont);
         }
     }
+}
+
+/* Prints the light editor's info screen: the light list (when debugging), the modifier
+ * table, then the selected light's (or the cursor's) position and settings, one per line. */
+// FUNCTION: BIONICLE 0x4f2c20
+void edrtlDrawRTLInfo(void) {
+    char *type_names[10];
+    int h;
+    int y;
+    int n;
+    int lines;
+    int alt_cnt;
+    int alt_ix;
+    RTL *t;
+
+    type_names[0] = "INVALID";
+    type_names[1] = "AMBIENT";
+    // STRING: BIONICLE 0x5db45c
+    type_names[2] = "POINT";
+    // STRING: BIONICLE 0x5db44c
+    type_names[3] = "POINT FLICKER";
+    // STRING: BIONICLE 0x5db440
+    type_names[4] = "DIRECTIONAL";
+    // STRING: BIONICLE 0x5db438
+    type_names[5] = "CAMDIR";
+    // STRING: BIONICLE 0x5db42c
+    type_names[6] = "POINT BLEND";
+    // STRING: BIONICLE 0x5db420
+    type_names[7] = "ANTILIGHT";
+    // STRING: BIONICLE 0x5db414
+    type_names[8] = "JON FLICKER";
+    type_names[9] = "ALSO INVALID";
+    NuQFntSet(system_qfont);
+    NuQFntSetScale(system_qfont, edrtl_text_scale, edrtl_text_scale);
+    NuQFntSetColour(system_qfont, 0x80ffffff);
+    h = (int)NuQFntHeight(system_qfont);
+    if (rtl_debug) {
+        // STRING: BIONICLE 0x5db3f0
+        NuQFntPrintEx(system_qfont, 0x1540, 0x200, 0, "ix - ty - nx : pr");
+        y = h + 0x200;
+        for (n = 0; n < 10; n++) {
+            NuQFntSet(system_qfont);
+            // STRING: BIONICLE 0x5db3d4
+            NuQFntPrintEx(system_qfont, 0x1540, y, 0, "%02d - %02d - %02d : %02d", n, curr_set->rtls[n].type,
+                          curr_set->rtls[n].next_id, curr_set->rtls[n].prev_id);
+            y += h;
+        }
+    }
+    if (base_rtl != NULL) {
+        y = 0x200;
+        NuQFntSet(system_qfont);
+        for (n = 0; n < modifier_cnt; n++) {
+            // STRING: BIONICLE 0x5db3c8
+            NuQFntPrintEx(system_qfont, 0x2580, y, 1, "%s = %.2f", modifier_names[n], (double)modifiers[n]);
+            y += h;
+        }
+    }
+    if (curr_rtl != NULL) {
+        lines = 8;
+        if (curr_rtl->user_id != 0) {
+            lines = 9;
+        }
+        if (curr_rtl->type == 5 && curr_rtl->assoc_id != 0) {
+            lines++;
+        }
+        if (curr_rtl->exclude_id != 0) {
+            lines++;
+        }
+        if (curr_rtl->group_id != 0) {
+            lines++;
+        }
+        if (rtl_locked != NULL) {
+            lines++;
+        }
+        NuRndrRect2di(0x80, 0x200 - h, 0x1040, ((lines + 1) * h * 2) >> 1, 0x20404040, mtls[2]);
+        NuQFntSet(system_qfont);
+        if (base_rtl != NULL) {
+            // STRING: BIONICLE 0x5db3a8
+            NuQFntPrintEx(system_qfont, 0x280, 0x200, 0, "RTL Editor %d/%d (Parent %d)", curr_rtl - curr_set->rtls, 128,
+                          base_rtl - curr_set->rtls);
+        } else {
+            // STRING: BIONICLE 0x5db394
+            NuQFntPrintEx(system_qfont, 0x280, 0x200, 0, "RTL Editor %d/%d", curr_rtl - curr_set->rtls, 128);
+        }
+        y = h + 0x200;
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, base_rtl != NULL ? "MODE: Alternate Set (DPAD Left to exit)" : "MODE: Normal");
+        y += h;
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "POS: %.03f %.03f %.03f", curr_rtl->pos.x, curr_rtl->pos.y, curr_rtl->pos.z);
+        y += h;
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "TYPE: %s", type_names[CLAMP(curr_rtl->type, 0, 9)]);
+        y += h;
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "RADIUS: %.03f", curr_rtl->r);
+        y += h;
+        // STRING: BIONICLE 0x5db318
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "FALL OFF: %.03f", curr_rtl->fr);
+        y += h;
+        // STRING: BIONICLE 0x5db304
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "MULTIPLIER: %.0f", curr_rtl->multiplier);
+        y += h;
+        // STRING: BIONICLE 0x5db2f0
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "CAST SHADOW: %s", curr_rtl->cast_shadow ?
+                      // STRING: BIONICLE 0x5db300
+                      "YES" :
+                      // STRING: BIONICLE 0x5cebe8
+                      "NO");
+        y += h;
+        // STRING: BIONICLE 0x5db2e0
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "SPECULAR: %s", curr_rtl->has_specular ? "YES" : "NO");
+        y += h;
+        if (curr_rtl->user_id != 0) {
+            // STRING: BIONICLE 0x5db2d0
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "USER ID: (%d)%s", curr_rtl->user_id, userid_names[curr_rtl->user_id]);
+            y += h;
+        }
+        if (curr_rtl->prev_id != -1 || curr_rtl->next_id == -1) {
+            // STRING: BIONICLE 0x5db2c0
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "MODIFIER: %s", modifier_names[CLAMP(curr_rtl->modifier_id, 0, modifier_cnt - 1)]);
+            y += h;
+        }
+        if (curr_rtl->type == 5 && curr_rtl->assoc_id != 0) {
+            // STRING: BIONICLE 0x5db2b0
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "[HAS ASSOCS]");
+            y += h;
+        }
+        if (curr_rtl->exclude_id != 0) {
+            // STRING: BIONICLE 0x5db29c
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "[HAS EXCLUSIONS]");
+            y += h;
+        }
+        if (curr_rtl->group_id != 0) {
+            // STRING: BIONICLE 0x5db28c
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "GROUP ID: (%d)", curr_rtl->group_id);
+            y += h;
+        }
+        if (curr_rtl->next_id != -1 && curr_rtl->prev_id == -1) {
+            alt_cnt = 0;
+            t = curr_rtl;
+            do {
+                t = &t->owner_array[t->next_id];
+                alt_cnt++;
+            } while (t->next_id != -1);
+            // STRING: BIONICLE 0x5db270
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "[HAS %d ALTERNATE SETTINGS]", alt_cnt);
+            y += h;
+        }
+        if (curr_rtl->prev_id != -1) {
+            alt_ix = 0;
+            t = curr_rtl;
+            do {
+                t = &curr_set->rtls[t->prev_id];
+                alt_ix++;
+            } while (t->prev_id != -1);
+            alt_cnt = 0;
+            for (n = t->next_id; n != -1; n = curr_set->rtls[n].next_id) {
+                alt_cnt++;
+            }
+            // STRING: BIONICLE 0x5db254
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "[ALTERNATE SETTING %d/%d]", alt_ix, alt_cnt);
+        }
+        if (rtl_locked != NULL && lockflash_rate * 0.5f < lockflash) {
+            // STRING: BIONICLE 0x5db248
+            NuQFntPrintEx(system_qfont, 0x280, y, 0, "**LOCKED**");
+        }
+    } else {
+        NuRndrRect2di(0x80, 0x200 - h, 0x1040, (h * 4) / 2, 0x20404040, mtls[2]);
+        NuQFntSet(system_qfont);
+        // STRING: BIONICLE 0x5db23c
+        NuQFntPrintEx(system_qfont, 0x280, 0x200, 0, "RTL Editor");
+        y = h + 0x200;
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, base_rtl != NULL ?
+                      // STRING: BIONICLE 0x5db36c
+                      "MODE: Alternate Set (DPAD Left to exit)" :
+                      // STRING: BIONICLE 0x5db35c
+                      "MODE: Normal");
+        y += h;
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "POS: %.03f %.03f %.03f", pcpos.x, pcpos.y, pcpos.z);
+    }
+    if (maxundo != 0) {
+        // STRING: BIONICLE 0x5db22c
+        NuQFntPrintEx(system_qfont, nurndr_pixel_width << 4, 0x200, 0, "UNDO %d/%d/%d", rtl_undo_cnt, rtl_undo_maxcnt, maxundo);
+    }
+    edrtlDrawHelp();
 }
 
 /* Draws the editor: the 3d overlay and info for the current mode, then its menus. */

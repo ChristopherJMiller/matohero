@@ -10,6 +10,9 @@
 #include "nucamera.h"
 #include "nutrig.h"
 #include "nugscn.h"
+#include "nurand.h"
+#include "nurndr.h"
+#include "numtl.h"
 #include "effects/objects/part.h"
 #include "gamelib/audio.h"
 #include <stdio.h>
@@ -28,6 +31,21 @@ static short editing_key = -1;
 
 // GLOBAL: BIONICLE 0x611c5c
 static float timeline_zoom = 1.0f;
+
+/* The timeline's colour for each key type (particle, PART, SFX, VFX, cutscene, special, param,
+ * callback). */
+// GLOBAL: BIONICLE 0x611c60
+static unsigned int type_col[8] = {0xff202080, 0xff004080, 0xff008000, 0xff806060,
+                                   0xff804000, 0xff804000, 0xff008080, 0xff800040};
+
+// GLOBAL: BIONICLE 0x611d10
+static NURAND nurand = {3};
+
+/* The level editor's debug drawing (C++, edlevel/eddraw.cpp; references there, pointers here). */
+void EdDrawCross(_VUVEC *pos, float radius, int colour);
+void EdDrawCube(_VUMTX *mtx, float radius, int colour);
+#pragma comment(linker, "/alternatename:_EdDrawCross=?EdDrawCross@@YAXAAUVuVec@@MH@Z")
+#pragma comment(linker, "/alternatename:_EdDrawCube=?EdDrawCube@@YAXAAUVuMtx@@MH@Z")
 
 /* The editor's colours: text (normal, highlighted) and background. */
 // GLOBAL: BIONICLE 0x611c80
@@ -65,6 +83,63 @@ static EDUIMENU *vfx_ed_menu;
 
 // GLOBAL: BIONICLE 0x6cb7c0
 static VFX_KEY clipboard_key;
+
+/* The timeline's key-editing matrices (PS2: Rotate_*, Scale_up/down, the axes and v010, all
+ * VuMtx/VuVec; names ours where the PC order doesn't say). EdEffectsEnter fills them: turns
+ * of 364 (2 degrees) and 0x4000 (90 degrees) about each axis, scales of 1.05 and 0.95. */
+// GLOBAL: BIONICLE 0x6cb450
+static _VUMTX Rotate_RollLeft;
+
+// GLOBAL: BIONICLE 0x6cb490
+static _VUMTX Rotate_90_RollRight;
+
+// GLOBAL: BIONICLE 0x6cb4d0
+static _VUMTX Rotate_Left;
+
+// GLOBAL: BIONICLE 0x6cb550
+static _VUMTX Rotate_90_Back;
+
+// GLOBAL: BIONICLE 0x6cb590
+static _VUMTX Rotate_90_Right;
+
+// GLOBAL: BIONICLE 0x6cb5d0
+static _VUVEC local_VFX_axes_x;
+
+// GLOBAL: BIONICLE 0x6cb5e0
+static _VUMTX Rotate_Back;
+
+// GLOBAL: BIONICLE 0x6cb620
+static _VUMTX Rotate_90_Left;
+
+// GLOBAL: BIONICLE 0x6cb660
+static _VUMTX Rotate_RollRight;
+
+// GLOBAL: BIONICLE 0x6cb6a0
+static _VUMTX Scale_down;
+
+// GLOBAL: BIONICLE 0x6cb6e0
+static _VUVEC local_VFX_axes_z;
+
+// GLOBAL: BIONICLE 0x6cb6f0
+static _VUMTX Rotate_Forward;
+
+// GLOBAL: BIONICLE 0x6cb730
+static _VUVEC v010;
+
+// GLOBAL: BIONICLE 0x6cb740
+static _VUMTX Rotate_90_RollLeft;
+
+// GLOBAL: BIONICLE 0x6cb780
+static _VUMTX Scale_up;
+
+// GLOBAL: BIONICLE 0x6cb830
+static _VUMTX Rotate_Right;
+
+// GLOBAL: BIONICLE 0x6cb870
+static _VUMTX Rotate_90_Forward;
+
+// GLOBAL: BIONICLE 0x6cb350
+static NUCAMERA vfx_stored_cam;
 
 /* The editor's menu is cancelled: remember where it was attached and take it off. */
 // FUNCTION: BIONICLE 0x52d880
@@ -1202,6 +1277,266 @@ static void VuMtxSetRotateY(NUMTX *m, NUANG a) {
     m->_33 = numtx_identity._33;
 }
 
+/* A rotation about X (VuMtx::SetRotateX; the last column of the matrix stays as it was). */
+// FUNCTION: BIONICLE 0x52d610
+static void VuMtxSetRotateX(NUMTX *m, NUANG a) {
+    float cosx = NU_COS_LUT(a);
+    float sinx = NU_SIN_LUT(a);
+
+    m->_00 = 1.0f;
+    m->_01 = 0.0f;
+    m->_02 = 0.0f;
+    m->_10 = 0.0f;
+    m->_13 = m->_13;
+    m->_11 = cosx;
+    m->_12 = sinx;
+    m->_20 = 0.0f;
+    m->_21 = -sinx;
+    m->_22 = cosx;
+    m->_23 = m->_23;
+}
+
+/* A rotation about Y that leaves the last column and the translation alone. */
+// FUNCTION: BIONICLE 0x52d680
+static void VuMtxSetRotateY2(NUMTX *m, NUANG a) {
+    float cosx = NU_COS_LUT(a);
+    float sinx = NU_SIN_LUT(a);
+
+    m->_02 = -sinx;
+    m->_00 = cosx;
+    m->_01 = 0.0f;
+    m->_10 = 0.0f;
+    m->_12 = 0.0f;
+    m->_13 = m->_13;
+    m->_11 = 1.0f;
+    m->_21 = 0.0f;
+    m->_23 = m->_23;
+    m->_20 = sinx;
+    m->_22 = cosx;
+}
+
+/* out = a * b for the rotation and translation parts (VuMtx::Mult; the result goes through a
+ * temporary, then NuMtxCopy). */
+// FUNCTION: BIONICLE 0x52d6f0
+static void VuMtxMul(NUMTX *a, NUMTX *b, NUMTX *out) {
+    _VUMTX gm;
+
+    gm.m._00 = a->_00 * b->_00 + b->_10 * a->_01 + a->_02 * b->_20;
+    gm.m._01 = a->_02 * b->_21 + b->_01 * a->_00 + b->_11 * a->_01;
+    gm.m._02 = b->_22 * a->_02 + a->_00 * b->_02 + b->_12 * a->_01;
+    gm.m._03 = 0.0f;
+    gm.m._10 = a->_12 * b->_20 + a->_11 * b->_10 + a->_10 * b->_00;
+    gm.m._11 = a->_12 * b->_21 + b->_01 * a->_10 + a->_11 * b->_11;
+    gm.m._12 = a->_11 * b->_12 + a->_12 * b->_22 + a->_10 * b->_02;
+    gm.m._13 = 0.0f;
+    gm.m._20 = a->_22 * b->_20 + b->_10 * a->_21 + a->_20 * b->_00;
+    gm.m._21 = a->_22 * b->_21 + b->_11 * a->_21 + b->_01 * a->_20;
+    gm.m._22 = b->_12 * a->_21 + a->_22 * b->_22 + a->_20 * b->_02;
+    gm.m._23 = 0.0f;
+    gm.m._30 = a->_31 * b->_10 + a->_30 * b->_00 + a->_32 * b->_20 + b->_30;
+    gm.m._31 = a->_31 * b->_11 + a->_32 * b->_21 + a->_30 * b->_01 + b->_31;
+    gm.m._32 = a->_30 * b->_02 + b->_12 * a->_31 + b->_22 * a->_32 + b->_32;
+    gm.m._33 = 1.0f;
+    NuMtxCopy(out, &gm.m);
+}
+
+/* Draws the timeline panel: the keys as bars (stacked where several share a time), the
+ * selected key's description, the time cursor, and the test matrix and selected key's matrix
+ * as a cross and a cube. */
+// FUNCTION: BIONICLE 0x52fba0
+void EffectsEdDrawTimeline(void) {
+    int bgcol;
+    int curscol;
+    int linecol;
+    int edgecol;
+    int k;
+    int matching;
+    int placement;
+    int t;
+    int col;
+    int rand;
+    char text[128];
+    char cut[256];
+    _VUVEC pos;
+    _VUMTX mtx;
+    VFX_KEY *key;
+    int HBX;
+    float timeline_pos;
+
+    bgcol = 0x60180000;
+    curscol = -1;
+    linecol = 0xffff0000;
+    edgecol = 0xff800000;
+    if (tool_mode != 0) {
+        linecol = 0xff400000;
+        bgcol = 0x60100000;
+        curscol = 0xff404040;
+        edgecol = linecol;
+    }
+    NuRndrRect2di(0xa0, 0x960, 0x26c0, 0x410, bgcol, numtl_vfx_alpha);
+    NuRndrLineRect2di(0xa0, 0x960, 0x26c0, 0x410, edgecol, numtl_defaultmtl2d);
+    NuQFntPushPrintMode(2);
+    NuQFntPushCoordinateSystem(NUQFNT_CSMODE_PS2);
+    NuQFntSet(vfx_qfont);
+    NuQFntSetColour(vfx_qfont, 0x80808080);
+    if (editing_vfx == NULL) {
+        // STRING: BIONICLE 0x5dfafc
+        NuQFntPrintEx(vfx_qfont, 0xa0, 0xa00, 0, "No VFX Selected");
+    } else {
+        placement = 0;
+        rand = NuRand(&nurand);
+        switch (tool_mode) {
+        case 0:
+            // STRING: BIONICLE 0x5dfaa4
+            sprintf(text, "Editing \"%s\"", editing_vfx->name);
+            break;
+        case 1:
+            // STRING: BIONICLE 0x5dfab4
+            sprintf(text, "Edit key POSITION (L1+R1 to reset)");
+            break;
+        case 2:
+            // STRING: BIONICLE 0x5dfad8
+            sprintf(text, "Edit key ROTATION (L1+R1 to reset)");
+            break;
+        }
+        NuQFntPrintEx(vfx_qfont, 0xa0, 0xa00, 0, text);
+        // STRING: BIONICLE 0x5dfa9c
+        NuQFntPrintEx(vfx_qfont, 0x26c0, 0xa00, 1, "Seconds");
+        NuRndrLineRect2di(0x140, 0xaa0, 0x2580, 0x10, linecol, numtl_defaultmtl2d);
+        NuQFntSet(vfx_qfont);
+        if (tool_mode == 0) {
+            NuQFntPrintEx(vfx_qfont, 0x140, 0xaa0, 0, "0.0");
+            // STRING: BIONICLE 0x5dfa94
+            sprintf(text, "%.02f", timeline_zoom);
+            NuQFntPrintEx(vfx_qfont, 0x26c0, 0xaa0, 1, text);
+        }
+        for (k = 0; k < editing_vfx->key_count; k++) {
+            if (editing_vfx->key[k].time < timeline_zoom) {
+                matching = 0;
+                for (t = 0; t < editing_vfx->key_count; t++) {
+                    if (t == k) {
+                        placement = matching;
+                    }
+                    if (editing_vfx->key[t].time == editing_vfx->key[k].time) {
+                        matching++;
+                    }
+                }
+                if (k == editing_key) {
+                    col = rand;
+                } else if (tool_mode != 0) {
+                    col = curscol;
+                } else {
+                    col = type_col[editing_vfx->key[k].type];
+                }
+                timeline_pos = editing_vfx->key[k].time / timeline_zoom;
+                if ((editing_vfx->key[k].flags & VFX_KEY_FLAG_HIDE) == 0 && editing_vfx->key[k].notfound == NULL) {
+                    HBX = (20 - (int)(timeline_pos * -600.0f)) * 16;
+                    NuRndrRect2di(HBX, placement * 0x60 + 0xaf0, 0xa0, 0x50, col, numtl_defaultmtl2d);
+                } else {
+                    HBX = (20 - (int)(timeline_pos * -600.0f)) * 16;
+                    NuRndrLineRect2di(HBX, placement * 0x60 + 0xaf0, 0xa0, 0x50, col, numtl_defaultmtl2d);
+                }
+                NuRndrLineRect2di(HBX, 0xaa0, 0, 0x50, col, numtl_defaultmtl2d);
+            }
+        }
+        NuQFntSet(vfx_qfont);
+        if (editing_key >= 0) {
+            if (tool_mode == 0) {
+                col = type_col[editing_vfx->key[editing_key].type];
+            } else {
+                col = curscol;
+            }
+            NuQFntSetColour(vfx_qfont, col);
+            key = &editing_vfx->key[editing_key];
+            switch (key->type) {
+            case VFX_PARTICLE:
+                // STRING: BIONICLE 0x5dfa74
+                sprintf(text, "Key %d: Particle \"%s\" x%d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
+                break;
+            case VFX_PART:
+                // STRING: BIONICLE 0x5dfa5c
+                sprintf(text, "Key %d: PART \"%s\" x%d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
+                break;
+            case VFX_SFX:
+                // STRING: BIONICLE 0x5df9e8
+                sprintf(text, "Key %d: SFX \"%s\" Vol = %.02f", editing_key, VFX_GetKeyName(key), key->parameter1);
+                break;
+            case VFX_VFX:
+                // STRING: BIONICLE 0x5df9d4
+                sprintf(text, "Key %d: VFX \"%s\"", editing_key, VFX_GetKeyName(key));
+                break;
+            case VFX_CUTSCENE:
+                if (VFX_GetKeyName(key) == NULL) {
+                    // STRING: BIONICLE 0x5dfa50
+                    NuStrCpy(cut, "missing\\");
+                    NuStrCat(cut, FindCutSceneNameById(editing_vfx->key[editing_key].CutId));
+                    k = editing_key;
+                    // STRING: BIONICLE 0x5dfa30
+                    sprintf(text, "Key %d: Cutscene \"%s\" Rate = %d", k, cut, (int)editing_vfx->key[editing_key].parameter1);
+                } else {
+                    key = &editing_vfx->key[editing_key];
+                    sprintf(text, "Key %d: Cutscene \"%s\" Rate = %d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
+                }
+                break;
+            case VFX_SPECIAL:
+                // STRING: BIONICLE 0x5dfa08
+                sprintf(text, "Key %d: Special \"%s\" Duration = %0.2f", editing_key, VFX_GetKeyName(key), key->parameter1);
+                break;
+            case VFX_PARAM:
+                // STRING: BIONICLE 0x5df9b8
+                sprintf(text, "Key %d: Param \"%s\" = %.02f", editing_key, VFX_GetKeyName(key), key->parameter1);
+                break;
+            case VFX_CALLBACK:
+                // STRING: BIONICLE 0x5df998
+                sprintf(text, "Key %d: Callback \"%s\" = %.02f", editing_key, VFX_GetKeyName(key), key->parameter1);
+                break;
+            }
+            if (editing_vfx->key[editing_key].notfound != NULL) {
+                // STRING: BIONICLE 0x5df98c
+                NuStrCat(text, " (MISSING!)");
+                if (rand % 2 != 0) {
+                    NuQFntSetColour(vfx_qfont, 0x80000080);
+                }
+            }
+            NuQFntPrintEx(vfx_qfont, 0x280, 0xd70, 0, text);
+        }
+        NuQFntSetColour(vfx_qfont, 0x80808080);
+        if (tool_mode == 0) {
+            sprintf(text, "%.02f", timeline_time);
+            NuQFntPrintEx(vfx_qfont, (20 - (int)(timeline_time / timeline_zoom * -600.0f)) * 16, 0xaa0, 0, text);
+        }
+        NuRndrLineRect2di((20 - (int)(timeline_time / timeline_zoom * -600.0f)) * 16, 0xaa0, 0, 0x230, curscol, numtl_defaultmtl2d);
+        pos.x = testmtx.m._30;
+        pos.y = testmtx.m._31;
+        pos.z = testmtx.m._32;
+        pos.w = testmtx.m._33;
+        EdDrawCross(&pos, 1.5f, 0x80808080);
+        if (editing_key >= 0) {
+            mtx.m = editing_vfx->key[editing_key].mtx;
+            VuMtxMul(&mtx.m, &testmtx.m, &mtx.m);
+            pos.x = mtx.m._30;
+            pos.y = mtx.m._31;
+            pos.z = mtx.m._32;
+            pos.w = mtx.m._33;
+            if (tool_mode == 1) {
+                col = rand;
+            } else {
+                col = type_col[editing_vfx->key[editing_key].type];
+            }
+            EdDrawCross(&pos, 0.5f, col);
+            if (tool_mode == 2) {
+                EdDrawCube(&mtx, 0.5f, rand);
+            } else {
+                EdDrawCube(&mtx, 0.5f, type_col[editing_vfx->key[editing_key].type]);
+            }
+        } else {
+            EdDrawCube(&testmtx, 0.5f, 0x80808080);
+        }
+    }
+    NuQFntPopPrintMode();
+    NuQFntPopCoordinateSystem();
+}
+
 /* Puts the preview VFX's matrix in front of the camera (spinning if asked). */
 // FUNCTION: BIONICLE 0x530af0
 void EdEffectsUpdateTestMtx(void) {
@@ -1461,4 +1796,73 @@ void CreateKeyMenu(void) {
         }
     }
     key_menu = submenu;
+}
+
+/* A rotation about Z (inlined in EdEffectsEnter). */
+static __inline void VuMtxSetRotateZ(NUMTX *m, NUANG a) {
+    float cosx = NU_COS_LUT(a);
+    float sinx = NU_SIN_LUT(a);
+
+    m->_01 = sinx;
+    m->_10 = -sinx;
+    m->_00 = cosx;
+    m->_11 = cosx;
+    m->_02 = 0.0f;
+    m->_12 = 0.0f;
+    m->_20 = 0.0f;
+    m->_21 = 0.0f;
+    m->_22 = 1.0f;
+}
+
+/* Enters the effects editor: remembers the camera, builds the key-editing matrices and the
+ * editing axes from the camera's forward vector. */
+// FUNCTION: BIONICLE 0x532290
+void EdEffectsEnter(void) {
+    _VUVEC scale_up;
+    _VUVEC scale_dn;
+
+    vfx_qfont = system_qfont;
+    if (vfx_data->EnterEd != NULL) {
+        vfx_data->EnterEd();
+    }
+    NuCameraGet(&vfx_stored_cam);
+    EdEffectsUpdateTestMtx();
+    v010.x = 0.0f;
+    v010.y = 1.0f;
+    v010.z = 0.0f;
+    v010.w = 1.0f;
+    local_VFX_axes_z.x = global_camera.mtx._20;
+    local_VFX_axes_z.y = global_camera.mtx._21;
+    local_VFX_axes_z.z = global_camera.mtx._22;
+    local_VFX_axes_z.w = 1.0f;
+    NuVecNorm((NUVEC *)&local_VFX_axes_z, (NUVEC *)&local_VFX_axes_z);
+    local_VFX_axes_z.w = 1.0f;
+    NuVecCross((NUVEC *)&local_VFX_axes_x, (NUVEC *)&v010, (NUVEC *)&local_VFX_axes_z);
+    NuVecCross((NUVEC *)&local_VFX_axes_z, (NUVEC *)&local_VFX_axes_x, (NUVEC *)&v010);
+    VuMtxSetRotateY2(&Rotate_Left.m, -364);
+    VuMtxSetRotateY2(&Rotate_Right.m, 364);
+    VuMtxSetRotateZ(&Rotate_RollLeft.m, -364);
+    VuMtxSetRotateZ(&Rotate_RollRight.m, 364);
+    VuMtxSetRotateX(&Rotate_Forward.m, 364);
+    VuMtxSetRotateX(&Rotate_Back.m, -364);
+    VuMtxSetRotateY2(&Rotate_90_Left.m, -0x4000);
+    VuMtxSetRotateY2(&Rotate_90_Right.m, 0x4000);
+    VuMtxSetRotateZ(&Rotate_90_RollLeft.m, -0x4000);
+    VuMtxSetRotateZ(&Rotate_90_RollRight.m, 0x4000);
+    VuMtxSetRotateX(&Rotate_90_Forward.m, 0x4000);
+    VuMtxSetRotateX(&Rotate_90_Back.m, -0x4000);
+    scale_up.x = 1.05f;
+    scale_up.y = 1.05f;
+    scale_up.z = 1.05f;
+    scale_dn.x = 0.95f;
+    scale_dn.y = 0.95f;
+    scale_dn.z = 0.95f;
+    Scale_up.m._00 = scale_up.x;
+    Scale_up.m._11 = scale_up.y;
+    Scale_up.m._22 = scale_up.z;
+    Scale_up.m._33 = 1.0f;
+    Scale_down.m._33 = 1.0f;
+    Scale_down.m._00 = scale_dn.x;
+    Scale_down.m._11 = scale_dn.y;
+    Scale_down.m._22 = scale_dn.z;
 }

@@ -6,6 +6,7 @@
 extern "C" {
 #include "gui/gamemenu/apimenu.h"
 }
+#include "gui/gamemenu/apilang.h"
 
 /* The control tables the menus show and the text for a control's key (game code between
  * apimenu.c and edsubsys.cpp; no PS2 counterpart, so names are ours). */
@@ -28,6 +29,10 @@ typedef struct PADCAPS_s {
 
 /* The pad state and capabilities calls (folded: they return 0 on this platform). */
 #include "folded.h"
+#include "nustring.h"
+extern "C" {
+#include "nulang.h"
+}
 #define PcGetPad ((void *(*)(int))NuPCZeroFolded)
 extern "C" const unsigned char *PcInput_GetMouseSample(void);
 extern "C" int PcInput_GetKeyboardOverride(void);
@@ -67,6 +72,30 @@ PADCAPS *PcCtlCaps2;
 unsigned int PcCtlPadMask1;
 // GLOBAL: BIONICLE 0x3546724
 unsigned int PcCtlPadMask2;
+// GLOBAL: BIONICLE 0x3546984
+char *PcCtlOffText;
+// GLOBAL: BIONICLE 0x3546c20
+char *PcCtlOnText;
+// GLOBAL: BIONICLE 0x3546c10
+char **PcCtlPlayerNames;
+// GLOBAL: BIONICLE 0x3546c00
+char *PcCtlAntialiasText;
+// GLOBAL: BIONICLE 0x3546c04
+char *PcCtlEnterText;
+// GLOBAL: BIONICLE 0x3546be0
+char **PcCtlNames2;
+// GLOBAL: BIONICLE 0x3546c40
+char PcCtlName1[36];
+// GLOBAL: BIONICLE 0x6c9798
+char PcCtlNameBuf2[0xc00];
+// GLOBAL: BIONICLE 0x6ca3a0
+char *PcCtlNamePtrs1[24];
+// GLOBAL: BIONICLE 0x6ca400
+char PcCtlNameBuf1[0xc00];
+// GLOBAL: BIONICLE 0x6cb130
+char *PcCtlNamePtrs2[24];
+// GLOBAL: BIONICLE 0x6cb22c
+int PcCtlReady;
 }
 
 /* Whether a key index is a keyboard key. */
@@ -305,6 +334,222 @@ extern "C" int PcCtlClearDuplicates(int index) {
         }
     }
     return -1;
+}
+
+/* The language texts are picked by the original's slot addresses (PcLangText starts at
+ * 0x60c560, PcActionNames at 0x60eb40). */
+#define LT(addr) (PcLangText[((addr) - 0x60c560) / 4])
+#define LA(addr) (PcActionNames[((addr) - 0x60eb40) / 4])
+
+/* A string copy as the original's inlined loop. */
+static __inline void StrCopy(char *dst, char *src) {
+    char c;
+
+    do {
+        c = *src++;
+        *dst++ = c;
+    } while (c != '\0');
+}
+
+/* Sets up the controls screens' texts for the current language: the labels, the key, pad and
+ * mouse button names, and the two tables of control names (copied, with "xx" for the unused
+ * ones; the defaults when `names1` is NULL), then which of the 24 controls are in use. */
+// FUNCTION: BIONICLE 0x526ac0
+extern "C" void PcCtlInitText(char **names1, char **names2, char **padnames) {
+    int valid[32];
+    int i;
+    int n;
+    int off;
+
+    if (names1 == NULL) {
+        names1 = &PcActionNames[0];
+        names2 = names1;
+    }
+    PcCtlBackText = LT(0x60c588);
+    TextInputKeyNames = &LT(0x60c5a8);
+    PcMouseKeyNames = &LT(0x60c960);
+    PcPadKeyNames = &LT(0x60c590);
+    PcCtlPlayerNames = &LT(0x60c570);
+    PcCtlApplyText = LT(0x60c58c);
+    PcCtlOnText = LT(0x60c57c);
+    PcCtlOffText = LT(0x60c580);
+    PcAntialiasNames[1] = PcCtlOffText;
+    if (padnames != NULL) {
+        if (padnames[0] != NULL) {
+            StrCopy(PcCtlName1, padnames[0]);
+        }
+        if (padnames[1] != NULL) {
+            StrCopy(PcCtlBlank1, padnames[1]);
+        }
+    }
+    switch (NuLanguageGet()) {
+    case 2:
+        PcCtlLabel = LT(0x60ca9c);
+        PcCtlBackText = LT(0x60caa0);
+        PcCtlApplyText = LT(0x60caa4);
+        PcCtlOnText = LT(0x60ca6c);
+        PcCtlOffText = LT(0x60ca70);
+        PcAntialiasNames[1] = PcCtlOffText;
+        PcKeepDisplayText = LT(0x60ca7c);
+        PcRestoreDisplayText = LT(0x60ca80);
+        names1 = &LA(0x60ec60);
+        names2 = &LA(0x60ecc0);
+        TextInputKeyNames = &LT(0x60caa8);
+        PcMouseKeyNames = &LT(0x60ce60);
+        PcPadKeyNames = &LT(0x60ca84);
+        PcCtlPlayerNames = &LT(0x60ca60);
+        PcCtlAntialiasText = LT(0x60ca74);
+        PcCtlEnterText = LT(0x60ca78);
+        PcAntialiasNames[0] = LT(0x60ead4);
+        break;
+    case 4:
+        PcCtlLabel = LT(0x60d48c);
+        PcCtlBackText = LT(0x60d490);
+        PcCtlApplyText = LT(0x60d494);
+        PcCtlOnText = LT(0x60d460);
+        PcCtlOffText = LT(0x60d464);
+        PcAntialiasNames[1] = PcCtlOffText;
+        PcKeepDisplayText = LT(0x60d498);
+        PcRestoreDisplayText = LT(0x60d49c);
+        names1 = &LA(0x60ede0);
+        names2 = &LA(0x60ee40);
+        TextInputKeyNames = &LT(0x60d4a8);
+        PcMouseKeyNames = &LT(0x60d860);
+        PcPadKeyNames = &LT(0x60d474);
+        PcCtlPlayerNames = &LT(0x60d468);
+        PcCtlAntialiasText = LT(0x60d4a0);
+        PcCtlEnterText = LT(0x60d4a4);
+        PcAntialiasNames[0] = LT(0x60eadc);
+        break;
+    case 5:
+        PcCtlLabel = LT(0x60cf94);
+        PcCtlBackText = LT(0x60cf98);
+        PcCtlApplyText = LT(0x60cf9c);
+        PcCtlOnText = LT(0x60cf60);
+        PcCtlOffText = LT(0x60cf64);
+        PcAntialiasNames[1] = PcCtlOffText;
+        PcKeepDisplayText = LT(0x60cfa0);
+        PcRestoreDisplayText = LT(0x60cfa4);
+        names1 = &LA(0x60ed20);
+        names2 = &LA(0x60ed80);
+        TextInputKeyNames = &LT(0x60cfa8);
+        PcMouseKeyNames = &LT(0x60d360);
+        PcPadKeyNames = &LT(0x60cf74);
+        PcCtlPlayerNames = &LT(0x60cf68);
+        PcCtlAntialiasText = LT(0x60cf8c);
+        PcCtlEnterText = LT(0x60cf90);
+        PcAntialiasNames[0] = LT(0x60ead8);
+        break;
+    case 3:
+        PcCtlLabel = LT(0x60d984);
+        PcCtlBackText = LT(0x60d988);
+        PcCtlApplyText = LT(0x60d98c);
+        PcCtlOnText = LT(0x60d9a0);
+        PcCtlOffText = LT(0x60d9a4);
+        PcAntialiasNames[1] = PcCtlOffText;
+        PcKeepDisplayText = LT(0x60d990);
+        PcRestoreDisplayText = LT(0x60d994);
+        names1 = &LA(0x60eea0);
+        names2 = &LA(0x60ef00);
+        TextInputKeyNames = &LT(0x60d9a8);
+        PcMouseKeyNames = &LT(0x60dd60);
+        PcPadKeyNames = &LT(0x60d96c);
+        PcCtlPlayerNames = &LT(0x60d960);
+        PcCtlAntialiasText = LT(0x60d998);
+        PcCtlEnterText = LT(0x60d99c);
+        PcAntialiasNames[0] = LT(0x60eae0);
+        break;
+    case 8:
+        PcCtlLabel = LT(0x60e320);
+        PcCtlBackText = LT(0x60e324);
+        PcCtlApplyText = LT(0x60e328);
+        PcCtlOnText = LT(0x60e350);
+        PcCtlOffText = LT(0x60e354);
+        PcAntialiasNames[1] = PcCtlOffText;
+        PcKeepDisplayText = LT(0x60eac8);
+        PcRestoreDisplayText = LT(0x60eacc);
+        names1 = &LA(0x60ef60);
+        names2 = &LA(0x60efc0);
+        TextInputKeyNames = &LT(0x60de68);
+        PcMouseKeyNames = &LT(0x60e220);
+        PcPadKeyNames = &LT(0x60e338);
+        PcCtlPlayerNames = &LT(0x60e32c);
+        PcCtlAntialiasText = LT(0x60de60);
+        PcCtlEnterText = LT(0x60de64);
+        PcAntialiasNames[0] = LT(0x60eae4);
+        break;
+    case 0xc:
+        TextInputKeyNames = &LT(0x60e358);
+        break;
+    case 0xb:
+        TextInputKeyNames = &LT(0x60e710);
+        break;
+    default:
+        PcCtlLabel = LT(0x60c584);
+        PcCtlBackText = LT(0x60c588);
+        PcCtlApplyText = LT(0x60c58c);
+        PcCtlOnText = LT(0x60c57c);
+        PcCtlOffText = LT(0x60c580);
+        PcAntialiasNames[1] = PcCtlOffText;
+        PcKeepDisplayText = LT(0x60c560);
+        PcRestoreDisplayText = LT(0x60c564);
+        names1 = &LA(0x60eba0);
+        names2 = &LA(0x60ec00);
+        TextInputKeyNames = &LT(0x60c5a8);
+        PcMouseKeyNames = &LT(0x60c960);
+        PcPadKeyNames = &LT(0x60c590);
+        PcCtlPlayerNames = &LT(0x60c570);
+        PcCtlAntialiasText = LT(0x60c568);
+        PcCtlEnterText = LT(0x60c56c);
+        PcAntialiasNames[0] = LT(0x60ead0);
+        break;
+    }
+    memset(valid, 0, sizeof(valid));
+    if (names1 != NULL) {
+        off = 0;
+        i = 0;
+        do {
+            if (names1[i] != NULL) {
+                StrCopy(&PcCtlNameBuf1[off], names1[i]);
+                PcCtlNamePtrs1[i] = &PcCtlNameBuf1[off];
+                valid[i] = 1;
+            } else {
+                // STRING: BIONICLE 0x5de53c
+                strcpy(&PcCtlNameBuf1[off], "xx");
+                PcCtlNamePtrs1[i] = NULL;
+                valid[i] = 0;
+            }
+            if (names2 != NULL) {
+                if (names2[i] != NULL) {
+                    StrCopy(&PcCtlNameBuf2[off], names2[i]);
+                    PcCtlNamePtrs2[i] = &PcCtlNameBuf2[off];
+                } else {
+                    strcpy(&PcCtlNameBuf2[off], "xx");
+                    PcCtlNamePtrs2[i] = NULL;
+                }
+            }
+            off += 0x80;
+            i++;
+        } while (off < 0xc00);
+    }
+    NuPCEmptyFolded(valid, 0x18);
+    n = 0;
+    PcControlUsed = (int *)PcCtlNamePtrs1;
+    PcCtlNames2 = names2 != NULL ? PcCtlNamePtrs2 : NULL;
+    for (i = 0; i < 0x18; i++) {
+        PcCtlRow[n] = i;
+        if (PcCtlNamePtrs1[i] != NULL) {
+            n++;
+        }
+    }
+    PcCtlCount = n;
+    PcCtlReady = 1;
+}
+
+/* The tail-calling wrapper nuconfig's defaults call (name ours). */
+// FUNCTION: BIONICLE 0x5277b0
+extern "C" void ConfigInitUnknown5277b0(char **names1, char **names2, char **padnames) {
+    PcCtlInitText(names1, names2, padnames);
 }
 
 /* A line of the controls screen: DrawMenuEntryEx's text at an x offset from the menu's, which
