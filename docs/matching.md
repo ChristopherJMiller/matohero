@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **An abstract class's destructor is implicit in the original (`jmp Base::~Base`, no vptr
+  store): delete the declared empty one and mark the generated one `SYNTHETIC`**
+  (`GjkConvex::~GjkConvex`, `BoxGeom::~BoxGeom`; `__declspec(novtable)` also removes the
+  constructor's vptr store).
+- **A function-static array whose guard and constructor sit inside a branch in the original
+  is declared inside that branch** (`ClipFeatures`' `Planes`).
 - **An empty `switch` is deleted; the original kept one whose cases assign a dead local**
   (`GUIList::CreateDynamicEntries`). **`/ 127` on `(c >> 24) & 0xff` is signed: `(int)`
   shifts** (`GUIIcon::Draw` 33% to 99%).

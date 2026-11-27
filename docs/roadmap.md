@@ -3109,6 +3109,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] DynoSDK deep dive (a Sonnet worker): exact: `GjkConvex::~GjkConvex`, `BoxGeom::~BoxGeom`
+      (an abstract class's destructor is implicit in the original: `jmp Geom::~Geom`, no
+      vptr store; `SYNTHETIC` marker), `GetManifoldTerrainConvex`, `RigidMass::RigidMass`
+      (`SafeInverse`). Raised: `ClipFeatures` 11% to 31% (plain `new` per site, `new (0)` at
+      the two the original inlines; its statics declared in their blocks),
+      `BoxGeom::SqrDistance` 36% to 52%. Run with `--also` (the level renders). Unsolved: the
+      original calls `VuVec::operator*` out of line at some sites and inlines it at others in
+      the same function (`BoxGeom::SqrDistance`, `DynoTri::SqrDistance`,
+      `GetManifoldBoxSphere`, `GetManifoldCapsuleCapsule`; a global `noinline` cost 36
+      regressions); `Island::Sweep` calls the original's own CRT `qsort` `0x5b5db0`;
+      `MtxAdd`'s all-register convention; the free-list head in eax vs ecx (`DynoScene`).
 - [ ] GUI maker deep dive (a Sonnet worker; none exact): `GUIIcon::Draw` 33% to 99% (a signed
       colour modulate), `GUIMaker::Process` 84% to 99% (left: `[eax + edi]` vs our
       `[edi + eax]`, plus `0x800000` shown as `pc_vertex_declarations_by_flags[7868]`, which
