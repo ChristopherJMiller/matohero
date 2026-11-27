@@ -148,6 +148,27 @@ static __forceinline int CinematicInProgress(CutSceneManager *m) {
     return 0;
 }
 
+/* NuMtxCopy as the original has it inlined in some callers (ProcessBegin) rather than
+ * called: a second copy, forced inline. */
+static __forceinline void NuMtxCopyInline(NUMTX *dst, NUMTX *src) {
+    dst->_00 = src->_00;
+    dst->_01 = src->_01;
+    dst->_02 = src->_02;
+    dst->_03 = src->_03;
+    dst->_10 = src->_10;
+    dst->_11 = src->_11;
+    dst->_12 = src->_12;
+    dst->_13 = src->_13;
+    dst->_20 = src->_20;
+    dst->_21 = src->_21;
+    dst->_22 = src->_22;
+    dst->_23 = src->_23;
+    dst->_30 = src->_30;
+    dst->_31 = src->_31;
+    dst->_32 = src->_32;
+    dst->_33 = src->_33;
+}
+
 // FUNCTION: BIONICLE 0x4058d0
 VuVec Creature::GetFootPos() {
     VuVec r;
@@ -756,7 +777,7 @@ void Creature::ProcessBegin() {
     CPad.attacks = 0;
     RequiresReflection = 0;
     MadeANoise = 0;
-    RenderMtx = TERRCHAR(this).Mtx;
+    NuMtxCopyInline((NUMTX *)&RenderMtx, (NUMTX *)&TERRCHAR(this).Mtx);
     *(VuVec *)&RenderMtx.m[3][0] = GetFootPos();
     RenderMtx.m[3][3] = 1.0f;
     *(VuVec *)&RenderMtx.m[0][0] *= cdata->SCALE;
@@ -770,7 +791,9 @@ void Creature::ProcessBegin() {
     AABBMin.y = AABBMin.y - TERRCHAR(this).RadiusVec.y;
     AABBMin.z = AABBMin.z - TERRCHAR(this).RadiusVec.z;
     *(VuVec *)&AABBMax = *(VuVec *)&TERRCHAR(this).Mtx.m[3][0];
-    *(VuVec *)&AABBMax += TERRCHAR(this).RadiusVec;
+    AABBMax.x = AABBMax.x + TERRCHAR(this).RadiusVec.x;
+    AABBMax.y = TERRCHAR(this).RadiusVec.y + AABBMax.y;
+    AABBMax.z = TERRCHAR(this).RadiusVec.z + AABBMax.z;
     if (ConstractionProgress != 0.0f) {
         amount = 0.0f;
         if (ConstractionProgress > 0.0f) {
@@ -787,7 +810,11 @@ void Creature::ProcessBegin() {
     if (DAT_006517c0->GetReflectionMtx(*(VuVec *)&TERRCHAR(this).Mtx.m[3][0], RenderMtx, ReflectionMtx) != 0) {
         RequiresReflection = 1;
     }
-    TERRCHAR(this).RequiresHeight = RequiresHeight;
+    if (RequiresHeight != 0) {
+        TERRCHAR(this).RequiresHeight = 1;
+    } else {
+        TERRCHAR(this).RequiresHeight = 0;
+    }
     if (Invulnerable != 0 && InvulnerableTime < Game.LevelTime && InvulnerableTime > 0.0f) {
         Invulnerable = 0;
         InvulnerableTime = 0.0f;
@@ -2524,14 +2551,10 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     Ray.MaxTime = tofi;
     if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 2) != NULL) {
         NuVecScale((NUVEC *)&hitVec, (NUVEC *)&ray, Result.Tofi);
-        upPos.x = upPos.x + hitVec.x;
-        upPos.y = upPos.y + hitVec.y;
-        upPos.z = upPos.z + hitVec.z;
+        upPos = upPos + hitVec;
         key = -1;
         key2 = -1;
-        hitPos.x = upPos.x;
-        hitPos.y = upPos.y;
-        hitPos.z = upPos.z;
+        hitPos = upPos;
         if (FootWaterFx[0] != -1) {
             AddFiniteShotDebrisEffect(&key, FootWaterFx[0], (NUVEC *)&hitPos, 1);
         }
@@ -2858,15 +2881,15 @@ void Creature::Render() {
             ((NUVEC *)&RTLD->amb)->x = 2.0f;
             ((NUVEC *)&RTLD->amb)->y = 2.0f;
             ((NUVEC *)&RTLD->amb)->z = 2.0f;
-            RTLD->cols[0].r = 0.0f;
-            RTLD->cols[0].g = 0.0f;
             RTLD->cols[0].b = 0.0f;
-            RTLD->cols[1].r = 0.0f;
-            RTLD->cols[1].g = 0.0f;
+            RTLD->cols[0].g = 0.0f;
+            RTLD->cols[0].r = 0.0f;
             RTLD->cols[1].b = 0.0f;
-            RTLD->cols[2].r = 0.0f;
-            RTLD->cols[2].g = 0.0f;
+            RTLD->cols[1].g = 0.0f;
+            RTLD->cols[1].r = 0.0f;
             RTLD->cols[2].b = 0.0f;
+            RTLD->cols[2].g = 0.0f;
+            RTLD->cols[2].r = 0.0f;
         }
         if (DAT_006517c0 != NULL) {
             DAT_006517c0->SetLights(&RTLD->cols[0], &RTLD->dirs[0], &RTLD->cols[1], &RTLD->dirs[1], &RTLD->cols[2], &RTLD->dirs[2], (NUVEC *)&RTLD->amb, &RTLD->specular_dir, RTLD->specular_intensity);
@@ -2900,18 +2923,12 @@ void Creature::Render() {
         TERRCHAR(this).Body->RenderGeoms();
     }
     if (Game.GenFlags[0x32] != 0) {
-        VuVec start;
         VuVec end;
+        VuVec start;
 
         TERRCHAR(this).Render();
-        start.x = GetPos().x;
-        start.z = GetPos().z;
-        start.y = GetPos().y;
-        start.w = GetPos().w;
-        end.y = PushVel.y;
-        end.z = PushVel.z;
-        end.x = PushVel.x;
-        end.w = PushVel.w;
+        start = GetPos();
+        end = PushVel;
         NuVecNorm((NUVEC *)&end, (NUVEC *)&end);
         end.w = 1.0f;
         end.x = end.x * 3.0f + start.x;
@@ -2924,47 +2941,38 @@ void Creature::Render() {
         VuVec b;
         VuVec c;
 
-        a.y = GetPos().y;
-        c.x = TERRCHAR(this).Mtx.m[2][0] + TERRCHAR(this).Mtx.m[2][0];
-        a.z = GetPos().z;
-        a.x = GetPos().x;
-        c.y = TERRCHAR(this).Mtx.m[2][1] + TERRCHAR(this).Mtx.m[2][1];
-        a.w = GetPos().w;
-        c.z = TERRCHAR(this).Mtx.m[2][2] + TERRCHAR(this).Mtx.m[2][2];
-        b.x = GetPos().x - c.x;
-        b.y = GetPos().y - c.y;
-        b.z = GetPos().z - c.z;
+        a = GetPos();
+        c = *(VuVec *)TERRCHAR(this).Mtx.m[2] + *(VuVec *)TERRCHAR(this).Mtx.m[2];
+        b = GetPos() - c;
         DrawDebugLine(&a, &b, 0x80808080, 1, 3, 2500.0f);
     }
     if (Game.GenFlags[0x52] != 0) {
         VuVec p;
+        int col;
 
-        p.x = ai_movep.x;
-        p.y = ai_movep.y;
-        p.z = ai_movep.z;
-        DrawDebugSphere3(&p, 1.0f, NuRandInt(), 1, 3, 2500.0f);
+        *(NUVEC *)&p = ai_movep;
+        col = NuRandInt();
+        DrawDebugSphere3(&p, 1.0f, col, 1, 3, 2500.0f);
     }
     if (Game.GenFlags[0x53] != 0) {
         VuVec p;
+        int col;
 
-        p.x = ai_goalp.x;
-        p.y = ai_goalp.y;
-        p.z = ai_goalp.z;
-        DrawDebugSphere3(&p, 1.0f, NuRandInt(), 1, 3, 2500.0f);
+        *(NUVEC *)&p = ai_goalp;
+        col = NuRandInt();
+        DrawDebugSphere3(&p, 1.0f, col, 1, 3, 2500.0f);
     }
     if (Game.GenFlags[0x3b] != 0) {
         VuVec p;
+        int col;
 
-        if (ai_locator == NULL) {
-            p.x = ((NUVEC *)(AiLocatorMem + 0x10))->x;
-            p.y = ((NUVEC *)(AiLocatorMem + 0x10))->y;
-            p.z = ((NUVEC *)(AiLocatorMem + 0x10))->z;
+        if (ai_locator != NULL) {
+            *(NUVEC *)&p = *(NUVEC *)((char *)ai_locator + 0x10);
         } else {
-            p.x = ((NUVEC *)((char *)ai_locator + 0x10))->x;
-            p.y = ((NUVEC *)((char *)ai_locator + 0x10))->y;
-            p.z = ((NUVEC *)((char *)ai_locator + 0x10))->z;
+            *(NUVEC *)&p = *(NUVEC *)(AiLocatorMem + 0x10);
         }
-        DrawDebugSphere3(&p, 1.0f, NuRandInt(), 1, 3, 2500.0f);
+        col = NuRandInt();
+        DrawDebugSphere3(&p, 1.0f, col, 1, 3, 2500.0f);
     }
     if (Game.GenFlags[0x81] != 0) {
         int col = NuRandInt();
@@ -2974,10 +2982,14 @@ void Creature::Render() {
         }
     }
     if (Game.GenFlags[0x82] != 0) {
-        DrawDebugSphere3(&MTXPOS(AttachedMtx), 1.0f, NuRandInt(), 1, 3, 2500.0f);
+        int col = NuRandInt();
+
+        DrawDebugSphere3(&MTXPOS(AttachedMtx), 1.0f, col, 1, 3, 2500.0f);
     }
     if (Game.GenFlags[0x82] != 0) {
-        DrawDebugSphere3(&MTXPOS(MagnetisedMtx), 1.0f, NuRandInt(), 1, 3, 2500.0f);
+        int col = NuRandInt();
+
+        DrawDebugSphere3(&MTXPOS(MagnetisedMtx), 1.0f, col, 1, 3, 2500.0f);
     }
 }
 
@@ -3200,18 +3212,17 @@ void Creature::GenerateLegoParts() {
     InitPickups.BaseTime = DAT_00604a74;
     InitPickups.InstantCollect = cdata->InstantCollect;
     if (PickupLocator != NULL) {
-        PickupMtx = *(VuMtx *)&numtx_identity;
-        MTXPOS(PickupMtx).x = ((AILOCATOR *)PickupLocator)->pos.x;
-        MTXPOS(PickupMtx).y = ((AILOCATOR *)PickupLocator)->pos.y + 2.0f;
-        MTXPOS(PickupMtx).z = ((AILOCATOR *)PickupLocator)->pos.z;
+        NuMtxCopyInline((NUMTX *)&PickupMtx, &numtx_identity);
+        *(NUVEC *)&MTXPOS(PickupMtx) = ((AILOCATOR *)PickupLocator)->pos;
+        MTXPOS(PickupMtx).y = MTXPOS(PickupMtx).y + 2.0f;
         InitPickups.Mtx = &PickupMtx;
     }
     if (cdata->HealthPickupChance != 0.0f) {
         if (NuRandFloat() < cdata->HealthPickupChance) {
-            if (DAT_00604a98 <= NuRandFloat()) {
-                InitPickups.NumHealth = 1;
-            } else {
+            if (NuRandFloat() < DAT_00604a98) {
                 InitPickups.NumGoldHealth = 1;
+            } else {
+                InitPickups.NumHealth = 1;
             }
         }
     }
@@ -3222,7 +3233,7 @@ void Creature::GenerateLegoParts() {
     if (cdata->LegoMaskPickup != 0) {
         InitPickups.MaskType = cdata->LegoMaskPickup + 99;
         if (DAT_00652cbc != NULL && InitPickups.MaskType == 0x6a && DAT_006517c0->FinalBossPositionsActive != 0) {
-            InitPickups.Mtx = &DAT_006517c0->FinalBossPositions[0];
+            InitPickups.Mtx = &DAT_006517c0->FinalBossPositions[1];
             DAT_00652cbc->SetPlayerToFinalPosition();
             // STRING: BIONICLE 0x5c8714
             SetAIMessage(*(void **)(DAT_0064dc80 + 0x1564), "BossMaskDrop", 1.0f, NULL);
@@ -3500,9 +3511,6 @@ void Creature::UpdateAnimState() {
         }
     } else {
         int id;
-        int set;
-        int flags;
-        int priority;
 
         if (ApiDead != 0) {
             if (Flying != 0 && TERRCHAR(this).OnGround == 0 && DeathFallMode >= 0) {
@@ -3513,23 +3521,13 @@ void Creature::UpdateAnimState() {
             AnimQueue.PushRaw(1, 0, id, 2, 0.5f, CreatureData::m_Anims[10].priority);
         }
         if (Constracting != 0) {
-            flags = 2;
-            id = 0x14;
-            set = 0;
-            priority = CreatureData::m_Anims[0x14].priority;
+            AnimQueue.PushRaw(0, 0, 0x14, 2, 0.5f, CreatureData::m_Anims[0x14].priority);
         } else {
             if (Magnetised != 0 || ContextMove != 0 || (id = (this->*(*(MoveAnimFn *)cdata->MoveAnimFn))()) == -1) {
                 id = 1;
             }
-            set = AnimSet;
-            if (id < 0) {
-                priority = 0;
-            } else {
-                priority = CreatureData::m_Anims[id].priority;
-            }
-            flags = 0;
+            AnimQueue.PushRaw(0, AnimSet, id, 0, 0.5f, AnimPriority(id));
         }
-        AnimQueue.PushRaw(0, set, id, flags, 0.5f, priority);
     }
     AnimQueue.Process(cdata, CharInst);
     memcpy(CharInst, &RenderMtx, 0x40);
@@ -3548,7 +3546,7 @@ void Creature::UpdateAnimState() {
     }
     charbaseEvalInst(CharInst, NULL, (NUMTX *)EvalMtxArray, &EvalLayerMask, 0);
     if ((Invulnerable != 0 || InvulnerableOneFrame != 0) && cdata->INVULNERABILITY >= 0) {
-        *(NUMTX *)&InvulnerableMtx = numtx_identity;
+        NuMtxCopyInline((NUMTX *)&InvulnerableMtx, &numtx_identity);
         charbaseGetPOIMtx(CharInst, (NUMTX *)EvalMtxArray, "centre", (NUMTX *)&InvulnerableMtx);
     }
     if (DBG_terr_r != 0.0f) {
@@ -3703,7 +3701,9 @@ void Creature::UpdateTerrChar() {
     AABBMin.y = AABBMin.y - TERRCHAR(this).RadiusVec.y;
     AABBMin.z = AABBMin.z - TERRCHAR(this).RadiusVec.z;
     *(VuVec *)&AABBMax = *(VuVec *)&TERRCHAR(this).Mtx.m[3][0];
-    *(VuVec *)&AABBMax += TERRCHAR(this).RadiusVec;
+    AABBMax.x = AABBMax.x + TERRCHAR(this).RadiusVec.x;
+    AABBMax.y = TERRCHAR(this).RadiusVec.y + AABBMax.y;
+    AABBMax.z = TERRCHAR(this).RadiusVec.z + AABBMax.z;
     UpdateApiObject();
     if (cdata->YOFFSET != 0.0f) {
         RenderMtx.m[3][1] = cdata->SCALE * cdata->YOFFSET + RenderMtx.m[3][1];
@@ -3746,6 +3746,7 @@ struct PATHINFO24 {
 
 // FUNCTION: BIONICLE 0x40cc50
 void Creature::ChooseOpponent() {
+    unsigned __int64 bit;
     VuVec dv;
     Creature *other;
     Creature *nearest = NULL;
@@ -3775,33 +3776,32 @@ void Creature::ChooseOpponent() {
     }
     SeekingVengeance = 0;
     for (ix = 0; ix < numothers; ix++) {
-        other = others[ix];
-        if ((other->ApiFlags & 0x1000) != 0 && other->ApiDead == 0 && Constracting == 0 && (TeamId != other->TeamId || SeekingVengeance != 0 || (cdata->AbilityTarget != 0 && other->cdata->AbilityTarget != 0 && other->Constracting != 0))) {
-            dist = VuVecDist((VuVec *)&TERRCHAR(this).Mtx.m[3][0], (VuVec *)&TERRCHAR(other).Mtx.m[3][0], &dv);
-            if ((m_KnowsAbout & ((unsigned __int64)1 << other->m_id)) != 0) {
+        if ((others[ix]->ApiFlags & 0x1000) != 0 && others[ix]->ApiDead == 0 && Constracting == 0 && (TeamId != others[ix]->TeamId || SeekingVengeance != 0 || (cdata->AbilityTarget != 0 && others[ix]->cdata->AbilityTarget != 0 && others[ix]->Constracting != 0))) {
+            dist = VuVecDist((VuVec *)&TERRCHAR(this).Mtx.m[3][0], (VuVec *)&TERRCHAR(others[ix]).Mtx.m[3][0], &dv);
+            bit = (unsigned __int64)1 << others[ix]->m_id;
+            if ((m_KnowsAbout & (bit)) != 0) {
                 if (dist < cdata->VIEWDISTANCE) {
                     if ((ai_flags & 0x20000) == 0 || theCreatureManager->GotLOS(this, others[ix]) != 0) {
                         OpponentLOSTime = Game.LevelTime;
                     } else if (Game.LevelTime - 15.0f > OpponentLOSTime) {
-                        m_KnowsAbout &= ~((unsigned __int64)1 << other->m_id);
+                        m_KnowsAbout &= ~(bit);
                     }
                 } else {
-                    m_KnowsAbout &= ~((unsigned __int64)1 << other->m_id);
+                    m_KnowsAbout &= ~(bit);
                 }
             } else if (((ai_flags & 0x20000) == 0 || theCreatureManager->GotLOS(this, others[ix]) != 0) && CanSeeOpponent(others[ix], dist, dv) != 0) {
-                m_KnowsAbout |= (unsigned __int64)1 << other->m_id;
+                m_KnowsAbout |= bit;
                 OpponentLOSTime = Game.LevelTime;
             }
-            other = others[ix];
-            if ((m_KnowsAbout & ((unsigned __int64)1 << other->m_id)) != 0) {
+            if ((m_KnowsAbout & ((unsigned __int64)1 << others[ix]->m_id)) != 0) {
                 float d = dist;
 
-                if (ai_opponent == (char *)other + 0x28) {
+                if (ai_opponent == (char *)others[ix] + 0x28) {
                     d = dist - opponent_stick_bonus;
                 }
                 if (d < nearest_dist) {
                     nearest_dist = dist;
-                    nearest = other;
+                    nearest = others[ix];
                 }
             }
         }
