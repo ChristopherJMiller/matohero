@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Two functions with identical original code can have differently written sources: copy
+  the better-scoring body** (`MtxMul` `0x452620` 63% to 88% from download.cpp's copy).
 - **A float `!=` stored into an int: `v |= (a == b) ? 0 : 1;`** (`rtlCmp` exact). **`x == 0 ?
   1.0f : 1/x` laid out divide-first is `x != 0 ? 1/x : 1.0f`** (`SetPalNtsc`).
 - **A float global assigned a constant with `mov [g], imm` (no FPU): `*(int *)&G = 0x...;`**

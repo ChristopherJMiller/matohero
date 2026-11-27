@@ -3109,6 +3109,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Weapon code/target.cpp deep dive (a Sonnet worker; none exact): `GenWeapon::ProcessFire`
+      59% to 80% (it calls the out-of-line `VuVecMagOut` `0x48e980`; branch order),
+      `MtxMul(2)` `0x452620` 63% to 88% (the same code as download.cpp's `MtxMul` `0x423b20`,
+      which scored better: its body copied), `AddPoiTrackingEffect` 41% to 58%,
+      `TargetManager::Render` 66% to 75% (1266 calls with `--also`), `BulletComplexMove` 79%
+      to 82%, `VuMtxAt::SetIdentityAt` 63% to 71%. Left: `ProcessBullets` 57%, `FireBullet`
+      59%, `HitTarget` 36%, `HitTargetElectric` 44% (frames and registers),
+      `GenerateTargetMtx` (a folded `NuMtxCopy`), `WaterArc::Render`.
 - [ ] rtl.c/support.cpp deep dive (a Sonnet worker): exact: `rtlCmp` (`v |= (a == b) ? 0 : 1`
       for a float `!=`), `cbCancelLightProperties` (exact once its callee was). Raised:
       `SetPalNtsc` 55% to 88% (15 table globals assigned as `*(int *)&G = 0x...`),
