@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A static helper that gets register arguments in our build where the original's callers
+  push them: make it non-static** (`AIScriptFindRefScripts` 68% to 93%; it also made
+  `AIScriptInitConditions` exact).
+- **A constant-trip `for` containing a 64-bit `2 << i` is unrolled; `do {...} while (i < 4)`
+  keeps the loop and its `_allshl` calls** (`AIScriptProcessorInit` 36% to exact).
+- **`a*b + c + d` the original computes as `c + d` first needs two statements: `r = c + d;
+  r = a*b + r;`** (`Action_GoToOrigin`).
 - **A function that re-reads a member or global in every statement has no local for it**:
   write the full expression each time (a macro helps); a local pointer spreads the diff over
   the whole function (`CharacterResidentManager::LoadLevelData` 46% and

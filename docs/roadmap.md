@@ -3109,6 +3109,19 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] aiscript.c deep dive (a Sonnet worker): exact: `AIScriptCopyState` 21% to exact (the
+      original inlines `AIScriptAlloc` at its fixed-size sites: `AIScriptAllocInl`,
+      `AIScriptStrDupInl2`; no explicit NULL guards), `AIScriptBuildDerivedScript` (it was
+      shifted by CopyState), `AIScriptProcessorInit` 36% to exact (a `do/while` keeps the
+      `_allshl` loop MSVC unrolls as a `for`), `AIScriptNextAction` (one `return 1` lets the
+      bitfield `|= 1` stay a memory `or`), `AIScriptInitConditions` (its static callee made
+      non-static). Raised: `AIScriptFindRefScripts` 68% to 93%, `xRefScript` 61% to 86%,
+      `Action_MoveAwayFromNode` 52% to 68%. Run with `--also` (the level renders;
+      `AIScriptProcess` 376 calls). Left: register choice for `processor`/`ai` vs
+      `params`/`name` across the actions (`AIScriptProcess` 44%,
+      `AIScriptCheckReferenceScripts` 36%, `Action_GoToOrigin`, `Action_Idle`,
+      `Action_SetLocator`); `Action_GoToLocator`'s `r` should probably be two statements as
+      in `GoToOrigin` (untested).
 - [ ] download.cpp/pickup.cpp deep dive (a Sonnet worker): exact:
       `CharacterResidentManager::LoadLevelData` 46% to exact, `WeaponResidentManager::BgProc`
       44% to exact, `SetCharInst` 79% to exact (no local pointers where the original re-reads
