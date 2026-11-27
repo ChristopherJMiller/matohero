@@ -230,6 +230,13 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **A value updated in place (`y += h;` once the old value is dead) hands its weight to the new
+  variable's rivals** (`eduicbRenderSlider`/`SliderInt` 90%/70% to exact). **When the original
+  reaches a member object's fields through a register holding its address (`lea edi, [esi+0x210]`,
+  then `[edi+0x794]`), write `Obj *d = &obj;` and use `d->`; `obj.field` folds into
+  `this+offset`** (`ShaderCompilerBase::CompileEffect` 68% to 93%). **`(float)(1.0f / t) *
+  FRAMETIME` keeps `fld 1.0; fdiv; fmul` where `1.0f / t * FRAMETIME` becomes `FRAMETIME / t`**
+  (`Creature::UpdateGlass`).
 - **A reference local of a field (`unsigned char &mode = processor->action_data1;`) weighs like a
   pointer variable and leaves no code: writing the field at each use gives its weight back to
   the real variables** (`Action_BohrokFlyingAttack` 62% to 99%, `Action_SidorakHide` exact; it

@@ -114,8 +114,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    callee-saved rotations. Pass 2, on 17 of 45 rotation-dominated functions (the list in
    build/scratch/rot.tsv's method: pairs differing only by one callee-saved register for
    another): `Action_SidorakHide`, `EdClass::CopyObject`, `EndPointList::RemoveInterval` (a
-   logic bug) exact, `Action_BohrokFlyingAttack` effective, seven raised; the other 28 and the
-   rest of the 200 not yet reached).
+   logic bug) exact, `Action_BohrokFlyingAttack` effective, seven raised. Pass 3 (two lists
+   of 26): 3a made `eduicbRenderSlider`/`SliderInt` exact (`y += h` in place) and raised
+   `ShaderCompilerBase::CompileEffect` 68% to 93%; in 5 of its 16 the swapped variables' uses
+   are identical, so the original's extra weight leaves no code; `NewDefaultMove`,
+   `ProcessHints`, `AISysGetPathPos` (big structural diffs) not reached).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
