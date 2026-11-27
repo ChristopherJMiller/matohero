@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A product feeding a sum can be forced first through a temp**: `t = v0->z * c; v->z = y * s
+  + t;` (`NuVecRotateX`/`Z` 91% to exact); a flat dot product written in the opposite source
+  order can give the original's term order (`GetManifoldConvex`).
+- **An index used three times (`a[i*3]`, `a[i*3+1]`, `a[i*3+2]`) wants a local `int i3`**
+  (`MeshGeom::GetWorldTri`).
+- **A hand-unrolled loop with a `break` is `do { if (!*p) break; ...; p++; } while (0);` with
+  the body repeated**; a nested `for` doesn't unroll (`PcCtlMouseKeyUsed` 39% to 90%).
 - **"Effective" can hide a swapped argument order**: reccmp calls a function effective when
   only its instruction order differs, and a permuted push sequence is just that. Our
   `ShaderCompilerBase::LoadFile` pushed `ParseFile`'s 3rd and 4th arguments the other way

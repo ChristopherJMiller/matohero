@@ -3091,6 +3091,24 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `CompileToBuffer` `0x591410` (stubs), the STL helpers `0x592510`-`0x5935b0`; the
       filter view's four flag readers (33-76%).
 
+- [ ] Engine near-miss pass 2 (80-91.5%, a Sonnet worker): 8 exact (`NuVecRotateX`/`Z` (a
+      product through a temp), `GetManifoldConvex`, `RigidMass::ApplyImpulseForce`,
+      `MeshGeom::GetWorldTri`, `xActiveLayers` and its MaskOn/MaskOff twins), 4 effective
+      (`NuMtxRotateZ`, `RigidMass::SetTransform`, `HingeJoint::HingeJoint`), 5 raised. Not
+      reached: below ~86%.
+- [ ] Engine stubs part 3 (a Sonnet worker): 38 exact. apiinput.cpp's controls menu
+      (`MenuEnterControls`, `PcCtlBind`, `PcCtlReadPads`, `PcPadFirstInput`, `PcCtlPollKey`;
+      names ours), apisave.c's `UpdateSaveSlots` (1,634 calls), new apivideo.c
+      (`MenuApplyVideoMode`), edspecial.cpp's `SpecialObject` (constructors and 19 virtuals),
+      `SceneObjectHelper`'s accessors, edlevel.cpp's menu/process functions, new partterr.cpp
+      (`PartTerrInit` (was `EdTerrainSetScene`), `PartRayCast`). Written, run with `--also`:
+      `CastPart` 92%, `PcCtlMouseKeyUsed` 90%, `MenuDrawControlText` 80%, `PcPadMask` 78%,
+      `PcCtlClearDuplicates` 48%. Left: `SpecialObjectManager`'s base initialiser `0x502190`
+      (edcontrol.h has its two bases the wrong way round), vfx_ed.c's register-argument statics
+      `0x52d610`/`0x52d680`/`0x52d6f0` (need their callers), `0x502b60`, the controls draw
+      `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
+      `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
