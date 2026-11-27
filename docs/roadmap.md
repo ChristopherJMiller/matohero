@@ -157,7 +157,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    55%); most others are linker folds (item 1's proposal). Slot research: `GenDebIndex`,
    `GenDebIndexRadial`, `GenDebIndexRadialRotor` exact, `ImprovedRadial`/`RadialStar` 99%+ by
    `(float)(i + 1)` then `i++`; `PickupCounter`'s slot and `GenDebIndexBounceXZ`'s
-   `fstp`/`lea`/`push` order unsolved.
+   `fstp`/`lea`/`push` order unsolved. `tools/difftriage.py` fixed (it had never counted a
+   slot-only pair: register renaming ran first); finisher pass 4 on its new "at most 3 real
+   differences" list (47): `EdRefRigid::GetMemberData`, `GUIWindow::~GUIWindow` exact,
+   `GUIMaker::~GUIMaker` 85% to 92%; the rest are linker/vtable folds (item 1's proposal), the
+   known families, or register/slot choices.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

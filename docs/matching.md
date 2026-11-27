@@ -230,6 +230,11 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **A bit test compiled `and ecx, 0x10; shr ecx, 4` is `(*(char *)p & 0x10) != 0`; a bit-field
+  or `(x & 0x10) >> 4` gives `shr; and 1`** (`EdRefRigid::GetMemberData` exact). **A derived class
+  with no members of its own gets its own vtable only with a user-declared `virtual ~X() {}`;
+  without it constructors store the base's vtable** (`GUIWindowList`: `GUIWindow::~GUIWindow`
+  exact, `GUIMaker::~GUIMaker` 85% to 92%).
 - **A local holding a loaded value stored several times (`HANDLE ev = notify_event;`, then four
   `positions[i].hEventNotify = ev`) loads it once into a register** (`SoundQueue::SoundQueue`
   96% to exact). **A chain `a.pos = a.start = x;` stores `start` first** (`NuDatFileOpen`).
