@@ -176,6 +176,7 @@ struct DynLegoBlockList {
     }
 };
 
+// VTABLE: BIONICLE 0x5d5100
 struct PickupManager : Thing {
     /* 0x008 */ int ConsoleId;
     /* 0x00c */ int FlashCounter;

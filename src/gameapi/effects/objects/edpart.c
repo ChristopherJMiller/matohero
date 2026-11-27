@@ -2542,7 +2542,7 @@ int edpartLoadPage(char *file, char list, NUGSCN *base_scene) {
         }
         part_page_scene[page] = base_scene;
         if (list == 0) {
-            edbits_particle_general_page = page;
+            edbits_part_general_page = page;
         } else if (list == 1) {
             edbits_anim_page = page;
         }

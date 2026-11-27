@@ -172,6 +172,7 @@ struct gamepad_s;
 struct WeaponManager;
 extern WeaponManager *TheWeaponManager;
 
+// VTABLE: BIONICLE 0x5d8f40
 struct WeaponManager : Thing {
     /* 0x008 */ int m_NumAmmoTypes;
     /* 0x00c */ AmmoType m_AmmoTypes[32];

@@ -42,6 +42,9 @@ int edbits_particle_general_page;
 // GLOBAL: BIONICLE 0x6c8904
 int edbits_editmode;
 
+// GLOBAL: BIONICLE 0x6c8908
+int edbits_part_general_page;
+
 // GLOBAL: BIONICLE 0x6c890c
 static int edbits_local_editor_enabled;
 

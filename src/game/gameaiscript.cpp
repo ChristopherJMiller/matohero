@@ -719,8 +719,8 @@ GAMEACT(PlaySfx) {
 // FUNCTION: BIONICLE 0x440600
 GAMEACT(RequestPirCutScene) {
     char *c;
-    int id = init;
     int i;
+    int id = init;
 
     if (init) {
         for (i = 0; i < nparams; i++) {

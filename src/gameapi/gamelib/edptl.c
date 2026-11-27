@@ -491,9 +491,12 @@ int edppPtlPlace(int sel, NUVEC *pos) {
     edpp_ptls[sel].emitroty = edpp_emitroty;
     edpp_ptls[sel].emitrotx = edpp_emitrotx;
     edpp_ptls[sel].rotz = edpp_rotz;
+    edpp_ptls[sel].roty = edpp_roty;
+    edpp_ptls[sel].refroty = edpp_refroty;
     edpp_ptls[sel].refroty = edpp_refroty;
     edpp_ptls[sel].roty = edpp_roty;
     edpp_ptls[sel].refrotz = edpp_refrotz;
+    edpp_ptls[sel].refroty = edpp_refroty;
     return sel;
 }
 
@@ -1484,7 +1487,7 @@ void cbPtlSelGCode(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     edpp_active_menu = NULL;
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
         CURR_DEBINFO->gencode = item->uval - 1;
-        debkeydata[edpp_ptls[edpp_curr].handle].gencode = gencodetab[item->uval];
+        debkeydata[edpp_ptls[edpp_curr].handle].gencode = ((DEBGENCODEFN *)&gensorttab[12])[item->uval];
     }
 }
 

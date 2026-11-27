@@ -20,6 +20,7 @@ extern NUGSCN *edbits_base_scene;
 extern NUGSCN *edbits_things_scene;
 extern void *edbits_base_terrain;
 extern int edbits_particle_general_page;
+extern int edbits_part_general_page;
 extern int edbits_particle_char_page;
 extern int edbits_particle_level_page;
 extern int edbits_override_backups;

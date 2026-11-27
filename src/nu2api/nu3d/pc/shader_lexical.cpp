@@ -114,7 +114,7 @@ bool ShaderLexicalSlice::Equals(const char *s) {
 
 // FUNCTION: BIONICLE 0x593d50
 char *ShaderLexicalSlice::HeapCopy(void) {
-    char *copy = new char[length + 1];
+    char *copy = (char *)operator new(length + 1);
 
     memcpy(copy, text, length);
     copy[length] = 0;
