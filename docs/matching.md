@@ -230,6 +230,19 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **More register-rule fixes:** a `switch` that is an if/else-if chain in the original moves the
+  callee-saved registers, since the selector copy competes (`ShaderCompilerDictionary::Expand`
+  65% to 87%); a search loop whose exhausted path returns at once has its body inside the loop,
+  `for (i = 0; i < 3; i++) { if (x[i]) continue; ...; break; }` (`fnGUIWindowAction` exact);
+  `value = p->v ? p->v : "";` leaves the pointer ranked above `value`
+  (`ShaderCompilerDictionary::EmitDeclarations` exact); where the original reloads through
+  `lea esi, &Points`, write `PointList[Axis].Points[i]` in full instead of a reference local
+  (`BroadPhase::Overlap` exact); write the field (`PendingSelection[2]`) instead of its cached
+  local where the original reads it (`CShopRoom::RenderPipWindow` 78% to 98.7%).
+- **A byte read of a stack slot that is never written, yet not folded to 0, means an aggregate whose
+  other member's address is taken** (`int st[2]`, `&st[1]` passed: `Action_PathConnectionObstacle`,
+  where ours had stored the parsed flag; 77% to 92%). **`dot > fovdp` gives `fcom [mem]`;
+  `fovdp < dot` gives `fld; fcomp st(1)`** (`SetLocatorInFov`).
 - **A value updated in place (`y += h;` once the old value is dead) hands its weight to the new
   variable's rivals** (`eduicbRenderSlider`/`SliderInt` 90%/70% to exact). **When the original
   reaches a member object's fields through a register holding its address (`lea edi, [esi+0x210]`,

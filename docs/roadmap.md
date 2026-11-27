@@ -118,7 +118,12 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    of 26): 3a made `eduicbRenderSlider`/`SliderInt` exact (`y += h` in place) and raised
    `ShaderCompilerBase::CompileEffect` 68% to 93%; in 5 of its 16 the swapped variables' uses
    are identical, so the original's extra weight leaves no code; `NewDefaultMove`,
-   `ProcessHints`, `AISysGetPathPos` (big structural diffs) not reached).
+   `ProcessHints`, `AISysGetPathPos` (big structural diffs) not reached. 3b made
+   `fnGUIWindowAction`, `Action_SetRespawnLocator`, `ShaderCompilerDictionary::EmitDeclarations`,
+   `BroadPhase::Overlap` exact and raised seven (`CShopRoom::RenderPipWindow` 78% to 98.7%;
+   `Action_PathConnectionObstacle` 77% to 92% by a logic fix); left: `GUI_MemCardText`,
+   `AddDynamicSplineCreature`, `SmartTextEx`, `edpartWorldInstanceMenu`, and
+   `FindPointsOfInterest`, which the rule alone doesn't explain).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
