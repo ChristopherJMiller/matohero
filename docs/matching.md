@@ -216,6 +216,9 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A global defined in a .cpp and used from C needs `extern "C" { // GLOBAL ...; int x; }`**
+  around the definition; `extern "C" int x;` alone only declares it (`pc_intel_extreme_graphics`).
+- **`shr N; test bl, 1` chains are bitfield reads**, not `x & mask` (the filter view's flags).
 - **A 1-bit field toggled with `^= 1`** gives the original's `not; xor; and; xor`
   (`cbEdClimbWallMode`); `x = !bitfield` can be `0xffffffff - bits` (`Squiggle::Process`).
 - **A register copy after a null test (`test reg; je; mov ebp, reg`) is a second pointer

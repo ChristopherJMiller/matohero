@@ -3042,6 +3042,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       (`DynDebris`'s empty constructor aliased to VuVec's). Not reached: the tail at 85-88%
       (`InsideAutoPickup` down to `MainRender3d`).
 
+- [ ] PC layer part 4 (a Sonnet worker): new shaderSemantics.cpp (`PC_SHADER_MATERIAL_FILTER_VIEW`:
+      `HasVertexSkinAlt`, `HasDiffuse` exact (5,206 calls); `HasNoVariantAndFlag`,
+      `HasLayer`, `Initialize`, `GetVertexFlags` 31-71%: they read the description's flag word
+      as bitfields, so `NUSHADERMTLDESC::unknown_100` needs a bitfield struct);
+      `PCShaderProbeHLSLConstants` 99% (one immediate reccmp names); written, run with
+      `--also` (the level renders): `PCRndrDrawItemMorph` 93%, `PCRndrDrawItemFaceOn` 14%
+      (71k calls), `PCRndrBloom` 57%, `NuRndrBloom` 49% (1,740), `PCShaderCreateD3DShaders`
+      51% (82). Bloom globals `0x616fa0`-`0x617018`, `nurndr_bloom_mtl`/`rect`. Left: the key
+      generators `0x58cd40` (1998) and stub `0x58d510`, the manager objects and vtables
+      `0x58d640`-`0x58dbc0`, the compiler/parser/lexer from `0x58e0d0`.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
