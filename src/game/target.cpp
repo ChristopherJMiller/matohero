@@ -572,6 +572,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
     float Dist2DY;
     float FabsDistX;
     float Best;
+    float RayDist;
     float TotalPriorityCount;
     float TotalPriority2DY;
     float Look2DY;
@@ -699,157 +700,157 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
         }
         return NumValidTargets;
     }
-    if (!CalcYLook) {
-        JustHighPriority = 1;
-        while (1) {
-            Best = 100000.0f;
+    if (CalcYLook) {
+        TotalPriorityCount = 0.0f;
+        TotalPriority2DY = 0.0f;
+        ClosestToCentreVal = 0.0f;
+        if (NumValidTargets > 0) {
+            float InvWidth = 1.0f / WidthCheck;
             for (i = 0; i < NumValidTargets; i++) {
-                if ((!JustHighPriority || (TempList[i]->HighPriority)) && TempVals[i] < Best) {
-                    Best = TempVals[i];
-                    BestIdent = i;
-                }
-            }
-            if (Best == 100000.0f) {
-                if (!JustHighPriority) {
-                    return 0;
-                }
-                JustHighPriority = 0;
-                continue;
-            }
-            Target = TempList[BestIdent];
-            if (Target->NoLineSightReq) {
-                break;
-            }
-            Line = TempPosList[BestIdent] - *(VuVec *)&Mtx.m[3][0];
-            Best = VuVecLength(&Line);
-            if (Best <= TargetRayStartDist) {
-                break;
-            }
-            Dir = Line * (1.0f / Best);
-            {
-                DynoRay Ray;
-                RayResult Result;
-                Best = Best - TargetRayStartDist;
-                Ray.Origin = *(VuVec *)&Mtx.m[3][0];
-                Ray.Normal = Dir;
-                Ray.Length = Best;
-                Ray.MinTime = 0.0f;
-                Ray.MaxTime = Best;
-                Geo = SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6);
-            }
-            if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) != 0 || Geo == NULL) {
-                break;
-            }
-            TempVals[BestIdent] = 100000.0f;
-        }
-        return (int)TempList[BestIdent];
-    }
-    TotalPriorityCount = 0.0f;
-    TotalPriority2DY = 0.0f;
-    ClosestToCentreVal = 0.0f;
-    if (NumValidTargets > 0) {
-        float InvWidth = 1.0f / WidthCheck;
-        for (i = 0; i < NumValidTargets; i++) {
-            LookPriority = 1.0f - InvWidth * TempListFabs2DX[i];
-            if (LookPriority > 0.0f) {
-                Target = TempList[i];
-                if (!Target->NoLineSightReq) {
-                    Line = TempPosList[i] - *(VuVec *)&Mtx.m[3][0];
-                    if (DrawLookPoints != 0) {
-                        DrawDebugSphere6(&TempPosList[i], 10.0f, 0xffffff, 0, 2, 2500.0f);
-                    }
-                    Best = VuVecLength(&Line);
-                    if (TargetRayStartDist < Best) {
-                        Dir = Line * (1.0f / Best);
-                        Best = Best - TargetRayStartDist;
-                        Geo = SceneMgr->RayCast(*(VuVec *)&Mtx.m[3][0], Dir, Best, 6, NULL);
-                        if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) == 0 && Geo != NULL) {
-                            LookPriority = 0.0f;
+                LookPriority = 1.0f - InvWidth * TempListFabs2DX[i];
+                if (LookPriority > 0.0f) {
+                    Target = TempList[i];
+                    if (!Target->NoLineSightReq) {
+                        Line = TempPosList[i] - *(VuVec *)&Mtx.m[3][0];
+                        if (DrawLookPoints != 0) {
+                            DrawDebugSphere6(&TempPosList[i], 10.0f, 0xffffff, 0, 2, 2500.0f);
                         }
-                    }
-                }
-            }
-            if (LookPriority > 0.0f) {
-                Look2DY = TempList2DY[i];
-                if (TempList[i]->LookIndirectlyAt) {
-                    Look2DY = Look2DY - LookIndirectOffset;
-                    if (Look2DY < 0.0f) {
-                        continue;
-                    }
-                    if (Look2DY < LookIndirectRange) {
-                        LookPriority = (Look2DY / LookIndirectRange) * LookPriority;
+                        Best = VuVecLength(&Line);
+                        if (TargetRayStartDist < Best) {
+                            Dir = Line * (1.0f / Best);
+                            Best = Best - TargetRayStartDist;
+                            Geo = SceneMgr->RayCast(*(VuVec *)&Mtx.m[3][0], Dir, Best, 6, NULL);
+                            if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) == 0 && Geo != NULL) {
+                                LookPriority = 0.0f;
+                            }
+                        }
                     }
                 }
                 if (LookPriority > 0.0f) {
-                    TotalPriorityCount = LookPriority + TotalPriorityCount;
-                    TotalPriority2DY = LookPriority * Look2DY + TotalPriority2DY;
-                    if (ClosestToCentreVal < LookPriority) {
-                        ClosestToCentreVal = LookPriority;
+                    Look2DY = TempList2DY[i];
+                    if (TempList[i]->LookIndirectlyAt) {
+                        Look2DY = Look2DY - LookIndirectOffset;
+                        if (Look2DY < 0.0f) {
+                            continue;
+                        }
+                        if (Look2DY < LookIndirectRange) {
+                            LookPriority = (Look2DY / LookIndirectRange) * LookPriority;
+                        }
                     }
-                }
-            }
-        }
-    }
-    if (DAT_006517c0 != NULL) {
-        for (Poi = DAT_006517c0->GetPointOfInterest(1, &Mtx); Poi != NULL; Poi = DAT_006517c0->GetPointOfInterest(0, &Mtx)) {
-            if (!Poi->Visible) {
-                continue;
-            }
-            if (DrawLookPoints != 0) {
-                DrawDebugSphere6(&Poi->Pos, 10.0f, 0xff00ff, 0, 2, 2500.0f);
-            }
-            NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&Poi->Pos, (NUMTX *)&Mtx);
-            if (UseMinTargetZ < LocalPos.z) {
-                FabsDistX = AbsCopy(LocalPos.x);
-                FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
-                Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
-                if (FabsDist2DX < WidthCheck && AbsCopy(Dist2DY) < PoiHeightCheck) {
-                    LookPriority = 1.0f - FabsDist2DX / WidthCheck;
                     if (LookPriority > 0.0f) {
-                        Look2DY = Dist2DY;
-                        if (!Poi->IgnoreHeightExtraCheck) {
-                            Look2DY = Dist2DY - LookIndirectOffset;
-                            if (Look2DY < 0.0f) {
-                                continue;
-                            }
-                            if (Look2DY < LookIndirectRange) {
-                                LookPriority = (Look2DY / LookIndirectRange) * LookPriority;
-                            }
+                        TotalPriorityCount = LookPriority + TotalPriorityCount;
+                        TotalPriority2DY = LookPriority * Look2DY + TotalPriority2DY;
+                        if (ClosestToCentreVal < LookPriority) {
+                            ClosestToCentreVal = LookPriority;
                         }
+                    }
+                }
+            }
+        }
+        if (DAT_006517c0 != NULL) {
+            for (Poi = DAT_006517c0->GetPointOfInterest(1, &Mtx); Poi != NULL; Poi = DAT_006517c0->GetPointOfInterest(0, &Mtx)) {
+                if (!Poi->Visible) {
+                    continue;
+                }
+                if (DrawLookPoints != 0) {
+                    DrawDebugSphere6(&Poi->Pos, 10.0f, 0xff00ff, 0, 2, 2500.0f);
+                }
+                NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&Poi->Pos, (NUMTX *)&Mtx);
+                if (UseMinTargetZ < LocalPos.z) {
+                    FabsDistX = AbsCopy(LocalPos.x);
+                    FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
+                    Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
+                    if (FabsDist2DX < WidthCheck && AbsCopy(Dist2DY) < PoiHeightCheck) {
+                        LookPriority = 1.0f - FabsDist2DX / WidthCheck;
                         if (LookPriority > 0.0f) {
-                            TotalPriorityCount = TotalPriorityCount + 0.5f * LookPriority;
-                            TotalPriority2DY = 0.5f * LookPriority * Look2DY + TotalPriority2DY;
-                            if (ClosestToCentreVal < LookPriority) {
-                                ClosestToCentreVal = LookPriority;
+                            Look2DY = Dist2DY;
+                            if (!Poi->IgnoreHeightExtraCheck) {
+                                Look2DY = Dist2DY - LookIndirectOffset;
+                                if (Look2DY < 0.0f) {
+                                    continue;
+                                }
+                                if (Look2DY < LookIndirectRange) {
+                                    LookPriority = (Look2DY / LookIndirectRange) * LookPriority;
+                                }
+                            }
+                            if (LookPriority > 0.0f) {
+                                TotalPriorityCount = TotalPriorityCount + 0.5f * LookPriority;
+                                TotalPriority2DY = 0.5f * LookPriority * Look2DY + TotalPriority2DY;
+                                if (ClosestToCentreVal < LookPriority) {
+                                    ClosestToCentreVal = LookPriority;
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
-    if (TotalPriorityCount > 0.0f) {
-        TempPriority = TotalPriority2DY / TotalPriorityCount;
-        Temp.x = 0.0f;
-        Temp.y = TempPriority * 20.0f;
-        Temp.z = 20.0f;
-        Temp.w = 1.0f;
-        NuVecMtxTransform((NUVEC *)&Temp, (NUVEC *)&Temp, (NUMTX *)&Mtx);
-        XLookAng = NuAtan2D(-TempPriority, 1.0f);
-        XLookAng = XLookAng + DAT_00652cbc->AngX;
-        LookScale = 1.0f;
-        if (ClosestToCentreVal <= 0.5f) {
-            LookScale = ClosestToCentreVal + ClosestToCentreVal;
+        if (TotalPriorityCount > 0.0f) {
+            TempPriority = TotalPriority2DY / TotalPriorityCount;
+            Temp.x = 0.0f;
+            Temp.y = TempPriority * 20.0f;
+            Temp.z = 20.0f;
+            Temp.w = 1.0f;
+            NuVecMtxTransform((NUVEC *)&Temp, (NUVEC *)&Temp, (NUMTX *)&Mtx);
+            XLookAng = NuAtan2D(-TempPriority, 1.0f);
+            XLookAng = XLookAng + DAT_00652cbc->AngX;
+            LookScale = 1.0f;
+            if (ClosestToCentreVal <= 0.5f) {
+                LookScale = ClosestToCentreVal + ClosestToCentreVal;
+            }
+            if (Priority != NULL) {
+                *Priority = LookScale;
+            }
+            return (int)XLookAng | 0x10000;
         }
         if (Priority != NULL) {
-            *Priority = LookScale;
+            *Priority = 0.0f;
         }
-        return (int)XLookAng | 0x10000;
+        return 0;
     }
-    if (Priority != NULL) {
-        *Priority = 0.0f;
+    JustHighPriority = 1;
+    while (1) {
+        Best = 100000.0f;
+        for (i = 0; i < NumValidTargets; i++) {
+            if ((!JustHighPriority || (TempList[i]->HighPriority)) && TempVals[i] < Best) {
+                Best = TempVals[i];
+                BestIdent = i;
+            }
+        }
+        if (Best == 100000.0f) {
+            if (!JustHighPriority) {
+                return 0;
+            }
+            JustHighPriority = 0;
+            continue;
+        }
+        Target = TempList[BestIdent];
+        if (Target->NoLineSightReq) {
+            break;
+        }
+        Line = TempPosList[BestIdent] - *(VuVec *)&Mtx.m[3][0];
+        Best = VuVecLength(&Line);
+        if (Best <= TargetRayStartDist) {
+            break;
+        }
+        Dir = Line * (1.0f / Best);
+        {
+            DynoRay Ray;
+            RayResult Result;
+            Best = Best - TargetRayStartDist;
+            Ray.Origin = *(VuVec *)&Mtx.m[3][0];
+            Ray.Normal = Dir;
+            Ray.Length = Best;
+            Ray.MinTime = 0.0f;
+            Ray.MaxTime = Best;
+            Geo = SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6);
+        }
+        if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) != 0 || Geo == NULL) {
+            break;
+        }
+        TempVals[BestIdent] = 100000.0f;
     }
-    return 0;
+    return (int)TempList[BestIdent];
 }
 
 // FUNCTION: BIONICLE 0x4a8340

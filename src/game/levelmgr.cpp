@@ -5884,15 +5884,34 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             if (Trigger->Type != 3 && Trigger->Type != 6) {
                 Upwards = (VuVec *)&v010;
             }
-            if (GenSplineFind(LEV->Scene, TempName, &Spline) == 0) {
-                NuMtxCopy((NUMTX *)&Trigger->Mtx, &numtx_identity);
-                VuVecAverage2((VuVec *)&Trigger->Mtx.m[3][0], (VuVec *)Trigger->Bounds, (VuVec *)((char *)Trigger->Bounds + 0x10));
-            } else {
+            if (GenSplineFind(LEV->Scene, TempName, &Spline) != 0) {
                 GenSplineGetDirMtx(&Spline, Upwards, &Trigger->Mtx);
                 GenSplineGetPoint(&Spline, 0, 2, &TriggerPos);
                 if (TriggerPos.x != 0.0f || TriggerPos.y != 0.0f || TriggerPos.z != 0.0f) {
                     TriggerFound = 1;
                 }
+            } else {
+                {
+                    NUMTX *dst = (NUMTX *)&Trigger->Mtx;
+                    NUMTX *src = &numtx_identity;
+                    dst->_00 = src->_00;
+                    dst->_01 = src->_01;
+                    dst->_02 = src->_02;
+                    dst->_03 = src->_03;
+                    dst->_10 = src->_10;
+                    dst->_11 = src->_11;
+                    dst->_12 = src->_12;
+                    dst->_13 = src->_13;
+                    dst->_20 = src->_20;
+                    dst->_21 = src->_21;
+                    dst->_22 = src->_22;
+                    dst->_23 = src->_23;
+                    dst->_30 = src->_30;
+                    dst->_31 = src->_31;
+                    dst->_32 = src->_32;
+                    dst->_33 = src->_33;
+                }
+                VuVecAverage2((VuVec *)&Trigger->Mtx.m[3][0], (VuVec *)Trigger->Bounds, (VuVec *)((char *)Trigger->Bounds + 0x10));
             }
         }
         if (Trigger->Type == 3 && Obj != NULL) {

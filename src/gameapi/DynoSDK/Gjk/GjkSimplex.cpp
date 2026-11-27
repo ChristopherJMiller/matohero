@@ -299,17 +299,17 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
         vNeg = -aux3;
         qBuf[4] = b.SupportPoint(vNeg);
         yBuf[4] = pBuf[4] - qBuf[4];
-        if (!OriginInTetrahedron(yBuf[0], yBuf[2], yBuf[3], yBuf[4])) {
+        if (OriginInTetrahedron(yBuf[0], yBuf[2], yBuf[3], yBuf[4])) {
+            pBuf[1] = pBuf[4];
+            qBuf[1] = qBuf[4];
+            yBuf[1] = yBuf[4];
+        } else {
             if (!OriginInTetrahedron(yBuf[1], yBuf[2], yBuf[3], yBuf[4])) {
                 return false;
             }
             pBuf[0] = pBuf[4];
             qBuf[0] = qBuf[4];
             yBuf[0] = yBuf[4];
-        } else {
-            pBuf[1] = pBuf[4];
-            qBuf[1] = qBuf[4];
-            yBuf[1] = yBuf[4];
         }
         num_verts = 4;
         break;

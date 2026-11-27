@@ -2977,10 +2977,10 @@ ACT(GoToLocator) {
             } while (i < nparams);
         }
         if (processor->action_timer == 0.0f) {
-            if (maxtime <= mintime) {
-                processor->action_timer = 0.01f;
-            } else {
+            if (maxtime > mintime) {
                 processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
+            } else {
+                processor->action_timer = 0.01f;
             }
         }
         locator = (AILOCATOR *)processor->action_data3;
@@ -3016,10 +3016,10 @@ ACT(GoToLocator) {
             if ((processor->action_data1 & 1) && ai->apiobj->ground == 0) {
                 return 0;
             }
-            if ((processor->action_data1 & 2) == 0) {
-                dist = NuVecDistSqr(&ai->aipos, p, &dp);
-            } else {
+            if ((processor->action_data1 & 2) != 0) {
                 dist = NuVecXZDistSqr(&ai->aipos, p, &dp);
+            } else {
+                dist = NuVecDistSqr(&ai->aipos, p, &dp);
             }
             r = dt * ai->apiobj->xz_vel + ai_moveradius + ai->goalrange;
             if (r * r <= dist) {

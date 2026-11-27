@@ -3398,12 +3398,14 @@ void Creature::NewDefaultMove() {
     NuMtxPreRotateY((NUMTX *)&NewMtx, DeltaY);
     *(VuVec *)NewMtx.m[1] = up;
     if (Flying != 0 && ApiDead == 0 && Constracting == 0) {
-        if (((AIPATHINFO_s *)ai_pathinfo)->onpath == 0) {
-            SetTargetFlyingHeight(ai_pathpos.y);
-        } else if (Opponent != NULL) {
-            SetTargetFlyingHeight(CruisingHeight + Opponent->GetPos().y);
+        if (((AIPATHINFO_s *)ai_pathinfo)->onpath != 0) {
+            if (Opponent != NULL) {
+                SetTargetFlyingHeight(CruisingHeight + Opponent->GetPos().y);
+            } else {
+                SetTargetFlyingHeightAboveGround(CruisingHeight);
+            }
         } else {
-            SetTargetFlyingHeightAboveGround(CruisingHeight);
+            SetTargetFlyingHeight(ai_pathpos.y);
         }
         dh = TargetFlyingHeight - GetPos().y;
         if (NuFabs(dh) <= 0.05f) {

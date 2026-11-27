@@ -1396,8 +1396,9 @@ void WeaponManager::ProcessBullets() {
                         Dir->w = 1.0f;
                         {
                             VuVec (VuVec::*Neg)() const = &VuVec::operator-;
-                            NuMtxAlignZ((NUMTX *)&Bullet->ErraticMtx, (NUVEC *)&(Dir->*Neg)());
-                            NuMtxAlignZ((NUMTX *)&Bullet->Mtx, (NUVEC *)&(Dir->*Neg)());
+                            NUVEC *NegDir = (NUVEC *)&(Dir->*Neg)();
+                            NuMtxAlignZ((NUMTX *)&Bullet->ErraticMtx, NegDir);
+                            NuMtxAlignZ((NUMTX *)&Bullet->Mtx, NegDir);
                         }
                         Reflected = 1;
                     }
