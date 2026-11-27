@@ -29,7 +29,7 @@ def norm(text, what):
     text = text.split("\t")[0].strip()
     if what == "reg":
         return REG.sub("R", text)
-    return SLOT.sub(r"[\1+N]", REG.sub("R", text))
+    return REG.sub("R", SLOT.sub(r"[\1+N]", text))  # slots first: REG would rename esp/ebp
 
 
 def classify(entry):
