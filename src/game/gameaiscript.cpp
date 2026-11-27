@@ -1600,7 +1600,7 @@ GAMEACT(WaitForMessage) {
     char *name = NULL;
     char *c;
     int i;
-    int equal = 1;
+    char equal = 1;
 
     if (nparams > 0) {
         for (i = 0; i < nparams; i++) {
@@ -1625,12 +1625,7 @@ GAMEACT(WaitForMessage) {
             }
         }
         if (name != NULL && (message = CheckAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), name, NULL)) != NULL) {
-            int match = message->val == value;
-            if (equal) {
-                if (match) {
-                    return 1;
-                }
-            } else if (!match) {
+            if (equal ? message->val == value : message->val != value) {
                 return 1;
             }
             return 0;
@@ -2154,9 +2149,9 @@ GAMEACT(SetBossHits) {
     if (init) {
         // STRING: BIONICLE 0x5cc7e8
         if (nparams == 0 || NuStrIStr(params[0], "append") == NULL) {
-            is_append = 0;
             memset(BossHits, 0, sizeof(BossHits));
             i = 0;
+            is_append = 0;
             NumBossHits = 0;
             CurrentBossHit = 0;
         } else {
@@ -5456,7 +5451,7 @@ int SetLocatorInFov(AISYS *aisys, NUVEC *origin, NUVEC *dir, float minrange, flo
             dv.y = origin->y;
             NuVecNorm(&dv, &dv);
             dot = NuVecDot(dir, &dv);
-            if (fovdp < dot) {
+            if (dot > fovdp) {
                 pts[n] = cur;
                 n++;
             }
@@ -6366,7 +6361,7 @@ GAMEACT(StrafeAttack) {
     int i;
     char *c;
     char *times;
-    bool fire;
+    int fire;
     VuVec pos;
     VuVec p0;
     VuVec p1;
@@ -6415,20 +6410,20 @@ GAMEACT(StrafeAttack) {
         }
         StrafeTimer = StrafeDuration;
     }
-    fire = false;
+    fire = 0;
     if (StrafeTimer < StrafeFirePeriod && 0.0f < StrafeTimer) {
-        fire = true;
+        fire = 1;
     }
-    if (StrafeTimer > 0.0f) {
-        StrafeTimer = StrafeTimer - FRAMETIME;
-    } else {
+    if (StrafeTimer <= 0.0f) {
         StrafeTimer = StrafeDuration;
+    } else {
+        StrafeTimer = StrafeTimer - FRAMETIME;
     }
     if (spline == NULL) {
         return 0;
     }
     pos = cr->GetFootPos();
-    junk = cr->GetFootPos();
+    junk = ((Creature *)((char *)DAT_00652cbc + 0x10))->GetFootPos();
     processor->action_data4 = FindBestSplineKVal3d(spline, &pos);
     FindBestSplinePoint(spline, processor->action_data4, &pos, 0);
     DrawDebugSphere3(&pos, 1.0f, -1, 0, 2, 2500.0f);

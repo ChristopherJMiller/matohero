@@ -688,10 +688,7 @@ void ShaderCompilerDictionary::Expand(ShaderNode *nodes, ShaderCompilerBufferAll
 
             AddDefinition(d->name, d->value, 0);
             if (!hide_definitions && out != NULL) {
-                value = d->value;
-                if (value == NULL) {
-                    value = "";
-                }
+                value = d->value ? d->value : "";
                 out->AppendText("#define ");
                 out->AppendText(d->name);
                 out->AppendText(" ");
@@ -749,22 +746,16 @@ void ShaderCompilerDictionary::Expand(ShaderNode *nodes, ShaderCompilerBufferAll
             break;
         case SHNODE_EMIT:
             if (out != NULL) {
-                switch (((ShaderNodeEmit *)n)->flags) {
-                case 4:
+                if (((ShaderNodeEmit *)n)->flags == 4) {
                     EmitProgram(out);
-                    break;
-                case 3:
+                } else if (((ShaderNodeEmit *)n)->flags == 3) {
                     EmitVertexInput(out);
-                    break;
-                case 2:
+                } else if (((ShaderNodeEmit *)n)->flags == 2) {
                     EmitAttribute(out);
-                    break;
-                case 0:
+                } else if (((ShaderNodeEmit *)n)->flags == 0) {
                     EmitType(out);
-                    break;
-                case 1:
+                } else if (((ShaderNodeEmit *)n)->flags == 1) {
                     EmitRegister(out);
-                    break;
                 }
             }
             break;
@@ -793,10 +784,7 @@ void ShaderCompilerDictionary::EmitDeclarations(ShaderCompilerBufferAllocator *o
 
     for (i = 0; i < program_count; i++) {
         def = programs[i];
-        value = def->value;
-        if (value == NULL) {
-            value = "";
-        }
+        value = def->value ? def->value : "";
         out->AppendText("#define ");
         out->AppendText(def->name);
         out->AppendText(" ");

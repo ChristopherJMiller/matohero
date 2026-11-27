@@ -235,12 +235,11 @@ void EndPointList::MovePoint(int Index, float NewPos, short PointType) {
 /* Whether the two colliders' boxes overlap along one axis (BroadPhase's, inline on the PS2). */
 // FUNCTION: BIONICLE 0x5af7c0
 bool BroadPhase::Overlap(int Axis, Collider *A, Collider *B) {
-    EndPointList &L = PointList[Axis];
-    if (L.Points[B->PointIndex[Axis][1]].Pos < L.Points[A->PointIndex[Axis][0]].Pos) {
+    if (PointList[Axis].Points[B->PointIndex[Axis][1]].Pos < PointList[Axis].Points[A->PointIndex[Axis][0]].Pos) {
         return false;
     }
-    if (L.Points[B->PointIndex[Axis][0]].Pos <= L.Points[A->PointIndex[Axis][1]].Pos) {
-        return true;
+    if (PointList[Axis].Points[B->PointIndex[Axis][0]].Pos > PointList[Axis].Points[A->PointIndex[Axis][1]].Pos) {
+        return false;
     }
-    return false;
+    return true;
 }

@@ -2902,12 +2902,13 @@ ACT(SetLocator) {
 // FUNCTION: BIONICLE 0x4d5f90
 ACT(SetRespawnLocator) {
     AILOCATOR *locators[32];
-    int n = 0;
+    int n;
     int i;
     char *c;
 
     if (ai != NULL && ai->apiobj != NULL && ai->apiobj->objptr != NULL && init) {
         ai->respawn_locator = ai->locator;
+        n = 0;
         for (i = 0; i < nparams; i++) {
             // STRING: BIONICLE 0x5cbf00
             if ((c = NuStrIStr(params[i], "locator")) != NULL && n < 32) {
@@ -3308,13 +3309,14 @@ ACT(PathConnectionMaxLength) {
 // FUNCTION: BIONICLE 0x4d6de0
 ACT(PathConnectionObstacle) {
     int i = 0;
-    char *from = NULL;
     char *to = NULL;
-    unsigned char open = 0;
-    int dir = 0;
+    char *from = NULL;
+    int st[2];
     char *c;
     AIPATHCNX *cnx;
 
+    st[0] = 0;
+    st[1] = 0;
     if (aisys != NULL && init && 0 < nparams) {
         do {
             if ((c = NuStrIStr(params[i], "from")) != NULL) {
@@ -3322,13 +3324,13 @@ ACT(PathConnectionObstacle) {
             } else if ((c = NuStrIStr(params[i], "to")) != NULL) {
                 to = c + 3;
             } else if (NuStrICmp(params[i], "open") == 0) {
-                open = 1;
+                st[1] = 1;
             }
             i++;
         } while (i < nparams);
-        if (from != NULL && to != NULL && (cnx = AIPAthFindPathCnx(aisys, NULL, from, to, &dir)) != NULL &&
+        if (from != NULL && to != NULL && (cnx = AIPAthFindPathCnx(aisys, NULL, from, to, &st[1])) != NULL &&
             (cnx->flags[0] & 0x20000000) != 0) {
-            cnx->open = open;
+            cnx->open = (char)st[0];
         }
     }
     return 1;

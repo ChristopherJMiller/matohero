@@ -1133,31 +1133,32 @@ static void fnGUIWindowAction(NUFPAR *fp) {
     int val;
 
     if (GUIWindowAddButton()) {
-        for (i = 0; i < 3 && pGUI.window->bolt_on_button->action[i] != NULL; i++) {
-        }
-        if (i == 3) {
-            return;
-        }
-        if (i >= 0) {
-            NuFParGetWord(fp);
-            NuStrLwr(fp->wbuff, fp->wbuff);
-            pGUI.window->bolt_on_button->action[i] = pGUIMaker->FindAction(fp->wbuff);
-            NuFParGetWord(fp);
-            NuStrLwr(fp->wbuff, fp->wbuff);
-            if (*fp->wbuff != '\0') {
-                val = NuAToI(fp->wbuff);
-                if (val != 0) {
-                    pGUI.window->bolt_on_button->params[i] = (GUINamed *)val;
-                } else {
-                    pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindWindowIncChildren(fp->wbuff);
-                    if (pGUI.window->bolt_on_button->params[i] == NULL) {
-                        pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindIcon(fp->wbuff);
-                    }
-                    if (pGUI.window->bolt_on_button->params[i] == NULL) {
-                        pGUI.window->bolt_on_button->params[i] = (GUINamed *)theGuiMaker->AllocString(fp->wbuff);
+        for (i = 0; i < 3; i++) {
+            if (pGUI.window->bolt_on_button->action[i] != NULL) {
+                continue;
+            }
+            if (i >= 0) {
+                NuFParGetWord(fp);
+                NuStrLwr(fp->wbuff, fp->wbuff);
+                pGUI.window->bolt_on_button->action[i] = pGUIMaker->FindAction(fp->wbuff);
+                NuFParGetWord(fp);
+                NuStrLwr(fp->wbuff, fp->wbuff);
+                if (*fp->wbuff != '\0') {
+                    val = NuAToI(fp->wbuff);
+                    if (val != 0) {
+                        pGUI.window->bolt_on_button->params[i] = (GUINamed *)val;
+                    } else {
+                        pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindWindowIncChildren(fp->wbuff);
+                        if (pGUI.window->bolt_on_button->params[i] == NULL) {
+                            pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindIcon(fp->wbuff);
+                        }
+                        if (pGUI.window->bolt_on_button->params[i] == NULL) {
+                            pGUI.window->bolt_on_button->params[i] = (GUINamed *)theGuiMaker->AllocString(fp->wbuff);
+                        }
                     }
                 }
             }
+            break;
         }
     }
 }

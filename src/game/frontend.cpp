@@ -4079,7 +4079,7 @@ void CShopRoom::RenderPipWindow() {
     NuSpecialForceMtl(TheDownloadManager->Toy.BodyMtl[Toa]);
     charbaseRenderInst(Body, (NUMTX *)&Mtx, NULL, NULL, 0);
     NuSpecialForceMtl(NULL);
-    if (Toa == 2 || Toa == 4 || (Toa == 0 && TheProfile.GetToaWeaponLevel(0) == 1) || (PendingSelection[2] == 0 && TheProfile.GetToaWeaponLevel(0) == 0) || (PendingSelection[2] == 1 && TheProfile.GetToaWeaponLevel(1) == 0) || (PendingSelection[2] == 5 && TheProfile.GetToaWeaponLevel(5) == 2)) {
+    if (PendingSelection[2] == 2 || PendingSelection[2] == 4 || (PendingSelection[2] == 0 && TheProfile.GetToaWeaponLevel(PendingSelection[2]) == 1) || (PendingSelection[2] == 0 && TheProfile.GetToaWeaponLevel(0) == 0) || (PendingSelection[2] == 1 && TheProfile.GetToaWeaponLevel(1) == 0) || (PendingSelection[2] == 5 && TheProfile.GetToaWeaponLevel(5) == 2)) {
         Body->layer_on_mask = 3;
     } else {
         Body->layer_on_mask = 1;
