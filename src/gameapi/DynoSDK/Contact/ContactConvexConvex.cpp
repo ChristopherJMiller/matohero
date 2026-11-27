@@ -1,3 +1,4 @@
+#define DYNO_INLINE_NEW
 #include <string.h>
 #include <new>
 extern "C" {
@@ -79,8 +80,6 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
 /* Contact points for two features, A's against B's, along Normal (A to B). */
 // FUNCTION: BIONICLE 0x5a7b80
 void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVec &Normal, float Depth) {
-    static VuVec Planes[20];
-    static VuVec Contacts[50];
     VuVec OrigonalNorm = -Normal;
 
     if (Fb->NumPoints < Fa->NumPoints) {
@@ -92,9 +91,8 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
     if (Fa->NumPoints == 1) {
         VuVec v = Normal * Fa->Radius;
         VuVec Point = v + Fa->Cp;
-        void *mem = Memory::Alloc(sizeof(ContactPoint2));
-        if (mem) {
-            ContactPoint2 *Cp = new (mem) ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
+        ContactPoint2 *Cp = new (0) ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
+        if (Cp) {
             Cp->Next = Manifold;
             Manifold = Cp;
         }
@@ -102,6 +100,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
     }
     VuVec v = OrigonalNorm;
     if (Fa->NumPoints != 2 || Fb->NumPoints != 2) {
+        static VuVec Planes[20];
         for (int i = 0; i < Fb->NumPoints;) {
             i++;
             int j = i % Fb->NumPoints;
@@ -117,6 +116,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
             }
             Planes[i - 1].w = Fb->Points[i - 1].y * Planes[i - 1].y + Planes[i - 1].x * Fb->Points[i - 1].x + Planes[i - 1].z * Fb->Points[i - 1].z;
         }
+        static VuVec Contacts[50];
         int NumContacts = ClipPolyToPlanes(Fb->NumPoints, Fa->NumPoints, Fa->Points, Planes, Contacts);
         float RadSum = Fb->Radius + Fa->Radius;
         for (int i = 0; i < NumContacts; i++) {
@@ -129,9 +129,8 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
                     CPoint.y = OrigonalNorm.y * Fa->Radius + Contacts[i].y;
                     CPoint.z = OrigonalNorm.z * Fa->Radius + Contacts[i].z;
                     CPoint.w = Contacts[i].w;
-                    void *mem = Memory::Alloc(sizeof(ContactPoint2));
-                    if (mem) {
-                        ContactPoint2 *Cp = new (mem) ContactPoint2(CPoint, OrigonalNorm, depth, i + 1, 0, 0, 0);
+                    ContactPoint2 *Cp = new (0) ContactPoint2(CPoint, OrigonalNorm, depth, i + 1, 0, 0, 0);
+                    if (Cp) {
                         Cp->Next = Manifold;
                         Manifold = Cp;
                     }
@@ -142,11 +141,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
     }
     VuVec Offset = v * Fa->Radius;
     VuVec Point = Offset + Fa->Cp;
-    void *mem = Memory::Alloc(sizeof(ContactPoint2));
-    ContactPoint2 *Cp = 0;
-    if (mem) {
-        Cp = new (mem) ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
-    }
+    ContactPoint2 *Cp = new ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
     Cp->Next = Manifold;
     Manifold = Cp;
 }

@@ -13,6 +13,11 @@
 // SYNTHETIC: BIONICLE 0x5a8e90
 // GjkConvex::`scalar deleting destructor'
 
+/* The implicit destructor: no vptr store, which an explicit one would have (the class is
+ * abstract). */
+// SYNTHETIC: BIONICLE 0x5a82f0
+// GjkConvex::~GjkConvex
+
 
 
 // GLOBAL: BIONICLE 0x35438e0

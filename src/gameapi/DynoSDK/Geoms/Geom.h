@@ -94,7 +94,6 @@ struct GjkConvex : Geom {
     /* Both inline (the constructor into MinkowskiDiff's in Gjk/GjkConvex.cpp, which defines
      * DYNO_GJKCTOR_ATTR empty; the shapes' constructors call it out of line). */
     DYNO_GJKCTOR_ATTR GjkConvex();
-    virtual ~GjkConvex();
     virtual float GetRadius();
     virtual VuVec SupportPoint(VuVec &v) = 0; /* _purecall in the GjkConvex vtable */
     virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
@@ -114,8 +113,5 @@ inline GjkConvex::GjkConvex() {
     Convex = 1;
 }
 
-// FUNCTION: BIONICLE 0x5a82f0
-inline GjkConvex::~GjkConvex() {
-}
 
 #endif

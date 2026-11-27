@@ -50,6 +50,11 @@ struct __declspec(align(16)) VuVec {
         y = b.y + y;
         z = b.z + z;
     }
+    void operator-=(const VuVec &b) {
+        x = x - b.x;
+        y = y - b.y;
+        z = z - b.z;
+    }
     void operator*=(float s) {
         x = s * x;
         y = s * y;

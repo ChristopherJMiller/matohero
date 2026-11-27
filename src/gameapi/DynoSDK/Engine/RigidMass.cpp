@@ -465,11 +465,7 @@ RigidMass::RigidMass() {
 RigidMass::RigidMass(float mass, VuMtx &Inertia) {
     Initialise();
     Mass = mass;
-    if (mass == 0.0f) {
-        InverseMass = 0.0f;
-    } else {
-        InverseMass = 1.0f / mass;
-    }
+    InverseMass = SafeInverse(mass);
     SetInertia(Inertia);
 }
 

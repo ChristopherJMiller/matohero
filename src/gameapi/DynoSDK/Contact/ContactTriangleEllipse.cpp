@@ -59,13 +59,10 @@ void GetManifoldTriangleEllipse(ContactPoint2 *&Manifold, VuVec &A, VuVec &B, Vu
             Closest.y = Closest.y * ((EllipseView *)Ellipse)->YScale;
             Norm.w = 1.0f;
             float Depth = ((EllipseView *)Ellipse)->Radius - sqrtf(Sqr);
-            void *mem = Memory::Alloc(sizeof(ContactPoint2));
-            if (mem) {
-                ContactPoint2 *Cp = new (mem) ContactPoint2(Closest, Norm, Depth, Index, Ellipse->MyMaterial, 0, Terrain);
-                if (Cp) {
-                    Cp->Next = Manifold;
-                    Manifold = Cp;
-                }
+            ContactPoint2 *Cp = new ContactPoint2(Closest, Norm, Depth, Index, Ellipse->MyMaterial, 0, Terrain);
+            if (Cp) {
+                Cp->Next = Manifold;
+                Manifold = Cp;
             }
         }
     }

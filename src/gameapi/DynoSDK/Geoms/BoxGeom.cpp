@@ -143,58 +143,20 @@ float BoxGeom::SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist) 
     VuVec D = s;
     NuVecInvMtxRotate((NUVEC *)&D, (NUVEC *)&s, (NUMTX *)T);
     VuVec *Axis = (VuVec *)T;
-    if (-Extents.x < D.x) {
-        float t = D.x;
-        if (Extents.x <= D.x) {
-            t = Extents.x;
-        }
-        VuVec o = Axis[0] * t;
-        s.x = s.x - o.x;
-        s.y = s.y - o.y;
-        s.z = s.z - o.z;
+    if (D.x <= -Extents.x) {
+        s += Axis[0] * Extents.x;
     } else {
-        float e = Extents.x;
-        VuVec o;
-        o.x = e * Axis[0].x;
-        o.y = e * Axis[0].y;
-        o.z = e * Axis[0].z;
-        s.x = o.x + s.x;
-        s.y = o.y + s.y;
-        s.z = o.z + s.z;
+        s -= Axis[0] * (D.x < Extents.x ? D.x : Extents.x);
     }
-    if (-Extents.y < D.y) {
-        float t = D.y;
-        if (Extents.y <= D.y) {
-            t = Extents.y;
-        }
-        VuVec o = Axis[1] * t;
-        s.x = s.x - o.x;
-        s.y = s.y - o.y;
-        s.z = s.z - o.z;
+    if (D.y <= -Extents.y) {
+        s += Axis[1] * Extents.y;
     } else {
-        float e = Extents.y;
-        VuVec o;
-        o.x = e * Axis[1].x;
-        o.y = e * Axis[1].y;
-        o.z = e * Axis[1].z;
-        s.x = o.x + s.x;
-        s.y = o.y + s.y;
-        s.z = o.z + s.z;
+        s -= Axis[1] * (D.y < Extents.y ? D.y : Extents.y);
     }
-    if (-Extents.z < D.z) {
-        float t = D.z;
-        if (Extents.z <= D.z) {
-            t = Extents.z;
-        }
-        VuVec o = Axis[2] * t;
-        s.x = s.x - o.x;
-        s.y = s.y - o.y;
-        s.z = s.z - o.z;
+    if (D.z <= -Extents.z) {
+        s += Axis[2] * Extents.z;
     } else {
-        float e = Extents.z;
-        s.x = e * Axis[2].x + s.x;
-        s.y = e * Axis[2].y + s.y;
-        s.z = e * Axis[2].z + s.z;
+        s -= Axis[2] * (D.z < Extents.z ? D.z : Extents.z);
     }
     ClosestPoint.x = Point.x - s.x;
     ClosestPoint.y = Point.y - s.y;
