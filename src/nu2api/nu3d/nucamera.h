@@ -39,6 +39,14 @@ typedef struct nuclipplanes_s {
     _VUMTX AbsScissorPlanes;
 } NUCLIPPLANES;
 
+/* Outcodes of a point against the frustum (or the scissor region) in view space. */
+#define NUCAMERA_OUT_LEFT 0x01
+#define NUCAMERA_OUT_RIGHT 0x02
+#define NUCAMERA_OUT_BOTTOM 0x04
+#define NUCAMERA_OUT_TOP 0x08
+#define NUCAMERA_OUT_FAR 0x10
+#define NUCAMERA_OUT_NEAR 0x20
+
 extern NUCAMFX camfx;
 
 extern NUVEC cam_axes;

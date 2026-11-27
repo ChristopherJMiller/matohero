@@ -247,22 +247,23 @@ void CreateColourPicker(void) {
 
 /* Draws the segment p[0]..p[1], moved by mtx (if any); the PC build's line is an empty
  * function. */
-static void RndrDebugLine(NUMTX *mtx, NUVTX_TC1 *p) {
-    NUVEC p1;
-    NUVEC p2;
+// FUNCTION: BIONICLE 0x5332d0
+__declspec(noinline) static void RndrDebugLine(NUMTX *mtx, NUVTX_TC1 *p) {
+    _VUVEC p1;
+    _VUVEC p2;
     _VUMTX *pm0;
     _VUMTX vmtx;
 
-    p1 = p[0].pnt;
-    p2 = p[1].pnt;
+    p1.v = p[0].pnt;
+    p2.v = p[1].pnt;
     if (mtx) {
         pm0 = (_VUMTX *)mtx;
         if ((unsigned int)pm0 & 15) {
             vmtx = *pm0;
             pm0 = &vmtx;
         }
-        NuVecMtxTransform(&p1, &p1, &pm0->m);
-        NuVecMtxTransform(&p2, &p2, &pm0->m);
+        NuVecMtxTransform(&p1.v, &p1.v, &pm0->m);
+        NuVecMtxTransform(&p2.v, &p2.v, &pm0->m);
     }
     NuRndrLine3dDbg(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p[0].diffuse);
 }
@@ -323,7 +324,7 @@ void RndrOSquare(NUVEC *pos, float r, unsigned int col, NUMTL *mtl) {
 
 /* The camera's view plane (its z axis and distance), kept for the debug drawing. */
 // GLOBAL: BIONICLE 0x6cb908
-static float ed_camera_plane[4];
+float ed_camera_plane[4];
 
 // FUNCTION: BIONICLE 0x533560
 void NuRndrUpdateCameraPlane(void) {

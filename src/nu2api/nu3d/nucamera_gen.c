@@ -307,14 +307,6 @@ void NuCameraBuildClipPlanes(void) {
     ClipPlanes.AbsScissorPlanes.m._33 = 0.0f;
 }
 
-/* Outcodes of a point against the frustum (or the scissor region) in view space. */
-#define NUCAMERA_OUT_LEFT 0x01
-#define NUCAMERA_OUT_RIGHT 0x02
-#define NUCAMERA_OUT_BOTTOM 0x04
-#define NUCAMERA_OUT_TOP 0x08
-#define NUCAMERA_OUT_FAR 0x10
-#define NUCAMERA_OUT_NEAR 0x20
-
 // FUNCTION: BIONICLE 0x538cf0
 int NuCameraClipTestExtentsGeneric(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, int flags, float *min_z) {
     NUVEC src[8];

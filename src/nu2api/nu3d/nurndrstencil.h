@@ -25,6 +25,17 @@ typedef struct nushadowmesh_s {
     NUVEC4 *verts;
 } NUSHADOWMESH;
 
+/* A joint's shadow caster in a hierarchical object (PS2 layout, 0x10 bytes). */
+typedef struct nushadowdata_s {
+    NUELLIPSOID *ellipsoids;
+    NUCYLINDER *cylinders;
+    NUSHADOWMESH *shadow_meshes;
+    unsigned char nellipsoids;
+    unsigned char ncylinders;
+    unsigned char nshadow_meshes;
+    unsigned char joint;
+} NUSHADOWDATA;
+
 typedef struct shadstoretype_s {
     NUMTX mtx;
     NUELLIPSOID *ellipsoids;
@@ -44,7 +55,7 @@ typedef struct shadstoretype_s {
 extern "C" {
 #endif
 /* The queued shadow casters (0x35b4840) and how many (pc/nurndrstencil.cpp; names ours). */
-extern shadstoretype pc_shadstore[256];
+extern shadstoretype pc_shadstore[0x118];
 extern int pc_nshadstore;
 #ifdef __cplusplus
 }

@@ -8,11 +8,17 @@
 #include "nuvport.h"
 #include "nudlist.h"
 #include "nulight.h"
+#include "nuhgobj.h"
+#include "nurndrstencil.h"
 
 #include <string.h>
 
 extern int pc_shadow_map_supported;
 extern int pc_render_flags;
+extern int pc_app_active;
+extern int pc_render_inactive;
+extern int cpu_sse; /* cpuid.cpp (C++ name) */
+#pragma comment(linker, "/alternatename:_cpu_sse=?cpu_sse@@3HA")
 extern int numtl_fx_nitems;
 extern int pc_unknown_3513db0;
 int NuRndrFxItemsDisabled(void);
@@ -218,15 +224,19 @@ void NuRndrInitBuffers(void) {
 }
 
 /* Eight stream slots, each a 0x144-byte record in the pool above: a count, then up to
- * nine (slot, value) pairs. A slot's tag says which draw it belongs to (names ours). */
+ * ten entries (a slot and a value, with the weights and the matrix of the draw it adds;
+ * the blend shape geometry queued in NuRndrGScnObjClipFlag joins the record of the
+ * geometry it follows). A slot's tag says which draw it belongs to (names ours). */
 typedef struct nurndr_streamrec_s {
     int count;
-    char pad[0x20];
+    int unknown_04[8];
     struct {
         int slot;
         int value;
     } ent[10];
-    char pad2[0x144 - 0x24 - 0x50];
+    int pad_74[2];
+    float w[10][4];
+    NUMTX *mtx[10];
 } NURNDR_STREAMREC;
 
 // GLOBAL: BIONICLE 0x337a324
@@ -236,7 +246,7 @@ int nurndr_slot_tags[8];
 NURNDR_STREAMREC *nurndr_slot_recs[8];
 
 // FUNCTION: BIONICLE 0x53ab40
-void NuRndrStreamSlotNew(int slot) {
+NURNDR_STREAMREC *NuRndrStreamSlotNew(int slot) {
     NURNDR_STREAMREC *rec = (NURNDR_STREAMREC *)((char *)nurndr_streams + nurndr_nstreams * 0x144);
 
     nurndr_nstreams++;
@@ -245,6 +255,7 @@ void NuRndrStreamSlotNew(int slot) {
         rec->count = 0;
         nurndr_slot_tags[slot] = 0;
     }
+    return rec;
 }
 
 // FUNCTION: BIONICLE 0x53ab80
@@ -561,6 +572,317 @@ void NuRndrFlush(int endflags) {
     NuMtlRender();
 }
 
+/* The blend shape draw the next blend shape geometry joins: the slot and value the
+ * stream record is looked up by, and the four weights in 0 to 255 (names ours; the
+ * integers follow nurndr_unk_2cb9f18, the item pool's end). */
+// GLOBAL: BIONICLE 0x2cb9f1c
+int nurndr_blend_unk;
+
+// GLOBAL: BIONICLE 0x2cb9f24
+int nurndr_blend_slot;
+
+// GLOBAL: BIONICLE 0x2cb9f28
+int nurndr_blend_value;
+
+// GLOBAL: BIONICLE 0x2cb9f2c
+int nurndr_blend_w0;
+
+// GLOBAL: BIONICLE 0x2cb9f30
+int nurndr_blend_w1;
+
+// GLOBAL: BIONICLE 0x2cb9f34
+int nurndr_blend_w2;
+
+// GLOBAL: BIONICLE 0x2cb9f38
+int nurndr_blend_w3;
+
+// GLOBAL: BIONICLE 0x337a2c8
+int nurndr_unk_337a2c8;
+
+// GLOBAL: BIONICLE 0x3513d64
+int nurndr_unknown_3513d64;
+
+extern int nurndr_unknown_3513d60;
+extern NURNDRITEM nurndr_items[1];
+extern NURNDRITEMGEOM nurndr_itemdata[1];
+extern NUMTX nurndr_mtx_pool[1];
+extern int nurndr_unk_337a288;
+extern int nurndr_unk_2cb9f18;
+extern NUMTL *nurndr_override_mtl;
+
+/* Fills in what every queued item takes from the renderer's state (the matrices, the lights,
+ * the specular matrix of the material and whether the object reflects). */
+static __forceinline void NuRndrItemFillState(NURNDRITEM *item, int idx, NUMTL *mtl) {
+    item->unknown_34 = &nurndr_itemdata[idx];
+    item->unknown_34->alpha = nurndr_alpha;
+    item->unknown_34->viewproj = *NuCameraGetVPMtx();
+    item->unknown_34->view = *NuCameraGetViewMtx();
+    item->unknown_34->projection = *NuCameraGetProjectionMtx();
+    item->unknown_34->light_dir[0] = render_state.light_direction[0];
+    item->unknown_34->light_dir[1] = render_state.light_direction[1];
+    item->unknown_34->light_dir[2] = render_state.light_direction[2];
+    item->unknown_34->light_col[0].col = render_state.light_intensity[0];
+    item->unknown_34->light_col[0].one = 1.0f;
+    item->unknown_34->light_col[1].col = render_state.light_intensity[1];
+    item->unknown_34->light_col[1].one = 1.0f;
+    item->unknown_34->light_col[2].col = render_state.light_intensity[2];
+    item->unknown_34->light_col[2].one = 1.0f;
+    item->unknown_34->ambient.col = render_state.ambient_intensity;
+    item->unknown_34->ambient.one = 1.0f;
+    NuRndrGetSpecularMtx(&item->unknown_34->specular, mtl);
+    item->unknown_34->unknown_1a8 = NuRndIsReflectionGobj();
+}
+
+/* Queues a graphics object to draw (the geometry as items of type 0, or 8 for the blend
+ * shape ones, the face-on geometry as type 4), after its clip test against wm. outcode is
+ * kept in the items. Returns the clip test's result (PC; PS2: nu3d/ps2/nurndr.c). */
+// FUNCTION: BIONICLE 0x53b5a0
+int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
+    NUGEOM *geom;
+    NUFACEONGEOM *fgeom;
+    NUMTL *mtl;
+    NURNDRITEM *item;
+    NURNDR_STREAMREC *rec;
+    NUMTX *mtx;
+    unsigned char *mb;
+    float dist2;
+    int rv;
+    int clip;
+    int idx;
+    int draw;
+
+    if (!pc_app_active && !pc_render_inactive) {
+        return 0;
+    }
+    rv = NuCameraClipTestExtents(&gobj->min, &gobj->max, wm, 0.0f, 0);
+    if (nurndr_unk_337a2c8 != 0) {
+        clip = 1;
+    } else {
+        clip = rv;
+        if (rv == 0) {
+            return 0;
+        }
+    }
+    if (gobj->flags & 2) {
+        dist2 = NuCameraDistSqr((NUVEC *)&wm->_30);
+        if (nurndr_force_lod == 0) {
+            while ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2) {
+                gobj = gobj->next_gobj;
+            }
+        }
+    }
+    if (gobj->geom == NULL && gobj->faceon_geom == NULL) {
+        nurndr_unknown_3513d64++;
+    } else {
+        nurndr_unknown_3513d60++;
+    }
+    nurndr_unk_616a30--;
+    mtx = &nurndr_mtx_pool[nurndr_unk_616a30];
+    *mtx = *wm;
+    for (geom = gobj->geom;; geom = geom->next) {
+        if (geom == NULL) {
+            fgeom = (NUFACEONGEOM *)gobj->faceon_geom;
+            if (fgeom != NULL && nurndr_unk_616a34 != 0) {
+                nurndr_unk_616a34--;
+                idx = nurndr_unk_616a34;
+                item = &nurndr_items[idx];
+                item->unknown_20 = NULL;
+                item->unknown_24 = (NURNDRITEMMTLREF *)fgeom;
+                item->unknown_14 = 1;
+                item->type = 4;
+                item->flags = nurndr_unk_337a294;
+                if (clip == 1) {
+                    item->flags = nurndr_unk_337a294 | 1;
+                }
+                item->unknown_0c = nurndr_unk_337a288;
+                item->unknown_10 = nurndr_unk_2cb9f18;
+                item->unknown_1c = mtx;
+                item->unknown_28 = (void *)outcode;
+                item->effect = PCSelectEffect(item);
+                NuRndrItemFillState(item, idx, fgeom->mtl);
+                if (nurndr_override_mtl != NULL) {
+                    NuMtlAddRndrItemEx(nurndr_override_mtl, item);
+                } else {
+                    NuMtlAddRndrItemEx(fgeom->mtl, item);
+                }
+            }
+            return rv;
+        }
+        mtl = geom->mtl;
+        mb = (unsigned char *)mtl;
+        if (mtl->unknown_b4 == 0) {
+            draw = 1;
+        } else if (shader_model == 1) {
+            draw = (char)mb[0xfc] == -1 || mb[0xfe] + mb[0xfd] + mb[0xfc] == 0;
+        } else {
+            draw = (char)mb[0xfc] != -1;
+        }
+        if (!draw) {
+            continue;
+        }
+        if (geom->vbset == NULL) {
+            if (nurndr_unk_616a34 != 0) {
+                nurndr_unk_616a34--;
+                idx = nurndr_unk_616a34;
+                item = &nurndr_items[idx];
+                item->flags = nurndr_unk_337a294;
+                item->type = 0;
+                if (clip == 1) {
+                    item->flags = 1;
+                }
+                item->unknown_0c = nurndr_unk_337a288;
+                item->unknown_24 = NULL;
+                item->unknown_10 = nurndr_unk_2cb9f18;
+                item->unknown_14 = 1;
+                item->unknown_1c = mtx;
+                item->unknown_20 = geom;
+                item->unknown_28 = (void *)outcode;
+                item->effect = PCSelectEffect(item);
+                NuRndrItemFillState(item, idx, geom->mtl);
+                mtl = nurndr_override_mtl;
+                if (mtl == NULL) {
+                    if (nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0) {
+                        mtl = nurndr_forced_mtl;
+                        if (mtl == NULL) {
+                            mtl = geom->mtl;
+                        }
+                    } else {
+                        mtl = nurndr_forced_mtl_table[geom->mtl->special_id];
+                        if (mtl == NULL) {
+                            continue;
+                        }
+                    }
+                }
+                NuMtlAddRndrItem(mtl, item);
+            }
+        } else if (nurndr_unk_616a34 != 0) {
+            rec = NuRndrStreamSlotFind((int)geom, nurndr_blend_slot, nurndr_blend_value);
+            if (rec == NULL) {
+                nurndr_unk_616a34--;
+                idx = nurndr_unk_616a34;
+                item = &nurndr_items[idx];
+                item->flags = nurndr_unk_337a294;
+                item->type = 8;
+                if (clip == 1) {
+                    item->flags = 1;
+                }
+                item->unknown_0c = nurndr_unk_337a288;
+                item->unknown_10 = nurndr_unk_2cb9f18;
+                item->unknown_14 = 1;
+                item->unknown_1c = mtx;
+                item->unknown_20 = geom;
+                item->unknown_24 = NULL;
+                rec = NuRndrStreamSlotNew(nurndr_blend_slot);
+                item->unknown_28 = rec;
+                if (nurndr_blend_slot < 8) {
+                    nurndr_slot_tags[nurndr_blend_slot] = (int)geom;
+                }
+                rec->count = 1;
+                rec->unknown_04[0] = nurndr_blend_unk;
+                rec->ent[1].slot = nurndr_blend_slot;
+                rec->ent[1].value = nurndr_blend_value;
+                rec->w[0][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
+                rec->w[0][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
+                rec->w[0][2] = (float)nurndr_blend_w2 * (1.0f / 255.0f);
+                rec->w[0][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
+                rec->mtx[0] = mtx;
+                if (geom->vbset->vb[nurndr_blend_slot] == -1 || geom->vbset->vb[nurndr_blend_value] == -1) {
+                    rec->ent[1].slot = 0;
+                    rec->ent[1].value = 1;
+                }
+                item->effect = 3;
+                NuRndrItemFillState(item, idx, geom->mtl);
+                NuMtlAddRndrItem(geom->mtl, item);
+            } else {
+                rec->unknown_04[rec->count] = nurndr_blend_unk;
+                rec->ent[rec->count + 1].slot = nurndr_blend_slot;
+                rec->ent[rec->count + 1].value = nurndr_blend_value;
+                rec->w[rec->count][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
+                rec->w[rec->count][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
+                rec->w[rec->count][2] = (float)nurndr_blend_w2 * (1.0f / 255.0f);
+                rec->w[rec->count][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
+                rec->mtx[rec->count] = mtx;
+                rec->count++;
+            }
+        }
+    }
+}
+
+/* The alphas the burst's objects are drawn with: carved from the top like the matrices,
+ * 0x2000 of them (name ours). */
+// GLOBAL: BIONICLE 0xd51ed8
+float nurndr_alpha_pool[1];
+
+/* Ends a burst: copies the objects' matrices and alphas into the pools, then queues one
+ * item (type 5) per geometry and one (type 6) per face-on geometry of the burst's graphics
+ * object to draw them all in one go (PC; PS2: nu3d/ps2/nurndr.c). */
+// FUNCTION: BIONICLE 0x53c6b0
+void NuRndrBurstObjEnd(void) {
+    NUGEOM *geom;
+    NUFACEONGEOM *fgeom;
+    NURNDRITEM *item;
+    NUMTX *mtxs;
+    float *alphas;
+    int idx;
+    int i;
+
+    if (nurndr_burst_count == 0) {
+        nurndr_burst_count = 0;
+        nurndr_burst_gobj = NULL;
+        return;
+    }
+    nurndr_unk_616a30 -= nurndr_burst_count;
+    nurndr_unk_616a38 -= nurndr_burst_count;
+    alphas = &nurndr_alpha_pool[nurndr_unk_616a38];
+    mtxs = &nurndr_mtx_pool[nurndr_unk_616a30];
+    for (i = 0; i < nurndr_burst_count; i++) {
+        mtxs[i] = nurndr_burst_mtx_base[i];
+        alphas[i] = nurndr_burst_alpha_base[i];
+    }
+    for (geom = nurndr_burst_gobj->geom; geom != NULL; geom = geom->next) {
+        if (nurndr_unk_616a34 != 0) {
+            nurndr_unk_616a34--;
+            idx = nurndr_unk_616a34;
+            item = &nurndr_items[idx];
+            item->flags = nurndr_unk_337a294 | 1;
+            item->unknown_0c = nurndr_unk_337a288;
+            item->unknown_1c = mtxs;
+            item->type = 5;
+            item->unknown_10 = nurndr_unk_2cb9f18;
+            item->unknown_14 = 1;
+            item->unknown_28 = alphas;
+            item->unknown_20 = geom;
+            item->unknown_24 = NULL;
+            NuRndrItemFillState(item, idx, geom->mtl);
+            item->effect = PCSelectEffect(item);
+            item->unknown_30 = (short)nurndr_burst_count;
+            NuMtlAddRndrItem(geom->mtl, item);
+        }
+    }
+    for (fgeom = (NUFACEONGEOM *)nurndr_burst_gobj->faceon_geom; fgeom != NULL; fgeom = fgeom->next) {
+        if (nurndr_unk_616a34 != 0) {
+            nurndr_unk_616a34--;
+            idx = nurndr_unk_616a34;
+            item = &nurndr_items[idx];
+            item->flags = nurndr_unk_337a294 | 1;
+            item->unknown_0c = nurndr_unk_337a288;
+            item->unknown_28 = NULL;
+            item->unknown_20 = NULL;
+            item->type = 6;
+            item->unknown_10 = nurndr_unk_2cb9f18;
+            item->unknown_14 = 1;
+            item->unknown_1c = mtxs;
+            item->unknown_24 = (NURNDRITEMMTLREF *)fgeom;
+            NuRndrItemFillState(item, idx, fgeom->mtl);
+            item->effect = 0;
+            item->unknown_30 = (short)nurndr_burst_count;
+            NuMtlAddRndrItem(fgeom->mtl, item);
+        }
+    }
+    nurndr_burst_count = 0;
+    nurndr_burst_gobj = NULL;
+}
+
 // FUNCTION: BIONICLE 0x53ccb0
 int NuRndrBurstObjAdd(NUMTX *wm) {
     NUGOBJ *gobj;
@@ -613,6 +935,160 @@ int NuRndrGScnObj(NUGOBJ *gobj, NUMTX *wm) {
 void NuRndrInitEx(int streambuffersize, VARIPTR *buff, VARIPTR buffend) {
     NuRndrStreamInit(streambuffersize, buff);
     NuRndrInitPC();
+}
+
+/* Whether the shadow casters and the objects are collected, the id the next caster
+ * queued gets, and the matrices the skinned geometry is drawn with (carved from the top,
+ * 0x1800 of them; names ours). */
+// GLOBAL: BIONICLE 0x616ec8
+int pc_shadstore_enabled = 1;
+
+// GLOBAL: BIONICLE 0x3492e5c
+int pc_shadstore_id;
+
+// GLOBAL: BIONICLE 0x980e50
+NUMTX nurndr_mtx_pool[1];
+
+extern int pc_hw_feature_8; /* pcapi.cpp (C++ name) */
+#pragma comment(linker, "/alternatename:_pc_hw_feature_8=?pc_hw_feature_8@@3HA")
+
+int NuRndrQueueGobj(NUGOBJ *gobj, int njoints, NUMTX *wm, void *mtxarg, int flag);
+int NuRndrQueueGobjEx(NUGOBJ *gobj, int njoints, NUMTX *wm, void *arg28, void *mtxarg, int flag);
+
+/* Draws an hierarchical object with the joints' matrices (and, per layer, the blend shape
+ * weights): queues its shadow casters, then clip-tests and draws each layer's parts, and
+ * queues the skinned ones with the matrices of the pose. Returns the outcodes ORed (PS2:
+ * nu3d/ps2/nurndr.c). */
+// FUNCTION: BIONICLE 0x53cdc0
+int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUMTX *mtx_array, DEFORMERWEIGHTSARRAY **array_dwa, int forceshadow) {
+    // GLOBAL: BIONICLE 0x616ad8
+    static int hgobj_enabled = 1;
+    int rv;
+    int i;
+    int layer;
+    int j;
+    NUMTX mtx;
+    NUSHADOWDATA *shaddata;
+    DEFORMERWEIGHTSARRAY *layer_dwa;
+    int outcode;
+    int mtx_done;
+    int skin_render;
+    NUMTX *skin_mtx;
+    NUMTX *m;
+    int clip;
+
+    skin_mtx = NULL;
+    mtx_done = 1;
+    if (!pc_app_active && !pc_render_inactive) {
+        return 0;
+    }
+    rv = 0;
+    if (!hgobj_enabled) {
+        return 1;
+    }
+    if (!forceshadow) {
+        outcode = NuCameraClipTestExtents(&hgobj->min, &hgobj->max, wm, 0.0f, 0);
+        if (outcode == 0) {
+            return 0;
+        }
+    }
+    shaddata = (NUSHADOWDATA *)hgobj->shadow_data;
+    if (pc_hw_feature_8 && shaddata != NULL && !hgobj->shadowoff) {
+        for (i = 0; i < hgobj->nshadow_data_pc; i++) {
+            if (pc_nshadstore < 0x118 && pc_shadstore_enabled) {
+                NuMtxMulVU0(&mtx, &mtx_array[shaddata->joint], wm);
+                pc_shadstore[pc_nshadstore].fade = curlightfade;
+                pc_shadstore[pc_nshadstore].fadefar = curlightfadefar;
+                pc_shadstore[pc_nshadstore].ldir = curlight;
+                pc_shadstore[pc_nshadstore].shade = (char)(curlightcol >> 24);
+                pc_shadstore[pc_nshadstore].mtx = mtx;
+                pc_shadstore[pc_nshadstore].ellipsoids = shaddata->ellipsoids;
+                pc_shadstore[pc_nshadstore].cylinders = shaddata->cylinders;
+                if (shaddata->nshadow_meshes != 0) {
+                    pc_shadstore[pc_nshadstore].shadow_meshes = shaddata->shadow_meshes;
+                } else {
+                    pc_shadstore[pc_nshadstore].shadow_meshes = NULL;
+                }
+                pc_shadstore[pc_nshadstore].nellipsoids = shaddata->nellipsoids;
+                pc_shadstore[pc_nshadstore].ncylinders = shaddata->ncylinders;
+                pc_shadstore[pc_nshadstore].nshadow_meshes = shaddata->nshadow_meshes;
+                pc_shadstore[pc_nshadstore].shadowid = (unsigned char)pc_shadstore_id;
+                pc_nshadstore++;
+                pc_shadstore_id++;
+            }
+            shaddata++;
+        }
+    }
+    for (i = 0; i < nlayers; i++) {
+        if (layers != NULL) {
+            layer = layers[i];
+            if (layer < 0 || layer >= hgobj->num_layers) {
+                continue;
+            }
+        } else {
+            nlayers = 1;
+            layer = 0;
+        }
+        if (array_dwa != NULL) {
+            layer_dwa = array_dwa[i];
+        } else {
+            layer_dwa = NULL;
+        }
+        if (hgobj->layers[layer].gobjs != NULL) {
+            m = mtx_array;
+            for (j = 0; j < hgobj->num_joints; j++) {
+                if (hgobj->layers[layer].gobjs[j] != NULL) {
+                    NuMtxMulVU0(&mtx, m, wm);
+                    clip = NuRndrGScnObjClipFlag((NUGOBJ *)hgobj->layers[layer].gobjs[j], &mtx, 0);
+                    if (clip > 1) {
+                        clip = 1;
+                    }
+                    rv |= clip;
+                }
+                m++;
+            }
+        }
+        if (hgobj->layers[layer].blend_gobjs != NULL) {
+            m = mtx_array;
+            for (j = 0; j < hgobj->num_joints; j++) {
+                if (hgobj->layers[layer].blend_gobjs[j] != NULL) {
+                    NuMtxMulVU0(&mtx, m, wm);
+                    clip = NuRndrGScnObjClipFlag((NUGOBJ *)hgobj->layers[layer].blend_gobjs[j], &mtx, 0);
+                    if (clip > 1) {
+                        clip = 1;
+                    }
+                    rv |= clip;
+                }
+                m++;
+            }
+        }
+        skin_render = 0;
+        if (hgobj->layers[layer].skin_gobj != NULL) {
+            skin_render = 1;
+        }
+        if (hgobj->layers[layer].blend_skin_gobj != NULL) {
+            skin_render |= 2;
+        }
+        if (skin_render != 0) {
+            if (mtx_done) {
+                nurndr_unk_616a30 -= hgobj->num_joints;
+                skin_mtx = &nurndr_mtx_pool[nurndr_unk_616a30];
+                mtx_done = 0;
+                outcode = 1;
+                for (j = 0; j < hgobj->num_joints; j++) {
+                    NuMtxMul(&mtx, &hgobj->INV_WT[j], &mtx_array[j]);
+                    NuMtxMul(&skin_mtx[j], &mtx, wm);
+                }
+            }
+            if (skin_render & 1) {
+                rv |= NuRndrQueueGobj((NUGOBJ *)hgobj->layers[layer].skin_gobj, hgobj->num_joints, wm, skin_mtx, outcode);
+            }
+            if (skin_render & 2) {
+                rv |= NuRndrQueueGobjEx((NUGOBJ *)hgobj->layers[layer].blend_skin_gobj, hgobj->num_joints, wm, layer_dwa, skin_mtx, outcode);
+            }
+        }
+    }
+    return rv;
 }
 
 // FUNCTION: BIONICLE 0x53d230
@@ -814,8 +1290,9 @@ void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
 /* The PC's frustum test tables: masks for the outcode bits (near 0x20, far 0x10, left 1,
  * right 2, top 8, bottom 4; each four times over), minus one and one, for the SSE code
  * below (PS2 VU0 tables; names ours). */
-typedef __declspec(align(16)) struct pcvu4_s {
+typedef __declspec(align(16)) union pcvu4_s {
     unsigned int u[4];
+    float f[4];
 } PCVU4;
 
 // GLOBAL: BIONICLE 0x616af0
@@ -972,6 +1449,145 @@ void NuVecMtxTransformOutcodePC(float *dst, float *src, float *mtx, int n, unsig
     }
 }
 
+/* Frustum test of a box (min, max in its own space, moved by wm if given): 0 if it is all
+ * outside one plane, 1 if inside the frustum and 2 if it crosses. The PC uses the PS2
+ * VU0 clip test's data (the matrix, the points and the outcodes are globals) through
+ * SSE if the CPU has it. clip_to_screen isn't supported (it hangs). */
+// GLOBAL: BIONICLE 0x616ae0
+int pc_clip_test_enabled = 1;
+
+// GLOBAL: BIONICLE 0x3606b60
+_VUMTX pc_clip_mtx;
+
+// GLOBAL: BIONICLE 0x3606ba0
+PCVU4 pc_clip_dst[6];
+
+// GLOBAL: BIONICLE 0x3606c20
+PCVU4 pc_clip_src[6];
+
+// GLOBAL: BIONICLE 0x3604fe0
+unsigned int pc_clip_oc[8];
+
+#define PC_CLIP_OUTCODE(i)                                      \
+    if (dest[i].z < global_camera.nearclip) {                   \
+        oc[i] |= NUCAMERA_OUT_NEAR;                             \
+    }                                                           \
+    if (dest[i].z > farclip) {                                  \
+        oc[i] |= NUCAMERA_OUT_FAR;                              \
+    }                                                           \
+    if (dest[i].x < -(dest[i].z * zx)) {                        \
+        oc[i] |= NUCAMERA_OUT_LEFT;                             \
+    }                                                           \
+    if (dest[i].x > dest[i].z * zx) {                           \
+        oc[i] |= NUCAMERA_OUT_RIGHT;                            \
+    }                                                           \
+    if (dest[i].y < -(dest[i].z * zy)) {                        \
+        oc[i] |= NUCAMERA_OUT_TOP;                              \
+    }                                                           \
+    if (dest[i].y > dest[i].z * zy) {                           \
+        oc[i] |= NUCAMERA_OUT_BOTTOM;                           \
+    }
+
+// FUNCTION: BIONICLE 0x53da80
+int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, int clip_to_screen) {
+    NUVEC src[8];
+    NUVEC dest[8];
+    unsigned char oc[8];
+
+    if (!pc_clip_test_enabled) {
+        return 1;
+    }
+    if (clip_to_screen) {
+        for (;;) {
+        }
+    }
+    if (farclip == 0.0f) {
+        if (global_camera.cfarclip != 0.0f) {
+            farclip = global_camera.cfarclip;
+        } else {
+            farclip = global_camera.farclip;
+        }
+    }
+    if (wm == NULL || wm == &numtx_identity) {
+        pc_clip_mtx.m = vmtx;
+    } else {
+        NuMtxMul(&pc_clip_mtx.m, wm, &vmtx);
+    }
+    pcvu_one.f[1] = pcvu_one.f[2] = pcvu_one.f[0] = pcvu_one.f[3] = farclip;
+
+    if (!cpu_sse) {
+        src[0].x = min->x;
+        src[0].y = min->y;
+        src[0].z = min->z;
+        src[1].x = max->x;
+        src[1].y = max->y;
+        src[1].z = max->z;
+        src[2].x = min->x;
+        src[2].y = min->y;
+        src[2].z = max->z;
+        src[3].x = max->x;
+        src[3].y = max->y;
+        src[3].z = min->z;
+        src[4].x = min->x;
+        src[4].y = max->y;
+        src[4].z = min->z;
+        src[5].x = min->x;
+        src[5].y = max->y;
+        src[5].z = max->z;
+        src[6].x = max->x;
+        src[6].y = min->y;
+        src[6].z = min->z;
+        src[7].x = max->x;
+        src[7].y = min->y;
+        src[7].z = max->z;
+        NuVecMtxTransformArrayPC((float *)dest, (float *)src, (float *)&pc_clip_mtx, 8);
+
+        *(__int64 *)oc = 0;
+        PC_CLIP_OUTCODE(0)
+        PC_CLIP_OUTCODE(1)
+        PC_CLIP_OUTCODE(2)
+        PC_CLIP_OUTCODE(3)
+        PC_CLIP_OUTCODE(4)
+        PC_CLIP_OUTCODE(5)
+        PC_CLIP_OUTCODE(6)
+        PC_CLIP_OUTCODE(7)
+        if (oc[7] & oc[6] & oc[5] & oc[4] & oc[3] & oc[2] & oc[1] & oc[0]) {
+            return 0;
+        }
+        return ((oc[7] | oc[6] | oc[5] | oc[4] | oc[3] | oc[2] | oc[1] | oc[0]) != 0) + 1;
+    }
+
+    pc_clip_src[0].f[0] = min->x;
+    pc_clip_src[1].f[0] = min->y;
+    pc_clip_src[2].f[0] = min->z;
+    pc_clip_src[0].f[1] = max->x;
+    pc_clip_src[1].f[1] = max->y;
+    pc_clip_src[2].f[1] = max->z;
+    pc_clip_src[0].f[2] = min->x;
+    pc_clip_src[1].f[2] = min->y;
+    pc_clip_src[2].f[2] = max->z;
+    pc_clip_src[0].f[3] = max->x;
+    pc_clip_src[1].f[3] = max->y;
+    pc_clip_src[2].f[3] = min->z;
+    pc_clip_src[3].f[0] = min->x;
+    pc_clip_src[4].f[0] = max->y;
+    pc_clip_src[5].f[0] = min->z;
+    pc_clip_src[3].f[1] = min->x;
+    pc_clip_src[4].f[1] = max->y;
+    pc_clip_src[5].f[1] = max->z;
+    pc_clip_src[3].f[2] = max->x;
+    pc_clip_src[4].f[2] = min->y;
+    pc_clip_src[5].f[2] = min->z;
+    pc_clip_src[3].f[3] = max->x;
+    pc_clip_src[4].f[3] = min->y;
+    pc_clip_src[5].f[3] = max->z;
+    NuVecMtxTransformOutcodePC((float *)pc_clip_dst, (float *)pc_clip_src, (float *)&pc_clip_mtx, 8, pc_clip_oc);
+    if (pc_clip_oc[7] & pc_clip_oc[6] & pc_clip_oc[5] & pc_clip_oc[4] & pc_clip_oc[3] & pc_clip_oc[2] & pc_clip_oc[1] & pc_clip_oc[0]) {
+        return 0;
+    }
+    return ((pc_clip_oc[7] | pc_clip_oc[6] | pc_clip_oc[5] | pc_clip_oc[4] | pc_clip_oc[3] | pc_clip_oc[2] | pc_clip_oc[1] | pc_clip_oc[0]) != 0) + 1;
+}
+
 /* The item pool (0x4000 entries, taken from the top), each with 0x1b0 bytes of data (the
  * matrices, lights and so on at the time), and the state items are queued with (names
  * ours). Only the first of each is declared (as for nurndr_dwa_pool: reccmp reads any
@@ -996,7 +1612,7 @@ NUMTL *nurndr_override_mtl;
  * for its distance) with its matrix, to draw in the order of the render lists. Returns the
  * flag (PC; names ours). */
 // FUNCTION: BIONICLE 0x53bf10
-int NuRndrQueueGobj(NUGOBJ *gobj, void *unused, NUMTX *wm, void *mtxarg, int flag) {
+int NuRndrQueueGobj(NUGOBJ *gobj, int njoints, NUMTX *wm, void *mtxarg, int flag) {
     NUGEOM *geom;
     NURNDRITEM *item;
     NUMTL *mtl;
@@ -1061,7 +1677,7 @@ int NuRndrQueueGobj(NUGOBJ *gobj, void *unused, NUMTX *wm, void *mtxarg, int fla
  * for its distance) with its matrix, to draw in the order of the render lists. Returns the
  * flag (PC; names ours). */
 // FUNCTION: BIONICLE 0x53c1e0
-int NuRndrQueueGobjEx(NUGOBJ *gobj, void *unused, NUMTX *wm, void *arg28, void *mtxarg, int flag) {
+int NuRndrQueueGobjEx(NUGOBJ *gobj, int njoints, NUMTX *wm, void *arg28, void *mtxarg, int flag) {
     NUGEOM *geom;
     NURNDRITEM *item;
     NUMTL *mtl;

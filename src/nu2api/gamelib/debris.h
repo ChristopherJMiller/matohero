@@ -4,6 +4,7 @@
 #include "numath.h"
 #include "nutypes.h"
 #include "nugscn.h"
+#include "numtl.h"
 
 /* The game's particle ("debris") system, gameapi/gamelib/debris.c and
  * gamelib/ps2/debris_ps.c on PS2: not decompiled yet. Declarations for the engine code
@@ -366,8 +367,46 @@ extern DEBGENFN gensorttab[13];
 extern DEBGENCODEFN gencodetab[7];
 
 void NuPartDrawChunk(void *chunk, PartHeader *hdr, NUMTL *mtl, float ltime, NUMTX *mtx, int mode, float distortx, float distorty, float cutoff, float camcutoff);
-int NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float ltime, NUMTX *mtx, float distortx, float distorty, int mode, float camcutoff);
+uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float ltime, NUMTX *mtx, float distortx, float distorty, int mode, float camcutoff);
 void NuPartSetRepeatBox(NUVEC *box);
+
+/* The PC's queue of particle batches (gamelib/pc/debris_pc.c fills it, NuRndrFlushPrims in
+ * debris_d3d.cpp draws it; names ours): quad vertices, then per batch a copy of the
+ * material, where its vertices start and how many there are, whether it is glass (fxid
+ * 0x82, drawn after the rest against a copy of the back buffer) and the distortion it was
+ * built with. */
+typedef struct debrisvtx_s {
+    float x;
+    float y;
+    float z;
+    unsigned int diffuse;
+    float u;
+    float v;
+} DEBRISVTX;
+
+typedef struct debrisbatch_s {
+    NUMTL mtl;
+    int start;
+    int nverts;
+    char glass;
+    char pad[3];
+    float distortx;
+    float distorty;
+} DEBRISBATCH;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern DEBRISVTX debris_verts[1];
+extern DEBRISBATCH debris_batches[1];
+extern int debris_nverts;
+extern int debris_nbatches;
+extern char debris_glass_used;
+extern float ed_camera_plane[4];
+#ifdef __cplusplus
+}
+#endif
+
 void DebrisDraw(int pause, int which);
 void DebrisRenderToTarget(void);
 void *DebrisInitChunk(void *buffer, int *size);

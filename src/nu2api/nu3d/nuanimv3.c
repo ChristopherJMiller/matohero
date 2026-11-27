@@ -348,6 +348,142 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
     return 0;
 }
 
+/* Blends an animation's joints into AnimBuf: each curve moves the value already there by
+ * ABlend of the way to the new one (rotations the short way round), scales and missing
+ * curves too. Trans1, if given and StartJoint is 0, gets the first joint's translation
+ * (with z negated). Like ANI_SimpleAni3PlayerV4Joint otherwise. */
+// FUNCTION: BIONICLE 0x552180
+int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, float ABlend, int NumJoints, int StartJoint, NUVEC *Trans1) {
+    int IFrame;
+    int ISubKey;
+    float FrameFrac;
+    float *Results;
+    unsigned short *KeyTypes;
+    unsigned char *Keys;
+    unsigned short *Constants;
+    ANI3_SCALEMIN *CurveScalesMins;
+    unsigned int CurveSize;
+    int TriXYZ;
+    int j;
+    unsigned char *curvesetflags;
+    unsigned char *curvesetflagsEND;
+    char *DestCurveSetFlags;
+    char CurveSetFlag;
+    unsigned int IValue0;
+    unsigned int IValue1;
+    unsigned int IBlend0;
+    float Value0;
+    float Value1;
+    float Blend;
+    float Result;
+    float Dif;
+    float InvBlend;
+
+    InvBlend = 1.0f - ABlend;
+    curvesetflags = AHdr->curvesetflags;
+    Frame = (Frame - AHdr->FirstFrame) * (AHdr->NumFrames - 1) / (AHdr->OriginalNumFrames - 1);
+    if (Frame < 0.0f) {
+        Frame = 0.0f;
+    }
+    if (Frame >= AHdr->NumFrames) {
+        Frame = AHdr->NumFrames - 1;
+    }
+    Results = (float *)AnimBuf->joints;
+    IFrame = Frame;
+    CurveScalesMins = AHdr->CurveScalesMins;
+    Constants = AHdr->Constants - 16;
+    KeyTypes = AHdr->KeyTypes;
+    FrameFrac = Frame - IFrame;
+    ISubKey = IFrame & 3;
+    CurveSize = AHdr->CurveGroupSize;
+    Keys = (unsigned char *)AHdr->Keys + IFrame / 4 * CurveSize;
+    if (NumJoints > AHdr->NumNodes) {
+        NumJoints = AHdr->NumNodes;
+    }
+    curvesetflagsEND = curvesetflags + StartJoint;
+    DestCurveSetFlags = AnimBuf->CurveSetFlags + StartJoint;
+    if (StartJoint != 0) {
+        Trans1 = NULL;
+    }
+    for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
+        for (TriXYZ = 0; TriXYZ < 3; TriXYZ++) {
+            if ((CurveSetMask[TriXYZ] & *curvesetflags) != 0) {
+                if (KeyTypes[0] < 16) {
+                    Keys += KeyStructSizes[KeyTypes[0]];
+                    CurveScalesMins++;
+                }
+                if (KeyTypes[1] < 16) {
+                    Keys += KeyStructSizes[KeyTypes[1]];
+                    CurveScalesMins++;
+                }
+                if (KeyTypes[2] < 16) {
+                    Keys += KeyStructSizes[KeyTypes[2]];
+                    CurveScalesMins++;
+                }
+            }
+            Results += 3;
+            KeyTypes += 3;
+        }
+    }
+    curvesetflagsEND += NumJoints;
+    for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
+        CurveSetFlag = *curvesetflags;
+        *DestCurveSetFlags |= CurveSetFlag;
+        DestCurveSetFlags++;
+        for (TriXYZ = 0; TriXYZ < 3; TriXYZ++) {
+            if ((CurveSetMask[TriXYZ] & CurveSetFlag) == 0) {
+                if (TriXYZ == 2) {
+                    Results[0] = InvBlend * Results[0] + ABlend;
+                    Results[1] = InvBlend * Results[1] + ABlend;
+                    Results[2] = InvBlend * Results[2] + ABlend;
+                } else {
+                    Results[0] = InvBlend * Results[0];
+                    Results[1] = InvBlend * Results[1];
+                    Results[2] = InvBlend * Results[2];
+                    if (Trans1 != NULL) {
+                        Trans1->x = 0.0f;
+                        Trans1->y = 0.0f;
+                        Trans1->z = 0.0f;
+                        Trans1 = NULL;
+                        Results += 3;
+                        KeyTypes += 3;
+                        continue;
+                    }
+                }
+            } else {
+                for (j = 0; j < 3; j++) {
+                    V4_JOINT_CURVE((&Result), *KeyTypes)
+                    KeyTypes++;
+                    Dif = Result - *Results;
+                    if (TriXYZ == 1 && (Dif > 3.14159274f || Dif < -3.14159274f)) {
+                        IBlend0 = (int)(Dif * 10430.3779f) & 0xffff;
+                        if (IBlend0 > 0x7fff) {
+                            IBlend0 -= 0x10000;
+                        }
+                        Dif = (int)IBlend0 * 9.58738019e-05f;
+                    }
+                    if (Trans1 != NULL) {
+                        if (j == 0) {
+                            Trans1->x = Result;
+                        } else if (j == 1) {
+                            Trans1->y = Result;
+                        } else {
+                            Trans1->z = -Result;
+                            Trans1 = NULL;
+                        }
+                    }
+                    *Results += Dif * ABlend;
+                    Results++;
+                }
+                continue;
+            }
+            Results += 3;
+            KeyTypes += 3;
+        }
+    }
+    return 0;
+}
+
 /* Relocates an 'ANI4' header's arrays by Offset. An 'ANI3' file is a NUANIMDATAHDR
  * over NUANIMDATA2: its data moves by where it was saved, and the curve pointer is
  * advanced in curves rather than bytes. */

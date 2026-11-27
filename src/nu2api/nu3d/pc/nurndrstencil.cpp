@@ -87,7 +87,7 @@ int pc_stencil_ref = 0x60;
  * ours). */
 extern "C" {
 // GLOBAL: BIONICLE 0x35b4840
-shadstoretype pc_shadstore[256];
+shadstoretype pc_shadstore[0x118];
 
 // GLOBAL: BIONICLE 0x3492e60
 int pc_nshadstore;

@@ -64,20 +64,6 @@ int PS2_SREZ_H = 4096;
 
 
 
-// STUB: BIONICLE 0x53b5a0
-int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x53cdc0
-int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUMTX *mtx_array, DEFORMERWEIGHTSARRAY **array_dwa, int forceshadow) {
-    return 0;
-}
-
-// STUB: BIONICLE 0x53da80
-int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, int clip_to_screen) {
-    return 0;
-}
 
 
 
@@ -87,11 +73,6 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
 
 
 
-
-
-// STUB: BIONICLE 0x5340b0
-void NuRndrFlushPrims(void) {
-}
 
 /* A render item's distance for the render lists: always 0.0f, from a constant (name
  * ours). */
@@ -100,15 +81,7 @@ float NuRndrItemDistance(NURNDRITEM *item) {
     return 0.0f;
 }
 
-// STUB: BIONICLE 0x552180
-int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, float ABlend, int NumJoints, int StartJoint, NUVEC *Trans1) {
-    return 0;
-}
 
 
 
-
-// STUB: BIONICLE 0x53c6b0
-void NuRndrBurstObjEnd(void) {
-}
 
