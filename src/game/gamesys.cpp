@@ -632,9 +632,14 @@ void GameSystem::MemWatchStart(char *Name) {
 
 // FUNCTION: BIONICLE 0x44cc40
 void GameSystem::MemWatchStop() {
-    DAT_0064e074 = DAT_0064e074 - 1;
-    while (MemoryWatchCurrent != NULL && MemoryWatchCurrent->MemUsed != -1) {
-        MemoryWatchCurrent = MemoryWatchCurrent->Parent;
+    *(volatile int *)&DAT_0064e074 = *(volatile int *)&DAT_0064e074 - 1;
+    if (MemoryWatchCurrent != NULL) {
+        do {
+            if (MemoryWatchCurrent->MemUsed == -1) {
+                break;
+            }
+            MemoryWatchCurrent = MemoryWatchCurrent->Parent;
+        } while (MemoryWatchCurrent != NULL);
     }
     MemoryWatchCurrent->Stop = DAT_0064ecd0->intaddr;
     MemoryWatchCurrent->MemUsed = MemoryWatchCurrent->Stop - MemoryWatchCurrent->Start;
@@ -1604,11 +1609,13 @@ static void CreateWaterEdMenu() {
 // FUNCTION: BIONICLE 0x44ebc0
 static void cbEdFogAlpha(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     char buf[0x40];
+    unsigned int hi;
 
     Game.Fog = ((EDUIITEM_SLIDER *)item)->actval;
     Game.FogColour = ((int)(Game.Fog * 128.0f) << 24) | (Game.FogColour & 0xffffff);
+    hi = Game.FogColour >> 16;
     // STRING: BIONICLE 0x5ccc94
-    sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, (Game.FogColour >> 16) & 0xff, Game.FogColour >> 24);
+    sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, hi & 0xff, (hi >> 8) & 0xff);
     NuStrCpy(FogEdMenu->title, buf);
 }
 
@@ -1810,8 +1817,6 @@ static void CreateTintMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
 // FUNCTION: BIONICLE 0x44f640
 static void CreateTintSelMenu() {
     int i;
-    int arg;
-    char *fmt;
     char buf[0x20];
 
     if (TintSelMenu == NULL) {
@@ -1820,16 +1825,13 @@ static void CreateTintSelMenu() {
         edui_last_item->text_alignment = 2;
         if (TintSelMenu != NULL) {
             for (i = 0; i < 15; i++) {
-                arg = (int)TINTS[i].Name;
-                if (arg == 0) {
-                    // STRING: BIONICLE 0x5ccdc8
-                    fmt = "Blend mode: %i";
-                    arg = i;
-                } else {
+                if (TINTS[i].Name != NULL) {
                     // STRING: BIONICLE 0x5ccdd8
-                    fmt = "Blend mode: %s";
+                    sprintf(buf, "Blend mode: %s", TINTS[i].Name);
+                } else {
+                    // STRING: BIONICLE 0x5ccdc8
+                    sprintf(buf, "Blend mode: %i", i);
                 }
-                sprintf(buf, fmt, arg);
                 eduiMenuAddItem(TintSelMenu, eduiItemSelCreate(i, &DAT_006052ec, 0, 0, cbEdTintModeMenu, buf));
                 // STRING: BIONICLE 0x5ccdb8
                 eduiMenuAddItem(TintSelMenu, eduiItemSliderCreate(i, &DAT_006052ec, 0, cbEdTintStrength, 0.0f, 255.0f, (float)(TINTS[i].Col >> 24), "Tint strength"));

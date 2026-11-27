@@ -106,11 +106,11 @@ int GameAI::GetAllSplinePaths(char *name, BIOSPLINE **ppSplines, int maxsplines)
     if (NumAiSplines >= 0) {
         do {
             if (AiSplines[i] != NULL && NuStrNICmp(AiSplines[i]->Name, name, len) == 0) {
-                count++;
                 *ppSplines = AiSplines[i];
+                count++;
                 ppSplines++;
                 maxsplines--;
-                if (maxsplines < 1) {
+                if (maxsplines <= 0) {
                     return count;
                 }
             }
@@ -721,15 +721,12 @@ void AIPathCnxControlSysReset(AIPATHCNXCONTROLSYS_s *sys) {
 }
 
 /* Takes a controller off the free list and puts it on the used one. */
-static __inline AIPATHCNXCONTROLLER_s *AIPathCnxControllerAlloc(AIPATHCNXCONTROLSYS_s *sys) {
-    AIPATHCNXCONTROLLER_s *controller = (AIPATHCNXCONTROLLER_s *)NuListGetHead(&sys->free_controllers);
-
-    if (controller != NULL) {
-        NuListRemove(&sys->free_controllers, &controller->lnk);
-        NuListAppend(&sys->used_controllers, &controller->lnk);
+#define AIPATHCNX_ALLOC(controller, sys)                                            \
+    controller = (AIPATHCNXCONTROLLER_s *)NuListGetHead(&(sys)->free_controllers);   \
+    if (controller != NULL) {                                                        \
+        NuListRemove(&(sys)->free_controllers, &controller->lnk);                    \
+        NuListAppend(&(sys)->used_controllers, &controller->lnk);                    \
     }
-    return controller;
-}
 
 // FUNCTION: BIONICLE 0x43aeb0
 AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AISYS_s *aisys, AIPATH_s *path, char *fromnode, char *tonode, char *objname, char *cutscenename) {
@@ -761,7 +758,7 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
         cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
         if (cnx != NULL) {
             if (shootable != NULL) {
-                controller = AIPathCnxControllerAlloc(sys);
+                AIPATHCNX_ALLOC(controller, sys)
                 if (controller == NULL) {
                     goto end;
                 }
@@ -771,7 +768,7 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
                 return controller;
             }
             if (puzzle != NULL) {
-                controller = AIPathCnxControllerAlloc(sys);
+                AIPATHCNX_ALLOC(controller, sys)
                 if (controller == NULL) {
                     goto end;
                 }
@@ -789,7 +786,7 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
         if (NuSpecialExistsFn(&sph) == 0) {
             goto end;
         }
-        controller = AIPathCnxControllerAlloc(sys);
+        AIPATHCNX_ALLOC(controller, sys)
         if (controller == NULL) {
             goto end;
         }
@@ -801,7 +798,7 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
     cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
     cutscene = theCutSceneManager->FindCutSceneInst(cutscenename);
     if (cnx != NULL && cutscene != NULL) {
-        controller = AIPathCnxControllerAlloc(sys);
+        AIPATHCNX_ALLOC(controller, sys)
         if (controller != NULL) {
             controller->cnx = cnx;
             controller->cutscene = (struct instNUGCUTSCENE_s *)cutscene;
@@ -1314,6 +1311,8 @@ static float AIStuckTimeTol = 0.1f;
 static float AISpecialMoveDist = 1.0f;
 // GLOBAL: BIONICLE 0x6009c4
 static float AISpecialMoveHeightTol = 0.5f;
+// GLOBAL: BIONICLE 0x6009c8
+static float AISpecialMoveSlack = 5.0f;
 
 extern "C" void AiRndrLine3dDbg(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
 extern float AIFloat_6009fc;
@@ -1414,10 +1413,10 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
     fromnode = NULL;
     tonode = NULL;
     if (ai->pathinfo.cnx->flags[ai->pathinfo.dir] == 0) {
-        return 0;
+        goto fail;
     }
     if ((ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x40000000) != 0) {
-        return 0;
+        goto fail;
     }
     moveflags = ai->capabilities & ai->pathinfo.cnx->flags[ai->pathinfo.dir];
     if (moveflags == 0 || (ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x98000000) != 0) {
@@ -1427,10 +1426,15 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
         return 1;
     }
     if ((moveflags & 7) == 0) {
-        return 0;
+        goto fail;
     }
     if (ai->pathinfo.onpath == 0) {
+    nojump:
         ai->jumpmode = 0;
+    check:
+        if (ai->jumpmode == 0) {
+            goto fail;
+        }
     } else {
         obj_cnx = ai->pathinfo.cnx;
         fromnode = &ai->pathinfo.path->nodes[obj_cnx->ix[ai->pathinfo.dir]];
@@ -1438,24 +1442,26 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
         tonode = &ai->pathinfo.path->nodes[toix];
         dist = NuVecXZDistSqr(&apiobj->pos, &tonode->p, &dp);
         if (dist < tonode->r2) {
-            ai->jumpmode = 0;
-        } else if ((obj_cnx->flags[ai->pathinfo.dir] & 0x200) == 0 && ai->insidenodeix != toix &&
-                   (ai->pathinfo.path->occupied[toix >> 3] & (1 << (toix & 7))) != 0) {
+            goto nojump;
+        }
+        if ((obj_cnx->flags[ai->pathinfo.dir] & 0x200) == 0 && ai->insidenodeix != toix &&
+            (ai->pathinfo.path->occupied[toix / 8] & (1 << (toix % 8))) != 0) {
             ai->jumpmode = 1;
-        } else if (ai->jumpmode == 0) {
+            goto check;
+        }
+        if (ai->jumpmode == 0) {
             r = ai->pathinfo.dist * obj_cnx->xzdist;
             ai->jumpmode = 1;
-            if (ai->pathinfo.dir == 0) {
-                if (obj_cnx->xzdist - tonode->r < r) {
-                    ai->jumpmode = 0;
+            if (ai->pathinfo.dir != 0) {
+                if (!(r < fromnode->r)) {
+                    goto check;
                 }
-            } else if (r < fromnode->r) {
-                ai->jumpmode = 0;
+                goto nojump;
+            } else if (r > obj_cnx->xzdist - tonode->r) {
+                goto nojump;
             }
+            goto check;
         }
-    }
-    if (ai->jumpmode == 0) {
-        return 0;
     }
     dp.x = tonode->p.x - fromnode->p.x;
     dp.y = 0.0f;
@@ -1471,7 +1477,7 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
         ai->goalp = apiobj->pos;
         inposition = 1;
     }
-    r = 5.0f;
+    r = AISpecialMoveSlack;
     ai->goalr = 0.0f;
     if ((ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x800) != 0) {
         ai->jumpmode = 1;
@@ -1494,7 +1500,7 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
             fDot = jumpdir.x * facedir.x + jumpdir.z * facedir.z + jumpdir.y * facedir.y;
             if ((NuTrigTable[8647] < fDot || (obj_cnx->flags[ai->pathinfo.dir] & 8) != 0) &&
                 ((obj_cnx->flags[ai->pathinfo.dir] & 0x200) != 0 || ai->insidenodeix == toix ||
-                 (ai->pathinfo.path->occupied[toix >> 3] & (1 << (toix & 7))) == 0) &&
+                 (ai->pathinfo.path->occupied[toix / 8] & (1 << (toix % 8))) == 0) &&
                 (ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x800) == 0) {
                 if ((ai->pathinfo.cnx->flags[ai->pathinfo.dir] & 0x400) == 0 && ((tonode->flags | fromnode->flags) & 2) != 0 &&
                     NuSpecialCompare(&fromnode->platform, &tonode->platform) == 0) {
@@ -1592,6 +1598,8 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
     }
     apiobj->push_priority |= 0x2000;
     return 1;
+fail:
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x43a9f0
