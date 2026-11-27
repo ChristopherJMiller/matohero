@@ -225,6 +225,16 @@ exact; `tools/permute.py` automates some of them.
   pointer counts in every loop that uses it. To move a variable's register, add, remove or
   move (into/out of a loop or `if`) a real use of it or its rivals (`fnAudioSample`'s f/p
   rotation is one use apart; unsolved because the original's extra use leaves no code).
+- **Applying the register rule: a loop index initialised at entry (`int i = 0;`) can outrank a
+  parameter; moving `i = 0` into the `if` arm that holds the loop halves that use's weight**
+  (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
+  Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
+  rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **A value loaded into ecx, tested, then copied to its callee-saved home is a ternary `x = a > 0
+  ? a : b`** (`EdClass::SerialiseObject` exact). **`int ok;` assigned `ok = 0;` later gives
+  `xor eax, eax; setne al`; `bool` or `int ok = 0;` don't** (`GUIMaker::SetLanguage` exact).
+  **`memset` on a three-float struct shares one zero register; three field stores give three**
+  (`rtlResetEx` exact; not universal: `rtlCalcLights` got worse).
 - **MSVC hoists a constant (0, -1, a mask) into a register when its weighted count of immediate
   uses reaches about 2 (about 4 if it must live across a call): dword/word stores and
   non-zero compares count, more in loops and shared tails, less inside `if`s; byte stores and

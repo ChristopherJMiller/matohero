@@ -107,7 +107,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    esi, edi, ebx, ebp to variables ranked by weighted use count; it predicts `fnAudioSample`'s
    rotation exactly, but where the original's instructions are the same and only the
    registers differ, the original's extra weight comes from a use that leaves no code, which
-   no source form tried so far recreates: `fnAudioSample`, `Action_FaceOpponent`).
+   no source form tried so far recreates: `fnAudioSample`, `FindCheckpoints`. Applied to 60
+   near-misses: `Action_FaceOpponent` (given up three times) exact by moving `i = 0` into
+   the `if` arm; `EdClass::SerialiseObject`, `GUIMaker::SetLanguage`, `rtlResetEx` exact,
+   `RadarMap::BGLoadMapSegment` 91% to 98%; only ~1 in 6 of difftriage's "reg" diffs are
+   callee-saved rotations).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
