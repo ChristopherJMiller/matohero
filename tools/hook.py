@@ -179,6 +179,22 @@ def game_lock():
                     f"tools/hook.py {' '.join(sys.argv[1:])}\n")
 
 
+def reordered_pushes(entry):
+    """True when a differing block of a report entry pushes the same operands in a
+    different order (a call's arguments swapped, which reccmp can still call effective)."""
+    for _, blocks in entry.get("diff", []):
+        for block in blocks:
+            if "both" in block:
+                continue
+            ours = [t.split("\t")[0].strip() for _, t in block.get("recomp", [])]
+            theirs = [t.split("\t")[0].strip() for _, t in block.get("orig", [])]
+            ours = [x for x in ours if x.startswith("push")]
+            theirs = [x for x in theirs if x.startswith("push")]
+            if len(theirs) > 1 and sorted(ours) == sorted(theirs) and ours != theirs:
+                return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--install", action="store_true", help="copy the DLL into run/game")
@@ -224,6 +240,12 @@ def main():
         elif e["matching"] == 1.0 or e.get("effective") or e["address"] in identical:
             status = "matched"
         else:
+            status = "partial"
+        if status == "matched" and e["matching"] != 1.0 and reordered_pushes(e):
+            # "Effective" means the same instructions in another order, and a permuted push
+            # sequence passes a callee's arguments in another order: ShaderCompilerBase::
+            # LoadFile crashed the game that way against the original ParseFile (2026-11-26).
+            print(f"not hooked: {e['name']} ({e['address']}): effective, but pushes reordered")
             status = "partial"
         if status == "partial" and any(e["name"].startswith(p) for p in also):
             status = "matched"
