@@ -90,9 +90,8 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `FileLoadSingleEffectType` has a cookie but ours still loads `version` late. The
    `*_TauntOpponent`s are a different thing: `CurrentBoss->CharInst` is loaded before the
    pushes in the original, which our minimal tests only give when the value has a second
-   use before the call);
-   which constant (0 or -1) MSVC
-   hoists into a register; deferred `add esp` placement; float sum term order (MSVC
+   use before the call); which constant (0 or -1) MSVC hoists into a register (a research
+   unit is on it); deferred `add esp` placement; float sum term order (MSVC
    canonicalises flat sums: only the tree shape steers it); a rotation of the same variables
    among ebx/esi/edi/ebp that declaration order doesn't move.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
