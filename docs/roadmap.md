@@ -3109,6 +3109,16 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Editor UI deep dive, edui.c/edspline.cpp (a Sonnet worker; none exact):
+      `eduicbRenderTexturePick` 36% to 83% (`tw`/`th` as two statements; one nested `MIN(MAX)`),
+      `SplineEditor::BezierLineLength` 20% to 78% (the PS2's `VuVec pnts[6]`, an inline SSE
+      `VU_MAGNITUDE` over a `const VuVec &` temp), `SelectPoint` 16% to 48%, `eduiItemSetText`
+      67% to 82%, `BezierLinePos`, `eduicbRenderColourPick` (an RGB pack with `+`, not `|`),
+      `eduiDrawDisabled`, `eduiItemRender`, `eduicbProcessTextPick` (structure). Unsolved:
+      `eduiRenderGradBar`'s register arguments (x, c0, c1 in edx/ecx/eax in the original; ours
+      picks w, c0, c1 in every one of 336 parameter orders), which caps `eduiRenderGradBar`,
+      `eduiRenderGradBox`, `eduicbRenderColourPick`, `eduicbRenderSelWithClipColour`,
+      `eduicbRenderGreyPick`. Likely the same colour fix: `eduiGradStageSetHSV`, stded.c:147.
 - [ ] terrchar.cpp/creaturemgr.cpp deep dive (a Sonnet worker): exact: `VuVec::operator+=`
       `0x4056e0` and `operator*=` `0x405660` (out of line in the original, returning `this`:
       now `VuVec &`, defined after the class with their markers; `Move` calls them through

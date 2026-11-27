@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`th = tw = x;` shares one slot; two statements `tw = x; th = x;` give the original's CSE
+  temp copied into both** (`eduicbRenderTexturePick` 36% to 83%). An RGB pack written with `+`
+  rather than `|` gives the original's `add 0x8000` form (`eduicbRenderColourPick`).
+- **One function-level `VuVec a` reused with `a.Set(...)` keeps the frame small; per-block
+  `VuVec` locals multiply it and trigger unrolling** (`SelectPoint` 16% to 48%).
 - **Out-of-line `VuVec` operators the original calls return `this` (`mov eax, ecx`): declare
   them returning `VuVec &`, define them outside the class with their markers (an in-class
   definition gets no report entry), and call through a member pointer where the original
