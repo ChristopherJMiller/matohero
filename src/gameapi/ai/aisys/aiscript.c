@@ -4195,8 +4195,13 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
             }
         }
     }
-    i = processor->nactive_refscripts;
-    if (i != 0 && processor->new_aistate == NULL && processor->aiscript->base == processor->aistate) {
+    /* The original repeats this pop (its jmp back to the count reload at 0x4d8bbd): every
+     * finished reference script whose base state is current returns in the same frame. */
+    for (;;) {
+        i = processor->nactive_refscripts;
+        if (!(i != 0 && processor->new_aistate == NULL && processor->aiscript->base == processor->aistate)) {
+            break;
+        }
         refscript = processor->active_refscripts[i - 1];
         processor->nactive_refscripts = i - 1;
         if (i - 1 == 0) {
