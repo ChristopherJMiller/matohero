@@ -216,6 +216,10 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`tools/difftriage.py` classifies each near-miss's remaining differences from the report
+  (register renames, stack-slot shifts, other)**: functions with one or two "other" pairs are
+  the ones a single fix can finish. Many such are known artifacts (folded base destructors in
+  deleting destructors, folded templates and vtables), so check the roadmap first.
 - **A bool return compiled as `xor ecx, ecx; setge cl; mov al, cl` wants `bool ok = <cmp>;
   return ok;` for the original's single `setge al`** (`CShopRoom::CanBuy` 91% to exact).
 - **`rep movsb` with a constant count is a byte `for` loop copying a char array; constant-size
