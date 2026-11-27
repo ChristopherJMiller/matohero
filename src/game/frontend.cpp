@@ -1944,7 +1944,8 @@ bool CShopRoom::CanBuy() {
     if (Half != 0) {
         Price = (int)((float)Price * 0.5f);
     }
-    return TheProfile.TotalLegoCollected - TheProfile.TotalLegoSpent >= Price;
+    bool ok = TheProfile.TotalLegoCollected - TheProfile.TotalLegoSpent >= Price;
+    return ok;
 }
 
 // FUNCTION: BIONICLE 0x433dc0
@@ -4538,9 +4539,9 @@ void CShopRoom::Process(gamepad_s *GamePad) {
         DAT_00652cbc->BlockFireTimer = DAT_00605970;
         NuMtxCopy((NUMTX *)&TargetH.Mtx0, (NUMTX *)&Centre);
         CTX(ContextArea)->Active = 0;
-        d = ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->x * Centre.m[3][0] + ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->y * Centre.m[3][1] + ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->z * Centre.m[3][2];
+        d = Centre.m[3][0] * ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->x + Centre.m[3][1] * ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->y + Centre.m[3][2] * ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->z;
         CTX(ContextArea)->Backoff = 1;
-        if (d <= 20.0f || d >= 40.0f) {
+        if (!(d > 20.0f && d < 40.0f)) {
             if (!EnterShop->active) {
                 return;
             }

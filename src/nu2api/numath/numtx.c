@@ -605,6 +605,8 @@ void NuMtxAlignY(NUMTX *m, NUVEC *v) {
 
 // FUNCTION: BIONICLE 0x56f8a0
 void NuMtxAlignZ(NUMTX *m, NUVEC *v) {
+    float dot;
+    float absdot;
     float xLenSq = m->_00 * m->_00 + m->_01 * m->_01 + m->_02 * m->_02;
     float yLenSq = m->_10 * m->_10 + m->_11 * m->_11 + m->_12 * m->_12;
     float zLenSq = m->_20 * m->_20 + m->_21 * m->_21 + m->_22 * m->_22;
@@ -614,7 +616,9 @@ void NuMtxAlignZ(NUMTX *m, NUVEC *v) {
     m->_21 = v->y * len;
     m->_22 = v->z * len;
 
-    if (NuFabs(NuVecDot(NUMTX_GET_ROW_VEC(m, 1), NUMTX_GET_ROW_VEC(m, 2))) > 0.86602540378f /* cos(30 deg) */) {
+    dot = NuVecDot(NUMTX_GET_ROW_VEC(m, 1), NUMTX_GET_ROW_VEC(m, 2));
+    *(int *)&absdot = *(int *)&dot & 0x7fffffff;
+    if (absdot > 0.86602540378f /* cos(30 deg) */) {
         NuVecCross(NUMTX_GET_ROW_VEC(m, 1), NUMTX_GET_ROW_VEC(m, 2), NUMTX_GET_ROW_VEC(m, 0));
         len = NuFsqrt(NuFdiv(yLenSq, m->_10 * m->_10 + m->_11 * m->_11 + m->_12 * m->_12));
         m->_10 = m->_10 * len;
