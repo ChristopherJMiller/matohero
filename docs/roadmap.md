@@ -92,9 +92,10 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    pushes in the original, which our minimal tests only give when the value has a second
    use before the call); which constant (0 or -1) MSVC hoists into a register (researched
    2026-11-27: a weighted count of immediate uses decides it, see matching.md;
-   `NuRndrStencilShadows` made exact; `PcCtlClearDuplicates`, `DebFree`, `NewMenu`,
-   `DrawParts` not yet; `ProcessHints`, `RowMoveTowards`, `AISysProcess`,
-   `AISysLoadPakFile`, `GUI_StatusMaskIcon`, `SoundQueue::FillBuffer` untried with the rule);
+   `NuRndrStencilShadows` made exact; applied to ten more by a second unit: `ProcessHints`
+   71% to 74%, `AISysLoadPakFile` 66% to 66.9%, the rest unchanged: `DebFree`'s zero range
+   comes from a store that must stay, `SoundQueue::FillBuffer`'s from `WavReader::GetSize`
+   inlined at four of five sites, `GUI_StatusMaskIcon` hoists a different constant per region);
    deferred `add esp` placement (researched 2026-11-27, unresolved: a widened (`movsx`)
    argument inside a joining if/else arm makes MSVC pop before an esp-relative `fstp`
    (`NuGCut*`, `NuAnimCurve2*`); a mid-function flush (`GUI_GetLevelToUnlock`,

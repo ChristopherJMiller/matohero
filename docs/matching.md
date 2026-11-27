@@ -224,6 +224,11 @@ exact; `tools/permute.py` automates some of them.
   `register` copies of the constant are all propagated away, so steer it by the number and
   place of uses: repeating a tail store inside the branch (`...; x = 0; return; } x = 0;`)
   removed an unwanted zero register** (`NuRndrStencilShadows` 65% to exact).
+- **The original can keep a different constant in one register per region of a function
+  (320.0f, then 7, then 5 in ebp: `GUI_StatusMaskIcon`); an early `pop esi; ret` before the
+  other pushes only appears when no hoisted constant is live at entry (`RowMoveTowards`).
+  Removing a long-lived local that competes for the callee-saved registers is the first thing
+  to try** (`Help::ProcessHints`: `ToolTips[52]` stored inside its block, 71% to 74%).
 - **A function ending `call; ret` uses `pop ecx` for the 4-byte cleanup unless an integer return
   value is live, then `add esp, 4`** (the matched originals with `add esp, 4` tails all return
   ints or pointers; `NuVecDist`/`NuPowFast` are unexplained exceptions).
