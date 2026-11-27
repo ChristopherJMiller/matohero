@@ -277,6 +277,7 @@ public:
 // VTABLE: BIONICLE 0x5d9098
 class GUIWindowList : public GUINamedList {
 public:
+    virtual ~GUIWindowList() {}
     void InsertWindow(GUIWindow *w);
     void Initialise();
 };

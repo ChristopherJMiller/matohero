@@ -21,15 +21,6 @@ __inline EditorObject::~EditorObject() {
 
 /* The rigid bodies' editor class (PS2: gameapi/DynoSDK/Editor/DynoEditor.cpp). */
 
-/* RigidBody's flag byte as the original reads it (a byte load, not RigidBody.h's short). */
-struct BodyFlags {
-    unsigned char Pinned : 1;
-    unsigned char InScene : 1;
-    unsigned char Sleeping : 1;
-    unsigned char KeyFramed : 1;
-    unsigned char Hibernating : 1;
-};
-
 /* The editor's description of a Rigid's members: Offset is not an offset but which member
  * (0 Pos, 1 Mass, 2 Object, 3 Hibenate, 4 Radius, 5 Name). PS2 names. */
 // VTABLE: BIONICLE 0x5f0db0
@@ -64,7 +55,8 @@ void EdRefRigid::GetMemberData(void *Object, int TypeId, void *Data, int DataSiz
         }
         break;
     case 3:
-        *(int *)Data = ((BodyFlags *)((char *)((Rigid *)Object)->Body + 0x1e))->Hibernating;
+        /* The flag byte's bit 4 (Hibernating), read as a plain char: `!= 0` gives and/shr. */
+        *(int *)Data = (*((char *)((Rigid *)Object)->Body + 0x1e) & 0x10) != 0;
         break;
     case 4:
         *(float *)Data = ((Rigid *)Object)->GetRadius();
