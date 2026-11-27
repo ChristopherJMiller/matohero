@@ -440,6 +440,7 @@ void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines) {
 // FUNCTION: BIONICLE 0x4a24a0
 int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder) {
     int i;
+    EdBSpline *sp;
 
     Holder->Data = NuSplineFind(Scene, Name);
     if (Holder->Data != NULL) {
@@ -447,10 +448,11 @@ int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder) {
         Holder->Name = ((NUGSPLINE *)Holder->Data)->name;
         return (int)Holder->Data;
     }
-    for (i = 0; i < theSplineEditor.numSplines; i++) {
-        if (NuStrICmp(Name, theSplineEditor.Splines[i].name) == 0) {
-            Holder->Name = theSplineEditor.Splines[i].name;
-            Holder->Data = &theSplineEditor.Splines[i];
+    sp = theSplineEditor.Splines;
+    for (i = 0; i < theSplineEditor.numSplines; i++, sp++) {
+        if (NuStrICmp(Name, sp->name) == 0) {
+            Holder->Name = sp->name;
+            Holder->Data = sp;
             Holder->Type = SPLINE_EDBSPLINE;
             break;
         }
@@ -740,11 +742,9 @@ float VuVecDotRel(VuVec *Norm, VuVec *A, VuVec *B) {
 
 // FUNCTION: BIONICLE 0x4a3750
 float VuVecDotXZNormFirst(VuVec *NormA, VuVec *NormB) {
-    VuVec A;
-    VuVec B;
+    VuVec A = *NormA;
+    VuVec B = *NormB;
 
-    A = *NormA;
-    B = *NormB;
     A.y = 0.0f;
     B.y = 0.0f;
     VuVecNormalise(&A);

@@ -12,6 +12,7 @@ extern "C" {
 }
 #define AIMESSAGE AIMESSAGE_s
 #define AIAREA AIAREA_s
+#include <new>
 #include "editor.h"
 #include "gamesys.h"
 
@@ -501,9 +502,12 @@ void *EdShootableHelper::GetNextObject(void *ptr) {
 /* Makes an EdShootable in the pool (PS2: CreateObject<EdShootable>(MemoryManager *)). */
 // FUNCTION: BIONICLE 0x42c810
 template <class T> T *CreateObject(MemoryManager *Memory) {
-    T *ptr;
+    T *ptr = NULL;
+    void *mem = T::operator new(sizeof(T), Memory);
 
-    ptr = new (Memory) T;
+    if (mem != NULL) {
+        ptr = ::new (mem) T;
+    }
     return ptr;
 }
 

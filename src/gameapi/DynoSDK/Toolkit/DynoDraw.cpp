@@ -28,15 +28,9 @@ void RenderTri(VuVec &A, VuVec &B, VuVec &C, int Colour) {
 
 // FUNCTION: BIONICLE 0x5ae5a0
 void RenderPoint(VuVec &P, float Size, int Colour) {
-    NUVEC Min;
-    NUVEC Max;
-    Min.x = P.x - Size;
-    Min.y = P.y - Size;
-    Min.z = P.z - Size;
-    Max.x = Size + P.x;
-    Max.y = Size + P.y;
-    Max.z = Size + P.z;
-    NuRndrWireBox(&Min, &Max, 0, Colour);
+    VuVec Min = VuVec(P.x - Size, P.y - Size, P.z - Size);
+    VuVec Max = VuVec(Size + P.x, Size + P.y, Size + P.z);
+    NuRndrWireBox((NUVEC *)&Min, (NUVEC *)&Max, 0, Colour);
 }
 
 // FUNCTION: BIONICLE 0x5ae640

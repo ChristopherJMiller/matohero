@@ -114,7 +114,6 @@ preLoadCSDir *CutSceneManager::CutsceneDirData;
 // GLOBAL: BIONICLE 0x64ccc8
 static char DirBuf[256];
 
-static int ScenePresent(CutInfo *Info, SceneInfo *Scene);
 extern int DAT_0337a3b0;
 
 /* The manager's destructor: the cutscene camera is a BaseCamera member (destroyed after the body),
@@ -985,7 +984,7 @@ void CutSceneManager::LoadFunc(CutInfo *info, int bgload, NUGSCN *levelscene) {
 
 /* Whether a loaded cutscene set already has this scene's file (0x41f060: it also takes the loaded scene). */
 // FUNCTION: BIONICLE 0x41f060
-static int ScenePresent(CutInfo *Info, SceneInfo *Scene) {
+bool CutSceneManager::ScenePresent(CutInfo *Info, SceneInfo *Scene) {
     SceneInfo *si;
 
     if (Info != NULL && Scene != NULL) {
@@ -993,11 +992,11 @@ static int ScenePresent(CutInfo *Info, SceneInfo *Scene) {
             if (si->Loaded != 0 && NuStrCmp(si->file, Scene->file) == 0) {
                 Scene->gscene = si->gscene;
                 Scene->Loaded = 1;
-                return 1;
+                return true;
             }
         }
     }
-    return 0;
+    return false;
 }
 
 // FUNCTION: BIONICLE 0x41f200
@@ -1031,11 +1030,9 @@ void CutSceneManager::LoadScenes(CutInfo *info) {
     int old;
 
     if (Game.MemoryWatchCurrent == NULL || Game.MemoryWatchCurrent->MemUsed != -1) {
-        bMemWatch = 0;
-        bMemWatch2 = 0;
+        bMemWatch = bMemWatch2 = 0;
     } else {
-        bMemWatch = 1;
-        bMemWatch2 = 1;
+        bMemWatch2 = bMemWatch = 1;
     }
     for (si = info->sceneInfo.head; si != NULL; si = si->next) {
         if (si->Loaded == 0 &&

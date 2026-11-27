@@ -27,16 +27,17 @@ void ShaderCompilerParser::SetIncludeDirectories(const char *dirs) {
 /* Frees the files #include has read. */
 // FUNCTION: BIONICLE 0x5932e0
 void ShaderCompilerParser::ClearIncludes(void) {
-    std::vector<ShaderCompilerBufferAllocator *>::iterator it;
+    typedef std::vector<ShaderCompilerBufferAllocator *> IncludeList;
+    IncludeList::iterator it;
 
     for (it = includes.begin(); it < includes.end(); it++) {
-        if (*it != NULL) {
-            (*it)->Release();
-            operator delete(*it);
+        ShaderCompilerBufferAllocator *file = *it;
+        if (file != NULL) {
+            file->Release();
+            operator delete(file);
         }
     }
-    std::vector<ShaderCompilerBufferAllocator *> empty;
-    includes.swap(empty);
+    includes.~IncludeList();
 }
 
 // FUNCTION: BIONICLE 0x593790

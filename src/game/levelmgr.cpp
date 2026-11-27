@@ -277,10 +277,8 @@ int VuVec::operator!=(const VuVec &v) const {
 
 // FUNCTION: BIONICLE 0x46dfb0
 void FindSpecialRooms(NUGSCN *Scene, NUHSPECIAL *Special, short *RoomInfo, int Num) {
-    int i;
-
-    for (i = 0; i < Num; i++) {
-        RoomInfo[i] = NuPortalWhichRoom(Scene, NuSpecialGetPos(&Special[i]));
+    for (; Num > 0; Num--, Special++, RoomInfo++) {
+        *RoomInfo = NuPortalWhichRoom(Scene, NuSpecialGetPos(Special));
     }
 }
 
@@ -3713,29 +3711,29 @@ void LevelManager::ExitLevel(leveldata_s *Lev, int Completed) {
 
 // FUNCTION: BIONICLE 0x476640
 void GameProgressList::InsertBefore(GameProgress *link, GameProgress *at) {
-    if (at == NULL) {
-        link->next = head;
-        link->prev = NULL;
-        if (head != NULL) {
-            head->prev = link;
-        }
-        if (tail == NULL) {
-            tail = link;
+    if (at != NULL) {
+        link->next = at;
+        link->prev = at->prev;
+        if (at->prev != NULL) {
+            at->prev->next = link;
+            at->prev = link;
+            m_count++;
+            return;
         }
         head = link;
-        m_count++;
-        return;
-    }
-    link->next = at;
-    link->prev = at->prev;
-    if (at->prev != NULL) {
-        at->prev->next = link;
         at->prev = link;
         m_count++;
         return;
     }
+    link->next = head;
+    link->prev = NULL;
+    if (head != NULL) {
+        head->prev = link;
+    }
+    if (tail == NULL) {
+        tail = link;
+    }
     head = link;
-    at->prev = link;
     m_count++;
 }
 
@@ -7046,7 +7044,7 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
         m_NewHaloOn[0] = 1;
         m_NewHaloScaleX[0] = seg->HaloX;
         m_NewHaloScaleY[0] = seg->HaloY;
-        new (&m_NewHaloMtx[0]) VuMtxAt(seg->HaloPos);
+        ((VuMtxAt *)&m_NewHaloMtx[0])->SetIdentityAt(seg->HaloPos);
         if (seg->SegColour >= 14) {
             if (DAT_00652cbc->CharacterDeathTime[6] != 0.0f || DAT_00652cbc->CurrentCharacterSlot != 6 || TheDownloadManager->Toy.PirakaCharacterIndx != 12) {
                 ok = 0;

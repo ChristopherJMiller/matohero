@@ -1168,7 +1168,8 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                     }
                     DrawWeaponEffect(BulletDef, &Pos, &HitPos);
                     {
-                        VuMtxAt fx(HitPos);
+                        VuMtxAt fx;
+                        fx.SetIdentityAt(HitPos);
                         VFX_Trigger(BulletDef->DetonateVfx, (NUMTX *)&fx);
                     }
                     Range = Range - Time;
@@ -1183,7 +1184,8 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
             }
         }
         if (BulletDef->MuzzleVfx >= 0) {
-            VuMtxAt mtx(StartPos);
+            VuMtxAt mtx;
+            mtx.SetIdentityAt(StartPos);
             VuVec look = RayDir;
             NuVecNorm((NUVEC *)&look, (NUVEC *)&look);
             look.w = 1.0f;

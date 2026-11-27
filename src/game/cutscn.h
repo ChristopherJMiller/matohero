@@ -386,6 +386,7 @@ struct CutSceneManager : Thing {
     NUGSCN *FindScene(char *name);
     NUGCUTSCENE *FindCutScene(char *name);
     void LoadScenes(CutInfo *info);
+    bool ScenePresent(CutInfo *Info, SceneInfo *Scene);
     void LoadCharacters(CutInfo *info);
     void LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscene);
     void LoadFunc(CutInfo *info, int bgload, NUGSCN *levelscene);

@@ -1640,11 +1640,7 @@ void FrontEnd::ExitAllZones() {
     TheFrontEnd->ForceCamera = 0;
     Zone = FrontEndSplines;
     for (i = 0; i < NumZones; i++, Zone++) {
-        if (Zone->Inside == 0 || Zone->OnExit == NULL || Zone->OnExit() != 0) {
-            Zone->Inside = 0;
-        } else {
-            Zone->Inside = 1;
-        }
+        Zone->Inside = Zone->Inside != 0 && Zone->OnExit != NULL && Zone->OnExit() == 0;
     }
 }
 

@@ -837,7 +837,10 @@ void FPSPlayer::AddTheMask(int Character) {
 
 // FUNCTION: BIONICLE 0x4974b0
 void FPSPlayer::UpdateTheMaskGivenChoice(int Character) {
-    PlayerHealth = (float)MaxHealth;
+    float _Health;
+
+    _Health = (float)MaxHealth;
+    PlayerHealth = _Health > _Health ? _Health : (float)MaxHealth;
     CharacterDeathTime[Character] = 0.0f;
     *(int *)((char *)this + 0x5f0) = 1;
     if (Character != CurrentCharacterSlot && Weapon[Character] != 0) {

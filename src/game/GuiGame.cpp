@@ -5400,15 +5400,14 @@ void GUI_GetSelectedLevelName(GUIWindow *caller, void *destination, int param) {
         return;
     }
     if (TheFrontEnd != NULL) {
-        if (TheFrontEnd->MapRoom.ChosenLevelIndx < 0) {
-            goto done;
+        if (TheFrontEnd->MapRoom.ChosenLevelIndx >= 0) {
+            sprintf(text, "Level_%s", Game.LevelsAvailable->LevelName[TheFrontEnd->MapRoom.ChosenLevelIndx]);
+            SelectedLevelName = NuStringTableGetByName(text);
         }
-        sprintf(text, "Level_%s", Game.LevelsAvailable->LevelName[TheFrontEnd->MapRoom.ChosenLevelIndx]);
     } else {
         sprintf(text, "Level_%s", Game.LevelsAvailable->LevelName[Game.LevelsAvailable->CurrentLevelSlot]);
+        SelectedLevelName = NuStringTableGetByName(text);
     }
-    SelectedLevelName = NuStringTableGetByName(text);
-done:
     *(NUWCHAR **)destination = SelectedLevelName;
 }
 

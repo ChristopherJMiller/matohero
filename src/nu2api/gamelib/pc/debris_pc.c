@@ -41,6 +41,7 @@ NUVEC debris_view_corners[8] = {
 };
 
 /* Wraps a position into the box, so particles loop around the camera. */
+#pragma optimize("p", on)
 // FUNCTION: BIONICLE 0x5335c0
 void DebrisWrapPosition(NUVEC *pos) {
     float fx, fy, fz;
@@ -58,6 +59,7 @@ void DebrisWrapPosition(NUVEC *pos) {
     pos->y = fy * debris_box_size.y + debris_box_origin.y;
     pos->z = fz * debris_box_size.z + debris_box_origin.z;
 }
+#pragma optimize("p", off)
 
 /* Transforms a point by the batch's matrix. */
 // FUNCTION: BIONICLE 0x533fd0

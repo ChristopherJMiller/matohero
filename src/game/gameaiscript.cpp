@@ -992,32 +992,35 @@ GAMEACT(SetInvulnerable) {
     float invul;
     int i;
 
-    if (ai != NULL) {
-        invul = 1.0f;
-        if (ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
-            cr = (Creature *)ai;
-        }
-        if (init && nparams > 0) {
-            for (i = 0; i < nparams; i++) {
-                pC = NuStrIStr(params[i], "time=");
-                if (pC == NULL) {
-                    pC = NuStrIStr(params[i], "creature=");
-                    if (pC == NULL) {
-                        invul = AIParamToFloatEx(ai, processor, params[i]);
-                    } else {
-                        cr = theCreatureManager->FindNamedCreature(pC + NuStrLen("creature="));
-                    }
-                } else if (cr != NULL) {
+    if (ai == NULL) {
+        return 1;
+    }
+    invul = 1.0f;
+    if (ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+        cr = (Creature *)ai;
+    }
+    if (init) {
+        for (i = 0; i < nparams; i++) {
+            pC = NuStrIStr(params[i], "time=");
+            if (pC != NULL) {
+                if (cr != NULL) {
                     cr->InvulnerableTime = AIParamToFloatEx(ai, processor, pC + NuStrLen("time="));
                     cr->InvulnerableTime = cr->InvulnerableTime + Game.LevelTime;
                 }
+            } else {
+                pC = NuStrIStr(params[i], "creature=");
+                if (pC != NULL) {
+                    cr = theCreatureManager->FindNamedCreature(pC + NuStrLen("creature="));
+                } else {
+                    invul = AIParamToFloatEx(ai, processor, params[i]);
+                }
             }
         }
-        if (cr != NULL) {
-            if (invul == 0.0f) {
-                cr->Invulnerable = 0;
-                return 1;
-            }
+    }
+    if (cr != NULL) {
+        if (invul == 0.0f) {
+            cr->Invulnerable = 0;
+        } else {
             cr->Invulnerable = 1;
         }
     }
