@@ -4054,6 +4054,8 @@ static VuMtx MtxMul(VuMtx *A, VuMtx *B) {
     return R;
 }
 
+extern float ShopToaHeightPad;
+
 // FUNCTION: BIONICLE 0x4382f0
 void CShopRoom::RenderPipWindow() {
     VuMtx Mtx;
@@ -4079,7 +4081,7 @@ void CShopRoom::RenderPipWindow() {
     Head = TheDownloadManager->Face.CharInst[Toa];
     Weapon = ToaWeapon;
     NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
-    Mtx.m[3][1] -= Body->terr_sy * Body->terr_r + 0.1f;
+    Mtx.m[3][1] -= Body->terr_sy * Body->terr_r + ShopToaHeightPad;
     NuSpecialForceMtl(TheDownloadManager->Toy.BodyMtl[Toa]);
     charbaseRenderInst(Body, (NUMTX *)&Mtx, NULL, NULL, 0);
     NuSpecialForceMtl(NULL);
@@ -5060,6 +5062,9 @@ void ButtonWall::ProcessLinkUpWindow(float X, float Y, float Width, float Height
 // GLOBAL: BIONICLE 0x60084c
 static float SHOPTOADIST = -7.0f;
 
+// GLOBAL: BIONICLE 0x600850
+float ShopToaHeightPad = 0.1f;
+
 /* The toa's idles in the upgrade window, by CurAnim, first match wins. */
 // GLOBAL: BIONICLE 0x600854
 static char *ShopToaAnims[7] = {
@@ -5091,7 +5096,7 @@ void CShopRoom::ProcessLinkUpWindow(float X, float Y, float Width, float Height)
     if (UpgradeWindow->animdir != -1.0f && UpgradeWindow->animdir != 1.0f) {
         WalkSpeed = 0.0f;
         toadist = SHOPTOADIST;
-        CharHeight = ToaBody->terr_sy * ToaBody->terr_r + 0.1f;
+        CharHeight = ToaBody->terr_sy * ToaBody->terr_r + ShopToaHeightPad;
         CharInst = ToaBody;
         PipReq.UniqueId = (int)this;
         PipReq.OwnerId = (int)this;

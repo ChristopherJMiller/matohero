@@ -1307,6 +1307,13 @@ typedef char check_EDCREATURE_edlocator[(int)&((EDCREATURE *)0)->edlocator == 0x
 int AINumLaunchSteps = 32;
 // GLOBAL: BIONICLE 0x6009bc
 float AILaunchTime = 3.0f;
+/* Distance/stuck-time tolerances of PreparingForSpecialMove (0x6009b0, 0x6009c0, 0x6009c4). */
+// GLOBAL: BIONICLE 0x6009b0
+static float AIStuckTimeTol = 0.1f;
+// GLOBAL: BIONICLE 0x6009c0
+static float AISpecialMoveDist = 1.0f;
+// GLOBAL: BIONICLE 0x6009c4
+static float AISpecialMoveHeightTol = 0.5f;
 
 extern "C" void AiRndrLine3dDbg(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
 extern float AIFloat_6009fc;
@@ -1460,7 +1467,7 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
     NuVecScale(&dp, &dp, r / obj_cnx->xzdist);
     NuVecAdd(&ai->goalp, &fromnode->p, &dp);
     dist = NuVecXZDistSqr(&apiobj->pos, &ai->goalp, &dp);
-    if (ground != 0 && (dist < 1.0f * 1.0f || cr->StuckTime > 0.1f)) {
+    if (ground != 0 && (dist < AISpecialMoveDist * AISpecialMoveDist || cr->StuckTime > AIStuckTimeTol)) {
         ai->goalp = apiobj->pos;
         inposition = 1;
     }
@@ -1546,9 +1553,9 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
                 if ((checkcr->ApiFlags & 1) != 0 && checkcr != cr && (checkcr->ApiFlags & 0x1000) != 0 && checkcr->ApiDead == 0 &&
                     (CR_AI(checkcr)->pathinfo.cnx != ai->pathinfo.cnx || CR_AI(checkcr)->jumptonode != NULL ||
                      ai->jumpmode <= CR_AI(checkcr)->jumpmode)) {
-                    r = 0.5f + tonode->p.y;
+                    r = AISpecialMoveHeightTol + tonode->p.y;
                     if (cr->ApiMin.y <= r) {
-                        r = tonode->p.y - 0.5f;
+                        r = tonode->p.y - AISpecialMoveHeightTol;
                         if (r <= cr->ApiMin.y || r <= checkcr->ApiMin.y) {
                             goto checkpos;
                         }

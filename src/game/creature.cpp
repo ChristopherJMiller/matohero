@@ -2445,7 +2445,6 @@ void Creature::GetShieldMtx(VuMtx &ShieldMtx, VuVec *Dir) {
 void Creature::UpdateAiPad() {
     VuVec to_move;
     VuVec *mv = &CPad.movedir;
-    float lim;
     float mag;
 
     if (ApiDead == 0 && Constracting == 0) {
@@ -2466,11 +2465,7 @@ void Creature::UpdateAiPad() {
             mv->y = 1.0f / mag * mv->y;
             mv->z = 1.0f / mag * mv->z;
         }
-        lim = ai_moveradius;
-        if (ai_mover <= lim) {
-            lim = ai_mover;
-        }
-        CPad.speed = mag / lim;
+        CPad.speed = mag / (ai_moveradius < ai_mover ? ai_moveradius : ai_mover);
         if (CPad.speed > 1.0f) {
             CPad.speed = 1.0f;
         }

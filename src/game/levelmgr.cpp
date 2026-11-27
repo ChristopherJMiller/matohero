@@ -7214,6 +7214,12 @@ done:
     }
 }
 
+// GLOBAL: BIONICLE 0x604acc
+static float AbilityTriggerNearSqr = 4.0f;
+
+// GLOBAL: BIONICLE 0x604ad0
+static float AbilityTriggerHelpSqr = 900.0f;
+
 // FUNCTION: BIONICLE 0x473230
 ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoints) {
     ABILITYTRIGGER *Trigger;
@@ -7248,10 +7254,10 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
                     if (InsideSpline(Trigger->Bounds, Pos) != 0) {
                         Found = Trigger;
                     }
-                } else if (Dist < 4.0f) {
+                } else if (Dist < AbilityTriggerNearSqr) {
                     Found = Trigger;
                 }
-                if (Dist < 900.0f && NumAbilityHelpPoints[5] < 8) {
+                if (Dist < AbilityTriggerHelpSqr && NumAbilityHelpPoints[5] < 8) {
                     VuVec *Pts = AbilityHelpPoints[5] + NumAbilityHelpPoints[5];
                     NumAbilityHelpPoints[5]++;
                     *Pts = *(VuVec *)&Trigger->TargetMtx.m[3][0];

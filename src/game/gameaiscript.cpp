@@ -2391,6 +2391,7 @@ GAMEACT(VisorakWallMove) {
     return 1;
 }
 
+extern float ai_moveradius;
 extern float AIFloat_6009f4;
 
 // FUNCTION: BIONICLE 0x441290
@@ -5130,7 +5131,7 @@ GAMEACT(MoveToLocator) {
                     } else {
                         dist = NuVecXZDistSqr(&ai->aipos, &locator->pos, &dp);
                     }
-                    goalrange = 0.1f + ai->goalrange;
+                    goalrange = ai_moveradius + ai->goalrange;
                     if (dist < goalrange * goalrange) {
                         if ((processor->action_data1 & 4) == 0 || ai->opponent == NULL) {
                             ai->facepos = &processor->action_pos;
@@ -6456,7 +6457,7 @@ GAMEACT(StrafeAttack2) {
     if (ai->opponent != NULL) {
         ai->facepos = &ai->opponent->pos;
     }
-    timeout = 0.1f + ai->goalrange;
+    timeout = ai_moveradius + ai->goalrange;
     if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z < timeout * timeout) {
         finished = 1;
     }

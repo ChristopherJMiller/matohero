@@ -416,6 +416,14 @@ extern unsigned char nurndr_unknown_3513d58;
 void NuMtxCalcDebrisFaceOn(NUMTX *mtx);
 float *__stdcall D3DXMatrixScaling(float *pOut, float sx, float sy, float sz);
 
+/* Writable-data constants of NuPartDrawBatch: the chunk's Z clip is halved, and the particles'
+ * gravity is scaled. */
+// GLOBAL: BIONICLE 0x611d60
+static float debris_zclip_div = 2.0f;
+
+// GLOBAL: BIONICLE 0x611d70
+static float debris_gravity_scale = 1.89f;
+
 /* Builds the vertices of one batch of a chunk's particles (up to 32; two triangles each,
  * placed in front of the camera by the batch's matrix) and queues them, with the batch's
  * material copied to a new record unless the previous batch's matches. Returns where the
@@ -450,7 +458,7 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
         return NULL;
     }
     deb = (uv1deb *)((char *)start + 0x20);
-    g = hdr->ZClip / 2.0f;
+    g = hdr->ZClip / debris_zclip_div;
     D3DXMatrixScaling(scale, distortx * 25.0f, distorty * 25.0f, 1.0f);
     NuMtxCalcDebrisFaceOn(&debris_mtx);
     u0 = hdr->u0;
@@ -532,7 +540,7 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
         if ((idx & 0xffffffc0) == 0) {
             used = 1;
             pos.x = dt * deb->mx + deb->x;
-            pos.y = dt * dt * 1.89f * g + dt * deb->my + deb->y;
+            pos.y = debris_gravity_scale * dt * dt * g + dt * deb->my + deb->y;
             pos.z = dt * deb->mz + deb->z;
             debris_mtx._30 = pos.x * mtx->_00 + pos.y * mtx->_10 + pos.z * mtx->_20 + mtx->_30;
             debris_mtx._31 = pos.x * mtx->_01 + pos.y * mtx->_11 + pos.z * mtx->_21 + mtx->_31;

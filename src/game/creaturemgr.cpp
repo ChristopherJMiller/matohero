@@ -869,6 +869,8 @@ static __forceinline int SetCanRespawn(CreatureManager *m, int set) {
     return 0;
 }
 
+extern float NextCheckHalf;
+
 // FUNCTION: BIONICLE 0x41c5a0
 void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
     SpawnList spawnlist;
@@ -974,7 +976,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                     cinfo->Suspended = 1;
                     cinfo->Health = (short)cr->Health;
                     cinfo->Dead = 0;
-                    cinfo->NextCheckTime = (NuRandFloat() + 1.0f) * 0.5f + Game.LevelTime;
+                    cinfo->NextCheckTime = (NuRandFloat() + 1.0f) * NextCheckHalf + Game.LevelTime;
                 } else {
                     int max;
                     if (aicreat->max_n_respawns == -1) {
@@ -1082,7 +1084,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                         continue;
                     }
                 }
-                cinfo->NextCheckTime = (NuRandFloat() + 1.0f) * 0.5f + Game.LevelTime;
+                cinfo->NextCheckTime = (NuRandFloat() + 1.0f) * NextCheckHalf + Game.LevelTime;
             }
         }
     }
@@ -1662,6 +1664,9 @@ int SetDbgX = 350;
 
 // GLOBAL: BIONICLE 0x5fa388
 int SetDbgY = 50;
+
+// GLOBAL: BIONICLE 0x5fa38c
+float NextCheckHalf = 0.5f;
 
 // FUNCTION: BIONICLE 0x41be20
 void CreatureManager::Display() {

@@ -444,6 +444,9 @@ static __forceinline void ScaleRow(VuVec *d, VuVec *r, float s) {
     d->z = s * r->z;
 }
 
+// GLOBAL: BIONICLE 0x5fa520
+static float TURNPREDICTIONANGSCALE = 4096.0f;
+
 // FUNCTION: BIONICLE 0x424e60
 int ToyResidentManager::ProcessCharInst() {
     int Body;
@@ -475,7 +478,7 @@ int ToyResidentManager::ProcessCharInst() {
     }
     if (DAT_00652cbc != NULL) {
     Mtx = DAT_00652cbc->TerrMtx();
-    NuMtxPreRotateY((NUMTX *)&Mtx, (short)(DAT_00652cbc->TurnPredictionSpeedFast * 4096.0f));
+    NuMtxPreRotateY((NUMTX *)&Mtx, (short)(DAT_00652cbc->TurnPredictionSpeedFast * TURNPREDICTIONANGSCALE));
     NewSeekHalfLife(r0, (VuVec *)&Mtx.m[0][0], CALCPOW_0_03f);
     NewSeekHalfLife(r1, (VuVec *)&Mtx.m[1][0], CALCPOW_0_03f);
     NewSeekHalfLife(r2, (VuVec *)&Mtx.m[2][0], CALCPOW_0_03f);
