@@ -216,6 +216,15 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Callee-saved registers go esi, edi, ebx, ebp, in that order, to the variables ranked by
+  weighted use count, heaviest first; declaration order, parameter vs local and pointer vs int
+  don't matter.** A use counts 1 in straight-line code (push, compare, base address, store
+  alike), 0.5 inside an `if`/`else` arm, about 2 anywhere in a loop (nesting doesn't multiply
+  it); dead uses don't count; a variable used once gets no callee-saved register; ties go to
+  the first use in emitted order (call arguments push right to left). A strength-reduced loop
+  pointer counts in every loop that uses it. To move a variable's register, add, remove or
+  move (into/out of a loop or `if`) a real use of it or its rivals (`fnAudioSample`'s f/p
+  rotation is one use apart; unsolved because the original's extra use leaves no code).
 - **MSVC hoists a constant (0, -1, a mask) into a register when its weighted count of immediate
   uses reaches about 2 (about 4 if it must live across a call): dword/word stores and
   non-zero compares count, more in loops and shared tails, less inside `if`s; byte stores and

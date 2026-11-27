@@ -103,7 +103,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    end `add esp, 4` where MSVC emits `pop ecx` unless an int return is live;
    `AISysCheckAntinode_Rectangle`, `CalcFrameTimes`, `ProcessInputs` not reached); float sum term order (MSVC
    canonicalises flat sums: only the tree shape steers it); a rotation of the same variables
-   among ebx/esi/edi/ebp that declaration order doesn't move.
+   among ebx/esi/edi/ebp (researched 2026-11-27: a rule found, see matching.md: registers go
+   esi, edi, ebx, ebp to variables ranked by weighted use count; it predicts `fnAudioSample`'s
+   rotation exactly, but where the original's instructions are the same and only the
+   registers differ, the original's extra weight comes from a use that leaves no code, which
+   no source form tried so far recreates: `fnAudioSample`, `Action_FaceOpponent`).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
