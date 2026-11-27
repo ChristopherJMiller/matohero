@@ -55,60 +55,34 @@ portable platform layer for Linux.
 
 ## Queue
 
-**Next up (set 2026-11-18).** The loop works this list top to bottom. It replaces "first
+**Next up (set 2026-11-27).** The loop works this list top to bottom. It replaces "first
 unchecked task" while the list has entries. Each entry is still one or more single-unit
 iterations, and the detailed entries below get updated as usual.
 
-1. **Name the PC-only files** (M1 polish, below). Almost everything left on the engine
-   side is the PC platform layer. `pc_objects.csv` files it under PS2 objects
-   (`ps2api.o`, `nuwater.o`, `nuhtml.o`, `nuspecial.o`, …), but they have no PS2
-   counterpart. opensagadev/saga-pc (GPL-3.0, a PC decomp of the LEGO Star Wars sequel)
-   has the PC-side sources and names. The results go in `docs/pc-names.csv`, one region at
-   a time:
-   - Done, A–C (`0x5717b0`–`0x594060`, 554 rows: 144 certain, 188 likely, 222 guess).
-     The files are:
-     - `pc/nusound.cpp`
-     - `pcapi.cpp` (to `0x580a5f`, maybe with a separate PS2-compatibility part:
-       `NuScratch*`, `vpDmaTag_*`, hardware features)
-     - `d3dCalls.cpp` (`0x580a60`–`0x5858c2`; certain to `0x581900`, then by string order:
-       the `PCDISPLAY` methods and `PCEFFECT`)
-     - `nudebug_pc.cpp`
-     - an NVIDIA control-panel reporter
-     - an old HLSL text generator
-     - the shader manager and object files
-     - the shader builder (`shader_*.cpp`, as saga-pc names them; ours is under
-       `../nu2api/shaderBuilder`)
-     Also there: statically linked code (MSVC STL `std::string`/`vector`, a CPUID helper),
-     DirectInput's `c_dfDI*` data in `.text` (`0x587e00`–`0x5898b0`) and 13 import thunks.
-   - Done, D: `0x594060`–`0x5b4a34`, 421 rows (91 certain, 171 likely, 159 guess; 362 PS2
-     names). Apart from one shader-builder function and three d3dx9 thunks at the end, it
-     isn't PC layer. It holds the cross-platform game API: `radarmap` (`0x594210`–
-     `0x5971d0`) and the DynoSDK physics engine (`0x597290`–`0x5b4a22`: DynoScene,
-     RigidBody, the geoms, contact manifolds, Gjk/EPA, joints, Agent, Platform). It's
-     named from the vtables (PC slot k = PS2 `vtable[k+1]`) and
-     `DynoScene::InitManifoldTable`. Decompile it as `gameapi/DynoSDK` and
-     `gameapi/radarmap`. The matcher had swapped three create functions in
-     `orig/ps2proto/pc_names.csv`: `0x599a90` is `CreateBox`, `0x599bd0` `CreateSphere`,
-     `0x599d10` `CreateEllipseY`.
-   The PC naming pass is complete: 975 rows.
-2. The PC layer by file once named: `pcapi.cpp` (done), `d3dCalls.cpp`, `pc/nurndr.c` part 3
-   (`0x53aab0`–`0x53e3c8`, 46 functions, 8 done), `pc/nusound.cpp`, `pc/nustream.c`
-   (`0x544260`), `pc/nutex.c`, `pc/nugobj.c` and the PC side of nuhgobj
-   (`0x545010`–`0x5460df`).
-3. Then M3: `gameapi` in dependency order (`rtl`, `effects`, `vfx`, `charsys`, …). As of
-   2026-11-19 nearly all of `gameapi` is written (parallel workers, entries below); left:
-   the rest of DynoSDK (Island, joints, broadphase, DynoDraw, DynoEditor: a worker is on
-   it), `edrtlDraw*`, `cropToCircle2`, `edpartDrawCursor`, and the near-miss passes.
-4. M3's game code: the PS2's `Bionicle.ps2` objects (1,549 PC functions), in `src/game/`
-   (the `game` project; its `__FILE__` strings are `.\main.cpp`). Started 2026-11-19 with
-   `gamesys.cpp` and `support.cpp`; the first workers also check the project's flags
-   (`/Op`?). Biggest left: levelmgr (68 KB), player (41 KB), creature (40 KB),
-   gameaiscript (39 KB), frontend (38 KB), download (29 KB), GuiGame (28 KB).
+The naming pass and the writing pass are done: every function but `DrawDebugDraw` (6386 B,
+debug-only drawing) and a few folded or compiler-generated pieces has source, and the game
+plays with the default hook set. What's left is matching written code. As of 2026-11-27:
+5641/6818 functions (82.7%), 50.97% of bytes; the unmatched bytes are mostly in functions
+below 70%, and per-file deep dives have now covered the 35 largest files (entries below).
 
-Engine leftovers that aren't PC layer go with the near-miss passes: `nuanimv3.c`
-part 3 (the two players) and `0x54f480` (787 bytes, unplaced).
-
-Near-miss passes come after these, or when an entry stalls.
+1. **Waiting for Chris:** branch `fix/parsebegin-windows` fixes `fnParseBegin`'s window
+   types 8-10 (a real bug: `GUIWindow::FindChild` recursed forever when ours ran) but lowers
+   that mismatching function 61.17% to 60.61%, which the no-regressions rule doesn't allow
+   without an OK.
+2. **What still yields:** finisher passes over the 95-99.9% band with the newest
+   matching.md lessons (each exact one adds its whole size); `tools/difftriage.py`
+   candidates (few structural differences); deep dives into the remaining smaller files
+   (`nusound.cpp`, `part.c`, `edgra.c`, `apitext.c`, `nuhgobj.c`, `edptl.c`...). Each deep dive
+   also smoke-tests its raised functions with `--also`: today that found five logic bugs.
+3. **Unsolved families** (a tooling idea or a new lesson would unlock many at once): which
+   `ret` a conditional jump is retargeted to (the five boss `*_ProcessConstraction`, ~1 KB);
+   a parameter loaded early into a register (`ShaderGenWriteHeader`/`WriteVertexShader`
+   99.8%, `FileLoadSingleEffectType`, the `*_TauntOpponent`s); which constant (0 or -1) MSVC
+   hoists into a register; deferred `add esp` placement; float sum term order (MSVC
+   canonicalises flat sums: only the tree shape steers it); a rotation of the same variables
+   among ebx/esi/edi/ebp that declaration order doesn't move.
+4. `DrawDebugDraw` `0x421ec0` (6386 B): the last stub, debug-only; write it when the passes
+   above stop yielding.
 
 Smoke test (done 2026-11-18): the hook test now plays into the first level
 (`docs/running.md`, gameplay smoke test). On its first run it found that the hooked build
@@ -3109,6 +3083,12 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] nu3d core deep dive, nuanimv3.c/nuhgobj.c/numtx.c/nuanimbuffer.c (a Sonnet worker):
+      `NuGHGLoad` exact (a local `VARIPTR buf`, written back to `opbuff` at the end);
+      `NuGHGFixupGobj` 34% to 42%, `NuAnimBuffEvaluate_3` 34% to 43% (an 8-aligned frame:
+      `__declspec(align(8))` on a local; 3459 calls with `--also`, the level renders). Left:
+      register rotations (`ANI_SimpleAni3PlayerV4Joint`, `ExtractAllNodeCurves`, `NuGHGFixup`,
+      `NuAnimBuffEvaluateX_3`) and the `NuMtxMul` family's term order (context-dependent).
 - [ ] gamemenu/help.cpp deep dive (a Sonnet worker): exact: `APIMenuDrawGameState` 44% (if/else
       colour blocks; one call per branch; `PULSE`), `PcPadMask` 78% (the field re-read per
       compare stops jump threading), `PcCtlMouseKeyUsed`. Raised: `UpdateMenu` 48% to 91%,
