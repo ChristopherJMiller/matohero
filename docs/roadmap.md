@@ -3109,6 +3109,27 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Near-miss pass 3 over 88.8-99.9% (a Sonnet worker; all 252 diffed and triaged, ~40
+      worked, mostly 91-98%): 7 exact: `CreateCutSceneInfo`, `CreateSceneInfo`,
+      `CreateCharacterInfo`, `CreateCutInfo` (the four allocators: `MemPtr->intaddr +=
+      sizeof(X)`; `CutInfo()` `__forceinline`), `SquiggleMgr::Add`, `loadsaveCallEachFrame`,
+      `SoundManager::MusicChangeRequired`. Effective: `CpuDetectFeatures`, `GUIMaker::DrawChar`
+      (an immediate `0x800000` named `NuSound3VolumeTable[52]`), `LevelManager::ProcessMagnet`
+      (a static's guard flag), calls to folded `NuMtxCopy`/`CalcPoiMtx` copies
+      (`NewStatusBoss3D::Render`, `DrawLoadingPiraka`, `DynDebris::Init`, `RigidBody::Reset`...),
+      vftable/ICF names (`GUIWindow`'s copy constructor, `GuiDataBank::GuiDataBank`,
+      `GUIQueryList::NewQuery`). `AIScriptCopyState` 21%: the original inlines `AIScriptAlloc`
+      for its two fixed-size allocations (a rewrite; it shifts `AIScriptBuildDerivedScript`).
+      Given up: `xEndCreature` 98%, `Squiggle::Init` 98%, `RigidMass::SetBoxInertia` 96%,
+      `NuMtxPreRotateX`/`NuMtxRotateX`, `NuRndrLineRect2di` 98%, `CreateFogEdMenu` 97%,
+      `edrtlBurnoutFileLoad` 96%, `Profile::MemStateReadPending` 95%, `CreatureManager::Reset`
+      92%, `GUIMaker::SetVirtualDisplaySize` 94%, `RigidBody::SetTransform` 95%,
+      `AmbSfxMgr`/`DayNightStuff::FindSplines` 94%, `ShootableResetDrawPos`,
+      `NuSpecialSetVisibility`, `FaceInfo::Process`, `Action_GoToLevelPath`,
+      `Action_RequestPirCutScene`, `NewStatusLegoCount::Process`, `GenerateDynamicEllipse`,
+      `DebrisRenderToTarget`, `VFX_LoadData`, `ProcessInputs`, `CalcFrameTimes`,
+      `GUI_DrawTempNeedle`, `BoxGeom::GetMinMax`, `cbPtlGSortMenu`,
+      `eduicbRenderSelWithClipColour`. Not worked: most of the 89-92% tail.
 - [ ] nu2api render part 5 (a Sonnet worker): `RndrDebugLine` `0x5332d0` exact (out of line,
       `__declspec(noinline)`; `RndrOSphere` now effective, `RndrOSquare` 93%). Written, run
       with `--also` (the level renders; `NuCameraClipTestExtents` 223,679 calls,

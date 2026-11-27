@@ -216,6 +216,17 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A bump allocator's `MemPtr->intaddr += sizeof(X)` gives the original's `mov ecx, esi; add
+  ecx, N`; `s8 = (char *)obj + N` gives `lea`** (`CreateCutSceneInfo` and its three siblings,
+  41-93% to exact). Constructors inlined behind `lea; cmp; je` this-checks are
+  `if (obj != NULL) { new (obj) T; p = obj; }` (`CreateCutInfo` 27% to exact).
+- **A `do/while` over an `int &` counter gives `lea eax, [ecx+1]`; the original's `inc ecx;
+  mov eax, ecx` is a plain `for`** (`SquiggleMgr::Add`).
+- **When the loop-skip branch jumps straight to `ret` past a store after the loop, the store
+  is inside the guard: `if (n > 0) { do {...} while (...); store; }`**
+  (`loadsaveCallEachFrame`).
+- **A trailing `return 0` shared with an early-out is `if (ok) { return expr; } return 0;`**;
+  `if (!ok) return 0;` first duplicates the epilogue (`SoundManager::MusicChangeRequired`).
 - **A block the original inlines in several functions wants a `static __forceinline` helper**;
   plain `__inline` stayed a call (`NuRndrBurstObjEnd` 19% to 92%). Not everywhere: the same
   helper in `NuRndrQueueGobj` made it worse, so keep each caller's own shape.
