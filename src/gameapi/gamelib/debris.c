@@ -377,9 +377,9 @@ uv1deb *GenDebIndex(debkeydatatype *current_deb_key, debinftype *debinfo, float 
         } else {
             newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
         }
-        i++;
         current_deb_key->pointer++;
         *newdeb = *deb;
+        i++;
         newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
@@ -519,9 +519,9 @@ uv1deb *GenDebIndexRadialRotor(debkeydatatype *current_deb_key, debinftype *debi
             current_deb_key->pointer = 0;
         }
         newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
-        i++;
         current_deb_key->pointer++;
         *newdeb = *deb;
+        i++;
         newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
@@ -2193,9 +2193,9 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
         } else {
             newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
         }
-        i++;
         current_deb_key->pointer++;
         *newdeb = *deb;
+        i++;
         newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
@@ -2596,7 +2596,7 @@ void DebReAlloc2(debkeydatatype *debkey) {
     int i;
     int j;
     int chunks;
-    int notpanel;
+    int panel;
 
     dt = debtab[debkey->type];
     diff = debkey->reqcount - debkey->count;
@@ -2605,7 +2605,7 @@ void DebReAlloc2(debkeydatatype *debkey) {
     }
     if (diff > 0) {
         if (dt->mat == 7) {
-            if (debrischunksglass <= freedebchkptrg + diff) {
+            if (freedebchkptrg + diff >= debrischunksglass) {
                 return;
             }
             for (i = 0; i < diff; i++) {
@@ -2638,7 +2638,7 @@ void DebReAlloc2(debkeydatatype *debkey) {
             freedebchkptrg += diff;
             chunks = debkey->count;
         } else {
-            if (debrischunks <= freedebchkptr + diff) {
+            if (freedebchkptr + diff >= debrischunks) {
                 return;
             }
             for (i = 0; i < diff; i++) {
@@ -2673,7 +2673,7 @@ void DebReAlloc2(debkeydatatype *debkey) {
         }
     } else {
         i = diff;
-        if ((debrischunks + debrischunksglass) * 2 < freechunkcontrolsptr - diff) {
+        if (freechunkcontrolsptr - diff > (debrischunks + debrischunksglass) * 2) {
             return;
         }
         for (; i < 0; i++) {
@@ -2683,17 +2683,18 @@ void DebReAlloc2(debkeydatatype *debkey) {
             } else {
                 freechunkcontrols[freechunkcontrolsptr]->action = DEBRIS_CHUNK_CONTROL_FREE;
             }
-            notpanel = dt->drawflag != 4;
-            if (notpanel) {
-                freechunkcontrols[freechunkcontrolsptr]->time =
-                    (float)debtab[debkey->type]->numghosts * debtab[debkey->type]->ghosttime +
-                    debtab[debkey->type]->etime + globaltime;
-            } else {
+            if (dt->drawflag == 4) {
                 freechunkcontrols[freechunkcontrolsptr]->time =
                     (float)debtab[debkey->type]->numghosts * debtab[debkey->type]->ghosttime +
                     debtab[debkey->type]->etime + panelglobaltime;
+                panel = 1;
+            } else {
+                freechunkcontrols[freechunkcontrolsptr]->time =
+                    (float)debtab[debkey->type]->numghosts * debtab[debkey->type]->ghosttime +
+                    debtab[debkey->type]->etime + globaltime;
+                panel = 0;
             }
-            AddChunkControlToStack(freechunkcontrols[freechunkcontrolsptr], &debris_chunk_control_stack[!notpanel]);
+            AddChunkControlToStack(freechunkcontrols[freechunkcontrolsptr], &debris_chunk_control_stack[panel]);
             freechunkcontrolsptr++;
         }
         if (diff == -debkey->count) {
@@ -2981,10 +2982,7 @@ void AddDebrisEffect(int *keyptr, int type, float x, float y, float z) {
             debkeydata[key].birth = whichtime;
             debkeydata[key].created = 1;
             debkeydata[key].user_data.voidptr = NULL;
-            if (debkeydata[key].offtime < whichtime) {
-                whichtime = debkeydata[key].offtime;
-            }
-            debkeydata[key].lastpart = whichtime;
+            debkeydata[key].lastpart = debkeydata[key].offtime < whichtime ? debkeydata[key].offtime : whichtime;
             debkeydata[key].delay = 0;
             switch (debinfo->mat) {
             case 2:
@@ -3305,7 +3303,30 @@ void DebrisProcessGeneration(void) {
                             break;
                         }
                         timeoff = 0.0f;
-                        if (current_deb_key->ontime < current_deb_key->offtime) {
+                        if (current_deb_key->ontime >= current_deb_key->offtime) {
+                            current_deb_key->offtime =
+                                NuRandFloatSeeded(&debrisseed) * debinfo->ival_on_ran + debinfo->ival_on +
+                                current_deb_key->ontime;
+                            if (current_deb_key->instances > 0 && --current_deb_key->instances == 0) {
+                                key = current_deb_key->index;
+                                DebFree(&key);
+                                current_deb_key->sounds = 0;
+                                nextemit = nextemit + 99999.0f;
+                            }
+                            if (current_deb_key->instances < 0 && ++current_deb_key->instances == 0) {
+                                current_deb_key->status = 0;
+                                current_deb_key->active = 0;
+                            }
+                            if (current_deb_key->sounds != 0 && current_deb_key->active != 0 &&
+                                current_deb_key->camdist < localsoundcutoff) {
+                                for (i = 0; i < 4; i++) {
+                                    if (debinfo->sounds[i].id != -1 && debinfo->sounds[i].type == 1) {
+                                        PlaySfxByIdEx(debinfo->sounds[i].id, (NUVEC *)&current_deb_key->x,
+                                                      localvolmul, 1.0f);
+                                    }
+                                }
+                            }
+                        } else {
                             current_deb_key->prev_ontime = current_deb_key->ontime;
                             timeoff = NuRandFloatSeeded(&debrisseed) * debinfo->ival_off_ran + debinfo->ival_off;
                             current_deb_key->ontime = timeoff + current_deb_key->offtime;
@@ -3321,33 +3342,12 @@ void DebrisProcessGeneration(void) {
                                     }
                                 }
                             }
-                        } else {
-                            current_deb_key->offtime =
-                                NuRandFloatSeeded(&debrisseed) * debinfo->ival_on_ran + debinfo->ival_on +
-                                current_deb_key->ontime;
-                            if (current_deb_key->instances > 0 && --current_deb_key->instances == 0) {
-                                key = current_deb_key->index;
-                                DebFree(&key);
-                                current_deb_key->sounds = 0;
-                                nextemit = nextemit + 0.04f;
-                            }
-                            if (current_deb_key->instances < 0 && ++current_deb_key->instances == 0) {
-                                current_deb_key->status = 0;
-                                current_deb_key->active = 0;
-                            }
-                            if (current_deb_key->sounds != 0 && current_deb_key->active != 0 &&
-                                current_deb_key->camdist < localsoundcutoff) {
-                                for (i = 0; i < 4; i++) {
-                                    if (debinfo->sounds[i].id != -1 && debinfo->sounds[i].type == 1) {
-                                        PlaySfxByIdEx(debinfo->sounds[i].id, (NUVEC *)&current_deb_key->x,
-                                                      localvolmul, 1.0f);
-                                    }
-                                }
-                            }
                         }
                     } while (nextemit > current_deb_key->offtime);
                 }
-                if (timeoff <= 0.0f) {
+                if (timeoff > 0.0f) {
+                    nextemit = timeoff + nextemit;
+                } else {
                     if (current_deb_key->count > 0 && current_deb_key->active != 0) {
                         deb = current_deb_key->genptr(current_deb_key, debinfo, nextemit);
                         if (debinfo->numspheres != 0 && iterations == 1 && deb != NULL) {
@@ -3362,8 +3362,6 @@ void DebrisProcessGeneration(void) {
                             }
                         }
                     }
-                } else {
-                    nextemit = timeoff + nextemit;
                 }
                 current_deb_key->lastpart = nextemit;
                 nextemit = emitival + nextemit;
@@ -3426,7 +3424,7 @@ void DebrisDraw(int pause, int which) {
     NUMTX mtx;
     int j;
     NUVEC tv;
-    int drawflag;
+    volatile int drawflag;
     int varkeyflag;
     debinftype *dt;
     debkeydatatype *dk;
@@ -3435,18 +3433,19 @@ void DebrisDraw(int pause, int which) {
     int renderedDebrisThisPass;
     float ltime;
     float dist;
+    volatile int pass;
 
-    renderedDebrisThisPass = 0;
-    drawflag = which;
+    pass = which;
+    renderedDebrisThisPass = varkeyflag = 0;
     if (which == 4) {
-        which = drawflag;
+        which = pass;
     }
+    // STRING: BIONICLE 0x5dae30
     _NuTimeBarSlotBegin(0, 12, "deb");
     DebMat[7]->tid = debris_rt;
     ChunkToRender = ParticleChunkRenderStack[which];
     if (ChunkToRender != NULL) {
         do {
-            varkeyflag = 0;
             if (ChunkToRender->chunk.pointer == NULL) {
                 goto next_chunk;
             }
@@ -3465,33 +3464,17 @@ void DebrisDraw(int pause, int which) {
                 }
             }
             drawflag = 1;
-            if (dk == NULL) {
-                if (dt->drawcutoff > 0.0f && dt->repeatflag == 0) {
-                    if (CutoffCameraVec == NULL) {
-                        dist = 0.0f;
-                    } else {
-                        dist = NuVecDist((NUVEC *)&ChunkToRender->x, CutoffCameraVec, NULL);
-                    }
-                    if (dist > dt->drawcutoff) {
-                        goto next_chunk;
-                    }
-                }
-                mtx = ChunkToRender->rotmtx;
-                tv.x = ChunkToRender->x;
-                tv.y = ChunkToRender->y;
-                tv.z = ChunkToRender->z;
-            } else {
+            if (dk != NULL) {
                 for (j = 0; j < 8; j++) {
                     if (dt->variable_key[j] != -1 && &debkeydata[dt->variable_key[j]] == dk) {
                         varkeyflag = 1;
-                        break;
+                        goto keyed;
                     }
                 }
-                if (j == 8) {
-                    if (dt->drawcutoff > 0.0f && dt->repeatflag == 0 && dt->drawcutoff < dk->camdist) {
-                        drawflag = 0;
-                    }
+                if (dt->drawcutoff > 0.0f && dt->repeatflag == 0 && dk->camdist > dt->drawcutoff) {
+                    drawflag = 0;
                 }
+            keyed:
                 if (dk->drawflag == 0) {
                     drawflag = 0;
                 }
@@ -3534,16 +3517,31 @@ void DebrisDraw(int pause, int which) {
                 tv.x = dk->x;
                 tv.y = dk->y;
                 tv.z = dk->z;
+            } else {
+                if (dt->drawcutoff > 0.0f && dt->repeatflag == 0) {
+                    if (CutoffCameraVec == NULL) {
+                        dist = 0.0f;
+                    } else {
+                        dist = NuVecDist((NUVEC *)&ChunkToRender->x, CutoffCameraVec, NULL);
+                    }
+                    if (dist > dt->drawcutoff) {
+                        goto next_chunk;
+                    }
+                }
+                mtx = ChunkToRender->rotmtx;
+                tv.x = ChunkToRender->x;
+                tv.y = ChunkToRender->y;
+                tv.z = ChunkToRender->z;
             }
             renderedDebrisThisPass = 1;
             NuMtxTranslate(&mtx, &tv);
             if (which == 4) {
-                NuMtxMulH(&mtx, &mtx, NuCameraGetMtx());
-                dt->timeused = panelglobaltime;
+                NuMtxMulVU0(&mtx, &mtx, NuCameraGetMtx());
                 ltime = renderpanelglobaltime;
+                dt->timeused = panelglobaltime;
             } else {
-                dt->timeused = globaltime;
                 ltime = renderglobaltime;
+                dt->timeused = globaltime;
             }
             if (dt->mat == 7) {
                 NuPartDrawChunk(ChunkToRender->chunk.pointer, (PartHeader *)ChunkToRender->debinfo->DmaDebTypePointer,
@@ -3561,6 +3559,7 @@ void DebrisDraw(int pause, int which) {
             }
         next_chunk:
             ChunkToRender = ChunkToRender->next;
+            varkeyflag = 0;
         } while (ChunkToRender != NULL);
         if (renderedDebrisThisPass) {
             debris_draw_toggle = debris_draw_toggle == 0;
