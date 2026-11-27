@@ -1,5 +1,114 @@
+#include <string.h>
+extern "C" {
+#include "numtl.h"
+}
+#include "nushader.h"
+
 /* The key a shader is cached under (names after opensagadev/saga-pc's nushaderkey.cpp,
  * written from our own assembly). */
+
+
+/* The key is the bytes of what the description has that selects a shader, written out one
+ * byte at a time (the original serialises each word so the key doesn't depend on the
+ * platform's byte order). */
+static __inline void PutInt(unsigned char *p, int v) {
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+    p[2] = (unsigned char)(v >> 16);
+    p[3] = (unsigned char)(v >> 24);
+}
+
+static __inline void PutFloat(unsigned char *p, float v) {
+    union {
+        float f;
+        unsigned int u;
+    } c;
+
+    c.f = v;
+    p[0] = (unsigned char)c.u;
+    p[1] = (unsigned char)(c.u >> 8);
+    p[2] = (unsigned char)(c.u >> 16);
+    p[3] = (unsigned char)(c.u >> 24);
+}
+
+#define DESC_BYTE(d, off) (((unsigned char *)(d))[off])
+#define DESC_INT(d, off) (*(int *)((unsigned char *)(d) + (off)))
+#define DESC_FLOAT(d, off) (*(float *)((unsigned char *)(d) + (off)))
+
+/* The key for a filter view: the high 16 bits are the CRC of the key bytes backwards, the
+ * low 16 the CRC forwards. */
+// FUNCTION: BIONICLE 0x58cd40
+void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIEW *filter) {
+    unsigned char k[0x91];
+    NUSHADERMTLDESC *desc;
+    int i;
+
+    desc = filter->desc;
+    memset(k, 0, sizeof(k));
+    k[0xc] = 1;
+    if (filter->stage == 0 && desc->bits.group_b) {
+        k[0x18] = (DESC_BYTE(desc, 0x47) != 0) + 1;
+    } else {
+        k[0x18] = 0;
+    }
+    PutInt(&k[0], filter->flags);
+    PutInt(&k[8], filter->stage == 0 ? (int)(desc->flags & 0xfffffe3f) : 0x1000);
+    PutInt(&k[4], filter->GetVertexFlags());
+    if (filter->stage == 0 && (filter->desc->flags & 1 || (filter->desc->flags >> 1 & 1))) {
+        k[0xd] = DESC_BYTE(desc, 0xa9);
+    } else {
+        k[0xd] = 0;
+    }
+    if (filter->stage == 0 && filter->parameter < DESC_INT(desc, 0x48)) {
+        k[0xe] = DESC_BYTE(desc, 0xaa);
+    } else {
+        k[0xe] = 0;
+    }
+    k[0xf] = filter->HasDiffuse(0) != 0;
+    k[0x10] = filter->HasDiffuse(1) ? DESC_BYTE(desc, 0xab) : 0;
+    k[0x11] = filter->HasDiffuse(2) ? DESC_BYTE(desc, 0xac) : 0;
+    k[0x12] = filter->HasDiffuse(3) ? DESC_BYTE(desc, 0xad) : 0;
+    if (filter->stage == 0 && ((filter->desc->flags >> 13 & 1) || (filter->desc->flags >> 14 & 1))) {
+        k[0x13] = DESC_BYTE(desc, 0xae);
+    } else {
+        k[0x13] = 0;
+    }
+    k[0x14] = filter->HasLayer(1) ? DESC_BYTE(desc, 0x44) : 0;
+    k[0x15] = filter->HasLayer(2) ? DESC_BYTE(desc, 0x45) : 0;
+    k[0x16] = filter->HasLayer(3) ? DESC_BYTE(desc, 0x46) : 0;
+    if (desc->layer_tid[0] == -1 && desc->layer_tid[1] == -1 && desc->layer_tid[2] == -1 &&
+        desc->layer_tid[3] == -1) {
+        k[0x17] = 0;
+    } else {
+        k[0x17] = 1;
+    }
+    if (filter->flags >> 6 & 1) {
+        for (i = 0; i < 4; i++) {
+            PutInt(&k[0x19], DESC_INT(desc, 0x14 + i * 4));
+            PutFloat(&k[0x29 + i * 4], DESC_FLOAT(desc, 0x24 + i * 4));
+            PutFloat(&k[0x39 + i * 4], DESC_FLOAT(desc, 0x34 + i * 4));
+        }
+        PutFloat(&k[0x49], DESC_FLOAT(desc, 0x60));
+        PutFloat(&k[0x4d], DESC_FLOAT(desc, 0x64));
+        for (i = 0; i < 4; i++) {
+            PutInt(&k[0x51 + i * 4], DESC_INT(desc, 0x68 + i * 4));
+        }
+        for (i = 0; i < 12; i++) {
+            PutFloat(&k[0x61 + i * 4], DESC_FLOAT(desc, 0x78 + i * 4));
+        }
+    }
+    *key = (Crc16Reverse(k, 0x91) << 16);
+    *key |= Crc16(k, 0x91) & 0xffff;
+}
+
+/* The key for a description as the shader cache asks for it. */
+// FUNCTION: BIONICLE 0x58d510
+void NuShaderObjectKeyGenerate4(unsigned int *key, NUSHADERMTLDESC *desc, int material, unsigned int flags, int parameter) {
+    PC_SHADER_MATERIAL_FILTER_VIEW filter;
+
+    filter.Initialize(desc, material, flags, parameter);
+    NuShaderObjectKeyGenerate3(key, &filter);
+}
 
 /* The CRC-16 table (poly 0x1021), filled by Crc16TableInit at startup. */
 // GLOBAL: BIONICLE 0x3532e28

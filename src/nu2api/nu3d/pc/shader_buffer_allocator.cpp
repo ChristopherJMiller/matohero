@@ -33,12 +33,11 @@ void VirtualStackAllocator::Reset(char *block, int size) {
 }
 
 // FUNCTION: BIONICLE 0x58d5c0
-VirtualStackAllocator *VirtualStackAllocator::Init(char *block, int size) {
+VirtualStackAllocator::VirtualStackAllocator(char *block, int size) {
     top = block;
     base = block;
     owned = false;
     end = block + size;
-    return this;
 }
 
 // FUNCTION: BIONICLE 0x58d5e0

@@ -175,8 +175,57 @@ typedef struct nushaderlayeranim_s {
     float sv;
 } NUSHADERLAYERANIM;
 
+/* The bit fields of a shader description's first word (names ours: they are what the shader
+ * cache's filter view tests; layers 1 to 3 have a flag each, layer 0 has the inverse). */
+typedef struct NUSHADERDESCFLAGS {
+    unsigned int blend : 1;
+    unsigned int b1 : 1;
+    unsigned int b2 : 1;
+    unsigned int b3 : 1;
+    unsigned int b4 : 1;
+    unsigned int b5 : 1;
+    unsigned int layer1 : 1;
+    unsigned int layer2 : 1;
+    unsigned int layer3 : 1;
+    unsigned int b9 : 1;
+    unsigned int b10 : 1;
+    unsigned int b11 : 1;
+    unsigned int b12 : 1;
+    unsigned int b13 : 1;
+    unsigned int b14 : 1;
+    unsigned int no_layer0 : 1;
+    unsigned int b16 : 1;
+    unsigned int b17 : 1;
+    unsigned int b18 : 1;
+    unsigned int extra_pass : 1;
+    unsigned int f20 : 12;
+} NUSHADERDESCFLAGS;
+
+/* The bit fields of unknown_100 (names ours): the vertex format features the shader needs. */
+typedef struct NUSHADERDESCBITS {
+    unsigned int f0 : 2;
+    unsigned int group_a : 2;
+    unsigned int f4 : 2;
+    unsigned int group_b : 2;
+    unsigned int f8 : 1;
+    unsigned int uvsets : 2;
+    unsigned int f11 : 5;
+    unsigned int skin0 : 1;
+    unsigned int skin1 : 1;
+    unsigned int plain : 1;
+    unsigned int f19 : 1;
+    unsigned int f20 : 2;
+    unsigned int skin_alt : 1;
+    unsigned int f23 : 1;
+    unsigned int f24 : 1;
+    unsigned int f25 : 7;
+} NUSHADERDESCBITS;
+
 typedef struct nushadermtldesc_s {
-    unsigned int flags;
+    union {
+        unsigned int flags;
+        NUSHADERDESCFLAGS fb;
+    };
     int unknown_004;
     int unknown_008[3];
     unsigned int unknown_014;
@@ -191,7 +240,10 @@ typedef struct nushadermtldesc_s {
     int unknown_0ac[(0xd0 - 0xac) / 4];
     int layer_tid[4]; /* -1 for an unused layer (names ours) */
     float layer_uv[4][2]; /* each layer's UV offset, animated by NuMtlAnimate */
-    unsigned int unknown_100; /* bits */
+    union {
+        unsigned int unknown_100; /* bits */
+        NUSHADERDESCBITS bits;
+    };
     int unknown_104;
     union {
         NUSHADERLAYERANIM layer[4];

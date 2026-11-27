@@ -6,26 +6,50 @@ extern "C" {
 /* The shader cache's view of a material's shader description (names after saga-pc's
  * PC_SHADER_MATERIAL_FILTER_VIEW; written from our own assembly). */
 
+/* The description's bit fields read through inline accessors (the original's shift-and-test
+ * code for them; a bit read directly in a condition is a plain test of the mask). */
+static __inline bool IsPlain(const NUSHADERDESCBITS &b) {
+    return b.plain;
+}
+static __inline int IsExtraPass(const NUSHADERDESCFLAGS &b) {
+    return b.extra_pass;
+}
+static __inline bool IsF19(const NUSHADERDESCBITS &b) {
+    return b.f19;
+}
+static __inline bool IsF24(const NUSHADERDESCBITS &b) {
+    return b.f24;
+}
+static __inline bool IsSkin0(const NUSHADERDESCBITS &b) {
+    return b.skin0;
+}
+static __inline int HasUVSets(const NUSHADERDESCBITS &b, int n) {
+    int r;
+
+    r = (int)b.uvsets >= n;
+    return r;
+}
+
 /* True for the plain pass of a description with one of the flags in bits 6 and 7. */
 // FUNCTION: BIONICLE 0x58cd20
 int PC_SHADER_MATERIAL_FILTER_VIEW::HasNoVariantAndFlag(void) {
     if (stage != 0) {
         return 0;
     }
-    if ((desc->unknown_100 & 0xc0) == 0) {
-        return 0;
+    if (desc->bits.group_b) {
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 /* True if the vertex format has skin weights (bits 16 and 17) and the alternative skin
  * (bit 22). */
 // FUNCTION: BIONICLE 0x58dc30
 int PC_SHADER_MATERIAL_FILTER_VIEW::HasVertexSkinAlt(void) {
-    unsigned int f;
+    NUSHADERDESCBITS f;
 
-    f = desc->unknown_100;
-    if ((f & 0x30000) && (f & 0x400000)) {
+    f = desc->bits;
+    if ((f.skin0 || f.skin1) && f.skin_alt) {
         return 1;
     }
     return 0;
@@ -36,10 +60,10 @@ int PC_SHADER_MATERIAL_FILTER_VIEW::HasVertexSkinAlt(void) {
  * the shader needs from them. */
 // FUNCTION: BIONICLE 0x58dc50
 void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int material, unsigned int f, int param) {
-    int a;
-    int b;
-    int c;
     unsigned int extra;
+    int c;
+    int b;
+    int a;
 
     unknown_04 = material;
     parameter = param;
@@ -47,15 +71,9 @@ void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int
     flags = f;
     stage = f & 3;
     extra = f & 0x10;
-    a = 0;
-    if (stage != 0 && (((d->unknown_100 & 0xc) || (d->flags & 1)) && !((d->unknown_100 >> 18) & 1))) {
-        a = 1;
-    }
+    a = stage != 0 && (d->bits.group_a || d->fb.blend) && !IsPlain(d->bits);
     unknown_10 = a;
-    b = 0;
-    if ((f & 0x20) && !((d->unknown_100 >> 18) & 1)) {
-        b = 1;
-    }
+    b = (f & 0x20) && !IsPlain(d->bits);
     c = stage == 0;
     unknown_14 = b;
     unknown_18 = c;
@@ -64,7 +82,7 @@ void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int
     }
     unknown_18 = c;
     if (stage == 0) {
-        c = ((d->flags >> 19) & 1) ? 2 : c;
+        c = IsExtraPass(d->fb) ? 2 : c;
     }
     unknown_18 = c;
     if (b) {
@@ -80,13 +98,16 @@ bool PC_SHADER_MATERIAL_FILTER_VIEW::HasLayer(int which) {
     if (stage == 0) {
         switch (which) {
         case 0:
-            return !((desc->flags >> 15) & 1);
+            return !desc->fb.no_layer0;
         case 1:
-            return (desc->flags & 0x40) && *((unsigned char *)desc + 0x44) != 0xff;
+            if (desc->fb.layer1 && *((unsigned char *)desc + 0x44) != 0xff) {
+                return 1;
+            }
+            return 0;
         case 2:
-            return (desc->flags & 0x80) && *((unsigned char *)desc + 0x45) != 0xff;
+            return (desc->fb.layer2 && *((unsigned char *)desc + 0x45) != 0xff) ? 1 : 0;
         case 3:
-            return (desc->flags & 0x100) && *((unsigned char *)desc + 0x46) != 0xff;
+            return (desc->fb.layer3 && *((unsigned char *)desc + 0x46) != 0xff) ? 1 : 0;
         }
     }
     return false;
@@ -114,36 +135,36 @@ bool PC_SHADER_MATERIAL_FILTER_VIEW::HasDiffuse(int which) {
 /* The vertex format flags the shader needs: one bit for each of the description's vertex
  * features, depending on the stage. */
 // FUNCTION: BIONICLE 0x58de10
-unsigned int PC_SHADER_MATERIAL_FILTER_VIEW::GetVertexFlags(void) {
-    unsigned int f;
-    unsigned int r;
-    unsigned int skin;
+int PC_SHADER_MATERIAL_FILTER_VIEW::GetVertexFlags(void) {
+    NUSHADERDESCBITS f;
+    int r;
+    int skin;
 
-    f = desc->unknown_100;
+    f = desc->bits;
     r = 0;
-    if ((f >> 18) & 1) {
+    if (IsPlain(f)) {
         r = 1;
     }
-    skin = (f >> 16) & 1;
-    if ((skin || (f & 0x20000)) && !(f & 0x400000)) {
+    skin = IsSkin0(f);
+    if ((skin || f.skin1) && !f.skin_alt) {
         r |= 2;
     }
-    if (stage == 0 && (int)((f >> 9) & 3) >= 1) {
+    if (stage == 0 && HasUVSets(f, 1)) {
         r |= 4;
     }
-    if (stage == 0 && (int)((f >> 9) & 3) >= 2) {
+    if (stage == 0 && HasUVSets(f, 2)) {
         r |= 8;
     }
-    if (stage == 0 && (int)((f >> 9) & 3) >= 3) {
+    if (stage == 0 && HasUVSets(f, 3)) {
         r |= 0x10;
     }
-    if (stage == 0 && (f & 0xc0)) {
+    if (stage == 0 && f.group_b) {
         r |= 0x20;
     }
-    if ((skin || (f & 0x20000)) && (f & 0x400000)) {
+    if ((skin || f.skin1) && f.skin_alt) {
         r |= 0x40;
     }
-    if ((f >> 19) & 1) {
+    if (IsF19(f)) {
         r |= 0x80;
     }
     if (unknown_10) {
@@ -152,10 +173,10 @@ unsigned int PC_SHADER_MATERIAL_FILTER_VIEW::GetVertexFlags(void) {
     if (stage == 0) {
         r |= 0x200;
     }
-    if ((f >> 24) & 1) {
+    if (IsF24(f)) {
         r |= 0x400;
     }
-    if (stage == 0 && (f & 0x30)) {
+    if (stage == 0 && f.f4) {
         r |= 0x800;
     }
     return r;

@@ -60,21 +60,36 @@ struct PCSHADEROBJECT {
     PC_SHADER_PARAMETER_ENTRY *active; /* the parameters the shader uses, chained by next */
     int unknown_638;
     int *unknown_63c; /* reference counted at +4 */
+
+    /* The shader cache's vector constructor and destructor run these (they call the
+     * NuShaderObjectCreate/Destroy below). */
+    PCSHADEROBJECT(void);
+    ~PCSHADEROBJECT(void);
 };
+
+void NuShaderObjectCreate(PCSHADEROBJECT *obj);
+void NuShaderObjectDestroy(PCSHADEROBJECT *obj);
 
 /* The shader cache the renderer asks for shaders (ShaderManagerHLSLPc's base; saga-pc calls
  * it a view): 400 shader objects, reference counted. A free slot has no users. */
+// VTABLE: BIONICLE 0x5ef7a0
 struct PC_SHADER_MANAGER_VIEW {
-    virtual void Destructor(unsigned int flags) = 0;
+    PC_SHADER_MANAGER_VIEW(void) {
+        current = NULL;
+        last_alloc = -1;
+    }
+    virtual ~PC_SHADER_MANAGER_VIEW(void);
     /* Builds the shader for a description into a slot; false if it can't. */
-    virtual bool CreateShader(int a, int b, int c, PCSHADEROBJECT *slot) = 0;
-    virtual void Unknown2(int a) = 0;
+    virtual bool CreateShader(int a, int b, int c, PCSHADEROBJECT *slot);
+    /* Clears the description's flags the shader model can't do (the original's name is not
+     * known; it is called with the description before the cache is searched). */
+    virtual void AdaptDescriptor(int desc);
 
     PCSHADEROBJECT slots[400];
     int last_alloc;
     PCSHADEROBJECT *current;
 
-    void DestroyShaders(void);
+    void DestroyShaders(void) throw();
     PCSHADEROBJECT *AllocateSlot(void);
     PCSHADEROBJECT *FindOrCreateShader(int a, int b, int c);
 };
@@ -87,7 +102,7 @@ struct nushadermtldesc_s;
 struct PC_SHADER_MATERIAL_FILTER_VIEW {
     struct nushadermtldesc_s *desc;
     int unknown_04; /* the material */
-    unsigned int flags; /* as passed to Initialize: bits 0-1 stage, 4 and 5 */
+    int flags; /* as passed to Initialize: bits 0-1 stage, 4 and 5 */
     int stage;          /* flags & 3 */
     int unknown_10;
     int unknown_14;
@@ -99,10 +114,18 @@ struct PC_SHADER_MATERIAL_FILTER_VIEW {
     void Initialize(struct nushadermtldesc_s *d, int material, unsigned int f, int param);
     bool HasLayer(int which);
     bool HasDiffuse(int which);
-    unsigned int GetVertexFlags(void);
+    int GetVertexFlags(void);
 };
 
 extern PCSHADERSEMANTIC pc_shader_semantics[98];
+
+/* nushaderkey.cpp: the 32 bit key a shader is cached under (the CRC-16 of its description's
+ * relevant fields, backwards and forwards). */
+void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIEW *filter);
+void NuShaderObjectKeyGenerate4(unsigned int *key, struct nushadermtldesc_s *desc, int material, unsigned int flags,
+                                int parameter);
+int Crc16(const unsigned char *data, int length);
+int Crc16Reverse(const unsigned char *data, int length);
 
 void NuShaderObjectUnInit(PCSHADEROBJECT *obj);
 void PCShaderBind(PCSHADEROBJECT *obj);
@@ -119,7 +142,7 @@ struct VirtualStackAllocator {
     VirtualStackAllocator(VirtualStackAllocator &parent, int size);
     ~VirtualStackAllocator(void);
     void Reset(char *block, int size);
-    VirtualStackAllocator *Init(char *block, int size);
+    VirtualStackAllocator(char *block, int size);
 };
 
 struct ShaderCompilerBufferAllocator {
@@ -136,6 +159,8 @@ struct ShaderCompilerBufferAllocator {
     void WriteBytes(int offset, const char *data, int n);
     void AppendText(const char *text);
     void AppendInt(int value);
+    /* Frees the buffer whether or not this owns it, then destructs. */
+    void Release(void);
 };
 
 #endif

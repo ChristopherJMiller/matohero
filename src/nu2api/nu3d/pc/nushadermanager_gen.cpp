@@ -7,14 +7,11 @@ extern "C" {
 /* The shader cache's front end (names after opensagadev/saga-pc's nushadermanager_gen.cpp,
  * written from our own assembly). */
 
-/* Builds the key a material description's shader is cached under (nushaderkey.cpp). */
-void NuShaderObjectKeyGenerate4(int *key, int a, int b, int c, int d);
-
 // GLOBAL: BIONICLE 0x3532c10
 PC_SHADER_MANAGER_VIEW *pc_shader_manager;
 
 // FUNCTION: BIONICLE 0x58b8c0
-void PC_SHADER_MANAGER_VIEW::DestroyShaders(void) {
+void PC_SHADER_MANAGER_VIEW::DestroyShaders(void) throw() {
     int i;
 
     for (i = 0; i < 400; i++) {
@@ -68,13 +65,13 @@ void NuShaderManagerSetCurrent(PCSHADEROBJECT *shader) {
 
 // FUNCTION: BIONICLE 0x58b9d0
 PCSHADEROBJECT *PC_SHADER_MANAGER_VIEW::FindOrCreateShader(int a, int b, int c) {
-    int key;
+    unsigned int key;
     PCSHADEROBJECT *slot;
     int i;
 
-    Unknown2(a);
+    AdaptDescriptor(a);
     key = 0;
-    NuShaderObjectKeyGenerate4(&key, a, b, c, 0);
+    NuShaderObjectKeyGenerate4(&key, (NUSHADERMTLDESC *)a, b, c, 0);
     for (i = 0; i < 400; i++) {
         if (key == slots[i].header.key) {
             slot = &slots[i];
