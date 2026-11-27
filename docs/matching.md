@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Out-of-line `VuVec` operators the original calls return `this` (`mov eax, ecx`): declare
+  them returning `VuVec &`, define them outside the class with their markers (an in-class
+  definition gets no report entry), and call through a member pointer where the original
+  calls** (`VuVec::operator+=`/`*=`, `PushVec::operator-=`; `TerrainCharacter::Move`).
+- **`fcomp; test ah, 5; jnp` is a reject-form `if (!(a < b || ...))`, not `a >= b`**
+  (`AddTerrSegmentsFromSpline`).
+- **Writing members through `VuVec *p = &member;` makes the compiler re-read them as the
+  original does** (`TerrainCharacter::SetRadius` 50% to 87%).
 - **Two functions with identical original code can have differently written sources: copy
   the better-scoring body** (`MtxMul` `0x452620` 63% to 88% from download.cpp's copy).
 - **A float `!=` stored into an int: `v |= (a == b) ? 0 : 1;`** (`rtlCmp` exact). **`x == 0 ?

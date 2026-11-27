@@ -3109,6 +3109,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] terrchar.cpp/creaturemgr.cpp deep dive (a Sonnet worker): exact: `VuVec::operator+=`
+      `0x4056e0` and `operator*=` `0x405660` (out of line in the original, returning `this`:
+      now `VuVec &`, defined after the class with their markers; `Move` calls them through
+      member pointers), `PushVec::operator-=` `0x405710` (returns `*this`). Raised:
+      `TerrainCharacter::SetRadius` 50% to 87%, `CreatureManager::ProcessPush` 84% to 92%,
+      `AddTerrSegmentsFromSpline` 28% to 42%, `Move` 38% to 40% (783 calls with `--also`; the
+      level renders), `ProcessLocatorLOS`. Left: `Move` (frame 0xb4 vs 0xa4),
+      `ManageAICreatures` 61% (frame 0x174 vs 0x1a4), `ProcessCreatureSFX` 17% (0x20 more
+      frame), `~CreatureManager`/`Reset` (the unrotated `while (head)`), `SimpleTerrCast`.
 - [ ] Weapon code/target.cpp deep dive (a Sonnet worker; none exact): `GenWeapon::ProcessFire`
       59% to 80% (it calls the out-of-line `VuVecMagOut` `0x48e980`; branch order),
       `MtxMul(2)` `0x452620` 63% to 88% (the same code as download.cpp's `MtxMul` `0x423b20`,
