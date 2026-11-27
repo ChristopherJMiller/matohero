@@ -1930,7 +1930,9 @@ static AIPATHCNX *GetNextConnection(AIPACKET *ai, int *dir) {
         }
         sroute = &ai->pathinfo.path->specialroutes[ai->current_route];
         nextcnx = NULL;
-        if (!(ai->pathinfo.path->nodes[goalix].routes & (1LL << ai->current_route))) {
+        if (ai->pathinfo.path->nodes[goalix].routes & (1LL << ai->current_route)) {
+            cnxix = sroute->routes[sroute->remap_full2reduced[fromix]][sroute->remap_full2reduced[goalix]];
+        } else {
             nearest = FLT_MAX;
             if (sroute->nexits == 0) {
                 return NULL;
@@ -1952,8 +1954,6 @@ static AIPATHCNX *GetNextConnection(AIPACKET *ai, int *dir) {
                 return NULL;
             }
             cnxix = sroute->routes[sroute->remap_full2reduced[fromix]][sroute->remap_full2reduced[nearestix]];
-        } else {
-            cnxix = sroute->routes[sroute->remap_full2reduced[fromix]][sroute->remap_full2reduced[goalix]];
         }
         if (cnxix < fromnode->ncnx) {
             nextcnx = fromnode->cnxs[cnxix];

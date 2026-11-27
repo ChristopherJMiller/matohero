@@ -56,15 +56,16 @@ const char *ShaderCompilerBase::CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *fi
     const char *result;
     int count;
     int start;
+    ShaderCompilerDictionary *d = &dict;
 
-    dict.ResetExpansionState();
-    dict.arena_a.top = dict.arena_a.base;
-    dict.program_count = 0;
-    Configure(filter, &dict);
-    dict.Expand((ShaderNode *)unknown_20c, NULL);
+    d->ResetExpansionState();
+    d->arena_a.top = d->arena_a.base;
+    d->program_count = 0;
+    Configure(filter, d);
+    d->Expand((ShaderNode *)unknown_20c, NULL);
     text.length = 0;
     if (!unknown_04) {
-        dict.EmitDeclarations(&text);
+        d->EmitDeclarations(&text);
         start = 0x5000 - text.length;
         out.WriteBytes(start, text.buffer, text.length);
         buf = &out;
@@ -79,9 +80,9 @@ const char *ShaderCompilerBase::CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *fi
         count = out.length - start;
     } else {
         // STRING: BIONICLE 0x5efe70
-        dict.AddDefinition("_SHADERBUILDER_DEBUG", NULL, 0);
-        dict.BindOutputBuffer(&text);
-        dict.Expand((ShaderNode *)unknown_20c, &text);
+        d->AddDefinition("_SHADERBUILDER_DEBUG", NULL, 0);
+        d->BindOutputBuffer(&text);
+        d->Expand((ShaderNode *)unknown_20c, &text);
         buf = &text;
         if (buf->length > 0 && buf->buffer[buf->length - 1] != 0) {
             if (buf->capacity < buf->length + 1) {

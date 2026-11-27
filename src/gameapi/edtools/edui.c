@@ -1561,15 +1561,16 @@ static int eduicbRenderSlider(EDUIMENU *menu, EDUIITEM *item, int x, int y, int 
     NuStrCpy(tmp, item->txt);
     NuStrCat(tmp, s->fmt);
     NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, tmp, s->actval);
+    y += h;
     if (s->val >= 0.0 && s->val <= 1.0) {
-        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)(x + 1)) << 4, (y + h) << 3,
-                      (int)((float)(w - 2) * s->val + (float)(x + 1)) << 4, (h + y + h) * 8 - 8,
+        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)(x + 1)) << 4, y << 3,
+                      (int)((float)(w - 2) * s->val + (float)(x + 1)) << 4, (h + y) * 8 - 8,
                       item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
-        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)x) << 4, (y + h) << 3,
-                      (int)((float)(w - 2) * s->val + (float)x) << 4, (h + y + h) * 8 - 8,
+        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)x) << 4, y << 3,
+                      (int)((float)(w - 2) * s->val + (float)x) << 4, (h + y) * 8 - 8,
                       item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
-        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)(x - 1)) << 4, (y + h) << 3,
-                      (int)((float)(w - 2) * s->val + (float)(x - 1)) << 4, (h + y + h) * 8 - 8,
+        NuRndrLine2di((int)((float)(w - 2) * s->val + (float)(x - 1)) << 4, y << 3,
+                      (int)((float)(w - 2) * s->val + (float)(x - 1)) << 4, (h + y) * 8 - 8,
                       item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
     }
     return h * 2;
@@ -1594,14 +1595,15 @@ static int eduicbRenderSliderInt(EDUIMENU *menu, EDUIITEM *item, int x, int y, i
     NuStrCpy(tmp, item->txt);
     NuStrCat(tmp, s->fmt);
     NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, tmp, (int)s->actval);
-    NuRndrLine2di((int)((float)w * s->val + (float)(x + 1)) << 4, (y + h) << 3,
-                  (int)((float)w * s->val + (float)(x + 1)) << 4, (h + y + h) * 8 - 8,
+    y += h;
+    NuRndrLine2di((int)((float)w * s->val + (float)(x + 1)) << 4, y << 3,
+                  (int)((float)w * s->val + (float)(x + 1)) << 4, (h + y) * 8 - 8,
                   item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)w * s->val + (float)x) << 4, (y + h) << 3,
-                  (int)((float)w * s->val + (float)x) << 4, (h + y + h) * 8 - 8,
+    NuRndrLine2di((int)((float)w * s->val + (float)x) << 4, y << 3,
+                  (int)((float)w * s->val + (float)x) << 4, (h + y) * 8 - 8,
                   item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)w * s->val + (float)(x - 1)) << 4, (y + h) << 3,
-                  (int)((float)w * s->val + (float)(x - 1)) << 4, (h + y + h) * 8 - 8,
+    NuRndrLine2di((int)((float)w * s->val + (float)(x - 1)) << 4, y << 3,
+                  (int)((float)w * s->val + (float)(x - 1)) << 4, (h + y) * 8 - 8,
                   item->attr.acol[item->highlight], uimtls[UIMTL_SOLID]);
     return h * 2;
 }

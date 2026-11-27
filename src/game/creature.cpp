@@ -1747,9 +1747,9 @@ void Creature::UpdateGlass() {
                 if (GlassMtl[i] != NULL) {
                     if (GlassAlpha < 1.0f) {
                         if (i == 0) {
-                            GlassAlpha = 1.0f / cdata->GlassFadeTime * FRAMETIME + GlassAlpha;
+                            GlassAlpha = (float)(1.0f / cdata->GlassFadeTime) * FRAMETIME + GlassAlpha;
                         }
-                        if (1.0f < GlassAlpha) {
+                        if (GlassAlpha > 1.0f) {
                             GlassAlpha = 1.0f;
                         }
                         GlassMtl[i]->alpha = GlassAlpha;
@@ -1764,7 +1764,7 @@ void Creature::UpdateGlass() {
         for (i = 0; i < 2; i++) {
             if (0.0f < GlassAlpha) {
                 if (i == 0) {
-                    GlassAlpha = GlassAlpha - 1.0f / cdata->GlassFadeTime * FRAMETIME;
+                    GlassAlpha = GlassAlpha - (float)(1.0f / cdata->GlassFadeTime) * FRAMETIME;
                 }
                 if (GlassMtl[i] != NULL) {
                     if (GlassAlpha > 0.0f) {
