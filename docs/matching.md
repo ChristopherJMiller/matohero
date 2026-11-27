@@ -216,6 +216,18 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A float constant the original loads from memory (`fmul dword ptr [<OFFSET>]` where ours
+  has an immediate) is a data global: annotate it (value from the exe) and use it**
+  (`RenderFootPrints` `0x604af0`, `ProcessComplexShadows`: 5 levelmgr functions exact).
+- **A call to `<OFFSET>` that looks empty can be a real `jmp` thunk to the folded empty
+  function: write it as a tail call in a file other than the empty function's**
+  (`NuOnlineAchievementAchieved` `0x56ca20`; `Profile::UpdateBionicleUnlocksAchievments`
+  exact).
+- **`mov [x], 0` beside stores of a zeroed `eax`: that store came before the `memset`**
+  (`NuFileExtInit`). **Three adjacent stores in doubt: try all six orders** (`NewCast`).
+- **Two locals sharing a slot in ours but not the original: assign the later one before the
+  earlier one's last use** (`SetOverrides`: `last_argc = argc` before `argv = ptr`).
+- **An unsolved three-term squared sum: try the inline `v.Dot(v)`** (`WaterArc::Process`).
 - **Switch case bodies are laid out in source order: read the order from the jump table's
   targets and write the cases that way** (`ToyResidentManager::ProcessCharAnim`,
   `toyMoveHit`: 83% to exact). Identical bodies written separately keep the jump table;

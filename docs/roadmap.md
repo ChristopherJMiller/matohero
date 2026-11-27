@@ -3109,6 +3109,33 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] 95-99.9% band, largest first (a Sonnet worker; all 106 diffed): 4 exact:
+      `Profile::UpdateBionicleUnlocksAchievments` (1982 B; its callee `0x56ca20` is a real
+      `NuOnlineAchievementAchieved`, a `jmp` to `NuEmptyFolded`, now in nuvideo.c),
+      `NewCast` (1434 B), `NuFileExtInit`, `OpenCmdFile` (60% to exact: an inlined `strlen`).
+      Raised: `SetOverrides` 95% to 99.5% (run with `--also` at boot), `ShaderGenWriteHeader`
+      99.8%, `WaterArc::Process` 98.9% (`ray.Dot(ray)` for the squared sums), `NuDatOpenEx`
+      98.6%. Effective: `GUIQueryList::NewQuery`, `PickupManager`'s constructor and
+      destructor (the folded `DynDebris::~DynDebris`), `WeaponResidentManager::LoadAll`,
+      `GUI_DrawMaskIcons`. Given up: `FileLoadSingleEffectType` 99.7%, `NuRainProcess` 97%,
+      `CreateKeyMenu` 97% (a `float` local makes reccmp lose the function), `RefreshUI`,
+      `CalcFrameTimes`, `FindNearestRTL`, `GuiDataBank::GuiDataBank` 99.7% (folded GUI list
+      vtables), `SplashDamage`, the GenDebIndex family (a float temp sharing the int's slot),
+      `VFX_LoadData`, `GUIMaker::DrawChar`, the five `*_ProcessConstraction`,
+      `ButtonWall::ProcessLinkUpWindow`. Not reached: `NuRndrQueueGobjEx`, `buildFrustrum`,
+      `NuGCutRigidCalcMtx`, `NuMtxAlignZ`, `SoundQueue::SoundQueue`, `GUIMaker::Render` and
+      the rest of the list's small end.
+- [ ] levelmgr.cpp deep dive (a Sonnet worker): no helper inlined in some callers and called
+      in others (all 69 call lists compared). Shared cause: float constants the original
+      reads from data globals (`5.0f` at `0x604af0`, `25.0f / 4.0f` from `0x604aa4`/
+      `0x604aa0`, `v111`): 5 exact: `GetCheckpointMtx`, `RenderFootPrints`,
+      `ProcessComplexShadows`, `ProcessFootPrints`, `InitSkydome`. Raised:
+      `GetReflectionMtx` 24% to 65% (`MTX_COPY`, `Pos.x > Min.x && Pos.x < Max.x`, the bound
+      arrays in locals; 391 calls with `--also`), `GetReflectionPos` 44% to 64%,
+      `ProcessContextMovement`, `AddEdgeCollisionToTerrSeg` (parameter order sets a static's
+      ecx/edx). Open: `AddProgressTask`'s inlined `GameProgress` constructor,
+      `DayNightStuff::Process` (a hidden 16-byte temp), `SetCurrentProgressPos` (a same-file
+      callee's register knowledge), copies from `DAT_00652cbc->Pos` (`add reg, 0x6e0` first).
 - [ ] aisys.c deep dive (a Sonnet worker): the original inlines `WithinConnection` four times
       into `AISysGetPathPos` and calls it elsewhere: a second `static __forceinline` copy took
       `AISysGetPathPos` 7% to 78% (~4.9 KB). Exact: `ResetAIMessageSys`,
