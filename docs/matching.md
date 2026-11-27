@@ -216,6 +216,11 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **Read an odd constant's value from the exe before assuming it**: a float in .rdata next
+  to a string can be a real constant (`DebrisProcessGeneration`'s `+ 99999.0f` at
+  `0x5dae34`; ours had `+ 0.04f`, a behaviour bug).
+- **A local stored, then reloaded around a compare, is `volatile`** (`DebrisDraw`'s `pass`);
+  a zero register the original stores from comes from a chained `a = b = 0;`.
 - **`c += NuStrLen("x="); f(c);` where the original adds in place (`add esi, eax; push esi`);
   `f(c + NuStrLen("x="))` gives `add eax, esi`** (`Action_SetEvent` 16% to exact; per site).
 - **A raw `push 0x5cxxxx` on the original's side is a string literal without a `// STRING:`

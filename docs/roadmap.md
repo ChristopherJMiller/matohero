@@ -3109,6 +3109,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] debris.c deep dive (a Sonnet worker; none exact): `DebrisDraw` 46% to 91% (it calls
+      `NuMtxMulVU0`, not `NuMtxMulH`; a missing `"deb"` STRING marker; a `volatile` pass
+      local), `DebrisProcessGeneration` 77% to 92% (bug fixed: out of instances, `nextemit`
+      gets `+ 99999.0f` (`0x5dae34`), not `+ 0.04f`), `DebReAlloc2` 86% to 91%,
+      `AddDebrisEffect`, `GenDebIndex` 95% to 97% and two siblings (the ghost loop's `i++`
+      after the struct copy). Run with `--also` (the level renders). Unsolved: the
+      GenDebIndex family's `(float)i` temp, which the original keeps in the dead `emittime`
+      argument slot; `GenDebIndexRadial`'s key/deb registers; whether the compiler keeps a
+      zero in a register (`DebrisDraw` vs `DebFree`, opposite ways).
 - [ ] gameaiscript.cpp deep dive (a Sonnet worker): 10 exact (`Action_SetEvent` 16% to exact,
       `Shockwave`, `SetVelocity`, `SetCollision`, `SetRadarBlip`, `ResetCutscene`,
       `SpecialObject`, `OverrideRunSpeed`, `SetOnHitFrequency`, `GetSpline`), ~40 raised
