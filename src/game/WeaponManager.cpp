@@ -832,9 +832,12 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
         }
         *(VuVec *)&Bullet->Mtx.m[2][0] = -Bullet->RayDir;
         NuVecCross((NUVEC *)&Bullet->Mtx.m[0][0], (NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0]);
-        NuVecNorm((NUVEC *)&Bullet->Mtx.m[0][0], (NUVEC *)&Bullet->Mtx.m[0][0]);
-        Bullet->Mtx.m[0][3] = 1.0f;
-        NuVecCross((NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0], (NUVEC *)&Bullet->Mtx.m[0][0]);
+        {
+            VuVec *Mx = (VuVec *)&Bullet->Mtx.m[0][0];
+            NuVecNorm((NUVEC *)Mx, (NUVEC *)Mx);
+            Mx->w = 1.0f;
+            NuVecCross((NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0], (NUVEC *)Mx);
+        }
         Bullet->Mtx.m[0][3] = 0.0f;
         Bullet->Mtx.m[1][3] = 0.0f;
         Bullet->Mtx.m[2][3] = 0.0f;
@@ -856,7 +859,7 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
                 } else {
                     VuVecScaleAccum(&NewPos, &Result.HitNormal, 0.01f);
                 }
-                fDot = Dir->Dot(Result.HitNormal);
+                fDot = Result.HitNormal.Dot(*Dir);
                 if (fDot < 0.0f) {
                     VuVecScaleAccum(Dir, &Result.HitNormal, BulletBounceBoost - fDot);
                     fMag = VuVecLength(Dir);
@@ -872,7 +875,10 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
             }
             Depth--;
         } while (Depth != 0 && C != 0);
-        if (Bullet->HitGroundTimer == 0.0f) {
+        if (Bullet->HitGroundTimer != 0.0f) {
+            Bullet->HitGroundTimer = FRAMETIME + Bullet->HitGroundTimer;
+            return C;
+        } else {
             if (Depth != BulletMaxBounces - 1) {
                 PlaySfxById(Bullet->Def->BounceSfx, (NUVEC *)&NewPos);
                 if (Result.HitNormal.y > 0.5f) {
@@ -881,9 +887,6 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
                     return C;
                 }
             }
-        } else {
-            Bullet->HitGroundTimer = FRAMETIME + Bullet->HitGroundTimer;
-            return C;
         }
     } else {
         ToFi = FRAMETIME * Bullet->Speed;

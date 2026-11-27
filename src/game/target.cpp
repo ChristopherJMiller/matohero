@@ -1345,10 +1345,12 @@ void TargetManager::Render(int Flags) {
                 RadiusX = Target->Radius;
                 RadiusY = Target->RadiusYScale;
                 if (Target->Min != NULL) {
-                    TargetMin = *Target->Min;
+                    VuVec t = *Target->Min;
+                    TargetMin = t;
                 }
                 if (Target->Max != NULL) {
-                    TargetMax = *Target->Max;
+                    VuVec t = *Target->Max;
+                    TargetMax = t;
                 }
             }
             if (Target->RadiusVec != NULL) {

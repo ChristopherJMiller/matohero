@@ -161,9 +161,9 @@ __declspec(noinline) inline void VuMtxAt::SetIdentityAt(VuVec &pos) {
     m[1][1] = 1.0f;
     m[2][3] = m[2][1] = m[2][0] = 0.0f;
     m[2][2] = 1.0f;
-    m[3][0] = pos.x;
-    m[3][1] = pos.y;
     m[3][2] = pos.z;
+    m[3][1] = pos.y;
+    m[3][0] = pos.x;
     m[3][3] = 1.0f;
 }
 

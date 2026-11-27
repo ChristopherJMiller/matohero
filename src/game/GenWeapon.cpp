@@ -267,8 +267,9 @@ void GenWeapon::LoadSfxForBullet(BULLETDEF *bullet) {
 
 // FUNCTION: BIONICLE 0x452f70
 int GenWeapon::AddPoiTrackingEffect(int fx_id, int type, int poi_id, int looping) {
-    int i;
     int empty_slot = -1;
+    int h;
+    int i;
 
     for (i = 0; i < 16; i++) {
         if (poiTrackingFx[i].poi_id == poi_id && poiTrackingFx[i].fx_id == fx_id) {
@@ -293,7 +294,8 @@ int GenWeapon::AddPoiTrackingEffect(int fx_id, int type, int poi_id, int looping
         poiTrackingFx[empty_slot].duration = 0;
         switch (type) {
         case 1:
-            poiTrackingFx[empty_slot].handle = VFX_Trigger(fx_id, (NUMTX *)&poiMtx[poi_id]);
+            h = VFX_Trigger(fx_id, (NUMTX *)&poiMtx[poi_id]);
+            poiTrackingFx[empty_slot].handle = h;
             break;
         case 2:
             if (looping == 0) {
@@ -302,11 +304,12 @@ int GenWeapon::AddPoiTrackingEffect(int fx_id, int type, int poi_id, int looping
                 return 0;
             }
             AddFiniteShotDebrisEffect(&poiTrackingFx[empty_slot].handle, fx_id, (NUVEC *)&poiMtx[poi_id].m[3][0], -1);
+            h = poiTrackingFx[empty_slot].handle;
             break;
         default:
             return 0;
         }
-        if (poiTrackingFx[empty_slot].handle >= 0) {
+        if (h >= 0) {
             return 1;
         }
         poiTrackingFx[empty_slot].poi_id = -1;
@@ -415,21 +418,21 @@ clear:
 static void MtxMul(VuMtx *dst, VuMtx *A, VuMtx *B) {
     VuMtx R;
 
-    R.m[0][0] = A->m[0][0] * B->m[0][0] + A->m[0][2] * B->m[2][0] + B->m[1][0] * A->m[0][1];
-    R.m[0][1] = A->m[0][2] * B->m[2][1] + B->m[1][1] * A->m[0][1] + B->m[0][1] * A->m[0][0];
-    R.m[0][2] = B->m[2][2] * A->m[0][2] + B->m[1][2] * A->m[0][1] + A->m[0][0] * B->m[0][2];
+    {float x = A->m[0][0] * B->m[0][0]; float y = A->m[0][2] * B->m[2][0]; float z = B->m[1][0] * A->m[0][1]; R.m[0][0] = x + y + z;}
+    {float x = A->m[0][2] * B->m[2][1]; float y = B->m[1][1] * A->m[0][1]; float z = B->m[0][1] * A->m[0][0]; R.m[0][1] = x + y + z;}
+    {float x = B->m[2][2] * A->m[0][2]; float y = B->m[1][2] * A->m[0][1]; float z = A->m[0][0] * B->m[0][2]; R.m[0][2] = x + y + z;}
+    {float x = A->m[1][2] * B->m[2][0]; float y = A->m[1][0] * B->m[0][0]; float z = A->m[1][1] * B->m[1][0]; R.m[1][0] = x + y + z;}
+    {float x = A->m[1][2] * B->m[2][1]; float y = A->m[1][1] * B->m[1][1]; float z = B->m[0][1] * A->m[1][0]; R.m[1][1] = x + y + z;}
+    {float x = A->m[1][1] * B->m[1][2]; float y = A->m[1][0] * B->m[0][2]; float z = A->m[1][2] * B->m[2][2]; R.m[1][2] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][0]; float y = A->m[2][0] * B->m[0][0]; float z = B->m[1][0] * A->m[2][1]; R.m[2][0] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][1]; float y = B->m[0][1] * A->m[2][0]; float z = B->m[1][1] * A->m[2][1]; R.m[2][1] = x + y + z;}
+    {float x = B->m[1][2] * A->m[2][1]; float y = A->m[2][0] * B->m[0][2]; float z = A->m[2][2] * B->m[2][2]; R.m[2][2] = x + y + z;}
+    {float x = A->m[3][1] * B->m[1][0]; float y = A->m[3][2] * B->m[2][0]; float z = A->m[3][0] * B->m[0][0]; R.m[3][0] = x + y + z + B->m[3][0];}
+    {float x = A->m[3][1] * B->m[1][1]; float y = A->m[3][0] * B->m[0][1]; float z = A->m[3][2] * B->m[2][1]; R.m[3][1] = x + y + z + B->m[3][1];}
+    {float x = A->m[3][0] * B->m[0][2]; float y = B->m[2][2] * A->m[3][2]; float z = B->m[1][2] * A->m[3][1]; R.m[3][2] = x + y + z + B->m[3][2];}
     R.m[0][3] = 0.0f;
-    R.m[1][0] = A->m[1][2] * B->m[2][0] + A->m[1][0] * B->m[0][0] + A->m[1][1] * B->m[1][0];
-    R.m[1][1] = A->m[1][2] * B->m[2][1] + A->m[1][1] * B->m[1][1] + B->m[0][1] * A->m[1][0];
-    R.m[1][2] = A->m[1][1] * B->m[1][2] + A->m[1][0] * B->m[0][2] + A->m[1][2] * B->m[2][2];
     R.m[1][3] = 0.0f;
-    R.m[2][0] = A->m[2][2] * B->m[2][0] + A->m[2][0] * B->m[0][0] + B->m[1][0] * A->m[2][1];
-    R.m[2][1] = A->m[2][2] * B->m[2][1] + B->m[0][1] * A->m[2][0] + B->m[1][1] * A->m[2][1];
-    R.m[2][2] = B->m[1][2] * A->m[2][1] + A->m[2][0] * B->m[0][2] + A->m[2][2] * B->m[2][2];
     R.m[2][3] = 0.0f;
-    R.m[3][0] = A->m[3][1] * B->m[1][0] + A->m[3][2] * B->m[2][0] + A->m[3][0] * B->m[0][0] + B->m[3][0];
-    R.m[3][1] = A->m[3][1] * B->m[1][1] + A->m[3][0] * B->m[0][1] + A->m[3][2] * B->m[2][1] + B->m[3][1];
-    R.m[3][2] = A->m[3][0] * B->m[0][2] + B->m[2][2] * A->m[3][2] + B->m[1][2] * A->m[3][1] + B->m[3][2];
     R.m[3][3] = 1.0f;
     NuMtxCopy((NUMTX *)dst, (NUMTX *)&R);
 }
@@ -468,25 +471,8 @@ void GenWeapon::Render() {
     }
 }
 
-/* VuVec::Magnitude, inlined (SSE inline assembly on PC); the original keeps a copy of it
- * at 0x48e980. */
-__inline float VuVecLength(VuVec *v) {
-    float result;
-
-    __asm {
-        mov eax, v
-        movaps xmm0, [eax]
-        mulps xmm0, xmm0
-        movaps xmm1, xmm0
-        shufps xmm1, xmm1, 0x55
-        addss xmm0, xmm1
-        movhlps xmm1, xmm0
-        addss xmm0, xmm1
-        sqrtss xmm0, xmm0
-        movss result, xmm0
-    }
-    return result;
-}
+/* VuVec::Magnitude's out-of-line copy: player.cpp (0x48e980). */
+float VuVecMagOut(VuVec *v);
 
 /* The lego cost multiplier by the target's lego class, and ProcessFire's other tuning values. */
 // GLOBAL: BIONICLE 0x6016a4
@@ -521,12 +507,12 @@ void GenWeapon::ProcessFire() {
     int j;
 
     BulletDef = TheWeaponManager->GetBulletDef(WeapAttrib->BulletType);
-    Player = DAT_00652cbc;
-    if (BulletDef == NULL) {
-        Damage = 0.0f;
-    } else {
+    if (BulletDef != NULL) {
         Damage = BulletDef->Damage;
+    } else {
+        Damage = 0.0f;
     }
+    Player = DAT_00652cbc;
     if (Player->GoldMode != 0) {
         Damage = GoldDamageScale * Damage;
     }
@@ -534,10 +520,7 @@ void GenWeapon::ProcessFire() {
         if (Player->LegoTargetId != 0) {
             Damage = Damage * LegoDamageScale[((TargetInfo *)Player->LegoTargetId)->LegoTarget];
         }
-        if (Player->CurrentLegoCount <= 0.0f) {
-            FireState = 0;
-            PlaySfxById(OutOfLegoSfx, (NUVEC *)&FirePositionMtx.m[3][0]);
-        } else {
+        if (Player->CurrentLegoCount > 0.0f) {
             if (Player->CurrentLegoCount < Damage) {
                 Damage = Player->CurrentLegoCount;
             }
@@ -546,6 +529,9 @@ void GenWeapon::ProcessFire() {
             if (Player->CurrentLegoCount < 0.0f) {
                 Player->CurrentLegoCount = 0.0f;
             }
+        } else {
+            FireState = 0;
+            PlaySfxById(OutOfLegoSfx, (NUVEC *)&FirePositionMtx.m[3][0]);
         }
         Player = DAT_00652cbc;
     }
@@ -577,7 +563,7 @@ void GenWeapon::ProcessFire() {
                 Rel.x = TPos->x - TargetMtx->m[3][0];
                 Rel.y = TPos->y - TargetMtx->m[3][1];
                 Rel.z = TPos->z - TargetMtx->m[3][2];
-                Dist = VuVecLength(&Rel);
+                Dist = VuVecMagOut(&Rel);
                 RelUnit = Rel;
                 if (Dist != 0.0f) {
                     ImpactSpeed = 1.0f / Dist;
