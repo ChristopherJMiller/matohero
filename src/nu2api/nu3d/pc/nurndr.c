@@ -201,9 +201,8 @@ int nurndr_burst_max = 128;
 int *nurndr_burst_clip;
 
 
-/* Resets the renderer's per-frame pools (name ours). */
-// FUNCTION: BIONICLE 0x53aab0
-void NuRndrInitDefaults(void) {
+/* Resets the renderer's per-frame pools (the body; NuRndrEndScene has its own inlined copy). */
+static __forceinline void NuRndrInitDefaultsBody(void) {
     memset(nurndr_unk_2bb9718, 0, sizeof(nurndr_unk_2bb9718));
     nurndr_unk_616a30 = 0x1800;
     nurndr_unk_616a34 = 0x4000;
@@ -213,6 +212,12 @@ void NuRndrInitDefaults(void) {
     nurndr_dwa_free = 0xef00;
     nurndr_dwaptr_free = 0x800;
     nurndr_unk_616a78 = 0x2000;
+}
+
+/* Resets the renderer's per-frame pools (name ours). */
+// FUNCTION: BIONICLE 0x53aab0
+void NuRndrInitDefaults(void) {
+    NuRndrInitDefaultsBody();
 }
 
 /* Allocates the render streams (name ours). */
@@ -229,7 +234,7 @@ void NuRndrInitBuffers(void) {
  * geometry it follows). A slot's tag says which draw it belongs to (names ours). */
 typedef struct nurndr_streamrec_s {
     int count;
-    int unknown_04[8];
+    float unknown_04[8];
     struct {
         int slot;
         int value;
@@ -576,7 +581,7 @@ void NuRndrFlush(int endflags) {
  * stream record is looked up by, and the four weights in 0 to 255 (names ours; the
  * integers follow nurndr_unk_2cb9f18, the item pool's end). */
 // GLOBAL: BIONICLE 0x2cb9f1c
-int nurndr_blend_unk;
+float nurndr_blend_unk;
 
 // GLOBAL: BIONICLE 0x2cb9f24
 int nurndr_blend_slot;
@@ -645,26 +650,22 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     NURNDR_STREAMREC *rec;
     NUMTX *mtx;
     unsigned char *mb;
-    float dist2;
     int rv;
     int clip;
     int idx;
-    int draw;
+    int n;
 
     if (!pc_app_active && !pc_render_inactive) {
         return 0;
     }
-    rv = NuCameraClipTestExtents(&gobj->min, &gobj->max, wm, 0.0f, 0);
+    rv = clip = NuCameraClipTestExtents(&gobj->min, &gobj->max, wm, 0.0f, 0);
     if (nurndr_unk_337a2c8 != 0) {
         clip = 1;
-    } else {
-        clip = rv;
-        if (rv == 0) {
-            return 0;
-        }
+    } else if (rv == 0) {
+        return 0;
     }
     if (gobj->flags & 2) {
-        dist2 = NuCameraDistSqr((NUVEC *)&wm->_30);
+        float dist2 = NuCameraDistSqr((NUVEC *)&wm->_30);
         if (nurndr_force_lod == 0) {
             while ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2) {
                 gobj = gobj->next_gobj;
@@ -679,48 +680,67 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     nurndr_unk_616a30--;
     mtx = &nurndr_mtx_pool[nurndr_unk_616a30];
     *mtx = *wm;
-    for (geom = gobj->geom;; geom = geom->next) {
-        if (geom == NULL) {
-            fgeom = (NUFACEONGEOM *)gobj->faceon_geom;
-            if (fgeom != NULL && nurndr_unk_616a34 != 0) {
-                nurndr_unk_616a34--;
-                idx = nurndr_unk_616a34;
-                item = &nurndr_items[idx];
-                item->unknown_20 = NULL;
-                item->unknown_24 = (NURNDRITEMMTLREF *)fgeom;
-                item->unknown_14 = 1;
-                item->type = 4;
-                item->flags = nurndr_unk_337a294;
-                if (clip == 1) {
-                    item->flags = nurndr_unk_337a294 | 1;
-                }
-                item->unknown_0c = nurndr_unk_337a288;
-                item->unknown_10 = nurndr_unk_2cb9f18;
-                item->unknown_1c = mtx;
-                item->unknown_28 = (void *)outcode;
-                item->effect = PCSelectEffect(item);
-                NuRndrItemFillState(item, idx, fgeom->mtl);
-                if (nurndr_override_mtl != NULL) {
-                    NuMtlAddRndrItemEx(nurndr_override_mtl, item);
-                } else {
-                    NuMtlAddRndrItemEx(fgeom->mtl, item);
-                }
-            }
-            return rv;
-        }
+    for (geom = gobj->geom; geom != NULL; geom = geom->next) {
         mtl = geom->mtl;
         mb = (unsigned char *)mtl;
-        if (mtl->unknown_b4 == 0) {
-            draw = 1;
-        } else if (shader_model == 1) {
-            draw = (char)mb[0xfc] == -1 || mb[0xfe] + mb[0xfd] + mb[0xfc] == 0;
-        } else {
-            draw = (char)mb[0xfc] != -1;
-        }
-        if (!draw) {
+        if (!(mtl->unknown_b4 == 0 ||
+              (shader_model == 1 ? (((char *)mb)[0xfc] == -1 || mb[0xfe] + mb[0xfd] + mb[0xfc] == 0)
+                                 : (((char *)mb)[0xfc] != -1)))) {
             continue;
         }
-        if (geom->vbset == NULL) {
+        if (geom->vbset != NULL) {
+            if (nurndr_unk_616a34 != 0) {
+                rec = NuRndrStreamSlotFind((int)geom, nurndr_blend_slot, nurndr_blend_value);
+                if (rec != NULL) {
+                    n = rec->count;
+                    rec->unknown_04[n] = nurndr_blend_unk;
+                    rec->ent[n + 1].slot = nurndr_blend_slot;
+                    rec->ent[n + 1].value = nurndr_blend_value;
+                    rec->w[n][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
+                    rec->w[n][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
+                    rec->w[n][2] = (float)nurndr_blend_w2 * (1.0f / 255.0f);
+                    rec->w[n][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
+                    rec->mtx[n] = mtx;
+                    rec->count++;
+                } else {
+                    nurndr_unk_616a34--;
+                    idx = nurndr_unk_616a34;
+                    item = &nurndr_items[idx];
+                    item->flags = nurndr_unk_337a294;
+                    item->type = 8;
+                    if (clip == 1) {
+                        item->flags = 1;
+                    }
+                    item->unknown_0c = nurndr_unk_337a288;
+                    item->unknown_10 = nurndr_unk_2cb9f18;
+                    item->unknown_14 = 1;
+                    item->unknown_1c = mtx;
+                    item->unknown_20 = geom;
+                    item->unknown_24 = NULL;
+                    rec = NuRndrStreamSlotNew(nurndr_blend_slot);
+                    item->unknown_28 = rec;
+                    if (nurndr_blend_slot < 8) {
+                        nurndr_slot_tags[nurndr_blend_slot] = (int)geom;
+                    }
+                    rec->count = 1;
+                    rec->unknown_04[0] = nurndr_blend_unk;
+                    rec->ent[1].slot = nurndr_blend_slot;
+                    rec->ent[1].value = nurndr_blend_value;
+                    rec->w[0][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
+                    rec->w[0][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
+                    rec->w[0][2] = (float)nurndr_blend_w2 * (1.0f / 255.0f);
+                    rec->w[0][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
+                    rec->mtx[0] = mtx;
+                    if (geom->vbset->vb[nurndr_blend_slot] == -1 || geom->vbset->vb[nurndr_blend_value] == -1) {
+                        rec->ent[1].slot = 0;
+                        rec->ent[1].value = 1;
+                    }
+                    item->effect = 3;
+                    NuRndrItemFillState(item, idx, geom->mtl);
+                    NuMtlAddRndrItem(geom->mtl, item);
+                }
+            }
+        } else {
             if (nurndr_unk_616a34 != 0) {
                 nurndr_unk_616a34--;
                 idx = nurndr_unk_616a34;
@@ -755,57 +775,34 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                 }
                 NuMtlAddRndrItem(mtl, item);
             }
-        } else if (nurndr_unk_616a34 != 0) {
-            rec = NuRndrStreamSlotFind((int)geom, nurndr_blend_slot, nurndr_blend_value);
-            if (rec == NULL) {
-                nurndr_unk_616a34--;
-                idx = nurndr_unk_616a34;
-                item = &nurndr_items[idx];
-                item->flags = nurndr_unk_337a294;
-                item->type = 8;
-                if (clip == 1) {
-                    item->flags = 1;
-                }
-                item->unknown_0c = nurndr_unk_337a288;
-                item->unknown_10 = nurndr_unk_2cb9f18;
-                item->unknown_14 = 1;
-                item->unknown_1c = mtx;
-                item->unknown_20 = geom;
-                item->unknown_24 = NULL;
-                rec = NuRndrStreamSlotNew(nurndr_blend_slot);
-                item->unknown_28 = rec;
-                if (nurndr_blend_slot < 8) {
-                    nurndr_slot_tags[nurndr_blend_slot] = (int)geom;
-                }
-                rec->count = 1;
-                rec->unknown_04[0] = nurndr_blend_unk;
-                rec->ent[1].slot = nurndr_blend_slot;
-                rec->ent[1].value = nurndr_blend_value;
-                rec->w[0][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
-                rec->w[0][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
-                rec->w[0][2] = (float)nurndr_blend_w2 * (1.0f / 255.0f);
-                rec->w[0][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
-                rec->mtx[0] = mtx;
-                if (geom->vbset->vb[nurndr_blend_slot] == -1 || geom->vbset->vb[nurndr_blend_value] == -1) {
-                    rec->ent[1].slot = 0;
-                    rec->ent[1].value = 1;
-                }
-                item->effect = 3;
-                NuRndrItemFillState(item, idx, geom->mtl);
-                NuMtlAddRndrItem(geom->mtl, item);
-            } else {
-                rec->unknown_04[rec->count] = nurndr_blend_unk;
-                rec->ent[rec->count + 1].slot = nurndr_blend_slot;
-                rec->ent[rec->count + 1].value = nurndr_blend_value;
-                rec->w[rec->count][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
-                rec->w[rec->count][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
-                rec->w[rec->count][2] = (float)nurndr_blend_w2 * (1.0f / 255.0f);
-                rec->w[rec->count][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
-                rec->mtx[rec->count] = mtx;
-                rec->count++;
-            }
         }
     }
+    fgeom = (NUFACEONGEOM *)gobj->faceon_geom;
+    if (fgeom != NULL && nurndr_unk_616a34 != 0) {
+        nurndr_unk_616a34--;
+        idx = nurndr_unk_616a34;
+        item = &nurndr_items[idx];
+        item->unknown_20 = NULL;
+        item->unknown_24 = (NURNDRITEMMTLREF *)fgeom;
+        item->unknown_14 = 1;
+        item->type = 4;
+        item->flags = nurndr_unk_337a294;
+        if (clip == 1) {
+            item->flags = nurndr_unk_337a294 | 1;
+        }
+        item->unknown_0c = nurndr_unk_337a288;
+        item->unknown_10 = nurndr_unk_2cb9f18;
+        item->unknown_1c = mtx;
+        item->unknown_28 = (void *)outcode;
+        item->effect = PCSelectEffect(item);
+        NuRndrItemFillState(item, idx, fgeom->mtl);
+        if (nurndr_override_mtl != NULL) {
+            NuMtlAddRndrItemEx(nurndr_override_mtl, item);
+        } else {
+            NuMtlAddRndrItemEx(fgeom->mtl, item);
+        }
+    }
+    return rv;
 }
 
 /* The alphas the burst's objects are drawn with: carved from the top like the matrices,
@@ -1096,7 +1093,7 @@ void NuRndrEndScene(void) {
     nurndr_inscene = 0;
     NuMtlRender();
     d3dEndScene();
-    NuRndrInitDefaults();
+    NuRndrInitDefaultsBody();
     NuRndrResetStreams();
 }
 
@@ -1139,22 +1136,15 @@ void NuRndrBloom(float threshold, float strength) {
     NUMTL *mtl;
 
     s = strength * 0.6f;
-    if (threshold > 0.0f) {
-        if (threshold >= 1.0f) {
-            threshold = 1.0f;
-        }
-    } else {
+    if (!(threshold > 0.0f)) {
         threshold = 0.0f;
+    } else if (!(threshold < 1.0f)) {
+        threshold = 1.0f;
     }
-    fa = 0.0f;
-    if (s > 0.0f) {
-        fa = s;
-        if (s >= 1.0f) {
-            fa = 1.0f;
-        }
-    }
+    fa = (!(s > 0.0f)) ? 0.0f : ((!(s < 1.0f)) ? 1.0f : s);
     fa = fa * 255.0f;
     alpha = (int)fa;
+    col = (alpha << 24) | 0xffffff;
     d3dGetRenderState(14, &state_zwrite);
     d3dGetRenderState(7, &state_zenable);
     d3dGetRenderState(0x34, &state_stencil);
@@ -1188,25 +1178,15 @@ void NuRndrBloom(float threshold, float strength) {
     nurndr_unk_337a2c4 = 0;
     PCBeginScene(1);
     NuRndrBegin2d(4, 7, nurndr_bloom_mtl);
-    col = (alpha << 24) | 0xffffff;
     NuRndrVtxCol2d(col);
     if (pc_intel_extreme_graphics != 0) {
-        if (!nurndrq_skip2d) {
-            ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[0] = 0.0f;
-            ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[1] = 0.0f;
-        }
+        NuRndrVtxUV2d(0.0f, 0.0f);
     } else {
-        if (!nurndrq_skip2d) {
-            ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[0] = 0.03125f;
-            ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[1] = 0.03125f;
-        }
+        NuRndrVtxUV2d(0.03125f, 0.03125f);
     }
     NuRndrAddVtx2d(nurndr_bloom_rect[0], nurndr_bloom_rect[1]);
     NuRndrVtxCol2d(col);
-    if (!nurndrq_skip2d) {
-        ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[0] = 1.0f;
-        ((NUVTX_TLTC1 *)nurndrq_vb[0].ptr)->tc[1] = 1.0f;
-    }
+    NuRndrVtxUV2d(1.0f, 1.0f);
     NuRndrAddVtx2d(nurndr_bloom_rect[2] + nurndr_bloom_rect[0], nurndr_bloom_rect[3] + nurndr_bloom_rect[1]);
     NuRndrEnd2d();
     NuEmptyFolded();

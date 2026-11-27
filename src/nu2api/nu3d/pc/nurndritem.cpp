@@ -67,20 +67,10 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     NUVEC *out;
     NUVEC *ld;
     NURNDRITEMCOL *lc;
-    NUVEC sum;
-    NUVEC v;
     NUVEC dir;
     NUVEC col;
-    float tint[4];
     float campos[4];
-    float params[4];
-    float fovy;
-    float aspect;
-    float znear;
-    float zfar;
     float len;
-    float w;
-    float inv;
     int stencil;
     int n;
     int t;
@@ -89,7 +79,6 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     int i;
     int cull;
     unsigned int flags;
-    void *data;
 
     if (item->unknown_20->vb[0] != 0) {
         d3dSetStreamSource(0, (void *)item->unknown_20->vb[0], 0, ((int *)item->unknown_20)[0x22]);
@@ -107,6 +96,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
         }
     }
     if (mtl->shader_flags & 0x400000) {
+        void *data;
         if (item->unknown_28 == NULL || (dlset = (NUGEOMDLSET *)item->unknown_20->vbset) == NULL) {
             d3dVBLock(0, 0, &data, 0x2000, pc_offscreen_vb);
             memset(data, 0, 6000 * 4);
@@ -116,18 +106,14 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
             out = (NUVEC *)data;
             off = 0;
             for (vtx = 0; vtx < item->unknown_20->nverts; vtx++) {
-                sum.x = 0.0f;
-                sum.y = 0.0f;
+                NUVEC sum;
+                NUVEC v;
+                float w;
                 sum.z = 0.0f;
-                t = 0;
+                sum.y = 0.0f;
+                sum.x = 0.0f;
                 n = dlset->n;
-                for (; t <= n - 4; t += 4) {
-                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t, (NURNDRBLEND *)item->unknown_28, off)
-                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t + 1, (NURNDRBLEND *)item->unknown_28, off)
-                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t + 2, (NURNDRBLEND *)item->unknown_28, off)
-                    BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t + 3, (NURNDRBLEND *)item->unknown_28, off)
-                }
-                for (; t < n; t++) {
+                for (t = 0; t < n; t++) {
                     BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t, (NURNDRBLEND *)item->unknown_28, off)
                 }
                 *out = sum;
@@ -176,7 +162,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     if (shader->params[PCSEM_LIGHT_POSITION0].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
         g = item->unknown_34;
         ld = &g->light_dir[0];
-        inv = 1.0f / sqrtf(ld->z * ld->z + ld->x * ld->x +
+        float inv = 1.0f / sqrtf(ld->z * ld->z + ld->x * ld->x +
                            ld->y * ld->y);
         ld->x = inv * ld->x;
         ld->y = inv * ld->y;
@@ -191,7 +177,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     if (shader->params[PCSEM_LIGHT_POSITION1].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
         g = item->unknown_34;
         ld = &g->light_dir[1];
-        inv = 1.0f / sqrtf(ld->x * ld->x + ld->y * ld->y +
+        float inv = 1.0f / sqrtf(ld->x * ld->x + ld->y * ld->y +
                            ld->z * ld->z);
         ld->x = inv * ld->x;
         ld->y = inv * ld->y;
@@ -206,7 +192,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     if (shader->params[PCSEM_LIGHT_POSITION2].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
         g = item->unknown_34;
         ld = &g->light_dir[2];
-        inv = 1.0f / sqrtf(ld->x * ld->x + ld->y * ld->y +
+        float inv = 1.0f / sqrtf(ld->x * ld->x + ld->y * ld->y +
                            ld->z * ld->z);
         ld->x = inv * ld->x;
         ld->y = inv * ld->y;
@@ -264,7 +250,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     }
     if (shader_model == 2 || shader_model == 1) {
         if (shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
-            inv = 1.0f / sqrtf(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+            float inv = 1.0f / sqrtf(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
             dir.x = dir.x * inv;
             dir.y = dir.y * inv;
             dir.z = inv * dir.z;
@@ -298,7 +284,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
         }
     }
     campos[3] = 1.0f;
-    inv = 1.0f / global_camera.mtx._33;
+    float inv = 1.0f / global_camera.mtx._33;
     campos[0] = global_camera.mtx._30 * inv;
     campos[1] = global_camera.mtx._31 * inv;
     campos[2] = inv * global_camera.mtx._32;
@@ -322,6 +308,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
         NuShaderManagerSetfv(PCSEM_PROJECTION, (float *)&item->unknown_34->projection);
     }
     if (shader->params[PCSEM_K_TINT].param.reg >= 0) {
+        float tint[4];
         tint[0] = 1.0f;
         tint[1] = 1.0f;
         tint[2] = 1.0f;
@@ -332,6 +319,11 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
         NuShaderManagerSetfv(PCSEM_K_TINT, tint);
     }
     if (shader->params[PCSEM_PROJECTION_PARAMS].param.reg >= 0) {
+        float zfar;
+        float znear;
+        float aspect;
+        float fovy;
+        float params[4];
         NuMtxGetPerspectiveD3D(&item->unknown_34->projection, &fovy, &aspect, &znear, &zfar);
         params[2] = zfar - znear;
         params[3] = zfar / (zfar - znear);
@@ -340,6 +332,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
         NuShaderManagerSetfv(PCSEM_PROJECTION_PARAMS, params);
     }
     if (shader->params[PCSEM_FOG_COLOR].param.reg >= 0) {
+        float params[4];
         rs = RndrStateGetSharedGlobalState();
         params[0] = (float)(rs->fog_rgba & 0xff) * (1.0f / 255.0f);
         params[1] = (float)((unsigned char *)&rs->fog_rgba)[1] * (1.0f / 255.0f);
@@ -628,9 +621,7 @@ extern "C" void PCRndrDrawItemMorph(NURNDRITEM *item) {
 
 /* One vertex of a face-on sprite (0x18 bytes; vertex type 0x51: position, colour, uv). */
 typedef struct pcfaceonvert_s {
-    float x;
-    float y;
-    float z;
+    NUVEC pos;
     unsigned int colour;
     float u;
     float v;
@@ -644,13 +635,23 @@ PCFACEONVERT pc_faceon_verts[1];
 /* Sets the effect's diffuse texture from a material's texture id (0: the white texture;
  * bit 15: one of the material's animated textures). */
 #define SET_DIFFUSE_TEXTURE(fx, mtl)                                                                     \
-    if ((mtl)->tid == 0) {                                                                               \
-        (fx)->SetTexture("textureDiffuse", pc_white_texture);                                            \
-    } else if (((mtl)->tid & 0x8000) == 0) {                                                             \
-        (fx)->SetTexture("textureDiffuse", NuTexGetD3DTexture((mtl)->tid));                              \
+    if ((mtl)->tid != 0) {                                                                               \
+        if ((mtl)->tid & (short)0x8000) {                                                                \
+            (fx)->SetTexture("textureDiffuse", (mtl)->anim_textures[(mtl)->tid & 0x7fff]);               \
+        } else {                                                                                         \
+            (fx)->SetTexture("textureDiffuse", NuTexGetD3DTexture((mtl)->tid));                          \
+        }                                                                                                \
     } else {                                                                                             \
-        (fx)->SetTexture("textureDiffuse", (mtl)->anim_textures[(mtl)->tid & 0x7fff]);                   \
+        (fx)->SetTexture("textureDiffuse", pc_white_texture);                                            \
     }
+
+/* Appends a vertex of the sprite being built (its position, colour and uv). */
+#define ADD_VERT(pos_, u_, v_)                                                                           \
+    pc_faceon_verts[nverts].pos = (pos_);                                                                \
+    pc_faceon_verts[nverts].colour = sprite->colour;                                                     \
+    pc_faceon_verts[nverts].u = (u_);                                                                    \
+    pc_faceon_verts[nverts].v = (v_);                                                                    \
+    nverts++;
 
 /* Draws a list of face-on sprite geometries: each sprite is a quad of two triangles facing
  * the camera, sized by the geometry's mean scale. */
@@ -668,25 +669,28 @@ extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
     DWORD state_z;
     DWORD state_alpha;
     float magsqr;
+    float magsqr2;
     float scale;
     int nverts;
     int n;
     NUFACEON *sprite;
-    PCFACEONVERT *v;
+    NUVEC t;
+    NUVEC p0;
+    NUVEC p1;
     float rx, ry, rz;
-    float ux, uy, uz;
-    float vx, vy, vz;
-    float px, py, pz;
+    float uvx, uy, uz;
+    float ux, vx;
 
     fgeom = (NUFACEONGEOM *)item->unknown_24;
     mtl = fgeom->mtl;
     nverts = 0;
     magsqr = NuVecMagSqr((NUVEC *)((char *)item->unknown_1c + 0x10));
+    magsqr2 = NuVecMagSqr((NUVEC *)item->unknown_1c);
     mtx = *(NUMTX *)item->unknown_1c;
     mtx._30 = 0.0f;
     mtx._31 = 0.0f;
     mtx._32 = 0.0f;
-    scale = (float)(sqrt((NuVecMagSqr((NUVEC *)item->unknown_1c) + magsqr) * 0.5f)) * 0.5f;
+    scale = (float)(sqrt((magsqr2 + magsqr) * 0.5f)) * 0.5f;
     if (pc_effects[item->effect].effect != NULL) {
         PCSetVertexDeclaration(0x14);
         effect = pc_effects[item->effect].effect;
@@ -709,7 +713,6 @@ extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
                 }
                 sprite = fgeom->faceons;
                 n = fgeom->nfaceons;
-                v = pc_faceon_verts;
                 while (n > 0) {
                     ux = scale * sprite->width;
                     vx = scale * sprite->height;
@@ -719,49 +722,31 @@ extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
                     pos.z = rot.z + ((NUMTX *)item->unknown_1c)->_32;
                     NuMtxCalcCheapFaceOn(&face, &pos);
                     rx = face._00 * ux;
+                    uvx = face._10 * vx;
                     ry = face._01 * ux;
-                    rz = face._02 * ux;
-                    ux = face._10 * vx;
                     uy = face._11 * vx;
+                    rz = face._02 * ux;
                     uz = face._12 * vx;
-                    v[0].x = (rot.x - rx) + ux;
-                    v[0].y = (rot.y - ry) + uy;
-                    v[0].z = (rot.z - rz) + uz;
-                    v[0].colour = sprite->colour;
-                    v[0].u = 1.0f;
-                    v[0].v = 0.0f;
-                    v[1].x = (rx - ux) + rot.x;
-                    v[1].y = (ry - uy) + rot.y;
-                    v[1].z = (rz - uz) + rot.z;
-                    v[1].colour = sprite->colour;
-                    v[1].u = 0.0f;
-                    v[1].v = 1.0f;
-                    v[2].x = rot.x + ux + rx;
-                    v[2].y = rot.y + uy + ry;
-                    v[2].z = rot.z + uz + rz;
-                    v[2].colour = sprite->colour;
-                    v[2].u = 0.0f;
-                    v[2].v = 0.0f;
-                    v[3].x = v[0].x;
-                    v[3].y = v[0].y;
-                    v[3].z = v[0].z;
-                    v[3].colour = sprite->colour;
-                    v[3].u = 1.0f;
-                    v[3].v = 0.0f;
-                    v[4].x = rot.x - (ux + rx);
-                    v[4].y = rot.y - (uy + ry);
-                    v[4].z = rot.z - (uz + rz);
-                    v[4].colour = sprite->colour;
-                    v[4].u = 1.0f;
-                    v[4].v = 1.0f;
-                    v[5].x = v[1].x;
-                    v[5].y = v[1].y;
-                    v[5].z = v[1].z;
-                    v[5].colour = sprite->colour;
-                    v[5].u = 0.0f;
-                    v[5].v = 1.0f;
-                    nverts += 6;
-                    v += 6;
+                    t.x = (rot.x - rx) + uvx;
+                    t.y = (rot.y - ry) + uy;
+                    t.z = (rot.z - rz) + uz;
+                    p0 = t;
+                    ADD_VERT(t, 1.0f, 0.0f);
+                    t.x = (rx - uvx) + rot.x;
+                    t.y = (ry - uy) + rot.y;
+                    t.z = (rz - uz) + rot.z;
+                    p1 = t;
+                    ADD_VERT(t, 0.0f, 1.0f);
+                    t.x = rot.x + uvx + rx;
+                    t.y = rot.y + uy + ry;
+                    t.z = rot.z + uz + rz;
+                    ADD_VERT(t, 0.0f, 0.0f);
+                    ADD_VERT(p0, 1.0f, 0.0f);
+                    t.x = rot.x - (uvx + rx);
+                    t.y = rot.y - (uy + ry);
+                    t.z = rot.z - (uz + rz);
+                    ADD_VERT(t, 1.0f, 1.0f);
+                    ADD_VERT(p1, 0.0f, 1.0f);
                     sprite++;
                     n--;
                 }
