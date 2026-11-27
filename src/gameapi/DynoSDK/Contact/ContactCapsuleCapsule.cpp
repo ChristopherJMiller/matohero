@@ -144,18 +144,16 @@ ContactPoint2 *GetManifoldCapsuleCapsule(Geom *CapsuleA, Geom *CapsuleB) {
         Point.x = PointA.x - Norm.x * A->Radius;
         Point.y = PointA.y - Norm.y * A->Radius;
         Point.z = PointA.z - Norm.z * A->Radius;
-        void *mem = Memory::Alloc(sizeof(ContactPoint2));
-        if (mem) {
-            ContactPoint2 *Cp = new (mem) ContactPoint2(Point, Norm, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
+        ContactPoint2 *Cp = new ContactPoint2(Point, Norm, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
+        if (Cp) {
             Cp->Next = 0;
             Manifold = Cp;
         }
         if (NumPoints == 2) {
             VuVec Step = DirB * s2;
             VuVec Point2 = Point + Step;
-            mem = Memory::Alloc(sizeof(ContactPoint2));
-            if (mem) {
-                ContactPoint2 *Cp = new (mem) ContactPoint2(Point2, Norm, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
+            Cp = new ContactPoint2(Point2, Norm, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
+            if (Cp) {
                 Cp->Next = Manifold;
                 Manifold = Cp;
             }
