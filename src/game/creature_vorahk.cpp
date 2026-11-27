@@ -211,7 +211,7 @@ void Vorahk_AttackOpponent(int shots_requested) {
         Timer = CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Cycle;
         ShotCount++;
         CurrentBoss->AllowedToTurnWhilstAnimLocked = 1;
-        *(int *)((char *)CurrentBoss + 0x5b4) = 1 << (CurrentBoss->AttackMode & 31);
+        *(int *)((char *)CurrentBoss + 0x5b4) = 1 << CurrentBoss->AttackMode;
     }
 }
 
@@ -282,13 +282,13 @@ void Vorahk_ProcessConstraction() {
         CurrentBoss->Health = CurrentBoss->Health - ConstractionDmg;
         health = CurrentBoss->Health - shot_damage;
         SubPhase = 0;
-        if (health >= 1) {
+        if (health < 1) {
+            CurrentBoss->MinHealth = 1;
+            Phase = 8;
+            CurrentBoss->LastHitBy = NULL;
+        } else {
             CurrentBoss->MinHealth = health;
-            return;
         }
-        CurrentBoss->MinHealth = 1;
-        Phase = 8;
-        CurrentBoss->LastHitBy = NULL;
     }
 }
 

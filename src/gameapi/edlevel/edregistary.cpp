@@ -298,8 +298,8 @@ EdRef::EdRef(char *TYPE, char *NAME, int OFFSET, int SIZE, int FLAGS, EdControl 
     }
     Name = NAME;
     Offset = OFFSET;
-    Flags |= FLAGS;
     Size = SIZE;
+    Flags |= FLAGS;
     Control = CONTROL;
 }
 

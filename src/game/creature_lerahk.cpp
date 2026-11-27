@@ -217,7 +217,7 @@ void Lerahk_AttackOpponent(int shots_requested) {
         Timer = CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Cycle;
         ShotCount++;
         CurrentBoss->AllowedToTurnWhilstAnimLocked = 1;
-        *(int *)((char *)CurrentBoss + 0x5b4) = 1 << (CurrentBoss->AttackMode & 31);
+        *(int *)((char *)CurrentBoss + 0x5b4) = 1 << CurrentBoss->AttackMode;
     }
 }
 
@@ -317,13 +317,13 @@ void Lerahk_ProcessConstraction() {
             CurrentBoss->Health = CurrentBoss->Health - ConstractionDmg;
             health = CurrentBoss->Health - ShotDmg;
             SubPhase = 0;
-            if (health >= 1) {
+            if (health < 1) {
+                CurrentBoss->MinHealth = 1;
+                Phase = 3;
+                CurrentBoss->LastHitBy = NULL;
+            } else {
                 CurrentBoss->MinHealth = health;
-                return;
             }
-            CurrentBoss->MinHealth = 1;
-            Phase = 3;
-            CurrentBoss->LastHitBy = NULL;
         }
     } else if (SubPhase == 0) {
         range = LocatorDistanceForAttack;
