@@ -724,10 +724,9 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     int UP2;
     int DOWN2;
     MENU *menu;
-    short x_min;
-    short x_max;
     short y_min;
-    short y_max;
+    int x_count;
+    int y_count;
     int moved;
 
     menu = &GameMenu[GameMenuLevel];
@@ -765,34 +764,34 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     RIGHT = bits_db & 0x2000;
     FASTUP = bits & 0x1000;
     if (fastup_lock != 0) {
-        if (FASTUP == 0) {
-            fastup_lock = 0;
-        } else {
+        if (FASTUP != 0) {
             FASTUP = 0;
+        } else {
+            fastup_lock = 0;
         }
     }
     FASTDOWN = bits & 0x4000;
     if (fastdown_lock != 0) {
-        if (FASTDOWN == 0) {
-            fastdown_lock = 0;
-        } else {
+        if (FASTDOWN != 0) {
             FASTDOWN = 0;
+        } else {
+            fastdown_lock = 0;
         }
     }
     FASTLEFT = bits & 0x8000;
     if (fastleft_lock != 0) {
-        if (FASTLEFT == 0) {
-            fastleft_lock = 0;
-        } else {
+        if (FASTLEFT != 0) {
             FASTLEFT = 0;
+        } else {
+            fastleft_lock = 0;
         }
     }
     FASTRIGHT = bits & 0x2000;
     if (fastright_lock != 0) {
-        if (FASTRIGHT == 0) {
-            fastright_lock = 0;
-        } else {
+        if (FASTRIGHT != 0) {
             FASTRIGHT = 0;
+        } else {
+            fastright_lock = 0;
         }
     }
     RIGHT1 = bits_db & 8;
@@ -838,15 +837,14 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     MenuRepeat(&FASTDOWN, &DOWN, &menu->down_repeat_time, &menu->down_repeat_count, 0.1f, frametime);
     MenuRepeat(&FASTLEFT, &LEFT, &menu->left_repeat_time, &menu->left_repeat_count, 0.1f, frametime);
     MenuRepeat(&FASTRIGHT, &RIGHT, &menu->right_repeat_time, &menu->right_repeat_count, 0.1f, frametime);
-    x_max = menu->x_max;
-    x_min = menu->x_min;
-    y_max = menu->y_max;
     y_min = menu->y_min;
+    x_count = menu->x_max - menu->x_min + 1;
+    y_count = menu->y_max - y_min + 1;
     if (menu->itemwait_time < menu->itemwait_duration) {
         menu->itemwait_time = frametime + menu->itemwait_time;
         CANCEL = 0;
         SELECT = 0;
-        if (menu->itemwait_duration <= menu->itemwait_time) {
+        if (menu->itemwait_time >= menu->itemwait_duration) {
             menu->itemwait_time = menu->itemwait_duration;
             if (menu->itemwait_menu != -1) {
                 NewMenu(menu->itemwait_menu, -1, -1);
@@ -861,24 +859,22 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
         } else if (menu->y > menu->y_max) {
             menu->y = menu->y_max;
             moved = 1;
-        } else if (MenuInfo[menu->menu].wrap == 0) {
-            if (DOWN != 0 && menu->y < menu->y_max) {
+        } else if (MenuInfo[menu->menu].wrap != 0) {
+            if (DOWN != 0) {
                 menu->y = menu->y + 1;
-            } else if (UP != 0 && menu->y > y_min) {
-                menu->y = menu->y - 1;
-            }
-        } else if (DOWN == 0) {
-            if (UP != 0) {
+                if (menu->y > menu->y_max) {
+                    menu->y = y_min;
+                }
+            } else if (UP != 0) {
                 menu->y = menu->y - 1;
                 if (menu->y < y_min) {
                     menu->y = menu->y_max;
                 }
             }
-        } else {
+        } else if (DOWN != 0 && menu->y < menu->y_max) {
             menu->y = menu->y + 1;
-            if (menu->y > menu->y_max) {
-                menu->y = y_min;
-            }
+        } else if (UP != 0 && menu->y > y_min) {
+            menu->y = menu->y - 1;
         }
         if (menu->y != old) {
             menu->item_time = 0.0f;
@@ -889,14 +885,14 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
         if (menu->xscroll == 1 || (menu->xscroll == 2 && menu->y == 0) ||
             (menu->xscroll == 3 && menu->y != menu->y_max)) {
             old = menu->x;
-            if (menu->x < x_min) {
-                menu->x = x_min;
+            if (menu->x < menu->x_min) {
+                menu->x = menu->x_min;
             } else if (menu->x > menu->x_max) {
                 menu->x = menu->x_max;
             }
             if (RIGHT != 0 && menu->x < menu->x_max) {
                 menu->x = menu->x + 1;
-            } else if (LEFT != 0 && x_min < menu->x) {
+            } else if (LEFT != 0 && menu->x > menu->x_min) {
                 menu->x = menu->x - 1;
             }
             if (menu->x != old) {
@@ -927,8 +923,8 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     menu->SELECTBUTTON = SELECTBUTTON;
     menu->LEFT1 = LEFT1;
     menu->RIGHT1 = RIGHT1;
-    menu->y_count = y_max - y_min + 1;
-    menu->x_count = x_max - x_min + 1;
+    menu->y_count = y_count;
+    menu->x_count = x_count;
     if (MenuInfo[menu->menu].updatefn != NULL) {
         MenuInfo[menu->menu].updatefn(menu);
     }
@@ -957,30 +953,21 @@ void DrawMenuEntryEx(MENU *menu, char *txt, unsigned char alpha) {
     if (alpha > 0x80) {
         alpha = 0x80;
     }
-    if (menu->scale == 0.0f) {
-        scale = MENUTEXTSCALE;
-    } else {
-        scale = menu->scale;
-    }
-    scale = scale * dme_sy;
-    if (menu->dy == 0.0f) {
-        dy = MENUDY;
-    } else {
-        dy = menu->dy;
-    }
-    dy = dy * dme_sy;
+    scale = (menu->scale == 0.0f ? MENUTEXTSCALE : menu->scale) * dme_sy;
+    dy = (menu->dy == 0.0f ? MENUDY : menu->dy) * dme_sy;
     if (menu->backdropVec != NULL) {
         Text3DEx2(txt, menu->backdropVec->x * menu->backdropScale + menu->draw_x, menu->backdropVec->y * menu->backdropScale + menu->draw_y, menu->draw_z, dme_sx * scale, scale, scale, dme_align, 0, 0, 0, alpha >> 2);
     }
     if (menu->draw_i >= menu->y_min && menu->draw_i <= menu->y_max) {
         if (menu->draw_i == menu->y) {
-            r = MENUFLASH1R;
-            g = MENUFLASH1G;
-            b = MENUFLASH1B;
             if (menu_flash != 0) {
                 r = MENUFLASH0R;
                 g = MENUFLASH0G;
                 b = MENUFLASH0B;
+            } else {
+                r = MENUFLASH1R;
+                g = MENUFLASH1G;
+                b = MENUFLASH1B;
             }
             if (menu_pulsate > 0.0f) {
                 r = PULSE(MENUFLASH1R, MENUFLASH0R);
@@ -988,19 +975,20 @@ void DrawMenuEntryEx(MENU *menu, char *txt, unsigned char alpha) {
                 b = PULSE(MENUFLASH1B, MENUFLASH0B);
             }
         } else {
-            r = MENUENTRYR;
-            g = MENUENTRYG;
-            b = MENUENTRYB;
             if (dme_rgb != 0) {
                 r = dme_r;
                 g = dme_g;
                 b = dme_b;
+            } else {
+                r = MENUENTRYR;
+                g = MENUENTRYG;
+                b = MENUENTRYB;
             }
         }
-        if (menu->backdropVec == NULL) {
-            MenuText3DEx(txt, menu->draw_x, menu->draw_y, menu->draw_z, dme_sx * scale, scale, scale, dme_align, r, g, b, alpha);
-        } else {
+        if (menu->backdropVec != NULL) {
             Text3DEx(txt, menu->draw_x, menu->draw_y, menu->draw_z, dme_sx * scale, scale, scale, dme_align, r, g, b, alpha);
+        } else {
+            MenuText3DEx(txt, menu->draw_x, menu->draw_y, menu->draw_z, dme_sx * scale, scale, scale, dme_align, r, g, b, alpha);
         }
     }
     menu->draw_i = menu->draw_i + 1;
@@ -1217,23 +1205,21 @@ void APIMenuDrawGameState(float x, float y, int highlight, int slot) {
     int g;
     int b;
     char txt[32];
-    float inv;
-    char *s;
 
     if (highlight != 0) {
-        r = MENUFLASH1R;
-        g = MENUFLASH1G;
-        b = MENUFLASH1B;
         if (menu_flash != 0) {
             r = MENUFLASH0R;
             g = MENUFLASH0G;
             b = MENUFLASH0B;
+        } else {
+            r = MENUFLASH1R;
+            g = MENUFLASH1G;
+            b = MENUFLASH1B;
         }
         if (menu_pulsate > 0.0f) {
-            inv = 1.0f - menu_pulsate;
-            r = (int)((float)MENUFLASH1R * inv + (float)MENUFLASH0R * menu_pulsate);
-            g = (int)((float)MENUFLASH1G * inv + (float)MENUFLASH0G * menu_pulsate);
-            b = (int)((float)MENUFLASH1B * inv + (float)MENUFLASH0B * menu_pulsate);
+            r = PULSE(MENUFLASH1R, MENUFLASH0R);
+            g = PULSE(MENUFLASH1G, MENUFLASH0G);
+            b = PULSE(MENUFLASH1B, MENUFLASH0B);
         }
     } else {
         r = MENUFLASH1R;
@@ -1243,23 +1229,13 @@ void APIMenuDrawGameState(float x, float y, int highlight, int slot) {
     // STRING: BIONICLE 0x5ddf88
     sprintf(txt, "%s %i", apitxt_SLOT, slot + 1);
     MenuText3DEx(txt, x, y, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, r, g, b, MenuA);
-    s = apitxt_PRESENT;
-    r = MENUNORMALR;
-    g = MENUNORMALG;
-    b = MENUNORMALB;
-    if (saveload_slotused[slot] == 0) {
-        s = apitxt_NOSPACE;
-        r = MENUWARNR;
-        g = MENUWARNG;
-        b = MENUWARNB;
-        if (apisave_609eb8 <= apisave_617170) {
-            s = apitxt_EMPTY;
-            r = MENUNORMALR;
-            g = MENUNORMALG;
-            b = MENUNORMALB;
-        }
+    if (saveload_slotused[slot] != 0) {
+        MenuSmartTextEx((unsigned char *)apitxt_PRESENT, x, MENUTEXTSCALE * 0.5f + y, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 0.4f, 2, NULL, 0, MenuA);
+    } else if (apisave_617170 >= apisave_609eb8) {
+        MenuSmartTextEx((unsigned char *)apitxt_EMPTY, x, MENUTEXTSCALE * 0.5f + y, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 0.4f, 2, NULL, 0, MenuA);
+    } else {
+        MenuSmartTextEx((unsigned char *)apitxt_NOSPACE, x, MENUTEXTSCALE * 0.5f + y, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUWARNR, MENUWARNG, MENUWARNB, 0.4f, 2, NULL, 0, MenuA);
     }
-    MenuSmartTextEx(s, x, MENUTEXTSCALE * 0.5f + y, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, r, g, b, 0.4f, 2, NULL, 0, MenuA);
 }
 
 // FUNCTION: BIONICLE 0x523790
@@ -1281,28 +1257,27 @@ void APIMenuDrawMemCardSlots(MENU *menu, float y) {
     if (slideleft > 0) {
         slideleft--;
     }
-    if (SAVESLOTS < 4) {
-        leftslot = 0;
-        rightslot = SAVESLOTS - 1;
-    } else {
+    if (SAVESLOTS > 3) {
         if (lastslot != menu->x) {
             if (lastslot > menu->x) {
                 slideright = 10;
-                lastslot = menu->x;
             } else {
                 slideleft = 10;
-                lastslot = menu->x;
             }
+            lastslot = menu->x;
         }
         leftslot = menu->x - 2;
         rightslot = menu->x + 2;
+    } else {
+        leftslot = 0;
+        rightslot = SAVESLOTS - 1;
     }
-    if (SAVESLOTS < 7) {
+    if (SAVESLOTS <= 6) {
         maxslots = SAVESLOTS;
     } else {
         maxslots = apisave_6c9604;
     }
-    if (SAVESLOTS < 4) {
+    if (SAVESLOTS <= 3) {
         x = (float)(SAVESLOTS - 1) * -0.25f;
     } else {
         x = ((float)slideleft * 0.5f) / 10.0f + ((0.0f - (float)(menu->x - leftslot) * 0.5f) - ((float)slideright * 0.5f) / 10.0f);
@@ -1318,13 +1293,14 @@ void APIMenuDrawMemCardSlots(MENU *menu, float y) {
                 drawslotinfofn(x, y, highlight, i);
             } else {
                 if (menu->x == maxslots && menu->y == 0) {
-                    r = MENUFLASH1R;
-                    g = MENUFLASH1G;
-                    b = MENUFLASH1B;
                     if (menu_flash != 0) {
                         r = MENUFLASH0R;
                         g = MENUFLASH0G;
                         b = MENUFLASH0B;
+                    } else {
+                        r = MENUFLASH1R;
+                        g = MENUFLASH1G;
+                        b = MENUFLASH1B;
                     }
                     if (menu_pulsate > 0.0f) {
                         r = PULSE(MENUFLASH1R, MENUFLASH0R);

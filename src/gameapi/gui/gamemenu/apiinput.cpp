@@ -161,8 +161,8 @@ extern "C" int PcCtlMouseKeyUsed(int player, int which) {
         hi = 0x138;
     }
     off = player == 1 ? 24 : 0;
-    used = &PcControlUsed[off];
     cur = &PcInputCur1.v[off];
+    used = &PcControlUsed[off];
     for (n = 4; n != 0; n--) {
     do {
         if (*used == 0) {
@@ -224,7 +224,6 @@ extern "C" int PcCtlMouseKeyUsed(int player, int which) {
 extern "C" unsigned int PcPadMask(PADSTATE *state, PADCAPS *caps) {
     unsigned int mask;
     unsigned int axes;
-    unsigned int pov;
     int i;
 
     mask = 0;
@@ -262,17 +261,16 @@ extern "C" unsigned int PcPadMask(PADSTATE *state, PADCAPS *caps) {
             mask |= 2;
         }
     }
-    pov = state->pov[0];
-    if (pov == 0) {
+    if (state->pov[0] == 0) {
         mask |= 0x400;
     }
-    if (pov == 18000) {
+    if (state->pov[0] == 18000) {
         mask |= 0x800;
     }
-    if (pov == 27000) {
+    if (state->pov[0] == 27000) {
         mask |= 0x100;
     }
-    if (pov == 9000) {
+    if (state->pov[0] == 9000) {
         mask |= 0x200;
     }
     if (axes >= 5) {
@@ -567,12 +565,7 @@ extern "C" void MenuDrawControlText(MENU *menu, char *txt, unsigned char alpha, 
     if (alpha > 0x80) {
         alpha = 0x80;
     }
-    if (menu->scale == 0.0f) {
-        scale = MENUTEXTSCALE;
-    } else {
-        scale = menu->scale;
-    }
-    scale = dme_sy * scale;
+    scale = (menu->scale == 0.0f ? MENUTEXTSCALE : menu->scale) * dme_sy;
     if (menu->backdropVec != NULL) {
         x = menu->backdropVec->x * menu->backdropScale + (xoff + menu->draw_x);
         y = menu->backdropVec->y * menu->backdropScale + menu->draw_y;
@@ -580,13 +573,14 @@ extern "C" void MenuDrawControlText(MENU *menu, char *txt, unsigned char alpha, 
     }
     if ((unsigned int)menu->draw_i >= (unsigned int)menu->y_min && (unsigned int)menu->draw_i <= (unsigned int)menu->y_max) {
         if (menu->draw_i == menu->y) {
-            r = MENUFLASH1R;
-            g = MENUFLASH1G;
-            b = MENUFLASH1B;
             if (menu_flash != 0) {
                 r = MENUFLASH0R;
                 g = MENUFLASH0G;
                 b = MENUFLASH0B;
+            } else {
+                r = MENUFLASH1R;
+                g = MENUFLASH1G;
+                b = MENUFLASH1B;
             }
             if (menu_pulsate > 0.0f) {
                 r = PULSE(MENUFLASH1R, MENUFLASH0R);
@@ -594,13 +588,14 @@ extern "C" void MenuDrawControlText(MENU *menu, char *txt, unsigned char alpha, 
                 b = PULSE(MENUFLASH1B, MENUFLASH0B);
             }
         } else {
-            r = MENUENTRYR;
-            g = MENUENTRYG;
-            b = MENUENTRYB;
             if (dme_rgb != 0) {
                 r = dme_r;
                 g = dme_g;
                 b = dme_b;
+            } else {
+                r = MENUENTRYR;
+                g = MENUENTRYG;
+                b = MENUENTRYB;
             }
         }
         if (entry == 0) {
@@ -608,10 +603,10 @@ extern "C" void MenuDrawControlText(MENU *menu, char *txt, unsigned char alpha, 
             g = MENUNORMALG;
             b = MENUNORMALB;
         }
-        if (menu->backdropVec == NULL) {
-            MenuText3DEx((unsigned char *)txt, xoff + menu->draw_x, menu->draw_y, menu->draw_z, dme_sx * scale, scale, scale, 0, r, g, b, alpha);
-        } else {
+        if (menu->backdropVec != NULL) {
             Text3DEx((unsigned char *)txt, xoff + menu->draw_x, menu->draw_y, menu->draw_z, dme_sx * scale, scale, scale, 0, r, g, b, alpha);
+        } else {
+            MenuText3DEx((unsigned char *)txt, xoff + menu->draw_x, menu->draw_y, menu->draw_z, dme_sx * scale, scale, scale, 0, r, g, b, alpha);
         }
     }
 }
