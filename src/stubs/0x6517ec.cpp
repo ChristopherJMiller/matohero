@@ -1,0 +1,2 @@
+// GLOBAL: BIONICLE 0x6517ec
+int DAT_006517ec;

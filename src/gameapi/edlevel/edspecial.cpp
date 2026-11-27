@@ -29,13 +29,13 @@ NUHSPECIAL *SpecialObject::GetNuHSpecial() {
 }
 
 // FUNCTION: BIONICLE 0x5021e0
-SpecialObject::SpecialObject(NUHSPECIAL &sph) throw() {
+SpecialObject::SpecialObject(NUHSPECIAL &sph) {
     Type = 1;
     obj = sph;
 }
 
 // FUNCTION: BIONICLE 0x502210
-SpecialObject::SpecialObject(SpecialObject *Other) throw() {
+SpecialObject::SpecialObject(SpecialObject *Other) {
     Type = 1;
     obj = Other->obj;
 }

@@ -10,6 +10,7 @@ extern "C" {
 #include "DynoSDK/VuVec.h"
 #include "edbase.h"
 #include "edobject.h"
+#include "edspecialobj.h"
 #include "edclassiface.h"
 
 /* gameapi/edlevel/edcontrol.cpp: the level editor's property controls. Each control edits
@@ -276,47 +277,6 @@ extern LevelEditor theLevelEditor;
 class StaticPoolAllocator {
 public:
     virtual ~StaticPoolAllocator() {
-    }
-};
-
-/* A special the editor wraps (PS2: SpecialObject, an EditorObject with the NuSpecial handle
- * after it; its operator delete does nothing, so the scalar deleting destructor doesn't
- * delete). The slots forward to the NuSpecial functions on the handle. */
-// VTABLE: BIONICLE 0x5dbeb0
-class SpecialObject : public EditorObject {
-public:
-    NUHSPECIAL obj;
-
-    __inline SpecialObject() throw() {
-        Type = 1;
-        NuSpecialClear(&obj);
-    }
-    SpecialObject(NUHSPECIAL &sph) throw();
-    SpecialObject(SpecialObject *Other) throw();
-    virtual ~SpecialObject() {
-    }
-    virtual NUHSPECIAL *GetNuHSpecial();
-    virtual int Exists();
-    virtual char *GetName();
-    virtual int GetNumMtls();
-    virtual NUMTL *GetMtl(int Indx);
-    virtual int GetVisibility();
-    virtual void SetVisibility(int visible);
-    virtual int GetCollision();
-    virtual void SetCollision(int collide);
-    virtual float GetRadius();
-    virtual NUMTX *GetMatrix();
-    virtual void SetMatrix(NUMTX *mtx);
-    virtual NUMTX *GetDrawMatrix();
-    virtual void SetDrawMatrix(NUMTX *mtx);
-    virtual NUVEC *GetPosition();
-    virtual void SetPosition(NUVEC *pos);
-    virtual NUVEC *GetDrawPosition();
-    virtual void SetDrawPosition(NUVEC *pos);
-    virtual void Render();
-    virtual void RenderAt(NUMTX *Draw);
-
-    static void operator delete(void *) {
     }
 };
 

@@ -23,6 +23,7 @@
 #include "Engine/RigidMass.h"
 #include "Entities/SpecialObj.h"
 #include "edlevel/edobject.h"
+#include "edlevel/edspecialobj.h"
 #include "Editor/DynoEditor.h"
 #include "Geoms/BoxGeom.h"
 #include "Geoms/SphereGeom.h"
@@ -6413,6 +6414,249 @@ int LevelManager::IsGamePadAbilityDB(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int
         return UseFlag;
     }
     return UseFlag == 0;
+}
+
+/* The damage function every shootable's TargetInfo gets: hands the hit to ShootableDamage
+ * (the shootable is the target's data parent). */
+// FUNCTION: BIONICLE 0x47c590
+static void ShootableDamageFn(TargetInfo *Target, int DamageAmount, int DamageType, int SubTargetId, TargetInfo *Aggressor, int Flags, VuVec *Impulse) {
+    DAT_006517c0->ShootableDamage((SHOOTABLE *)Target->DamageFnDataParent, DamageAmount, DamageType, SubTargetId, Aggressor, Flags, Impulse);
+}
+
+/* The shootable is solid (PS2: set when its dyno mass is above zero), the debug override. */
+// GLOBAL: BIONICLE 0x604b14
+int DAT_00604b14 = 1;
+
+/* Counts of the shootables registered, of amended ones and of ones with an amend (debug
+ * counters, names ours). */
+extern int DAT_006517ec;
+extern int DAT_006517f0;
+extern int DAT_006517f4;
+
+/* Sets up one shootable in Data from its init: the objects it replaces and the ones that
+ * replace them (the level's specials by name, or the rigids of a cutscene), its target, its
+ * flags and its room. */
+// FUNCTION: BIONICLE 0x47d770
+void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName, PUZZLESEGMENT *Seg, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position) {
+    char Name[64];
+    char _MatchName[64];
+    EditorObject *OriginalObj[100];
+    EditorObject *ReplacementObj[100];
+    instNUGCUTSCENE *ICut;
+    instNUGCUTRIGIDSYS *IRigidSys;
+    instNUGCUTRIGID *IRigid;
+    char *RigidName;
+    int NumBits;
+    int i;
+    int j;
+    EditorObject *Obj;
+    Rigid *r;
+    PUZZLE *puzz;
+    VuVec *Pos;
+
+    ShootableCount++;
+    DAT_006517ec = DAT_006517ec + 1;
+    if (Init->Amended != 0) {
+        DAT_006517f0 = DAT_006517f0 + 1;
+    }
+    if (Init->Amend != NULL) {
+        DAT_006517f4 = DAT_006517f4 + 1;
+    }
+    Data->Init = Init;
+    Data->NumOriginalObj = 0;
+    Data->NumReplacementObj = 0;
+    if (Init->RespawnGoldPuzzleName != NULL) {
+        Data->RespawnGoldPuzzleName = Init->RespawnGoldPuzzleName;
+    }
+    Data->TargetObjIndx = -1;
+    if (Init->Amend != NULL) {
+        MatchName = _MatchName;
+        NuStrICmpWC(Init->Amend->Name, Init->Name, MatchName);
+    }
+    NuStrCpyWC((char *)Buffer->intaddr, Init->Name, MatchName);
+    Data->Name = (char *)Buffer->intaddr;
+    Buffer->intaddr = Buffer->intaddr + NuStrLen(Data->Name) + 1;
+    if (Seg != NULL) {
+        Data->FromPuzzle = Seg->Parent;
+        ICut = Seg->ICut;
+        if (ICut != NULL) {
+            NumBits = ICut->cutscene->rigids->nrigids;
+            IRigidSys = ICut->irigids;
+            if (NumBits > 0) {
+                for (i = 0; i < NumBits; i++) {
+                    IRigid = &IRigidSys->irigids[i];
+                    if (NuSpecialExistsFn(&IRigid->special) != 0) {
+                        RigidName = NuSpecialGetName(&IRigid->special);
+                        if (NuStrIStr(RigidName, "NoShoot") == NULL) {
+                            if (NuStrIStr(RigidName, "TargetMe") != NULL) {
+                                Data->TargetObjIndx = Data->NumOriginalObj;
+                            }
+                            OriginalObj[Data->NumOriginalObj] = new(*Buffer) SpecialObject(IRigid->special);
+                            Data->NumOriginalObj++;
+                        }
+                    }
+                }
+            }
+        }
+    
+    } else {
+        if (Data->Init->SplineName != NULL && Data->Init->RebuildCutsceneName != NULL && (ICut = theCutSceneManager->FindCutSceneInst(Data->Init->RebuildCutsceneName)) != NULL) {
+            IRigidSys = ICut->irigids;
+            NumBits = ICut->cutscene->rigids->nrigids;
+            if (NumBits > 0) {
+                for (i = 0; i < NumBits; i++) {
+                    IRigid = &IRigidSys->irigids[i];
+                    if (NuSpecialExistsFn(&IRigid->special) != 0) {
+                        RigidName = NuSpecialGetName(&IRigid->special);
+                        if (NuStrIStr(RigidName, "NoShoot") == NULL) {
+                            if (NuStrIStr(RigidName, "TargetMe") != NULL) {
+                                Data->TargetObjIndx = Data->NumOriginalObj;
+                            }
+                            OriginalObj[Data->NumOriginalObj] = new(*Buffer) SpecialObject(IRigid->special);
+                            Data->NumOriginalObj++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (i = 0; i < Data->Init->NumCombinedObjs; i++) {
+        if (Init->Objs[i].Name != NULL) {
+            NuStrCpyWC(Name, Init->Objs[i].Name, MatchName);
+            Obj = theEditorObjectHelper.FindObject(Name);
+            OriginalObj[Data->NumOriginalObj] = Obj;
+            if (Obj != NULL) {
+                if (Obj->Type == 1) {
+                    if (Init->DynoMass > 0.0f && DAT_00604b14 != 0) {
+                        r = GenerateRigidObject(Obj, Init->DynoMass);
+                        DAT_0069a830->AddBody(r->Body);
+                        OriginalObj[Data->NumOriginalObj] = r;
+                        Obj->SetVisibility(0);
+                        Obj->SetCollision(0);
+                    } else {
+                        OriginalObj[Data->NumOriginalObj] = new(*Buffer) SpecialObject((SpecialObject *)OriginalObj[Data->NumOriginalObj]);
+                    }
+                }
+                if (Data->TargetObjIndx == -1) {
+                    Data->TargetObjIndx = Data->NumOriginalObj;
+                }
+                Data->NumOriginalObj++;
+            }
+        }
+        if (Init->Objs[i].OtherName != NULL) {
+            NuStrCpyWC(Name, Init->Objs[i].OtherName, MatchName);
+            Obj = theEditorObjectHelper.FindObject(Name);
+            ReplacementObj[Data->NumReplacementObj] = Obj;
+            if (Obj != NULL) {
+                if (Obj->Type == 1) {
+                    if (Init->DynoMass > 0.0f && DAT_00604b14 != 0) {
+                        r = GenerateRigidObject(Obj, Init->DynoMass);
+                        ReplacementObj[Data->NumReplacementObj] = r;
+                        Obj->SetVisibility(0);
+                        Obj->SetCollision(0);
+                    } else {
+                        ReplacementObj[Data->NumReplacementObj] = new(*Buffer) SpecialObject((SpecialObject *)ReplacementObj[Data->NumReplacementObj]);
+                    }
+                }
+                Data->NumReplacementObj++;
+            }
+        }
+    }
+    if (Data->TargetObjIndx == -1) {
+        Data->TargetObjIndx = 0;
+    }
+    if (Data->NumOriginalObj > 0) {
+        Data->OriginalObj = (EditorObject **)((Buffer->intaddr + 3) & ~3);
+        Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+        Buffer->intaddr += Data->NumOriginalObj * 4;
+        for (i = 0; i < Data->NumOriginalObj; i++) {
+            Data->OriginalObj[i] = OriginalObj[i];
+        }
+    } else {
+        Data->OriginalObj = NULL;
+    }
+    if (Data->NumReplacementObj != 0) {
+        Data->ReplacementObj = (EditorObject **)((Buffer->intaddr + 3) & ~3);
+        Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
+        Buffer->intaddr += Data->NumReplacementObj * 4;
+        for (i = 0; i < Data->NumReplacementObj; i++) {
+            Data->ReplacementObj[i] = ReplacementObj[i];
+        }
+    } else {
+        Data->ReplacementObj = NULL;
+    }
+    if (Init->CutsceneName != NULL) {
+        Data->Cutscene = theCutSceneManager->FindCutSceneInst(Init->CutsceneName);
+    }
+    if (Init->RebuildCutsceneName != NULL) {
+        Data->RebuildCutscene = theCutSceneManager->FindCutSceneInst(Init->RebuildCutsceneName);
+    }
+    RigidName = Init->StopOnPuzzleName;
+    if (RigidName != NULL) {
+        for (puzz = LEV->LevelControl.PuzzleInit; puzz != NULL; puzz = puzz->Next) {
+            if (NuStrICmp(RigidName, puzz->Name) == 0) {
+                break;
+            }
+        }
+        Data->StopByPuzzle = puzz;
+    }
+    if (Data->NumOriginalObj == 0) {
+        if (position == NULL) {
+            goto no_room;
+        }
+        Pos = position;
+    } else if (position != NULL) {
+        Pos = position;
+    } else {
+        Pos = (VuVec *)Data->OriginalObj[0]->GetPosition();
+    }
+    Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)Pos);
+no_room:
+    Data->Hits = Init->InitialHits;
+    Data->Active = Init->InitialActive;
+    Data->Target.type = 3;
+    Data->Target.Mtx = &Data->Mtx;
+    Data->Target.Velocity = NULL;
+    Data->Target.Radius = Init->CollRadius;
+    Data->Target.RadiusSqr = Init->CollRadius * Init->CollRadius;
+    Data->Target.RadiusYScale = Init->CollRadiusYScale;
+    Data->Target.Min = &Data->TargetMin;
+    Data->Target.Max = &Data->TargetMax;
+    Data->Target.ContactDamage = Init->ContactDamage;
+    Data->Target.ContactDamageAmount = Init->ContactDamageAmount;
+    ShootableUpdateMtx(Data, position);
+    Data->Target.DamageFn = ShootableDamageFn;
+    Data->Target.DamageFnDataParent = Data;
+    Data->Target.SubTargetFn = NULL;
+    Data->Target.NumSubTargets = 0;
+    Data->Target.SubTargetOffsets = NULL;
+    Data->Target.Targetable = Init->Targetable;
+    Data->Target.Lockable = Init->Targetable && !Init->NotLockable;
+    Data->Target.MaxTargetRange = Init->MaxTargetRange;
+    Data->SmartBomb = Init->SmartBomb;
+    Data->ParticleKey = -1;
+    Data->Target.LegoTarget = Init->LegoTarget;
+    if (DAT_006517c8 != 0) {
+        Data->Target.Lockable = Init->Targetable;
+    }
+    Data->Target.Lockable = 0;
+    if (!Init->Targetable) {
+        Data->Target.LowPriority = 1;
+    }
+    if (!Init->ReallyNotTargetable) {
+        Data->Target.Targetable = 1;
+    }
+    if (Init->HighPriority) {
+        Data->Target.HighPriority = 1;
+    }
+    if (Data->Target.HighPriority) {
+        Data->Target.LowPriority = 0;
+    }
+    if ((Data->Init->Vulnerable & 0x7f) == 8) {
+        Data->Target.SniperTarget = 1;
+    } else {
+        Data->Target.SniperTarget = 0;
+    }
 }
 
 // FUNCTION: BIONICLE 0x47e0e0
