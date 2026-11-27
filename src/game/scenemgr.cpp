@@ -464,6 +464,9 @@ void SceneManager::ProcessBodies() {
     }
 }
 
+// TEMPLATE: BIONICLE 0x49ffe0
+// DynoMem<DynoScene>::operator delete
+
 /* The Dyno SDK's pool (0x2a800 bytes) and the two bump pointers handed to Memory::Initialise. */
 // GLOBAL: BIONICLE 0x670018
 static DynoVariPtr PoolEnd;

@@ -79,6 +79,9 @@ void RadarManager::ClearBlips() {
     Blips.Clear();
 }
 
+// SYNTHETIC: BIONICLE 0x49f750
+// RadarManager::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x49f110
 RadarManager::~RadarManager() {
     suspended = 1;

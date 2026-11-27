@@ -1,9 +1,6 @@
 #include "edlevel/edsubsys.h"
+#include "edlevel/edcontrol.h"
 
-/* The one subsystem the PC build registers (the special object manager's EdSubSystem base,
- * just before its class interface at 0x6c7ebc), as raw storage until that class is laid out
- * from its start. */
-extern "C" char SpecialObjectManagerSub[0x10];
 
 // FUNCTION: BIONICLE 0x5280f0
 void EdSystem::Reset(VARIPTR &mem, VARIPTR &end) {
@@ -28,7 +25,7 @@ void EdSystem::Initalise(VARIPTR &mem, VARIPTR &end, int editmode) {
     EdSubSystem *sub;
     EdSubSystem *link;
 
-    link = (EdSubSystem *)SpecialObjectManagerSub;
+    link = &theSpecialObjectManager;
     link->next = NULL;
     link->prev = tail;
     if (tail != NULL) {

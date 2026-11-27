@@ -122,6 +122,9 @@ Geom *SceneManager::SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float YS
     return C;
 }
 
+// SYNTHETIC: BIONICLE 0x4033b0
+// BaseCamera::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x402a90
 BaseCamera::~BaseCamera() {
     if (this == DAT_0063a2c8) {
@@ -400,6 +403,12 @@ Camera::Camera(NUCAMERA *cam, NUVIEWPORT2 *vp) : BaseCamera(cam, vp) {
         DAT_0063a2d0 = this;
     }
 }
+
+// SYNTHETIC: BIONICLE 0x403540
+// Camera::~Camera
+
+// SYNTHETIC: BIONICLE 0x403530
+// Camera::`scalar deleting destructor'
 
 // FUNCTION: BIONICLE 0x403550
 void Camera::Reset() {

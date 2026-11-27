@@ -14,6 +14,13 @@ struct EdShootableList {
     EdShootable *tail;
     int m_count;
 
+    __inline EdShootableList() {
+        if (this != 0) {
+            head = 0;
+            tail = 0;
+            m_count = 0;
+        }
+    }
     __inline void Append(EdShootable *link);
     void Remove(EdShootable *link);
 };
@@ -23,6 +30,7 @@ class EdShootableHelper : public EdClassInterface {
 public:
     EdShootableList Shootables;
 
+    EdShootableHelper();
     virtual int GetNumObjects();
     virtual void *GetNextObject(void *ptr);
     virtual void *CreateObject();

@@ -24,9 +24,9 @@ int ClassObject::GetAttributeData(int Attr, int TypeId, void *Data, int DataSize
 void ClassEditor::Initialise(VARIPTR &mem, VARIPTR &end, int editmode) {
     theRegistary.Initialise(mem, end, 32, 32, 10);
     theRegistary.RegisterBaseTypes();
-    Tools.Append((EdTool *)theCursorTool);
-    Tools.Append((EdTool *)thePropertyTool);
-    CurrentTool = (EdTool *)theCursorTool;
+    Tools.Append(&theCursorTool);
+    Tools.Append(&theSplineTool);
+    CurrentTool = &theCursorTool;
 }
 
 // FUNCTION: BIONICLE 0x5352f0

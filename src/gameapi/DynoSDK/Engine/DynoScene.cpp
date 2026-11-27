@@ -563,6 +563,9 @@ RigidBody *DynoScene::CreateEllipseY(float Mass, float Radius, float YScale) {
 // TEMPLATE: BIONICLE 0x5989e0
 // DynoMem<BroadPhase>::operator delete
 
+// TEMPLATE: BIONICLE 0x598a00
+// DynoMem<Platform>::operator delete
+
 // TEMPLATE: BIONICLE 0x598a20
 // DynoMem<BoxGeom>::operator delete
 

@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include "edlevel/edsubsys.h"
+
 extern "C" {
 #include "nutypes.h"
 #include "nufile.h"
@@ -64,20 +66,6 @@ public:
 };
 
 class EdStream;
-
-/* A link for an intrusive list (the PS2's CSListLink<T>); the owner derives from it. */
-template <class T> class CSListLink {
-public:
-    T *next;
-    T *prev;
-
-    __inline CSListLink() {
-        if (this != 0) {
-            next = 0;
-            prev = 0;
-        }
-    }
-};
 
 // VTABLE: BIONICLE 0x5dbd64
 class EdStream {
@@ -220,8 +208,6 @@ public:
     void Serialise(EdStream &Stream);
     void AddMenuItems(EDUIMENU *menu);
 };
-
-#include "edlevel/edsubsys.h"
 
 /* A block of the editor's data file (EditorSettings and the editors' blocks). */
 struct BlockHeader {

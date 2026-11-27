@@ -1,5 +1,7 @@
 #include "edclass.h"
 
+#include <stdio.h>
+
 extern "C" {
 #include "folded.h"
 #include "edtools/edui.h"
@@ -188,4 +190,129 @@ void PropertyTool::Process(EdInputContext &Input) {
             }
         }
     }
+}
+
+/* The cursor tool's "new object" with nothing selected calls an empty `return 0` function of
+ * the editor (the PS2's stripped one), folded into 0x4b44a0 with the others. */
+#pragma comment(linker, "/alternatename:?CreateObject@ClassEditor@@QAEHXZ=_NuZeroFolded")
+
+/* The spline and cursor tools: property tools with their own name; the spline tool does
+ * nothing else (its Initialise, Process and Render are the folded empty functions). The
+ * constructors are the exe's (0x536660, 0x536690: the property tool's, then the vtable). */
+// GLOBAL: BIONICLE 0x968a64
+SplineTool theSplineTool;
+
+// GLOBAL: BIONICLE 0x968aa0
+CursorTool theCursorTool;
+
+// FUNCTION: BIONICLE 0x536660
+SplineTool::SplineTool() {
+}
+
+void SplineTool::Initialise(VARIPTR &mem, VARIPTR &end, int editmode) {
+}
+
+// FUNCTION: BIONICLE 0x536680
+char *SplineTool::GetName() {
+    // STRING: BIONICLE 0x5dffb0
+    return "Spline Tool";
+}
+
+void SplineTool::Process(EdInputContext &Input) {
+}
+
+void SplineTool::Render() {
+}
+
+// FUNCTION: BIONICLE 0x536690
+CursorTool::CursorTool() {
+}
+
+// FUNCTION: BIONICLE 0x5366c0
+char *CursorTool::GetName() {
+    // STRING: BIONICLE 0x5dffd0
+    return "Cursor Tool";
+}
+
+void CursorTool::Initialise(VARIPTR &mem, VARIPTR &end, int editmode) {
+}
+
+// FUNCTION: BIONICLE 0x536940
+void CursorTool::Render() {
+    PropertyTool::Render();
+}
+
+/* Picks, selects, places, copies and deletes objects with the cursor, then runs the property
+ * menu of the selection. */
+// FUNCTION: BIONICLE 0x5366e0
+void CursorTool::Process(EdInputContext &Input) {
+    ClassObject ObjectHndl;
+    VuVec Pos;
+    char name[128];
+    char text[128];
+    int RadiusCheck;
+    EDUIMENU *menu;
+
+    ObjectHndl.Class = 0;
+    ObjectHndl.Object = 0;
+    ProcessControls(Input);
+    if (theLevelEditor.edCursorActive) {
+        RadiusCheck = ~((unsigned int)Input.pressed >> 8) & 1;
+        if (theClassEditor.FindNearestObject(Input.CursorPos, ObjectHndl, RadiusCheck)) {
+            theClassEditor.NearestObject.Class = ObjectHndl.Class;
+            theClassEditor.NearestObject.Object = ObjectHndl.Object;
+            // STRING: BIONICLE 0x5e0050
+            theLevelEditor.AddButtonText(1, 0x40, "Select cursor object");
+            if (Input.pressed & 0x140) {
+                theClassEditor.FindNearbyObject(Input.CursorPos, ObjectHndl, theClassEditor.SelectedObject, RadiusCheck);
+                theClassEditor.SelectedObject.Class = ObjectHndl.Class;
+                theClassEditor.SelectedObject.Object = ObjectHndl.Object;
+                if (ObjectHndl.GetAttributeData(1, EdType_VuVec, &Pos, 0)) {
+                    theLevelEditor.SetCursorPos(Pos);
+                }
+            }
+            if (ObjectHndl.GetAttributeData(4, EdType_String, name, 0x80)) {
+                // STRING: BIONICLE 0x5e0044
+                sprintf(text, "object : %s", name);
+                theLevelEditor.AddInfoText(text);
+            } else {
+                // STRING: BIONICLE 0x5e0030
+                theLevelEditor.AddInfoText("object : no name");
+            }
+        } else {
+            ObjectHndl.Class = 0;
+            theClassEditor.NearestObject.Class = 0;
+            theClassEditor.NearestObject.Object = 0;
+            ObjectHndl.Object = 0;
+            if (Input.pressed & 0x40) {
+                if (theClassEditor.SelectedObject.Object) {
+                    theClassEditor.CreateObject(theClassEditor.SelectedObject);
+                } else {
+                    theClassEditor.CreateObject();
+                }
+            }
+            // STRING: BIONICLE 0x5e0024
+            theLevelEditor.AddButtonText(1, 0x40, "New object");
+        }
+        menu = PropertyMenu;
+        if (!menu || !menu->child) {
+            if (ObjectHndl.Object && ObjectHndl.Object == theClassEditor.SelectedObject.Object) {
+                // STRING: BIONICLE 0x5e000c
+                theLevelEditor.AddButtonText(1, 0x10, "Delete current object");
+                if (Input.pressed & 0x10) {
+                    theClassEditor.DestroyObject(ObjectHndl);
+                }
+            } else {
+                // STRING: BIONICLE 0x5dfff4
+                theLevelEditor.AddButtonText(1, 0x10, "Deselect current object");
+                if (Input.pressed & 0x10) {
+                    ObjectHndl.Clear();
+                    theClassEditor.SelectedObject.Clear();
+                }
+            }
+        }
+        // STRING: BIONICLE 0x5dffdc
+        theLevelEditor.AddButtonText(1, 0x100, "Select nearest object");
+    }
+    ProcessMenu(Input);
 }

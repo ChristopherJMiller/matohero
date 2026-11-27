@@ -23,6 +23,9 @@
 #include "Engine/RigidMass.h"
 #include "Entities/SpecialObj.h"
 #include "edlevel/edobject.h"
+#include "Editor/DynoEditor.h"
+#include "Geoms/BoxGeom.h"
+#include "Geoms/SphereGeom.h"
 
 extern "C" {
 #include <stdio.h>
@@ -3057,6 +3060,45 @@ void LevelManager::ResetPuzzles() {
     }
 }
 
+/* Makes a rigid body for a special: a box or sphere of its bounds, at its matrix. `so` is a
+ * SpecialObject (edcontrol.h, which can't be included here): its NUHSPECIAL follows the
+ * EditorObject's fields, at +8. */
+// FUNCTION: BIONICLE 0x475c20
+Rigid *LevelManager::GenerateRigidObject(EditorObject *so, float mass) {
+#define SO_SPECIAL ((NUHSPECIAL *)((char *)so + 8))
+    Rigid *r;
+    Geom *geom;
+
+    r = (Rigid *)theRigidHelper.CreateObject();
+    r->Mtx = *(VuMtx *)so->GetDrawMatrix();
+    r->SetDrawMatrix((NUMTX *)&r->Mtx);
+    r->Body->SetTransform(r->Mtx);
+    r->Body->MyRigidMass->SetMass(mass);
+    r->Body->SetSpecial(*SO_SPECIAL, true);
+    geom = r->Body->Geometry;
+    geom->Castable = 1;
+    if (geom->Type == 4) {
+        VuVec min;
+        VuVec max;
+
+        NuSpecialGetBounds(SO_SPECIAL, (NUVEC *)&min, (NUVEC *)&max);
+        max.w = 1.0f;
+        min.w = 1.0f;
+        ((BoxGeom *)geom)->InitBox(max);
+    }
+    if (geom->Type == 5) {
+        VuVec cntr;
+        float radius;
+
+        NuSpecialGetRadius(SO_SPECIAL, (NUVEC *)&cntr, &radius);
+        ((SphereGeom *)geom)->InitSphere(radius);
+    }
+    r->Body->Sleep();
+    r->Body->Hibernate();
+    return r;
+#undef SO_SPECIAL
+}
+
 // FUNCTION: BIONICLE 0x475be0
 SHOOTABLEINIT *LevelManager::FindNamedShootableInit(char *Name) {
     SHOOTABLEINIT *Init;
@@ -3930,6 +3972,9 @@ void LevelManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
     }
     ProcessCustomFade();
 }
+
+// SYNTHETIC: BIONICLE 0x47a010
+// LevelManager::`scalar deleting destructor'
 
 // FUNCTION: BIONICLE 0x4766f0
 LevelManager::~LevelManager() {

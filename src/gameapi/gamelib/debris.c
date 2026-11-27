@@ -322,6 +322,224 @@ unsigned int nulleffecttype[0x108] = {
     0x0, 0xffffffff, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
 };
 
+/* Emits a particle at a random point of the box (variable_start) plus the start velocity's
+ * travel, with a random velocity, and its ghosts after it. */
+// FUNCTION: BIONICLE 0x4e38c0
+uv1deb *GenDebIndex(debkeydatatype *current_deb_key, debinftype *debinfo, float emittime) {
+    int i;
+    uv1deb *deb;
+    uv1deb *newdeb;
+    NUVEC vec;
+    NUVEC off;
+
+    if (current_deb_key->pointer >= current_deb_key->debcount) {
+        current_deb_key->pointer = 0;
+    }
+    if (debinfo->mat == 7) {
+        deb = &current_deb_key->chunk[current_deb_key->pointer / 12].glass->debris[current_deb_key->pointer % 12];
+    } else {
+        deb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
+    }
+    current_deb_key->pointer++;
+    deb->time = emittime;
+    current_deb_key->lastpart = emittime;
+    deb->etime = 64.0f / debinfo->etime;
+    NuVecScale(&off, &debinfo->start_velocity, emittime - current_deb_key->ontime);
+    vec.x = NuRandFloatSeeded(&debrisseed) * debinfo->variable_start.x * 2.0f - debinfo->variable_start.x;
+    vec.y = NuRandFloatSeeded(&debrisseed) * debinfo->variable_start.y * 2.0f - debinfo->variable_start.y;
+    vec.z = NuRandFloatSeeded(&debrisseed) * debinfo->variable_start.z * 2.0f - debinfo->variable_start.z;
+    NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
+    deb->x = off.x + vec.x;
+    deb->y = off.y + vec.y;
+    deb->z = off.z + vec.z;
+    vec.x = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.x * 2.0f - debinfo->variable_emit.x;
+    vec.y = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.y * 2.0f - debinfo->variable_emit.y + debinfo->emitmag;
+    vec.z = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.z * 2.0f - debinfo->variable_emit.z;
+    NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
+    deb->mx = vec.x;
+    deb->my = vec.y;
+    deb->mz = vec.z;
+    if (current_deb_key->gencode != NULL) {
+        current_deb_key->gencode(current_deb_key, debinfo, deb);
+    }
+    deb->x = current_deb_key->toffx + deb->x;
+    deb->y = current_deb_key->toffy + deb->y;
+    deb->z = current_deb_key->toffz + deb->z;
+    deb->mx = current_deb_key->toffmx + deb->mx;
+    deb->my = current_deb_key->toffmy + deb->my;
+    deb->mz = current_deb_key->toffmz + deb->mz;
+    for (i = 0; i < debinfo->numghosts;) {
+        if (current_deb_key->pointer >= current_deb_key->debcount) {
+            current_deb_key->pointer = 0;
+        }
+        if (debinfo->mat == 7) {
+            newdeb = &current_deb_key->chunk[current_deb_key->pointer / 12].glass->debris[current_deb_key->pointer % 12];
+        } else {
+            newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
+        }
+        i++;
+        current_deb_key->pointer++;
+        *newdeb = *deb;
+        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
+    }
+    if (debinfo->DmaDebTypePointer == NULL) {
+        GenericDebinfoDmaTypeUpdate(debinfo);
+    }
+    return deb;
+}
+
+/* Emits a particle on a ring or sphere shell around the emitter (radius variable_start.x,
+ * grown over the ramp time), flying straight out. */
+// FUNCTION: BIONICLE 0x4e3ba0
+uv1deb *GenDebIndexRadial(debkeydatatype *current_deb_key, debinftype *debinfo, float emittime) {
+    uv1deb *deb;
+    uv1deb *newdeb;
+    NUVEC vec;
+    float since;
+    int angy;
+    int angz;
+    int i;
+
+    if (current_deb_key->pointer >= current_deb_key->debcount) {
+        current_deb_key->pointer = 0;
+    }
+    if (debinfo->mat == 7) {
+        return NULL;
+    }
+    deb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
+    current_deb_key->pointer++;
+    deb->time = emittime;
+    current_deb_key->lastpart = emittime;
+    deb->etime = 64.0f / debinfo->etime;
+    angy = (int)(NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.y * 2.0f - debinfo->variable_emit.y + debinfo->variable_start.y);
+    angz = (int)(NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.z * 2.0f - debinfo->variable_emit.z + debinfo->variable_start.z);
+    if (debinfo->ramptime == 0.0f || (since = globaltime - current_deb_key->birth) >= debinfo->ramptime) {
+        vec.y = debinfo->variable_start.x;
+    } else {
+        vec.y = since / debinfo->ramptime * debinfo->variable_start.x;
+    }
+    vec.z = 0.0f;
+    vec.x = 0.0f;
+    NuVecRotateZ(&vec, &vec, angz);
+    NuVecRotateY(&vec, &vec, angy);
+    NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
+    deb->x = vec.x;
+    deb->y = vec.y;
+    deb->z = vec.z;
+    vec.y = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.x * 2.0f - debinfo->variable_emit.x + debinfo->emitmag;
+    vec.z = 0.0f;
+    vec.x = 0.0f;
+    NuVecRotateZ(&vec, &vec, angz);
+    NuVecRotateY(&vec, &vec, angy);
+    NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
+    deb->mx = vec.x;
+    deb->my = vec.y;
+    deb->mz = vec.z;
+    if (current_deb_key->gencode != NULL) {
+        current_deb_key->gencode(current_deb_key, debinfo, deb);
+    }
+    deb->x = current_deb_key->toffx + deb->x;
+    deb->y = current_deb_key->toffy + deb->y;
+    deb->z = current_deb_key->toffz + deb->z;
+    deb->mx = current_deb_key->toffmx + deb->mx;
+    deb->my = current_deb_key->toffmy + deb->my;
+    deb->mz = current_deb_key->toffmz + deb->mz;
+    for (i = 0; i < debinfo->numghosts;) {
+        if (current_deb_key->pointer >= current_deb_key->debcount) {
+            current_deb_key->pointer = 0;
+        }
+        newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
+        i++;
+        current_deb_key->pointer++;
+        *newdeb = *deb;
+        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
+    }
+    if (debinfo->DmaDebTypePointer == NULL) {
+        GenericDebinfoDmaTypeUpdate(debinfo);
+    }
+    return deb;
+}
+
+/* As GenDebIndexRadial, but the ring turns: each particle's angles go on from the last
+ * one's by variable_start's y and z. */
+// FUNCTION: BIONICLE 0x4e3eb0
+uv1deb *GenDebIndexRadialRotor(debkeydatatype *current_deb_key, debinftype *debinfo, float emittime) {
+    uv1deb *deb;
+    uv1deb *newdeb;
+    NUVEC vec;
+    NUVEC off;
+    int angy;
+    int angz;
+    int i;
+
+    if (current_deb_key->pointer >= current_deb_key->debcount) {
+        current_deb_key->pointer = 0;
+    }
+    if (debinfo->mat == 7) {
+        return NULL;
+    }
+    deb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
+    current_deb_key->pointer++;
+    deb->time = emittime;
+    current_deb_key->lastpart = emittime;
+    deb->etime = 64.0f / debinfo->etime;
+    NuVecScale(&off, &debinfo->start_velocity, emittime - current_deb_key->ontime);
+    NuVecAdd(&off, &off, &debinfo->variable_start);
+    angy = (int)((float)current_deb_key->rotory + off.y);
+    angz = (int)((float)current_deb_key->rotorz + off.z);
+    vec.z = 0.0f;
+    vec.x = 0.0f;
+    vec.y = off.x;
+    NuVecRotateZ(&vec, &vec, angz);
+    NuVecRotateY(&vec, &vec, angy);
+    NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
+    deb->x = vec.x;
+    deb->y = vec.y;
+    deb->z = vec.z;
+    vec.y = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.x * 2.0f - debinfo->variable_emit.x + debinfo->emitmag;
+    vec.z = 0.0f;
+    vec.x = 0.0f;
+    NuVecRotateZ(&vec, &vec, angz);
+    NuVecRotateY(&vec, &vec, angy);
+    NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
+    deb->mx = vec.x;
+    deb->my = vec.y;
+    deb->mz = vec.z;
+    if (current_deb_key->gencode != NULL) {
+        current_deb_key->gencode(current_deb_key, debinfo, deb);
+    }
+    deb->x = current_deb_key->toffx + deb->x;
+    deb->y = current_deb_key->toffy + deb->y;
+    deb->z = current_deb_key->toffz + deb->z;
+    deb->mx = current_deb_key->toffmx + deb->mx;
+    deb->my = current_deb_key->toffmy + deb->my;
+    deb->mz = current_deb_key->toffmz + deb->mz;
+    for (i = 0; i < debinfo->numghosts;) {
+        if (current_deb_key->pointer >= current_deb_key->debcount) {
+            current_deb_key->pointer = 0;
+        }
+        newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
+        i++;
+        current_deb_key->pointer++;
+        *newdeb = *deb;
+        newdeb->time = (float)i * debinfo->ghosttime + newdeb->time;
+    }
+    if (debinfo->DmaDebTypePointer == NULL) {
+        GenericDebinfoDmaTypeUpdate(debinfo);
+    }
+    if (debinfo->variable_emit.y == 0.0f) {
+        current_deb_key->rotory = 0;
+    } else {
+        current_deb_key->rotory = (short)((float)current_deb_key->rotory + debinfo->variable_emit.y);
+    }
+    if (debinfo->variable_emit.z == 0.0f) {
+        current_deb_key->rotorz = 0;
+    } else {
+        current_deb_key->rotorz = (short)((float)current_deb_key->rotorz + debinfo->variable_emit.z);
+    }
+    return deb;
+}
+
 /* A copy of a material with other settings. */
 // FUNCTION: BIONICLE 0x4e4a90
 NUMTL *CreateCopyMat(NUMTL *origmtl, int uvmode, int alphamod, int zcmp, int filter) {

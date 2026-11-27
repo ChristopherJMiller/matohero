@@ -16,6 +16,9 @@ extern float FRAMETIME;
 extern NUPAD *jpad[2];
 #define TheCredits ((Credits *)DAT_00648c40)
 
+// SYNTHETIC: BIONICLE 0x41d740
+// Credits::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x41d370
 Credits::~Credits() {
     if (TheCredits == this) {

@@ -175,8 +175,11 @@ void EditorObject::Render() {
 void EditorObject::RenderAt(NUMTX *Mtx) {
 }
 
+// SYNTHETIC: BIONICLE 0x502590
+// SpecialInstance::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x42bab0
-SpecialInstance::~SpecialInstance() {
+__inline SpecialInstance::~SpecialInstance() {
 }
 
 /* The message control: picks an AI message's name. */
@@ -526,6 +529,10 @@ void EdShootableHelper::DestroyObject(void *ptr) {
  * 0x59eac0 which calls EdClassInterface's destructor). */
 int EdShootableHelper::GetNumObjects() {
     return Shootables.m_count;
+}
+
+// FUNCTION: BIONICLE 0x42c880
+EdShootableHelper::EdShootableHelper() {
 }
 
 /* The members' bits, for EdBitToggleControl. */

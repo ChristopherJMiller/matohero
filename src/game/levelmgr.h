@@ -522,6 +522,7 @@ struct LevelManager : Thing {
     void ResetPuzzle(PUZZLE *puzz, int stage);
     void ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg);
     SHOOTABLEINIT *FindNamedShootableInit(char *Name);
+    struct Rigid *GenerateRigidObject(struct EditorObject *so, float mass);
     SHOOTABLE *FindShootableByName(char *name);
     void TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Aggressor);
     void AddProgressTask(SHOOTABLEINIT *task);

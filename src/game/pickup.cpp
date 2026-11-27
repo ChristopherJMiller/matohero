@@ -625,6 +625,9 @@ void PickupManager::GenerateDynamicEllipse_(VuMtx *Mtx, int Quantity, VuVec *Bas
     }
 }
 
+// SYNTHETIC: BIONICLE 0x48e950
+// PickupManager::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x48d200
 PickupManager::~PickupManager() {
     int i;

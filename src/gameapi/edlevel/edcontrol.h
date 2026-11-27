@@ -193,14 +193,16 @@ public:
     virtual void Render();
 };
 
-/* Picks an editor object (PS2: EdObjectNameControl; only its constructor, 0x503250, is
- * used here). */
+/* Picks an editor object (PS2: EdObjectNameControl; its list of the editor's objects). */
 // VTABLE: BIONICLE 0x5dc010
 class EdObjectNameControl : public EdStringControl {
 public:
     EditorObject *nearest;
 
     EdObjectNameControl();
+    virtual void AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object);
+    virtual void Process(EdInputContext &Input);
+    virtual void Render();
 };
 
 /* gameapi/edlevel/edlevel.cpp: the editor itself (the one instance, theLevelEditor). */
@@ -334,6 +336,8 @@ public:
     virtual void DestroyObject(void *Object);
 };
 
+extern SceneObjectHelper theSceneObjectHelper;
+
 // VTABLE: BIONICLE 0x5dbf30 EditorObject
 // VTABLE: BIONICLE 0x5dbf2c StaticPoolAllocator
 class SpecialInstance : public EditorObject, public StaticPoolAllocator, public CSListLink<SpecialInstance> {
@@ -347,22 +351,43 @@ public:
     virtual ~SpecialInstance();
 };
 
-/* The object manager's interface half, at its start in the PC build (the PS2 puts the
- * EdSubSystem first): vtable, the limit, the list of SpecialInstances and a counter for
- * their names. The rest (0xc bytes, the EdSubSystem part) is not worked out. */
-class SpecialObjectManager {
-public:
-    int vtable;
-    int MaxInstances;
+/* The list of the special instances (PS2: SpecialInstanceList : CSListHeader<SpecialInstance>). */
+struct SpecialInstanceList {
     SpecialInstance *head;
     SpecialInstance *tail;
     int count;
-    int NextObjId;
-    int subsystem[3];
 
-    int GetNumObjects();
-    void *GetNextObject(void *ptr);
-    void *CreateObject();
+    __inline SpecialInstanceList() {
+        if (this != 0) {
+            head = 0;
+            tail = 0;
+            count = 0;
+        }
+    }
+};
+
+/* The editor's special objects: an editor subsystem that is also the class interface of the
+ * "SpecialObject" class (PS2 puts the subsystem first, as here). The class interface's
+ * slots are compiled with `this` already pointing at that half. */
+// VTABLE: BIONICLE 0x5dbffc EdSubSystem
+// VTABLE: BIONICLE 0x5dbfd4 EdClassInterface
+class SpecialObjectManager : public EdSubSystem, public EdClassInterface {
+public:
+    int MaxInstances;
+    SpecialInstanceList Instances;
+    int NextObjId;
+
+    SpecialObjectManager();
+    virtual void Initialise(VARIPTR &mem, VARIPTR &end, int editmode);
+    virtual void Reset(VARIPTR &mem, VARIPTR &end);
+    virtual void Render();
+    virtual int GetNumObjects();
+    virtual void *GetNextObject(void *ptr);
+    virtual void *CreateObject();
+    virtual void DestroyObject(void *Object);
+
+    static void operator delete(void *) {
+    }
 };
 
 extern SpecialObjectManager theSpecialObjectManager;
@@ -372,6 +397,7 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour);
 void EdDrawCross(VuVec &pos, float radius, int colour);
 void EdDrawLine(VuVec &P0, VuVec &P1, int Colour);
 void EdDrawCircle(VuVec &Pos, float Radius, int Colour);
+void EdDrawCube(VuMtx &Mtx, float Radius, int Colour);
 float EdTerrShadow(NUVEC *pos, float size, float ytol, int mask);
 void cbEdLevelDestroyOnSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 void cbEdLevelSave(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);

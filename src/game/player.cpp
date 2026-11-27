@@ -2510,6 +2510,9 @@ void FPSPlayer::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
     }
 }
 
+// SYNTHETIC: BIONICLE 0x498930
+// FPSPlayer::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x498890
 FPSPlayer::~FPSPlayer() {
     FreeWeaponsAndFace();

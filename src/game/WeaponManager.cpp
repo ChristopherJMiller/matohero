@@ -209,6 +209,9 @@ WeaponManager::WeaponManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     mpElecWpnArc = new WaterWeaponArc(Buffer, BufferEnd);
 }
 
+// SYNTHETIC: BIONICLE 0x4b1b10
+// WeaponManager::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x4b0030
 WeaponManager::~WeaponManager() {
     TheWeaponManager = 0;

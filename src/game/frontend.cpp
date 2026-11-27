@@ -4763,6 +4763,9 @@ FrontEnd::FrontEnd(leveldata_s *LevData, int Param, VARIPTR *Buffer, VARIPTR *Bu
     Initialise(0, Buffer, BufferEnd);
 }
 
+// SYNTHETIC: BIONICLE 0x4388f0
+// FrontEnd::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x4371f0
 FrontEnd::~FrontEnd() {
     MapRoomStuff *Map;

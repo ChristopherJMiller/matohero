@@ -66,6 +66,72 @@ void EdDrawCircle(VuVec &Pos, float Radius, int Colour) {
     }
 }
 
+/* A box (and a forward marker) about the matrix: half-size Radius, eight corners and the
+ * point ahead of the +Z face, transformed and joined with lines. */
+// FUNCTION: BIONICLE 0x502b60
+void EdDrawCube(VuMtx &Mtx, float Radius, int Colour) {
+    VuVec Points[9];
+    float nr;
+    int i;
+
+    nr = -Radius;
+    Points[0].x = Radius;
+    Points[0].y = Radius;
+    Points[0].z = nr;
+    Points[0].w = 0.0f;
+    Points[1].x = Radius;
+    Points[1].y = Radius;
+    Points[1].z = Radius;
+    Points[1].w = 0.0f;
+    Points[2].x = nr;
+    Points[2].y = Radius;
+    Points[2].z = Radius;
+    Points[2].w = 0.0f;
+    Points[3].x = nr;
+    Points[3].y = Radius;
+    Points[3].z = nr;
+    Points[3].w = 0.0f;
+    Points[4].x = Radius;
+    Points[4].y = nr;
+    Points[4].z = nr;
+    Points[4].w = 0.0f;
+    Points[5].x = Radius;
+    Points[5].y = nr;
+    Points[5].z = Radius;
+    Points[5].w = 0.0f;
+    Points[6].x = nr;
+    Points[6].y = nr;
+    Points[6].z = Radius;
+    Points[6].w = 0.0f;
+    Points[7].x = nr;
+    Points[7].y = nr;
+    Points[7].z = nr;
+    Points[7].w = 0.0f;
+    Points[8].x = 0.0f;
+    Points[8].y = 0.0f;
+    Points[8].z = Radius;
+    Points[8].w = 0.0f;
+    for (i = 0; i < 9; i++) {
+        NuVecMtxTransform((NUVEC *)&Points[i], (NUVEC *)&Points[i], (NUMTX *)&Mtx);
+    }
+    NuRndr3dLine(Points[0].x, Points[0].y, Points[0].z, Points[1].x, Points[1].y, Points[1].z, Colour);
+    NuRndr3dLine(Points[1].x, Points[1].y, Points[1].z, Points[2].x, Points[2].y, Points[2].z, Colour);
+    NuRndr3dLine(Points[2].x, Points[2].y, Points[2].z, Points[3].x, Points[3].y, Points[3].z, Colour);
+    NuRndr3dLine(Points[3].x, Points[3].y, Points[3].z, Points[0].x, Points[0].y, Points[0].z, Colour);
+    NuRndr3dLine(Points[0].x, Points[0].y, Points[0].z, Points[2].x, Points[2].y, Points[2].z, Colour);
+    NuRndr3dLine(Points[1].x, Points[1].y, Points[1].z, Points[3].x, Points[3].y, Points[3].z, Colour);
+    NuRndr3dLine(Points[4].x, Points[4].y, Points[4].z, Points[5].x, Points[5].y, Points[5].z, Colour);
+    NuRndr3dLine(Points[5].x, Points[5].y, Points[5].z, Points[6].x, Points[6].y, Points[6].z, Colour);
+    NuRndr3dLine(Points[6].x, Points[6].y, Points[6].z, Points[7].x, Points[7].y, Points[7].z, Colour);
+    NuRndr3dLine(Points[7].x, Points[7].y, Points[7].z, Points[4].x, Points[4].y, Points[4].z, Colour);
+    NuRndr3dLine(Points[0].x, Points[0].y, Points[0].z, Points[4].x, Points[4].y, Points[4].z, Colour);
+    NuRndr3dLine(Points[1].x, Points[1].y, Points[1].z, Points[5].x, Points[5].y, Points[5].z, Colour);
+    NuRndr3dLine(Points[2].x, Points[2].y, Points[2].z, Points[6].x, Points[6].y, Points[6].z, Colour);
+    NuRndr3dLine(Points[3].x, Points[3].y, Points[3].z, Points[7].x, Points[7].y, Points[7].z, Colour);
+    NuRndr3dLine(Points[5].x, Points[5].y, Points[5].z, Points[8].x, Points[8].y, Points[8].z, Colour);
+    NuRndr3dLine(Points[6].x, Points[6].y, Points[6].z, Points[8].x, Points[8].y, Points[8].z, Colour);
+}
+
 // FUNCTION: BIONICLE 0x502f40
 void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
     typedef void (*linefn)(float, float, float, float, float, float, int);

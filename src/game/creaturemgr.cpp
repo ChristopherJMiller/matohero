@@ -1292,6 +1292,9 @@ CreatureManager::CreatureManager() {
     }
 }
 
+// SYNTHETIC: BIONICLE 0x41c590
+// CreatureManager::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x41b0a0
 CreatureManager::~CreatureManager() {
     Creature *chr;

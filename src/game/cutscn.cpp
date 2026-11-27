@@ -119,6 +119,9 @@ extern int DAT_0337a3b0;
 
 /* The manager's destructor: the cutscene camera is a BaseCamera member (destroyed after the body),
  * its destructor body is 0x402a90. */
+// SYNTHETIC: BIONICLE 0x41f050
+// CutSceneManager::`scalar deleting destructor'
+
 // FUNCTION: BIONICLE 0x41e520
 CutSceneManager::~CutSceneManager() {
     theCutSceneManager = NULL;
@@ -1690,16 +1693,18 @@ static int DAT_005fa3e4 = 3;
 // GLOBAL: BIONICLE 0x648c80
 static VuMtx CutMtxArray[256];
 
+struct PoiMtxHolder : VuMtx {
+    PoiMtxHolder() {
+    }
+};
+
 /* The point of interest's matrix of a character's object (PS2: CalcPoiMtx). */
 // FUNCTION: BIONICLE 0x41dbe0
 VuMtx *CalcPoiMtx(NUHGOBJ *GObj, VuMtx *MtxArray, int Id) {
-    struct PoiMtxHolder : VuMtx {
-        PoiMtxHolder() {
-        }
-    };
-    static PoiMtxHolder PoiMtx;
-
     if (Id >= 0 && Id < GObj->num_poi_ixs) {
+        // GLOBAL: BIONICLE 0x64cc80
+        static PoiMtxHolder PoiMtx;
+
         NuHGobjPOILocalMtxFromIX(GObj, GObj->poi_ixs[Id], (NUMTX *)MtxArray, (NUMTX *)&PoiMtx);
         return &PoiMtx;
     }

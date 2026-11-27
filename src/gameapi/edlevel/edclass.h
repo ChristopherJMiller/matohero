@@ -196,8 +196,31 @@ public:
     void ProcessMenu(EdInputContext &Input);
 };
 
-extern char theCursorTool[];
-extern char thePropertyTool[];
+/* The tools the class editor runs (PS2: edcursortool.cpp, edsplinetool.cpp), both a property tool
+ * underneath. The spline tool does nothing here; the cursor tool picks, places and deletes
+ * objects. */
+// VTABLE: BIONICLE 0x5dff9c
+class SplineTool : public PropertyTool {
+public:
+    SplineTool();
+    virtual void Initialise(VARIPTR &mem, VARIPTR &end, int editmode);
+    virtual char *GetName();
+    virtual void Process(EdInputContext &Input);
+    virtual void Render();
+};
+
+// VTABLE: BIONICLE 0x5dffbc
+class CursorTool : public PropertyTool {
+public:
+    CursorTool();
+    virtual void Initialise(VARIPTR &mem, VARIPTR &end, int editmode);
+    virtual char *GetName();
+    virtual void Process(EdInputContext &Input);
+    virtual void Render();
+};
+
+extern CursorTool theCursorTool;
+extern SplineTool theSplineTool;
 
 /* The editor for the registered classes' objects: places, selects, copies and destroys
  * them. Laid out as a BaseEditor (vtable, list links, EditMode) with no virtuals of its
@@ -232,6 +255,7 @@ public:
     void DrawObjectSphere(ClassObject &ObjectHndl, int col);
     int CreateObject(EdClass *Class);
     int CreateObject(ClassObject &Source);
+    int CreateObject();
     void InitialiseObject(ClassObject &ObjectHndl);
     void DestroyObject(ClassObject &ObjectHndl);
     int FindNearestObject(VuVec &Origin, ClassObject &ObjectHndl, int RadiusCheck);
