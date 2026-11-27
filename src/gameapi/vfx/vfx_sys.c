@@ -1547,11 +1547,7 @@ void VFX_RotateMtxToFaceOn(NUMTX *pmtx) {
         look.w = 1.0f;
         look.z = look.z - pos.z;
         NuVecNorm((NUVEC *)&look, (NUVEC *)&look);
-        r2->x = look.x;
-        r2->y = look.y;
-        r2->z = look.z;
-        r2->w = 1.0f;
-        look.w = 1.0f;
+        *(_VUVEC *)r2 = look;
         *r1 = vfx_up;
         NuVecCross((NUVEC *)pmtx, (NUVEC *)r1, (NUVEC *)r2);
         NuVecNorm((NUVEC *)pmtx, (NUVEC *)pmtx);

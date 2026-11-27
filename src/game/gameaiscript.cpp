@@ -1486,10 +1486,11 @@ GAMEACT(SetCreatureState) {
 GAMEACT(ResetPuzzle) {
     int i;
     char *c;
-    char *Name = NULL;
+    char *Name;
     PUZZLE *puzz;
 
     if (init) {
+        Name = NULL;
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "name=");
             if (c != NULL) {
@@ -1497,7 +1498,7 @@ GAMEACT(ResetPuzzle) {
                 Name = c;
             }
         }
-        if (nparams > 0 && Name != NULL && (puzz = DAT_006517c0->FindPuzzleByName(Name)) != NULL) {
+        if (Name != NULL && (puzz = DAT_006517c0->FindPuzzleByName(Name)) != NULL) {
             DAT_006517c0->ResetPuzzle(puzz, -1);
         }
         return 1;
@@ -1930,17 +1931,17 @@ GAMEACT(SetGlass) {
                 processor->action_data4 = cr->cdata->GlassFadeTime + processor->action_data4;
             }
         }
-        if (nparams < 1 || !on) {
-            cr->ForceGlassOn = 0;
-        } else {
+        if (on) {
             cr->ForceGlassOn = 1;
+        } else {
+            cr->ForceGlassOn = 0;
         }
-        cr->ForceGlassOff = !cr->ForceGlassOn;
+        cr->ForceGlassOff = 1 - cr->ForceGlassOn;
     }
-    if (processor->action_data4 <= Game.LevelTime) {
-        return 1;
+    if (Game.LevelTime < processor->action_data4) {
+        return 0;
     }
-    return 0;
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x449ad0
@@ -2076,11 +2077,13 @@ GAMEACT(SetShootableActive) {
 GAMEACT(RenameShootableIfTriggered) {
     int i;
     char *c;
-    char *from = NULL;
-    char *to = NULL;
+    char *from;
+    char *&to = *(char **)&init;
     SHOOTABLE *shoot;
 
     if (init) {
+        from = NULL;
+        to = NULL;
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "From=");
             if (c != NULL) {
@@ -2095,7 +2098,7 @@ GAMEACT(RenameShootableIfTriggered) {
             }
         }
         if (from != NULL && to != NULL) {
-            if (NuStrLen(from) == NuStrLen(to) && (shoot = DAT_006517c0->FindShootableByName(from)) != NULL && shoot->Active == 0) {
+            if (NuStrLen(to) == NuStrLen(from) && (shoot = DAT_006517c0->FindShootableByName(from)) != NULL && shoot->Active == 0) {
                 NuStrCpy(shoot->Name, to);
             }
         }

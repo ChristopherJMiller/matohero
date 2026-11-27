@@ -3829,8 +3829,8 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
         case CB_MODULE:
             charbaseAddModule(va_arg(args, CHARMODULE *), ptr, end);
             break;
-        default:
-            if (tokid == 0) {
+        case 0:
+            {
                 chardefs_free = (CHARDEF *)ALIGN4(ptr->intaddr);
                 char_anims = (CHARANIM *)ALIGN4((unsigned int)chardefs_free + maxchardefs * sizeof(CHARDEF));
                 char_anim_nexts = (CHARANIMNEXT *)ALIGN4((unsigned int)char_anims + maxcharanims * sizeof(CHARANIM));
@@ -3898,6 +3898,7 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
                 }
                 return;
             }
+        default:
             break;
         }
     }

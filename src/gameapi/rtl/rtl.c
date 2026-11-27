@@ -624,7 +624,8 @@ void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
     }
     if (rng_x > rng_z) {
         index->cnt_x = 16;
-        z = (int)(rng_z * 16.0f / rng_x);
+        rng_z = rng_z * 16.0f / rng_x;
+        z = (int)rng_z;
         z++;
         if (z > 16) {
             z = 16;
@@ -633,7 +634,8 @@ void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
         index->scale = 16.0f / rng_x;
     } else {
         index->cnt_z = 16;
-        x = (int)(rng_x * 16.0f / rng_z);
+        rng_x = rng_x * 16.0f / rng_z;
+        x = (int)rng_x;
         x++;
         if (x > 16) {
             x = 16;
