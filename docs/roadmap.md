@@ -3109,6 +3109,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] vfx_sys.c/charbase.cpp deep dive (a Sonnet worker; low yield): `VFX_UpdateSystems` 30% to
+      34%, `VFX_Process` 76% to 77%. Left: the original re-reads `VFXList[h].key` where ours
+      hoists it (frame 0x204 vs 0x164), `charbaseUpdateInst` (one original local missing:
+      frame 0x74 vs 0x6c), `charbaseInit` 40% (three register locals during token parsing),
+      `VuMtxMult` (sum term order), register-only: `VFX_Process`, `charbaseEvalInst`,
+      `charbaseRenderInst`, `AllocCharAnim`, `xNextAnim`, `charbaseDefineCharacterByName`.
+      Deep dives are now yielding mostly raises, few exact: what's left in the large
+      functions is mostly register and stack-slot allocation.
 - [ ] PC render core deep dive, nurndr.c/nurndritem.cpp (a Sonnet worker; none exact):
       `PCRndrDrawItemFaceOn` 15% to 58% (vertices appended one at a time; `PCFACEONVERT`'s
       position a `NUVEC`), `NuRndrBloom` 51% to 72% (a ternary clamp kept on the FPU stack),
