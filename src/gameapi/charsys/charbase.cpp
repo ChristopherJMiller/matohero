@@ -2576,52 +2576,51 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 if (endframe <= 0.0f) {
                     endframe = 1.0f;
                 }
-                if (cae[0]->speedrate == 0.0f) {
-                    i->cur_state.realtime += time_inc * i->cur_state.rate;
-                } else if (!cae[0]->speedrate_cycle) {
-                    i->cur_state.realtime += (speed * i->cur_state.rate) / cae[0]->speedrate;
+                if (cae[0]->speedrate != 0.0f) {
+                    if (cae[0]->speedrate_cycle) {
+                        i->cur_state.realtime += ((endframe / i->cur_state.rate) * i->cur_state.rate * speed) / cae[0]->speedrate;
+                    } else {
+                        i->cur_state.realtime += (speed * i->cur_state.rate) / cae[0]->speedrate;
+                    }
                 } else {
-                    i->cur_state.realtime += ((endframe / i->cur_state.rate) * i->cur_state.rate * speed) / cae[0]->speedrate;
+                    i->cur_state.realtime += time_inc * i->cur_state.rate;
                 }
-                if (cae[0]->loop_frame == -1) {
+                if (cae[0]->loop_frame != -1) {
                     if (i->cur_state.realtime > endframe) {
-                        if (!i->cur_state.hold_at_end) {
-                            if (!cae[0]->loop_at_end) {
-                                if (cae[0]->hold_at_end) {
-                                    i->cur_state.realtime = endframe;
-                                    i->cur_state.loopcnt |= 1;
-                                }
-                            } else if (endframe < i->cur_state.realtime) {
-                                int cnt = i->cur_state.loopcnt;
-                                float curtime = i->cur_state.realtime;
-                                do {
-                                    curtime = curtime - (endframe - 1.0f);
-                                    cnt++;
-                                } while (endframe < curtime);
-                                i->cur_state.poi_db = 0;
-                                i->cur_state.sem_db = 0;
-                                i->cur_state.realtime = curtime;
-                                i->cur_state.loopcnt = cnt;
+                        i->cur_state.realtime = cae[0]->loop_time;
+                        i->cur_state.loopcnt++;
+                        i->cur_state.sem_db = 0;
+                        i->cur_state.poi_db = 0;
+                    }
+                } else if (i->cur_state.realtime > endframe) {
+                    if (!i->cur_state.hold_at_end) {
+                        if (!cae[0]->loop_at_end) {
+                            if (cae[0]->hold_at_end) {
+                                i->cur_state.realtime = endframe;
+                                i->cur_state.loopcnt |= 1;
                             }
                         } else {
-                            i->cur_state.realtime = endframe;
-                            i->cur_state.loopcnt |= 1;
+                            float f = endframe - 1.0f;
+                            do {
+                                i->cur_state.realtime -= f;
+                                i->cur_state.loopcnt++;
+                                i->cur_state.poi_db = 0;
+                                i->cur_state.sem_db = 0;
+                            } while (i->cur_state.realtime > endframe);
                         }
-                    } else if (i->cur_state.realtime < 0.0f) {
-                        int cnt = i->cur_state.loopcnt;
-                        float curtime = i->cur_state.realtime;
-                        do {
-                            curtime = curtime + (endframe - 1.0f);
-                            cnt++;
-                        } while (curtime < 0.0f);
-                        i->cur_state.realtime = curtime;
-                        i->cur_state.loopcnt = cnt;
+                    } else {
+                        i->cur_state.realtime = endframe;
+                        i->cur_state.loopcnt |= 1;
                     }
-                } else if (endframe < i->cur_state.realtime) {
-                    i->cur_state.realtime = cae[0]->loop_time;
-                    i->cur_state.loopcnt++;
-                    i->cur_state.sem_db = 0;
-                    i->cur_state.poi_db = 0;
+                } else if (i->cur_state.realtime < 0.0f) {
+                    int cnt = i->cur_state.loopcnt;
+                    float curtime = i->cur_state.realtime;
+                    while (curtime < 0.0f) {
+                        curtime = curtime + (endframe - 1.0f);
+                        cnt++;
+                    }
+                    i->cur_state.realtime = curtime;
+                    i->cur_state.loopcnt = cnt;
                 }
             }
             i->cur_state.time = i->cur_state.realtime;
@@ -2633,54 +2632,51 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 if (endframe <= 0.0f) {
                     endframe = 1.0f;
                 }
-                if (cae[1]->speedrate == 0.0f) {
-                    i->next_state.realtime += time_inc * i->next_state.rate;
-                } else if (!cae[1]->speedrate_cycle) {
-                    i->next_state.realtime += (speed * i->next_state.rate) / cae[1]->speedrate;
+                if (cae[1]->speedrate != 0.0f) {
+                    if (cae[1]->speedrate_cycle) {
+                        i->next_state.realtime += ((endframe / i->next_state.rate) * i->next_state.rate * speed) / cae[1]->speedrate;
+                    } else {
+                        i->next_state.realtime += (speed * i->next_state.rate) / cae[1]->speedrate;
+                    }
                 } else {
-                    i->next_state.realtime += ((endframe / i->next_state.rate) * i->next_state.rate * speed) / cae[1]->speedrate;
+                    i->next_state.realtime += time_inc * i->next_state.rate;
                 }
-                if (cae[1]->loop_frame == -1) {
+                if (cae[1]->loop_frame != -1) {
                     if (i->next_state.realtime > endframe) {
-                        if (!i->next_state.hold_at_end) {
-                            if (!cae[1]->loop_at_end) {
-                                if (cae[1]->hold_at_end) {
-                                    i->next_state.realtime = endframe;
-                                    i->next_state.loopcnt |= 1;
-                                }
-                            } else if (endframe < i->next_state.realtime) {
-                                int cnt = i->next_state.loopcnt;
-                                float curtime = i->next_state.realtime;
-
-                                do {
-                                    curtime = curtime - (endframe - 1.0f);
-                                    cnt++;
-                                } while (endframe < curtime);
-                                i->next_state.poi_db = 0;
-                                i->next_state.sem_db = 0;
-                                i->next_state.realtime = curtime;
-                                i->next_state.loopcnt = cnt;
+                        i->next_state.realtime = cae[1]->loop_time;
+                        i->next_state.loopcnt++;
+                        i->next_state.sem_db = 0;
+                        i->next_state.poi_db = 0;
+                    }
+                } else if (i->next_state.realtime > endframe) {
+                    if (!i->next_state.hold_at_end) {
+                        if (!cae[1]->loop_at_end) {
+                            if (cae[1]->hold_at_end) {
+                                i->next_state.realtime = endframe;
+                                i->next_state.loopcnt |= 1;
                             }
                         } else {
-                            i->next_state.realtime = endframe;
-                            i->next_state.loopcnt |= 1;
+                            float f = endframe - 1.0f;
+                            do {
+                                i->next_state.realtime -= f;
+                                i->next_state.loopcnt++;
+                                i->next_state.poi_db = 0;
+                                i->next_state.sem_db = 0;
+                            } while (i->next_state.realtime > endframe);
                         }
-                    } else if (i->next_state.realtime < 0.0f) {
-                        int cnt = i->next_state.loopcnt;
-                        float curtime = i->next_state.realtime;
-
-                        do {
-                            curtime = curtime + (endframe - 1.0f);
-                            cnt++;
-                        } while (curtime < 0.0f);
-                        i->next_state.realtime = curtime;
-                        i->next_state.loopcnt = cnt;
+                    } else {
+                        i->next_state.realtime = endframe;
+                        i->next_state.loopcnt |= 1;
                     }
-                } else if (endframe < i->next_state.realtime) {
-                    i->next_state.realtime = cae[1]->loop_time;
-                    i->next_state.loopcnt++;
-                    i->next_state.sem_db = 0;
-                    i->next_state.poi_db = 0;
+                } else if (i->next_state.realtime < 0.0f) {
+                    int cnt = i->next_state.loopcnt;
+                    float curtime = i->next_state.realtime;
+                    while (curtime < 0.0f) {
+                        curtime = curtime + (endframe - 1.0f);
+                        cnt++;
+                    }
+                    i->next_state.realtime = curtime;
+                    i->next_state.loopcnt = cnt;
                 }
             }
             i->next_state.time = i->next_state.realtime;

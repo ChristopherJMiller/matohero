@@ -5267,10 +5267,10 @@ GAMEACT(MoveToLocator) {
                     ai->facepos = &ai->opponent->pos;
                 }
                 if ((processor->action_data1 & 1) == 0 || ai->apiobj->ground != 0) {
-                    if ((processor->action_data1 & 2) == 0) {
-                        dist = NuVecDistSqr(&ai->aipos, &locator->pos, &dp);
-                    } else {
+                    if ((processor->action_data1 & 2) != 0) {
                         dist = NuVecXZDistSqr(&ai->aipos, &locator->pos, &dp);
+                    } else {
+                        dist = NuVecDistSqr(&ai->aipos, &locator->pos, &dp);
                     }
                     goalrange = ai_moveradius + ai->goalrange;
                     if (dist < goalrange * goalrange) {

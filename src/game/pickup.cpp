@@ -647,9 +647,9 @@ void PickupManager::Reset() {
     LEGOSTATIC *Static;
     int i;
 
-    Static = StaticPickups;
     FlashCounter = 0;
     UniqueIndxCounter = 0;
+    Static = StaticPickups;
     for (i = 0; i < 16; i++) {
         DynDebris *d = &DynDebrisBits[i];
         if (d->Life != 0.0f) {
@@ -672,7 +672,9 @@ void PickupManager::Reset() {
             Static[i].RespawnTime = 0.0f;
         }
     }
-    while ((p = DynamicList.Head) != NULL) {
+next:
+    p = DynamicList.Head;
+    while (p != NULL) {
         if (p->next != NULL) {
             p->next->prev = p->prev;
         } else {
@@ -691,9 +693,9 @@ void PickupManager::Reset() {
             p->CharInst = NULL;
         }
         NuMemBlkFree(DynLegoBlock::memblk, p);
+        goto next;
     }
-    *(int *)&EllipseStackActive[0] = 0;
-    *(int *)&EllipseStackActive[4] = 0;
+    memset(EllipseStackActive, 0, sizeof(EllipseStackActive));
 }
 
 /* Static tunables (PS2 names; 0x605720-0x605760 are the PC's, in the PS2's order). */

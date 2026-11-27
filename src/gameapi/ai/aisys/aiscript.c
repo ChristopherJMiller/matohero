@@ -4101,6 +4101,7 @@ static AICONDITION *AIScriptProcessStateConditions(AISYS *aisys, NULISTHDR *cond
                         AIParamToFloatEx(ai, processor, aicondition->paramarg);
                     aicondition->param = processor->paramstack[stacklevel].complexparams[aicondition->paramix];
                 }
+                goto next;
             }
         }
     done:

@@ -484,19 +484,17 @@ other:
         }
         return false;
     }
-    {
-        ShaderLexicalTokenPredicate predicate;
-
-        predicate.IsSpecialToken(node->text);
-    }
+    ((ShaderLexicalTokenPredicate *)&reader)->IsSpecialToken(node->text);
     text = node->text;
     def = FindDefinition(text);
     if (def != NULL) {
-        do {
-            last = def;
-            def = FindDefinition(last->value);
-        } while (def != NULL);
-        text = last->value;
+    again:
+        last = FindDefinition(def->value);
+        while (last != NULL) {
+            def = last;
+            goto again;
+        }
+        text = def->value;
     }
     if (text != NULL && IsNumericToken(text)) {
         *result = NuAToI(text);

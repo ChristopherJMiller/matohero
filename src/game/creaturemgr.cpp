@@ -1129,12 +1129,11 @@ void CreatureManager::Reset() {
     BossCreature = NULL;
     BossMaskIcon = NULL;
     Creature *cr;
-    while (1) {
-        cr = m_Creatures.head;
-        if (cr == NULL) {
-            break;
-        }
+removeNext:
+    cr = m_Creatures.head;
+    while (cr != NULL) {
         RemoveCreature(cr);
+        goto removeNext;
     }
     KamikazeeActive = 0;
     KamikazeeTime = 0.0f;
@@ -1302,10 +1301,13 @@ CreatureManager::CreatureManager() {
 CreatureManager::~CreatureManager() {
     Creature *chr;
 
-    for (chr = m_Creatures.head; chr != NULL; chr = m_Creatures.head) {
+next:
+    chr = m_Creatures.head;
+    while (chr != NULL) {
         m_Creatures.Unlink(chr);
         chr->~Creature();
         NuMemBlkFree(CreatureList::memblk, chr);
+        goto next;
     }
     CData.ReleaseLevelCreatures();
     theCreatureManager = NULL;
