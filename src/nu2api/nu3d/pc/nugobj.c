@@ -109,12 +109,10 @@ void NuGobjDestroyAll(void) {
 
     if (nugobj_list_enabled != 0 && nugobj_list != NULL) {
         do {
-            gobj = nugobj_list;
-            next = gobj->sysnext;
-            NuGobjDestroy(gobj);
+            next = nugobj_list->sysnext;
+            NuGobjDestroy(nugobj_list);
             nugobj_list = next;
         } while (next != NULL);
-        nugobj_list = NULL;
     }
 }
 

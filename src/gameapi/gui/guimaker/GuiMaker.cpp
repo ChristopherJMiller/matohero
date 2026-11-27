@@ -886,10 +886,9 @@ int GUIMaker::PreScanStringW(NUWCHAR *txt, char *dest_code, NUWCHAR *dest_string
                 if (dest_string != NULL) {
                     NuStrCpyW(dest_string, str);
                 }
-            } else {
-                ret = -1;
+                return ret;
             }
-            return ret;
+            return -1;
         }
         if (c == '[') {
             if (depth < 2) {
@@ -936,10 +935,9 @@ int GUIMaker::PreScanString(char *txt, char *dest_code, char *dest_string) {
                 if (dest_string != NULL) {
                     NuStrCpy(dest_string, str);
                 }
-            } else {
-                ret = -1;
+                return ret;
             }
-            return ret;
+            return -1;
         }
         if (c == '[') {
             if (depth < 2) {

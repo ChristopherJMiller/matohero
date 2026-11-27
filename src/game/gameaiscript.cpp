@@ -1533,7 +1533,7 @@ GAMEACT(SetPickupLocator) {
 // FUNCTION: BIONICLE 0x448de0
 GAMEACT(DestroyShootable) {
     int i;
-    int give_reward = 0;
+    char give_reward = 0;
     char *name = NULL;
     char *c;
     SHOOTABLE *shootable;
@@ -2621,7 +2621,6 @@ static GUIWindow *printWin;
 
 // FUNCTION: BIONICLE 0x444f50
 GAMEACT(SidorakHide) {
-    float &wait_time = processor->action_data4;
     char *pC;
     float min_time;
     float max_time;
@@ -2646,12 +2645,12 @@ GAMEACT(SidorakHide) {
                     }
                 }
             }
-            wait_time = (max_time - min_time) * NuRandFloat() + min_time;
+            processor->action_data4 = (max_time - min_time) * NuRandFloat() + min_time;
         }
         // STRING: BIONICLE 0x5cc364
         AI_CREATURE(ai)->RequestSpecialAnim("cover_idle", "idle", 5.0f, 1.0f);
-        wait_time -= dt;
-        if (!(wait_time <= 0.0f)) {
+        processor->action_data4 -= dt;
+        if (!(processor->action_data4 <= 0.0f)) {
             return 0;
         }
         return 1;
@@ -2785,36 +2784,33 @@ GAMEACT(PrintToScreen) {
 GAMEACT(NidhikiFlyingAttack) {
     Creature *cr;
     Creature *opponent;
-    unsigned char &attackmode = processor->action_data1;
-    float &firedelay = processor->action_data4;
-    float &pauseafterfire = processor->action_data5;
     int i;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
     if (init) {
-        attackmode = 0;
-        firedelay = 0.0f;
+        processor->action_data1 = 0;
+        processor->action_data4 = 0.0f;
         for (i = 0; i < nparams; i++) {
             // STRING: BIONICLE 0x5cc314
             if (NuStrICmp(params[i], "mouth") == 0) {
-                attackmode = 1;
-                firedelay = 0.5f;
-                pauseafterfire = 2.0f;
+                processor->action_data1 = 1;
+                processor->action_data4 = 0.5f;
+                processor->action_data5 = 2.0f;
             }
             // STRING: BIONICLE 0x5cc30c
             else if (NuStrICmp(params[i], "cannon") == 0) {
-                attackmode = 2;
-                firedelay = 1.0f;
-                pauseafterfire = 2.0f;
+                processor->action_data1 = 2;
+                processor->action_data4 = 1.0f;
+                processor->action_data5 = 2.0f;
             }
         }
-        processor->action_timer = firedelay;
+        processor->action_timer = processor->action_data4;
     }
     if (ai->opponent != NULL && ai->opponent->ai != NULL && (opponent = (Creature *)ai->opponent->objptr) != NULL) {
         if (processor->action_timer >= 0.0f && processor->action_timer - dt < 0.0f) {
-            switch (attackmode) {
+            switch (processor->action_data1) {
             case 1:
                 cr->CPad.attacks = 1;
                 break;
@@ -2825,7 +2821,7 @@ GAMEACT(NidhikiFlyingAttack) {
         }
         ai->facepos = &opponent->ApiPos;
         processor->action_timer -= dt;
-        if (-pauseafterfire <= processor->action_timer) {
+        if (-processor->action_data5 <= processor->action_timer) {
             return 0;
         }
         return 1;
@@ -3162,8 +3158,6 @@ GAMEACT(SetHealth) {
 GAMEACT(BohrokFlyingAttack) {
     Creature *opponent;
     char *c;
-    unsigned char &mode = processor->action_data1;
-    float &firedelay = processor->action_data5;
     int i;
     Creature *cr;
 
@@ -3171,20 +3165,20 @@ GAMEACT(BohrokFlyingAttack) {
         return 1;
     }
     if (init) {
-        mode = 0;
-        firedelay = 0.0f;
+        processor->action_data1 = 0;
+        processor->action_data5 = 0.0f;
         for (i = 0; i < nparams; i++) {
             // STRING: BIONICLE 0x5cc114
             if (NuStrICmp(params[i], "trackopponent") == 0) {
-                mode |= 1;
+                processor->action_data1 |= 1;
             } else {
                 c = NuStrIStr(params[i], "delaytime");
                 if (c != NULL) {
-                    firedelay = AIParamToFloatEx(ai, &ai->processor, c + 10);
+                    processor->action_data5 = AIParamToFloatEx(ai, &ai->processor, c + 10);
                 }
                 // STRING: BIONICLE 0x5cc00c
                 else if (NuStrICmp(params[i], "once") == 0) {
-                    mode |= 2;
+                    processor->action_data1 |= 2;
                 }
             }
         }
@@ -3192,7 +3186,7 @@ GAMEACT(BohrokFlyingAttack) {
     }
     if (ai->opponent != NULL && ai->opponent->ai != NULL && (opponent = (Creature *)ai->opponent->objptr) != NULL) {
         ai->facepos = &opponent->ApiPos;
-        if (mode & 1) {
+        if (processor->action_data1 & 1) {
             cr->CruisingHeight = opponent->GetPos().y;
             cr->MovementMode = 3;
         }
@@ -3200,9 +3194,9 @@ GAMEACT(BohrokFlyingAttack) {
             cr->CPad.attacks = 1;
         }
         processor->action_timer -= dt;
-        if (processor->action_timer < -firedelay) {
+        if (processor->action_timer < -processor->action_data5) {
             processor->action_timer = 0.0f;
-            if (mode & 2) {
+            if (processor->action_data1 & 2) {
                 return 1;
             }
         }
@@ -3340,8 +3334,6 @@ GAMEACT(Defend) {
 GAMEACT(RequestAnim) {
     int i;
     char *c;
-    unsigned char &wait = processor->action_data1;
-    unsigned char &state = processor->action_data2;
     char *anim;
     char *type;
     float expires;
@@ -3353,7 +3345,7 @@ GAMEACT(RequestAnim) {
         return 1;
     }
     if (init) {
-        wait = 0;
+        processor->action_data1 = 0;
         // STRING: BIONICLE 0x5c8468
         type = "attack";
         anim = NULL;
@@ -3388,9 +3380,9 @@ GAMEACT(RequestAnim) {
             if (c != NULL) {
                 priority = AIParamToFloatEx(ai, &ai->processor, c + 9);
             }
-            c = NuStrIStr(params[i], "wait");
+            c = NuStrIStr(params[i], "processor->action_data1");
             if (c != NULL) {
-                wait = 1;
+                processor->action_data1 = 1;
             }
             // STRING: BIONICLE 0x5cbfd4
             c = NuStrIStr(params[i], "force");
@@ -3404,25 +3396,25 @@ GAMEACT(RequestAnim) {
             } else {
                 cr->RequestSpecialAnim(anim, type, expires, priority);
             }
-            if (wait == 0) {
+            if (processor->action_data1 == 0) {
                 return 1;
             }
-            state = charbaseFindAnimStateByDef(cr->cdata->CharDef, anim);
+            processor->action_data2 = charbaseFindAnimStateByDef(cr->cdata->CharDef, anim);
         }
     }
-    if (wait == 0) {
+    if (processor->action_data1 == 0) {
         return 1;
     }
     if (!init) {
-        if (cr->CharInst->cur_state.state == state) {
+        if (cr->CharInst->cur_state.state == processor->action_data2) {
             if (cr->CharInst->cur_state.cycle_time <= 0.99f) {
                 return 0;
             }
         } else {
-            if (cr->CharInst->next_state.state == state) {
+            if (cr->CharInst->next_state.state == processor->action_data2) {
                 return 0;
             }
-            if (cr->AnimQueue.Exists(state) != 0) {
+            if (cr->AnimQueue.Exists(processor->action_data2) != 0) {
                 return 0;
             }
         }
@@ -4319,15 +4311,13 @@ GAMEACT(NidhikiGroundedState) {
     Creature *opponent = NULL;
     VuVec vToOpponent;
     int q;
-    float &targethealth = processor->action_data4;
-    unsigned char &attackmode = processor->action_data1;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
     if (init) {
         q = cr->MaxHealth / 4;
-        targethealth = (float)(((cr->Health - 1 + q) / q - 1) * q);
+        processor->action_data4 = (float)(((cr->Health - 1 + q) / q - 1) * q);
     }
     if (cr->ApiDead == 0) {
         if (ai->opponent != NULL && ai->opponent->ai != NULL) {
@@ -4345,12 +4335,12 @@ GAMEACT(NidhikiGroundedState) {
             vToOpponent.Normalise();
             const VuVec &n = -TC_ROW(TERRCHAR(cr), 2);
             if (vToOpponent.z * n.z + vToOpponent.y * n.y + vToOpponent.x * n.x >= NuTrigTable[4096]) {
-                attackmode = 1;
+                processor->action_data1 = 1;
             } else {
-                attackmode = 2;
+                processor->action_data1 = 2;
             }
         }
-        if (cr->Health > (int)targethealth) {
+        if (cr->Health > (int)processor->action_data4) {
             return 0;
         }
     }

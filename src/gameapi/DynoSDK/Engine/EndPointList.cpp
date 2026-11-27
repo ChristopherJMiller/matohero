@@ -153,7 +153,8 @@ void EndPointList::RemoveInterval(int MinIndex, int MaxIndex, ColliderList &List
     EndPoint Min = Points[MinIndex];
     EndPoint Max = Points[MaxIndex];
     RemovePoints(MinIndex, MaxIndex);
-    int Last = MaxIndex - 1;
+    MaxIndex--;
+    int Last = MaxIndex;
     for (int i = MinIndex; i != Last; i++) {
         Points[i].StabCounter--;
         Points[i].SetIndex(Axis, i);

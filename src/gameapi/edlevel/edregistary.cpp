@@ -410,13 +410,15 @@ void EdClass::CopyObject(void *ToObject, void *FromObject) {
     EdClass *Class;
     EdRef *Ref;
     void *From;
+    void *To;
     char Buffer[256];
 
     for (Ref = Types.head; Ref; Ref = Ref->next) {
         if (Ref->Flags & 0x80000000) {
             Class = theRegistary.GetClass(Ref->Id);
             From = Ref->GetMemberObject(FromObject);
-            Class->CopyObject(Ref->GetMemberObject(ToObject), From);
+            To = Ref->GetMemberObject(ToObject);
+            Class->CopyObject(To, From);
         } else {
             Ref->GetMemberData(FromObject, Ref->Id, Buffer, 0x100);
             Ref->SetMemberData(ToObject, Ref->Id, Buffer, 0x100);
