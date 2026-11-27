@@ -216,6 +216,8 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **`1 << (x & 31)` emits an extra `and ecx, 0x1f`: write `1 << x`** (five bosses'
+  `*_AttackOpponent`, 91-92% to exact; the mask also moved a store).
 - **Keep a C file's file-local globals `static`**: un-static'ing vfx_ed.c's `editing_key` and
   `timeline_zoom` to share them made MSVC reload them after every call, and 13 callbacks fell
   (`cbEffectPasteKey` 100% to 56%).

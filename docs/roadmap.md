@@ -3109,6 +3109,18 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Near-miss pass 4 over 89-95% (a Sonnet worker; ~90 of 134 diffed, 89-93%): exact or
+      effective: `Rahkshi_`/`Vorahk_`/`Lerahk_`/`Brutaka_`/`Nidhiki_AttackOpponent` (write
+      `1 << AttackMode`, not `1 << (AttackMode & 31)`: closes the boss pass's open item),
+      `Panrahk_AttackOpponent`, `Lerahk_ProcessConstraction` (`if (health < 1) {...} else
+      {...}`), `EdRef::EdRef` (`Size` stored before `Flags |=`). `Vorahk_ProcessConstraction`
+      97%. Effective: `NuMtxInv`, `MtxInvertRigid` (scheduling), the debris orientation and
+      shot-effect functions (folded `VuMtxRotateZ`/`NuMtxCopy`), `DynDebris::Render`. Given up:
+      the other `*_ProcessConstraction` at 97.5-98.3% (the skip-if-not-2 jump goes to the
+      first `ret` in the original), `Sidorak_AttackOpponent` 94% (a duplicated epilogue),
+      `FaceInfo::stateHurt` 89%, `Action_MoveAwayFromPlayer(2)` 91%, `Action_CircleOpponent`
+      91%, `NuTexAnimEnvProc` 89%, `GUIMaker::FindWindow` 90%, `GUIMaker::DrawBox` 92%,
+      `fnAudioSample` 90%, `DrawParts` 93%, `BinkPlayerUpdate` 92%.
 - [ ] Last stubs (a Sonnet worker): `CreateInstPuzzleByName` `0x47e240` 98% in its own
       src/game/levelmgr_puzzle.cpp (levelmgr.cpp's functions kept their scores; left: one
       bitfield clear `and byte [edi+0x4d], 0xdf`), `EffectsEdProcessTimeline` `0x531770`
