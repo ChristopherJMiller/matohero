@@ -321,14 +321,14 @@ static float Condition_PlayerIsOpponent(AISYS *aisys, AISCRIPTPROCESS *processor
 
 // FUNCTION: BIONICLE 0x43d020
 static float Condition_MovingBeyondOpponent(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
-    Creature *cr;
-    VuVec dp;
-    VuVec dir;
+    Creature *ch;
+    VuVec vToOpponent;
+    VuVec vMoveDir;
 
-    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && cr->Opponent != NULL) {
-        NuVecSub((NUVEC *)&dp, (NUVEC *)((char *)cr->Opponent + 0x3c), &ai->apiobj->pos);
-        dir = -*(VuVec *)((char *)cr + 0x6c0);
-        if (dp.Dot(dir) < 0.0f) {
+    if (ai != NULL && ai->apiobj != NULL && (ch = AI_CREATURE(ai)) != NULL && ch->Opponent != NULL) {
+        NuVecSub((NUVEC *)&vToOpponent, (NUVEC *)((char *)ch->Opponent + 0x3c), &ai->apiobj->pos);
+        vMoveDir = -*(VuVec *)((char *)ch + 0x6c0);
+        if (vToOpponent.Dot(vMoveDir) < 0.0f) {
             return 1.0f;
         }
     }
@@ -969,20 +969,20 @@ GAMEACT(SetCruiseHeight) {
 
 // FUNCTION: BIONICLE 0x442130
 GAMEACT(SetMovementMode) {
-    Creature *cr;
+    Creature *obj;
 
-    if (ai != NULL && (cr = AI_CREATURE(ai)) != NULL && init) {
-        cr->MovementMode = 0;
+    if (ai != NULL && (obj = AI_CREATURE(ai)) != NULL && init) {
+        obj->MovementMode = 0;
         if (nparams == 1) {
             // STRING: BIONICLE 0x5cc100
             if (NuStrICmp(params[0], "alwayswalk") == 0) {
-                cr->MovementMode = 1;
+                obj->MovementMode = 1;
             // STRING: BIONICLE 0x5cc0f4
             } else if (NuStrICmp(params[0], "alwaysrun") == 0) {
-                cr->MovementMode = 2;
+                obj->MovementMode = 2;
             // STRING: BIONICLE 0x5cc0ec
             } else if (NuStrICmp(params[0], "nomove") == 0) {
-                cr->MovementMode = 5;
+                obj->MovementMode = 5;
             }
         }
         return 1;
@@ -4611,7 +4611,6 @@ GAMEACT(ChargeAttack) {
     float &quit_time = processor->action_data5;
     int finished = 0;
     Creature *opponent;
-    float range;
 
     if (init) {
         VuVec dv;
@@ -4623,9 +4622,8 @@ GAMEACT(ChargeAttack) {
         } else {
             dv = TC_ROW(TERRCHAR(cr), 2);
         }
-        range = cr->cdata->ChargeAttack.Range;
         VuVec pos;
-        pos = dv * range + TC_ROW(TERRCHAR(cr), 3);
+        pos = dv * cr->cdata->ChargeAttack.Range + TC_ROW(TERRCHAR(cr), 3);
         target_pos = *(NUVEC *)&pos;
         charge_time = Game.LevelTime + cr->cdata->ChargeAttack.PauseTime;
         quit_time = charge_time + 5.0f;

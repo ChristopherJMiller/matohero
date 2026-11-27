@@ -1456,9 +1456,6 @@ void SetOverrides(int argc, char **argv) {
     int last_argc;
     char *NewAppPath;
     char **p;
-    char *src;
-    char *dst;
-    char c;
 
     ptr = argv;
     NewAppPath = NULL;
@@ -1731,12 +1728,7 @@ void SetOverrides(int argc, char **argv) {
             }
             // STRING: BIONICLE 0x5d4944
             if (NuStrICmp(*argv, "AVI") == 0) {
-                src = argv[1];
-                dst = aviname;
-                do {
-                    c = *src++;
-                    *dst++ = c;
-                } while (c != 0);
+                strcpy(aviname, argv[1]);
                 argc -= 2;
                 argv += 2;
             }
@@ -2027,12 +2019,7 @@ void SetOverrides(int argc, char **argv) {
     }
     Game.GenFlags[0x55] = 1;
     if (NewAppPath != NULL) {
-        src = NewAppPath;
-        do {
-            c = *src;
-            app_path[src - NewAppPath] = c;
-            src++;
-        } while (c != 0);
+        strcpy(app_path, NewAppPath);
     }
     Game.GenFlags[0xa7] = 1;
 }

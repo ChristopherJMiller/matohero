@@ -546,12 +546,12 @@ uv1deb *GenDebIndexRadialRotor(debkeydatatype *current_deb_key, debinftype *debi
 // FUNCTION: BIONICLE 0x4e4230
 uv1deb *GenDebIndexImprovedRadial(debkeydatatype *current_deb_key, debinftype *debinfo, float emittime) {
     uv1deb *deb;
-    uv1deb *newdeb;
-    NUVEC vec;
+    uv1deb *gdeb;
+    int ry;
     NUVEC emit;
+    NUVEC emitter;
     float minsinz;
     float maxsinz;
-    int ry;
     int rz;
     int i;
 
@@ -573,24 +573,24 @@ uv1deb *GenDebIndexImprovedRadial(debkeydatatype *current_deb_key, debinftype *d
     maxsinz = NU_SIN_LUT((int)(emit.z + debinfo->variable_emit.z));
     rz = NuASin((maxsinz - minsinz) * NuRandFloatSeeded(&debrisseed) + minsinz);
     ry = (int)((float)(int)((float)ry * debinfo->variable_emit.y / 32768.0f) + emit.y);
-    vec.z = 0.0f;
-    vec.y = 0.0f;
-    vec.x = emit.x;
-    NuVecRotateZ(&vec, &vec, rz);
-    NuVecRotateY(&vec, &vec, ry);
-    NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
-    deb->x = vec.x;
-    deb->y = vec.y;
-    deb->z = vec.z;
-    vec.x = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.x * 2.0f - debinfo->variable_emit.x + debinfo->emitmag;
-    vec.z = 0.0f;
-    vec.y = 0.0f;
-    NuVecRotateZ(&vec, &vec, rz);
-    NuVecRotateY(&vec, &vec, ry);
-    NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
-    deb->mx = vec.x;
-    deb->my = vec.y;
-    deb->mz = vec.z;
+    emitter.z = 0.0f;
+    emitter.y = 0.0f;
+    emitter.x = emit.x;
+    NuVecRotateZ(&emitter, &emitter, rz);
+    NuVecRotateY(&emitter, &emitter, ry);
+    NuVecMtxTransform(&emitter, &emitter, &current_deb_key->emitrotmtx);
+    deb->x = emitter.x;
+    deb->y = emitter.y;
+    deb->z = emitter.z;
+    emitter.x = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.x * 2.0f - debinfo->variable_emit.x + debinfo->emitmag;
+    emitter.z = 0.0f;
+    emitter.y = 0.0f;
+    NuVecRotateZ(&emitter, &emitter, rz);
+    NuVecRotateY(&emitter, &emitter, ry);
+    NuVecMtxTransform(&emitter, &emitter, &current_deb_key->emitrotmtx);
+    deb->mx = emitter.x;
+    deb->my = emitter.y;
+    deb->mz = emitter.z;
     if (current_deb_key->gencode != NULL) {
         current_deb_key->gencode(current_deb_key, debinfo, deb);
     }
@@ -604,10 +604,10 @@ uv1deb *GenDebIndexImprovedRadial(debkeydatatype *current_deb_key, debinftype *d
         if (current_deb_key->pointer >= current_deb_key->debcount) {
             current_deb_key->pointer = 0;
         }
-        newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
+        gdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
         current_deb_key->pointer++;
-        *newdeb = *deb;
-        newdeb->time = (float)(i + 1) * debinfo->ghosttime + newdeb->time;
+        *gdeb = *deb;
+        gdeb->time = (float)(i + 1) * debinfo->ghosttime + gdeb->time;
         i++;
     }
     if (debinfo->DmaDebTypePointer == NULL) {
@@ -1616,12 +1616,12 @@ void DebrisEmitterOrientation(int key, short emitrotz, short emitroty, short emi
 
 // FUNCTION: BIONICLE 0x4ea340
 void AddVariableShotDebrisEffectTimed1(int type, NUVEC *pos, int partspersec, float timeincrement, short emitrotz, short emitroty, NUMTX *rotmtx) {
-    NUMTX emitrotmtx;
+    NUMTX tmtx;
 
-    NuMtxCopy(&emitrotmtx, &numtx_identity);
-    DebrisMtxRotateZ(&emitrotmtx, emitrotz);
-    DebrisMtxRotateY(&emitrotmtx, emitroty);
-    AddVariableShotDebrisEffectTimed3(type, pos, &nuvec_zero, partspersec, timeincrement, &emitrotmtx, rotmtx);
+    NuMtxCopy(&tmtx, &numtx_identity);
+    DebrisMtxRotateZ(&tmtx, emitrotz);
+    DebrisMtxRotateY(&tmtx, emitroty);
+    AddVariableShotDebrisEffectTimed3(type, pos, &nuvec_zero, partspersec, timeincrement, &tmtx, rotmtx);
 }
 
 // FUNCTION: BIONICLE 0x4ea3a0
@@ -2592,22 +2592,22 @@ void DebrisSetup(VARIPTR *buffer, VARIPTR buffer_end, char *texturename, int num
 // FUNCTION: BIONICLE 0x4e9250
 void DebReAlloc2(debkeydatatype *debkey) {
     debinftype *dt;
-    int diff;
+    int newchunksneeded;
     int i;
     int j;
     int panel;
 
     dt = debtab[debkey->type];
-    diff = debkey->reqcount - debkey->count;
-    if (diff == 0) {
+    newchunksneeded = debkey->reqcount - debkey->count;
+    if (newchunksneeded == 0) {
         return;
     }
-    if (diff > 0) {
+    if (newchunksneeded > 0) {
         if (dt->mat == 7) {
-            if (freedebchkptrg + diff >= debrischunksglass) {
+            if (freedebchkptrg + newchunksneeded >= debrischunksglass) {
                 return;
             }
-            for (i = 0; i < diff; i++) {
+            for (i = 0; i < newchunksneeded; i++) {
                 debkey->chunk[debkey->count + i].glass = freedebchunksglass[freedebchkptrg + i];
                 for (j = 0; j < 12; j++) {
                     debkey->chunk[debkey->count + i].glass->debris[j].time = 0.0f;
@@ -2628,19 +2628,19 @@ void DebReAlloc2(debkeydatatype *debkey) {
                     }
                 }
             }
-            debkey->count += diff;
+            debkey->count += newchunksneeded;
             if (debkey->count == debkey->reqcount) {
                 debkey->debcount = debkey->reqdebcount;
             } else {
                 debkey->debcount += 12;
             }
-            freedebchkptrg += diff;
+            freedebchkptrg += newchunksneeded;
             LinkDmaParticalSets((int **)debkey->chunk, debkey->count);
         } else {
-            if (freedebchkptr + diff >= debrischunks) {
+            if (freedebchkptr + newchunksneeded >= debrischunks) {
                 return;
             }
-            for (i = 0; i < diff; i++) {
+            for (i = 0; i < newchunksneeded; i++) {
                 debkey->chunk[debkey->count + i].normal = freedebchunks[freedebchkptr + i];
                 for (j = 0; j < 32; j++) {
                     debkey->chunk[debkey->count + i].normal->debris[j].time = 0.0f;
@@ -2661,18 +2661,18 @@ void DebReAlloc2(debkeydatatype *debkey) {
                     }
                 }
             }
-            debkey->count += diff;
+            debkey->count += newchunksneeded;
             if (debkey->count == debkey->reqcount) {
                 debkey->debcount = debkey->reqdebcount;
             } else {
                 debkey->debcount += 32;
             }
-            freedebchkptr += diff;
+            freedebchkptr += newchunksneeded;
             LinkDmaParticalSets((int **)debkey->chunk, debkey->count);
         }
     } else {
-        i = diff;
-        if (freechunkcontrolsptr - diff > (debrischunks + debrischunksglass) * 2) {
+        i = newchunksneeded;
+        if (freechunkcontrolsptr - newchunksneeded > (debrischunks + debrischunksglass) * 2) {
             return;
         }
         for (; i < 0; i++) {
@@ -2696,7 +2696,7 @@ void DebReAlloc2(debkeydatatype *debkey) {
             AddChunkControlToStack(freechunkcontrols[freechunkcontrolsptr], &debris_chunk_control_stack[panel]);
             freechunkcontrolsptr++;
         }
-        if (diff == -debkey->count) {
+        if (newchunksneeded == -debkey->count) {
             for (i = 0; i < debrischunks + debrischunksglass; i++) {
                 if (ParticleChunkToRender[i].chunk.pointer == debkey->chunk[0].pointer) {
                     ParticleChunkToRender[i].debinfo = debtab[debkey->type];
@@ -2710,10 +2710,10 @@ void DebReAlloc2(debkeydatatype *debkey) {
                 }
             }
         } else {
-            LinkDmaParticalSets((int **)&debkey->chunk[debkey->count + diff], -diff);
+            LinkDmaParticalSets((int **)&debkey->chunk[debkey->count + newchunksneeded], -newchunksneeded);
             for (i = 0; i < debrischunksglass + debrischunks; i++) {
                 if (ParticleChunkToRender[i].chunk.pointer == NULL) {
-                    ParticleChunkToRender[i].chunk.pointer = debkey->chunk[debkey->count + diff].pointer;
+                    ParticleChunkToRender[i].chunk.pointer = debkey->chunk[debkey->count + newchunksneeded].pointer;
                     ParticleChunkToRender[i].debinfo = debtab[debkey->type];
                     ParticleChunkToRender[i].debdata = NULL;
                     ParticleChunkToRender[i].rotmtx = debkey->rotmtx;
@@ -2729,8 +2729,8 @@ void DebReAlloc2(debkeydatatype *debkey) {
                 }
             }
         }
-        for (; diff < 0; diff++) {
-            debkey->chunk[debkey->count + diff].pointer = NULL;
+        for (; newchunksneeded < 0; newchunksneeded++) {
+            debkey->chunk[debkey->count + newchunksneeded].pointer = NULL;
         }
         debkey->count = debkey->reqcount;
         debkey->debcount = debkey->reqdebcount;

@@ -425,7 +425,6 @@ static void fnAudioSample(NUFPAR *f) {
     float pan;
     int pri;
     float v;
-    int iv;
 
     InitSoundInfo(NumSfxInst);
     while (NuFParGetWord(f)) {
@@ -513,8 +512,8 @@ static void fnAudioSample(NUFPAR *f) {
                                     } else {
                                         // STRING: BIONICLE 0x5d990c
                                         if (NuStrICmp(f->wbuff, "volume") == 0) {
-                                            iv = NuFParGetInt(f);
-                                            g_soundInfo[NumSfxInst].volume = iv < 0 ? 0 : (iv > 0x3fff ? 0x3fff : iv);
+                                            pri = NuFParGetInt(f);
+                                            g_soundInfo[NumSfxInst].volume = pri < 0 ? 0 : (pri > 0x3fff ? 0x3fff : pri);
                                         } else {
                                             // STRING: BIONICLE 0x5d9900
                                             if (NuStrICmp(f->wbuff, "volume_rnd") == 0) {
@@ -538,9 +537,9 @@ static void fnAudioSample(NUFPAR *f) {
                                                             // STRING: BIONICLE 0x5d98e0
                                                             if (NuStrICmp(f->wbuff, "rumble") == 0) {
                                                                 v = NuFParGetFloat(f);
-                                                                iv = NuFParGetInt(f);
+                                                                pri = NuFParGetInt(f);
                                                                 g_soundInfo[NumSfxInst].buzzTimer = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
-                                                                g_soundInfo[NumSfxInst].rumbleStrength = iv < 0 ? 0 : (iv > 255 ? 255 : iv);
+                                                                g_soundInfo[NumSfxInst].rumbleStrength = pri < 0 ? 0 : (pri > 255 ? 255 : pri);
                                                                 v = NuFParGetFloat(f);
                                                                 g_soundInfo[NumSfxInst].rumbleSustain = v < 0.0f ? 0.0f : (v > 5.0f ? 5.0f : v);
                                                                 v = NuFParGetFloat(f);
@@ -548,8 +547,8 @@ static void fnAudioSample(NUFPAR *f) {
                                                             } else {
                                                                 // STRING: BIONICLE 0x5d98d8
                                                                 if (NuStrICmp(f->wbuff, "fcat") == 0) {
-                                                                    iv = NuFParGetInt(f);
-                                                                    g_soundInfo[NumSfxInst].category = iv < 0 ? 0 : (iv > 0xffff ? 0xffff : iv);
+                                                                    pri = NuFParGetInt(f);
+                                                                    g_soundInfo[NumSfxInst].category = pri < 0 ? 0 : (pri > 0xffff ? 0xffff : pri);
                                                                 }
                                                             }
                                                         }

@@ -3988,7 +3988,8 @@ extern "C" int freedebkeyptr;
 
 // FUNCTION: BIONICLE 0x45e680
 void GUI_GetLegoCount(GUIWindow *caller, void *destination, int param) {
-    int lego;
+    int legoCount;
+    float seekcur;
 
     *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
     if (Game.GenFlags[0x12] != 0) {
@@ -3997,32 +3998,32 @@ void GUI_GetLegoCount(GUIWindow *caller, void *destination, int param) {
     }
     if (Game.Paused() == 0) {
         if (Game.LevelsAvailable->CurrentLevelSlot == 3 || Game.LevelsAvailable->CurrentLevelSlot == 4) {
-            lego = TheProfile.TotalLegoCollected - TheProfile.TotalLegoSpent;
+            legoCount = TheProfile.TotalLegoCollected - TheProfile.TotalLegoSpent;
         } else {
-            lego = (int)DAT_00652cbc->CollectedLegoCount;
+            legoCount = (int)DAT_00652cbc->CollectedLegoCount;
         }
         if (caller->style[0]->fontScale[0] != (float)LegoFontW) {
-            float scale = caller->style[0]->fontScale[0];
+            seekcur = caller->style[0]->fontScale[0];
 
-            NewSeekHalfLife(&scale, (float)LegoFontW, CALCPOW_0_1f);
-            caller->style[0]->fontScale[0] = (float)(int)scale;
+            NewSeekHalfLife(&seekcur, (float)LegoFontW, CALCPOW_0_1f);
+            caller->style[0]->fontScale[0] = (float)(int)seekcur;
         }
         if (caller->style[0]->fontScale[1] != (float)LegoFontH) {
-            float scale = caller->style[0]->fontScale[1];
+            seekcur = caller->style[0]->fontScale[1];
 
-            NewSeekHalfLife(&scale, (float)LegoFontH, CALCPOW_0_1f);
-            caller->style[0]->fontScale[1] = (float)(int)scale;
+            NewSeekHalfLife(&seekcur, (float)LegoFontH, CALCPOW_0_1f);
+            caller->style[0]->fontScale[1] = (float)(int)seekcur;
         }
         LegoFontW = 14;
         LegoFontH = 12;
-        if (lego > LegoCountVal) {
-            LegoCountVal = lego;
+        if (legoCount > LegoCountVal) {
+            LegoCountVal = legoCount;
             caller->style[0]->fontScale[0] = 28.0f;
             caller->style[0]->fontScale[1] = 24.0f;
             DAT_0065069c = 1;
         } else if ((int)DAT_00652cbc->CollectedLegoCount < LegoCountVal) {
             DAT_0065069c = -1;
-            LegoCountVal = lego;
+            LegoCountVal = legoCount;
         } else {
             DAT_0065069c = 0;
         }
@@ -4653,7 +4654,6 @@ static float StatusMaskSin;
 void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
     float width;
     float height;
-    float scale;
     GUIIcon *tempBuff;
     GUIIcon *icon;
     int Indx;
@@ -4770,10 +4770,9 @@ void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
             }
         }
         if (Indx == 10 || Indx == 11) {
-            scale = NU_SIN_LUT((int)(MaskCans[10].timer * 32768.0f)) * 0.1f + 1.0f;
-            MaskCans[Indx].scale = scale;
-            height = scale * caller->h;
-            width = scale * caller->w;
+            MaskCans[Indx].scale = NU_SIN_LUT((int)(MaskCans[10].timer * 32768.0f)) * 0.1f + 1.0f;
+            height = MaskCans[Indx].scale * caller->h;
+            width = MaskCans[Indx].scale * caller->w;
             MaskCans[Indx].x = -((width - caller->w) * 0.5f);
             MaskCans[Indx].y = -((height - caller->h) * 0.5f);
         } else {
@@ -6962,7 +6961,7 @@ void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param) {
     int j;
     GUIIcon *icons[2];
     GUIIcon *icon;
-    BOSSHEART *heart;
+    BOSSHEART *Heart;
 
     if (theCreatureManager->BossCreature != NULL && theGuiMaker != NULL && caller != NULL && (icon = caller->icon) != NULL &&
         icon->image != NULL && icon->image->mtl != NULL) {
@@ -6990,33 +6989,33 @@ void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param) {
         icons[0] = icon;
         icons[1] = Icon_heart_silver;
         for (i = 0; i < 2; i++) {
-            heart = &BossHearts[(int)param - 1][i];
-            heart->PrevScale = heart->TargetScale;
-            if (BossHealth > heart->HealthMax) {
-                heart->TargetScale = 1.0f;
-            } else if (BossHealth > heart->HealthMin) {
-                heart->TargetScale = 0.5f;
+            Heart = &BossHearts[(int)param - 1][i];
+            Heart->PrevScale = Heart->TargetScale;
+            if (BossHealth > Heart->HealthMax) {
+                Heart->TargetScale = 1.0f;
+            } else if (BossHealth > Heart->HealthMin) {
+                Heart->TargetScale = 0.5f;
             } else {
-                heart->TargetScale = 0.0f;
+                Heart->TargetScale = 0.0f;
             }
             if (i == 1 && Invulnerable == 0) {
-                heart->TargetScale = 0.0f;
+                Heart->TargetScale = 0.0f;
             }
-            if (heart->PrevScale != heart->TargetScale) {
-                heart->PulseTime = 1.0f;
-            } else if (heart->PulseTime > 0.0f) {
-                heart->PulseTime -= FRAMETIME * 2.0f;
+            if (Heart->PrevScale != Heart->TargetScale) {
+                Heart->PulseTime = 1.0f;
+            } else if (Heart->PulseTime > 0.0f) {
+                Heart->PulseTime -= FRAMETIME * 2.0f;
             }
-            if (heart->PulseTime < 0.0f) {
-                heart->PulseTime = 0.0f;
+            if (Heart->PulseTime < 0.0f) {
+                Heart->PulseTime = 0.0f;
             }
-            NewSeekHalfLife(&heart->CurrentScale, heart->TargetScale, CALCPOW_0_2f);
-            if ((i == 1 || BossHearts[(int)param - 1][1].CurrentScale < 0.999f) && heart->CurrentScale > 0.001f) {
-                barsize = caller->w * heart->CurrentScale;
+            NewSeekHalfLife(&Heart->CurrentScale, Heart->TargetScale, CALCPOW_0_2f);
+            if ((i == 1 || BossHearts[(int)param - 1][1].CurrentScale < 0.999f) && Heart->CurrentScale > 0.001f) {
+                barsize = caller->w * Heart->CurrentScale;
                 barHeight = caller->h;
-                timeSin = NU_SIN_LUT((int)(heart->PulseTime * 32768.0f));
+                timeSin = NU_SIN_LUT((int)(Heart->PulseTime * 32768.0f));
                 theGuiMaker->DrawBox(barsize * timeSin * -0.5f, barHeight * timeSin * -0.5f, (timeSin + 1.0f) * barsize,
-                                     (timeSin + 1.0f) * barHeight, 0.0f, 0.0f, icons[i]->w * heart->CurrentScale,
+                                     (timeSin + 1.0f) * barHeight, 0.0f, 0.0f, icons[i]->w * Heart->CurrentScale,
                                      icons[i]->h, 0.0f, 0.0f, 0.0f, caller->icon->col, icons[i]->image->mtl);
             }
         }

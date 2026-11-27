@@ -248,28 +248,28 @@ VuVec MinkowskiDiff::SupportPoint(VuVec &v) {
 
 // FUNCTION: BIONICLE 0x5a94c0
 float GjkConvex::SqrDistance(VuVec &P, VuVec &v) {
-    float SqrDist;
+    float SqrDistance;
     float fDot;
 
     Simplex.SimplexMap = 0;
     Simplex.PointMap = 0;
-    SqrDist = FLT_MAX_;
+    SqrDistance = FLT_MAX_;
     do {
         VuVec w = P - SupportPoint(v);
         fDot = w.Dot(v);
-        if (fDot > 0.0f && fDot * fDot > SqrDist * FLT_MAX_) {
+        if (fDot > 0.0f && fDot * fDot > SqrDistance * FLT_MAX_) {
             return FLT_MAX_;
         }
-        if (Simplex.ContainsPoint(w) || SqrDist - fDot <= SqrDist * 1.0000001e-6f) {
+        if (Simplex.ContainsPoint(w) || SqrDistance - fDot <= SqrDistance * 1.0000001e-6f) {
             break;
         }
         Simplex.AddVertex(w);
         if (!Simplex.GetClosestPoint(v)) {
             break;
         }
-        SqrDist = v.Dot(v);
-    } while (Simplex.SimplexMap != 0xf && Simplex.MaxLengthSqr * EPS_ < SqrDist);
-    return SqrDist;
+        SqrDistance = v.Dot(v);
+    } while (Simplex.SimplexMap != 0xf && Simplex.MaxLengthSqr * EPS_ < SqrDistance);
+    return SqrDistance;
 }
 
 // FUNCTION: BIONICLE 0x5a8670

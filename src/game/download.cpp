@@ -3292,7 +3292,6 @@ int SpineResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, in
 // FUNCTION: BIONICLE 0x42a1e0
 int FaceResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender) {
     CHARINST *Inst;
-    VuMtx *Mtx;
     int slot;
 
     if (DAT_00652cbc == NULL) {
@@ -3307,7 +3306,7 @@ int FaceResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int
             DAT_006517c0->SetLights(&RtlLights->cols[0], &RtlLights->dirs[0], &RtlLights->cols[1], &RtlLights->dirs[1], &RtlLights->cols[2], &RtlLights->dirs[2], (NUVEC *)&RtlLights->amb, &RtlLights->specular_dir, RtlLights->specular_intensity);
         }
         if (PostRender != 0) {
-            Mtx = &BackupDrawMtx;
+            Inst->mtx = *(NUMTX *)&BackupDrawMtx;
         } else {
             *(NUVEC *)&BodyScale = NuMtxGetScale(&CharInst[slot]->mtx);
             MtxMul(&DrawMtx, &Parent->Toy.HeadPositionMtx[0], &Parent->Toy.DrawMtx);
@@ -3321,9 +3320,8 @@ int FaceResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int
             }
             NuMtxPreScaleVU0((NUMTX *)&DrawMtx, (NUVEC *)&BodyScale);
             DrawLaser();
-            Mtx = &DrawMtx;
+            Inst->mtx = *(NUMTX *)&DrawMtx;
         }
-        Inst->mtx = *(NUMTX *)Mtx;
         if (FlashMtl != NULL) {
             NuSpecialForceMtl((NUMTL *)FlashMtl);
         } else if (DAT_00652cbc != NULL && DAT_00652cbc->GoldMode != 0) {

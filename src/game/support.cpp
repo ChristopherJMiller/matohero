@@ -980,13 +980,11 @@ int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints) {
     VuVec A;
     VuVec B;
     int NumPoints;
-    float DistSqr;
 
     NumPoints = GenSplineGetNumPointsInline(Holder, AllPoints);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, 0, &A);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, NumPoints - 1, &B);
-    DistSqr = (B.z - A.z) * (B.z - A.z) + (B.y - A.y) * (B.y - A.y) + (B.x - A.x) * (B.x - A.x);
-    if (DistSqr <= ClosedPointMaxDistSqr) {
+    if ((B.z - A.z) * (B.z - A.z) + (B.y - A.y) * (B.y - A.y) + (B.x - A.x) * (B.x - A.x) <= ClosedPointMaxDistSqr) {
         return 1;
     }
     return 0;

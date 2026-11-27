@@ -1166,7 +1166,7 @@ int NewStatusBoss3D::Process(int Flags) {
 // FUNCTION: BIONICLE 0x480ac0
 int NewStatusLegoCount::Process(int Flags) {
     int Ret;
-    float Delay;
+    float accel;
 
     Ret = 0;
     if ((Flags & 1) != 0) {
@@ -1202,11 +1202,11 @@ int NewStatusLegoCount::Process(int Flags) {
         if (Skipping == 0 && LegoCountGot < LegoCountGetting) {
             if (SuppressLegoSfx == 0) {
                 PlaySfxByIdAndSetVolume(NewStatSfx[3], NULL, RandomFloat(0.5f, 1.0f));
-                Delay = 10.0f - lego_sfx_rate * ActionAmountSpeed;
-                if (!(Delay > 0.0f)) {
-                    Delay = 0.0f;
+                accel = 10.0f - lego_sfx_rate * ActionAmountSpeed;
+                if (!(accel > 0.0f)) {
+                    accel = 0.0f;
                 }
-                SuppressLegoSfx = (int)Delay;
+                SuppressLegoSfx = (int)accel;
                 Ret = 3;
                 break;
             }

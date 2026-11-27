@@ -3821,7 +3821,6 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
 // FUNCTION: BIONICLE 0x436390
 void ButtonWall::Render() {
     VuMtx Mtx;
-    NUMTX *DrawMtx;
     int i;
     int j;
     int k;
@@ -3834,8 +3833,7 @@ void ButtonWall::Render() {
     for (j = 0; j < Height; j++) {
         for (i = 0; i < Width; i++) {
             if (NuSpecialExistsFn(&Button[k]) != 0) {
-                DrawMtx = NuSpecialGetDrawMtx(&Button[k]);
-                Mtx = *(VuMtx *)DrawMtx;
+                Mtx = *(VuMtx *)NuSpecialGetDrawMtx(&Button[k]);
                 *(VuVec *)&Mtx.m[0][0] *= ButtonScale[k];
                 *(VuVec *)&Mtx.m[1][0] *= ButtonScale[k];
                 *(VuVec *)&Mtx.m[2][0] *= ButtonScale[k];
@@ -4394,7 +4392,7 @@ void CShopRoom::ProcessUpgrades(gamepad_s *GamePad) {
 
 // FUNCTION: BIONICLE 0x4389e0
 void CShopRoom::Process(gamepad_s *GamePad) {
-    int State;
+    int confirmVal;
     int i;
     float d;
     VuVec *Min;
@@ -4440,8 +4438,8 @@ void CShopRoom::Process(gamepad_s *GamePad) {
         TheTargetManager->RegisterTarget((TargetInfo *)&TargetH);
         DAT_00652cbc->ForceLookAtTarget((int)&TargetH);
     }
-    State = ConfirmValue;
-    if (State != 0) {
+    confirmVal = ConfirmValue;
+    if (confirmVal != 0) {
         if (!CanBuy()) {
             bit3 = 0;
             ConfirmValue = 0;
@@ -4467,18 +4465,18 @@ void CShopRoom::Process(gamepad_s *GamePad) {
         if (GamePad->MenuDown || GamePad->MenuUp) {
             PlaySfx("SFX_MENUMOVE", NULL);
         }
-        if (State == 1) {
+        if (confirmVal == 1) {
             if (Tint == NULL) {
                 return;
             }
             Tint->Activate(1);
             return;
         }
-        if (State == 2) {
+        if (confirmVal == 2) {
             if (ShopHelp->active) {
                 ShopHelp->Activate(0);
             }
-        } else if (State == 3) {
+        } else if (confirmVal == 3) {
             PlaySfx("SFX_MENUSELECT", NULL);
             ConfirmValue = 0;
             if (ShopHelp->active) {
@@ -4591,7 +4589,7 @@ void CShopRoom::Process(gamepad_s *GamePad) {
         if (!ShelfName->active) {
             ShelfName->Activate(1);
         }
-        if (State == 2) {
+        if (confirmVal == 2) {
             Buy(true);
             Tint->Activate(1);
             BHintWindow->Activate(1);
@@ -4695,7 +4693,7 @@ void CShopRoom::Process(gamepad_s *GamePad) {
     if (FixTimer != 0.0f && ShopState != 0 && ShopState != 1) {
         FixTimer = 0.0f;
     }
-    if (State == 2) {
+    if (confirmVal == 2) {
         bAutosave = 1;
         GamePad->MenuActivate = 0;
         ShopHelp->Activate(0);

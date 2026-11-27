@@ -191,17 +191,17 @@ static void cbEffectsSaveMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 /* Makes a new VFX called NEWn (the first free n up to 10) and opens it. */
 // FUNCTION: BIONICLE 0x52d9b0
 static void cbEffectsCreate(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    char txt[64];
-    int i;
+    char nm[64];
+    int attempt;
 
-    i = 0;
+    attempt = 0;
     editing_vfx = NULL;
     do {
-        i++;
+        attempt++;
         // STRING: BIONICLE 0x5df660
-        sprintf(txt, "NEW%d", i);
-        editing_vfx = VFX_CreateEmpty(txt);
-        if (i >= 10) {
+        sprintf(nm, "NEW%d", attempt);
+        editing_vfx = VFX_CreateEmpty(nm);
+        if (attempt >= 10) {
             // STRING: BIONICLE 0x5df640
             eduiCreateMessageMenu(vfx_ed_menu, "Unable to create", 0);
             return;

@@ -1939,7 +1939,6 @@ void cbPtlColMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIATTR attr;
     debinftype *dt;
     int i;
-    float tval;
 
     attr.acol[0] = 0x80000000;
     attr.acol[1] = 0x80ff0000;
@@ -1969,8 +1968,8 @@ void cbPtlColMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
             }
             grad_alpha_item = edui_last_item;
             for (i = 0; i < 8; i++) {
-                tval = dt->alpslot[i].a / 255.0f;
-                eduiGradStageAddRGB(grad_alpha_item, dt->alpslot[i].t, tval, tval, tval);
+                eduiGradStageAddRGB(grad_alpha_item, dt->alpslot[i].t, dt->alpslot[i].a / 255.0f,
+                                    dt->alpslot[i].a / 255.0f, dt->alpslot[i].a / 255.0f);
                 if (dt->alpslot[i].t == 1.0f) {
                     break;
                 }
@@ -3735,21 +3734,21 @@ void cbPtlGravMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 /* Writes the effect types of one list (and, for pages, the placed instances) to a file. */
 // FUNCTION: BIONICLE 0x5170a0
 int edppSaveEffects(char *file, char list) {
-    int count;
+    int numeffects;
     int i;
     int j;
-    int nsounds;
-    char origlist;
+    int numsounds;
+    char listin;
     char *name;
 
-    count = 0;
-    origlist = list;
+    numeffects = 0;
+    listin = list;
     if (list == 6) {
         list = 1;
     }
     for (i = 1; i < EDPP_MAX_TYPES; i++) {
         if (debtab[i] != NULL && (effecttypes[i].listid == list || list == 2)) {
-            count++;
+            numeffects++;
         }
     }
     if (edpp_usememcard != 0) {
@@ -3760,7 +3759,7 @@ int edppSaveEffects(char *file, char list) {
     if (EdFileOpen(file, 1)) {
         EdFileSetReadWrongEndianess(1);
         EdFileWriteInt(0x25);
-        EdFileWriteInt(count);
+        EdFileWriteInt(numeffects);
         for (i = 1; i < EDPP_MAX_TYPES; i++) {
             if (debtab[i] != NULL && (effecttypes[i].listid == list || list == 2)) {
             EdFileWrite(&effecttypes[i], 16);
@@ -3874,20 +3873,20 @@ int edppSaveEffects(char *file, char list) {
                 EdFileWriteFloat(effecttypes[i].torusradius3slot[j].t);
                 EdFileWriteFloat(effecttypes[i].torusradius3slot[j].r);
             }
-                nsounds = 0;
+                numsounds = 0;
                 if (effecttypes[i].sounds[0].id != -1) {
-                    nsounds = 1;
+                    numsounds = 1;
                 }
                 if (effecttypes[i].sounds[1].id != -1) {
-                    nsounds++;
+                    numsounds++;
                 }
                 if (effecttypes[i].sounds[2].id != -1) {
-                    nsounds++;
+                    numsounds++;
                 }
                 if (effecttypes[i].sounds[3].id != -1) {
-                    nsounds++;
+                    numsounds++;
                 }
-                EdFileWriteInt(nsounds);
+                EdFileWriteInt(numsounds);
                 for (j = 0; j < 4; j++) {
                     if (effecttypes[i].sounds[j].id != -1) {
                         EdFileWrite(g_soundInfo[effecttypes[i].sounds[j].id].name, 16);
@@ -3902,14 +3901,14 @@ int edppSaveEffects(char *file, char list) {
                 EdFileWriteFloat(effecttypes[i].ramptime);
             }
         }
-        if (origlist == 1 || origlist == 2) {
-            count = 0;
+        if (listin == 1 || listin == 2) {
+            numeffects = 0;
             for (i = 0; i < 512; i++) {
                 if (edpp_ptls[i].handle != -1) {
-                    count++;
+                    numeffects++;
                 }
             }
-            EdFileWriteInt(count);
+            EdFileWriteInt(numeffects);
             for (i = 0; i < 512; i++) {
                 if (edpp_ptls[i].handle != -1) {
                     EdFileWriteNuVec(&edpp_ptls[i].pos);
@@ -4029,27 +4028,27 @@ void cbFileSaveEffects(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 /* Reads one effect type from the file, filling in what older file versions lack. */
 // FUNCTION: BIONICLE 0x517f00
 void FileLoadSingleEffectType(debinftype *effect, int version, char list) {
-    short s;
+    int j;
+    char tstr[16];
+    int numsounds;
+    short temp;
     float t;
-    int i;
-    int n;
-    char name[16];
 
     EdFileRead(effect, 16);
     effect->listid = list;
-    s = EdFileReadShort();
+    temp = EdFileReadShort();
     if (version < 28) {
-        if (s > 0) {
-            s = s * 60;
-            effect->partspersec = s;
-        } else if (s < 0) {
-            s = (short)(-60 / s);
-            effect->partspersec = s;
+        if (temp > 0) {
+            temp = temp * 60;
+            effect->partspersec = temp;
+        } else if (temp < 0) {
+            temp = (short)(-60 / temp);
+            effect->partspersec = temp;
         } else {
             effect->partspersec = 0;
         }
     } else {
-        effect->partspersec = s;
+        effect->partspersec = temp;
     }
     effect->debnum = EdFileReadShort();
     if (version < 28) {
@@ -4160,24 +4159,24 @@ void FileLoadSingleEffectType(debinftype *effect, int version, char list) {
     effect->jibyfreq = EdFileReadFloat();
     effect->jibyamp = EdFileReadFloat();
     if (version >= 33) {
-        for (i = 0; i < 8; i++) {
-            effect->colslot[i].t = EdFileReadFloat();
-            effect->colslot[i].r = EdFileReadChar();
-            effect->colslot[i].g = EdFileReadChar();
-            effect->colslot[i].b = EdFileReadChar();
-            effect->colslot[i].pad = EdFileReadChar();
+        for (j = 0; j < 8; j++) {
+            effect->colslot[j].t = EdFileReadFloat();
+            effect->colslot[j].r = EdFileReadChar();
+            effect->colslot[j].g = EdFileReadChar();
+            effect->colslot[j].b = EdFileReadChar();
+            effect->colslot[j].pad = EdFileReadChar();
         }
     } else {
-        for (i = 0; i < 8; i++) {
-            effect->colslot[i].t = EdFileReadFloat();
-            effect->colslot[i].r = (unsigned char)(int)EdFileReadFloat();
-            effect->colslot[i].g = (unsigned char)(int)EdFileReadFloat();
-            effect->colslot[i].b = (unsigned char)(int)EdFileReadFloat();
+        for (j = 0; j < 8; j++) {
+            effect->colslot[j].t = EdFileReadFloat();
+            effect->colslot[j].r = (unsigned char)(int)EdFileReadFloat();
+            effect->colslot[j].g = (unsigned char)(int)EdFileReadFloat();
+            effect->colslot[j].b = (unsigned char)(int)EdFileReadFloat();
         }
     }
-    for (i = 0; i < 8; i++) {
-        effect->alpslot[i].t = EdFileReadFloat();
-        effect->alpslot[i].a = EdFileReadFloat();
+    for (j = 0; j < 8; j++) {
+        effect->alpslot[j].t = EdFileReadFloat();
+        effect->alpslot[j].a = EdFileReadFloat();
     }
     if (version < 21) {
         effect->distortx = 0.125f;
@@ -4188,36 +4187,36 @@ void FileLoadSingleEffectType(debinftype *effect, int version, char list) {
     }
     effect->minsize = EdFileReadFloat();
     effect->maxsize = EdFileReadFloat();
-    for (i = 0; i < 8; i++) {
-        effect->wslot[i].t = EdFileReadFloat();
-        effect->wslot[i].w = EdFileReadFloat();
+    for (j = 0; j < 8; j++) {
+        effect->wslot[j].t = EdFileReadFloat();
+        effect->wslot[j].w = EdFileReadFloat();
     }
-    for (i = 0; i < 8; i++) {
-        effect->hslot[i].t = EdFileReadFloat();
-        effect->hslot[i].h = EdFileReadFloat();
+    for (j = 0; j < 8; j++) {
+        effect->hslot[j].t = EdFileReadFloat();
+        effect->hslot[j].h = EdFileReadFloat();
     }
     effect->minrot = EdFileReadFloat();
     effect->maxrot = EdFileReadFloat();
-    for (i = 0; i < 8; i++) {
-        effect->rotslot[i].t = EdFileReadFloat();
-        effect->rotslot[i].r = EdFileReadFloat();
+    for (j = 0; j < 8; j++) {
+        effect->rotslot[j].t = EdFileReadFloat();
+        effect->rotslot[j].r = EdFileReadFloat();
     }
-    for (i = 0; i < 8; i++) {
-        effect->jibxslot[i].t = EdFileReadFloat();
-        effect->jibxslot[i].x = EdFileReadFloat();
+    for (j = 0; j < 8; j++) {
+        effect->jibxslot[j].t = EdFileReadFloat();
+        effect->jibxslot[j].x = EdFileReadFloat();
     }
-    for (i = 0; i < 8; i++) {
-        effect->jibyslot[i].t = EdFileReadFloat();
-        effect->jibyslot[i].y = EdFileReadFloat();
+    for (j = 0; j < 8; j++) {
+        effect->jibyslot[j].t = EdFileReadFloat();
+        effect->jibyslot[j].y = EdFileReadFloat();
     }
     effect->u1 = EdFileReadFloat();
     effect->v1 = EdFileReadFloat();
     effect->u2 = EdFileReadFloat();
     effect->v2 = EdFileReadFloat();
     if (version >= 3) {
-        for (i = 0; i < 8; i++) {
-            effect->sphereslot[i].t = EdFileReadFloat();
-            effect->sphereslot[i].r = EdFileReadFloat();
+        for (j = 0; j < 8; j++) {
+            effect->sphereslot[j].t = EdFileReadFloat();
+            effect->sphereslot[j].r = EdFileReadFloat();
         }
         effect->numspheres = EdFileReadChar();
     } else {
@@ -4259,17 +4258,17 @@ void FileLoadSingleEffectType(debinftype *effect, int version, char list) {
         effect->torusbaseradius1 = EdFileReadFloat();
         effect->torusbaseradius2 = EdFileReadFloat();
         effect->toruslife = EdFileReadFloat();
-        for (i = 0; i < 8; i++) {
-            effect->torusradius1slot[i].t = EdFileReadFloat();
-            effect->torusradius1slot[i].r = EdFileReadFloat();
+        for (j = 0; j < 8; j++) {
+            effect->torusradius1slot[j].t = EdFileReadFloat();
+            effect->torusradius1slot[j].r = EdFileReadFloat();
         }
-        for (i = 0; i < 8; i++) {
-            effect->torusradius2slot[i].t = EdFileReadFloat();
-            effect->torusradius2slot[i].r = EdFileReadFloat();
+        for (j = 0; j < 8; j++) {
+            effect->torusradius2slot[j].t = EdFileReadFloat();
+            effect->torusradius2slot[j].r = EdFileReadFloat();
         }
-        for (i = 0; i < 8; i++) {
-            effect->torusradius3slot[i].t = EdFileReadFloat();
-            effect->torusradius3slot[i].r = EdFileReadFloat();
+        for (j = 0; j < 8; j++) {
+            effect->torusradius3slot[j].t = EdFileReadFloat();
+            effect->torusradius3slot[j].r = EdFileReadFloat();
         }
     } else {
         effect->torusbaseradius1 = 1.0f;
@@ -4288,30 +4287,30 @@ void FileLoadSingleEffectType(debinftype *effect, int version, char list) {
         effect->torusradius3slot[1].t = 1.0f;
         effect->torusradius3slot[1].r = 1.0f;
     }
-    for (i = 0; i < 8; i++) {
-        effect->variable_key[i] = -1;
+    for (j = 0; j < 8; j++) {
+        effect->variable_key[j] = -1;
     }
     if (version >= 23) {
-        n = EdFileReadInt();
-        for (i = 0; i < n; i++) {
-            EdFileRead(name, 16);
-            effect->sounds[i].id = GetSfxIdN(name, 16);
-            effect->sounds[i].type = EdFileReadInt();
-            effect->sounds[i].delay = EdFileReadInt();
+        numsounds = EdFileReadInt();
+        for (j = 0; j < numsounds; j++) {
+            EdFileRead(tstr, 16);
+            effect->sounds[j].id = GetSfxIdN(tstr, 16);
+            effect->sounds[j].type = EdFileReadInt();
+            effect->sounds[j].delay = EdFileReadInt();
         }
-        for (i = n; i < 4; i++) {
-            effect->sounds[i].id = -1;
+        for (j = numsounds; j < 4; j++) {
+            effect->sounds[j].id = -1;
         }
     } else {
-        for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
             if (version >= 11) {
-                effect->sounds[i].id = EdFileReadInt();
-                effect->sounds[i].type = EdFileReadInt();
-                effect->sounds[i].delay = EdFileReadInt();
+                effect->sounds[j].id = EdFileReadInt();
+                effect->sounds[j].type = EdFileReadInt();
+                effect->sounds[j].delay = EdFileReadInt();
             } else {
-                effect->sounds[i].id = -1;
-                effect->sounds[i].type = 0;
-                effect->sounds[i].delay = 0;
+                effect->sounds[j].id = -1;
+                effect->sounds[j].type = 0;
+                effect->sounds[j].delay = 0;
             }
         }
     }

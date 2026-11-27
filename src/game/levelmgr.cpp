@@ -2757,7 +2757,7 @@ void LevelManager::FindEdgeCollision(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int NumWater;
     int NumFire;
     int i;
-    char *Sub;
+    char *SubName;
 
     DebugEdgeCollisionSpline = NULL;
     DebugEdgeCollisionSplineTimer = 0.0f;
@@ -2805,24 +2805,24 @@ void LevelManager::FindEdgeCollision(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             EdgeCollisionSpline[NumEdgeCollisionSplines]->Message = NULL;
             EdgeCollisionSpline[NumEdgeCollisionSplines]->PuzzleTurnOn = 0;
             // STRING: BIONICLE 0x5d25e8
-            Sub = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Shoot");
-            if (Sub != NULL) {
-                EdgeCollisionSpline[NumEdgeCollisionSplines]->Shootable = FindShootableByName(Sub + 5);
+            SubName = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Shoot");
+            if (SubName != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->Shootable = FindShootableByName(SubName + 5);
             }
             // STRING: BIONICLE 0x5d3b0c
-            Sub = NuStrIStr(GenSplineGetName(&GenSplines[i]), "OnPuzzle");
-            if (Sub != NULL) {
-                EdgeCollisionSpline[NumEdgeCollisionSplines]->Puzzle = FindPuzzleByName(Sub + 8);
+            SubName = NuStrIStr(GenSplineGetName(&GenSplines[i]), "OnPuzzle");
+            if (SubName != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->Puzzle = FindPuzzleByName(SubName + 8);
                 EdgeCollisionSpline[NumEdgeCollisionSplines]->PuzzleTurnOn = 1;
             } else {
-                Sub = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Puzzle");
-                if (Sub != NULL) {
-                    EdgeCollisionSpline[NumEdgeCollisionSplines]->Puzzle = FindPuzzleByName(Sub + 6);
+                SubName = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Puzzle");
+                if (SubName != NULL) {
+                    EdgeCollisionSpline[NumEdgeCollisionSplines]->Puzzle = FindPuzzleByName(SubName + 6);
                 }
             }
-            Sub = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Message");
-            if (Sub != NULL) {
-                EdgeCollisionSpline[NumEdgeCollisionSplines]->Message = SetAIMessage(AISYS, Sub + 7, 0.0f, NULL);
+            SubName = NuStrIStr(GenSplineGetName(&GenSplines[i]), "Message");
+            if (SubName != NULL) {
+                EdgeCollisionSpline[NumEdgeCollisionSplines]->Message = SetAIMessage(AISYS, SubName + 7, 0.0f, NULL);
             }
             NumEdgeCollisionSplines++;
         }
@@ -4757,66 +4757,66 @@ void LevelManager::ResetPuzzle(PUZZLE *puzz, int stage) {
 
 // FUNCTION: BIONICLE 0x47b550
 void LevelManager::FindPuzzles(VARIPTR *Buffer, VARIPTR *BufferEnd) {
-    PUZZLE *Puzzle;
+    PUZZLE *puzz;
     PUZZLE *Found;
-    PUZZLESEGMENT *Seg;
+    PUZZLESEGMENT *seg;
     SPLINEHOLDER Spline;
-    char *HiddenName;
+    char *Name;
 
-    for (Puzzle = LEV->LevelControl.PuzzleInit; Puzzle != NULL; Puzzle = Puzzle->Next) {
-        HiddenName = Puzzle->HiddenByPuzzleName;
+    for (puzz = LEV->LevelControl.PuzzleInit; puzz != NULL; puzz = puzz->Next) {
+        Name = puzz->HiddenByPuzzleName;
         Found = LEV->LevelControl.PuzzleInit;
-        if (HiddenName != NULL) {
+        if (Name != NULL) {
             for (; Found != NULL; Found = Found->Next) {
-                if (NuStrICmp(HiddenName, Found->Name) == 0) {
+                if (NuStrICmp(Name, Found->Name) == 0) {
                     goto FoundPuzzle;
                 }
             }
         }
         Found = NULL;
     FoundPuzzle:
-        Puzzle->HiddenByPuzzle = Found;
-        Puzzle->HiddenByShootable = FindShootableByName(Puzzle->HiddenByShootableName);
-        for (Seg = Puzzle->PuzzleSegment; Seg != NULL; Seg = Seg->Next) {
-            Seg->SfxId = GetSfxId(Seg->SfxName);
-            Seg->HiddenByShootable = FindShootableByName(Seg->HiddenByShootableName);
-            if (Seg->ExplodePartName != NULL) {
-                Seg->ExplodePart = PARTLookupType(Seg->ExplodePartName);
+        puzz->HiddenByPuzzle = Found;
+        puzz->HiddenByShootable = FindShootableByName(puzz->HiddenByShootableName);
+        for (seg = puzz->PuzzleSegment; seg != NULL; seg = seg->Next) {
+            seg->SfxId = GetSfxId(seg->SfxName);
+            seg->HiddenByShootable = FindShootableByName(seg->HiddenByShootableName);
+            if (seg->ExplodePartName != NULL) {
+                seg->ExplodePart = PARTLookupType(seg->ExplodePartName);
             }
-            if (Seg->GoldAmountRequired[0] == 0) {
-                Seg->GoldAmountRequired[0] = 650;
+            if (seg->GoldAmountRequired[0] == 0) {
+                seg->GoldAmountRequired[0] = 650;
             }
-            if (Seg->GoldAmountsStored == 0) {
-                Seg->GoldAmountsStored = 1;
+            if (seg->GoldAmountsStored == 0) {
+                seg->GoldAmountsStored = 1;
             }
-            if (Seg->SegColour < 0) {
-                if (Puzzle->Colour >= 0) {
-                    Seg->SegColour = Puzzle->Colour;
-                    Seg->SegColourUpgrade = Puzzle->ColourUpgrade;
-                    if (Seg->SegColour == 7) {
-                        Seg->PickupDelay = 100.0f;
-                        Seg->bPickupDelayComp = 0;
-                        Seg->bPickupDelay = 1;
+            if (seg->SegColour < 0) {
+                if (puzz->Colour >= 0) {
+                    seg->SegColour = puzz->Colour;
+                    seg->SegColourUpgrade = puzz->ColourUpgrade;
+                    if (seg->SegColour == 7) {
+                        seg->PickupDelay = 100.0f;
+                        seg->bPickupDelayComp = 0;
+                        seg->bPickupDelay = 1;
                     }
                 } else {
-                    Seg->SegColourUpgrade = 0;
-                    Seg->SegColour = 4;
+                    seg->SegColourUpgrade = 0;
+                    seg->SegColour = 4;
                 }
             }
-            if (Seg->ConstractCollisionSplineName == NULL) {
-                Seg->ConstractCollisionSpline = NULL;
-            } else if (GenSplineFind(LEV->Scene, Seg->ConstractCollisionSplineName, &Spline) != 0) {
+            if (seg->ConstractCollisionSplineName == NULL) {
+                seg->ConstractCollisionSpline = NULL;
+            } else if (GenSplineFind(LEV->Scene, seg->ConstractCollisionSplineName, &Spline) != 0) {
                 // STRING: BIONICLE 0x5d30f8
-                Seg->ConstractCollisionSpline = GenerateBioSpline(&Spline, 0, NuStrIStr(Seg->ConstractCollisionSplineName, "Closed") ? 1 : 0, 0, 0.0f, Buffer, BufferEnd);
+                seg->ConstractCollisionSpline = GenerateBioSpline(&Spline, 0, NuStrIStr(seg->ConstractCollisionSplineName, "Closed") ? 1 : 0, 0, 0.0f, Buffer, BufferEnd);
             }
-            if (Seg->TriggerBoundsName == NULL || GenSplineFind(LEV->Scene, Seg->TriggerBoundsName, &Spline) == 0) {
-                Seg->TriggerBounds = NULL;
+            if (seg->TriggerBoundsName == NULL || GenSplineFind(LEV->Scene, seg->TriggerBoundsName, &Spline) == 0) {
+                seg->TriggerBounds = NULL;
             } else {
-                Seg->TriggerBounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+                seg->TriggerBounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
             }
         }
-        if (Puzzle->GameCriticalProgress != 0) {
-            AddProgressTask(Puzzle);
+        if (puzz->GameCriticalProgress != 0) {
+            AddProgressTask(puzz);
         }
     }
     // STRING: BIONICLE 0x5d3cbc

@@ -265,7 +265,6 @@ static AIPATHSYS *AIPathSysLoad(int version, NUGSCN *scene, VARIPTR *buff, VARIP
     AIPATH *path;
     AIPATHNODE *pathnode;
     int npaths;
-    float fval;
     int j;
     int k;
     int len;
@@ -315,9 +314,8 @@ static AIPATHSYS *AIPathSysLoad(int version, NUGSCN *scene, VARIPTR *buff, VARIP
                         cnx->roty = EdFileReadShort();
                         cnx->routes = EdFileReadShort();
                         cnx->dist = EdFileReadFloat();
-                        fval = EdFileReadFloat();
-                        cnx->xzdist = fval;
-                        if (fval == 0.0f) {
+                        cnx->xzdist = EdFileReadFloat();
+                        if (cnx->xzdist == 0.0f) {
                             cnx->xzdist = 0.00001f;
                         }
                     }

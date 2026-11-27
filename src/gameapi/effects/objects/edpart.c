@@ -2716,7 +2716,7 @@ void edpartCancelInstanceFlagsMenu(EDUIMENU *menu, EDUIMENU *parent) {
 /* A toggle for each of the type's flag bits. */
 // FUNCTION: BIONICLE 0x50b250
 void edpartInstanceFlagsMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    int mxgroup;
+    int ix;
 
     if (edpart_nearest_type != NULL) {
         edpart_instanceflags_menu =
@@ -2739,62 +2739,62 @@ void edpartInstanceFlagsMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
                             eduiItemToggleCreate(8, &edblack, (edpart_nearest_type->flags >> 3) & 1, 4, edpartSetFlag,
                                                  // STRING: BIONICLE 0x5dc8cc
                                                  "Damage Characters"));
-            mxgroup = 5;
+            ix = 5;
             if (edpart_nearest_type->object[0] != 9999) {
                 eduiMenuAddItem(edpart_instanceflags_menu,
-                                eduiItemToggleCreate(0x10, &edblack, (edpart_nearest_type->flags >> 4) & 1, mxgroup,
+                                eduiItemToggleCreate(0x10, &edblack, (edpart_nearest_type->flags >> 4) & 1, ix,
                                                      // STRING: BIONICLE 0x5dc8b0
                                                      edpartSetFlag, "Don't die when off-screen"));
-                mxgroup++;
+                ix++;
             }
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x40, &edblack, (edpart_nearest_type->flags >> 6) & 1, mxgroup,
+                            eduiItemToggleCreate(0x40, &edblack, (edpart_nearest_type->flags >> 6) & 1, ix,
                                                  // STRING: BIONICLE 0x5dc89c
                                                  edpartSetFlag, "Is a Collectible"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x80, &edblack, (edpart_nearest_type->flags >> 7) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x80, &edblack, (edpart_nearest_type->flags >> 7) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc88c
                                                  edpartSetFlag, "Rotate Randomly"));
             eduiMenuAddItem(edpart_instanceflags_menu,
                             eduiItemToggleCreate(0x100000, &edblack, (edpart_nearest_type->flags >> 20) & 1,
                                                  // STRING: BIONICLE 0x5dc874
-                                                 ++mxgroup, edpartSetFlag, "Ordered Rotate Randomly"));
+                                                 ++ix, edpartSetFlag, "Ordered Rotate Randomly"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x100, &edblack, (edpart_nearest_type->flags >> 8) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x100, &edblack, (edpart_nearest_type->flags >> 8) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc868
                                                  edpartSetFlag, "No Bounce"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x200, &edblack, (edpart_nearest_type->flags >> 9) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x200, &edblack, (edpart_nearest_type->flags >> 9) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc850
                                                  edpartSetFlag, "Slot Cannot be Stolen"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x400, &edblack, (edpart_nearest_type->flags >> 10) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x400, &edblack, (edpart_nearest_type->flags >> 10) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc840
                                                  edpartSetFlag, "Ignore Terrain"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x800, &edblack, (edpart_nearest_type->flags >> 11) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x800, &edblack, (edpart_nearest_type->flags >> 11) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc824
                                                  edpartSetFlag, "Face Direction of Movement"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x1000, &edblack, (edpart_nearest_type->flags >> 12) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x1000, &edblack, (edpart_nearest_type->flags >> 12) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc814
                                                  edpartSetFlag, "Disable Draw"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x2000, &edblack, (edpart_nearest_type->flags >> 13) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x2000, &edblack, (edpart_nearest_type->flags >> 13) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc800
                                                  edpartSetFlag, "Real Time Lighting"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x4000, &edblack, (edpart_nearest_type->flags >> 14) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x4000, &edblack, (edpart_nearest_type->flags >> 14) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc7f0
                                                  edpartSetFlag, "Ignore Creature"));
             eduiMenuAddItem(edpart_instanceflags_menu,
-                            eduiItemToggleCreate(0x8000, &edblack, (edpart_nearest_type->flags >> 15) & 1, ++mxgroup,
+                            eduiItemToggleCreate(0x8000, &edblack, (edpart_nearest_type->flags >> 15) & 1, ++ix,
                                                  // STRING: BIONICLE 0x5dc7e8
                                                  edpartSetFlag, "Thrown"));
             eduiMenuAddItem(edpart_instanceflags_menu,
                             eduiItemToggleCreate(0x10000, &edblack, (unsigned char)(edpart_nearest_type->flags >> 16) & 1,
                                                  // STRING: BIONICLE 0x5dc7d4
-                                                 mxgroup + 1, edpartSetFlag, "Can Damage Owner"));
+                                                 ix + 1, edpartSetFlag, "Can Damage Owner"));
         }
         eduiMenuAttach(menu, edpart_instanceflags_menu);
         edpart_instanceflags_menu->x = menu->x + 10;
