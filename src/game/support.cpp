@@ -114,6 +114,8 @@ int SafeCharBaseCloseCharDef(CHARDEF *CharDef) {
     return CharDef->refcnt;
 }
 
+#define MROW(k) ((VuVec *)Mtx->m[k])
+
 // FUNCTION: BIONICLE 0x4a1700
 int FindBestSplineIndxForwards(BIOSPLINE *Spline, VuVec *Pos, int Indx) {
     int BestIndx;
@@ -228,14 +230,16 @@ void DrawSpline(BIOSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow
 /* The spline's size: the scene spline's point count, or the editor spline's knots (or, with
  * AllPoints, its generated points when it has more). */
 __inline int GenSplineGetNumPoints(void *Source, splinetype Type, int AllPoints) {
-    switch (Type) {
-    case SPLINE_STANDARD:
-        return ((NUGSPLINE *)Source)->len;
-    case SPLINE_EDBSPLINE:
-        if (AllPoints && ((EdBSpline *)Source)->numPnts > ((EdBSpline *)Source)->numKnots) {
-            return ((EdBSpline *)Source)->numPnts;
+    if (Source != NULL) {
+        switch (Type) {
+        case SPLINE_STANDARD:
+            return ((NUGSPLINE *)Source)->len;
+        case SPLINE_EDBSPLINE:
+            if (AllPoints && ((EdBSpline *)Source)->numPnts > ((EdBSpline *)Source)->numKnots) {
+                return ((EdBSpline *)Source)->numPnts;
+            }
+            return ((EdBSpline *)Source)->numKnots;
         }
-        return ((EdBSpline *)Source)->numKnots;
     }
     return 0;
 }
@@ -276,9 +280,7 @@ void GenSplineGetPoint(void *Source, splinetype Type, int AllPoints, int Indx, V
         case SPLINE_STANDARD: {
             NUVEC *p = &((NUVEC *)((NUGSPLINE *)Source)->pts)[Indx];
 
-            Point->x = p->x;
-            Point->y = p->y;
-            Point->z = p->z;
+            *(NUVEC *)Point = *p;
             Point->w = 0.0f;
             return;
         }
@@ -316,6 +318,14 @@ char *GenSplineGetName(SPLINEHOLDER *Holder) {
     return NULL;
 }
 
+/* GenSplineGetNumPoints(Holder, AllPoints) as GenerateCollSpline and GenSplineAlreadyClosed have it: expanded in place. */
+__inline int GenSplineGetNumPointsInline(SPLINEHOLDER *Holder, int AllPoints) {
+    if (Holder != NULL && Holder->Data != NULL) {
+        return GenSplineGetNumPoints(Holder->Data, Holder->Type, AllPoints);
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x4a2070
 int GenSplineGetNumPoints(SPLINEHOLDER *Holder, int AllPoints) {
     if (Holder != NULL && Holder->Data != NULL) {
@@ -327,38 +337,30 @@ int GenSplineGetNumPoints(SPLINEHOLDER *Holder, int AllPoints) {
 // FUNCTION: BIONICLE 0x4a20b0
 void GenSplineGetDirMtx(SPLINEHOLDER *Holder, VuVec *Upwards, VuMtx *Mtx) {
     VuVec B;
-    VuVec *Row0;
-    VuVec *Row1;
-    VuVec *Row2;
-    VuVec *Row3;
 
     if (Holder != NULL) {
-        Row0 = (VuVec *)Mtx->m[0];
-        Row1 = (VuVec *)Mtx->m[1];
-        Row2 = (VuVec *)Mtx->m[2];
-        Row3 = (VuVec *)Mtx->m[3];
-        GenSplineGetPointInline(Holder->Data, Holder->Type, 0, 0, Row3);
+        GenSplineGetPointInline(Holder->Data, Holder->Type, 0, 0, MROW(3));
         GenSplineGetPointInline(Holder->Data, Holder->Type, 0, 1, &B);
         if (Upwards != NULL) {
-            *Row1 = *Upwards;
+            *MROW(1) = *Upwards;
         } else {
-            *Row1 = V010;
+            *MROW(1) = V010;
         }
-        Row2->x = B.x - Row3->x;
-        Row2->y = B.y - Row3->y;
-        Row2->z = B.z - Row3->z;
-        NuVecCross((NUVEC *)Row0, (NUVEC *)Row1, (NUVEC *)Row2);
+        MROW(2)->x = B.x - MROW(3)->x;
+        MROW(2)->y = B.y - MROW(3)->y;
+        MROW(2)->z = B.z - MROW(3)->z;
+        NuVecCross((NUVEC *)MROW(0), (NUVEC *)MROW(1), (NUVEC *)MROW(2));
         if (Upwards != NULL) {
-            NuVecCross((NUVEC *)Row2, (NUVEC *)Row0, (NUVEC *)Row1);
+            NuVecCross((NUVEC *)MROW(2), (NUVEC *)MROW(0), (NUVEC *)MROW(1));
         } else {
-            NuVecCross((NUVEC *)Row1, (NUVEC *)Row2, (NUVEC *)Row0);
+            NuVecCross((NUVEC *)MROW(1), (NUVEC *)MROW(2), (NUVEC *)MROW(0));
         }
-        NuVecNorm((NUVEC *)Row0, (NUVEC *)Row0);
-        Row0->w = 1.0f;
-        NuVecNorm((NUVEC *)Row1, (NUVEC *)Row1);
-        Row1->w = 1.0f;
-        NuVecNorm((NUVEC *)Row2, (NUVEC *)Row2);
-        Row2->w = 1.0f;
+        NuVecNorm((NUVEC *)MROW(0), (NUVEC *)MROW(0));
+        MROW(0)->w = 1.0f;
+        NuVecNorm((NUVEC *)MROW(1), (NUVEC *)MROW(1));
+        MROW(1)->w = 1.0f;
+        NuVecNorm((NUVEC *)MROW(2), (NUVEC *)MROW(2));
+        MROW(2)->w = 1.0f;
         TidyMtx(Mtx);
     }
 }
@@ -905,18 +907,16 @@ void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *lmin, Vu
 // FUNCTION: BIONICLE 0x4a5800
 int FindBestSplinePoint(BIOSPLINE *Spline, float KVal, VuVec *Pos, int Linear) {
     int NumSegs;
-    float Max;
 
     if (KVal < 0.0f) {
         KVal = 0.0f;
     }
     NumSegs = Spline->NumPoints - 1;
-    Max = (float)NumSegs;
-    if (KVal > Max) {
-        KVal -= 0.00001f;
+    if (KVal > (float)NumSegs) {
+        KVal = (float)NumSegs - 0.00001f;
     }
-    VuVecSplinePointSafe(Pos, Spline->Points, KVal, NumSegs, Linear);
-    return 1;
+    /* Returns whatever the callee leaves in eax. */
+    return ((int (*)(VuVec *, VuVec *, float, int, int))VuVecSplinePointSafe)(Pos, Spline->Points, KVal, NumSegs, Linear);
 }
 
 // FUNCTION: BIONICLE 0x4a58c0
@@ -934,21 +934,18 @@ void FindSplineDirection(BIOSPLINE *Spline, float KVal, VuVec *Dir, int Linear) 
 // FUNCTION: BIONICLE 0x4a5940
 void FindSplineMtx(BIOSPLINE *Spline, float KVal, VuVec *Upwards, VuMtx *Mtx, int Linear) {
     VuVec Dir;
-    VuVec *Row0;
-    VuVec *Row1;
-    VuVec *Row2;
 
     FindSplineDirection(Spline, KVal, &Dir, Linear);
-    Row0 = (VuVec *)Mtx->m[0];
-    Row1 = (VuVec *)Mtx->m[1];
-    Row2 = (VuVec *)Mtx->m[2];
-    *Row1 = *Upwards;
-    NuVecCross((NUVEC *)Row0, (NUVEC *)Row1, (NUVEC *)&Dir);
-    NuVecNorm((NUVEC *)Row0, (NUVEC *)Row0);
-    Row0->w = 1.0f;
-    NuVecCross((NUVEC *)Row2, (NUVEC *)Row0, (NUVEC *)Row1);
+    *MROW(1) = *Upwards;
+    NuVecCross((NUVEC *)MROW(0), (NUVEC *)MROW(1), (NUVEC *)&Dir);
+    NuVecNorm((NUVEC *)MROW(0), (NUVEC *)MROW(0));
+    MROW(0)->w = 1.0f;
+    NuVecCross((NUVEC *)MROW(2), (NUVEC *)MROW(0), (NUVEC *)MROW(1));
     FindBestSplinePoint(Spline, KVal, (VuVec *)Mtx->m[3], Linear);
-    TidyMtx(Mtx);
+    Mtx->m[0][3] = 0.0f;
+    Mtx->m[1][3] = 0.0f;
+    Mtx->m[2][3] = 0.0f;
+    Mtx->m[3][3] = 1.0f;
 }
 
 // FUNCTION: BIONICLE 0x4a59e0
@@ -985,13 +982,10 @@ int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints) {
     int NumPoints;
     float DistSqr;
 
-    NumPoints = 0;
-    if (Holder != NULL && Holder->Data != NULL) {
-        NumPoints = GenSplineGetNumPoints(Holder->Data, Holder->Type, AllPoints);
-    }
+    NumPoints = GenSplineGetNumPointsInline(Holder, AllPoints);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, 0, &A);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, NumPoints - 1, &B);
-    DistSqr = (B.y - A.y) * (B.y - A.y) + (B.x - A.x) * (B.x - A.x) + (B.z - A.z) * (B.z - A.z);
+    DistSqr = (B.z - A.z) * (B.z - A.z) + (B.y - A.y) * (B.y - A.y) + (B.x - A.x) * (B.x - A.x);
     if (DistSqr > ClosedPointMaxDistSqr) {
         return 0;
     }
@@ -1348,49 +1342,49 @@ void CalcFrameTimes() {
 /* SetPalNtsc's tables: the seek decay factors per frame rate and their working copies
  * (names are placeholders). */
 // GLOBAL: BIONICLE 0x69aa48
-int DAT_0069aa48;
+float DAT_0069aa48;
 
 // GLOBAL: BIONICLE 0x69a87c
-int DAT_0069a87c;
+float DAT_0069a87c;
 
 // GLOBAL: BIONICLE 0x69a9f8
-int DAT_0069a9f8;
+float DAT_0069a9f8;
 
 // GLOBAL: BIONICLE 0x69a984
-int DAT_0069a984;
+float DAT_0069a984;
 
 // GLOBAL: BIONICLE 0x69aa80
-int DAT_0069aa80;
+float DAT_0069aa80;
 
 // GLOBAL: BIONICLE 0x69a9a0
-int DAT_0069a9a0;
+float DAT_0069a9a0;
 
 // GLOBAL: BIONICLE 0x69aa3c
-int DAT_0069aa3c;
+float DAT_0069aa3c;
 
 // GLOBAL: BIONICLE 0x69a980
-int DAT_0069a980;
+float DAT_0069a980;
 
 // GLOBAL: BIONICLE 0x69aa7c
-int DAT_0069aa7c;
+float DAT_0069aa7c;
 
 // GLOBAL: BIONICLE 0x69aa44
-int DAT_0069aa44;
+float DAT_0069aa44;
 
 // GLOBAL: BIONICLE 0x69a860
-int DAT_0069a860;
+float DAT_0069a860;
 
 // GLOBAL: BIONICLE 0x69a990
-int DAT_0069a990;
+float DAT_0069a990;
 
 // GLOBAL: BIONICLE 0x69aa68
-int DAT_0069aa68;
+float DAT_0069aa68;
 
 // GLOBAL: BIONICLE 0x69a99c
-int DAT_0069a99c;
+float DAT_0069a99c;
 
 // GLOBAL: BIONICLE 0x69aa0c
-int DAT_0069aa0c;
+float DAT_0069aa0c;
 
 // GLOBAL: BIONICLE 0x69a9b4
 float DAT_0069a9b4;
@@ -1506,76 +1500,78 @@ void SetPalNtsc(int Pal) {
     InitPowNameTable();
     DAT_0069a9b4 = 1.0f;
     if (Pal) {
-        DAT_0069aa48 = 0x3e77f401;
-        DAT_0069a87c = 0x3e2ccff7;
-        DAT_0069a9f8 = 0x3e048e63;
-        DAT_0069a984 = 0x3dd6fd1b;
-        DAT_0069aa80 = 0x3d8925fa;
-        DAT_0069a9a0 = 0x3d5cf2a8;
-        DAT_0069aa3c = 0x3d38f807;
-        DAT_0069a980 = 0x3d0b8664;
-        DAT_0069aa7c = 0x3ce002c3;
-        DAT_0069aa44 = 0x3c96077b;
-        DAT_0069a860 = 0x3c61906a;
-        DAT_0069a990 = 0x3c16b93e;
-        DAT_0069aa68 = 0x3be257f8;
-        DAT_0069a99c = 0x3b9711e0;
-        DAT_0069aa0c = 0x3b62bc7c;
+        *(int *)&DAT_0069aa48 = 0x3e77f401;
+        DAT_0069aaac = 0.370039463f;
+        *(int *)&DAT_0069a87c = 0x3e2ccff7;
+        FrameTimeBase = 0.0399999991f;
+        *(int *)&DAT_0069a9f8 = 0x3e048e63;
+        *(int *)&DAT_0069a984 = 0x3dd6fd1b;
+        *(int *)&DAT_0069aa80 = 0x3d8925fa;
+        *(int *)&DAT_0069a9a0 = 0x3d5cf2a8;
+        *(int *)&DAT_0069aa3c = 0x3d38f807;
+        *(int *)&DAT_0069a980 = 0x3d0b8664;
+        *(int *)&DAT_0069aa7c = 0x3ce002c3;
+        *(int *)&DAT_0069aa44 = 0x3c96077b;
+        *(int *)&DAT_0069a860 = 0x3c61906a;
+        *(int *)&DAT_0069a990 = 0x3c16b93e;
+        *(int *)&DAT_0069aa68 = 0x3be257f8;
+        *(int *)&DAT_0069a99c = 0x3b9711e0;
+        *(int *)&DAT_0069aa0c = 0x3b62bc7c;
         DAT_0069a9b0 = 0.02f;
         DAT_0069aa04 = 50.0f;
         DAT_0069a988 = DAT_0069a9e8 * 65536.0f;
-        if (DAT_0069a988 == 0.0f) {
-            DAT_0069a9e4 = 1.0f;
-        } else {
+        if (DAT_0069a988 != 0.0f) {
             DAT_0069a9e4 = 1.0f / DAT_0069a988;
+        } else {
+            DAT_0069a9e4 = 1.0f;
         }
         FramesPerSecond = 50;
         DAT_0069a870 = 1.2f;
         DAT_0069aa78 = 1.0f;
         DAT_0069a878 = -4;
-        DAT_0069aaac = DAT_0069a864 = 0.370039463f;
-        FrameTimeBase = DAT_0069aa08 = 0.0399999991f;
     } else {
-        DAT_0069aa48 = 0x3e53402c;
-        DAT_0069a87c = 0x3e122ea3;
-        DAT_0069a9f8 = 0x3ddf707d;
-        DAT_0069a984 = 0x3db4cada;
-        DAT_0069aa80 = 0x3d65e418;
-        DAT_0069a9a0 = 0x3d38f807;
-        DAT_0069aa3c = 0x3d1abb26;
-        DAT_0069a980 = 0x3ce935da;
-        DAT_0069aa7c = 0x3cbb1aeb;
-        DAT_0069aa44 = 0x3c7a6ed7;
-        DAT_0069a860 = 0x3c3c2fba;
-        DAT_0069a990 = 0x3bfb656f;
-        DAT_0069aa68 = 0x3bbcbb1d;
-        DAT_0069a99c = 0x3b7be138;
-        DAT_0069aa0c = 0x3b3d0010;
+        *(int *)&DAT_0069aa48 = 0x3e53402c;
+        DAT_0069aaac = 0.3196050227f;
+        *(int *)&DAT_0069a87c = 0x3e122ea3;
+        *(int *)&DAT_0069a9f8 = 0x3ddf707d;
+        *(int *)&DAT_0069a984 = 0x3db4cada;
+        *(int *)&DAT_0069aa80 = 0x3d65e418;
+        *(int *)&DAT_0069a9a0 = 0x3d38f807;
+        *(int *)&DAT_0069aa3c = 0x3d1abb26;
+        *(int *)&DAT_0069a980 = 0x3ce935da;
+        *(int *)&DAT_0069aa7c = 0x3cbb1aeb;
+        *(int *)&DAT_0069aa44 = 0x3c7a6ed7;
+        *(int *)&DAT_0069a860 = 0x3c3c2fba;
+        *(int *)&DAT_0069a990 = 0x3bfb656f;
+        *(int *)&DAT_0069aa68 = 0x3bbcbb1d;
+        *(int *)&DAT_0069a99c = 0x3b7be138;
+        *(int *)&DAT_0069aa0c = 0x3b3d0010;
+        DAT_0069a988 = DAT_0069a9e8 * 65536.0f;
+        if (DAT_0069a988 != 0.0f) {
+            DAT_0069a9e4 = 1.0f / DAT_0069a988;
+        } else {
+            DAT_0069a9e4 = 1.0f;
+        }
+        FrameTimeBase = 0.0333333351f;
         DAT_0069a9b0 = 0.016666668f;
         DAT_0069aa04 = 60.0f;
-        DAT_0069a988 = DAT_0069a9e8 * 65536.0f;
-        if (DAT_0069a988 == 0.0f) {
-            DAT_0069a9e4 = 1.0f;
-        } else {
-            DAT_0069a9e4 = 1.0f / DAT_0069a988;
-        }
         FramesPerSecond = 60;
         DAT_0069a870 = 1.0f;
         DAT_0069aa78 = 0.93333334f;
         DAT_0069a878 = 0;
-        DAT_0069aaac = DAT_0069a864 = 0.3196050227f;
-        FrameTimeBase = DAT_0069aa08 = 0.0333333351f;
     }
     DAT_0069a9cc = 1;
     FrameAccelBase = 0.002f;
     DAT_0069aa00 = 4.00000044e-06f;
-    if (DAT_0069a870 == 0.0f) {
-        DAT_0069aa98 = 1.0f;
-    } else {
+    if (DAT_0069a870 != 0.0f) {
         DAT_0069aa98 = 1.0f / DAT_0069a870;
+    } else {
+        DAT_0069aa98 = 1.0f;
     }
     DAT_0069a9c0 = DAT_0069aa48;
+    DAT_0069a864 = DAT_0069aaac;
     DAT_0069aa30 = DAT_0069a984;
+    DAT_0069aa08 = FrameTimeBase;
     DAT_0069aa28 = DAT_0069a9a0;
     DAT_0069aa24 = DAT_0069a9f8;
     DAT_0069aa34 = DAT_0069a980;
@@ -1591,16 +1587,16 @@ void SetPalNtsc(int Pal) {
     DAT_0069aaa0 = 1.0f;
     DAT_0069a9d4 = DAT_0069aa0c;
     DAT_0069a9e8 = DAT_0069a9b0;
-    if (DAT_0069a9b0 == 0.0f) {
-        DAT_0069a868 = 1.0f;
-    } else {
+    if (DAT_0069a9b0 != 0.0f) {
         DAT_0069a868 = 1.0f / DAT_0069a9b0;
+    } else {
+        DAT_0069a868 = 1.0f;
     }
     DAT_0069aab0 = DAT_0069a9b0 * 65536.0f;
-    if (DAT_0069aab0 == 0.0f) {
-        DAT_0069aa1c = 1.0f;
-    } else {
+    if (DAT_0069aab0 != 0.0f) {
         DAT_0069aa1c = 1.0f / DAT_0069aab0;
+    } else {
+        DAT_0069aa1c = 1.0f;
     }
     DAT_0069a9a4 = FramesPerSecond;
     if (DAT_0069a870 != 0.0f) {
@@ -1672,14 +1668,6 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
         return -10000.0f;
     }
     return (float)BestIndx + BestK;
-}
-
-/* GenSplineGetNumPoints(Holder, AllPoints) as GenerateCollSpline has it: expanded in place. */
-__inline int GenSplineGetNumPointsInline(SPLINEHOLDER *Holder, int AllPoints) {
-    if (Holder != NULL && Holder->Data != NULL) {
-        return GenSplineGetNumPoints(Holder->Data, Holder->Type, AllPoints);
-    }
-    return 0;
 }
 
 // FUNCTION: BIONICLE 0x4a4cf0
@@ -1833,8 +1821,25 @@ void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNo
     }
 }
 
+/* VuVec::Magnitude expanded in place (SSE inline assembly; see creature.cpp). */
+#define VU_MAGNITUDE(vec, result) \
+    { \
+        VuVec *vp_ = &(vec); \
+        __asm mov eax, vp_ \
+        __asm movaps xmm0, [eax] \
+        __asm mulps xmm0, xmm0 \
+        __asm movaps xmm1, xmm0 \
+        __asm shufps xmm1, xmm1, 0x55 \
+        __asm addss xmm0, xmm1 \
+        __asm movhlps xmm1, xmm0 \
+        __asm addss xmm0, xmm1 \
+        __asm sqrtss xmm0, xmm0 \
+        __asm movss result, xmm0 \
+    }
+
 // FUNCTION: BIONICLE 0x4a3ca0
 float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYDist, int Linear, int Style) {
+    VuVec AP;
     float KVal[100];
     float YDist[100];
     float PerpDist[100];
@@ -1850,18 +1855,24 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     float dy;
     float dz;
     float Dist;
+    float fDot;
+    float fAbs;
 
     NumSegs = Spline->NumPoints - 1;
     for (i = 0; i < NumSegs; i++) {
         dx = Pos->x - Spline->Points[i].x;
         dy = Pos->y - Spline->Points[i].y;
         dz = Pos->z - Spline->Points[i].z;
-        KVal[i] = (dz * Spline->SegDir[i].z + dx * Spline->SegDir[i].x + dy * Spline->SegDir[i].y) / Spline->SegMagSqr[i];
-        AlongX = dy * Axis->m[0][1] + dx * Axis->m[0][0] + dz * Axis->m[0][2];
-        AlongZ = dx * Axis->m[2][0] + dz * Axis->m[2][2] + dy * Axis->m[2][1];
-        PerpDist[i] = NuFabs((Axis->m[2][0] * Spline->SegDir[i].x + Spline->SegDir[i].y * Axis->m[2][1] + Spline->SegDir[i].z * Axis->m[2][2]) * AlongX - (Axis->m[0][0] * Spline->SegDir[i].x + Spline->SegDir[i].z * Axis->m[0][2] + Spline->SegDir[i].y * Axis->m[0][1]) * AlongZ) / Spline->SegMag[i];
-        YDist[i] = NuFabs(dz * Axis->m[1][2] + dx * Axis->m[1][0] + dy * Axis->m[1][1]);
-        PlaneDistSqr[i] = AlongX * AlongX + AlongZ * AlongZ;
+        KVal[i] = (dy * Spline->SegDir[i].y + dx * Spline->SegDir[i].x + dz * Spline->SegDir[i].z) / Spline->SegMagSqr[i];
+        AlongX = dy * Axis->m[0][1] + (dz * Axis->m[0][2] + dx * Axis->m[0][0]);
+        AlongZ = dz * Axis->m[2][2] + dy * Axis->m[2][1] + dx * Axis->m[2][0];
+        fDot = (Spline->SegDir[i].x * Axis->m[2][0] + (Spline->SegDir[i].z * Axis->m[2][2] + Spline->SegDir[i].y * Axis->m[2][1])) * AlongX - (Spline->SegDir[i].x * Axis->m[0][0] + (Spline->SegDir[i].y * Axis->m[0][1] + Spline->SegDir[i].z * Axis->m[0][2])) * AlongZ;
+        *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
+        PerpDist[i] = fAbs / Spline->SegMag[i];
+        fDot = dz * Axis->m[1][2] + dx * Axis->m[1][0] + dy * Axis->m[1][1];
+        *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
+        YDist[i] = fAbs;
+        PlaneDistSqr[i] = AlongZ * AlongZ + AlongX * AlongX;
     }
     BestIndx = -1;
     BestDist = 100.0f;
@@ -1887,10 +1898,10 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     }
     for (i = 1; i < NumSegs; i++) {
         if (KVal[i - 1] > 1.0f && KVal[i] < 0.0f && YDist[i] <= MaxYDist) {
-            dx = Spline->Points[i].x - Pos->x;
-            dy = Spline->Points[i].y - Pos->y;
-            dz = Spline->Points[i].z - Pos->z;
-            Dist = NuFsqrt(dx * dx + dy * dy + dz * dz);
+            AP.x = Spline->Points[i].x - Pos->x;
+            AP.y = Spline->Points[i].y - Pos->y;
+            AP.z = Spline->Points[i].z - Pos->z;
+            VU_MAGNITUDE(AP, Dist);
             if (Dist < BestDist) {
                 BestK = 0.0f;
                 BestIndx = i;
@@ -1954,7 +1965,7 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, int Linear) {
             AP.x = Spline->Points[i].x - Pos->x;
             AP.y = Spline->Points[i].y - Pos->y;
             AP.z = Spline->Points[i].z - Pos->z;
-            Dist = NuFsqrt(AP.x * AP.x + AP.y * AP.y + AP.z * AP.z);
+            VU_MAGNITUDE(AP, Dist);
             if (Dist < BestDist) {
                 BestSegmentFraction = 0.0f;
                 BestSegment = i;

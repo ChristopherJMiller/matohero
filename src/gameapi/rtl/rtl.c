@@ -1374,13 +1374,12 @@ static int rtlCmp(RTL *a, RTL *b) {
 
     v = memcmp(&a->pos, &b->pos, sizeof(NUVEC)) | memcmp(&a->dir, &b->dir, sizeof(NUVEC))
         | memcmp(&a->hicol, &b->hicol, sizeof(NUCOLOUR3)) | memcmp(&a->locol, &b->locol, sizeof(NUCOLOUR3));
-    v |= a->r != b->r;
-    v |= a->fr != b->fr;
-    v |= a->t_hi != b->t_hi;
-    v |= a->rt_hi != b->rt_hi;
-    v |= a->t_low != b->t_low;
-    v |= a->rt_low != b->rt_low;
-    v |= a->multiplier != b->multiplier;
+    v |= (a->r == b->r) ? 0 : 1;
+    v |= (a->fr == b->fr) ? 0 : 1;
+    v |= (a->t_hi == b->t_hi) ? 0 : 1;
+    v |= (a->rt_hi == b->rt_hi) ? 0 : 1;
+    v |= (a->t_low == b->t_low) ? 0 : 1;
+    v |= (a->rt_low == b->rt_low) ? 0 : 1;
     v |= a->disable_flag != b->disable_flag;
     v |= a->user_id != b->user_id;
     v |= a->exclude_id != b->exclude_id;
@@ -1388,6 +1387,7 @@ static int rtlCmp(RTL *a, RTL *b) {
     v |= a->ay != b->ay;
     v |= a->ax != b->ax;
     v |= a->type != b->type;
+    v |= (a->multiplier == b->multiplier) ? 0 : 1;
     return v;
 }
 
@@ -1481,17 +1481,20 @@ void fogFree(FOGSET *fog) {
 FOGSET *rtlGetFogSet(void *set, NUVEC *pos) {
     int n;
     int bestix;
-    float d;
+    float dx;
+    float dy;
+    float dz;
+    float r;
 
     bestix = -1;
     if (set != NULL) {
         for (n = 0; n < 32; n++) {
             if (((RTLSET *)set)->fogs[n].type != 0) {
-                d = (pos->z - ((RTLSET *)set)->fogs[n].pos.z) * (pos->z - ((RTLSET *)set)->fogs[n].pos.z)
-                    + (pos->y - ((RTLSET *)set)->fogs[n].pos.y) * (pos->y - ((RTLSET *)set)->fogs[n].pos.y)
-                    + (pos->x - ((RTLSET *)set)->fogs[n].pos.x) * (pos->x - ((RTLSET *)set)->fogs[n].pos.x);
-                if (d < ((RTLSET *)set)->fogs[n].r * ((RTLSET *)set)->fogs[n].r
-                    && (bestix == -1 || ((RTLSET *)set)->fogs[n].r < ((RTLSET *)set)->fogs[bestix].r)) {
+                dz = pos->z - ((RTLSET *)set)->fogs[n].pos.z;
+                r = ((RTLSET *)set)->fogs[n].r;
+                dy = pos->y - ((RTLSET *)set)->fogs[n].pos.y;
+                dx = pos->x - ((RTLSET *)set)->fogs[n].pos.x;
+                if (dz * dz + dx * dx + dy * dy < r * r && (bestix == -1 || ((RTLSET *)set)->fogs[n].r < ((RTLSET *)set)->fogs[bestix].r)) {
                     bestix = n;
                 }
             }
@@ -3921,9 +3924,30 @@ typedef void EDLINEFN(float x0, float y0, float z0, float x1, float y1, float z1
 /* A white cross at the cursor. */
 // FUNCTION: BIONICLE 0x4f24e0
 static void edrtlDrawCursor(void) {
-    EDLINE(pcpos.x - cursor_size, pcpos.y, pcpos.z, cursor_size + pcpos.x, pcpos.y, pcpos.z, 0xffffffff);
-    EDLINE(pcpos.x, pcpos.y - cursor_size, pcpos.z, pcpos.x, cursor_size + pcpos.y, pcpos.z, 0xffffffff);
-    EDLINE(pcpos.x, pcpos.y, pcpos.z - cursor_size, pcpos.x, pcpos.y, cursor_size + pcpos.z, 0xffffffff);
+    _VUVEC p2;
+    _VUVEC p1;
+
+    p1.x = pcpos.x - cursor_size;
+    p1.y = pcpos.y;
+    p1.z = pcpos.z;
+    p2.x = cursor_size + pcpos.x;
+    p2.y = pcpos.y;
+    p2.z = pcpos.z;
+    EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
+    p1.x = pcpos.x;
+    p1.y = pcpos.y - cursor_size;
+    p1.z = pcpos.z;
+    p2.x = pcpos.x;
+    p2.y = cursor_size + pcpos.y;
+    p2.z = pcpos.z;
+    EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
+    p1.x = pcpos.x;
+    p1.y = pcpos.y;
+    p1.z = pcpos.z - cursor_size;
+    p2.x = pcpos.x;
+    p2.y = pcpos.y;
+    p2.z = cursor_size + pcpos.z;
+    EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
 }
 
 /* Draws one light: a sphere for its radius (and falloff radius), with a line for the
