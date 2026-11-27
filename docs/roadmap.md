@@ -3109,6 +3109,30 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Shader generator done (a Sonnet worker): `ShaderGenCompile` exact, `WriteVertexShader`
+      99.8% (only where the prologue loads `info`), `WriteVertexOutput` 70%. `PCRndrDrawItemSkin`
+      `0x558f50` written (72%, in nurndritem.cpp): run with `--also` it drew every character
+      (643,534 calls) and the frames match a default run's to 0.7-1.2% RMSE. nushader.h: the
+      98 `PCSEM_*` parameter indices (the engine's table `0x636f60`); nugscn.h: `NUGEOMPRIM`'s
+      `nbones`/`bones[17]`.
+- [ ] Big stubs (a Sonnet worker): written, run with `--also` (the level renders):
+      `RegisterShootableSingle` `0x47d770` 74% (in levelmgr.cpp, no neighbour shifted; 4
+      calls), `PCStencilCylinder` `0x556230` 45% (the body matches; the original's frame is
+      0x2ac with ~0x118 used, ours 0xb0), `RadarMap::cropToCircle2` `0x594210` 46%.
+      `ShootableDamageFn` `0x47c590` exact. `SpecialObject` split into
+      edlevel/edspecialobj.h; its two constructors lost `throw()` (the original's callers have
+      EH states). Left: `DrawDebugDraw` `0x421ec0` (6386).
+- [ ] Editor/vfx/debris leftovers (a Sonnet worker): the language tables (new
+      gamemenu/apilang.c, generated from the exe: `PcLangText[2402]` `0x60c560`,
+      `PcActionNames[312]` `0x60eb40`, ~1000 strings), `PcCtlInitText` `0x526ac0` 99%,
+      `ConfigInitUnknown5277b0` exact. Written: `GenDebIndexImprovedRadial` 97%,
+      `GenDebIndexRadialStar` 98%, `EdEffectsEnter` 91% (17 key-editing matrices
+      `0x6cb450`-`0x6cb870`, names inferred), `EffectsEdDrawTimeline` 74%, `edrtlDrawRTLInfo`
+      87%, `VuMtxMul` 68%, `VuMtxSetRotateX` 43% and `VuMtxSetRotateY2` 50% (the original's
+      unchanged-column self-assignments, which MSVC deletes). Possible swap to check:
+      `PcMouseKeyNames` `0x3546728` holds pad names and `PcPadKeyNames` `0x3546be8` mouse
+      names. Left: `EffectsEdProcessTimeline` `0x531770` (2674), `GenDebIndexRadial` 67% (try
+      Star's ramp-test form).
 - [ ] Near-miss pass 3 over 88.8-99.9% (a Sonnet worker; all 252 diffed and triaged, ~40
       worked, mostly 91-98%): 7 exact: `CreateCutSceneInfo`, `CreateSceneInfo`,
       `CreateCharacterInfo`, `CreateCutInfo` (the four allocators: `MemPtr->intaddr +=

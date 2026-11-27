@@ -216,6 +216,24 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **The first block after a `jcc` is the `if` body: write the then/else in the original's
+  block order** (`ShaderGenWriteVertexShader` 71% to 95%, `RegisterShootableSingle`,
+  `PcCtlInitText`). Joins reached by `jmp` are the compiler's tail merging, not gotos.
+- **MSVC merges identical call tails across branches: write the natural duplicated calls**
+  (`NuStrCat(buf, "a")` in both arms); a shared `line` temp loses the merge (`WriteVertexShader`).
+- **A constructor declared `throw()` drops the caller's EH state around `new (...) T(...)`**:
+  if the original's caller has an SEH frame, the constructor wasn't `throw()`
+  (`SpecialObject`, `RegisterShootableSingle`).
+- **`v = 0; if (a < b) v = 1;` gives `xor; test; jp; mov reg, 1`; `v = (a < b)` gives a
+  `jmp`** (`cropToCircle2`).
+- **A frame much larger than the locals it touches can't be reproduced with a dead array**:
+  MSVC drops it (`PCStencilCylinder`: 0x2ac reserved, ~0x118 used). Nor can a self-assignment
+  (`m->_13 = m->_13`, `VuMtxSetRotateX`). Note these and move on.
+- **Identical store tails in `case` arms merge only when they are the last statements of
+  each arm, in the same order** (`PcCtlInitText` 94% to 99%).
+- **Don't cache a field in a local when the original reloads it** (`item->unknown_28` in
+  `PCRndrDrawItemSkin`, +10%); declaration order of pointer locals doesn't move register
+  allocation (10 orders tried).
 - **A bump allocator's `MemPtr->intaddr += sizeof(X)` gives the original's `mov ecx, esi; add
   ecx, N`; `s8 = (char *)obj + N` gives `lea`** (`CreateCutSceneInfo` and its three siblings,
   41-93% to exact). Constructors inlined behind `lea; cmp; je` this-checks are
