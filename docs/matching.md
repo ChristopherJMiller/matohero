@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A colour block `r = F1; ...; if (flash) {r = F0; ...}` hoists the common loads; the original's
+  `if (flash) {F0} else {F1}` doesn't** (`APIMenuDrawGameState` 44% to exact).
+- **A local copy compared against several constants gets jump-threaded; reading the field in
+  each compare gives the original's fall-through** (`PcPadMask` 78% to exact).
+- **`n = strlen(s)` with `n + 1` at each use, not `n = strlen(s) + 1`** (`ArenaCopyString`: `inc`
+  vs `lea`). **Signed `x / 8`, `x % 8` give the `cdq; and 7` and `and 0x80000007; jns` forms;
+  `>>`/`&` the short ones** (`PreparingForSpecialMove`).
 - **`tools/difftriage.py` classifies each near-miss's remaining differences from the report
   (register renames, stack-slot shifts, other)**: functions with one or two "other" pairs are
   the ones a single fix can finish. Many such are known artifacts (folded base destructors in

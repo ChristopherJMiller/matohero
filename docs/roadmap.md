@@ -3109,6 +3109,30 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] gamemenu/help.cpp deep dive (a Sonnet worker): exact: `APIMenuDrawGameState` 44% (if/else
+      colour blocks; one call per branch; `PULSE`), `PcPadMask` 78% (the field re-read per
+      compare stops jump threading), `PcCtlMouseKeyUsed`. Raised: `UpdateMenu` 48% to 91%,
+      `DrawMenuEntryEx` 59% to 90% (a ternary inside the scale expression),
+      `MenuDrawControlText` 80% to 91%, `APIMenuDrawMemCardSlots` 60% to 83% (426 calls with
+      `--also`), `NuConfigWrite` 87% to 91%. Unsolved: which constant MSVC hoists into a
+      register (-1 vs 0: `Help::ProcessHints` 71%, `NewMenu`, `PcCtlClearDuplicates`), the
+      `MenuUpdateFormatting`/`Saving`/`Loading` trio's out-of-line else block,
+      `TextDecode`/`SmartTextEx`/`Text3DEx` registers.
+- [ ] cutscn/gamesys/gameai deep dive (a Sonnet worker): exact: `CreateTintSelMenu` (two sprintf
+      branches), `cbEdFogAlpha` (`hi = FogColour >> 16`); effective: `CheckProxies`
+      (`p[-1].name` before `p--`). Raised: `AIPathCnxControllerCreate` 30% to 81% (the
+      allocator as a macro assigning into the caller's variable), `SetCutscene` 55% to 81%,
+      `PreparingForSpecialMove` 70% to 80% (signed `/ 8`, `% 8`; `AISpecialMoveSlack`
+      `0x6009c8`), `GetAllSplinePaths` 70% to 82%, `MemWatchStop` 70% to 82%,
+      `CutSceneManager::Initialise` 81% to 89% (eight STRING markers), `LoadLevelData`.
+      Left: `LoadLoadingMasks` 47%, `SetupRoomVisList` 45%, `CanPause` 76%,
+      `AIPathCnxControlSysUpdate` 46%, `GameSystem::Process` 68%, `InterpretPad` 73%.
+- [ ] Triage-driven pass (`tools/difftriage.py --min 70 --other 4`, 69 candidates, ~35 looked
+      at): `ArenaCopyString` exact (`n = strlen(s)`, `n + 1` at both uses), which lifted
+      `ShaderCompilerDictionary::AddDefinition` 50% to 69%; `LevelManager::ProcessMagnet`
+      effective (a static's guard flag). The rest were register, slot or load-timing
+      differences; the triage's "other" count doesn't separate those from real ones well
+      enough yet.
 - [ ] Near-miss pass 5 over 90-97% (a Sonnet worker; ~40 of 155): exact: `NuMtxAlignZ` (860 B; a
       masked-copy fabs through declared locals), `CShopRoom::CanBuy` (`bool ok = ...; return
       ok;`). Given up: `Sidorak_AttackOpponent` 94%, `ProcessPush`/`GenerateDynamicEllipse`
