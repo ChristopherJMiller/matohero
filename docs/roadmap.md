@@ -218,6 +218,10 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    and renamed locals to the PS2's in fifteen; 18 of 30 removals fell. The stdump's list of
    locals is a naming source, not proof a local is invented: an int-to-float temporary feeding
    several stores, a pointer reloaded around calls, a second stack buffer are often real.
+   Pointer-alias pass (111 near-misses with pointer locals the stdump lacks, ~30 reached):
+   `Action_CirclePlayer` (the chain at each use), `Action_NidhikiFlyingAttack` (the return
+   arms) exact, four raised; of 19 pointer removals 4 helped, 6 were neutral, 9 hurt
+   (`cr = AI_CREATURE(ai)`, `Check = &CheckpointData[i]`, `Min`/`Max` field pointers are real).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

@@ -235,6 +235,15 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Which pointer locals are real: one assigned from a macro or call result
+  (`cr = AI_CREATURE(ai)`: `Action_NidhikiFlyingAttack` 89% to 59% without it), an element
+  pointer (`Check = &CheckpointData[i]`: `ProcessCheckpoints` 86% to 57%), field pointers used
+  for several reads (`Min`/`Max`: the `InitTargetHolder`s). The alias to drop reads a sibling's
+  field chain for a whole call (`pai = aisys->player->ai`: `Action_CirclePlayer` 88% to exact).**
+  **Swapped `mov eax, 1`/`xor eax, eax` return arms: invert the test and swap the returns**
+  (`if (timer < -data5) return 1; return 0;`: `Action_NidhikiFlyingAttack` exact). **Re-read a
+  value through the cached pointer, not the global, so the load is reused**
+  (`gmem->MemPtr->intaddr`: `CutSceneManager::Initialise` 89% to 92%).
 - **Locals the stdump doesn't list are often real anyway: an int-to-float temporary feeding
   several stores fixes the x87 order (`Scale = (float)DamageVal`: `SplashDamage`; `xOff`/`yOff`:
   `GUI_DrawMaskIcons` 99% to 63% without them), a table pointer reloaded around calls
