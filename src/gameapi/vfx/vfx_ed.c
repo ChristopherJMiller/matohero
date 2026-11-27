@@ -1812,8 +1812,8 @@ void __fastcall VuVecSubAssign(_VUVEC *self, int unused, _VUVEC *b);
 void __fastcall VuMtxMulAssign(NUMTX *self, int unused, NUMTX *b);
 #pragma comment(linker, "/alternatename:@VuVecMagnitude@8=?Magnitude@VuVec@@QAEMXZ")
 #pragma comment(linker, "/alternatename:@VuVecScale@16=??DVuVec@@QAE?AU0@M@Z")
-#pragma comment(linker, "/alternatename:@VuVecAddAssign@12=??YVuVec@@QAEXABU0@@Z")
-#pragma comment(linker, "/alternatename:@VuVecSubAssign@12=??ZPushVec@@QAEXABUVuVec@@@Z")
+#pragma comment(linker, "/alternatename:@VuVecAddAssign@12=??YVuVec@@QAEAAU0@ABU0@@Z")
+#pragma comment(linker, "/alternatename:@VuVecSubAssign@12=??ZPushVec@@QAEAAU0@ABUVuVec@@@Z")
 #pragma comment(linker, "/alternatename:@VuMtxMulAssign@12=?MulAssign@VuMtxMulOps@@QAEAAUVuMtx@@AAU2@@Z")
 
 /* (0, 0, 0, 1): the translation a key's matrix is given while it is scaled or rotated. */

@@ -270,7 +270,7 @@ struct CreatureList;
  * calls. It is a subclass because a new member in VuVec itself changes the code of the
  * Dyno contact functions (GetManifoldTerrainBox drops to 91%). */
 struct PushVec : VuVec {
-    void operator-=(const VuVec &b);
+    PushVec &operator-=(const VuVec &b);
 };
 
 struct Creature {

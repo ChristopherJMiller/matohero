@@ -156,6 +156,7 @@ void CreatureManager::ProcessNodeLOS() {
     VuVec dir;
     VuVec dv;
     VuVec p;
+    VuVec r;
     int num_checks = LOSChecksPerFrame;
 
     if (aisys->aipathsys != NULL && aisys->aipathsys->npaths != 0 && aisys->aipathsys->paths[0]->nnodes != 0 && DAT_00652cbc != NULL) {
@@ -172,12 +173,11 @@ void CreatureManager::ProcessNodeLOS() {
                 node = &aisys->aipathsys->paths[m_LOSPath]->nodes[m_LOSNode];
                 if (node != NULL) {
                     *(NUVEC *)&p = node->p;
-                    VuVec r;
                     r.x = p.x - cr0->GetPos().x;
                     r.y = (p.y + 0.5f) - cr0->GetPos().y;
                     r.z = p.z - cr0->GetPos().z;
                     dv = r;
-                    float fMagSqr = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
+                    float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
                     if (fMagSqr >= 10000.0f) {
                         node->appflags |= 2;
                     } else {
@@ -238,10 +238,8 @@ void CreatureManager::ProcessLocatorLOS() {
                     r.y = (p.y + 0.5f) - cr0->GetPos().y;
                     r.z = p.z - cr0->GetPos().z;
                     dv = r;
-                    float fMagSqr = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
-                    if (fMagSqr >= 10000.0f) {
-                        lg->flags[m_LOSLocatorIx] |= 2;
-                    } else {
+                    float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
+                    if (fMagSqr < 10000.0f) {
                         VuVec v = dv;
                         float fMag;
                         VU_MAGNITUDE(v, fMag)
@@ -253,12 +251,14 @@ void CreatureManager::ProcessLocatorLOS() {
                         Ray.Length = fMag;
                         Ray.MinTime = 0.0f;
                         Ray.MaxTime = fMag;
-                        if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) == NULL) {
-                            lg->flags[m_LOSLocatorIx] &= ~2;
-                        } else {
+                        if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) != NULL) {
                             lg->flags[m_LOSLocatorIx] |= 2;
+                        } else {
+                            lg->flags[m_LOSLocatorIx] &= ~2;
                         }
                         num_checks--;
+                    } else {
+                        lg->flags[m_LOSLocatorIx] |= 2;
                     }
                 }
                 m_LOSLocatorIx++;
@@ -542,10 +542,11 @@ void CreatureSwitch::GetName(char *name, int len) {
 }
 
 // FUNCTION: BIONICLE 0x405710
-inline void PushVec::operator-=(const VuVec &b) {
+inline PushVec &PushVec::operator-=(const VuVec &b) {
     x = x - b.x;
     y = y - b.y;
     z = z - b.z;
+    return *this;
 }
 
 static VuVec CrossVec(VuVec &a, VuVec &b) {
@@ -884,9 +885,6 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
     int clipremove;
     float d2;
     float d2_spawn;
-    VuVec vPos;
-    VuVec vPos2;
-    VuVec vPos3;
     VuVec vMax;
     VuVec vMin;
     VuMtx Mtx;
@@ -937,7 +935,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         clipremove = 0;
         d2 = VuVecDistSqr(&cr->GetPos(), (VuVec *)((char *)DAT_00652cbc + 0x6e0));
         if (aicreat != NULL) {
-            vPos.Set(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+            VuVec vPos;
+            vPos = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
             d2_spawn = VuVecDistSqr(&vPos, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
             if (d2_spawn < d2) {
                 d2 = d2_spawn;
@@ -1024,7 +1023,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 add = 0;
             } else {
             distance_check:
-                vPos2.Set(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+                VuVec vPos2;
+                vPos2 = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
                 float d2 = VuVecDistSqr(&vPos2, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
                 float resume;
                 if (aicreat->set != 0 && SetResumeRange(this, aicreat->set) > 0.0f) {
@@ -1060,7 +1060,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
                 if (range * range <= dx * dx + dz * dz) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
-                    vPos3.Set(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+                    VuVec vPos3;
+                    vPos3 = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
                     vMax.Set(r, r, r);
                     vMin.Set(-r, -r, -r);
                     Mtx.m[0][0] = 1.0f;
@@ -1395,9 +1396,7 @@ void CreatureManager::ProcessPush() {
                     NuVecNorm((NUVEC *)&dv, (NUVEC *)&dv);
                     dv.w = 1.0f;
                     move = mindist - d;
-                    dv.x *= move;
-                    dv.y *= move;
-                    dv.z *= move;
+                    dv *= move;
                     if (player->ApiPushPriority < creature1->ApiPushPriority) {
                         total_vel = ptc->Velocity + ctc->Velocity;
                         total_rspeed = total_vel.Magnitude();
@@ -1503,7 +1502,7 @@ void CreatureManager::ProcessCreatureLOS() {
                 dv.y = dv.y + ((TerrainCharacter *)cr1->TerrCharMem)->RadiusVec.y;
                 cr0_viewdistance = cr0->cdata->VIEWDISTANCE;
                 cr1_viewdistance = cr1->cdata->VIEWDISTANCE;
-                float fMagSqr = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
+                float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
                 if (cr0_viewdistance * cr0_viewdistance <= fMagSqr || cr0->cdata->MAX_VIEWHEIGHT <= dv.y || dv.y <= cr0->cdata->MIN_VIEWHEIGHT) {
                     cr0_inviewrange = 0;
                 } else {

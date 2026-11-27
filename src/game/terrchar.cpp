@@ -191,10 +191,10 @@ void TerrainCharacter::Render() {
 
 // FUNCTION: BIONICLE 0x4a9580
 void TerrainCharacter::SetRadius(float _Radius, float _ScaleY, float _Radius2D) {
-    VuVec OldOffset;
     VuVec dv;
+    VuVec *ro = &RadiusOffset;
+    VuVec OldOffset = *ro;
 
-    OldOffset = RadiusOffset;
     if (_Radius2D != 0.0f) {
         Radius2D = _Radius2D;
     } else {
@@ -206,14 +206,16 @@ void TerrainCharacter::SetRadius(float _Radius, float _ScaleY, float _Radius2D) 
     RadiusVec.x = _Radius;
     RadiusVec.z = _Radius;
     RadiusVec.w = 0.0f;
-    RadiusOffset.x = 0.0f;
-    RadiusOffset.z = 0.0f;
-    RadiusOffset.y = _Radius * ScaleY;
-    RadiusOffset.w = 0.0f;
-    FloorOffset.x = -Radius * Upwards.x;
-    FloorOffset.y = -Radius * Upwards.y;
-    FloorOffset.z = -Radius * Upwards.z;
-    FloorOffset.y = ScaleY * FloorOffset.y;
+    ro->x = 0.0f;
+    ro->z = 0.0f;
+    ro->y = _Radius * ScaleY;
+    ro->w = 0.0f;
+    float negr = -Radius;
+    VuVec *fo = &FloorOffset;
+    fo->x = negr * Upwards.x;
+    fo->y = negr * Upwards.y;
+    fo->z = negr * Upwards.z;
+    fo->y = ScaleY * fo->y;
     if (Body != NULL) {
         EllipseGeom *G = (EllipseGeom *)Body->Geometry;
         G->Radius = Radius;
@@ -408,6 +410,14 @@ void TerrainCharacter::UpdateWallNorms() {
     }
 }
 
+/* VuVec::operator= inlined (the original inlines it here and calls it elsewhere). */
+static __forceinline void VuVecCopyInl(VuVec &d, const VuVec &s) {
+    d.x = s.x;
+    d.y = s.y;
+    d.z = s.z;
+    d.w = s.w;
+}
+
 // FUNCTION: BIONICLE 0x4a8ef0
 void AddTerrSegmentsFromSpline(COLLSPLINE *Spline, VuVec *Min, VuVec *Max) {
     TERRSEGMENT *TerrSeg = &TerrSegs[NumTerrSegs];
@@ -419,11 +429,11 @@ void AddTerrSegmentsFromSpline(COLLSPLINE *Spline, VuVec *Min, VuVec *Max) {
             if (DebugTerrSegIndx == i) {
                 DrawDebugLine(&Spline->SegMin[i], &Spline->SegMax[i], NuRandInt() & 0xffffff, 0, 3, 2500.0f);
             }
-            if (Spline->SegMax[i].x >= Min->x && Spline->SegMax[i].y >= Min->y && Spline->SegMax[i].z >= Min->z && Max->x >= Spline->SegMin[i].x && Max->y >= Spline->SegMin[i].y && Max->z >= Spline->SegMin[i].z && NumTerrSegs < 16) {
+            if (!(Spline->SegMax[i].x < Min->x || Spline->SegMax[i].y < Min->y || Spline->SegMax[i].z < Min->z || Max->x < Spline->SegMin[i].x || Max->y < Spline->SegMin[i].y || Max->z < Spline->SegMin[i].z) && NumTerrSegs < 16) {
                 TerrSeg->Spline = Spline;
-                TerrSeg->A = Spline->Points[i];
-                TerrSeg->B = Spline->Points[i + 1];
-                TerrSeg->Tan = Spline->SegTan[i];
+                VuVecCopyInl(TerrSeg->A, Spline->Points[i]);
+                VuVecCopyInl(TerrSeg->B, Spline->Points[i + 1]);
+                VuVecCopyInl(TerrSeg->Tan, Spline->SegTan[i]);
                 TerrSeg->AB.x = TerrSeg->B.x - TerrSeg->A.x;
                 TerrSeg->AB.y = TerrSeg->B.y - TerrSeg->A.y;
                 TerrSeg->AB.z = TerrSeg->B.z - TerrSeg->A.z;
@@ -483,7 +493,7 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
         DotP = AQ.y * TerrSeg->Tan.y + AQ.x * TerrSeg->Tan.x + AQ.z * TerrSeg->Tan.z;
         if (DotP < 0.0f && -MaxEmbed < DotP) {
             Reject = 0;
-            if ((TerrSeg->EndTypeA & 1) == 0 || AQ.y * TerrSeg->AB.y + AQ.x * TerrSeg->AB.x + AQ.z * TerrSeg->AB.z >= 0.0f) {
+            if ((TerrSeg->EndTypeA & 1) == 0 || !(AQ.z * TerrSeg->AB.z + AQ.x * TerrSeg->AB.x + AQ.y * TerrSeg->AB.y < 0.0f)) {
                 if ((TerrSeg->EndTypeB & 1) != 0) {
                     if (VuVecDotRel(&TerrSeg->AB, &End, &TerrSeg->B) >= 0.0f) {
                         continue;
@@ -881,10 +891,16 @@ static int DebugForceAirborne;
 // GLOBAL: BIONICLE 0x69ab04
 static int DebugNoAirCast;
 
+float __fastcall VuVecMagnitudeSqr(VuVec *v);
 extern float DAT_0069a9e0;
 extern FPSPlayer *DAT_00652cbc;
 extern float CALCPOW_0_05f;
 extern float CALCPOW_0_1f;
+
+/* dst = (src.x, 0, src.z): reads a returned temporary in place. */
+static __forceinline void SetXZ(VuVec &dst, const VuVec &src) {
+    dst.Set(src.x, 0.0f, src.z);
+}
 
 // FUNCTION: BIONICLE 0x4aaea0
 void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
@@ -905,12 +921,15 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
     Creature *OtherCreature;
     VuVec (VuVec::*pAdd)(const VuVec &) const = &VuVec::operator+;
     VuVec (VuVec::*pSub)(const VuVec &) const = &VuVec::operator-;
+    VuVec &(VuVec::*pMulAssign)(float) = &VuVec::operator*=;
+    VuVec &(VuVec::*pAddAssign)(const VuVec &) = &VuVec::operator+=;
 
-    FPSPlayer *Player = DAT_00652cbc;
+    FPSPlayer *Player;
 
     TerrCastEmbedError = 0;
     OldPos = MTXPOS(Mtx);
     HitFlags = 0;
+    Player = DAT_00652cbc;
     if (CreatureCollision && TerrCreatureCollisions != 0 && ParentCreature != NULL && Game.NoAiCreatures == 0 && (ParentPlayer == NULL || Player->MegaJump == 0)) {
         VuVec dv;
         VuVec terr_pos;
@@ -932,21 +951,20 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
                 if (Game.GenFlags[0x9f] != 0 && ParentPlayer != NULL) {
                     DrawDebugSphere3(cr_pos, OtherTC->Radius2D, 0xff0000, 0, 3, 2500.0f);
                 }
-                if (cr_pos->y - cr_height < terr_pos.y + RadiusVec.y && terr_pos.y - RadiusVec.y < cr_height + cr_pos->y) {
-                    const VuVec &d = (terr_pos.*pSub)(*cr_pos);
-                    dv.Set(d.x, 0.0f, d.z);
-                    mindist2 = dv.Magnitude();
+                if (terr_pos.y + RadiusVec.y > cr_pos->y - cr_height && terr_pos.y - RadiusVec.y < cr_height + cr_pos->y) {
+                    SetXZ(dv, (terr_pos.*pSub)(*cr_pos));
+                    mindist2 = VuVecMagnitudeSqr(&dv);
                     mindist = OtherTC->Radius2D + Radius2D;
                     if (mindist2 < mindist * mindist) {
                         mindist2 = NuFsqrt(mindist2);
                         if (mindist2 > 0.0f) {
-                            dv *= 1.0f / mindist2;
+                            (dv.*pMulAssign)(1.0f / mindist2);
                             move = mindist - mindist2;
-                            if (MaxCreaturePush < move) {
+                            if (move > MaxCreaturePush) {
                                 move = MaxCreaturePush;
                             }
-                            dv *= move;
-                            TargetMove += dv;
+                            (dv.*pMulAssign)(move);
+                            (TargetMove.*pAddAssign)(dv);
                         }
                         if (ParentCreature->ContactDamage != NULL) {
                             OtherCreature->ApplyContactDamage(ParentCreature, ParentCreature->ContactDamage);

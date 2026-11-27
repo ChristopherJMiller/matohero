@@ -1050,7 +1050,7 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                         VuVec &(VuVec::*Assign)(const VuVec &) = &VuVec::operator=;
                         VuVec (VuVec::*Neg)() const = &VuVec::operator-;
                         VuVec (VuVec::*Mul)(float) = &VuVec::operator*;
-                        void (VuVec::*Add)(const VuVec &) = &VuVec::operator+=;
+                        VuVec &(VuVec::*Add)(const VuVec &) = &VuVec::operator+=;
                         (((VuVec *)&fxMtx.m[0][0])->*Assign)(*(VuVec *)&Bullet->Mtx.m[0][0]);
                         (((VuVec *)&fxMtx.m[1][0])->*Assign)(*(VuVec *)&Bullet->Mtx.m[2][0]);
                         (((VuVec *)&fxMtx.m[2][0])->*Assign)((((VuVec *)&Bullet->Mtx.m[1][0])->*Neg)());

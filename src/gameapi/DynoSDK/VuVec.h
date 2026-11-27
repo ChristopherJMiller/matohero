@@ -43,23 +43,14 @@ struct __declspec(align(16)) VuVec {
     VuVec operator-(const VuVec &v) const;
 
     /* In place; the addend is a temporary (a copy of it shows in
-     * GjkSimplex::ComputeVector). */
-    // FUNCTION: BIONICLE 0x4056e0
-    void operator+=(const VuVec &b) {
-        x = b.x + x;
-        y = b.y + y;
-        z = b.z + z;
-    }
+     * GjkSimplex::ComputeVector). The original's out-of-line copies return this. */
+    VuVec &operator+=(const VuVec &b);
     void operator-=(const VuVec &b) {
         x = x - b.x;
         y = y - b.y;
         z = z - b.z;
     }
-    void operator*=(float s) {
-        x = s * x;
-        y = s * y;
-        z = s * z;
-    }
+    VuVec &operator*=(float s);
 
     /* The negated vector; w is left unset. */
     VuVec operator-() const;
@@ -90,6 +81,22 @@ inline VuVec &VuVec::operator=(const VuVec &v) {
     y = v.y;
     z = v.z;
     w = v.w;
+    return *this;
+}
+
+// FUNCTION: BIONICLE 0x4056e0
+inline VuVec &VuVec::operator+=(const VuVec &b) {
+    x = b.x + x;
+    y = b.y + y;
+    z = b.z + z;
+    return *this;
+}
+
+// FUNCTION: BIONICLE 0x405660
+inline VuVec &VuVec::operator*=(float s) {
+    x = s * x;
+    y = s * y;
+    z = s * z;
     return *this;
 }
 
