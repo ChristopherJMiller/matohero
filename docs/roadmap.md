@@ -3109,6 +3109,17 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] rtl.c/support.cpp deep dive (a Sonnet worker): exact: `rtlCmp` (`v |= (a == b) ? 0 : 1`
+      for a float `!=`), `cbCancelLightProperties` (exact once its callee was). Raised:
+      `SetPalNtsc` 55% to 88% (15 table globals assigned as `*(int *)&G = 0x...`),
+      `GenSplineGetPoint` 30% to 81% (`GenSplineGetNumPoints(void *)` gained the original's
+      NULL guard), `GenSplineAlreadyClosed` 58% to 92%, both `FindBestSplineKVal` (an inlined
+      `Magnitude` over a real `VuVec` local), `FindBestSplinePoint`, `FindSplineMtx`,
+      `rtlGetFogSet`, `edrtlDrawCursor`. Bug fixed: `FindBestSplinePoint` clamps
+      `KVal = NumSegs - 0.00001f` (ours subtracted from KVal, not clamping). Run with `--also`
+      (the level renders; `GenSplineGetPoint` 681 calls, `SetPalNtsc` at boot). Not reached:
+      `VuVecSplinePoint`, `GenSplineSort`, `MoveAlongSpline`, `InsideSpline`, `DrawSpline`,
+      most of rtl.c's light processing.
 - [ ] DynoSDK deep dive (a Sonnet worker): exact: `GjkConvex::~GjkConvex`, `BoxGeom::~BoxGeom`
       (an abstract class's destructor is implicit in the original: `jmp Geom::~Geom`, no
       vptr store; `SYNTHETIC` marker), `GetManifoldTerrainConvex`, `RigidMass::RigidMass`

@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A float `!=` stored into an int: `v |= (a == b) ? 0 : 1;`** (`rtlCmp` exact). **`x == 0 ?
+  1.0f : 1/x` laid out divide-first is `x != 0 ? 1/x : 1.0f`** (`SetPalNtsc`).
+- **A float global assigned a constant with `mov [g], imm` (no FPU): `*(int *)&G = 0x...;`**
+  (`SetPalNtsc`, 15 table globals, 55% to 88%).
+- **An inline helper's NULL guard is part of every caller it inlines into** (`GenSplineGet
+  NumPoints(void *)`: `GenSplineGetPoint` 30% to 81%).
 - **An abstract class's destructor is implicit in the original (`jmp Base::~Base`, no vptr
   store): delete the declared empty one and mark the generated one `SYNTHETIC`**
   (`GjkConvex::~GjkConvex`, `BoxGeom::~BoxGeom`; `__declspec(novtable)` also removes the
