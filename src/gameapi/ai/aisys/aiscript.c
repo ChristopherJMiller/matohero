@@ -3604,21 +3604,18 @@ static void xConditions(NUFPAR *fp) {
                     if (aicondition->paramCondition == NULL) {
                         c = NuStrIStr(fp->wbuff, "param");
                         if (c != NULL) {
-                            ix = NuAToI(c);
-                            aicondition->paramix = ix;
-                            if (ix >= 0 && ix < 4) {
+                            aicondition->paramix = NuAToI(c);
+                            if (aicondition->paramix >= 0 && aicondition->paramix < 4) {
                                 aicondition->useparamix = 1;
                             }
                         } else {
-                            ix = 0;
-                            for (i = 0x18; i < 0x38; i += 8) {
-                                if (*(char **)((char *)load_aiscript + i) != NULL &&
-                                    NuStrICmp(*(char **)((char *)load_aiscript + i), fp->wbuff) == 0) {
+                            for (ix = 0; ix < 4; ix++) {
+                                if (load_aiscript->scriptparams[ix].name != NULL &&
+                                    NuStrICmp(load_aiscript->scriptparams[ix].name, fp->wbuff) == 0) {
                                     aicondition->paramix = ix;
                                     aicondition->useparamix = 1;
                                     break;
                                 }
-                                ix++;
                             }
                         }
                         if (!aicondition->useparamix) {

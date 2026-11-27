@@ -3017,7 +3017,8 @@ void GUIMaker::Process(float dt) {
             }
         }
         for (i = 0; i < m_DataBankCount; i++) {
-            for (GUINamed *m = m_DataBank[i].movies.head; m != NULL; m = m->next) {
+            GuiDataBank *bank = m_DataBank + i;
+            for (GUINamed *m = bank->movies.head; m != NULL; m = m->next) {
                 m->Process(dt, 1);
             }
         }
@@ -3117,7 +3118,7 @@ void GUIWindow::Animate(float dt) {
         }
         t = time / alen;
         if (animtype == ACCELERATE) {
-            t = 1.0f - NuTrigTable[((int)(16384.0f + t * 16384.0f) >> 1) & 0x7fff];
+            t = 1.0f - NuTrigTable[((int)((float)(t * 16384.0f) + 16384.0f) >> 1) & 0x7fff];
         }
         if (animtype == DECELERATE) {
             t = NuTrigTable[((int)(t * 16384.0f) >> 1) & 0x7fff];
@@ -3153,7 +3154,7 @@ void GUIWindow::Animate(float dt) {
         }
         t = time / alen;
         if (animtype == ACCELERATE) {
-            t = 1.0f - NuTrigTable[((int)(16384.0f + t * 16384.0f) >> 1) & 0x7fff];
+            t = 1.0f - NuTrigTable[((int)((float)(t * 16384.0f) + 16384.0f) >> 1) & 0x7fff];
         }
         if (animtype == DECELERATE) {
             t = NuTrigTable[((int)(t * 16384.0f) >> 1) & 0x7fff];

@@ -533,9 +533,9 @@ void FPSPlayer::ProcessRecoil() {
             Scale = &RecoilScale;
             NewSeekHalfLife(Scale, *Master, CALCPOW_0_05f);
             if (RecoilScale > RecoilThreshHold) {
-                *Scale = RecoilThreshHold;
-                if (*Master > RecoilThreshHold) {
-                    *Master = RecoilThreshHold;
+                RecoilScale = RecoilThreshHold;
+                if (MasterRecoilScale > RecoilThreshHold) {
+                    MasterRecoilScale = RecoilThreshHold;
                 }
             }
         }
