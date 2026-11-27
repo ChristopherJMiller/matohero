@@ -115,7 +115,7 @@ void NuShaderObjectKeyGenerate4(unsigned int *key, NUSHADERMTLDESC *desc, int ma
 unsigned int crc16_table[256];
 
 // FUNCTION: BIONICLE 0x58e010
-int Crc16(const unsigned char *data, int length) {
+unsigned short Crc16(const unsigned char *data, int length) {
     int crc;
 
     crc = 0xffff;
@@ -128,7 +128,7 @@ int Crc16(const unsigned char *data, int length) {
 }
 
 // FUNCTION: BIONICLE 0x58e050
-int Crc16Reverse(const unsigned char *data, int length) {
+short Crc16Reverse(const unsigned char *data, int length) {
     int crc;
 
     data += length;

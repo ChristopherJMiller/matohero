@@ -110,6 +110,7 @@ void ShaderCompilerParser::LoadSourceLines(ShaderCompilerBufferAllocator *source
     int i;
     int hash;
 
+top:
     for (;;) {
         if (pos >= source->length) {
             break;
@@ -135,7 +136,7 @@ void ShaderCompilerParser::LoadSourceLines(ShaderCompilerBufferAllocator *source
                     hash = i + 1;
                     ProcessDirective(&line, &hash);
                     line.length = 0;
-                    goto next;
+                    goto top;
                 }
                 break;
             }
@@ -144,17 +145,16 @@ void ShaderCompilerParser::LoadSourceLines(ShaderCompilerBufferAllocator *source
             text.AppendBytes(line.buffer, line.length);
         }
         line.length = 0;
-    next:;
     }
 }
 
 /* Copies a string into the parser's arena. */
 static __inline char *ArenaString(VirtualStackAllocator *arena, const char *s) {
-    int n = (int)strlen(s) + 1;
+    int n = (int)strlen(s);
     char *p = arena->top;
 
-    arena->top = p + n;
-    memcpy(p, s, n);
+    arena->top = p + n + 1;
+    memcpy(p, s, n + 1);
     return p;
 }
 
@@ -166,18 +166,18 @@ void ShaderCompilerParser::DefineMacro(const char *name, const char *value) {
 
     FlushText();
     n = ArenaString(arena, name);
-    if (value == NULL) {
-        v = NULL;
-    } else {
+    if (value != NULL) {
         v = ArenaString(arena, value);
+    } else {
+        v = NULL;
     }
     node = new (*arena) ShaderNodeDefine(n, v);
-    if (tail != NULL) {
-        *tail = node;
+    if (tail == NULL) {
+        head = node;
         tail = &node->next;
         return;
     }
-    head = node;
+    *tail = node;
     tail = &node->next;
 }
 
@@ -246,10 +246,8 @@ void ShaderCompilerParser::BeginElseIf(ShaderExprNode *condition) {
 // FUNCTION: BIONICLE 0x591f40
 void ShaderCompilerParser::EndIf(void) {
     FlushText();
-    if (branches[branch_count - 1] != scopes[scope_count - 1]) {
-        do {
-            branch_count--;
-        } while (branches[branch_count - 1] != scopes[scope_count - 1]);
+    while (branches[branch_count - 1] != scopes[scope_count - 1]) {
+        branch_count--;
     }
     branch_count--;
     tail = &branches[branch_count]->next;
@@ -296,18 +294,18 @@ void ShaderCompilerParser::AddDeclaration(int a, int b, int c, const char *name,
 
     FlushText();
     n = ArenaString(arena, name);
-    if (semantic == NULL) {
-        sem = NULL;
-    } else {
+    if (semantic != NULL) {
         sem = ArenaString(arena, semantic);
+    } else {
+        sem = NULL;
     }
     node = new (*arena) ShaderNodeDeclare(a, b, c, n, d, sem, e);
-    if (tail != NULL) {
-        *tail = node;
+    if (tail == NULL) {
+        head = node;
         tail = &node->next;
         return;
     }
-    head = node;
+    *tail = node;
     tail = &node->next;
 }
 
@@ -347,8 +345,8 @@ void ShaderCompilerParser::ParseDeclaration(ShaderCompilerBufferAllocator *line,
 
     token.text = NULL;
     token.length = 0;
-reset:
     kind = 4;
+reset:
     for (;;) {
         if (!reader.Next((ShaderLexicalSlice *)line, pos, &token)) {
             return;
@@ -659,6 +657,7 @@ ShaderCompilerBufferAllocator *ShaderCompilerParser::LoadInclude(const char *nam
     }
     file = 0;
     i = 0;
+top:
     for (;;) {
         if (i >= (int)strlen(include_dirs)) {
             break;
@@ -680,6 +679,7 @@ ShaderCompilerBufferAllocator *ShaderCompilerParser::LoadInclude(const char *nam
         }
         sprintf(path, "%s\\%s", dir, name);
         file = NuFileOpen(path, NUFILE_READ);
+        goto top;
     }
     size = NuFileOpenSize(file);
     if (size <= 0) {
@@ -712,12 +712,10 @@ void ShaderCompilerParser::ProcessDirective(ShaderCompilerBufferAllocator *line,
     name = NULL;
     token.text = NULL;
     token.length = 0;
+top:
     for (;;) {
         if (!reader.Next((ShaderLexicalSlice *)line, pos, &token)) {
-            if (state == 2) {
-                DefineMacro(name, NULL);
-            }
-            return;
+            goto done;
         }
         switch (state) {
         case 0:
@@ -728,7 +726,7 @@ void ShaderCompilerParser::ProcessDirective(ShaderCompilerBufferAllocator *line,
             }
             // STRING: BIONICLE 0x5f0ca4
             if (token.Equals("ifdef")) {
-                break;
+                goto top;
             }
             // STRING: BIONICLE 0x5f0c9c
             if (token.Equals("ifndef")) {
@@ -785,16 +783,17 @@ void ShaderCompilerParser::ProcessDirective(ShaderCompilerBufferAllocator *line,
             if (included != NULL) {
                 LoadSourceLines(included, 0);
             }
-            free(file);
+            operator delete(file);
             return;
         default:
             if (state == 5) {
-                if (state == 2) {
-                    DefineMacro(name, NULL);
-                }
-                return;
+                goto done;
             }
             break;
         }
+    }
+done:
+    if (state == 2) {
+        DefineMacro(name, NULL);
     }
 }

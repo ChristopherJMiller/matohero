@@ -220,8 +220,8 @@ extern PCSHADERSEMANTIC pc_shader_semantics[98];
 void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIEW *filter);
 void NuShaderObjectKeyGenerate4(unsigned int *key, struct nushadermtldesc_s *desc, int material, unsigned int flags,
                                 int parameter);
-int Crc16(const unsigned char *data, int length);
-int Crc16Reverse(const unsigned char *data, int length);
+unsigned short Crc16(const unsigned char *data, int length);
+short Crc16Reverse(const unsigned char *data, int length);
 
 void NuShaderObjectUnInit(PCSHADEROBJECT *obj);
 void PCShaderBind(PCSHADEROBJECT *obj);

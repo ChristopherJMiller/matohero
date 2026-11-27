@@ -27,6 +27,7 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
     int indices;
     int position2;
     int index;
+    void **slot;
     int n;
     int offset;
     int i;
@@ -42,8 +43,9 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
     indices = (flags & 0x20000) ? 2 : (flags >> 16) & 1;
     position2 = (flags >> 22) & 1;
     index = ((((((((normal + 3 * unlit) * 3 + tangent) * 3 + binormal) * 2 + colour0) * 2 + colour1) * 5 + uvsets) * 3 + weights) * 3 + indices) * 2 + position2;
-    if (pc_vertex_declarations_by_flags[index] != NULL) {
-        return pc_vertex_declarations_by_flags[index];
+    slot = &pc_vertex_declarations_by_flags[index];
+    if (*slot != NULL) {
+        return *slot;
     }
     el[0].Stream = 0;
     el[0].Offset = 0;
@@ -191,6 +193,6 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
     el[n].Method = 0;
     el[n].Usage = 0;
     el[n].UsageIndex = 0;
-    d3dCreateVertexDeclaration(el, &pc_vertex_declarations_by_flags[index]);
-    return pc_vertex_declarations_by_flags[index];
+    d3dCreateVertexDeclaration(el, slot);
+    return *slot;
 }

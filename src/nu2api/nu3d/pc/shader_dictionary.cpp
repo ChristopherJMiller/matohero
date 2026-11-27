@@ -204,7 +204,7 @@ void ShaderCompilerDictionary::BindOutputBuffer(ShaderCompilerBufferAllocator *o
 
 /* The components of a register a variable of `count` floats takes from the component `first`. */
 // FUNCTION: BIONICLE 0x58f9f0
-static const char *ShaderRegisterComponents(int first, int count) {
+const char *ShaderRegisterComponents(int first, int count) {
     switch (first) {
     case 0:
         if (count == 1) {
@@ -223,7 +223,7 @@ static const char *ShaderRegisterComponents(int first, int count) {
             // STRING: BIONICLE 0x5f0730
             return ".xyzw";
         }
-        break;
+        return "????";
     case 1:
         if (count == 1) {
             // STRING: BIONICLE 0x5f0724
@@ -670,10 +670,7 @@ void ShaderCompilerDictionary::Expand(ShaderNode *nodes, ShaderCompilerBufferAll
     int depth;
 
     output = out;
-    if (nodes == NULL) {
-        output = saved;
-        return;
-    }
+    if (nodes != NULL) {
     for (n = nodes;;) {
         switch (n->kind) {
         case SHNODE_BRANCH: {
@@ -781,10 +778,11 @@ void ShaderCompilerDictionary::Expand(ShaderNode *nodes, ShaderCompilerBufferAll
         }
         n = n->next;
         if (n == NULL) {
-            output = saved;
-            return;
+            break;
         }
     }
+    }
+    output = saved;
 }
 
 /* The whole of the generated declarations: #defines, the uniforms, the vertex input, the
@@ -829,7 +827,7 @@ void ShaderCompilerDictionary::EmitDeclarations(ShaderCompilerBufferAllocator *o
  * registers the variables are packed into. */
 // FUNCTION: BIONICLE 0x590600
 void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out) {
-    int slots[16];
+    int slots[16] = {0};
     const char *texcoord[16];
     const char *floats[4];
     int colour;
@@ -841,9 +839,8 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
     int regs;
     ShaderSourceNode *n;
     const char *name;
-    const char *tail;
+    const char *tname;
 
-    memset(slots, 0, sizeof(slots));
     colour = 0;
     count = 0;
     wrapped = false;
@@ -883,7 +880,7 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
     out->AppendText("struct VertexOutput { \r\n");
     for (i = 0; i < definition_count; i++) {
         n = definitions[i];
-        if (n->kind != 2 || n->uses < 1) {
+        if (n->kind != 2 || n->uses <= 0) {
             continue;
         }
         name = RenderASTName(n);
@@ -892,52 +889,6 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
         out->AppendText("\r\n");
         AddDefinition(name, 0, 0);
         switch (n->semantic) {
-        case 2:
-            out->AppendText("\t#define ");
-            out->AppendText(n->name);
-            // STRING: BIONICLE 0x5f0838
-            out->AppendText(" vout._");
-            out->AppendText(n->name);
-            out->AppendText("\r\n");
-            // STRING: BIONICLE 0x5f0800
-            out->AppendText("\tfloat4 _");
-            out->AppendText(n->name);
-            // STRING: BIONICLE 0x5f07f0
-            tail = ": POSITION;\r\n";
-            break;
-        case 4:
-            out->AppendText("\t#define ");
-            out->AppendText(n->name);
-            out->AppendText(" vout._");
-            out->AppendText(n->name);
-            out->AppendText("\r\n");
-            out->AppendText("\tfloat4 _");
-            out->AppendText(n->name);
-            // STRING: BIONICLE 0x5f07e4
-            tail = ": VPOS;\r\n";
-            out->AppendText(tail);
-            AddDefinition(n->name, n->name, 0);
-            continue;
-        case 8:
-            if (profile_c > colour) {
-                out->AppendText("\t#define ");
-                out->AppendText(n->name);
-                out->AppendText(" vout._");
-                out->AppendText(n->name);
-                out->AppendText("\r\n");
-                out->AppendText("\t");
-                out->AppendText(shader_type_names[n->type]);
-                // STRING: BIONICLE 0x5f081c
-                out->AppendText(" _");
-                out->AppendText(n->name);
-                // STRING: BIONICLE 0x5f0814
-                out->AppendText(": COLOR");
-                out->AppendInt(colour);
-                colour++;
-                tail = ";\r\n";
-                break;
-            }
-            goto texcoord_x;
         case 0xb:
             out->AppendText("\t#define ");
             out->AppendText(n->name);
@@ -948,8 +899,33 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
             out->AppendText("\tfloat _");
             out->AppendText(n->name);
             // STRING: BIONICLE 0x5f0820
-            tail = ": FOG;\r\n";
-            break;
+            out->AppendText(": FOG;\r\n");
+            AddDefinition(n->name, n->name, 0);
+            count++;
+            continue;
+        case 8:
+            if (profile_c > colour) {
+                out->AppendText("\t#define ");
+                out->AppendText(n->name);
+                out->AppendText(" vout._");
+                out->AppendText(n->name);
+                out->AppendText("\r\n");
+                tname = shader_type_names[n->type];
+                out->AppendText("\t");
+                out->AppendText(tname);
+                // STRING: BIONICLE 0x5f081c
+                out->AppendText(" _");
+                out->AppendText(n->name);
+                // STRING: BIONICLE 0x5f0814
+                out->AppendText(": COLOR");
+                out->AppendInt(colour);
+                colour++;
+                out->AppendText(";\r\n");
+                AddDefinition(n->name, n->name, 0);
+                count++;
+                continue;
+            }
+            goto texcoord_x;
         case 0xc:
         texcoord_x:
             slot = -1;
@@ -968,16 +944,39 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
             out->AppendText(" vout.");
             out->AppendText(texcoord[slot]);
             out->AppendText(ShaderRegisterComponents(slots[slot] - regs, regs));
-            tail = "\r\n";
-            out->AppendText(tail);
+            out->AppendText("\r\n");
+            AddDefinition(n->name, n->name, 0);
+            continue;
+        case 2:
+            out->AppendText("\t#define ");
+            out->AppendText(n->name);
+            // STRING: BIONICLE 0x5f0838
+            out->AppendText(" vout._");
+            out->AppendText(n->name);
+            out->AppendText("\r\n");
+            // STRING: BIONICLE 0x5f0800
+            out->AppendText("\tfloat4 _");
+            out->AppendText(n->name);
+            // STRING: BIONICLE 0x5f07f0
+            out->AppendText(": POSITION;\r\n");
+            AddDefinition(n->name, n->name, 0);
+            count++;
+            continue;
+        case 4:
+            out->AppendText("\t#define ");
+            out->AppendText(n->name);
+            out->AppendText(" vout._");
+            out->AppendText(n->name);
+            out->AppendText("\r\n");
+            out->AppendText("\tfloat4 _");
+            out->AppendText(n->name);
+            // STRING: BIONICLE 0x5f07e4
+            out->AppendText(": VPOS;\r\n");
             AddDefinition(n->name, n->name, 0);
             continue;
         default:
             continue;
         }
-        out->AppendText(tail);
-        AddDefinition(n->name, n->name, 0);
-        count++;
     }
     for (i = 0; i < definition_count; i++) {
         n = definitions[i];

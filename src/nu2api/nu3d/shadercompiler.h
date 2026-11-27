@@ -166,6 +166,12 @@ enum ShaderNodeKind {
 struct ShaderNode {
     int kind;
     ShaderNode *next;
+
+    ShaderNode(void) {
+    }
+    /* Kind and next link first, as the original's node constructors store them. */
+    ShaderNode(int k) : kind(k), next(0) {
+    }
 };
 
 /* #if: the nodes of the branch taken and not taken, and the condition's expression. */
@@ -184,18 +190,14 @@ struct ShaderNodeDefine : ShaderNode {
     char *name;  /* 0x08 */
     char *value; /* 0x0c: NULL for none */
 
-    ShaderNodeDefine(char *n, char *v) : name(n), value(v) {
-        kind = SHNODE_DEFINE;
-        next = 0;
+    ShaderNodeDefine(char *n, char *v) : ShaderNode(SHNODE_DEFINE), name(n), value(v) {
     }
 };
 
 struct ShaderNodeUndef : ShaderNode {
     char *name; /* 0x08 */
 
-    ShaderNodeUndef(char *n) : name(n) {
-        kind = SHNODE_UNDEF;
-        next = 0;
+    ShaderNodeUndef(char *n) : ShaderNode(SHNODE_UNDEF), name(n) {
     }
 };
 
@@ -208,9 +210,7 @@ struct ShaderNodeDeclare : ShaderNode {
     char *semantic; /* 0x1c: NULL for none */
     int unknown_20;
 
-    ShaderNodeDeclare(int a, int b, int c, char *n, int d, char *sem, int e) : var_kind(a), type(b), array_size(c), name(n), semantic_id(d), semantic(sem), unknown_20(e) {
-        kind = SHNODE_DECLARE;
-        next = 0;
+    ShaderNodeDeclare(int a, int b, int c, char *n, int d, char *sem, int e) : ShaderNode(SHNODE_DECLARE), var_kind(a), type(b), array_size(c), name(n), semantic_id(d), semantic(sem), unknown_20(e) {
     }
 };
 
@@ -219,27 +219,21 @@ struct ShaderNodeUse : ShaderNode {
     int depth;  /* 0x0c */
     char *name; /* 0x10 */
 
-    ShaderNodeUse(int f, int d, char *n) : flags(f), depth(d), name(n) {
-        kind = SHNODE_USE;
-        next = 0;
+    ShaderNodeUse(int f, int d, char *n) : ShaderNode(SHNODE_USE), flags(f), depth(d), name(n) {
     }
 };
 
 struct ShaderNodeShow : ShaderNode {
     char show; /* 0x08 */
 
-    ShaderNodeShow(char s) : show(s) {
-        kind = SHNODE_SHOW;
-        next = 0;
+    ShaderNodeShow(char s) : ShaderNode(SHNODE_SHOW), show(s) {
     }
 };
 
 struct ShaderNodeEmit : ShaderNode {
     int flags; /* 0x08 */
 
-    ShaderNodeEmit(int f) : flags(f) {
-        kind = SHNODE_EMIT;
-        next = 0;
+    ShaderNodeEmit(int f) : ShaderNode(SHNODE_EMIT), flags(f) {
     }
 };
 
