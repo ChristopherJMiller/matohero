@@ -294,11 +294,15 @@ void loadsaveCallEachFrame(void) {
     n = 0;
     apisave_6c9604 = 0;
     if (saveload_savepresent != 0) {
-        for (i = 0; i < SAVESLOTS; i++) {
-            if (saveload_slotused[i] != 0) {
-                n++;
-            }
+        i = 0;
+        if (SAVESLOTS > 0) {
+            do {
+                if (saveload_slotused[i] != 0) {
+                    n++;
+                }
+                i++;
+            } while (i < SAVESLOTS);
+            apisave_6c9604 = n;
         }
-        apisave_6c9604 = n;
     }
 }

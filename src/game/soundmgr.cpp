@@ -821,10 +821,10 @@ int SoundManager::MusicChangeRequired() {
         return m_CurrentMusic != m_MusicOverride;
     }
     target_state = MusicTempo();
-    if (DAT_006509e8 == NULL) {
-        return 0;
+    if (DAT_006509e8 != NULL) {
+        return m_CurrentMusic != CURLEV->LevelMusic[target_state].Track;
     }
-    return m_CurrentMusic != CURLEV->LevelMusic[target_state].Track;
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x4a0dd0

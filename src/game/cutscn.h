@@ -165,7 +165,7 @@ struct CutInfo {
     CutMemBuf Mem;
     int loaded;
 
-    CutInfo() {
+    __forceinline CutInfo() {
         Mem.MemPtr = NULL;
         Mem.MemEnd = NULL;
     }

@@ -1301,7 +1301,7 @@ CutSceneInfo *CreateCutSceneInfo(MemoryBuffer &Mem) {
     if (sizeof(CutSceneInfo) < Mem.MemEnd->intaddr - Mem.MemPtr->intaddr) {
         Mem.MemPtr->intaddr = (Mem.MemPtr->intaddr + 15) & ~15;
         obj = (CutSceneInfo *)Mem.MemPtr->s8;
-        Mem.MemPtr->s8 = (char *)obj + sizeof(CutSceneInfo);
+        Mem.MemPtr->intaddr += sizeof(CutSceneInfo);
         memset(obj, 0, sizeof(CutSceneInfo));
         Mem.Allocated += sizeof(CutSceneInfo);
         Mem.Remaining -= sizeof(CutSceneInfo);
@@ -1323,7 +1323,7 @@ SceneInfo *CreateSceneInfo(MemoryBuffer &Mem) {
     if (sizeof(SceneInfo) < Mem.MemEnd->intaddr - Mem.MemPtr->intaddr) {
         Mem.MemPtr->intaddr = (Mem.MemPtr->intaddr + 15) & ~15;
         obj = (SceneInfo *)Mem.MemPtr->s8;
-        Mem.MemPtr->s8 = (char *)obj + sizeof(SceneInfo);
+        Mem.MemPtr->intaddr += sizeof(SceneInfo);
         memset(obj, 0, sizeof(SceneInfo));
         Mem.Allocated += sizeof(SceneInfo);
         Mem.Remaining -= sizeof(SceneInfo);
@@ -1345,7 +1345,7 @@ CharacterInfo *CreateCharacterInfo(MemoryBuffer &Mem) {
     if (sizeof(CharacterInfo) < Mem.MemEnd->intaddr - Mem.MemPtr->intaddr) {
         Mem.MemPtr->intaddr = (Mem.MemPtr->intaddr + 15) & ~15;
         obj = (CharacterInfo *)Mem.MemPtr->s8;
-        Mem.MemPtr->s8 = (char *)obj + sizeof(CharacterInfo);
+        Mem.MemPtr->intaddr += sizeof(CharacterInfo);
         memset(obj, 0, sizeof(CharacterInfo));
         Mem.Allocated += sizeof(CharacterInfo);
         Mem.Remaining -= sizeof(CharacterInfo);
@@ -1367,22 +1367,12 @@ CutInfo *CreateCutInfo(MemoryBuffer &Mem) {
     if (sizeof(CutInfo) < Mem.MemEnd->intaddr - Mem.MemPtr->intaddr) {
         Mem.MemPtr->intaddr = (Mem.MemPtr->intaddr + 15) & ~15;
         obj = (CutInfo *)Mem.MemPtr->s8;
-        Mem.MemPtr->s8 = (char *)obj + sizeof(CutInfo);
+        Mem.MemPtr->intaddr += sizeof(CutInfo);
         memset(obj, 0, sizeof(CutInfo));
         Mem.Allocated += sizeof(CutInfo);
         Mem.Remaining -= sizeof(CutInfo);
         if (obj != NULL) {
-            obj->sceneInfo.head = NULL;
-            obj->sceneInfo.tail = NULL;
-            obj->sceneInfo.m_count = 0;
-            obj->characterInfo.head = NULL;
-            obj->characterInfo.tail = NULL;
-            obj->characterInfo.m_count = 0;
-            obj->cutSceneInfo.head = NULL;
-            obj->cutSceneInfo.tail = NULL;
-            obj->cutSceneInfo.m_count = 0;
-            obj->Mem.MemPtr = NULL;
-            obj->Mem.MemEnd = NULL;
+            new (obj) CutInfo;
             p = obj;
         }
     }

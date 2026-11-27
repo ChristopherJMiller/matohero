@@ -792,8 +792,7 @@ int SquiggleMgr::Add(int UniqueId, int &Indx, VuVec &A, VuVec &B, bulletdef_s *p
         return 1;
     }
     if (Indx == -2) {
-        Indx = 0;
-        do {
+        for (Indx = 0; Indx < 8; Indx++) {
             if (Squiggles[Indx].ValidTime != 0.0f && Squiggles[Indx].UniqueId == UniqueId) {
                 Squiggle *s = &Squiggles[Indx];
                 s->A = A;
@@ -802,17 +801,14 @@ int SquiggleMgr::Add(int UniqueId, int &Indx, VuVec &A, VuVec &B, bulletdef_s *p
                 s->InitValidTime = fValidTime;
                 return 1;
             }
-            Indx++;
-        } while (Indx < 8);
+        }
     }
-    Indx = 0;
-    do {
+    for (Indx = 0; Indx < 8; Indx++) {
         if (Squiggles[Indx].ValidTime == 0.0f) {
             Squiggles[Indx].Init(UniqueId, A, B, pDef, fValidTime);
             return 1;
         }
-        Indx++;
-    } while (Indx < 8);
+    }
     Indx = -1;
     return 0;
 }
