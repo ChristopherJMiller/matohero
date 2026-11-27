@@ -3109,6 +3109,15 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] profile.cpp/GuiGame.cpp deep dive (a Sonnet worker): exact: `Profile::GetLockItem` 49% to
+      exact (values read at entry are initialised declarations; `Y <= 2`),
+      `Profile::ActionPendingBionicleLevel` 43% to exact (its 48-byte `rep movsb` is a byte
+      `for` loop, not memcpy; it had been given up), `GUI_AdjustRes` 71% to exact (no row
+      pointer local), `GUI_SetShader` 80% to exact (two calls in an if/else, not a ternary
+      argument). Raised: `Profile::NewGame` 88% to 96% (`memset` for the zeroed arrays),
+      `GetCollectedGoldCanisters` 13% to 32%, `ActionPendingBionicle`, `SetRequirement`.
+      Left: `GUI_GetChangeToaKey`/`GetConstKey`/`GetShootKey` (pushes after the call),
+      `GUI_DrawTextTicker` (array slots), `CalcGameCompletion` (structural), `IsPirakaPending`.
 - [ ] Finisher pass over 97-99.9% (a Sonnet worker; all 67 looked at): exact: `xConditions`
       (1257 B; `load_aiscript->scriptparams[ix].name` instead of byte-offset arithmetic; the
       char field compared after the store), `FPSPlayer::ProcessRecoil` (direct member names,
