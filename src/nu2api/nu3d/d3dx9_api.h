@@ -41,6 +41,50 @@ HRESULT __stdcall D3DXCreateEffect(IDirect3DDevice9 *device, const void *src_dat
 }
 
 
+/* d3dx9core.h's ID3DXBuffer: a blob (compiled code or error text). */
+struct ID3DXBuffer {
+    virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
+    virtual ULONG __stdcall AddRef(void) = 0;
+    virtual ULONG __stdcall Release(void) = 0;
+    virtual void *__stdcall GetBufferPointer(void) = 0;
+    virtual DWORD __stdcall GetBufferSize(void) = 0;
+};
+
+/* d3dx9shader.h's D3DXCONSTANT_DESC: where a shader constant lives. */
+struct D3DXCONSTANT_DESC {
+    const char *Name;
+    int RegisterSet;
+    UINT RegisterIndex;
+    UINT RegisterCount;
+    int Class; /* D3DXPC_SCALAR 0, VECTOR 1, MATRIX_ROWS 2, MATRIX_COLUMNS 3 */
+    int Type;  /* D3DXPT_FLOAT 3, SAMPLER 10 to SAMPLERCUBE 14 */
+    UINT Rows;
+    UINT Columns;
+    UINT Elements;
+    UINT StructMembers;
+    UINT Bytes;
+    const void *DefaultValue;
+};
+
+/* ID3DXConstantTable (the compiled shader's constants). Only what the PC code calls. */
+struct ID3DXConstantTable {
+    virtual HRESULT __stdcall QueryInterface(const void *riid, void **ppvObj) = 0;
+    virtual ULONG __stdcall AddRef(void) = 0;
+    virtual ULONG __stdcall Release(void) = 0;
+    virtual void *__stdcall GetBufferPointer(void) = 0;
+    virtual DWORD __stdcall GetBufferSize(void) = 0;
+    virtual HRESULT __stdcall GetDesc(void *pDesc) = 0;
+    virtual HRESULT __stdcall GetConstantDesc(const char *hConstant, D3DXCONSTANT_DESC *pDesc, UINT *pCount) = 0;
+    virtual UINT __stdcall GetSamplerIndex(const char *hConstant) = 0;
+    virtual const char *__stdcall GetConstant(const char *hConstant, UINT index) = 0;
+    virtual const char *__stdcall GetConstantByName(const char *hConstant, const char *name) = 0;
+};
+
+extern "C" HRESULT __stdcall D3DXCompileShader(const char *pSrcData, UINT SrcDataLen, const void *pDefines, void *pInclude,
+                                               const char *pFunctionName, const char *pProfile, DWORD Flags,
+                                               ID3DXBuffer **ppShader, ID3DXBuffer **ppErrorMsgs,
+                                               ID3DXConstantTable **ppConstantTable);
+
 /* ID3DXEffect (d3dx9effect.h: ID3DXBaseEffect's methods, then ID3DXEffect's). Only the
  * methods the PC code calls are declared; the others are placeholders to keep the vtable. */
 struct ID3DXEffect {
@@ -96,7 +140,7 @@ struct ID3DXEffect {
     virtual void __stdcall Slot49(void) = 0;
     virtual void __stdcall Slot50(void) = 0;
     virtual void __stdcall Slot51(void) = 0;
-    virtual void __stdcall Slot52(void) = 0;
+    virtual HRESULT __stdcall SetTexture(const char *hParameter, void *pTexture) = 0;
     virtual void __stdcall Slot53(void) = 0;
     virtual void __stdcall Slot54(void) = 0;
     virtual void __stdcall Slot55(void) = 0;
@@ -109,7 +153,7 @@ struct ID3DXEffect {
     virtual void __stdcall Slot62(void) = 0;
     virtual HRESULT __stdcall Begin(UINT *pPasses, DWORD flags) = 0;
     virtual HRESULT __stdcall BeginPass(UINT pass) = 0;
-    virtual void __stdcall Slot65(void) = 0;
+    virtual HRESULT __stdcall CommitChanges(void) = 0;
     virtual HRESULT __stdcall EndPass(void) = 0;
     virtual HRESULT __stdcall End(void) = 0;
     virtual void __stdcall Slot68(void) = 0;

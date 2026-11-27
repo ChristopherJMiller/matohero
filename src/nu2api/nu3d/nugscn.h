@@ -193,13 +193,21 @@ typedef struct nugeomdlset_s {
     void *unknown_0c;
 } NUGEOMDLSET;
 
+/* One face-on sprite (0x18 bytes): a position, the half sizes and the vertex colour. */
+typedef struct nufaceon_s {
+    NUVEC pos;
+    float width;
+    float height;
+    unsigned int colour;
+} NUFACEON;
+
 /* Face-on geometry (the PS2 layout without its DMA stream). */
 typedef struct nufaceongeom_s {
     struct nufaceongeom_s *next;
     NUMTL *mtl;
     int mtl_id;
     int faceon_type;
-    void *faceons; /* 0x18 bytes each */
+    NUFACEON *faceons;
     int nfaceons;
     float faceon_radius;
 } NUFACEONGEOM;

@@ -79,6 +79,29 @@ struct PC_SHADER_MANAGER_VIEW {
     PCSHADEROBJECT *FindOrCreateShader(int a, int b, int c);
 };
 
+/* What a shader is built for: a view of a material's shader description (saga-pc's names;
+ * layout ours) with the render stage it is for (0: the plain pass, 1 to 3: the extra passes
+ * a material adds) and which of the description's layers, diffuse values and vertex formats
+ * apply. The keys the shader cache looks shaders up by are built from it. */
+struct nushadermtldesc_s;
+struct PC_SHADER_MATERIAL_FILTER_VIEW {
+    struct nushadermtldesc_s *desc;
+    int unknown_04; /* the material */
+    unsigned int flags; /* as passed to Initialize: bits 0-1 stage, 4 and 5 */
+    int stage;          /* flags & 3 */
+    int unknown_10;
+    int unknown_14;
+    int unknown_18;
+    int parameter; /* the number of diffuse values a layer is compared with */
+
+    int HasNoVariantAndFlag(void);
+    int HasVertexSkinAlt(void);
+    void Initialize(struct nushadermtldesc_s *d, int material, unsigned int f, int param);
+    bool HasLayer(int which);
+    bool HasDiffuse(int which);
+    unsigned int GetVertexFlags(void);
+};
+
 extern PCSHADERSEMANTIC pc_shader_semantics[98];
 
 void NuShaderObjectUnInit(PCSHADEROBJECT *obj);

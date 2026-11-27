@@ -114,6 +114,172 @@ void PC_SHADER_PARAMETER_LOCAL::SetScalarArray(const float *data) {
     }
 }
 
+/* Finds each of the engine's known shader parameters (the semantic table) in the shaders'
+ * constant tables (the pixel shader's is in ebx, which makes this a static): records where
+ * it lives, whether it is a float, vector, matrix or sampler, and chains the ones the shader
+ * uses. Marks the semantic as found in the vertex or the pixel shader. */
+// FUNCTION: BIONICLE 0x58bf00
+static void PCShaderProbeHLSLConstants(PCSHADEROBJECT *obj, ID3DXConstantTable *vs_table, ID3DXConstantTable *ps_table) {
+    const char *handle;
+    ID3DXConstantTable *table;
+    D3DXCONSTANT_DESC desc;
+    UINT count;
+    PC_SHADER_PARAMETER_ENTRY *entry;
+    int i;
+
+    obj->active = NULL;
+    for (i = 0; i < 98; i++) {
+        entry = &obj->params[i];
+        handle = vs_table->GetConstantByName(NULL, pc_shader_semantics[i].name);
+        if (handle != NULL) {
+            if (pc_shader_semantics[i].unknown_10 >= 0) {
+                pc_shader_semantics[i].flags |= 1;
+            }
+            entry->param.vs = 1;
+            table = vs_table;
+        } else if (ps_table != NULL && (handle = ps_table->GetConstantByName(NULL, pc_shader_semantics[i].name)) != NULL) {
+            if (pc_shader_semantics[i].unknown_10 >= 0) {
+                pc_shader_semantics[i].flags |= 2;
+            }
+            entry->param.vs = 2;
+            table = ps_table;
+        } else {
+            continue;
+        }
+        count = 1;
+        table->GetConstantDesc(handle, &desc, &count);
+        if (desc.Type == 3) {
+            if (desc.Class == 0) {
+                entry->param.type = 1;
+            } else if (desc.Class == 1) {
+                entry->param.type = 2;
+            } else if (desc.Class == 3 || desc.Class == 2) {
+                entry->param.type = 3;
+            }
+        } else if (desc.Type == 10 || desc.Type == 11 || desc.Type == 12 || desc.Type == 13 || desc.Type == 14) {
+            entry->param.type = 4;
+        }
+        entry->param.reg = desc.RegisterIndex;
+        if (shader_model != 4 || pc_shader_semantics[i].unknown_10 < 0) {
+            entry->next = obj->active;
+            obj->active = entry;
+        }
+    }
+}
+
+/* Compiles a shader description's HLSL (the vertex shader, and the pixel shader if
+ * has_pixel is set) for the shader model profile (1: vs_1_1/ps_1_1, 2: 2_0, 3: 2_a, else
+ * 3_0) and creates the Direct3D shaders, then finds the parameters in the constant tables. */
+// FUNCTION: BIONICLE 0x58c070
+void PCShaderCreateD3DShaders(PCSHADEROBJECT *obj, const int *key, int index, const char *source, int length, int profile, int has_pixel) {
+    ID3DXBuffer *errors;
+    ID3DXBuffer *vs_code;
+    ID3DXBuffer *ps_code;
+    ID3DXConstantTable *vs_table;
+    ID3DXConstantTable *ps_table;
+    int i;
+
+    PC_SHADER_HEADER::Set(&obj->header, key, index);
+    for (i = 0; i < 98; i++) {
+        obj->params[i].param.reg = -1;
+        obj->params[i].param.type = 0;
+        obj->params[i].next = NULL;
+    }
+    obj->unknown_638 = profile;
+    obj->unknown_63c = NULL;
+    errors = NULL;
+    ps_code = NULL;
+    vs_code = NULL;
+    vs_table = NULL;
+    ps_table = NULL;
+    // STRING: BIONICLE 0x5ef730
+    if (D3DXCompileShader(source, length, NULL, NULL, "vertexProgram",
+                          profile == 1
+                              // STRING: BIONICLE 0x5ef740
+                              ? "vs_1_1"
+                              : profile == 2
+                                    // STRING: BIONICLE 0x5ef748
+                                    ? "vs_2_0"
+                                    : profile == 3
+                                          // STRING: BIONICLE 0x5ef750
+                                          ? "vs_2_a"
+                                          // STRING: BIONICLE 0x5ef758
+                                          : "vs_3_0",
+                          profile == 1 ? 0x400 : profile == 2 ? 0x400 : profile == 3 ? 0x400 : 0x420, &vs_code,
+                          &errors, &vs_table) != 0) {
+        errors->GetBufferPointer();
+        if (vs_code != NULL) {
+            vs_code->Release();
+            vs_code = NULL;
+        }
+        if (errors != NULL) {
+            errors->Release();
+            errors = NULL;
+        }
+        if (vs_table != NULL) {
+            vs_table->Release();
+        }
+        return;
+    }
+    if (has_pixel != 0 &&
+        // STRING: BIONICLE 0x5ef700
+        D3DXCompileShader(source, length, NULL, NULL, "fragmentProgram",
+                          profile == 1
+                              // STRING: BIONICLE 0x5ef710
+                              ? "ps_1_1"
+                              : profile == 2
+                                    // STRING: BIONICLE 0x5ef718
+                                    ? "ps_2_0"
+                                    : profile == 3
+                                          // STRING: BIONICLE 0x5ef720
+                                          ? "ps_2_a"
+                                          // STRING: BIONICLE 0x5ef728
+                                          : "ps_3_0",
+                          0x400, &ps_code, &errors, &ps_table) != 0) {
+        errors->GetBufferPointer();
+        if (vs_code != NULL) {
+            vs_code->Release();
+            vs_code = NULL;
+        }
+        if (ps_code != NULL) {
+            ps_code->Release();
+            ps_code = NULL;
+        }
+        if (errors != NULL) {
+            errors->Release();
+            errors = NULL;
+        }
+        if (ps_table != NULL) {
+            ps_table->Release();
+        }
+        return;
+    }
+    d3dCreateVertexShader((const DWORD *)vs_code->GetBufferPointer(), (void **)&obj->vertex_shader);
+    if (has_pixel != 0) {
+        d3dCreatePixelShader((const DWORD *)ps_code->GetBufferPointer(), (void **)&obj->pixel_shader);
+    }
+    PCShaderProbeHLSLConstants(obj, vs_table, ps_table);
+    if (vs_code != NULL) {
+        vs_code->Release();
+        vs_code = NULL;
+    }
+    if (ps_code != NULL) {
+        ps_code->Release();
+        ps_code = NULL;
+    }
+    if (errors != NULL) {
+        errors->Release();
+        errors = NULL;
+    }
+    if (vs_table != NULL) {
+        vs_table->Release();
+        vs_table = NULL;
+    }
+    if (ps_table != NULL) {
+        ps_table->Release();
+    }
+}
+
 // FUNCTION: BIONICLE 0x58c030
 void NuShaderObjectCreate(PCSHADEROBJECT *obj) {
     PC_SHADER_HEADER::Reset(&obj->header);

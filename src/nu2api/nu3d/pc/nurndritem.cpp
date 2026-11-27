@@ -1,7 +1,14 @@
 #include "d3dCalls.h"
 #include "d3dx9_api.h"
+extern "C" {
+#include "nucamera.h"
 #include "numtl.h"
+#include "nutex.h"
+#include "nuvec.h"
+}
 #include "pcdisplay.h"
+
+#include <math.h>
 
 /* The PC's draw handlers for render items (names ours): each sets the geometry's streams
  * and indices, begins the item's effect and draws the geometry with each of its passes. */
@@ -9,10 +16,15 @@
 extern "C" {
 int NuPCVertexSize(int vtxtype);
 void PCRndrDrawItemSkin(NURNDRITEM *item);
+void PCSetVertexDeclaration(int type);
+void NudxTx_GetTextureSurface(void *texture, int level, void **surface);
+IDirect3DSurface9 *PCGetBackBuffer(void);
+int NuRndrBeginScene(int hRT);
+void NuRndrEndScene(void);
 }
 
 /* The vertex type of a geometry (a field of the PC's NUGEOM past its buffers). */
-#define GEOM_VTXTYPE(g) (*(int *)((char *)(g) + 0x68))
+#define GEOM_VTXTYPE(g) (((int *)(g))[0x1a])
 
 /* Draws an item (type 0, 2 or 3) with its effect: the geometry's own vertex buffer, in a
  * stencil mode for the types that cast shadows. */
@@ -168,4 +180,447 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
             PCEffectEnd(item, NULL, NULL);
         }
     }
+}
+
+/* The morph item's data (item->unknown_28; names and layout ours): the matrix count, the
+ * blend factors and colours for the effect, which of the geometry's vertex buffers hold the
+ * two blended poses, and the item's matrices. */
+typedef struct nurndrmorph_s {
+    int n;
+    float blend[10];     /* 0x04 */
+    int vb_a;            /* 0x2c the index of the first pose's buffer in the geometry's vbset */
+    int vb_b;            /* 0x30 the second pose's */
+    float unknown_34[18];
+    float colour[10][4]; /* 0x7c */
+    NUMTX *mtx[10];      /* 0x11c */
+} NURNDRMORPH;
+
+#define MORPH(item) ((NURNDRMORPH *)(item)->unknown_28)
+
+/* Draws a morphing item: streams 0 to 3 from the geometry's vertex buffer set (the two
+ * poses as streams 1 and 2), the blend factors, colours and matrices as the effect's
+ * parameters, and one draw of the geometry for each pass. */
+// FUNCTION: BIONICLE 0x55a8b0
+extern "C" void PCRndrDrawItemMorph(NURNDRITEM *item) {
+    NUMTX mtx[10];
+    unsigned int passes;
+    unsigned int i;
+    int n;
+    int m;
+    PCEFFECT *fx;
+    ID3DXEffect *effect;
+    NUGEOMPRIM *prim;
+    NUGEOM *g;
+    float *blend;
+    float *colour;
+
+    n = MORPH(item)->n;
+    if (item->unknown_20->vbset->vb_24 != 0) {
+        d3dSetStreamSource(0, (void *)item->unknown_20->vbset->vb_24,
+                           NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)) * item->unknown_20->prim->vtxcount,
+                           NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)));
+    }
+    g = item->unknown_20;
+    d3dSetStreamSource(1, (void *)g->vbset->vb[MORPH(item)->vb_a], NuPCVertexSize(1) * g->prim->vtxcount,
+                       NuPCVertexSize(1));
+    g = item->unknown_20;
+    d3dSetStreamSource(2, (void *)g->vbset->vb[MORPH(item)->vb_b], NuPCVertexSize(1) * g->prim->vtxcount,
+                       NuPCVertexSize(1));
+    g = item->unknown_20;
+    d3dSetStreamSource(3, (void *)g->vbset->vb_28, NuPCVertexSize(0x1000) * g->prim->vtxcount,
+                       NuPCVertexSize(0x1000));
+    if (item->unknown_20->ib != 0) {
+        d3dSetIndices((void *)item->unknown_20->ib);
+    }
+    if (PCEffectBegin(item, NULL, NULL) != 2) {
+        prim = item->unknown_20->prim;
+        fx = &pc_effects[item->effect];
+        effect = fx->effect;
+        blend = MORPH(item)->blend;
+        if (effect->SetFloatArray(fx->params[PCFX_MORPHBLENDFACTOR].handle, blend, n) != 0) {
+            fx->effect->SetFloatArray(fx->params[PCFX_MORPHBLENDFACTOR].handle, blend, n);
+        }
+        fx = &pc_effects[item->effect];
+        colour = (float *)MORPH(item)->colour;
+        if (fx->effect->SetVectorArray(fx->params[PCFX_MORPHCOLOR].handle, colour, n) != 0) {
+            fx->effect->SetVectorArray(fx->params[PCFX_MORPHCOLOR].handle, colour, n);
+        }
+        for (m = 0; m < n; m++) {
+            mtx[m] = *MORPH(item)->mtx[m];
+        }
+        fx = &pc_effects[item->effect];
+        if (fx->effect->SetMatrixArray(fx->params[PCFX_MORPHINSTANCEWORLDMTX].handle, (D3DMATRIX *)mtx, n) != 0) {
+            fx->effect->SetMatrixArray(fx->params[PCFX_MORPHINSTANCEWORLDMTX].handle, (D3DMATRIX *)mtx, n);
+        }
+        effect->Begin(&passes, 1);
+        for (i = 0; i < passes; i++) {
+            effect->BeginPass(i);
+            if (prim->type == 3 && prim->unknown_08 == 0) {
+                d3dDrawPrimitive(5, 0, item->unknown_20->nverts - 2);
+            } else if (prim->type == 2 && prim->unknown_08 == 0) {
+                d3dDrawPrimitive(4, 0, item->unknown_20->nverts / 3);
+            } else if (prim->primtype == 4 || prim->primtype == 5) {
+                d3dDrawIndexedPrimitive(prim->primtype, 0, prim->minindex, prim->numverts, prim->startindex,
+                                        *(int *)((char *)item->unknown_20->vbset + 0x2c + n * 4) - 2);
+            }
+            effect->EndPass();
+        }
+        effect->End();
+        PCEffectEnd(item, NULL, effect);
+    }
+}
+
+/* One vertex of a face-on sprite (0x18 bytes; vertex type 0x51: position, colour, uv). */
+typedef struct pcfaceonvert_s {
+    float x;
+    float y;
+    float z;
+    unsigned int colour;
+    float u;
+    float v;
+} PCFACEONVERT;
+
+/* The sprites' vertices: six for each sprite of a geometry, drawn together (a pool; only the
+ * first is declared). */
+// GLOBAL: BIONICLE 0x3493730
+PCFACEONVERT pc_faceon_verts[1];
+
+/* Sets the effect's diffuse texture from a material's texture id (0: the white texture;
+ * bit 15: one of the material's animated textures). */
+#define SET_DIFFUSE_TEXTURE(fx, mtl)                                                                     \
+    if ((mtl)->tid == 0) {                                                                               \
+        (fx)->SetTexture("textureDiffuse", pc_white_texture);                                            \
+    } else if (((mtl)->tid & 0x8000) == 0) {                                                             \
+        (fx)->SetTexture("textureDiffuse", NuTexGetD3DTexture((mtl)->tid));                              \
+    } else {                                                                                             \
+        (fx)->SetTexture("textureDiffuse", (mtl)->anim_textures[(mtl)->tid & 0x7fff]);                   \
+    }
+
+/* Draws a list of face-on sprite geometries: each sprite is a quad of two triangles facing
+ * the camera, sized by the geometry's mean scale. */
+// FUNCTION: BIONICLE 0x559f20
+extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
+    NUFACEONGEOM *fgeom;
+    NUMTL *mtl;
+    NUMTX mtx;
+    NUMTX face;
+    NUVEC rot;
+    NUVEC pos;
+    ID3DXEffect *effect;
+    unsigned int passes;
+    unsigned int pass;
+    DWORD state_z;
+    DWORD state_alpha;
+    float magsqr;
+    float scale;
+    int nverts;
+    int n;
+    NUFACEON *sprite;
+    PCFACEONVERT *v;
+    float rx, ry, rz;
+    float ux, uy, uz;
+    float vx, vy, vz;
+    float px, py, pz;
+
+    fgeom = (NUFACEONGEOM *)item->unknown_24;
+    mtl = fgeom->mtl;
+    nverts = 0;
+    magsqr = NuVecMagSqr((NUVEC *)((char *)item->unknown_1c + 0x10));
+    mtx = *(NUMTX *)item->unknown_1c;
+    mtx._30 = 0.0f;
+    mtx._31 = 0.0f;
+    mtx._32 = 0.0f;
+    scale = (float)(sqrt((NuVecMagSqr((NUVEC *)item->unknown_1c) + magsqr) * 0.5f)) * 0.5f;
+    if (pc_effects[item->effect].effect != NULL) {
+        PCSetVertexDeclaration(0x14);
+        effect = pc_effects[item->effect].effect;
+        pc_effects[item->effect].Begin(item, NULL);
+        effect->Begin(&passes, 1);
+        if (item->effect != 5 && mtl != NULL) {
+            SET_DIFFUSE_TEXTURE(effect, mtl);
+        }
+        for (pass = 0; pass < passes; pass++) {
+            effect->BeginPass(pass);
+            while (fgeom != NULL) {
+                if (fgeom->mtl != mtl) {
+                    NuTexSetMtl(fgeom->mtl);
+                    NuMtlSetRenderStates(fgeom->mtl);
+                    if (item->effect != 5) {
+                        SET_DIFFUSE_TEXTURE(effect, ((NUFACEONGEOM *)item->unknown_24)->mtl);
+                    }
+                    effect->CommitChanges();
+                    mtl = fgeom->mtl;
+                }
+                sprite = fgeom->faceons;
+                n = fgeom->nfaceons;
+                v = pc_faceon_verts;
+                while (n > 0) {
+                    ux = scale * sprite->width;
+                    vx = scale * sprite->height;
+                    NuVecMtxRotate(&rot, &sprite->pos, &mtx);
+                    pos.x = rot.x + ((NUMTX *)item->unknown_1c)->_30;
+                    pos.y = rot.y + ((NUMTX *)item->unknown_1c)->_31;
+                    pos.z = rot.z + ((NUMTX *)item->unknown_1c)->_32;
+                    NuMtxCalcCheapFaceOn(&face, &pos);
+                    rx = face._00 * ux;
+                    ry = face._01 * ux;
+                    rz = face._02 * ux;
+                    ux = face._10 * vx;
+                    uy = face._11 * vx;
+                    uz = face._12 * vx;
+                    v[0].x = (rot.x - rx) + ux;
+                    v[0].y = (rot.y - ry) + uy;
+                    v[0].z = (rot.z - rz) + uz;
+                    v[0].colour = sprite->colour;
+                    v[0].u = 1.0f;
+                    v[0].v = 0.0f;
+                    v[1].x = (rx - ux) + rot.x;
+                    v[1].y = (ry - uy) + rot.y;
+                    v[1].z = (rz - uz) + rot.z;
+                    v[1].colour = sprite->colour;
+                    v[1].u = 0.0f;
+                    v[1].v = 1.0f;
+                    v[2].x = rot.x + ux + rx;
+                    v[2].y = rot.y + uy + ry;
+                    v[2].z = rot.z + uz + rz;
+                    v[2].colour = sprite->colour;
+                    v[2].u = 0.0f;
+                    v[2].v = 0.0f;
+                    v[3].x = v[0].x;
+                    v[3].y = v[0].y;
+                    v[3].z = v[0].z;
+                    v[3].colour = sprite->colour;
+                    v[3].u = 1.0f;
+                    v[3].v = 0.0f;
+                    v[4].x = rot.x - (ux + rx);
+                    v[4].y = rot.y - (uy + ry);
+                    v[4].z = rot.z - (uz + rz);
+                    v[4].colour = sprite->colour;
+                    v[4].u = 1.0f;
+                    v[4].v = 1.0f;
+                    v[5].x = v[1].x;
+                    v[5].y = v[1].y;
+                    v[5].z = v[1].z;
+                    v[5].colour = sprite->colour;
+                    v[5].u = 0.0f;
+                    v[5].v = 1.0f;
+                    nverts += 6;
+                    v += 6;
+                    sprite++;
+                    n--;
+                }
+                NuMtlSetAlphaTest(mtl);
+                if (mtl->attrib.alpha == 10) {
+                    if (mtl->attrib.atst == 1) {
+                        d3dSetRenderState(15, 1);
+                        d3dSetRenderState(25, 7);
+                        d3dSetRenderState(24, 0x80);
+                    }
+                    d3dGetRenderState(14, &state_z);
+                    d3dSetRenderState(14, 1);
+                    d3dDrawPrimitiveUP(4, nverts / 3, pc_faceon_verts, NuPCVertexSize(0x51));
+                    d3dSetRenderState(14, state_z);
+                } else {
+                    d3dDrawPrimitiveUP(4, nverts / 3, pc_faceon_verts, NuPCVertexSize(0x51));
+                    if (mtl->attrib.alpha != 0 && mtl->attrib.atst != 1) {
+                        d3dGetRenderState(168, &state_alpha);
+                        d3dGetRenderState(14, &state_z);
+                        NuMtlSetAlphaFail(mtl);
+                        d3dDrawPrimitiveUP(4, nverts / 3, pc_faceon_verts, NuPCVertexSize(0x51));
+                        d3dSetRenderState(168, state_alpha);
+                        d3dSetRenderState(14, state_z);
+                    }
+                }
+                nverts = 0;
+                fgeom = fgeom->next;
+            }
+            effect->EndPass();
+        }
+        effect->End();
+        PCEffectEnd(item, NULL, NULL);
+    }
+}
+
+/* The bloom's render targets: the full-size copy of the frame, then each half the size of the
+ * last (texture ids; -1 until the targets are made; name ours). */
+// GLOBAL: BIONICLE 0x616fa0
+extern "C" int pc_bloom_rt[5] = {-1, -1, -1, -1, -1};
+
+/* The blur's texture coordinate offsets and weights (x, y, weight) for the vertical and the
+ * horizontal passes (names ours; the horizontal table ends after its last y: the next float is
+ * pc_bloom_scale_y). */
+// GLOBAL: BIONICLE 0x616fb8
+extern "C" float pc_bloom_offsets_v[4][3] = {{0.0f, -1.5f, 1.0f / 3.0f}, {0.0f, -0.5f, 1.0f / 3.0f}, {0.0f, 0.5f, 1.0f / 6.0f}, {0.0f, 1.5f, 1.0f / 6.0f}};
+
+// GLOBAL: BIONICLE 0x616fe8
+extern "C" float pc_bloom_offsets_h[11] = {-1.5f, 0.0f, 1.0f / 3.0f, -0.5f, 0.0f, 1.0f / 3.0f, 0.5f, 0.0f, 1.0f / 6.0f, 1.5f, 0.0f};
+
+// GLOBAL: BIONICLE 0x617014
+extern "C" float pc_bloom_scale_y = 1.0f;
+
+// GLOBAL: BIONICLE 0x617018
+extern "C" float pc_bloom_scale_x = 1.0f;
+
+/* The vertex declaration of the bloom's quad (name ours). */
+extern "C" {
+// GLOBAL: BIONICLE 0x34b69fc
+void *pc_bloom_vertex_declaration;
+}
+
+/* A vertex of the bloom's full-screen quad: a position, a colour and four texture coordinate
+ * pairs, one for each tap of the blur. */
+typedef struct pcbloomvert_s {
+    float x;
+    float y;
+    float z;
+    unsigned int colour;
+    float uv[4][2];
+} PCBLOOMVERT;
+
+/* Draws the bloom: the frame is copied to the first target and each following one is the
+ * last blurred at half the size (effect 8, TECHNIQUE_CHEAP_BLOOM; with Intel's extreme
+ * graphics it only copies the frame down through the targets with the stretch filter). The
+ * parameter is the high-pass threshold. */
+// FUNCTION: BIONICLE 0x55ade0
+extern "C" void PCRndrBloom(float threshold) {
+    IDirect3DSurface9 *surfaces[5];
+    IDirect3DSurface9 *source;
+    ID3DXEffect *effect;
+    PCBLOOMVERT verts[4];
+    float gaussian0[4];
+    float gaussian1[4];
+    float hipass[4];
+    float weights[4];
+    float ox;
+    float oy;
+    float fx;
+    float fy;
+    float f;
+    unsigned int passes;
+    unsigned int pass;
+    int n;
+    int i;
+    int k;
+
+    ox = 0.0f;
+    oy = 0.0f;
+    d3dSetRenderState(0x89, 0);
+    d3dSetRenderState(8, 3);
+    d3dSetRenderState(15, 0);
+    d3dSetRenderState(7, 0);
+    d3dSetRenderState(0x34, 0);
+    d3dSetRenderState(0x1c, 0);
+    d3dSetRenderState(0x1b, 0);
+    d3dSetRenderState(0x16, 1);
+    d3dSetRenderState(14, 0);
+    if (pc_intel_extreme_graphics != 0) {
+        NudxTx_GetTextureSurface(NuTexGetD3DTexture(pc_bloom_rt[0]), 0, (void **)&surfaces[0]);
+        d3dStretchRect(pc_display.GetBackBuffer(), NULL, surfaces[0], NULL, 2);
+        for (i = 0; i < 4; i++) {
+            NudxTx_GetTextureSurface(NuTexGetD3DTexture(pc_bloom_rt[i + 1]), 0, (void **)&surfaces[i + 1]);
+            d3dStretchRect(surfaces[i], NULL, surfaces[i + 1], NULL, 2);
+        }
+        surfaces[0]->Release();
+        surfaces[1]->Release();
+        surfaces[2]->Release();
+        surfaces[3]->Release();
+        surfaces[4]->Release();
+    } else {
+        d3dSetVertexDeclaration(pc_bloom_vertex_declaration);
+        effect = pc_effects[8].effect;
+        effect->SetTechnique("TECHNIQUE_CHEAP_BLOOM");
+        gaussian0[0] = gaussian0[1] = gaussian0[2] = gaussian0[3] = 1.0f / 6.0f;
+        gaussian1[0] = gaussian1[1] = gaussian1[2] = gaussian1[3] = 1.0f / 3.0f;
+        hipass[0] = hipass[1] = hipass[2] = 0.0f;
+        hipass[3] = 1.0f;
+        pc_effects[8].SetVector(PCFX_GAUSSIAN0, gaussian0);
+        pc_effects[8].SetVector(PCFX_GAUSSIAN1, gaussian1);
+        pc_effects[8].SetVector(PCFX_HIPASS, hipass);
+        NudxTx_GetTextureSurface(NuTexGetD3DTexture(pc_bloom_rt[0]), 0, (void **)&source);
+        d3dStretchRect(pc_display.GetBackBuffer(), NULL, source, NULL, 2);
+        weights[0] = 1.0f;
+        weights[1] = 1.2f;
+        weights[2] = 1.3f;
+        weights[3] = 1.4f;
+        for (i = 0; i < 4; i++) {
+            effect->SetTexture("textureDiffuse", NuTexGetD3DTexture(pc_bloom_rt[i]));
+            if (i == 0) {
+                hipass[0] = hipass[1] = hipass[2] = threshold;
+                hipass[3] = 0.0f;
+                f = 1.0f;
+            } else {
+                if (i == 1) {
+                    if (threshold > 0.0f && threshold < 1.0f) {
+                        f = 1.0f / (1.0f - threshold);
+                    }
+                    hipass[0] = hipass[1] = hipass[2] = 0.0f;
+                }
+                f = f;
+            }
+            gaussian0[0] = gaussian0[1] = gaussian0[2] = gaussian0[3] = (1.0f / 6.0f) * (f * weights[i]);
+            gaussian1[0] = gaussian1[1] = gaussian1[2] = gaussian1[3] = (f * weights[i]) * (1.0f / 3.0f);
+            pc_effects[8].SetVector(PCFX_GAUSSIAN0, gaussian0);
+            pc_effects[8].SetVector(PCFX_GAUSSIAN1, gaussian1);
+            pc_effects[8].SetVector(PCFX_HIPASS, hipass);
+            verts[0].x = -1.0f;
+            verts[0].y = 1.0f;
+            verts[0].z = 1.0f;
+            verts[1].x = 1.0f;
+            verts[1].y = 1.0f;
+            verts[1].z = 1.0f;
+            verts[2].x = -1.0f;
+            verts[2].y = -1.0f;
+            verts[2].z = 1.0f;
+            verts[3].x = 1.0f;
+            verts[3].y = -1.0f;
+            verts[3].z = 1.0f;
+            if (i == 0) {
+                n = 1;
+            } else {
+                n = 2 << (i - 1);
+            }
+            fx = (1.0f / (512.0f / (float)n)) * pc_bloom_scale_x;
+            fx = fx + fx;
+            if (i == 0) {
+                n = 1;
+            } else {
+                n = 2 << (i - 1);
+            }
+            fy = (1.0f / (512.0f / (float)n)) * pc_bloom_scale_y;
+            fy = fy + fy;
+            for (k = 0; k < 4; k++) {
+                if (i < 4) {
+                    if (i % 2 == 0) {
+                        ox = fx * pc_bloom_offsets_h[k * 3];
+                        oy = fy * pc_bloom_offsets_h[k * 3 + 1];
+                    } else {
+                        ox = fx * pc_bloom_offsets_v[k][0];
+                        oy = fy * pc_bloom_offsets_v[k][1];
+                    }
+                }
+                verts[0].uv[k][0] = ox;
+                verts[0].uv[k][1] = oy;
+                verts[1].uv[k][0] = ox + 1.0f;
+                verts[3].uv[k][0] = ox + 1.0f;
+                verts[1].uv[k][1] = oy;
+                verts[2].uv[k][0] = ox;
+                verts[2].uv[k][1] = oy + 1.0f;
+                verts[3].uv[k][1] = oy + 1.0f;
+                verts[k].colour = 0xff000000;
+            }
+            NuRndrBeginScene(pc_bloom_rt[i + 1]);
+            d3dClear(0, NULL, 1, 0xff000000, 1.0f, 0);
+            if (effect->Begin(&passes, 1) == 0) {
+                for (pass = 0; pass < passes; pass++) {
+                    effect->BeginPass(pass);
+                    d3dDrawPrimitiveUP(5, 2, verts, 0x30);
+                    effect->EndPass();
+                }
+                effect->End();
+            }
+            NuRndrEndScene();
+        }
+        source->Release();
+    }
+    d3dSetRenderTarget(0, PCGetBackBuffer());
 }
