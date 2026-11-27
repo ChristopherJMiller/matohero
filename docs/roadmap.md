@@ -161,7 +161,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    slot-only pair: register renaming ran first); finisher pass 4 on its new "at most 3 real
    differences" list (47): `EdRefRigid::GetMemberData`, `GUIWindow::~GUIWindow` exact,
    `GUIMaker::~GUIMaker` 85% to 92%; the rest are linker/vtable folds (item 1's proposal), the
-   known families, or register/slot choices.
+   known families, or register/slot choices. Slot pass (40 slot-heavy functions, ~20
+   reached): `EdSpecialObjectControl::Process`, `EdSpecialObjectNameControl::Process` effective,
+   `PCRndrDrawItemSkin` 77% to 93%, `UpdateParts` 87% to 97%, `BezierLineLength` 78% to 92%,
+   `UpdateTargVel` 80% to 87%: every gain came from the set of locals and temporaries (a
+   missing `VuVec` temporary, a merged or extra local), none from declaration order.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
