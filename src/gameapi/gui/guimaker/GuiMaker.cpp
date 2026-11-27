@@ -2282,13 +2282,16 @@ GUIWindow *GUIMaker::CloneWindow(GUIWindow *template_window) {
 
         if (link != NULL) {
             /* The original never advances `link`: it clones the first child until the pools run dry. */
-            for (;;) {
+            while (link != NULL) {
                 newch = CloneWindow(link);
                 if (newch == NULL) {
                     break;
                 }
                 newch->parent = w;
                 w->childList.Append(newch);
+            }
+            if (link == NULL && !abort) {
+                goto done;
             }
         } else if (!abort) {
             goto done;

@@ -453,22 +453,20 @@ void AiLocatorGroup::AddLocators(AISYS_s *aisys, char *Name) {
 
 // FUNCTION: BIONICLE 0x43b5c0
 int AiLocatorGroupSys::GetLocatorGroupId(char *Name) {
-    int i = 0;
+    int i;
     int j;
-    LOCATORGROUPDEF *def = LocatorGroupDefs;
+    LOCATORGROUPDEF *def;
 
-    while (def->names != NULL) {
+    for (i = 0; (def = &LocatorGroupDefs[i])->names != NULL; i++) {
         j = 0;
         if (def->names[0] != NULL) {
             do {
                 if (NuStrICmp(def->names[j], Name) == 0) {
-                    return def->id;
+                    return LocatorGroupDefs[i].id;
                 }
                 j++;
             } while (def->names[j] != NULL);
         }
-        i++;
-        def = &LocatorGroupDefs[i];
     }
     return -1;
 }

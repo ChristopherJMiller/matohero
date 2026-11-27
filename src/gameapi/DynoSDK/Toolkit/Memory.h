@@ -72,6 +72,14 @@ struct Memory {
 #endif
 
 struct DynoMemBase {
+#ifdef DYNO_INLINE_NEW
+    /* `new (0) T`: the same allocation, always expanded in place. DynoScene::CreateBox,
+     * CreateSphere and CreateEllipseY expand `RigidBody`'s; a file-wide `__forceinline`
+     * would also inline the `new`s of LoadTerrainFromGscene and LoadPlatforms. */
+    __forceinline static void *operator new(size_t size, int) {
+        return Memory::Alloc(size);
+    }
+#endif
     // FUNCTION: BIONICLE 0x5995d0
     DYNO_NEW_ATTR static void *operator new(size_t size) {
         return Memory::Alloc(size);
@@ -82,6 +90,11 @@ template <class T> struct DynoMem : DynoMemBase {
     static void operator delete(void *p) {
         Memory::Free(p, sizeof(T));
     }
+#ifdef DYNO_INLINE_NEW
+    static void operator delete(void *p, int) {
+        Memory::Free(p, sizeof(T));
+    }
+#endif
 };
 
 #endif

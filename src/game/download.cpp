@@ -1758,6 +1758,9 @@ void ToyResidentManager::toyMoveHit() {
     case 8:
         SetBodyAnim(0x58, 0);
         return;
+    case 12:
+        SetBodyAnim(0x60, 0);
+        return;
     case 9:
         SetBodyAnim(0x5a, 0);
         return;
@@ -1767,9 +1770,6 @@ void ToyResidentManager::toyMoveHit() {
     case 11:
         SetBodyAnim(0x5e, 0);
         break;
-    case 12:
-        SetBodyAnim(0x60, 0);
-        return;
     }
 }
 
@@ -1778,6 +1778,22 @@ void ToyResidentManager::ProcessCharAnim(gamepad_s *GamePad) {
     switch (Anim_State) {
     case 0:
         toyMoveIdle();
+        return;
+    case 8:
+    case 9:
+    case 10:
+    case 11:
+    case 12:
+        toyMoveHit();
+        return;
+    case 0x16:
+        toyMoveJump();
+        return;
+    case 13:
+    case 14:
+    case 15:
+    case 16:
+        toyMoveRecoil();
         return;
     case 1:
     case 2:
@@ -1791,24 +1807,8 @@ void ToyResidentManager::ProcessCharAnim(gamepad_s *GamePad) {
     case 0x14:
         toyMoveRun();
         return;
-    case 8:
-    case 9:
-    case 10:
-    case 11:
-    case 12:
-        toyMoveHit();
-        return;
-    case 13:
-    case 14:
-    case 15:
-    case 16:
-        toyMoveRecoil();
-        return;
-    case 0x15:
-        toyMoveLand();
-        return;
-    case 0x16:
-        toyMoveJump();
+    case 0x19:
+        toyMoveJumpToJumpIdle();
         return;
     case 0x17:
         toyMoveJumpIdle();
@@ -1816,11 +1816,23 @@ void ToyResidentManager::ProcessCharAnim(gamepad_s *GamePad) {
     case 0x18:
         toyMoveJumpIdleToLand();
         return;
-    case 0x19:
-        toyMoveJumpToJumpIdle();
-        return;
     case 0x1a:
         toyMoveVortexJump();
+        return;
+    case 0x28:
+        toyMoveHero();
+        return;
+    case 0x21:
+    case 0x22:
+    case 0x23:
+    case 0x24:
+    case 0x25:
+    case 0x26:
+    case 0x27:
+        toyMoveConstract();
+        return;
+    case 0x15:
+        toyMoveLand();
         return;
     case 0x1b:
         toyMoveDead();
@@ -1834,18 +1846,6 @@ void ToyResidentManager::ProcessCharAnim(gamepad_s *GamePad) {
     case 0x1e:
         toyMoveDizzyFrom();
         break;
-    case 0x21:
-    case 0x22:
-    case 0x23:
-    case 0x24:
-    case 0x25:
-    case 0x26:
-    case 0x27:
-        toyMoveConstract();
-        return;
-    case 0x28:
-        toyMoveHero();
-        return;
     }
 }
 
@@ -1932,57 +1932,55 @@ void CharacterResidentManager::ProcessEvenWhenPaused(NUPAD **Pad) {
     if (DAT_005fa70c != -1) {
         RequestArea = DAT_005fa70c;
     }
-    if (CurrentArea == RequestArea && AllDone != 0) {
-        ProcessDebugStuff(Pad);
-        return;
-    }
-    if (CurrentArea != RequestArea && CurrentArea != -1 && TheDownloadManager->BGLoadTimer == 0
-        && TheDownloadManager->BGProc == NULL && TheDownloadManager->BGInfo.BGAction == 0) {
-        UpdateMenu = 1;
-        Blocked = 0;
-        for (i = 0; i < CData.m_NumCData; i++) {
-            c = CData.m_CData[i];
-            if (CD_LOADTYPE(c) == 2) {
-                if (SafeCharBaseCloseCharDef(c->CharDef) == 0) {
-                    CD_LOADTYPE(CData.m_CData[i]) = 0;
-                } else {
-                    Blocked = 1;
+    if (CurrentArea != RequestArea || AllDone == 0) {
+        if (CurrentArea != RequestArea && CurrentArea != -1 && TheDownloadManager->BGLoadTimer == 0
+            && TheDownloadManager->BGProc == NULL && TheDownloadManager->BGInfo.BGAction == 0) {
+            UpdateMenu = 1;
+            Blocked = 0;
+            for (i = 0; i < CData.m_NumCData; i++) {
+                c = CData.m_CData[i];
+                if (CD_LOADTYPE(c) == 2) {
+                    if (SafeCharBaseCloseCharDef(c->CharDef) == 0) {
+                        CD_LOADTYPE(CData.m_CData[i]) = 0;
+                    } else {
+                        Blocked = 1;
+                    }
+                } else if (CD_LOADTYPE(c) == 1) {
+                    CD_LOADTYPE(c) = 0;
                 }
-            } else if (CD_LOADTYPE(c) == 1) {
-                CD_LOADTYPE(c) = 0;
+            }
+            if (Blocked == 0) {
+                BufferPntr = BufferStart;
+                CurrentArea = -1;
             }
         }
-        if (Blocked == 0) {
-            BufferPntr = BufferStart;
-            CurrentArea = -1;
-        }
-    }
-    if (CurrentArea == -1 && RequestArea != -1) {
-        Start = CURLEV->CharAreaStart[RequestArea];
-        End = CURLEV->CharAreaStart[RequestArea + 1];
-        p = &CURLEV->LevelChars[Start];
-        for (; Start < End; Start++) {
-            c = *p;
-            if (c != NULL && c->CharDef != NULL && CD_LOADTYPE(c) == 0) {
-                CD_LOADTYPE(c) = 1;
+        if (CurrentArea == -1 && RequestArea != -1) {
+            Start = CURLEV->CharAreaStart[RequestArea];
+            End = CURLEV->CharAreaStart[RequestArea + 1];
+            p = &CURLEV->LevelChars[Start];
+            for (; Start < End; Start++) {
+                c = *p;
+                if (c != NULL && c->CharDef != NULL && CD_LOADTYPE(c) == 0) {
+                    CD_LOADTYPE(c) = 1;
+                }
+                p++;
             }
-            p++;
+            AllDone = 0;
+            CurrentArea = RequestArea;
         }
-        AllDone = 0;
-        CurrentArea = RequestArea;
-    }
-    if (TheDownloadManager->BGLoadTimer == 0 && TheDownloadManager->BGProc == NULL
-        && TheDownloadManager->BGInfo.BGAction == 0 && AllDone == 0) {
-        AllDone = 1;
-        for (i = 0; i < CData.m_NumCData; i++) {
-            if (CD_LOADTYPE(CData.m_CData[i]) == 1) {
-                Info.Func = DownloadManager::BGPostRequestCallback;
-                Info.BGAction = 5;
-                Info.BGParamA = (int)CData.m_CData[i];
-                Info.BGParamB = 0;
-                TheDownloadManager->BGPostRequest(0, &Info);
-                AllDone = 0;
-                break;
+        if (TheDownloadManager->BGLoadTimer == 0 && TheDownloadManager->BGProc == NULL
+            && TheDownloadManager->BGInfo.BGAction == 0 && AllDone == 0) {
+            AllDone = 1;
+            for (i = 0; i < CData.m_NumCData; i++) {
+                if (CD_LOADTYPE(CData.m_CData[i]) == 1) {
+                    Info.BGParamA = (int)CData.m_CData[i];
+                    Info.BGAction = 5;
+                    Info.BGParamB = 0;
+                    Info.Func = DownloadManager::BGPostRequestCallback;
+                    TheDownloadManager->BGPostRequest(0, &Info);
+                    AllDone = 0;
+                    break;
+                }
             }
         }
     }

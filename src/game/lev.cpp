@@ -2400,6 +2400,7 @@ void xShootableCollRadiusVec(NUFPAR *Fp) {
     temp0.x = NuFParGetFloat(Fp);
     temp0.y = NuFParGetFloat(Fp);
     temp0.z = NuFParGetFloat(Fp);
+    temp0.w = 1.0f;
     ShootableInit->UseCollRadiusVec = 1;
     ShootableInit->CollRadiusVec = temp0;
 }

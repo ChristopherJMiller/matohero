@@ -31,12 +31,12 @@ void Collider::SetMinMax(VuVec &Min, VuVec &Max) {
         for (int i = 0; i < 3; i++) {
             int MinIndex = PointIndex[i][0];
             int MaxIndex = PointIndex[i][1];
-            if (lo[i] <= Scene->PointList[i].Points[MaxIndex].Pos) {
-                Scene->PointList[i].MovePoint(MinIndex, lo[i], 0);
+            if (lo[i] > Scene->PointList[i].Points[MaxIndex].Pos) {
                 Scene->PointList[i].MovePoint(MaxIndex, hi[i], 1);
+                Scene->PointList[i].MovePoint(MinIndex, lo[i], 0);
             } else {
-                Scene->PointList[i].MovePoint(MaxIndex, hi[i], 1);
                 Scene->PointList[i].MovePoint(MinIndex, lo[i], 0);
+                Scene->PointList[i].MovePoint(MaxIndex, hi[i], 1);
             }
         }
     }

@@ -945,7 +945,9 @@ void Creature::UpdateJump() {
     int anim;
 
     if (CPad.jump != 0) {
-        *(NUVEC *)&pos = ai_movep;
+        pos.x = ai_movep.x;
+        pos.y = ai_movep.y;
+        pos.z = ai_movep.z;
         pos.w = 1.0f;
         DrawDebugSphere3(&pos, 3.0f, NuRandInt(), 0, 2, 2500.0f);
         MoveDirection = GetMoveDirection2D(CPad.movedir, CPad.speed);
@@ -1991,12 +1993,10 @@ int Creature::DefaultMoveAnim() {
         }
         if (*(short *)((char *)this + 0x836) < 0 && TurnWithoutAnim == 0) {
             anim = 0xf;
-        } else if (anim == -1) {
-            return anim;
         }
         break;
     }
-    if (cdata->Anims[AnimSet][anim] != -1) {
+    if (anim == -1 || cdata->Anims[AnimSet][anim] != -1) {
         return anim;
     }
     return (cdata->Anims[AnimSet][2] != -1) + 1;

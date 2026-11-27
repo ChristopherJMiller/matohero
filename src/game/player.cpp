@@ -551,18 +551,28 @@ int FPSPlayer::CanIFireYet() {
     }
     Level = TheProfile.GetToaWeaponLevel(CurrentCharacterSlot);
     switch (CurrentCharacterSlot) {
-    case 0:
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    default:
-        Result = 1;
-        break;
     case 5:
         if (Level != 0 || TheDownloadManager->Weapon.AnimState[5] == 0) {
             Result = 1;
         }
+        break;
+    case 0:
+        Result = 1;
+        break;
+    case 1:
+        Result = 1;
+        break;
+    case 2:
+        Result = 1;
+        break;
+    case 3:
+        Result = 1;
+        break;
+    case 4:
+        Result = 1;
+        break;
+    default:
+        Result = 1;
         break;
     }
     return Result;

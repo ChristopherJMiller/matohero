@@ -9,6 +9,7 @@ extern "C" {
 #include <math.h>
 /* CreateBox and CreateSphere call the geoms' constructors out of line. */
 #define DYNO_CTOR_ATTR __declspec(noinline)
+#define DYNO_INLINE_NEW
 #include "Engine/DynoScene.h"
 #include "Contact/Manifold.h"
 #include "Joints/Constraint.h"
@@ -519,7 +520,10 @@ RigidBody *DynoScene::CreateBox(float Mass, VuVec &Extents) {
     if (G) {
         RigidMass *M = new RigidMass(Mass, Extents);
         if (M) {
-            return new RigidBody(M, G);
+            RigidBody *B = new (0) RigidBody(M, G);
+            if (B) {
+                return B;
+            }
         }
     }
     return 0;
@@ -531,7 +535,10 @@ RigidBody *DynoScene::CreateSphere(float Mass, float Radius) {
     if (G) {
         RigidMass *M = new RigidMass(Mass, Radius);
         if (M) {
-            return new RigidBody(M, G);
+            RigidBody *B = new (0) RigidBody(M, G);
+            if (B) {
+                return B;
+            }
         }
     }
     return 0;
@@ -543,7 +550,10 @@ RigidBody *DynoScene::CreateEllipseY(float Mass, float Radius, float YScale) {
     if (G) {
         RigidMass *M = new RigidMass(Mass, Radius);
         if (M) {
-            return new RigidBody(M, (Geom *)G);
+            RigidBody *B = new (0) RigidBody(M, (Geom *)G);
+            if (B) {
+                return B;
+            }
         }
     }
     return 0;

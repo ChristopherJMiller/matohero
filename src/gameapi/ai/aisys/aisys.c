@@ -3666,26 +3666,24 @@ void AIMoveInstruction(AIPACKET *ai, NUVEC *p, float r, AIPATHINFO *pathinfo, in
 
     group = ai->group;
     if (group != NULL && group->in_formation) {
-        if (mode == 1) {
+        switch (mode) {
+        case 1:
             if (group->leader == ai->apiobj) {
                 FormationMove(group, RowMoveTowards);
-                AIFormationFollow(ai);
-                return;
             }
-        } else if (mode == 4) {
+            AIFormationFollow(ai);
+            return;
+        case 4:
             if (group->leader == ai->apiobj) {
                 FormationMove(group, RowMoveWander);
             }
-        } else {
-            if (mode == 5) {
-                mode = 1;
-            }
-            goto move;
+            AIFormationFollow(ai);
+            return;
+        case 5:
+            mode = 1;
+            break;
         }
-        AIFormationFollow(ai);
-        return;
     }
-move:
     if (p != NULL) {
         ai->dest_pos = *p;
     }

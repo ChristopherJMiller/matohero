@@ -625,12 +625,10 @@ static void *Condition_CSLocatorDistInit(AISYS *aisys, char *arg) {
 static float Condition_CSLocatorDist(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     CutSceneController *ctrl = (CutSceneController *)varg;
     Creature *cr;
-    VuVec Pos;
-    VuVec Pos2;
 
     if (ctrl != NULL && ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && ctrl->AIQueryLocIx != -1) {
-        Pos = VuVec(&ctrl->AIQueryMtx.m[3][0]);
-        Pos2 = VuVec(&cr->ApiPos.x);
+        VuVec Pos(&ctrl->AIQueryMtx.m[3][0]);
+        VuVec Pos2(&cr->ApiPos.x);
         DrawDebugSphere3(&Pos, 1.0f, 0xff80, 0, 2, 2500.0f);
         DrawDebugSphere3(&Pos2, 1.0f, 0x80ff, 0, 2, 2500.0f);
         NuVecDist(&cr->ApiPos, (NUVEC *)&ctrl->AIQueryMtx.m[3][0], NULL);

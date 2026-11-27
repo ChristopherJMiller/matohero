@@ -718,9 +718,14 @@ static void eduicbItemTextPickDestroy(EDUIMENU *m, EDUIITEM *i) {
 void eduiItemTextPickSetFmt(EDUIITEM *i, char *fmt) {
     EDUIITEM_TEXTPICK *tp;
 
+    char *cur;
+    int fl;
+
     tp = (EDUIITEM_TEXTPICK *)i;
-    if (tp->fmt != NULL) {
-        if (NuStrLen(tp->fmt) < NuStrLen(fmt)) {
+    cur = tp->fmt;
+    if (cur != NULL) {
+        fl = NuStrLen(fmt);
+        if (NuStrLen(cur) < fl) {
             NuMemFreeAt(tp->fmt, 1479);
             tp->fmt = (char *)NuMemAllocAt(NuStrLen(fmt) + 1, 1480);
         }
@@ -1397,10 +1402,14 @@ void eduiItemSliderSetValEx(EDUIITEM *i, float val, int show, int cb) {
 // FUNCTION: BIONICLE 0x4f9f60
 void eduiItemSliderSetFmt(EDUIITEM *i, char *fmt) {
     EDUIITEM_SLIDER *s;
+    char *cur;
+    int fl;
 
     s = (EDUIITEM_SLIDER *)i;
-    if (s->fmt != NULL) {
-        if (NuStrLen(s->fmt) < NuStrLen(fmt)) {
+    cur = s->fmt;
+    if (cur != NULL) {
+        fl = NuStrLen(fmt);
+        if (NuStrLen(cur) < fl) {
             NuMemFreeAt(s->fmt, 3924);
             s->fmt = (char *)NuMemAllocAt(NuStrLen(fmt) + 1, 3925);
         }
