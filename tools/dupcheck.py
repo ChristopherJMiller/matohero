@@ -87,7 +87,7 @@ def annotations(files, alerts=None):
             # Functions without a name in the marker are named by their whole first line.
             # One defined through a signature macro (`ACT(SetState) {`) is named by the
             # macro and its argument.
-            m = re.search(r"([\w:~]+)\s*\(\s*(\w*)", s.name)
+            m = re.search(r"([\w:~]+)\s*\(\s*(\w*)", re.sub(r"__declspec\s*\([^)]*\)", "", s.name))
             name = m.group(1) if m and s.type.name in ("FUNCTION", "STUB") else s.name
             if m and name == m.group(1) and name.isupper() and m.group(2):
                 name = f"{name}({m.group(2)})"

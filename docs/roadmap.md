@@ -3109,6 +3109,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Low-match triage, small functions under 60% (a Sonnet worker; ~70 of 213 worked; the
+      rest register noise or several changes deep): 6 exact: `FindSpecialRooms`,
+      `CreateObject<EdShootable>`, `FrontEnd::ExitAllZones`, `UpdateTheMaskGivenChoice`,
+      `ShaderCompilerParser::ClearIncludes`, `GUI_GetSelectedLevelName`. Raised: `MtxAdd`
+      2% to 99% (parameter order `(Out, A, B)`), `VuMtxAt::SetIdentityAt` 8% to 63% (a method,
+      not a constructor), `CutSceneManager::ScenePresent` 60% to 81% (a thiscall member;
+      `LoadScenes` 33% to 60%), `VuVecDotXZNormFirst` to effective, `DebrisWrapPosition` 54%
+      to 91%, `Action_SetInvulnerable` 57% to 76% (run with `--also`: 94 calls),
+      `GameProgressList::InsertBefore` 31% to 65%, `GenSplineFind` 51% to 73%, `RenderPoint`
+      24% to 53%. Open: `DynoScene::CreateBox`/`CreateSphere`/`CreateEllipseY` (the original
+      inlines `RigidBody`'s `new` and constructor; a file-wide `__forceinline` broke
+      `LoadTerrainFromGscene`/`LoadPlatforms`: needs a per-function form),
+      `NuDatFileLoadBuffer` (calls `NuDatFileSeek` out of line, which is `__inline` in
+      nufile.c), `Creature::GetFootMtx`, `Profile::ActionPendingBionicleLevel` (`rep movsb`).
 - [ ] Near-miss pass 4 over 89-95% (a Sonnet worker; ~90 of 134 diffed, 89-93%): exact or
       effective: `Rahkshi_`/`Vorahk_`/`Lerahk_`/`Brutaka_`/`Nidhiki_AttackOpponent` (write
       `1 << AttackMode`, not `1 << (AttackMode & 31)`: closes the boss pass's open item),

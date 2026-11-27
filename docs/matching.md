@@ -216,6 +216,19 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A "constructor" that doesn't return `this` in `eax` is a plain method**
+  (`VuMtxAt::SetIdentityAt` 8% to 63%). **A callee called with `mov ecx, this` and stack
+  arguments is a member of the caller's class**, whatever its name (`ScenePresent`).
+- **A static with register arguments may take only some in registers: try the parameter
+  orders** (`MtxAdd`, 2% to 99% as `(Out, A, B)`).
+- **`goto done` to a shared tail merges more than the original; nested ifs ending in the
+  common statement match** (`GUI_GetSelectedLevelName` 59% to exact).
+- **Clearing a vector without an EH frame is `v.~vector()`; `swap` with a named empty local
+  adds one** (`ShaderCompilerParser::ClearIncludes`).
+- **`VuVec a = *p;` (copy-construct) schedules the copy like the original's struct copy;
+  `a = *p;` goes through our `operator=`** (`VuVecDotXZNormFirst` 48% to 94%).
+- **`#pragma optimize("p", on)` reproduces int-to-float rounding through a float temp in
+  nu2api/gamelib too** (`DebrisWrapPosition` 54% to 91%).
 - **`1 << (x & 31)` emits an extra `and ecx, 0x1f`: write `1 << x`** (five bosses'
   `*_AttackOpponent`, 91-92% to exact; the mask also moved a store).
 - **Keep a C file's file-local globals `static`**: un-static'ing vfx_ed.c's `editing_key` and
