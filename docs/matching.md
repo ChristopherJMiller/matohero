@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A function with a `/GS` cookie (a used `char` array) loads every register parameter in the
+  prologue; without one, MSVC sinks the load to the parameter's first use** (the exact
+  `NuFParGetOptionalFloat`). Check for `xor eax, esp` before chasing an "early load"; copy
+  locals, `register`, `const`, dead locals and block wrappers don't move it
+  (`ShaderGenWriteHeader`).
+- `llvm-objdump` stops decoding msvctest objects at their `.lf` symbol: disassemble the
+  `.text` section with capstone instead.
 - **A conditional jump to a shared `ret` goes to the LAST `ret` copy for every source form and
   every optimisation flag set tried** (30+ forms, nine flag sets; the five boss
   `*_ProcessConstraction`, `SoundQueue::GetStatus`); only a tail call ending the last block

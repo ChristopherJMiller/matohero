@@ -82,9 +82,16 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    unit tried 30+ source forms and I tried nine optimisation-flag sets on its minimal
    reproduction (`/O1`, `/O2`, `/Ox`, `/Os`, `/Og`-style, `/Op`, `/Oy-`): MSVC 7.1 sends the
    jump to the last `ret` every time, and 84 functions in our build do the same; only a
-   tail call ending the else flips it. Don't spend more passes on it);
-   a parameter loaded early into a register (`ShaderGenWriteHeader`/`WriteVertexShader`
-   99.8%, `FileLoadSingleEffectType`, the `*_TauntOpponent`s); which constant (0 or -1) MSVC
+   tail call ending the else flips it. Don't spend more passes on it); a parameter loaded
+   early into a register (researched 2026-11-27, unresolved: MSVC sinks a register
+   parameter's load to its first use unless the function has a `/GS` cookie or uses the
+   parameter before the first call; the original `ShaderGenWriteHeader`/`WriteVertexShader`
+   load both parameters in the prologue with no cookie; 30+ source forms didn't move ours.
+   `FileLoadSingleEffectType` has a cookie but ours still loads `version` late. The
+   `*_TauntOpponent`s are a different thing: `CurrentBoss->CharInst` is loaded before the
+   pushes in the original, which our minimal tests only give when the value has a second
+   use before the call);
+   which constant (0 or -1) MSVC
    hoists into a register; deferred `add esp` placement; float sum term order (MSVC
    canonicalises flat sums: only the tree shape steers it); a rotation of the same variables
    among ebx/esi/edi/ebp that declaration order doesn't move.
