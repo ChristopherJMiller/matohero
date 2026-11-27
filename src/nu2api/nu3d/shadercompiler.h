@@ -315,7 +315,7 @@ struct ShaderCompilerBase {
     virtual void Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, ShaderCompilerDictionary *definitions);
     const char *CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *filter, int *length);
     bool LoadFile(const char *data, int length);
-    ShaderNode *ParseFile(const char *data, int length, int offset, ShaderCompilerBufferAllocator *buffer, VirtualStackAllocator *arena);
+    ShaderNode *ParseFile(const char *data, int length, ShaderCompilerBufferAllocator *buffer, int offset, VirtualStackAllocator *arena);
     int CompileToBuffer(const char *source, int length, int a, int b);
 };
 

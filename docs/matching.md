@@ -216,6 +216,13 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **"Effective" can hide a swapped argument order**: reccmp calls a function effective when
+  only its instruction order differs, and a permuted push sequence is just that. Our
+  `ShaderCompilerBase::LoadFile` pushed `ParseFile`'s 3rd and 4th arguments the other way
+  round from the original (our `ParseFile` was declared with them swapped). In our build it
+  was consistent; hooked against the original `ParseFile`, it crashed the game at boot.
+  When a call's pushes differ in order, check the callee's parameter order before calling
+  the caller effective.
 - **A float copied through an early-loaded GPR (`mov esi, [g]` ... `mov [dst], esi`) is a
   punned int local**; a float local gives `fld`/`fstp` (`NuRndrGetShadowCamera`).
 - **A consistent 4-byte field-offset shift at every use is the neighbouring field**

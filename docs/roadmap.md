@@ -3076,6 +3076,21 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `add esp, 4; ret` in the original but `pop ecx; ret` in ours (`NuVecDist`,
       `NuVecXZDist`, `NuPowFast`); `GjkFacet`'s swapped sum operands. Not reached: below ~91%.
 
+- [ ] PC layer part 5 (a Sonnet worker): 48 exact across six new nu3d/pc files:
+      nushadermanager.cpp (ShaderCompilerBase/ShaderCompilerHLSLPc/ShaderManagerHLSLPc with
+      VTABLE `0x5ef764`/`0x5ef780`/`0x5ef800`; shadercompiler.h), shader_compiler.cpp,
+      shader_hlsl.cpp (`Prepare`, `Configure`, `Build`), shader_dictionary.cpp,
+      shader_parser.cpp, shader_lexical.cpp; `NuShaderObjectKeyGenerate4` exact,
+      `Generate3` 14% (an `and esp, -8` frame the original lacks). The merge crashed the game
+      at boot (a read of 0x5008 in `ParseFile` `0x58e330`): `ParseFile` was declared with its
+      3rd and 4th parameters swapped, so our `LoadFile` passed `0x5000` where the original
+      reads a pointer. reccmp had rated `LoadFile` "effective" (only the push order differed),
+      so the hook ran it against the original `ParseFile`. Bisected with `--skip` in four runs;
+      fixed (`LoadFile` exact now). Left: `Configure` `0x58e9f0` (2946), `ParseDeclaration`
+      `0x592700` (2255), `ParseExpression` `0x592240`, `LoadInclude` `0x593840`,
+      `CompileToBuffer` `0x591410` (stubs), the STL helpers `0x592510`-`0x5935b0`; the
+      filter view's four flag readers (33-76%).
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and

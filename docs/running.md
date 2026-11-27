@@ -89,7 +89,9 @@ anyway, to check that written-but-mismatching code works in the game. The trace 
 calls that come in from the exe, so a function called from other hooked code shows 0 even
 when it runs. Bisect a broken `--also` run the same way as a broken hook: hook halves of the
 list (2026-11-26: `FPSPlayer::Terrain`, found in three runs, restored a whole matrix where
-the original restores three rows).
+the original restores three rows). A crash in the default hook set after a merge is
+bisected the same way with `--skip` (2026-11-26: `ShaderCompilerBase` in four runs; an
+"effective" caller pushing a mismatching callee's arguments in the wrong order).
 
 **Finding a function that breaks the game:** bisect with `tools/hook.py --skip`. A skipped
 function is unbound in the DLL as well, so the DLL's own callers use the exe's copy. Two

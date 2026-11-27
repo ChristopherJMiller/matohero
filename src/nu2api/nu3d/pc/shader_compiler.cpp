@@ -13,7 +13,7 @@ ShaderCompilerBase::ShaderCompilerBase(VirtualStackAllocator &arena, bool owns, 
 }
 
 // FUNCTION: BIONICLE 0x58e330
-ShaderNode *ShaderCompilerBase::ParseFile(const char *data, int length, int offset, ShaderCompilerBufferAllocator *buffer, VirtualStackAllocator *arena) {
+ShaderNode *ShaderCompilerBase::ParseFile(const char *data, int length, ShaderCompilerBufferAllocator *buffer, int offset, VirtualStackAllocator *arena) {
     ShaderNode *nodes;
     int i;
 
@@ -42,7 +42,7 @@ ShaderNode *ShaderCompilerBase::ParseFile(const char *data, int length, int offs
 /* Parses the shader source once, at start-up. */
 // FUNCTION: BIONICLE 0x58e9b0
 bool ShaderCompilerBase::LoadFile(const char *data, int length) {
-    ShaderNode *nodes = ParseFile(data, length, 0x5000, &out, &stack);
+    ShaderNode *nodes = ParseFile(data, length, &out, 0x5000, &stack);
 
     unknown_20c = (int)nodes;
     return nodes != NULL;
