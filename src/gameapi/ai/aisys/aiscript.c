@@ -2262,7 +2262,7 @@ ACT(FaceOpponent) {
     float maxtime = 0.0f;
     NUVEC dp;
     char *c;
-    int i = 0;
+    int i;
     APIOBJECT *opp;
 
     if (ai == NULL) {
@@ -2270,6 +2270,7 @@ ACT(FaceOpponent) {
     }
     if (init) {
         processor->action_data1 = 0;
+        i = 0;
         if (nparams > 0) {
             do {
                 if ((c = NuStrIStr(params[i], "mintime")) != NULL) {

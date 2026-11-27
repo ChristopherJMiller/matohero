@@ -713,10 +713,11 @@ void RadarMap::BGLoadMapSegment(int id, RADARMEMSLOT *Slot) {
     int FileColIdent;
 
     Slot->CurrentIdent = id;
-    Row = id - id / 1000 * 1000 - 500;
+    Column = id / 1000;
+    Row = id - Column * 1000 - 500;
     Slot->DebugRow = Row;
     FileRowIdent = abs(Row);
-    Column = id / 1000 - 500;
+    Column -= 500;
     Slot->DebugCol = Column;
     FileColIdent = abs(Column);
     sprintf(FileName, "%s", BaseMapPath);

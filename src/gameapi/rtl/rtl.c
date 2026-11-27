@@ -736,7 +736,9 @@ void rtlResetEx(RTLDATA *rd, int all) {
     NUCOLOUR3 black;
     int n;
 
-    memset(&black, 0, sizeof(black));
+    black.r = 0.0f;
+    black.g = 0.0f;
+    black.b = 0.0f;
     for (n = 0; n < 3; n++) {
         rd->lgt_ptr[n] = rd->amb_lgt_ptr[n] = NULL;
         rd->lgt_i[n] = rd->amb_lgt_i[n] = 0.0f;

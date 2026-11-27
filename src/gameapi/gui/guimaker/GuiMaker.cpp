@@ -746,11 +746,12 @@ int GUIMaker::SetLanguage(int language) {
     } else if (language > 19) {
         return 0;
     } else {
-        bool ok = false;
         char *file;
+        int ok;
 
         current_language = language;
         file = string_table_files[language].filename;
+        ok = 0;
         if (file != NULL) {
             ok = *file != '\0';
         }

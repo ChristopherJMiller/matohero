@@ -390,10 +390,7 @@ void EdClass::SerialiseObject(EdStream &Stream, void *Object) {
                     Class->SerialiseObject(Stream, Ref->GetMemberObject(Object));
                 } else {
                     Type = theRegistary.GetType(Ref->Id);
-                    Size = Ref->Size;
-                    if (Size <= 0) {
-                        Size = Type->Size;
-                    }
+                    Size = Ref->Size > 0 ? Ref->Size : Type->Size;
                     if (Stream.Direction == 2) {
                         Ref->GetMemberData(Object, Ref->Id, Buffer, 0x100);
                     }
