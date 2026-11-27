@@ -2964,8 +2964,8 @@ void ToyResidentManager::toyMoveIdle() {
             SetSfxBit_On(Sfx);
         }
         if (IdleLoadTimer > 0.0f) {
-            Anim = 0x11;
             IdleLoadTimer = IdleLoadTimer - FRAMETIME;
+            Anim = 0x11;
             RemapAnim(&Anim);
             SetBodyAnim(Anim, 0);
             return;

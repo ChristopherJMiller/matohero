@@ -838,7 +838,7 @@ void ShaderGenWritePixelShader(char *buf, PCEFFECTINFO *info) {
         NuStrCat(buf, "\t//\tTexture pixel\n");
         // STRING: BIONICLE 0x5ef650
         NuStrCat(buf, "\tfloat2 wuv = pinput.UV01.xy;\n\tpoutput.Color[0] = tex2D(samplerWater, wuv);");
-        NuStrCat(buf, "\n\n");
+        goto pixel_end;
     } else if (!((info->flags & 0x104000) && water)) {
         if (info->flags & SHADERGEN_TEXTURES) {
             // STRING: BIONICLE 0x5ef634
@@ -851,6 +851,7 @@ void ShaderGenWritePixelShader(char *buf, PCEFFECTINFO *info) {
             // STRING: BIONICLE 0x5ef578
             NuStrCat(buf, "\tpoutput.Color[0] = pinput.Color[0];");
         }
+    pixel_end:
         NuStrCat(buf, "\n\n");
     }
     if (info->flags & SHADERGEN_MRT) {

@@ -4097,14 +4097,14 @@ void GUI_GetZamorCount(GUIWindow *caller, void *destination, int param) {
             ZamorFontH = 12;
             if (cur > ZamorLast) {
                 ZamorLast = cur;
-            } else if (cur >= ZamorLast) {
-                GUI_SPrintInt(*(NUWCHAR **)destination, ZamorLast);
-                return;
-            } else {
+            } else if (cur < ZamorLast) {
                 ZamorLast = ZamorLast - 5;
                 if (cur > ZamorLast) {
                     ZamorLast = cur;
                 }
+            } else {
+                GUI_SPrintInt(*(NUWCHAR **)destination, ZamorLast);
+                return;
             }
             caller->style[0]->fontScale[0] = 28.0f;
             caller->style[0]->fontScale[1] = 24.0f;
@@ -6767,14 +6767,16 @@ void GUI_GetLevelInfo(GUIWindow *caller, void *destination, int param) {
         got = 0;
         total = 0;
         i = Game.LevelsAvailable->LevelSet[zone + 2].Indx;
-        for (j = 0; j < 16; j++) {
-            id = (&Game.LevelsAvailable->GoldCanisterMask[i][0])[j];
-            if (id != -1) {
-                lockItem = TheProfile.GetLockItem(0, id / 10, id - id / 10 * 10);
-                if (lockItem->Locked == 0) {
-                    got++;
+        for (numItems = 0; numItems < 4; numItems++) {
+            for (j = 0; j < 4; j++) {
+                id = Game.LevelsAvailable->GoldCanisterMask[i + numItems][j];
+                if (id != -1) {
+                    lockItem = TheProfile.GetLockItem(0, id / 10, id - id / 10 * 10);
+                    if (lockItem->Locked == 0) {
+                        got++;
+                    }
+                    total++;
                 }
-                total++;
             }
         }
         sprintf(buffer, "%i/%i", got, total);
