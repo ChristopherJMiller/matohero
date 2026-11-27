@@ -1683,19 +1683,21 @@ void VFX_UpdateSystems(float dt) {
                             fadeout = 0.0001f;
                         }
                         time_passed = time_passed / fadein;
-                        if (time_passed >= 1.0f) {
-                            time_passed = 1.0f;
-                        }
-                        ivfx->icut[j]->alpha = time_passed;
-                        if (ivfx->icut[j]->alpha <= instNuGCutSceneTimeLeft(ivfx->icut[j]) / fadeout) {
+                        ivfx->icut[j]->alpha = (time_passed > 1.0f) ? 1.0f : time_passed;
+                        if (ivfx->icut[j]->alpha <= instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout) {
                             time_passed = ivfx->icut[j]->alpha;
                         } else {
-                            time_passed = instNuGCutSceneTimeLeft(ivfx->icut[j]) / fadeout;
+                            time_passed = instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout;
                         }
                         ivfx->icut[j]->alpha = time_passed;
                         ivfx->icut[j]->alpha = vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]].alpha * ivfx->icut[j]->alpha;
                     }
-                    if (!instNuGCutSceneIsFinished(ivfx->icut[j])) {
+                    if (instNuGCutSceneIsFinished(ivfx->icut[j])) {
+                        instNuGCutSceneDestroy(ivfx->icut[j]);
+                        NuMemBlkFree(vfx_data->icut_buffer_memblk, ivfx->icut[j]);
+                        ivfx->icut[j] = NULL;
+                        ivfx->icut_key[j] = -1;
+                    } else {
                         tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]];
                         if (ivfx->mtx_changed || (tkey->flags & VFX_KEY_FLAG_FACEON) || editing_vfx_timeline != 0) {
                             VuMtxMult(&mc, &tkey->mtx, &ivfx->mtx);
@@ -1707,11 +1709,6 @@ void VFX_UpdateSystems(float dt) {
                             instNuGCutSceneSetMtx(ivfx->icut[j], &m);
                         }
                         still_playing = 1;
-                    } else {
-                        instNuGCutSceneDestroy(ivfx->icut[j]);
-                        NuMemBlkFree(vfx_data->icut_buffer_memblk, ivfx->icut[j]);
-                        ivfx->icut[j] = NULL;
-                        ivfx->icut_key[j] = -1;
                     }
                 }
             }
@@ -1839,7 +1836,7 @@ void VFX_Process(float dt) {
                                         DebrisSetPriority(vfx_data->ActiveVFX[i].debris[deb], (unsigned short)vfx->key[j].priority, 0);
                                         DebrisPosOrientationMtx(vfx_data->ActiveVFX[i].debris[deb], &m2);
                                         duration = DebrisGetDuration(vfx->key[j].handle) + vfx->key[j].time;
-                                        if (vfx->duration < duration) {
+                                        if (duration > vfx->duration) {
                                             vfx->duration = duration;
                                         }
                                     }
