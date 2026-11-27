@@ -891,12 +891,12 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                 Unlocked = TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i)) + j);
                 NuSpecialSetVisibility(&LevelVortex[i][j], Unlocked != 0);
                 Id = COMPID(LEVINDX(i)) + j;
-                if (TheProfile.LevelsCompleted[Id] == 0) {
+                if (TheProfile.LevelsCompleted[Id] != 0) {
+                    NuSpecialSetDrawMtx(&LevelVortex[i][j], NuSpecialGetMtx(&LevelVortex[i][j]));
+                } else {
                     if (TheProfile.GetLevelUnlocked(Id) == 0) {
                         NuSpecialSetDrawMtx(&LevelVortex[i][j], (NUMTX *)&BaseVortexDrawMtx[i][j]);
                     }
-                } else {
-                    NuSpecialSetDrawMtx(&LevelVortex[i][j], NuSpecialGetMtx(&LevelVortex[i][j]));
                 }
             }
             if (NuSpecialExistsFn(&NewDoors[i][j]) != 0) {

@@ -135,7 +135,8 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
     float d2 = acx * d.x + acy * d.y + acz * d.z;
     float toi;
     if (d1 <= 0.0f && d2 <= 0.0f) {
-        toi = RayCastSphere(Ray.Origin, Ray.Normal, A, Ray.Radius);
+        /* The original passes Verts[1] here, not Verts[0] (the vertex-A region casts at B). */
+        toi = RayCastSphere(Ray.Origin, Ray.Normal, B, Ray.Radius);
     } else {
         d.x = P.x - B.x;
         d.y = P.y - B.y;
@@ -149,9 +150,7 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
             if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
                 toi = RayCastCapsule(Ray.Origin, Ray.Normal, A, B, Ray.Radius);
             } else {
-                d.x = P.x - C.x;
-                d.y = P.y - C.y;
-                d.z = P.z - C.z;
+                d = P - C;
                 float d5 = d.x * abx + d.y * aby + d.z * abz;
                 float d6 = d.x * acx + d.y * acy + d.z * acz;
                 if (d6 >= 0.0f && d5 <= d6) {
