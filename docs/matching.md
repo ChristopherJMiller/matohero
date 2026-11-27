@@ -216,6 +216,14 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A call whose first argument depends on a branch: write the call in each branch**; the
+  compiler cross-jumps the common tail as the original does (`ButtonWall::Render` 79% to 93%).
+- **A byte field returned with `movzx eax, [field]` reloaded at the end: the function
+  returns `int`, with one `return Field;`** (`CShopRoom::UpdateShopContext` 72% to exact).
+- **A shared address in another object's range can be this file's static, folded by the
+  linker: move it into the caller's file with that address's marker** (`EffectsMtxMul`
+  `0x42f750`, frontend.cpp's `MtxMul`). **`cmp 3 / cmp 1 / cmp 2` is an if chain, not a
+  switch** (`ButtonWall::Process`).
 - **Read an odd constant's value from the exe before assuming it**: a float in .rdata next
   to a string can be a real constant (`DebrisProcessGeneration`'s `+ 99999.0f` at
   `0x5dae34`; ours had `+ 0.04f`, a behaviour bug).

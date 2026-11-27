@@ -226,6 +226,7 @@ def main():
     # Every function the matching build knows: mangled -> (original address, status, object).
     funcs = {}
     display = {}
+    also_objs = set()  # objects holding an --also function
     for e in entries:
         recomp = int(e["recomp"], 16) if e.get("recomp") else None
         if recomp not in by_recomp:
@@ -249,6 +250,7 @@ def main():
             status = "partial"
         if status == "partial" and any(e["name"].startswith(p) for p in also):
             status = "matched"
+            also_objs.add(obj)
         if status == "matched" and any(e["name"].startswith(p) for p in skip):
             status = "partial"
         funcs[name] = (int(e["address"], 16), status, obj)
@@ -365,6 +367,13 @@ def main():
                         changes[name] = ("export", local)
                         display[local] = display[name]
                     hooks.append((orig, local))
+            elif static and objname in also_objs:
+                # MSVC may give a static its own register convention (frontend.cpp's
+                # FindCutLocator takes icut in ebx), chosen with its callers in the same
+                # object. An exactly matching caller calls it the original's way, but an
+                # --also caller may not: bound to the exe's copy, the call passes garbage
+                # (CShopRoom::Initialise crashed that way, 2026-11-27). Keep ours.
+                print(f"kept ours: {display[name]} (a static in an --also object)")
             else:
                 changes[name] = ("unbind", local)
                 orig_of[local] = orig

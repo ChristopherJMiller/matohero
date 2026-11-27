@@ -3109,6 +3109,20 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] LoadingScreen.cpp/frontend.cpp deep dive (a Sonnet worker; only frontend.cpp changed):
+      exact: `FrontEnd::InitZones` 34% to exact (a pointer walk, no index),
+      `CShopRoom::UpdateShopContext` 72% to exact (returns `int`, one `return Field;`).
+      Raised: `ProcessZones` 55% to 93%, `ButtonWall::Render` 79% to 93% (one call per
+      branch), `CanBuy` 74% to 91%, `UnlockRoomStuff::Process` 61% to 86% (two `if`s, not
+      `else if`), `ButtonWall::Process` 74% to 84% (an if chain, not a switch),
+      `RenderPipWindow` 59% to 78%, `EffectsMtxMul` `0x42f750` 61% to 88% (it is
+      frontend.cpp's static `MtxMul`, folded into effectsmgr's range; moved there). Run with
+      `--also CShopRoom::,ButtonWall::,...` (the level renders; `CShopRoom::Process` 425
+      calls) once hook.py kept `FindCutLocator` ours (see running.md). Left:
+      `MapRoomStuff::Process` 57% and `FrontEnd::Process` (a block the original places
+      first whatever the source order), `CShopRoom::Initialise` 57% (an aligned ebp frame),
+      `ProcessUpgrades` 54%, `CShopRoom::Render` 26%, `NewStatusAchievements::Render` 46%,
+      LoadingScreen.cpp's (register assignment).
 - [ ] debris.c deep dive (a Sonnet worker; none exact): `DebrisDraw` 46% to 91% (it calls
       `NuMtxMulVU0`, not `NuMtxMulH`; a missing `"deb"` STRING marker; a `volatile` pass
       local), `DebrisProcessGeneration` 77% to 92% (bug fixed: out of instances, `nextemit`
