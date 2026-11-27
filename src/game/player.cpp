@@ -520,7 +520,11 @@ void FPSPlayer::ProcessRecoil() {
 
     if (RECOILRESET != 0 && RecoilSpeed != 0) {
         Master = &MasterRecoilScale;
-        if (MasterRecoilType == 1.0f || MasterRecoilType == 2.0f) {
+        if (MasterRecoilType == 1.0f) {
+            SINERECOILANG += FRAMETIME * RecoilThreshHold * 65536.0f;
+            NewSeekHalfLife(&RecoilScale, (NuTrigTable[(unsigned short)(int)SINERECOILANG >> 1] + 1.0f) * *Master, CALCPOW_0_05f);
+            NewSeekHalfLife(Master, 0.0f, CALCPOW_0_25f);
+        } else if (MasterRecoilType == 2.0f) {
             SINERECOILANG += FRAMETIME * RecoilThreshHold * 65536.0f;
             NewSeekHalfLife(&RecoilScale, (NuTrigTable[(unsigned short)(int)SINERECOILANG >> 1] + 1.0f) * *Master, CALCPOW_0_05f);
             NewSeekHalfLife(Master, 0.0f, CALCPOW_0_25f);
@@ -944,9 +948,8 @@ void FPSPlayer::ResetToMtx(numtx_s *Mtx) {
 
     Copy = *(VuMtx *)Mtx;
     Initialise(2, 0, 0);
-    TerrainCharacter *Terr = (TerrainCharacter *)((char *)this + 0x5f0);
-    Terr->SetMtx(Copy, 0);
-    AngX = (short)NuAtan2D(-Terr->Mtx.m[2][1], NuFsqrt(Terr->Mtx.m[2][2] * Terr->Mtx.m[2][2] + Terr->Mtx.m[2][0] * Terr->Mtx.m[2][0]));
+    TerrChar()->SetMtx(Copy, 0);
+    AngX = (short)NuAtan2D(-TerrMtx().m[2][1], NuFsqrt(TerrMtx().m[2][2] * TerrMtx().m[2][2] + TerrMtx().m[2][0] * TerrMtx().m[2][0]));
     LookFloorAngX = AngX;
 }
 
@@ -1459,6 +1462,22 @@ void FPSPlayer::CalcCameraMtx() {
     }
 }
 
+/* GetPredictedPosition has VuVec's operator* and operator+ expanded in place (the other callers call them). */
+static __forceinline VuVec VuVecScaleInl(VuVec &v, float s) {
+    VuVec r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    return r;
+}
+static __forceinline VuVec VuVecAddInl(VuVec &a, const VuVec &v) {
+    VuVec r;
+    r.x = v.x + a.x;
+    r.y = v.y + a.y;
+    r.z = v.z + a.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x492910
 void FPSPlayer::GetPredictedPosition(VuVec &pos, float delay, float amount) {
     float dt;
@@ -1485,7 +1504,7 @@ void FPSPlayer::GetPredictedPosition(VuVec &pos, float delay, float amount) {
         return;
     found:
         dt = Game.LevelTime - PredictionData[ix].Time;
-        pos = PredictionData[ix].Pos + PredictionData[ix].Vel * dt * amount;
+        pos = VuVecAddInl(PredictionData[ix].Pos, VuVecScaleInl(VuVecScaleInl(PredictionData[ix].Vel, dt), amount));
     }
 }
 
@@ -1977,6 +1996,27 @@ void FPSPlayer::PostFxRender(int Flags) {
 // GLOBAL: BIONICLE 0x605aec
 static float HealthPulseTime = 1.2f;
 
+/* VuVec::Magnitude as an out-of-line function (the exe has one copy, 0x48e980, in player.o's range;
+ * download.cpp calls it too). */
+// FUNCTION: BIONICLE 0x48e980
+float VuVecMagOut(VuVec *v) {
+    float result;
+
+    __asm {
+        mov eax, v
+        movaps xmm0, [eax]
+        mulps xmm0, xmm0
+        movaps xmm1, xmm0
+        shufps xmm1, xmm1, 0x55
+        addss xmm0, xmm1
+        movhlps xmm1, xmm0
+        addss xmm0, xmm1
+        sqrtss xmm0, xmm0
+        movss result, xmm0
+    }
+    return result;
+}
+
 /* ProcessContextMovement: how long the input counts as an error after walking into the wrong way. */
 // GLOBAL: BIONICLE 0x605980
 static float ContextErrorTime = 2.0f;
@@ -2038,7 +2078,7 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
         }
         if (DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 2) {
             Bits = *(int *)&Dot & 0x7fffffff;
-            Dist = ((VuVec *)((char *)this + 0x720))->Magnitude();
+            Dist = VuVecMagOut((VuVec *)((char *)this + 0x720));
             if (Dist <= 0.1f) {
                 Dir = *(VuVec *)((char *)this + 0x6d0);
             } else {
@@ -2261,13 +2301,13 @@ void FPSPlayer::OnDeath() {
             // STRING: BIONICLE 0x5d5224
             theGuiMaker->ActivateWindow("MaskLostRed", 1);
             break;
-        case 1:
-            // STRING: BIONICLE 0x5d5204
-            theGuiMaker->ActivateWindow("MaskLostBlue", 1);
-            break;
         case 2:
             // STRING: BIONICLE 0x5d5214
             theGuiMaker->ActivateWindow("MaskLostGreen", 1);
+            break;
+        case 1:
+            // STRING: BIONICLE 0x5d5204
+            theGuiMaker->ActivateWindow("MaskLostBlue", 1);
             break;
         case 3:
             // STRING: BIONICLE 0x5d51f4
@@ -2293,8 +2333,15 @@ void FPSPlayer::OnDeath() {
 void FPSPlayer::ProcessHealthPulse() {
     float Val;
 
-    if ((theCutSceneManager->Field0ac != 0 && *(int *)(*(int *)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) ||
-        theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0) {
+    if (theCutSceneManager->Field0ac != 0 && *(int *)(*(int *)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) {
+        if (CurrentHealthBorder != 0 && CurrentHealthBorder->active) {
+            CurrentHealthBorder->ActivateWithoutAnim(0);
+        }
+    } else if (theCutSceneManager->Field0a0 != 0) {
+        if (CurrentHealthBorder != 0 && CurrentHealthBorder->active) {
+            CurrentHealthBorder->ActivateWithoutAnim(0);
+        }
+    } else if (theCutSceneManager->Field0a4 != 0) {
         if (CurrentHealthBorder != 0 && CurrentHealthBorder->active) {
             CurrentHealthBorder->ActivateWithoutAnim(0);
         }
@@ -2401,17 +2448,23 @@ void FPSPlayer::Render(int Flags) {
         }
         Override = Body;
         if (Game.GenFlags[1] == 0 && DAT_00652d04 == 0 && GlowMode != 0) {
-            if (GlowMode == 1) {
+            switch (GlowMode) {
+            case 1:
                 FaceMtl = TheEffectsManager->EffectMtl[7];
                 ToyMtl = FaceMtl;
-            } else if (GlowMode == 2) {
+                Override = 1;
+                break;
+            case 2:
                 FaceMtl = TheEffectsManager->EffectMtl[1];
                 ToyMtl = FaceMtl;
-            } else if (GlowMode == 3) {
+                Override = 1;
+                break;
+            case 3:
                 FaceMtl = TheEffectsManager->EffectMtl[0];
                 ToyMtl = FaceMtl;
+                Override = 1;
+                break;
             }
-            Override = 1;
         }
         if (TheDownloadManager != 0) {
             if (Override != 0) {
@@ -3330,11 +3383,11 @@ void FaceInfo::stateHurt(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst)
         FaceDeadType = NuRandInt() & 1;
     }
     switch (FaceHurtType) {
-    case 0:
-        Anim = FaceAttrib->Anim[8];
-        break;
     case 1:
         Anim = FaceAttrib->Anim[9];
+        break;
+    case 0:
+        Anim = FaceAttrib->Anim[8];
         break;
     default:
         return;
@@ -4088,7 +4141,7 @@ static float VortexScaleLimit = 0.99f;
 /* Terrain saves the whole terrain matrix before TerrainCharacter::Move but restores only
  * its orientation (rows 0-2, 12 dwords): row 3 is Pos, which Move has just updated. */
 struct TerrRot {
-    VuVec Row[3];
+    int Dw[12];
 };
 #define TERR_RESTORE_ROT(m) (*(TerrRot *)&TerrMtx() = *(TerrRot *)&(m))
 
@@ -4120,14 +4173,14 @@ void FPSPlayer::Terrain() {
                 PlaySfxById(SfxId, (NUVEC *)&Pos);
             }
             if (VortexJumping == 2) {
-                if (TheDownloadManager->Face.BodyScale.x < VortexScaleLimit) {
-                    NewSeekHalfLife(&move.x, DAT_00652cbc->VortexJumpStage2.x, CALCPOW_0_1f);
-                    NewSeekHalfLife(&move.y, DAT_00652cbc->VortexJumpStage2.y - 2.8f, CALCPOW_0_1f);
-                    NewSeekHalfLife(&move.z, DAT_00652cbc->VortexJumpStage2.z, CALCPOW_0_1f);
-                } else {
+                if (TheDownloadManager->Face.BodyScale.x >= VortexScaleLimit) {
                     NewSeekHalfLife(&move.x, DAT_00652cbc->VortexJumpTarget.x, CALCPOW_0_5f);
                     NewSeekHalfLife(&move.y, DAT_00652cbc->VortexJumpTarget.y, CALCPOW_0_5f);
                     NewSeekHalfLife(&move.z, DAT_00652cbc->VortexJumpTarget.z, CALCPOW_0_5f);
+                } else {
+                    NewSeekHalfLife(&move.x, DAT_00652cbc->VortexJumpStage2.x, CALCPOW_0_1f);
+                    NewSeekHalfLife(&move.y, DAT_00652cbc->VortexJumpStage2.y - 2.8f, CALCPOW_0_1f);
+                    NewSeekHalfLife(&move.z, DAT_00652cbc->VortexJumpStage2.z, CALCPOW_0_1f);
                 }
             }
             Body = TheDownloadManager->Toy.GetCurrentBody();
@@ -4140,10 +4193,13 @@ void FPSPlayer::Terrain() {
             if (VortexJumping == 2 && ProcessTimer(DAT_00652cc8) != 0) {
                 overrideAnimWait = 1;
             }
-            Pos = move;
-            Pos.w = 1.0f;
-            if (0.95f <= timeScale || overrideAnimWait != 0) {
-                if (((int *)DAT_0064dc44)[0x76c / 4] >= 0) {
+            {
+                VuMtx *PM = &DAT_00652cbc->TerrMtx();
+                *(VuVec *)&PM->m[3][0] = move;
+                PM->m[3][3] = 1.0f;
+            }
+            if (timeScale >= 0.95f || overrideAnimWait != 0) {
+                if (((int *)DAT_0064dc44)[0x76c / 4] > -1) {
                     if (Game.LevelsAvailable->BonusStage[((int *)DAT_0064dc44)[0x76c / 4]] != 0) {
                         TheProfile.CreatureDiffLev = 0;
                     }
@@ -4212,7 +4268,7 @@ void FPSPlayer::Terrain() {
             TheDownloadManager->Toy.RootMove = V000;
         }
         if (ClimbWallMode == 0 && Game.NoAiCreatures == 0) {
-            TerrChar()->TargetMove += ((Creature *)((char *)this + 0x10))->PushVel;
+            *Move += ((Creature *)((char *)this + 0x10))->PushVel;
         }
         ((Creature *)((char *)this + 0x10))->PushVel.x = 0.0f;
         ((Creature *)((char *)this + 0x10))->PushVel.y = 0.0f;
@@ -4646,10 +4702,10 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     if (VortexJumping != 0) {
         return;
     }
-    if (StrafeOn == 0) {
-        f = MouseTurnScale * GPad->MouseX;
-    } else {
+    if (StrafeOn != 0) {
         f = MouseStrafeScale * GPad->MouseX;
+    } else {
+        f = MouseTurnScale * GPad->MouseX;
     }
     Turn = Turn + f;
     MaxTurn = NuFabs(f);

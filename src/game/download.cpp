@@ -3817,26 +3817,8 @@ static float ACCEPTABLEERROR2 = 0.05f;
 // GLOBAL: BIONICLE 0x5fa8ec
 static float WEAPFIVVAL2 = 0.5f;
 
-/* VuVec::Magnitude as an out-of-line static (the original calls this copy, in player.o's
- * range, from here; name ours). */
-// FUNCTION: BIONICLE 0x48e980
-static float VuVecMagOut(VuVec *v) {
-    float result;
-
-    __asm {
-        mov eax, v
-        movaps xmm0, [eax]
-        mulps xmm0, xmm0
-        movaps xmm1, xmm0
-        shufps xmm1, xmm1, 0x55
-        addss xmm0, xmm1
-        movhlps xmm1, xmm0
-        addss xmm0, xmm1
-        sqrtss xmm0, xmm0
-        movss result, xmm0
-    }
-    return result;
-}
+/* VuVec::Magnitude's out-of-line copy: player.cpp (0x48e980). */
+float VuVecMagOut(VuVec *v);
 
 // FUNCTION: BIONICLE 0x425f80
 void ToyResidentManager::HoldWeaponTwoHands() {
