@@ -230,6 +230,14 @@ exact; `tools/permute.py` automates some of them.
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
   Column -= 500;`) keeps the temporary's register; a fresh expression takes a new one and
   rotates the rest (`RadarMap::BGLoadMapSegment` 91% to 98%).
+- **An element pointer into a loop-indexed table (`VuMtx *Spine = &Parent->Toy.SpineJointsMtx[JIndx];`)
+  lets MSVC strength-reduce the table as the original does** (`SpineResidentManager::RenderCharInst`
+  54% to 95.6%). Where the original loads an element once and reloads after a call, use the
+  pointer for the `if` and first read only (`unsigned short *rc = &StaticRoomCounts[j];`, the
+  loop bound still `StaticRoomCounts[j + 1]`: `PickupManager::Slot30` 62% to 80%). A pointer
+  local where the original has none costs a register and lowers the score: re-measure each.
+- **The same call with a different `lea` offset (0x15b0 vs 0x15f0) is a wrong member, a logic bug**
+  (`FPSPlayer::ProcessTarget` read `TargetMtx` where the original reads `PreZoomCameraMtx`).
 - **More register-rule fixes:** a `switch` that is an if/else-if chain in the original moves the
   callee-saved registers, since the selector copy competes (`ShaderCompilerDictionary::Expand`
   65% to 87%); a search loop whose exhausted path returns at once has its body inside the loop,
