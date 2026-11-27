@@ -216,6 +216,12 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A float copied through an early-loaded GPR (`mov esi, [g]` ... `mov [dst], esi`) is a
+  punned int local**; a float local gives `fld`/`fstp` (`NuRndrGetShadowCamera`).
+- **A consistent 4-byte field-offset shift at every use is the neighbouring field**
+  (`FindNearestRTL`: `.fr`, not `.r`).
+- **An `__FILE__` passed by a macro needs its `// STRING:` marker at the top of the file**; one
+  inside the body made the function vanish from reccmp (`SaveSystemInitialiseEx`).
 - **An inlined `strlen` (`lea edi, [eax+1]; L: mov cl, [eax]; inc eax; test cl, cl; jne L;
   sub eax, edi`) is the CRT intrinsic under /O2**, not `NuStrLen` (`NuConfigWrite`).
 - **Three stores of byte constants to int globals come out in a rotated order**: try the

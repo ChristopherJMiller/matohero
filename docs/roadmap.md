@@ -3068,6 +3068,14 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x528d60`, `0x52d610`-`0x52d6f0`, `CastPart`, `edrtlDrawRTLInfo`,
       `EffectsEdDrawTimeline`, the two cursor functions.
 
+- [ ] Engine near-miss pass 1 (2026-11-26, a Sonnet worker, 182 functions, the top ~85 worked):
+      5 exact (`GUIWindowOnEvent` (an `__inline` free-slot helper returning -1),
+      `NuRndrGetShadowCamera` (a float copied through an int local), `SaveSystemInitialiseEx`
+      (the `__FILE__` STRING marker at the top of the file), `MenuEnterSave`,
+      `Action_BlockPath`), `FindNearestRTL` 99%. Open: a trailing call followed by
+      `add esp, 4; ret` in the original but `pop ecx; ret` in ours (`NuVecDist`,
+      `NuVecXZDist`, `NuPowFast`); `GjkFacet`'s swapped sum operands. Not reached: below ~91%.
+
 ### M3: gameapi (game framework)
 
 Done by parallel Sonnet workers in workspaces (`docs/parallel.md`). Each is reviewed and
