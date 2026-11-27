@@ -216,6 +216,18 @@ exact; `tools/permute.py` automates some of them.
   message strings in the blocks that use them: block locals go below the function's, and
   within a block the hash rule orders them (`odrank.ranks` on just the block's names;
   `--fit`'s whole-function model mis-renames them).
+- **A helper the original inlines in one caller but calls elsewhere: add a second `static
+  __forceinline` copy for that caller** (`AIScriptStrDupInl` in `xConditions`, 80% to 98%).
+- **A byte load and `not cl; and ecx, 1` on a parameter means the source narrowed it:
+  `(~(unsigned char)Flags) & 1`** (`Creature::GenericDamage` 74% to 89%).
+- **One out-of-line operator result passed to two calls: take its address once**
+  (`NUVEC *p = (NUVEC *)&(v->*Neg)();`); a reference or value local copies it and `-*v`
+  inlines it (`WeaponManager::ProcessBullets`).
+- **Separate pushes before the same call in each branch are separate call sites**, not shared
+  argument locals, which spill (`FPSPlayer::ProcessTarget`, `NewSeekHalfLife`).
+- **Two branches that are instruction-identical in the original are identical in the
+  source**: compare them (`objdump` both, `diff`) before writing the second one differently
+  (`PCStencilCylinder`, where ours used an uninitialised vector).
 - **A "constructor" that doesn't return `this` in `eax` is a plain method**
   (`VuMtxAt::SetIdentityAt` 8% to 63%). **A callee called with `mov ecx, this` and stack
   arguments is a member of the caller's class**, whatever its name (`ScenePresent`).

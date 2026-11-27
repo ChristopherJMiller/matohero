@@ -3109,6 +3109,22 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `0x5273c0` and `0x527de0` on, the display options `0x526090`/`0x526360`, `0x526ac0`,
       `edrtlDrawRTLInfo`, `EffectsEdDrawTimeline`, the cursors.
 
+- [ ] Large functions (700+ bytes), two Sonnet passes; none reached exact, so the totals
+      didn't move. 70-89% (~12 of 112 looked at): `xConditions` 80% to 98% (the `param=` test's
+      order; `AIScriptStrDup` inlined via a second `static __forceinline` copy; `char` locals
+      were `int`), `Creature::GenericDamage` 74% to 89% (`(~(unsigned char)Flags) & 1`),
+      `FPSPlayer::ProcessTarget` 72% to 77%, `FPSPlayer::Initialise`, `PuzzleSegment
+      WaitingToStart`, `PickupManager::Process`, `VFX_Process`, `Action_RoodakaMove` +2-3.
+      40-70% (~14 of 131): `ProcessBullets` 50% to 57% (one out-of-line `operator-` result
+      passed to both calls), `FindBestTarget` 44% to 50% (the look-mode block first),
+      `FindAbilityTrigger` 51% to 58% (a 16-field inline matrix copy), `GjkSimplex::penDepth`,
+      `NewDefaultMove`, `Action_GoToLocator`. Run with `--also` (the level renders; the
+      per-frame ones ran ~420 times). What's left in both bands is mostly register and slot
+      allocation: these passes yield less than the small-function ones.
+      `PCStencilCylinder` bug fixed (its second branch passed an uninitialised vector to
+      `NuVecCross`; the original's two branches are identical there).
+      Not reproduced: `LoadLevel`'s and `FrontEnd::Process`'s blocks laid out after the join,
+      `GUI_DrawTextTicker`'s two arrays in swapped slots, `PCStencilCylinder`'s frame.
 - [ ] Low-match triage, small functions under 60% (a Sonnet worker; ~70 of 213 worked; the
       rest register noise or several changes deep): 6 exact: `FindSpecialRooms`,
       `CreateObject<EdShootable>`, `FrontEnd::ExitAllZones`, `UpdateTheMaskGivenChoice`,
