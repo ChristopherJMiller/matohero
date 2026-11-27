@@ -176,3 +176,12 @@ extern unsigned int __security_cookie;
 
 // LIBRARY: BIONICLE 0x5b562a
 // rand
+
+// LIBRARY: BIONICLE 0x5b6120
+// isalnum
+
+// LIBRARY: BIONICLE 0x5b60e6
+// ispunct
+
+// LIBRARY: BIONICLE 0x5b6294
+// sscanf

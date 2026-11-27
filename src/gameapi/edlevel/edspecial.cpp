@@ -2,7 +2,20 @@
 
 #include <stdio.h>
 
+extern "C" {
+#include "numtx.h"
+}
+
 /* The editor's placed special objects (PS2: edlevel/edspecial.cpp). */
+
+// FUNCTION: BIONICLE 0x502510
+SpecialInstance::SpecialInstance() throw() {
+    Type = 2;
+    NuMtxCopy((NUMTX *)&mtx, &numtx_identity);
+    visible = 1;
+    NuSpecialClear(&obj);
+    name[0] = 0;
+}
 
 // FUNCTION: BIONICLE 0x502810
 int SpecialObjectManager::GetNumObjects() {

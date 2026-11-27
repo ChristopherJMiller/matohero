@@ -24,7 +24,7 @@ static void *SaveSlotBackup;
 static int SaveSlotSize;
 
 // GLOBAL: BIONICLE 0x6c95ec
-static int SaveAutoSaveEnabled;
+int memcard_autosave;
 
 // GLOBAL: BIONICLE 0x6c95f0
 static unsigned int (*SaveHashFn)(void);
@@ -42,7 +42,7 @@ void SaveSystemInitialiseEx(int numslots, unsigned int (*hashfn)(void), void *da
     SaveSlotSize = size;
     SaveSlotPointer = data;
     SaveSlotBackup = NuMemAllocAt(size + 4, 0x13a);
-    SaveAutoSaveEnabled = autosave;
+    memcard_autosave = autosave;
     apisave_6c95f4 = autosavefn;
 }
 
@@ -63,7 +63,7 @@ unsigned int ChecksumSaveData(void *data, int size) {
 
 // FUNCTION: BIONICLE 0x525c90
 int TriggerAutoSave(void) {
-    if (SaveAutoSaveEnabled != 0 && DAT_006c95d8 != 0 && saveload_autosave != -1) {
+    if (memcard_autosave != 0 && DAT_006c95d8 != 0 && saveload_autosave != -1) {
         memcard_autosaveneeded = 1;
         return 1;
     }

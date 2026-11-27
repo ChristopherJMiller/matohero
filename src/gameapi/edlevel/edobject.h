@@ -36,7 +36,22 @@ struct EditorObject {
     virtual void Render();
     virtual void RenderAt(NUMTX *Mtx);
     int Type;
+
+    __inline EditorObject() { Type = 0; }
 };
 
+class EdClassInterface;
+
+/* The editor's list of object classes by name (PS2: EditorObjectHelper, edlevel/edobject.cpp):
+ * each registered interface walks its own objects. */
+class EditorObjectHelper {
+public:
+    char *Names[16];
+    EdClassInterface *Helpers[16];
+    int NumHelpers;
+
+    void AddObjectType(char *Name, EdClassInterface *Helper);
+    EditorObject *FindObject(char *Name);
+};
 
 #endif

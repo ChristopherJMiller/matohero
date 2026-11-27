@@ -245,6 +245,7 @@ public:
 
     LevelEditor();
     ~LevelEditor();
+    void SetCursorPos(VuVec &pos);
     void SetPadText(int bits, char *text);
     void DrawInfoText(char **text, int lines, int sx, int sy, int sw, int sh, int fntcol, int bkgcol);
     void DrawButtonText(char **text, int lines, int sx, int sy, int sw, int sh, int fntcol, int bkgcol);
@@ -273,6 +274,8 @@ public:
     }
 };
 
+// VTABLE: BIONICLE 0x5dbf30 EditorObject
+// VTABLE: BIONICLE 0x5dbf2c StaticPoolAllocator
 class SpecialInstance : public EditorObject, public StaticPoolAllocator, public CSListLink<SpecialInstance> {
 public:
     VuMtx mtx;

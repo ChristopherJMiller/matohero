@@ -1,4 +1,5 @@
 #include "gui/gamemenu/apimenu.h"
+#include "gui/gamemenu/apisave.h"
 
 #include "gamelib/audio.h"
 #include "nufloat.h"
@@ -29,6 +30,8 @@ extern float apisave_6c9570;
 extern float apisave_6c9574;
 extern int apisave_6c95dc;
 extern void (*apisave_6c95f4)(void);
+extern int DAT_006c95d8;
+extern int DAT_006c957c;
 
 /* The menu state. */
 // GLOBAL: BIONICLE 0x6c949c
@@ -1097,6 +1100,120 @@ void MenuEnterSave(MENU *menu) {
     }
 }
 
+/* The save and load flow's state: set by the enter functions, read by the screens. */
+// GLOBAL: BIONICLE 0x6c94a4
+int MenuLoadOccurred;
+
+// GLOBAL: BIONICLE 0x6c94a8
+int MenuLoadStarted;
+
+// GLOBAL: BIONICLE 0x6c94b0
+int Menu_Overwriteflag;
+
+// GLOBAL: BIONICLE 0x6c94b4
+int MenuCardWarningState;
+
+// GLOBAL: BIONICLE 0x6c94b8
+int MenuASCancelFinished;
+
+// GLOBAL: BIONICLE 0x6c94c0
+int Menu_InLoadFlow;
+
+// GLOBAL: BIONICLE 0x6c94c4
+int Menu_InWarningFlow;
+
+/* Whether the slot about to be saved already holds a game. */
+// FUNCTION: BIONICLE 0x523310
+void MenuEnterSaveConfirm(MENU *menu) {
+    int idx;
+
+    if (Menu_InHeaderSave != 0) {
+        idx = SAVESLOTS;
+    } else {
+        idx = apisave_6c9540;
+    }
+    Menu_Overwriteflag = saveload_slotused[idx] != 0;
+}
+
+// FUNCTION: BIONICLE 0x523340
+void MenuEnterAutoSaveWarning(MENU *menu) {
+    DAT_006c95d8 = 1;
+    DAT_006c957c = 0;
+}
+
+// FUNCTION: BIONICLE 0x523360
+void MenuEnterAutoSaveCancel(MENU *menu) {
+    DAT_006c95d8 = 0;
+    DAT_006c957c = 0;
+    menu->y_max = 0;
+}
+
+// FUNCTION: BIONICLE 0x523380
+void MenuEnterLoad(MENU *menu) {
+    int slots;
+
+    apisave_6c95dc = 0;
+    slots = SAVESLOTS;
+    if (SAVESLOTS > 6) {
+        slots = apisave_6c9604;
+    }
+    menu->x_max = (short)(slots - 1);
+    menu->xscroll = 2;
+    menu->y_max = 1;
+    lastslot = 0;
+    slideleft = 0;
+    slideright = 0;
+    Menu_InLoadFlow = 1;
+    Menu_LastFlow = 3;
+    MenuLoadOccurred = 0;
+    MenuLoadStarted = 0;
+    if (apisave_34b72bc != 0) {
+        NewMenu(0x3fb, -1, -1);
+        return;
+    }
+    if (apisave_61716c != 2) {
+        NewMenu(0x3ec, -1, -1);
+        return;
+    }
+    if (saveload_savepresent == 0 || apisave_617174 == 0) {
+        NewMenu(0x3ed, -1, -1);
+    }
+}
+
+// FUNCTION: BIONICLE 0x523440
+void MenuEnterCardWarning(MENU *menu) {
+    MenuCardWarningState = 0;
+}
+
+// FUNCTION: BIONICLE 0x523450
+void MenuEnterHeaderSave(MENU *menu) {
+    Menu_InHeaderSave = 1;
+    BackupMenuNoFn();
+    NewMenu(0x3e8, -1, -1);
+}
+
+// FUNCTION: BIONICLE 0x523480
+void MenuEnterStartNewGame(MENU *menu) {
+    DAT_006c95d8 = 0;
+    saveload_autosave = -1;
+    BackupMenu();
+}
+
+// FUNCTION: BIONICLE 0x5234a0
+void MenuExitSave(MENU *menu) {
+    Menu_InSaveFlow = 0;
+}
+
+// FUNCTION: BIONICLE 0x5234b0
+void MenuExitLoad(MENU *menu) {
+    Menu_InLoadFlow = 0;
+}
+
+// FUNCTION: BIONICLE 0x5234c0
+void MenuExitCardWarning(MENU *menu) {
+    Menu_InWarningFlow = 0;
+}
+
 // FUNCTION: BIONICLE 0x5234d0
 void APIMenuDrawGameState(float x, float y, int highlight, int slot) {
     int r;
@@ -1257,6 +1374,622 @@ void APIMenuDrawMemCardSlots(MENU *menu, float y) {
     }
 }
 
+/* The memory-card messages (PS2: Draw_*, one line of text each). The ones the PS2 makes static
+ * are called by the screens below. */
+// FUNCTION: BIONICLE 0x523c90
+void Draw_NOTENOUGHSPACE(void) {
+    float scale = MENUTEXTSCALE;
+    MenuSmartTextEx(apitxt_NOTENOUGHSPACE, 0.0f, 0.3f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x523cf0
+void Draw_NODATAAVAILABLE(void) {
+    char txt[0x400];
+    float scale = MENUTEXTSCALE;
+
+    sprintf(txt, apitxt_NODATAAVAILABLE, apiGameName);
+    MenuSmartTextEx(txt, 0.0f, -0.4f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x523d90
+void Draw_SAVING(void) {
+    float scale = MENUTEXTSCALE;
+    MenuSmartTextEx(apitxt_GAMESAVING, 0.0f, -0.2f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x523df0
+void Draw_SAVED(void) {
+    float scale = MENUTEXTSCALE;
+    MenuText3DEx(apitxt_GAMESAVED, 0.0f, -0.2f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x523e40
+void Draw_SAVEFAILED(void) {
+    float scale = MENUTEXTSCALE;
+    if (Menu_Overwriteflag != 0) {
+        MenuSmartTextEx(apitxt_FAILEDTOOVERWRITE, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
+    } else {
+        MenuSmartTextEx(apitxt_FAILEDTOSAVE, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
+    }
+}
+
+// FUNCTION: BIONICLE 0x523ed0
+void Draw_LOADING(void) {
+    float scale = MENUTEXTSCALE;
+    MenuSmartTextEx(apitxt_GAMELOADING, 0.0f, -0.4f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x523f30
+void Draw_LOADED(void) {
+    float scale = MENUTEXTSCALE;
+    MenuText3DEx(apitxt_GAMELOADED, 0.0f, -0.5f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x523f80
+void Draw_LOADFAILED(void) {
+    float scale = MENUTEXTSCALE;
+    MenuSmartTextEx(apitxt_FAILEDTOLOAD, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x523fd0
+void Draw_LOADCORRUPT(void) {
+    float scale = MENUTEXTSCALE;
+    MenuText3DEx(apitxt_CORRUPTLOAD, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x524020
+void Draw_FORMATTINGCOMPLETE(void) {
+    float scale = MENUTEXTSCALE;
+    MenuText3DEx(apitxt_FORMATTINGCOMPLETE, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x524070
+void Draw_DELETECOMPLETE(void) {
+    float scale = MENUTEXTSCALE;
+    MenuText3DEx(apitxt_DELETECOMPLETE, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x5240c0
+void Draw_AUTOSAVEWARNING(void) {
+    char txt[0x80];
+    float scale = MENUTEXTSCALE;
+
+    if (apisave_6c95f4 != NULL) {
+        apisave_6c95f4();
+    }
+    sprintf(txt, apitxt_AUTOSAVE_ENABLED, saveload_autosave + 1);
+    MenuSmartTextEx(txt, 0.0f, 0.45f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 3, NULL, 0, MenuA);
+}
+
+/* The memory-card screens' draw functions on the PC (the PS2's MenuDraw*). The PC has no
+ * card, so most of them show the flow's last message. */
+// FUNCTION: BIONICLE 0x524160
+void MenuDrawInsertCard(MENU *menu) {
+    char text[16];
+}
+
+// FUNCTION: BIONICLE 0x524180
+void MenuDrawNotEnoughSpace(MENU *menu) {
+    char text[16];
+
+    Draw_NOTENOUGHSPACE();
+}
+
+static __inline void Draw_FORMATTING(void) {
+    float scale = MENUTEXTSCALE;
+
+    MenuText3DEx(apitxt_FORMATTING, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, MenuA);
+}
+
+static __inline void Draw_FORMATFAILED(void) {
+}
+
+// GLOBAL: BIONICLE 0x6c9524
+static int format_shown;
+
+// FUNCTION: BIONICLE 0x5241a0
+void MenuDrawFormatting(MENU *menu) {
+    if (memcard_formatting == 0 && memcard_formatme == 0 && !(memcard_formatmessage_delay > 0.0f)) {
+        if (memcard_formatfailed != 0) {
+            if (format_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                format_shown = 1;
+            }
+            Draw_FORMATFAILED();
+        } else {
+            if (format_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                format_shown = 1;
+            }
+            Draw_FORMATTINGCOMPLETE();
+        }
+    } else {
+        format_shown = 0;
+        Draw_FORMATTING();
+    }
+}
+
+static __inline void Draw_DELETING(void) {
+    float scale = MENUTEXTSCALE;
+
+    MenuText3DEx(apitxt_DELETING, 0.0f, 0.0f, 1.0f, scale, scale, scale, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, MenuA);
+}
+
+// GLOBAL: BIONICLE 0x6c9528
+static int delete_shown;
+
+// FUNCTION: BIONICLE 0x524260
+void MenuDrawDeleting(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_DELETEGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    if (memcard_deleteneeded == 0 && memcard_deletestarted == 0 && !(memcard_deletemessage_delay > 0.0f)) {
+        if (memcard_deletefailed != 0) {
+            if (delete_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                delete_shown = 1;
+            }
+        } else {
+            if (delete_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                delete_shown = 1;
+            }
+            Draw_DELETECOMPLETE();
+        }
+    } else {
+        delete_shown = 0;
+        Draw_DELETING();
+    }
+}
+
+// FUNCTION: BIONICLE 0x524350
+void MenuDrawFileCorrupt(MENU *menu) {
+    char txt[0x400];
+
+    sprintf(txt, apitxt_CORRUPTLOAD);
+    if (MenuInfo[GameMenu[GameMenuLevel - 1].menu].id == 0x3f4) {
+        MenuSmartTextEx(txt, 0.0f, 0.0f, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.3f, 3, NULL, 0, MenuA);
+    } else {
+        MenuSmartTextEx(txt, 0.0f, 0.25f, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.3f, 3, NULL, 0, MenuA);
+    }
+}
+
+// GLOBAL: BIONICLE 0x6c952c
+static int save_shown;
+
+// FUNCTION: BIONICLE 0x524440
+void MenuDrawSaving(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_SAVEGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    if (memcard_saveneeded == 0 && memcard_savestarted == 0 && !(memcard_savemessage_delay > 0.0f)) {
+        if (memcard_savefailed != 0) {
+            if (save_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                save_shown = 1;
+            }
+            Draw_SAVEFAILED();
+        } else {
+            if (save_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                save_shown = 1;
+            }
+            Draw_SAVED();
+        }
+    } else {
+        save_shown = 0;
+        Draw_SAVING();
+    }
+}
+
+// GLOBAL: BIONICLE 0x6c9534
+static int load_shown;
+
+// FUNCTION: BIONICLE 0x524500
+void MenuDrawLoading(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_LOADGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    if (memcard_loadneeded == 0 && memcard_loadstarted == 0 && !(memcard_loadmessage_delay > 0.0f)) {
+        if (memcard_loadfailed != 0) {
+            if (load_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                load_shown = 1;
+            }
+            Draw_LOADFAILED();
+        } else if (memcard_loadcorrupt != 0) {
+            if (load_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                load_shown = 1;
+            }
+            Draw_LOADCORRUPT();
+        } else {
+            if (load_shown == 0) {
+                MenuAlpha = 0.0f;
+                MenuA = 0;
+                load_shown = 1;
+            }
+            Draw_LOADED();
+        }
+    } else {
+        load_shown = 0;
+        Draw_LOADING();
+    }
+}
+
+/* The memory-card screens' update functions (PS2: MenuUpdate*). */
+// FUNCTION: BIONICLE 0x5245f0
+void MenuUpdateSave(MENU *menu) {
+    int slot;
+
+    if (apisave_6c95dc != 0 || apisave_61716c != 2) {
+        MenuEnterSave(menu);
+    }
+    slot = menu->x - menu->x_min;
+    if (menu->SELECT != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        if (menu->y == 0) {
+            if (saveload_slotused[slot] == 0 && apisave_617170 < apisave_609eb8) {
+                menu->sfx = MENUSFX_MENUNOENTRY;
+                return;
+            }
+            apisave_6c9540 = slot;
+            NewMenu(0x3f0, 1, -1);
+            return;
+        }
+        if (menu->y == menu->y_max) {
+            NewMenu(0x3f8, 1, -1);
+        }
+    } else if (menu->CANCEL != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        NewMenu(0x3f8, 1, -1);
+    }
+}
+
+// FUNCTION: BIONICLE 0x5246b0
+void MenuUpdateDoNotRemoveCard(MENU *menu) {
+    if (menu->menu_time > 2.0f && saveload_status == 1) {
+        BackupMenu();
+    }
+}
+
+// FUNCTION: BIONICLE 0x5246e0
+void MenuUpdateInsertCard(MENU *menu) {
+    if (menu->CANCEL != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        BackupMenuNoFn();
+        NewMenu(0x3f8, 1, -1);
+    }
+    if (menu->SELECT != 0 && menu->y == menu->y_max) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        BackupMenuNoFn();
+        NewMenu(0x3f8, 1, -1);
+    }
+}
+
+// FUNCTION: BIONICLE 0x524740
+void MenuUpdateNoMemoryCard(MENU *menu) {
+    if (menu->SELECT != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        if (menu->y == 0) {
+            BackupMenu();
+        } else {
+            BackupMenuNoFn();
+            NewMenu(0x3f9, 1, -1);
+        }
+    }
+    if (menu->CANCEL != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        BackupMenuNoFn();
+        NewMenu(0x3f9, 1, -1);
+    }
+}
+
+// FUNCTION: BIONICLE 0x5247a0
+void MenuUpdateNotEnoughSpace(MENU *menu) {
+    if (menu->CANCEL != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        BackupMenuNoFn();
+        NewMenu(0x3f8, 1, -1);
+    }
+}
+
+// FUNCTION: BIONICLE 0x5247d0
+void MenuUpdateNoData(MENU *menu) {
+    if (menu->SELECT != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        BackupMenuNoFn();
+        BackupMenu();
+    }
+    if (menu->CANCEL != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        BackupMenuNoFn();
+        BackupMenu();
+    }
+}
+
+// FUNCTION: BIONICLE 0x524810
+void MenuUpdateFormatConfirm(MENU *menu) {
+    if (menu->SELECT != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        return;
+    }
+    if (menu->CANCEL != 0 && MenuInfo[GameMenu[GameMenuLevel - 1].menu].id != 0x3fa) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        if (MenuInfo[GameMenu[GameMenuLevel - 1].menu].id == 0x3e8) {
+            BackupMenuNoFn();
+            NewMenu(0x3f8, 1, -1);
+            return;
+        }
+        if (MenuInfo[GameMenu[GameMenuLevel - 1].menu].id == 0x3fa) {
+            MenuCardWarningState = 3;
+            apisave_6c95dc = 0;
+            BackupMenuNoFn();
+            return;
+        }
+        BackupMenuNoFn();
+        NewMenu(0x3f9, 1, -1);
+    }
+}
+
+// FUNCTION: BIONICLE 0x5248d0
+void MenuUpdateFileCorrupt(MENU *menu) {
+    if (menu->SELECT != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+    } else if (menu->CANCEL != 0 && MenuInfo[GameMenu[GameMenuLevel - 1].menu].id != 0x3fa) {
+        menu->sfx = MENUSFX_MENUSELECT;
+    } else {
+        return;
+    }
+    if (MenuInfo[GameMenu[GameMenuLevel - 1].menu].id == 0x3e8) {
+        BackupMenuNoFn();
+        NewMenu(0x3f8, 1, -1);
+        return;
+    }
+    if (MenuInfo[GameMenu[GameMenuLevel - 1].menu].id == 0x3fa) {
+        MenuCardWarningState = 3;
+        apisave_6c95dc = 0;
+        BackupMenuNoFn();
+        return;
+    }
+    BackupMenuNoFn();
+    NewMenu(0x3f9, 1, -1);
+}
+
+// FUNCTION: BIONICLE 0x524990
+void MenuUpdateFormatting(MENU *menu) {
+    if (memcard_formatme != 0) {
+        memcard_formatmessage_delay = 1.5f;
+    }
+    if (memcard_formatme != 0 || memcard_formatting != 0 || memcard_formatmessage_delay > 0.0f) {
+        memcard_formatresult_delay = 1.5f;
+        if (memcard_formatme != 0 && apisave_6c95dc != 0) {
+            memcard_formatme = 0;
+            memcard_formatfailed = 1;
+        }
+    } else if (memcard_formatresult_delay <= 0.0f) {
+        BackupMenu();
+    }
+}
+
+// FUNCTION: BIONICLE 0x524a10
+void MenuUpdateDeleting(MENU *menu) {
+    if (memcard_deleteneeded != 0 || memcard_deletemessage_delay > 0.0f) {
+        memcard_deleteresult_delay = 1.5f;
+        if (memcard_deleteneeded == 0 || apisave_6c95dc == 0) {
+            return;
+        }
+        memcard_deleteneeded = 0;
+        BackupMenuNoFn();
+        MenuEnterLoad(&GameMenu[GameMenuLevel]);
+    }
+    if (memcard_deleteresult_delay <= 0.0f) {
+        BackupMenu();
+    }
+}
+
+// FUNCTION: BIONICLE 0x524a90
+void MenuUpdateSaveConfirm(MENU *menu) {
+    if (menu->SELECT != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        if (menu->y == 1) {
+            BackupMenu();
+            return;
+        }
+        memcard_saveneeded = 1;
+        memcard_savestarted = 0;
+        memcard_savefailed = 0;
+        BackupMenuNoFn();
+        NewMenu(0x3f1, 0, -1);
+    } else if (menu->CANCEL != 0) {
+        BackupMenu();
+        menu->sfx = MENUSFX_MENUSELECT;
+    }
+}
+
+// FUNCTION: BIONICLE 0x524b00
+void MenuUpdateSaving(MENU *menu) {
+    if (memcard_saveneeded != 0) {
+        memcard_savemessage_delay = 1.5f;
+    }
+    if (memcard_saveneeded != 0 || memcard_savestarted != 0 || memcard_savemessage_delay > 0.0f) {
+        memcard_saveresult_delay = 1.5f;
+        if (memcard_saveneeded != 0 && apisave_6c95dc != 0) {
+            memcard_saveneeded = 0;
+            memcard_savefailed = 1;
+        }
+    } else if (memcard_saveresult_delay <= 0.0f) {
+        if (memcard_savefailed == 0) {
+            if (memcard_autosave != 0 && saveload_autosave != -1) {
+                BackupMenuNoFn();
+                BackupMenuNoFn();
+                NewMenu(0x3f2, 1, -1);
+                return;
+            }
+            BackupMenuNoFn();
+        }
+        BackupMenu();
+    }
+}
+
+// FUNCTION: BIONICLE 0x524bb0
+void MenuUpdateAutoSaveWarning(MENU *menu) {
+    if (apisave_6c95dc != 0) {
+        BackupMenu();
+    }
+    if (menu->SELECT != 0 || menu->CANCEL != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        BackupMenu();
+    }
+}
+
+// FUNCTION: BIONICLE 0x524be0
+void MenuUpdateAutoSaveCancel(MENU *menu) {
+    if (!(memcard_saveresult_delay > 0.0f)) {
+        if (MenuASCancelFinished != 0) {
+            MenuResult = 1;
+            MenuASCancelFinished = 0;
+            BackupMenu();
+            return;
+        }
+        if (memcard_savefailed != 0) {
+            NewMenu(0x3e8, -1, -1);
+            MenuASCancelFinished = 1;
+        }
+        if (menu->SELECT != 0 || menu->CANCEL != 0) {
+            MenuASCancelFinished = 1;
+        }
+    }
+}
+
+// FUNCTION: BIONICLE 0x524c60
+void MenuUpdateLoad(MENU *menu) {
+    int slot;
+
+    if (apisave_6c95dc != 0 || apisave_61716c != 2) {
+        MenuEnterLoad(menu);
+    }
+    if (menu->SELECT != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        if (menu->y == 0) {
+            slot = menu->x - menu->x_min;
+            apisave_6c9540 = slot;
+            if (saveload_slotused[slot] != 0) {
+                NewMenu(0x3f5, 1, -1);
+                return;
+            }
+            menu->sfx = MENUSFX_MENUNOENTRY;
+            return;
+        }
+        if (menu->y == menu->y_max) {
+            NewMenu(0x3f9, 1, -1);
+        }
+    } else if (menu->CANCEL != 0) {
+        NewMenu(0x3f9, 1, -1);
+        menu->sfx = MENUSFX_MENUSELECT;
+    }
+}
+
+// FUNCTION: BIONICLE 0x524d10
+void MenuUpdateLoadConfirm(MENU *menu) {
+    if (menu->SELECT != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        if (menu->y == 1) {
+            BackupMenu();
+            return;
+        }
+        MenuLoadStarted = 1;
+        memcard_loadneeded = 1;
+        memcard_loadstarted = 0;
+        memcard_loadfailed = 0;
+        memcard_loadcorrupt = 0;
+        BackupMenuNoFn();
+        NewMenu(0x3f6, 0, -1);
+    } else if (menu->CANCEL != 0) {
+        menu->sfx = MENUSFX_MENUSELECT;
+        BackupMenu();
+    }
+}
+
+// FUNCTION: BIONICLE 0x524d90
+void MenuUpdateLoading(MENU *menu) {
+    if (memcard_loadneeded != 0) {
+        memcard_loadmessage_delay = 1.5f;
+    }
+    if (memcard_loadneeded != 0 || memcard_loadstarted != 0 || memcard_loadmessage_delay > 0.0f) {
+        memcard_loadresult_delay = 1.5f;
+        if (memcard_loadneeded != 0 && apisave_6c95dc != 0) {
+            memcard_loadneeded = 0;
+            memcard_loadfailed = 1;
+        }
+    } else if (memcard_loadresult_delay <= 0.0f) {
+        if (memcard_loadfailed == 0 && memcard_loadcorrupt == 0) {
+            if (memcard_autosave != 0 && saveload_autosave != -1) {
+                BackupMenuNoFn();
+                BackupMenuNoFn();
+                NewMenu(0x3f2, 1, -1);
+                return;
+            }
+            BackupMenuNoFn();
+        }
+        BackupMenu();
+    }
+}
+
+// FUNCTION: BIONICLE 0x524e50
+void MenuUpdateSaveCancel(MENU *menu) {
+    if (menu->SELECT != 0) {
+        if (menu->y == 0) {
+            BackupMenuNoFn();
+            BackupMenu();
+            menu->sfx = MENUSFX_MENUSELECT;
+            return;
+        }
+        BackupMenu();
+        menu->sfx = MENUSFX_MENUSELECT;
+        return;
+    }
+    if (menu->CANCEL != 0) {
+        BackupMenu();
+        menu->sfx = MENUSFX_MENUSELECT;
+    }
+}
+
+// FUNCTION: BIONICLE 0x524ea0
+void MenuUpdateCardWarning(MENU *menu) {
+    menu->old = MenuCardWarningState;
+    if (MenuCardWarningState != 0) {
+        if (MenuCardWarningState == 7 && menu->SELECT != 0) {
+            MenuCardWarningState = 3;
+            menu->sfx = MENUSFX_MENUSELECT;
+        }
+        if (MenuCardWarningState == 3) {
+            BackupMenu();
+        } else if (MenuCardWarningState != menu->old) {
+            menu->item_time = 0.0f;
+        }
+    } else {
+        MenuCardWarningState = 3;
+        if (saveload_status == 1) {
+            Menu_InWarningFlow = 1;
+            Menu_LastFlow = 1;
+            apisave_6c95dc = 0;
+        }
+        BackupMenu();
+    }
+}
+
 // FUNCTION: BIONICLE 0x524f20
 int MenuInMemoryCard(void) {
     if (GameMenuLevel != -1 && MenuInfo[GameMenu[GameMenuLevel].menu].id >= 1000 && MenuInfo[GameMenu[GameMenuLevel].menu].id < 0x401) {
@@ -1269,6 +2002,128 @@ int MenuInMemoryCard(void) {
 // FUNCTION: BIONICLE 0x524f60
 void DrawMenuEntry(MENU *menu, char *txt) {
     DrawMenuEntryEx(menu, txt, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x524f80
+void MenuDrawSave(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_SAVEGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    if (MenuStopDraw == 0 && drawslotsfn != NULL) {
+        drawslotsfn(menu, 0.0f);
+    }
+    menu->draw_i++;
+    menu->draw_y = MENUBOTY;
+    DrawMenuEntryEx(menu, apitxt_CANCEL, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x525010
+void MenuDrawNoMemoryCard(MENU *menu) {
+    menu->draw_y = MENUBOTY - MENUDY;
+    DrawMenuEntryEx(menu, apitxt_RETRY, MenuA);
+    DrawMenuEntryEx(menu, apitxt_CANCEL, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x525060
+void MenuDrawNoData(MENU *menu) {
+    Draw_NODATAAVAILABLE();
+    menu->draw_y = MENUBOTY;
+    DrawMenuEntryEx(menu, apitxt_CANCEL, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x525090
+void MenuDrawSaveConfirm(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_SAVEGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    if (Menu_Overwriteflag != 0) {
+        MenuSmartTextEx(apitxt_CONFIRMOVERWRITE, 0.0f, -0.3f, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.2f, 2, NULL, 0, MenuA);
+    } else {
+        MenuSmartTextEx(apitxt_CONFIRMSAVE, 0.0f, -0.3f, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.2f, 2, NULL, 0, MenuA);
+    }
+    menu->draw_y = MENUBOTY - MENUDY;
+    DrawMenuEntryEx(menu, apitxt_YES, MenuA);
+    DrawMenuEntryEx(menu, apitxt_NO, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x5251b0
+void MenuDrawAutoSaveWarning(MENU *menu) {
+    Draw_AUTOSAVEWARNING();
+    menu->draw_y = MENUBOTY;
+    DrawMenuEntryEx(menu, apitxt_OK, MenuA);
+}
+
+// GLOBAL: BIONICLE 0x6c9530
+static int autosavecancel_shown;
+
+// FUNCTION: BIONICLE 0x5251e0
+void MenuDrawAutoSaveCancel(MENU *menu) {
+    if (MenuASCancelFinished == 0) {
+        if (memcard_saveresult_delay > 0.0f) {
+            autosavecancel_shown = 0;
+            Draw_SAVEFAILED();
+            return;
+        }
+        if (autosavecancel_shown == 0) {
+            MenuAlpha = 0.0f;
+            MenuA = 0;
+            autosavecancel_shown = 1;
+        }
+        menu->draw_y = MENUBOTY;
+        DrawMenuEntryEx(menu, apitxt_OK, MenuA);
+    }
+}
+
+// FUNCTION: BIONICLE 0x525260
+void MenuDrawLoad(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_LOADGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    if (MenuStopDraw == 0 && drawslotsfn != NULL) {
+        drawslotsfn(menu, 0.0f);
+    }
+    menu->draw_i++;
+    menu->draw_y = MENUBOTY;
+    DrawMenuEntryEx(menu, apitxt_CANCEL, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x5252f0
+void MenuDrawLoadConfirm(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_LOADGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    MenuText3DEx(apitxt_CONFIRMLOAD, 0.0f, -0.3f, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, MenuA);
+    menu->draw_y = MENUBOTY - MENUDY;
+    DrawMenuEntryEx(menu, apitxt_YES, MenuA);
+    DrawMenuEntryEx(menu, apitxt_NO, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x5253c0
+void MenuDrawSaveCancel(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_SAVEGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    MenuSmartTextEx(apitxt_DOYOUWANTTOABORT, 0.0f, -0.3f, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
+    menu->draw_y = MENUBOTY - MENUDY;
+    DrawMenuEntryEx(menu, apitxt_YES, MenuA);
+    DrawMenuEntryEx(menu, apitxt_NO, MenuA);
+}
+
+// FUNCTION: BIONICLE 0x525490
+void MenuDrawLoadCancel(MENU *menu) {
+    NuStrCpy(MenuHeader, apitxt_LOADGAME);
+    header_r = MENUHEADERR;
+    header_g = MENUHEADERG;
+    header_b = MENUHEADERB;
+    MenuSmartTextEx(apitxt_DOYOUWANTTOABORTLOAD, 0.0f, -0.3f, 1.0f, MENUTEXTSCALE, MENUTEXTSCALE, MENUTEXTSCALE, 0, MENUNORMALR, MENUNORMALG, MENUNORMALB, 1.5f, 2, NULL, 0, MenuA);
+    menu->draw_y = MENUBOTY - MENUDY;
+    DrawMenuEntryEx(menu, apitxt_YES, MenuA);
+    DrawMenuEntryEx(menu, apitxt_NO, MenuA);
 }
 
 /* Opens the system options menu (menu code 0x3ff) from the in-game GUI; the PC's own menu

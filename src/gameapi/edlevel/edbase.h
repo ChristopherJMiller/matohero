@@ -72,8 +72,10 @@ public:
     T *prev;
 
     __inline CSListLink() {
-        next = 0;
-        prev = 0;
+        if (this != 0) {
+            next = 0;
+            prev = 0;
+        }
     }
 };
 

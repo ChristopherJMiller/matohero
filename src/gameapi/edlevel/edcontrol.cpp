@@ -12,6 +12,13 @@ extern "C" {
 /* The level editor's controls: the input context the editor hands them, and one control
  * class per kind of member (bit flags, int, float, vector, matrix, string, ...). */
 
+/* Moves the editor's cursor, and the editor camera with it (name ours). */
+// FUNCTION: BIONICLE 0x4fc520
+void LevelEditor::SetCursorPos(VuVec &pos) {
+    edCursorPos = pos;
+    edcamSetPos((NUVEC *)&edCursorPos);
+}
+
 // FUNCTION: BIONICLE 0x4fc550
 EdInputContext::EdInputContext() {
     repeat = 0;

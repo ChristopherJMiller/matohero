@@ -2238,7 +2238,7 @@ static void EdGameChangesRender() {
 
 
 extern "C" int DAT_006c95d8;
-extern int DAT_006c957c;
+extern "C" int DAT_006c957c;
 extern int gui_input_blocked_65251c;
 extern GUIWindow *DAT_0064e050;
 extern "C" void PcInput_SetKeyboardUiOverride(int value);

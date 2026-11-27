@@ -28,7 +28,7 @@ extern "C" void PCSetConfigValue(int index, int value);
 extern "C" float MENUTEXTSCALE;
 extern "C" float MENUSCALE;
 extern char DAT_00651d8c[16];
-extern int DAT_006c94a4;
+extern "C" int MenuLoadOccurred;
 extern float FRAMETIME;
 extern float DAT_0069a9bc;
 void NuEmptyFolded();
@@ -2244,7 +2244,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
         Debug3 = 5.0f;
         if (PleaseLoadGame != 0) {
             PleaseLoadGame = 0;
-            DAT_006c94a4 = 0;
+            MenuLoadOccurred = 0;
             NewMenu(0x3f4, -1, -1);
             AwaitingLoading = 1;
             SaveLoadInProgress = 3;
@@ -2260,7 +2260,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
                         Game.WasFromNewGameMainMenu = 0;
                         Game.ReturnToNewGameMainMenu = 0;
                     }
-                    DAT_006c94a4 = 0;
+                    MenuLoadOccurred = 0;
                     AwaitingLoading = 0;
                     GameToMemState();
                 }
@@ -2307,7 +2307,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
     }
     Debug3 = 14.0f;
     if (AwaitingLoading != 0) {
-        if (DAT_006c94a4 != 0) {
+        if (MenuLoadOccurred != 0) {
             MemStateToGame();
             Game.NumAchievmentsUnlocked = 0;
             Game.NumLevelsUnlocked = 0;
