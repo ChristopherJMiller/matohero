@@ -133,6 +133,23 @@ extern char *apitxt_FORMATTINGCOMPLETE;
 extern char *apitxt_DELETECOMPLETE;
 extern char *apitxt_NOTENOUGHSPACE;
 
+/* The menu's colours, text scale and the next entry's overrides (defined in apimenu.c). */
+extern float MENUTEXTSCALE;
+extern unsigned char MENUNORMALR, MENUNORMALG, MENUNORMALB;
+extern unsigned char MENUENTRYR, MENUENTRYG, MENUENTRYB;
+extern unsigned char MENUFLASH0R, MENUFLASH0G, MENUFLASH0B;
+extern unsigned char MENUFLASH1R, MENUFLASH1G, MENUFLASH1B;
+extern float dme_sx;
+extern float dme_sy;
+extern int dme_rgb;
+extern int dme_align;
+extern unsigned char dme_r, dme_g, dme_b;
+extern int menu_flash;
+extern float menu_pulsate;
+
+/* A colour channel between the two flash colours, by how far the pulse is. */
+#define PULSE(a, b) ((int)((float)(a) * (1.0f - menu_pulsate) + (float)(b) * menu_pulsate))
+
 void MenuSmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, float scaley, float scalez, int align,
                      unsigned char r, unsigned char g, unsigned char b, float maxwidth, int maxlines,
                      MESSAGEBOX *messagebox, int dummy, int alpha);

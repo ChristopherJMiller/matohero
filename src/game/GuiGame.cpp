@@ -55,7 +55,7 @@ extern int DAT_00652510;
 extern float FRAMETIME;
 extern LevelManager *DAT_006517c0;
 extern char *DAT_006509e8;
-extern int DAT_006c9578;
+extern "C" int DAT_006c9578;
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
 #define CreditsData ((char *)DAT_00648c40)
 

@@ -10,6 +10,8 @@
 extern int saveload_status;
 extern int saveload_autosave;
 extern int saveload_savepresent;
+extern int saveload_error;
+extern int saveload_saveinprogress;
 extern int saveload_slotid;
 extern int saveload_slotused[6];
 extern unsigned int saveload_slotcode[6];

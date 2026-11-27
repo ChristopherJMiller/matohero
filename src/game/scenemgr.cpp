@@ -24,7 +24,7 @@ extern float FRAMETIME;
 extern TargetManager *TheTargetManager;
 extern CreatureManager *theCreatureManager;
 extern "C" void edbitsRegisterBaseTerrain(void *ter);
-void EdTerrainSetScene(DynoScene *scene, int mode);
+void PartTerrInit(DynoScene *scene, int mode);
 void EdTerrainSetRayTerrain(KdTerrain *terrain);
 void EdTerrainSetTerrain(KdTerrain *terrain);
 extern char *DAT_006509e8;
@@ -549,7 +549,7 @@ void SceneManager::Initialise() {
     SetCollisioGroups();
     AttachRigidBodyData();
     if (PARTTERRAIN != 0) {
-        EdTerrainSetScene(Scene, 2);
+        PartTerrInit(Scene, 2);
     }
     terrain = Scene->GetTerrain();
     EdTerrainSetRayTerrain(terrain);

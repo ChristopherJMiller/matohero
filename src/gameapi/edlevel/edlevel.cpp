@@ -2,6 +2,7 @@
 #include "edspline.h"
 
 #include <stdio.h>
+#include <string.h>
 
 extern "C" {
 #include "nucamera.h"
@@ -637,6 +638,100 @@ void cbEdLevelSave(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
             eduiMenuAttach(menu, submenu);
         }
     }
+}
+
+/* The "Editors..." item: opens the editor list. */
+// FUNCTION: BIONICLE 0x4ff620
+static void cbEdLevelEditorList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    theLevelEditor.CreateEditorList(menu);
+}
+
+/* The "Options..." item: a menu with the data file's save and the editor settings. */
+// FUNCTION: BIONICLE 0x4ff630
+static void cbEdLevelSettingsMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    EDUIMENU *submenu;
+
+    submenu = eduiMenuCreate(menu->x + 10, menu->y + 10, 180, 250, EdLevelFnt, cbEdLevelDestroy, "Options");
+    if (submenu) {
+        // STRING: BIONICLE 0x5dbe78
+        eduiMenuAddItem(submenu, eduiItemSelCreate(1, &EdLevelAttr, 0, 0, cbEdLevelSave, "Save Data"));
+        theLevelEditor.Settings.AddMenuItems(submenu);
+        eduiMenuAttach(menu, submenu);
+    }
+}
+
+/* The editor's menu: the editor list, the options and the current editor's items. */
+// FUNCTION: BIONICLE 0x4ff6b0
+void LevelEditor::CreateMenu() {
+    EDUIMENU *menu;
+
+    // STRING: BIONICLE 0x5dbd54
+    menu = eduiMenuCreate(160, 50, 300, 250, EdLevelFnt, cbEdLevelDestroy, "Level Editor");
+    if (menu) {
+        // STRING: BIONICLE 0x5dbe90
+        eduiMenuAddItem(menu, eduiItemSelCreate(1, &EdLevelAttr, 0, 0, cbEdLevelEditorList, "Editors..."));
+        // STRING: BIONICLE 0x5dbe84
+        eduiMenuAddItem(menu, eduiItemSelCreate(0, &EdLevelAttr, 0, 0, cbEdLevelSettingsMenu, "Options..."));
+        if (CurrentEditor) {
+            CurrentEditor->AddMenuItems(menu);
+        }
+    }
+    edLevelActiveMenu = menu;
+}
+
+/* The editor module's enter function: every editor is entered, with no menu open. */
+// FUNCTION: BIONICLE 0x4ff740
+void edLevelEnter() {
+    BaseEditor *edit;
+
+    for (edit = theLevelEditor.Editors.head; edit != NULL; edit = edit->next) {
+        edit->Enter();
+    }
+    edLevelActiveMenu = NULL;
+}
+
+/* One frame of the editor: opens the menu on request, and otherwise moves the cursor and
+ * runs the current editor. Returns 1 to leave the editor. */
+// FUNCTION: BIONICLE 0x4ff790
+int LevelEditor::Process(float frametime, NUPAD *ctlpad) {
+    TextBufferPos = 0;
+    memset(InfoText, 0, sizeof(InfoText));
+    memset(ButtonText, 0, sizeof(ButtonText));
+    memset(ButtonPriority, 0, sizeof(ButtonPriority));
+    if (edLevelActiveMenu == NULL && MenuEnabled != 0 && (ctlpad->paddata_db & 0x80)) {
+        theLevelEditor.CreateMenu();
+    }
+    if (edLevelDestroyActiveMenu != 0) {
+        eduiMenuDestroy(edLevelActiveMenu);
+        edLevelActiveMenu = NULL;
+        edLevelDestroyActiveMenu = 0;
+    }
+    if (ctlpad->paddata_db & 0x800) {
+        return 1;
+    }
+    Input.Update(edCursorPos, ctlpad, frametime);
+    if (edLevelActiveMenu != NULL) {
+        ((void (*)(NUFNT *))NuEmptyFolded)(EdLevelFnt);
+        ((void (*)(int, int))NuEmptyFolded)(EdLevelFntScale, EdLevelFntScale);
+        eduiMenuProcess(edLevelActiveMenu, frametime, ctlpad);
+        Input.Remove(0x5050);
+        return 0;
+    }
+    if (edCursorActive != 0) {
+        edCursorAyPrev = edCursorAy;
+        edcamMove(ctlpad);
+        edcamGetPosAng((NUVEC *)&edCursorPos, &edCursorAx, &edCursorAy);
+    }
+    if (CurrentEditor != NULL) {
+        CurrentEditor->Process(Input);
+    }
+    return 0;
+}
+
+/* The editor module's process function. */
+// FUNCTION: BIONICLE 0x4ff8c0
+int edLevelProc(float frametime, NUPAD *ctlpad) {
+    return theLevelEditor.Process(frametime, ctlpad);
 }
 
 /* Closes the menu an item belongs to: a select callback for the editor's message boxes. */

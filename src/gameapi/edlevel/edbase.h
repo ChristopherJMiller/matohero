@@ -215,6 +215,7 @@ public:
     virtual ~EditorSettings() {
     }
     void Serialise(EdStream &Stream);
+    void AddMenuItems(EDUIMENU *menu);
 };
 
 #include "edlevel/edsubsys.h"

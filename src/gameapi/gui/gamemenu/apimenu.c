@@ -395,9 +395,6 @@ char *apitxt_DELETECOMPLETE = "Delete complete";
 // STRING: BIONICLE 0x5ddcc8
 char *apitxt_NOTENOUGHSPACE = "Insufficient drive space to save games.";
 
-/* The pulsating colour of the selected item: the flash colours blended by menu_pulsate. */
-#define PULSE(a, b) ((int)((float)(a) * (1.0f - menu_pulsate) + (float)(b) * menu_pulsate))
-
 // FUNCTION: BIONICLE 0x521d90
 void MenuSmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, float scaley, float scalez, int align, unsigned char r, unsigned char g, unsigned char b, float maxwidth, int maxlines, MESSAGEBOX *messagebox, int dummy, int alpha) {
     float sx;

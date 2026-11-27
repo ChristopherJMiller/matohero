@@ -10,6 +10,7 @@ extern "C" {
 #include "DynoSDK/VuVec.h"
 #include "edbase.h"
 #include "edobject.h"
+#include "edclassiface.h"
 
 /* gameapi/edlevel/edcontrol.cpp: the level editor's property controls. Each control edits
  * one member of an object through its EdRef (the registry's description of the member)
@@ -255,6 +256,8 @@ public:
     int ReadStream(char *Filename, MemoryBuffer *EdMem, MemoryBuffer *TempMem);
     int WriteStream(char *Filename, MemoryBuffer *TempMem);
     void Render();
+    void CreateMenu();
+    int Process(float frametime, NUPAD *ctlpad);
     void CreateEditorList(EDUIMENU *menu);
     void CloseMenu();
     void AddButtonText(int priority, int bits, char *text);
@@ -272,6 +275,63 @@ class StaticPoolAllocator {
 public:
     virtual ~StaticPoolAllocator() {
     }
+};
+
+/* A special the editor wraps (PS2: SpecialObject, an EditorObject with the NuSpecial handle
+ * after it; its operator delete does nothing, so the scalar deleting destructor doesn't
+ * delete). The slots forward to the NuSpecial functions on the handle. */
+// VTABLE: BIONICLE 0x5dbeb0
+class SpecialObject : public EditorObject {
+public:
+    NUHSPECIAL obj;
+
+    __inline SpecialObject() throw() {
+        Type = 1;
+        NuSpecialClear(&obj);
+    }
+    SpecialObject(NUHSPECIAL &sph) throw();
+    SpecialObject(SpecialObject *Other) throw();
+    virtual ~SpecialObject() {
+    }
+    virtual NUHSPECIAL *GetNuHSpecial();
+    virtual int Exists();
+    virtual char *GetName();
+    virtual int GetNumMtls();
+    virtual NUMTL *GetMtl(int Indx);
+    virtual int GetVisibility();
+    virtual void SetVisibility(int visible);
+    virtual int GetCollision();
+    virtual void SetCollision(int collide);
+    virtual float GetRadius();
+    virtual NUMTX *GetMatrix();
+    virtual void SetMatrix(NUMTX *mtx);
+    virtual NUMTX *GetDrawMatrix();
+    virtual void SetDrawMatrix(NUMTX *mtx);
+    virtual NUVEC *GetPosition();
+    virtual void SetPosition(NUVEC *pos);
+    virtual NUVEC *GetDrawPosition();
+    virtual void SetDrawPosition(NUVEC *pos);
+    virtual void Render();
+    virtual void RenderAt(NUMTX *Draw);
+
+    static void operator delete(void *) {
+    }
+};
+
+/* The specials of the loaded level scene as editor objects (PS2: SceneObjectHelper, an
+ * EdClassInterface with a SpecialObject it hands out). */
+// VTABLE: BIONICLE 0x5dbf04
+class SceneObjectHelper : public EdClassInterface {
+public:
+    SpecialObject obj;
+    int NextId;
+
+    SceneObjectHelper() throw();
+    virtual ~SceneObjectHelper() throw();
+    virtual int GetNumObjects();
+    virtual void *GetNextObject(void *Object);
+    virtual void *CreateObject();
+    virtual void DestroyObject(void *Object);
 };
 
 // VTABLE: BIONICLE 0x5dbf30 EditorObject

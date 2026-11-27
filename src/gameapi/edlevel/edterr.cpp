@@ -16,12 +16,6 @@ static KdTerrain *edterrain;
 // GLOBAL: BIONICLE 0x6cb2a8
 static KdTerrain *edrayterrain;
 
-// GLOBAL: BIONICLE 0x6cb2b8
-static DynoScene *edterrainscene;
-
-// GLOBAL: BIONICLE 0x6cb2bc
-static int edterrainmode;
-
 /* Sets the editor's base terrain (name ours). */
 // FUNCTION: BIONICLE 0x528c30
 void EdTerrainSetTerrain(KdTerrain *terrain) {
@@ -61,11 +55,4 @@ float EdTerrShadow(NUVEC *pos, float size, float ytol, int mask) {
         return 2000000.0f;
     }
     return NewShadow(pos, size, ytol, mask);
-}
-
-/* Gives the editor's terrain code the Dyno scene and a mode (name ours). */
-// FUNCTION: BIONICLE 0x528d40
-void EdTerrainSetScene(DynoScene *scene, int mode) {
-    edterrainscene = scene;
-    edterrainmode = mode;
 }

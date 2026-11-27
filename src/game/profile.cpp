@@ -34,7 +34,7 @@ extern float DAT_0069a9bc;
 void NuEmptyFolded();
 int ZonePirakaType(int Type);
 
-extern int DAT_006c9578;
+extern "C" int DAT_006c9578;
 extern GUIMaker *theGuiMaker;
 extern int *DAT_0064dc44;
 extern char DAT_00651eb0[128];
