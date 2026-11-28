@@ -235,6 +235,12 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A `je` over the first arm tells which test the source wrote first: `if (p->RadiusVec != NULL)
+  {box} else {sphere}`** (`HitTarget` 36% to 48%). **A PS2 vector local gets a slot only if its
+  address escapes (`PQ = Stop - Start; VuVecLengthSqr(&PQ)`)** (`HitTarget`'s frame). **A flags
+  word the original reloads at every test is read at each test, not cached in a local**
+  (`FindBestTarget`). **`z = x` copying the first member back shares its register; `z = _Radius`
+  does not** (`SetRadius`).
 - **`sub eax, 0; je; dec eax; jne` inside a switch case is a nested `switch (param)`, and the
   original's case blocks sit in code order (the jump table's targets sorted by address), not
   numeric order: reorder the source cases** (`GUI_GetShopHelp` 41% to exact; `GUI_MemCardText`

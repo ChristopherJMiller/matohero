@@ -212,6 +212,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      (`yy += (int)p->y`, then `fstp st(0)`) that MSVC deletes from ours; a `static float yy`
      keeps it (42% to 83%) but adds a store and a global the original lacks, so it was not
      kept. Left: the `TempText(theGuiMaker)` queries' esi/edi swap (`MemCardText`, `AI_PRINT`).
+     terrchar.cpp/target.cpp (15, 7 reached): `HitTarget` 36% to 48% (the box arm first; the
+     PS2's `PQ`), `ProcessBegin` 58% to 63%, `FindBestTarget` 53% to 57% (the flags word read
+     at each test), `SetRadius` raised; the shared blocker is a frame 0x10-0x20 short of the
+     PS2's `VuVec` locals (`FindBestTarget`'s `TempRel`, `ProcessBegin`, `Move`).
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.
