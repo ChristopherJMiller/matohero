@@ -5,17 +5,17 @@
 
 // FUNCTION: BIONICLE 0x5a5420
 ContactPoint2 *GetManifoldSphereEllipse(Geom *sphere, Geom *ellipse) {
+    VuVec SP = sphere->Position();
     VuVec EP = ellipse->Position();
-    VuVec Norm = sphere->Position();
     float InvYScale = 1.0f / ((EllipseView *)ellipse)->YScale;
-    Norm.y *= InvYScale;
+    SP.y *= InvYScale;
     EP.y *= InvYScale;
-    Norm = EP - Norm;
+    VuVec Norm = EP - SP;
     Norm.y /= ((EllipseView *)ellipse)->YScale;
     float fMag;
     VU_MAGNITUDE(Norm, fMag)
     float RadSum = ((EllipseView *)ellipse)->Radius + ((SphereGeom *)sphere)->Radius;
-    if (RadSum <= fMag) {
+    if (!(fMag < RadSum)) {
         return 0;
     }
     Norm *= 1.0f / fMag;

@@ -3731,9 +3731,11 @@ GAMEACT(HideFromPlayer) {
             if (processor->action_data3 != node) {
                 processor->action_data3 = node;
                 if (obj->HiddenNode != NULL) {
-                    processor->action_pathinfo.path = ai->pathinfo.path;
+                    AIPATH_s *path = ai->pathinfo.path;
+                    int ni = node - path->nodes;
+                    processor->action_pathinfo.path = path;
                     processor->action_pathinfo.cnx = node->cnxs[0];
-                    if (processor->action_pathinfo.cnx->ix[0] == node - ai->pathinfo.path->nodes) {
+                    if (processor->action_pathinfo.cnx->ix[0] == ni) {
                         processor->action_pathinfo.dist = 0.0f;
                     } else {
                         processor->action_pathinfo.dist = 1.0f;
@@ -3743,14 +3745,14 @@ GAMEACT(HideFromPlayer) {
                     processor->action_pathinfo.width = 0.0f;
                 }
             }
-            if (node == NULL) {
-                if (aisys->player != NULL) {
-                    pai = aisys->player->ai;
-                    AIMoveInstruction(ai, &pai->pathpos, pai->mover, &pai->pathinfo, 2, ai->goalrange);
+            if (node != NULL) {
+                if (NuVecXZDistSqr(&ai->aipos, &node->p, &dp) > node->r2) {
+                    AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, 0.0f);
+                    return 0;
                 }
-            } else if (NuVecXZDistSqr(&ai->aipos, &node->p, &dp) > node->r2) {
-                AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, 0.0f);
-                return 0;
+            } else if (aisys->player != NULL) {
+                pai = aisys->player->ai;
+                AIMoveInstruction(ai, &pai->pathpos, pai->mover, &pai->pathinfo, 2, ai->goalrange);
             }
         }
         return 0;
