@@ -517,6 +517,7 @@ void ShaderCompilerDictionary::EmitProgram(ShaderCompilerBufferAllocator *out) {
     const char *shared;
     const char *colon;
     const char *semantic;
+    const char *type_name;
     PCSHADERSEMANTIC *found;
 
     for (i = 0; i < definition_count; i++) {
@@ -528,35 +529,36 @@ void ShaderCompilerDictionary::EmitProgram(ShaderCompilerBufferAllocator *out) {
             out->AppendText("\r\n");
             AddDefinition(name, 0, 0);
             if (n->type != 14) {
-                if (!shared_uniforms || n->kind != 5) {
-                    shared = "";
-                } else {
+                if (shared_uniforms && n->kind == 5) {
                     // STRING: BIONICLE 0x5f0798
                     shared = "shared ";
-                }
-                if (n->array_size < 0) {
-                    array[0] = 0;
                 } else {
+                    shared = "";
+                }
+                if (n->array_size >= 0) {
                     // STRING: BIONICLE 0x5f0790
                     sprintf(array, "[%d] ", n->array_size);
-                }
-                if (!register_semantics) {
-                    colon = "";
-                    semantic = "";
                 } else {
+                    array[0] = 0;
+                }
+                if (register_semantics) {
                     // STRING: BIONICLE 0x5f078c
                     colon = ": ";
                     semantic = n->SemanticName();
+                } else {
+                    colon = "";
+                    semantic = "";
                 }
                 if (n->semantic == 0 && (found = ShaderManagerFindSemanticByName(n->name)) != NULL && found->unknown_10 >= 0 && (profile_a == 4 || profile_a == 5)) {
                     sprintf(reg, register_format, found->unknown_10);
                 } else {
                     reg[0] = 0;
                 }
+                type_name = shader_type_names[n->type];
                 out->AppendText(shared);
                 // STRING: BIONICLE 0x5f0780
                 out->AppendText("uniform ");
-                out->AppendText(shader_type_names[n->type]);
+                out->AppendText(type_name);
                 out->AppendText(" ");
                 out->AppendText(n->name);
                 out->AppendText(array);

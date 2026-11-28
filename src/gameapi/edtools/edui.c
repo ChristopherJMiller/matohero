@@ -1121,8 +1121,7 @@ static unsigned int eduicbProcessColourPick(EDUIMENU *m, EDUIITEM *item, float f
         return 1;
     }
     if (pad->r2_alg) {
-        ((EDUIITEM_COLOURPICK *)item)->s = (float)pad->r2_alg * frametime * 0.005f + ((EDUIITEM_COLOURPICK *)item)->s;
-        ((EDUIITEM_COLOURPICK *)item)->s = MIN(1.0f, ((EDUIITEM_COLOURPICK *)item)->s);
+        ((EDUIITEM_COLOURPICK *)item)->s = MIN(1.0f, (float)pad->r2_alg * frametime * 0.005f + ((EDUIITEM_COLOURPICK *)item)->s);
         return 1;
     }
     ((EDUIITEM_COLOURPICK *)item)->h = ((EDUIITEM_COLOURPICK *)item)->x * 360.0f;
