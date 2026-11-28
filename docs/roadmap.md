@@ -277,7 +277,14 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `SelectPrevRTL`), five raised (`EdClass::SerialiseObject` 56% to 90%); `SerialiseObjects`'s read
    loop creates each object through `Classes[ClassId]` (the file's class) as the original does,
    where ours used `RealClass` (the PS2 name suggests the latter was intended: a behaviour to
-   watch in level loading).
+   watch in level loading). 50-55% band (54, ~27 reached): four exact (`GenSplineFindAllBeg`,
+   `FindASTExact`, `ConvexMesh::ComputeNormals`, `RenderPoint`: the PS2's locals), five raised
+   (`FPSPlayer::FPSPlayer` 55% to 94% with an explicit `Creature` constructor call; the rest needs
+   `Creature` as a real member; `MovePhysicsShadow` 54% to 95%, which hooked shifts ~106 pixels
+   by float order). 45-50% band (33): `Action_SetPosition`, `LevelCompletionMenu` exact (a logic
+   fix: it attached a submenu even when none was made), the `ConvexMesh` constructors and
+   `RigidMass::GetTransform` effective; `DynoScene::AddBody` needs its callee
+   `Island::AddBody` in another file (MSVC uses what a same-file callee preserves).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

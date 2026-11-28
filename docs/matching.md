@@ -235,6 +235,18 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`p->Creature::Creature(args)` (an explicit constructor call) has no null check; placement
+  `new` always adds one** (`FPSPlayer::FPSPlayer` 55% to 94%). **The PS2 stdump's named locals
+  give the shape: `Rad` meant `Min = P - Rad; Max = P + Rad;` through the inline operators**
+  (`RenderPoint` exact); **`Spline` meant a walking pointer stepped in the `for`**
+  (`for (...; i++, Spline++)`: `GenSplineFindAllBeg` exact); **`e0`/`e1` meant `VuVec` copies
+  made right after each edge** (`ConvexMesh::ComputeNormals` exact). **A virtual call the
+  original makes where ours is direct: `((Base *)this)->Method()`** (the `ConvexMesh`
+  constructors 49% to effective). **Read several source fields into locals in the original's
+  load order before storing** (same). **`A + (B + C)` can be the grouping a flat sum needs:
+  script the six** (`RigidMass::GetTransform` 47% to effective). **MSVC knows which registers a
+  same-file callee preserves; the original, with the callee elsewhere, doesn't**
+  (`DynoScene::AddBody`, unsolved without moving `Island::AddBody`).
 - **A register-noise diff can hide a different object: check which object the original's pointer
   comes from** (`EdRegistary::SerialiseObjects` 58% to exact: `Classes[ClassId].Iface`, not
   `RealClass->Iface`). **A result local before a store keeps an index from being computed ahead
