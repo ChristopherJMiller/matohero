@@ -1223,10 +1223,11 @@ static unsigned char LevelCharacterGlobalID(unsigned char id) {
     if (id < 6) {
         return Game.CreatureColourRemaps[(id / 2) * 6 + id % 2]->id;
     }
-    if ((unsigned char)(id - 6) < LEV->NumLevelChars) {
-        return LEV->LevelChars[(unsigned char)(id - 6)]->id;
+    id -= 6;
+    if (id < LEV->NumLevelChars) {
+        return LEV->LevelChars[id]->id;
     }
-    id -= 6 + LEV->NumLevelChars;
+    id -= LEV->NumLevelChars;
     if (id < Game.NumPermCreatures) {
         return Game.PermCreature[id]->id;
     }

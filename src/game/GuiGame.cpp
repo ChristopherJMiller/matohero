@@ -2960,7 +2960,11 @@ void GUI_CycleElect(GUIWindow *caller, GUINamed *param) {
         caller->icon->h = 0.25f;
         if (ElectTimer >= 0.05f) {
             ElectTimer = 0.0f;
-            ElectFrame = ElectFrame > 2 ? 0 : ElectFrame + 1;
+            if (ElectFrame <= 2) {
+                ElectFrame = ElectFrame + 1;
+            } else {
+                ElectFrame = 0;
+            }
         } else {
             ElectTimer = FRAMETIME + ElectTimer;
         }
@@ -4873,7 +4877,12 @@ void GUI_SetFlag8f(GUIWindow *caller, GUINamed *param) {
 
 // FUNCTION: BIONICLE 0x45e000
 void GUI_SelectLanguage360(GUIWindow *caller, GUINamed *param) {
-    NuLanguageSet(caller->GetDepthFromParent() == 1 ? 8 : 1);
+    int depth = caller->GetDepthFromParent();
+    if (--depth != 0) {
+        NuLanguageSet(1);
+    } else {
+        NuLanguageSet(8);
+    }
     theGuiMaker->SetLanguage(NuLanguageGet());
 }
 

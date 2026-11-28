@@ -1002,19 +1002,14 @@ bool CutSceneManager::ScenePresent(CutInfo *Info, SceneInfo *Scene) {
 // FUNCTION: BIONICLE 0x41f200
 void CutSceneManager::LoadCharacters(CutInfo *info) {
     CharacterInfo *ci;
-    VARIPTR *buff;
-    VARIPTR end;
 
     for (ci = info->characterInfo.head; ci != NULL; ci = ci->next) {
         if (ci->loaded == 0) {
-            if (ci->OverrideBuff == NULL) {
-                buff = info->Mem.MemPtr;
-                end = *info->Mem.MemEnd;
+            if (ci->OverrideBuff != NULL) {
+                ci->obj = NuGHGRead(ci->file, ci->OverrideBuff, ci->OverrideBuffEnd);
             } else {
-                buff = ci->OverrideBuff;
-                end = ci->OverrideBuffEnd;
+                ci->obj = NuGHGRead(ci->file, info->Mem.MemPtr, *info->Mem.MemEnd);
             }
-            ci->obj = NuGHGRead(ci->file, buff, end);
             ci->loaded = 1;
         }
     }

@@ -418,14 +418,14 @@ int ShaderConditionPrecedence(const char *op) {
 /* Adds an operand to a condition's operator: the left one first. */
 // FUNCTION: BIONICLE 0x5915a0
 ShaderExprNode *ShaderExprNode::AppendOperand(ShaderExprNode *operand) {
-    if (left == NULL) {
-        left = operand;
+    if (left != NULL) {
+        if (right != NULL) {
+            return NULL;
+        }
+        right = operand;
         return operand;
     }
-    if (right != NULL) {
-        return NULL;
-    }
-    right = operand;
+    left = operand;
     return operand;
 }
 

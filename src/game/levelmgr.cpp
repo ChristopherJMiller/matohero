@@ -3314,7 +3314,7 @@ void LevelManager::AddProgressTask(SHOOTABLEINIT *task) {
         mem->prev = NULL;
         mem->Task = task;
         mem->Type = 0;
-        mem->Order = (short)(unsigned char)task->GameCriticalProgress;
+        mem->Order = (short)(task->GameCriticalProgress & 0xff);
         mem->next = NULL;
         mem->prev = CriticalProgressList.tail;
         if (CriticalProgressList.tail != NULL) {

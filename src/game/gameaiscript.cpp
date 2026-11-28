@@ -631,11 +631,12 @@ static float Condition_GotLocator(AISYS *aisys, AISCRIPTPROCESS *processor, AIPA
 // FUNCTION: BIONICLE 0x43daa0
 static float Condition_PlayerRangeY(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     float dy;
+    float result;
 
     if (ai != NULL && ai->apiobj != NULL && aisys != NULL && aisys->player != NULL) {
         dy = aisys->player->pos.y - ai->apiobj->pos.y;
-        *(int *)&dy &= 0x7fffffff;
-        return dy;
+        *(int *)&result = *(int *)&dy & 0x7fffffff;
+        return result;
     }
     return 3.4028235e38f;
 }
