@@ -579,7 +579,11 @@ int Creature::GetMoveDirection2D(VuVec &VelIn, float speed) {
     float fDot;
 
     if (speed != 0.0f) {
-        vDir *= 1.0f / speed;
+        float inv = 1.0f / speed;
+
+        vDir.x = inv * vDir.x;
+        vDir.y = inv * vDir.y;
+        vDir.z = inv * vDir.z;
     }
     if (speed >= 0.05f || CPad.speed >= 0.05f) {
         vDir.y = 0.0f;
@@ -587,21 +591,23 @@ int Creature::GetMoveDirection2D(VuVec &VelIn, float speed) {
         fDot = vDir.z * TERRCHAR(this).Mtx.m[2][2] + vDir.y * TERRCHAR(this).Mtx.m[2][1] + vDir.x * TERRCHAR(this).Mtx.m[2][0];
         if (CPad.strafe != 0) {
             if (fDot < -0.70710677f) {
-                return 1;
+                retMoveDir = 1;
+            } else if (fDot > 0.70710677f) {
+                retMoveDir = 2;
+            } else {
+                dp = vDir.z * TERRCHAR(this).Mtx.m[0][2] + vDir.y * TERRCHAR(this).Mtx.m[0][1] + vDir.x * TERRCHAR(this).Mtx.m[0][0];
+                if (dp > 0.0f) {
+                    retMoveDir = 3;
+                } else {
+                    retMoveDir = 4;
+                }
             }
-            if (fDot > 0.70710677f) {
-                return 2;
-            }
-            dp = vDir.z * TERRCHAR(this).Mtx.m[0][2] + vDir.y * TERRCHAR(this).Mtx.m[0][1] + vDir.x * TERRCHAR(this).Mtx.m[0][0];
-            if (dp > 0.0f) {
-                return 3;
-            }
-            return 4;
         } else {
             if (fDot < 0.0f) {
-                return 1;
+                retMoveDir = 1;
+            } else {
+                retMoveDir = 2;
             }
-            return 2;
         }
     }
     return retMoveDir;
@@ -612,7 +618,6 @@ void Creature::UpdateShield() {
     VuMtx ShieldMtx;
     int ShieldOn;
     VuVec to_opponent;
-    VuVec *Dir;
 
     if ((Invulnerable == 0 && InvulnerableOneFrame == 0) || cdata->INVULNERABILITY < 0 || ForceShieldInvisible != 0) {
         ShieldOn = 0;
@@ -624,19 +629,18 @@ void Creature::UpdateShield() {
             ShieldVfxHandle = VFX_Trigger(cdata->ShieldVFX.Id, (NUMTX *)&ShieldMtx);
         }
         if (ShieldVfxHandle >= 0) {
-            if (Opponent == NULL) {
-                Dir = NULL;
-            } else {
+            if (Opponent != NULL) {
                 float *om = *(float **)((char *)Opponent + 0x8b0);
                 to_opponent = *(VuVec *)(om + 12);
                 to_opponent.x = to_opponent.x - MTXPOS(TargetMtx).x;
                 to_opponent.z = to_opponent.z - MTXPOS(TargetMtx).z;
                 to_opponent.y = 0.0f;
                 NuVecNorm((NUVEC *)&to_opponent, (NUVEC *)&to_opponent);
-                Dir = &to_opponent;
                 to_opponent.w = 1.0f;
+                GetShieldMtx(ShieldMtx, &to_opponent);
+            } else {
+                GetShieldMtx(ShieldMtx, NULL);
             }
-            GetShieldMtx(ShieldMtx, Dir);
             VFX_UpdateMtx(ShieldVfxHandle, (NUMTX *)&ShieldMtx);
             if (VFX_IsPlaying(ShieldVfxHandle) == 0) {
                 VFX_Release(ShieldVfxHandle);
@@ -854,7 +858,6 @@ void Creature::UpdateAiJump() {
     VuVec Dest2;
     VuVec Rel;
     VuVec Nrm;
-    VuVec JumpDir;
     float Ratio;
     float Sxz;
     float Jxz;
@@ -928,9 +931,7 @@ void Creature::UpdateAiJump() {
         }
         Nrm = Rel;
         NuVecNorm((NUVEC *)&Nrm, (NUVEC *)&Nrm);
-        JumpDir.x = Nrm.x;
-        JumpDir.y = Nrm.y + 1.0f;
-        JumpDir.z = Nrm.z;
+        VuVec JumpDir = VuVec(Nrm.x, Nrm.y + 1.0f, Nrm.z);
         NuVecNorm((NUVEC *)&JumpDir, (NUVEC *)&JumpDir);
         if (JumpRatio == 2) {
             JumpDir.y += 1.0f;
@@ -2079,12 +2080,13 @@ void Creature::UpdateWeapon() {
                 }
             }
             if (CanShoot != 0) {
-                AttackFn fn = *(AttackFn *)cdata->Attacks[i].Fn;
+                CREATUREATTACKDATA *ad = &cdata->Attacks[i];
+                AttackFn fn = *(AttackFn *)ad->Fn;
 
-                if (cdata->Attacks[i].Fn[0] == 0) {
-                    DefaultAttack(&AttackInfo[i], &cdata->Attacks[i], Flags);
+                if (fn != 0) {
+                    (this->*fn)(&AttackInfo[i], ad, Flags);
                 } else {
-                    (this->*fn)(&AttackInfo[i], &cdata->Attacks[i], Flags);
+                    DefaultAttack(&AttackInfo[i], ad, Flags);
                 }
                 AttackInfo[i].ShotsFired++;
             }
@@ -2477,7 +2479,6 @@ void Creature::GetShieldMtx(VuMtx &ShieldMtx, VuVec *Dir) {
 // FUNCTION: BIONICLE 0x40a910
 void Creature::UpdateAiPad() {
     VuVec to_move;
-    VuVec *mv = &CPad.movedir;
     float mag;
 
     if (ApiDead == 0 && Constracting == 0) {
@@ -2485,6 +2486,7 @@ void Creature::UpdateAiPad() {
             ai_facepos = &Opponent->ApiPos;
         }
         VuVec FootPos = GetFootPos();
+        VuVec *mv = &CPad.movedir;
         to_move.x = ai_movep.x;
         to_move.y = ai_movep.y;
         to_move.z = ai_movep.z;
@@ -2498,7 +2500,7 @@ void Creature::UpdateAiPad() {
             mv->y = 1.0f / mag * mv->y;
             mv->z = 1.0f / mag * mv->z;
         }
-        CPad.speed = mag / (ai_moveradius < ai_mover ? ai_moveradius : ai_mover);
+        CPad.speed = ai_moveradius < ai_mover ? mag / ai_moveradius : mag / ai_mover;
         if (CPad.speed > 1.0f) {
             CPad.speed = 1.0f;
         }
@@ -2506,13 +2508,15 @@ void Creature::UpdateAiPad() {
             CPad.speed = 0.05f;
         }
         if (ai_facepos != NULL) {
-            to_move.x = ai_facepos->x;
-            to_move.y = ai_facepos->y;
-            to_move.z = ai_facepos->z;
-            to_move.w = 1.0f;
-            CPad.facedir = to_move - FootPos;
-            NuVecNorm((NUVEC *)&CPad.facedir, (NUVEC *)&CPad.facedir);
-            CPad.facedir.w = 1.0f;
+            VuVec face;
+            face.x = ai_facepos->x;
+            face.y = ai_facepos->y;
+            face.z = ai_facepos->z;
+            face.w = 1.0f;
+            CPad.facedir = face - FootPos;
+            VuVec *fd = &CPad.facedir;
+            NuVecNorm((NUVEC *)fd, (NUVEC *)fd);
+            fd->w = 1.0f;
         } else if (CPad.speed > 0.0f) {
             CPad.facedir = CPad.movedir;
         }
@@ -3254,6 +3258,7 @@ void Creature::GenerateLegoParts() {
 // FUNCTION: BIONICLE 0x40abd0
 void Creature::SetTargetFlyingHeight(float AbsoluteHeight) {
     AIPATHINFO_s *pi = (AIPATHINFO_s *)ai_pathinfo;
+    float h = AbsoluteHeight;
 
     if (pi->onpath != 0) {
         AIPATHNODE_s *fromnode = &pi->path->nodes[pi->cnx->ix[pi->dir]];
@@ -3271,18 +3276,18 @@ void Creature::SetTargetFlyingHeight(float AbsoluteHeight) {
         minheight = betweenratio * tonode->miny + (1.0f - betweenratio) * fromnode->miny + TERRCHAR(this).RadiusVec.y;
         maxheight = betweenratio * tonode->maxy + (1.0f - betweenratio) * fromnode->maxy - TERRCHAR(this).RadiusVec.y;
         groundy = GetPos().y - TERRCHAR(this).Height + CruisingHeightBob;
-        if (minheight < groundy) {
+        if (groundy > minheight) {
             minheight = groundy;
         }
-        if (maxheight < AbsoluteHeight) {
-            AbsoluteHeight = maxheight;
+        if (h > maxheight) {
+            h = maxheight;
         }
-        if (AbsoluteHeight < minheight) {
+        if (h < minheight) {
             TargetFlyingHeight = minheight;
             return;
         }
     }
-    TargetFlyingHeight = AbsoluteHeight;
+    TargetFlyingHeight = h;
 }
 
 // FUNCTION: BIONICLE 0x40acf0
@@ -3869,7 +3874,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
     int *HealthPntr = &Health;
     int PHealth;
     int LastHealth = Health;
-    int CanDamage = (~(unsigned char)Flags) & 1;
+    int CanDamage = ((unsigned char)~(unsigned char)Flags) & 1;
     int i;
     int count;
     float mul;
