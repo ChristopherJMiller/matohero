@@ -107,7 +107,15 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `"lighthouse_jump"`/5.0, `Action_StrafeAttack` `"spline="`, `edpartSoundsMenu` 250/300
      swapped, `edptlcbDetailMenu`, `EdRenderControlText`, `GameSystem::Process`'s sprintf,
      `EdGameChangesCreate`, `PickupManager::Render` 2500/10000, `EmitAttribute`), and 25 original
-     strings that only lacked a `// STRING:` marker (added: five functions raised).
+     strings that only lacked a `// STRING:` marker (added: five functions raised). Audited the
+     same day: **logic fixes** in `edpartSoundsMenu` (width and height swapped: exact),
+     `edptlcbDetailMenu` (toggle groups 1, 2, 3, not 1, 1, 1), `PickupManager::Render` (2500.0f,
+     not 10000.0f) and `Action_StrafeAttack` (the original searches `"spline="` in the "times"
+     slot, a slip of its own: reproduced); the rest were arm orders, tail merges and one
+     `// STRING:` marker naming the wrong copy (`"clockwise"` at 0x5cc4c0, not the tail of
+     `"anticlockwise"`). Left: 3 calls, all tail merges or pairing. The `--zero` list's
+     "ours 0 / orig register" entries checked so far were hoisted zeros; "orig 0 / ours
+     register" ones are unaudited.
    - File deep dives into the files no pass had covered: DynoSDK (`DynoScene`, `KdTerrain`,
      `BoxGeom`, `ConvexMesh`: `DynoScene::SphereCast` exact, three raised; the Dyno pool `new`
      blocks most) and `WeaponManager`/`nurndrstencil`/`radarmap` (`GetFreeBullet`,

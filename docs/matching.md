@@ -235,6 +235,13 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`tools/pushdiff.py` hits: first check the arm order (the first `je`) and tail merges, which
+  move a call's constants between arms; two differing constants in one call are usually swapped
+  arguments** (`edpartSoundsMenu` w/h, exact; `Action_RoodakaMove`, `DynoScene::LoadFromSpecialObjects`
+  were arm orders). **A `push 0` against the original's `push reg` is a hoisted zero when that
+  register is compared with or stored as 0 elsewhere.** **A `// STRING:` marker can name the
+  wrong copy (a suffix of a longer string): dump the original's bytes** (`Action_SpinAround`).
+  **Reproduce the original's own slips** (`Action_StrafeAttack`'s `"spline="`).
 - **Compare each call's pushed arguments with the original's: a `push 0` where the original
   pushes a field load is a logic bug** (`AIScriptCheckReferenceScripts`: `aicondition->nextstate`).
   **Of two int locals, the one whose address goes to a call is the one the original passes:
