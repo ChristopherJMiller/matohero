@@ -235,6 +235,17 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A call pushing the register that holds a parameter is passed that parameter, not a
+  similar field** (`processor`, not `&ai->processor`: `Action_DamageSelf` 37% to exact, a logic
+  fix). **A constant-count loop over `lo[i]`/`hi[i]` pointers with the index loads in locals
+  unrolls exactly** (`Collider::GetMinMax` exact); **declare the pointers and `int i` before an
+  outer loop to keep an inner loop rolled** (`Island::Render` exact). **A `VuVec` whose `w` the
+  original never stores is built by field assignments, not the `(x, y, z)` constructor**
+  (`Island::Render`). **A tail shared by jumping into the middle of the first branch: write the
+  tail in both branches** (`Creature::GetShieldMtx` 36% to 72%). **A function-static array's
+  init guard sits at its declaration: place the `static` where the original's guard is**
+  (`KdTerrain::EllipseCast`). **A change that raises a function can drop a caller that inlines
+  it: run regress.py after reshaping loops** (`rtlApplyModifiers` vs `rtlProcessLight`).
 - **`VuVec t; t = b; a = t;` (declare, assign, assign) gives the original's `fld x; fld y; fstp;
   z, w through memory` hop for a `VuVec` copy; `VuVec t = b;` gives plain dword moves**
   (`CollideTerrSegmentCache` 70% to 80%). **Block-scoped groups the original doesn't share:

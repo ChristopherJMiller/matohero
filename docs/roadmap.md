@@ -108,6 +108,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      a logic fix: `Action_NidhikiGroundedState`'s threshold is `NuTrigTable[12288]`, ours had
      `[4096]`. Pass 2 (14 more of 60): five raised (`Action_CreateSplineCreatures` 77% to 96%,
      `RenderShootable` 65% to 83%), the frame matching in four; about 120 of the 184 untried.
+   - 35-40% band (19): `Collider::GetMinMax`, `Island::Render`, `Action_DamageSelf` exact (a
+     logic fix: it passed `&ai->processor`, the original its `processor` argument; 14 more
+     action functions below 100% use `&ai->processor`, to check), `EdTerrShadow` effective,
+     seven raised (`Creature::GetShieldMtx` 36% to 72%).
    - Second pass over 45-65% (25 unnamed): `GUI_GetCreditLine`, `GUI_PredefControls` exact,
      eight raised (`CreateCheckpointMenu` 57% to 96%, `AISysGetCharacterPathPos` 65% to 96%);
      two compare fixes in `Action_JumpAttack` (`LevelTime < charge_time`, `LevelTime >
