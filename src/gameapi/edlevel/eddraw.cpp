@@ -22,24 +22,16 @@ void EdDrawCross(VuVec &pos, float radius, int colour) {
     VuVec p0, p1;
 
     p0.x = pos.x - radius;
-    p0.y = pos.y;
-    p0.z = pos.z;
+    p0.y = p1.y = pos.y;
+    p0.z = p1.z = pos.z;
     p1.x = radius + pos.x;
-    p1.y = pos.y;
-    p1.z = pos.z;
     EdDrawLine(p0, p1, colour);
-    p0.x = pos.x;
+    p0.x = p1.x = pos.x;
     p0.y = pos.y - radius;
-    p0.z = pos.z;
-    p1.x = pos.x;
     p1.y = radius + pos.y;
-    p1.z = pos.z;
     EdDrawLine(p0, p1, colour);
-    p0.x = pos.x;
-    p0.y = pos.y;
+    p0.y = p1.y = pos.y;
     p0.z = pos.z - radius;
-    p1.x = pos.x;
-    p1.y = pos.y;
     p1.z = radius + pos.z;
     EdDrawLine(p0, p1, colour);
 }

@@ -546,6 +546,7 @@ void EdClass::SerialiseObject(EdStream &Stream, void *Object, EdClass *FileClass
     EdType *OtherType;
     EdRef *Ref;
     EdRef *FileRef;
+    void *member;
     int Size;
     char Buffer[256];
 
@@ -557,7 +558,8 @@ void EdClass::SerialiseObject(EdStream &Stream, void *Object, EdClass *FileClass
                     if (Ref->Flags & 0x80000000) {
                         OtherClass = FileRegistary->GetClass(FileRef->Id);
                         Class = theRegistary.GetClass(Ref->Id);
-                        Class->SerialiseObject(Stream, Ref->GetMemberObject(Object), OtherClass, FileRegistary);
+                        member = Ref->GetMemberObject(Object);
+                        Class->SerialiseObject(Stream, member, OtherClass, FileRegistary);
                     } else {
                         Type = theRegistary.GetType(Ref->Id);
                         Size = Ref->Size;
@@ -648,7 +650,7 @@ void EdRegistary::SerialiseObjects(EdStream &Stream, EdRegistary *FileRegistary)
                 if (RealClass) {
                     Stream.Serialise(Count);
                     for (ObjectId = 0; ObjectId < Count; ObjectId++) {
-                        Object = RealClass->Iface->CreateObject();
+                        Object = Classes[ClassId].Iface->CreateObject();
                         RealClass->SerialiseObject(Stream, Object, FileClass, FileRegistary);
                     }
                 }

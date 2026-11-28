@@ -383,7 +383,10 @@ static short AllocCharAnim(CHARDEF *cd, char *name, int bsa, int noload) {
             return (short)n;
         }
     }
-    cd->anims[n].anim_name = (short)(charbaseStringAlloc(name) - cd->text_base);
+    short an;
+
+    an = (short)(charbaseStringAlloc(name) - cd->text_base);
+    cd->anims[n].anim_name = an;
     cd->anims[n].anim = NULL;
     cd->anims[n].bsa = bsa;
     cd->anims[n].noload = noload;

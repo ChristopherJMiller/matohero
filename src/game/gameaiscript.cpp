@@ -2162,23 +2162,21 @@ GAMEACT(SetBossHits) {
     if (init) {
         // STRING: BIONICLE 0x5cc7e8
         if (nparams == 0 || NuStrIStr(params[0], "append") == NULL) {
-            memset(BossHits, 0, sizeof(BossHits));
-            i = 0;
             is_append = 0;
+            memset(BossHits, 0, sizeof(BossHits));
             NumBossHits = 0;
             CurrentBossHit = 0;
         } else {
-            i = 1;
             is_append = 1;
         }
-        for (; i < nparams; i++) {
+        for (i = is_append; i < nparams; i++) {
             c = NuStrIStr(params[i], "creature=");
-            if (c == NULL) {
-                BossHits[NumBossHits] = (int)AIParamToFloatEx(ai, processor, params[i]);
-                NumBossHits++;
-            } else {
+            if (c != NULL) {
                 c += NuStrLen("creature=");
                 cr = theCreatureManager->FindNamedCreature(c);
+            } else {
+                BossHits[NumBossHits] = (int)AIParamToFloatEx(ai, processor, params[i]);
+                NumBossHits++;
             }
         }
         if (cr != NULL && !is_append) {
@@ -4939,12 +4937,12 @@ GAMEACT(VisorakLaunch) {
     Creature *cr;
     TerrainCharacter *tc;
     int result;
-    int anim;
-    VuVec pos;
+    NUVEC *facepos;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
+    facepos = &processor->action_pos;
     tc = TERRCHAR(cr);
     if (init) {
         // STRING: BIONICLE 0x5cc0b4
@@ -4958,20 +4956,16 @@ GAMEACT(VisorakLaunch) {
         }
     }
     result = 0;
-    if (tc->HitFlags < 1 || 0.0f <= tc->HitNormal.x * tc->Velocity.x + tc->HitNormal.y * tc->Velocity.y + tc->HitNormal.z * tc->Velocity.z) {
-        anim = processor->action_data1;
-    } else {
+    if (tc->HitFlags > 0 && tc->HitNormal.x * tc->Velocity.x + tc->HitNormal.y * tc->Velocity.y + tc->HitNormal.z * tc->Velocity.z < 0.0f) {
         tc->Velocity.x = AIFloat_600a00 * tc->Velocity.x;
         result = 1;
         tc->Velocity.z = AIFloat_600a00 * tc->Velocity.z;
-        anim = processor->action_data2;
+        cr->AnimQueue.PushState(processor->action_data2, 0xd, 0, 0.5f, -1);
+    } else {
+        cr->AnimQueue.PushState(processor->action_data1, 0xd, 0, 0.5f, -1);
     }
-    cr->AnimQueue.PushState(anim, 0xd, 0, 0.5f, -1);
-    pos = TC_ROW(tc, 3) + tc->Velocity;
-    processor->action_pos.x = pos.x;
-    processor->action_pos.y = pos.y;
-    processor->action_pos.z = pos.z;
-    ai->facepos = &processor->action_pos;
+    *facepos = *(NUVEC *)&(TC_ROW(tc, 3) + tc->Velocity);
+    ai->facepos = facepos;
     return result;
 }
 

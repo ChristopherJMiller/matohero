@@ -1081,9 +1081,9 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
 BIOSPLINE *GenerateBioSpline(NUGSPLINE *Source, int AllPoints, int Closed, int Simple, float MinMaxY, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER Holder;
 
-    Holder.Name = NULL;
     Holder.Data = Source;
     Holder.Type = SPLINE_STANDARD;
+    Holder.Name = NULL;
     return GenerateBioSpline(&Holder, AllPoints, Closed, Simple, MinMaxY, Buffer, BufferEnd);
 }
 

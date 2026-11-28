@@ -3136,28 +3136,28 @@ static void SelectPrevRTL(void) {
         next = &curr_set->rtls[curr_rtl->prev_id];
         if (next->prev_id == -1) {
             ix = curr_rtl->next_id;
-            next = curr_rtl;
-            if (ix != -1) {
-                do {
-                    curr_rtl = &curr_set->rtls[ix];
-                    ix = curr_rtl->next_id;
-                } while (ix != -1);
+            if (ix == -1) {
                 return;
             }
+            do {
+                curr_rtl = &curr_set->rtls[ix];
+                ix = curr_rtl->next_id;
+            } while (ix != -1);
+            return;
         }
-        curr_rtl = next;
     } else {
+        next = curr_rtl;
         for (cnt = 0; cnt < 128; cnt++) {
-            next = curr_rtl - 1;
+            next = next - 1;
             if (next < curr_set->rtls) {
                 next = &curr_set->rtls[127];
             }
-            curr_rtl = next;
-            if (curr_rtl->type != 0 && curr_rtl->prev_id == -1) {
-                return;
+            if (next->type != 0 && next->prev_id == -1) {
+                break;
             }
         }
     }
+    curr_rtl = next;
 }
 
 /* The light editor's per-frame input: moving the cursor, placing, dragging, deleting and

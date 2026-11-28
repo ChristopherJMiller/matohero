@@ -1537,7 +1537,9 @@ static void CUT_FindCharacters(NUGCUTSCENE *cutscene) {
             }
         }
         cutchar->character = obj;
-        if (obj == NULL) {
+        if (obj != NULL) {
+            cutchar->type = 1;
+        } else {
             cutchar->type = 2;
             p = theCutSceneManager->FindProxy(cutchar->name);
             if (p == NULL) {
@@ -1550,8 +1552,6 @@ static void CUT_FindCharacters(NUGCUTSCENE *cutscene) {
                 theCutSceneManager->num_proxys++;
             }
             cutchar->character = p;
-        } else {
-            cutchar->type = 1;
         }
     }
 }

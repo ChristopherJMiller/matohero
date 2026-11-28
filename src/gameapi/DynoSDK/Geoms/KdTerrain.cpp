@@ -79,12 +79,15 @@ void KdTerrain::CalcualteMinMax() {
     Max.z = -FLT_MAX;
     for (int i = 0; i < NumBuckets; i++) {
         KdBucket *b = &Buckets[i];
-        Min.x = b->Min.x <= Min.x ? b->Min.x : Min.x;
-        Max.x = Max.x <= b->Max.x ? b->Max.x : Max.x;
-        Min.y = Min.y < b->Min.y ? Min.y : b->Min.y;
-        Max.y = Max.y <= b->Max.y ? b->Max.y : Max.y;
-        Min.z = Min.z < b->Min.z ? Min.z : b->Min.z;
-        Max.z = Max.z <= b->Max.z ? b->Max.z : Max.z;
+        VuVec bmin, bmax;
+        bmin = b->Min;
+        bmax = b->Max;
+        Min.x = bmin.x <= Min.x ? bmin.x : Min.x;
+        Max.x = Max.x <= bmax.x ? bmax.x : Max.x;
+        Min.y = Min.y < bmin.y ? Min.y : bmin.y;
+        Max.y = Max.y <= bmax.y ? bmax.y : Max.y;
+        Min.z = Min.z < bmin.z ? Min.z : bmin.z;
+        Max.z = Max.z <= bmax.z ? bmax.z : Max.z;
     }
     if (Max.x - Min.x < 0.001f) {
         Max.x += 0.001f;
