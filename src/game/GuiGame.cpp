@@ -1673,8 +1673,10 @@ void GUI_ToggleInvert(GUIWindow *caller, GUINamed *param) {
 
     if (theGuiMaker != NULL && caller != NULL && !(caller->animdir < 0.0f)) {
         button = caller->bolt_on_button;
-        button->slider_value = button->slider_value == 0;
-        TheProfile.Preferences.Field1c = button->slider_value;
+        short v = button->slider_value == 0;
+
+        TheProfile.Preferences.Field1c = v;
+        button->slider_value = v;
     }
 }
 
@@ -4073,6 +4075,7 @@ static int ZamorFontH = 12;
 // FUNCTION: BIONICLE 0x45e950
 void GUI_GetZamorCount(GUIWindow *caller, void *destination, int param) {
     int cur;
+    float scale;
 
     if (DAT_00652cbc != NULL && theGuiMaker != NULL) {
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
@@ -4082,13 +4085,13 @@ void GUI_GetZamorCount(GUIWindow *caller, void *destination, int param) {
         }
         if (Game.Paused() == 0) {
                 if (caller->style[0]->fontScale[0] != (float)ZamorFontW) {
-                float scale = caller->style[0]->fontScale[0];
+                scale = caller->style[0]->fontScale[0];
 
                 NewSeekHalfLife(&scale, (float)ZamorFontW, CALCPOW_0_1f);
                 caller->style[0]->fontScale[0] = (float)(int)scale;
             }
                 if (caller->style[0]->fontScale[1] != (float)ZamorFontH) {
-                float scale = caller->style[0]->fontScale[1];
+                scale = caller->style[0]->fontScale[1];
 
                 NewSeekHalfLife(&scale, (float)ZamorFontH, CALCPOW_0_1f);
                 caller->style[0]->fontScale[1] = (float)(int)scale;
@@ -4104,12 +4107,12 @@ void GUI_GetZamorCount(GUIWindow *caller, void *destination, int param) {
                     ZamorLast = cur;
                 }
             } else {
-                GUI_SPrintInt(*(NUWCHAR **)destination, ZamorLast);
-                return;
+                goto print;
             }
             caller->style[0]->fontScale[0] = 28.0f;
             caller->style[0]->fontScale[1] = 24.0f;
         }
+    print:
         GUI_SPrintInt(*(NUWCHAR **)destination, ZamorLast);
     }
 }

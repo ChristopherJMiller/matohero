@@ -1393,11 +1393,12 @@ void AIPathNodeUpdatePos(AISYS *aisys, AIPATH *path, AIPATHNODE *node1) {
                 if (cnx_2->ix[0] == ix) {
                     node2 = &path->nodes[cnx_2->ix[1]];
                     cnx_2->xzdist = NuVecXZDist(&node2->p, &node1->p, &dp);
+                    cnx_2->roty = (int)(NuAtan2(dp.x, dp.z) * 10430.378f);
                 } else {
                     node2 = &path->nodes[cnx_2->ix[0]];
                     cnx_2->xzdist = NuVecXZDist(&node1->p, &node2->p, &dp);
+                    cnx_2->roty = (int)(NuAtan2(dp.x, dp.z) * 10430.378f);
                 }
-                cnx_2->roty = (int)(NuAtan2(dp.x, dp.z) * 10430.378f);
                 if (cnx_2->max_xzdist != 0.0f) {
                     if (node2->r + node1->r + cnx_2->max_xzdist < cnx_2->xzdist) {
                         cnx_2->flags[0] |= 0x08000000;
