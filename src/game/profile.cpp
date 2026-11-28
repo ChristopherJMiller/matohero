@@ -1020,7 +1020,7 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
             }
             num_collected = 0;
             slot = Game.LevelsAvailable->UnlockBonusId[use_current_level];
-            lock = GetLockItem(1, slot / 6, slot % 6);
+            lock = GetLockItem(1, slot / 6, slot - slot / 6 * 6);
             if (lock != NULL) {
                 i = lock->NumRequirementsNeeded;
                 num_unlocked_this_level = i;
@@ -1133,7 +1133,7 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
         }
         GameCompletion = (float)(DAT_006517c0->CollBonCannisters - num_unlocked_this_level) * 0.15f + GameCompletion;
         slot = Game.LevelsAvailable->UnlockBonusId[Game.LevelsAvailable->CurrentLevelSlot];
-        lock = GetLockItem(1, slot / 6, slot % 6);
+        lock = GetLockItem(1, slot / 6, slot - slot / 6 * 6);
         if (lock != NULL) {
             i = lock->NumRequirementsNeeded;
             num_unlocked_this_level = i;
@@ -1231,7 +1231,7 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
         }
     }
     for (i = 0; i < 6; i++) {
-        if (PirakaUnlocked[i] == 0 && PirakaUnlocked[6] == 0 && Game.GenFlags[5] == 0) {
+        if ((PirakaUnlocked[i] | PirakaUnlocked[6] | (Game.GenFlags[5] != 0)) == 0) {
             slot = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[i] + 1].Indx - 1];
             if (LevelCompletePending == slot || LevelsCompleted[slot] != 0) {
                 add = 1;

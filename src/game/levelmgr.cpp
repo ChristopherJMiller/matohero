@@ -3301,10 +3301,7 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
 
 /* GameProgress's constructor, inlined. */
 static __forceinline GameProgress *GameProgressInit(GameProgress *g) {
-    g->next = NULL;
-    g->prev = NULL;
-    g->Task = NULL;
-    *(int *)&g->Type = 0;
+    memset(g, 0, 0x10);
     return g;
 }
 
@@ -5470,7 +5467,6 @@ typedef char chk_rate[(int)&((instNUGCUTSCENE_s *)0)->rate == 0x98 ? 1 : -1];
 void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     PUZZLE *puzz;
     PUZZLESEGMENT *seg;
-    PUZZLEREFCUTSCENES *ref;
     int j;
     int i;
 
@@ -5483,17 +5479,7 @@ void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             } else {
                 seg->InstCutScenes = (PUZZLEREFCUTSCENES *)((Buffer->intaddr + 15) & ~15);
                 Buffer->intaddr = ((Buffer->intaddr + 15) & ~15) + 0x28;
-                ref = seg->InstCutScenes;
-                ref->RefCuts[0] = NULL;
-                ref->RefCuts[1] = NULL;
-                ref->RefCuts[2] = NULL;
-                ref->RefCuts[3] = NULL;
-                ref->RefCuts[4] = NULL;
-                ref->RefCuts[5] = NULL;
-                ref->CurOwner[0] = NULL;
-                ref->CurOwner[1] = NULL;
-                ref->CurOwner[2] = NULL;
-                ref->CurOwner[3] = NULL;
+                memset(seg->InstCutScenes, 0, 0x28);
                 seg->InstCutScenes->RefCuts[0] = theCutSceneManager->FindCutSceneInst(seg->CutsceneName);
                 if (seg->InstCutScenes->RefCuts[0] == NULL && puzz->RefCutScene != NULL) {
                     puzz->PuzzleSegment->InstCutScenes->RefCuts[0] = instNuGCutSceneCreate(puzz->RefCutScene, NULL, NULL, puzz->PuzzleSegment->CutsceneName, Buffer, 0);
@@ -5501,9 +5487,7 @@ void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 }
                 seg->ICut = seg->InstCutScenes->RefCuts[0];
             }
-            if (seg->ICut == NULL) {
-                NuStrICmp(seg->CutsceneName, "dummy");
-            } else {
+            if (seg->ICut != NULL) {
                 instNuGCutSceneReset(seg->ICut);
                 if (seg->PlayRate != 0.0f) {
                     seg->ICut->rate = seg->PlayRate;
@@ -5523,6 +5507,8 @@ void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                     instNuGCutSceneJumpToEnd(seg->InstCutScenes->RefCuts[1]);
                 }
                 ResetPuzzleSegmentLocators(seg);
+            } else {
+                NuStrICmp(seg->CutsceneName, "dummy");
             }
         }
     }
@@ -6156,10 +6142,10 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
     int puzzle_complete;
     PUZZLESEGMENT *seg1;
     int j;
+    VuVec *Pos;
 
     if (seg->Automatic == 0) {
-        TheProfile.ToolTips[2] = 0;
-        TheProfile.ToolTips[3] = 0;
+        memset(&TheProfile.ToolTips[2], 0, 8);
     }
     if (puzz->SuppressLego == 0 && ((seg->bPickupDelay != 0 && seg->PickupDelay == 100.0f && seg->Repeat <= 1) || seg->SegColour == 7 || (seg->HoldDuration == 0.0f && seg->bPickupDelay == 0))) {
         SpawnPuzzlePickups(seg);
@@ -6180,17 +6166,15 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
         }
         ShootableUpdateMtx(seg->BecomeShootable, NULL);
         if (puzz->FromRef != 0) {
-            seg->BecomeShootable->Mtx.m[3][0] = puzz->Pos.x + seg->BecomeShootable->Mtx.m[3][0];
-            seg->BecomeShootable->Mtx.m[3][1] = puzz->Pos.y + seg->BecomeShootable->Mtx.m[3][1];
-            seg->BecomeShootable->Mtx.m[3][2] = puzz->Pos.z + seg->BecomeShootable->Mtx.m[3][2];
+            Pos = &puzz->Pos;
+            seg->BecomeShootable->Mtx.m[3][0] = Pos->x + seg->BecomeShootable->Mtx.m[3][0];
+            seg->BecomeShootable->Mtx.m[3][1] = Pos->y + seg->BecomeShootable->Mtx.m[3][1];
+            seg->BecomeShootable->Mtx.m[3][2] = Pos->z + seg->BecomeShootable->Mtx.m[3][2];
             if (puzz->MovedToRoot != 0) {
                 VuVec down;
                 VuVec start;
                 float Tofi;
-                seg->BecomeShootable->Mtx.m[3][0] = puzz->Pos.x;
-                seg->BecomeShootable->Mtx.m[3][1] = puzz->Pos.y;
-                seg->BecomeShootable->Mtx.m[3][2] = puzz->Pos.z;
-                seg->BecomeShootable->Mtx.m[3][3] = puzz->Pos.w;
+                *(VuVec *)&seg->BecomeShootable->Mtx.m[3][0] = *Pos;
                 Tofi = 10.0f;
                 seg->BecomeShootable->Mtx.m[3][1] = puzz->RootOffset + seg->BecomeShootable->Mtx.m[3][1];
                 start.x = seg->BecomeShootable->Mtx.m[3][0];
@@ -6204,12 +6188,12 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
                 SceneMgr->RayCast(start, down, Tofi, 2, NULL);
                 seg->BecomeShootable->Mtx.m[3][1] = seg->BecomeShootable->Mtx.m[3][1] - Tofi;
             }
-            seg->BecomeShootable->Target.Min->x = seg->BecomeShootable->Target.Min->x + puzz->Pos.x;
-            seg->BecomeShootable->Target.Min->y = puzz->Pos.y + seg->BecomeShootable->Target.Min->y;
-            seg->BecomeShootable->Target.Min->z = puzz->Pos.z + seg->BecomeShootable->Target.Min->z;
-            seg->BecomeShootable->Target.Max->x = puzz->Pos.x + seg->BecomeShootable->Target.Max->x;
-            seg->BecomeShootable->Target.Max->y = puzz->Pos.y + seg->BecomeShootable->Target.Max->y;
-            seg->BecomeShootable->Target.Max->z = puzz->Pos.z + seg->BecomeShootable->Target.Max->z;
+            seg->BecomeShootable->Target.Min->x = seg->BecomeShootable->Target.Min->x + Pos->x;
+            seg->BecomeShootable->Target.Min->y = Pos->y + seg->BecomeShootable->Target.Min->y;
+            seg->BecomeShootable->Target.Min->z = Pos->z + seg->BecomeShootable->Target.Min->z;
+            seg->BecomeShootable->Target.Max->x = Pos->x + seg->BecomeShootable->Target.Max->x;
+            seg->BecomeShootable->Target.Max->y = Pos->y + seg->BecomeShootable->Target.Max->y;
+            seg->BecomeShootable->Target.Max->z = Pos->z + seg->BecomeShootable->Target.Max->z;
             seg->BecomeShootable->SpecialCase = 1;
             if (seg->BecomeShootable->S2CLoop == 0) {
                 seg->BecomeShootable = NULL;
