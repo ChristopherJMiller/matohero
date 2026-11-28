@@ -80,6 +80,14 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
     return NumPoints;
 }
 
+static __forceinline VuVec NegFwd(const VuVec &v) {
+    VuVec r;
+    r.x = -v.x;
+    r.y = -v.y;
+    r.z = -v.z;
+    return r;
+}
+
 /* Contact points for two features, A's against B's, along Normal (A to B). */
 // FUNCTION: BIONICLE 0x5a7b80
 void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVec &Normal, float Depth) {
@@ -92,8 +100,8 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         Fb = Temp;
     }
     if (Fa->NumPoints == 1) {
-        VuVec v = Normal * Fa->Radius;
-        VuVec Point = v + Fa->Cp;
+        VuVec v = ScaleFwd(Fa->Radius, Normal);
+        VuVec Point = v.AddFwd(Fa->Cp);
         ContactPoint2 *Cp = new (0) ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
         if (Cp) {
             Cp->Next = Manifold;
@@ -101,21 +109,15 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         }
         return;
     }
-    VuVec v = OrigonalNorm;
     if (Fa->NumPoints != 2 || Fb->NumPoints != 2) {
         static VuVec Planes[20];
         for (int i = 0; i < Fb->NumPoints;) {
             i++;
             int j = i % Fb->NumPoints;
-            VuVec Edge;
-            Edge.x = Fb->Points[j].x - Fb->Points[i - 1].x;
-            Edge.y = Fb->Points[j].y - Fb->Points[i - 1].y;
-            Edge.z = Fb->Points[j].z - Fb->Points[i - 1].z;
+            VuVec Edge = SubFwd(Fb->Points[j], Fb->Points[i - 1]);
             NuVecCross((NUVEC *)&Planes[i - 1], (NUVEC *)&Normal, (NUVEC *)&Edge);
             if (!Fb->ReverseWinding) {
-                Planes[i - 1].x = -Planes[i - 1].x;
-                Planes[i - 1].y = -Planes[i - 1].y;
-                Planes[i - 1].z = -Planes[i - 1].z;
+                Planes[i - 1] = NegFwd(Planes[i - 1]);
             }
             Planes[i - 1].w = Fb->Points[i - 1].y * Planes[i - 1].y + Planes[i - 1].x * Fb->Points[i - 1].x + Planes[i - 1].z * Fb->Points[i - 1].z;
         }
@@ -142,7 +144,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         }
         return;
     }
-    VuVec Offset = v * Fa->Radius;
+    VuVec Offset = Normal * Fa->Radius;
     VuVec Point = Offset + Fa->Cp;
     ContactPoint2 *Cp = new ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
     Cp->Next = Manifold;

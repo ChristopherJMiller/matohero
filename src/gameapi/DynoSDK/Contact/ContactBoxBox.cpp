@@ -14,6 +14,13 @@ extern "C" {
  * the face of least penetration is the reference, the other box's most opposed face is
  * clipped to it. */
 
+/* The PS2's inline fabs: the sign bit masked off through a result local. Name ours. */
+static __forceinline float FabsBits(float f) {
+    float result;
+    *(int *)&result = *(int *)&f & 0x7fffffff;
+    return result;
+}
+
 /* The 15 separating axes of two boxes (Gottschalk's OBB test). MinAxis is the face axis of
  * least penetration: 0-2 are A's, 3-5 are B's. Returns whether the boxes overlap. */
 // FUNCTION: BIONICLE 0x5a63f0
@@ -31,40 +38,40 @@ bool IntersectBoxBox(BoxGeom &A, BoxGeom &B, int &MinAxis) {
     if (fMagSqr > 0.0f) {
         for (int i = 0; i < 3; i++) {
             NuVecInvMtxRotate((NUVEC *)&r[i * 4], (NUVEC *)&A.Transform->m[i][0], (NUMTX *)B.Transform);
-            a[i * 4] = fabsf(r[i * 4]) + 0.1f;
-            a[i * 4 + 1] = fabsf(r[i * 4 + 1]) + 0.1f;
-            a[i * 4 + 2] = fabsf(r[i * 4 + 2]) + 0.1f;
+            a[i * 4] = FabsBits(r[i * 4]) + 0.1f;
+            a[i * 4 + 1] = FabsBits(r[i * 4 + 1]) + 0.1f;
+            a[i * 4 + 2] = FabsBits(r[i * 4 + 2]) + 0.1f;
             float *Ext = &A.Extents.x;
-            Depths[i] = (a[i * 4] * B.Extents.x + a[i * 4 + 1] * B.Extents.y + a[i * 4 + 2] * B.Extents.z + Ext[i]) - fabsf((&T.x)[i]);
+            Depths[i] = (a[i * 4] * B.Extents.x + a[i * 4 + 1] * B.Extents.y + a[i * 4 + 2] * B.Extents.z + Ext[i]) - FabsBits((&T.x)[i]);
             if (Depths[i] < 0.0f) {
                 return false;
             }
         }
         for (int i = 0; i < 3; i++) {
-            float t = fabsf(T.z * r[8 + i] + T.y * r[4 + i] + T.x * r[i]);
+            float t = FabsBits(T.z * r[8 + i] + T.y * r[4 + i] + T.x * r[i]);
             Depths[3 + i] = (a[8 + i] * A.Extents.z + a[i] * A.Extents.x + a[4 + i] * A.Extents.y + (&B.Extents.x)[i]) - t;
             if (Depths[3 + i] < 0.0f) {
                 return false;
             }
         }
         float f;
-        f = (a[4] * A.Extents.z + a[8] * A.Extents.y + a[2] * B.Extents.y + a[1] * B.Extents.z) - fabsf(r[4] * T.z - r[8] * T.y);
+        f = (a[4] * A.Extents.z + a[8] * A.Extents.y + a[2] * B.Extents.y + a[1] * B.Extents.z) - FabsBits(r[4] * T.z - r[8] * T.y);
         if (f < 0.0f) return false;
-        f = (a[5] * A.Extents.z + a[9] * A.Extents.y + a[2] * B.Extents.x + a[0] * B.Extents.z) - fabsf(r[5] * T.z - r[9] * T.y);
+        f = (a[5] * A.Extents.z + a[9] * A.Extents.y + a[2] * B.Extents.x + a[0] * B.Extents.z) - FabsBits(r[5] * T.z - r[9] * T.y);
         if (f < 0.0f) return false;
-        f = (a[0] * B.Extents.y + a[1] * B.Extents.x + a[6] * A.Extents.z + a[10] * A.Extents.y) - fabsf(r[6] * T.z - r[10] * T.y);
+        f = (a[0] * B.Extents.y + a[1] * B.Extents.x + a[6] * A.Extents.z + a[10] * A.Extents.y) - FabsBits(r[6] * T.z - r[10] * T.y);
         if (f < 0.0f) return false;
-        f = (a[0] * A.Extents.z + a[8] * A.Extents.x + a[6] * B.Extents.y + a[5] * B.Extents.z) - fabsf(r[8] * T.x - r[0] * T.z);
+        f = (a[0] * A.Extents.z + a[8] * A.Extents.x + a[6] * B.Extents.y + a[5] * B.Extents.z) - FabsBits(r[8] * T.x - r[0] * T.z);
         if (f < 0.0f) return false;
-        f = (a[1] * A.Extents.z + a[9] * A.Extents.x + a[6] * B.Extents.x + a[4] * B.Extents.z) - fabsf(r[9] * T.x - r[1] * T.z);
+        f = (a[1] * A.Extents.z + a[9] * A.Extents.x + a[6] * B.Extents.x + a[4] * B.Extents.z) - FabsBits(r[9] * T.x - r[1] * T.z);
         if (f < 0.0f) return false;
-        f = (a[4] * B.Extents.y + a[5] * B.Extents.x + a[2] * A.Extents.z + a[10] * A.Extents.x) - fabsf(r[10] * T.x - r[2] * T.z);
+        f = (a[4] * B.Extents.y + a[5] * B.Extents.x + a[2] * A.Extents.z + a[10] * A.Extents.x) - FabsBits(r[10] * T.x - r[2] * T.z);
         if (f < 0.0f) return false;
-        f = (a[4] * A.Extents.x + a[0] * A.Extents.y + a[10] * B.Extents.y + a[9] * B.Extents.z) - fabsf(r[0] * T.y - r[4] * T.x);
+        f = (a[4] * A.Extents.x + a[0] * A.Extents.y + a[10] * B.Extents.y + a[9] * B.Extents.z) - FabsBits(r[0] * T.y - r[4] * T.x);
         if (f < 0.0f) return false;
-        f = (a[1] * A.Extents.y + a[5] * A.Extents.x + a[10] * B.Extents.x + a[8] * B.Extents.z) - fabsf(r[1] * T.y - r[5] * T.x);
+        f = (a[1] * A.Extents.y + a[5] * A.Extents.x + a[10] * B.Extents.x + a[8] * B.Extents.z) - FabsBits(r[1] * T.y - r[5] * T.x);
         if (f < 0.0f) return false;
-        f = (a[8] * B.Extents.y + a[9] * B.Extents.x + a[2] * A.Extents.y + a[6] * A.Extents.x) - fabsf(r[2] * T.y - r[6] * T.x);
+        f = (a[8] * B.Extents.y + a[9] * B.Extents.x + a[2] * A.Extents.y + a[6] * A.Extents.x) - FabsBits(r[2] * T.y - r[6] * T.x);
         if (f < 0.0f) return false;
 
         float MinDepth = FLT_MAX;
@@ -155,6 +162,14 @@ int ClipQuadToBoxFace(BoxGeom &Box, char BoxFace, VuVec *Quad, VuVec *Result) {
     return OutSetSize;
 }
 
+static __forceinline VuVec NegFwd(const VuVec &v) {
+    VuVec r;
+    r.x = -v.x;
+    r.y = -v.y;
+    r.z = -v.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5a6d70
 ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
     ContactPoint2 *Manifold = 0;
@@ -190,47 +205,28 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
         NormalB.x = mb[FaceB * 4];
         NormalB.y = mb[FaceB * 4 + 1];
         NormalB.z = mb[FaceB * 4 + 2];
-        if ((mb[14] - MA->m[3][2]) * NormalA.z + (mb[13] - MA->m[3][1]) * NormalA.y + (mb[12] - MA->m[3][0]) * NormalA.x < 0.0f) {
-            NormalA.x = -NormalA.x;
-            NormalA.y = -NormalA.y;
-            NormalA.z = -NormalA.z;
+        VuVec T = SubFwd(*(VuVec *)&mb[12], *(VuVec *)&MA->m[3][0]);
+        if (T.x * NormalA.x + T.y * NormalA.y + T.z * NormalA.z < 0.0f) {
+            NormalA = NegFwd(NormalA);
         }
         if (0.0f < NormalB.z * NormalA.z + NormalB.y * NormalA.y + NormalB.x * NormalA.x) {
-            NormalB.x = -NormalB.x;
-            NormalB.y = -NormalB.y;
-            NormalB.z = -NormalB.z;
+            NormalB = NegFwd(NormalB);
         }
         int U = (FaceB + 1) % 3;
         float ExtU = (&BoxB->Extents.x)[U];
         int Vi = (FaceB + 2) % 3;
         float ExtV = (&BoxB->Extents.x)[Vi];
-        float *RowU = &mb[U * 4];
-        float *RowV = &mb[Vi * 4];
-        float Vx = ExtV * RowV[0];
-        float Vy = ExtV * RowV[1];
-        float Vz = ExtV * RowV[2];
-        float Cx = (&BoxB->Extents.x)[FaceB] * NormalB.x + mb[12];
-        float Cy = (&BoxB->Extents.x)[FaceB] * NormalB.y + mb[13];
-        float Cz = (&BoxB->Extents.x)[FaceB] * NormalB.z + mb[14];
-        float Ux = ExtU * RowU[0] + Cx;
-        float Uy = ExtU * RowU[1] + Cy;
-        float Uz = ExtU * RowU[2] + Cz;
+        VuVec UV = ScaleFwd(ExtU, *(VuVec *)&mb[U * 4]);
+        VuVec VV = ScaleFwd(ExtV, *(VuVec *)&mb[Vi * 4]);
+        VuVec Offs = ScaleFwd((&BoxB->Extents.x)[FaceB], NormalB);
+        VuVec FaceBCentre = Offs.AddFwd(*(VuVec *)&mb[12]);
         VuVec QuadB[4];
-        QuadB[0].x = Vx + Ux;
-        QuadB[0].y = Vy + Uy;
-        QuadB[0].z = Vz + Uz;
-        QuadB[1].x = Ux - Vx;
-        QuadB[1].y = Uy - Vy;
-        QuadB[1].z = Uz - Vz;
-        Cx = Cx - ExtU * RowU[0];
-        Cy = Cy - ExtU * RowU[1];
-        Cz = Cz - ExtU * RowU[2];
-        QuadB[2].x = Cx - Vx;
-        QuadB[2].y = Cy - Vy;
-        QuadB[2].z = Cz - Vz;
-        QuadB[3].x = Vx + Cx;
-        QuadB[3].y = Vy + Cy;
-        QuadB[3].z = Vz + Cz;
+        VuVec UpF = UV.AddFwd(FaceBCentre);
+        QuadB[0] = VV.AddFwd(UpF);
+        QuadB[1] = SubFwd(UpF, VV);
+        VuVec FmU = SubFwd(FaceBCentre, UV);
+        QuadB[2] = SubFwd(FmU, VV);
+        QuadB[3] = VV.AddFwd(FmU);
         for (int i = 0; i < 4; i++) {
             QuadB[i].x = QuadB[i].x - MA->m[3][0];
             QuadB[i].y = QuadB[i].y - MA->m[3][1];

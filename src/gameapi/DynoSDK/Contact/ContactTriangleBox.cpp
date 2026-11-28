@@ -42,15 +42,9 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
     NuVecInvMtxTransform((NUVEC *)&Tri[0], (NUVEC *)&vA, (NUMTX *)Box->Transform);
     NuVecInvMtxTransform((NUVEC *)&Tri[1], (NUVEC *)&vB, (NUMTX *)Box->Transform);
     NuVecInvMtxTransform((NUVEC *)&Tri[2], (NUVEC *)&vC, (NUMTX *)Box->Transform);
-    TriEdge[0].x = Tri[1].x - Tri[0].x;
-    TriEdge[0].y = Tri[1].y - Tri[0].y;
-    TriEdge[0].z = Tri[1].z - Tri[0].z;
-    TriEdge[1].x = Tri[2].x - Tri[1].x;
-    TriEdge[1].y = Tri[2].y - Tri[1].y;
-    TriEdge[1].z = Tri[2].z - Tri[1].z;
-    TriEdge[2].x = Tri[0].x - Tri[2].x;
-    TriEdge[2].y = Tri[0].y - Tri[2].y;
-    TriEdge[2].z = Tri[0].z - Tri[2].z;
+    TriEdge[0] = SubFwd(Tri[1], Tri[0]);
+    TriEdge[1] = SubFwd(Tri[2], Tri[1]);
+    TriEdge[2] = SubFwd(Tri[0], Tri[2]);
     MinDepth = FLT_MAX;
     NuVecCross((NUVEC *)&FaceNorm, (NUVEC *)&TriEdge[0], (NUVEC *)&TriEdge[1]);
     NuVecNorm((NUVEC *)&FaceNorm, (NUVEC *)&FaceNorm);
