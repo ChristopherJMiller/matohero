@@ -1,3 +1,4 @@
+#include <string.h>
 #include "charsys/charptl.h"
 
 extern "C" {
@@ -101,8 +102,7 @@ void charptlFixup(void) {
     CHARPTLPOI *pp;
 
     for (cd = charbaseGetCharDef(0); cd; cd = charbaseGetCharDef(cd)) {
-        it[0] = 0;
-        it[1] = 0;
+        memset(it, 0, sizeof(it));
         while (charbaseIteratePOIData(cd, (charpoifn *)charptlPoiCB, (CHARITERATOR *)it, (void **)&pp)) {
             pp->id = LookupDebrisEffectPage(pp->name, 0);
         }

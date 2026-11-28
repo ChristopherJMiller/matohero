@@ -113,9 +113,12 @@ inline VuVec &VuVec::operator*=(float s) {
 
 // FUNCTION: BIONICLE 0x4055b0
 inline VuVec::VuVec(float *v) {
-    x = v[0];
-    y = v[1];
-    z = v[2];
+    float vz = v[2];
+    float vy = v[1];
+    float vx = v[0];
+    x = vx;
+    y = vy;
+    z = vz;
     w = 1.0f;
 }
 

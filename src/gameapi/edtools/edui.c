@@ -2435,8 +2435,18 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
     }
     if (pad->paddata_db & 0x8000) {
         sel = gs->prev;
+        if (sel) {
+            ((EDUIITEM_GRADPICK *)item)->pick = sel;
+        }
+        return 1;
+    } else if (pad->paddata_db & 0x2000) {
+        sel = gs->succ;
+        if (sel) {
+            ((EDUIITEM_GRADPICK *)item)->pick = sel;
+        }
+        return 1;
     } else {
-        if (!(pad->paddata_db & 0x2000)) {
+        {
             if (pad->paddata & 0xa000) {
                 return 1;
             }
@@ -2449,10 +2459,10 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
                 hi = gs->succ->pos;
             }
             ladj = pad->l2_alg;
+            radj = pad->r2_alg;
             if (pad->l1_alg) {
                 ladj = pad->l1_alg;
             }
-            radj = pad->r2_alg;
             if (pad->r1_alg) {
                 radj = pad->r1_alg;
             }
@@ -2478,12 +2488,7 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
             ((EDUIITEM_GRADPICK *)item)->timer = 60;
             return 0;
         }
-        sel = gs->succ;
     }
-    if (sel) {
-        ((EDUIITEM_GRADPICK *)item)->pick = sel;
-    }
-    return 1;
 }
 
 /* A gradient picker item. */

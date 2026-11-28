@@ -38,14 +38,15 @@ void RenderBox(VuVec &Min, VuVec &Max, int Colour) {
 // FUNCTION: BIONICLE 0x5ae660
 void RenderBox(VuMtx &T, VuVec &Extents, int Colour) {
     VuVec Min;
+    {
+        VuVec t;
+        t.x = Extents.x * -1.0f;
+        t.y = Extents.y * -1.0f;
+        t.z = Extents.z * -1.0f;
+        Min = t;
+    }
     VuVec Max;
-    Min.x = Extents.x * -1.0f;
-    Min.y = Extents.y * -1.0f;
-    Min.z = Extents.z * -1.0f;
-    Max.x = Extents.x;
-    Max.y = Extents.y;
-    Max.z = Extents.z;
-    Max.w = Extents.w;
+    Max = Extents;
     NuRndrWireBox((NUVEC *)&Min, (NUVEC *)&Max, (NUMTX *)&T, Colour);
 }
 
