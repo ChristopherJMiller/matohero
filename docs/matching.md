@@ -235,6 +235,16 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Three field stores can be a struct assignment: `Vtx[0].pnt = *(NUVEC *)&A;`** (`RenderLine` 60%
+  to exact). **`pts[i*2]`, `pts[i*2+1]` with the original's induction variables and count-down
+  loop needs a named `int j = i * 2;`** (`NuRndrLineStrip2di`/`TriStrip2di` 62% to exact). **An
+  arm with its own `push ebx` and epilogue has its own copy of the tail and `return`**
+  (`NuDatGetFileInfo` exact). **Load the value an inlined branch needs first (`prev =
+  at->prev;`) to swap which parameter takes which register** (`CSListHeader::Insert`,
+  `GameProgressList::InsertBefore` 65% to effective). **`if ((a & b) != 0) { x = a & b; }` leaves
+  the `and`'s flags for the branch; `if ((x = a & b) != 0)` adds a `test`**
+  (`AIPacketSelectRoute` exact). **Initialise a constant where the original's hoist starts
+  (`parent = NULL;` before the loop)** (`edptlcbDeleteOrphans` 63% to effective).
 - **`--x != 0` on a local gives `dec eax; je`; `x != 1` gives `cmp eax, 1`**
   (`GUI_SelectLanguage360` exact). **A block laid out last behind a `je` over the rest means the
   source tests the other way round** (`if (left != NULL) {...} left = ...`:

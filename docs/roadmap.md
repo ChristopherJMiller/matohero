@@ -267,7 +267,12 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `GUI_CycleElect`), four raised (`fnCharAttribWeaponMuzzleFade` 68% to 95% with a
    `volatile float`, a fake-match form; `CutSceneManager::LoadCharacters` 66% to 86%);
    `FPSPlayer::~FPSPlayer` needs `Creature` as a real member subobject (an unwind state), a layout
-   change.
+   change. 60-65% band (70, ~30 reached): five exact (`RenderLine`, `NuRndrLineStrip2di`,
+   `NuRndrTriStrip2di`, `NuDatGetFileInfo`, `AIPacketSelectRoute`), three effective
+   (`GameProgressList::InsertBefore`, `CSListHeader::Insert`, `edptlcbDeleteOrphans`), three
+   raised; `SpecialInstance::~SpecialInstance` needs a class change (no vtable store, a null
+   test); `RigidHelper::CreateObject` needs a per-site pool `new` (changing `Memory::Alloc`
+   costs `CreateBox`/`CreateSphere`/`CreateEllipseY`).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
