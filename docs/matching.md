@@ -235,6 +235,11 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **An edge-case arm under `if (j == 0)` or `if (i == 6)` still indexes with the variable
+  (`GridMtx[i][j + 1] - GridMtx[i][j]`), not a literal: the compiler propagates the equality
+  into the hoisted row base** (`NewStatusAchievements::ProcessWibble` 92% to exact). **A
+  two-valued float argument the original pushes as an immediate in each arm is two calls, not a
+  `target = c ? 0.0f : 1.0f` local** (`NewStatusAchievements::SubProcess` 82% to 88%).
 - **A lerp `A * (1 - t) + B * t` in a by-value `VuVec` function is `VuVec sd; VuVec sc =
   ScaleFwd(1.0f - t, A); sd = ScaleFwd(t, B); pnts[n] = sc.AddFwd(sd);`: nesting
   `X.AddFwd(ScaleFwd(..))` evaluates the right operand first, and the declaration order sets

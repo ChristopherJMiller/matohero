@@ -95,9 +95,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
    - `tools/warnscan.py` (new 2026-11-28: compiles every source into scratch and lists C4700,
      a local read before any assignment; `--all` adds unreachable code, missing returns and
      no-effect operators): its first run found `ProcessShootable`'s unset `Pos` (fixed) and four
-     more: `SetForceShieldInvisible`'s `unset` (deliberate), `GuiGame.cpp` `NewUnlock` (1955),
-     `col` (3879), `LoadingScreen.cpp` `WindowsClosed` (3563); plus a C4805 bool/int `!=` at
-     `GuiGame.cpp` 7275. Check each against the original. Rerun it after each batch of merges.
+     more, all checked: `LoadingScreenLoop_New`'s `WindowsClosed` was a bug (the original's init
+     block zeroes it; fixed, 72.70% to 72.21%); `SetForceShieldInvisible`'s `unset`,
+     `GUI_ProcessStatusScr`'s `NewUnlock` and `GUI_DrawVorticesCount`'s `col` (it shares
+     `barsize`'s slot) are the original's own unset reads; the C4805 in `GUI_DrawGoldModeBar`
+     compiles as the original's. The three left are expected: a new C4700 is a lead. Rerun it
+     after each batch of merges.
    - File deep dives into the files no pass had covered: DynoSDK (`DynoScene`, `KdTerrain`,
      `BoxGeom`, `ConvexMesh`: `DynoScene::SphereCast` exact, three raised; the Dyno pool `new`
      blocks most) and `WeaponManager`/`nurndrstencil`/`radarmap` (`GetFreeBullet`,
@@ -186,6 +189,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      sc.AddFwd(sd);`), `DrawBezierSpline` 30% to 79% (one `a ^= 1` toggle, previous `pnts[a ^
      1]`), three raised; left: `DrawBezierLine`'s last three sums are out-of-line
      `VuVec::operator+` calls in the original (ours inlines them), `Process` register ranks.
+     LoadingScreen.cpp (13, the top 7 reached): `NewStatusAchievements::ProcessWibble` exact,
+     `SubProcess` 82% to 88%; `LoadingScreenLoop_New`'s frame is 0x10 short (the PS2's
+     `FadeInTimer`, `FadeOutTimer`, `DoneCounter`, `LoadingIcon`); not reached: `MainIntro`,
+     both canisters' `SubProcess`, `Boss3D::Process`, `LoadingScreenLoop_NewStatus`,
+     `NewStatusAchievements::Render`.
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.
