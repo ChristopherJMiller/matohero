@@ -617,7 +617,29 @@ extern NUMTL *nurndr_override_mtl;
 
 /* Fills in what every queued item takes from the renderer's state (the matrices, the lights,
  * the specular matrix of the material and whether the object reflects). */
-static __forceinline void NuRndrItemFillState(NURNDRITEM *item, int idx, NUMTL *mtl) {
+static __forceinline void NuRndrItemFillState(NURNDRITEM *item, int idx, NUMTL **mtlp) {
+    item->unknown_34 = &nurndr_itemdata[idx];
+    item->unknown_34->alpha = nurndr_alpha;
+    item->unknown_34->viewproj = *NuCameraGetVPMtx();
+    item->unknown_34->view = *NuCameraGetViewMtx();
+    item->unknown_34->projection = *NuCameraGetProjectionMtx();
+    item->unknown_34->light_dir[0] = render_state.light_direction[0];
+    item->unknown_34->light_dir[1] = render_state.light_direction[1];
+    item->unknown_34->light_dir[2] = render_state.light_direction[2];
+    item->unknown_34->light_col[0].col = render_state.light_intensity[0];
+    item->unknown_34->light_col[0].one = 1.0f;
+    item->unknown_34->light_col[1].col = render_state.light_intensity[1];
+    item->unknown_34->light_col[1].one = 1.0f;
+    item->unknown_34->light_col[2].col = render_state.light_intensity[2];
+    item->unknown_34->light_col[2].one = 1.0f;
+    item->unknown_34->ambient.col = render_state.ambient_intensity;
+    item->unknown_34->ambient.one = 1.0f;
+    NuRndrGetSpecularMtx(&item->unknown_34->specular, *mtlp);
+    item->unknown_34->unknown_1a8 = NuRndIsReflectionGobj();
+}
+
+/* The same, with the material passed by value (the burst queue's order of loads). */
+static __forceinline void NuRndrItemFillStateV(NURNDRITEM *item, int idx, NUMTL *mtl) {
     item->unknown_34 = &nurndr_itemdata[idx];
     item->unknown_34->alpha = nurndr_alpha;
     item->unknown_34->viewproj = *NuCameraGetVPMtx();
@@ -736,7 +758,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                         rec->ent[1].value = 1;
                     }
                     item->effect = 3;
-                    NuRndrItemFillState(item, idx, geom->mtl);
+                    NuRndrItemFillState(item, idx, &geom->mtl);
                     NuMtlAddRndrItem(geom->mtl, item);
                 }
             }
@@ -758,7 +780,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                 item->unknown_20 = geom;
                 item->unknown_28 = (void *)outcode;
                 item->effect = PCSelectEffect(item);
-                NuRndrItemFillState(item, idx, geom->mtl);
+                NuRndrItemFillState(item, idx, &geom->mtl);
                 mtl = nurndr_override_mtl;
                 if (mtl == NULL) {
                     if (nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0) {
@@ -795,7 +817,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
         item->unknown_1c = mtx;
         item->unknown_28 = (void *)outcode;
         item->effect = PCSelectEffect(item);
-        NuRndrItemFillState(item, idx, fgeom->mtl);
+        NuRndrItemFillState(item, idx, &fgeom->mtl);
         if (nurndr_override_mtl != NULL) {
             NuMtlAddRndrItemEx(nurndr_override_mtl, item);
         } else {
@@ -829,9 +851,9 @@ void NuRndrBurstObjEnd(void) {
         return;
     }
     nurndr_unk_616a30 -= nurndr_burst_count;
+    mtxs = &nurndr_mtx_pool[nurndr_unk_616a30];
     nurndr_unk_616a38 -= nurndr_burst_count;
     alphas = &nurndr_alpha_pool[nurndr_unk_616a38];
-    mtxs = &nurndr_mtx_pool[nurndr_unk_616a30];
     for (i = 0; i < nurndr_burst_count; i++) {
         mtxs[i] = nurndr_burst_mtx_base[i];
         alphas[i] = nurndr_burst_alpha_base[i];
@@ -850,7 +872,7 @@ void NuRndrBurstObjEnd(void) {
             item->unknown_28 = alphas;
             item->unknown_20 = geom;
             item->unknown_24 = NULL;
-            NuRndrItemFillState(item, idx, geom->mtl);
+            NuRndrItemFillStateV(item, idx, geom->mtl);
             item->effect = PCSelectEffect(item);
             item->unknown_30 = (short)nurndr_burst_count;
             NuMtlAddRndrItem(geom->mtl, item);
@@ -870,7 +892,7 @@ void NuRndrBurstObjEnd(void) {
             item->unknown_14 = 1;
             item->unknown_1c = mtxs;
             item->unknown_24 = (NURNDRITEMMTLREF *)fgeom;
-            NuRndrItemFillState(item, idx, fgeom->mtl);
+            NuRndrItemFillStateV(item, idx, fgeom->mtl);
             item->effect = 0;
             item->unknown_30 = (short)nurndr_burst_count;
             NuMtlAddRndrItem(fgeom->mtl, item);
@@ -1153,22 +1175,22 @@ void NuRndrBloom(float threshold, float strength) {
         mtl = NuMtlCreate(1);
         mtl->attrib.utc = 1;
         mtl->attrib.vtc = 1;
-        nurndr_bloom_mtl = mtl;
-        if (pc_intel_extreme_graphics == 0) {
-            mtl->attrib.alpha = 2;
-            mtl->tid = (short)pc_bloom_rt[3];
-        } else {
+        if (pc_intel_extreme_graphics != 0) {
             fa = fa * (1.0f / 127.5f);
             mtl->attrib.alpha = 13;
             mtl->diffuse.b = 1.0f;
             mtl->diffuse.g = 1.0f;
             mtl->diffuse.r = 1.0f;
-            if (fa >= 1.0f) {
+            if (!(fa < 1.0f)) {
                 fa = 1.0f;
             }
             mtl->alpha = fa;
             mtl->tid = (short)pc_bloom_rt[4];
+        } else {
+            mtl->attrib.alpha = 2;
+            mtl->tid = (short)pc_bloom_rt[3];
         }
+        nurndr_bloom_mtl = mtl;
         mtl->attrib.zmode = 3;
         mtl->attrib.atst = 1;
         mtl->attrib.sortpri = 0;
