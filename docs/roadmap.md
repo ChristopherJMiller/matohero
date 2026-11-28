@@ -165,7 +165,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      80% to 82%. Unchanged: `FindBestSplineKVal`, `TerrainCharacter::ProcessBegin` (a frame-matching
      scope lost points), `PuzzleSegmentWaitingToStart`, `NuPartDrawBatch`,
      `PCShaderSetMaterialParameters` (an unneeded `mov ecx, eax` copy in two arms shifts every
-     later temp register), `ShaderGenWriteVertexOutput` (hoisted-constant ranks).
+     later temp register), `ShaderGenWriteVertexOutput` (hoisted-constant ranks). Seventh batch:
+     `ClosestPointOnTriangle` 64% to 67% (`&&` region tests with the body first),
+     `RowMoveTowards` 56% to 58%. Naming-only residue measured: 10 functions (3.4 KB) differ
+     only in symbol operands (3 folded vtables, 4 static guards, 3 scalar deleting destructors
+     calling a folded destructor): the counting question for Chris is that small.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

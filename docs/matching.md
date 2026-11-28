@@ -260,6 +260,10 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A region test compiled `jp`/`jne`/`jp` is `if (v <= 0 && a >= 0 && b <= 0) {body} else ..`, body
+  first; the `||` of the negations gives `je`/`jnp`** (`ClosestPointOnTriangle` 64% to 67%).
+  **Two arms storing the same field are a ternary when the original has one shared store**
+  (`RowMoveTowards`).
 - **A float compare the original tests `test ah, 5; jp` is a strict `<` with equality in the else
   arm: check what our `>` does on equality** (`AIFollowPathAwayFromDestination`, a logic fix).
   **A clamp whose else arm copies the variable onto itself goes through a named result:
