@@ -260,6 +260,11 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A trailing `ret`/`pop` that reccmp shows on our side only is usually not a code difference:
+  reccmp reads the original over our function's size, so when ours is shorter the original's
+  last instruction is cut off** (`Agent::AddConstraints`: ours 0x5e bytes, the original 0x60, its
+  `ret 4` at 0x5a9c5d dropped from the diff). Of the 2026-11-28 near list, 40 functions showed
+  this; the real lead is the other instruction (usually a register move the original has).
 - **A PS2 local the source reuses for two values is two locals in the original; splitting them
   frees a slot for an inlined helper's temporary** (`AddFiniteShotDebrisEffect2`: frame exact).
   **`VuVec v = dv;` makes a hidden temporary plus the copy; `VuVec v; v = dv;` doesn't**
