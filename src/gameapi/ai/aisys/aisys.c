@@ -2446,6 +2446,7 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     NUVEC tgtp;
     NUVEC dp_dest;
     NUANG ang1;
+    NUANG ang2;
     AIPATHNODE *node;
     NUVEC *objpos;
     int nodeix;
@@ -2715,7 +2716,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
         NuVecSub(&dp, &ai->intersection_right, objpos);
         ang1 = NuAtan2D(dp.x, dp.z);
         NuVecSub(&dp, &tgtp, objpos);
-        if (NuAngSub(NuAtan2D(dp.x, dp.z), ang1) < 0) {
+        ang2 = NuAtan2D(dp.x, dp.z);
+        if (NuAngSub(ang2, ang1) < 0) {
             goto use_right;
         }
     }
@@ -2723,7 +2725,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
         NuVecSub(&dp, &ai->intersection_left, objpos);
         ang1 = NuAtan2D(dp.x, dp.z);
         NuVecSub(&dp, &tgtp, objpos);
-        if (NuAngSub(NuAtan2D(dp.x, dp.z), ang1) > 0) {
+        ang2 = NuAtan2D(dp.x, dp.z);
+        if (NuAngSub(ang2, ang1) > 0) {
             ai->goalp = ai->intersection_left;
             ai->no_min_speed = 1;
             ai->goalr = 0.0f;
@@ -2947,6 +2950,8 @@ void AIWander(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground) {
     AIPATHNODE *tonode;
     NUVEC dp;
     NUANG ang1;
+    float dist;
+    NUANG ang2;
     int start;
 
     if (ai->nextcnx != NULL) {
@@ -2974,50 +2979,53 @@ void AIWander(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground) {
             }
             ai->nextcnx = NULL;
         }
-        if (ai->nextcnx == NULL) {
-            tonode = &ai->pathinfo.path->nodes[ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0]];
-            if (NuVecXZDistSqr(&apiobj->pos, &tonode->p, &dp) < tonode->r2) {
-                AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->pathinfo.cnx, ai->pathinfo.dir == 0);
-                tonode = &ai->pathinfo.path->nodes[ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0]];
-                ai->goalnode = tonode;
-            }
-            ai->goalp = tonode->p;
+    }
+    if (ai->nextcnx != NULL) {
+        ai->no_min_speed = 1;
+        if (WithinConnection(aisys, &ai->aipos, ai->pathinfo.path, ai->nextcnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0)) {
+            AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->nextcnx, ai->nextdir);
+            ai->goalnode = &ai->pathinfo.path->nodes[ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0]];
+            ai->goalp = ai->goalnode->p;
             ai->goalr = 0.0f;
+            ai->nextcnx = NULL;
             return;
         }
-    }
-    ai->no_min_speed = 1;
-    if (WithinConnection(aisys, &ai->aipos, ai->pathinfo.path, ai->nextcnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0)) {
-        AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->nextcnx, ai->nextdir);
-        ai->goalnode = &ai->pathinfo.path->nodes[ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0]];
-        ai->goalp = ai->goalnode->p;
+        ai->goalp = ai->pathinfo.path->nodes[ai->nextcnx->ix[ai->nextdir == 0]].p;
         ai->goalr = 0.0f;
-        ai->nextcnx = NULL;
+        used_intersection = CalculateIntersection(aisys, ai, apiobj, ai->pathinfo.cnx, ai->nextcnx);
+        if (used_intersection) {
+            if (ai->intersection_right_valid) {
+                NuVecSub(&dp, &ai->intersection_right, &apiobj->pos);
+                ang1 = NuAtan2D(dp.x, dp.z);
+                NuVecSub(&dp, &ai->goalp, &apiobj->pos);
+                ang2 = NuAtan2D(dp.x, dp.z);
+                if (NuAngSub(ang2, ang1) < 0) {
+                    ai->goalp = ai->intersection_right;
+                    return;
+                }
+            }
+            if (ai->intersection_left_valid) {
+                NuVecSub(&dp, &ai->intersection_left, &apiobj->pos);
+                ang1 = NuAtan2D(dp.x, dp.z);
+                NuVecSub(&dp, &ai->goalp, &apiobj->pos);
+                ang2 = NuAtan2D(dp.x, dp.z);
+                if (NuAngSub(ang2, ang1) > 0) {
+                    ai->goalp = ai->intersection_left;
+                    return;
+                }
+            }
+        }
         return;
     }
-    ai->goalp = ai->pathinfo.path->nodes[ai->nextcnx->ix[ai->nextdir == 0]].p;
-    ai->goalr = 0.0f;
-    used_intersection = CalculateIntersection(aisys, ai, apiobj, ai->pathinfo.cnx, ai->nextcnx);
-    if (used_intersection) {
-        if (ai->intersection_right_valid) {
-            NuVecSub(&dp, &ai->intersection_right, &apiobj->pos);
-            ang1 = NuAtan2D(dp.x, dp.z);
-            NuVecSub(&dp, &ai->goalp, &apiobj->pos);
-            if (NuAngSub(NuAtan2D(dp.x, dp.z), ang1) < 0) {
-                ai->goalp = ai->intersection_right;
-                return;
-            }
-        }
-        if (ai->intersection_left_valid) {
-            NuVecSub(&dp, &ai->intersection_left, &apiobj->pos);
-            ang1 = NuAtan2D(dp.x, dp.z);
-            NuVecSub(&dp, &ai->goalp, &apiobj->pos);
-            if (NuAngSub(NuAtan2D(dp.x, dp.z), ang1) > 0) {
-                ai->goalp = ai->intersection_left;
-                return;
-            }
-        }
+    tonode = &ai->pathinfo.path->nodes[ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0]];
+    dist = NuVecXZDistSqr(&apiobj->pos, &tonode->p, &dp);
+    if (dist < tonode->r2) {
+        AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->pathinfo.cnx, ai->pathinfo.dir == 0);
+        tonode = &ai->pathinfo.path->nodes[ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0]];
+        ai->goalnode = tonode;
     }
+    ai->goalp = tonode->p;
+    ai->goalr = 0.0f;
 }
 
 /* Head straight for the destination, or stop on the spot once inside its goal range. */
@@ -3772,6 +3780,7 @@ void AISysGetCharacterPathPos(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int
     ai->pathinfo.onpath = 0;
     ai->pathinfo.narrow_path = 0;
     if (aisys == NULL || aisys->aipathsys == NULL || aisys->aipathsys->npaths == 0) {
+        ai->pathinfo.onpath = 0;
         AISysCharacterSetPath(ai, NULL);
         ai->pathinfo.cnx = NULL;
         ai->current_route = 255;
@@ -3824,9 +3833,9 @@ void AISysGetCharacterPathPos(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int
             }
         }
     }
-    checks = ai->pathinfo.path->nnodes;
-    if (checks > numchecks) {
-        checks = numchecks;
+    checks = numchecks;
+    if (checks > ai->pathinfo.path->nnodes) {
+        checks = ai->pathinfo.path->nnodes;
     }
     while (checks != 0) {
         node = &ai->pathinfo.path->nodes[ai->pathinfo.nextcheck];
