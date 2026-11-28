@@ -122,6 +122,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      point is `TempResult.HitPoint`, not `.EPoint`); the hop count pointed at a by-value site in
      9 of 10. `SubFwd`/`ScaleFwd`/`ScaleBack` are file-local copies in eleven files: a shared
      DynoSDK header is due (measure every user).
+   - Signature scan (each non-exact function's `ret N` against the original's): only one
+     mismatch left, `0x42f240`, annotated `EffectsManager::~EffectsManager` (0%) but in the
+     original a vtable-only function `push esi; mov esi, ecx; call 0x402980; mov eax, esi; pop
+     esi; ret 4`: a scalar deleting destructor whose `operator delete` is empty, calling a base
+     destructor at 0x402980 (unnamed, stores vtable 0x5c7498). A lead for a small unit.
    - 15-30% band (26): `LevelManager::OrganisePuzzleList` (the PS2's shape, 20% to exact),
      `ConvexMesh::GetPosition` (the PS2's signature: `void GetPosition(VuVec &Pos)`, `ret 4`),
      `TriangleGeom::Initialise` exact; seven raised (`ConvexMesh::GetMinMax` 25% to 70%).
