@@ -974,6 +974,7 @@ void Profile::CalcGameCompletion() {
 // FUNCTION: BIONICLE 0x49d680
 void Profile::CalcGamePendingCompletion(int use_current_level) {
     int rank;
+    int CompletionId;
     int i;
     int local;
     int num_unlocked_this_level;
@@ -988,12 +989,13 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
     if (use_current_level != 0 || (use_current_level = LevelCompletePending, use_current_level != 0 && LevelCompletePendingState != 0)) {
         use_current_level = LevelCompletePending;
         if (use_current_level == 0 || LevelCompletePendingState == 0) {
-            use_current_level = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->CurrentLevelSlot];
-            rank = LevelsCompleted[use_current_level];
+            CompletionId = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->CurrentLevelSlot];
+            rank = LevelsCompleted[CompletionId];
         } else {
+            CompletionId = use_current_level;
             rank = LevelsCompleted[use_current_level];
         }
-        if ((float)use_current_level <= 25.0f) {
+        if (!((float)CompletionId > 25.0f)) {
             if (rank == 0 && LevelCompletePendingState != 0) {
                 GameCompletion = GameCompletion + 0.08163265f;
             }

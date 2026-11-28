@@ -4669,12 +4669,10 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     float Scale;
     float MaxTurn;
     float f;
-    float cur;
     float prev;
     float SideSum;
     float SpeedSqr;
     float KeyLook;
-    float WalkSpd;
     int DeltaAngY;
     int Dir;
     int st;
@@ -4683,21 +4681,19 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     VuVec StraffeDir;
     VuVec LocalDir;
     VuVec Temp;
-    VuVec FloorVel;
 
     if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
         NewSeekHalfLife(&MainSideStepSpeed, (1.0f - ZoomMoveScale * ZoomLevel) * CharAttrib->SideStepSpeed * DAT_00605974, CALCPOW_0_3f);
-        WalkSpd = (1.0f - ZoomMoveScale * ZoomLevel) * CharAttrib->WalkSpeed * DAT_00605974;
+        NewSeekHalfLife(&MainWalkSpeed, (1.0f - ZoomMoveScale * ZoomLevel) * CharAttrib->WalkSpeed * DAT_00605974, CALCPOW_0_3f);
     } else {
         NewSeekHalfLife(&MainSideStepSpeed, DAT_00605974 * CharAttrib->SideStepSpeed, CALCPOW_0_3f);
-        WalkSpd = DAT_00605974 * CharAttrib->WalkSpeed;
+        NewSeekHalfLife(&MainWalkSpeed, DAT_00605974 * CharAttrib->WalkSpeed, CALCPOW_0_3f);
     }
-    NewSeekHalfLife(&MainWalkSpeed, WalkSpd, CALCPOW_0_3f);
     NewSeekHalfLife(&MainTurnSpeed, CharAttrib->TurnSpeed, CALCPOW_0_3f);
     if (InhibitStrafe != 0) {
         MainSideStepSpeed = 0.0f;
     }
-    FrictionX = FRAMETIME * MoveFrictionXRate;
+    FrictionX = MoveFrictionXRate * FRAMETIME;
     FrictionZ = MoveFrictionZRate * FRAMETIME;
     NuMtxCopy((NUMTX *)&NewMtx, &numtx_identity);
     Turn = GPad->Turn;
@@ -4769,24 +4765,23 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         SideStepSpeed = 0.0f;
     }
     if (Game.GenFlags[9] == 0) {
-        if (FreeLookMode == 0) {
-            if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
-                Turn = (1.0f - ZoomLevel) * Turn + FreeLookScale * GPad->FreeLookX * FreeLookTurnScale;
-            } else {
-                Turn = FreeLookScale * GPad->FreeLookX * FreeLookTurnScale + Turn;
-            }
-        } else {
+        if (FreeLookMode != 0) {
             GlideMode = 0;
             if (CharAttrib->WalkSpeed != 0.0f || JustEnteredFreeLook == 0) {
                 MoveSpeed = 0.0f;
                 SideStepSpeed = 0.0f;
             }
-            Turn = Turn + GPad->FreeLookX;
-            f = 1.0f;
-            if (Turn <= 1.0f && (f = Turn, Turn < -1.0f)) {
+            f = Turn + GPad->FreeLookX;
+            if (f > 1.0f) {
+                f = 1.0f;
+            } else if (f < -1.0f) {
                 f = -1.0f;
             }
             Turn = FreeLookTurnScale * FreeLookScale * f;
+        } else if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
+            Turn = (1.0f - ZoomLevel) * Turn + FreeLookScale * GPad->FreeLookX * FreeLookTurnScale;
+        } else {
+            Turn = FreeLookScale * GPad->FreeLookX * FreeLookTurnScale + Turn;
         }
         if (Turn <= MaxTurn) {
             if (Turn < -MaxTurn) {
@@ -4830,8 +4825,9 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         } else {
             NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&TargetMtx.m[2][0], (NUMTX *)&TerrMtx());
             Dir = NuAtan2D(LocalDir.x, LocalDir.z);
-            f = CALCPOW_0_03f;
-            if (ZoomState != 1) {
+            if (ZoomState == 1) {
+                f = CALCPOW_0_03f;
+            } else {
                 f = ZoomOutScale * StraffeScale * LockTurnScale;
                 f = f * CALCPOW_0_2f;
             }
@@ -4840,7 +4836,8 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     }
     if (ClimbWallMode == 0) {
         ClimbStrafeMode = 0;
-    } else if (ForcedDirectionScale != 0.0f) {
+    }
+    if (ClimbWallMode != 0 && ForcedDirectionScale != 0.0f) {
         NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&ForcedDirection, (NUMTX *)&TerrMtx());
         Dir = NuAtan2D(LocalDir.x, LocalDir.z);
         NewSeekHalfLife((short *)&DeltaAngY, (short)Dir, CALCPOW_0_2f * ForcedDirectionScale);
@@ -4867,7 +4864,9 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     NewMtx.m[3][1] = 0.0f;
     NewMtx.m[3][2] = 0.0f;
     NuMtxPreRotateY((NUMTX *)&NewMtx, (short)DeltaAngY);
-    if (TerrEdgeFlag == 0) {
+    if (TerrEdgeFlag != 0) {
+        OffGroundTimer = 0.0f;
+    } else {
         OffGroundTimer = FRAMETIME + OffGroundTimer;
         Scale = FRAMETIME * Gravity;
         if (GlideMode != 0) {
@@ -4877,28 +4876,22 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         if (MegaJump != 0) {
             MegaJumpVelocity.y = Scale + MegaJumpVelocity.y;
         }
-    } else {
-        OffGroundTimer = 0.0f;
     }
     GlideMode = 0;
     NuVecInvMtxRotate((NUVEC *)&Resolved, (NUVEC *)&TerrChar()->Velocity, (NUMTX *)&TerrMtx());
-    if (Resolved.x <= FrictionX) {
-        if (-FrictionX <= Resolved.x) {
-            Resolved.x = 0.0f;
-        } else {
-            Resolved.x = FrictionX + Resolved.x;
-        }
-    } else {
+    if (Resolved.x > FrictionX) {
         Resolved.x = Resolved.x - FrictionX;
-    }
-    if (Resolved.z <= FrictionZ) {
-        if (-FrictionZ <= Resolved.z) {
-            Resolved.z = 0.0f;
-        } else {
-            Resolved.z = FrictionZ + Resolved.z;
-        }
+    } else if (-FrictionX > Resolved.x) {
+        Resolved.x = FrictionX + Resolved.x;
     } else {
+        Resolved.x = 0.0f;
+    }
+    if (Resolved.z > FrictionZ) {
         Resolved.z = Resolved.z - FrictionZ;
+    } else if (-FrictionZ > Resolved.z) {
+        Resolved.z = FrictionZ + Resolved.z;
+    } else {
+        Resolved.z = 0.0f;
     }
     NewSeekHalfLife(&Resolved.z, MoveSpeed, CALCPOW_0_1f);
     NuVecMtxRotate((NUVEC *)&TerrChar()->Velocity, (NUVEC *)&Resolved, (NUMTX *)&NewMtx);
@@ -4908,6 +4901,8 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         TerrChar()->Velocity.z = MegaJumpVelocity.z;
     }
     if (FreeLookMode == 0 || DirectSideStepSpeed != 0.0f) {
+        float cur;
+
         if (LastTargetId == 0 || ZoomState != 0) {
             if (AutoStraffe == 0) {
                 StraffeDir = *(VuVec *)&NewMtx.m[0][0];
@@ -4953,11 +4948,15 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
                                      ForcedVelocity.z * TerrChar()->Velocity.z) / f) * ForcedVelocityScale);
         }
     }
-    VuVecAddScale(&FloorVel, &TerrChar()->Velocity, &TerrChar()->Upwards,
-                  -(TerrChar()->Upwards.x * TerrChar()->Velocity.x + TerrChar()->Upwards.y * TerrChar()->Velocity.y +
-                    TerrChar()->Upwards.z * TerrChar()->Velocity.z));
-    prev = 0.0f;
-    SpeedSqr = FloorVel.x * FloorVel.x + FloorVel.y * FloorVel.y + FloorVel.z * FloorVel.z;
+    {
+        VuVec FloorVel;
+
+        VuVecAddScale(&FloorVel, &TerrChar()->Velocity, &TerrChar()->Upwards,
+                      -(TerrChar()->Upwards.x * TerrChar()->Velocity.x + TerrChar()->Upwards.y * TerrChar()->Velocity.y +
+                        TerrChar()->Upwards.z * TerrChar()->Velocity.z));
+        prev = 0.0f;
+        SpeedSqr = FloorVel.x * FloorVel.x + FloorVel.y * FloorVel.y + FloorVel.z * FloorVel.z;
+    }
     SideSum = SideStepSpeed + DirectSideStepSpeed;
     if (PcInput_PortIsKeyboard(0) != 0) {
         prev = 0.5f;
@@ -4967,113 +4966,94 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     }
     if (TheDownloadManager != 0) {
         f = NuFabs(MoveSpeed);
-        if (MoveSpeed < WalkSpeedSqr) {
-            if (-WalkSpeedSqr < MoveSpeed) {
-                st = 0;
-            } else {
-                st = 2;
-            }
+        if (MoveSpeed >= WalkSpeedSqr) {
+            TheDownloadManager->Toy.toyAnmBeginClimb(1);
+        } else if (-WalkSpeedSqr >= MoveSpeed) {
+            TheDownloadManager->Toy.toyAnmBeginClimb(2);
         } else {
-            st = 1;
+            TheDownloadManager->Toy.toyAnmBeginClimb(0);
         }
-        TheDownloadManager->Toy.toyAnmBeginClimb(st);
-        if (SideSum <= f) {
-            if (-f <= SideSum) {
-                goto Anim;
-            }
-            st = 4;
+        if (SideSum > f) {
+            TheDownloadManager->Toy.toyAnmBeginClimb(3);
+        } else if (-f <= SideSum) {
+            goto Anim;
         } else {
-            st = 3;
+            TheDownloadManager->Toy.toyAnmBeginClimb(4);
         }
-        TheDownloadManager->Toy.toyAnmBeginClimb(st);
         goto Anim;
     }
     goto Fixups;
 Anim:
     if (TheDownloadManager != 0 && (st = TheDownloadManager->Toy.Anim_State, st != 0x16) && st != 0x15 && st != 0x17 && st != 0x18 && st != 0x19 &&
         st != 10 && st != 0xb && st != 0xc && st != 8 && st != 9 && st != 0x1a && st != 0x28 && DizzyNowTimer == 0.0f) {
-        if (SpeedSqr < RunSpeedSqr) {
-            if (WalkSpeedSqr <= SpeedSqr || WalkSpeedSqr <= MoveSpeed * MoveSpeed + SideSum * SideSum) {
-                if (0.5f < GPad->Move || GPad->Move < -0.5f) {
-                    if (GPad->Move <= 0.0f) {
-                        MoveState = 4;
-                        st = 4;
-                    } else {
-                        MoveState = 3;
-                        st = 3;
-                    }
+        if (SpeedSqr >= RunSpeedSqr) {
+            MoveState = 3;
+            TheDownloadManager->Toy.toyAnmBeginRun(3);
+        } else if (SpeedSqr >= WalkSpeedSqr || MoveSpeed * MoveSpeed + SideSum * SideSum >= WalkSpeedSqr) {
+            if (GPad->Move > 0.5f || GPad->Move < -0.5f) {
+                if (GPad->Move > 0.0f) {
+                    MoveState = 3;
+                    TheDownloadManager->Toy.toyAnmBeginRun(3);
                 } else {
-                    MoveState = 1;
-                    if (GPad->Move <= 0.05f) {
-                        if (-0.05f <= GPad->Move) {
-                            goto Fixups;
-                        }
-                        MoveState = 2;
-                        st = 2;
-                    } else {
-                        st = 1;
-                    }
+                    MoveState = 4;
+                    TheDownloadManager->Toy.toyAnmBeginRun(4);
                 }
             } else {
-                if (StrafeOn != 0 || (f = NuFabs(Turn)) <= prev || (DAT_00652cbc->Flags2 & 0x8000000) != 0 || ScopeOn != 0) {
-                    MoveState = 0;
-                    if (TheDownloadManager->Toy.Anim_State != 0x16 && TheDownloadManager->Toy.Anim_State != 0x15) {
-                        TheDownloadManager->Toy.toyAnmBeginIdle();
-                    }
-                    goto Fixups;
-                }
-                f = NuFabs(Turn);
-                if (f < TurnWalkLimit) {
-                    MoveState = 1;
-                    st = MoveState;
+                MoveState = 1;
+                if (GPad->Move > 0.05f) {
+                    TheDownloadManager->Toy.toyAnmBeginRun(1);
+                } else if (GPad->Move < -0.05f) {
+                    MoveState = 2;
+                    TheDownloadManager->Toy.toyAnmBeginRun(2);
                 } else {
-                    MoveState = 3;
-                    st = 3;
+                    goto Fixups;
                 }
             }
         } else {
-            MoveState = 3;
-            st = 3;
+            if (StrafeOn != 0 || (f = NuFabs(Turn)) <= prev || (DAT_00652cbc->Flags2 & 0x8000000) != 0 || ScopeOn != 0) {
+                MoveState = 0;
+                if (TheDownloadManager->Toy.Anim_State != 0x16 && TheDownloadManager->Toy.Anim_State != 0x15) {
+                    TheDownloadManager->Toy.toyAnmBeginIdle();
+                }
+                goto Fixups;
+            }
+            f = NuFabs(Turn);
+            if (f < TurnWalkLimit) {
+                MoveState = 1;
+                TheDownloadManager->Toy.toyAnmBeginRun(MoveState);
+            } else {
+                MoveState = 3;
+                TheDownloadManager->Toy.toyAnmBeginRun(3);
+            }
         }
-        TheDownloadManager->Toy.toyAnmBeginRun(st);
     }
 Fixups:
     st = MoveState;
     if (st == 1 || st == 3) {
         f = NuFabs(MoveSpeed);
-        if (SideSum <= f) {
-            if (-f <= SideSum) {
-                if (0.0f <= MoveSpeed) {
-                    goto Final;
-                }
-                if (st == 3) {
-                    MoveState = 4;
-                    if (TheDownloadManager == 0) {
-                        goto Final;
-                    }
-                    st = 4;
-                } else {
-                    MoveState = 2;
-                    if (TheDownloadManager == 0) {
-                        goto Final;
-                    }
-                    st = 2;
+        if (SideSum > f) {
+            MoveState = 6;
+            if (TheDownloadManager != 0) {
+                TheDownloadManager->Toy.toyAnmBeginRun(6);
+            }
+        } else if (-f > SideSum) {
+            MoveState = 5;
+            if (TheDownloadManager != 0) {
+                TheDownloadManager->Toy.toyAnmBeginRun(5);
+            }
+        } else if (MoveSpeed < 0.0f) {
+            if (st == 3) {
+                MoveState = 4;
+                if (TheDownloadManager != 0) {
+                    TheDownloadManager->Toy.toyAnmBeginRun(4);
                 }
             } else {
-                MoveState = 5;
-                if (TheDownloadManager == 0) {
-                    goto Final;
+                MoveState = 2;
+                if (TheDownloadManager != 0) {
+                    TheDownloadManager->Toy.toyAnmBeginRun(2);
                 }
-                st = 5;
             }
-        } else {
-            MoveState = 6;
-            if (TheDownloadManager == 0) {
-                goto Final;
-            }
-            st = 6;
         }
-        TheDownloadManager->Toy.toyAnmBeginRun(st);
     }
 Final:
     if ((Flags2 & 0x8000000) != 0 || StrafeOn != 0) {

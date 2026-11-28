@@ -578,6 +578,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
     float FabsDist2DX;
     float Dist2DY;
     float FabsDistX;
+    float FabsDist2DY;
     float Best;
     float RayDist;
     float TotalPriorityCount;
@@ -674,21 +675,18 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
         }
         NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&TargetList[i]->Mtx->m[3][0], (NUMTX *)&Mtx);
         Target = TargetList[i];
-        MaxRange = Range;
-        if (Target->MaxTargetRange != 0.0f) {
-            MaxRange = Target->MaxTargetRange;
-        }
-        if (LocalPos.z > 0.3f && LocalPos.z <= MaxRange && (UseMinTargetZ < LocalPos.z || (Target->AbilityTarget))) {
+        MaxRange = Target->MaxTargetRange != 0.0f ? Target->MaxTargetRange : Range;
+        if (LocalPos.z > 0.3f && LocalPos.z <= MaxRange && (LocalPos.z > UseMinTargetZ || (Target->AbilityTarget))) {
             if (Target->Constraction != NULL && *(char **)((char *)Target->Constraction + 0x130) != NULL &&
                 (*(unsigned char *)(*(char **)((char *)Target->Constraction + 0x130) + 0x4d) & 4) != 0 && DAT_00652cbc != NULL &&
                 VuVecDotRel((VuVec *)&Mtx.m[2][0], (VuVec *)&Target->Mtx->m[3][0], (VuVec *)&Mtx.m[3][0]) < TargetBehindDot) {
                 DAT_00652cbc->RemoveTargetIdRef((int)TargetList[i]);
             }
             FabsDistX = AbsCopy(LocalPos.x);
-            TempListFabs2DX[NumValidTargets] = LocalPos.x;
             FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
             Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
-            if (FabsDist2DX < WidthCheck + TargetList[i]->ExtraWidth && AbsCopy(Dist2DY) < HeightCheck) {
+            FabsDist2DY = AbsCopy(Dist2DY);
+            if (FabsDist2DX < WidthCheck + TargetList[i]->ExtraWidth && FabsDist2DY < HeightCheck) {
                 TempList[NumValidTargets] = TargetList[i];
                 TempPosList[NumValidTargets] = *(VuVec *)&TargetList[i]->Mtx->m[3][0];
                 NumValidTargets++;
