@@ -269,6 +269,18 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      left: slot order of float temporaries (`drawSegment`, `NuHGobjRndrMtxDwa`: a 25-variant
      search over declaration orders found nothing), constant scheduling (`NuRndrEndScene`,
      `NuRndrInitDefaults`), frames missing an aggregate (`PCStencilCylinder`, `PCStencilEllipsoid`).
+     WeaponManager/BoxGeom/ContactBoxBox/ContactTriangleBox (16 large): `BoxGeom::SupportFeature`
+     12% to 44% (**logic fix**: the face arg-max starts at -FLT_MAX, as the original's
+     0x5f0f28, not 1/12, which left `Face`/`Normal` unset when no axis passed), `SqrDistance`
+     52% to 67% (the original calls `VuVec::operator*` out of line in the three subtract arms
+     only: ours forces that with a member-pointer call, a compiler-steering stand-in until the
+     original's form is known), `RayCast` 48% to 56%, `UpdateMinMax`, `IntersectBoxBox`,
+     `GetManifoldBoxBox` raised; the big ones (`FireBullet` 0x10, `ClipQuadToBoxFace` 0x60,
+     `GetManifoldBoxBox` 0x40) are blocked by frame size; `FireBullet`'s detonate matrix is the
+     identity-with-translation written inline (redo once the frame matches).
+     Near-miss sweep (117 at 95-99.99%, ~65 examined): `fnCharAttribWeaponMuzzleFade` exact;
+     the rest are known causes (parameter loaded early, deferred `add esp`, slot order,
+     scheduling, register ranks, name-only): the near band is mostly exhausted by hand.
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.

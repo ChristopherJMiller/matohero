@@ -235,6 +235,12 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **An arg-max loop starts at -FLT_MAX with `if (x > Max)`, not at a threshold** (`BoxGeom::SupportFeature`,
+  a logic fix: read the constant the original loads at entry). **MSVC flips the operands of the
+  y and z lanes of a by-value `a + b` relative to x: to get all three lanes in one order, write
+  y and z swapped in a helper** (`BoxGeom::UpdateMinMax`, `AddPosRadius`). **`volatile float
+  v; d = v <= 0 ? c : v;` reloads `v` in the false arm; `d = v; if (v <= 0.0f) d = c;` gives
+  the original's double load** (`fnCharAttribWeaponMuzzleFade` 95% to exact).
 - **`tools/pushdiff.py` hits: first check the arm order (the first `je`) and tail merges, which
   move a call's constants between arms; two differing constants in one call are usually swapped
   arguments** (`edpartSoundsMenu` w/h, exact; `Action_RoodakaMove`, `DynoScene::LoadFromSpecialObjects`
