@@ -942,8 +942,8 @@ int FindBestSplinePoint(BIOSPLINE *Spline, float KVal, VuVec *Pos, int Linear) {
     if (KVal > (float)(Spline->NumPoints - 1)) {
         KVal = (float)(Spline->NumPoints - 1) - 0.00001f;
     }
-    /* Returns whatever the callee leaves in eax. */
-    return ((int (*)(VuVec *, VuVec *, float, int, int))VuVecSplinePointSafe)(Pos, Spline->Points, KVal, Spline->NumPoints - 1, Linear);
+    VuVecSplinePointSafe(Pos, Spline->Points, KVal, Spline->NumPoints - 1, Linear);
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x4a58c0
