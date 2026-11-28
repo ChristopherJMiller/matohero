@@ -260,6 +260,13 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A local copy of a field the PS2 doesn't list is usually the PS2's own local initialised from the
+  field: write that first** (`FPSPlayer::ProcessTarget` 79% to 85%: `NextTargetId =
+  CurrentTargetId;`). **A helper the PS2 shows as inlined locals in one place and the PC also
+  calls out of line is one `__inline` function** (`CopyStringAt` in `GameSystem::Process`, 68% to
+  76%). **An object array constructed at its declaration puts the `eh vector constructor` call
+  there: scalar stores the original makes before it come before the declaration**
+  (`GUI_DrawTextTicker`).
 - **Read a field where the original reads it (`mov ecx, [edi]` with edi = `pathinfo`), not a
   parameter copy holding the same value: it changes the register assignment, not just a load**
   (`AISysGetPathPos` 78% to 92%, then 97.7% with statement orders). **An address-taken scalar the

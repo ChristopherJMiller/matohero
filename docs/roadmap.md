@@ -139,7 +139,14 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      construction), `Action_StrafeAttack2` raised. Not moved: `LoadingScreenLoop_New` (4 slots
      short), `EffectsEdDrawTimeline`, `NuRndrGScnObjClipFlag`, `edgraCalculatePage`. The new
      smoke route ran `ProcessMove` 3556 times, `MapRoomStuff::Process` 3738, `FindBestTarget`
-     14224: PASS.
+     14224: PASS. Second rewrite batch: `FPSPlayer::ProcessTarget` 79% to 85% (the PS2's
+     `NextTargetId` initialised from the field first; no invented copy), `GameSystem::Process` 68%
+     to 76% (`CopyStringAt` `__inline`, inlined in the two mask loops, out of line elsewhere),
+     `GUI_DrawTextTicker` raised; `FPSPlayer::Initialise` (a 5 hoisted into edi before the 1.0f),
+     `LoadingScreenLoop_NewStatus`, `GameSystem::InterpretPad` unchanged. Naming-only residue
+     seen: the `GUIStyle[2]` vector constructor pushes the original's folded
+     `GUINamed::~GUINamed` (identical implicit destructors merged by the linker), like the folded
+     vtables and static guards (counting them is a question for Chris).
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
