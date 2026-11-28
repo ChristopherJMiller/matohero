@@ -107,7 +107,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      (a by-value `VuVec` temporary, a pointer cached across a call, a register-pressure spill);
      a logic fix: `Action_NidhikiGroundedState`'s threshold is `NuTrigTable[12288]`, ours had
      `[4096]`. Pass 2 (14 more of 60): five raised (`Action_CreateSplineCreatures` 77% to 96%,
-     `RenderShootable` 65% to 83%), the frame matching in four; about 120 of the 184 untried.
+     `RenderShootable` 65% to 83%), the frame matching in four. Pass 3 (~22 of 60): `SelectPoint`,
+     `Agent::RenderManifold` exact, six raised (`VuVecWorldSpaceExtents` 40% to 66%); the
+     frame pointed at the cause in 4 of 22 here, fewer than in the first passes. About 100 of
+     the 184 untried.
    - 35-40% band (19): `Collider::GetMinMax`, `Island::Render`, `Action_DamageSelf` exact (a
      logic fix: it passed `&ai->processor`, the original its `processor` argument; all 73 other
      `&ai->processor` sites were then checked and are right: `processor` is `AIPACKET`'s first

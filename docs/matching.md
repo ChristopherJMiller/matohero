@@ -235,6 +235,15 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A PS2 loop variable ours lacks (`k`) means our unrolled copies got a temporary each: roll
+  them back into the loop** (`SelectPoint` 48% to exact, frame 0x94 to 0x54); **`v.Set(a, 0, b)`
+  costs a stack temporary where field stores don't** (same). **A per-component hop `fstp [t];
+  mov eax, [t]; mov [dst], eax` is an inlined value-returning helper (`VuVec r; r.x = ..; return
+  r;`): a file-local `static __forceinline` helper reproduces it; the same code in the body folds
+  into registers** (`Agent::RenderManifold` 39% to exact). **The PS2's `absmtx`/`FabsTransform`
+  matrix of abs values is a real local** (`VuVecWorldSpaceExtents` 40% to 66%). **A difference
+  the PS2 computes once (`BminusA`) is one local, not a repeated expression**
+  (`ClosestPointsLineLine` 41% to 63%).
 - **A call pushing the register that holds a parameter is passed that parameter, not a
   similar field** (`processor`, not `&ai->processor`: `Action_DamageSelf` 37% to exact, a logic
   fix). **A constant-count loop over `lo[i]`/`hi[i]` pointers with the index loads in locals
