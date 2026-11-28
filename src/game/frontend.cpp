@@ -4523,7 +4523,7 @@ void CShopRoom::Process(gamepad_s *GamePad) {
         DAT_00652cbc->BlockFireTimer = DAT_00605970;
         NuMtxCopy((NUMTX *)&TargetH.Mtx0, (NUMTX *)&Centre);
         CTX(ContextArea)->Active = 0;
-        d = ((VuVec *)&Centre.m[3][0])->Dot(*(VuVec *)((char *)DAT_00652cbc + 0x6d0));
+        d = (*(VuVec *)((char *)DAT_00652cbc + 0x6d0)).Dot(*(VuVec *)&Centre.m[3][0]);
         CTX(ContextArea)->Backoff = 1;
         if (!(d > 20.0f && d < 40.0f)) {
             if (!EnterShop->active) {

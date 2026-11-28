@@ -172,9 +172,10 @@ void NuWindUpdateArray(NUVEC **pos) {
     grp = NuWindGroup;
     for (lp = 0; lp < maxgroups; lp++, grp++) {
         if (grp->allocated) {
-            if ((grp->center.x - global_camera.mtx._30) * (grp->center.x - global_camera.mtx._30) +
-                (grp->center.y - global_camera.mtx._31) * (grp->center.y - global_camera.mtx._31) +
-                (grp->center.z - global_camera.mtx._32) * (grp->center.z - global_camera.mtx._32) < grp->fadefarrad2) {
+            float cdz = grp->center.z - global_camera.mtx._32;
+            float cdy = grp->center.y - global_camera.mtx._31;
+            float cdx = grp->center.x - global_camera.mtx._30;
+            if (cdx * cdx + cdy * cdy + cdz * cdz < grp->fadefarrad2) {
                 grp->inrange = 1;
                 if (grp->onscreen && grp->wind > 0.0f) {
                     if (grp->collide) {
