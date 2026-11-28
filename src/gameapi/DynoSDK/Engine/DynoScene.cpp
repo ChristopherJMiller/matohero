@@ -964,6 +964,7 @@ static __forceinline void CopyMtx(VuMtx &d, NUMTX *s) {
 // FUNCTION: BIONICLE 0x59a5f0
 void DynoScene::LoadFromSpecialObjects(NUGSCN *Gscene) {
     NUHSPECIAL Specials[1000];
+    // STRING: BIONICLE 0x5f0d54
     int NumSpecials = NuSpecialFindMulti(Gscene, Specials, "Dyno_", 1000, 0);
     for (int i = 0; i < NumSpecials; i++) {
         if (NuSpecialGetVisibilityFn(&Specials[i])) {
@@ -979,17 +980,21 @@ void DynoScene::LoadFromSpecialObjects(NUGSCN *Gscene) {
             v.y *= ((VuVec *)VMtx.m[1])->Magnitude();
             v.z *= ((VuVec *)VMtx.m[2])->Magnitude();
             RigidBody *Body;
+            // STRING: BIONICLE 0x5f0d40
             if (!NuStrIStr(Name, "DYNO_SphereMesh_")) {
                 if (NuStrIStr(Name, "DYNO_Box_") || NuStrIStr(Name, "DYNO_Hinge_") ||
+                    // STRING: BIONICLE 0x5f0d04
                     NuStrIStr(Name, "DYNO_seesaw_1")) {
                     Body = CreateBox(5.0f, v);
                     if (!Body) {
                         continue;
                     }
                 } else {
+                    // STRING: BIONICLE 0x5f0cf4
                     if (NuStrIStr(Name, "DYNO_Sphere_51")) {
                         NuSpecialSetVisibility(&Specials[i], 0);
                         Body = CreateEllipseY(5.0f, 1.0f, 1.5f);
+                    // STRING: BIONICLE 0x5f0ce4
                     } else if (NuStrIStr(Name, "DYNO_Sphere_")) {
                         Body = CreateSphere(5.0f, v.x);
                     } else {

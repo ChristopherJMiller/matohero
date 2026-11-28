@@ -101,6 +101,13 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `barsize`'s slot) are the original's own unset reads; the C4805 in `GUI_DrawGoldModeBar`
      compiles as the original's. The three left are expected: a new C4700 is a lead. Rerun it
      after each batch of merges.
+   - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
+     the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
+     against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`
+     `"lighthouse_jump"`/5.0, `Action_StrafeAttack` `"spline="`, `edpartSoundsMenu` 250/300
+     swapped, `edptlcbDetailMenu`, `EdRenderControlText`, `GameSystem::Process`'s sprintf,
+     `EdGameChangesCreate`, `PickupManager::Render` 2500/10000, `EmitAttribute`), and 25 original
+     strings that only lacked a `// STRING:` marker (added: five functions raised).
    - File deep dives into the files no pass had covered: DynoSDK (`DynoScene`, `KdTerrain`,
      `BoxGeom`, `ConvexMesh`: `DynoScene::SphereCast` exact, three raised; the Dyno pool `new`
      blocks most) and `WeaponManager`/`nurndrstencil`/`radarmap` (`GetFreeBullet`,

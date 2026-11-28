@@ -584,6 +584,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     env = false;
     if (Stage0Flag5(filter) && Stage0Flag17(filter)) {
         env = true;
+        // STRING: BIONICLE 0x5f0048
         definitions->AddDefinition("ENVMAP_STAGE", "ENVMAP_SPHERE", 0);
     } else {
         if (Stage0Flag5(filter) || ((Stage0Flag16(filter) || Stage0Flag18(filter)) && model != 1)) {
@@ -600,17 +601,20 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     }
     if (env || Stage0Flag3(filter)) {
         if (model != 1) {
+            // STRING: BIONICLE 0x5f0018
             definitions->AddDefinition("REFLECTIVITY_STAGE", NULL, 0);
         }
         if (filter->stage == 0 && desc->unknown_038[4] > filter->parameter) {
             definitions->AddDefinition("SPECULAR_UVSET", uvvarying[desc->unknown_0aa - 1], 1);
             uvused[0] = true;
         } else {
+            // STRING: BIONICLE 0x5f0000
             definitions->AddDefinition("SPECULAR_SPECULARENABLE", NULL, 0);
         }
     }
     if (env || Stage0Flag3(filter) || Stage0Flag10(filter)) {
         if (Flag2(desc->fb)) {
+            // STRING: BIONICLE 0x5efff0
             definitions->AddDefinition("FRESNEL_STAGE", NULL, 0);
         }
     }
@@ -618,6 +622,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     /* The refraction. */
     if (Stage0Flag10(filter)) {
         if (Stage0Flag9(filter)) {
+            // STRING: BIONICLE 0x5effc8
             definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_WATER", 0);
         } else if (Stage0Flag18(filter)) {
             definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_GLASS", 0);
@@ -625,6 +630,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_DEFAULT", 0);
         }
     } else if (filter->stage != 0) {
+        // STRING: BIONICLE 0x5eff90
         definitions->AddDefinition("RENDER_WHITE", NULL, 0);
     }
     if (desc->flags & 0x400000) {

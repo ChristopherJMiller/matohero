@@ -3148,6 +3148,7 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
     char nodename[16];
     char specname[256];
 
+    // STRING: BIONICLE 0x5dadbc
     sprintf(fullpath, "levels\\%s\\%s\\%s.ai2", levpath, foldername, levname);
     aisys = AISysBufferAlloc(buff, endbuff, sizeof(AISYS));
     if (aisys != NULL) {
@@ -3159,6 +3160,7 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
         buf = aisys->buff;
         EdFileSetMedia(1);
         if (pakfile != NULL) {
+            // STRING: BIONICLE 0x5dadec
             sprintf(pakname, "%s.ai2", levname);
             EdFileSetPakFile(pakfile);
             if (EdFileOpen(pakname, 0) == 0) {

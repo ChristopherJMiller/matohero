@@ -6515,7 +6515,9 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
                     IRigid = &IRigidSys->irigids[i];
                     if (NuSpecialExistsFn(&IRigid->special) != 0) {
                         RigidName = NuSpecialGetName(&IRigid->special);
+                        // STRING: BIONICLE 0x5d3cf8
                         if (NuStrIStr(RigidName, "NoShoot") == NULL) {
+                            // STRING: BIONICLE 0x5d3cec
                             if (NuStrIStr(RigidName, "TargetMe") != NULL) {
                                 Data->TargetObjIndx = Data->NumOriginalObj;
                             }

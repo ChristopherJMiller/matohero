@@ -1688,16 +1688,22 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             }
         } else if (NuStrIStr(SplineName, "Health") != NULL) {
             ObjType = 0x14;
+        // STRING: BIONICLE 0x5d50c8
         } else if (NuStrIStr(SplineName, "GoldHealth") != NULL) {
             ObjType = 0x15;
+        // STRING: BIONICLE 0x5d50bc
         } else if (NuStrIStr(SplineName, "ZamorSilver") != NULL) {
             ObjType = 0x19;
+        // STRING: BIONICLE 0x5d50b0
         } else if (NuStrIStr(SplineName, "ZamorGold") != NULL) {
             ObjType = 0x1a;
+        // STRING: BIONICLE 0x5d50a4
         } else if (NuStrIStr(SplineName, "ZamorBlack") != NULL) {
             ObjType = 0x1b;
+        // STRING: BIONICLE 0x5d5098
         } else if (NuStrIStr(SplineName, "Canister") != NULL) {
             SubType = 2;
+            // STRING: BIONICLE 0x5d5090
             if (NuStrIStr(SplineName, "Bonus") != NULL && NumInSpline < 5) {
                 ObjType = 0x13;
                 UnlockId = SplineName[NuStrLen(SplineName) - 2] * 10 + SplineName[NuStrLen(SplineName) - 1] - 0x210;
@@ -1728,6 +1734,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 }
             }
             if (j == 6) {
+                // STRING: BIONICLE 0x5d5088
                 if (NuStrIStr(SplineName, "Next") != NULL || NuStrIStr(SplineName, "Boss") != NULL) {
                     ObjType = 0x6a;
                 }

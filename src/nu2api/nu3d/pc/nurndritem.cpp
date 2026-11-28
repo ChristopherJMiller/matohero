@@ -910,6 +910,7 @@ extern "C" void PCRndrBloom(float threshold) {
     } else {
         d3dSetVertexDeclaration(pc_bloom_vertex_declaration);
         effect = pc_effects[8].effect;
+        // STRING: BIONICLE 0x5e0664
         effect->SetTechnique("TECHNIQUE_CHEAP_BLOOM");
         {
             float gaussian0[4];

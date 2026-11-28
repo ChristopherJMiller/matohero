@@ -865,6 +865,7 @@ void CutSceneController::SetCutscene(char *pcCutscene, float fTimer) {
         if (locsys != NULL) {
             for (i = 0; i < locsys->nlocators; i++) {
                 type = *(char **)&locsys->locator_types[locsys->locators[i].locator_type];
+                // STRING: BIONICLE 0x5c9448
                 if (NuStrIStr(type, "aiLock") != 0) {
                     for (j = 0; j < 4; j++) {
                         if (AIMagnetLocIx[j] == -1) {
@@ -1241,6 +1242,7 @@ void CutSceneController::Process() {
                     NuGCutLocatorCalcMtx(loc, mpCutscene->eval_frame, (NUMTX *)&AIMagnetMtx[j], &atime);
                 }
                 if (AIMagnetCreature[j] == NULL) {
+                    // STRING: BIONICLE 0x5c9478
                     sprintf(cBuffer, "aiLock_%x", j + 1);
                     AIMagnetCreature[j] = theCreatureManager->FindNamedCreature(cBuffer);
                     if (AIMagnetCreature[j] == NULL) {
