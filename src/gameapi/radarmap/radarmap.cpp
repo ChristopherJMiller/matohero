@@ -358,7 +358,7 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
             }
             cornerPoint.x = segment->coord[i].x - radius;
             cornerPoint.y = segment->coord[i].y - radius;
-            rndrPoints[i * 2] = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
+            rndrPoints[i * 2] = (cos * cornerPoint.x - cornerPoint.y * sin) + radius;
             rndrPoints[i * 2 + 1] = cornerPoint.x * sin + cornerPoint.y * cos + radius;
         }
         for (i = 0; i < segment->numPoints; i++) {
@@ -370,8 +370,8 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
         }
         cornerPoint.x = centrePoint.x - radius;
         cornerPoint.y = centrePoint.y - radius;
-        cornerPointX = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
         cornerPointY = cornerPoint.y * cos + cornerPoint.x * sin + radius;
+        cornerPointX = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
         cornerPointX = cornerPointX + pos.x;
         cornerPointY = cornerPointY * aspect + pos.y;
         for (i = 0; i < segment->numPoints - 1; i++) {

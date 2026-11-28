@@ -403,8 +403,8 @@ void WeaponManager::DrawWeaponEffect(BULLETDEF *BulletDef, VuVec *source_pos, Vu
             l = VuVecLength(&step);
             stepmultiplier = global_step_mul_scale * BulletDef->EffectStepSizeIncScale;
             if (l > 0.0f) {
-                t = 0.0f;
                 stepsize = BulletDef->EffectStepSize / l * global_step_scale;
+                t = 0.0f;
                 do {
                     VuVecAddScale(&Pos, source_pos, &step, t);
                     for (i = 0; i < BulletDef->NumTrailParticles; i++) {
@@ -438,11 +438,10 @@ BULLET *WeaponManager::GetFreeBullet() {
     int i;
 
     b = Bullets;
-    for (i = 0; i < 128; i++) {
+    for (i = 0; i < 128; i++, b++) {
         if (!b->Active) {
             return b;
         }
-        b++;
     }
     return 0;
 }
