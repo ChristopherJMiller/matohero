@@ -235,6 +235,11 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Separate `fld; ret` tails for a float function's 1.0/0.0 returns: `return a > b ? 1.0f : 0.0f;`
+  inside the `if`, with the outer `return 0.0f;`** (`Condition_DidContactDamage` exact). **A
+  callee-saved push after the NULL check: write `if (ai == NULL) return 1;` on its own line**
+  (`Action_SetAttackStatus` 91% to 98%). **A neighbouring float offset in an `fld [reg+N]`
+  (0xd8 vs 0xd4) is a wrong field, not register noise** (`fnGUIWindowVAlign`: `ah[1]`).
 - **`fld z; fld y; mov ecx, x` (a mixed x87 and integer copy) comes from three locals read in
   reverse order before the stores** (`VuVec::VuVec(float *)` 40% to exact). **`memset(it, 0,
   sizeof it)` instead of separate zero stores keeps MSVC from hoisting 0 into a callee-saved

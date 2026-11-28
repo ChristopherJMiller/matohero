@@ -101,8 +101,9 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      logic bugs came from comparing shapes.
    - `tools/callsets.py` (functions calling a different set of functions than the original):
      mostly tail merging or one-sided inlining, occasionally a wrong callee.
-   - Near-misses with at most 6 real differences that no pass has named (a worker was on 32 of
-     them at the end of the day).
+   - Near-misses with at most 6 real differences that no pass has named: 32 worked, 1 exact
+     (`Condition_DidContactDamage`), a logic fix (`fnGUIWindowVAlign` read `ah[0]` for the
+     bottom/centre arms, the original `ah[1]`); the rest are the families in item 3.
 3. **Unsolved families** (details in matching.md and the log below): which `ret` a jump goes
    to (closed: MSVC 7.1 always picks the last); a parameter loaded early into a register; the
    deferred `add esp` / `pop ecx` tail; register rotations whose weight difference leaves no code
