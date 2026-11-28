@@ -97,10 +97,18 @@ lever.
    2026-11-28 (log), so the next is 60-80%.
 5. **Frame-signal functions at 50-85%** (`tools/triage.py --signal`, `frame` tags): a missing
    or extra local is a deterministic structural fix.
-6. **Variant search:** `tools/permute.py` made to score like reccmp, with class members and
-   more moves (in progress 2026-11-28); then unattended batches (not worker time) on the near
-   band's pure register/slot and pure-reorder functions (build/scratch/audit/per_fn.json) and
-   the 27 src/game residue functions (build/scratch/permute-queue-game.txt).
+6. **Variant search:** `tools/permute.py` now scores a variant exactly as reccmp does
+   (tools/permscore.py hand-links the variant's function at our exe's addresses and runs
+   reccmp's own parser, fixups and matcher: 12 of 12 calibration functions agree to 4 decimals),
+   handles class members, and has more moves (tools/permmoves.py) and a batch mode:
+   `(ulimit -v 6000000; .venv/bin/python3 tools/permute.py --list FILE --minutes N)`, results
+   in build/scratch/permute-results.txt, best bodies in build/scratch/permute-best/ (it never
+   touches src; the baseline objects must be current: build first). Run it in its own
+   workspace (merges rebuild main's objects). Its first test (six 98-99.7% functions, 25 min)
+   found nothing; batch 1 (54 functions: the audit's 41 pure register/slot/jump functions and
+   the 27 src/game residue ones, 3 minutes each) started 2026-11-28 in the `permbatch`
+   workspace. Moves that change no instruction give no gradient (pure scheduling), so expect
+   few hits.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
