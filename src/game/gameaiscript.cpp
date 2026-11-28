@@ -648,7 +648,8 @@ static float Condition_CSLocatorDist(AISYS *aisys, AISCRIPTPROCESS *processor, A
     CutSceneController *ctrl = (CutSceneController *)varg;
     Creature *cr;
 
-    if (ctrl != NULL && ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && ctrl->AIQueryLocIx != -1) {
+    if (ctrl != NULL && ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL && ctrl->AIQueryLocIx != -1) {
+        cr = AI_CREATURE(ai);
         VuVec Pos(&ctrl->AIQueryMtx.m[3][0]);
         VuVec Pos2(&cr->ApiPos.x);
         DrawDebugSphere3(&Pos, 1.0f, 0xff80, 0, 2, 2500.0f);
@@ -1336,7 +1337,8 @@ GAMEACT(SetMinHealth) {
     char *pC;
     Creature *pObj;
 
-    if (ai != NULL && ai->apiobj != NULL && (pObj = AI_CREATURE(ai)) != NULL) {
+    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+        pObj = AI_CREATURE(ai);
         iVal = pObj->MaxHealth;
         if (init) {
             for (i = 0; i < nparams; i++) {
@@ -1456,22 +1458,22 @@ GAMEACT(SetVulnerability) {
 GAMEACT(SetCreatureState) {
     int i;
     char *c;
-    char *Name = NULL;
-    char *State = NULL;
+    char *Name;
+    char *State;
     Creature *cr;
     AIPACKET *cai;
 
     if (init) {
+        Name = NULL;
+        State = NULL;
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "name=");
             if (c != NULL) {
-                c += NuStrLen("name=");
-                Name = c;
+                Name = c + NuStrLen("name=");
             } else {
                 c = NuStrIStr(params[i], "state=");
                 if (c != NULL) {
-                    c += NuStrLen("state=");
-                    State = c;
+                    State = c + NuStrLen("state=");
                 }
             }
         }
@@ -2046,7 +2048,10 @@ GAMEACT(CreateVisual) {
             cr = theCreatureManager->FindNamedCreature(c);
         }
     }
-    if ((cr != NULL || (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL)) && vfx != NULL) {
+    if (cr == NULL && ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+        cr = AI_CREATURE(ai);
+    }
+    if (cr != NULL && vfx != NULL) {
         VFX_TriggerByName(vfx, (NUMTX *)((char *)cr + 0x6a0));
         return 1;
     }
@@ -2132,15 +2137,15 @@ GAMEACT(SetBossCreature) {
                 show_health = 0;
             }
         }
-        if (!is_boss) {
-            theCreatureManager->SetBossCreature(NULL);
+        if (is_boss) {
+            if (!show_health) {
+                cr->Boss = 1;
+                return 1;
+            }
+            theCreatureManager->SetBossCreature(cr);
             return 1;
         }
-        if (!show_health) {
-            cr->Boss = 1;
-            return 1;
-        }
-        theCreatureManager->SetBossCreature(cr);
+        theCreatureManager->SetBossCreature(NULL);
         return 1;
     }
     return 1;
@@ -3349,10 +3354,10 @@ GAMEACT(RequestAnim) {
         return 1;
     }
     if (init) {
+        anim = NULL;
         processor->action_data1 = 0;
         // STRING: BIONICLE 0x5c8468
         type = "attack";
-        anim = NULL;
         expires = 5.0f;
         priority = -1.0f;
         force = 0;
@@ -3384,7 +3389,7 @@ GAMEACT(RequestAnim) {
             if (c != NULL) {
                 priority = AIParamToFloatEx(ai, &ai->processor, c + 9);
             }
-            c = NuStrIStr(params[i], "processor->action_data1");
+            c = NuStrIStr(params[i], "wait");
             if (c != NULL) {
                 processor->action_data1 = 1;
             }
