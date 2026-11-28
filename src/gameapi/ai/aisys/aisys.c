@@ -2761,11 +2761,12 @@ void AIMoveToDestinationAvoidingCamera(AISYS *sys, AIPACKET *ai, APIOBJECT *apio
 // FUNCTION: BIONICLE 0x4dfaf0
 static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground) {
     int i;
-    int dir;
+    int goalix;
     int ix;
     int tonodeix;
     int used_intersection;
     float furthest;
+    int dir;
     float dist;
     float obj_to1;
     float obj_to2;
@@ -2775,6 +2776,7 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
     AIPATHNODE *tonode;
     AIPATHNODE *node;
     NUANG ang1;
+    NUANG ang2;
     AIPATH *path;
     AIPATHCNX *dest_cnx;
     int start;
@@ -2783,21 +2785,15 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
         path = ai->pathinfo.path;
         dest_cnx = ai->dest_pathinfo.cnx;
         if (ai->pathinfo.cnx == dest_cnx) {
-            if (ai->pathinfo.dist > ai->dest_pathinfo.dist) {
-                dir = 0;
-            } else {
-                dir = 1;
-            }
+            AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->pathinfo.cnx, ai->pathinfo.dist < ai->dest_pathinfo.dist);
         } else {
             dist = ai->pathinfo.dist;
             furthest = 0.0f;
             dir = 0;
-            if (dist <= 1.0f) {
-                if (dist < 0.0f) {
-                    dist = 0.0f;
-                }
-            } else {
+            if (dist > 1.0f) {
                 dist = 1.0f;
+            } else if (dist < 0.0f) {
+                dist = 0.0f;
             }
             obj_to1 = AIFabs(dist * ai->pathinfo.cnx->dist);
             obj_to2 = AIFabs((1.0f - dist) * ai->pathinfo.cnx->dist);
@@ -2838,8 +2834,8 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
                     dir = 0;
                 }
             }
+            AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->pathinfo.cnx, dir);
         }
-        AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->pathinfo.cnx, dir);
         tonodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
         ai->goalnode = &path->nodes[tonodeix];
         if (ai->nextcnx != NULL && ai->nextcnx->ix[0] != tonodeix && ai->nextcnx->ix[1] != tonodeix) {
@@ -2873,19 +2869,20 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
                 }
             }
         }
-        if (ai->nextcnx == NULL) {
-            ai->goalp = ai->goalnode->p;
-            ai->goalr = 0.0f;
-        } else {
+        if (ai->nextcnx != NULL) {
             if (WithinConnection(aisys, &ai->aipos, ai->pathinfo.path, ai->nextcnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0)) {
-                AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->nextcnx, ai->nextcnx->ix[0] != tonodeix);
+                if (ai->nextcnx->ix[0] != tonodeix) {
+                    AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->nextcnx, 1);
+                } else {
+                    AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->nextcnx, 0);
+                }
                 ai->goalnode = &path->nodes[ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0]];
                 ai->goalp = ai->goalnode->p;
                 ai->nextcnx = NULL;
                 ai->goalr = 0.0f;
                 return;
             }
-            ai->goalp = path->nodes[ai->nextcnx->ix[ai->nextdir == 0]].p;
+            ai->goalp = ai->pathinfo.path->nodes[ai->nextcnx->ix[ai->nextdir == 0]].p;
             ai->goalr = 0.0f;
             used_intersection = CalculateIntersection(aisys, ai, apiobj, ai->pathinfo.cnx, ai->nextcnx);
             if (used_intersection) {
@@ -2907,7 +2904,10 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
                         return;
                     }
                 }
-            }
+        } else {
+            ai->goalp = ai->goalnode->p;
+            ai->goalr = 0.0f;
+        }
         }
     }
 }

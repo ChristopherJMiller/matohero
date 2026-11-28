@@ -3175,6 +3175,7 @@ static int edrtlProcRTL(float frametime, NUPAD *ctlpad) {
     short olday;
     short oldax;
     float camscale;
+    float result;
     NUVEC oldpos;
     RTL tmp_rtl;
     int n;
@@ -3222,7 +3223,8 @@ static int edrtlProcRTL(float frametime, NUPAD *ctlpad) {
             oldax = peax;
             edcamGetPosAng(&pcpos, &peax, &peay);
             camscale = camscale_factor * NuFabs(edcamGetDist());
-            camscale = MAX(1.0f, camscale);
+            result = 1.0f > camscale ? 1.0f : camscale;
+            camscale = result;
             if ((menu_cancelled == 0 || ctlpad->paddata == 0)
                 && (menu_cancelled = 0, ed_just_entered == 0 || ctlpad->paddata == 0)) {
                 ed_just_entered = 0;
@@ -3233,9 +3235,6 @@ static int edrtlProcRTL(float frametime, NUPAD *ctlpad) {
                 if (dragging != 0) {
                     helpmode = 2;
                     if ((ctlpad->paddata & ctl[ctl_ix][2]) == 0) {
-                        ed_just_entered = 0;
-                        menu_cancelled = 0;
-                        helpmode = 2;
                         dragging = 0;
                         return 0;
                     }
@@ -3246,11 +3245,11 @@ static int edrtlProcRTL(float frametime, NUPAD *ctlpad) {
                     tmp_rtl.ax += (short)peax - oldax;
                     tmp_rtl.ay += (short)peay - olday;
                     edcamSetAng(oldax, olday);
+                    peax = oldax;
+                    peay = olday;
                     tmp_rtl.dir.x = 0.0f;
                     tmp_rtl.dir.y = 0.0f;
                     tmp_rtl.dir.z = 1.0f;
-                    peax = oldax;
-                    peay = olday;
                     NuVecRotateX(&tmp_rtl.dir, &tmp_rtl.dir, tmp_rtl.ax);
                     NuVecRotateY(&tmp_rtl.dir, &tmp_rtl.dir, tmp_rtl.ay);
                     tmp_rtl.r = (float)(ctlpad->l_algpad_r - ctlpad->l_algpad_l) * scale_rate * camscale * frametime
@@ -3263,45 +3262,16 @@ static int edrtlProcRTL(float frametime, NUPAD *ctlpad) {
                     if (tmp_rtl.r > tmp_rtl.fr) {
                         tmp_rtl.fr = tmp_rtl.r;
                     }
-                    if (dragundo != 0 && rtlCmp(drag_rtl, &tmp_rtl)) {
+                    if (dragundo != 0 && rtlCmp(&tmp_rtl, drag_rtl)) {
                         edrtlSaveUndo();
                         dragundo = 0;
                     }
                     *drag_rtl = tmp_rtl;
                     return 0;
                 }
-                curr_rtl = rtl_locked;
-                if (rtl_locked == NULL) {
-                    curr_rtl = FindNearestRTL(&pcpos, 0);
-                }
+                curr_rtl = rtl_locked == NULL ? FindNearestRTL(&pcpos, 0) : rtl_locked;
                 if (base_rtl == NULL || (ctlpad->paddata_db & 0x8000) == 0) {
-                    if ((ctl[ctl_ix][0] & ctlpad->paddata_db) == 0) {
-                        if (curr_rtl != NULL) {
-                            helpmode = (curr_rtl->prev_id != -1) + 3;
-                            if ((ctl[ctl_ix][2] & ctlpad->paddata_db) == 0) {
-                                if ((ctl[ctl_ix][1] & ctlpad->paddata_db) == 0) {
-                                    if ((ctl[ctl_ix][3] & ctlpad->paddata_db) == 0) {
-                                        if (ctlpad->paddata_db & 0x8000) {
-                                            if (base_rtl == NULL) {
-                                                base_rtl = curr_rtl;
-                                            }
-                                            rtl_locked = NULL;
-                                        }
-                                    } else {
-                                        rtl_locked = (RTL *)(((rtl_locked != NULL) - 1) & (unsigned int)curr_rtl);
-                                    }
-                                } else {
-                                    delete_menu_active = 1;
-                                    delete_menu->curr = delete_menu->items;
-                                }
-                            } else {
-                                dragstart = pcpos;
-                                dragging = 1;
-                                dragundo = 1;
-                                drag_rtl = curr_rtl;
-                            }
-                        }
-                    } else {
+                    if (ctl[ctl_ix][0] & ctlpad->paddata_db) {
                         edrtlSaveUndo();
                         curr_rtl = rtlAlloc();
                         if (curr_rtl != NULL) {
@@ -3344,6 +3314,26 @@ static int edrtlProcRTL(float frametime, NUPAD *ctlpad) {
                                 }
                                 curr_rtl->prev_id = base_rtl - curr_set->rtls;
                                 base_rtl->next_id = curr_rtl - curr_set->rtls;
+                            }
+                        }
+                    } else {
+                        if (curr_rtl != NULL) {
+                            helpmode = (curr_rtl->prev_id != -1) + 3;
+                            if (ctl[ctl_ix][2] & ctlpad->paddata_db) {
+                                dragstart = pcpos;
+                                dragging = 1;
+                                dragundo = 1;
+                                drag_rtl = curr_rtl;
+                            } else if (ctl[ctl_ix][1] & ctlpad->paddata_db) {
+                                delete_menu_active = 1;
+                                delete_menu->curr = delete_menu->items;
+                            } else if (ctl[ctl_ix][3] & ctlpad->paddata_db) {
+                                rtl_locked = (RTL *)(((rtl_locked != NULL) - 1) & (unsigned int)curr_rtl);
+                            } else if (ctlpad->paddata_db & 0x8000) {
+                                if (base_rtl == NULL) {
+                                    base_rtl = curr_rtl;
+                                }
+                                rtl_locked = NULL;
                             }
                         }
                     }
