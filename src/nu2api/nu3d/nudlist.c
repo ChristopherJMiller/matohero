@@ -715,9 +715,10 @@ int NuDisplayListRndrSpecial(NUHSPECIAL *special, NUMTX *mtx, int skinned, NUMTX
         WindShear(&windmtx, mtx, sob->wind_scale, sob->wind_speed);
         mtx = &windmtx;
     }
-    outcode = nuspecial_clip_state;
-    if (outcode == -1) {
+    if (nuspecial_clip_state == -1) {
         outcode = NuCameraClipTestExtents((NUVEC *)&sob->min, (NUVEC *)&sob->max, mtx, 0.0f, 0);
+    } else {
+        outcode = nuspecial_clip_state;
     }
     if (outcode == 0) {
         return 0;

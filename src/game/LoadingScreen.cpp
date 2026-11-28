@@ -1873,14 +1873,14 @@ int NewStatusSilverCanisters::SubProcess(int SkipNow) {
         }
         break;
     case 100:
-        if (FORCELOOPSCAN == 0) {
-            Ret = 1;
-        } else {
+        if (FORCELOOPSCAN != 0) {
             SubStage = 0;
             for (i = 0; i < NumSilverCanisters; i++) {
                 SilverCanistersGot[i] = 0;
             }
             return Ret;
+        } else {
+            Ret = 1;
         }
         break;
     }

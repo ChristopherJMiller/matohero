@@ -377,13 +377,13 @@ void ShaderCompilerParser::ParseDeclaration(ShaderCompilerBufferAllocator *line,
             return;
         case 1:
             if (token.Equals("true")) {
-                array_size = (array_size & ~0xff) | 1;
-                SetShowDefinitions((char)array_size);
+                *(char *)&array_size = 1;
+                SetShowDefinitions(array_size);
             } else {
                 if (token.Equals("false")) {
-                    array_size &= ~0xff;
+                    *(char *)&array_size = 0;
                 }
-                SetShowDefinitions((char)array_size);
+                SetShowDefinitions(array_size);
             }
             return;
         case 2:

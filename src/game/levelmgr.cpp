@@ -3513,7 +3513,8 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
             pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
             pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
             pos.z = NuRandFloatRange(-0.5f, 0.5f) + pos.z;
-            theCreatureManager->AddDynamicCreature(id, pos, NuRandInt() & 0x10000, name, NULL, NULL, 0, 0);
+            int flags = NuRandInt();
+            theCreatureManager->AddDynamicCreature(id, pos, flags & 0x10000, name, NULL, NULL, 0, 0);
         }
     }
     if (Shootable->S2CLoop && Shootable->S2CLoopCnt <= Shootable->Init->S2CLoopMax) {
