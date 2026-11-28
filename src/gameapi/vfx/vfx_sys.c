@@ -1547,14 +1547,15 @@ void VFX_RotateMtxToFaceOn(NUMTX *pmtx) {
         look.w = 1.0f;
         look.z = look.z - pos.z;
         NuVecNorm((NUVEC *)&look, (NUVEC *)&look);
+        look.w = 1.0f;
         *(_VUVEC *)r2 = look;
-        *r1 = vfx_up;
+        *(_VUVEC *)r1 = *(_VUVEC *)&vfx_up;
         NuVecCross((NUVEC *)pmtx, (NUVEC *)r1, (NUVEC *)r2);
         NuVecNorm((NUVEC *)pmtx, (NUVEC *)pmtx);
         pmtx->_03 = 1.0f;
         NuVecCross((NUVEC *)r1, (NUVEC *)r2, (NUVEC *)pmtx);
         NuVecNorm((NUVEC *)r1, (NUVEC *)r1);
-        pmtx->_13 = 1.0f;
+        r1->w = 1.0f;
         pmtx->_00 = scale.x * pmtx->_00;
         pmtx->_01 = scale.x * pmtx->_01;
         pmtx->_02 = scale.x * pmtx->_02;
@@ -1566,16 +1567,13 @@ void VFX_RotateMtxToFaceOn(NUMTX *pmtx) {
         r2->z = scale.z * r2->z;
         pmtx->_33 = 1.0f;
         r3 = (NUVEC4 *)&pmtx->_30;
-        r3->x = 0.0f;
-        r3->y = 0.0f;
-        r3->z = 0.0f;
+        pmtx->_30 = 0.0f;
+        pmtx->_31 = 0.0f;
+        pmtx->_32 = 0.0f;
         pmtx->_03 = 0.0f;
         pmtx->_13 = 0.0f;
         pmtx->_23 = 0.0f;
-        r3->x = pos.x;
-        r3->y = pos.y;
-        r3->z = pos.z;
-        r3->w = pos.w;
+        *(_VUVEC *)r3 = pos;
     }
 }
 
@@ -1972,15 +1970,9 @@ void VFX_Render(int paused) {
         ivfx = &vfx_data->ActiveVFX[i];
         if (ivfx != NULL && ivfx->is_playing && ivfx->handle >= 0) {
             NuMtxCopy(&faceon, &numtx_identity);
-            faceon._30 = ivfx->mtx._30;
-            faceon._31 = ivfx->mtx._31;
-            faceon._32 = ivfx->mtx._32;
-            faceon._33 = ivfx->mtx._33;
+            *(_VUVEC *)&faceon._30 = *(_VUVEC *)&ivfx->mtx._30;
             VFX_RotateMtxToFaceOn(&faceon);
-            faceon._30 = vfx_zero.x;
-            faceon._31 = vfx_zero.y;
-            faceon._32 = vfx_zero.z;
-            faceon._33 = vfx_zero.w;
+            *(_VUVEC *)&faceon._30 = *(_VUVEC *)&vfx_zero;
             for (j = 0; j < 16; j++) {
                 if (ivfx->special[j] != NULL && ivfx->special_key[j] >= 0) {
                     tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]];
@@ -2030,9 +2022,9 @@ void VFX_Render(int paused) {
                         pos.y = m._31;
                         pos.z = m._32;
                         pos.w = m._33;
-                        m._30 = 0.0f;
-                        m._31 = 0.0f;
                         m._32 = 0.0f;
+                        m._31 = 0.0f;
+                        m._30 = 0.0f;
                         NuMtxCopy(&scale_m, &numtx_identity);
                         scale_m._00 = xscale * scale;
                         scale_m._11 = yscale * scale;

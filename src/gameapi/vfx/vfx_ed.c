@@ -1789,12 +1789,15 @@ void CreateKeyMenu(void) {
                 // STRING: BIONICLE 0x5dfbd0
                 eduiMenuAddItem(submenu, eduiItemSelCreate(7, &vfx_attr, 0, 0, cbEffectChangeParameter, "Change parameter"));
                 // STRING: BIONICLE 0x5dfbc8
-                eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangeParameterValue, 0.0f, 1.0f, editing_vfx->key[editing_key].parameter1, "Value "));
+eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangeParameterValue, 0.0f, 1.0f, editing_vfx->key[editing_key].parameter1, "Value "));
                 break;
             case VFX_CALLBACK:
                 // STRING: BIONICLE 0x5dfbb8
                 eduiMenuAddItem(submenu, eduiItemSelCreate(7, &vfx_attr, 0, 0, cbEffectChangeGameFunc, "Change callback"));
-                eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangeParameterValue, 0.0f, 1.0f, editing_vfx->key[editing_key].parameter1, "Value "));
+                {
+                    float v = editing_vfx->key[editing_key].parameter1;
+                    eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangeParameterValue, 0.0f, 1.0f, v, "Value "));
+                }
                 break;
             }
         }
@@ -1850,7 +1853,6 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
     float targettime;
     VFX_DESC *vfx;
 
-    vfx = editing_vfx;
     x_move = pad->l_alg_x - 0x80;
     if (abs(x_move) < 0x20) {
         x_move = 0;
@@ -1859,6 +1861,7 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
     if (abs(y_move) < 0x20) {
         y_move = 0;
     }
+    vfx = editing_vfx;
     current_key_time = -1.0f;
     tool_mode = 0;
     if (editing_key >= 0) {
