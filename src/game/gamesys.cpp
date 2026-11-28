@@ -265,7 +265,7 @@ void GameSystem::LoadFailed() {
 
 /* Copies a string to base + off (no terminator). Name unknown. */
 // FUNCTION: BIONICLE 0x44b730
-void CopyStringAt(char *base, char *src, int off) {
+__inline void CopyStringAt(char *base, char *src, int off) {
     char *d;
 
     d = base + off;
@@ -3026,8 +3026,6 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
     int i;
     int j;
     int Slot;
-    char *Dst;
-    char *Src;
     char Chr;
 
     if ((OptionsWindowMain == NULL || !WINDOW_ACTIVE(OptionsWindowMain)) && (OptionsWindowScreenAdjust == NULL || !WINDOW_ACTIVE(OptionsWindowScreenAdjust))) {
@@ -3118,11 +3116,7 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                             if (LevelsAvailable->GoldCanisterMask[i][j] != -1) {
                                 // STRING: BIONICLE 0x5cd1dc
                                 sprintf(SubString, "[%d]", LevelsAvailable->GoldCanisterMask[i][j]);
-                                Dst = String + 0x49 + j * 5;
-                                Src = SubString;
-                                while (*Src != 0) {
-                                    *Dst++ = *Src++;
-                                }
+                                CopyStringAt(String, SubString, 0x49 + j * 5);
                             }
                         }
                         for (j = 0; j < 4; j++) {
@@ -3134,11 +3128,7 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                                     // STRING: BIONICLE 0x5cd1cc
                                     sprintf(SubString, " [%d] ", LevelsAvailable->OriginalGoldCanisterMask[i][j]);
                                 }
-                                Dst = String + 0x64 + j * 6;
-                                Src = SubString;
-                                while (*Src != 0) {
-                                    *Dst++ = *Src++;
-                                }
+                                CopyStringAt(String, SubString, 0x64 + j * 6);
                             }
                         }
                         if (BufferLimit != 0 && LevelsAvailable->BufferSizeUsed[i] >= BufferLimit) {

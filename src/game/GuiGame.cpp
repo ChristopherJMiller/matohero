@@ -7512,11 +7512,11 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
     }
     char tableString[1024] = {' '};
     NUWCHAR buffer[1024] = {' '};
-    GUIStyle Style[2];
     letter[0] = 0;
     letter[1] = 0;
     scrollText = 0;
     NoEndChar = 0;
+    GUIStyle Style[2];
     Style[0] = *caller->style[0];
     Style[1] = *caller->style[1];
     centered = 0;
@@ -7553,35 +7553,43 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
         switch ((int)param) {
         case 12:
             // STRING: BIONICLE 0x5d1d14
-            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_LEVEL_COMPLETED"));
+            tempBuff = NuStringTableGetByName("STATUS_LEVEL_COMPLETED");
+            NuStrCpyW(buffer, tempBuff);
             break;
         case 13:
             // STRING: BIONICLE 0x5d1d04
-            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_GRADE"));
+            tempBuff = NuStringTableGetByName("STATUS_GRADE");
+            NuStrCpyW(buffer, tempBuff);
             break;
         case 14:
             // STRING: BIONICLE 0x5d1cf8
-            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_LEGO"));
+            tempBuff = NuStringTableGetByName("STATUS_LEGO");
+            NuStrCpyW(buffer, tempBuff);
             break;
         case 15:
             // STRING: BIONICLE 0x5d1ce8
-            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_SILVERC"));
+            tempBuff = NuStringTableGetByName("STATUS_SILVERC");
+            NuStrCpyW(buffer, tempBuff);
             break;
         case 16:
             // STRING: BIONICLE 0x5d1cd8
-            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_GOLDC"));
+            tempBuff = NuStringTableGetByName("STATUS_GOLDC");
+            NuStrCpyW(buffer, tempBuff);
             break;
         case 17:
             // STRING: BIONICLE 0x5d1cc4
-            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_LEVEL_UNLOCK"));
+            tempBuff = NuStringTableGetByName("STATUS_LEVEL_UNLOCK");
+            NuStrCpyW(buffer, tempBuff);
             break;
         case 18:
             // STRING: BIONICLE 0x5d1cac
-            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_PIRAKA_UNLOCK"));
+            tempBuff = NuStringTableGetByName("STATUS_PIRAKA_UNLOCK");
+            NuStrCpyW(buffer, tempBuff);
             break;
         case 19:
             // STRING: BIONICLE 0x5d1c98
-            NuStrCpyW(buffer, NuStringTableGetByName("STATUS_ACHEIVEMENT"));
+            tempBuff = NuStringTableGetByName("STATUS_ACHEIVEMENT");
+            NuStrCpyW(buffer, tempBuff);
             break;
         default:
             NuStrCpyW(buffer, (NUWCHAR *)param);

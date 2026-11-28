@@ -4339,9 +4339,8 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
     GenWeapon *currentWeapon;
     int LockTargetId;
     int TargetId;
-    int CurrentTarget;
 
-    CurrentTarget = CurrentTargetId;
+    NextTargetId = CurrentTargetId;
     ForceReleased = 0;
     Range = 1.0f;
     if (LastTargetId != 0 && !TI(LastTargetId)->Targetable) {
@@ -4394,10 +4393,10 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
     if (PcInput_PortIsKeyboard(0) != 0) {
         TargetLocked = 0;
     }
-    NextTargetId = ForcedTargetId;
-    if (NextTargetId != 0) {
+    if (ForcedTargetId != 0) {
         TargetLocked = 1;
         TargetTimer = FRAMETIME + TargetTimer;
+        NextTargetId = ForcedTargetId;
         TargetNotPressedTime = 0.0f;
     } else if (TargetLocked != 0) {
         TargetTimer = FRAMETIME + TargetTimer;
@@ -4406,7 +4405,6 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
             TargetNotPressedTime = 0.1f;
             ForceReleased = 1;
         }
-        NextTargetId = CurrentTarget;
         if (CurrentTargetId == 0) {
             TargetNotPressedTime = 0.1f;
             NextTargetId = 0;
