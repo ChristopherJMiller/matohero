@@ -3504,8 +3504,6 @@ static int edrtlProcFog(float frametime, NUPAD *ctlpad) {
                 }
                 if (dragging != 0) {
                     if ((ctlpad->paddata & ctl[ctl_ix][2]) == 0) {
-                        ed_just_entered = 0;
-                        menu_cancelled = 0;
                         dragging = 0;
                         return 0;
                     }
@@ -3520,19 +3518,7 @@ static int edrtlProcFog(float frametime, NUPAD *ctlpad) {
                     return 0;
                 }
                 curr_fog = FindNearestFog(&pcpos);
-                if ((ctl[ctl_ix][0] & ctlpad->paddata_db) == 0) {
-                    if (curr_fog != NULL) {
-                        if ((ctl[ctl_ix][2] & ctlpad->paddata_db) == 0) {
-                            if ((ctl[ctl_ix][1] & ctlpad->paddata_db) != 0) {
-                                fogFree(curr_fog);
-                            }
-                        } else {
-                            dragstart = pcpos;
-                            dragging = 1;
-                            drag_fog = curr_fog;
-                        }
-                    }
-                } else {
+                if (ctl[ctl_ix][0] & ctlpad->paddata_db) {
                     curr_fog = fogAlloc();
                     if (curr_fog != NULL) {
                         curr_fog->type = 1;
@@ -3547,6 +3533,18 @@ static int edrtlProcFog(float frametime, NUPAD *ctlpad) {
                         curr_fog->haze = 0;
                         curr_fog->fog_density = 0.0f;
                         curr_fog->dof_fstop = 1;
+                    }
+                } else {
+                    if (curr_fog != NULL) {
+                        if (ctl[ctl_ix][2] & ctlpad->paddata_db) {
+                            dragstart = pcpos;
+                            dragging = 1;
+                            drag_fog = curr_fog;
+                        } else {
+                            if ((ctl[ctl_ix][1] & ctlpad->paddata_db) != 0) {
+                                fogFree(curr_fog);
+                            }
+                        }
                     }
                 }
                 if (ctlpad->paddata_db & 0x4000) {

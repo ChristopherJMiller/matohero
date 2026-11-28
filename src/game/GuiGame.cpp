@@ -7370,67 +7370,65 @@ void GUI_DrawHealthBar(GUIWindow *caller, GUINamed *param) {
 
     if (theGuiMaker != NULL && caller != NULL && (tm = TheTargetManager) != NULL && Icon_EnemyHealthBar_green != NULL &&
         Icon_EnemyHealthBar_red != NULL && Icon_EnemyHealthSur != NULL && theCutSceneManager->Func_405800() == 0) {
-        width = caller->w;
         height = caller->h;
+        width = caller->w;
         for (i = 0; i < 10; i++) {
             if (tm->TargetHealthBars[i].window == caller) {
+                Target = tm->TargetHealthBars[i].Target;
+                HealthValue = tm->TargetHealthBars[i].animHealth;
+                NewSeekHalfLife(&tm->TargetHealthBars[i].animHealth, tm->TargetHealthBars[i].newHealth,
+                                CALCPOW_0_02f);
+                if (Target != NULL && Target->Mtx != NULL) {
+                    Distance = *(VuVec *)&Target->Mtx->m[3][0];
+                    Distance.x -= DAT_00652cbc->Pos.x;
+                    Distance.y -= DAT_00652cbc->Pos.y;
+                    Distance.z -= DAT_00652cbc->Pos.z;
+                    ScaleDistance = VuVecMagOut(&Distance);
+                    if (ScaleDistance < MinDistance) {
+                        ScaleDistance = 1.0f;
+                    } else if (ScaleDistance >= MinDistance && ScaleDistance <= MaxDistance) {
+                        ScaleDistance = ((MaxDistance - MinDistance) - (ScaleDistance - MinDistance)) / (MaxDistance - MinDistance);
+                    }
+                    if (ScaleDistance < 0.3f) {
+                        ScaleDistance = 0.3f;
+                    } else if (ScaleDistance > 1.0f) {
+                        ScaleDistance = 1.0f;
+                    }
+                    height = height * ScaleDistance;
+                    width = width * ScaleDistance;
+                    if (HealthValue < 0.0f) {
+                        HealthValue = 0.0f;
+                    } else if (HealthValue > 1.0f) {
+                        HealthValue = 1.0f;
+                    }
+                    barsize = HealthValue * caller->w;
+                    barsize *= ScaleDistance;
+                    uv[0][0] = Icon_EnemyHealthSur->u;
+                    uv[0][1] = Icon_EnemyHealthSur->v;
+                    uv[1][0] = uv[0][0] + Icon_EnemyHealthSur->w;
+                    uv[1][1] = uv[0][1] + Icon_EnemyHealthSur->h;
+                    theGuiMaker->DrawBox(-3.0f * ScaleDistance - width * 0.5f, -3.0f * ScaleDistance, 6.0f * ScaleDistance + width,
+                                         6.0f * ScaleDistance + height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f, 0.0f,
+                                         0x80808080, Icon_EnemyHealthSur->image->mtl);
+                    uv[0][0] = Icon_EnemyHealthBar_green->u;
+                    uv[0][1] = Icon_EnemyHealthBar_green->v;
+                    uv[1][0] = uv[0][0] + Icon_EnemyHealthBar_green->w;
+                    uv[1][1] = uv[0][1] + Icon_EnemyHealthBar_green->h;
+                    theGuiMaker->DrawBox(width * -0.5f, 0.0f, barsize, height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f,
+                                         0.0f, 0x80808080, Icon_EnemyHealthBar_green->image->mtl);
+                    gradOffset = 0.0f;
+                    if (HealthValue <= 0.1f) {
+                        gradOffset = 0.1f;
+                    }
+                    uv[0][0] = gradOffset + Icon_EnemyHealthBar_red->u;
+                    uv[0][1] = Icon_EnemyHealthBar_red->v;
+                    uv[1][0] = Icon_EnemyHealthBar_red->u + Icon_EnemyHealthBar_red->w;
+                    uv[1][1] = uv[0][1] + Icon_EnemyHealthBar_red->h;
+                    theGuiMaker->DrawBox(barsize - width * 0.5f, 0.0f, width - barsize, height, uv[0][0], uv[0][1], uv[1][0],
+                                         uv[1][1], 0.0f, 0.0f, 0.0f, 0x80808080, Icon_EnemyHealthBar_red->image->mtl);
+                }
                 break;
             }
-        }
-        if (i == 10) {
-            return;
-        }
-        Target = tm->TargetHealthBars[i].Target;
-        HealthValue = tm->TargetHealthBars[i].animHealth;
-        NewSeekHalfLife(&tm->TargetHealthBars[i].animHealth, tm->TargetHealthBars[i].newHealth,
-                        CALCPOW_0_02f);
-        if (Target != NULL && Target->Mtx != NULL) {
-            Distance = *(VuVec *)&Target->Mtx->m[3][0];
-            Distance.x -= DAT_00652cbc->Pos.x;
-            Distance.y -= DAT_00652cbc->Pos.y;
-            Distance.z -= DAT_00652cbc->Pos.z;
-            ScaleDistance = VuVecMagOut(&Distance);
-            if (ScaleDistance < MinDistance) {
-                ScaleDistance = 1.0f;
-            } else if (ScaleDistance >= MinDistance && ScaleDistance <= MaxDistance) {
-                ScaleDistance = ((MaxDistance - MinDistance) - (ScaleDistance - MinDistance)) / (MaxDistance - MinDistance);
-            }
-            if (ScaleDistance < 0.3f) {
-                ScaleDistance = 0.3f;
-            } else if (ScaleDistance > 1.0f) {
-                ScaleDistance = 1.0f;
-            }
-            height = height * ScaleDistance;
-            width = width * ScaleDistance;
-            if (HealthValue < 0.0f) {
-                HealthValue = 0.0f;
-            } else if (HealthValue > 1.0f) {
-                HealthValue = 1.0f;
-            }
-            barsize = HealthValue * caller->w * ScaleDistance;
-            uv[0][0] = Icon_EnemyHealthSur->u;
-            uv[0][1] = Icon_EnemyHealthSur->v;
-            uv[1][0] = Icon_EnemyHealthSur->u + Icon_EnemyHealthSur->w;
-            uv[1][1] = Icon_EnemyHealthSur->v + Icon_EnemyHealthSur->h;
-            theGuiMaker->DrawBox(-3.0f * ScaleDistance - width * 0.5f, -3.0f * ScaleDistance, 6.0f * ScaleDistance + width,
-                                 6.0f * ScaleDistance + height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f, 0.0f,
-                                 0x80808080, Icon_EnemyHealthSur->image->mtl);
-            uv[0][0] = Icon_EnemyHealthBar_green->u;
-            uv[0][1] = Icon_EnemyHealthBar_green->v;
-            uv[1][0] = Icon_EnemyHealthBar_green->u + Icon_EnemyHealthBar_green->w;
-            uv[1][1] = Icon_EnemyHealthBar_green->v + Icon_EnemyHealthBar_green->h;
-            theGuiMaker->DrawBox(width * -0.5f, 0.0f, barsize, height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f,
-                                 0.0f, 0x80808080, Icon_EnemyHealthBar_green->image->mtl);
-            gradOffset = 0.0f;
-            if (HealthValue <= 0.1f) {
-                gradOffset = 0.1f;
-            }
-            uv[0][0] = gradOffset + Icon_EnemyHealthBar_red->u;
-            uv[0][1] = Icon_EnemyHealthBar_red->v;
-            uv[1][0] = Icon_EnemyHealthBar_red->u + Icon_EnemyHealthBar_red->w;
-            uv[1][1] = Icon_EnemyHealthBar_red->v + Icon_EnemyHealthBar_red->h;
-            theGuiMaker->DrawBox(barsize - width * 0.5f, 0.0f, width - barsize, height, uv[0][0], uv[0][1], uv[1][0],
-                                 uv[1][1], 0.0f, 0.0f, 0.0f, 0x80808080, Icon_EnemyHealthBar_red->image->mtl);
         }
     }
 }
