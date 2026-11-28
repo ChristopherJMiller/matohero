@@ -1761,12 +1761,13 @@ static void AIPacketSelectRoute(AIPACKET *ai) {
     unsigned short avail;
 
     nroutes = ai->pathinfo.path->nspecialroutes;
-    if (nroutes != 0 && ai->pathinfo.cnx != NULL && (avail = ai->pathinfo.cnx->routes & ai->routesavailable) != 0) {
-        route = ai->next_route;
-        if (route < 0 || route >= nroutes) {
-            route = 0;
+    if (nroutes != 0 && ai->pathinfo.cnx != NULL && (ai->pathinfo.cnx->routes & ai->routesavailable) != 0) {
+        avail = ai->pathinfo.cnx->routes & ai->routesavailable;
+        start_route = ai->next_route;
+        if (start_route < 0 || start_route >= nroutes) {
+            start_route = 0;
         }
-        start_route = route;
+        route = start_route;
         do {
             if (avail & (1LL << route)) {
                 ai->current_route = route;

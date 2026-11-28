@@ -771,8 +771,8 @@ void fnCharAttribWeaponFireDelay(NUFPAR *fp) {
         if (*fp->wbuff != '\0') {
             ValB = NuAToF(fp->wbuff);
         }
-        CHARWEAP(CurrentWeaponIndx).NewFireDelay[0] = val;
         CHARWEAP(CurrentWeaponIndx).NewFireDelay[1] = ValB == 0.0f ? val : ValB;
+        CHARWEAP(CurrentWeaponIndx).NewFireDelay[0] = val;
     }
 }
 
@@ -794,8 +794,8 @@ void fnCharAttribWeaponHeat(NUFPAR *fp) {
         if (*fp->wbuff != '\0') {
             ValB = NuAToF(fp->wbuff);
         }
-        CHARWEAP(CurrentWeaponIndx).NewHeat[0] = val;
         CHARWEAP(CurrentWeaponIndx).NewHeat[1] = ValB == 0.0f ? val : ValB;
+        CHARWEAP(CurrentWeaponIndx).NewHeat[0] = val;
     }
 }
 

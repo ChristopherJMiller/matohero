@@ -2120,17 +2120,23 @@ int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &Reflectio
 int LevelManager::GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos) {
     int i;
     float Y;
-    VuVec *Min = ReflectionAAMin;
-    VuVec *Max = ReflectionAAMax;
+    VuVec *Min;
+    VuVec *Max;
 
-    for (i = 0; i < NumReflectionBoxes; i++) {
-        if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
-            Pos.z > Min[i].z && Pos.z < Max[i].z) {
-            Y = Min[i].y;
-            ReflectionPos = Pos;
-            ReflectionPos.y = Y - (ReflectionPos.y - Y);
-            return 1;
-        }
+    i = 0;
+    if (NumReflectionBoxes > 0) {
+        Max = ReflectionAAMax;
+        Min = ReflectionAAMin;
+        do {
+            if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
+                Pos.z > Min[i].z && Pos.z < Max[i].z) {
+                Y = Min[i].y;
+                ReflectionPos = Pos;
+                ReflectionPos.y = Y - (ReflectionPos.y - Y);
+                return 1;
+            }
+            i++;
+        } while (i < NumReflectionBoxes);
     }
     return 0;
 }
@@ -3733,8 +3739,9 @@ void LevelManager::ExitLevel(leveldata_s *Lev, int Completed) {
 // FUNCTION: BIONICLE 0x476640
 void GameProgressList::InsertBefore(GameProgress *link, GameProgress *at) {
     if (at != NULL) {
+        GameProgress *prev = at->prev;
         link->next = at;
-        link->prev = at->prev;
+        link->prev = prev;
         if (at->prev != NULL) {
             at->prev->next = link;
             at->prev = link;

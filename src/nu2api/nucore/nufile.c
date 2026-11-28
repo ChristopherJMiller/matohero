@@ -813,6 +813,10 @@ int NuDatGetFileInfo(NUDATHDR *ndh, char *fname, int *start, int *len) {
                 if (start != NULL) {
                     *start = ndh->finfo[ix].foffset / 2048 + ndh->start_lsn;
                 }
+                if (len != NULL) {
+                    *len = ndh->finfo[ix].flen;
+                }
+                return ix;
             } else {
                 if (start != NULL) {
                     *start = ndh->finfo[ix].foffset;

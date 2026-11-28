@@ -10,12 +10,8 @@ extern "C" {
 // FUNCTION: BIONICLE 0x5ae540
 void RenderLine(VuVec &A, VuVec &B, int Colour) {
     NUVTX_TC1 Vtx[2];
-    Vtx[0].pnt.x = A.x;
-    Vtx[0].pnt.y = A.y;
-    Vtx[0].pnt.z = A.z;
-    Vtx[1].pnt.x = B.x;
-    Vtx[1].pnt.y = B.y;
-    Vtx[1].pnt.z = B.z;
+    Vtx[0].pnt = *(NUVEC *)&A;
+    Vtx[1].pnt = *(NUVEC *)&B;
     Vtx[0].diffuse = Colour;
     Vtx[1].diffuse = Colour;
     NuRndrLine3d(Vtx, 0, 0);

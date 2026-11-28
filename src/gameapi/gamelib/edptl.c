@@ -790,13 +790,13 @@ void edptlcbDeleteOrphans(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
     int i;
     EDUIMENU *parent;
 
+    parent = NULL;
     for (i = 0; i < 512; i++) {
         if (edpp_ptls[i].type == -1) {
             edppPtlDestroy(i);
         }
     }
     edpp_num_orphans = 0;
-    parent = NULL;
     if (menu->parent != NULL) {
         parent = menu->parent;
         eduiMenuDetach(menu);

@@ -230,14 +230,16 @@ void NuRndrGradRect2di(int x, int y, int w, int h, NUCOLOUR32 *col, NUMTL *mtl) 
 // FUNCTION: BIONICLE 0x543530
 void NuRndrLineStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl) {
     int i;
+    int j;
 
     NuRndrBegin2d(2, 7, mtl);
     for (i = 0; i < cnt; i++) {
+        j = i * 2;
         NuRndrVtxCol2d(col);
         if (uvs != NULL) {
-            NuRndrVtxUV2d(uvs[i * 2], uvs[i * 2 + 1]);
+            NuRndrVtxUV2d(uvs[j], uvs[j + 1]);
         }
-        NuRndrAddVtx2dZ(pts[i * 2] * 0.0625f, pts[i * 2 + 1] * 0.0625f, 0.0f);
+        NuRndrAddVtx2dZ(pts[j] * 0.0625f, pts[j + 1] * 0.0625f, 0.0f);
     }
     NuRndrEnd2d();
 }
@@ -246,14 +248,16 @@ void NuRndrLineStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mt
 // FUNCTION: BIONICLE 0x543610
 void NuRndrTriStrip2di(int *pts, float *uvs, int cnt, NUCOLOUR32 col, NUMTL *mtl) {
     int i;
+    int j;
 
     NuRndrBegin2d(1, 7, mtl);
     for (i = 0; i < cnt; i++) {
+        j = i * 2;
         NuRndrVtxCol2d(col);
         if (uvs != NULL) {
-            NuRndrVtxUV2d(uvs[i * 2], uvs[i * 2 + 1]);
+            NuRndrVtxUV2d(uvs[j], uvs[j + 1]);
         }
-        NuRndrAddVtx2dZ(pts[i * 2] * 0.0625f, pts[i * 2 + 1] * 0.0625f, 0.0f);
+        NuRndrAddVtx2dZ(pts[j] * 0.0625f, pts[j + 1] * 0.0625f, 0.0f);
     }
     NuRndrEnd2d();
 }
