@@ -226,6 +226,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    operand orders): 13 raised (`Action_VisorakAttackShort` effective, `Action_EngageShootable`
    95% to 97%, `Creature::UpdateConstraction` 78% to 86%); `FPSPlayer::ProcessHitZone`'s three
    tests became `<= 1.0f`, as the original's `test ah, 0x41; jp` has (ours had `<`).
+   85-90% band (70 functions, ~15 reached): `Action_SetHitTargetHealth`, `Action_WaitForMessage`
+   exact, `DynoScene::SphereCast` effective (a logic fix: ours tested the terrain's `GroupMask`,
+   the original doesn't), seven raised (`BossRoomStuff::LoadTempStuff` 85% to 93%); the four
+   `MtxMul` copies (88.8%) still sum (0,0), (0,2), (2,0) in another term order: hooked with
+   `--also` they shift ~58 pixels by sub-pixel rounding, no visible change.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

@@ -235,6 +235,15 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`equal ? a == b : a != b` compiles differently from explicit arms; the arms matched**
+  (`if (equal) { if (a == b) return 1; return 0; } ...`: `Action_WaitForMessage` exact). **A
+  member the original reloads after each store into a sibling array means the stores were a
+  loop (the PS2's `j`); hand-unrolled, MSVC caches the member** (`BossRoomStuff::LoadTempStuff`
+  85% to 93%). **A function ending `return flag` with the body nested under the first guard is
+  the PS2's result-local pattern** (`can_dodge`: `FindDodgeLocation`). **A local missing from
+  the stdump (`max`) means the expression is written twice: two `fdiv`s, not a reciprocal**
+  (`Action_SetHitTargetHealth` exact). **Compare against the PS2 for logic: an extra
+  `movzx/and/test` was a mask test the original lacks** (`DynoScene::SphereCast`).
 - **x87 compares: write the operand the original loads first on the left** (`fld x; fcomp [mem]`
   is `x < mem`, never `mem > x`: `Action_EngageShootable`, `Action_VisorakAttackShort` 85% to
   effective). **`test ah, 5; jnp` over a return is `if (!(a < b)) return 0;`; `jp` is taken when
