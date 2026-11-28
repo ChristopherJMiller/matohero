@@ -6,21 +6,24 @@ extern "C" {
 
 /* A terrain triangle's distance and sphere-cast tests (PS2: gameapi/DynoSDK/Geoms/DynoTri.cpp). */
 
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5a1980
 float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
     VuVec &A = Verts[0];
     VuVec &B = Verts[1];
     VuVec &C = Verts[2];
-    float abx = B.x - A.x;
-    float aby = B.y - A.y;
-    float abz = B.z - A.z;
-    float acx = C.x - A.x;
-    float acy = C.y - A.y;
-    float acz = C.z - A.z;
-    VuVec d;
-    d.x = P.x - A.x;
-    d.y = P.y - A.y;
-    d.z = P.z - A.z;
+    VuVec ab = SubFwd(B, A);
+    VuVec ac = SubFwd(C, A);
+    float abx = ab.x, aby = ab.y, abz = ab.z;
+    float acx = ac.x, acy = ac.y, acz = ac.z;
+    VuVec d = SubFwd(P, A);
     float d1 = d.x * abx + d.y * aby + d.z * abz;
     float d2 = acx * d.x + acy * d.y + acz * d.z;
     if (d1 <= 0.0f && d2 <= 0.0f) {
@@ -95,21 +98,16 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
     VuVec &A = Verts[0];
     VuVec &B = Verts[1];
     VuVec &C = Verts[2];
-    float abx = B.x - A.x;
-    float aby = B.y - A.y;
-    float abz = B.z - A.z;
-    float acx = C.x - A.x;
-    float acy = C.y - A.y;
-    float acz = C.z - A.z;
-    float dn = Ray.Normal.x * Normal.x + Ray.Normal.y * Normal.y + Ray.Normal.z * Normal.z;
+    VuVec ab = SubFwd(B, A);
+    VuVec ac = SubFwd(C, A);
+    float abx = ab.x, aby = ab.y, abz = ab.z;
+    float acx = ac.x, acy = ac.y, acz = ac.z;
+    float dn = Ray.Normal.z * Normal.z + Ray.Normal.y * Normal.y + Ray.Normal.x * Normal.x;
     if (dn >= -1e-6f) {
         return false;
     }
-    VuVec d;
-    d.x = Ray.Origin.x - A.x;
-    d.y = Ray.Origin.y - A.y;
-    d.z = Ray.Origin.z - A.z;
-    float dist = d.y * Normal.y + d.z * Normal.z + d.x * Normal.x;
+    VuVec d = SubFwd(Ray.Origin, A);
+    float dist = d.x * Normal.x + d.z * Normal.z + d.y * Normal.y;
     VuVec P;
     if (dist < Ray.Radius) {
         if (dist < 0.0f) {

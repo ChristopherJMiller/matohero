@@ -21,6 +21,22 @@ GjkFeature FeatureB;
 /* The polygon Poly (NumPoints corners) clipped against each of NumPlanes planes (xyz normal,
  * w offset; the inside is where the signed distance is negative); the result goes to Result
  * and the number of corners is returned. */
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
+static __forceinline VuVec ScaleBack(const VuVec &v, float s) {
+    VuVec r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5a78d0
 int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, VuVec *Result) {
     VuVec Buffer[16];
@@ -36,10 +52,11 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
             int i = 0;
             if (0 < NumPoints) {
                 VuVec *Out = OutSet;
+                VuVec *Pp = InSet;
                 do {
-                    VuVec &P = InSet[i];
+                    VuVec &P = *Pp;
                     i++;
-                    VuVec &Q = (i != NumPoints) ? InSet[i] : InSet[0];
+                    VuVec &Q = (i != NumPoints) ? Pp[1] : InSet[0];
                     float PDot = Plane.x * P.x + Plane.y * P.y + Plane.z * P.z;
                     float QDot = Plane.x * Q.x + Plane.z * Q.z + Q.y * Plane.y;
                     float PSign = PDot - Plane.w;
@@ -52,11 +69,13 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                     if ((QDot - Plane.w < 0.0f) != Inside) {
                         OutSetSize++;
                         float Lamda = PSign / (PDot - QDot);
-                        Out->x = (Q.x - P.x) * Lamda + P.x;
-                        Out->y = (Q.y - P.y) * Lamda + P.y;
-                        Out->z = (Q.z - P.z) * Lamda + P.z;
+                        VuVec Edge = SubFwd(Q, P);
+                        VuVec Step = ScaleBack(Edge, Lamda);
+                        VuVec Hit = Step.AddFwd(P);
+                        *Out = Hit;
                         Out++;
                     }
+                    Pp++;
                 } while (i < NumPoints);
             }
             if (OutSet == Result) {

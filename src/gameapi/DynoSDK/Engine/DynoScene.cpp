@@ -1076,6 +1076,22 @@ Geom *DynoScene::OldSphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, 
     return Closest;
 }
 
+static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
+    VuVec r;
+    r.x = s * v.x;
+    r.y = s * v.y;
+    r.z = s * v.z;
+    return r;
+}
+
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x597990
 Geom *DynoScene::OldBionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsigned short GroupMask) {
     Result.Errored = false;
@@ -1083,16 +1099,11 @@ Geom *DynoScene::OldBionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags
     Result.EmbeddedDist = 0.0f;
     Result.MinDist = 3.4028235e+38f;
     Result.Tofi = Ray.Length;
-    float Radius = Ray.Radius;
-    VuVec Vel = Ray.Normal * Ray.Length;
+    VuVec Ext(Ray.Radius, Ray.YScale * Ray.Radius, Ray.Radius);
+    VuVec Vel = ScaleFwd(Ray.Length, Ray.Normal);
     Geom *Closest = 0;
-    VuVec Min, Max;
-    Min.x = Ray.Origin.x - Radius;
-    Min.y = Ray.Origin.y - Ray.YScale * Ray.Radius;
-    Min.z = Ray.Origin.z - Radius;
-    Max.x = Ray.Radius + Ray.Origin.x;
-    Max.y = Ray.YScale * Ray.Radius + Ray.Origin.y;
-    Max.z = Radius + Ray.Origin.z;
+    VuVec Min = SubFwd(Ray.Origin, Ext);
+    VuVec Max = Ext.AddFwd(Ray.Origin);
     if (Ray.Normal.x > 0.0f) {
         Max.x += Vel.x;
     } else {
@@ -1127,33 +1138,27 @@ Geom *DynoScene::OldBionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags
     if ((Flags & 0x10) && Ray.Length < 0.0f && Result.MinDist < Ray.Radius * Ray.Radius) {
         Result.Embedded = true;
         Result.HitPoint = Result.EPoint;
-        VuVec O;
-        O.x = Ray.Origin.x;
-        O.y = Ray.Origin.y / Ray.YScale;
-        O.z = Ray.Origin.z;
-        O.w = Ray.Origin.w;
-        VuVec d = Result.HitPoint - O;
-        Result.HitNormal = d;
-        NuVecNorm((NUVEC *)&Result.HitNormal, (NUVEC *)&Result.HitNormal);
-        Result.HitNormal.w = 1.0f;
-        float R = Ray.Radius;
-        float Y = Ray.YScale;
+        VuVec *N = &Result.HitNormal;
+        VuVec O = Ray.Origin;
+        O.y = O.y / Ray.YScale;
+        *N = SubFwd(Result.HitPoint, O);
+        NuVecNorm((NUVEC *)N, (NUVEC *)N);
+        N->w = 1.0f;
+        VuVec Sc = ScaleFwd(Ray.Radius, *N);
+        VuVec P = Sc.AddFwd(O);
+        P.y = P.y * Ray.YScale;
         Result.HitPoint.y = Ray.YScale * Result.HitPoint.y;
-        VuVec e;
-        e.x = Result.HitPoint.x - (R * Result.HitNormal.x + O.x);
-        e.y = Result.HitPoint.y - (R * Result.HitNormal.y + O.y) * Y;
-        e.z = Result.HitPoint.z - (R * Result.HitNormal.z + O.z);
-        Result.HitNormal = e;
-        float Mag = Result.HitNormal.Magnitude();
+        *N = SubFwd(Result.HitPoint, P);
+        float Mag = N->Magnitude();
         Result.EmbeddedDist = Mag;
         if (Result.Tofi < 0.0f) {
             Result.Tofi = 0.0f;
         }
-        if (0.0f < Mag) {
+        if (Mag > 0.0f) {
             float Inv = 1.0f / Mag;
-            Result.HitNormal.x *= Inv;
-            Result.HitNormal.y *= Inv;
-            Result.HitNormal.z *= Inv;
+            N->x *= Inv;
+            N->y *= Inv;
+            N->z *= Inv;
             return Closest;
         }
         Result.Errored = true;
@@ -1204,22 +1209,17 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
     if ((Flags & 0x10) && Ray.Length < 0.0f && Result.MinDist < Ray.Radius * Ray.Radius) {
         Result.Embedded = true;
         Result.HitPoint = Result.EPoint;
-        float OX = Ray.Origin.x;
-        float OY = Ray.Origin.y;
-        float OZ = Ray.Origin.z;
-        float Y = Ray.YScale;
         VuVec *N = &Result.HitNormal;
-        N->x = Result.HitPoint.x - OX;
-        N->y = Result.HitPoint.y - OY / Y;
-        N->z = Result.HitPoint.z - OZ;
+        VuVec O = Ray.Origin;
+        O.y = O.y / Ray.YScale;
+        *N = SubFwd(Result.HitPoint, O);
         NuVecNorm((NUVEC *)N, (NUVEC *)N);
         N->w = 1.0f;
-        float R = Ray.Radius;
-        float Y2 = Ray.YScale;
+        VuVec Sc = ScaleFwd(Ray.Radius, *N);
+        VuVec P = Sc.AddFwd(O);
+        P.y = P.y * Ray.YScale;
         Result.HitPoint.y = Ray.YScale * Result.HitPoint.y;
-        N->x = Result.HitPoint.x - (R * N->x + OX);
-        N->y = Result.HitPoint.y - (R * N->y + OY / Y) * Y2;
-        N->z = Result.HitPoint.z - (R * N->z + OZ);
+        *N = SubFwd(Result.HitPoint, P);
         float Mag = N->Magnitude();
         Result.EmbeddedDist = Mag;
         if (Result.Tofi < 0.0f) {

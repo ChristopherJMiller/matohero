@@ -66,6 +66,14 @@ void BallJoint::Render() {
     }
 }
 
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5ad2d0
 void BallJoint::AddConstraints(Constraint *C) {
     VuVec R1;
@@ -84,9 +92,7 @@ void BallJoint::AddConstraints(Constraint *C) {
         R2.y = T.m[0][1] * r2.x + T.m[2][1] * r2.z + T.m[1][1] * r2.y;
         Wp2 = R2 + Body2->MyRigidMass->WorldCom;
     }
-    float dx = Wp2.x - Wp1.x;
-    float dy = Wp2.y - Wp1.y;
-    float dz = Wp2.z - Wp1.z;
+    VuVec d = SubFwd(Wp2, Wp1);
     RigidMass *M1 = Body1 ? Body1->MyRigidMass : 0;
     RigidMass *M2 = Body2 ? Body2->MyRigidMass : 0;
 
@@ -96,7 +102,7 @@ void BallJoint::AddConstraints(Constraint *C) {
     C[0].J2a.Set(0.0f, R2.z, -R2.y);
     C[0].Body1 = M1;
     C[0].Body2 = M2;
-    C[0].c = dx * Erp;
+    C[0].c = d.x * Erp;
     C[0].Lamda = Lamdas.x;
     C[0].Dependency = 0;
     C[0].hi() = FLT_MAX;
@@ -108,7 +114,7 @@ void BallJoint::AddConstraints(Constraint *C) {
     C[1].J2a.Set(-R2.z, 0.0f, R2.x);
     C[1].Body1 = M1;
     C[1].Body2 = M2;
-    C[1].c = dy * Erp;
+    C[1].c = d.y * Erp;
     C[1].Lamda = Lamdas.y;
     C[1].Dependency = 0;
     C[1].hi() = FLT_MAX;
@@ -120,7 +126,7 @@ void BallJoint::AddConstraints(Constraint *C) {
     C[2].J2a.Set(R2.y, -R2.x, 0.0f);
     C[2].Body1 = M1;
     C[2].Body2 = M2;
-    C[2].c = dz * Erp;
+    C[2].c = d.z * Erp;
     C[2].Lamda = Lamdas.z;
     C[2].Dependency = 0;
     C[2].hi() = FLT_MAX;

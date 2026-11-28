@@ -1200,6 +1200,14 @@ void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Fla
     }
 }
 
+static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
+    VuVec r;
+    r.x = s * v.x;
+    r.y = s * v.y;
+    r.z = s * v.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x407bd0
 void Creature::SweepAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags) {
     VuVec FirePos;
@@ -1241,9 +1249,8 @@ void Creature::SweepAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags
     }
     behind = 0;
     t = (Game.LevelTime - Info->StartTime) / Data->Duration;
-    TargetPos.x = t * Info->FireAcc2.x + Info->FireAcc1.x;
-    TargetPos.y = t * Info->FireAcc2.y + Info->FireAcc1.y;
-    TargetPos.z = t * Info->FireAcc2.z + Info->FireAcc1.z;
+    VuVec Along = ScaleFwd(t, Info->FireAcc2);
+    TargetPos = Along.AddFwd(Info->FireAcc1);
     if (Opponent != NULL) {
         VuVec v1;
         VuVec v2;

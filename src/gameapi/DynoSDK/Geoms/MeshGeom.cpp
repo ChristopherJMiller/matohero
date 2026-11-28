@@ -184,6 +184,22 @@ bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     return TriIndex != -1;
 }
 
+static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
+    VuVec r;
+    r.x = s * v.x;
+    r.y = s * v.y;
+    r.z = s * v.z;
+    return r;
+}
+
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5b0d20
 bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     float MinTofi = -R.Radius;
@@ -193,45 +209,41 @@ bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     int TriIndex = -1;
     EllipseRay.Origin.y = EllipseRay.Origin.y * InvScale;
     EllipseRay.Normal.y = EllipseRay.Normal.y * InvScale;
-    for (int t = 0; t < NumTris; t++) {
+    for (int i = 0, t = 0; t < NumTris; t++, i += 3) {
         DynoTri Tri;
         RayResult TempResult;
-        NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[t * 3 + 2]], (NUMTX *)Transform);
-        NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[t * 3 + 1]], (NUMTX *)Transform);
-        NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[t * 3]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[i + 2]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[i + 1]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[i]], (NUMTX *)Transform);
         Tri.Verts[0].y = Tri.Verts[0].y * InvScale;
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
         Tri.CalculateNormal();
         bool Hit = Tri.SphereCast(EllipseRay, TempResult, Flags);
         if (Flags & RAY_PENDEPTH) {
-            float SqrDist = Tri.SqrDistance(EllipseRay.Origin, TempResult.EPoint);
+            float SqrDist = Tri.SqrDistance(EllipseRay.Origin, TempResult.HitPoint);
             if (SqrDist < Result.MinDist) {
                 Result.MinDist = SqrDist;
-                Result.EPoint = TempResult.EPoint;
+                Result.EPoint = TempResult.HitPoint;
             }
         }
-        if (Hit && MinTofi < TempResult.Tofi && TempResult.Tofi < Result.Tofi) {
+        if (Hit && TempResult.Tofi > MinTofi && TempResult.Tofi < Result.Tofi) {
             Result.Tofi = TempResult.Tofi;
-            TriIndex = t * 3;
+            TriIndex = i;
         }
     }
     if (TriIndex != -1) {
         DynoTri Tri;
-        NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[TriIndex + 2]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[TriIndex]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[TriIndex + 1]], (NUMTX *)Transform);
-        NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[TriIndex]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[TriIndex + 2]], (NUMTX *)Transform);
         Tri.Verts[0].y = Tri.Verts[0].y * InvScale;
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
-        VuVec NewPos;
-        NewPos.x = Result.Tofi * R.Normal.x + EllipseRay.Origin.x;
-        NewPos.y = Result.Tofi * R.Normal.y + EllipseRay.Origin.y;
-        NewPos.z = Result.Tofi * R.Normal.z + EllipseRay.Origin.z;
+        VuVec Along = ScaleFwd(Result.Tofi, R.Normal);
+        VuVec NewPos = Along.AddFwd(EllipseRay.Origin);
         Tri.SqrDistance(NewPos, Result.HitPoint);
-        Result.HitNormal.x = NewPos.x - Result.HitPoint.x;
-        Result.HitNormal.y = NewPos.y - Result.HitPoint.y;
-        Result.HitNormal.z = NewPos.z - Result.HitPoint.z;
+        Result.HitNormal = SubFwd(NewPos, Result.HitPoint);
         Result.HitPoint.y = Result.HitPoint.y * R.YScale;
         Result.HitNormal.y = Result.HitNormal.y / R.YScale;
         NuVecNorm((NUVEC *)&Result.HitNormal, (NUVEC *)&Result.HitNormal);

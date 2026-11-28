@@ -9,22 +9,20 @@ extern "C" {
 
 float ClosestPointOnTriangle(VuVec *P, VuVec *Out, VuVec *A, VuVec *B, VuVec *C);
 
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5afed0
 void GetManifoldTriangleEllipse(ContactPoint2 *&Manifold, VuVec &A, VuVec &B, VuVec &C, Geom *Ellipse, int Index, int Terrain) {
-    VuVec ToCentre;
-    VuVec AB;
-    VuVec AC;
     VuVec FaceNorm;
-
-    ToCentre.x = Ellipse->Position().x - A.x;
-    ToCentre.y = Ellipse->Position().y - A.y;
-    ToCentre.z = Ellipse->Position().z - A.z;
-    AB.x = B.x - A.x;
-    AB.y = B.y - A.y;
-    AB.z = B.z - A.z;
-    AC.x = C.x - A.x;
-    AC.y = C.y - A.y;
-    AC.z = C.z - A.z;
+    VuVec ToCentre = SubFwd(Ellipse->Position(), A);
+    VuVec AB = SubFwd(B, A);
+    VuVec AC = SubFwd(C, A);
     NuVecCross((NUVEC *)&FaceNorm, (NUVEC *)&AB, (NUVEC *)&AC);
     if (0.0f <= ToCentre.x * FaceNorm.x + FaceNorm.y * ToCentre.y + FaceNorm.z * ToCentre.z) {
         VuVec Centre;
