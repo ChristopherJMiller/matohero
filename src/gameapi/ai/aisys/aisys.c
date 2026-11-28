@@ -982,18 +982,21 @@ void AISysCreatureInteraction2D(AISYS *aisys, int nobjs, APIOBJECT **apiobjs, in
                 dp.y = 0.0f;
                 if (dontpush1) {
                     if (apiobj->push_priority > apiobj2->priority_pushed_by) {
-                        NuVecScale(&dp, &dp, SlowButSafeDiv(f, dist));
+                        f = SlowButSafeDiv(f, dist);
+                        NuVecScale(&dp, &dp, f);
                         NuVecSub(&apiobj2->ai->movep, &apiobj2->ai->movep, &dp);
                         apiobj2->priority_pushed_by = apiobj->push_priority;
                     }
                 } else if (dontpush2) {
                     if (apiobj2->push_priority > apiobj->priority_pushed_by) {
-                        NuVecScale(&dp, &dp, SlowButSafeDiv(f, dist));
+                        f = SlowButSafeDiv(f, dist);
+                        NuVecScale(&dp, &dp, f);
                         NuVecAdd(&apiobj->ai->movep, &apiobj->ai->movep, &dp);
                         apiobj->priority_pushed_by = apiobj2->push_priority;
                     }
                 } else {
-                    NuVecScale(&dp, &dp, SlowButSafeDiv(f, dist));
+                    f = SlowButSafeDiv(f, dist);
+                        NuVecScale(&dp, &dp, f);
                     NuVecSub(&apiobj2->ai->movep, &apiobj2->ai->movep, &dp);
                 }
             }
@@ -1426,8 +1429,8 @@ void AIPathNodeUpdatePos(AISYS *aisys, AIPATH *path, AIPATHNODE *node1) {
             pathinfo->cnx = cnx; \
             pathinfo->onpath = 1; \
             pathinfo->narrow_path = narrow_path; \
-            pathinfo->width = rotdp.x; \
             pathinfo->dist = rotdp.z / cnx->xzdist; \
+            pathinfo->width = rotdp.x; \
         } \
         return 1; \
     } while (0)
@@ -1475,8 +1478,8 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
             return 0;
         }
     }
-    node2 = &path->nodes[cnx->ix[1]];
     node1 = &path->nodes[cnx->ix[0]];
+    node2 = &path->nodes[cnx->ix[1]];
     narrow_path = 0;
     if (node1->r > pathtol + r) {
         r1 = node1->r - r;
@@ -1487,8 +1490,8 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
     if (node2->r > pathtol + r) {
         r2 = node2->r - r;
     } else {
-        r2 = node2->r;
         narrow_path = 1;
+        r2 = node2->r;
     }
     if (node1->on_platform && !(path->updatedpos[cnx->ix[0] / 8] & (1 << (cnx->ix[0] % 8)))) {
         AIPathNodeUpdatePos(aisys, path, node1);
@@ -1502,8 +1505,8 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
     rng = r2 - r1;
     if (cnx->xzdist < AIFabs(rng)) {
         if (r2 > r1) {
-            r1 = r2;
             node1 = node2;
+            r1 = r2;
         }
         if (p->y < node1->miny) {
             return 0;
@@ -1566,17 +1569,16 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
             return 0;
         } else {
             if (rotdp.z < r1) {
-                maxy = node1->maxy;
                 miny = node1->miny;
+                maxy = node1->maxy;
             } else if (cnx->xzdist - r2 < rotdp.z) {
                 miny = node2->miny;
                 maxy = node2->maxy;
             } else {
                 float t = (rotdp.z - r1) / (cnx->xzdist - (r2 + r1));
-                float u = 1.0f - t;
 
-                miny = u * node1->miny + t * node2->miny;
-                maxy = u * node1->maxy + t * node2->maxy;
+                miny = (1.0f - t) * node1->miny + t * node2->miny;
+                maxy = (1.0f - t) * node1->maxy + t * node2->maxy;
             }
             if (p->y < miny) {
                 return 0;
@@ -1609,6 +1611,7 @@ static __forceinline int WithinConnectionInl(AISYS *aisys, NUVEC *p, AIPATH *pat
     int narrow_path;
     float result;
     float rng;
+    float maxz;
 
     if (check_checksum) {
         if (cnx->last_checksum == path->search_checksum) {
@@ -1633,8 +1636,8 @@ static __forceinline int WithinConnectionInl(AISYS *aisys, NUVEC *p, AIPATH *pat
             return 0;
         }
     }
-    node2 = &path->nodes[cnx->ix[1]];
     node1 = &path->nodes[cnx->ix[0]];
+    node2 = &path->nodes[cnx->ix[1]];
     narrow_path = 0;
     if (node1->r > pathtol + r) {
         r1 = node1->r - r;
@@ -1645,8 +1648,8 @@ static __forceinline int WithinConnectionInl(AISYS *aisys, NUVEC *p, AIPATH *pat
     if (node2->r > pathtol + r) {
         r2 = node2->r - r;
     } else {
-        r2 = node2->r;
         narrow_path = 1;
+        r2 = node2->r;
     }
     if (node1->on_platform && !(path->updatedpos[cnx->ix[0] / 8] & (1 << (cnx->ix[0] % 8)))) {
         AIPathNodeUpdatePos(aisys, path, node1);
@@ -1660,8 +1663,8 @@ static __forceinline int WithinConnectionInl(AISYS *aisys, NUVEC *p, AIPATH *pat
     rng = r2 - r1;
     if (cnx->xzdist < AIFabs(rng)) {
         if (r2 > r1) {
-            r1 = r2;
             node1 = node2;
+            r1 = r2;
         }
         if (p->y < node1->miny) {
             return 0;
@@ -1710,7 +1713,7 @@ static __forceinline int WithinConnectionInl(AISYS *aisys, NUVEC *p, AIPATH *pat
                 WC_FOUND();
             }
             return 0;
-        } else if (rotdp2.z > NU_COS_LUT(theta) * cnx->xzdist) {
+        } else if (maxz = NU_COS_LUT(theta) * cnx->xzdist, rotdp2.z > maxz) {
             if (p->y < node2->miny) {
                 return 0;
             }
@@ -1724,17 +1727,16 @@ static __forceinline int WithinConnectionInl(AISYS *aisys, NUVEC *p, AIPATH *pat
             return 0;
         } else {
             if (rotdp.z < r1) {
-                maxy = node1->maxy;
                 miny = node1->miny;
+                maxy = node1->maxy;
             } else if (cnx->xzdist - r2 < rotdp.z) {
                 miny = node2->miny;
                 maxy = node2->maxy;
             } else {
                 float t = (rotdp.z - r1) / (cnx->xzdist - (r2 + r1));
-                float u = 1.0f - t;
 
-                miny = u * node1->miny + t * node2->miny;
-                maxy = u * node1->maxy + t * node2->maxy;
+                miny = (1.0f - t) * node1->miny + t * node2->miny;
+                maxy = (1.0f - t) * node1->maxy + t * node2->maxy;
             }
             if (p->y < miny) {
                 return 0;
@@ -1854,19 +1856,19 @@ void AISysGetPathPos(AISYS *aisys, NUVEC *pos, AIPATHINFO *pathinfo, AIPATH *aip
         pathinfo->cnx = NULL;
         pathinfo->nextcheck = 0;
     }
-    AIPathResetSearch(aipath);
+    AIPathResetSearch(pathinfo->path);
     cnx = pathinfo->cnx;
     if (cnx != NULL) {
         if (WithinConnectionInl(aisys, pos, aipath, cnx, 0, NULL, 255, 0, pathinfo, 0.0f, 1)) {
             return;
         }
-        node = &aipath->nodes[cnx->ix[pathinfo->dir]];
+        node = &pathinfo->path->nodes[cnx->ix[pathinfo->dir]];
         for (j = 0; j < node->ncnx; j++) {
             if (node->cnxs[j] != cnx && WithinConnectionInl(aisys, pos, aipath, node->cnxs[j], 0, NULL, 255, 0, pathinfo, 0.0f, 1)) {
                 return;
             }
         }
-        node = &aipath->nodes[cnx->ix[pathinfo->dir == 0]];
+        node = &pathinfo->path->nodes[cnx->ix[pathinfo->dir == 0]];
         for (j = 0; j < node->ncnx; j++) {
             if (node->cnxs[j] != cnx && WithinConnectionInl(aisys, pos, aipath, node->cnxs[j], 0, NULL, 255, 0, pathinfo, 0.0f, 1)) {
                 return;
@@ -1874,17 +1876,17 @@ void AISysGetPathPos(AISYS *aisys, NUVEC *pos, AIPATHINFO *pathinfo, AIPATH *aip
         }
     }
     checks = numchecks;
-    if (aipath->nnodes < numchecks) {
-        checks = aipath->nnodes;
+    if (numchecks > pathinfo->path->nnodes) {
+        checks = pathinfo->path->nnodes;
     }
     while (checks != 0) {
-        node = &aipath->nodes[pathinfo->nextcheck];
+        node = &pathinfo->path->nodes[pathinfo->nextcheck];
         for (j = 0; j < node->ncnx; j++) {
             if (WithinConnectionInl(aisys, pos, aipath, node->cnxs[j], 0, NULL, 255, 0, pathinfo, 0.0f, 1)) {
                 return;
             }
         }
-        pathinfo->nextcheck = (pathinfo->nextcheck + 1) % aipath->nnodes;
+        pathinfo->nextcheck = (pathinfo->nextcheck + 1) % pathinfo->path->nnodes;
         checks--;
     }
 }
