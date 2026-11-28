@@ -3014,12 +3014,11 @@ ACT(GoToLocator) {
         locator = (AILOCATOR *)processor->action_data3;
         if (locator != NULL) {
             p = &locator->pos;
-            if ((processor->action_data1 & 8) == 0) {
-                mode = AIMOVE_TOWARDS;
+            if (processor->action_data1 & 8) {
+                AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, AIMOVE_DIRECTLYTOWARDS, ai->goalrange);
             } else {
-                mode = AIMOVE_DIRECTLYTOWARDS;
+                AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
             }
-            AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, mode, ai->goalrange);
             v = &processor->action_pos;
             v->x = 0.0f;
             v->y = 0.0f;
@@ -3032,12 +3031,11 @@ ACT(GoToLocator) {
         locator = (AILOCATOR *)processor->action_data3;
         if (locator != NULL) {
             p = &locator->pos;
-            if ((processor->action_data1 & 8) == 0) {
-                mode = AIMOVE_TOWARDS;
+            if (processor->action_data1 & 8) {
+                AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, AIMOVE_DIRECTLYTOWARDS, ai->goalrange);
             } else {
-                mode = AIMOVE_DIRECTLYTOWARDS;
+                AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
             }
-            AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, mode, ai->goalrange);
             if ((processor->action_data1 & 4) && ai->opponent != NULL) {
                 ai->facepos = &ai->opponent->pos;
             }
