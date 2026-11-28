@@ -113,6 +113,18 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      correctness; 112 calls hooked, frame identical). Open from these: `a * b + c * d` operand
      order (`CShopRoom::Process`, `ProcessAbilityTrigger`), a bool helper kept as `setcc` in a
      register (`UpdatePlatforms`, `GetVertexFlags`), `FullReflect`'s three `fchs`.
+   - **Second finisher batch (2026-11-28):** no new matches, eight raised: `DebrisProcessGeneration`
+     92% to 99.2% (**logic fix**: `timeoff` and the birth offset are separate variables),
+     `PickupManager::Process` 83% to 91% (**logic fix**: the bounce normal starts at the hit
+     normal and switches to v010 above FLOORNORMALY; ours had it reversed; 430 calls hooked),
+     `ButtonWall::Process` 84% to 93%, `CShopRoom::Initialise` 82% to 88%, `AIScriptOpenFile` 72%
+     to 96%, `EdClass::Serialise` 81% to 87%, `edppSaveEffects`, `NuCameraClipTestExtents`.
+     What stops the biggest near ones: x87 operand order of sums and products (`WaterArc::Process`,
+     `HoldWeaponTwoHands`, `instNuGCutSceneUpdate`, `ProcessLinkUpWindow`: under research), a
+     scalar kept on the x87 stack across a vector scale (`GenerateDynamicEllipse_`,
+     `ProcessPush`), parameter-load scheduling (`ShaderGenWrite*`), slot ties. The triage's
+     `args` tags were all tail merges or arm pairing (none real) and `op:` tags rarely led to a
+     fix: size and closeness are the better guide.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

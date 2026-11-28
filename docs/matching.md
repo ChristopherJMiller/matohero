@@ -249,6 +249,16 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **`Name = c ? a : b; f(dst, Name)` merges the arms into one register; the original's
+  `push a; push dst; jmp; push b; push dst; call` is `f(dst, a)` in each arm**
+  (`ButtonWall::Process` 84% to 93%). **A variable assigned twice may be two variables in the
+  original: a separate one zeroed at entry and read back from the stack** (`DebrisProcessGeneration`
+  `timeoff`/`birthoff`, a logic fix; `edppSaveEffects`' `numinst`). **A pointer select
+  (`lea edi, [Hit]`, then `mov edi, v010` when `y > F`) shows which arm is the default: an inverted
+  one is a logic bug** (`PickupManager::Process`). **`fp = NULL; if (c) {.. return ..; fp = f();}
+  return fp;` keeps NULL in a callee-saved register for the push and the return**
+  (`AIScriptOpenFile` 72% to 96%). **An address-taken scalar used in one block can be block-local,
+  sharing a sibling's slot** (`EdClass::Serialise`).
 - **Check every switch case's end against the original's `jmp`: a missing `break` falls into the
   next case** (`CShopRoom::Process` case 7, a logic fix). **A signed 1-bit field reads -1:
   where the original reads a flag with `and`/`shl` (no `sar`), the field is unsigned**
