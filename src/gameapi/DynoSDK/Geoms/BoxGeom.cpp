@@ -17,6 +17,16 @@ static __inline float AbsF(float f) {
     return r;
 }
 
+/* position + radius: the compiler flips the y and z lanes' operands, so the source has them
+ * the other way round from x (the original's three lanes all load the position first). */
+static __forceinline VuVec AddPosRadius(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x + b.x;
+    r.y = b.y + a.y;
+    r.z = b.z + a.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x59fe10
 BoxGeom::~BoxGeom() {
 }
@@ -109,7 +119,7 @@ void BoxGeom::UpdateMinMax() {
     Radius.y = F.m[2][1] * Extents.z + F.m[1][1] * Extents.y + F.m[0][1] * Extents.x;
     Radius.z = F.m[2][2] * Extents.z + F.m[1][2] * Extents.y + F.m[0][2] * Extents.x;
     VuVec Min = Position() - Radius;
-    VuVec Max = Position() + Radius;
+    VuVec Max = AddPosRadius(Position(), Radius);
     if (Proxy) {
         Proxy->SetMinMax(Min, Max);
     }
@@ -145,21 +155,23 @@ float BoxGeom::SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist) 
     s.z = Point.z - T->m[3][2];
     VuVec D = s;
     NuVecInvMtxRotate((NUVEC *)&D, (NUVEC *)&s, (NUMTX *)T);
-    VuVec *Axis = (VuVec *)T;
+    VuVec *Axis = (VuVec *)Transform;
+    /* the original calls the scaling out of line (0x405690) */
+    VuVec (VuVec::*Mul)(float) = &VuVec::operator*;
     if (D.x <= -Extents.x) {
         s += Axis[0] * Extents.x;
     } else {
-        s -= Axis[0] * (D.x < Extents.x ? D.x : Extents.x);
+        s -= (Axis[0].*Mul)(D.x < Extents.x ? D.x : Extents.x);
     }
     if (D.y <= -Extents.y) {
         s += Axis[1] * Extents.y;
     } else {
-        s -= Axis[1] * (D.y < Extents.y ? D.y : Extents.y);
+        s -= (Axis[1].*Mul)(D.y < Extents.y ? D.y : Extents.y);
     }
     if (D.z <= -Extents.z) {
         s += Axis[2] * Extents.z;
     } else {
-        s -= Axis[2] * (D.z < Extents.z ? D.z : Extents.z);
+        s -= (Axis[2].*Mul)(D.z < Extents.z ? D.z : Extents.z);
     }
     ClosestPoint.x = Point.x - s.x;
     ClosestPoint.y = Point.y - s.y;
@@ -203,7 +215,7 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             if (t2 < tmax) {
                 tmax = t2;
             }
-            if (tmin < tn) {
+            if (tn > tmin) {
                 axis = i;
                 tmin = tn;
             }
@@ -212,25 +224,28 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             }
         }
     }
-    if (tmax >= 0.0f && (!(Flags & RAY_NOEMBED) || tmin >= 0.0f)) {
-        if (Flags != 0) {
-            VuVec *Row = (VuVec *)((char *)Transform + axis * 16);
-            Result.HitNormal = *Row;
-            if (Result.HitNormal.x * R.Normal.x + Result.HitNormal.y * R.Normal.y + Result.HitNormal.z * R.Normal.z >
-                0.0f) {
-                Result.HitNormal.x = Result.HitNormal.x * -1.0f;
-                Result.HitNormal.y = Result.HitNormal.y * -1.0f;
-                Result.HitNormal.z = Result.HitNormal.z * -1.0f;
-            }
-            Result.HitPoint.x = tmin * R.Normal.x + R.Origin.x;
-            Result.HitPoint.y = tmin * R.Normal.y + R.Origin.y;
-            Result.HitPoint.z = tmin * R.Normal.z + R.Origin.z;
-            Result.HitPoint.w = D.w;
-        }
-        Result.Tofi = tmin;
-        return true;
+    if (tmax < 0.0f) {
+        return false;
     }
-    return false;
+    if (Flags & RAY_NOEMBED) {
+        if (tmin < 0.0f) {
+            return false;
+        }
+    }
+    if (Flags != 0) {
+        VuVec *Row = (VuVec *)((char *)Transform + axis * 16);
+        Result.HitNormal = *Row;
+        if (Result.HitNormal.x * R.Normal.x + Result.HitNormal.y * R.Normal.y + Result.HitNormal.z * R.Normal.z >
+            0.0f) {
+            Result.HitNormal.x = Result.HitNormal.x * -1.0f;
+            Result.HitNormal.y = Result.HitNormal.y * -1.0f;
+            Result.HitNormal.z = Result.HitNormal.z * -1.0f;
+        }
+        Result.HitPoint = (R.Normal * tmin).AddFwd(R.Origin);
+        Result.HitPoint.w = D.w;
+    }
+    Result.Tofi = tmin;
+    return true;
 }
 
 // FUNCTION: BIONICLE 0x59faf0
@@ -258,39 +273,33 @@ bool BoxGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 
 // FUNCTION: BIONICLE 0x59fe50
 void BoxGeom::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
-    float MaxCosAngle = 1.0f / 12.0f;
-    float Sign = 1.0f;
     int Face = 0;
+    float Sign = 1.0f;
+    float MaxCosAngle = -3.4028235e38f;
     VuVec *Axis = (VuVec *)Transform;
     float *E = &Extents.x;
     Feature.ReverseWinding = false;
     for (int i = 0; i < 3; i++) {
         float Cos = Axis[i].x * Normal.x + Axis[i].y * Normal.y + Axis[i].z * Normal.z;
         float FabsCos = AbsF(Cos);
-        if (MaxCosAngle < FabsCos) {
+        if (FabsCos > MaxCosAngle) {
             Face = i;
-            Sign = 1.0f;
-            if (Cos < 0.0f) {
-                Sign = -1.0f;
-            }
-            Feature.Normal.x = Sign * Axis[i].x;
-            Feature.Normal.y = Sign * Axis[i].y;
-            Feature.Normal.z = Sign * Axis[i].z;
+            Sign = Cos < 0.0f ? -1.0f : 1.0f;
+            VuVec Norm = Axis[i] * Sign;
+            Feature.Normal = Norm;
             Feature.ReverseWinding = Sign < 0.0f;
             MaxCosAngle = FabsCos;
         }
     }
     int a = (Face + 1) % 3;
     int b = (Face + 2) % 3;
-    float Eax = E[a] * Axis[a].x;
-    float Eay = E[a] * Axis[a].y;
-    float Eaz = E[a] * Axis[a].z;
-    float Ebx = E[b] * Axis[b].x;
-    float Eby = E[b] * Axis[b].y;
-    float Ebz = E[b] * Axis[b].z;
-    float Fx = Sign * Axis[Face].x * E[Face];
-    float Fy = Sign * Axis[Face].y * E[Face];
-    float Fz = Sign * Axis[Face].z * E[Face];
+    VuVec FaceNormal = Axis[Face] * Sign;
+    VuVec Ea = Axis[a] * E[a];
+    VuVec Eb = Axis[b] * E[b];
+    FaceNormal = FaceNormal * E[Face];
+    float Eax = Ea.x, Eay = Ea.y, Eaz = Ea.z;
+    float Ebx = Eb.x, Eby = Eb.y, Ebz = Eb.z;
+    float Fx = FaceNormal.x, Fy = FaceNormal.y, Fz = FaceNormal.z;
     Feature.Radius = 0.0f;
     Feature.NumPoints = 4;
     Feature.Points[0].x = Ebx + Eax + Fx + Transform->m[3][0];

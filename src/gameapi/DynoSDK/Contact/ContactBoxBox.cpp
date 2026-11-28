@@ -22,17 +22,13 @@ bool IntersectBoxBox(BoxGeom &A, BoxGeom &B, int &MinAxis) {
     VuMtx R;
     VuMtx AbsR;
     float Depths[15];
-    VuVec V;
     float *r = &R.m[0][0];
     float *a = &AbsR.m[0][0];
 
-    T.x = B.Transform->m[3][0] - A.Transform->m[3][0];
-    T.y = B.Transform->m[3][1] - A.Transform->m[3][1];
-    T.z = B.Transform->m[3][2] - A.Transform->m[3][2];
-    V = T;
+    VuVec V = *(VuVec *)&B.Transform->m[3][0] - *(VuVec *)&A.Transform->m[3][0];
     NuVecInvMtxRotate((NUVEC *)&T, (NUVEC *)&V, (NUMTX *)A.Transform);
     float fMagSqr = V.x * V.x + V.y * V.y + V.z * V.z;
-    if (fMagSqr >= 0.0f && fMagSqr != 0.0f) {
+    if (fMagSqr > 0.0f) {
         for (int i = 0; i < 3; i++) {
             NuVecInvMtxRotate((NUVEC *)&r[i * 4], (NUVEC *)&A.Transform->m[i][0], (NUMTX *)B.Transform);
             a[i * 4] = fabsf(r[i * 4]) + 0.1f;
@@ -165,28 +161,30 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
     int SepAxis;
 
     if (IntersectBoxBox(*(BoxGeom *)Box0, *(BoxGeom *)Box1, SepAxis) && SepAxis < 6) {
-        int Face = SepAxis;
-        BoxGeom *BoxB = (BoxGeom *)Box1;
-        BoxGeom *BoxA = (BoxGeom *)Box0;
-        if (2 < SepAxis) {
+        int Face;
+        BoxGeom *BoxA;
+        BoxGeom *BoxB;
+        if (SepAxis < 3) {
+            Face = SepAxis;
+            BoxA = (BoxGeom *)Box0;
+            BoxB = (BoxGeom *)Box1;
+        } else {
             Face = SepAxis - 3;
-            BoxB = (BoxGeom *)Box0;
             BoxA = (BoxGeom *)Box1;
+            BoxB = (BoxGeom *)Box0;
         }
         VuMtx *MA = BoxA->Transform;
         VuMtx *MB = BoxB->Transform;
         float *mb = &MB->m[0][0];
         VuVec NormalA = *(VuVec *)&MA->m[Face][0];
-        float f0 = fabsf(NormalA.x * mb[0] + NormalA.z * mb[2] + NormalA.y * mb[1]);
-        float MaxCosTheta = (-FLT_MAX < f0) ? f0 : -FLT_MAX;
-        float f1 = fabsf(NormalA.x * mb[4] + NormalA.z * mb[6] + NormalA.y * mb[5]);
-        float Max2 = MaxCosTheta;
-        if (MaxCosTheta < f1) {
-            Max2 = f1;
-        }
-        int FaceB = (MaxCosTheta < f1) ? 1 : 0;
-        if (Max2 < fabsf(NormalA.x * mb[8] + NormalA.z * mb[10] + NormalA.y * mb[9])) {
-            FaceB = 2;
+        int FaceB = 0;
+        float MaxCosTheta = -FLT_MAX;
+        for (int i = 0; i < 3; i++) {
+            float FabsCosTheta = fabsf(NormalA.x * mb[i * 4] + NormalA.z * mb[i * 4 + 2] + NormalA.y * mb[i * 4 + 1]);
+            if (FabsCosTheta > MaxCosTheta) {
+                MaxCosTheta = FabsCosTheta;
+                FaceB = i;
+            }
         }
         VuVec NormalB;
         NormalB.x = mb[FaceB * 4];
