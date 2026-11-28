@@ -235,6 +235,15 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A by-value helper result is an initialiser (`VuVec X = SubFwd(B, A);`); assigning it to an
+  existing variable adds a second copy** (`RenderMyTri` 40% to 56%). **Chained inlined ops are
+  named intermediates, one hop level each: `Sc = ScaleFwd(r, N); P = Sc.AddFwd(O);`**
+  (`DynoScene::OldBionicleCast` 39% to exact). **A product the original loads vector-first
+  (`v.x * s`) needs `ScaleBack(v, s)`, not `ScaleFwd`** (`ClipPolyToPlanes`). **A pointer kept in
+  a register across a block (`lea ebx, [esi+0x20]`) is `VuVec *N = &Result.HitNormal; *N =
+  ...`** (`OldBionicleCast`). **`if (Mag > 0.0f) {normalise; return;} error` and `if (Mag <=
+  0.0f) {error; return;} normalise` differ: try both.** **`Indeces[t * 3 + k]` is a separate `i
+  += 3` induction variable** (`MeshGeom::EllipseCast`).
 - **A single combined PS2 local (`slot = X + Y * 10`) is one local, not an invented `X`/`Y` pair**
   (`Profile::GetCollectedGoldCanisters` 32% to exact). **PS2 locals `i, j` over a vector are a
   3-iteration axis loop over `((float *)&v)[j]`, which MSVC unrolls** (`ConvexMesh::CalculateExtents`

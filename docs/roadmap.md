@@ -116,6 +116,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `&ai->processor` sites were then checked and are right: `processor` is `AIPACKET`'s first
      member, so the original pushes the same register twice), `EdTerrShadow` effective,
      seven raised (`Creature::GetShieldMtx` 36% to 72%).
+   - By-value vector hops (`fstp [t]; mov r, [t]; mov [dst], r` per component in the original,
+     22 functions, mostly DynoSDK): `DynoScene::OldBionicleCast` exact, nine raised
+     (`BionicleCast` 44% to 63%, the `EllipseCast` pair 44% to 68% with a logic fix: the scratch
+     point is `TempResult.HitPoint`, not `.EPoint`); the hop count pointed at a by-value site in
+     9 of 10. `SubFwd`/`ScaleFwd`/`ScaleBack` are file-local copies in eleven files: a shared
+     DynoSDK header is due (measure every user).
    - 30-35% band (28): `Profile::GetCollectedGoldCanisters` exact, `ConvexMesh::CalculateExtents`
      effective, seven raised (`TextDecode` 35% to 76%, `RayCastAABB` 31% to 60% with a logic fix:
      a NaN direction takes the slab branch, as the original's `AbsF(d) < 1e-5f` test does);
