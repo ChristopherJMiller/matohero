@@ -1205,26 +1205,31 @@ static void LevelCompletionMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int but
     int next;
     int sel;
     EDUIITEM *it;
+    LEVELSET *Set;
+    LEVELSET *base;
+    int from;
 
     if (Game.LevelsAvailable != NULL) {
         // STRING: BIONICLE 0x5ccaa4
         sub = eduiMenuCreate(menu->x + 10, 30, 200, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Level Completion");
         edui_last_item->text_alignment = 2;
         if (sub != NULL) {
-            for (i = 0; Game.LevelsAvailable->LevelSet[i].Name != NULL; i++) {
+            base = Game.LevelsAvailable->LevelSet;
+            for (i = 0, Set = base; Set->Name != NULL; i++, Set = &base[i]) {
+                from = Game.LevelsAvailable->LevelSet[i].Indx;
                 if (i + 1 < 30 && Game.LevelsAvailable->LevelSet[i + 1].Name != NULL) {
                     next = Game.LevelsAvailable->LevelSet[i + 1].Indx;
                 } else {
                     next = Game.LevelsAvailable->NumLevelsAvail;
                 }
-                sel = (Game.LevelsAvailable->CurrentLevelSlot >= Game.LevelsAvailable->LevelSet[i].Indx && Game.LevelsAvailable->CurrentLevelSlot < next) ? 1 : 0;
-                it = eduiMenuAddItem(sub, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelectedCompletion, Game.LevelsAvailable->LevelSet[i].Name));
+                sel = (Game.LevelsAvailable->CurrentLevelSlot >= from && Game.LevelsAvailable->CurrentLevelSlot < next) ? 1 : 0;
+                it = eduiMenuAddItem(sub, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelectedCompletion, Set->Name));
                 if (it != NULL && sel != 0) {
                     sub->curr = it;
                 }
             }
+            eduiMenuAttach(menu, sub);
         }
-        eduiMenuAttach(menu, sub);
     }
 }
 

@@ -28,17 +28,23 @@ ConvexMesh::ConvexMesh(dynoConvexMesh &Mesh) {
     Extents.x = 0.0f;
     Extents.y = 0.0f;
     Extents.z = 0.0f;
-    NumTris = Mesh.NumPolys;
-    NumPolys = Mesh.NumPolys;
-    NumVerts = Mesh.NumVerts;
-    Verts = Mesh.Verts;
-    NumIndecies = Mesh.NumIndecies;
-    Indeces = Mesh.Indecies;
-    Polys = Mesh.Polys;
+    int np = Mesh.NumPolys;
+    int ni = Mesh.NumIndecies;
+    unsigned short *ix = Mesh.Indecies;
+    dynoPolygon *po = Mesh.Polys;
+    VuVec *v = Mesh.Verts;
+    unsigned short nv = Mesh.NumVerts;
+    NumTris = np;
+    NumPolys = np;
+    NumVerts = nv;
+    Verts = v;
+    NumIndecies = ni;
+    Indeces = ix;
+    Polys = po;
     CalculateExtents();
     ComputeNormals();
     Initialise();
-    UpdateMinMax();
+    ((Geom *)this)->UpdateMinMax();
 }
 
 // FUNCTION: BIONICLE 0x5acec0
@@ -48,17 +54,23 @@ ConvexMesh::ConvexMesh(ConvexMesh &Other) {
     Extents.x = 0.0f;
     Extents.y = 0.0f;
     Extents.z = 0.0f;
-    NumTris = Other.NumPolys;
-    NumPolys = Other.NumPolys;
-    NumVerts = Other.NumVerts;
-    Verts = Other.Verts;
-    NumIndecies = Other.NumIndecies;
-    Indeces = Other.Indeces;
-    Polys = Other.Polys;
+    int np = Other.NumPolys;
+    int ni = Other.NumIndecies;
+    unsigned short *ix = Other.Indeces;
+    dynoPolygon *po = Other.Polys;
+    VuVec *v = Other.Verts;
+    unsigned short nv = Other.NumVerts;
+    NumTris = np;
+    NumPolys = np;
+    NumVerts = nv;
+    Verts = v;
+    NumIndecies = ni;
+    Indeces = ix;
+    Polys = po;
     CalculateExtents();
     ComputeNormals();
     Initialise();
-    UpdateMinMax();
+    ((Geom *)this)->UpdateMinMax();
 }
 
 // FUNCTION: BIONICLE 0x5ad020

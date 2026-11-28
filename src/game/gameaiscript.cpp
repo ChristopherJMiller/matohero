@@ -1692,11 +1692,10 @@ GAMEACT(SetPosition) {
     for (i = 0; i < nparams; i++) {
         c = NuStrIStr(params[i], "obj=");
         if (c != NULL) {
-            if (NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &sph, c + NuStrLen("obj="), 0) != 0) {
+            c += NuStrLen("obj=");
+            if (NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &sph, c, 0) != 0) {
                 pos = NuSpecialGetDrawPos(&sph);
-                cr->GetPos().x = pos->x;
-                cr->GetPos().y = pos->y;
-                cr->GetPos().z = pos->z;
+                *(NUVEC *)&cr->GetPos() = *pos;
             }
         } else {
             c = NuStrIStr(params[i], "locator=");
@@ -1705,9 +1704,7 @@ GAMEACT(SetPosition) {
                 loc = AIPathFindLocator(aisys, c);
                 if (loc != NULL) {
                     pos = &loc->pos;
-                    cr->GetPos().x = pos->x;
-                    cr->GetPos().y = pos->y;
-                    cr->GetPos().z = pos->z;
+                    *(NUVEC *)&cr->GetPos() = *pos;
                 }
             }
         }

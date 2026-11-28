@@ -282,18 +282,14 @@ void RigidMass::SetTransform(VuMtx *T) {
 
 // FUNCTION: BIONICLE 0x5a10f0
 void RigidMass::GetTransform(VuMtx *T) {
+    VuVec WorldComOffset;
     VuVec v;
     QuatToMtx(&Rotation, T);
-    float x = T->m[0][0] * LocalCom.x + T->m[1][0] * LocalCom.y + T->m[2][0] * LocalCom.z;
-    float y = T->m[0][1] * LocalCom.x + T->m[1][1] * LocalCom.y + T->m[2][1] * LocalCom.z;
-    float z = T->m[0][2] * LocalCom.x + T->m[1][2] * LocalCom.y + T->m[2][2] * LocalCom.z;
-    v.x = WorldCom.x - x;
-    v.y = WorldCom.y - y;
-    v.z = WorldCom.z - z;
-    T->m[3][0] = v.x;
-    T->m[3][1] = v.y;
-    T->m[3][2] = v.z;
-    T->m[3][3] = v.w;
+    WorldComOffset.z = T->m[0][2] * LocalCom.x + (T->m[2][2] * LocalCom.z + T->m[1][2] * LocalCom.y);
+    WorldComOffset.x = T->m[2][0] * LocalCom.z + T->m[1][0] * LocalCom.y + LocalCom.x * T->m[0][0];
+    WorldComOffset.y = T->m[0][1] * LocalCom.x + T->m[2][1] * LocalCom.z + T->m[1][1] * LocalCom.y;
+    v = WorldCom - WorldComOffset;
+    *(VuVec *)&T->m[3][0] = v;
 }
 
 // FUNCTION: BIONICLE 0x5a11c0
