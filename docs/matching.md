@@ -235,6 +235,14 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A negated value stored once before a loop (`fld x; fchs; fstp [t]`) while the loop writes `x`
+  means the loop uses the pre-loop value: our `-x` inside the loop was a logic bug**
+  (`HoldWeaponTwoHands`). **Repeated `Array[idx][k]` element reads compile to reloads where the
+  original holds element pointers: use the PS2's named element pointers** (`HoldWeaponTwoHands`
+  38% to 99%, four `WEAPONJOINTSTUFF *`). **Scratch scalars the PS2 doesn't list (`fAbs`,
+  `fDiff`) are an inline helper's result local** (`FabsInl`, same function). **Inline `mov [m +
+  0x30..0x3c]` where ours calls `VuMtx::SetTrans` wants the forceinline copy defined before its
+  first user** (`DrawLaser` 37% to 68%).
 - **An edge-case arm under `if (j == 0)` or `if (i == 6)` still indexes with the variable
   (`GridMtx[i][j + 1] - GridMtx[i][j]`), not a literal: the compiler propagates the equality
   into the hoisted row base** (`NewStatusAchievements::ProcessWibble` 92% to exact). **A

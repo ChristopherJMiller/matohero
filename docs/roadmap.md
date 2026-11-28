@@ -194,6 +194,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `FadeInTimer`, `FadeOutTimer`, `DoneCounter`, `LoadingIcon`); not reached: `MainIntro`,
      both canisters' `SubProcess`, `Boss3D::Process`, `LoadingScreenLoop_NewStatus`,
      `NewStatusAchievements::Render`.
+     download.cpp (22, ~18 reached): `HoldWeaponTwoHands` 38% to 99% (the PS2's four
+     `WEAPONJOINTSTUFF *` locals; **logic fix**: the loop's `-Scale` is the pre-loop forearm
+     length, computed once by the original's single `fchs`, while ours used the updated
+     `Scale`), `DrawLaser` 37% to 68%, `RootMotion` 58% to 75%, two raised; left: `RemapAnim`'s
+     unfolded `mov eax, N; add edx, eax` adds, `ProcessLink`'s frame (the PS2's `TempMtx2`),
+     `WeaponResidentManager::LoadAll` (name-only: the stub's array is short).
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.

@@ -187,4 +187,6 @@ times). Rerun once before bisecting, ideally when the load is lower. If it stick
 t90: still the title (standard deviation ~0.225, against ~0.12 in a passing run) means the boot
 is slow and the keys came early; rerun with every key 15 s later, `--headless=140 --keys
 '105:Return 107:Return 113:Down 115:Return 119:Up 121:Return'`, and read t125-t140 (this
-passed on 2026-11-28 at load 7.5 after two stuck runs).
+passed on 2026-11-28 at load 7.5 after two stuck runs). Since then (five stalls in a day, one at
+load 3.9 with t90 at 0.167) the shifted keys are the default for loop smoke tests: 15 s longer
+per run, against a 2.5-minute rerun per stall. Compare t140 with a base capture's t125.
