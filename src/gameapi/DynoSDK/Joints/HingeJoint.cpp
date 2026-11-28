@@ -6,6 +6,14 @@ extern "C" {
 #include "Entities/RigidBody.h"
 #include "Engine/RigidMass.h"
 
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 /* An axis joint: a ball joint at the anchor that also keeps the two bodies' axes together
  * (PS2: gameapi/DynoSDK/Joints/HingeJoint.cpp). */
 
@@ -90,7 +98,7 @@ void HingeJoint::AddConstraints(Constraint *C) {
         AxisA.y = T->m[0][1] * HingeAxisA.x + T->m[2][1] * HingeAxisA.z + T->m[1][1] * HingeAxisA.y;
         AxisA.z = T->m[0][2] * HingeAxisA.x + T->m[2][2] * HingeAxisA.z + T->m[1][2] * HingeAxisA.y;
         VuVec *Com = &Body1->MyRigidMass->WorldCom;
-        VuVec W1 = R1 + *Com;
+        VuVec W1 = R1.AddFwd(*Com);
         LeverA = W1;
         Diff = W1;
     }
@@ -105,13 +113,11 @@ void HingeJoint::AddConstraints(Constraint *C) {
         AxisB.y = T->m[0][1] * HingeAxisB.x + T->m[2][1] * HingeAxisB.z + T->m[1][1] * HingeAxisB.y;
         AxisB.z = T->m[0][2] * HingeAxisB.x + T->m[2][2] * HingeAxisB.z + T->m[1][2] * HingeAxisB.y;
         VuVec *Com = &Body2->MyRigidMass->WorldCom;
-        LeverB.x = R2.x + Com->x;
-        LeverB.y = R2.y + Com->y;
-        Bz = R2.z + Com->z;
+        VuVec W2 = R2.AddFwd(*Com);
+        LeverB = W2;
+        Bz = W2.z;
     }
-    Diff.x = LeverB.x - LeverA.x;
-    Diff.y = LeverB.y - LeverA.y;
-    Diff.z = Bz - LeverA.z;
+    Diff = SubFwd(LeverB, LeverA);
     VuVec Cross;
     NuVecCross((NUVEC *)&Cross, (NUVEC *)&AxisA, (NUVEC *)&AxisB);
     LinearErp = 0.3f;
