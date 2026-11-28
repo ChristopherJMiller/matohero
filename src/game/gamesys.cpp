@@ -3127,12 +3127,12 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                         }
                         for (j = 0; j < 4; j++) {
                             if (LevelsAvailable->OriginalGoldCanisterMask[i][j] != -1) {
-                                if (LevelsAvailable->OriginalGoldCanisterMask[i][j] == LevelsAvailable->GoldCanisterMask[i][j]) {
-                                    // STRING: BIONICLE 0x5cd1cc
-                                    sprintf(SubString, " [%d] ", LevelsAvailable->OriginalGoldCanisterMask[i][j]);
-                                } else {
+                                if (LevelsAvailable->OriginalGoldCanisterMask[i][j] != LevelsAvailable->GoldCanisterMask[i][j]) {
                                     // STRING: BIONICLE 0x5cd1d4
                                     sprintf(SubString, "-{%d}-", LevelsAvailable->OriginalGoldCanisterMask[i][j]);
+                                } else {
+                                    // STRING: BIONICLE 0x5cd1cc
+                                    sprintf(SubString, " [%d] ", LevelsAvailable->OriginalGoldCanisterMask[i][j]);
                                 }
                                 Dst = String + 0x64 + j * 6;
                                 Src = SubString;

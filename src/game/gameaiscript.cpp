@@ -4378,7 +4378,7 @@ GAMEACT(SpinAround) {
         processor->action_data1 = 0;
         if (nparams != 0) {
             for (i = 0; i < nparams; i++) {
-                // STRING: BIONICLE 0x5cc4b4
+                // STRING: BIONICLE 0x5cc4c0
                 if (NuStrICmp(params[i], "clockwise") == 0) {
                     ai->clockwise = 1;
                 }
@@ -6243,12 +6243,12 @@ GAMEACT(RoodakaMove) {
                 }
             }
         }
-        if (!(iFlags & 2)) {
-            // STRING: BIONICLE 0x5cc398
-            cr->RequestSpecialAnim("lighthouse_jump", "attack", 0.5f, 5.0f);
-        } else {
+        if (iFlags & 2) {
             // STRING: BIONICLE 0x5cc3a8
             cr->RequestSpecialAnim("lighthouse_idle", "attack", 0.5f, -1.0f);
+        } else {
+            // STRING: BIONICLE 0x5cc398
+            cr->RequestSpecialAnim("lighthouse_jump", "attack", 0.5f, 5.0f);
         }
         if (!(iFlags & 2) && TERRCHAR(cr)->Velocity.y < -0.5f) {
             if (FloorF(fSplinePos + 0.5f) >= SPLINE->NumPoints) {
@@ -6391,9 +6391,9 @@ GAMEACT(StrafeAttack) {
                 if (times != NULL) {
                     StrafeDuration = AIParamToFloatEx(ai, &ai->processor, times + 1 + NuStrLen("duration"));
                 } else {
-                    // STRING: BIONICLE 0x5cc434
-                    times = NuStrIStr(params[i], "times");
+                    times = NuStrIStr(params[i], "spline=");
                     if (times != NULL) {
+                        // STRING: BIONICLE 0x5cc434
                         AIParamToFloatEx(ai, &ai->processor, times + 1 + NuStrLen("times"));
                     } else {
                         times = NuStrIStr(params[i], "attack=");

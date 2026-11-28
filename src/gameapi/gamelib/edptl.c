@@ -1791,10 +1791,10 @@ void edptlcbDetailMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
                             eduiItemToggleCreate(4, &edblack, ((unsigned char)edpp_ptls[edpp_curr].detail_levels & 4) >> 2, 1,
                                                  edptlcbSetDetail, "High Detail"));
             eduiMenuAddItem(edptl_detail_menu,
-                            eduiItemToggleCreate(2, &edblack, ((unsigned char)edpp_ptls[edpp_curr].detail_levels & 2) >> 1, 1,
+                            eduiItemToggleCreate(2, &edblack, ((unsigned char)edpp_ptls[edpp_curr].detail_levels & 2) >> 1, 2,
                                                  edptlcbSetDetail, "Medium Detail"));
             eduiMenuAddItem(edptl_detail_menu,
-                            eduiItemToggleCreate(1, &edblack, (unsigned char)edpp_ptls[edpp_curr].detail_levels & 1, 1,
+                            eduiItemToggleCreate(1, &edblack, (unsigned char)edpp_ptls[edpp_curr].detail_levels & 1, 3,
                                                  edptlcbSetDetail, "Low Detail"));
             eduiMenuAddItem(edptl_detail_menu,
                             // STRING: BIONICLE 0x5dcde0

@@ -3404,6 +3404,7 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
         }
         EdFileClose();
     load_scripts:
+        // STRING: BIONICLE 0x5daddc
         sprintf(scriptpath, "levels\\%s\\%s", levpath, foldername);
         AIScriptLoadAllPakFile(pakfile, scriptpath, buff, endbuff, aisys);
         if (aisys->aipathsys != NULL && aisys->aipathsys->paths[0] != NULL && aisys->aipathsys->paths[0] != aisys->aipathsys->levelpath) {

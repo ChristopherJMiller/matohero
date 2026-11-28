@@ -1436,7 +1436,7 @@ void PickupManager::Render(int Flags) {
     NuSpecialForceMtl(NULL);
     if (DRAWPICKUPCOLL != 0 && GameDebug.DrawEnabled != 0) {
         for (p = DynamicList.Head; p != NULL; p = p->next) {
-            DrawDebugSphere((VuVec *)&p->Mtx.m[3][0], p->Radius, 1.0f, 0xff0000, 1, 2, 10000.0f);
+            DrawDebugSphere((VuVec *)&p->Mtx.m[3][0], p->Radius, 1.0f, 0xff0000, 1, 2, 2500.0f);
         }
     }
 }
@@ -2265,7 +2265,9 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
         }
         if (p->AutoPickupTime != 0.0f && ProcessTimer(p->AutoPickupTime) != 0) {
             if (p->Type == 0x6a) {
-                SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
+                // STRING: BIONICLE 0x5d515c
+                char *fenrahk = "FenrahkComing";
+                SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), fenrahk, NULL) + 1.0f, NULL);
                 DestroyDynLegoBlock(p);
             } else {
                 PickBlock(p);

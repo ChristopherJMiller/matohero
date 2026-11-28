@@ -981,8 +981,16 @@ void DynoScene::LoadFromSpecialObjects(NUGSCN *Gscene) {
             v.z *= ((VuVec *)VMtx.m[2])->Magnitude();
             RigidBody *Body;
             // STRING: BIONICLE 0x5f0d40
-            if (!NuStrIStr(Name, "DYNO_SphereMesh_")) {
-                if (NuStrIStr(Name, "DYNO_Box_") || NuStrIStr(Name, "DYNO_Hinge_") ||
+            if (NuStrIStr(Name, "DYNO_SphereMesh_")) {
+                // STRING: BIONICLE 0x5f0d2c
+                if (!NuStrIStr(Name, "DYNO_SphereMesh_2")) {
+                    NuSpecialSetVisibility(&Specials[i], 0);
+                }
+            } else {
+                // STRING: BIONICLE 0x5f0d20
+                if (NuStrIStr(Name, "DYNO_Box_") ||
+                    // STRING: BIONICLE 0x5f0d14
+                    NuStrIStr(Name, "DYNO_Hinge_") ||
                     // STRING: BIONICLE 0x5f0d04
                     NuStrIStr(Name, "DYNO_seesaw_1")) {
                     Body = CreateBox(5.0f, v);
@@ -1007,8 +1015,6 @@ void DynoScene::LoadFromSpecialObjects(NUGSCN *Gscene) {
                 }
                 Body->SetSpecial(Specials[i], false);
                 AddBody(Body);
-            } else if (!NuStrIStr(Name, "DYNO_SphereMesh_2")) {
-                NuSpecialSetVisibility(&Specials[i], 0);
             }
         }
     }

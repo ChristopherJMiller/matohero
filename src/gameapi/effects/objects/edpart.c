@@ -1550,7 +1550,7 @@ void edpartSoundsMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     int i;
 
     if (edpart_nearest_type != NULL) {
-        edpart_sounds_menu = eduiMenuCreate(70, 70, 300, 250, ed_fnt, edpartCancelSoundsMenu, "Attached Sounds");
+        edpart_sounds_menu = eduiMenuCreate(70, 70, 250, 300, ed_fnt, edpartCancelSoundsMenu, "Attached Sounds");
         if (edpart_sounds_menu != NULL) {
             for (i = 0; i < 4; i++) {
                 sprintf(title, "Sound %d...", i + 1);
