@@ -235,6 +235,19 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`(cr = AI_CREATURE(ai)) != NULL` in an `&&` chain puts `cr` straight in its callee-saved
+  register; the original's temporary-register form is `AI_CREATURE(ai) != NULL` in the test and
+  `cr = AI_CREATURE(ai);` first in the block** (`Condition_CSLocatorDist`, `Action_SetMinHealth`,
+  `Action_CreateVisual` to exact; five other sites unchanged). **A local stored into the dead
+  `init` parameter's slot was assigned inside `if (init)`, not initialised at its declaration**
+  (`Action_SetCreatureState` 82% to 97.6%). **A zeroing loop the original writes as `xor ecx;
+  lea edx; mov [edx+k], ecx` is a `memset`** (`charbaseAllocInstByCharDef`). **A `>` the
+  original tests with `test ah, 0x41; jp` where ours has `je` is `!(a <= b)`** (same function).
+  **Two statements around a bit-field clear can trade which byte register it uses: try both
+  orders** (`xActivateFunction` to exact). **A string literal that reads like source text
+  (`"processor->action_data1"`) is an editing accident: compare it with the original's pool
+  entry** (`Action_RequestAnim`: `"wait"`); a pooled string keeps its `// STRING:` marker in
+  one file only.
 - **A PS2 local listed twice (`Anim`, `Slot` twice) is a duplicated block, one per switch case,
   each with its own local and guarded call** (`FaceInfo::stateHurt` 89% to exact). **A header or
   shared static's `// FUNCTION:` marker belongs only in the file whose address range holds the

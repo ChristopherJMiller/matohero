@@ -156,6 +156,17 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      a worker's edit to jiggy.cpp was blocked by the permission system, so it waits for Chris),
      `DropLegoPickups` 57% to 63%; `ProcessHealthPulse`, `ProcessWeapons`, `IsHUDRequired`,
      `OnDeath` differ in where a shared tail is laid out.
+     gameaiscript.cpp (55, the top ~30 reached): `Action_SetBossCreature`,
+     `Condition_CSLocatorDist`, `Action_CreateVisual`, `Action_SetMinHealth` exact,
+     `SetCreatureState` 82% to 97.6%, `Action_RequestAnim`'s `"wait"` search fixed (a logic
+     bug: it searched for the mangled literal `"processor->action_data1"`); left: `return 1;`
+     placement against pushes hoisted over the first test (`SetPushable`, `SetUndead`,
+     `SetMovementMode`, `DestroyShootable`, `RenameShootableIfTriggered`), register swaps.
+     charbase.cpp (12): `xActivateFunction` exact, `charbaseAllocInstByCharDef` effective; four
+     functions share one blocker, the name store `X->name = (short)(charbaseStringAlloc(n) -
+     cd->text_base)` into a global other than `cur_char_def` (the original subtracts in ax and
+     loads the global into ecx; ours the reverse): one form would move `xAnimGroup`, `xNextAnim`,
+     `xAnimEntry`, `charbaseDefineCharacterByName`.
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.
