@@ -260,6 +260,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Check an end-of-table bound by arithmetic: base + field offset + n * stride** (the
+  character table: `0x63a7c0 + 6 * 0x690`, `+ 0x260` for a field pointer; `LoadAll` looped 7
+  times). **For data-reference audits, compare the per-function multiset of resolved addresses
+  (original-only against ours-only), not same-position pairs: reordering swamps the pairs**
+  (the operand-name scan, 2026-11-28). **reccmp's `X+off` against another name with the same
+  encoded value is the same reference: check the bytes** (`fnAudioSample`'s `sfx_filename-0x40`).
 - **A table entry the original loads early into a callee-saved register with its own frame slot
   is a named local assigned just before the first call that uses it** (`EmitProgram`: `const
   char *type_name = shader_type_names[n->type];`, 75% to exact). **Write if/else with the

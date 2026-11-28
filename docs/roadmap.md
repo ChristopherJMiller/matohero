@@ -93,10 +93,13 @@ lever.
    and past-the-end acceptances; reviewed: all 43 past-the-end ones are loop-end compares, the
    negative ones indexed-table idioms (`table[i - 1]`) and same-object neighbours (`ApplyFog`'s
    fog globals before `DebugLegoTarget`).
-3. **Operand-name scan for bugs:** immediate or displacement pairs where reccmp names different
-   symbols on the two sides (8+12 pairs at 95-100%, 31+127 at 80-95%):
-   `WeaponResidentManager::LoadAll`'s loop bound (7 against 6) was one; audit them like the
-   bit-field and pushdiff audits.
+3. ~~**Operand-name scan for bugs**~~ **done 2026-11-28:** every uncounted function at 80%+
+   (466) scanned two ways (same-position pairs naming different data; and, the usable one, the
+   per-function multiset of resolved addresses, original-only against ours-only, with
+   same-value immediates dropped): no bug beyond `LoadAll`'s (already fixed); the rest are
+   folded vtables, static guards, rdata constants at other addresses, loop end pointers, base
+   pointer choices and scheduling. Scripts kept in build/scratch/opnames/ (`opscan2.py --min
+   0.8`); worth a rerun below 80% some time.
 4. **Small functions** (<800 B): quick passes, nearest first; the 70-99% pool was worked on
    2026-11-28 (log), so the next is 60-80%.
 5. **Frame-signal functions at 50-85%** (`tools/triage.py --signal`, `frame` tags): a missing
