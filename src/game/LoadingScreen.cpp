@@ -2232,16 +2232,16 @@ void NewStatusAchievements::ProcessWibble() {
     for (i = 0; i < 7; i++) {
         for (j = 0; j < 7; j++) {
             if (j == 0) {
-                DeltaX = GridMtx[i][1].m[3][2] - GridMtx[i][0].m[3][2];
+                DeltaX = GridMtx[i][j + 1].m[3][2] - GridMtx[i][j].m[3][2];
             } else if (j == 6) {
-                DeltaX = GridMtx[i][6].m[3][2] - GridMtx[i][5].m[3][2];
+                DeltaX = GridMtx[i][j].m[3][2] - GridMtx[i][j - 1].m[3][2];
             } else {
                 DeltaX = GridMtx[i][j + 1].m[3][2] - GridMtx[i][j - 1].m[3][2];
             }
             if (i == 0) {
-                DeltaY = GridMtx[1][j].m[3][2] - GridMtx[0][j].m[3][2];
+                DeltaY = GridMtx[i + 1][j].m[3][2] - GridMtx[i][j].m[3][2];
             } else if (i == 6) {
-                DeltaY = GridMtx[6][j].m[3][2] - GridMtx[5][j].m[3][2];
+                DeltaY = GridMtx[i][j].m[3][2] - GridMtx[i - 1][j].m[3][2];
             } else {
                 DeltaY = GridMtx[i + 1][j].m[3][2] - GridMtx[i - 1][j].m[3][2];
             }
@@ -2255,7 +2255,6 @@ void NewStatusAchievements::ProcessWibble() {
 int NewStatusAchievements::SubProcess(int SkipNow) {
     int Ret;
     int i;
-    float target;
     VuVec Rel;
     VuVec Dir;
     float fMag;
@@ -2396,11 +2395,10 @@ int NewStatusAchievements::SubProcess(int SkipNow) {
     }
     if (Skipping != 0) {
         NewStatus_NewAchievementAlpha = 1.0f - SkipTimer;
-        target = 0.0f;
+        NewSeekHalfLife(&SubAchievementScale, 0.0f, CALCPOW_0_1f);
     } else {
-        target = 1.0f;
+        NewSeekHalfLife(&SubAchievementScale, 1.0f, CALCPOW_0_1f);
     }
-    NewSeekHalfLife(&SubAchievementScale, target, CALCPOW_0_1f);
     return Ret;
 }
 
@@ -3147,6 +3145,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     Hold = 0;
     Outro = 0;
     UnlockType = 0;
+    WindowsClosed = 0;
     DAT_00651738 = theGuiMaker->FindWindow("CustomFade", 1);
     if (DAT_00651738 != NULL) {
         DAT_00651738->Activate(0);
