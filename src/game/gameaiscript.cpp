@@ -4439,10 +4439,11 @@ GAMEACT(SpinAround) {
     dir.z = -1.0f;
     dir.w = 1.0f;
     NuVecRotateY((NUVEC *)&dir, (NUVEC *)&dir, cr->Facing);
-    foot = cr->GetFootPos();
-    processor->action_pos.x = dir.x + foot.x;
-    processor->action_pos.y = dir.y + foot.y;
-    processor->action_pos.z = dir.z + foot.z;
+    VuVec foot2 = cr->GetFootPos();
+    dir.x = dir.x + foot2.x;
+    dir.y += foot2.y;
+    dir.z += foot2.z;
+    processor->action_pos = *(NUVEC *)&dir;
     ai->facepos = &processor->action_pos;
     if (processor->action_data5 > 0.0f) {
         return 0;

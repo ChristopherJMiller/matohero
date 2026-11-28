@@ -64,6 +64,30 @@ void MeshGeom::UpdateMinMax() {
     }
 }
 
+static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
+    VuVec r;
+    r.x = s * v.x;
+    r.y = s * v.y;
+    r.z = s * v.z;
+    return r;
+}
+
+static __forceinline VuVec ScaleBack(const VuVec &v, float s) {
+    VuVec r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    return r;
+}
+
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 /* The PS2's "Jobs Fucked Gov Min(%f,%f,%f) Max(%f,%f,%f)" check on min > max is left out. */
 // FUNCTION: BIONICLE 0x5b0360
 void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
@@ -86,29 +110,18 @@ void MeshGeom::Render() {
         VuVec B;
         VuVec C;
         VuVec Norm;
-        VuVec Edge0;
-        VuVec Edge1;
-        VuVec Mid;
-        VuVec Tip;
         NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[t]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&B, (NUVEC *)&Verts[Indeces[t + 1]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&C, (NUVEC *)&Verts[Indeces[t + 2]], (NUMTX *)Transform);
-        Edge0.x = B.x - A.x;
-        Edge0.y = B.y - A.y;
-        Edge0.z = B.z - A.z;
-        Edge1.x = C.x - A.x;
-        Edge1.y = C.y - A.y;
-        Edge1.z = C.z - A.z;
+        VuVec Edge0 = SubFwd(B, A);
+        VuVec Edge1 = SubFwd(C, A);
         NuVecCross((NUVEC *)&Norm, (NUVEC *)&Edge1, (NUVEC *)&Edge0);
         NuVecNorm((NUVEC *)&Norm, (NUVEC *)&Norm);
         Norm.w = 1.0f;
-        VuVec Sum;
-        Sum.x = A.x + B.x + C.x;
-        Sum.y = A.y + B.y + C.y;
-        Sum.z = A.z + B.z + C.z;
-        Mid.x = Sum.x * (1.0f / 3.0f);
-        Mid.y = Sum.y * (1.0f / 3.0f);
-        Mid.z = Sum.z * (1.0f / 3.0f);
+        VuVec AB = A.AddFwd(B);
+        VuVec Sum = AB.AddFwd(C);
+        VuVec Mid = ScaleBack(Sum, 1.0f / 3.0f);
+        VuVec Tip;
         Tip.x = Mid.x + Norm.x;
         Tip.y = Mid.y + Norm.y;
         Tip.z = Mid.z + Norm.z;
@@ -124,9 +137,7 @@ bool MeshGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec Origin;
     VuVec RayNorm;
     VuVec Local;
-    Origin.x = R.Origin.x - T->m[3][0];
-    Origin.y = R.Origin.y - T->m[3][1];
-    Origin.z = R.Origin.z - T->m[3][2];
+    Origin = SubFwd(R.Origin, *(VuVec *)&T->m[3][0]);
     Local = Origin;
     NuVecInvMtxRotate((NUVEC *)&RayNorm, (NUVEC *)&R.Normal, (NUMTX *)T);
     NuVecInvMtxRotate((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)Transform);
@@ -182,22 +193,6 @@ bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         }
     }
     return TriIndex != -1;
-}
-
-static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
-    VuVec r;
-    r.x = s * v.x;
-    r.y = s * v.y;
-    r.z = s * v.z;
-    return r;
-}
-
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
 }
 
 // FUNCTION: BIONICLE 0x5b0d20

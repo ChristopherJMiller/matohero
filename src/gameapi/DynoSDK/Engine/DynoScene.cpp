@@ -1084,6 +1084,14 @@ static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
     return r;
 }
 
+static __forceinline VuVec NegOf(const VuVec &a) {
+    VuVec r;
+    r.x = -a.x;
+    r.y = -a.y;
+    r.z = -a.z;
+    return r;
+}
+
 static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
     VuVec r;
     r.x = a.x - b.x;
@@ -1244,6 +1252,12 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
     return Closest;
 }
 
+static __forceinline void AddInto(VuVec *D, const VuVec &S) {
+    D->x = S.x + D->x;
+    D->y = S.y + D->y;
+    D->z = S.z + D->z;
+}
+
 // FUNCTION: BIONICLE 0x597fd0
 void DynoScene::SolveConstraints() {
     int i;
@@ -1270,13 +1284,11 @@ void DynoScene::SolveConstraints() {
                 Denom = C.J1a.x * C.B1a.x + C.B1a.y * C.J1a.y + C.B1a.z * C.J1a.z +
                         C.B1l.x * C.J1l.x + C.B1l.y * C.J1l.y + C.B1l.z * C.J1l.z;
                 float L = C.Lamda;
-                C.Body1->NetForce.x = L * C.B1l.x + C.Body1->NetForce.x;
-                C.Body1->NetForce.y = L * C.B1l.y + C.Body1->NetForce.y;
-                C.Body1->NetForce.z = L * C.B1l.z + C.Body1->NetForce.z;
+                VuVec Fo = ScaleFwd(L, C.B1l);
+                AddInto(&C.Body1->NetForce, Fo);
                 L = C.Lamda;
-                C.Body1->NetTorque.x = L * C.B1a.x + C.Body1->NetTorque.x;
-                C.Body1->NetTorque.y = L * C.B1a.y + C.Body1->NetTorque.y;
-                C.Body1->NetTorque.z = L * C.B1a.z + C.Body1->NetTorque.z;
+                VuVec To = ScaleFwd(L, C.B1a);
+                AddInto(&C.Body1->NetTorque, To);
             }
         }
         if (C.Body2) {
@@ -1296,13 +1308,11 @@ void DynoScene::SolveConstraints() {
                 Denom = C.J2a.x * C.B2a.x + C.J2a.y * C.B2a.y + C.J2a.z * C.B2a.z +
                         C.J2l.x * C.B2l.x + C.B2l.y * C.J2l.y + C.B2l.z * C.J2l.z + Denom;
                 float L = C.Lamda;
-                C.Body2->NetForce.x = L * C.B2l.x + C.Body2->NetForce.x;
-                C.Body2->NetForce.y = L * C.B2l.y + C.Body2->NetForce.y;
-                C.Body2->NetForce.z = L * C.B2l.z + C.Body2->NetForce.z;
+                VuVec Fo = ScaleFwd(L, C.B2l);
+                AddInto(&C.Body2->NetForce, Fo);
                 L = C.Lamda;
-                C.Body2->NetTorque.x = L * C.B2a.x + C.Body2->NetTorque.x;
-                C.Body2->NetTorque.y = L * C.B2a.y + C.Body2->NetTorque.y;
-                C.Body2->NetTorque.z = L * C.B2a.z + C.Body2->NetTorque.z;
+                VuVec To = ScaleFwd(L, C.B2a);
+                AddInto(&C.Body2->NetTorque, To);
             }
         }
         float Inv = 1.0f;
@@ -1445,10 +1455,7 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
                 Shape->GetInertiaTensor(BodyMass, InertiaTensor);
                 VuVec LocalCom;
                 Shape->GetCentreOfMass(LocalCom);
-                VuVec v;
-                v.x = -LocalCom.x;
-                v.y = -LocalCom.y;
-                v.z = -LocalCom.z;
+                VuVec v = NegOf(LocalCom);
                 InertiaParallelAxis(InertiaTensor, BodyMass, v);
                 RigidMass *RMass = new RigidMass(BodyMass, InertiaTensor);
                 if (RMass) {
@@ -1471,21 +1478,25 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
                 JointPoint.Set(C.pos[0], C.pos[1], -C.pos[2]);
                 VuVec JointAxis;
                 JointAxis.Set(C.axis[0], C.axis[1], -C.axis[2]);
-                RigidBody *BodyA = C.rigidBodyIdx[0] < 0 ? 0 : Rigids[C.rigidBodyIdx[0]];
-                RigidBody *BodyB = C.rigidBodyIdx[1] < 0 ? 0 : Rigids[C.rigidBodyIdx[1]];
+                RigidBody *BodyA = C.rigidBodyIdx[0] >= 0 ? Rigids[C.rigidBodyIdx[0]] : 0;
+                RigidBody *BodyB = C.rigidBodyIdx[1] >= 0 ? Rigids[C.rigidBodyIdx[1]] : 0;
                 Joint *MyJoint = 0;
-                if (C.type == 1) {
+                switch (C.type) {
+                case 1:
                     if (BodyA && BodyB) {
                         MyJoint = (Joint *)new BallJoint(BodyA, BodyB, JointPoint);
                     }
-                } else if (C.type == 2) {
+                    break;
+                case 2:
                     if (BodyA) {
                         MyJoint = (Joint *)new BallJoint(BodyA, 0, JointPoint);
                     }
-                } else if (C.type == 3) {
+                    break;
+                case 3:
                     if (BodyA && BodyB) {
                         MyJoint = (Joint *)new HingeJoint(BodyA, BodyB, JointPoint, JointAxis);
                     }
+                    break;
                 }
                 AddJoint(MyJoint);
             }

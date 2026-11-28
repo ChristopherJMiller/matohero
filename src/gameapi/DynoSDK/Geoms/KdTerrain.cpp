@@ -555,20 +555,33 @@ bool KdTerrain::BionicleCast(DynoRay &ray, RayResult &Result, int NumTris, DynoT
 /* The sphere, ellipse and Bionicle casts: the triangles in the swept box, then the cast
  * against them. */
 
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
+static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
+    VuVec r;
+    r.x = s * v.x;
+    r.y = s * v.y;
+    r.z = s * v.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x59d9b0
 bool KdTerrain::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     DynoTri TriList[500];
     VuVec Rad;
-    VuVec Velocity;
-    VuVec min;
-    VuVec max;
 
     Rad.x = R.Radius;
     Rad.y = R.Radius;
     Rad.z = R.Radius;
-    Velocity = R.Normal * R.Length;
-    min = R.Origin - Rad;
-    max = R.Origin + Rad;
+    VuVec Velocity = ScaleFwd(R.Length, R.Normal);
+    VuVec min = SubFwd(R.Origin, Rad);
+    VuVec max = R.Origin.AddFwd(Rad);
     if (R.Normal.x > 0.0f) {
         max.x = max.x + Velocity.x;
     } else {
@@ -652,14 +665,6 @@ bool KdTerrain::BionicleCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     static DynoTri TriList[500];
     int NumTris = GetTrisInAABB(min, max, 500, TriList);
     return BionicleCast(R, Result, NumTris, TriList, Flags);
-}
-
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
 }
 
 // FUNCTION: BIONICLE 0x59c500

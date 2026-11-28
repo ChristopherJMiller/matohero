@@ -557,6 +557,22 @@ int DrawLookPoints;
 
 /* The auto-aim: collects the targets inside the cone of the view matrix Mtx (up to 16) and returns
  * the best one (or, in the look mode, the angle to look up or down by; Priority gets its weight). */
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
+static __forceinline VuVec ScaleBack(const VuVec &v, float s) {
+    VuVec r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x4a7510
 int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, int SearchMode, float WidthCheck, float Range, float *Priority) {
     TargetInfo **TargetList;
@@ -711,13 +727,13 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
                 if (LookPriority > 0.0f) {
                     Target = TempList[i];
                     if (!Target->NoLineSightReq) {
-                        Line = TempPosList[i] - *(VuVec *)&Mtx.m[3][0];
+                        Line = SubFwd(TempPosList[i], *(VuVec *)&Mtx.m[3][0]);
                         if (DrawLookPoints != 0) {
                             DrawDebugSphere6(&TempPosList[i], 10.0f, 0xffffff, 0, 2, 2500.0f);
                         }
                         Best = VuVecLength(&Line);
-                        if (TargetRayStartDist < Best) {
-                            Dir = Line * (1.0f / Best);
+                        if (Best > TargetRayStartDist) {
+                            Dir = ScaleBack(Line, 1.0f / Best);
                             Best = Best - TargetRayStartDist;
                             Geo = SceneMgr->RayCast(*(VuVec *)&Mtx.m[3][0], Dir, Best, 6, NULL);
                             if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) == 0 && Geo != NULL) {
@@ -828,12 +844,12 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
         if (Target->NoLineSightReq) {
             break;
         }
-        Line = TempPosList[BestIdent] - *(VuVec *)&Mtx.m[3][0];
+        Line = SubFwd(TempPosList[BestIdent], *(VuVec *)&Mtx.m[3][0]);
         Best = VuVecLength(&Line);
         if (Best <= TargetRayStartDist) {
             break;
         }
-        Dir = Line * (1.0f / Best);
+        Dir = ScaleBack(Line, 1.0f / Best);
         {
             DynoRay Ray;
             RayResult Result;

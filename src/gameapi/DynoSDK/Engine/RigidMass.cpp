@@ -145,6 +145,14 @@ void RigidMass::SetMass(float kgmass) {
 }
 
 /* D += S in x, y and z. */
+static __forceinline VuVec ScaleBack(const VuVec &v, float s) {
+    VuVec r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    return r;
+}
+
 static __inline void Add3(VuVec &D, const VuVec &S) {
     D.x = S.x + D.x;
     D.y = S.y + D.y;
@@ -435,12 +443,7 @@ void RigidMass::ApplyContactImpulse(VuVec &WorldPoint, VuVec &Normal, VuVec &Vel
                 Normal * ((-1.0f - Restitution) * vn *
                           (1.0f / (c.x * Normal.x + c.y * Normal.y + c.z * Normal.z + InvPMass + InverseMass)));
             float im = InverseMass;
-            VuVec dv;
-            VuVec dvt;
-            dvt.x = Impulse.x * im;
-            dvt.y = Impulse.y * im;
-            dvt.z = Impulse.z * im;
-            dv = dvt;
+            VuVec dv = ScaleBack(Impulse, im);
             LinearVelocity.x = dv.x + LinearVelocity.x;
             LinearVelocity.y = dv.y + LinearVelocity.y;
             LinearVelocity.z = dv.z + LinearVelocity.z;

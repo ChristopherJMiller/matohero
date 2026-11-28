@@ -148,6 +148,16 @@ int CreatureManager::RemoveDependancies(int DepType, int Id) {
     return m_Creatures.RemoveDependancies(DepType, Id);
 }
 
+/* The vector from a creature's position to a point raised by half a unit (the LOS rays aim
+ * at the middle of the node), the way the original's inlined subtraction returns it. */
+static __forceinline VuVec SubRaised(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = (a.y + 0.5f) - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x419ed0
 void CreatureManager::ProcessNodeLOS() {
     Creature *cr0;
@@ -156,7 +166,6 @@ void CreatureManager::ProcessNodeLOS() {
     VuVec dir;
     VuVec dv;
     VuVec p;
-    VuVec r;
     int num_checks = LOSChecksPerFrame;
 
     if (aisys->aipathsys != NULL && aisys->aipathsys->npaths != 0 && aisys->aipathsys->paths[0]->nnodes != 0 && DAT_00652cbc != NULL) {
@@ -173,14 +182,10 @@ void CreatureManager::ProcessNodeLOS() {
                 node = &aisys->aipathsys->paths[m_LOSPath]->nodes[m_LOSNode];
                 if (node != NULL) {
                     *(NUVEC *)&p = node->p;
-                    r.x = p.x - cr0->GetPos().x;
-                    r.y = (p.y + 0.5f) - cr0->GetPos().y;
-                    r.z = p.z - cr0->GetPos().z;
+                    VuVec r = SubRaised(p, cr0->GetPos());
                     dv = r;
                     float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
-                    if (fMagSqr >= 10000.0f) {
-                        node->appflags |= 2;
-                    } else {
+                    if (fMagSqr < 10000.0f) {
                         VuVec v = dv;
                         float fMag;
                         VU_MAGNITUDE(v, fMag)
@@ -191,6 +196,8 @@ void CreatureManager::ProcessNodeLOS() {
                             node->appflags |= 2;
                         }
                         num_checks--;
+                    } else {
+                        node->appflags |= 2;
                     }
                 }
                 m_LOSNode++;
@@ -233,10 +240,7 @@ void CreatureManager::ProcessLocatorLOS() {
                 lg = &lgsys->groups[m_LOSLocatorGroup];
                 if (loc != NULL) {
                     *(NUVEC *)&p = loc->pos;
-                    VuVec r;
-                    r.x = p.x - cr0->GetPos().x;
-                    r.y = (p.y + 0.5f) - cr0->GetPos().y;
-                    r.z = p.z - cr0->GetPos().z;
+                    VuVec r = SubRaised(p, cr0->GetPos());
                     dv = r;
                     float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
                     if (fMagSqr < 10000.0f) {
@@ -1505,15 +1509,15 @@ void CreatureManager::ProcessCreatureLOS() {
                 cr0_viewdistance = cr0->cdata->VIEWDISTANCE;
                 cr1_viewdistance = cr1->cdata->VIEWDISTANCE;
                 float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
-                if (cr0_viewdistance * cr0_viewdistance <= fMagSqr || cr0->cdata->MAX_VIEWHEIGHT <= dv.y || dv.y <= cr0->cdata->MIN_VIEWHEIGHT) {
-                    cr0_inviewrange = 0;
-                } else {
+                if (fMagSqr < cr0_viewdistance * cr0_viewdistance && dv.y < cr0->cdata->MAX_VIEWHEIGHT && dv.y > cr0->cdata->MIN_VIEWHEIGHT) {
                     cr0_inviewrange = 1;
-                }
-                if (cr1_viewdistance * cr1_viewdistance <= fMagSqr || cr1->cdata->MAX_VIEWHEIGHT <= dv.y || dv.y <= cr1->cdata->MIN_VIEWHEIGHT) {
-                    cr1_inviewrange = 0;
                 } else {
+                    cr0_inviewrange = 0;
+                }
+                if (fMagSqr < cr1_viewdistance * cr1_viewdistance && dv.y < cr1->cdata->MAX_VIEWHEIGHT && dv.y > cr1->cdata->MIN_VIEWHEIGHT) {
                     cr1_inviewrange = 1;
+                } else {
+                    cr1_inviewrange = 0;
                 }
                 if (cr0_inviewrange == 0 && cr1_inviewrange == 0) {
                     m_LOSTable[cr0->m_id] &= ~((unsigned __int64)1 << cr1->m_id);
