@@ -235,6 +235,12 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A fabs that stores its argument to a dead parameter slot and its result to a slot of its own
+  is the result-local form (`float r; *(int *)&r = *(int *)&f & 0x7fffffff; return r;`), not the
+  in-place mask** (`NuMtxInvH` 52% to exact). **`A = A + N * r` in vector code is `A +=
+  ScaleBack(N, r);`: one by-value temporary added in place** (`ConvexMesh::Render` 27% to 49%).
+  **Two same-named PS2 locals in separate blocks get separate slots: declare the second in its
+  own block** (`KdTerrain::SqrDistanceFromPoint`'s frame).
 - **A frame too small by 0x10s in vector code: the original computes each `a - b`, `a + b`, `-a`,
   `s * v` as a by-value temporary; write them as `VuVec T = SubFwd(a, b);` (declared with the
   initialiser: one hop, against two for an assignment) and keep the PS2's separate locals

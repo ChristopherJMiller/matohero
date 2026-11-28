@@ -120,7 +120,13 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `PickupManager::Render` and its PC copy `Slot30` take the PS2's `Flash[7]` (not `Flash[4]`:
      the count reserves slots though only `& 3` indexes it); the other 39 differences were
      PC-only buffers (wide strings), inlined arguments (`GUI_DrawRadar`'s `uv[2][2]`) or an
-     unrelated PS2 version (`LoadingScreenLoop_New`).
+     unrelated PS2 version (`LoadingScreenLoop_New`). Second gameapi/nu2api frame pass (~25 more):
+     `NuMtxInvH` exact (the result-local fabs: `float r; *(int *)&r = *(int *)&f & 0x7fffffff;`,
+     like `FabsBits`, `FabsInl`, `EdCamFabs`: four file-local copies that could share a header),
+     `ConvexMesh::Render` 27% to 49% (`A += ScaleBack(N, r)`), `DrawBezierLine` 54% to 67% (the
+     PS2's `pnts[6]`), `KdTerrain::SqrDistanceFromPoint` (two `DynoTri` slots); most others are
+     register or spill differences, and `ClipQuadToBoxFace`, `RenderCapsule`,
+     `GetManifoldTriangleEllipse` need rewrites from the PS2 shape, not frame fixes.
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`
