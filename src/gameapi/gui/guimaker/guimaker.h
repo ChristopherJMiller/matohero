@@ -356,7 +356,7 @@ public:
     int tid;
     char alpha;
     int unfiltered : 1;
-    int clamped : 1;
+    unsigned int clamped : 1;
     int loaded : 1;
     int refreshed : 1;
     unsigned char refcount;

@@ -101,6 +101,18 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `barsize`'s slot) are the original's own unset reads; the C4805 in `GUI_DrawGoldModeBar`
      compiles as the original's. The three left are expected: a new C4700 is a lead. Rerun it
      after each batch of merges.
+   - **Finishers and pattern passes (2026-11-28, four workers):** engine finisher: `UpdateParts`,
+     `DebReAlloc2` effective (one `||` condition sharing the flags load; loop counters from the
+     for-init), `NuLgtArcLaserDraw` raised. src/game finisher: `CutSceneManager::Process`,
+     `Creature::Render` exact, `CShopRoom::Process` 91% to 99% (**logic fix**: case 7 fell
+     through into case 6), `GenericDamage`, `toyMoveIdle`, `CollideWithContextMovement` raised;
+     `IsShopComplete` is a `ShopRoom` member (`lea ecx, [eax+0x10]`). opdiff pass:
+     `Action_GoToLocator` raised; **logic fix** by the integrator: `GUIImage::clamped` is an
+     unsigned bit-field (the original reads it `and 2; shl 7`); signed, a set flag stored 3 into
+     the material's 2-bit `utc`/`vtc` instead of 1 (`GUIImage::Load` 86% to 81%: kept for
+     correctness; 112 calls hooked, frame identical). Open from these: `a * b + c * d` operand
+     order (`CShopRoom::Process`, `ProcessAbilityTrigger`), a bool helper kept as `setcc` in a
+     register (`UpdatePlatforms`, `GetVertexFlags`), `FullReflect`'s three `fchs`.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

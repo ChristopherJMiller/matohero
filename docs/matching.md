@@ -249,6 +249,19 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Check every switch case's end against the original's `jmp`: a missing `break` falls into the
+  next case** (`CShopRoom::Process` case 7, a logic fix). **A signed 1-bit field reads -1:
+  where the original reads a flag with `and`/`shl` (no `sar`), the field is unsigned**
+  (`GUIImage::clamped`, a logic fix). **`v *= 3; v += w;` keeps the three products on the x87
+  stack before the adds; `v * 2.0f` gives `fadd st, st`** (`Creature::Render` exact). **A value
+  only passed along through a local (`fov = DAT; .. = fov`) adds a spill: write the expression
+  into each arm; `(float)(x * 0.75f) + x` stops the multiply-add folding**
+  (`CutSceneManager::Process` exact). **`(x & 0x80) != 0` gives `test cl, cl; js`; `(char)x < 0`
+  gives `jl`** (`GenericDamage`). **A `lea ecx, [reg+N]` before a call means the callee is a
+  member of an embedded object** (`IsShopComplete`). **One `||` condition with the later test
+  repeated on the else arm, not a `goto` to a shared test** (`UpdateParts` effective). **A
+  loop counter taken from the for-init, not a copy made before an early return**
+  (`DebReAlloc2` effective).
 - **A `NUVEC`/`NUHSPECIAL` cleared field by field, or through a zeroed local then copied, is
   `memset(&obj.field, 0, sizeof obj.field)`; a zero run split by a call is a `memset` of the first
   part plus a separate store** (`cbPtlSelGSort` 66% to 98%, `AddPart` 74% to 91%,
