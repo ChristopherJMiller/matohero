@@ -5162,9 +5162,9 @@ GAMEACT(MoveToLocator) {
     float min = 0.0f;
     float max = 0.0f;
     float goalrange;
-    Creature *cr;
+    int clear_jump;
 
-    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && ai->pathinfo.path != NULL && ai->pathinfo.cnx != NULL) {
+    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL && ai->pathinfo.path != NULL && ai->pathinfo.cnx != NULL) {
         if (init) {
             processor->action_data1 = 0;
             processor->action_data3 = ai->locator;
@@ -5188,10 +5188,10 @@ GAMEACT(MoveToLocator) {
                             // STRING: BIONICLE 0x5cc26c
                             } else if ((c = NuStrIStr(params[i], "timeout")) != NULL) {
                                 dist = AIParamToFloatEx(ai, processor, c + 8);
-                                if (dist <= 0.0f) {
-                                    processor->action_data4 = -1.0f;
-                                } else {
+                                if (dist > 0.0f) {
                                     processor->action_data4 = Game.LevelTime + dist;
+                                } else {
+                                    processor->action_data4 = -1.0f;
                                 }
                             } else if (NuStrICmp(params[i], "on_ground") == 0) {
                                 processor->action_data1 |= 1;
@@ -5221,9 +5221,10 @@ GAMEACT(MoveToLocator) {
                                 if (locator == NULL) {
                                     return 1;
                                 }
-                                if (ai->apiobj->objptr != NULL) {
+                                Creature *tcr = AI_CREATURE(ai);
+                                if (tcr != NULL) {
                                     VuVec tmp((float *)&locator->pos);
-                                    TERRCHAR(cr)->SetPos(tmp);
+                                    TERRCHAR(tcr)->SetPos(tmp);
                                     return 1;
                                 }
                                 ai->apiobj->pos = locator->pos;
@@ -5241,7 +5242,7 @@ GAMEACT(MoveToLocator) {
                 }
             }
             locator = (AILOCATOR *)processor->action_data3;
-            if (locator != NULL && (cr->cdata->BossKamikazee == 0 || locator->pathinfo.onpath)) {
+            if (locator != NULL && (AI_CREATURE(ai)->cdata->BossKamikazee == 0 || locator->pathinfo.onpath)) {
                 AIMoveInstruction(ai, &locator->pos, 0.0f, &locator->pathinfo, 1, ai->goalrange);
                 processor->action_pos.x = 0.0f;
                 processor->action_pos.y = 0.0f;
@@ -5251,7 +5252,7 @@ GAMEACT(MoveToLocator) {
                 return 0;
             }
         } else {
-            cr->CPad.strafe = 1;
+            AI_CREATURE(ai)->CPad.strafe = 1;
             locator = (AILOCATOR *)processor->action_data3;
             if (locator != NULL) {
                 AIMoveInstruction(ai, &locator->pos, 0.0f, &locator->pathinfo, 1, ai->goalrange);
@@ -5278,9 +5279,13 @@ GAMEACT(MoveToLocator) {
                         }
                     }
                 }
-                if ((processor->action_data4 > 0.0f && processor->action_data4 < Game.LevelTime) || ai->apiobj->stuck_time > 5.0f) {
-                    cr->ContextMove = 0;
-                    cr->CPad.attacks = 0;
+                clear_jump = 0;
+                if (CREATURE_APIOBJ(AI_CREATURE(ai))->stuck_time > 5.0f) {
+                    clear_jump = 1;
+                }
+                if ((processor->action_data4 > 0.0f && processor->action_data4 < Game.LevelTime) || clear_jump == 1) {
+                    AI_CREATURE(ai)->ContextMove = 0;
+                    AI_CREATURE(ai)->ContextStage = 0;
                 } else {
                     return 0;
                 }

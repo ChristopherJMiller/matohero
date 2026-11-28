@@ -851,8 +851,8 @@ void TriggerLoadingPtl(int id, VuVec *pos) {
         *(int *)&adjusted_pos.y = *(int *)&pos->y;
         *(int *)&adjusted_pos.z = *(int *)&pos->z;
         adjusted_pos.z = adjusted_pos.z - 0.1f;
-        adjusted_pos.x = status_debris_fudge * adjusted_pos.x;
-        adjusted_pos.y = status_debris_fudge * adjusted_pos.y;
+        adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
+        adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
         key = -1;
         *(int *)&adjusted_pos.w = *(int *)&pos->w;
         AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
@@ -1530,8 +1530,8 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
                 *(int *)&adjusted_pos.y = *(int *)&pos->y;
                 *(int *)&adjusted_pos.z = *(int *)&pos->z;
                 adjusted_pos.z = adjusted_pos.z - 0.1f;
-                adjusted_pos.x = status_debris_fudge * adjusted_pos.x;
-                adjusted_pos.y = status_debris_fudge * adjusted_pos.y;
+                adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
+                adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
                 key = -1;
                 *(int *)&adjusted_pos.w = *(int *)&pos->w;
                 AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
@@ -1572,6 +1572,7 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
             }
         }
         if (Skipping == 0 && SubCanisterId != -1) {
+            VuVec Rel;
             NuMtxCopy((NUMTX *)&SubCanisterMtx, &numtx_identity);
             *(VuVec *)SubCanisterMtx.m[3] = *(VuVec *)&CANTARGSTART;
             SubCanisterVelAngX = 0.0f;
@@ -1604,9 +1605,14 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
         break;
     case 2:
         if (ProcessTimer(SubTimer) != 0 && Skipping == 0) {
-            Rel.x = GridMtx[SubCanisterId].m[3][0] - SubCanisterMtx.m[3][0];
-            Rel.y = GridMtx[SubCanisterId].m[3][1] - SubCanisterMtx.m[3][1];
-            Rel.z = GridMtx[SubCanisterId].m[3][2] - SubCanisterMtx.m[3][2];
+            VuVec Rel;
+            VuVec Dir;
+            float fMag;
+            float s;
+            float *gp = GridMtx[SubCanisterId].m[3];
+            Rel.x = gp[0] - SubCanisterMtx.m[3][0];
+            Rel.y = gp[1] - SubCanisterMtx.m[3][1];
+            Rel.z = gp[2] - SubCanisterMtx.m[3][2];
             fMag = VuVecMagOut(&Rel);
             if (fMag != 0.0f) {
                 s = 1.0f / fMag;
@@ -1726,13 +1732,6 @@ int NewStatusGoldCanisters::Process(int Flags) {
 int NewStatusSilverCanisters::SubProcess(int SkipNow) {
     int Ret;
     int i;
-    int type;
-    VuVec adjusted_pos;
-    int key;
-    VuVec Rel;
-    VuVec Dir;
-    float fMag;
-    float s;
     int Count;
 
     Ret = 0;
@@ -1767,6 +1766,7 @@ int NewStatusSilverCanisters::SubProcess(int SkipNow) {
             }
         }
         if (Skipping == 0 && SubCanisterId != -1) {
+            VuVec Rel;
             NuMtxCopy((NUMTX *)&SubCanisterMtx, &numtx_identity);
             *(VuVec *)SubCanisterMtx.m[3] = *(VuVec *)&SCANTARGSTART;
             SubCanisterVelAngX = 0.0f;
@@ -1800,9 +1800,14 @@ int NewStatusSilverCanisters::SubProcess(int SkipNow) {
         break;
     case 2:
         if (ProcessTimer(SubTimer) != 0 && Skipping == 0) {
-            Rel.x = GridMtx[SubCanisterId].m[3][0] - SubCanisterMtx.m[3][0];
-            Rel.y = GridMtx[SubCanisterId].m[3][1] - SubCanisterMtx.m[3][1];
-            Rel.z = GridMtx[SubCanisterId].m[3][2] - SubCanisterMtx.m[3][2];
+            VuVec Rel;
+            VuVec Dir;
+            float fMag;
+            float s;
+            float *gp = GridMtx[SubCanisterId].m[3];
+            Rel.x = gp[0] - SubCanisterMtx.m[3][0];
+            Rel.y = gp[1] - SubCanisterMtx.m[3][1];
+            Rel.z = gp[2] - SubCanisterMtx.m[3][2];
             fMag = VuVecLength(&Rel);
             if (fMag != 0.0f) {
                 s = 1.0f / fMag;
@@ -1830,33 +1835,39 @@ int NewStatusSilverCanisters::SubProcess(int SkipNow) {
             SubTimer = TIMECANWAIT2;
             IconCanisterScale = 1.5f;
             Count = 0;
-            for (i = 0; i < 5; i++) {
+            i = 0;
+            do {
                 if (SilverCanistersGot[i] != 0) {
                     Count++;
                 }
-            }
+                i++;
+            } while (i < 5);
             PlaySfxById(NewStatSfx[1], NULL);
             TriggerLoadingPtl(0, (VuVec *)SubCanisterMtx.m[3]);
-            if (Count != 5) {
+            if (Count == 5) {
+                int type;
+                VuVec adjusted_pos;
+                int key;
+                PlaySfxById(NewStatSfx[4], NULL);
+                if (NewStatWindow[2] != NULL) {
+                    NewStatWindow[2]->ActivateWithoutAnim(0);
+                }
+                TriggerLoadingPtl(0, (VuVec *)&SILVCANPTLPOSA);
+                TriggerLoadingPtl(0, (VuVec *)&SILVCANPTLPOSB);
+                TriggerLoadingPtl(0, (VuVec *)&SILVCANPTLPOSC);
+                TriggerLoadingPtl(0, (VuVec *)&SILVCANPTLPOSD);
+                type = LookupDebrisEffectPage("spblastall", 0);
+                if (type >= 0) {
+                    *(VuVecData *)&adjusted_pos = SILVCANPTLPOSE;
+                    adjusted_pos.z = adjusted_pos.z - 0.1f;
+                    adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
+                    adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
+                    key = -1;
+                    AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
+                    return Ret;
+                }
+            } else {
                 PlaySfxById(NewStatSfx[2], NULL);
-                return Ret;
-            }
-            PlaySfxById(NewStatSfx[4], NULL);
-            if (NewStatWindow[2] != NULL) {
-                NewStatWindow[2]->ActivateWithoutAnim(0);
-            }
-            TriggerLoadingPtl(0, (VuVec *)&SILVCANPTLPOSA);
-            TriggerLoadingPtl(0, (VuVec *)&SILVCANPTLPOSB);
-            TriggerLoadingPtl(0, (VuVec *)&SILVCANPTLPOSC);
-            TriggerLoadingPtl(0, (VuVec *)&SILVCANPTLPOSD);
-            type = LookupDebrisEffectPage("spblastall", 0);
-            if (type >= 0) {
-                adjusted_pos.x = status_debris_fudge * SILVCANPTLPOSE.x;
-                adjusted_pos.y = status_debris_fudge * SILVCANPTLPOSE.y;
-                adjusted_pos.z = SILVCANPTLPOSE.z - 0.1f;
-                *(int *)&adjusted_pos.w = *(int *)&SILVCANPTLPOSE.w;
-                key = -1;
-                AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
                 return Ret;
             }
         }

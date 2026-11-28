@@ -4188,7 +4188,7 @@ Creature::Creature(int id, int isplayer) {
     ai_mover = 1.0f;
     AiIndex = 0xff;
     {
-        unsigned char mask = LevelCharacterTypeIDFn(cdata->name);
+        int mask = LevelCharacterTypeIDFn(cdata->name);
 
         if (mask != 0xff) {
             if (mask < 0x40) {

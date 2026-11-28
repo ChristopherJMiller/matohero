@@ -4151,7 +4151,9 @@ static float VortexScaleLimit = 0.99f;
 struct TerrRot {
     int Dw[12];
 };
-#define TERR_RESTORE_ROT(m) (*(TerrRot *)&TerrMtx() = *(TerrRot *)&(m))
+#define TERR_RESTORE_ROT(src) \
+    (*(VuVec *)TerrMtx().m[0] = *(VuVec *)(src).m[0], *(VuVec *)TerrMtx().m[1] = *(VuVec *)(src).m[1], \
+     *(VuVec *)TerrMtx().m[2] = *(VuVec *)(src).m[2])
 
 // FUNCTION: BIONICLE 0x48ff30
 void FPSPlayer::Terrain() {
@@ -4225,7 +4227,7 @@ void FPSPlayer::Terrain() {
                 TerrChar()->Velocity.y = MegaJumpVelocity.y;
                 TerrChar()->Velocity.z = MegaJumpVelocity.z;
             }
-            VuVecScaleAccum(&TerrChar()->TargetMove, &TerrChar()->Velocity, FRAMETIME);
+            VuVecScaleAccum(Move, &TerrChar()->Velocity, FRAMETIME);
             TerrChar()->EdgeCollision = MegaJump == 0;
             if (TheDownloadManager != 0) {
                 VuVec *Root = &TheDownloadManager->Toy.RootMove;
@@ -4267,7 +4269,7 @@ void FPSPlayer::Terrain() {
         VuVec *Move = &TerrChar()->TargetMove;
         VuVec *Dir = (VuVec *)&AutoStraffeMtx.m[2][0];
         Mtx = TerrMtx();
-        VuVecScaleAccum(&TerrChar()->TargetMove, &TerrChar()->Velocity, FRAMETIME);
+        VuVecScaleAccum(Move, &TerrChar()->Velocity, FRAMETIME);
         if (TheDownloadManager != 0) {
             VuVec *Root = &TheDownloadManager->Toy.RootMove;
             Move->x = Root->x + Move->x;

@@ -6165,9 +6165,7 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
         ShootableUpdateMtx(seg->BecomeShootable, NULL);
         if (puzz->FromRef != 0) {
             Pos = &puzz->Pos;
-            seg->BecomeShootable->Mtx.m[3][0] = Pos->x + seg->BecomeShootable->Mtx.m[3][0];
-            seg->BecomeShootable->Mtx.m[3][1] = Pos->y + seg->BecomeShootable->Mtx.m[3][1];
-            seg->BecomeShootable->Mtx.m[3][2] = Pos->z + seg->BecomeShootable->Mtx.m[3][2];
+            *(VuVec *)&seg->BecomeShootable->Mtx.m[3][0] += *Pos;
             if (puzz->MovedToRoot != 0) {
                 VuVec down;
                 VuVec start;
@@ -6227,11 +6225,12 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
         int id;
         char *name;
         VuVec pos;
+        int roty;
         count = NuRandIntRange(seg->SpawnMin, seg->SpawnMax);
         if (count > 0) {
             do {
                 j = NuRandInt();
-                name = seg->SpawnCritters[j % seg->SpawnCount];
+                name = seg->SpawnCritters[(unsigned int)j % (unsigned int)seg->SpawnCount];
                 id = CData.GetID(name);
                 pos.x = seg->CritterPos.x;
                 pos.z = seg->CritterPos.z;
@@ -6240,7 +6239,8 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
                 pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
                 pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
                 pos.z = NuRandFloatRange(-0.5f, 0.5f) + pos.z;
-                theCreatureManager->AddDynamicCreature(id, pos, NuRandInt() & 0x10000, name, NULL, NULL, 0, 0);
+                roty = NuRandInt() & 0x10000;
+                theCreatureManager->AddDynamicCreature(id, pos, roty, name, NULL, NULL, 0, 0);
                 count--;
             } while (count != 0);
         }
@@ -6261,13 +6261,7 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
             goto done;
         }
     }
-    if (seg->Repeat == 0) {
-        if (seg->ResetToStage != 0) {
-            ResetPuzzle(puzz, seg->ResetToStageNumber);
-            return;
-        }
-        puzz->Progress++;
-    } else {
+    if (seg->Repeat != 0) {
         seg->Repeat++;
         if (seg->Repeat > 16) {
             seg->Repeat = 16;
@@ -6278,6 +6272,12 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
             PL_I(0x1164) = 0;
             PL_F(0x1338) = -0.1f;
         }
+    } else {
+        if (seg->ResetToStage != 0) {
+            ResetPuzzle(puzz, seg->ResetToStageNumber);
+            return;
+        }
+        puzz->Progress++;
     }
 done:
     if (puzzle_complete != 0) {
@@ -7141,6 +7141,7 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
     }
     if (seg->SpawnMode == 0 && seg->CritterSpawned == 0 && seg->SpawnMax > 0 && seg->SpawnCount > 0) {
         VuVec pos;
+        int roty;
         count = NuRandIntRange(seg->SpawnMin, seg->SpawnMax);
         if (count > 0) {
             do {
@@ -7151,7 +7152,8 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
                 pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
                 pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
                 pos.z = NuRandFloatRange(-0.5f, 0.5f) + pos.z;
-                theCreatureManager->AddDynamicCreature(id, pos, NuRandInt() & 0x10000, name, NULL, NULL, 0, 0);
+                roty = NuRandInt() & 0x10000;
+                theCreatureManager->AddDynamicCreature(id, pos, roty, name, NULL, NULL, 0, 0);
                 count--;
             } while (count != 0);
         }
