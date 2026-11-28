@@ -1491,37 +1491,38 @@ void LevelManager::ProcessCharDefAreas() {
 
 // FUNCTION: BIONICLE 0x472670
 void LevelManager::FindFaceOns3D(VARIPTR *Buffer, VARIPTR *BufferEnd) {
-    NUHSPECIAL Obj[1000];
-    short RoomInfo[1000];
+    NUHSPECIAL TempFaceOn3D[1000];
+    NUHSPECIAL *Obj;
     FACEON3D *Face;
+    short RoomInfo[1000];
     int i;
 
+    Obj = TempFaceOn3D;
     RoomFaceOn3dCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
     Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
     Buffer->intaddr += 2 + Game.NumPortalRooms * 2;
     // STRING: BIONICLE 0x5d38bc
     NumFaceOns3D = NuSpecialFindMulti(LEV->Scene, Obj, "FaceOn", 1000, 0);
-    Face = (FACEON3D *)((Buffer->intaddr + 15) & ~15);
-    FaceOns3D = Face;
+    FaceOns3D = (FACEON3D *)((Buffer->intaddr + 15) & ~15);
+    Face = FaceOns3D;
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumFaceOns3D * sizeof(FACEON3D);
     FindSpecialRooms(LEV->Scene, Obj, RoomInfo, NumFaceOns3D);
     SortRoomInfo(Obj, sizeof(NUHSPECIAL), RoomInfo, NumFaceOns3D, RoomFaceOn3dCounts, *Buffer, BufferEnd);
-    for (i = 0; i < NumFaceOns3D; i++) {
+    for (i = 0; i < NumFaceOns3D; i++, Face++, Obj++) {
         Face->Type = 0;
         // STRING: BIONICLE 0x5d38b4
-        if (NuStrIStr(NuSpecialGetName(&Obj[i]), "Glint") != NULL) {
+        if (NuStrIStr(NuSpecialGetName(Obj), "Glint") != NULL) {
             Face->Type = 1;
         } else {
             // STRING: BIONICLE 0x5d38ac
-            if (NuStrIStr(NuSpecialGetName(&Obj[i]), "Pulse") != NULL) {
+            if (NuStrIStr(NuSpecialGetName(Obj), "Pulse") != NULL) {
                 Face->Type = 2;
             }
         }
         Face->Data = 0;
-        Face->Gfx = Obj[i];
+        Face->Gfx = *Obj;
         Face->RoomId = (char)RoomInfo[i];
-        Face++;
     }
 }
 
@@ -1609,7 +1610,6 @@ void LevelManager::ProcessFaceOns3D() {
     FACEON3D *Face;
     int i;
     int j;
-    unsigned short *c;
 
     Face = FaceOns3D;
     i = 0;
@@ -1621,15 +1621,10 @@ void LevelManager::ProcessFaceOns3D() {
         } while (i < RoomFaceOn3dCounts[0]);
     }
     for (i = 0; i < Game.NumPortalRooms; i++) {
-        if (Game.PortalRoomList[i] != 0 && (c = &RoomFaceOn3dCounts[i], c[0] != c[1])) {
-            j = RoomFaceOn3dCounts[i];
-            Face = &FaceOns3D[j];
-            if (j < RoomFaceOn3dCounts[i + 1]) {
-                do {
-                    ProcessFaceOn3D(Face);
-                    j++;
-                    Face++;
-                } while (j < RoomFaceOn3dCounts[i + 1]);
+        if (Game.PortalRoomList[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1]) {
+            Face = &FaceOns3D[RoomFaceOn3dCounts[i]];
+            for (j = RoomFaceOn3dCounts[i]; j < RoomFaceOn3dCounts[i + 1]; j++, Face++) {
+                ProcessFaceOn3D(Face);
             }
         }
     }
@@ -1655,14 +1650,9 @@ void LevelManager::RenderFaceOns3D() {
         }
         for (RoomId = 0; RoomId < Game.NumPortalRooms; RoomId++) {
             if (DAT_006517dc == 2 || (Game.PortalRoomList[RoomId] != 0 && RoomFaceOn3dCounts[RoomId] != RoomFaceOn3dCounts[RoomId + 1])) {
-                i = RoomFaceOn3dCounts[RoomId];
-                Face = &FaceOns3D[i];
-                if (i < RoomFaceOn3dCounts[RoomId + 1]) {
-                    do {
-                        NuSpecialGetDrawMtx(&Face->Gfx);
-                        i++;
-                        Face++;
-                    } while (i < RoomFaceOn3dCounts[RoomId + 1]);
+                Face = &FaceOns3D[RoomFaceOn3dCounts[RoomId]];
+                for (i = RoomFaceOn3dCounts[RoomId]; i < RoomFaceOn3dCounts[RoomId + 1]; i++, Face++) {
+                    NuSpecialGetDrawMtx(&Face->Gfx);
                 }
             }
         }
@@ -1921,8 +1911,8 @@ void LevelManager::FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     char *Found;
     int i;
 
-    RoomPoiCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
     Spec = Obj;
+    RoomPoiCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
     Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
     Buffer->intaddr += 2 + Game.NumPortalRooms * 2;
     // STRING: BIONICLE 0x5d38e8
@@ -5084,6 +5074,8 @@ void LevelManager::RenderPuzzle() {
     VuMtx mtx;
     VuMtx Mtx;
     NUHSPECIAL *sp;
+    int ZoneMaskIndex;
+    int indx;
 
     if (DAT_0064dc44 != NULL) {
         NUANIMTIME atime;
@@ -5098,8 +5090,10 @@ void LevelManager::RenderPuzzle() {
                         NuAnimData2CalcTime(loc->anim, seg->ICut->eval_frame, &atime);
                         NuGCutLocatorCalcMtx(loc, seg->ICut->eval_frame, (NUMTX *)&Mtx, &atime);
                         if (DAT_0064dc44 != NULL && -1 < ((FrontEnd *)DAT_0064dc44)->MapRoom.ChosenZone) {
-                            sp = &((FrontEnd *)DAT_0064dc44)->MapRoom.VortexMasks[Game.LevelsAvailable->LevelSetSlot[puzz->LevelAccessId]][Game.LevelsAvailable->LevelTypeSlot[puzz->LevelAccessId] == 2];
-                            NuMtxPreScaleUVU0((NUMTX *)&Mtx, 3.0f);
+                            ZoneMaskIndex = Game.LevelsAvailable->LevelSetSlot[puzz->LevelAccessId];
+                            indx = Game.LevelsAvailable->LevelTypeSlot[puzz->LevelAccessId] == 2;
+                            sp = &((FrontEnd *)DAT_0064dc44)->MapRoom.VortexMasks[ZoneMaskIndex][indx];
+                            NuMtxPreScaleUVU0(indx != 0 ? (NUMTX *)&Mtx : (NUMTX *)&Mtx, 3.0f);
                             if (NuSpecialExistsFn(sp) != 0) {
                                 NuSpecialDrawAt(sp, (NUMTX *)&Mtx);
                             }
@@ -5260,12 +5254,11 @@ void LevelManager::ProcessContextMovement() {
             CurrentContextMoveArea = &ContextMoveData[CurrentContextMoveAreaId];
         }
     }
-    if (CurrentContextMoveArea != NULL && (Name = CurrentContextMoveArea->Init->WaitStartMessageName) != NULL) {
-        Area = CurrentContextMoveArea;
-        Init = Area->Init;
-        if ((int)GetAIMessage(AISYS, Name, Area->WaitStartMessage) != Init->WaitStartMessageVal) {
-            if ((Name = Init->SetMessageName) != NULL) {
-                SetAIMessage(AISYS, Name, 0.0f, Area->SetMessage);
+    if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->Init->WaitStartMessageName != NULL) {
+        if ((int)GetAIMessage(AISYS, CurrentContextMoveArea->Init->WaitStartMessageName, CurrentContextMoveArea->WaitStartMessage) !=
+            CurrentContextMoveArea->Init->WaitStartMessageVal) {
+            if (CurrentContextMoveArea->Init->SetMessageName != NULL) {
+                SetAIMessage(AISYS, CurrentContextMoveArea->Init->SetMessageName, 0.0f, CurrentContextMoveArea->SetMessage);
             }
             CurrentContextMoveArea = NULL;
             CurrentContextMoveAreaId = -1;
@@ -5277,17 +5270,16 @@ void LevelManager::ProcessContextMovement() {
     }
     Completed = 0;
     Valid = 1;
-    if ((Name = CurrentContextMoveArea->Init->WaitEndMessageName) != NULL) {
-        Area = CurrentContextMoveArea;
-        if ((int)GetAIMessage(AISYS, Name, Area->WaitEndMessage) == Area->Init->WaitEndMessageVal) {
+    if (CurrentContextMoveArea->Init->WaitEndMessageName != NULL) {
+        if ((int)GetAIMessage(AISYS, CurrentContextMoveArea->Init->WaitEndMessageName, CurrentContextMoveArea->WaitEndMessage) ==
+            CurrentContextMoveArea->Init->WaitEndMessageVal) {
             Completed = 1;
-            Area->ConditionsMetTimer = 1.0f;
+            CurrentContextMoveArea->ConditionsMetTimer = 1.0f;
         }
     }
-    Area = CurrentContextMoveArea;
-    if ((Area->Type >= 0 && Area->Type <= 1 && Area->Init->WaitEndMessageName == NULL &&
-         ((Area->TargetShootable != NULL && Area->TargetShootable->Active == 0) ||
-          (Area->TargetShootable == NULL && TheTargetManager->NumTargetsWithinBounds(Area->Bounds, 1) == 0 &&
+    if ((CurrentContextMoveArea->Type >= 0 && CurrentContextMoveArea->Type <= 1 && CurrentContextMoveArea->Init->WaitEndMessageName == NULL &&
+         ((CurrentContextMoveArea->TargetShootable != NULL && CurrentContextMoveArea->TargetShootable->Active == 0) ||
+          (CurrentContextMoveArea->TargetShootable == NULL && TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->Bounds, 1) == 0 &&
            (CurrentContextMoveArea->TargetSpline == NULL || TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->TargetSpline, 1) == 0)))) ||
         Completed) {
         CurrentContextMoveArea->ConditionsMetTimer = FRAMETIME + CurrentContextMoveArea->ConditionsMetTimer;
@@ -5298,13 +5290,12 @@ void LevelManager::ProcessContextMovement() {
     } else {
         CurrentContextMoveArea->ConditionsMetTimer = 0.0f;
     }
-    Area = CurrentContextMoveArea;
-    if (Area->Init->SetMessageName != NULL) {
+    if (CurrentContextMoveArea->Init->SetMessageName != NULL) {
         if (Valid == 0) {
-            SetAIMessage(AISYS, Area->Init->SetMessageName, 0.0f, Area->SetMessage);
+            SetAIMessage(AISYS, CurrentContextMoveArea->Init->SetMessageName, 0.0f, CurrentContextMoveArea->SetMessage);
             return;
         }
-        SetAIMessage(AISYS, Area->Init->SetMessageName, (float)Area->Init->SetMessageVal, Area->SetMessage);
+        SetAIMessage(AISYS, CurrentContextMoveArea->Init->SetMessageName, (float)CurrentContextMoveArea->Init->SetMessageVal, CurrentContextMoveArea->SetMessage);
     }
     if (Valid != 0 && CurrentContextMoveArea->TargetHolder != NULL && CurrentContextMoveArea->DisableTargets == 0 && CurrentContextMoveArea->NumTargets > 0) {
         for (i = 0; i < CurrentContextMoveArea->NumTargets; i++) {
@@ -5319,6 +5310,7 @@ void LevelManager::ProcessPuzzles(gamepad_s *GamePad) {
     PUZZLE *puzz;
     PUZZLESEGMENT *seg;
     int CompletionId;
+    VuVec origin;
 
     puzz = LEV->LevelControl.PuzzleInit;
     GoldPuzzleActive = 0;
@@ -5327,7 +5319,7 @@ void LevelManager::ProcessPuzzles(gamepad_s *GamePad) {
         if (puzz->Complete != 0 && puzz->RepeatTime == 0.0f) {
             continue;
         }
-        if (puzz->HiddenByPuzzle != NULL && puzz->HiddenByPuzzle->NumSegments >= puzz->HiddenByPuzzle->Progress) {
+        if (puzz->HiddenByPuzzle != NULL && puzz->HiddenByPuzzle->Progress <= puzz->HiddenByPuzzle->NumSegments) {
             continue;
         }
         if (puzz->HiddenByShootable != NULL && puzz->HiddenByShootable->Active != 0) {
