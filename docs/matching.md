@@ -260,6 +260,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A table entry the original loads early into a callee-saved register with its own frame slot
+  is a named local assigned just before the first call that uses it** (`EmitProgram`: `const
+  char *type_name = shader_type_names[n->type];`, 75% to exact). **Write if/else with the
+  original's fall-through arm as the true arm; `!cond` swaps the layout** (same). **A clamp
+  the original computes in the temp slot is one expression: `s = MIN(1.0f, a * b * c + s)`; a
+  local for the sum adds a store** (`eduicbProcessColourPick` to exact).
 - **A float the original keeps on the x87 stack and pops later (`fld st(0); fmul st(1); ..;
   fstp st(0)`) is a named local (`float r = ray.Radius;`); compute `rr = -(r * r)` before
   unrelated stores to keep the `fchs`** (`KdTerrain::SphereCast` to exact). **A loop index read

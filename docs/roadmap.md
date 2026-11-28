@@ -252,7 +252,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      original's folded `CreateObject<..>`, and offsetmatch paired the folded vtable that callee
      stores (0x5d91f0) with our `GUIQuery` vtable only because both sat 0x68 before
      `GUIMaker`'s vtable; our .rdata shifted. A coincidence-prone part of the "same offset from
-     an annotated global" rule (negative offsets); with the naming-only question, under audit.
+     an annotated global" rule (negative offsets); with the naming-only question, under audit. **Small near functions (21 engine):** `eduicbProcessColourPick` and
+     `ShaderCompilerDictionary::EmitProgram` (75% to exact: true arms first; a `type_name`
+     local before the first call) exact; the rest a hoisted parameter load (`ShaderGenWrite*`,
+     99.1-99.8%), scheduling, layout, library callee names (`vector::_Insert_n`), and the
+     naming-only classes (`CreateObject<GUIAction>`'s folded vtable; three scalar deleting
+     destructors calling the folded `EdClassInterface::~EdClassInterface`).
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
