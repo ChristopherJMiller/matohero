@@ -141,7 +141,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      placement, `lea`/`push` order), not slots. It refined the slot rule (docs/matching.md) and
      left `tools/slots.py` (per-slot reference tables, original against ours) as a triage
      filter; a scan of 403 near-misses outside src/game found 136 with any slot difference and
-     only one pure permutation (`NuRndrSphereMtx`).
+     only one pure permutation (`NuRndrSphereMtx`). A follow-up on call stack cleanup (same day) wrote
+     down its rules (docs/matching.md) but moved nothing: the near band's remaining scheduling
+     (x87 filling around a deferred `add esp`, `lea`/`push` order after a call) has no
+     source-level lever found. The near band (95-100%) is therefore mostly out of reach by hand;
+     the larger lever now is structural fixes in the 50-90% bands (memsets, zero hoists, PS2
+     locals and by-value temporaries).
    - **Big-function rewrites (2026-11-28):** `Help::ProcessHints` 74% to 84% (one hint flag as
      the original's edi; `ToolTips[13]` stored inside its block, not at the shared `Clear:`;
      zero stores written as the known-zero flag; arm orders); left: the flag in ebp in the

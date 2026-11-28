@@ -235,6 +235,20 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Call stack cleanup (experiments 2026-11-28, build/scratch/callsched-research/): consecutive
+  cdecl calls with no control-flow edge between them share one deferred `add esp`. Register
+  arithmetic, constant or pointer stores, loads of other slots, an int result passed on, and a
+  float result's `fstp` don't flush it; a conditional branch (it lands after the condition's
+  load, before `test`/`jcc`), the end of an if/else arm (each arm pops before the join) and a
+  loop back edge do. `f(g(x))` flushes the inner call's cleanup at once; a local holding `g(x)`
+  merges it. `pop ecx` replaces `add esp, 4` only for a 4-byte cleanup after a call with a void
+  or float result in the last block in layout (8 bytes is always `add esp, 8`; an int or
+  pointer result always `add esp, 4`). `return g(a, b)` passing the caller's own parameters in
+  order is `jmp g`.** Not steerable from source: where x87 code fills around a deferred `add esp`
+  (`fcomp` before or after it: `AISysCheckAntinode_Rectangle`; `CalcFrameTimes`' every-8th
+  displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
+  orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
+  ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
 - **A run of zero stores the original writes through one freshly `xor`ed register (`xor ecx, ecx;
   mov [p], ecx; mov [p+4], ecx; ...`) is a `memset(p, 0, N)`; field-by-field `= 0`/`= NULL`
   stores tip the weighted count and hoist a zero for the whole function, and an inlined
