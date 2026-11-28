@@ -260,6 +260,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A by-value `VuVec` return the original builds straight into its destination (`lea reg, [dest];
+  push reg; call`, no copy after) is `dest.VuVec::VuVec(f());`; `dest = f();` makes a temporary
+  and copies it** (`FindDodgeLocation` 92% to exact, `pos[0]`; `Action_StrafeAttack2` 60% to
+  63%; `Creature::GetFootMtx`). **Check the original at each site first: where it copies from a
+  temporary, the in-place form loses** (`GjkSimplex::penDepth` 58% to 44%, `Action_FollowSpline`,
+  `RoodakaMove`).
 - **`Name = c ? a : b; f(dst, Name)` merges the arms into one register; the original's
   `push a; push dst; jmp; push b; push dst; call` is `f(dst, a)` in each arm**
   (`ButtonWall::Process` 84% to 93%). **A variable assigned twice may be two variables in the

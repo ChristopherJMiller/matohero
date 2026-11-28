@@ -6583,7 +6583,7 @@ GAMEACT(StrafeAttack2) {
     lpos.x = locator->pos.x;
     lpos.y = locator->pos.y;
     lpos.z = locator->pos.z;
-    foot = cr->GetFootPos();
+    foot.VuVec::VuVec(cr->GetFootPos());
     delta.x = lpos.x - foot.x;
     delta.y = lpos.y - foot.y;
     delta.z = lpos.z - foot.z;
