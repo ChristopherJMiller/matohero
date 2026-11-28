@@ -235,6 +235,17 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Read the original's epilogue past the diff's end: `mov eax, 1; ret` after the last call means
+  `return 1;`, not a pass-through of the callee's eax** (`FindBestSplinePoint` 98.4% to exact, a
+  logic fix). **The PS2's `NuStack<T,N>` locals (`{ T Stack[N]; T *StackTop; }`) push with a
+  store then an increment in two statements, which keeps the top pointer in memory; `*top++ =
+  v` caches it** (`KdTerrain::RayCast` 20% to 48%, the frame then matches). **A leaf-or-interior
+  kd walk is `if (axis != 3) {interior} else {leaf}`** (`GetQuadsInAABB` 51% to 79%). **`bool b
+  = (Flags & BIT) != 0;` gives `shr eax, 4; and al, 1` and a byte local**
+  (`KdTerrain::BionicleCast` 87% to 99%). **A local holding `n - 1` of a field the original
+  re-reads at each use is invented** (`MoveAlongSpline` 80% to 89%). **A function-local
+  `static` array takes a `// GLOBAL:` marker on the line above; its guard flag can't be
+  named** (`KdTerrain::EllipseCast`'s `TriList`).
 - **A `je` over the first arm tells which test the source wrote first: `if (p->RadiusVec != NULL)
   {box} else {sphere}`** (`HitTarget` 36% to 48%). **A PS2 vector local gets a slot only if its
   address escapes (`PQ = Stop - Start; VuVecLengthSqr(&PQ)`)** (`HitTarget`'s frame). **A flags

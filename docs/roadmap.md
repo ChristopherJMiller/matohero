@@ -216,6 +216,15 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      PS2's `PQ`), `ProcessBegin` 58% to 63%, `FindBestTarget` 53% to 57% (the flags word read
      at each test), `SetRadius` raised; the shared blocker is a frame 0x10-0x20 short of the
      PS2's `VuVec` locals (`FindBestTarget`'s `TempRel`, `ProcessBegin`, `Move`).
+     support.cpp (21, ~16 reached): `FindBestSplinePoint` exact (with a **logic fix**: the original
+     returns 1, ours returned whatever `VuVecSplinePointSafe` left in eax), `MoveAlongSpline` 80%
+     to 89%, `VuVecWorldSpaceExtents` 66% to 82%, `GenerateBioSpline` 80% to 89% (the PS2's
+     `ForceOpen`), `GenerateCollSpline` raised; left: a 16-byte `VuVec` copy through a separate
+     destination register (`GenSplineGetPoint`, `FindSplineMtx`, `FindSplineMtx_90`).
+     KdTerrain.cpp (12): both `EllipseCast` and both `BionicleCast` to 98-99%, `RayCast` 20% to
+     48% (the PS2's `NuStack<T,256>` locals: the frame now matches), `GetQuadsInAABB` 51% to 79%,
+     three raised. DynoScene.cpp unchanged: the Dyno pool `new` (7+), `UpdatePlatforms`'s kept
+     `setg al; test al, al`.
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.
