@@ -175,7 +175,9 @@ VuVec Creature::GetFootPos() {
     VuVec v = -TERRCHAR(this).RadiusOffset;
 
     NuVecMtxTransform((NUVEC *)&r, (NUVEC *)&v, (NUMTX *)&TERRCHAR(this).Mtx);
-    return r;
+    VuVec out;
+    out = r;
+    return out;
 }
 
 // FUNCTION: BIONICLE 0x405980
@@ -1892,7 +1894,8 @@ void Creature::UpdateConstraction() {
         DAT_006517c0->m_NewHaloScaleY[0] = CreatureHaloY;
         if (HaloLocator != 0 && use_halo_locator != 0) {
             GetFootMtx(&FootMtx);
-            *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = VuVecMtxTransform(HaloPos, FootMtx);
+            VuVec *halo = (VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3];
+            *halo = VuVecMtxTransform(HaloPos, FootMtx);
         } else {
             *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = GetPos();
         }

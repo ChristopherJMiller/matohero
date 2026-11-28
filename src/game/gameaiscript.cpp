@@ -4310,13 +4310,14 @@ float AIFloat_600a04 = 1.0f;
 // FUNCTION: BIONICLE 0x444620
 GAMEACT(NidhikiGroundedState) {
     Creature *cr;
-    Creature *opponent = NULL;
+    Creature *opponent;
     VuVec vToOpponent;
     int q;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
+    opponent = NULL;
     if (init) {
         q = cr->MaxHealth / 4;
         processor->action_data4 = (float)(((cr->Health - 1 + q) / q - 1) * q);
@@ -4333,10 +4334,10 @@ GAMEACT(NidhikiGroundedState) {
             ai->facepos = &opponent->ApiPos;
         }
         if (opponent != NULL && processor->action_timer <= 0.0f &&
-            NuVecDistSqr(&AI_CREATURE(ai)->ApiPos, &opponent->ApiPos, (NUVEC *)&vToOpponent) < 9.0f) {
+            NuVecDistSqr(&ai->apiobj->pos, &opponent->ApiPos, (NUVEC *)&vToOpponent) < 9.0f) {
             vToOpponent.Normalise();
             const VuVec &n = -TC_ROW(TERRCHAR(cr), 2);
-            if (vToOpponent.z * n.z + vToOpponent.y * n.y + vToOpponent.x * n.x >= NuTrigTable[4096]) {
+            if (vToOpponent.z * n.z + vToOpponent.y * n.y + vToOpponent.x * n.x >= NuTrigTable[12288]) {
                 processor->action_data1 = 1;
             } else {
                 processor->action_data1 = 2;
@@ -4492,9 +4493,7 @@ GAMEACT(FollowSpline3d) {
     Creature *obj;
     int i;
     VuVec vMovePos;
-    VuVec vCurrentPos;
     VuVec vSplinePos;
-    VuVec vMoveDelta;
     float &splineprogress = processor->action_data4;
     BIOSPLINE *spline;
 
@@ -4514,13 +4513,13 @@ GAMEACT(FollowSpline3d) {
         }
     }
     if (spline != NULL) {
-        vCurrentPos = obj->GetFootPos();
+        VuVec vCurrentPos = obj->GetFootPos();
         splineprogress = FindBestSplineKVal3d(spline, &vCurrentPos);
         FindBestSplinePoint(spline, splineprogress, &vSplinePos, 0);
         DrawDebugSphere3(&vSplinePos, 1.0f, 0x8000, 1, 2, 2500.0f);
         splineprogress = MoveAlongSpline(spline, splineprogress, AIFloat_600a04);
         FindBestSplinePoint(spline, splineprogress, &vMovePos, 0);
-        vMovePos = vMovePos - (vMovePos - vCurrentPos).Dot(TERRCHAR(obj)->Upwards) * TERRCHAR(obj)->Upwards;
+        vMovePos -= (vMovePos - vCurrentPos).Dot(TERRCHAR(obj)->Upwards) * TERRCHAR(obj)->Upwards;
         obj->ai_movep.x = vMovePos.x;
         obj->ai_movep.y = vMovePos.y;
         obj->ai_movep.z = vMovePos.z;
@@ -4738,8 +4737,6 @@ GAMEACT(JumpAttack) {
 GAMEACT(VisorakAttackLong) {
     Creature *cr;
     Creature *opponent;
-    VuVec dir;
-    VuVec pos;
     AIPATHINFO pathinfo;
     char *c;
     int i;
@@ -4795,12 +4792,13 @@ GAMEACT(VisorakAttackLong) {
             }
             processor->action_timer = processor->action_data4;
             if (CREATURE_AI(cr)->pathinfo.onpath) {
+                VuVec dir;
                 dir.x = 0.0f;
                 dir.y = 0.0f;
                 dir.z = 1.0f;
                 dir.w = 1.0f;
                 NuVecRotateY((NUVEC *)&dir, (NUVEC *)&dir, (int)(NuRandFloat() * 65536.0f));
-                pos = cr->GetFootPos();
+                VuVec pos = cr->GetFootPos();
                 pos.x = pos.x + dir.x;
                 pos.z = pos.z + dir.z;
                 pathinfo = CREATURE_AI(cr)->pathinfo;
@@ -4949,7 +4947,8 @@ GAMEACT(VisorakLaunch) {
         cr->JumpFlag = 1;
         cr->JumpTime = Game.LevelTime + 0.5f;
         if (ai->locator != NULL) {
-            tc->Velocity = (VuVec((float *)&ai->locator->pos) - TC_ROW(tc, 3)) * AIFloat_6009fc;
+            VuVec locpos((float *)&ai->locator->pos);
+            tc->Velocity = (locpos - TC_ROW(tc, 3)) * AIFloat_6009fc;
         }
     }
     result = 0;
@@ -5296,9 +5295,8 @@ GAMEACT(FollowSpline) {
     unsigned char &splineix = processor->action_data1;
     float &range = processor->action_data4;
     float &search = processor->action_data5;
-    VuVec pos;
     VuVec pnt;
-    VuVec dv;
+    VuVec pos;
     char *c;
     char *name;
     int i;
@@ -5331,12 +5329,7 @@ GAMEACT(FollowSpline) {
         }
         name = (char *)processor->action_data3;
         pos = cr->GetFootPos();
-        pos.x = pos.x - ((BIOSPLINE *)cr->aispline)->Points[splineix].x;
-        pos.y = pos.y - ((BIOSPLINE *)cr->aispline)->Points[splineix].y;
-        pos.z = pos.z - ((BIOSPLINE *)cr->aispline)->Points[splineix].z;
-        dv.x = pos.x;
-        dv.y = pos.y;
-        dv.z = pos.z;
+        pos = pos - ((BIOSPLINE *)cr->aispline)->Points[splineix];
         if (pos.x * pos.x + pos.y * pos.y + pos.z * pos.z < range * range) {
             splineix++;
             if (splineix >= ((BIOSPLINE *)cr->aispline)->NumPoints) {

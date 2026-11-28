@@ -117,19 +117,22 @@ void BoxGeom::UpdateMinMax() {
 // FUNCTION: BIONICLE 0x59fc40
 VuVec BoxGeom::SupportPoint(VuVec &v) {
     VuMtx *T = Transform;
-    VuVec V;
-    NuVecInvMtxRotate((NUVEC *)&V, (NUVEC *)&v, (NUMTX *)T);
-    float ez = V.z < 0.0f ? -Extents.z : Extents.z;
-    float ey = V.y < 0.0f ? -Extents.y : Extents.y;
-    float ex = V.x < 0.0f ? -Extents.x : Extents.x;
-    float px = ey * T->m[1][0] + ez * T->m[2][0] + ex * T->m[0][0];
-    float py = ex * T->m[0][1] + ey * T->m[1][1] + ez * T->m[2][1];
-    float pz = ex * T->m[0][2] + ey * T->m[1][2] + ez * T->m[2][2];
+    float px, py, pz;
+    {
+        VuVec V;
+        NuVecInvMtxRotate((NUVEC *)&V, (NUVEC *)&v, (NUMTX *)T);
+        float ez = V.z < 0.0f ? -Extents.z : Extents.z;
+        float ey = V.y < 0.0f ? -Extents.y : Extents.y;
+        float ex = V.x < 0.0f ? -Extents.x : Extents.x;
+        px = ey * T->m[1][0] + ez * T->m[2][0] + ex * T->m[0][0];
+        py = ex * T->m[0][1] + ey * T->m[1][1] + ez * T->m[2][1];
+        pz = ex * T->m[0][2] + ey * T->m[1][2] + ez * T->m[2][2];
+    }
     VuVec P;
     P.x = px;
     P.y = py;
     P.z = pz;
-    return *(VuVec *)&T->m[3][0] + P;
+    return P.AddFwd(*(VuVec *)&T->m[3][0]);
 }
 
 // FUNCTION: BIONICLE 0x59f4d0

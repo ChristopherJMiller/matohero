@@ -2212,9 +2212,9 @@ void NewStatusAchievements::ProcessWibble() {
             Z = &GridMtx[i][j].m[3][2];
             VelZ = &GridVelZ[i][j];
             *Z = FRAMETIME * *VelZ + *Z;
-            if (*Z > MAXWIBBLEVAL) {
+            if (GridMtx[i][j].m[3][2] > MAXWIBBLEVAL) {
                 *Z = MAXWIBBLEVAL;
-            } else if (-MAXWIBBLEVAL > *Z) {
+            } else if (-MAXWIBBLEVAL > GridMtx[i][j].m[3][2]) {
                 *Z = -MAXWIBBLEVAL;
             }
             *VelZ = (((FORCEVALA * *Z * FRAMETIME) * 30.0f) * FRAMETIME) * 30.0f + *VelZ;
