@@ -235,6 +235,19 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A lerp `A * (1 - t) + B * t` in a by-value `VuVec` function is `VuVec sd; VuVec sc =
+  ScaleFwd(1.0f - t, A); sd = ScaleFwd(t, B); pnts[n] = sc.AddFwd(sd);`: nesting
+  `X.AddFwd(ScaleFwd(..))` evaluates the right operand first, and the declaration order sets
+  the two slots** (`BezierLinePos` 25% to 97%, with the PS2's `pnts[6]`). **A previous/current
+  pair over two buffers is one toggle, `a ^= 1;` at the loop top and `pnts[a ^ 1]` for the
+  previous** (`DrawBezierSpline` 30% to 79%). **A list unlink/insert matches through a pointer
+  to the list (`GameProgressList *List = &CriticalProgressList`), as the original's inline list
+  methods take `this`, with each `if (x != NULL) {..} else {head/tail = ..}` non-null first**
+  (`SortProgressList` 58% to 90%). **An unused `VuVec` local can give the aligned prologue but
+  never adds frame bytes** (`ProcessPuzzles` against `CollideWithContextCamera`).
+- **A virtual call's result read through `[eax+k]` right after `call [vtable+N]` where ours
+  reads a pointer local nothing sets is a missing call: compiler warning C4700 finds these**
+  (`ProcessShootable`: `Pos = Obj->GetPosition()`, slot 0x3c; `tools/warnscan.py`).
 - **`(cr = AI_CREATURE(ai)) != NULL` in an `&&` chain puts `cr` straight in its callee-saved
   register; the original's temporary-register form is `AI_CREATURE(ai) != NULL` in the test and
   `cr = AI_CREATURE(ai);` first in the block** (`Condition_CSLocatorDist`, `Action_SetMinHealth`,

@@ -92,6 +92,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      logic bugs came from comparing shapes.
    - `tools/callsets.py` (functions calling a different set of functions than the original):
      mostly tail merging or one-sided inlining, occasionally a wrong callee.
+   - `tools/warnscan.py` (new 2026-11-28: compiles every source into scratch and lists C4700,
+     a local read before any assignment; `--all` adds unreachable code, missing returns and
+     no-effect operators): its first run found `ProcessShootable`'s unset `Pos` (fixed) and four
+     more: `SetForceShieldInvisible`'s `unset` (deliberate), `GuiGame.cpp` `NewUnlock` (1955),
+     `col` (3879), `LoadingScreen.cpp` `WindowsClosed` (3563); plus a C4805 bool/int `!=` at
+     `GuiGame.cpp` 7275. Check each against the original. Rerun it after each batch of merges.
    - File deep dives into the files no pass had covered: DynoSDK (`DynoScene`, `KdTerrain`,
      `BoxGeom`, `ConvexMesh`: `DynoScene::SphereCast` exact, three raised; the Dyno pool `new`
      blocks most) and `WeaponManager`/`nurndrstencil`/`radarmap` (`GetFreeBullet`,
@@ -175,6 +181,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `ProcessShootable`'s wobble loop read an uninitialised `NUVEC *Pos`; the original calls
      `Obj->GetPosition()` (vtable +0x3c) first (64.1% to 64.7%). A C4700 scan of every source
      (below) found four more uninitialised reads to check.
+     edspline.cpp (11): `SelectSpline` exact, `BezierLinePos` 25% to 97% (the PS2's `pnts[6]`;
+     each lerp `VuVec sd; VuVec sc = ScaleFwd(1.0f - t, A); sd = ScaleFwd(t, B); pnts[n] =
+     sc.AddFwd(sd);`), `DrawBezierSpline` 30% to 79% (one `a ^= 1` toggle, previous `pnts[a ^
+     1]`), three raised; left: `DrawBezierLine`'s last three sums are out-of-line
+     `VuVec::operator+` calls in the original (ours inlines them), `Process` register ranks.
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.
