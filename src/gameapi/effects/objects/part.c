@@ -568,15 +568,15 @@ void UpdatePartEmits(float frametime) {
 
     setswitchptr = -1;
     for (i = 0; i < MAX_PART_EMITS; i++) {
-        pe = &part_emits[i];
-        if (part_page_on[pe->pageid] == 0 || pe->type == -1) {
+        if (part_page_on[part_emits[i].pageid] == 0 || part_emits[i].type == -1) {
             continue;
         }
-        pt = &part_types[pe->type];
+        pt = &part_types[part_emits[i].type];
         if (pt->object[0] == -1) {
             continue;
         }
         emitival = 1.0f / pt->persec;
+        pe = &part_emits[i];
         if (pe->trigger_type == 1 && pe->active != 2) {
             if (pe->trigger_id != -1) {
                 switch (object_switches[pe->trigger_id]) {

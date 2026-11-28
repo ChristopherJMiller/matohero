@@ -256,16 +256,16 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
     case 1:
         return false;
     case 2: {
-        VuVec dir;
+        VuVec dir = SubFwd(yBuf[1], yBuf[0]);
         int axis;
         VuMtx rot_mat;
         VuVec Quart;
+        VuVec Temp;
         VuVec aux1;
         VuVec aux2;
         VuVec aux3;
         VuVec vNeg;
 
-        dir = yBuf[1] - yBuf[0];
         NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
         dir.w = 1.0f;
         axis = SmallestAxis(dir);
@@ -285,8 +285,10 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
             axisVec.w = 1.0f;
             NuVecCross((NUVEC *)&aux1, (NUVEC *)&dir, (NUVEC *)&axisVec);
         }
-        NuVecMtxTransform((NUVEC *)&aux2, (NUVEC *)&aux1, (NUMTX *)&rot_mat);
-        NuVecMtxTransform((NUVEC *)&aux3, (NUVEC *)&aux2, (NUMTX *)&rot_mat);
+        NuVecMtxTransform((NUVEC *)&Temp, (NUVEC *)&aux1, (NUMTX *)&rot_mat);
+        aux2 = Temp;
+        NuVecMtxTransform((NUVEC *)&Temp, (NUVEC *)&aux2, (NUMTX *)&rot_mat);
+        aux3 = Temp;
         pBuf[2] = a.SupportPoint(aux1);
         vNeg = -aux1;
         qBuf[2] = b.SupportPoint(vNeg);
@@ -315,13 +317,11 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
         break;
     }
     case 3: {
-        VuVec v1;
-        VuVec v2;
+        VuVec v1 = SubFwd(yBuf[1], yBuf[0]);
+        VuVec v2 = SubFwd(yBuf[2], yBuf[0]);
         VuVec vv;
         VuVec vNeg;
 
-        v1 = yBuf[1] - yBuf[0];
-        v2 = yBuf[2] - yBuf[0];
         NuVecCross((NUVEC *)&vv, (NUVEC *)&v1, (NUVEC *)&v2);
         pBuf[3] = a.SupportPoint(vv);
         vNeg = -vv;
