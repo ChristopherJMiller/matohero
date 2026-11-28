@@ -194,3 +194,6 @@ per run, against a 2.5-minute rerun per stall. Compare t140 with a base capture'
 **A level frame that darkens to a red-brown tint after t125 with full health is a one-off.** On
 2026-11-28 one run's t135/t140 dropped to 0.159/0.087 (the same scene, tinted) while no newly
 hooked function had been called; the rerun held ~0.207 to t140. Rerun before suspecting code.
+It happened again later that day, again with none of the new functions called and the rerun
+clean; both times the boot was fast (t90 ~0.12), so the level had run longer by t140: likely a
+timed in-game overlay.

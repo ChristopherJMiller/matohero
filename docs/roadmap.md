@@ -104,7 +104,18 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
    - `tools/frames.py` (new 2026-11-28: functions whose prologue frame differs in size from the
      original's, ranked by unmatched bytes): 166 functions holding 99.6 KB; deltas of ±0x10 (48:
      a missing or extra 16-byte temporary or PS2 vector local) and ±4 (59: a scalar). A frame
-     pass over its top entries is the next lever for the large functions.
+     pass over its top entries is the next lever for the large functions. First pass
+     (2026-11-28): gameapi/nu2api (~20 of 106 worked): frames matched in
+     `GetManifoldTriangleBox`, `GetManifoldBoxBox`, `DynoTri::SphereCast`, nine raised
+     (`Island::Sweep` 30% to 44%, `IntersectBoxBox` 31% to 45%, `GetManifoldBoxSphere` 35% to
+     52%, `DynoTri::SqrDistance` 27% to 43%); **logic fix** in `ClipFeatures` (the two-point
+     contact offset scales `Normal`, as the original's `mov ecx, edi`, not the negated copy);
+     `NegFwd` and `FabsBits` are file statics that could move into VuVec.h. src/game (~50 of 60
+     looked at): `xShootableCollRadiusVec` exact, `Creature::GetFootMtx` 32% to 93% (a by-value
+     return built in place: `((VuVec *)&Mtx->m[3][0])->VuVec::VuVec(GetFootPos());`, also
+     `ProcessBegin`, `UpdateTerrChar`), `CShopRoom::Initialise` 58% to 82%,
+     `Action_VisorakAttackLong` 67% to 88%. Left: the ~85 gameapi/nu2api entries below the
+     DynoSDK ones, and dead-looking locals the original keeps (`FindShootable`).
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`

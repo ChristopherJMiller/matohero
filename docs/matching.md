@@ -235,6 +235,17 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A frame too small by 0x10s in vector code: the original computes each `a - b`, `a + b`, `-a`,
+  `s * v` as a by-value temporary; write them as `VuVec T = SubFwd(a, b);` (declared with the
+  initialiser: one hop, against two for an assignment) and keep the PS2's separate locals
+  (`ap`, `bp`, `cp`)** (`GetManifoldBoxBox` frame 0x1a4 to 0x1e4, 22% to 30%;
+  `DynoTri::SqrDistance` 27% to 43%). **The PS2's inline fabs is `*(int *)&r = *(int *)&f &
+  0x7fffffff` through a result local** (`IntersectBoxBox` 31% to 45%). **A by-value return the
+  original builds straight into a matrix row (no frame) is
+  `((VuVec *)&Mtx->m[3][0])->VuVec::VuVec(f());`; placement new adds a null check**
+  (`Creature::GetFootMtx` 32% to 93%). **A one-use masked flag in a local costs a frame slot:
+  test the expression where it's used** (`Action_VisorakAttackLong` 67% to 88%). **Check local
+  array sizes against the PS2's list** (`Action_StrafeAttack`: `buf[5]`, not `buf[20]`).
 - **An arg-max loop starts at -FLT_MAX with `if (x > Max)`, not at a threshold** (`BoxGeom::SupportFeature`,
   a logic fix: read the constant the original loads at entry). **MSVC flips the operands of the
   y and z lanes of a by-value `a + b` relative to x: to get all three lanes in one order, write
