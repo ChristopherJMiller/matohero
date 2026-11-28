@@ -101,6 +101,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `LevelCharacterTypeID`, `EmitVertexInput`, `Action_SetForceShieldInvisible`, whose
      uninitialised `cr` the original really reads); 65-85% (60) made three exact
      (`Profile::UpdateState`, `GetCheckpointInitialMasks`, `VuVecRotate`).
+   - Frame-size differences (`sub esp, N` against the original's; 184 near-misses, a scan in
+     the log's method): 14 of the top 60 worked, two effective (`Action_VisorakLaunch`,
+     `Creature::UpdateConstraction`), seven raised; the size pointed at the cause in 9 of 14
+     (a by-value `VuVec` temporary, a pointer cached across a call, a register-pressure spill);
+     a logic fix: `Action_NidhikiGroundedState`'s threshold is `NuTrigTable[12288]`, ours had
+     `[4096]`.
    - Near-misses with at most 6 real differences that no pass has named: 32 worked, 1 exact
      (`Condition_DidContactDamage`), a logic fix (`fnGUIWindowVAlign` read `ah[0]` for the
      bottom/centre arms, the original `ah[1]`); the rest are the families in item 3.

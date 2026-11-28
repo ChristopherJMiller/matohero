@@ -235,6 +235,17 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`VuVec x = f();` at the declaration passes `&x` as the hidden return slot; `x = f();` goes
+  through a temporary (+0x10)** (`Action_FollowSpline3d`, `Action_VisorakAttackLong`); the
+  converse also occurs (`Action_FollowSpline`). **An unnamed `VuVec(float *)` temporary in an
+  expression gets its own slots; naming it as a block local (`VuVec locpos(p);`, the PS2's
+  name) removed 0x10** (`Action_VisorakLaunch` 80% to effective). **A destination computed
+  before a call and kept in a register: `VuVec *p = ...; *p = F();`**
+  (`Creature::UpdateConstraction` 86% to effective). **`x = x - y` on a `VuVec` is the inlined
+  `operator-` with a temporary and a copy back; per-component subtraction isn't**
+  (`Action_FollowSpline` 85% to 96%). **`Creature *opp = NULL;` at the declaration costs
+  registers; assign it after the early return** (`Action_NidhikiGroundedState`).
+  **`&ai->apiobj->pos` is `apiobj+0x14`; `AI_CREATURE(ai)->ApiPos` goes through `objptr`.**
 - **A frame 4 bytes too big with an array shifted 4 bytes means wrong array sizes**
   (`NUWCHAR sep[6]; NUWCHAR key[64]`, not `[4]`/`[68]`: the three `GUI_Get*Key` exact). **An
   uninitialised local the original reads (a stack slot loaded on the failure path): `Creature
