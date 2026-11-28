@@ -876,7 +876,10 @@ void fnCharAttribWeaponMuzzleFade(NUFPAR *fp) {
         if (*fp->wbuff != '\0') {
             Val = NuAToF(fp->wbuff);
         }
-        d = Val <= 0.0f ? 0.001f : Val;
+        d = Val;
+        if (Val <= 0.0f) {
+            d = 0.001f;
+        }
         CHARWEAP(CurrentWeaponIndx).MuzzleFadeScale = 1.0f / d;
     }
 }
