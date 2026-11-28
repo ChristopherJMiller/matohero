@@ -6123,16 +6123,10 @@ GAMEACT(RoodakaMove) {
     Creature *cr;
     int i;
     char *c;
-    unsigned char &iFlags = processor->action_data2;
-    float &fSplinePos = processor->action_data4;
-    float &fJumpDelayInit = processor->action_pos.x;
-    float &fJumpDelay = processor->action_pos.y;
-    float &fJumpTime = processor->action_pos.z;
     float fSplineSize;
     float fLeftDistSq;
     float fRightDistSq;
     float fCurrentDistSq;
-    VuVec vTargetPos;
     VuVec *vMove;
     float t;
     float inv;
@@ -6140,6 +6134,11 @@ GAMEACT(RoodakaMove) {
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
+    unsigned char &iFlags = processor->action_data2;
+    float &fSplinePos = processor->action_data4;
+    float &fJumpDelayInit = processor->action_pos.x;
+    float &fJumpDelay = processor->action_pos.y;
+    float &fJumpTime = processor->action_pos.z;
     if (init) {
         iFlags = 0;
         fJumpDelayInit = 0.0f;
@@ -6151,17 +6150,18 @@ GAMEACT(RoodakaMove) {
             c = NuStrIStr(params[i], "spline=");
             if (c != NULL) {
                 // STRING: BIONICLE 0x5cc404
-                ((GameAI *)DAT_0064dc80)->GetAllSplinePaths(c + 1 + NuStrLen("spline"), (BIOSPLINE **)&processor->action_data3, 1);
+                char *nm = c + NuStrLen("spline") + 1;
+                ((GameAI *)DAT_0064dc80)->GetAllSplinePaths(nm, (BIOSPLINE **)&processor->action_data3, 1);
             } else {
                 // STRING: BIONICLE 0x5cc3f8
                 c = NuStrIStr(params[i], "jumpdelay");
                 if (c != NULL) {
-                    fJumpDelay = fJumpDelayInit = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("jumpdelay"));
+                    fJumpDelayInit = fJumpDelay = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("jumpdelay") + 1);
                 } else {
                     // STRING: BIONICLE 0x5cc3ec
                     c = NuStrIStr(params[i], "jumptime");
                     if (c != NULL) {
-                        fJumpTime = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("jumptime"));
+                        fJumpTime = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("jumptime") + 1);
                     } else {
                         // STRING: BIONICLE 0x5cc3e4
                         if (NuStrICmp(params[i], "topjump") == 0) {
@@ -6227,15 +6227,15 @@ GAMEACT(RoodakaMove) {
                 if (t == 0.0f) {
                     t = 1.0f;
                 }
-                inv = 1.0f / t;
-                TERRCHAR(cr)->Velocity.x = inv * TERRCHAR(cr)->Velocity.x;
-                TERRCHAR(cr)->Velocity.y = inv * TERRCHAR(cr)->Velocity.y - t * cr->AIGravityAccel * 0.5f;
-                TERRCHAR(cr)->Velocity.z = inv * TERRCHAR(cr)->Velocity.z;
+                TERRCHAR(cr)->Velocity.x = 1.0f / t * TERRCHAR(cr)->Velocity.x;
+                TERRCHAR(cr)->Velocity.y = 1.0f / t * TERRCHAR(cr)->Velocity.y - t * cr->AIGravityAccel * 0.5f;
+                TERRCHAR(cr)->Velocity.z = 1.0f / t * TERRCHAR(cr)->Velocity.z;
                 if (FloorF(fSplinePos + 0.5f) + 0.1f >= SPLINE->NumPoints) {
-                    TERRCHAR(cr)->Velocity.x = 0.0f;
-                    TERRCHAR(cr)->Velocity.y = 0.0f;
-                    TERRCHAR(cr)->Velocity.z = 0.0f;
-                    TERRCHAR(cr)->Velocity.w = 1.0f;
+                    VuVec *pv = &TERRCHAR(cr)->Velocity;
+                    pv->x = 0.0f;
+                    pv->y = 0.0f;
+                    pv->z = 0.0f;
+                    pv->w = 1.0f;
                     AIScriptSetStateByName(processor, "GetInPosition");
                     return 1;
                 }
@@ -6258,10 +6258,12 @@ GAMEACT(RoodakaMove) {
         if (fJumpDelay != 0.0f) {
             return 0;
         }
+        VuVec vTargetPos;
         FindBestSplinePoint(SPLINE, fSplinePos, &vTargetPos, 0);
-        ai->movep.x = vTargetPos.x;
-        ai->movep.y = vTargetPos.y;
-        ai->movep.z = vTargetPos.z;
+        NUVEC *pm = &ai->movep;
+        pm->x = vTargetPos.x;
+        pm->y = vTargetPos.y;
+        pm->z = vTargetPos.z;
         return 0;
     }
     if (iFlags & 0x10) {
@@ -6278,7 +6280,7 @@ GAMEACT(RoodakaMove) {
         }
         cr->RequestSpecialAnim("lighthouse_jump", "attack", 0.5f, 5.0f);
         fSplinePos = FindBestSplineKVal3d(SPLINE, &vCurrentPos);
-        if (0.9f <= fSplinePos) {
+        if (fSplinePos >= 0.9f) {
             TERRCHAR(cr)->Velocity.x = 0.0f;
             TERRCHAR(cr)->Velocity.y = 0.0f;
             TERRCHAR(cr)->Velocity.z = 0.0f;
@@ -6287,6 +6289,7 @@ GAMEACT(RoodakaMove) {
         return 0;
     }
     if (iFlags & 0x20) {
+        VuVec vTargetPos;
         if (init) {
             FindBestSplinePoint(SPLINE, fSplineSize, &vTargetPos, 0);
             TERRCHAR(cr)->SetPos(vTargetPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
@@ -6314,7 +6317,7 @@ GAMEACT(RoodakaMove) {
         VuVec vLeft;
         VuVec vRight;
 
-        vTargetPos = ((Creature *)((char *)DAT_00652cbc + 0x10))->GetFootPos();
+        VuVec vPlayerPos = ((Creature *)((char *)DAT_00652cbc + 0x10))->GetFootPos();
         fSplinePos = FindBestSplineKVal3d(SPLINE, &vCurrentPos);
         FindBestSplinePoint(SPLINE, fSplinePos, &vCurrentPos, 0);
         DrawDebugSphere3(&vCurrentPos, 1.0f, 0xff, 0, 2, 2500.0f);
@@ -6322,13 +6325,13 @@ GAMEACT(RoodakaMove) {
         DrawDebugSphere3(&vLeft, 1.0f, 0xff, 0, 2, 2500.0f);
         FindBestSplinePoint(SPLINE, fSplinePos + 0.2f, &vRight, 0);
         DrawDebugSphere3(&vRight, 1.0f, 0xff, 0, 2, 2500.0f);
-        fCurrentDistSq = VuVecDistSqr(&vTargetPos, &vCurrentPos);
-        fLeftDistSq = VuVecDistSqr(&vTargetPos, &vLeft) - fCurrentDistSq;
-        fRightDistSq = VuVecDistSqr(&vTargetPos, &vRight) - fCurrentDistSq;
+        fCurrentDistSq = VuVecDistSqr(&vPlayerPos, &vCurrentPos);
+        fLeftDistSq = VuVecDistSqr(&vPlayerPos, &vLeft) - fCurrentDistSq;
+        fRightDistSq = VuVecDistSqr(&vPlayerPos, &vRight) - fCurrentDistSq;
         cr->CPad.strafe = 0;
-        if (fRightDistSq > fLeftDistSq && fRightDistSq > 0.01f) {
+        if (fRightDistSq > fLeftDistSq && fRightDistSq > 0.010000001f) {
             vMove = &vRight;
-        } else if (fLeftDistSq > fRightDistSq && fLeftDistSq > 0.01f) {
+        } else if (fLeftDistSq > fRightDistSq && fLeftDistSq > 0.010000001f) {
             vMove = &vLeft;
         } else {
             vMove = NULL;

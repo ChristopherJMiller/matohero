@@ -957,7 +957,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 } else {
                 check_resume:
                     float resumeRange = 0.0f;
-                    if (aicreat != NULL && aicreat->set != 0) {
+                    if (aicreat != NULL && aicreat->set > 0) {
                         resumeRange = SetResumeRange(this, aicreat->set);
                     }
                     if (d2 > cr->cdata->SUSPENDDIST2SQR && d2 > resumeRange * resumeRange) {
@@ -968,12 +968,10 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 clipremove = 1;
             }
         }
-        if (aicreat == NULL || aicreat->activate_type == 0) {
-            if (clipremove) {
-                remove = 1;
-            }
-        } else {
+        if (aicreat != NULL && aicreat->activate_type > 0) {
             clipremove = 0;
+        } else if (clipremove) {
+            remove = 1;
         }
         if ((cr->Set > 0 && !SetIsActive(this, cr->Set)) || remove) {
             if (cinfo != NULL) {
@@ -1068,8 +1066,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
                     VuVec vPos3;
                     vPos3 = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
-                    vMax.Set(r, r, r);
-                    vMin.Set(-r, -r, -r);
+                    vMax = VuVec(r, r, r);
+                    vMin = VuVec(-r, -r, -r);
                     Mtx.m[0][0] = 1.0f;
                     Mtx.m[0][1] = 0.0f;
                     Mtx.m[0][2] = 0.0f;
