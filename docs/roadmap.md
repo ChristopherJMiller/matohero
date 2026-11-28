@@ -262,6 +262,13 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      folded `NuMtxCopy` call), `VFX_Render` 35% to 39%, two raised; `reccmp --verbose` on
      0x531770 prints `VuMtxSetRotateZ` (an inline static with its own symbol): read the
      report's `diff` field instead.
+     nurndr.c/nurndrstencil.cpp/radarmap.cpp/debug.cpp (23, ~15 reached): `NuRndrBloom`
+     effective (the `!= 0` arm first; `!(fa < 1.0f)`; the material global stored after both
+     arms), `NuRndrGScnObjClipFlag` 50% to 60% (the inlined fill-state helper reads the
+     material through a pointer; `NuRndrBurstObjEnd` keeps a by-value copy of the helper);
+     left: slot order of float temporaries (`drawSegment`, `NuHGobjRndrMtxDwa`: a 25-variant
+     search over declaration orders found nothing), constant scheduling (`NuRndrEndScene`,
+     `NuRndrInitDefaults`), frames missing an aggregate (`PCStencilCylinder`, `PCStencilEllipsoid`).
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.

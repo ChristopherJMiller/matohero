@@ -83,7 +83,9 @@ their worker on 2026-11-26). Wait on the PID you started (`wait $!`, or `while k
 Better still, don't start background jobs at all: run long commands in the foreground. Two
 background `ls ... | head` pipes hung for an hour in workers' shells on 2026-11-27 (`ls` is
 aliased to `eza` here, and its stdin was the harness's socket); use `command ls` or `find`
-in scripts.
+in scripts. A command that runs past the shell's default two minutes is moved to the background
+by the harness (a 25-variant search script on 2026-11-28, about 8 s a variant): give a long
+foreground command an explicit timeout of up to 10 minutes, or split it into runs that fit.
 
 Run your own scripts under a memory cap, in a subshell:
 `(ulimit -v 4000000; .venv/bin/python3 - <<'EOF' … EOF)`. A worker's inline analysis script
