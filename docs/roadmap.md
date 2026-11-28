@@ -124,7 +124,8 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      with swapped constant arguments (`edpartSoundsMenu`'s `push 250; push 300`) counted as
      matched before its fix. A scan of all 194 reccmp-effective entries finds no other permuted
      constant arguments (register arguments can't be checked this way). pushdiff lists such
-     calls, effective or not; making progress.py reject them is a counting change (asked Chris).
+     calls, effective or not. **Decided by Chris (2026-11-28):** progress.py no longer counts a
+     reccmp effective match with permuted constant arguments (`pushdiff.permuted_arguments`).
    - File deep dives into the files no pass had covered: DynoSDK (`DynoScene`, `KdTerrain`,
      `BoxGeom`, `ConvexMesh`: `DynoScene::SphereCast` exact, three raised; the Dyno pool `new`
      blocks most) and `WeaponManager`/`nurndrstencil`/`radarmap` (`GetFreeBullet`,
@@ -185,8 +186,9 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      89%); by-value `GetFootPos`/`GetPos` returns into members remain the shared blocker.
      player.cpp (27, ~13 reached): `FaceInfo::stateHurt` exact, `ProcessZoom` 95% to 99.4%
      (its last difference is `NormaliseRow`: both player.cpp and jiggy.cpp carry the 0x48e960
-     marker; the original's copy lies in player.cpp's range, so jiggy.cpp's marker should go:
-     a worker's edit to jiggy.cpp was blocked by the permission system, so it waits for Chris),
+     marker; the original's copy lies in player.cpp's range: **moved there with Chris's
+     approval on 2026-11-28**, `ProcessZoom` exact; jiggy.cpp's calls now reach its unmarked
+     copy, which regress counts as a folded-callee naming artifact),
      `DropLegoPickups` 57% to 63%; `ProcessHealthPulse`, `ProcessWeapons`, `IsHUDRequired`,
      `OnDeath` differ in where a shared tail is laid out.
      gameaiscript.cpp (55, the top ~30 reached): `Action_SetBossCreature`,

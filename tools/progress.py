@@ -78,6 +78,7 @@ def main():
     # (tools/offsetmatch.py) counts as effective.
     import offsetmatch
     identical = offsetmatch.find(REPORT)
+    import pushdiff
     status = {}
     for e in entries:
         a = int(e["address"], 16)
@@ -87,7 +88,10 @@ def main():
             status[a] = "stub"
         elif e["matching"] == 1.0:
             status[a] = "exact"
-        elif e.get("effective") or e["address"] in identical:
+        elif (e.get("effective") and not pushdiff.permuted_arguments(e)) or e["address"] in identical:
+            # reccmp's effective match accepts relocated pushes; a call with its constant
+            # arguments in another order behaves differently, so it doesn't count
+            # (tools/pushdiff.py, approved by Chris on 2026-11-28).
             status[a] = "effective"
         else:
             status[a] = "partial"

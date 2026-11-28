@@ -27,7 +27,6 @@ static int UPDATEFREECOUNT;
 
 /* A row of a matrix, normalised (the PS2's inline VuMtx method; one copy in the exe, the
  * vector in both esi and eax). */
-// FUNCTION: BIONICLE 0x48e960
 static void NormaliseRow(VuVec *dst, VuVec *src) {
     NuVecNorm((NUVEC *)dst, (NUVEC *)src);
     dst->w = 1.0f;

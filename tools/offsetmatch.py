@@ -214,10 +214,12 @@ def pairs(entry):
     return out
 
 
-def only_naming_artifacts(old_entry, new_entry):
+def only_naming_artifacts(old_entry, new_entry, callees=None):
     """True when every instruction that differs in new_entry but didn't in old_entry is a
-    named_constant: a score drop from a data-layout shift in our build, not a code change
-    (tools/regress.py)."""
+    named_constant, or (given a FoldedCallees) a call to our copy of a function the original's
+    linker folded: a score drop from a data-layout shift or a marker moving between two folded
+    copies in our build, not a code change (tools/regress.py; `NormaliseRow`'s marker moving to
+    player.cpp left jiggy.cpp's calls unnamed)."""
     old = {oa for oa, _, _, _ in pairs(old_entry or {})}
     orig_img, ours_img = Image(ORIG), Image(RECOMP)
     fresh = [p for p in pairs(new_entry) if p[0] not in old]
@@ -227,9 +229,27 @@ def only_naming_artifacts(old_entry, new_entry):
         if ra is None or not (oa.startswith("0x") and ra.startswith("0x")):
             return False
         oi, ri = decode(orig_img, int(oa, 16)), decode(ours_img, int(ra, 16))
-        if oi is None or ri is None or not named_constant(oi, ri, otext, rtext):
+        if oi is None or ri is None:
             return False
+        if named_constant(oi, ri, otext, rtext):
+            continue
+        ob, rb = bytes(oi.bytes), bytes(ri.bytes)
+        if (callees is not None and oi.mnemonic == ri.mnemonic == "call" and oi.size == ri.size == 5
+                and ob[0] == rb[0] == 0xe8):
+            t_o = oi.address + 5 + struct.unpack_from("<i", ob, 1)[0]
+            t_r = ri.address + 5 + struct.unpack_from("<i", rb, 1)[0]
+            if callees.same_target(t_o, t_r) or callees.equal(t_o, t_r):
+                continue
+        return False
     return True
+
+
+def folded_callees(report):
+    """A FoldedCallees for the build next to report (for only_naming_artifacts)."""
+    entries = json.load(open(report))["data"]
+    gvars = variables()
+    orig_img, ours_img = Image(ORIG), Image(RECOMP)
+    return FoldedCallees(orig_img, ours_img, gvars, extents(gvars), folded_functions(orig_img, ours_img), entries)
 
 
 def extents(gvars):

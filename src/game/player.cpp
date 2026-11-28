@@ -3687,6 +3687,7 @@ extern float DAT_00652cc0;
 
 /* A matrix row, normalised (PS2: inline VuMtx method; the exe has one copy, 0x48e960, taking
  * the vector in both esi and eax like jiggy.cpp's). */
+// FUNCTION: BIONICLE 0x48e960
 static void NormaliseRow(VuVec *dst, VuVec *src) {
     NuVecNorm((NUVEC *)dst, (NUVEC *)src);
     dst->w = 1.0f;

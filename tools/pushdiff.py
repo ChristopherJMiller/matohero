@@ -69,6 +69,24 @@ def kind(push):
     return ("mem" if "ptr [" in push else "reg", None)
 
 
+def permuted_arguments(entry):
+    """True when some call has the original's constant arguments in another order: reccmp's
+    effective match accepts relocated pushes, so a call with swapped arguments
+    (`edpartSoundsMenu`'s width and height) would count as matched (tools/progress.py;
+    approved by Chris on 2026-11-28)."""
+    if not entry.get("diff"):
+        return False
+    orig, ours = sequences(entry["diff"])
+    co, cr = calls(orig), calls(ours)
+    for callee in set(co) & set(cr):
+        for a, b in zip(co[callee], cr[callee]):
+            ca = [kind(p) for p in a if kind(p)[0] in ("imm", "str")]
+            cb = [kind(p) for p in b if kind(p)[0] in ("imm", "str")]
+            if len(a) == len(b) and ca != cb and sorted(map(str, ca)) == sorted(map(str, cb)):
+                return True
+    return False
+
+
 def show(k):
     if k[0] == "imm":
         return hex(k[1]) if k[1] > 0xffff else str(k[1])
