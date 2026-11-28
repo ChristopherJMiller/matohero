@@ -235,6 +235,14 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **In a callback with no other locals, a slider pointer initialised at the top
+  (`EDUIITEM_SLIDER *sl = (EDUIITEM_SLIDER *)item;`) makes the `item` slot reusable for the
+  `(float)(int)` temporaries; the cast at each use doesn't** (`cbPtlChangeY`/`Z` 49%/62% to exact).
+  **A uint-to-float fixup (`jge`; `fadd [2^32]`) in ours where the original has none: cast the
+  field to `(int)` before the shifts** (`cbEdFogColourMenu` 61% to exact). **`fadd qword [0.5]`
+  is `+ 0.5` (a double)** (`eduicbProcessTexturePick`). **`MAX(0.0f, v)` can match where an
+  if/else with `0.0f` stores doesn't** (`eduicbProcessColourPick` 93% to 98%; not in
+  `eduicbProcessGreyPick`).
 - **A local copy of a parameter (`which = (int)param`) blocks reuse of its dead slot; writing the
   parameter at every use frees it** (`GUI_DrawCannister` 72% to exact). The converse when a global
   is tested first: a copy at the top (`EDUIITEM *it = item;`) lets an inlined helper's temporary

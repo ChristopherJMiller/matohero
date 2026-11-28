@@ -259,7 +259,10 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `AiLocatorGroupSys::GetLocatorGroupId`, `VuVecWorldSpaceExtents`, `GUI_DrawCannister`,
    `edptlChangeRepeatBox`); the rest are the known families, plus the Dyno pool `new`
    (`CreateBox`/`CreateSphere`/`CreateEllipseY` ~70%: the original keeps the free-list head and
-   the result both in eax).
+   the result both in eax). Editor slider/pick callbacks (16): `cbPtlChangeY`/`Z` (a slider
+   pointer initialised at the top), `cbEdFogColourMenu` (signed shifts) exact; the `edgra`
+   `SetClumpFadeIn`/`Out` 82% to 97% (the `float *` form); `eduicbProcessTexturePick` lacked the
+   original's `+ 0.5` rounding (fixed, 95% to 98%).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
