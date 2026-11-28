@@ -294,9 +294,9 @@ void SortRoomInfo(void *ObjListVoid, int ObjSize, short *RoomInfo, int NumObj, u
     int MemSize;
     int i;
 
+    MemSize = ((((TempBuffer.intaddr + 15) & ~15) + ObjSize * NumObj + 3) & ~3) + NumObj * 2;
     BackupObjListVoid = (char *)((TempBuffer.intaddr + 15) & ~15);
     BackupRoomInfo = (short *)(((int)BackupObjListVoid + ObjSize * NumObj + 3) & ~3);
-    MemSize = (int)BackupRoomInfo + NumObj * 2;
     NuMemMove(BackupObjListVoid, ObjListVoid, ObjSize * NumObj);
     for (i = 0; i < 61; i++) {
         RoomList[i] = (short *)((MemSize + 3) & ~3);
@@ -3293,16 +3293,22 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
     }
 }
 
+/* GameProgress's constructor, inlined. */
+static __forceinline GameProgress *GameProgressInit(GameProgress *g) {
+    g->next = NULL;
+    g->prev = NULL;
+    g->Task = NULL;
+    *(int *)&g->Type = 0;
+    return g;
+}
+
 // FUNCTION: BIONICLE 0x47c510
 void LevelManager::AddProgressTask(SHOOTABLEINIT *task) {
     GameProgress *mem;
 
     mem = (GameProgress *)NuMemBlkAlloc(DAT_006517cc);
     if (mem != NULL) {
-        mem->next = NULL;
-        mem->prev = NULL;
-        mem->Task = NULL;
-        *(int *)&mem->Type = 0;
+        mem = GameProgressInit(mem);
         mem->next = NULL;
         mem->prev = NULL;
         mem->Task = task;
@@ -3537,10 +3543,7 @@ void LevelManager::AddProgressTask(ABILITYTRIGGER *task) {
 
     mem = (GameProgress *)NuMemBlkAlloc(DAT_006517cc);
     if (mem != NULL) {
-        mem->next = NULL;
-        mem->prev = NULL;
-        mem->Task = NULL;
-        *(int *)&mem->Type = 0;
+        mem = GameProgressInit(mem);
         mem->next = NULL;
         mem->prev = NULL;
         mem->Task = task;
@@ -3565,10 +3568,7 @@ void LevelManager::AddProgressTask(PUZZLE *task) {
 
     mem = (GameProgress *)NuMemBlkAlloc(DAT_006517cc);
     if (mem != NULL) {
-        mem->next = NULL;
-        mem->prev = NULL;
-        mem->Task = NULL;
-        *(int *)&mem->Type = 0;
+        mem = GameProgressInit(mem);
         mem->next = NULL;
         mem->prev = NULL;
         mem->Task = task;
@@ -3760,38 +3760,40 @@ void LevelManager::SortProgressList() {
     ABILITYTRIGGER *Trigger;
     int Swapped;
     char Text[128];
+    GameProgressList *List;
 
+    List = &CriticalProgressList;
     do {
-        Prog = CriticalProgressList.head;
+        Prog = List->head;
         Swapped = 0;
         if (Prog == NULL) {
             break;
         }
         do {
             Next = Prog->next;
-            if (Next != NULL && Next->Order < Prog->Order) {
-                if (Next == NULL) {
-                    CriticalProgressList.tail = Prog->prev;
+            if (Next != NULL && Prog->Order > Next->Order) {
+                if (Prog->next != NULL) {
+                    Prog->next->prev = Prog->prev;
                 } else {
-                    Next->prev = Prog->prev;
+                    List->tail = Prog->prev;
                 }
-                if (Prog->prev == NULL) {
-                    CriticalProgressList.head = Prog->next;
-                } else {
+                if (Prog->prev != NULL) {
                     Prog->prev->next = Prog->next;
+                } else {
+                    List->head = Prog->next;
                 }
                 Prog->next = NULL;
                 Prog->prev = NULL;
-                CriticalProgressList.m_count--;
+                List->m_count--;
                 Prog->prev = Next;
                 Prog->next = Next->next;
-                if (Next->next == NULL) {
-                    CriticalProgressList.tail = Prog;
-                } else {
+                if (Next->next != NULL) {
                     Next->next->prev = Prog;
+                } else {
+                    List->tail = Prog;
                 }
                 Next->next = Prog;
-                CriticalProgressList.m_count++;
+                List->m_count++;
                 Swapped = 1;
             }
             Prog = Next;
@@ -3803,12 +3805,11 @@ void LevelManager::SortProgressList() {
             *(char *)&Trigger->HiddenByShootable->Init->bits == 0) {
             New = (GameProgress *)NuMemBlkAlloc(DAT_006517cc);
             if (New != NULL) {
+                New = GameProgressInit(New);
                 New->next = NULL;
                 New->prev = NULL;
-                New->Task = NULL;
-                *(int *)&New->Type = 0;
-                New->next = NULL;
-                New->prev = NULL;
+            } else {
+                New = NULL;
             }
             New->Type = 0;
             New->Task = Trigger->HiddenByShootable->Init;
@@ -6154,7 +6155,7 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
         TheProfile.ToolTips[2] = 0;
         TheProfile.ToolTips[3] = 0;
     }
-    if (puzz->SuppressLego == 0 && ((seg->bPickupDelay != 0 && seg->PickupDelay == 100.0f && seg->Repeat < 2) || seg->SegColour == 7 || (seg->HoldDuration == 0.0f && seg->bPickupDelay == 0))) {
+    if (puzz->SuppressLego == 0 && ((seg->bPickupDelay != 0 && seg->PickupDelay == 100.0f && seg->Repeat <= 1) || seg->SegColour == 7 || (seg->HoldDuration == 0.0f && seg->bPickupDelay == 0))) {
         SpawnPuzzlePickups(seg);
     }
     if (seg->Stage != puzz->Progress) {
