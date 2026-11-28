@@ -578,9 +578,9 @@ static void fnGUIWindowVAlign(NUFPAR *fp) {
         if (strcmp(fp->wbuff, "top") == 0) {
             pGUI.window->ay[0] = 0.0f;
         } else if (strcmp(fp->wbuff, "bottom") == 0) {
-            pGUI.window->ay[0] = parent->ah[0] - pGUI.window->ah[0];
+            pGUI.window->ay[0] = parent->ah[1] - pGUI.window->ah[0];
         } else if (strcmp(fp->wbuff, "center") == 0 || strcmp(fp->wbuff, "centre") == 0) {
-            pGUI.window->ay[0] = (parent->ah[0] - pGUI.window->ah[0]) * 0.5f;
+            pGUI.window->ay[0] = (parent->ah[1] - pGUI.window->ah[0]) * 0.5f;
         }
         pGUI.window->ay[1] = pGUI.window->ay[0];
         pGUI.window->ay[2] = pGUI.window->ay[0];

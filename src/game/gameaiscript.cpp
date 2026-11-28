@@ -338,10 +338,7 @@ static float Condition_MovingBeyondOpponent(AISYS *aisys, AISCRIPTPROCESS *proce
 // FUNCTION: BIONICLE 0x43d0c0
 static float Condition_DidContactDamage(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
-        if (AI_CREATURE(ai)->ContactDamageTime + 1.0f > Game.LevelTime) {
-            return 1.0f;
-        }
-        return 0.0f;
+        return AI_CREATURE(ai)->ContactDamageTime + 1.0f > Game.LevelTime ? 1.0f : 0.0f;
     }
     return 0.0f;
 }
@@ -998,7 +995,11 @@ GAMEACT(SetAttackStatus) {
     Creature *opponent;
     unsigned int WantAmAttacking;
 
-    if (ai != NULL && (obj = AI_CREATURE(ai)) != NULL && init && ai->opponent != NULL && ai->opponent->objptr != NULL &&
+    if (ai == NULL) {
+        return 1;
+    }
+    obj = AI_CREATURE(ai);
+    if (obj != NULL && init && ai->opponent != NULL && ai->opponent->objptr != NULL &&
         ((Creature *)ai->opponent->objptr)->m_IsPlayer != 0) {
         WantAmAttacking = 0;
         if (nparams == 1) {
