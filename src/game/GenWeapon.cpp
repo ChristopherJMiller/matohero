@@ -564,12 +564,13 @@ void GenWeapon::ProcessFire() {
                 Rel.y = TPos->y - TargetMtx->m[3][1];
                 Rel.z = TPos->z - TargetMtx->m[3][2];
                 Dist = VuVecMagOut(&Rel);
-                RelUnit = Rel;
                 if (Dist != 0.0f) {
                     ImpactSpeed = 1.0f / Dist;
                     RelUnit.x = ImpactSpeed * Rel.x;
                     RelUnit.y = ImpactSpeed * Rel.y;
                     RelUnit.z = ImpactSpeed * Rel.z;
+                } else {
+                    RelUnit = Rel;
                 }
                 ImpactSpeed = BulletDef->Speed - (RelUnit.x * Target->Velocity->x + RelUnit.y * Target->Velocity->y + RelUnit.z * Target->Velocity->z);
                 if (ImpactSpeed > 0.0f) {
@@ -582,15 +583,16 @@ void GenWeapon::ProcessFire() {
                     Rel.y = Rel.y - ((FireGravityLead + Dist) / ImpactSpeed) * BulletDef->Gravity;
                 }
             } else {
-                if (BulletDef->Speed == 0.0f) {
+                if (BulletDef->Speed != 0.0f) {
+                    Rel.x = BulletDef->Speed * TargetMtx->m[2][0];
+                    Rel.y = BulletDef->Speed * TargetMtx->m[2][1];
+                    Rel.z = BulletDef->Speed * TargetMtx->m[2][2];
+                    if (BulletDef->Gravity != 0.0f) {
+                        Rel.y = Rel.y - FireGravityAim * BulletDef->Gravity;
+                    }
+                } else {
                     RayDir = *(VuVec *)&TargetMtx->m[2];
                     goto spread;
-                }
-                Rel.x = BulletDef->Speed * TargetMtx->m[2][0];
-                Rel.y = BulletDef->Speed * TargetMtx->m[2][1];
-                Rel.z = BulletDef->Speed * TargetMtx->m[2][2];
-                if (BulletDef->Gravity != 0.0f) {
-                    Rel.y = Rel.y - FireGravityAim * BulletDef->Gravity;
                 }
             }
             NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);

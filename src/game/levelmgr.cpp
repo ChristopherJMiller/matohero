@@ -3344,6 +3344,7 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
     RigidBody *Body;
     SHOOTABLEINIT *Init;
     VuVec *Pos;
+    VuVec ReflectionPos;
 
     ShootableSetManualDraw(Shootable, 0);
     Shootable->Triggered = 1;
@@ -3412,13 +3413,13 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
         SetAIMessage(AISYS, Init->MessageName, Init->MessageVal, NULL);
     }
     if (Shootable->Init->MessageMode == 2 && Shootable->Init->MessageName != NULL) {
-        SetAIMessage(AISYS, Shootable->Init->MessageName, GetAIMessage(AISYS, Shootable->Init->MessageName, NULL) + Shootable->Init->MessageVal, NULL);
+        float cur;
+
+        cur = GetAIMessage(AISYS, Shootable->Init->MessageName, NULL);
+        SetAIMessage(AISYS, Shootable->Init->MessageName, cur + Shootable->Init->MessageVal, NULL);
     }
     if (Shootable->Init->DetonatePartId != -1) {
-        VuVec partvec;
-        VuVec ReflectionPos;
-
-        partvec = *Pos;
+        VuVec partvec = *Pos;
         TheEffectsManager->AddPartDebris(Shootable->Init->DetonatePartId, &partvec);
         if (GetReflectionPos(partvec, ReflectionPos) != 0) {
             TheEffectsManager->AddPartDebris(Shootable->Init->DetonatePartId, &ReflectionPos);
@@ -3446,12 +3447,11 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
 
             dist = VuVecDistSqr(Pos, (VuVec *)&Target->Mtx->m[3][0], &dv);
             if (dist < Shootable->Init->BlastRadius * Shootable->Init->BlastRadius) {
-                VuVec Impulse;
+                VuVec Impulse = SubFwd(*(VuVec *)&Target->Mtx->m[3][0], *Pos);
 
                 float Scale;
                 int Flags;
 
-                Impulse = *(VuVec *)&Target->Mtx->m[3][0] - *Pos;
                 NuVecNorm((NUVEC *)&Impulse, (NUVEC *)&Impulse);
                 Impulse.w = 1.0f;
                 Scale = (float)Shootable->Init->BlastDamage;
@@ -3475,8 +3475,8 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
         if (Shootable->Init->MinLegoPickups != 0) {
             InitPickups.NumRandomLego = RandomInt(Shootable->Init->MinLegoPickups, Shootable->Init->MaxLegoPickups);
         }
-        InitPickups.RadiusYScale = Shootable->Target.RadiusYScale;
         InitPickups.Radius = Shootable->Target.Radius;
+        InitPickups.RadiusYScale = Shootable->Target.RadiusYScale;
         InitPickups.BaseTime = DAT_00604a74;
         InitPickups.InstantCollect = 0;
         if (Shootable->Init->LegoMaskPickup != 0) {
@@ -3506,12 +3506,10 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
         for (; NumCritters > 0; NumCritters--) {
             int id;
             char *name;
-            VuVec pos;
-
             Init = Shootable->Init;
             name = Init->SpawnCritters[NuRandInt() % (unsigned int)Init->SpawnCount];
             id = CData.GetID(name);
-            pos = *Pos;
+            VuVec pos = *Pos;
             pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
             pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
             pos.z = NuRandFloatRange(-0.5f, 0.5f) + pos.z;
