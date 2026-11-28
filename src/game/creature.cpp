@@ -328,12 +328,15 @@ float velscale = 1.0f;
 // FUNCTION: BIONICLE 0x405df0
 void Creature::MovePhysicsShadow(VuVec &NewPos) {
     if (Body != NULL) {
-        RigidMass *rm = Body->MyRigidMass;
+        VuVec *vel = &Body->MyRigidMass->LinearVelocity;
         VuVec v;
 
         v = NewPos - *(VuVec *)Body->GetTransform().m[3];
         v = v * 30.0f;
-        rm->LinearVelocity = v * velscale;
+        vel->w = v.w;
+        vel->x = velscale * v.x;
+        vel->y = v.y * velscale;
+        vel->z = v.z * velscale;
         Body->WakeUp();
         *(VuVec *)Body->GetTransform().m[3] = NewPos;
         Body->UpdateTransforms();
@@ -569,35 +572,34 @@ void Creature::UpdateApiObject() {
 // FUNCTION: BIONICLE 0x4065b0
 int Creature::GetMoveDirection2D(VuVec &VelIn, float speed) {
     VuVec vDir = VelIn;
-    int retMoveDir;
+    int retMoveDir = 0;
     float dp;
     float fDot;
 
     if (speed != 0.0f) {
         vDir *= 1.0f / speed;
     }
-    retMoveDir = 0;
     if (speed >= 0.05f || CPad.speed >= 0.05f) {
         vDir.y = 0.0f;
         NuVecNorm((NUVEC *)&vDir, (NUVEC *)&vDir);
         fDot = vDir.z * TERRCHAR(this).Mtx.m[2][2] + vDir.y * TERRCHAR(this).Mtx.m[2][1] + vDir.x * TERRCHAR(this).Mtx.m[2][0];
         if (CPad.strafe != 0) {
-            if (fDot >= -0.70710677f) {
-                if (fDot > 0.70710677f) {
-                    return 2;
-                }
-                dp = vDir.z * TERRCHAR(this).Mtx.m[0][2] + vDir.y * TERRCHAR(this).Mtx.m[0][1] + vDir.x * TERRCHAR(this).Mtx.m[0][0];
-                if (dp > 0.0f) {
-                    return 3;
-                }
-                return 4;
+            if (fDot < -0.70710677f) {
+                return 1;
             }
-            return 1;
-        } else {
-            if (fDot >= 0.0f) {
+            if (fDot > 0.70710677f) {
                 return 2;
             }
-            return 1;
+            dp = vDir.z * TERRCHAR(this).Mtx.m[0][2] + vDir.y * TERRCHAR(this).Mtx.m[0][1] + vDir.x * TERRCHAR(this).Mtx.m[0][0];
+            if (dp > 0.0f) {
+                return 3;
+            }
+            return 4;
+        } else {
+            if (fDot < 0.0f) {
+                return 1;
+            }
+            return 2;
         }
     }
     return retMoveDir;

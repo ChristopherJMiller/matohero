@@ -340,10 +340,12 @@ void ShaderCompilerDictionary::AddASTDefinition(ShaderSourceNode *node) {
 // FUNCTION: BIONICLE 0x58fc90
 ShaderSourceNode *ShaderCompilerDictionary::FindASTExact(const char *name, int kind) {
     int i;
+    ShaderSourceNode *d;
 
     for (i = 0; i < definition_count; i++) {
-        if (definitions[i]->kind == kind && strcmp(definitions[i]->name, name) == 0) {
-            return definitions[i];
+        d = definitions[i];
+        if (d->kind == kind && strcmp(d->name, name) == 0) {
+            return d;
         }
     }
     return NULL;

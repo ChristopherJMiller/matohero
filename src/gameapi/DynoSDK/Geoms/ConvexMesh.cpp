@@ -155,14 +155,19 @@ void ConvexMesh::ComputeNormals() {
         E0.x = b.x - a.x;
         E0.y = b.y - a.y;
         E0.z = b.z - a.z;
-        VuVec &c = Verts[Indeces[Polys[p].IndeciesIndex]];
-        VuVec &d = Verts[Indeces[Polys[p].IndeciesIndex + 2]];
+        VuVec e0 = E0;
+        dynoPolygon *poly = &Polys[p];
+        VuVec &c = Verts[Indeces[poly->IndeciesIndex]];
+        VuVec &d = Verts[Indeces[poly->IndeciesIndex + 2]];
         E1.x = d.x - c.x;
         E1.y = d.y - c.y;
         E1.z = d.z - c.z;
-        NuVecCross((NUVEC *)&Normals[p], (NUVEC *)&E1, (NUVEC *)&E0);
-        NuVecNorm((NUVEC *)&Normals[p], (NUVEC *)&Normals[p]);
-        Normals[p].w = 1.0f;
+        VuVec e1 = E1;
+        VuVec *n = &Normals[p];
+        NuVecCross((NUVEC *)n, (NUVEC *)&e1, (NUVEC *)&e0);
+        n = &Normals[p];
+        NuVecNorm((NUVEC *)n, (NUVEC *)n);
+        n->w = 1.0f;
     }
 }
 

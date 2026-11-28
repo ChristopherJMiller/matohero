@@ -1610,10 +1610,11 @@ void LevelManager::ProcessFaceOns3D() {
     FACEON3D *Face;
     int i;
     int j;
+    unsigned short *c;
 
     Face = FaceOns3D;
     i = 0;
-    if (RoomFaceOn3dCounts[0] != 0) {
+    if (RoomFaceOn3dCounts[0] > 0) {
         do {
             ProcessFaceOn3D(Face);
             i++;
@@ -1621,7 +1622,7 @@ void LevelManager::ProcessFaceOns3D() {
         } while (i < RoomFaceOn3dCounts[0]);
     }
     for (i = 0; i < Game.NumPortalRooms; i++) {
-        if (Game.PortalRoomList[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1]) {
+        if (Game.PortalRoomList[i] != 0 && (c = &RoomFaceOn3dCounts[i], c[0] != c[1])) {
             j = RoomFaceOn3dCounts[i];
             Face = &FaceOns3D[j];
             if (j < RoomFaceOn3dCounts[i + 1]) {

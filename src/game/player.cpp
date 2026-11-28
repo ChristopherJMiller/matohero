@@ -2602,7 +2602,7 @@ FPSPlayer::~FPSPlayer() {
 
 // FUNCTION: BIONICLE 0x498940
 FPSPlayer::FPSPlayer(VARIPTR *Buffer, VARIPTR *BufferEnd) {
-    ::new ((char *)this + 0x10) Creature(0, 1);
+    ((Creature *)((char *)this + 0x10))->Creature::Creature(0, 1);
     Type = TT_FPSPLAYER;
     DAT_00652cbc = this;
     *(int *)((char *)this + 0x20) = 1;

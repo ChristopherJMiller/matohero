@@ -374,12 +374,13 @@ int GenSplineFindAllBeg(NUGSCN *Scene, char *Name, SPLINEHOLDER *GenSplines, int
     int Num;
     int Max;
     int i;
+    EdBSpline *Spline;
 
     Num = 0;
+    Max = 100;
     if (MaxSplines <= 0) {
         return 0;
     }
-    Max = 100;
     if (MaxSplines < 100) {
         Max = MaxSplines;
     }
@@ -391,11 +392,12 @@ int GenSplineFindAllBeg(NUGSCN *Scene, char *Name, SPLINEHOLDER *GenSplines, int
         GenSplines[i].Name = Splines[i]->name;
         GenSplines[i].Type = SPLINE_STANDARD;
     }
-    for (i = 0; i < theSplineEditor.numSplines && Num < MaxSplines; i++) {
-        if (NuStrNICmp(Name, theSplineEditor.Splines[i].name, -1) == 0) {
-            GenSplines[Num].Data = &theSplineEditor.Splines[i];
-            GenSplines[Num].Name = theSplineEditor.Splines[i].name;
+    Spline = theSplineEditor.Splines;
+    for (i = 0; i < theSplineEditor.numSplines && Num < MaxSplines; i++, Spline++) {
+        if (NuStrNICmp(Name, Spline->name, -1) == 0) {
+            GenSplines[Num].Data = Spline;
             GenSplines[Num].Type = SPLINE_EDBSPLINE;
+            GenSplines[Num].Name = Spline->name;
             Num++;
         }
     }
