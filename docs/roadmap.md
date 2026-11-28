@@ -197,7 +197,16 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      (after the `Critter` find) gave 23 candidates in 10 functions; audited: no other wrong-field
      bug and no layout doubt (the `gamepad_s`, `charanimstate_s`, NUMTL attrib and shader-desc
      bit positions all agree); the rest were arm orders, register-vs-memory forms of one test and
-     merged masks (`InterpretPad`'s two clears against our one union).
+     merged masks (`InterpretPad`'s two clears against our one union). Tenth batch: **`Creature::SweepAttack` 57% to 98.4% effective**
+     (`FirePos` through a `__forceinline` transform helper returning its local; `v1`/`v2`
+     computed whole, then `y = 0`; no `Left = Dir` copy before the crosses; the unread
+     `v1.w = 1.0f` store between the norms fixes every slot), `xLevel` 57% to 73% (insert arm
+     first; `RemapName` as if/else), `FPSPlayer::ProcessAutoLook` 83% to 88% (an inline dot
+     helper, `(x*x + y*y) + z*z`), `NewStatusGoldCanisters::SubProcess` 68% to 78%,
+     `FindShootable` raised (its kept "dead" stores are elements of the PS2's `int Counts[3][2]`,
+     which MSVC drops for constant indices in our build); `WaterArc::Render` unchanged (slot
+     numbering). `Creature::DefaultAttack` (52%), the twin, is not shaped like it: dropping
+     `Left = Dir` gave 38% and the transform helper 44% (both reverted).
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

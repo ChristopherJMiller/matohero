@@ -260,6 +260,13 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **An unread store (`v1.w = 1.0f` between two norm calls) can be what gives the original's whole
+  slot layout** (`Creature::SweepAttack` 77% to 98.4% effective). **A PS2 inlined helper's result
+  assigned to a local is two hops: a `__forceinline` helper returning its local** (`SweepAttack`'s
+  `FirePos`). **Compute all three components, then zero `y`, when the original does** (`v1`/`v2`).
+  **A twin isn't proof: test each shape on it** (`DefaultAttack` lost 14 points from the same
+  `Left = Dir` removal). **`(x*x + y*y) + z*z` through an inline dot helper loads x, y, z; a flat
+  or `x + (y+z)` sum loads x, z, y** (`ProcessAutoLook`).
 - **Before reading a differing `or`/`and`/`test` immediate as a wrong field, count the immediates
   over the whole function per side: arm-reordered tests, a register form against a memory form,
   and two clears merged into one mask are the same bits** (`Action_GoToLocator`, `InterpretPad`).
