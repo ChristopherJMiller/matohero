@@ -231,6 +231,14 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    the original doesn't), seven raised (`BossRoomStuff::LoadTempStuff` 85% to 93%); the four
    `MtxMul` copies (88.8%) still sum (0,0), (0,2), (2,0) in another term order: hooked with
    `--also` they shift ~58 pixels by sub-pixel rounding, no visible change.
+   Tail-merge research (minimal reproductions): MSVC cross-jumps arms when their identical
+   tail is 21 bytes or more, and only when the arms reach the same return value; it runs after
+   register allocation; a `goto` forces a merge. `GUI_GetZamorCount` exact,
+   `AIPathNodeUpdatePos` 83% to 95%, `GUI_ToggleInvert` 70% to 95%; `xRefScript`,
+   `LegoPickupScreen::Process`, `FPSPlayer::Initialise` (its three copies are scheduled
+   differently) unchanged; `GUI_GetLevelInfo`, `VFX_UpdateSystems`, `charbaseEvalInst`,
+   `GUI_DrawTextTicker`, `DynoScene::AddAgent`, `instNuGCutSceneUpdate`,
+   `AISysProcessCharacter`, `xDeriveFromScript` not yet tried with the rule.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

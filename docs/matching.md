@@ -235,6 +235,16 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Tail merging (cross-jumping), from minimal reproductions: MSVC 7.1 merges arms whose identical
+  run from the first identical instruction to the `ret` is 21 bytes or more (`call` 5,
+  `add esp, N` 3, `xor eax, eax` 2, `ret` 1, `mov [g], imm32` 10, `mov byte [g], imm` 7); 18-20
+  bytes stay duplicated. Arms with `return K;` merge only when the path after the chain returns
+  the same K (a different final return keeps an epilogue, and a /GS cookie check, per arm). It
+  runs after register allocation: tails differing in one register never merge. A `goto` to a
+  label on the shared tail forces a merge.** (`GUI_GetZamorCount` exact; writing a shared
+  statement in each arm kept `AIPathNodeUpdatePos`'s tails apart, 83% to 95%.) `while`,
+  `for (;;) { if (!x) break; }`, `do {} while` and `continue` all duplicate the loop test; only a
+  `goto` ending every arm keeps the head (`xRefScript`).
 - **`equal ? a == b : a != b` compiles differently from explicit arms; the arms matched**
   (`if (equal) { if (a == b) return 1; return 0; } ...`: `Action_WaitForMessage` exact). **A
   member the original reloads after each store into a sibling array means the stores were a
