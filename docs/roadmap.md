@@ -239,6 +239,10 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    differently) unchanged; `GUI_GetLevelInfo`, `VFX_UpdateSystems`, `charbaseEvalInst`,
    `GUI_DrawTextTicker`, `DynoScene::AddAgent`, `instNuGCutSceneUpdate`,
    `AISysProcessCharacter`, `xDeriveFromScript` not yet tried with the rule.
+   80-85% band (70, ~30 reached): `fnGUIDisplay`, `MtxInvTransform` and its caller
+   `PoiWristLink` (not `static`: the original passes stack arguments), `SetVoiceLoopInfo` exact;
+   the rest are the known families (which `ret`, `pop ecx`, register rotations with hidden weight,
+   temporaries in dead parameter slots).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

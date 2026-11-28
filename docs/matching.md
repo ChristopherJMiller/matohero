@@ -235,6 +235,13 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A helper the original calls with stack arguments must not be `static`: a `static` one gets
+  register arguments from MSVC, its callers rotate their registers to suit, and its last call
+  becomes a tail `jmp`** (`MtxInvTransform` and its caller `PoiWristLink` 81% to exact; like
+  `ScaleVec`). **`float v[2]` passed to `Tokenize` gives the original's separate temporaries
+  where two address-taken floats shared a slot** (`fnGUIDisplay` exact). **Copy a global into a
+  local where the original loads it, so the load lands between the right stores**
+  (`SoundVoiceManagerPC::SetVoiceLoopInfo` exact).
 - **Tail merging (cross-jumping), from minimal reproductions: MSVC 7.1 merges arms whose identical
   run from the first identical instruction to the `ret` is 21 bytes or more (`call` 5,
   `add esp, N` 3, `xor eax, eax` 2, `ret` 1, `mov [g], imm32` 10, `mov byte [g], imm` 7); 18-20
