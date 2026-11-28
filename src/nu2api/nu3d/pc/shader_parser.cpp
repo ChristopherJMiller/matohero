@@ -346,8 +346,7 @@ void ShaderCompilerParser::ParseDeclaration(ShaderCompilerBufferAllocator *line,
     token.text = NULL;
     token.length = 0;
     kind = 4;
-reset:
-    for (;;) {
+    do {
         if (!reader.Next((ShaderLexicalSlice *)line, pos, &token)) {
             return;
         }
@@ -423,7 +422,8 @@ reset:
                 return;
             }
             state = 4;
-            goto reset;
+            kind = 4;
+            continue;
         case 4:
             token.Equals(",");
             state = 5;
@@ -461,7 +461,8 @@ reset:
                 state = 10;
             } else if (token.Equals("uniform")) {
                 state = 10;
-                goto reset;
+                kind = 4;
+                continue;
             } else {
                 // STRING: BIONICLE 0x5f0be4
                 if (!token.Equals("shared")) {
@@ -534,10 +535,7 @@ reset:
             } else if (token.Equals("samplerCUBE")) {
                 type = 0xd;
             }
-            if (type == 0) {
-                return;
-            }
-            state = 12;
+            state = (type != 0) ? 12 : 0x1a;
             continue;
         case 12:
             // STRING: BIONICLE 0x5f0bd8
@@ -609,7 +607,8 @@ reset:
         case 23:
             if (token.Equals("uniform")) {
                 state = 24;
-                goto reset;
+                kind = 4;
+                continue;
             } else if (token.Equals("attribute")) {
                 kind = 3;
                 state = 24;
@@ -633,7 +632,7 @@ reset:
             }
             return;
         }
-    }
+    } while (state != 0x1a);
 }
 
 /* The text of an #include'd file: one already read, or the first of the include directories

@@ -690,24 +690,22 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
     }
     followon_line = 0;
     if (dummy == 0) {
-        if (splits <= 0) {
-            Text3DEx(txt, x, y, z, newscalex, scaley, scalez, align, r, g, b, alpha);
-        } else {
+        if (splits > 0) {
             for (i = 0; i <= splits; i++) {
-                if ((align & 1) == 0) {
-                    if ((align & 4) == 0) {
-                        newy = (float)i * height + (y - (float)splits * height * 0.5f);
-                    } else {
-                        newy = (float)i * height + (y - (float)splits * height);
-                    }
-                } else {
+                if (align & 1) {
                     newy = (float)i * height + y;
+                } else if (align & 4) {
+                    newy = (float)i * height + (y - (float)splits * height);
+                } else {
+                    newy = (float)i * height + (y - (float)splits * height * 0.5f);
                 }
                 if (i != 0) {
                     followon_line = 1;
                 }
                 Text3DEx(array[i], x, newy, z, newscalex, scaley, scalez, align, r, g, b, alpha);
             }
+        } else {
+            Text3DEx(txt, x, y, z, newscalex, scaley, scalez, align, r, g, b, alpha);
         }
     }
     followon_line = 0;

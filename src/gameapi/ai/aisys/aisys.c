@@ -2453,12 +2453,12 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     NUVEC *objpos;
     int nodeix;
 
-    obj_cnx = ai->pathinfo.cnx;
-    dest_cnx = ai->dest_pathinfo.cnx;
-    objpos = &apiobj->pos;
     dir = 0;
     routes_tried = 0;
     path = ai->pathinfo.path;
+    obj_cnx = ai->pathinfo.cnx;
+    dest_cnx = ai->dest_pathinfo.cnx;
+    objpos = &apiobj->pos;
     dist_to_dest = NuVecDistSqr(&ai->dest_pos, objpos, &dp);
     if ((apiobj->platform == -1 || (path->nodes[obj_cnx->ix[0]].on_platform && path->nodes[obj_cnx->ix[1]].on_platform)) && ai->dest_goalrange != 0.0f &&
         (dp.y < maxmoveheight && dp.y > minmoveheight) && dist_to_dest < ai->dest_goalrange * ai->dest_goalrange) {
@@ -2482,9 +2482,9 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
         }
         if (ai->pathinfo.cnx != ai->dest_pathinfo.cnx) {
             dist = ai->pathinfo.dist;
+            nearest = FLT_MAX;
             dir = ai->pathinfo.dir;
             nodeix = dest_cnx->ix[0];
-            nearest = FLT_MAX;
             if (dist > 1.0f) {
                 dist = 1.0f;
             } else if (dist < 0.0f) {
@@ -2519,8 +2519,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
                     }
                     if (dist < nearest) {
                         nodeix = dest_cnx->ix[0];
-                        dir = ai->pathinfo.dir;
                         nearest = dist;
+                        dir = ai->pathinfo.dir;
                         ai->special_route_cannot_reach_destination = 0;
                     }
                     if (dest_to2 == FLT_MAX || obj_to[ai->pathinfo.dir == 0] == FLT_MAX) {
@@ -2533,8 +2533,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
                     }
                     if (dist < nearest) {
                         nodeix = dest_cnx->ix[1];
-                        dir = ai->pathinfo.dir;
                         nearest = dist;
+                        dir = ai->pathinfo.dir;
                         ai->special_route_cannot_reach_destination = 0;
                     }
                 }
@@ -2549,8 +2549,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
                     }
                     if (dist < nearest) {
                         nodeix = dest_cnx->ix[0];
-                        dir = ai->pathinfo.dir == 0;
                         nearest = dist;
+                        dir = ai->pathinfo.dir == 0;
                         ai->special_route_cannot_reach_destination = 0;
                     }
                     if (dest_to2 == FLT_MAX || obj_to[ai->pathinfo.dir] == FLT_MAX) {
@@ -2585,22 +2585,27 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             AISysCharacterSetPathCnx(ai, objpos, obj_cnx, dir);
             nextcnx = GetNextConnection(ai, &dir);
             prev_cnx = NULL;
-            if (nextcnx == NULL) {
-                flags = (dest_cnx->flags[1] | dest_cnx->flags[0]) & ~0x20000000;
-                if (!((dest_cnx->flags[1] | dest_cnx->flags[0]) & 0xd8000000) && (flags == 0 || (ai->capabilities & flags)) &&
-                    WithinConnection(aisys, &ai->aipos, ai->pathinfo.path, dest_cnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0)) {
-                    AISysCharacterSetPathCnx(ai, objpos, dest_cnx, 0);
-                }
-            } else {
+            if (nextcnx != NULL) {
                 do {
                     if (nextcnx == prev_cnx ||
                         !WithinConnection(aisys, &ai->aipos, ai->pathinfo.path, nextcnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0) ||
-                        obj_cnx == dest_cnx || (obj_cnx = nextcnx, AISysCharacterSetPathCnx(ai, objpos, nextcnx, dir), ai->pathinfo.cnx != nextcnx || ai->pathinfo.dir != dir)) {
+                        obj_cnx == dest_cnx) {
                         break;
                     }
+                    obj_cnx = nextcnx;
                     prev_cnx = nextcnx;
+                    AISysCharacterSetPathCnx(ai, objpos, nextcnx, dir);
+                    if (ai->pathinfo.cnx != nextcnx || ai->pathinfo.dir != dir) {
+                        break;
+                    }
                     nextcnx = GetNextConnection(ai, &dir);
                 } while (nextcnx != NULL);
+            } else {
+                flags = (dest_cnx->flags[1] | dest_cnx->flags[0]) & ~0x20000000;
+                if (!(flags & 0xd8000000) && (flags == 0 || (ai->capabilities & flags)) &&
+                    WithinConnection(aisys, &ai->aipos, ai->pathinfo.path, dest_cnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0)) {
+                    AISysCharacterSetPathCnx(ai, objpos, dest_cnx, 0);
+                }
             }
         }
     }
@@ -2614,13 +2619,12 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             return;
         }
     }
-    dir = ai->pathinfo.dir;
     obj_cnx = ai->pathinfo.cnx;
-    if (obj_cnx->flags[dir] & 0xd8000000) {
-        ai->goalp = path->nodes[obj_cnx->ix[dir]].p;
+    if (obj_cnx->flags[ai->pathinfo.dir] & 0xd8000000) {
+        ai->goalp = path->nodes[obj_cnx->ix[ai->pathinfo.dir]].p;
         ai->goalr = 0.0f;
         ai->stuck_path_cnx_blocked = 1;
-        ai->stuck_cnx_flags = obj_cnx->flags[dir];
+        ai->stuck_cnx_flags = obj_cnx->flags[ai->pathinfo.dir];
         return;
     }
     if (obj_cnx == dest_cnx && (ai->current_route == 255 || (dest_cnx->routes & (1LL << ai->current_route)))) {
@@ -2637,7 +2641,7 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             ai->goalp.y = ai->dest_pos.y;
             ai->goalp.x = ai->dest_pos.x - dp.x;
             ai->goalp.z = ai->dest_pos.z - dp.z;
-            if (ai->dest_radius < ai->dest_goalrange) {
+            if (ai->dest_goalrange > ai->dest_radius) {
                 ai->goalr = 0.0f;
                 return;
             }
@@ -2661,11 +2665,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     } else {
         node = NULL;
     }
-    if (node != NULL) {
+    if (node != NULL && (ai->current_route == 255 || (dest_cnx->routes & (1LL << ai->current_route)) || (node->routeaccess & (1LL << ai->current_route)))) {
         nextcnx = dest_cnx;
-        if (ai->current_route != 255 && !(dest_cnx->routes & (1LL << ai->current_route)) && !(node->routeaccess & (1LL << ai->current_route))) {
-            nextcnx = NULL;
-        }
     }
     if (nextcnx == NULL) {
         nextcnx = GetNextConnection(ai, &dir);
@@ -2710,24 +2711,25 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     }
     used_intersection = CalculateIntersection(aisys, ai, apiobj, obj_cnx, nextcnx);
     if (!used_intersection) {
-        ai->goalp = path->nodes[nextcnx->ix[dir]].p;
+        tgtp = path->nodes[nextcnx->ix[dir]].p;
+        ai->goalp = tgtp;
         ai->goalr = 0.0f;
         return;
     }
     if (ai->intersection_right_valid) {
-        NuVecSub(&dp, &ai->intersection_right, objpos);
-        ang1 = NuAtan2D(dp.x, dp.z);
-        NuVecSub(&dp, &tgtp, objpos);
-        ang2 = NuAtan2D(dp.x, dp.z);
+        NuVecSub(&dp_dest, &ai->intersection_right, objpos);
+        ang1 = NuAtan2D(dp_dest.x, dp_dest.z);
+        NuVecSub(&dp_dest, &tgtp, objpos);
+        ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
         if (NuAngSub(ang2, ang1) < 0) {
             goto use_right;
         }
     }
     if (ai->intersection_left_valid) {
-        NuVecSub(&dp, &ai->intersection_left, objpos);
-        ang1 = NuAtan2D(dp.x, dp.z);
-        NuVecSub(&dp, &tgtp, objpos);
-        ang2 = NuAtan2D(dp.x, dp.z);
+        NuVecSub(&dp_dest, &ai->intersection_left, objpos);
+        ang1 = NuAtan2D(dp_dest.x, dp_dest.z);
+        NuVecSub(&dp_dest, &tgtp, objpos);
+        ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
         if (NuAngSub(ang2, ang1) > 0) {
             ai->goalp = ai->intersection_left;
             ai->no_min_speed = 1;
@@ -3136,7 +3138,6 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
     int version;
     int i;
     int j;
-    int n;
     int len;
     int found;
     AIAREA *area;
@@ -3264,8 +3265,9 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
                     if (version >= 4 && EdFileReadInt() != 0) {
                         EdFileRead(nodename, 16);
                         for (j = 0; j < aisys->nareas; j++) {
-                            if (NuStrICmp(nodename, aisys->areas[j].name) == 0) {
-                                creat->area = &aisys->areas[j];
+                            area = &aisys->areas[j];
+                            if (NuStrICmp(nodename, area->name) == 0) {
+                                creat->area = area;
                                 break;
                             }
                         }
@@ -3273,8 +3275,9 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
                     if (version >= 6 && EdFileReadInt() != 0) {
                         EdFileRead(nodename, 16);
                         for (j = 0; j < aisys->nlocators; j++) {
-                            if (NuStrICmp(nodename, aisys->locators[j].name) == 0) {
-                                creat->locator = &aisys->locators[j];
+                            locator = &aisys->locators[j];
+                            if (NuStrICmp(nodename, locator->name) == 0) {
+                                creat->locator = locator;
                                 break;
                             }
                         }
@@ -3282,62 +3285,43 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
                     if (version > 16 && EdFileReadInt() != 0) {
                         EdFileRead(nodename, 16);
                         for (j = 0; j < aisys->nlocators; j++) {
-                            if (NuStrICmp(nodename, aisys->locators[j].name) == 0) {
-                                creat->respawn_locator = &aisys->locators[j];
+                            locator = &aisys->locators[j];
+                            if (NuStrICmp(nodename, locator->name) == 0) {
+                                creat->respawn_locator = locator;
                                 break;
                             }
                         }
                     }
-                    if (version < 8) {
-                        creat->activate_difficulty = default_activate_difficulty;
-                        creat->min_n_respawns = default_min_n_respawns;
-                        creat->max_n_respawns = default_max_n_respawns;
-                        creat->min_t_respawn = default_min_t_respawn;
-                        creat->max_t_respawn = default_max_t_respawn;
-                    } else {
+                    if (version > 7) {
                         creat->activate_difficulty = EdFileReadChar();
                         creat->min_n_respawns = EdFileReadChar();
                         creat->max_n_respawns = EdFileReadChar();
                         creat->activate_type = EdFileReadChar();
                         creat->min_t_respawn = EdFileReadFloat();
                         creat->max_t_respawn = EdFileReadFloat();
-                    }
-                    if (version < 10) {
-                        creat->stagger_start = default_stagger_start;
                     } else {
+                        creat->activate_difficulty = default_activate_difficulty;
+                        creat->min_n_respawns = default_min_n_respawns;
+                        creat->max_n_respawns = default_max_n_respawns;
+                        creat->min_t_respawn = default_min_t_respawn;
+                        creat->max_t_respawn = default_max_t_respawn;
+                    }
+                    if (version > 9) {
                         creat->stagger_start = EdFileReadFloat();
+                    } else {
+                        creat->stagger_start = default_stagger_start;
                     }
                     if (creat->activate_type == 1) {
                         EdFileRead(nodename, 16);
                         for (j = 0; j < aisys->nareas; j++) {
-                            if (NuStrICmp(nodename, aisys->areas[j].name) == 0) {
-                                creat->activate_area = &aisys->areas[j];
+                            area = &aisys->areas[j];
+                            if (NuStrICmp(nodename, area->name) == 0) {
+                                creat->activate_area = area;
                                 break;
                             }
                         }
                     }
-                    if (version < 11) {
-                        if (GetViewRangeFn == NULL) {
-                            creat->viewdistance = 1.0f;
-                        } else {
-                            creat->viewdistance = GetViewRangeFn(creat->aitype);
-                        }
-                        if (GetHearDistanceFn == NULL) {
-                            creat->heardistance = 1.0f;
-                        } else {
-                            creat->heardistance = GetHearDistanceFn(creat->aitype);
-                        }
-                        if (GetMaxViewHeightFn == NULL) {
-                            creat->maxviewheight = 1.0f;
-                        } else {
-                            creat->maxviewheight = GetMaxViewHeightFn(creat->aitype);
-                        }
-                        if (GetMinViewHeightFn == NULL) {
-                            creat->minviewheight = 1.0f;
-                        } else {
-                            creat->minviewheight = GetMinViewHeightFn(creat->aitype);
-                        }
-                    } else {
+                    if (version > 10) {
                         creat->viewdistance = EdFileReadFloat();
                         creat->heardistance = EdFileReadFloat();
                         creat->maxviewheight = EdFileReadFloat();
@@ -3354,6 +3338,27 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
                         }
                         if (GetMinViewHeightFn != NULL && creat->minviewheight == 0.0f) {
                             creat->minviewheight = GetMinViewHeightFn(creat->aitype);
+                        }
+                    } else {
+                        if (GetViewRangeFn != NULL) {
+                            creat->viewdistance = GetViewRangeFn(creat->aitype);
+                        } else {
+                            creat->viewdistance = 1.0f;
+                        }
+                        if (GetHearDistanceFn != NULL) {
+                            creat->heardistance = GetHearDistanceFn(creat->aitype);
+                        } else {
+                            creat->heardistance = 1.0f;
+                        }
+                        if (GetMaxViewHeightFn != NULL) {
+                            creat->maxviewheight = GetMaxViewHeightFn(creat->aitype);
+                        } else {
+                            creat->maxviewheight = 1.0f;
+                        }
+                        if (GetMinViewHeightFn != NULL) {
+                            creat->minviewheight = GetMinViewHeightFn(creat->aitype);
+                        } else {
+                            creat->minviewheight = 1.0f;
                         }
                     }
                 }
@@ -3375,13 +3380,13 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
                         antinode->maxy = EdFileReadFloat();
                         antinode->dminy = antinode->miny - antinode->p.y;
                         antinode->dmaxy = antinode->maxy - antinode->p.y;
-                        if (version < 15) {
-                            EdFileReadChar();
-                        } else {
+                        if (version > 14) {
                             antinode->roty = EdFileReadInt();
                             antinode->rx = EdFileReadFloat();
                             antinode->rz = EdFileReadFloat();
                             antinode->type = EdFileReadChar();
+                        } else {
+                            EdFileReadChar();
                         }
                         EdFileReadChar();
                         EdFileReadChar();

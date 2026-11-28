@@ -1645,18 +1645,7 @@ void DebrisProcessControlChunks(int index) {
     debinftype *debinfo;
     DEBRIS_CHUNK_CONTROL *current_control;
     float whichtime;
-    float oldut;
-    float newut;
-    float quad1;
-    float quad2;
     float nexttime;
-    float a;
-    float olddx;
-    float newdx;
-    float olddz;
-    float newdz;
-    NUVEC normal;
-    float dotp;
     DEBRIS_CHUNK_CONTROL **current;
 
     if (index == 1) {
@@ -1670,6 +1659,12 @@ void DebrisProcessControlChunks(int index) {
         i = current_control->action;
         current_control->next = NULL;
         if (i == DEBRIS_CHUNK_CONTROL_DO_BOUNCEY) {
+            float oldut;
+            float newut;
+            float quad1;
+            float quad2;
+            float a;
+
             debinfo = debtab[current_control->type];
             deb = &current_control->chunk.normal->debris[current_control->ivariable];
             a = debinfo->grav * current_control->fvariable * 2.0f;
@@ -1687,15 +1682,20 @@ void DebrisProcessControlChunks(int index) {
                     current_control->fvariable = MAX(quad1, quad2);
                     if (nexttime > 0.02f) {
                         current_control->time += nexttime;
-                        AddChunkControlToStack(current_control, &debris_chunk_control_stack[index]);
-                        current_control = debris_chunk_control_stack[index];
-                        continue;
+                        goto add_to_stack;
                     }
                 }
             }
             freechunkcontrols[--freechunkcontrolsptr] = current_control;
             current_control->chunk.pointer = NULL;
         } else if (i == DEBRIS_CHUNK_CONTROL_DO_BOUNCEXZ) {
+            float olddx;
+            float newdx;
+            float olddz;
+            float newdz;
+            NUVEC normal;
+            float dotp;
+
             deb = &current_control->chunk.normal->debris[current_control->ivariable];
             normal.x = 1.0f;
             normal.y = 0.0f;
@@ -1757,6 +1757,7 @@ void DebrisProcessControlChunks(int index) {
             } else if (current_control->action == DEBRIS_CHUNK_CONTROL_FREE_GLASS) {
                 current_control->action = DEBRIS_CHUNK_CONTROL_SORT_DMA_GLASS;
             }
+        add_to_stack:
             AddChunkControlToStack(current_control, &debris_chunk_control_stack[index]);
         } else if (i == DEBRIS_CHUNK_CONTROL_FREE_AND_UNLINK) {
             debinfo = debtab[current_control->owner->type];
