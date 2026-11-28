@@ -1744,10 +1744,7 @@ ACT(Idle) {
             } while (i < nparams);
             if (frames != 0) {
                 if (frames >= 0) {
-                    if (frames > 0xff) {
-                        frames = 0xff;
-                    }
-                    processor->action_data1 = (unsigned char)frames;
+                    processor->action_data1 = (unsigned char)(frames > 0xff ? 0xff : frames);
                     return 0;
                 }
                 processor->action_data1 = 0;
@@ -2657,7 +2654,6 @@ ACT(SetMoveRadius) {
 ACT(GoToNode) {
     AIPATHNODE *node;
     AIPATH *path;
-    AIPATHNODE *nodes;
     int i;
     float dist;
     NUVEC dp;
@@ -2678,10 +2674,9 @@ ACT(GoToNode) {
         processor->action_data3 = node;
         if (node != NULL && node->ncnx != 0) {
             path = ai->pathinfo.path;
-            nodes = path->nodes;
             processor->action_pathinfo.path = path;
             processor->action_pathinfo.cnx = node->cnxs[0];
-            if (processor->action_pathinfo.cnx->ix[0] == node - nodes) {
+            if (processor->action_pathinfo.cnx->ix[0] == node - path->nodes) {
                 processor->action_pathinfo.dist = 0.0f;
             } else {
                 processor->action_pathinfo.dist = 1.0f;
@@ -2692,16 +2687,16 @@ ACT(GoToNode) {
             AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
             return 0;
         }
-    } else {
-        node = (AIPATHNODE *)processor->action_data3;
-        if (node == NULL) {
-            return 1;
-        }
-        dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
-        AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
-        if (!(dist < node->r2)) {
-            return 0;
-        }
+        return 1;
+    }
+    node = (AIPATHNODE *)processor->action_data3;
+    if (node == NULL) {
+        return 1;
+    }
+    dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
+    AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
+    if (!(dist < node->r2)) {
+        return 0;
     }
     return 1;
 }
@@ -2710,7 +2705,6 @@ ACT(GoToNode) {
 ACT(GoToNodeRandom) {
     AIPATHNODE *node;
     AIPATH *path;
-    AIPATHNODE *nodes;
     int i;
     float dist;
     NUVEC dp;
@@ -2730,10 +2724,9 @@ ACT(GoToNodeRandom) {
         processor->action_data3 = node;
         if (node != NULL && node->ncnx != 0) {
             path = ai->pathinfo.path;
-            nodes = path->nodes;
             processor->action_pathinfo.path = path;
             processor->action_pathinfo.cnx = node->cnxs[0];
-            if (processor->action_pathinfo.cnx->ix[0] == node - nodes) {
+            if (processor->action_pathinfo.cnx->ix[0] == node - path->nodes) {
                 processor->action_pathinfo.dist = 0.0f;
             } else {
                 processor->action_pathinfo.dist = 1.0f;
@@ -2744,16 +2737,16 @@ ACT(GoToNodeRandom) {
             AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
             return 0;
         }
-    } else {
-        node = (AIPATHNODE *)processor->action_data3;
-        if (node == NULL) {
-            return 1;
-        }
-        dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
-        AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
-        if (!(dist < node->r2)) {
-            return 0;
-        }
+        return 1;
+    }
+    node = (AIPATHNODE *)processor->action_data3;
+    if (node == NULL) {
+        return 1;
+    }
+    dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
+    AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_TOWARDS, ai->goalrange);
+    if (!(dist < node->r2)) {
+        return 0;
     }
     return 1;
 }
@@ -3301,14 +3294,13 @@ ACT(PathConnectionMaxLength) {
 // FUNCTION: BIONICLE 0x4d6de0
 ACT(PathConnectionObstacle) {
     int i = 0;
-    char *to = NULL;
+    int open = 0;
+    int dir = 0;
     char *from = NULL;
-    int st[2];
+    char *to = NULL;
     char *c;
     AIPATHCNX *cnx;
 
-    st[0] = 0;
-    st[1] = 0;
     if (aisys != NULL && init && 0 < nparams) {
         do {
             if ((c = NuStrIStr(params[i], "from")) != NULL) {
@@ -3316,13 +3308,13 @@ ACT(PathConnectionObstacle) {
             } else if ((c = NuStrIStr(params[i], "to")) != NULL) {
                 to = c + 3;
             } else if (NuStrICmp(params[i], "open") == 0) {
-                st[1] = 1;
+                open = 1;
             }
             i++;
         } while (i < nparams);
-        if (from != NULL && to != NULL && (cnx = AIPAthFindPathCnx(aisys, NULL, from, to, &st[1])) != NULL &&
+        if (from != NULL && to != NULL && (cnx = AIPAthFindPathCnx(aisys, NULL, from, to, &dir)) != NULL &&
             (cnx->flags[0] & 0x20000000) != 0) {
-            cnx->open = (char)st[0];
+            cnx->open = (char)open;
         }
     }
     return 1;
@@ -4153,7 +4145,8 @@ static int AIScriptCheckReferenceScripts(AISYS *aisys, APIOBJECT *apiobj, AIPACK
 activate:
     processor->active_refscripts[processor->nactive_refscripts] = refscript;
     processor->nactive_refscripts++;
-    AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0, refscript->script, NULL);
+    AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0, refscript->script,
+                          aicondition->nextstate);
     return 1;
 }
 
