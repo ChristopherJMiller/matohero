@@ -122,6 +122,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      point is `TempResult.HitPoint`, not `.EPoint`); the hop count pointed at a by-value site in
      9 of 10. `SubFwd`/`ScaleFwd`/`ScaleBack` are file-local copies in eleven files: a shared
      DynoSDK header is due (measure every user).
+   - 15-30% band (26): `LevelManager::OrganisePuzzleList` (the PS2's shape, 20% to exact),
+     `ConvexMesh::GetPosition` (the PS2's signature: `void GetPosition(VuVec &Pos)`, `ret 4`),
+     `TriangleGeom::Initialise` exact; seven raised (`ConvexMesh::GetMinMax` 25% to 70%).
+     A second hop pass raised `HingeJoint::AddConstraints` 46% to 47%.
    - 30-35% band (28): `Profile::GetCollectedGoldCanisters` exact, `ConvexMesh::CalculateExtents`
      effective, seven raised (`TextDecode` 35% to 76%, `RayCastAABB` 31% to 60% with a logic fix:
      a NaN direction takes the slab branch, as the original's `AbsF(d) < 1e-5f` test does);

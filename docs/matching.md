@@ -235,6 +235,15 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A function at 20% with the wrong prologue can be a wrong signature: check the `ret N` and the
+  PS2's prototype** (`ConvexMesh::GetPosition` returned a `VuVec`; the original takes
+  `VuVec &Pos`, 21% to exact). **Rebuild a low function from the PS2 locals' roles: separate
+  walker and anchor variables, `while (p->Prev) p = p->Prev;`** (`OrganisePuzzleList` 20% to
+  exact). **`VuVec *N = &FaceNorm;` takes the member's address early and frees `this` from a
+  callee-saved register** (`TriangleGeom::Initialise` exact). **Dead per-iteration accumulators
+  (zero stores to a stack slot before a loop) are real original code** (`ConvexMesh::Render`'s
+  `Mid`). **An extra call the original makes (callsets) can be one test per branch where ours
+  merged them** (`CShopRoom::Render`).
 - **A by-value helper result is an initialiser (`VuVec X = SubFwd(B, A);`); assigning it to an
   existing variable adds a second copy** (`RenderMyTri` 40% to 56%). **Chained inlined ops are
   named intermediates, one hop level each: `Sc = ScaleFwd(r, N); P = Sc.AddFwd(O);`**
