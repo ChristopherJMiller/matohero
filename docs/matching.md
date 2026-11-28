@@ -235,6 +235,13 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A cold arm laid out last behind a `je` over the main flow is `if (p != NULL) { main; return; }`
+  followed by the arm, not an early-return `if (p == NULL)`** (`AIWander` 71% to exact). **A
+  single deferred `add esp` where ours cleans up per call: put the inner call's result in a local
+  (`ang2 = NuAtan2D(x, z); NuAngSub(ang2, ang1)`)** (`AIWander`; it made
+  `AIFollowPathAwayFromDestination` worse, so measure). **A clear repeated in a shared early-exit
+  tail (`and ecx, 0xfffe`) means the source repeats the store in that block**
+  (`AISysGetCharacterPathPos` exact).
 - **A frame too small by exactly the PS2's named vector locals means those locals are real: add
   them** (`VuVecSplinePoint`'s five `VuVec`s, 28% to 49%). **The PS2's `i, j` over a vector is an
   axis loop, not three unrolled lines** (`MeshGeom::CalculateExtents` 36% to effective, as
