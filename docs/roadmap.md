@@ -225,6 +225,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      48% (the PS2's `NuStack<T,256>` locals: the frame now matches), `GetQuadsInAABB` 51% to 79%,
      three raised. DynoScene.cpp unchanged: the Dyno pool `new` (7+), `UpdatePlatforms`'s kept
      `setg al; test al, al`.
+     profile.cpp/creaturemgr.cpp/pickup.cpp (33, ~13 reached by a worker: no gains; left: FPU
+     scheduling around a live factor (`ProcessPush`), return-tail placement (`IsPirakaPending`),
+     register ranks). Its one lead was a **logic fix**: `DynDebris::~DynDebris` (0x48ce10) is
+     `jmp Remove` in the original, a tail call (`~DynDebris() { Remove(); }`); ours was empty and
+     the header called 0x48ce10 padding. Defined with its marker: it and both `PickupManager`
+     constructor and destructor exact (+3).
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.

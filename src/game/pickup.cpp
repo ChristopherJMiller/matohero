@@ -216,6 +216,11 @@ void DynDebris::Remove() {
     Life = 0.0f;
 }
 
+// FUNCTION: BIONICLE 0x48ce10
+DynDebris::~DynDebris() {
+    Remove();
+}
+
 // FUNCTION: BIONICLE 0x48b4a0
 void PickupManager::RemoveMyDynDebris(ParentData *Parent) {
     int i;

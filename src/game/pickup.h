@@ -151,11 +151,10 @@ struct __declspec(align(16)) DynDebris {
     /* 0x5c */ VuVec *DrawOffset;
     /* 0x60 */ ParentData Parent;
 
-    /* The PC's array constructor calls 0x48b330 (VuVec's, folded) and the destructor 0x48ce10,
-     * which holds only padding (int3). */
+    /* The PC's array constructor calls 0x48b330 (VuVec's, folded) and the destructor 0x48ce10
+     * (a tail call to Remove). */
     DynDebris();
-    ~DynDebris() {
-    }
+    ~DynDebris();
     void Render();
     void Init(DYNDEBRISINIT *Init);
     void Remove();

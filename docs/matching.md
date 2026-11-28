@@ -235,6 +235,11 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A destructor (or any member) the original pushes by a fixed address that reccmp leaves
+  unnamed: disassemble that address before calling it compiler-generated. A lone `jmp f` is a
+  member whose whole body is a tail call `f()`** (`DynDebris::~DynDebris` 0x48ce10 = `Remove()`;
+  marking it made `PickupManager`'s constructor and destructor exact, and fixed a destructor that
+  did nothing).
 - **Read the original's epilogue past the diff's end: `mov eax, 1; ret` after the last call means
   `return 1;`, not a pass-through of the callee's eax** (`FindBestSplinePoint` 98.4% to exact, a
   logic fix). **The PS2's `NuStack<T,N>` locals (`{ T Stack[N]; T *StackTop; }`) push with a
