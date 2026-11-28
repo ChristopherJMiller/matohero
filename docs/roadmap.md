@@ -188,7 +188,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `NoLineSightReq` (bit 15); the layout is verified by the exact `Creature::ProcessMove`
      (`ForceWeaponReflect`, bit 18) and `xShootableContactDamage` (`ContactDamage`, bit 20), and
      `Help::ProcessHints` reads `Critter` off the ability target (smoke: `Creature::Creature`
-     hooked, the level renders).
+     hooked, the level renders). Ninth batch: `APIMenuDrawMemCardSlots` 83% to 98% (the flash
+     colours as an if/else, not set-then-override), `NuDisplayListRndrSpecial` 79% to 90% (the
+     wind test read through `special->special_obj`, a memory compare), `RowMoveWander` 55% to 75%
+     (frame exact: the inline `AIRowStep` takes the caller's `dp`), `RowMoveTowards` 58% to 66%,
+     `Text3DEx` raised; `PlaySfxByIdEx` (the original keeps two overwritten entry stores) and
+     `eduicbRenderColourPick` unchanged.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

@@ -260,6 +260,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A colour block the original writes `if (flag) {A} else {B}` isn't "set B, then override with A"**
+  (`APIMenuDrawMemCardSlots` 83% to 98%). **An inline helper's own local vector costs a frame slot:
+  pass the caller's vector when the original reuses one** (`AIRowStep`, `RowMoveWander` frame
+  exact). **A field the original tests as a memory compare but also passes as an argument: read
+  the test through another path (`special->special_obj->f`) so it isn't CSE'd into a register**
+  (`NuDisplayListRndrSpecial` 80% to 88%).
 - **Check a bit-field store's immediate against the original (`or eax, 0x20080`): a different bit
   is a different field, a logic bug** (`Creature::Creature`: `Critter`, not `NoLineSightReq`).
   **Verify store targets by offset, not by name** (`Action_MoveToLocator`: +0xda0 is
