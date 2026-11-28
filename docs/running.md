@@ -200,23 +200,35 @@ timed in-game overlay.
 
 ## Scripted smoke route (`tools/smoke.py`, 2026-11-28)
 
-One command runs a longer route than the key-timeline test above: it boots, cancels the save
-prompt, plays into the first level, walks, looks (mouse), shoots, switches Toa, opens the pause
-menu and its Options screens (video, audio, controls, actions, movements), resumes, quits to
-the title and reaches the main menu. It installs the hook with `--trace` (`--also` and `--skip`
-pass through), runs under `tools/gamelock --wait`, checks 15 screenshot checkpoints (a 3D frame
-must not be blank; menu screens must match references in `build/smoke-ref/`, or without
-references just not be blank), prints PASS or FAIL for each plus the number of hooked functions
-called (1302-1307 on 2026-11-28, against 1228 for the old route, of ~5810), and exits non-zero
-on failure (it retries once with longer waits). A run takes ~7 minutes. The route drives the
-game through a shim `xdotool` on PATH (rungame stays the launcher): it holds keys and mouse
-buttons for chosen times and waits for trace counters (a game state) instead of fixed times.
-Controls: arrow keys walk and strafe, the mouse looks, left button shoots, right button
-constructs, Num 0 changes Toa, the wheel cycles Toa, Esc pauses (no jump key). The boot loop
-never presses Return unless the trace shows the title or main menu: a Return on the save
-screen's slot writes a save into the shared prefix (one was written by accident during the
-route's development: `run/prefix/drive_c/users/chris/AppData/Local/EIDOS/BIONICLE Heroes/
-savegame_0`, kept pending Chris's decision). `--original --update-ref` runs the unhooked exe on a
-fixed timeline (no trace guard, so a slip could save) to make the menu references: not yet run
-in the main tree. Use it as the standard smoke test for merges that touch gameplay code; the
-quick key-timeline test still suits boot-only changes.
+The route boots, cancels the save prompt, and plays into the first level, which is the hub. It
+tours the hub's ledges (shooting, constructing, switching Toa, the canister HUD, collecting Lego
+studs), shoots the "Enter Shop" button, browses the shop (arrows, one refused purchase), leaves
+it, then opens the pause menu and its Options screens (video, audio, controls, actions,
+movements), resumes, quits to the title and reaches the main menu. 18 checkpoints; 1334 hooked
+functions called on 2026-11-28 (minimum 1320; the first version reached 1302, the old
+key-timeline test 1228, of ~5810). A run takes about 9.5 minutes: give the Bash call the full
+600 s timeout and no `timeout` wrapper (with a queue on the game lock it can still move to the
+background). Not reached: enemies, damage, deaths (every zone is locked in a fresh game and the
+hub has no creatures), the map room (it can't be left once entered; the first version of the
+route walked into it, reaching `MapRoomStuff::Process`, so test map-room changes with
+`--also` on the quick test or that version from git history), the Trophy Room and the Unlock
+Room screens. The hub legs are timed holds; the path repeated to within a few metres over about
+ten runs. Hooked functions outside the default set (below 100%) are only called when passed
+with `--also`.
+
+It installs the hook with `--trace` (`--also` and `--skip` pass through), runs under
+`tools/gamelock --wait`, checks the checkpoints (a 3D frame must not be blank; menu screens must
+match references in `build/smoke-ref/`, or without references just not be blank), prints PASS or
+FAIL for each plus the coverage count, and exits non-zero on failure (it retries once with
+longer waits). The route drives the game through a shim `xdotool` on PATH (rungame stays the
+launcher): it holds keys and mouse buttons for chosen times and waits for trace counters (a game
+state) instead of fixed times. Controls: arrow keys walk and strafe, the mouse looks, left button
+shoots, right button constructs, Num 0 changes Toa, the wheel cycles Toa, right Ctrl shows the
+canister HUD, Esc pauses (no jump key). The boot loop never presses Return unless the trace shows
+the title or main menu: a Return on the save screen's slot writes a save into the shared prefix
+(one was written by accident during the route's development:
+`run/prefix/drive_c/users/chris/AppData/Local/EIDOS/BIONICLE Heroes/savegame_0`, kept pending
+Chris's decision). `--original --update-ref` runs the unhooked exe on a fixed timeline (no trace
+guard, so a slip could save) to make the menu references: not yet run in the main tree. Use it
+as the standard smoke test for merges that touch gameplay code; the quick key-timeline test
+still suits boot-only changes.
