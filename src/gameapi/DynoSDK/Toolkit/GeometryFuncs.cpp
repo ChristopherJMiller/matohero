@@ -98,36 +98,34 @@ float RayCastTri(VuVec &A, VuVec &B, VuVec &C, VuVec &Origin, VuVec &Dir, VuVec 
 float RayCastAABB(VuVec &Min, VuVec &Max, VuVec &Origin, VuVec &Dir) {
     float tmin = 0.0f;
     float tmax = FLT_MAX;
+    float invDir, t0, t1, t;
     float *lo = &Min.x;
     float *hi = &Max.x;
     float *o = &Origin.x;
     float *d = &Dir.x;
     for (int i = 0; i < 3; i++) {
-        bool Hit;
         if (AbsF(d[i]) < 1e-5f) {
-            if (o[i] < lo[i]) {
+            if (o[i] < lo[i] || o[i] > hi[i]) {
                 return -1.0f;
             }
-            Hit = o[i] <= hi[i];
         } else {
-            float inv = 1.0f / d[i];
-            float t1 = (lo[i] - o[i]) * inv;
-            float t2 = (hi[i] - o[i]) * inv;
-            if (t2 < t1) {
-                float t = t2;
-                t2 = t1;
+            invDir = 1.0f / d[i];
+            t0 = (lo[i] - o[i]) * invDir;
+            t1 = (hi[i] - o[i]) * invDir;
+            if (t1 < t0) {
+                t = t0;
+                t0 = t1;
                 t1 = t;
             }
-            if (tmin < t1) {
-                tmin = t1;
+            if (t0 > tmin) {
+                tmin = t0;
             }
-            if (t2 < tmax) {
-                tmax = t2;
+            if (t1 < tmax) {
+                tmax = t1;
             }
-            Hit = tmin <= tmax;
-        }
-        if (!Hit) {
-            return -1.0f;
+            if (tmin > tmax) {
+                return -1.0f;
+            }
         }
     }
     return tmin;

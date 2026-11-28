@@ -40,9 +40,9 @@ void MeshGeom::CalculateExtents() {
     Extents.z = 0.0f;
     Extents.w = 1.0f;
     for (int i = 0; i < NumVerts; i++) {
-        Extents.x = Extents.x > AbsF(Verts[i].x) ? Extents.x : AbsF(Verts[i].x);
-        Extents.y = Extents.y > AbsF(Verts[i].y) ? Extents.y : AbsF(Verts[i].y);
-        Extents.z = Extents.z > AbsF(Verts[i].z) ? Extents.z : AbsF(Verts[i].z);
+        for (int j = 0; j < 3; j++) {
+            ((float *)&Extents)[j] = ((float *)&Extents)[j] > AbsF(((float *)&Verts[i])[j]) ? ((float *)&Extents)[j] : AbsF(((float *)&Verts[i])[j]);
+        }
     }
 }
 

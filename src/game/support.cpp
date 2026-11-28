@@ -421,7 +421,6 @@ __inline char *GenSplineGetNameInline(SPLINEHOLDER *Holder) {
 void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines) {
     int Sorted;
     char *NameA;
-    char *NameB;
     SPLINEHOLDER TempSpline;
     int i;
     int j;
@@ -431,8 +430,7 @@ void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines) {
         for (i = 0; i < NumSplines; i++) {
             NameA = GenSplineGetNameInline(&GenSplines[i]);
             for (j = i + 1; j < NumSplines; j++) {
-                NameB = GenSplineGetNameInline(&GenSplines[j]);
-                if (NuStrICmp(NameA, NameB) > 0) {
+                if (NuStrICmp(NameA, GenSplineGetNameInline(&GenSplines[j])) > 0) {
                     TempSpline = GenSplines[i];
                     GenSplines[i] = GenSplines[j];
                     GenSplines[j] = TempSpline;
@@ -822,31 +820,46 @@ int CompareNuSpecialObj(NUHSPECIAL *ObjA, NUHSPECIAL *ObjB) {
 
 // FUNCTION: BIONICLE 0x4a37f0
 void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
-    VuVec D;
-    VuVec E;
+    VuVec V0;
+    VuVec V1;
+    VuVec V2;
+    VuVec V3;
+    VuVec Temp;
     float T2;
     float T3;
 
     if (Linear) {
-        D.x = P[2].x - P[1].x;
-        D.y = P[2].y - P[1].y;
-        D.z = P[2].z - P[1].z;
-        Dest->x = D.x * TLocal + P[1].x;
-        Dest->y = D.y * TLocal + P[1].y;
-        Dest->z = D.z * TLocal + P[1].z;
+        V3.x = P[2].x - P[1].x;
+        V3.y = P[2].y - P[1].y;
+        V3.z = P[2].z - P[1].z;
+        V3.x *= TLocal;
+        V3.y *= TLocal;
+        V3.z *= TLocal;
+        Dest->x = V3.x + P[1].x;
+        Dest->y = V3.y + P[1].y;
+        Dest->z = V3.z + P[1].z;
     } else {
+        Temp.x = P[1].x + P[1].x;
+        Temp.y = P[1].y + P[1].y;
+        Temp.z = P[1].z + P[1].z;
+        V3.x = P[2].x - P[0].x;
+        V3.y = P[2].y - P[0].y;
+        V3.z = P[2].z - P[0].z;
+        V3.x *= TLocal;
+        V3.y *= TLocal;
+        V3.z *= TLocal;
+        V2.x = P[0].x + P[0].x - P[1].x * 5.0f + P[2].x * 4.0f - P[3].x;
+        V2.y = P[0].y + P[0].y - P[1].y * 5.0f + P[2].y * 4.0f - P[3].y;
+        V2.z = P[0].z + P[0].z - P[1].z * 5.0f + P[2].z * 4.0f - P[3].z;
         T2 = TLocal * TLocal;
-        T3 = T2 * TLocal;
-        D.x = P[2].x - P[0].x;
-        D.y = P[2].y - P[0].y;
-        D.z = P[2].z - P[0].z;
-        E.x = P[0].x * 2.0f - P[1].x * 5.0f + P[2].x * 4.0f - P[3].x;
-        E.y = P[0].y * 2.0f - P[1].y * 5.0f + P[2].y * 4.0f - P[3].y;
-        E.z = P[0].z * 2.0f - P[1].z * 5.0f + P[2].z * 4.0f - P[3].z;
+        V1.x = (P[1].x - P[2].x) * 3.0f;
+        V1.y = (P[1].y - P[2].y) * 3.0f;
+        V1.z = (P[1].z - P[2].z) * 3.0f;
         Dest->w = 1.0f;
-        Dest->x = (P[1].x * 2.0f + D.x * TLocal + E.x * T2 + ((P[1].x - P[2].x) * 3.0f - P[0].x + P[3].x) * T3) * 0.5f;
-        Dest->y = (P[1].y * 2.0f + D.y * TLocal + E.y * T2 + ((P[1].y - P[2].y) * 3.0f - P[0].y + P[3].y) * T3) * 0.5f;
-        Dest->z = (P[1].z * 2.0f + D.z * TLocal + E.z * T2 + ((P[1].z - P[2].z) * 3.0f - P[0].z + P[3].z) * T3) * 0.5f;
+        T3 = T2 * TLocal;
+        Dest->x = ((V1.x - P[0].x + P[3].x) * T3 + V2.x * T2 + V3.x + Temp.x) * 0.5f;
+        Dest->y = ((V1.y - P[0].y + P[3].y) * T3 + V2.y * T2 + V3.y + Temp.y) * 0.5f;
+        Dest->z = ((V1.z - P[0].z + P[3].z) * T3 + V2.z * T2 + V3.z + Temp.z) * 0.5f;
     }
 }
 

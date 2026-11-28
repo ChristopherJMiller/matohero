@@ -87,6 +87,16 @@ static __inline void Line(float x0, float y0, float z0, float x1, float y1, floa
     NuRndrLine3d(Vtx, 0, (NUMTX *)Mtx);
 }
 
+/* RenderLine, inlined into the ellipse and capsule loops. */
+static __forceinline void RenderLineInl(VuVec &A, VuVec &B, int Colour) {
+    NUVTX_TC1 Vtx[2];
+    Vtx[0].pnt = *(NUVEC *)&A;
+    Vtx[1].pnt = *(NUVEC *)&B;
+    Vtx[0].diffuse = Colour;
+    Vtx[1].diffuse = Colour;
+    NuRndrLine3d(Vtx, 0, 0);
+}
+
 // FUNCTION: BIONICLE 0x5ae7c0
 void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
     int Lat = 0x7000;
@@ -118,12 +128,27 @@ void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
         int Ang = 0x4000;
         int Last;
         do {
+            VuVec Pa;
+            VuVec Pb;
+            VuVec Qa;
+            VuVec Qb;
             unsigned int Sin = ((unsigned int)Ang >> 1) & 0x7fff;
             float cs = NuTrigTable[Sin];
             float sn = NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
-            Line(s0 * cs + Pos.x, y0, s0 * sn + Pos.z, s1 * cs + Pos.x, y1, s1 * sn + Pos.z, Colour, 0);
-            Line(s0 * cs + Pos.x, y0, s0 * sn + Pos.z, s0 * NuTrigTable[((Ang + 0x1000) >> 1) & 0x7fff] + Pos.x, y0,
-                 s0 * NuTrigTable[((Ang - 0x3000) >> 1) & 0x7fff] + Pos.z, Colour, 0);
+            Pa.x = s0 * cs + Pos.x;
+            Pa.y = y0;
+            Pa.z = s0 * sn + Pos.z;
+            Pb.x = s1 * cs + Pos.x;
+            Pb.y = y1;
+            Pb.z = s1 * sn + Pos.z;
+            RenderLineInl(Pa, Pb, Colour);
+            Qa.x = s1 * cs + Pos.x;
+            Qa.y = y1;
+            Qa.z = s1 * sn + Pos.z;
+            Qb.x = s1 * NuTrigTable[((Ang + 0x1000) >> 1) & 0x7fff] + Pos.x;
+            Qb.y = y1;
+            Qb.z = s1 * NuTrigTable[((Ang - 0x3000) >> 1) & 0x7fff] + Pos.z;
+            RenderLineInl(Qa, Qb, Colour);
             Last = Ang - 0x3000;
             Ang = Ang + 0x1000;
         } while (Last < 0x10000);
