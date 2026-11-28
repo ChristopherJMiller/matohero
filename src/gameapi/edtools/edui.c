@@ -1117,11 +1117,7 @@ static unsigned int eduicbProcessColourPick(EDUIMENU *m, EDUIITEM *item, float f
     ((EDUIITEM_COLOURPICK *)item)->y = MIN(1.0f, MAX(0.0f, ((EDUIITEM_COLOURPICK *)item)->y));
     if (pad->l2_alg) {
         v = ((EDUIITEM_COLOURPICK *)item)->s - (float)pad->l2_alg * frametime * 0.005f;
-        if (0.0f <= v) {
-            ((EDUIITEM_COLOURPICK *)item)->s = v;
-            return 1;
-        }
-        ((EDUIITEM_COLOURPICK *)item)->s = 0.0f;
+        ((EDUIITEM_COLOURPICK *)item)->s = MAX(0.0f, v);
         return 1;
     }
     if (pad->r2_alg) {
@@ -1316,8 +1312,8 @@ static unsigned int eduicbProcessTexturePick(EDUIMENU *m, EDUIITEM *item, float 
         return 1;
     }
     if (pad->paddata_db & 0x100) {
-        ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)(int)(((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f) / 256.0f;
-        ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)(int)(((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f) / 256.0f;
+        ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)(int)(((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f + 0.5) / 256.0f;
+        ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)(int)(((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f + 0.5) / 256.0f;
     }
     if (pad->paddata_db & 0x80) {
         ((EDUIITEM_TEXTUREPICK *)item)->which = ((EDUIITEM_TEXTUREPICK *)item)->which != 1;

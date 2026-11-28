@@ -721,13 +721,15 @@ static void edgracbClumpDistMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int bu
 // FUNCTION: BIONICLE 0x51dc10
 static void edgracbSetClumpFadeIn(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIITEM_SLIDER *sl2;
+    float *val = (float *)&item;
 
     if (edgra_nearest != -1) {
         GrassClumps[edgra_nearest].fadein = ((EDUIITEM_SLIDER *)item)->actval;
         if (((EDUIITEM_SLIDER *)item)->actval > GrassClumps[edgra_nearest].fadeout) {
             GrassClumps[edgra_nearest].fadeout = ((EDUIITEM_SLIDER *)item)->actval;
             sl2 = (EDUIITEM_SLIDER *)fadeoutitem;
-            sl2->val = ((sl2->actval = ((EDUIITEM_SLIDER *)item)->actval) - sl2->start) / sl2->rng;
+            *val = ((EDUIITEM_SLIDER *)item)->actval;
+            sl2->val = ((sl2->actval = *val) - sl2->start) / sl2->rng;
         }
     }
     edgraInitAllClumps();
@@ -737,13 +739,15 @@ static void edgracbSetClumpFadeIn(EDUIMENU *menu, EDUIITEM *item, unsigned int b
 // FUNCTION: BIONICLE 0x51dc80
 static void edgracbSetClumpFadeOut(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIITEM_SLIDER *sl2;
+    float *val = (float *)&item;
 
     if (edgra_nearest != -1) {
         GrassClumps[edgra_nearest].fadeout = ((EDUIITEM_SLIDER *)item)->actval;
         if (((EDUIITEM_SLIDER *)item)->actval < GrassClumps[edgra_nearest].fadein) {
             GrassClumps[edgra_nearest].fadein = ((EDUIITEM_SLIDER *)item)->actval;
             sl2 = (EDUIITEM_SLIDER *)fadeinitem;
-            sl2->val = ((sl2->actval = ((EDUIITEM_SLIDER *)item)->actval) - sl2->start) / sl2->rng;
+            *val = ((EDUIITEM_SLIDER *)item)->actval;
+            sl2->val = ((sl2->actval = *val) - sl2->start) / sl2->rng;
         }
     }
     edgraInitAllClumps();

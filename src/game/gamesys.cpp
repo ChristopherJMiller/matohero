@@ -1643,7 +1643,7 @@ static void cbEdFogColourMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     if (sub != NULL) {
         // STRING: BIONICLE 0x5ccca8
         colour = eduiItemColourPickCreate(0, &DAT_006052ec, cbEdFogColour, "Fog Colour");
-        eduiItemColourPickSetRGB(colour, (float)(Game.FogColour & 0xff), (float)((Game.FogColour >> 8) & 0xff), (float)((Game.FogColour >> 16) & 0xff));
+        eduiItemColourPickSetRGB(colour, (float)((int)Game.FogColour & 0xff), (float)(((int)Game.FogColour >> 8) & 0xff), (float)(((int)Game.FogColour >> 16) & 0xff));
         eduiMenuAddItem(sub, colour);
         eduiMenuAttach(menu, sub);
     }

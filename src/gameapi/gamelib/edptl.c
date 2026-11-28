@@ -1049,27 +1049,28 @@ void cbPtlChangeX(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 // FUNCTION: BIONICLE 0x5100a0
 void cbPtlChangeY(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     debinftype *dt;
+    EDUIITEM_SLIDER *sl = (EDUIITEM_SLIDER *)item;
 
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
         dt = CURR_DEBINFO;
         if (menu != NULL) {
             if (menu == ptlvaremitmenu) {
                 if (dt->gensort == 0 || dt->gensort == 8 || dt->gensort == 9 || dt->gensort == 10) {
-                    dt->variable_emit.y = ((EDUIITEM_SLIDER *)item)->actval;
+                    dt->variable_emit.y = sl->actval;
                 } else if (dt->gensort == 6 || dt->gensort == 7 || dt->gensort == 11 || dt->gensort == 12) {
-                    dt->variable_emit.y = (float)(int)(((EDUIITEM_SLIDER *)item)->actval * 182.04445f);
+                    dt->variable_emit.y = (float)(int)(sl->actval * 182.04445f);
                 }
             } else if (menu == ptlvarstartmenu) {
                 if (dt->gensort == 0 || dt->gensort == 8 || dt->gensort == 9 || dt->gensort == 10) {
-                    dt->variable_start.y = ((EDUIITEM_SLIDER *)item)->actval;
+                    dt->variable_start.y = sl->actval;
                 } else if (dt->gensort == 6 || dt->gensort == 7 || dt->gensort == 11 || dt->gensort == 12) {
-                    dt->variable_start.y = (float)(int)(((EDUIITEM_SLIDER *)item)->actval * 182.04445f);
+                    dt->variable_start.y = (float)(int)(sl->actval * 182.04445f);
                 }
             } else if (menu == ptlstartvelmenu) {
                 if (dt->gensort == 0 || dt->gensort == 8 || dt->gensort == 9 || dt->gensort == 10) {
-                    dt->start_velocity.y = ((EDUIITEM_SLIDER *)item)->actval;
+                    dt->start_velocity.y = sl->actval;
                 } else if (dt->gensort == 6 || dt->gensort == 7 || dt->gensort == 11 || dt->gensort == 12) {
-                    dt->start_velocity.y = (float)(int)(((EDUIITEM_SLIDER *)item)->actval * 182.04445f);
+                    dt->start_velocity.y = (float)(int)(sl->actval * 182.04445f);
                 }
             }
         }
@@ -1081,35 +1082,36 @@ void cbPtlChangeY(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 // FUNCTION: BIONICLE 0x5101f0
 void cbPtlChangeZ(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     debinftype *dt;
+    EDUIITEM_SLIDER *sl = (EDUIITEM_SLIDER *)item;
 
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
         dt = CURR_DEBINFO;
         if (menu != NULL) {
             if (menu == ptlvaremitmenu) {
                 if (dt->gensort == 0 || dt->gensort == 8 || dt->gensort == 9 || dt->gensort == 10) {
-                    dt->variable_emit.z = ((EDUIITEM_SLIDER *)item)->actval;
+                    dt->variable_emit.z = sl->actval;
                 } else if (dt->gensort == 6 || dt->gensort == 7 || dt->gensort == 12) {
-                    dt->variable_emit.z = (float)(int)(((EDUIITEM_SLIDER *)item)->actval * 182.04445f);
+                    dt->variable_emit.z = (float)(int)(sl->actval * 182.04445f);
                 } else if (dt->gensort == 11) {
-                    dt->variable_emit.z = (float)(int)(((EDUIITEM_SLIDER *)item)->actval * 182.04445f);
+                    dt->variable_emit.z = (float)(int)(sl->actval * 182.04445f);
                     dt->variable_start.z = MIN(dt->variable_start.z, 16384.0f - dt->variable_emit.z);
                     dt->variable_start.z = MAX(dt->variable_start.z, -(16384.0f - dt->variable_emit.z));
                 }
             } else if (menu == ptlvarstartmenu) {
                 if (dt->gensort == 0 || dt->gensort == 8 || dt->gensort == 9 || dt->gensort == 10) {
-                    dt->variable_start.z = ((EDUIITEM_SLIDER *)item)->actval;
+                    dt->variable_start.z = sl->actval;
                 } else if (dt->gensort == 6 || dt->gensort == 7 || dt->gensort == 12) {
-                    dt->variable_start.z = (float)(int)(((EDUIITEM_SLIDER *)item)->actval * 182.04445f);
+                    dt->variable_start.z = (float)(int)(sl->actval * 182.04445f);
                 } else if (dt->gensort == 11) {
-                    dt->variable_start.z = (float)(int)(((EDUIITEM_SLIDER *)item)->actval * 182.04445f);
+                    dt->variable_start.z = (float)(int)(sl->actval * 182.04445f);
                     dt->variable_emit.z = MIN(dt->variable_emit.z, 16384.0f - dt->variable_start.z);
                     dt->variable_emit.z = MAX(dt->variable_emit.z, -(16384.0f - dt->variable_start.z));
                 }
             } else if (menu == ptlstartvelmenu) {
                 if (dt->gensort == 0 || dt->gensort == 8 || dt->gensort == 9 || dt->gensort == 10) {
-                    dt->start_velocity.z = ((EDUIITEM_SLIDER *)item)->actval;
+                    dt->start_velocity.z = sl->actval;
                 } else if (dt->gensort == 6 || dt->gensort == 7 || dt->gensort == 11 || dt->gensort == 12) {
-                    dt->start_velocity.z = (float)(int)(((EDUIITEM_SLIDER *)item)->actval * 182.04445f);
+                    dt->start_velocity.z = (float)(int)(sl->actval * 182.04445f);
                 }
             }
         }
