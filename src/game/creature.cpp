@@ -183,7 +183,7 @@ VuVec Creature::GetFootPos() {
 // FUNCTION: BIONICLE 0x405980
 void Creature::GetFootMtx(VuMtx *Mtx) {
     NuMtxCopy((NUMTX *)Mtx, (NUMTX *)&TERRCHAR(this).Mtx);
-    *(VuVec *)&Mtx->m[3][0] = GetFootPos();
+    ((VuVec *)&Mtx->m[3][0])->VuVec::VuVec(GetFootPos());
     Mtx->m[3][3] = 1.0f;
 }
 
@@ -786,7 +786,7 @@ void Creature::ProcessBegin() {
     RequiresReflection = 0;
     MadeANoise = 0;
     NuMtxCopyInline((NUMTX *)&RenderMtx, (NUMTX *)&TERRCHAR(this).Mtx);
-    *(VuVec *)&RenderMtx.m[3][0] = GetFootPos();
+    ((VuVec *)&RenderMtx.m[3][0])->VuVec::VuVec(GetFootPos());
     RenderMtx.m[3][3] = 1.0f;
     *(VuVec *)&RenderMtx.m[0][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[1][0] *= cdata->SCALE;
@@ -3679,12 +3679,15 @@ static void VuMtxSetRotY(VuMtx *M, int a) {
 void Creature::UpdateTerrChar() {
     if (AttachedTo != NULL) {
         NuMtxCopy((NUMTX *)&MagnetisedMtx, (NUMTX *)&AttachedTo->AttachedMtx);
-        NuVecNorm((NUVEC *)&MagnetisedMtx.m[0][0], (NUVEC *)&MagnetisedMtx.m[0][0]);
-        MagnetisedMtx.m[0][3] = 1.0f;
-        NuVecNorm((NUVEC *)&MagnetisedMtx.m[1][0], (NUVEC *)&MagnetisedMtx.m[1][0]);
-        MagnetisedMtx.m[1][3] = 1.0f;
-        NuVecNorm((NUVEC *)&MagnetisedMtx.m[2][0], (NUVEC *)&MagnetisedMtx.m[2][0]);
-        MagnetisedMtx.m[2][3] = 1.0f;
+        float *row = MagnetisedMtx.m[0];
+        NuVecNorm((NUVEC *)row, (NUVEC *)row);
+        row[3] = 1.0f;
+        row = MagnetisedMtx.m[1];
+        NuVecNorm((NUVEC *)row, (NUVEC *)row);
+        row[3] = 1.0f;
+        row = MagnetisedMtx.m[2];
+        NuVecNorm((NUVEC *)row, (NUVEC *)row);
+        row[3] = 1.0f;
         NuVecMtxTransform((NUVEC *)&MagnetisedMtx.m[3][0], (NUVEC *)&TERRCHAR(this).RadiusOffset, (NUMTX *)&MagnetisedMtx);
         Magnetised = 1;
         TERRCHAR(this).OnGround = 1;
@@ -3697,7 +3700,7 @@ void Creature::UpdateTerrChar() {
     NuMtxCopy((NUMTX *)&FacingMtx, (NUMTX *)&TERRCHAR(this).Mtx);
     VuMtxSetRotY(&FacingMtx, FacingGoal);
     NuMtxCopy((NUMTX *)&RenderMtx, (NUMTX *)&TERRCHAR(this).Mtx);
-    *(VuVec *)&RenderMtx.m[3][0] = GetFootPos();
+    ((VuVec *)&RenderMtx.m[3][0])->VuVec::VuVec(GetFootPos());
     RenderMtx.m[3][3] = 1.0f;
     *(VuVec *)&RenderMtx.m[0][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[1][0] *= cdata->SCALE;

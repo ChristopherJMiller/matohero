@@ -6758,6 +6758,7 @@ void LevelManager::ProcessShootable() {
     int hidden;
     EditorObject *Obj;
     float t;
+    VuVec Temp;
     float WobbleTime;
     float WobbleScale;
     float x;
@@ -6876,7 +6877,7 @@ void LevelManager::ProcessShootable() {
                             Obj = Data->OriginalObj[i];
                             if (Obj != NULL) {
                                 Pos = Obj->GetPosition();
-                                VuVec Temp(Pos->x + x, Pos->y + y, Pos->z + z);
+                                Temp.Set(Pos->x + x, Pos->y + y, Pos->z + z);
                                 Obj->SetDrawPosition((NUVEC *)&Temp);
                             }
                         }

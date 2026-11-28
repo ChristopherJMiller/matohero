@@ -4102,6 +4102,7 @@ void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
     NUCAMERA *NuCam;
     int *LocPtr;
     int i;
+    VuVec temp0;
 
     if (SoftReset == 0) {
         Parent = _Parent;

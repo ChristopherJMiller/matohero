@@ -4744,7 +4744,6 @@ GAMEACT(VisorakAttackLong) {
     AIPATHINFO pathinfo;
     char *c;
     int i;
-    unsigned char bits;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
@@ -4782,14 +4781,13 @@ GAMEACT(VisorakAttackLong) {
         AIMoveInstruction(ai, NULL, 0.0f, NULL, 4, ai->goalrange);
     }
     if (processor->action_timer <= 0.0f) {
-        bits = processor->action_data1 & 2;
-        if (bits == 0 && opponent->ApiDead == 0) {
+        if ((processor->action_data1 & 2) == 0 && opponent->ApiDead == 0) {
             cr->CPad.attacks = 2;
             processor->action_data1 |= 2;
             processor->action_timer = 2.0f;
             return 0;
         }
-        if (bits != 0) {
+        if ((processor->action_data1 & 2) != 0) {
             processor->action_data1 ^= 2;
             if ((processor->action_data1 & 8) != 0) {
                 return 1;
@@ -6374,7 +6372,7 @@ GAMEACT(StrafeAttack) {
     float firePeriod;
     float timer;
     int dir;
-    char buf[20];
+    char buf[5];
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;

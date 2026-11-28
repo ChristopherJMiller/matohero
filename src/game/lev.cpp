@@ -2396,13 +2396,13 @@ void xShootableRebuild(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46a570
 void xShootableCollRadiusVec(NUFPAR *Fp) {
     VuVec temp0;
+    float x, y, z;
 
-    temp0.x = NuFParGetFloat(Fp);
-    temp0.y = NuFParGetFloat(Fp);
-    temp0.z = NuFParGetFloat(Fp);
-    temp0.w = 1.0f;
+    x = NuFParGetFloat(Fp);
+    y = NuFParGetFloat(Fp);
+    z = NuFParGetFloat(Fp);
     ShootableInit->UseCollRadiusVec = 1;
-    ShootableInit->CollRadiusVec = temp0;
+    ShootableInit->CollRadiusVec.Set(x, y, z);
 }
 
 // FUNCTION: BIONICLE 0x4689c0
