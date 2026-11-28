@@ -235,6 +235,11 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A frame too small by exactly the PS2's named vector locals means those locals are real: add
+  them** (`VuVecSplinePoint`'s five `VuVec`s, 28% to 49%). **The PS2's `i, j` over a vector is an
+  axis loop, not three unrolled lines** (`MeshGeom::CalculateExtents` 36% to effective, as
+  `ConvexMesh::CalculateExtents`). **A `.\Geoms\X.cpp` string with a call to `FUN(file, line)`
+  whose result is called at once is the PS2's assert-and-print macro** (`MeshGeom::GetMinMax`).
 - **`dec eax; je; dec eax; je; dec eax; jne` on a loaded int is a `switch` with cases 1, 2, 3**
   (`DynoScene::LoadFromDynoBlock2` 51% to 77%). **Float locals that later code uses as vectors
   were vectors: `VuVec ab = SubFwd(B, A);`** (`ClosestPointOnTriangle` 27% to 64%). **A

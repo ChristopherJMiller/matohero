@@ -109,8 +109,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `[4096]`. Pass 2 (14 more of 60): five raised (`Action_CreateSplineCreatures` 77% to 96%,
      `RenderShootable` 65% to 83%), the frame matching in four. Pass 3 (~22 of 60): `SelectPoint`,
      `Agent::RenderManifold` exact, six raised (`VuVecWorldSpaceExtents` 40% to 66%); the
-     frame pointed at the cause in 4 of 22 here, fewer than in the first passes. About 100 of
-     the 184 untried.
+     frame pointed at the cause in 4 of 22 here, fewer than in the first passes. Pass 4 (the
+     last 34): `MeshGeom::CalculateExtents` effective, five raised; a logic fix in
+     `RenderEllipse` (its second ring line uses `s1`/`y1`); `MeshGeom::GetMinMax` lacks the
+     PS2's `if (max[i] < min[i])` assert-and-print block (`FUN_005c5180(file, line)` returning a
+     printer, `FUN_005c50f0`), which needs the assert mechanism modelled.
    - 35-40% band (19): `Collider::GetMinMax`, `Island::Render`, `Action_DamageSelf` exact (a
      logic fix: it passed `&ai->processor`, the original its `processor` argument; all 73 other
      `&ai->processor` sites were then checked and are right: `processor` is `AIPACKET`'s first
