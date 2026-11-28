@@ -222,6 +222,10 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    `Action_CirclePlayer` (the chain at each use), `Action_NidhikiFlyingAttack` (the return
    arms) exact, four raised; of 19 pointer removals 4 helped, 6 were neutral, 9 hurt
    (`cr = AI_CREATURE(ai)`, `Check = &CheckpointData[i]`, `Min`/`Max` field pointers are real).
+   Float-compare forms (15 functions whose diff pairs different `test ah` masks or `fcomp`
+   operand orders): 13 raised (`Action_VisorakAttackShort` effective, `Action_EngageShootable`
+   95% to 97%, `Creature::UpdateConstraction` 78% to 86%); `FPSPlayer::ProcessHitZone`'s three
+   tests became `<= 1.0f`, as the original's `test ah, 0x41; jp` has (ours had `<`).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

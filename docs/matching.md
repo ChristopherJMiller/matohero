@@ -235,6 +235,14 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **x87 compares: write the operand the original loads first on the left** (`fld x; fcomp [mem]`
+  is `x < mem`, never `mem > x`: `Action_EngageShootable`, `Action_VisorakAttackShort` 85% to
+  effective). **`test ah, 5; jnp` over a return is `if (!(a < b)) return 0;`; `jp` is taken when
+  NOT less** (`Action_GoToNode`). **`test ah, 0x41; jnp` can need `!(x <= 0.0f)` for `x > 0.0f`**
+  (`CutSceneManager::Process`). **A value clamped on the x87 stack (`fld 1.0; fcomp st(1)`) is a
+  ternary with the expression written twice, `v = 1.0f < e ? 1.0f : e`, not an assign-then-if**
+  (`CutSceneManager::Process`). A difference in the mask can be a real `<` vs `<=`
+  (`FPSPlayer::ProcessHitZone`).
 - **Which pointer locals are real: one assigned from a macro or call result
   (`cr = AI_CREATURE(ai)`: `Action_NidhikiFlyingAttack` 89% to 59% without it), an element
   pointer (`Check = &CheckpointData[i]`: `ProcessCheckpoints` 86% to 57%), field pointers used
