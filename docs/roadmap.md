@@ -69,16 +69,18 @@ reorderings plus at most two instructions, 31 genuinely different instructions. 
 and flags were checked (Rich headers: cl 13.10.6030 for the game's objects, as ours): no flag
 lever.
 
-1. **Hygiene and bugs from the audit:** `ShaderIncludeFile::Release` calls `free` where the
-   original calls `operator delete`; `FloorF`'s callee marker pairs with the wrong `floor`
-   (report: `floor(float)` 0x5b5500 against our 0x45f150); the scalar deleting destructors of
-   `SplineEditor`, `PropertyTool`, `RigidHelper` (90.9%) need their bases' destructors
-   (`~BaseEditor`, `~EdTool`, `~EdClassInterface`) inline in the headers (the original inlined
-   them to `mov [ecx], vft; ret` and folded them); TEMPLATE/FUNCTION markers for
-   `vector<ShaderCompilerBufferAllocator *>::_Insert_n`'s STL callees; the `*_ProcessConstraction`
-   functions (97.5-98.3%: one `jp` to the then-arm's `ret`; try `if (x != 2.0f) return;`) and
-   the same single-jump pattern in `Action_SetAttackStatus`, `Action_SetCreatureState`,
-   `Condition_NearestPlayerToLocator`, `NuFileExtFind`.
+1. ~~**Hygiene and bugs from the audit**~~ **done 2026-11-28:** `ShaderIncludeFile::Release`
+   exact (`delete[]`, not `free`; a LIBRARY marker for `operator delete[]` 0x5b7abd), `FloorF`
+   exact (the C `floor(double)`: a float argument picks the `float floor(float)` overload, so
+   `floor((double)x)`), `vector::_Insert_n` exact (LIBRARY markers for its five STL callees,
+   which now count too), the `SplineEditor`/`PropertyTool`/`RigidHelper` scalar deleting
+   destructors counted (`~BaseEditor`, `~EdTool`, `~EdClassInterface` `__inline` in their
+   headers, so the derived destructors compile to the base's code and fold). The
+   `*_ProcessConstraction` `jp` (97-98%) took none of seven forms (early returns, returns per
+   arm, arm swaps): unsteerable layout. With the counting rules: 5858 to 5869 functions (86.1%).
+   Then a rewrite batch: `edrtlProcFog` 73% to 87%, `GUI_DrawHealthBar` 73% to 83%,
+   `eduiMenuProcess` 72% to 77% (a logic fix: the step clamp is a `MAX`), `Action_PlayCutscene`
+   unchanged (slot numbering, epilogue layout).
 2. ~~**Counting rules**~~ **done 2026-11-28** (tools/offsetmatch.py; Chris deferred the
    naming-only question, decided after the Fable audit): R1, a private static (both values in
    writable data, each referenced in its exe's code only inside the paired function, one to

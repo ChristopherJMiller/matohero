@@ -260,6 +260,17 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A C math call on a float picks this CRT's `float floor(float)` overload; the original's
+  `_floor` needs `floor((double)x)`** (`FloorF` to exact). **An unannotated callee shows as
+  `<OFFSET>`: decode the original's call target and add a LIBRARY marker with our name**
+  (`vector::_Insert_n`'s STL callees, `operator delete[]`: three functions exact). **A scalar
+  deleting destructor that calls the base destructor directly in the original: define the empty
+  base destructor `__inline` in its header (with its marker), visible to every object**
+  (`SplineEditor`, `PropertyTool`, `RigidHelper`). **`fld 1.0; fcomp [x]; test ah, 0x41; jne
+  keep; store 1.0` is `MAX(1.0f, x)`: check the jump polarity before writing MIN**
+  (`eduiMenuProcess`, a logic fix). **Early returns shrink-wrap the callee-saved pushes; a
+  nested `if (pad)` or `goto done` pushes everything up front** (same, +4.5). **Extra stores in
+  an arm whose `je` jumps back into a shared tail are ours alone** (`edrtlProcFog`).
 - **Check an end-of-table bound by arithmetic: base + field offset + n * stride** (the
   character table: `0x63a7c0 + 6 * 0x690`, `+ 0x260` for a field pointer; `LoadAll` looped 7
   times). **For data-reference audits, compare the per-function multiset of resolved addresses
