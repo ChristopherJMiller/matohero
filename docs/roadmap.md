@@ -101,6 +101,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `barsize`'s slot) are the original's own unset reads; the C4805 in `GUI_DrawGoldModeBar`
      compiles as the original's. The three left are expected: a new C4700 is a lead. Rerun it
      after each batch of merges.
+   - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
+     close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
+     kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
+     First run: 820 functions (594 KB), 156 with a signal (193 KB). Untagged ones are likely
+     register, slot-tie or scheduling residue: check with `tools/slots.py` before spending time.
+     Take units from it by file group so workers don't collide.
    - `tools/frames.py` (new 2026-11-28: functions whose prologue frame differs in size from the
      original's, ranked by unmatched bytes): 166 functions holding 99.6 KB; deltas of ±0x10 (48:
      a missing or extra 16-byte temporary or PS2 vector local) and ±4 (59: a scalar). A frame
