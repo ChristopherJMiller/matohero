@@ -260,13 +260,10 @@ float KdTerrain::SqrDistanceFromPoint(VuVec &P, VuVec &ClosestPoint, float Toler
     VuVec Min, Max;
     int QuadList[500];
     float MinSqrDist = FLT_MAX;
+    VuVec Rad(Tolerance, Tolerance, Tolerance);
 
-    Min.x = P.x - Tolerance;
-    Min.y = P.y - Tolerance;
-    Min.z = P.z - Tolerance;
-    Max.x = Tolerance + P.x;
-    Max.y = Tolerance + P.y;
-    Max.z = Tolerance + P.z;
+    Min = P - Rad;
+    Max = P + Rad;
     int NumQuads = GetQuadsInAABB(Min, Max, 500, QuadList);
     for (int i = 0; i < NumQuads; i++) {
         KdQuad *q = &Quads[QuadList[i]];

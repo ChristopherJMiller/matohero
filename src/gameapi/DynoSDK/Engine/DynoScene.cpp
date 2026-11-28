@@ -390,8 +390,8 @@ Geom *DynoScene::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, uns
         return OldSphereCast(Ray, Result, Flags, GroupMask);
     }
     Result.Tofi = Ray.Length;
-    VuVec Extents(Ray.Radius, Ray.Radius, Ray.Radius);
     ClosestBody = 0;
+    VuVec Extents(Ray.Radius, Ray.Radius, Ray.Radius);
     int NumColliders = BPhase->AABBCastColliders2D(Ray, Extents, List, 500);
     int i = 0;
     if (NumColliders > 0) {

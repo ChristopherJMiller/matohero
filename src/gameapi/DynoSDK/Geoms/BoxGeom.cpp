@@ -88,9 +88,8 @@ void BoxGeom::GetInertiaTensor(float Mass, VuMtx &I) {
 
 // FUNCTION: BIONICLE 0x5a0630
 Geom *BoxGeom::Clone() {
-    VuVec e;
-    GetExtents(e);
-    return new BoxGeom(e);
+    VuVec MyExtents(Extents.x, Extents.y, Extents.z);
+    return new BoxGeom(MyExtents);
 }
 
 // FUNCTION: BIONICLE 0x59f330
@@ -233,7 +232,7 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 // FUNCTION: BIONICLE 0x59faf0
 bool BoxGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec Rel = R.Origin - Position();
-    if (Rel.z * R.Normal.z + Rel.y * R.Normal.y + Rel.x * R.Normal.x > 0.0f) {
+    if (Rel.x * R.Normal.x + Rel.y * R.Normal.y + Rel.z * R.Normal.z > 0.0f) {
         return false;
     }
     Extents.x += R.Radius;
