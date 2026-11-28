@@ -517,7 +517,9 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
                 Hit |= 1;
                 if (TerrSeg->Spline != NULL && TerrSeg->Spline->NotWater) {
                     if (EdgeNormals != NULL) {
-                        EdgeNormals[2] = TerrSeg->Tan;
+                        VuVec tan2;
+                        tan2 = TerrSeg->Tan;
+                        EdgeNormals[2] = tan2;
                         EdgeHitTimers[2] = 0.0f;
                     }
                     Hit |= 4;
@@ -528,7 +530,9 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
                 if (TerrSeg->Spline != NULL && TerrSeg->Spline->NotFire) {
                     Hit |= 2;
                     if (EdgeNormals != NULL) {
-                        EdgeNormals[1] = TerrSeg->Tan;
+                        VuVec tan1;
+                        tan1 = TerrSeg->Tan;
+                        EdgeNormals[1] = tan1;
                         EdgeHitTimers[1] = 0.0f;
                     }
                     if (CouldWalkFire) {
@@ -538,7 +542,9 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
                 if (TerrSeg->Spline != NULL && TerrSeg->Spline->NotClimb) {
                     Hit |= 8;
                     if (EdgeNormals != NULL) {
-                        EdgeNormals[6] = TerrSeg->Tan;
+                        VuVec tan6;
+                        tan6 = TerrSeg->Tan;
+                        EdgeNormals[6] = tan6;
                         EdgeHitTimers[6] = 0.0f;
                     }
                 }

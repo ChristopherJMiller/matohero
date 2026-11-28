@@ -5516,9 +5516,9 @@ GAMEACT(CreateSplineCreatures) {
                         if (c != NULL) {
                             if (LevelCharacterTypeIDFn != NULL && LevelCharacterGlobalIDFn != NULL) {
                                 id = ((unsigned char (*)(char *))LevelCharacterTypeIDFn)(c + 5);
-                                if ((char)id != -1) {
-                                    id = ((unsigned char (*)(int))LevelCharacterGlobalIDFn)((char)id);
-                                    if ((char)id != -1 && ntypes < 10) {
+                                if (id != 0xff) {
+                                    id = ((unsigned char (*)(unsigned char))LevelCharacterGlobalIDFn)(id);
+                                    if (id != 0xff && ntypes < 10) {
                                         types[ntypes] = id;
                                         ntypes++;
                                     }
@@ -5568,7 +5568,7 @@ GAMEACT(CreateSplineCreatures) {
                 }
             }
         }
-        if (min > -1 && min < max) {
+        if (min >= 0 && max > min) {
             groupsize = NuRand(NULL) % (max - min + 1) + min;
         }
         if (nsplines != 0 && ntypes != 0 && groupsize > 0) {

@@ -3149,7 +3149,9 @@ void FaceResidentManager::LookAt(VuMtx *target) {
             VuVecAddScale(&targetPos, &facePos, (VuVec *)&Mtx.m[2][0], 5.0f);
             NewSeekHalfLife(&deltaTargetPos, &targetPos, CALCPOW_0_05f);
         } else {
-            targetPos = *(VuVec *)&target->m[3][0];
+            VuVec tmp2;
+            tmp2 = *(VuVec *)&target->m[3][0];
+            targetPos = tmp2;
             NewSeekHalfLife(&deltaTargetPos, &targetPos, CALCPOW_0_05f);
             crossPos = deltaTargetPos;
             hadTargetTimer = 1.0f;
@@ -3159,7 +3161,9 @@ void FaceResidentManager::LookAt(VuMtx *target) {
         lookRay.x = v000.x;
         lookRay.y = v000.y;
         lookRay.z = v000.z;
-        targetPos = facePos;
+        VuVec tmp;
+        tmp = *(VuVec *)&DrawMtx.m[3][0];
+        targetPos = tmp;
         NuVecScale(&lookRay, (NUVEC *)&DrawMtx.m[2][0], 10.0f);
         targetPos.x = targetPos.x - lookRay.x;
         targetPos.y = targetPos.y - lookRay.y;

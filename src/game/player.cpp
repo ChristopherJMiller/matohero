@@ -4494,10 +4494,8 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
     NuMtxCopy((NUMTX *)&WeaponRayOrigin, (NUMTX *)&PreZoomCameraMtx);
     currentWeapon = Weapon[CurrentCharacterSlot];
     if (currentWeapon != 0 || (currentWeapon = Weapon[0]) != 0) {
-        WeaponRayOrigin.m[3][0] = currentWeapon->FirePositionMtx.m[3][0];
-        WeaponRayOrigin.m[3][1] = currentWeapon->FirePositionMtx.m[3][1];
-        WeaponRayOrigin.m[3][2] = currentWeapon->FirePositionMtx.m[3][2];
-        WeaponRayOrigin.m[3][3] = currentWeapon->FirePositionMtx.m[3][3];
+        VuVec Temp = *(VuVec *)&currentWeapon->FirePositionMtx.m[3][0];
+        *(VuVec *)&WeaponRayOrigin.m[3][0] = Temp;
         TargetId = UseTargetId;
         FireTargetId = TargetId;
         LockTargetId = TargetId;

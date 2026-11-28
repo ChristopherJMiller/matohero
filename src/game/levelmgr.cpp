@@ -4537,11 +4537,6 @@ void LevelManager::RenderShootable() {
     int Visible;
     instNUGCUTSCENE_s *icut;
     NUHSPECIAL *Special;
-    RTLDATA rdA;
-    RTLDATA rdB;
-    VuMtx MtxB;
-    VuMtx MtxA;
-    VuVec trans;
 
     Data = ShootableData;
     if (TheTargetManager != NULL) {
@@ -4561,6 +4556,9 @@ void LevelManager::RenderShootable() {
                     if ((Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) && Visible) {
                         if (Data->FromPuzzle == NULL || Data->S2CLoop != 0) {
                             if (Data->RebuildCutscene != NULL && Data->Grown != 0 && Data->RebuildCutsceneBank != NULL) {
+                                RTLDATA rdA;
+                                VuMtx MtxA;
+                                VuVec trans;
                                 Special = &Data->RebuildCutscene->irigids->irigids->special;
                                 for (j = 0; j < Data->RebuildCutscene->cutscene->rigids->nrigids; j++) {
                                     NuMtxCopy((NUMTX *)&MtxA, (NUMTX *)&Data->RebuildCutsceneBank->EndMtx[j]);
@@ -4578,6 +4576,9 @@ void LevelManager::RenderShootable() {
                         } else {
                             icut = Data->FromPuzzle->PuzzleSegment->InstCutScenes->RefCuts[1];
                             if (icut != NULL) {
+                                RTLDATA rdB;
+                                VuMtx MtxB;
+                                VuVec trans;
                                 Special = &icut->irigids->irigids->special;
                                 for (k = 0; k < icut->cutscene->rigids->nrigids; k++) {
                                     NuGCutRigidCalcMtx(&icut->cutscene->rigids->rigids[k], icut->cutscene->nframes, (NUMTX *)&MtxB);
