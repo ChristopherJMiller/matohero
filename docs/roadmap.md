@@ -155,7 +155,17 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `0.010000001f` literal), `ManageAICreatures` raised. Unchanged: `AISysCharacterTestPathCnx`
      (entry register map), `ProcessShootable`, `FindAbilityTrigger` (a strength-reduction bias),
      `RegisterShootableSingle`, `PickupManager::Find` (spill-slot order). Smoke (quick route):
-     `SmartTextEx` 755 calls, `ProcessTarget` 454.
+     `SmartTextEx` 755 calls, `ProcessTarget` 454. Fifth and sixth batches: `LevelManager::TriggerShootable` 81%
+     to 97% (a `SubFwd` initialiser; a copy-constructed `partvec`; a message read split from its
+     use), `edrtlProcRTL` 75% to 93% (the place-light block first; the clamp through the PS2's
+     `result`; stores the original's shared tail skips, removed), `PreparingForSpecialMove` 83% to
+     93% (one trailing `return 0`; the PS2's `jump_range` local), `PCRndrDrawItemFaceOn` 58% to
+     67% (scalar positions by chained assignment), `AIFollowPathAwayFromDestination` 59% to 67%
+     (**logic fix**: equal distances give dir 0, the original's strict `<`), `GenWeapon::ProcessFire`
+     80% to 82%. Unchanged: `FindBestSplineKVal`, `TerrainCharacter::ProcessBegin` (a frame-matching
+     scope lost points), `PuzzleSegmentWaitingToStart`, `NuPartDrawBatch`,
+     `PCShaderSetMaterialParameters` (an unneeded `mov ecx, eax` copy in two arms shifts every
+     later temp register), `ShaderGenWriteVertexOutput` (hoisted-constant ranks).
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

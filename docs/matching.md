@@ -260,6 +260,17 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A float compare the original tests `test ah, 5; jp` is a strict `<` with equality in the else
+  arm: check what our `>` does on equality** (`AIFollowPathAwayFromDestination`, a logic fix).
+  **A clamp whose else arm copies the variable onto itself goes through a named result:
+  `r = a > b ? a : b; x = r;`** (`edrtlProcRTL`). **Stores in an early-return arm the original
+  doesn't make, because its `je` jumps back into an earlier shared tail, are ours alone: drop
+  them** (`edrtlProcRTL`, a logic fix). **A position the original keeps in scalar slots and on
+  the x87 stack is float locals filled by chained assignment `p0x = t.x = expr;`, not a vector
+  copy** (`PCRndrDrawItemFaceOn` 58% to 67%). **`goto fail` to a trailing `return 0` puts the
+  first `return 0` epilogue early; nest the checks so the single `return 0` is last**
+  (`PreparingForSpecialMove`). **A PS2 local ours merged into another (`jump_range` beside `r`)
+  is separate** (same, 87% to 93%).
 - **A search loop that stores `&arr[j]` after a call keeps a pointer local across the call**
   (`AISysLoadPakFile` 66% to 81%); **`cmp ver, N; jle default` is `if (version > N) {read}
   else {defaults}`, read arm first** (same, to 98%). **`do { .. } while (state != SENTINEL)` with
