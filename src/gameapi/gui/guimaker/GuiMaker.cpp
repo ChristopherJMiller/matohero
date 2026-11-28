@@ -637,27 +637,24 @@ void GUIMaker::CloseAllWindows(GUIWindow *except) {
 
 // FUNCTION: BIONICLE 0x4b59a0
 void GUIMaker::CloseAllWindowsImmediately(GUIWindow *except) {
-    GUIWindow *all[64];
-    int n = 0;
+    GUIWindow *CloseList[64];
+    int i;
+    int count;
 
-    if (m_ActiveWindowCount > 0) {
-        for (int i = 0; i < m_ActiveWindowCount; i++) {
-            all[i] = m_ActiveWindowList[i];
-        }
-        n = m_ActiveWindowCount;
+    for (i = 0; i < m_ActiveWindowCount; i++) {
+        CloseList[i] = m_ActiveWindowList[i];
     }
-    if (m_DeathWindowCount > 0) {
-        for (int i = 0; i < m_DeathWindowCount; i++) {
-            all[n + i] = m_DeathWindowList[i];
-        }
-        n += m_DeathWindowCount;
+    count = m_ActiveWindowCount;
+    for (i = 0; i < m_DeathWindowCount; i++) {
+        CloseList[count + i] = m_DeathWindowList[i];
     }
-    for (int i = 0; i < n; i++) {
-        if (all[i] != except) {
-            all[i]->ActivateWithoutAnim(0);
+    count += m_DeathWindowCount;
+    for (i = 0; i < count; i++) {
+        if (CloseList[i] != except) {
+            CloseList[i]->ActivateWithoutAnim(0);
         }
     }
-    for (int i = 0; i < 8; i++) {
+    for (i = 0; i < 8; i++) {
         newPage[i] = NULL;
     }
 }

@@ -1637,30 +1637,32 @@ void LevelManager::ProcessFaceOns3D() {
 
 // FUNCTION: BIONICLE 0x472cb0
 void LevelManager::RenderFaceOns3D() {
-    FACEON3D *Face;
+    VuMtx Mtx;
+    int RoomId;
     int i;
-    int j;
+    FACEON3D *Face;
 
     Face = FaceOns3D;
+    Mtx.m[0][0] = 0.0f;
     if (DAT_006517dc != 0) {
         i = 0;
-        if (RoomFaceOn3dCounts[0] != 0) {
+        if (i < RoomFaceOn3dCounts[0]) {
             do {
                 NuSpecialGetDrawMtx(&Face->Gfx);
                 i++;
                 Face++;
             } while (i < RoomFaceOn3dCounts[0]);
         }
-        for (i = 0; i < Game.NumPortalRooms; i++) {
-            if (DAT_006517dc == 2 || (Game.PortalRoomList[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1])) {
-                j = RoomFaceOn3dCounts[i];
-                Face = &FaceOns3D[j];
-                if (j < RoomFaceOn3dCounts[i + 1]) {
+        for (RoomId = 0; RoomId < Game.NumPortalRooms; RoomId++) {
+            if (DAT_006517dc == 2 || (Game.PortalRoomList[RoomId] != 0 && RoomFaceOn3dCounts[RoomId] != RoomFaceOn3dCounts[RoomId + 1])) {
+                i = RoomFaceOn3dCounts[RoomId];
+                Face = &FaceOns3D[i];
+                if (i < RoomFaceOn3dCounts[RoomId + 1]) {
                     do {
                         NuSpecialGetDrawMtx(&Face->Gfx);
-                        j++;
+                        i++;
                         Face++;
-                    } while (j < RoomFaceOn3dCounts[i + 1]);
+                    } while (i < RoomFaceOn3dCounts[RoomId + 1]);
                 }
             }
         }

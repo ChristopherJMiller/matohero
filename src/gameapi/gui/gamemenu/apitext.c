@@ -147,15 +147,19 @@ void TextDecode(unsigned char *txtin, unsigned char *txtout) {
                                         "P1",
                                         // STRING: BIONICLE 0x5d9958
                                         "P2");
+                if (j < 0x200 - NuStrLen(s)) {
+                    NuStrCpy(txtout + j, s);
+                    j += NuStrLen(s);
+                }
             } else if (*p == 'R') {
                 s = GetButtonIconString(0x12, "P1", "P2");
+                if (j < 0x200 - NuStrLen(s)) {
+                    NuStrCpy(txtout + j, s);
+                    j += NuStrLen(s);
+                }
             } else {
                 p++;
                 continue;
-            }
-            if (j < 0x200 - NuStrLen(s)) {
-                NuStrCpy(txtout + j, s);
-                j += NuStrLen(s);
             }
         } else {
             txtout[j++] = *p;

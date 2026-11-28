@@ -7,6 +7,13 @@ extern "C" {
 
 /* Ray tests against simple shapes (PS2: gameapi/DynoSDK/Toolkit/GeometryFuncs.cpp). */
 
+static __inline float AbsF(float f) {
+    float r;
+
+    *(int *)&r = *(int *)&f & 0x7fffffff;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5af0c0
 float RayCastSphere(VuVec &Origin, VuVec &Direction, VuVec &SpherePos, float Radius) {
     VuVec D = Origin - SpherePos;
@@ -97,7 +104,12 @@ float RayCastAABB(VuVec &Min, VuVec &Max, VuVec &Origin, VuVec &Dir) {
     float *d = &Dir.x;
     for (int i = 0; i < 3; i++) {
         bool Hit;
-        if (fabs(d[i]) >= 1e-5f) {
+        if (AbsF(d[i]) < 1e-5f) {
+            if (o[i] < lo[i]) {
+                return -1.0f;
+            }
+            Hit = o[i] <= hi[i];
+        } else {
             float inv = 1.0f / d[i];
             float t1 = (lo[i] - o[i]) * inv;
             float t2 = (hi[i] - o[i]) * inv;
@@ -113,11 +125,6 @@ float RayCastAABB(VuVec &Min, VuVec &Max, VuVec &Origin, VuVec &Dir) {
                 tmax = t2;
             }
             Hit = tmin <= tmax;
-        } else {
-            if (o[i] < lo[i]) {
-                return -1.0f;
-            }
-            Hit = o[i] <= hi[i];
         }
         if (!Hit) {
             return -1.0f;

@@ -85,22 +85,19 @@ VuVec ConvexMesh::GetPosition() {
 
 // FUNCTION: BIONICLE 0x5abc70
 void ConvexMesh::CalculateExtents() {
+    int i;
+    int j;
+
     Extents.x = 0.0f;
     Extents.y = 0.0f;
     Extents.z = 0.0f;
     Extents.w = 1.0f;
-    for (int i = 0; i < NumVerts; i++) {
-        float x = AbsF(Verts[i].x);
-        if (Extents.x < x) {
-            Extents.x = x;
-        }
-        float y = AbsF(Verts[i].y);
-        if (Extents.y < y) {
-            Extents.y = y;
-        }
-        float z = AbsF(Verts[i].z);
-        if (Extents.z < z) {
-            Extents.z = z;
+    for (i = 0; i < NumVerts; i++) {
+        for (j = 0; j < 3; j++) {
+            float f = AbsF(((float *)&Verts[i])[j]);
+            if (f > ((float *)&Extents)[j]) {
+                ((float *)&Extents)[j] = f;
+            }
         }
     }
     Radius = -3.4028235e38f;
@@ -207,22 +204,36 @@ void ConvexMesh::Render() {
     }
 }
 
+/* The matrix transform of a vertex, inline in the original (ours: the out-of-line copy at
+ * 0x4057b0 is in creature.cpp). */
+static __forceinline VuVec InlineMtxTransform(VuVec &v, VuMtx &m) {
+    VuVec r;
+
+    r.z = m.m[0][2] * v.x + m.m[1][2] * v.y + m.m[2][2] * v.z + m.m[3][2];
+    r.x = m.m[0][0] * v.x + m.m[1][0] * v.y + m.m[2][0] * v.z + m.m[3][0];
+    r.y = m.m[0][1] * v.x + m.m[1][1] * v.y + m.m[2][1] * v.z + m.m[3][1];
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5ac5a0
 VuVec ConvexMesh::SupportPoint(VuVec &v) {
-    VuVec L;
-    NuVecInvMtxRotate((NUVEC *)&L, (NUVEC *)&v, (NUMTX *)Transform);
-    int Maxi = -1;
-    float MaxV = -3.4028235e38f;
-    for (int i = 0; i < NumVerts; i++) {
-        float d = L.z * Verts[i].z + L.x * Verts[i].x + L.y * Verts[i].y;
-        if (MaxV < d) {
+    VuVec Norm;
+    int Maxi;
+    float MaxV;
+    int i;
+    float fDot;
+
+    NuVecInvMtxRotate((NUVEC *)&Norm, (NUVEC *)&v, (NUMTX *)Transform);
+    Maxi = -1;
+    MaxV = -3.4028235e38f;
+    for (i = 0; i < NumVerts; i++) {
+        fDot = Norm.z * Verts[i].z + Norm.x * Verts[i].x + Norm.y * Verts[i].y;
+        if (fDot > MaxV) {
             Maxi = i;
-            MaxV = d;
+            MaxV = fDot;
         }
     }
-    VuVec P;
-    NuVecMtxTransform((NUVEC *)&P, (NUVEC *)&Verts[Maxi], (NUMTX *)Transform);
-    return P;
+    return InlineMtxTransform(Verts[Maxi], *Transform);
 }
 
 // FUNCTION: BIONICLE 0x5ac7a0
@@ -233,7 +244,7 @@ void ConvexMesh::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
     float MaxV = -3.4028235e38f;
     for (int i = 0; i < NumTris; i++) {
         float d = L.y * Normals[i].y + L.z * Normals[i].z + L.x * Normals[i].x;
-        if (MaxV < d) {
+        if (d > MaxV) {
             Best = i;
             MaxV = d;
         }

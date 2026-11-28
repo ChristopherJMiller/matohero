@@ -1263,8 +1263,7 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
 int Profile::GetCollectedGoldCanisters(int *canisters) {
     int i;
     int j;
-    int X;
-    int Y;
+    int slot;
 
     if (canisters == NULL) {
         return 0;
@@ -1277,10 +1276,9 @@ int Profile::GetCollectedGoldCanisters(int *canisters) {
     canisters[2] = 0;
     canisters[3] = 0;
     for (i = 0; i < NumPending; i++) {
-        X = Pending[i].X;
-        Y = Pending[i].Y;
+        slot = Pending[i].X + Pending[i].Y * 10;
         for (j = 0; j < 4; j++) {
-            if (Game.LevelsAvailable->GoldCanisterMask[Game.LastLevelPlayed][j] == X + Y * 10) {
+            if (Game.LevelsAvailable->GoldCanisterMask[Game.LastLevelPlayed][j] == slot) {
                 canisters[j] = 1;
             }
         }

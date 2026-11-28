@@ -436,7 +436,7 @@ void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines) {
                     TempSpline = GenSplines[i];
                     GenSplines[i] = GenSplines[j];
                     GenSplines[j] = TempSpline;
-                    NameA = NameB;
+                    NameA = GenSplineGetNameInline(&GenSplines[i]);
                     Sorted = 0;
                 }
             }
