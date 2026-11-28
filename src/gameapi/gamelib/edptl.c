@@ -1464,15 +1464,9 @@ void cbPtlSelGSort(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
             } else if (dt->gensort == 6 && item->uval == 12) {
             } else if (dt->gensort == 12 && item->uval == 6) {
             } else {
-                dt->variable_emit.x = 0.0f;
-                dt->variable_emit.y = 0.0f;
-                dt->variable_emit.z = 0.0f;
-                dt->variable_start.x = 0.0f;
-                dt->variable_start.y = 0.0f;
-                dt->variable_start.z = 0.0f;
-                dt->start_velocity.x = 0.0f;
-                dt->start_velocity.y = 0.0f;
-                dt->start_velocity.z = 0.0f;
+                memset(&dt->variable_emit, 0, sizeof(dt->variable_emit));
+                memset(&dt->variable_start, 0, sizeof(dt->variable_start));
+                memset(&dt->start_velocity, 0, sizeof(dt->start_velocity));
                 dt->numghosts = 0;
                 dt->ramptime = 0.0f;
             }

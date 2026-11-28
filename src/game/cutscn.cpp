@@ -1221,9 +1221,7 @@ void CutSceneController::Process() {
     if (mfTimer != 0.0f) {
         mfTimer = mfTimer - FRAMETIME <= 0.0f ? 0.0f : mfTimer - FRAMETIME;
         if (mfTimer <= 0.0f) {
-            AIMagnetCreature[0] = NULL;
-            AIMagnetCreature[1] = NULL;
-            AIMagnetCreature[2] = NULL;
+            memset(AIMagnetCreature, 0, 12);
             AIMagnetCreature[3] = NULL;
             if (NuStrLen(mcMessage) != 0) {
                 SetAIMessage(AIMESSAGES, mcMessage, mfMessageVal, NULL);

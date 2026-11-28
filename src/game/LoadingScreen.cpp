@@ -2580,20 +2580,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     float Fade;
     RTLDATA TempRtlData;
 
-    NewStatWindow[0] = NULL;
-    NewStatWindow[1] = NULL;
-    NewStatWindow[2] = NULL;
-    NewStatWindow[3] = NULL;
-    NewStatWindow[4] = NULL;
-    NewStatWindow[5] = NULL;
-    NewStatWindow[6] = NULL;
-    NewStatWindow[7] = NULL;
-    NewStatWindow[8] = NULL;
-    NewStatWindow[9] = NULL;
-    NewStatWindow[10] = NULL;
-    NewStatWindow[11] = NULL;
-    NewStatWindow[12] = NULL;
-    NewStatWindow[13] = NULL;
+    memset(NewStatWindow, 0, 56);
     DAT_006518d8 = 0;
     Stage = 0;
     Finished = 0;

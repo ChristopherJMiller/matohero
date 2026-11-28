@@ -469,12 +469,7 @@ PART *AddPart(ADDPART *ap) {
         if (part->ptr_hspecial != NULL) {
             part->hspecial = *part->ptr_hspecial;
         } else {
-            NUHSPECIAL none;
-
-            none.scene = NULL;
-            none.special = NULL;
-            none.special_obj = NULL;
-            part->hspecial = none;
+            memset(&part->hspecial, 0, sizeof(part->hspecial));
         }
         part->gobj = ap->gobj;
         part->time = 0.0f;
