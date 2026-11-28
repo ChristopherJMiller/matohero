@@ -562,31 +562,27 @@ bool KdTerrain::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec Velocity;
     VuVec min;
     VuVec max;
-    VuVec v;
 
     Rad.x = R.Radius;
     Rad.y = R.Radius;
     Rad.z = R.Radius;
     Velocity = R.Normal * R.Length;
     min = R.Origin - Rad;
-    v = R.Origin + Rad;
+    max = R.Origin + Rad;
     if (R.Normal.x > 0.0f) {
-        max.x = v.x + Velocity.x;
+        max.x = max.x + Velocity.x;
     } else {
         min.x = min.x + Velocity.x;
-        max.x = v.x;
     }
     if (R.Normal.y > 0.0f) {
-        max.y = v.y + Velocity.y;
+        max.y = max.y + Velocity.y;
     } else {
         min.y = min.y + Velocity.y;
-        max.y = v.y;
     }
     if (R.Normal.z > 0.0f) {
-        max.z = v.z + Velocity.z;
+        max.z = max.z + Velocity.z;
     } else {
         min.z = min.z + Velocity.z;
-        max.z = v.z;
     }
     int NumTris = GetTrisInAABB(min, max, 500, TriList);
     return SphereCast(R, Result, NumTris, TriList, Flags);
@@ -594,74 +590,66 @@ bool KdTerrain::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 
 // FUNCTION: BIONICLE 0x59db40
 bool KdTerrain::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
-    static DynoTri TriList[500];
     VuVec Rad;
     VuVec Velocity;
     VuVec min;
     VuVec max;
-    VuVec v;
 
     Rad.x = R.Radius;
     Rad.y = R.YScale * R.Radius;
     Rad.z = R.Radius;
     Velocity = R.Normal * R.Length;
     min = R.Origin - Rad;
-    v = R.Origin + Rad;
+    max = R.Origin + Rad;
     if (R.Normal.x > 0.0f) {
-        max.x = v.x + Velocity.x;
+        max.x = max.x + Velocity.x;
     } else {
         min.x = min.x + Velocity.x;
-        max.x = v.x;
     }
     if (R.Normal.y > 0.0f) {
-        max.y = v.y + Velocity.y;
+        max.y = max.y + Velocity.y;
     } else {
         min.y = min.y + Velocity.y;
-        max.y = v.y;
     }
     if (R.Normal.z > 0.0f) {
-        max.z = v.z + Velocity.z;
+        max.z = max.z + Velocity.z;
     } else {
         min.z = min.z + Velocity.z;
-        max.z = v.z;
     }
+    static DynoTri TriList[500];
     int NumTris = GetTrisInAABB(min, max, 500, TriList);
     return EllipseCast(R, Result, NumTris, TriList, Flags);
 }
 
 // FUNCTION: BIONICLE 0x59dce0
 bool KdTerrain::BionicleCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
-    static DynoTri TriList[500];
     VuVec Rad;
     VuVec Velocity;
     VuVec min;
     VuVec max;
-    VuVec v;
 
     Rad.x = R.Radius;
     Rad.y = R.YScale * R.Radius;
     Rad.z = R.Radius;
     Velocity = R.Normal * R.Length;
     min = R.Origin - Rad;
-    v = R.Origin + Rad;
+    max = R.Origin + Rad;
     if (R.Normal.x > 0.0f) {
-        max.x = v.x + Velocity.x;
+        max.x = max.x + Velocity.x;
     } else {
         min.x = min.x + Velocity.x;
-        max.x = v.x;
     }
     if (R.Normal.y > 0.0f) {
-        max.y = v.y + Velocity.y;
+        max.y = max.y + Velocity.y;
     } else {
         min.y = min.y + Velocity.y;
-        max.y = v.y;
     }
     if (R.Normal.z > 0.0f) {
-        max.z = v.z + Velocity.z;
+        max.z = max.z + Velocity.z;
     } else {
         min.z = min.z + Velocity.z;
-        max.z = v.z;
     }
+    static DynoTri TriList[500];
     int NumTris = GetTrisInAABB(min, max, 500, TriList);
     return BionicleCast(R, Result, NumTris, TriList, Flags);
 }

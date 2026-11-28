@@ -14,21 +14,25 @@ extern "C" void NuScratchRelease(void);
 
 // FUNCTION: BIONICLE 0x5a30f0
 void Island::Render() {
-    VuVec Min(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-    VuVec Max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+    VuVec Min;
+    Min.x = -FLT_MAX;
+    Min.y = -FLT_MAX;
+    Min.z = -FLT_MAX;
     VuVec Lo(FLT_MAX, FLT_MAX, FLT_MAX);
+    VuVec Max = Min;
     VuVec Hi;
+    float *a = &Min.x;
+    float *b = &Lo.x;
+    float *c = &Max.x;
+    float *d = &Hi.x;
+    int i;
     for (RigidBody *R = BodyList.Head; R; R = R->Next) {
         R->Geometry->GetMinMax(Min, Hi);
-        for (int i = 0; i < 3; i++) {
-            float *a = &Min.x;
-            float *b = &Lo.x;
-            float *c = &Max.x;
-            float *d = &Hi.x;
+        for (i = 0; i < 3; i++) {
             if (a[i] < b[i]) {
                 b[i] = a[i];
             }
-            if (c[i] < d[i]) {
+            if (d[i] > c[i]) {
                 c[i] = d[i];
             }
         }

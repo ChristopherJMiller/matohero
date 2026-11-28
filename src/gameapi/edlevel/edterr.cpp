@@ -37,9 +37,12 @@ float EdTerrShadow(NUVEC *pos, float size, float ytol, int mask) {
     DynoRay Ray;
 
     if (edrayterrain != NULL) {
-        Ray.Origin.x = pos->x;
-        Ray.Origin.y = pos->y + ytol;
-        Ray.Origin.z = pos->z;
+        float z = pos->z;
+        float y = pos->y;
+        float x = pos->x;
+        Ray.Origin.x = x;
+        Ray.Origin.y = y + ytol;
+        Ray.Origin.z = z;
         Ray.Origin.w = 1.0f;
         Ray.Normal.x = 0.0f;
         Ray.Normal.y = -1.0f;
@@ -50,9 +53,11 @@ float EdTerrShadow(NUVEC *pos, float size, float ytol, int mask) {
         Ray.MaxTime = 1000.0f;
         if (edrayterrain->RayCast(Ray, Result, RAY_DEFAULT) && Result.Tofi < 1000.0f) {
             Height = Ray.Normal.y * Result.Tofi + Ray.Origin.y;
-            return Height;
+        } else {
+            Height = 2000000.0f;
         }
-        return 2000000.0f;
+        return Height;
     }
-    return NewShadow(pos, size, ytol, mask);
+    Height = NewShadow(pos, size, ytol, mask);
+    return Height;
 }

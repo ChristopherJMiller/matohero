@@ -1977,7 +1977,8 @@ CutSceneManager::CutSceneManager(VARIPTR *Buffer, VARIPTR *BufferEnd) : CutCamer
 
 // FUNCTION: BIONICLE 0x4218b0
 int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End) {
-    if ((unsigned int)(End.intaddr - Buffer->intaddr) < sizeof(CutInfo)) {
+    VARIPTR start = *Buffer;
+    if ((unsigned int)(End.intaddr - start.intaddr) < sizeof(CutInfo)) {
         CutSceneManager::WeaponCutInfo = NULL;
         return 0;
     }

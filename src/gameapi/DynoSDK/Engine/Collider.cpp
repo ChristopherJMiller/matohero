@@ -15,12 +15,14 @@ Collider::Collider(Geom *shape) {
 
 // FUNCTION: BIONICLE 0x5ae3a0
 void Collider::GetMinMax(VuVec &Min, VuVec &Max) {
-    Min.x = Scene->PointList[0].Points[PointIndex[0][0]].Pos;
-    Max.x = Scene->PointList[0].Points[PointIndex[0][1]].Pos;
-    Min.y = Scene->PointList[1].Points[PointIndex[1][0]].Pos;
-    Max.y = Scene->PointList[1].Points[PointIndex[1][1]].Pos;
-    Min.z = Scene->PointList[2].Points[PointIndex[2][0]].Pos;
-    Max.z = Scene->PointList[2].Points[PointIndex[2][1]].Pos;
+    float *lo = &Min.x;
+    float *hi = &Max.x;
+    for (int i = 0; i < 3; i++) {
+        int MinIndex = PointIndex[i][0];
+        int MaxIndex = PointIndex[i][1];
+        lo[i] = Scene->PointList[i].Points[MinIndex].Pos;
+        hi[i] = Scene->PointList[i].Points[MaxIndex].Pos;
+    }
 }
 
 // FUNCTION: BIONICLE 0x5ae430

@@ -1124,6 +1124,7 @@ static void cbEdGameChangeLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int but
     int next;
     int sel;
     EDUIITEM *it;
+    LEVELSET *Sets;
 
     if (Game.LevelsAvailable != NULL) {
         theGuiMaker->CloseAllWindowsImmediately(NULL);
@@ -1138,14 +1139,15 @@ static void cbEdGameChangeLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int but
             SelectLevelSetMenu = eduiMenuCreate(70, 70, 180, 250, DAT_006524ec, cbEdMenuDestroy, "Select Level Set");
             edui_last_item->text_alignment = 2;
             if (SelectLevelSetMenu != NULL) {
-                for (i = 0; Game.LevelsAvailable->LevelSet[i].Name != NULL; i++) {
+                Sets = Game.LevelsAvailable->LevelSet;
+                for (i = 0; Sets[i].Name != NULL; i++) {
                     if (i + 1 < 30 && Game.LevelsAvailable->LevelSet[i + 1].Name != NULL) {
                         next = Game.LevelsAvailable->LevelSet[i + 1].Indx;
                     } else {
                         next = Game.LevelsAvailable->NumLevelsAvail;
                     }
                     sel = (Game.LevelsAvailable->CurrentLevelSlot >= Game.LevelsAvailable->LevelSet[i].Indx && Game.LevelsAvailable->CurrentLevelSlot < next) ? 1 : 0;
-                    it = eduiMenuAddItem(SelectLevelSetMenu, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelected, Game.LevelsAvailable->LevelSet[i].Name));
+                    it = eduiMenuAddItem(SelectLevelSetMenu, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelected, Sets[i].Name));
                     if (it != NULL && sel != 0) {
                         SelectLevelSetMenu->curr = it;
                     }

@@ -2440,15 +2440,18 @@ void Creature::GetShieldMtx(VuMtx &ShieldMtx, VuVec *Dir) {
             sxz = ShieldGrowScale * TERRCHAR(this).Radius;
             SHIELD_SCALE_MTX(ShieldMtx, sxz, sy)
             MTXPOS(ShieldMtx) = MTXPOS(InvulnerableMtx);
+            ShieldMtx.m[3][0] = GetPos().x + ShieldMtx.m[3][0];
+            ShieldMtx.m[3][1] = (GetPos().y - sy * 0.5f) + ShieldMtx.m[3][1];
+            ShieldMtx.m[3][2] = GetPos().z + ShieldMtx.m[3][2];
         } else {
             sy = TERRCHAR(this).ScaleY * TERRCHAR(this).Radius;
             sxz = TERRCHAR(this).Radius;
             SHIELD_SCALE_MTX(ShieldMtx, sxz, sy)
             MTXPOS(ShieldMtx) = MTXPOS(InvulnerableMtx);
+            ShieldMtx.m[3][0] = GetPos().x + ShieldMtx.m[3][0];
+            ShieldMtx.m[3][1] = (GetPos().y - sy * 0.5f) + ShieldMtx.m[3][1];
+            ShieldMtx.m[3][2] = GetPos().z + ShieldMtx.m[3][2];
         }
-        ShieldMtx.m[3][0] = GetPos().x + ShieldMtx.m[3][0];
-        ShieldMtx.m[3][1] = (GetPos().y - sy * 0.5f) + ShieldMtx.m[3][1];
-        ShieldMtx.m[3][2] = GetPos().z + ShieldMtx.m[3][2];
     } else {
         sxz = TERRCHAR(this).Radius;
         sy = TERRCHAR(this).ScaleY * TERRCHAR(this).Radius;

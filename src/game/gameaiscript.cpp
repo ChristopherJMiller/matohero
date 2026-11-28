@@ -1232,7 +1232,7 @@ GAMEACT(DamageSelf) {
         if (init) {
             Damage = 1;
             for (i = 0; i < nparams; i++) {
-                Damage = (int)AIParamToFloatEx(ai, &ai->processor, params[i]);
+                Damage = (int)AIParamToFloatEx(ai, processor, params[i]);
             }
             cr->GenericDamage(Damage, 0, NULL, NULL, 0);
         }
