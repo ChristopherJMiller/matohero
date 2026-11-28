@@ -245,6 +245,10 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    temporaries in dead parameter slots). The tail-merge rule on the call-set list: 1 of 8 was a
    tail merge (`instNuGCutSceneUpdate` 93% to 99.7%), the rest inlining (`Action_Wait` 74% to
    81%: `Func_405800` inlined), a common-head merge (`charbaseEvalInst`), or arm duplication.
+   Calling-convention check (40 functions a scan flagged as `static` vs not): 1 real
+   (`FindCutLocator` exact, not `static`); 34 agreed already; `MtxAdd` (99%), `SplitFreeBlock`,
+   `AIScriptCheckReferenceScripts` take a different subset of arguments in registers than ours,
+   which parameter order doesn't steer (unsolved).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

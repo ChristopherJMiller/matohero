@@ -235,6 +235,11 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Parameter order doesn't change which parameters MSVC puts in registers for a `static`
+  function** (`SplitFreeBlock`, `AIScriptCheckReferenceScripts`: every order gave the same code;
+  `MtxAdd`'s original has all three in registers, ours one on the stack). To tell a `static` from
+  a non-static original, compare the callers' pushes and `add esp, N`, not the callee's first
+  instructions (`FindCutLocator`: ours took `icut` in ebx, the original's callers push it).
 - **MSVC also merges common heads: identical first statements of both arms are hoisted before
   the branch** (`charbaseEvalInst`: ours two `NuAnimBuffAccumulate_3` calls, the original three).
   **Running an arm's shared statements in a different order keeps its own tail**
