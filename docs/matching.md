@@ -260,6 +260,11 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A PS2 local the source reuses for two values is two locals in the original; splitting them
+  frees a slot for an inlined helper's temporary** (`AddFiniteShotDebrisEffect2`: frame exact).
+  **`VuVec v = dv;` makes a hidden temporary plus the copy; `VuVec v; v = dv;` doesn't**
+  (`ProcessNodeLOS`, frame -0x10). **When one arm of an if/else-if ends in an early return, try
+  the other arm first** (`Action_HideFromPlayer`: `if (node != NULL) {..} else ..`, 65% to 84%).
 - **A C math call on a float picks this CRT's `float floor(float)` overload; the original's
   `_floor` needs `floor((double)x)`** (`FloorF` to exact). **An unannotated callee shows as
   `<OFFSET>`: decode the original's call target and add a LIBRARY marker with our name**

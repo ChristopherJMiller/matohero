@@ -108,8 +108,13 @@ lever.
    0.8`); worth a rerun below 80% some time.
 4. **Small functions** (<800 B): quick passes, nearest first; the 70-99% pool was worked on
    2026-11-28 (log), so the next is 60-80%.
-5. **Frame-signal functions at 50-85%** (`tools/triage.py --signal`, `frame` tags): a missing
-   or extra local is a deterministic structural fix.
+5. ~~**Frame-signal functions at 50-85%**~~ **done 2026-11-28** (the 13 untried):
+   `AddFiniteShotDebrisEffect2` 60% to 62% (frame exact: the PS2's `timediff` its own local, apart
+   from `cutoff`), `Action_FollowSpline3d` 78% to 79%; the rest's extra or missing slot not
+   identified (`edpartThingsInstanceMenu`, `GetTrisInAABB`, `GUI_WordWrap`: one 4-byte spill;
+   `charvfxFixup`/`charsfxFixup`: an `and esp, -8` alignment pad; `fnCharAttribWeapon*`: a
+   stack-held `ValB`). A frame fix can lower the score when the copies differ
+   (`ProcessNodeLOS`: `VuVec v; v = dv;` fixed the frame, cost 2 points).
 6. **Variant search:** `tools/permute.py` now scores a variant exactly as reccmp does
    (tools/permscore.py hand-links the variant's function at our exe's addresses and runs
    reccmp's own parser, fixups and matcher: 12 of 12 calibration functions agree to 4 decimals),
