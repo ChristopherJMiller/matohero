@@ -235,6 +235,10 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`sub eax, 0; je; dec eax; jne` inside a switch case is a nested `switch (param)`, and the
+  original's case blocks sit in code order (the jump table's targets sorted by address), not
+  numeric order: reorder the source cases** (`GUI_GetShopHelp` 41% to exact; `GUI_MemCardText`
+  0,1,2,3,7,4,5,6).
 - **The PS2's inlined `X *this` locals (three `ButtonWall *this` in `UnlockRoomStuff::Exit`) are a
   static inline helper taking the object, not its fields** (`UnlockRoomStuff::Exit` 38% to
   exact). **A `char` copy of a member the loop steps costs a register: step the member in

@@ -206,6 +206,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `ChosenLevelIndx`, `LevelSelected`); other frontend.cpp functions may share it (check that
      each `this + room + k` offset lands in the room's struct). Left: `CShopRoom::Render` (27%,
      an edi/ebx rank swap), `CShopRoom::Initialise` (the identity copy keeps all 16 words).
+     GuiGame.cpp (34, ~20 reached): `GUI_GetShopHelp` exact (a nested `switch (param)` in each
+     context case: the tell is `sub eax, 0; je; dec eax; jne`), `GUI_MemCardText` 40% to 52%
+     (case order from the jump table); `GUI_MoveLvlSel`: the original keeps a dead parent walk
+     (`yy += (int)p->y`, then `fstp st(0)`) that MSVC deletes from ours; a `static float yy`
+     keeps it (42% to 83%) but adds a store and a global the original lacks, so it was not
+     kept. Left: the `TempText(theGuiMaker)` queries' esi/edi swap (`MemCardText`, `AI_PRINT`).
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.
