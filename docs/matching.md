@@ -235,6 +235,13 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **Compare each call's pushed arguments with the original's: a `push 0` where the original
+  pushes a field load is a logic bug** (`AIScriptCheckReferenceScripts`: `aicondition->nextstate`).
+  **Of two int locals, the one whose address goes to a call is the one the original passes:
+  check which slot takes each constant store** (`Action_PathConnectionObstacle`: `open` and
+  `dir`, 92% to exact). **A 4-float copy written `*(_VUVEC *)p = *(_VUVEC *)q;` keeps the
+  original's pointer registers and earlier zero stores; per-field copies let them fold**
+  (`VFX_RotateMtxToFaceOn` 78% to 99.3%).
 - **A destructor (or any member) the original pushes by a fixed address that reccmp leaves
   unnamed: disassemble that address before calling it compiler-generated. A lone `jmp f` is a
   member whose whole body is a tail call `f()`** (`DynDebris::~DynDebris` 0x48ce10 = `Remove()`;

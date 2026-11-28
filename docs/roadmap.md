@@ -231,6 +231,17 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `jmp Remove` in the original, a tail call (`~DynDebris() { Remove(); }`); ours was empty and
      the header called 0x48ce10 padding. Defined with its marker: it and both `PickupManager`
      constructor and destructor exact (+3).
+     rtl.c/aiscript.c (38, ~15 reached): `Action_PathConnectionObstacle` exact (**logic fix**: `open`
+     and `dir` are separate locals; ours stored the open flag in the slot whose address goes to
+     `AIPAthFindPathCnx`), `AIScriptCheckReferenceScripts` 36% to 43% (**logic fix**: its
+     `AIScriptProcessorInit` passes `aicondition->nextstate` last, not NULL; 875 calls hooked),
+     `Action_GoToNode(Random)` 83-85% to 88-89%, `Action_Idle` 50% to 55%; left: unrotated
+     `while (NuFParGetWord(fp))` loops with direct `or [mem]` bit-field writes (`xRefScript`,
+     `xDeriveFromScript`: no form found).
+     vfx_sys.c/vfx_ed.c (18): `VFX_RotateMtxToFaceOn` 78% to 99.3% (its last difference is the
+     folded `NuMtxCopy` call), `VFX_Render` 35% to 39%, two raised; `reccmp --verbose` on
+     0x531770 prints `VuMtxSetRotateZ` (an inline static with its own symbol): read the
+     report's `diff` field instead.
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.
