@@ -511,9 +511,13 @@ static void *Condition_IsSetAliveInit(AISYS *aisys, char *arg) {
 // FUNCTION: BIONICLE 0x43d6a0
 static float Condition_IsSetAlive(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     int set = (int)AIParamToFloatEx(ai, processor, arg);
-    int state;
 
-    if (set > 0 && set < 33 && (state = theCreatureManager->m_CreatureSets[set].State) == 1) {
+    int state = 0;
+
+    if (set > 0 && set < 33) {
+        state = theCreatureManager->m_CreatureSets[set].State;
+    }
+    if (state == 1) {
         return 1.0f;
     }
     return 0.0f;
@@ -952,17 +956,14 @@ GAMEACT(RequiresHiddenNode) {
 GAMEACT(SetCruiseHeight) {
     Creature *cr;
 
-    if (ai != NULL) {
-        cr = AI_CREATURE(ai);
-        if (cr != NULL && init) {
-            if (nparams == 1) {
-                cr->CruisingHeight = AIParamToFloatEx(ai, &ai->processor, params[0]);
-            } else {
-                cr->CruisingHeight = 0.0f;
-            }
-            cr->Flying = 1;
-            cr->MovementMode = 4;
+    if (ai != NULL && (cr = AI_CREATURE(ai)) != NULL && init) {
+        if (nparams == 1) {
+            cr->CruisingHeight = AIParamToFloatEx(ai, &ai->processor, params[0]);
+        } else {
+            cr->CruisingHeight = 0.0f;
         }
+        cr->MovementMode = 4;
+        cr->Flying = 1;
     }
     return 1;
 }
@@ -1509,15 +1510,15 @@ GAMEACT(ResetPuzzle) {
 
 // FUNCTION: BIONICLE 0x448d50
 GAMEACT(ForcePlayerOpponent) {
-    int value = Game.ForcePlayerOpponent;
+    int value;
 
     if (init) {
         value = 1;
         if (nparams != 0) {
             value = (int)AIParamToFloatEx(ai, processor, params[0]);
         }
+        Game.ForcePlayerOpponent = value;
     }
-    Game.ForcePlayerOpponent = value;
     return 1;
 }
 

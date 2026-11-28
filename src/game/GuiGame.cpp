@@ -3779,11 +3779,14 @@ static float FlashTimer;
 // FUNCTION: BIONICLE 0x4581b0
 void GUI_FlashWindow(GUIWindow *caller, GUINamed *param) {
     if (theGuiMaker != NULL && caller != NULL) {
+        float v;
+
         if (FlashTimer > 0.0f) {
-            caller->aalpha[0] = FlashTimer = FlashTimer - FRAMETIME;
+            v = FlashTimer - FRAMETIME;
         } else {
-            caller->aalpha[0] = FlashTimer = 1.0f;
+            v = 1.0f;
         }
+        caller->aalpha[0] = FlashTimer = v;
     }
 }
 
@@ -5833,7 +5836,8 @@ void GUI_GetChangeToaKey(GUIWindow *caller, void *destination, int param) {
     sep[2] = ' ';
     sep[3] = 0;
     caller->bolt_on_text->DoPreScanForCode = 1;
-    NuUTF8ToUnicode(key, (NUWCHAR8 *)PcInput_GetCtrlInputString(PcInput_GetPadPort(0), 2, 1));
+    param = PcInput_GetPadPort(0);
+    NuUTF8ToUnicode(key, (NUWCHAR8 *)PcInput_GetCtrlInputString(param, 2, 1));
     // STRING: BIONICLE 0x5d11f8
     NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("CHANGETOA"));
     NuStrCatW(*(NUWCHAR **)destination, sep);
@@ -5851,7 +5855,8 @@ void GUI_GetConstKey(GUIWindow *caller, void *destination, int param) {
     sep[2] = ' ';
     sep[3] = 0;
     caller->bolt_on_text->DoPreScanForCode = 1;
-    NuUTF8ToUnicode(key, (NUWCHAR8 *)PcInput_GetCtrlInputString(PcInput_GetPadPort(0), 2, 1));
+    param = PcInput_GetPadPort(0);
+    NuUTF8ToUnicode(key, (NUWCHAR8 *)PcInput_GetCtrlInputString(param, 2, 1));
     // STRING: BIONICLE 0x5d1204
     NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("CONSTRACT"));
     NuStrCatW(*(NUWCHAR **)destination, sep);
@@ -5869,7 +5874,8 @@ void GUI_GetShootKey(GUIWindow *caller, void *destination, int param) {
     sep[2] = ' ';
     sep[3] = 0;
     caller->bolt_on_text->DoPreScanForCode = 1;
-    NuUTF8ToUnicode(key, (NUWCHAR8 *)PcInput_GetCtrlInputString(PcInput_GetPadPort(0), 2, 1));
+    param = PcInput_GetPadPort(0);
+    NuUTF8ToUnicode(key, (NUWCHAR8 *)PcInput_GetCtrlInputString(param, 2, 1));
     // STRING: BIONICLE 0x5d1210
     NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOOT"));
     NuStrCatW(*(NUWCHAR **)destination, sep);

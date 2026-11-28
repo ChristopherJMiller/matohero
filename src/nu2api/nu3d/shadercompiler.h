@@ -254,6 +254,8 @@ struct ShaderIncludeFile {
 
     ShaderIncludeFile(const char *n, int size) : name(_strdup(n)), data(size, true) {
     }
+    /* Frees the name, then destructs the text. */
+    void Release(void);
 };
 
 /* Turns the source (with #define, #if, ... lines and nu2_ declarations) into nodes. */

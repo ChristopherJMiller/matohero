@@ -1170,6 +1170,7 @@ bool CutSceneManager::RemoveWeaponCSI(CutSceneInfo *refcsi) {
 // FUNCTION: BIONICLE 0x421230
 void CutSceneManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
     CutInfo *info;
+    NUGSCN *levelscene;
 
     num_proxys = 0;
     memset(proxys, 0, sizeof(proxys));
@@ -1178,9 +1179,9 @@ void CutSceneManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *En
         usepakfile = 1;
         // STRING: BIONICLE 0x5c9488
         Game.MemWatchStart("Level Cutscenes");
-        info = ((leveldata_s *)DAT_006509e8)->LevelCutscenes;
-        info->Mem.Init(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
-        LoadFunc(LevelCutInfo = Lev->LevelCutscenes, 0, Lev->Scene);
+        ((leveldata_s *)DAT_006509e8)->LevelCutscenes->Mem.Init(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
+        levelscene = Lev->Scene;
+        LoadFunc(LevelCutInfo = Lev->LevelCutscenes, 0, levelscene);
         Game.MemWatchStop();
         usepakfile = 0;
     }

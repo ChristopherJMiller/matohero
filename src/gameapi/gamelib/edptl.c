@@ -1120,14 +1120,14 @@ void cbPtlChangeZ(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 // FUNCTION: BIONICLE 0x510480
 void cbPtlChangeCutOff(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     debinftype *dt;
-    float val;
+    float *val = (float *)&item;
 
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
         dt = CURR_DEBINFO;
-        val = ((EDUIITEM_SLIDER *)item)->actval;
-        dt->cutoff = val;
-        if (val < dt->cuton) {
-            dt->cuton = val;
+        *val = ((EDUIITEM_SLIDER *)item)->actval;
+        dt->cutoff = *val;
+        if (*val < dt->cuton) {
+            dt->cuton = *val;
         }
     }
 }
@@ -1135,14 +1135,14 @@ void cbPtlChangeCutOff(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 // FUNCTION: BIONICLE 0x5104e0
 void cbPtlChangeCutOn(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     debinftype *dt;
-    float val;
+    float *val = (float *)&item;
 
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
         dt = CURR_DEBINFO;
-        val = ((EDUIITEM_SLIDER *)item)->actval;
-        dt->cuton = val;
-        if (val > dt->cutoff) {
-            dt->cutoff = val;
+        *val = ((EDUIITEM_SLIDER *)item)->actval;
+        dt->cuton = *val;
+        if (*val > dt->cutoff) {
+            dt->cutoff = *val;
         }
     }
 }

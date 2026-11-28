@@ -255,8 +255,6 @@ struct ShaderCompilerBufferAllocator {
     void WriteBytes(int offset, const char *data, int n);
     void AppendText(const char *text);
     void AppendInt(int value);
-    /* Frees the buffer whether or not this owns it, then destructs. */
-    void Release(void);
 };
 
 #endif

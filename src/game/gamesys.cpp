@@ -1777,6 +1777,7 @@ static void cbEdTintColourMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
     EDUIMENU *sub;
     EDUIITEM *colour;
     int tint;
+    int col;
 
     tint = item->mxgroup;
     sub = eduiMenuCreate(menu->x + 10, 30, 200, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Select colour");
@@ -1784,7 +1785,8 @@ static void cbEdTintColourMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
     if (sub != NULL) {
         // STRING: BIONICLE 0x5ccd74
         colour = eduiItemColourPickCreate(tint, &DAT_006052ec, cbEdTintCol, "TintColour");
-        eduiItemColourPickSetRGB(colour, (float)(TINTS[tint].Col & 0xff), (float)((TINTS[tint].Col >> 8) & 0xff), (float)((TINTS[tint].Col >> 16) & 0xff));
+        col = TINTS[tint].Col;
+        eduiItemColourPickSetRGB(colour, (float)(col & 0xff), (float)((col >> 8) & 0xff), (float)((col >> 16) & 0xff));
         eduiMenuAddItem(sub, colour);
         eduiMenuAttach(menu, sub);
     }

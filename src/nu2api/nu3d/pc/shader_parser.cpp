@@ -11,12 +11,12 @@ extern "C" {
  * from our own assembly). */
 
 // FUNCTION: BIONICLE 0x591960
-void ShaderCompilerBufferAllocator::Release(void) {
-    if (buffer != NULL) {
-        free(buffer);
-        buffer = NULL;
+void ShaderIncludeFile::Release(void) {
+    if (name != NULL) {
+        free(name);
+        name = NULL;
     }
-    this->~ShaderCompilerBufferAllocator();
+    data.~ShaderCompilerBufferAllocator();
 }
 
 // FUNCTION: BIONICLE 0x5915d0
@@ -31,7 +31,7 @@ void ShaderCompilerParser::ClearIncludes(void) {
     IncludeList::iterator it;
 
     for (it = includes.begin(); it < includes.end(); it++) {
-        ShaderCompilerBufferAllocator *file = *it;
+        ShaderIncludeFile *file = (ShaderIncludeFile *)*it;
         if (file != NULL) {
             file->Release();
             operator delete(file);

@@ -1163,6 +1163,7 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
 // FUNCTION: BIONICLE 0x471ae0
 void LevelManager::ProcessContextCamera() {
     int i;
+    CONTEXTCAMERADATA *NextCheck;
 
     if (DAT_006517d8 != 0) {
         for (i = 0; i < NumContextCamera; i++) {
@@ -1175,7 +1176,8 @@ void LevelManager::ProcessContextCamera() {
                 CurrentContextCameraAreaId = -1;
             }
         } else {
-            if (InsideSpline(ContextCameraData[NextCheckContextCameraAreaId].Bounds, &DAT_00652cbc->Pos) != 0) {
+            NextCheck = &ContextCameraData[NextCheckContextCameraAreaId];
+            if (InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
                 CurrentContextCameraAreaId = NextCheckContextCameraAreaId;
             }
             NextCheckContextCameraAreaId++;
@@ -1460,13 +1462,16 @@ void LevelManager::RenderCharDefAreas() {
 
 // FUNCTION: BIONICLE 0x472580
 void LevelManager::ProcessCharDefAreas() {
+    CHARDEFDOWNLOADDATA *NextCheck;
+
     if (NumCharDefAreas != 0) {
         if (CurrentCharDefArea != NULL) {
             if (InsideSpline(CurrentCharDefArea->Bounds, &DAT_00652cbc->Pos) == 0) {
                 CurrentCharDefAreaId = -1;
             }
         } else {
-            if (InsideSpline(CharDefAreaData[NextCheckCharDefAreaId].Bounds, &DAT_00652cbc->Pos) != 0) {
+            NextCheck = &CharDefAreaData[NextCheckCharDefAreaId];
+            if (InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
                 CurrentCharDefAreaId = NextCheckCharDefAreaId;
             }
             NextCheckCharDefAreaId++;
