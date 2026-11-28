@@ -437,6 +437,7 @@ void Camera::ProcessOnlyWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
 void Camera::Process(gamepad_s *GamePad, NUPAD **Pad) {
     VuMtx ResultMtx;
     VuVec NewCamPos;
+    VuVec Delta;
     NUQUAT PlyrQuat;
     NUQUAT IdleQuat;
     NUQUAT Result;
@@ -465,9 +466,15 @@ void Camera::Process(gamepad_s *GamePad, NUPAD **Pad) {
                 } else if (TheDownloadManager->Toy.PirakaIdleTimer > 8.0f) {
                     NewSeekHalfLife(&IdleCamTween, 0.0f, CALCPOW_0_3f);
                 }
-                NewCamPos.x = IdleCamTween * (TheDownloadManager->Toy.IdleCamMtx.m[3][0] - CamDrawMtx.m[3][0]) + CamDrawMtx.m[3][0];
-                NewCamPos.y = IdleCamTween * (TheDownloadManager->Toy.IdleCamMtx.m[3][1] - CamDrawMtx.m[3][1]) + CamDrawMtx.m[3][1];
-                NewCamPos.z = IdleCamTween * (TheDownloadManager->Toy.IdleCamMtx.m[3][2] - CamDrawMtx.m[3][2]) + CamDrawMtx.m[3][2];
+                Delta.x = TheDownloadManager->Toy.IdleCamMtx.m[3][0] - CamDrawMtx.m[3][0];
+                Delta.y = TheDownloadManager->Toy.IdleCamMtx.m[3][1] - CamDrawMtx.m[3][1];
+                Delta.z = TheDownloadManager->Toy.IdleCamMtx.m[3][2] - CamDrawMtx.m[3][2];
+                Delta.x *= IdleCamTween;
+                Delta.y *= IdleCamTween;
+                Delta.z *= IdleCamTween;
+                NewCamPos.x = Delta.x + CamDrawMtx.m[3][0];
+                NewCamPos.y = Delta.y + CamDrawMtx.m[3][1];
+                NewCamPos.z = Delta.z + CamDrawMtx.m[3][2];
                 NuMtxToQuat((NUMTX *)&TheDownloadManager->Toy.IdleCamMtx, &IdleQuat);
                 NuMtxToQuat((NUMTX *)&CamDrawMtx, &PlyrQuat);
                 NuQuatSlerp(&Result, &PlyrQuat, &IdleQuat, IdleCamTween);

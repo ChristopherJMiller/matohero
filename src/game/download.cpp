@@ -3160,6 +3160,7 @@ void FaceResidentManager::LookAt(VuMtx *target) {
     VuVec LookVec;
     NUVEC lookRay;
     VuMtx Mtx;
+    VuVec *dtp;
 
     LookVec = *(VuVec *)&v000;
     facePos = *(VuVec *)&DrawMtx.m[3][0];
@@ -3167,9 +3168,17 @@ void FaceResidentManager::LookAt(VuMtx *target) {
     if (LaserLookOff == 0 || HACKANGLOOKY != 0) {
         if (target == NULL || HACKANGLOOKY != 0) {
             Mtx = DAT_00652cbc->TerrMtx();
-            NuMtxPreRotateY((NUMTX *)&Mtx, HACKANGLOOKY != 0 ? ActHackAngLookY : 0);
-            NuMtxPreRotateX((NUMTX *)&Mtx, HACKANGLOOKX != 0 ? HACKANGLOOKX : Parent->Toy.LookAngX);
-            VuVecAddScale(&targetPos, &facePos, (VuVec *)&Mtx.m[2][0], 5.0f);
+            if (HACKANGLOOKY != 0) {
+                NuMtxPreRotateY((NUMTX *)&Mtx, ActHackAngLookY);
+            } else {
+                NuMtxPreRotateY((NUMTX *)&Mtx, 0);
+            }
+            if (HACKANGLOOKX != 0) {
+                NuMtxPreRotateX((NUMTX *)&Mtx, HACKANGLOOKX);
+            } else {
+                NuMtxPreRotateX((NUMTX *)&Mtx, Parent->Toy.LookAngX);
+            }
+            VuVecAddScale(&targetPos, (VuVec *)&DrawMtx.m[3][0], (VuVec *)&Mtx.m[2][0], 5.0f);
             NewSeekHalfLife(&deltaTargetPos, &targetPos, CALCPOW_0_05f);
         } else {
             VuVec tmp2;
@@ -3185,20 +3194,22 @@ void FaceResidentManager::LookAt(VuMtx *target) {
         lookRay.y = v000.y;
         lookRay.z = v000.z;
         VuVec tmp;
+        VuVec *tp = &targetPos;
         tmp = *(VuVec *)&DrawMtx.m[3][0];
-        targetPos = tmp;
+        *tp = tmp;
         NuVecScale(&lookRay, (NUVEC *)&DrawMtx.m[2][0], 10.0f);
-        targetPos.x = targetPos.x - lookRay.x;
-        targetPos.y = targetPos.y - lookRay.y;
-        targetPos.z = targetPos.z - lookRay.z;
-        NewSeekHalfLife(&deltaTargetPos, &targetPos, CALCPOW_0_05f);
+        tp->x = tp->x - lookRay.x;
+        tp->y = tp->y - lookRay.y;
+        tp->z = tp->z - lookRay.z;
+        NewSeekHalfLife(&deltaTargetPos, tp, CALCPOW_0_05f);
         crossPos = deltaTargetPos;
         hadTargetTimer = 1.0f;
         NewSeekHalfLife(&HadTargetScale, 1.0f, CALCPOW_0_0f);
     }
-    LookVec.x = deltaTargetPos.x - facePos.x;
-    LookVec.y = deltaTargetPos.y - facePos.y;
-    LookVec.z = deltaTargetPos.z - facePos.z;
+    dtp = &deltaTargetPos;
+    LookVec.x = dtp->x - facePos.x;
+    LookVec.y = dtp->y - facePos.y;
+    LookVec.z = dtp->z - facePos.z;
     NuVecNorm((NUVEC *)&DrawMtx.m[2][0], (NUVEC *)&LookVec);
     DrawMtx.m[2][3] = 1.0f;
     NuVecCross((NUVEC *)&DrawMtx.m[0][0], (NUVEC *)&DAT_00652cbc->TerrMtx().m[1][0], (NUVEC *)&DrawMtx.m[2][0]);

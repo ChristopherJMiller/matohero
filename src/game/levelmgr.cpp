@@ -4457,8 +4457,8 @@ void LevelManager::ResetShootable(SHOOTABLE *Data) {
         Data->Hits = (short)Data->Init->InitialHits;
         Data->Active = Data->Init->InitialActive;
         Data->Timer = 0.0f;
-        Data->Grown = 0;
         Data->ReadyToGrow = Data->Init->Grow;
+        Data->Grown = 0;
         Data->Rebuilding = 0;
         Data->ReadyToGrow = 0;
         Data->Growing = 0;
@@ -4490,7 +4490,7 @@ void LevelManager::ResetShootable(SHOOTABLE *Data) {
         }
         for (i = 0; i < Data->NumOriginalObj; i++) {
             if (&Data->OriginalObj[i] != NULL && Data->OriginalObj[i] != NULL) {
-                Data->OriginalObj[i]->SetVisibility(Data->ReadyToGrow == 0 && Data->RebuildCutsceneBank == NULL && Data->FromPuzzle == NULL);
+                Data->OriginalObj[i]->SetVisibility((bool)(Data->ReadyToGrow == 0 && Data->RebuildCutsceneBank == NULL && Data->FromPuzzle == NULL));
             }
         }
         ShootableResetDrawPos(Data);
