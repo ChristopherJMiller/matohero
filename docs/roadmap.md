@@ -147,7 +147,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `VuVec origin` gives the aligned frame), three raised; open leads: `ProcessShootable` (a
      zero hoisted into edi), `ResetPuzzleSegmentLocators` (an esi/edi rank swap),
      `RegisterShootable` (a 4-byte-larger frame). `RenderFaceOns3D` still needs its dead store
-     to `Mtx` (without it 46%). aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
+     to `Mtx` (without it 46%). creature.cpp (34, ~20 reached): `SetTargetFlyingHeight`,
+     `UpdateShield` exact, five raised (`UpdateAiPad` 73% to 96%, `GetMoveDirection2D` 71% to
+     89%); by-value `GetFootPos`/`GetPos` returns into members remain the shared blocker.
+     aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.
    - Second pass over 45-65% (25 unnamed): `GUI_GetCreditLine`, `GUI_PredefControls` exact,

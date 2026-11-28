@@ -181,5 +181,6 @@ before suspecting the code (2026-11-25, the creaturedata merge).
 
 **A stuck main menu is usually the harness, not the code.** Twice on 2026-11-27/28 a hooked run
 stayed on the main menu (t110-t125 standard deviation 0.13-0.18 instead of ~0.207: the scripted
-`--keys` missed); rerunning the same hook set reached the level both times. Rerun once before
-bisecting.
+`--keys` missed); rerunning the same hook set reached the level both times (three times by 2026-11-28 01:00;
+the third with the machine's load average at 11, so the menus came up after the fixed key
+times). Rerun once before bisecting, ideally when the load is lower.

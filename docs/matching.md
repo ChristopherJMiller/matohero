@@ -235,6 +235,14 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A parameter the original loads onto the x87 stack at entry is a local copy `float h = Param;`
+  used throughout** (`SetTargetFlyingHeight` 74% to exact). **A call whose pushes sit in both
+  arms with one shared call is the call written in each arm, not a pointer local chosen per
+  arm** (`UpdateShield` 78% to exact). **A constant return kept in a register (`xor ecx, ecx`
+  early, `mov eax, ecx` at the end) is a variable assigned per arm** (`GetMoveDirection2D` 71% to
+  89%). **A divide in each arm of a `?:` gives the original's `fdiv` pair** (`UpdateAiPad`).
+  **`if (memberptr != 0) (this->*fn)(...); else Default(...);` tests the pointer word**
+  (`UpdateWeapon`). **`not cl` is `(unsigned char)~(unsigned char)x`** (`GenericDamage`).
 - **A do-while behind an `if` over a per-room count pair is `Face = &Arr[Counts[r]]; for (i =
   Counts[r]; i < Counts[r + 1]; i++, Face++)`** (`RenderFaceOns3D` 41% and `ProcessFaceOns3D` 88%
   to exact). **The PS2's walking `Obj` pointer is real: `Obj = TempArray;` and `Obj++` in the
