@@ -32,9 +32,9 @@ void charsfxAdd(CHARSFXHNDL *hndls, int sfx_id, int poi_id, NUVEC *pos) {
     if (0 < numLoopingSFX) {
         do {
             if (hndls[i].sfx_id == sfx_id && hndls[i].poi_id == poi_id) {
+                hndls[i].pos = *pos;
+                hndls[i].active = 1;
                 h = &hndls[i];
-                h->pos = *pos;
-                h->active = 1;
                 if (i < numLoopingSFX) {
                     goto found;
                 }

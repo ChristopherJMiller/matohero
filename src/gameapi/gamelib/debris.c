@@ -2155,8 +2155,8 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
     current_deb_key->lastpart = emittime;
     deb->etime = 64.0f / debinfo->etime;
     vec.x = NuFsqrt(NuRandFloatSeeded(&debrisseed));
-    vec.y = 0.0f;
     vec.z = 0.0f;
+    vec.y = 0.0f;
     angy = (int)(NuRandFloatSeeded(&debrisseed) * 65536.0f);
     NuVecRotateZ(&vec, &vec, NuASin(NuRandFloatSeeded(&debrisseed) * 2.0f - 1.0f));
     NuVecRotateY(&vec, &vec, angy);

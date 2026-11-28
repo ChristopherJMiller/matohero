@@ -295,14 +295,15 @@ const char *ShaderCompilerDictionary::RenderASTName(ShaderSourceNode *node) {
     default:
         break;
     }
-    if (buffer.length > 0 && buffer.buffer[buffer.length - 1] != 0) {
-        if (buffer.capacity < buffer.length + 1) {
-            buffer.Resize((buffer.length * 3 + 3) / 2);
+    ShaderCompilerBufferAllocator *b = &buffer;
+    if (b->length > 0 && b->buffer[b->length - 1] != 0) {
+        if (b->length + 1 > b->capacity) {
+            b->Resize((b->length * 3 + 3) / 2);
         }
-        buffer.buffer[buffer.length] = 0;
-        buffer.length++;
+        b->buffer[b->length] = 0;
+        b->length++;
     }
-    return buffer.buffer;
+    return b->buffer;
 }
 
 // FUNCTION: BIONICLE 0x58fb90

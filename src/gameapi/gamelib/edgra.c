@@ -1036,7 +1036,7 @@ void edgraClumpPlace(int sel, NUVEC *pos) {
     GrassClumps[sel].rotz = edgra_rotz;
     GrassClumps[sel].roty = edgra_roty;
     if (edgra_editormode != 3) {
-        if (edgra_clump_size - GrassClumps[sel].num + edgra_units_used <= 4096) {
+        if (edgra_units_used + (edgra_clump_size - GrassClumps[sel].num) <= 4096) {
             GrassClumps[sel].num = edgra_clump_size;
         }
     }
