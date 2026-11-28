@@ -156,6 +156,10 @@ public:
     virtual void Render();
 };
 
+// FUNCTION: BIONICLE 0x5366b0
+__inline EdTool::~EdTool() {
+}
+
 struct EdToolList {
     EdTool *head;
     EdTool *tail;

@@ -15,10 +15,6 @@ int BaseEditor::blockStart[8];
 // GLOBAL: BIONICLE 0x968a60
 int BaseEditor::blockDepth;
 
-// FUNCTION: BIONICLE 0x5352e0
-BaseEditor::~BaseEditor() {
-}
-
 // FUNCTION: BIONICLE 0x536420
 EditorSettings::EditorSettings() {
     Range = 1.0f;

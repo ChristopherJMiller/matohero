@@ -17,9 +17,6 @@ extern "C" {
 __inline EditorObject::~EditorObject() {
 }
 
-__inline EdClassInterface::~EdClassInterface() {
-}
-
 // SYNTHETIC: BIONICLE 0x5021d0
 // SpecialObject::`scalar deleting destructor'
 

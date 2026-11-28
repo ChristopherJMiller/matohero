@@ -34,10 +34,6 @@ void EdTool::Render() {
 // SYNTHETIC: BIONICLE 0x536640
 // EdTool::`scalar deleting destructor'
 
-// FUNCTION: BIONICLE 0x5366b0
-EdTool::~EdTool() {
-}
-
 /* The destructors of the tools derived from it (the cursor and spline tools'
  * destructors are the same code, folded). */
 // SYNTHETIC: BIONICLE 0x536a30

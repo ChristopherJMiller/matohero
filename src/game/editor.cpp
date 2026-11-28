@@ -66,10 +66,6 @@ void *MemoryManager::PoolAlloc(unsigned int Size, int Flag) {
 // SYNTHETIC: BIONICLE 0x42ba30
 // EdClassInterface::`scalar deleting destructor'
 
-// FUNCTION: BIONICLE 0x42baa0
-__inline EdClassInterface::~EdClassInterface() {
-}
-
 /* The defaults do nothing: shared exe-wide empty functions (0x49ef90 `ret 8`, 0x5292e0
  * `ret 4`, 0x5af030), so no addresses of their own. */
 void EdClassInterface::CopyConstruct(void *To, void *From) {

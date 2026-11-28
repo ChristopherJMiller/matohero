@@ -290,6 +290,10 @@ public:
     }
 };
 
+// FUNCTION: BIONICLE 0x5352e0
+__inline BaseEditor::~BaseEditor() {
+}
+
 /* The editors' globals (gameapi/edlevel/edclass.cpp, edspline.cpp); the real types are
  * ClassEditor (edclass.h) and SplineEditor (edspline.h). */
 class ClassEditor;

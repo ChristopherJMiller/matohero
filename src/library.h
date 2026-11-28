@@ -161,6 +161,21 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5935b0
 // std::vector<ShaderCompilerBufferAllocator *,std::allocator<ShaderCompilerBufferAllocator *> >::_Insert_n
 
+// LIBRARY: BIONICLE 0x5934b0
+// std::vector<ShaderCompilerBufferAllocator *,std::allocator<ShaderCompilerBufferAllocator *> >::_Xlen
+
+// LIBRARY: BIONICLE 0x593070
+// std::vector<ShaderCompilerBufferAllocator *,std::allocator<ShaderCompilerBufferAllocator *> >::_Ufill
+
+// LIBRARY: BIONICLE 0x5926d0
+// std::vector<ShaderCompilerBufferAllocator *,std::allocator<ShaderCompilerBufferAllocator *> >::_Ucopy<ShaderCompilerBufferAllocator * *>
+
+// LIBRARY: BIONICLE 0x591940
+// std::fill<ShaderCompilerBufferAllocator * *,ShaderCompilerBufferAllocator *>
+
+// LIBRARY: BIONICLE 0x591bb0
+// std::copy_backward<ShaderCompilerBufferAllocator * *,ShaderCompilerBufferAllocator * *>
+
 // LIBRARY: BIONICLE 0x5b74d4
 // _except_handler3
 
@@ -169,6 +184,9 @@ extern unsigned int __security_cookie;
 
 // LIBRARY: BIONICLE 0x5b52d2
 // operator delete(void *)
+
+// LIBRARY: BIONICLE 0x5b7abd
+// operator delete[]
 
 /* d3d9.dll's import thunk. */
 // LIBRARY: BIONICLE 0x587df2

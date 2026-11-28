@@ -6114,7 +6114,7 @@ GAMEACT(EngageShootable) {
 /* A float rounded down (0x43cb40: the CRT's floor on a widened float). */
 // FUNCTION: BIONICLE 0x43cb40
 static float FloorF(float x) {
-    return (float)floor(x);
+    return (float)floor((double)x);
 }
 
 /* A vector scaled by a count (0x43cb60). */

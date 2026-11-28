@@ -21,4 +21,8 @@ public:
     virtual void ExitEditor();
 };
 
+// FUNCTION: BIONICLE 0x42baa0
+__inline EdClassInterface::~EdClassInterface() {
+}
+
 #endif

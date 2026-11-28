@@ -13,7 +13,7 @@ extern "C" {
 // FUNCTION: BIONICLE 0x591960
 void ShaderIncludeFile::Release(void) {
     if (name != NULL) {
-        free(name);
+        delete[] name;
         name = NULL;
     }
     data.~ShaderCompilerBufferAllocator();
