@@ -1318,13 +1318,14 @@ void APIMenuDrawMemCardSlots(MENU *menu, float y) {
         x = x + 0.5f;
     }
     if (menu->y == 0) {
-        r = MENUFLASH1R;
-        g = MENUFLASH1G;
-        b = MENUFLASH1B;
         if (menu_flash != 0) {
             r = MENUFLASH0R;
             g = MENUFLASH0G;
             b = MENUFLASH0B;
+        } else {
+            r = MENUFLASH1R;
+            g = MENUFLASH1G;
+            b = MENUFLASH1B;
         }
         if (menu_pulsate > 0.0f) {
             r = PULSE(MENUFLASH1R, MENUFLASH0R);

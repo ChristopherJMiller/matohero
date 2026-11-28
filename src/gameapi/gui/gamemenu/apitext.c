@@ -250,9 +250,9 @@ void Text3DEx(unsigned char *txtin, float x, float y, float z, float scalex, flo
                                 rgba[currentsubstr] = (a << 24) | (text_preset_b[c] << 16) |
                                                       (text_preset_g[c] << 8) | text_preset_r[c];
                             } else {
-                                rgba[currentsubstr] = ((text_preset_r[c] & 0x7f) << 1) |
-                                                      ((text_preset_g[c] & 0x7f) << 9) |
-                                                      ((text_preset_b[c] & 0x7f) << 17) | (a << 24);
+                                rgba[currentsubstr] = ((text_preset_r[c] << 1) & 0xff) |
+                                                      ((text_preset_g[c] << 9) & 0xff00) |
+                                                      ((text_preset_b[c] << 17) & 0xff0000) | (a << 24);
                             }
                         }
                     } else {
@@ -260,7 +260,7 @@ void Text3DEx(unsigned char *txtin, float x, float y, float z, float scalex, flo
                     }
                 } else {
                     substr[currentsubstr][j++] = *p;
-                    if (j > 0x1ff) {
+                    if (j >= 0x200) {
                         j = 0x1ff;
                     }
                 }

@@ -2102,18 +2102,18 @@ static __forceinline void AIGroupReverse(AIGROUP *group) {
     }
     group->reversed = !group->reversed;
     group->leader = NULL;
-    if (!group->reversed) {
-        for (i = 0; i < group->nmembers; i++) {
+    if (group->reversed) {
+        for (i = group->nmembers - 1; i >= 0; i--) {
             member = group->members[i];
-            if (member->objptr != NULL && member->used && member->on && !member->dead) {
+            if (member != NULL && member->used && member->on && !member->dead) {
                 group->leader = group->members[i];
                 break;
             }
         }
     } else {
-        for (i = group->nmembers - 1; i >= 0; i--) {
+        for (i = 0; i < group->nmembers; i++) {
             member = group->members[i];
-            if (member != NULL && member->used && member->on && !member->dead) {
+            if (member->objptr != NULL && member->used && member->on && !member->dead) {
                 group->leader = group->members[i];
                 break;
             }
@@ -2122,11 +2122,10 @@ static __forceinline void AIGroupReverse(AIGROUP *group) {
 }
 
 /* Swing a row's heading towards the way it is going and step it forward at the
- * leader's speed (name ours). */
-static __forceinline void AIRowStep(AIGROUP *group, AIROW *row, APIOBJECT *leader) {
+ * leader's speed, in the caller's dp (name ours). */
+static __forceinline void AIRowStep(AIGROUP *group, AIROW *row, APIOBJECT *leader, NUVEC *dp) {
     NUANG angto;
     NUANG angdiff;
-    NUVEC dp;
 
     angto = row->pathinfo.cnx->roty;
     if (row->pathinfo.dir != 0) {
@@ -2139,14 +2138,14 @@ static __forceinline void AIRowStep(AIGROUP *group, AIROW *row, APIOBJECT *leade
         angdiff = -group->rotspeed;
     }
     row->roty = NuAngAdd(angdiff, row->roty);
-    dp.x = 0.0f;
-    dp.y = 0.0f;
-    dp.z = 0.0f;
+    dp->x = 0.0f;
+    dp->y = 0.0f;
+    dp->z = 0.0f;
     if (GetCharacterGoalSpeedFn != NULL) {
-        dp.z = GetCharacterGoalSpeedFn(leader);
+        dp->z = GetCharacterGoalSpeedFn(leader);
     }
-    NuVecRotateY(&dp, &dp, row->roty);
-    NuVecAdd(&row->p, &row->p, &dp);
+    NuVecRotateY(dp, dp, row->roty);
+    NuVecAdd(&row->p, &row->p, dp);
     row->p.y = leader->pos.y;
 }
 
@@ -2190,7 +2189,9 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
     NUVEC pivot;
     NUANG goalang;
     NUANG angdiff;
-    unsigned int start;
+    int start;
+    float distsq;
+    float gr;
 
     if (row->pathinfo.cnx == NULL) {
         return 0;
@@ -2198,13 +2199,19 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
     tonodeix = row->pathinfo.cnx->ix[row->pathinfo.dir == 0];
     tonode = &row->pathinfo.path->nodes[tonodeix];
     if (row->nextcnx == NULL) {
-        if (leadrow == NULL) {
+        if (leadrow != NULL) {
+            if (row->pathinfo.cnx == leadrow->pathinfo.cnx) {
+                row->nextcnx = leadrow->nextcnx;
+            } else {
+                row->nextcnx = leadrow->pathinfo.cnx;
+            }
+        } else {
             start = NuRandInt() % tonode->ncnx;
             for (i = 0; i < tonode->ncnx; i++) {
                 row->nextcnx = tonode->cnxs[(i + start) % tonode->ncnx];
                 if (row->nextcnx != row->pathinfo.cnx &&
                     (leader->ai->current_route == 255 || (row->nextcnx->routes & (1LL << leader->ai->current_route)) || (tonode->routeaccess & (1LL << leader->ai->current_route))) &&
-                    (dir = row->nextcnx->ix[0] != tonodeix, group->r < row->pathinfo.path->nodes[row->nextcnx->ix[dir == 0]].r && row->nextcnx->flags[dir] == 0)) {
+                    (dir = row->nextcnx->ix[0] != tonodeix, row->pathinfo.path->nodes[row->nextcnx->ix[dir == 0]].r > group->r && row->nextcnx->flags[dir] == 0)) {
                     break;
                 }
                 row->nextcnx = NULL;
@@ -2212,12 +2219,8 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
             if (row->nextcnx == NULL) {
                 row->nextcnx = row->pathinfo.cnx;
             }
-        } else if (row->pathinfo.cnx == leadrow->pathinfo.cnx) {
-            row->nextcnx = leadrow->nextcnx;
-        } else {
-            row->nextcnx = leadrow->pathinfo.cnx;
         }
-        if (row->nextcnx != NULL && row->nextcnx->flags[row->nextcnx->ix[0] != tonodeix] == 0) {
+        if (row->nextcnx != NULL && (dir = row->nextcnx->ix[0] != tonodeix, row->nextcnx->flags[dir] == 0)) {
             AIRowSetTurn(row);
         }
     }
@@ -2226,51 +2229,54 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
     }
     offset.y = 0.0f;
     offset.z = 0.0f;
-    if (!row->clockwise) {
-        offset.x = group->r;
-    } else {
+    if (row->clockwise) {
         offset.x = -group->r;
+    } else {
+        offset.x = group->r;
     }
     NuVecRotateY(&dp, &offset, row->roty);
     NuVecAdd(&pivot, &dp, &row->p);
     if (!row->turning) {
-        if (row->pathinfo.cnx == row->nextcnx) {
+        if (row->nextcnx == row->pathinfo.cnx) {
             n2 = &row->pathinfo.path->nodes[row->pathinfo.cnx->ix[row->pathinfo.dir == 0]];
-            if (NuVecXZDistSqr(&row->p, &n2->p, &dp) < n2->r2) {
+            distsq = NuVecXZDistSqr(&row->p, &n2->p, &dp);
+            if (distsq < n2->r2) {
                 AIGroupReverse(group);
                 return 1;
             }
         } else {
-            if (NuInfiniteLineToPointDistSqr(&row->pathinfo.path->nodes[row->nextcnx->ix[0]].p, &row->pathinfo.path->nodes[row->nextcnx->ix[1]].p, &pivot) <= group->r * group->r) {
+            distsq = NuInfiniteLineToPointDistSqr(&row->pathinfo.path->nodes[row->nextcnx->ix[0]].p, &row->pathinfo.path->nodes[row->nextcnx->ix[1]].p, &pivot);
+            gr = group->r;
+            if (distsq <= gr * gr) {
                 row->turning = 1;
             }
         }
-        if (!row->turning) {
-            if (group->row_turning) {
-                return 0;
-            }
-            AIRowStep(group, row, leader);
-            return 0;
+    }
+    if (row->turning) {
+        goalang = row->nextcnx->roty;
+        if (row->nextdir) {
+            goalang = NuAngAdd(goalang, 0x8000);
         }
+        angdiff = NuAngSub(goalang, row->roty);
+        if (angdiff > group->rotspeed) {
+            angdiff = group->rotspeed;
+        } else if (angdiff < -group->rotspeed) {
+            angdiff = -group->rotspeed;
+        } else {
+            row->turning = 0;
+            row->pathinfo.cnx = row->nextcnx;
+            row->pathinfo.dir = row->nextdir;
+            row->nextcnx = NULL;
+        }
+        row->roty = NuAngAdd(angdiff, row->roty);
+        NuVecRotateY(&dp, &offset, row->roty);
+        NuVecSub(&row->p, &pivot, &dp);
+        return 0;
     }
-    goalang = row->nextcnx->roty;
-    if (row->nextdir) {
-        goalang = NuAngAdd(goalang, 0x8000);
+    if (group->row_turning) {
+        return 0;
     }
-    angdiff = NuAngSub(goalang, row->roty);
-    if (angdiff <= group->rotspeed && -group->rotspeed <= angdiff) {
-        row->turning = 0;
-        row->pathinfo.cnx = row->nextcnx;
-        row->pathinfo.dir = row->nextdir;
-        row->nextcnx = NULL;
-    } else if (angdiff > group->rotspeed) {
-        angdiff = group->rotspeed;
-    } else {
-        angdiff = -group->rotspeed;
-    }
-    row->roty = NuAngAdd(angdiff, row->roty);
-    NuVecRotateY(&dp, &offset, row->roty);
-    NuVecSub(&row->p, &pivot, &dp);
+    AIRowStep(group, row, leader, &dp);
     return 0;
 }
 
@@ -2344,7 +2350,7 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
                 if (group->row_turning) {
                     return 0;
                 }
-                AIRowStep(group, row, leader);
+                AIRowStep(group, row, leader, &dp);
                 return 0;
             }
         }
@@ -2375,7 +2381,7 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
     } else if (row->pathinfo.dist < 0.0f) {
         return 1;
     }
-    AIRowStep(group, row, leader);
+    AIRowStep(group, row, leader, &dp);
     return 0;
 }
 

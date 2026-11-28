@@ -711,7 +711,7 @@ int NuDisplayListRndrSpecial(NUHSPECIAL *special, NUMTX *mtx, int skinned, NUMTX
         return 0;
     }
     sob = special->special_obj;
-    if (sob->wind_scale != 0) {
+    if (special->special_obj->wind_scale != 0) {
         WindShear(&windmtx, mtx, sob->wind_scale, sob->wind_speed);
         mtx = &windmtx;
     }
@@ -747,20 +747,20 @@ int NuDisplayListRndrSpecial(NUHSPECIAL *special, NUMTX *mtx, int skinned, NUMTX
     for (i = 0; i < clip_obj->nclip_items; i++) {
         scene_mtl = ds->mtls[clip_obj->mtls[i]];
         if (nurndr_forced_mtl != NULL || nurndr_forced_mtl_table != NULL) {
-            if (nurndr_forced_mtl_table != NULL) {
-                if (scene_mtl->special_id != 0) {
-                    forced = nurndr_forced_mtl_table[scene_mtl->special_id];
-                } else {
-                    forced = nurndr_forced_mtl;
+            if (nurndr_forced_mtl_table != NULL && scene_mtl->special_id != 0) {
+                forced = nurndr_forced_mtl_table[scene_mtl->special_id];
+                if (forced != NULL) {
+                    if (scene_mtl->shader_flags != forced->shader_flags) {
+                        scene_mtl = NuMtlGetForcedVariant(scene_mtl, forced);
+                    } else {
+                        scene_mtl = forced;
+                    }
                 }
-            } else {
-                forced = nurndr_forced_mtl;
-            }
-            if (forced != NULL) {
-                if (scene_mtl->shader_flags == forced->shader_flags) {
-                    scene_mtl = forced;
+            } else if (nurndr_forced_mtl != NULL) {
+                if (scene_mtl->shader_flags != nurndr_forced_mtl->shader_flags) {
+                    scene_mtl = NuMtlGetForcedVariant(scene_mtl, nurndr_forced_mtl);
                 } else {
-                    scene_mtl = NuMtlGetForcedVariant(scene_mtl, forced);
+                    scene_mtl = nurndr_forced_mtl;
                 }
             }
         }
