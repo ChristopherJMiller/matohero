@@ -272,7 +272,12 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    (`GameProgressList::InsertBefore`, `CSListHeader::Insert`, `edptlcbDeleteOrphans`), three
    raised; `SpecialInstance::~SpecialInstance` needs a class change (no vtable store, a null
    test); `RigidHelper::CreateObject` needs a per-site pool `new` (changing `Memory::Alloc`
-   costs `CreateBox`/`CreateSphere`/`CreateEllipseY`).
+   costs `CreateBox`/`CreateSphere`/`CreateEllipseY`). 55-60% band (66, ~25 reached): five exact
+   (`GenerateBioSpline`, `EdRegistary::SerialiseObjects`, `AllocCharAnim`, `EdDrawCross`,
+   `SelectPrevRTL`), five raised (`EdClass::SerialiseObject` 56% to 90%); `SerialiseObjects`'s read
+   loop creates each object through `Classes[ClassId]` (the file's class) as the original does,
+   where ours used `RealClass` (the PS2 name suggests the latter was intended: a behaviour to
+   watch in level loading).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

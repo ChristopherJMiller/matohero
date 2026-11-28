@@ -235,6 +235,15 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A register-noise diff can hide a different object: check which object the original's pointer
+  comes from** (`EdRegistary::SerialiseObjects` 58% to exact: `Classes[ClassId].Iface`, not
+  `RealClass->Iface`). **A result local before a store keeps an index from being computed ahead
+  of the call** (`short an = f(...); cd->anims[n].x = an;`: `AllocCharAnim` exact). **Write only
+  the fields that change between repeated calls** (`p0.y = p1.y = pos.y;` once: `EdDrawCross`
+  exact). **Call a method into a local before the other arguments are pushed**
+  (`void *member = Ref->GetMemberObject(Object);`: `EdClass::SerialiseObject` 56% to 90%).
+  **`NUVEC *p = &x; *p = *(NUVEC *)&(a + b);` copies through a register where field copies went
+  through the x87** (`Action_VisorakLaunch`).
 - **Three field stores can be a struct assignment: `Vtx[0].pnt = *(NUVEC *)&A;`** (`RenderLine` 60%
   to exact). **`pts[i*2]`, `pts[i*2+1]` with the original's induction variables and count-down
   loop needs a named `int j = i * 2;`** (`NuRndrLineStrip2di`/`TriStrip2di` 62% to exact). **An
