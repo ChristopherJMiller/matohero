@@ -510,7 +510,6 @@ void Help::Process(gamepad_s *GamePad, NUPAD **Pad) {
 }
 // FUNCTION: BIONICLE 0x464f80
 void Help::ProcessHints() {
-    int ShownHint;
     int HintActive;
     int State;
     int Shop;
@@ -525,16 +524,19 @@ void Help::ProcessHints() {
     if (Prompt_GenHint1 == NULL) {
         return;
     }
-    if (theCutSceneManager->CutCameraInUseCount != 0) {
+    Other = theCutSceneManager->CutCameraInUseCount;
+    if (Other != 0) {
         return;
     }
     if (DAT_00652cbc == NULL) {
         return;
     }
-    if (theCutSceneManager->CutCameraScene != NULL) {
+    Seg = (PUZZLESEGMENT *)theCutSceneManager->CutCameraScene;
+    if (Seg != NULL) {
         return;
     }
-    if (Game.GenFlags[0x54] == 0) {
+    Tip = Game.GenFlags[0x54];
+    if (Tip == 0) {
         return;
     }
     HintActive = Prompt_GenHint1->active;
@@ -546,15 +548,15 @@ void Help::ProcessHints() {
         if (Prompt_GenHint1->active && (TheFrontEnd->MapRoom.MapRoomInfoOn != 0 || Game.Paused() != 0)) {
             Prompt_GenHint1->Activate(0);
         }
-        if (TheProfile.ToolTips[52] == 0 && TheProfile.LvlsCompSinceShop >= 2 && TheFrontEnd->BossRoom.Active == 0 &&
+        if (TheProfile.ToolTips[52] == 0 && TheProfile.LvlsCompSinceShop > 1 && TheFrontEnd->BossRoom.Active == 0 &&
             !TheFrontEnd->ShopRoom.bActive && TheFrontEnd->UnlockRoom.Active == 0 && TheFrontEnd->MapRoom.MapRoomInfoOn == 0 &&
             ProcessTimer(ShopRemindTimer) != 0) {
             TheProfile.ToolTips[52] = 1000;
         }
-        Shop = TheProfile.ToolTips[51];
         if (HintActive == 0) {
-            if (TheProfile.ToolTips[51] != 0) {
-                if (TheProfile.LvlsCompSinceShop < 1 || TheFrontEnd == NULL || CShopRoom::IsShopComplete() != 0) {
+            Shop = TheProfile.ToolTips[51];
+            if (Shop != 0) {
+                if (TheProfile.LvlsCompSinceShop <= 0 || TheFrontEnd == NULL || CShopRoom::IsShopComplete() != 0) {
                     Shop = 1000;
                 } else {
                     if (Shop == 1000) {
@@ -579,9 +581,7 @@ void Help::ProcessHints() {
                 }
             }
             if (TheProfile.ToolTips[52] != 0) {
-                if (TheProfile.LvlsCompSinceShop <= 1) {
-                    State = 1000;
-                } else {
+                if (TheProfile.LvlsCompSinceShop > 1) {
                     if (TheProfile.ToolTips[52] == 1000) {
                         ShopTimer1 = ShopTime1;
                     }
@@ -596,6 +596,8 @@ void Help::ProcessHints() {
                         ShopRemindTimer = ShopRemindTime;
                         State = 0;
                     }
+                } else {
+                    State = 1000;
                 }
                 TheProfile.ToolTips[52] = State;
             }
@@ -636,30 +638,25 @@ Level:
                 CurrentHintText = "HINT_WHITEMASK";
                 Prompt_GenHint1->Activate(1);
                 CurrentHintTargetId = -1;
-                TheProfile.ToolTips[4] = 0;
+                TheProfile.ToolTips[4] = HintActive;
             } else {
                 // STRING: BIONICLE 0x5d29d4
                 CurrentHintText = "HINT_LOSTMASK";
                 CurrentHintTargetId = -1;
                 Prompt_GenHint1->Activate(1);
-                TheProfile.ToolTips[19] = 0;
+                TheProfile.ToolTips[19] = HintActive;
             }
         } else {
             // STRING: BIONICLE 0x5d29e4
             CurrentHintText = "HINT_LOWHEALTH";
             CurrentHintTargetId = -1;
             Prompt_GenHint1->Activate(1);
-            TheProfile.ToolTips[18] = 0;
+            TheProfile.ToolTips[18] = HintActive;
         }
         HintActive = 1;
     }
 Hero:
-    State = TheProfile.ToolTips[13];
-    if (DAT_00652cbc->CanGoGold == 0) {
-        if (HintActive != 0) {
-            goto Clear;
-        }
-    } else {
+    if (DAT_00652cbc->CanGoGold != 0) {
         if (HintActive != 0) {
             goto Clear;
         }
@@ -670,12 +667,21 @@ Hero:
             CurrentHintTargetId = -1;
             HintActive = 1;
             HeroRemindTimer = HeroRemindTime;
-            State = TheProfile.ToolTips[13];
+            goto Clear;
+        }
+    } else {
+        if (HintActive != 0) {
             goto Clear;
         }
     }
-    if (TheProfile.ToolTips[8] == 0 || DAT_00652cbc->GoldMode == 0) {
-        ShownHint = 0;
+    if (TheProfile.ToolTips[8] != 0 && DAT_00652cbc->GoldMode != 0) {
+        // STRING: BIONICLE 0x5d2994
+        CurrentHintText = "HINT_GONEHERO";
+        Prompt_GenHint1->Activate(1);
+        CurrentHintTargetId = -1;
+        TheProfile.ToolTips[8] = HintActive;
+        HintActive = 1;
+    } else {
         if (TheProfile.ToolTips[40] != 0 || ForceConstractionHint[2] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 2) {
                 Other = 1000;
@@ -691,14 +697,13 @@ Hero:
                     Other = 0;
                 }
             }
-            State = TheProfile.ToolTips[13];
             TheProfile.ToolTips[40] = Other;
             if (HintActive != 0) {
                 goto Clear;
             }
         }
         State = TheProfile.ToolTips[13];
-        if (TheProfile.ToolTips[13] != 0) {
+        if (State != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 7 || DAT_00652cbc->GoldMode != 0) {
                 State = 1000;
             } else {
@@ -717,24 +722,16 @@ Hero:
                     State = 0;
                 }
             }
+            TheProfile.ToolTips[13] = State;
         }
-    } else {
-        // STRING: BIONICLE 0x5d2994
-        CurrentHintText = "HINT_GONEHERO";
-        Prompt_GenHint1->Activate(1);
-        CurrentHintTargetId = -1;
-        TheProfile.ToolTips[8] = 0;
-        HintActive = 1;
-        State = TheProfile.ToolTips[13];
     }
 Clear:
-    TheProfile.ToolTips[13] = State;
     for (Tip = 0; Tip < 16; Tip++) {
         ForceConstractionHint[Tip] = 0;
     }
     State = TheProfile.ToolTips[50];
     if (HintActive == 0) {
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[26] != 0 || ForceConstractionHint[6] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 6) {
                 State = 1000;
@@ -746,17 +743,17 @@ Clear:
                     // STRING: BIONICLE 0x5d2948
                     CurrentHintText = "HINT_PIRAKACONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[26] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[27];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[27] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 6 || TheProfile.GetToaAbilityLevel(6) == 0) {
                 State = 1000;
@@ -771,16 +768,16 @@ Clear:
                     // STRING: BIONICLE 0x5d292c
                     CurrentHintText = "HINT_PIRAKACONSTRACTIONB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[27] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[28] != 0 || ForceConstractionHint[14] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 14) {
                 State = 1000;
@@ -792,17 +789,17 @@ Clear:
                     // STRING: BIONICLE 0x5d2914
                     CurrentHintText = "HINT_VEZONCONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[28] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[29];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[29] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 14 || TheProfile.GetToaAbilityLevel(14) == 0) {
                 State = 1000;
@@ -817,16 +814,16 @@ Clear:
                     // STRING: BIONICLE 0x5d28fc
                     CurrentHintText = "HINT_VEZONCONSTRACTIONB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[29] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[22] != 0 || ForceConstractionHint[4] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 4 || DAT_00652cbc->HasCharacter(4) != 0) {
                 State = 1000;
@@ -838,15 +835,15 @@ Clear:
                     // STRING: BIONICLE 0x5d28e4
                     CurrentHintText = "HINT_BROWNCONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[22] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[23] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 4) {
                 State = 1000;
@@ -861,16 +858,16 @@ Clear:
                     // STRING: BIONICLE 0x5d28cc
                     CurrentHintText = "HINT_BROWNCONSTRACTIONB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[23] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[24];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[24] != 0) {
             if (DAT_00652cbc->HasCharacter(4) == 0 && DAT_00652cbc->AbilityTargetId != 0 && (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) != NULL && Seg->SegColour == 4 && Seg->SegColourUpgrade) {
                 if (State == 1000) {
@@ -883,19 +880,19 @@ Clear:
                     // STRING: BIONICLE 0x5d28b8
                     CurrentHintText = "HINT_BROWNABILITYA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             } else {
                 State = 1000;
             }
             TheProfile.ToolTips[24] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[25];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[25] != 0) {
             if (DAT_00652cbc->HasCharacter(4) == 0 || !(DAT_00652cbc->AbilityTargetId != 0 && (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) != NULL && Seg->SegColour == 4 && Seg->SegColourUpgrade) || TheProfile.GetToaAbilityLevel(4) == 0) {
                 State = 1000;
@@ -910,16 +907,16 @@ Clear:
                     // STRING: BIONICLE 0x5d28a4
                     CurrentHintText = "HINT_BROWNABILITYB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[25] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[32] != 0 || ForceConstractionHint[0] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 0) {
                 State = 1000;
@@ -931,17 +928,17 @@ Clear:
                     // STRING: BIONICLE 0x5d288c
                     CurrentHintText = "HINT_REDCONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[32] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[33];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[33] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 0 || TheProfile.GetToaAbilityLevel(0) == 0) {
                 State = 1000;
@@ -956,17 +953,17 @@ Clear:
                     // STRING: BIONICLE 0x5d2874
                     CurrentHintText = "HINT_REDCONSTRACTIONB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[33] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[30];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[30] != 0 && DAT_00652cbc->CurrentAbilityTrigger != NULL && ((ABILITYTRIGGER *)DAT_00652cbc->CurrentAbilityTrigger)->Type == 1 && DAT_00652cbc->HasCharacter(0) == 0) {
             if (State == 1000) {
                 AbilityRedTimer1 = AbilityRedTime1;
@@ -980,7 +977,7 @@ Clear:
             }
         }
         State = TheProfile.ToolTips[31];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[31] != 0) {
             if (DAT_00652cbc->CurrentAbilityTrigger == NULL || ((ABILITYTRIGGER *)DAT_00652cbc->CurrentAbilityTrigger)->Type != 1 || DAT_00652cbc->HasCharacter(0) != 0) {
                 State = 1000;
@@ -994,15 +991,15 @@ Clear:
                     CurrentHintText = "HINT_REDABILITYB";
                     CurrentHintTargetId = -1;
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[31] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[36] != 0 || ForceConstractionHint[1] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 1) {
                 State = 1000;
@@ -1014,17 +1011,17 @@ Clear:
                     // STRING: BIONICLE 0x5d2834
                     CurrentHintText = "HINT_BLUECONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[36] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[37];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[37] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 1 || TheProfile.GetToaAbilityLevel(1) == 0) {
                 State = 1000;
@@ -1039,17 +1036,17 @@ Clear:
                     // STRING: BIONICLE 0x5d281c
                     CurrentHintText = "HINT_BLUECONSTRACTIONB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[37] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[34];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[34] != 0) {
             if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || 0.5f <= DAT_00652cbc->EdgeHitTimer[2] || DAT_00652cbc->HasCharacter(1) != 0) {
                 State = 1000;
@@ -1063,16 +1060,16 @@ Clear:
                     CurrentHintText = "HINT_BLUEABILITYA";
                     CurrentHintTargetId = -1;
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[34] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[35];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[35] != 0) {
             if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || 0.5f <= DAT_00652cbc->EdgeHitTimer[2] || DAT_00652cbc->HasCharacter(1) == 0) {
                 State = 1000;
@@ -1086,15 +1083,15 @@ Clear:
                     CurrentHintText = "HINT_BLUEABILITYB";
                     CurrentHintTargetId = -1;
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[35] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[40] != 0 || ForceConstractionHint[2] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 2) {
                 State = 1000;
@@ -1105,17 +1102,17 @@ Clear:
                     NullCurTargTimer = NullCurTargTime;
                     CurrentHintText = "HINT_GREENCONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[40] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[41];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[41] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 2 || TheProfile.GetToaAbilityLevel(2) == 0) {
                 State = 1000;
@@ -1130,17 +1127,17 @@ Clear:
                     // STRING: BIONICLE 0x5d27dc
                     CurrentHintText = "HINT_GREENCONSTRACTIONB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[41] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[38];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[38] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (((TargetInfo *)DAT_00652cbc->AbilityTargetId)->AbilityJump == 0) || DAT_00652cbc->HasCharacter(2) != 0) {
                 State = 1000;
@@ -1155,16 +1152,16 @@ Clear:
                     // STRING: BIONICLE 0x5d27c8
                     CurrentHintText = "HINT_GREENABILITYA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[38] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[39];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[39] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (((TargetInfo *)DAT_00652cbc->AbilityTargetId)->AbilityJump == 0) || DAT_00652cbc->HasCharacter(2) == 0) {
                 State = 1000;
@@ -1179,15 +1176,15 @@ Clear:
                     // STRING: BIONICLE 0x5d27b4
                     CurrentHintText = "HINT_GREENABILITYB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[39] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[42] != 0 || ForceConstractionHint[3] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 3) {
                 State = 1000;
@@ -1199,17 +1196,17 @@ Clear:
                     // STRING: BIONICLE 0x5d279c
                     CurrentHintText = "HINT_WHITECONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[42] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[43];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[43] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 3 || TheProfile.GetToaAbilityLevel(3) == 0) {
                 State = 1000;
@@ -1224,17 +1221,17 @@ Clear:
                     // STRING: BIONICLE 0x5d2784
                     CurrentHintText = "HINT_WHITECONSTRACTIONB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[43] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[44];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[44] != 0) {
             if (DAT_00652cbc->SniperTargetId == 0 || DAT_00652cbc->HasCharacter(3) != 0) {
                 State = 1000;
@@ -1248,16 +1245,16 @@ Clear:
                     CurrentHintText = "HINT_WHITEABILITYA";
                     CurrentHintTargetId = -1;
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[44] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[45];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[45] != 0) {
             if (DAT_00652cbc->SniperTargetId == 0 || DAT_00652cbc->HasCharacter(3) == 0) {
                 State = 1000;
@@ -1271,15 +1268,15 @@ Clear:
                     CurrentHintText = "HINT_WHITEABILITYB";
                     CurrentHintTargetId = -1;
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[45] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[46] != 0 || ForceConstractionHint[5] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 5) {
                 State = 1000;
@@ -1291,17 +1288,17 @@ Clear:
                     // STRING: BIONICLE 0x5d2744
                     CurrentHintText = "HINT_BLACKCONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[46] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[47];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[47] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 5 || TheProfile.GetToaAbilityLevel(5) == 0) {
                 State = 1000;
@@ -1316,17 +1313,17 @@ Clear:
                     // STRING: BIONICLE 0x5d272c
                     CurrentHintText = "HINT_BLACKCONSTRACTIONB";
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                     State = 0;
                 }
             }
             TheProfile.ToolTips[47] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[48];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[48] != 0) {
             if (DAT_00652cbc->CurrentAbilityTrigger == NULL || ((ABILITYTRIGGER *)DAT_00652cbc->CurrentAbilityTrigger)->Type != 6 || DAT_00652cbc->HasCharacter(5) != 0) {
                 State = 1000;
@@ -1340,16 +1337,16 @@ Clear:
                     CurrentHintText = "HINT_BLACKABILITYA";
                     CurrentHintTargetId = -1;
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[48] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
         State = TheProfile.ToolTips[49];
-        ShownHint = 0;
+        HintActive = 0;
         if (TheProfile.ToolTips[49] != 0) {
             if (DAT_00652cbc->CurrentAbilityTrigger == NULL || ((ABILITYTRIGGER *)DAT_00652cbc->CurrentAbilityTrigger)->Type != 6 || DAT_00652cbc->HasCharacter(5) == 0) {
                 State = 1000;
@@ -1363,11 +1360,11 @@ Clear:
                     CurrentHintText = "HINT_BLACKABILITYB";
                     CurrentHintTargetId = -1;
                     Prompt_GenHint1->Activate(1);
-                    ShownHint = 1;
+                    HintActive = 1;
                 }
             }
             TheProfile.ToolTips[49] = State;
-            if (ShownHint != 0) {
+            if (HintActive != 0) {
                 return;
             }
         }
