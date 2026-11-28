@@ -206,7 +206,16 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `FindShootable` raised (its kept "dead" stores are elements of the PS2's `int Counts[3][2]`,
      which MSVC drops for constant indices in our build); `WaterArc::Render` unchanged (slot
      numbering). `Creature::DefaultAttack` (52%), the twin, is not shaped like it: dropping
-     `Left = Dir` gave 38% and the transform helper 44% (both reverted).
+     `Left = Dir` gave 38% and the transform helper 44% (both reverted). Eleventh batch (engine): `Action_GoToLocator` 49% to 54% (the name
+     chain main arm first; `r` in two statements; `if (r*r > dist)` main arm first),
+     `RadarMap::cropToCircle2` 46% to 50% (`NearCoord`'s third test is `a > b`, through 16 call
+     sites; the `RDR_INSERT` shift as `for (k = n; k > from; k--)`; left: frame 8 bytes larger,
+     float-temp slot sharing), `ANI_SimpleAni3PlayerV4Joint_Blend` 46% to 49% (the `TriXYZ` loop
+     kept rolled: a do-while and a non-const `CurveSetMask`; its sibling rose too),
+     `eduicbProcessTextPick` 67% to 71%; `HingeJoint::AddConstraints` (the original computes
+     the world points in place and inlines an x87 axis transform: needs the `W1`/`W2`/`Bz`
+     locals restructured) and `KdTerrain::RayCast` (parameter registers) unchanged. None of the
+     five changed functions is reached by the boot route (0 calls hooked).
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
