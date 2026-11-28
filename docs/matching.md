@@ -235,6 +235,14 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A single combined PS2 local (`slot = X + Y * 10`) is one local, not an invented `X`/`Y` pair**
+  (`Profile::GetCollectedGoldCanisters` 32% to exact). **PS2 locals `i, j` over a vector are a
+  3-iteration axis loop over `((float *)&v)[j]`, which MSVC unrolls** (`ConvexMesh::CalculateExtents`
+  32% to effective). **A tail written in both branches also fixes block layout when one branch's
+  pushes sit after the shared call** (`TextDecode` 35% to 76%). **`test ah, 5; jp` after `fcomp
+  [1e-5]` falling into the parallel case is `if (AbsF(d) < 1e-5f)` first; NaN goes to the else**
+  (`RayCastAABB`). Fake-match form, used once: an aligned frame (`and esp, -16`) with no live
+  aligned data comes from an aligned PS2 local with one dead store (`LevelManager::RenderFaceOns3D`).
 - **A PS2 loop variable ours lacks (`k`) means our unrolled copies got a temporary each: roll
   them back into the loop** (`SelectPoint` 48% to exact, frame 0x94 to 0x54); **`v.Set(a, 0, b)`
   costs a stack temporary where field stores don't** (same). **A per-component hop `fstp [t];

@@ -116,6 +116,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `&ai->processor` sites were then checked and are right: `processor` is `AIPACKET`'s first
      member, so the original pushes the same register twice), `EdTerrShadow` effective,
      seven raised (`Creature::GetShieldMtx` 36% to 72%).
+   - 30-35% band (28): `Profile::GetCollectedGoldCanisters` exact, `ConvexMesh::CalculateExtents`
+     effective, seven raised (`TextDecode` 35% to 76%, `RayCastAABB` 31% to 60% with a logic fix:
+     a NaN direction takes the slab branch, as the original's `AbsF(d) < 1e-5f` test does);
+     `LevelManager::RenderFaceOns3D` keeps its aligned frame through one dead store to the PS2's
+     `VuMtx Mtx` local (a fake-match form).
    - Second pass over 45-65% (25 unnamed): `GUI_GetCreditLine`, `GUI_PredefControls` exact,
      eight raised (`CreateCheckpointMenu` 57% to 96%, `AISysGetCharacterPathPos` 65% to 96%);
      two compare fixes in `Action_JumpAttack` (`LevelTime < charge_time`, `LevelTime >
