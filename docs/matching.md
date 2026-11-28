@@ -235,6 +235,12 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`fld z; fld y; mov ecx, x` (a mixed x87 and integer copy) comes from three locals read in
+  reverse order before the stores** (`VuVec::VuVec(float *)` 40% to exact). **`memset(it, 0,
+  sizeof it)` instead of separate zero stores keeps MSVC from hoisting 0 into a callee-saved
+  register** (`charptlFixup` 42% to exact). **A backward jump into a shared `if (sel) pick = sel;
+  return 1;` tail: write the tail at the end of each arm of an if/else-if chain, long arm last;
+  MSVC merges the copies backwards** (`eduicbProcessGradPick` 44% to 54%).
 - **`p->Creature::Creature(args)` (an explicit constructor call) has no null check; placement
   `new` always adds one** (`FPSPlayer::FPSPlayer` 55% to 94%). **The PS2 stdump's named locals
   give the shape: `Rad` meant `Min = P - Rad; Max = P + Rad;` through the inline operators**

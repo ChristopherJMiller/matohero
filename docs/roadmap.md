@@ -284,7 +284,10 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    by float order). 45-50% band (33): `Action_SetPosition`, `LevelCompletionMenu` exact (a logic
    fix: it attached a submenu even when none was made), the `ConvexMesh` constructors and
    `RigidMass::GetTransform` effective; `DynoScene::AddBody` needs its callee
-   `Island::AddBody` in another file (MSVC uses what a same-file callee preserves).
+   `Island::AddBody` in another file (MSVC uses what a same-file callee preserves). 40-45% band
+   (41, ~20 reached): `VuVec::VuVec(float *)`, `charptlFixup` exact, two raised; yield is falling
+   at this level (2 exact in 20); `GUI_MoveLvlSel` keeps a dead x87 accumulator loop
+   (`yy += (int)p->y`, result discarded) that ours optimises out.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
