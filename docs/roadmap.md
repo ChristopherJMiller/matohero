@@ -115,7 +115,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      return built in place: `((VuVec *)&Mtx->m[3][0])->VuVec::VuVec(GetFootPos());`, also
      `ProcessBegin`, `UpdateTerrChar`), `CShopRoom::Initialise` 58% to 82%,
      `Action_VisorakAttackLong` 67% to 88%. Left: the ~85 gameapi/nu2api entries below the
-     DynoSDK ones, and dead-looking locals the original keeps (`FindShootable`).
+     DynoSDK ones, and dead-looking locals the original keeps (`FindShootable`). An array-size audit of
+     src/game (418 functions against the PS2's local arrays) found one real case:
+     `PickupManager::Render` and its PC copy `Slot30` take the PS2's `Flash[7]` (not `Flash[4]`:
+     the count reserves slots though only `& 3` indexes it); the other 39 differences were
+     PC-only buffers (wide strings), inlined arguments (`GUI_DrawRadar`'s `uv[2][2]`) or an
+     unrelated PS2 version (`LoadingScreenLoop_New`).
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`
