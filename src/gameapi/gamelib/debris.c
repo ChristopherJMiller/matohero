@@ -2671,11 +2671,10 @@ void DebReAlloc2(debkeydatatype *debkey) {
             LinkDmaParticalSets((int **)debkey->chunk, debkey->count);
         }
     } else {
-        i = newchunksneeded;
         if (freechunkcontrolsptr - newchunksneeded > (debrischunks + debrischunksglass) * 2) {
             return;
         }
-        for (; i < 0; i++) {
+        for (i = newchunksneeded; i < 0; i++) {
             freechunkcontrols[freechunkcontrolsptr]->chunk.pointer = debkey->chunk[debkey->count + i].pointer;
             if (dt->mat == 7) {
                 freechunkcontrols[freechunkcontrolsptr]->action = DEBRIS_CHUNK_CONTROL_FREE_GLASS;
@@ -2729,8 +2728,8 @@ void DebReAlloc2(debkeydatatype *debkey) {
                 }
             }
         }
-        for (; newchunksneeded < 0; newchunksneeded++) {
-            debkey->chunk[debkey->count + newchunksneeded].pointer = NULL;
+        for (i = newchunksneeded; i < 0; i++) {
+            debkey->chunk[debkey->count + i].pointer = NULL;
         }
         debkey->count = debkey->reqcount;
         debkey->debcount = debkey->reqdebcount;

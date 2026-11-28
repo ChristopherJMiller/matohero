@@ -888,12 +888,10 @@ void UpdateParts(float frametime) {
                                     if (part->StopFn != NULL) {
                                         part->StopFn(part);
                                     }
-                                    if ((part->flags & 1) || part->impacted_platform) {
-                                        goto kill;
+                                    if ((part->flags & 1) || part->impacted_platform || part->doomed) {
+                                        KillPart(part, 0);
                                     }
-                                }
-                                if (part->doomed) {
-kill:
+                                } else if (part->doomed) {
                                     KillPart(part, 0);
                                 }
                             }
