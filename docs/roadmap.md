@@ -242,7 +242,9 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    80-85% band (70, ~30 reached): `fnGUIDisplay`, `MtxInvTransform` and its caller
    `PoiWristLink` (not `static`: the original passes stack arguments), `SetVoiceLoopInfo` exact;
    the rest are the known families (which `ret`, `pop ecx`, register rotations with hidden weight,
-   temporaries in dead parameter slots).
+   temporaries in dead parameter slots). The tail-merge rule on the call-set list: 1 of 8 was a
+   tail merge (`instNuGCutSceneUpdate` 93% to 99.7%), the rest inlining (`Action_Wait` 74% to
+   81%: `Func_405800` inlined), a common-head merge (`charbaseEvalInst`), or arm duplication.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).

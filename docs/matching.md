@@ -235,6 +235,12 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **MSVC also merges common heads: identical first statements of both arms are hoisted before
+  the branch** (`charbaseEvalInst`: ours two `NuAnimBuffAccumulate_3` calls, the original three).
+  **Running an arm's shared statements in a different order keeps its own tail**
+  (`played_first_frame = 1` before `cframe += dt`: `instNuGCutSceneUpdate` 93% to 99.7%). **A
+  tiny "ours only" callee usually means the original inlined it: write its body in place**
+  (`Func_405800`: `Action_Wait` 74% to 81%).
 - **A helper the original calls with stack arguments must not be `static`: a `static` one gets
   register arguments from MSVC, its callers rotate their registers to suit, and its last call
   becomes a tail `jmp`** (`MtxInvTransform` and its caller `PoiWristLink` 81% to exact; like
