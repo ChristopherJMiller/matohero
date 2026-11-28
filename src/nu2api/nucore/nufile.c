@@ -903,24 +903,27 @@ NUFILE NuDatFileOpen(NUDATHDR *ndh, char *fname, NUFILEMODE mode) {
             }
         }
         NuThreadCriticalSectionEnd(file_criticalsection);
-        if (f == -1 || (ix = NuDatFileFindTree(ndh, fname)) < 0) {
+        if (f != -1) {
+            if ((ix = NuDatFileFindTree(ndh, fname)) >= 0) {
+                datfiles[f].ndh = ndh;
+                datfiles[f].pos = datfiles[f].start = ndh->finfo[ix].foffset;
+                datfiles[f].len = ndh->finfo[ix].flen;
+                if (datfiles[f].len == 0) {
+                    datfiles[f].used = 0;
+                    return 0;
+                }
+                datfiles[f].uplen = ndh->finfo[ix].uplen;
+                datfiles[f].ppack = ndh->finfo[ix].ppack;
+                while (NuFileSeek(ndh->fh, ndh->finfo[ix].foffset, 0) < 0) {
+                }
+                ndh->pos = datfiles[f].pos;
+                fh = f + 0x800;
+                ndh->dfhandle = fh;
+                return fh;
+            }
             datfiles[f].used = 0;
         } else {
-            datfiles[f].ndh = ndh;
-            datfiles[f].pos = datfiles[f].start = ndh->finfo[ix].foffset;
-            datfiles[f].len = ndh->finfo[ix].flen;
-            if (datfiles[f].len == 0) {
-                datfiles[f].used = 0;
-                return 0;
-            }
-            datfiles[f].uplen = ndh->finfo[ix].uplen;
-            datfiles[f].ppack = ndh->finfo[ix].ppack;
-            while (NuFileSeek(ndh->fh, ndh->finfo[ix].foffset, 0) < 0) {
-            }
-            ndh->pos = datfiles[f].pos;
-            fh = f + 0x800;
-            ndh->dfhandle = fh;
-            return fh;
+            datfiles[f].used = 0;
         }
     }
     return 0;
