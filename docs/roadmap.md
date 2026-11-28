@@ -116,6 +116,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `"anticlockwise"`). Left: 3 calls, all tail merges or pairing. The `--zero` list's
      "ours 0 / orig register" entries checked so far were hoisted zeros; "orig 0 / ours
      register" ones are unaudited.
+     **Counting gap found:** reccmp's "effective match" accepts relocated instructions, so a call
+     with swapped constant arguments (`edpartSoundsMenu`'s `push 250; push 300`) counted as
+     matched before its fix. A scan of all 194 reccmp-effective entries finds no other permuted
+     constant arguments (register arguments can't be checked this way). pushdiff lists such
+     calls, effective or not; making progress.py reject them is a counting change (asked Chris).
    - File deep dives into the files no pass had covered: DynoSDK (`DynoScene`, `KdTerrain`,
      `BoxGeom`, `ConvexMesh`: `DynoScene::SphereCast` exact, three raised; the Dyno pool `new`
      blocks most) and `WeaponManager`/`nurndrstencil`/`radarmap` (`GetFreeBullet`,
