@@ -5470,40 +5470,52 @@ void GUI_GetShopHelp(GUIWindow *caller, void *destination, int param) {
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
         context = TheFrontEnd->ShopRoom.UpdateShopContext();
         switch (context) {
-        case 4:
-            if (param == 0) {
-                // STRING: BIONICLE 0x5d112c
+        case 9:
+            switch (param) {
+            case 0:
                 NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_SELECT"));
-            } else if (param == 1) {
-                // STRING: BIONICLE 0x5d1104
-                NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_EXITNEW"));
+                break;
+            case 1:
+                NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_BACKUP"));
+                break;
             }
             break;
         case 7:
-            if (param == 0) {
+            switch (param) {
+            case 0:
                 if (TheFrontEnd->ShopRoom.FindActiveUpgrade() == -1) {
                     // STRING: BIONICLE 0x5d1118
                     NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_XBACKUP"));
                 } else {
                     NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_SELECT"));
                 }
-            } else if (param == 1) {
+                break;
+            case 1:
                 // STRING: BIONICLE 0x5d113c
                 NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_BACKUP"));
+                break;
             }
             break;
-        case 9:
-            if (param == 0) {
+        case 4:
+            switch (param) {
+            case 0:
+                // STRING: BIONICLE 0x5d112c
                 NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_SELECT"));
-            } else if (param == 1) {
-                NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_BACKUP"));
+                break;
+            case 1:
+                // STRING: BIONICLE 0x5d1104
+                NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_EXITNEW"));
+                break;
             }
             break;
         case 10:
-            if (param == 0) {
+            switch (param) {
+            case 0:
                 NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_XBACKUP"));
-            } else if (param == 1) {
+                break;
+            case 1:
                 NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("SHOPHELP_BACKUP"));
+                break;
             }
             break;
         default:
@@ -6504,64 +6516,45 @@ extern float MemFlash;
 void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
     char text[128];
     NUWCHAR wtext[128];
+    NUWCHAR **ptxt;
     int slot;
-    int *info;
     int angle;
     float scale;
 
-    *(NUWCHAR **)destination = TempText(theGuiMaker);
+    ptxt = (NUWCHAR **)destination;
+    *ptxt = TempText(theGuiMaker);
     slot = TheProfile.FindMemCardSlot(caller);
     if (slot < 0) {
         return;
     }
-    info = (int *)&TheProfile.MemCardInfo[slot];
     switch (param) {
     case 0:
-        sprintf(text, "%i", info[0xc] + 1);
-        NuAsciiToUnicode(*(NUWCHAR **)destination, text);
+        sprintf(text, "%i", TheProfile.MemCardInfo[slot].Slot + 1);
+        NuAsciiToUnicode(*ptxt, text);
         break;
     case 1:
-        if (info[0] != 0) {
-            NuAsciiToUnicode(*(NUWCHAR **)destination, (char *)&info[5]);
+        if (TheProfile.MemCardInfo[slot].active != 0) {
+            NuAsciiToUnicode(*ptxt, TheProfile.MemCardInfo[slot].Date);
         }
         break;
     case 2:
-        if (info[0] != 0) {
-            NuAsciiToUnicode(*(NUWCHAR **)destination, (char *)&info[1]);
+        if (TheProfile.MemCardInfo[slot].active != 0) {
+            NuAsciiToUnicode(*ptxt, TheProfile.MemCardInfo[slot].Time);
         }
         break;
     case 3:
-        if (info[0] != 0) {
+        if (TheProfile.MemCardInfo[slot].active != 0) {
             // STRING: BIONICLE 0x5d1258
-            sprintf(text, "%i%%", info[9] / 10);
+            sprintf(text, "%i%%", TheProfile.MemCardInfo[slot].Percent / 10);
         } else {
             NuStrCpy(text, " ");
         }
-        NuAsciiToUnicode(*(NUWCHAR **)destination, text);
-        break;
-    case 4:
-        // STRING: BIONICLE 0x5d1248
-        NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("MEM_SLOT"));
-        sprintf(text, " %i", info[0xc] + 1);
-        NuAsciiToUnicode(wtext, text);
-        NuStrCatW(*(NUWCHAR **)destination, wtext);
-        break;
-    case 5:
-        if (info[0] != 0) {
-            // STRING: BIONICLE 0x5d1234
-            *(NUWCHAR **)destination = NuStringTableGetByName("MEM_COMPLETE");
-        }
-        break;
-    case 6:
-        if (info[0] != 0 && NuStrLen((char *)&info[1]) != 0) {
-            // STRING: BIONICLE 0x5d1224
-            *(NUWCHAR **)destination = NuStringTableGetByName("MEM_LAST_SAVED");
-        }
+        NuAsciiToUnicode(*ptxt, text);
         break;
     case 7:
-        if (info[0] == 0) {
-            *(NUWCHAR **)destination = NuStringTableGetByName("MEM_EMPTY");
-            if (info[0xb] != 0) {
+        if (TheProfile.MemCardInfo[slot].active == 0) {
+            *ptxt = NuStringTableGetByName("MEM_EMPTY");
+            if (TheProfile.MemCardInfo[slot].Selected != 0) {
                 angle = (int)(MemFlash * 65536.0f);
                 scale = NuTrigTable[(angle >> 1) & 0x7fff] * 0.18f + 1.0f;
                 caller->style[2]->fontScale[0] = (float)(int)(17.5f * scale);
@@ -6569,7 +6562,26 @@ void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
             }
         } else {
             sprintf(text, " ");
-            NuAsciiToUnicode(*(NUWCHAR **)destination, text);
+            NuAsciiToUnicode(*ptxt, text);
+        }
+        break;
+    case 4:
+        // STRING: BIONICLE 0x5d1248
+        NuStrCpyW(*ptxt, NuStringTableGetByName("MEM_SLOT"));
+        sprintf(text, " %i", TheProfile.MemCardInfo[slot].Slot + 1);
+        NuAsciiToUnicode(wtext, text);
+        NuStrCatW(*ptxt, wtext);
+        break;
+    case 5:
+        if (TheProfile.MemCardInfo[slot].active != 0) {
+            // STRING: BIONICLE 0x5d1234
+            *ptxt = NuStringTableGetByName("MEM_COMPLETE");
+        }
+        break;
+    case 6:
+        if (TheProfile.MemCardInfo[slot].active != 0 && NuStrLen(TheProfile.MemCardInfo[slot].Time) != 0) {
+            // STRING: BIONICLE 0x5d1224
+            *ptxt = NuStringTableGetByName("MEM_LAST_SAVED");
         }
         break;
     }
