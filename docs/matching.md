@@ -260,6 +260,20 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A `?:` call argument the original compiles as duplicated pushes per arm is an if/else of two
+  calls** (`FaceResidentManager::LookAt` 80% to 93%). **A `dec eax; je` chain is a `switch`**
+  (`Action_SetMessage`). **A long block the original lays out first may be the `else` of the
+  test: write `if (!flag) {that block} else {..}`** (same, +10). **`c += NuStrLen(s) + 1; f(c)`
+  gives `lea esi, [esi+eax+1]`; `c += len; f(c + 1)` gives add, inc** (same, to exact).
+  **A lerp the original computes as deltas first is `Delta = b - a; Delta *= t; r = Delta + a`**
+  (`Camera::Process` 81% to 97%). **Two bit-field stores merge into one `and/shl/or` only in the
+  original's order** (`ResetShootable`). **An `int` argument built in `dl` and widened is
+  `(bool)(expr)`** (same). **A twin's fixes may work only together: test combinations**
+  (`DefaultAttack`: each alone lost, both gained 14). **Small functions convert best: 3 of 16
+  at 80-94% went exact in one quick pass** (`charsfxAdd`: the element pointer taken after the
+  stores; `RenderASTName`: a member pointer local; `edgraClumpPlace`: `a + (b - c)`).
+  **A float the original saves with `fst` and stores back with an integer `mov` is a real local:
+  check the stored value is the saved one** (`Action_SpinAround`'s logic fix).
 - **A value stored once at an if/else merge point is `if (g == -1) x = f(); else x = g;`; `x = g;
   if (x == -1) x = f();` stores in both arms** (`NuDisplayListRndrSpecial` +1.1). **A call the
   original makes before an outer call's constant pushes is in a local first** (`TriggerShootable`:

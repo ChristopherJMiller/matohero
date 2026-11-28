@@ -225,7 +225,21 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      source forms identical; dot-product operand order), `Action_MoveToLocator` (an
      `AI_CREATURE(ai)` stack local fixes the final block but moves the zero register: 84% to
      66%; diff kept in the polish2 notes), `PuzzleSegmentCompleted` (the original inlines a
-     `VuVec` assignment ours calls out of line; forcing it moves the whole allocation).
+     `VuVec` assignment ours calls out of line; forcing it moves the whole allocation). Twelfth batch (src/game): **`Action_SetMessage` 77% to exact** (the
+     `PickPiraka` test's mode chain first, as `if (!PickPiraka)`; two `switch`es; `c +=
+     NuStrLen(..) + 1`), `Creature::DefaultAttack` 52% to 95% (the twin's two fixes only together:
+     the frame drops a vector; `Up` scaled in place; `Dir.w` inside the `Vezon` block),
+     **`Action_SpinAround` logic fix** (the else arm stored the turn fraction `dt / data5` back
+     as the remaining time; the original stores `data5 - dt`: `mov eax, [esp+0x18]; fdiv
+     [ecx+0x74]; mov [ecx+0x74], eax`), `CollideTerrSegmentCache` raised; `EngageOpponent` and
+     `CreateCreatures` (constant-hoist weight) unchanged. **Signal leads (src/game, from
+     `tools/triage.py --signal`):** `Camera::Process` 81% to 97% effective (the idle lerp through
+     a `Delta` vector), `FaceResidentManager::LookAt` 80% to 98% (`?:` arguments as an if/else
+     of calls; pointer locals), `LevelManager::ResetShootable` 81% to 97% (bit-field stores in
+     the original's order merge; a `(bool)` argument); seven unchanged. **Small near functions
+     (16 engine, 80-94%):** `charsfxAdd`, `RenderASTName`, `edgraClumpPlace` exact; the rest
+     register, operand-order or folded-callee residue. Smoke: `Camera::Process`,
+     `CollideTerrSegmentCache`, `ProcessTarget` hooked (386 calls each), the level renders.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
