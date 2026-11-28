@@ -235,6 +235,13 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A do-while behind an `if` over a per-room count pair is `Face = &Arr[Counts[r]]; for (i =
+  Counts[r]; i < Counts[r + 1]; i++, Face++)`** (`RenderFaceOns3D` 41% and `ProcessFaceOns3D` 88%
+  to exact). **The PS2's walking `Obj` pointer is real: `Obj = TempArray;` and `Obj++` in the
+  `for` header** (`FindFaceOns3D` 54% to exact). **An unused PS2 `VuVec` local can alone give
+  the original's `and esp, -16` frame** (`ProcessPuzzles` 55% to 99.4%); an unused `VuMtx` in
+  `RenderFaceOns3D` needs one dead store. **Locals the PS2 doesn't list (`Area`, `Init`) cost
+  points: write the field chain** (`ProcessContextMovement` 39% to 49%).
 - **A cold arm laid out last behind a `je` over the main flow is `if (p != NULL) { main; return; }`
   followed by the arm, not an early-return `if (p == NULL)`** (`AIWander` 71% to exact). **A
   single deferred `add esp` where ours cleans up per call: put the inner call's result in a local

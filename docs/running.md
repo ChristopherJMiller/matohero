@@ -178,3 +178,8 @@ A run can miss the level when a slow boot (machine load) shifts the timeline: th
 screen still showing at t90 means the first `Return` only left it and the later keys landed
 one screen early (Down picks Load Game: "No BIONICLE Heroes data present"). Rerun once
 before suspecting the code (2026-11-25, the creaturedata merge).
+
+**A stuck main menu is usually the harness, not the code.** Twice on 2026-11-27/28 a hooked run
+stayed on the main menu (t110-t125 standard deviation 0.13-0.18 instead of ~0.207: the scripted
+`--keys` missed); rerunning the same hook set reached the level both times. Rerun once before
+bisecting.
