@@ -146,7 +146,16 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `LoadingScreenLoop_NewStatus`, `GameSystem::InterpretPad` unchanged. Naming-only residue
      seen: the `GUIStyle[2]` vector constructor pushes the original's folded
      `GUINamed::~GUINamed` (identical implicit destructors merged by the linker), like the folded
-     vtables and static guards (counting them is a question for Chris).
+     vtables and static guards (counting them is a question for Chris). Third and fourth batches: `AISysLoadPakFile` 66% to
+     98% (pointer locals across the name searches; version tests with the read arm first),
+     `ShaderCompilerParser::ParseDeclaration` 70% to 89% (a do-while on the state sentinel;
+     `kind = 4; continue;` not a goto), `AIMoveToDestination` 69% to 83%,
+     `DebrisProcessControlChunks` 71% to 81% (one shared Add call site through a label),
+     `SmartTextEx` 66% to 72%, `Action_RoodakaMove` 77% to 83% (frame matched; the
+     `0.010000001f` literal), `ManageAICreatures` raised. Unchanged: `AISysCharacterTestPathCnx`
+     (entry register map), `ProcessShootable`, `FindAbilityTrigger` (a strength-reduction bias),
+     `RegisterShootableSingle`, `PickupManager::Find` (spill-slot order). Smoke (quick route):
+     `SmartTextEx` 755 calls, `ProcessTarget` 454.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

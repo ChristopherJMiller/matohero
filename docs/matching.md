@@ -260,6 +260,18 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A search loop that stores `&arr[j]` after a call keeps a pointer local across the call**
+  (`AISysLoadPakFile` 66% to 81%); **`cmp ver, N; jle default` is `if (version > N) {read}
+  else {defaults}`, read arm first** (same, to 98%). **`do { .. } while (state != SENTINEL)` with
+  `state = c ? 12 : SENTINEL` gives `neg; sbb; and; add` and constant-state `continue`s fold to
+  direct jumps; a `goto` to a reset label pushed an arm out of line where `kind = 4; continue;`
+  didn't** (`ParseDeclaration` 70% to 89%). **One fewer call to an inline helper than ours: two
+  arms share one call site (a label before it, a `goto` from the other arm)**
+  (`DebrisProcessControlChunks` 71% to 81%). **A reference local bound to a field computes its
+  address at the declaration: declare it after the early returns** (`Action_RoodakaMove`). **A
+  float literal one ulp off the original's is a different literal (`0.010000001f`)** (same).
+  **`vMax = VuVec(r, r, r)` goes through a temporary and a copy, `vMax.Set(r, r, r)` doesn't:
+  pick the one the original shows** (`ManageAICreatures`).
 - **A local copy of a field the PS2 doesn't list is usually the PS2's own local initialised from the
   field: write that first** (`FPSPlayer::ProcessTarget` 79% to 85%: `NextTargetId =
   CurrentTargetId;`). **A helper the PS2 shows as inlined locals in one place and the PC also
