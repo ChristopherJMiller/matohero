@@ -235,6 +235,14 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A run of zero stores the original writes through one freshly `xor`ed register (`xor ecx, ecx;
+  mov [p], ecx; mov [p+4], ecx; ...`) is a `memset(p, 0, N)`; field-by-field `= 0`/`= NULL`
+  stores tip the weighted count and hoist a zero for the whole function, and an inlined
+  constructor's field stores get folded as dead** (`FindPuzzleCutscenes` 59%, `AddProgressTask` x3
+  51-75%, `SortProgressList` 90%: all exact; two stores in an arm can tip it:
+  `PuzzleSegmentCompleted`). **`x / 6` and `x % 6` together give `idiv`; the original's single
+  magic divide with the remainder from the quotient is `x - x / 6 * 6`**
+  (`CalcGamePendingCompletion`).
 - **A zero (or other constant) hoisted into a callee-saved register that the original doesn't hoist:
   find which stores tip its weighted count. A constant store on a path where a live variable is
   known to hold that constant can be written as that variable (`ToolTips[18] = HintActive;` where

@@ -149,7 +149,13 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      spills the row pointer: the original reloads it per iteration) and
      `CalcGamePendingCompletion` 58% (a zero hoisted at entry; the original hoists only in the
      else arm) unchanged. Zero-register hoisting also blocks `ProcessShootable`,
-     `FindPuzzleCutscenes`, `PuzzleSegmentCompleted`, `AddProgressTask` x3, `CUT_FindCharacters`.
+     `FindPuzzleCutscenes`, `PuzzleSegmentCompleted`, `AddProgressTask` x3, `CUT_FindCharacters`. Zero-hoist pass
+     (same day): `FindPuzzleCutscenes`, `AddProgressTask` x3, `SortProgressList` exact (runs of
+     zero stores the original writes through one local `xor` are `memset`s; field-by-field
+     stores tipped a function-wide zero register, or were folded as dead), `PuzzleSegmentCompleted`
+     52% to 77%, `CalcGamePendingCompletion` 58% to 71% (`slot - slot / 6 * 6` for the original's
+     single magic divide; `(a | b | (c != 0)) == 0`); left: `ProcessShootable` (frame and a 2/0
+     register swap), `CUT_FindCharacters`, `ProcessHints`' second half.
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`
