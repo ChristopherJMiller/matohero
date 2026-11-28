@@ -2001,14 +2001,13 @@ GAMEACT(ResetToCheckpoint) {
 
 // FUNCTION: BIONICLE 0x449fa0
 GAMEACT(SetForceShieldInvisible) {
-    Creature *cr = NULL;
+    Creature *cr;
+    Creature *unset;
     int invisible = 0;
     char *c;
     int i;
 
-    if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
-        cr = NULL;
-    }
+    cr = (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) ? AI_CREATURE(ai) : unset;
     for (i = 0; i < nparams; i++) {
         if (NuStrIStr(params[i], "true") != NULL) {
             invisible = 1;
@@ -6864,8 +6863,8 @@ GAMEACT(CreatureSet) {
                             // STRING: BIONICLE 0x5cc620
                             c = NuStrIStr(params[i], "respawnoffscreenrangexz");
                             if (c != NULL) {
-                                c += NuStrLen("respawnoffscreenrangexz");
-                                respawnoffscreenrangexz = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 1);
+                                c += NuStrLen("respawnoffscreenrangexz") + 1;
+                                respawnoffscreenrangexz = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c);
                             } else {
                                 // STRING: BIONICLE 0x5cc614
                                 c = NuStrIStr(params[i], "maxalive=");

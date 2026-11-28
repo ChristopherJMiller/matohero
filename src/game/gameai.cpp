@@ -1180,10 +1180,8 @@ static unsigned char LevelCharacterTypeID(char *name) {
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 2; j++) {
             if (Game.CreatureDiffSimpleName[i][j] != NULL) {
-                if (NuStrICmp(name, Game.CreatureDiffSimpleName[i][j]) == 0) {
-                    return j + i * 2;
-                }
-                if (NuStrICmp(name, Game.CreatureColourRemaps[i * 6 + j]->name) == 0) {
+                if (NuStrICmp(name, Game.CreatureDiffSimpleName[i][j]) == 0 ||
+                    NuStrICmp(name, Game.CreatureColourRemaps[i * 6 + j]->name) == 0) {
                     return j + i * 2;
                 }
             }
@@ -1217,23 +1215,22 @@ static unsigned char LevelCharacterTypeID(char *name) {
 
 // FUNCTION: BIONICLE 0x43a410
 static unsigned char LevelCharacterGlobalID(unsigned char id) {
-    if (id == 0xff) {
-        return 0xff;
-    }
-    if (id < 6) {
-        return Game.CreatureColourRemaps[(id / 2) * 6 + id % 2]->id;
-    }
-    id -= 6;
-    if (id < LEV->NumLevelChars) {
-        return LEV->LevelChars[id]->id;
-    }
-    id -= LEV->NumLevelChars;
-    if (id < Game.NumPermCreatures) {
-        return Game.PermCreature[id]->id;
-    }
-    id -= Game.NumPermCreatures;
-    if (LEV->CanIgnoreCreatureRemaps != 0 && id < 18) {
-        return Game.CreatureColourRemaps[(id / 6) * 6 + id % 6]->id;
+    if (id != 0xff) {
+        if (id < 6) {
+            return Game.CreatureColourRemaps[(id / 2) * 6 + id % 2]->id;
+        }
+        id -= 6;
+        if (id < LEV->NumLevelChars) {
+            return LEV->LevelChars[id]->id;
+        }
+        id -= LEV->NumLevelChars;
+        if (id < Game.NumPermCreatures) {
+            return Game.PermCreature[id]->id;
+        }
+        id -= Game.NumPermCreatures;
+        if (LEV->CanIgnoreCreatureRemaps != 0 && id < 18) {
+            return Game.CreatureColourRemaps[(id / 6) * 6 + id % 6]->id;
+        }
     }
     return 0xff;
 }

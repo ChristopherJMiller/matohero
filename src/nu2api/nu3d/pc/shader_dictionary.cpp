@@ -582,10 +582,10 @@ void ShaderCompilerDictionary::EmitVertexInput(ShaderCompilerBufferAllocator *ou
     for (i = 0; i < definition_count; i++) {
         n = definitions[i];
         if (n->kind == 3 && n->uses > 0) {
-            if (n->array_size < 0) {
-                array[0] = 0;
-            } else {
+            if (n->array_size >= 0) {
                 sprintf(array, "[%d] ", n->array_size);
+            } else {
+                array[0] = 0;
             }
             name = RenderASTName(n);
             // STRING: BIONICLE 0x5f07a8
@@ -593,8 +593,9 @@ void ShaderCompilerDictionary::EmitVertexInput(ShaderCompilerBufferAllocator *ou
             out->AppendText(name);
             out->AppendText("\r\n");
             AddDefinition(name, 0, 0);
+            name = shader_type_names[n->type];
             out->AppendText("\t");
-            out->AppendText(shader_type_names[n->type]);
+            out->AppendText(name);
             out->AppendText(" ");
             out->AppendText(n->name);
             out->AppendText(array);

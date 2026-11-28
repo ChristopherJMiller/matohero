@@ -5833,8 +5833,8 @@ void GUI_GetNewNumGoldCans(GUIWindow *caller, void *destination, int param) {
 /* "<action>:  <key>" for the three keys the controls screen shows. */
 // FUNCTION: BIONICLE 0x461650
 void GUI_GetChangeToaKey(GUIWindow *caller, void *destination, int param) {
-    NUWCHAR sep[4];
-    NUWCHAR key[68];
+    NUWCHAR sep[6];
+    NUWCHAR key[64];
 
     *(NUWCHAR **)destination = TempText(theGuiMaker);
     sep[0] = ':';
@@ -5852,8 +5852,8 @@ void GUI_GetChangeToaKey(GUIWindow *caller, void *destination, int param) {
 
 // FUNCTION: BIONICLE 0x461750
 void GUI_GetConstKey(GUIWindow *caller, void *destination, int param) {
-    NUWCHAR sep[4];
-    NUWCHAR key[68];
+    NUWCHAR sep[6];
+    NUWCHAR key[64];
 
     *(NUWCHAR **)destination = TempText(theGuiMaker);
     sep[0] = ':';
@@ -5871,8 +5871,8 @@ void GUI_GetConstKey(GUIWindow *caller, void *destination, int param) {
 
 // FUNCTION: BIONICLE 0x461850
 void GUI_GetShootKey(GUIWindow *caller, void *destination, int param) {
-    NUWCHAR sep[4];
-    NUWCHAR key[68];
+    NUWCHAR sep[6];
+    NUWCHAR key[64];
 
     *(NUWCHAR **)destination = TempText(theGuiMaker);
     sep[0] = ':';
