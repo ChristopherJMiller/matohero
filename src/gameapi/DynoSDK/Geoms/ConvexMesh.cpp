@@ -79,8 +79,8 @@ Geom *ConvexMesh::Clone() {
 }
 
 // FUNCTION: BIONICLE 0x5abc40
-VuVec ConvexMesh::GetPosition() {
-    return Position();
+void ConvexMesh::GetPosition(VuVec &Pos) {
+    Pos = Position();
 }
 
 // FUNCTION: BIONICLE 0x5abc70
@@ -122,15 +122,22 @@ void ConvexMesh::UpdateMinMax() {
 // FUNCTION: BIONICLE 0x5abd80
 void ConvexMesh::GetMinMax(VuVec &min, VuVec &max) {
     VuMtx *T = Transform;
-    float rx = AbsF(T->m[2][0]) * Extents.z + AbsF(T->m[1][0]) * Extents.y + AbsF(T->m[0][0]) * Extents.x;
-    float ry = AbsF(T->m[1][1]) * Extents.y + AbsF(T->m[2][1]) * Extents.z + AbsF(T->m[0][1]) * Extents.x;
-    float rz = AbsF(T->m[1][2]) * Extents.y + AbsF(T->m[2][2]) * Extents.z + AbsF(T->m[0][2]) * Extents.x;
-    min.x = T->m[3][0] - rx;
-    min.y = T->m[3][1] - ry;
-    min.z = T->m[3][2] - rz;
-    max.x = rx + T->m[3][0];
-    max.y = ry + T->m[3][1];
-    max.z = rz + T->m[3][2];
+    VuMtx FabsTransform;
+    VuVec Rad;
+    FabsTransform.m[0][0] = AbsF(T->m[0][0]);
+    FabsTransform.m[0][1] = AbsF(T->m[0][1]);
+    FabsTransform.m[0][2] = AbsF(T->m[0][2]);
+    FabsTransform.m[1][0] = AbsF(T->m[1][0]);
+    FabsTransform.m[1][1] = AbsF(T->m[1][1]);
+    FabsTransform.m[1][2] = AbsF(T->m[1][2]);
+    FabsTransform.m[2][0] = AbsF(T->m[2][0]);
+    FabsTransform.m[2][1] = AbsF(T->m[2][1]);
+    FabsTransform.m[2][2] = AbsF(T->m[2][2]);
+    Rad.x = FabsTransform.m[0][0] * Extents.x + FabsTransform.m[1][0] * Extents.y + FabsTransform.m[2][0] * Extents.z;
+    Rad.y = FabsTransform.m[0][1] * Extents.x + FabsTransform.m[1][1] * Extents.y + FabsTransform.m[2][1] * Extents.z;
+    Rad.z = FabsTransform.m[0][2] * Extents.x + FabsTransform.m[1][2] * Extents.y + FabsTransform.m[2][2] * Extents.z;
+    min = Position() - Rad;
+    max = Rad + Position();
 }
 
 /* The PS2 checks each polygon's vertices against its plane here (a Validate with no
@@ -185,6 +192,10 @@ void ConvexMesh::Render() {
     for (int p = 0; p < NumPolys; p++) {
         int n = Polys[p].NumPoints;
         int first = Polys[p].IndeciesIndex;
+        VuVec Mid;
+        Mid.x = 0.0f;
+        Mid.y = 0.0f;
+        Mid.z = 0.0f;
         for (int i = 0; i < n; i++) {
             VuVec A;
             VuVec B;
@@ -195,11 +206,10 @@ void ConvexMesh::Render() {
             N.x = Normals[p].x * T->m[0][0] + T->m[1][0] * Normals[p].y + T->m[2][0] * Normals[p].z;
             N.y = Normals[p].x * T->m[0][1] + T->m[1][1] * Normals[p].y + T->m[2][1] * Normals[p].z;
             N.z = Normals[p].x * T->m[0][2] + T->m[1][2] * Normals[p].y + T->m[2][2] * Normals[p].z;
-            VuVec O = N * GetRadius();
-            A = A + O;
-            O = N * GetRadius();
-            B = B + O;
+            A = A + N * GetRadius();
+            B = B + N * GetRadius();
             RenderLine(A, B, -1);
+            Mid += A;
         }
     }
 }

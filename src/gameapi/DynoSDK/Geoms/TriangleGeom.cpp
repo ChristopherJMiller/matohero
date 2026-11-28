@@ -75,7 +75,8 @@ void TriangleGeom::Initialise(VuVec &A, VuVec &B, VuVec &C) {
     Edges[2].x = Verts[2].x - Verts[1].x;
     Edges[2].y = Verts[2].y - Verts[1].y;
     Edges[2].z = Verts[2].z - Verts[1].z;
-    NuVecCross((NUVEC *)&FaceNorm, (NUVEC *)&Edges[1], (NUVEC *)&Edges[0]);
-    NuVecNorm((NUVEC *)&FaceNorm, (NUVEC *)&FaceNorm);
-    FaceNorm.w = 1.0f;
+    VuVec *N = &FaceNorm;
+    NuVecCross((NUVEC *)N, (NUVEC *)&Edges[1], (NUVEC *)&Edges[0]);
+    NuVecNorm((NUVEC *)N, (NUVEC *)N);
+    N->w = 1.0f;
 }

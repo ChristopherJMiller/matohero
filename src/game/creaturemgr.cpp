@@ -1570,16 +1570,16 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
 
     num_nearby_types = 0;
     {
-        float x = DAT_00652cbc->Pos.x;
-        float y = DAT_00652cbc->Pos.y;
-        float z = DAT_00652cbc->Pos.z;
-
-        range_min.x = x - creature_sfx_range;
-        range_min.z = z - creature_sfx_range;
-        range_min.y = y - creature_sfx_range;
-        range_max.x = creature_sfx_range + DAT_00652cbc->Pos.x;
-        range_max.z = creature_sfx_range + DAT_00652cbc->Pos.z;
-        range_max.y = creature_sfx_range + DAT_00652cbc->Pos.y;
+        VuVec vPos = DAT_00652cbc->Pos;
+        range_min.x = vPos.x - creature_sfx_range;
+        range_min.z = vPos.z - creature_sfx_range;
+        range_min.y = vPos.y - creature_sfx_range;
+    }
+    {
+        VuVec vPos = DAT_00652cbc->Pos;
+        range_max.x = creature_sfx_range + vPos.x;
+        range_max.z = creature_sfx_range + vPos.z;
+        range_max.y = creature_sfx_range + vPos.y;
     }
     for (cr = m_Creatures.head; cr != NULL; cr = cr->next) {
         VuVec *p = (VuVec *)((char *)cr + 0x6d0);

@@ -135,19 +135,22 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
     float r1;
     float y0;
     float y1;
-    float x0;
-    float z0;
+    float CosXRot;
+    float SinXRot;
+    VuVec P0;
+    VuVec P1;
 
     a = 0;
     for (sa = 0x7000; sa > -0x1000; sa -= 0x1000) {
-        if (sa <= 0x3000) {
-            r0 = radius * NuTrigTable[(sa + 0x1000 >> 1) & 0x7fff];
-        } else {
+        if (sa > 0x3000) {
             r0 = radius * NuTrigTable[(a >> 1) & 0x7fff];
+        } else {
+            r0 = radius * NuTrigTable[(sa + 0x1000 >> 1) & 0x7fff];
         }
-        b = sa;
         if (sa > 0x4000) {
             b = a + 0x1000;
+        } else {
+            b = sa;
         }
         r1 = radius * NuTrigTable[(b >> 1) & 0x7fff];
         y0 = NuFsqrt(radius * radius - r0 * r0) * f;
@@ -158,14 +161,18 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
         if (sa < 0x4000) {
             y1 = -y1;
         }
-        y0 = y0 + pos.y;
+        P0.y = y0 + pos.y;
+        P1.y = y1 + pos.y;
         for (k = 0x6000; k - 0x6000 < 0x10000; k += 0x2000) {
-            z0 = NuTrigTable[(k - 0x6000 >> 1) & 0x7fff] * r0 + pos.z;
-            x0 = NuTrigTable[(k - 0x2000 >> 1) & 0x7fff] * r0 + pos.x;
-            ((linefn)NuEmptyFolded)(x0, y0, z0, NuTrigTable[(k - 0x2000 >> 1) & 0x7fff] * r1 + pos.x, y1 + pos.y,
-                                    NuTrigTable[(k - 0x6000 >> 1) & 0x7fff] * r1 + pos.z, colour);
+            SinXRot = NuTrigTable[(k - 0x6000 >> 1) & 0x7fff];
+            CosXRot = NuTrigTable[(k - 0x2000 >> 1) & 0x7fff];
+            P0.z = SinXRot * r0 + pos.z;
+            P0.x = CosXRot * r0 + pos.x;
+            P1.z = SinXRot * r1 + pos.z;
+            P1.x = CosXRot * r1 + pos.x;
+            ((linefn)NuEmptyFolded)(P0.x, P0.y, P0.z, P1.x, P1.y, P1.z, colour);
             if (sa != 0x7000) {
-                ((linefn)NuEmptyFolded)(x0, y0, z0, NuTrigTable[(k >> 1) & 0x7fff] * r0 + pos.x, y0,
+                ((linefn)NuEmptyFolded)(P0.x, P0.y, P0.z, NuTrigTable[(k >> 1) & 0x7fff] * r0 + pos.x, P0.y,
                                         NuTrigTable[(k - 0x4000 >> 1) & 0x7fff] * r0 + pos.z, colour);
             }
         }

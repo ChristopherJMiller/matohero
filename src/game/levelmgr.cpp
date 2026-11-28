@@ -2974,51 +2974,46 @@ PUZZLE *LevelManager::FindNextGoldConstraction() {
 
 // FUNCTION: BIONICLE 0x475190
 void LevelManager::OrganisePuzzleList() {
-    PUZZLE *Puzzle;
-    PUZZLE *Next;
-    PUZZLE *Tail;
-    PUZZLE *Last;
-    PUZZLE *Head;
-    PUZZLE *Prev;
+    PUZZLE *puzz;
+    PUZZLE *reflist;
+    PUZZLE *startRef;
+    PUZZLE *temp;
 
-    Puzzle = LEV->LevelControl.PuzzleInit;
-    if (Puzzle != NULL) {
-        Last = Puzzle;
-        for (Next = Puzzle->Next; Tail = Last, Next != NULL; Next = Next->Next) {
-            Last = Next;
+    puzz = LEV->LevelControl.PuzzleInit;
+    reflist = puzz;
+    if (puzz != NULL) {
+        while (reflist->Next != NULL) {
+            reflist = reflist->Next;
         }
-        while (Puzzle != Last) {
-            if (!Puzzle->Ref) {
-                Puzzle = Puzzle->Next;
-            } else {
-                Next = Puzzle->Next;
-                Next->Prev = Puzzle->Prev;
-                if (Puzzle->Prev != NULL) {
-                    Puzzle->Prev->Next = Puzzle->Next;
+        startRef = reflist;
+        while (puzz != startRef) {
+            if (puzz->Ref) {
+                temp = puzz->Next;
+                temp->Prev = puzz->Prev;
+                if (puzz->Prev != NULL) {
+                    puzz->Prev->Next = puzz->Next;
                 }
-                Tail->Next = Puzzle;
-                Puzzle->Prev = Tail;
-                Puzzle->Next = NULL;
-                Tail = Tail->Next;
-                Tail->Next = NULL;
-                Puzzle = Next;
+                reflist->Next = puzz;
+                puzz->Prev = reflist;
+                puzz->Next = NULL;
+                reflist = reflist->Next;
+                reflist->Next = NULL;
+                puzz = temp;
+            } else {
+                puzz = puzz->Next;
             }
         }
-        Prev = Last->Prev;
-        Head = Last;
-        while (Prev != NULL) {
-            Head = Prev;
-            Prev = Prev->Prev;
+        puzz = startRef;
+        while (puzz->Prev != NULL) {
+            puzz = puzz->Prev;
         }
-        LEV->LevelControl.PuzzleInit = Head;
-        if (!Last->Ref) {
-            if (Last->Next != NULL) {
-                LEV->LevelControl.PuzzleRef = Last->Next;
-                return;
-            }
-            Last = NULL;
+        LEV->LevelControl.PuzzleInit = puzz;
+        if (!startRef->Ref && startRef->Next != NULL) {
+            startRef = startRef->Next;
+        } else if (!startRef->Ref && startRef->Next == NULL) {
+            startRef = NULL;
         }
-        LEV->LevelControl.PuzzleRef = Last;
+        LEV->LevelControl.PuzzleRef = startRef;
     }
 }
 

@@ -34,7 +34,7 @@ struct ConvexMesh : GjkConvex, DynoMem<ConvexMesh> {
     virtual Geom *Clone();
     virtual VuVec SupportPoint(VuVec &v);
     virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
-    virtual VuVec GetPosition();
+    virtual void GetPosition(VuVec &Pos);
 };
 
 #endif

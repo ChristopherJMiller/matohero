@@ -93,15 +93,16 @@ void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
     int Fold = 0;
     do {
         float s0;
-        if (Lat < 0x3001) {
-            s0 = LUT(Lat + 0x1000);
+        int Next;
+        if (Lat > 0x3000) {
+            s0 = Radius * LUT(Fold);
         } else {
-            s0 = LUT(Fold);
+            s0 = Radius * LUT(Lat + 0x1000);
         }
-        s0 = Radius * s0;
-        int Next = Lat;
         if (Lat > 0x4000) {
             Next = Fold + 0x1000;
+        } else {
+            Next = Lat;
         }
         float s1 = Radius * LUT(Next);
         float h0 = (float)(NuFsqrt(Radius * Radius - s0 * s0) * YScale);

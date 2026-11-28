@@ -3931,7 +3931,7 @@ void FrontEnd::Render(int Flags) {
 void CShopRoom::Render() {
     VuMtx Mtx;
     NUANIMTIME atime;
-    unsigned int n;
+    int n;
     int Row;
     NUHSPECIAL *Sold;
     NUHSPECIAL *RowIcon;
@@ -3977,7 +3977,7 @@ void CShopRoom::Render() {
         }
         n = Cut->cutscene->locators->nlocators;
         Sel -= 3;
-        if (n != 0) {
+        if (n > 0) {
             Mask = Masks + Sel;
             do {
                 if (Sel < 0) {
@@ -3997,13 +3997,14 @@ void CShopRoom::Render() {
                     NuGCutLocatorCalcMtx(Loc, Cut->cframe, (NUMTX *)&Mtx, &atime);
                     Mtx.m[3][1] += 0.9f;
                     NuMtxPreRotateY((NUMTX *)&Mtx, 0x8110);
-                    if (Masks == NULL) {
-                        Draw = RowIcon;
+                    if (Masks != NULL) {
+                        if (NuSpecialExistsFn(Mask) != 0) {
+                            NuSpecialDrawAt(Mask, (NUMTX *)&Mtx);
+                        }
                     } else {
-                        Draw = Mask;
-                    }
-                    if (NuSpecialExistsFn(Draw) != 0) {
-                        NuSpecialDrawAt(Draw, (NUMTX *)&Mtx);
+                        if (NuSpecialExistsFn(RowIcon) != 0) {
+                            NuSpecialDrawAt(RowIcon, (NUMTX *)&Mtx);
+                        }
                     }
                     if (Sold != NULL) {
                         Mtx.m[3][2] += 0.25f;
