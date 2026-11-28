@@ -95,33 +95,53 @@ def CP(name, kind):
     return SHOT(name)
 
 
+def SHOP(name):
+    return W("CShopRoom::ProcessShelfMove", 30, timeout=20, fallback=10, abs=False)
+
+
 ROUTE = [
     {"k": "boot", "timeout": 300},                       # title -> New Game -> cancel save -> level
     S(2), CP("01-level", "scene"),
-    # walk (arrow keys: forward/back/strafe), look round with the mouse
-    H("Up", 3000), H("Up+Right", 1500), H("Left", 1000), H("Down", 1000),
-    MV(15, 0, 30), H("Up", 2000), MV(-15, 0, 30), MV(0, 10, 10), H("Up", 1500),
-    CP("02-moved", "scene"),
-    # fight: shoot (left button), construct (right), next/previous Toa (wheel), change Toa (Num 0)
-    H("mouse1", 1500), H("mouse1", 3000), T("mouse3"), T("mouse4"), T("mouse5"),
-    T("KP_0"), S(1), T("KP_0"), S(1), H("mouse1", 1500),
-    MV(20, 0, 15), H("Up+mouse1", 2500), MV(-20, 0, 15), H("Right+mouse1", 2000),
-    CP("03-fought", "scene"),
+    # The level is the hub.  Walk its ledges (the legs below are timed holds: the path is
+    # repeatable to within a few metres), shooting, constructing, switching Toa and the canister
+    # HUD on the way; Lego studs on the route are collected (HUD counter 50..600).
+    H("Down+mouse1", 3000), H("Down+mouse1", 3000), T("Control_R"), H("Right+mouse1", 3000),
+    H("Right", 3000), T("mouse3"), MV(20, 0, 20), H("Down+mouse1", 3000), H("Down", 3000),
+    T("KP_0"), H("mouse1", 1500), MV(20, 0, 20), H("Down+mouse1", 3000), MV(20, 0, 20),
+    H("Down", 3000), T("KP_0"), H("Left+mouse1", 3000), H("Left", 3000), T("Control_R"),
+    CP("02-hub-ledges", "scene"),
+    W("PickupManager::AddLegoCount", 4, timeout=30, fallback=1),
+    H("Up", 3000), H("Up", 3000), MV(-20, 0, 20), H("Up", 3000), H("Up", 3000),
+    H("Up+mouse1", 3000), H("Up", 3000), MV(20, 0, 20), H("Up", 3000), H("Up", 3000),
+    MV(20, 0, 20), H("Up", 3000), H("Up", 3000), MV(-20, 0, 20), H("Up", 3000),
+    H("Up+mouse1", 3000), MV(-20, 0, 20), H("Up", 3000), H("Up", 3000), MV(0, 10, 10),
+    H("Up", 3000), H("Left", 3000),
+    # the "Enter Shop" button: shoot it (a shoot icon shows), then browse the shop: arrows move,
+    # mouse1 selects (on an item the 700 studs cannot pay for: runs CanBuy and the refusal;
+    # nothing is bought, nothing saved), Esc leaves
+    CP("03-shop-door", "scene"),
+    H("mouse1", 1500), SHOP("shop"), S(3), CP("04-shop", "scene"),
+    T("Right"), S(1), T("Right"), S(1), T("mouse1"), S(2), T("Down"), S(1), T("Left"), S(1),
+    T("Down"), S(1), T("Up"), S(1), T("Right"), S(1), T("Up"), S(1),
+    T("Escape"), S(3), CP("05-shop-left", "scene"),
+    # back in the hub: change Toa, construct, wheel, shoot
+    T("KP_0"), S(1), T("mouse3"), T("mouse4"), T("mouse5"), H("mouse1", 1500),
     # pause menu: Options -> Video, Audio, Controls (Actions, Movements), back, Resume
-    T("Escape"), S(2), CP("04-pause", "menu"),
-    T("Down"), T("Return"), S(2), CP("05-options", "menu"),
-    T("Return"), S(2), T("Down"), T("Down"), CP("06-video", "menu"), T("Escape"), S(1),
-    T("Down"), T("Return"), S(2), T("Down"), CP("07-audio", "menu"), T("Escape"), S(1),
-    T("Down"), T("Down"), T("Return"), S(2), CP("08-controls", "menu"),
-    T("Return"), S(2), CP("09-actions", "menu"), T("Escape"), S(1),
-    T("Down"), T("Return"), S(2), CP("10-movements", "menu"), T("Escape"), S(1),
-    T("Escape"), S(1), T("Escape"), S(2), CP("11-pause-again", "menu"),
-    T("Return"), S(3), CP("12-resumed", "scene"),
+    CP("06-fought", "scene"),
+    T("Escape"), S(2), CP("07-pause", "menu"),
+    T("Down"), T("Return"), S(2), CP("08-options", "menu"),
+    T("Return"), S(2), T("Down"), T("Down"), CP("09-video", "menu"), T("Escape"), S(1),
+    T("Down"), T("Return"), S(2), T("Down"), CP("10-audio", "menu"), T("Escape"), S(1),
+    T("Down"), T("Down"), T("Return"), S(2), CP("11-controls", "menu"),
+    T("Return"), S(2), CP("12-actions", "menu"), T("Escape"), S(1),
+    T("Down"), T("Return"), S(2), CP("13-movements", "menu"), T("Escape"), S(1),
+    T("Escape"), S(1), T("Escape"), S(2), CP("14-pause-again", "menu"),
+    T("Return"), S(3), CP("15-resumed", "scene"),
     H("Up+mouse1", 2500), MV(20, 0, 15), H("Up", 2000),
     # quit to the title (the prompt's default is Cancel: Up selects Quit)
-    T("Escape"), S(2), T("Down"), T("Down"), T("Return"), S(2), CP("13-quit-prompt", "menu"),
-    T("Up"), T("Return"), S(10), CP("14-title", "menu"),
-    T("Return"), S(5), CP("15-main-menu", "menu"),
+    T("Escape"), S(2), T("Down"), T("Down"), T("Return"), S(2), CP("16-quit-prompt", "menu"),
+    T("Up"), T("Return"), S(10), CP("17-title", "menu"),
+    T("Return"), S(5), CP("18-main-menu", "menu"),
     S(7),  # let the trace flush
 ]
 
@@ -373,7 +393,7 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900)
 
 BASE = os.path.dirname(HERE)  # this tree: build/smoke-out and build/smoke-ref live here
 REFDIR = os.path.join(BASE, "build/smoke-ref")
-COVERAGE_MIN = 1285  # hooked functions with calls in the default hook set (runs gave 1294-1307)
+COVERAGE_MIN = 1320  # hooked functions with calls in the default hook set (runs gave 1334)
 
 
 def im(*args):
