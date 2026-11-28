@@ -3567,9 +3567,7 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
                 TempMtx.m[0][3] = 0.0f;
                 TempMtx.m[1][3] = 0.0f;
                 TempMtx.m[2][3] = 0.0f;
-                NewTempVec.x = TweenVec.x - LinkMtxCurrent->m[3][0];
-                NewTempVec.y = TweenVec.y - LinkMtxCurrent->m[3][1];
-                NewTempVec.z = TweenVec.z - LinkMtxCurrent->m[3][2];
+                NewTempVec = SubFwd(TweenVec, ROW(*LinkMtxCurrent, 3));
                 SetMtxIdentityInl(&JointOffsetMtx[JointIdCurrent]);
                 ROW(JointOffsetMtx[JointIdCurrent], 0) = ROW(TempMtx, 0);
                 ROW(JointOffsetMtx[JointIdCurrent], 1) = ROW(TempMtx, 1);

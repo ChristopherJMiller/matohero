@@ -2366,6 +2366,15 @@ void DayNightStuff::CheckSplines() {
 
 
 
+static __forceinline VuVec PosCopy(const VuVec &p) {
+    VuVec r;
+    r.x = p.x;
+    r.y = p.y;
+    r.z = p.z;
+    r.w = p.w;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x46ec60
 void DayNightStuff::Process() {
     VuVec Vec;
@@ -2377,10 +2386,7 @@ void DayNightStuff::Process() {
     unsigned int Active;
 
     if (DAT_00652cbc != NULL && DAT_0064dc44 != NULL) {
-        Vec.x = DAT_00652cbc->Pos.x;
-        Vec.y = DAT_00652cbc->Pos.y;
-        Vec.z = DAT_00652cbc->Pos.z;
-        Vec.w = DAT_00652cbc->Pos.w;
+        Vec = PosCopy(DAT_00652cbc->Pos);
         Vec.y = Vec.y - DAT_00652cbc->TerrRadiusVecY;
         Section = State / 2;
         NextSection = (Section + 1) & 3;
