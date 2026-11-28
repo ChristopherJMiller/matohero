@@ -901,9 +901,12 @@ void VuVecSplinePointSafe(VuVec *Dest, VuVec *P, float Val, int MaxSeg, int Line
 void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *lmin, VuVec *lmax) {
     VuVec Range;
 
-    Range.x = (lmax->x - lmin->x) * 0.5f;
-    Range.y = (lmax->y - lmin->y) * 0.5f;
-    Range.z = (lmax->z - lmin->z) * 0.5f;
+    Range.x = lmax->x - lmin->x;
+    Range.y = lmax->y - lmin->y;
+    Range.z = lmax->z - lmin->z;
+    Range.x *= 0.5f;
+    Range.y *= 0.5f;
+    Range.z *= 0.5f;
     VuVecWorldSpaceExtents(wmin, wmax, wm, &Range);
 }
 

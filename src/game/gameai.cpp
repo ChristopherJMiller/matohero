@@ -452,7 +452,8 @@ int AiLocatorGroupSys::GetLocatorGroupId(char *Name) {
     int j;
     LOCATORGROUPDEF *def;
 
-    for (i = 0; (def = &LocatorGroupDefs[i])->names != NULL; i++) {
+    for (i = 0; LocatorGroupDefs[i].names != NULL; i++) {
+        def = &LocatorGroupDefs[i];
         j = 0;
         if (def->names[0] != NULL) {
             do {

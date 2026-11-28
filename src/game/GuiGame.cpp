@@ -1578,24 +1578,21 @@ void GUI_UpdateCanisterPulse(GUIWindow *caller, GUINamed *param) {
 // FUNCTION: BIONICLE 0x45ad80
 void GUI_DrawCannister(GUIWindow *caller, GUINamed *param) {
     float PlusScale;
-    int which = (int)param;
-    float *timer;
     float width;
     float height;
 
     if (theGuiMaker != NULL && caller != NULL && caller->icon != NULL) {
-        timer = &(&DAT_006507b0)[which];
-        if (*timer > 0.0f) {
-            if ((&DAT_006507a8)[which] < 0.3f) {
-                (&DAT_006507a8)[which] = FRAMETIME + (&DAT_006507a8)[which];
+        if ((&DAT_006507b0)[(int)param] > 0.0f) {
+            if ((&DAT_006507a8)[(int)param] < 0.3f) {
+                (&DAT_006507a8)[(int)param] = FRAMETIME + (&DAT_006507a8)[(int)param];
             } else {
-                (&DAT_006507a8)[which] = (&DAT_006507a8)[which] - 0.3f;
+                (&DAT_006507a8)[(int)param] = (&DAT_006507a8)[(int)param] - 0.3f;
             }
-            *timer = *timer - FRAMETIME;
+            (&DAT_006507b0)[(int)param] = (&DAT_006507b0)[(int)param] - FRAMETIME;
         } else {
-            *timer = 0.0f;
+            (&DAT_006507b0)[(int)param] = 0.0f;
         }
-        PlusScale = NU_SIN_LUT((int)(((&DAT_006507a8)[which] * 3.3333333f) * 65536.0f)) * *timer * 0.3f;
+        PlusScale = NU_SIN_LUT((int)(((&DAT_006507a8)[(int)param] * 3.3333333f) * 65536.0f)) * (&DAT_006507b0)[(int)param] * 0.3f;
         height = PlusScale * caller->h;
         width = PlusScale * caller->w;
         theGuiMaker->DrawBox(width * -0.5f, height * -0.5f, width + caller->w, height + caller->h, 0.0f, 0.0f, 0.0f,

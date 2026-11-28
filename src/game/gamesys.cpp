@@ -2073,14 +2073,18 @@ static void cbEdControlMethod(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 // FUNCTION: BIONICLE 0x4502c0
 static void cbEdWeaponSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIITEM *it;
+    weapattrib_s *wa;
+    unsigned int t;
 
-    CurrWeapAttrib->BulletType = item->uval;
-    CurrWeapAttrib->BulletTypeName = WeaponManager::BulletDefs[item->uval].Name;
+    wa = CurrWeapAttrib;
+    t = item->uval;
+    wa->BulletType = t;
+    wa->BulletTypeName = WeaponManager::BulletDefs[t].Name;
     for (it = menu->top; it != NULL; it = it->succ) {
         it->highlight = 0;
     }
     item->highlight = 1;
-    NuStrCpy(menu->title, CurrWeapAttrib->BulletTypeName);
+    NuStrCpy(menu->title, wa->BulletTypeName);
     NuStrCpy(menu->parent->top->txt, CurrWeapAttrib->BulletTypeName);
 }
 

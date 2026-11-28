@@ -2881,22 +2881,26 @@ void edptlChangeRepeatBoxXZLock(EDUIMENU *menu, EDUIITEM *item, unsigned int but
 // FUNCTION: BIONICLE 0x514bb0
 void edptlChangeRepeatBox(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     debinftype *dt;
+    EDUIITEM *it = item;
+    float v;
 
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
         dt = CURR_DEBINFO;
-        if (item->uval == 0) {
-            dt->repeatbox.x = ((EDUIITEM_SLIDER *)item)->actval;
+        if (it->uval == 0) {
+            v = ((EDUIITEM_SLIDER *)it)->actval;
+            dt->repeatbox.x = v;
             if (edptl_repeatboxxzlock != 0 && repeatbox_z_item != NULL) {
-                dt->repeatbox.z = dt->repeatbox.x;
-                eduiItemSliderSetVal(repeatbox_z_item, dt->repeatbox.z);
+                dt->repeatbox.z = v;
+                eduiItemSliderSetVal(repeatbox_z_item, v);
             }
-        } else if (item->uval == 1) {
-            dt->repeatbox.y = ((EDUIITEM_SLIDER *)item)->actval;
-        } else if (item->uval == 2) {
-            dt->repeatbox.z = ((EDUIITEM_SLIDER *)item)->actval;
+        } else if (it->uval == 1) {
+            dt->repeatbox.y = ((EDUIITEM_SLIDER *)it)->actval;
+        } else if (it->uval == 2) {
+            v = ((EDUIITEM_SLIDER *)it)->actval;
+            dt->repeatbox.z = v;
             if (edptl_repeatboxxzlock != 0 && repeatbox_x_item != NULL) {
-                dt->repeatbox.x = dt->repeatbox.z;
-                eduiItemSliderSetVal(repeatbox_x_item, dt->repeatbox.x);
+                dt->repeatbox.x = v;
+                eduiItemSliderSetVal(repeatbox_x_item, v);
             }
         }
     }

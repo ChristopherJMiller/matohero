@@ -517,8 +517,8 @@ void Creature::UpdateColliders() {
     int i;
 
     for (i = 0; i < cdata->NumColliderData; i++) {
-        COLLIDER *c = &Colliders[i];
-        if (c->Active != 0) {
+        if (Colliders[i].Active != 0) {
+            COLLIDER *c = &Colliders[i];
             if (c->Enabled != 0) {
                 NuVecMtxTransform((NUVEC *)c->Pos, (NUVEC *)c->Pos, (NUMTX *)&RenderMtx);
                 AddTerrCollider((TERRCOLLIDER *)c);
