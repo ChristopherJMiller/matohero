@@ -113,7 +113,7 @@ def variables():
     stamp = PDB.stat().st_mtime
     if VARS.exists():
         cached = json.load(open(VARS))
-        if cached.get("pdb_mtime") == stamp:
+        if cached.get("pdb_mtime") == stamp and cached.get("version") == 2:
             return cached["vars"]
     # This tree's prefix even if the caller set another (e.g. run/prefix for the game).
     os.environ["WINEPREFIX"] = str(ROOT / "toolchain" / "wineprefix")
@@ -126,8 +126,11 @@ def variables():
     logging.disable(logging.CRITICAL)
     target = argparse_parse_project_target(argparse.Namespace(target="BIONICLE", paths_target=None))
     compare = Compare.from_target(target)
+    # Annotated vtables too: a destructor the original's linker folded stores its class's
+    # vtable address, which differs between the builds like any global's (version 2).
     out = [(m.orig_addr, m.recomp_addr, m.name) for m in compare.get_variables()]
-    json.dump({"pdb_mtime": stamp, "vars": out}, open(VARS, "w"))
+    out += [(m.orig_addr, m.recomp_addr, m.name) for m in compare.get_vtables()]
+    json.dump({"pdb_mtime": stamp, "version": 2, "vars": out}, open(VARS, "w"))
     return out
 
 
@@ -254,7 +257,58 @@ def equivalent(v_orig, v_ours, gvars, ext):
     return best
 
 
-def check(entry, orig_img, ours_img, gvars, ext, folded):
+class FoldedCallees:
+    """Calls whose target the original's linker folded (/OPT:ICF) into another function's
+    identical code: the original calls X (say `~EdStream`, or `BoxesOverlap`), ours calls our
+    own Y (`~EdFileInputStream`, `BoxesOverlapTC`) whose code is the same as X's. Y counts as
+    X when the two bodies decode to the same instructions, of the same sizes, over X's whole
+    extent, differing only where an address differs for a known reason: a rel32 call/jmp to
+    a matched pair of functions (reccmp's own match, or a header static's copy), or a 4-byte
+    field at the same offset from the same annotated global (`equivalent`). Approved by
+    Chris on 2026-11-27, like the header-static case above."""
+
+    def __init__(self, orig_img, ours_img, gvars, ext, folded, entries):
+        self.orig_img, self.ours_img, self.gvars, self.ext, self.folded = orig_img, ours_img, gvars, ext, folded
+        self.sizes = {int(r["address"], 16): int(r["size"]) for r in csv.DictReader(open(FUNCS))} \
+            if FUNCS.exists() else {}
+        self.orig_of = {int(e["recomp"], 16): int(e["address"], 16)
+                        for e in entries if e.get("recomp") and not e.get("stub")}
+        self.cache = {}
+
+    def same_target(self, to, tr):
+        if self.orig_of.get(tr) == to:
+            return True
+        return to in self.folded and tr in self.folded[to][1]
+
+    def equal(self, to, tr):
+        """True when our function at tr has the same code as the original's at to."""
+        key = (to, tr)
+        if key in self.cache:
+            return self.cache[key]
+        self.cache[key] = False  # no recursion through the pair itself
+        size = self.sizes.get(to)
+        ok = bool(size) and size <= 0x400
+        off = 0
+        while ok and off < size:
+            oi, ri = decode(self.orig_img, to + off), decode(self.ours_img, tr + off)
+            if oi is None or ri is None or oi.size != ri.size or oi.mnemonic != ri.mnemonic:
+                ok = False
+                break
+            ob, rb = bytes(oi.bytes), bytes(ri.bytes)
+            if ob != rb:
+                if oi.mnemonic in ("call", "jmp") and oi.size == 5 and ob[0] in (0xe8, 0xe9):
+                    t_o = oi.address + 5 + struct.unpack_from("<i", ob, 1)[0]
+                    t_r = ri.address + 5 + struct.unpack_from("<i", rb, 1)[0]
+                    ok = self.same_target(t_o, t_r) or self.equal(t_o, t_r)
+                else:
+                    ok = any(equivalent(v_o, v_r, self.gvars, self.ext) is not None
+                             for _, v_o, v_r in fields(ob, rb))
+            off += oi.size
+        self.cache[key] = ok
+        return ok
+
+
+def check(entry, orig_img, ours_img, gvars, ext, folded, callees=None):
     """None if not identical modulo offsets, else the list of explained differences."""
     explained = []
     fo, fr = int(entry["address"], 16), int(entry.get("recomp", "0"), 16)
@@ -280,6 +334,9 @@ def check(entry, orig_img, ours_img, gvars, ext, folded):
                         ri.address + 5 + struct.unpack_from("<i", ri.bytes, 1)[0]
                     if to in folded and tr in folded[to][1]:
                         explained.append(f"{oa}: {folded[to][0]} (folded copy)")
+                        continue
+                    if callees is not None and callees.equal(to, tr):
+                        explained.append(f"{oa}: {to:#x}'s code (folded by the original's linker)")
                         continue
                 cands = fields(bytes(oi.bytes), bytes(ri.bytes))
                 if not cands:
@@ -315,9 +372,10 @@ def find(report):
     ext = extents(gvars)
     orig_img, ours_img = Image(ORIG), Image(RECOMP)
     folded = folded_functions(orig_img, ours_img)
+    callees = FoldedCallees(orig_img, ours_img, gvars, ext, folded, entries)
     found = {}
     for e in candidates:
-        why = check(e, orig_img, ours_img, gvars, ext, folded)
+        why = check(e, orig_img, ours_img, gvars, ext, folded, callees)
         if why:
             found[e["address"]] = {"name": e["name"], "matching": e["matching"], "offsets": why}
     # The folded functions themselves: reccmp drops them when there are several copies.
