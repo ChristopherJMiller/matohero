@@ -235,6 +235,13 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A zero (or other constant) hoisted into a callee-saved register that the original doesn't hoist:
+  find which stores tip its weighted count. A constant store on a path where a live variable is
+  known to hold that constant can be written as that variable (`ToolTips[18] = HintActive;` where
+  `HintActive` is 0), which the original's register reuse shows; a store moved to a shared label
+  adds weight to every path through it (keep it in its own block). Bisect by inserting
+  `return;` after labels** (`Help::ProcessHints` 74% to 84%). **Two flags the original keeps in one
+  register are one variable** (same function, +2).
 - **A position copied with `fld`/`fstp` for x, y, z but an integer register for w, with a store past
   the local, is a by-value `VuVec` return (a forceinline copy helper), not `Vec = Pos`**
   (`DayNightStuff::Process`'s frame). **One extra by-value level costs 0x10: aim at the exact

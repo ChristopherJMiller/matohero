@@ -137,6 +137,14 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      scheduling of `lea`/`push` before calls, and where `add esp` lands: none are permuter moves,
      and its own similarity (0.66-0.91 at reccmp's 99%) weights those slots heavily. Don't rerun
      it on this band; what's missing is a rule for MSVC's slot numbering.
+   - **Big-function rewrites (2026-11-28):** `Help::ProcessHints` 74% to 84% (one hint flag as
+     the original's edi; `ToolTips[13]` stored inside its block, not at the shared `Clear:`;
+     zero stores written as the known-zero flag; arm orders); left: the flag in ebp in the
+     second half. `Profile::CalcGameCompletion` 40% (`Game.LevelsAvailable` hoisted into ebx
+     spills the row pointer: the original reloads it per iteration) and
+     `CalcGamePendingCompletion` 58% (a zero hoisted at entry; the original hoists only in the
+     else arm) unchanged. Zero-register hoisting also blocks `ProcessShootable`,
+     `FindPuzzleCutscenes`, `PuzzleSegmentCompleted`, `AddProgressTask` x3, `CUT_FindCharacters`.
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`
