@@ -1,14 +1,6 @@
 #include "Contact/Manifold.h"
 #include "Contact/ContactPoint.h"
 
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
 /* The point of triangle ABC nearest to P, written to Out; returns the squared distance
  * (the PC's name for 0x5b1ed0 was GetManifoldTriangleCapsule; it isn't a manifold builder). */
 // FUNCTION: BIONICLE 0x5b1ed0

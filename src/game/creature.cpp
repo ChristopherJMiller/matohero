@@ -1200,14 +1200,6 @@ void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Fla
     }
 }
 
-static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
-    VuVec r;
-    r.x = s * v.x;
-    r.y = s * v.y;
-    r.z = s * v.z;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x407bd0
 void Creature::SweepAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags) {
     VuVec FirePos;

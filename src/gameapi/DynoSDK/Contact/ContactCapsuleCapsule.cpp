@@ -19,14 +19,6 @@ float Clamp01(float x) {
 /* The closest points of two segments P1 + D1 s and P2 + D2 t (PS2: GeometryFuncs
  * ClosestPointsLineLine). Returns how many closest pairs there are, 2 when the segments
  * are parallel and overlap along their length (the second pair is s2, t2). */
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x5a4140
 int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, float *t, float *s2, float *t2) {
     VuVec BminusA = SubFwd(*P1, *P2);

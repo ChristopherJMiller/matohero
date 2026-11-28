@@ -9,14 +9,6 @@ extern "C" {
 
 float ClosestPointOnTriangle(VuVec *P, VuVec *Out, VuVec *A, VuVec *B, VuVec *C);
 
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x5afed0
 void GetManifoldTriangleEllipse(ContactPoint2 *&Manifold, VuVec &A, VuVec &B, VuVec &C, Geom *Ellipse, int Index, int Terrain) {
     VuVec FaceNorm;

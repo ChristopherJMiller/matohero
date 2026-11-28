@@ -66,14 +66,6 @@ void BallJoint::Render() {
     }
 }
 
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x5ad2d0
 void BallJoint::AddConstraints(Constraint *C) {
     VuVec R1;

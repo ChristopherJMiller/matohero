@@ -145,14 +145,6 @@ void RigidMass::SetMass(float kgmass) {
 }
 
 /* D += S in x, y and z. */
-static __forceinline VuVec ScaleBack(const VuVec &v, float s) {
-    VuVec r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    return r;
-}
-
 static __inline void Add3(VuVec &D, const VuVec &S) {
     D.x = S.x + D.x;
     D.y = S.y + D.y;

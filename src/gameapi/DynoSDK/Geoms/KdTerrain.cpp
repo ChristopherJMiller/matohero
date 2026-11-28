@@ -555,22 +555,6 @@ bool KdTerrain::BionicleCast(DynoRay &ray, RayResult &Result, int NumTris, DynoT
 /* The sphere, ellipse and Bionicle casts: the triangles in the swept box, then the cast
  * against them. */
 
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
-static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
-    VuVec r;
-    r.x = s * v.x;
-    r.y = s * v.y;
-    r.z = s * v.z;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x59d9b0
 bool KdTerrain::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     DynoTri TriList[500];

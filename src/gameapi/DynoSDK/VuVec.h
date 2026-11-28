@@ -80,6 +80,34 @@ struct __declspec(align(16)) VuVec {
     void Normalise();
 };
 
+/* By-value vector helpers the original inlined at many sites (DynoSDK and game code): each
+ * component goes through a stack temporary, `fstp [t]; mov eax, [t]; mov [dst], eax`, which
+ * the operators in place don't reproduce (docs/matching.md). Operand order matters:
+ * ScaleFwd loads the scalar first, ScaleBack the vector. */
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
+static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
+    VuVec r;
+    r.x = s * v.x;
+    r.y = s * v.y;
+    r.z = s * v.z;
+    return r;
+}
+
+static __forceinline VuVec ScaleBack(const VuVec &v, float s) {
+    VuVec r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    return r;
+}
+
 /* The empty constructor: an out-of-line copy at 0x48b330, which the vector constructor
  * iterators call (WaterWeaponArc's). */
 // FUNCTION: BIONICLE 0x48b330

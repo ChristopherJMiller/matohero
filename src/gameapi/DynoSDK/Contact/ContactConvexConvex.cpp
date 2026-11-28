@@ -21,22 +21,6 @@ GjkFeature FeatureB;
 /* The polygon Poly (NumPoints corners) clipped against each of NumPlanes planes (xyz normal,
  * w offset; the inside is where the signed distance is negative); the result goes to Result
  * and the number of corners is returned. */
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
-static __forceinline VuVec ScaleBack(const VuVec &v, float s) {
-    VuVec r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x5a78d0
 int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, VuVec *Result) {
     VuVec Buffer[16];

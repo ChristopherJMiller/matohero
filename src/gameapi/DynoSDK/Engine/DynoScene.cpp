@@ -1076,27 +1076,11 @@ Geom *DynoScene::OldSphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, 
     return Closest;
 }
 
-static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
-    VuVec r;
-    r.x = s * v.x;
-    r.y = s * v.y;
-    r.z = s * v.z;
-    return r;
-}
-
 static __forceinline VuVec NegOf(const VuVec &a) {
     VuVec r;
     r.x = -a.x;
     r.y = -a.y;
     r.z = -a.z;
-    return r;
-}
-
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
     return r;
 }
 

@@ -286,22 +286,6 @@ void ConvexMesh::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
     }
 }
 
-static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
-    VuVec r;
-    r.x = s * v.x;
-    r.y = s * v.y;
-    r.z = s * v.z;
-    return r;
-}
-
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x5acad0
 bool ConvexMesh::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     float MinTofi = -R.Radius;

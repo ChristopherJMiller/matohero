@@ -6,14 +6,6 @@ extern "C" {
 #include "Entities/RigidBody.h"
 #include "Engine/RigidMass.h"
 
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
 /* An axis joint: a ball joint at the anchor that also keeps the two bodies' axes together
  * (PS2: gameapi/DynoSDK/Joints/HingeJoint.cpp). */
 

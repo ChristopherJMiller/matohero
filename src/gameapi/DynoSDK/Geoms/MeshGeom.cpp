@@ -64,30 +64,6 @@ void MeshGeom::UpdateMinMax() {
     }
 }
 
-static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
-    VuVec r;
-    r.x = s * v.x;
-    r.y = s * v.y;
-    r.z = s * v.z;
-    return r;
-}
-
-static __forceinline VuVec ScaleBack(const VuVec &v, float s) {
-    VuVec r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    return r;
-}
-
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
 /* The PS2's "Jobs Fucked Gov Min(%f,%f,%f) Max(%f,%f,%f)" check on min > max is left out. */
 // FUNCTION: BIONICLE 0x5b0360
 void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {

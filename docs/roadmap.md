@@ -126,8 +126,8 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      9 of 10. Passes 2-3 (23 more): `KdTerrain::SphereCast` effective, thirteen raised
      (`DynoScene::LoadFromDynoBlock2` 51% to 77%: its joint types are a `switch`;
      `ClosestPointOnTriangle` 27% to 64%: `ab`/`ac` are vectors; `ApplyContactImpulse` 56% to
-     72%). `SubFwd`/`ScaleFwd`/`ScaleBack`/`NegOf`/`AddInto`/`SubRaised` are file-local copies in
-     about fifteen files: a shared header is due (measure every user).
+     72%). `SubFwd`/`ScaleFwd`/`ScaleBack` now live once in `DynoSDK/VuVec.h` (the 22 identical
+     file-local copies removed; no score moved); `NegOf`, `AddInto`, `SubRaised` stay local.
    - Signature scan (each non-exact function's `ret N` against the original's): only one
      mismatch left, `0x42f240`, annotated `EffectsManager::~EffectsManager` (0%) but in the
      original a vtable-only function `push esi; mov esi, ecx; call 0x402980; mov eax, esi; pop

@@ -6,14 +6,6 @@ extern "C" {
 
 /* A terrain triangle's distance and sphere-cast tests (PS2: gameapi/DynoSDK/Geoms/DynoTri.cpp). */
 
-static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
-    VuVec r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x5a1980
 float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
     VuVec &A = Verts[0];
