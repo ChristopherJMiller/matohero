@@ -160,7 +160,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      stores tipped a function-wide zero register, or were folded as dead), `PuzzleSegmentCompleted`
      52% to 77%, `CalcGamePendingCompletion` 58% to 71% (`slot - slot / 6 * 6` for the original's
      single magic divide; `(a | b | (c != 0)) == 0`); left: `ProcessShootable` (frame and a 2/0
-     register swap), `CUT_FindCharacters`, `ProcessHints`' second half.
+     register swap), `CUT_FindCharacters`, `ProcessHints`' second half. Memset pass over 37
+     scan hits (functions where the original zeroes a dword run through one `xor`ed register):
+     `cbPtlSelGSort` 66% to 98%, `AddPart` 74% to 91%, `CutSceneController::Process` 78% to 90%,
+     `LoadingScreenLoop_NewStatus` 60% to 83%; most others were register or layout differences.
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`

@@ -249,6 +249,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A `NUVEC`/`NUHSPECIAL` cleared field by field, or through a zeroed local then copied, is
+  `memset(&obj.field, 0, sizeof obj.field)`; a zero run split by a call is a `memset` of the first
+  part plus a separate store** (`cbPtlSelGSort` 66% to 98%, `AddPart` 74% to 91%,
+  `CutSceneController::Process` 78% to 90%). **`tools/opdiff.py` lists functions where a
+  distinctive instruction (`idiv`, `rep movs`, `setcc`, `movsx`/`movzx`, `fchs`, `sbb`) appears
+  on one side only: each is a source-pattern lead.**
 - **A run of zero stores the original writes through one freshly `xor`ed register (`xor ecx, ecx;
   mov [p], ecx; mov [p+4], ecx; ...`) is a `memset(p, 0, N)`; field-by-field `= 0`/`= NULL`
   stores tip the weighted count and hoist a zero for the whole function, and an inlined
