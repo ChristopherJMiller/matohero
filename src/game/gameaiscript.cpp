@@ -2950,7 +2950,7 @@ static int FindDodgeLocation(AISYS *aisys, AIPATH *aipath, Creature *cr, float r
         dir.x = dir.x * range;
         dir.y = dir.y * range;
         dir.z = dir.z * range;
-        pos[0] = cr->GetFootPos();
+        pos[0].VuVec::VuVec(cr->GetFootPos());
         pos[1] = pos[0];
         pos[0].x = pos[0].x - dir.z;
         pos[0].z = pos[0].z + dir.x;
