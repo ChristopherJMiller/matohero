@@ -235,6 +235,17 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`--x != 0` on a local gives `dec eax; je`; `x != 1` gives `cmp eax, 1`**
+  (`GUI_SelectLanguage360` exact). **A block laid out last behind a `je` over the rest means the
+  source tests the other way round** (`if (left != NULL) {...} left = ...`:
+  `ShaderExprNode::AppendOperand` exact). **A masked fabs through a register is
+  `float result; *(int *)&result = *(int *)&dy & 0x7fffffff;`** (`Condition_PlayerRangeY` exact).
+  **A wrapping counter is `if (g <= 2) g = g + 1; else g = 0;`, not a ternary**
+  (`GUI_CycleElect` exact). **Two calls with arguments pushed in each arm, not argument locals,
+  keep the original's two call sites** (`CutSceneManager::LoadCharacters` 66% to 86%).
+  **`movsx; and ecx, 0xff` is `(short)(x & 0xff)`** (`AddProgressTask`). Fake-match form, used
+  once: `volatile float` keeps a value in a stack slot the original spills
+  (`fnCharAttribWeaponMuzzleFade` 68% to 95%).
 - **In a callback with no other locals, a slider pointer initialised at the top
   (`EDUIITEM_SLIDER *sl = (EDUIITEM_SLIDER *)item;`) makes the `item` slot reusable for the
   `(float)(int)` temporaries; the cast at each use doesn't** (`cbPtlChangeY`/`Z` 49%/62% to exact).

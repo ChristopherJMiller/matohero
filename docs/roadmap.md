@@ -262,7 +262,12 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    the result both in eax). Editor slider/pick callbacks (16): `cbPtlChangeY`/`Z` (a slider
    pointer initialised at the top), `cbEdFogColourMenu` (signed shifts) exact; the `edgra`
    `SetClumpFadeIn`/`Out` 82% to 97% (the `float *` form); `eduicbProcessTexturePick` lacked the
-   original's `+ 0.5` rounding (fixed, 95% to 98%).
+   original's `+ 0.5` rounding (fixed, 95% to 98%). 65-70% band (70, ~25 reached): four exact
+   (`GUI_SelectLanguage360`, `ShaderExprNode::AppendOperand`, `Condition_PlayerRangeY`,
+   `GUI_CycleElect`), four raised (`fnCharAttribWeaponMuzzleFade` 68% to 95% with a
+   `volatile float`, a fake-match form; `CutSceneManager::LoadCharacters` 66% to 86%);
+   `FPSPlayer::~FPSPlayer` needs `Creature` as a real member subobject (an unwind state), a layout
+   change.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
