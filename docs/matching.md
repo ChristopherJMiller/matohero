@@ -260,6 +260,11 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Before reading a differing `or`/`and`/`test` immediate as a wrong field, count the immediates
+  over the whole function per side: arm-reordered tests, a register form against a memory form,
+  and two clears merged into one mask are the same bits** (`Action_GoToLocator`, `InterpretPad`).
+  **A wider clear mask than the original's means an extra clear statement: drop the redundant one**
+  (`charbaseSetAnim`: `hold_at_end = 0` cleared twice).
 - **A colour block the original writes `if (flag) {A} else {B}` isn't "set B, then override with A"**
   (`APIMenuDrawMemCardSlots` 83% to 98%). **An inline helper's own local vector costs a frame slot:
   pass the caller's vector when the original reuses one** (`AIRowStep`, `RowMoveWander` frame

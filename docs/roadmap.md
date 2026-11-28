@@ -193,7 +193,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      wind test read through `special->special_obj`, a memory compare), `RowMoveWander` 55% to 75%
      (frame exact: the inline `AIRowStep` takes the caller's `dp`), `RowMoveTowards` 58% to 66%,
      `Text3DEx` raised; `PlaySfxByIdEx` (the original keeps two overwritten entry stores) and
-     `eduicbRenderColourPick` unchanged.
+     `eduicbRenderColourPick` unchanged. A scan of `or`/`and`/`test` immediates present on one side only
+     (after the `Critter` find) gave 23 candidates in 10 functions; audited: no other wrong-field
+     bug and no layout doubt (the `gamepad_s`, `charanimstate_s`, NUMTL attrib and shader-desc
+     bit positions all agree); the rest were arm orders, register-vs-memory forms of one test and
+     merged masks (`InterpretPad`'s two clears against our one union).
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
