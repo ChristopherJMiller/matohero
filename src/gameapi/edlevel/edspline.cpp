@@ -155,8 +155,9 @@ void SplineEditor::Initialise(VARIPTR &mem, VARIPTR &end, int editmode) {
 /* The length of a Bezier segment: halves it (de Casteljau) until it is nearly straight. */
 // FUNCTION: BIONICLE 0x5293d0
 float SplineEditor::BezierLineLength(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2) {
-    float len;
+    float d;
     VuVec pnts[6];
+    float len;
 
     pnts[0] = (*c1 + *c2) * 0.5f;
     pnts[1] = (*p1 + *c1) * 0.5f;
@@ -164,8 +165,8 @@ float SplineEditor::BezierLineLength(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2)
     pnts[3] = (pnts[1] + pnts[0]) * 0.5f;
     pnts[4] = (pnts[2] + pnts[0]) * 0.5f;
     pnts[5] = (pnts[4] + pnts[3]) * 0.5f;
-    VU_MAGNITUDE_OF((*p1 + *p2) * 0.5f - pnts[5], len);
-    if (!(len < Tolerance) && BezierLengthDepth < 2) {
+    VU_MAGNITUDE_OF((*p1 + *p2) * 0.5f - pnts[5], d);
+    if (!(d < Tolerance) && BezierLengthDepth < 2) {
         BezierLengthDepth++;
         len = BezierLineLength(p1, &pnts[1], &pnts[5], &pnts[3]);
         len += BezierLineLength(&pnts[5], &pnts[4], p2, &pnts[2]);
@@ -510,9 +511,9 @@ void SplineEditor::SelectSpline(int ix) {
 
     if (ix > 0 && ix < numSplines) {
         splineIx = ix;
-        pos = Splines[ix].knots[0].cp[0];
         knotIx = 0;
         cpIx = 0;
+        pos = Splines[ix].knots[0].cp[0];
         theLevelEditor.edCursorPos = pos;
         edcamSetPos((NUVEC *)&theLevelEditor.edCursorPos);
     }
@@ -754,14 +755,8 @@ void SplineEditor::AddMenuItems(EDUIMENU *menu) {
  * the point is dist. */
 // FUNCTION: BIONICLE 0x52b200
 int SplineEditor::BezierLinePos(VuVec *pos, VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, float dist) {
-    VuVec a;
-    VuVec b;
-    VuVec c;
-    VuVec ab;
-    VuVec bc;
-    VuVec abc;
+    VuVec pnts[6];
     float t;
-    float u;
     float dt;
     float len;
     float err;
@@ -771,33 +766,63 @@ int SplineEditor::BezierLinePos(VuVec *pos, VuVec *p1, VuVec *c1, VuVec *p2, VuV
     t = 0.5f;
     dt = 0.25f;
     do {
-        a = *c2 * (1.0f - t) + *c1 * t;
-        b = *c1 * (1.0f - t) + *p1 * t;
-        c = *p2 * (1.0f - t) + *c2 * t;
-        ab = a * (1.0f - t) + b * t;
-        bc = c * (1.0f - t) + a * t;
-        abc = bc * (1.0f - t) + ab * t;
-        abc.w = 1.0f;
-        len = BezierLineLength(p1, &b, &abc, &ab);
+        {
+            VuVec sd;
+            VuVec sc = ScaleFwd(1.0f - t, *c2);
+            sd = ScaleFwd(t, *c1);
+            pnts[0] = sc.AddFwd(sd);
+        }
+        {
+            VuVec sd;
+            VuVec sc = ScaleFwd(1.0f - t, *c1);
+            sd = ScaleFwd(t, *p1);
+            pnts[1] = sc.AddFwd(sd);
+        }
+        {
+            VuVec sd;
+            VuVec sc = ScaleFwd(1.0f - t, *p2);
+            sd = ScaleFwd(t, *c2);
+            pnts[2] = sc.AddFwd(sd);
+        }
+        {
+            VuVec sd;
+            VuVec sc = ScaleFwd(1.0f - t, pnts[0]);
+            sd = ScaleFwd(t, pnts[1]);
+            pnts[3] = sc.AddFwd(sd);
+        }
+        {
+            VuVec sd;
+            VuVec sc = ScaleFwd(1.0f - t, pnts[2]);
+            sd = ScaleFwd(t, pnts[0]);
+            pnts[4] = sc.AddFwd(sd);
+        }
+        {
+            VuVec sd;
+            VuVec sc = ScaleFwd(1.0f - t, pnts[4]);
+            sd = ScaleFwd(t, pnts[3]);
+            pnts[5] = sc.AddFwd(sd);
+        }
+        pnts[5].w = 1.0f;
+        len = BezierLineLength(p1, &pnts[1], &pnts[5], &pnts[3]);
         err = dist - len;
         if (err < 0.0f) {
             err = -err;
         }
-        if (err <= Tolerance) {
+        if (!(err > Tolerance)) {
             break;
         }
-        if (len <= dist) {
-            t = t - dt;
-        } else {
+        if (len > dist) {
             t = dt + t;
+        } else {
+            t = t - dt;
         }
         i++;
         dt = dt * 0.5f;
     } while (i < 256);
-    pos->y = abc.y;
-    pos->x = abc.x;
-    pos->w = abc.w;
-    pos->z = abc.z;
+    pos->y = pnts[5].y;
+    pos->x = pnts[5].x;
+    pos->w = pnts[5].w;
+    pos->z = pnts[5].z;
     return 1;
 }
 
@@ -829,7 +854,6 @@ void SplineEditor::GenBezierPoints(int ix) {
     EdBSpline *spline;
     Pt4 pnts[2][3];
     int px;
-    int a;
     int b;
     int kx;
     int full;
@@ -857,14 +881,13 @@ void SplineEditor::GenBezierPoints(int ix) {
         pnts[b][0] = *(Pt4 *)&Splines[ix].knots[kx].cp[0];
         pnts[b][1] = *(Pt4 *)&Splines[ix].knots[kx].cp[1];
         pnts[b][2] = *(Pt4 *)&Splines[ix].knots[kx].cp[2];
-        a = b;
         b ^= 1;
-        len = BezierLineLength((VuVec *)&pnts[b][0], (VuVec *)&pnts[b][2], (VuVec *)&pnts[a][0],
-            (VuVec *)&pnts[a][1]);
+        len = BezierLineLength((VuVec *)&pnts[b][0], (VuVec *)&pnts[b][2], (VuVec *)&pnts[b ^ 1][0],
+            (VuVec *)&pnts[b ^ 1][1]);
         if (dist < len) {
             do {
-                BezierLinePos(&Pnts[px].pos, (VuVec *)&pnts[b][0], (VuVec *)&pnts[b][2], (VuVec *)&pnts[a][0],
-                    (VuVec *)&pnts[a][1], dist);
+                BezierLinePos(&Pnts[px].pos, (VuVec *)&pnts[b][0], (VuVec *)&pnts[b][2], (VuVec *)&pnts[b ^ 1][0],
+                    (VuVec *)&pnts[b ^ 1][1], dist);
                 if (theLevelEditor.Settings.SnapTerrain) {
                     SnapTerrainHeight(&Pnts[px].pos, spline);
                 }
@@ -894,7 +917,7 @@ void SplineEditor::GenBezierPoints(int ix) {
 // FUNCTION: BIONICLE 0x52c370
 void SplineEditor::GenLinearPoints(int ix) {
     EdBSpline *spline;
-    VuVec *src;
+    EdKnot *knot;
     int px;
     int kx;
 
@@ -910,8 +933,8 @@ void SplineEditor::GenLinearPoints(int ix) {
     }
     px = numPnts;
     for (kx = 0; kx < spline->numKnots; kx++) {
-        src = &Splines[ix].knots[kx].cp[0];
-        Pnts[px].pos = *src;
+        knot = &Splines[ix].knots[kx];
+        Pnts[px].pos = knot->cp[0];
         if (theLevelEditor.Settings.SnapTerrain) {
             SnapTerrainHeight(&Pnts[px].pos, spline);
         }
@@ -984,14 +1007,18 @@ void SplineEditor::DrawBezierSpline(int sx, float h, int hilight) {
     EdBSpline *spline;
     Pt4 pnts[2][3];
     int cols[3] = {0x80008000, 0x80800000, 0x80000080};
+    VuVec *src;
     int a;
-    int b;
     int i;
     int k;
 
     spline = &Splines[sx];
     for (i = 0; i < 3; i++) {
-        pnts[0][i] = *(Pt4 *)&spline->knots[0].cp[i];
+        src = &Splines[sx].knots[0].cp[i];
+        pnts[0][i].x = src->x;
+        pnts[0][i].y = src->y;
+        pnts[0][i].z = src->z;
+        pnts[0][i].w = src->w;
         pnts[0][i].y += h;
         if (hilight && i != 1 && (spline->numKnots != 1 || i != 2)) {
             EdDrawCircle((VuVec &)pnts[0][i], 0.2f, cols[i]);
@@ -1000,21 +1027,24 @@ void SplineEditor::DrawBezierSpline(int sx, float h, int hilight) {
     EdDrawCross((VuVec &)pnts[0][0], 0.5f, NuRandInt());
     a = 0;
     for (k = 1; k < spline->numKnots; k++) {
-        b = a ^ 1;
+        a ^= 1;
         for (i = 0; i < 3; i++) {
-            pnts[b][i] = *(Pt4 *)&Splines[sx].knots[k].cp[i];
-            pnts[b][i].y += h;
+            src = &Splines[sx].knots[k].cp[i];
+            pnts[a][i].x = src->x;
+            pnts[a][i].y = src->y;
+            pnts[a][i].z = src->z;
+            pnts[a][i].w = src->w;
+            pnts[a][i].y += h;
             if (hilight && (k != spline->numKnots - 1 || i != 2)) {
-                EdDrawCircle((VuVec &)pnts[b][i], 0.2f, cols[i]);
+                EdDrawCircle((VuVec &)pnts[a][i], 0.2f, cols[i]);
             }
         }
-        if (!hilight) {
-            EdDrawLine((VuVec &)pnts[a][0], (VuVec &)pnts[b][0], 0x80808080);
+        if (hilight) {
+            DrawBezierLine((VuVec *)&pnts[a ^ 1][0], (VuVec *)&pnts[a ^ 1][2], (VuVec *)&pnts[a][0],
+                (VuVec *)&pnts[a][1], edLevel3dMtl, 0x80008080);
         } else {
-            DrawBezierLine((VuVec *)&pnts[a][0], (VuVec *)&pnts[a][2], (VuVec *)&pnts[b][0], (VuVec *)&pnts[b][1],
-                edLevel3dMtl, 0x80008080);
+            EdDrawLine((VuVec &)pnts[a ^ 1][0], (VuVec &)pnts[a][0], 0x80808080);
         }
-        a = b;
     }
     if (hilight) {
         for (i = 0; i < spline->numPnts; i++) {
