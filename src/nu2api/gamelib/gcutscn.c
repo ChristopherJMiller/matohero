@@ -3125,8 +3125,8 @@ static void instNuGCutSceneUpdate(instNUGCUTSCENE *icutscene, int paused, int qu
                             }
                             icutscene->next_loaded = 0;
                             instNuGCutSceneStart(icutscene);
-                            icutscene->cframe += dt;
                             icutscene->played_first_frame = 1;
+                            icutscene->cframe += dt;
                         }
                     }
                 } else if (icutscene->oscillate) {

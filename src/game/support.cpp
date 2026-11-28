@@ -361,7 +361,10 @@ void GenSplineGetDirMtx(SPLINEHOLDER *Holder, VuVec *Upwards, VuMtx *Mtx) {
         MROW(1)->w = 1.0f;
         NuVecNorm((NUVEC *)MROW(2), (NUVEC *)MROW(2));
         MROW(2)->w = 1.0f;
-        TidyMtx(Mtx);
+        Mtx->m[0][3] = 0.0f;
+        Mtx->m[1][3] = 0.0f;
+        Mtx->m[2][3] = 0.0f;
+        Mtx->m[3][3] = 1.0f;
     }
 }
 

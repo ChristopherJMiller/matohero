@@ -3580,7 +3580,7 @@ GAMEACT(Wait) {
         }
     }
     if ((cr == NULL || state == 255 || cr->CharInst->cur_state.state == state) &&
-        ((cutscene != 0 && theCutSceneManager->Func_405800() == 0) || (waittime > 0.0f && waittime < Game.LevelTime) ||
+        ((cutscene != 0 && !((theCutSceneManager->Field0ac != NULL && theCutSceneManager->Field0ac->cutscene->cameras != NULL) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)) || (waittime > 0.0f && waittime < Game.LevelTime) ||
          (cr != NULL && health_drop > 0.0f && (float)cr->Health < initial_health - health_drop))) {
         return 1;
     }
