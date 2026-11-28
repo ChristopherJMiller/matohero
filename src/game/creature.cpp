@@ -1136,6 +1136,13 @@ void Creature::LimitTrajectory(VuVec &Dir, int Limit) {
     }
 }
 
+static __forceinline VuVec XformByMtx(NUVEC *p, NUMTX *m) {
+    VuVec v;
+
+    NuVecMtxTransform((NUVEC *)&v, p, m);
+    return v;
+}
+
 // FUNCTION: BIONICLE 0x407840
 void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags) {
     VuVec FirePos;
@@ -1146,12 +1153,7 @@ void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Fla
         Info->StartTime = Game.LevelTime;
     }
     if (Info->FireTime < Game.LevelTime) {
-        {
-            VuVec v;
-
-            NuVecMtxTransform((NUVEC *)&v, (NUVEC *)&Info->FirePos, (NUMTX *)&RenderMtx);
-            FirePos = v;
-        }
+        FirePos = XformByMtx((NUVEC *)&Info->FirePos, (NUMTX *)&RenderMtx);
         GetPredictedTargetPos(FirePos, Data->BulletType, TargetPos, 1);
         if (Vezon == 0) {
             AdjustTargetPos(TargetPos);
@@ -1165,7 +1167,6 @@ void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Fla
                 float r2;
 
                 Up.Set(0.0f, 1.0f, 0.0f);
-                Left = Dir;
                 NuVecCross((NUVEC *)&Left, (NUVEC *)&Up, (NUVEC *)&Dir);
                 NuVecCross((NUVEC *)&Up, (NUVEC *)&Dir, (NUVEC *)&Left);
                 NuVecNorm((NUVEC *)&Left, (NUVEC *)&Left);
@@ -1179,9 +1180,15 @@ void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Fla
                 Left.z = Left.z * r;
                 r2 = (NuRandFloat() - 0.5f) * Data->Accuracy;
                 r2 = r2 + r2;
-                TargetPos.x = Up.x * r2 + TargetPos.x + Left.x;
-                TargetPos.y = Up.y * r2 + TargetPos.y + Left.y;
-                TargetPos.z = Up.z * r2 + TargetPos.z + Left.z;
+                Up.x = Up.x * r2;
+                Up.y = Up.y * r2;
+                Up.z = Up.z * r2;
+                TargetPos.x = TargetPos.x + Left.x;
+                TargetPos.y = TargetPos.y + Left.y;
+                TargetPos.z = TargetPos.z + Left.z;
+                TargetPos.x = TargetPos.x + Up.x;
+                TargetPos.y = TargetPos.y + Up.y;
+                TargetPos.z = TargetPos.z + Up.z;
             }
         }
         Dir = TargetPos - FirePos;
@@ -1191,21 +1198,14 @@ void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Fla
         if (Vezon == 0) {
             LimitTrajectory(Dir, 0x2000);
             NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
+            Dir.w = 1.0f;
         }
-        Dir.w = 1.0f;
         if (DAT_00652cbc != NULL && DAT_00652cbc->InFrontEnd == 0) {
             TheWeaponManager->FireBullet(Data->BulletType, FirePos, Dir, (TargetInfo *)Target, NULL, 0.0f, 0.0f, Flags);
         }
         FireCount++;
         Info->FireTime = Game.LevelTime + Data->Reload;
     }
-}
-
-static __forceinline VuVec XformByMtx(NUVEC *p, NUMTX *m) {
-    VuVec v;
-
-    NuVecMtxTransform((NUVEC *)&v, p, m);
-    return v;
 }
 
 // FUNCTION: BIONICLE 0x407bd0

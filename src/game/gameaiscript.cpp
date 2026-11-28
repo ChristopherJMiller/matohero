@@ -4020,7 +4020,7 @@ GAMEACT(SetMessage) {
     if (nparams == 0) {
         return 1;
     }
-    if (nparams < 1) {
+    if (nparams <= 0) {
         return 1;
     }
     do {
@@ -4035,8 +4035,8 @@ GAMEACT(SetMessage) {
         }
         // STRING: BIONICLE 0x5cbda8
         else if ((c = NuStrIStr(params[i], "value")) != NULL) {
-            c += NuStrLen("value");
-            val = AIParamToFloatEx(ai, &ai->processor, c + 1);
+            c += NuStrLen("value") + 1;
+            val = AIParamToFloatEx(ai, &ai->processor, c);
         } else if ((c = NuStrIStr(params[i], "param")) != NULL) {
             c += NuStrLen("param");
             c = c + 1;
@@ -4049,14 +4049,14 @@ GAMEACT(SetMessage) {
         }
         // STRING: BIONICLE 0x5cbd94
         else if ((c = NuStrIStr(params[i], "increment")) != NULL) {
-            c += NuStrLen("increment");
-            val = AIParamToFloatEx(ai, &ai->processor, c + 1);
+            c += NuStrLen("increment") + 1;
+            val = AIParamToFloatEx(ai, &ai->processor, c);
             mode = 1;
         }
         // STRING: BIONICLE 0x5cbd88
         else if ((c = NuStrIStr(params[i], "decrement")) != NULL) {
-            c += NuStrLen("decrement");
-            val = AIParamToFloatEx(ai, &ai->processor, c + 1);
+            c += NuStrLen("decrement") + 1;
+            val = AIParamToFloatEx(ai, &ai->processor, c);
             mode = -1;
         }
         // STRING: BIONICLE 0x5cbd7c
@@ -4087,7 +4087,21 @@ GAMEACT(SetMessage) {
     if (message == NULL) {
         return 1;
     }
-    if (PickPiraka) {
+    if (!PickPiraka) {
+        switch (mode) {
+        case -1:
+            val = message->val - val;
+            message->val = val;
+            break;
+        case 0:
+            message->val = val;
+            break;
+        case 1:
+            val = val + message->val;
+            message->val = val;
+            break;
+        }
+    } else {
         pickIndex = -1;
         closest = 1000.0f;
         for (j = 0; j < 6; j++) {
@@ -4105,22 +4119,18 @@ GAMEACT(SetMessage) {
                 }
             }
         }
-        if (chosenSet == 1) {
+        switch (chosenSet) {
+        case 1:
             PirakaSetA = pickIndex;
-        } else if (chosenSet == 2) {
+            break;
+        case 2:
             PirakaSetB = pickIndex;
-        } else if (chosenSet == 3) {
+            break;
+        case 3:
             PirakaSetC = pickIndex;
+            break;
         }
         val = (float)pickIndex;
-        message->val = val;
-    } else if (mode == -1) {
-        val = message->val - val;
-        message->val = val;
-    } else if (mode == 0) {
-        message->val = val;
-    } else if (mode == 1) {
-        val = val + message->val;
         message->val = val;
     }
     // STRING: BIONICLE 0x5cbd50
@@ -4363,9 +4373,9 @@ GAMEACT(SpinAround) {
     float mintime;
     float maxtime;
     float f;
+    float remain;
     short turn;
     VuVec dir;
-    VuVec foot;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
@@ -4425,13 +4435,13 @@ GAMEACT(SpinAround) {
             }
         }
     }
-    f = processor->action_data5 - dt;
-    if (f <= 0.0f) {
+    remain = processor->action_data5 - dt;
+    if (remain <= 0.0f) {
         f = 1.0f;
         processor->action_data5 = 0.0f;
     } else {
         f = dt / processor->action_data5;
-        processor->action_data5 = f;
+        processor->action_data5 = remain;
     }
     turn = (short)(int)(f * processor->action_data4 * 182.04445f);
     processor->action_data4 -= f * processor->action_data4;
@@ -4445,10 +4455,10 @@ GAMEACT(SpinAround) {
     dir.w = 1.0f;
     NuVecRotateY((NUVEC *)&dir, (NUVEC *)&dir, cr->Facing);
     VuVec foot2 = cr->GetFootPos();
-    dir.x = dir.x + foot2.x;
-    dir.y += foot2.y;
-    dir.z += foot2.z;
-    processor->action_pos = *(NUVEC *)&dir;
+    foot2.x = foot2.x + dir.x;
+    foot2.y = foot2.y + dir.y;
+    foot2.z = foot2.z + dir.z;
+    processor->action_pos = *(NUVEC *)&foot2;
     ai->facepos = &processor->action_pos;
     if (processor->action_data5 > 0.0f) {
         return 0;

@@ -490,10 +490,10 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
         AQ.x = End.x - TerrSeg->A.x;
         AQ.y = End.y - TerrSeg->A.y;
         AQ.z = End.z - TerrSeg->A.z;
-        DotP = AQ.y * TerrSeg->Tan.y + AQ.x * TerrSeg->Tan.x + AQ.z * TerrSeg->Tan.z;
+        DotP = AQ.z * TerrSeg->Tan.z + (AQ.y * TerrSeg->Tan.y + AQ.x * TerrSeg->Tan.x);
         if (DotP < 0.0f && -MaxEmbed < DotP) {
             Reject = 0;
-            if ((TerrSeg->EndTypeA & 1) == 0 || !(AQ.z * TerrSeg->AB.z + AQ.x * TerrSeg->AB.x + AQ.y * TerrSeg->AB.y < 0.0f)) {
+            if ((TerrSeg->EndTypeA & 1) == 0 || !(AQ.y * TerrSeg->AB.y + (AQ.z * TerrSeg->AB.z + AQ.x * TerrSeg->AB.x) < 0.0f)) {
                 if ((TerrSeg->EndTypeB & 1) != 0) {
                     if (VuVecDotRel(&TerrSeg->AB, &End, &TerrSeg->B) >= 0.0f) {
                         continue;
