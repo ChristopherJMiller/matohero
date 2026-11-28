@@ -239,7 +239,20 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      the original's order merge; a `(bool)` argument); seven unchanged. **Small near functions
      (16 engine, 80-94%):** `charsfxAdd`, `RenderASTName`, `edgraClumpPlace` exact; the rest
      register, operand-order or folded-callee residue. Smoke: `Camera::Process`,
-     `CollideTerrSegmentCache`, `ProcessTarget` hooked (386 calls each), the level renders.
+     `CollideTerrSegmentCache`, `ProcessTarget` hooked (386 calls each), the level renders. **Signal leads
+     (engine):** **`KdTerrain::SphereCast` 87% to exact** (`MinTofi` first; a normal pointer; a
+     named `r = ray.Radius` kept on the x87 stack; `rr = -(r * r)` before the stores),
+     `edrtlDrawRTLInfo` 87% to 94% (a `char` walk index: `RTL::next_id` is a `char`),
+     `GUIMaker::GUIMaker` 87% to 91% (the display copied, then fields overridden),
+     `NuCameraClipTestExtents` 87% to 90% (globals in an `&` chain load last-first; `? 2 : 1`);
+     `FullReflect`, `UpdatePlatforms`, `RenderTexturePick`, `Timed5` unchanged (smoke:
+     `NuCameraClipTestExtents` 849043 calls hooked, the level renders). **Counting fragility
+     found:** `GUIQueryList::NewQuery` (97%) dropped out of offsetmatch's set on that merge
+     (exact +1, effective -1, total unchanged): its only difference is a call to the
+     original's folded `CreateObject<..>`, and offsetmatch paired the folded vtable that callee
+     stores (0x5d91f0) with our `GUIQuery` vtable only because both sat 0x68 before
+     `GUIMaker`'s vtable; our .rdata shifted. A coincidence-prone part of the "same offset from
+     an annotated global" rule (negative offsets); with the naming-only question, under audit.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

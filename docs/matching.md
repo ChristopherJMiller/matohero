@@ -260,6 +260,14 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A float the original keeps on the x87 stack and pops later (`fld st(0); fmul st(1); ..;
+  fstp st(0)`) is a named local (`float r = ray.Radius;`); compute `rr = -(r * r)` before
+  unrelated stores to keep the `fchs`** (`KdTerrain::SphereCast` to exact). **A loop index read
+  from a `char` field needs its own `char` local for byte compares** (`edrtlDrawRTLInfo` +8).
+  **Globals in an `&`/`|` chain load last operand first** (`NuCameraClipTestExtents`).
+  **`return c ? 2 : 1;` gives `setne; inc`; `(c != 0) + 1` gives `neg; sbb; neg`** (same).
+  **A by-value push of a local built from constants folds to immediates; `t = member; t.x =
+  ..;` keeps the member loads** (`GUIMaker::GUIMaker` +4).
 - **A `?:` call argument the original compiles as duplicated pushes per arm is an if/else of two
   calls** (`FaceResidentManager::LookAt` 80% to 93%). **A `dec eax; je` chain is a `switch`**
   (`Action_SetMessage`). **A long block the original lays out first may be the `else` of the
