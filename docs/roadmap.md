@@ -106,7 +106,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `Creature::UpdateConstraction`), seven raised; the size pointed at the cause in 9 of 14
      (a by-value `VuVec` temporary, a pointer cached across a call, a register-pressure spill);
      a logic fix: `Action_NidhikiGroundedState`'s threshold is `NuTrigTable[12288]`, ours had
-     `[4096]`.
+     `[4096]`. Pass 2 (14 more of 60): five raised (`Action_CreateSplineCreatures` 77% to 96%,
+     `RenderShootable` 65% to 83%), the frame matching in four; about 120 of the 184 untried.
+   - Second pass over 45-65% (25 unnamed): `GUI_GetCreditLine`, `GUI_PredefControls` exact,
+     eight raised (`CreateCheckpointMenu` 57% to 96%, `AISysGetCharacterPathPos` 65% to 96%);
+     two compare fixes in `Action_JumpAttack` (`LevelTime < charge_time`, `LevelTime >
+     quit_time`, as the original).
    - Near-misses with at most 6 real differences that no pass has named: 32 worked, 1 exact
      (`Condition_DidContactDamage`), a logic fix (`fnGUIWindowVAlign` read `ah[0]` for the
      bottom/centre arms, the original `ah[1]`); the rest are the families in item 3.

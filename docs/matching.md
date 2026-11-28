@@ -235,6 +235,18 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`VuVec t; t = b; a = t;` (declare, assign, assign) gives the original's `fld x; fld y; fstp;
+  z, w through memory` hop for a `VuVec` copy; `VuVec t = b;` gives plain dword moves**
+  (`CollideTerrSegmentCache` 70% to 80%). **Block-scoped groups the original doesn't share:
+  move the whole group (`RTLDATA`, `VuMtx`, `trans`) into each block** (`RenderShootable` 65% to
+  83%; moving only the `VuVec` fell to 45%). **A byte local pushed as a dword is an
+  `unsigned char` passed through a matching function type** (`Action_CreateSplineCreatures` 77%
+  to 96%). **`f(x, 1)` / `f(x, 0)` in if/else arms merge into `push 1 / jmp / push 0`; `f(x,
+  cond)` gives `sete`** (`GUI_PredefControls` exact). **A second loop continuing a first's ids
+  over another range has its own counter** (`CreateCheckpointMenu` 57% to 96%). **Compute an
+  argument into a local before the call when the original does** (`AISysGetCharacterPathPos`
+  65% to 96%). **Index `arr[i].field` rather than `g = &arr[i]` when the original's induction
+  pointer sits on a later field** (`ProcessGUIOffSplines` 61% to 86%).
 - **`VuVec x = f();` at the declaration passes `&x` as the hidden return slot; `x = f();` goes
   through a temporary (+0x10)** (`Action_FollowSpline3d`, `Action_VisorakAttackLong`); the
   converse also occurs (`Action_FollowSpline`). **An unnamed `VuVec(float *)` temporary in an
