@@ -2129,6 +2129,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     VuVec *PlayerPos;
     VuVec RayDir;
     VuVec *Normal;
+    VuVec *Vel;
     float ToFi;
     float OrigToFi;
     int CanPickup;
@@ -2190,11 +2191,11 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                 } else {
                     ToFi = LOWTYPECASTTIME;
                 }
-                Normal = &p->Velocity;
-                RayDir.x = ToFi * Normal->x;
-                RayDir.y = ToFi * Normal->y;
-                RayDir.z = ToFi * Normal->z;
-                RayDir.y = ToFi * ToFi * 0.5f * DYNGRAVITY + RayDir.y;
+                Vel = &p->Velocity;
+                RayDir.x = ToFi * Vel->x;
+                RayDir.y = ToFi * Vel->y;
+                RayDir.z = ToFi * Vel->z;
+                RayDir.y = (float)(ToFi * ToFi * 0.5f) * DYNGRAVITY + RayDir.y;
                 p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + ToFi;
                 VU_MAGNITUDE(RayDir, fMag);
                 OrigToFi = fMag;
@@ -2210,44 +2211,43 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                     } else {
                         C = SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, OrigToFi, 2, &Result);
                     }
-                    if (C == NULL) {
-                        if (p->FirstFrame != 0) {
-                            p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + RandomFloat(0.0f, ToFi);
-                            p->FirstFrame = 0;
-                        }
-                    } else if (Result.Embedded != 0 && p->Type >= 0x12) {
-                        p->Sleeping = 1;
-                    } else {
-                        p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + InvMag * OrigToFi * ToFi;
-                        if (Game.LevelTime >= p->NextCollisionTime) {
-                            if (Result.HitNormal.y > FLOORNORMALY) {
+                    if (C != NULL) {
+                        if (Result.Embedded != 0 && p->Type >= 0x12) {
+                            p->Sleeping = 1;
+                        } else {
+                            p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + InvMag * OrigToFi * ToFi;
+                            if (Game.LevelTime >= p->NextCollisionTime) {
                                 Normal = &Result.HitNormal;
-                            } else {
-                                Normal = (VuVec *)&v010;
-                            }
-                            fDot = p->Velocity.z * Normal->z + p->Velocity.y * Normal->y + p->Velocity.x * Normal->x;
-                            if (fDot > 0.0f) {
-                                VU_MAGNITUDE(p->Velocity, Mag);
-                            } else {
-                                VuVecScaleAccum(&p->Velocity, Normal, -((BOUNCEDAMP[p->BounceIndx] + 1.0f) * fDot));
-                                if (p->BounceIndx > 2) {
-                                    p->BounceIndx = 3;
-                                    if (Normal->y > FLOORNORMALY) {
-                                        p->Sleeping = 1;
+                                if (Result.HitNormal.y > FLOORNORMALY) {
+                                    Normal = (VuVec *)&v010;
+                                }
+                                fDot = Vel->z * Normal->z + Vel->y * Normal->y + Vel->x * Normal->x;
+                                if (fDot > 0.0f) {
+                                    VU_MAGNITUDE(*Vel, Mag);
+                                } else {
+                                    VuVecScaleAccum(&p->Velocity, Normal, -((BOUNCEDAMP[p->BounceIndx] + 1.0f) * fDot));
+                                    if (p->BounceIndx > 2) {
+                                        p->BounceIndx = 3;
+                                        if (Normal->y > FLOORNORMALY) {
+                                            p->Sleeping = 1;
+                                        } else {
+                                            VuVecScaleAccum(&p->Velocity, Normal, BOUNCEPUSH);
+                                        }
                                     } else {
-                                        VuVecScaleAccum(&p->Velocity, Normal, BOUNCEPUSH);
+                                        p->BounceIndx = p->BounceIndx + 1;
                                     }
-                                } else {
-                                    p->BounceIndx = p->BounceIndx + 1;
+                                    if (p->Type >= 100) {
+                                        p->Mtx.m[3][1] = OrigToFi * RayDir.y + p->Mtx.m[3][1];
+                                    } else {
+                                        VuVecScaleAccum((VuVec *)&p->Mtx.m[3][0], &RayDir, OrigToFi);
+                                    }
+                                    NormalMove = 0;
                                 }
-                                if (p->Type >= 100) {
-                                    p->Mtx.m[3][1] = OrigToFi * RayDir.y + p->Mtx.m[3][1];
-                                } else {
-                                    VuVecScaleAccum((VuVec *)&p->Mtx.m[3][0], &RayDir, OrigToFi);
-                                }
-                                NormalMove = 0;
                             }
                         }
+                    } else if (p->FirstFrame != 0) {
+                        p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + RandomFloat(0.0f, ToFi);
+                        p->FirstFrame = 0;
                     }
                 }
             }
@@ -2283,11 +2283,11 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             }
             if (p->CanBePicked != 0 && CanPickup != 0 && p->CanPickupTime <= 0.0f &&
                 VuVecDistSqr((VuVec *)&p->Mtx.m[3][0], PlayerPos) < PICKUPDISTSQR) {
-                if (p->Type != 0x6a) {
-                    PickBlock(p);
-                } else {
+                if (p->Type == 0x6a) {
                     SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
                     DestroyDynLegoBlock(p);
+                } else {
+                    PickBlock(p);
                 }
             }
         }

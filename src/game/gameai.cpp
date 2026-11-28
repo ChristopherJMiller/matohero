@@ -1426,7 +1426,7 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
         ai->jumpmode = 0;
     check:
         if (ai->jumpmode == 0) {
-            goto fail;
+            return 0;
         }
     } else {
         obj_cnx = ai->pathinfo.cnx;

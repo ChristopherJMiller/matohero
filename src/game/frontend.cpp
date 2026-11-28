@@ -3733,7 +3733,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             OffX = 0.0f;
             OffY = 0.8f;
         }
-        if (MenuDepth > 0) {
+        if (MenuDepth >= 1) {
             ButtonScale[Width * CursorY + CursorX] = WALLSELECTEDSCALE;
             TheFrontEnd->ForceCamera = 1;
             NuMtxCopy((NUMTX *)&TheFrontEnd->ForceCameraMtx, (NUMTX *)&Centre);
@@ -3771,12 +3771,11 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
     }
     if (Indx == 3) {
         if (TheProfile.GetLocked(2, CursorY, CursorX) == 0) {
-            Name = TheFrontEnd->UnlockableAchieveData[Width * CursorY + CursorX].Name;
+            NuStrCpy(SubInfoText[0], TheFrontEnd->UnlockableAchieveData[Width * CursorY + CursorX].Name);
         } else {
             // STRING: BIONICLE 0x5cad50
-            Name = "LOCKED";
+            NuStrCpy(SubInfoText[0], "LOCKED");
         }
-        NuStrCpy(SubInfoText[0], Name);
         // STRING: BIONICLE 0x5cad40
         sprintf(SubInfoText[1], "Acievement %d", Width * CursorY + 1 + CursorX);
     } else {
@@ -3808,11 +3807,10 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
                 }
             }
             if (Indx == 2 && j > -1) {
-                Name = Game.LevelsAvailable->LevelName[j];
+                NuStrCpy(SubInfoText[1], Game.LevelsAvailable->LevelName[j]);
             } else {
-                Name = " ";
+                NuStrCpy(SubInfoText[1], " ");
             }
-            NuStrCpy(SubInfoText[1], Name);
         }
     }
     if (Current != 0) {
@@ -4096,6 +4094,25 @@ void CShopRoom::RenderPipWindow() {
     }
 }
 
+static __forceinline void ShopMtxCopyInl(NUMTX *dst, NUMTX *src) {
+    dst->_00 = src->_00;
+    dst->_01 = src->_01;
+    dst->_02 = src->_02;
+    dst->_03 = src->_03;
+    dst->_10 = src->_10;
+    dst->_11 = src->_11;
+    dst->_12 = src->_12;
+    dst->_13 = src->_13;
+    dst->_20 = src->_20;
+    dst->_21 = src->_21;
+    dst->_22 = src->_22;
+    dst->_23 = src->_23;
+    dst->_30 = src->_30;
+    dst->_31 = src->_31;
+    dst->_32 = src->_32;
+    dst->_33 = src->_33;
+}
+
 // FUNCTION: BIONICLE 0x4375f0
 void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
     char locname[256];
@@ -4197,42 +4214,12 @@ void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
         BHintWindow->Activate(0);
         UpgradeWindow->Activate(0);
         InitTargetHolder();
-        Centre.m[0][0] = ((float *)&numtx_identity)[0];
-        Centre.m[0][1] = ((float *)&numtx_identity)[1];
-        Centre.m[0][2] = ((float *)&numtx_identity)[2];
-        Centre.m[0][3] = ((float *)&numtx_identity)[3];
-        Centre.m[1][0] = ((float *)&numtx_identity)[4];
-        Centre.m[1][1] = ((float *)&numtx_identity)[5];
-        Centre.m[1][2] = ((float *)&numtx_identity)[6];
-        Centre.m[1][3] = ((float *)&numtx_identity)[7];
-        Centre.m[2][0] = ((float *)&numtx_identity)[8];
-        Centre.m[2][1] = ((float *)&numtx_identity)[9];
-        Centre.m[2][2] = ((float *)&numtx_identity)[10];
-        Centre.m[2][3] = ((float *)&numtx_identity)[11];
-        Centre.m[3][0] = ((float *)&numtx_identity)[12];
-        Centre.m[3][1] = ((float *)&numtx_identity)[13];
-        Centre.m[3][2] = ((float *)&numtx_identity)[14];
-        Centre.m[3][3] = ((float *)&numtx_identity)[15];
+        ShopMtxCopyInl((NUMTX *)&Centre, &numtx_identity);
         Centre.m[3][0] = 0.3f;
         Centre.m[3][1] = 13.6f;
         Centre.m[3][2] = -39.4f;
         Centre.m[3][3] = 1.0f;
-        ShopMtx.m[0][0] = ((float *)&numtx_identity)[0];
-        ShopMtx.m[0][1] = ((float *)&numtx_identity)[1];
-        ShopMtx.m[0][2] = ((float *)&numtx_identity)[2];
-        ShopMtx.m[0][3] = ((float *)&numtx_identity)[3];
-        ShopMtx.m[1][0] = ((float *)&numtx_identity)[4];
-        ShopMtx.m[1][1] = ((float *)&numtx_identity)[5];
-        ShopMtx.m[1][2] = ((float *)&numtx_identity)[6];
-        ShopMtx.m[1][3] = ((float *)&numtx_identity)[7];
-        ShopMtx.m[2][0] = ((float *)&numtx_identity)[8];
-        ShopMtx.m[2][1] = ((float *)&numtx_identity)[9];
-        ShopMtx.m[2][2] = ((float *)&numtx_identity)[10];
-        ShopMtx.m[2][3] = ((float *)&numtx_identity)[11];
-        ShopMtx.m[3][0] = ((float *)&numtx_identity)[12];
-        ShopMtx.m[3][1] = ((float *)&numtx_identity)[13];
-        ShopMtx.m[3][2] = ((float *)&numtx_identity)[14];
-        ShopMtx.m[3][3] = ((float *)&numtx_identity)[15];
+        ShopMtxCopyInl((NUMTX *)&ShopMtx, &numtx_identity);
         NuMtxPreRotateY((NUMTX *)&ShopMtx, 0x8110);
         ShopMtx.m[3][0] = 1.0f;
         ShopMtx.m[3][1] = 13.0f;

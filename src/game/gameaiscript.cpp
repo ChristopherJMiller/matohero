@@ -7043,8 +7043,8 @@ GAMEACT(CreatureSet) {
 GAMEACT(CreateCreatures) {
     int i;
     int j;
-    int min;
-    int max;
+    int min = -1;
+    int max = -1;
     int ntypes;
     int grouped;
     int num_to_create;
@@ -7066,8 +7066,6 @@ GAMEACT(CreateCreatures) {
     int roty;
     NUVEC offset = {0.0f, 0.0f, 0.0f};
 
-    min = -1;
-    max = -1;
     ntypes = 0;
     nlocators = 0;
     *(char *)&creature_set = 0;
