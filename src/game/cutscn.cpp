@@ -2055,9 +2055,9 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     CutSfx *sfx;
     CutSfx *rem;
     float total;
+    float ltotal;
     float elapsed;
     float vol;
-    float fov;
 
     if (bgLoadComplete != 0 && bgProc == NULL) {
         bgLoadComplete = 0;
@@ -2113,9 +2113,9 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     rem = NULL;
     sfx = m_CutSfxList.head;
     while (sfx != NULL) {
-        total = instNuGCutSceneTotalTime(sfx->icut);
+        ltotal = instNuGCutSceneTotalTime(sfx->icut);
         elapsed = instCutSceneTimeElapsed(sfx->icut);
-        if (elapsed >= total) {
+        if (elapsed >= ltotal) {
             rem = sfx;
         } else {
             SetSfxBit_On(sfx->sfxid);
@@ -2138,14 +2138,12 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                 CutCamera.NuCam->nearclip = ((leveldata_s *)DAT_006509e8)->NearPlane;
             }
         }
-        fov = DAT_005fa3d8;
         if (TheProfile.GetPrefWideScreen() != 0) {
-            fov = DAT_005fa3d8 * 0.75f;
             CutCamera.NuCam->aspect = 0.5625f;
-            CutCamera.NuCam->fov = (fov + DAT_005fa3d8) * 0.5f;
+            CutCamera.NuCam->fov = ((float)(DAT_005fa3d8 * 0.75f) + DAT_005fa3d8) * 0.5f;
         } else {
             CutCamera.NuCam->aspect = 0.75f;
-            CutCamera.NuCam->fov = fov;
+            CutCamera.NuCam->fov = DAT_005fa3d8;
         }
         SmartTextSetWidescreen(TheProfile.GetPrefWideScreen());
         if (CutCameraInUseCount == 0) {
@@ -2159,10 +2157,12 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             total = instNuGCutSceneTotalTime(CutCameraScene);
             elapsed = instCutSceneTimeElapsed(CutCameraScene);
             if (elapsed > total - 0.35f) {
-                if (CutCameraScene == NULL || GetAIMessage(AIMESSAGES, "LevelComplete", LEVELCOMPLETEMSG) <= 0.0f) {
+                if (CutCameraScene != NULL && GetAIMessage(AIMESSAGES, "LevelComplete", LEVELCOMPLETEMSG) > 0.0f) {
+                    if (m_FadeoutEndWin != NULL) {
+                        m_FadeoutEndWin->Activate(1);
+                    }
+                } else {
                     FadeOut(1);
-                } else if (m_FadeoutEndWin != NULL) {
-                    m_FadeoutEndWin->Activate(1);
                 }
                 vol = 1.0f < (total - elapsed) * 3.0f ? 1.0f : (total - elapsed) * 3.0f;
             }

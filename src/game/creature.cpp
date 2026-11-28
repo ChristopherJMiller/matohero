@@ -2941,9 +2941,8 @@ void Creature::Render() {
         end = PushVel;
         NuVecNorm((NUVEC *)&end, (NUVEC *)&end);
         end.w = 1.0f;
-        end.x = end.x * 3.0f + start.x;
-        end.y = end.y * 3.0f + start.y;
-        end.z = end.z * 3.0f + start.z;
+        end *= 3.0f;
+        end += start;
         DrawDebugLine(&start, &end, NuRandInt(), 1, 3, 2500.0f);
     }
     if (Game.GenFlags[0x3a] != 0) {
@@ -2952,7 +2951,7 @@ void Creature::Render() {
         VuVec c;
 
         a = GetPos();
-        c = *(VuVec *)TERRCHAR(this).Mtx.m[2] + *(VuVec *)TERRCHAR(this).Mtx.m[2];
+        c = *(VuVec *)TERRCHAR(this).Mtx.m[2] * 2.0f;
         b = GetPos() - c;
         DrawDebugLine(&a, &b, 0x80808080, 1, 3, 2500.0f);
     }
@@ -3897,10 +3896,10 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
     }
     TimeLastHit = Game.LevelTime;
     LastHitFlag = 1;
-    if ((Invulnerable != 0 || InvulnerableOneFrame != 0) && cdata->INVULNERABILITY >= 0 && (char)DamageType >= 0) {
+    if ((Invulnerable != 0 || InvulnerableOneFrame != 0) && cdata->INVULNERABILITY >= 0 && (DamageType & 0x80) == 0) {
         Damage = 0;
     }
-    if (((DamageType & 0x20000) != 0 && m_IsPlayer == 0) || ((DamageType & 0x40000) != 0 && m_IsPlayer != 0) || ((char)DamageType < 0 && cdata->GOLDDAMAGE == 0)) {
+    if (((DamageType & 0x20000) != 0 && m_IsPlayer == 0) || ((DamageType & 0x40000) != 0 && m_IsPlayer != 0) || ((DamageType & 0x80) != 0 && cdata->GOLDDAMAGE == 0)) {
         return 0;
     }
     if ((DamageType & 0x7f) != 0) {
@@ -3913,7 +3912,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
             }
         }
         if (count > 0) {
-            Damage = (int)(mul / (float)count * Damage);
+            Damage = (int)((mul / (float)count) * Damage);
         }
     }
     if (sub != NULL) {
@@ -3921,17 +3920,17 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
     }
     if (Damage > 0) {
         if (Game.LevelTime > NextHitTime) {
-            DamageFlashHits = 0;
             DamageFlashTime = damage_flash_time + Game.LevelTime;
+            DamageFlashHits = 0;
         }
-        GlassAlpha = 0.0f;
         GlassDisabledTime = damage_glass_off_time + Game.LevelTime;
+        GlassAlpha = 0.0f;
         if (m_IsPlayer != 0) {
             DAT_00652cbc->Hurt = 1;
             // STRING: BIONICLE 0x5c8690
             VFX_TriggerByName("PLAYER_HIT", (NUMTX *)&TERRCHAR(this).Mtx);
             PadRumble(jpad[0], 0.05f, 0x2d, 0.05f, 0);
-            *HealthPntr = *HealthPntr - (int)((float)Damage * TheProfile.GetToaStrengthLevel(DAT_00652cbc->CurrentCharacterSlot));
+            *HealthPntr = *HealthPntr - (int)(TheProfile.GetToaStrengthLevel(DAT_00652cbc->CurrentCharacterSlot) * (float)Damage);
             DAT_00652cbc->SetHealth((float)*HealthPntr, 0);
             *HealthPntr = (int)DAT_00652cbc->PlayerHealth;
         } else if (CanDamage != 0) {
@@ -3989,7 +3988,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
                 Health = (int)cdata->RESURECTIONHEALTH;
                 Resurected = 1;
                 if (OnResurrectedEnabled == 0) {
-                    return 0;
+                    return DeadThisFrame;
                 }
                 // STRING: BIONICLE 0x5c8680
                 state = "OnResurrected";

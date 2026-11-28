@@ -897,8 +897,8 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
             VuVec C;
 
             fNum = (float)Area->FrontSpline->NumPoints;
-            Pos = (VuVec *)&Mtx.m[3][0];
             Half = fNum * 0.5f;
+            Pos = (VuVec *)&Mtx.m[3][0];
             K1 = FindBestSplineKVal(Area->FrontSpline, Pos, 0);
             K2 = FindBestSplineKVal(CurrentContextMoveArea->BackSpline, Pos, 0);
             Diff = K2 - K1;

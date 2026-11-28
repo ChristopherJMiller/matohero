@@ -556,7 +556,7 @@ void Help::ProcessHints() {
         if (HintActive == 0) {
             Shop = TheProfile.ToolTips[51];
             if (Shop != 0) {
-                if (TheProfile.LvlsCompSinceShop <= 0 || TheFrontEnd == NULL || CShopRoom::IsShopComplete() != 0) {
+                if (TheProfile.LvlsCompSinceShop <= 0 || TheFrontEnd == NULL || TheFrontEnd->ShopRoom.IsShopComplete() != 0) {
                     Shop = 1000;
                 } else {
                     if (Shop == 1000) {

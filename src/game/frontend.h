@@ -470,7 +470,7 @@ struct CShopRoom {
     void ChangeState(char state);
     int UpdateShopContext();
     static int NumItems[3];
-    static int IsShopComplete();
+    int IsShopComplete();
     CShopRoom();
     ~CShopRoom();
 

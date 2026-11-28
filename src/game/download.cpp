@@ -2934,7 +2934,6 @@ void ToyResidentManager::toyMoveIdle() {
         } else {
             slot = PirakaCharacterIndx;
         }
-        Sfx = PirakaAnimIdle;
         if (slot < 6) {
             switch (chosen) {
             case 0:
@@ -2956,6 +2955,9 @@ void ToyResidentManager::toyMoveIdle() {
                 PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
                 Anim = 0x34;
                 break;
+            default:
+                Sfx = PirakaAnimIdle;
+                break;
             }
         } else if (*(int *)(DAT_0063a2cc + 0x1e8) == 0) {
             // STRING: BIONICLE 0x5c9930
@@ -2964,6 +2966,7 @@ void ToyResidentManager::toyMoveIdle() {
             PirakaAnimIdle = 1;
         } else {
             IdleTimer = 30.0f;
+            Sfx = PirakaAnimIdle;
         }
         RemapAnim(&Anim);
         if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {

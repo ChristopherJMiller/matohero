@@ -4531,12 +4531,12 @@ void CShopRoom::Process(gamepad_s *GamePad) {
     switch ((unsigned char)ShopState) {
     case 7:
         ProcessUpgrades(GamePad);
-    
+        break;
     case 6:
         DAT_00652cbc->BlockFireTimer = DAT_00605970;
         NuMtxCopy((NUMTX *)&TargetH.Mtx0, (NUMTX *)&Centre);
         CTX(ContextArea)->Active = 0;
-        d = Centre.m[3][0] * ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->x + Centre.m[3][1] * ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->y + Centre.m[3][2] * ((VuVec *)((char *)DAT_00652cbc + 0x6d0))->z;
+        d = ((VuVec *)&Centre.m[3][0])->Dot(*(VuVec *)((char *)DAT_00652cbc + 0x6d0));
         CTX(ContextArea)->Backoff = 1;
         if (!(d > 20.0f && d < 40.0f)) {
             if (!EnterShop->active) {
@@ -4610,10 +4610,8 @@ void CShopRoom::Process(gamepad_s *GamePad) {
             }
             HintWindow->Activate(0);
             if (curRow == 2) {
-                i = PendingSelection[2];
-                while (i < 0) {
+                while (PendingSelection[curRow] < 0) {
                     PendingSelection[curRow] += NumItems[curRow];
-                    i = PendingSelection[curRow];
                 }
                 UpgradeAttrib = 0;
                 UpgradeAttrib = FindActiveUpgrade();
@@ -4625,30 +4623,30 @@ void CShopRoom::Process(gamepad_s *GamePad) {
             if (Tint != NULL) {
                 Tint->Activate(1);
             }
-            if (TheProfile.GoodieLocks[curRow][PendingSelection[curRow]] == 0) {
-                ConfirmValue = 1;
-            } else {
+            if (TheProfile.GoodieLocks[curRow][PendingSelection[curRow]] != 0) {
                 BHintWindow->Activate(1);
+            } else {
+                ConfirmValue = 1;
             }
         }
-        if (!GamePad->MenuRight) {
-            if (GamePad->MenuLeft && abs(PendingSelection[curRow] - CurSelection[curRow]) < 5) {
+        if (GamePad->MenuRight) {
+            if (abs(PendingSelection[curRow] - CurSelection[curRow]) < 5) {
                 PlaySfx("SFX_MENUMOVE", NULL);
-                FixItVal[curRow] = 0;
-                PendingSelection[curRow]--;
-                if (PendingSelection[curRow] < 0) {
-                    PendingSelection[curRow] = NumItems[curRow] - 1;
+                FixItVal[curRow] = 1;
+                PendingSelection[curRow]++;
+                if (PendingSelection[curRow] > NumItems[curRow] - 1) {
+                    PendingSelection[curRow] = 0;
                 }
-                UserDir[curRow] = -1;
+                UserDir[curRow] = 1;
             }
-        } else if (abs(PendingSelection[curRow] - CurSelection[curRow]) < 5) {
+        } else if (GamePad->MenuLeft && abs(PendingSelection[curRow] - CurSelection[curRow]) < 5) {
             PlaySfx("SFX_MENUMOVE", NULL);
-            FixItVal[curRow] = 1;
-            PendingSelection[curRow]++;
-            if (NumItems[curRow] - 1 < PendingSelection[curRow]) {
-                PendingSelection[curRow] = 0;
+            FixItVal[curRow] = 0;
+            PendingSelection[curRow]--;
+            if (PendingSelection[curRow] < 0) {
+                PendingSelection[curRow] = NumItems[curRow] - 1;
             }
-            UserDir[curRow] = 1;
+            UserDir[curRow] = -1;
         }
         if (GamePad->MenuUp) {
             if (curRow > 0) {
