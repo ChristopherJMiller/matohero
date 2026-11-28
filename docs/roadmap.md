@@ -68,11 +68,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
 1. **Decided by Chris (2026-11-27):** the three correctness fixes that lowered a score are merged
    (`fnParseBegin` 61.2% to 60.6%, `AIScriptProcess` 43.65% to 43.40%,
    `GetManifoldCapsuleCapsule` 11.7% to 9.8%), and `DrawDebugDraw`'s record structs are padded
-   to the original's offsets (66.4% to 67.1%). Follow-up: with `--also fnParseBegin` the hooked
-   game now stays on the main menu (the scripted keys don't move it; before the fix it
-   overflowed the stack), so our window creation for types 8-10 still differs from the
-   original's somewhere; `AIScriptProcess` and `GetManifoldCapsuleCapsule` hooked render the
-   level (413 calls). Chris left the rest to judgement ("if it assists the speed and quality
+   to the original's offsets (66.4% to 67.1%). All three render the level hooked with `--also`
+   (one early run stayed on the main menu; two reruns, `fnParseBegin` alone and the three
+   together, reached the level, so the scripted keys missed once; a static comparison found
+   our `fnParseBegin` behaviourally identical to the original's, its 60.6% is block placement). Chris left the rest to judgement ("if it assists the speed and quality
    of the project, go for it"):
    - Done: linker-folded call targets now count (`tools/offsetmatch.py`'s `FoldedCallees`): a
      call whose original target the linker folded (/OPT:ICF) counts as identical when our

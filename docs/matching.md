@@ -235,6 +235,9 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A hooked run that stops on the menu once may be the scripted keys missing: rerun before
+  hunting a bug** (`--also fnParseBegin`: stuck once, fine twice; a static comparison of the
+  instruction streams, normalised and sorted, had shown it behaviourally identical).
 - **`for (...; i++, b++)` emits the increments in the header's order** (`GetFreeBullet` 92% to
   exact). **Write `stepsize = ...;` before `t = 0.0f;` where the original stores `t` after the
   first load of the other expression** (`DrawWeaponEffect` 95% to exact). **The PS2's
