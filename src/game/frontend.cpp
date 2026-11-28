@@ -1909,7 +1909,7 @@ int CShopRoom::GetToaName() {
 }
 
 // FUNCTION: BIONICLE 0x433910
-static int FindCutLocator(char *Name, instNUGCUTSCENE *icut) {
+int FindCutLocator(char *Name, instNUGCUTSCENE *icut) {
     int i;
 
     if (Name != NULL && icut != NULL) {
