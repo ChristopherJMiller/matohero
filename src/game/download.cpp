@@ -640,7 +640,7 @@ int WeaponResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, i
 
 /* dst = src * inverse(m): rotation rows and translation (PS2: inline in the wrist link). */
 // FUNCTION: BIONICLE 0x425180
-static void MtxInvTransform(VuMtx *dst, VuMtx *src, VuMtx *m) {
+void MtxInvTransform(VuMtx *dst, VuMtx *src, VuMtx *m) {
     NuVecInvMtxRotate((NUVEC *)&dst->m[0][0], (NUVEC *)&src->m[0][0], (NUMTX *)m);
     NuVecInvMtxRotate((NUVEC *)&dst->m[1][0], (NUVEC *)&src->m[1][0], (NUMTX *)m);
     NuVecInvMtxRotate((NUVEC *)&dst->m[2][0], (NUVEC *)&src->m[2][0], (NUMTX *)m);

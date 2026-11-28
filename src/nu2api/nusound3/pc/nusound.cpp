@@ -589,10 +589,12 @@ void SoundVoiceManagerPC::SetVoiceLoopInfo(int voice_id, int key, int unused, fl
     voices[voice_id].sound_key = key;
     voices[voice_id].fade_start = fade_start;
     voices[voice_id].fade_end = fade_end;
+    int now = PCSoundUpdateClock;
     voices[voice_id].volume_index = volume_index;
+    int hold = NuSound3LoopHoldTime;
     voices[voice_id].unknown_18 = 1;
-    voices[voice_id].clock = PCSoundUpdateClock;
-    voices[voice_id].hold_time = NuSound3LoopHoldTime;
+    voices[voice_id].clock = now;
+    voices[voice_id].hold_time = hold;
 }
 
 /* Finds the loop voice already started for this position and sample (true), else

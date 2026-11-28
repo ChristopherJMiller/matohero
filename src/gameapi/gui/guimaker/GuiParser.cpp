@@ -1293,13 +1293,12 @@ static void fnGUIWindowInclude(NUFPAR *fp) {
 
 // FUNCTION: BIONICLE 0x4c0420
 static void fnGUIDisplay(NUFPAR *fp) {
-    float w;
-    float h;
+    float v[2];
 
-    w = GUIGetInt(fp);
-    h = GUIGetInt(fp);
-    pGUIMaker->SetVirtualDisplaySize(w, h);
-    pGUIMaker->Tokenize(TOK_DISPLAY, 4, &w);
+    v[0] = GUIGetInt(fp);
+    v[1] = GUIGetInt(fp);
+    pGUIMaker->SetVirtualDisplaySize(v[0], v[1]);
+    pGUIMaker->Tokenize(TOK_DISPLAY, 4, v);
 }
 
 /* Creates the object a `Begin` names, adds it to its data bank's list, or for a window to
