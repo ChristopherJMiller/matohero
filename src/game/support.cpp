@@ -470,13 +470,11 @@ float MoveAlongSpline(BIOSPLINE *Spline, float KVal, float MoveDist) {
     int Indx;
     float Frac;
     float Remain;
-    int NumSegs;
 
     Indx = (int)KVal;
     Frac = KVal - (float)Indx;
-    NumSegs = Spline->NumPoints - 1;
-    if (Indx >= 0 && Indx <= NumSegs) {
-        while (MoveDist > 0.0f && Indx <= NumSegs) {
+    if (Indx >= 0 && Indx <= Spline->NumPoints - 1) {
+        while (MoveDist > 0.0f && Indx <= Spline->NumPoints - 1) {
             Remain = (1.0f - Frac) * Spline->SegMag[Indx];
             if (Remain >= MoveDist) {
                 KVal = MoveDist / Spline->SegMag[Indx] + KVal;
@@ -768,19 +766,20 @@ __inline float FabsBits(float f) {
 void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *Range) {
     VuVec Ext;
     VuMtx absmtx;
+    float a01, a02, a11, a12, a21, a22;
 
     absmtx.m[0][0] = FabsBits(wm->m[0][0]);
-    absmtx.m[0][1] = FabsBits(wm->m[0][1]);
-    absmtx.m[0][2] = FabsBits(wm->m[0][2]);
+    a01 = FabsBits(wm->m[0][1]);
+    a02 = FabsBits(wm->m[0][2]);
     absmtx.m[1][0] = FabsBits(wm->m[1][0]);
-    absmtx.m[1][1] = FabsBits(wm->m[1][1]);
-    absmtx.m[1][2] = FabsBits(wm->m[1][2]);
+    a11 = FabsBits(wm->m[1][1]);
+    a12 = FabsBits(wm->m[1][2]);
     absmtx.m[2][0] = FabsBits(wm->m[2][0]);
-    absmtx.m[2][1] = FabsBits(wm->m[2][1]);
-    absmtx.m[2][2] = FabsBits(wm->m[2][2]);
-    Ext.x = absmtx.m[0][0] * Range->x + absmtx.m[1][0] * Range->y + absmtx.m[2][0] * Range->z;
-    Ext.y = absmtx.m[0][1] * Range->x + absmtx.m[1][1] * Range->y + absmtx.m[2][1] * Range->z;
-    Ext.z = absmtx.m[0][2] * Range->x + absmtx.m[1][2] * Range->y + absmtx.m[2][2] * Range->z;
+    a21 = FabsBits(wm->m[2][1]);
+    a22 = FabsBits(wm->m[2][2]);
+    Ext.z = a12 * Range->y + a02 * Range->x + a22 * Range->z;
+    Ext.x = absmtx.m[1][0] * Range->y + absmtx.m[0][0] * Range->x + absmtx.m[2][0] * Range->z;
+    Ext.y = a11 * Range->y + a01 * Range->x + a21 * Range->z;
     wmin->x = wm->m[3][0] - Ext.x;
     wmin->y = wm->m[3][1] - Ext.y;
     wmin->z = wm->m[3][2] - Ext.z;
@@ -937,17 +936,14 @@ void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *lmin, Vu
 
 // FUNCTION: BIONICLE 0x4a5800
 int FindBestSplinePoint(BIOSPLINE *Spline, float KVal, VuVec *Pos, int Linear) {
-    int NumSegs;
-
     if (KVal < 0.0f) {
         KVal = 0.0f;
     }
-    NumSegs = Spline->NumPoints - 1;
-    if (KVal > (float)NumSegs) {
-        KVal = (float)NumSegs - 0.00001f;
+    if (KVal > (float)(Spline->NumPoints - 1)) {
+        KVal = (float)(Spline->NumPoints - 1) - 0.00001f;
     }
     /* Returns whatever the callee leaves in eax. */
-    return ((int (*)(VuVec *, VuVec *, float, int, int))VuVecSplinePointSafe)(Pos, Spline->Points, KVal, NumSegs, Linear);
+    return ((int (*)(VuVec *, VuVec *, float, int, int))VuVecSplinePointSafe)(Pos, Spline->Points, KVal, Spline->NumPoints - 1, Linear);
 }
 
 // FUNCTION: BIONICLE 0x4a58c0
@@ -1023,12 +1019,14 @@ int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints) {
 
 // FUNCTION: BIONICLE 0x4a52b0
 BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, int Simple, float MinMaxY, VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    int NumPoints;
     int NumOriginalPoints;
     BIOSPLINE *Dest;
     int AlreadyClosed;
     int ForceClosed;
-    int NumPoints;
+    int ForceOpen;
     int MemSize;
+    int NumSegs;
     int i;
 
     if (Holder == NULL || Holder->Data == NULL) {
@@ -1040,7 +1038,8 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
     }
     AlreadyClosed = GenSplineAlreadyClosed(Holder, AllPoints);
     ForceClosed = Closed && !AlreadyClosed;
-    if (!Closed && AlreadyClosed) {
+    ForceOpen = !Closed && AlreadyClosed;
+    if (ForceOpen) {
         NumOriginalPoints--;
     }
     NumPoints = NumOriginalPoints;
@@ -1086,10 +1085,14 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
     }
     Dest->Closed = Closed;
     if (!Simple) {
-        for (i = 0; i < Dest->NumPoints - 1; i++) {
-            Dest->SegDir[i].x = Dest->Points[i + 1].x - Dest->Points[i].x;
-            Dest->SegDir[i].y = Dest->Points[i + 1].y - Dest->Points[i].y;
-            Dest->SegDir[i].z = Dest->Points[i + 1].z - Dest->Points[i].z;
+        NumSegs = Dest->NumPoints - 1;
+        for (i = 0; i < NumSegs; i++) {
+            VuVec *p = &Dest->Points[i];
+            VuVec *d = &Dest->SegDir[i];
+
+            d->x = p[1].x - p->x;
+            d->y = p[1].y - p->y;
+            d->z = p[1].z - p->z;
             Dest->SegMagSqr[i] = Dest->SegDir[i].z * Dest->SegDir[i].z + Dest->SegDir[i].y * Dest->SegDir[i].y + Dest->SegDir[i].x * Dest->SegDir[i].x;
             Dest->SegMag[i] = NuFsqrt(Dest->SegMagSqr[i]);
             Dest->SegTan[i].x = -Dest->SegDir[i].z;
@@ -1759,10 +1762,7 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
         SegDir.z = Dest->Points[i + 1].z - Dest->Points[i].z;
         NuVecMin((NUVEC *)&Dest->SegMin[i], (NUVEC *)&Dest->Points[i], (NUVEC *)&Dest->Points[i + 1]);
         NuVecMax((NUVEC *)&Dest->SegMax[i], (NUVEC *)&Dest->Points[i], (NUVEC *)&Dest->Points[i + 1]);
-        if (NumMatchPoints == 0) {
-            NuVecCross((NUVEC *)&Dest->SegTan[i], (NUVEC *)&SegDir, (NUVEC *)&Norm);
-            Dest->SegTan[i].y = 0.0f;
-        } else {
+        if (NumMatchPoints != 0) {
             GenSplineGetPoint(MatchHolder->Data, MatchHolder->Type, 1, i + 1, &C);
             GenSplineGetPoint(MatchHolder->Data, MatchHolder->Type, 1, i, &D);
             AC.x = C.x - Dest->Points[i].x;
@@ -1772,6 +1772,9 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
             BD.y = D.y - Dest->Points[i + 1].y;
             BD.z = D.z - Dest->Points[i + 1].z;
             NuVecCross((NUVEC *)&Dest->SegTan[i], (NUVEC *)&AC, (NUVEC *)&BD);
+        } else {
+            NuVecCross((NUVEC *)&Dest->SegTan[i], (NUVEC *)&SegDir, (NUVEC *)&Norm);
+            Dest->SegTan[i].y = 0.0f;
         }
         NuVecNorm((NUVEC *)&Dest->SegTan[i], (NUVEC *)&Dest->SegTan[i]);
         Dest->SegTan[i].w = 1.0f;
