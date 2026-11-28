@@ -217,6 +217,12 @@ static float VuVecLengthSqr(VuVec *V) {
     return V->x * V->x + V->y * V->y + V->z * V->z;
 }
 
+static __forceinline float VecMagSqrInl(VuVec *V) {
+    float result;
+    result = V->z * V->z + V->x * V->x + V->y * V->y;
+    return result;
+}
+
 // FUNCTION: BIONICLE 0x4a5f80
 void TargetManager::SplashDamage(VuVec &Start, float InnerRadius, float OuterRadius, float RadiusA, float RadiusB, float BaseDamage, int DamageFlags, TargetInfo *Owner) {
     TargetInfo **TargetList;
@@ -557,6 +563,7 @@ int DrawLookPoints;
 
 /* The auto-aim: collects the targets inside the cone of the view matrix Mtx (up to 16) and returns
  * the best one (or, in the look mode, the angle to look up or down by; Priority gets its weight). */
+#define TFL(n) (*(unsigned int *)((char *)TargetList[n] + 0x24))
 // FUNCTION: BIONICLE 0x4a7510
 int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, int SearchMode, float WidthCheck, float Range, float *Priority) {
     TargetInfo **TargetList;
@@ -635,30 +642,29 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
         if (NumValidTargets >= 16) {
             continue;
         }
-        Target = TargetList[i];
-        if (OnlyTargetable && (*(unsigned int *)((char *)Target + 0x24) & 2) == 0) {
+        if (OnlyTargetable && (TFL(i) & 2) == 0) {
             continue;
         }
         if (!JustDraw) {
-            Flags = *(unsigned int *)((char *)Target + 0x24);
-            if (NotAbility && (Flags & 0x200) != 0 && (Flags & 0x20000) == 0) {
+            if (NotAbility && (TFL(i) & 0x200) != 0 && (TFL(i) & 0x20000) == 0) {
                 continue;
             }
-            if (AbilityOnly && (Flags & 0x200) == 0) {
+            if (AbilityOnly && (TFL(i) & 0x200) == 0) {
                 continue;
             }
-            if (NotLego && (Flags & 0x60) != 0) {
+            if (NotLego && (TFL(i) & 0x60) != 0) {
                 continue;
             }
-            if (LegoOnly && (Flags & 0x60) == 0) {
+            if (LegoOnly && (TFL(i) & 0x60) == 0) {
                 continue;
             }
-            if (!SniperOnly && (Flags & 0x400) != 0) {
+            if (!SniperOnly && (TFL(i) & 0x400) != 0) {
                 continue;
             }
-            if (!NotSniper && (Flags & 0x400) == 0) {
+            if (!NotSniper && (TFL(i) & 0x400) == 0) {
                 continue;
             }
+            Flags = TFL(i);
             if ((Flags & 1) == 0 && LockableOnly) {
                 continue;
             }
@@ -891,6 +897,7 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
     VuVec Stop;
     VuVec PAcrossQA;
     VuVec QA;
+    VuVec PQ;
     VuVec PA;
     VuVec Rel;
     VuVec LocalPos;
@@ -934,50 +941,7 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
              Max.x < Target->Min->x || Max.y < Target->Min->y || Max.z < Target->Min->z)) {
             continue;
         }
-        if (Target->RadiusVec == NULL) {
-            Rel.x = Start.x - Target->Mtx->m[3][0];
-            Rel.y = Start.y - Target->Mtx->m[3][1];
-            Rel.z = Start.z - Target->Mtx->m[3][2];
-            if (Target->RadiusYScale > 0.0f) {
-                Rel.y = Rel.y / Target->RadiusYScale;
-            }
-            c = (Rel.z * Rel.z + Rel.x * Rel.x + Rel.y * Rel.y) - Target->RadiusSqr;
-            if (c <= 0.0f) {
-                ToFi = 0.0f;
-                HitId = Target;
-            } else {
-                if (Target->RadiusYScale != 1.0f) {
-                    TempDir = Dir;
-                    if (Target->RadiusYScale > 0.0f) {
-                        TempDir.y = TempDir.y / Target->RadiusYScale;
-                    }
-                    TempDirMag = VuVecLength(&TempDir);
-                    if (TempDirMag != 0.0f) {
-                        b = (TempDir.z * Rel.z + TempDir.x * Rel.x + TempDir.y * Rel.y) / TempDirMag;
-                    } else {
-                        b = -1.0f;
-                    }
-                } else {
-                    TempDirMag = 1.0f;
-                    b = Rel.z * Dir.z + Rel.y * Dir.y + Rel.x * Dir.x;
-                }
-                RootSqr = b * b - c;
-                if (RootSqr >= 0.0f) {
-                    Root = NuFsqrt(RootSqr);
-                    AnsB = -b - Root;
-                    if (AnsB < 0.0f) {
-                        Ans = Root - b;
-                    } else {
-                        Ans = AnsB;
-                    }
-                    Ans = Ans * TempDirMag;
-                    if (Ans >= 0.0f && Ans <= ToFi) {
-                        ToFi = Ans;
-                        HitId = Target;
-                    }
-                }
-            }
-        } else {
+        if (Target->RadiusVec != NULL) {
             NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)Target->Mtx);
             NuVecNorm((NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[0][0]);
             Mtx.m[0][3] = 1.0f;
@@ -1028,6 +992,49 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                 ToFi = TimeIn;
                 HitId = Target;
             }
+        } else {
+            Rel.x = Start.x - Target->Mtx->m[3][0];
+            Rel.y = Start.y - Target->Mtx->m[3][1];
+            Rel.z = Start.z - Target->Mtx->m[3][2];
+            if (Target->RadiusYScale > 0.0f) {
+                Rel.y = Rel.y / Target->RadiusYScale;
+            }
+            c = (Rel.z * Rel.z + Rel.x * Rel.x + Rel.y * Rel.y) - Target->RadiusSqr;
+            if (c <= 0.0f) {
+                ToFi = 0.0f;
+                HitId = Target;
+            } else {
+                if (Target->RadiusYScale != 1.0f) {
+                    TempDir = Dir;
+                    if (Target->RadiusYScale > 0.0f) {
+                        TempDir.y = TempDir.y / Target->RadiusYScale;
+                    }
+                    TempDirMag = VuVecLength(&TempDir);
+                    if (TempDirMag != 0.0f) {
+                        b = (TempDir.z * Rel.z + TempDir.x * Rel.x + TempDir.y * Rel.y) / TempDirMag;
+                    } else {
+                        b = -1.0f;
+                    }
+                } else {
+                    TempDirMag = 1.0f;
+                    b = Rel.z * Dir.z + Rel.y * Dir.y + Rel.x * Dir.x;
+                }
+                RootSqr = b * b - c;
+                if (RootSqr >= 0.0f) {
+                    Root = NuFsqrt(RootSqr);
+                    AnsB = -b - Root;
+                    if (AnsB < 0.0f) {
+                        Ans = Root - b;
+                    } else {
+                        Ans = AnsB;
+                    }
+                    Ans = Ans * TempDirMag;
+                    if (Ans >= 0.0f && Ans <= ToFi) {
+                        ToFi = Ans;
+                        HitId = Target;
+                    }
+                }
+            }
         }
     }
     if (HitId != NULL) {
@@ -1038,8 +1045,8 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
             }
             *SubTargetId = -1;
             BestScaleSqr = 1.0f;
-            PQSqr = (Stop.x - Start.x) * (Stop.x - Start.x) + (Stop.y - Start.y) * (Stop.y - Start.y) +
-                    (Stop.z - Start.z) * (Stop.z - Start.z);
+            PQ = Stop - Start;
+            PQSqr = VecMagSqrInl(&PQ);
             if (PQSqr > 0.01f && HitId->NumSubTargets > 0) {
                 float InvPQSqr = 1.0f / PQSqr;
                 for (i = 0; i < HitId->NumSubTargets; i++) {

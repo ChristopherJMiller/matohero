@@ -204,7 +204,7 @@ void TerrainCharacter::SetRadius(float _Radius, float _ScaleY, float _Radius2D) 
     Radius = _Radius;
     RadiusVec.y = _Radius * _ScaleY;
     RadiusVec.x = _Radius;
-    RadiusVec.z = _Radius;
+    RadiusVec.z = RadiusVec.x;
     RadiusVec.w = 0.0f;
     ro->x = 0.0f;
     ro->z = 0.0f;
@@ -571,18 +571,18 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
 
 // FUNCTION: BIONICLE 0x4a9b20
 void TerrainCharacter::ProcessBegin() {
+    VuVec Delta;
+    VuVec Start;
+    VuVec Down;
     VuVec Point[3];
-    VuVec Norm;
     VuVec AB;
     VuVec BC;
-    VuVec Down;
+    VuVec Norm;
     VuVec Dir;
-    VuVec Start;
-    VuVec Delta;
-    VuMtx *pm0;
+    float ToFi;
     int i;
     int AnyHit;
-    float ToFi;
+    VuMtx *pm0;
     RayResult Result;
     RayResult Result2;
 
@@ -592,7 +592,6 @@ void TerrainCharacter::ProcessBegin() {
     if (MTXPOS(Mtx).x == MTXPOS(Mtx).x) {
         if (ClimbWallMode) {
             AnyHit = 0;
-            ToFi = 0.0f;
             pm0 = &Mtx;
             Down.x = -Upwards.x;
             Down.y = -Upwards.y;
@@ -629,9 +628,7 @@ void TerrainCharacter::ProcessBegin() {
                     }
                 }
             }
-            if (AnyHit == 0) {
-                Norm = V010;
-            } else {
+            if (AnyHit != 0) {
                 AB.x = Point[1].x - Point[0].x;
                 AB.y = Point[1].y - Point[0].y;
                 AB.z = Point[1].z - Point[0].z;
@@ -647,6 +644,8 @@ void TerrainCharacter::ProcessBegin() {
                         DrawDebugLine(&Point[i], &Norm, 0xffff00, 0, 2, 2500.0f);
                     }
                 }
+            } else {
+                Norm = V010;
             }
             NewSeekHalfLife(&Upwards, &Norm, UpSeekSpeed);
             NuVecNorm((NUVEC *)&Upwards, (NUVEC *)&Upwards);
@@ -655,12 +654,12 @@ void TerrainCharacter::ProcessBegin() {
                 DrawDebugLine(&MTXPOS(Mtx), &Upwards, 0xff00, 0, 2, 2500.0f);
                 DrawDebugLine(&MTXPOS(Mtx), &Norm, 0xff0000, 0, 2, 2500.0f);
             }
-        } else if (Upwards.y > 0.99f) {
-            Upwards = V010;
-        } else {
+        } else if (Upwards.y <= 0.99f) {
             NewSeekHalfLife(&Upwards, &V010, UpSeekSpeed);
             NuVecNorm((NUVEC *)&Upwards, (NUVEC *)&Upwards);
             Upwards.w = 1.0f;
+        } else {
+            Upwards = V010;
         }
         if (RequiresHeight && OnGround == 0 && SceneMgr != NULL) {
             Down.x = -Upwards.x;
@@ -669,7 +668,7 @@ void TerrainCharacter::ProcessBegin() {
             ToFi = FloorHeightCast;
             SceneMgr->RayCast(MTXPOS(Mtx), Down, ToFi, 6, NULL);
             Height = ToFi - RadiusOffset.y;
-            if (Height >= 0.0f) {
+            if (!(Height < 0.0f)) {
                 return;
             }
         }
