@@ -4176,6 +4176,7 @@ void edrtlDrawRTLInfo(void) {
     int h;
     int y;
     int n;
+    char an;
     int lines;
     int alt_cnt;
     int alt_ix;
@@ -4319,7 +4320,7 @@ void edrtlDrawRTLInfo(void) {
                 alt_ix++;
             } while (t->prev_id != -1);
             alt_cnt = 0;
-            for (n = t->next_id; n != -1; n = curr_set->rtls[n].next_id) {
+            for (an = t->next_id; an != -1; an = curr_set->rtls[an].next_id) {
                 alt_cnt++;
             }
             // STRING: BIONICLE 0x5db254

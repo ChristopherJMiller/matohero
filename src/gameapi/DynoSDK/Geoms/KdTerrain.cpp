@@ -418,8 +418,8 @@ bool KdTerrain::SphereCast(DynoRay &ray, RayResult &Result, int NumTris, DynoTri
     Result.Embedded = false;
     Result.Errored = false;
     Result.EmbeddedDist = 0.0f;
-    Result.Tofi = ray.Length;
     MinTofi = -ray.Radius;
+    Result.Tofi = ray.Length;
     TriIndex = -1;
     MinSqrDist = FLT_MAX;
     if (Flags & RAY_NOEMBED) {
@@ -445,9 +445,11 @@ bool KdTerrain::SphereCast(DynoRay &ray, RayResult &Result, int NumTris, DynoTri
     }
     if (TriIndex != -1) {
         if (Result.Tofi < 0.0f) {
+            float r = ray.Radius;
+            float rr = -(r * r);
             Result.EmbeddedDist = 0.0f;
             Result.Embedded = true;
-            Result.Tofi = -(ray.Radius * ray.Radius) + MinSqrDist;
+            Result.Tofi = rr + MinSqrDist;
             Result.HitNormal = ray.Origin - Result.HitPoint;
         } else {
             Result.EmbeddedDist = 0.0f;
@@ -455,8 +457,9 @@ bool KdTerrain::SphereCast(DynoRay &ray, RayResult &Result, int NumTris, DynoTri
             VuVec NewPos = ray.Origin + ray.Normal * Result.Tofi;
             TriList[TriIndex].SqrDistance(NewPos, Result.HitPoint);
             Result.HitNormal = NewPos - Result.HitPoint;
-            NuVecNorm((NUVEC *)&Result.HitNormal, (NUVEC *)&Result.HitNormal);
-            Result.HitNormal.w = 1.0f;
+            VuVec *N = &Result.HitNormal;
+            NuVecNorm((NUVEC *)N, (NUVEC *)N);
+            N->w = 1.0f;
         }
         Result.TerrainType = TriList[TriIndex].GetTerrainType();
         Result.FilterType = TriList[TriIndex].GetTerrainFilter();

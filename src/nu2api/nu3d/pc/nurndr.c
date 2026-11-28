@@ -1515,7 +1515,7 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
     } else {
         NuMtxMul(&pc_clip_mtx.m, wm, &vmtx);
     }
-    pcvu_one.f[1] = pcvu_one.f[2] = pcvu_one.f[0] = pcvu_one.f[3] = farclip;
+    pcvu_one.f[0] = pcvu_one.f[1] = pcvu_one.f[2] = pcvu_one.f[3] = farclip;
 
     if (!cpu_sse) {
         src[0].x = min->x;
@@ -1556,7 +1556,7 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
         if (oc[7] & oc[6] & oc[5] & oc[4] & oc[3] & oc[2] & oc[1] & oc[0]) {
             return 0;
         }
-        return ((oc[7] | oc[6] | oc[5] | oc[4] | oc[3] | oc[2] | oc[1] | oc[0]) != 0) + 1;
+        return (oc[7] | oc[6] | oc[5] | oc[4] | oc[3] | oc[2] | oc[1] | oc[0]) ? 2 : 1;
     }
 
     pc_clip_src[0].f[0] = min->x;
@@ -1584,10 +1584,10 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
     pc_clip_src[4].f[3] = min->y;
     pc_clip_src[5].f[3] = max->z;
     NuVecMtxTransformOutcodePC((float *)pc_clip_dst, (float *)pc_clip_src, (float *)&pc_clip_mtx, 8, pc_clip_oc);
-    if (pc_clip_oc[7] & pc_clip_oc[6] & pc_clip_oc[5] & pc_clip_oc[4] & pc_clip_oc[3] & pc_clip_oc[2] & pc_clip_oc[1] & pc_clip_oc[0]) {
+    if (pc_clip_oc[0] & pc_clip_oc[1] & pc_clip_oc[2] & pc_clip_oc[3] & pc_clip_oc[4] & pc_clip_oc[5] & pc_clip_oc[6] & pc_clip_oc[7]) {
         return 0;
     }
-    return ((pc_clip_oc[7] | pc_clip_oc[6] | pc_clip_oc[5] | pc_clip_oc[4] | pc_clip_oc[3] | pc_clip_oc[2] | pc_clip_oc[1] | pc_clip_oc[0]) != 0) + 1;
+    return (pc_clip_oc[0] | pc_clip_oc[1] | pc_clip_oc[2] | pc_clip_oc[3] | pc_clip_oc[4] | pc_clip_oc[5] | pc_clip_oc[6] | pc_clip_oc[7]) ? 2 : 1;
 }
 
 /* The item pool (0x4000 entries, taken from the top), each with 0x1b0 bytes of data (the

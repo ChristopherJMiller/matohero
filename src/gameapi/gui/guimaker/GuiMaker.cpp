@@ -4190,13 +4190,11 @@ GUIMaker::GUIMaker() {
     physicalDisplay.a = 1.0f;
     physicalDisplay.s = 1.0f;
     currentDisplay.ix = 0;
+    t = virtualDisplay;
     t.x = 0.0f;
     t.y = 0.0f;
-    t.w = virtualDisplay.w;
-    t.h = virtualDisplay.h;
     t.a = 1.0f;
     t.s = 1.0f;
-    t.ang = virtualDisplay.ang;
     currentDisplay.Push(t);
     SetVirtualDisplaySize(virtualDisplay.w, virtualDisplay.h);
 
