@@ -101,6 +101,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `barsize`'s slot) are the original's own unset reads; the C4805 in `GUI_DrawGoldModeBar`
      compiles as the original's. The three left are expected: a new C4700 is a lead. Rerun it
      after each batch of merges.
+   - `tools/frames.py` (new 2026-11-28: functions whose prologue frame differs in size from the
+     original's, ranked by unmatched bytes): 166 functions holding 99.6 KB; deltas of ±0x10 (48:
+     a missing or extra 16-byte temporary or PS2 vector local) and ±4 (59: a scalar). A frame
+     pass over its top entries is the next lever for the large functions.
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`
