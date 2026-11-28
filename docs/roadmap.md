@@ -257,7 +257,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      local before the first call) exact; the rest a hoisted parameter load (`ShaderGenWrite*`,
      99.1-99.8%), scheduling, layout, library callee names (`vector::_Insert_n`), and the
      naming-only classes (`CreateObject<GUIAction>`'s folded vtable; three scalar deleting
-     destructors calling the folded `EdClassInterface::~EdClassInterface`).
+     destructors calling the folded `EdClassInterface::~EdClassInterface`). **Small near functions (27 src/game,
+     70-98%):** none moved; all compiler-choice residue (the three `*_ProcessConstraction` at
+     97.5-98.3%: a `jp` into the then-arm's `ret` against the final one, tail-merge layout; the
+     four `*_TauntOpponent` at 89%: register picks; `Action_FollowSpline` 96%: a hoisted
+     `processor` and a shared return slot). Their list is kept (build/scratch/permute-queue-game.txt)
+     as the first queue for the variant search once tools/permute.py scores like reccmp.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
