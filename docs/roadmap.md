@@ -131,6 +131,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      (frames matched: a by-value `SubFwd`, and a `PosCopy` by-value return copying w through an
      integer register). frames.py now counts saved registers: a frame 4 bytes bigger with one
      register fewer saved isn't a difference (`GenWeapon::Render`); 139 functions left.
+   - **The permuter doesn't reach the near band (2026-11-28):** `tools/permute.py` on 11 of the
+     90-100% functions outside src/game (~3,400 variants, ~70 min) found no gain in any. Their
+     residual diffs are stack/temp slot numbering (`fstp [esp+0x14]` against `[esp+0x1c]`), the
+     scheduling of `lea`/`push` before calls, and where `add esp` lands: none are permuter moves,
+     and its own similarity (0.66-0.91 at reccmp's 99%) weights those slots heavily. Don't rerun
+     it on this band; what's missing is a rule for MSVC's slot numbering.
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`
