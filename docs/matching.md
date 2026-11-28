@@ -235,6 +235,18 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A float temporary in a dead parameter's slot with no frame (`(menu, item, buttons)` slider
+  callbacks): `float *val = (float *)&item; *val = ((EDUIITEM_SLIDER *)item)->actval;`**
+  (`cbPtlChangeCutOff`/`On` 75% to exact). **A bit-field compared in a condition gives byte ops;
+  read it into an `int` local first for `movzx eax; and eax, 3`** (`Condition_IsSetAlive` exact).
+  **`fld [1.0]; fst [g]; fstp [p]` in one arm is a shared result local: `v = ...` or `v = 1.0f`,
+  then `p = g = v`** (`GUI_FlashWindow` exact). **`(col >> 8) & 0xff` through an `int col` local
+  gives `sar` and a direct `fild`; the unsigned field gives `movzx` and the unsigned fixup**
+  (`cbEdTintColourMenu` exact). **When the original calls the inner call before pushing the
+  outer call's constants, assign the inner result first, into a dead parameter rather than a
+  new local** (`param = PcInput_GetPadPort(0);`: `GUI_GetChangeToaKey` 77% to 89%). **`lea ecx,
+  [esi+4]` before a tail jump to a destructor means the object is `{ptr; member}`**
+  (0x591960 is `ShaderIncludeFile::Release`).
 - **Parameter order doesn't change which parameters MSVC puts in registers for a `static`
   function** (`SplitFreeBlock`, `AIScriptCheckReferenceScripts`: every order gave the same code;
   `MtxAdd`'s original has all three in registers, ours one on the stack). To tell a `static` from

@@ -249,6 +249,12 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    (`FindCutLocator` exact, not `static`); 34 agreed already; `MtxAdd` (99%), `SplitFreeBlock`,
    `AIScriptCheckReferenceScripts` take a different subset of arguments in registers than ours,
    which parameter order doesn't steer (unsolved).
+   75-80% band (70, ~30 reached): seven exact (`Action_ForcePlayerOpponent`,
+   `Condition_IsSetAlive`, `GUI_FlashWindow`, `cbPtlChangeCutOff`/`On`, `Action_SetCruiseHeight`,
+   `cbEdTintColourMenu`), eight raised; 0x591960 is `ShaderIncludeFile::Release` (it was typed as
+   the allocator's; 78% to 92%). The dead-`item`-slot float temporary of the slider callbacks is
+   solved by `float *val = (float *)&item;` (`cbPtlChangeCutOff`/`On`); the `edgracbSetClumpFade*`
+   pair has the same shape, untried with it.
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
