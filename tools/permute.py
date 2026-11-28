@@ -2,378 +2,306 @@
 """Search source variants of one function for a closer match to the original.
 
   tools/permute.py NuVecRotateX            report the best variant found
+  tools/permute.py Cls::Method             a class member, constructor or destructor
+  tools/permute.py 0x56d8f0                by the marker's address (static functions)
   tools/permute.py NuVecRotateX --apply    also write it into the source file
   tools/permute.py NuVecRotateX --try f    score hand-written bodies from file f instead
                                            (bodies between the braces, separated by
                                            lines of ----)
+  tools/permute.py --list FILE --minutes N batch: each address in FILE (one per line, the
+                                           rest of the line ignored, # comments) for N
+                                           minutes in turn; writes
+                                           build/scratch/permute-results.txt and the best
+                                           bodies to build/scratch/permute-best/<addr>.txt;
+                                           src is not touched
 
-The function is found by name next to its `// FUNCTION: BIONICLE 0x...` marker, or by that
-address (`tools/permute.py 0x56d8f0`) when the name is ambiguous (static functions). Variants are
-written to a scratch directory under build/ (so neither the build nor reccmp sees them) and compiled in batches by
-one cl run each, since Wine startup dominates a compile. The function is compared
-in-process: both versions are disassembled and operands that
-the linker would fill in (relocations in our object, absolute addresses in the original)
-are masked before a sequence match. The best candidate is then confirmed with reccmp.
+Needs build/Bionicle.exe, .pdb, .map and build/obj up to date (tools/build.py): the score of
+a variant is what reccmp would give it. Run it under a memory cap, e.g. (ulimit -v 6000000).
 
-Moves, from what mattered on earlier files (docs/matching.md):
-  * flip the operands of one product `a * b`;
-  * flip a comparison: `a < b` <-> `b > a`, `a == b` <-> `b == a`;
-  * swap two adjacent simple statements in one block that don't touch each other's
-    targets, or two adjacent leading declarations (register allocation and x87 stack
-    order follow source order).
-Search: batches of random one- or two-move neighbours; the best is taken even on a tie,
-to cross plateaus; after a few rounds without a new best it restarts near the best.
+How a variant is scored (tools/permscore.py): the variant's translation unit is compiled the
+way the build does (one cl run per batch of variants), the function cut out of the object,
+its relocations resolved to the addresses the linked exe has for the same symbols, and the
+result compared with the original by reccmp's own ParseAsm, name lookup, SequenceMatcher and
+effective-match code. For the unmodified source the score equals the report's `matching`.
+The ranking is (effective match, ratio, instructions already in place).
+
+Moves (tools/permmoves.py; conservative, skipped where safety can't be told from the text):
+  * flip the operands of one product `a * b`, or a comparison `a < b` <-> `b > a`;
+  * swap two adjacent independent statements or declarations;
+  * swap the arms of an if/else (condition negated);
+  * `if (c) x = a; else x = b;` <-> `x = c ? a : b;`;
+  * split / join a declaration's initialiser; move a declaration to the top of its block
+    or (C++) to its first use;
+  * `x += e` <-> `x = x + e` for scalars; reorder the terms of a sum of products.
+Search: batches of random one- or two-move neighbours; the best is taken even on a tie, to
+cross plateaus; after a few rounds without a new best it restarts near the best.
 """
 import argparse
 import difflib
 import random
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-import capstone
-import pefile
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
-import coffpatch  # noqa: E402
+import permmoves  # noqa: E402
 
 ROOT = build.ROOT
-EXE = ROOT / "orig" / "Bionicle.exe"
-IMAGE_LO, IMAGE_HI = 0x400000, 0x3800000
-TERM = r"[A-Za-z_][\w]*(?:(?:->|\.)[\w]+|\[[^\]]*\])*|\d+(?:\.\d+)?f?"
-PRODUCT = re.compile(rf"({TERM}) \* ({TERM})")
-COMPARE = re.compile(rf"({TERM}) (<=|>=|==|!=|<|>) ({TERM})")
-FLIP = {"<": ">", ">": "<", "<=": ">=", ">=": "<=", "==": "==", "!=": "!="}
-MD = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+SCRATCH = build.BUILD / "scratch"
+
+
+class Func:
+    def __init__(self, src, addr, name, text, b0, b1, signature):
+        self.src, self.addr, self.name, self.text = src, addr, name, text
+        self.b0, self.b1, self.signature = b0, b1, signature
+
+    @property
+    def body(self):
+        return self.text[self.b0:self.b1]
+
+    @property
+    def is_c(self):
+        return self.src.suffix.lower() == ".c"
+
+    @property
+    def baseline_obj(self):
+        return build.BUILD / "obj" / self.src.relative_to(build.SRC).with_suffix(".obj")
 
 
 def find_function(name):
-    """Returns (source, address, name, text, body start, body end) for a function name or
-    marker address."""
+    """The annotated definition of a function name (Cls::Method for members) or marker address."""
     if re.fullmatch(r"0x[0-9a-fA-F]+", name):
-        pat = rf"// FUNCTION: BIONICLE ({re.escape(name)})\n([^\n]*?\b(\w+)\s*\(.*\)\s*\{{)"
+        pat = re.compile(rf"// FUNCTION: BIONICLE {re.escape(name)}\b[^\n]*\n(?P<sig>[^{{;]*)\{{")
+        want = None
     else:
-        pat = rf"// FUNCTION: BIONICLE (0x[0-9a-fA-F]+)\n([^\n]*\b({re.escape(name)})\s*\(.*\)\s*\{{)"
+        pat = re.compile(rf"// FUNCTION: BIONICLE (?P<addr>0x[0-9a-fA-F]+)\n(?P<sig>[^{{;]*\b{re.escape(name)}\s*\([^{{;]*)\{{")
+        want = name
     for src in sorted(build.SRC.rglob("*")):
         if src.suffix.lower() not in (".c", ".cpp"):
             continue
         text = src.read_text()
-        m = re.search(pat, text)
-        if m:
-            body_start = m.end(2)
+        for m in pat.finditer(text):
+            sig = m.group("sig")
+            if sig.count("(") != sig.count(")"):
+                continue
+            body_start = m.end()
             depth, i = 1, body_start
             while depth:
                 depth += {"{": 1, "}": -1}.get(text[i], 0)
                 i += 1
-            return src, int(m.group(1), 16), m.group(3), text, body_start, i - 1
+            addr = int(name if want is None else m.group("addr"), 16)
+            fname = name
+            if want is None:
+                cands = [x for x in re.findall(r"((?:~?\w+::)*~?\w+|operator\s*\S+)\s*\(", sig)
+                         if x not in ("__declspec", "__attribute__")]
+                fname = cands[0] if cands else name
+            return Func(src, addr, fname, text, body_start, i - 1, sig)
     sys.exit(f"{name}: no annotated definition in src/")
 
 
-def original_size(addr):
-    import csv
-    for row in csv.DictReader(open(ROOT / "ghidra" / "export" / "functions.csv")):
-        if int(row["address"], 16) == addr:
-            return int(row["size"])
-    return None
+class Searcher:
+    def __init__(self, func, scorer, tmp):
+        self.f, self.scorer, self.tmp = func, scorer, tmp
+        self.seen = {}  # body -> (sort key or None, ratio, effective)
+        self.gens = permmoves.generators(func.is_c, func.signature)
+        self.cache = {}
 
+    @staticmethod
+    def keyof(res):
+        ratio, eff, same = res
+        return (eff, round(ratio, 6), same)
 
-def original_bytes(addr):
-    pe = pefile.PE(str(EXE), fast_load=True)
-    data = pe.get_memory_mapped_image()[addr - 0x400000:addr - 0x400000 + 0x4000]
-    return data
-
-
-def obj_function(obj, name):
-    """(code bytes, set of relocated byte offsets) for the function's COMDAT section."""
-    data = obj.read_bytes()
-    nsect = struct.unpack_from("<H", data, 2)[0]
-    opt = struct.unpack_from("<H", data, 16)[0]
-    for _, sym, value, section, _ in coffpatch.symbols(data):
-        if section > 0 and (sym == "_" + name or sym == name or sym.startswith(f"?{name}@")):
-            hdr = 20 + opt + (section - 1) * 40
-            size, ptr, rptr = struct.unpack_from("<III", data, hdr + 16)[0], *struct.unpack_from("<II", data, hdr + 20)
-            nrel = struct.unpack_from("<H", data, hdr + 32)[0]
-            code = data[ptr + value:ptr + size]
-            relocs = set()
-            for r in range(nrel):
-                off = struct.unpack_from("<I", data, rptr + r * 10)[0] - value
-                relocs.update(range(off, off + 4))
-            return code, relocs
-    return None, None
-
-
-def norm_ours(code, relocs):
-    out = []
-    for insn in MD.disasm(code, 0):
-        text = f"{insn.mnemonic} {insn.op_str}"
-        if any(o in relocs for o in range(insn.address, insn.address + insn.size)):
-            text = re.sub(r"0x[0-9a-f]+", "R", text)
-        out.append(text)
-        if insn.mnemonic == "ret" and insn.address + insn.size >= len(code):
-            break
-    return out
-
-
-def norm_orig(code, addr, length):
-    out = []
-    for insn in MD.disasm(code[:length], addr):
-        text = f"{insn.mnemonic} {insn.op_str}"
-        if insn.mnemonic in ("call", "jmp") and insn.op_str.startswith("0x") and insn.size == 5:
-            text = f"{insn.mnemonic} R"
-        else:
-            text = re.sub(r"0x[0-9a-f]{6,}", lambda m: "R" if IMAGE_LO <= int(m.group(0), 16) < IMAGE_HI else m.group(0), text)
-        out.append(text)
-    return out
-
-
-def relative_jumps(lines):
-    # Short/near jumps inside the function: compare by shape, not absolute target.
-    return [re.sub(r"^(j\w+) 0x[0-9a-f]+$", r"\1 L", l) for l in lines]
-
-
-def score(ours, orig):
-    """Sequence similarity, plus a small bonus for instructions already in the same
-    position (separates variants the ratio alone rates equal). 1.0 means identical."""
-    a, b = relative_jumps(ours), relative_jumps(orig)
-    ratio = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
-    same = sum(1 for x, y in zip(a, b) if x == y) / max(len(a), len(b), 1)
-    return 0.98 * ratio + 0.02 * same
-
-
-def swap_product(m):
-    return f"{m.group(2)} * {m.group(1)}"
-
-
-def swap_compare(m):
-    return f"{m.group(3)} {FLIP[m.group(2)]} {m.group(1)}"
-
-
-DECL = re.compile(r"^    [A-Za-z_][\w ]*[\w*] \**(\w+)(\[\w*\])?( = (.*))?;$")
-
-
-def declarations(body):
-    """Leading declarations at the top of the body that can be reordered freely: plain
-    ones, and initialized ones whose initializer doesn't use another of them."""
-    lines = body.split("\n")
-    idx, names, inits = [], [], []
-    for i, line in enumerate(lines):
-        m = DECL.match(line)
-        if m:
-            idx.append(i)
-            names.append(m.group(1))
-            inits.append(m.group(4) or "")
-        elif line.strip() and idx:
-            break
-    for init in inits:
-        # A name after -> or . is a member, not one of these locals.
-        if any(re.search(rf"(?<![\w>.]){n}\b", init) for n in names):
-            return lines, []
-    return lines, idx
-
-
-STMT = re.compile(r"^(\s+)([^;{}()=!<>]*?[\w\]])\s*(=|\+=|-=|\*=|/=)\s*([^;]+);$")
-
-
-class Model:
-    """A function body as lines, with the moves the search can make: flip one product or
-    comparison (tracked per original line), or swap two adjacent statements or leading
-    declarations that don't touch each other's targets."""
-
-    def __init__(self, body):
-        self.lines = body.split("\n")
-        self.prods = [list(PRODUCT.finditer(l)) for l in self.lines]
-        self.comps = [list(COMPARE.finditer(l)) for l in self.lines]
-        _, decl = declarations(body)
-        self.decl = set(decl)
-        self.stmt = {}
-        for i, line in enumerate(self.lines):
-            m = STMT.match(line)
-            if m and i not in self.decl and not line.strip().startswith(("return", "if", "for", "while")):
-                self.stmt[i] = (m.group(1), m.group(2).strip())
-        self.flippable = [(i, "p", k) for i, ms in enumerate(self.prods) for k in range(len(ms))]
-        self.flippable += [(i, "c", k) for i, ms in enumerate(self.comps) for k in range(len(ms))]
-
-    def initial(self):
-        return (frozenset(), tuple(range(len(self.lines))))
-
-    def render(self, state):
-        flips, order = state
-        out = []
-        for i in order:
-            line = self.lines[i]
-            for kind, matches, swap in (("p", self.prods[i], swap_product), ("c", self.comps[i], swap_compare)):
-                for k in sorted((k for (j, t, k) in flips if j == i and t == kind), reverse=True):
-                    m = matches[k]
-                    line = line[:m.start()] + swap(m) + line[m.end():]
-            out.append(line)
-        return "\n".join(out)
-
-    def swappable(self, a, b):
-        """Adjacent lines a, b (original indices) may trade places."""
-        if a in self.decl and b in self.decl:
-            return True
-        if a in self.stmt and b in self.stmt and self.stmt[a][0] == self.stmt[b][0]:
-            la, lb = self.stmt[a][1], self.stmt[b][1]
-
-            def uses(target, line):
-                return re.search(rf"(?<![\w>.]){re.escape(target)}(?![\w])", line)
-
-            return la != lb and not uses(la, self.lines[b]) and not uses(lb, self.lines[a])
-        return False
-
-    def moves(self, state):
-        flips, order = state
-        out = [("flip", f) for f in self.flippable]
-        out += [("swap", j) for j in range(len(order) - 1) if self.swappable(order[j], order[j + 1])]
-        return out
-
-    def apply(self, state, move):
-        flips, order = state
-        if move[0] == "flip":
-            return (flips ^ {move[1]}, order)
-        j = move[1]
-        o = list(order)
-        o[j], o[j + 1] = o[j + 1], o[j]
-        return (flips, tuple(o))
-
-    def random_step(self, state, rng, n=1):
-        for _ in range(n):
-            ms = self.moves(state)
-            if not ms:
+    def evaluate_many(self, bodies, deadline=None):
+        f = self.f
+        new = [b for b in dict.fromkeys(bodies) if b not in self.seen]
+        for i in range(0, len(new), 24):
+            if deadline and time.time() > deadline:
                 break
-            state = self.apply(state, rng.choice(ms))
-        return state
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("function")
-    ap.add_argument("--apply", action="store_true", help="write the best variant into the source")
-    ap.add_argument("--budget", type=int, default=300, help="max variants to compile")
-    ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--time", type=int, default=900, help="wall-clock limit in seconds")
-    ap.add_argument("--try", dest="try_file", type=Path, help="score the bodies in this file")
-    args = ap.parse_args()
-    rng = random.Random(args.seed)
-
-    src, addr, args.function, text, b0, b1 = find_function(args.function)
-    body = text[b0:b1]
-    orig_code = original_bytes(addr)
-    size = original_size(addr)
-    tmp = Path(tempfile.mkdtemp(dir=build.BUILD))
-    seen = {}
-    orig_norm = norm_orig(orig_code, addr, size) if size else None
-    written = []
-
-    def evaluate_many(candidates):
-        """Score candidates (bodies), compiling the new ones in one batch."""
-        nonlocal orig_norm
-        new = [c for c in dict.fromkeys(candidates) if c not in seen]
-        for i in range(0, len(new), 40):
-            chunk = new[i:i + 40]
+            chunk = new[i:i + 24]
             paths = []
             for j, cand in enumerate(chunk):
-                path = tmp / "src" / f"permvar_{j}{src.suffix}"
+                path = self.tmp / "src" / f"permvar_{j}{f.src.suffix}"
                 path.parent.mkdir(exist_ok=True)
-                path.write_text(text[:b0] + cand + text[b1:])
+                path.write_text(f.text[:f.b0] + cand + f.text[f.b1:])
                 paths.append(path)
-                if path not in written:
-                    written.append(path)
-            build.compile_many(paths, tmp, extra_includes=[src.parent], project=build.project_of(src))
+            build.compile_many(paths, self.tmp, extra_includes=[f.src.parent], project=build.project_of(f.src))
             for path, cand in zip(paths, chunk):
-                obj = tmp / (path.stem + ".obj")
-                code, relocs = obj_function(obj, args.function) if obj.exists() else (None, None)
-                if code is None:
-                    seen[cand] = -1.0
-                    continue
-                ours = norm_ours(code, relocs)
-                if orig_norm is None:
-                    orig_norm = norm_orig(orig_code, addr, len(code) + 16)
-                seen[cand] = score(ours, orig_norm)
-                obj.unlink()
-        return [seen[c] for c in candidates]
+                obj = self.tmp / (path.stem + ".obj")
+                res = self.scorer.score_obj(obj) if obj.exists() else None
+                self.seen[cand] = (self.keyof(res), res[0], res[1]) if res else (None, -1.0, False)
+                obj.unlink(missing_ok=True)
+                path.unlink(missing_ok=True)
+        return [self.seen.get(b, (None, -1.0, False)) for b in bodies]
 
-    def evaluate(candidate):
-        return evaluate_many([candidate])[0]
+    def neighbours(self, body):
+        if body not in self.cache:
+            res = []
+            for name, g in self.gens:
+                try:
+                    res += [(name, b) for b in g(body) if b != body]
+                except Exception as e:  # a move bug must not end a long run
+                    print(f"  (move {name} failed: {e})")
+            self.cache[body] = res
+        return self.cache[body]
 
-    if args.try_file:
-        bodies = [b.strip("\n") for b in re.split(r"(?m)^----$", args.try_file.read_text())]
-        bodies = ["\n" + b + "\n" for b in bodies if b.strip()]
-        try:
-            scores = evaluate_many([body] + bodies)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
-        print(f"{args.function} @ {addr:#x}: current source {scores[0]:.4f}")
-        for i, (b, sc) in enumerate(zip(bodies, scores[1:])):
-            print(f"  variant {i}: {sc:.4f}" + ("  (doesn't compile)" if sc < 0 else ""))
-        return 0
+    def step(self, body, rng, n=1):
+        for _ in range(n):
+            ns = self.neighbours(body)
+            if not ns:
+                break
+            # pick a move kind first, so rare kinds get tried as often as the common flips
+            kind = rng.choice(sorted({k for k, _ in ns}))
+            body = rng.choice([b for k, b in ns if k == kind])
+        return body
 
-    model = Model(body)
-    try:
-        cur = model.initial()
-        cur_score = evaluate(model.render(cur))
-        best, best_score = cur, cur_score
-        nmoves = len(model.moves(cur))
-        print(f"{args.function} @ {addr:#x}: baseline {best_score:.4f}; "
-              f"{len(model.flippable)} flippable, {nmoves} moves from the start")
-        stale = 0
-        empty = 0
-        deadline = time.time() + args.time
-        while len(seen) < args.budget and best_score < 1.0 and nmoves and time.time() < deadline:
-            # A batch of random neighbours (one or two moves each), compiled together.
+    def run(self, seconds, budget, seed):
+        rng = random.Random(seed)
+        f = self.f
+        deadline = time.time() + seconds
+        body = f.body
+        base = self.evaluate_many([body])[0]
+        if base[0] is None:
+            print(f"{f.name} @ {f.addr:#x}: the unmodified source didn't compile or the function isn't in the object")
+            return base, body, base, 0
+        best, best_val = body, base
+        cur, cur_val = body, base
+        print(f"{f.name} @ {f.addr:#x}: baseline {base[1]:.4f}{' (effective)' if base[2] and base[1] < 1 else ''}; "
+              f"{len(self.neighbours(body))} moves from the start", flush=True)
+        stale = empty = 0
+        while len(self.seen) < budget and best_val[1] < 1.0 and time.time() < deadline:
             batch = []
             for _ in range(24):
-                st = model.random_step(cur, rng, 1 if rng.random() < 0.7 else 2)
-                if model.render(st) not in seen:
-                    batch.append(st)
+                b = self.step(cur, rng, 1 if rng.random() < 0.7 else 2)
+                if b not in self.seen and b not in batch:
+                    batch.append(b)
             if not batch:
-                # Everything near here was tried; after enough misses the space is exhausted.
                 empty += 1
                 if empty >= 20:
                     print("  search space exhausted")
                     break
-                cur = model.random_step(best, rng, 3)
+                cur = self.step(best, rng, 3)
                 continue
             empty = 0
-            scores = evaluate_many([model.render(st) for st in batch])
-            k = max(range(len(batch)), key=lambda i: scores[i])
-            if scores[k] > best_score:
-                best, best_score = batch[k], scores[k]
-                stale = 0
-                print(f"  {best_score:.4f} after {len(seen)} variants")
-            else:
+            vals = self.evaluate_many(batch, deadline)
+            ok = [(v, b) for v, b in zip(vals, batch) if v[0] is not None]
+            if not ok:
                 stale += 1
-            if scores[k] >= cur_score:
-                cur, cur_score = batch[k], scores[k]  # ties accepted: crosses plateaus
+            else:
+                v, b = max(ok, key=lambda t: t[0][0])
+                if v[0] > best_val[0]:
+                    best, best_val = b, v
+                    stale = 0
+                    print(f"  {v[1]:.4f}{' effective' if v[2] and v[1] < 1 else ''} after {len(self.seen)} variants",
+                          flush=True)
+                else:
+                    stale += 1
+                if v[0] >= cur_val[0]:
+                    cur, cur_val = b, v  # ties accepted: crosses plateaus
             if stale >= 4:
-                cur = model.random_step(best, rng, 3)  # restart near the best with a kick
-                cur_score = evaluate(model.render(cur))
+                cur = self.step(best, rng, 3)
+                cur_val = self.evaluate_many([cur])[0]
+                if cur_val[0] is None:
+                    cur, cur_val = best, best_val
                 stale = 0
-        best_body = model.render(best)
-        print(f"best {best_score:.4f} after {len(seen)} variants")
-        if best_body != body:
-            diff = difflib.unified_diff(body.splitlines(), best_body.splitlines(), lineterm="", n=0)
-            print("\n".join(list(diff)[2:]))
-    finally:
-        for path in written:
-            path.unlink(missing_ok=True)
+        print(f"best {best_val[1]:.4f} after {len(self.seen)} variants (baseline {base[1]:.4f})", flush=True)
+        return base, best, best_val, len(self.seen)
 
+
+def make_scorer(func):
+    import permscore
+    s = permscore.Scorer(func.addr)
+    ok = s.set_baseline(func.baseline_obj) if func.baseline_obj.exists() else False
+    if not ok:
+        print(f"warning: {func.baseline_obj.relative_to(ROOT)} is missing or differs from the linked exe "
+              f"for this function; run tools/build.py first (scores may be off)", file=sys.stderr)
+    return s
+
+
+def search_one(func, seconds, budget, seed):
+    tmp = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="permute-"))
+    try:
+        return Searcher(func, make_scorer(func), tmp).run(seconds, budget, seed)
+    finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    if args.apply and best_body != body:
-        src.write_text(text[:b0] + best_body + text[b1:])
-        print(f"applied to {src.relative_to(ROOT)}; confirming with reccmp...")
+
+def show_diff(old, new):
+    diff = difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=0)
+    print("\n".join(list(diff)[2:]), flush=True)
+
+
+def batch(list_file, minutes, seed):
+    out = SCRATCH / "permute-results.txt"
+    bestdir = SCRATCH / "permute-best"
+    bestdir.mkdir(parents=True, exist_ok=True)
+    addrs = []
+    for line in Path(list_file).read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if line:
+            addrs.append(line.split()[0])
+    with open(out, "a") as fh:
+        fh.write("# address name before best body (variants)\n")
+        for k, a in enumerate(addrs):
+            func = find_function(a)
+            base, best_body, best_val, n = search_one(func, minutes * 60, 10**9, seed + k)
+            path = bestdir / f"{func.addr:#x}.txt"
+            path.write_text(best_body)
+            show_diff(func.body, best_body)
+            fh.write(f"{func.addr:#x} {func.name} {base[1]:.4f} {best_val[1]:.4f} {path.relative_to(ROOT)} ({n} variants)\n")
+            fh.flush()
+    print(f"results in {out.relative_to(ROOT)}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("function", nargs="?")
+    ap.add_argument("--apply", action="store_true", help="write the best variant into the source")
+    ap.add_argument("--budget", type=int, default=400, help="max variants to compile")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--time", type=int, default=900, help="wall-clock limit in seconds")
+    ap.add_argument("--try", dest="try_file", type=Path, help="score the bodies in this file")
+    ap.add_argument("--list", type=Path, help="batch: file of function addresses")
+    ap.add_argument("--minutes", type=float, default=10, help="batch: minutes per function")
+    args = ap.parse_args()
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    if args.list:
+        batch(args.list, args.minutes, args.seed)
+        return 0
+    if not args.function:
+        ap.error("a function or --list is required")
+
+    func = find_function(args.function)
+    if args.try_file:
+        bodies = [b.strip("\n") for b in re.split(r"(?m)^----$", args.try_file.read_text())]
+        bodies = ["\n" + b + "\n" for b in bodies if b.strip()]
+        tmp = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="permute-"))
+        try:
+            vals = Searcher(func, make_scorer(func), tmp).evaluate_many([func.body] + bodies)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        print(f"{func.name} @ {func.addr:#x}: current source {vals[0][1]:.4f}")
+        for i, v in enumerate(vals[1:]):
+            print(f"  variant {i}: {v[1]:.4f}" + ("  (effective)" if v[2] and v[1] < 1 else "")
+                  + ("  (doesn't compile)" if v[0] is None else ""))
+        return 0
+
+    base, best_body, best_val, n = search_one(func, args.time, args.budget, args.seed)
+    if best_body != func.body:
+        show_diff(func.body, best_body)
+    if args.apply and best_body != func.body:
+        func.src.write_text(func.text[:func.b0] + best_body + func.text[func.b1:])
+        print(f"applied to {func.src.relative_to(ROOT)}; confirming with reccmp...")
         subprocess.run([str(ROOT / "tools" / "build.py")], check=True, capture_output=True)
         out = subprocess.run([str(ROOT / "tools" / "reccmp"), "reccmp", "--target", "BIONICLE"],
                              capture_output=True, text=True).stdout
         for line in out.splitlines():
-            if f"({addr:#x})" in line:
+            if f"({func.addr:#x})" in line:
                 print(re.sub(r"\x1b\[[0-9;]*m", "", line).strip())
 
 
