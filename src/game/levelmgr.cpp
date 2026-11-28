@@ -1374,15 +1374,16 @@ int GetCheckpointInitialMasks(int Indx) {
     int i;
 
     if (DAT_0064dc44 != NULL) {
-        if (GF(5) == 0 && GF(0x78) == 0) {
-            for (i = 0; i < 48; i++) {
-                if (TheProfile.LevelsCompleted[i] != 0) {
-                    return 63;
-                }
+        if (GF(5) != 0 || GF(0x78) != 0) {
+            return 63;
+        }
+        for (i = 0; i < 48; i++) {
+            if (TheProfile.LevelsCompleted[i] != 0) {
+                return 63;
             }
-            if (TheProfile.LevelCompletePending == 0 || TheProfile.LevelCompletePendingState == 0) {
-                return 1;
-            }
+        }
+        if (TheProfile.LevelCompletePending == 0 || TheProfile.LevelCompletePendingState == 0) {
+            return 1;
         }
         return 63;
     }

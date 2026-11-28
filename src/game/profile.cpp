@@ -94,13 +94,13 @@ int __stdcall Profile::UpdateState(LOCKITEM *LockItem) {
     for (i = 0; i < LockItem->NumRequirementsNeeded; i++) {
         if (LockItem->Requirements[i] == 0) {
             LockItem->Locked = 1;
-            return 0;
+            break;
         }
     }
-    if (OldLocked == 0) {
-        return 0;
+    if (LockItem->Locked == 0 && OldLocked != 0) {
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x499f90

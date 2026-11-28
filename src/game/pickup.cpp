@@ -1184,8 +1184,10 @@ static void VuVecRotate(VuVec *Dest, VuVec *V, VuMtx *M) {
     float x, y, z;
 
     x = M->m[2][0] * V->z + M->m[1][0] * V->y + V->x * M->m[0][0];
-    y = M->m[2][1] * V->z + V->x * M->m[0][1] + M->m[1][1] * V->y;
-    z = M->m[2][2] * V->z + V->x * M->m[0][2] + M->m[1][2] * V->y;
+    y = M->m[2][1] * V->z + V->x * M->m[0][1];
+    y = y + M->m[1][1] * V->y;
+    z = M->m[2][2] * V->z + V->x * M->m[0][2];
+    z = z + M->m[1][2] * V->y;
     Dest->z = z;
     Dest->x = x;
     Dest->y = y;

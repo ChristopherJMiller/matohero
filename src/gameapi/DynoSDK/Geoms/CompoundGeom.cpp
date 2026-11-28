@@ -138,9 +138,9 @@ void InertiaParallelAxis(VuMtx &I, float Mass, VuVec &Offset) {
     I.m[0][0] += (Offset.y * Offset.y + Offset.z * Offset.z) * Mass;
     I.m[1][1] += (Offset.x * Offset.x + Offset.z * Offset.z) * Mass;
     I.m[2][2] += (Offset.x * Offset.x + Offset.y * Offset.y) * Mass;
-    I.m[0][1] += Offset.y * Offset.x * Mass;
-    I.m[0][2] += Offset.x * Offset.z * Mass;
-    I.m[1][2] += Offset.y * Offset.z * Mass;
+    I.m[0][1] += (Offset.y * Offset.x) * Mass;
+    I.m[0][2] += (Offset.x * Offset.z) * Mass;
+    I.m[1][2] += (Offset.y * Offset.z) * Mass;
     I.m[1][0] = I.m[0][1];
     I.m[2][0] = I.m[0][2];
     I.m[2][1] = I.m[1][2];
