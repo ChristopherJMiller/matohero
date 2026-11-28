@@ -503,12 +503,12 @@ void EdClass::Serialise(EdStream &Stream) {
     EdRef *Ref;
     int Count;
     int i;
-    int Version;
 
     // STRING: BIONICLE 0x5dc060
     if (Stream.BeginBlock("Class")) {
         Stream.SerialiseString(&Name);
         if (Stream.Version == 0) {
+            int Version;
             Stream.Serialise(Version);
         }
         if (Stream.Direction == 2) {

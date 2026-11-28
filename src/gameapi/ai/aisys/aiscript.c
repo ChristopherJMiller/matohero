@@ -573,27 +573,27 @@ static NUFPAR *AIScriptOpenFile(void *pakfile, char *name, char *path) {
     int size;
     NUFPAR *fp;
 
+    fp = NULL;
     NuStrCpy(scriptname, name);
     // STRING: BIONICLE 0x5dac18
     c = NuStrIStr(scriptname, ".scp");
-    if (c == NULL) {
-        return NULL;
-    }
-    *c = 0;
-    // STRING: BIONICLE 0x5dac10
-    sprintf(tbuf, "%s\\%s", path, name);
-    if (pakfile != NULL) {
-        hndl = NuFilePakGetItem(pakfile, name);
-        if (hndl != 0) {
-            NuFilePakGetItemInfo(pakfile, hndl, &addr, &size);
-            fh = NuMemFileOpen(addr, size, 0);
-            if (fh != 0) {
-                fp = NuFParOpen(fh);
-                return fp;
+    if (c != NULL) {
+        *c = 0;
+        // STRING: BIONICLE 0x5dac10
+        sprintf(tbuf, "%s\\%s", path, name);
+        if (pakfile != NULL) {
+            hndl = NuFilePakGetItem(pakfile, name);
+            if (hndl != 0) {
+                NuFilePakGetItemInfo(pakfile, hndl, &addr, &size);
+                fh = NuMemFileOpen(addr, size, 0);
+                if (fh != 0) {
+                    return NuFParOpen(fh);
+                }
             }
         }
+        fp = NuFParCreate(tbuf);
     }
-    return NuFParCreate(tbuf);
+    return fp;
 }
 
 // FUNCTION: BIONICLE 0x4d16a0
