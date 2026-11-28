@@ -235,6 +235,15 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A local copy of a parameter (`which = (int)param`) blocks reuse of its dead slot; writing the
+  parameter at every use frees it** (`GUI_DrawCannister` 72% to exact). The converse when a global
+  is tested first: a copy at the top (`EDUIITEM *it = item;`) lets an inlined helper's temporary
+  reuse the slot (`edptlChangeRepeatBox` 72% to exact, with a float local `v = it->actval` for its
+  two stores). **Test an array element in the loop and take its address in the body:
+  `for (i = 0; Defs[i].names != NULL; i++) { def = &Defs[i]; ... }`** (`GetLocatorGroupId`,
+  `if (Colliders[i].Active) { c = &Colliders[i]; ...}`: `UpdateColliders`, both exact).
+  **`Range = lmax - lmin;` then `Range.x *= 0.5f` per axis subtracts all before scaling**
+  (`VuVecWorldSpaceExtents` 70% to exact).
 - **A float temporary in a dead parameter's slot with no frame (`(menu, item, buttons)` slider
   callbacks): `float *val = (float *)&item; *val = ((EDUIITEM_SLIDER *)item)->actval;`**
   (`cbPtlChangeCutOff`/`On` 75% to exact). **A bit-field compared in a condition gives byte ops;

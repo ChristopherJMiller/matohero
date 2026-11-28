@@ -255,6 +255,11 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    the allocator's; 78% to 92%). The dead-`item`-slot float temporary of the slider callbacks is
    solved by `float *val = (float *)&item;` (`cbPtlChangeCutOff`/`On`); the `edgracbSetClumpFade*`
    pair has the same shape, untried with it.
+   70-75% band (68, ~30 reached): six exact (`cbEdWeaponSelect`, `Creature::UpdateColliders`,
+   `AiLocatorGroupSys::GetLocatorGroupId`, `VuVecWorldSpaceExtents`, `GUI_DrawCannister`,
+   `edptlChangeRepeatBox`); the rest are the known families, plus the Dyno pool `new`
+   (`CreateBox`/`CreateSphere`/`CreateEllipseY` ~70%: the original keeps the free-list head and
+   the result both in eax).
 4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
    left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
    `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
