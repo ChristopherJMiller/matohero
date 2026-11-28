@@ -651,13 +651,21 @@ exact; `tools/permute.py` automates some of them.
   `!(len < Tolerance)`; `len >= Tolerance` gives `test ah, 1; jne`** (`BezierLineLength`).
   **`AIPACKET **oaip = &ai->opponent->ai;` before an if/else gives the original's single field
   address computation** (`Action_CircleOpponent` 91% to 93%).
-- **Stack slots of spilled or address-taken locals (/O2): grouped by size class (1, 2, 4, 8, 12,
-  16, 24 bytes), and within a class ascending by the first read or address-take in code order
-  (call arguments push right to left, so the right-most argument's variable is read first).
-  Declaration order, use counts, loop weight and last use don't matter, and a store alone
-  doesn't count.** To move a slot, change which local the code touches first. Floats read both
-  by `fld` and as a pushed dword break the order (unsolved). `UpdateTotalPtls`' original
-  follows the rule, ours doesn't, and no rewrite tried moved it.
+- **Stack slots (/O2; refined 2026-11-28 by experiments, build/scratch/slotrule-research/):
+  address-taken locals, spilled locals and compiler temporaries (the `fild`/`fistp` temp, float
+  locals) are numbered in one pass from the lowest address up, sorted by (1) size class
+  ascending (1, 2, 3, 4, 8, 12, 16, 24 bytes: the class beats everything), (2) memory references
+  in the final code descending (loads, stores and `lea` all count, after CSE and register
+  forwarding: a float loaded once into a register and used twice counts once; loop depth
+  doesn't weight it), (3) last reference ascending, in source order (before hoisting and
+  scheduling). Declaration order and the first read don't matter (the old "first read" rule
+  was the tie-break misread). An only-address-taken local counts its `lea`. The "fld plus
+  pushed dword" case is just this count. Exceptions not explained: `UpdateTotalPtls` (the
+  original orders as if loop-weighted) and `NuRndrSphereMtx` (a pure two-slot swap).**
+  **Before calling a near-miss "slot numbering", run `tools/slots.py 0xADDR`:** identical slot
+  tables mean the `[esp+N]` differences come from scheduling (`add esp` after a call, a
+  `lea`/`push` landing before or after a store), not slots; for all but one of the 11
+  near-misses the permuter couldn't move, that was the case.
 - **A call-set difference where one side repeats the same call is tail merging (cross-jumping) in
   one build and not the other, not missing code.** Reordering two statements before a shared
   tail can stop or force the merge (`toyMoveIdle` 88% to 93%); a `goto` into the shared tail of

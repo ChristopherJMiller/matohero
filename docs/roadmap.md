@@ -136,7 +136,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      residual diffs are stack/temp slot numbering (`fstp [esp+0x14]` against `[esp+0x1c]`), the
      scheduling of `lea`/`push` before calls, and where `add esp` lands: none are permuter moves,
      and its own similarity (0.66-0.91 at reccmp's 99%) weights those slots heavily. Don't rerun
-     it on this band; what's missing is a rule for MSVC's slot numbering.
+     it on this band. **Correction (same day):** the slot-rule research found the slot tables of
+     ten of those eleven identical to the original's: their residue is scheduling (`add esp`
+     placement, `lea`/`push` order), not slots. It refined the slot rule (docs/matching.md) and
+     left `tools/slots.py` (per-slot reference tables, original against ours) as a triage
+     filter; a scan of 403 near-misses outside src/game found 136 with any slot difference and
+     only one pure permutation (`NuRndrSphereMtx`).
    - **Big-function rewrites (2026-11-28):** `Help::ProcessHints` 74% to 84% (one hint flag as
      the original's edi; `ToolTips[13]` stored inside its block, not at the shared `Clear:`;
      zero stores written as the known-zero flag; arm orders); left: the flag in ebp in the
