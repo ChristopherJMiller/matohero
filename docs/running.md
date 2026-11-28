@@ -183,4 +183,8 @@ before suspecting the code (2026-11-25, the creaturedata merge).
 stayed on the main menu (t110-t125 standard deviation 0.13-0.18 instead of ~0.207: the scripted
 `--keys` missed); rerunning the same hook set reached the level both times (three times by 2026-11-28 01:00;
 the third with the machine's load average at 11, so the menus came up after the fixed key
-times). Rerun once before bisecting, ideally when the load is lower.
+times). Rerun once before bisecting, ideally when the load is lower. If it sticks twice, check
+t90: still the title (standard deviation ~0.225, against ~0.12 in a passing run) means the boot
+is slow and the keys came early; rerun with every key 15 s later, `--headless=140 --keys
+'105:Return 107:Return 113:Down 115:Return 119:Up 121:Return'`, and read t125-t140 (this
+passed on 2026-11-28 at load 7.5 after two stuck runs).

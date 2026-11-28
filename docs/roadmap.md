@@ -167,6 +167,14 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      cd->text_base)` into a global other than `cur_char_def` (the original subtracts in ax and
      loads the global into ecx; ours the reverse): one form would move `xAnimGroup`, `xNextAnim`,
      `xAnimEntry`, `charbaseDefineCharacterByName`.
+     levelmgr.cpp's lower half (third pass): `SortProgressList` 58% to 90% (written through a
+     `GameProgressList *List` pointer, as the original's inline list methods take `this`),
+     `SortRoomInfo` 33% to 40%; the five leads above unsolved (zero-register hoisting decides
+     seven functions here; the inlined `GameProgress` constructor's zero stores, which the
+     original keeps and ours drops, block `AddProgressTask` x3). **Logic fix:**
+     `ProcessShootable`'s wobble loop read an uninitialised `NUVEC *Pos`; the original calls
+     `Obj->GetPosition()` (vtable +0x3c) first (64.1% to 64.7%). A C4700 scan of every source
+     (below) found four more uninitialised reads to check.
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.

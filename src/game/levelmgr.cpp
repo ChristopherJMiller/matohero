@@ -6873,8 +6873,8 @@ void LevelManager::ProcessShootable() {
                         for (i = 0; i < Data->NumOriginalObj; i++) {
                             Obj = Data->OriginalObj[i];
                             if (Obj != NULL) {
+                                Pos = Obj->GetPosition();
                                 VuVec Temp(Pos->x + x, Pos->y + y, Pos->z + z);
-                                Temp = VuVec(Pos->x + x, Pos->y + y, Pos->z + z);
                                 Obj->SetDrawPosition((NUVEC *)&Temp);
                             }
                         }
