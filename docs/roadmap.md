@@ -60,12 +60,14 @@ unchecked task" while the list has entries. Each entry is still one or more sing
 iterations, and the detailed entries below get updated as usual.
 
 The naming pass and the writing pass are done: every function has source (the last,
-`DrawDebugDraw`, on 2026-11-27), and the game plays with the default hook set. What's left is matching written code. As of 2026-11-27:
-5641/6818 functions (82.7%), 50.97% of bytes; the unmatched bytes are mostly in functions
-below 70%, and per-file deep dives have now covered the 35 largest files (entries below).
+`DrawDebugDraw`, on 2026-11-27), and the game plays with the default hook set. What's left is
+matching written code. As of the end of 2026-11-27: 5751/6818 functions (84.4%), 52.9% of
+bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in functions below
+70%, and per-file deep dives have covered the 35 largest files (entries below).
 
-1. **Waiting for Chris:** two branches each fix a real behaviour difference but lower a
-   mismatching function's score, which the no-regressions rule doesn't allow without an OK:
+1. **Waiting for Chris:** three branches each fix a real behaviour difference but lower a
+   mismatching function's score, which the no-regressions rule doesn't allow without an OK,
+   plus two questions:
    - `fix/parsebegin-windows`: `fnParseBegin`'s window types 8-10 create windows (ours left a
      stale `pGUI` that `GUIWindow::FindChild` recursed into forever); 61.17% to 60.61%.
    - `fix/aiscriptprocess-refscript-loop`: `AIScriptProcess` pops finished reference scripts
@@ -89,12 +91,40 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
      `CreateObject<GUIQuery>`, `VuMtxSetRotY`, `NormaliseRow`, `SetShieldEffect`/`PoiAttackMidPt`.
      `tools/offsetmatch.py` could count a call as identical when our callee's bytes equal the
      original target's, as it already does for header statics like `NuMtxCopy`.
-2. **What still yields:** finisher passes over the 95-99.9% band with the newest
-   matching.md lessons (each exact one adds its whole size); `tools/difftriage.py`
-   candidates (few structural differences); deep dives into the remaining smaller files
-   (`nusound.cpp`, `part.c`, `edgra.c`, `apitext.c`, `nuhgobj.c`, `edptl.c`...). Each deep dive
-   also smoke-tests its raised functions with `--also`: today that found five logic bugs.
-3. **Unsolved families** (a tooling idea or a new lesson would unlock many at once): which
+2. **What still yields** (2026-11-27's passes, in the log below, made ~110 functions exact):
+   - Finisher passes by band, with the list sorted by fewest `other` differences first
+     (`tools/difftriage.py`, whose `slot` count was fixed that day): 4-7 exact per pass of ~30
+     functions from 95% down to 55%, 2 per pass at 40-45%. Each band has had one pass reaching
+     about half its list: the unreached halves (the larger, harder ones) remain.
+   - Compare with the PS2 prototype first (orig/ps2proto/stdump/functions.cpp): its locals and
+     their block scopes decide invented vs real locals, element pointers, copies, loops; three
+     logic bugs came from comparing shapes.
+   - `tools/callsets.py` (functions calling a different set of functions than the original):
+     mostly tail merging or one-sided inlining, occasionally a wrong callee.
+   - Near-misses with at most 6 real differences that no pass has named (a worker was on 32 of
+     them at the end of the day).
+3. **Unsolved families** (details in matching.md and the log below): which `ret` a jump goes
+   to (closed: MSVC 7.1 always picks the last); a parameter loaded early into a register; the
+   deferred `add esp` / `pop ecx` tail; register rotations whose weight difference leaves no code
+   (`fnAudioSample`, `FindCheckpoints`); which parameters of a `static` get registers
+   (`MtxAdd`, `SplitFreeBlock`: parameter order doesn't steer it); the Dyno pool `new`
+   (`Memory::Alloc`: the original keeps the free-list head and the result in eax; changing it
+   costs `CreateBox`/`CreateSphere`/`CreateEllipseY`); dead self-copies and dead x87 loops the
+   original keeps (`VuMtxSetRotY`, `VuMtxSetRotateX/Y2`, `GUI_MoveLvlSel`); a same-file callee's
+   preserved registers (`DynoScene::AddBody`); members the layout can't have yet
+   (`FPSPlayer::~FPSPlayer`/`FPSPlayer` need `Creature` as a real member,
+   `SpecialInstance::~SpecialInstance` a class change).
+
+4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
+   left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
+   `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
+
+
+### 2026-11-27 passes (log)
+
+The running notes from the day's research units and passes, kept for reference:
+
+- **Families and passes:** which
    `ret` a conditional jump is retargeted to (the five boss `*_ProcessConstraction`, ~1 KB;
    `SoundQueue::GetStatus`, `FPSPlayer::IsHUDRequired`; **closed 2026-11-27**: a research
    unit tried 30+ source forms and I tried nine optimisation-flag sets on its minimal
@@ -288,10 +318,6 @@ below 70%, and per-file deep dives have now covered the 35 largest files (entrie
    (41, ~20 reached): `VuVec::VuVec(float *)`, `charptlFixup` exact, two raised; yield is falling
    at this level (2 exact in 20); `GUI_MoveLvlSel` keeps a dead x87 accumulator loop
    (`yy += (int)p->y`, result discarded) that ours optimises out.
-4. ~~`DrawDebugDraw`~~ done 2026-11-27 (66%): every function now has source. The 10 stubs
-   left are 0-7-byte folded empty functions whose code already matches (`NuEmptyFolded`,
-   `NuZeroFolded`, `GUIMaker::ResetBuffer`, `Geom::RayCast`...).
-
 Smoke test (done 2026-11-18): the hook test now plays into the first level
 (`docs/running.md`, gameplay smoke test). On its first run it found that the hooked build
 drew a blank level. `hook.py` had silently left 26 of 521 annotated globals bound to the
