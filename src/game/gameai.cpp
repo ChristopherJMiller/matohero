@@ -1397,8 +1397,6 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
     VuVec facedir;
     VuVec jumpdir;
     float fDot;
-    float dx;
-    float dz;
 
     cr = (Creature *)apiobj->objptr;
     obj_cnx = NULL;
@@ -1555,11 +1553,11 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
                                 if (r <= cr->ApiMin.y || r <= checkcr->ApiMin.y) {
                                 checkpos:
                                 jump_range = checkcr->ai_mover + checkcr->ai_mover + ai->mover;
-                                dx = checkcr->ApiPos.x - tonode->p.x;
-                                if (dx < jump_range && -jump_range < dx) {
-                                    dz = checkcr->ApiPos.z - tonode->p.z;
-                                    if (dz < jump_range && checkcr->ApiMax.y >= tonode->p.y &&
-                                        checkcr->ApiMin.y <= cr->cdata->RADIUS + tonode->p.y && dx * dx + dz * dz < jump_range * jump_range) {
+                                dp.x = checkcr->ApiPos.x - tonode->p.x;
+                                if (dp.x < jump_range && -jump_range < dp.x) {
+                                    dp.z = checkcr->ApiPos.z - tonode->p.z;
+                                    if (dp.z < jump_range && checkcr->ApiMax.y >= tonode->p.y &&
+                                        checkcr->ApiMin.y <= cr->cdata->RADIUS + tonode->p.y && dp.x * dp.x + dp.z * dp.z < jump_range * jump_range) {
                                         ai->jumpmode = 1;
                                         apiobj->push_priority |= 0x2000;
                                         return 1;
@@ -1579,8 +1577,6 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
                 }
                 if ((moveflags & 4) != 0) {
                     cr->CPad.aijumplong = 1;
-                    apiobj->push_priority |= 0x2000;
-                    return 1;
                 }
                 break;
             }

@@ -3307,7 +3307,8 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
                     } else {
                         creat->stagger_start = default_stagger_start;
                     }
-                    if (creat->activate_type == 1) {
+                    switch (creat->activate_type) {
+                    case 1:
                         EdFileRead(nodename, 16);
                         for (j = 0; j < aisys->nareas; j++) {
                             area = &aisys->areas[j];
@@ -3316,6 +3317,7 @@ AISYS *AISysLoadPakFile(void *pakfile, VARIPTR *buff, VARIPTR *endbuff, int buff
                                 break;
                             }
                         }
+                        break;
                     }
                     if (version > 10) {
                         creat->viewdistance = EdFileReadFloat();

@@ -3349,7 +3349,7 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
     ShootableSetManualDraw(Shootable, 0);
     Shootable->Triggered = 1;
     if (Shootable->RespawnGoldPuzzle != NULL && !Shootable->RespawnGoldPuzzle->PuzzleSegment->Completed) {
-        Shootable->RespawnTime = Game.ShootableRespawnTime + Game.LevelTime;
+        Shootable->RespawnTime = Game.LevelTime + Game.ShootableRespawnTime;
     }
     if (Shootable->RebuildCutscene != NULL) {
         if (Shootable->StopByPuzzle == NULL || (!Shootable->StopByPuzzle->PuzzleSegment->Completed && DAT_00652cbc->CanGoGold == 0)) {
