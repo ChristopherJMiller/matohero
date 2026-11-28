@@ -79,16 +79,20 @@ lever.
    functions (97.5-98.3%: one `jp` to the then-arm's `ret`; try `if (x != 2.0f) return;`) and
    the same single-jump pattern in `Action_SetAttackStatus`, `Action_SetCreatureState`,
    `Condition_NearestPlayerToLocator`, `NuFileExtFind`.
-2. **Counting rules (the audit's R1-R3, decided by the integrator; Chris deferred the
-   naming-only question):** R1, a private static (static guard): both operands in writable
-   data, each referenced only inside the paired function in its own exe, the references
-   pairing one-to-one; R2, a vtable: equivalent by contents (every slot a matched pair or
-   `FoldedCallees.equal`, recursively), used instead of `equivalent()` for any .rdata value;
-   R3, a function-relative table (SEH scope tables): dwords equal or shifted by exactly the
-   functions' address difference. Tighten `equivalent()`: no vtable anchor at an offset other
-   than 0, no .rdata value by offset (it paired `NewQuery`'s folded vtable by a layout
-   coincidence). Expected: 8-9 functions gained (four guards, four vtable cases,
-   `CpuDetectFeatures`); the tightening may drop some: report which.
+2. ~~**Counting rules**~~ **done 2026-11-28** (tools/offsetmatch.py; Chris deferred the
+   naming-only question, decided after the Fable audit): R1, a private static (both values in
+   writable data, each referenced in its exe's code only inside the paired function, one to
+   one, with the same initial contents); R2, a vtable equivalent by contents (every slot a
+   matched pair or a folded callee with the same code, recursively), used instead of offsets for
+   any .rdata value; R3, a function-relative table (an SEH scope table: dwords equal or shifted by
+   the functions' address difference). `equivalent()` no longer takes .rdata values or vtable
+   anchors off offset 0. Gained the audit's nine (`CalcPoiMtx`, `ProcessMagnet`,
+   `KdTerrain::EllipseCast`/`BionicleCast` by R1; `GUIWindow` copy constructor,
+   `CreateObject<GUIAction>`, `GuiDataBank`, `GUIQueryList::NewQuery` by R2; `CpuDetectFeatures`
+   by R3), lost none: 5849 to 5858 functions. `offsetmatch.py --explain` lists the 87 negative
+   and past-the-end acceptances; reviewed: all 43 past-the-end ones are loop-end compares, the
+   negative ones indexed-table idioms (`table[i - 1]`) and same-object neighbours (`ApplyFog`'s
+   fog globals before `DebugLegoTarget`).
 3. **Operand-name scan for bugs:** immediate or displacement pairs where reccmp names different
    symbols on the two sides (8+12 pairs at 95-100%, 31+127 at 80-95%):
    `WeaponResidentManager::LoadAll`'s loop bound (7 against 6) was one; audit them like the

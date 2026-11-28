@@ -46,7 +46,7 @@ Rules that replace name and offset coincidences with mechanical checks (2026-11-
   * R1, private statics (a static-local guard such as CalcPoiMtx's): a differing value pair in
     a writable data section of each exe, where each value appears as an imm32/disp32 only
     inside the paired function in its own exe (the whole code of each exe is scanned) and the
-    referencing instructions pair one-to-one.
+    referencing instructions pair one-to-one, and the two start with the same contents.
   * R2, vtables by contents: both values in .rdata and ours is a vtable (the map's `??_7`
     symbol; its slot count is the distance to the next symbol / 4): every slot pair must be a
     reccmp-matched pair or a folded callee with the same code (FoldedCallees.equal, which
@@ -421,10 +421,14 @@ class FoldedCallees:
         """R1 for one value pair: group is [(orig insn address, our insn address, v_o, v_r)]
         for the instructions that carry it. Both values are in writable data, each occurs in
         its exe's code only inside the paired function, and the occurrences are the group's
-        instructions, one to one."""
+        instructions, one to one. They also start with the same contents (a private static
+        with an initialiser behaves differently if ours starts with another value; static
+        guards and other zero-initialised statics are zero in both)."""
         v_o, v_r = group[0][2], group[0][3]
         size = self.sizes.get(fo)
         if not size or not (self.orig_img.in_writable_data(v_o) and self.ours_img.in_writable_data(v_r)):
+            return False
+        if self.orig_img.read(v_o, 4).ljust(4, b"\0") != self.ours_img.read(v_r, 4).ljust(4, b"\0"):
             return False
         for img, v, base, col in ((self.orig_img, v_o, fo, 0), (self.ours_img, v_r, fr, 1)):
             hits = self.code_hits(img, v)
