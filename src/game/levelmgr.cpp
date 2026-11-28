@@ -5628,6 +5628,9 @@ void LevelManager::FindShootable(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int j;
     VuVec pos;
     int cnt;
+    SHOOTABLE *Shoot;
+    char *Name;
+    VuVec *MPos;
 
     OrganisePuzzleList();
     Init = &DefaultPuzzleShootableInit;
@@ -5765,17 +5768,19 @@ counted:
         ShootableLists[1].Size = 0;
     }
     Init = NULL;
-    for (i = 0; i < NumShootable; i++) {
-        if (ShootableData[i].Init != NULL && ShootableData[i].Init->AiTarget) {
-            ShootableLists[0].Shootables[ShootableLists[0].Size] = &ShootableData[i];
+    Shoot = ShootableData;
+    for (i = 0; i < NumShootable; i++, Shoot++) {
+        if (Shoot->Init != NULL && Shoot->Init->AiTarget) {
+            ShootableLists[0].Shootables[ShootableLists[0].Size] = Shoot;
             ShootableLists[0].Size++;
         }
-        if (ShootableData[i].Init != NULL && ShootableData[i].Init->SpawnPuzzleName != NULL) {
-            pos.x = ShootableData[i].Mtx.m[3][0];
-            pos.y = ShootableData[i].Mtx.m[3][1];
-            pos.z = ShootableData[i].Mtx.m[3][2];
+        if (Shoot->Init != NULL && (Name = Shoot->Init->SpawnPuzzleName) != NULL) {
+            MPos = (VuVec *)&Shoot->Mtx.m[3][0];
+            pos.x = MPos->x;
+            pos.y = MPos->y;
+            pos.z = MPos->z;
             if (GF(0x6c) == 0) {
-                ShootableData[i].ToPuzzle = CreateInstPuzzleByName(ShootableData[i].Init->SpawnPuzzleName, &pos, &ShootableData[i], Buffer, BufferEnd, Data);
+                Shoot->ToPuzzle = CreateInstPuzzleByName(Name, &pos, Shoot, Buffer, BufferEnd, Data);
                 Data++;
             }
         }

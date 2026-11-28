@@ -4009,6 +4009,12 @@ static int DrawAutoLook;
 // GLOBAL: BIONICLE 0x652cd4
 static short DebugLookAngX;
 
+static inline float ALDot(VuVec *a, VuVec *b) {
+    float result;
+    result = (a->x * b->x + a->y * b->y) + a->z * b->z;
+    return result;
+}
+
 // FUNCTION: BIONICLE 0x48f940
 void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
     float TargetPriority;
@@ -4099,9 +4105,9 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                                 Temp.x = ReferencePoints[i].x - Base.x;
                                 Temp.y = ReferencePoints[i].y - Base.y;
                                 Temp.z = ReferencePoints[i].z - Base.z;
-                                Right = Temp.x * TerrMtx().m[0][0] + Temp.y * TerrMtx().m[0][1] + Temp.z * TerrMtx().m[0][2];
-                                Up = Temp.x * TerrMtx().m[1][0] + Temp.y * TerrMtx().m[1][1] + Temp.z * TerrMtx().m[1][2];
-                                Fwd = Temp.x * TerrMtx().m[2][0] + Temp.y * TerrMtx().m[2][1] + Temp.z * TerrMtx().m[2][2];
+                                Right = ALDot(&Temp, (VuVec *)&TerrMtx().m[0][0]);
+                                Up = ALDot(&Temp, (VuVec *)&TerrMtx().m[1][0]);
+                                Fwd = ALDot(&Temp, (VuVec *)&TerrMtx().m[2][0]);
                                 Dist = NuFsqrt(Right * Right + Fwd * Fwd);
                                 if (Fwd > 0.1f) {
                                     Importance = Fwd / Dist;

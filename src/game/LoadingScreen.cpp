@@ -1526,26 +1526,20 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
             GoldCanistersGot[i] = Getting[i];
             type = LookupDebrisEffectPage("spblastgold", 0);
             if (type >= 0 && pos != NULL) {
-                *(int *)&adjusted_pos.x = *(int *)&pos->x;
-                *(int *)&adjusted_pos.y = *(int *)&pos->y;
-                *(int *)&adjusted_pos.z = *(int *)&pos->z;
+                adjusted_pos = *pos;
                 adjusted_pos.z = adjusted_pos.z - 0.1f;
                 adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
                 adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
                 key = -1;
-                *(int *)&adjusted_pos.w = *(int *)&pos->w;
                 AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
             }
             type = LookupDebrisEffectPage("spblastall", 0);
             if (type >= 0 && pos != NULL) {
-                *(int *)&adjusted_pos.x = *(int *)&pos->x;
-                *(int *)&adjusted_pos.y = *(int *)&pos->y;
-                *(int *)&adjusted_pos.z = *(int *)&pos->z;
+                adjusted_pos = *pos;
                 adjusted_pos.z = adjusted_pos.z - 0.1f;
                 adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
                 adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
                 key = -1;
-                *(int *)&adjusted_pos.w = *(int *)&pos->w;
                 AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
             }
             pos = (VuVec *)((char *)pos + sizeof(VuMtx));

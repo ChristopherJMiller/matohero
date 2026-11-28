@@ -1860,11 +1860,12 @@ void xLevel(NUFPAR *Fp) {
                     LevType = 0;
                 }
             } else {
-                LevType = ConvertNameToId(LevelStatusList, Fp->wbuff);
-                if (LevType == -1) {
+                Status = ConvertNameToId(LevelStatusList, Fp->wbuff);
+                LevType = Status;
+                if (Status == -1) {
+                    Status = 0;
                     LevType = 0;
                 }
-                Status = LevType;
                 NuFParGetWord(Fp);
                 if (NuStrNICmp("UNLOCK", Fp->wbuff, -1) == 0) {
                     NuFParGetWord(Fp);
@@ -1910,9 +1911,10 @@ void xLevel(NUFPAR *Fp) {
                 Masks[i] = NuFParGetInt(Fp);
             }
         }
-        RemapName = Name;
         if (Fp->wbuff[0] != 0) {
             RemapName = readcfgStringAlloc(Fp->wbuff);
+        } else {
+            RemapName = Name;
         }
         // STRING: BIONICLE 0x5d3704
         if (NuStrNICmp("BONUSSTAGE", Fp->wbuff, -1) == 0) {
@@ -1933,7 +1935,26 @@ void xLevel(NUFPAR *Fp) {
         Pos = LevelSetInsertIndx;
         Indx = LevelsAvail->NumLevelsAvail;
         if (Indx < 50) {
-            if (LevelSetInsert == 0) {
+            if (LevelSetInsert != 0) {
+                if (Indx > LevelsAvail->LevelSet[Pos].Indx) {
+                    do {
+                        LevelsAvail->LevelName[Indx] = LevelsAvail->LevelName[Indx - 1];
+                        LevelsAvail->RemapName[Indx] = LevelsAvail->RemapName[Indx - 1];
+                        LevelsAvail->LevelCFGPath[Indx] = LevelsAvail->LevelCFGPath[Indx - 1];
+                        LevelsAvail->Status[Indx] = LevelsAvail->Status[Indx - 1];
+                        LevelsAvail->RulesType[Indx] = Rules;
+                        Indx--;
+                    } while (Indx > LevelsAvail->LevelSet[Pos].Indx);
+                }
+                LevelsAvail->LevelName[Indx] = Name;
+                LevelsAvail->RemapName[Indx] = RemapName;
+                LevelsAvail->LevelCFGPath[Indx] = CFGPath;
+                LevelsAvail->Status[Indx] = Status;
+                for (Pos++; Pos < LevelsAvail->NumLevelSets; Pos++) {
+                    LevelsAvail->LevelSet[Pos].Indx++;
+                }
+                LevelsAvail->NumLevelsAvail++;
+            } else {
                 LevelsAvail->LevelName[Indx] = Name;
                 LevelsAvail->RemapName[LevelsAvail->NumLevelsAvail] = RemapName;
                 if (UnlockName == 0) {
@@ -1962,26 +1983,7 @@ void xLevel(NUFPAR *Fp) {
                 LevelsAvail->GoldMasksAvailable[LevelsAvail->NumLevelsAvail][2] = Masks[2];
                 LevelsAvail->GoldMasksAvailable[LevelsAvail->NumLevelsAvail][3] = Masks[3];
                 LevelsAvail->NumLevelsAvail++;
-                return;
             }
-            if (LevelsAvail->LevelSet[Pos].Indx < Indx) {
-                do {
-                    LevelsAvail->LevelName[Indx] = LevelsAvail->LevelName[Indx - 1];
-                    LevelsAvail->RemapName[Indx] = LevelsAvail->RemapName[Indx - 1];
-                    LevelsAvail->LevelCFGPath[Indx] = LevelsAvail->LevelCFGPath[Indx - 1];
-                    LevelsAvail->Status[Indx] = LevelsAvail->Status[Indx - 1];
-                    LevelsAvail->RulesType[Indx] = Rules;
-                    Indx--;
-                } while (LevelsAvail->LevelSet[Pos].Indx < Indx);
-            }
-            LevelsAvail->LevelName[Indx] = Name;
-            LevelsAvail->RemapName[Indx] = RemapName;
-            LevelsAvail->LevelCFGPath[Indx] = CFGPath;
-            LevelsAvail->Status[Indx] = Status;
-            for (Pos++; Pos < LevelsAvail->NumLevelSets; Pos++) {
-                LevelsAvail->LevelSet[Pos].Indx++;
-            }
-            LevelsAvail->NumLevelsAvail++;
         }
     } else {
         NuFParGetWord(Fp);

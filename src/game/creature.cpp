@@ -1201,20 +1201,21 @@ void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Fla
     }
 }
 
+static __forceinline VuVec XformByMtx(NUVEC *p, NUMTX *m) {
+    VuVec v;
+
+    NuVecMtxTransform((NUVEC *)&v, p, m);
+    return v;
+}
+
 // FUNCTION: BIONICLE 0x407bd0
 void Creature::SweepAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags) {
     VuVec FirePos;
     VuVec TargetPos;
     VuVec Dir;
-    float t;
     int behind;
 
-    {
-        VuVec v;
-
-        NuVecMtxTransform((NUVEC *)&v, (NUVEC *)&Info->FirePos, (NUMTX *)&RenderMtx);
-        FirePos = v;
-    }
+    FirePos = XformByMtx((NUVEC *)&Info->FirePos, (NUMTX *)&RenderMtx);
     if (Info->Initialise != 0 && Opponent != NULL) {
         GetPredictedTargetPos(FirePos, Data->BulletType, TargetPos, 0);
         Dir = TargetPos - FirePos;
@@ -1223,7 +1224,6 @@ void Creature::SweepAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags
             VuVec Left;
 
             Up.Set(0.0f, 1.0f, 0.0f);
-            Left = Dir;
             NuVecCross((NUVEC *)&Left, (NUVEC *)&Up, (NUVEC *)&Dir);
             NuVecCross((NUVEC *)&Up, (NUVEC *)&Dir, (NUVEC *)&Left);
             NuVecNorm((NUVEC *)&Left, (NUVEC *)&Left);
@@ -1241,20 +1241,24 @@ void Creature::SweepAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags
         }
     }
     behind = 0;
-    t = (Game.LevelTime - Info->StartTime) / Data->Duration;
-    VuVec Along = ScaleFwd(t, Info->FireAcc2);
-    TargetPos = Along.AddFwd(Info->FireAcc1);
+    {
+        VuVec Along = ScaleFwd((Game.LevelTime - Info->StartTime) / Data->Duration, Info->FireAcc2);
+        TargetPos = Along.AddFwd(Info->FireAcc1);
+    }
     if (Opponent != NULL) {
         VuVec v1;
         VuVec v2;
 
         v1.x = TargetPos.x - FirePos.x;
-        v1.y = 0.0f;
+        v1.y = TargetPos.y - FirePos.y;
         v1.z = TargetPos.z - FirePos.z;
         v2.x = Opponent->GetPos().x - FirePos.x;
-        v2.y = 0.0f;
+        v2.y = Opponent->GetPos().y - FirePos.y;
         v2.z = Opponent->GetPos().z - FirePos.z;
+        v2.y = 0.0f;
+        v1.y = 0.0f;
         NuVecNorm((NUVEC *)&v1, (NUVEC *)&v1);
+        v1.w = 1.0f;
         NuVecNorm((NUVEC *)&v2, (NUVEC *)&v2);
         if (v2.x * v1.x + v2.y * v1.y + v2.z * v1.z < 0.8f) {
             behind = 1;
