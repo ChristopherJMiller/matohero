@@ -169,7 +169,16 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `ClosestPointOnTriangle` 64% to 67% (`&&` region tests with the body first),
      `RowMoveTowards` 56% to 58%. Naming-only residue measured: 10 functions (3.4 KB) differ
      only in symbol operands (3 folded vtables, 4 static guards, 3 scalar deleting destructors
-     calling a folded destructor): the counting question for Chris is that small.
+     calling a folded destructor): the counting question for Chris is that small. **Polish pass
+     over the rewritten 89-99% functions:** `AISysLoadPakFile` exact (a one-case `switch` on
+     `activate_type`: `movzx; dec; jne`, where an `if` gives `cmp byte, 1`), `CShopRoom::Process`
+     effective (99.6%: its only differences are three calls to the folded `NuMtxCopy(10)`; the
+     explicit dot-product terms fixed the rest), `PreparingForSpecialMove` 93% to 95% (the PS2's
+     `dx`/`dz` are `dp.x`/`dp.z`; the last arm `break`s into the shared tail), `TriggerShootable`
+     97%. Left at the unsteerable kinds: `DebrisProcessGeneration` (earlier-referenced locals'
+     operand order), `AISysGetPathPos` (a lerp's product order; a tail-merge host), `edrtlProcRTL`
+     (register picks), `ParseDeclaration` (slot order). Rewrite then polish is the pipeline that
+     converts.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

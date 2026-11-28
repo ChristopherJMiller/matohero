@@ -260,6 +260,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A byte-field test the original compiles `movzx eax, byte [..]; dec eax; jne` is a one-case
+  `switch (x) { case 1: ..; break; }`; `if (x == 1)` gives `cmp byte, 1`** (`AISysLoadPakFile`
+  98% to exact). **A PS2 local pair the original keeps in a scratch vector's slots is that
+  vector's fields** (`PreparingForSpecialMove`'s `dx`/`dz` = `dp.x`/`dp.z`). **An x87 mix across
+  a `Dot` can be spelled term by term (`a.z*b.z + a.y*b.y + b.x*a.x`): a product's operand order
+  does flip the load when the operands aren't earlier-referenced locals** (`CShopRoom::Process`).
 - **A region test compiled `jp`/`jne`/`jp` is `if (v <= 0 && a >= 0 && b <= 0) {body} else ..`, body
   first; the `||` of the negations gives `je`/`jnp`** (`ClosestPointOnTriangle` 64% to 67%).
   **Two arms storing the same field are a ternary when the original has one shared store**
