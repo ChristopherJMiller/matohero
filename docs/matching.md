@@ -235,6 +235,12 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`for (...; i++, b++)` emits the increments in the header's order** (`GetFreeBullet` 92% to
+  exact). **Write `stepsize = ...;` before `t = 0.0f;` where the original stores `t` after the
+  first load of the other expression** (`DrawWeaponEffect` 95% to exact). **The PS2's
+  `MyExtents` local is `VuVec MyExtents(e.x, e.y, e.z)`, not `GetExtents(e)`** (`BoxGeom::Clone`
+  76% to 84%). **`tools/permute.py` is worth a few minutes on a 60-100-line float function
+  (`RadarMap::drawSegment` 92% to 94%); on 3000-byte ones pass `--time 120`.**
 - **Separate `fld; ret` tails for a float function's 1.0/0.0 returns: `return a > b ? 1.0f : 0.0f;`
   inside the `if`, with the outer `return 0.0f;`** (`Condition_DidContactDamage` exact). **A
   callee-saved push after the NULL check: write `if (ai == NULL) return 1;` on its own line**

@@ -74,15 +74,15 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
    original's somewhere; `AIScriptProcess` and `GetManifoldCapsuleCapsule` hooked render the
    level (413 calls). Chris left the rest to judgement ("if it assists the speed and quality
    of the project, go for it"):
-   - A counting proposal (changes how matches are counted, so not done): some near-misses
-     differ only in a call whose target the original's linker folded (/OPT:ICF) into another
-     function's copy: seven `scalar deleting destructor`s at 91% (`CapsuleGeom`, `SphereGeom`,
-     `ConvexMesh`, `SplineEditor`, `PropertyTool`, `RigidHelper`, `EdFileInputStream`: ours call
-     the derived destructor thunk, the original the base's identical one),
-     `SpecialObject`'s (83%), and callers of `BoxesOverlapTC`, `GetNumObjects`,
-     `CreateObject<GUIQuery>`, `VuMtxSetRotY`, `NormaliseRow`, `SetShieldEffect`/`PoiAttackMidPt`.
-     `tools/offsetmatch.py` could count a call as identical when our callee's bytes equal the
-     original target's, as it already does for header statics like `NuMtxCopy`.
+   - Done: linker-folded call targets now count (`tools/offsetmatch.py`'s `FoldedCallees`): a
+     call whose original target the linker folded (/OPT:ICF) counts as identical when our
+     callee decodes to the same code over the original's extent, addresses explained the
+     existing way (a matched function pair, or the same offset from an annotated global, now
+     including vtables). 124 to 134 effective: seven deleting destructors, `NewQuery`, two
+     `CreateObject<...>`, two `Creature` callbacks; hooked by default, the level renders.
+     Not rescued (their callees differ beyond addresses): the `Debris*` callers of
+     `VuMtxRotateZ`, `BoxesOverlapTC`, `GetNumObjects`, `NormaliseRow`, `VuMtxSetRotY`,
+     `BulletBrutakaSword`'s `NuMtxCopy` copy.
 2. **What still yields** (2026-11-27's passes, in the log below, made ~110 functions exact):
    - Finisher passes by band, with the list sorted by fewest `other` differences first
      (`tools/difftriage.py`, whose `slot` count was fixed that day): 4-7 exact per pass of ~30
@@ -93,6 +93,10 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      logic bugs came from comparing shapes.
    - `tools/callsets.py` (functions calling a different set of functions than the original):
      mostly tail merging or one-sided inlining, occasionally a wrong callee.
+   - File deep dives into the files no pass had covered: DynoSDK (`DynoScene`, `KdTerrain`,
+     `BoxGeom`, `ConvexMesh`: `DynoScene::SphereCast` exact, three raised; the Dyno pool `new`
+     blocks most) and `WeaponManager`/`nurndrstencil`/`radarmap` (`GetFreeBullet`,
+     `DrawWeaponEffect` exact; `PCStencilCylinder`'s frame is 0x200 short, a missing array).
    - Near-misses with at most 6 real differences that no pass has named: 32 worked, 1 exact
      (`Condition_DidContactDamage`), a logic fix (`fnGUIWindowVAlign` read `ah[0]` for the
      bottom/centre arms, the original `ah[1]`); the rest are the families in item 3.
