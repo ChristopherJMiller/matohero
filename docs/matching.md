@@ -235,6 +235,13 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **`dec eax; je; dec eax; je; dec eax; jne` on a loaded int is a `switch` with cases 1, 2, 3**
+  (`DynoScene::LoadFromDynoBlock2` 51% to 77%). **Float locals that later code uses as vectors
+  were vectors: `VuVec ab = SubFwd(B, A);`** (`ClosestPointOnTriangle` 27% to 64%). **A
+  field-by-field negated vector passed by pointer is a `NegOf` initialiser; `fadd [eax+0x50]; add
+  eax, 0x50; fstp [eax]` into a field is `AddInto(&Body->NetForce, ScaleFwd(L, B))`**
+  (`DynoScene`). **Making a vector an initialiser can lower the score where the original keeps a
+  named temporary copy: measure each** (`AABBCastColliders2D`, `Island::Sweep`, `ClipFeatures`).
 - **A function at 20% with the wrong prologue can be a wrong signature: check the `ret N` and the
   PS2's prototype** (`ConvexMesh::GetPosition` returned a `VuVec`; the original takes
   `VuVec &Pos`, 21% to exact). **Rebuild a low function from the PS2 locals' roles: separate
