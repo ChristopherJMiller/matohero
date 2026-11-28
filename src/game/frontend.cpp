@@ -1200,7 +1200,6 @@ int BossRoomStuff::RemoveStuff() {
 // FUNCTION: BIONICLE 0x431cd0
 void BossRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
     char Path[128];
-    int i;
 
     Slot->BufferPntr.intaddr = (Slot->BufferPntr.intaddr + 63) & 0xffffffc0;
     // STRING: BIONICLE 0x5cab70
@@ -1221,16 +1220,20 @@ void BossRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
     CutScenes[1]->rate = 30.0f;
     CutScenes[0]->rate = 30.0f;
     if (CutScenes[0] != NULL) {
-        for (i = 0; i < CutScenes[0]->cutscene->locators->nlocators; i++) {
-            if (i < 12 || i < 24) {
-                RotCanLoc[i] = CutScenes[0]->cutscene->locators->locators + i;
+        int j;
+
+        for (j = 0; j < CutScenes[0]->cutscene->locators->nlocators; j++) {
+            if (j < 12 || j < 24) {
+                RotCanLoc[j] = CutScenes[0]->cutscene->locators->locators + j;
             }
         }
     }
     if (CutScenes[1] != NULL) {
-        SelLoc[0] = CutScenes[1]->cutscene->locators->locators;
-        SelLoc[1] = &CutScenes[1]->cutscene->locators->locators[1];
-        SelLoc[2] = &CutScenes[1]->cutscene->locators->locators[2];
+        int j;
+
+        for (j = 0; j < 3; j++) {
+            SelLoc[j] = &CutScenes[1]->cutscene->locators->locators[j];
+        }
     }
 }
 
@@ -4025,6 +4028,8 @@ void CShopRoom::Render() {
 // FUNCTION: BIONICLE 0x42f750
 static void EffectsMtxMul(VuMtx *out, VuMtx *A, VuMtx *B) {
     VuMtx R;
+    R.m[0][3] = 0.0f;
+    R.m[1][3] = 0.0f;
     {float x = A->m[0][0] * B->m[0][0]; float y = A->m[0][2] * B->m[2][0]; float z = B->m[1][0] * A->m[0][1]; R.m[0][0] = x + y + z;}
     {float x = A->m[0][2] * B->m[2][1]; float y = B->m[1][1] * A->m[0][1]; float z = B->m[0][1] * A->m[0][0]; R.m[0][1] = x + y + z;}
     {float x = B->m[2][2] * A->m[0][2]; float y = B->m[1][2] * A->m[0][1]; float z = A->m[0][0] * B->m[0][2]; R.m[0][2] = x + y + z;}
@@ -4038,8 +4043,6 @@ static void EffectsMtxMul(VuMtx *out, VuMtx *A, VuMtx *B) {
     {float x = A->m[3][1] * B->m[1][1]; float y = A->m[3][0] * B->m[0][1]; float z = A->m[3][2] * B->m[2][1]; R.m[3][1] = x + y + z + B->m[3][1];}
     {float x = A->m[3][0] * B->m[0][2]; float y = B->m[2][2] * A->m[3][2]; float z = B->m[1][2] * A->m[3][1]; R.m[3][2] = x + y + z + B->m[3][2];}
     R.m[2][3] = 0.0f;
-    R.m[0][3] = 0.0f;
-    R.m[1][3] = 0.0f;
     R.m[3][3] = 1.0f;
     NuMtxCopy((NUMTX *)out, (NUMTX *)&R);
 }

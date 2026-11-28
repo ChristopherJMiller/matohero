@@ -1540,8 +1540,9 @@ GAMEACT(DestroyShootable) {
     char *c;
     SHOOTABLE *shootable;
 
+    i = 0;
     if (nparams > 0) {
-        for (i = 0; i < nparams; i++) {
+        for (; i < nparams; i++) {
             c = NuStrIStr(params[i], "name=");
             if (c != NULL) {
                 c += NuStrLen("name=");
@@ -1627,10 +1628,16 @@ GAMEACT(WaitForMessage) {
             }
         }
         if (name != NULL && (message = CheckAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), name, NULL)) != NULL) {
-            if (equal ? message->val == value : message->val != value) {
-                return 1;
+            if (equal) {
+                if (message->val == value) {
+                    return 1;
+                }
+                return 0;
             }
-            return 0;
+            if (message->val == value) {
+                return 0;
+            }
+            return 1;
         }
         return 1;
     }
@@ -1741,7 +1748,6 @@ GAMEACT(SetHitTargetHealth) {
     char *c;
     HITTARGET *hit = NULL;
     Creature *cr = AI_CREATURE(ai);
-    float max;
 
     for (i = 0; i < nparams; i++) {
         c = NuStrIStr(params[i], "name=");
@@ -1767,8 +1773,8 @@ GAMEACT(SetHitTargetHealth) {
                 // STRING: BIONICLE 0x5cc76c
                 c = NuStrIStr(params[i], "value-=");
                 if (c != NULL) {
+                    c += NuStrLen("value-=");
                     if (hit != NULL) {
-                        c += NuStrLen("value-=");
                         health = hit->Health - (int)AIParamToFloatEx(ai, processor, c);
                     }
                     if (health < 0) {
@@ -1776,8 +1782,8 @@ GAMEACT(SetHitTargetHealth) {
                     }
                 // STRING: BIONICLE 0x5cc760
                 } else if (NuStrIStr(params[i], "ShowDamage") != NULL) {
-                    previous_health = hit->Health;
                     show_damage = 1;
+                    previous_health = hit->Health;
                 }
             }
         }
@@ -1785,8 +1791,8 @@ GAMEACT(SetHitTargetHealth) {
             hit->Health = health;
         }
         if (show_damage) {
-            max = (float)hit->Data->InitialHealth;
-            TheTargetManager->RegisterTargetDamage((TargetInfo *)hit->Target, (float)previous_health / max, (float)health / max, 0);
+            TheTargetManager->RegisterTargetDamage((TargetInfo *)hit->Target, (float)previous_health / (float)hit->Data->InitialHealth,
+                                                   (float)health / (float)hit->Data->InitialHealth, 0);
         }
     }
     return 1;
@@ -2923,40 +2929,41 @@ static int FindDodgeLocation(AISYS *aisys, AIPATH *aipath, Creature *cr, float r
     VuVec pos[2];
     AIPATHINFO pathinfo;
     int i;
+    int can_dodge = 0;
 
-    if (!CREATURE_AI(cr)->pathinfo.onpath) {
-        return 0;
-    }
-    if (cr->LastHitBy != NULL && Game.GlobalTime - cr->TimeLastHit < 0.1f) {
-        dir = cr->LastHitVec;
-        NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
-        dir.w = 1.0f;
-    } else if (cr->Opponent != NULL) {
-        dir = TC_ROW(TERRCHAR(cr->Opponent), 3) - TC_ROW(TERRCHAR(cr), 3);
-        NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
-        dir.w = 1.0f;
-    } else {
-        dir = TC_ROW(TERRCHAR(cr), 2);
-    }
-    dir.x = dir.x * range;
-    dir.y = dir.y * range;
-    dir.z = dir.z * range;
-    pos[0] = cr->GetFootPos();
-    pos[1] = pos[0];
-    pos[0].x = pos[0].x - dir.z;
-    pos[0].z = pos[0].z + dir.x;
-    pos[1].x = pos[1].x + dir.z;
-    pos[1].z = pos[1].z - dir.x;
-    for (i = 0; i < 2; i++) {
-        pathinfo = CREATURE_AI(cr)->pathinfo;
-        pathinfo.nextcheck = 0;
-        AISysGetPathPos(aisys, (NUVEC *)&pos[i], &pathinfo, aipath, 0);
-        if (pathinfo.onpath) {
-            dest = pos[i];
-            return 1;
+    if (CREATURE_AI(cr)->pathinfo.onpath) {
+        if (cr->LastHitBy != NULL && Game.GlobalTime - cr->TimeLastHit < 0.1f) {
+            dir = cr->LastHitVec;
+            NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
+            dir.w = 1.0f;
+        } else if (cr->Opponent != NULL) {
+            dir = TC_ROW(TERRCHAR(cr->Opponent), 3) - TC_ROW(TERRCHAR(cr), 3);
+            NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
+            dir.w = 1.0f;
+        } else {
+            dir = TC_ROW(TERRCHAR(cr), 2);
+        }
+        dir.x = dir.x * range;
+        dir.y = dir.y * range;
+        dir.z = dir.z * range;
+        pos[0] = cr->GetFootPos();
+        pos[1] = pos[0];
+        pos[0].x = pos[0].x - dir.z;
+        pos[0].z = pos[0].z + dir.x;
+        pos[1].x = pos[1].x + dir.z;
+        pos[1].z = pos[1].z - dir.x;
+        for (i = 0; i < 2; i++) {
+            pathinfo = CREATURE_AI(cr)->pathinfo;
+            pathinfo.nextcheck = 0;
+            AISysGetPathPos(aisys, (NUVEC *)&pos[i], &pathinfo, aipath, 0);
+            if (pathinfo.onpath) {
+                dest = pos[i];
+                can_dodge = 1;
+                break;
+            }
         }
     }
-    return 0;
+    return can_dodge;
 }
 
 // FUNCTION: BIONICLE 0x442620

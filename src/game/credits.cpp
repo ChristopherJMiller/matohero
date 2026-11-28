@@ -87,8 +87,9 @@ void Credits::Process(gamepad_s *GamePad, NUPAD **Pad) {
     }
     CamRotate += (int)(FRAMETIME * 910.0f);
     NuMtxSetRotationY((NUMTX *)&CameraMtx, CamRotate);
-    campos = VuVec(-(NU_SIN_LUT(CamRotate) * m_CamDist) + CursorPosition.x, CursorPosition.y,
-                   -(NU_COS_LUT(CamRotate) * m_CamDist) + CursorPosition.z);
+    float cx = -(NU_SIN_LUT(CamRotate) * m_CamDist);
+    float cz = -(NU_COS_LUT(CamRotate) * m_CamDist);
+    campos = VuVec(cx + CursorPosition.x, CursorPosition.y, cz + CursorPosition.z);
     CameraMtx.m[3][0] = campos.x + CameraMtx.m[3][0];
     CameraMtx.m[3][1] = campos.y + CameraMtx.m[3][1];
     CameraMtx.m[3][2] = campos.z + CameraMtx.m[3][2];

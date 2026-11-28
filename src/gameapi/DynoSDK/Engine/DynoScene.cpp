@@ -406,7 +406,7 @@ Geom *DynoScene::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, uns
             i++;
         } while (i < NumColliders);
     }
-    if (TERRAIN && (TERRAIN->GroupMask & GroupMask)) {
+    if (TERRAIN) {
         if (TERRAIN->SphereCast(Ray, Result, Flags) && Result.Tofi < Ray.Length) {
             Ray.Length = Result.Tofi;
             ClosestBody = TERRAIN;
