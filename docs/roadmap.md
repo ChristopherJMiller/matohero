@@ -200,6 +200,12 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `Scale`), `DrawLaser` 37% to 68%, `RootMotion` 58% to 75%, two raised; left: `RemapAnim`'s
      unfolded `mov eax, N; add edx, eax` adds, `ProcessLink`'s frame (the PS2's `TempMtx2`),
      `WeaponResidentManager::LoadAll` (name-only: the stub's array is short).
+     frontend.cpp (19): `UnlockRoomStuff::Exit`, `CShopRoom::ProcessUpgrades` exact;
+     **logic fix** in `FrontEnd::Process` (75% to 78%): five reads used same-named `FrontEnd`
+     fields where the original reads `MapRoom`'s (`NewLevelSelectWindowA/B`, `MapRoom.Active`,
+     `ChosenLevelIndx`, `LevelSelected`); other frontend.cpp functions may share it (check that
+     each `this + room + k` offset lands in the room's struct). Left: `CShopRoom::Render` (27%,
+     an edi/ebx rank swap), `CShopRoom::Initialise` (the identity copy keeps all 16 words).
      aisys.c (21): `AISysGetCharacterPathPos`, `AIWander`
      exact, `AIMoveToDestination` raised; the rest are register ranks, block layout with an
      early pop (`AISysProcessCharacter`, `CheckAIMessage`) and slot order.

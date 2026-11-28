@@ -235,6 +235,12 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **The PS2's inlined `X *this` locals (three `ButtonWall *this` in `UnlockRoomStuff::Exit`) are a
+  static inline helper taking the object, not its fields** (`UnlockRoomStuff::Exit` 38% to
+  exact). **A `char` copy of a member the loop steps costs a register: step the member in
+  place** (`CShopRoom::ProcessUpgrades` 54% to exact). **An offset from `this` that lands inside
+  a sub-object (a room struct) means the source names that sub-object's member, even where the
+  outer class has a same-named field: a logic bug otherwise** (`FrontEnd::Process`).
 - **A negated value stored once before a loop (`fld x; fchs; fstp [t]`) while the loop writes `x`
   means the loop uses the pre-loop value: our `-x` inside the loop was a logic bug**
   (`HoldWeaponTwoHands`). **Repeated `Array[idx][k]` element reads compile to reloads where the
