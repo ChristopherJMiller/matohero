@@ -2093,24 +2093,22 @@ static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float fra
         }
         if ((pad->paddata_db & 0x40) && NuStrLen(tp->buff) < tp->maxlen) {
             if (tp->curpos < 256) {
-                n = 255;
+                n = 256;
                 do {
-                    tp->buff[n] = tp->buff[n - 1];
                     n--;
+                    tp->buff[n] = tp->buff[n - 1];
                 } while (n > tp->curpos);
             }
             tp->buff[tp->curpos] = textrow[tp->y][tp->x];
             tp->curpos++;
         }
         if ((pad->paddata_db & 0x80) && tp->curpos != 0) {
-            n = tp->curpos;
-            tp->curpos--;
-            if (tp->buff[n] == 0) {
-                tp->buff[n - 1] = 0;
-            } else {
+            if (tp->buff[tp->curpos--] != 0) {
                 for (n = tp->curpos; n < 255; n++) {
                     tp->buff[n] = tp->buff[n + 1];
                 }
+            } else {
+                tp->buff[tp->curpos] = 0;
             }
         }
         if ((pad->paddata_db & 0x10) && tp->OnEnter) {

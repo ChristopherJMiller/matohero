@@ -41,7 +41,7 @@ static void NuDebugMsg(char *msg) {
 
 /* Whether the two coordinates are within 0.01 of each other. */
 static __inline int NearCoord(float a, float b) {
-    return a == b || (a < b && b < a + 0.01f) || (b < a && a - 0.01f < b);
+    return a == b || (a < b && a + 0.01f > b) || (a > b && a - 0.01f < b);
 }
 
 /* Inserts a corner of the window into the segment's outline at point i (the points from i on
@@ -49,15 +49,8 @@ static __inline int NearCoord(float a, float b) {
 #define RDR_INSERT(at, from, cx, cy)                                          \
     do {                                                                      \
         int k;                                                                \
-        k = segment->numPoints;                                               \
-        if ((from) < k) {                                                     \
-            vertex2d *dst = &segment->coord[k];                               \
-            int cnt = k - (from);                                             \
-            do {                                                              \
-                dst[0] = dst[-1];                                             \
-                dst--;                                                        \
-                cnt--;                                                        \
-            } while (cnt != 0);                                               \
+        for (k = segment->numPoints; k > (from); k--) {                       \
+            segment->coord[k] = segment->coord[k - 1];                        \
         }                                                                     \
         segment->coord[(at) + 1].x = (cx);                                    \
         segment->coord[(at) + 1].y = (cy);                                    \

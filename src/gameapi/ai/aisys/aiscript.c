@@ -2975,18 +2975,14 @@ ACT(GoToLocator) {
                     } else {
                         i++;
                         if (i < nparams) {
-                            if (indexed == 0 || (id = ai->apiobj->player_id) == -1) {
-                                if (personal == 0 || ai->apiobj->name == NULL) {
-                                    if (random == 0) {
-                                        sprintf(buf, params[i]);
-                                    } else {
-                                        sprintf(buf, "%s_%d", params[i], NuRand(NULL) % random);
-                                    }
-                                } else {
-                                    sprintf(buf, "%s_%s", params[i], ai->apiobj->name);
-                                }
-                            } else {
+                            if (indexed != 0 && (id = ai->apiobj->player_id) != -1) {
                                 sprintf(buf, "%s_%d", params[i], (int)id);
+                            } else if (personal != 0 && ai->apiobj->name != NULL) {
+                                sprintf(buf, "%s_%s", params[i], ai->apiobj->name);
+                            } else if (random != 0) {
+                                sprintf(buf, "%s_%d", params[i], NuRand(NULL) % random);
+                            } else {
+                                sprintf(buf, params[i]);
                             }
                             processor->action_data3 = AIPathFindLocator(aisys, buf);
                         }
@@ -3047,8 +3043,20 @@ ACT(GoToLocator) {
             } else {
                 dist = NuVecDistSqr(&ai->aipos, p, &dp);
             }
-            r = dt * ai->apiobj->xz_vel + ai_moveradius + ai->goalrange;
-            if (r * r <= dist) {
+            r = ai_moveradius + ai->goalrange;
+            r = dt * ai->apiobj->xz_vel + r;
+            if (r * r > dist) {
+                if ((processor->action_data1 & 4) == 0 || ai->opponent == NULL) {
+                    ai->facepos = &processor->action_pos;
+                }
+                if (processor->action_timer > 0.0f) {
+                    processor->action_timer -= dt;
+                    if (processor->action_timer < 0.0f) {
+                        processor->action_timer = 0.0f;
+                    }
+                    return 0;
+                }
+            } else {
                 if (!ai->stuck_path_cnx_blocked) {
                     return 0;
                 }
@@ -3059,18 +3067,6 @@ ACT(GoToLocator) {
                     return 0;
                 }
                 if (AIBigJumpToDestinationFn(ai->apiobj, p) == 0) {
-                    return 0;
-                }
-            } else {
-                if ((processor->action_data1 & 4) == 0 || ai->opponent == NULL) {
-                    ai->facepos = &processor->action_pos;
-                }
-                if (processor->action_timer > 0.0f) {
-                    processor->action_timer -= dt;
-                    if (processor->action_timer >= 0.0f) {
-                        return 0;
-                    }
-                    processor->action_timer = 0.0f;
                     return 0;
                 }
             }

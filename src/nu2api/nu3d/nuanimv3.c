@@ -214,7 +214,7 @@ void ANI_Ani3ExtractAllNodeCurves(ANI3_ANIMHEADER *AHdr, float Frame, float *Res
 
 /* Which curve set flag bits say a joint has translation, rotation and scale curves. */
 // GLOBAL: BIONICLE 0x5e02dc
-static const unsigned char CurveSetMask[3] = {2, 1, 8};
+static unsigned char CurveSetMask[3] = {2, 1, 8};
 
 /* Decodes one curve of a joint at the current key block into *dst: a 6-bit blended pair of
  * 8-bit keys, or a constant. */
@@ -369,6 +369,7 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
     unsigned char *curvesetflagsEND;
     char *DestCurveSetFlags;
     char CurveSetFlag;
+    unsigned int KeyType;
     unsigned int IValue0;
     unsigned int IValue1;
     unsigned int IBlend0;
@@ -406,24 +407,31 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
         Trans1 = NULL;
     }
     for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
-        for (TriXYZ = 0; TriXYZ < 3; TriXYZ++) {
-            if ((CurveSetMask[TriXYZ] & *curvesetflags) != 0) {
-                if (KeyTypes[0] < 16) {
-                    Keys += KeyStructSizes[KeyTypes[0]];
+        TriXYZ = 0;
+        do {
+            if ((CurveSetMask[TriXYZ] & *curvesetflags) == 0) {
+                Results += 3;
+                KeyTypes += 3;
+            } else {
+                KeyType = *KeyTypes++;
+                if (KeyType < 16) {
+                    Keys += KeyStructSizes[KeyType];
                     CurveScalesMins++;
                 }
-                if (KeyTypes[1] < 16) {
-                    Keys += KeyStructSizes[KeyTypes[1]];
+                KeyType = *KeyTypes++;
+                if (KeyType < 16) {
+                    Keys += KeyStructSizes[KeyType];
                     CurveScalesMins++;
                 }
-                if (KeyTypes[2] < 16) {
-                    Keys += KeyStructSizes[KeyTypes[2]];
+                KeyType = *KeyTypes++;
+                if (KeyType < 16) {
+                    Keys += KeyStructSizes[KeyType];
                     CurveScalesMins++;
                 }
+                Results += 3;
             }
-            Results += 3;
-            KeyTypes += 3;
-        }
+            TriXYZ++;
+        } while (TriXYZ < 3);
     }
     curvesetflagsEND += NumJoints;
     for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
