@@ -120,7 +120,8 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `ButtonWall::Process` 84% to 93%, `CShopRoom::Initialise` 82% to 88%, `AIScriptOpenFile` 72%
      to 96%, `EdClass::Serialise` 81% to 87%, `edppSaveEffects`, `NuCameraClipTestExtents`.
      What stops the biggest near ones: x87 operand order of sums and products (`WaterArc::Process`,
-     `HoldWeaponTwoHands`, `instNuGCutSceneUpdate`, `ProcessLinkUpWindow`: under research), a
+     `HoldWeaponTwoHands`, `instNuGCutSceneUpdate`, `ProcessLinkUpWindow`: the research gave a
+     partial rule, docs/matching.md, raising `NuWindUpdateArray` and `CShopRoom::Process` 99.4%), a
      scalar kept on the x87 stack across a vector scale (`GenerateDynamicEllipse_`,
      `ProcessPush`), parameter-load scheduling (`ShaderGenWrite*`), slot ties. The triage's
      `args` tags were all tail merges or arm pairing (none real) and `op:` tags rarely led to a

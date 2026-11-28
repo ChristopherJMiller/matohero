@@ -99,13 +99,24 @@ exact; `tools/permute.py` automates some of them.
 - **A local `__declspec(align(16))` matrix gives `push ebp; mov ebp, esp; and esp, -16`.**
   `NuCameraBuildClipPlanes` keeps its plane matrices in the PS2's `_VUMTX` (now a 16-byte
   aligned union in `numath/nuvu0.h`).
-- **MSVC picks the operand order of a sum itself; the source only fixes the grouping.**
-  `p->x * m._03 + p->y * m._13` and `p->y * m._13 + p->x * m._03` give the same code (the
-  `y` product first), and a plain `A + B + C` comes out as `C, A, +, B, +` while
-  `C0 + (Z + (X + Y))` gives `Y, X, +, Z, +, C0`. The order of the leaves follows when they
-  were first referenced in the function: a statement reading `p->y` beforehand puts the
-  `x` product first. Parentheses, product operand order, array or union access and
-  `__inline` helpers don't change it (tested in `msvctest` files).
+- **x87 operand order of sums and products (experiments 2026-11-28, build/scratch/x87order-research/):
+  a sum or product is flattened (grouping and parentheses don't matter); a computed value stays
+  in st0; of the loads, the highest-ranked is `fld`ed and the rest become memory operands in
+  descending rank. Rank, with nothing referenced yet: globals and locals in one expression,
+  the last source operand first (`ga + gb` gives `fld gb; fadd ga`; `a + b + c` loads c, b, a);
+  fields through one pointer, the higher offset first (source order does nothing); fields
+  through two pointers, the earlier parameter's pointer first; address-taken stack locals, the
+  lower address first (declaration order does nothing); stack parameters, in parameter order;
+  across kinds, a global before a parameter before a field. An operand referenced earlier in
+  the function (in a branch or loop too; the first reference counts, a removed dead store
+  doesn't) becomes the memory operand; when both were, rank decides again. A named local
+  holding a computed value is that value: products and sums of products order by creation,
+  newest first. Reused deltas (`(x - c) * (x - c) + ...`) load in reverse source order and their
+  squares sum in source order: named `dz, dy, dx` computed in that order and summed
+  `dx*dx + dy*dy + dz*dz` give the original's loads z, y, x** (`NuWindUpdateArray`). A `.Dot()`'s
+  receiver flips y and z one way and x the other, so no `Dot` form reaches every mixed order
+  (`CShopRoom::Process`); a stack-local vector's components can't be reordered without an
+  artificial earlier read (`WaterArc::Process`: left).
 - **Several "return 1" exits share one tail only if the source has one.** With
   `if (!(or)) return 1; … if (or2) return 2; return 1;` MSVC gave the early exit its own
   epilogue and turned the end into `setne al; inc eax`; the original's
