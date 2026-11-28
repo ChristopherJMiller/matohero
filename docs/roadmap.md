@@ -215,7 +215,17 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `eduicbProcessTextPick` 67% to 71%; `HingeJoint::AddConstraints` (the original computes
      the world points in place and inlines an x87 axis transform: needs the `W1`/`W2`/`Bz`
      locals restructured) and `KdTerrain::RayCast` (parameter registers) unchanged. None of the
-     five changed functions is reached by the boot route (0 calls hooked).
+     five changed functions is reached by the boot route (0 calls hooked). Second polish pass (ten functions at 82-98%): none converted; raised
+     `TriggerShootable` 97.0% to 97.5% (`int flags = NuRandInt();` before the call),
+     `SilverCanisters::SubProcess` 90.1% to 91.5%, `NuDisplayListRndrSpecial` 89.5% to 90.6%
+     (`outcode` stored once at the merge), `ParseDeclaration` 88.7% to 89.4% (the show flag is
+     the low byte of `array_size`'s slot: the callee takes a `char`), `ProcessTarget` 85.4% to
+     86.5%. Left: `APIMenuDrawMemCardSlots` 98.2% (an else block laid out of line),
+     `PreparingForSpecialMove` 95.1% (a `jne; jmp` against `je; jmp` form one byte longer, five
+     source forms identical; dot-product operand order), `Action_MoveToLocator` (an
+     `AI_CREATURE(ai)` stack local fixes the final block but moves the zero register: 84% to
+     66%; diff kept in the polish2 notes), `PuzzleSegmentCompleted` (the original inlines a
+     `VuVec` assignment ours calls out of line; forcing it moves the whole allocation).
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).

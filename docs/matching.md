@@ -260,6 +260,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A value stored once at an if/else merge point is `if (g == -1) x = f(); else x = g;`; `x = g;
+  if (x == -1) x = f();` stores in both arms** (`NuDisplayListRndrSpecial` +1.1). **A call the
+  original makes before an outer call's constant pushes is in a local first** (`TriggerShootable`:
+  `int flags = NuRandInt();`). **`VuVec t; t = *p;` loads floats where `VuVec t = *p;` copies
+  dwords** (`ProcessTarget` +1.2). **A byte store then a dword reload of one slot, passed to a
+  `char` parameter, is `*(char *)&intlocal = 1; f(intlocal);`** (`ParseDeclaration`).
 - **A shift-up loop the original compiles as one pointer with `[eax-8]` is `for (k = n; k > from;
   k--) a[k] = a[k-1];`, not a two-pointer do-while** (`cropToCircle2`). **An inner loop MSVC
   unrolled that the original keeps: `t = 0; do {..; t++;} while (t < 3);` and a non-const mask
