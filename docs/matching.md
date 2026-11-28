@@ -235,6 +235,10 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A PS2 local listed twice (`Anim`, `Slot` twice) is a duplicated block, one per switch case,
+  each with its own local and guarded call** (`FaceInfo::stateHurt` 89% to exact). **A header or
+  shared static's `// FUNCTION:` marker belongs only in the file whose address range holds the
+  original's copy** (`NormaliseRow`, 0x48e960, in player.cpp, not jiggy.cpp).
 - **A parameter the original loads onto the x87 stack at entry is a local copy `float h = Param;`
   used throughout** (`SetTargetFlyingHeight` 74% to exact). **A call whose pushes sit in both
   arms with one shared call is the call written in each arm, not a pointer local chosen per
