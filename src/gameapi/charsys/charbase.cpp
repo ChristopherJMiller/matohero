@@ -2405,7 +2405,6 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                     i->cur_state.blend_vel.z = i->cur_state.entry->blend_vel.z;
                     i->cur_state.lock_before_time = i->cur_state.entry->lock_before_time;
                     i->cur_state.frozen = 0;
-                    i->cur_state.hold_at_end = 0;
                     if ((flags & 8) && cd->anims[i->cur_state.entry->anim].anim != NULL) {
                         i->cur_state.time = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[i->cur_state.entry->anim].anim);
                         i->cur_state.cycle_time = 1.0f;
