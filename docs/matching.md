@@ -260,6 +260,15 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Read a field where the original reads it (`mov ecx, [edi]` with edi = `pathinfo`), not a
+  parameter copy holding the same value: it changes the register assignment, not just a load**
+  (`AISysGetPathPos` 78% to 92%, then 97.7% with statement orders). **An address-taken scalar the
+  PS2 declares in a block belongs in that block: at function level it costs a slot**
+  (`FPSPlayer::ProcessMove` frame +0x10 to 0, 58% to 63%). **Arms ending `Flag = expr; Win = X;`
+  get tail-merged; the original's unmerged arms assign the flag before the window**
+  (`MapRoomStuff::Process` 59% to 67%). **A PS2 `Temp` the original writes through a call and
+  copies four words from is real; with `SubFwd` initialisers for the deltas the frame and the
+  code both line up** (`GjkSimplex::penDepth` 58% to 80%: either change alone lost).
 - **A by-value `VuVec` return the original builds straight into its destination (`lea reg, [dest];
   push reg; call`, no copy after) is `dest.VuVec::VuVec(f());`; `dest = f();` makes a temporary
   and copies it** (`FindDodgeLocation` 92% to exact, `pos[0]`; `Action_StrafeAttack2` 60% to

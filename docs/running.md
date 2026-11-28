@@ -197,3 +197,26 @@ hooked function had been called; the rerun held ~0.207 to t140. Rerun before sus
 It happened again later that day, again with none of the new functions called and the rerun
 clean; both times the boot was fast (t90 ~0.12), so the level had run longer by t140: likely a
 timed in-game overlay.
+
+## Scripted smoke route (`tools/smoke.py`, 2026-11-28)
+
+One command runs a longer route than the key-timeline test above: it boots, cancels the save
+prompt, plays into the first level, walks, looks (mouse), shoots, switches Toa, opens the pause
+menu and its Options screens (video, audio, controls, actions, movements), resumes, quits to
+the title and reaches the main menu. It installs the hook with `--trace` (`--also` and `--skip`
+pass through), runs under `tools/gamelock --wait`, checks 15 screenshot checkpoints (a 3D frame
+must not be blank; menu screens must match references in `build/smoke-ref/`, or without
+references just not be blank), prints PASS or FAIL for each plus the number of hooked functions
+called (1302-1307 on 2026-11-28, against 1228 for the old route, of ~5810), and exits non-zero
+on failure (it retries once with longer waits). A run takes ~7 minutes. The route drives the
+game through a shim `xdotool` on PATH (rungame stays the launcher): it holds keys and mouse
+buttons for chosen times and waits for trace counters (a game state) instead of fixed times.
+Controls: arrow keys walk and strafe, the mouse looks, left button shoots, right button
+constructs, Num 0 changes Toa, the wheel cycles Toa, Esc pauses (no jump key). The boot loop
+never presses Return unless the trace shows the title or main menu: a Return on the save
+screen's slot writes a save into the shared prefix (one was written by accident during the
+route's development: `run/prefix/drive_c/users/chris/AppData/Local/EIDOS/BIONICLE Heroes/
+savegame_0`, kept pending Chris's decision). `--original --update-ref` runs the unhooked exe on a
+fixed timeline (no trace guard, so a slip could save) to make the menu references: not yet run
+in the main tree. Use it as the standard smoke test for merges that touch gameplay code; the
+quick key-timeline test still suits boot-only changes.

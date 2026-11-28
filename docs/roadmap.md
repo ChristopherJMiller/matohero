@@ -128,6 +128,18 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `ProcessPush`), parameter-load scheduling (`ShaderGenWrite*`), slot ties. The triage's
      `args` tags were all tail merges or arm pairing (none real) and `op:` tags rarely led to a
      fix: size and closeness are the better guide.
+   - **Structural rewrites (2026-11-28):** `AISysGetPathPos` 78% to 97.7% (5.3 KB: read
+     `pathinfo->path` where the original does, which fixed the register assignment too; the
+     inlined `WithinConnection`'s statement orders; a `maxz` local; left: a lerp's operand order
+     and one tail-merge direction), `GjkSimplex::penDepth` 58% to 80% (the PS2's `Temp` with
+     `SubFwd` initialisers; frame still 0x10 short), `FPSPlayer::ProcessMove` 58% to 78% (frame
+     matched: block-scoped address-taken locals; a call per arm), `MapRoomStuff::Process` 58% to
+     69%, `CalcGamePendingCompletion` (**logic fix**: the else arm overwrote the
+     `use_current_level` parameter it later reads), `FindDodgeLocation` exact (in-place
+     construction), `Action_StrafeAttack2` raised. Not moved: `LoadingScreenLoop_New` (4 slots
+     short), `EffectsEdDrawTimeline`, `NuRndrGScnObjClipFlag`, `edgraCalculatePage`. The new
+     smoke route ran `ProcessMove` 3556 times, `MapRoomStuff::Process` 3738, `FindBestTarget`
+     14224: PASS.
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
