@@ -96,6 +96,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `BoxGeom`, `ConvexMesh`: `DynoScene::SphereCast` exact, three raised; the Dyno pool `new`
      blocks most) and `WeaponManager`/`nurndrstencil`/`radarmap` (`GetFreeBullet`,
      `DrawWeaponEffect` exact; `PCStencilCylinder`'s frame is 0x200 short, a missing array).
+   - Second passes over the functions the docs didn't name: 85-100% (35) made seven exact and
+     one effective (the three `GUI_Get*Key` had the wrong array sizes; `LevelCharacterGlobalID`,
+     `LevelCharacterTypeID`, `EmitVertexInput`, `Action_SetForceShieldInvisible`, whose
+     uninitialised `cr` the original really reads); 65-85% (60) made three exact
+     (`Profile::UpdateState`, `GetCheckpointInitialMasks`, `VuVecRotate`).
    - Near-misses with at most 6 real differences that no pass has named: 32 worked, 1 exact
      (`Condition_DidContactDamage`), a logic fix (`fnGUIWindowVAlign` read `ah[0]` for the
      bottom/centre arms, the original `ah[1]`); the rest are the families in item 3.

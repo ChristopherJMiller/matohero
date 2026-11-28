@@ -235,6 +235,18 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A frame 4 bytes too big with an array shifted 4 bytes means wrong array sizes**
+  (`NUWCHAR sep[6]; NUWCHAR key[64]`, not `[4]`/`[68]`: the three `GUI_Get*Key` exact). **An
+  uninitialised local the original reads (a stack slot loaded on the failure path): `Creature
+  *unset; ... else cr = unset;`** (`Action_SetForceShieldInvisible` exact; it keeps the
+  original's bug, with a comment). Don't stand in another parameter for it: the loads merge
+  (`Action_ResetToCheckpoint`). **Two identical `return expr;` blocks the original merged are one
+  `if (a || b) return expr;`** (`LevelCharacterTypeID` exact); **several returns of one constant
+  are one trailing `return` with the tests nested** (`LevelCharacterGlobalID` exact); **an early
+  `return 0` in a loop can be `break` plus a flag test, to share the `return 0` tail**
+  (`Profile::UpdateState` exact). **A three-term sum in the wrong order can need two statements:
+  `y = a*b + c*d; y = y + e*f;`** (`VuVecRotate` exact). **`c += len + 1; f(c)` folds the dead
+  store; `c += len; f(c + 1)` doesn't** (`Action_CreatureSet` to effective).
 - **A hooked run that stops on the menu once may be the scripted keys missing: rerun before
   hunting a bug** (`--also fnParseBegin`: stuck once, fine twice; a static comparison of the
   instruction streams, normalised and sorted, had shown it behaviourally identical).
