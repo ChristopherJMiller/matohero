@@ -4247,7 +4247,7 @@ Creature::Creature(int id, int isplayer) {
     if (cdata->AbilityTarget != 0) {
         ((TargetInfo *)Target)->Lockable = 0;
         ((TargetInfo *)Target)->LowPriority = 1;
-        ((TargetInfo *)Target)->NoLineSightReq = 1;
+        ((TargetInfo *)Target)->Critter = 1;
         ((TargetInfo *)Target)->MaxTargetRange = 20.0f;
     }
     if (cdata->SubTargets != NULL) {

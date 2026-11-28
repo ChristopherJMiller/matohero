@@ -260,6 +260,15 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Check a bit-field store's immediate against the original (`or eax, 0x20080`): a different bit
+  is a different field, a logic bug** (`Creature::Creature`: `Critter`, not `NoLineSightReq`).
+  **Verify store targets by offset, not by name** (`Action_MoveToLocator`: +0xda0 is
+  `ContextStage`, not `CPad.attacks`). **`*(VuVecData *)&local = global;` (a dword struct copy)
+  stops the compiler forwarding later reads to the global** (`SilverCanisters::SubProcess` +5.7).
+  **Twelve inline moves restoring three matrix rows are three `VuVec` assignments; an `int[12]`
+  struct gives `rep movsd`** (`FPSPlayer::Terrain` +8). **A five-pass loop the original keeps
+  rolled with `jl` is `i = 0; do {..; i++;} while (i < 5);`.** **`x % n` the original compiles
+  `xor edx, edx; div` is unsigned.**
 - **A byte-field test the original compiles `movzx eax, byte [..]; dec eax; jne` is a one-case
   `switch (x) { case 1: ..; break; }`; `if (x == 1)` gives `cmp byte, 1`** (`AISysLoadPakFile`
   98% to exact). **A PS2 local pair the original keeps in a scratch vector's slots is that

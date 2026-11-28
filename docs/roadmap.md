@@ -178,7 +178,17 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      97%. Left at the unsteerable kinds: `DebrisProcessGeneration` (earlier-referenced locals'
      operand order), `AISysGetPathPos` (a lerp's product order; a tail-merge host), `edrtlProcRTL`
      (register picks), `ParseDeclaration` (slot order). Rewrite then polish is the pipeline that
-     converts.
+     converts. Eighth batch: `NewStatusSilverCanisters::SubProcess` 82% to 90% (a
+     struct dword copy `*(VuVecData *)&adjusted_pos = SILVCANPTLPOSE`; a rolled do-while),
+     `PuzzleSegmentCompleted` 77% to 85%, `Action_MoveToLocator` 78% to 84% (**logic fix**: the
+     final block clears `ContextMove`/`ContextStage` (+0xd9c/+0xda0), not `CPad.attacks`; the
+     stuck time is read through the creature), `FPSPlayer::Terrain` 63% to 71% (three `VuVec` row
+     assignments, not an `int[12]` struct). **Logic fix by the integrator:** `Creature::Creature`'s
+     ability-target arm sets `Critter` (bit 17: the original's `or eax, 0x20080`), not
+     `NoLineSightReq` (bit 15); the layout is verified by the exact `Creature::ProcessMove`
+     (`ForceWeaponReflect`, bit 18) and `xShootableContactDamage` (`ContactDamage`, bit 20), and
+     `Help::ProcessHints` reads `Critter` off the ability target (smoke: `Creature::Creature`
+     hooked, the level renders).
    - `tools/triage.py` (new 2026-11-28): the work queue. Every unmatched function at 50%+, big and
      close first, tagged with the cheap detectors' signals (frame size, one-sided instruction
      kinds from `tools/opdiff.py`, argument mismatches and permutations from `tools/pushdiff.py`).
