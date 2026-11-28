@@ -2157,20 +2157,21 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     DYNAMICPICKUPINIT Init;
     VuMtx Mtx;
     VuVec Impulse;
-    int Hundreds;
-    int Tens;
+    int Zamors[3];
+    int i;
     int Ones;
     unsigned int Rest;
     unsigned int n;
 
+    i = 0;
     if (GoldMode != 0 || CanGoGold != 0) {
         ZamorWindowActivate();
     }
     NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)&TerrMtx());
     VuVecScaleAccum((VuVec *)&Mtx.m[3][0], (VuVec *)&Mtx.m[2][0], DropForwardScale);
     Impulse.x = DropImpulseScale * Mtx.m[2][0];
-    Hundreds = 0;
-    Tens = 0;
+    Zamors[2] = 0;
+    Zamors[1] = 0;
     Impulse.y = DropImpulseScale * Mtx.m[2][1];
     Impulse.z = DropImpulseScale * Mtx.m[2][2];
     Ones = 15;
@@ -2181,17 +2182,17 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     if ((int)Rest >= 100) {
         n = Rest / 100;
         Rest -= n * 100;
-        Hundreds = 0;
         do {
-            Hundreds++;
+            i++;
             n--;
         } while (n != 0);
+        Zamors[2] = i;
     }
     if ((int)Rest >= 10) {
         n = Rest / 10;
         Rest -= n * 10;
         do {
-            Tens++;
+            Zamors[1]++;
             n--;
         } while (n != 0);
     }
@@ -2205,8 +2206,8 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     Init.ImpScaleXZMax = 0.5f;
     Init.ImpScaleYMin = 3.0f;
     Init.ImpScaleYMax = 3.0f;
-    Init.NumZamorSpheres[1] = Tens;
-    Init.NumZamorSpheres[2] = Hundreds;
+    Init.NumZamorSpheres[1] = Zamors[1];
+    Init.NumZamorSpheres[2] = Zamors[2];
     Init.BaseTime = TimeTakesToDie * 0.8f;
     Init.NumZamorSpheres[0] = Ones + Rest;
     Init.Radius = Target.Radius;
@@ -3373,7 +3374,6 @@ void FaceInfo::stateWalk(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst)
 
 // FUNCTION: BIONICLE 0x4979c0
 void FaceInfo::stateHurt(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst) {
-    int Anim;
 
     if (Parent->Dead == 0 && Parent->DeathTime == 0.0f) {
         if (CharInst->cur_state.cycle_time == 1.0f) {
@@ -3385,17 +3385,20 @@ void FaceInfo::stateHurt(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst)
         FaceDeadType = NuRandInt() & 1;
     }
     switch (FaceHurtType) {
-    case 1:
-        Anim = FaceAttrib->Anim[9];
+    case 1: {
+        int Anim = FaceAttrib->Anim[9];
+        if (Anim != -1 && TheDownloadManager != 0) {
+            charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, 0);
+        }
         break;
-    case 0:
-        Anim = FaceAttrib->Anim[8];
-        break;
-    default:
-        return;
     }
-    if (Anim != -1 && TheDownloadManager != 0) {
-        charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, 0);
+    case 0: {
+        int Anim = FaceAttrib->Anim[8];
+        if (Anim != -1 && TheDownloadManager != 0) {
+            charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, 0);
+        }
+        break;
+    }
     }
 }
 
@@ -3699,6 +3702,7 @@ void FPSPlayer::ProcessZoom(gamepad_s *GPad) {
     int ZoomAlready;
     VuVec LocalDir;
     short DeltaAngY;
+    int ang2;
     VuVec *TPos;
     VuVec *Dir;
     VuVec &(VuVec::*Assign)(const VuVec &) = &VuVec::operator=;
@@ -3782,8 +3786,9 @@ void FPSPlayer::ProcessZoom(gamepad_s *GPad) {
             }
             if (PcInput_PortIsKeyboard(0) != 0 && ZoomState != 2) {
                 NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&ZoomTargetVec, (NUMTX *)&PreZoomCameraMtx);
+                ang2 = NuAtan2D(LocalDir.x, LocalDir.z);
                 DeltaAngY = 0;
-                NewSeekHalfLife(&DeltaAngY, NuAtan2D(LocalDir.x, LocalDir.z), CALCPOW_0_1f);
+                NewSeekHalfLife(&DeltaAngY, ang2, CALCPOW_0_1f);
                 NuMtxPreRotateY((NUMTX *)&TerrMtx(), DeltaAngY);
                 AngX += NuAtan2D(-LocalDir.y, NuFsqrt(LocalDir.z * LocalDir.z + LocalDir.x * LocalDir.x));
             }
