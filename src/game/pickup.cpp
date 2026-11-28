@@ -1333,7 +1333,7 @@ void NuEmptyFolded();
 // FUNCTION: BIONICLE 0x48bf50
 void PickupManager::Render(int Flags) {
     int i, j;
-    int Flash[4];
+    int Flash[7];
     float Sin;
     short AngX;
     int HaloIdx;
@@ -1860,7 +1860,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 // FUNCTION: BIONICLE 0x48c460
 void PickupManager::Slot30() {
     int i, j;
-    int Flash[4];
+    int Flash[7];
     float Sin;
     short AngX;
     DynLegoBlock *p;
