@@ -2156,10 +2156,10 @@ static __forceinline void AIRowSetTurn(AIROW *row) {
     NUANG angto;
     NUANG angdiff;
 
-    if (row->pathinfo.dir == 0) {
-        angfrom = row->pathinfo.cnx->roty;
-    } else {
+    if (row->pathinfo.dir != 0) {
         angfrom = NuAngAdd(0x8000, row->pathinfo.cnx->roty);
+    } else {
+        angfrom = row->pathinfo.cnx->roty;
     }
     if (row->pathinfo.cnx->ix[row->pathinfo.dir == 0] == row->nextcnx->ix[0]) {
         row->nextdir = 0;
@@ -2295,18 +2295,14 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
     if (row->nextcnx == NULL) {
         fromnodeix = tonodeix;
         if (leadrow != NULL) {
-            if (row->pathinfo.cnx == leadrow->pathinfo.cnx) {
-                row->nextcnx = leadrow->nextcnx;
-            } else {
-                row->nextcnx = leadrow->pathinfo.cnx;
-            }
+            row->nextcnx = row->pathinfo.cnx == leadrow->pathinfo.cnx ? leadrow->nextcnx : leadrow->pathinfo.cnx;
         } else {
             if (group->leader != NULL) {
                 if (group->leader->ai->processor.action_pathinfo.path == row->pathinfo.path) {
-                    if (group->leader->ai->processor.action_pathinfo.dist <= 0.5f) {
-                        fromnodeix = group->leader->ai->processor.action_pathinfo.cnx->ix[0];
-                    } else {
+                    if (group->leader->ai->processor.action_pathinfo.dist > 0.5f) {
                         fromnodeix = group->leader->ai->processor.action_pathinfo.cnx->ix[1];
+                    } else {
+                        fromnodeix = group->leader->ai->processor.action_pathinfo.cnx->ix[0];
                     }
                     cnxix = row->pathinfo.path->routes[tonodeix][fromnodeix];
                     if (cnxix != 255) {
@@ -2325,10 +2321,10 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
     if (row->nextcnx != NULL) {
         offset.y = 0.0f;
         offset.z = 0.0f;
-        if (!row->clockwise) {
-            offset.x = group->r;
-        } else {
+        if (row->clockwise) {
             offset.x = -group->r;
+        } else {
+            offset.x = group->r;
         }
         NuVecRotateY(&dp, &offset, row->roty);
         NuVecAdd(&pivot, &dp, &row->p);
