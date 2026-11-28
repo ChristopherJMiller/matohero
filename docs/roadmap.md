@@ -65,23 +65,15 @@ matching written code. As of the end of 2026-11-27: 5751/6818 functions (84.4%),
 bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in functions below
 70%, and per-file deep dives have covered the 35 largest files (entries below).
 
-1. **Waiting for Chris:** three branches each fix a real behaviour difference but lower a
-   mismatching function's score, which the no-regressions rule doesn't allow without an OK,
-   plus two questions:
-   - `fix/parsebegin-windows`: `fnParseBegin`'s window types 8-10 create windows (ours left a
-     stale `pGUI` that `GUIWindow::FindChild` recursed into forever); 61.17% to 60.61%.
-   - `fix/aiscriptprocess-refscript-loop`: `AIScriptProcess` pops finished reference scripts
-     in a loop, as the original's back-jump does (ours popped one per call); 43.65% to
-     43.40%; run with `--also` it renders the level (514 calls).
-   - `fix/capsulecapsule-new`: `GetManifoldCapsuleCapsule` allocates each `ContactPoint2`
-     with `new` (the original calls `DynoMemBase::operator new` at 0x5995d0; ours called
-     `Memory::Alloc` with a placement new); its call sequence then matches the original's
-     exactly, but the score falls 11.71% to 9.77%. The other `GetManifold*` builders use the
-     same pattern, unchecked.
-   - Not a branch yet: `DrawDebugDraw`'s local record structs (`DEBLINE`, `DEBCROSS`, `DEBBOX`,
-     `DEBSEGMENT`, `DEBSPHERE`, debug.cpp ~357-410) put `Start`/`Pos`/`Mtx` at 0x10/0x20 where
-     the original reads 0x20/0x30 (about 8 sites); explicit padding would fix it. A worker's
-     edit to these layouts was blocked by the permission system, so it waits for an OK.
+1. **Decided by Chris (2026-11-27):** the three correctness fixes that lowered a score are merged
+   (`fnParseBegin` 61.2% to 60.6%, `AIScriptProcess` 43.65% to 43.40%,
+   `GetManifoldCapsuleCapsule` 11.7% to 9.8%), and `DrawDebugDraw`'s record structs are padded
+   to the original's offsets (66.4% to 67.1%). Follow-up: with `--also fnParseBegin` the hooked
+   game now stays on the main menu (the scripted keys don't move it; before the fix it
+   overflowed the stack), so our window creation for types 8-10 still differs from the
+   original's somewhere; `AIScriptProcess` and `GetManifoldCapsuleCapsule` hooked render the
+   level (413 calls). Chris left the rest to judgement ("if it assists the speed and quality
+   of the project, go for it"):
    - A counting proposal (changes how matches are counted, so not done): some near-misses
      differ only in a call whose target the original's linker folded (/OPT:ICF) into another
      function's copy: seven `scalar deleting destructor`s at 91% (`CapsuleGeom`, `SphereGeom`,

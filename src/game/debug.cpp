@@ -371,6 +371,7 @@ struct DEBCROSS { /* also DEBCIRCLE */
     /* 0x08 */ float DrawDistSqr;
     /* 0x0c */ float Radius;
     /* 0x10 */ int Colour;
+    /* 0x14 */ int pad[3];
     /* 0x20 */ VuVec Pos;
 };
 
@@ -379,6 +380,7 @@ struct DEBLINE {
     /* 0x04 */ int View;
     /* 0x08 */ float DrawDistSqr;
     /* 0x0c */ int Colour;
+    /* 0x10 */ int pad[4];
     /* 0x20 */ VuVec Start;
     /* 0x30 */ VuVec Stop;
 };
@@ -388,6 +390,7 @@ struct DEBBOX {
     /* 0x04 */ int View;
     /* 0x08 */ float DrawDistSqr;
     /* 0x0c */ int Colour;
+    /* 0x10 */ int pad[4];
     /* 0x20 */ NUMTX Mtx;
     /* 0x60 */ VuVec RadiusVec;
 };
@@ -400,6 +403,7 @@ struct DEBSEGMENT {
     /* 0x10 */ int Ay;
     /* 0x14 */ int Ang;
     /* 0x18 */ int Colour;
+    /* 0x1c */ int pad[5];
     /* 0x30 */ VuVec Pos;
 };
 
@@ -410,6 +414,7 @@ struct DEBSPHERE {
     /* 0x0c */ float Radius;
     /* 0x10 */ float ScaleY;
     /* 0x14 */ int Colour;
+    /* 0x18 */ int pad[6];
     /* 0x30 */ VuVec Pos;
 };
 
