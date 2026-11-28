@@ -20,6 +20,25 @@ extern "C" {
 // GLOBAL: BIONICLE 0x639028
 static float RenderDistance = 20.0f;
 
+/* The PS2's NuStack<T, 256>: a fixed array and a top pointer (its constructor sets it). */
+template <class T> struct KdStack {
+    T Stack[256];
+    T *StackTop;
+    KdStack() {
+        StackTop = Stack;
+    }
+    void Push(T v) {
+        *StackTop = v;
+        StackTop++;
+    }
+    T Pop() {
+        return *--StackTop;
+    }
+    bool IsEmpty() {
+        return StackTop == Stack;
+    }
+};
+
 /* Axis `i` of a vector (x, y, z). */
 #define AXIS(v, i) ((&(v).x)[i])
 
@@ -78,16 +97,15 @@ void KdTerrain::CalcualteMinMax() {
     Max.y = -FLT_MAX;
     Max.z = -FLT_MAX;
     for (int i = 0; i < NumBuckets; i++) {
-        KdBucket *b = &Buckets[i];
         VuVec bmin, bmax;
-        bmin = b->Min;
-        bmax = b->Max;
-        Min.x = bmin.x <= Min.x ? bmin.x : Min.x;
-        Max.x = Max.x <= bmax.x ? bmax.x : Max.x;
+        bmin = Buckets[i].Min;
+        bmax = Buckets[i].Max;
+        Min.x = bmin.x > Min.x ? Min.x : bmin.x;
+        Max.x = Max.x > bmax.x ? Max.x : bmax.x;
         Min.y = Min.y < bmin.y ? Min.y : bmin.y;
-        Max.y = Max.y <= bmax.y ? bmax.y : Max.y;
+        Max.y = Max.y > bmax.y ? Max.y : bmax.y;
         Min.z = Min.z < bmin.z ? Min.z : bmin.z;
-        Max.z = Max.z <= bmax.z ? bmax.z : Max.z;
+        Max.z = Max.z > bmax.z ? Max.z : bmax.z;
     }
     if (Max.x - Min.x < 0.001f) {
         Max.x += 0.001f;
@@ -132,15 +150,21 @@ KdTerrain::KdTerrain(KdTerrainDescriptor *Desc) {
 
 // FUNCTION: BIONICLE 0x59c9e0
 int KdTerrain::GetTrisNearVerticalLine(VuVec &Point, DynoTri *TriList, int MaxTris) {
-    short Stack[256];
-    short *sp = Stack;
+    KdStack<short> NodeStack;
     int NumTris = 0;
 
-    *sp++ = 0;
+    NodeStack.Push(0);
     do {
-        short NodeIndex = *--sp;
+        int NodeIndex = NodeStack.Pop();
         KdNode *n = &Nodes[NodeIndex];
-        if (n->Norm_Index == 3) {
+        if (n->Norm_Index != 3) {
+            if (AXIS(Point, n->Norm_Index) >= n->Back_Plane) {
+                NodeStack.Push(NodeIndex + 1);
+            }
+            if (AXIS(Point, n->Norm_Index) <= n->Front_Plane) {
+                NodeStack.Push(n->Back_Index);
+            }
+        } else {
             KdBucket *b = &Buckets[n->Back_Index];
             if (b->Min.x <= Point.x && Point.x <= b->Max.x && b->Min.z <= Point.z && Point.z <= b->Max.z) {
                 for (unsigned short i = 0; i < b->NumTris(); i++) {
@@ -160,29 +184,28 @@ int KdTerrain::GetTrisNearVerticalLine(VuVec &Point, DynoTri *TriList, int MaxTr
                     }
                 }
             }
-        } else {
-            if (AXIS(Point, n->Norm_Index) >= n->Back_Plane) {
-                *sp++ = NodeIndex + 1;
-            }
-            if (AXIS(Point, n->Norm_Index) <= n->Front_Plane) {
-                *sp++ = n->Back_Index;
-            }
         }
-    } while (sp != Stack);
+    } while (!NodeStack.IsEmpty());
     return NumTris;
 }
 
 // FUNCTION: BIONICLE 0x59ccd0
 int KdTerrain::GetTrisInAABB(VuVec &Min, VuVec &Max, int MaxTris, DynoTri *TriList) {
-    short Stack[256];
-    short *sp = Stack;
+    KdStack<short> NodeStack;
     int NumTris = 0;
 
-    *sp++ = 0;
+    NodeStack.Push(0);
     do {
-        sp--;
-        KdNode *n = &Nodes[*sp];
-        if (n->Norm_Index == 3) {
+        int NodeIndex = NodeStack.Pop();
+        KdNode *n = &Nodes[NodeIndex];
+        if (n->Norm_Index != 3) {
+            if (AXIS(Max, n->Norm_Index) >= n->Back_Plane) {
+                NodeStack.Push(NodeIndex + 1);
+            }
+            if (AXIS(Min, n->Norm_Index) <= n->Front_Plane) {
+                NodeStack.Push(n->Back_Index);
+            }
+        } else {
             KdBucket *b = &Buckets[n->Back_Index];
             if (b->Min.x <= Max.x && b->Max.x >= Min.x && b->Min.y <= Max.y && b->Max.y >= Min.y && b->Min.z <= Max.z &&
                 b->Max.z >= Min.z) {
@@ -203,30 +226,28 @@ int KdTerrain::GetTrisInAABB(VuVec &Min, VuVec &Max, int MaxTris, DynoTri *TriLi
                     }
                 }
             }
-        } else {
-            if (AXIS(Max, n->Norm_Index) >= n->Back_Plane) {
-                *sp = *sp + 1;
-                sp++;
-            }
-            if (AXIS(Min, n->Norm_Index) <= n->Front_Plane) {
-                *sp++ = n->Back_Index;
-            }
         }
-    } while (sp != Stack);
+    } while (!NodeStack.IsEmpty());
     return NumTris;
 }
 
 // FUNCTION: BIONICLE 0x59d040
 int KdTerrain::GetQuadsInAABB(VuVec &Min, VuVec &Max, int MaxQuads, int *QuadList) {
-    short Stack[256];
-    short *sp = Stack;
+    KdStack<short> NodeStack;
     int NumQuads = 0;
 
-    *sp++ = 0;
+    NodeStack.Push(0);
     do {
-        sp--;
-        KdNode *n = &Nodes[*sp];
-        if (n->Norm_Index == 3) {
+        int NodeIndex = NodeStack.Pop();
+        KdNode *n = &Nodes[NodeIndex];
+        if (n->Norm_Index != 3) {
+            if (AXIS(Max, n->Norm_Index) >= n->Back_Plane) {
+                NodeStack.Push(NodeIndex + 1);
+            }
+            if (AXIS(Min, n->Norm_Index) <= n->Front_Plane) {
+                NodeStack.Push(n->Back_Index);
+            }
+        } else {
             KdBucket *b = &Buckets[n->Back_Index];
             if (b->Min.x <= Max.x && b->Max.x >= Min.x && b->Min.y <= Max.y && b->Max.y >= Min.y && b->Min.z <= Max.z &&
                 b->Max.z >= Min.z) {
@@ -242,16 +263,8 @@ int KdTerrain::GetQuadsInAABB(VuVec &Min, VuVec &Max, int MaxQuads, int *QuadLis
                     }
                 }
             }
-        } else {
-            if (AXIS(Max, n->Norm_Index) >= n->Back_Plane) {
-                *sp = *sp + 1;
-                sp++;
-            }
-            if (AXIS(Min, n->Norm_Index) <= n->Front_Plane) {
-                *sp++ = n->Back_Index;
-            }
         }
-    } while (sp != Stack);
+    } while (!NodeStack.IsEmpty());
     return NumQuads;
 }
 
@@ -289,35 +302,59 @@ float KdTerrain::SqrDistanceFromPoint(VuVec &P, VuVec &ClosestPoint, float Toler
 
 // FUNCTION: BIONICLE 0x59d2f0
 bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
-    short NearNodes[256];
-    float NearTimes[256];
-    short FarNodes[256];
-    float FarTimes[256];
-    short *nsp = NearNodes;
-    float *ntp = NearTimes;
-    short *fsp = FarNodes;
-    float *ftp = FarTimes;
+    KdStack<short> NearStack;
+    KdStack<short> FarStack;
+    KdStack<float> NearMinStack;
+    KdStack<float> FarMinStack;
 
     Result.FaceIndex = -1;
     Result.Tofi = R.Length;
-    NearNodes[0] = 0;
-    nsp = &NearNodes[1];
-    NearTimes[0] = 0.0f;
-    ntp = &NearTimes[1];
+    NearStack.Push(0);
+    NearMinStack.Push(0.0f);
     do {
-        short NodeIndex;
+        int NodeIndex;
         float t;
-        if (nsp == NearNodes) {
-            NodeIndex = *--fsp;
-            t = *--ftp;
+        if (NearStack.IsEmpty()) {
+            NodeIndex = FarStack.Pop();
+            t = FarMinStack.Pop();
         } else {
-            NodeIndex = *--nsp;
-            t = *--ntp;
+            NodeIndex = NearStack.Pop();
+            t = NearMinStack.Pop();
         }
         KdNode *n = &Nodes[NodeIndex];
         if (t <= Result.Tofi) {
             int axis = n->Norm_Index;
-            if (axis == 3) {
+            if (axis != 3) {
+                float p = t * AXIS(R.Normal, axis) + AXIS(R.Origin, axis);
+                if (p < n->Back_Plane) {
+                    NearStack.Push(n->Back_Index);
+                    NearMinStack.Push(t);
+                    float dt = n->Back_Plane - p;
+                    if (AXIS(R.Normal, n->Norm_Index) != 0.0f) {
+                        dt = dt / AXIS(R.Normal, n->Norm_Index);
+                    }
+                    if (dt >= 0.0f && dt < Result.Tofi) {
+                        FarStack.Push(NodeIndex + 1);
+                        FarMinStack.Push(dt);
+                    }
+                } else if (p > n->Front_Plane) {
+                    NearStack.Push(NodeIndex + 1);
+                    NearMinStack.Push(t);
+                    float dt = n->Front_Plane - p;
+                    if (AXIS(R.Normal, n->Norm_Index) != 0.0f) {
+                        dt = dt / AXIS(R.Normal, n->Norm_Index);
+                    }
+                    if (dt >= 0.0f && dt < Result.Tofi) {
+                        FarStack.Push(n->Back_Index);
+                        FarMinStack.Push(dt);
+                    }
+                } else {
+                    NearStack.Push(n->Back_Index);
+                    NearStack.Push(NodeIndex + 1);
+                    NearMinStack.Push(t);
+                    NearMinStack.Push(t);
+                }
+            } else {
                 KdBucket *b = &Buckets[n->Back_Index];
                 float d = RayCastAABB(b->Min, b->Max, R.Origin, R.Normal);
                 if (0.0f <= d && d < Result.Tofi) {
@@ -355,41 +392,9 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                         }
                     }
                 }
-            } else {
-                float p = t * AXIS(R.Normal, axis) + AXIS(R.Origin, axis);
-                if (n->Back_Plane <= p) {
-                    if (p <= n->Front_Plane) {
-                        *nsp++ = n->Back_Index;
-                        *nsp++ = NodeIndex + 1;
-                        *ntp++ = t;
-                        *ntp++ = t;
-                    } else {
-                        *nsp++ = NodeIndex + 1;
-                        *ntp++ = t;
-                        float dt = n->Front_Plane - p;
-                        if (AXIS(R.Normal, n->Norm_Index) != 0.0f) {
-                            dt = dt / AXIS(R.Normal, n->Norm_Index);
-                        }
-                        if (0.0f <= dt && dt < Result.Tofi) {
-                            *fsp++ = n->Back_Index;
-                            *ftp++ = dt;
-                        }
-                    }
-                } else {
-                    *nsp++ = n->Back_Index;
-                    *ntp++ = t;
-                    float dt = n->Back_Plane - p;
-                    if (AXIS(R.Normal, n->Norm_Index) != 0.0f) {
-                        dt = dt / AXIS(R.Normal, n->Norm_Index);
-                    }
-                    if (0.0f <= dt && dt < Result.Tofi) {
-                        *fsp++ = NodeIndex + 1;
-                        *ftp++ = dt;
-                    }
-                }
             }
         }
-    } while (nsp != NearNodes || fsp != FarNodes);
+    } while (!NearStack.IsEmpty() || !FarStack.IsEmpty());
     if (Result.FaceIndex == -1) {
         return false;
     }
@@ -492,8 +497,9 @@ bool KdTerrain::EllipseCast(DynoRay &ray, RayResult &Result, int NumTris, DynoTr
         Result.HitNormal = NewPos - Result.HitPoint;
         Result.HitPoint.y = Result.HitPoint.y * ray.YScale;
         Result.HitNormal.y = Result.HitNormal.y / ray.YScale;
-        NuVecNorm((NUVEC *)&Result.HitNormal, (NUVEC *)&Result.HitNormal);
-        Result.HitNormal.w = 1.0f;
+        VuVec *N = &Result.HitNormal;
+        NuVecNorm((NUVEC *)N, (NUVEC *)N);
+        N->w = 1.0f;
         Result.TerrainType = Tri.GetTerrainType();
         Result.FilterType = Tri.GetTerrainFilter();
     }
@@ -511,6 +517,7 @@ bool KdTerrain::BionicleCast(DynoRay &ray, RayResult &Result, int NumTris, DynoT
 
     Result.Tofi = ray.Length;
     memcpy(&EllipseRay, &ray, sizeof(DynoRay));
+    bool PenDepth = (Flags & RAY_PENDEPTH) != 0;
     EllipseRay.Origin.y = EllipseRay.Origin.y * InvScale;
     EllipseRay.Normal.y = EllipseRay.Normal.y * InvScale;
     for (int i = 0; i < NumTris; i++) {
@@ -520,7 +527,7 @@ bool KdTerrain::BionicleCast(DynoRay &ray, RayResult &Result, int NumTris, DynoT
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
         Tri.CalculateNormal();
         bool Hit = Tri.SphereCast(EllipseRay, TempResult, Flags);
-        if (Flags & RAY_PENDEPTH) {
+        if (PenDepth) {
             float SqrDist = Tri.SqrDistance(EllipseRay.Origin, TempResult.HitPoint);
             if (SqrDist < Result.MinDist) {
                 Result.MinDist = SqrDist;
@@ -542,10 +549,11 @@ bool KdTerrain::BionicleCast(DynoRay &ray, RayResult &Result, int NumTris, DynoT
         VuVec NewPos = ray.Normal * Result.Tofi + EllipseRay.Origin;
         Tri.SqrDistance(NewPos, Result.HitPoint);
         Result.HitNormal = NewPos - Result.HitPoint;
-        Result.HitPoint.y = Result.HitPoint.y * ray.YScale;
+        Result.HitPoint.y = ray.YScale * Result.HitPoint.y;
         Result.HitNormal.y = Result.HitNormal.y / ray.YScale;
-        NuVecNorm((NUVEC *)&Result.HitNormal, (NUVEC *)&Result.HitNormal);
-        Result.HitNormal.w = 1.0f;
+        VuVec *N = &Result.HitNormal;
+        NuVecNorm((NUVEC *)N, (NUVEC *)N);
+        N->w = 1.0f;
         Result.TerrainType = Tri.GetTerrainType();
         Result.FilterType = Tri.GetTerrainFilter();
     }
@@ -588,31 +596,29 @@ bool KdTerrain::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 // FUNCTION: BIONICLE 0x59db40
 bool KdTerrain::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec Rad;
-    VuVec Velocity;
-    VuVec min;
-    VuVec max;
 
     Rad.x = R.Radius;
     Rad.y = R.YScale * R.Radius;
     Rad.z = R.Radius;
-    Velocity = R.Normal * R.Length;
-    min = R.Origin - Rad;
-    max = R.Origin + Rad;
+    VuVec Velocity = ScaleFwd(R.Length, R.Normal);
+    VuVec min = SubFwd(R.Origin, Rad);
+    VuVec max = R.Origin.AddFwd(Rad);
     if (R.Normal.x > 0.0f) {
-        max.x = max.x + Velocity.x;
+        max.x = Velocity.x + max.x;
     } else {
         min.x = min.x + Velocity.x;
     }
     if (R.Normal.y > 0.0f) {
-        max.y = max.y + Velocity.y;
+        max.y = Velocity.y + max.y;
     } else {
         min.y = min.y + Velocity.y;
     }
     if (R.Normal.z > 0.0f) {
-        max.z = max.z + Velocity.z;
+        max.z = Velocity.z + max.z;
     } else {
         min.z = min.z + Velocity.z;
     }
+    // GLOBAL: BIONICLE 0x3533760
     static DynoTri TriList[500];
     int NumTris = GetTrisInAABB(min, max, 500, TriList);
     return EllipseCast(R, Result, NumTris, TriList, Flags);
@@ -621,31 +627,29 @@ bool KdTerrain::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 // FUNCTION: BIONICLE 0x59dce0
 bool KdTerrain::BionicleCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec Rad;
-    VuVec Velocity;
-    VuVec min;
-    VuVec max;
 
     Rad.x = R.Radius;
     Rad.y = R.YScale * R.Radius;
     Rad.z = R.Radius;
-    Velocity = R.Normal * R.Length;
-    min = R.Origin - Rad;
-    max = R.Origin + Rad;
+    VuVec Velocity = ScaleFwd(R.Length, R.Normal);
+    VuVec min = SubFwd(R.Origin, Rad);
+    VuVec max = R.Origin.AddFwd(Rad);
     if (R.Normal.x > 0.0f) {
-        max.x = max.x + Velocity.x;
+        max.x = Velocity.x + max.x;
     } else {
         min.x = min.x + Velocity.x;
     }
     if (R.Normal.y > 0.0f) {
-        max.y = max.y + Velocity.y;
+        max.y = Velocity.y + max.y;
     } else {
         min.y = min.y + Velocity.y;
     }
     if (R.Normal.z > 0.0f) {
-        max.z = max.z + Velocity.z;
+        max.z = Velocity.z + max.z;
     } else {
         min.z = min.z + Velocity.z;
     }
+    // GLOBAL: BIONICLE 0x353b470
     static DynoTri TriList[500];
     int NumTris = GetTrisInAABB(min, max, 500, TriList);
     return BionicleCast(R, Result, NumTris, TriList, Flags);
