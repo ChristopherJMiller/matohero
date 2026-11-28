@@ -1580,21 +1580,21 @@ void UnlockRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
     BaseLoaded = 1;
 }
 
-static __inline void DeactivateIfActive(GUIWindow *Win) {
-    if (Win != NULL && Win->active) {
-        Win->ActivateWithoutAnim(0);
+static __inline void CloseInfoWindows(ButtonWall *Wall) {
+    if (Wall->SubInfoWindow != NULL && Wall->SubInfoWindow->active) {
+        Wall->SubInfoWindow->ActivateWithoutAnim(0);
+    }
+    if (Wall->MainInfoWindow != NULL && Wall->MainInfoWindow->active) {
+        Wall->MainInfoWindow->ActivateWithoutAnim(0);
     }
 }
 
 // FUNCTION: BIONICLE 0x432c00
 int UnlockRoomStuff::Exit() {
     Active = 0;
-    DeactivateIfActive(MaskWall.SubInfoWindow);
-    DeactivateIfActive(MaskWall.MainInfoWindow);
-    DeactivateIfActive(CharWall.SubInfoWindow);
-    DeactivateIfActive(CharWall.MainInfoWindow);
-    DeactivateIfActive(AchievementsWall.SubInfoWindow);
-    DeactivateIfActive(AchievementsWall.MainInfoWindow);
+    CloseInfoWindows(&MaskWall);
+    CloseInfoWindows(&CharWall);
+    CloseInfoWindows(&AchievementsWall);
     MenuDepth = 0;
     return 1;
 }
@@ -3264,24 +3264,24 @@ AfterDesc:
     if (InsideSpline(ChangeArea, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
         DAT_00652cbc->BlockFireTimer = DAT_00605970;
         if (MainHub != 0) {
-            NumLevelToLoadFromLevelSet = FindLevelByName("PirakaBeach");
+            MapRoom.ChosenLevelIndx = FindLevelByName("PirakaBeach");
         } else {
-            NumLevelToLoadFromLevelSet = FindLevelByName("FrontEnd_Hub");
+            MapRoom.ChosenLevelIndx = FindLevelByName("FrontEnd_Hub");
         }
-        if (MapRoom.LevelSelectMenu != NULL && !MapRoom.LevelSelectMenu->active) {
-            MapRoom.LevelSelectMenu->Activate(1);
+        if (MapRoom.NewLevelSelectWindowA != NULL && !MapRoom.NewLevelSelectWindowA->active) {
+            MapRoom.NewLevelSelectWindowA->Activate(1);
         }
         if (GamePad->MenuActivate) {
-            ChangingLevel = 1;
+            MapRoom.LevelSelected = 1;
         }
-        if (ChangingLevel != 0) {
+        if (MapRoom.LevelSelected != 0) {
             TheFrontEnd->ChangingLevel = 1;
-            ChangeLevel(NumLevelToLoadFromLevelSet, 3);
-        } else if (MapRoom.TitleWindow != NULL && !MapRoom.TitleWindow->active) {
-            MapRoom.TitleWindow->Activate(1);
+            ChangeLevel(MapRoom.ChosenLevelIndx, 3);
+        } else if (MapRoom.NewLevelSelectWindowB != NULL && !MapRoom.NewLevelSelectWindowB->active) {
+            MapRoom.NewLevelSelectWindowB->Activate(1);
         }
-    } else if (UnlockRoom.Active == 0 && MapRoom.LevelSelectMenu != NULL && MapRoom.LevelSelectMenu->active) {
-        MapRoom.LevelSelectMenu->Activate(0);
+    } else if (MapRoom.Active == 0 && MapRoom.NewLevelSelectWindowA != NULL && MapRoom.NewLevelSelectWindowA->active) {
+        MapRoom.NewLevelSelectWindowA->Activate(0);
     }
     Target = (char *)DAT_00652cbc->FireTargetId;
     if (Target == NULL) {
@@ -4349,10 +4349,9 @@ void CShopRoom::ProcessUpgrades(gamepad_s *GamePad) {
             Dir = 1;
         }
         while ((GetToaLevel(UpgradeAttrib) == 10 || UpgradeAttrib == -1) && Tries < 6) {
-            Attrib = UpgradeAttrib + (char)Dir;
+            UpgradeAttrib += Dir;
             Tries++;
-            UpgradeAttrib = Attrib;
-            if (Attrib > 2) {
+            if (UpgradeAttrib > 2) {
                 Dir = 0;
                 Tries = 6;
             }
@@ -4361,31 +4360,26 @@ void CShopRoom::ProcessUpgrades(gamepad_s *GamePad) {
     if (GamePad->MenuUp) {
         Attrib = UpgradeAttrib;
         Tries = 0;
-        if (Attrib <= 0) {
-            if (Attrib == -1) {
-                goto UpDir;
-            }
-        } else {
+        if (Attrib > 0) {
             UpgradeAttrib = Attrib - 1;
+            goto UpDir;
+        } else if (Attrib == -1) {
         UpDir:
             Dir = -1;
         }
         while ((GetToaLevel(UpgradeAttrib) == 10 || UpgradeAttrib == -1) && Tries < 6) {
             Tries++;
-            Attrib = UpgradeAttrib + (char)Dir;
-            UpgradeAttrib = Attrib;
-            if (Attrib < 0) {
+            UpgradeAttrib += Dir;
+            if (UpgradeAttrib < 0) {
                 Dir = 1;
                 Tries = 6;
             }
         }
     }
-    if (Tries < 6) {
-        if (Dir != 0) {
-            PlaySfx("SFX_MENUMOVE", NULL);
-        }
-    } else {
+    if (Tries > 5) {
         UpgradeAttrib = Old;
+    } else if (Dir != 0) {
+        PlaySfx("SFX_MENUMOVE", NULL);
     }
     if (GamePad->MenuRightNoDB) {
         TurnStage = 2;
@@ -5055,7 +5049,7 @@ void ButtonWall::ProcessLinkUpWindow(float X, float Y, float Width, float Height
     NuMtxCopy((NUMTX *)&Mtx, &numtx_identity);
     Mtx.m[3][1] -= CharHeight;
     *(VuMtx *)CharInst = Mtx;
-    NuVecAddScale(&CharInst->lastpos, (NUVEC *)&Mtx.m[3], (NUVEC *)&Mtx.m[2], -(FRAMETIME * WalkSpeed));
+    NuVecAddScale(&CharInst->lastpos, (NUVEC *)&Mtx.m[3], (NUVEC *)&Mtx.m[2], FRAMETIME * -WalkSpeed);
     charbaseUpdateInst(CharInst, FRAMETIME);
 }
 
