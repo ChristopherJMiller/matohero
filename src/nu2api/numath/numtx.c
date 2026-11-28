@@ -464,6 +464,14 @@ void NuMtxInvRSS(NUMTX *inv, NUMTX *T) {
     *inv = gm;
 }
 
+/* An absolute value through a separate result (the PS2's inlined abs.s; name ours). */
+static __inline float InvHFabs(float f) {
+    float result;
+
+    *(int *)&result = *(int *)&f & 0x7fffffff;
+    return result;
+}
+
 // FUNCTION: BIONICLE 0x56f3d0
 void NuMtxInvH(NUMTX *mi, NUMTX *m0) {
     // there's some weird stack alignment stuff going on here...
@@ -506,10 +514,10 @@ void NuMtxInvH(NUMTX *mi, NUMTX *m0) {
             local_1c = 0.0f;
 
             for (k = i; k < n; k++) {
-                local_1c += NuFabs(a[j][k]);
+                local_1c += InvHFabs(a[j][k]);
             }
 
-            localm28 = NuFdiv(NuFabs(a[j][i]), local_1c);
+            localm28 = NuFdiv(InvHFabs(a[j][i]), local_1c);
 
             if (localm20 < localm28) {
                 localm20 = localm28;

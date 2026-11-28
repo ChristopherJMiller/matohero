@@ -954,12 +954,13 @@ void SplineEditor::GenLinearPoints(int ix) {
 void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NUMTL *mtl, NUCOLOUR32 col) {
     NUVTX_TC1 vtx[2];
     VuVec eye;
-    VuVec a;
-    VuVec b;
-    VuVec c;
-    VuVec ab;
-    VuVec bc;
-    VuVec abc;
+    VuVec pnts[6];
+    VuVec &a = pnts[0];
+    VuVec &b = pnts[1];
+    VuVec &c = pnts[2];
+    VuVec &ab = pnts[3];
+    VuVec &bc = pnts[4];
+    VuVec &abc = pnts[5];
     VuVec d;
     float d1;
     float d2;

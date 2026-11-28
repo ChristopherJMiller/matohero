@@ -280,17 +280,21 @@ float KdTerrain::SqrDistanceFromPoint(VuVec &P, VuVec &ClosestPoint, float Toler
     int NumQuads = GetQuadsInAABB(Min, Max, 500, QuadList);
     for (int i = 0; i < NumQuads; i++) {
         KdQuad *q = &Quads[QuadList[i]];
+        unsigned short bi = q->Indeces[1];
+        unsigned short ci = q->Indeces[2];
+        unsigned short di = q->Indeces[3];
         DynoTri Tri;
         VuVec Closest;
-        Tri.Init(Verts[q->Indeces[2]], Verts[q->Indeces[1]], Verts[q->Indeces[0]]);
+        Tri.Init(Verts[ci], Verts[bi], Verts[q->Indeces[0]]);
         float SqrDist = Tri.SqrDistance(P, Closest);
         if (SqrDist < MinSqrDist) {
             MinSqrDist = SqrDist;
             ClosestPoint = Closest;
         }
-        if (q->Indeces[2] != q->Indeces[3]) {
-            Tri.Init(Verts[q->Indeces[0]], Verts[q->Indeces[3]], Verts[q->Indeces[2]]);
-            SqrDist = Tri.SqrDistance(P, Closest);
+        if (ci != di) {
+            DynoTri Tri2;
+            Tri2.Init(Verts[q->Indeces[0]], Verts[di], Verts[ci]);
+            SqrDist = Tri2.SqrDistance(P, Closest);
             if (SqrDist < MinSqrDist) {
                 MinSqrDist = SqrDist;
                 ClosestPoint = Closest;

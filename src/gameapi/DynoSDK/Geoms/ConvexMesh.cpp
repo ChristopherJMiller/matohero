@@ -206,8 +206,8 @@ void ConvexMesh::Render() {
             N.x = Normals[p].x * T->m[0][0] + T->m[1][0] * Normals[p].y + T->m[2][0] * Normals[p].z;
             N.y = Normals[p].x * T->m[0][1] + T->m[1][1] * Normals[p].y + T->m[2][1] * Normals[p].z;
             N.z = Normals[p].x * T->m[0][2] + T->m[1][2] * Normals[p].y + T->m[2][2] * Normals[p].z;
-            A = A + N * GetRadius();
-            B = B + N * GetRadius();
+            A += ScaleBack(N, GetRadius());
+            B += ScaleBack(N, GetRadius());
             RenderLine(A, B, -1);
             Mid += A;
         }
