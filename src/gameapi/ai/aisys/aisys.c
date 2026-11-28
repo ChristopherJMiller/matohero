@@ -3760,6 +3760,7 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
  * ends of it, then a few more nodes each time; else drop it off the network. */
 // FUNCTION: BIONICLE 0x4e2400
 void AISysGetCharacterPathPos(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int numchecks, int ground) {
+    int d;
     float nearest;
     AIPATHCNX *cnx;
     AIPATHNODE *node;
@@ -3807,15 +3808,21 @@ void AISysGetCharacterPathPos(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int
         node = &ai->pathinfo.path->nodes[cnx->ix[dir]];
         for (j = 0; j < node->ncnx; j++) {
             cnx2 = node->cnxs[j];
-            if (cnx2 != cnx && AISysCharacterTestPathCnx(aisys, apiobj, ai, cnx2, cnx2->ix[0] != cnx->ix[dir], &nearest)) {
-                return;
+            if (cnx2 != cnx) {
+                d = cnx2->ix[0] != cnx->ix[dir];
+                if (AISysCharacterTestPathCnx(aisys, apiobj, ai, cnx2, d, &nearest)) {
+                    return;
+                }
             }
         }
         node = &ai->pathinfo.path->nodes[cnx->ix[dir == 0]];
         for (j = 0; j < node->ncnx; j++) {
             cnx2 = node->cnxs[j];
-            if (cnx2 != cnx && AISysCharacterTestPathCnx(aisys, apiobj, ai, cnx2, cnx2->ix[0] != cnx->ix[dir == 0], &nearest)) {
-                return;
+            if (cnx2 != cnx) {
+                d = cnx2->ix[0] != cnx->ix[dir == 0];
+                if (AISysCharacterTestPathCnx(aisys, apiobj, ai, cnx2, d, &nearest)) {
+                    return;
+                }
             }
         }
     }
@@ -3826,7 +3833,8 @@ void AISysGetCharacterPathPos(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, int
     while (checks != 0) {
         node = &ai->pathinfo.path->nodes[ai->pathinfo.nextcheck];
         for (j = 0; j < node->ncnx; j++) {
-            if (AISysCharacterTestPathCnx(aisys, apiobj, ai, node->cnxs[j], -1, &nearest)) {
+            cnx2 = node->cnxs[j];
+            if (AISysCharacterTestPathCnx(aisys, apiobj, ai, cnx2, -1, &nearest)) {
                 return;
             }
         }

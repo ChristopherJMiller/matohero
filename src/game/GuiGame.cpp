@@ -5552,8 +5552,12 @@ void GUI_PredefControls(GUIWindow *caller, void *destination, int param) {
         if (ControlChanged != method) {
             PcInput_CopyBindings(PcInput_GetPadPort(0), 1);
         }
-        // STRING: BIONICLE 0x5d1184
-        theGuiMaker->ActivateWindow("UserControls", method == 2);
+        if (method == 2) {
+            // STRING: BIONICLE 0x5d1184
+            theGuiMaker->ActivateWindow("UserControls", 1);
+        } else {
+            theGuiMaker->ActivateWindow("UserControls", 0);
+        }
         ControlChanged = method;
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
         // STRING: BIONICLE 0x5d1174
@@ -5731,14 +5735,16 @@ void GUI_GetCreditCount(GUIWindow *caller, void *destination, int param) {
 // FUNCTION: BIONICLE 0x460ea0
 void GUI_GetCreditLine(GUIWindow *caller, void *destination, int param) {
     int line;
+    char *text;
 
     line = caller->GetDepthFromParent();
     if (CreditsData != NULL) {
         if (line < *(int *)(CreditsData + 8)) {
-            *(char **)destination = (*(char ***)(CreditsData + 0x88))[line];
+            text = (*(char ***)(CreditsData + 0x88))[line];
         } else {
-            *(char **)destination = NULL;
+            text = NULL;
         }
+        *(char **)destination = text;
     } else {
         *(char **)destination = NULL;
     }
@@ -6902,7 +6908,7 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
             icon = Icon_heart_silver;
         } else {
             icon = caller->icon;
-            if (!(playerStrength < (float)(int)param * 0.2f - 0.101f)) {
+            if (playerStrength >= (float)(int)param * 0.2f - 0.101f) {
                 halfHeartSilv = 1;
             }
         }

@@ -1953,28 +1953,28 @@ GAMEACT(SetGlass) {
 
 // FUNCTION: BIONICLE 0x449ad0
 GAMEACT(ForceLookAtOpponent) {
-    Creature *cr = AI_CREATURE(ai);
-    int on = 1;
+    Creature *cr;
+    int on;
     int i;
 
+    cr = AI_CREATURE(ai);
+    on = 1;
     if (!init) {
         return 1;
     }
     processor->action_data4 = Game.LevelTime;
-    if (nparams > 0) {
-        for (i = 0; i < nparams; i++) {
-            if (NuStrIStr(params[i], "true") != NULL) {
-                on = 1;
-            } else if (NuStrIStr(params[i], "false") != NULL) {
-                on = 0;
-            }
-        }
-        if (!on) {
-            cr->ForceLookAtOpponent = 0;
-            return 1;
+    for (i = 0; i < nparams; i++) {
+        if (NuStrIStr(params[i], "true") != NULL) {
+            on = 1;
+        } else if (NuStrIStr(params[i], "false") != NULL) {
+            on = 0;
         }
     }
-    cr->ForceLookAtOpponent = 1;
+    if (on) {
+        cr->ForceLookAtOpponent = 1;
+    } else {
+        cr->ForceLookAtOpponent = 0;
+    }
     return 1;
 }
 
@@ -2382,15 +2382,17 @@ GAMEACT(SetRadarFriendly) {
     int i;
     Creature *cr;
 
-    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && init) {
+    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
         friendly = 1;
-        for (i = 0; i < nparams; i++) {
-            if (NuStrIStr(params[i], "false") != NULL) {
-                friendly = 0;
+        if (init) {
+            for (i = 0; i < nparams; i++) {
+                if (NuStrIStr(params[i], "false") != NULL) {
+                    friendly = 0;
+                }
             }
+            cr->cdata->IsFriendly = friendly;
+            return 1;
         }
-        cr->cdata->IsFriendly = friendly;
-        return 1;
     }
     return 1;
 }
@@ -4188,7 +4190,6 @@ GAMEACT(FaceDirection) {
     char *c;
     int i;
     NUANG iFacing;
-    float &fFacing = processor->action_data4;
     int at_opponent;
     int immediate;
     VuVec dv;
@@ -4225,7 +4226,7 @@ GAMEACT(FaceDirection) {
                         } else if (NuStrIStr(params[i], "opponent") != NULL) {
                             at_opponent = 1;
                         } else {
-                            fFacing = AIParamToFloatEx(ai, processor, params[i]);
+                            processor->action_data4 = AIParamToFloatEx(ai, processor, params[i]);
                         }
                     }
                 }
@@ -4238,8 +4239,7 @@ GAMEACT(FaceDirection) {
                 if (cr->Opponent == NULL) {
                     return 1;
                 }
-                dv = cr->GetPos() - cr->Opponent->GetPos();
-                v = dv;
+                v = cr->GetPos() - cr->Opponent->GetPos();
                 v.y = 0.0f;
                 v.Normalise();
                 NuMtxAlignZ((NUMTX *)&TC_ROW(TERRCHAR(cr), 0), (NUVEC *)&v);
@@ -4249,13 +4249,13 @@ GAMEACT(FaceDirection) {
         if (processor->action_timer == 0.0f && mintime != 0.0f && maxtime != 0.0f) {
             processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
         }
-        iFacing = (int)(fFacing * 182.04445f);
+        iFacing = (int)(processor->action_data4 * 182.04445f);
         processor->action_pos.x = NU_SIN_LUT(iFacing) * 5.0f;
         processor->action_pos.z = NU_COS_LUT(iFacing) * 5.0f;
         NuVecAdd(&processor->action_pos, &ai->apiobj->pos, &processor->action_pos);
     }
     ai->facepos = &processor->action_pos;
-    if (0.0f < processor->action_timer) {
+    if (processor->action_timer > 0.0f) {
         processor->action_timer -= dt;
         if (processor->action_timer <= 0.0f) {
             processor->action_timer = 0.0f;
@@ -4458,32 +4458,35 @@ GAMEACT(GetBoomerangTarget) {
     float dist;
     int bullet;
     int i;
-    NUVEC *pos = &processor->action_pos;
+    NUVEC *pos;
 
-    if (ai != NULL && ai->apiobj != NULL && ai->apiobj->objptr != NULL && ai->opponent != NULL && init) {
-        dist = NuVecDist(&ai->opponent->pos, &ai->apiobj->pos, NULL);
-        cr = AI_CREATURE(ai);
-        for (i = 0; i < nparams; i++) {
-            bullet = cr->cdata->Attacks[(int)AIParamToFloatEx(ai, processor, params[i])].BulletType;
-            def = TheWeaponManager->GetBulletDef(bullet);
-            def->Range = dist * 1.5f;
-            def->Speed = dist * 1.5f * 0.35714287f;
-        }
-        if (bullet != -1) {
-            if (cr->Opponent == NULL) {
-                cr->GetAimDirection(TC_ROW(TERRCHAR(cr), 3), bullet, 1.0f, dir);
-                *pos = ai->apiobj->pos;
-                pos->x = dir.x + pos->x;
-                pos->z = dir.z + pos->z;
-                ai->facepos = pos;
-                return 1;
-            } else {
-                *(VuVec *)pos = TC_ROW(TERRCHAR(cr->Opponent), 3);
-                ai->facepos = pos;
-                return 1;
+    if (ai != NULL && ai->apiobj != NULL && ai->apiobj->objptr != NULL && ai->opponent != NULL) {
+        pos = &processor->action_pos;
+        if (init) {
+            dist = NuVecDist(&ai->opponent->pos, &ai->apiobj->pos, NULL);
+            cr = AI_CREATURE(ai);
+            for (i = 0; i < nparams; i++) {
+                bullet = cr->cdata->Attacks[(int)AIParamToFloatEx(ai, processor, params[i])].BulletType;
+                def = TheWeaponManager->GetBulletDef(bullet);
+                def->Range = dist * 1.5f;
+                def->Speed = (dist * 1.5f) * 0.35714287f;
             }
+            if (bullet != -1) {
+                if (cr->Opponent == NULL) {
+                    cr->GetAimDirection(TC_ROW(TERRCHAR(cr), 3), bullet, 1.0f, dir);
+                    *pos = ai->apiobj->pos;
+                    pos->x = dir.x + pos->x;
+                    pos->z = dir.z + pos->z;
+                    ai->facepos = pos;
+                    return 1;
+                } else {
+                    *(VuVec *)pos = TC_ROW(TERRCHAR(cr->Opponent), 3);
+                    ai->facepos = pos;
+                    return 1;
+                }
+            }
+            return 1;
         }
-        return 1;
     }
     return 1;
 }
@@ -4678,10 +4681,7 @@ GAMEACT(JumpAttack) {
         if (ai->opponent == NULL || ai->opponent->ai == NULL || (opponent = (Creature *)ai->opponent->objptr) == NULL) {
             return 1;
         }
-        {
-            VuVec *opos = opponent->m_IsPlayer ? (VuVec *)((char *)TheDownloadManager + 0x3de0) : &TC_ROW(TERRCHAR(opponent), 3);
-            dv = *opos - TC_ROW(TERRCHAR(cr), 3);
-        }
+        dv = (opponent->m_IsPlayer ? *(VuVec *)((char *)TheDownloadManager + 0x3de0) : TC_ROW(TERRCHAR(opponent), 3)) - TC_ROW(TERRCHAR(cr), 3);
         VUVEC_LENGTH(fMag, &dv)
         NuVecNorm((NUVEC *)&dv, (NUVEC *)&dv);
         dv.w = 1.0f;
@@ -4702,16 +4702,14 @@ GAMEACT(JumpAttack) {
     }
     cr->GlassDisabledTime = Game.LevelTime + 1.0f;
     if (pre_jump != 0) {
-        if (charge_time <= Game.LevelTime) {
-            if (cr->ContextMove == 0) {
-                cr->CPad.aijump = 1;
-                cr->LastTouched = NULL;
-            } else {
-                pre_jump = 0;
-            }
-        } else {
+        if (Game.LevelTime < charge_time) {
             cr->AnimQueue.PushState(cr->cdata->ChargeAttack.Anim1, 0xb, 0, 1.0f, 10);
             ai->facepos = &target_pos;
+        } else if (cr->ContextMove == 0) {
+            cr->CPad.aijump = 1;
+            cr->LastTouched = NULL;
+        } else {
+            pre_jump = 0;
         }
     } else {
         if (cr->JumpFlag && cr->Opponent != NULL && cr->Opponent == cr->LastTouched) {
@@ -4723,7 +4721,7 @@ GAMEACT(JumpAttack) {
             finished = 1;
         }
     }
-    if (quit_time < Game.LevelTime) {
+    if (Game.LevelTime > quit_time) {
         finished = 1;
     }
     if (Game.GenFlags[12] != 0) {

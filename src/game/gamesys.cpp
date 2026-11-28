@@ -1510,7 +1510,7 @@ static void cbEdResetCheckpoint(EDUIMENU *menu, EDUIITEM *item, unsigned int but
 
 // FUNCTION: BIONICLE 0x44e700
 static void CreateCheckpointMenu() {
-    int i;
+    int i = 0;
     int j;
     int n;
 
@@ -1522,13 +1522,15 @@ static void CreateCheckpointMenu() {
         if (CheckpointMenu != NULL) {
             // STRING: BIONICLE 0x5cc3cc
             checkpoint_count = NuSpecialFindMulti(*(NUGSCN **)(DAT_006509e8 + 0xc), checkpoints, "start", 30, 0);
-            for (i = 0; i < checkpoint_count; i++) {
-                eduiMenuAddItem(CheckpointMenu, eduiItemSelCreate(i, &DAT_006052ec, 0, 0, cbEdResetToSelectedCheckpoint, NuSpecialGetName(&checkpoints[i])));
-            }
-            // STRING: BIONICLE 0x5ccc0c
-            checkpoint_count += NuSpecialFindMulti(*(NUGSCN **)(DAT_006509e8 + 0xc), &checkpoints[checkpoint_count], "section", 30 - checkpoint_count, 0);
             for (; i < checkpoint_count; i++) {
                 eduiMenuAddItem(CheckpointMenu, eduiItemSelCreate(i, &DAT_006052ec, 0, 0, cbEdResetToSelectedCheckpoint, NuSpecialGetName(&checkpoints[i])));
+            }
+            j = checkpoint_count;
+            // STRING: BIONICLE 0x5ccc0c
+            checkpoint_count += NuSpecialFindMulti(*(NUGSCN **)(DAT_006509e8 + 0xc), &checkpoints[j], "section", 30 - j, 0);
+            for (; j < checkpoint_count; j++) {
+                eduiMenuAddItem(CheckpointMenu, eduiItemSelCreate(i, &DAT_006052ec, 0, 0, cbEdResetToSelectedCheckpoint, NuSpecialGetName(&checkpoints[j])));
+                i++;
             }
             if (DAT_006517c0 != NULL) {
                 n = *(int *)((char *)DAT_006517c0 + 0xaa4);

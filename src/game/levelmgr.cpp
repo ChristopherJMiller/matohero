@@ -709,38 +709,36 @@ void LevelManager::ProcessGUIOffSplines() {
     VuVec Pos;
     int i;
     int j;
-    guiOffSpline_s *g;
 
     for (i = 0; i < 3; i++) {
-        g = &GuiOffSplines[i];
-        if (g->NumSplines != 0) {
-            if (g->GUIOffWindow == NULL) {
+        if (GuiOffSplines[i].NumSplines != 0) {
+            if (GuiOffSplines[i].GUIOffWindow == NULL) {
                 if (theGuiMaker != NULL) {
-                    g->GUIOffWindow = theGuiMaker->FindWindow(g->Name, 0);
+                    GuiOffSplines[i].GUIOffWindow = theGuiMaker->FindWindow(GuiOffSplines[i].Name, 0);
                 }
-                if (g->GUIOffWindow == NULL) {
+                if (GuiOffSplines[i].GUIOffWindow == NULL) {
                     continue;
                 }
             }
             Pos = DAT_00652cbc->Pos;
-            g->WasInside = g->Inside;
-            g->Inside = 0;
-            for (j = 0; j < g->NumSplines; j++) {
-                if (g->Splines != NULL && InsideSpline(g->Splines[j], &Pos) != 0) {
-                    g->Inside = 1;
-                    if (!g->WasInside) {
-                        g->PrevState = g->GUIOffWindow->active;
+            GuiOffSplines[i].WasInside = GuiOffSplines[i].Inside;
+            GuiOffSplines[i].Inside = 0;
+            for (j = 0; j < GuiOffSplines[i].NumSplines; j++) {
+                if (GuiOffSplines[i].Splines != NULL && InsideSpline(GuiOffSplines[i].Splines[j], &Pos) != 0) {
+                    GuiOffSplines[i].Inside = 1;
+                    if (!GuiOffSplines[i].WasInside) {
+                        GuiOffSplines[i].PrevState = GuiOffSplines[i].GUIOffWindow->active;
                     }
                     break;
                 }
             }
-            if (g->Inside) {
-                if (g->GUIOffWindow->active) {
-                    g->GUIOffWindow->Activate(0);
+            if (GuiOffSplines[i].Inside) {
+                if (GuiOffSplines[i].GUIOffWindow->active) {
+                    GuiOffSplines[i].GUIOffWindow->Activate(0);
                 }
-            } else if (g->WasInside) {
-                if (g->GUIOffWindow->active != g->PrevState && !g->GUIOffWindow->active) {
-                    g->GUIOffWindow->Activate(g->PrevState);
+            } else if (GuiOffSplines[i].WasInside) {
+                if (GuiOffSplines[i].PrevState != GuiOffSplines[i].GUIOffWindow->active && !GuiOffSplines[i].GUIOffWindow->active) {
+                    GuiOffSplines[i].GUIOffWindow->Activate(GuiOffSplines[i].PrevState);
                 }
             }
         }
