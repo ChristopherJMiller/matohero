@@ -36,7 +36,7 @@ extern "C" unsigned int NuRandInt(void);
 extern int *DAT_0064dc44;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
-extern CHARACTERATTRIB DAT_0063a7c0[7];
+extern CHARACTERATTRIB DAT_0063a7c0[6];
 extern "C" int sprintf(char *buffer, const char *format, ...);
 extern "C" {
 void VFX_RequestCutscenes(int vfx_id, char force_reload);
@@ -981,7 +981,7 @@ void WeaponResidentManager::ProcessEvenWhenPaused() {
 
     if (AllLoaded == 0) {
         AllLoaded = 1;
-        for (i = 0; i < 7; i++) {
+        for (i = 0; i < 6; i++) {
             Char = &DAT_0063a7c0[i];
             Level = TheProfile.GetToaWeaponLevel(i);
             if (Char != NULL && PermWeap[i].Blocked == 0) {
@@ -1306,7 +1306,7 @@ void WeaponResidentManager::LoadAll() {
     WEAPATTRIB *Attrib;
     DOWNLOADINFO Info;
 
-    for (i = 0; i < 7; i++) {
+    for (i = 0; i < 6; i++) {
         Char = &DAT_0063a7c0[i];
         if (Char != NULL) {
             Level = TheProfile.GetToaWeaponLevel(i);
@@ -1430,7 +1430,7 @@ void FaceResidentManager::LoadAll(VARIPTR *Buffer, VARIPTR End) {
     FACEATTRIB *Attrib;
     DOWNLOADINFO Info;
 
-    for (i = 0; i < 7; i++) {
+    for (i = 0; i < 6; i++) {
         Char = &DAT_0063a7c0[i];
         if (Char != NULL) {
             Attrib = CHARATTR_FACE(Char);
