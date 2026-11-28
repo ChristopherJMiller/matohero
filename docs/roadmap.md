@@ -80,7 +80,11 @@ lever.
    arm, arm swaps): unsteerable layout. With the counting rules: 5858 to 5869 functions (86.1%).
    Then a rewrite batch: `edrtlProcFog` 73% to 87%, `GUI_DrawHealthBar` 73% to 83%,
    `eduiMenuProcess` 72% to 77% (a logic fix: the step clamp is a `MAX`), `Action_PlayCutscene`
-   unchanged (slot numbering, epilogue layout).
+   unchanged (slot numbering, epilogue layout). Small 60-80% functions (the last 13 untried):
+   `Action_HideFromPlayer` 65% to 92% (the node arm first; `path` and index locals),
+   `GetManifoldSphereEllipse` 69% to 83% (the PS2's `SP` local); the rest x87 operand order,
+   register picks, an un-identified extra local (`ClosestPointsLineLine`, frame 4 smaller in
+   the original); `permute.py` helped on none.
 2. ~~**Counting rules**~~ **done 2026-11-28** (tools/offsetmatch.py; Chris deferred the
    naming-only question, decided after the Fable audit): R1, a private static (both values in
    writable data, each referenced in its exe's code only inside the paired function, one to
