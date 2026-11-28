@@ -126,7 +126,11 @@ bytes (from 5641 and 50.97% that morning); the unmatched bytes are mostly in fun
      `ConvexMesh::Render` 27% to 49% (`A += ScaleBack(N, r)`), `DrawBezierLine` 54% to 67% (the
      PS2's `pnts[6]`), `KdTerrain::SqrDistanceFromPoint` (two `DynoTri` slots); most others are
      register or spill differences, and `ClipQuadToBoxFace`, `RenderCapsule`,
-     `GetManifoldTriangleEllipse` need rewrites from the PS2 shape, not frame fixes.
+     `GetManifoldTriangleEllipse` need rewrites from the PS2 shape, not frame fixes. Second src/game frame
+     pass (~14): `SpineResidentManager::ProcessLink` 35% to 42% and `DayNightStuff::Process`
+     (frames matched: a by-value `SubFwd`, and a `PosCopy` by-value return copying w through an
+     integer register). frames.py now counts saved registers: a frame 4 bytes bigger with one
+     register fewer saved isn't a difference (`GenWeapon::Render`); 139 functions left.
    - `tools/pushdiff.py` (new 2026-11-28: calls whose constant or string arguments differ from
      the original's, comparing each callee's argument lists as a set; `--zero` adds a literal 0
      against a register): its first run listed 11 candidates in 9 functions (`Action_RoodakaMove`

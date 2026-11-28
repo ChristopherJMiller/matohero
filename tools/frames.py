@@ -6,7 +6,9 @@
 A frame of another size shifts every `[esp+N]` after the prologue, so a function whose frame
 is short or long scores low however close its code is (FireBullet, ClipQuadToBoxFace,
 GetManifoldBoxBox on 2026-11-28). The prologue's frame is read from both exes: `sub esp, N`
-(or `push ecx` for 4 bytes), with `and esp, -16` marking an aligned frame. Listed by the bytes
+(or `push ecx` for 4 bytes) plus 4 bytes per callee-saved register pushed (a frame 4 bytes
+bigger with one register fewer saved leaves the locals at the same `[esp+N]`), with `and esp,
+-16` marking an aligned frame. Listed by the bytes
 at stake (the original's size times the unmatched fraction), with the delta: a multiple of 16
 is usually a missing or extra `VuVec`/`VuMtx` temporary or a PS2 local (orig/ps2proto/stdump/
 functions.cpp lists the PS2's), 4 or 8 a scalar local or an aligned frame's padding; an
@@ -33,21 +35,25 @@ class Exe:
         self.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
     def frame(self, addr):
-        """(frame bytes, aligned) from the prologue's first instructions."""
+        """(frame bytes, aligned, callee-saved pushes) from the prologue's first instructions."""
         off = addr - self.base
-        size, aligned = 0, False
-        for i, ins in enumerate(self.md.disasm(self.img[off:off + 64], addr)):
-            if i > 12 or ins.mnemonic in ("call", "ret", "jmp") or ins.mnemonic.startswith("j"):
+        size, aligned, pushes = 0, False, 0
+        insns = list(self.md.disasm(self.img[off:off + 96], addr))
+        for i, ins in enumerate(insns):
+            if i > 16 or ins.mnemonic in ("call", "ret", "jmp") or ins.mnemonic.startswith("j"):
                 break
             if ins.mnemonic == "and" and ins.op_str.startswith("esp,"):
                 aligned = True
-            elif ins.mnemonic == "sub" and ins.op_str.startswith("esp,"):
+            elif ins.mnemonic == "sub" and ins.op_str.startswith("esp,") and not size:
                 size = int(ins.op_str.split(",")[1], 0)
-                break
             elif ins.mnemonic == "push" and ins.op_str == "ecx" and i == 0:
                 size = 4
-                break
-        return size, aligned
+            elif ins.mnemonic == "push" and ins.op_str in ("ebx", "esi", "edi", "ebp"):
+                frame_pointer = (ins.op_str == "ebp" and i + 1 < len(insns)
+                                 and insns[i + 1].mnemonic == "mov" and insns[i + 1].op_str == "ebp, esp")
+                if not frame_pointer:
+                    pushes += 1
+        return size, aligned, pushes
 
 
 def main():
@@ -68,17 +74,23 @@ def main():
         if (a >= LIBRARY_START or not e.get("recomp") or e.get("stub") or e.get("effective") or a in ident
                 or not args.min <= pct <= args.max):
             continue
-        fo, ao = orig.frame(a)
-        fr, ar = ours.frame(int(e["recomp"], 16))
-        if fo == fr and ao == ar and not args.all:
+        fo, ao, po = orig.frame(a)
+        fr, ar, pr = ours.frame(int(e["recomp"], 16))
+        # Listed when the frame itself differs and the saved registers don't make up for it:
+        # a frame 4 bytes bigger with one register fewer saved puts the locals at the same
+        # [esp+N] (GenWeapon::Render), and the same frame with another number of saved
+        # registers is a register-allocation difference, not a missing or extra local.
+        same = (fo == fr or fo + 4 * po == fr + 4 * pr) and ao == ar
+        if same and not args.all:
             continue
         stake = int(sizes.get(a, 0) * (1 - e.get("matching", 0)))
-        rows.append((stake, e["address"], pct, e["name"], fo, ao, fr, ar))
+        rows.append((stake, e["address"], pct, e["name"], fo, ao, po, fr, ar, pr))
     rows.sort(reverse=True)
-    for stake, addr, pct, name, fo, ao, fr, ar in rows:
-        delta = fr - fo
+    for stake, addr, pct, name, fo, ao, po, fr, ar, pr in rows:
+        delta = (fr + 4 * pr) - (fo + 4 * po)
         al = "" if ao == ar else f"  aligned: orig {'yes' if ao else 'no'}, ours {'yes' if ar else 'no'}"
-        print(f"{addr} {pct:5.1f}% {stake:5d}B  orig {fo:#x} ours {fr:#x} ({delta:+#x}){al}  {name}")
+        sv = "" if po == pr else f"  saved regs: orig {po}, ours {pr}"
+        print(f"{addr} {pct:5.1f}% {stake:5d}B  orig {fo:#x} ours {fr:#x} ({delta:+#x}){al}{sv}  {name}")
     print(f"{len(rows)} functions; {sum(r[0] for r in rows)} unmatched bytes in them")
 
 

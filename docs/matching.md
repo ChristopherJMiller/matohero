@@ -235,6 +235,10 @@ exact; `tools/permute.py` automates some of them.
   times in 24, because the original kept that value too; renaming a local to the PS2's name
   never changes the code.** `pMtx = &a; goto draw;` before a shared call is a pointer alias:
   call in each arm instead (`WeaponManager::RenderBullets` 97% to exact).
+- **A position copied with `fld`/`fstp` for x, y, z but an integer register for w, with a store past
+  the local, is a by-value `VuVec` return (a forceinline copy helper), not `Vec = Pos`**
+  (`DayNightStuff::Process`'s frame). **One extra by-value level costs 0x10: aim at the exact
+  target frame** (`CreatureManager::ProcessCreatureLOS` overshot with two levels).
 - **A fabs that stores its argument to a dead parameter slot and its result to a slot of its own
   is the result-local form (`float r; *(int *)&r = *(int *)&f & 0x7fffffff; return r;`), not the
   in-place mask** (`NuMtxInvH` 52% to exact). **`A = A + N * r` in vector code is `A +=
