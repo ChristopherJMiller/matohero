@@ -1226,8 +1226,8 @@ static void xActivateFunction(NUFPAR *fp) {
     s->base_to = fVal;
     s->to = fVal;
     s->state_id = cur_char_def->anim_group_cnt - 1;
-    s->debounce = 0;
     s->entry_id = cur_anim_group->entry_cnt - 1;
+    s->debounce = 0;
     if (s->from > 1.0f || fVal > 1.0f) {
         s->frames = 1;
     }
@@ -2462,9 +2462,7 @@ CHARINST *charbaseAllocInstByCharDef(CHARDEF *cd) {
         if (i != NULL) {
             i->mtx = numtx_identity;
             i->cd = cd;
-            for (n = 0; n < 8; n++) {
-                i->ratecontrols[n] = 0.0f;
-            }
+            memset(i->ratecontrols, 0, sizeof(i->ratecontrols));
             i->poilist_tail = NULL;
             i->poilist_head = NULL;
             i->post_rfn = NULL;
@@ -2491,7 +2489,7 @@ CHARINST *charbaseAllocInstByCharDef(CHARDEF *cd) {
             NuVecAdd(&i->tbrinfo.offset, &cd->obj->min, &cd->obj->max);
             NuVecScale(&i->tbrinfo.offset, &i->tbrinfo.offset, 0.5f);
             NuVecSub(&vec, &i->tbrinfo.max, &i->tbrinfo.min);
-            if (vec.x > vec.y || vec.z > vec.y) {
+            if (!(vec.x <= vec.y) || !(vec.z <= vec.y)) {
                 i->tbrinfo.orientation = TBR_LANDSCAPE;
             } else {
                 i->tbrinfo.orientation = TBR_PORTRAIT;
