@@ -436,10 +436,11 @@ void RigidMass::ApplyContactImpulse(VuVec &WorldPoint, VuVec &Normal, VuVec &Vel
                           (1.0f / (c.x * Normal.x + c.y * Normal.y + c.z * Normal.z + InvPMass + InverseMass)));
             float im = InverseMass;
             VuVec dv;
-            dv.x = Impulse.x * im;
-            dv.y = Impulse.y * im;
-            dv.w = Impulse.w;
-            dv.z = Impulse.z * im;
+            VuVec dvt;
+            dvt.x = Impulse.x * im;
+            dvt.y = Impulse.y * im;
+            dvt.z = Impulse.z * im;
+            dv = dvt;
             LinearVelocity.x = dv.x + LinearVelocity.x;
             LinearVelocity.y = dv.y + LinearVelocity.y;
             LinearVelocity.z = dv.z + LinearVelocity.z;

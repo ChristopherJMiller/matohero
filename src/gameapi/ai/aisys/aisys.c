@@ -2277,7 +2277,6 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
 // FUNCTION: BIONICLE 0x4de550
 static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *leader) {
     int tonodeix;
-    int dir;
     int fromnodeix;
     int cnxix;
     AIPATHNODE *n2;
@@ -2293,15 +2292,20 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
     tonodeix = row->pathinfo.cnx->ix[row->pathinfo.dir == 0];
     if (row->nextcnx == NULL) {
         fromnodeix = tonodeix;
-        if (leadrow == NULL) {
+        if (leadrow != NULL) {
+            if (row->pathinfo.cnx == leadrow->pathinfo.cnx) {
+                row->nextcnx = leadrow->nextcnx;
+            } else {
+                row->nextcnx = leadrow->pathinfo.cnx;
+            }
+        } else {
             if (group->leader != NULL) {
                 if (group->leader->ai->processor.action_pathinfo.path == row->pathinfo.path) {
                     if (group->leader->ai->processor.action_pathinfo.dist <= 0.5f) {
-                        dir = group->leader->ai->processor.action_pathinfo.cnx->ix[0];
+                        fromnodeix = group->leader->ai->processor.action_pathinfo.cnx->ix[0];
                     } else {
-                        dir = group->leader->ai->processor.action_pathinfo.cnx->ix[1];
+                        fromnodeix = group->leader->ai->processor.action_pathinfo.cnx->ix[1];
                     }
-                    fromnodeix = dir;
                     cnxix = row->pathinfo.path->routes[tonodeix][fromnodeix];
                     if (cnxix != 255) {
                         row->nextcnx = row->pathinfo.path->nodes[tonodeix].cnxs[cnxix];
@@ -2310,12 +2314,6 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
                         }
                     }
                 }
-            }
-        } else {
-            if (row->pathinfo.cnx == leadrow->pathinfo.cnx) {
-                row->nextcnx = leadrow->nextcnx;
-            } else {
-                row->nextcnx = leadrow->pathinfo.cnx;
             }
         }
         if (row->nextcnx != NULL && row->nextcnx->flags[row->nextcnx->ix[0] != fromnodeix] == 0) {

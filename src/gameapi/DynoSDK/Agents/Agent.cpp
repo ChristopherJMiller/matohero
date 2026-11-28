@@ -8,14 +8,20 @@
 
 typedef ContactPoint2 *(*GetManifoldFunc)(Geom *A, Geom *B);
 
+static __forceinline VuVec ScaleFwd(float s, const VuVec &v) {
+    VuVec r;
+    r.x = s * v.x;
+    r.y = s * v.y;
+    r.z = s * v.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5a9b20
 void Agent::RenderManifold() {
     for (ContactJoint *Cj = Joints.Head; Cj; Cj = Cj->Next) {
         float Depth = Cj->Point.w;
-        VuVec P2;
-        P2.x = Depth * Cj->Normal.x + Cj->Point.x;
-        P2.y = Depth * Cj->Normal.y + Cj->Point.y;
-        P2.z = Depth * Cj->Normal.z + Cj->Point.z;
+        VuVec Norm = ScaleFwd(Depth, Cj->Normal);
+        VuVec P2 = Norm.AddFwd(Cj->Point);
         RenderPoint(P2, 0.01f, 0xffff0000);
         RenderPoint(Cj->Point, 0.01f, 0xffffffff);
         RenderLine(Cj->Point, P2, 0xfffffff);

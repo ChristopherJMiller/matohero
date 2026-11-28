@@ -769,10 +769,20 @@ __inline float FabsBits(float f) {
 // FUNCTION: BIONICLE 0x4a3a40
 void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *Range) {
     VuVec Ext;
+    VuMtx absmtx;
 
-    Ext.x = FabsBits(wm->m[0][0]) * Range->x + FabsBits(wm->m[1][0]) * Range->y + FabsBits(wm->m[2][0]) * Range->z;
-    Ext.y = FabsBits(wm->m[0][1]) * Range->x + FabsBits(wm->m[1][1]) * Range->y + FabsBits(wm->m[2][1]) * Range->z;
-    Ext.z = FabsBits(wm->m[0][2]) * Range->x + FabsBits(wm->m[1][2]) * Range->y + FabsBits(wm->m[2][2]) * Range->z;
+    absmtx.m[0][0] = FabsBits(wm->m[0][0]);
+    absmtx.m[0][1] = FabsBits(wm->m[0][1]);
+    absmtx.m[0][2] = FabsBits(wm->m[0][2]);
+    absmtx.m[1][0] = FabsBits(wm->m[1][0]);
+    absmtx.m[1][1] = FabsBits(wm->m[1][1]);
+    absmtx.m[1][2] = FabsBits(wm->m[1][2]);
+    absmtx.m[2][0] = FabsBits(wm->m[2][0]);
+    absmtx.m[2][1] = FabsBits(wm->m[2][1]);
+    absmtx.m[2][2] = FabsBits(wm->m[2][2]);
+    Ext.x = absmtx.m[0][0] * Range->x + absmtx.m[1][0] * Range->y + absmtx.m[2][0] * Range->z;
+    Ext.y = absmtx.m[0][1] * Range->x + absmtx.m[1][1] * Range->y + absmtx.m[2][1] * Range->z;
+    Ext.z = absmtx.m[0][2] * Range->x + absmtx.m[1][2] * Range->y + absmtx.m[2][2] * Range->z;
     wmin->x = wm->m[3][0] - Ext.x;
     wmin->y = wm->m[3][1] - Ext.y;
     wmin->z = wm->m[3][2] - Ext.z;

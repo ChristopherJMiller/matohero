@@ -6887,11 +6887,10 @@ static __forceinline void PulseHeartInline(int Indx, float Val) {
  * toa's strength upgrade has covered it, and pulses (PulseHeart) when health crosses a step. */
 // FUNCTION: BIONICLE 0x456e50
 void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
-    float heartTop;
     float playerHealth;
+    float heartTop;
     float barHeight;
     float barsize;
-    float heartHalf;
     float scale;
     float timeSin;
     float playerStrength;
@@ -6924,9 +6923,8 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
             PulseHeartInline((int)param - 1, 0.5f);
         }
         PrevHealth[(int)param - 1] = playerHealth;
-        heartHalf = heartTop - 10.0f;
         for (;;) {
-            if (playerHealth > heartHalf) {
+            if (playerHealth > heartTop - 10.0f) {
                 scale = 1.0f;
                 if (halfHeartSilv == 2) {
                     scale = 0.5f;

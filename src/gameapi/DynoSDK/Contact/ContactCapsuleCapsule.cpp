@@ -19,11 +19,20 @@ float Clamp01(float x) {
 /* The closest points of two segments P1 + D1 s and P2 + D2 t (PS2: GeometryFuncs
  * ClosestPointsLineLine). Returns how many closest pairs there are, 2 when the segments
  * are parallel and overlap along their length (the second pair is s2, t2). */
+static __forceinline VuVec SubFwd(const VuVec &a, const VuVec &b) {
+    VuVec r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5a4140
 int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, float *t, float *s2, float *t2) {
+    VuVec BminusA = SubFwd(*P1, *P2);
     float a = D1->z * D1->z + D1->y * D1->y + D1->x * D1->x;
     float e = D2->z * D2->z + D2->y * D2->y + D2->x * D2->x;
-    float f = (P1->y - P2->y) * D2->y + (P1->x - P2->x) * D2->x + (P1->z - P2->z) * D2->z;
+    float f = BminusA.y * D2->y + BminusA.x * D2->x + BminusA.z * D2->z;
     if (a <= 0.0001f) {
         if (e <= 0.0001f) {
             *t = 0.0f;
@@ -42,7 +51,7 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
         *t = 1.0f;
         return 1;
     }
-    float c = (P1->y - P2->y) * D1->y + (P1->z - P2->z) * D1->z + (P1->x - P2->x) * D1->x;
+    float c = BminusA.y * D1->y + BminusA.z * D1->z + BminusA.x * D1->x;
     if (e <= 0.0001f) {
         *t = 0.0f;
         *s = Clamp01(-(c / a));

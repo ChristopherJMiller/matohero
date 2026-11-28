@@ -25,14 +25,15 @@ ContactPoint2 *GetManifoldSphereCapsule(Geom *sphere, Geom *capsule) {
     VuVec P2;
     VuVec Norm;
     VuVec &Axis = *(VuVec *)&capsule->Transform->m[1][0];
+    VuVec ClosestPoint;
     VuVec v;
 
     v = Axis * ((CapsuleView *)capsule)->HalfLength;
     P1 = capsule->Position() - v;
     v = Axis * ((CapsuleView *)capsule)->HalfLength;
     P2 = v + capsule->Position();
-    ClosestPointOnLine(sphere->Position(), P1, P2, v);
-    v = sphere->Position() - v;
+    ClosestPointOnLine(sphere->Position(), P1, P2, ClosestPoint);
+    v = sphere->Position() - ClosestPoint;
     float fMagSqr = v.x * v.x + v.y * v.y + v.z * v.z;
     float RadSum = ((CapsuleView *)capsule)->Radius + ((SphereGeom *)sphere)->Radius;
     if (fMagSqr <= RadSum * RadSum) {

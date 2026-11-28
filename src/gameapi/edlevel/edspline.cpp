@@ -431,50 +431,35 @@ void SplineEditor::ReadPoints(DATAPTR *ptr) {
 static void SelectPoint(VuVec *pos) {
     int i;
     int j;
-    int n;
+    int k;
     float nearest;
     float dist;
     EdKnot *knot;
-    VuVec a;
     VuVec d;
+    VuVec a;
 
     splineIx = -1;
     knotIx = -1;
     cpIx = -1;
     nearest = 3.4028235e38f;
     for (i = 0; i < theSplineEditor.numSplines; i++) {
-        n = theSplineEditor.Splines[i].numKnots;
-        for (j = 0; j < n; j++) {
+        for (j = 0; j < theSplineEditor.Splines[i].numKnots; j++) {
             knot = &theSplineEditor.Splines[i].knots[j];
-            a.Set(knot->cp[0].x, 0.0f, knot->cp[0].z);
-            d = a - *pos;
-            dist = d.Dot(d);
-            if (dist < nearest) {
-                nearest = dist;
-                splineIx = i;
-                knotIx = j;
-                cpIx = 0;
-            }
-            if (j != 0) {
-                a.Set(knot->cp[1].x, 0.0f, knot->cp[1].z);
-                d = a - *pos;
-                dist = d.Dot(d);
-                if (dist < nearest) {
-                    nearest = dist;
-                    splineIx = i;
-                    knotIx = j;
-                    cpIx = 1;
+            for (k = 0; k < 3; k++) {
+                if ((k == 1 && j == 0) || (k == 2 && j == theSplineEditor.Splines[i].numKnots - 1)) {
+                    continue;
                 }
-            }
-            if (j != n - 1) {
-                a.Set(knot->cp[2].x, 0.0f, knot->cp[2].z);
+                a.x = knot->cp[k].x;
+                a.y = 0.0f;
+                a.z = knot->cp[k].z;
+                a.w = 1.0f;
                 d = a - *pos;
                 dist = d.Dot(d);
                 if (dist < nearest) {
                     nearest = dist;
                     splineIx = i;
                     knotIx = j;
-                    cpIx = 2;
+                    cpIx = k;
                 }
             }
         }
