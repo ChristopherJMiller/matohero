@@ -3197,6 +3197,7 @@ void DebrisProcessGeneration(void) {
     float nextemit;
     float emitival;
     float timeoff;
+    float birthoff;
     float localvolmul;
     int key;
     int i;
@@ -3208,9 +3209,10 @@ void DebrisProcessGeneration(void) {
         emitival = 0.0f;
         timeoff = 0.0f;
         localvolmul = 1.0f;
-        whichtime = globaltime;
         if (debinfo->drawflag == 4) {
             whichtime = panelglobaltime;
+        } else {
+            whichtime = globaltime;
         }
         if (current_deb_key->delay != 0) {
             continue;
@@ -3270,10 +3272,10 @@ void DebrisProcessGeneration(void) {
                                  (debinfo->maxthin < debris_thinning_level ? debinfo->maxthin : debris_thinning_level)));
             }
         }
-        timeoff = whichtime - current_deb_key->birth;
-        current_deb_key->toffx = timeoff * current_deb_key->emitmx;
-        current_deb_key->toffy = timeoff * current_deb_key->emitmy;
-        current_deb_key->toffz = timeoff * current_deb_key->emitmz;
+        birthoff = whichtime - current_deb_key->birth;
+        current_deb_key->toffx = birthoff * current_deb_key->emitmx;
+        current_deb_key->toffy = birthoff * current_deb_key->emitmy;
+        current_deb_key->toffz = birthoff * current_deb_key->emitmz;
         if ((float)debinfo->partspersec > 0.0f) {
             if (forced_debris_thinning != 0) {
                 emitival = 1.0f / ((float)debinfo->partspersec / debris_thinning_level);
@@ -3292,7 +3294,7 @@ void DebrisProcessGeneration(void) {
                 iterations2 = 0;
                 if (nextemit > current_deb_key->offtime) {
                     do {
-                        if (nextemit <= current_deb_key->ontime) {
+                        if (!(nextemit > current_deb_key->ontime)) {
                             break;
                         }
                         iterations2++;

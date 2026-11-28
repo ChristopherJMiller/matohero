@@ -1544,7 +1544,7 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
         src[7].z = max->z;
         NuVecMtxTransformArrayPC((float *)dest, (float *)src, (float *)&pc_clip_mtx, 8);
 
-        *(__int64 *)oc = 0;
+        memset(oc, 0, sizeof(oc));
         PC_CLIP_OUTCODE(0)
         PC_CLIP_OUTCODE(1)
         PC_CLIP_OUTCODE(2)
