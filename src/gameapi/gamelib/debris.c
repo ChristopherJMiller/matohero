@@ -3598,6 +3598,7 @@ void AddFiniteShotDebrisEffect2(int *key, int type, NUVEC *pos, NUVEC *emitmom, 
     float whichtime;
     float soundvol;
     float cutoff;
+    float timediff;
     int i;
     float *dist;
 
@@ -3612,9 +3613,9 @@ void AddFiniteShotDebrisEffect2(int *key, int type, NUVEC *pos, NUVEC *emitmom, 
                 whichtime = globaltime;
             }
             debkeydata[*key].delay = 0;
-            cutoff = debkeydata[*key].ontime - whichtime;
-            debkeydata[*key].ontime = debkeydata[*key].ontime - cutoff;
-            debkeydata[*key].offtime = debkeydata[*key].offtime - cutoff;
+            timediff = debkeydata[*key].ontime - whichtime;
+            debkeydata[*key].ontime = debkeydata[*key].ontime - timediff;
+            debkeydata[*key].offtime = debkeydata[*key].offtime - timediff;
             debkeydata[*key].lastpart = debkeydata[*key].birth;
             debkeydata[*key].active = 1;
             debkeydata[*key].camdist = CameraEmitterDistance(pos);

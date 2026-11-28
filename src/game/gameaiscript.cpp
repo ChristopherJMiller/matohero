@@ -4540,7 +4540,8 @@ GAMEACT(FollowSpline3d) {
         DrawDebugSphere3(&vSplinePos, 1.0f, 0x8000, 1, 2, 2500.0f);
         splineprogress = MoveAlongSpline(spline, splineprogress, AIFloat_600a04);
         FindBestSplinePoint(spline, splineprogress, &vMovePos, 0);
-        vMovePos -= (vMovePos - vCurrentPos).Dot(TERRCHAR(obj)->Upwards) * TERRCHAR(obj)->Upwards;
+        VuVec &up = TERRCHAR(obj)->Upwards;
+        vMovePos -= (vMovePos - vCurrentPos).Dot(up) * up;
         obj->ai_movep.x = vMovePos.x;
         obj->ai_movep.y = vMovePos.y;
         obj->ai_movep.z = vMovePos.z;
