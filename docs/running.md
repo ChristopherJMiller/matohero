@@ -190,3 +190,7 @@ is slow and the keys came early; rerun with every key 15 s later, `--headless=14
 passed on 2026-11-28 at load 7.5 after two stuck runs). Since then (five stalls in a day, one at
 load 3.9 with t90 at 0.167) the shifted keys are the default for loop smoke tests: 15 s longer
 per run, against a 2.5-minute rerun per stall. Compare t140 with a base capture's t125.
+
+**A level frame that darkens to a red-brown tint after t125 with full health is a one-off.** On
+2026-11-28 one run's t135/t140 dropped to 0.159/0.087 (the same scene, tinted) while no newly
+hooked function had been called; the rerun held ~0.207 to t140. Rerun before suspecting code.
