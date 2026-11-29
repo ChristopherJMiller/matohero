@@ -96,7 +96,10 @@ def CP(name, kind):
 
 
 def SHOP(name):
-    return W("CShopRoom::ProcessShelfMove", 30, timeout=20, fallback=10, abs=False)
+    # CShopRoom::Process (once per frame in the shop), not ProcessShelfMove: since Process
+    # matched and is hooked it calls ProcessShelfMove inside our DLL, which the trace doesn't
+    # count. A wait's function must keep an unhooked caller (2026-11-29: this one timed out).
+    return W("CShopRoom::Process", 30, timeout=20, fallback=10, abs=False)
 
 
 ROUTE = [
