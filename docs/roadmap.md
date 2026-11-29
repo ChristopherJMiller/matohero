@@ -127,6 +127,11 @@ lever.
    the 27 src/game residue ones, 3 minutes each) started 2026-11-28 in the `permbatch`
    workspace. Moves that change no instruction give no gradient (pure scheduling), so expect
    few hits.
+6b. **Near leads by instruction multiset (2026-11-28):** functions at 85-100% whose instruction
+   sets (registers, slots and addresses normalised) differ by one to four instructions
+   (build/scratch/near12.txt, near34.txt: 133). 29 with concrete leads worked: `DynoTri::RayCast`
+   effective, `GjkRayCast` +1, none of the suspected bugs real; 40 showed only the reccmp extent
+   artifact. The rest go to the variant search (batch 2 in `permbatch2`, 75 functions).
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 

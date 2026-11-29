@@ -260,6 +260,11 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Field reads at a different offset through another register are often the original holding
+  `&obj.field` in a callee-saved register (the pointer is also a call argument): `const T *p =
+  &obj.field;` and read through it** (`DynoTri::RayCast`, to effective: `[ebx+4]` against our
+  `[edi+0x14]`, not another vertex). **A `push 0` on our side only may be one push the original
+  hoists above a branch and shares between calls, not an extra argument** (`CShopRoom::Buy`).
 - **`call <OFFSETnn>` to 0x414140 is the ICF-folded header-static `NuMtxCopy`, not an unannotated
   callee** (`HoldWeaponTwoHands`, `ButtonWall::Render`). **A static the original calls with its
   arguments in eax/ecx/edx (a custom convention MSVC 7.1 uses only under whole-program
