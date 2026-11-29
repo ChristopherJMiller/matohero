@@ -260,6 +260,10 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A frame two vectors smaller with a few spilled floats means the original's temporaries are
+  float locals, not `VuVec`s** (`Camera::CalcPlayerCamera`: `rx`, `ry` read back by later
+  statements; frame 0x48 to 0x28). **A `movaps`/`sqrtss` sequence where ours calls
+  `VuVec::Magnitude` is the method expanded in place: `VU_MAGNITUDE(v, fMag)`** (same, +16).
 - **A `dec eax; je` chain whose cases each push their own constants is a `switch` with the whole
   call written in each case; the compiler tail-merges the shared pushes. A `?:` for the arguments
   gives `setne` arithmetic** (`PCShaderCreateD3DShaders` to exact). **STRING markers need one

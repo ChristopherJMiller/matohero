@@ -200,6 +200,10 @@ timed in-game overlay.
 
 ## Scripted smoke route (`tools/smoke.py`, 2026-11-28)
 
+**Don't wrap `tools/smoke.py` in `tools/gamelock`:** it takes the game lock itself for each run,
+so an outer `gamelock --wait` deadlocks it (the inner request waits on the outer lock forever;
+seen 2026-11-28, 15 minutes before it was noticed).
+
 The route boots, cancels the save prompt, and plays into the first level, which is the hub. It
 tours the hub's ledges (shooting, constructing, switching Toa, the canister HUD, collecting Lego
 studs), shoots the "Enter Shop" button, browses the shop (arrows, one refused purchase), leaves

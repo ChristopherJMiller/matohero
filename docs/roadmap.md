@@ -166,8 +166,11 @@ lever.
    `GetManifoldSphereCapsule` unchanged (the original keeps seven distinct vector slots, frame
    0x78, where ours shares them). Second game batch: `Creature::EvalAnimRoot` 48% to 92%, counted
    (stores through a pointer local so `CharInst` reloads after them). Found: the original's
-   `ProcessCreatureSFX` loop skips the creature after a type match; ours checks every one:
-   being reproduced (the original's behaviour, bugs included).
+   `ProcessCreatureSFX` loop skips the creature after a type match; ours checked every one:
+   **reproduced** (traced from the disassembly: a duplicate type does `cr = cr->next; t = -1`,
+   then the loop's own advance, so the next creature isn't looked at that frame), 32% to 57%;
+   `Camera::CalcPlayerCamera` 55% to 75% (`Magnitude` expanded in place; float locals for the
+   rotated sums: frame exact).
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
