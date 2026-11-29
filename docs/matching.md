@@ -260,6 +260,15 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A shared tail written through locals (`nx = pts[0]; ..; AddVtx2d(nx, ny); End2d();`) adds
+  references that move those locals' slots and registers: write the closing calls in each branch
+  and let the compiler merge them** (`GUIMaker::DrawBox` to exact). **An argument the original
+  computes into a call temporary is an expression in the call, not stored back into a local**
+  (same). **A `rep movs` signal can be a `memcpy` the original does field by field** (`NuGHGFixup`
+  34% to 91%). **A clamp compiled `fcom [hi]; ..; fld st0 / fld hi` is `t = x > hi ? hi : x;
+  if (t < lo) x = lo; else if (x > hi) x = hi;`** (`SolveConstraints`). **Two arms ending in the
+  same conversion and update merge into a `do { if/else if/else break; .. } while (0)` with one
+  update, freeing a callee-saved register** (`GUIText::Draw`).
 - **A global the original reads into a register right before a loop is a source local**
   (`ProcessMasks`: `Max = MaskCount;`, 41% to 97% with the arm fixes). **`[ecx + 0x1f0c]` with a
   full offset where ours folds part into the `lea` means no element-pointer local: index the

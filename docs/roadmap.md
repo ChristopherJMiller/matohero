@@ -145,7 +145,15 @@ lever.
    `RenderPuzzle` 58% to 67%, `HitTargetElectric` 44% to 57% (the box arm first),
    `ProcessFaceOn3D` 50% to 52%; `LoadCutScenes` unchanged (a zero held in ebp where the
    original keeps `bMemWatch`). 88 more 30-60% functions no note names remain (build/scratch/
-   triage3060.txt).
+   triage3060.txt). Engine: **`GUIMaker::DrawBox` (13 arguments) 59% to exact** (arguments as
+   expressions; the closing calls written per branch; `for (i = 0, k = 4; k != 0; k--, i++)`),
+   `NuGHGFixup` 34% to 91% (per-field copies, not a `memcpy`), `DynoScene::SolveConstraints` 37%
+   to 73% (the bit-mask `fabs`; the clamp form; by-value scale helpers), `GUIText::Draw` 57% to
+   71%; `rtlGetFogSet` (an index the compiler turns into a tracked pointer) and
+   `ContactJoint::AddConstraints` (by-value vector slot numbering) unchanged. Smoke: `DrawBox`
+   10476 and `GUIText::Draw` 6974 calls, the level renders. **Lead:** the original passes
+   `(hgo, &tex, ptr, end)` to `NuGHGCreateTextures` and `NuGHGCreateBuffers`, which we declare
+   with two parameters: check their real signatures (a signature fix can raise the callees too).
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
