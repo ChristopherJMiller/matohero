@@ -260,6 +260,18 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A `dec eax; je` chain whose cases each push their own constants is a `switch` with the whole
+  call written in each case; the compiler tail-merges the shared pushes. A `?:` for the arguments
+  gives `setne` arithmetic** (`PCShaderCreateD3DShaders` to exact). **STRING markers need one
+  literal per line with the marker directly above; a marker before a `switch` containing the
+  literal drops the function from the report** (same). **`a[i] = Create(); if (a[i]) a[i]->f[j]
+  = ..` strength-reduces `&a[i]` (frame +4): write `p = Create(); a[i] = p; if (p) p->f[j] = ..`**
+  (`NuHGobjEvalDwaBlend2` to exact). **Signedness comes from the original's code: `movzx` where
+  ours has `movsx` means the original declared it unsigned** (`ANI_SimpleAni3PlayerV4Joint`'s
+  `CurveSetFlag`; not "the PS2's char is unsigned": MIPS gcc's plain char is signed).
+  **`fld P; fcomp bound; test ah, 1; jne` is `P >= bound`; `test ah, 0x41; jp` is `P <= bound`**
+  (`GetTrisNearVerticalLine`). **Member-array stores through a function-level pointer local make
+  MSVC reload `this->field` after them, as the original does** (`Creature::EvalAnimRoot` 48% to 92%).
 - **A callee the original calls with more cdecl arguments than it reads is declared with them all
   (unused parameters): the caller's pushes match** (`NuGHGCreateTextures`/`Buffers`; `NuGHGFixup`
   +2.7). **Three x87 results stored z, x, y are three float locals stored in that order; direct

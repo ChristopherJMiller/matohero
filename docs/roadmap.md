@@ -158,7 +158,16 @@ lever.
    the original re-reads `curr_set->rtls[n]` after each call; the PS2's `NUVTX_TC1 p[2]`; left:
    an `and esp, -16` aligned frame of 0x74, as `edrtlDrawCursor`), `ConvexMesh::SupportFeature`
    36% to 40%; `AIPathNodeDistanceToPathNode`, `MeshGeom::Render` (frame +0x10) and
-   `CalculateRightIntersection` (a register-parameter convention) unchanged.
+   `CalculateRightIntersection` (a register-parameter convention) unchanged. Third engine batch: **`PCShaderCreateD3DShaders` 51% to exact** (a `switch`
+   with the whole compile call in each case: the compiler tail-merges the pushes),
+   **`NuHGobjEvalDwaBlend2` 54% to exact** (the created array in a local), `GetTrisNearVerticalLine`
+   42% to 59% (frame exact; lower-bound tests point-first), `ANI_SimpleAni3PlayerV4Joint` 37% to
+   53% (`CurveSetFlag` unsigned: the original zero-extends it), `ParseExpression` 55% to 56%;
+   `GetManifoldSphereCapsule` unchanged (the original keeps seven distinct vector slots, frame
+   0x78, where ours shares them). Second game batch: `Creature::EvalAnimRoot` 48% to 92%, counted
+   (stores through a pointer local so `CharInst` reloads after them). Found: the original's
+   `ProcessCreatureSFX` loop skips the creature after a type match; ours checks every one:
+   being reproduced (the original's behaviour, bugs included).
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
