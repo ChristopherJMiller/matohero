@@ -6515,7 +6515,8 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
             NumBits = ICut->cutscene->rigids->nrigids;
             IRigidSys = ICut->irigids;
             if (NumBits > 0) {
-                for (i = 0; i < NumBits; i++) {
+                i = 0;
+                while (i < NumBits) {
                     IRigid = &IRigidSys->irigids[i];
                     if (NuSpecialExistsFn(&IRigid->special) != 0) {
                         RigidName = NuSpecialGetName(&IRigid->special);
@@ -6529,6 +6530,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
                             Data->NumOriginalObj++;
                         }
                     }
+                    i++;
                 }
             }
         }
@@ -6612,7 +6614,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     if (Data->NumReplacementObj != 0) {
         Data->ReplacementObj = (EditorObject **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-        Buffer->intaddr += 4 * Data->NumReplacementObj;
+        Buffer->intaddr += Data->NumReplacementObj * 4;
         for (i = 0; i < Data->NumReplacementObj; i++) {
             Data->ReplacementObj[i] = ReplacementObj[i];
         }
@@ -6635,7 +6637,11 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
         Data->StopByPuzzle = puzz;
     }
     if (Data->NumOriginalObj != 0 || position != NULL) {
-        Pos = position != NULL ? position : (VuVec *)Data->OriginalObj[0]->GetPosition();
+        if (position != NULL) {
+            Pos = position;
+        } else {
+            Pos = (VuVec *)Data->OriginalObj[0]->GetPosition();
+        }
         Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)Pos);
     }
     Data->Hits = Init->InitialHits;
@@ -6646,8 +6652,8 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     float Radius = Init->CollRadius;
     Data->Target.Radius = Radius;
     Data->Target.RadiusSqr = Radius * Radius;
-    Data->Target.RadiusYScale = Init->CollRadiusYScale;
     Data->Target.Min = &Data->TargetMin;
+    Data->Target.RadiusYScale = Init->CollRadiusYScale;
     Data->Target.ContactDamage = Init->ContactDamage;
     Data->Target.Max = &Data->TargetMax;
     Data->Target.ContactDamageAmount = Init->ContactDamageAmount;
@@ -6657,8 +6663,8 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     Data->Target.SubTargetFn = NULL;
     Data->Target.NumSubTargets = 0;
     Data->Target.SubTargetOffsets = NULL;
-    Data->Target.Targetable = Init->Targetable;
     Data->Target.MaxTargetRange = Init->MaxTargetRange;
+    Data->Target.Targetable = Init->Targetable;
     Data->Target.Lockable = Init->Targetable && !Init->NotLockable;
     Data->SmartBomb = Init->SmartBomb;
     Data->ParticleKey = -1;

@@ -10,9 +10,10 @@ extern "C" {
 VuVec TriangleGeom::SupportPoint(VuVec &v) {
     VuVec Dots;
     Dots.x = Verts[0].z * v.z + Verts[0].y * v.y + Verts[0].x * v.x;
-    Dots.y = Verts[1].z * v.z + Verts[1].y * v.y + Verts[1].x * v.x;
-    Dots.z = Verts[2].y * v.y + Verts[2].x * v.x + Verts[2].z * v.z;
-    int MaxAxis = 0;
+    Dots.y = Verts[1].z * v.z + Verts[1].y * v.y + v.x * Verts[1].x;
+    Dots.z = Verts[2].x * v.x + (Verts[2].y * v.y + Verts[2].z * v.z);
+    int MaxAxis;
+    MaxAxis = 0;
     if (Dots.y > Dots.x) {
         MaxAxis = 1;
     }

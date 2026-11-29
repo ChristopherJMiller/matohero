@@ -5015,9 +5015,10 @@ GAMEACT(BohrokLaunch) {
             }
             // STRING: BIONICLE 0x5cc068
             c = NuStrIStr(params[i], "bouncescale=");
-            if (c != NULL) {
-                processor->action_data4 = -AIParamToFloatEx(ai, processor, c + 12);
+            if (c == NULL) {
+                continue;
             }
+            processor->action_data4 = -AIParamToFloatEx(ai, processor, c + 12);
         }
     }
     if (tc->HitFlags > 0) {
@@ -5037,7 +5038,7 @@ GAMEACT(BohrokLaunch) {
             if (processor->action_data6 != 0 && tc->OnGround != 0) {
                 processor->action_data6 = processor->action_data6 - 1;
             }
-            if (processor->action_data6 == 0 && AIFloat_6009f8 < dot) {
+            if (processor->action_data6 == 0 && dot > AIFloat_6009f8) {
                 processor->action_data7 = 0;
             }
             PlaySfxById(cr->cdata->BounceSFX.Id, (NUVEC *)&TC_ROW(tc, 3));

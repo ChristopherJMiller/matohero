@@ -99,8 +99,8 @@ def main():
         review = sorted(set(moves.split("+")) & REVIEW_MOVES) if moves else []
         held = sorted(set(moves.split("+")) & HELD_MOVES) if moves else []
         if held and not args.allow_held:
-            print(f"{addr} {name} {before:.4f} -> {best:.4f} held ({', '.join(held)}: check the "
-                  "original's float grouping, then --allow-held)")
+            print(f"{addr} {name} {before:.4f} -> {best:.4f} held ({', '.join(held)}: compare "
+                  "tools/fgroup.py before and after the variant, then --allow-held)")
             continue
         where = replace_body(addr, new) if args.apply else "(dry run)"
         note = f"  moves {moves}" + (f"  REVIEW ({', '.join(review)})" if review else "") if moves else ""

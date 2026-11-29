@@ -87,7 +87,7 @@ int ClassEditor::FindNearestObject(VuVec &Origin, ClassObject &ObjectHndl, int R
                     dv.x = Pos.x - Origin.x;
                     dv.y = Pos.y - Origin.y;
                     dv.z = Pos.z - Origin.z;
-                    fMagSqr = dv.z * dv.z + dv.x * dv.x + dv.y * dv.y;
+                    fMagSqr = dv.y * dv.y + (dv.z * dv.z + dv.x * dv.x);
                     if (fMagSqr < NearestDist2) {
                         NearestDist2 = fMagSqr;
                         NearestObject = Object;

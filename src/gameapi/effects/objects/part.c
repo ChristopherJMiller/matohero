@@ -547,10 +547,11 @@ PART *AddPart(ADDPART *ap) {
 // FUNCTION: BIONICLE 0x500aa0
 void UpdatePartEmits(float frametime) {
     float lastcamdist;
+    NUHSPECIAL hspecial;
+    int j;
     ADDPART ap;
     float nextemit;
     int i;
-    int j;
     PART_TYPEDESC *pt;
     PART_EMITDESC *pe;
     int iterations;
@@ -559,7 +560,6 @@ void UpdatePartEmits(float frametime) {
     NUVEC pos;
     NUMTX orient;
     int whichobject;
-    NUHSPECIAL hspecial;
     int setswitch[32][2];
     int setswitchptr;
     short rx;
@@ -613,28 +613,30 @@ void UpdatePartEmits(float frametime) {
         }
         lastcamdist = pe->camdist;
         pe->camdist = CameraEmitterDistance(&pe->pos);
-        if (pe->sounds != 0) {
-            for (j = 0; j < 4; j++) {
+        if (0 != pe->sounds) {
+            j = 0;
+            while (j < 4) {
                 if (pt->sound_id[j] != -1) {
                     SetSfxBit_On(pt->sound_id[j]);
                     if (pt->sound_type[j] == PART_SOUND_CONTINUOUS) {
                         PlaySfxById(pt->sound_id[j], &pe->pos);
                     }
                 }
+                j++;
             }
         }
         iterations = 0;
         if (pt->flags & 0x400000) {
-            if (!(!(pe->camdist < pt->cutoff) || !(lastcamdist >= pt->cutoff))) {
-                pe->ontime = partglobaltime;
-                pe->lastemit = partglobaltime - emitival + 0.001f;
-                pe->offtime = pe->ontime - 1.0f;
-            } else {
+            if (!(pe->camdist < pt->cutoff) || !(lastcamdist >= pt->cutoff)) {
                 if (pe->ontime > pe->offtime) {
                     pe->offtime = frametime + pe->offtime;
                     pe->ontime = frametime + pe->ontime;
                     pe->lastemit = frametime + pe->lastemit;
                 }
+            } else {
+                pe->ontime = partglobaltime;
+                pe->lastemit = partglobaltime - emitival + 0.001f;
+                pe->offtime = pe->ontime - 1.0f;
             }
         }
         nextemit = emitival + pe->lastemit;
@@ -652,7 +654,7 @@ void UpdatePartEmits(float frametime) {
                             float r = NuRandFloatSeeded(&partseed);
                             char hadsounds = pe->sounds;
 
-                            pe->offtime = pt->ival_on + r * pt->ival_on_ran + pe->ontime;
+                            pe->offtime = r * pt->ival_on_ran + pt->ival_on + pe->ontime;
                             if (hadsounds != 0 && pe->active != 0) {
                                 for (j = 0; j < 4; j++) {
                                     if (pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_ONEDGE) {
@@ -688,7 +690,7 @@ void UpdatePartEmits(float frametime) {
                     } while (nextemit >= pe->offtime);
                 }
                 if (nextemit < partglobaltime + frametime) {
-                    if (pe->active != 0 && (pt->cutoff == 0.0f || pe->camdist < pt->cutoff)) {
+                    if (0 != pe->active && (pt->cutoff == 0.0f || pe->camdist < pt->cutoff)) {
                         ap = Default_ADDPART;
                         mom.x = 0.0f;
                         mom.y = 0.0f;
@@ -773,8 +775,8 @@ void UpdatePartEmits(float frametime) {
                             ap.flags |= 0x20000;
                             ap.make_emitter = pt->emitter_debris;
                         }
-                        ap.trail1_persec = pt->trail1_debris_persec;
                         ap.die_debris = pt->die_debris;
+                        ap.trail1_persec = pt->trail1_debris_persec;
                         ap.trail2_persec = pt->trail2_debris_persec;
                         if (pt->impact_part == -1 && pt->impact_part_name[0] != 0) {
                             pt->impact_part = PARTLookupType(pt->impact_part_name);
@@ -782,11 +784,11 @@ void UpdatePartEmits(float frametime) {
                         ap.impact_debris = pt->impact_debris;
                         ap.impact_part = pt->impact_part;
                         ap.tint.x = pt->tintr;
-                        ap.tint.y = pt->tintg;
                         ap.tint.z = pt->tintb;
+                        ap.tint.y = pt->tintg;
                         AddPart(&ap);
                         if (pe->sounds != 0) {
-                            for (j = 0; j < 4; j++) {
+                            for (j = 0; 4 > j; j++) {
                                 if (pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_PERPART) {
                                     PlaySfxById(pt->sound_id[j], &pe->pos);
                                 }
@@ -799,8 +801,10 @@ void UpdatePartEmits(float frametime) {
             } while (nextemit < partglobaltime + frametime);
         }
     }
-    for (i = 0; i <= setswitchptr; i++) {
+    i = 0;
+    while (i <= setswitchptr) {
         object_switches[setswitch[i][0]] = (char)setswitch[i][1];
+        i++;
     }
 }
 
