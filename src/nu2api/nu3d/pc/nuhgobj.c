@@ -455,6 +455,7 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     VARIPTR tex;
     VARIPTR buf;
     NUGOBJPC **gobjs;
+    NUTEXANIMPROG *prog;
 
     f = start.s32;
     base = start.intaddr;
@@ -481,12 +482,11 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
                 PCFrameUnlock();
             }
             hgo->mtls[i]->next = saved_next;
-            mtl = hgo->mtls[i];
-            if (mtl->fxid == 0x82) {
-                mtl->attrib.alpha = 0;
+            if (hgo->mtls[i]->fxid == 0x82) {
+                hgo->mtls[i]->attrib.alpha = 0;
                 hgo->mtls[i]->attrib.lighting = 2;
-            } else if (mtl->fxid == 0x81) {
-                mtl->attrib.alpha = 0;
+            } else if (hgo->mtls[i]->fxid == 0x81) {
+                hgo->mtls[i]->attrib.alpha = 0;
             }
         }
         for (i = 0; i < hgo->nummtl; i++) {
@@ -527,9 +527,8 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
             }
         }
     }
-    hgo->layers = (NULAYERDATA *)(f[0x4c / 4] + base);
+    layer = hgo->layers = (NULAYERDATA *)(f[0x4c / 4] + base);
     hgo->num_layers = (unsigned char)f[0x48 / 4];
-    layer = hgo->layers;
     for (i = 0; i < hgo->num_layers; i++, layer++) {
         if (layer->name != NULL) {
             layer->name += base;
@@ -563,14 +562,20 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
             NuGHGFixupGobj(start, layer->blend_skin_gobj, hgo);
         }
     }
-    memcpy(&hgo->sphere_radius, &f[0x54 / 4], 11 * sizeof(int));
+    *(int *)&hgo->sphere_radius = f[0x54 / 4];
+    *(int *)&hgo->sphere_yoff = f[0x58 / 4];
+    hgo->min = *(NUVEC *)&f[0x5c / 4];
+    hgo->max = *(NUVEC *)&f[0x68 / 4];
+    *(int *)&hgo->cylinder_yoff = f[0x74 / 4];
+    *(int *)&hgo->cylinder_height = f[0x78 / 4];
+    *(int *)&hgo->cylinder_radius = f[0x7c / 4];
     hgo->collision_data = NULL;
     if (f[0x80 / 4] != 0) {
         coll = (unsigned int *)(f[0x80 / 4] + base);
         hgo->collision_data = coll;
         coll[1] += base;
         for (u = 0; u < coll[0]; u++) {
-            ((int *)coll[1])[u * 2 + 1] = ((int *)coll[1])[u * 2 + 1] + base;
+            ((int *)coll[1])[u * 2 + 1] += base;
         }
     }
     hgo->numtexanims = f[0x88 / 4];
@@ -587,8 +592,9 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
             ta->mtl = hgo->mtls[(int)ta->mtl];
             ta->scriptname += base;
             ta->ntaname += base;
+            prog = NuTexAnimProgFind(ta->scriptname);
             ptr->intaddr = (ptr->intaddr + 0xf) & ~0xf;
-            ta->env = NuTexAnimEnvCreate(ptr, ta->mtl, ta->tids, NuTexAnimProgFind(ta->scriptname));
+            ta->env = NuTexAnimEnvCreate(ptr, ta->mtl, ta->tids, prog);
         }
         for (i = 0; i < hgo->numtexanims - 1; i++) {
             hgo->texanims[i].succ = &hgo->texanims[i + 1];
@@ -628,7 +634,7 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     NuGHGCreateTextures(hgo, &tex);
     NuGHGCreateBuffers(hgo, &buf);
     NuGHGBindLayers(hgo);
-    if (nughg_version + 1 <= f[4 / 4] && f[0x90 / 4] != 0) {
+    if (f[4 / 4] >= nughg_version + 1 && f[0x90 / 4] != 0) {
         hgo->display_scene_pc = (void *)(base + f[0x90 / 4]);
         FixDisplayScene((NUDISPLAYSCENE *)hgo->display_scene_pc, hgo->mtls, NULL, NULL);
     }

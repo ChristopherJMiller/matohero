@@ -3606,7 +3606,6 @@ void GUIText::Draw() {
         total = (float)n * lineStep * 0.5f;
         cur = txt;
         while (lines != 0) {
-            origin = 0;
             end = NULL;
             for (p = cur; *p != 0; p++) {
                 if (p[0] == 0x5c && p[1] == 0x6e) {
@@ -3617,6 +3616,7 @@ void GUIText::Draw() {
             }
             switch (this->alignment) {
             case 3:
+                origin = 0;
                 x = margin_x;
                 mw = mw - (margin_x + margin_x);
                 break;
@@ -3626,6 +3626,7 @@ void GUIText::Draw() {
                 mw = mw - (margin_x + margin_x);
                 break;
             case 5:
+                origin = 0;
                 x = margin_x;
                 mw = mw + mw;
                 margin_x = margin_x - 1.0f;
@@ -3651,13 +3652,17 @@ void GUIText::Draw() {
                 break;
             case 5:
                 y = margin_y;
-                if (margin_y < 0.0f) {
-                    alpha = (unsigned char)(int)((lineH + margin_y) * (float)alpha / lineH);
+                do {
+                    if (margin_y < 0.0f) {
+                        k = lineH + margin_y;
+                    } else if (owner->h - lineH < margin_y) {
+                        k = owner->h - margin_y;
+                    } else {
+                        break;
+                    }
+                    alpha = (unsigned char)(int)(k * (float)alpha / lineH);
                     colour = (alpha << 24) | (colour & 0xffffff);
-                } else if (owner->h - lineH < margin_y) {
-                    alpha = (unsigned char)(int)((owner->h - margin_y) * (float)alpha / lineH);
-                    colour = (alpha << 24) | (colour & 0xffffff);
-                }
+                } while (0);
                 margin_y = margin_y - 0.5f;
                 if (margin_y < -lineH) {
                     margin_y = owner->h;
@@ -3698,11 +3703,12 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
     float cos_a;
     float tx;
     float ty;
-    float nx;
     float ny;
+    float nx;
     float nw;
     float nh;
     int i;
+    int k;
     unsigned char alpha;
 
     if (gui_draw_enabled_607c20 == 0) {
@@ -3737,9 +3743,7 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
         NuRndrAddVtx2d(nx, ny);
         GuiVtxColour2d(c);
         NuRndrVtxUV2d(u1, v1);
-        nw = nw + nx;
-        nh = nh + ny;
-        NuRndrAddVtx2d(nw, nh);
+        NuRndrAddVtx2d(nw + nx, nh + ny);
         NuRndrEnd2d();
         if (!editmode) {
             return;
@@ -3748,12 +3752,14 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
         GuiVtxColour2d(c);
         NuRndrAddVtx2d(nx, ny);
         GuiVtxColour2d(c);
-        NuRndrAddVtx2d(nw, ny);
+        NuRndrAddVtx2d(nw + nx, ny);
         GuiVtxColour2d(c);
-        NuRndrAddVtx2d(nw, nh);
+        NuRndrAddVtx2d(nw + nx, nh + ny);
         GuiVtxColour2d(c);
-        NuRndrAddVtx2d(nx, nh);
+        NuRndrAddVtx2d(nx, nh + ny);
         GuiVtxColour2d(c);
+        NuRndrAddVtx2d(nx, ny);
+        NuRndrEnd2d();
     } else {
         sin_a = NuTrigTable[((int)(angle * 182.04445f) >> 1) & 0x7fff];
         cos_a = NuTrigTable[((0x4000 - (int)(angle * -182.04445f)) >> 1) & 0x7fff];
@@ -3765,14 +3771,16 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
         fpts[5] = y;
         fpts[6] = x + w;
         fpts[7] = y + h;
-        for (i = 0; i < 4; i++) {
+        i = 0;
+        do {
             tx = fpts[i * 2] - x - px;
             ty = fpts[i * 2 + 1] - y - py;
             fpts[i * 2] = tx * cos_a - ty * sin_a + x + px;
             fpts[i * 2 + 1] = tx * sin_a + ty * cos_a + y + py;
             pts[i * 2] = fpts[i * 2] * PhysToVirtualRatioWidth + physicalDisplay.x;
             pts[i * 2 + 1] = fpts[i * 2 + 1] * PhysToVirtualRatioHeight + physicalDisplay.y;
-        }
+            i++;
+        } while (i < 4);
         uvs[0] = u0;
         uvs[1] = v0;
         uvs[2] = u0;
@@ -3782,7 +3790,7 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
         uvs[6] = u1;
         uvs[7] = v1;
         NuRndrBegin2d(1, 7, (NUMTL *)mtl);
-        for (i = 0; i < 4; i++) {
+        for (i = 0, k = 4; k != 0; k--, i++) {
             NuRndrVtxCol2d(c);
             NuRndrVtxUV2d(uvs[i * 2], uvs[i * 2 + 1]);
             NuRndrAddVtx2dZ(pts[i * 2], pts[i * 2 + 1], 0.0f);
@@ -3792,21 +3800,18 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
             return;
         }
         NuRndrBegin2d(3, 5, (NUMTL *)editMtl);
-        nx = pts[0];
-        ny = pts[1];
-        GuiVtxColour2d(0x80404040);
+        NuRndrVtxCol2d(0x80404040);
         NuRndrAddVtx2d(pts[0], pts[1]);
-        GuiVtxColour2d(0x80404040);
+        NuRndrVtxCol2d(0x80404040);
         NuRndrAddVtx2d(pts[2], pts[3]);
-        GuiVtxColour2d(0x80404040);
+        NuRndrVtxCol2d(0x80404040);
         NuRndrAddVtx2d(pts[6], pts[7]);
-        GuiVtxColour2d(0x80404040);
+        NuRndrVtxCol2d(0x80404040);
         NuRndrAddVtx2d(pts[4], pts[5]);
-        nx = pts[0];
-        GuiVtxColour2d(0x80404040);
+        NuRndrVtxCol2d(0x80404040);
+        NuRndrAddVtx2d(pts[0], pts[1]);
+        NuRndrEnd2d();
     }
-    NuRndrAddVtx2d(nx, ny);
-    NuRndrEnd2d();
 }
 
 /* Draws a plain coloured box. */

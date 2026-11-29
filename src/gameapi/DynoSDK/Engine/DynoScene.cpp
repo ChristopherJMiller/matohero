@@ -1253,29 +1253,36 @@ static __forceinline void AddInto(VuVec *D, const VuVec &S) {
     D->z = S.z + D->z;
 }
 
+static __forceinline void InertiaMul(VuVec &r, const float *W, const VuVec &J) {
+    r.x = W[0] * J.x + W[4] * J.y + W[8] * J.z;
+    r.y = W[5] * J.y + W[9] * J.z + W[1] * J.x;
+    r.z = W[6] * J.y + W[10] * J.z + W[2] * J.x;
+}
+
+static __forceinline float MaskFabs(float f) {
+    float result;
+    *(int *)&result = *(int *)&f & 0x7fffffff;
+    return result;
+}
+
 // FUNCTION: BIONICLE 0x597fd0
 void DynoScene::SolveConstraints() {
     int i;
     for (i = 0; i < NumConstraints; i++) {
         Constraint &C = Constraints[i];
-        float Denom;
+        float Denom = 0.0f;
         float RelVel = 0.0f;
-        if (!C.Body1) {
-            Denom = 0.0f;
-        } else {
+        if (C.Body1) {
             RelVel = C.J1a.x * C.Body1->AngularVelocity.x + C.Body1->AngularVelocity.y * C.J1a.y +
                      C.Body1->AngularVelocity.z * C.J1a.z + C.Body1->LinearVelocity.x * C.J1l.x +
                      C.Body1->LinearVelocity.y * C.J1l.y + C.Body1->LinearVelocity.z * C.J1l.z;
             if (!C.Body1->WorldInertia) {
                 C.Body1 = 0;
-                Denom = 0.0f;
             } else {
                 float InvMass = C.Body1->InverseMass;
                 C.B1l = C.J1l * InvMass;
                 float *W = (float *)C.Body1->WorldInertia;
-                C.B1a.z = W[6] * C.J1a.y + W[10] * C.J1a.z + W[2] * C.J1a.x;
-                C.B1a.x = W[0] * C.J1a.x + W[4] * C.J1a.y + W[8] * C.J1a.z;
-                C.B1a.y = W[5] * C.J1a.y + W[9] * C.J1a.z + W[1] * C.J1a.x;
+                InertiaMul(C.B1a, W, C.J1a);
                 Denom = C.J1a.x * C.B1a.x + C.B1a.y * C.J1a.y + C.B1a.z * C.J1a.z +
                         C.B1l.x * C.J1l.x + C.B1l.y * C.J1l.y + C.B1l.z * C.J1l.z;
                 float L = C.Lamda;
@@ -1297,9 +1304,7 @@ void DynoScene::SolveConstraints() {
                 float InvMass = C.Body2->InverseMass;
                 C.B2l = C.J2l * InvMass;
                 float *W = (float *)C.Body2->WorldInertia;
-                C.B2a.z = W[6] * C.J2a.y + W[10] * C.J2a.z + W[2] * C.J2a.x;
-                C.B2a.x = W[0] * C.J2a.x + W[4] * C.J2a.y + W[8] * C.J2a.z;
-                C.B2a.y = W[5] * C.J2a.y + W[9] * C.J2a.z + W[1] * C.J2a.x;
+                InertiaMul(C.B2a, W, C.J2a);
                 Denom = C.J2a.x * C.B2a.x + C.J2a.y * C.B2a.y + C.J2a.z * C.B2a.z +
                         C.J2l.x * C.B2l.x + C.B2l.y * C.J2l.y + C.B2l.z * C.J2l.z + Denom;
                 float L = C.Lamda;
@@ -1323,49 +1328,44 @@ void DynoScene::SolveConstraints() {
             Constraint &C = Constraints[i];
             float RelVel = 0.0f;
             if (C.Body1) {
-                RelVel = C.J1a.x * C.Body1->NetTorque.x + C.J1a.y * C.Body1->NetTorque.y +
-                         C.J1a.z * C.Body1->NetTorque.z + C.J1l.x * C.Body1->NetForce.x +
-                         C.Body1->NetForce.y * C.J1l.y + C.Body1->NetForce.z * C.J1l.z;
+                RelVel = C.J1l.x * C.Body1->NetForce.x + C.Body1->NetForce.y * C.J1l.y + C.Body1->NetForce.z * C.J1l.z +
+                         C.J1a.x * C.Body1->NetTorque.x + C.J1a.y * C.Body1->NetTorque.y +
+                         C.J1a.z * C.Body1->NetTorque.z;
             }
             if (C.Body2) {
-                RelVel = C.J2a.x * C.Body2->NetTorque.x + C.J2a.y * C.Body2->NetTorque.y +
-                         C.J2a.z * C.Body2->NetTorque.z + C.Body2->NetForce.x * C.J2l.x +
-                         C.J2l.y * C.Body2->NetForce.y + C.J2l.z * C.Body2->NetForce.z + RelVel;
+                RelVel = C.Body2->NetForce.x * C.J2l.x + C.J2l.y * C.Body2->NetForce.y + C.J2l.z * C.Body2->NetForce.z +
+                         RelVel + C.J2a.x * C.Body2->NetTorque.x + C.J2a.y * C.Body2->NetTorque.y +
+                         C.J2a.z * C.Body2->NetTorque.z;
             }
+            float NewLamda = (C.n - RelVel) * C.invd();
             if (C.Dependency) {
-                float f = (float)fabs(C.Dependency->Lamda * C.friction());
+                float f = MaskFabs(C.Dependency->Lamda * C.friction());
                 C.hi() = f;
                 C.lo() = -f;
             }
-            float NewLamda = (C.n - RelVel) * C.invd() + C.Lamda;
+            NewLamda = NewLamda + C.Lamda;
             float t = NewLamda;
-            if (C.hi() < NewLamda) {
+            if (NewLamda > C.hi()) {
                 t = C.hi();
             }
-            if (C.lo() <= t) {
-                if (C.hi() < NewLamda) {
-                    NewLamda = C.hi();
-                }
-            } else {
+            if (t < C.lo()) {
                 NewLamda = C.lo();
+            } else if (NewLamda > C.hi()) {
+                NewLamda = C.hi();
             }
             float dLamda = NewLamda - C.Lamda;
             C.Lamda = NewLamda;
             if (C.Body1) {
-                C.Body1->NetForce.x = dLamda * C.B1l.x + C.Body1->NetForce.x;
-                C.Body1->NetForce.y = dLamda * C.B1l.y + C.Body1->NetForce.y;
-                C.Body1->NetForce.z = dLamda * C.B1l.z + C.Body1->NetForce.z;
-                C.Body1->NetTorque.x = dLamda * C.B1a.x + C.Body1->NetTorque.x;
-                C.Body1->NetTorque.y = dLamda * C.B1a.y + C.Body1->NetTorque.y;
-                C.Body1->NetTorque.z = dLamda * C.B1a.z + C.Body1->NetTorque.z;
+                VuVec Fo = ScaleFwd(dLamda, C.B1l);
+                AddInto(&C.Body1->NetForce, Fo);
+                VuVec To = ScaleFwd(dLamda, C.B1a);
+                AddInto(&C.Body1->NetTorque, To);
             }
             if (C.Body2) {
-                C.Body2->NetForce.x = dLamda * C.B2l.x + C.Body2->NetForce.x;
-                C.Body2->NetForce.y = dLamda * C.B2l.y + C.Body2->NetForce.y;
-                C.Body2->NetForce.z = dLamda * C.B2l.z + C.Body2->NetForce.z;
-                C.Body2->NetTorque.x = dLamda * C.B2a.x + C.Body2->NetTorque.x;
-                C.Body2->NetTorque.y = dLamda * C.B2a.y + C.Body2->NetTorque.y;
-                C.Body2->NetTorque.z = dLamda * C.B2a.z + C.Body2->NetTorque.z;
+                VuVec Fo = ScaleFwd(dLamda, C.B2l);
+                AddInto(&C.Body2->NetForce, Fo);
+                VuVec To = ScaleFwd(dLamda, C.B2a);
+                AddInto(&C.Body2->NetTorque, To);
             }
         }
     }
