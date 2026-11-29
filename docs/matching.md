@@ -260,6 +260,13 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **`call <OFFSETnn>` to 0x414140 is the ICF-folded header-static `NuMtxCopy`, not an unannotated
+  callee** (`HoldWeaponTwoHands`, `ButtonWall::Render`). **A static the original calls with its
+  arguments in eax/ecx/edx (a custom convention MSVC 7.1 uses only under whole-program
+  optimisation) can't be matched** (`MtxAdd`). **A 1-bit field the original tests by loading
+  its whole dword (`mov ecx, [+0xf20]; test cl, cl; jns`) against our byte load took no source
+  form** (`CreatureManager::RemoveCreature`). **`tools/permute.py` finds sum-order and
+  declaration-order wins hand passes miss** (`GjkRayCast` +1, `BezierLinePos` +1.2).
 - **A trailing `ret`/`pop` that reccmp shows on our side only is usually not a code difference:
   reccmp reads the original over our function's size, so when ours is shorter the original's
   last instruction is cut off** (`Agent::AddConstraints`: ours 0x5e bytes, the original 0x60, its
