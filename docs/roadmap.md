@@ -4445,12 +4445,6 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - **DirectX SDK (April 2006)**, the release that shipped `d3dx9_30.dll`. The game uses
   `ID3DXEffect`/`ID3DXEffectPool`/`ID3DXFont`, whose method layouts changed after the
   Dec 2002 SDK in `~/Downloads`. Needed once renderer code is reached; archive.org has it.
-- **The accidental save** at `run/prefix/drive_c/users/chris/AppData/Local/EIDOS/BIONICLE
-  Heroes/savegame_0` (a worker's run wrote it; deleting outside build/ needs Chris's say):
-  delete or keep?
-- **One unguarded run of the original** (`tools/smoke.py --original --update-ref`) to record
-  reference screenshots for the smoke route's menu checks (without them the checks only test
-  "not blank"); it could write a save.
 
 ## Decisions
 
@@ -4465,3 +4459,6 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   scalar deleting destructors, `_Insert_n`, `FloorF`, `ShaderIncludeFile::Release` and the
   `Debris*` callers are not naming-only (source or annotation fixes), and
   `WeaponResidentManager::LoadAll` was a real bug (fixed).
+- **2026-11-29:** Chris approved deleting the accidental save (`savegame_0`, deleted) and running
+  the unhooked original for the smoke route's reference screenshots as needed
+  (`tools/smoke.py --original --update-ref`, build/smoke-ref/).
