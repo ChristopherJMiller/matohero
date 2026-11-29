@@ -437,11 +437,12 @@ int CreatureSet::GetNumAlive() {
 
 // FUNCTION: BIONICLE 0x41a960
 void CreatureMsgCont::Process() {
-    unsigned int bState1 = 0;
+    unsigned int bState1;
+    bState1 = 0;
     unsigned int bState2 = 0;
     int bSuccess = 0;
 
-    if (DAT_00652cbc != NULL) {
+    if (NULL != DAT_00652cbc) {
         if (mpArea1 != NULL && PLAYER_IN_AREA(mpArea1) != 0) {
             bState1 = 1;
         }
@@ -466,10 +467,10 @@ void CreatureMsgCont::Process() {
         }
         break;
     }
-    bPrevState2 = bState2;
     bPrevState1 = bState1;
-    bStickyState1 = bState1;
     bStickyState2 = bState2;
+    bPrevState2 = bState2;
+    bStickyState1 = bState1;
     if (bSuccess) {
         SetAIMessage(*(void **)(DAT_0064dc80 + 0x1564), mcMessage, 1.0f, NULL);
     }

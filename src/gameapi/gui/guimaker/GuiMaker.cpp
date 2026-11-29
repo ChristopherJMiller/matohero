@@ -2719,10 +2719,12 @@ void GUIButton::Update(float dt) {
         GUIWindow *w;
 
         /* Walks up from the button itself (the original does, reading past it). */
-        for (w = (GUIWindow *)this; w != NULL; w = w->parent) {
+        w = (GUIWindow *)this;
+        while (w != NULL) {
             if (w == theGuiMaker->input_focus[0]) {
                 break;
             }
+            w = w->parent;
         }
         if (w == NULL) {
             return;

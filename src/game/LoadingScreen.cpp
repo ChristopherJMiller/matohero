@@ -2542,6 +2542,7 @@ extern int LastDeadCount;
 
 // FUNCTION: BIONICLE 0x4841e0
 void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
+    int i;
     NewStatusLegoCount LegoCount;
     NewStatusLevelBoss LevelBoss;
     NewStatusBoss3D Boss3D;
@@ -2575,9 +2576,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     int PrevStage;
     int CanFinish;
     int BonusIndx;
-    int i;
     int wide;
-    int mtl;
     float Fade;
     RTLDATA TempRtlData;
 
@@ -2810,7 +2809,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
         if (CanFinish != 0) {
             Game.InOptionsMenu = 1;
             if (jpad[0] != NULL && (jpad[0]->paddata_db & 0x40) != 0) {
-                if (PlayedSkipSfx == 0) {
+                if (0 == PlayedSkipSfx) {
                     PlayedSkipSfx = 1;
                     PlaySfxById(NewStatSfx[1], NULL);
                 }
@@ -2841,6 +2840,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
         LegoCountFlags = 0;
         Boss3DFlags = 0;
         LevelBossFlags = 0;
+    int mtl;
     Draw:
         if (Game.InOptionsMenu != 0 && RequestedAutoSave == 0) {
             RequestedAutoSave = 1;
@@ -2910,8 +2910,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
             }
         }
         if (theGuiMaker != NULL) {
-            wide = TheProfile.GetPrefWideScreen();
-            theGuiMaker->m_Widescreen = wide;
+            theGuiMaker->m_Widescreen = wide = TheProfile.GetPrefWideScreen();
             theGuiMaker->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
             theGuiMaker->Render();
         }
@@ -2928,7 +2927,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
         NuRndrBeginSceneEx(1, 2, 1);
         if (Finished == 0) {
             Fade = 1.0f - FadeOutTimer;
-            if (Fade < FadeInTimer) {
+            if (FadeInTimer > Fade) {
                 Fade = FadeInTimer;
             }
             if (theGuiMaker != NULL) {
@@ -2937,7 +2936,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
                     mtl = 0;
                 }
                 if (Game.LoadingScreenMtl[mtl] != NULL) {
-                    NuRndrRect2di(LoadingRectX, LoadingRectY, LoadingRectW, LoadingRectH, (int)(Fade * 255.0f) << 24, Game.LoadingScreenMtl[mtl]);
+                    NuRndrRect2di(LoadingRectX, LoadingRectY, LoadingRectW, LoadingRectH, (int)(255.0f * Fade) << 24, Game.LoadingScreenMtl[mtl]);
                 }
             }
         }

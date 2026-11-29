@@ -3589,13 +3589,12 @@ GAMEACT(Wait) {
 }
 // FUNCTION: BIONICLE 0x4463a0
 GAMEACT(MoveToRandomNode) {
-    float dist;
+    float minrange;
     int i;
-    int j;
     AIPATHNODE *node;
+    int j;
     NUVEC dp;
     AIPATH *mypath;
-    float minrange;
     float maxrange;
     int use_player_range;
     char *c;
@@ -3607,6 +3606,7 @@ GAMEACT(MoveToRandomNode) {
     if (ai == NULL || ai->apiobj == NULL || ai->pathinfo.path == NULL || ai->pathinfo.cnx == NULL) {
         return 1;
     }
+    float dist;
     if (!init) {
         node = (AIPATHNODE *)processor->action_data3;
         if (node == NULL) {
@@ -3666,7 +3666,7 @@ GAMEACT(MoveToRandomNode) {
                         } else {
                             dist = NuVecXZDistSqr(&ai->aipos, &mypath->nodes[i].p, &dp);
                         }
-                        if (dist < minrange || maxrange < dist) {
+                        if (dist < minrange || dist > maxrange) {
                             continue;
                         }
                     }
@@ -3687,8 +3687,8 @@ GAMEACT(MoveToRandomNode) {
                 if (node == NULL || node->ncnx == 0) {
                     return 0;
                 }
-                processor->action_pathinfo.path = ai->pathinfo.path;
                 processor->action_pathinfo.cnx = node->cnxs[0];
+                processor->action_pathinfo.path = ai->pathinfo.path;
                 if (processor->action_pathinfo.cnx->ix[0] == node - ai->pathinfo.path->nodes) {
                     processor->action_pathinfo.dist = 0.0f;
                 } else {

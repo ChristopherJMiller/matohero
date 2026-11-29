@@ -4529,28 +4529,53 @@ void LevelManager::RenderShootable() {
     NUHSPECIAL *Special;
 
     Data = ShootableData;
-    if (TheTargetManager != NULL) {
-        for (i = 0; i < NumShootable; i++, Data++) {
-            if (Data->Active != 0 && Data->Triggered == 0) {
-                if (Data->SpecialCase != 0) {
-                    Visible = 1;
-                    if (Data->Init->HiddenByShootable != NULL && Data->Init->HiddenByShootable->Active != 0) {
-                        Visible = 0;
-                    }
-                    if (Data->Init->HiddenByPuzzle != NULL && Data->Init->HiddenByPuzzle->Complete == 0) {
-                        Visible = 0;
-                    }
-                    if (Data->Init->SplineName != NULL && Data->SpawnTimer != 0.0f) {
-                        Visible = 0;
-                    }
-                    if ((Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) && Visible) {
-                        if (Data->FromPuzzle == NULL || Data->S2CLoop != 0) {
-                            if (Data->RebuildCutscene != NULL && Data->Grown != 0 && Data->RebuildCutsceneBank != NULL) {
-                                RTLDATA rdA;
-                                VuMtx MtxA;
-                                VuVec trans;
-                                Special = &Data->RebuildCutscene->irigids->irigids->special;
-                                for (j = 0; j < Data->RebuildCutscene->cutscene->rigids->nrigids; j++) {
+    if (TheTargetManager == NULL) {
+        return;
+    }
+    i = 0;
+    while (i < NumShootable) {
+        if (Data->Active != 0 && Data->Triggered == 0) {
+            if (Data->SpecialCase != 0) {
+                Visible = 1;
+                if (Data->Init->HiddenByShootable != NULL && Data->Init->HiddenByShootable->Active != 0) {
+                    Visible = 0;
+                }
+                if (Data->Init->HiddenByPuzzle != NULL && Data->Init->HiddenByPuzzle->Complete == 0) {
+                    Visible = 0;
+                }
+                if (Data->Init->SplineName != NULL && Data->SpawnTimer != 0.0f) {
+                    Visible = 0;
+                }
+                if ((Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) && Visible) {
+                    if (!(Data->FromPuzzle == NULL || Data->S2CLoop != 0)) {
+                        icut = Data->FromPuzzle->PuzzleSegment->InstCutScenes->RefCuts[1];
+                        if (icut != NULL) {
+                            RTLDATA rdB;
+                            VuMtx MtxB;
+                            VuVec trans;
+                            Special = &icut->irigids->irigids->special;
+                            for (k = 0; k < icut->cutscene->rigids->nrigids; k++) {
+                                NuGCutRigidCalcMtx(&icut->cutscene->rigids->rigids[k], icut->cutscene->nframes, (NUMTX *)&MtxB);
+                                trans = *(VuVec *)&Data->Mtx.m[3][0];
+                                *(VuVec *)&MtxB.m[3][0] += trans;
+                                if (DAT_006517c0 != NULL) {
+                                    rtlResetEx(&rdB, 1);
+                                    rtlApplySetScale(DAT_006517c0->rtl, &rdB, (NUVEC *)&MtxB.m[3][0], NULL, -1, 1.0f);
+                                    DAT_006517c0->SetLights(&rdB.cols[0], &rdB.dirs[0], &rdB.cols[1], &rdB.dirs[1], &rdB.cols[2], &rdB.dirs[2], (NUVEC *)&rdB.amb, &rdB.specular_dir, rdB.specular_intensity);
+                                }
+                                NuSpecialDrawAt(Special, (NUMTX *)&MtxB);
+                                Special = (NUHSPECIAL *)((char *)Special + 0x10);
+                            }
+                        }
+                    } else {
+                        if (Data->RebuildCutscene != NULL && Data->Grown != 0 && Data->RebuildCutsceneBank != NULL) {
+                            RTLDATA rdA;
+                            VuMtx MtxA;
+                            VuVec trans;
+                            Special = &Data->RebuildCutscene->irigids->irigids->special;
+                            j = 0;
+                            if (j < Data->RebuildCutscene->cutscene->rigids->nrigids) {
+                                do {
                                     NuMtxCopy((NUMTX *)&MtxA, (NUMTX *)&Data->RebuildCutsceneBank->EndMtx[j]);
                                     trans = *(VuVec *)&Data->Mtx.m[3][0];
                                     *(VuVec *)&MtxA.m[3][0] += trans;
@@ -4561,37 +4586,20 @@ void LevelManager::RenderShootable() {
                                     }
                                     NuSpecialDrawAt(Special, (NUMTX *)&MtxA);
                                     Special = (NUHSPECIAL *)((char *)Special + 0x10);
-                                }
-                            }
-                        } else {
-                            icut = Data->FromPuzzle->PuzzleSegment->InstCutScenes->RefCuts[1];
-                            if (icut != NULL) {
-                                RTLDATA rdB;
-                                VuMtx MtxB;
-                                VuVec trans;
-                                Special = &icut->irigids->irigids->special;
-                                for (k = 0; k < icut->cutscene->rigids->nrigids; k++) {
-                                    NuGCutRigidCalcMtx(&icut->cutscene->rigids->rigids[k], icut->cutscene->nframes, (NUMTX *)&MtxB);
-                                    trans = *(VuVec *)&Data->Mtx.m[3][0];
-                                    *(VuVec *)&MtxB.m[3][0] += trans;
-                                    if (DAT_006517c0 != NULL) {
-                                        rtlResetEx(&rdB, 1);
-                                        rtlApplySetScale(DAT_006517c0->rtl, &rdB, (NUVEC *)&MtxB.m[3][0], NULL, -1, 1.0f);
-                                        DAT_006517c0->SetLights(&rdB.cols[0], &rdB.dirs[0], &rdB.cols[1], &rdB.dirs[1], &rdB.cols[2], &rdB.dirs[2], (NUVEC *)&rdB.amb, &rdB.specular_dir, rdB.specular_intensity);
-                                    }
-                                    NuSpecialDrawAt(Special, (NUMTX *)&MtxB);
-                                    Special = (NUHSPECIAL *)((char *)Special + 0x10);
-                                }
+                                    j++;
+                                } while (j < Data->RebuildCutscene->cutscene->rigids->nrigids);
                             }
                         }
                     }
                 }
-                if (Data->ManualDraw != 0) {
-                    ShootableManualDraw(Data);
-                }
+            }
+            if (Data->ManualDraw != 0) {
+                ShootableManualDraw(Data);
             }
         }
+        i++, Data++;
     }
+    
 }
 
 // FUNCTION: BIONICLE 0x479050
