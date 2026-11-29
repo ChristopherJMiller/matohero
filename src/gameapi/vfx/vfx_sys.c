@@ -96,8 +96,8 @@ static void VuMtxMult(NUMTX *dst, NUMTX *b, NUMTX *a) {
 /* VuMtx::RotateZ on PC (name ours). */
 // FUNCTION: BIONICLE 0x4cc720
 static void VuMtxRotateZ(NUMTX *m, NUANG a) {
-    float sinx = NU_SIN_LUT(a);
     float cosx = NU_COS_LUT(a);
+    float sinx = NU_SIN_LUT(a);
     float m00 = m->_00;
     float m10 = m->_10;
     float m20 = m->_20;
@@ -108,9 +108,9 @@ static void VuMtxRotateZ(NUMTX *m, NUANG a) {
     m->_10 = m10 * cosx - m->_11 * sinx;
     m->_11 = m10 * sinx + m->_11 * cosx;
     m->_20 = m20 * cosx - m->_21 * sinx;
+    m->_21 = (m20 * sinx) + (m->_21 * cosx);
     m->_30 = m30 * cosx - m->_31 * sinx;
-    m->_21 = m20 * sinx + m->_21 * cosx;
-    m->_31 = m30 * sinx + m->_31 * cosx;
+    m->_31 = (m30 * sinx) + (m->_31 * cosx);
 }
 
 /* VuMtx::RotateX on PC (name ours); the original's copy is folded into debris.c's (0x4e35d0). */

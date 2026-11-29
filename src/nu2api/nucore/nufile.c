@@ -936,6 +936,8 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
     int fp;
     char lfile[256];
     int len;
+    int c2;
+    int c3;
 
     device = NuFileGetDeviceFromPath(file);
     if (device == NULL) {
@@ -950,7 +952,9 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
         strcat(lfile, ";1");
     }
     if (device->id == 1) {
-        rv = NuMcOpen(lfile[2] - '0', lfile[3] - '0', lfile + device->namelen, mode, 0);
+        c2 = lfile[2] - '0';
+        c3 = lfile[3] - '0';
+        rv = NuMcOpen(c2, c3, lfile + device->namelen, mode, 0);
         if (rv < 0) {
             return 0;
         }
@@ -1055,10 +1059,10 @@ int NuFileSize(char *fname) {
 
 // FUNCTION: BIONICLE 0x5679f0
 int NuFileRead(NUFILE fh, void *data, int size) {
+    char *datac;
     int bytes;
     FILEINFO *info;
     int blocksize;
-    char *datac;
 
     if (fh >= 0x1000) {
         return NuMcRead(fh - 0x1000, data, size, 0);
@@ -1068,38 +1072,38 @@ int NuFileRead(NUFILE fh, void *data, int size) {
     }
     fh--;
     info = &file_info[fh];
-    if (!info->use_buff) {
-        return NuPSFileRead(fh, data, size);
-    }
-    if (info->buff == NULL) {
-        AquireFileBuffer(info);
-    }
-    datac = (char *)data;
-    bytes = 0;
-    while (0 < size && info->read_pos < info->file_length) {
-        if (info->read_pos < info->buff_start || info->read_pos >= info->buff_start + info->buff_length) {
-            if (info->read_pos != info->file_pos) {
-                NuPSFileLSeek(info->fh, info->read_pos, 0);
-                info->file_pos = info->read_pos;
+    if (info->use_buff) {
+        if (info->buff == NULL) {
+            AquireFileBuffer(info);
+        }
+        datac = (char *)data;
+        bytes = 0;
+        while (0 < size && info->read_pos < info->file_length) {
+            if (info->read_pos < info->buff_start || info->read_pos >= info->buff_start + info->buff_length) {
+                if (info->read_pos != info->file_pos) {
+                    NuPSFileLSeek(info->fh, info->read_pos, 0);
+                    info->file_pos = info->read_pos;
+                }
+                blocksize = NuPSFileRead(info->fh, info->buff->data, 0x400);
+                info->buff_start = info->file_pos;
+                info->buff_length = blocksize;
+                info->file_pos += blocksize;
             }
-            blocksize = NuPSFileRead(info->fh, info->buff->data, 0x400);
-            info->buff_start = info->file_pos;
-            info->buff_length = blocksize;
-            info->file_pos += blocksize;
+            blocksize = info->buff_length - info->read_pos + info->buff_start;
+            if (blocksize >= size) {
+                blocksize = size;
+            }
+            if (blocksize != 0) {
+                memcpy(datac, info->buff->data + info->read_pos - info->buff_start, blocksize);
+            }
+            bytes += blocksize;
+            datac += blocksize;
+            size -= blocksize;
+            info->read_pos += blocksize;
         }
-        blocksize = info->buff_length - info->read_pos + info->buff_start;
-        if (blocksize >= size) {
-            blocksize = size;
-        }
-        if (blocksize != 0) {
-            memcpy(datac, info->buff->data + info->read_pos - info->buff_start, blocksize);
-        }
-        bytes += blocksize;
-        datac += blocksize;
-        size -= blocksize;
-        info->read_pos += blocksize;
+        return bytes;
     }
-    return bytes;
+    return NuPSFileRead(fh, data, size);
 }
 
 // FUNCTION: BIONICLE 0x567b40

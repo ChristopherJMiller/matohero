@@ -833,6 +833,7 @@ static void rtlCalcLights(NUVEC *pos, NUMTX *rmtx, float scale, RTLIDATA *l) {
     float l_i;
     NUCOLOUR3 black;
     RTL *rtl;
+    NUCOLOUR3 *amb;
 
     memset(&black, 0, sizeof(black));
     for (n = 0; n < 3; n++) {
@@ -842,7 +843,7 @@ static void rtlCalcLights(NUVEC *pos, NUMTX *rmtx, float scale, RTLIDATA *l) {
             switch (rtl->type) {
             case RTL_DIRECTIONAL:
                 rtl->col = rtl->hicol;
-                l->dirs[n] = rtl->dir;
+                l->dirs[n] = l->lgt_ptr[n]->dir;
                 break;
             case RTL_POINT:
                 if (pos == NULL) {
@@ -897,7 +898,8 @@ static void rtlCalcLights(NUVEC *pos, NUMTX *rmtx, float scale, RTLIDATA *l) {
         NuVecScale((NUVEC *)&l->cols[1], (NUVEC *)&l->cols[1], scale);
         NuVecScale((NUVEC *)&l->cols[2], (NUVEC *)&l->cols[2], scale);
     }
-    l->amb.r = l->amb.g = l->amb.b = 0.0f;
+    amb = &l->amb;
+    amb->r = amb->g = amb->b = 0.0f;
     for (n = 0; n < 3; n++) {
         if (l->amb_lgt_ptr[n] != NULL) {
             l_i = l->amb_lgt_ptr[n]->multiplier * l->amb_lgt_i[n];
