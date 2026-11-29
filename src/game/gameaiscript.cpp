@@ -6533,14 +6533,13 @@ GAMEACT(RoodakaEngageOpponent) {
 
 // FUNCTION: BIONICLE 0x445ee0
 GAMEACT(StrafeAttack2) {
-    Creature *cr;
-    AILOCATOR *locator;
     int i;
+    Creature *cr;
     char *c;
     int finished = 0;
     VuVec lpos;
-    VuVec foot;
     VuVec delta;
+    VuVec foot;
     VuVec cross;
     int right;
     float timeout;
@@ -6552,9 +6551,9 @@ GAMEACT(StrafeAttack2) {
         processor->action_data3 = NULL;
         processor->action_data1 = 0xff;
         processor->action_data2 = 0xff;
-        ai->goalrange = 0.25f;
         processor->action_data4 = Game.LevelTime + 30.0f;
-        for (i = 0; i < nparams; i++) {
+        ai->goalrange = 0.25f;
+        for (i = 0; nparams > i; i++) {
             if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &ai->speed)) {
                 c = NuStrIStr(params[i], "locator=");
                 if (c != NULL) {
@@ -6576,10 +6575,10 @@ GAMEACT(StrafeAttack2) {
                             c = NuStrIStr(params[i], "timeout");
                             if (c != NULL) {
                                 timeout = AIParamToFloatEx(ai, processor, c + 8);
-                                if (timeout <= 0.0f) {
-                                    processor->action_data4 = -1.0f;
-                                } else {
+                                if (!(timeout <= 0.0f)) {
                                     processor->action_data4 = Game.LevelTime + timeout;
+                                } else {
+                                    processor->action_data4 = -1.0f;
                                 }
                             } else {
                                 ai->goalrange = AIParamToFloatEx(ai, processor, params[i]);
@@ -6593,7 +6592,7 @@ GAMEACT(StrafeAttack2) {
             finished = 1;
         }
     }
-    locator = (AILOCATOR *)processor->action_data3;
+    AILOCATOR *locator = (AILOCATOR *)processor->action_data3;
     if (locator == NULL) {
         return finished;
     }
@@ -6605,17 +6604,17 @@ GAMEACT(StrafeAttack2) {
     delta.y = lpos.y - foot.y;
     delta.z = lpos.z - foot.z;
     NuVecCross((NUVEC *)&cross, (NUVEC *)&delta, (NUVEC *)&TC_ROW(TERRCHAR(cr), 2));
-    right = 0.0f <= cross.y;
+    right = cross.y >= 0.0f;
     cr->CPad.strafe = 1;
     AIMoveInstruction(ai, &((AILOCATOR *)processor->action_data3)->pos, 0.0f, &((AILOCATOR *)processor->action_data3)->pathinfo, 1, ai->goalrange);
-    if (ai->opponent != NULL) {
+    if (NULL != ai->opponent) {
         ai->facepos = &ai->opponent->pos;
     }
     timeout = ai_moveradius + ai->goalrange;
     if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z < timeout * timeout) {
         finished = 1;
     }
-    if (0.0f < processor->action_data4 && processor->action_data4 < Game.LevelTime) {
+    if (processor->action_data4 > 0.0f && processor->action_data4 < Game.LevelTime) {
         finished = 1;
     }
     if (right) {

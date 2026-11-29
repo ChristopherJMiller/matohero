@@ -1182,7 +1182,6 @@ Geom *DynoScene::OldBionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags
 // FUNCTION: BIONICLE 0x5991e0
 Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsigned short GroupMask) {
     Collider *List[500];
-    Geom *Closest;
 
     if (!useFancyCast) {
         return OldBionicleCast(Ray, Result, Flags, GroupMask);
@@ -1193,6 +1192,7 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
     Result.MinDist = 3.4028235e+38f;
     Result.Tofi = Ray.Length;
     VuVec Extents(Ray.Radius, Ray.YScale * Ray.Radius, Ray.Radius);
+    Geom *Closest;
     Closest = 0;
     int NumColliders = BPhase->AABBCastColliders2D(Ray, Extents, List, 500);
     int i = 0;
@@ -1209,8 +1209,8 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
         } while (i < NumColliders);
     }
     if (TERRAIN && TERRAIN->EllipseCast(Ray, Result, Flags) && Result.Tofi < Ray.Length) {
-        Ray.Length = Result.Tofi;
         Closest = TERRAIN;
+        Ray.Length = Result.Tofi;
     }
     if ((Flags & 0x10) && Ray.Length < 0.0f && Result.MinDist < Ray.Radius * Ray.Radius) {
         Result.Embedded = true;

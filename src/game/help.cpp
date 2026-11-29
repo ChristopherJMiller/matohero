@@ -507,7 +507,6 @@ void Help::ProcessHints() {
     int Shop;
     int Other;
     int Tip;
-    PUZZLESEGMENT *Seg;
 
     if (BossIntroMsg == NULL) {
         // STRING: BIONICLE 0x5d2a18
@@ -523,7 +522,7 @@ void Help::ProcessHints() {
     if (DAT_00652cbc == NULL) {
         return;
     }
-    Seg = (PUZZLESEGMENT *)theCutSceneManager->CutCameraScene;
+    PUZZLESEGMENT *Seg = (PUZZLESEGMENT *)theCutSceneManager->CutCameraScene;
     if (Seg != NULL) {
         return;
     }
@@ -1015,9 +1014,7 @@ Clear:
         HintActive = 0;
         State = TheProfile.ToolTips[37];
         if (TheProfile.ToolTips[37] != 0) {
-            if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 1 || TheProfile.GetToaAbilityLevel(1) == 0) {
-                State = 1000;
-            } else {
+            if (!(DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 1 || TheProfile.GetToaAbilityLevel(1) == 0)) {
                 if (State == 1000) {
                     ConstractBlueTimer2 = ConstractBlueTime2;
                 }
@@ -1031,6 +1028,8 @@ Clear:
                     HintActive = 1;
                     State = 0;
                 }
+            } else {
+                State = 1000;
             }
             TheProfile.ToolTips[37] = State;
             if (HintActive != 0) {
@@ -1040,7 +1039,7 @@ Clear:
         State = TheProfile.ToolTips[34];
         HintActive = 0;
         if (TheProfile.ToolTips[34] != 0) {
-            if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || 0.5f <= DAT_00652cbc->EdgeHitTimer[2] || DAT_00652cbc->HasCharacter(1) != 0) {
+            if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || DAT_00652cbc->EdgeHitTimer[2] >= 0.5f || DAT_00652cbc->HasCharacter(1) != 0) {
                 State = 1000;
             } else {
                 if (State == 1000) {

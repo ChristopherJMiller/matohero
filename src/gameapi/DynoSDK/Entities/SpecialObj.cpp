@@ -12,11 +12,11 @@ extern "C" {
 
 // FUNCTION: BIONICLE 0x5a3ea0
 SpecialObj::SpecialObj(NUHSPECIAL SpecialHandle, bool instance) {
+    Previous = 0;
     Handle = SpecialHandle;
     Scale[2] = 1.0f;
     Scale[1] = 1.0f;
     Scale[0] = 1.0f;
-    Previous = 0;
     Next = 0;
     Instance = instance;
     Body = 0;

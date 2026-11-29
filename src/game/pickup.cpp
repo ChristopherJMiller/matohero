@@ -784,12 +784,7 @@ void PickupManager::LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, Vu
     DistSqr = VuVecDistSqr((VuVec *)&CMtx->m[3][0], (VuVec *)(DAT_0063a2cc + 0x140));
     ForceMtl = NULL;
     PickupAuto = 0;
-    NUHSPECIAL *Obj;
-    if (!(Type < 100)) {
-        Obj = &TheEffectsManager->LegoObj[0];
-    } else {
-        Obj = &TheEffectsManager->LegoObj[Type];
-    }
+    NUHSPECIAL *Obj = !(Type < 100) ? &TheEffectsManager->LegoObj[0] : &TheEffectsManager->LegoObj[Type];
     if (Time < 0.0f) {
         Time = 0.0f;
     }
@@ -810,7 +805,7 @@ void PickupManager::LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, Vu
             ForceFreeDynLego();
             p = NewDynLegoBlock();
         }
-        if (p == NULL) {
+        if (NULL == p) {
             AddLegoCount(CMtx, &Impulse, Obj, ForceMtl, Type, -1);
             return;
         }
@@ -824,12 +819,12 @@ void PickupManager::LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, Vu
     p->Time = Time;
     p->NextCollisionTime = 0.0f;
     p->CanPickupTime = NuRandFloat() * CANPICKUPSPREAD + CANPICKUPBASE;
-    p->bigPiece = BigPieceFlag & 1;
     p->Sleeping = 0;
+    p->bigPiece = BigPieceFlag & 1;
     p->BounceIndx = 0;
-    p->FirstFrame = 1;
     p->CharInst = NULL;
-    if (p->bigPiece == 0) {
+    p->FirstFrame = 1;
+    if (0 == p->bigPiece) {
         p->CanBePicked = 1;
     }
     p->Velocity = Impulse;
@@ -1024,8 +1019,8 @@ void LegoPickupScreen::Process() {
 /* The PS2's VuMtx product, out of line (A in eax, B in ecx, the destination on the stack). */
 // FUNCTION: BIONICLE 0x489e00
 static void VuMtxMul(VuMtx *Dest, VuMtx *B, VuMtx *A) {
-    VuMtx T;
 
+    VuMtx T;
     T.m[0][0] = B->m[0][2] * A->m[2][0] + A->m[1][0] * B->m[0][1] + B->m[0][0] * A->m[0][0];
     T.m[0][1] = A->m[1][1] * B->m[0][1] + A->m[0][1] * B->m[0][0] + B->m[0][2] * A->m[2][1];
     T.m[0][2] = A->m[1][2] * B->m[0][1] + B->m[0][0] * A->m[0][2] + A->m[2][2] * B->m[0][2];
@@ -1036,8 +1031,8 @@ static void VuMtxMul(VuMtx *Dest, VuMtx *B, VuMtx *A) {
     T.m[1][3] = 0.0f;
     T.m[2][0] = B->m[2][0] * A->m[0][0] + A->m[1][0] * B->m[2][1] + B->m[2][2] * A->m[2][0];
     T.m[2][1] = A->m[0][1] * B->m[2][0] + A->m[1][1] * B->m[2][1] + B->m[2][2] * A->m[2][1];
-    T.m[2][2] = B->m[2][0] * A->m[0][2] + B->m[2][2] * A->m[2][2] + A->m[1][2] * B->m[2][1];
     T.m[2][3] = 0.0f;
+    T.m[2][2] = B->m[2][0] * A->m[0][2] + B->m[2][2] * A->m[2][2] + A->m[1][2] * B->m[2][1];
     T.m[3][0] = B->m[3][1] * A->m[1][0] + B->m[3][2] * A->m[2][0] + B->m[3][0] * A->m[0][0] + A->m[3][0];
     T.m[3][1] = B->m[3][1] * A->m[1][1] + B->m[3][0] * A->m[0][1] + B->m[3][2] * A->m[2][1] + A->m[3][1];
     T.m[3][2] = B->m[3][0] * A->m[0][2] + A->m[2][2] * B->m[3][2] + A->m[1][2] * B->m[3][1] + A->m[3][2];

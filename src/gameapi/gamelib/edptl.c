@@ -1775,7 +1775,7 @@ void edptlcbCancelDetailMenu(EDUIMENU *menu, EDUIMENU *parent) {
 void edptlcbDetailMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     // STRING: BIONICLE 0x5dce0c
     edptl_detail_menu = eduiMenuCreate(70, 70, 250, 250, ed_fnt, edptlcbCancelDetailMenu, "Detail Level Settings");
-    if (edptl_detail_menu != NULL) {
+    if (NULL != edptl_detail_menu) {
         if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
             eduiMenuAddItem(edptl_detail_menu,
                             eduiItemSliderCreate(0, &edblack, 0, edptlcbSetMaxThin, 1.0f, 9.0f,
@@ -1795,8 +1795,8 @@ void edptlcbDetailMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
                             eduiItemSelCreate(1, &edblack, 0, 0, edptlcbTestDetailMenu, "Detail Level Test..."));
         }
         eduiMenuAttach(menu, edptl_detail_menu);
-        edptl_detail_menu->x = menu->x + 10;
         edptl_detail_menu->y = menu->y + 40;
+        edptl_detail_menu->x = menu->x + 10;
     }
 }
 

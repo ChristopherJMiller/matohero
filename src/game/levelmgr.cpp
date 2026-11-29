@@ -3942,14 +3942,14 @@ void LevelManager::RenderAbilityTrigger() {
         for (i = 0; i < NumAbilityTriggers; i++) {
             if ((Trigger->HiddenByShootable == NULL || Trigger->HiddenByShootable->Active == 0) &&
                 (Trigger->HiddenByPuzzle == NULL || Trigger->HiddenByPuzzle->Progress > Trigger->HiddenByPuzzle->NumSegments)) {
-                if (Trigger->Bounds == NULL) {
-                    DrawDebugSphere3((VuVec *)Trigger, 1.5f, 0xffffff);
-                    DrawDebugSphere((VuVec *)Trigger, 1.5f, 0xffffff, 1, 2, 2500.0f);
-                } else {
+                if (Trigger->Bounds != NULL) {
                     DrawSpline(Trigger->Bounds, 0.2f, 0xff00ff, 0xffff00, 1, 2, 2500.0f);
                     if (Trigger->Type == 6 || Trigger->Type == 3) {
                         DrawDebugSphere((VuVec *)Trigger, 1.5f, 0xff00ff, 1, 2, 2500.0f);
                     }
+                } else {
+                    DrawDebugSphere3((VuVec *)Trigger, 1.5f, 0xffffff);
+                    DrawDebugSphere((VuVec *)Trigger, 1.5f, 0xffffff, 1, 2, 2500.0f);
                 }
             }
             Trigger++;
@@ -5521,9 +5521,9 @@ void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 
 // FUNCTION: BIONICLE 0x4772c0
 void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    SPLINEHOLDER Spline;
     CONTEXTMOVEINIT *Init;
     CONTEXTMOVEDATA *Data;
-    SPLINEHOLDER Spline;
     int MemSize;
     TARGETHOLDER *TargetH;
     VuVec *Point;
@@ -5573,7 +5573,7 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             }
             if (Init->CentreName != NULL) {
                 Data->Type = 1;
-                if (Data->CentreSpline == NULL) {
+                if (NULL == Data->CentreSpline) {
                     Data->InitialActive = 0;
                 }
             }
@@ -5582,16 +5582,16 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             Point = Data->InterestSpline->Points;
             Data->NumTargets = Data->InterestSpline->NumPoints - 1;
             TargetH = (TARGETHOLDER *)((Buffer->intaddr + 15) & ~15);
-            Data->TargetHolder = TargetH;
             Buffer->intaddr = ((Buffer->intaddr + 15) & ~15) + Data->NumTargets * sizeof(TARGETHOLDER);
+            Data->TargetHolder = TargetH;
             memset(Data->TargetHolder, 0, Data->NumTargets * sizeof(TARGETHOLDER));
             for (i = 0; i < Data->NumTargets; i++) {
                 Point++;
                 TargetH->Radius = 1.0f;
                 TargetH->RadiusSqr = 1.0f;
                 TargetH->RadiusYScale = 1.0f;
-                TargetH->MaxTargetRange = 160.0f;
                 TargetH->NumSubTargets = 0;
+                TargetH->MaxTargetRange = 160.0f;
                 TargetH->pMax = &TargetH->Max;
                 TargetH->Mtx = &TargetH->Mtx0;
                 TargetH->Targetable = 1;
@@ -5600,8 +5600,8 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 TargetH->DamageFn = NULL;
                 TargetH->DamageFnDataParent = NULL;
                 TargetH->Min.x = Point->x - v111.x;
-                TargetH->pMin = &TargetH->Min;
                 TargetH->Min.y = Point->y - v111.y;
+                TargetH->pMin = &TargetH->Min;
                 TargetH->Min.z = Point->z - v111.z;
                 TargetH->pMax->x = v111.x + Point->x;
                 TargetH->pMax->y = v111.y + Point->y;
@@ -6466,11 +6466,11 @@ extern int DAT_006517f4;
  * flags and its room. */
 // FUNCTION: BIONICLE 0x47d770
 void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName, PUZZLESEGMENT *Seg, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position) {
+    instNUGCUTSCENE *ICut;
     char Name[64];
     char _MatchName[64];
-    EditorObject *OriginalObj[100];
     EditorObject *ReplacementObj[100];
-    instNUGCUTSCENE *ICut;
+    EditorObject *OriginalObj[100];
     instNUGCUTRIGIDSYS *IRigidSys;
     instNUGCUTRIGID *IRigid;
     char *RigidName;
@@ -6556,7 +6556,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
             Obj = theEditorObjectHelper.FindObject(Name);
             OriginalObj[Data->NumOriginalObj] = Obj;
             if (Obj != NULL) {
-                if (Obj->Type == 1) {
+                if (1 == Obj->Type) {
                     if (Init->DynoMass > 0.0f && DAT_00604b14 != 0) {
                         r = GenerateRigidObject(Obj, Init->DynoMass);
                         DAT_0069a830->AddBody(r->Body);
@@ -6608,7 +6608,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     if (Data->NumReplacementObj != 0) {
         Data->ReplacementObj = (EditorObject **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-        Buffer->intaddr += Data->NumReplacementObj * 4;
+        Buffer->intaddr += 4 * Data->NumReplacementObj;
         for (i = 0; i < Data->NumReplacementObj; i++) {
             Data->ReplacementObj[i] = ReplacementObj[i];
         }
@@ -6622,7 +6622,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
         Data->RebuildCutscene = theCutSceneManager->FindCutSceneInst(Init->RebuildCutsceneName);
     }
     RigidName = Init->StopOnPuzzleName;
-    if (NULL != RigidName) {
+    if (RigidName != NULL) {
         for (puzz = LEV->LevelControl.PuzzleInit; puzz != NULL; puzz = puzz->Next) {
             if (NuStrICmp(RigidName, puzz->Name) == 0) {
                 break;
@@ -6638,8 +6638,8 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     } else Pos = position != NULL ? position : (VuVec *)Data->OriginalObj[0]->GetPosition();
     Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)Pos);
 no_room:
-    Data->Hits = Init->InitialHits;
     Data->Active = Init->InitialActive;
+    Data->Hits = Init->InitialHits;
     Data->Target.type = 3;
     Data->Target.Mtx = &Data->Mtx;
     Data->Target.Velocity = NULL;
@@ -6647,8 +6647,8 @@ no_room:
     Data->Target.RadiusSqr = Init->CollRadius * Init->CollRadius;
     Data->Target.RadiusYScale = Init->CollRadiusYScale;
     Data->Target.Min = &Data->TargetMin;
-    Data->Target.Max = &Data->TargetMax;
     Data->Target.ContactDamage = Init->ContactDamage;
+    Data->Target.Max = &Data->TargetMax;
     Data->Target.ContactDamageAmount = Init->ContactDamageAmount;
     ShootableUpdateMtx(Data, position);
     Data->Target.DamageFn = ShootableDamageFn;

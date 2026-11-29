@@ -783,8 +783,8 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
     VuVec TempDir;
     float ToFi;
     float RemainingToMoveDist;
-    int Depth;
     int Exit;
+    int Depth;
     int NewHitFlags;
     int TFlag;
     int Steep;
@@ -793,9 +793,9 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
     float fMag;
     float Push;
 
+    RemainingToMoveDist = MoveMag;
     TempPos = *Pos;
     TempDir = *MoveDir;
-    RemainingToMoveDist = MoveMag;
     Depth = 3;
     Exit = 0;
     NewHitFlags = 0;
@@ -808,7 +808,7 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
     while (1) {
         ToFi = RemainingToMoveDist;
         C = SceneMgr->SphereCast(TempPos, TempDir, Radius, ScaleY, ToFi, &Result);
-        RemainingToMoveDist -= ToFi;
+        RemainingToMoveDist = RemainingToMoveDist - ToFi;
         VuVecScaleAccum(&TempPos, &TempDir, ToFi);
         HitNormal = Result.HitNormal;
         if (C != NULL) {
@@ -846,7 +846,7 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
                         fMag = VuVecLength(&TempDir);
                         if (fMag != 0.0f) {
                             fDot = 1.0f / fMag;
-                            TempDir.x = TempDir.x * fDot;
+                            TempDir.x = fDot * TempDir.x;
                             TempDir.y = TempDir.y * fDot;
                             TempDir.z = TempDir.z * fDot;
                         }

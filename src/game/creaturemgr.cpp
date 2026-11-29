@@ -190,10 +190,10 @@ void CreatureManager::ProcessNodeLOS() {
                         float fMag;
                         VU_MAGNITUDE(v, fMag)
                         dir = dv * (1.0f / fMag);
-                        if (SceneMgr->RayCast(cr0->GetPos(), dir, fMag, 6, NULL) == NULL) {
-                            node->appflags &= ~2;
-                        } else {
+                        if (SceneMgr->RayCast(cr0->GetPos(), dir, fMag, 6, NULL) != NULL) {
                             node->appflags |= 2;
+                        } else {
+                            node->appflags &= ~2;
                         }
                         num_checks--;
                     } else {

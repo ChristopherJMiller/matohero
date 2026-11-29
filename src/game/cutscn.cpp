@@ -1691,6 +1691,7 @@ VuMtx *CalcPoiMtx(NUHGOBJ *GObj, VuMtx *MtxArray, int Id) {
 
 // FUNCTION: BIONICLE 0x41dc40
 void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNUGCUTCHAR *icutchar, NUGCUTCHAR *cutchar, float current_frame, int paused) {
+    short layerlist[32];
     VuMtx WeaponMtx;
     VuMtx HeadMtx;
     VuMtx mtx;
@@ -1707,15 +1708,14 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
     int is_visible;
     int layerbits;
     int numlayers;
-    short layerlist[32];
     CUTCHARPROXY *p;
     NUMTX *xmtx;
     short xid[16];
     short xcnt;
     int seg;
     int Slot;
-    VuMtx *PoiHeadMtx;
     VuMtx *PoiWeaponMtx;
+    VuMtx *PoiHeadMtx;
     NUVEC dir;
     CHARINST *Inst;
     int plasma;
@@ -1726,7 +1726,7 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
     xcnt = 0;
     if (DAT_005fa3dc != 0 && TheEffectsManager != NULL) {
         plasma = TheEffectsManager->PlasMgr.IsPlasmaCutscene((instNUGCUTSCENE_s *)icutscene);
-        if (plasma > 0 && icutchar->character != NULL) {
+        if (plasma > 0 && NULL != icutchar->character) {
             xcnt = TheEffectsManager->PlasMgr.GetPlasmaJointMatrices(plasma - 1, ((NUHGOBJ *)icutchar->character)->num_joints, &xmtx);
             for (i = 0; i < xcnt; i++) {
                 xid[i] = i;
@@ -1758,10 +1758,10 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
     switch (cutchar->type) {
     case 1:
         anim = cutchar->joint_anim;
-        anim_bsa = cutchar->face_anim;
         obj = (NUHGOBJ *)icutchar->character;
+        anim_bsa = cutchar->face_anim;
         icutchar->frame1 = current_frame;
-        if (anim_bsa != NULL) {
+        if (NULL != anim_bsa) {
             dwa = NuHGobjEvalDwa2(numlayers, layerlist, anim_bsa, current_frame);
         }
         if (TheDownloadManager != NULL && TheDownloadManager->Toy.BodyCharInst[0] != NULL && TheDownloadManager->Toy.BodyCharInst[0]->cd != NULL && obj == TheDownloadManager->Toy.BodyCharInst[0]->cd->obj) {
@@ -1783,7 +1783,7 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
             NuSpecialForceMtl(NULL);
             if (PoiHeadMtx != NULL) {
                 Inst = TheDownloadManager->Face.CharInst[Slot];
-                if (Inst != NULL) {
+                if (NULL != Inst) {
                     *(VuMtx *)Inst = HeadMtx;
                     charbaseRenderInst(Inst, NULL, NULL, NULL, 0);
                 }
@@ -1804,11 +1804,7 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
         p = (CUTCHARPROXY *)icutchar->character;
         if (p != NULL) {
             obj = p->gobj;
-            if (p->c == NULL) {
-                if (p->warned_no_ai == 0) {
-                    p->warned_no_ai = 1;
-                }
-            } else {
+            if (p->c != NULL) {
                 obj = p->c->cdata->CharDef->obj;
                 dir.x = ((NUMTX *)&wm)->_20;
                 dir.y = ((NUMTX *)&wm)->_21;
@@ -1819,11 +1815,15 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
                 p->c->CutsceneControl = 1;
                 rtlApplySetScale(DAT_006517c0->rtl, (RTLDATA *)((char *)p->c + 0x2e0), (NUVEC *)&wm.m[3][0], NULL, -1, 1.0f);
                 rtlSetLights((RTLDATA *)((char *)p->c + 0x2e0));
+            } else {
+                if (p->warned_no_ai == 0) {
+                    p->warned_no_ai = 1;
+                }
             }
             if (obj != NULL) {
                 anim = cutchar->joint_anim;
-                anim_bsa = cutchar->face_anim;
                 icutchar->frame1 = current_frame;
+                anim_bsa = cutchar->face_anim;
                 if (anim_bsa != NULL) {
                     dwa = NuHGobjEvalDwa2(numlayers, layerlist, anim_bsa, current_frame);
                 }

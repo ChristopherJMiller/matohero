@@ -23,7 +23,7 @@ float Clamp01(float x) {
 int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, float *t, float *s2, float *t2) {
     VuVec BminusA = SubFwd(*P1, *P2);
     float a = D1->z * D1->z + D1->y * D1->y + D1->x * D1->x;
-    float e = D2->z * D2->z + D2->y * D2->y + D2->x * D2->x;
+    float e = D2->y * D2->y + D2->z * D2->z + D2->x * D2->x;
     float f = BminusA.y * D2->y + BminusA.x * D2->x + BminusA.z * D2->z;
     if (a <= 0.0001f) {
         if (e <= 0.0001f) {
@@ -49,24 +49,24 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
         *s = Clamp01(-(c / a));
         return 1;
     }
-    float b = D1->y * D2->y + D1->x * D2->x + D1->z * D2->z;
+    float b = D1->y * D2->y + D2->x * D1->x + D1->z * D2->z;
     float denom = e * a - b * b;
-    if (denom == 0.0f) {
-        *s = 0.0f;
-    } else {
+    if (denom != 0.0f) {
         *s = Clamp01((b * f - c * e) / denom);
+    } else {
+        *s = 0.0f;
     }
     e = 1.0f / e;
     float tt = (b * *s + f) * e;
     *t = tt;
-    if (0.0f <= tt) {
+    if (!(tt >= 0.0f)) {
+        *t = 0.0f;
+        *s = Clamp01(-(c / a));
+    } else {
         if (tt > 1.0f) {
             *t = 1.0f;
             *s = Clamp01((b - c) / a);
         }
-    } else {
-        *t = 0.0f;
-        *s = Clamp01(-(c / a));
     }
     if (fabsf(denom) <= 0.0001f) {
         return 1;
@@ -74,15 +74,15 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
     *s2 = 1.0f;
     tt = (b + f) * e;
     *t2 = tt;
-    if (0.0f <= tt) {
+    if (!(tt >= 0.0f)) {
+        *t2 = 0.0f;
+        a = -(c / a);
+    } else {
         if (tt <= 1.0f) {
             return 2;
         }
         *t2 = 1.0f;
         a = (b - c) / a;
-    } else {
-        *t2 = 0.0f;
-        a = -(c / a);
     }
     *s2 = Clamp01(a);
     return 2;

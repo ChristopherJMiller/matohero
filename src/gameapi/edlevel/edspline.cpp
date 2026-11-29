@@ -291,10 +291,10 @@ void SplineEditor::AddPoint(int ix, int kx, VuVec *pos) {
 void SplineEditor::DeletePoint(int ix, int kx) {
     EdKnot knot;
     EdBSpline *spline;
-    int i;
 
     spline = &Splines[ix];
-    if (kx >= 0 && kx < spline->numKnots) {
+    int i;
+    if (kx >= 0 && spline->numKnots > kx) {
         for (i = kx + 1; i < spline->numKnots; i++) {
             NuMemMove(&spline->knots[i - 1], &spline->knots[i], sizeof(EdKnot));
         }

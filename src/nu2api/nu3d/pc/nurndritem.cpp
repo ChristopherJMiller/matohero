@@ -939,11 +939,7 @@ extern "C" void PCRndrBloom(float threshold) {
         weights[3] = 1.4f;
         for (i = 0; i < 4; i++) {
             effect->SetTexture("textureDiffuse", NuTexGetD3DTexture(pc_bloom_rt[i]));
-            if (i == 0) {
-                hipass[0] = hipass[1] = hipass[2] = threshold;
-                hipass[3] = 0.0f;
-                f = 1.0f;
-            } else {
+            if (i != 0) {
                 if (i == 1) {
                     if (threshold > 0.0f && threshold < 1.0f) {
                         f = 1.0f / (1.0f - threshold);
@@ -951,6 +947,10 @@ extern "C" void PCRndrBloom(float threshold) {
                     hipass[0] = hipass[1] = hipass[2] = 0.0f;
                 }
                 f = f;
+            } else {
+                hipass[0] = hipass[1] = hipass[2] = threshold;
+                hipass[3] = 0.0f;
+                f = 1.0f;
             }
             gaussian0[0] = gaussian0[1] = gaussian0[2] = gaussian0[3] = (1.0f / 6.0f) * (f * weights[i]);
             gaussian1[0] = gaussian1[1] = gaussian1[2] = gaussian1[3] = (f * weights[i]) * (1.0f / 3.0f);
@@ -969,10 +969,10 @@ extern "C" void PCRndrBloom(float threshold) {
             verts[3].x = 1.0f;
             verts[3].y = -1.0f;
             verts[3].z = 1.0f;
-            if (i == 0) {
-                n = 1;
-            } else {
+            if (i != 0) {
                 n = 2 << (i - 1);
+            } else {
+                n = 1;
             }
             fx = (1.0f / (512.0f / (float)n)) * pc_bloom_scale_x;
             fx = fx + fx;

@@ -204,44 +204,44 @@ void NuCameraSetScissorClipMtx(NUMTX *vcmtx, NUMTX *vmtx, NUCAMERA *cam, int fas
 
 // FUNCTION: BIONICLE 0x538740
 void NuCameraBuildClipPlanes(void) {
-    float NearDist;
-    float NearDistSqr;
     float HalfWidth;
-    float HalfHeight;
-    float LR_InvLen;
-    float TB_InvLen;
     _VUMTX CamSpaceFrustrumPlanes;
     _VUMTX CamSpaceScissorPlanes;
     float fDot;
+    float TB_InvLen;
+    float NearDistSqr;
+    float NearDist;
+    float HalfHeight;
+    float LR_InvLen;
 
     NearDist = global_camera.nearclip;
     NearDistSqr = NearDist * NearDist;
 
     HalfWidth = zx * NearDist;
-    HalfHeight = zy * NearDist;
-    LR_InvLen = 1.0f / NuFsqrt(HalfWidth * HalfWidth + NearDistSqr);
-    TB_InvLen = 1.0f / NuFsqrt(HalfHeight * HalfHeight + NearDistSqr);
+    HalfHeight = NearDist * zy;
+    LR_InvLen = 1.0f / NuFsqrt(NearDistSqr + HalfWidth * HalfWidth);
+    TB_InvLen = 1.0f / NuFsqrt(NearDistSqr + HalfHeight * HalfHeight);
     NuMtxSetZero(&CamSpaceFrustrumPlanes.m);
     CamSpaceFrustrumPlanes.m._00 = -(LR_InvLen * NearDist);
     CamSpaceFrustrumPlanes.m._20 = LR_InvLen * HalfWidth;
     CamSpaceFrustrumPlanes.m._01 = -CamSpaceFrustrumPlanes.m._00;
     CamSpaceFrustrumPlanes.m._21 = CamSpaceFrustrumPlanes.m._20;
-    CamSpaceFrustrumPlanes.m._12 = -(TB_InvLen * NearDist);
+    CamSpaceFrustrumPlanes.m._12 = -(NearDist * TB_InvLen);
     CamSpaceFrustrumPlanes.m._22 = TB_InvLen * HalfHeight;
     CamSpaceFrustrumPlanes.m._13 = -CamSpaceFrustrumPlanes.m._12;
     CamSpaceFrustrumPlanes.m._23 = CamSpaceFrustrumPlanes.m._22;
 
-    HalfWidth = zxs * NearDist;
-    HalfHeight = zys * NearDist;
+    HalfWidth = NearDist * zxs;
+    HalfHeight = NearDist * zys;
     LR_InvLen = 1.0f / NuFsqrt(HalfWidth * HalfWidth + NearDistSqr);
     TB_InvLen = 1.0f / NuFsqrt(HalfHeight * HalfHeight + NearDistSqr);
     NuMtxSetZero(&CamSpaceScissorPlanes.m);
-    CamSpaceScissorPlanes.m._00 = -(LR_InvLen * NearDist);
+    CamSpaceScissorPlanes.m._00 = -(NearDist * LR_InvLen);
     CamSpaceScissorPlanes.m._20 = LR_InvLen * HalfWidth;
     CamSpaceScissorPlanes.m._01 = -CamSpaceScissorPlanes.m._00;
     CamSpaceScissorPlanes.m._21 = CamSpaceScissorPlanes.m._20;
     CamSpaceScissorPlanes.m._12 = -(TB_InvLen * NearDist);
-    CamSpaceScissorPlanes.m._22 = TB_InvLen * HalfHeight;
+    CamSpaceScissorPlanes.m._22 = HalfHeight * TB_InvLen;
     CamSpaceScissorPlanes.m._13 = -CamSpaceScissorPlanes.m._12;
     CamSpaceScissorPlanes.m._23 = CamSpaceScissorPlanes.m._22;
 
@@ -255,9 +255,9 @@ void NuCameraBuildClipPlanes(void) {
     ClipPlanes.NearPlane.v4.z = global_camera.mtx._22;
     ClipPlanes.NearPlane.v4.w = -fDot - global_camera.nearclip;
 
+    ClipPlanes.NearFarPlanes.m._20 = -global_camera.mtx._22;
     ClipPlanes.NearFarPlanes.m._00 = -global_camera.mtx._20;
     ClipPlanes.NearFarPlanes.m._10 = -global_camera.mtx._21;
-    ClipPlanes.NearFarPlanes.m._20 = -global_camera.mtx._22;
     ClipPlanes.NearFarPlanes.m._30 = fDot + global_camera.farclip;
     ClipPlanes.NearFarPlanes.m._01 = ClipPlanes.NearPlane.v4.x;
     ClipPlanes.NearFarPlanes.m._11 = ClipPlanes.NearPlane.v4.y;
@@ -267,10 +267,10 @@ void NuCameraBuildClipPlanes(void) {
     ClipPlanes.NearFarPlanes.m._12 = NuFabs(ClipPlanes.NearFarPlanes.m._10);
     ClipPlanes.NearFarPlanes.m._22 = NuFabs(ClipPlanes.NearFarPlanes.m._20);
     ClipPlanes.NearFarPlanes.m._32 = NuFabs(ClipPlanes.NearFarPlanes.m._30);
-    ClipPlanes.NearFarPlanes.m._03 = NuFabs(ClipPlanes.NearFarPlanes.m._01);
     ClipPlanes.NearFarPlanes.m._13 = NuFabs(ClipPlanes.NearFarPlanes.m._11);
-    ClipPlanes.NearFarPlanes.m._23 = NuFabs(ClipPlanes.NearFarPlanes.m._21);
+    ClipPlanes.NearFarPlanes.m._03 = NuFabs(ClipPlanes.NearFarPlanes.m._01);
     ClipPlanes.NearFarPlanes.m._33 = NuFabs(ClipPlanes.NearFarPlanes.m._31);
+    ClipPlanes.NearFarPlanes.m._23 = NuFabs(ClipPlanes.NearFarPlanes.m._21);
 
     ClipPlanes.AbsFrustrumPlanes.m._00 = NuFabs(ClipPlanes.FrustrumPlanes.m._00);
     ClipPlanes.AbsFrustrumPlanes.m._01 = NuFabs(ClipPlanes.FrustrumPlanes.m._01);
@@ -283,8 +283,8 @@ void NuCameraBuildClipPlanes(void) {
     ClipPlanes.AbsFrustrumPlanes.m._20 = NuFabs(ClipPlanes.FrustrumPlanes.m._20);
     ClipPlanes.AbsFrustrumPlanes.m._21 = NuFabs(ClipPlanes.FrustrumPlanes.m._21);
     ClipPlanes.AbsFrustrumPlanes.m._22 = NuFabs(ClipPlanes.FrustrumPlanes.m._22);
-    ClipPlanes.AbsFrustrumPlanes.m._23 = NuFabs(ClipPlanes.FrustrumPlanes.m._23);
     ClipPlanes.AbsFrustrumPlanes.m._30 = 0.0f;
+    ClipPlanes.AbsFrustrumPlanes.m._23 = NuFabs(ClipPlanes.FrustrumPlanes.m._23);
     ClipPlanes.AbsFrustrumPlanes.m._31 = 0.0f;
     ClipPlanes.AbsFrustrumPlanes.m._32 = 0.0f;
     ClipPlanes.AbsFrustrumPlanes.m._33 = 0.0f;
@@ -302,9 +302,9 @@ void NuCameraBuildClipPlanes(void) {
     ClipPlanes.AbsScissorPlanes.m._22 = NuFabs(ClipPlanes.ScissorPlanes.m._22);
     ClipPlanes.AbsScissorPlanes.m._23 = NuFabs(ClipPlanes.ScissorPlanes.m._23);
     ClipPlanes.AbsScissorPlanes.m._30 = 0.0f;
+    ClipPlanes.AbsScissorPlanes.m._33 = 0.0f;
     ClipPlanes.AbsScissorPlanes.m._31 = 0.0f;
     ClipPlanes.AbsScissorPlanes.m._32 = 0.0f;
-    ClipPlanes.AbsScissorPlanes.m._33 = 0.0f;
 }
 
 // FUNCTION: BIONICLE 0x538cf0

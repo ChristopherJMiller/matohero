@@ -101,22 +101,22 @@ ShaderNode *ShaderCompilerParser::Parse(ShaderCompilerBufferAllocator *source, i
 /* Reads the source a line at a time: directives are handled, the rest is text. */
 // FUNCTION: BIONICLE 0x591990
 void ShaderCompilerParser::LoadSourceLines(ShaderCompilerBufferAllocator *source, int pos) {
+    const char *end;
     char block[300];
     VirtualStackAllocator scratch(block, 300);
     ShaderCompilerBufferAllocator line(scratch, 300);
     const char *p;
-    const char *end;
     int n;
     int i;
     int hash;
 
 top:
     for (;;) {
-        if (pos >= source->length) {
+        if (source->length <= pos) {
             break;
         }
-        p = source->buffer + pos;
         end = source->buffer + source->length;
+        p = source->buffer + pos;
         n = 0;
         while (p < end) {
             n++;
@@ -126,7 +126,7 @@ top:
             p++;
         }
         line.AppendBytes(source->buffer + pos, n);
-        pos += n;
+        pos = pos + n;
         hash = 0;
         for (i = 0; i < line.length; i++) {
             char c = line.buffer[i];
