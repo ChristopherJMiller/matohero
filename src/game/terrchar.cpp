@@ -683,7 +683,7 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
     VuVec TempDir;
     float ToFi;
     float RemainingToMoveDist;
-    short Depth;
+    int Depth;
     int Exit;
     int NewHitFlags;
     int TFlag;

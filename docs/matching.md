@@ -260,6 +260,13 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A global the original reads into a register right before a loop is a source local**
+  (`ProcessMasks`: `Max = MaskCount;`, 41% to 97% with the arm fixes). **`[ecx + 0x1f0c]` with a
+  full offset where ours folds part into the `lea` means no element-pointer local: index the
+  array directly** (same). **A local the PS2 lacks (`Push = c ? a : a + k; f(Push)`) is an
+  if/else of two calls sharing the call tail** (`DebugSimpleTerrCast`). **Don't change a
+  local's type from the PS2's to steer codegen** (a `short Depth` for an `int` gained 1.9;
+  reverted).
 - **Field reads at a different offset through another register are often the original holding
   `&obj.field` in a callee-saved register (the pointer is also a call argument): `const T *p =
   &obj.field;` and read through it** (`DynoTri::RayCast`, to effective: `[ebx+4]` against our

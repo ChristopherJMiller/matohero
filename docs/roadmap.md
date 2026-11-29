@@ -138,6 +138,14 @@ lever.
    (build/scratch/near12.txt, near34.txt: 133). 29 with concrete leads worked: `DynoTri::RayCast`
    effective, `GjkRayCast` +1, none of the suspected bugs real; 40 showed only the reccmp extent
    artifact. The rest go to the variant search (batch 2 in `permbatch2`, 75 functions).
+6c. **Low-band rewrites (2026-11-28, 30-60% functions no note named):** `FPSPlayer::ProcessMasks`
+   41% to 97% (a `MaskCount` local read before the loop; the timer arms in the original's order;
+   direct indexing, no element pointer), `DebugSimpleTerrCast` 57% to 66% (no `Push` local: an
+   if/else of two calls; a worker's `short Depth` reverted to the PS2's `int`, -1.9),
+   `RenderPuzzle` 58% to 67%, `HitTargetElectric` 44% to 57% (the box arm first),
+   `ProcessFaceOn3D` 50% to 52%; `LoadCutScenes` unchanged (a zero held in ebp where the
+   original keeps `bMemWatch`). 88 more 30-60% functions no note names remain (build/scratch/
+   triage3060.txt).
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
