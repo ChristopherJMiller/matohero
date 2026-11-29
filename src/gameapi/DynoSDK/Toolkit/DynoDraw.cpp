@@ -54,18 +54,18 @@ void RenderBox(VuMtx &T, VuVec &Extents, int Colour) {
 void RenderSphere(VuMtx &T, float Radius, int Colour) {
     if (&T) {
         VuMtx M = T;
-        M.m[0][0] = M.m[0][0] * Radius;
-        M.m[0][1] = M.m[0][1] * Radius;
-        M.m[0][2] = M.m[0][2] * Radius;
+        M.m[0][1] = Radius * M.m[0][1];
         M.m[1][0] = M.m[1][0] * Radius;
+        M.m[0][0] = M.m[0][0] * Radius;
+        M.m[0][2] = Radius * M.m[0][2];
         M.m[0][3] = 0.0f;
         M.m[1][3] = 0.0f;
         M.m[2][3] = 0.0f;
         M.m[3][3] = 1.0f;
         M.m[1][1] = M.m[1][1] * Radius;
         M.m[1][2] = M.m[1][2] * Radius;
+        M.m[2][1] = Radius * M.m[2][1];
         M.m[2][0] = M.m[2][0] * Radius;
-        M.m[2][1] = M.m[2][1] * Radius;
         M.m[2][2] = M.m[2][2] * Radius;
         NuRndrSphereMtx((NUMTX *)&M, Colour, 12, 0);
     }

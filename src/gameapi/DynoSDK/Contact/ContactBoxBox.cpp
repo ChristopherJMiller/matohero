@@ -177,9 +177,9 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
     int SepAxis;
 
     if (IntersectBoxBox(*(BoxGeom *)Box0, *(BoxGeom *)Box1, SepAxis) && SepAxis < 6) {
+        BoxGeom *BoxB;
         int Face;
         BoxGeom *BoxA;
-        BoxGeom *BoxB;
         if (SepAxis < 3) {
             Face = SepAxis;
             BoxA = (BoxGeom *)Box0;
@@ -190,21 +190,22 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
             BoxB = (BoxGeom *)Box0;
         }
         VuMtx *MA = BoxA->Transform;
-        VuMtx *MB = BoxB->Transform;
-        float *mb = &MB->m[0][0];
+        VuMtx *MB;
+        MB = BoxB->Transform;
         VuVec NormalA = *(VuVec *)&MA->m[Face][0];
+        float *mb = &MB->m[0][0];
         int FaceB = 0;
         float MaxCosTheta = -FLT_MAX;
         for (int i = 0; i < 3; i++) {
             float FabsCosTheta = fabsf(NormalA.x * mb[i * 4] + NormalA.z * mb[i * 4 + 2] + NormalA.y * mb[i * 4 + 1]);
-            if (FabsCosTheta > MaxCosTheta) {
-                MaxCosTheta = FabsCosTheta;
+            if (MaxCosTheta < FabsCosTheta) {
                 FaceB = i;
+                MaxCosTheta = FabsCosTheta;
             }
         }
         VuVec NormalB;
-        NormalB.x = mb[FaceB * 4];
         NormalB.y = mb[FaceB * 4 + 1];
+        NormalB.x = mb[FaceB * 4];
         NormalB.z = mb[FaceB * 4 + 2];
         VuVec T = SubFwd(*(VuVec *)&mb[12], *(VuVec *)&MA->m[3][0]);
         if (T.x * NormalA.x + T.y * NormalA.y + T.z * NormalA.z < 0.0f) {
@@ -214,15 +215,15 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
             NormalB = NegFwd(NormalB);
         }
         int U = (FaceB + 1) % 3;
-        float ExtU = (&BoxB->Extents.x)[U];
         int Vi = (FaceB + 2) % 3;
         float ExtV = (&BoxB->Extents.x)[Vi];
-        VuVec UV = ScaleFwd(ExtU, *(VuVec *)&mb[U * 4]);
+        float ExtU = (&BoxB->Extents.x)[U];
+        VuVec UV = ScaleFwd(ExtU, *(VuVec *)&mb[4 * U]);
         VuVec VV = ScaleFwd(ExtV, *(VuVec *)&mb[Vi * 4]);
         VuVec Offs = ScaleFwd((&BoxB->Extents.x)[FaceB], NormalB);
         VuVec FaceBCentre = Offs.AddFwd(*(VuVec *)&mb[12]);
-        VuVec QuadB[4];
         VuVec UpF = UV.AddFwd(FaceBCentre);
+        VuVec QuadB[4];
         QuadB[0] = VV.AddFwd(UpF);
         QuadB[1] = SubFwd(UpF, VV);
         VuVec FmU = SubFwd(FaceBCentre, UV);
@@ -239,18 +240,18 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
         int NumPoints = ClipQuadToBoxFace(*BoxA, (char)Axis, QuadB, Buffer);
         for (int i = 0; i < NumPoints; i++) {
             float Depth = (&BoxA->Extents.x)[Axis] - fabsf((&Buffer[i].x)[Axis]);
-            if (0.0f <= Depth) {
+            if (Depth >= 0.0f) {
                 float *m = &MA->m[0][0];
                 VuVec P;
-                P.x = m[0] * Buffer[i].x + m[4] * Buffer[i].y + m[8] * Buffer[i].z + m[12];
-                P.y = m[1] * Buffer[i].x + m[5] * Buffer[i].y + m[9] * Buffer[i].z + m[13];
+                P.x = Buffer[i].y * m[4] + Buffer[i].x * m[0] + m[8] * Buffer[i].z + m[12];
+                P.y = m[1] * Buffer[i].x + Buffer[i].y * m[5] + m[13] + Buffer[i].z * m[9];
                 P.z = m[2] * Buffer[i].x + m[6] * Buffer[i].y + m[10] * Buffer[i].z + m[14];
                 VuVec Norm = NormalA;
                 if (SepAxis < 3) {
                     Norm.x = -NormalA.x;
-                    Norm.y = -NormalA.y;
+                    P.x = P.x - Depth * Norm.x;
                     Norm.z = -NormalA.z;
-                    P.x = P.x - Norm.x * Depth;
+                    Norm.y = -NormalA.y;
                     P.y = P.y - Norm.y * Depth;
                     P.z = P.z - Norm.z * Depth;
                 }

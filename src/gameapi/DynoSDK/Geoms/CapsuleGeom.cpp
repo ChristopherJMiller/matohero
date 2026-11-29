@@ -87,16 +87,20 @@ void CapsuleGeom::Render() {
 
 // FUNCTION: BIONICLE 0x5aa370
 bool CapsuleGeom::RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
-    VuVec C0 = Position() - YAXIS * HalfLength;
+    VuVec C0;
+    C0 = Position() - YAXIS * HalfLength;
     VuVec C1 = YAXIS * HalfLength + Position();
-    VuVec OminusC0 = Ray.Origin - C0;
-    VuVec OminusC1 = Ray.Origin - C1;
+    VuVec OminusC0;
+    OminusC0 = Ray.Origin - C0;
+    VuVec OminusC1;
     C0 = C1 - C0;
+    OminusC1 = Ray.Origin - C1;
     float D = C0.Magnitude();
     float a = Ray.Length * Ray.Length;
     a = a + a;
-    VuVec Sum = OminusC1 + OminusC0;
-    float b = (Sum.z * Ray.Normal.z + Sum.y * Ray.Normal.y + Sum.x * Ray.Normal.x) * Ray.Length;
+    VuVec Sum;
+    Sum = OminusC1 + OminusC0;
+    float b = (Sum.y * Ray.Normal.y + Sum.z * Ray.Normal.z + Sum.x * Ray.Normal.x) * Ray.Length;
     b = b + b;
     float E = D + Radius;
     float c = OminusC1.z * OminusC1.z + OminusC0.z * OminusC0.z + OminusC1.y * OminusC1.y +
@@ -105,8 +109,9 @@ bool CapsuleGeom::RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
     if (Bsqr4ac < 0.0f) {
         return false;
     }
+    float Lamda1;
     float s = (float)sqrt(Bsqr4ac);
-    float Lamda1 = (s - b) / (a + a);
+    Lamda1 = (s - b) / (a + a);
     float Lamda2 = (-b - s) / (a + a);
     if (Lamda1 < Lamda2) {
         Lamda2 = Lamda1;

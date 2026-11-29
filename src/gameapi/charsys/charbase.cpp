@@ -2135,14 +2135,12 @@ CHARANIMNEXT *EvalNextAnim(CHARINST *i, CHARANIMSTATE *st, CHARANIMENTRY *en, in
 // FUNCTION: BIONICLE 0x4c8650
 int charbaseSetAnim(CHARINST *i, int state, int flags) {
     CHARANIMSTATE *cas;
-    CHARANIMNEXT *next;
     float lock_before_time;
-    float cycle;
     float next_blend_val;
     float blend_time;
     float endframe;
-    CHARDEF *cd;
     CHARANIMSTATE cur_state;
+    CHARDEF *cd;
     CHARANIMENTRY *entry;
 
     next_blend_val = 0.0f;
@@ -2159,12 +2157,14 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
         i->next_state.group = NULL;
         i->next_state.entry = NULL;
         i->next_state.sem_db = 0;
+        i->anim_pair = 0;
         i->next_state.poi_db = 0;
         i->next_state.hold_at_end = 0;
-        i->anim_pair = 0;
     }
     cas = &i->cur_state;
     i->state_cache = -1;
+    float cycle;
+    CHARANIMNEXT *next;
     if (state != i->cur_state.state || (flags & 4) || i->next_state.state != -1) {
         if ((flags & 2) == 0 && i->cur_state.state != -1) {
             next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, i->cur_state.state);
@@ -2202,7 +2202,7 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                 }
                 if (lock_before_time > 0.0f && cur_state.entry != NULL && (flags & 2) == 0) {
                     endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cur_state.entry->anim].anim);
-                    if (endframe <= 0.0f) {
+                    if (0.0f >= endframe) {
                         endframe = 1.0f;
                     }
                     if (cur_state.time / endframe < lock_before_time) {
@@ -2290,7 +2290,7 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                     if (cas->run_vel.z == FLT_MAX) {
                         cas->run_vel.z = i->cur_state.run_vel.z;
                     }
-                    if (cas->run_vel.x == FLT_MAX) {
+                    if (FLT_MAX == cas->run_vel.x) {
                         cas->run_vel.x = 0.0f;
                     }
                     if (cas->run_vel.y == FLT_MAX) {
@@ -2318,8 +2318,8 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                         if (endframe <= FLT_EPSILON) {
                             endframe = 1.0f;
                         }
-                        cas->realtime = next->entry_time;
                         cas->time = next->entry_time;
+                        cas->realtime = next->entry_time;
                         cas->cycle_time = cas->time / endframe;
                         if (next->blend_time >= 0.0f) {
                             cas->blend_time = next->blend_time;
@@ -2335,22 +2335,22 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                             cas->run_vel.z = next->run_vel.z;
                             if (next->vel_sin_scale != 0.0f) {
                                 cas->vel_sin_scale = next->vel_sin_scale;
-                                cas->vel_sin_offset = next->vel_sin_offset;
                                 cas->vel_sin_apply = next->vel_sin_apply;
+                                cas->vel_sin_offset = next->vel_sin_offset;
                             }
                         }
                         if (next->match_cycle && i->cur_state.entry != NULL) {
                             cas->realtime = i->cur_state.realtime;
                             cycle = i->cur_state.cycle_time;
                             cas->cycle_time = cycle;
-                            cas->time = cycle * endframe;
+                            cas->time = endframe * cycle;
                         }
                         if (cas != &i->cur_state && next->freeze_current) {
                             i->cur_state.rate = 0.0f;
                         }
                         if (cas->blend_time == 0.0f) {
-                            i->cur_state = *cas;
                             i->blend_val = 0.0f;
+                            i->cur_state = *cas;
                             cas->group = NULL;
                             cas->entry = NULL;
                             cas->sem_db = 0;
@@ -2384,23 +2384,23 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                 i->cur_state.group = &cd->anim_groups[state];
                 if (i->cur_state.group->entry_cnt != 0) {
                     i->cur_state.entry = &cd->anim_entries[i->cd->anim_groups[state].entries];
-                    i->cur_state.rate = i->cur_state.entry->rate;
                     i->cur_state.run_vel.x = i->cur_state.entry->run_vel.x;
-                    i->cur_state.run_vel.y = i->cur_state.entry->run_vel.y;
+                    i->cur_state.rate = i->cur_state.entry->rate;
                     i->cur_state.run_vel.z = i->cur_state.entry->run_vel.z;
+                    i->cur_state.run_vel.y = i->cur_state.entry->run_vel.y;
                     if (i->cur_state.run_vel.x == FLT_MAX) {
                         i->cur_state.run_vel.x = 0.0f;
                     }
-                    if (i->cur_state.run_vel.y == FLT_MAX) {
+                    if (FLT_MAX == i->cur_state.run_vel.y) {
                         i->cur_state.run_vel.y = 0.0f;
                     }
                     if (i->cur_state.run_vel.z == FLT_MAX) {
                         i->cur_state.run_vel.z = 0.0f;
                     }
-                    i->cur_state.vel_sin_scale = i->cur_state.entry->vel_sin_scale;
                     i->cur_state.vel_sin_offset = i->cur_state.entry->vel_sin_offset;
-                    i->cur_state.vel_sin_apply = i->cur_state.entry->vel_sin_apply;
+                    i->cur_state.vel_sin_scale = i->cur_state.entry->vel_sin_scale;
                     i->cur_state.blend_vel.x = i->cur_state.entry->blend_vel.x;
+                    i->cur_state.vel_sin_apply = i->cur_state.entry->vel_sin_apply;
                     i->cur_state.blend_vel.y = i->cur_state.entry->blend_vel.y;
                     i->cur_state.blend_vel.z = i->cur_state.entry->blend_vel.z;
                     i->cur_state.lock_before_time = i->cur_state.entry->lock_before_time;
