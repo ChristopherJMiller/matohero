@@ -177,7 +177,13 @@ lever.
    `alphas != NULL`, not `offset != 0`), `AddPoiTrackingEffect` 58% to 78%, `FindHiddenNode`,
    `GetBoomerangTarget`, `GenSplineGetDirMtx`, `EdDrawSphere` raised. Variant-search batch 2:
    `Agent::AddConstraints` exact, `SetRadius` 87% to 97%, `fnAudioSample` 90% to 97%, five more
-   raised. Smoke: `fnAudioSample` 629, `ProcessCharacters` 446, `SetRadius` 445 calls hooked.
+   raised. Smoke: `fnAudioSample` 629, `ProcessCharacters` 446, `SetRadius` 445 calls hooked. Fifth
+   batches: `FindNearestBreak` 16% to 65%, `FogPalCalc` 9% to 49%, `GjkSimplex::ComputeDeterminants`
+   30% to 43% (`Dot`'s operand order), `GetManifoldBoxEllipse` 25% to 37%, `AddBlip`,
+   `GenBezierPoints`, `CreateShape`, `SupportPoint` raised. The untouched src/game pool at 5-60% is
+   used up; ~14 engine functions remain. Variant search: batch 4 (75-85%) gave 8 gains in its
+   first 41 (`NuDatFileRead` 85% to 96%); batch 3 (85-99.9%) none in its first 45: the near band
+   is saturated for the search as well; batch 5 (60-75%, 193) started.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 

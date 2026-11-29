@@ -260,6 +260,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Locals live across a call are assigned before it in source order to get callee-saved
+  registers** (`FindNearestBreak` 16% to 65%: `before = start; after = start;` before
+  `NuStrLen`). **A lerp the original strength-reduces into separate accumulators is written
+  `n*(256-lp) + f*lp`, not `(n<<8) - lp*n + lp*f` (folded into one delta)** (`FogPalCalc` 9% to
+  49%). **Switch case order in the source sets where merged identical case blocks land: try
+  reversing the case lists when only layout differs** (`RadarManager::AddBlip` +7).
 - **`a.Dot(b)` loads the argument `b` first: where the original's first `fld` addresses the edge
   vector, write `Simplex[a].Dot(Edge)`** (`GjkSimplex::ComputeDeterminants`: 20 calls flipped,
   +13). **A hoisted `M = &obj->Transform->m[0][0]` local changes the slots; read it at each use
