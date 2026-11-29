@@ -260,6 +260,12 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Slot ties between equal-ranked temporaries are not steerable:** in `FindNearestRTL` the tied
+  slots are unnamed CSE temporaries of an unrolled loop; one of eight copies is permuted, stable
+  under operand order, declaration order, names (none: they're temporaries) and comparison form;
+  named locals to force the order cost frame size (99% to 76%). Treat a permutation-only
+  near-miss of this kind as residue (the counting rule R6 accepts it when the code is otherwise
+  identical and the permutation is one consistent bijection).
 - **When both arms call the same function and the original has two calls, write two calls; a
   merged call through locals (`HaloOff`/`HaloIdx`) costs points** (`PickupManager::Render` +3).
   **`d = *(VuVec *)&m[3]; d.x -= p.x; ..` copies through integer registers; `d.x = m[3][0] - p.x;

@@ -209,7 +209,17 @@ lever.
    fix), `xCutscene`, `FindNearbyObject`, `FindContextMovement` raised.
 6d. **Second audit (2026-11-29, Fable):** the 930 unmatched (744 KB) are register allocation
    first (349 functions), stack-slot numbering second (210); scheduling-only (78, 49 KB) and the
-   ret-tail family aren't reachable by source. Acted on: (1) the 85-95% band was nearly
+   ret-tail family aren't reachable by source. **Counting done (2026-11-29, 5891 to 5910):**
+   Ghidra-split fragments inside a counted function's compared range (+3); offsetmatch R4 (a
+   jump to a byte-identical `ret` tail: the five `*_ProcessConstraction`, +5), R5 (a jump
+   displacement shifted only by an earlier register's encoding length, +3), R6 (one consistent
+   bijection of stack slots, depth-tracked, argument-area moves only where written before read:
+   `GUI_GetLegoCount`, `UpdateTotalPtls`, `NuRndrSphereMtx`, +3; `FindNearestRTL` and
+   `PickupCounter` rejected); five folded-empty stubs scoring 100% became FUNCTION markers (+5).
+   **Slot tie-break research:** no steerable rule. `FindNearestRTL`'s ties are unnamed CSE
+   temporaries; seven of eight unrolled copies match and one copy's slots are permuted, stable
+   under operand order, declaration order, names and comparison form (an unstable sort over
+   equal keys fits the shape). Acted on: (1) the 85-95% band was nearly
    unsearched (36/254): batches 13-14 run it; (2) counting/measurement: Ghidra-split fragments
    inside matched functions, and three mechanical same-code rules (a jump to an identical `ret`
    tail, a displacement shifted only by an encoding length, a consistent stack-slot permutation),
