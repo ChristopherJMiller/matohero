@@ -195,7 +195,12 @@ lever.
    in its first 19. Apply only where main's body still equals the batch's starting body (a later
    rewrite would otherwise be undone). A variant that split a declaration under a `// STRING:`
    marker made reccmp drop `Action_RoodakaMove`; permute.py now rejects such variants. Smoke:
-   `InsideSpline` 15611, `InterpretPad` 3068, `CreatureRoomStuff::Process` 1245 calls hooked.
+   `InsideSpline` 15611, `InterpretPad` 3068, `CreatureRoomStuff::Process` 1245 calls hooked. Yield by
+   band (gains per function searched, 2026-11-28 evening): 85-99.9% 2 in 103 (batch 3, stopped:
+   saturated), 75-85% 15 in 102, 60-75% 14 in 54 (three exact), 45-60% 11 in 29. The lower bands
+   give the search more to move; batch 8 (30-45%, 64) took batch 3's slot. Apply with
+   `tools/permapply.py WORKSPACE --apply` (it skips functions changed here since the batch
+   started), then build, reccmp, regress and check STRING markers.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
