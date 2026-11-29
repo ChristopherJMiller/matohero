@@ -1915,7 +1915,7 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
                 }
             }
             editing_key = (short)best;
-            if (best >= 0) {
+            if (0 <= best) {
                 timeline_time = vfx->key[best].time;
             }
         } else {
@@ -1958,8 +1958,8 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
                     k = FindPreviousKey(current_key_time, &current_key_time);
                     if (k >= 0) {
                         editing_key = (short)k;
-                        timeline_time = vfx->key[k].time;
                         key_cycle = 0;
+                        timeline_time = vfx->key[k].time;
                     }
                 } else if ((pad->paddata_db & 0x2000) != 0) {
                     k = FindNextKey(current_key_time, &current_key_time);
@@ -1977,7 +1977,7 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
             }
         }
         if ((pad->paddata & 2) != 0 && timeline_zoom > 0.1f) {
-            timeline_zoom = timeline_zoom - timeline_zoom * 0.01f;
+            timeline_zoom = timeline_zoom - 0.01f * timeline_zoom;
         }
         if ((pad->paddata & 8) != 0 && timeline_zoom < 120.0f) {
             timeline_zoom = timeline_zoom * 1.01f;

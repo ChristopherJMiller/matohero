@@ -318,8 +318,8 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     NearStack.Push(0);
     NearMinStack.Push(0.0f);
     do {
-        float t;
         int NodeIndex;
+        float t;
         if (NearStack.IsEmpty()) {
             NodeIndex = FarStack.Pop();
             t = FarMinStack.Pop();
@@ -328,7 +328,7 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             t = NearMinStack.Pop();
         }
         KdNode *n = &Nodes[NodeIndex];
-        if (t <= Result.Tofi) {
+        if (Result.Tofi >= t) {
             int axis = n->Norm_Index;
             if (axis != 3) {
                 float p = t * AXIS(R.Normal, axis) + AXIS(R.Origin, axis);
@@ -343,7 +343,12 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                         FarStack.Push(NodeIndex + 1);
                         FarMinStack.Push(dt);
                     }
-                } else if (p > n->Front_Plane) {
+                } else if (!(p > n->Front_Plane)) {
+                    NearStack.Push(n->Back_Index);
+                    NearStack.Push(NodeIndex + 1);
+                    NearMinStack.Push(t);
+                    NearMinStack.Push(t);
+                } else {
                     NearStack.Push(NodeIndex + 1);
                     NearMinStack.Push(t);
                     float dt = n->Front_Plane - p;
@@ -354,15 +359,12 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                         FarStack.Push(n->Back_Index);
                         FarMinStack.Push(dt);
                     }
-                } else {
-                    NearStack.Push(n->Back_Index);
-                    NearStack.Push(NodeIndex + 1);
-                    NearMinStack.Push(t);
-                    NearMinStack.Push(t);
                 }
             } else {
-                KdBucket *b = &Buckets[n->Back_Index];
-                float d = RayCastAABB(b->Min, b->Max, R.Origin, R.Normal);
+                float d;
+                KdBucket *b;
+                b = &Buckets[n->Back_Index];
+                d = RayCastAABB(b->Min, b->Max, R.Origin, R.Normal);
                 if (d >= 0.0f && d < Result.Tofi) {
                     for (unsigned int i = 0; i < b->NumTris(); i++) {
                         KdQuad *q = &Quads[b->TriIndex() + i];
@@ -376,11 +378,11 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                             QMax.z = CORNER(q, 10)->z;
                             d = RayCastAABB(QMin, QMax, R.Origin, R.Normal);
                             if (d >= 0.0f && d < Result.Tofi) {
-                                VuVec *V0;
-                                V0 = &Verts[q->Indeces[0]];
-                                VuVec *V2 = &Verts[q->Indeces[2]];
+                                VuVec *V0 = &Verts[q->Indeces[0]];
+                                VuVec *V3;
+                                V3 = &Verts[q->Indeces[3]];
                                 VuVec Normal;
-                                VuVec *V3 = &Verts[q->Indeces[3]];
+                                VuVec *V2 = &Verts[q->Indeces[2]];
                                 d = RayCastTri(*V2, Verts[q->Indeces[1]], *V0, R.Origin, R.Normal, Normal);
                                 if (d >= 0.0f && d <= Result.Tofi) {
                                     Result.Tofi = d;
@@ -405,8 +407,8 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     if (Result.FaceIndex == -1) {
         return false;
     }
-    Result.HitPoint = R.Origin + R.Normal * Result.Tofi;
     Result.TerrainType = Quads[Result.FaceIndex].Material;
+    Result.HitPoint = R.Origin + R.Normal * Result.Tofi;
     Result.FilterType = Quads[Result.FaceIndex].TerrainExtra;
     return true;
 }

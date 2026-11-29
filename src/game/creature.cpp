@@ -4169,14 +4169,14 @@ Creature::Creature(int id, int isplayer) {
             return;
         }
     }
-    if (!(id < 0)) {
-        cdata = CData.m_CData[id];
-        if (cdata == NULL) {
-            return;
-        }
-        if (cdata->CharDef != NULL && SetCharInst() == NULL) {
-            return;
-        }
+    if (0 > id) {
+        return;
+    }
+    cdata = CData.m_CData[id];
+    if (cdata == NULL) {
+        return;
+    }
+    if (!(cdata->CharDef != NULL && SetCharInst() == NULL)) {
         ApiAi = &ai_base_aiscript;
         ApiPos = startpos;
         ApiFlags = (ApiFlags & ~4) | 0x1001;
@@ -4189,11 +4189,12 @@ Creature::Creature(int id, int isplayer) {
         ApiPushPriority = (short)cdata->PUSHPRIORITY * 64 + (short)m_id;
         ApiRadius = cdata->RADIUS;
         ApiAngZ = 0;
-        ai_apiobj = (char *)this + 0x28;
         ai_mover = 1.0f;
+        ai_apiobj = (char *)this + 0x28;
         AiIndex = 0xff;
         {
-            int mask = LevelCharacterTypeIDFn(cdata->name);
+            int mask;
+            mask = LevelCharacterTypeIDFn(cdata->name);
 
             if (mask != 0xff) {
                 if (mask < 0x40) {
@@ -4222,9 +4223,9 @@ Creature::Creature(int id, int isplayer) {
         TERRCHAR(this).CreatureCollision = 1;
         TERRCHAR(this).TerrainMode = cdata->TERRAINMODE;
         LookJoints[0].Owner = this;
-        LookJoints[0].Data = &cdata->LookJoints[0];
         LookJoints[1].Owner = this;
         LookJoints[1].Data = &cdata->LookJoints[1];
+        LookJoints[0].Data = &cdata->LookJoints[0];
         LookJoints[2].Owner = this;
         LookJoints[2].Data = &cdata->LookJoints[2];
         LookJoints[3].Owner = this;
@@ -4249,7 +4250,7 @@ Creature::Creature(int id, int isplayer) {
         ((TargetInfo *)Target)->DamageFnDataParent = this;
         ((TargetInfo *)Target)->type = 1;
         ((TargetInfo *)Target)->AbilityTarget = cdata->AbilityTarget;
-        if (cdata->AbilityTarget != 0) {
+        if (0 != cdata->AbilityTarget) {
             ((TargetInfo *)Target)->Lockable = 0;
             ((TargetInfo *)Target)->LowPriority = 1;
             ((TargetInfo *)Target)->Critter = 1;
@@ -4280,8 +4281,8 @@ Creature::Creature(int id, int isplayer) {
             }
         }
         if (cdata->ColliderData != NULL) {
-            Colliders = ColliderBuffer;
             ColliderBufferUsed = 1;
+            Colliders = ColliderBuffer;
             for (i = 0; i < cdata->NumColliderData; i++) {
                 Colliders[i].Owner = this;
                 Colliders[i].Data = &cdata->ColliderData[i];
@@ -4295,8 +4296,8 @@ Creature::Creature(int id, int isplayer) {
         }
         MaxHealth = Health = cdata->HEALTH;
         NoShockwaveImpulse = cdata->NoShockwaveImpulse;
-        DropLegoOnDamage = cdata->DropLegoOnDamage;
         Magnetised = 0;
+        DropLegoOnDamage = cdata->DropLegoOnDamage;
         WasMagnetised = 0;
         Targetable = 1;
         Pushable = 1;

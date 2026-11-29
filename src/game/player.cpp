@@ -4688,12 +4688,12 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     VuVec LocalDir;
     VuVec Temp;
 
-    if (!(Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0)) {
-        NewSeekHalfLife(&MainSideStepSpeed, DAT_00605974 * CharAttrib->SideStepSpeed, CALCPOW_0_3f);
-        NewSeekHalfLife(&MainWalkSpeed, DAT_00605974 * CharAttrib->WalkSpeed, CALCPOW_0_3f);
-    } else {
+    if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
         NewSeekHalfLife(&MainSideStepSpeed, (1.0f - ZoomMoveScale * ZoomLevel) * CharAttrib->SideStepSpeed * DAT_00605974, CALCPOW_0_3f);
         NewSeekHalfLife(&MainWalkSpeed, (1.0f - ZoomMoveScale * ZoomLevel) * CharAttrib->WalkSpeed * DAT_00605974, CALCPOW_0_3f);
+    } else {
+        NewSeekHalfLife(&MainSideStepSpeed, DAT_00605974 * CharAttrib->SideStepSpeed, CALCPOW_0_3f);
+        NewSeekHalfLife(&MainWalkSpeed, DAT_00605974 * CharAttrib->WalkSpeed, CALCPOW_0_3f);
     }
     NewSeekHalfLife(&MainTurnSpeed, CharAttrib->TurnSpeed, CALCPOW_0_3f);
     if (InhibitStrafe != 0) {
@@ -4748,8 +4748,8 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         (TheDownloadManager != 0 && (TheDownloadManager->Toy.Anim_State == 0x15 || TheDownloadManager->Toy.Anim_State == 0x16)) ||
         (theCutSceneManager != 0 && theCutSceneManager->CutCameraInUseCount != 0)) {
         MoveSpeed = 0.0f;
-        SideStepSpeed = 0.0f;
         DirectSideStepSpeed = 0.0f;
+        SideStepSpeed = 0.0f;
     }
     if ((*((unsigned int *)GPad + 0xf) & 0x40) != 0) {
         MoveSpeed = DebugRunScale * MoveSpeed;
@@ -4761,8 +4761,8 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
             ErroredInputTimer = 0.0f;
         }
         ProcessTimer(ErroredInputTimer);
-        Turn = f * Turn;
         SideStepSpeed = f * SideStepSpeed;
+        Turn = Turn * f;
         MoveSpeed = f * MoveSpeed;
     }
     if (((InsideContext != 0 && DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 1) ||

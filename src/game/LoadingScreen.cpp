@@ -1515,12 +1515,11 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
     int key;
     VuVec Rel;
     VuVec Dir;
-    float fMag;
     float s;
     VuVec *pos;
 
     Ret = 0;
-    if (SkipNow != 0 && Skipping == 0 && NumGoldCanisters > 0) {
+    if (SkipNow != 0 && Skipping == 0 && 0 < NumGoldCanisters) {
         pos = (VuVec *)GridMtx[0].m[3];
         for (i = 0; i < NumGoldCanisters; i++) {
             GoldCanistersGot[i] = Getting[i];
@@ -1597,6 +1596,7 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
             }
         }
         break;
+    float fMag;
     case 2:
         if (ProcessTimer(SubTimer) != 0 && Skipping == 0) {
             VuVec Rel;

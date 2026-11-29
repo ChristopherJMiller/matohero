@@ -1659,11 +1659,11 @@ void ToyRootFn(NUMTX *m, void *rootdata, NUVEC *t1, NUVEC *t2, NUVEC *loc_off, f
 
 // FUNCTION: BIONICLE 0x425920
 void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_off, float blend) {
-    NUVEC a;
-    NUVEC b;
-    int Body;
     CHARINST *ci;
+    NUVEC b;
+    NUVEC a;
 
+    int Body;
     if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
         Body = 0;
     } else {
@@ -1693,8 +1693,8 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
             float tz = t1->z;
             float ty = t1->y;
             float tx = t1->x;
-            RootOldPos[0].y = ty;
             RootOldPos[0].x = tx;
+            RootOldPos[0].y = ty;
             RootOldPos[0].w = 1.0f;
             RootOldPos[0].z = tz;
         }
