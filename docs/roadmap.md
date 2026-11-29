@@ -220,7 +220,9 @@ lever.
    cached local against a re-read); slot tie-break research on four 98-99% functions
    (`FindNearestRTL`, `DebrisProcessGeneration`, `PickupCounter`, `NuRndrLineRect2di`); a search
    objective reading the original's full Ghidra extent (the extent artifact costs a length
-   difference twice); second passes aren't worth slots.
+   difference twice); second passes aren't worth slots. A 10-minute search per function on the
+   nine search-lifted functions at 95-97.7% (up to 2173 variants each) found nothing: the near
+   band's residue is beyond the current moves.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
