@@ -21,31 +21,31 @@ int PCReleaseComObject(void *object);
 // FUNCTION: BIONICLE 0x558570
 int NuPCVertexSize(int vtxtype) {
     switch (vtxtype) {
-    case -1:
-        return 0;
-    case 0x51:
-        return 0x18;
-    case 1:
-        return 0xc;
-    case 3:
-        return 0xa0;
-    case 0x11:
-        return 0x10;
-    case 0x40:
-        return 8;
-    case 0x4b:
-    case 0x59:
-        return 0x24;
     case 0x53:
         return 0x1c;
+    case 0x1000:
+        return 4;
+    case 0xdd:
+        return 0x40;
     case 0x5d:
         return 0x38;
     case 0xd9:
         return 0x2c;
-    case 0xdd:
-        return 0x40;
-    case 0x1000:
-        return 4;
+    case 0x4b:
+    case 0x59:
+        return 0x24;
+    case 0x11:
+        return 0x10;
+    case 1:
+        return 0xc;
+    case 3:
+        return 0xa0;
+    case 0x40:
+        return 8;
+    case -1:
+        return 0;
+    case 0x51:
+        return 0x18;
     }
     return 0;
 }

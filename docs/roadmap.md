@@ -235,9 +235,10 @@ lever.
    (few sites at that band). `tools/permapply.py` flags variants using `cache-read`,
    `inline-local` or `bracket-sum` as REVIEW: read their diff before keeping (types and float
    rounding the text can't show). `bracket-sum` is now held back (not applied without
-   `--allow-held`): all four checked raised the score through scheduling while moving the
-   sum's grouping away from the original's (docs/matching.md, Floating point). Last tick's
-   `FindBestSplineKVal` acceptance (72.1%) was one of them; it is back to 71.5%. Second passes aren't worth slots. Big low-score functions (the
+   `--allow-held`): MSVC picks a sum's grouping from context, and in `MtxMul4` and
+   `ProcessLocatorLOS` the variant broke a grouping that already matched the original's.
+   `FindBestSplineKVal` (old and new both differ from the original's) keeps its variant
+   (docs/matching.md, Floating point). Second passes aren't worth slots. Big low-score functions (the
    audit's byte holders): `TerrainCharacter::Move` 42% to 48% (frame exact), `charbaseUpdateInst`
    44% to 51%, `ProcessBullets` 59% to 59.3%; `PCStencilCylinder`/`PCStencilEllipsoid` unchanged:
    both originals have a 432-byte block above the topmost referenced slot that no instruction
@@ -246,6 +247,16 @@ lever.
    `TerrainCharacter::Move` 979 calls hooked. A 10-minute search per function on the
    nine search-lifted functions at 95-97.7% (up to 2173 variants each) found nothing: the near
    band's residue is beyond the current moves.
+6e. **Float-grouping check (2026-11-29, follow-up to the held `bracket-sum` variants):** a tool
+   that reads each float sum's term grouping from the x87 code (`fld`/`fmul` pairs are terms,
+   `faddp` joins the two newest) for the original and our build, per statement, and lists
+   the sums whose grouping differs. Uses:
+   - judge the held variants (batch 15: `MtxMul3`, `MtxMul4`, `VuMtxMul`,
+     `BallJoint::AddConstraints`, `ClosestPointsLineLine`, `PCRndrDrawItemFaceOn`,
+     `ProcessLocatorLOS`; batch 16: `ClassEditor::FindNearestObject`);
+   - flag sums a search move regrouped away from the original's;
+   - point hand passes at sums to restructure (MSVC picks the grouping from context:
+     docs/matching.md, Floating point).
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 

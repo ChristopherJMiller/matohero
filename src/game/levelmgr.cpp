@@ -6206,7 +6206,7 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
             seg->BecomeShootable->Target.Max->y = Pos->y + seg->BecomeShootable->Target.Max->y;
             seg->BecomeShootable->Target.Max->z = Pos->z + seg->BecomeShootable->Target.Max->z;
             seg->BecomeShootable->SpecialCase = 1;
-            if (seg->BecomeShootable->S2CLoop == 0) {
+            if (0 == seg->BecomeShootable->S2CLoop) {
                 seg->BecomeShootable = NULL;
             }
         }
@@ -6236,20 +6236,19 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
         }
     }
     if (puzz->SuppressLego == 0 && seg->SpawnMode == 1 && seg->CritterSpawned == 0 && seg->SpawnMax > 0 && seg->SpawnCount > 0) {
-        int count;
+        int count = NuRandIntRange(seg->SpawnMin, seg->SpawnMax);
         int id;
         char *name;
         VuVec pos;
         int roty;
-        count = NuRandIntRange(seg->SpawnMin, seg->SpawnMax);
         if (count > 0) {
             do {
                 j = NuRandInt();
                 name = seg->SpawnCritters[(unsigned int)j % (unsigned int)seg->SpawnCount];
                 id = CData.GetID(name);
                 pos.x = seg->CritterPos.x;
-                pos.z = seg->CritterPos.z;
                 pos.y = seg->CritterPos.y;
+                pos.z = seg->CritterPos.z;
                 pos.w = seg->CritterPos.w;
                 pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
                 pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
@@ -6295,43 +6294,45 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
         puzz->Progress++;
     }
 done:
-    if (puzzle_complete != 0) {
-        puzz->Complete = 1;
-        if (puzz->CompletedByUnlockY >= 0) {
-            TheProfile.SavedPuzzle[puzz->CompletedByUnlockY][puzz->CompletedByUnlockX] = 1;
+    if (puzzle_complete == 0) {
+        return;
+    }
+    puzz->Complete = 1;
+    if (puzz->CompletedByUnlockY >= 0) {
+        TheProfile.SavedPuzzle[puzz->CompletedByUnlockY][puzz->CompletedByUnlockX] = 1;
+    }
+    if (puzz->RepeatTime != 0.0f) {
+        puzz->RepeatTimer = puzz->RepeatTime;
+    }
+    if (puzz->RepeatCount != 0) {
+        i = puzz->RepeatCount;
+        j = puzz->NumRepeats;
+        ResetPuzzle(puzz, -1);
+        puzz->RepeatCount = i;
+        puzz->NumRepeats = j + 1;
+        if (seg->SegColour == 7) {
+            PL_I(0x1164) = 0;
+            PL_F(0x1338) = -0.1f;
         }
-        if (puzz->RepeatTime != 0.0f) {
-            puzz->RepeatTimer = puzz->RepeatTime;
-        }
-        if (puzz->RepeatCount != 0) {
-            j = puzz->NumRepeats;
-            i = puzz->RepeatCount;
-            ResetPuzzle(puzz, -1);
-            puzz->RepeatCount = i;
-            puzz->NumRepeats = j + 1;
-            if (seg->SegColour == 7) {
-                PL_I(0x1164) = 0;
-                PL_F(0x1338) = -0.1f;
-            }
-            if (puzz->RepeatCount > 0) {
-                puzz->RepeatCount--;
-            }
-        }
-        if (puzz->GameCriticalProgress != 0) {
-            FinishedProgressTask(puzz);
-        }
-        if (puzz->BecomeShootable != NULL && puzz->BecomeShootable->S2CLoop != 0) {
-            puzz->BecomeShootable->Active = 1;
-            ShootableUpdateMtx(puzz->BecomeShootable, NULL);
-            ResetShootable(puzz->BecomeShootable);
-            ResetPuzzle(puzz, -1);
-        }
-        if (puzz->FromRef != 0) {
-            seg->ICut = seg->InstCutScenes->RefCuts[1];
-            seg->InstCutScenes->CurOwner[seg->RefPuzzleLink] = NULL;
-            seg->RefPuzzleLink = 0;
+        if (puzz->RepeatCount > 0) {
+            puzz->RepeatCount--;
         }
     }
+    if (puzz->GameCriticalProgress != 0) {
+        FinishedProgressTask(puzz);
+    }
+    if (puzz->BecomeShootable != NULL && puzz->BecomeShootable->S2CLoop != 0) {
+        puzz->BecomeShootable->Active = 1;
+        ShootableUpdateMtx(puzz->BecomeShootable, NULL);
+        ResetShootable(puzz->BecomeShootable);
+        ResetPuzzle(puzz, -1);
+    }
+    if (puzz->FromRef != 0) {
+        seg->ICut = seg->InstCutScenes->RefCuts[1];
+        seg->InstCutScenes->CurOwner[seg->RefPuzzleLink] = NULL;
+        seg->RefPuzzleLink = 0;
+    }
+    
 }
 
 extern float DAT_00604a74;

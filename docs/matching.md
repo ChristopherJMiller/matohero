@@ -5,22 +5,28 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
-- **MSVC 7.1 regroups a flat float sum itself, so check a sum's grouping in the original's
-  x87 code, not the source.** In `MtxMul4`, `B01*A00 + B11*A01 + A02*B21` (which parses as
-  `(B01*A00 + B11*A01) + A02*B21`) compiled to `(A02*B21 + B01*A00) + A01*B11`. A line the
-  search didn't touch (`FindBestSplineKVal`'s `AlongZ`) changed grouping too, when the
-  surrounding statements moved. Read the grouping off the code: each `fld`/`fmul` pair is a
-  term and each `faddp` joins the two newest.
-  - **The variant search's `bracket-sum` gains were all scheduling luck.** In the four
-    checked (2026-11-29: `MtxMul3`, `MtxMul4`, `ProcessLocatorLOS`, `FindBestSplineKVal`'s
-    `KVal`), the score rose 0.5 to 7 points while the changed sum's grouping moved away
-    from the original's. The original's grouping was usually the old source's. They were
-    reverted, and `tools/permapply.py` now holds `bracket-sum` variants back (`--allow-held`
-    to apply one after checking).
-  - **Bracket the original's grouping explicitly when it isn't the flat left-to-right
-    one.** Brackets steer MSVC even though they don't bind it. A non-matching float
-    function isn't bit-exact with the original anyway: only an exact match guarantees the
-    same rounding.
+- **MSVC 7.1 picks a float sum's grouping itself, so check the grouping in the compiled
+  code, not the source.**
+  - **Alone, every source form compiles the same.** With the project's flags,
+    `a0*b0 + a1*b1 + a2*b2`, two reorderings of it and `a0*b0 + (a1*b1 + a2*b2)` all compile
+    to `(a2*b2 + a1*b1) + a0*b0`; `MtxMul4`'s line compiles the same flat or bracketed.
+  - **Inside a function, the surrounding code changes its choice.** In `MtxMul4`, removing one
+    line's brackets and moving it regrouped it. A line nobody touched (`FindBestSplineKVal`'s
+    `AlongZ`) has a grouping that differs from the original's. Read the grouping off the code:
+    each `fld`/`fmul` pair is a term, and each `faddp` joins the two newest.
+  - **The variant search's `bracket-sum` gains (2026-11-29) came from instruction
+    scheduling.** The score rose 0.5 to 7 points in each case.
+    - In `MtxMul4` and `ProcessLocatorLOS`, the old build already had the original's
+      grouping and the variant broke it. Both were reverted; `MtxMul3` (same pattern,
+      unchecked) too.
+    - In `FindBestSplineKVal`'s `KVal`, the old and new groupings both differ from the
+      original's (`(dy*SDy + dx*SDx) + dz*SDz`). That variant was kept.
+    - `tools/permapply.py` now holds `bracket-sum` variants back. Apply one with
+      `--allow-held` only after checking that no changed sum was already grouped as in the
+      original.
+  - **Any move can regroup a sum, not just `bracket-sum`.** A non-matching float function
+    isn't bit-exact with the original anyway: only an exact match guarantees the same
+    rounding.
 
 - **A cast can stop constant folding.** `(float)n / 60.0f * 4096.0f` came out as one
   multiply by 68.27; the original has `fmul [1/60]` then `fmul [4096]`. Writing

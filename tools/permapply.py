@@ -19,10 +19,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REVIEW_MOVES = {"cache-read", "inline-local", "bracket-sum"}
-# Held back (not applied without --allow-held): bracket-sum regroups a float sum, and MSVC 7.1
-# regroups flat sums itself, so its gains came from luckier scheduling while the sum's grouping
-# moved away from the original's (2026-11-29: MtxMul3/4, ProcessLocatorLOS, FindBestSplineKVal,
-# all four checked against the original's x87 code).
+# Held back (not applied without --allow-held): MSVC 7.1 picks a float sum's grouping from the
+# surrounding code, and bracket-sum's gains came from scheduling: in MtxMul4 and ProcessLocatorLOS
+# (2026-11-29) the variant broke a grouping that already matched the original's. Apply one only
+# after checking each changed sum's faddp order in the original against the old build's.
 HELD_MOVES = {"bracket-sum"}
 
 
