@@ -3394,7 +3394,10 @@ exact; `tools/permute.py` automates some of them.
   (`NuGCutLocatorCalcMtx`, 97.2%; `NuGCutRigidCalcMtx`, 96.7%; `NuGCutCharAnimProcess`,
   98.6%). These change nothing: `if`/`else` or `?:` either way round,
   `curves + n` for `&curves[n]`, and all 120 declaration orders of the stack locals.
-  Per-library `/Op`, `/G7` or `/Oy-` make things much worse.
+  Per-library `/Op`, `/G7` or `/Oy-` make things much worse. **`/Oa` and `/Ow` (aliasing)
+  on DynoSDK (2026-11-29): both much worse** (`/Oa`: 98 exact functions lost, 5 up, 89 down;
+  `/Ow`: 72 lost; trivial exact code such as `LinkedList<Island>::AddHead` breaks), so the
+  physics SDK was built with the common flags too: its reload/spill residue is source shape.
   - One clue: in `NuGCutCharAnimProcess` one such store (`*startframe = … ? … : call`)
     does match. There, a spilled value is reloaded between the call and the `fstp`,
     and our `add esp` then comes after the store as well.

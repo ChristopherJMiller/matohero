@@ -213,7 +213,8 @@ lever.
    unsearched (36/254): batches 13-14 run it; (2) counting/measurement: Ghidra-split fragments
    inside matched functions, and three mechanical same-code rules (a jump to an identical `ret`
    tail, a displacement shifted only by an encoding length, a consistent stack-slot permutation),
-   in review; (3) `/Oa`/`/Ow` on DynoSDK (the lowest scores, reload-dominated), measured.
+   in review; (3) `/Oa`/`/Ow` on DynoSDK (the lowest scores, reload-dominated): both much worse
+   (98 and 72 exact functions lost), so no flag lever there either.
    Pending: new search moves aimed at register/layout residue (by-value temporaries, inline
    helpers expanded or not, loop rotation, `continue`/`break` against nesting, case order, a
    cached local against a re-read); slot tie-break research on four 98-99% functions
