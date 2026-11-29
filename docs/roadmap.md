@@ -225,12 +225,13 @@ lever.
    tail, a displacement shifted only by an encoding length, a consistent stack-slot permutation),
    in review; (3) `/Oa`/`/Ow` on DynoSDK (the lowest scores, reload-dominated): both much worse
    (98 and 72 exact functions lost), so no flag lever there either.
-   Pending: new search moves aimed at register/layout residue (by-value temporaries, inline
-   helpers expanded or not, loop rotation, `continue`/`break` against nesting, case order, a
-   cached local against a re-read); slot tie-break research on four 98-99% functions
-   (`FindNearestRTL`, `DebrisProcessGeneration`, `PickupCounter`, `NuRndrLineRect2di`); a search
-   objective reading the original's full Ghidra extent (the extent artifact costs a length
-   difference twice); second passes aren't worth slots. A 10-minute search per function on the
+   Done: nine new search moves (a cached read against a re-read, inlining a local,
+   `continue` against nesting, an early return with a value, for/while, while/do, chained
+   assignments, case order, sum brackets) and a ranking against the original's full Ghidra
+   extent (the reported score stays reccmp's); a test on ten 85-95% functions found nothing
+   (few sites at that band). `tools/permapply.py` flags variants using `cache-read`,
+   `inline-local` or `bracket-sum` as REVIEW: read their diff before keeping (types and float
+   rounding the text can't show). Second passes aren't worth slots. A 10-minute search per function on the
    nine search-lifted functions at 95-97.7% (up to 2173 variants each) found nothing: the near
    band's residue is beyond the current moves.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item

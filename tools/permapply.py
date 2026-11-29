@@ -18,14 +18,16 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REVIEW_MOVES = {"cache-read", "inline-local", "bracket-sum"}
 
 
 def gains(ws, min_gain):
     out = []
     for line in (ws / "build" / "scratch" / "permute-results.txt").read_text().splitlines():
-        m = re.match(r"^(0x[0-9a-f]+) (.+) ([\d.]+) ([\d.]+) (\S+) \(\d+ variants\)$", line)
+        m = re.match(r"^(0x[0-9a-f]+) (.+) ([\d.]+) ([\d.]+) (\S+) \(\d+ variants\)(?: moves (\S+))?$", line)
         if m and float(m.group(4)) - float(m.group(3)) >= min_gain:
-            out.append((m.group(1), m.group(2), float(m.group(3)), float(m.group(4)), ws / m.group(5)))
+            out.append((m.group(1), m.group(2), float(m.group(3)), float(m.group(4)), ws / m.group(5),
+                        m.group(6) or ""))
     return out
 
 
@@ -78,15 +80,19 @@ def main():
     ap.add_argument("--min-gain", type=float, default=0.0001)
     args = ap.parse_args()
     ws = args.workspace.resolve()
-    for addr, name, before, best, body in gains(ws, args.min_gain):
+    for addr, name, before, best, body, moves in gains(ws, args.min_gain):
         new, cur = body.read_text(), current_body(ROOT, addr)
         if cur is not None and cur.strip() == new.strip():
             continue  # already applied
         if cur != current_body(ws, addr):
             print(f"{addr} {name} skipped: changed here since the batch started")
             continue
+        # Moves whose safety depends on types or float rounding the text can't show: read the
+        # diff before keeping such a variant.
+        review = sorted(set(moves.split("+")) & REVIEW_MOVES) if moves else []
         where = replace_body(addr, new) if args.apply else "(dry run)"
-        print(f"{addr} {name} {before:.4f} -> {best:.4f} {where}")
+        note = f"  moves {moves}" + (f"  REVIEW ({', '.join(review)})" if review else "") if moves else ""
+        print(f"{addr} {name} {before:.4f} -> {best:.4f} {where}{note}")
 
 
 if __name__ == "__main__":
