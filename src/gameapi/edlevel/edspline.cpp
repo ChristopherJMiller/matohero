@@ -852,7 +852,7 @@ void SplineEditor::ReverseSpline(int ix) {
 // FUNCTION: BIONICLE 0x52c090
 void SplineEditor::GenBezierPoints(int ix) {
     EdBSpline *spline;
-    Pt4 pnts[2][3];
+    VuVec pnts[2][3];
     int px;
     int b;
     int kx;
@@ -872,22 +872,22 @@ void SplineEditor::GenBezierPoints(int ix) {
         spline->numPnts = 0;
     }
     px = numPnts;
-    pnts[0][0] = *(Pt4 *)&Splines[ix].knots[0].cp[0];
-    pnts[0][1] = *(Pt4 *)&Splines[ix].knots[0].cp[1];
-    pnts[0][2] = *(Pt4 *)&Splines[ix].knots[0].cp[2];
+    pnts[0][0] = Splines[ix].knots[0].cp[0];
+    pnts[0][1] = Splines[ix].knots[0].cp[1];
+    pnts[0][2] = Splines[ix].knots[0].cp[2];
     dist = 0.0f;
     b = 1;
     for (kx = 1; kx < spline->numKnots; kx++) {
-        pnts[b][0] = *(Pt4 *)&Splines[ix].knots[kx].cp[0];
-        pnts[b][1] = *(Pt4 *)&Splines[ix].knots[kx].cp[1];
-        pnts[b][2] = *(Pt4 *)&Splines[ix].knots[kx].cp[2];
+        pnts[b][0] = Splines[ix].knots[kx].cp[0];
+        pnts[b][1] = Splines[ix].knots[kx].cp[1];
+        pnts[b][2] = Splines[ix].knots[kx].cp[2];
         b ^= 1;
-        len = BezierLineLength((VuVec *)&pnts[b][0], (VuVec *)&pnts[b][2], (VuVec *)&pnts[b ^ 1][0],
-            (VuVec *)&pnts[b ^ 1][1]);
+        len = BezierLineLength(&pnts[b][0], &pnts[b][2], &pnts[b ^ 1][0],
+            &pnts[b ^ 1][1]);
         if (dist < len) {
             do {
-                BezierLinePos(&Pnts[px].pos, (VuVec *)&pnts[b][0], (VuVec *)&pnts[b][2], (VuVec *)&pnts[b ^ 1][0],
-                    (VuVec *)&pnts[b ^ 1][1], dist);
+                BezierLinePos(&Pnts[px].pos, &pnts[b][0], &pnts[b][2], &pnts[b ^ 1][0],
+                    &pnts[b ^ 1][1], dist);
                 if (theLevelEditor.Settings.SnapTerrain) {
                     SnapTerrainHeight(&Pnts[px].pos, spline);
                 }

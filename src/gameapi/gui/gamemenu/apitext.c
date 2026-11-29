@@ -367,8 +367,8 @@ int FindNextBreak(unsigned char *txt, int start) {
 
 // FUNCTION: BIONICLE 0x4c4790
 int FindNearestBreak(unsigned char *txt, int start) {
-    int before;
     int after;
+    int before;
     int distance;
     int len;
     int english;
@@ -385,16 +385,21 @@ int FindNearestBreak(unsigned char *txt, int start) {
         c = txt[start];
     }
     c = txt[start];
-    if ((c == ' ' && txt[start + 1] != '!' && txt[start + 1] != '?' && txt[start + 1] != ';' &&
-         txt[start + 1] != ':') ||
-        (c == '.' && txt[start + 1] != '.') || c == ',') {
+    if (c == ' ' && txt[start + 1] != '!' && txt[start + 1] != '?' && txt[start + 1] != ';' &&
+        txt[start + 1] != ':') {
+        return start;
+    }
+    if (c == '.' && txt[start + 1] != '.') {
+        return start;
+    }
+    if (c == ',') {
         return start;
     }
     ascii = c <= 0x7f;
+    after = start;
+    before = start;
     distance = 0;
     len = NuStrLen((char *)txt);
-    before = start;
-    after = start;
     for (;;) {
         distance++;
         if ((english && distance > 3 && !ascii) || distance > 10) {

@@ -6393,23 +6393,23 @@ void RadarManager::AddBlip(DynLegoBlock *mask) {
             if (Game.LevelsAvailable->LevelTypeSlot[index] == 0) {
                 blip->type = 0xc;
                 switch (Zone) {
-                case 3:
-                    colour = 0;
-                    break;
-                case 4:
-                    colour = 1;
-                    break;
-                case 5:
-                    colour = 4;
-                    break;
-                case 6:
-                    colour = 3;
+                case 8:
+                    colour = 5;
                     break;
                 case 7:
                     colour = 2;
                     break;
-                case 8:
-                    colour = 5;
+                case 6:
+                    colour = 3;
+                    break;
+                case 5:
+                    colour = 4;
+                    break;
+                case 4:
+                    colour = 1;
+                    break;
+                case 3:
+                    colour = 0;
                     break;
                 }
             } else if (Game.LevelsAvailable->LevelTypeSlot[index] == 1) {
@@ -6418,45 +6418,45 @@ void RadarManager::AddBlip(DynLegoBlock *mask) {
             } else if (Game.LevelsAvailable->LevelTypeSlot[index] == 2) {
                 blip->type = 0xc;
                 switch (Zone) {
-                case 3:
-                    colour = 7;
-                    break;
-                case 4:
+                case 8:
                     colour = 3;
-                    break;
-                case 5:
-                    colour = 1;
-                    break;
-                case 6:
-                    colour = 2;
                     break;
                 case 7:
                     colour = 0;
                     break;
-                case 8:
+                case 6:
+                    colour = 2;
+                    break;
+                case 5:
+                    colour = 1;
+                    break;
+                case 4:
                     colour = 3;
+                    break;
+                case 3:
+                    colour = 7;
                     break;
                 }
             } else if (Game.LevelsAvailable->LevelTypeSlot[index] == 3) {
                 blip->type = 0xc;
                 switch (Zone) {
-                case 3:
-                    colour = 0;
-                    break;
-                case 4:
-                    colour = 1;
-                    break;
-                case 5:
-                    colour = 4;
-                    break;
-                case 6:
-                    colour = 3;
+                case 8:
+                    colour = 5;
                     break;
                 case 7:
                     colour = 2;
                     break;
-                case 8:
-                    colour = 5;
+                case 6:
+                    colour = 3;
+                    break;
+                case 5:
+                    colour = 4;
+                    break;
+                case 4:
+                    colour = 1;
+                    break;
+                case 3:
+                    colour = 0;
                     break;
                 }
             }

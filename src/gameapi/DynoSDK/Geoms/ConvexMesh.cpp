@@ -219,9 +219,9 @@ void ConvexMesh::Render() {
 static __forceinline VuVec InlineMtxTransform(VuVec &v, VuMtx &m) {
     VuVec r;
 
-    r.z = m.m[0][2] * v.x + m.m[1][2] * v.y + m.m[2][2] * v.z + m.m[3][2];
-    r.x = m.m[0][0] * v.x + m.m[1][0] * v.y + m.m[2][0] * v.z + m.m[3][0];
-    r.y = m.m[0][1] * v.x + m.m[1][1] * v.y + m.m[2][1] * v.z + m.m[3][1];
+    r.z = m.m[0][2] * v.x + m.m[2][2] * v.z + m.m[1][2] * v.y + m.m[3][2];
+    r.x = m.m[2][0] * v.z + m.m[1][0] * v.y + m.m[0][0] * v.x + m.m[3][0];
+    r.y = m.m[0][1] * v.x + m.m[2][1] * v.z + m.m[1][1] * v.y + m.m[3][1];
     return r;
 }
 
@@ -237,7 +237,7 @@ VuVec ConvexMesh::SupportPoint(VuVec &v) {
     Maxi = -1;
     MaxV = -3.4028235e38f;
     for (i = 0; i < NumVerts; i++) {
-        fDot = Norm.z * Verts[i].z + Norm.x * Verts[i].x + Norm.y * Verts[i].y;
+        fDot = Norm.x * Verts[i].x + Norm.z * Verts[i].z + Norm.y * Verts[i].y;
         if (fDot > MaxV) {
             Maxi = i;
             MaxV = fDot;
