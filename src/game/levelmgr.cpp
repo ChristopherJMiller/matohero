@@ -1535,7 +1535,6 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
     float dot0;
     float dot1;
     float dot2;
-    float dot3;
     char *cut;
 
     Mtx = *(VuMtx *)NuSpecialGetDrawMtx(&FaceOn->Gfx);
@@ -1568,26 +1567,25 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
         break;
     case 1:
         cut = (char *)theCutSceneManager->Field0ac;
-        if (((cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0)) &&
-            theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == 0) {
-            dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
-            dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
-            dot2 = Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
-            dot3 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
-        } else if (cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0) {
-            dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
-            dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
-            dot2 = Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
-            dot3 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
+        if ((cut != NULL && *(int *)(*(char **)(cut + 0x58) + 0x10) != 0) || theCutSceneManager->Field0a0 != 0 ||
+            theCutSceneManager->Field0a4 != 0) {
+            if (cut != NULL && *(int *)(*(char **)(cut + 0x58) + 0x10) != 0) {
+                cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
+                                    *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
+                dot0 = Rel.x * cutcam.m[2][0] + Rel.y * cutcam.m[2][1] + Rel.z * cutcam.m[2][2];
+                dot1 = Rel.x * cutcam.m[0][0] + Rel.y * cutcam.m[0][1] + Rel.z * cutcam.m[0][2];
+                dot2 = Rel.x * cutcam.m[1][0] + Rel.y * cutcam.m[1][1] + Rel.z * cutcam.m[1][2];
+            } else {
+                dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
+                dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
+                dot2 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
+            }
         } else {
-            cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
-                                *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
-            dot0 = cutcam.m[2][2] * Rel.y + cutcam.m[2][0] * Rel.x + cutcam.m[2][1] * Rel.z;
-            dot1 = cutcam.m[0][1] * Rel.y + cutcam.m[0][0] * Rel.x + cutcam.m[0][2] * Rel.z;
-            dot2 = cutcam.m[1][0] * Rel.x + cutcam.m[1][2] * Rel.z;
-            dot3 = cutcam.m[1][1] * Rel.y;
+            dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
+            dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
+            dot2 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
         }
-        DeltaAngZ = NuAtan2D(dot3 + dot2 + dot1, dot0) * -2 - FaceOn->Data;
+        DeltaAngZ = NuAtan2D(dot2 + dot1, dot0) * -2 - FaceOn->Data;
         FaceOn->Data += DeltaAngZ;
         NuMtxPreRotateZ((NUMTX *)&Mtx, DeltaAngZ);
         NuVecNorm((NUVEC *)&Mtx.m[2][0], (NUVEC *)&Rel);
@@ -5096,7 +5094,11 @@ void LevelManager::RenderPuzzle() {
                             ZoneMaskIndex = Game.LevelsAvailable->LevelSetSlot[puzz->LevelAccessId];
                             indx = Game.LevelsAvailable->LevelTypeSlot[puzz->LevelAccessId] == 2;
                             sp = &((FrontEnd *)DAT_0064dc44)->MapRoom.VortexMasks[ZoneMaskIndex][indx];
-                            NuMtxPreScaleUVU0(indx != 0 ? (NUMTX *)&Mtx : (NUMTX *)&Mtx, 3.0f);
+                            if (indx == 0) {
+                                NuMtxPreScaleUVU0((NUMTX *)&Mtx, 3.0f);
+                            } else {
+                                NuMtxPreScaleUVU0((NUMTX *)&Mtx, 3.0f);
+                            }
                             if (NuSpecialExistsFn(sp) != 0) {
                                 NuSpecialDrawAt(sp, (NUMTX *)&Mtx);
                             }
@@ -5128,9 +5130,9 @@ void LevelManager::RenderPuzzle() {
                                             cpuzz->PuzzleSegment->bJiggying == 0) {
                                             mtx = *(VuMtx *)NuSpecialGetMtx(&rig->special);
                                             trans = puzz->Child->child[j]->Pos;
-                                            mtx.m[3][0] = mtx.m[3][0] + trans.x;
-                                            mtx.m[3][1] = mtx.m[3][1] + trans.y;
-                                            mtx.m[3][2] = mtx.m[3][2] + trans.z;
+                                            mtx.m[3][0] += trans.x;
+                                            mtx.m[3][1] += trans.y;
+                                            mtx.m[3][2] += trans.z;
                                             NuSpecialDrawAt(&rig->special, (NUMTX *)&mtx);
                                         }
                                     }

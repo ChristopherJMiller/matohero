@@ -1123,29 +1123,7 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
         if (Target->Constraction != NULL) {
             continue;
         }
-        if (Target->RadiusVec == NULL) {
-            Off.x = Target->Mtx->m[3][0] - Start.x;
-            Off.y = Target->Mtx->m[3][1] - Start.y;
-            Off.z = Target->Mtx->m[3][2] - Start.z;
-            fMagSqr = Off.x * Off.x + Off.y * Off.y + Off.z * Off.z;
-            if (fMagSqr <= Target->RadiusSqr) {
-                ToFi = 0.0f;
-                HitId = Target;
-                break;
-            }
-            fDot = Off.x * Dir.x + Off.y * Dir.y + Off.z * Dir.z;
-            if (fDot > 0.0f) {
-                if (VuVecLength(&Off) < ToFi + Target->Radius) {
-                    VuVecAddScale(&PX, &Start, &Dir, fDot);
-                    if (VuVecDistSqr((VuVec *)&Target->Mtx->m[3][0], &PX) < fWidthSq + Target->RadiusSqr &&
-                        fMaxSrcOffSqr < fMagSqr) {
-                        NewToFi = NuFsqrt(fMagSqr);
-                        HitId = Target;
-                        fMaxSrcOffSqr = fMagSqr;
-                    }
-                }
-            }
-        } else {
+        if (Target->RadiusVec != NULL) {
             NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)Target->Mtx);
             NuVecNorm((NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[0][0]);
             Mtx.m[0][3] = 1.0f;
@@ -1212,6 +1190,28 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
                 ToFi = TimeIn;
                 HitId = Target;
                 fMaxSrcOffSqr = TimeIn * TimeIn;
+            }
+        } else {
+            Off.x = Target->Mtx->m[3][0] - Start.x;
+            Off.y = Target->Mtx->m[3][1] - Start.y;
+            Off.z = Target->Mtx->m[3][2] - Start.z;
+            fMagSqr = Off.x * Off.x + Off.y * Off.y + Off.z * Off.z;
+            if (fMagSqr <= Target->RadiusSqr) {
+                ToFi = 0.0f;
+                HitId = Target;
+                break;
+            }
+            fDot = Off.x * Dir.x + Off.y * Dir.y + Off.z * Dir.z;
+            if (fDot > 0.0f) {
+                if (VuVecLength(&Off) < ToFi + Target->Radius) {
+                    VuVecAddScale(&PX, &Start, &Dir, fDot);
+                    if (fWidthSq + Target->RadiusSqr > VuVecDistSqr((VuVec *)&Target->Mtx->m[3][0], &PX) &&
+                        fMagSqr > fMaxSrcOffSqr) {
+                        NewToFi = NuFsqrt(fMagSqr);
+                        HitId = Target;
+                        fMaxSrcOffSqr = fMagSqr;
+                    }
+                }
             }
         }
     }

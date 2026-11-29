@@ -683,7 +683,7 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
     VuVec TempDir;
     float ToFi;
     float RemainingToMoveDist;
-    int Depth;
+    short Depth;
     int Exit;
     int NewHitFlags;
     int TFlag;
@@ -691,7 +691,6 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
     Geom *C;
     float fDot;
     float fMag;
-    float Push;
 
     TempPos = *Pos;
     TempDir = *MoveDir;
@@ -724,11 +723,10 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
                 }
                 if (SlideFlags == 2 && fDot >= 0.0f) {
                     Result.Embedded = 0;
-                    Push = Result.EmbeddedDist;
+                    VuVecScaleAccum(&TempPos, &Result.HitNormal, Result.EmbeddedDist);
                 } else {
-                    Push = Result.EmbeddedDist + 0.01f;
+                    VuVecScaleAccum(&TempPos, &Result.HitNormal, Result.EmbeddedDist + 0.01f);
                 }
-                VuVecScaleAccum(&TempPos, &Result.HitNormal, Push);
                 if (TFlag != 0) {
                     Exit = 1;
                 }

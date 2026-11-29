@@ -1739,6 +1739,7 @@ int MaskHistory[7];
 // FUNCTION: BIONICLE 0x493080
 void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
     int Count;
+    int Max;
     int Pos;
     int i;
     int c;
@@ -1774,19 +1775,20 @@ void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
             ClrAnmMasks[i].active = 0;
         }
     }
-    for (i = 0; i < 7; i++) {
-        if (TheMasks[i].character > -1) {
-            a = &ClrAnmMasks[TheMasks[i].character];
-            if (a->active != -1 && a->active != 2) {
-                a->active = 1;
+    Max = MaskCount;
+    for (i = 0; i != 7; i++) {
+        c = TheMasks[i].character;
+        if (c > -1) {
+            if (ClrAnmMasks[c].active != -1 && ClrAnmMasks[c].active != 2) {
+                ClrAnmMasks[c].active = 1;
             }
-            if (Count <= MaskCount) {
-                if (Count < 3 || MaskHistory[Count - 1] != TheMasks[0].character) {
-                    f = (float)Pos;
-                } else {
+            if (Max >= Count) {
+                if (Count > 2 && MaskHistory[Count - 1] == TheMasks[0].character) {
                     f = (float)Pos - (float)Count;
+                } else {
+                    f = (float)Pos;
                 }
-                a->DestOffset = f;
+                ClrAnmMasks[c].DestOffset = f;
             }
             Pos++;
         }
@@ -1795,18 +1797,18 @@ void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
     for (i = 0; i < 7; i++) {
         MaskHistory[i] = TheMasks[i].character;
         if (ClrAnmMasks[i].active == -1) {
-            if (1.0f <= ClrAnmMasks[i].timer) {
-                ClrAnmMasks[i].timer = 1.0f;
-            } else {
+            if (ClrAnmMasks[i].timer < 1.0f) {
                 ClrAnmMasks[i].timer = FRAMETIME + ClrAnmMasks[i].timer;
+            } else {
+                ClrAnmMasks[i].timer = 1.0f;
             }
         }
         if (ClrAnmMasks[i].active == 2) {
-            if (1.0f <= ClrAnmMasks[i].timer) {
+            if (ClrAnmMasks[i].timer < 1.0f) {
+                ClrAnmMasks[i].timer = FRAMETIME + ClrAnmMasks[i].timer;
+            } else {
                 ClrAnmMasks[i].timer = 0.0f;
                 ClrAnmMasks[i].active = 1;
-            } else {
-                ClrAnmMasks[i].timer = FRAMETIME + ClrAnmMasks[i].timer;
             }
         }
     }
