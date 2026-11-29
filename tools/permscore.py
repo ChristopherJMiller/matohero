@@ -135,6 +135,25 @@ def load_compare():
     return _compare
 
 
+_csv = None
+
+
+def _csv_sizes():
+    """{address: size} of the original's functions from ghidra/export/functions.csv."""
+    global _csv
+    if _csv is None:
+        _csv = {}
+        path = ROOT / "ghidra" / "export" / "functions.csv"
+        if path.exists():
+            for line in path.read_text().splitlines()[1:]:
+                parts = line.split(",")
+                try:
+                    _csv[int(parts[0], 16)] = int(parts[1])
+                except (ValueError, IndexError):
+                    pass
+    return _csv
+
+
 class Scorer:
     def __init__(self, addr, symbol_names=()):
         """addr: the original's address. symbol_names: extra object symbol names to try."""
@@ -168,6 +187,7 @@ class Scorer:
         self.fake = {}
         self.known_values = set()
         self.baseline_ok = None
+        self.full_size = _csv_sizes().get(addr)
 
     # ---- linking by hand
     def _recomp_asm_of(self, obj, check=False):
@@ -226,7 +246,7 @@ class Scorer:
         return self.baseline_ok
 
     def score_obj(self, obj_path):
-        """(ratio, effective match flag, fraction of lines equal in place), or None when the function isn't in the object."""
+        """(ratio, effective match flag, fraction of lines equal in place, ratio against the original's full extent), or None when the function isn't in the object."""
         obj = Obj(obj_path)
         got = self._recomp_asm_of(obj)
         if got is None:
@@ -261,4 +281,22 @@ class Scorer:
         ratio = diff.ratio()
         eff = ratio == 1.0 or bool(find_effective_match(diff.get_opcodes(), a, b))
         same = sum(1 for x, y in zip(a, b) if x == y) / max(len(a), len(b), 1)
-        return ratio, eff, same
+        return ratio, eff, same, self._full_ratio(recomp_c, ratio, orig_size)
+
+    def _full_ratio(self, recomp_c, ratio, orig_size):
+        """For the search's ranking only: the ratio against the original's whole extent
+        (functions.csv), not just as many bytes as ours has. reccmp cuts the original to our
+        length, so a shorter variant loses the original's tail from the comparison and a
+        length difference costs twice; this one doesn't. Equal to `ratio` when the extents
+        agree or the match is exact."""
+        full = self.full_size
+        if ratio == 1.0 or not full or full == orig_size:
+            return ratio
+        find_effective_match, assert_fixup, has_asserts, Seq = self._fx
+        fc = self.fc
+        orig_c = fc.orig_sanitize.parse_asm(fc.orig_bin.read(self.addr, full), self.addr)
+        if has_asserts(fc.orig_bin):
+            assert_fixup(orig_c)
+        a = [x[1] for x in orig_c]
+        b = [x[1] for x in recomp_c]
+        return Seq(a, b, []).ratio()

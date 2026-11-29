@@ -110,11 +110,13 @@ class Searcher:
         self.seen = {}  # body -> (sort key or None, ratio, effective)
         self.gens = permmoves.generators(func.is_c, func.signature)
         self.cache = {}
+        self.origin = {}  # body -> the moves (names) that led to it from the start
 
     @staticmethod
     def keyof(res):
-        ratio, eff, same = res
-        return (eff, round(ratio, 6), same)
+        ratio, eff, same, full = res
+        # the full-extent ratio ranks (a shorter variant isn't flattered); ratio is reccmp's own
+        return (eff, round(full, 6), round(ratio, 6), same)
 
     def evaluate_many(self, bodies, deadline=None):
         f = self.f
@@ -156,7 +158,9 @@ class Searcher:
                 break
             # pick a move kind first, so rare kinds get tried as often as the common flips
             kind = rng.choice(sorted({k for k, _ in ns}))
-            body = rng.choice([b for k, b in ns if k == kind])
+            new = rng.choice([b for k, b in ns if k == kind])
+            self.origin.setdefault(new, self.origin.get(body, ()) + (kind,))
+            body = new
         return body
 
     def run(self, seconds, budget, seed):
@@ -169,6 +173,7 @@ class Searcher:
             print(f"{f.name} @ {f.addr:#x}: the unmodified source didn't compile or the function isn't in the object")
             return base, body, base, 0
         best, best_val = body, base
+        rep, rep_val = body, base  # best by what reccmp reports (the search ranks by full extent)
         cur, cur_val = body, base
         print(f"{f.name} @ {f.addr:#x}: baseline {base[1]:.4f}{' (effective)' if base[2] and base[1] < 1 else ''}; "
               f"{len(self.neighbours(body))} moves from the start", flush=True)
@@ -189,6 +194,9 @@ class Searcher:
             empty = 0
             vals = self.evaluate_many(batch, deadline)
             ok = [(v, b) for v, b in zip(vals, batch) if v[0] is not None]
+            for v, b in ok:
+                if (v[2], v[1]) > (rep_val[2], rep_val[1]):
+                    rep, rep_val = b, v
             if not ok:
                 stale += 1
             else:
@@ -196,8 +204,8 @@ class Searcher:
                 if v[0] > best_val[0]:
                     best, best_val = b, v
                     stale = 0
-                    print(f"  {v[1]:.4f}{' effective' if v[2] and v[1] < 1 else ''} after {len(self.seen)} variants",
-                          flush=True)
+                    print(f"  {v[1]:.4f}{' effective' if v[2] and v[1] < 1 else ''} (rank {v[0][1]:.4f}) after "
+                          f"{len(self.seen)} variants; moves {'+'.join(self.origin.get(b, ())) or '-'}", flush=True)
                 else:
                     stale += 1
                 if v[0] >= cur_val[0]:
@@ -208,8 +216,10 @@ class Searcher:
                 if cur_val[0] is None:
                     cur, cur_val = best, best_val
                 stale = 0
-        print(f"best {best_val[1]:.4f} after {len(self.seen)} variants (baseline {base[1]:.4f})", flush=True)
-        return base, best, best_val, len(self.seen)
+        print(f"best {rep_val[1]:.4f} after {len(self.seen)} variants (baseline {base[1]:.4f}); "
+              f"moves {'+'.join(self.origin.get(rep, ())) or '-'}", flush=True)
+        self.best_moves = self.origin.get(rep, ())
+        return base, rep, rep_val, len(self.seen)
 
 
 def markers_attached(body):
@@ -237,7 +247,9 @@ def make_scorer(func):
 def search_one(func, seconds, budget, seed):
     tmp = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="permute-"))
     try:
-        return Searcher(func, make_scorer(func), tmp).run(seconds, budget, seed)
+        sr = Searcher(func, make_scorer(func), tmp)
+        res = sr.run(seconds, budget, seed)
+        return res + (getattr(sr, "best_moves", ()),)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -263,7 +275,7 @@ def batch(list_file, minutes, seed):
             # to compile is skipped, not the end of the batch.
             try:
                 func = find_function(a)
-                base, best_body, best_val, n = search_one(func, minutes * 60, 10**9, seed + k)
+                base, best_body, best_val, n, moves = search_one(func, minutes * 60, 10**9, seed + k)
             except (SystemExit, Exception) as err:
                 fh.write(f"{a} skipped: {err}\n")
                 fh.flush()
@@ -271,7 +283,8 @@ def batch(list_file, minutes, seed):
             path = bestdir / f"{func.addr:#x}.txt"
             path.write_text(best_body)
             show_diff(func.body, best_body)
-            fh.write(f"{func.addr:#x} {func.name} {base[1]:.4f} {best_val[1]:.4f} {path.relative_to(ROOT)} ({n} variants)\n")
+            fh.write(f"{func.addr:#x} {func.name} {base[1]:.4f} {best_val[1]:.4f} {path.relative_to(ROOT)} ({n} variants)"
+                     f" moves {'+'.join(moves) or '-'}\n")
             fh.flush()
     print(f"results in {out.relative_to(ROOT)}")
 
@@ -310,7 +323,7 @@ def main():
                   + ("  (doesn't compile)" if v[0] is None else ""))
         return 0
 
-    base, best_body, best_val, n = search_one(func, args.time, args.budget, args.seed)
+    base, best_body, best_val, n, _moves = search_one(func, args.time, args.budget, args.seed)
     if best_body != func.body:
         show_diff(func.body, best_body)
     if args.apply and best_body != func.body:

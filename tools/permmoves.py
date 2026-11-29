@@ -615,6 +615,575 @@ def early_return(body, signature=""):
     return out
 
 
+# ---------------------------------------------------------------- shared helpers (moves below)
+
+ASSIGN_OP = re.compile(r"(?<![=!<>])(?:<<|>>|[-+*/%&|^])?=(?!=)")
+LOOP_OR_LABEL = re.compile(r"\b(?:for|while|do|goto)\b|^\s*(?:case\b|default\s*:|\w+\s*:(?!:))")
+BARE = re.compile(r"(?:[A-Za-z_]\w*\s+)*[A-Za-z_]\w*")
+READ_EXPR = re.compile(r"[A-Za-z_]\w*(?:(?:->|\.)\w+|\[\w+\])+")
+# types a cached local may have without a narrowing conversion against the field read
+CACHE_TYPES = {"int", "float", "double", "unsigned", "signed", "long", "u32", "s32", "f32", "f64",
+               "uint", "UINT", "DWORD", "size_t", "float32", "u64", "s64"}
+
+
+def stores_memory(mtext):
+    """True when the masked text may store to anything but a bare local name (a member,
+    an element, a dereference, ++/-- on one of those)."""
+    for mt in ASSIGN_OP.finditer(mtext):
+        lhs = re.split(r"[;{}(,]", mtext[:mt.start()])[-1].strip()
+        if not BARE.fullmatch(lhs):
+            return True
+    if re.search(r"(?:->\w+|\.\w+|\])\s*(?:\+\+|--)|(?:\+\+|--)\s*\*?\s*\w+\s*(?:->|\.|\[)|"
+                 r"(?:\+\+|--)\s*\*|\*\s*\w+\s*(?:\+\+|--)", mtext):
+        return True
+    return False
+
+
+def assigns_to(mtext, names):
+    for n in names:
+        if re.search(rf"(?<![\w.>]){re.escape(n)}\s*(?:<<|>>|[-+*/%&|^])?=(?!=)|"
+                     rf"(?:\+\+|--)\s*{re.escape(n)}\b|(?<![\w.>]){re.escape(n)}\s*(?:\+\+|--)|"
+                     rf"&\s*{re.escape(n)}\b", mtext):
+            return True
+    return False
+
+
+def _region_end(lines, i):
+    """Index (exclusive) where the block holding line i ends: the first non-blank line
+    indented less, or a case label."""
+    ind = indent_of(lines[i])
+    j = i + 1
+    while j < len(lines):
+        if lines[j].strip() and (indent_of(lines[j]) < ind or re.match(r"\s*(?:case\b|default\s*:)", lines[j])):
+            break
+        j += 1
+    return j
+
+
+def _idents(expr):
+    return {x for x in re.findall(r"(?<![\w.>])[A-Za-z_]\w*", mask(expr))} - KEYWORDS - SCALARS
+
+
+def _cache_type_ok(d):
+    if "static" in d["text"] or d["arr"]:
+        return False
+    if d["stars"].strip():
+        return True
+    return all(w in CACHE_TYPES or w == "const" for w in d["type"].split())
+
+
+def _is_atomic(e):
+    em = mask(e.strip())
+    return re.fullmatch(TERM, em) is not None or (em.startswith("(") and match_close(em, 0) == len(em) - 1)
+
+
+# ---------------------------------------------------------------- cached read <-> re-read
+
+def cache_reads(body):
+    """`T v = p->a->b;` (or `v = p->a;`) then later reads of the same `p->a->b` in the same
+    straight-line run use `v` instead (all of them, or one). Nothing between may store to
+    memory, call, assign v or a name in the expression, or loop/jump back."""
+    lines, ds = _decls(body)
+    ml = mask(body).split("\n")
+    names_declared = {d["name"]: d for d in ds if d}
+    out = []
+    for i, line in enumerate(lines):
+        d = ds[i]
+        if d:
+            v, init, d_ = d["name"], d["init"], d
+        else:
+            mt = re.match(r"^\s+([A-Za-z_]\w*) = ([^;=]+);\s*$", ml[i])
+            if not mt or mt.group(1) not in names_declared:
+                continue
+            v, init, d_ = mt.group(1), line[mt.start(2):mt.end(2)], names_declared[mt.group(1)]
+        if init is None or not READ_EXPR.fullmatch(init.strip()) or not _cache_type_ok(d_):
+            continue
+        expr = init.strip()
+        names = _idents(expr) | {v}
+        pat = re.compile(rf"(?<![\w.>&]){re.escape(expr)}(?![\w])")
+        end = _region_end(lines, i)
+        occ = []  # (line index, start, end) in the masked line
+        for k in range(i + 1, end):
+            m = ml[k]
+            if LOOP_OR_LABEL.search(m) or has_unsafe_call(m) or assigns_to(m, names):
+                break
+            for mt in pat.finditer(m):
+                nxt = m[mt.end():].lstrip()
+                if re.match(r"(?:<<|>>|[-+*/%&|^])?=(?!=)|\+\+|--", nxt) or m[:mt.start()].rstrip().endswith(("++", "--", "sizeof")):
+                    continue
+                occ.append((k, mt.start(), mt.end()))
+            if stores_memory(m):
+                break
+        if not occ:
+            continue
+
+        def apply(sel):
+            nl = list(lines)
+            for k in sorted({o[0] for o in sel}):
+                row = sorted([o for o in sel if o[0] == k], key=lambda o: -o[1])
+                t = nl[k]
+                for _, a, b in row:
+                    t = t[:a] + v + t[b:]
+                nl[k] = t
+            return "\n".join(nl)
+        out.append(apply(occ))
+        if len(occ) > 1:
+            out += [apply([o]) for o in occ]
+    return out
+
+
+def inline_locals(body):
+    """The reverse: `T v = <read>;` used later in the same straight-line run -> the read
+    itself in place of v (the declaration dropped when all uses are replaced)."""
+    lines, ds = _decls(body)
+    ml = mask(body).split("\n")
+    mbody = "\n".join(ml)
+    out = []
+    for i, d in enumerate(ds):
+        if not d or d["init"] is None or not _cache_type_ok(d) or not _is_atomic(d["init"]):
+            continue
+        v, expr = d["name"], d["init"].strip()
+        if sum(1 for dd in ds if dd and dd["name"] == v) != 1 or assigns_to("\n".join(x for k, x in enumerate(ml) if k != i), {v}):
+            continue
+        if has_unsafe_call(mask(expr)) or "=" in mask(expr):
+            continue
+        names = _idents(expr)
+        end = _region_end(lines, i)
+        uses_at = [k for k in range(len(lines)) if k != i and uses(v, ml[k])]
+        if not uses_at or min(uses_at) < i or max(uses_at) >= end:
+            continue
+        ok = True
+        for k in range(i + 1, max(uses_at) + 1):
+            m = ml[k]
+            if LOOP_OR_LABEL.search(m) or has_unsafe_call(m) or assigns_to(m, names) or (stores_memory(m) and k != max(uses_at)):
+                ok = False
+                break
+        if not ok or stores_memory(ml[max(uses_at)]) and False:
+            continue
+        use = re.compile(rf"(?<![\w.>]){re.escape(v)}\b")
+        rep = expr if re.fullmatch(TERM, mask(expr)) else f"({expr})"
+
+        def sub(k, only=None):
+            m = ml[k]
+            t = lines[k]
+            spans = [mt.span() for mt in use.finditer(m)]
+            if only is not None:
+                spans = [spans[only]]
+            for a, b in reversed(spans):
+                t = t[:a] + rep + t[b:]
+            return t
+        nl = list(lines)
+        for k in uses_at:
+            nl[k] = sub(k)
+        del nl[i]
+        out.append("\n".join(nl))
+        spans_all = [(k, n) for k in uses_at for n in range(len(use.findall(ml[k])))]
+        if len(spans_all) > 1:
+            for k, n in spans_all:
+                nl = list(lines)
+                nl[k] = sub(k, n)
+                out.append("\n".join(nl))
+    return out
+
+
+# ---------------------------------------------------------------- continue <-> nesting
+
+def _loops(m):
+    """(for/while keyword start, body open brace, body close brace) of braced for/while loops
+    (a `do { } while (c);` tail is skipped)."""
+    for mt in re.finditer(r"\b(?:for|while)\s*\(", m):
+        po = mt.end() - 1
+        pc = match_close(m, po)
+        if pc < 0:
+            continue
+        rest = m[pc + 1:].lstrip()
+        if not rest.startswith("{"):
+            continue
+        bo = pc + 1 + (len(m[pc + 1:]) - len(rest))
+        bc = match_close(m, bo)
+        if bc < 0:
+            continue
+        yield mt.start(), po, pc, bo, bc
+
+
+def _depth_between(m, a, b):
+    d = 0
+    for c in m[a:b]:
+        d += (c == "{") - (c == "}")
+    return d
+
+
+def _has_decl(lines, ml):
+    return any(decl_of(l, x) for l, x in zip(lines, ml))
+
+
+def continue_nesting(body):
+    """At a loop body's end `if (c) { A }` <-> `if (!c) { continue; } A`."""
+    m = mask(body)
+    out = []
+    for kw, po, pc, bo, bc in _loops(m):
+        # forward
+        for start, (c0, c1), s1, s2 in _ifs(body, m):
+            if s2 is not None or body[s1[0]] != "{" or not (bo < start and s1[1] <= bc):
+                continue
+            if m[s1[1]:bc].strip() or _depth_between(m, bo + 1, start) != 0:
+                continue
+            ls = body.rfind("\n", 0, start) + 1
+            if body[ls:start].strip():
+                continue
+            ind = len(body[ls:start])
+            inner = body[s1[0] + 1:s1[1] - 1].strip("\n").rstrip()
+            ilines = inner.split("\n")
+            if not inner.strip() or any(l.strip() and indent_of(l) < ind + 4 for l in ilines):
+                continue
+            if _has_decl(ilines, mask(inner).split("\n")):
+                continue
+            ded = "\n".join(l[4:] if l.strip() else l for l in ilines)
+            pad = " " * ind
+            cond = negate(body[c0:c1])
+            out.append(body[:start] + f"if ({cond}) {{\n{pad}    continue;\n{pad}}}\n" + ded + "\n" + body[s1[1]:].lstrip(" ").lstrip("\n") if False else
+                       body[:start] + f"if ({cond}) {{\n{pad}    continue;\n{pad}}}\n{ded}" + body[s1[1]:])
+        # backward: `if (c) continue;` at the body's top level, the rest of the body nested
+        lines = body[bo + 1:bc].split("\n")
+        base = body.count("\n", 0, bo + 1)
+        ml = m[bo + 1:bc].split("\n")
+        for i, line in enumerate(lines):
+            mt = re.match(r"^(\s+)if \((.*)\) (?:\{\s*continue;\s*\}|continue;)\s*$", line)
+            if mt:
+                rest = lines[i + 1:]
+                skip = i + 1
+            else:
+                mt = re.match(r"^(\s+)if \((.*)\) \{\s*$", line)
+                if not mt or i + 2 >= len(lines) or lines[i + 1].strip() != "continue;" or lines[i + 2].strip() != "}":
+                    continue
+                rest = lines[i + 3:]
+                skip = i + 3
+            ind = len(mt.group(1))
+            if _depth_between(m, bo + 1, bo + 1 + sum(len(x) + 1 for x in lines[:i])) != 0:
+                continue
+            tail = rest[:-1] if rest and not rest[-1].strip() else rest  # last line is the one before the '}'
+            while tail and not tail[-1].strip():
+                tail.pop()
+            if not tail or any(l.strip() and indent_of(l) != ind and indent_of(l) < ind for l in tail):
+                continue
+            if _has_decl(tail, mask("\n".join(tail)).split("\n")) or any(re.match(r"^\s*(?:case\b|default\b)", l) for l in tail):
+                continue
+            cond = negate(mt.group(2))
+            new = lines[:i] + [f"{mt.group(1)}if ({cond}) {{"] + [("    " + l) if l.strip() else l for l in tail] + [f"{mt.group(1)}}}"]
+            new += rest[len(tail):]
+            out.append(body[:bo + 1] + "\n".join(new) + body[bc:])
+    return out
+
+
+def _simple_value(e):
+    em = mask(e.strip())
+    return bool(em) and not has_unsafe_call(em) and "=" not in em.replace("==", "")
+
+
+def early_return_value(body, signature=""):
+    """Non-void functions: `if (c) { A } return X;` <-> `if (!c) { return X; } A return X;`
+    with X a plain value (no calls or assignments)."""
+    if _is_void(signature):
+        return []
+    out = []
+    m = mask(body)
+    lines = body.split("\n")
+    # forward: the tail is `if (c) { A }` + `return X;`
+    for start, (c0, c1), s1, s2 in _ifs(body, m):
+        if s2 is not None or body[s1[0]] != "{":
+            continue
+        mt = re.fullmatch(r"\s*return\s+([^;]+);\s*", m[s1[1]:])
+        if not mt or not _simple_value(body[s1[1] + mt.start(1):s1[1] + mt.end(1)]):
+            continue
+        ls = body.rfind("\n", 0, start) + 1
+        if len(body[ls:start]) != 4 or body[ls:start].strip():
+            continue
+        inner = body[s1[0] + 1:s1[1] - 1].strip("\n").rstrip()
+        ilines = inner.split("\n")
+        if not inner.strip() or any(l.strip() and indent_of(l) < 8 for l in ilines):
+            continue
+        if _has_decl(ilines, mask(inner).split("\n")) or re.search(r"\breturn\b", mask(inner)):
+            continue
+        x = body[s1[1] + mt.start(1):s1[1] + mt.end(1)].strip()
+        ded = "\n".join(l[4:] if l.strip() else l for l in ilines)
+        cond = negate(body[c0:c1])
+        out.append(body[:start] + f"if ({cond}) {{\n        return {x};\n    }}\n{ded}\n    return {x};\n")
+    # backward: `if (c) return X;` at the top level, the rest ends with the same `return X;`
+    ml = m.split("\n")
+    for i, line in enumerate(lines):
+        mt = re.match(r"^    if \((.*)\) (?:\{\s*return ([^;]+);\s*\}|return ([^;]+);)\s*$", line)
+        if mt:
+            x = (mt.group(2) or mt.group(3)).strip()
+            rest, skip = lines[i + 1:], i + 1
+        else:
+            mt = re.match(r"^    if \((.*)\) \{\s*$", line)
+            if not mt or i + 2 >= len(lines) or lines[i + 2] != "    }":
+                continue
+            r = re.fullmatch(r"\s+return ([^;]+);", lines[i + 1])
+            if not r:
+                continue
+            x, rest = r.group(1).strip(), lines[i + 3:]
+        if not _simple_value(x):
+            continue
+        rest = list(rest)
+        while rest and not rest[-1].strip():
+            rest.pop()
+        if len(rest) < 2 or rest[-1] != f"    return {x};" or any(l.strip() and not l.startswith("    ") for l in rest):
+            continue
+        core = rest[:-1]
+        if any(re.match(r"^    (case|default|\w+:)\b", l) for l in core) or _has_decl(core, mask("\n".join(core)).split("\n")):
+            continue
+        # only when the tail is the whole remainder
+        cond = negate(mt.group(1))
+        new = lines[:i] + [f"    if ({cond}) {{"] + [("    " + l) if l.strip() else l for l in core] + ["    }", f"    return {x};"]
+        out.append("\n".join(new) + "\n")
+    return out
+
+
+# ---------------------------------------------------------------- loop forms
+
+def _stmt_prev_ok(m, start):
+    prev = m[:start].rstrip()
+    return prev == "" or prev[-1] in ";{}"
+
+
+def for_while(body):
+    """`for (init; c; step) { B }` <-> `init; while (c) { B step; }` (no `continue` in B)."""
+    m = mask(body)
+    out = []
+    # for -> while
+    for mt in re.finditer(r"\bfor\s*\(", m):
+        po = mt.end() - 1
+        pc = match_close(m, po)
+        if pc < 0 or not m[pc + 1:].lstrip().startswith("{") or not _stmt_prev_ok(m, mt.start()):
+            continue
+        bo = pc + 1 + (len(m[pc + 1:]) - len(m[pc + 1:].lstrip()))
+        bc = match_close(m, bo)
+        if bc < 0 or re.search(r"\bcontinue\b", m[bo:bc]):
+            continue
+        parts = m[po + 1:pc].split(";")
+        if len(parts) != 3 or any(x in m[po + 1:pc] for x in ("(", "{")) and top_level(m[po + 1:pc], m[po + 1:pc], ";") != [m[po + 1:pc].find(";"), m[po + 1:pc].rfind(";")]:
+            continue
+        a = len(parts[0]) + po + 1
+        b = a + 1 + len(parts[1])
+        init, cond, step = body[po + 1:a].strip(), body[a + 1:b].strip(), body[b + 1:pc].strip()
+        if not cond or decl_of("    " + init + ";", "    " + mask(init) + ";") or re.match(r"(?:const\s+)?(?:unsigned\s+)?\w+\s+\**\w+\s*=", mask(init)):
+            continue
+        ls = body.rfind("\n", 0, mt.start()) + 1
+        if body[ls:mt.start()].strip():
+            continue
+        pad = body[ls:mt.start()]
+        inner = body[bo + 1:bc].rstrip()
+        new = (f"{init};\n{pad}" if init else "") + f"while ({cond}) {{" + inner + (f"\n{pad}    {step};" if step else "") + f"\n{pad}}}"
+        out.append(body[:mt.start()] + new + body[bc + 1:])
+    # while -> for: `x = e;` directly before, `x++;`-like last statement
+    for kw, po, pc, bo, bc in _loops(m):
+        if m[kw:kw + 5] != "while" or re.search(r"\bcontinue\b", m[bo:bc]):
+            continue
+        ls = body.rfind("\n", 0, kw) + 1
+        if body[ls:kw].strip() or ls == 0:
+            continue
+        pls = body.rfind("\n", 0, ls - 1) + 1
+        prev = body[pls:ls - 1]
+        pm = re.fullmatch(rf"\s*({LV}) = [^;]+;\s*", mask(prev))
+        if not pm or indent_of(prev) != indent_of(body[ls:kw] + "x"):
+            continue
+        lv = pm.group(1)
+        inner = body[bo + 1:bc].rstrip()
+        last = inner.rsplit("\n", 1)
+        if len(last) != 2:
+            continue
+        sm = re.fullmatch(rf"\s*(?:{re.escape(lv)}\s*(?:\+\+|--|[-+*]=\s*[^;]+)|(?:\+\+|--){re.escape(lv)}|{re.escape(lv)} = {re.escape(lv)} [-+*] [^;]+);", mask(last[1]))
+        if not sm:
+            continue
+        step = last[1].strip().rstrip(";")
+        cond = body[po + 1:pc].strip()
+        pad = body[ls:kw]
+        new = f"{pad}for ({prev.strip().rstrip(';')}; {cond}; {step}) {{{last[0]}\n{pad}}}"
+        out.append(body[:pls] + new + body[bc + 1:])
+    return out
+
+
+def while_do(body):
+    """`while (c) { B }` <-> `if (c) { do { B } while (c); }`."""
+    m = mask(body)
+    out = []
+    for kw, po, pc, bo, bc in _loops(m):
+        if m[kw:kw + 5] != "while":
+            continue
+        if not _stmt_prev_ok(m, kw):
+            continue
+        ls = body.rfind("\n", 0, kw) + 1
+        if body[ls:kw].strip():
+            continue
+        pad = body[ls:kw]
+        cond = body[po + 1:pc].strip()
+        inner = body[bo + 1:bc].strip("\n").rstrip()
+        ind = "\n".join(("    " + l) if l.strip() else l for l in inner.split("\n"))
+        out.append(body[:kw] + f"if ({cond}) {{\n{pad}    do {{\n{ind}\n{pad}    }} while ({cond});\n{pad}}}" + body[bc + 1:])
+    for start, (c0, c1), s1, s2 in _ifs(body, m):
+        if s2 is not None or body[s1[0]] != "{":
+            continue
+        inner = m[s1[0] + 1:s1[1] - 1]
+        mt = re.fullmatch(r"\s*do\s*\{", inner[:len(inner) - len(inner.lstrip()) + 0] + inner.lstrip()[:inner.lstrip().find("{") + 1]) if inner.strip().startswith("do") else None
+        if not mt:
+            continue
+        do_at = s1[0] + 1 + len(inner) - len(inner.lstrip())
+        bo = body.find("{", do_at)
+        bc = match_close(m, bo)
+        tail = re.fullmatch(r"\s*while\s*\((.*)\)\s*;\s*", m[bc + 1:s1[1] - 1], re.S)
+        if bc < 0 or not tail or body[bc + 1:s1[1] - 1].strip() != f"while ({body[c0:c1].strip()});":
+            continue
+        ls = body.rfind("\n", 0, start) + 1
+        pad = body[ls:start]
+        if body[ls:start].strip():
+            continue
+        blines = body[bo + 1:bc].strip("\n").rstrip().split("\n")
+        if any(l.strip() and indent_of(l) < len(pad) + 8 for l in blines):
+            continue
+        ded = "\n".join(l[4:] if l.strip() else l for l in blines)
+        out.append(body[:start] + f"while ({body[c0:c1].strip()}) {{\n{ded}\n{pad}}}" + body[s1[1]:])
+    return out
+
+
+# ---------------------------------------------------------------- chained assignment
+
+def chain_assign(body, signature=""):
+    """`a = b = e;` <-> `b = e; a = b;` (b a bare name, a any plain lvalue)."""
+    lines, ds = _decls(body)
+    ml = mask(body).split("\n")
+    out = []
+    for i, line in enumerate(lines):
+        if ds[i]:
+            continue
+        mt = re.fullmatch(rf"(\s+)({LV}) = ([A-Za-z_]\w*) = ([^;]+);\s*", ml[i])
+        if mt and not mt.group(2).startswith(("return", "else")) and mt.group(2) != mt.group(3):
+            e = line[mt.start(4):mt.end(4)].strip()
+            if not top_level(mask(e), mask(e), ","):
+                ind = mt.group(1)
+                out.append("\n".join(lines[:i] + [f"{ind}{mt.group(3)} = {e};", f"{ind}{mt.group(2)} = {mt.group(3)};"] + lines[i + 1:]))
+        if i + 1 < len(lines) and not ds[i + 1]:
+            a = re.fullmatch(r"(\s+)([A-Za-z_]\w*) = ([^;]+);\s*", ml[i])
+            b = re.fullmatch(rf"(\s+)({LV}) = ([A-Za-z_]\w*);\s*", ml[i + 1])
+            if a and b and a.group(1) == b.group(1) and a.group(2) == b.group(3) and a.group(2) != b.group(2) \
+                    and a.group(2) not in ("return", "else") and not top_level(ml[i][a.start(3):a.end(3)], ml[i][a.start(3):a.end(3)], ",") \
+                    and not uses(a.group(2), b.group(2)):
+                e = lines[i][a.start(3):a.end(3)].strip()
+                out.append("\n".join(lines[:i] + [f"{a.group(1)}{b.group(2)} = {a.group(2)} = {e};"] + lines[i + 2:]))
+    return out
+
+
+# ---------------------------------------------------------------- switch case order
+
+def _case_segments(body, m, sw_open):
+    """Split a switch block into segments (labels + statements), as (start, end) offsets at
+    line starts, or None when the layout isn't the simple one."""
+    close = match_close(m, sw_open)
+    if close < 0:
+        return None
+    inner_start = body.find("\n", sw_open) + 1
+    cl = body.rfind("\n", 0, close) + 1
+    if body[cl:close].strip() or cl < inner_start:
+        return None
+    starts, depth = [], 0
+    pos = inner_start
+    for line_end in [i for i, c in enumerate(m[inner_start:cl], inner_start) if c == "\n"] + [cl - 1]:
+        seg_line = m[pos:line_end + 1]
+        if depth == 0 and re.match(r"\s*(?:case\b[^:]*:|default\s*:)", seg_line):
+            if not starts or not _only_labels(m[starts[-1]:pos]):
+                starts.append(pos)
+        depth += _depth_between(m, pos, line_end + 1)
+        pos = line_end + 1
+    if not starts or m[inner_start:starts[0]].strip():
+        return None
+    return [(a, b) for a, b in zip(starts, starts[1:] + [cl])], inner_start, cl
+
+
+def _only_labels(text):
+    t = re.sub(r"(?:case\b[^:\n]*:|default\s*:)", "", text)
+    return not t.strip()
+
+
+def _terminated(seg):
+    """The segment's last top-level statement leaves the switch or the function."""
+    t = seg.rstrip()
+    mt = re.search(r"(?:^|[;{}:\n])\s*(break|continue|return\b[^;]*|goto\s+\w+)\s*;$", t)
+    return bool(mt) and _depth_between(t, 0, mt.start(1)) == 0
+
+
+def switch_order(body):
+    """Swap two adjacent case blocks that end in break/return (the one before them also
+    ending so, or first), or reverse the whole run."""
+    m = mask(body)
+    out = []
+    for mt in re.finditer(r"\bswitch\s*\(", m):
+        pc = match_close(m, mt.end() - 1)
+        if pc < 0 or not m[pc + 1:].lstrip().startswith("{"):
+            continue
+        so = pc + 1 + (len(m[pc + 1:]) - len(m[pc + 1:].lstrip()))
+        r = _case_segments(body, m, so)
+        if not r:
+            continue
+        segs, i0, cl = r
+        texts = [body[a:b] for a, b in segs]
+        mtexts = [m[a:b] for a, b in segs]
+        if any(not t.endswith("\n") for t in texts) or any(_has_decl(t.split("\n"), mt_.split("\n")) for t, mt_ in zip(texts, mtexts)):
+            continue
+        term = [_terminated(x) for x in mtexts]
+        head = body[:i0]
+        tail = body[cl:]
+
+        def build(order):
+            return head + "".join(texts[k] for k in order) + tail
+        n = len(segs)
+        for k in range(n - 1):
+            if term[k] and term[k + 1] and (k == 0 or term[k - 1]):
+                order = list(range(n))
+                order[k], order[k + 1] = order[k + 1], order[k]
+                out.append(build(order))
+        # reversed run: everything before the last unterminated segment (or all terminated)
+        last = n if all(term) else n - 1
+        if last >= 2 and all(term[:last]) and (last == n or not term[-1]):
+            order = list(range(last))[::-1] + list(range(last, n))
+            out.append(build(order))
+    return out
+
+
+# ---------------------------------------------------------------- bracketing of a + chain
+
+def bracket_sums(body):
+    """`a + b + c` -> `a + (b + c)` / `a + (b + c) + d` (a run of two or more terms bracketed,
+    not the leading run, which is what the parse does anyway), and back."""
+    m = mask(body)
+    out = []
+    for mt in SUM.finditer(m):
+        s, e = mt.span()
+        before = m[:s].rstrip()
+        after = m[e:].lstrip()
+        if before and not before.endswith(("=", "(", "return", ",", "+=", "?", ":")) or before.endswith(("==", "<=", ">=", "!=")):
+            continue
+        if after and not after.startswith((";", ")", ",", "?", ":")):
+            continue
+        text = body[s:e]
+        terms = text.split(" + ")
+        n = len(terms)
+        if n < 3:
+            continue
+        for i in range(1, n - 1):
+            for j in range(i + 2, n + 1):
+                t = terms[:i] + ["(" + " + ".join(terms[i:j]) + ")"] + terms[j:]
+                out.append(body[:s] + " + ".join(t) + body[e:])
+    # un-bracket: `x + (a + b ...)` where the group is a bare sum
+    for mt in re.finditer(rf"\+ \(((?:{CHAIN_TERM})(?: \+ (?:{CHAIN_TERM}))+)\)", m):
+        after = m[mt.end():].lstrip()
+        if after and not after.startswith((";", ")", ",", "+", "?", ":")):
+            continue
+        if after.startswith("+") and not after.startswith("+ "):
+            continue
+        out.append(body[:mt.start()] + "+ " + body[mt.start(1):mt.end(1)] + body[mt.end():])
+    return out
+
+
 def generators(is_c, signature=""):
     return [
         ("flip-product", flip_products),
@@ -629,4 +1198,13 @@ def generators(is_c, signature=""):
         ("compound-assign", lambda b: compound_assign(b, signature)),
         ("reorder-sum", reorder_sums),
         ("early-return", lambda b: early_return(b, signature)),
+        ("cache-read", cache_reads),
+        ("inline-local", inline_locals),
+        ("continue-nesting", continue_nesting),
+        ("early-return-value", lambda b: early_return_value(b, signature)),
+        ("for-while", for_while),
+        ("while-do", while_do),
+        ("chain-assign", lambda b: chain_assign(b, signature)),
+        ("switch-order", switch_order),
+        ("bracket-sum", bracket_sums),
     ]
