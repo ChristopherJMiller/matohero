@@ -6168,8 +6168,9 @@ GAMEACT(RoodakaMove) {
             // STRING: BIONICLE 0x5cc344
             c = NuStrIStr(params[i], "spline=");
             if (c != NULL) {
+                char *nm;
                 // STRING: BIONICLE 0x5cc404
-                char *nm = c + NuStrLen("spline") + 1;
+                nm = c + NuStrLen("spline") + 1;
                 ((GameAI *)DAT_0064dc80)->GetAllSplinePaths(nm, (BIOSPLINE **)&processor->action_data3, 1);
             } else {
                 // STRING: BIONICLE 0x5cc3f8
@@ -6179,7 +6180,7 @@ GAMEACT(RoodakaMove) {
                 } else {
                     // STRING: BIONICLE 0x5cc3ec
                     c = NuStrIStr(params[i], "jumptime");
-                    if (c != NULL) {
+                    if (NULL != c) {
                         fJumpTime = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("jumptime") + 1);
                     } else {
                         // STRING: BIONICLE 0x5cc3e4
@@ -6207,7 +6208,7 @@ GAMEACT(RoodakaMove) {
             }
         }
     }
-    if (SPLINE == NULL) {
+    if (NULL == SPLINE) {
         return 0;
     }
     fSplineSize = (float)SPLINE->NumPoints;
@@ -6279,7 +6280,8 @@ GAMEACT(RoodakaMove) {
         }
         VuVec vTargetPos;
         FindBestSplinePoint(SPLINE, fSplinePos, &vTargetPos, 0);
-        NUVEC *pm = &ai->movep;
+        NUVEC *pm;
+        pm = &ai->movep;
         pm->x = vTargetPos.x;
         pm->y = vTargetPos.y;
         pm->z = vTargetPos.z;
@@ -6355,7 +6357,7 @@ GAMEACT(RoodakaMove) {
         } else {
             vMove = NULL;
         }
-        if (vMove != NULL) {
+        if (NULL != vMove) {
             AIMoveInstruction(ai, (NUVEC *)vMove, 0.0f, NULL, 1, 0.0f);
             cr->CPad.strafe = 1;
         }

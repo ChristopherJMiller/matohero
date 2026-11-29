@@ -143,7 +143,7 @@ class Searcher:
             res = []
             for name, g in self.gens:
                 try:
-                    res += [(name, b) for b in g(body) if b != body]
+                    res += [(name, b) for b in g(body) if b != body and markers_attached(b)]
                 except Exception as e:  # a move bug must not end a long run
                     print(f"  (move {name} failed: {e})")
             self.cache[body] = res
@@ -210,6 +210,18 @@ class Searcher:
                 stale = 0
         print(f"best {best_val[1]:.4f} after {len(self.seen)} variants (baseline {base[1]:.4f})", flush=True)
         return base, best, best_val, len(self.seen)
+
+
+def markers_attached(body):
+    """True when every `// STRING:` marker is directly followed by a line with a string
+    literal: reccmp drops the whole function from the report when a marker isn't (a split
+    declaration moved `Action_RoodakaMove`'s literal off the marker's next line)."""
+    lines = body.split("\n")
+    for i, line in enumerate(lines):
+        if "// STRING:" in line:
+            if i + 1 >= len(lines) or '"' not in lines[i + 1]:
+                return False
+    return True
 
 
 def make_scorer(func):

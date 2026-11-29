@@ -2797,9 +2797,9 @@ extern "C" float PcInput_GetMouseDeltaY(void);
 
 // FUNCTION: BIONICLE 0x44be00
 void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
+    unsigned int Old;
     float DPad[4];
     float Sens;
-    unsigned int Old;
     int Temp;
     NUFILE Handle;
 
@@ -2810,8 +2810,8 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
         GamePad->AnyButtonPressed = 0;
         GamePad->CrouchAim = 0;
         GamePad->SpecialAbilityDB = 0;
-        GamePad->BringOnHud = 0;
         GamePad->Strafe = 0.0f;
+        GamePad->BringOnHud = 0;
         GamePad->Turn = 0.0f;
         GamePad->Move = 0.0f;
         GamePad->FreeLookX = 0.0f;
@@ -2878,8 +2878,8 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
         GamePad->ActivateGoldMode = Pad[0]->paddata_db >> 7;
         GamePad->SpecialAbility = Pad[0]->paddata >> 5;
         GamePad->SpecialAbilityDB = Pad[0]->paddata_db >> 5;
-        GamePad->AlterZoom = 0;
         GamePad->DebugRun = GameDebug.DisableRenderThings != 0 && (Pad[0]->paddata & 0x4000) != 0 && !(DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0);
+        GamePad->AlterZoom = 0;
         GamePad->MenuActivate = Pad[0]->paddata_db >> 6;
         GamePad->MenuCancel = Pad[0]->paddata_db >> 4;
         GamePad->MenuCheat = (Pad[0]->paddata_db & 0x80) != 0 && (Pad[0]->paddata & 0x20) != 0;
@@ -2887,8 +2887,8 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
         GamePad->MenuRightNoDB = (Pad[0]->paddata & 0x2000) != 0 || DPad[0] > 0.0f;
         GamePad->MenuUp = (Pad[0]->paddata_db & 0x1000) != 0 || (DPad[1] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[1]);
         GamePad->MenuDown = (Pad[0]->paddata_db & 0x4000) != 0 || (DPad[1] > MenuStickThreshold && OldDPad[1] <= MenuStickThreshold);
-        GamePad->MenuRight = (Pad[0]->paddata_db & 0x2000) != 0 || (DPad[0] > MenuStickThreshold && OldDPad[0] <= MenuStickThreshold) || (Pad[0]->paddata_db & 0x400) != 0;
         GamePad->MenuLeft = (Pad[0]->paddata_db & 0x8000) != 0 || (DPad[0] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[0]) || (Pad[0]->paddata_db & 0x200) != 0;
+        GamePad->MenuRight = (Pad[0]->paddata_db & 0x2000) != 0 || (DPad[0] > MenuStickThreshold && OldDPad[0] <= MenuStickThreshold) || (Pad[0]->paddata_db & 0x400) != 0;
         GamePad->BringOnHud = Pad[0]->paddata_db >> 8;
         OldDPad[0] = DPad[0];
         OldDPad[1] = DPad[1];

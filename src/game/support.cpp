@@ -177,21 +177,21 @@ void TidyMtx(VuMtx *Mtx) {
 
 // FUNCTION: BIONICLE 0x4a1ae0
 int InsideSpline(BIOSPLINE *Spline, VuVec *Pos) {
+    float KVal;
     VuVec *Pnts;
     int Count;
     float PosX;
     float PosZ;
-    float KVal;
-    float IntersectZ;
     int j;
 
     if (Spline == NULL || !InsideBox(Pos, &Spline->Min, &Spline->Max)) {
         return 0;
     }
     PosX = Pos->x;
-    PosZ = Pos->z;
     Pnts = Spline->Points;
+    PosZ = Pos->z;
     Count = 0;
+    float IntersectZ;
     for (j = 0; j < Spline->NumPoints - 1; j++, Pnts++) {
         if ((Pnts[0].x < PosX && Pnts[1].x >= PosX) || (Pnts[0].x > PosX && Pnts[1].x <= PosX)) {
             if (Pnts[0].z >= PosZ && Pnts[1].z >= PosZ) {

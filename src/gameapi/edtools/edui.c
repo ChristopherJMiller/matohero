@@ -1330,8 +1330,8 @@ static int eduicbRenderTexturePick(EDUIMENU *menu, EDUIITEM *item, int x, int y,
     EDUIITEM_TEXTUREPICK *tp;
     int h;
     int yoff;
-    unsigned int col[2];
     float tx;
+    unsigned int col[2];
     float ty;
     float tw;
     float th;
@@ -1354,8 +1354,8 @@ static int eduicbRenderTexturePick(EDUIMENU *menu, EDUIITEM *item, int x, int y,
         oy[i] = (tp->y[i] - ty) / th;
         oy[i] = MIN(1.0f, MAX(0.0f, oy[i]));
     }
-    col[0] = 0x807f7f7f;
     col[1] = 0x807f7f7f;
+    col[0] = 0x807f7f7f;
     col[tp->which] = 0x80ffffff;
     NuRndrRectUV2di(x << 4, y << 3, w << 4, w << 3, tx, ty, tw + tx, th + ty, 0x80808080, tp->mtl);
     for (i = 0; i < 2; i++) {

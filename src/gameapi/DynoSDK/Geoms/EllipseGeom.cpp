@@ -13,10 +13,10 @@ EllipseGeom::EllipseGeom(float SphereRadius, float Yscale) {
     Transform = 0;
     SqrRadius = SphereRadius * SphereRadius;
     Smoothing = 0;
-    MyMaterial = 0;
     Type = ELLIPSE;
     Radius = SphereRadius;
     YScale = Yscale;
+    MyMaterial = 0;
 }
 
 // FUNCTION: BIONICLE 0x5aa880
@@ -38,6 +38,7 @@ void EllipseGeom::Render() {
 
 // FUNCTION: BIONICLE 0x5aa980
 bool EllipseGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
+    VuVec PminusC;
     float inv = 1.0f / YScale;
     VuVec Origin = R.Origin;
     VuVec Normal = R.Normal;
@@ -45,15 +46,15 @@ bool EllipseGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     Origin.y *= inv;
     Normal.y *= inv;
     SpherePos.y *= inv;
-    VuVec PminusC = Origin - SpherePos;
-    float c = Normal.z * PminusC.z + Normal.y * PminusC.y + Normal.x * PminusC.x;
+    PminusC = Origin - SpherePos;
+    float c = PminusC.x * Normal.x + Normal.z * PminusC.z + Normal.y * PminusC.y;
     float d = c * c - (PminusC.z * PminusC.z + PminusC.y * PminusC.y + PminusC.x * PminusC.x - SqrRadius);
     if (d < 0.0f) {
         return false;
     }
     d = (float)sqrt(d);
-    float mint = -c - d;
     float maxt = d - c;
+    float mint = -c - d;
     if (maxt < 0.0f) {
         return false;
     }

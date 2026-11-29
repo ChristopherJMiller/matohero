@@ -508,10 +508,10 @@ void GenWeapon::ProcessFire() {
     int j;
 
     BulletDef = TheWeaponManager->GetBulletDef(WeapAttrib->BulletType);
-    if (BulletDef != NULL) {
-        Damage = BulletDef->Damage;
-    } else {
+    if (BulletDef == NULL) {
         Damage = 0.0f;
+    } else {
+        Damage = BulletDef->Damage;
     }
     Player = DAT_00652cbc;
     if (Player->GoldMode != 0) {
@@ -548,32 +548,22 @@ void GenWeapon::ProcessFire() {
         if (Temperature >= 1.0f) {
             Overheated = 1;
         }
-        if (TargetId == 0 && BulletDef->Gravity == 0.0f) {
-            ToFi = BulletDef->Range;
-            SceneMgr->RayCast(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 6, NULL);
-            TheTargetManager->HitTarget(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 0, (TargetInfo *)((char *)DAT_00652cbc + 0x890), NULL);
-            VuVecAddScale(&HitPos, (VuVec *)&DAT_00652cbc->UseCamMtx.m[3], (VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi);
-            Rel.x = HitPos.x - TargetMtx->m[3][0];
-            Rel.y = HitPos.y - TargetMtx->m[3][1];
-            Rel.z = HitPos.z - TargetMtx->m[3][2];
-            NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);
-            RayDir.w = 1.0f;
-        } else {
+        if (!(TargetId == 0 && BulletDef->Gravity == 0.0f)) {
             if (BulletDef->Speed != 0.0f && Target != NULL && Target->Velocity != NULL) {
                 VuVec *TPos = (VuVec *)&Target->Mtx->m[3];
-                Rel.x = TPos->x - TargetMtx->m[3][0];
                 Rel.y = TPos->y - TargetMtx->m[3][1];
+                Rel.x = TPos->x - TargetMtx->m[3][0];
                 Rel.z = TPos->z - TargetMtx->m[3][2];
                 Dist = VuVecMagOut(&Rel);
                 if (Dist != 0.0f) {
                     ImpactSpeed = 1.0f / Dist;
-                    RelUnit.x = ImpactSpeed * Rel.x;
+                    RelUnit.x = Rel.x * ImpactSpeed;
                     RelUnit.y = ImpactSpeed * Rel.y;
                     RelUnit.z = ImpactSpeed * Rel.z;
                 } else {
                     RelUnit = Rel;
                 }
-                ImpactSpeed = BulletDef->Speed - (RelUnit.x * Target->Velocity->x + RelUnit.y * Target->Velocity->y + RelUnit.z * Target->Velocity->z);
+                ImpactSpeed = BulletDef->Speed - (RelUnit.x * Target->Velocity->x + RelUnit.z * Target->Velocity->z + RelUnit.y * Target->Velocity->y);
                 if (ImpactSpeed > 0.0f) {
                     ImpactTime = Dist / ImpactSpeed;
                 } else {
@@ -596,6 +586,16 @@ void GenWeapon::ProcessFire() {
                     goto spread;
                 }
             }
+            NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);
+            RayDir.w = 1.0f;
+        } else {
+            ToFi = BulletDef->Range;
+            SceneMgr->RayCast(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 6, NULL);
+            TheTargetManager->HitTarget(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 0, (TargetInfo *)((char *)DAT_00652cbc + 0x890), NULL);
+            VuVecAddScale(&HitPos, (VuVec *)&DAT_00652cbc->UseCamMtx.m[3], (VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi);
+            Rel.x = HitPos.x - TargetMtx->m[3][0];
+            Rel.y = HitPos.y - TargetMtx->m[3][1];
+            Rel.z = HitPos.z - TargetMtx->m[3][2];
             NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);
             RayDir.w = 1.0f;
         }
@@ -656,10 +656,7 @@ spread:
         Temperature = 0.0f;
         Overheated = 0;
     }
-    if (DrawMuzzleIndx == -1) {
-        FireJustPressed = 0;
-        FirePositionActive = 0;
-    } else {
+    if (DrawMuzzleIndx != -1) {
         NuMtxSetRotationZ((NUMTX *)&MuzzleLocalMtx, MuzzleAngZ);
         FirePositionActive = 0;
         FireJustPressed = 0;
@@ -667,6 +664,9 @@ spread:
         if (MuzzleAlpha <= 0.0f) {
             DrawMuzzleIndx = -1;
         }
+    } else {
+        FireJustPressed = 0;
+        FirePositionActive = 0;
     }
 }
 

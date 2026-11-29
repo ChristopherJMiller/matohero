@@ -145,8 +145,8 @@ bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     Result.Tofi = R.Length;
     for (int i = 0; i < NumTris; i++) {
         DynoTri Tri;
-        RayResult TempResult;
         VuVec E1;
+        RayResult TempResult;
         VuVec E2;
         NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[i + 2]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[i + 1]], (NUMTX *)Transform);
@@ -164,8 +164,8 @@ bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         if (Hit && TempResult.Tofi > MinTofi && TempResult.Tofi <= Result.Tofi) {
             Result.Tofi = TempResult.Tofi;
             Result.HitPoint = TempResult.HitPoint;
-            Result.HitNormal = TempResult.HitNormal;
             TriIndex = i;
+            Result.HitNormal = TempResult.HitNormal;
         }
     }
     return TriIndex != -1;

@@ -1261,14 +1261,14 @@ extern "C" int NuSoundInitV(VARIPTR *buff, VARIPTR buffend, int StreamChannels, 
 /* NuSoundPlayStereo with a tag list. */
 // FUNCTION: BIONICLE 0x573250
 extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
+    int sampleR;
     NUSOUNDPLAYSTEREOINFO i;
     va_list args;
     int sampleL;
-    int sampleR;
 
     if (NuSound3Initialized != 0) {
-        sampleL = -1;
         sampleR = -1;
+        sampleL = -1;
         i.stereostream = 0;
         i.use_looptype = -1;
         i.SSampleR = sampleR;
@@ -1278,7 +1278,7 @@ extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
         i.Pitch = -1;
         i.foffset = 0.0f;
         va_start(args, tok);
-        while (tok != NUSOUNDPLAYTOK_END) {
+        while (NUSOUNDPLAYTOK_END != tok) {
             switch (tok) {
             case NUSOUNDPLAYTOK_NULL:
             case NUSOUNDPLAYTOK_END:

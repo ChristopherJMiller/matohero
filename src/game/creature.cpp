@@ -2505,7 +2505,11 @@ void Creature::UpdateAiPad() {
             mv->y = 1.0f / mag * mv->y;
             mv->z = 1.0f / mag * mv->z;
         }
-        CPad.speed = ai_moveradius < ai_mover ? mag / ai_moveradius : mag / ai_mover;
+        if (ai_moveradius < ai_mover) {
+            CPad.speed = mag / ai_moveradius;
+        } else {
+            CPad.speed = mag / ai_mover;
+        }
         if (CPad.speed > 1.0f) {
             CPad.speed = 1.0f;
         }

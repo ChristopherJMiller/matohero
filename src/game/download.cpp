@@ -1708,8 +1708,8 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
         if (RootAnimTime[1] > ci->next_state.time || RootAnimState[1] != ci->next_state.state) {
             {
                 float tz = t2->z;
-                float tx = t2->x;
                 float ty = t2->y;
+                float tx = t2->x;
                 RootOldPos[1].x = tx;
                 RootOldPos[1].y = ty;
                 RootOldPos[1].w = 1.0f;
@@ -1724,8 +1724,8 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
             float tz = t2->z;
             float ty = t2->y;
             float tx = t2->x;
-            RootOldPos[1].y = ty;
             RootOldPos[1].x = tx;
+            RootOldPos[1].y = ty;
             RootOldPos[1].w = 1.0f;
             RootOldPos[1].z = tz;
         }

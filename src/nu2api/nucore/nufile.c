@@ -931,10 +931,10 @@ NUFILE NuDatFileOpen(NUDATHDR *ndh, char *fname, NUFILEMODE mode) {
 
 // FUNCTION: BIONICLE 0x567470
 NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
+    int rv;
     NUFILE_DEVICE *device;
     int fp;
     char lfile[256];
-    int rv;
     int len;
 
     device = NuFileGetDeviceFromPath(file);
@@ -963,9 +963,7 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
     memset(&file_info[fp], 0, sizeof(FILEINFO));
     file_info[fp].fh = fp;
     file_info[fp].open_mode = mode;
-    if (mode == NUFILE_WRITE) {
-        file_info[fp].file_length = 0;
-    } else {
+    if (mode != NUFILE_WRITE) {
         if (fp <= 0x10) {
             while ((len = NuFileSeek(fp + 1, 0, 2)) < 0) {
             }
@@ -976,6 +974,8 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
         if ((fp > 0x10 || mode != 3) && mode == NUFILE_READ) {
             file_info[fp].use_buff = nufile_buffering_enabled;
         }
+    } else {
+        file_info[fp].file_length = 0;
     }
     return fp + 1;
 }

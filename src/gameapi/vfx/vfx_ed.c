@@ -1512,8 +1512,8 @@ void EffectsEdDrawTimeline(void) {
         NuRndrLineRect2di((20 - (int)(timeline_time / timeline_zoom * -600.0f)) * 16, 0xaa0, 0, 0x230, curscol, numtl_defaultmtl2d);
         pos.x = testmtx.m._30;
         pos.y = testmtx.m._31;
-        pos.z = testmtx.m._32;
         pos.w = testmtx.m._33;
+        pos.z = testmtx.m._32;
         EdDrawCross(&pos, 1.5f, 0x80808080);
         if (editing_key >= 0) {
             mtx.m = editing_vfx->key[editing_key].mtx;

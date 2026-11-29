@@ -1329,8 +1329,8 @@ int CreatureRoomStuff::RemoveStuff() {
 
 // FUNCTION: BIONICLE 0x432210
 void CreatureRoomStuff::Process(gamepad_s *GamePad) {
-    DOWNLOADINFO Info;
 
+    DOWNLOADINFO Info;
     if (Active != 0) {
         Game.In3DMenu = 2;
         if (Active != 0) {
@@ -1375,8 +1375,8 @@ void CreatureRoomStuff::Process(gamepad_s *GamePad) {
             if (PLAYER->State1444 == 2) {
                 if (GamePad->MenuCancel || (CTX(ContextArea)->ForcedInterestPoint == 1 && GamePad->MenuActivate)) {
                     CTX(ContextArea)->ForcedExit = 1;
-                    PLAYER->Field14b4 = 0;
                     PLAYER->State1444 = 1;
+                    PLAYER->Field14b4 = 0;
                     return;
                 }
             }

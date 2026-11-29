@@ -1693,7 +1693,7 @@ int NuRndrQueueGobjEx(NUGOBJ *gobj, int njoints, NUMTX *wm, void *arg28, void *m
             }
         }
     }
-    for (geom = gobj->geom; geom != NULL; geom = geom->next) {
+    for (geom = gobj->geom; NULL != geom; geom = geom->next) {
         if (nurndr_unk_616a34 != 0) {
             nurndr_unk_616a34--;
             item = &nurndr_items[nurndr_unk_616a34];
@@ -1730,15 +1730,15 @@ int NuRndrQueueGobjEx(NUGOBJ *gobj, int njoints, NUMTX *wm, void *arg28, void *m
             item->unknown_34->unknown_1a8 = NuRndIsReflectionGobj();
             mtl = nurndr_override_mtl;
             if (mtl == NULL) {
-                if (nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0) {
-                    mtl = nurndr_forced_mtl;
-                    if (mtl == NULL) {
-                        mtl = geom->mtl;
-                    }
-                } else {
+                if (!(nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0)) {
                     mtl = nurndr_forced_mtl_table[geom->mtl->special_id];
                     if (mtl == NULL) {
                         continue;
+                    }
+                } else {
+                    mtl = nurndr_forced_mtl;
+                    if (mtl == NULL) {
+                        mtl = geom->mtl;
                     }
                 }
             }

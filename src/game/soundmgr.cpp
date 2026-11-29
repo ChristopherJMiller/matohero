@@ -890,16 +890,16 @@ SoundManager::SoundManager() {
     m_LastMusic = -1;
     m_CurrentMusic = -1;
     m_GoldMusic = -1;
-    g_iLevelSoundBuffer[0] = -1;
     SoundPaused = 0;
     g_pCurrentTable = &g_levelSounds;
     g_iLevelSoundBufferCount = 0;
+    g_iLevelSoundBuffer[0] = -1;
     m_VibrationOn = -2;
     ReverbEnabled = -2;
     PCSoundSetOptionD14(0);
     ReverbEnabled = 0;
-    post_cutscene_timer = 0;
     post_cutscene_delay = 10;
+    post_cutscene_timer = 0;
 }
 
 // FUNCTION: BIONICLE 0x4a1540
