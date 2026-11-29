@@ -247,8 +247,15 @@ def batch(list_file, minutes, seed):
     with open(out, "a") as fh:
         fh.write("# address name before best body (variants)\n")
         for k, a in enumerate(addrs):
-            func = find_function(a)
-            base, best_body, best_val, n = search_one(func, minutes * 60, 10**9, seed + k)
+            # A function with no source (a compiler-generated destructor) or one that fails
+            # to compile is skipped, not the end of the batch.
+            try:
+                func = find_function(a)
+                base, best_body, best_val, n = search_one(func, minutes * 60, 10**9, seed + k)
+            except (SystemExit, Exception) as err:
+                fh.write(f"{a} skipped: {err}\n")
+                fh.flush()
+                continue
             path = bestdir / f"{func.addr:#x}.txt"
             path.write_text(best_body)
             show_diff(func.body, best_body)
