@@ -1804,7 +1804,6 @@ void xLevel(NUFPAR *Fp) {
     char *Name;
     char *RemapName;
     char *UnlockName;
-    char *CFGPath;
     char *UnlockChar;
     int LevType;
     int Status;
@@ -1821,6 +1820,7 @@ void xLevel(NUFPAR *Fp) {
 
     NuFParGetWord(Fp);
     Status = 0;
+    char *CFGPath;
     if (CurrentLevelsAvailMatched != 0) {
         LevType = 0;
         UnlockName = 0;
@@ -1852,8 +1852,8 @@ void xLevel(NUFPAR *Fp) {
                 Status = ConvertNameToId(LevelStatusList, Fp->wbuff);
                 LevType = Status;
                 if (Status == -1) {
-                    Status = 0;
                     LevType = 0;
+                    Status = 0;
                 }
             } else {
                 Status = ConvertNameToId(LevelStatusList, Fp->wbuff);
@@ -1953,15 +1953,15 @@ void xLevel(NUFPAR *Fp) {
             } else {
                 LevelsAvail->LevelName[Indx] = Name;
                 LevelsAvail->RemapName[LevelsAvail->NumLevelsAvail] = RemapName;
-                if (UnlockName == 0) {
-                    LevelsAvail->UnlockBonusId[Indx] = -1;
-                } else {
+                if (UnlockName != 0) {
                     LevelsAvail->UnlockBonusId[Indx] = ConvertNameToId(BossCDataNameList, UnlockName);
-                }
-                if (UnlockChar == 0) {
-                    LevelsAvail->UnlockCharId[Indx] = -1;
                 } else {
+                    LevelsAvail->UnlockBonusId[Indx] = -1;
+                }
+                if (UnlockChar != 0) {
                     LevelsAvail->UnlockCharId[Indx] = ConvertNameToId(BossCDataNameList, UnlockChar);
+                } else {
+                    LevelsAvail->UnlockCharId[Indx] = -1;
                 }
                 if (Game.GenFlags[0x67] != 0) {
                     AllMem = 1;

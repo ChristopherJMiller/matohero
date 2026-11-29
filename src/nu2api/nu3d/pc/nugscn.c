@@ -206,18 +206,18 @@ void NuGSceneProcessCrossFade(NUGSCN *sc) {
  * matrix, moved by the instance's position), then the cross-fade. */
 // FUNCTION: BIONICLE 0x5485a0
 void NuGScnUpdate(NUGSCN *scn, float dt) {
+    NUANIMDATA *animdata;
+    float AnimEndTime;
     int cnt;
     NUINSTANCE *i;
-    NUANIMDATA *animdata;
     float ltime;
     float dtime;
     NUMTX *prev_eval_mtx;
     NUINSTANIM *instanim;
-    float AnimEndTime;
 
     instanim = scn->instanimblock;
-    prev_eval_mtx = scn->prev_eval_mtx;
     ltime = 0.0f;
+    prev_eval_mtx = scn->prev_eval_mtx;
     if (scn->instanimdata != NULL) {
         for (cnt = 0; cnt < scn->ninstanims; cnt++, instanim++, prev_eval_mtx++) {
             i = &scn->instances[instanim->instance_ix];
@@ -226,7 +226,7 @@ void NuGScnUpdate(NUGSCN *scn, float dt) {
                 if (animdata != NULL) {
                     AnimEndTime = NuAnimEndFrameOld(animdata);
                     if (instanim->playing) {
-                        dtime = dt * instanim->tfactor + instanim->ltime;
+                        dtime = instanim->ltime + dt * instanim->tfactor;
                         instanim->ltime = dtime;
                         if (instanim->waiting && dtime >= instanim->tfirst) {
                             instanim->waiting = 0;

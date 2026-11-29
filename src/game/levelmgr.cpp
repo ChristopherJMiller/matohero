@@ -3674,10 +3674,10 @@ void LevelManager::FindFinalBossPositions() {
     int Active;
 
     // STRING: BIONICLE 0x5d3b84
-    if (GenSplineFind(LEV->Scene, "FinalMask", &Holder) != 0 && GenSplineGetNumPoints(&Holder, 0) == 2) {
-        Active = 1;
-    } else {
+    if (!(GenSplineFind(LEV->Scene, "FinalMask", &Holder) != 0 && GenSplineGetNumPoints(&Holder, 0) == 2)) {
         Active = 0;
+    } else {
+        Active = 1;
     }
     FinalBossPositionsActive = Active;
     if (Active != 0) {
@@ -3687,8 +3687,8 @@ void LevelManager::FindFinalBossPositions() {
         }
         for (j = 0; j < 2; j++) {
             Dir.x = FinalBossPositions[1 - j].m[3][0] - FinalBossPositions[j].m[3][0];
-            Dir.y = FinalBossPositions[1 - j].m[3][1] - FinalBossPositions[j].m[3][1];
             Dir.z = FinalBossPositions[1 - j].m[3][2] - FinalBossPositions[j].m[3][2];
+            Dir.y = FinalBossPositions[1 - j].m[3][1] - FinalBossPositions[j].m[3][1];
             NuVecNorm((NUVEC *)&FinalBossPositions[j].m[2][0], (NUVEC *)&Dir);
             FinalBossPositions[j].m[2][3] = 1.0f;
             NuVecCross((NUVEC *)&FinalBossPositions[j].m[0][0], (NUVEC *)&V010, (NUVEC *)&FinalBossPositions[j].m[2][0]);

@@ -395,11 +395,11 @@ extern "C" int NuAToI(const char *s);
 /* The condition of an #if: false if it isn't something the dictionary can work out. */
 // FUNCTION: BIONICLE 0x58fd10
 bool ShaderCompilerDictionary::EvaluateCondition(ShaderExprNode *node, int *result) {
+    ShaderMacroDefinition *last;
     int a;
     int b;
     const char *text;
     ShaderMacroDefinition *def;
-    ShaderMacroDefinition *last;
 
     while (strcmp(node->text, "defined") != 0) {
         // STRING: BIONICLE 0x5f0778
@@ -461,7 +461,7 @@ other:
     }
     if (strcmp(node->text, ">=") == 0) {
         if (EvaluateCondition(node->left, &a) && EvaluateCondition(node->right, &b)) {
-            *result = b <= a;
+            *result = a >= b;
             return true;
         }
         return false;
@@ -475,7 +475,7 @@ other:
     }
     if (strcmp(node->text, ">") == 0) {
         if (EvaluateCondition(node->left, &a) && EvaluateCondition(node->right, &b)) {
-            *result = b < a;
+            *result = a > b;
             return true;
         }
         return false;

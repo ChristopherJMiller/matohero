@@ -1364,12 +1364,12 @@ char *VFX_GetKeyName(VFX_KEY *key) {
 int VFX_SaveData(char *filename) {
     char txt[512];
     NUFILE fh;
-    int i;
     int j;
+    int i;
     _VUMTX m;
     float *extra;
 
-    if (vfx_data == NULL) {
+    if (NULL == vfx_data) {
         return 0;
     }
     if (NuFileExists(filename)) {
@@ -1414,19 +1414,19 @@ int VFX_SaveData(char *filename) {
             sprintf(txt, "\tWaitUntil\t%.02f\r\n", vfx_data->VFXList[i].key[j].time);
             NuFileWrite(fh, txt, NuStrLen(txt));
             m.m._00 = vfx_data->VFXList[i].key[j].mtx._00;
-            m.m._01 = vfx_data->VFXList[i].key[j].mtx._01;
             m.m._02 = vfx_data->VFXList[i].key[j].mtx._02;
-            m.m._03 = vfx_data->VFXList[i].key[j].mtx._03;
+            m.m._01 = vfx_data->VFXList[i].key[j].mtx._01;
             m.m._10 = vfx_data->VFXList[i].key[j].mtx._10;
             m.m._11 = vfx_data->VFXList[i].key[j].mtx._11;
-            m.m._12 = vfx_data->VFXList[i].key[j].mtx._12;
+            m.m._03 = vfx_data->VFXList[i].key[j].mtx._03;
             m.m._13 = vfx_data->VFXList[i].key[j].mtx._13;
-            m.m._20 = vfx_data->VFXList[i].key[j].mtx._20;
+            m.m._12 = vfx_data->VFXList[i].key[j].mtx._12;
             m.m._21 = vfx_data->VFXList[i].key[j].mtx._21;
-            m.m._22 = vfx_data->VFXList[i].key[j].mtx._22;
+            m.m._20 = vfx_data->VFXList[i].key[j].mtx._20;
             m.m._23 = vfx_data->VFXList[i].key[j].mtx._23;
-            m.m._30 = vfx_data->VFXList[i].key[j].mtx._30;
+            m.m._22 = vfx_data->VFXList[i].key[j].mtx._22;
             m.m._31 = vfx_data->VFXList[i].key[j].mtx._31;
+            m.m._30 = vfx_data->VFXList[i].key[j].mtx._30;
             m.m._32 = vfx_data->VFXList[i].key[j].mtx._32;
             m.m._33 = vfx_data->VFXList[i].key[j].mtx._33;
             // STRING: BIONICLE 0x5da338
@@ -1468,7 +1468,7 @@ int VFX_SaveData(char *filename) {
                 sprintf(txt, "\tSpecial\t\"%s\"\t%.02f %.02f %.02f %.02f", VFX_GetKeyName(&vfx_data->VFXList[i].key[j]), vfx_data->VFXList[i].key[j].parameter1, vfx_data->VFXList[i].key[j].fadein, vfx_data->VFXList[i].key[j].fadeout, vfx_data->VFXList[i].key[j].alpha);
                 NuFileWrite(fh, txt, NuStrLen(txt));
                 extra = (float *)vfx_data->VFXList[i].key[j].extra;
-                if (extra != NULL) {
+                if (NULL != extra) {
                     // STRING: BIONICLE 0x5da210
                     sprintf(txt, " %.02f %.02f %.01f %.01f %.01f %.01f %.01f %.01f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f\r\n", extra[0], extra[1], extra[2], extra[3], extra[4], extra[5], extra[6], extra[7], extra[8], extra[9], extra[10], extra[11], extra[12], extra[13], extra[14], extra[15], extra[16], extra[17], extra[18], extra[19]);
                 } else {

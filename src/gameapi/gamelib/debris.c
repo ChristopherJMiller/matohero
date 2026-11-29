@@ -2972,7 +2972,11 @@ void AddDebrisEffect(int *keyptr, int type, float x, float y, float z) {
             debkeydata[key].birth = whichtime;
             debkeydata[key].created = 1;
             debkeydata[key].user_data.voidptr = NULL;
-            debkeydata[key].lastpart = debkeydata[key].offtime < whichtime ? debkeydata[key].offtime : whichtime;
+            if (debkeydata[key].offtime < whichtime) {
+                debkeydata[key].lastpart = debkeydata[key].offtime;
+            } else {
+                debkeydata[key].lastpart = whichtime;
+            }
             debkeydata[key].delay = 0;
             switch (debinfo->mat) {
             case 2:

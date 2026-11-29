@@ -142,8 +142,8 @@ static void RotateZStatic(NUMTX *pm0, NUANG a) {
     pm0->_10 = _10 * cosz - sinz * pm0->_11;
     pm0->_11 = _10 * sinz + cosz * pm0->_11;
     pm0->_20 = _20 * cosz - sinz * pm0->_21;
-    pm0->_21 = sinz * _20 + pm0->_21 * cosz;
     pm0->_30 = _30 * cosz - sinz * pm0->_31;
+    pm0->_21 = _20 * sinz + pm0->_21 * cosz;
     pm0->_31 = sinz * _30 + pm0->_31 * cosz;
 }
 
