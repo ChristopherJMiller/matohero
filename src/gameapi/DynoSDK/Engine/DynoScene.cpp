@@ -786,11 +786,11 @@ void DynoScene::AddJoint(Joint *J) {
                 IslandB->AddJoint(J);
             }
         } else if (IslandA != IslandB) {
-            if (IslandB) {
-                IslandA->MergeIsland(IslandB, this);
+            if (!IslandB) {
+                IslandA->AddBody(BodyB);
                 IslandA->AddJoint(J);
             } else {
-                IslandA->AddBody(BodyB);
+                IslandA->MergeIsland(IslandB, this);
                 IslandA->AddJoint(J);
             }
         } else {

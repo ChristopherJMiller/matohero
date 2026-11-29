@@ -78,17 +78,17 @@ void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIE
         k[0x17] = 1;
     }
     if (filter->flags >> 6 & 1) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; 4 > i; i++) {
             PutInt(&k[0x19], DESC_INT(desc, 0x14 + i * 4));
             PutFloat(&k[0x29 + i * 4], DESC_UINT(desc, 0x24 + i * 4));
             PutFloat(&k[0x39 + i * 4], DESC_UINT(desc, 0x34 + i * 4));
         }
         PutFloat(&k[0x49], DESC_UINT(desc, 0x60));
         PutFloat(&k[0x4d], DESC_UINT(desc, 0x64));
-        for (i = 0; i < 4; i++) {
+        for (i = 0; 4 > i; i++) {
             PutInt(&k[0x51 + i * 4], DESC_INT(desc, 0x68 + i * 4));
         }
-        for (i = 0; i < 12; i++) {
+        for (i = 0; 12 > i; i++) {
             PutFloat(&k[0x61 + i * 4], DESC_UINT(desc, 0x78 + i * 4));
         }
     }

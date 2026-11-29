@@ -1851,7 +1851,6 @@ POINTOFINTEREST *LevelManager::GetPointOfInterest(int First, VuMtx *Mtx) {
     static int Indx;
     // GLOBAL: BIONICLE 0x651800
     static PoiHolder TempPoi;
-    VuVec Line;
     int i;
     int TempIndx;
     float fMagSqr;
@@ -1865,18 +1864,19 @@ POINTOFINTEREST *LevelManager::GetPointOfInterest(int First, VuMtx *Mtx) {
     }
     TempIndx -= NumPointsOfInterest;
     i = 0;
+    VuVec Line;
     for (; i < 6; i++) {
         if (TempIndx < NumAbilityHelpPoints[i]) {
-            TempPoi.Pos = AbilityHelpPoints[i][TempIndx];
             TempPoi.Active = 1;
+            TempPoi.Pos = AbilityHelpPoints[i][TempIndx];
             TempPoi.Visible = 1;
-            TempPoi.NoRayCast = 0;
             TempPoi.RoomId = ((char *)&AbilityHelpPoints[i][TempIndx])[12];
+            TempPoi.NoRayCast = 0;
             Indx++;
             TempPoi.IgnoreHeightExtraCheck = 1;
             if (Mtx != NULL) {
-                Line.x = TempPoi.Pos.x - Mtx->m[3][0];
                 Line.y = TempPoi.Pos.y - Mtx->m[3][1];
+                Line.x = TempPoi.Pos.x - Mtx->m[3][0];
                 Line.z = TempPoi.Pos.z - Mtx->m[3][2];
                 fMagSqr = Line.x * Line.x + Line.y * Line.y + Line.z * Line.z;
                 if (fMagSqr >= PoiNoCastSqr) {
@@ -1884,7 +1884,8 @@ POINTOFINTEREST *LevelManager::GetPointOfInterest(int First, VuMtx *Mtx) {
                     return (POINTOFINTEREST *)&TempPoi;
                 }
                 if (fMagSqr >= PoiCastMinSqr) {
-                    float Dist = NuFsqrt(fMagSqr);
+                    float Dist;
+                    Dist = NuFsqrt(fMagSqr);
                     float Inv = 1.0f / Dist;
                     Line.x *= Inv;
                     Line.y *= Inv;
@@ -2099,9 +2100,9 @@ int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &Reflectio
             Pos.z > Min[i].z && Pos.z < Max[i].z) {
             Y = Min[i].y;
             MTX_COPY(ReflectionMtx, WorldMtx);
+            ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
             ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
             ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
-            ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
             ReflectionMtx.m[3][1] = Y - (ReflectionMtx.m[3][1] - Y);
             return 1;
         }
@@ -6771,242 +6772,237 @@ void LevelManager::ProcessShootable() {
             break;
         }
     }
-    if (TheTargetManager == NULL) {
-        return;
-    }
-    for (Count = 0; Count < NumShootable; Count++, Data++) {
-        if (Data->Init != NULL && Data->Init->SplineName != NULL) {
-            if (GF(0x86) != 0) {
-                if (Data->Grown == 0) {
-                    if (Data->StopByPuzzle == nextPuzzle && (TriggerGrowable & 1) != 0) {
-                        goto growblock;
-                    }
-                inactive:
+    if (TheTargetManager != NULL) {
+        for (Count = 0; Count < NumShootable; Count++, Data++) {
+            if (Data->Init != NULL && Data->Init->SplineName != NULL) {
+                if (GF(0x86) != 0) {
                     if (Data->Grown == 0) {
-                        Data->Active = 0;
+                        if (Data->StopByPuzzle == nextPuzzle && (TriggerGrowable & 1) != 0) {
+                            goto growblock;
+                        }
+                    inactive:
+                        if (Data->Grown == 0) {
+                            Data->Active = 0;
+                        }
                     }
+                    goto normal;
                 }
-                goto normal;
+                if (Data->Grown != 0) {
+                    goto normal;
+                }
+                if (Data->StopByPuzzle != nextPuzzle) {
+                    goto inactive;
+                }
+                goto growblock;
             }
-            if (Data->Grown != 0) {
-                goto normal;
-            }
-            if (Data->StopByPuzzle != nextPuzzle) {
-                goto inactive;
-            }
-            goto growblock;
-        }
-    normal:
-        if (Data->Active != 0) {
-            Obj = NULL;
-            if (Data->OriginalObj != NULL && (Obj = Data->OriginalObj[0]) != NULL && Obj->Type == 3 &&
-                (*(unsigned short *)(*(char **)((char *)Obj + 0x10) + 0x1e) & 2) != 0 && (*(unsigned short *)(*(char **)((char *)Obj + 0x10) + 0x1e) & 4) == 0) {
-                ShootableUpdateMtx(Data, NULL);
-            }
-            active = 1;
-            hidden = 0;
-            if (Data->Init->HiddenByShootable != NULL || Data->Init->HiddenByPuzzle != NULL || Data->StopByPuzzle != NULL) {
-                if (Data->Init->HiddenByShootable != NULL && Data->Init->HiddenByShootable->Active != 0) {
-                    active = 0;
-                    hidden = 1;
-                } else if (Data->Init->HiddenByPuzzle == NULL || Data->Init->HiddenByPuzzle->Complete != 0) {
-                    if (Data->StopByPuzzle == NULL || Data->StopByPuzzle->Complete == 0) {
-                        if (Data->SpawnTimer > 0.0f) {
-                            hidden = 1;
-                            active = 0;
-                        } else {
-                            if (Data->ReadyToGrow == 0 && Data->FromPuzzle == NULL && Data->RebuildCutsceneBank == NULL && Data->OriginalObj != NULL &&
-                                Data->OriginalObj[0] != NULL && Data->OriginalObj[0]->GetVisibility() == 0) {
-                                for (i = 0; i < Data->NumOriginalObj; i++) {
-                                    if (Data->OriginalObj[i] != NULL) {
-                                        Data->OriginalObj[i]->SetVisibility(1);
+        normal:
+            if (Data->Active != 0) {
+                Obj = NULL;
+                if (Data->OriginalObj != NULL && (Obj = Data->OriginalObj[0]) != NULL && Obj->Type == 3 &&
+                    (*(unsigned short *)(*(char **)((char *)Obj + 0x10) + 0x1e) & 2) != 0 && (*(unsigned short *)(*(char **)((char *)Obj + 0x10) + 0x1e) & 4) == 0) {
+                    ShootableUpdateMtx(Data, NULL);
+                }
+                active = 1;
+                hidden = 0;
+                if (Data->Init->HiddenByShootable != NULL || Data->Init->HiddenByPuzzle != NULL || Data->StopByPuzzle != NULL) {
+                    if (Data->Init->HiddenByShootable != NULL && Data->Init->HiddenByShootable->Active != 0) {
+                        active = 0;
+                        hidden = 1;
+                    } else if (Data->Init->HiddenByPuzzle == NULL || Data->Init->HiddenByPuzzle->Complete != 0) {
+                        if (Data->StopByPuzzle == NULL || Data->StopByPuzzle->Complete == 0) {
+                            if (Data->SpawnTimer > 0.0f) {
+                                hidden = 1;
+                                active = 0;
+                            } else {
+                                if (Data->ReadyToGrow == 0 && Data->FromPuzzle == NULL && Data->RebuildCutsceneBank == NULL && Data->OriginalObj != NULL &&
+                                    Data->OriginalObj[0] != NULL && Data->OriginalObj[0]->GetVisibility() == 0) {
+                                    for (i = 0; i < Data->NumOriginalObj; i++) {
+                                        if (Data->OriginalObj[i] != NULL) {
+                                            Data->OriginalObj[i]->SetVisibility(1);
+                                        }
                                     }
                                 }
                             }
+                        } else {
+                            hidden = 0;
+                            active = 0;
                         }
                     } else {
-                        hidden = 0;
                         active = 0;
+                        hidden = 1;
                     }
-                } else {
+                }
+                if (Data->FromPuzzle != NULL && Data->FromPuzzle->Complete == 0) {
                     active = 0;
                     hidden = 1;
                 }
-            }
-            if (Data->FromPuzzle != NULL && Data->FromPuzzle->Complete == 0) {
-                active = 0;
-                hidden = 1;
-            }
-            if ((Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) && active != 0) {
-                if (DAT_00604b68 != 0) {
-                    Data->SfxRequested = 1.0f;
-                }
-                if (Data->FlashTimer != 0.0f) {
-                    if (Data->FlashTimer > Game.GlobalTime) {
-                        ShootableSetManualDraw(Data, 1);
-                        Data->Flash = 1;
-                    } else {
-                        ShootableSetManualDraw(Data, 0);
-                        Data->FlashTimer = 0.0f;
-                        Data->Flash = 0;
+                if ((Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) && active != 0) {
+                    if (DAT_00604b68 != 0) {
+                        Data->SfxRequested = 1.0f;
                     }
-                }
-                if (Data->Init->TargetHiddenByShootable != NULL) {
-                    if (Data->Init->TargetHiddenByShootable->Active != 0) {
-                        Data->Target.Targetable = 0;
-                    } else {
-                        Data->Target.Targetable = 1;
-                    }
-                }
-                if (Data->SpecialCase != 0 && (Data->Init->Vulnerable & 0x7f) == 8 && Data->ParticleKey == -1) {
-                    AddDebrisEffect(&Data->ParticleKey, sniper_particle, Data->Mtx.m[3][0], Data->Mtx.m[3][1], Data->Mtx.m[3][2]);
-                }
-                if (Data->WobbleTime != 0.0f) {
-                    WobbleTime = Data->WobbleTime - Game.LevelTime;
-                    if (WobbleTime > 0.0f) {
-                        WobbleScale = DAT_00604b00 * WobbleTime;
-                        z = (NuRandFloat() - 0.5f) * WobbleScale;
-                        y = (NuRandFloat() - 0.5f) * WobbleScale;
-                        x = (NuRandFloat() - 0.5f) * WobbleScale;
-                        for (i = 0; i < Data->NumOriginalObj; i++) {
-                            Obj = Data->OriginalObj[i];
-                            if (Obj != NULL) {
-                                Pos = Obj->GetPosition();
-                                Temp.Set(Pos->x + x, Pos->y + y, Pos->z + z);
-                                Obj->SetDrawPosition((NUVEC *)&Temp);
-                            }
+                    if (Data->FlashTimer != 0.0f) {
+                        if (Data->FlashTimer > Game.GlobalTime) {
+                            ShootableSetManualDraw(Data, 1);
+                            Data->Flash = 1;
+                        } else {
+                            ShootableSetManualDraw(Data, 0);
+                            Data->FlashTimer = 0.0f;
+                            Data->Flash = 0;
                         }
-                    } else {
-                        ShootableResetDrawPos(Data);
                     }
-                }
-            }
-            if (hidden == 0) {
-                if (theRadar != NULL) {
-                    theRadar->AddBlip(Data);
-                }
-                if (Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) {
-                    Data->Target.AbilityTarget = 0;
-                    TheTargetManager->RegisterTarget(&Data->Target);
-                }
-            }
-        } else {
-            if (Data->SpecialCase != 0 && (Data->Init->Vulnerable & 0x7f) == 8 && Data->ParticleKey != -1) {
-                DebFree(&Data->ParticleKey);
-            }
-            if (Data->Init != NULL && Data->Init->RebuildCutsceneName != NULL) {
-                if (Data->Rebuilding == 0 || Data->Grown != 0) {
-                    if (Data->Cutscene != NULL && instNuGCutSceneIsFinished(Data->Cutscene) != 0) {
-                        Data->Target.AbilityTarget = 1;
-                        if (Data->Init->RebuildCutsceneDir == 0) {
+                    if (Data->Init->TargetHiddenByShootable != NULL) {
+                        if (Data->Init->TargetHiddenByShootable->Active != 0) {
                             Data->Target.Targetable = 0;
                         } else {
                             Data->Target.Targetable = 1;
                         }
-                        Data->Target.Lockable = 0;
+                    }
+                    if (Data->SpecialCase != 0 && (Data->Init->Vulnerable & 0x7f) == 8 && Data->ParticleKey == -1) {
+                        AddDebrisEffect(&Data->ParticleKey, sniper_particle, Data->Mtx.m[3][0], Data->Mtx.m[3][1], Data->Mtx.m[3][2]);
+                    }
+                    if (Data->WobbleTime != 0.0f) {
+                        WobbleTime = Data->WobbleTime - Game.LevelTime;
+                        if (WobbleTime > 0.0f) {
+                            WobbleScale = DAT_00604b00 * WobbleTime;
+                            z = (NuRandFloat() - 0.5f) * WobbleScale;
+                            y = (NuRandFloat() - 0.5f) * WobbleScale;
+                            x = (NuRandFloat() - 0.5f) * WobbleScale;
+                            for (i = 0; i < Data->NumOriginalObj; i++) {
+                                Obj = Data->OriginalObj[i];
+                                if (Obj != NULL) {
+                                    Pos = Obj->GetPosition();
+                                    Temp.Set(Pos->x + x, Pos->y + y, Pos->z + z);
+                                    Obj->SetDrawPosition((NUVEC *)&Temp);
+                                }
+                            }
+                        } else {
+                            ShootableResetDrawPos(Data);
+                        }
+                    }
+                }
+                if (hidden == 0) {
+                    if (theRadar != NULL) {
+                        theRadar->AddBlip(Data);
+                    }
+                    if (Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) {
+                        Data->Target.AbilityTarget = 0;
                         TheTargetManager->RegisterTarget(&Data->Target);
                     }
-                } else if (Data->RebuildCutscene != NULL) {
-                    if (Data->Init->RebuildCutsceneDir != 0) {
-                        finished = instNuGCutSceneIsFinished(Data->RebuildCutscene);
-                    } else {
-                        finished = Data->RebuildCutscene->cframe <= 1.0f;
+                }
+            } else {
+                if (Data->SpecialCase != 0 && (Data->Init->Vulnerable & 0x7f) == 8 && Data->ParticleKey != -1) {
+                    DebFree(&Data->ParticleKey);
+                }
+                if (Data->Init != NULL && Data->Init->RebuildCutsceneName != NULL) {
+                    if (Data->Rebuilding == 0 || Data->Grown != 0) {
+                        if (Data->Cutscene != NULL && instNuGCutSceneIsFinished(Data->Cutscene) != 0) {
+                            Data->Target.AbilityTarget = 1;
+                            if (Data->Init->RebuildCutsceneDir != 0) {
+                                Data->Target.Targetable = 1;
+                            } else {
+                                Data->Target.Targetable = 0;
+                            }
+                            Data->Target.Lockable = 0;
+                            TheTargetManager->RegisterTarget(&Data->Target);
+                        }
+                    } else if (Data->RebuildCutscene != NULL) {
+                        finished = Data->Init->RebuildCutsceneDir != 0 ? instNuGCutSceneIsFinished(Data->RebuildCutscene) : Data->RebuildCutscene->cframe <= 1.0f;
+                        if (finished != 0) {
+                            if (Data->StopByPuzzle == NULL && Data->Rebuilding != 0) {
+                                Data->Target.Radius = Data->Target.Radius * 10.0f;
+                                Data->Target.Mtx->m[3][1] = Data->Target.Radius * Data->Target.RadiusYScale + Data->Target.Mtx->m[3][1];
+                            }
+                            ResetShootable(Data);
+                            Data->Grown = 1;
+                            if (Data->RebuildCutsceneBank != NULL) {
+                                Data->RebuildCutsceneBank->started = 1;
+                            }
+                            Data->SpawnTimer = 0.0f;
+                            Data->Rebuilding = 0;
+                        }
                     }
-                    if (finished != 0) {
-                        if (Data->StopByPuzzle == NULL && Data->Rebuilding != 0) {
-                            Data->Target.Radius = Data->Target.Radius * 10.0f;
-                            Data->Target.Mtx->m[3][1] = Data->Target.Radius * Data->Target.RadiusYScale + Data->Target.Mtx->m[3][1];
+                    if (DAT_00652cbc->AbilityTargetInfo == &Data->Target && Data->SpawnTimer == 0.0f) {
+                        DAT_006517c0->m_NewHaloOn[0] = 1;
+                        DAT_006517c0->m_NewHaloScaleX[0] = DAT_00604b04;
+                        DAT_006517c0->m_NewHaloScaleY[0] = DAT_00604b08;
+                        DAT_006517c0->m_NewHaloMtx[0].m[3][0] = Data->Mtx.m[3][0];
+                        DAT_006517c0->m_NewHaloMtx[0].m[3][1] = Data->Mtx.m[3][1];
+                        DAT_006517c0->m_NewHaloMtx[0].m[3][2] = Data->Mtx.m[3][2];
+                        DAT_006517c0->m_NewHaloMtx[0].m[3][3] = Data->Mtx.m[3][3];
+                        if (Data->Constract != 0) {
+                            theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
+                            Data->Rebuilding = 1;
                         }
-                        ResetShootable(Data);
-                        Data->Grown = 1;
-                        if (Data->RebuildCutsceneBank != NULL) {
-                            Data->RebuildCutsceneBank->started = 1;
-                        }
-                        Data->SpawnTimer = 0.0f;
-                        Data->Rebuilding = 0;
                     }
                 }
-                if (DAT_00652cbc->AbilityTargetInfo == &Data->Target && Data->SpawnTimer == 0.0f) {
-                    DAT_006517c0->m_NewHaloOn[0] = 1;
-                    DAT_006517c0->m_NewHaloScaleX[0] = DAT_00604b04;
-                    DAT_006517c0->m_NewHaloScaleY[0] = DAT_00604b08;
-                    DAT_006517c0->m_NewHaloMtx[0].m[3][0] = Data->Mtx.m[3][0];
-                    DAT_006517c0->m_NewHaloMtx[0].m[3][1] = Data->Mtx.m[3][1];
-                    DAT_006517c0->m_NewHaloMtx[0].m[3][2] = Data->Mtx.m[3][2];
-                    DAT_006517c0->m_NewHaloMtx[0].m[3][3] = Data->Mtx.m[3][3];
-                    if (Data->Constract != 0) {
-                        theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
-                        Data->Rebuilding = 1;
-                    }
+                if (Data->RespawnTime != 0.0f && Data->RespawnTime < Game.LevelTime) {
+                    ResetShootable(Data);
                 }
-            }
-            if (Data->RespawnTime != 0.0f && Data->RespawnTime < Game.LevelTime) {
-                ResetShootable(Data);
-            }
-        }
-        if (Data->SfxRequested > 0.0f) {
-            Data->SfxRequested = Data->SfxRequested - FRAMETIME;
-            if (Data->SfxRequested < 0.0f) {
-                Data->SfxRequested = 0.0f;
             }
             if (Data->SfxRequested > 0.0f) {
-                if (Data->Init->CutsceneSFXId >= 0) {
-                    SetSfxBit_On(Data->Init->CutsceneSFXId);
+                Data->SfxRequested = Data->SfxRequested - FRAMETIME;
+                if (Data->SfxRequested < 0.0f) {
+                    Data->SfxRequested = 0.0f;
                 }
-                if (Data->Init->DetonateSFXId >= 0) {
-                    SetSfxBit_On(Data->Init->DetonateSFXId);
-                }
-            }
-        }
-        goto next;
-    growblock:
-        if (Data->RebuildCutsceneBank == NULL || Data->RebuildCutsceneBank->started != 2) {
-            if (nextPuzzle != NULL && (VuVecDistSqr(&DAT_00652cbc->Pos, (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
-                                       Data->RebuildCutsceneBank->started == 1)) {
-                if (Data->SpawnTimer < 0.0f) {
-                    t = Data->Init->RandomTimeMax - Data->Init->RandomTimeMin;
-                    Data->SpawnTimer = t * NuRandFloat() + Data->Init->RandomTimeMin;
-                    if (GF(0x86) == 0) {
-                        Data->SpawnTimer = Data->SpawnTimer + Data->Init->SpawnDelay;
+                if (Data->SfxRequested > 0.0f) {
+                    if (Data->Init->CutsceneSFXId >= 0) {
+                        SetSfxBit_On(Data->Init->CutsceneSFXId);
                     }
-                    Data->Rebuilding = 0;
-                    Data->ReadyToGrow = 0;
-                    Data->Growing = 0;
-                    Data->Grown = 0;
-                    continue;
-                }
-                finished = ProcessTimer(Data->SpawnTimer);
-                if ((finished != 0 && Data->StopByPuzzle != NULL && Data->StopByPuzzle->PuzzleSegment->Completed == 0 && DAT_00652cbc->CanGoGold == 0 &&
-                     DAT_00652cbc->GoldMode == 0 && Data->ReadyToGrow == 0) ||
-                    Data->StopByPuzzle == NULL) {
-                    Data->Rebuilding = 1;
-                    Data->ReadyToGrow = 1;
-                }
-                if (Data->ReadyToGrow != 0 && Data->Growing == 0) {
-                    if (Data->RebuildCutsceneBank->location >= 12) {
-                        Data->RebuildCutsceneBank->location = 0;
-                    }
-                    Data->RebuildCutscene = Data->RebuildCutsceneBank->icut[Data->RebuildCutsceneBank->location];
-                    Data->RebuildCutsceneBank->location++;
-                    instNuGCutSceneSetPos(Data->RebuildCutscene, (NUVEC *)&Data->Mtx.m[3][0]);
-                    theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
-                    Data->ReadyToGrow = 0;
-                    Data->Growing = 1;
-                    Data->Grown = 0;
-                    Data->RebuildCutsceneBank->started = 1;
-                    Data->Active = 0;
-                }
-                if (DAT_00652cbc->GoldMode != 0 || Data->StopByPuzzle->PuzzleSegment->Completed != 0) {
-                    Data->RebuildCutsceneBank->started = 2;
-                    if (GF(0x86) != 0) {
-                        TriggerGrowable = 0;
+                    if (Data->Init->DetonateSFXId >= 0) {
+                        SetSfxBit_On(Data->Init->DetonateSFXId);
                     }
                 }
             }
-            goto normal;
+            goto next;
+        growblock:
+            if (Data->RebuildCutsceneBank == NULL || Data->RebuildCutsceneBank->started != 2) {
+                if (nextPuzzle != NULL && (VuVecDistSqr(&DAT_00652cbc->Pos, (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
+                                           Data->RebuildCutsceneBank->started == 1)) {
+                    if (Data->SpawnTimer < 0.0f) {
+                        t = Data->Init->RandomTimeMax - Data->Init->RandomTimeMin;
+                        Data->SpawnTimer = t * NuRandFloat() + Data->Init->RandomTimeMin;
+                        if (GF(0x86) == 0) {
+                            Data->SpawnTimer = Data->SpawnTimer + Data->Init->SpawnDelay;
+                        }
+                        Data->Rebuilding = 0;
+                        Data->ReadyToGrow = 0;
+                        Data->Growing = 0;
+                        Data->Grown = 0;
+                        continue;
+                    }
+                    finished = ProcessTimer(Data->SpawnTimer);
+                    if ((finished != 0 && Data->StopByPuzzle != NULL && Data->StopByPuzzle->PuzzleSegment->Completed == 0 && DAT_00652cbc->CanGoGold == 0 &&
+                         DAT_00652cbc->GoldMode == 0 && Data->ReadyToGrow == 0) ||
+                        Data->StopByPuzzle == NULL) {
+                        Data->Rebuilding = 1;
+                        Data->ReadyToGrow = 1;
+                    }
+                    if (Data->ReadyToGrow != 0 && Data->Growing == 0) {
+                        if (Data->RebuildCutsceneBank->location >= 12) {
+                            Data->RebuildCutsceneBank->location = 0;
+                        }
+                        Data->RebuildCutscene = Data->RebuildCutsceneBank->icut[Data->RebuildCutsceneBank->location];
+                        Data->RebuildCutsceneBank->location++;
+                        instNuGCutSceneSetPos(Data->RebuildCutscene, (NUVEC *)&Data->Mtx.m[3][0]);
+                        theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
+                        Data->ReadyToGrow = 0;
+                        Data->Growing = 1;
+                        Data->Grown = 0;
+                        Data->RebuildCutsceneBank->started = 1;
+                        Data->Active = 0;
+                    }
+                    if (DAT_00652cbc->GoldMode != 0 || Data->StopByPuzzle->PuzzleSegment->Completed != 0) {
+                        Data->RebuildCutsceneBank->started = 2;
+                        if (GF(0x86) != 0) {
+                            TriggerGrowable = 0;
+                        }
+                    }
+                }
+                goto normal;
+            }
+            continue;
+        next:;
         }
-        continue;
-    next:;
     }
 }
 

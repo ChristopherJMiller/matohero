@@ -1879,14 +1879,14 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     VuVec AP;
     float KVal[100];
     float YDist[100];
-    float PerpDist[100];
     float PlaneDistSqr[100];
+    float PerpDist[100];
     int NumSegs;
     int i;
     int BestIndx;
     float BestDist;
-    float BestK;
     float AlongX;
+    float BestK;
     float AlongZ;
     float dx;
     float dy;
@@ -1896,7 +1896,7 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     float fAbs;
 
     NumSegs = Spline->NumPoints - 1;
-    for (i = 0; i < NumSegs; i++) {
+    for (i = 0; NumSegs > i; i++) {
         dx = Pos->x - Spline->Points[i].x;
         dy = Pos->y - Spline->Points[i].y;
         dz = Pos->z - Spline->Points[i].z;
@@ -1906,7 +1906,7 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
         fDot = (Spline->SegDir[i].x * Axis->m[2][0] + (Spline->SegDir[i].z * Axis->m[2][2] + Spline->SegDir[i].y * Axis->m[2][1])) * AlongX - (Spline->SegDir[i].x * Axis->m[0][0] + (Spline->SegDir[i].y * Axis->m[0][1] + Spline->SegDir[i].z * Axis->m[0][2])) * AlongZ;
         *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
         PerpDist[i] = fAbs / Spline->SegMag[i];
-        fDot = dz * Axis->m[1][2] + dx * Axis->m[1][0] + dy * Axis->m[1][1];
+        fDot = dz * Axis->m[1][2] + dy * Axis->m[1][1] + dx * Axis->m[1][0];
         *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
         YDist[i] = fAbs;
         PlaneDistSqr[i] = AlongZ * AlongZ + AlongX * AlongX;
@@ -1951,7 +1951,7 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     }
     BestIndx = -1;
     BestDist = 10000.0f;
-    for (i = 0; i < Spline->NumPoints; i++) {
+    for (i = 0; Spline->NumPoints > i; i++) {
         Dist = (Spline->Points[i].x - Pos->x) * (Spline->Points[i].x - Pos->x) + (Spline->Points[i].y - Pos->y) * (Spline->Points[i].y - Pos->y) + (Spline->Points[i].z - Pos->z) * (Spline->Points[i].z - Pos->z);
         if (Dist < BestDist) {
             BestIndx = i;

@@ -7310,7 +7310,10 @@ void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
                 barGoldLevel = (animGoldLevel - 0.5f) * 2.0f;
                 barHeight = caller->h;
             }
-        } else if ((int)param == 2) {
+        } else if ((int)param != 2) {
+            barHeight = caller->h;
+            barGoldLevel = goldLevel;
+        } else {
             if (animGoldLevel > 0.5f) {
                 barGoldLevel = 1.0f;
                 barHeight = caller->h;
@@ -7318,9 +7321,6 @@ void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
                 barGoldLevel = animGoldLevel * 2.0f;
                 barHeight = caller->h;
             }
-        } else {
-            barHeight = caller->h;
-            barGoldLevel = goldLevel;
         }
         barScale = barGoldLevel * caller->w;
         theGuiMaker->DrawBox(-(caller->w * scaleup), -(caller->h * scaleup), barScale, barHeight, caller->icon->u,

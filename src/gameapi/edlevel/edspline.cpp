@@ -1172,14 +1172,14 @@ void SplineEditor::Process(EdInputContext &Input) {
     VuVec delta;
     VuVec cps[3];
     EdBSpline *spline;
-    int buttons;
     int pressed;
+    int buttons;
     int released;
     int i;
     int kx;
 
-    buttons = Input.buttons;
     pressed = Input.pressed;
+    buttons = Input.buttons;
     released = Input.released;
     if (numSplines != 0) {
         if (pressed & 0x1000) {
@@ -1213,7 +1213,7 @@ void SplineEditor::Process(EdInputContext &Input) {
             if (splineIx < 0 || splineIx >= numSplines) {
                 splineIx = 0;
             }
-            if (knotIx < 0 || knotIx >= Splines[splineIx].numKnots) {
+            if (knotIx < 0 || Splines[splineIx].numKnots <= knotIx) {
                 knotIx = 0;
             }
             pos = Splines[splineIx].knots[knotIx].cp[0];
@@ -1262,11 +1262,13 @@ void SplineEditor::Process(EdInputContext &Input) {
     if (splineIx != -1) {
         if (knotIx != -1 && cpIx != -1 && (buttons & 0x40)) {
             spline = &Splines[splineIx];
-            if (cpIx == 0) {
+            if (cpIx != 0) {
+                spline->knots[knotIx].cp[cpIx] = pos;
+            } else {
                 cps[0] = spline->knots[knotIx].cp[0];
                 cps[1] = spline->knots[knotIx].cp[1];
-                cps[2] = spline->knots[knotIx].cp[2];
                 delta = pos - cps[0];
+                cps[2] = spline->knots[knotIx].cp[2];
                 for (i = 0; i < 3; i++) {
                     cps[i].x += delta.x;
                     cps[i].y += delta.y;
@@ -1278,18 +1280,16 @@ void SplineEditor::Process(EdInputContext &Input) {
                     spline->knots[knotIx].cp[i].y = cps[i].y;
                     spline->knots[knotIx].cp[i].z = cps[i].z;
                 }
-            } else {
-                spline->knots[knotIx].cp[cpIx] = pos;
             }
         }
         if (splineIx != -1 && knotIx != -1 && cpIx != -1 && (buttons & 0x40) && (buttons & 0x1000)) {
             GetPos(&probe, splineIx, knotIx, cpIx);
-            delta = pos - probe;
             spline = &Splines[splineIx];
+            delta = pos - probe;
             for (kx = 0; kx < spline->numKnots; kx++) {
-                cps[0] = spline->knots[kx].cp[0];
                 cps[1] = spline->knots[kx].cp[1];
                 cps[2] = spline->knots[kx].cp[2];
+                cps[0] = spline->knots[kx].cp[0];
                 for (i = 0; i < 3; i++) {
                     cps[i].x += delta.x;
                     cps[i].y += delta.y;
@@ -1322,7 +1322,9 @@ void SplineEditor::Process(EdInputContext &Input) {
             splineIx = -1;
         }
     }
-    if ((released & 0x70) && autoGenPnts) {
-        GenPoints(splineIx);
+    if (!((released & 0x70) && autoGenPnts)) {
+        return;
     }
+    GenPoints(splineIx);
+    
 }

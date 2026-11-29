@@ -3939,10 +3939,10 @@ void CShopRoom::Render() {
     NUHSPECIAL *Mask;
     NUHSPECIAL *Draw;
     NUGCUTLOCATOR *Loc;
-    int Sel;
 
     Sold = NULL;
     Row = 0;
+    int Sel;
     do {
         switch (Row) {
         case 0:
@@ -3950,8 +3950,8 @@ void CShopRoom::Render() {
             RowIcon = &HintIcon;
             Masks = NULL;
             Sel = CurSelection[0];
-            LocId = &TopLoc[0];
             Count = NumItems[0];
+            LocId = &TopLoc[0];
             break;
         case 1:
             Masks = NULL;
@@ -3963,8 +3963,8 @@ void CShopRoom::Render() {
             break;
         case 2:
             RowIcon = NULL;
-            Cut = BotShelfCut;
             Masks = &MaskIcon[0];
+            Cut = BotShelfCut;
             Sel = CurSelection[2];
             LocId = &BotLoc[0];
             Count = NumItems[2];
@@ -3977,7 +3977,7 @@ void CShopRoom::Render() {
         if (n > 0) {
             Mask = Masks + Sel;
             do {
-                if (Sel < 0) {
+                if (0 > Sel) {
                     Sel += Count;
                     Mask += Count;
                 }
@@ -3994,7 +3994,7 @@ void CShopRoom::Render() {
                     NuGCutLocatorCalcMtx(Loc, Cut->cframe, (NUMTX *)&Mtx, &atime);
                     Mtx.m[3][1] += 0.9f;
                     NuMtxPreRotateY((NUMTX *)&Mtx, 0x8110);
-                    if (Masks != NULL) {
+                    if (NULL != Masks) {
                         if (NuSpecialExistsFn(Mask) != 0) {
                             NuSpecialDrawAt(Mask, (NUMTX *)&Mtx);
                         }

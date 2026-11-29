@@ -2192,11 +2192,11 @@ extern "C" void AIScriptProcessorInit(void *aisys, void *ai, void *processor, vo
 
 // FUNCTION: BIONICLE 0x40c1a0
 void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set) {
+    char *grp;
     void *aisys = *(void **)(DAT_0064dc80 + 0x10);
     VuVec NewPos;
     VuVec v;
     int *pi;
-    char *grp;
     char *row;
 
     ApiFlags0 |= 0x400;
@@ -2231,11 +2231,11 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     pi[2] = 0;
     pi[3] = 0;
     pi[4] = 0;
-    pi[5] = 0;
     ai_insidenodeix = -1;
+    pi[5] = 0;
     ai_current_route = 0xff;
     ai_next_route = 0;
-    if (pathinfo != NULL) {
+    if (NULL != pathinfo) {
         AISysCharacterSetPath(&ai_base_aiscript, *(void **)pathinfo);
         AISysCharacterSetPathCnx(&ai_base_aiscript, &ApiPos, *((void **)pathinfo + 1), *((unsigned char *)pathinfo + 8));
     }
@@ -2281,12 +2281,12 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     RootOldPos[0].w = 1.0f;
     RootOldPos[1].x = 0.0f;
     RootOldPos[1].y = 0.0f;
-    RootOldPos[1].z = 0.0f;
     RootOldPos[1].w = 1.0f;
+    RootOldPos[1].z = 0.0f;
     RootAnimState[0] = -1;
     RootAnimState[1] = -1;
-    AnimSetAuto = -1;
     RootAnimTime[0] = 0.0f;
+    AnimSetAuto = -1;
     RootAnimTime[1] = 0.0f;
     AnimSet = 0;
     TERRCHAR(this).Velocity.x = 0.0f;
@@ -2304,8 +2304,8 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     AIGravityAccel = -19.6f;
     CruisingHeight = 0.0f;
     MovementMode = 0;
-    AimUp = *(VuVec *)&v010;
     FollowingSpline = NULL;
+    AimUp = *(VuVec *)&v010;
     ContactDamage = NULL;
     ContactDamageTime = 0.0f;
     ClampTurnSpeed = 0.0f;

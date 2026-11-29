@@ -171,8 +171,8 @@ static void DrawSphere_Now(VuVec *pos, float radius, float y_scale, int Colour, 
     float tr;
     float tr2;
     float ty;
-    int i;
     int xrot;
+    int i;
     int j;
     float ty2;
     float CosXRot;
@@ -223,8 +223,8 @@ static void DrawSphere_Now(VuVec *pos, float radius, float y_scale, int Colour, 
                 DrawLine_Now(&P0, &P1, Colour, DrawRegardless, View, DrawDistSqr);
             }
         }
-        i -= 0x1000;
         xrot += 0x1000;
+        i -= 0x1000;
     } while (i > -0x1000);
 }
 

@@ -3670,10 +3670,10 @@ GAMEACT(MoveToRandomNode) {
                             continue;
                         }
                     }
-                    if (ai->insidenodeix == -1) {
-                        currentnodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
-                    } else {
+                    if (ai->insidenodeix != -1) {
                         currentnodeix = ai->insidenodeix;
+                    } else {
+                        currentnodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
                     }
                     if (ai->pathinfo.path->routes[currentnodeix][i] != 255) {
                         candidateNodes[nCandidateNodes] = i;
@@ -5043,11 +5043,7 @@ GAMEACT(BohrokLaunch) {
             PlaySfxById(cr->cdata->BounceSFX.Id, (NUVEC *)&TC_ROW(tc, 3));
         }
     }
-    if (processor->action_data7 == 0) {
-        anim = processor->action_data2;
-    } else {
-        anim = processor->action_data1;
-    }
+    anim = processor->action_data7 == 0 ? processor->action_data2 : processor->action_data1;
     cr->AnimQueue.PushState(anim, 0xd, 0, 0.5f, -1);
     pos = TC_ROW(tc, 3) + tc->Velocity;
     processor->action_pos.x = pos.x;

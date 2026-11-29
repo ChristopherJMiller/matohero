@@ -2275,14 +2275,14 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
  * turned round. */
 // FUNCTION: BIONICLE 0x4de550
 static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *leader) {
+    NUANG goalang;
     int tonodeix;
+    NUVEC dp;
     int fromnodeix;
     int cnxix;
     AIPATHNODE *n2;
-    NUVEC dp;
-    NUVEC offset;
     NUVEC pivot;
-    NUANG goalang;
+    NUVEC offset;
     NUANG angdiff;
 
     if (row->pathinfo.cnx == NULL) {
@@ -2316,17 +2316,13 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
         }
     }
     if (row->nextcnx != NULL) {
-        offset.y = 0.0f;
         offset.z = 0.0f;
-        if (row->clockwise) {
-            offset.x = -group->r;
-        } else {
-            offset.x = group->r;
-        }
+        offset.x = row->clockwise ? -group->r : group->r;
+        offset.y = 0.0f;
         NuVecRotateY(&dp, &offset, row->roty);
         NuVecAdd(&pivot, &dp, &row->p);
         if (!row->turning) {
-            if (row->pathinfo.cnx == row->nextcnx) {
+            if (row->nextcnx == row->pathinfo.cnx) {
                 n2 = &row->pathinfo.path->nodes[row->pathinfo.cnx->ix[row->pathinfo.dir == 0]];
                 if (NuVecXZDistSqr(&row->p, &n2->p, &dp) < n2->r2) {
                     AIGroupReverse(group);
@@ -2366,7 +2362,7 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
         return 0;
     }
     if (row->pathinfo.dir == 0) {
-        if (1.0f < row->pathinfo.dist) {
+        if (row->pathinfo.dist > 1.0f) {
             return 1;
         }
     } else if (row->pathinfo.dist < 0.0f) {

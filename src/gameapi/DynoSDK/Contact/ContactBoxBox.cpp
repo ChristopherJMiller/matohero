@@ -114,45 +114,48 @@ int ClipQuadToBoxFace(BoxGeom &Box, char BoxFace, VuVec *Quad, VuVec *Result) {
     VuVec *InSet = Quad;
     int OutSetSize = 0;
     VuVec *OutSet = Result;
-    char AxisUV[2];
 
+    char AxisUV[2];
     AxisUV[0] = (BoxFace + 1) % 3;
     AxisUV[1] = (BoxFace + 2) % 3;
     for (int n = 0; n < 2; n++) {
         int A = AxisUV[n];
-        float E = (&Box.Extents.x)[A];
+        float E;
+        E = (&Box.Extents.x)[A];
         for (float sign = 1.0f; sign >= -1.0f; sign -= 2.0f) {
             OutSetSize = 0;
-            VuVec *Out = OutSet;
+            VuVec *Out;
+            Out = OutSet;
             for (int i = 0; i < InSetSize;) {
                 VuVec &P = InSet[i];
                 i++;
                 VuVec &Q = (i != InSetSize) ? InSet[i] : InSet[0];
-                bool Inside = sign * (&P.x)[A] < E;
+                bool Inside;
+                Inside = sign * (&P.x)[A] < E;
                 if (Inside) {
                     OutSetSize++;
                     *Out = P;
                     Out++;
                 }
                 if ((sign * (&Q.x)[A] < E) != Inside) {
-                    OutSetSize++;
-                    float lamda = (sign * E - (&P.x)[A]) / ((&Q.x)[A] - (&P.x)[A]);
                     VuVec Delta;
-                    Delta.x = Q.x - P.x;
+                    OutSetSize++;
+                    float lamda = (E * sign - (&P.x)[A]) / ((&Q.x)[A] - (&P.x)[A]);
                     Delta.y = Q.y - P.y;
+                    Delta.x = Q.x - P.x;
                     Delta.z = Q.z - P.z;
-                    Out->x = Delta.x * lamda + P.x;
-                    Out->y = Delta.y * lamda + P.y;
                     Out->z = Delta.z * lamda + P.z;
+                    Out->x = lamda * Delta.x + P.x;
+                    Out->y = P.y + Delta.y * lamda;
                     Out++;
                 }
             }
-            if (OutSet == Result) {
-                OutSet = Buffer;
-                InSet = Result;
-            } else {
+            if (OutSet != Result) {
                 InSet = Buffer;
                 OutSet = Result;
+            } else {
+                OutSet = Buffer;
+                InSet = Result;
             }
             InSetSize = OutSetSize;
         }

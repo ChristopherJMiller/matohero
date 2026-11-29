@@ -23,12 +23,12 @@ GjkFeature FeatureB;
  * and the number of corners is returned. */
 // FUNCTION: BIONICLE 0x5a78d0
 int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, VuVec *Result) {
-    VuVec Buffer[16];
     VuVec *InSet = Poly;
     VuVec *OutSet = Result;
     int OutSetSize;
     char ClipPlane = 0;
 
+    VuVec Buffer[16];
     if (0 < NumPlanes) {
         do {
             OutSetSize = 0;
@@ -41,9 +41,9 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                     VuVec &P = *Pp;
                     i++;
                     VuVec &Q = (i != NumPoints) ? Pp[1] : InSet[0];
-                    float PDot = Plane.x * P.x + Plane.y * P.y + Plane.z * P.z;
-                    float QDot = Plane.x * Q.x + Plane.z * Q.z + Q.y * Plane.y;
+                    float PDot = Plane.x * P.x + Plane.z * P.z + Plane.y * P.y;
                     float PSign = PDot - Plane.w;
+                    float QDot = Q.x * Plane.x + Plane.z * Q.z + Q.y * Plane.y;
                     bool Inside = PSign < 0.0f;
                     if (Inside) {
                         OutSetSize++;
@@ -54,7 +54,8 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                         OutSetSize++;
                         float Lamda = PSign / (PDot - QDot);
                         VuVec Edge = SubFwd(Q, P);
-                        VuVec Step = ScaleBack(Edge, Lamda);
+                        VuVec Step;
+                        Step = ScaleBack(Edge, Lamda);
                         VuVec Hit = Step.AddFwd(P);
                         *Out = Hit;
                         Out++;
@@ -62,12 +63,12 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                     Pp++;
                 } while (i < NumPoints);
             }
-            if (OutSet == Result) {
-                OutSet = Buffer;
-                InSet = Result;
-            } else {
-                InSet = Buffer;
+            if (OutSet != Result) {
                 OutSet = Result;
+                InSet = Buffer;
+            } else {
+                InSet = Result;
+                OutSet = Buffer;
             }
             ClipPlane++;
             NumPoints = OutSetSize;

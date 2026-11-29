@@ -289,7 +289,7 @@ float KdTerrain::SqrDistanceFromPoint(VuVec &P, VuVec &ClosestPoint, float Toler
         VuVec Closest;
         Tri.Init(Verts[ci], Verts[bi], Verts[q->Indeces[0]]);
         float SqrDist = Tri.SqrDistance(P, Closest);
-        if (SqrDist < MinSqrDist) {
+        if (MinSqrDist > SqrDist) {
             MinSqrDist = SqrDist;
             ClosestPoint = Closest;
         }
@@ -297,7 +297,7 @@ float KdTerrain::SqrDistanceFromPoint(VuVec &P, VuVec &ClosestPoint, float Toler
             DynoTri Tri2;
             Tri2.Init(Verts[q->Indeces[0]], Verts[di], Verts[ci]);
             SqrDist = Tri2.SqrDistance(P, Closest);
-            if (SqrDist < MinSqrDist) {
+            if (MinSqrDist > SqrDist) {
                 MinSqrDist = SqrDist;
                 ClosestPoint = Closest;
             }
