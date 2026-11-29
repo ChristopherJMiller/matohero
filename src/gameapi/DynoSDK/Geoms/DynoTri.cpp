@@ -186,7 +186,8 @@ bool DynoTri::RayCast(DynoRay &ray, RayResult &result, RayFlags flags) {
         if (!(u < 0.0f) && !(u > det)) {
             VuVec q;
             NuVecCross((NUVEC *)&q, (NUVEC *)&s, (NUVEC *)&e1);
-            float v = q.x * ray.Normal.x + q.y * ray.Normal.y + q.z * ray.Normal.z;
+            const VuVec *rn = &ray.Normal;
+            float v = q.x * rn->x + q.y * rn->y + q.z * rn->z;
             if (!(v < 0.0f)) {
                 if (u + v > det) {
                     return false;
