@@ -118,20 +118,22 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
     VuVec Normal;
     float Delta[3];
     float Time[3];
-    float *Origin = &R.Origin.x;
-    float *Ext = &Extents.x;
+    float *Origin;
+    Origin = &R.Origin.x;
+    float *Ext;
+    Ext = &Extents.x;
 
     List.Data = (Collider **)((Memory_MemPool->addr + 0xf) & ~0xf);
-    Normal.x = R.Length * R.Normal.x;
     Normal.y = R.Normal.y * R.Length;
-    Normal.z = R.Length * R.Normal.z;
+    Normal.x = R.Length * R.Normal.x;
+    Normal.z = R.Normal.z * R.Length;
     NumTouched = 0;
     NumColliders = 0;
     List.NumItems = 0;
     List.MaxItems = 0x200;
     Delta[0] = Normal.x;
-    Delta[1] = Normal.y;
     Delta[2] = Normal.z;
+    Delta[1] = Normal.y;
     int Index[3];
     if (Extents.z * Extents.z + Extents.y * Extents.y + Extents.x * Extents.x == 0.0f) {
         EndPoint PointX;
@@ -147,19 +149,19 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         Index[0] = PointList[0].Stab(PointX, List);
         Index[2] = PointList[2].Stab(PointZ, List);
     } else {
+        EndPoint MaxPointZ;
         int MinIndex[3];
         int MaxIndex[3];
         EndPoint MinPointX;
         EndPoint MinPointZ;
         EndPoint MaxPointX;
-        EndPoint MaxPointZ;
         MinPointX.Pos = R.Origin.x - Extents.x;
         MinPointX.Owner = 0;
         MinPointX.Type = 0;
         MinPointX.StabCounter = 0;
         MaxPointX.Pos = R.Origin.x + Extents.x;
-        MaxPointX.Owner = 0;
         MaxPointX.Type = 1;
+        MaxPointX.Owner = 0;
         MaxPointX.StabCounter = 0;
         MinPointZ.Pos = R.Origin.z - Extents.z;
         MinPointZ.Owner = 0;
@@ -171,11 +173,7 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         MaxPointZ.StabCounter = 0;
         PointList[0].Range(MinPointX, MaxPointX, MinIndex[0], MaxIndex[0], List);
         PointList[2].Range(MinPointZ, MaxPointZ, MinIndex[2], MaxIndex[2], List);
-        if (Delta[0] <= 0.0f) {
-            Index[0] = MinIndex[0];
-        } else {
-            Index[0] = MaxIndex[0];
-        }
+        Index[0] = Delta[0] <= 0.0f ? MinIndex[0] : MaxIndex[0];
         Index[2] = MinIndex[2];
         if (Delta[2] > 0.0f) {
             Index[2] = MaxIndex[2];
@@ -197,13 +195,13 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         Axis = 0;
     }
     while (Time[Axis] < 1.0f) {
-        int PointIndex;
-        PointIndex = Index[Axis];
+        int PointIndex = Index[Axis];
         if (Delta[Axis] >= 0.0f) {
             PointIndex--;
         }
         EndPoint &P = PointList[Axis].Points[PointIndex];
-        Collider *C = P.Owner;
+        Collider *C;
+        C = P.Owner;
         if (P.Type == (0.0f > Delta[Axis])) {
             C->Counter++;
             if (C->Counter == 2) {
@@ -216,11 +214,7 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
             C->Counter = 0;
         }
         Time[Axis] = PointList[Axis].DistanceToInterval(Index[Axis], Origin[Axis], Ext[Axis], Delta[Axis]);
-        if (!(Time[0] <= Time[2])) {
-            Axis = 2;
-        } else {
-            Axis = 0;
-        }
+        Axis = !(Time[2] >= Time[0]) ? 2 : 0;
     }
     for (int k = 0; k < List.NumItems; k++) {
         List.Data[k]->Counter = 0;

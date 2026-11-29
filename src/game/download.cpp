@@ -3489,9 +3489,8 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
     VuMtx *LinkMtxCurrent;
     VuMtx *LinkMtxLast;
     VuMtx *First;
-    int JointIdCurrent;
-    int JointIdLast;
     int i;
+    int JointIdCurrent;
     int j;
 
     if (InitialTween != 0.0f) {
@@ -3509,10 +3508,11 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
         First->m[1][3] = 0.0f;
         First->m[2][3] = 0.0f;
     }
-    if (!(NumLinks > 1)) {
+    if (!(1 < NumLinks)) {
         return;
     }
-    for (int i1 = 1; NumLinks > i1; i1++) {
+    int JointIdLast;
+    for (int i1 = 1; i1 < NumLinks; i1++) {
         JointIdCurrent = abs(Links[i1]);
         JointIdLast = abs(Links[i1 - 1]);
         LinkMtxCurrent = &Parent->Toy.SpineJointsMtx[JointIdCurrent];
@@ -3547,7 +3547,7 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
     for (j = 0; j < NumLinks - 2; j++) {
         BaseTweenVal = (1.0f / TweenMultDelta) * BaseTweenVal;
     }
-    if (LockLast != 0) {
+    if (0 != LockLast) {
         NumLinks--;
     }
     VuVec TempVec2;
@@ -3555,8 +3555,8 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
         if (Links[i] >= 0) {
             JointIdLast = abs(Links[i - 1]);
             JointIdCurrent = abs(Links[i]);
-            LinkMtxLast = &Parent->Toy.SpineJointsMtx[JointIdLast];
             LinkMtxCurrent = &Parent->Toy.SpineJointsMtx[JointIdCurrent];
+            LinkMtxLast = &Parent->Toy.SpineJointsMtx[JointIdLast];
             CopyMtx16(&LastJointMtx, LinkMtxLast);
             MtxMul(&LastJointMtx, &JointOffsetMtx[JointIdLast], LinkMtxLast);
             LastJointMtx.m[3][0] = JointOffsetMtx[JointIdLast].m[3][0] + LinkMtxLast->m[3][0];
@@ -3595,7 +3595,7 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
             JointOffsetMtx[JointIdCurrent].m[2][3] = 0.0f;
             JointOffsetMtx[JointIdCurrent].m[3][3] = 1.0f;
         }
-        BaseTweenVal = TweenMultDelta * BaseTweenVal;
+        BaseTweenVal = BaseTweenVal * TweenMultDelta;
     }
     
 }
