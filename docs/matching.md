@@ -260,6 +260,11 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A callee the original calls with more cdecl arguments than it reads is declared with them all
+  (unused parameters): the caller's pushes match** (`NuGHGCreateTextures`/`Buffers`; `NuGHGFixup`
+  +2.7). **Three x87 results stored z, x, y are three float locals stored in that order; direct
+  `Out.x = ..` stores reload the matrix after each (aliasing)** (`ConvexMesh::SupportFeature`).
+  **Stores of one register 0x24 apart are a `NUVTX_TC1 p[2]` local's fields** (`edrtlDrawLight`).
 - **A comparison's operand order can matter even for integers: `2 <= v->version` is what makes
   `instNuGCutSceneUpdate` exact (`v->version >= 2` gives 99.65%).** So test before normalising a
   variant search's flips; most are ties it kept (`NULL == p` and `!(0 < n)` in `levelmgr.cpp`

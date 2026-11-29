@@ -153,7 +153,12 @@ lever.
    `ContactJoint::AddConstraints` (by-value vector slot numbering) unchanged. Smoke: `DrawBox`
    10476 and `GUIText::Draw` 6974 calls, the level renders. **Lead:** the original passes
    `(hgo, &tex, ptr, end)` to `NuGHGCreateTextures` and `NuGHGCreateBuffers`, which we declare
-   with two parameters: check their real signatures (a signature fix can raise the callees too).
+   with two parameters: **done**: they're cdecl with four parameters (the last two unused),
+   `NuGHGFixup` 91% to 94%. Second engine batch: `edrtlDrawLight` 30% to 35% (no cached `rtl`:
+   the original re-reads `curr_set->rtls[n]` after each call; the PS2's `NUVTX_TC1 p[2]`; left:
+   an `and esp, -16` aligned frame of 0x74, as `edrtlDrawCursor`), `ConvexMesh::SupportFeature`
+   36% to 40%; `AIPathNodeDistanceToPathNode`, `MeshGeom::Render` (frame +0x10) and
+   `CalculateRightIntersection` (a register-parameter convention) unchanged.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
