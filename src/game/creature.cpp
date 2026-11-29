@@ -1669,25 +1669,26 @@ void Creature::NidhikiMove() {
 void Creature::EvalAnimRoot(NUMTX *mtx, NUVEC *_t0, NUVEC *_t1, NUVEC *loc_off, float blend) {
     NUVEC RootDelta[2];
     NUVEC trans[2];
+    VuVec *ro = RootOldPos;
 
     trans[0] = CharInst->cur_state.root_trans;
     trans[1] = CharInst->next_state.root_trans;
 
     if (CharInst->cur_state.state != -1 && CharInst->cur_state.entry->track_root != 0) {
         if (RootAnimTime[0] > CharInst->cur_state.time || RootAnimState[0] != CharInst->cur_state.state) {
-            RootOldPos[0].x = trans[0].x;
-            RootOldPos[0].y = trans[0].y;
-            RootOldPos[0].z = trans[0].z;
-            RootOldPos[0].w = 1.0f;
+            ro[0].x = trans[0].x;
+            ro[0].y = trans[0].y;
+            ro[0].z = trans[0].z;
+            ro[0].w = 1.0f;
             RootAnimState[0] = CharInst->cur_state.state;
         }
-        RootDelta[0].x = trans[0].x - RootOldPos[0].x;
+        RootDelta[0].x = trans[0].x - ro[0].x;
         RootDelta[0].y = 0.0f;
-        RootDelta[0].z = trans[0].z - RootOldPos[0].z;
-        RootOldPos[0].x = trans[0].x;
-        RootOldPos[0].y = trans[0].y;
-        RootOldPos[0].z = trans[0].z;
-        RootOldPos[0].w = 1.0f;
+        RootDelta[0].z = trans[0].z - ro[0].z;
+        ro[0].x = trans[0].x;
+        ro[0].y = trans[0].y;
+        ro[0].z = trans[0].z;
+        ro[0].w = 1.0f;
         RootAnimTime[0] = CharInst->cur_state.time;
     } else {
         RootDelta[0] = nuvec_zero;
@@ -1695,19 +1696,19 @@ void Creature::EvalAnimRoot(NUMTX *mtx, NUVEC *_t0, NUVEC *_t1, NUVEC *loc_off, 
     }
     if (CharInst->next_state.state != -1 && CharInst->next_state.entry->track_root != 0) {
         if (RootAnimTime[1] > CharInst->next_state.time || RootAnimState[1] != CharInst->next_state.state) {
-            RootOldPos[1].x = trans[1].x;
-            RootOldPos[1].y = trans[1].y;
-            RootOldPos[1].z = trans[1].z;
-            RootOldPos[1].w = 1.0f;
+            ro[1].x = trans[1].x;
+            ro[1].y = trans[1].y;
+            ro[1].z = trans[1].z;
+            ro[1].w = 1.0f;
             RootAnimState[1] = CharInst->next_state.state;
         }
-        RootDelta[1].x = trans[1].x - RootOldPos[1].x;
+        RootDelta[1].x = trans[1].x - ro[1].x;
         RootDelta[1].y = 0.0f;
-        RootDelta[1].z = trans[1].z - RootOldPos[1].z;
-        RootOldPos[1].x = trans[1].x;
-        RootOldPos[1].y = trans[1].y;
-        RootOldPos[1].z = trans[1].z;
-        RootOldPos[1].w = 1.0f;
+        RootDelta[1].z = trans[1].z - ro[1].z;
+        ro[1].x = trans[1].x;
+        ro[1].y = trans[1].y;
+        ro[1].z = trans[1].z;
+        ro[1].w = 1.0f;
         RootAnimTime[1] = CharInst->next_state.time;
     } else {
         RootDelta[1] = nuvec_zero;

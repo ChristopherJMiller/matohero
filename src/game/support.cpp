@@ -1671,7 +1671,7 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
             }
         } else {
             SegMagSqr = Spline->SegDir[i].z * Spline->SegDir[i].z + Spline->SegDir[i].y * Spline->SegDir[i].y + Spline->SegDir[i].x * Spline->SegDir[i].x;
-            if (ABdotAP >= SegMagSqr) {
+            if (SegMagSqr <= ABdotAP) {
                 AP.x = Pos->x - Spline->Points[i + 1].x;
                 AP.y = Pos->y - Spline->Points[i + 1].y;
                 AP.z = Pos->z - Spline->Points[i + 1].z;
