@@ -2595,13 +2595,15 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 } else if (i->cur_state.realtime > endframe) {
                     if (!i->cur_state.hold_at_end) {
                         if (cae[0]->loop_at_end) {
+                            int cnt = i->cur_state.loopcnt;
                             float f = endframe - 1.0f;
                             do {
-                                i->cur_state.realtime -= f;
-                                i->cur_state.loopcnt++;
+                                i->cur_state.realtime = i->cur_state.realtime - f;
+                                cnt++;
                                 i->cur_state.poi_db = 0;
                                 i->cur_state.sem_db = 0;
                             } while (i->cur_state.realtime > endframe);
+                            i->cur_state.loopcnt = cnt;
                         } else {
                             if (cae[0]->hold_at_end) {
                                 i->cur_state.realtime = endframe;
@@ -2614,12 +2616,10 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                     }
                 } else if (i->cur_state.realtime < 0.0f) {
                     int cnt = i->cur_state.loopcnt;
-                    float curtime = i->cur_state.realtime;
-                    while (curtime < 0.0f) {
-                        curtime += endframe - 1.0f;
+                    while (i->cur_state.realtime < 0.0f) {
+                        i->cur_state.realtime += endframe - 1.0f;
                         cnt++;
                     }
-                    i->cur_state.realtime = curtime;
                     i->cur_state.loopcnt = cnt;
                 }
             }
@@ -2670,13 +2670,10 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                     }
                 } else if (i->next_state.realtime < 0.0f) {
                     int cnt = i->next_state.loopcnt;
-                    float curtime;
-                    curtime = i->next_state.realtime;
-                    while (curtime < 0.0f) {
-                        curtime = curtime + (endframe - 1.0f);
+                    while (i->next_state.realtime < 0.0f) {
+                        i->next_state.realtime = i->next_state.realtime + (endframe - 1.0f);
                         cnt++;
                     }
-                    i->next_state.realtime = curtime;
                     i->next_state.loopcnt = cnt;
                 }
             }
@@ -2735,18 +2732,28 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                     }
                     ratescale = ratescale * cae[0]->ratecontrol_scale;
                 }
-                if (cae[0]->speedrate == 0.0f) {
-                    axis = ratescale;
-                    if (!cae[0]->ratecontrol_anim) {
+                if (cae[0]->speedrate != 0.0f) {
+                    if (cae[0]->speedrate_cycle && cas[0]->rate != 0.0f) {
+                        cas[0]->realtime += ((endframe / cas[0]->rate) * cas[0]->rate * speed) / cae[0]->speedrate;
+                    } else {
+                        cas[0]->realtime += (speed * cas[0]->rate) / cae[0]->speedrate;
+                    }
+                } else {
+                    if (cae[0]->ratecontrol_anim) {
+                        axis = ratescale;
+                    } else {
                         axis = 1.0f;
                     }
                     cas[0]->realtime += axis * cas[0]->rate * time_inc;
-                } else if (!cae[0]->speedrate_cycle || cas[0]->rate == 0.0f) {
-                    cas[0]->realtime += (speed * cas[0]->rate) / cae[0]->speedrate;
-                } else {
-                    cas[0]->realtime += ((endframe / cas[0]->rate) * cas[0]->rate * speed) / cae[0]->speedrate;
                 }
-                if (cae[0]->loop_frame == -1) {
+                if (cae[0]->loop_frame != -1) {
+                    if (cas[0]->realtime > endframe) {
+                        cas[0]->realtime = cae[0]->loop_time;
+                        cas[0]->loopcnt++;
+                        cas[0]->sem_db = 0;
+                        cas[0]->poi_db = 0;
+                    }
+                } else {
                     if (cas[0]->realtime > endframe) {
                         if (cas[0]->hold_at_end) {
                             cas[0]->realtime = endframe;
@@ -2758,34 +2765,25 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                                     cas[0]->loopcnt |= 1;
                                 }
                             } else if (cas[0]->realtime > endframe) {
-                                float curtime = cas[0]->realtime;
                                 int cnt = cas[0]->loopcnt;
                                 float f = endframe - 1.0f;
                                 do {
-                                    curtime = curtime - f;
+                                    cas[0]->realtime = cas[0]->realtime - f;
                                     cnt++;
                                     cas[0]->poi_db = 0;
-                                } while (curtime > endframe);
+                                } while (cas[0]->realtime > endframe);
                                 cas[0]->sem_db = 0;
                                 cas[0]->loopcnt = cnt;
-                                cas[0]->realtime = curtime;
                             }
                         }
                     } else if (cas[0]->realtime < 0.0f) {
                         int cnt = cas[0]->loopcnt;
-                        float curtime = cas[0]->realtime;
                         do {
-                            curtime = curtime + (endframe - 1.0f);
+                            cas[0]->realtime = cas[0]->realtime + (endframe - 1.0f);
                             cnt++;
-                        } while (curtime < 0.0f);
+                        } while (cas[0]->realtime < 0.0f);
                         cas[0]->loopcnt = cnt;
-                        cas[0]->realtime = curtime;
                     }
-                } else if (endframe < cas[0]->realtime) {
-                    cas[0]->realtime = cae[0]->loop_time;
-                    cas[0]->loopcnt++;
-                    cas[0]->sem_db = 0;
-                    cas[0]->poi_db = 0;
                 }
                 cas[0]->time = cas[0]->realtime;
                 oldCycleTime = cas[0]->cycle_time;
@@ -2867,24 +2865,34 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                     }
                     ratescale = ratescale * cae[1]->ratecontrol_scale;
                 }
-                if (cae[1]->speedrate == 0.0f) {
-                    axis = ratescale;
-                    if (!cae[1]->ratecontrol_anim) {
+                if (cae[1]->speedrate != 0.0f) {
+                    if (cae[1]->speedrate_cycle) {
+                        cas[1]->realtime += ((endframe / cas[1]->rate) * cas[1]->rate * speed) / cae[1]->speedrate;
+                    } else {
+                        cas[1]->realtime += (speed * cas[1]->rate) / cae[1]->speedrate;
+                    }
+                } else {
+                    if (cae[1]->ratecontrol_anim) {
+                        axis = ratescale;
+                    } else {
                         axis = 1.0f;
                     }
                     cas[1]->realtime += axis * cas[1]->rate * time_inc;
-                } else if (cae[1]->speedrate_cycle) {
-                    cas[1]->realtime += ((endframe / cas[1]->rate) * cas[1]->rate * speed) / cae[1]->speedrate;
-                } else {
-                    cas[1]->realtime += (speed * cas[1]->rate) / cae[1]->speedrate;
                 }
-                if (cae[1]->loop_frame == -1) {
-                    if (endframe < cas[1]->realtime) {
+                if (cae[1]->loop_frame != -1) {
+                    if (cas[1]->realtime > endframe) {
+                        cas[1]->realtime = cae[1]->loop_time;
+                        cas[1]->loopcnt++;
+                        cas[1]->sem_db = 0;
+                        cas[1]->poi_db = 0;
+                    }
+                } else {
+                    if (cas[1]->realtime > endframe) {
                         if (!cae[1]->loop_at_end) {
                             if (cae[1]->hold_at_end) {
                                 cas[1]->realtime = endframe;
                             }
-                        } else if (endframe < cas[1]->realtime) {
+                        } else if (cas[1]->realtime > endframe) {
                             int cnt;
                             cnt = cas[1]->loopcnt;
                             float curtime = cas[1]->realtime;
@@ -2893,27 +2901,19 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                                 curtime = curtime - f;
                                 cnt++;
                                 cas[1]->poi_db = 0;
-                            } while (endframe < curtime);
+                            } while (curtime > endframe);
                             cas[1]->sem_db = 0;
                             cas[1]->loopcnt = cnt;
                             cas[1]->realtime = curtime;
                         }
                     } else if (cas[1]->realtime < 0.0f) {
-                        float curtime;
-                        curtime = cas[1]->realtime;
                         int cnt = cas[1]->loopcnt;
                         do {
-                            curtime = curtime + (endframe - 1.0f);
+                            cas[1]->realtime = cas[1]->realtime + (endframe - 1.0f);
                             cnt++;
-                        } while (curtime < 0.0f);
-                        cas[1]->realtime = curtime;
+                        } while (cas[1]->realtime < 0.0f);
                         cas[1]->loopcnt = cnt;
                     }
-                } else if (endframe < cas[1]->realtime) {
-                    cas[1]->realtime = cae[1]->loop_time;
-                    cas[1]->loopcnt++;
-                    cas[1]->poi_db = 0;
-                    cas[1]->sem_db = 0;
                 }
                 cas[1]->time = cas[1]->realtime;
                 oldCycleTime = cas[1]->cycle_time;
