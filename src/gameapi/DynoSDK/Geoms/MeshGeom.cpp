@@ -182,7 +182,7 @@ bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     DynoRay EllipseRay = R;
     EllipseRay.Origin.y = EllipseRay.Origin.y * InvScale;
     EllipseRay.Normal.y = EllipseRay.Normal.y * InvScale;
-    for (int i = 0, t = 0; t < NumTris; t++, i += 3) {
+    for (int t = 0, i = 0; t < NumTris; t++, i += 3) {
         DynoTri Tri;
         RayResult TempResult;
         NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[i + 2]], (NUMTX *)Transform);
@@ -200,7 +200,7 @@ bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                 Result.EPoint = TempResult.HitPoint;
             }
         }
-        if (Hit && TempResult.Tofi > MinTofi && TempResult.Tofi < Result.Tofi) {
+        if (Hit && TempResult.Tofi > MinTofi && TempResult.Tofi <= Result.Tofi) {
             TriIndex = i;
             Result.Tofi = TempResult.Tofi;
         }
@@ -214,7 +214,7 @@ bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
         VuVec Along = ScaleFwd(Result.Tofi, R.Normal);
-        VuVec NewPos = Along.AddFwd(EllipseRay.Origin);
+        VuVec NewPos = EllipseRay.Origin.AddFwd(Along);
         Tri.SqrDistance(NewPos, Result.HitPoint);
         Result.HitNormal = SubFwd(NewPos, Result.HitPoint);
         Result.HitPoint.y = Result.HitPoint.y * R.YScale;

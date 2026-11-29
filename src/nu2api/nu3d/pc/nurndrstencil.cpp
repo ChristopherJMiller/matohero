@@ -664,8 +664,7 @@ extern "C" void PCStencilBuild(unsigned int mask, unsigned int state) {
         if (pc_shadstore[i].shadowid != last) {
             last = pc_shadstore[i].shadowid;
             if ((pc_shadstore[i].shade & mask) != state) {
-                active = 0;
-                continue;
+                goto inactive;
             }
             fade = pc_shadstore[i].fade;
             far_ = pc_shadstore[i].fadefar;
@@ -675,6 +674,7 @@ extern "C" void PCStencilBuild(unsigned int mask, unsigned int state) {
                  (pc_shadstore[i].mtx._31 - global_camera.mtx._31) * (pc_shadstore[i].mtx._31 - global_camera.mtx._31) +
                  (pc_shadstore[i].mtx._30 - global_camera.mtx._30) * (pc_shadstore[i].mtx._30 - global_camera.mtx._30);
             if (d2 >= far_ * far_) {
+            inactive:
                 active = 0;
                 continue;
             }

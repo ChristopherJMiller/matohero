@@ -531,7 +531,7 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     }
     layer = hgo->layers = (NULAYERDATA *)(f[0x4c / 4] + base);
     hgo->num_layers = (unsigned char)f[0x48 / 4];
-    for (i = 0; i < hgo->num_layers; i++, layer++) {
+    for (i = 0; i < hgo->num_layers; i++) {
         if (layer->name != NULL) {
             layer->name += base;
         }
@@ -563,6 +563,7 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
             layer->blend_skin_gobj = (NUGOBJPC *)((int)layer->blend_skin_gobj + base);
             NuGHGFixupGobj(start, layer->blend_skin_gobj, hgo);
         }
+        layer++;
     }
     *(int *)&hgo->sphere_radius = f[0x54 / 4];
     *(int *)&hgo->sphere_yoff = f[0x58 / 4];
@@ -607,8 +608,8 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     hgo->shadow_data = NULL;
     hgo->nshadow_data_pc = 0;
     if (f[0x50 / 4] != 0) {
-        shadow = (int *)(f[0x50 / 4] + base);
-        hgo->shadow_data = shadow;
+        hgo->shadow_data = (int *)(f[0x50 / 4] + base);
+        shadow = hgo->shadow_data;
         nshadow = 0;
         while (((signed char *)shadow)[0xf] != -1) {
             nshadow++;

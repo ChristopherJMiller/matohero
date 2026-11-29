@@ -135,8 +135,8 @@ int ClassEditor::FindNearbyObject(VuVec &Origin, ClassObject &ObjectHndl, ClassO
     void *nearObjects[5];
 
     for (i = 0; 5 > i; i++) {
-        NearestClass[i] = 0;
         nearObjects[i] = 0;
+        NearestClass[i] = 0;
     }
     objNum = 0;
     for (ClassId = 0; ClassId < theRegistary.NumClasses; ClassId++) {
