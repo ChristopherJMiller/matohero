@@ -166,19 +166,20 @@ int KdTerrain::GetTrisNearVerticalLine(VuVec &Point, DynoTri *TriList, int MaxTr
             }
         } else {
             KdBucket *b = &Buckets[n->Back_Index];
-            if (b->Min.x <= Point.x && Point.x <= b->Max.x && b->Min.z <= Point.z && Point.z <= b->Max.z) {
+            if (Point.x >= b->Min.x && Point.x <= b->Max.x && Point.z >= b->Min.z && Point.z <= b->Max.z) {
                 for (unsigned short i = 0; i < b->NumTris(); i++) {
                     KdQuad *q = &Quads[b->TriIndex() + i];
                     if (q->TerrainExtra == 0 || (FilterMask & q->TerrainExtra) == 0) {
-                        if (CORNER(q, 0)->x <= Point.x && CORNER(q, 4)->z <= Point.z && Point.x <= CORNER(q, 6)->x &&
+                        if (Point.x >= CORNER(q, 0)->x && Point.z >= CORNER(q, 4)->z && Point.x <= CORNER(q, 6)->x &&
                             Point.z <= CORNER(q, 10)->z) {
                             VuVec *V0 = &Verts[q->Indeces[0]];
                             VuVec *V2 = &Verts[q->Indeces[2]];
+                            VuVec *V3 = &Verts[q->Indeces[3]];
                             if (NumTris < MaxTris) {
                                 TriList[NumTris++].Init(*V2, Verts[q->Indeces[1]], *V0, q->Material, q->TerrainExtra);
                             }
                             if (q->Indeces[2] != q->Indeces[3] && NumTris < MaxTris) {
-                                TriList[NumTris++].Init(*V0, Verts[q->Indeces[3]], *V2, q->Material, q->TerrainExtra);
+                                TriList[NumTris++].Init(*V0, *V3, *V2, q->Material, q->TerrainExtra);
                             }
                         }
                     }

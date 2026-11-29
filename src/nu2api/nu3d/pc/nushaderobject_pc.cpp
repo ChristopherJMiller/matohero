@@ -178,35 +178,46 @@ void PCShaderCreateD3DShaders(PCSHADEROBJECT *obj, const int *key, int index, co
     ID3DXConstantTable *vs_table;
     ID3DXConstantTable *ps_table;
     int i;
+    HRESULT hr;
 
     PC_SHADER_HEADER::Set(&obj->header, key, index);
     for (i = 0; i < 98; i++) {
-        obj->params[i].param.reg = -1;
-        obj->params[i].param.type = 0;
-        obj->params[i].next = NULL;
+        PC_SHADER_PARAMETER_ENTRY *e = &obj->params[i];
+        e->param.reg = -1;
+        e->param.type = 0;
+        e->next = NULL;
     }
     obj->unknown_638 = profile;
     obj->unknown_63c = NULL;
-    errors = NULL;
-    ps_code = NULL;
     vs_code = NULL;
+    ps_code = NULL;
+    errors = NULL;
     vs_table = NULL;
     ps_table = NULL;
-    // STRING: BIONICLE 0x5ef730
-    if (D3DXCompileShader(source, length, NULL, NULL, "vertexProgram",
-                          profile == 1
+    switch (profile) {
+    case 1:
+        // STRING: BIONICLE 0x5ef730
+        hr = D3DXCompileShader(source, length, NULL, NULL, "vertexProgram",
                               // STRING: BIONICLE 0x5ef740
-                              ? "vs_1_1"
-                              : profile == 2
-                                    // STRING: BIONICLE 0x5ef748
-                                    ? "vs_2_0"
-                                    : profile == 3
-                                          // STRING: BIONICLE 0x5ef750
-                                          ? "vs_2_a"
-                                          // STRING: BIONICLE 0x5ef758
-                                          : "vs_3_0",
-                          profile == 1 ? 0x400 : profile == 2 ? 0x400 : profile == 3 ? 0x400 : 0x420, &vs_code,
-                          &errors, &vs_table) != 0) {
+                              "vs_1_1", 0x400, &vs_code, &errors, &vs_table);
+        break;
+    case 2:
+        hr = D3DXCompileShader(source, length, NULL, NULL, "vertexProgram",
+                              // STRING: BIONICLE 0x5ef748
+                              "vs_2_0", 0x400, &vs_code, &errors, &vs_table);
+        break;
+    case 3:
+        hr = D3DXCompileShader(source, length, NULL, NULL, "vertexProgram",
+                              // STRING: BIONICLE 0x5ef750
+                              "vs_2_a", 0x400, &vs_code, &errors, &vs_table);
+        break;
+    default:
+        hr = D3DXCompileShader(source, length, NULL, NULL, "vertexProgram",
+                              // STRING: BIONICLE 0x5ef758
+                              "vs_3_0", 0x420, &vs_code, &errors, &vs_table);
+        break;
+    }
+    if (hr != 0) {
         errors->GetBufferPointer();
         if (vs_code != NULL) {
             vs_code->Release();
@@ -221,38 +232,49 @@ void PCShaderCreateD3DShaders(PCSHADEROBJECT *obj, const int *key, int index, co
         }
         return;
     }
-    if (has_pixel != 0 &&
-        // STRING: BIONICLE 0x5ef700
-        D3DXCompileShader(source, length, NULL, NULL, "fragmentProgram",
-                          profile == 1
-                              // STRING: BIONICLE 0x5ef710
-                              ? "ps_1_1"
-                              : profile == 2
-                                    // STRING: BIONICLE 0x5ef718
-                                    ? "ps_2_0"
-                                    : profile == 3
-                                          // STRING: BIONICLE 0x5ef720
-                                          ? "ps_2_a"
-                                          // STRING: BIONICLE 0x5ef728
-                                          : "ps_3_0",
-                          0x400, &ps_code, &errors, &ps_table) != 0) {
-        errors->GetBufferPointer();
-        if (vs_code != NULL) {
-            vs_code->Release();
-            vs_code = NULL;
+    if (has_pixel != 0) {
+        switch (profile) {
+        case 1:
+            // STRING: BIONICLE 0x5ef700
+            hr = D3DXCompileShader(source, length, NULL, NULL, "fragmentProgram",
+                                  // STRING: BIONICLE 0x5ef710
+                                  "ps_1_1", 0x400, &ps_code, &errors, &ps_table);
+            break;
+        case 2:
+            hr = D3DXCompileShader(source, length, NULL, NULL, "fragmentProgram",
+                                  // STRING: BIONICLE 0x5ef718
+                                  "ps_2_0", 0x400, &ps_code, &errors, &ps_table);
+            break;
+        case 3:
+            hr = D3DXCompileShader(source, length, NULL, NULL, "fragmentProgram",
+                                  // STRING: BIONICLE 0x5ef720
+                                  "ps_2_a", 0x400, &ps_code, &errors, &ps_table);
+            break;
+        default:
+            hr = D3DXCompileShader(source, length, NULL, NULL, "fragmentProgram",
+                                  // STRING: BIONICLE 0x5ef728
+                                  "ps_3_0", 0x400, &ps_code, &errors, &ps_table);
+            break;
         }
-        if (ps_code != NULL) {
-            ps_code->Release();
-            ps_code = NULL;
+        if (hr != 0) {
+            errors->GetBufferPointer();
+            if (vs_code != NULL) {
+                vs_code->Release();
+                vs_code = NULL;
+            }
+            if (ps_code != NULL) {
+                ps_code->Release();
+                ps_code = NULL;
+            }
+            if (errors != NULL) {
+                errors->Release();
+                errors = NULL;
+            }
+            if (ps_table != NULL) {
+                ps_table->Release();
+            }
+            return;
         }
-        if (errors != NULL) {
-            errors->Release();
-            errors = NULL;
-        }
-        if (ps_table != NULL) {
-            ps_table->Release();
-        }
-        return;
     }
     d3dCreateVertexShader((const DWORD *)vs_code->GetBufferPointer(), (void **)&obj->vertex_shader);
     if (has_pixel != 0) {

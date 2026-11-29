@@ -474,7 +474,7 @@ ShaderExprNode *ShaderCompilerParser::ParseExpression(ShaderCompilerBufferAlloca
                 stack[count++] = prev;
                 continue;
             }
-            if (SHADER_IS_SPECIAL(prev->text) && ShaderConditionPrecedence(prev->text) < ShaderConditionPrecedence(text)) {
+            if (SHADER_IS_SPECIAL(prev->text) && ShaderConditionPrecedence(text) > ShaderConditionPrecedence(prev->text)) {
                 stack[count++] = prev;
                 prev = prev->AppendOperand(cur);
                 continue;
@@ -486,7 +486,7 @@ ShaderExprNode *ShaderCompilerParser::ParseExpression(ShaderCompilerBufferAlloca
                     q->left = cur;
                     goto assign;
                 }
-                if (ShaderConditionPrecedence(q->text) < ShaderConditionPrecedence(text)) {
+                if (ShaderConditionPrecedence(text) > ShaderConditionPrecedence(q->text)) {
                     cur->left = prev;
                     q->right = cur;
                     goto assign;

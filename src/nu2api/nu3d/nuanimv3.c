@@ -218,8 +218,7 @@ static unsigned char CurveSetMask[3] = {2, 1, 8};
 
 /* Decodes one curve of a joint at the current key block into *dst: a 6-bit blended pair of
  * 8-bit keys, or a constant. */
-#define V4_JOINT_CURVE(dst, kt)                                                                                    \
-    if ((kt) == 6) {                                                                                               \
+#define V4_JOINT_KEY6(dst) \
         IValue0 = *(unsigned int *)Keys & 0xff;                                                                    \
         IValue1 = *(unsigned int *)(Keys + CurveSize) & 0xff;                                                      \
         IBlend0 = *(unsigned int *)Keys >> 8;                                                                      \
@@ -245,9 +244,21 @@ static unsigned char CurveSetMask[3] = {2, 1, 8};
                      CurveScalesMins->Min;                                                                          \
         }                                                                                                          \
         Keys += 4;                                                                                                 \
-        CurveScalesMins++;                                                                                         \
+        CurveScalesMins++;
+
+#define V4_JOINT_CURVE(dst, kt)                                                                                    \
+    if ((kt) == 6) {                                                                                               \
+        V4_JOINT_KEY6(dst)                                                                                         \
     } else {                                                                                                       \
         *(dst) = Constants[kt] * AHdr->ConstantScale + AHdr->ConstantBase;                                         \
+    }
+
+/* The same with the constant first (ANI_SimpleAni3PlayerV4Joint). */
+#define V4_JOINT_CURVE_C(dst, kt)                                                                                  \
+    if ((kt) != 6) {                                                                                               \
+        *(dst) = Constants[kt] * AHdr->ConstantScale + AHdr->ConstantBase;                                         \
+    } else {                                                                                                       \
+        V4_JOINT_KEY6(dst)                                                                                         \
     }
 
 /* Plays an animation's joints (StartJoint on, NumJoints of them) at Frame into AnimBuf: for
@@ -267,7 +278,8 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
     unsigned char *curvesetflags;
     unsigned char *curvesetflagsEND;
     char *DestCurveSetFlags;
-    char CurveSetFlag;
+    unsigned char CurveSetFlag;
+    unsigned short KeyType;
     unsigned int IValue0;
     unsigned int IValue1;
     unsigned int IBlend0;
@@ -302,24 +314,32 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
     curvesetflagsEND = curvesetflags + StartJoint;
     DestCurveSetFlags = AnimBuf->CurveSetFlags + StartJoint;
     for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
-        for (TriXYZ = 0; TriXYZ < 3; TriXYZ++) {
-            if ((CurveSetMask[TriXYZ] & *curvesetflags) != 0) {
-                if (KeyTypes[0] < 16) {
+        CurveSetFlag = *curvesetflags;
+        TriXYZ = 0;
+        do {
+            if ((CurveSetMask[TriXYZ] & CurveSetFlag) == 0) {
+                Results += 3;
+                KeyTypes += 3;
+            } else {
+                KeyType = *KeyTypes++;
+                if (KeyType < 16) {
                     Keys += 4;
                     CurveScalesMins++;
                 }
-                if (KeyTypes[1] < 16) {
+                KeyType = *KeyTypes++;
+                if (KeyType < 16) {
                     Keys += 4;
                     CurveScalesMins++;
                 }
-                if (KeyTypes[2] < 16) {
+                KeyType = *KeyTypes++;
+                if (KeyType < 16) {
                     Keys += 4;
                     CurveScalesMins++;
                 }
+                Results += 3;
             }
-            Results += 3;
-            KeyTypes += 3;
-        }
+            TriXYZ++;
+        } while (TriXYZ < 3);
     }
     for (; curvesetflags < curvesetflagsEND + NumJoints; curvesetflags++) {
         CurveSetFlag = *curvesetflags;
@@ -327,22 +347,26 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
         DestCurveSetFlags++;
         for (TriXYZ = 0; TriXYZ < 3; TriXYZ++) {
             if ((CurveSetMask[TriXYZ] & CurveSetFlag) == 0) {
-                if (TriXYZ == 2) {
-                    Results[0] = 1.0f;
-                    Results[1] = 1.0f;
-                    Results[2] = 1.0f;
-                } else {
-                    Results[0] = 0.0f;
-                    Results[1] = 0.0f;
+                if (TriXYZ != 2) {
                     Results[2] = 0.0f;
+                    Results[1] = 0.0f;
+                    Results[0] = 0.0f;
+                } else {
+                    Results[2] = 1.0f;
+                    Results[1] = 1.0f;
+                    Results[0] = 1.0f;
                 }
+                Results += 3;
+                KeyTypes += 3;
             } else {
-                V4_JOINT_CURVE(Results, KeyTypes[0])
-                V4_JOINT_CURVE(Results + 1, KeyTypes[1])
-                V4_JOINT_CURVE(Results + 2, KeyTypes[2])
+                KeyType = *KeyTypes++;
+                V4_JOINT_CURVE_C(Results, KeyType)
+                KeyType = *KeyTypes++;
+                V4_JOINT_CURVE_C(Results + 1, KeyType)
+                KeyType = *KeyTypes++;
+                V4_JOINT_CURVE_C(Results + 2, KeyType)
+                Results += 3;
             }
-            Results += 3;
-            KeyTypes += 3;
         }
     }
     return 0;
