@@ -1011,7 +1011,7 @@ void Creature::UpdateJump() {
 void Creature::UpdateAttack() {
     int i;
 
-    if (CPad.defend != 0) {
+    if (0 != CPad.defend) {
         AnimQueue.PushRaw(0, AnimSet, 8, 2, 0.5f, AnimPriority(8));
     }
     CPad.defend = 0;

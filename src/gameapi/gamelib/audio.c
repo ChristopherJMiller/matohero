@@ -494,7 +494,11 @@ static void fnAudioSample(NUFPAR *f) {
                         // STRING: BIONICLE 0x5d992c
                         if (NuStrICmp(f->wbuff, "pan") == 0) {
                             pan = NuFParGetFloat(f);
-                            g_soundInfo[NumSfxInst].pan = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+                            if (pan < -1.0f) {
+                                g_soundInfo[NumSfxInst].pan = -1.0f;
+                            } else {
+                                g_soundInfo[NumSfxInst].pan = (pan > 1.0f ? 1.0f : pan);
+                            }
                         } else {
                             // STRING: BIONICLE 0x5d9928
                             if (NuStrICmp(f->wbuff, "pri") == 0) {

@@ -1005,12 +1005,12 @@ static void ReadInstanceSet(NUFILE fh) {
 
 // FUNCTION: BIONICLE 0x54a230
 static void ReadTexAnimSet(NUFILE fh) {
+    unsigned int start;
     // GLOBAL: BIONICLE 0x348cac4
     static int i;
     short *base;
     NUTEXANIM *tex;
     VARIPTR buff_after;
-    unsigned int start;
     NUTEXANIMPROG *prog;
     int j;
 
@@ -1030,8 +1030,8 @@ static void ReadTexAnimSet(NUFILE fh) {
             for (j = 0; j < tex->numtids; j++) {
                 tex->tids[j] |= 0x8000;
             }
-            tex->ntaname = gscene->nametable + (int)tex->ntaname;
             tex->scriptname = gscene->nametable + (int)tex->scriptname;
+            tex->ntaname = gscene->nametable + (int)tex->ntaname;
             tex->mtl = gscene->mtls[(int)tex->mtl];
             tex->dynalloc = 0;
             prog = NuTexAnimProgFind(tex->scriptname);
@@ -1075,8 +1075,8 @@ static void ReadTexAnimSet2(NUFILE fh) {
             for (j = 0; j < tex->numtids; j++) {
                 tex->tids[j] |= 0x8000;
             }
-            tex->ntaname = gscene->nametable + (int)tex->ntaname;
             tex->scriptname = gscene->nametable + (int)tex->scriptname;
+            tex->ntaname = gscene->nametable + (int)tex->ntaname;
             tex->mtl = gscene->mtls[(int)tex->mtl];
             tex->dynalloc = 0;
             prog = NuTexAnimProgFind(tex->scriptname);

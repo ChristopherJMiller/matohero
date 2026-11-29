@@ -22,12 +22,12 @@ void Agent::RenderManifold() {
 
 // FUNCTION: BIONICLE 0x5a9c00
 void Agent::AddConstraints(DynoScene *Scene) {
-    int NumConstraints = Scene->NumConstraints;
     Constraint *C = &Scene->Constraints[Scene->NumConstraints];
+    int NumConstraints = Scene->NumConstraints;
     int Limit = Scene->MaxConstraints - 5;
     for (ContactJoint *Cj = Joints.Head; Cj && NumConstraints < Limit; Cj = Cj->Next) {
         Cj->AddConstraints(C);
-        NumConstraints += 3;
+        NumConstraints = NumConstraints + 3;
         C += 3;
     }
     Scene->NumConstraints = NumConstraints;

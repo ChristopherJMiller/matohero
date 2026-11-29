@@ -3010,11 +3010,11 @@ void ToyResidentManager::toyMoveIdle() {
         } else if ((DAT_00652cbc->Flags2 & 0x8000000) != 0) {
             Anim = 0x8e;
             RemapAnim(&Anim);
-        } else if (DAT_00652cbc->StrafeOn != 0) {
-            Anim = ((DAT_00652cbc->CurrentCharacterSlot == 6) - 1 & 7) + 0x11;
+        } else if (DAT_00652cbc->StrafeOn == 0) {
+            Anim = 0x11;
             RemapAnim(&Anim);
         } else {
-            Anim = 0x11;
+            Anim = ((DAT_00652cbc->CurrentCharacterSlot == 6) - 1 & 7) + 0x11;
             RemapAnim(&Anim);
         }
     }

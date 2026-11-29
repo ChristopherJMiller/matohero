@@ -191,7 +191,6 @@ void TerrainCharacter::Render() {
 
 // FUNCTION: BIONICLE 0x4a9580
 void TerrainCharacter::SetRadius(float _Radius, float _ScaleY, float _Radius2D) {
-    VuVec dv;
     VuVec *ro = &RadiusOffset;
     VuVec OldOffset = *ro;
 
@@ -200,8 +199,8 @@ void TerrainCharacter::SetRadius(float _Radius, float _ScaleY, float _Radius2D) 
     } else {
         Radius2D = _Radius;
     }
-    ScaleY = _ScaleY;
     Radius = _Radius;
+    ScaleY = _ScaleY;
     RadiusVec.y = _Radius * _ScaleY;
     RadiusVec.x = _Radius;
     RadiusVec.z = RadiusVec.x;
@@ -216,19 +215,21 @@ void TerrainCharacter::SetRadius(float _Radius, float _ScaleY, float _Radius2D) 
     fo->y = negr * Upwards.y;
     fo->z = negr * Upwards.z;
     fo->y = ScaleY * fo->y;
-    if (Body != NULL) {
-        EllipseGeom *G = (EllipseGeom *)Body->Geometry;
-        G->Radius = Radius;
-        G->SqrRadius = Radius * Radius;
-        G->YScale = ScaleY;
-        dv = RadiusOffset - OldOffset;
-        if (dv.y < 0.0f) {
-            dv.y = 0.0f;
-        }
-        MTXPOS(Body->GetTransform()) += dv;
-        Body->GetTransform().m[3][3] = 1.0f;
-        Body->UpdateTransforms();
+    if (Body == NULL) {
+        return;
     }
+    EllipseGeom *G = (EllipseGeom *)Body->Geometry;
+    G->Radius = Radius;
+    G->SqrRadius = Radius * Radius;
+    G->YScale = ScaleY;
+    VuVec dv = RadiusOffset - OldOffset;
+    if (dv.y < 0.0f) {
+        dv.y = 0.0f;
+    }
+    MTXPOS(Body->GetTransform()) += dv;
+    Body->GetTransform().m[3][3] = 1.0f;
+    Body->UpdateTransforms();
+    
 }
 
 // FUNCTION: BIONICLE 0x4a9730
