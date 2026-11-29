@@ -200,6 +200,13 @@ timed in-game overlay.
 
 ## Scripted smoke route (`tools/smoke.py`, 2026-11-28)
 
+**Coverage drifts down as matching grows:** the trace counts calls that enter through the
+original's entry point, so a callee of a newly hooked caller is called inside our DLL and stops
+counting. On 2026-11-28 coverage fell from 1334 to 1306 with no behaviour change: an old-commit
+run and a trace comparison showed every one of the 24 functions that went to 0 sits under a caller
+that became hooked (`GUIMaker::DrawBox`, `PCShaderCreateD3DShaders`, `instNuGCutSceneUpdate`,
+`Camera::Process`). Check a drop that way before treating it as a regression.
+
 **Don't wrap `tools/smoke.py` in `tools/gamelock`:** it takes the game lock itself for each run,
 so an outer `gamelock --wait` deadlocks it (the inner request waits on the outer lock forever;
 seen 2026-11-28, 15 minutes before it was noticed).

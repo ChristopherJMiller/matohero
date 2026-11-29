@@ -393,7 +393,14 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900)
 
 BASE = os.path.dirname(HERE)  # this tree: build/smoke-out and build/smoke-ref live here
 REFDIR = os.path.join(BASE, "build/smoke-ref")
-COVERAGE_MIN = 1320  # hooked functions with calls in the default hook set (runs gave 1334)
+# Hooked functions with calls in the default hook set (1334 at 13:21 on 2026-11-28; 1306 at
+# 19:20 with no behaviour change). The trace counts calls that enter through the original's
+# entry point, so when a caller becomes hooked its callees are called inside our DLL and stop
+# counting (GUIMaker::DrawBox exact took NuRndrAddVtx2d, NuRndrBegin2d/End2d and GuiVtxColour2d
+# to 0): the count drifts down as matching grows. Compare a drop against the previous build's
+# trace (which functions went to 0, and whether a hooked caller explains each) before calling
+# it a regression, then lower this.
+COVERAGE_MIN = 1290
 
 
 def im(*args):
