@@ -136,8 +136,8 @@ void Vorahk_TauntOpponent(float vulnerable_time) {
         CurrentBoss->Invulnerable = 1;
     }
     if (CurrentBoss->LastHitBy != NULL && CurrentBoss->Invulnerable == 0) {
-        CurrentBoss->LastHitBy = NULL;
         CurrentBoss->Invulnerable = 1;
+        CurrentBoss->LastHitBy = NULL;
         charbaseSetAnim(CurrentBoss->CharInst, HitState, 3);
     }
     if (CurrentBoss->Invulnerable != 0) {

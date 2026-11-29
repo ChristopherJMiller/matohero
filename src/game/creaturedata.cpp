@@ -1407,7 +1407,7 @@ static void xEndCreature(NUFPAR *Fp) {
             parCData->Pois[i] = charbaseFindPOIByDef(cd, i >= 0 ? m_PoiNames[i] : NULL);
         }
         for (i = 0; i < 3; i++) {
-            parCData->Joints[i] = charbaseFindJointByDef(cd, i >= 0 ? m_JointNames[i] : NULL);
+            parCData->Joints[i] = charbaseFindJointByDef(cd, 0 <= i ? m_JointNames[i] : NULL);
         }
         cd->terr_r = parCData->SCALE * cd->terr_r;
         memset(&iterator, 0, sizeof(iterator));

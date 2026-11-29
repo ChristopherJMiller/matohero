@@ -330,8 +330,8 @@ float velscale = 1.0f;
 // FUNCTION: BIONICLE 0x405df0
 void Creature::MovePhysicsShadow(VuVec &NewPos) {
     if (Body != NULL) {
-        VuVec *vel = &Body->MyRigidMass->LinearVelocity;
         VuVec v;
+        VuVec *vel = &Body->MyRigidMass->LinearVelocity;
 
         v = NewPos - *(VuVec *)Body->GetTransform().m[3];
         v = v * 30.0f;
