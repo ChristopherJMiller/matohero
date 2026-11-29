@@ -1972,11 +1972,7 @@ GAMEACT(ForceLookAtOpponent) {
             on = 0;
         }
     }
-    if (on) {
-        cr->ForceLookAtOpponent = 1;
-    } else {
-        cr->ForceLookAtOpponent = 0;
-    }
+    cr->ForceLookAtOpponent = on ? 1 : 0;
     return 1;
 }
 
@@ -3215,7 +3211,8 @@ GAMEACT(BohrokFlyingAttack) {
 
 // FUNCTION: BIONICLE 0x43f860
 GAMEACT(JumpToGoalPos) {
-    Creature *cr = AI_CREATURE(ai);
+    Creature *cr;
+    cr = AI_CREATURE(ai);
     NUVEC &target_pos = processor->action_pos;
     unsigned char &pre_jump = processor->action_data1;
     int finished = 0;
@@ -3248,11 +3245,11 @@ GAMEACT(JumpToGoalPos) {
         goto draw;
     }
     finished = 0;
-    if (cr->ContextMove == 0) {
-        cr->CPad.aijump = 1;
-        cr->LastTouched = NULL;
-    } else {
+    if (cr->ContextMove != 0) {
         pre_jump = 0;
+    } else {
+        cr->LastTouched = NULL;
+        cr->CPad.aijump = 1;
     }
 draw:
     if (Game.GenFlags[12] != 0) {
@@ -5445,8 +5442,8 @@ int FindNearestNodeConnectionInFOV(NUVEC *origin, NUVEC *dir, float minrange, fl
 int SetLocatorInFov(AISYS *aisys, NUVEC *origin, NUVEC *dir, float minrange, float maxrange, int fov, NUVEC *pathpos, AIPATHINFO *pathinfo) {
     AIPATH *path;
     AIPATHNODE *a;
-    NUVEC step;
     NUVEC cur;
+    NUVEC step;
     NUVEC best;
     NUVEC dv;
     NUVEC pts[10];
@@ -5461,8 +5458,8 @@ int SetLocatorInFov(AISYS *aisys, NUVEC *origin, NUVEC *dir, float minrange, flo
     }
     fovdp = NuTrigTable[((fov + 0x4000) >> 1) & 0x7fff];
     if (FindNearestNodeConnectionInFOV(origin, dir, minrange, maxrange, (float)fov, pathinfo) != 0) {
-        n = 0;
         a = &path->nodes[pathinfo->cnx->ix[pathinfo->dir == 0]];
+        n = 0;
         NuVecSub(&step, &path->nodes[pathinfo->cnx->ix[pathinfo->dir]].p, &a->p);
         NuVecScale(&step, &step, 1.0f / 9.0f);
         cur = a->p;

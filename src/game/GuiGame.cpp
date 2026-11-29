@@ -4477,7 +4477,6 @@ void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
     int UnlockCharId;
     int Id;
     int Y;
-    int X;
     int i;
 
     SilvCansUnlocked = 0;
@@ -4487,6 +4486,7 @@ void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
             StatusLastComplete = TheProfile.LevelsCompleted[CompletionId];
         }
     }
+    int X;
     if (caller->age < 0.1f) {
         for (i = 0; i < 4; i++) {
             Id = Game.LevelMaskIds[i];
@@ -4563,7 +4563,7 @@ void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
         }
     }
     if (SilvCansUnlocked >= 5) {
-        for (i = 4; i < 9; i++) {
+        for (i = 4; 9 > i; i++) {
             if (MaskCans[i].state == 5) {
                 MaskCans[i].state = 6;
             }

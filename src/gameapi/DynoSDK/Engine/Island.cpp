@@ -64,8 +64,8 @@ static int SweptAgentComp(const void *a, const void *b) {
  * time of impact, and moves them forward again as far as their earliest impact allows. */
 // FUNCTION: BIONICLE 0x5a3200
 void Island::Sweep(DynoScene *Scene) {
-    SweptAgent SweptAgentList[50];
     int NumSweptAgents = 0;
+    SweptAgent SweptAgentList[50];
     for (Agent *A = AgentList.Head; A; A = A->Next) {
         if (A->GeomA->Convex && A->GeomB->Convex && (A->GeomA->Swept || A->GeomB->Swept)) {
             SweptAgentList[NumSweptAgents].A = A;
@@ -94,7 +94,7 @@ void Island::Sweep(DynoScene *Scene) {
             A.GeomB->Position().y -= VelB.y;
             A.GeomB->Position().z -= VelB.z;
         }
-        float fMag = (float)sqrt(RelVel.x * RelVel.x + RelVel.y * RelVel.y + RelVel.z * RelVel.z);
+        float fMag = (float)sqrt(RelVel.x * RelVel.x + RelVel.z * RelVel.z + RelVel.y * RelVel.y);
         if (fMag > 20.0f) {
             float Tofi = 1.0f;
             if (GjkConvex::TimeOfImpact(*(GjkConvex *)A.GeomA, *(GjkConvex *)A.GeomB, VelA, VelB, Tofi) && Tofi > 0.0f) {
@@ -107,8 +107,8 @@ void Island::Sweep(DynoScene *Scene) {
         Agent *A = SweptAgentList[i].A;
         float MinGeomTofi = A->GeomB->Tofi <= A->GeomA->Tofi ? A->GeomB->Tofi : A->GeomA->Tofi;
         if (SweptAgentList[i].Tofi <= MinGeomTofi) {
-            A->GeomA->Tofi = A->GeomA->Tofi <= SweptAgentList[i].Tofi ? A->GeomA->Tofi : SweptAgentList[i].Tofi;
-            A->GeomB->Tofi = A->GeomB->Tofi <= SweptAgentList[i].Tofi ? A->GeomB->Tofi : SweptAgentList[i].Tofi;
+            A->GeomB->Tofi = SweptAgentList[i].Tofi >= A->GeomB->Tofi ? A->GeomB->Tofi : SweptAgentList[i].Tofi;
+            A->GeomA->Tofi = SweptAgentList[i].Tofi >= A->GeomA->Tofi ? A->GeomA->Tofi : SweptAgentList[i].Tofi;
         }
     }
     for (int i = 0; i < NumSweptAgents; i++) {

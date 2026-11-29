@@ -584,6 +584,7 @@ int rtlInitDynamic(VARIPTR *ptr, VARIPTR end, int maxcnt) {
  * that reach it. */
 // FUNCTION: BIONICLE 0x4ec050
 void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
+    int x;
     RTL *rtl;
     float min_x;
     float max_x;
@@ -592,15 +593,14 @@ void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
     float rng_x;
     float rng_z;
     char *bucket;
-    int x;
     int z;
     int rtl_ix;
     VARIPTR start;
     RTLINDEX *index;
 
     start = *ptr;
-    index = (RTLINDEX *)start.voidptr;
     ptr->u8 += sizeof(RTLINDEX);
+    index = (RTLINDEX *)start.voidptr;
     memset(index, 0, sizeof(RTLINDEX));
     min_x = FLT_MAX;
     max_x = -FLT_MAX;
@@ -652,7 +652,7 @@ void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
         for (x = 0; x < index->cnt_x; x++) {
             index->buckets[z * index->cnt_x + x] = ptr->u8;
             ptr->u8++;
-            bucket = (char *)index->buckets[z * index->cnt_x + x];
+            bucket = (char *)index->buckets[index->cnt_x * z + x];
             *bucket = 0;
             min_x = (float)x / index->scale - index->offset_x;
             max_x = (float)(x + 1) / index->scale - index->offset_x;

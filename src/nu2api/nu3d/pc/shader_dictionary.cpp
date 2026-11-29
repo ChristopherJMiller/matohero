@@ -376,15 +376,15 @@ void ShaderCompilerDictionary::AddDefinition(const char *name, const char *value
             return;
         }
         v = ArenaStringInline(value, &arena_a);
-        def->value = v;
         def->show = show;
+        def->value = v;
         return;
     }
     n = ArenaStringInline(name, &arena_a);
-    if (value == NULL) {
-        v = NULL;
-    } else {
+    if (value != NULL) {
         v = ArenaStringInline(value, &arena_a);
+    } else {
+        v = NULL;
     }
     programs[program_count] = new (arena_a) ShaderMacroDefinition(n, v, show);
     program_count++;

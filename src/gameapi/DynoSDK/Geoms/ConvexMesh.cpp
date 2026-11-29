@@ -153,7 +153,7 @@ void ConvexMesh::Initialise() {
             if (max <= d) {
                 max = d;
             }
-            if (d <= min) {
+            if (min >= d) {
                 min = d;
             }
         }

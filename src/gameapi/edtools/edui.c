@@ -664,11 +664,11 @@ static int eduicbRenderSelWithClipColour(EDUIMENU *menu, EDUIITEM *item, int x, 
 // FUNCTION: BIONICLE 0x4f7d80
 static int eduicbRenderCheck(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
     int h;
+    int t;
     int yoff;
     int pts[12];
     int l;
     int r;
-    int t;
     int b;
 
     item->xp = x;
@@ -695,11 +695,11 @@ static int eduicbRenderCheck(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w
         NuRndrTriStrip2di(pts, 0, 4, item->attr.acol[0], uimtls[0]);
     } else {
         pts[0] = l;
-        pts[1] = (b + t) >> 1;
         pts[2] = (((r + l) >> 1) + l) >> 1;
+        pts[1] = (b + t) >> 1;
         pts[3] = (pts[1] + b) >> 1;
-        pts[4] = r;
         pts[5] = t;
+        pts[4] = r;
         pts[6] = pts[2];
         pts[7] = b;
         pts[8] = l;

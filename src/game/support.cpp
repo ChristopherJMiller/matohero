@@ -133,8 +133,8 @@ int FindBestSplineIndxForwards(BIOSPLINE *Spline, VuVec *Pos, int Indx) {
     if (Indx < 0) {
         Indx = 0;
     }
-    Last = Spline->NumPoints - 1;
     BestIndx = Indx;
+    Last = Spline->NumPoints - 1;
     while (Indx < Last) {
         AP.x = Pos->x - Spline->Points[Indx].x;
         AP.y = Pos->y - Spline->Points[Indx].y;

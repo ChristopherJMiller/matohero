@@ -32,7 +32,8 @@ bool IntersectBoxBox(BoxGeom &A, BoxGeom &B, int &MinAxis) {
     float *r = &R.m[0][0];
     float *a = &AbsR.m[0][0];
 
-    VuVec V = *(VuVec *)&B.Transform->m[3][0] - *(VuVec *)&A.Transform->m[3][0];
+    VuVec V;
+    V = *(VuVec *)&B.Transform->m[3][0] - *(VuVec *)&A.Transform->m[3][0];
     NuVecInvMtxRotate((NUVEC *)&T, (NUVEC *)&V, (NUMTX *)A.Transform);
     float fMagSqr = V.x * V.x + V.y * V.y + V.z * V.z;
     if (fMagSqr > 0.0f) {
@@ -61,16 +62,16 @@ bool IntersectBoxBox(BoxGeom &A, BoxGeom &B, int &MinAxis) {
         if (f < 0.0f) return false;
         f = (a[0] * B.Extents.y + a[1] * B.Extents.x + a[6] * A.Extents.z + a[10] * A.Extents.y) - FabsBits(r[6] * T.z - r[10] * T.y);
         if (f < 0.0f) return false;
-        f = (a[0] * A.Extents.z + a[8] * A.Extents.x + a[6] * B.Extents.y + a[5] * B.Extents.z) - FabsBits(r[8] * T.x - r[0] * T.z);
+        f = (a[0] * A.Extents.z + a[8] * A.Extents.x + a[6] * B.Extents.y + B.Extents.z * a[5]) - FabsBits(r[8] * T.x - r[0] * T.z);
         if (f < 0.0f) return false;
-        f = (a[1] * A.Extents.z + a[9] * A.Extents.x + a[6] * B.Extents.x + a[4] * B.Extents.z) - FabsBits(r[9] * T.x - r[1] * T.z);
+        f = (a[1] * A.Extents.z + a[9] * A.Extents.x + a[4] * B.Extents.z + a[6] * B.Extents.x) - FabsBits(r[9] * T.x - r[1] * T.z);
         if (f < 0.0f) return false;
         f = (a[4] * B.Extents.y + a[5] * B.Extents.x + a[2] * A.Extents.z + a[10] * A.Extents.x) - FabsBits(r[10] * T.x - r[2] * T.z);
         if (f < 0.0f) return false;
         f = (a[4] * A.Extents.x + a[0] * A.Extents.y + a[10] * B.Extents.y + a[9] * B.Extents.z) - FabsBits(r[0] * T.y - r[4] * T.x);
         if (f < 0.0f) return false;
         f = (a[1] * A.Extents.y + a[5] * A.Extents.x + a[10] * B.Extents.x + a[8] * B.Extents.z) - FabsBits(r[1] * T.y - r[5] * T.x);
-        if (f < 0.0f) return false;
+        if (0.0f > f) return false;
         f = (a[8] * B.Extents.y + a[9] * B.Extents.x + a[2] * A.Extents.y + a[6] * A.Extents.x) - FabsBits(r[2] * T.y - r[6] * T.x);
         if (f < 0.0f) return false;
 

@@ -357,9 +357,10 @@ void NuAnimCurve2SetApplyToMatrix_3(ANI3_ANIMHEADER *animdata, int NodeNum, floa
  * nodes get identity. The callbacks are one-shot. */
 // FUNCTION: BIONICLE 0x553070
 void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_array, ANI3_ANIMHEADER *animdata, ANI3_ANIMHEADER *animdata2, nuhgobjevalanimblendrootfn *rootfn, NUVEC *loc_off, void *rootdata) {
-    NUMTX *WT;
-    int i;
+    NUVEC t;
     NUJOINT *ajoint;
+    int i;
+    NUMTX *WT;
     NUVEC *scale;
     /* The original's frame is 8-aligned (and esp, -8); some 8-byte local is behind it. */
     __declspec(align(8)) NUVEC trans1;
@@ -370,7 +371,6 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
     char curvesetflags;
     unsigned char *pCurveSetFlags;
     NUANIMBUFF *anim_buff;
-    NUVEC t;
     NUVEC r;
     NUANGVEC rf;
     int NumJoints;
@@ -379,12 +379,16 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
     int cindex;
     NUVEC inv_scale;
 
-    anim_buff = anim_buff2 != NULL ? anim_buff2 : globalbuffer;
-    if (AnimBuffEvalData != NULL && AnimBuffEvalJoint != NULL) {
+    if (anim_buff2 != NULL) {
+        anim_buff = anim_buff2;
+    } else {
+        anim_buff = globalbuffer;
+    }
+    if (NULL != AnimBuffEvalData && AnimBuffEvalJoint != NULL) {
         memset(cb_data_array, 0, hgobj->num_joints * sizeof(void *));
         for (i = 0; AnimBuffEvalData[i] != NULL; i++) {
             cindex = AnimBuffEvalJoint[i];
-            if (cindex >= 0 && cindex < hgobj->num_joint_ixs) {
+            if (0 <= cindex && cindex < hgobj->num_joint_ixs) {
                 cindex = hgobj->joint_ixs[cindex];
                 if (cindex != 0xff) {
                     cb_data_array[cindex] = AnimBuffEvalData[i];
@@ -408,10 +412,10 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
         if (curvesetflags & 1) {
             r.x = ajoint->r.x;
             r.y = ajoint->r.y;
-            r.z = ajoint->r.z;
-            rf.x = r.x * 10430.378f;
             rf.y = r.y * 10430.378f;
-            rf.z = r.z * 10430.378f;
+            r.z = ajoint->r.z;
+            rf.z = 10430.378f * r.z;
+            rf.x = 10430.378f * r.x;
             NuMtxSetRotateXYZVU0(WT, &rf);
             if (curvesetflags & 0x20) {
                 NuMtxMulRVU0(WT, WT, &jointdata->orient);
@@ -426,24 +430,24 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
             *scale = ajoint->s;
             NuMtxPreScaleVU0(WT, scale);
             parentscale = &scale_array[Parent];
-            scale->x *= parentscale->x;
             scale->y *= parentscale->y;
+            scale->x *= parentscale->x;
             scale->z *= parentscale->z;
         } else {
             *scale = scale_array[hgobj->joints[i].parent_ix];
         }
         if (curvesetflags & 0x10) {
             parentscale = &scale_array[Parent];
-            if (parentscale->x == 0.0f || parentscale->y == 0.0f || parentscale->z == 0.0f) {
-                inv_scale.x = inv_scale.y = inv_scale.z = 0.0f;
-                scale->x = scale->y = scale->z = 0.0f;
-            } else {
+            if (!(parentscale->x == 0.0f || parentscale->y == 0.0f || parentscale->z == 0.0f)) {
                 inv_scale.x = 1.0f / parentscale->x;
                 inv_scale.y = 1.0f / parentscale->y;
                 inv_scale.z = 1.0f / parentscale->z;
                 scale->x *= inv_scale.x;
                 scale->y *= inv_scale.y;
                 scale->z *= inv_scale.z;
+            } else {
+                inv_scale.x = inv_scale.y = inv_scale.z = 0.0f;
+                scale->x = scale->y = scale->z = 0.0f;
             }
             NuMtxScaleVU0(WT, &inv_scale);
         }
@@ -462,7 +466,7 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
         WT->_21 = -WT->_21;
         WT->_23 = -WT->_23;
         WT->_32 = -WT->_32;
-        if (rootfn != NULL) {
+        if (NULL != rootfn) {
             rootfn(WT, rootdata, &trans1, &trans1, loc_off, 0);
             rootfn = NULL;
         }
@@ -473,7 +477,7 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
         } else {
             NuMtxMulVU0(WT, WT, &mtx_array[Parent]);
         }
-        if (AnimBuffEvalCB != NULL && cb_data_array[i] != NULL) {
+        if (NULL != AnimBuffEvalCB && NULL != cb_data_array[i]) {
             AnimBuffEvalCB(WT, cb_data_array[i]);
         }
     }
@@ -483,7 +487,6 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
     AnimBuffEvalCB = NULL;
     AnimBuffEvalData = NULL;
     AnimBuffEvalJoint = NULL;
-
 }
 
 /* Builds Mat from node NodeNum of an animation at current_frame: 'ANI4'/'ANI5' data

@@ -1776,14 +1776,14 @@ ACT(Idle) {
 /* Move apiobj towards tgtobj (flags: 1 follow along the path, 2 ignore the radius). */
 // FUNCTION: BIONICLE 0x4d3af0
 void FollowAPIObject(APIOBJECT *apiobj, APIOBJECT *tgtobj, unsigned char flags, float goalrange) {
-    AIPACKET *ai;
     AIPACKET *tai;
+    AIPACKET *ai;
     NUVEC *p;
     int mode;
 
     if ((flags & 1) != 0) {
         ai = apiobj->ai;
-        if (ai->pathinfo.path == NULL || ai->pathinfo.path != (tai = tgtobj->ai)->pathinfo.path) {
+        if (NULL == ai->pathinfo.path || ai->pathinfo.path != (tai = tgtobj->ai)->pathinfo.path) {
             tai = tgtobj->ai;
             mode = AIMOVE_DIRECTLYTOWARDS;
             p = &tai->aipos;
@@ -1793,8 +1793,8 @@ void FollowAPIObject(APIOBJECT *apiobj, APIOBJECT *tgtobj, unsigned char flags, 
             (tai->pathinfo.cnx == NULL || ai->special_route_cannot_reach_destination ||
              (ai->pathinfo.path->routes[ai->pathinfo.cnx->ix[0]][tai->pathinfo.cnx->ix[0]] == 0xff &&
               ai->pathinfo.cnx->ix[0] != tai->pathinfo.cnx->ix[0]))) {
-            mode = AIMOVE_DIRECTLYTOWARDS;
             p = &tai->aipos;
+            mode = AIMOVE_DIRECTLYTOWARDS;
             goto move;
         }
     } else {
@@ -2753,15 +2753,17 @@ ACT(GoToNodeRandom) {
 
 // FUNCTION: BIONICLE 0x4d5a00
 ACT(GoToOrigin) {
-    int i = 0;
-    float mintime = 0.0f;
-    float maxtime = 0.0f;
-    char *c;
     AICREATURE *aicreat;
+    int i;
+    float mintime = 0.0f;
+    float maxtime;
+    char *c;
     NUVEC dp;
     float dist;
     float r;
     NUVEC *v;
+    maxtime = 0.0f;
+    i = 0;
 
     if (ai == NULL || ai->apiobj == NULL || ai->pathinfo.path == NULL || ai->pathinfo.cnx == NULL ||
         (ai->apiobj->flags & 0x400) == 0 || ai->creatdataix == 0xff) {
@@ -2796,11 +2798,7 @@ ACT(GoToOrigin) {
             } while (i < nparams);
         }
         if (processor->action_timer == 0.0f) {
-            if (maxtime > mintime) {
-                processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
-            } else {
-                processor->action_timer = 0.01f;
-            }
+            processor->action_timer = maxtime > mintime ? (maxtime - mintime) * NuRandFloat() + mintime : 0.01f;
         }
         AIMoveInstruction(ai, &aicreat->pos, 0.0f, &aicreat->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
         v = &processor->action_pos;
@@ -2818,7 +2816,7 @@ ACT(GoToOrigin) {
             dist = NuVecDistSqr(&ai->aipos, v, &dp);
         }
         r = ai_moveradius + ai->goalrange;
-        r = dt * ai->apiobj->xz_vel + r;
+        r = ai->apiobj->xz_vel * dt + r;
         if (dist < r * r) {
             ai->facepos = &processor->action_pos;
             if (processor->action_timer > 0.0f) {
@@ -2915,7 +2913,7 @@ ACT(GoToLocator) {
     char buf[64];
     int personal = 0;
     int indexed = 0;
-    int random = 0;
+    int random;
     float mintime = 0.0f;
     float maxtime = 0.0f;
     float dist;
@@ -2928,6 +2926,7 @@ ACT(GoToLocator) {
     NUVEC *v;
     NUVEC dp;
     int mode;
+    random = 0;
 
     if (ai == NULL || ai->apiobj == NULL || ai->apiobj->objptr == NULL || ai->pathinfo.path == NULL ||
         ai->pathinfo.cnx == NULL) {
@@ -3001,11 +3000,7 @@ ACT(GoToLocator) {
             } while (i < nparams);
         }
         if (processor->action_timer == 0.0f) {
-            if (maxtime > mintime) {
-                processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
-            } else {
-                processor->action_timer = 0.01f;
-            }
+            processor->action_timer = maxtime > mintime ? (maxtime - mintime) * NuRandFloat() + mintime : 0.01f;
         }
         locator = (AILOCATOR *)processor->action_data3;
         if (locator != NULL) {
@@ -3038,11 +3033,7 @@ ACT(GoToLocator) {
             if ((processor->action_data1 & 1) && ai->apiobj->ground == 0) {
                 return 0;
             }
-            if ((processor->action_data1 & 2) != 0) {
-                dist = NuVecXZDistSqr(&ai->aipos, p, &dp);
-            } else {
-                dist = NuVecDistSqr(&ai->aipos, p, &dp);
-            }
+            dist = (processor->action_data1 & 2) != 0 ? NuVecXZDistSqr(&ai->aipos, p, &dp) : NuVecDistSqr(&ai->aipos, p, &dp);
             r = ai_moveradius + ai->goalrange;
             r = dt * ai->apiobj->xz_vel + r;
             if (r * r > dist) {
@@ -3667,9 +3658,7 @@ static void xActions(NUFPAR *fp) {
             }
         } else {
             aiactiondef = AIActionDefFind(fp->wbuff);
-            if (aiactiondef == NULL) {
-                NuStrChr(fp->wbuff, '{');
-            } else {
+            if (aiactiondef != NULL) {
                 aiaction = AIScriptAlloc(load_buff, load_endbuff, sizeof(AIACTION));
                 if (aiaction != NULL) {
                     memset(aiaction, 0, sizeof(AIACTION));
@@ -3687,7 +3676,7 @@ static void xActions(NUFPAR *fp) {
                         } while (NuFParGetWord(fp));
                         if (nparams != 0) {
                             aiaction->params = AIScriptAlloc(load_buff, load_endbuff, nparams * sizeof(char *));
-                            if (aiaction->params != NULL) {
+                            if (NULL != aiaction->params) {
                                 aiaction->nparams = nparams;
                                 for (i = 0; i < nparams; i++) {
                                     aiaction->params[i] = AIScriptStrDup(load_buff, load_endbuff, params[i]);
@@ -3696,6 +3685,8 @@ static void xActions(NUFPAR *fp) {
                         }
                     }
                 }
+            } else {
+                NuStrChr(fp->wbuff, '{');
             }
         }
     }
@@ -4146,11 +4137,11 @@ activate:
 
 // FUNCTION: BIONICLE 0x4d8b40
 void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROCESS *processor, float dt) {
+    AISTATE *aistate;
     int i;
     AIREFSCRIPT *refscript;
     AICONDITION *aicondition;
     AICREATURE *aicreat;
-    AISTATE *aistate;
     AIACTION *aiaction;
     NULISTLNK *newlink;
     int firsttimeaction;
@@ -4166,7 +4157,10 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
             if (NuListGetHead(&refscript->conditions) != NULL &&
                 AIScriptProcessStateConditions(aisys, &refscript->conditions, apiobj, ai, processor, dt, 1) == NULL) {
                 processor->nactive_refscripts = i;
-                if (i == 0) {
+                if (i != 0) {
+                    AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0,
+                                          processor->active_refscripts[i - 1]->script, refscript->returnstate);
+                } else {
                     if (ai->creatdataix == 0xff) {
                         aicreat = NULL;
                     } else {
@@ -4174,9 +4168,6 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
                     }
                     AIScriptProcessorInit(aisys, ai, processor, aicreat, NULL, NULL, 0, processor->base_aiscript,
                                           refscript->returnstate);
-                } else {
-                    AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0,
-                                          processor->active_refscripts[i - 1]->script, refscript->returnstate);
                 }
                 break;
             }
@@ -4191,7 +4182,10 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
         }
         refscript = processor->active_refscripts[i - 1];
         processor->nactive_refscripts = i - 1;
-        if (i - 1 == 0) {
+        if (i - 1 != 0) {
+            AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0,
+                                  processor->active_refscripts[i - 2]->script, refscript->returnstate);
+        } else {
             if (ai->creatdataix == 0xff) {
                 aicreat = NULL;
             } else {
@@ -4199,12 +4193,20 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
             }
             AIScriptProcessorInit(aisys, ai, processor, aicreat, NULL, NULL, 0, processor->base_aiscript,
                                   refscript->returnstate);
-        } else {
-            AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0,
-                                  processor->active_refscripts[i - 2]->script, refscript->returnstate);
         }
     }
-    if (processor->new_aistate == NULL) {
+    if (processor->new_aistate != NULL) {
+        processor->aistate = processor->new_aistate;
+        processor->aiactionlnk = NULL;
+        processor->new_aistate = NULL;
+        processor->paramstack[0].firsttimestate = 1;
+        AIScriptNextAction(processor);
+        processor->new_aistate = NULL;
+    have_state:
+        if (processor->aistate == NULL) {
+            goto check_refs;
+        }
+    } else {
         if (processor->aistate == NULL) {
             aistate = (AISTATE *)NuListGetHead(&processor->aiscript->states);
             if (aistate != NULL) {
@@ -4216,26 +4218,13 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
             }
             goto have_state;
         }
-    } else {
-        processor->aistate = processor->new_aistate;
-        processor->aiactionlnk = NULL;
-        processor->new_aistate = NULL;
-        processor->paramstack[0].firsttimestate = 1;
-        AIScriptNextAction(processor);
-        processor->new_aistate = NULL;
-    have_state:
-        if (processor->aistate == NULL) {
-            goto check_refs;
-        }
     }
     while (processor->aiactionlnk != NULL) {
         aiaction = (AIACTION *)processor->aiactionlnk;
         if (aiaction->actiondef == NULL || aiaction->actiondef->fn == NULL) {
             processor->firsttimeaction = 0;
         } else {
-            if (!processor->firsttimeaction) {
-                firsttimeaction = 0;
-            } else {
+            if (processor->firsttimeaction) {
                 processor->action_data1 = 0;
                 processor->action_data2 = 0;
                 processor->action_data3 = NULL;
@@ -4264,22 +4253,24 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
                 }
                 firsttimeaction = 1;
                 processor->firsttimeaction = 0;
+            } else {
+                firsttimeaction = 0;
             }
             if (!aiaction->actiondef->fn(aisys, processor, ai, aiaction->params, aiaction->nparams, firsttimeaction, dt)) {
                 break;
             }
         }
         if (!processor->firsttimeaction) {
-            if (processor->aiactionlnk == NULL) {
-                newlink = NuListGetHead(&processor->aistate->actions);
-            } else {
+            if (processor->aiactionlnk != NULL) {
                 newlink = NuListGetNext(&processor->aistate->actions, processor->aiactionlnk);
-            }
-            if (newlink == NULL) {
-                processor->aiactionlnk = NULL;
             } else {
+                newlink = NuListGetHead(&processor->aistate->actions);
+            }
+            if (newlink != NULL) {
                 processor->aiactionlnk = newlink;
                 processor->firsttimeaction |= 1;
+            } else {
+                processor->aiactionlnk = NULL;
             }
         }
     }

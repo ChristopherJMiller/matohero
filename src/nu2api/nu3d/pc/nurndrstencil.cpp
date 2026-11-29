@@ -665,11 +665,7 @@ extern "C" void PCStencilBuild(unsigned int mask, unsigned int state) {
     last = -1;
     type = 1;
     for (i = 0; i < pc_nshadstore; i++) {
-        if (pc_shadstore[i].shadowid == last) {
-            if (!active) {
-                continue;
-            }
-        } else {
+        if (pc_shadstore[i].shadowid != last) {
             last = pc_shadstore[i].shadowid;
             if ((pc_shadstore[i].shade & mask) != state) {
                 active = 0;
@@ -712,6 +708,10 @@ extern "C" void PCStencilBuild(unsigned int mask, unsigned int state) {
             }
             if (fade * fade < d2) {
                 NuFsqrt(d2);
+            }
+        } else {
+            if (!active) {
+                continue;
             }
         }
         if (pc_shadstore[i].cylinders != NULL) {

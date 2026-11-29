@@ -779,16 +779,16 @@ void PickupManager::LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, Vu
     VuVec Temp;
     NUMTL *ForceMtl;
     int PickupAuto;
-    NUHSPECIAL *Obj;
     DynLegoBlock *p;
 
     DistSqr = VuVecDistSqr((VuVec *)&CMtx->m[3][0], (VuVec *)(DAT_0063a2cc + 0x140));
     ForceMtl = NULL;
     PickupAuto = 0;
-    if (Type < 100) {
-        Obj = &TheEffectsManager->LegoObj[Type];
-    } else {
+    NUHSPECIAL *Obj;
+    if (!(Type < 100)) {
         Obj = &TheEffectsManager->LegoObj[0];
+    } else {
+        Obj = &TheEffectsManager->LegoObj[Type];
     }
     if (Time < 0.0f) {
         Time = 0.0f;
@@ -815,11 +815,7 @@ void PickupManager::LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, Vu
             return;
         }
     }
-    if (PickupAuto != 0) {
-        p->AutoPickupTime = AUTOPICKUPTIME;
-    } else {
-        p->AutoPickupTime = 0.0f;
-    }
+    p->AutoPickupTime = PickupAuto != 0 ? AUTOPICKUPTIME : 0.0f;
     p->UniqueIndx = UniqueIndxCounter & 3;
     UniqueIndxCounter++;
     p->Type = Type;
@@ -837,14 +833,7 @@ void PickupManager::LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, Vu
         p->CanBePicked = 1;
     }
     p->Velocity = Impulse;
-    if (Type < 100) {
-        if (Type >= 25 && Type <= 27) {
-            p->Radius = ZAMORRADIUS;
-            p->UniqueIndx -= 4;
-        } else {
-            NuSpecialGetRadius(p->Obj, (NUVEC *)&Temp, &p->Radius);
-        }
-    } else {
+    if (!(Type < 100)) {
         p->Radius = MASKRADIUS;
         if (Type == 106) {
             if (NuSpecialExistsFn(&BossMaskSpecial) != 0) {
@@ -856,6 +845,13 @@ void PickupManager::LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, Vu
             p->CharInst = charbaseAllocInstByCharDef(TheDownloadManager->Face.CurrentAttrib[Type - 100]->CharDef);
         }
         p->UniqueIndx -= 4;
+    } else {
+        if (Type >= 25 && Type <= 27) {
+            p->Radius = ZAMORRADIUS;
+            p->UniqueIndx -= 4;
+        } else {
+            NuSpecialGetRadius(p->Obj, (NUVEC *)&Temp, &p->Radius);
+        }
     }
     NuMtxCopy((NUMTX *)&p->Mtx, (NUMTX *)CMtx);
     p->next = NULL;

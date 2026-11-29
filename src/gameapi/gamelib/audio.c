@@ -259,21 +259,22 @@ int IsSfxLooping(int id) {
  * and the overrides, and starts it positioned (pos), looping, or plain. */
 // FUNCTION: BIONICLE 0x4c1c00
 void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_override) {
+    float oldnear;
     int sfx;
     int pitch;
     int vol;
     int loop;
     int pri;
     float pan;
-    float oldnear;
     float oldfar;
     int rumbleStr = 0;
-    float buzzTimer = 0.0f;
+    float buzzTimer;
     float rumbleSustain;
     float rumbleRelease;
-    float r;
     int lvol;
+    float r;
     int rvol;
+    buzzTimer = 0.0f;
 
     if (id == -1) {
         return;
@@ -285,19 +286,19 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
     if (g_soundInfo[id].group != -1) {
         id = GroupBuffer_GetSample(g_soundInfo[id].group, g_soundInfo[id].seq);
     }
-    pitch = (int)((float)g_soundInfo[id].pitch * 3763.0f / 44100.0f);
     sfx = g_soundInfo[id].index;
-    loop = g_soundInfo[id].loop;
+    pitch = (int)((float)g_soundInfo[id].pitch * 3763.0f / 44100.0f);
     pan = g_soundInfo[id].pan;
+    loop = g_soundInfo[id].loop;
     rumbleStr = g_soundInfo[id].rumbleStrength;
-    buzzTimer = g_soundInfo[id].buzzTimer;
     rumbleSustain = g_soundInfo[id].rumbleSustain;
     rumbleRelease = g_soundInfo[id].rumbleRelease;
-    oldnear = nusound_fade_start;
+    buzzTimer = g_soundInfo[id].buzzTimer;
     oldfar = nusound_fade_end;
+    oldnear = nusound_fade_start;
     if (g_soundInfo[id].fallOff_near != 0.0f || g_soundInfo[id].fallOff_far != 0.0f) {
-        nusound_fade_start = oldnear * g_soundInfo[id].fallOff_near / 2.0f;
-        nusound_fade_end = oldfar * g_soundInfo[id].fallOff_far / 15.0f;
+        nusound_fade_start = g_soundInfo[id].fallOff_near * oldnear / 2.0f;
+        nusound_fade_end = g_soundInfo[id].fallOff_far * oldfar / 15.0f;
     }
     if (pos != NULL) {
         NUVEC d;
@@ -316,21 +317,21 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
     if (pitch_override != 1.0f) {
         pitch = (int)((float)g_soundInfo[id].pitch * pitch_override * 3763.0f / 44100.0f);
     }
-    if (volume_override != 1.0f) {
+    if (1.0f == volume_override) {
+        vol = g_soundInfo[id].volume;
+    } else {
         if (volume_override > 1.0f) {
             volume_override = 1.0f;
         }
         vol = (int)((float)g_soundInfo[id].volume * volume_override);
-    } else {
-        vol = g_soundInfo[id].volume;
     }
     vol = (int)((float)vol * MASTERVOLUME);
     if (g_soundInfo[id].pitch_rnd != 0.0f) {
         r = NuRandFloatSeeded(&seed) * g_soundInfo[id].pitch_rnd;
         if (NuRandIntSeeded(&seed) & 1) {
-            r = r + 1.0f;
+            r += 1.0f;
         } else {
-            r = 1.0f - r * 0.5f;
+            r = 1.0f - 0.5f * r;
         }
         pitch = (int)((float)pitch * r);
         if (g_soundInfo[id].loop) {
@@ -353,11 +354,7 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
         } else {
             static NUVEC pos;
 
-            if (pan < 0.0f) {
-                lvol = vol;
-            } else {
-                lvol = (int)((1.0f - pan) * (float)vol);
-            }
+            lvol = pan < 0.0f ? vol : (int)((1.0f - pan) * (float)vol);
             if (pan > 0.0f) {
                 rvol = vol;
             } else {
@@ -374,10 +371,12 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
             }
         }
     }
-    if (g_soundInfo[id].fallOff_near != 0.0f || g_soundInfo[id].fallOff_far != 0.0f) {
-        nusound_fade_start = oldnear;
-        nusound_fade_end = oldfar;
+    if (!(g_soundInfo[id].fallOff_near != 0.0f || g_soundInfo[id].fallOff_far != 0.0f)) {
+        return;
     }
+    nusound_fade_start = oldnear;
+    nusound_fade_end = oldfar;
+    
 }
 
 /* Resets a sound table entry to its defaults, naming it from the name pool, and keeps a

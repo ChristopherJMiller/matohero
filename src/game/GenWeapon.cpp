@@ -64,8 +64,8 @@ GenWeapon::GenWeapon(int SlotIndx) {
     m_NewFireDelay[1] = 0.1f;
     TargetMagnification = 1.0f;
     TargetTurnScale = 1.0f;
-    Slot = SlotIndx;
     FireJustPressed = 0;
+    Slot = SlotIndx;
     FirePressed = 0;
     WasDead = 0;
     Selected = 0;

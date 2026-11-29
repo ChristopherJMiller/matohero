@@ -149,8 +149,8 @@ int ShaderLexicalSlice::AsInteger(void) {
 // FUNCTION: BIONICLE 0x593e00
 bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexicalSlice *token) {
     const char *p = source->text + *pos;
-    int start;
     char c;
+    int start;
 
     if (*pos < source->length) {
         do {
@@ -164,9 +164,9 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
     if (*pos >= source->length) {
         return false;
     }
+    start = *pos;
     token->text = p;
     token->length = 0;
-    start = *pos;
     if (SHADER_CLASS(source->text[start]) & 1) {
         do {
             p++;
@@ -195,16 +195,7 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
         token->length = 1;
         return true;
     }
-    if (c == '&') {
-        *pos = start + 1;
-        if (*pos >= source->length) {
-            token->length = *pos - start;
-            return true;
-        }
-        if (p[1] == '&') {
-            *pos = start + 2;
-        }
-    } else {
+    if (c != '&') {
         if (c == '|') {
             *pos = start + 1;
             if (*pos < source->length && p[1] == '|') {
@@ -276,6 +267,15 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
             return true;
         }
         if (p[1] == '=') {
+            *pos = start + 2;
+        }
+    } else {
+        *pos = start + 1;
+        if (*pos >= source->length) {
+            token->length = *pos - start;
+            return true;
+        }
+        if (p[1] == '&') {
             *pos = start + 2;
         }
     }

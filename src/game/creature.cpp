@@ -1800,9 +1800,9 @@ float BossHaloY = 2.0f;
 
 // FUNCTION: BIONICLE 0x408de0
 void Creature::UpdateHitTargets() {
+    int i;
     HITTARGET *active_hit;
     int active_hit_count = 0;
-    int i;
 
     for (i = 0; i < cdata->NumSubTargets; i++) {
         HITTARGET *hit = &HitTargets[i];
@@ -1824,8 +1824,8 @@ void Creature::UpdateHitTargets() {
         }
     }
     if (active_hit_count == 1 && Creature::HitTargetHaloEnabled != 0) {
-        DAT_006517c0->m_NewHaloOn[0] = 1;
         DAT_006517c0->m_NewHaloScaleX[0] = BossHaloX;
+        DAT_006517c0->m_NewHaloOn[0] = 1;
         DAT_006517c0->m_NewHaloScaleY[0] = BossHaloY;
         *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = *(VuVec *)active_hit->Mtx.m[3];
     }

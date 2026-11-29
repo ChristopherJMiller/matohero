@@ -182,15 +182,15 @@ float BoxGeom::SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist) 
 
 // FUNCTION: BIONICLE 0x59f830
 bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
+    VuVec O;
     float tmax = R.Length;
     VuMtx *T = Transform;
-    VuVec O;
     O.x = R.Origin.x - T->m[3][0];
     O.y = R.Origin.y - T->m[3][1];
     O.z = R.Origin.z - T->m[3][2];
     VuVec D = O;
-    float tmin = -3.4028235e38f;
     int axis = 0;
+    float tmin = -3.4028235e38f;
     NuVecInvMtxRotate((NUVEC *)&O, (NUVEC *)&O, (NUMTX *)T);
     NuVecInvMtxRotate((NUVEC *)&D, (NUVEC *)&R.Normal, (NUMTX *)Transform);
     float *o = &O.x;
@@ -206,9 +206,9 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             }
         } else {
             float t1 = (-e[i] - o[i]) * (1.0f / d[i]);
-            float t2 = (e[i] - o[i]) * (1.0f / d[i]);
             float tn = t1;
-            if (t2 < t1) {
+            float t2 = (e[i] - o[i]) * (1.0f / d[i]);
+            if (t1 > t2) {
                 tn = t2;
                 t2 = t1;
             }
@@ -273,6 +273,7 @@ bool BoxGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 
 // FUNCTION: BIONICLE 0x59fe50
 void BoxGeom::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
+    VuVec Ea;
     int Face = 0;
     float Sign = 1.0f;
     float MaxCosAngle = -3.4028235e38f;
@@ -280,7 +281,7 @@ void BoxGeom::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
     float *E = &Extents.x;
     Feature.ReverseWinding = false;
     for (int i = 0; i < 3; i++) {
-        float Cos = Axis[i].x * Normal.x + Axis[i].y * Normal.y + Axis[i].z * Normal.z;
+        float Cos = Axis[i].x * Normal.x + Normal.y * Axis[i].y + Axis[i].z * Normal.z;
         float FabsCos = AbsF(Cos);
         if (FabsCos > MaxCosAngle) {
             Face = i;
@@ -292,9 +293,10 @@ void BoxGeom::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
         }
     }
     int a = (Face + 1) % 3;
+    VuVec FaceNormal;
+    FaceNormal = Axis[Face] * Sign;
     int b = (Face + 2) % 3;
-    VuVec FaceNormal = Axis[Face] * Sign;
-    VuVec Ea = Axis[a] * E[a];
+    Ea = Axis[a] * E[a];
     VuVec Eb = Axis[b] * E[b];
     FaceNormal = FaceNormal * E[Face];
     float Eax = Ea.x, Eay = Ea.y, Eaz = Ea.z;

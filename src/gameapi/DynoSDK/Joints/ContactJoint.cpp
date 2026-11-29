@@ -42,8 +42,9 @@ int ContactJoint::AddConstraints(Constraint *C) {
     float Depth = Point.w;
     VuVec Pt = Point;
     VuVec P2 = Normal * Depth + Pt;
-    VuVec R = P2;
     VuVec RA;
+    VuVec R;
+    R = P2;
     VuVec RB;
     if (BodyA) {
         R = Pt - BodyA->WorldCom;

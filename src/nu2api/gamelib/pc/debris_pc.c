@@ -353,8 +353,8 @@ void NuPartDrawChunk(void *chunk, PartHeader *hdr, NUMTL *mtl, float ltime, NUMT
  * volume in front of the camera. */
 // FUNCTION: BIONICLE 0x54f480
 void NuPartSetRepeatBox(NUVEC *box) {
-    NUVEC pts[7];
     NUVEC size;
+    NUVEC pts[7];
     float minx, miny, minz;
     float maxx, maxy, maxz;
     float x, y, z;
@@ -365,11 +365,11 @@ void NuPartSetRepeatBox(NUVEC *box) {
         debris_cam_mtx = global_camera.mtx;
     }
     size = *box;
-    minx = debris_view_corners[0].x * debris_cam_mtx._00 * size.x + debris_view_corners[0].y * debris_cam_mtx._10 * size.y +
-           debris_view_corners[0].z * debris_cam_mtx._20 * size.z + debris_cam_mtx._30;
+    minx = debris_cam_mtx._00 * debris_view_corners[0].x * size.x + debris_cam_mtx._10 * debris_view_corners[0].y * size.y +
+           debris_cam_mtx._20 * debris_view_corners[0].z * size.z + debris_cam_mtx._30;
     miny = debris_cam_mtx._01 * debris_view_corners[0].x * size.x + debris_cam_mtx._11 * debris_view_corners[0].y * size.y +
-           debris_cam_mtx._21 * debris_view_corners[0].z * size.z + debris_cam_mtx._31;
-    minz = debris_cam_mtx._02 * debris_view_corners[0].x * size.x + debris_cam_mtx._12 * debris_view_corners[0].y * size.y +
+           debris_view_corners[0].z * debris_cam_mtx._21 * size.z + debris_cam_mtx._31;
+    minz = debris_view_corners[0].x * debris_cam_mtx._02 * size.x + debris_cam_mtx._12 * debris_view_corners[0].y * size.y +
            debris_cam_mtx._22 * debris_view_corners[0].z * size.z + debris_cam_mtx._32;
     maxx = minx;
     maxy = miny;
@@ -384,25 +384,25 @@ void NuPartSetRepeatBox(NUVEC *box) {
         if (x < minx) {
             minx = x;
         }
-        if (y < miny) {
+        if (miny > y) {
             miny = y;
         }
         if (z < minz) {
             minz = z;
         }
-        if (maxx < x) {
+        if (x > maxx) {
             maxx = x;
         }
-        if (maxy < y) {
+        if (y > maxy) {
             maxy = y;
         }
-        if (maxz < z) {
+        if (z > maxz) {
             maxz = z;
         }
     }
     debris_box_size = size;
     debris_box_origin.x = (maxx + minx) * 0.5f - size.x * 0.5f;
-    debris_box_origin.y = (maxy + miny) * 0.5f - size.y * 0.5f;
+    debris_box_origin.y = (maxy + miny) * 0.5f - 0.5f * size.y;
     debris_box_origin.z = (maxz + minz) * 0.5f - size.z * 0.5f;
     debris_box_invsize.x = 1.0f / debris_box_size.x;
     debris_box_invsize.y = 1.0f / debris_box_size.y;

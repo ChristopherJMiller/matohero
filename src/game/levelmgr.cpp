@@ -1133,13 +1133,13 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
                     Ray.Length = 5.0f;
                     Ray.MinTime = 0.0f;
                     Ray.MaxTime = 5.0f;
-                    if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) == NULL) {
+                    if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) != NULL) {
+                        VuVecScaleAccum(Point, &Line, Result.Tofi);
+                    } else {
                         if (j == 0) {
                             return -1;
                         }
                         j--;
-                    } else {
-                        VuVecScaleAccum(Point, &Line, Result.Tofi);
                     }
                 }
                 Point = &RefPoints[j];
@@ -3195,7 +3195,6 @@ static float ShootableWobbleMax = 0.5f;
 // FUNCTION: BIONICLE 0x47c180
 void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int DamageType, int SubTargetId, TargetInfo *Aggressor, int Flags, VuVec *Impulse) {
     int KillAllType;
-    SHOOTABLE *Match;
     float OldHits;
     float WobbleDelta;
     EditorObject *Obj;
@@ -3235,10 +3234,10 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
         }
         if (!Shootable->ReadyToGrow) {
             WobbleDelta = (float)DamageAmount * Shootable->Init->WobbleScale * ShootableWobbleScale;
-            if (Shootable->WobbleTime == 0.0f) {
-                Shootable->WobbleTime = FRAMETIME + Game.LevelTime + WobbleDelta;
-            } else {
+            if (Shootable->WobbleTime != 0.0f) {
                 Shootable->WobbleTime = WobbleDelta + Shootable->WobbleTime;
+            } else {
+                Shootable->WobbleTime = FRAMETIME + Game.LevelTime + WobbleDelta;
             }
             if (ShootableWobbleMax + Game.LevelTime < Shootable->WobbleTime) {
                 Shootable->WobbleTime = ShootableWobbleMax + Game.LevelTime;
@@ -3284,15 +3283,16 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
         }
     }
     if (Shootable->Init->InitialHits != 0 && (float)Shootable->Hits != OldHits) {
-        if (!Shootable->ReadyToGrow) {
-            TheTargetManager->RegisterTargetDamage(&Shootable->Target, OldHits / (float)Shootable->Init->InitialHits, (float)Shootable->Hits / (float)Shootable->Init->InitialHits, 0);
-        } else {
+        if (Shootable->ReadyToGrow) {
             TheTargetManager->RegisterTargetDamage(&Shootable->Target, OldHits, (float)Shootable->Hits, 1);
+        } else {
+            TheTargetManager->RegisterTargetDamage(&Shootable->Target, OldHits / (float)Shootable->Init->InitialHits, (float)Shootable->Hits / (float)Shootable->Init->InitialHits, 0);
         }
     }
+    SHOOTABLE *Match;
     if (KillAllType != 0) {
         Match = ShootableData;
-        for (j = 0; j < NumShootable; j++, Match++) {
+        for (j = 0; NumShootable > j; j++, Match++) {
             if (Shootable->Init == Match->Init && Match->Active != 0) {
                 TriggerShootable(Match, NULL);
             }
