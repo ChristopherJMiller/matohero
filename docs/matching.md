@@ -260,6 +260,17 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A loop on a field the original keeps in st0 (one `fstp` at a shared tail) works on the field
+  directly; a `float t = field; ..; field = t;` copy round-trips through memory and breaks the
+  tail merge** (`charbaseUpdateInst` 44% to 49%). **A compare hoisted above a branch (`fld a; fcomp
+  b` before `cmp word, -1; je`) needs the identical form in both arms** (same). **A `je` over the
+  first block with the far block falling into a shared tail is `if (x != 0) {A} else {B}`**
+  (`TerrainCharacter::Move` +3.2). **Scale into locals first and by the clamp after when the
+  original does (`ax = dv.x*s` .. then `ax*push`), not `x*s*push` in one expression** (same:
+  frame exact). **`const VuVec &r = (a.*pAdd)(b)` uses the return buffer in place; `VuVec r =`
+  copies it again** (same). **A frame hundreds of bytes short with an unreferenced block above
+  the original's topmost slot is a local whose uses were optimised away; an unused local array
+  adds no frame bytes in our build** (`PCStencilCylinder`, `PCStencilEllipsoid`: 432 bytes).
 - **Slot ties between equal-ranked temporaries are not steerable:** in `FindNearestRTL` the tied
   slots are unnamed CSE temporaries of an unrolled loop; one of eight copies is permuted, stable
   under operand order, declaration order, names (none: they're temporaries) and comparison form;

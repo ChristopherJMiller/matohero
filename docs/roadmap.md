@@ -231,7 +231,13 @@ lever.
    extent (the reported score stays reccmp's); a test on ten 85-95% functions found nothing
    (few sites at that band). `tools/permapply.py` flags variants using `cache-read`,
    `inline-local` or `bracket-sum` as REVIEW: read their diff before keeping (types and float
-   rounding the text can't show). Second passes aren't worth slots. A 10-minute search per function on the
+   rounding the text can't show). Second passes aren't worth slots. Big low-score functions (the
+   audit's byte holders): `TerrainCharacter::Move` 42% to 48% (frame exact), `charbaseUpdateInst`
+   44% to 51%, `ProcessBullets` 59% to 59.3%; `PCStencilCylinder`/`PCStencilEllipsoid` unchanged:
+   both originals have a 432-byte block above the topmost referenced slot that no instruction
+   touches (a local whose uses were optimised away; an unused local array adds no frame bytes
+   in our build, so its source form is still unknown). Smoke: `charbaseUpdateInst` 3919,
+   `TerrainCharacter::Move` 979 calls hooked. A 10-minute search per function on the
    nine search-lifted functions at 95-97.7% (up to 2173 variants each) found nothing: the near
    band's residue is beyond the current moves.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
