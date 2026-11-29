@@ -1645,14 +1645,14 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
         }
         break;
     case 100:
-        if (FORCELOOPGCAN == 0) {
-            Ret = 1;
-        } else {
+        if (FORCELOOPGCAN != 0) {
             SubStage = 0;
             for (i = 0; i < NumGoldCanisters; i++) {
                 GoldCanistersGot[i] = 0;
             }
             return Ret;
+        } else {
+            Ret = 1;
         }
         break;
     }

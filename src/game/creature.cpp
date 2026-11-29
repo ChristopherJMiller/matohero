@@ -863,8 +863,8 @@ void Creature::UpdateAiJump() {
     float Jxz;
     float Sy;
     int Flags;
-    int mask;
     int i;
+    int mask;
 
     Flags = *(int *)((char *)&CPad + 0x28);
     if (CPad.aijump != 0 || (Flags & 0x30) != 0) {
@@ -917,11 +917,7 @@ void Creature::UpdateAiJump() {
             *(VuVec *)&BadJumpPos = GetPos();
             return;
         }
-        if (JumpToPos != NULL) {
-            Dest2 = VuVec((float *)JumpToPos);
-        } else {
-            Dest2 = VuVec((float *)(ai_x218 + 4));
-        }
+        Dest2 = JumpToPos != NULL ? VuVec((float *)JumpToPos) : VuVec((float *)(ai_x218 + 4));
         Rel.x = Dest2.x - GetPos().x + TERRCHAR(this).RadiusOffset.x;
         Rel.y = Dest2.y - GetPos().y + TERRCHAR(this).RadiusOffset.y;
         Rel.z = Dest2.z - GetPos().z + TERRCHAR(this).RadiusOffset.z;
@@ -2563,8 +2559,8 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     if ((lastMask & 1) != 0 && scene != NULL) {
         scene->SetFilterMask(lastMask - 1);
     }
-    Ray.Origin = upPos;
     Ray.Normal = ray;
+    Ray.Origin = upPos;
     Ray.Length = tofi;
     Ray.MinTime = 0.0f;
     Ray.MaxTime = tofi;
@@ -2584,9 +2580,11 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
         WorldPos._31 = hitPos.y;
         WorldPos._32 = hitPos.z;
     }
-    if (scene != NULL) {
-        scene->SetFilterMask(lastMask);
+    if (scene == NULL) {
+        return;
     }
+    scene->SetFilterMask(lastMask);
+    
 }
 
 /* The sum into a vector's x, y, z from a returned temporary (its address, not a copy). */

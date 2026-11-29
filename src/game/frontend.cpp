@@ -647,8 +647,8 @@ void MapRoomStuff::Render() {
 void MapRoomStuff::Process(gamepad_s *GamePad) {
     int Facing;
     int Cut;
-    int i;
     int j;
+    int i;
     int k;
     int Id;
     int Unlocked;
@@ -879,8 +879,8 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         MapRoomInfoOn = 1;
     }
     if (LevelSelected != 0) {
-        TheFrontEnd->ChangingLevel = 1;
         i = ChosenLevelIndx;
+        TheFrontEnd->ChangingLevel = 1;
         if (i < 0) {
             i = vortexChosen;
         }

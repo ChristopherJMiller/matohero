@@ -1490,7 +1490,11 @@ void CreatureManager::ProcessCreatureLOS() {
         m_LOSCreatures[0] = m_Creatures.head;
         m_LOSCreatures[1] = NULL;
     }
-    m_LOSCreatures[1] = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+    if (DAT_00652cbc != NULL) {
+        m_LOSCreatures[1] = (Creature *)((char *)DAT_00652cbc + 0x10);
+    } else {
+        m_LOSCreatures[1] = NULL;
+    }
     if (num_checks != 0) {
         while (true) {
             cr0 = m_LOSCreatures[0];
@@ -1498,7 +1502,7 @@ void CreatureManager::ProcessCreatureLOS() {
             if (cr0 == NULL || cr1 == NULL) {
                 break;
             }
-            if (cr0->TeamId != cr1->TeamId) {
+            if (cr1->TeamId != cr0->TeamId) {
                 vStart = cr0->GetPos();
                 dv.x = cr1->GetPos().x - vStart.x;
                 dv.y = cr1->GetPos().y - (vStart.y + ((TerrainCharacter *)cr0->TerrCharMem)->RadiusVec.y);
@@ -1506,7 +1510,7 @@ void CreatureManager::ProcessCreatureLOS() {
                 dv.y = dv.y + ((TerrainCharacter *)cr1->TerrCharMem)->RadiusVec.y;
                 cr0_viewdistance = cr0->cdata->VIEWDISTANCE;
                 cr1_viewdistance = cr1->cdata->VIEWDISTANCE;
-                float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
+                float fMagSqr = dv.y * dv.y + dv.z * dv.z + dv.x * dv.x;
                 if (fMagSqr < cr0_viewdistance * cr0_viewdistance && dv.y < cr0->cdata->MAX_VIEWHEIGHT && dv.y > cr0->cdata->MIN_VIEWHEIGHT) {
                     cr0_inviewrange = 1;
                 } else {
@@ -1532,18 +1536,18 @@ void CreatureManager::ProcessCreatureLOS() {
                     Ray.Length = fMag;
                     Ray.MinTime = 0.0f;
                     Ray.MaxTime = fMag;
-                    if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) == NULL) {
-                        SetLOS(cr0, cr1, cr0_inviewrange);
-                        SetLOS(cr1, cr0, cr1_inviewrange);
-                    } else {
+                    if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) != NULL) {
                         m_LOSTable[cr0->m_id] &= ~((unsigned __int64)1 << cr1->m_id);
                         m_LOSTable[cr1->m_id] &= ~((unsigned __int64)1 << cr0->m_id);
+                    } else {
+                        SetLOS(cr0, cr1, cr0_inviewrange);
+                        SetLOS(cr1, cr0, cr1_inviewrange);
                     }
                     num_checks--;
                 }
             }
             m_LOSCreatures[0] = m_LOSCreatures[0]->next;
-            if (m_LOSCreatures[0] == NULL || num_checks == 0) {
+            if (m_LOSCreatures[0] == NULL || 0 == num_checks) {
                 return;
             }
         }

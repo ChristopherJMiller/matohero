@@ -108,8 +108,8 @@ static void VuMtxRotateZ(NUMTX *m, NUANG a) {
     m->_10 = m10 * cosx - m->_11 * sinx;
     m->_11 = m10 * sinx + m->_11 * cosx;
     m->_20 = m20 * cosx - m->_21 * sinx;
-    m->_21 = m20 * sinx + m->_21 * cosx;
     m->_30 = m30 * cosx - m->_31 * sinx;
+    m->_21 = m20 * sinx + m->_21 * cosx;
     m->_31 = m30 * sinx + m->_31 * cosx;
 }
 

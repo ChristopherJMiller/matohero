@@ -1648,15 +1648,15 @@ void SetPalNtsc(int Pal) {
 float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
     float BestDistSqr;
     float BestK;
-    int BestIndx;
     int NumSegs;
+    int BestIndx;
     int i;
     float ABdotAP;
     float SegMagSqr;
     float DistSqr;
     float t;
-    VuVec AP;
     VuVec v;
+    VuVec AP;
 
     BestDistSqr = FLT_MAX;
     NumSegs = Spline->NumPoints - 1;
@@ -1665,7 +1665,7 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
         AP.x = Pos->x - Spline->Points[i].x;
         AP.y = Pos->y - Spline->Points[i].y;
         AP.z = Pos->z - Spline->Points[i].z;
-        ABdotAP = AP.x * Spline->SegDir[i].x + AP.y * Spline->SegDir[i].y + AP.z * Spline->SegDir[i].z;
+        ABdotAP = AP.x * Spline->SegDir[i].x + AP.z * Spline->SegDir[i].z + AP.y * Spline->SegDir[i].y;
         if (ABdotAP <= 0.0f) {
             DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
             if (DistSqr < BestDistSqr) {
@@ -1682,8 +1682,8 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
                 DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
                 if (DistSqr < BestDistSqr) {
                     BestDistSqr = DistSqr;
-                    BestIndx = i;
                     BestK = 1.0f;
+                    BestIndx = i;
                 }
             } else {
                 t = ABdotAP / SegMagSqr;
@@ -1694,8 +1694,8 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
                 DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
                 if (DistSqr < BestDistSqr) {
                     BestDistSqr = DistSqr;
-                    BestIndx = i;
                     BestK = t;
+                    BestIndx = i;
                 }
             }
         }
@@ -1709,7 +1709,8 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
 // FUNCTION: BIONICLE 0x4a4cf0
 COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     COLLSPLINE *Dest;
-    VuVec Norm = V010;
+    VuVec Norm;
+    Norm = V010;
     VuVec SegDir;
     VuVec C;
     VuVec D;

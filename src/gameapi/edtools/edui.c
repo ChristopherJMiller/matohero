@@ -2408,11 +2408,11 @@ static void eduiAddGradPickCFG(EDUIITEM *i, EDUIMENU *m) {
  * picked stage's position between its neighbours, cross opens the adjust menu. */
 // FUNCTION: BIONICLE 0x4fc2d0
 static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
+    float pos;
     EDUIGRADSTAGE *gs;
     EDUIGRADSTAGE *sel;
     float lo;
     float hi;
-    float pos;
     int ladj;
     int radj;
     float v;
@@ -2464,7 +2464,15 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
             if (pad->r1_alg) {
                 radj = pad->r1_alg;
             }
-            if (ladj == 0) {
+            if (ladj != 0) {
+                v = gs->pos - (float)ladj / 15360.0f;
+                pos = lo;
+                if (lo <= v) {
+                    gs->pos = v;
+                    ((EDUIITEM_GRADPICK *)item)->timer = 60;
+                    return 0;
+                }
+            } else {
                 if (radj == 0) {
                     return 0;
                 }
@@ -2472,14 +2480,6 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
                 pos = hi;
                 if (v <= hi) {
                     pos = v;
-                }
-            } else {
-                v = gs->pos - (float)ladj / 15360.0f;
-                pos = lo;
-                if (lo <= v) {
-                    gs->pos = v;
-                    ((EDUIITEM_GRADPICK *)item)->timer = 60;
-                    return 0;
                 }
             }
             gs->pos = pos;

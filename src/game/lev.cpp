@@ -257,8 +257,8 @@ void xGScene(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46db70
 void xCutscene(NUFPAR *Fp) {
     MemoryBuffer Mem(ParseBufferPtr, &ParseBufferEnd);
-    char *File;
     char Str[256];
+    char *File;
     CutSceneInfo *csi;
     CutInfo *info;
     SceneInfo *si;
@@ -364,11 +364,7 @@ void xCutscene(NUFPAR *Fp) {
                         csi->sceneinfo = si;
                         NuFParGetWord(Fp);
                         // STRING: BIONICLE 0x5d37d0
-                        if (NuStrICmp(Fp->wbuff, "NOLOAD") == 0) {
-                            csi->sceneinfo->NoLoad = 1;
-                        } else {
-                            csi->sceneinfo->NoLoad = 0;
-                        }
+                        csi->sceneinfo->NoLoad = NuStrICmp(Fp->wbuff, "NOLOAD") == 0 ? 1 : 0;
                     } else if (*Fp->wbuff == 0) {
                         scanning--;
                     }
@@ -2198,8 +2194,8 @@ void xSetDifficultyLevel(NUFPAR *Fp) {
 
 // FUNCTION: BIONICLE 0x46c4d0
 void xEndDifficultyLevel(NUFPAR *Fp) {
-    int j;
     int k;
+    int j;
 
     NuFParPopCom(Fp);
     for (k = 0; k < 3; k++) {
@@ -2211,7 +2207,7 @@ void xEndDifficultyLevel(NUFPAR *Fp) {
         }
     }
     for (j = 1; j < 32; j++) {
-        for (k = 0; k < 3; k++) {
+        for (k = 0; 3 > k; k++) {
             if (Game.CreatureDiffLevels[j][k][0] == -1) {
                 Game.CreatureDiffLevels[j][k][0] = Game.CreatureDiffLevels[j - 1][k][0];
             }

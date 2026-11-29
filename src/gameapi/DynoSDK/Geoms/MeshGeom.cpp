@@ -82,9 +82,9 @@ void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
 // FUNCTION: BIONICLE 0x5b0610
 void MeshGeom::Render() {
     for (int t = 0; t < NumTris * 3; t += 3) {
+        VuVec C;
         VuVec A;
         VuVec B;
-        VuVec C;
         VuVec Norm;
         NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[t]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&B, (NUVEC *)&Verts[Indeces[t + 1]], (NUMTX *)Transform);
@@ -98,9 +98,9 @@ void MeshGeom::Render() {
         VuVec Sum = AB.AddFwd(C);
         VuVec Mid = ScaleBack(Sum, 1.0f / 3.0f);
         VuVec Tip;
-        Tip.x = Mid.x + Norm.x;
-        Tip.y = Mid.y + Norm.y;
         Tip.z = Mid.z + Norm.z;
+        Tip.y = Mid.y + Norm.y;
+        Tip.x = Mid.x + Norm.x;
         RenderTri(A, B, C, -1);
         RenderLine(Mid, Tip, 0xffff0000);
     }

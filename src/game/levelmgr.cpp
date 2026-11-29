@@ -1541,7 +1541,7 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
     char *cut;
 
     Mtx = *(VuMtx *)NuSpecialGetDrawMtx(&FaceOn->Gfx);
-    if ((theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0) && theCutSceneManager->Field0a4 != 0) {
+    if ((theCutSceneManager->Field0a0 != 0 || 0 != theCutSceneManager->Field0a4) && theCutSceneManager->Field0a4 != 0) {
         cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)((char *)theCutSceneManager->Field0a4 + 0x58) + 0x10) + 4) +
                             theCutSceneManager->Field0a0 * 0x50);
         Rel.x = Mtx.m[3][0] - cutcam.m[3][0];
@@ -1575,18 +1575,18 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
             if (cut != NULL && *(int *)(*(char **)(cut + 0x58) + 0x10) != 0) {
                 cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
                                     *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
-                dot0 = Rel.x * cutcam.m[2][0] + Rel.y * cutcam.m[2][1] + Rel.z * cutcam.m[2][2];
+                dot0 = Rel.x * cutcam.m[2][0] + Rel.y * cutcam.m[2][1] + cutcam.m[2][2] * Rel.z;
                 dot1 = Rel.x * cutcam.m[0][0] + Rel.y * cutcam.m[0][1] + Rel.z * cutcam.m[0][2];
                 dot2 = Rel.x * cutcam.m[1][0] + Rel.y * cutcam.m[1][1] + Rel.z * cutcam.m[1][2];
             } else {
                 dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
-                dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
+                dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + DAT_00652cbc->UseCamMtx.m[0][2] * Rel.z;
                 dot2 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
             }
         } else {
-            dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
             dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
             dot2 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
+            dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
         }
         DeltaAngZ = NuAtan2D(dot2 + dot1, dot0) * -2 - FaceOn->Data;
         FaceOn->Data += DeltaAngZ;
@@ -2052,8 +2052,8 @@ void LevelManager::SetCurrentProgressPos(VuVec *Pos) {
         CurrentCriticalProgressSet = 1;
         Changed = *Pos != CurrentCriticalProgressPos;
         if (Changed) {
-            CurrentCriticalProgressPosOld = CurrentCriticalProgressPos;
             CurrentCriticalProgressScaleOld = CurrentCriticalProgressScale;
+            CurrentCriticalProgressPosOld = CurrentCriticalProgressPos;
             CurrentCriticalProgressHaloAlphaOld = CurrentCriticalProgressHaloAlpha;
             CurrentCriticalProgressPos = *Pos;
             CurrentCriticalProgressHaloAlpha = 1.0f;

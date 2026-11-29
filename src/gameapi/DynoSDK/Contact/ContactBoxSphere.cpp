@@ -17,21 +17,22 @@ ContactPoint2 *GetManifoldBoxSphere(Geom *Box, Geom *Sphere) {
     VuVec D = SubFwd(Sphere->Position(), Box->Position());
     s = D;
     NuVecInvMtxRotate((NUVEC *)&s, (NUVEC *)&D, (NUMTX *)Box->Transform);
-    BoxGeom *B = (BoxGeom *)Box;
-    if (-B->Extents.x < s.x) {
-        D -= *(VuVec *)&M[0] * (s.x < B->Extents.x ? s.x : B->Extents.x);
-    } else {
+    BoxGeom *B;
+    B = (BoxGeom *)Box;
+    if (!(-B->Extents.x < s.x)) {
         D += ScaleFwd(B->Extents.x, *(VuVec *)&M[0]);
-    }
-    if (-B->Extents.y < s.y) {
-        D -= *(VuVec *)&M[4] * (s.y < B->Extents.y ? s.y : B->Extents.y);
     } else {
+        D -= *(VuVec *)&M[0] * (s.x < B->Extents.x ? s.x : B->Extents.x);
+    }
+    if (!(-B->Extents.y < s.y)) {
         D += ScaleFwd(B->Extents.y, *(VuVec *)&M[4]);
-    }
-    if (-B->Extents.z < s.z) {
-        D -= *(VuVec *)&M[8] * (s.z < B->Extents.z ? s.z : B->Extents.z);
     } else {
+        D -= *(VuVec *)&M[4] * (s.y < B->Extents.y ? s.y : B->Extents.y);
+    }
+    if (!(-B->Extents.z < s.z)) {
         D += ScaleFwd(B->Extents.z, *(VuVec *)&M[8]);
+    } else {
+        D -= *(VuVec *)&M[8] * (s.z < B->Extents.z ? s.z : B->Extents.z);
     }
     float Depth = D.x * D.x + D.y * D.y + D.z * D.z;
     if (Depth < ((SphereGeom *)Sphere)->SqrRadius) {

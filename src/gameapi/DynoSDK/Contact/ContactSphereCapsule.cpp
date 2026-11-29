@@ -22,7 +22,6 @@ void ClosestPointOnLine(VuVec &P, VuVec &A, VuVec &B, VuVec &Out) {
 // FUNCTION: BIONICLE 0x5a5130
 ContactPoint2 *GetManifoldSphereCapsule(Geom *sphere, Geom *capsule) {
     VuVec P1;
-    VuVec P2;
     VuVec Norm;
     VuVec &Axis = *(VuVec *)&capsule->Transform->m[1][0];
     VuVec ClosestPoint;
@@ -31,18 +30,19 @@ ContactPoint2 *GetManifoldSphereCapsule(Geom *sphere, Geom *capsule) {
     v = Axis * ((CapsuleView *)capsule)->HalfLength;
     P1 = capsule->Position() - v;
     v = Axis * ((CapsuleView *)capsule)->HalfLength;
-    P2 = v + capsule->Position();
+    VuVec P2 = v + capsule->Position();
     ClosestPointOnLine(sphere->Position(), P1, P2, ClosestPoint);
     v = sphere->Position() - ClosestPoint;
-    float fMagSqr = v.x * v.x + v.y * v.y + v.z * v.z;
+    float fMagSqr = v.x * v.x + v.z * v.z + v.y * v.y;
     float RadSum = ((CapsuleView *)capsule)->Radius + ((SphereGeom *)sphere)->Radius;
     if (fMagSqr <= RadSum * RadSum) {
         float inv = 1.0f / sqrtf(fMagSqr);
         Norm.x = v.x * inv;
-        Norm.y = v.y * inv;
+        Norm.y = inv * v.y;
         Norm.z = v.z * inv;
         VuVec r = Norm * ((SphereGeom *)sphere)->Radius;
-        VuVec Point = sphere->Position() - r;
+        VuVec Point;
+        Point = sphere->Position() - r;
         void *mem = Memory::Alloc(sizeof(ContactPoint2));
         if (mem) {
             return new (mem) ContactPoint2(Point, Norm, RadSum - sqrtf(fMagSqr), 0, sphere->MyMaterial, capsule->MyMaterial, 0);

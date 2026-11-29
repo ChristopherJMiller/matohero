@@ -3724,8 +3724,8 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
     NuFileExtGetExt(ani_ext, 16, 0);
     NuFileExtGetExt(bsa_ext, 16, 1);
     maxchardefs = 16;
-    maxcharinsts = 16;
     maxcharanims = 64;
+    maxcharinsts = 16;
     maxcharanimnexts = 64;
     maxcharanimsems = 0;
     maxcharanimflags = 64;
@@ -3857,21 +3857,21 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
                 }
                 chardefs_free[0].prev = NULL;
                 chardefs_free[maxchardefs - 1].succ = NULL;
-                if (maxpoireqs == 0) {
-                    poireqs_free = NULL;
-                } else {
+                if (maxpoireqs != 0) {
                     memset(poireqs_free, 0, maxpoireqs * sizeof(CHARPOIREQ));
                     for (n = 0; n < maxpoireqs - 1; n++) {
                         poireqs_free[n].succ = &poireqs_free[n + 1];
                     }
-                }
-                if (maxjointreqs == 0) {
-                    jointreqs_free = NULL;
                 } else {
+                    poireqs_free = NULL;
+                }
+                if (maxjointreqs != 0) {
                     memset(jointreqs_free, 0, maxjointreqs * sizeof(CHARJOINTREQ));
                     for (n = 0; n < maxjointreqs - 1; n++) {
                         jointreqs_free[n].succ = &jointreqs_free[n + 1];
                     }
+                } else {
+                    jointreqs_free = NULL;
                 }
                 charinst_pool = NuLstCreateBuff(maxcharinsts, charbaseGetTotalModuleDataSize() + sizeof(CHARINST), ptr, end, 16);
                 memset(animattrs, 0, sizeof(animattrs));

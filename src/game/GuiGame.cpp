@@ -6543,11 +6543,11 @@ void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
         }
         break;
     case 3:
-        if (TheProfile.MemCardInfo[slot].active != 0) {
+        if (TheProfile.MemCardInfo[slot].active == 0) {
+            NuStrCpy(text, " ");
+        } else {
             // STRING: BIONICLE 0x5d1258
             sprintf(text, "%i%%", TheProfile.MemCardInfo[slot].Percent / 10);
-        } else {
-            NuStrCpy(text, " ");
         }
         NuAsciiToUnicode(*ptxt, text);
         break;
@@ -7493,8 +7493,8 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
     int n;
     float age;
     NUWCHAR *tempBuff;
-    GUIQuery *q;
     char *LevelName;
+    GUIQuery *q;
     float timerD;
     float barProgress;
     float fProgress;
@@ -7606,11 +7606,11 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
             if (buffer[i + 1] == 'L') {
                 buffer[i] = 0;
                 LevelName = TheFrontEnd->UnlockRoom.GetCurrentSubInfo(1);
-                if (LevelName != NULL) {
+                if (LevelName == NULL) {
+                    NuStrCpy(tableString, "");
+                } else {
                     RemapLevelName(LevelName);
                     NuStrCpy(tableString, LevelName);
-                } else {
-                    NuStrCpy(tableString, "");
                 }
                 NuStrCatW(buffer, NuStringTableGetByName(tableString));
                 stringLength = NuStrLenW(buffer);
@@ -7688,13 +7688,13 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                 }
                 if (buffer[i] == '~') {
                     n = NuAToIW(&buffer[i + 1]);
-                    if ((float)iProgress >= (float)i + (float)n / TELEPRINTSPEEDPERCHAR) {
+                    if (!((float)iProgress >= (float)i + (float)n / TELEPRINTSPEEDPERCHAR)) {
+                        isEnd = 1;
+                    } else {
                         fProgress = fProgress - ((float)n / TELEPRINTSPEEDPERCHAR) * 0.0009765625f;
                         charPos = fProgress * 1024.0f;
                         iProgress = (int)charPos;
                         i += 2;
-                    } else {
-                        isEnd = 1;
                     }
                 }
                 fi = (float)i;
@@ -7703,10 +7703,10 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                     individualProg = individualProg - CHARSTRANSLETTERS;
                     if (individualProg < 0.0f) {
                         CurrentUnlockTimer[i] = 1.0f;
-                    } else if (individualProg <= CHARSTRANSALPHA) {
-                        CurrentUnlockTimer[i] = 1.0f - individualProg / CHARSTRANSALPHA;
-                    } else {
+                    } else if (!(individualProg <= CHARSTRANSALPHA)) {
                         CurrentUnlockTimer[i] = 0.0f;
+                    } else {
+                        CurrentUnlockTimer[i] = 1.0f - individualProg / CHARSTRANSALPHA;
                     }
                 } else if (individualProg < 0.0f || individualProg > CHARSTRANSALPHA) {
                     CurrentUnlockTimer[i] = 1.0f;
@@ -7736,8 +7736,8 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                     y = LINEDISTAPART * 0.5f + y;
                 } else if (buffer[i] == '^') {
                     if (firstPass != 1 && (id = NuAToIW(&buffer[i + 1])) != 0) {
-                        timerD = (float)stringLength * 0.0009765625f;
                         barProgress = (fProgress - fi * 0.0009765625f) * 3.0f;
+                        timerD = (float)stringLength * 0.0009765625f;
                         barProgress = SafeDivInline(barProgress, timerD);
                         if (barProgress > 1.0f) {
                             barProgress = 1.0f;

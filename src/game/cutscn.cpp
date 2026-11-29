@@ -2308,10 +2308,10 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
             }
             csi->lastminutefixup = 1;
             DAT_00648c60 = 0;
-            if (TheEffectsManager == NULL) {
-                debris = 0;
-            } else {
+            if (TheEffectsManager != NULL) {
                 debris = TheEffectsManager->ParticlePage;
+            } else {
+                debris = 0;
             }
             NuGCutSceneFixUp(csi->gcutscene, scene, NULL, debris);
             if (DAT_00648c60 != 0) {

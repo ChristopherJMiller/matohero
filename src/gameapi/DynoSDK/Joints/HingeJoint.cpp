@@ -30,14 +30,14 @@ void HingeJoint::ConnectBodies(RigidBody *A, RigidBody *B, VuVec &Point, VuVec &
     NuVecNorm((NUVEC *)&N, (NUVEC *)&N);
     HingeAxisA.x = N.x;
     HingeAxisA.y = N.y;
-    HingeAxisA.z = N.z;
     HingeAxisA.w = 1.0f;
+    HingeAxisA.z = N.z;
     HingeAxisB.x = N.x;
     HingeAxisB.y = N.y;
     HingeAxisB.z = N.z;
     HingeAxisB.w = 1.0f;
-    HingeLeverA = Point;
     HingeLeverB = Point;
+    HingeLeverA = Point;
     N.w = 1.0f;
     if (A) {
         NuVecInvMtxRotate((NUVEC *)&HingeAxisA, (NUVEC *)&N, (NUMTX *)&A->GetTransform());

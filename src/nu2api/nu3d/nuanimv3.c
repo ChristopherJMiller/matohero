@@ -292,7 +292,7 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
         Frame = 0.0f;
     } else {
         Frame = (Frame - AHdr->FirstFrame) * (AHdr->NumFrames - 1) / (AHdr->OriginalNumFrames - 1);
-        if (Frame < 0.0f) {
+        if (0.0f > Frame) {
             Frame = 0.0f;
         }
         if (Frame >= AHdr->NumFrames - 1) {
@@ -308,7 +308,7 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
     FrameFrac = Frame - IFrame;
     Keys = (unsigned char *)AHdr->Keys + IFrame / 4 * CurveSize;
     ISubKey = IFrame & 3;
-    if (NumJoints > AHdr->NumNodes) {
+    if (AHdr->NumNodes < NumJoints) {
         NumJoints = AHdr->NumNodes;
     }
     curvesetflagsEND = curvesetflags + StartJoint;
@@ -356,7 +356,7 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
                     Results[1] = 1.0f;
                     Results[0] = 1.0f;
                 }
-                Results += 3;
+                Results = Results + 3;
                 KeyTypes += 3;
             } else {
                 KeyType = *KeyTypes++;

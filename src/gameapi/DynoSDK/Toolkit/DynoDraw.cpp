@@ -99,16 +99,13 @@ static __forceinline void RenderLineInl(VuVec &A, VuVec &B, int Colour) {
 
 // FUNCTION: BIONICLE 0x5ae7c0
 void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
-    int Lat = 0x7000;
     int Fold = 0;
+    int Lat;
+    Lat = 0x7000;
     do {
         float s0;
         int Next;
-        if (Lat > 0x3000) {
-            s0 = Radius * LUT(Fold);
-        } else {
-            s0 = Radius * LUT(Lat + 0x1000);
-        }
+        s0 = Lat > 0x3000 ? Radius * LUT(Fold) : Radius * LUT(Lat + 0x1000);
         if (Lat > 0x4000) {
             Next = Fold + 0x1000;
         } else {
@@ -128,21 +125,21 @@ void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
         int Ang = 0x4000;
         int Last;
         do {
-            VuVec Pa;
             VuVec Pb;
-            VuVec Qa;
             VuVec Qb;
+            VuVec Pa;
+            VuVec Qa;
             unsigned int Sin = ((unsigned int)Ang >> 1) & 0x7fff;
             float cs = NuTrigTable[Sin];
             float sn = NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
-            Pa.x = s0 * cs + Pos.x;
+            Pa.x = Pos.x + s0 * cs;
             Pa.y = y0;
-            Pa.z = s0 * sn + Pos.z;
             Pb.x = s1 * cs + Pos.x;
+            Pa.z = s0 * sn + Pos.z;
             Pb.y = y1;
             Pb.z = s1 * sn + Pos.z;
             RenderLineInl(Pa, Pb, Colour);
-            Qa.x = s1 * cs + Pos.x;
+            Qa.x = Pos.x + s1 * cs;
             Qa.y = y1;
             Qa.z = s1 * sn + Pos.z;
             Qb.x = s1 * NuTrigTable[((Ang + 0x1000) >> 1) & 0x7fff] + Pos.x;
@@ -150,10 +147,10 @@ void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
             Qb.z = s1 * NuTrigTable[((Ang - 0x3000) >> 1) & 0x7fff] + Pos.z;
             RenderLineInl(Qa, Qb, Colour);
             Last = Ang - 0x3000;
-            Ang = Ang + 0x1000;
+            Ang += 0x1000;
         } while (Last < 0x10000);
+        Fold = Fold + 0x1000;
         Lat -= 0x1000;
-        Fold += 0x1000;
     } while (Lat > -0x1000);
 }
 

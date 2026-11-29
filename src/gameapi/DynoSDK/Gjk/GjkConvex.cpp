@@ -118,17 +118,17 @@ void GjkSimplex::GetClosestPoints(VuVec &Pa, VuVec &Pb) {
  * simplex that contains the newest vertex, from the edge and norm caches. */
 // FUNCTION: BIONICLE 0x5a8810
 void GjkSimplex::ComputeDeterminants() {
-    char i;
-    char si;
-    char b;
-    char s2;
     char j;
-    char sj;
-    char bj;
     char s3;
-    char k;
+    char b;
+    char si;
+    char s2;
+    char sj;
 
     DetCache[LastPoint][LastPointIndex] = 1.0f;
+    char bj;
+    char k;
+    char i;
     for (i = 0, b = 1; i < 4; i++, b <<= 1) {
         if (SimplexMap & b) {
             si = LastPoint | b;
@@ -138,21 +138,21 @@ void GjkSimplex::ComputeDeterminants() {
                 if (SimplexMap & bj) {
                     s2 = bj | si;
                     k = i;
-                    if (NormCache[LastPointIndex][j] <= NormCache[i][j]) {
+                    if (NormCache[i][j] >= NormCache[LastPointIndex][j]) {
                         k = LastPointIndex;
                     }
                     DetCache[s2][j] = Simplex[i].Dot(EdgeCache[k][j]) * DetCache[si][i] +
                                       Simplex[LastPointIndex].Dot(EdgeCache[k][j]) * DetCache[si][LastPointIndex];
-                    s3 = LastPoint | bj;
                     k = LastPointIndex;
+                    s3 = LastPoint | bj;
                     if (NormCache[j][i] < NormCache[LastPointIndex][i]) {
                         k = j;
                     }
                     DetCache[s2][i] = Simplex[j].Dot(EdgeCache[k][i]) * DetCache[s3][j] +
                                       Simplex[LastPointIndex].Dot(EdgeCache[k][i]) * DetCache[s3][LastPointIndex];
-                    sj = b | bj;
                     k = i;
-                    if (NormCache[j][LastPointIndex] <= NormCache[i][LastPointIndex]) {
+                    sj = b | bj;
+                    if (NormCache[i][LastPointIndex] >= NormCache[j][LastPointIndex]) {
                         k = j;
                     }
                     DetCache[s2][LastPointIndex] =
@@ -163,9 +163,9 @@ void GjkSimplex::ComputeDeterminants() {
         }
     }
     if (PointMap == 0xf) {
-        if (NormCache[2][0] <= NormCache[1][0]) {
+        if (NormCache[1][0] >= NormCache[2][0]) {
             k = 2;
-            if (NormCache[3][0] <= NormCache[2][0]) {
+            if (NormCache[2][0] >= NormCache[3][0]) {
                 k = 3;
             }
         } else if (NormCache[3][0] <= NormCache[1][0]) {
@@ -176,25 +176,21 @@ void GjkSimplex::ComputeDeterminants() {
         DetCache[15][0] = Simplex[1].Dot(EdgeCache[k][0]) * DetCache[14][1] +
                           Simplex[2].Dot(EdgeCache[k][0]) * DetCache[14][2] +
                           Simplex[3].Dot(EdgeCache[k][0]) * DetCache[14][3];
-        if (NormCache[2][1] <= NormCache[0][1]) {
+        if (NormCache[0][1] >= NormCache[2][1]) {
             k = 2;
-            if (NormCache[3][1] <= NormCache[2][1]) {
+            if (NormCache[2][1] >= NormCache[3][1]) {
                 k = 3;
             }
-        } else if (NormCache[3][1] <= NormCache[0][1]) {
-            k = 3;
-        } else {
-            k = 0;
-        }
+        } else k = NormCache[3][1] <= NormCache[0][1] ? 3 : 0;
         DetCache[15][1] = Simplex[0].Dot(EdgeCache[k][1]) * DetCache[13][0] +
                           Simplex[2].Dot(EdgeCache[k][1]) * DetCache[13][2] +
                           Simplex[3].Dot(EdgeCache[k][1]) * DetCache[13][3];
-        if (NormCache[1][2] <= NormCache[0][2]) {
+        if (NormCache[0][2] >= NormCache[1][2]) {
             k = 1;
             if (NormCache[3][2] <= NormCache[1][2]) {
                 k = 3;
             }
-        } else if (NormCache[3][2] <= NormCache[0][2]) {
+        } else if (NormCache[0][2] >= NormCache[3][2]) {
             k = 3;
         } else {
             k = 0;
@@ -202,7 +198,7 @@ void GjkSimplex::ComputeDeterminants() {
         DetCache[15][2] = Simplex[0].Dot(EdgeCache[k][2]) * DetCache[11][0] +
                           Simplex[1].Dot(EdgeCache[k][2]) * DetCache[11][1] +
                           Simplex[3].Dot(EdgeCache[k][2]) * DetCache[11][3];
-        if (NormCache[1][3] <= NormCache[0][3]) {
+        if (NormCache[0][3] >= NormCache[1][3]) {
             k = 1;
             if (NormCache[1][3] < NormCache[2][3]) {
                 goto last;

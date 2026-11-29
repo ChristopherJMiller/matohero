@@ -909,8 +909,6 @@ static __forceinline void SetXZ(VuVec &dst, const VuVec &src) {
 // FUNCTION: BIONICLE 0x4aaea0
 void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
     VuVec Dir;
-    VuVec Start;
-    VuVec Move_;
     float mindist;
     float mindist2;
     float move;
@@ -1054,8 +1052,8 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
                     float ax = dv.x * s * push;
                     float ay = 0.0f * s * push;
                     TargetMove.x = ax + TargetMove.x;
-                    TargetMove.y = ay + TargetMove.y;
                     TargetMove.z = push * s * dv.z + TargetMove.z;
+                    TargetMove.y = ay + TargetMove.y;
                     ParentCreature->ApplyContactDamage(TerrColliders[i].Owner, &TerrColliders[i].Data->Damage);
                 }
             }
@@ -1148,6 +1146,8 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
     if (TerrainMode == 1 && DebugForceAirborne != 0) {
         OnGround = 0;
     }
+    VuVec Move_;
+    VuVec Start;
     if (OnGround == 0) {
         Start = MTXPOS(Mtx);
         Move_ = TargetMove;
@@ -1157,13 +1157,13 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
         } else {
             float s = 1.0f / Mag;
             Dir.x = s * TargetMove.x;
-            Dir.y = s * TargetMove.y;
+            Dir.y = TargetMove.y * s;
             Dir.z = s * TargetMove.z;
         }
-        if (DebugNoAirCast == 0) {
-            Hit = SimpleTerrCast(&Start, &Move_, &Dir, Mag, 2);
-        } else {
+        if (DebugNoAirCast != 0) {
             Hit = 0;
+        } else {
+            Hit = SimpleTerrCast(&Start, &Move_, &Dir, Mag, 2);
         }
         Start.x = Move_.x + Start.x;
         Start.y = Move_.y + Start.y;
@@ -1193,13 +1193,13 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
         Start.z = Move_.z + Start.z;
         VuVecAddScale(&Move_, &TargetMove, &Upwards, -UpMove);
         Mag = VuVecLength(&Move_);
-        if (Mag == 0.0f) {
-            Dir = V000;
-        } else {
+        if (Mag != 0.0f) {
             float s = 1.0f / Mag;
             Dir.x = Move_.x * s;
             Dir.y = Move_.y * s;
             Dir.z = Move_.z * s;
+        } else {
+            Dir = V000;
         }
         Hit = SimpleTerrCast(&Start, &Move_, &Dir, Mag, 2);
         Start.x = Move_.x + Start.x;
@@ -1236,7 +1236,7 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
     TargetMove.x = MTXPOS(Mtx).x - OldPos.x;
     TargetMove.y = MTXPOS(Mtx).y - OldPos.y;
     TargetMove.z = MTXPOS(Mtx).z - OldPos.z;
-    UpVel = Upwards.x * Velocity.x + Velocity.y * Upwards.y + Velocity.z * Upwards.z;
+    UpVel = Upwards.x * Velocity.x + Velocity.z * Upwards.z + Velocity.y * Upwards.y;
     if ((HitFlags & 2) != 0) {
         Velocity.x = DAT_0069a9e0 * TargetMove.x;
         Velocity.y = DAT_0069a9e0 * TargetMove.y;

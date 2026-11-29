@@ -843,14 +843,14 @@ static __inline int CalcGetLocked(Profile *p, int Indx, int Y, int X) {
 
 // FUNCTION: BIONICLE 0x49c940
 void Profile::CalcGameCompletion() {
-    int is_100_pct;
     float progress;
+    int is_100_pct;
     int i;
     int j;
     int k;
     LOCKITEM *lock;
-    char lc;
     float lvlscore;
+    char lc;
 
     progress = 0.0f;
     is_100_pct = 1;
@@ -928,7 +928,7 @@ void Profile::CalcGameCompletion() {
                 is_100_pct = 0;
             }
         }
-        for (j = 0; j < 7; j++) {
+        for (j = 0; 7 > j; j++) {
             progress += (float)(CalcGetLocked(&TheProfile, 2, i, j) == 0) * 0.08163265f;
         }
         if (CalcGetLocked(&TheProfile, 2, i, 6) != 0 && i != 6) {
@@ -948,26 +948,26 @@ void Profile::CalcGameCompletion() {
             is_100_pct = 0;
         }
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; 6 > i; i++) {
         progress += (float)TheProfile.ToaWeaponLevel[i] * 0.072222225f + (float)TheProfile.ToaStrengthLevel[i] * 0.072222225f +
                     (float)TheProfile.ToaAbilityLevel[i] * 0.072222225f;
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; 6 > i; i++) {
         progress += (float)((char)(TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6]) | (Game.GenFlags[5] != 0)) * 0.2857143f;
     }
     progress += (float)TheProfile.PirakaUnlocked[6] * 0.2857143f;
-    if (NumCheats > 0) {
+    if (0 < NumCheats) {
         for (i = 0; i < NumCheats; i++) {
-            progress += (float)TheProfile.GoodieLocks[1][i] * (6.0f / (float)NumCheats);
+            progress = progress + (float)TheProfile.GoodieLocks[1][i] * (6.0f / (float)NumCheats);
             if (TheProfile.GoodieLocks[1][i] == 0) {
                 is_100_pct = 0;
             }
         }
     }
-    if (is_100_pct == 0) {
-        GameCompletion = progress;
-    } else {
+    if (is_100_pct != 0) {
         GameCompletion = 100.0f;
+    } else {
+        GameCompletion = progress;
     }
 }
 

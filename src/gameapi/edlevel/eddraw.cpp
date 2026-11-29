@@ -38,22 +38,22 @@ void EdDrawCross(VuVec &pos, float radius, int colour) {
 
 // FUNCTION: BIONICLE 0x502a50
 void EdDrawCircle(VuVec &Pos, float Radius, int Colour) {
-    VuVec p0, p1, p2, v;
     int i;
+    VuVec p0, p1, p2, v;
 
     v.x = 0.0f;
-    v.y = 0.0f;
     v.z = Radius;
+    v.y = 0.0f;
     p2.x = Pos.x + 0.0f;
     p2.y = Pos.y + 0.0f;
     p2.z = Radius + Pos.z;
     for (i = 0x2000; i <= 0x10000; i += 0x2000) {
         p0 = p2;
         NuVecRotateY((NUVEC *)&p2, (NUVEC *)&v, i);
+        p1 = p2;
         p2.x = p2.x + Pos.x;
         p2.y = p2.y + Pos.y;
         p2.z = p2.z + Pos.z;
-        p1 = p2;
         NuRndr3dLine(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, Colour);
     }
 }

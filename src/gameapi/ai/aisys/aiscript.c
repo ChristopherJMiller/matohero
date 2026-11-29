@@ -2834,17 +2834,18 @@ ACT(GoToOrigin) {
 
 // FUNCTION: BIONICLE 0x4d5da0
 ACT(SetLocator) {
+    char *c;
+    signed char id;
     char buf[64];
-    int personal = 0;
     int indexed = 0;
+    int personal;
     int random = 0;
     char *name = NULL;
-    char *c;
     int i = 0;
-    signed char id;
+    personal = 0;
 
     if (ai != NULL && ai->apiobj != NULL && ai->apiobj->objptr != NULL && ai->pathinfo.path != NULL &&
-        ai->pathinfo.cnx != NULL && init && (ai->locator = NULL, 0 < nparams)) {
+        ai->pathinfo.cnx != NULL && init && (ai->locator = NULL, nparams > 0)) {
         do {
             if ((c = NuStrIStr(params[i], "name")) != NULL) {
                 name = c + 5;
@@ -2863,11 +2864,11 @@ ACT(SetLocator) {
         if (name != NULL) {
             if (indexed == 0 || (id = ai->apiobj->player_id) == -1) {
                 if (personal == 0 || ai->apiobj->name == NULL) {
-                    if (random == 0) {
-                        sprintf(buf, name);
-                    } else {
+                    if (random != 0) {
                         // STRING: BIONICLE 0x5cc238
                         sprintf(buf, "%s_%d", name, NuRand(NULL) % random);
+                    } else {
+                        sprintf(buf, name);
                     }
                 } else {
                     // STRING: BIONICLE 0x5cc230

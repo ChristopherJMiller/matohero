@@ -193,13 +193,14 @@ int KdTerrain::GetTrisNearVerticalLine(VuVec &Point, DynoTri *TriList, int MaxTr
 // FUNCTION: BIONICLE 0x59ccd0
 int KdTerrain::GetTrisInAABB(VuVec &Min, VuVec &Max, int MaxTris, DynoTri *TriList) {
     KdStack<short> NodeStack;
-    int NumTris = 0;
+    int NumTris;
+    NumTris = 0;
 
     NodeStack.Push(0);
     do {
         int NodeIndex = NodeStack.Pop();
         KdNode *n = &Nodes[NodeIndex];
-        if (n->Norm_Index != 3) {
+        if (3 != n->Norm_Index) {
             if (AXIS(Max, n->Norm_Index) >= n->Back_Plane) {
                 NodeStack.Push(NodeIndex + 1);
             }
@@ -208,7 +209,7 @@ int KdTerrain::GetTrisInAABB(VuVec &Min, VuVec &Max, int MaxTris, DynoTri *TriLi
             }
         } else {
             KdBucket *b = &Buckets[n->Back_Index];
-            if (b->Min.x <= Max.x && b->Max.x >= Min.x && b->Min.y <= Max.y && b->Max.y >= Min.y && b->Min.z <= Max.z &&
+            if (b->Min.x <= Max.x && b->Max.x >= Min.x && Max.y >= b->Min.y && Min.y <= b->Max.y && Max.z >= b->Min.z &&
                 b->Max.z >= Min.z) {
                 for (unsigned short i = 0; i < b->NumTris(); i++) {
                     KdQuad *q = &Quads[b->TriIndex() + i];
@@ -220,7 +221,7 @@ int KdTerrain::GetTrisInAABB(VuVec &Min, VuVec &Max, int MaxTris, DynoTri *TriLi
                             if (NumTris < MaxTris) {
                                 TriList[NumTris++].Init(*V2, Verts[q->Indeces[1]], *V0, q->Material, q->TerrainExtra);
                             }
-                            if (q->Indeces[2] != q->Indeces[3] && NumTris < MaxTris) {
+                            if (q->Indeces[3] != q->Indeces[2] && NumTris < MaxTris) {
                                 TriList[NumTris++].Init(*V0, Verts[q->Indeces[3]], *V2, q->Material, q->TerrainExtra);
                             }
                         }
