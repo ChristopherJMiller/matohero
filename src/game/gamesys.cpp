@@ -3216,7 +3216,7 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
         Game.Field5d4 = 0;
         ((void (*)(int, int))NuEmptyFolded)(0, 0);
     }
-    if (DemoPan == 1 && GenFlags[0x2c] == 0) {
+    if (1 == DemoPan && GenFlags[0x2c] == 0) {
         if ((*(unsigned int *)((char *)GamePad + 0x3c) & 0x2000000) != 0 || TheProfile.BlockingMenuInProgress() != 0) {
             AttractTimer = 0.0f;
         }
@@ -3241,24 +3241,24 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
     }
     if (DemoPan == 2) {
         if (DemoPanScreenWindow == NULL || (!WINDOW_ACTIVE(DemoPanScreenWindow) && (DemoPanScreenWindow2 == NULL || !WINDOW_ACTIVE(DemoPanScreenWindow2)))) {
-            if (InfoScreenWindow == NULL) {
-                DemoPan = 0;
-            } else {
+            if (InfoScreenWindow != NULL) {
                 InfoScreenWindow->Activate(1);
                 DemoPan = 3;
                 Game.PausePending = 1;
                 InfoScreenTimer = InfoScreenTime;
+            } else {
+                DemoPan = 0;
             }
         }
     } else if (DemoPan == 3 && (ProcessTimer(InfoScreenTimer) != 0 || (*(unsigned int *)((char *)GamePad + 0x3c) & 0x1000) != 0)) {
-        if (Game.GenFlags[0x2c] == 0) {
-            if (InfoScreenWindow != NULL && WINDOW_ACTIVE(InfoScreenWindow)) {
-                goto NoDemoPanChange;
-            }
-        } else {
+        if (Game.GenFlags[0x2c] != 0) {
             InfoScreenWindow->Activate(0);
             InfoScreenWindow = NULL;
             Game.PausePending = 0;
+        } else {
+            if (InfoScreenWindow != NULL && WINDOW_ACTIVE(InfoScreenWindow)) {
+                goto NoDemoPanChange;
+            }
         }
         DemoPan = 0;
     }
@@ -3305,7 +3305,9 @@ NoDemoPanChange:
     if (theCutSceneManager != NULL && theCutSceneManager->Field0a4 != NULL) {
         InOptionsMenu = 0;
     }
-    if (DAT_0064dc44 == NULL || (DemoPan == 0 && TheProfile.BlockingMenuInProgress() == 0)) {
-        Game.WasFromNewGameMainMenu = 0;
+    if (!(DAT_0064dc44 == NULL || (DemoPan == 0 && TheProfile.BlockingMenuInProgress() == 0))) {
+        return;
     }
+    Game.WasFromNewGameMainMenu = 0;
+    
 }

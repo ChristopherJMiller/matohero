@@ -1263,7 +1263,6 @@ void PickupManager::CalcFaceMtx(VuMtx *DestMtx, VuMtx *SourceMtx, int ScaleIt) {
     VuVec Dir;
     VuVec *SrcPos;
     VuVec *Row1;
-    VuVec *Row2;
 
     SrcPos = (VuVec *)&SourceMtx->m[3][0];
     Dir.x = SrcPos->x - DAT_00652cbc->UseCamMtx.m[3][0];
@@ -1271,6 +1270,7 @@ void PickupManager::CalcFaceMtx(VuMtx *DestMtx, VuMtx *SourceMtx, int ScaleIt) {
     Dir.z = SrcPos->z - DAT_00652cbc->UseCamMtx.m[3][2];
     Dir.y = 0.0f;
     NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
+    VuVec *Row2;
     Row2 = (VuVec *)&DestMtx->m[2][0];
     *Row2 = VuVec(Dir.x, Dir.y, Dir.z);
     Row1 = (VuVec *)&DestMtx->m[1][0];
@@ -1281,9 +1281,9 @@ void PickupManager::CalcFaceMtx(VuMtx *DestMtx, VuMtx *SourceMtx, int ScaleIt) {
         DestMtx->m[0][0] = MASKSCALEVAL * DestMtx->m[0][0];
         DestMtx->m[0][1] = MASKSCALEVAL * DestMtx->m[0][1];
         DestMtx->m[0][2] = MASKSCALEVAL * DestMtx->m[0][2];
-        DestMtx->m[1][0] = MASKSCALEVAL * DestMtx->m[1][0];
-        DestMtx->m[1][1] = MASKSCALEVAL * DestMtx->m[1][1];
+        DestMtx->m[1][1] = DestMtx->m[1][1] * MASKSCALEVAL;
         DestMtx->m[1][2] = MASKSCALEVAL * DestMtx->m[1][2];
+        DestMtx->m[1][0] = MASKSCALEVAL * DestMtx->m[1][0];
         DestMtx->m[2][0] = MASKSCALEVAL * DestMtx->m[2][0];
         DestMtx->m[2][1] = MASKSCALEVAL * DestMtx->m[2][1];
         DestMtx->m[2][2] = MASKSCALEVAL * DestMtx->m[2][2];
@@ -1608,7 +1608,8 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     char *SubName;
     char *Terminator;
     int j;
-    NUHSPECIAL *LegoObjs = TheEffectsManager->LegoObj;
+    NUHSPECIAL *LegoObjs;
+    LegoObjs = TheEffectsManager->LegoObj;
     int PickupRadiusIndx;
     int BounceValIndx;
     char *SplineName;
@@ -1799,11 +1800,11 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                     Temp = RandomInt(0, 5);
                 }
                 LegoBlock->Type = Temp;
-                if (LegoBlock->Type < 100) {
+                if (!(LegoBlock->Type < 100)) {
+                    LegoBlock->MtxIndx = 0;
+                } else {
                     BaseMtxIndx++;
                     LegoBlock->MtxIndx = (BaseMtxIndx & 3) + 1;
-                } else {
-                    LegoBlock->MtxIndx = 0;
                 }
                 LegoBlock->BaseDrawMtx = &LegoStaticDrawMtx[LegoBlock->MtxIndx];
                 GenSplineGetPoint(&GenSplines[i], 1, j, &LegoBlock->Pos);
@@ -1824,7 +1825,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     }
     StaticRoomCounts = (unsigned short *)((Buffer->intaddr + 1) & ~1);
     Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
-    Buffer->intaddr += 2 + Game.NumPortalRooms * 2;
+    Buffer->intaddr += Game.NumPortalRooms * 2 + 2;
     for (i = 0; i < NumStatic; i++) {
         FindNumStatic = NumStatic;
         FindIndx = i;

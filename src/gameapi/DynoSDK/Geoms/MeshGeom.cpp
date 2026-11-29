@@ -108,13 +108,12 @@ void MeshGeom::Render() {
 
 // FUNCTION: BIONICLE 0x5b0960
 bool MeshGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
+    VuVec Origin;
     Result.Tofi = R.Length;
     VuMtx *T = Transform;
-    VuVec Origin;
     VuVec RayNorm;
-    VuVec Local;
     Origin = SubFwd(R.Origin, *(VuVec *)&T->m[3][0]);
-    Local = Origin;
+    VuVec Local = Origin;
     NuVecInvMtxRotate((NUVEC *)&RayNorm, (NUVEC *)&R.Normal, (NUMTX *)T);
     NuVecInvMtxRotate((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)Transform);
     for (int t = 0; t < NumTris; t++) {
@@ -126,12 +125,12 @@ bool MeshGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         }
     }
     if (Result.Tofi < R.Length) {
-        VuMtx *M = Transform;
         float x = Result.HitNormal.x;
+        VuMtx *M = Transform;
         float y = Result.HitNormal.y;
         float z = Result.HitNormal.z;
-        Result.HitNormal.z = M->m[0][2] * x + M->m[1][2] * y + M->m[2][2] * z;
         Result.HitNormal.x = M->m[0][0] * x + M->m[1][0] * y + M->m[2][0] * z;
+        Result.HitNormal.z = M->m[0][2] * x + M->m[1][2] * y + M->m[2][2] * z;
         Result.HitNormal.y = M->m[0][1] * x + M->m[1][1] * y + M->m[2][1] * z;
         return true;
     }
@@ -173,11 +172,12 @@ bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 
 // FUNCTION: BIONICLE 0x5b0d20
 bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
-    float MinTofi = -R.Radius;
+    float MinTofi;
+    MinTofi = -R.Radius;
     float InvScale = 1.0f / R.YScale;
     Result.Tofi = R.Length;
-    DynoRay EllipseRay = R;
     int TriIndex = -1;
+    DynoRay EllipseRay = R;
     EllipseRay.Origin.y = EllipseRay.Origin.y * InvScale;
     EllipseRay.Normal.y = EllipseRay.Normal.y * InvScale;
     for (int i = 0, t = 0; t < NumTris; t++, i += 3) {
@@ -186,7 +186,7 @@ bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[i + 2]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[i + 1]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[i]], (NUMTX *)Transform);
-        Tri.Verts[0].y = Tri.Verts[0].y * InvScale;
+        Tri.Verts[0].y = InvScale * Tri.Verts[0].y;
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
         Tri.CalculateNormal();
@@ -199,8 +199,8 @@ bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             }
         }
         if (Hit && TempResult.Tofi > MinTofi && TempResult.Tofi < Result.Tofi) {
-            Result.Tofi = TempResult.Tofi;
             TriIndex = i;
+            Result.Tofi = TempResult.Tofi;
         }
     }
     if (TriIndex != -1) {

@@ -2117,14 +2117,14 @@ int LevelManager::GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos) {
     VuVec *Max;
 
     i = 0;
-    if (NumReflectionBoxes > 0) {
+    if (0 < NumReflectionBoxes) {
         Max = ReflectionAAMax;
         Min = ReflectionAAMin;
         do {
             if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
                 Pos.z > Min[i].z && Pos.z < Max[i].z) {
-                Y = Min[i].y;
                 ReflectionPos = Pos;
+                Y = Min[i].y;
                 ReflectionPos.y = Y - (ReflectionPos.y - Y);
                 return 1;
             }
@@ -5115,9 +5115,7 @@ void LevelManager::RenderPuzzle() {
         VuVec trans;
 
         for (puzz = LEV->LevelControl.PuzzleRef; puzz != NULL;) {
-            if (puzz->Ref == 0) {
-                puzz = puzz->Next;
-            } else {
+            if (puzz->Ref != 0) {
                 for (i = 0; i < 50; i++) {
                     if ((puzz->RoomId < 0 || Game.PortalRoomList[puzz->RoomId] != 0) && (cpuzz = puzz->Child->child[i]) != NULL &&
                         (cpuzz->HiddenByShootable == NULL || cpuzz->HiddenByShootable->Active == 0)) {
@@ -5144,6 +5142,8 @@ void LevelManager::RenderPuzzle() {
                         }
                     }
                 }
+                puzz = puzz->Next;
+            } else {
                 puzz = puzz->Next;
             }
         }
@@ -5234,17 +5234,12 @@ void LevelManager::ProcessContextMovement() {
     CONTEXTMOVEDATA *Area;
     CONTEXTMOVEINIT *Init;
     char *Name;
-    int Completed;
     int Valid;
     int Met;
     int i;
 
     if (NumContextMove != 0) {
-        if (CurrentContextMoveArea != NULL) {
-            if (CurrentContextMoveArea->Active == 0 || InsideSpline(CurrentContextMoveArea->Bounds, &DAT_00652cbc->Pos) == 0) {
-                CurrentContextMoveAreaId = -1;
-            }
-        } else {
+        if (CurrentContextMoveArea == NULL) {
             NextCheck = &ContextMoveData[NextCheckContextMoveAreaId];
             CurrentContextMoveAreaFullyEntered = 0.0f;
             if (NextCheck->Active != 0 && InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
@@ -5253,6 +5248,10 @@ void LevelManager::ProcessContextMovement() {
             NextCheckContextMoveAreaId++;
             if (NextCheckContextMoveAreaId >= NumContextMove) {
                 NextCheckContextMoveAreaId = 0;
+            }
+        } else {
+            if (CurrentContextMoveArea->Active == 0 || InsideSpline(CurrentContextMoveArea->Bounds, &DAT_00652cbc->Pos) == 0) {
+                CurrentContextMoveAreaId = -1;
             }
         }
         if (CurrentContextMoveAreaId == -1) {
@@ -5276,6 +5275,7 @@ void LevelManager::ProcessContextMovement() {
     if (CurrentContextMoveArea == NULL) {
         return;
     }
+    int Completed;
     Completed = 0;
     Valid = 1;
     if (CurrentContextMoveArea->Init->WaitEndMessageName != NULL) {
@@ -5305,7 +5305,7 @@ void LevelManager::ProcessContextMovement() {
         }
         SetAIMessage(AISYS, CurrentContextMoveArea->Init->SetMessageName, (float)CurrentContextMoveArea->Init->SetMessageVal, CurrentContextMoveArea->SetMessage);
     }
-    if (Valid != 0 && CurrentContextMoveArea->TargetHolder != NULL && CurrentContextMoveArea->DisableTargets == 0 && CurrentContextMoveArea->NumTargets > 0) {
+    if (Valid != 0 && CurrentContextMoveArea->TargetHolder != NULL && CurrentContextMoveArea->DisableTargets == 0 && 0 < CurrentContextMoveArea->NumTargets) {
         for (i = 0; i < CurrentContextMoveArea->NumTargets; i++) {
             TheTargetManager->RegisterTarget((TargetInfo *)((char *)CurrentContextMoveArea->TargetHolder + i * 0xc0));
             DrawDebugSphere((VuVec *)((char *)CurrentContextMoveArea->TargetHolder + 0xb0 + i * 0xc0), 1.0f, 0xffffff, 0, 2, 2500.0f);
@@ -5390,10 +5390,10 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
     CritterLocator = 0;
     seg->BossMaskLocIx = -1;
     if (seg->ICut != NULL && seg->ICut->cutscene != NULL) {
-        seg->TargetLocIx = -1;
         locs = seg->ICut->cutscene->locators;
+        seg->TargetLocIx = -1;
         if (locs != NULL) {
-            if (seg->Parent->LevelAccessId != 0) {
+            if (0 != seg->Parent->LevelAccessId) {
                 for (j = 0; j < locs->nlocators; j++) {
                     // STRING: BIONICLE 0x5d3530
                     if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "Boss") != NULL) {
@@ -5410,36 +5410,36 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
                 }
             }
             for (j = 0; j < locs->nlocators; j++) {
-                if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "puzzleTrigger") == NULL) {
+                if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "puzzleTrigger") != NULL) {
+                    *(NUMTX *)&seg->TriggerMtx = locs->locators[j].mtx;
+                    seg->TargetLocIx = (char)j;
+                } else {
                     // STRING: BIONICLE 0x5c9440
-                    if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "aiQuery") == NULL) {
+                    if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "aiQuery") != NULL) {
+                        cutScnControl = theCutSceneManager->FindController(seg->ICut);
+                        if (cutScnControl != NULL) {
+                            *(NUMTX *)&cutScnControl->AIQueryMtx = locs->locators[j].mtx;
+                            cutScnControl->AIQueryLocIx = (short)j;
+                        }
+                    } else {
                         // STRING: BIONICLE 0x5c937c
                         if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "playerLock") == NULL) {
                             // STRING: BIONICLE 0x5c935c
-                            if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "halo") == NULL) {
+                            if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "halo") != NULL) {
+                                Copy3((NUVEC *)&seg->HaloPos, (NUVEC *)&locs->locators[j].mtx._30);
+                            } else {
                                 // STRING: BIONICLE 0x5d3bb8
                                 if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "critter") == NULL) {
                                     continue;
                                 }
                                 CritterLocator = 1;
                                 Copy3((NUVEC *)&seg->CritterPos, (NUVEC *)&locs->locators[j].mtx._30);
-                            } else {
-                                Copy3((NUVEC *)&seg->HaloPos, (NUVEC *)&locs->locators[j].mtx._30);
                             }
                         } else if (seg->NoMagnet == 0) {
                             *(NUMTX *)&seg->MagnetMtx = locs->locators[j].mtx;
                             seg->MagnetLocIx = (char)j;
                         }
-                    } else {
-                        cutScnControl = theCutSceneManager->FindController(seg->ICut);
-                        if (cutScnControl != NULL) {
-                            *(NUMTX *)&cutScnControl->AIQueryMtx = locs->locators[j].mtx;
-                            cutScnControl->AIQueryLocIx = (short)j;
-                        }
                     }
-                } else {
-                    *(NUMTX *)&seg->TriggerMtx = locs->locators[j].mtx;
-                    seg->TargetLocIx = (char)j;
                 }
             }
         }

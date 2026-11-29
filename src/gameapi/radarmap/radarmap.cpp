@@ -63,16 +63,16 @@ static __inline int NearCoord(float a, float b) {
  * centre and radius pulled onto it. */
 // FUNCTION: BIONICLE 0x594210
 void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *segment, float x1, float y1, float x2, float y2) {
+    int within_x;
     NUVEC seg1;
     NUVEC seg2;
     NUVEC radar1;
     NUVEC radar2;
     NUVEC scaled;
     vertex2d mins;
-    vertex2d maxs;
     int i;
+    vertex2d maxs;
     int within_y;
-    int within_x;
     int found;
     int other_point;
     NUVEC point;
@@ -87,7 +87,8 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
     maxs.x = -999999.0f;
     maxs.y = -999999.0f;
     for (i = 0; i < 8; i++) {
-        vertex2d *cp = &circlePoints[i];
+        vertex2d *cp;
+        cp = &circlePoints[i];
 
         if (cp->x < mins.x) {
             mins.x = cp->x;
@@ -115,13 +116,7 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
         if (y2 > cp->y) {
             within_y--;
         }
-        if (!within_x && !within_y) {
-            segment->index[segment->numPoints] = segment->numPoints;
-            other_point = segment->numPoints;
-            segment->coord[other_point].x = cp->x;
-            segment->coord[other_point].y = cp->y;
-            segment->numPoints++;
-        } else {
+        if (!(!within_x && !within_y)) {
             if (within_y == 1 || within_y == -1) {
                 seg2.x = x2 - x1;
                 seg2.z = 0.0f;
@@ -129,8 +124,8 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
                 seg1.z = 0.0f;
                 seg1.x = x1;
                 other_point = (i + 7) % 8;
-                radar1.x = circlePoints[other_point].x;
                 radar1.y = circlePoints[other_point].y;
+                radar1.x = circlePoints[other_point].x;
                 radar2.x = cp->x - radar1.x;
                 radar2.y = cp->y - radar1.y;
                 seg1.y = within_y == 1 ? y2 : y1;
@@ -167,8 +162,8 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
                 seg1.z = 0.0f;
                 seg1.y = y1;
                 other_point = (i + 7) % 8;
-                radar1.x = circlePoints[other_point].x;
                 radar1.y = circlePoints[other_point].y;
+                radar1.x = circlePoints[other_point].x;
                 radar2.x = cp->x - radar1.x;
                 radar2.y = cp->y - radar1.y;
                 seg1.x = within_x == 1 ? x2 : x1;
@@ -198,6 +193,12 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
                     segment->numPoints++;
                 }
             }
+        } else {
+            segment->index[segment->numPoints] = segment->numPoints;
+            other_point = segment->numPoints;
+            segment->coord[other_point].x = cp->x;
+            segment->coord[other_point].y = cp->y;
+            segment->numPoints++;
         }
     }
     found = 0;

@@ -545,16 +545,16 @@ static void xFriction(NUFPAR *fp) {
 
 // FUNCTION: BIONICLE 0x4c5ac0
 static void xAnimEntry(NUFPAR *fp) {
+    int noload;
     char anim_name[64];
     char bsa_name[64];
-    int noload;
     CHARDEF *cd;
 
     if (char_anim_entry_cnt >= maxcharanimentrys) {
         // STRING: BIONICLE 0x5d9c70
         cbError("Too many CHARANIMENTRY's");
     }
-    if (cur_anim_entry != NULL) {
+    if (NULL != cur_anim_entry) {
         // STRING: BIONICLE 0x5d9c58
         cbError("Missing ENDANIMENTRY");
     }
@@ -573,8 +573,8 @@ static void xAnimEntry(NUFPAR *fp) {
     cur_anim_entry->ratecontrol_y = 0;
     cur_anim_entry->ratecontrol_z = 0;
     cur_anim_entry->speedrate_cycle = 0;
-    cur_anim_entry->track_root = 0;
     cur_anim_entry->blend_time = cur_character_default_blend_time;
+    cur_anim_entry->track_root = 0;
     cur_anim_entry->ratecontrol_min = -3.4028235e+38f;
     cur_anim_entry->ratecontrol_max = 3.4028235e+38f;
     cur_anim_entry->speedrate = 0.0f;
@@ -2573,7 +2573,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
         if (cae[0] != NULL) {
             if (cae[0]->anim >= 0) {
                 endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cae[0]->anim].anim);
-                if (endframe <= 0.0f) {
+                if (0.0f >= endframe) {
                     endframe = 1.0f;
                 }
                 if (cae[0]->speedrate != 0.0f) {
@@ -2616,7 +2616,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                     int cnt = i->cur_state.loopcnt;
                     float curtime = i->cur_state.realtime;
                     while (curtime < 0.0f) {
-                        curtime = curtime + (endframe - 1.0f);
+                        curtime += endframe - 1.0f;
                         cnt++;
                     }
                     i->cur_state.realtime = curtime;
@@ -2639,7 +2639,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                         i->next_state.realtime += (speed * i->next_state.rate) / cae[1]->speedrate;
                     }
                 } else {
-                    i->next_state.realtime += time_inc * i->next_state.rate;
+                    i->next_state.realtime += i->next_state.rate * time_inc;
                 }
                 if (cae[1]->loop_frame != -1) {
                     if (i->next_state.realtime > endframe) {
@@ -2729,7 +2729,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                     if (ratescale <= cae[0]->ratecontrol_min) {
                         ratescale = cae[0]->ratecontrol_min;
                     }
-                    if (cae[0]->ratecontrol_max <= ratescale) {
+                    if (ratescale >= cae[0]->ratecontrol_max) {
                         ratescale = cae[0]->ratecontrol_max;
                     }
                     ratescale = ratescale * cae[0]->ratecontrol_scale;
@@ -2753,7 +2753,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                                     cas[0]->realtime = endframe;
                                     cas[0]->loopcnt |= 1;
                                 }
-                            } else if (endframe < cas[0]->realtime) {
+                            } else if (cas[0]->realtime > endframe) {
                                 int cnt = cas[0]->loopcnt;
                                 float curtime = cas[0]->realtime;
                                 float f = endframe - 1.0f;
@@ -2810,7 +2810,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 axis = 1.0f;
             }
             vel[0].z = axis * cas[0]->run_vel.z;
-            if (cae[0]->vel_to <= cas[0]->cycle_time || cas[0]->cycle_time < cae[0]->vel_from) {
+            if (cas[0]->cycle_time >= cae[0]->vel_to || cas[0]->cycle_time < cae[0]->vel_from) {
                 vel[0].z = 0.0f;
                 vel[0].y = 0.0f;
                 vel[0].x = 0.0f;
@@ -2872,13 +2872,13 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                         axis = 1.0f;
                     }
                     cas[1]->realtime += axis * cas[1]->rate * time_inc;
-                } else if (!cae[1]->speedrate_cycle) {
-                    cas[1]->realtime += (speed * cas[1]->rate) / cae[1]->speedrate;
-                } else {
+                } else if (cae[1]->speedrate_cycle) {
                     cas[1]->realtime += ((endframe / cas[1]->rate) * cas[1]->rate * speed) / cae[1]->speedrate;
+                } else {
+                    cas[1]->realtime += (speed * cas[1]->rate) / cae[1]->speedrate;
                 }
                 if (cae[1]->loop_frame == -1) {
-                    if (cas[1]->realtime > endframe) {
+                    if (endframe < cas[1]->realtime) {
                         if (!cae[1]->loop_at_end) {
                             if (cae[1]->hold_at_end) {
                                 cas[1]->realtime = endframe;
@@ -2935,7 +2935,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 axis = 1.0f;
             }
             vel[1].z = axis * cas[1]->run_vel.z;
-            if (cae[1]->vel_to <= cas[1]->cycle_time || cas[1]->cycle_time < cae[1]->vel_from) {
+            if (cas[1]->cycle_time >= cae[1]->vel_to || cas[1]->cycle_time < cae[1]->vel_from) {
                 vel[1].z = 0.0f;
                 vel[1].y = 0.0f;
                 vel[1].x = 0.0f;
@@ -2960,20 +2960,8 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 }
             }
             if (anm[1] != NULL) {
-                if (cas[1]->blend_time > 0.0f) {
-                    i->blend_val = time_inc / cas[1]->blend_time + i->blend_val;
-                } else {
-                    i->blend_val = 1.0f;
-                }
-                if (i->blend_val < 1.0f) {
-                    NuVecLerp(&i->anim_vel, &vel[1], &vel[0], i->blend_val);
-                    i->terr_r = terr_r[1] * i->blend_val + (1.0f - i->blend_val) * terr_r[0];
-                    i->terr_sy = terr_sy[1] * i->blend_val + (1.0f - i->blend_val) * terr_sy[0];
-                    NuVecLerp(&i->terr_off, &terr_off[1], &terr_off[0], i->blend_val);
-                    i->terr_yoff = i->terr_off.y;
-                    NuVecScale(&tmp, &cas[1]->blend_vel, time_inc);
-                    NuVecAdd(&i->anim_vel, &i->anim_vel, &tmp);
-                } else {
+                i->blend_val = cas[1]->blend_time > 0.0f ? time_inc / cas[1]->blend_time + i->blend_val : 1.0f;
+                if (!(i->blend_val < 1.0f)) {
                     i->cur_state = i->next_state;
                     i->anim_vel.x = vel[1].x;
                     i->anim_vel.y = vel[1].y;
@@ -2992,6 +2980,14 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                         charbaseSetAnim(i, i->state_cache, i->flag_cache);
                         i->state_cache = -1;
                     }
+                } else {
+                    NuVecLerp(&i->anim_vel, &vel[1], &vel[0], i->blend_val);
+                    i->terr_r = terr_r[1] * i->blend_val + (1.0f - i->blend_val) * terr_r[0];
+                    i->terr_sy = terr_sy[1] * i->blend_val + (1.0f - i->blend_val) * terr_sy[0];
+                    NuVecLerp(&i->terr_off, &terr_off[1], &terr_off[0], i->blend_val);
+                    i->terr_yoff = i->terr_off.y;
+                    NuVecScale(&tmp, &cas[1]->blend_vel, time_inc);
+                    NuVecAdd(&i->anim_vel, &i->anim_vel, &tmp);
                 }
             }
         }

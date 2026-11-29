@@ -68,8 +68,8 @@ void BallJoint::Render() {
 
 // FUNCTION: BIONICLE 0x5ad2d0
 void BallJoint::AddConstraints(Constraint *C) {
-    VuVec R1;
     VuVec R2;
+    VuVec R1;
     if (Body1) {
         VuMtx &T = Body1->GetTransform();
         R1.z = T.m[0][2] * r1.x + T.m[2][2] * r1.z + T.m[1][2] * r1.y;
@@ -92,9 +92,9 @@ void BallJoint::AddConstraints(Constraint *C) {
     C[0].J1a.Set(0.0f, -R1.z, R1.y);
     C[0].J2l.Set(-1.0f, 0.0f, 0.0f);
     C[0].J2a.Set(0.0f, R2.z, -R2.y);
+    C[0].c = d.x * Erp;
     C[0].Body1 = M1;
     C[0].Body2 = M2;
-    C[0].c = d.x * Erp;
     C[0].Lamda = Lamdas.x;
     C[0].Dependency = 0;
     C[0].hi() = FLT_MAX;
@@ -106,9 +106,9 @@ void BallJoint::AddConstraints(Constraint *C) {
     C[1].J2a.Set(-R2.z, 0.0f, R2.x);
     C[1].Body1 = M1;
     C[1].Body2 = M2;
+    C[1].Dependency = 0;
     C[1].c = d.y * Erp;
     C[1].Lamda = Lamdas.y;
-    C[1].Dependency = 0;
     C[1].hi() = FLT_MAX;
     C[1].lo() = -FLT_MAX;
 
@@ -116,8 +116,8 @@ void BallJoint::AddConstraints(Constraint *C) {
     C[2].J1a.Set(-R1.y, R1.x, 0.0f);
     C[2].J2l.Set(0.0f, 0.0f, -1.0f);
     C[2].J2a.Set(R2.y, -R2.x, 0.0f);
-    C[2].Body1 = M1;
     C[2].Body2 = M2;
+    C[2].Body1 = M1;
     C[2].c = d.z * Erp;
     C[2].Lamda = Lamdas.z;
     C[2].Dependency = 0;

@@ -190,21 +190,21 @@ void ConvexMesh::ComputeNormals() {
 // FUNCTION: BIONICLE 0x5ac1a0
 void ConvexMesh::Render() {
     for (int p = 0; p < NumPolys; p++) {
-        int n = Polys[p].NumPoints;
         int first = Polys[p].IndeciesIndex;
+        int n = Polys[p].NumPoints;
         VuVec Mid;
         Mid.x = 0.0f;
         Mid.y = 0.0f;
         Mid.z = 0.0f;
         for (int i = 0; i < n; i++) {
-            VuVec A;
             VuVec B;
+            VuVec A;
             NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[first + i]], (NUMTX *)Transform);
             NuVecMtxTransform((NUVEC *)&B, (NUVEC *)&Verts[Indeces[first + (i + 1) % n]], (NUMTX *)Transform);
-            VuMtx *T = Transform;
             VuVec N;
-            N.x = Normals[p].x * T->m[0][0] + T->m[1][0] * Normals[p].y + T->m[2][0] * Normals[p].z;
-            N.y = Normals[p].x * T->m[0][1] + T->m[1][1] * Normals[p].y + T->m[2][1] * Normals[p].z;
+            VuMtx *T = Transform;
+            N.y = T->m[1][1] * Normals[p].y + T->m[2][1] * Normals[p].z + Normals[p].x * T->m[0][1];
+            N.x = T->m[0][0] * Normals[p].x + T->m[1][0] * Normals[p].y + T->m[2][0] * Normals[p].z;
             N.z = Normals[p].x * T->m[0][2] + T->m[1][2] * Normals[p].y + T->m[2][2] * Normals[p].z;
             A += ScaleBack(N, GetRadius());
             B += ScaleBack(N, GetRadius());
@@ -297,19 +297,19 @@ bool ConvexMesh::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     float MinTofi = -R.Radius;
     float InvScale = 1.0f / R.YScale;
     Result.Tofi = R.Length;
-    DynoRay EllipseRay = R;
     int TriIndex = -1;
+    DynoRay EllipseRay = R;
     EllipseRay.Origin.y = EllipseRay.Origin.y * InvScale;
     EllipseRay.Normal.y = EllipseRay.Normal.y * InvScale;
     for (int i = 0, t = 0; t < NumTris; t++, i += 3) {
-        DynoTri Tri;
         RayResult TempResult;
+        DynoTri Tri;
         NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[i + 2]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[i + 1]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[i]], (NUMTX *)Transform);
         Tri.Verts[0].y = Tri.Verts[0].y * InvScale;
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
-        Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
+        Tri.Verts[2].y = InvScale * Tri.Verts[2].y;
         Tri.CalculateNormal();
         bool Hit = Tri.SphereCast(EllipseRay, TempResult, Flags);
         if (Flags & RAY_PENDEPTH) {
@@ -320,8 +320,8 @@ bool ConvexMesh::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             }
         }
         if (Hit && TempResult.Tofi > MinTofi && TempResult.Tofi < Result.Tofi) {
-            Result.Tofi = TempResult.Tofi;
             TriIndex = i;
+            Result.Tofi = TempResult.Tofi;
         }
     }
     if (TriIndex != -1) {
@@ -329,7 +329,7 @@ bool ConvexMesh::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[TriIndex]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[TriIndex + 1]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[TriIndex + 2]], (NUMTX *)Transform);
-        Tri.Verts[0].y = Tri.Verts[0].y * InvScale;
+        Tri.Verts[0].y = InvScale * Tri.Verts[0].y;
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
         VuVec Along = ScaleFwd(Result.Tofi, R.Normal);

@@ -1932,6 +1932,7 @@ void VFX_Process(float dt) {
 /* Draws the playing VFX's specials, scaled, rotated and faded as their keys say. */
 // FUNCTION: BIONICLE 0x4d0300
 void VFX_Render(int paused) {
+    _VUVEC pos;
     int i;
     int j;
     int rotated;
@@ -1940,7 +1941,7 @@ void VFX_Render(int paused) {
     float yscale = 1.0f;
     float zscale = 1.0f;
     float xpos = 0.0f;
-    float ypos = 0.0f;
+    float ypos;
     float zpos = 0.0f;
     NUANG xrot = 0;
     NUANG yrot = 0;
@@ -1953,7 +1954,6 @@ void VFX_Render(int paused) {
     NUMTX prod;
     NUMTX scale_m;
     _VUMTX tm0;
-    _VUVEC pos;
     _VUVEC temp;
     float time_passed;
     float time_left;
@@ -1961,6 +1961,7 @@ void VFX_Render(int paused) {
     float fadeout;
     float blend;
     float ang;
+    ypos = 0.0f;
 
     for (i = 0; i < 40; i++) {
         ivfx = &vfx_data->ActiveVFX[i];
@@ -1974,16 +1975,12 @@ void VFX_Render(int paused) {
                     tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]];
                     time_passed = ivfx->time - tkey->time;
                     time_left = tkey->parameter1 + tkey->time - ivfx->time;
-                    if (tkey->fadein > 0.0001f) {
-                        fadein = tkey->fadein;
-                    } else {
+                    if (!(tkey->fadein > 0.0001f)) {
                         fadein = 0.0001f;
-                    }
-                    if (tkey->fadeout > 0.0001f) {
-                        fadeout = tkey->fadeout;
                     } else {
-                        fadeout = 0.0001f;
+                        fadein = tkey->fadein;
                     }
+                    fadeout = tkey->fadeout > 0.0001f ? tkey->fadeout : 0.0001f;
                     blend = time_passed / fadein;
                     if (blend >= 1.0f) {
                         blend = 1.0f;
@@ -2013,7 +2010,7 @@ void VFX_Render(int paused) {
                     VuMtxMult(&prod, &tkey->mtx, &ivfx->mtx);
                     tm0.m = prod;
                     NuMtxCopy(&m, &tm0.m);
-                    if (rotated || scale != 1.0f || xscale != 1.0f || yscale != 1.0f || zscale != 1.0f) {
+                    if (rotated || scale != 1.0f || xscale != 1.0f || yscale != 1.0f || 1.0f != zscale) {
                         pos.x = m._30;
                         pos.y = m._31;
                         pos.z = m._32;
@@ -2022,8 +2019,8 @@ void VFX_Render(int paused) {
                         m._31 = 0.0f;
                         m._30 = 0.0f;
                         NuMtxCopy(&scale_m, &numtx_identity);
-                        scale_m._00 = xscale * scale;
                         scale_m._11 = yscale * scale;
+                        scale_m._00 = xscale * scale;
                         scale_m._22 = zscale * scale;
                         if (xrot != 0) {
                             VuMtxRotateX(&scale_m, xrot);
@@ -2053,8 +2050,8 @@ void VFX_Render(int paused) {
                         m._31 = temp.y + m._31;
                         m._32 = temp.z + m._32;
                     } else {
-                        m._30 = m._30 + xpos;
                         m._31 = m._31 + ypos;
+                        m._30 = m._30 + xpos;
                         m._32 = m._32 + zpos;
                     }
                     if (tkey->flags & VFX_KEY_FLAG_GLASS) {

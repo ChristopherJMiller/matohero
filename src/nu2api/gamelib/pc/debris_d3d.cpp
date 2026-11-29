@@ -64,9 +64,8 @@ extern IDirect3DTexture9 *pc_debris_glass_texture; /* d3dCalls.cpp */
 // FUNCTION: BIONICLE 0x5340b0
 extern "C" void NuRndrFlushPrims(void) {
     ID3DXEffect *fx;
-    UINT npasses;
-    UINT pass;
     int i;
+    UINT pass;
     void *data;
     DEBRISBATCH *batch;
 
@@ -75,7 +74,7 @@ extern "C" void NuRndrFlushPrims(void) {
         debris_nbatches = 0;
         return;
     }
-    if (debris_vb == NULL) {
+    if (NULL == debris_vb) {
         DebrisCreateD3DBuffers();
     }
     fx = pc_effects[1].effect;
@@ -115,6 +114,7 @@ extern "C" void NuRndrFlushPrims(void) {
         // STRING: BIONICLE 0x5dfdf4
         fx->SetTechnique("Textured");
     }
+    UINT npasses;
     fx->Begin(&npasses, 1);
     for (pass = 0; pass < npasses; pass++) {
         fx->BeginPass(pass);
@@ -125,17 +125,17 @@ extern "C" void NuRndrFlushPrims(void) {
                 NuMtlSetRenderStates(&batch->mtl);
                 d3dSetRenderState(0xe, 0);
                 if (shader_model == 0) {
-                    if ((batch->mtl.tid & 0x8000) == 0) {
-                        d3dSetTexture(0, (IDirect3DBaseTexture9 *)NuTexGetD3DTexture(batch->mtl.tid));
-                    } else {
+                    if ((batch->mtl.tid & 0x8000) != 0) {
                         d3dSetTexture(0, (IDirect3DBaseTexture9 *)batch->mtl.anim_textures[batch->mtl.tid & 0x7fff]);
+                    } else {
+                        d3dSetTexture(0, (IDirect3DBaseTexture9 *)NuTexGetD3DTexture(batch->mtl.tid));
                     }
                 } else {
-                    if ((batch->mtl.tid & 0x8000) == 0) {
+                    if ((batch->mtl.tid & 0x8000) != 0) {
+                        fx->SetTexture("textureDiffuse", batch->mtl.anim_textures[batch->mtl.tid & 0x7fff]);
+                    } else {
                         // STRING: BIONICLE 0x5dfde4
                         fx->SetTexture("textureDiffuse", NuTexGetD3DTexture(batch->mtl.tid));
-                    } else {
-                        fx->SetTexture("textureDiffuse", batch->mtl.anim_textures[batch->mtl.tid & 0x7fff]);
                     }
                 }
                 fx->CommitChanges();

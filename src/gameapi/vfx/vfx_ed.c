@@ -1841,8 +1841,8 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
     int matching;
     int testing;
     int best;
-    int cnt;
     int k;
+    int cnt;
     float actualtime;
     VFX_KEY *key;
     float t;
@@ -1884,7 +1884,41 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
         if (timeline_time > timeline_zoom) {
             timeline_zoom = timeline_time;
         }
-        if ((pad->paddata_db & 0x40) == 0 && (pad->paddata_db & 0x4000) == 0) {
+        if (!((pad->paddata_db & 0x40) == 0 && (pad->paddata_db & 0x4000) == 0)) {
+            actualtime = 0.0f;
+            k = FindClosestKey(timeline_time, &actualtime);
+            matching = 0;
+            for (testing = 0; testing < vfx->key_count; testing++) {
+                if (vfx->key[testing].time == actualtime) {
+                    matching++;
+                }
+            }
+            if (actualtime == current_key_time) {
+                key_cycle++;
+            }
+            if (!(key_cycle < matching)) {
+                key_cycle = 0;
+            } else {
+                if (key_cycle < 0) {
+                    key_cycle = (short)(matching - 1);
+                }
+            }
+            cnt = 0;
+            best = k;
+            for (testing = 0; testing < vfx->key_count; testing++) {
+                if (vfx->key[testing].time == actualtime) {
+                    if (cnt == key_cycle) {
+                        best = testing;
+                        break;
+                    }
+                    cnt++;
+                }
+            }
+            editing_key = (short)best;
+            if (best >= 0) {
+                timeline_time = vfx->key[best].time;
+            }
+        } else {
             if ((pad->paddata_db & 0x1000) != 0) {
                 actualtime = 0.0f;
                 k = FindClosestKey(timeline_time, &actualtime);
@@ -1897,12 +1931,12 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
                 if (actualtime == current_key_time) {
                     key_cycle--;
                 }
-                if (key_cycle < matching) {
+                if (!(key_cycle < matching)) {
+                    key_cycle = 0;
+                } else {
                     if (key_cycle < 0) {
                         key_cycle = (short)(matching - 1);
                     }
-                } else {
-                    key_cycle = 0;
                 }
                 cnt = 0;
                 best = k;
@@ -1941,40 +1975,6 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
                     }
                 }
             }
-        } else {
-            actualtime = 0.0f;
-            k = FindClosestKey(timeline_time, &actualtime);
-            matching = 0;
-            for (testing = 0; testing < vfx->key_count; testing++) {
-                if (vfx->key[testing].time == actualtime) {
-                    matching++;
-                }
-            }
-            if (actualtime == current_key_time) {
-                key_cycle++;
-            }
-            if (key_cycle < matching) {
-                if (key_cycle < 0) {
-                    key_cycle = (short)(matching - 1);
-                }
-            } else {
-                key_cycle = 0;
-            }
-            cnt = 0;
-            best = k;
-            for (testing = 0; testing < vfx->key_count; testing++) {
-                if (vfx->key[testing].time == actualtime) {
-                    if (cnt == key_cycle) {
-                        best = testing;
-                        break;
-                    }
-                    cnt++;
-                }
-            }
-            editing_key = (short)best;
-            if (best >= 0) {
-                timeline_time = vfx->key[best].time;
-            }
         }
         if ((pad->paddata & 2) != 0 && timeline_zoom > 0.1f) {
             timeline_zoom = timeline_zoom - timeline_zoom * 0.01f;
@@ -1992,16 +1992,16 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
                 *(_VUVEC *)&key->mtx._30 = vec_origin;
                 VuMtxMulAssign(&key->mtx, 0, &Scale_up.m);
                 *(_VUVEC *)&editing_vfx->key[editing_key].mtx._30 = stored;
-            } else if ((pad->paddata & 0x4000) != 0) {
-                *(_VUVEC *)&key->mtx._30 = vec_origin;
-                VuMtxMulAssign(&key->mtx, 0, &Scale_down.m);
-                *(_VUVEC *)&editing_vfx->key[editing_key].mtx._30 = stored;
-            } else {
+            } else if ((pad->paddata & 0x4000) == 0) {
                 axes[0] = local_VFX_axes_x;
                 axes[1] = v010;
                 axes[2] = local_VFX_axes_z;
                 VuVecSubAssign((_VUVEC *)&key->mtx._30, 0, VuVecScale(&axes[(pad->paddata & 2) != 0 ? 2 : 1], 0, &moved, (float)y_move * 0.0005f));
                 VuVecAddAssign((_VUVEC *)&key->mtx._30, 0, VuVecScale(&axes[0], 0, &moved, (float)x_move * 0.0005f));
+            } else {
+                *(_VUVEC *)&key->mtx._30 = vec_origin;
+                VuMtxMulAssign(&key->mtx, 0, &Scale_down.m);
+                *(_VUVEC *)&editing_vfx->key[editing_key].mtx._30 = stored;
             }
         } else if (tool_mode == 2) {
             stored = *(_VUVEC *)&key->mtx._30;

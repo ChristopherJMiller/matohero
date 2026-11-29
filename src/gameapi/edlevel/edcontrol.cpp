@@ -134,15 +134,15 @@ void cbEdLevelSetBit(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 
 // FUNCTION: BIONICLE 0x4fc880
 static void cbCreateBitFlagList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    EDUIMENU *submenu;
     int mask;
-    int bits;
-    int i;
+    EDUIMENU *submenu;
 
     edBitToggleControl = (EdBitToggleControl *)item->uval;
     // STRING: BIONICLE 0x5dbbf4
     submenu = eduiMenuCreate(menu->x + 10, menu->y + 10, 180, 250, EdLevelFnt, cbEdLevelDestroy, "Bit Control");
+    int i;
     if (submenu) {
+        int bits;
         for (i = 0; edBitToggleControl->BitFlags[i].flagId != -1; i++) {
             mask = 1 << edBitToggleControl->BitFlags[i].flagId;
             edBitToggleControl->pRef->GetMemberData(edBitToggleControl->pObject, EdType_Int, &bits, 0);

@@ -293,8 +293,8 @@ void NuSpecialMtlMap(int nmtls, NUMTL **mtls) {
         nurndr_forced_mtl_table = NULL;
         nuspecial_draw_state &= ~4;
     } else {
-        nurndr_nforced_mtls = nmtls;
         nurndr_forced_mtl_table = mtls;
+        nurndr_nforced_mtls = nmtls;
         nuspecial_draw_state |= 4;
     }
 }

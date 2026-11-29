@@ -6066,6 +6066,7 @@ extern float RadarScale;
 
 // FUNCTION: BIONICLE 0x461f30
 void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
+    float x;
     GUIIcon *current_blob;
     NUCOLOUR32 col;
     RadarBlip *blip;
@@ -6078,7 +6079,6 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
     float rotAngle;
     float x_orig;
     float y_orig;
-    float x;
     float progress_pulsate;
     float blipAnim;
     float rad;
@@ -6089,7 +6089,7 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
     if (theGuiMaker != NULL && theRadar != NULL && caller != NULL && DAT_00652cbc != NULL) {
         theRadar->radarMap.Draw(
             NULL, theGuiMaker->PhysToVirtualRatioWidth * caller->w * RadarSizeX * 0.5f - 70.0f,
-            (caller->parent->x * theGuiMaker->PhysToVirtualRatioWidth + theGuiMaker->physicalDisplay.x) * RadarPosX + 35.0f,
+            (theGuiMaker->PhysToVirtualRatioWidth * caller->parent->x + theGuiMaker->physicalDisplay.x) * RadarPosX + 35.0f,
             (caller->parent->y * theGuiMaker->PhysToVirtualRatioHeight + theGuiMaker->physicalDisplay.y) * RadarPosY + 35.0f,
             (theGuiMaker->PhysToVirtualRatioHeight / theGuiMaker->PhysToVirtualRatioWidth) * RadarAspect, 1.3f);
         progress_pulsate = 0.0f;
@@ -6120,7 +6120,7 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
                 target_pos.z = w / x * target_pos.z;
                 blipAnim = RadarFadeEnd - w;
                 x = x - w;
-                if (x != 0.0f && 0.0f != blipAnim) {
+                if (0.0f != x && 0.0f != blipAnim) {
                     result = x / blipAnim;
                 } else {
                     result = 0.0f;
@@ -6162,13 +6162,13 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
                 break;
             case 3:
                 col = RadarColours[blip->colour];
-                if (DAT_00652cbc->CharacterDeathTime[blip->colour] != 0.0f) {
-                    current_blob = Icon_radar_blob_hollow;
-                } else {
+                if (DAT_00652cbc->CharacterDeathTime[blip->colour] == 0.0f) {
                     current_blob = Icon_radar_blob_filled;
                     if (blip->critical) {
                         current_blob = Icon_radar_blob_arrow;
                     }
+                } else {
+                    current_blob = Icon_radar_blob_hollow;
                 }
                 if (theRadar->mask_required == blip->colour) {
                     rad = RadarBlipSize;

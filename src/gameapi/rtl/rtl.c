@@ -1215,12 +1215,26 @@ static void rtlApplyModifiers(RTL *rtl) {
     black.r = 0.0f;
     black.g = 0.0f;
     black.b = 0.0f;
-    if (rtl->owner_array != NULL && rtl->next_id != -1) {
-        rtl->hicol = black;
-        rtl->locol = black;
-        v = &rtl->dir;
-        v->x = v->y = v->z = 0.0f;
-        r = &rtl->owner_array[rtl->next_id];
+    if (!(NULL != rtl->owner_array && rtl->next_id != -1)) {
+        return;
+    }
+    rtl->locol = black;
+    rtl->hicol = black;
+    v = &rtl->dir;
+    v->x = v->y = v->z = 0.0f;
+    r = &rtl->owner_array[rtl->next_id];
+    rmod = modifiers[r->modifier_id];
+    rtl->hicol.r += rmod * r->hicol.r;
+    rtl->hicol.g += rmod * r->hicol.g;
+    rtl->hicol.b += r->hicol.b * rmod;
+    rtl->locol.r += rmod * r->locol.r;
+    rtl->locol.g += rmod * r->locol.g;
+    rtl->locol.b += rmod * r->locol.b;
+    v->x += rmod * r->dir.x;
+    v->y += rmod * r->dir.y;
+    v->z += rmod * r->dir.z;
+    while (r->next_id != -1) {
+        r = &rtl->owner_array[r->next_id];
         rmod = modifiers[r->modifier_id];
         rtl->hicol.r += rmod * r->hicol.r;
         rtl->hicol.g += rmod * r->hicol.g;
@@ -1231,21 +1245,9 @@ static void rtlApplyModifiers(RTL *rtl) {
         v->x += rmod * r->dir.x;
         v->y += rmod * r->dir.y;
         v->z += rmod * r->dir.z;
-        while (r->next_id != -1) {
-            r = &rtl->owner_array[r->next_id];
-            rmod = modifiers[r->modifier_id];
-            rtl->hicol.r += rmod * r->hicol.r;
-            rtl->hicol.g += rmod * r->hicol.g;
-            rtl->hicol.b += rmod * r->hicol.b;
-            rtl->locol.r += rmod * r->locol.r;
-            rtl->locol.g += rmod * r->locol.g;
-            rtl->locol.b += rmod * r->locol.b;
-            v->x += rmod * r->dir.x;
-            v->y += rmod * r->dir.y;
-            v->z += rmod * r->dir.z;
-        }
-        NuVecNorm(v, v);
     }
+    NuVecNorm(v, v);
+    
 }
 
 /* Steps one light's flicker or blend by frametime, setting its current colour (and
@@ -3985,7 +3987,7 @@ static void edrtlDrawLight(int n) {
     default:
         return;
     }
-    if (curr_set->rtls[n].r < curr_set->rtls[n].fr) {
+    if (curr_set->rtls[n].fr > curr_set->rtls[n].r) {
         RndrOSphere(&curr_set->rtls[n].pos, curr_set->rtls[n].fr, col, numsegs, mtls[rtl_zoff != 0]);
     }
     if (&curr_set->rtls[n] == curr_rtl) {
@@ -4358,8 +4360,8 @@ void edrtlRender(void) {
     if (rtl_near_clip_at_cursor) {
         usr_cam->nearclip = NuVecDist(&pcpos, (NUVEC *)&usr_cam->mtx._30, NULL) - 1.0f;
     } else {
-        usr_cam->nearclip = game_nearclip;
         usr_cam->farclip = game_farclip;
+        usr_cam->nearclip = game_nearclip;
     }
     edcamSet();
     if (edrtl_mode == 0) {

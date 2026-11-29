@@ -756,11 +756,11 @@ void DynoScene::AddAgent(Agent *A) {
                 }
             } else if (IslandA == IslandB) {
                 IslandA->AddAgent(A);
-            } else if (!IslandB) {
-                IslandA->AddBody(BodyB);
+            } else if (IslandB) {
+                IslandA->MergeIsland(IslandB, this);
                 IslandA->AddAgent(A);
             } else {
-                IslandA->MergeIsland(IslandB, this);
+                IslandA->AddBody(BodyB);
                 IslandA->AddAgent(A);
             }
         }

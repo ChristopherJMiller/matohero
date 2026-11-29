@@ -1253,8 +1253,8 @@ NUMTX *NuCameraGetViewMtxPC(NUMTX *mtx) {
  * VU0 array transform; name ours). */
 // FUNCTION: BIONICLE 0x53d6c0
 void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
-    int i = 0;
     unsigned int blocks;
+    int i = 0;
 
     if (n >= 4) {
         blocks = ((unsigned int)(n - 4) >> 2) + 1;
@@ -1281,9 +1281,9 @@ void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
         n -= i;
         do {
             n--;
-            dst[0] = src[1] * m[4] + m[8] * src[2] + src[0] * m[0] + m[0xc];
             dst[1] = m[5] * src[1] + m[9] * src[2] + src[0] * m[1] + m[0xd];
             dst[2] = m[6] * src[1] + m[10] * src[2] + src[0] * m[2] + m[0xe];
+            dst[0] = src[1] * m[4] + m[8] * src[2] + src[0] * m[0] + m[0xc];
             src += 3;
             dst += 3;
         } while (n != 0);

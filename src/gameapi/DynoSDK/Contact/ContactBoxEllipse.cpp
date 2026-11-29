@@ -35,10 +35,11 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
         VuVec S;
         VuVec s;
         S.x = Ellipse->Position().x;
-        S.y = t * Offset + Ellipse->Position().y;
+        S.y = Offset * t + Ellipse->Position().y;
         S.z = Ellipse->Position().z;
         S.w = Ellipse->Position().w;
-        VuVec D = SubFwd(S, Box->Position());
+        VuVec D;
+        D = SubFwd(S, Box->Position());
         s = D;
         NuVecInvMtxRotate((NUVEC *)&s, (NUVEC *)&D, (NUMTX *)Box->Transform);
         if (s.x <= -B->Extents.x) {
@@ -60,15 +61,17 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
         if (Depth < E->SqrRadius) {
             Depth = sqrtf(Depth);
             VuVec Norm;
-            float inv = -1.0f / Depth;
+            float inv;
+            inv = -1.0f / Depth;
             Norm.x = D.x * inv;
-            Norm.y = D.y * inv;
-            Norm.z = D.z * inv;
+            Norm.y = inv * D.y;
+            Norm.z = inv * D.z;
             VuVec Point;
             Point.x = S.x - D.x;
             Point.y = S.y - D.y;
             Point.z = S.z - D.z;
-            void *mem = Memory::Alloc(sizeof(ContactPoint2));
+            void *mem;
+            mem = Memory::Alloc(sizeof(ContactPoint2));
             if (mem) {
                 ContactPoint2 *Cp = (ContactPoint2 *)mem;
                 InitContact(Cp, Point, Norm, E->Radius - Depth, 1, Box->MyMaterial, Ellipse->MyMaterial);
@@ -76,6 +79,6 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
                 Manifold = Cp;
             }
         }
-    } while (1.0f <= E->YScale && (t = t + 1.0f, t < 2.0f));
+    } while (1.0f <= E->YScale && (t = t + 1.0f, 2.0f > t));
     return Manifold;
 }

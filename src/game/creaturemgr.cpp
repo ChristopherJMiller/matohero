@@ -233,11 +233,15 @@ void CreatureManager::ProcessLocatorLOS() {
         if (m_LOSLocatorIx >= lgsys->groups[m_LOSLocatorGroup].nlocators) {
             m_LOSLocatorIx = 0;
         }
-        cr0 = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+        if (DAT_00652cbc != NULL) {
+            cr0 = (Creature *)((char *)DAT_00652cbc + 0x10);
+        } else {
+            cr0 = NULL;
+        }
         if (num_checks != 0) {
             do {
-                loc = (LOSLOCATOR *)lgsys->groups[m_LOSLocatorGroup].locators[m_LOSLocatorIx];
                 lg = &lgsys->groups[m_LOSLocatorGroup];
+                loc = (LOSLOCATOR *)lgsys->groups[m_LOSLocatorGroup].locators[m_LOSLocatorIx];
                 if (loc != NULL) {
                     *(NUVEC *)&p = loc->pos;
                     VuVec r = SubRaised(p, cr0->GetPos());

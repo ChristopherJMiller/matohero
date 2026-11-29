@@ -1455,17 +1455,17 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
     }
     if (pad->paddata & 4) {
         rep_timer--;
-        if (rep_timer < 0) {
+        if (0 > rep_timer) {
             rep_timer = 0;
         } else if (rep_timer != 0 && !(pad->paddata_db & 4)) {
             return 0;
         }
         scale = dynascale * s->granularity;
         s->actval = MAX(s->start, s->actval - scale);
-        if (s->actval <= 0.0f) {
-            s->actval = s->actval - scale / 2.0;
-        } else {
+        if (!(s->actval <= 0.0f)) {
             s->actval = scale / 2.0 + s->actval;
+        } else {
+            s->actval = s->actval - scale / 2.0;
         }
         scale = (float)(int)(s->actval / scale);
         scale = scale * dynascale * s->granularity;
@@ -1480,10 +1480,10 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         v = s->rng + s->start;
         scale = dynascale * s->granularity;
         s->actval = MIN(v, scale + s->actval);
-        if (s->actval <= 0.0f) {
-            s->actval = s->actval - scale / 2.0;
-        } else {
+        if (!(s->actval <= 0.0f)) {
             s->actval = scale / 2.0 + s->actval;
+        } else {
+            s->actval = s->actval - scale / 2.0;
         }
         scale = (float)(int)(s->actval / scale);
         scale = scale * dynascale * s->granularity;
@@ -1496,26 +1496,26 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
                 accel = accel * 1.05;
                 v = s->val - (float)pad->l2_alg * frametime / slider_acceleration * accel;
             } else {
-                accel = 1.6276043e-07f;
                 v = s->val - (float)pad->l2_alg * frametime / slider_acceleration * 1.6276043e-05f;
+                accel = 1.6276043e-07f;
             }
             v = MAX(0.0f, v);
-        } else if (pad->r2_alg) {
+        } else if (!pad->r2_alg) {
+            accel = 1.6276043e-07f;
+            return 0;
+        } else {
             if (pad->paddata & 0x20) {
-                accel = accel * 1.05;
+                accel = 1.05 * accel;
                 v = (float)pad->r2_alg * frametime / slider_acceleration * accel + s->val;
             } else {
                 accel = 1.6276043e-07f;
                 v = (float)pad->r2_alg * frametime / slider_acceleration * 1.6276043e-05f + s->val;
             }
             v = MIN(1.0f, v);
-        } else {
-            accel = 1.6276043e-07f;
-            return 0;
         }
         s->val = v;
         s->timer = 60;
-        s->actval = s->rng * s->val + s->start;
+        s->actval = s->val * s->rng + s->start;
         if (s->OnChange) {
             s->OnChange(m, item, pad->paddata);
         }
@@ -1700,8 +1700,8 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
     int up_pressed;
     int down_pressed;
     int top_pressed;
-    int bot_pressed;
     int page_up_pressed;
+    int bot_pressed;
     int page_down_pressed;
     int process_rv;
     EDUIITEM *i;
@@ -1735,10 +1735,10 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
             }
         }
         up_pressed = 0;
-        down_pressed = 0;
         top_pressed = 0;
-        bot_pressed = 0;
         page_up_pressed = 0;
+        down_pressed = 0;
+        bot_pressed = 0;
         page_down_pressed = 0;
         if (pad->paddata_db & 0x1000) {
             up_pressed = 1;
@@ -1752,12 +1752,12 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
             }
         }
         if ((pad->paddata & 0x8000) && !m->locked) {
-            step = frametime * 1500.0f;
+            step = 1500.0f * frametime;
             step = MAX(1.0f, step);
             m->x = (int)((float)m->x - step);
         }
         if ((pad->paddata & 0x2000) && !m->locked) {
-            step = frametime * 1500.0f;
+            step = 1500.0f * frametime;
             step = MAX(1.0f, step);
             m->x = (int)((float)m->x + step);
         }
@@ -1841,7 +1841,7 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
                     icnt++;
                 }
                 m->top = m->curr;
-                if (icnt != 0) {
+                if (0 != icnt) {
                     while (m->top->prev) {
                         icnt--;
                         m->top = m->top->prev;

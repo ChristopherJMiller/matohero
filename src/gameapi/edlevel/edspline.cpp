@@ -878,8 +878,8 @@ void SplineEditor::GenBezierPoints(int ix) {
     dist = 0.0f;
     b = 1;
     for (kx = 1; kx < spline->numKnots; kx++) {
-        pnts[b][0] = Splines[ix].knots[kx].cp[0];
         pnts[b][1] = Splines[ix].knots[kx].cp[1];
+        pnts[b][0] = Splines[ix].knots[kx].cp[0];
         pnts[b][2] = Splines[ix].knots[kx].cp[2];
         b ^= 1;
         len = BezierLineLength(&pnts[b][0], &pnts[b][2], &pnts[b ^ 1][0],
@@ -900,7 +900,7 @@ void SplineEditor::GenBezierPoints(int ix) {
                 dist += spline->step;
             } while (dist < len);
         }
-        dist -= len;
+        dist = dist - len;
         if (spline->numPnts >= 256) {
             return;
         }
@@ -908,10 +908,9 @@ void SplineEditor::GenBezierPoints(int ix) {
             return;
         }
     }
-    if (full) {
-        return;
+    if (!full) {
+        numPnts = px;
     }
-    numPnts = px;
 }
 
 // FUNCTION: BIONICLE 0x52c370
@@ -952,8 +951,8 @@ void SplineEditor::GenLinearPoints(int ix) {
 
 // FUNCTION: BIONICLE 0x529f60
 void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NUMTL *mtl, NUCOLOUR32 col) {
-    NUVTX_TC1 vtx[2];
     VuVec eye;
+    NUVTX_TC1 vtx[2];
     VuVec pnts[6];
     VuVec &a = pnts[0];
     VuVec &b = pnts[1];
@@ -984,19 +983,19 @@ void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NU
         a = (*c1 + *c2) * 0.5f;
         b = (*p1 + *c1) * 0.5f;
         c = (*p2 + *c2) * 0.5f;
-        ab = (b + a) * 0.5f;
         bc = (c + a) * 0.5f;
+        ab = (b + a) * 0.5f;
         abc = (ab + bc) * 0.5f;
         DrawBezierLine(p1, &b, &abc, &ab, mtl, col);
         DrawBezierLine(&abc, &bc, p2, &c, mtl, col);
         BezierDrawDepth--;
         return;
     }
-    vtx[0].pnt.x = p1->x;
     vtx[0].pnt.y = p1->y;
+    vtx[0].pnt.x = p1->x;
     vtx[0].pnt.z = p1->z;
-    vtx[1].pnt.x = p2->x;
     vtx[1].pnt.y = p2->y;
+    vtx[1].pnt.x = p2->x;
     vtx[1].pnt.z = p2->z;
     vtx[0].diffuse = col;
     vtx[1].diffuse = col;

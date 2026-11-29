@@ -3223,9 +3223,9 @@ void Creature::GenerateLegoParts() {
     InitPickups.ImpScaleYMin = 3.0f;
     InitPickups.ImpScaleYMax = 5.0f;
     InitPickups.NumRandomLego = RandomInt(cdata->MinLegoPickups, cdata->MaxLegoPickups);
+    InitPickups.BaseTime = DAT_00604a74;
     InitPickups.Radius = ((TargetInfo *)Target)->Radius;
     InitPickups.RadiusYScale = ((TargetInfo *)Target)->RadiusYScale;
-    InitPickups.BaseTime = DAT_00604a74;
     InitPickups.InstantCollect = cdata->InstantCollect;
     if (PickupLocator != NULL) {
         NuMtxCopyInline((NUMTX *)&PickupMtx, &numtx_identity);

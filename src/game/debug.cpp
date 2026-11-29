@@ -546,8 +546,8 @@ void DrawDebugDraw() {
             break;
         case DEBTYPE_CIRCLE: {
             float DrawDistSqr = ((DEBCROSS *)Draw)->DrawDistSqr;
-            int Colour = ((DEBCROSS *)Draw)->Colour;
             int View = ((DEBCROSS *)Draw)->View;
+            int Colour = ((DEBCROSS *)Draw)->Colour;
 
             if (GameDebug.DrawEnabled != 0) {
                 VuVec p0;
@@ -570,8 +570,8 @@ void DrawDebugDraw() {
             break;
         }
         case DEBTYPE_SEGMENT: {
-            int Colour = ((DEBSEGMENT *)Draw)->Colour;
             float DrawDistSqr = ((DEBSEGMENT *)Draw)->DrawDistSqr;
+            int Colour = ((DEBSEGMENT *)Draw)->Colour;
             int View = ((DEBSEGMENT *)Draw)->View;
             int Ang = ((DEBSEGMENT *)Draw)->Ang;
             int Ay = ((DEBSEGMENT *)Draw)->Ay;
