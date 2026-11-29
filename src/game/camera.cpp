@@ -202,6 +202,22 @@ void BaseCamera::Process(gamepad_s *GPad, NUPAD **Pad) {
     MtxLastFrame = NuCam->mtx;
 }
 
+/* VuVec::Magnitude expanded in place (SSE inline assembly on PC). */
+#define VU_MAGNITUDE(vec, result) \
+    { \
+        VuVec *vp_ = &(vec); \
+        __asm mov eax, vp_ \
+        __asm movaps xmm0, [eax] \
+        __asm mulps xmm0, xmm0 \
+        __asm movaps xmm1, xmm0 \
+        __asm shufps xmm1, xmm1, 0x55 \
+        __asm addss xmm0, xmm1 \
+        __asm movhlps xmm1, xmm0 \
+        __asm addss xmm0, xmm1 \
+        __asm sqrtss xmm0, xmm0 \
+        __asm movss result, xmm0 \
+    }
+
 // FUNCTION: BIONICLE 0x402c50
 void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &TempDir, float &CamDist, float ZoomExtraScale, float CamDistScale, VuVec *BaseShoulderPos) {
     VuVec TempA;
@@ -210,6 +226,9 @@ void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &T
     float ax;
     float ay;
     float az;
+    float fMag;
+    float rx;
+    float ry;
 
     if (BaseShoulderPos != NULL) {
         VuVecTween(&TempA, BaseShoulderPos, &SHOULDERCAMOFFA2, ZoomExtraScale);
@@ -221,26 +240,32 @@ void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &T
     ay = DAT_00605974 * TempA.y;
     az = DAT_00605974 * TempA.z;
     TempB.x = TempB.x * DAT_00605974;
-    TempB.y = TempB.y * DAT_00605974;
-    TempB.z = TempB.z * DAT_00605974;
-    VuVec R;
-    R.x = az * Mtx.m[2][0] + ax * Mtx.m[0][0] + ay * Mtx.m[1][0];
-    R.y = az * Mtx.m[2][1] + ax * Mtx.m[0][1] + ay * Mtx.m[1][1];
-    R.z = ax * Mtx.m[0][2] + ay * Mtx.m[1][2] + az * Mtx.m[2][2];
-    TempA = R;
-    VuVec R2;
-    R2.x = TempB.x * Mtx.m[0][0] + TempB.y * Mtx.m[1][0] + TempB.z * Mtx.m[2][0];
-    R2.y = TempB.x * Mtx.m[0][1] + TempB.y * Mtx.m[1][1] + TempB.z * Mtx.m[2][1];
-    R2.z = TempB.x * Mtx.m[0][2] + TempB.y * Mtx.m[1][2] + TempB.z * Mtx.m[2][2];
-    TempB = R2;
-    Start.x = TempA.x + Mtx.m[3][0];
-    Start.y = TempA.y + Mtx.m[3][1];
+    TempB.y = DAT_00605974 * TempB.y;
+    TempB.z = DAT_00605974 * TempB.z;
+    {
+        rx = az * Mtx.m[2][0] + ax * Mtx.m[0][0] + ay * Mtx.m[1][0];
+        ry = az * Mtx.m[2][1] + ax * Mtx.m[0][1] + ay * Mtx.m[1][1];
+        TempA.x = rx;
+        TempA.y = ry;
+        TempA.z = ax * Mtx.m[0][2] + ay * Mtx.m[1][2] + az * Mtx.m[2][2];
+    }
+    {
+        float bx = TempB.x * Mtx.m[0][0] + TempB.y * Mtx.m[1][0] + TempB.z * Mtx.m[2][0];
+        float by = TempB.x * Mtx.m[0][1] + TempB.y * Mtx.m[1][1] + TempB.z * Mtx.m[2][1];
+        float bz = TempB.x * Mtx.m[0][2] + TempB.y * Mtx.m[1][2] + TempB.z * Mtx.m[2][2];
+        TempB.x = bx;
+        TempB.y = by;
+        TempB.z = bz;
+    }
+    Start.x = rx + Mtx.m[3][0];
+    Start.y = ry + Mtx.m[3][1];
     Start.z = TempA.z + Mtx.m[3][2];
-    TempDir.x = TempB.x - TempA.x;
-    TempDir.y = TempB.y - TempA.y;
+    TempDir.x = TempB.x - rx;
+    TempDir.y = TempB.y - ry;
     TempDir.z = TempB.z - TempA.z;
-    CamDist = TempDir.Magnitude();
-    float s = 1.0f / CamDist;
+    VU_MAGNITUDE(TempDir, fMag)
+    CamDist = fMag;
+    float s = 1.0f / fMag;
     TempDir.x = s * TempDir.x;
     TempDir.y = s * TempDir.y;
     TempDir.z = s * TempDir.z;

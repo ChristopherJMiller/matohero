@@ -1572,13 +1572,21 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
 
     num_nearby_types = 0;
     {
-        VuVec vPos = DAT_00652cbc->Pos;
+        VuVec *P = &DAT_00652cbc->Pos;
+        VuVec vPos;
+        vPos.x = P->x;
+        vPos.y = P->y;
+        vPos.z = P->z;
         range_min.x = vPos.x - creature_sfx_range;
         range_min.z = vPos.z - creature_sfx_range;
         range_min.y = vPos.y - creature_sfx_range;
     }
     {
-        VuVec vPos = DAT_00652cbc->Pos;
+        VuVec *P = &DAT_00652cbc->Pos;
+        VuVec vPos;
+        vPos.x = P->x;
+        vPos.y = P->y;
+        vPos.z = P->z;
         range_max.x = creature_sfx_range + vPos.x;
         range_max.z = creature_sfx_range + vPos.z;
         range_max.y = creature_sfx_range + vPos.y;
@@ -1589,11 +1597,16 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
         if (p->x > range_min.x && p->x < range_max.x && p->y > range_min.y && p->y < range_max.y && p->z > range_min.z &&
             p->z < range_max.z) {
             for (t = 0; t < num_nearby_types; t++) {
-                if (nearby_types[t] == cr->cdata->CharDef) {
+                if (cr != NULL && nearby_types[t] == cr->cdata->CharDef) {
+                    cr = cr->next;
+                    t = -1;
                     break;
                 }
             }
-            if (t >= num_nearby_types) {
+            if (cr == NULL) {
+                break;
+            }
+            if (t >= 0) {
                 nearby_types[num_nearby_types++] = cr->cdata->CharDef;
             }
         }
@@ -1603,8 +1616,12 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
             aicreat = &aisys->creatures[i];
             cinfo = &m_CreatureInfo[i];
             if (aicreat->aitype != 0xff && cinfo->Dead == 0 && cinfo->cr == NULL) {
-                if (aicreat->pos.x > range_min.x && aicreat->pos.x < range_max.x && aicreat->pos.y > range_min.y &&
-                    aicreat->pos.y < range_max.y && aicreat->pos.z > range_min.z && aicreat->pos.z < range_max.z &&
+                VuVec vPos;
+                vPos.x = aicreat->pos.x;
+                vPos.y = aicreat->pos.y;
+                vPos.z = aicreat->pos.z;
+                if (vPos.x > range_min.x && vPos.x < range_max.x && vPos.y > range_min.y &&
+                    vPos.y < range_max.y && vPos.z > range_min.z && vPos.z < range_max.z &&
                     aicreat->aitype >= 0 && (cdata = CData.m_CData[aicreat->aitype]) != NULL) {
                     for (t = 0; t < num_nearby_types; t++) {
                         if (nearby_types[t] == cdata->CharDef) {
