@@ -200,7 +200,13 @@ lever.
    saturated), 75-85% 15 in 102, 60-75% 14 in 54 (three exact), 45-60% 11 in 29. The lower bands
    give the search more to move; batch 8 (30-45%, 64) took batch 3's slot. Apply with
    `tools/permapply.py WORKSPACE --apply` (it skips functions changed here since the batch
-   started), then build, reccmp, regress and check STRING markers.
+   started), then build, reccmp, regress and check STRING markers. **2026-11-29:** overnight the search made 8
+   functions exact and raised about 200 (5880 to 5888); by band, 60-75% gave 87 gains in 193,
+   second passes much less (10 in 63 at 75%+). Hand passes on the functions it lifted to
+   85-94%: `PCStencilBuild` effective (one shared `inactive:` block reached by `goto`), the
+   `EllipseCast` twins 89% to 91% (a logic difference: the nearer-hit test is `<=`),
+   `InterpretPad`'s debug-run flag reads `GameDebug.Enabled`, not `DisableRenderThings` (a logic
+   fix), `xCutscene`, `FindNearbyObject`, `FindContextMovement` raised.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 

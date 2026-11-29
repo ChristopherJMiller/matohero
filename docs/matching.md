@@ -260,6 +260,16 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **One shared `x = 0; continue;` block that two tests jump to is `goto label;` from the first
+  test, with the label inside the second test's block** (`PCStencilBuild` to effective).
+  **`a.AddFwd(b)` against `b.AddFwd(a)` decides which operand the x87 add loads first**
+  (`EllipseCast` +1.4). **A linked-list append the original does as `tail = x; if (head == 0)
+  head = x; count++` (the `inc [mem]` form) puts the tail store first** (`xCutscene`). **A size
+  expression used twice (a pointer bump and a `memset`) is one local in the original**
+  (`FindContextMovement`). **Check a debug-flag field's offset in the diff, not its name**
+  (`InterpretPad` read `+0x6c` where the original reads `GameDebug.Enabled` at `+8`).
+  **A smoke-route wait must count a function whose caller is still unhooked: once its caller
+  matches, a callee is called inside our DLL and the trace never rises** (`ProcessShelfMove`).
 - **An index the original keeps in a register across uses is incremented once and reused
   (`MaxIndex++; .. i <= MaxIndex; j = MaxIndex + 1`), not recomputed as `MaxIndex + 1`,
   `MaxIndex + 2`** (`EndPointList::AddInterval` to exact). **A loop over a list local uses a
