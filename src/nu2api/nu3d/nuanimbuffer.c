@@ -379,14 +379,10 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
     int cindex;
     NUVEC inv_scale;
 
-    if (anim_buff2 != NULL) {
-        anim_buff = anim_buff2;
-    } else {
-        anim_buff = globalbuffer;
-    }
+    anim_buff = anim_buff2 != NULL ? anim_buff2 : globalbuffer;
     if (NULL != AnimBuffEvalData && AnimBuffEvalJoint != NULL) {
         memset(cb_data_array, 0, hgobj->num_joints * sizeof(void *));
-        for (i = 0; AnimBuffEvalData[i] != NULL; i++) {
+        for (i = 0; NULL != AnimBuffEvalData[i]; i++) {
             cindex = AnimBuffEvalJoint[i];
             if (0 <= cindex && cindex < hgobj->num_joint_ixs) {
                 cindex = hgobj->joint_ixs[cindex];
@@ -456,8 +452,8 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
             t.y = ajoint->t.y;
             t.z = ajoint->t.z;
             trans1.x = t.x;
-            trans1.y = t.y;
             trans1.z = -t.z;
+            trans1.y = t.y;
             NuMtxTranslate(WT, &t);
         }
         WT->_02 = -WT->_02;

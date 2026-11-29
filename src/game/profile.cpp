@@ -843,17 +843,17 @@ static __inline int CalcGetLocked(Profile *p, int Indx, int Y, int X) {
 
 // FUNCTION: BIONICLE 0x49c940
 void Profile::CalcGameCompletion() {
-    float progress;
     int is_100_pct;
     int i;
     int j;
     int k;
-    LOCKITEM *lock;
     float lvlscore;
     char lc;
 
+    float progress;
     progress = 0.0f;
     is_100_pct = 1;
+    LOCKITEM *lock;
     if (Game.GenFlags[0xac] != 0) {
         Game.GenFlags[0xac] = 0;
         for (i = 1; i <= 25; i++) {
@@ -917,13 +917,13 @@ void Profile::CalcGameCompletion() {
             }
         }
     }
-    for (i = 0; i < 10; i++) {
+    for (i = 0; 10 > i; i++) {
         for (j = 0; j < 10; j++) {
             progress += (float)(CalcGetLocked(&TheProfile, 0, i, j) == 0) * 0.15f;
         }
     }
     for (i = 0; i < 7; i++) {
-        for (j = 0; j < 6; j++) {
+        for (j = 0; 6 > j; j++) {
             if (CalcGetLocked(&TheProfile, 2, i, j) != 0) {
                 is_100_pct = 0;
             }
@@ -943,7 +943,7 @@ void Profile::CalcGameCompletion() {
     if (TheProfile.PirakaUnlocked[6] == 0) {
         is_100_pct = 0;
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; 6 > i; i++) {
         if (TheProfile.ToaAbilityLevel[i] < 10 || TheProfile.ToaStrengthLevel[i] < 10 || TheProfile.ToaWeaponLevel[i] < 10) {
             is_100_pct = 0;
         }
@@ -955,7 +955,7 @@ void Profile::CalcGameCompletion() {
     for (i = 0; 6 > i; i++) {
         progress += (float)((char)(TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6]) | (Game.GenFlags[5] != 0)) * 0.2857143f;
     }
-    progress += (float)TheProfile.PirakaUnlocked[6] * 0.2857143f;
+    progress = progress + (float)TheProfile.PirakaUnlocked[6] * 0.2857143f;
     if (0 < NumCheats) {
         for (i = 0; i < NumCheats; i++) {
             progress = progress + (float)TheProfile.GoodieLocks[1][i] * (6.0f / (float)NumCheats);
@@ -964,11 +964,7 @@ void Profile::CalcGameCompletion() {
             }
         }
     }
-    if (is_100_pct != 0) {
-        GameCompletion = 100.0f;
-    } else {
-        GameCompletion = progress;
-    }
+    GameCompletion = is_100_pct != 0 ? 100.0f : progress;
 }
 
 // FUNCTION: BIONICLE 0x49d680

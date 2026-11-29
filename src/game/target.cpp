@@ -991,17 +991,14 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                 HitId = Target;
             }
         } else {
-            Rel.x = Start.x - Target->Mtx->m[3][0];
             Rel.y = Start.y - Target->Mtx->m[3][1];
+            Rel.x = Start.x - Target->Mtx->m[3][0];
             Rel.z = Start.z - Target->Mtx->m[3][2];
             if (Target->RadiusYScale > 0.0f) {
                 Rel.y = Rel.y / Target->RadiusYScale;
             }
             c = (Rel.z * Rel.z + Rel.x * Rel.x + Rel.y * Rel.y) - Target->RadiusSqr;
-            if (c <= 0.0f) {
-                ToFi = 0.0f;
-                HitId = Target;
-            } else {
+            if (!(c <= 0.0f)) {
                 if (Target->RadiusYScale != 1.0f) {
                     TempDir = Dir;
                     if (Target->RadiusYScale > 0.0f) {
@@ -1021,7 +1018,7 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                 if (RootSqr >= 0.0f) {
                     Root = NuFsqrt(RootSqr);
                     AnsB = -b - Root;
-                    if (AnsB < 0.0f) {
+                    if (0.0f > AnsB) {
                         Ans = Root - b;
                     } else {
                         Ans = AnsB;
@@ -1032,6 +1029,9 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                         HitId = Target;
                     }
                 }
+            } else {
+                ToFi = 0.0f;
+                HitId = Target;
             }
         }
     }
