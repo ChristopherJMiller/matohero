@@ -67,16 +67,18 @@ void MeshGeom::UpdateMinMax() {
 /* The PS2's "Jobs Fucked Gov Min(%f,%f,%f) Max(%f,%f,%f)" check on min > max is left out. */
 // FUNCTION: BIONICLE 0x5b0360
 void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
-    VuMtx *T = Transform;
+    VuMtx *T;
+    T = Transform;
     float rx = AbsF(T->m[2][0]) * Extents.z + AbsF(T->m[1][0]) * Extents.y + AbsF(T->m[0][0]) * Extents.x;
-    float ry = AbsF(T->m[1][1]) * Extents.y + AbsF(T->m[2][1]) * Extents.z + AbsF(T->m[0][1]) * Extents.x;
+    float ry;
+    ry = AbsF(T->m[1][1]) * Extents.y + AbsF(T->m[2][1]) * Extents.z + AbsF(T->m[0][1]) * Extents.x;
     float rz = AbsF(T->m[1][2]) * Extents.y + AbsF(T->m[2][2]) * Extents.z + AbsF(T->m[0][2]) * Extents.x;
-    min.x = T->m[3][0] - rx;
     min.y = T->m[3][1] - ry;
+    min.x = T->m[3][0] - rx;
     min.z = T->m[3][2] - rz;
-    max.x = rx + T->m[3][0];
-    max.y = ry + T->m[3][1];
     max.z = rz + T->m[3][2];
+    max.y = ry + T->m[3][1];
+    max.x = rx + T->m[3][0];
 }
 
 // FUNCTION: BIONICLE 0x5b0610

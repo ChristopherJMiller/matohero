@@ -156,12 +156,12 @@ void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
 
 // FUNCTION: BIONICLE 0x5aea90
 void RenderCapsule(VuMtx &T, float HalfLength, float Radius, int Colour) {
-    for (int Lat = 0; Lat < 8; Lat++) {
+    for (int Lat = 0; 8 > Lat; Lat++) {
         float s0;
-        if (Lat < 4) {
-            s0 = LUT(Lat << 12);
-        } else {
+        if (!(Lat < 4)) {
             s0 = LUT((8 - Lat) * 0x1000);
+        } else {
+            s0 = LUT(Lat << 12);
         }
         s0 = Radius * s0;
         float s1;
@@ -182,15 +182,15 @@ void RenderCapsule(VuMtx &T, float HalfLength, float Radius, int Colour) {
         int Ang = 0x4000;
         int Last;
         do {
+            float y1;
             unsigned int Sin = ((unsigned int)Ang >> 1) & 0x7fff;
             float x = s0 * NuTrigTable[Sin];
+            float sn = NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
             float z = s0 * NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
             float cs = NuTrigTable[Sin];
-            float sn = NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
-            float cs2 = NuTrigTable[((Ang + 0x2000) >> 1) & 0x7fff];
             float sn2 = NuTrigTable[((Ang - 0x2000) >> 1) & 0x7fff];
+            float cs2 = NuTrigTable[((Ang + 0x2000) >> 1) & 0x7fff];
             float y0;
-            float y1;
             if (Lat < 4) {
                 y0 = h0 + HalfLength;
                 y1 = h1 + HalfLength;
@@ -206,7 +206,7 @@ void RenderCapsule(VuMtx &T, float HalfLength, float Radius, int Colour) {
             Line(x, y0, z, s1 * cs, y1, s1 * sn, Colour, &T);
             Line(x, y0, z, s0 * cs2, y0, s0 * sn2, Colour, &T);
             Last = Ang - 0x2000;
-            Ang = Ang + 0x2000;
+            Ang += 0x2000;
         } while (Last < 0x10000);
     }
 }
