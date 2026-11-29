@@ -32,7 +32,8 @@ portable platform layer for Linux.
    The hook test is the gameplay smoke test in `docs/running.md`. The level must render
    (the screenshot at 120 s scores about 0.2, not about 0). A unit's new functions should
    show calls in `run/game/bhhook-trace.txt` where they're reachable by then.
-3. Commit locally with a descriptive message. Never push, never rewrite pushed history.
+3. Commit with a descriptive message and push `main` to origin as you go (Chris, 2026-11-29; no
+   signing). Never force-push or rewrite pushed history; push only `main`, not worker branches.
 4. Update the queue below (check off, add follow-ups), run `tools/progress.py` to
    refresh `docs/progress.md`, and update docs for anything learned.
 5. If blocked on something only Chris can provide or decide, add it to **Needs from
@@ -4489,7 +4490,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 - 2026-09-30: GPL-3.0, so code can be ported from opensagadev/saga.
 - 2026-09-30: hook-DLL approach for in-game testing before the decomp is complete.
-- 2026-09-30: commits stay local (no remote yet).
+- 2026-09-30: commits stay local (no remote yet). **Superseded 2026-11-29:** Chris asked to commit
+  and push as we go (skip signing); `main` is pushed to origin (github.com/ChristopherJMiller/matohero).
 - 2026-09-30: identifiers (functions, struct fields, params, locals) follow the PS2
   prototype's debug info; saga and others are code sources, not naming sources.
 - **Naming-only residue (2026-11-28):** Chris deferred it ("i defer to you"). Decided after an
