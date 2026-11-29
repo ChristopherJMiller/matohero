@@ -140,7 +140,7 @@ bool MeshGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 
 // FUNCTION: BIONICLE 0x5b0b20
 bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
-    float Radius = R.Radius;
+    float MinTofi = -R.Radius;
     int TriIndex = -1;
     Result.Tofi = R.Length;
     for (int i = 0; i < NumTris; i++) {
@@ -148,9 +148,9 @@ bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         RayResult TempResult;
         VuVec E1;
         VuVec E2;
-        NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[i * 3 + 2]], (NUMTX *)Transform);
-        NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[i * 3 + 1]], (NUMTX *)Transform);
-        NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[i * 3]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[i + 2]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[i + 1]], (NUMTX *)Transform);
+        NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[i]], (NUMTX *)Transform);
         E1.x = Tri.Verts[1].x - Tri.Verts[0].x;
         E1.y = Tri.Verts[1].y - Tri.Verts[0].y;
         E1.z = Tri.Verts[1].z - Tri.Verts[0].z;
@@ -161,7 +161,7 @@ bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         NuVecNorm((NUVEC *)&Tri.Normal, (NUVEC *)&Tri.Normal);
         Tri.Normal.w = 1.0f;
         bool Hit = Tri.SphereCast(R, TempResult, Flags);
-        if (Hit && -Radius < TempResult.Tofi && TempResult.Tofi < Result.Tofi) {
+        if (Hit && TempResult.Tofi > MinTofi && TempResult.Tofi <= Result.Tofi) {
             Result.Tofi = TempResult.Tofi;
             Result.HitPoint = TempResult.HitPoint;
             Result.HitNormal = TempResult.HitNormal;

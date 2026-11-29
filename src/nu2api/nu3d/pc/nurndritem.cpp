@@ -479,6 +479,7 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
     int n;
     unsigned int i;
     int offset;
+    PCEFFECT *fx;
     ID3DXEffect *effect;
     NUGEOMPRIM *prim;
 
@@ -491,11 +492,11 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
         return;
     }
     prim = item->unknown_20->prim;
-    alphas = (float *)item->unknown_28;
     v[0] = 0.0f;
     v[1] = 0.0f;
     v[2] = 0.0f;
     v[3] = 1.0f;
+    alphas = (float *)item->unknown_28;
     if (PCEffectBegin(item, NULL, NULL) != 2) {
         if (item->unknown_20->vb[0] != 0) {
             d3dSetStreamSource(0, (void *)item->unknown_20->vb[0],
@@ -510,12 +511,14 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
             effect->Begin(&passes, 1);
             offset = 0;
             for (n = 0; n < item->unknown_30; n++) {
-                pc_effects[item->effect].effect->SetMatrix(pc_effects[item->effect].params[PCFX_MTXWORLD].handle,
-                                                           (D3DMATRIX *)((char *)item->unknown_1c + offset));
-                if (offset != 0) {
-                    v[0] = *(float *)((char *)alphas + n * 4);
+                fx = &pc_effects[item->effect];
+                fx->effect->SetMatrix(fx->params[PCFX_MTXWORLD].handle,
+                                      (D3DMATRIX *)((char *)item->unknown_1c + offset));
+                if (alphas != NULL) {
+                    v[0] = alphas[n];
                 }
-                pc_effects[item->effect].effect->SetVector(pc_effects[item->effect].params[PCFX_ALPHAANIMUV].handle, v);
+                fx = &pc_effects[item->effect];
+                fx->effect->SetVector(fx->params[PCFX_ALPHAANIMUV].handle, v);
                 for (i = 0; i < passes; i++) {
                     effect->BeginPass(i);
                     d3dDrawIndexedPrimitive(prim->primtype, 0, prim->minindex, prim->numverts, prim->startindex,

@@ -161,19 +161,19 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
         if (sa < 0x4000) {
             y1 = -y1;
         }
-        P0.y = y0 + pos.y;
-        P1.y = y1 + pos.y;
-        for (k = 0x6000; k - 0x6000 < 0x10000; k += 0x2000) {
-            SinXRot = NuTrigTable[(k - 0x6000 >> 1) & 0x7fff];
-            CosXRot = NuTrigTable[(k - 0x2000 >> 1) & 0x7fff];
+        y0 += pos.y;
+        y1 += pos.y;
+        for (k = 0; k < 0x10000; k += 0x2000) {
+            SinXRot = NuTrigTable[(k >> 1) & 0x7fff];
+            CosXRot = NuTrigTable[(k + 0x4000 >> 1) & 0x7fff];
             P0.z = SinXRot * r0 + pos.z;
             P0.x = CosXRot * r0 + pos.x;
             P1.z = SinXRot * r1 + pos.z;
             P1.x = CosXRot * r1 + pos.x;
-            ((linefn)NuEmptyFolded)(P0.x, P0.y, P0.z, P1.x, P1.y, P1.z, colour);
+            ((linefn)NuEmptyFolded)(P0.x, y0, P0.z, P1.x, y1, P1.z, colour);
             if (sa != 0x7000) {
-                ((linefn)NuEmptyFolded)(P0.x, P0.y, P0.z, NuTrigTable[(k >> 1) & 0x7fff] * r0 + pos.x, P0.y,
-                                        NuTrigTable[(k - 0x4000 >> 1) & 0x7fff] * r0 + pos.z, colour);
+                ((linefn)NuEmptyFolded)(P0.x, y0, P0.z, NuTrigTable[(k + 0x6000 >> 1) & 0x7fff] * r0 + pos.x, y0,
+                                        NuTrigTable[(k + 0x2000 >> 1) & 0x7fff] * r0 + pos.z, colour);
             }
         }
         a += 0x1000;
