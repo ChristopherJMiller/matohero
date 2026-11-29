@@ -5,6 +5,23 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **MSVC 7.1 regroups a flat float sum itself, so check a sum's grouping in the original's
+  x87 code, not the source.** In `MtxMul4`, `B01*A00 + B11*A01 + A02*B21` (which parses as
+  `(B01*A00 + B11*A01) + A02*B21`) compiled to `(A02*B21 + B01*A00) + A01*B11`. A line the
+  search didn't touch (`FindBestSplineKVal`'s `AlongZ`) changed grouping too, when the
+  surrounding statements moved. Read the grouping off the code: each `fld`/`fmul` pair is a
+  term and each `faddp` joins the two newest.
+  - **The variant search's `bracket-sum` gains were all scheduling luck.** In the four
+    checked (2026-11-29: `MtxMul3`, `MtxMul4`, `ProcessLocatorLOS`, `FindBestSplineKVal`'s
+    `KVal`), the score rose 0.5 to 7 points while the changed sum's grouping moved away
+    from the original's. The original's grouping was usually the old source's. They were
+    reverted, and `tools/permapply.py` now holds `bracket-sum` variants back (`--allow-held`
+    to apply one after checking).
+  - **Bracket the original's grouping explicitly when it isn't the flat left-to-right
+    one.** Brackets steer MSVC even though they don't bind it. A non-matching float
+    function isn't bit-exact with the original anyway: only an exact match guarantees the
+    same rounding.
+
 - **A cast can stop constant folding.** `(float)n / 60.0f * 4096.0f` came out as one
   multiply by 68.27; the original has `fmul [1/60]` then `fmul [4096]`. Writing
   `(float)((float)n / 60.0f) * 4096.0f` keeps them apart (`pftaWait`, 79% → 100%).

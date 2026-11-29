@@ -2220,8 +2220,8 @@ static void instNuGCutTriggerSysUpdate(instNUGCUTSCENE *icutscene, float current
     NUGCUTTRIGGER *cuttrig;
     unsigned char value;
 
-    icuttrigsys = icutscene->itriggersys;
     cuttrigsys = icutscene->cutscene->triggersys;
+    icuttrigsys = icutscene->itriggersys;
     for (i = 0; i < cuttrigsys->ntriggers; i++) {
         cuttrig = &cuttrigsys->triggers[i];
         if (cuttrig->enableflag1anim != NULL &&

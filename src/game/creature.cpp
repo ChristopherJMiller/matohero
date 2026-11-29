@@ -3766,10 +3766,10 @@ struct PATHINFO24 {
 
 // FUNCTION: BIONICLE 0x40cc50
 void Creature::ChooseOpponent() {
-    unsigned __int64 bit;
     unsigned __int64 known;
-    VuVec dv;
     Creature *other;
+    unsigned __int64 bit;
+    VuVec dv;
     Creature *nearest = NULL;
     Creature *others[32];
     float dist;
@@ -3777,7 +3777,11 @@ void Creature::ChooseOpponent() {
     int ix;
     int numothers;
 
-    others[0] = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+    if (DAT_00652cbc == NULL) {
+        others[0] = NULL;
+    } else {
+        others[0] = (Creature *)((char *)DAT_00652cbc + 0x10);
+    }
     numothers = 1;
     if (cdata->AbilityTarget != 0) {
         for (other = theCreatureManager->m_Creatures.head; other != NULL; other = other->next) {
@@ -3829,7 +3833,11 @@ void Creature::ChooseOpponent() {
         }
     }
     if (Game.ForcePlayerOpponent != 0) {
-        nearest = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+        if (DAT_00652cbc != NULL) {
+            nearest = (Creature *)((char *)DAT_00652cbc + 0x10);
+        } else {
+            nearest = NULL;
+        }
     }
     if (((theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == NULL) || theCutSceneManager->m_CamPanning != 0) && nearest != NULL) {
         ai_opponent_rng = nearest_dist;

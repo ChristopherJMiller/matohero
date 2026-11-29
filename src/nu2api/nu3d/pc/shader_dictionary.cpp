@@ -664,7 +664,8 @@ void ShaderCompilerDictionary::EmitRegister(ShaderCompilerBufferAllocator *out) 
  * `out`. */
 // FUNCTION: BIONICLE 0x590e30
 void ShaderCompilerDictionary::Expand(ShaderNode *nodes, ShaderCompilerBufferAllocator *out) {
-    ShaderCompilerBufferAllocator *saved = output;
+    ShaderCompilerBufferAllocator *saved;
+    saved = output;
     ShaderNode *n;
     int result;
     ShaderMacroDefinition *def;
@@ -718,10 +719,10 @@ void ShaderCompilerDictionary::Expand(ShaderNode *nodes, ShaderCompilerBufferAll
                 char *copy_name = ArenaCopyString(d->name, &arena_b);
                 char *copy_sem;
 
-                if (d->semantic == NULL) {
-                    copy_sem = NULL;
-                } else {
+                if (d->semantic != NULL) {
                     copy_sem = ArenaCopyString(d->semantic, &arena_b);
+                } else {
+                    copy_sem = NULL;
                 }
                 ShaderSourceNode *fresh = new (arena_b) ShaderSourceNode(d->var_kind, d->type, d->array_size, copy_name, d->semantic_id, copy_sem, d->unknown_20);
 
@@ -896,7 +897,7 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
             count++;
             continue;
         case 8:
-            if (profile_c > colour) {
+            if (colour < profile_c) {
                 out->AppendText("\t#define ");
                 out->AppendText(n->name);
                 out->AppendText(" vout._");

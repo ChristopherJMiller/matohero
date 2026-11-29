@@ -1881,9 +1881,9 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     int i;
     int BestIndx;
     float BestDist;
+    float AlongX;
     float BestK;
     float AlongZ;
-    float AlongX;
     float dx;
     float dy;
     float dz;
@@ -1896,10 +1896,10 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
         dx = Pos->x - Spline->Points[i].x;
         dy = Pos->y - Spline->Points[i].y;
         dz = Pos->z - Spline->Points[i].z;
-        KVal[i] = (dy * Spline->SegDir[i].y + (dx * Spline->SegDir[i].x + dz * Spline->SegDir[i].z)) / Spline->SegMagSqr[i];
+        KVal[i] = (dy * Spline->SegDir[i].y + dx * Spline->SegDir[i].x + dz * Spline->SegDir[i].z) / Spline->SegMagSqr[i];
         AlongX = dy * Axis->m[0][1] + (dz * Axis->m[0][2] + dx * Axis->m[0][0]);
         AlongZ = dz * Axis->m[2][2] + dy * Axis->m[2][1] + dx * Axis->m[2][0];
-        fDot = (Spline->SegDir[i].x * Axis->m[2][0] + Axis->m[2][2] * Spline->SegDir[i].z + Spline->SegDir[i].y * Axis->m[2][1]) * AlongX - (Spline->SegDir[i].x * Axis->m[0][0] + Spline->SegDir[i].y * Axis->m[0][1] + Spline->SegDir[i].z * Axis->m[0][2]) * AlongZ;
+        fDot = (Spline->SegDir[i].x * Axis->m[2][0] + (Spline->SegDir[i].z * Axis->m[2][2] + Spline->SegDir[i].y * Axis->m[2][1])) * AlongX - (Spline->SegDir[i].x * Axis->m[0][0] + (Spline->SegDir[i].y * Axis->m[0][1] + Spline->SegDir[i].z * Axis->m[0][2])) * AlongZ;
         *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
         PerpDist[i] = fAbs / Spline->SegMag[i];
         fDot = dz * Axis->m[1][2] + dy * Axis->m[1][1] + dx * Axis->m[1][0];
@@ -1910,14 +1910,12 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     BestIndx = -1;
     BestDist = 100.0f;
     if (Style == 0 || Style == 2) {
-        i = 0;
-        while (i < NumSegs) {
+        for (i = 0; i < NumSegs; i++) {
             if (PerpDist[i] < BestDist && KVal[i] >= 0.0f && KVal[i] <= 1.0f && YDist[i] <= MaxYDist) {
                 BestK = KVal[i];
                 BestDist = PerpDist[i];
                 BestIndx = i;
             }
-            i++;
         }
     }
     if (Style == 1 || Style == 2) {
@@ -1931,8 +1929,7 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
         }
         BestDist = NuFsqrt(BestDist);
     }
-    i = 1;
-    while (i < NumSegs) {
+    for (i = 1; i < NumSegs; i++) {
         if (KVal[i - 1] > 1.0f && KVal[i] < 0.0f && YDist[i] <= MaxYDist) {
             AP.x = Spline->Points[i].x - Pos->x;
             AP.y = Spline->Points[i].y - Pos->y;
@@ -1944,7 +1941,6 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
                 BestDist = Dist;
             }
         }
-        i++;
     }
     if (BestIndx != -1) {
         return (float)BestIndx + BestK;
@@ -1953,11 +1949,10 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     BestDist = 10000.0f;
     for (i = 0; Spline->NumPoints > i; i++) {
         Dist = (Spline->Points[i].x - Pos->x) * (Spline->Points[i].x - Pos->x) + (Spline->Points[i].y - Pos->y) * (Spline->Points[i].y - Pos->y) + (Spline->Points[i].z - Pos->z) * (Spline->Points[i].z - Pos->z);
-        if (!(Dist < BestDist)) {
-            continue;
+        if (Dist < BestDist) {
+            BestIndx = i;
+            BestDist = Dist;
         }
-        BestIndx = i;
-        BestDist = Dist;
     }
     if (BestIndx == -1) {
         return -10000.0f;

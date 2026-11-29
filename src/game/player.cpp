@@ -2029,7 +2029,6 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
     float Speed;
     float Scale;
     float Dist;
-    VuVec Dir;
     int Bits;
 
     WasStraffing = AutoStraffe;
@@ -2052,6 +2051,7 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
         NextFreeLookMode = 1;
         return;
     }
+    VuVec Dir;
     if (DAT_006517c0->ContextMovementDisabled == 0 && DAT_006517c0->CollideWithContextMovement(TerrMtx(), AutoStraffeMtx) != 0) {
         float *Strf = (float *)&AutoStraffeMtx;
 
@@ -2079,13 +2079,13 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
         if (DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 2) {
             Bits = *(int *)&Dot & 0x7fffffff;
             Dist = VuVecMagOut((VuVec *)((char *)this + 0x720));
-            if (Dist <= 0.1f) {
-                Dir = *(VuVec *)((char *)this + 0x6d0);
-            } else {
+            if (!(Dist <= 0.1f)) {
                 Dist = 1.0f / Dist;
                 Dir.x = Dist * ((VuVec *)((char *)this + 0x720))->x;
                 Dir.y = Dist * ((VuVec *)((char *)this + 0x720))->y;
                 Dir.z = Dist * ((VuVec *)((char *)this + 0x720))->z;
+            } else {
+                Dir = *(VuVec *)((char *)this + 0x6d0);
             }
             Dist = VuVecDotXZNormFirst(&Dir, Fwd);
             if (*(float *)&Bits < 1.0f) {
@@ -2123,12 +2123,12 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
             AutoStraffe = 1;
             return;
         }
-        InsideContext = 2;
         AutoStraffe = 1;
+        InsideContext = 2;
         return;
     }
-    InsideContext = 0;
     ForcedVelocityScale = 0.0f;
+    InsideContext = 0;
 }
 
 /* DropLegoPickups: the factor on the forward vector, as an initialised static. */
@@ -3874,11 +3874,7 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
     }
     Trigger = CurrentAbilityTrigger;
     if (Trigger != 0) {
-        if (Game.GenFlags[0xf] == 0 && CurrentCharacterSlot != Trigger->Type - 1 && Trigger->Type != 0) {
-            CanDo = 0;
-        } else {
-            CanDo = 1;
-        }
+        CanDo = Game.GenFlags[0xf] == 0 && CurrentCharacterSlot != Trigger->Type - 1 && Trigger->Type != 0 ? 0 : 1;
         if (CharacterDeathTime[Trigger->Type - 1] != 0.0f && Trigger->Type != 0) {
             CanDo = 0;
         }
@@ -3982,11 +3978,7 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
     for (i = 0; i < 7; i++) {
         EdgeHitTimer[i] = FRAMETIME + EdgeHitTimer[i];
     }
-    if (ClimbWallMode != 0 && InClimbTrigger == 0) {
-        FullClimbMode = 1;
-    } else {
-        FullClimbMode = 0;
-    }
+    FullClimbMode = ClimbWallMode != 0 && InClimbTrigger == 0 ? 1 : 0;
     if (TheDownloadManager != 0 && FullClimbMode != 0 && TheDownloadManager->Toy.Anim_State != 0xb) {
         TheDownloadManager->Toy.toyAnmBeginClimb(0);
     }
@@ -4511,8 +4503,8 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
         Temp = *(VuVec *)&currentWeapon->FirePositionMtx.m[3][0];
         *(VuVec *)&WeaponRayOrigin.m[3][0] = Temp;
         TargetId = UseTargetId;
-        FireTargetId = TargetId;
         LockTargetId = TargetId;
+        FireTargetId = TargetId;
         if (TargetLocked != 0 && ForcedTargetId == 0 && LegoTargetId != 0) {
             LockTargetId = LegoTargetId;
         }

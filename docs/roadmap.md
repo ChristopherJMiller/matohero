@@ -232,7 +232,10 @@ lever.
    extent (the reported score stays reccmp's); a test on ten 85-95% functions found nothing
    (few sites at that band). `tools/permapply.py` flags variants using `cache-read`,
    `inline-local` or `bracket-sum` as REVIEW: read their diff before keeping (types and float
-   rounding the text can't show). Second passes aren't worth slots. Big low-score functions (the
+   rounding the text can't show). `bracket-sum` is now held back (not applied without
+   `--allow-held`): all four checked raised the score through scheduling while moving the
+   sum's grouping away from the original's (docs/matching.md, Floating point). Last tick's
+   `FindBestSplineKVal` acceptance (72.1%) was one of them; it is back to 71.5%. Second passes aren't worth slots. Big low-score functions (the
    audit's byte holders): `TerrainCharacter::Move` 42% to 48% (frame exact), `charbaseUpdateInst`
    44% to 51%, `ProcessBullets` 59% to 59.3%; `PCStencilCylinder`/`PCStencilEllipsoid` unchanged:
    both originals have a 432-byte block above the topmost referenced slot that no instruction

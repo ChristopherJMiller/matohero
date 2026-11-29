@@ -138,10 +138,11 @@ NuWindGType *NuWindCreateMtx(NUHSPECIAL *special, NUMTX *mtxin, short count, flo
  * Nothing moves while paused (PC only). */
 // FUNCTION: BIONICLE 0x5640c0
 void NuWindUpdateArray(NUVEC **pos) {
+    float dist2;
+    int plrinrange[8];
     int lp;
     int i;
     int j;
-    int plrinrange[8];
     int anyplrinrange;
     int closest;
     float d;
@@ -151,166 +152,166 @@ void NuWindUpdateArray(NUVEC **pos) {
     float t12;
     float tx;
     float tz;
-    NUMTX *mtx;
     NUVEC WindVec;
+    NUMTX *mtx;
     NuWindGType *grp;
     float closestdist2;
-    float dist2;
     float f;
 
-    if (NuIsPaused()) {
-        return;
-    }
-    NuWindDir += 0x85;
-    NuWindDir2 += 0x179;
-    NuWindWave += 0x1f5;
-    t10 = NU_SIN_LUT(NuWindDir) * 8192.0f;
-    t12 = t10 + 16384.0f;
-    WindVec.x = NU_SIN_LUT((int)t12) * 0.75f + NU_COS_LUT(NuWindDir2) * 0.15f;
-    WindVec.z = NU_SIN_LUT((int)t10) * 0.75f - NU_SIN_LUT(NuWindDir2) * 0.15f;
-    anyplrinrange = 0;
-    grp = NuWindGroup;
-    for (lp = 0; lp < maxgroups; lp++, grp++) {
-        if (grp->allocated) {
-            float cdz = grp->center.z - global_camera.mtx._32;
-            float cdy = grp->center.y - global_camera.mtx._31;
-            float cdx = grp->center.x - global_camera.mtx._30;
-            if (cdx * cdx + cdy * cdy + cdz * cdz < grp->fadefarrad2) {
-                grp->inrange = 1;
-                if (grp->onscreen && grp->wind > 0.0f) {
-                    if (grp->collide) {
-                        for (j = 0; j < 8; j++) {
-                            if (pos[j] != NULL &&
-                                (grp->center.x - pos[j]->x) * (grp->center.x - pos[j]->x) +
-                                (grp->center.y - pos[j]->y) * (grp->center.y - pos[j]->y) +
-                                (grp->center.z - pos[j]->z) * (grp->center.z - pos[j]->z) < grp->radius) {
-                                plrinrange[j] = 1;
-                                anyplrinrange = 1;
-                            } else {
-                                plrinrange[j] = 0;
+    if (!(NuIsPaused())) {
+        NuWindDir += 0x85;
+        NuWindDir2 += 0x179;
+        NuWindWave += 0x1f5;
+        t10 = NU_SIN_LUT(NuWindDir) * 8192.0f;
+        t12 = t10 + 16384.0f;
+        WindVec.x = NU_SIN_LUT((int)t12) * 0.75f + NU_COS_LUT(NuWindDir2) * 0.15f;
+        WindVec.z = NU_SIN_LUT((int)t10) * 0.75f - NU_SIN_LUT(NuWindDir2) * 0.15f;
+        anyplrinrange = 0;
+        grp = NuWindGroup;
+        for (lp = 0; lp < maxgroups; lp++, grp++) {
+            if (grp->allocated) {
+                float cdz = grp->center.z - global_camera.mtx._32;
+                float cdy;
+                float cdx;
+                cdy = grp->center.y - global_camera.mtx._31;
+                cdx = grp->center.x - global_camera.mtx._30;
+                if (cdx * cdx + cdy * cdy + cdz * cdz < grp->fadefarrad2) {
+                    grp->inrange = 1;
+                    if (grp->onscreen && grp->wind > 0.0f) {
+                        if (grp->collide) {
+                            for (j = 0; j < 8; j++) {
+                                if (pos[j] != NULL &&
+                                    (grp->center.x - pos[j]->x) * (grp->center.x - pos[j]->x) +
+                                    (grp->center.y - pos[j]->y) * (grp->center.y - pos[j]->y) +
+                                    (grp->center.z - pos[j]->z) * (grp->center.z - pos[j]->z) < grp->radius) {
+                                    plrinrange[j] = 1;
+                                    anyplrinrange = 1;
+                                } else {
+                                    plrinrange[j] = 0;
+                                }
                             }
                         }
-                    }
-                    if (grp->collide && anyplrinrange) {
-                        mtx = grp->mtx;
-                        for (i = 0; i < grp->objcount; i++, mtx++) {
-                            closest = -1;
-                            closestdist2 = 1000000.0f;
-                            for (j = 0; j < 8; j++) {
-                                if (pos[j] != NULL) {
-                                    dist2 = (mtx->_30 - pos[j]->x) * (mtx->_30 - pos[j]->x) +
-                                            (mtx->_32 - pos[j]->z) * (mtx->_32 - pos[j]->z);
-                                    if (dist2 < closestdist2) {
-                                        closestdist2 = dist2;
-                                        closest = j;
+                        if (grp->collide && anyplrinrange) {
+                            mtx = grp->mtx;
+                            for (i = 0; i < grp->objcount; i++, mtx++) {
+                                closest = -1;
+                                closestdist2 = 1000000.0f;
+                                for (j = 0; j < 8; j++) {
+                                    if (pos[j] != NULL) {
+                                        dist2 = (mtx->_30 - pos[j]->x) * (mtx->_30 - pos[j]->x) +
+                                                (mtx->_32 - pos[j]->z) * (mtx->_32 - pos[j]->z);
+                                        if (dist2 < closestdist2) {
+                                            closestdist2 = dist2;
+                                            closest = j;
+                                        }
                                     }
                                 }
-                            }
-                            if (closest == -1) {
-                                break;
-                            }
-                            yd = pos[closest]->y - mtx->_31;
-                            radius = 1.0f / grp->wind;
-                            d = radius * mtx->_33;
-                            if (d * grp->height < yd) {
-                                d *= 0.2f;
-                                f = 0.0f;
-                            } else {
-                                f = 0.45f;
-                                if (yd < 0.0f) {
+                                if (closest == -1) {
+                                    break;
+                                }
+                                yd = pos[closest]->y - mtx->_31;
+                                radius = 1.0f / grp->wind;
+                                d = radius * mtx->_33;
+                                if (!(d * grp->height < yd)) {
+                                    f = 0.45f;
+                                    if (yd < 0.0f) {
+                                        d *= 0.2f;
+                                    } else {
+                                        d = (0.5f * yd + 0.2f) * radius * mtx->_33;
+                                    }
+                                } else {
                                     d *= 0.2f;
+                                    f = 0.0f;
+                                }
+                                mtx->_10 = mtx->_23 * mtx->_10;
+                                mtx->_12 = mtx->_23 * mtx->_12;
+                                tx = mtx->_10 * d + mtx->_30 - pos[closest]->x;
+                                tz = d * mtx->_12 + mtx->_32 - pos[closest]->z;
+                                dist2 = tz * tz + tx * tx;
+                                if (f * f <= dist2) {
+                                    t10 = (mtx->_32 + mtx->_30) * 8192.0f + NuWindWave;
+                                    tx = ((NU_SIN_LUT((int)t10) * 0.5f + 1.0f) * WindVec.x * mtx->_33 - mtx->_10) * 0.2f;
+                                    t12 = t10 + 16384.0f;
+                                    tz = ((NU_SIN_LUT((int)t12) * 0.5f + 1.0f) * WindVec.z * mtx->_33 - mtx->_12) * 0.2f;
+                                    dist2 = tz * tz + tx * tx;
+                                    if (dist2 > 0.000144f) {
+                                        dist2 = 0.012f / NuFsqrt(dist2);
+                                        tx = tx * dist2;
+                                        tz = tz * dist2;
+                                    }
+                                    mtx->_10 += tx;
+                                    mtx->_12 += tz;
                                 } else {
-                                    d = (yd * 0.5f + 0.2f) * radius * mtx->_33;
+                                    if (dist2 == 0.0f) {
+                                        tx = f;
+                                        tz = 0.0f;
+                                    } else {
+                                        dist2 = f / NuFsqrt(dist2);
+                                        tx *= dist2;
+                                        tz = tz * dist2;
+                                    }
+                                    tx = (tx + pos[closest]->x - mtx->_30) * (1.0f / d) * 0.3f;
+                                    tz = (tz + pos[closest]->z - mtx->_32) * (1.0f / d) * 0.3f;
+                                    dist2 = tz * tz + tx * tx;
+                                    if (dist2 > 0.25f) {
+                                        dist2 = 0.5f / NuFsqrt(dist2);
+                                        tx = tx * dist2;
+                                        tz = tz * dist2;
+                                    }
+                                    tx = (tx - mtx->_10) * grp->give;
+                                    tz = (tz - mtx->_12) * grp->give;
+                                    dist2 = tz * tz + tx * tx;
+                                    if (dist2 > grp->movespeed2) {
+                                        dist2 = grp->movespeed / NuFsqrt(dist2);
+                                        tx *= dist2;
+                                        tz = tz * dist2;
+                                    }
+                                    mtx->_12 += tz;
+                                    t10 = (mtx->_32 + mtx->_30) * 8192.0f + NuWindWave;
+                                    mtx->_10 += tx;
+                                    t12 = t10 + 16384.0f;
+                                    tz = (NU_SIN_LUT((int)t12) * 0.5f + 1.0f) * WindVec.z * mtx->_33;
+                                    tx = (NU_SIN_LUT((int)t10) * 0.5f + 1.0f) * WindVec.x * mtx->_33;
+                                    mtx->_10 += (tx - mtx->_10) * 0.05f;
+                                    mtx->_12 += (tz - mtx->_12) * 0.05f;
                                 }
+                                d = 1.0f - NuFsqrt(mtx->_10 * mtx->_10 + mtx->_12 * mtx->_12) * 0.35f;
+                                if (d < 0.05f) {
+                                    d = 0.05f;
+                                }
+                                mtx->_10 *= d;
+                                mtx->_12 *= d;
+                                mtx->_23 = 1.0f / d;
+                                if (d < 0.19f) {
+                                    d = 0.19f;
+                                }
+                                mtx->_11 = mtx->_33 / grp->wind * d;
                             }
-                            mtx->_10 = mtx->_23 * mtx->_10;
-                            mtx->_12 = mtx->_23 * mtx->_12;
-                            tx = mtx->_10 * d + mtx->_30 - pos[closest]->x;
-                            tz = mtx->_12 * d + mtx->_32 - pos[closest]->z;
-                            dist2 = tz * tz + tx * tx;
-                            if (f * f <= dist2) {
+                        } else {
+                            mtx = grp->mtx;
+                            for (i = 0; i < grp->objcount; i++, mtx++) {
                                 t10 = (mtx->_32 + mtx->_30) * 8192.0f + NuWindWave;
-                                tx = ((NU_SIN_LUT((int)t10) * 0.5f + 1.0f) * WindVec.x * mtx->_33 - mtx->_10) * 0.2f;
                                 t12 = t10 + 16384.0f;
-                                tz = ((NU_SIN_LUT((int)t12) * 0.5f + 1.0f) * WindVec.z * mtx->_33 - mtx->_12) * 0.2f;
-                                dist2 = tz * tz + tx * tx;
-                                if (dist2 > 0.000144f) {
-                                    dist2 = 0.012f / NuFsqrt(dist2);
-                                    tx = tx * dist2;
-                                    tz = tz * dist2;
+                                tz = (NU_SIN_LUT((int)t12) * 0.5f + 1.0f) * mtx->_33 * WindVec.z;
+                                mtx->_10 += ((NU_SIN_LUT((int)t10) * 0.5f + 1.0f) * mtx->_33 * WindVec.x - mtx->_10) * 0.2f;
+                                mtx->_12 += (tz - mtx->_12) * 0.2f;
+                                d = 1.0f - NuFsqrt(mtx->_10 * mtx->_10 + mtx->_12 * mtx->_12) * 0.35f;
+                                if (d < 0.05f) {
+                                    d = 0.05f;
                                 }
-                                mtx->_10 += tx;
-                                mtx->_12 += tz;
-                            } else {
-                                if (dist2 == 0.0f) {
-                                    tx = f;
-                                    tz = 0.0f;
-                                } else {
-                                    dist2 = f / NuFsqrt(dist2);
-                                    tx = tx * dist2;
-                                    tz = tz * dist2;
+                                mtx->_10 *= d;
+                                mtx->_12 *= d;
+                                mtx->_23 = 1.0f / d;
+                                if (d < 0.19f) {
+                                    d = 0.19f;
                                 }
-                                tx = (tx + pos[closest]->x - mtx->_30) * (1.0f / d) * 0.3f;
-                                tz = (tz + pos[closest]->z - mtx->_32) * (1.0f / d) * 0.3f;
-                                dist2 = tz * tz + tx * tx;
-                                if (dist2 > 0.25f) {
-                                    dist2 = 0.5f / NuFsqrt(dist2);
-                                    tx = tx * dist2;
-                                    tz = tz * dist2;
-                                }
-                                tx = (tx - mtx->_10) * grp->give;
-                                tz = (tz - mtx->_12) * grp->give;
-                                dist2 = tz * tz + tx * tx;
-                                if (dist2 > grp->movespeed2) {
-                                    dist2 = grp->movespeed / NuFsqrt(dist2);
-                                    tx = tx * dist2;
-                                    tz = tz * dist2;
-                                }
-                                mtx->_10 += tx;
-                                mtx->_12 += tz;
-                                t10 = (mtx->_32 + mtx->_30) * 8192.0f + NuWindWave;
-                                t12 = t10 + 16384.0f;
-                                tz = (NU_SIN_LUT((int)t12) * 0.5f + 1.0f) * WindVec.z * mtx->_33;
-                                tx = (NU_SIN_LUT((int)t10) * 0.5f + 1.0f) * WindVec.x * mtx->_33;
-                                mtx->_10 += (tx - mtx->_10) * 0.05f;
-                                mtx->_12 += (tz - mtx->_12) * 0.05f;
+                                mtx->_11 = mtx->_33 / grp->wind * d;
                             }
-                            d = 1.0f - NuFsqrt(mtx->_10 * mtx->_10 + mtx->_12 * mtx->_12) * 0.35f;
-                            if (d < 0.05f) {
-                                d = 0.05f;
-                            }
-                            mtx->_10 *= d;
-                            mtx->_12 *= d;
-                            mtx->_23 = 1.0f / d;
-                            if (d < 0.19f) {
-                                d = 0.19f;
-                            }
-                            mtx->_11 = mtx->_33 / grp->wind * d;
-                        }
-                    } else {
-                        mtx = grp->mtx;
-                        for (i = 0; i < grp->objcount; i++, mtx++) {
-                            t10 = (mtx->_32 + mtx->_30) * 8192.0f + NuWindWave;
-                            t12 = t10 + 16384.0f;
-                            tz = (NU_SIN_LUT((int)t12) * 0.5f + 1.0f) * mtx->_33 * WindVec.z;
-                            mtx->_10 += ((NU_SIN_LUT((int)t10) * 0.5f + 1.0f) * mtx->_33 * WindVec.x - mtx->_10) * 0.2f;
-                            mtx->_12 += (tz - mtx->_12) * 0.2f;
-                            d = 1.0f - NuFsqrt(mtx->_10 * mtx->_10 + mtx->_12 * mtx->_12) * 0.35f;
-                            if (d < 0.05f) {
-                                d = 0.05f;
-                            }
-                            mtx->_10 *= d;
-                            mtx->_12 *= d;
-                            mtx->_23 = 1.0f / d;
-                            if (d < 0.19f) {
-                                d = 0.19f;
-                            }
-                            mtx->_11 = mtx->_33 / grp->wind * d;
                         }
                     }
+                } else {
+                    grp->inrange = 0;
                 }
-            } else {
-                grp->inrange = 0;
             }
         }
     }

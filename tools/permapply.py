@@ -19,6 +19,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REVIEW_MOVES = {"cache-read", "inline-local", "bracket-sum"}
+# Held back (not applied without --allow-held): bracket-sum regroups a float sum, and MSVC 7.1
+# regroups flat sums itself, so its gains came from luckier scheduling while the sum's grouping
+# moved away from the original's (2026-11-29: MtxMul3/4, ProcessLocatorLOS, FindBestSplineKVal,
+# all four checked against the original's x87 code).
+HELD_MOVES = {"bracket-sum"}
 
 
 def gains(ws, min_gain):
@@ -78,6 +83,8 @@ def main():
     ap.add_argument("workspace", type=Path)
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--min-gain", type=float, default=0.0001)
+    ap.add_argument("--allow-held", action="store_true",
+                    help="also apply variants using a held move (read their diffs first)")
     args = ap.parse_args()
     ws = args.workspace.resolve()
     for addr, name, before, best, body, moves in gains(ws, args.min_gain):
@@ -90,6 +97,11 @@ def main():
         # Moves whose safety depends on types or float rounding the text can't show: read the
         # diff before keeping such a variant.
         review = sorted(set(moves.split("+")) & REVIEW_MOVES) if moves else []
+        held = sorted(set(moves.split("+")) & HELD_MOVES) if moves else []
+        if held and not args.allow_held:
+            print(f"{addr} {name} {before:.4f} -> {best:.4f} held ({', '.join(held)}: check the "
+                  "original's float grouping, then --allow-held)")
+            continue
         where = replace_body(addr, new) if args.apply else "(dry run)"
         note = f"  moves {moves}" + (f"  REVIEW ({', '.join(review)})" if review else "") if moves else ""
         print(f"{addr} {name} {before:.4f} -> {best:.4f} {where}{note}")
