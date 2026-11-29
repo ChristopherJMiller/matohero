@@ -40,6 +40,7 @@ def module_of(obj):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--no-write", action="store_true")
+    ap.add_argument("--list", metavar="FILE", help="write the counted functions (address, size, status) to FILE")
     args = ap.parse_args()
     sys.path.insert(0, str(ROOT / "tools"))
     import workspace
@@ -102,7 +103,40 @@ def main():
         if info.get("folded") and a in funcs and a not in status:
             status[a] = "effective"
 
+    # Ghidra-split fragments: a Ghidra entry with no report entry of its own, lying wholly
+    # inside the original range reccmp compared for a function we count (the original from its
+    # start over the length of our function, which reccmp reads and scored as matched), is
+    # part of that function's code.
+    ours = offsetmatch.Image(offsetmatch.RECOMP)
+    code_syms = sorted({int(m.group(2), 16) for m in map(offsetmatch.MAP_LINE.match,
+                        open(offsetmatch.MAP, encoding="latin-1")) if m})
+    counted = sorted((int(e["address"], 16), int(e["recomp"], 16)) for e in entries
+                     if int(e["address"], 16) in funcs and status.get(int(e["address"], 16)) in ("exact", "effective")
+                     and e.get("recomp") and not e.get("stub"))
+    import bisect
+    fragments = []
+    for a in sorted(funcs):
+        if a in status:
+            continue
+        i = bisect.bisect_right([c[0] for c in counted], a) - 1
+        if i < 0:
+            continue
+        o, r = counted[i]
+        j = bisect.bisect_right(code_syms, r)
+        end = code_syms[j] if j < len(code_syms) else r
+        our_size = len(ours.read(r, end - r).rstrip(b"\xcc"))
+        if a + funcs[a] <= o + our_size:
+            status[a] = "effective"
+            fragments.append((a, funcs[a], o))
+    if args.list:
+        with open(args.list + ".fragments", "w") as f:
+            for a, n, o in fragments:
+                f.write(f"{a:#x} {n} inside {o:#x}\n")
     done = {a for a, s in status.items() if s in ("exact", "effective")}
+    if args.list:
+        with open(args.list, "w") as f:
+            for a in sorted(done):
+                f.write(f"{a:#x} {funcs[a]} {status[a]}\n")
     total_bytes = sum(funcs.values())
     done_bytes = sum(funcs[a] for a in done)
     counts = collections.Counter(status.values())

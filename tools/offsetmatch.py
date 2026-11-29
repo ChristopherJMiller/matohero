@@ -476,8 +476,10 @@ class FoldedCallees:
         return ok
 
 
-def check(entry, orig_img, ours_img, gvars, ext, folded, callees):
-    """None if not identical modulo offsets, else the list of explained differences."""
+def check(entry, orig_img, ours_img, gvars, ext, folded, callees, defer=None):
+    """None if not identical modulo offsets, else the list of explained differences. With a
+    list as defer, a differing pair of jumps (raw displacements) or of esp-slot operands is
+    not judged here: its original address goes into defer, for aligned_rules (R4-R6)."""
     explained = []
     statics = collections.defaultdict(list)  # R1: (v_o, v_r) -> [(oa, ra, v_o, v_r)]
     static_at = {}
@@ -497,6 +499,12 @@ def check(entry, orig_img, ours_img, gvars, ext, folded, callees):
                     return None
                 if named_constant(oi, ri, otext, rtext):
                     explained.append(f"{oa}: a constant ours names")
+                    continue
+                if defer is not None and (
+                        (JUMP_TEXT.match(otext.split("\t")[0].strip()) and JUMP_TEXT.match(rtext.split("\t")[0].strip()))
+                        or (SLOT_TEXT.search(otext) and SLOT_TEXT.search(rtext))):
+                    defer.append(int(oa, 16))
+                    explained.append(f"{oa}: deferred")
                     continue
                 if oi.mnemonic in ("call", "jmp") and oi.size == 5 and oi.bytes[0] in (0xe8, 0xe9):
                     # A call to a header static the original's linker folded.
@@ -545,6 +553,441 @@ def check(entry, orig_img, ours_img, gvars, ext, folded, callees):
     return explained or None
 
 
+# ---- R4-R6: whole-function alignment (2026-11-29) -------------------------------------
+
+JUMP_TEXT = re.compile(r"^(j\w+|loop\w*) (-?0x[0-9a-f]+)$")
+SLOT_TEXT = re.compile(r"\[esp(?: [+-] (?:0x[0-9a-f]+|\d+))?\]")
+OP_REG, OP_IMM, OP_MEM = 1, 2, 3  # capstone operand types
+
+
+def decode_detail(image, va):
+    import capstone
+    md = getattr(decode_detail, "md", None)
+    if md is None:
+        md = decode_detail.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        md.detail = True
+    return next(md.disasm(image.read(va, 16), va), None)
+
+
+def callee_pop(image, target, cache={}):
+    """Bytes the function at target pops from its caller's stack (`ret N`): every ret
+    reachable through its direct branches (at most 400 instructions, a tail `jmp rel32`
+    followed) has the same operand; None if there are none, they differ, or an indirect
+    jump or a decoding failure is in the way."""
+    key = (id(image), target)
+    if key in cache:
+        return cache[key]
+    rets, seen, work, bad = set(), set(), [target], False
+    while work and not bad and len(seen) < 400:
+        va = work.pop()
+        while va not in seen and len(seen) < 400:
+            seen.add(va)
+            try:
+                ins = decode_detail(image, va)
+            except Exception:
+                ins = None
+            if ins is None or ins.bytes[0] == 0xcc:
+                bad = True
+                break
+            m = ins.mnemonic
+            if m == "ret":
+                rets.add(ins.operands[0].imm if ins.operands else 0)
+                break
+            if m.startswith(("j", "loop")):
+                if not ins.operands or ins.operands[0].type != OP_IMM:
+                    bad = True
+                    break
+                work.append(ins.operands[0].imm)
+                if m == "jmp":
+                    break
+            va += ins.size
+    out = next(iter(rets)) if len(rets) == 1 and not bad and not work else None
+    cache[key] = out
+    return out
+
+
+class Aligned:
+    """One function of one exe, decoded at the addresses of the lines reccmp compared."""
+
+    def __init__(self, image, lines, table=()):
+        self.image = image
+        self.addrs = [a for a, _ in lines]
+        self.index = {a: i for i, a in enumerate(self.addrs)}
+        self.text = [t.split("\t")[0].strip() for _, t in lines]
+        self.insns = [decode_detail(image, a) for a in self.addrs]
+        # Jump table entries ("start + 0xNN"): the indices an indirect jmp can reach.
+        offsets = [int(t.split("+")[1], 16) for t in table if t.startswith("start + ")]
+        self.table = [self.index.get(self.addrs[0] + o) for o in offsets] if self.addrs else []
+        self.ok = all(i is not None for i in self.insns) and None not in self.table and all(
+            self.insns[k].address + self.insns[k].size == self.addrs[k + 1] for k in range(len(self.addrs) - 1))
+
+    def successors(self, i):
+        """Indices control can pass to after instruction i, or None when unknown (an indirect
+        jump with no table, a jump out of the function)."""
+        ins = self.insns[i]
+        m, ops = ins.mnemonic, ins.operands
+        if m == "ret":
+            return []
+        nxt = [] if m == "jmp" else [i + 1]
+        if self.is_branch(i):
+            if ops and ops[0].type == OP_IMM:
+                t = self.target(i)
+                if t is None:
+                    return None
+                nxt.append(t)
+            elif self.table and ops and ops[0].type == OP_MEM:
+                nxt += self.table
+            else:
+                return None
+        return [j for j in nxt if j < len(self.insns)]
+
+    def target(self, i):
+        """Index of the in-function target of the direct jump at i, or None."""
+        ins = self.insns[i]
+        if ins.operands and ins.operands[0].type == OP_IMM:
+            return self.index.get(ins.operands[0].imm)
+        return None
+
+    def is_branch(self, i):
+        return self.insns[i].mnemonic.startswith(("j", "loop"))
+
+    def depths(self):
+        """([bytes pushed below the entry esp before each instruction], None), or (None, why).
+        Followed along the direct branches from the entry (an entry is None where nothing
+        reaches it, or after a call whose callee's `ret N` can't be found); two paths to an
+        instruction must agree."""
+        import capstone
+        esp = capstone.x86.X86_REG_ESP
+        n = len(self.insns)
+        at = {0: 0}
+        work = [0]
+        while work:
+            i = work.pop()
+            depth = at[i]
+            ins = self.insns[i]
+            m, ops = ins.mnemonic, ins.operands
+            if m == "push" and ops[0].size == 4:
+                depth = None if depth is None else depth + 4
+            elif m == "pop" and ops[0].size == 4:
+                depth = None if depth is None else depth - 4
+            elif m in ("sub", "add") and ops[0].type == OP_REG and ops[0].reg == esp and ops[1].type == OP_IMM:
+                depth = None if depth is None else depth + ops[1].imm * (1 if m == "sub" else -1)
+            elif m == "call":
+                pop = callee_pop(self.image, ops[0].imm) if ins.bytes[0] == 0xe8 else None
+                depth = None if depth is None or pop is None else depth - pop
+            elif m == "ret" or self.text[i] == "lea esp, [esp]":
+                pass
+            elif esp in ins.regs_access()[1]:
+                return None, f"{ins.address:#x}: {m} changes esp"
+            nxt = self.successors(i) or []
+            for j in nxt:
+                if j not in at:
+                    at[j] = depth
+                    work.append(j)
+                elif at[j] != depth:
+                    if at[j] is None or depth is None:
+                        if at[j] is not None:  # an unknown path taints the join
+                            at[j] = None
+                            work.append(j)
+                        continue
+                    return None, f"{self.addrs[j]:#x}: esp depth differs between paths ({at[j]} / {depth})"
+        return [at.get(i) for i in range(n)], None
+
+
+_compare = []
+
+
+def reccmp_compare():
+    """reccmp's Compare for this tree (loaded once, ~5 s)."""
+    if not _compare:
+        os.environ["WINEPREFIX"] = str(ROOT / "toolchain" / "wineprefix")
+        os.environ.setdefault("WINEDEBUG", "-all")
+        os.chdir(ROOT)
+        import argparse
+        import logging
+        from reccmp.compare import Compare
+        from reccmp.project.detect import argparse_parse_project_target
+        logging.disable(logging.CRITICAL)
+        target = argparse_parse_project_target(argparse.Namespace(target="BIONICLE", paths_target=None))
+        _compare.append(Compare.from_target(target))
+    return _compare[0]
+
+
+def aligned_prefilter(entry):
+    """Cheap test on the report entry's diff: every differing block pairs its lines one to
+    one, and some pair is a raw jump or an esp slot."""
+    prs = pairs(entry)
+    if not prs or any(ra is None for _, _, ra, _ in prs):
+        return False
+    return any(JUMP_TEXT.match(o.split("\t")[0].strip()) or "[esp" in o for _, o, _, _ in prs)
+
+
+def aligned_rules(entry, orig_img, ours_img, trace=None, known=()):
+    """R4, R5 and R6 on the whole function, instruction by instruction: reccmp's own full
+    line lists (one line per instruction, as long on both sides), compared as it prints them
+    (symbol names included) after two normalisations, each verified:
+      * a jump with a raw-numbered target prints as a bare displacement. R5: fine when both
+        jumps target the same index of the alignment (the displacement differs only because
+        an earlier instruction's encoding is longer or shorter). R4: when they target
+        different indices, both target sequences run without a branch to a `ret` and read
+        the same line by line (the original jumps to one of two identical tails, ours to the
+        other).
+      * `[esp+N]` operands. R6: one injective map of frame bytes (address = N less the bytes
+        pushed so far, known and equal on both sides) takes each original access to ours
+        with the same size; caller-side addresses (return address, arguments) map to
+        themselves; around an address-taking `lea` the accessed bytes (gaps up to 4) all
+        move by the same delta; esp may appear nowhere else but push/pop/call/ret,
+        add/sub esp,imm and the cookie xor.
+    Mnemonics must agree at every index. Any other difference must be a register choice
+    that reccmp's own find_effective_match accepts on the normalised lines (jump rules
+    only). Returns the explanations, or None; trace(str) is told why not."""
+    say = trace or (lambda s: None)
+    result = reccmp_compare().compare_address(int(entry["address"], 16))
+    if result is None or result.rdiff is None:
+        return None
+    # Jump tables follow the code in the listing: a marker line without an address, then one
+    # `start + 0xNN` line per entry (offsets from the function's start). They are compared
+    # as text, which is only meaningful when every instruction pair has the same size.
+    def split(lines):
+        for k, (a, t) in enumerate(lines):
+            if not a or t.startswith("start + "):
+                return [(int(x, 16), y) for x, y in lines[:k]], [y for _, y in lines[k:]]
+        return [(int(x, 16), y) for x, y in lines], []
+    (code_o, table_o), (code_r, table_r) = split(result.rdiff.orig_inst), split(result.rdiff.recomp_inst)
+    if table_o != table_r:
+        say("jump tables differ")
+        return None
+    O, R = Aligned(orig_img, code_o, table_o), Aligned(ours_img, code_r, table_r)
+    if len(O.addrs) != len(R.addrs) or not O.ok or not R.ok:
+        say("not decodable, or different instruction counts")
+        return None
+    n = len(O.addrs)
+    if any(a.mnemonic != b.mnemonic for a, b in zip(O.insns, R.insns)):
+        say("mnemonics differ at some index")
+        return None
+    if table_o and any(a.size != b.size for a, b in zip(O.insns, R.insns)):
+        say("a jump table, and instruction sizes differ")
+        return None
+    why = []
+    to, tr = O.text[:], R.text[:]
+    for i in range(n):
+        if O.addrs[i] in known:  # a difference the other rules explained
+            to[i] = tr[i] = O.text[i]
+    jumped = False
+    for i in range(n):
+        jo, jr = JUMP_TEXT.match(O.text[i]), JUMP_TEXT.match(R.text[i])
+        if bool(jo) != bool(jr):
+            say(f"index {i}: a raw jump against another form")
+            return None
+        if not jo:
+            continue
+        if O.addrs[i] in known:
+            continue
+        a, b = O.target(i), R.target(i)
+        if a is None or b is None:
+            say(f"{O.addrs[i]:#x}: a jump out of the function")
+            return None
+        to[i] = tr[i] = jo.group(1) + " J"
+        if a == b:
+            if O.text[i] != R.text[i]:
+                jumped = True
+                why.append(f"{O.addrs[i]:#x}: R5: {jo.group(1)} {jo.group(2)} / {jr.group(2)} both target "
+                           f"instruction {a} of {n} (an earlier instruction's encoding length differs)")
+            continue
+
+        def tail(X, k):
+            out = []
+            for j in range(k, n):
+                if X.is_branch(j):
+                    return None
+                out.append(j)
+                if X.insns[j].mnemonic == "ret":
+                    return out
+            return None
+        ta, tb = tail(O, a), tail(R, b)
+        if not ta or not tb or len(ta) != len(tb):
+            say(f"{O.addrs[i]:#x}: targets {a} and {b} aren't branch-free tails of one length ending in ret")
+            return None
+        for x, y in zip(ta, tb):
+            if O.text[x] != R.text[y] or O.insns[x].size != R.insns[y].size or SLOT_TEXT.search(O.text[x]):
+                say(f"{O.addrs[i]:#x}: the tails differ at {O.addrs[x]:#x} / {R.addrs[y]:#x}")
+                return None
+        jumped = True
+        why.append(f"{O.addrs[i]:#x}: R4: {jo.group(1)} to the tail at {O.addrs[a]:#x}, ours to the identical tail at "
+                   f"{R.addrs[b]:#x} ({len(ta)} instructions up to ret)")
+    slots = any(SLOT_TEXT.search(O.text[i]) and O.text[i] != R.text[i] for i in range(n))
+    if slots:
+        res = slot_bijection(O, R, say)
+        if res is None:
+            return None
+        why.append(res)
+        to = [SLOT_TEXT.sub("[esp S]", t) for t in to]
+        tr = [SLOT_TEXT.sub("[esp S]", t) for t in tr]
+        if to != tr:
+            say("other differences besides the esp slots")
+            return None
+    elif to != tr:
+        from reccmp.compare.asm.fixes import find_effective_match
+        from reccmp.compare.pinned_sequences import SequenceMatcherWithPins
+        diff = SequenceMatcherWithPins(to, tr, [])
+        if not jumped or not find_effective_match(diff.get_opcodes(), to, tr):
+            say("the other differences aren't register choices")
+            return None
+        import pushdiff
+        if pushdiff.permuted_arguments(entry):
+            say("permuted call arguments")
+            return None
+        why.append("other differences: register choices (reccmp's effective check, jumps normalised)")
+    elif not jumped:
+        return None
+    return why
+
+
+def slot_bijection(O, R, say):
+    """R6 (see aligned_rules): the explanation, or None."""
+    import capstone
+    esp = capstone.x86.X86_REG_ESP
+    n = len(O.addrs)
+    for X in (O, R):
+        for i, t in enumerate(X.text):
+            plain = SLOT_TEXT.sub("", t)
+            if re.search(r"\besp\b", plain) and not re.match(
+                    r"^(add|sub) esp, (0x[0-9a-f]+|\d+)$|^xor \w+, esp$", plain) and t != "lea esp, [esp]":
+                say(f"{X.addrs[i]:#x}: esp used as a plain register ({t})")
+                return None
+    do, why_o = O.depths()
+    dr, why_r = R.depths()
+    if do is None or dr is None:
+        say(why_o or why_r)
+        return None
+    acc = []  # (index, orig bytes, our bytes, kind); kind: 'r', 'w', 'rw', 'lea'
+    for i in range(n):
+        if not SLOT_TEXT.search(O.text[i]) or O.text[i] == "lea esp, [esp]":  # (that one is a nop)
+            continue
+        if do[i] is None or dr[i] is None:
+            say(f"{O.addrs[i]:#x}: slot used where the esp depth is unknown")
+            return None
+        if do[i] != dr[i]:
+            say(f"{O.addrs[i]:#x}: esp depth {do[i]} against {dr[i]}")
+            return None
+        mo = [op for op in O.insns[i].operands if op.type == OP_MEM and op.mem.base == esp]
+        mr = [op for op in R.insns[i].operands if op.type == OP_MEM and op.mem.base == esp]
+        if len(mo) != 1 or len(mr) != 1 or mo[0].mem.index or mr[0].mem.index or mo[0].size != mr[0].size \
+                or mo[0].access != mr[0].access:
+            say(f"{O.addrs[i]:#x}: unusual esp operand")
+            return None
+        lea = O.insns[i].mnemonic == "lea"
+        size = 4 if lea else mo[0].size
+        if not size or not (lea or mo[0].access & 3):
+            say(f"{O.addrs[i]:#x}: slot of unknown size or access")
+            return None
+        ao, ar = mo[0].mem.disp - do[i], mr[0].mem.disp - dr[i]
+        if any(-1 < b < 4 for x in (ao, ar) for b in range(x, x + size)):
+            say(f"{O.addrs[i]:#x}: access reaches the return address ({ao:+d} / {ar:+d})")
+            return None
+        access = mo[0].access & 3
+        if O.insns[i].mnemonic.startswith(("fst", "fist", "fnst", "fbstp", "fnsave", "fsave")):
+            access = 2  # capstone reports x87 stores as reads
+        kind = "lea" if lea else {1: "r", 2: "w", 3: "rw"}[access]
+        acc.append((i, [ao + k for k in range(size)], [ar + k for k in range(size)], kind))
+    # Argument-area bytes: an access to one before it is written on any path is the incoming
+    # value (it must be the same byte on both sides); once written on every path it is scratch
+    # like a local. A byte written on only some paths at an access is refused.
+    phase = {}
+    for col, X in ((1, O), (2, R)):
+        res = arg_phases(X, [(a[0], a[col], a[3]) for a in acc])
+        if isinstance(res, str):
+            say(res)
+            return None
+        phase[col] = res
+    f, g, escapes, count, incoming = {}, {}, [], 0, 0
+    for i, bo, br, kind in acc:
+        po, pr = phase[1].get(i), phase[2].get(i)
+        if po != pr:
+            say(f"{O.addrs[i]:#x}: the argument bytes are the incoming value on one side only")
+            return None
+        if po == "incoming":
+            if bo != br:
+                say(f"{O.addrs[i]:#x}: an incoming argument moves ({bo[0]:+d} -> {br[0]:+d})")
+                return None
+            incoming += 1
+            continue
+        if kind == "lea":
+            escapes.append(bo[0])
+        for x, y in zip(bo[:1] if kind == "lea" else bo, br[:1] if kind == "lea" else br):
+            if f.setdefault(x, y) != y or g.setdefault(y, x) != x:
+                say(f"{O.addrs[i]:#x}: frame byte {x:+d} (ours {y:+d}) breaks the bijection: it is already "
+                    f"{f.get(x, 0):+d} in ours, or ours is already the image of {g.get(y, 0):+d}")
+                return None
+        count += 1
+    keys = sorted(f)
+    clusters, cur = [], keys[:1]
+    for b in keys[1:]:
+        if b - cur[-1] <= 5:
+            cur.append(b)
+        else:
+            clusters.append(cur)
+            cur = [b]
+    if cur:
+        clusters.append(cur)
+    for c in clusters:
+        if any(c[0] <= e <= c[-1] for e in escapes) and len({f[b] - b for b in c}) != 1:
+            say(f"an address-taken slot's neighbours ({c[0]:+d}..{c[-1]:+d}) don't move together")
+            return None
+    moves = sorted({(a, f[a]) for a in f if f[a] != a})
+    return (f"R6: {count + incoming} esp-slot accesses; {count} under one bijection of frame bytes (esp depth equal "
+            f"at each), {incoming} reading incoming arguments unmoved: "
+            + ", ".join(f"{a:+#x}->{b:+#x}" for a, b in moves[:6]) + (" ..." if len(moves) > 6 else ""))
+
+
+def arg_phases(X, acc):
+    """{index: 'incoming' | 'scratch'} for the slot accesses acc [(index, bytes, kind)] of one
+    side, or the reason it can't be told. Only bytes of the argument area (>= 4) can be the
+    incoming value; the rest is scratch. Forward may/must analysis of "written on some/every
+    path so far" over the branches."""
+    n = len(X.addrs)
+    tracked = {b for _, bytes_, _ in acc for b in bytes_ if b >= 4}
+    by_index = collections.defaultdict(list)
+    for i, bytes_, kind in acc:
+        by_index[i].append((bytes_, kind))
+    if not tracked:
+        return {i: "scratch" for i, _, _ in acc}
+    succ = []
+    for i in range(n):
+        nxt = X.successors(i)
+        if nxt is None:
+            return f"{X.addrs[i]:#x}: a jump the listing can't follow, with argument slots in use"
+        succ.append(nxt)
+    state = {0: (frozenset(), frozenset())}  # index -> (written on every path, on some path)
+    work = [0]
+    out = {}
+    while work:
+        i = work.pop()
+        must, may = set(state[i][0]), set(state[i][1])
+        for bytes_, kind in by_index.get(i, []):
+            hit = [b for b in bytes_ if b in tracked]
+            if kind != "w":  # a read, read-modify-write or an address taken
+                if hit and any(b in must for b in hit) != all(b in must for b in hit) \
+                        or any(b in may and b not in must for b in hit):
+                    return f"{X.addrs[i]:#x}: an argument slot written on only some paths is read here"
+                out[i] = "scratch" if hit and all(b in must for b in hit) or not hit else "incoming"
+            else:
+                out[i] = "scratch"
+            if kind in ("w", "rw"):
+                must.update(hit)
+                may.update(hit)
+        new = (frozenset(must), frozenset(may))
+        for j in succ[i]:
+            cur = state.get(j)
+            nxt = new if cur is None else (cur[0] & new[0], cur[1] | new[1])
+            if nxt != cur:
+                state[j] = nxt
+                work.append(j)
+    for i, _, _ in acc:
+        out.setdefault(i, "scratch")
+    return out
+
+
 STATS = collections.Counter()
 
 
@@ -563,7 +1006,15 @@ def find(report):
     found = {}
     callees.stats.clear()
     for e in candidates:
-        why = check(e, orig_img, ours_img, gvars, ext, folded, callees)
+        defer = []
+        why = check(e, orig_img, ours_img, gvars, ext, folded, callees, defer)
+        if why and defer:
+            # Differences the other rules explained, plus jumps and esp slots for R4-R6.
+            known = {int(x.split(":")[0], 16) for x in why if not x.endswith(": deferred")}
+            rest = aligned_rules(e, orig_img, ours_img, known=known)
+            why = [x for x in why if not x.endswith(": deferred")] + rest if rest else None
+        elif not why and aligned_prefilter(e):
+            why = aligned_rules(e, orig_img, ours_img)
         if why:
             found[e["address"]] = {"name": e["name"], "matching": e["matching"], "offsets": why}
     # The folded functions themselves: reccmp drops them when there are several copies.
@@ -594,10 +1045,11 @@ def main():
     rules = collections.Counter()
     for info in found.values():
         text = " ".join(info["offsets"])
-        for rule in ("R1", "R2", "R3"):
+        for rule in ("R1", "R2", "R3", "R4", "R5", "R6"):
             rules[rule] += f"{rule}:" in text
     print(f"{len(found)} functions identical apart from unnamed addresses; functions using "
-          f"R1 {rules['R1']}, R2 {rules['R2']}, R3 {rules['R3']}")
+          f"R1 {rules['R1']}, R2 {rules['R2']}, R3 {rules['R3']}, R4 {rules['R4']}, R5 {rules['R5']}, "
+          f"R6 {rules['R6']}")
 
 
 if __name__ == "__main__":
