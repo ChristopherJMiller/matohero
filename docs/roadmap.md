@@ -126,7 +126,13 @@ lever.
    found nothing; batch 1 (54 functions: the audit's 41 pure register/slot/jump functions and
    the 27 src/game residue ones, 3 minutes each) started 2026-11-28 in the `permbatch`
    workspace. Moves that change no instruction give no gradient (pure scheduling), so expect
-   few hits.
+   few hits. **First results (2026-11-28): the best yield of the afternoon.** From ~50
+   functions searched: `instNuGCutSceneUpdate` (99.65%, 2.1 KB) and
+   `Creature::MovePhysicsShadow` exact, `BezierLinePos`, `GjkRayCast`, `WaterArc::FindTargets`,
+   `xEndCreature` and the four `*_TauntOpponent` raised (1-2 points each). Apply a batch's
+   gains with `tools/permapply.py WORKSPACE --apply`, then build, reccmp and regress here
+   (revert any that regress; the batch scored against its own tree). Batch mode skips
+   functions with no source (compiler-generated destructors).
 6b. **Near leads by instruction multiset (2026-11-28):** functions at 85-100% whose instruction
    sets (registers, slots and addresses normalised) differ by one to four instructions
    (build/scratch/near12.txt, near34.txt: 133). 29 with concrete leads worked: `DynoTri::RayCast`
