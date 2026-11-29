@@ -200,6 +200,12 @@ timed in-game overlay.
 
 ## Scripted smoke route (`tools/smoke.py`, 2026-11-28)
 
+**Reference screenshots (2026-11-29):** build/smoke-ref/ holds the 18 checkpoints of an
+unhooked original run (`tools/smoke.py --original --update-ref`, approved by Chris; it passed
+every checkpoint and wrote no save). Menu checkpoints now compare against them instead of only
+testing "not blank". Regenerate them only if the route changes. The run uses fixed waits (no
+trace), so a slow machine can shift a frame: compare by eye before trusting a failure there.
+
 **Coverage drifts down as matching grows:** the trace counts calls that enter through the
 original's entry point, so a callee of a newly hooked caller is called inside our DLL and stops
 counting. On 2026-11-28 coverage fell from 1334 to 1306 with no behaviour change: an old-commit
