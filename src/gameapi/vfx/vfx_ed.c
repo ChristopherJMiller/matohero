@@ -1349,6 +1349,8 @@ static void VuMtxMul(NUMTX *a, NUMTX *b, NUMTX *out) {
  * as a cross and a cube. */
 // FUNCTION: BIONICLE 0x52fba0
 void EffectsEdDrawTimeline(void) {
+    _VUVEC pos;
+    char text[128];
     int bgcol;
     int curscol;
     int linecol;
@@ -1359,9 +1361,7 @@ void EffectsEdDrawTimeline(void) {
     int t;
     int col;
     int rand;
-    char text[128];
     char cut[256];
-    _VUVEC pos;
     _VUMTX mtx;
     VFX_KEY *key;
     int HBX;
@@ -1390,17 +1390,17 @@ void EffectsEdDrawTimeline(void) {
         placement = 0;
         rand = NuRand(&nurand);
         switch (tool_mode) {
-        case 0:
-            // STRING: BIONICLE 0x5dfaa4
-            sprintf(text, "Editing \"%s\"", editing_vfx->name);
+        case 2:
+            // STRING: BIONICLE 0x5dfad8
+            sprintf(text, "Edit key ROTATION (L1+R1 to reset)");
             break;
         case 1:
             // STRING: BIONICLE 0x5dfab4
             sprintf(text, "Edit key POSITION (L1+R1 to reset)");
             break;
-        case 2:
-            // STRING: BIONICLE 0x5dfad8
-            sprintf(text, "Edit key ROTATION (L1+R1 to reset)");
+        case 0:
+            // STRING: BIONICLE 0x5dfaa4
+            sprintf(text, "Editing \"%s\"", editing_vfx->name);
             break;
         }
         NuQFntPrintEx(vfx_qfont, 0xa0, 0xa00, 0, text);
@@ -1414,34 +1414,39 @@ void EffectsEdDrawTimeline(void) {
             sprintf(text, "%.02f", timeline_zoom);
             NuQFntPrintEx(vfx_qfont, 0x26c0, 0xaa0, 1, text);
         }
-        for (k = 0; k < editing_vfx->key_count; k++) {
-            if (editing_vfx->key[k].time < timeline_zoom) {
-                matching = 0;
-                for (t = 0; t < editing_vfx->key_count; t++) {
-                    if (t == k) {
-                        placement = matching;
-                    }
-                    if (editing_vfx->key[t].time == editing_vfx->key[k].time) {
+        k = 0;
+        if (k < editing_vfx->key_count) {
+            do {
+                if (editing_vfx->key[k].time < timeline_zoom) {
+                    matching = 0;
+                    for (t = 0; t < editing_vfx->key_count; t++) {
+                        if (t == k) {
+                            placement = matching;
+                        }
+                        if (editing_vfx->key[t].time != editing_vfx->key[k].time) {
+                            continue;
+                        }
                         matching++;
                     }
+                    if (k == editing_key) {
+                        col = rand;
+                    } else if (tool_mode != 0) {
+                        col = curscol;
+                    } else {
+                        col = type_col[editing_vfx->key[k].type];
+                    }
+                    timeline_pos = editing_vfx->key[k].time / timeline_zoom;
+                    if ((editing_vfx->key[k].flags & VFX_KEY_FLAG_HIDE) == 0 && editing_vfx->key[k].notfound == NULL) {
+                        HBX = (20 - (int)(timeline_pos * -600.0f)) * 16;
+                        NuRndrRect2di(HBX, placement * 0x60 + 0xaf0, 0xa0, 0x50, col, numtl_defaultmtl2d);
+                    } else {
+                        HBX = (20 - (int)(timeline_pos * -600.0f)) * 16;
+                        NuRndrLineRect2di(HBX, placement * 0x60 + 0xaf0, 0xa0, 0x50, col, numtl_defaultmtl2d);
+                    }
+                    NuRndrLineRect2di(HBX, 0xaa0, 0, 0x50, col, numtl_defaultmtl2d);
                 }
-                if (k == editing_key) {
-                    col = rand;
-                } else if (tool_mode != 0) {
-                    col = curscol;
-                } else {
-                    col = type_col[editing_vfx->key[k].type];
-                }
-                timeline_pos = editing_vfx->key[k].time / timeline_zoom;
-                if ((editing_vfx->key[k].flags & VFX_KEY_FLAG_HIDE) == 0 && editing_vfx->key[k].notfound == NULL) {
-                    HBX = (20 - (int)(timeline_pos * -600.0f)) * 16;
-                    NuRndrRect2di(HBX, placement * 0x60 + 0xaf0, 0xa0, 0x50, col, numtl_defaultmtl2d);
-                } else {
-                    HBX = (20 - (int)(timeline_pos * -600.0f)) * 16;
-                    NuRndrLineRect2di(HBX, placement * 0x60 + 0xaf0, 0xa0, 0x50, col, numtl_defaultmtl2d);
-                }
-                NuRndrLineRect2di(HBX, 0xaa0, 0, 0x50, col, numtl_defaultmtl2d);
-            }
+                k++;
+            } while (k < editing_vfx->key_count);
         }
         NuQFntSet(vfx_qfont);
         if (editing_key >= 0) {
@@ -1453,6 +1458,10 @@ void EffectsEdDrawTimeline(void) {
             NuQFntSetColour(vfx_qfont, col);
             key = &editing_vfx->key[editing_key];
             switch (key->type) {
+            case VFX_SFX:
+                // STRING: BIONICLE 0x5df9e8
+                sprintf(text, "Key %d: SFX \"%s\" Vol = %.02f", editing_key, VFX_GetKeyName(key), key->parameter1);
+                break;
             case VFX_PARTICLE:
                 // STRING: BIONICLE 0x5dfa74
                 sprintf(text, "Key %d: Particle \"%s\" x%d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
@@ -1460,14 +1469,6 @@ void EffectsEdDrawTimeline(void) {
             case VFX_PART:
                 // STRING: BIONICLE 0x5dfa5c
                 sprintf(text, "Key %d: PART \"%s\" x%d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
-                break;
-            case VFX_SFX:
-                // STRING: BIONICLE 0x5df9e8
-                sprintf(text, "Key %d: SFX \"%s\" Vol = %.02f", editing_key, VFX_GetKeyName(key), key->parameter1);
-                break;
-            case VFX_VFX:
-                // STRING: BIONICLE 0x5df9d4
-                sprintf(text, "Key %d: VFX \"%s\"", editing_key, VFX_GetKeyName(key));
                 break;
             case VFX_CUTSCENE:
                 if (VFX_GetKeyName(key) == NULL) {
@@ -1481,6 +1482,10 @@ void EffectsEdDrawTimeline(void) {
                     key = &editing_vfx->key[editing_key];
                     sprintf(text, "Key %d: Cutscene \"%s\" Rate = %d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
                 }
+                break;
+            case VFX_VFX:
+                // STRING: BIONICLE 0x5df9d4
+                sprintf(text, "Key %d: VFX \"%s\"", editing_key, VFX_GetKeyName(key));
                 break;
             case VFX_SPECIAL:
                 // STRING: BIONICLE 0x5dfa08
@@ -1510,8 +1515,8 @@ void EffectsEdDrawTimeline(void) {
             NuQFntPrintEx(vfx_qfont, (20 - (int)(timeline_time / timeline_zoom * -600.0f)) * 16, 0xaa0, 0, text);
         }
         NuRndrLineRect2di((20 - (int)(timeline_time / timeline_zoom * -600.0f)) * 16, 0xaa0, 0, 0x230, curscol, numtl_defaultmtl2d);
-        pos.x = testmtx.m._30;
         pos.y = testmtx.m._31;
+        pos.x = testmtx.m._30;
         pos.w = testmtx.m._33;
         pos.z = testmtx.m._32;
         EdDrawCross(&pos, 1.5f, 0x80808080);

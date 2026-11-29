@@ -1035,8 +1035,7 @@ void NewStatusBoss3D::Init() {
 int NewStatusBoss3D::Process(int Flags) {
     VuVec Rel;
 
-    int Ret;
-    Ret = 0;
+    int Ret = 0;
     if ((Flags & 1) != 0) {
         Skipping = 1;
     }
@@ -1069,7 +1068,7 @@ int NewStatusBoss3D::Process(int Flags) {
             if (NewStatWindow[13] != NULL) {
                 NewStatWindow[13]->Activate(1);
             }
-            NewBasePirakaVel.y = NewBasePirakaVel.y - FRAMETIME * 9.8f;
+            NewBasePirakaVel.y = NewBasePirakaVel.y - 9.8f * FRAMETIME;
             NewBasePirakaPos.y = NewBasePirakaPos.y + NewBasePirakaVel.y * FRAMETIME;
             if (NewBasePirakaPos.y < BOSS3DMIDDLEPOS.y) {
                 PlaySfxById(NewStatSfx[0], NULL);
@@ -1081,8 +1080,8 @@ int NewStatusBoss3D::Process(int Flags) {
         break;
     case 3:
         if (ProcessTimer(NewPirakaTurnTimer) != 0) {
-            NewPirakaTurnTimer = PIRAKAPREVIEWTURNTIME;
             NewPirakaTurnStage = (NewPirakaTurnStage + 1) & 3;
+            NewPirakaTurnTimer = PIRAKAPREVIEWTURNTIME;
         }
         if (ProcessTimer(Timer) != 0 || Skipping != 0) {
             Timer = 1.0f;
@@ -1157,7 +1156,7 @@ int NewStatusBoss3D::Process(int Flags) {
         Ret = 8;
         break;
     }
-    if (Stage >= 2 && Stage <= 5) {
+    if (2 <= Stage && Stage <= 5) {
         BlockLegoCounter = 1;
     }
     return Ret;
@@ -1740,7 +1739,7 @@ int NewStatusSilverCanisters::SubProcess(int SkipNow) {
         SubCanisterVel = *(VuVec *)&v000;
     }
     Skipping = Skipping | SkipNow;
-    if (Skipping != 0) {
+    if (0 != Skipping) {
         for (i = 0; i < NumSilverCanisters; i++) {
             SilverCanistersGot[i] = Getting[i];
         }
@@ -1769,8 +1768,8 @@ int NewStatusSilverCanisters::SubProcess(int SkipNow) {
             Rel.y = SCANTARGEND.y - SCANTARGSTART.y;
             Rel.z = SCANTARGEND.z - SCANTARGSTART.z;
             NuVecNorm((NUVEC *)&Rel, (NUVEC *)&Rel);
-            SubCanisterVel.x = SUBCANTOSCREENSPEED * Rel.x;
             SubCanisterVel.y = Rel.y * SUBCANTOSCREENSPEED;
+            SubCanisterVel.x = SUBCANTOSCREENSPEED * Rel.x;
             SubCanisterVel.z = Rel.z * SUBCANTOSCREENSPEED;
             SubStage++;
             return Ret;
@@ -1812,7 +1811,7 @@ int NewStatusSilverCanisters::SubProcess(int SkipNow) {
             SubCanisterVel.x = Dir.x * SUBCANTOGRIDSPEED;
             SubCanisterVel.y = Dir.y * SUBCANTOGRIDSPEED;
             SubCanisterVel.z = Dir.z * SUBCANTOGRIDSPEED;
-            fMag = fMag / SUBCANTOGRIDSPEED;
+            fMag /= SUBCANTOGRIDSPEED;
             SubStage++;
             SubCanisterVelAngX = DELTAANGX / fMag;
             return Ret;
@@ -1854,8 +1853,8 @@ int NewStatusSilverCanisters::SubProcess(int SkipNow) {
                 if (type >= 0) {
                     *(VuVecData *)&adjusted_pos = SILVCANPTLPOSE;
                     adjusted_pos.z = adjusted_pos.z - 0.1f;
-                    adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
                     adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
+                    adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
                     key = -1;
                     AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
                     return Ret;

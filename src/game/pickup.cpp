@@ -2114,6 +2114,7 @@ static __forceinline int PickupCutCamActive(CutSceneManager *m) {
 
 // FUNCTION: BIONICLE 0x48df50
 void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
+    float fMag;
     RayResult Result;
     VuVec *PlayerPos;
     VuVec RayDir;
@@ -2129,16 +2130,11 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     DynLegoBlock *Next;
     float TimeBasePickupTime;
     float fDot;
-    float fMag;
     float Mag;
     int i;
     int j;
 
-    if (DAT_00652cbc != NULL && DAT_00652cbc->DeathTime == 0.0f) {
-        CanPickup = 1;
-    } else {
-        CanPickup = 0;
-    }
+    CanPickup = DAT_00652cbc != NULL && DAT_00652cbc->DeathTime == 0.0f ? 1 : 0;
     if (Game.GenFlags[0x4a] != 0) {
         Game.GenFlags[0x4a] = 0;
         GetNextUnlockPickup(1);
@@ -2175,11 +2171,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
         if (p->Sleeping == 0) {
             NormalMove = 1;
             if (Game.LevelTime >= p->NextCollisionTime) {
-                if (p->Type >= 0x12) {
-                    ToFi = FRAMETIME;
-                } else {
-                    ToFi = LOWTYPECASTTIME;
-                }
+                ToFi = p->Type >= 0x12 ? FRAMETIME : LOWTYPECASTTIME;
                 Vel = &p->Velocity;
                 RayDir.x = ToFi * Vel->x;
                 RayDir.y = ToFi * Vel->y;
@@ -2195,11 +2187,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                     RayDir.y = RayDir.y * InvMag;
                     RayDir.z = RayDir.z * InvMag;
                     Geom *C;
-                    if (p->Type >= 0x12) {
-                        C = SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, 1.0f, OrigToFi, &Result);
-                    } else {
-                        C = SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, OrigToFi, 2, &Result);
-                    }
+                    C = p->Type >= 0x12 ? SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, 1.0f, OrigToFi, &Result) : SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, OrigToFi, 2, &Result);
                     if (C != NULL) {
                         if (Result.Embedded != 0 && p->Type >= 0x12) {
                             p->Sleeping = 1;

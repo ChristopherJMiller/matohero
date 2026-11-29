@@ -1389,7 +1389,8 @@ void CreatureManager::ProcessPush() {
 
     for (creature1 = m_Creatures.head; creature1 != NULL; creature1 = creature1->next) {
         if ((player->ApiFlags & 0x1000) && player->ApiDead == 0 && (creature1->ApiFlags & 0x1000) && creature1->ApiDead == 0) {
-            TerrainCharacter *ptc = (TerrainCharacter *)player->TerrCharMem;
+            TerrainCharacter *ptc;
+            ptc = (TerrainCharacter *)player->TerrCharMem;
             TerrainCharacter *ctc = (TerrainCharacter *)creature1->TerrCharMem;
             VuVec &ppos = player->GetPos();
             VuVec &cpos = creature1->GetPos();
@@ -1410,7 +1411,7 @@ void CreatureManager::ProcessPush() {
                     if (player->ApiPushPriority < creature1->ApiPushPriority) {
                         total_vel = ptc->Velocity + ctc->Velocity;
                         total_rspeed = total_vel.Magnitude();
-                        if (total_rspeed > 0.0f) {
+                        if (0.0f < total_rspeed) {
                             total_rspeed = 1.0f / total_rspeed;
                         }
                         float pmag = ptc->Velocity.Magnitude();

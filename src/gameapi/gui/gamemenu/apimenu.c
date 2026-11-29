@@ -703,6 +703,7 @@ void MenuRepeat(int *key, int *out, float *time, unsigned char *count, float del
 
 // FUNCTION: BIONICLE 0x522620
 int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bits, unsigned int l_bits_db, float frametime, int BUTTON_MENUSELECT, int BUTTON_MENUCANCEL, int BUTTON_START, int BUTTON_SELECT) {
+    MENU *menu;
     int old;
     int sfx;
     int UP;
@@ -723,7 +724,6 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     int bits_db;
     int UP2;
     int DOWN2;
-    MENU *menu;
     short y_min;
     int x_count;
     int y_count;
@@ -764,7 +764,7 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     RIGHT = bits_db & 0x2000;
     FASTUP = bits & 0x1000;
     if (fastup_lock != 0) {
-        if (FASTUP != 0) {
+        if (0 != FASTUP) {
             FASTUP = 0;
         } else {
             fastup_lock = 0;
@@ -779,7 +779,7 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
         }
     }
     FASTLEFT = bits & 0x8000;
-    if (fastleft_lock != 0) {
+    if (0 != fastleft_lock) {
         if (FASTLEFT != 0) {
             FASTLEFT = 0;
         } else {
@@ -820,7 +820,7 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
         FASTRIGHT = 0;
         FASTLEFT = 0;
     }
-    if (LEFT1 != 0 && RIGHT1 != 0) {
+    if (LEFT1 != 0 && 0 != RIGHT1) {
         RIGHT1 = 0;
         LEFT1 = 0;
     }
@@ -837,8 +837,8 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     MenuRepeat(&FASTDOWN, &DOWN, &menu->down_repeat_time, &menu->down_repeat_count, 0.1f, frametime);
     MenuRepeat(&FASTLEFT, &LEFT, &menu->left_repeat_time, &menu->left_repeat_count, 0.1f, frametime);
     MenuRepeat(&FASTRIGHT, &RIGHT, &menu->right_repeat_time, &menu->right_repeat_count, 0.1f, frametime);
-    y_min = menu->y_min;
     x_count = menu->x_max - menu->x_min + 1;
+    y_min = menu->y_min;
     y_count = menu->y_max - y_min + 1;
     if (menu->itemwait_time < menu->itemwait_duration) {
         menu->itemwait_time = frametime + menu->itemwait_time;
@@ -851,8 +851,8 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
             }
         }
     } else {
-        old = menu->y;
         moved = 0;
+        old = menu->y;
         if (menu->y < y_min) {
             menu->y = y_min;
             moved = 1;
@@ -878,7 +878,7 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
         }
         if (menu->y != old) {
             menu->item_time = 0.0f;
-            if (moved == 0) {
+            if (0 == moved) {
                 sfx = MENUSFX_MENUMOVE;
             }
         }

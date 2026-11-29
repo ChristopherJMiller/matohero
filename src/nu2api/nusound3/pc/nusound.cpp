@@ -420,8 +420,8 @@ void SoundVoiceManagerPC::LoadSample(const char *name, int index) {
     DSBUFFERDESC desc;
     void *p1;
     void *p2;
-    DWORD n1;
     DWORD n2;
+    DWORD n1;
     int bytes_per_sample;
 
     if (PCSampleLoadEnabled == 0) {
@@ -433,7 +433,7 @@ void SoundVoiceManagerPC::LoadSample(const char *name, int index) {
         sprintf(path, "%s.rad", name);
         if (NuDatGetFileInfo(dat, path, &start, &len) != 0) {
             h = CreateFileA(dat->name, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-            if (h != INVALID_HANDLE_VALUE) {
+            if (INVALID_HANDLE_VALUE != h) {
                 SetFilePointer(h, start, NULL, FILE_BEGIN);
                 goto opened;
             }
@@ -456,14 +456,14 @@ opened:
     bytes_per_sample = ((signed char)header[2]) * ((signed char)(header[2] >> 8));
     wf.wFormatTag = 1;
     wf.nChannels = (signed char)(header[2] >> 8);
-    wf.nSamplesPerSec = header[0];
     wf.nAvgBytesPerSec = bytes_per_sample * header[0];
+    wf.nSamplesPerSec = header[0];
     wf.nBlockAlign = (WORD)bytes_per_sample;
     wf.wBitsPerSample = (WORD)(((signed char)header[2]) << 3);
     wf.cbSize = 0;
     memset(&desc, 0, sizeof(desc));
     desc.guid3DAlgorithm = PCDS3DAlgorithmDefault;
-    desc.dwBufferBytes = bytes_per_sample * header[1];
+    desc.dwBufferBytes = header[1] * bytes_per_sample;
     desc.lpwfxFormat = &wf;
     desc.dwSize = sizeof(desc);
     desc.dwFlags = 0xb8;
