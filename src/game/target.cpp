@@ -923,8 +923,8 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
     int i;
     int j;
 
-    TargetList = Targets[1 - CurrentTargetList];
     TempDir = Dir;
+    TargetList = Targets[1 - CurrentTargetList];
     HitId = NULL;
     VuVecAddScale(&Stop, &Start, &Dir, ToFi);
     NuVecMin((NUVEC *)&Min, (NUVEC *)&Start, (NUVEC *)&Stop);
@@ -1045,8 +1045,9 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
             BestScaleSqr = 1.0f;
             PQ = Stop - Start;
             PQSqr = VecMagSqrInl(&PQ);
-            if (PQSqr > 0.01f && HitId->NumSubTargets > 0) {
-                float InvPQSqr = 1.0f / PQSqr;
+            if (0.01f < PQSqr && HitId->NumSubTargets > 0) {
+                float InvPQSqr;
+                InvPQSqr = 1.0f / PQSqr;
                 for (i = 0; i < HitId->NumSubTargets; i++) {
                     PA.x = HitId->SubTargetOffsets[i].x - Start.x;
                     PA.y = HitId->SubTargetOffsets[i].y - Start.y;

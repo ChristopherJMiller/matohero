@@ -3146,7 +3146,7 @@ GAMEACT(SetHealth) {
     }
     if (pObj != NULL) {
         pObj->Health = iVal;
-        if (pObj->MaxHealth < iVal) {
+        if (iVal > pObj->MaxHealth) {
             pObj->MaxHealth = iVal;
         }
         if (!iNoDisplay && !pObj->Boss) {

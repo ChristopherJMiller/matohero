@@ -185,20 +185,16 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         m = n.x * n.x + n.y * n.y + n.z * n.z;
         if (m > 0.0f) {
             m = NuFsqrt(m);
-            if (m != 0.0f) {
-                m = 1.0f / m;
-            } else {
-                m = 0.0f;
-            }
+            m = m != 0.0f ? 1.0f / m : 0.0f;
         }
         n.x = n.x * m;
         n.y = n.y * m;
         n.z = n.z * m;
         la = ux * ux + uy * uy + uz * uz;
-        if (la > 0.0f && (s = NuFsqrt(la)) != 0.0f) {
-            la = 1.0f / s;
-        } else {
+        if (!(la > 0.0f && (s = NuFsqrt(la)) != 0.0f)) {
             la = 0.0f;
+        } else {
+            la = 1.0f / s;
         }
         t0 = n.x * b.x + n.y * b.y + n.z * b.z;
         t1 = n.x * d.x + n.y * d.y + n.z * d.z;
@@ -210,8 +206,8 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
             pc_stencil_stat += 2;
             switch (i) {
             case 0:
-                p.x = n.x * k + ux;
                 p.y = n.y * k + uy;
+                p.x = n.x * k + ux;
                 p.z = n.z * k + uz;
                 q.x = n.x * k - ux;
                 q.y = n.y * k - uy;
@@ -228,8 +224,8 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
                 break;
             case 2:
                 s = la * k;
-                p.x = (n.x * k * 0.707107 - ux) - s * ux * 0.707107;
                 p.y = (n.y * k * 0.707107 - uy) - s * uy * 0.707107;
+                p.x = (n.x * k * 0.707107 - ux) - s * ux * 0.707107;
                 p.z = (n.z * k * 0.707107 - uz) - s * uz * 0.707107;
                 q.x = -ux - k * ux;
                 q.y = -uy - k * uy;
@@ -287,7 +283,7 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
                 p.z = p.z * uz;
                 q.x = la * k * ux * 0.707107 + (ux - n.x * k * -0.707107);
                 q.y = la * k * uy * 0.707107 + (uy - n.y * k * -0.707107);
-                s = n.z * k * -0.707107;
+                s = k * n.z * -0.707107;
                 q.z = la * k * uz * 0.707107 + (uz - s);
                 break;
             case 9:
@@ -358,7 +354,7 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         if (la > 0.0f) {
             NuFsqrt(la);
         }
-        t0 = n.x * b.x + n.y * b.y + n.z * b.z;
+        t0 = n.y * b.y + n.x * b.x + n.z * b.z;
         t1 = n.x * d.x + n.y * d.y + n.z * d.z;
         k = NuFsqrt(t0 * t0 + t1 * t1);
         o.x = n.x * k;

@@ -3383,7 +3383,7 @@ void Creature::NewDefaultMove() {
         }
         NewSeekHalfLife(&AngVelY, Turn, CALCPOW_0_1f);
         DeltaY = (short)(int)(FRAMETIME * AngVelY);
-        if ((RotY < 0 && DeltaY < RotY) || (RotY > 0 && RotY < DeltaY)) {
+        if ((RotY < 0 && DeltaY < RotY) || (RotY > 0 && DeltaY > RotY)) {
             AngVelY = 0.0f;
             DeltaY = RotY;
         }
@@ -3431,17 +3431,17 @@ void Creature::NewDefaultMove() {
             SetTargetFlyingHeight(ai_pathpos.y);
         }
         dh = TargetFlyingHeight - GetPos().y;
-        if (NuFabs(dh) <= 0.05f) {
+        if (!(NuFabs(dh) <= 0.05f)) {
+            TERRCHAR(this).ShouldBeOnGround = 0;
+            TERRCHAR(this).OnGround = 0;
+            rate = CALCPOW_0_5f;
+        } else {
             if (CruisingHeight == 0.0f) {
                 TERRCHAR(this).ShouldBeOnGround = 1;
                 TERRCHAR(this).OnGround = 1;
             }
             dh = 0.0f;
             rate = CALCPOW_0_2f;
-        } else {
-            TERRCHAR(this).ShouldBeOnGround = 0;
-            TERRCHAR(this).OnGround = 0;
-            rate = CALCPOW_0_5f;
         }
         NewSeekHalfLife(&TERRCHAR(this).Velocity.y, dh, rate);
     }

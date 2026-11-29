@@ -318,8 +318,8 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     NearStack.Push(0);
     NearMinStack.Push(0.0f);
     do {
-        int NodeIndex;
         float t;
+        int NodeIndex;
         if (NearStack.IsEmpty()) {
             NodeIndex = FarStack.Pop();
             t = FarMinStack.Pop();
@@ -337,7 +337,7 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                     NearMinStack.Push(t);
                     float dt = n->Back_Plane - p;
                     if (AXIS(R.Normal, n->Norm_Index) != 0.0f) {
-                        dt = dt / AXIS(R.Normal, n->Norm_Index);
+                        dt /= AXIS(R.Normal, n->Norm_Index);
                     }
                     if (dt >= 0.0f && dt < Result.Tofi) {
                         FarStack.Push(NodeIndex + 1);
@@ -348,7 +348,7 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                     NearMinStack.Push(t);
                     float dt = n->Front_Plane - p;
                     if (AXIS(R.Normal, n->Norm_Index) != 0.0f) {
-                        dt = dt / AXIS(R.Normal, n->Norm_Index);
+                        dt /= AXIS(R.Normal, n->Norm_Index);
                     }
                     if (dt >= 0.0f && dt < Result.Tofi) {
                         FarStack.Push(n->Back_Index);
@@ -363,7 +363,7 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             } else {
                 KdBucket *b = &Buckets[n->Back_Index];
                 float d = RayCastAABB(b->Min, b->Max, R.Origin, R.Normal);
-                if (0.0f <= d && d < Result.Tofi) {
+                if (d >= 0.0f && d < Result.Tofi) {
                     for (unsigned int i = 0; i < b->NumTris(); i++) {
                         KdQuad *q = &Quads[b->TriIndex() + i];
                         if (q->TerrainExtra == 0 || (FilterMask & q->TerrainExtra) == 0) {
@@ -375,20 +375,21 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                             QMax.y = CORNER(q, 8)->y;
                             QMax.z = CORNER(q, 10)->z;
                             d = RayCastAABB(QMin, QMax, R.Origin, R.Normal);
-                            if (0.0f <= d && d < Result.Tofi) {
-                                VuVec *V0 = &Verts[q->Indeces[0]];
+                            if (d >= 0.0f && d < Result.Tofi) {
+                                VuVec *V0;
+                                V0 = &Verts[q->Indeces[0]];
                                 VuVec *V2 = &Verts[q->Indeces[2]];
-                                VuVec *V3 = &Verts[q->Indeces[3]];
                                 VuVec Normal;
+                                VuVec *V3 = &Verts[q->Indeces[3]];
                                 d = RayCastTri(*V2, Verts[q->Indeces[1]], *V0, R.Origin, R.Normal, Normal);
-                                if (0.0f <= d && d <= Result.Tofi) {
+                                if (d >= 0.0f && d <= Result.Tofi) {
                                     Result.Tofi = d;
                                     Result.HitNormal = Normal;
                                     Result.FaceIndex = b->TriIndex() + i;
                                 }
                                 if (q->Indeces[2] != q->Indeces[3]) {
                                     d = RayCastTri(*V0, *V3, *V2, R.Origin, R.Normal, Normal);
-                                    if (0.0f <= d && d <= Result.Tofi) {
+                                    if (d >= 0.0f && d <= Result.Tofi) {
                                         Result.Tofi = d;
                                         Result.HitNormal = Normal;
                                         Result.FaceIndex = b->TriIndex() + i;
@@ -404,7 +405,7 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     if (Result.FaceIndex == -1) {
         return false;
     }
-    Result.HitPoint = R.Normal * Result.Tofi + R.Origin;
+    Result.HitPoint = R.Origin + R.Normal * Result.Tofi;
     Result.TerrainType = Quads[Result.FaceIndex].Material;
     Result.FilterType = Quads[Result.FaceIndex].TerrainExtra;
     return true;

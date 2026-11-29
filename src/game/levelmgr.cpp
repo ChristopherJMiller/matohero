@@ -6686,25 +6686,25 @@ no_room:
 
 // FUNCTION: BIONICLE 0x47e0e0
 SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position) {
+    SHOOTABLEINIT *BaseInit;
     char WCMatchNames[100][20];
     int Num;
-    SHOOTABLEINIT *BaseInit;
-    SHOOTABLEINIT *AmendMatch;
     int Count;
     char InstanceName[64];
 
-    if (Init->Amend == NULL) {
+    if (Init->Amend != NULL) {
+        WCMatchNames[0][0] = '\0';
+        Num = 1;
+    } else {
         if (Init->Objs[0].Name != NULL) {
             Num = NuSpecialFindMultiWC(LEV->Scene, NULL, WCMatchNames, Init->Objs[0].Name, 100, 1);
         } else {
             Num = 0;
         }
-    } else {
-        Num = 1;
-        WCMatchNames[0][0] = '\0';
     }
     Init->CutTriggerVal = (char)Num;
     Init->CutTriggerCount = 0;
+    SHOOTABLEINIT *AmendMatch;
     for (Count = 0; Count < Num; Count++) {
         if (ShootableCount >= NumShootable) {
             return Data;
