@@ -978,7 +978,8 @@ void DynoScene::LoadFromSpecialObjects(NUGSCN *Gscene) {
             NuSpecialGetBounds(&Specials[i], (NUVEC *)&Min, (NUVEC *)&Max);
             VuVec Extents = Max - Min;
             VuVec Half = Extents * 0.5f;
-            VuVec v = Half;
+            VuVec v;
+            v = Half;
             v.x *= ((VuVec *)VMtx.m[0])->Magnitude();
             v.y *= ((VuVec *)VMtx.m[1])->Magnitude();
             v.z *= ((VuVec *)VMtx.m[2])->Magnitude();

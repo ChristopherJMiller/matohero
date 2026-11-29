@@ -642,14 +642,14 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     /* The UV sets the layers use, and what the passes write. */
     for (i = 0; i < 4; i++) {
         if (uvused[i]) {
-            if (desc->layer_tid[i] == -1) {
-                definitions->AddDefinition(uvfunc[i],
-                    // STRING: BIONICLE 0x5eff64
-                    "UVSET_DEFAULT", 0);
-            } else {
+            if (desc->layer_tid[i] != -1) {
                 definitions->AddDefinition(uvfunc[i],
                     // STRING: BIONICLE 0x5eff74
                     "UVSET_ANIMATION", 0);
+            } else {
+                definitions->AddDefinition(uvfunc[i],
+                    // STRING: BIONICLE 0x5eff64
+                    "UVSET_DEFAULT", 0);
             }
         }
     }
@@ -706,12 +706,14 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             // STRING: BIONICLE 0x5efe88
             "PACKED_BITANGENT", NULL, 0);
     }
-    if ((filter->flags >> 6) & 1) {
-        for (i = 0; i < 98; i++) {
-            if (pc_shader_semantics[i].flags & 4) {
-                ShaderParameterDefault(desc, i, buf, 0x50);
-                definitions->AddDefinition(pc_shader_semantics[i].name, buf, 1);
-            }
+    if (!((filter->flags >> 6) & 1)) {
+        return;
+    }
+    for (i = 0; i < 98; i++) {
+        if (pc_shader_semantics[i].flags & 4) {
+            ShaderParameterDefault(desc, i, buf, 0x50);
+            definitions->AddDefinition(pc_shader_semantics[i].name, buf, 1);
         }
     }
+    
 }

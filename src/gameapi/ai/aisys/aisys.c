@@ -3438,8 +3438,9 @@ AISYS *AISysLoad(VARIPTR *buff, VARIPTR *endbuff, int buffsize, NUGSCN *scene, c
  * it came in *nearest and the closest point on the path. */
 // FUNCTION: BIONICLE 0x4e1600
 static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AIPATHCNX *cnx, int dir, float *nearest) {
-    AIPATH *path;
+    int ix;
     AIPATHNODE *node1;
+    AIPATH *path;
     AIPATHCNX *cur;
     AIPATHNODE *node2;
     unsigned int flags;
@@ -3462,7 +3463,6 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
     float t;
     float cy;
     int narrow;
-    int ix;
 
     path = ai->pathinfo.path;
     if (cnx->last_checksum == path->search_checksum || path->nodes == NULL) {
@@ -3489,7 +3489,7 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
         shared = cur->ix[0];
         if (shared != cnx->ix[0] && shared != cnx->ix[1]) {
             shared = cur->ix[1];
-            if (shared != cnx->ix[0] && shared != cnx->ix[1]) {
+            if (shared != cnx->ix[0] && cnx->ix[1] != shared) {
                 return 0;
             }
         }
@@ -3546,8 +3546,8 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
                 ai->pathinfo.narrow_path = narrow;
                 ai->pathinfo.onpath = 1;
                 AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-                ai->pathinfo.width = rotdp.x;
                 ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+                ai->pathinfo.width = rotdp.x;
                 ai->pathpos = apiobj->pos;
                 ix = node1 - path->nodes;
                 path->current_occupied[ix / 8] |= 1 << (ix % 8);
@@ -3567,8 +3567,8 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
         }
         *nearest = d;
         AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-        ai->pathinfo.width = rotdp.x;
         ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+        ai->pathinfo.width = rotdp.x;
         if (dist <= r1) {
             ai->pathpos.x = apiobj->pos.x;
             ai->pathpos.z = apiobj->pos.z;
@@ -3614,8 +3614,8 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
         if (d < *nearest) {
             *nearest = d;
             AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-            ai->pathinfo.width = rotdp.x;
             ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+            ai->pathinfo.width = rotdp.x;
             if (dist <= r1) {
                 ai->pathpos.x = apiobj->pos.x;
                 ai->pathpos.z = apiobj->pos.z;
@@ -3645,8 +3645,8 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
                 ai->pathinfo.narrow_path = narrow;
                 ai->pathinfo.onpath = 1;
                 AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-                ai->pathinfo.width = rotdp.x;
                 ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+                ai->pathinfo.width = rotdp.x;
                 ai->pathpos = apiobj->pos;
                 path->current_occupied[cnx->ix[1] / 8] |= 1 << (cnx->ix[1] % 8);
                 ai->insidenodeix = cnx->ix[1];
@@ -3659,20 +3659,20 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
         }
         *nearest = d;
         AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-        ai->pathinfo.width = rotdp.x;
         ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+        ai->pathinfo.width = rotdp.x;
         if (dist <= r2) {
             ai->pathpos.x = apiobj->pos.x;
             ai->pathpos.z = apiobj->pos.z;
-            ai->pathpos.y = node2->p.y;
             ai->insidenodeix = -1;
+            ai->pathpos.y = node2->p.y;
             return 0;
         }
-        ai->pathpos.x = dp.x * r2 / dist;
-        ai->pathpos.x = ai->pathpos.x + node2->p.x;
+        ai->pathpos.x = r2 * dp.x / dist;
         ai->pathpos.z = dp.z * r2 / dist;
-        ai->pathpos.z = ai->pathpos.z + node2->p.z;
+        ai->pathpos.x = ai->pathpos.x + node2->p.x;
         ai->pathpos.y = node2->p.y;
+        ai->pathpos.z = ai->pathpos.z + node2->p.z;
         ai->insidenodeix = -1;
         return 0;
     }
@@ -3683,8 +3683,8 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
             maxy = node2->maxy;
         } else {
             t = SlowButSafeDiv(rotdp.z - r1, cnx->xzdist - (r2 + r1));
-            cy = t * node2->p.y + (1.0f - t) * node1->p.y;
-            miny = t * node2->miny + (1.0f - t) * node1->miny;
+            cy = node2->p.y * t + (1.0f - t) * node1->p.y;
+            miny = node2->miny * t + (1.0f - t) * node1->miny;
             maxy = t * node2->maxy + (1.0f - t) * node1->maxy;
         }
     } else {
@@ -3701,7 +3701,12 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
         }
     }
     dy = AIFabs(cy - ai->aipos.y);
-    if (dy <= 0.0f || (miny <= ai->aipos.y && ai->aipos.y <= maxy)) {
+    if (!(dy <= 0.0f || (ai->aipos.y >= miny && ai->aipos.y <= maxy))) {
+        d = rotdp2.x - r1;
+        if (dy > d) {
+            d = dy;
+        }
+    } else {
         if (rotdp2.x < r1) {
             ai->pathinfo.narrow_path = narrow;
             ai->pathinfo.onpath = 1;
@@ -3729,19 +3734,14 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
             return 1;
         }
         d = rotdp2.x - r1;
-    } else {
-        d = rotdp2.x - r1;
-        if (dy > d) {
-            d = dy;
-        }
     }
     if (*nearest <= d) {
         return 0;
     }
     *nearest = d;
     AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-    ai->pathinfo.width = rotdp.x;
     ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+    ai->pathinfo.width = rotdp.x;
     if (r1 <= rotdp2.x) {
         rotdp2.x = r1;
         NuVecRotateY(&rotdp2, &rotdp2, theta);
