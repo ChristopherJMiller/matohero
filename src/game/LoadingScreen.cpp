@@ -602,20 +602,21 @@ extern "C" void DrawMenu(int paused);
 
 // FUNCTION: BIONICLE 0x47faa0
 void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
+    int WaitHardware;
     struct {
         float AlphaTestVal;
         char *List[8];
     } Intro;
     int NumStaticScreens;
     LOADITEM *LoadItem;
-    int Finished = 0;
+    int Finished;
+    Finished = 0;
     int Done = 0;
     int AlmostFinished = 0;
     float FadeTimer = 0.0f;
     int RequestedAutoSave;
     int WindowsClosed;
     int CheckHardware;
-    int WaitHardware;
     int Toggle;
     int NextSlot[2];
     GUIWindow *StatWindow[21];
@@ -646,14 +647,14 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
     for (i = 0; i < 21; i++) {
         StatWindow[i] = NULL;
     }
-    DAT_00652558 = total;
     WaitHardware = 1;
+    DAT_00652558 = total;
     LoadDebug = 1.0f;
     Game.Field438 = 1;
     RequestedAutoSave = 0;
     WindowsClosed = 0;
-    CheckHardware = 0;
     LoadingProgress = 0;
+    CheckHardware = 0;
     DAT_0065183c = 0;
     // STRING: BIONICLE 0x5d44ac
     StatWindow[0] = theGuiMaker->FindWindow("LoadingMainA", 1);
@@ -685,8 +686,8 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
                     theGuiMaker->FindWindow("LegalPC", 1)->ActivateWithoutAnim(0);
                 }
                 Toggle = 1 - Toggle;
-                LoadItemTimer = CurrentLoadItem->Time;
                 LastLoadItem = CurrentLoadItem;
+                LoadItemTimer = CurrentLoadItem->Time;
                 if (StatWindow[0] != NULL) {
                     StatWindow[0]->Activate(Toggle);
                 }
@@ -701,7 +702,7 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
             if (StatWindow[0] == NULL || !StatWindow[0]->active) {
                 Game.LoadingScreenCurrentSlotA = NextSlot[0];
             }
-            if (StatWindow[1] == NULL || !StatWindow[1]->active) {
+            if (NULL == StatWindow[1] || !StatWindow[1]->active) {
                 Game.LoadingScreenCurrentSlotB = NextSlot[1];
             }
         }
@@ -714,11 +715,7 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
             AlmostFinished = 1;
         }
         LoadDebug = 4.0f;
-        if (WindowsClosed != 0 || (CheckHardware == 0 && (AlmostFinished == 0 || (jpad[0] != NULL && (jpad[0]->paddata & 0x40) != 0)))) {
-            CheckHardware = 0;
-        } else {
-            CheckHardware = 1;
-        }
+        CheckHardware = 0 != WindowsClosed || (CheckHardware == 0 && (AlmostFinished == 0 || (jpad[0] != NULL && (jpad[0]->paddata & 0x40) != 0))) ? 0 : 1;
         if (StatWindow[9] != NULL && (CurrentLoadItem == NULL || CurrentLoadItem->Name == NULL)) {
             StatWindow[9]->Activate(AlmostFinished == 0);
         }
@@ -757,7 +754,7 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
                 DAT_0065173c = 1.0f;
             }
         }
-        if (Done == 0 && WindowsClosed != 0 && Game.LoadingScreenMtl[0] == NULL) {
+        if (0 == Done && WindowsClosed != 0 && Game.LoadingScreenMtl[0] == NULL) {
             Done = 1;
             for (i = 0; i < 21; i += 3) {
                 if (StatWindow[i] != NULL && StatWindow[i]->active) {
@@ -770,7 +767,7 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
                     Done = 0;
                 }
             }
-            if (Done != 0) {
+            if (0 != Done) {
                 theCutSceneManager->FadeIn(1);
             }
         }
@@ -2356,8 +2353,8 @@ int NewStatusAchievements::SubProcess(int SkipNow) {
         break;
     case 3:
         VuVecScaleAccum((VuVec *)SubAchievementMtx.m[3], &SubAchievementVel, FRAMETIME);
-        SubAchievementAngX += (short)(int)(FRAMETIME * SubAchievementVelAngX);
         SubAchievementAngY += (short)(int)(FRAMETIME * SubAchievementVelAngY);
+        SubAchievementAngX += (short)(int)(FRAMETIME * SubAchievementVelAngX);
         if (NewStatus_NewAchievementAlpha > 0.0f) {
             NewStatus_NewAchievementAlpha = NewStatus_NewAchievementAlpha - FRAMETIME;
         }
@@ -2387,13 +2384,13 @@ int NewStatusAchievements::SubProcess(int SkipNow) {
         }
         break;
     case 100:
-        if (FORCELOOPACH == 0) {
-            Ret = 1;
-        } else {
+        if (FORCELOOPACH != 0) {
             SubStage = 0;
             for (i = 0; i < 49; i++) {
                 VisualAchievements[i] = 0;
             }
+        } else {
+            Ret = 1;
         }
         break;
     }

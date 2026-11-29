@@ -826,8 +826,8 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
             VuVec C;
 
             fNum = (float)Area->FrontSpline->NumPoints;
-            Pos = (VuVec *)&Mtx.m[3][0];
             Half = fNum * 0.5f;
+            Pos = (VuVec *)&Mtx.m[3][0];
             K1 = FindBestSplineKVal(Area->FrontSpline, Pos, 0);
             K2 = FindBestSplineKVal(CurrentContextMoveArea->BackSpline, Pos, 0);
             Diff = K2 - K1;
@@ -867,8 +867,8 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
                     return 1;
                 }
                 StraffeMtx.m[3][0] = B.x;
-                StraffeMtx.m[3][2] = B.z;
                 StraffeMtx.m[3][1] = B.y;
+                StraffeMtx.m[3][2] = B.z;
                 StraffeMtx.m[3][3] = B.w;
                 return 1;
             }
@@ -876,7 +876,7 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
             if (Dot2 <= 0.0f) {
                 VuVecAddScale((VuVec *)&StraffeMtx.m[3][0], &B, (VuVec *)&StraffeMtx.m[2][0], Dot);
                 CurrentContextMoveAreaFullyEntered = FRAMETIME + CurrentContextMoveAreaFullyEntered;
-                if (CurrentContextMoveAreaFullyEntered > 1.0f) {
+                if (1.0f < CurrentContextMoveAreaFullyEntered) {
                     CurrentContextMoveAreaFullyEntered = 1.0f;
                 }
                 return 1;
@@ -984,7 +984,7 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
             }
             if (Area->InterestSpline != NULL && Area->ForcedInterestPoint != -1) {
                 D0 = Area->InterestSpline->Points[Area->ForcedInterestPoint] - *Pos;
-                if (Area->Backoff != 0) {
+                if (0 != Area->Backoff) {
                     D0.x = D0.x * -1.0f;
                     D0.y = D0.y * -1.0f;
                     D0.z = D0.z * -1.0f;
@@ -5125,10 +5125,11 @@ void LevelManager::RenderPuzzle() {
                             if (seg->ICut == Ref && Ref != NULL) {
                                 rig = Ref->irigids->irigids;
                                 for (k = 0; k < seg->ICut->cutscene->rigids->nrigids; k++, rig++) {
-                                    for (j = 0; j < 50; j++) {
+                                    j = 0;
+                                    while (j < 50) {
                                         cpuzz = puzz->Child->child[j];
                                         if (cpuzz != NULL && (cpuzz->HiddenByShootable == NULL || cpuzz->HiddenByShootable->Active == 0 || cpuzz->HiddenByShootable == NULL) &&
-                                            puzz->Child->child[j]->PuzzleSegment->ICut == puzz->Child->child[j]->PuzzleSegment->InstCutScenes->RefCuts[0] &&
+                                            cpuzz->PuzzleSegment->ICut == cpuzz->PuzzleSegment->InstCutScenes->RefCuts[0] &&
                                             cpuzz->PuzzleSegment->bJiggying == 0) {
                                             mtx = *(VuMtx *)NuSpecialGetMtx(&rig->special);
                                             trans = puzz->Child->child[j]->Pos;
@@ -5137,6 +5138,7 @@ void LevelManager::RenderPuzzle() {
                                             mtx.m[3][2] += trans.z;
                                             NuSpecialDrawAt(&rig->special, (NUMTX *)&mtx);
                                         }
+                                        j++;
                                     }
                                 }
                             }

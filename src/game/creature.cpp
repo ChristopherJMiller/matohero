@@ -573,15 +573,15 @@ void Creature::UpdateApiObject() {
 
 // FUNCTION: BIONICLE 0x4065b0
 int Creature::GetMoveDirection2D(VuVec &VelIn, float speed) {
-    VuVec vDir = VelIn;
     int retMoveDir = 0;
+    VuVec vDir = VelIn;
     float dp;
     float fDot;
 
     if (speed != 0.0f) {
         float inv = 1.0f / speed;
 
-        vDir.x = inv * vDir.x;
+        vDir.x = vDir.x * inv;
         vDir.y = inv * vDir.y;
         vDir.z = inv * vDir.z;
     }
@@ -3537,13 +3537,13 @@ void Creature::UpdateAnimState() {
             }
             AnimQueue.PushRaw(1, 0, id, 2, 0.5f, CreatureData::m_Anims[10].priority);
         }
-        if (Constracting != 0) {
-            AnimQueue.PushRaw(0, 0, 0x14, 2, 0.5f, CreatureData::m_Anims[0x14].priority);
-        } else {
+        if (Constracting == 0) {
             if (Magnetised != 0 || ContextMove != 0 || (id = (this->*(*(MoveAnimFn *)cdata->MoveAnimFn))()) == -1) {
                 id = 1;
             }
             AnimQueue.PushRaw(0, AnimSet, id, 0, 0.5f, AnimPriority(id));
+        } else {
+            AnimQueue.PushRaw(0, 0, 0x14, 2, 0.5f, CreatureData::m_Anims[0x14].priority);
         }
     }
     AnimQueue.Process(cdata, CharInst);
@@ -3572,12 +3572,12 @@ void Creature::UpdateAnimState() {
     if (DBG_terr_sy != 0.0f) {
         CharInst->terr_sy = DBG_terr_sy;
     }
-    if (TERRCHAR(this).CanWalkOnWalls == 0 && TERRCHAR(this).ClimbWallMode == 0) {
-        TERRCHAR(this).SetRadius(CharInst->terr_r, CharInst->terr_sy, 0.0f);
-        ((TargetInfo *)Target)->RadiusYScale = CharInst->terr_sy;
-    } else {
+    if (!(TERRCHAR(this).CanWalkOnWalls == 0 && TERRCHAR(this).ClimbWallMode == 0)) {
         TERRCHAR(this).SetRadius(CharInst->terr_r, 1.0f, 0.0f);
         ((TargetInfo *)Target)->RadiusYScale = 1.0f;
+    } else {
+        TERRCHAR(this).SetRadius(CharInst->terr_r, CharInst->terr_sy, 0.0f);
+        ((TargetInfo *)Target)->RadiusYScale = CharInst->terr_sy;
     }
     ApiRadius = CharInst->terr_r;
     ai_mover = default_mover_extra + CharInst->terr_r;

@@ -1909,9 +1909,9 @@ static void edgraInitOptMenu(void) {
  * resizes or tilts them with the d-pad. */
 // FUNCTION: BIONICLE 0x520c40
 void edgraDoInput(NUPAD *pad) {
+    int index;
     int i;
     NUVEC tvec;
-    int index;
 
     if ((pad->paddata & 0x100) == 0) {
         edcamMove(pad);
@@ -1930,9 +1930,7 @@ void edgraDoInput(NUPAD *pad) {
             }
         }
         if (edgra_mode == 1) {
-            if (edgra_nearest_instance == -1) {
-                edgraDetermineNearestInstance(-1.0f);
-            } else {
+            if (edgra_nearest_instance != -1) {
                 if (pad->paddata_db & 0x8) {
                     edgra_nearest_instance++;
                     if (edgra_nearest_instance == GrassClumps[edgra_nearest].num) {
@@ -1945,10 +1943,10 @@ void edgraDoInput(NUPAD *pad) {
                         edgra_nearest_instance = GrassClumps[edgra_nearest].num - 1;
                     }
                 }
+            } else {
+                edgraDetermineNearestInstance(-1.0f);
             }
-        } else if (edgra_nearest == -1) {
-            edgraDetermineNearestClump(-1.0f);
-        } else {
+        } else if (edgra_nearest != -1) {
             if (pad->paddata_db & 0x8) {
                 do {
                     edgra_nearest++;
@@ -1967,6 +1965,8 @@ void edgraDoInput(NUPAD *pad) {
                 } while (GrassClumps[edgra_nearest].num == 0);
                 edgraSortVectorBuffer(edgra_nearest);
             }
+        } else {
+            edgraDetermineNearestClump(-1.0f);
         }
         if (edgra_mode == 1) {
             if (edgra_nearest != -1 && edgra_nearest_instance != -1) {

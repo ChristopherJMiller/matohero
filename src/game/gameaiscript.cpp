@@ -4818,8 +4818,8 @@ GAMEACT(VisorakAttackLong) {
                 pathinfo.nextcheck = 0;
                 AISysGetPathPos(aisys, (NUVEC *)&pos, &pathinfo, ai->pathinfo.path, 0);
                 if (pathinfo.onpath) {
-                    processor->action_pos.x = pos.x;
                     processor->action_pos.y = pos.y;
+                    processor->action_pos.x = pos.x;
                     processor->action_pos.z = pos.z;
                     processor->action_data1 |= 4;
                 }

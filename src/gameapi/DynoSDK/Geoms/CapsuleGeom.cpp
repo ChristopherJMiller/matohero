@@ -132,13 +132,14 @@ float CapsuleGeom::Volume() {
 void CapsuleGeom::GetInertiaTensor(float Mass, VuMtx &I) {
     float Density = Mass / Volume();
     float CylLength = (HalfLength - Radius) * 2.0f;
-    float CylinderMass = CylLength * Density * SqrRadius * 3.141579f;
+    float CylinderMass;
+    CylinderMass = CylLength * Density * SqrRadius * 3.141579f;
     float CapMass = SqrRadius * Radius * Density * 4.188772f;
     float SphereIxx = CapMass * SqrRadius * 0.4f;
     float CylinderIxx = CylinderMass * CylLength * CylLength * (1.0f / 12.0f);
-    CylinderIxx += CylinderMass * SqrRadius * 0.25f;
+    CylinderIxx = CylinderIxx + CylinderMass * SqrRadius * 0.25f;
     float CapsuleIxx = CylinderIxx + SphereIxx;
-    float CapsuleIyy = Mass * SqrRadius * 0.5f;
+    float CapsuleIyy = SqrRadius * Mass * 0.5f;
     volatile float *z = &I.m[0][0];
     z[0] = 0.0f;
     z[1] = 0.0f;
@@ -157,8 +158,8 @@ void CapsuleGeom::GetInertiaTensor(float Mass, VuMtx &I) {
     z[14] = 0.0f;
     z[15] = 0.0f;
     I.m[0][0] = CapsuleIxx;
-    I.m[1][1] = CapsuleIyy;
     I.m[2][2] = CapsuleIxx;
+    I.m[1][1] = CapsuleIyy;
 }
 
 // FUNCTION: BIONICLE 0x5aa7f0

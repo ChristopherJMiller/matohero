@@ -564,7 +564,7 @@ int NuCameraClipTestExtentsAxisAligned(NUVEC4 *Pos, NUVEC4 *Extents, float FarCl
     Distances[1].v4.y = ClipPlanes.NearFarPlanes.m._31 + (Pos->z * ClipPlanes.NearFarPlanes.m._21 + (Pos->x * ClipPlanes.NearFarPlanes.m._01 + Pos->y * ClipPlanes.NearFarPlanes.m._11));
     NuVecMtxTransform(&Radii[0].v, (NUVEC *)Extents, &ClipPlanes.AbsFrustrumPlanes.m);
     Radii[0].v4.w = Extents->x * ClipPlanes.AbsFrustrumPlanes.m._03 + Extents->y * ClipPlanes.AbsFrustrumPlanes.m._13 + Extents->z * ClipPlanes.AbsFrustrumPlanes.m._23;
-    Radii[1].v4.x = Extents->x * ClipPlanes.NearFarPlanes.m._02 + Extents->y * ClipPlanes.NearFarPlanes.m._12 + Extents->z * ClipPlanes.NearFarPlanes.m._22;
+    Radii[1].v4.x = Extents->y * ClipPlanes.NearFarPlanes.m._12 + Extents->x * ClipPlanes.NearFarPlanes.m._02 + Extents->z * ClipPlanes.NearFarPlanes.m._22;
     Radii[1].v4.y = Extents->x * ClipPlanes.NearFarPlanes.m._03 + Extents->y * ClipPlanes.NearFarPlanes.m._13 + Extents->z * ClipPlanes.NearFarPlanes.m._23;
     ClipPlanes.NearFarPlanes.m._30 = OldFarClip;
 
@@ -578,7 +578,7 @@ int NuCameraClipTestExtentsAxisAligned(NUVEC4 *Pos, NUVEC4 *Extents, float FarCl
         NuVecMtxTransform(&Distances[0].v, (NUVEC *)Pos, &ClipPlanes.ScissorPlanes.m);
         Distances[0].v4.w = ClipPlanes.ScissorPlanes.m._33 + (Pos->z * ClipPlanes.ScissorPlanes.m._23 + (Pos->x * ClipPlanes.ScissorPlanes.m._03 + Pos->y * ClipPlanes.ScissorPlanes.m._13));
         NuVecMtxTransform(&Radii[0].v, (NUVEC *)Extents, &ClipPlanes.AbsScissorPlanes.m);
-        Radii[0].v4.w = Extents->x * ClipPlanes.AbsScissorPlanes.m._03 + Extents->y * ClipPlanes.AbsScissorPlanes.m._13 + Extents->z * ClipPlanes.AbsScissorPlanes.m._23 + ClipPlanes.AbsScissorPlanes.m._33;
+        Radii[0].v4.w = Extents->x * ClipPlanes.AbsScissorPlanes.m._03 + Extents->z * ClipPlanes.AbsScissorPlanes.m._23 + ClipPlanes.AbsScissorPlanes.m._33 + Extents->y * ClipPlanes.AbsScissorPlanes.m._13;
         if (Distances[0].v4.x < Radii[0].v4.x || Distances[0].v4.y < Radii[0].v4.y ||
             Distances[0].v4.z < Radii[0].v4.z || Distances[0].v4.w < Radii[0].v4.w) {
             return 2;

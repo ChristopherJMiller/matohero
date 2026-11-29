@@ -3187,7 +3187,7 @@ void GUIWindow::Render() {
         } else if (flags & FLAG_WIDESCREEN_RIGHT) {
             theGuiMaker->m_CurrentWidescreenMode = 3;
             theGuiMaker->PhysToVirtualRatioWidth = theGuiMaker->PhysToVirtualRatioWidth_16_9;
-            theGuiMaker->physicalDisplay.x = theGuiMaker->PhysToVirtualOffset_16_9 * 2.0f + gui_wide_x_6a7b70;
+            theGuiMaker->physicalDisplay.x = gui_wide_x_6a7b70 + theGuiMaker->PhysToVirtualOffset_16_9 * 2.0f;
         } else if (flags & FLAG_WIDESCREEN_CENTRE) {
             theGuiMaker->m_CurrentWidescreenMode = 1;
             theGuiMaker->PhysToVirtualRatioWidth = theGuiMaker->PhysToVirtualRatioWidth_16_9;
@@ -3233,9 +3233,7 @@ void GUIWindow::Render() {
 
             icon_prev = icon;
             q->fn(this, &icon, -1);
-            if (icon == icon_prev) {
-                icon_prev = old;
-            } else {
+            if (icon != icon_prev) {
                 if (old != icon) {
                     if (icon != NULL && icon->image != NULL) {
                         icon->image->IncRef();
@@ -3247,6 +3245,8 @@ void GUIWindow::Render() {
                     }
                 }
                 icon_blend = 0.0f;
+            } else {
+                icon_prev = old;
             }
             if (icon_blend > 1.0f) {
                 if (icon_prev != NULL && icon_prev->image != NULL) {
@@ -3576,43 +3576,49 @@ void GUIText::Draw() {
     txt = wtext;
     mh = owner->h;
     s = owner->style[owner->state];
-    if (txt != NULL && s != NULL && s->font != NULL && s->font->qfnt != NULL) {
-        if (DoPreScanForCode) {
-            r = theGuiMaker->PreScanStringW(txt, code, gui_prescan_buf_6a7eb0);
-            if (r >= 0) {
-                theGuiMaker->PreScanCallback((int)owner, r, (int)code, (int)gui_prescan_buf_6a7eb0);
-                txt = gui_prescan_buf_6a7eb0;
-            }
+    if (!(txt != NULL && s != NULL && s->font != NULL && s->font->qfnt != NULL)) {
+        return;
+    }
+    if (DoPreScanForCode) {
+        r = theGuiMaker->PreScanStringW(txt, code, gui_prescan_buf_6a7eb0);
+        if (r >= 0) {
+            theGuiMaker->PreScanCallback((int)owner, r, (int)code, (int)gui_prescan_buf_6a7eb0);
+            txt = gui_prescan_buf_6a7eb0;
         }
-        NuQFntPushPrintMode(3);
-        NuQFntSet((NUQFNT *)s->font->qfnt);
-        theGuiMaker->SetFontScale(s, s->fontScale[0], s->fontScale[1]);
-        fh = NuQFntHeight((NUQFNT *)s->font->qfnt);
-        fb = NuQFntBaseline((NUQFNT *)s->font->qfnt);
-        colour = s->fontColour;
-        gm = theGuiMaker;
-        k = gm->PhysToVirtualRatioHeight * 16.0f;
-        lineH = k * fh;
-        alpha = (unsigned char)((int)colour >> 24);
-        baseline = k * fb;
-        n = 0;
-        for (p = txt; *p != 0; p++) {
-            if (p[0] == 0x5c && p[1] == 0x6e) {
-                n++;
-            }
+    }
+    NuQFntPushPrintMode(3);
+    NuQFntSet((NUQFNT *)s->font->qfnt);
+    theGuiMaker->SetFontScale(s, s->fontScale[0], s->fontScale[1]);
+    fh = NuQFntHeight((NUQFNT *)s->font->qfnt);
+    fb = NuQFntBaseline((NUQFNT *)s->font->qfnt);
+    colour = s->fontColour;
+    gm = theGuiMaker;
+    k = gm->PhysToVirtualRatioHeight * 16.0f;
+    lineH = k * fh;
+    alpha = (unsigned char)((int)colour >> 24);
+    baseline = k * fb;
+    n = 0;
+    for (p = txt; *p != 0; p++) {
+        if (!(p[0] == 0x5c && p[1] == 0x6e)) {
+            continue;
         }
-        lines = n + 1;
-        lineStep = fh * gm->virtualDisplay.h * 0.5f;
-        total = (float)n * lineStep * 0.5f;
-        cur = txt;
-        while (lines != 0) {
+        n++;
+    }
+    lines = n + 1;
+    lineStep = fh * gm->virtualDisplay.h * 0.5f;
+    total = (float)n * lineStep * 0.5f;
+    cur = txt;
+    if (lines != 0) {
+        do {
             end = NULL;
-            for (p = cur; *p != 0; p++) {
+            p = cur;
+            while (*p != 0) {
                 if (p[0] == 0x5c && p[1] == 0x6e) {
                     *p = 0;
                     end = p;
                     break;
                 }
+                p++;
             }
             switch (this->alignment) {
             case 3:
@@ -3643,12 +3649,12 @@ void GUIText::Draw() {
             switch (this->valignment) {
             case 0:
                 y = (lineH - baseline) * 0.5f;
-                y = y + margin_y;
+                y += margin_y;
                 mh -= margin_y + margin_y;
                 break;
             case 2:
                 y = ((owner->h - margin_y) - baseline) - (lineH - baseline) * 0.5f;
-                mh = mh - (margin_y + margin_y);
+                mh -= margin_y + margin_y;
                 break;
             case 5:
                 y = margin_y;
@@ -3687,9 +3693,10 @@ void GUIText::Draw() {
                 *end = 0x5c;
                 cur = end + 2;
             }
-        }
-        NuQFntPopPrintMode();
+        } while (lines != 0);
     }
+    NuQFntPopPrintMode();
+    
 }
 
 /* Draws a textured, optionally rotated box (angle about (x + px, y + py), in degrees) in

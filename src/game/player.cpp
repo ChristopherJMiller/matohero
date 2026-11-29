@@ -1537,12 +1537,13 @@ void FPSPlayer::Jump() {
         Rel.y += TerrChar()->RadiusOffset.y;
         Rel.z += TerrChar()->RadiusOffset.z;
         Sxz = NuFsqrt(Rel.x * Rel.x + Rel.z * Rel.z);
-        float Sy = Rel.y;
+        float Sy;
+        Sy = Rel.y;
         if (DAT_00652ce8 != 0) {
             Rel.x = -Rel.x;
             Rel.z = -Rel.z;
-            Ratio = -Ratio;
             Sxz = -Sxz;
+            Ratio = -Ratio;
             Sy = Ratio;
         }
         Time = NuFsqrt(DAT_006059e8 * Sxz * Sxz / ((Sy - Sxz * Ratio) + (Sy - Sxz * Ratio)));
@@ -4162,11 +4163,11 @@ struct TerrRot {
 
 // FUNCTION: BIONICLE 0x48ff30
 void FPSPlayer::Terrain() {
+    int Body;
     VuMtx Mtx;
     VuVec move;
     int HeroIdle;
     int SfxId;
-    int Body;
     float timeScale;
     int overrideAnimWait;
     CHARINST *Inst;
@@ -4250,10 +4251,10 @@ void FPSPlayer::Terrain() {
             ((Creature *)((char *)this + 0x10))->PushVel.y = 0.0f;
             ((Creature *)((char *)this + 0x10))->PushVel.z = 0.0f;
             ((Creature *)((char *)this + 0x10))->PushVel.w = 1.0f;
-            if (Dead == 0) {
-                TerrChar()->Move(EdgeNormal, EdgeHitTimer);
+            if (Dead != 0) {
                 TERR_RESTORE_ROT(Mtx);
             } else {
+                TerrChar()->Move(EdgeNormal, EdgeHitTimer);
                 TERR_RESTORE_ROT(Mtx);
             }
         } else {
@@ -4271,7 +4272,8 @@ void FPSPlayer::Terrain() {
             }
         }
     } else {
-        VuVec *Move = &TerrChar()->TargetMove;
+        VuVec *Move;
+        Move = &TerrChar()->TargetMove;
         VuVec *Dir = (VuVec *)&AutoStraffeMtx.m[2][0];
         Mtx = TerrMtx();
         VuVecScaleAccum(Move, &TerrChar()->Velocity, FRAMETIME);
@@ -4279,8 +4281,8 @@ void FPSPlayer::Terrain() {
             VuVec *Root = &TheDownloadManager->Toy.RootMove;
             Move->x = Root->x + Move->x;
             Move->y = Root->y + Move->y;
-            Move->z = Root->z + Move->z;
             TheDownloadManager->Toy.RootMove = V000;
+            Move->z = Root->z + Move->z;
         }
         if (ClimbWallMode == 0 && Game.NoAiCreatures == 0) {
             *Move += ((Creature *)((char *)this + 0x10))->PushVel;
@@ -4292,7 +4294,7 @@ void FPSPlayer::Terrain() {
         VuVecScaleAccum(Move, Dir,
                         -(((AutoStraffeMtx.m[3][0] - Pos.x) * Dir->x + (AutoStraffeMtx.m[3][1] - Pos.y) * Dir->y +
                            (AutoStraffeMtx.m[3][2] - Pos.z) * Dir->z) -
-                          (Dir->x * Move->x + Dir->y * Move->y + Dir->z * Move->z)) *
+                          (Dir->z * Move->z + Dir->x * Move->x + Dir->y * Move->y)) *
                         DAT_006517c0->CurrentContextMoveAreaFullyEntered);
         TerrChar()->EdgeCollision = MegaJump == 0;
         if (Dead == 0) {
