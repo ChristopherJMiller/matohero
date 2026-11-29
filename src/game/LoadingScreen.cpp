@@ -1033,9 +1033,9 @@ void NewStatusBoss3D::Init() {
 
 // FUNCTION: BIONICLE 0x4806a0
 int NewStatusBoss3D::Process(int Flags) {
-    int Ret;
     VuVec Rel;
 
+    int Ret;
     Ret = 0;
     if ((Flags & 1) != 0) {
         Skipping = 1;
@@ -1070,7 +1070,7 @@ int NewStatusBoss3D::Process(int Flags) {
                 NewStatWindow[13]->Activate(1);
             }
             NewBasePirakaVel.y = NewBasePirakaVel.y - FRAMETIME * 9.8f;
-            NewBasePirakaPos.y = NewBasePirakaVel.y * FRAMETIME + NewBasePirakaPos.y;
+            NewBasePirakaPos.y = NewBasePirakaPos.y + NewBasePirakaVel.y * FRAMETIME;
             if (NewBasePirakaPos.y < BOSS3DMIDDLEPOS.y) {
                 PlaySfxById(NewStatSfx[0], NULL);
                 NewBasePirakaPos.y = BOSS3DMIDDLEPOS.y;
@@ -1093,7 +1093,7 @@ int NewStatusBoss3D::Process(int Flags) {
             NuVecNorm((NUVEC *)&Rel, (NUVEC *)&Rel);
             NewBasePirakaVel.x = BOSS3DTOENDSPEED * Rel.x;
             NewBasePirakaVel.y = BOSS3DTOENDSPEED * Rel.y;
-            NewBasePirakaVel.z = BOSS3DTOENDSPEED * Rel.z;
+            NewBasePirakaVel.z = Rel.z * BOSS3DTOENDSPEED;
         }
         Ret = 3;
         break;
@@ -1107,10 +1107,10 @@ int NewStatusBoss3D::Process(int Flags) {
         Ret = 1;
         VuVecScaleAccum(&NewBasePirakaPos, &NewBasePirakaVel, FRAMETIME);
         if (NewBasePirakaPos.x < BOSS3DENDPOS.x) {
+            NewBasePirakaPos.w = BOSS3DENDPOS.w;
             NewBasePirakaPos.x = BOSS3DENDPOS.x;
             NewBasePirakaPos.y = BOSS3DENDPOS.y;
             NewBasePirakaPos.z = BOSS3DENDPOS.z;
-            NewBasePirakaPos.w = BOSS3DENDPOS.w;
             NewBasePirakaVel = *(VuVec *)&v000;
             if (LOOPBOSS3D != 0 && Skipping == 0) {
                 Stage = 1;
@@ -1138,11 +1138,11 @@ int NewStatusBoss3D::Process(int Flags) {
         }
         break;
     case 6:
-        NewPirakaTurnTimer = PIRAKAPREVIEWTURNTIME;
         NewPirakaTurnStage = 1;
+        NewPirakaTurnTimer = PIRAKAPREVIEWTURNTIME;
         Ret = 1;
-        NewBasePirakaPos.x = FRAMETIME * 5.0f + NewBasePirakaPos.x;
-        if (BOSS3DENDPOS.x <= NewBasePirakaPos.x) {
+        NewBasePirakaPos.x = 5.0f * FRAMETIME + NewBasePirakaPos.x;
+        if (NewBasePirakaPos.x >= BOSS3DENDPOS.x) {
             NewBasePirakaPos.x = BOSS3DENDPOS.x;
             Stage++;
         }
@@ -3096,7 +3096,6 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     float LegoSpeed;
     int Outro;
     int RequestedAutoSave;
-    int AlmostFinished;
     GUIWindow *StatWindow[21];
     int Done;
     int Exit;
@@ -3132,6 +3131,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     Fn = (LoadingBgFn *)dofn;
     Exit = 0;
     Done = 0;
+    int AlmostFinished;
     AlmostFinished = 0;
     PendingStage = 0;
     Hold = 0;
@@ -3385,7 +3385,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         if (StatusScreenFinished == 0) {
             CanExit = 0;
         }
-        if (StatWindow[9] != NULL) {
+        if (NULL != StatWindow[9]) {
             StatWindow[9]->Activate(AlmostFinished == 0);
         }
         if (StatWindow[10] != NULL && CanExit != 0 && !StatWindow[10]->active && (UnlockPiraka3DStage == 0 || UnlockPiraka3DStage == 10 || UnlockPiraka3DStage == 4)) {
@@ -3409,7 +3409,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                 }
                 if (ProcessTimer(ItemTimer) != 0 || DAT_00651920 != 0) {
                     if (PendingStage == 0) {
-                        LegoSpeed = FRAMETIME * LEGOACTIONAPEEDDELTA + LegoSpeed;
+                        LegoSpeed = LegoSpeed + FRAMETIME * LEGOACTIONAPEEDDELTA;
                         if (LegoSpeed > LEGOACTIONSPEEDB) {
                             LegoSpeed = LEGOACTIONSPEEDB;
                         }
@@ -3427,9 +3427,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                             UnlockType = 1;
                         }
                         Pending = TheProfile.GetNextPending(UnlockType);
-                        if (Pending == NULL) {
-                            PendingStage++;
-                        } else {
+                        if (Pending != NULL) {
                             i = TheProfile.ActionPending(Pending, &NewUnlock, &Already);
                             if (Already == 0) {
                                 ItemTimer = 1.5f;
@@ -3449,9 +3447,11 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                                     PlaySfxById(SfxId3, NULL);
                                 }
                             }
+                        } else {
+                            PendingStage++;
                         }
                     } else if (PendingStage == 5) {
-                        if (Game.LastUnlockedChar < 0 || StatWindow[14] == NULL || Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] == 3 || StatWindow[14]->active || DAT_00651920 != 0) {
+                        if (Game.LastUnlockedChar < 0 || NULL == StatWindow[14] || Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] == 3 || StatWindow[14]->active || DAT_00651920 != 0) {
                             PendingStage = 6;
                         } else {
                             ItemTimer = 2.5f;
@@ -3466,9 +3466,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                         ShowUnlockMessage(3);
                     } else if (PendingStage == 6) {
                         Game.LastAchievmentUnlocked = -1;
-                        if (Game.NumAchievmentsUnlocked == 0) {
-                            PendingStage = 7;
-                        } else {
+                        if (Game.NumAchievmentsUnlocked != 0) {
                             Game.NumAchievmentsUnlocked--;
                             Game.LastAchievmentUnlocked = Game.AchievmentsUnlocked[Game.NumAchievmentsUnlocked];
                             if (StatWindow[18] != NULL && DAT_00651920 == 0) {
@@ -3477,6 +3475,8 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                                 PlaySfxById(SfxId3, NULL);
                             }
                             ShowUnlockMessage(0);
+                        } else {
+                            PendingStage = 7;
                         }
                     } else if (PendingStage == 7) {
                         ShowUnlockMessage(1);
@@ -3522,9 +3522,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
             UnlockPiraka3DStage = 4;
         }
         if (DAT_006518d8 >= 2 && UnlockPiraka3DStage >= 5 && Hold == 0 && (Stage >= 4 || UnlockPiraka3DStage == 5)) {
-            if (Game.LoadingScreenMtl[0] == NULL) {
-                DAT_006518d8 = 100;
-            } else {
+            if (Game.LoadingScreenMtl[0] != NULL) {
                 if (StatWindow[0] != NULL) {
                     StatWindow[0]->Activate(0);
                 }
@@ -3536,6 +3534,8 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                 if (StatWindow[2] != NULL) {
                     StatWindow[2]->Activate(0);
                 }
+            } else {
+                DAT_006518d8 = 100;
             }
         }
         if (Stage == 4 && DAT_006518d8 >= 5) {
@@ -3561,8 +3561,8 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
             }
             if (Done == 0) {
                 if (WindowsClosed != 0 && Game.LoadingScreenMtl[0] == NULL) {
-                    Ready = 1;
                     Done = 1;
+                    Ready = 1;
                     for (i = 0; i < 21; i += 3) {
                         if (StatWindow[i] != NULL && StatWindow[i]->active) {
                             Ready = 0;
@@ -3582,7 +3582,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                 }
             } else {
             Closed:
-                if (DAT_0065183c != 0) {
+                if (0 != DAT_0065183c) {
                     Exit = 1;
                 }
             }

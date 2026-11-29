@@ -462,8 +462,8 @@ void GenWeapon::Render() {
     }
     ProcessPoiTrackingEffects();
     if (gui_input_blocked_65251c != 0 && CharInst != NULL) {
-        vuTemp.x = CharInst->mtx._30;
         vuTemp.y = CharInst->mtx._31;
+        vuTemp.x = CharInst->mtx._30;
         vuTemp.z = CharInst->mtx._32;
         vuTemp.w = 1.0f;
         vuCam = *(VuVec *)(DAT_0063a2cc + 0x140);

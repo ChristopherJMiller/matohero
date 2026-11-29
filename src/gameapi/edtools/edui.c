@@ -1009,12 +1009,12 @@ static void eduicbItemGradPickDestroy(EDUIMENU *m, EDUIITEM *i) {
  * box for each stage. Returns its height. */
 // FUNCTION: BIONICLE 0x4f8a90
 static int eduicbRenderGradPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
+    float lastpos;
     EDUIITEM_GRADPICK *gp;
+    int px;
     int h;
     int yoff;
-    int px;
     EDUIGRADSTAGE *gs;
-    float lastpos;
     NUCOLOUR32 lastcol;
 
     gp = (EDUIITEM_GRADPICK *)item;
@@ -1030,7 +1030,7 @@ static int eduicbRenderGradPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
         NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, "%1.03f", gp->pick->pos);
         gp->timer--;
     } else {
-        NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, item->txt);
+        NuQFntPrintEx(system_qfont, (x * 2 + w) << 3, yoff + (y << 3), 2, item->txt);
     }
     gs = gp->stages;
     if (gs) {
@@ -1038,18 +1038,18 @@ static int eduicbRenderGradPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
         lastcol = gs->col;
         for (gs = gs->succ; gs; gs = gs->succ) {
             eduiRenderGradBar(x, y + (h >> 1), w, h >> 1, lastpos, gs->pos, lastcol, gs->col);
-            lastpos = gs->pos;
             lastcol = gs->col;
+            lastpos = gs->pos;
         }
     }
     for (gs = gp->stages; gs; gs = gs->succ) {
         px = (int)((float)w * gs->pos) + x - 2;
         NuRndrRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, gs->col, uimtls[UIMTL_SOLID]);
-        if (gs == gp->pick) {
-            NuRndrLineRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, 0x80ffffff,
+        if (gs != gp->pick) {
+            NuRndrLineRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, 0x80000000,
                               uimtls[UIMTL_SOLID]);
         } else {
-            NuRndrLineRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, 0x80000000,
+            NuRndrLineRect2di(px << 4, ((h & ~1) - 4 + 2 * y) * 4, 80, (h & ~1) * 4 + 16, 0x80ffffff,
                               uimtls[UIMTL_SOLID]);
         }
     }

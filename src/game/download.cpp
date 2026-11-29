@@ -3299,8 +3299,8 @@ void FaceResidentManager::DrawLaser() {
 int SpineResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender) {
     CHARINST *Inst;
     VuMtx Mtx;
-    int JIndx;
     short layerlist[1];
+    int JIndx;
     int JId;
 
     Inst = CharInst;
@@ -3326,8 +3326,8 @@ int SpineResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, in
             CopyMtx16(&Mtx, Spine);
             MtxMul(&Mtx, Off, Spine);
             Mtx.m[3][0] = Off->m[3][0] + Spine->m[3][0];
-            Mtx.m[3][1] = Off->m[3][1] + Spine->m[3][1];
             Mtx.m[3][2] = Spine->m[3][2] + Off->m[3][2];
+            Mtx.m[3][1] = Off->m[3][1] + Spine->m[3][1];
             JId = Inst->cd->obj->joint_ixs[JIndx];
             *(VuMtx *)&JointNuMtx[JId] = Mtx;
         }

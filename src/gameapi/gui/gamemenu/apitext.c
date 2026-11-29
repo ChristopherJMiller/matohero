@@ -485,8 +485,9 @@ int FindNearestBreak(unsigned char *txt, int start) {
 
 // FUNCTION: BIONICLE 0x4c4a30
 void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, float scaley, float scalez, int align, unsigned char r, unsigned char g, unsigned char b, float maxwidth, int maxlines, MESSAGEBOX *messagebox, int dummy, int alpha) {
-    float width;
+    float newscalex;
     float height;
+    float width;
     int i;
     int splits;
     unsigned char array[8][512];
@@ -494,7 +495,6 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
     int len;
     int ulen;
     float newy;
-    float newscalex;
     float longestwidth;
     int newlines;
     int longestline;
@@ -507,7 +507,7 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
     int test_rbreak;
 
     longestline = -1;
-    if (font_loaded == 0 || txt == NULL || *txt == 0 || MenuStopDraw != 0) {
+    if (0 == font_loaded || txt == NULL || *txt == 0 || MenuStopDraw != 0) {
         return;
     }
     Text3DStringEncode(txt, wtxt);
@@ -534,7 +534,7 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
         c = txt[i];
     }
     splits = (int)(width / maxwidth);
-    if (width / (float)(splits + 1) > maxwidth * 0.9f) {
+    if (width / (float)(splits + 1) > 0.9f * maxwidth) {
         splits++;
     }
     oversize = 0;
@@ -550,7 +550,7 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
     ulen = TextStrLen(txt);
     len = NuStrLen((char *)txt);
     longestwidth = 0.0f;
-    if (newlines > 0) {
+    if (0 < newlines) {
         rbreak = 0;
         for (i = 0; i <= newlines; i++) {
             if (i == 0) {
@@ -575,8 +575,8 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
             Text3DStringEncode(array[i], wtxt);
             width = NuQFntPrintLenW(CURFONT(), wtxt);
             if (width > longestwidth) {
-                longestline = i;
                 longestwidth = width;
+                longestline = i;
             }
         }
         splits = newlines;
@@ -611,18 +611,14 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
                 Text3DStringEncode(array[i], wtxt);
                 width = NuQFntPrintLenW(CURFONT(), wtxt);
                 if (width > longestwidth) {
-                    longestline = i;
                     longestwidth = width;
+                    longestline = i;
                 }
             }
         } else {
             rbreak = 0;
             for (i = 0; i <= splits; i++) {
-                if (i == 0) {
-                    lbreak = 0;
-                } else {
-                    lbreak = rbreak + 1;
-                }
+                lbreak = i == 0 ? 0 : rbreak + 1;
                 while (txt[lbreak] == ' ') {
                     lbreak++;
                 }
@@ -665,26 +661,26 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
                 Text3DStringEncode(array[i], wtxt);
                 width = NuQFntPrintLenW(CURFONT(), wtxt);
                 if (width > longestwidth) {
-                    longestline = i;
                     longestwidth = width;
+                    longestline = i;
                 }
             }
         }
     }
-    if (array[splits][0] == 0) {
+    if (0 == array[splits][0]) {
         splits--;
     }
     smarttextex_longestwidth = longestwidth;
-    if (longestwidth <= maxwidth) {
-        newscalex = scalex;
-    } else {
+    if (!(longestwidth <= maxwidth)) {
         smarttextex_longestwidth = maxwidth;
         newscalex = (maxwidth / longestwidth) * scalex;
+    } else {
+        newscalex = scalex;
     }
     if (messagebox != NULL) {
         NuQFntSetScale(CURFONT(), newscalex, scaley);
         width = longestwidth;
-        if (longestline >= 0) {
+        if (0 <= longestline) {
             Text3DStringEncode(array[longestline], wtxt);
             width = NuQFntPrintLenW(CURFONT(), wtxt);
         }
@@ -697,13 +693,7 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
     if (dummy == 0) {
         if (splits > 0) {
             for (i = 0; i <= splits; i++) {
-                if (align & 1) {
-                    newy = (float)i * height + y;
-                } else if (align & 4) {
-                    newy = (float)i * height + (y - (float)splits * height);
-                } else {
-                    newy = (float)i * height + (y - (float)splits * height * 0.5f);
-                }
+                newy = align & 1 ? (float)i * height + y : align & 4 ? (float)i * height + (y - (float)splits * height) : (float)i * height + (y - (float)splits * height * 0.5f);
                 if (i != 0) {
                     followon_line = 1;
                 }

@@ -874,15 +874,15 @@ static void rtlCalcLights(NUVEC *pos, NUMTX *rmtx, float scale, RTLIDATA *l) {
                 l->lgt_i[n] = 1.0f;
                 break;
             }
-            if (!ignore) {
+            if (ignore) {
+                l->cols[n] = black;
+            } else {
                 rtl = l->lgt_ptr[n];
                 l_i = l->lgt_i[n] * rtl->multiplier;
                 l_i = rtlAntiLight(rtl, l_i, l);
                 l->cols[n].r = l_i * rtl->col.r;
                 l->cols[n].g = l_i * rtl->col.g;
                 l->cols[n].b = l_i * rtl->col.b;
-            } else {
-                l->cols[n] = black;
             }
         } else {
             l->cols[n] = black;

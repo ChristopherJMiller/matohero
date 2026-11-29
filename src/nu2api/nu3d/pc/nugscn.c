@@ -731,10 +731,10 @@ typedef struct nugscnbufobj_s {
 /* Creates the scene's vertex and index buffers from the block (name ours). */
 // FUNCTION: BIONICLE 0x5497c0
 void ReadVertexBuffers(NUFILE fh) {
-    unsigned char *base;
-    NUGSCNBUFHDR hdr;
-    NUGSCNBUFDESC *vbdesc;
     NUGSCNBUFDESC *ibdesc;
+    unsigned char *base;
+    NUGSCNBUFDESC *vbdesc;
+    NUGSCNBUFHDR hdr;
     unsigned char *vbdata;
     unsigned char *ibdata;
     void *vblock;
@@ -748,7 +748,11 @@ void ReadVertexBuffers(NUFILE fh) {
     vbdata = base + hdr.vbdata;
     ibdata = base + hdr.ibdata;
     gscene->nvbs = hdr.nvbs;
-    gscene->vbs = hdr.nvbs != 0 ? NuGScnBufferAllocAligned(hdr.nvbs * sizeof(void *), 4) : NULL;
+    if (hdr.nvbs == 0) {
+        gscene->vbs = NULL;
+    } else {
+        gscene->vbs = NuGScnBufferAllocAligned(hdr.nvbs * sizeof(void *), 4);
+    }
     for (i = 0; i < hdr.nvbs; i++, vbdesc++) {
         PCFrameLock();
         if (vbdesc->size != 0) {
@@ -1345,11 +1349,7 @@ static void ReadSplineSet(NUFILE fh) {
             ptr.u8 += sizeof(NUVEC);
         }
     }
-    if (buffer_tmpstart.voidptr != NULL) {
-        buffer_tmpptr = buffer_tmpend;
-    } else {
-        buffer_tmpptr = buffer_endptr;
-    }
+    buffer_tmpptr = buffer_tmpstart.voidptr != NULL ? buffer_tmpend : buffer_endptr;
 }
 
 /* Turns the buffer ids of every geometry of the scene into its buffers (name ours). */

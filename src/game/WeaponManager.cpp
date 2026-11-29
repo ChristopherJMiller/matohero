@@ -801,10 +801,10 @@ int BulletMaxBounces = 3;
 
 // FUNCTION: BIONICLE 0x4b0180
 Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &Result, VuVec &NewPos) {
+    float RemainingToMoveDist;
     Geom *C;
     VuVec Temp;
     int Depth;
-    float RemainingToMoveDist;
     float s;
     float fMag;
     float fDot;
@@ -880,8 +880,8 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
             if (Depth != BulletMaxBounces - 1) {
                 PlaySfxById(Bullet->Def->BounceSfx, (NUVEC *)&NewPos);
                 if (Result.HitNormal.y > 0.5f) {
-                    Bullet->Speed = Bullet->Speed * 0.5f;
                     Bullet->HitGroundTimer = FRAMETIME;
+                    Bullet->Speed = Bullet->Speed * 0.5f;
                     return C;
                 }
             }

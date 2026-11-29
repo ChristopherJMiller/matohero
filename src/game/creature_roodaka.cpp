@@ -51,8 +51,8 @@ void Creature::RoodakaMove() {
         if (*(float *)((char *)this + 0x128) != 0.0f) {
             fJumpEnd = *(float *)((char *)this + 0x128);
         }
-        float fJumpDelay = *(float *)((char *)this + 0x124);
         float fStart = fJumpStart;
+        float fJumpDelay = *(float *)((char *)this + 0x124);
         float fEnd = fJumpEnd;
         AimUp.x = 0.0f;
         AimUp.y = 1.0f;
@@ -74,11 +74,13 @@ void Creature::RoodakaMove() {
             TERRCHAR(this).Velocity += ((*(VuVec *)&v010) * AIGravityAccel) * FRAMETIME;
             *(VuVec *)&NewMtx.m[3][0] = TERRCHAR(this).OldPos + TERRCHAR(this).Velocity * FRAMETIME;
         }
-        BIOSPLINE *pCentre = NULL;
+        BIOSPLINE *pCentre;
+        pCentre = NULL;
         // STRING: BIONICLE 0x5c8958
         ((GameAI *)DAT_0064dc80)->GetAllSplinePaths("spathRoodakaCentre", &pCentre, 1);
         if (pCentre != NULL) {
-            float fKVal = FindBestSplineKVal3d(pCentre, &vSource);
+            float fKVal;
+            fKVal = FindBestSplineKVal3d(pCentre, &vSource);
             FindBestSplinePoint(pCentre, fKVal, &vSplinePos, 0);
             *(VuVec *)&NewMtx.m[2][0] = vSource - vSplinePos;
             NuVecNorm((NUVEC *)&NewMtx.m[2][0], (NUVEC *)&NewMtx.m[2][0]);

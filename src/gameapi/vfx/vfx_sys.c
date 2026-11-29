@@ -790,8 +790,8 @@ static NUFPCOMJMP VFX_com[17] = {
  * the buffer, then moved to the front (shrunk to size unless the editor wants room). */
 // FUNCTION: BIONICLE 0x4cdb90
 int VFX_LoadData(char *filename, VARIPTR *buff, VARIPTR buffend, int alloc_edit_space) {
-    int i;
     int j;
+    int i;
     unsigned int size;
     unsigned int space;
     VARIPTR scratch;
@@ -811,21 +811,21 @@ int VFX_LoadData(char *filename, VARIPTR *buff, VARIPTR buffend, int alloc_edit_
     space = scratch.intaddr - buff->intaddr;
     if (space > 150 * sizeof(VFX_DESC) + 15) {
         scratch.intaddr = (scratch.intaddr - 150 * sizeof(VFX_DESC)) & ~15;
-        vfx_data->VFXList = (VFX_DESC *)scratch.voidptr;
         space -= 150 * sizeof(VFX_DESC) + 15;
+        vfx_data->VFXList = (VFX_DESC *)scratch.voidptr;
         memset(scratch.voidptr, 0, 150 * sizeof(VFX_DESC));
     }
     for (i = 0; i < 150; i++) {
         if (space > 32 * sizeof(VFX_KEY) + 15) {
             scratch.intaddr = (scratch.intaddr - 32 * sizeof(VFX_KEY)) & ~15;
             vfx_data->VFXList[i].key = (VFX_KEY *)scratch.voidptr;
-            space -= 32 * sizeof(VFX_KEY) + 15;
+            space = space - (32 * sizeof(VFX_KEY) + 15);
             memset(scratch.voidptr, 0, 32 * sizeof(VFX_KEY));
         }
     }
     if (space > 350 * sizeof(VFX_KEY_EXTRA_SPECIAL) + 15) {
-        scratch.intaddr = (scratch.intaddr - 350 * sizeof(VFX_KEY_EXTRA_SPECIAL)) & ~15;
         vfx_data->VFXExtraSpecials = (VFX_KEY_EXTRA_SPECIAL *)scratch.voidptr;
+        scratch.intaddr = (scratch.intaddr - 350 * sizeof(VFX_KEY_EXTRA_SPECIAL)) & ~15;
         vfx_data->VFXExtraSpecialCount = 0;
         space -= 350 * sizeof(VFX_KEY_EXTRA_SPECIAL) + 15;
         memset(scratch.voidptr, 0, 350 * sizeof(VFX_KEY_EXTRA_SPECIAL));
@@ -856,11 +856,7 @@ int VFX_LoadData(char *filename, VARIPTR *buff, VARIPTR buffend, int alloc_edit_
             extra_special_fixup_offset = (unsigned int)temp_VFXExtraSpecials - (unsigned int)vfx_data->VFXExtraSpecials;
             NuMemMove(vfx_data->VFXExtraSpecials, temp_VFXExtraSpecials, size - 15);
         }
-        if (alloc_edit_space) {
-            size = 150 * sizeof(VFX_DESC) + 15;
-        } else {
-            size = vfx_data->VFXCount * sizeof(VFX_DESC) + 15;
-        }
+        size = alloc_edit_space ? 150 * sizeof(VFX_DESC) + 15 : vfx_data->VFXCount * sizeof(VFX_DESC) + 15;
         if (size < space) {
             buff->intaddr = (buff->intaddr + 15) & ~15;
             vfx_data->VFXList = (VFX_DESC *)buff->voidptr;

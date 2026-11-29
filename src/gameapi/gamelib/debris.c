@@ -2145,11 +2145,7 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
     if (current_deb_key->pointer >= current_deb_key->debcount) {
         current_deb_key->pointer = 0;
     }
-    if (debinfo->mat == 7) {
-        deb = &current_deb_key->chunk[current_deb_key->pointer / 12].glass->debris[current_deb_key->pointer % 12];
-    } else {
-        deb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
-    }
+    deb = debinfo->mat == 7 ? &current_deb_key->chunk[current_deb_key->pointer / 12].glass->debris[current_deb_key->pointer % 12] : &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
     current_deb_key->pointer++;
     deb->time = emittime;
     current_deb_key->lastpart = emittime;
@@ -2166,16 +2162,16 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
     mtx._22 = debinfo->variable_start.z;
     NuVecMtxTransform(&vec, &vec, &mtx);
     NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
-    deb->x = vec.x;
     deb->y = vec.y;
     deb->z = vec.z;
+    deb->x = vec.x;
     vec.x = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.x * 2.0f - debinfo->variable_emit.x;
     vec.y = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.y * 2.0f - debinfo->variable_emit.y + debinfo->emitmag;
     vec.z = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.z * 2.0f - debinfo->variable_emit.z;
     NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
     deb->mx = vec.x;
-    deb->my = vec.y;
     deb->mz = vec.z;
+    deb->my = vec.y;
     if (current_deb_key->gencode != NULL) {
         current_deb_key->gencode(current_deb_key, debinfo, deb);
     }
@@ -2189,17 +2185,13 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
         if (current_deb_key->pointer >= current_deb_key->debcount) {
             current_deb_key->pointer = 0;
         }
-        if (debinfo->mat == 7) {
-            newdeb = &current_deb_key->chunk[current_deb_key->pointer / 12].glass->debris[current_deb_key->pointer % 12];
-        } else {
-            newdeb = &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
-        }
+        newdeb = debinfo->mat == 7 ? &current_deb_key->chunk[current_deb_key->pointer / 12].glass->debris[current_deb_key->pointer % 12] : &current_deb_key->chunk[current_deb_key->pointer / 32].normal->debris[current_deb_key->pointer % 32];
         current_deb_key->pointer++;
         *newdeb = *deb;
         newdeb->time = (float)(i + 1) * debinfo->ghosttime + newdeb->time;
         i++;
     }
-    if (debinfo->DmaDebTypePointer == NULL) {
+    if (NULL == debinfo->DmaDebTypePointer) {
         GenericDebinfoDmaTypeUpdate(debinfo);
     }
     return deb;

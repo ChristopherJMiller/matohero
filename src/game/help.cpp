@@ -417,16 +417,8 @@ void Help::Process(gamepad_s *GamePad, NUPAD **Pad) {
             }
             if (Colour < 7) {
                 GotToa = DAT_00652cbc->CurrentCharacterSlot == Colour;
-                if ((Colour == 4 && UpgradeAbilityNeeded == 0) || TheProfile.GetToaAbilityLevel(Colour) != 0) {
-                    GotAbilityLevel = 1;
-                } else {
-                    GotAbilityLevel = 0;
-                }
-                if (DAT_00652cbc->CharacterDeathTime[Colour] == 0.0f && GotAbilityLevel != 0) {
-                    CouldChange = 1;
-                } else {
-                    CouldChange = 0;
-                }
+                GotAbilityLevel = (Colour == 4 && UpgradeAbilityNeeded == 0) || TheProfile.GetToaAbilityLevel(Colour) != 0 ? 1 : 0;
+                CouldChange = DAT_00652cbc->CharacterDeathTime[Colour] == 0.0f && GotAbilityLevel != 0 ? 1 : 0;
             } else {
                 if (Colour == 7) {
                     if (DAT_00652cbc->CanGoGold == 0 && DAT_00652cbc->GoldMode == 0) {

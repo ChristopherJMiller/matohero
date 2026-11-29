@@ -1055,8 +1055,8 @@ int NuFileSize(char *fname) {
 
 // FUNCTION: BIONICLE 0x5679f0
 int NuFileRead(NUFILE fh, void *data, int size) {
-    FILEINFO *info;
     int bytes;
+    FILEINFO *info;
     int blocksize;
     char *datac;
 
@@ -1076,7 +1076,7 @@ int NuFileRead(NUFILE fh, void *data, int size) {
     }
     datac = (char *)data;
     bytes = 0;
-    while (size > 0 && info->read_pos < info->file_length) {
+    while (0 < size && info->read_pos < info->file_length) {
         if (info->read_pos < info->buff_start || info->read_pos >= info->buff_start + info->buff_length) {
             if (info->read_pos != info->file_pos) {
                 NuPSFileLSeek(info->fh, info->read_pos, 0);
@@ -1094,8 +1094,8 @@ int NuFileRead(NUFILE fh, void *data, int size) {
         if (blocksize != 0) {
             memcpy(datac, info->buff->data + info->read_pos - info->buff_start, blocksize);
         }
-        datac += blocksize;
         bytes += blocksize;
+        datac += blocksize;
         size -= blocksize;
         info->read_pos += blocksize;
     }

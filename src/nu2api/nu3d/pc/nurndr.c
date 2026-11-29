@@ -672,8 +672,8 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     NURNDR_STREAMREC *rec;
     NUMTX *mtx;
     unsigned char *mb;
-    int rv;
     int clip;
+    int rv;
     int idx;
     int n;
 
@@ -687,7 +687,8 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
         return 0;
     }
     if (gobj->flags & 2) {
-        float dist2 = NuCameraDistSqr((NUVEC *)&wm->_30);
+        float dist2;
+        dist2 = NuCameraDistSqr((NUVEC *)&wm->_30);
         if (nurndr_force_lod == 0) {
             while ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2) {
                 gobj = gobj->next_gobj;
@@ -706,7 +707,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
         mtl = geom->mtl;
         mb = (unsigned char *)mtl;
         if (!(mtl->unknown_b4 == 0 ||
-              (shader_model == 1 ? (((char *)mb)[0xfc] == -1 || mb[0xfe] + mb[0xfd] + mb[0xfc] == 0)
+              (1 == shader_model ? (((char *)mb)[0xfc] == -1 || mb[0xfe] + mb[0xfd] + mb[0xfc] == 0)
                                  : (((char *)mb)[0xfc] != -1)))) {
             continue;
         }
@@ -745,8 +746,8 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                         nurndr_slot_tags[nurndr_blend_slot] = (int)geom;
                     }
                     rec->count = 1;
-                    rec->unknown_04[0] = nurndr_blend_unk;
                     rec->ent[1].slot = nurndr_blend_slot;
+                    rec->unknown_04[0] = nurndr_blend_unk;
                     rec->ent[1].value = nurndr_blend_value;
                     rec->w[0][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
                     rec->w[0][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
@@ -754,8 +755,8 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                     rec->w[0][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
                     rec->mtx[0] = mtx;
                     if (geom->vbset->vb[nurndr_blend_slot] == -1 || geom->vbset->vb[nurndr_blend_value] == -1) {
-                        rec->ent[1].slot = 0;
                         rec->ent[1].value = 1;
+                        rec->ent[1].slot = 0;
                     }
                     item->effect = 3;
                     NuRndrItemFillState(item, idx, &geom->mtl);
@@ -773,9 +774,9 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                     item->flags = 1;
                 }
                 item->unknown_0c = nurndr_unk_337a288;
-                item->unknown_24 = NULL;
                 item->unknown_10 = nurndr_unk_2cb9f18;
                 item->unknown_14 = 1;
+                item->unknown_24 = NULL;
                 item->unknown_1c = mtx;
                 item->unknown_20 = geom;
                 item->unknown_28 = (void *)outcode;
@@ -783,15 +784,15 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                 NuRndrItemFillState(item, idx, &geom->mtl);
                 mtl = nurndr_override_mtl;
                 if (mtl == NULL) {
-                    if (nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0) {
-                        mtl = nurndr_forced_mtl;
-                        if (mtl == NULL) {
-                            mtl = geom->mtl;
-                        }
-                    } else {
+                    if (!(nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0)) {
                         mtl = nurndr_forced_mtl_table[geom->mtl->special_id];
                         if (mtl == NULL) {
                             continue;
+                        }
+                    } else {
+                        mtl = nurndr_forced_mtl;
+                        if (mtl == NULL) {
+                            mtl = geom->mtl;
                         }
                     }
                 }
@@ -1868,9 +1869,9 @@ NUVEC camvec = {0.0f, 0.0f, -1.0f};
  * basis whose spread follows how much the light faces the camera. */
 // FUNCTION: BIONICLE 0x53b090
 int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
+    NUVEC cv;
     NUVEC sldir;
     NUMTX md;
-    NUVEC cv;
     NUVEC lv;
     NUVEC hv;
     float dp;
@@ -1897,13 +1898,9 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     dp = NuVecDot(&cv, &lv);
     md = numtx_identity;
     result = NuFsqrt(sldir.x * sldir.x + sldir.z * sldir.z);
-    if (result <= 1.17549435e-38f) {
-        result = sldir.y;
-        md._22 = 0.0f;
-        md._11 = 0.0f;
-    } else {
-        u = 1.0f / result;
+    if (!(result <= 1.17549435e-38f)) {
         md._01 = 0.0f;
+        u = 1.0f / result;
         md._22 = sldir.z;
         md._00 = sldir.z * u;
         md._10 = sldir.y * u * sldir.x;
@@ -1911,6 +1908,10 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
         md._11 = result;
         md._02 = sldir.x * u;
         result = u * sldir.y * sldir.z;
+    } else {
+        result = sldir.y;
+        md._22 = 0.0f;
+        md._11 = 0.0f;
     }
     md._21 = sldir.y;
     md._30 = 0.5f;
@@ -1920,7 +1921,7 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
         v = dp * dp * dp * dp;
         v = v * v;
         v = v * v;
-        v = v * v;
+        v *= v;
         u = 1.0f - v;
         result = lv.x * v;
         if (lv.x * md._00 + lv.y * md._10 + lv.z * md._20 < 0.0f) {
@@ -1934,14 +1935,14 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
         }
         hv.x = lv.y * v;
         v = lv.z * v;
-        if (lv.z * sldir.y + lv.x * md._01 + lv.y * md._11 < 0.0f) {
+        if (!(lv.z * sldir.y + lv.x * md._01 + lv.y * md._11 < 0.0f)) {
+            md._01 = result + u * md._01;
+            md._11 = md._11 * u + hv.x;
+            md._21 = u * sldir.y + v;
+        } else {
             md._01 = u * md._01 - result;
             md._11 = md._11 * u - hv.x;
             md._21 = u * sldir.y - v;
-        } else {
-            md._01 = u * md._01 + result;
-            md._11 = md._11 * u + hv.x;
-            md._21 = u * sldir.y + v;
         }
     }
     NuRndrSetSpecularMtx(&md);

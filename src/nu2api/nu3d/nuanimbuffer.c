@@ -250,7 +250,7 @@ void NuAnimBuffEvaluateX_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_ar
         }
         if (curvesetflags & 0x10) {
             parentscale = &scale_array[Parent];
-            if (0.0f == parentscale->x || parentscale->y == 0.0f || parentscale->z == 0.0f) {
+            if (parentscale->x == 0.0f || parentscale->y == 0.0f || parentscale->z == 0.0f) {
                 inv_scale.x = inv_scale.y = inv_scale.z = 0.0f;
                 scale->x = scale->y = scale->z = 0.0f;
             } else {

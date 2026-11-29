@@ -1101,21 +1101,24 @@ void AISysCharacterSetPath(AIPACKET *ai, AIPATH *path) {
  * unrestricted case); FLT_MAX if there is none. */
 // FUNCTION: BIONICLE 0x4db330
 float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int sroute_ix, int forbidden_mask) {
+    float d1;
     AIPATHCNX *cnx;
-    AIPATHCNX *prev_cnx = NULL;
+    AIPATHCNX *prev_cnx;
     int cnxix;
-    int nodeix;
     int i;
+    int nodeix;
     AIPATHNODE *node;
     AIPATHNODE *fromnode;
     AIPATHNODE *tonode;
-    AIROUTE *sroute = NULL;
-    float *pdist = NULL;
+    AIROUTE *sroute;
+    float *pdist;
     float dist = 0.0f;
-    float d1;
     float d2;
     float best;
     float total;
+    sroute = NULL;
+    pdist = NULL;
+    prev_cnx = NULL;
 
     if (path->routes == NULL) {
         return FLT_MAX;
@@ -1134,8 +1137,8 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
         }
         fromnode->distance_ixs[1] = fromnode->distance_ixs[0];
         fromnode->distances[1] = fromnode->distances[0];
-        fromnode->distance_ixs[0] = toix;
         fromnode->distances[0] = 0.0f;
+        fromnode->distance_ixs[0] = toix;
         pdist = &fromnode->distances[0];
     }
     nodeix = fromnode - path->nodes;
@@ -1156,16 +1159,8 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
                     } else {
                         d1 = AIPathNodeDistanceToPathNode(path, fromix, sroute->exitnodes[i], sroute_ix, 0);
                     }
-                    if (sroute->exitnodes[i] == toix) {
-                        d2 = 0.0f;
-                    } else {
-                        d2 = AIPathNodeDistanceToPathNode(path, sroute->exitnodes[i], toix, 255, 1LL << sroute_ix);
-                    }
-                    if (d1 != FLT_MAX && d2 != FLT_MAX) {
-                        total = d1 + d2;
-                    } else {
-                        total = FLT_MAX;
-                    }
+                    d2 = sroute->exitnodes[i] == toix ? 0.0f : AIPathNodeDistanceToPathNode(path, sroute->exitnodes[i], toix, 255, 1LL << sroute_ix);
+                    total = !(d1 != FLT_MAX && d2 != FLT_MAX) ? FLT_MAX : d1 + d2;
                     if (total < best) {
                         best = total;
                     }
@@ -1205,7 +1200,7 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
             }
             return FLT_MAX;
         }
-        if (cnx == prev_cnx) {
+        if (prev_cnx == cnx) {
             break;
         }
         prev_cnx = cnx;

@@ -1073,13 +1073,13 @@ Geom *DynoScene::OldSphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, 
         Result.HitNormal = d;
         float Mag = d.Magnitude();
         float Inv = 1.0f / Mag;
-        Result.HitNormal.x *= Inv;
         Result.HitNormal.y *= Inv;
+        Result.HitNormal.x *= Inv;
         Result.HitNormal.z *= Inv;
         float Depth = Ray.Radius - Mag;
         Result.HitNormal.x *= Depth;
-        Result.HitNormal.y *= Depth;
         Result.HitNormal.z *= Depth;
+        Result.HitNormal.y *= Depth;
         return Closest;
     }
     Result.Embedded = false;
@@ -1273,15 +1273,13 @@ void DynoScene::SolveConstraints() {
     int i;
     for (i = 0; i < NumConstraints; i++) {
         Constraint &C = Constraints[i];
-        float Denom = 0.0f;
         float RelVel = 0.0f;
+        float Denom = 0.0f;
         if (C.Body1) {
             RelVel = C.J1a.x * C.Body1->AngularVelocity.x + C.Body1->AngularVelocity.y * C.J1a.y +
                      C.Body1->AngularVelocity.z * C.J1a.z + C.Body1->LinearVelocity.x * C.J1l.x +
                      C.Body1->LinearVelocity.y * C.J1l.y + C.Body1->LinearVelocity.z * C.J1l.z;
-            if (!C.Body1->WorldInertia) {
-                C.Body1 = 0;
-            } else {
+            if (C.Body1->WorldInertia) {
                 float InvMass = C.Body1->InverseMass;
                 C.B1l = C.J1l * InvMass;
                 float *W = (float *)C.Body1->WorldInertia;
@@ -1294,6 +1292,8 @@ void DynoScene::SolveConstraints() {
                 L = C.Lamda;
                 VuVec To = ScaleFwd(L, C.B1a);
                 AddInto(&C.Body1->NetTorque, To);
+            } else {
+                C.Body1 = 0;
             }
         }
         if (C.Body2) {
@@ -1301,9 +1301,7 @@ void DynoScene::SolveConstraints() {
                      C.J2a.z * C.Body2->AngularVelocity.z + C.J2l.x * C.Body2->LinearVelocity.x +
                      C.Body2->LinearVelocity.y * C.J2l.y + C.Body2->LinearVelocity.z * C.J2l.z +
                      RelVel;
-            if (!C.Body2->WorldInertia) {
-                C.Body2 = 0;
-            } else {
+            if (C.Body2->WorldInertia) {
                 float InvMass = C.Body2->InverseMass;
                 C.B2l = C.J2l * InvMass;
                 float *W = (float *)C.Body2->WorldInertia;
@@ -1316,6 +1314,8 @@ void DynoScene::SolveConstraints() {
                 L = C.Lamda;
                 VuVec To = ScaleFwd(L, C.B2a);
                 AddInto(&C.Body2->NetTorque, To);
+            } else {
+                C.Body2 = 0;
             }
         }
         float Inv = 1.0f;

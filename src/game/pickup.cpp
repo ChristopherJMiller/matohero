@@ -1337,7 +1337,6 @@ void PickupManager::Render(int Flags) {
     float Sin;
     short AngX;
     int HaloIdx;
-    float HaloOff;
     DynLegoBlock *p;
     LEGOSTATIC *Static;
     VuMtx FaceMtx;
@@ -1379,7 +1378,7 @@ void PickupManager::Render(int Flags) {
     }
     for (j = 0; j < Game.NumPortalRooms; j++) {
         if (Game.PortalRoomList[j] != 0) {
-            if (StaticRoomCounts[j] != StaticRoomCounts[j + 1]) {
+            if (StaticRoomCounts[j + 1] != StaticRoomCounts[j]) {
                 i = StaticRoomCounts[j];
                 Static = StaticPickups + i;
                 for (; i < (int)StaticRoomCounts[j + 1]; i++, Static++) {
@@ -1395,6 +1394,7 @@ void PickupManager::Render(int Flags) {
     Flash[1] = (FlashCounter + 2) & 4;
     Flash[2] = (FlashCounter - 4) & 4;
     Flash[3] = (FlashCounter - 2) & 4;
+    float HaloOff;
     for (p = DynamicList.Head; p != NULL; p = p->next) {
         if (p->Time > PICKUPFLASHVAL || Flash[p->UniqueIndx & 3] != 0 || p->CanBePicked == 0) {
             NuSpecialForceMtl(p->ForceMtl);
@@ -1404,12 +1404,12 @@ void PickupManager::Render(int Flags) {
                 FaceMtx.m[3][1] = LEGOBLOCKLIFT + FaceMtx.m[3][1];
                 *(VuMtx *)&p->CharInst->mtx = FaceMtx;
                 charbaseRenderInst(p->CharInst, NULL, NULL, NULL, 0);
-                if (p->Type == 106) {
+                if (p->Type != 106) {
+                    HaloOff = HALOMASKOFF;
+                    HaloIdx = p->Type - 99;
+                } else {
                     HaloIdx = 7;
                     HaloOff = HALOMASKOFFBOSS;
-                } else {
-                    HaloIdx = p->Type - 99;
-                    HaloOff = HALOMASKOFF;
                 }
                 FaceMtx.m[3][1] = HaloOff + FaceMtx.m[3][1];
                 DAT_006517c0->RenderHalo(FaceMtx, MASKHALOALPHA, HaloIdx);

@@ -120,6 +120,7 @@ void NuHGobjEvalAnim2Root_3(NUHGOBJ *hgobj, ANI3_ANIMHEADER *animdata, float tim
  * and locator offset. */
 // FUNCTION: BIONICLE 0x5464f0
 void NuHGobjEvalAnim2Root(NUHGOBJ *hgobj, NUANIMDATA2 *animdata, float time, int njanims, NUJOINTANIM *janim, NUMTX *mtx_array, nuhgobjevalanimblendrootfn *rootfn, void *rootdata) {
+    NUJOINTANIM *janim_array[256];
     unsigned char i;
     NUMTX *WT;
     NUMTX LOCAL_T;
@@ -127,7 +128,6 @@ void NuHGobjEvalAnim2Root(NUHGOBJ *hgobj, NUANIMDATA2 *animdata, float time, int
     NUVEC trans1;
     NUANIMTIME atime;
     NUJOINTANIM *offset;
-    NUJOINTANIM *janim_array[256];
     NUVEC scale_array[256];
     NUANIMCURVE2 *curves;
     char *curveflags;
@@ -158,13 +158,9 @@ void NuHGobjEvalAnim2Root(NUHGOBJ *hgobj, NUANIMDATA2 *animdata, float time, int
             *WT = numtx_identity;
             continue;
         }
-        if (njanims) {
-            offset = janim_array[i];
-        } else {
-            offset = NULL;
-        }
-        curves = &animdata->curves[animdata->ncurves * i];
+        curves = &animdata->curves[i * animdata->ncurves];
         curveflags = &animdata->curveflags[animdata->ncurves * i];
+        offset = njanims ? janim_array[i] : NULL;
         curvesetflags = animdata->curvesetflags[i];
         if (i != 0) {
             NuAnimCurve2SetApplyToJoint(curves, curveflags, curvesetflags, &atime, hgobj->joints + i, scale_array + i, scale_array + hgobj->joints[i].parent_ix, &LOCAL_T, offset);

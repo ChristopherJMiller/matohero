@@ -262,8 +262,8 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
     vbdesc = (NUGHGBUFPC *)((char *)hdr + hdr[3]);
     ibdesc = (NUGHGBUFPC *)((char *)hdr + hdr[6]);
     ibdata = (char *)hdr + hdr[7];
-    hgobj->vertex_buffers = (void **)vbdesc;
     hgobj->num_vertex_buffers = hdr[0];
+    hgobj->vertex_buffers = (void **)vbdesc;
     for (i = 0; i < hdr[0]; i++, vbdesc++) {
         PCFrameLock();
         if (vbdesc->size != 0) {

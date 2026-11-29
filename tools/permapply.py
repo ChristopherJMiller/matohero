@@ -9,7 +9,9 @@ build/scratch/permute-results.txt lists address, name, before, best and the body
 function whose best beats its baseline has its body (between the braces after its
 `// FUNCTION:` marker) replaced by the batch's. The batch scored against its own tree, so
 build and run reccmp/regress here afterwards: a function whose source changed since the
-batch's build may score differently (revert any that regress)."""
+batch's build may score differently (revert any that regress). A function whose body in this
+tree differs from the batch tree's (changed here since the batch started) is skipped, so a later
+fix isn't undone; one already equal to the batch's best is left alone."""
 import argparse
 import re
 import sys
@@ -25,6 +27,26 @@ def gains(ws, min_gain):
         if m and float(m.group(4)) - float(m.group(3)) >= min_gain:
             out.append((m.group(1), m.group(2), float(m.group(3)), float(m.group(4)), ws / m.group(5)))
     return out
+
+
+def current_body(root, addr):
+    """The body (between the braces) of the function marked addr under root/src, or None."""
+    marker = f"// FUNCTION: BIONICLE {addr}"
+    for f in (root / "src").rglob("*"):
+        if f.suffix in (".c", ".cpp", ".h"):
+            t = f.read_text(errors="replace")
+            if marker in t:
+                o = t.index("{", t.index(marker))
+                depth, i = 0, o
+                while True:
+                    if t[i] == "{":
+                        depth += 1
+                    elif t[i] == "}":
+                        depth -= 1
+                        if depth == 0:
+                            return t[o + 1:i]
+                    i += 1
+    return None
 
 
 def replace_body(addr, body):
@@ -55,8 +77,15 @@ def main():
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--min-gain", type=float, default=0.0001)
     args = ap.parse_args()
-    for addr, name, before, best, body in gains(args.workspace.resolve(), args.min_gain):
-        where = replace_body(addr, body.read_text()) if args.apply else "(dry run)"
+    ws = args.workspace.resolve()
+    for addr, name, before, best, body in gains(ws, args.min_gain):
+        new, cur = body.read_text(), current_body(ROOT, addr)
+        if cur is not None and cur.strip() == new.strip():
+            continue  # already applied
+        if cur != current_body(ws, addr):
+            print(f"{addr} {name} skipped: changed here since the batch started")
+            continue
+        where = replace_body(addr, new) if args.apply else "(dry run)"
         print(f"{addr} {name} {before:.4f} -> {best:.4f} {where}")
 
 

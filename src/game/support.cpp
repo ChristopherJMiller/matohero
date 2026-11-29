@@ -1996,7 +1996,7 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, int Linear) {
             BestSegment = i;
         }
     }
-    for (i = 1; i < NumSegments; i++) {
+    for (i = 1; NumSegments > i; i++) {
         if (SegmentKVal[i - 1] > 1.0f && SegmentKVal[i] < 0.0f) {
             AP.x = Spline->Points[i].x - Pos->x;
             AP.y = Spline->Points[i].y - Pos->y;
