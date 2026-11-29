@@ -138,10 +138,10 @@ RadarManager::RadarManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 // FUNCTION: BIONICLE 0x49f160
 RadarBlip *RadarManager::AddBlipInternal(VuVec *vec, int critical) {
     VuVec target_pos;
+    RadarBlip *blip;
     VuVec v;
     float fMagSqr;
     void *mem;
-    RadarBlip *blip;
 
     if (suspended) {
         return NULL;
@@ -160,8 +160,8 @@ RadarBlip *RadarManager::AddBlipInternal(VuVec *vec, int critical) {
             blip->pos.y = 0.0f;
             blip->pos.z = target_pos.z;
             blip->pos.w = target_pos.w;
-            blip->range_sqr = fMagSqr;
             blip->critical = critical;
+            blip->range_sqr = fMagSqr;
             blip->next = NULL;
             blip->prev = Blips.tail;
             if (Blips.tail != NULL) {
@@ -175,7 +175,7 @@ RadarBlip *RadarManager::AddBlipInternal(VuVec *vec, int critical) {
         } else {
             blip = NULL;
         }
-        if (critical != 0 && DAT_006517c0 != NULL) {
+        if (critical != 0 && NULL != DAT_006517c0) {
             DAT_006517c0->SetCurrentProgressPos(vec);
         }
         return blip;
