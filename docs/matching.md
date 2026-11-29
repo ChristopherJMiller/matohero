@@ -260,6 +260,13 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **When both arms call the same function and the original has two calls, write two calls; a
+  merged call through locals (`HaloOff`/`HaloIdx`) costs points** (`PickupManager::Render` +3).
+  **`d = *(VuVec *)&m[3]; d.x -= p.x; ..` copies through integer registers; `d.x = m[3][0] - p.x;
+  ..; d.w = m[3][3];` loads the floats directly** (`GUI_DrawHealthBar` +1.4). **`fcom; test ah,
+  0x41; je` with the value kept is `if (!(x > 0))`; `if (x <= 0)` gives `jp`** (`Action_RoodakaMove`).
+  **Local declaration order doesn't set stack slot order; only what is live across calls does**
+  (`Creature::RoodakaMove`, `BulletComplexMove`, `MeshGeom::SphereCast`: 24 orders identical).
 - **One shared `x = 0; continue;` block that two tests jump to is `goto label;` from the first
   test, with the label inside the second test's block** (`PCStencilBuild` to effective).
   **`a.AddFwd(b)` against `b.AddFwd(a)` decides which operand the x87 add loads first**
