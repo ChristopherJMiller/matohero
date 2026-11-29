@@ -260,6 +260,15 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **Read the PS2's branch skeleton, not just its locals: a sentinel (`RequiredSlot = -1`) tested
+  later lets the PC compiler thread constants into the original's layout** (`ProcessCharacters`
+  32% to 91%). **Check the original's index arithmetic before assuming a stride: an `inc ebx`
+  counter used as `[ebx*2+4]` is `Indeces[i+2]`, not `i*3+2`** (`MeshGeom::SphereCast`, the
+  original's bug reproduced). **A pointer local into a table of structs (`fx = &pc_effects[i]`)
+  makes the original's `add eax, table; mov ecx, [eax]` form; repeating the indexing folds it**
+  (`PCRndrDrawItemInstanced` +19). **A value assigned only inside a loop and tested after it,
+  where the original's zero-iteration path returns directly, wants an initial value**
+  (`GetBoomerangTarget`).
 - **A frame two vectors smaller with a few spilled floats means the original's temporaries are
   float locals, not `VuVec`s** (`Camera::CalcPlayerCamera`: `rx`, `ry` read back by later
   statements; frame 0x48 to 0x28). **A `movaps`/`sqrtss` sequence where ours calls

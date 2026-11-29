@@ -170,7 +170,14 @@ lever.
    **reproduced** (traced from the disassembly: a duplicate type does `cr = cr->next; t = -1`,
    then the loop's own advance, so the next creature isn't looked at that frame), 32% to 57%;
    `Camera::CalcPlayerCamera` 55% to 75% (`Magnitude` expanded in place; float locals for the
-   rotated sums: frame exact).
+   rotated sums: frame exact). Fourth batches: `FPSPlayer::ProcessCharacters` 32% to 91% (the PS2's branch
+   skeleton: a `RequiredSlot = -1` sentinel and an `== -1` test), `MeshGeom::SphereCast` 48% to
+   94% (the original's triangle index steps by one, `Indeces[i+2]`, `[i+1]`, `[i]`: a bug
+   reproduced), `PCRndrDrawItemInstanced` 54% to 77% (a logic difference: the alpha test is
+   `alphas != NULL`, not `offset != 0`), `AddPoiTrackingEffect` 58% to 78%, `FindHiddenNode`,
+   `GetBoomerangTarget`, `GenSplineGetDirMtx`, `EdDrawSphere` raised. Variant-search batch 2:
+   `Agent::AddConstraints` exact, `SetRadius` 87% to 97%, `fnAudioSample` 90% to 97%, five more
+   raised. Smoke: `fnAudioSample` 629, `ProcessCharacters` 446, `SetRadius` 445 calls hooked.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
