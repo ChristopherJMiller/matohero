@@ -857,7 +857,7 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
                 } else {
                     VuVecScaleAccum(&NewPos, &Result.HitNormal, 0.01f);
                 }
-                fDot = Result.HitNormal.Dot(*Dir);
+                fDot = Dir->Dot(Result.HitNormal);
                 if (fDot < 0.0f) {
                     VuVecScaleAccum(Dir, &Result.HitNormal, BulletBounceBoost - fDot);
                     fMag = VuVecLength(Dir);

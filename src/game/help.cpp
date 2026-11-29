@@ -602,7 +602,7 @@ Level:
         return;
     }
     if (HintActive == 0) {
-        if (TheProfile.ToolTips[18] == 0 || DAT_00652cbc->PlayerHealth >= 51.0f) {
+        if (TheProfile.ToolTips[18] == 0 || !(DAT_00652cbc->PlayerHealth < 51.0f)) {
             if (!(TheProfile.ToolTips[19] == 0 || LostMask == 0)) {
                 // STRING: BIONICLE 0x5d29d4
                 CurrentHintText = "HINT_LOSTMASK";
@@ -722,7 +722,6 @@ Clear:
     }
     State = TheProfile.ToolTips[50];
     if (HintActive == 0) {
-        HintActive = 0;
         if (TheProfile.ToolTips[26] != 0 || ForceConstractionHint[6] != 0) {
             if (!(DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 6)) {
                 State = 999;

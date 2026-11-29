@@ -6631,21 +6631,18 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
         }
         Data->StopByPuzzle = puzz;
     }
-    if (Data->NumOriginalObj == 0) {
-        if (position == NULL) {
-            goto no_room;
-        }
-        Pos = position;
-    } else Pos = position != NULL ? position : (VuVec *)Data->OriginalObj[0]->GetPosition();
-    Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)Pos);
-no_room:
-    Data->Active = Init->InitialActive;
+    if (Data->NumOriginalObj != 0 || position != NULL) {
+        Pos = position != NULL ? position : (VuVec *)Data->OriginalObj[0]->GetPosition();
+        Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)Pos);
+    }
     Data->Hits = Init->InitialHits;
+    Data->Active = Init->InitialActive;
     Data->Target.type = 3;
     Data->Target.Mtx = &Data->Mtx;
     Data->Target.Velocity = NULL;
-    Data->Target.Radius = Init->CollRadius;
-    Data->Target.RadiusSqr = Init->CollRadius * Init->CollRadius;
+    float Radius = Init->CollRadius;
+    Data->Target.Radius = Radius;
+    Data->Target.RadiusSqr = Radius * Radius;
     Data->Target.RadiusYScale = Init->CollRadiusYScale;
     Data->Target.Min = &Data->TargetMin;
     Data->Target.ContactDamage = Init->ContactDamage;

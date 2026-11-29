@@ -7381,10 +7381,10 @@ void GUI_DrawHealthBar(GUIWindow *caller, GUINamed *param) {
             NewSeekHalfLife(&tm->TargetHealthBars[i].animHealth, tm->TargetHealthBars[i].newHealth,
                             CALCPOW_0_02f);
             if (Target != NULL && Target->Mtx != NULL) {
-                Distance = *(VuVec *)&Target->Mtx->m[3][0];
-                Distance.x -= DAT_00652cbc->Pos.x;
-                Distance.y -= DAT_00652cbc->Pos.y;
-                Distance.z -= DAT_00652cbc->Pos.z;
+                Distance.x = Target->Mtx->m[3][0] - DAT_00652cbc->Pos.x;
+                Distance.y = Target->Mtx->m[3][1] - DAT_00652cbc->Pos.y;
+                Distance.z = Target->Mtx->m[3][2] - DAT_00652cbc->Pos.z;
+                Distance.w = Target->Mtx->m[3][3];
                 ScaleDistance = VuVecMagOut(&Distance);
                 if (ScaleDistance < MinDistance) {
                     ScaleDistance = 1.0f;

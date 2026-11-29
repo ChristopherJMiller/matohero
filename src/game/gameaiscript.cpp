@@ -6208,7 +6208,7 @@ GAMEACT(RoodakaMove) {
     VuVec vCurrentPos = cr->GetFootPos();
     if (fJumpDelay > 0.0f) {
         dt = fJumpDelay - dt;
-        if (dt <= 0.0f) {
+        if (!(dt > 0.0f)) {
             dt = 0.0f;
         }
         fJumpDelay = dt;
