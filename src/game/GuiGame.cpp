@@ -4174,8 +4174,8 @@ void GUI_DrawHitZone(GUIWindow *caller, GUINamed *param) {
     x[2] = 0.0f;
     y[2] = caller->h;
     x[1] = caller->w;
-    x[3] = caller->w;
     y[3] = caller->h;
+    x[3] = caller->w;
     for (j = 0; j < 4; j++) {
         tx = x[j] - caller->pivx;
         ty = y[j] - caller->pivy - caller->ay[0];

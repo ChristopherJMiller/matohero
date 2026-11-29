@@ -260,6 +260,10 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **A comparison's operand order can matter even for integers: `2 <= v->version` is what makes
+  `instNuGCutSceneUpdate` exact (`v->version >= 2` gives 99.65%).** So test before normalising a
+  variant search's flips; most are ties it kept (`NULL == p` and `!(0 < n)` in `levelmgr.cpp`
+  went back to `p == NULL` and `n <= 0` at no cost).
 - **A shared tail written through locals (`nx = pts[0]; ..; AddVtx2d(nx, ny); End2d();`) adds
   references that move those locals' slots and registers: write the closing calls in each branch
   and let the compiler merge them** (`GUIMaker::DrawBox` to exact). **An argument the original

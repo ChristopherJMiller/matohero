@@ -638,39 +638,40 @@ void LevelManager::FindNoRadarSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 
 // FUNCTION: BIONICLE 0x4703f0
 void LevelManager::ProcessNoRadarSplines() {
-    VuVec Pos;
-    int i;
 
-    if (NumNoRadarSplines != 0) {
+    int i;
+    if (NumNoRadarSplines == 0) {
+        return;
+    }
+    if (NoRadarWindow == NULL) {
+        if (theGuiMaker != NULL) {
+            // STRING: BIONICLE 0x5d3858
+            NoRadarWindow = theGuiMaker->FindWindow("radar", 1);
+        }
         if (NoRadarWindow == NULL) {
-            if (theGuiMaker != NULL) {
-                // STRING: BIONICLE 0x5d3858
-                NoRadarWindow = theGuiMaker->FindWindow("radar", 1);
-            }
-            if (NoRadarWindow == NULL) {
-                return;
-            }
-        }
-        Pos = DAT_00652cbc->Pos;
-        NoRadarSplinesWasInside = NoRadarSplinesInside;
-        NoRadarSplinesInside = 0;
-        for (i = 0; i < NumNoRadarSplines; i++) {
-            if (InsideSpline(NoRadarSplines[i], &Pos) != 0) {
-                NoRadarSplinesInside = 1;
-                if (!NoRadarSplinesWasInside) {
-                    NoRadarSplinesPrevState = NoRadarWindow->active;
-                }
-                break;
-            }
-        }
-        if (NoRadarSplinesInside) {
-            if (NoRadarWindow->active) {
-                NoRadarWindow->Activate(0);
-            }
-        } else if (NoRadarSplinesWasInside && NoRadarSplinesPrevState != NoRadarWindow->active) {
-            NoRadarWindow->Activate(NoRadarSplinesPrevState);
+            return;
         }
     }
+    VuVec Pos = DAT_00652cbc->Pos;
+    NoRadarSplinesWasInside = NoRadarSplinesInside;
+    NoRadarSplinesInside = 0;
+    for (i = 0; i < NumNoRadarSplines; i++) {
+        if (InsideSpline(NoRadarSplines[i], &Pos) != 0) {
+            NoRadarSplinesInside = 1;
+            if (!NoRadarSplinesWasInside) {
+                NoRadarSplinesPrevState = NoRadarWindow->active;
+            }
+            break;
+        }
+    }
+    if (NoRadarSplinesInside) {
+        if (NoRadarWindow->active) {
+            NoRadarWindow->Activate(0);
+        }
+    } else if (NoRadarSplinesWasInside && NoRadarSplinesPrevState != NoRadarWindow->active) {
+        NoRadarWindow->Activate(NoRadarSplinesPrevState);
+    }
+    
 }
 
 // FUNCTION: BIONICLE 0x470540
@@ -1423,27 +1424,29 @@ void LevelManager::SetCheckpointMessage(int Indx) {
 void LevelManager::FindCharDefAreas(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER Spline;
     CHARDEFDOWNLOADDATA *Data;
-    int i;
 
     NumCharDefAreas = LEV->NumCharAreas - 2;
     if (NumCharDefAreas < 0) {
         NumCharDefAreas = 0;
     }
     Data = (CHARDEFDOWNLOADDATA *)((Buffer->intaddr + 15) & ~15);
-    CharDefAreaData = Data;
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumCharDefAreas * sizeof(CHARDEFDOWNLOADDATA);
+    CharDefAreaData = Data;
     CurrentCharDefArea = NULL;
-    if (NumCharDefAreas > 0) {
-        i = 1;
-        do {
-            Data->Name = LEV->CharAreaName[i];
-            Data->DownloadId = i;
-            GenSplineFind(LEV->Scene, Data->Name, &Spline);
-            Data->Bounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
-            Data++;
-        } while (i++ < NumCharDefAreas);
+    int i;
+    if (NumCharDefAreas <= 0) {
+        return;
     }
+    i = 1;
+    do {
+        Data->Name = LEV->CharAreaName[i];
+        Data->DownloadId = i;
+        GenSplineFind(LEV->Scene, Data->Name, &Spline);
+        Data->Bounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+        Data++;
+    } while (i++ < NumCharDefAreas);
+    
 }
 
 // FUNCTION: BIONICLE 0x472520
