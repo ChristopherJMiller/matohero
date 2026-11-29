@@ -142,7 +142,6 @@ void AmbSfxMgr::CheckSplines() {
     VuVec Vec;
     int insideNumOutSplines;
     int i;
-    VuVec InSplinePos;
     VuVec OutSplinePos;
     VuVec DistApart;
     VuVec DistFromInPoint;
@@ -150,6 +149,7 @@ void AmbSfxMgr::CheckSplines() {
     float KIn;
     float fMag;
 
+    VuVec InSplinePos;
     if (DAT_00652cbc != NULL) {
         insideNumOutSplines = 0;
         if (LEV->AmbArea[0].Name != NULL) {
@@ -169,9 +169,7 @@ void AmbSfxMgr::CheckSplines() {
             Vec.y = 0.0f;
             if (LEV->AmbArea[i].InSpline != NULL && LEV->AmbArea[i].OutSpline != NULL) {
                 if (InsideSpline(LEV->AmbArea[i].InSpline, &Vec) == 0) {
-                    if (InsideSpline(LEV->AmbArea[i].OutSpline, &Vec) == 0) {
-                        LEV->AmbArea[i].Active = 0;
-                    } else {
+                    if (InsideSpline(LEV->AmbArea[i].OutSpline, &Vec) != 0) {
                         insideNumOutSplines++;
                         KOut = FindBestSplineKVal(LEV->AmbArea[i].OutSpline, &Vec, 1);
                         KIn = FindBestSplineKVal(LEV->AmbArea[i].InSpline, &Vec, 1);
@@ -204,6 +202,8 @@ void AmbSfxMgr::CheckSplines() {
                             LEV->AmbArea[i].Transition = 0.0f;
                         }
                         LEV->AmbArea[0].Transition = 1.0f - LEV->AmbArea[i].Transition;
+                    } else {
+                        LEV->AmbArea[i].Active = 0;
                     }
                 } else {
                     LEV->AmbArea[i].Active = 1;

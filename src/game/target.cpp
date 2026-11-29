@@ -1143,8 +1143,8 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
             VecA.y = -VecA.y;
             VecA.z = -VecA.z;
             VecB.x = -VecB.x;
-            VecB.y = -VecB.y;
             VecB.z = -VecB.z;
+            VecB.y = -VecB.y;
             if (LocalDir.x == 0.0f) {
                 LocalDir.x = 0.001f;
             }
@@ -1160,7 +1160,7 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
             RVecA.x = LocalDirRec.x * VecA.x;
             RVecA.y = LocalDirRec.y * VecA.y;
             RVecA.z = LocalDirRec.z * VecA.z;
-            RVecA.w = LocalDirRec.w * VecA.w;
+            RVecA.w = VecA.w * LocalDirRec.w;
             RVecB.x = LocalDirRec.x * VecB.x;
             RVecB.y = LocalDirRec.y * VecB.y;
             RVecB.z = LocalDirRec.z * VecB.z;

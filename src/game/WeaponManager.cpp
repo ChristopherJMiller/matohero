@@ -1466,14 +1466,14 @@ void WeaponManager::ProcessBullets() {
                     if (fDot < 0.0f) {
                         VuVecScaleAccum(Dir, &Normal, -((BulletBounceBoost + 1.0f) * fDot));
                         fMag = VuVecLength(Dir);
-                        if (fMag == 0.0f) {
-                            *Dir = *(VuVec *)&v000;
-                            Bullet->Speed = fMag * Bullet->Speed;
-                        } else {
+                        if (fMag != 0.0f) {
                             float s = 1.0f / fMag;
                             Dir->x = s * Dir->x;
                             Dir->y = s * Dir->y;
                             Dir->z = s * Dir->z;
+                            Bullet->Speed = fMag * Bullet->Speed;
+                        } else {
+                            *Dir = *(VuVec *)&v000;
                             Bullet->Speed = fMag * Bullet->Speed;
                         }
                     }

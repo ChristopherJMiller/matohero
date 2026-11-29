@@ -367,8 +367,8 @@ static __forceinline char *ShaderGenAppendPlain(const char *decl, int index) {
 int ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf) {
     int index = 0;
     int uvs = 0;
-    int count = 0;
     int lights = 0;
+    int count = 0;
     int hdr = 0;
     int envmap = 0;
     int shadows = 0;

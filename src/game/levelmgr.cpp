@@ -7070,8 +7070,8 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
     } else if (&seg->Trigger == DAT_00652cbc->AbilityTargetInfo && seg->NoPressButton == 0) {
         ok = 1;
         m_NewHaloOn[0] = 1;
-        m_NewHaloScaleX[0] = seg->HaloX;
         m_NewHaloScaleY[0] = seg->HaloY;
+        m_NewHaloScaleX[0] = seg->HaloX;
         ((VuMtxAt *)&m_NewHaloMtx[0])->SetIdentityAt(seg->HaloPos);
         if (seg->SegColour >= 14) {
             if (DAT_00652cbc->CharacterDeathTime[6] != 0.0f || DAT_00652cbc->CurrentCharacterSlot != 6 || TheDownloadManager->Toy.PirakaCharacterIndx != 12) {

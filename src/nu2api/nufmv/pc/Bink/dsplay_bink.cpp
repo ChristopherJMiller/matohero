@@ -868,7 +868,7 @@ BINKTEXTURES *BinkTexturesCreateTiled(BINKD3D *d3d, unsigned int width, unsigned
     } else {
         bpp = d3d->bpp;
     }
-    pitch = (bpp * width + 15) & ~15;
+    pitch = (width * bpp + 15) & ~15;
     tilesx = width / tilesize;
     remx = width % tilesize;
     edgew = BinkRoundSize(remx);
@@ -884,15 +884,15 @@ BINKTEXTURES *BinkTexturesCreateTiled(BINKD3D *d3d, unsigned int width, unsigned
     tiles = (IDirect3DTexture9 **)(tex + 1);
     tex->tiles = tiles;
     tex->device = d3d->device;
-    tex->pitch = pitch;
     tex->width = width;
+    tex->pitch = pitch;
     tex->edgew = edgew;
     tex->ntiles = ntiles;
     tex->bpp = bpp;
     tex->edgeh = edgeh;
     tex->height = height;
-    tex->tilesx = tilesx;
     tex->remx = remx;
+    tex->tilesx = tilesx;
     tex->alpha = alpha;
     tex->tilesy = tilesy;
     tex->remy = remy;

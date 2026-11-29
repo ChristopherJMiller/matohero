@@ -6436,7 +6436,7 @@ GAMEACT(StrafeAttack) {
         StrafeTimer = StrafeDuration;
     }
     fire = 0;
-    if (StrafeTimer < StrafeFirePeriod && 0.0f < StrafeTimer) {
+    if (StrafeTimer < StrafeFirePeriod && StrafeTimer > 0.0f) {
         fire = 1;
     }
     if (StrafeTimer <= 0.0f) {
@@ -6473,7 +6473,7 @@ GAMEACT(StrafeAttack) {
     }
     dir = StrafeDir;
     cr->CPad.strafe = 0;
-    if (firePeriod < timer) {
+    if (timer > firePeriod) {
         if (dir == 1) {
             AIMoveInstruction(ai, (NUVEC *)&p1, 0.0f, NULL, 1, 0.0f);
             c = (char *)&p1;
@@ -6491,9 +6491,7 @@ GAMEACT(StrafeAttack) {
     ai->facepos = (NUVEC *)((char *)DAT_00652cbc + 0x4c);
     sprintf(buf, "once");
     if (fire) {
-        if (StrafeAttackType == 0) {
-            cr->CPad.attacks = 1;
-        } else {
+        if (0 != StrafeAttackType) {
             if (StrafeAttackType == 1) {
                 cr->CPad.attacks = 2;
                 return 0;
@@ -6502,6 +6500,8 @@ GAMEACT(StrafeAttack) {
                 cr->CPad.attacks = 4;
                 return 0;
             }
+        } else {
+            cr->CPad.attacks = 1;
         }
     }
     return 0;

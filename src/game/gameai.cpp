@@ -726,7 +726,8 @@ void AIPathCnxControlSysReset(AIPATHCNXCONTROLSYS_s *sys) {
 
 // FUNCTION: BIONICLE 0x43aeb0
 AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AISYS_s *aisys, AIPATH_s *path, char *fromnode, char *tonode, char *objname, char *cutscenename) {
-    AIPATHCNXCONTROLLER_s *controller = NULL;
+    AIPATHCNXCONTROLLER_s *controller;
+    controller = NULL;
     AIPATHCNX_s *cnx;
     int dir;
     SHOOTABLE *shootable;
@@ -758,8 +759,8 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
                 if (controller == NULL) {
                     goto end;
                 }
-                controller->cnx = cnx;
                 controller->dir = dir;
+                controller->cnx = cnx;
                 controller->shootable = shootable;
                 return controller;
             }
@@ -797,8 +798,8 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
         AIPATHCNX_ALLOC(controller, sys)
         if (controller != NULL) {
             controller->cnx = cnx;
-            controller->cutscene = (struct instNUGCUTSCENE_s *)cutscene;
             controller->dir = dir;
+            controller->cutscene = (struct instNUGCUTSCENE_s *)cutscene;
             return controller;
         }
     }

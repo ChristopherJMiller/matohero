@@ -3644,7 +3644,7 @@ void GUIText::Draw() {
             case 0:
                 y = (lineH - baseline) * 0.5f;
                 y = y + margin_y;
-                mh = mh - (margin_y + margin_y);
+                mh -= margin_y + margin_y;
                 break;
             case 2:
                 y = ((owner->h - margin_y) - baseline) - (lineH - baseline) * 0.5f;

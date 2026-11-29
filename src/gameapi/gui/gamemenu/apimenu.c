@@ -507,10 +507,10 @@ void MenuSaveMemory(MENU *menu) {
 
 // FUNCTION: BIONICLE 0x522180
 MENU *NewMenu(int menucode, int y, int level) {
+    int i;
     MENU *menu;
     int parent_menu;
     int menu_index;
-    int i;
     short bound;
 
     i = 0;
@@ -575,7 +575,7 @@ MENU *NewMenu(int menucode, int y, int level) {
         if (menu->x < (bound = menu->x_min) || (bound = menu->x_max, menu->x > bound)) {
             menu->x = bound;
         }
-        if (menu->y_min <= y && y <= menu->y_max) {
+        if (y >= menu->y_min && y <= menu->y_max) {
             menu->menu_time = 0.0f;
             menu->item_time = 0.0f;
             menu->itemwait_duration = 0.0f;

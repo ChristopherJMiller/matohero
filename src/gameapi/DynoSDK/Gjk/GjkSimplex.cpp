@@ -241,9 +241,9 @@ void RotMtxFromQuart(VuMtx &M, VuVec &q) {
  * penetration direction, pa and pb the contact points on A and B. */
 // FUNCTION: BIONICLE 0x5b3230
 bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec &pb) {
+    GjkFacet *f1;
     int num_verts;
     GjkFacet *f0;
-    GjkFacet *f1;
     GjkFacet *f2;
     GjkFacet *f3;
     GjkFacet *facet;
@@ -381,7 +381,7 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
                         far_dist = facet->m_closest.x * yBuf[index].x + facet->m_closest.y * yBuf[index].y +
                                    facet->m_closest.z * yBuf[index].z;
                         far_dist = far_dist / facet->m_dist2 * far_dist;
-                        if (far_dist <= upper_bound2) {
+                        if (upper_bound2 >= far_dist) {
                             upper_bound2 = far_dist;
                         }
                         if (upper_bound2 <= facet->m_dist2 * 9.99999975e-06f) {

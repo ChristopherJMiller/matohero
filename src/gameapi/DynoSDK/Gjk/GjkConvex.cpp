@@ -300,7 +300,7 @@ float GjkConvex::Distance(GjkConvex &A, GjkConvex &B, VuVec &Pa, VuVec &Pb, floa
         VuVec p = A.SupportPoint(-v);
         VuVec q = B.SupportPoint(v);
         VuVec w = p - q;
-        fDot = w.z * v.z + w.y * v.y + w.x * v.x;
+        fDot = w.x * v.x + v.y * w.y + v.z * w.z;
         if (fDot > 0.0f && fDot * fDot > SqrDist * SqrMaxDist) {
             return FLT_MAX_;
         }
