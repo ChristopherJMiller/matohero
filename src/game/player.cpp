@@ -627,13 +627,15 @@ void FPSPlayer::ProcessCharacters(gamepad_s *GamePad) {
     OldSlot = CurrentCharacterSlot;
     w = Weapon[OldSlot] ? Weapon[OldSlot] : Weapon[0];
     if (VFX_UsingEditor() == 0) {
+        Slot = -1;
         if (ClimbWallMode != 0) {
             Slot = 5;
         } else if (WalkWaterMode != 0) {
             Slot = 1;
         } else if (WalkFireMode != 0) {
             Slot = 0;
-        } else {
+        }
+        if (Slot == -1) {
             if (InhibitCharacterChange == 0) {
                 if (GamePad->ChangeCharacter && (TheDownloadManager->Toy.Anim_State < 0x16 || TheDownloadManager->Toy.Anim_State > 0x19)) {
                     if (TheHelp != 0 && TheHelp->IdealToa != -1 && IdealCharacterChangeTimer == 0.0f) {
@@ -655,17 +657,12 @@ next:
                     SetupCharacterFromSlot(GetNextCharacterSlot());
                 }
                 if (GamePad->PrevCharacter && (TheDownloadManager->Toy.Anim_State < 0x16 || TheDownloadManager->Toy.Anim_State > 0x19)) {
-                    Slot = GetPrevCharacterSlot();
-                    goto setup;
+                    SetupCharacterFromSlot(GetPrevCharacterSlot());
                 }
             }
-            goto check;
-        }
-        if (CurrentCharacterSlot != Slot) {
-setup:
+        } else if (CurrentCharacterSlot != Slot) {
             SetupCharacterFromSlot(Slot);
         }
-check:
         if (CurrentCharacterSlot != OldSlot) {
             w->FlushPoiTrackingEffects();
             PlaySfxById(SfxIdWearMask, 0);

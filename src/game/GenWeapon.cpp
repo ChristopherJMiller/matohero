@@ -298,13 +298,14 @@ int GenWeapon::AddPoiTrackingEffect(int fx_id, int type, int poi_id, int looping
             poiTrackingFx[empty_slot].handle = h;
             break;
         case 2:
-            if (looping == 0) {
+            if (looping != 0) {
+                AddFiniteShotDebrisEffect(&poiTrackingFx[empty_slot].handle, fx_id, (NUVEC *)&poiMtx[poi_id].m[3][0], -1);
+                h = poiTrackingFx[empty_slot].handle;
+            } else {
                 poiTrackingFx[empty_slot].handle = 0;
                 poiTrackingFx[empty_slot].duration = 30;
                 return 0;
             }
-            AddFiniteShotDebrisEffect(&poiTrackingFx[empty_slot].handle, fx_id, (NUVEC *)&poiMtx[poi_id].m[3][0], -1);
-            h = poiTrackingFx[empty_slot].handle;
             break;
         default:
             return 0;

@@ -4481,6 +4481,7 @@ GAMEACT(GetBoomerangTarget) {
     if (ai != NULL && ai->apiobj != NULL && ai->apiobj->objptr != NULL && ai->opponent != NULL) {
         pos = &processor->action_pos;
         if (init) {
+            bullet = -1;
             dist = NuVecDist(&ai->opponent->pos, &ai->apiobj->pos, NULL);
             cr = AI_CREATURE(ai);
             for (i = 0; i < nparams; i++) {

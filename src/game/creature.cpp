@@ -2382,7 +2382,7 @@ void *Creature::FindHiddenNode() {
                 np.z = path->nodes[i].p.z;
                 dv = np - GetPos();
                 dist = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
-                for (j = 0; j < n && list[j].dist <= dist; j++) {
+                for (j = 0; j < n && !(dist < list[j].dist); j++) {
                 }
                 if (j < 4) {
                     if (n < 4) {

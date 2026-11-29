@@ -246,7 +246,9 @@ __inline int GenSplineGetNumPoints(void *Source, splinetype Type, int AllPoints)
 
 /* GenSplineGetPoint's body, for the callers that inline it. */
 __inline void GenSplineGetPointInline(void *Source, splinetype Type, int AllPoints, int Indx, VuVec *Point) {
-    if (Indx >= 0 && Indx < GenSplineGetNumPoints(Source, Type, AllPoints)) {
+    if (Indx < 0 || Indx >= GenSplineGetNumPoints(Source, Type, AllPoints)) {
+        *Point = V000;
+    } else {
         switch (Type) {
         case SPLINE_STANDARD: {
             NUVEC *p = &((NUVEC *)((NUGSPLINE *)Source)->pts)[Indx];
@@ -268,8 +270,6 @@ __inline void GenSplineGetPointInline(void *Source, splinetype Type, int AllPoin
             return;
         }
         }
-    } else {
-        *Point = V000;
     }
 }
 
@@ -337,30 +337,34 @@ int GenSplineGetNumPoints(SPLINEHOLDER *Holder, int AllPoints) {
 // FUNCTION: BIONICLE 0x4a20b0
 void GenSplineGetDirMtx(SPLINEHOLDER *Holder, VuVec *Upwards, VuMtx *Mtx) {
     VuVec B;
+    VuVec *r1;
+    VuVec *r2;
 
     if (Holder != NULL) {
         GenSplineGetPointInline(Holder->Data, Holder->Type, 0, 0, MROW(3));
         GenSplineGetPointInline(Holder->Data, Holder->Type, 0, 1, &B);
+        r1 = MROW(1);
         if (Upwards != NULL) {
-            *MROW(1) = *Upwards;
+            *r1 = *Upwards;
         } else {
-            *MROW(1) = V010;
+            *r1 = V010;
         }
-        MROW(2)->x = B.x - MROW(3)->x;
-        MROW(2)->y = B.y - MROW(3)->y;
-        MROW(2)->z = B.z - MROW(3)->z;
-        NuVecCross((NUVEC *)MROW(0), (NUVEC *)MROW(1), (NUVEC *)MROW(2));
+        r2 = MROW(2);
+        r2->x = B.x - MROW(3)->x;
+        r2->y = B.y - MROW(3)->y;
+        r2->z = B.z - MROW(3)->z;
+        NuVecCross((NUVEC *)MROW(0), (NUVEC *)r1, (NUVEC *)r2);
         if (Upwards != NULL) {
-            NuVecCross((NUVEC *)MROW(2), (NUVEC *)MROW(0), (NUVEC *)MROW(1));
+            NuVecCross((NUVEC *)r2, (NUVEC *)MROW(0), (NUVEC *)r1);
         } else {
-            NuVecCross((NUVEC *)MROW(1), (NUVEC *)MROW(2), (NUVEC *)MROW(0));
+            NuVecCross((NUVEC *)r1, (NUVEC *)r2, (NUVEC *)MROW(0));
         }
         NuVecNorm((NUVEC *)MROW(0), (NUVEC *)MROW(0));
         MROW(0)->w = 1.0f;
-        NuVecNorm((NUVEC *)MROW(1), (NUVEC *)MROW(1));
-        MROW(1)->w = 1.0f;
-        NuVecNorm((NUVEC *)MROW(2), (NUVEC *)MROW(2));
-        MROW(2)->w = 1.0f;
+        NuVecNorm((NUVEC *)r1, (NUVEC *)r1);
+        r1->w = 1.0f;
+        NuVecNorm((NUVEC *)r2, (NUVEC *)r2);
+        r2->w = 1.0f;
         Mtx->m[0][3] = 0.0f;
         Mtx->m[1][3] = 0.0f;
         Mtx->m[2][3] = 0.0f;
