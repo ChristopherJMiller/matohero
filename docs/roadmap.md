@@ -221,7 +221,9 @@ lever.
    temporaries; seven of eight unrolled copies match and one copy's slots are permuted, stable
    under operand order, declaration order, names and comparison form (an unstable sort over
    equal keys fits the shape). Acted on: (1) the 85-95% band was nearly
-   unsearched (36/254): batches 13-14 run it; (2) counting/measurement: Ghidra-split fragments
+   unsearched (36/254): batches 13-14 ran it (done 2026-11-29: 39 raised of 218, three
+   newly counted: `AddDebrisEffect`, `Creature::GetMoveDirection2D`, `edgraDoInput`); batch 15
+   reruns 60-75% and batch 16 75-85% with the new moves; (2) counting/measurement: Ghidra-split fragments
    inside matched functions, and three mechanical same-code rules (a jump to an identical `ret`
    tail, a displacement shifted only by an encoding length, a consistent stack-slot permutation),
    in review; (3) `/Oa`/`/Ow` on DynoSDK (the lowest scores, reload-dominated): both much worse
