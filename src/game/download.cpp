@@ -973,8 +973,8 @@ int FaceResidentManager::ProcessCharInst() {
 
 // FUNCTION: BIONICLE 0x429df0
 void WeaponResidentManager::ProcessEvenWhenPaused() {
-    int i;
     int Level;
+    int i;
     DOWNLOADINFO Info;
     CHARACTERATTRIB *Char;
     WEAPATTRIB *Attrib;
@@ -1008,10 +1008,10 @@ void WeaponResidentManager::ProcessEvenWhenPaused() {
     }
     if (Parent->Toy.PirakaBufferStage == 1) {
         PermWeap[6].RequestAttrib = CHARATTR_WEAPON(&DAT_0063a7c0[Parent->Toy.RequestPirakaCharacterIndx], 0);
+        Info.BGParamB = Parent->Toy.RequestPirakaCharacterIndx;
         Info.Func = DownloadManager::BGPostRequestCallback;
         Info.BGAction = 4;
         Info.BGParamA = 0;
-        Info.BGParamB = Parent->Toy.RequestPirakaCharacterIndx;
         TheDownloadManager->BGPostRequest(1, &Info);
     }
     if (Game.DebugWeaponLoading != 0 && ConsoleId == -1) {

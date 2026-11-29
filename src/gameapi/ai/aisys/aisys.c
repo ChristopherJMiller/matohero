@@ -2174,6 +2174,7 @@ static __forceinline void AIRowSetTurn(AIROW *row) {
  * node. 1 if the group turned round. */
 // FUNCTION: BIONICLE 0x4de010
 static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *leader) {
+    int start;
     int i;
     int tonodeix;
     int dir;
@@ -2184,7 +2185,6 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
     NUVEC pivot;
     NUANG goalang;
     NUANG angdiff;
-    int start;
     float distsq;
     float gr;
 
@@ -2224,11 +2224,7 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
     }
     offset.y = 0.0f;
     offset.z = 0.0f;
-    if (row->clockwise) {
-        offset.x = -group->r;
-    } else {
-        offset.x = group->r;
-    }
+    offset.x = row->clockwise ? -group->r : group->r;
     NuVecRotateY(&dp, &offset, row->roty);
     NuVecAdd(&pivot, &dp, &row->p);
     if (!row->turning) {
@@ -2259,8 +2255,8 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
             angdiff = -group->rotspeed;
         } else {
             row->turning = 0;
-            row->pathinfo.cnx = row->nextcnx;
             row->pathinfo.dir = row->nextdir;
+            row->pathinfo.cnx = row->nextcnx;
             row->nextcnx = NULL;
         }
         row->roty = NuAngAdd(angdiff, row->roty);
