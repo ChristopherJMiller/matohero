@@ -207,6 +207,19 @@ lever.
    `EllipseCast` twins 89% to 91% (a logic difference: the nearer-hit test is `<=`),
    `InterpretPad`'s debug-run flag reads `GameDebug.Enabled`, not `DisableRenderThings` (a logic
    fix), `xCutscene`, `FindNearbyObject`, `FindContextMovement` raised.
+6d. **Second audit (2026-11-29, Fable):** the 930 unmatched (744 KB) are register allocation
+   first (349 functions), stack-slot numbering second (210); scheduling-only (78, 49 KB) and the
+   ret-tail family aren't reachable by source. Acted on: (1) the 85-95% band was nearly
+   unsearched (36/254): batches 13-14 run it; (2) counting/measurement: Ghidra-split fragments
+   inside matched functions, and three mechanical same-code rules (a jump to an identical `ret`
+   tail, a displacement shifted only by an encoding length, a consistent stack-slot permutation),
+   in review; (3) `/Oa`/`/Ow` on DynoSDK (the lowest scores, reload-dominated), measured.
+   Pending: new search moves aimed at register/layout residue (by-value temporaries, inline
+   helpers expanded or not, loop rotation, `continue`/`break` against nesting, case order, a
+   cached local against a re-read); slot tie-break research on four 98-99% functions
+   (`FindNearestRTL`, `DebrisProcessGeneration`, `PickupCounter`, `NuRndrLineRect2di`); a search
+   objective reading the original's full Ghidra extent (the extent artifact costs a length
+   difference twice); second passes aren't worth slots.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
