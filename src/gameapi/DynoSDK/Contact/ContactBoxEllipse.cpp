@@ -9,13 +9,24 @@ extern "C" {
 #include "Contact/ContactShapes.h"
 #include "Geoms/BoxGeom.h"
 
+/* The point's constructor, expanded in place here (it is out of line for the other builders). */
+static __inline void InitContact(ContactPoint2 *C, VuVec &P, VuVec &N, float D, unsigned int H, Material *A, Material *B) {
+    C->Point = P;
+    C->Normal = N;
+    C->Depth = D;
+    C->Hash = H;
+    C->Next = 0;
+    C->MaterialA = A;
+    C->MaterialB = B;
+    C->TerrainType = 0;
+}
+
 /* The ellipse is tested as three spheres of its radius along its axis (at -1, 0 and +1
  * times the distance YScale - Radius), each against the box like GetManifoldBoxSphere. */
 // FUNCTION: BIONICLE 0x5a5bf0
 ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
     BoxGeom *B = (BoxGeom *)Box;
     EllipseView *E = (EllipseView *)Ellipse;
-    float *M = &Box->Transform->m[0][0];
     ContactPoint2 *Manifold = 0;
     float Offset = E->YScale - E->Radius;
     float t = -1.0f;
@@ -30,20 +41,20 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
         VuVec D = SubFwd(S, Box->Position());
         s = D;
         NuVecInvMtxRotate((NUVEC *)&s, (NUVEC *)&D, (NUMTX *)Box->Transform);
-        if (-B->Extents.x < s.x) {
-            D -= *(VuVec *)&M[0] * (s.x < B->Extents.x ? s.x : B->Extents.x);
+        if (s.x <= -B->Extents.x) {
+            D += ScaleFwd(B->Extents.x, *(VuVec *)&Box->Transform->m[0][0]);
         } else {
-            D += ScaleFwd(B->Extents.x, *(VuVec *)&M[0]);
+            D -= *(VuVec *)&Box->Transform->m[0][0] * (s.x < B->Extents.x ? s.x : B->Extents.x);
         }
-        if (-B->Extents.y < s.y) {
-            D -= *(VuVec *)&M[4] * (s.y < B->Extents.y ? s.y : B->Extents.y);
+        if (s.y <= -B->Extents.y) {
+            D += ScaleFwd(B->Extents.y, *(VuVec *)&Box->Transform->m[1][0]);
         } else {
-            D += ScaleFwd(B->Extents.y, *(VuVec *)&M[4]);
+            D -= *(VuVec *)&Box->Transform->m[1][0] * (s.y < B->Extents.y ? s.y : B->Extents.y);
         }
-        if (-B->Extents.z < s.z) {
-            D -= *(VuVec *)&M[8] * (s.z < B->Extents.z ? s.z : B->Extents.z);
+        if (s.z <= -B->Extents.z) {
+            D += ScaleFwd(B->Extents.z, *(VuVec *)&Box->Transform->m[2][0]);
         } else {
-            D += ScaleFwd(B->Extents.z, *(VuVec *)&M[8]);
+            D -= *(VuVec *)&Box->Transform->m[2][0] * (s.z < B->Extents.z ? s.z : B->Extents.z);
         }
         float Depth = D.x * D.x + D.y * D.y + D.z * D.z;
         if (Depth < E->SqrRadius) {
@@ -59,7 +70,8 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
             Point.z = S.z - D.z;
             void *mem = Memory::Alloc(sizeof(ContactPoint2));
             if (mem) {
-                ContactPoint2 *Cp = new (mem) ContactPoint2(Point, Norm, E->Radius - Depth, 1, Box->MyMaterial, Ellipse->MyMaterial, 0);
+                ContactPoint2 *Cp = (ContactPoint2 *)mem;
+                InitContact(Cp, Point, Norm, E->Radius - Depth, 1, Box->MyMaterial, Ellipse->MyMaterial);
                 Cp->Next = Manifold;
                 Manifold = Cp;
             }

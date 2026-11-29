@@ -1392,10 +1392,7 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
                 Shape = new SphereGeom(Extents.x);
                 break;
             case 2: {
-                float Radius = Extents.z;
-                if (Extents.z < Extents.x) {
-                    Radius = Extents.x;
-                }
+                float Radius = Extents.x > Extents.z ? Extents.x : Extents.z;
                 Shape = (Geom *)new CapsuleGeom(Radius, (Extents.y - Radius) + (Extents.y - Radius));
                 break;
             }

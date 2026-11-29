@@ -132,8 +132,8 @@ void GjkSimplex::ComputeDeterminants() {
     for (i = 0, b = 1; i < 4; i++, b <<= 1) {
         if (SimplexMap & b) {
             si = LastPoint | b;
-            DetCache[si][i] = EdgeCache[LastPointIndex][i].Dot(Simplex[LastPointIndex]);
-            DetCache[si][LastPointIndex] = EdgeCache[i][LastPointIndex].Dot(Simplex[i]);
+            DetCache[si][i] = Simplex[LastPointIndex].Dot(EdgeCache[LastPointIndex][i]);
+            DetCache[si][LastPointIndex] = Simplex[i].Dot(EdgeCache[i][LastPointIndex]);
             for (j = 0, bj = 1; j < i; j++, bj <<= 1) {
                 if (SimplexMap & bj) {
                     s2 = bj | si;
@@ -141,23 +141,23 @@ void GjkSimplex::ComputeDeterminants() {
                     if (NormCache[LastPointIndex][j] <= NormCache[i][j]) {
                         k = LastPointIndex;
                     }
-                    DetCache[s2][j] = EdgeCache[k][j].Dot(Simplex[i]) * DetCache[si][i] +
-                                      EdgeCache[k][j].Dot(Simplex[LastPointIndex]) * DetCache[si][LastPointIndex];
+                    DetCache[s2][j] = Simplex[i].Dot(EdgeCache[k][j]) * DetCache[si][i] +
+                                      Simplex[LastPointIndex].Dot(EdgeCache[k][j]) * DetCache[si][LastPointIndex];
                     s3 = LastPoint | bj;
                     k = LastPointIndex;
                     if (NormCache[j][i] < NormCache[LastPointIndex][i]) {
                         k = j;
                     }
-                    DetCache[s2][i] = EdgeCache[k][i].Dot(Simplex[j]) * DetCache[s3][j] +
-                                      EdgeCache[k][i].Dot(Simplex[LastPointIndex]) * DetCache[s3][LastPointIndex];
+                    DetCache[s2][i] = Simplex[j].Dot(EdgeCache[k][i]) * DetCache[s3][j] +
+                                      Simplex[LastPointIndex].Dot(EdgeCache[k][i]) * DetCache[s3][LastPointIndex];
                     sj = b | bj;
                     k = i;
                     if (NormCache[j][LastPointIndex] <= NormCache[i][LastPointIndex]) {
                         k = j;
                     }
                     DetCache[s2][LastPointIndex] =
-                        EdgeCache[k][LastPointIndex].Dot(Simplex[j]) * DetCache[sj][j] +
-                        Simplex[i].Dot(EdgeCache[k][LastPointIndex]) * DetCache[sj][i];
+                        Simplex[j].Dot(EdgeCache[k][LastPointIndex]) * DetCache[sj][j] +
+                        EdgeCache[k][LastPointIndex].Dot(Simplex[i]) * DetCache[sj][i];
                 }
             }
         }
@@ -173,9 +173,9 @@ void GjkSimplex::ComputeDeterminants() {
         } else {
             k = 1;
         }
-        DetCache[15][0] = EdgeCache[k][0].Dot(Simplex[1]) * DetCache[14][1] +
-                          EdgeCache[k][0].Dot(Simplex[2]) * DetCache[14][2] +
-                          EdgeCache[k][0].Dot(Simplex[3]) * DetCache[14][3];
+        DetCache[15][0] = Simplex[1].Dot(EdgeCache[k][0]) * DetCache[14][1] +
+                          Simplex[2].Dot(EdgeCache[k][0]) * DetCache[14][2] +
+                          Simplex[3].Dot(EdgeCache[k][0]) * DetCache[14][3];
         if (NormCache[2][1] <= NormCache[0][1]) {
             k = 2;
             if (NormCache[3][1] <= NormCache[2][1]) {
@@ -186,9 +186,9 @@ void GjkSimplex::ComputeDeterminants() {
         } else {
             k = 0;
         }
-        DetCache[15][1] = EdgeCache[k][1].Dot(Simplex[0]) * DetCache[13][0] +
-                          EdgeCache[k][1].Dot(Simplex[2]) * DetCache[13][2] +
-                          EdgeCache[k][1].Dot(Simplex[3]) * DetCache[13][3];
+        DetCache[15][1] = Simplex[0].Dot(EdgeCache[k][1]) * DetCache[13][0] +
+                          Simplex[2].Dot(EdgeCache[k][1]) * DetCache[13][2] +
+                          Simplex[3].Dot(EdgeCache[k][1]) * DetCache[13][3];
         if (NormCache[1][2] <= NormCache[0][2]) {
             k = 1;
             if (NormCache[3][2] <= NormCache[1][2]) {
@@ -199,9 +199,9 @@ void GjkSimplex::ComputeDeterminants() {
         } else {
             k = 0;
         }
-        DetCache[15][2] = EdgeCache[k][2].Dot(Simplex[0]) * DetCache[11][0] +
-                          EdgeCache[k][2].Dot(Simplex[1]) * DetCache[11][1] +
-                          EdgeCache[k][2].Dot(Simplex[3]) * DetCache[11][3];
+        DetCache[15][2] = Simplex[0].Dot(EdgeCache[k][2]) * DetCache[11][0] +
+                          Simplex[1].Dot(EdgeCache[k][2]) * DetCache[11][1] +
+                          Simplex[3].Dot(EdgeCache[k][2]) * DetCache[11][3];
         if (NormCache[1][3] <= NormCache[0][3]) {
             k = 1;
             if (NormCache[1][3] < NormCache[2][3]) {
@@ -213,9 +213,9 @@ void GjkSimplex::ComputeDeterminants() {
         }
         k = 2;
     last:
-        DetCache[15][3] = EdgeCache[k][3].Dot(Simplex[0]) * DetCache[7][0] +
-                          EdgeCache[k][3].Dot(Simplex[1]) * DetCache[7][1] +
-                          EdgeCache[k][3].Dot(Simplex[2]) * DetCache[7][2];
+        DetCache[15][3] = Simplex[0].Dot(EdgeCache[k][3]) * DetCache[7][0] +
+                          Simplex[1].Dot(EdgeCache[k][3]) * DetCache[7][1] +
+                          Simplex[2].Dot(EdgeCache[k][3]) * DetCache[7][2];
     }
 }
 
