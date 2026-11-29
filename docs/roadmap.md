@@ -269,7 +269,13 @@ lever.
    Before that variant, none of `SupportPoint`'s five sums matched; after it, three sit in code
    identical to the original's. Still held: `ClosestPointsLineLine` (thin evidence) and
    `PCRndrDrawItemFaceOn` (unchecked). Rejected later: `CreatureManager::ProcessNodeLOS`
-   (66.5% to 67.0%, but its line-188 compare sum went from SAME to DIFFERENT). Rule for held variants: run `tools/fgroup.py` on the
+   (66.5% to 67.0%, but its line-188 compare sum went from SAME to DIFFERENT) and the
+   `pickup.cpp` copy of `VuMtxMul` (0x489e00: three sums SAME to DIFFERENT, one the other way).
+   Applied: the `creature.cpp` copy (0x405430, no change in grouping) and
+   `VuVecWorldSpaceExtents` (none of its three sums matched before or after). Held as
+   net-positive: `VuMtxMult` (0x4cc5b0, 65.1% to 71.4%: one sum SAME to DIFFERENT, three
+   DIFFERENT to SAME). The strict rule rejects it; the variant is a hand-pass lead, to look for
+   a form that keeps all four sums. Rule for held variants: run `tools/fgroup.py` on the
    build before and after the variant; apply it only if no sum goes from SAME to DIFFERENT.
    Next uses: `fgroup --all` over the float-heavy 60-90% functions as a hand-pass detector. Many
    sums differ from the original's while their terms are the same: an operand order or a

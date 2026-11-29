@@ -783,7 +783,7 @@ void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *Range) {
     a22 = FabsBits(wm->m[2][2]);
     Ext.z = a12 * Range->y + a02 * Range->x + a22 * Range->z;
     Ext.x = absmtx.m[1][0] * Range->y + absmtx.m[0][0] * Range->x + absmtx.m[2][0] * Range->z;
-    Ext.y = a11 * Range->y + a01 * Range->x + a21 * Range->z;
+    Ext.y = a11 * Range->y + (a01 * Range->x + a21 * Range->z);
     wmin->x = wm->m[3][0] - Ext.x;
     wmin->y = wm->m[3][1] - Ext.y;
     wmin->z = wm->m[3][2] - Ext.z;

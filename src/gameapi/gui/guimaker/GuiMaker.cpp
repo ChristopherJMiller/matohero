@@ -2845,67 +2845,60 @@ void GUIList::Update(float dt) {
         return;
     }
     sel = owner->childList.head;
-    if (sel == NULL) {
-        return;
-    }
-    for (int i = 0; i < i_selected; i++) {
-        sel = sel->next;
-        if (sel == NULL) {
-            return;
+    if (sel != NULL) {
+        for (int i = 0; i < i_selected; i++) {
+            sel = sel->next;
+            if (sel == NULL) {
+                return;
+            }
         }
-    }
-    theGuiMaker->m_CurSelInList = ((GUIWindow *)sel)->GetDepthFromParent();
-    for (GUIWindow *p = ((GUIWindow *)sel)->parent; p != NULL; p = p->parent) {
-        theGuiMaker->m_CurSelWindow = ((GUIWindow *)sel)->parent;
-    }
-    axisA = 1;
-    axisB = 0;
-    if (num_visible_entries_x > 1) {
-        jump = num_visible_entries_y;
-    } else {
-        jump = 1;
-    }
-    if (horizontal) {
-        axisB = 1;
-        axisA = 0;
-        if (num_visible_entries_y > 1) {
-            jump = num_visible_entries_x;
-        } else {
+        theGuiMaker->m_CurSelInList = ((GUIWindow *)sel)->GetDepthFromParent();
+        for (GUIWindow *p = ((GUIWindow *)sel)->parent; p != NULL; p = p->parent) {
+            theGuiMaker->m_CurSelWindow = ((GUIWindow *)sel)->parent;
+        }
+        axisA = 1;
+        axisB = 0;
+        jump = num_visible_entries_x > 1 ? num_visible_entries_y : 1;
+        if (horizontal) {
+            axisA = 0;
+            axisB = 1;
+            jump = num_visible_entries_y > 1 ? num_visible_entries_x : 0;
+        }
+        if (jump == 1) {
             jump = 0;
         }
-    }
-    if (jump == 1) {
-        jump = 0;
-    }
-    if (theGuiMaker->input.Repeat(axisA) > 0.0f) {
-        newsel = SelectNextValidEntry((GUIWindow *)sel);
-    } else if (theGuiMaker->input.Repeat(axisA) < 0.0f) {
-        newsel = SelectPrevValidEntry((GUIWindow *)sel);
-    }
-    if (theGuiMaker->input.Repeat(axisB) > 0.0f) {
-        newsel = (GUIWindow *)sel;
-        while (jump > 0) {
-            newsel = (GUIWindow *)newsel->next;
-            jump--;
-            if (newsel == NULL) {
+        if (theGuiMaker->input.Repeat(axisA) > 0.0f) {
+            newsel = SelectNextValidEntry((GUIWindow *)sel);
+        } else if (theGuiMaker->input.Repeat(axisA) < 0.0f) {
+            newsel = SelectPrevValidEntry((GUIWindow *)sel);
+        }
+        if (theGuiMaker->input.Repeat(axisB) > 0.0f) {
+            newsel = (GUIWindow *)sel;
+            while (0 < jump) {
+                newsel = (GUIWindow *)newsel->next;
+                jump--;
+                if (newsel != NULL) {
+                    continue;
+                }
+                return;
+            }
+        } else if (theGuiMaker->input.Repeat(axisB) < 0.0f) {
+            newsel = (GUIWindow *)sel;
+            while (jump > 0) {
+                newsel = (GUIWindow *)newsel->prev;
+                jump--;
+                if (newsel != NULL) {
+                    continue;
+                }
                 return;
             }
         }
-    } else if (theGuiMaker->input.Repeat(axisB) < 0.0f) {
-        newsel = (GUIWindow *)sel;
-        while (jump > 0) {
-            newsel = (GUIWindow *)newsel->prev;
-            jump--;
-            if (newsel == NULL) {
-                return;
+        if (newsel != NULL && newsel != (GUIWindow *)sel) {
+            if (newsel->bolt_on_button != NULL && theGuiMaker->stop_sfx) {
+                PlaySfx("SFX_MENUMOVE", NULL);
             }
+            SetSelected(newsel);
         }
-    }
-    if (newsel != NULL && newsel != (GUIWindow *)sel) {
-        if (newsel->bolt_on_button != NULL && theGuiMaker->stop_sfx) {
-            PlaySfx("SFX_MENUMOVE", NULL);
-        }
-        SetSelected(newsel);
     }
 }
 
