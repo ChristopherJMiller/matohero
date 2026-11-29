@@ -3637,13 +3637,13 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             }
         } else if (Indx == 2 && Current != 0) {
             if (TheProfile.GetLocked(1, CursorY, CursorX) == 0) {
-                RequestBgLoadFile = TheFrontEnd->UnlockableCharData[Width * CursorY + CursorX].ImagePath;
+                RequestBgLoadFile = TheFrontEnd->UnlockableCharData[CursorY * Width + CursorX].ImagePath;
             }
             if (TheDownloadManager->BGLoading() == 0 && BgReqMade == 0 && BgLoadFile != RequestBgLoadFile && RemoveStuff() != 0) {
                 BgReqMade = 1;
                 Info.Func = BGLoadModelCallback;
-                Info.BGParamB = 0;
                 Info.BGParamA = 0;
+                Info.BGParamB = 0;
                 Info.BGAction = 8;
                 TheDownloadManager->BGPostRequest(1, &Info);
             }
@@ -3776,7 +3776,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             NuStrCpy(SubInfoText[0], "LOCKED");
         }
         // STRING: BIONICLE 0x5cad40
-        sprintf(SubInfoText[1], "Acievement %d", Width * CursorY + 1 + CursorX);
+        sprintf(SubInfoText[1], "Acievement %d", CursorY * Width + 1 + CursorX);
     } else {
         Item = TheProfile.GetLockItem(Indx - 1, CursorY, CursorX);
         if (Item != NULL) {
@@ -3812,10 +3812,12 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             }
         }
     }
-    if (Current != 0) {
-        LastCursorX = CursorX;
-        LastCursorY = CursorY;
+    if (Current == 0) {
+        return;
     }
+    LastCursorX = CursorX;
+    LastCursorY = CursorY;
+    
 }
 
 // FUNCTION: BIONICLE 0x436390

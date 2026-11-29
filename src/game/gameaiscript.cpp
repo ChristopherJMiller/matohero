@@ -4655,8 +4655,8 @@ GAMEACT(ChargeAttack) {
         ai->facepos = &target_pos;
     } else {
         VuVec dv;
-        dv.x = target_pos.x;
         dv.y = target_pos.y;
+        dv.x = target_pos.x;
         dv.z = target_pos.z;
         dv = dv - TC_ROW(TERRCHAR(cr), 3);
         if (0.0f < dv.x * TC_ROW(TERRCHAR(cr), 2).x + dv.y * TC_ROW(TERRCHAR(cr), 2).y + dv.z * TC_ROW(TERRCHAR(cr), 2).z || Game.LevelTime > quit_time) {

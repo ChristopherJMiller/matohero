@@ -2213,11 +2213,11 @@ void CutSceneManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
 
 // FUNCTION: BIONICLE 0x41f260
 void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscene) {
+    void *pak;
     CutSceneInfo *csi;
     NUGSCN *scene;
     int bMemWatch;
     char path[256];
-    void *pak;
     void *data;
     int size;
     int item;
@@ -2262,9 +2262,7 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
         if (bMemWatch) {
             Game.MemWatchStart(path);
         }
-        if (usepakfile == 0) {
-            csi->gcutscene = NuGCutSceneLoad(path, csi->OverrideBuff != NULL ? csi->OverrideBuff : info->Mem.MemPtr, csi->OverrideBuff != NULL ? &csi->OverrideBuffEnd : info->Mem.MemEnd, 0);
-        } else {
+        if (usepakfile != 0) {
             len = NuStrLen(((leveldata_s *)DAT_006509e8)->Path);
             item = NuFilePakGetItem(pak, path + len + 1);
             if (item != 0) {
@@ -2273,13 +2271,13 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
                     csi->gcutscene = NuGCutSceneLoadAddr(path + len + 1, data, size, info->Mem.MemPtr, info->Mem.MemEnd, 0);
                 }
             }
+        } else {
+            csi->gcutscene = NuGCutSceneLoad(path, csi->OverrideBuff != NULL ? csi->OverrideBuff : info->Mem.MemPtr, csi->OverrideBuff != NULL ? &csi->OverrideBuffEnd : info->Mem.MemEnd, 0);
         }
         if (bMemWatch) {
             Game.MemWatchStop();
         }
-        if (csi->gcutscene == NULL) {
-            NuStrICmp(path, "dummy");
-        } else {
+        if (csi->gcutscene != NULL) {
             if (csi->sceneinfo != NULL) {
                 scene = csi->sceneinfo->gscene;
                 if (scene == NULL && levelscene != NULL) {
@@ -2346,7 +2344,7 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
                     }
                 }
             }
-            if (levelscene != NULL || DAT_00648c64 != 0) {
+            if (NULL != levelscene || DAT_00648c64 != 0) {
                 buff = csi->OverrideBuff;
                 if (buff == NULL) {
                     buff = info->Mem.MemPtr;
@@ -2356,6 +2354,8 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
             }
             csi->Loaded = 1;
             VFX_CutsceneLoaded(csi->name, csi->gcutscene);
+        } else {
+            NuStrICmp(path, "dummy");
         }
         csi = csi->next;
         if (bMemWatch) {

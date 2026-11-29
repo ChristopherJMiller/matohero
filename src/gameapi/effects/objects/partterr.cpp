@@ -59,9 +59,9 @@ extern "C" int PartRayCast(VuVec *vpos, VuVec *vvel, float size, int camignore) 
  * point, normal, the time left). */
 // FUNCTION: BIONICLE 0x528e40
 extern "C" void CastPart(PART *part, float time) {
+    int hit;
     NUVEC v;
     NUVEC v0;
-    int hit;
     float radius;
 
     v.x = time * part->mom.x;
@@ -120,8 +120,8 @@ extern "C" void CastPart(PART *part, float time) {
     part->hit_tertype = (signed char)NewRayCastGetImpactTerrainType();
     if ((NewRayCastGetTOFI() > 0.0f || part_ray_normal.y > 0.5f) && (!(part->flags & 0x10000000) || NuZeroFolded() != 4)) {
         part->impacted_platform = 0;
-        part->impact = 1;
         part->terrainId = -1;
+        part->impact = 1;
         part->time = NewRayCastGetTOFI() * part->time;
         part->impact_pos.x = v0.x + part->mtx._30;
         part->impact_pos.y = v0.y + part->mtx._31;

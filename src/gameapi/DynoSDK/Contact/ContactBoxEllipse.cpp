@@ -26,21 +26,20 @@ static __inline void InitContact(ContactPoint2 *C, VuVec &P, VuVec &N, float D, 
 // FUNCTION: BIONICLE 0x5a5bf0
 ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
     BoxGeom *B = (BoxGeom *)Box;
-    EllipseView *E = (EllipseView *)Ellipse;
     ContactPoint2 *Manifold = 0;
+    EllipseView *E = (EllipseView *)Ellipse;
     float Offset = E->YScale - E->Radius;
     float t = -1.0f;
 
     do {
         VuVec S;
-        VuVec s;
         S.x = Ellipse->Position().x;
         S.y = Offset * t + Ellipse->Position().y;
         S.z = Ellipse->Position().z;
         S.w = Ellipse->Position().w;
         VuVec D;
         D = SubFwd(S, Box->Position());
-        s = D;
+        VuVec s = D;
         NuVecInvMtxRotate((NUVEC *)&s, (NUVEC *)&D, (NUMTX *)Box->Transform);
         if (s.x <= -B->Extents.x) {
             D += ScaleFwd(B->Extents.x, *(VuVec *)&Box->Transform->m[0][0]);
@@ -57,21 +56,19 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
         } else {
             D -= *(VuVec *)&Box->Transform->m[2][0] * (s.z < B->Extents.z ? s.z : B->Extents.z);
         }
-        float Depth = D.x * D.x + D.y * D.y + D.z * D.z;
+        float Depth = D.x * D.x + D.z * D.z + D.y * D.y;
         if (Depth < E->SqrRadius) {
             Depth = sqrtf(Depth);
             VuVec Norm;
-            float inv;
-            inv = -1.0f / Depth;
-            Norm.x = D.x * inv;
-            Norm.y = inv * D.y;
+            float inv = -1.0f / Depth;
+            Norm.x = inv * D.x;
+            Norm.y = D.y * inv;
             Norm.z = inv * D.z;
             VuVec Point;
             Point.x = S.x - D.x;
             Point.y = S.y - D.y;
             Point.z = S.z - D.z;
-            void *mem;
-            mem = Memory::Alloc(sizeof(ContactPoint2));
+            void *mem = Memory::Alloc(sizeof(ContactPoint2));
             if (mem) {
                 ContactPoint2 *Cp = (ContactPoint2 *)mem;
                 InitContact(Cp, Point, Norm, E->Radius - Depth, 1, Box->MyMaterial, Ellipse->MyMaterial);

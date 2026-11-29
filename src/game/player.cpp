@@ -5087,7 +5087,6 @@ static int LastFirePressed;
 // FUNCTION: BIONICLE 0x4995b0
 void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
     int FireDb;
-    int IsGameOver;
     int Fire;
     int i;
     int LevSlot;
@@ -5208,8 +5207,10 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
     if (Game.GenFlags[0x40] != 0) {
         Game.GenFlags[0x40] = 0;
         {
-            float h = (float)((int)PlayerHealth + 20);
-            float m = (float)MaxHealth;
+            float h;
+            h = (float)((int)PlayerHealth + 20);
+            float m;
+            m = (float)MaxHealth;
 
             PlayerHealth = h <= m ? h : m;
         }
@@ -5271,6 +5272,7 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
     Hurt = 0;
     ForcedTargetId = 0;
     ((Creature *)((char *)this + 0x10))->UpdateMagnetised();
+    int IsGameOver;
     IsGameOver = 1;
     for (i = 0; i < 7; i++) {
         if (CharacterDeathTime[i] == 0.0f && CharacterSlots[i] != 13) {
@@ -5291,10 +5293,10 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
     TerrChar()->ProcessEnd();
     Fire = 0;
     if (AbilityTargetInfo != 0 && AbilityTargetInfo->type == 1 && DAT_00652cbc->CurrentCharacterSlot == 4) {
-        if (AbilityTargetInfo == CritterTargetInfo) {
-            Fire = GamePad->SpecialAbility;
-        } else {
+        if (AbilityTargetInfo != CritterTargetInfo) {
             Fire = GamePad->SpecialAbilityDB;
+        } else {
+            Fire = GamePad->SpecialAbility;
         }
         if (Fire != 0) {
             ((Creature *)AbilityTargetInfo->DamageFnDataParent)->Constract();
@@ -5308,10 +5310,10 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
         CritterTargetInfo = 0;
     }
     if (AbilityTargetInfo != 0 && AbilityTargetInfo->type == 3 && DAT_00652cbc->CurrentCharacterSlot == 4) {
-        if (AbilityTargetInfo == RebuildTargetInfo) {
-            Fire = GamePad->SpecialAbility;
-        } else {
+        if (AbilityTargetInfo != RebuildTargetInfo) {
             Fire = GamePad->SpecialAbilityDB;
+        } else {
+            Fire = GamePad->SpecialAbility;
         }
         if (Fire != 0) {
             *(unsigned int *)((char *)AbilityTargetInfo->Shootable + 0x11c) |= 0x200;
