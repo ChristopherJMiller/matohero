@@ -299,6 +299,7 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
     NUBLENDGEOMPC *blend;
     NUFACEONGEOMPC *fg;
     int i;
+    int *offp;
 
     if (gobj == NULL) {
         return;
@@ -330,8 +331,9 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
                         geom->blend->unknown_0c = geom->blend->unknown_0c != NULL ? (int *)((char *)geom->blend->unknown_0c + (int)geom->blend + 0xc) : NULL;
                         geom->blend->offsets = geom->blend->offsets != NULL ? (int *)((char *)geom->blend->offsets + (int)geom->blend + 4) : NULL;
                         for (i = 0; i < geom->blend->count; i++) {
-                            if (geom->blend->offsets[i] != 0) {
-                                geom->blend->offsets[i] = geom->blend->offsets[i] + (int)geom->blend->offsets + i * 4;
+                            offp = &geom->blend->offsets[i];
+                            if (*offp != 0) {
+                                *offp = geom->blend->offsets[i] + (int)geom->blend->offsets + i * 4;
                             }
                         }
                     }

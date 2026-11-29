@@ -137,13 +137,14 @@ void EndPointList::AddInterval(EndPoint &Min, EndPoint &Max, ColliderList &List)
     Points[MinIndex] = Min;
     NumPoints++;
     Points[MinIndex].StabCounter = MinStab;
-    Points[MaxIndex + 1].StabCounter = MaxStab;
+    MaxIndex++;
+    Points[MaxIndex].StabCounter = MaxStab;
     Points[MinIndex].SetIndex(Axis, MinIndex);
-    for (int i = MinIndex + 1; i <= MaxIndex + 1; i++) {
+    for (int i = MinIndex + 1; i <= MaxIndex; i++) {
         Points[i].StabCounter++;
         Points[i].SetIndex(Axis, i);
     }
-    for (int j = MaxIndex + 2; j < NumPoints; j++) {
+    for (int j = MaxIndex + 1; j < NumPoints; j++) {
         Points[j].SetIndex(Axis, j);
     }
 }

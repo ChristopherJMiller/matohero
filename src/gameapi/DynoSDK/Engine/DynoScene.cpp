@@ -814,37 +814,40 @@ void DynoScene::UpdateIslands() {
             for (RigidBody *B = Bodies; B; B = B->Next) {
                 B->MyIsland = 0;
             }
-            while (Agents) {
-                Agent *NextA = Agents->Next;
-                Agents->MyIsland = 0;
-                AddAgent(Agents);
-                Agents = NextA;
+            Agent *A = Agents;
+            while (A) {
+                Agent *NextA = A->Next;
+                A->MyIsland = 0;
+                AddAgent(A);
+                A = NextA;
             }
-            while (Joints) {
-                Joint *NextJ = Joints->Next;
+            Joint *J = Joints;
+            while (J) {
+                Joint *NextJ = J->Next;
                 if (NextJ) {
-                    NextJ->Previous = Joints->Previous;
+                    NextJ->Previous = J->Previous;
                 }
-                if (Joints->Previous) {
-                    Joints->Previous->Next = Joints->Next;
+                if (J->Previous) {
+                    J->Previous->Next = J->Next;
                 }
-                Joints->Next = 0;
-                Joints->Previous = 0;
-                AddJoint(Joints);
-                Joints = NextJ;
+                J->Next = 0;
+                J->Previous = 0;
+                AddJoint(J);
+                J = NextJ;
             }
-            while (Bodies) {
-                RigidBody *NextB = Bodies->Next;
-                if (!Bodies->MyIsland) {
+            RigidBody *R = Bodies;
+            while (R) {
+                RigidBody *NextB = R->Next;
+                if (!R->MyIsland) {
                     Island *NI = new Island();
                     IslandList.AddHead(NI);
-                    NI->BodyList.AddHead(Bodies);
-                    Bodies->MyIsland = NI;
-                    if (!Bodies->Sleeping) {
+                    NI->BodyList.AddHead(R);
+                    R->MyIsland = NI;
+                    if (!R->Sleeping) {
                         NI->Active = 1;
                     }
                 }
-                Bodies = NextB;
+                R = NextB;
             }
         }
     }

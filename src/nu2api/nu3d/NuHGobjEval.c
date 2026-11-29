@@ -264,9 +264,11 @@ void NuHGobjEvalAnim2X(NUHGOBJ *hgobj, NUMTX *xmtx, short *xid, short xcnt, NUAN
 // FUNCTION: BIONICLE 0x546aa0
 DEFORMERWEIGHTSARRAY **NuHGobjEvalDwa2(int nlayers, short *layers, NUANIMDATA2 *vtxanim, float vtxtime) {
     DEFORMERWEIGHTSARRAY **array_dwa;
+    DEFORMERWEIGHTSARRAY *dwa;
     NUANIMTIME atimeblendanim;
     int i;
     int j;
+    float val;
     int blend_cnt;
     int layer;
     int size;
@@ -297,16 +299,18 @@ DEFORMERWEIGHTSARRAY **NuHGobjEvalDwa2(int nlayers, short *layers, NUANIMDATA2 *
                     layer = 0;
                 }
                 blend_cnt = vtxanim->ncurves;
-                array_dwa[i] = NuRndrCreateBlendShapeDeformerWeightsArray(blend_cnt);
+                dwa = NuRndrCreateBlendShapeDeformerWeightsArray(blend_cnt);
+                array_dwa[i] = dwa;
                 curves = vtxanim->curves + vtxanim->ncurves * layer;
                 curveflags = vtxanim->curveflags + vtxanim->ncurves * layer;
-                if (array_dwa[i] != NULL) {
+                if (dwa != NULL) {
                     for (j = 0; j < blend_cnt; j++) {
                         if (curveflags[j] == 0) {
-                            array_dwa[i]->blend_factors[j] = curves[j].data.constant;
+                            val = curves[j].data.constant;
                         } else {
-                            array_dwa[i]->blend_factors[j] = NuAnimCurve2CalcValEx(&curves[j], &atimeblendanim, curveflags[j]);
+                            val = NuAnimCurve2CalcValEx(&curves[j], &atimeblendanim, curveflags[j]);
                         }
+                        dwa->blend_factors[j] = val;
                     }
                 }
             }

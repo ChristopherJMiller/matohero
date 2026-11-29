@@ -523,11 +523,10 @@ void CompoundGeom::GetInertiaTensor(float Mass, VuMtx &I) {
         VuMtx Tinv;
         VuMtx Tmp;
         Children[i]->GetInertiaTensor(m, Ic);
-        VuMtx *T = &LocalTransforms[i];
-        MtxInvertRigid(T, &Tinv);
+        MtxInvertRigid(&LocalTransforms[i], &Tinv);
         MtxMul3(&Tinv, &Ic, &Tmp);
-        MtxMul3(&Tmp, T, &Ic);
-        InertiaParallelAxis(Ic, m, *(VuVec *)&T->m[3][0]);
+        MtxMul3(&Tmp, &LocalTransforms[i], &Ic);
+        InertiaParallelAxis(Ic, m, *(VuVec *)&LocalTransforms[i].m[3][0]);
         MtxAdd(&I, &I, &Ic);
     }
 }
