@@ -2431,17 +2431,17 @@ static void FormationMove(AIGROUP *group, AIFORMATIONMOVEFN *movefn) {
  * corners through the intersections), and set the goal position. */
 // FUNCTION: BIONICLE 0x4debb0
 void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int ground) {
+    float nearest;
+    float obj_to[2];
+    AIPATHCNX *dest_cnx;
+    AIPATHCNX *obj_cnx;
     int dir;
     int used_intersection;
     int routes_tried;
     int flags;
-    AIPATHCNX *obj_cnx;
-    AIPATHCNX *dest_cnx;
     AIPATHCNX *nextcnx;
     AIPATHCNX *prev_cnx;
-    float nearest;
     float dist;
-    float obj_to[2];
     float dest_to1;
     float dest_to2;
     float dist_to_dest;
@@ -2475,18 +2475,14 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     }
     if (ai->pathinfo.cnx != ai->dest_pathinfo.cnx) {
         if (WithinConnection(aisys, &ai->aipos, ai->pathinfo.path, ai->dest_pathinfo.cnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0)) {
-            if (ai->dest_pathinfo.cnx->ix[0] == ai->pathinfo.cnx->ix[0] || ai->dest_pathinfo.cnx->ix[0] == ai->pathinfo.cnx->ix[1]) {
-                dir = 0;
-            } else {
-                dir = 1;
-            }
+            dir = ai->dest_pathinfo.cnx->ix[0] == ai->pathinfo.cnx->ix[0] || ai->dest_pathinfo.cnx->ix[0] == ai->pathinfo.cnx->ix[1] ? 0 : 1;
             AISysCharacterSetPathCnx(ai, objpos, ai->dest_pathinfo.cnx, dir);
         }
         if (ai->pathinfo.cnx != ai->dest_pathinfo.cnx) {
             dist = ai->pathinfo.dist;
             nearest = FLT_MAX;
-            dir = ai->pathinfo.dir;
             nodeix = dest_cnx->ix[0];
+            dir = ai->pathinfo.dir;
             if (dist > 1.0f) {
                 dist = 1.0f;
             } else if (dist < 0.0f) {
@@ -2496,7 +2492,7 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             obj_to[1] = AIFabs((1.0f - dist) * obj_cnx->dist);
             dest_to1 = AIFabs(dest_cnx->dist * ai->dest_pathinfo.dist);
             dest_to2 = AIFabs((1.0f - ai->dest_pathinfo.dist) * dest_cnx->dist);
-            if (ai->current_route != 255) {
+            if (255 != ai->current_route) {
                 ai->special_route_cannot_reach_destination = 1;
             }
             while (1) {
@@ -2555,13 +2551,13 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
                         dir = ai->pathinfo.dir == 0;
                         ai->special_route_cannot_reach_destination = 0;
                     }
-                    if (dest_to2 == FLT_MAX || obj_to[ai->pathinfo.dir] == FLT_MAX) {
-                        dist = FLT_MAX;
-                    } else {
+                    if (!(dest_to2 == FLT_MAX || obj_to[ai->pathinfo.dir] == FLT_MAX)) {
                         dist = AIPathNodeDistanceToPathNode(ai->pathinfo.path, obj_cnx->ix[ai->pathinfo.dir], dest_cnx->ix[1], ai->current_route, 0);
                         if (dist != FLT_MAX) {
                             dist = dest_to2 + obj_to[ai->pathinfo.dir] + dist;
                         }
+                    } else {
+                        dist = FLT_MAX;
                     }
                     if (dist < nearest) {
                         nodeix = dest_cnx->ix[1];
@@ -2611,7 +2607,7 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             }
         }
     }
-    if (PreparingForSpecialMoveFn != NULL) {
+    if (NULL != PreparingForSpecialMoveFn) {
         if (obj_cnx != dest_cnx) {
             ai->can_teleport = 1;
         }
@@ -2630,9 +2626,7 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
         return;
     }
     if (obj_cnx == dest_cnx && (ai->current_route == 255 || (dest_cnx->routes & (1LL << ai->current_route)))) {
-        if (!ai->pathinfo.onpath || ai->dest_goalrange == 0.0f) {
-            ai->goalp = ai->dest_pos;
-        } else {
+        if (!(!ai->pathinfo.onpath || ai->dest_goalrange == 0.0f)) {
             if (dist_to_dest < ai->dest_goalrange * ai->dest_goalrange) {
                 ai->goalp = apiobj->pos;
                 ai->goalr = 0.0f;
@@ -2647,6 +2641,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
                 ai->goalr = 0.0f;
                 return;
             }
+        } else {
+            ai->goalp = ai->dest_pos;
         }
         ai->goalr = ai->dest_radius;
         return;
@@ -2670,7 +2666,7 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     if (node != NULL && (ai->current_route == 255 || (dest_cnx->routes & (1LL << ai->current_route)) || (node->routeaccess & (1LL << ai->current_route)))) {
         nextcnx = dest_cnx;
     }
-    if (nextcnx == NULL) {
+    if (NULL == nextcnx) {
         nextcnx = GetNextConnection(ai, &dir);
     }
     if (nextcnx == NULL) {
@@ -2693,9 +2689,9 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             return;
         }
         if (!(ai->capabilities & flags)) {
+            ai->stuck_cnx_flags = nextcnx->flags[dir];
             ai->stuck_not_got_capability = 1;
             ai->stuck_path_cnx_blocked = 1;
-            ai->stuck_cnx_flags = nextcnx->flags[dir];
             goto blocked;
         }
         ai->going_to_special_move_cnx = 1;
@@ -2743,8 +2739,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     ai->goalr = 0.0f;
     return;
 use_right:
-    ai->goalp = ai->intersection_right;
     ai->no_min_speed = 1;
+    ai->goalp = ai->intersection_right;
     ai->goalr = 0.0f;
 }
 

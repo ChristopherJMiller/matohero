@@ -5560,7 +5560,7 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
         Data->ForcedInterestPoint = -1;
         if (Data->Bounds != NULL && Init->PointName != NULL) {
             Data->Type = 2;
-            if (Data->PointSpline == NULL) {
+            if (NULL == Data->PointSpline) {
                 Data->InitialActive = 0;
             } else {
                 Data->InitialActive = Init->InitActive;
@@ -5598,8 +5598,8 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 TargetH->ContextInterest = 1;
                 TargetH->DamageFn = NULL;
                 TargetH->DamageFnDataParent = NULL;
-                TargetH->pMin = &TargetH->Min;
                 TargetH->Min.x = Point->x - v111.x;
+                TargetH->pMin = &TargetH->Min;
                 TargetH->Min.y = Point->y - v111.y;
                 TargetH->Min.z = Point->z - v111.z;
                 TargetH->pMax->x = v111.x + Point->x;

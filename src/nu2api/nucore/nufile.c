@@ -863,8 +863,8 @@ int NuDatFileLoadBufferLSN(NUDATHDR *ndh, char *fname, void *mem, int buffsize) 
 
 // FUNCTION: BIONICLE 0x567120
 int NuDatFileRead(NUFILE fh, void *data, int size) {
-    NUDATFILE *info;
     int bytes;
+    NUDATFILE *info;
 
     NuThreadCriticalSectionBegin(file_criticalsection);
     info = &datfiles[fh - 0x800];
@@ -872,7 +872,7 @@ int NuDatFileRead(NUFILE fh, void *data, int size) {
         NuFileSeek(info->ndh->fh, info->pos, 0);
     }
     bytes = info->len + info->start - info->pos;
-    size = size < (0 > bytes ? 0 : bytes) ? size : (0 > bytes ? 0 : bytes);
+    size = size < (0 > bytes ? 0 : bytes) ? size : (bytes < 0 ? 0 : bytes);
     if (size != 0) {
         bytes = NuFileRead(info->ndh->fh, data, size);
         if (bytes >= 0) {

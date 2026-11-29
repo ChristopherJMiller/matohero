@@ -904,16 +904,16 @@ void NuRndrBurstObjEnd(void) {
 
 // FUNCTION: BIONICLE 0x53ccb0
 int NuRndrBurstObjAdd(NUMTX *wm) {
+    NUMTX *mp;
     NUGOBJ *gobj;
     int outcode;
     float *ap;
-    NUMTX *mp;
     int *cp;
 
     if (nurndr_burst_gobj != NULL) {
         outcode = NuCameraClipTestExtents(&nurndr_burst_gobj->min, &nurndr_burst_gobj->max, wm, 0.0f, 0);
         if (outcode != 0) {
-            if (nurndr_burst_fn != NULL) {
+            if (NULL != nurndr_burst_fn) {
                 nurndr_burst_fn(NULL, wm, outcode);
                 ap = nurndr_burst_alpha;
                 *ap = nurndr_alpha;
@@ -924,9 +924,9 @@ int NuRndrBurstObjAdd(NUMTX *wm) {
             nurndr_burst_alpha = ap + 1;
             cp = nurndr_burst_clip;
             *cp = outcode;
-            nurndr_burst_clip = cp + 1;
             mp = nurndr_burst_mtx;
             nurndr_burst_mtx = mp + 1;
+            nurndr_burst_clip = cp + 1;
             *mp = *wm;
             nurndr_burst_count++;
             if (nurndr_burst_count >= nurndr_burst_max) {

@@ -788,10 +788,9 @@ static void xInclude(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x4167b0
 void CreatureData::xCreature(NUFPAR *Fp) {
     creaturedata_s *cd;
-    int i;
 
     parCDataCS = 0;
-    if (CreatureConsoleId < 0) {
+    if (0 > CreatureConsoleId) {
         CreatureConsoleId = -1;
     }
     cd = (creaturedata_s *)AllocMem16(sizeof(creaturedata_s));
@@ -830,14 +829,15 @@ void CreatureData::xCreature(NUFPAR *Fp) {
     cd->MAX_VIEWHEIGHT = 10.0f;
     cd->SHORTRANGE = 10.0f;
     cd->DIEWAIT[0] = 10.0f;
+    cd->MAXRANGE = 100.0f;
     cd->DIEWAIT[1] = 10.0f;
     cd->VIEWDISTANCE = 100.0f;
-    cd->MAXRANGE = 100.0f;
     cd->RADIUS = 1.0f;
     cd->SCALE = 1.0f;
     cd->FXBRIGHT = 1.0f;
     cd->HEARDISTANCE2 = 2500.0f;
     cd->SUSPENDDISTSQR = 2500.0f;
+    int i;
     for (i = 0; i < 4; i++) {
         cd->LookJoints[i].InitialSeekY = &CALCPOW_0_1f;
         cd->LookJoints[i].InitialSeekX = &CALCPOW_0_1f;

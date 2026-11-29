@@ -441,20 +441,21 @@ void NuMtxInvR(NUMTX *m, NUMTX *m0) {
 // FUNCTION: BIONICLE 0x56f280
 void NuMtxInvRSS(NUMTX *inv, NUMTX *T) {
     NUMTX gm;
+    float invdet;
     float det = T->_00 * (T->_11 * T->_22 - T->_12 * T->_21) - T->_01 * (T->_10 * T->_22 - T->_12 * T->_20) +
-                T->_02 * (T->_10 * T->_21 - T->_11 * T->_20);
-    float invdet = 1.0f / det;
+                T->_02 * (T->_10 * T->_21 - T->_20 * T->_11);
+    invdet = 1.0f / det;
 
-    gm._00 = (T->_11 * T->_22 - T->_12 * T->_21) * invdet;
+    gm._00 = (T->_22 * T->_11 - T->_12 * T->_21) * invdet;
     gm._10 = -((T->_10 * T->_22 - T->_12 * T->_20) * invdet);
     gm._20 = (T->_10 * T->_21 - T->_11 * T->_20) * invdet;
     gm._01 = -((T->_01 * T->_22 - T->_02 * T->_21) * invdet);
-    gm._11 = (T->_00 * T->_22 - T->_02 * T->_20) * invdet;
+    gm._11 = (T->_00 * T->_22 - T->_20 * T->_02) * invdet;
     gm._21 = -((T->_00 * T->_21 - T->_01 * T->_20) * invdet);
     gm._02 = (T->_01 * T->_12 - T->_02 * T->_11) * invdet;
+    gm._03 = 0.0f;
     gm._12 = -((T->_00 * T->_12 - T->_02 * T->_10) * invdet);
     gm._22 = (T->_00 * T->_11 - T->_01 * T->_10) * invdet;
-    gm._03 = 0.0f;
     gm._13 = 0.0f;
     gm._23 = 0.0f;
     gm._33 = 1.0f;

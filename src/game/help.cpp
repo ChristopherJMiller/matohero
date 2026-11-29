@@ -611,8 +611,14 @@ Level:
         return;
     }
     if (HintActive == 0) {
-        if (TheProfile.ToolTips[18] == 0 || 51.0f <= DAT_00652cbc->PlayerHealth) {
-            if (TheProfile.ToolTips[19] == 0 || LostMask == 0) {
+        if (TheProfile.ToolTips[18] == 0 || DAT_00652cbc->PlayerHealth >= 51.0f) {
+            if (!(TheProfile.ToolTips[19] == 0 || LostMask == 0)) {
+                // STRING: BIONICLE 0x5d29d4
+                CurrentHintText = "HINT_LOSTMASK";
+                CurrentHintTargetId = -1;
+                Prompt_GenHint1->Activate(1);
+                TheProfile.ToolTips[19] = HintActive;
+            } else {
                 if (TheProfile.ToolTips[6] != 0 && PickedMask != -1) {
                     if (TheProfile.ToolTips[6] == 1000) {
                         ChangeToaTimer = ChangeToaTime;
@@ -639,12 +645,6 @@ Level:
                 Prompt_GenHint1->Activate(1);
                 CurrentHintTargetId = -1;
                 TheProfile.ToolTips[4] = HintActive;
-            } else {
-                // STRING: BIONICLE 0x5d29d4
-                CurrentHintText = "HINT_LOSTMASK";
-                CurrentHintTargetId = -1;
-                Prompt_GenHint1->Activate(1);
-                TheProfile.ToolTips[19] = HintActive;
             }
         } else {
             // STRING: BIONICLE 0x5d29e4
@@ -733,9 +733,7 @@ Clear:
     if (HintActive == 0) {
         HintActive = 0;
         if (TheProfile.ToolTips[26] != 0 || ForceConstractionHint[6] != 0) {
-            if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 6) {
-                State = 1000;
-            } else {
+            if (!(DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 6)) {
                 State = 999;
                 if (ProcessTimer(ConstractPirakaTimer1) != 0 || ForceConstractionHint[6] != 0) {
                     CurrentHintTargetId = DAT_00652cbc->AbilityTargetId;
@@ -746,6 +744,8 @@ Clear:
                     HintActive = 1;
                     State = 0;
                 }
+            } else {
+                State = 1000;
             }
             TheProfile.ToolTips[26] = State;
             if (HintActive != 0) {
@@ -933,7 +933,7 @@ Clear:
                 }
             }
             TheProfile.ToolTips[32] = State;
-            if (HintActive != 0) {
+            if (0 != HintActive) {
                 return;
             }
         }
@@ -1020,8 +1020,8 @@ Clear:
                 return;
             }
         }
-        State = TheProfile.ToolTips[37];
         HintActive = 0;
+        State = TheProfile.ToolTips[37];
         if (TheProfile.ToolTips[37] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 1 || TheProfile.GetToaAbilityLevel(1) == 0) {
                 State = 1000;
@@ -1068,8 +1068,8 @@ Clear:
                 return;
             }
         }
-        State = TheProfile.ToolTips[35];
         HintActive = 0;
+        State = TheProfile.ToolTips[35];
         if (TheProfile.ToolTips[35] != 0) {
             if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || 0.5f <= DAT_00652cbc->EdgeHitTimer[2] || DAT_00652cbc->HasCharacter(1) == 0) {
                 State = 1000;
@@ -1256,9 +1256,7 @@ Clear:
         State = TheProfile.ToolTips[45];
         HintActive = 0;
         if (TheProfile.ToolTips[45] != 0) {
-            if (DAT_00652cbc->SniperTargetId == 0 || DAT_00652cbc->HasCharacter(3) == 0) {
-                State = 1000;
-            } else {
+            if (!(DAT_00652cbc->SniperTargetId == 0 || DAT_00652cbc->HasCharacter(3) == 0)) {
                 if (State == 1000) {
                     AbilityWhiteTimer2 = AbilityWhiteTime2;
                 }
@@ -1270,6 +1268,8 @@ Clear:
                     Prompt_GenHint1->Activate(1);
                     HintActive = 1;
                 }
+            } else {
+                State = 1000;
             }
             TheProfile.ToolTips[45] = State;
             if (HintActive != 0) {
@@ -1370,9 +1370,7 @@ Clear:
         }
         State = TheProfile.ToolTips[50];
         if (TheProfile.ToolTips[50] != 0) {
-            if (DAT_00652cbc->AbilityTargetId == 0 || !((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Critter) {
-                State = 1000;
-            } else {
+            if (!(DAT_00652cbc->AbilityTargetId == 0 || !((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Critter)) {
                 if (TheProfile.ToolTips[50] == 1000) {
                     CritterTimer1 = CritterTime1;
                 }
@@ -1387,6 +1385,8 @@ Clear:
                     TheProfile.ToolTips[50] = 0;
                     return;
                 }
+            } else {
+                State = 1000;
             }
         }
     }
