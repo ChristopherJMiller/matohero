@@ -1447,9 +1447,10 @@ void WeaponManager::ProcessBullets() {
             Bullet->Mtx.m[3][3] = 1.0f;
             if (HitSomething != 0 && Bullet->Def->DetonateMode == 1) {
                 if (Target != 0) {
-                    Normal.x = NewPos.x - Target->Mtx->m[3][0];
-                    Normal.y = NewPos.y - Target->Mtx->m[3][1];
-                    Normal.z = NewPos.z - Target->Mtx->m[3][2];
+                    float *tp = &Target->Mtx->m[3][0];
+                    Normal.x = NewPos.x - tp[0];
+                    Normal.y = NewPos.y - tp[1];
+                    Normal.z = NewPos.z - tp[2];
                     NuVecNorm((NUVEC *)&Normal, (NUVEC *)&Normal);
                     Normal.w = 1.0f;
                 } else if (C != 0) {

@@ -903,7 +903,10 @@ extern float CALCPOW_0_1f;
 
 /* dst = (src.x, 0, src.z): reads a returned temporary in place. */
 static __forceinline void SetXZ(VuVec &dst, const VuVec &src) {
-    dst.Set(src.x, 0.0f, src.z);
+    dst.x = src.x;
+    dst.y = 0.0f;
+    dst.z = src.z;
+    dst.w = 1.0f;
 }
 
 // FUNCTION: BIONICLE 0x4aaea0
@@ -1016,15 +1019,19 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
             Mag = NuFsqrt(d2);
             if (Mag > 0.0f) {
                 float s = 1.0f / Mag;
+                dx = dx * s;
+                float dy = 0.0f * s;
+                float dzs = s * dz;
                 float push = sum - Mag;
                 if (MaxCreaturePush < push) {
                     push = MaxCreaturePush;
                 }
-                dx = dx * s * push;
-                float dy = 0.0f * s * push;
+                dx = dx * push;
+                dy = dy * push;
+                dzs = dzs * push;
                 tm->x = dx + tm->x;
                 tm->y = dy + tm->y;
-                tm->z = push * s * dz + tm->z;
+                tm->z = dzs + tm->z;
             }
         }
     }
@@ -1034,7 +1041,8 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
             VuVec terr_pos;
 
             terr_pos = MTXPOS(Mtx) + TargetMove;
-            VuVec cr_pos = TerrColliders[i].Pos;
+            VuVec cr_pos;
+            cr_pos = TerrColliders[i].Pos;
             if (Game.GenFlags[0x9f] != 0) {
                 DrawDebugSphere3(&cr_pos, TerrColliders[i].Data->Radius, 0xff, 0, 3, 2500.0f);
             }
@@ -1045,14 +1053,18 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
                 Mag = NuFsqrt(d2);
                 if (Mag > 0.0f) {
                     float s = 1.0f / Mag;
+                    float ax = dv.x * s;
+                    float ay = 0.0f * s;
+                    float az = s * dv.z;
                     float push = sum - Mag;
                     if (MaxCreaturePush < push) {
                         push = MaxCreaturePush;
                     }
-                    float ax = dv.x * s * push;
-                    float ay = 0.0f * s * push;
+                    ax = ax * push;
+                    ay = ay * push;
+                    az = az * push;
                     TargetMove.x = ax + TargetMove.x;
-                    TargetMove.z = push * s * dv.z + TargetMove.z;
+                    TargetMove.z = az + TargetMove.z;
                     TargetMove.y = ay + TargetMove.y;
                     ParentCreature->ApplyContactDamage(TerrColliders[i].Owner, &TerrColliders[i].Data->Damage);
                 }
@@ -1060,13 +1072,13 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
         }
     }
     if ((GoldCollision || ParentPlayer != NULL) && DAT_006517c0->ConstractionCollisionActive != 0 && DAT_006517c0->ConstractionCollisionSpline != NULL) {
-        VuVec ClosestPoint = (MTXPOS(Mtx).*pAdd)(TargetMove);
+        const VuVec &ClosestPoint = (MTXPOS(Mtx).*pAdd)(TargetMove);
         VuVec Rel;
         VuVec TanDir;
         VuVec A;
         VuVec B;
         VuVec Dir2;
-        float KVal = FindBestSplineKVal(DAT_006517c0->ConstractionCollisionSpline, &ClosestPoint, &Mtx, 50.0f, 1, 0);
+        float KVal = FindBestSplineKVal(DAT_006517c0->ConstractionCollisionSpline, (VuVec *)&ClosestPoint, &Mtx, 50.0f, 1, 0);
         if (Game.GenFlags[0x9f] != 0) {
             DrawSpline(DAT_006517c0->ConstractionCollisionSpline, 0.1f, 0xff00, 0xff00, 0, 3, 2500.0f);
         }
@@ -1083,7 +1095,7 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
         if (Dot < 0.0f) {
             NuVecNorm((NUVEC *)&Dir2, (NUVEC *)&Dir2);
             Dir2.w = 1.0f;
-            move = -(FRAMETIME * ConstractPushSpeed);
+            move = -(ConstractPushSpeed * FRAMETIME);
             Mag = Dir2.x * TargetMove.x + Dir2.y * TargetMove.y + Dir2.z * TargetMove.z;
             if (Mag > 0.0f) {
                 move = move - Mag;
@@ -1148,32 +1160,7 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
     }
     VuVec Move_;
     VuVec Start;
-    if (OnGround == 0) {
-        Start = MTXPOS(Mtx);
-        Move_ = TargetMove;
-        Mag = VuVecLength(&TargetMove);
-        if (Mag == 0.0f) {
-            Dir = V000;
-        } else {
-            float s = 1.0f / Mag;
-            Dir.x = s * TargetMove.x;
-            Dir.y = TargetMove.y * s;
-            Dir.z = s * TargetMove.z;
-        }
-        if (DebugNoAirCast != 0) {
-            Hit = 0;
-        } else {
-            Hit = SimpleTerrCast(&Start, &Move_, &Dir, Mag, 2);
-        }
-        Start.x = Move_.x + Start.x;
-        Start.y = Move_.y + Start.y;
-        Start.z = Move_.z + Start.z;
-        if (Hit == 2) {
-            OnGround = 1;
-        }
-        MTXPOS(Mtx).x = Start.x;
-        MTXPOS(Mtx).y = Start.y;
-    } else {
+    if (OnGround != 0) {
         VuVec Down;
 
         Start = MTXPOS(Mtx);
@@ -1227,6 +1214,31 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
             } else if (Hit == 2) {
                 OnGround = 1;
             }
+        }
+        MTXPOS(Mtx).x = Start.x;
+        MTXPOS(Mtx).y = Start.y;
+    } else {
+        Start = MTXPOS(Mtx);
+        Move_ = TargetMove;
+        Mag = VuVecLength(&TargetMove);
+        if (Mag == 0.0f) {
+            Dir = V000;
+        } else {
+            float s = 1.0f / Mag;
+            Dir.x = s * TargetMove.x;
+            Dir.y = TargetMove.y * s;
+            Dir.z = s * TargetMove.z;
+        }
+        if (DebugNoAirCast != 0) {
+            Hit = 0;
+        } else {
+            Hit = SimpleTerrCast(&Start, &Move_, &Dir, Mag, 2);
+        }
+        Start.x = Move_.x + Start.x;
+        Start.y = Move_.y + Start.y;
+        Start.z = Move_.z + Start.z;
+        if (Hit == 2) {
+            OnGround = 1;
         }
         MTXPOS(Mtx).x = Start.x;
         MTXPOS(Mtx).y = Start.y;
