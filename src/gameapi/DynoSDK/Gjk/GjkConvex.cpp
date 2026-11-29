@@ -351,10 +351,11 @@ float GjkConvex::PenDepth(GjkConvex &A, GjkConvex &B, VuVec &Pa, VuVec &Pb, VuVe
 
 // FUNCTION: BIONICLE 0x5a9630
 bool GjkConvex::GjkRayCast(VuVec &Origin, VuVec &Direction, float &Tofi) {
+
+    float vd;
     VuVec a;
     VuVec w;
     float d;
-    float vd;
 
     Tofi = 0.0f;
     VuVec x = Origin;
@@ -368,13 +369,13 @@ bool GjkConvex::GjkRayCast(VuVec &Origin, VuVec &Direction, float &Tofi) {
         if (d > r) {
             return false;
         }
-        vd = v.y * Direction.y + v.x * Direction.x + v.z * Direction.z;
+        vd = v.x * Direction.x + v.z * Direction.z + v.y * Direction.y;
         if (vd > 0.0f) {
             return false;
         }
         a = x - v;
         w = a - Origin;
-        Tofi = (w.y * v.y + w.z * v.z + w.x * v.x) / vd;
+        Tofi = (w.y * v.y + w.x * v.x + w.z * v.z) / vd;
         x = Origin + Direction * Tofi;
     } while (Tofi < 1.0f);
     return false;
