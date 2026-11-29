@@ -5582,16 +5582,17 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             Point = Data->InterestSpline->Points;
             Data->NumTargets = Data->InterestSpline->NumPoints - 1;
             TargetH = (TARGETHOLDER *)((Buffer->intaddr + 15) & ~15);
-            Buffer->intaddr = ((Buffer->intaddr + 15) & ~15) + Data->NumTargets * sizeof(TARGETHOLDER);
             Data->TargetHolder = TargetH;
-            memset(Data->TargetHolder, 0, Data->NumTargets * sizeof(TARGETHOLDER));
+            MemSize = Data->NumTargets * sizeof(TARGETHOLDER);
+            Buffer->intaddr = ((Buffer->intaddr + 15) & ~15) + MemSize;
+            memset(Data->TargetHolder, 0, MemSize);
             for (i = 0; i < Data->NumTargets; i++) {
                 Point++;
                 TargetH->Radius = 1.0f;
                 TargetH->RadiusSqr = 1.0f;
                 TargetH->RadiusYScale = 1.0f;
-                TargetH->NumSubTargets = 0;
                 TargetH->MaxTargetRange = 160.0f;
+                TargetH->NumSubTargets = 0;
                 TargetH->pMax = &TargetH->Max;
                 TargetH->Mtx = &TargetH->Mtx0;
                 TargetH->Targetable = 1;

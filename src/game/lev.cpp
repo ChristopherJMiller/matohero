@@ -331,10 +331,10 @@ void xCutscene(NUFPAR *Fp) {
                             if (info->characterInfo.tail != 0) {
                                 info->characterInfo.tail->next = ci;
                             }
+                            info->characterInfo.tail = ci;
                             if (info->characterInfo.head == 0) {
                                 info->characterInfo.head = ci;
                             }
-                            info->characterInfo.tail = ci;
                             info->characterInfo.m_count++;
                             ci->name = Mem.MemAllocString(csi->name);
                             ci->file = Mem.MemAllocString(Fp->wbuff);

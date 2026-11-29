@@ -2876,7 +2876,7 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
             GamePad->ActivateGoldMode = Pad[0]->paddata_db >> 7;
             GamePad->SpecialAbility = Pad[0]->paddata >> 5;
             GamePad->SpecialAbilityDB = Pad[0]->paddata_db >> 5;
-            GamePad->DebugRun = GameDebug.DisableRenderThings != 0 && (Pad[0]->paddata & 0x4000) != 0 && !(DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0);
+            GamePad->DebugRun = GameDebug.Enabled != 0 && (Pad[0]->paddata & 0x4000) != 0 && !(DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0);
             GamePad->AlterZoom = 0;
             GamePad->MenuActivate = Pad[0]->paddata_db >> 6;
             GamePad->MenuCancel = Pad[0]->paddata_db >> 4;
