@@ -188,7 +188,14 @@ lever.
    99% effective (cursor locals over the lists), `GetInertiaTensor` 32% to 79%, `NuGHGFixupGobj`
    42% to 76%, `TimeOfImpact` 55% to 67%; `Platform::Platform` unchanged (the inlined pool `new`
    keeps its result in ecx where the original uses eax: the `Memory::Alloc` shape, as
-   `CreateBox`/`CreateSphere`).
+   `CreateBox`/`CreateSphere`). **Variant search, later results:** `Creature::UpdateAiPad`,
+   `SoundManager::SoundManager`, `EllipseGeom::EllipseGeom`, `InsideSpline` exact;
+   `InterpretPad` 73% to 87%, `RegisterShootableSingle` 75% to 83%, `ProcessFire` 82% to 87%, ten
+   more raised (5880 to 5884). The lower bands give the most: batch 5 (60-75%) found three exact
+   in its first 19. Apply only where main's body still equals the batch's starting body (a later
+   rewrite would otherwise be undone). A variant that split a declaration under a `// STRING:`
+   marker made reccmp drop `Action_RoodakaMove`; permute.py now rejects such variants. Smoke:
+   `InsideSpline` 15611, `InterpretPad` 3068, `CreatureRoomStuff::Process` 1245 calls hooked.
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
