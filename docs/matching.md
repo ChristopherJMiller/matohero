@@ -14,6 +14,8 @@ exact; `tools/permute.py` automates some of them.
     line's brackets and moving it regrouped it. A line nobody touched (`FindBestSplineKVal`'s
     `AlongZ`) has a grouping that differs from the original's. Read the grouping off the code:
     each `fld`/`fmul` pair is a term, and each `faddp` joins the two newest.
+    `tools/fgroup.py 0xADDR [...]` does this for you: it rebuilds each side's sums from the
+    `reccmp --verbose` diff and lists the ones grouped differently (`--all` also the SAME ones).
   - **The variant search's `bracket-sum` gains (2026-11-29) came from instruction
     scheduling.** The score rose 0.5 to 7 points in each case.
     - In `MtxMul4` and `ProcessLocatorLOS`, the old build already had the original's

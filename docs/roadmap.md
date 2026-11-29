@@ -247,7 +247,8 @@ lever.
    `TerrainCharacter::Move` 979 calls hooked. A 10-minute search per function on the
    nine search-lifted functions at 95-97.7% (up to 2173 variants each) found nothing: the near
    band's residue is beyond the current moves.
-6e. **Float-grouping check (2026-11-29, follow-up to the held `bracket-sum` variants):** a tool
+6e. **Float-grouping check (2026-11-29, follow-up to the held `bracket-sum` variants), tool done
+   (`tools/fgroup.py`):** a tool
    that reads each float sum's term grouping from the x87 code (`fld`/`fmul` pairs are terms,
    `faddp` joins the two newest) for the original and our build, per statement, and lists
    the sums whose grouping differs. Uses:
@@ -257,6 +258,12 @@ lever.
    - flag sums a search move regrouped away from the original's;
    - point hand passes at sums to restructure (MSVC picks the grouping from context:
      docs/matching.md, Floating point).
+   Verdicts on the nine held variants (build/scratch/held/verdicts.txt): 3 `ok` (`FindBestSplineKVal`,
+   `ClosestPointsLineLine`, `ClassEditor::FindNearestObject`; no sum regressed), 5 `breaks`
+   (`MtxMul4`, `MtxMul3`, `ProcessLocatorLOS`, `VuMtxMul`, `BallJoint::AddConstraints`: a sum
+   that matched the original's grouping now differs), 1 `unchecked` (`PCRndrDrawItemFaceOn`: no
+   sum could be paired). Only the `ok` ones are candidates to apply (`ClosestPointsLineLine`'s
+   evidence is thin: most of its sums couldn't be parsed).
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 
