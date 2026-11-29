@@ -1822,8 +1822,8 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     Buffer->intaddr = (Buffer->intaddr + 1) & ~1;
     Buffer->intaddr += Game.NumPortalRooms * 2 + 2;
     for (i = 0; i < NumStatic; i++) {
-        FindNumStatic = NumStatic;
         FindIndx = i;
+        FindNumStatic = NumStatic;
         if (i == 0x290) {
             FindCounter++;
         }

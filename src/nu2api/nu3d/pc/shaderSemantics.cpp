@@ -60,16 +60,16 @@ int PC_SHADER_MATERIAL_FILTER_VIEW::HasVertexSkinAlt(void) {
  * the shader needs from them. */
 // FUNCTION: BIONICLE 0x58dc50
 void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int material, unsigned int f, int param) {
+    int a;
     unsigned int extra;
     int c;
     int b;
-    int a;
 
-    unknown_04 = material;
     parameter = param;
-    desc = d;
+    unknown_04 = material;
     flags = f;
     stage = f & 3;
+    desc = d;
     extra = f & 0x10;
     a = stage != 0 && (d->bits.group_a || d->fb.blend) && !IsPlain(d->bits);
     unknown_10 = a;
@@ -82,7 +82,11 @@ void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int
     }
     unknown_18 = c;
     if (stage == 0) {
-        c = IsExtraPass(d->fb) ? 2 : c;
+        if (IsExtraPass(d->fb)) {
+            c = 2;
+        } else {
+            c = c;
+        }
     }
     unknown_18 = c;
     if (b) {

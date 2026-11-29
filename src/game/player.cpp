@@ -2159,7 +2159,6 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     int Zamors[3];
     int i;
     int Ones;
-    unsigned int Rest;
     unsigned int n;
 
     i = 0;
@@ -2172,19 +2171,20 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     Zamors[2] = 0;
     Zamors[1] = 0;
     Impulse.y = DropImpulseScale * Mtx.m[2][1];
-    Impulse.z = DropImpulseScale * Mtx.m[2][2];
+    Impulse.z = Mtx.m[2][2] * DropImpulseScale;
     Ones = 15;
     if (ZamorQuantity <= 15) {
         Ones = ZamorQuantity;
     }
+    unsigned int Rest;
     Rest = ZamorQuantity - Ones;
     if ((int)Rest >= 100) {
         n = Rest / 100;
-        Rest -= n * 100;
+        Rest -= 100 * n;
         do {
             i++;
             n--;
-        } while (n != 0);
+        } while (0 != n);
         Zamors[2] = i;
     }
     if ((int)Rest >= 10) {
@@ -2198,16 +2198,16 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     memset(&Init, 0, sizeof(Init));
     Init.NumRandomLego = Quantity;
     Init.Mtx = (VuMtx *)&TerrMtx();
-    Init.RadiusYScale = Target.RadiusYScale;
     Init.BaseImpulse = &Impulse;
+    Init.RadiusYScale = Target.RadiusYScale;
     Init.InstantCollect = 0;
     Init.ImpScaleXZMin = 0.3f;
     Init.ImpScaleXZMax = 0.5f;
     Init.ImpScaleYMin = 3.0f;
     Init.ImpScaleYMax = 3.0f;
-    Init.NumZamorSpheres[1] = Zamors[1];
     Init.NumZamorSpheres[2] = Zamors[2];
-    Init.BaseTime = TimeTakesToDie * 0.8f;
+    Init.NumZamorSpheres[1] = Zamors[1];
+    Init.BaseTime = 0.8f * TimeTakesToDie;
     Init.NumZamorSpheres[0] = Ones + Rest;
     Init.Radius = Target.Radius;
     ThePickupManager->GenerateDynamicEllipse(&Init);

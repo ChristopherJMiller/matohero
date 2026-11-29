@@ -1950,7 +1950,7 @@ void MenuUpdateCardWarning(MENU *menu) {
         }
         if (MenuCardWarningState == 3) {
             BackupMenu();
-        } else if (MenuCardWarningState != menu->old) {
+        } else if (menu->old != MenuCardWarningState) {
             menu->item_time = 0.0f;
         }
     } else {

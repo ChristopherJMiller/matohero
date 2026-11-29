@@ -956,9 +956,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (cr->room_id == -1 || Game.PortalRoomList[cr->room_id] != 0) {
                 goto check_resume;
             } else if (cinfo != NULL) {
-                if (cinfo->RoomId != -1 && Game.PortalRoomList[cinfo->RoomId] == 0) {
-                    clipremove = 1;
-                } else {
+                if (!(cinfo->RoomId != -1 && Game.PortalRoomList[cinfo->RoomId] == 0)) {
                 check_resume:
                     float resumeRange = 0.0f;
                     if (aicreat != NULL && aicreat->set > 0) {
@@ -967,6 +965,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                     if (d2 > cr->cdata->SUSPENDDIST2SQR && d2 > resumeRange * resumeRange) {
                         clipremove = 1;
                     }
+                } else {
+                    clipremove = 1;
                 }
             } else {
                 clipremove = 1;
@@ -979,21 +979,17 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         }
         if ((cr->Set > 0 && !SetIsActive(this, cr->Set)) || remove) {
             if (cinfo != NULL) {
-                if (clipremove && cr->ApiDead == 0) {
-                    cinfo->Suspended = 1;
-                    cinfo->Health = (short)cr->Health;
-                    cinfo->Dead = 0;
-                    cinfo->NextCheckTime = (NuRandFloat() + 1.0f) * NextCheckHalf + Game.LevelTime;
-                } else {
+                if (!(clipremove && cr->ApiDead == 0)) {
                     int max;
                     if (aicreat->max_n_respawns == -1) {
                         max = cr->ai_n_times_spawned + 1;
                     } else {
                         float a = (float)Game.difficulty * 0.11111111f;
-                        max = (int)((1.0f - a) * aicreat->min_n_respawns + aicreat->max_n_respawns * a);
+                        max = (int)((1.0f - a) * aicreat->min_n_respawns + a * aicreat->max_n_respawns);
                     }
                     if (cr->ai_n_times_spawned < max) {
-                        float u = 1.0f - ((float)Game.difficulty - 1.0f) * 0.11111111f;
+                        float u;
+                        u = 1.0f - ((float)Game.difficulty - 1.0f) * 0.11111111f;
                         cinfo->Dead = 0;
                         cinfo->NextCheckTime = u * aicreat->max_t_respawn + (1.0f - u) * aicreat->min_t_respawn + Game.LevelTime;
                     } else {
@@ -1002,6 +998,11 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                     }
                     cinfo->NumRespawn = (short)cr->ai_n_times_spawned;
                     cinfo->Suspended = 0;
+                } else {
+                    cinfo->Suspended = 1;
+                    cinfo->Health = (short)cr->Health;
+                    cinfo->Dead = 0;
+                    cinfo->NextCheckTime = (NuRandFloat() + 1.0f) * NextCheckHalf + Game.LevelTime;
                 }
                 cinfo->cr = NULL;
             }
@@ -1031,8 +1032,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 add = 0;
             } else {
             distance_check:
-                VuVec vPos2;
-                vPos2 = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+                VuVec vPos2 = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
                 float d2 = VuVecDistSqr(&vPos2, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
                 float resume;
                 if (aicreat->set != 0 && SetResumeRange(this, aicreat->set) > 0.0f) {
@@ -1040,7 +1040,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 } else {
                     resume = CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
                 }
-                if (resume < d2) {
+                if (d2 > resume) {
                     add = 0;
                 } else if (aicreat->set != 0) {
                     if (SetIsActive(this, aicreat->set)) {
@@ -1108,8 +1108,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             cinfo->cr = cr;
             cr->ApiFlags &= ~0x1000;
             *(unsigned int *)((char *)cr + 0x70) |= 0x400;
-            cr->AiIndex = (unsigned char)spawnlist.entries[i].ix;
             cr->ai_area = aicreat->area;
+            cr->AiIndex = (unsigned char)spawnlist.entries[i].ix;
             cr->ai_locator = aicreat->locator;
             cr->ai_respawn_locator = aicreat->respawn_locator;
             cr->ai_n_times_spawned = cinfo->NumRespawn;

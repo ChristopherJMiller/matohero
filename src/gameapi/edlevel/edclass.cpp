@@ -131,10 +131,10 @@ int ClassEditor::FindNearbyObject(VuVec &Origin, ClassObject &ObjectHndl, ClassO
     int i;
     int objNum;
     float Radius;
-    void *nearObjects[5];
     float fMagSqr;
+    void *nearObjects[5];
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; 5 > i; i++) {
         NearestClass[i] = 0;
         nearObjects[i] = 0;
     }
@@ -177,8 +177,8 @@ int ClassEditor::FindNearbyObject(VuVec &Origin, ClassObject &ObjectHndl, ClassO
             break;
         }
     }
-    ObjectHndl.Class = NearestClass[0];
     ObjectHndl.Object = nearObjects[0];
+    ObjectHndl.Class = NearestClass[0];
     return 1;
 }
 

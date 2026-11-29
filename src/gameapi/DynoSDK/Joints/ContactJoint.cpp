@@ -39,17 +39,17 @@ void ContactJoint::Update(VuVec &P, VuVec &N, float Depth) {
 
 // FUNCTION: BIONICLE 0x5b4120
 int ContactJoint::AddConstraints(Constraint *C) {
+    VuVec Pt;
+    Pt = Point;
     float Depth = Point.w;
-    VuVec Pt = Point;
-    VuVec P2 = Normal * Depth + Pt;
+    VuVec P2 = Pt + Normal * Depth;
     VuVec RA;
-    VuVec R;
-    R = P2;
-    VuVec RB;
+    VuVec R = P2;
     if (BodyA) {
         R = Pt - BodyA->WorldCom;
         RA = R;
     }
+    VuVec RB;
     if (BodyB) {
         R = P2 - BodyB->WorldCom;
         RB = R;
@@ -65,7 +65,7 @@ int ContactJoint::AddConstraints(Constraint *C) {
     C[0].J2l = -Normal;
     NuVecCross((NUVEC *)&C[0].J1a, (NUVEC *)&Normal, (NUVEC *)&RA);
     NuVecCross((NUVEC *)&C[0].J2a, (NUVEC *)&RB, (NUVEC *)&Normal);
-    C[0].c = Slop * 0.5f;
+    C[0].c = 0.5f * Slop;
     C[0].friction() = Normal.w;
     C[0].lo() = 0.0f;
     C[0].hi() = FLT_MAX;
