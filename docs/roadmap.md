@@ -183,7 +183,12 @@ lever.
    `GenBezierPoints`, `CreateShape`, `SupportPoint` raised. The untouched src/game pool at 5-60% is
    used up; ~14 engine functions remain. Variant search: batch 4 (75-85%) gave 8 gains in its
    first 41 (`NuDatFileRead` 85% to 96%); batch 3 (85-99.9%) none in its first 45: the near band
-   is saturated for the search as well; batch 5 (60-75%, 193) started.
+   is saturated for the search as well; batch 5 (60-75%, 193) started. Sixth engine batch:
+   **`EndPointList::AddInterval` and `NuHGobjEvalDwa2` exact**, `DynoScene::UpdateIslands` 24% to
+   99% effective (cursor locals over the lists), `GetInertiaTensor` 32% to 79%, `NuGHGFixupGobj`
+   42% to 76%, `TimeOfImpact` 55% to 67%; `Platform::Platform` unchanged (the inlined pool `new`
+   keeps its result in ecx where the original uses eax: the `Memory::Alloc` shape, as
+   `CreateBox`/`CreateSphere`).
 7. **Not worth hand time:** polishing 95-98% functions whose residue is a kind listed in item
    8 or in docs/matching.md's "can't be steered" rules.
 

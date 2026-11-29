@@ -260,6 +260,17 @@ exact; `tools/permute.py` automates some of them.
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
   ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+- **An index the original keeps in a register across uses is incremented once and reused
+  (`MaxIndex++; .. i <= MaxIndex; j = MaxIndex + 1`), not recomputed as `MaxIndex + 1`,
+  `MaxIndex + 2`** (`EndPointList::AddInterval` to exact). **A loop over a list local uses a
+  separate cursor (`A = Agents; while (A) { NextA = A->Next; ..; A = NextA; }`)** (`UpdateIslands`
+  24% to 99%). **A pointer local held across calls takes a callee-saved register; writing the
+  indexing out at each use lets the compiler spill the CSE'd pointer as the original does**
+  (`CompoundGeom::GetInertiaTensor` 32% to 79%). **A `float val` assigned in both arms and stored
+  once after the if/else shares the store; per-arm stores duplicate it** (`NuHGobjEvalDwa2`).
+  **`v = -v` through the inlined `operator-()` leaves an extra temporary; `v = VuVec(-v.x, -v.y,
+  -v.z)` removes them** (`GjkConvex::TimeOfImpact` +12). **Scope a scripted text replacement to
+  the function's slice of the file** (a worker's replace hit another function).
 - **Locals live across a call are assigned before it in source order to get callee-saved
   registers** (`FindNearestBreak` 16% to 65%: `before = start; after = start;` before
   `NuStrLen`). **A lerp the original strength-reduces into separate accumulators is written
