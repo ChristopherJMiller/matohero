@@ -153,7 +153,7 @@ typedef struct nughgbufpc_s {
 /* Makes the object's Direct3D textures from the file's texture block and points its
  * materials at them. Name ours. */
 // FUNCTION: BIONICLE 0x545260
-void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr) {
+void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end) {
     int *hdr;
     NUGHGTEXPC *tex;
     char *data;
@@ -246,7 +246,7 @@ typedef struct nughgbufobj_s {
 
 /* Makes the object's vertex and index buffers from the file's buffer block. Name ours. */
 // FUNCTION: BIONICLE 0x545550
-void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr) {
+void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end) {
     int *hdr;
     NUGHGBUFPC *vbdesc;
     NUGHGBUFPC *ibdesc;
@@ -631,8 +631,8 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     }
     tex.s32 = (int *)(*(int *)(f[0xc / 4] + base) + base);
     buf.s32 = (int *)(*(int *)(f[0xc / 4] + base + 4) + base);
-    NuGHGCreateTextures(hgo, &tex);
-    NuGHGCreateBuffers(hgo, &buf);
+    NuGHGCreateTextures(hgo, &tex, ptr, end);
+    NuGHGCreateBuffers(hgo, &buf, ptr, end);
     NuGHGBindLayers(hgo);
     if (f[4 / 4] >= nughg_version + 1 && f[0x90 / 4] != 0) {
         hgo->display_scene_pc = (void *)(base + f[0x90 / 4]);

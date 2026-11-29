@@ -3946,49 +3946,50 @@ static void edrtlDrawCursor(void) {
  * direction of a spot or directional light and a box round the selected one. */
 // FUNCTION: BIONICLE 0x4f2620
 static void edrtlDrawLight(int n) {
-    RTL *rtl;
     unsigned int col;
-    NUVEC p;
-    NUVEC v;
+    NUVTX_TC1 p[2];
 
-    rtl = &curr_set->rtls[n];
-    col = (((((char)0x80 << 8) | ((int)(rtl->hicol.b * 255.0f) & 0xff)) << 8 | ((int)(rtl->hicol.g * 255.0f) & 0xff)) << 8)
-          | ((int)(rtl->hicol.r * 255.0f) & 0xff);
-    switch (rtl->type) {
+    col = (((((char)0x80 << 8) | ((int)(curr_set->rtls[n].hicol.b * 255.0f) & 0xff)) << 8 | ((int)(curr_set->rtls[n].hicol.g * 255.0f) & 0xff)) << 8)
+          | ((int)(curr_set->rtls[n].hicol.r * 255.0f) & 0xff);
+    switch (curr_set->rtls[n].type) {
     case 1:
     case 2:
     case 3:
     case 6:
     case 7:
     case 8:
-        RndrOSphere(&rtl->pos, rtl->r, col, numsegs, mtls[rtl_zoff != 0]);
+        RndrOSphere(&curr_set->rtls[n].pos, curr_set->rtls[n].r, col, numsegs, mtls[rtl_zoff != 0]);
         break;
     case 4:
-        p = rtl->pos;
-        NuVecScale(&v, &rtl->dir, rtl->fr);
-        NuVecSub(&v, &p, &v);
-        EDLINE(p.x, p.y, p.z, v.x, v.y, v.z, col);
-        RndrOSphere(&rtl->pos, rtl->r, col, numsegs, mtls[rtl_zoff != 0]);
+        p[0].pnt = curr_set->rtls[n].pos;
+        p[0].diffuse = col;
+        p[1].diffuse = col;
+        NuVecScale(&p[1].pnt, &curr_set->rtls[n].dir, curr_set->rtls[n].fr);
+        NuVecSub(&p[1].pnt, &p[0].pnt, &p[1].pnt);
+        EDLINE(p[0].pnt.x, p[0].pnt.y, p[0].pnt.z, p[1].pnt.x, p[1].pnt.y, p[1].pnt.z, p[0].diffuse);
+        RndrOSphere(&curr_set->rtls[n].pos, curr_set->rtls[n].r, col, numsegs, mtls[rtl_zoff != 0]);
         break;
     case 5:
-        p = rtl->pos;
-        NuVecScale(&v, &rtl->dir, 2.0f);
-        NuVecMtxRotate(&v, &v, &global_camera.mtx);
-        NuVecSub(&v, &p, &v);
-        EDLINE(p.x, p.y, p.z, v.x, v.y, v.z, col);
-        RndrOSphere(&rtl->pos, 2.0f, col, numsegs, mtls[rtl_zoff != 0]);
-        if (rtl == curr_rtl) {
-            RndrOSquare(&rtl->pos, 2.0f, 0xffffffff, mtls[rtl_zoff != 0]);
+        p[0].pnt = curr_set->rtls[n].pos;
+        p[0].diffuse = col;
+        p[1].diffuse = col;
+        NuVecScale(&p[1].pnt, &curr_set->rtls[n].dir, 2.0f);
+        NuVecMtxRotate(&p[1].pnt, &p[1].pnt, &global_camera.mtx);
+        NuVecSub(&p[1].pnt, &p[0].pnt, &p[1].pnt);
+        EDLINE(p[0].pnt.x, p[0].pnt.y, p[0].pnt.z, p[1].pnt.x, p[1].pnt.y, p[1].pnt.z, p[0].diffuse);
+        RndrOSphere(&curr_set->rtls[n].pos, 2.0f, col, numsegs, mtls[rtl_zoff != 0]);
+        if (&curr_set->rtls[n] == curr_rtl) {
+            RndrOSquare(&curr_set->rtls[n].pos, 2.0f, 0xffffffff, mtls[rtl_zoff != 0]);
         }
         return;
     default:
         return;
     }
-    if (rtl->r < rtl->fr) {
-        RndrOSphere(&rtl->pos, rtl->fr, col, numsegs, mtls[rtl_zoff != 0]);
+    if (curr_set->rtls[n].r < curr_set->rtls[n].fr) {
+        RndrOSphere(&curr_set->rtls[n].pos, curr_set->rtls[n].fr, col, numsegs, mtls[rtl_zoff != 0]);
     }
-    if (rtl == curr_rtl) {
-        RndrOSquare(&rtl->pos, rtl->fr, 0xffffffff, mtls[rtl_zoff != 0]);
+    if (&curr_set->rtls[n] == curr_rtl) {
+        RndrOSquare(&curr_set->rtls[n].pos, curr_set->rtls[n].fr, 0xffffffff, mtls[rtl_zoff != 0]);
     }
 }
 
