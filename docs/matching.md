@@ -5,6 +5,11 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **In a min/max update, `if (!(max > d))` and `if (!(min < d))` compile to `je` and `test ah, 5;
+  jnp`; `max <= d` and `min >= d` give `jp` and `test ah, 1; jne`.** The two forms differ only
+  for NaN, and the original's flag test shows which one it used
+  (`ConvexMesh::Initialise`, 64% to 72%, 2026-11-29).
+
 - **MSVC 7.1 picks a float sum's grouping itself, so check the grouping in the compiled
   code, not the source.**
   - **Alone, every source form compiles the same.** With the project's flags,
@@ -2387,6 +2392,13 @@ exact; `tools/permute.py` automates some of them.
   callers' code changed (`d3dGetDevice`: `NuFmvClose` 92%, `NuTexLoadDDS` and others).
 
 ## Integers and control flow
+
+- **Two one-bit fields of different widths compared as `movzx dx, dl; xor edx, ebx; test dx,
+  dx`** is `(unsigned short)((unsigned short)a ^ b)`, the same result as `a != b` for 0/1 values
+  (`LevelManager::ProcessNoRadarSplines`, 78.8% to exact, 2026-11-29).
+- **`x ? 1 : 0` as a call argument compiles to `neg`/`sbb` here.** None of six forms gave the
+  original's branchy `push 1`/`push 0` (`LevelManager::FindPuzzles`). One form, an `int closed`
+  local, made the function disappear from the report.
 
 - `dec edi; test edi, edi; jle` is `if (--n <= 0)`; `n < 1` gives `cmp edi, 1; jl`
   (`NuStrNCpy`).
