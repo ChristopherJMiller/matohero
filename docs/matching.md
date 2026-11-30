@@ -2996,6 +2996,25 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Frame leads in DynoSDK and LOS code (hand-g26/g27, 2026-11-30):**
+  - The BoxSphere lever (out-of-line `VuVec::operator*` through a member pointer) is not
+    general. Check the operand order in the original's multiply. Scalar first (`fld s;
+    fmul [vec]`) is `{ VuVec t = ScaleFwd(s, row); D -= t; }` with a named temporary per arm.
+    `GetManifoldBoxEllipse` went from 42% to 81% this way (frame exact); the member-pointer
+    form dropped it to 23%.
+  - A vector copied whole and then one field set (`VuVec S = Ellipse->Position(); S.y = ...;`)
+    is not the four fields built one by one.
+  - Constructor arguments the original computes before the inlined pooled `new` are named
+    locals before the `new` (`CreateShape` 56.7% to 66.0%).
+  - A frame-0x10 on a LOS function was a missing inlined subtraction temporary: a
+    `static __forceinline VuVec SubOffsY(a, b, off)` result, then a copy, with the first
+    operand as an explicit local copy (`ProcessCreatureLOS` 43.9% to 66.3%, frame exact).
+  - A VuVec can't be passed by value to an inline helper (C2719, `align(16)`); use a named
+    local copy.
+  - An "args" hit on `push 0` against our `push edi` is the zero-register hoist
+    (`charvfxFixup`/`charsfxFixup`). An extra saved register can shift an 8-aligned local and
+    change the frame size without any missing local.
+
 - **Type and setcc signals (hand-g24, 2026-11-30):**
   - An `unsigned char` field compared `!= 0xff` and passed on gives `cmp al, 0xff; movzx`. A
     `(char)` cast gives `movsx` and passes a different value for 0x80-0xfe (a logic fix in
