@@ -4076,9 +4076,10 @@ void GUIMaker::Render() {
         }
         m_TextBufferFree = 0;
         NuRndrPushCoordMode(gui_coord_mode_607bb0);
-        if (gui_widescreen_607bbc >= 0) {
-            m_Widescreen = gui_widescreen_607bbc;
-            m_WideMultiplier = m_Widescreen != 0 ? 0.75f : 1.0f;
+        int ws = gui_widescreen_607bbc;
+        if (ws >= 0) {
+            m_Widescreen = ws;
+            m_WideMultiplier = ws != 0 ? 0.75f : 1.0f;
         }
         wide_x = gui_wide_x_6a7b70;
         physicalDisplay.y = gui_wide_y_6a7b74;

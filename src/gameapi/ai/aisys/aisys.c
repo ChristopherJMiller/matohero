@@ -2178,6 +2178,8 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
     int dir;
     AIPATHNODE *tonode;
     AIPATHNODE *n2;
+    AIPATHNODE *na;
+    AIPATHNODE *nb;
     NUVEC dp;
     NUVEC offset;
     NUVEC pivot;
@@ -2226,7 +2228,7 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
     NuVecRotateY(&dp, &offset, row->roty);
     NuVecAdd(&pivot, &dp, &row->p);
     if (!row->turning) {
-        if (row->nextcnx == row->pathinfo.cnx) {
+        if (row->pathinfo.cnx == row->nextcnx) {
             n2 = &row->pathinfo.path->nodes[row->pathinfo.cnx->ix[row->pathinfo.dir == 0]];
             distsq = NuVecXZDistSqr(&row->p, &n2->p, &dp);
             if (distsq < n2->r2) {
@@ -2234,7 +2236,9 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
                 return 1;
             }
         } else {
-            distsq = NuInfiniteLineToPointDistSqr(&row->pathinfo.path->nodes[row->nextcnx->ix[0]].p, &row->pathinfo.path->nodes[row->nextcnx->ix[1]].p, &pivot);
+            na = &row->pathinfo.path->nodes[row->nextcnx->ix[0]];
+            nb = &row->pathinfo.path->nodes[row->nextcnx->ix[1]];
+            distsq = NuInfiniteLineToPointDistSqr(&na->p, &nb->p, &pivot);
             gr = group->r;
             if (distsq <= gr * gr) {
                 row->turning = 1;
@@ -2253,8 +2257,8 @@ static int RowMoveWander(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT *
             angdiff = -group->rotspeed;
         } else {
             row->turning = 0;
-            row->pathinfo.dir = row->nextdir;
             row->pathinfo.cnx = row->nextcnx;
+            row->pathinfo.dir = row->nextdir;
             row->nextcnx = NULL;
         }
         row->roty = NuAngAdd(angdiff, row->roty);

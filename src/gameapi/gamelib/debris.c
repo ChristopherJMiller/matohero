@@ -1686,8 +1686,7 @@ void DebrisProcessControlChunks(int index) {
                     }
                 }
             }
-            freechunkcontrols[--freechunkcontrolsptr] = current_control;
-            current_control->chunk.pointer = NULL;
+            goto free_control;
         } else if (i == DEBRIS_CHUNK_CONTROL_DO_BOUNCEXZ) {
             float olddx;
             float newdx;
@@ -1712,6 +1711,7 @@ void DebrisProcessControlChunks(int index) {
             newdz = newdz * current_control->fvariable;
             deb->x = deb->x - (newdx - olddx);
             deb->z = deb->z - (newdz - olddz);
+        free_control:
             freechunkcontrols[--freechunkcontrolsptr] = current_control;
             current_control->chunk.pointer = NULL;
         } else if (i == DEBRIS_CHUNK_CONTROL_RETURN_TO_STACK) {
