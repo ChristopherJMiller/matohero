@@ -1985,7 +1985,8 @@ int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End) {
         CutSceneManager::WeaponCutInfo = NULL;
         return 0;
     }
-    MemoryBuffer Mem(Buffer, &End);
+    MemoryBuffer Mem;
+    Mem.Initialise(Buffer, &End);
     CutSceneManager::WeaponCutInfo = CreateCutInfo(Mem);
     return (int)CutSceneManager::WeaponCutInfo;
 }

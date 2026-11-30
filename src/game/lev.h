@@ -23,6 +23,14 @@ struct MemoryBuffer {
     int Remaining;
 
     MemoryBuffer(VARIPTR *Ptr, VARIPTR *End) {
+        Remaining = End->intaddr - Ptr->intaddr;
+        MemPtr = Ptr;
+        MemEnd = End;
+        Allocated = 0;
+    }
+    /* The PS2 prototype also has a default constructor and Initialise(). */
+    MemoryBuffer() {}
+    void Initialise(VARIPTR *Ptr, VARIPTR *End) {
         MemPtr = Ptr;
         MemEnd = End;
         Allocated = 0;
