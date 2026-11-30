@@ -2409,6 +2409,17 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **Several early-return arms ending in the same constant store (`x = 1; return;`) let MSVC
+  cache the constant in a register (`mov ecx, 1`).** One if/else-if chain with a single shared
+  `x = 1; return;` tail removes it (`FPSPlayer::ProcessContextMovement`, 87.1% to 90.2%,
+  2026-11-29).
+- **`mov ecx, [p]; mov [loopvar], ecx` after a pointer's first use means a second pointer
+  local:** `pLoop = pMtl;` for the loop, not the first pointer reused
+  (`EffectsManager::InitEffectMtls`, 90.9% to 92.3%).
+- **A nested `else if (ctx == 2 && ...)` inside `if (ctx == 2)` gets its repeated compare folded
+  away.** Where the original keeps a second `cmp ecx, 2` and a `jmp` over it, it isn't nested
+  that way (`UnlockRoomStuff::Process`, unsolved).
+
 - **One call per branch arm when the original has per-arm pushes and one shared `call`.**
   The compiler cross-jumps the calls into the original's shape. A merged local or
   `f(a ? b : c, x)` doesn't (`NuRndrQueueGobj`, 90.8% to exact, 2026-11-29;
