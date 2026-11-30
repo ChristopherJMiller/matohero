@@ -1507,8 +1507,6 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
     int Ret;
     int i;
     int type;
-    VuVec adjusted_pos;
-    int key;
     VuVec Rel;
     VuVec Dir;
     float s;
@@ -1521,7 +1519,9 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
             GoldCanistersGot[i] = Getting[i];
             type = LookupDebrisEffectPage("spblastgold", 0);
             if (type >= 0 && pos != NULL) {
-                adjusted_pos = *pos;
+                VuVec adjusted_pos;
+                int key;
+                *(VuVecData *)&adjusted_pos = *(VuVecData *)pos;
                 adjusted_pos.z = adjusted_pos.z - 0.1f;
                 adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
                 adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
@@ -1530,10 +1530,12 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
             }
             type = LookupDebrisEffectPage("spblastall", 0);
             if (type >= 0 && pos != NULL) {
-                adjusted_pos = *pos;
+                VuVec adjusted_pos;
+                int key;
+                *(VuVecData *)&adjusted_pos = *(VuVecData *)pos;
                 adjusted_pos.z = adjusted_pos.z - 0.1f;
-                adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
-                adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
+                adjusted_pos.x *= status_debris_fudge;
+                adjusted_pos.y *= status_debris_fudge;
                 key = -1;
                 AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
             }

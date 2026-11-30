@@ -2281,9 +2281,11 @@ void FPSPlayer::OnDeath() {
         DeathTime = 0.01f;
     }
     DropLegoPickups(CollectedLost, ZamorsLost);
-    ClrAnmMasks[CurrentCharacterSlot].active = -1;
-    ClrAnmMasks[CurrentCharacterSlot].timer = 0.0f;
-    if (LostMask == 0) {
+    int slot = CurrentCharacterSlot;
+    int Full = LostMask == 0;
+    ClrAnmMasks[slot].active = -1;
+    ClrAnmMasks[slot].timer = 0.0f;
+    if (Full != 0) {
         Dead = 1;
         RespawnFullDeath = 1;
         TerrChar()->Active = 0;
@@ -2322,7 +2324,7 @@ void FPSPlayer::OnDeath() {
         }
     }
     if (TheDownloadManager != 0) {
-        TheDownloadManager->Toy.DieExplode(CurrentCharacterSlot, LostMask == 0);
+        TheDownloadManager->Toy.DieExplode(CurrentCharacterSlot, Full);
     }
     CurrentDeathSlot = CurrentCharacterSlot;
 }

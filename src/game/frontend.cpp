@@ -1797,7 +1797,7 @@ int CShopRoom::GetHintTextCost() {
         }
         if (TheProfile.GoodieLocks[0][PendingSelection[0]] != 0) {
             if (!((Confirm->active && Confirm->animdir < 0.0f) || (UpgradeConfirm->active && UpgradeConfirm->animdir < 0.0f))) {
-                return 0;
+                goto zero;
             }
         }
         ConfirmPrice = (int)((float)BoxText[PendingSelection[0]].Lego * mult);
@@ -1812,6 +1812,7 @@ int CShopRoom::GetHintTextCost() {
             return ConfirmPrice;
         }
     }
+zero:
     return 0;
 }
 

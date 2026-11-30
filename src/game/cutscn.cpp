@@ -1475,7 +1475,6 @@ bool CutSceneManager::LoadVFXCutscene(char *cutName) {
     char cutpath[256];
     char scene[256];
     char character[256];
-    CutInfo *info;
 
     if (cutName == NULL) {
         return false;
@@ -1500,12 +1499,11 @@ bool CutSceneManager::LoadVFXCutscene(char *cutName) {
         }
         if (TempBuffPtr != NULL && WeaponCutInfo != NULL) {
             theCutSceneManager->AddCutsceneInfo(WeaponCutInfo, CutsceneArrayData[id].CutRef, cutpath, scene, character, TempBuffPtr, TempBuffEnd);
-            info = WeaponCutInfo;
+            theCutSceneManager->LoadFunc(WeaponCutInfo, 1, NULL);
         } else {
             theCutSceneManager->AddCutsceneInfo(LevelCutInfo, CutsceneArrayData[id].CutRef, cutpath, scene, character, NULL, NULL);
-            info = LevelCutInfo;
+            theCutSceneManager->LoadFunc(LevelCutInfo, 1, NULL);
         }
-        LoadFunc(info, 1, NULL);
     }
     return true;
 }
