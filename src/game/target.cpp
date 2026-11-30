@@ -1347,11 +1347,13 @@ void TargetManager::Render(int Flags) {
                 RadiusX = Target->Radius;
                 RadiusY = Target->RadiusYScale;
                 if (Target->Min != NULL) {
-                    VuVec t = *Target->Min;
+                    VuVec t;
+                    t = *Target->Min;
                     TargetMin = t;
                 }
                 if (Target->Max != NULL) {
-                    VuVec t = *Target->Max;
+                    VuVec t;
+                    t = *Target->Max;
                     TargetMax = t;
                 }
             }
@@ -1395,8 +1397,10 @@ void TargetManager::Render(int Flags) {
                     NuQFntSetScale(NULL, 2.0f, 2.0f);
                     NuQFntSetColour(NULL, col);
                     GenerateTargetScreenCoordsFromLoc((VuVec *)&Target->Mtx->m[3][0], &DAT_00652cbc->CameraMtx, &x, &y);
-                    x = x * 0.0015625f + x * 0.0015625f - 1.0f;
-                    y = -(y * 0.0020833334f + y * 0.0020833334f - 1.0f);
+                    x = x * 0.0015625f;
+                    x = x + x - 1.0f;
+                    y = y * 0.0020833334f;
+                    y = -(y + y - 1.0f);
                     NuQFntMove(NULL, x, y, 0.0f);
                     NuQFntPrintU(NULL, Text);
                     NuQFntSetScale(NULL, 1.0f, 1.0f);

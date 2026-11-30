@@ -3769,6 +3769,7 @@ static float preseek_timeout;
 
 // FUNCTION: BIONICLE 0x440220
 GAMEACT(PlayCutscene) {
+    instNUGCUTSCENE *icut;
     int stop;
     float rate;
     int i;
@@ -3777,7 +3778,6 @@ GAMEACT(PlayCutscene) {
     char *sfxname;
     unsigned char &iFlags = processor->action_data2;
     int dummycut;
-    instNUGCUTSCENE *icut;
     float &levelend = processor->action_data4;
     int cut_none;
 
@@ -3811,7 +3811,8 @@ GAMEACT(PlayCutscene) {
                             }
                         }
                     } else if ((c = NuStrIStr(params[i], "rate")) != NULL) {
-                        rate = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("rate"));
+                        c += NuStrLen("rate") + 1;
+                        rate = AIParamToFloatEx(ai, &ai->processor, c);
                     }
                     // STRING: BIONICLE 0x5cbfc0
                     else if (NuStrIStr(params[i], "looped") != NULL ||
@@ -3837,8 +3838,7 @@ GAMEACT(PlayCutscene) {
                     }
                     // STRING: BIONICLE 0x5cbf84
                     else if ((c = NuStrIStr(params[i], "sfx")) != NULL) {
-                        c += NuStrLen("sfx");
-                        sfxname = c + 1;
+                        sfxname = c + NuStrLen("sfx") + 1;
                     }
                     // STRING: BIONICLE 0x5cbf7c
                     else if (NuStrIStr(params[i], "stop") != NULL) {
