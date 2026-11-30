@@ -2378,9 +2378,9 @@ static __forceinline VuVec PosCopy(const VuVec &p) {
 
 // FUNCTION: BIONICLE 0x46ec60
 void DayNightStuff::Process() {
+    int NextSection;
     VuVec Vec;
     int Section;
-    int NextSection;
     float avgBurn;
     int j;
     int i;
@@ -2408,9 +2408,10 @@ void DayNightStuff::Process() {
                 LEV->TintSplines[i].Alphas[0] = 1.0f;
             }
         }
+        i = 0;
         avgBurn = 0.0f;
-        for (i = 0; i < 10; i++) {
-            if (LEV->TintSplines[i].Name == NULL) {
+        while (i < 10) {
+            if (NULL == LEV->TintSplines[i].Name) {
                 break;
             }
             if (GF(0x56) != 0) {
@@ -2434,7 +2435,7 @@ void DayNightStuff::Process() {
                 avgBurn += (1.0f - Transition) * LEV->TintSplines[0].TintColour[j]->Burn * LEV->TintSplines[0].Alphas[j]; \
             } \
         } else if (LEV->TintSplines[i].TintColour[j] != NULL) { \
-            avgBurn += LEV->TintSplines[i].TintColour[j]->Burn * Transition * LEV->TintSplines[i].Alphas[j]; \
+            avgBurn += Transition * LEV->TintSplines[i].TintColour[j]->Burn * LEV->TintSplines[i].Alphas[j]; \
         } \
     }
             do {
@@ -2456,6 +2457,7 @@ void DayNightStuff::Process() {
                 TINT_BURN(3)
             } while (0);
 #undef TINT_BURN
+            i++;
         }
         if (LEV->TintSplines[0].Name != NULL) {
             Game.BurnoutIntensity = avgBurn;
@@ -2463,8 +2465,10 @@ void DayNightStuff::Process() {
         if (StateTimers[State] != -1.0f && ProcessTimer(StateTimers[State]) != 0) {
             State = (State + 1) & 7;
             if (State == 0) {
-                for (i = 0; i < 8; i++) {
+                i = 0;
+                while (i < 8) {
                     StateTimers[i] = LEV->DayTransitions[i];
+                    i++;
                 }
             }
         }
@@ -5073,14 +5077,14 @@ void LevelManager::ProcessPointsOfInterest() {
 
 // FUNCTION: BIONICLE 0x475400
 void LevelManager::RenderPuzzle() {
-    PUZZLE *puzz;
+    int k;
     PUZZLE *cpuzz;
+    PUZZLE *puzz;
     PUZZLESEGMENT *seg;
     instNUGCUTSCENE_s *Ref;
     instNUGCUTRIGID *rig;
     int i;
     int j;
-    int k;
     int CompletionId;
     NUGCUTLOCATOR *loc;
     VuMtx mtx;
@@ -5092,51 +5096,62 @@ void LevelManager::RenderPuzzle() {
     if (DAT_0064dc44 != NULL) {
         NUANIMTIME atime;
 
-        for (puzz = LEV->LevelControl.PuzzleInit; puzz != NULL && puzz != LEV->LevelControl.PuzzleRef; puzz = puzz->Next) {
-            if (puzz->LevelAccessId != 0) {
-                CompletionId = Game.LevelsAvailable->CompletionId[puzz->LevelAccessId];
-                if (TheProfile.GetLevelUnlocked(CompletionId) != 0 && TheProfile.LevelsCompleted[CompletionId] == 0 && (seg = puzz->PuzzleSegment) != NULL &&
-                    seg->BossMaskLocIx != -1 && seg->Completed == 0) {
-                    loc = &seg->ICut->cutscene->locators->locators[seg->BossMaskLocIx];
-                    if (loc != NULL && loc->anim != NULL) {
-                        NuAnimData2CalcTime(loc->anim, seg->ICut->eval_frame, &atime);
-                        NuGCutLocatorCalcMtx(loc, seg->ICut->eval_frame, (NUMTX *)&Mtx, &atime);
-                        if (DAT_0064dc44 != NULL && -1 < ((FrontEnd *)DAT_0064dc44)->MapRoom.ChosenZone) {
-                            ZoneMaskIndex = Game.LevelsAvailable->LevelSetSlot[puzz->LevelAccessId];
-                            indx = Game.LevelsAvailable->LevelTypeSlot[puzz->LevelAccessId] == 2;
-                            sp = &((FrontEnd *)DAT_0064dc44)->MapRoom.VortexMasks[ZoneMaskIndex][indx];
-                            if (indx == 0) {
-                                NuMtxPreScaleUVU0((NUMTX *)&Mtx, 3.0f);
-                            } else {
-                                NuMtxPreScaleUVU0((NUMTX *)&Mtx, 3.0f);
-                            }
-                            if (NuSpecialExistsFn(sp) != 0) {
-                                NuSpecialDrawAt(sp, (NUMTX *)&Mtx);
+        puzz = LEV->LevelControl.PuzzleInit;
+        if (puzz != NULL && puzz != LEV->LevelControl.PuzzleRef) {
+            do {
+                if (puzz->LevelAccessId != 0) {
+                    CompletionId = Game.LevelsAvailable->CompletionId[puzz->LevelAccessId];
+                    if (TheProfile.GetLevelUnlocked(CompletionId) != 0 && TheProfile.LevelsCompleted[CompletionId] == 0 && (seg = puzz->PuzzleSegment) != NULL &&
+                        seg->BossMaskLocIx != -1 && seg->Completed == 0) {
+                        loc = &seg->ICut->cutscene->locators->locators[seg->BossMaskLocIx];
+                        if (loc != NULL && loc->anim != NULL) {
+                            NuAnimData2CalcTime(loc->anim, seg->ICut->eval_frame, &atime);
+                            NuGCutLocatorCalcMtx(loc, seg->ICut->eval_frame, (NUMTX *)&Mtx, &atime);
+                            if (DAT_0064dc44 != NULL && -1 < ((FrontEnd *)DAT_0064dc44)->MapRoom.ChosenZone) {
+                                ZoneMaskIndex = Game.LevelsAvailable->LevelSetSlot[puzz->LevelAccessId];
+                                indx = Game.LevelsAvailable->LevelTypeSlot[puzz->LevelAccessId] == 2;
+                                sp = &((FrontEnd *)DAT_0064dc44)->MapRoom.VortexMasks[ZoneMaskIndex][indx];
+                                if (indx == 0) {
+                                    NuMtxPreScaleUVU0((NUMTX *)&Mtx, 3.0f);
+                                } else {
+                                    NuMtxPreScaleUVU0((NUMTX *)&Mtx, 3.0f);
+                                }
+                                if (NuSpecialExistsFn(sp) != 0) {
+                                    NuSpecialDrawAt(sp, (NUMTX *)&Mtx);
+                                }
                             }
                         }
                     }
                 }
-            }
+                puzz = puzz->Next;
+            } while (puzz != NULL && puzz != LEV->LevelControl.PuzzleRef);
         }
     }
     if (GF(0x6c) == 0) {
         VuVec trans;
 
         for (puzz = LEV->LevelControl.PuzzleRef; puzz != NULL;) {
-            if (puzz->Ref != 0) {
-                for (i = 0; i < 50; i++) {
-                    if ((puzz->RoomId < 0 || Game.PortalRoomList[puzz->RoomId] != 0) && (cpuzz = puzz->Child->child[i]) != NULL &&
-                        (cpuzz->HiddenByShootable == NULL || cpuzz->HiddenByShootable->Active == 0)) {
-                        for (seg = cpuzz->PuzzleSegment; seg != NULL; seg = seg->Next) {
-                            Ref = seg->InstCutScenes->RefCuts[0];
-                            if (seg->ICut == Ref && Ref != NULL) {
-                                rig = Ref->irigids->irigids;
-                                for (k = 0; k < seg->ICut->cutscene->rigids->nrigids; k++, rig++) {
-                                    j = 0;
-                                    while (j < 50) {
+            if (puzz->Ref == 0) {
+                puzz = puzz->Next;
+            } else {
+                for (i = 0; 50 > i; i++) {
+                    if (!((puzz->RoomId < 0 || Game.PortalRoomList[puzz->RoomId] != 0) && (cpuzz = puzz->Child->child[i]) != NULL &&
+                        (cpuzz->HiddenByShootable == NULL || 0 == cpuzz->HiddenByShootable->Active))) {
+                        continue;
+                    }
+                    seg = cpuzz->PuzzleSegment;
+                    while (seg != NULL) {
+                        Ref = seg->InstCutScenes->RefCuts[0];
+                        if (seg->ICut == Ref && Ref != NULL) {
+                            rig = Ref->irigids->irigids;
+                            k = 0;
+                            while (k < seg->ICut->cutscene->rigids->nrigids) {
+                                j = 0;
+                                if (j < 50) {
+                                    do {
                                         cpuzz = puzz->Child->child[j];
                                         if (cpuzz != NULL && (cpuzz->HiddenByShootable == NULL || cpuzz->HiddenByShootable->Active == 0 || cpuzz->HiddenByShootable == NULL) &&
-                                            cpuzz->PuzzleSegment->ICut == cpuzz->PuzzleSegment->InstCutScenes->RefCuts[0] &&
+                                            cpuzz->PuzzleSegment->InstCutScenes->RefCuts[0] == cpuzz->PuzzleSegment->ICut &&
                                             cpuzz->PuzzleSegment->bJiggying == 0) {
                                             mtx = *(VuMtx *)NuSpecialGetMtx(&rig->special);
                                             trans = puzz->Child->child[j]->Pos;
@@ -5146,14 +5161,14 @@ void LevelManager::RenderPuzzle() {
                                             NuSpecialDrawAt(&rig->special, (NUMTX *)&mtx);
                                         }
                                         j++;
-                                    }
+                                    } while (j < 50);
                                 }
+                                k++, rig++;
                             }
                         }
+                        seg = seg->Next;
                     }
                 }
-                puzz = puzz->Next;
-            } else {
                 puzz = puzz->Next;
             }
         }
@@ -5530,18 +5545,19 @@ void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 
 // FUNCTION: BIONICLE 0x4772c0
 void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
+    TARGETHOLDER *TargetH;
     SPLINEHOLDER Spline;
-    CONTEXTMOVEINIT *Init;
     CONTEXTMOVEDATA *Data;
     int MemSize;
-    TARGETHOLDER *TargetH;
     VuVec *Point;
     int i;
 
+    CONTEXTMOVEINIT *Init;
     Init = LEV->LevelControl.ContextMoveInit;
     NumContextMove = 0;
-    for (; Init != NULL; Init = Init->Next) {
+    while (Init != NULL) {
         NumContextMove++;
+        Init = Init->Next;
     }
     MemSize = NumContextMove;
     Data = (CONTEXTMOVEDATA *)((Buffer->intaddr + 15) & ~15);
@@ -5570,7 +5586,7 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
         Data->ForcedInterestPoint = -1;
         if (Data->Bounds != NULL && Init->PointName != NULL) {
             Data->Type = 2;
-            if (NULL == Data->PointSpline) {
+            if (Data->PointSpline == NULL) {
                 Data->InitialActive = 0;
             } else {
                 Data->InitialActive = Init->InitActive;
@@ -5587,15 +5603,16 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 }
             }
         }
-        if (Data->InterestSpline != NULL) {
+        if (NULL != Data->InterestSpline) {
             Point = Data->InterestSpline->Points;
             Data->NumTargets = Data->InterestSpline->NumPoints - 1;
             TargetH = (TARGETHOLDER *)((Buffer->intaddr + 15) & ~15);
-            Data->TargetHolder = TargetH;
             MemSize = Data->NumTargets * sizeof(TARGETHOLDER);
+            Data->TargetHolder = TargetH;
             Buffer->intaddr = ((Buffer->intaddr + 15) & ~15) + MemSize;
             memset(Data->TargetHolder, 0, MemSize);
-            for (i = 0; i < Data->NumTargets; i++) {
+            i = 0;
+            while (i < Data->NumTargets) {
                 Point++;
                 TargetH->Radius = 1.0f;
                 TargetH->RadiusSqr = 1.0f;
@@ -5608,8 +5625,8 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 TargetH->Pickup = 1;
                 TargetH->ContextInterest = 1;
                 TargetH->DamageFn = NULL;
-                TargetH->DamageFnDataParent = NULL;
                 TargetH->Min.x = Point->x - v111.x;
+                TargetH->DamageFnDataParent = NULL;
                 TargetH->Min.y = Point->y - v111.y;
                 TargetH->pMin = &TargetH->Min;
                 TargetH->Min.z = Point->z - v111.z;
@@ -5619,6 +5636,7 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 Copy4((VuVec *)&TargetH->Mtx0.m[3][0], Point);
                 TargetH->Mtx0.m[3][3] = 1.0f;
                 TargetH++;
+                i++;
             }
         }
         Data->Active = Data->InitialActive;
@@ -6477,19 +6495,19 @@ extern int DAT_006517f4;
  * flags and its room. */
 // FUNCTION: BIONICLE 0x47d770
 void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName, PUZZLESEGMENT *Seg, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position) {
+    instNUGCUTRIGIDSYS *IRigidSys;
+    int i;
     instNUGCUTSCENE *ICut;
     char Name[64];
     char _MatchName[64];
     EditorObject *ReplacementObj[100];
     EditorObject *OriginalObj[100];
-    instNUGCUTRIGIDSYS *IRigidSys;
     instNUGCUTRIGID *IRigid;
     char *RigidName;
-    int NumBits;
-    int i;
     int j;
-    EditorObject *Obj;
+    int NumBits;
     Rigid *r;
+    EditorObject *Obj;
     PUZZLE *puzz;
     VuVec *Pos;
 
@@ -6549,15 +6567,16 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
             if (NumBits > 0) {
                 for (i = 0; i < NumBits; i++) {
                     IRigid = &IRigidSys->irigids[i];
-                    if (NuSpecialExistsFn(&IRigid->special) != 0) {
-                        RigidName = NuSpecialGetName(&IRigid->special);
-                        if (NuStrIStr(RigidName, "NoShoot") == NULL) {
-                            if (NuStrIStr(RigidName, "TargetMe") != NULL) {
-                                Data->TargetObjIndx = Data->NumOriginalObj;
-                            }
-                            OriginalObj[Data->NumOriginalObj] = new(*Buffer) SpecialObject(IRigid->special);
-                            Data->NumOriginalObj++;
+                    if (NuSpecialExistsFn(&IRigid->special) == 0) {
+                        continue;
+                    }
+                    RigidName = NuSpecialGetName(&IRigid->special);
+                    if (NuStrIStr(RigidName, "NoShoot") == NULL) {
+                        if (NuStrIStr(RigidName, "TargetMe") != NULL) {
+                            Data->TargetObjIndx = Data->NumOriginalObj;
                         }
+                        OriginalObj[Data->NumOriginalObj] = new(*Buffer) SpecialObject(IRigid->special);
+                        Data->NumOriginalObj++;
                     }
                 }
             }
@@ -6611,7 +6630,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     if (0 < Data->NumOriginalObj) {
         Data->OriginalObj = (EditorObject **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-        Buffer->intaddr += Data->NumOriginalObj * 4;
+        Buffer->intaddr += 4 * Data->NumOriginalObj;
         for (i = 0; i < Data->NumOriginalObj; i++) {
             Data->OriginalObj[i] = OriginalObj[i];
         }
@@ -6621,9 +6640,11 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     if (Data->NumReplacementObj != 0) {
         Data->ReplacementObj = (EditorObject **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-        Buffer->intaddr += Data->NumReplacementObj * 4;
-        for (i = 0; i < Data->NumReplacementObj; i++) {
+        Buffer->intaddr += 4 * Data->NumReplacementObj;
+        i = 0;
+        while (i < Data->NumReplacementObj) {
             Data->ReplacementObj[i] = ReplacementObj[i];
+            i++;
         }
     } else {
         Data->ReplacementObj = NULL;
@@ -6651,19 +6672,20 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
         }
         Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)Pos);
     }
-    Data->Hits = Init->InitialHits;
     Data->Active = Init->InitialActive;
+    Data->Hits = Init->InitialHits;
     Data->Target.type = 3;
     Data->Target.Mtx = &Data->Mtx;
     Data->Target.Velocity = NULL;
-    float Radius = Init->CollRadius;
+    float Radius;
+    Radius = Init->CollRadius;
     Data->Target.Radius = Radius;
     Data->Target.RadiusSqr = Radius * Radius;
     Data->Target.Min = &Data->TargetMin;
     Data->Target.RadiusYScale = Init->CollRadiusYScale;
     Data->Target.ContactDamage = Init->ContactDamage;
-    Data->Target.Max = &Data->TargetMax;
     Data->Target.ContactDamageAmount = Init->ContactDamageAmount;
+    Data->Target.Max = &Data->TargetMax;
     ShootableUpdateMtx(Data, position);
     Data->Target.DamageFn = ShootableDamageFn;
     Data->Target.DamageFnDataParent = Data;
@@ -6760,8 +6782,8 @@ int DAT_00604b68 = 1;
 
 // FUNCTION: BIONICLE 0x47b7e0
 void LevelManager::ProcessShootable() {
-    SHOOTABLE *Data;
     PUZZLE *nextPuzzle;
+    SHOOTABLE *Data;
     GameProgress *Prog;
     int i;
     int active;
@@ -6877,7 +6899,7 @@ void LevelManager::ProcessShootable() {
                     if (Data->WobbleTime != 0.0f) {
                         WobbleTime = Data->WobbleTime - Game.LevelTime;
                         if (WobbleTime > 0.0f) {
-                            WobbleScale = DAT_00604b00 * WobbleTime;
+                            WobbleScale = WobbleTime * DAT_00604b00;
                             z = (NuRandFloat() - 0.5f) * WobbleScale;
                             y = (NuRandFloat() - 0.5f) * WobbleScale;
                             x = (NuRandFloat() - 0.5f) * WobbleScale;
@@ -6920,11 +6942,15 @@ void LevelManager::ProcessShootable() {
                             TheTargetManager->RegisterTarget(&Data->Target);
                         }
                     } else if (Data->RebuildCutscene != NULL) {
-                        finished = Data->Init->RebuildCutsceneDir != 0 ? instNuGCutSceneIsFinished(Data->RebuildCutscene) : Data->RebuildCutscene->cframe <= 1.0f;
+                        if (Data->Init->RebuildCutsceneDir != 0) {
+                            finished = instNuGCutSceneIsFinished(Data->RebuildCutscene);
+                        } else {
+                            finished = Data->RebuildCutscene->cframe <= 1.0f;
+                        }
                         if (finished != 0) {
                             if (Data->StopByPuzzle == NULL && Data->Rebuilding != 0) {
                                 Data->Target.Radius = Data->Target.Radius * 10.0f;
-                                Data->Target.Mtx->m[3][1] = Data->Target.Radius * Data->Target.RadiusYScale + Data->Target.Mtx->m[3][1];
+                                Data->Target.Mtx->m[3][1] = Data->Target.Mtx->m[3][1] + Data->Target.Radius * Data->Target.RadiusYScale;
                             }
                             ResetShootable(Data);
                             Data->Grown = 1;
@@ -6941,8 +6967,8 @@ void LevelManager::ProcessShootable() {
                         DAT_006517c0->m_NewHaloScaleY[0] = DAT_00604b08;
                         DAT_006517c0->m_NewHaloMtx[0].m[3][0] = Data->Mtx.m[3][0];
                         DAT_006517c0->m_NewHaloMtx[0].m[3][1] = Data->Mtx.m[3][1];
-                        DAT_006517c0->m_NewHaloMtx[0].m[3][2] = Data->Mtx.m[3][2];
                         DAT_006517c0->m_NewHaloMtx[0].m[3][3] = Data->Mtx.m[3][3];
+                        DAT_006517c0->m_NewHaloMtx[0].m[3][2] = Data->Mtx.m[3][2];
                         if (Data->Constract != 0) {
                             theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
                             Data->Rebuilding = 1;
@@ -7468,11 +7494,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
     int k;
     COLLSPLINE *Spline;
 
-    if (GF(0x1e) == 0 || GameDebug.DrawEnabled == 0) {
-        Draw = 0;
-    } else {
-        Draw = 1;
-    }
+    Draw = GF(0x1e) == 0 || GameDebug.DrawEnabled == 0 ? 0 : 1;
     RandCol = RandomInt(0, 0xffffff);
     if (DAT_006517d4 == 0) {
         if (Char->ClimbWallMode == 0) {
@@ -7501,8 +7523,9 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
             if (DAT_00604ac0 != -1 && Draw != 0) {
                 DrawSpline(ClimbEdgeCollisionSpline[DAT_00604ac0], 0.2f, CLIMBCOLS[DAT_00604ac0], CLIMBCOLS[DAT_00604ac0], 0, 2);
             }
+            i = 0;
             k = 0;
-            for (i = 0; i < NumClimbEdgeCollisionSplines; i++) {
+            while (i < NumClimbEdgeCollisionSplines) {
                 AddTerrSegmentsFromSpline(ClimbEdgeCollisionSpline[i], Min, Max);
                 if (DAT_00604ac0 == -1 && Draw != 0) {
                     if (k >= 6) {
@@ -7515,6 +7538,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
                     DrawSpline(ClimbEdgeCollisionSpline[i], 0.2f, Colour, CLIMBCOLS[i], 0, 2);
                 }
                 k++;
+                i++;
             }
         }
         if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->EdgeSpline != NULL) {

@@ -2632,14 +2632,14 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 if (endframe <= 0.0f) {
                     endframe = 1.0f;
                 }
-                if (cae[1]->speedrate == 0.0f) {
-                    i->next_state.realtime += i->next_state.rate * time_inc;
-                } else {
+                if (cae[1]->speedrate != 0.0f) {
                     if (cae[1]->speedrate_cycle) {
                         i->next_state.realtime += ((endframe / i->next_state.rate) * i->next_state.rate * speed) / cae[1]->speedrate;
                     } else {
-                        i->next_state.realtime += (i->next_state.rate * speed) / cae[1]->speedrate;
+                        i->next_state.realtime += (speed * i->next_state.rate) / cae[1]->speedrate;
                     }
+                } else {
+                    i->next_state.realtime += i->next_state.rate * time_inc;
                 }
                 if (cae[1]->loop_frame != -1) {
                     if (i->next_state.realtime > endframe) {
@@ -2733,7 +2733,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                     if (ratescale >= cae[0]->ratecontrol_max) {
                         ratescale = cae[0]->ratecontrol_max;
                     }
-                    ratescale = ratescale * cae[0]->ratecontrol_scale;
+                    ratescale = cae[0]->ratecontrol_scale * ratescale;
                 }
                 if (cae[0]->speedrate != 0.0f) {
                     if (cae[0]->speedrate_cycle && cas[0]->rate != 0.0f) {
@@ -2742,7 +2742,11 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                         cas[0]->realtime += (speed * cas[0]->rate) / cae[0]->speedrate;
                     }
                 } else {
-                    axis = cae[0]->ratecontrol_anim ? ratescale : 1.0f;
+                    if (cae[0]->ratecontrol_anim) {
+                        axis = ratescale;
+                    } else {
+                        axis = 1.0f;
+                    }
                     cas[0]->realtime += axis * cas[0]->rate * time_inc;
                 }
                 if (cae[0]->loop_frame != -1) {
@@ -2897,7 +2901,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                             float curtime = cas[1]->realtime;
                             float f = endframe - 1.0f;
                             do {
-                                curtime = curtime - f;
+                                curtime -= f;
                                 cnt++;
                                 cas[1]->poi_db = 0;
                             } while (curtime > endframe);
@@ -2949,7 +2953,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 cycle = cas[1]->cycle_time;
                 cycle = cycle * cas[1]->vel_sin_scale;
                 cycle = cycle + cas[1]->vel_sin_offset;
-                cycle *= 16384.0f;
+                cycle = cycle * 16384.0f;
                 sinval = NU_SIN_LUT((int)cycle);
                 if (cas[1]->vel_sin_apply & 1) {
                     vel[1].x = sinval * vel[1].x;

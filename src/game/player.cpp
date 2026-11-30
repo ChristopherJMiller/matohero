@@ -2029,8 +2029,8 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
     float Dot;
     float Speed;
     float Scale;
-    float Dist;
     int Bits;
+    float Dist;
 
     WasStraffing = AutoStraffe;
     AutoStraffe = 0;
@@ -2044,7 +2044,8 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
     ForcedDirection.w = 1.0f;
     NewSeekHalfLife(&ForcedDirectionScale, 0.0f, CALCPOW_0_1f);
     if ((Flags2 & 0x8000000) != 0) {
-        VuVec *Vel = (VuVec *)((char *)this + 0x700);
+        VuVec *Vel;
+        Vel = (VuVec *)((char *)this + 0x700);
 
         Vel->x = *(float *)((char *)this + 0x580) - Pos.x;
         Vel->y = *(float *)((char *)this + 0x584) - Pos.y;
@@ -2057,7 +2058,7 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
         float *Strf = (float *)&AutoStraffeMtx;
 
         if (WasStraffing == 0 &&
-            PreZoomCameraMtx.m[0][2] * Strf[2] + PreZoomCameraMtx.m[0][1] * Strf[1] + PreZoomCameraMtx.m[0][0] * Strf[0] <
+            PreZoomCameraMtx.m[0][2] * Strf[2] + PreZoomCameraMtx.m[0][1] * Strf[1] + Strf[0] * PreZoomCameraMtx.m[0][0] <
                 0.866f) {
             ErroredInputTimer = ContextErrorTime;
         }
@@ -2072,13 +2073,13 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
         NewSeekHalfLife(&ForcedVelocityScale, 1.0f, CALCPOW_0_1f);
         if (InsideContext == 2) {
             *(float *)((char *)this + 0x700) = Dot * Fwd->x;
-            *(float *)((char *)this + 0x704) = Dot * Fwd->y;
+            *(float *)((char *)this + 0x704) = Fwd->y * Dot;
             *(float *)((char *)this + 0x708) = Dot * Fwd->z;
         } else {
-        if (DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 2) {
+        if (DAT_006517c0->CurrentContextMoveArea != 0 && 2 == DAT_006517c0->CurrentContextMoveArea->Type) {
             Bits = *(int *)&Dot & 0x7fffffff;
             Dist = VuVecMagOut((VuVec *)((char *)this + 0x720));
-            if (!(Dist <= 0.1f)) {
+            if (!(0.1f >= Dist)) {
                 Dist = 1.0f / Dist;
                 Dir.x = Dist * ((VuVec *)((char *)this + 0x720))->x;
                 Dir.y = Dist * ((VuVec *)((char *)this + 0x720))->y;
@@ -2108,7 +2109,7 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
             InsideContext = 1;
         }
         if (Dot > 0.01f) {
-            *(float *)((char *)this + 0x1770) = Speed * Fwd->x;
+            *(float *)((char *)this + 0x1770) = Fwd->x * Speed;
             *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
             *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
         } else if (Dot < -0.01f) {
@@ -4068,7 +4069,8 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                         Hit = (int)SceneMgr->RayCast(TempStart, Down, ToFi, 6, 0);
                         VuVecAddScale(&ReferencePoints[NumValidPoints], &TempStart, &Down, ToFi);
                         if (DrawAutoLook != 0) {
-                            int Colour = 0xff00;
+                            int Colour;
+                            Colour = 0xff00;
                             if (Hit == 0) {
                                 Colour = 0xff0000;
                             }
@@ -4079,7 +4081,7 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                         if (Hit != 0 || AutoLookStopOnMiss == 0) {
                             NumValidPoints++;
                         }
-                        Dist += 2.0f;
+                        Dist = Dist + 2.0f;
                     }
                 }
                 if (NumValidPoints >= 0) {
@@ -4091,23 +4093,19 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                                 float Right, Up, Fwd;
 
                                 Temp.x = ReferencePoints[i].x - Base.x;
-                                Temp.y = ReferencePoints[i].y - Base.y;
                                 Temp.z = ReferencePoints[i].z - Base.z;
+                                Temp.y = ReferencePoints[i].y - Base.y;
                                 Right = ALDot(&Temp, (VuVec *)&TerrMtx().m[0][0]);
                                 Up = ALDot(&Temp, (VuVec *)&TerrMtx().m[1][0]);
                                 Fwd = ALDot(&Temp, (VuVec *)&TerrMtx().m[2][0]);
-                                Dist = NuFsqrt(Right * Right + Fwd * Fwd);
+                                Dist = NuFsqrt(Fwd * Fwd + Right * Right);
                                 if (Fwd > 0.1f) {
                                     Importance = Fwd / Dist;
                                     AngAccumF += (float)NuAtan2D(-Up, Dist) * Importance;
                                     CountF += Importance;
                                 }
                             }
-                            if (CountF != 0.0f) {
-                                DestAngX = (int)(AngAccumF / CountF);
-                            } else {
-                                DestAngX = 0;
-                            }
+                            DestAngX = CountF != 0.0f ? (int)(AngAccumF / CountF) : 0;
                         }
                     }
                     NewSeekHalfLife(&LookFloorAngX, (short)DestAngX, CALCPOW_0_1f);

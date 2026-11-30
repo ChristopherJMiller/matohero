@@ -3076,10 +3076,10 @@ static __forceinline void CopyMtx16(VuMtx *d, VuMtx *s) {
 
 // FUNCTION: BIONICLE 0x424b30
 void SpineResidentManager::DrawLinks() {
+    int NumLinks;
     VuMtx Mtx[20];
     VuMtx OrigMtx[20];
     int *Links;
-    int NumLinks;
     int i;
     int j;
 
@@ -3087,9 +3087,9 @@ void SpineResidentManager::DrawLinks() {
         MtxMul(&OrigMtx[i], &Parent->Toy.SpineJointsMtx[i], &Parent->Toy.DrawMtx);
         CopyMtx16(&Mtx[i], &Parent->Toy.SpineJointsMtx[i]);
         MtxMul(&Mtx[i], &JointOffsetMtx[i], &Parent->Toy.SpineJointsMtx[i]);
+        Mtx[i].m[3][2] = Parent->Toy.SpineJointsMtx[i].m[3][2] + JointOffsetMtx[i].m[3][2];
         Mtx[i].m[3][0] = JointOffsetMtx[i].m[3][0] + Parent->Toy.SpineJointsMtx[i].m[3][0];
         Mtx[i].m[3][1] = JointOffsetMtx[i].m[3][1] + Parent->Toy.SpineJointsMtx[i].m[3][1];
-        Mtx[i].m[3][2] = Parent->Toy.SpineJointsMtx[i].m[3][2] + JointOffsetMtx[i].m[3][2];
         MtxMul(&Mtx[i], &Mtx[i], &Parent->Toy.DrawMtx);
     }
     if (DRAWLINKSMETHOD == 0) {
@@ -3101,11 +3101,13 @@ void SpineResidentManager::DrawLinks() {
         for (i = 0; i < NUMSPINESDRAW; i++) {
             Links = &SpineLinks[i][1];
             NumLinks = Links[-1];
-            for (j = 1; j < NumLinks; j++) {
+            for (j = 1; NumLinks > j; j++) {
                 DrawDebugLine((VuVec *)&OrigMtx[Links[j]].m[3][0], (VuVec *)&OrigMtx[abs(Links[j - 1])].m[3][0], 0xff, 1, 2, 2500.0f);
             }
-            for (j = 1; j < NumLinks; j++) {
+            j = 1;
+            while (j < NumLinks) {
                 DrawDebugLine((VuVec *)&Mtx[Links[j]].m[3][0], (VuVec *)&Mtx[abs(Links[j - 1])].m[3][0], SpineCols[i], 1, 2, 2500.0f);
+                j++;
             }
         }
     }

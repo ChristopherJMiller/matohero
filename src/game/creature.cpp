@@ -865,10 +865,10 @@ void Creature::UpdateAiJump() {
     float Jxz;
     float Sy;
     int Flags;
-    int i;
     int mask;
 
     Flags = *(int *)((char *)&CPad + 0x28);
+    int i;
     if (CPad.aijump != 0 || (Flags & 0x30) != 0) {
         if (ContextMove == 0) {
             ContextMove = 1;
@@ -898,10 +898,11 @@ void Creature::UpdateAiJump() {
                 }
             }
             for (i = 0; i < cdata->NumJumps; i++) {
-                if (cdata->Jumps[i]->Set == AnimSet && (mask & cdata->Jumps[i]->Flags) != 0) {
-                    JumpData = cdata->Jumps[i];
-                    break;
+                if (!(cdata->Jumps[i]->Set == AnimSet && (mask & cdata->Jumps[i]->Flags) != 0)) {
+                    continue;
                 }
+                JumpData = cdata->Jumps[i];
+                break;
             }
         }
         *(int *)((char *)&CPad + 0x28) = Flags & ~0x38;
@@ -919,7 +920,7 @@ void Creature::UpdateAiJump() {
             *(VuVec *)&BadJumpPos = GetPos();
             return;
         }
-        Dest2 = JumpToPos != NULL ? VuVec((float *)JumpToPos) : VuVec((float *)(ai_x218 + 4));
+        Dest2 = JumpToPos == NULL ? VuVec((float *)(ai_x218 + 4)) : VuVec((float *)JumpToPos);
         Rel.x = Dest2.x - GetPos().x + TERRCHAR(this).RadiusOffset.x;
         Rel.y = Dest2.y - GetPos().y + TERRCHAR(this).RadiusOffset.y;
         Rel.z = Dest2.z - GetPos().z + TERRCHAR(this).RadiusOffset.z;
@@ -945,7 +946,7 @@ void Creature::UpdateAiJump() {
             Jxz = 0.001f;
         }
         Ratio = JumpDir.y / Jxz;
-        Sy = Rel.y - Ratio * Sxz;
+        Sy = Rel.y - Sxz * Ratio;
         Sy = NuFsqrt(Sxz * AIGravityAccel * Sxz / (Sy + Sy));
         TERRCHAR(this).Velocity.x = Rel.x * (Sy / Sxz);
         TERRCHAR(this).Velocity.y = 0.0f * (Sy / Sxz);
@@ -955,16 +956,15 @@ void Creature::UpdateAiJump() {
         JumpTime = Game.LevelTime + 0.5f;
         return;
     }
-    if (ContextStage != 1) {
-        return;
-    }
-    if (TERRCHAR(this).OnGround != 0) {
-        ContextMove = 0;
-        ContextStage = 0;
-        JumpToPos = NULL;
-        AnimQueue.PushRaw(1, 0, JumpData->Anim[2], 0, 1.0f, 3);
-    } else {
-        AnimQueue.PushRaw(1, 0, JumpData->Anim[1], 0, 1.0f, 3);
+    if (ContextStage == 1) {
+        if (TERRCHAR(this).OnGround != 0) {
+            ContextMove = 0;
+            ContextStage = 0;
+            JumpToPos = NULL;
+            AnimQueue.PushRaw(1, 0, JumpData->Anim[2], 0, 1.0f, 3);
+        } else {
+            AnimQueue.PushRaw(1, 0, JumpData->Anim[1], 0, 1.0f, 3);
+        }
     }
 }
 
@@ -1805,26 +1805,27 @@ void Creature::UpdateHitTargets() {
     for (i = 0; i < cdata->NumSubTargets; i++) {
         HITTARGET *hit = &HitTargets[i];
 
-        if (hit->Active != 0 && hit->Enabled != 0) {
-            ((TargetInfo *)hit->Target)->Radius = hit->Data->Radius;
-            ((TargetInfo *)hit->Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
-            ((TargetInfo *)hit->Target)->RadiusYScale = hit->Data->YScale;
-            VuMtxMul(&hit->Mtx, &hit->Mtx, &RenderMtx);
-            hit->AABBMin = *(VuVec *)hit->Mtx.m[3] - TERRCHAR(this).RadiusVec;
-            hit->AABBMax = TERRCHAR(this).RadiusVec + *(VuVec *)hit->Mtx.m[3];
-            if (TheTargetManager != NULL) {
-                TheTargetManager->RegisterTarget((TargetInfo *)hit->Target);
-                if (0.0f < (float)hit->Data->InitialHealth) {
-                    active_hit_count++;
-                    active_hit = hit;
-                }
+        if (!(hit->Active != 0 && hit->Enabled != 0)) {
+            continue;
+        }
+        ((TargetInfo *)hit->Target)->Radius = hit->Data->Radius;
+        ((TargetInfo *)hit->Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
+        ((TargetInfo *)hit->Target)->RadiusYScale = hit->Data->YScale;
+        VuMtxMul(&hit->Mtx, &hit->Mtx, &RenderMtx);
+        hit->AABBMin = *(VuVec *)hit->Mtx.m[3] - TERRCHAR(this).RadiusVec;
+        hit->AABBMax = TERRCHAR(this).RadiusVec + *(VuVec *)hit->Mtx.m[3];
+        if (TheTargetManager != NULL) {
+            TheTargetManager->RegisterTarget((TargetInfo *)hit->Target);
+            if (0.0f < (float)hit->Data->InitialHealth) {
+                active_hit_count++;
+                active_hit = hit;
             }
         }
     }
     if (active_hit_count == 1 && Creature::HitTargetHaloEnabled != 0) {
-        DAT_006517c0->m_NewHaloScaleX[0] = BossHaloX;
-        DAT_006517c0->m_NewHaloOn[0] = 1;
         DAT_006517c0->m_NewHaloScaleY[0] = BossHaloY;
+        DAT_006517c0->m_NewHaloOn[0] = 1;
+        DAT_006517c0->m_NewHaloScaleX[0] = BossHaloX;
         *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = *(VuVec *)active_hit->Mtx.m[3];
     }
 }
@@ -2194,11 +2195,12 @@ extern "C" void AIScriptProcessorInit(void *aisys, void *ai, void *processor, vo
 
 // FUNCTION: BIONICLE 0x40c1a0
 void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set) {
+    int *pi;
     char *grp;
-    void *aisys = *(void **)(DAT_0064dc80 + 0x10);
+    void *aisys;
+    aisys = *(void **)(DAT_0064dc80 + 0x10);
     VuVec NewPos;
     VuVec v;
-    int *pi;
     char *row;
 
     ApiFlags0 |= 0x400;
@@ -2283,8 +2285,8 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     RootOldPos[0].w = 1.0f;
     RootOldPos[1].x = 0.0f;
     RootOldPos[1].y = 0.0f;
-    RootOldPos[1].w = 1.0f;
     RootOldPos[1].z = 0.0f;
+    RootOldPos[1].w = 1.0f;
     RootAnimState[0] = -1;
     RootAnimState[1] = -1;
     RootAnimTime[0] = 0.0f;
@@ -2297,8 +2299,8 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     TERRCHAR(this).Velocity.w = 1.0f;
     DeathAnimState = -1;
     Facing = (short)yrot;
-    LastHitFlag = 0;
     Health = MaxHealth;
+    LastHitFlag = 0;
     LastHitBy = NULL;
     TimeLastHit = 0.0f;
     DeathTime = 0.0f;
@@ -2371,16 +2373,18 @@ void *Creature::FindHiddenNode() {
     if (path != NULL) {
         for (i = 0; i < path->nnodes; i++) {
             if ((path->nodes[i].appflags & 2) != 0 && path->hidetable[cnxix][i] != -1) {
-                VuVec np;
                 VuVec dv;
+                VuVec np;
                 float dist;
 
                 np.x = path->nodes[i].p.x;
                 np.y = path->nodes[i].p.y;
                 np.z = path->nodes[i].p.z;
                 dv = np - GetPos();
-                dist = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
-                for (j = 0; j < n && !(dist < list[j].dist); j++) {
+                dist = dv.x * dv.x + (dv.y * dv.y + dv.z * dv.z);
+                j = 0;
+                while (j < n && !(dist < list[j].dist)) {
+                    j++;
                 }
                 if (j < 4) {
                     if (n < 4) {
@@ -2390,8 +2394,12 @@ void *Creature::FindHiddenNode() {
                     } else {
                         if (j < 3) {
                             int k;
-                            for (k = 3; k > j; k--) {
-                                list[k] = list[k - 1];
+                            k = 3;
+                            if (k > j) {
+                                do {
+                                    list[k] = list[k - 1];
+                                    k--;
+                                } while (k > j);
                             }
                         }
                         list[j].dist = dist;
@@ -3983,7 +3991,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
                 anim = GetHitAnim(DamageType);
                 if (anim >= 0 && IgnoreHitAnim == 0) {
                     AnimQueue.PushRaw(1, 0, anim, 6, 0.5f, CreatureData::m_Anims[9].priority);
-                } else if (IgnoreHitAnim == 0) {
+                } else if (0 == IgnoreHitAnim) {
                     AnimQueue.PushRaw(0, AnimSet, 9, 6, 0.5f, CreatureData::m_Anims[9].priority);
                 }
             }

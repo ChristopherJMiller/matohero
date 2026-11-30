@@ -2946,6 +2946,17 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **When the original reloads a member after a call that ours keeps in a register, drop the
+  cached local and write every use as the member.** MSVC then keeps the value in a register
+  until the first call and reloads it after, as the original does
+  (`FaceResidentManager::LoadAll`, 91.7% to 99.0%, 2026-11-30). Changing only one use made it
+  worse (54%): convert all of them.
+- **The static matrix-multiply family (`MtxMul` in download.cpp, GenWeapon.cpp,
+  LoadingScreen.cpp and `EffectsMtxMul`; 88.8%) has two sums MSVC groups differently.**
+  Bracketing them regroups four others; bracketing all twelve makes fgroup say 12 of 12 SAME,
+  but the score drops to 66%. The next idea is a different source shape (a per-element macro
+  or inline helper), not reordering.
+
 - **To tell a cached local from a re-read field, look for reloads after calls:** the first
   use after a null check is CSE'd either way. A reload after a call means the source wrote
   `ai->field`, not a local (`AIFollowPathAwayFromDestination`). A field read once and used in

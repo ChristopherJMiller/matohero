@@ -4179,20 +4179,20 @@ GAMEACT(ProcessBoss) {
             }
         }
         switch (processor->action_data6) {
-        case 3:
-            return AI_CREATURE(ai)->PanrahkProcess(aisys, ai);
+        case 8:
+            return AI_CREATURE(ai)->NidhikiProcess(aisys, ai);
         case 0:
             return AI_CREATURE(ai)->BrutakaProcess(aisys, ai);
         case 1:
         case 2:
             return AI_CREATURE(ai)->LerahkProcess(aisys, ai);
-        case 6:
-            return AI_CREATURE(ai)->VorahkProcess(aisys, ai);
+        case 3:
+            return AI_CREATURE(ai)->PanrahkProcess(aisys, ai);
         case 4:
         case 5:
             return AI_CREATURE(ai)->RahkshiProcess(aisys, ai);
-        case 8:
-            return AI_CREATURE(ai)->NidhikiProcess(aisys, ai);
+        case 6:
+            return AI_CREATURE(ai)->VorahkProcess(aisys, ai);
         case 7:
             return AI_CREATURE(ai)->SidorakProcess(aisys, ai);
         default:
@@ -5040,7 +5040,7 @@ GAMEACT(BohrokLaunch) {
             if (processor->action_data6 != 0 && tc->OnGround != 0) {
                 processor->action_data6 = processor->action_data6 - 1;
             }
-            if (processor->action_data6 == 0 && dot > AIFloat_6009f8) {
+            if (0 == processor->action_data6 && dot > AIFloat_6009f8) {
                 processor->action_data7 = 0;
             }
             PlaySfxById(cr->cdata->BounceSFX.Id, (NUVEC *)&TC_ROW(tc, 3));
@@ -5049,8 +5049,8 @@ GAMEACT(BohrokLaunch) {
     anim = processor->action_data7 == 0 ? processor->action_data2 : processor->action_data1;
     cr->AnimQueue.PushState(anim, 0xd, 0, 0.5f, -1);
     pos = TC_ROW(tc, 3) + tc->Velocity;
-    processor->action_pos.x = pos.x;
     processor->action_pos.y = pos.y;
+    processor->action_pos.x = pos.x;
     processor->action_pos.z = pos.z;
     ai->facepos = &processor->action_pos;
     return 0;

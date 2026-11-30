@@ -3535,8 +3535,8 @@ void GUIMaker::PreScanCallback(int a, int b, int c, int d) {
 
 // FUNCTION: BIONICLE 0x4bbd80
 void GUIText::Draw() {
-    NUWCHAR *txt;
     GUIStyle *s;
+    NUWCHAR *txt;
     NUWCHAR *cur;
     NUWCHAR *end;
     NUWCHAR *p;
@@ -3552,7 +3552,6 @@ void GUIText::Draw() {
     float lineH;
     float baseline;
     float lineStep;
-    float total;
     float fh;
     float fb;
     int param;
@@ -3600,9 +3599,9 @@ void GUIText::Draw() {
         }
         n++;
     }
-    lines = n + 1;
     lineStep = fh * gm->virtualDisplay.h * 0.5f;
-    total = (float)n * lineStep * 0.5f;
+    lines = n + 1;
+    float total = (float)n * lineStep * 0.5f;
     cur = txt;
     if (lines != 0) {
         do {
@@ -3645,7 +3644,7 @@ void GUIText::Draw() {
             switch (this->valignment) {
             case 0:
                 y = (lineH - baseline) * 0.5f;
-                y += margin_y;
+                y = y + margin_y;
                 mh -= margin_y + margin_y;
                 break;
             case 2:
@@ -3657,10 +3656,10 @@ void GUIText::Draw() {
                 do {
                     if (margin_y < 0.0f) {
                         k = lineH + margin_y;
-                    } else if (owner->h - lineH < margin_y) {
-                        k = owner->h - margin_y;
-                    } else {
+                    } else if (!(owner->h - lineH < margin_y)) {
                         break;
+                    } else {
+                        k = owner->h - margin_y;
                     }
                     alpha = (unsigned char)(int)(k * (float)alpha / lineH);
                     colour = (alpha << 24) | (colour & 0xffffff);
