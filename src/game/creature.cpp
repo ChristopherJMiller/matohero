@@ -3496,7 +3496,9 @@ void Creature::NewDefaultMove() {
     if (FallSpeedCap > 0.0f && TERRCHAR(this).Velocity.y < -FallSpeedCap) {
         TERRCHAR(this).Velocity.y = -FallSpeedCap;
     }
-    memcpy(&TERRCHAR(this).Mtx.m[0][0], &NewMtx.m[0][0], 0x30);
+    *(VuVec *)TERRCHAR(this).Mtx.m[0] = *(VuVec *)NewMtx.m[0];
+    *(VuVec *)TERRCHAR(this).Mtx.m[1] = *(VuVec *)NewMtx.m[1];
+    *(VuVec *)TERRCHAR(this).Mtx.m[2] = *(VuVec *)NewMtx.m[2];
     pz = FRAMETIME * TERRCHAR(this).Velocity.z;
     px = FRAMETIME * TERRCHAR(this).Velocity.x + RootMove.x;
     py = FRAMETIME * TERRCHAR(this).Velocity.y + RootMove.y;

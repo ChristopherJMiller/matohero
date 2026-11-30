@@ -2097,33 +2097,29 @@ void NewStatusAchievements::Render() {
     Indx = 0;
     float s;
     int j;
-    while (49 > i) {
-        j = 0;
-        while (j < 7) {
+    for (i = 0; i < 7; i++) {
+        for (j = 0; j < 7; j++, Indx++) {
             if (VisualAchievements[Indx] != -1) {
                 s = ACHOBJSCALE * GridSize;
-                Mtx.m[0][1] = s * GridMtx[0][i + j].m[0][1];
-                Mtx.m[1][0] = s * GridMtx[0][i + j].m[1][0];
-                Mtx.m[0][2] = s * GridMtx[0][i + j].m[0][2];
-                Mtx.m[1][1] = s * GridMtx[0][i + j].m[1][1];
-                Mtx.m[2][0] = s * GridMtx[0][i + j].m[2][0];
-                Mtx.m[0][0] = s * GridMtx[0][i + j].m[0][0];
-                Mtx.m[1][2] = s * GridMtx[0][i + j].m[1][2];
-                Mtx.m[2][1] = s * GridMtx[0][i + j].m[2][1];
-                Mtx.m[2][2] = s * GridMtx[0][i + j].m[2][2];
-                NuMtxRotateX((NUMTX *)&Mtx, GridAngX[0][i + j]);
-                NuMtxRotateY((NUMTX *)&Mtx, GridAngY[0][i + j]);
-                VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)GridMtx[0][i + j].m[3], GridSize);
+                Mtx.m[0][0] = s * GridMtx[i][j].m[0][0];
+                Mtx.m[0][1] = s * GridMtx[i][j].m[0][1];
+                Mtx.m[0][2] = s * GridMtx[i][j].m[0][2];
+                Mtx.m[1][0] = s * GridMtx[i][j].m[1][0];
+                Mtx.m[1][1] = s * GridMtx[i][j].m[1][1];
+                Mtx.m[1][2] = s * GridMtx[i][j].m[1][2];
+                Mtx.m[2][0] = s * GridMtx[i][j].m[2][0];
+                Mtx.m[2][1] = s * GridMtx[i][j].m[2][1];
+                Mtx.m[2][2] = s * GridMtx[i][j].m[2][2];
+                NuMtxRotateX((NUMTX *)&Mtx, GridAngX[i][j]);
+                NuMtxRotateY((NUMTX *)&Mtx, GridAngY[i][j]);
+                VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)GridMtx[i][j].m[3], GridSize);
                 if (VisualAchievements[Indx] == 0) {
-                    Mtx.m[3][2] = Mtx.m[3][2] + QUESTIONOFF;
+                    Mtx.m[3][2] += QUESTIONOFF;
                 }
                 TidyMtx(&Mtx);
                 NuSpecialDrawAt(&TheEffectsManager->AchievementObj[VisualAchievements[Indx]], (NUMTX *)&Mtx);
             }
-            Indx++;
-            j++;
         }
-        i += 7;
     }
     if (SubAchievementId != -1) {
         s = SubAchievementScale * GridSize;
@@ -2145,8 +2141,8 @@ void NewStatusAchievements::Render() {
     if (DRAWTARGETPOS != 0) {
         s = GridSize;
         Mtx.m[0][0] = v100.x * s;
-        Mtx.m[0][2] = s * v100.z;
-        Mtx.m[0][1] = s * v100.y;
+        Mtx.m[0][1] = v100.y * s;
+        Mtx.m[0][2] = v100.z * s;
         s = GridSize;
         Mtx.m[1][0] = v010.x * s;
         Mtx.m[1][1] = v010.y * s;
