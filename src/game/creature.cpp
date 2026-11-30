@@ -3779,11 +3779,8 @@ void Creature::ChooseOpponent() {
     int ix;
     int numothers;
 
-    if (DAT_00652cbc == NULL) {
-        others[0] = NULL;
-    } else {
-        others[0] = (Creature *)((char *)DAT_00652cbc + 0x10);
-    }
+    Creature *first = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+    others[0] = first;
     numothers = 1;
     if (cdata->AbilityTarget != 0) {
         for (other = theCreatureManager->m_Creatures.head; other != NULL; other = other->next) {

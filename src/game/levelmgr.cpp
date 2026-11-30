@@ -707,7 +707,6 @@ void LevelManager::FindGUIOffSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 
 // FUNCTION: BIONICLE 0x470690
 void LevelManager::ProcessGUIOffSplines() {
-    VuVec Pos;
     int i;
     int j;
 
@@ -721,7 +720,7 @@ void LevelManager::ProcessGUIOffSplines() {
                     continue;
                 }
             }
-            Pos = DAT_00652cbc->Pos;
+            VuVec Pos = DAT_00652cbc->Pos;
             GuiOffSplines[i].WasInside = GuiOffSplines[i].Inside;
             GuiOffSplines[i].Inside = 0;
             for (j = 0; j < GuiOffSplines[i].NumSplines; j++) {
@@ -738,7 +737,7 @@ void LevelManager::ProcessGUIOffSplines() {
                     GuiOffSplines[i].GUIOffWindow->Activate(0);
                 }
             } else if (GuiOffSplines[i].WasInside) {
-                if (GuiOffSplines[i].PrevState != GuiOffSplines[i].GUIOffWindow->active && !GuiOffSplines[i].GUIOffWindow->active) {
+                if ((GuiOffSplines[i].PrevState ^ GuiOffSplines[i].GUIOffWindow->active) && !GuiOffSplines[i].GUIOffWindow->active) {
                     GuiOffSplines[i].GUIOffWindow->Activate(GuiOffSplines[i].PrevState);
                 }
             }

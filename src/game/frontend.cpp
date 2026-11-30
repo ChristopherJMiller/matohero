@@ -4148,21 +4148,21 @@ void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
         if (TopShelfCut != NULL) {
             TopShelfCut->rate = TopShelfCut->rate * 1.5f;
             i = 0;
-            if (TopShelfCut->cutscene->locators->nlocators != 0) {
+            if (TopShelfCut->cutscene->locators->nlocators > 0) {
                 LocPtr = &TopLoc[0];
                 do {
-                    i++;
                     // STRING: BIONICLE 0x5cb084
-                    sprintf(locname, "puzzleTrigger%d", i);
+                    sprintf(locname, "puzzleTrigger%d", i + 1);
                     *LocPtr = FindCutLocator(locname, TopShelfCut);
                     LocPtr++;
+                    i++;
                 } while (i < TopShelfCut->cutscene->locators->nlocators);
             }
         }
         if (MidShelfCut != NULL) {
             MidShelfCut->rate = MidShelfCut->rate * 1.5f;
             i = 0;
-            if (MidShelfCut->cutscene->locators->nlocators != 0) {
+            if (MidShelfCut->cutscene->locators->nlocators > 0) {
                 LocPtr = &MidLoc[0];
                 do {
                     sprintf(locname, "puzzleTrigger%d", i + 11);
@@ -4175,7 +4175,7 @@ void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
         if (BotShelfCut != NULL) {
             BotShelfCut->rate = BotShelfCut->rate * 1.5f;
             i = 0;
-            if (BotShelfCut->cutscene->locators->nlocators != 0) {
+            if (BotShelfCut->cutscene->locators->nlocators > 0) {
                 LocPtr = &BotLoc[0];
                 do {
                     sprintf(locname, "puzzleTrigger%d", i + 21);
@@ -4258,8 +4258,8 @@ void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
         NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[5], "blackmask", 0);
         NuCam = NuCameraCreate();
         if (NuCam != NULL) {
-            ShopCamCount++;
             CamerasCreated++;
+            ShopCamCount++;
             NuCam->scale.x = 1.0f;
             NuCam->aspect = 0.75f;
             NuCam->farclip = 3000.0f;

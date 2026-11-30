@@ -4816,15 +4816,13 @@ GAMEACT(VisorakAttackLong) {
                 dir.w = 1.0f;
                 NuVecRotateY((NUVEC *)&dir, (NUVEC *)&dir, (int)(NuRandFloat() * 65536.0f));
                 VuVec pos = cr->GetFootPos();
-                pos.x = pos.x + dir.x;
-                pos.z = pos.z + dir.z;
+                pos.x += dir.x;
+                pos.z += dir.z;
                 pathinfo = CREATURE_AI(cr)->pathinfo;
                 pathinfo.nextcheck = 0;
                 AISysGetPathPos(aisys, (NUVEC *)&pos, &pathinfo, ai->pathinfo.path, 0);
                 if (pathinfo.onpath) {
-                    processor->action_pos.y = pos.y;
-                    processor->action_pos.x = pos.x;
-                    processor->action_pos.z = pos.z;
+                    processor->action_pos = *(NUVEC *)&pos;
                     processor->action_data1 |= 4;
                 }
             }
