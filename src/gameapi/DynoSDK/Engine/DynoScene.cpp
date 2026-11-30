@@ -1070,17 +1070,12 @@ Geom *DynoScene::OldSphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, 
     if (Result.Tofi < 0.0f) {
         Result.Tofi = 0.0f;
         Result.Embedded = true;
-        VuVec d = Ray.Origin - Result.EPoint;
-        Result.HitNormal = d;
-        float Mag = d.Magnitude();
+        Result.HitNormal = Ray.Origin - Result.HitPoint;
+        float Mag = Result.HitNormal.Magnitude();
         float Inv = 1.0f / Mag;
-        Result.HitNormal.y *= Inv;
-        Result.HitNormal.x *= Inv;
-        Result.HitNormal.z *= Inv;
+        Result.HitNormal *= Inv;
         float Depth = Ray.Radius - Mag;
-        Result.HitNormal.x *= Depth;
-        Result.HitNormal.z *= Depth;
-        Result.HitNormal.y *= Depth;
+        Result.HitNormal *= Depth;
         return Closest;
     }
     Result.Embedded = false;
