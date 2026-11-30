@@ -949,6 +949,8 @@ void DrawMenuEntryEx(MENU *menu, char *txt, unsigned char alpha) {
     unsigned char b;
     float scale;
     float dy;
+    float tx;
+    float ty;
 
     if (alpha > 0x80) {
         alpha = 0x80;
@@ -956,7 +958,11 @@ void DrawMenuEntryEx(MENU *menu, char *txt, unsigned char alpha) {
     scale = (menu->scale == 0.0f ? MENUTEXTSCALE : menu->scale) * dme_sy;
     dy = (menu->dy == 0.0f ? MENUDY : menu->dy) * dme_sy;
     if (menu->backdropVec != NULL) {
-        Text3DEx2(txt, menu->backdropVec->x * menu->backdropScale + menu->draw_x, menu->backdropVec->y * menu->backdropScale + menu->draw_y, menu->draw_z, dme_sx * scale, scale, scale, dme_align, 0, 0, 0, alpha >> 2);
+        tx = menu->draw_x;
+        ty = menu->draw_y;
+        tx = menu->backdropVec->x * menu->backdropScale + tx;
+        ty = menu->backdropVec->y * menu->backdropScale + ty;
+        Text3DEx2(txt, tx, ty, menu->draw_z, dme_sx * scale, scale, scale, dme_align, 0, 0, 0, alpha >> 2);
     }
     if (menu->draw_i >= menu->y_min && menu->draw_i <= menu->y_max) {
         if (menu->draw_i == menu->y) {

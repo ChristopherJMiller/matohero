@@ -1107,6 +1107,7 @@ void SplineEditor::Serialise(EdStream &Stream) {
     int k;
     EdBSpline *spline;
     EdKnot *knot;
+    EdPnt *pnt;
 
     if (Stream.BeginBlock("Splines")) {
         Stream.SerialiseBuffer(&numSplines, 4, 1);
@@ -1151,10 +1152,11 @@ void SplineEditor::Serialise(EdStream &Stream) {
         // STRING: BIONICLE 0x5df544
         if (Stream.BeginBlock("Points")) {
             for (i = 0; i < numPnts; i++) {
-                Stream.SerialiseBuffer(&Pnts[i].pos.x, 4, 1);
-                Stream.SerialiseBuffer(&Pnts[i].pos.y, 4, 1);
-                Stream.SerialiseBuffer(&Pnts[i].pos.z, 4, 1);
-                Stream.SerialiseBuffer(&Pnts[i].type, 4, 1);
+                pnt = &Pnts[i];
+                Stream.SerialiseBuffer(&pnt->pos.x, 4, 1);
+                Stream.SerialiseBuffer(&pnt->pos.y, 4, 1);
+                Stream.SerialiseBuffer(&pnt->pos.z, 4, 1);
+                Stream.SerialiseBuffer(&pnt->type, 4, 1);
             }
             Stream.EndBlock();
         }
