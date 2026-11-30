@@ -2413,6 +2413,14 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **When two arms both `return Closest` and MSVC hoists the load above the `jne`, merge the
+  returns: `Ret = Closest; goto done; ... done: return Ret;`.** Brace the last block if it
+  declares a local the goto would skip (`DynoScene::BionicleCast`, 97.9% to exact,
+  2026-11-29).
+- **A byte clamp `if (x > K) x = K;` can store at a different point from
+  `x = x > K ? K : x;`;** try the ternary when only the store position differs
+  (`DrawMenuEntryEx`, 96.6% to 97.9%).
+
 - **A branch arm the original lays out last, behind a far `jne` (`xor eax, eax; jmp back`), came
   from `b = (A && B) ? 1 : 0;` plus a separate `if (b && ...)`.** An if/else setting 1 and 0
   puts the arm inline (`CutSceneController::Process`, 90.3% to 97.5%, 2026-11-29).
