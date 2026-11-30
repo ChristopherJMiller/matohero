@@ -274,6 +274,8 @@ int NuConfigWrite(char *file, int *table) {
     int i;
     int j;
     char num[12];
+    int *vp;
+    char **np;
     fp = PCBuildUserFilePath(file, "", 1, "wb");
     for (dev = 0; dev < 6; dev++) {
         fwrite(NuConfigNewline, 2, 1, fp);
@@ -308,10 +310,10 @@ int NuConfigWrite(char *file, int *table) {
     fwrite(NuConfigNewline, 2, 1, fp);
     fwrite(NuConfigNewline, 2, 1, fp);
     table[3] |= menu_6c978c << 16;
-    for (j = 0; j < 24; j++) {
-        fwrite(NuConfigSettingNames[j], strlen(NuConfigSettingNames[j]), 1, fp);
+    for (j = 0, vp = table, np = NuConfigSettingNames; j < 24; j++, np++, vp++) {
+        fwrite(*np, strlen(*np), 1, fp);
         fwrite("\t\t", 2, 1, fp);
-        sprintf(num, "%d", table[j]);
+        sprintf(num, "%d", *vp);
         fwrite(num, strlen(num), 1, fp);
         fwrite(NuConfigNewline, 2, 1, fp);
     }
