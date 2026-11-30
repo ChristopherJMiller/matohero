@@ -588,24 +588,22 @@ void PlasmaMgr::Process() {
     }
     increment = 0;
     m_RippleTimer = FRAMETIME + m_RippleTimer;
-    if (m_RippleTimer > 1.0f / 30.0f) {
-        do {
-            m_RippleTimer -= 1.0f / 30.0f;
-            increment++;
-        } while (m_RippleTimer > 1.0f / 30.0f);
-        if (increment > 0) {
-            for (i = 0; i < 6; i++) {
-                if (i > 0 && m_Ripple[i] == -1 && NuRandFloat() < 0.05f) {
-                    m_Ripple[i] = 0;
-                } else {
-                    if (m_Ripple[i] >= 0) {
-                        m_Ripple[i] += increment;
-                        if (i > 0 && m_Ripple[i] > PlasmaRippleLife * 4) {
-                            m_Ripple[i] = -1;
-                            if (m_RippleVfxId[i] >= 0) {
-                                VFX_Release(m_RippleVfxId[i]);
-                                m_RippleVfxId[i] = -1;
-                            }
+    while (m_RippleTimer > 1.0f / 30.0f) {
+        m_RippleTimer -= 1.0f / 30.0f;
+        increment++;
+    }
+    if (increment > 0) {
+        for (i = 0; i < 6; i++) {
+            if (i > 0 && m_Ripple[i] == -1 && NuRandFloat() < 0.05f) {
+                m_Ripple[i] = 0;
+            } else {
+                if (m_Ripple[i] >= 0) {
+                    m_Ripple[i] += increment;
+                    if (i > 0 && m_Ripple[i] > PlasmaRippleLife * 4) {
+                        m_Ripple[i] = -1;
+                        if (m_RippleVfxId[i] >= 0) {
+                            VFX_Release(m_RippleVfxId[i]);
+                            m_RippleVfxId[i] = -1;
                         }
                     }
                 }

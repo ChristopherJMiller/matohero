@@ -736,13 +736,13 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
     instNUGCUTSCENE *cutscene;
 
     if (sys == NULL) {
-        goto end;
+        return controller;
     }
     if (fromnode == NULL) {
-        goto end;
+        return controller;
     }
     if (tonode == NULL) {
-        goto end;
+        return controller;
     }
     if (objname == NULL) {
         if (cutscenename == NULL) {
