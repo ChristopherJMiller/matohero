@@ -249,3 +249,37 @@ Chris's decision). `--original --update-ref` runs the unhooked exe on a fixed ti
 guard, so a slip could save) to make the menu references: not yet run in the main tree. Use it
 as the standard smoke test for merges that touch gameplay code; the quick key-timeline test
 still suits boot-only changes.
+
+## Variant search (`tools/permute.py`, `tools/permbatch.py`, 2026-11-29)
+
+```
+tools/permute.py --list FILE [--patience 90] [--min-variants 100] [--max-minutes 8]
+                 [--max-score 0.93] [--skip-searched OLD_RESULTS...] [--seed N]
+tools/permute.py --list FILE --minutes N     # the old fixed budget per function
+tools/permute.py 0xADDR --minutes 2          # one function
+tools/permbatch.py apply WS [WS...] [--dry-run]
+```
+
+- **Budget.** A function stops after `--patience` seconds and `--min-variants` variants with no
+  improvement. It keeps going while improving, up to `--max-minutes`. It skips functions at
+  `--max-score` or above, and ones listed in earlier results unless their body has changed.
+  Each result line is followed by `# ADDR stop=REASON variants=N ...`.
+- **Reduced translation units.** Each variant is scored in a smaller copy of its file:
+  - the other non-static, non-inline functions' bodies are stripped (except ones before the
+    target that it calls);
+  - the leading `#include` block is precompiled (`#pragma hdrstop`, `/Yc`/`/Yu`);
+  - header parsing was most of the per-variant cost, so variants per run rise 5-15x on big
+    files (57 to 743 in 2 minutes on `levelmgr.cpp`).
+- **The guard.** Once per function, the unmodified body is scored in both the full file and the
+  reduced one, and the reduced one is used only if the scores are identical. Otherwise the log
+  says why, and the full file is used. `--full-tu` forces the old behaviour. Gains are confirmed
+  anyway by a real build when applied.
+- **Applying (`tools/permbatch.py apply`).** Run it in the main tree after refreshing
+  `build/report.prev.json`. It:
+  - applies the un-held gains;
+  - runs `tools/fgroup.py` before and after the held (`bracket-sum`) variants, and keeps one
+    only if fgroup pairs at least half its sums and none goes from SAME to DIFFERENT;
+  - restores from git HEAD any applied function that regresses;
+  - prints a summary, including a REVIEW list (cache-read, inline-local) whose diffs need
+    reading.
+  Then check STRING markers, run the smoke test, commit and push.

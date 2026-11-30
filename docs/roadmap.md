@@ -71,7 +71,9 @@ the method mix, not tool speed:
      `tools/permbatch.py`, with the fgroup check automated.
   3. `tools/explain.py` summarises each function's difference for worker briefs.
 - **Next:**
-  - a one-function translation unit for the search's scoring (4-8x faster on big files);
+  - ~~a one-function translation unit for the search's scoring~~ done 2026-11-29
+    (`tools/tureduce.py`): the time went to header parsing, so a precompiled header prefix
+    plus stripped bodies gives 5-15x; see docs/running.md;
   - scoring over the original's full length;
   - a dataflow-equivalence checker for the scheduling residue (proof only, no text rule);
   - R7 (`pop ecx; ret` against `add esp, 4; ret`, 3 functions).
