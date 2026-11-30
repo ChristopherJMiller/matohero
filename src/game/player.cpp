@@ -1850,9 +1850,8 @@ void FPSPlayer::ProcessHitZone() {
 
     // STRING: BIONICLE 0x5d51bc
     hitWin = theGuiMaker->CloneWindow(theGuiMaker->FindWindow("hit_zone", 1));
-    VuVec hitVec;
     if (hitWin != 0) {
-        hitVec = LastHitVec();
+        VuVec hitVec = LastHitVec();
         {
             float fMag;
             VU_MAGNITUDE(hitVec, fMag)
@@ -1873,8 +1872,8 @@ void FPSPlayer::ProcessHitZone() {
             float hitAngle;
             float lookAngle;
 
-            ZLook.z = CameraMtx.m[2][2];
             ZLook.x = CameraMtx.m[2][0];
+            ZLook.z = CameraMtx.m[2][2];
             hitAngle = ((float)NuAtan2D(hitVec.x, hitVec.z) * 1.5258789e-05f) * 360.0f;
             lookAngle = ((float)NuAtan2D(ZLook.x, ZLook.z) * 1.5258789e-05f) * 360.0f;
             Angle = (hitAngle - lookAngle) + 180.0f;

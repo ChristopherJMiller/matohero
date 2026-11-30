@@ -156,10 +156,11 @@ RadarBlip *RadarManager::AddBlipInternal(VuVec *vec, int critical) {
             memset(blip, 0, sizeof(RadarBlip));
             blip->next = NULL;
             blip->prev = NULL;
-            blip->pos.x = target_pos.x;
-            blip->pos.y = 0.0f;
-            blip->pos.z = target_pos.z;
-            blip->pos.w = target_pos.w;
+            VuVec *bp = &blip->pos;
+            bp->x = target_pos.x;
+            bp->y = 0.0f;
+            bp->z = target_pos.z;
+            bp->w = target_pos.w;
             blip->critical = critical;
             blip->range_sqr = fMagSqr;
             blip->next = NULL;
