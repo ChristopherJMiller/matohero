@@ -249,13 +249,13 @@ void RigidMass::IntegratePosition(float dt) {
     Add3(WorldCom, LinearVelocity * dt);
     VuVec dq;
     QuatMulPure(&dq, &AngularVelocity, &Rotation);
-    VecAddScaled(&Rotation, &dq, dt * -0.5f);
-    float inv = 1.0f / (float)sqrt(Rotation.w * Rotation.w + Rotation.z * Rotation.z + Rotation.y * Rotation.y +
-                                   Rotation.x * Rotation.x);
-    Rotation.x = inv * Rotation.x;
-    Rotation.y = inv * Rotation.y;
-    Rotation.z = inv * Rotation.z;
-    Rotation.w = inv * Rotation.w;
+    VuVec *q = &Rotation;
+    VecAddScaled(q, &dq, dt * -0.5f);
+    float inv = 1.0f / (float)sqrt(q->w * q->w + q->z * q->z + q->y * q->y + q->x * q->x);
+    q->x = inv * q->x;
+    q->y = inv * q->y;
+    q->z = inv * q->z;
+    q->w = inv * q->w;
     WorldInertia = 0;
     NetForce.x = 0.0f;
     NetForce.y = 0.0f;

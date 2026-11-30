@@ -348,6 +348,7 @@ Geom *DynoScene::RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsign
     RayResult TempResult;
     Collider *List[500];
     Geom *ClosestBody;
+    Geom *Ret;
 
     if (!useFancyCast) {
         return OldRayCast(Ray, Result, Flags, GroupMask);
@@ -355,8 +356,8 @@ Geom *DynoScene::RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsign
     Result.Tofi = Ray.Length;
     memcpy(&TempRay, &Ray, sizeof(DynoRay));
     VuVec Extents(0.0f, 0.0f, 0.0f);
-    ClosestBody = 0;
     int NumColliders = BPhase->AABBCastColliders2D(Ray, Extents, List, 500);
+    ClosestBody = 0;
     int i = 0;
     if (NumColliders > 0) {
         do {
@@ -375,13 +376,16 @@ Geom *DynoScene::RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsign
         if (TERRAIN->RayCast(TempRay, TempResult, Flags) && TempResult.Tofi < TempRay.Length) {
             TempRay.Length = TempResult.Tofi;
             Result = TempResult;
-            ClosestBody = TERRAIN;
+            Ret = TERRAIN;
+            goto done;
         }
     }
+    Ret = ClosestBody;
+done:
     VuVec *N = &Result.HitNormal;
     NuVecNorm((NUVEC *)N, (NUVEC *)N);
     N->w = 1.0f;
-    return ClosestBody;
+    return Ret;
 }
 
 // FUNCTION: BIONICLE 0x599090
