@@ -2925,6 +2925,17 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **An out-of-line member call whose `this` register came from an earlier `lea` (`ecx =
+  &R.Normal`) means a named pointer to that member, used for both the arithmetic and the
+  call:** `VuVec *N = &R.Normal; ... N->operator*(t)`. `S.Field = Tmp = Call();` (a temp plus
+  a chained store) copies a returned VuVec as the original does: x and y through float
+  registers, z and w through memory (`SphereGeom::RayCast`, 82.5% to exact, 2026-11-30).
+- **When the original builds a vector in one slot and copies it to another, declare the copy
+  as the variable and leave the next call's output a bare local:**
+  `VuVec m2 = Origin - C0; VuVec m;` (`RayCastCapsule`, 77% to 99.2%).
+- **A function-static's position among the locals' initialisers decides whether its guard
+  test comes before or after their stores** (`BuildWaterTable`, 94.5% to 97.3%).
+
 - **Where the original re-reads a global (`mov eax, [global]`) that ours has in a local, pass
   the global itself;** where it keeps a global in a register across a call, it had a local.
   A pointer field reloaded before every store (`mov ecx, [ebp+0x28]`) means the original wrote
