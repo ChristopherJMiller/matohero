@@ -75,7 +75,11 @@ the method mix, not tool speed:
     (`tools/tureduce.py`): the time went to header parsing, so a precompiled header prefix
     plus stripped bodies gives 5-15x; see docs/running.md;
   - scoring over the original's full length;
-  - a dataflow-equivalence checker for the scheduling residue (proof only, no text rule);
+  - a dataflow-equivalence checker for the scheduling residue (proof only, no text rule):
+    **prototype done 2026-11-30** (`tools/dfequiv.py`, report-only, not counted). It proves 25 of
+    the 90 reorder-only functions by symbolic block execution: register bijections per successor,
+    one learned stack-slot bijection, and no float reassociation. A Fable soundness audit is
+    running; counting use waits on its verdict (a separate "equivalent" tier at most);
   - R7 (`pop ecx; ret` against `add esp, 4; ret`, 3 functions).
 - **Stopped:** searching 93%+, second search passes, hand polish of 95-98% reorder-only
   functions, judging held variants one at a time, and long roadmap rewrites every tick.
