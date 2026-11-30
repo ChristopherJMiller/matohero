@@ -8,12 +8,30 @@
   tools/permute.py NuVecRotateX --try f    score hand-written bodies from file f instead
                                            (bodies between the braces, separated by
                                            lines of ----)
-  tools/permute.py --list FILE --minutes N batch: each address in FILE (one per line, the
-                                           rest of the line ignored, # comments) for N
-                                           minutes in turn; writes
+  tools/permute.py --list FILE [--seed S]  batch: each address in FILE (one per line, the
+                                           rest of the line ignored, # comments) in turn,
+                                           on an adaptive budget (below); writes
                                            build/scratch/permute-results.txt and the best
                                            bodies to build/scratch/permute-best/<addr>.txt;
                                            src is not touched
+  tools/permute.py --list FILE --minutes N  the same with a fixed N minutes per function
+
+Batch budget (an audit of 1,421 runs: gains come early, and 80% of the variants went to runs
+that found nothing):
+  * default, adaptive: a function stops when nothing better has turned up for --patience seconds
+    (90) AND at least --min-variants (100) variants were tried since the last improvement; while it
+    keeps improving it runs on, up to --max-minutes (8);
+  * --minutes N (without --patience/--min-variants/--max-minutes) is the old fixed budget;
+  * --max-score X (0.93): functions whose baseline is at X or above are skipped (hit rate is 0/50
+    at 97%+, 4% at 93-97%); pass --max-score 1 to search everything;
+  * --skip-searched FILE...: skip functions already listed in earlier results files (e.g.
+    ../BiHeroes-worktrees/*/build/scratch/permute-results.txt). A results file inside a workspace
+    tree lets the check compare bodies: a function whose body in this tree differs from that
+    workspace's (changed since) is searched again; without the tree, or when the result line
+    has no such body, the address alone decides.
+Each function's line in the results is followed by `# ADDR stop=REASON variants=N
+since-improvement=M first=F last=L seconds=T` (REASON: patience, max-time, fixed-time, exact,
+exhausted); permapply ignores `#` lines. Skipped functions get `ADDR skipped: ...` lines.
 
 Needs build/Bionicle.exe, .pdb, .map and build/obj up to date (tools/build.py): the score of
 a variant is what reccmp would give it. Run it under a memory cap, e.g. (ulimit -v 6000000).
@@ -163,14 +181,22 @@ class Searcher:
             body = new
         return body
 
-    def run(self, seconds, budget, seed):
+    def run(self, seconds, budget, seed, patience=None, min_variants=0):
+        """Search until `seconds` have passed, or (patience given) until nothing better has turned
+        up for `patience` seconds and `min_variants` variants; `seconds` is then the hard cap.
+        self.stats says how it ended."""
         rng = random.Random(seed)
         f = self.f
-        deadline = time.time() + seconds
+        t0 = time.time()
+        deadline = t0 + seconds
+        last_imp_t, last_imp_n, first_imp, last_imp = t0, 1, None, None
+        stop = "exhausted"
+        self.stats = {}
         body = f.body
         base = self.evaluate_many([body])[0]
         if base[0] is None:
             print(f"{f.name} @ {f.addr:#x}: the unmodified source didn't compile or the function isn't in the object")
+            self.stats = dict(stop="no-baseline", since=0, first=None, last=None, seconds=0)
             return base, body, base, 0
         best, best_val = body, base
         rep, rep_val = body, base  # best by what reccmp reports (the search ranks by full extent)
@@ -178,7 +204,21 @@ class Searcher:
         print(f"{f.name} @ {f.addr:#x}: baseline {base[1]:.4f}{' (effective)' if base[2] and base[1] < 1 else ''}; "
               f"{len(self.neighbours(body))} moves from the start", flush=True)
         stale = empty = 0
-        while len(self.seen) < budget and best_val[1] < 1.0 and time.time() < deadline:
+        while True:
+            now = time.time()
+            if best_val[1] >= 1.0:
+                stop = "exact"
+                break
+            if len(self.seen) >= budget:
+                stop = "budget"
+                break
+            if now >= deadline:
+                stop = "max-time" if patience else "fixed-time"
+                break
+            if (patience and now - last_imp_t >= patience
+                    and len(self.seen) - last_imp_n >= min_variants):
+                stop = "patience"
+                break
             batch = []
             for _ in range(24):
                 b = self.step(cur, rng, 1 if rng.random() < 0.7 else 2)
@@ -188,6 +228,7 @@ class Searcher:
                 empty += 1
                 if empty >= 20:
                     print("  search space exhausted")
+                    stop = "exhausted"
                     break
                 cur = self.step(best, rng, 3)
                 continue
@@ -204,6 +245,9 @@ class Searcher:
                 if v[0] > best_val[0]:
                     best, best_val = b, v
                     stale = 0
+                    last_imp_t, last_imp_n = time.time(), len(self.seen)
+                    last_imp = last_imp_n
+                    first_imp = first_imp or last_imp_n
                     print(f"  {v[1]:.4f}{' effective' if v[2] and v[1] < 1 else ''} (rank {v[0][1]:.4f}) after "
                           f"{len(self.seen)} variants; moves {'+'.join(self.origin.get(b, ())) or '-'}", flush=True)
                 else:
@@ -216,8 +260,11 @@ class Searcher:
                 if cur_val[0] is None:
                     cur, cur_val = best, best_val
                 stale = 0
+        self.stats = dict(stop=stop, since=len(self.seen) - last_imp_n, first=first_imp, last=last_imp,
+                          seconds=round(time.time() - t0))
         print(f"best {rep_val[1]:.4f} after {len(self.seen)} variants (baseline {base[1]:.4f}); "
-              f"moves {'+'.join(self.origin.get(rep, ())) or '-'}", flush=True)
+              f"moves {'+'.join(self.origin.get(rep, ())) or '-'}; stop {stop} "
+              f"({self.stats['since']} variants since the last improvement, {self.stats['seconds']} s)", flush=True)
         self.best_moves = self.origin.get(rep, ())
         return base, rep, rep_val, len(self.seen)
 
@@ -244,12 +291,12 @@ def make_scorer(func):
     return s
 
 
-def search_one(func, seconds, budget, seed):
+def search_one(func, seconds, budget, seed, patience=None, min_variants=0):
     tmp = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="permute-"))
     try:
         sr = Searcher(func, make_scorer(func), tmp)
-        res = sr.run(seconds, budget, seed)
-        return res + (getattr(sr, "best_moves", ()),)
+        res = sr.run(seconds, budget, seed, patience, min_variants)
+        return res + (getattr(sr, "best_moves", ()), sr.stats)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -259,7 +306,37 @@ def show_diff(old, new):
     print("\n".join(list(diff)[2:]), flush=True)
 
 
-def batch(list_file, minutes, seed):
+RESULT_LINE = re.compile(r"^(0x[0-9a-f]+) (.+?) ([\d.]+) ([\d.]+) (\S+) \(\d+ variants\)")
+
+
+def searched_before(files, root=ROOT):
+    """{address: [(results file, body file or None)]} for the earlier results files."""
+    out = {}
+    for fn in files:
+        fn = Path(fn)
+        for line in fn.read_text().splitlines():
+            m = RESULT_LINE.match(line)
+            if m:
+                out.setdefault(m.group(1), []).append((fn, m.group(5)))
+            elif re.match(r"^0x[0-9a-f]+ skipped", line):
+                pass  # a skip says nothing about a search
+    return out
+
+
+def already_searched(addr, history):
+    """The earlier results file that searched addr on the body this tree still has, or None."""
+    import permapply
+    for fn, body in history.get(addr, ()):
+        ws = fn.resolve().parent.parent.parent  # <ws>/build/scratch/results
+        if (ws / "src").is_dir() and ws.resolve() != ROOT.resolve():
+            there, here = permapply.current_body(ws, addr), permapply.current_body(ROOT, addr)
+            if there is not None and here is not None and there.strip() != here.strip():
+                continue  # changed since: worth another pass
+        return fn
+    return None
+
+
+def batch(list_file, minutes, seed, patience=None, min_variants=0, max_score=0.93, skip_files=()):
     out = SCRATCH / "permute-results.txt"
     bestdir = SCRATCH / "permute-best"
     bestdir.mkdir(parents=True, exist_ok=True)
@@ -268,6 +345,9 @@ def batch(list_file, minutes, seed):
         line = line.split("#")[0].strip()
         if line:
             addrs.append(line.split()[0])
+    history = searched_before(skip_files)
+    scores = baseline_scores()
+    total = {}
     with open(out, "a") as fh:
         fh.write("# address name before best body (variants)\n")
         for k, a in enumerate(addrs):
@@ -275,7 +355,22 @@ def batch(list_file, minutes, seed):
             # to compile is skipped, not the end of the batch.
             try:
                 func = find_function(a)
-                base, best_body, best_val, n, moves = search_one(func, minutes * 60, 10**9, seed + k)
+                score = scores.get(f"{func.addr:#x}")
+                if score is not None and score >= max_score:
+                    msg = f"score {score:.4f} >= --max-score {max_score}"
+                    print(f"{a}: {msg}")
+                    fh.write(f"{a} skipped: {msg}\n")
+                    fh.flush()
+                    continue
+                prev = already_searched(f"{func.addr:#x}", history)
+                if prev:
+                    msg = f"already searched ({prev})"
+                    print(f"{a}: {msg}")
+                    fh.write(f"{a} skipped: {msg}\n")
+                    fh.flush()
+                    continue
+                base, best_body, best_val, n, moves, st = search_one(func, minutes * 60, 10**9, seed + k,
+                                                                      patience, min_variants)
             except (SystemExit, Exception) as err:
                 fh.write(f"{a} skipped: {err}\n")
                 fh.flush()
@@ -285,8 +380,21 @@ def batch(list_file, minutes, seed):
             show_diff(func.body, best_body)
             fh.write(f"{func.addr:#x} {func.name} {base[1]:.4f} {best_val[1]:.4f} {path.relative_to(ROOT)} ({n} variants)"
                      f" moves {'+'.join(moves) or '-'}\n")
+            fh.write(f"# {func.addr:#x} stop={st['stop']} variants={n} since-improvement={st['since']} "
+                     f"first={st['first'] or '-'} last={st['last'] or '-'} seconds={st['seconds']}\n")
             fh.flush()
+            total[st["stop"]] = total.get(st["stop"], 0) + 1
+    print("stop reasons: " + ", ".join(f"{v} {k}" for k, v in sorted(total.items())))
     print(f"results in {out.relative_to(ROOT)}")
+
+
+def baseline_scores():
+    """{address: matching} from build/report.json (the last reccmp run), or {}."""
+    import json
+    try:
+        return {e["address"]: e.get("matching", 0.0) for e in json.load(open(build.BUILD / "report.json"))["data"]}
+    except (OSError, ValueError, KeyError):
+        return {}
 
 
 def main():
@@ -298,12 +406,25 @@ def main():
     ap.add_argument("--time", type=int, default=900, help="wall-clock limit in seconds")
     ap.add_argument("--try", dest="try_file", type=Path, help="score the bodies in this file")
     ap.add_argument("--list", type=Path, help="batch: file of function addresses")
-    ap.add_argument("--minutes", type=float, default=10, help="batch: minutes per function")
+    ap.add_argument("--minutes", type=float, help="batch: fixed minutes per function (old behaviour)")
+    ap.add_argument("--patience", type=float, help="batch: stop after this many seconds without improvement (90)")
+    ap.add_argument("--min-variants", type=int, help="batch: ... and this many variants since the last one (100)")
+    ap.add_argument("--max-minutes", type=float, help="batch: hard cap per function (8)")
+    ap.add_argument("--max-score", type=float, default=0.93, help="batch: skip functions at or above this score")
+    ap.add_argument("--skip-searched", type=Path, nargs="+", default=[], metavar="FILE",
+                    help="batch: skip functions listed in these earlier results files")
     args = ap.parse_args()
     SCRATCH.mkdir(parents=True, exist_ok=True)
 
     if args.list:
-        batch(args.list, args.minutes, args.seed)
+        adaptive = any(x is not None for x in (args.patience, args.min_variants, args.max_minutes)) \
+            or args.minutes is None
+        if adaptive:
+            minutes, patience = args.max_minutes or 8, args.patience if args.patience is not None else 90
+            minv = args.min_variants if args.min_variants is not None else 100
+        else:
+            minutes, patience, minv = args.minutes, None, 0
+        batch(args.list, minutes, args.seed, patience, minv, args.max_score, args.skip_searched)
         return 0
     if not args.function:
         ap.error("a function or --list is required")

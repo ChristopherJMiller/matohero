@@ -78,6 +78,21 @@ def replace_body(addr, body):
     return str(f.relative_to(ROOT))
 
 
+def plan(ws, min_gain=0.0001):
+    """One dict per gain in the batch's results: addr, name, before, best, body (Path), moves,
+    review (moves needing a diff read), held (held moves) and status: "apply", "applied" (this
+    tree's body already equals the best) or "changed" (changed here since the batch started)."""
+    out = []
+    for addr, name, before, best, body, moves in gains(ws, min_gain):
+        new, cur = body.read_text(), current_body(ROOT, addr)
+        names = set(moves.split("+")) if moves else set()
+        status = ("applied" if cur is not None and cur.strip() == new.strip()
+                  else "changed" if cur != current_body(ws, addr) else "apply")
+        out.append(dict(addr=addr, name=name, before=before, best=best, body=body, moves=moves,
+                        review=sorted(names & REVIEW_MOVES), held=sorted(names & HELD_MOVES), status=status))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("workspace", type=Path)
@@ -87,25 +102,24 @@ def main():
                     help="also apply variants using a held move (read their diffs first)")
     args = ap.parse_args()
     ws = args.workspace.resolve()
-    for addr, name, before, best, body, moves in gains(ws, args.min_gain):
-        new, cur = body.read_text(), current_body(ROOT, addr)
-        if cur is not None and cur.strip() == new.strip():
-            continue  # already applied
-        if cur != current_body(ws, addr):
+    for g in plan(ws, args.min_gain):
+        addr, name, before, best, moves = g["addr"], g["name"], g["before"], g["best"], g["moves"]
+        if g["status"] == "applied":
+            continue
+        if g["status"] == "changed":
             print(f"{addr} {name} skipped: changed here since the batch started")
             continue
         # Moves whose safety depends on types or float rounding the text can't show: read the
         # diff before keeping such a variant.
-        review = sorted(set(moves.split("+")) & REVIEW_MOVES) if moves else []
-        held = sorted(set(moves.split("+")) & HELD_MOVES) if moves else []
+        review, held = g["review"], g["held"]
         if held and not args.allow_held:
             print(f"{addr} {name} {before:.4f} -> {best:.4f} held ({', '.join(held)}: compare "
-                  "tools/fgroup.py before and after the variant, then --allow-held)")
+                  "tools/fgroup.py before and after the variant, then --allow-held; "
+                  "tools/permbatch.py does it)")
             continue
-        where = replace_body(addr, new) if args.apply else "(dry run)"
+        where = replace_body(addr, g["body"].read_text()) if args.apply else "(dry run)"
         note = f"  moves {moves}" + (f"  REVIEW ({', '.join(review)})" if review else "") if moves else ""
         print(f"{addr} {name} {before:.4f} -> {best:.4f} {where}{note}")
-
 
 if __name__ == "__main__":
     sys.exit(main())
