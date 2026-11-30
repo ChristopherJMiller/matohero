@@ -2925,6 +2925,12 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Unsolved: a store our MSVC drops as dead that the original keeps.** `NuSoundPlayStereoV`
+  stores `i.SSampleR`/`i.SSampleL` before its loop and again at the exit. Storing to the struct
+  earlier, or making the field the loop variable, didn't bring it back (2026-11-30). The same
+  wave (6 small engine functions, 0 raised) found nothing source-steerable in float product
+  order (`NuMtxInvRSS`) or in `AddRotated`'s sum grouping (`RigidMass::IntegrateVelocity`).
+
 - **When a score stalls at 97-99% on a jump to the return block, check each early exit's return
   value.** `Action_NidhikiGroundedState` returned 1 for a dead creature where the original
   returns 0 (89.4% to exact with the fix, 2026-11-30).
