@@ -32,29 +32,39 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
     float t = -1.0f;
 
     do {
-        VuVec S;
-        S.x = Ellipse->Position().x;
-        S.y = Offset * t + Ellipse->Position().y;
-        S.z = Ellipse->Position().z;
-        S.w = Ellipse->Position().w;
+        VuVec S = Ellipse->Position();
+        S.y = Offset * t + S.y;
         VuVec D;
         D = SubFwd(S, Box->Position());
         VuVec s = D;
         NuVecInvMtxRotate((NUVEC *)&s, (NUVEC *)&D, (NUMTX *)Box->Transform);
-        if (s.x <= -B->Extents.x) {
-            D += ScaleFwd(B->Extents.x, *(VuVec *)&Box->Transform->m[0][0]);
+        float *M = &Box->Transform->m[0][0];
+        if (-B->Extents.x >= s.x) {
+            D += ScaleFwd(B->Extents.x, *(VuVec *)&M[0]);
         } else {
-            D -= *(VuVec *)&Box->Transform->m[0][0] * (s.x < B->Extents.x ? s.x : B->Extents.x);
+            if (s.x < B->Extents.x) {
+                { VuVec t = ScaleFwd(s.x, *(VuVec *)&M[0]); D -= t; }
+            } else {
+                { VuVec t = ScaleFwd(B->Extents.x, *(VuVec *)&M[0]); D -= t; }
+            }
         }
-        if (s.y <= -B->Extents.y) {
-            D += ScaleFwd(B->Extents.y, *(VuVec *)&Box->Transform->m[1][0]);
+        if (-B->Extents.y >= s.y) {
+            D += ScaleFwd(B->Extents.y, *(VuVec *)&M[4]);
         } else {
-            D -= *(VuVec *)&Box->Transform->m[1][0] * (s.y < B->Extents.y ? s.y : B->Extents.y);
+            if (s.y < B->Extents.y) {
+                { VuVec t = ScaleFwd(s.y, *(VuVec *)&M[4]); D -= t; }
+            } else {
+                { VuVec t = ScaleFwd(B->Extents.y, *(VuVec *)&M[4]); D -= t; }
+            }
         }
-        if (s.z <= -B->Extents.z) {
-            D += ScaleFwd(B->Extents.z, *(VuVec *)&Box->Transform->m[2][0]);
+        if (-B->Extents.z >= s.z) {
+            D += ScaleFwd(B->Extents.z, *(VuVec *)&M[8]);
         } else {
-            D -= *(VuVec *)&Box->Transform->m[2][0] * (s.z < B->Extents.z ? s.z : B->Extents.z);
+            if (s.z < B->Extents.z) {
+                { VuVec t = ScaleFwd(s.z, *(VuVec *)&M[8]); D -= t; }
+            } else {
+                { VuVec t = ScaleFwd(B->Extents.z, *(VuVec *)&M[8]); D -= t; }
+            }
         }
         float Depth = D.x * D.x + D.z * D.z + D.y * D.y;
         if (Depth < E->SqrRadius) {

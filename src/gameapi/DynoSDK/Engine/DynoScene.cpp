@@ -1394,17 +1394,19 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
     for (i = 0; i < Set->NumGeoms; i++) {
         dynoGeom &G = Set->Geoms[i];
         if (G.specialIndex == SpecialIndex) {
-            VuVec Extents;
-            Extents.Set(G.Extents[0], G.Extents[1], G.Extents[2]);
+            VuVec Extents = VuVec(G.Extents);
             TransformIndex[NumShapes] = G.TransformIndex;
             Geom *Shape;
             switch (G.Type) {
-            case 1:
-                Shape = new (0) SphereGeom(Extents.x);
+            case 1: {
+                float SphereRadius = Extents.x;
+                Shape = new (0) SphereGeom(SphereRadius);
                 break;
+            }
             case 2: {
                 float Radius = Extents.x > Extents.z ? Extents.x : Extents.z;
-                Shape = (Geom *)new (0) CapsuleGeom(Radius, (Extents.y - Radius) + (Extents.y - Radius));
+                float Length = (Extents.y - Radius) + (Extents.y - Radius);
+                Shape = (Geom *)new (0) CapsuleGeom(Radius, Length);
                 break;
             }
             case 3:
