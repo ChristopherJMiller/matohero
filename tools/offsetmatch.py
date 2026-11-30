@@ -42,6 +42,19 @@ same bytes, different text. Such pairs count as identical (named_constant), and
 regress.py accepts a drop whose new differences are all of this kind
 (only_naming_artifacts).
 
+R8, calls to identical code (2026-11-29): a differing call whose original target has no
+function in Ghidra's list (an out-of-line copy of an inline, e.g. the copy of GUIInput's
+accessor at 0x4b5210 that GUIButton::Update calls; `call <OFFSETnn>` in the report) counts
+when FoldedCallees.equal accepts it against the function our call reaches. The original's
+extent is bounded by decoding (bounded_extent): only direct jumps inside the function, no
+indirect jump, no int3/undecodable byte, ending at the first ret after the farthest branch
+target, at most 0x400 bytes; otherwise the call is not explained. The bodies must then be
+instruction-for-instruction equal with the existing normalisation (calls through
+same_target/equal, fields through field_ok). One addition, only inside an R8 callee: a
+float/double read from the constant pool (pool_constant) where ours is a `__real@...`
+symbol, the instruction reads exactly that width at an absolute address, and the original's
+bytes there are the same value (neither build has an annotation for these).
+
 Rules that replace name and offset coincidences with mechanical checks (2026-11-28):
   * R1, private statics (a static-local guard such as CalcPoiMtx's): a differing value pair in
     a writable data section of each exe, where each value appears as an imm32/disp32 only
@@ -344,6 +357,9 @@ class FoldedCallees:
                     self.syms.setdefault(int(m.group(2), 16), m.group(1))
         self.sym_addrs = sorted(self.syms)
         self.hits = {}
+        self.extent_cache = {}
+        self.in_r8 = 0
+        self.r8 = set()  # (orig, ours) callee pairs equal() accepted by R8
 
     def next_symbol(self, va):
         i = bisect.bisect_right(self.sym_addrs, va)
@@ -443,6 +459,57 @@ class FoldedCallees:
                 return False
         return True
 
+    def bounded_extent(self, va):
+        """R8: the size of the original's code at va, which Ghidra's list doesn't have (an
+        out-of-line copy of an inline), or None when it can't be bounded soundly. Decode
+        linearly; every branch must be a rel8/rel32 jcc or jmp landing inside [va, end) (no
+        indirect jump, no tail jump out), and every call a rel32 or an indirect call through
+        memory (calls return). The end is the first ret / ret N after the farthest forward
+        branch target, with no undecodable byte, int3 or padding before it."""
+        if va in self.extent_cache:
+            return self.extent_cache[va]
+        import capstone
+        self.extent_cache[va] = None
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        md.detail = True
+        dec = lambda a: next(md.disasm(self.orig_img.read(a, 16), a), None)
+        pc, far, jumps = va, va, []
+        try:
+            while pc - va <= 0x400:
+                insn = dec(pc)
+                if insn is None or insn.mnemonic in ("int3", "hlt", "ud2", "int", "in", "out", "retf", "iret"):
+                    return None
+                pc += insn.size
+                if insn.mnemonic == "ret":
+                    if pc > far:
+                        break
+                    continue
+                if capstone.CS_GRP_JUMP in insn.groups:
+                    ops = insn.operands
+                    if len(ops) != 1 or ops[0].type != capstone.x86.X86_OP_IMM:
+                        return None  # indirect (a jump table, a tail call)
+                    t = ops[0].imm
+                    if t < va or t > va + 0x400:
+                        return None
+                    jumps.append(t)
+                    far = max(far, t)
+            else:
+                return None
+        except Exception:
+            return None
+        end = pc
+        if any(not (va <= t < end) for t in jumps):
+            return None
+        # Every branch target must be an instruction boundary of the linear decode.
+        starts, a = set(), va
+        while a < end:
+            starts.add(a)
+            a += dec(a).size
+        if any(t not in starts for t in jumps) or a != end:
+            return None
+        self.extent_cache[va] = end - va
+        return end - va
+
     def same_target(self, to, tr):
         if self.orig_of.get(tr) == to:
             return True
@@ -455,6 +522,12 @@ class FoldedCallees:
             return self.cache[key]
         self.cache[key] = False  # no recursion through the pair itself
         size = self.sizes.get(to)
+        r8_scope = False
+        if not size:
+            size = self.bounded_extent(to)  # R8: an address Ghidra has no function at
+            if size:
+                r8_scope = True
+                self.in_r8 += 1
         ok = bool(size) and size <= 0x400
         off = 0
         while ok and off < size:
@@ -470,10 +543,31 @@ class FoldedCallees:
                     ok = self.same_target(t_o, t_r) or self.equal(t_o, t_r)
                 else:
                     ok = any(self.field_ok(v_o, v_r, to, tr) is not None
+                             or (self.in_r8 and self.pool_constant(oi, v_o, v_r))
                              for _, v_o, v_r in fields(ob, rb))
             off += oi.size
+        if r8_scope:
+            self.in_r8 -= 1
+            if ok:
+                self.r8.add((to, tr))
+                self.stats["R8"] += 1
         self.cache[key] = ok
         return ok
+
+    def pool_constant(self, oi, v_o, v_r):
+        """Inside an R8 callee: a float/double read from the compiler's constant pool. Ours
+        is a `__real@...` symbol (8 hex digits for a dword, 16 for a qword) in .rdata, the
+        instruction reads exactly that many bytes from the absolute address, and the
+        original's bytes there are the same value. Read-only data with equal contents."""
+        name = self.syms.get(v_r, "")
+        m = re.fullmatch(r"__real@([0-9a-f]+)", name)
+        if not m or not (self.orig_img.in_rdata(v_o) and self.ours_img.in_rdata(v_r)):
+            return False
+        width = len(m.group(1)) // 2
+        if width not in (4, 8) or f"{'dword' if width == 4 else 'qword'} ptr [{v_o:#x}]" not in oi.op_str:
+            return False
+        return self.orig_img.read(v_o, width) == bytes.fromhex(m.group(1))[::-1] \
+            and self.ours_img.read(v_r, width) == bytes.fromhex(m.group(1))[::-1]
 
 
 def check(entry, orig_img, ours_img, gvars, ext, folded, callees, defer=None):
@@ -514,7 +608,10 @@ def check(entry, orig_img, ours_img, gvars, ext, folded, callees, defer=None):
                         explained.append(f"{oa}: {folded[to][0]} (folded copy)")
                         continue
                     if callees.equal(to, tr):
-                        explained.append(f"{oa}: {to:#x}'s code (folded by the original's linker)")
+                        if (to, tr) in callees.r8:
+                            explained.append(f"{oa}: R8: call {to:#x} (no marker) has the same code as {tr:#x}")
+                        else:
+                            explained.append(f"{oa}: {to:#x}'s code (folded by the original's linker)")
                         continue
                 cands = fields(bytes(oi.bytes), bytes(ri.bytes))
                 if not cands:
