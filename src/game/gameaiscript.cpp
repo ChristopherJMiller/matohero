@@ -4355,18 +4355,18 @@ GAMEACT(NidhikiGroundedState) {
         if (opponent != NULL && processor->action_timer <= 0.0f &&
             NuVecDistSqr(&ai->apiobj->pos, &opponent->ApiPos, (NUVEC *)&vToOpponent) < 9.0f) {
             vToOpponent.Normalise();
-            const VuVec &n = -TC_ROW(TERRCHAR(cr), 2);
-            if (vToOpponent.z * n.z + vToOpponent.y * n.y + vToOpponent.x * n.x >= NuTrigTable[12288]) {
+            const VuVec *n = &(-TC_ROW(TERRCHAR(cr), 2));
+            if (vToOpponent.x * n->x + vToOpponent.y * n->y + vToOpponent.z * n->z >= NuTrigTable[12288]) {
                 processor->action_data1 = 1;
             } else {
                 processor->action_data1 = 2;
             }
         }
-        if (cr->Health > (int)processor->action_data4) {
-            return 0;
+        if (cr->Health <= (int)processor->action_data4) {
+            return 1;
         }
     }
-    return 1;
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x446780
