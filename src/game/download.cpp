@@ -3542,8 +3542,10 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
         DefaultLocalMtx[JointIdCurrent].m[2][3] = 0.0f;
         SetTransInl(&DefaultLocalMtx[JointIdCurrent], *(VuVec *)&v000);
     }
-    DefaultLocalMtx[0] = DefaultLocalMtx[1];
     SetTransInl(&DefaultLocalMtx[0], *(VuVec *)&v000);
+    *(VuVec *)&DefaultLocalMtx[0].m[0] = *(VuVec *)&DefaultLocalMtx[1].m[0];
+    *(VuVec *)&DefaultLocalMtx[0].m[1] = *(VuVec *)&DefaultLocalMtx[1].m[1];
+    *(VuVec *)&DefaultLocalMtx[0].m[2] = *(VuVec *)&DefaultLocalMtx[1].m[2];
     BaseTweenVal = 1.0f;
     for (j = 0; j < NumLinks - 2; j++) {
         BaseTweenVal = (1.0f / TweenMultDelta) * BaseTweenVal;
