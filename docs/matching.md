@@ -2420,6 +2420,14 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **Where the original has one inline `return false` block right after several checks, write
+  separate `if (x) return false;` statements.** An `||` chain, with or without an else, puts the
+  block at the function's end (`BroadPhase::AddCollider`, 90.2% to 99.2% effective,
+  2026-11-30).
+- **A clamp whose first arm uses setcc and second branches (`jl; mov ecx, eax`) is
+  `if (size >= MAX0(bytes)) { if (bytes < 0) goto none; size = bytes; }`;** two ternaries give
+  setcc for both arms (`NuDatFileRead`, 96.4% to exact).
+
 - **A flag the original materialises early (`xor ecx, ecx; sete cl; mov edi, ecx`) and reuses
   later as a call argument is a named int local initialised there:** `int Full = LostMask == 0;`
   (`FPSPlayer::OnDeath`, 79% to exact with a `slot` local, 2026-11-30).
