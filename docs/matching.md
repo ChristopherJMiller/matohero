@@ -2791,6 +2791,14 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A loop writing consecutive fields of `arr[i]` gets a strength-reduced pointer anchored at
+  the first field it uses; a `T *p = &arr[i];` local moves the anchor.**
+  `Profile::MemStateReadPending` went from 95.2% to exact with
+  `p = &Pending[i]; p->Indx = ...; p->X = ...`, the form its sibling `MemStateWritePending`
+  already used (2026-11-29). Try it when a loop's `lea R, [base + IMM]` differs and the stores
+  match. The reverse holds for reads: hoisting `ptr->Name` into a local in the `FindSplines`
+  loops dropped them from 94% to 58%.
+
 - **A shared inline constructor's store order changes the scheduling of every caller.**
   `MemoryBuffer` computing `Remaining` first lifted `xGScene` from 93% to 98.8% (counted),
   `xCreaturePerm` from 88% to 96% and `xCutscene` from 92% to 94%. It cost
