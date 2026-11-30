@@ -2405,6 +2405,15 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **An `else if (A || B) { body }` whose body we place at the function's end, but the original
+  keeps inline: split it into `else if (A) { body } else if (B) { body }`.** The body is
+  duplicated, with no size cost (`Creature::GetParam`, 91.4% to exact, 2026-11-29).
+- **`if (X) { ...; return X; } ...; return X;` makes MSVC fold the known-zero fall-through
+  return into `xor eax, eax`.** When the original's last return has none, write
+  `if (X != 0) { ... } else { ... } return X;` (`DebugSupport::Process`, 85.8% to 87.9%).
+- **Local declaration order doesn't move stack-slot numbering** (`FPSPlayer::ProcessAutoLook`,
+  `TargetManager::RegisterTargetDamage`: four orders each, identical scores).
+
 - **Drop an empty-range guard that the loop and its follow-up check already cover.**
   `GetNextConnection` went from 84% to exact (2026-11-29) in three steps:
   - `if (n == 0) return NULL;` before `for (i = 0; i < n; ...)` followed by
