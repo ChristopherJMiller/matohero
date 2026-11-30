@@ -2650,8 +2650,8 @@ static void EdGameChangesCreate() {
         // STRING: BIONICLE 0x5cc85c
         GameChangesMenu = eduiMenuCreate(70, 70, 180, 320, DAT_006524ec, cbEdMenuDestroy, "Game Changes");
         if (GameChangesMenu != NULL) {
-            eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, (eduicb *)cbEdResetMenu, "Reset"));
             if (GameDebug.Enabled != 0) {
+                eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, (eduicb *)cbEdResetMenu, "Reset"));
                 // STRING: BIONICLE 0x5cd354
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, cbEdGameChangeLevel, "Change Level"));
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, (eduicb *)cbEdGameFlags, "Game Flags"));
@@ -2673,6 +2673,7 @@ static void EdGameChangesCreate() {
                 // STRING: BIONICLE 0x5cd308
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, cbEdCutscenePickType, "Cutscene Preview"));
             } else {
+                eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, (eduicb *)cbEdResetMenu, "Reset"));
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, cbEdGameChangeLevel, "Change Level"));
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, cbEdMemWatch, "Mem Watch"));
             }

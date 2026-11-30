@@ -1045,13 +1045,13 @@ static int eduicbRenderGradPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
         }
     }
     for (gs = gp->stages; gs; gs = gs->succ) {
-        px = (int)((float)w * gs->pos) + x - 2;
-        NuRndrRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, gs->col, uimtls[UIMTL_SOLID]);
-        if (gs != gp->pick) {
-            NuRndrLineRect2di(px << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, 0x80000000,
+        px = (int)((float)w * gs->pos) + x;
+        NuRndrRect2di((px - 2) << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, gs->col, uimtls[UIMTL_SOLID]);
+        if (gs == gp->pick) {
+            NuRndrLineRect2di((px - 2) << 4, ((h & ~1) - 4 + 2 * y) * 4, 80, (h & ~1) * 4 + 16, 0x80ffffff,
                               uimtls[UIMTL_SOLID]);
         } else {
-            NuRndrLineRect2di(px << 4, ((h & ~1) - 4 + 2 * y) * 4, 80, (h & ~1) * 4 + 16, 0x80ffffff,
+            NuRndrLineRect2di((px - 2) << 4, ((h & ~1) - 4 + y * 2) * 4, 80, (h & ~1) * 4 + 16, 0x80000000,
                               uimtls[UIMTL_SOLID]);
         }
     }

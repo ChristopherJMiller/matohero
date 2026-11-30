@@ -3653,17 +3653,15 @@ void GUIText::Draw() {
                 break;
             case 5:
                 y = margin_y;
-                do {
-                    if (margin_y < 0.0f) {
-                        k = lineH + margin_y;
-                    } else if (!(owner->h - lineH < margin_y)) {
-                        break;
-                    } else {
-                        k = owner->h - margin_y;
-                    }
+                if (margin_y < 0.0f) {
+                    k = lineH + margin_y;
                     alpha = (unsigned char)(int)(k * (float)alpha / lineH);
                     colour = (alpha << 24) | (colour & 0xffffff);
-                } while (0);
+                } else if (owner->h - lineH < margin_y) {
+                    k = owner->h - margin_y;
+                    alpha = (unsigned char)(int)(k * (float)alpha / lineH);
+                    colour = (alpha << 24) | (colour & 0xffffff);
+                }
                 margin_y = margin_y - 0.5f;
                 if (margin_y < -lineH) {
                     margin_y = owner->h;
