@@ -56,6 +56,28 @@ portable platform layer for Linux.
 
 ## Queue
 
+**Plan from the third audit (2026-11-29 evening, Fable; data in the session scratchpad, audit3).**
+The pace drop on the 29th (+10 functions from code in a day, against +93 on the 28th) came from
+the method mix, not tool speed:
+- **What happened:** ticks went to applying variant-search results one by one; the search
+  completes about 1% of the functions it runs on, and only counted functions add bytes.
+- **What remains:** 79% of the uncounted bytes differ in real instructions (loads, stores,
+  reloads), not register or slot noise.
+- **Now:**
+  1. Sonnet hand passes are the main work again, on functions with a lead: the stack frame size
+     differs (116), a `triage --signal` kind (148), or 1-2 instructions away (29 at 93%+).
+  2. The search runs adaptively: it gives up after about 90 s with no gain, runs longer when it
+     finds gains, and skips 93%+ and second passes. Its results are applied every 3-4 hours by
+     `tools/permbatch.py`, with the fgroup check automated.
+  3. `tools/explain.py` summarises each function's difference for worker briefs.
+- **Next:**
+  - a one-function translation unit for the search's scoring (4-8x faster on big files);
+  - scoring over the original's full length;
+  - a dataflow-equivalence checker for the scheduling residue (proof only, no text rule);
+  - R7 (`pop ecx; ret` against `add esp, 4; ret`, 3 functions).
+- **Stopped:** searching 93%+, second search passes, hand polish of 95-98% reorder-only
+  functions, judging held variants one at a time, and long roadmap rewrites every tick.
+
 **Next up (reset 2026-11-28, after an independent audit).** The loop works this list top to
 bottom; each entry is one or more single-unit iterations. State: 5849/6819 functions (85.8%),
 55.6% of bytes. The dated pass log (what was tried on each function, what moved it, what was

@@ -284,7 +284,9 @@ exact; `tools/permute.py` automates some of them.
   (`fcomp` before or after it: `AISysCheckAntinode_Rectangle`; `CalcFrameTimes`' every-8th
   displacement), and `lea`/`push` order after a call (`GenDebIndexRadialStar` showed both
   orders for one source shape). `NuVecDist`, `NuVecXZDist`, `NuPowFast` end `call; add esp, 4;
-  ret` in the original against our `pop ecx; ret`, possibly a reccmp range artifact (unconfirmed).
+  ret` in the original against our `pop ecx; ret`. That is a real codegen difference, and the
+  diff hides it: reccmp reads the original only over our length (confirmed 2026-11-29 by
+  disassembly; see reccmp limits).
 - **A loop on a field the original keeps in st0 (one `fstp` at a shared tail) works on the field
   directly; a `float t = field; ..; field = t;` copy round-trips through memory and breaks the
   tail merge** (`charbaseUpdateInst` 44% to 49%). **A compare hoisted above a branch (`fld a; fcomp
@@ -3233,6 +3235,19 @@ exact; `tools/permute.py` automates some of them.
   loop's slot; a separate `enableanim` gave the parameter's.
 
 ## reccmp limits
+
+- **reccmp reads the original over *our* function's length** (confirmed 2026-11-29 by an audit,
+  disassembling the originals). When ours is shorter, the original's tail is cut off and our
+  closing `pop`/`ret` show as ours-only. 213 uncounted functions show it. Read a lone trailing
+  `ret`/`pop` in ours-only as this artifact: the real difference is elsewhere, plus whatever
+  made ours shorter. `tools/permute.py` ranks over the original's full Ghidra extent; the
+  reported score doesn't.
+- **A constant that falls inside our image prints as a data symbol on our side** (`and ecx,
+  0x700000` shown as `mtl_store[542].desc+112` in `NuMtlRenderSorted`), so the line counts as a
+  difference that no source change fixes.
+- **A static function's register-passed parameters (eax/ecx/edx) don't follow source parameter
+  order.** `eduiDrawDisabled`: all 24 orderings of four parameters gave the same assignment or
+  worse (2026-11-29).
 
 - **`tools/build.py` doesn't rebuild when only flags change.** After editing a
   library's flags in `PROJECTS`, touch its sources, or the old objects are compared.
