@@ -2420,6 +2420,22 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **A flag the original materialises early (`xor ecx, ecx; sete cl; mov edi, ecx`) and reuses
+  later as a call argument is a named int local initialised there:** `int Full = LostMask == 0;`
+  (`FPSPlayer::OnDeath`, 79% to exact with a `slot` local, 2026-11-30).
+- **A shared `return 0` the original reaches from mid-function, with its own epilogue copies
+  elsewhere, is `goto zero; ... zero: return 0;`** (`CShopRoom::GetHintTextCost`, 80% to exact).
+- **Several `return 0/1` arms sharing an epilogue: return 1 in the arms that succeed and fall
+  through to one `return 0`** (`Action_RequestAnim`, 89.7% to 99.5%). A constant argument pushed
+  after a nested call's arguments, with one cleanup at the end, means the nested call went
+  into a local first.
+- **A call shared by two arms (per-arm pushes, then a `jmp` to a common `call`) is one call per
+  arm, each reading its own field**, not a local set in each arm and one call after
+  (`CutSceneManager::LoadVFXCutscene`, 79.6% to exact, with a logic fix: the original calls
+  through the `theCutSceneManager` singleton, not `this`).
+- **Two identical inlined blocks with separate stack slots in the original are two
+  block-scoped locals** (`NewStatusGoldCanisters::SubProcess`, 79.7% to 93.1%).
+
 - **Ghidra prints a `param == 0` arm first whatever the source order; the assembly's
   fall-through arm is the source's first.** Moving `Action_GoToOrigin`'s `!init` arm first on
   Ghidra's word dropped it from 56% to 38% (2026-11-30).
