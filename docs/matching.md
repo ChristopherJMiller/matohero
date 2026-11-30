@@ -2413,6 +2413,15 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **A branch arm the original lays out last, behind a far `jne` (`xor eax, eax; jmp back`), came
+  from `b = (A && B) ? 1 : 0;` plus a separate `if (b && ...)`.** An if/else setting 1 and 0
+  puts the arm inline (`CutSceneController::Process`, 90.3% to 97.5%, 2026-11-29).
+- **`memset(p, 0, 12); p[3] = NULL;` is `memset(p, 0, 16)`** when the original's fourth store
+  goes through the memset's address register.
+- **A three-dword copy through a pointer is a `NUVEC` struct assignment
+  (`*(NUVEC *)&dv = target_pos;`):** field copies scored 92%, the struct copy 98%
+  (`Action_ChargeAttack`).
+
 - **Lazy callee-saved pushes (`push esi`, then `push ebp`... after each early guard) come from
   `return`s on those guards, not a shared `goto end`** (`AIPathCnxControllerCreate`, 82% to
   86%). The original's cascaded epilogue stubs at the end aren't reproduced yet.
