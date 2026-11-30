@@ -223,7 +223,8 @@ lever.
    equal keys fits the shape). Acted on: (1) the 85-95% band was nearly
    unsearched (36/254): batches 13-14 ran it (done 2026-11-29: 39 raised of 218, three
    newly counted: `AddDebrisEffect`, `Creature::GetMoveDirection2D`, `edgraDoInput`); batch 15
-   reruns 60-75% and batch 16 75-85% with the new moves; (2) counting/measurement: Ghidra-split fragments
+   reruns 60-75% and batch 16 75-85% with the new moves (batch 15 done: 42 raised of 183, one
+   exact counted via batch 16's run; `fnParseBegin` 61% to 74% from case order alone); (2) counting/measurement: Ghidra-split fragments
    inside matched functions, and three mechanical same-code rules (a jump to an identical `ret`
    tail, a displacement shifted only by an encoding length, a consistent stack-slot permutation),
    in review; (3) `/Oa`/`/Ow` on DynoSDK (the lowest scores, reload-dominated): both much worse
@@ -278,7 +279,10 @@ lever.
    a form that keeps all four sums. Then: `NuMtxMul` applied (63.3% to 68.0%; matching sums 4 to
    5, none lost); `TerrainCharacter::ProcessBegin` rejected (its one matching sum lost). Held for thin evidence:
    `IntersectBoxBox` (60.8% to 68.6%: 1 of about 35 sums paired; operands sit in different
-   registers on the two sides, so fgroup can't pair the rest). Rule for held variants: run `tools/fgroup.py` on the
+   registers on the two sides, so fgroup can't pair the rest). Rule refined: apply a held variant
+   only if fgroup pairs at least half its sums and none goes SAME to DIFFERENT. Batch 15's
+   last: `NuMtxMulR` rejected (one matching sum lost), `BoxGeom::UpdateMinMax` held (3 of 15
+   paired). Rule for held variants: run `tools/fgroup.py` on the
    build before and after the variant; apply it only if no sum goes from SAME to DIFFERENT.
    Next uses: `fgroup --all` over the float-heavy 60-90% functions as a hand-pass detector. Many
    sums differ from the original's while their terms are the same: an operand order or a

@@ -1025,41 +1025,44 @@ void CutSceneManager::LoadScenes(CutInfo *info) {
     int bMemWatch2;
     int old;
 
-    if (Game.MemoryWatchCurrent == NULL || Game.MemoryWatchCurrent->MemUsed != -1) {
-        bMemWatch = bMemWatch2 = 0;
+    if (!(Game.MemoryWatchCurrent == NULL || Game.MemoryWatchCurrent->MemUsed != -1)) {
+        bMemWatch = 1;
+        bMemWatch2 = bMemWatch;
     } else {
-        bMemWatch2 = bMemWatch = 1;
+        bMemWatch = bMemWatch2 = 0;
     }
     for (si = info->sceneInfo.head; si != NULL; si = si->next) {
-        if (si->Loaded == 0 &&
+        if (!(si->Loaded == 0 &&
             (info == GlobalCutInfo || info == WeaponCutInfo || Game.GenFlags[0x6c] != 0 ||
-             (!ScenePresent(WeaponCutInfo, si) && !ScenePresent(GlobalCutInfo, si) && !ScenePresent(LevelCutInfo, si)))) {
-            if (bMemWatch) {
-                Game.MemWatchStart(si->file);
-            }
-            if (si->NoLoad == 0) {
-                if (si->OverrideBuff == NULL) {
-                    buff = info->Mem.MemPtr;
-                    end = *info->Mem.MemEnd;
-                } else {
-                    buff = si->OverrideBuff;
-                    end = si->OverrideBuffEnd;
-                }
-                si->gscene = NuGScnRead(buff, end, si->file);
-                if (si->gscene == NULL) {
-                    NuFileSize(si->file);
-                }
-                old = DAT_0337a3b0;
-                DAT_0337a3b0 = 1;
-                ((void (*)(NUGSCN *))NuEmptyFolded)(si->gscene);
-                DAT_0337a3b0 = old;
-                si->Loaded = 1;
-                bMemWatch = bMemWatch2;
-            }
-            if (bMemWatch) {
-                Game.MemWatchStop();
-            }
+             (!ScenePresent(WeaponCutInfo, si) && !ScenePresent(GlobalCutInfo, si) && !ScenePresent(LevelCutInfo, si))))) {
+            continue;
         }
+        if (bMemWatch) {
+            Game.MemWatchStart(si->file);
+        }
+        if (si->NoLoad == 0) {
+            if (si->OverrideBuff != NULL) {
+                buff = si->OverrideBuff;
+                end = si->OverrideBuffEnd;
+            } else {
+                buff = info->Mem.MemPtr;
+                end = *info->Mem.MemEnd;
+            }
+            si->gscene = NuGScnRead(buff, end, si->file);
+            if (si->gscene == NULL) {
+                NuFileSize(si->file);
+            }
+            old = DAT_0337a3b0;
+            DAT_0337a3b0 = 1;
+            ((void (*)(NUGSCN *))NuEmptyFolded)(si->gscene);
+            bMemWatch = bMemWatch2;
+            DAT_0337a3b0 = old;
+            si->Loaded = 1;
+        }
+        if (!bMemWatch) {
+            continue;
+        }
+        Game.MemWatchStop();
     }
 }
 

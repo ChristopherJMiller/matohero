@@ -251,8 +251,8 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
     NUGHGBUFPC *vbdesc;
     NUGHGBUFPC *ibdesc;
     NUGHGBUFPC desc;
-    char *vbdata;
     char *ibdata;
+    char *vbdata;
     void *vblock;
     void *iblock;
     int i;
@@ -260,11 +260,12 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
     hdr = pptr->s32;
     vbdata = (char *)hdr + hdr[4];
     vbdesc = (NUGHGBUFPC *)((char *)hdr + hdr[3]);
-    ibdesc = (NUGHGBUFPC *)((char *)hdr + hdr[6]);
     ibdata = (char *)hdr + hdr[7];
     hgobj->num_vertex_buffers = hdr[0];
+    ibdesc = (NUGHGBUFPC *)((char *)hdr + hdr[6]);
     hgobj->vertex_buffers = (void **)vbdesc;
-    for (i = 0; i < hdr[0]; i++, vbdesc++) {
+    i = 0;
+    while (i < hdr[0]) {
         PCFrameLock();
         if (vbdesc->size != 0) {
             desc = *vbdesc;
@@ -274,10 +275,12 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
             ((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Unlock(hgobj->vertex_buffers[i]);
         }
         PCFrameUnlock();
+        i++, vbdesc++;
     }
-    for (i = 0; i < hdr[1]; i++, ibdesc++) {
+    i = 0;
+    while (i < hdr[1]) {
         PCFrameLock();
-        if (ibdesc->size != 0) {
+        if (0 != ibdesc->size) {
             desc = *ibdesc;
             d3dCreateIndexBuffer(desc.size, 0, 0x65, 1, &hgobj->index_buffer, NULL); /* D3DFMT_INDEX16 */
             ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Lock(hgobj->index_buffer, 0, 0, &iblock, 0);
@@ -285,6 +288,7 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
             ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Unlock(hgobj->index_buffer);
         }
         PCFrameUnlock();
+        i++, ibdesc++;
     }
 }
 

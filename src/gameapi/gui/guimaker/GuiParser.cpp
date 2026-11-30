@@ -1305,8 +1305,8 @@ static void fnGUIDisplay(NUFPAR *fp) {
  * its parent (or, if the parent is a list with a dynamic query, as the list's template). */
 // FUNCTION: BIONICLE 0x4c04c0
 static void fnParseBegin(short type) {
-    int bank;
     GUIPTR parent;
+    int bank;
 
     bank = theGuiMaker->m_DataBankCurrent;
     parent.named = NULL;
@@ -1330,10 +1330,6 @@ static void fnParseBegin(short type) {
         pGUI.icon = MemoryPoolAllocator::CreateObject<GUIIcon>(theGuiMaker->m_DataBank[bank].IconPool);
         pGUIMaker->m_DataBank[(char)bank].icons.Append(pGUI.named);
         break;
-    case 6:
-        pGUI.style = MemoryPoolAllocator::CreateObject<GUIStyle>(theGuiMaker->m_DataBank[bank].StylePool);
-        pGUIMaker->m_DataBank[(char)bank].styles.Append(pGUI.named);
-        break;
     case 7:
     case 8:
     case 9:
@@ -1349,6 +1345,10 @@ static void fnParseBegin(short type) {
             pGUIMaker->m_DataBank[(char)bank].windows.InsertWindow(pGUI.window);
         }
         pGUI.window->flags |= FLAG_NOBLOCKINPUT;
+        break;
+    case 6:
+        pGUI.style = MemoryPoolAllocator::CreateObject<GUIStyle>(theGuiMaker->m_DataBank[bank].StylePool);
+        pGUIMaker->m_DataBank[(char)bank].styles.Append(pGUI.named);
         break;
     }
     if (parent.named != NULL) {

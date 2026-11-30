@@ -4179,22 +4179,22 @@ GAMEACT(ProcessBoss) {
             }
         }
         switch (processor->action_data6) {
+        case 3:
+            return AI_CREATURE(ai)->PanrahkProcess(aisys, ai);
         case 0:
             return AI_CREATURE(ai)->BrutakaProcess(aisys, ai);
         case 1:
         case 2:
             return AI_CREATURE(ai)->LerahkProcess(aisys, ai);
-        case 3:
-            return AI_CREATURE(ai)->PanrahkProcess(aisys, ai);
+        case 6:
+            return AI_CREATURE(ai)->VorahkProcess(aisys, ai);
         case 4:
         case 5:
             return AI_CREATURE(ai)->RahkshiProcess(aisys, ai);
-        case 6:
-            return AI_CREATURE(ai)->VorahkProcess(aisys, ai);
-        case 7:
-            return AI_CREATURE(ai)->SidorakProcess(aisys, ai);
         case 8:
             return AI_CREATURE(ai)->NidhikiProcess(aisys, ai);
+        case 7:
+            return AI_CREATURE(ai)->SidorakProcess(aisys, ai);
         default:
             return 1;
         }
