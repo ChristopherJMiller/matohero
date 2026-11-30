@@ -1194,9 +1194,8 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
     Result.EmbeddedDist = 0.0f;
     Result.MinDist = 3.4028235e+38f;
     Result.Tofi = Ray.Length;
+    Geom *Closest = 0;
     VuVec Extents(Ray.Radius, Ray.YScale * Ray.Radius, Ray.Radius);
-    Geom *Closest;
-    Closest = 0;
     int NumColliders = BPhase->AABBCastColliders2D(Ray, Extents, List, 500);
     int i = 0;
     if (NumColliders > 0) {
@@ -1212,8 +1211,8 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
         } while (i < NumColliders);
     }
     if (TERRAIN && TERRAIN->EllipseCast(Ray, Result, Flags) && Result.Tofi < Ray.Length) {
-        Closest = TERRAIN;
         Ray.Length = Result.Tofi;
+        Closest = TERRAIN;
     }
     if ((Flags & 0x10) && Ray.Length < 0.0f && Result.MinDist < Ray.Radius * Ray.Radius) {
         Result.Embedded = true;
@@ -1234,15 +1233,15 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
         if (Result.Tofi < 0.0f) {
             Result.Tofi = 0.0f;
         }
-        if (Mag <= 0.0f) {
-            Result.Errored = true;
-            Result.EmbeddedDist = 0.0f;
+        if (Mag > 0.0f) {
+            float Inv = 1.0f / Mag;
+            N->x *= Inv;
+            N->y *= Inv;
+            N->z *= Inv;
             return Closest;
         }
-        float Inv = 1.0f / Mag;
-        N->x *= Inv;
-        N->y *= Inv;
-        N->z *= Inv;
+        Result.Errored = true;
+        Result.EmbeddedDist = 0.0f;
         return Closest;
     }
     Result.Embedded = false;
