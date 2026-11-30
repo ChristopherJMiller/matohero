@@ -2893,6 +2893,22 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Keep functions the original's linker folded (/OPT:ICF) as separate functions in the source.**
+  Registering `SerialiseInt` in place of the folded `SerialiseShort`/`Float`/`Enumeration`
+  raised `EdRegistary::RegisterBaseTypes` from 67% to 82%. The 18% left proves the original
+  source had separate functions: with one function MSVC hoists its address into a register,
+  which the original doesn't. Rejected (2026-11-29); `tools/offsetmatch.py`'s `FoldedCallees`
+  handles the folded calls instead.
+- **In a sibling of an already-exact function, copy its statement order exactly.**
+  `DynoScene::BionicleCast` went from 64% to 98% (2026-11-29): `Geom *Closest = 0;` before
+  `VuVec Extents(...)` was worth about 30 points, and the `Mag > 0` arm first about 4.
+- **A shared failure tail across several `hit == 0` tests is nested `if (hit != 0) { ... }`
+  blocks falling through to one `x = -1;`,** not early returns (`CastPart`: 92.4% to 99.3% with
+  a logic fix). The fix: we overwrote the `time` parameter with a magnitude, and the original
+  keeps the magnitude in its own local; its operand reads the parameter slot.
+- **Two ACT functions with the same text (`Action_GoToNode`, `Action_GoToNodeRandom`) rise
+  together:** check siblings for the same pattern.
+
 - **When the original addresses a member struct through a register (`[edi+4]`...), give it a
   named pointer:** `VuVec *q = &Rotation; q->x = inv * q->x; ...`
   (`RigidMass::IntegratePosition`, 87% to 99.3% effective, 2026-11-29).

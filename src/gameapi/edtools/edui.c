@@ -686,8 +686,8 @@ static int eduicbRenderCheck(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w
     if (item->highlight) {
         pts[0] = l;
         pts[1] = (b + t) >> 1;
-        pts[4] = pts[2];
         pts[2] = (((r + l) >> 1) + l) >> 1;
+        pts[4] = pts[2];
         pts[3] = (pts[1] + b) >> 1;
         pts[5] = b;
         pts[6] = r;
