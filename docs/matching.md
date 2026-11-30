@@ -2910,6 +2910,15 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Where the original re-reads a global (`mov eax, [global]`) that ours has in a local, pass
+  the global itself;** where it keeps a global in a register across a call, it had a local.
+  A pointer field reloaded before every store (`mov ecx, [ebp+0x28]`) means the original wrote
+  `((T *)item->field)->x` per statement (`NuRndrGScnObjClipFlag`, 82.3% to 93.4% with the
+  per-arm material calls of `NuRndrQueueGobj`, 2026-11-29).
+- **Per-arm calls in place of a ternary argument have the signature
+  `push const; je; push A; jmp join; push B; join: push esi; call`**
+  (`ShaderGenWritePixelShader`, 92.9% to 97.1%).
+
 - **Keep functions the original's linker folded (/OPT:ICF) as separate functions in the source.**
   Registering `SerialiseInt` in place of the folded `SerialiseShort`/`Float`/`Enumeration`
   raised `EdRegistary::RegisterBaseTypes` from 67% to 82%. The 18% left proves the original
