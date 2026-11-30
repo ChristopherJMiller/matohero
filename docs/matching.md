@@ -2845,6 +2845,19 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Build a member vector in place with the `VuVec` operators rather than through a temp.**
+  `DynoScene::OldSphereCast` went from 72% to 98.5% (2026-11-29). It used to build
+  `VuVec d = a - b; Result.HitNormal = d;` and scale with component-wise `.x *= s`. The fix
+  was `Result.HitNormal = a - b; Mag = Result.HitNormal.Magnitude();
+  Result.HitNormal *= Inv; ... *= Depth;`: `operator*=` gives the original's
+  `fld st(0); fmul [m]; fstp [m]`, and the change also undid a register swap of the two
+  reference parameters.
+  - The same pass found a logic bug: we read `Result.EPoint` (+0x40) where the original reads
+    `HitPoint` (+0x10). When a region's score barely moves, check member offsets.
+- **A `goto` to a shared tail can reproduce the original's tail merge and still lower the
+  score**, because the stores schedule differently (`NuTexAnimEnvProc`: 89.2% to 87.1%,
+  reverted).
+
 - **A loop writing consecutive fields of `arr[i]` gets a strength-reduced pointer anchored at
   the first field it uses; a `T *p = &arr[i];` local moves the anchor.**
   `Profile::MemStateReadPending` went from 95.2% to exact with
