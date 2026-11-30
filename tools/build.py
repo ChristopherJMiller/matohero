@@ -219,7 +219,7 @@ def compile_source(src, obj):
     return res.returncode == 0, out
 
 
-def compile_many(srcs, outdir, extra_includes=(), project=None, show_includes=False):
+def compile_many(srcs, outdir, extra_includes=(), project=None, show_includes=False, extra_flags=()):
     """Compile several sources of one project in a single cl run (Wine startup dominates
     a compile, so batching matters). Objects land in outdir as <stem>.obj. Returns the
     compiler output."""
@@ -232,6 +232,7 @@ def compile_many(srcs, outdir, extra_includes=(), project=None, show_includes=Fa
             else winpath(s) for s in srcs]
     if show_includes:
         flags = flags + ["/showIncludes"]
+    flags = flags + list(extra_flags)
     includes = [f"/I{winpath(d)}" for d in extra_includes]
     includes += [f"/I{winpath(d)}" for d in include_dirs(lib)]
     # Arguments go in a response file: Wine crashes at startup (exit -11, no output) on

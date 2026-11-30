@@ -123,8 +123,13 @@ def find_function(name):
 
 
 class Searcher:
-    def __init__(self, func, scorer, tmp):
+    def __init__(self, func, scorer, tmp, reduce=True):
         self.f, self.scorer, self.tmp = func, scorer, tmp
+        self.reduce = reduce
+        self.tu = (func.text, func.b0, func.b1)  # the text variants are spliced into
+        self.reduce_note = "full translation unit" if not reduce else None
+        self.guarded = not reduce
+        self.pch = None
         self.seen = {}  # body -> (sort key or None, ratio, effective)
         self.gens = permmoves.generators(func.is_c, func.signature)
         self.cache = {}
@@ -136,26 +141,111 @@ class Searcher:
         # the full-extent ratio ranks (a shorter variant isn't flattered); ratio is reccmp's own
         return (eff, round(full, 6), round(ratio, 6), same)
 
+    def _compile_score(self, tu, bodies, pch=None):
+        """Scores of the bodies spliced into tu = (text, b0, b1): (res or None) each. pch: the
+        .pch file whose header prefix tu's text carries (tureduce.with_pch_split)."""
+        f = self.f
+        text, b0, b1 = tu
+        paths = []
+        for j, cand in enumerate(bodies):
+            path = self.tmp / "src" / f"permvar_{j}{f.src.suffix}"
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(text[:b0] + cand + text[b1:])
+            paths.append(path)
+        flags = ["/Yu", f"/Fp{build.winpath(pch)}"] if pch else ()
+        build.compile_many(paths, self.tmp, extra_includes=[f.src.parent], project=build.project_of(f.src),
+                           extra_flags=flags)
+        out = []
+        for path in paths:
+            obj = self.tmp / (path.stem + ".obj")
+            out.append(self.scorer.score_obj(obj) if obj.exists() else None)
+            obj.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+        return out
+
+    def _make_pch(self, prefix):
+        """Precompile the header prefix; returns the .pch path or None."""
+        f = self.f
+        d = self.tmp / "pch"
+        d.mkdir(exist_ok=True)
+        src = d / f"pchsrc{f.src.suffix}"
+        src.write_text(prefix)
+        pch = d / "perm.pch"
+        build.compile_many([src], d, extra_includes=[f.src.parent], project=build.project_of(f.src),
+                           extra_flags=["/Yc", f"/Fp{build.winpath(pch)}"])
+        return pch if pch.exists() else None
+
+    def guard(self):
+        """Single-function TU mode. Candidates, fastest first: the reduced translation unit
+        (tools/tureduce.py: the other functions' bodies stripped) with its header prefix
+        precompiled; the reduced one alone; the full file with a precompiled prefix; the full
+        file. A candidate is used only when the unmodified function scores exactly the same as
+        in the full file; the reason for every fallback is printed and kept in reduce_note."""
+        self.guarded = True
+        f = self.f
+        t0 = time.time()
+        ref = self._compile_score((f.text, f.b0, f.b1), [f.body])[0]
+        tfull = time.time() - t0
+        if not self.reduce or ref is None:
+            self.reduce_note = "full TU" + ("" if ref is not None else " (the unmodified source didn't compile)")
+            self.reduce = False
+            return
+        import tureduce
+        notes = []
+        try:
+            new, nb0, nb1, nstripped = tureduce.reduce_stats(f.text, f.b0, f.b1, f.is_c)
+            reduced = (new, nb0, nb1)
+        except Exception as e:
+            reduced, nstripped = None, 0
+            notes.append(f"reducer failed: {e}")
+        cands = []
+        for label, base in (("reduced", reduced), ("full", (f.text, f.b0, f.b1))):
+            if base is None:
+                continue
+            split = tureduce.with_pch_split(*base)
+            if split:
+                cands.append((label + "+pch", (split[0], split[1], split[2]), split[3]))
+            if label == "reduced":
+                cands.append((label, base, None))
+        pch_cache = {}
+        for label, tu, prefix in cands:
+            pch = None
+            if prefix is not None:
+                pch = pch_cache.get(prefix)
+                if pch is None:
+                    pch = pch_cache[prefix] = self._make_pch(prefix)
+                if pch is None:
+                    notes.append(f"{label}: precompiled header failed")
+                    continue
+            t1 = time.time()
+            res = self._compile_score(tu, [f.body], pch)[0]
+            dt = time.time() - t1
+            if res is not None and tuple(res) == tuple(ref):
+                self.tu, self.pch, self.reduce = tu, pch, True
+                self.reduce_note = (f"{label} TU (baseline {ref[0]:.4f} equal to the full file's"
+                                    f"{f'; {nstripped} bodies stripped, {len(f.text)} -> {len(reduced[0])} chars' if label.startswith('reduced') else ''}"
+                                    f"; {tfull:.1f} s full, {dt:.1f} s this)")
+                break
+            notes.append(f"{label}: " + ("didn't compile or the function is missing" if res is None else
+                         f"baseline differs: full {tuple(round(x, 4) for x in ref[:3])} vs {tuple(round(x, 4) for x in res[:3])}"))
+        else:
+            self.reduce = False
+            self.reduce_note = "full TU (" + "; ".join(notes) + ")"
+        if self.reduce and notes:
+            self.reduce_note += "; skipped: " + "; ".join(notes)
+        print(f"  {f.name}: {self.reduce_note}", flush=True)
+
     def evaluate_many(self, bodies, deadline=None):
         f = self.f
+        if not self.guarded:
+            self.guard()
         new = [b for b in dict.fromkeys(bodies) if b not in self.seen]
         for i in range(0, len(new), 24):
             if deadline and time.time() > deadline:
                 break
             chunk = new[i:i + 24]
-            paths = []
-            for j, cand in enumerate(chunk):
-                path = self.tmp / "src" / f"permvar_{j}{f.src.suffix}"
-                path.parent.mkdir(exist_ok=True)
-                path.write_text(f.text[:f.b0] + cand + f.text[f.b1:])
-                paths.append(path)
-            build.compile_many(paths, self.tmp, extra_includes=[f.src.parent], project=build.project_of(f.src))
-            for path, cand in zip(paths, chunk):
-                obj = self.tmp / (path.stem + ".obj")
-                res = self.scorer.score_obj(obj) if obj.exists() else None
+            for cand, res in zip(chunk, self._compile_score(self.tu, chunk, self.pch)):
                 self.seen[cand] = (self.keyof(res), res[0], res[1]) if res else (None, -1.0, False)
-                obj.unlink(missing_ok=True)
-                path.unlink(missing_ok=True)
         return [self.seen.get(b, (None, -1.0, False)) for b in bodies]
 
     def neighbours(self, body):
@@ -291,10 +381,13 @@ def make_scorer(func):
     return s
 
 
+REDUCE = True  # --full-tu clears it
+
+
 def search_one(func, seconds, budget, seed, patience=None, min_variants=0):
     tmp = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="permute-"))
     try:
-        sr = Searcher(func, make_scorer(func), tmp)
+        sr = Searcher(func, make_scorer(func), tmp, REDUCE)
         res = sr.run(seconds, budget, seed, patience, min_variants)
         return res + (getattr(sr, "best_moves", ()), sr.stats)
     finally:
@@ -413,7 +506,12 @@ def main():
     ap.add_argument("--max-score", type=float, default=0.93, help="batch: skip functions at or above this score")
     ap.add_argument("--skip-searched", type=Path, nargs="+", default=[], metavar="FILE",
                     help="batch: skip functions listed in these earlier results files")
+    ap.add_argument("--full-tu", action="store_true",
+                    help="compile the whole translation unit for every variant (default: a reduced one "
+                         "with the other functions' bodies stripped, checked once per function)")
     args = ap.parse_args()
+    global REDUCE
+    REDUCE = not args.full_tu
     SCRATCH.mkdir(parents=True, exist_ok=True)
 
     if args.list:
@@ -435,7 +533,7 @@ def main():
         bodies = ["\n" + b + "\n" for b in bodies if b.strip()]
         tmp = Path(tempfile.mkdtemp(dir=SCRATCH, prefix="permute-"))
         try:
-            vals = Searcher(func, make_scorer(func), tmp).evaluate_many([func.body] + bodies)
+            vals = Searcher(func, make_scorer(func), tmp, REDUCE).evaluate_many([func.body] + bodies)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         print(f"{func.name} @ {func.addr:#x}: current source {vals[0][1]:.4f}")
