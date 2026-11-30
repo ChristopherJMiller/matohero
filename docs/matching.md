@@ -5,6 +5,13 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **When Ghidra prints the same float tail in each branch of an if/else, duplicate it per arm
+  in the source.** MSVC otherwise merges our single tail. Write a ratio back into an existing
+  local when the original's `fstp` goes to that local's slot (`dist = scale / dist;`), and
+  copy a member to a local before comparing it (`scale = ai->mover; if (scale == 0.0f ...)`)
+  when the original copies it to a stack temp (`AISysProcessCharacter`, 94.65% to exact,
+  2026-11-30).
+
 - **A float `do { } while` nested inside `if (x > c)` keeps x in st0 (`fstp st(0)`). A plain
   `while (x > c) { ... }` followed by a separate `if (n > 0)` gives the original's inverted
   test, reload and `fcom` loop-back** (`PlasmaMgr::Process`, 80.3% to exact, 2026-11-29).
