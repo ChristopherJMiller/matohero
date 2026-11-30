@@ -1195,6 +1195,7 @@ void CutSceneController::Process() {
     int bTimerKick;
     NUANIMTIME atime;
     NUGCUTLOCATOR *loc;
+    Creature *cr;
     int j;
     char cBuffer[16];
 
@@ -1207,13 +1208,9 @@ void CutSceneController::Process() {
             }
             bDBCutsceneFinished = bState;
         } else if (mpCreatureSet != NULL) {
-            if (mpCreatureSet->NumAlive == mpCreatureSet->TotalMembers && mpCreatureSet->State == 1) {
-                bState = 1;
-                if (!bDBSetFullAndActive) {
-                    bTimerKick = 1;
-                }
-            } else {
-                bState = 0;
+            bState = mpCreatureSet->NumAlive == mpCreatureSet->TotalMembers && mpCreatureSet->State == 1 ? 1 : 0;
+            if (bState && !bDBSetFullAndActive) {
+                bTimerKick = 1;
             }
             bDBSetFullAndActive = bState;
         }
@@ -1222,10 +1219,9 @@ void CutSceneController::Process() {
         }
     }
     if (mfTimer != 0.0f) {
-        mfTimer = mfTimer - FRAMETIME <= 0.0f ? 0.0f : mfTimer - FRAMETIME;
+        mfTimer = mfTimer - FRAMETIME > 0.0f ? mfTimer - FRAMETIME : 0.0f;
         if (mfTimer <= 0.0f) {
-            memset(AIMagnetCreature, 0, 12);
-            AIMagnetCreature[3] = NULL;
+            memset(AIMagnetCreature, 0, 16);
             if (NuStrLen(mcMessage) != 0) {
                 SetAIMessage(AIMESSAGES, mcMessage, mfMessageVal, NULL);
             }
@@ -1242,15 +1238,16 @@ void CutSceneController::Process() {
                     NuAnimData2CalcTime(loc->anim, mpCutscene->eval_frame, &atime);
                     NuGCutLocatorCalcMtx(loc, mpCutscene->eval_frame, (NUMTX *)&AIMagnetMtx[j], &atime);
                 }
-                if (AIMagnetCreature[j] == NULL) {
+                if ((cr = AIMagnetCreature[j]) == NULL) {
                     // STRING: BIONICLE 0x5c9478
                     sprintf(cBuffer, "aiLock_%x", j + 1);
-                    AIMagnetCreature[j] = theCreatureManager->FindNamedCreature(cBuffer);
-                    if (AIMagnetCreature[j] == NULL) {
+                    cr = theCreatureManager->FindNamedCreature(cBuffer);
+                    AIMagnetCreature[j] = cr;
+                    if (cr == NULL) {
                         continue;
                     }
                 }
-                AIMagnetCreature[j]->MagnetiseToPoint(&AIMagnetMtx[j]);
+                cr->MagnetiseToPoint(&AIMagnetMtx[j]);
             }
         }
         if (AIQueryLocIx >= 0) {
