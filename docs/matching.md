@@ -2893,6 +2893,15 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **When the original addresses a member struct through a register (`[edi+4]`...), give it a
+  named pointer:** `VuVec *q = &Rotation; q->x = inv * q->x; ...`
+  (`RigidMass::IntegratePosition`, 87% to 99.3% effective, 2026-11-29).
+- **`OldRayCast`'s merged return carries over to its siblings** (`DynoScene::RayCast`: 90.7% to
+  96.1%).
+- **Ghidra hides struct-copy locals:** `EllipseGeom::RayCast` keeps local copies of
+  `Origin`/`Normal`/`SpherePos` that Ghidra doesn't show. Removing them shrank it by 150 bytes
+  and lost 47 points.
+
 - **The `*_TauntOpponent` family (Rahkshi, Panrahk, Lerahk, Vorahk; 90.3%, 2026-11-29) has no
   logic bug.** Only Sidorak's had one. The original's hit-branch store order
   (`LastHitBy = 0` before `Invulnerable |= 1`) makes the top half match byte for byte, but the
