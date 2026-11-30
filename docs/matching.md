@@ -2420,6 +2420,12 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **Ghidra prints a `param == 0` arm first whatever the source order; the assembly's
+  fall-through arm is the source's first.** Moving `Action_GoToOrigin`'s `!init` arm first on
+  Ghidra's word dropped it from 56% to 38% (2026-11-30).
+- **Unsolved: `(r<<1)&0xff | (g<<9)&0xff00 | ...` kept as three separate `and` masks in the
+  original; MSVC folds ours to `(x&0x7f)<<1`** (`Text3DEx`). Int casts don't stop it.
+
 - **An if/else that stores into the same place in both arms was a ternary into a named local
   plus one store after the join:** `Creature *first = P ? P + 0x10 : NULL; arr[0] = first;`.
   The if/else form gets folded into `xor`, and `arr[0] = c ? a : b` duplicates the store
