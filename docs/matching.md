@@ -2858,6 +2858,20 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A loop making several calls on `&Arr[i].field` needs `p = &Arr[i]` in a local** to get the
+  original's single element pointer with field offsets. Indexing `Arr[i]` per call re-reads
+  the base and recomputes the index each time (`SplineEditor::Serialise`, 79% to exact,
+  2026-11-29; the same pattern as `MemStateReadPending`).
+- **A member float the original copies to a stack temp and later `fadd`s from was a float
+  local updated in place:** `x = m->draw_x; x = v->x * s + x;` (`DrawMenuEntryEx`: 89.6% to
+  96.6%; separate result locals gave 95.4%, the direct member expression 91.6%).
+- **`r = r*16/r2; z = (int)r; z++;` and `z = (int)(r*16/r2); z++;` compile differently.** The
+  second folds a `-16.0` the original doesn't have (`IndexLights`: 80% to 77%). Take the
+  temp-or-not from the original's code.
+- **An early-out `if (f > 1) { *t = 1; return 1; }` before the clamp gives the original's
+  `fcom; test ah, 0x41; jne`, where `if (f <= 1) {...} else` gave `jp`**
+  (`ClosestPointsLineLine`). `!(x >= 0)` and `x < 0` also compile differently (-8 points).
+
 - **A struct local with one live field still has its whole slot in the original: write the
   struct copy.** `dir = *(NUVEC *)&m._20; NuAtan2(dir.x, dir.z)` gave `CUT_DrawCharacter` the
   original's frame. Assigning only the used fields lets the dead `dir.y` store go: 77% to 97%,
