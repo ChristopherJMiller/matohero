@@ -325,7 +325,7 @@ void RigidHelper::ClearAll() {
 
 // FUNCTION: BIONICLE 0x59eb10
 void *RigidHelper::CreateObject() {
-    Rigid *r = new Rigid;
+    Rigid *r = new (0) Rigid;
 
     if (r) {
         r->Next = Head;

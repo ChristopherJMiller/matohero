@@ -1400,15 +1400,15 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
             Geom *Shape;
             switch (G.Type) {
             case 1:
-                Shape = new SphereGeom(Extents.x);
+                Shape = new (0) SphereGeom(Extents.x);
                 break;
             case 2: {
                 float Radius = Extents.x > Extents.z ? Extents.x : Extents.z;
-                Shape = (Geom *)new CapsuleGeom(Radius, (Extents.y - Radius) + (Extents.y - Radius));
+                Shape = (Geom *)new (0) CapsuleGeom(Radius, (Extents.y - Radius) + (Extents.y - Radius));
                 break;
             }
             case 3:
-                Shape = new BoxGeom(Extents);
+                Shape = new (0) BoxGeom(Extents);
                 break;
             default:
                 continue;

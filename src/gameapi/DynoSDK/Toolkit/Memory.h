@@ -71,7 +71,7 @@ struct Memory {
         Memory_MemPool->addr = (unsigned int)size + r;
         return (void *)r;
     }
-    static __inline void Free(void *p, size_t size) {
+    static __forceinline void Free(void *p, size_t size) {
         int c = ((int)size - 1) / 16;
         *(void **)p = Memory_Pools[c];
         Memory_Pools[c] = p;
