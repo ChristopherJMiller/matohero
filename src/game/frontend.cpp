@@ -5119,8 +5119,9 @@ void CShopRoom::ProcessLinkUpWindow(float X, float Y, float Width, float Height)
             }
         }
         Mtx.m[3][1] = 0.1f;
-        Mtx.m[3][0] = Mtx.m[2][0] * toadist;
-        Mtx.m[3][2] = Mtx.m[2][2] * toadist;
+        float td = toadist;
+        Mtx.m[3][0] = Mtx.m[2][0] * td;
+        Mtx.m[3][2] = Mtx.m[2][2] * td;
         *(VuMtx *)Cam->NuCam = Mtx;
         Cam->NuCam->fov = 0.75f;
         AnimVal = -1;
