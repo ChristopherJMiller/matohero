@@ -60,21 +60,22 @@ bool Agent::UpdateManifold(DynoScene *Engine) {
     }
     LinkedList<ContactJoint> NewJointList;
     for (ContactPoint2 *NewP = NewManifold; NewP; NewP = NewP->Next) {
-        ContactJoint *Found = 0;
-        for (ContactJoint *Cj = Joints.Head; Cj; Cj = Cj->Next) {
-            if (Cj->Hash == NewP->Hash) {
-                Joints.Remove(Cj);
-                NewJointList.AddHead(Cj);
-                Cj->Update(NewP->Point, NewP->Normal, NewP->Depth);
-                Found = Cj;
-                break;
-            }
+        if (Joints.Head) {
+            ContactJoint *Cj = Joints.Head;
+            ContactJoint *NextCj;
+            do {
+                NextCj = Cj->Next;
+                if (Cj->Hash == NewP->Hash) {
+                    Joints.Remove(Cj);
+                    NewJointList.AddHead(Cj);
+                    Cj->Update(NewP->Point, NewP->Normal, NewP->Depth);
+                    goto found;
+                }
+                Cj = NextCj;
+            } while (NextCj);
         }
-        if (!Found) {
-            Material *MA = NewP->MaterialA;
-            if (!MA) {
-                MA = &Engine->DefaultMaterial;
-            }
+        {
+            Material *MA = NewP->MaterialA ? NewP->MaterialA : &Engine->DefaultMaterial;
             Material *MB = NewP->MaterialB;
             if (!MB) {
                 MB = &Engine->DefaultMaterial;
@@ -84,6 +85,7 @@ bool Agent::UpdateManifold(DynoScene *Engine) {
             NewCj->Update(NewP->Point, NewP->Normal, NewP->Depth);
             NewJointList.AddHead(NewCj);
         }
+    found:;
     }
     ContactJoint *Cj = Joints.Head;
     while (Cj) {

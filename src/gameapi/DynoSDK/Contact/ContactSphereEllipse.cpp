@@ -7,11 +7,12 @@
 ContactPoint2 *GetManifoldSphereEllipse(Geom *sphere, Geom *ellipse) {
     VuVec SP = sphere->Position();
     VuVec EP = ellipse->Position();
-    float InvYScale = 1.0f / ((EllipseView *)ellipse)->YScale;
+    float YScale = ((EllipseView *)ellipse)->YScale;
+    float InvYScale = 1.0f / YScale;
     SP.y *= InvYScale;
-    EP.y *= InvYScale;
+    EP.y = InvYScale * EP.y;
     VuVec Norm = EP - SP;
-    Norm.y /= ((EllipseView *)ellipse)->YScale;
+    Norm.y = Norm.y / ((EllipseView *)ellipse)->YScale;
     float fMag;
     VU_MAGNITUDE(Norm, fMag)
     float RadSum = ((EllipseView *)ellipse)->Radius + ((SphereGeom *)sphere)->Radius;

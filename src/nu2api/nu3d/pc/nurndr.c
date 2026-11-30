@@ -1666,13 +1666,16 @@ int NuRndrQueueGobj(NUGOBJ *gobj, int njoints, NUMTX *wm, void *mtxarg, int flag
             NuRndrGetSpecularMtx(&item->unknown_34->specular, geom->mtl);
             item->unknown_34->unknown_1a8 = NuRndIsReflectionGobj();
             mtl = nurndr_override_mtl;
-            if (mtl == NULL
-                && (nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0
-                    || (mtl = nurndr_forced_mtl_table[geom->mtl->special_id]) == NULL)
-                && (mtl = nurndr_forced_mtl) == NULL) {
-                mtl = geom->mtl;
+            if (mtl != NULL) {
+                NuMtlAddRndrItem(mtl, item);
+            } else if (nurndr_forced_mtl_table != NULL && geom->mtl->special_id != 0
+                       && (mtl = nurndr_forced_mtl_table[geom->mtl->special_id]) != NULL) {
+                NuMtlAddRndrItem(mtl, item);
+            } else if ((mtl = nurndr_forced_mtl) != NULL) {
+                NuMtlAddRndrItem(mtl, item);
+            } else {
+                NuMtlAddRndrItem(geom->mtl, item);
             }
-            NuMtlAddRndrItem(mtl, item);
         }
     }
     return flag;
