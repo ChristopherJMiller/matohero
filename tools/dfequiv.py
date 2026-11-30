@@ -333,14 +333,19 @@ def observable_inputs(f, depth):
         if ins.mnemonic == "call":
             t = f.target(ins)
             n = (om.callee_pop(f.image, t) if t is not None else None) or 0  # stdcall: exact
-            if n <= 0 and t is not None:
-                n = call_argbytes(f.image, t)  # cdecl: what the callee reads itself
-            nxt = f.insns[idx + 1] if idx + 1 < len(f.insns) else None
-            if n is None and nxt is not None and nxt.mnemonic == "add" and nxt.operands[0].type == X.X86_OP_REG \
-                    and nxt.operands[0].reg == X.X86_REG_ESP and nxt.operands[1].type == X.X86_OP_IMM:
-                n = nxt.operands[1].imm
+            if n <= 0:
+                # cdecl or indirect: the callee's direct reads and the `add esp, N` cleanup are
+                # lower bounds (an indexed or pointer read of the arguments is not in them), so
+                # they may only widen the 64-byte fallback. Second audit: an indirect call got an
+                # EMPTY window here, so `push ebx ; call [eax+8]` never observed ebx.
+                n = (call_argbytes(f.image, t) if t is not None else None) or 0
+                nxt = f.insns[idx + 1] if idx + 1 < len(f.insns) else None
+                if nxt is not None and nxt.mnemonic == "add" and nxt.operands[0].type == X.X86_OP_REG \
+                        and nxt.operands[0].reg == X.X86_REG_ESP and nxt.operands[1].type == X.X86_OP_IMM:
+                    n = max(n, nxt.operands[1].imm)
+                n = max(64, n)
             lo = -depths[idx]
-            windows.append((lo, lo + (n if n is not None else 64)))
+            windows.append((lo, lo + n))
     argbytes = None
     if not f.escape_args and "tail" not in f.kind:
         argbytes = max([sx(decomp(a)[1], 32) + w - 4 for res in runs for a, w in res.frame
@@ -1215,7 +1220,7 @@ class Exec:
         args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS) + (self.x87args(),))
         self.effects.append(args)
         self.callinfo[args] = inp
-        self.callesp.append(self.regs["esp"])
+        self.callesp.append((self.regs["esp"], op.imm if op.type == self.cs.x86.X86_OP_IMM else None))
         node = mk("call", (self.ncall,), (tgt,))
         self.ncall += 1
         self.barrier_effect(node)
@@ -1859,18 +1864,20 @@ class Prover:
                     raise Unproven(f"{name}: stack cells {keys[i - 1]:+#x} and {k:+#x} overlap")
         # a callee reads its stack arguments by position: cells at or above esp at a call (a
         # 64-byte window, the argument area) must not be renamed
-        def windows(vals):
+        def windows(vals, image):
             out = []
-            for v in vals:
+            for v, tgt in vals:
                 t, c = decomp(v)
                 if set(t) == {ESP0}:
-                    out.append(sx(c, 32))
+                    # the callee's known argument size may widen the 64-byte window, never shrink it
+                    n = 64 if tgt is None else max(64, om.callee_pop(image, tgt) or 0, call_argbytes(image, tgt) or 0)
+                    out.append((sx(c, 32), n))
             return out
-        wo, ws = windows(self.callesp_o), windows(self.callesp_s)
+        wo, ws = windows(self.callesp_o, self.o.image), windows(self.callesp_s, self.s.image)
         for s_off, o_off in self.sigma.items():
             so = sx(s_off, 32)
             oo = sx(o_off, 32)
-            if so != oo and (any(e <= so < e + 64 for e in ws) or any(e <= oo < e + 64 for e in wo)):
+            if so != oo and (any(e <= so < e + n for e, n in ws) or any(e <= oo < e + n for e, n in wo)):
                 raise Unproven(f"a renamed stack cell ({so:+#x} -> {oo:+#x}) lies in a call's argument area")
         offs_s = {sx(decomp(a)[1], 32) for a, w in self.frame_s if set(decomp(a)[0]) == {ESP0}}
         mapped = {sx(decomp(self.ren(lin({ESP0: 1}, c)))[1], 32) for c in offs_s}
