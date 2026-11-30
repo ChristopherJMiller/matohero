@@ -308,9 +308,9 @@ void Camera::UpdatePlayerCamera(FPSPlayer *Player, VuMtx *UseCamMtx, float CamDi
     } else {
         NuMtxCopy((NUMTX *)Mtx, (NUMTX *)((char *)&Player->Pos - 0x30));
         NuMtxPreRotateX((NUMTX *)Mtx, Player->AngOffX + Player->DeathCamAngX + Player->AngX + SHOULDERCAMANGX);
-        CamDrawMtx.m[3][0] += Player->CameraOffset.x;
-        CamDrawMtx.m[3][1] += Player->CameraOffset.y;
-        CamDrawMtx.m[3][2] += Player->CameraOffset.z;
+        CamDrawMtx.m[3][0] = CamDrawMtx.m[3][0] + Player->CameraOffset.x;
+        CamDrawMtx.m[3][1] = CamDrawMtx.m[3][1] + Player->CameraOffset.y;
+        CamDrawMtx.m[3][2] = CamDrawMtx.m[3][2] + Player->CameraOffset.z;
         ViewIndx = 0;
         Tween = CAMTESTTWEEN[0];
         ViewTween = Tween;
@@ -355,9 +355,11 @@ void Camera::UpdatePlayerCamera(FPSPlayer *Player, VuMtx *UseCamMtx, float CamDi
         float a = DestFOV * 0.2f;
         DestFOV = a * (1.0f - Player->GoldFovOutTimer) + DestFOV;
     } else if (Player->GoldMode != 0 && Player->GoldFovInTimer > 0.0f) {
-        DestFOV = DestFOV * 0.2f * Player->GoldFovInTimer + DestFOV;
+        float a = DestFOV * 0.2f;
+        DestFOV = a * Player->GoldFovInTimer + DestFOV;
     } else if (Player->HealthPulseTimer != 0.0f) {
-        DestFOV = DestFOV - DestFOV * 0.05f * Player->HealthPulseTimer;
+        float a = DestFOV * 0.05f;
+        DestFOV = DestFOV - a * Player->HealthPulseTimer;
     }
     Out = &Player->GoldFovOutTimer;
     if (*Out < 0.1f && *Out >= 0.0f) {
