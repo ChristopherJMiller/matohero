@@ -1934,6 +1934,7 @@ void Profile::MemStateWritePending(NUFILE Fh) {
 void Profile::MemStateReadPending(NUFILE Fh, PHDR *PHdr, int *Initialised) {
     int i;
     int n;
+    PENDINGUNLOCK *p;
 
     PendingLegoCollected = NuFileReadInt(Fh);
     for (i = 0; i < 3; i++) {
@@ -1950,11 +1951,12 @@ void Profile::MemStateReadPending(NUFILE Fh, PHDR *PHdr, int *Initialised) {
         if (i >= n) {
             break;
         }
-        Pending[i].Indx = NuFileReadInt(Fh);
-        Pending[i].X = NuFileReadInt(Fh);
-        Pending[i].Y = NuFileReadInt(Fh);
-        Pending[i].Requirement = NuFileReadInt(Fh);
-        Pending[i].State = NuFileReadInt(Fh);
+        p = &Pending[i];
+        p->Indx = NuFileReadInt(Fh);
+        p->X = NuFileReadInt(Fh);
+        p->Y = NuFileReadInt(Fh);
+        p->Requirement = NuFileReadInt(Fh);
+        p->State = NuFileReadInt(Fh);
     }
     LevelCompletePending = NuFileReadInt(Fh);
     if (PHdr->SubVersion >= 4) {
