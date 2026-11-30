@@ -2996,6 +2996,18 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Near misses (hand-g31, 2026-11-30):**
+  - A float computed before an inlined pooled `Memory::Alloc` and passed to the constructor is a
+    named local before the alloc, not an argument expression (`GetManifoldBoxSphere` 90.2% to
+    92.1%: `float Radius = Sphere->Radius - Depth;`).
+  - Which three parameters of a static function MSVC 7.1 puts in registers doesn't follow use
+    counts: a parameter modified in place can lose to an unmodified one. `eduiRenderGradBar`
+    (the original: x, c0, c1 in edx/ecx/eax) took none of a dozen body variants. Untried: the
+    parameter order, the call sites' types.
+  - `m += K`, `m = m + K` and `m = K + m` all give `fld K; fadd m` (`Render`'s QUESTIONOFF).
+  - A block-local copy (`AIPATHCNX *c = ...`) reshuffled `RowMoveTowards`' registers
+    (95.35% to 90.2%).
+
 - **dfequiv's "effect differs" reasons find logic bugs** (2026-11-30). Run `tools/dfequiv.py`
   over the uncounted functions and read the UNPROVEN `effect differs` lines: each names one
   store or call whose value differs. Of 51 at 90%+, one was a real bug:
