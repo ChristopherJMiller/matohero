@@ -331,11 +331,11 @@ int DebugSupport::Process(int Paused, NUPAD *PadA, NUPAD *PadB) {
     Result = (GameDebug.SingleStepEnabled != 0 && GameDebug.SingleStepNow == 0) | Paused;
     if (Result != 0) {
         DebDrawMemLeft = 0;
-        return Result;
+    } else {
+        DebDrawPntr = DebDrawData;
+        DebDrawMemLeft = -8;
+        *(int *)DebDrawData = 0;
     }
-    DebDrawPntr = DebDrawData;
-    DebDrawMemLeft = -8;
-    *(int *)DebDrawData = 0;
     return Result;
 }
 

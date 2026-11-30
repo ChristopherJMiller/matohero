@@ -149,7 +149,7 @@ void Sidorak_TauntOpponent(float vulnerable_time) {
         anim = BeckonState;
     }
     charbaseSetAnim(CurrentBoss->CharInst, anim, 1);
-    if (CurrentBoss->CharInst->cur_state.cycle_time > 0.99f && (Timer == 0.0f || CurrentBoss->CharInst->cur_state.state == BeckonState)) {
+    if (CurrentBoss->CharInst->cur_state.cycle_time > 0.99f && (Timer == 0.0f || CurrentBoss->CharInst->cur_state.state == HitState)) {
         SubPhase++;
         Timer = -1.0f;
         SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossWave", 0.0f, NULL);

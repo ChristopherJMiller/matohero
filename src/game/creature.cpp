@@ -366,9 +366,11 @@ int Creature::GetParam(char *name, float *param) {
         found = 1;
         *param = cdata->MAXRANGE;
     // STRING: BIONICLE 0x5c8618
-    } else if (NuStrICmp(name, "ShortAttackRange") == 0 ||
-               // STRING: BIONICLE 0x5c8608
-               NuStrICmp(name, "LongAttackRange") == 0) {
+    } else if (NuStrICmp(name, "ShortAttackRange") == 0) {
+        found = 1;
+        *param = cdata->SHORTATTACKRANGE;
+    // STRING: BIONICLE 0x5c8608
+    } else if (NuStrICmp(name, "LongAttackRange") == 0) {
         found = 1;
         *param = cdata->SHORTATTACKRANGE;
     // STRING: BIONICLE 0x5c85f8
