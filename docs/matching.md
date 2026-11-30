@@ -2996,6 +2996,19 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Frame-size leads (hand-g22, 2026-11-30):**
+  - A float the original keeps in memory across `x == 0.0f ? a : b`, where ours holds it on
+    the x87 stack, came from the two parsed values being one `float vals[2]`
+    (`fnCharAttribWeaponFireDelay`/`WeaponHeat` 69.5% to 81.3%, frame exact).
+  - A frame 4 bytes short, with the original reading a base pointer back from a stack slot and
+    indexing it (`lea eax, [ebx+ebx*4]`), is a saved base local and `p = &base[i]` after the
+    loop (`NuGHGCreateTextures` 60.9% to 80.0%).
+  - A nested call the original evaluates before the outer call's other pushes (`push 0; call;
+    push 1; push ebx; push eax`, cleanups merged) is its result in a local first
+    (`GUI_GetKeyName`).
+  - A pushdiff "args" hit where the original pushes `ebp` (a function-wide zero register)
+    against our constant 0 is not a logic difference (`GUI_GetLevelInfo`).
+
 - **A global-derived pointer argument (`&DAT_00652cbc->Pos`) whose calls differ only in
   register choice and push order is a named local declared at the point of use:**
   `VuVec *Self = &DAT_00652cbc->Pos; if (InsideSpline(b, Self) == 0)`, with `A() && B() == 0`
