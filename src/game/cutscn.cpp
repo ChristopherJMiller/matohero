@@ -2017,13 +2017,17 @@ void CutSceneManager::Initialise() {
         gmem->MemEnd = (VARIPTR *)&DAT_0064eccc;
         gmem->Allocated = 0;
         gmem->Remaining = DAT_0064eccc - gmem->MemPtr->intaddr;
-        LoadFunc(LevelCutInfo = GlobalCutInfo, 0, NULL);
+        CutInfo *ci = GlobalCutInfo;
+        LevelCutInfo = ci;
+        LoadFunc(ci, 0, NULL);
         Game.MemWatchStop();
     }
     if (WeaponCutInfo != NULL) {
         // STRING: BIONICLE 0x5c94fc
         Game.MemWatchStart("Weapon Cut Info");
-        LoadFunc(LevelCutInfo = WeaponCutInfo, 0, NULL);
+        CutInfo *wi = WeaponCutInfo;
+        LevelCutInfo = wi;
+        LoadFunc(wi, 0, NULL);
         Game.MemWatchStop();
         bgLoadComplete = 1;
     }
