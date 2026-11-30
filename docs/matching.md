@@ -2893,6 +2893,17 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **The original's linker folded identical list classes, so it stores `GUIWindowList::vftable`
+  for `GUIActionList` and `GUIQueryList` members too.** Retyping `GUIMaker`'s `actions` and
+  `queries` as `GUIWindowList` lifts `GUIMaker::~GUIMaker` from 91.5% to 98.3%. It costs the
+  constructor 0.5 points, because MSVC then CSEs the vtable address into a register. Not
+  applied (no-loss rule); a candidate if the constructor's CSE can be avoided (2026-11-29).
+- **A function-wide zero register (`xor esi, esi`, then `cmp x, esi`, `push esi`) against the
+  original's immediates and `test` isn't steerable from source** (`DebFree`,
+  `CursorTool::Process`, `DebrisDraw`).
+- **Two adjacent global stores can come out in the opposite order to the source;** swap them
+  when the original's order is the reverse of ours (`charbaseDefineCharacterByName`).
+
 - **A loop making several calls on `&Arr[i].field` needs `p = &Arr[i]` in a local** to get the
   original's single element pointer with field offsets. Indexing `Arr[i]` per call re-reads
   the base and recomputes the index each time (`SplineEditor::Serialise`, 79% to exact,
