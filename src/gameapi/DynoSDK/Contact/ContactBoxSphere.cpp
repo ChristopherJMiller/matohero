@@ -53,10 +53,10 @@ ContactPoint2 *GetManifoldBoxSphere(Geom *Box, Geom *Sphere) {
         float inv = -1.0f / Depth;
         VuVec Norm = ScaleFwd(inv, D);
         VuVec Point = SubFwd(Sphere->Position(), D);
-        float Radius = ((SphereGeom *)Sphere)->Radius;
+        float Radius = ((SphereGeom *)Sphere)->Radius - Depth;
         void *mem = Memory::Alloc(sizeof(ContactPoint2));
         if (mem) {
-            return new (mem) ContactPoint2(Point, Norm, Radius - Depth, 1, Box->MyMaterial, Sphere->MyMaterial, 0);
+            return new (mem) ContactPoint2(Point, Norm, Radius, 1, Box->MyMaterial, Sphere->MyMaterial, 0);
         }
     }
     return 0;
