@@ -1794,7 +1794,7 @@ int LevelManager::CollideAbilityTriggerExit(VuVec *Pos, int Type) {
     char *Name;
     char *SplName;
 
-    if ((Type == 6 || Type == 2 || Type == 1) && NumAbilityExitSplines > 0) {
+    if (Type == 6 || Type == 2 || Type == 1) {
         for (i = 0; i < NumAbilityExitSplines; i++) {
             if (AbilityExitSpline[i] != NULL && InsideSpline(AbilityExitSpline[i], Pos) != 0) {
                 SplName = AbilityExitSpline[i]->Name;

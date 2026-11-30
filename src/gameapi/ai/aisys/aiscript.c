@@ -2933,6 +2933,7 @@ ACT(GoToLocator) {
     NUVEC *v;
     NUVEC dp;
     int mode;
+    int fl;
     random = 0;
 
     if (ai == NULL || ai->apiobj == NULL || ai->apiobj->objptr == NULL || ai->pathinfo.path == NULL ||
@@ -3037,10 +3038,11 @@ ACT(GoToLocator) {
             if ((processor->action_data1 & 4) && ai->opponent != NULL) {
                 ai->facepos = &ai->opponent->pos;
             }
-            if ((processor->action_data1 & 1) && ai->apiobj->ground == 0) {
+            fl = processor->action_data1;
+            if ((fl & 1) && ai->apiobj->ground == 0) {
                 return 0;
             }
-            dist = (processor->action_data1 & 2) != 0 ? NuVecXZDistSqr(&ai->aipos, p, &dp) : NuVecDistSqr(&ai->aipos, p, &dp);
+            dist = (fl & 2) != 0 ? NuVecXZDistSqr(&ai->aipos, p, &dp) : NuVecDistSqr(&ai->aipos, p, &dp);
             r = ai_moveradius + ai->goalrange;
             r = dt * ai->apiobj->xz_vel + r;
             if (r * r > dist) {

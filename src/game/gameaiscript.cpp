@@ -4987,11 +4987,10 @@ GAMEACT(VisorakLaunch) {
 GAMEACT(BohrokLaunch) {
     Creature *cr;
     TerrainCharacter *tc;
-    int anim;
     int i;
     char *c;
     float dot;
-    VuVec pos;
+    NUVEC *facepos;
     VuVec t;
     VuVec bounce;
 
@@ -4999,6 +4998,7 @@ GAMEACT(BohrokLaunch) {
         return 1;
     }
     tc = TERRCHAR(cr);
+    facepos = &processor->action_pos;
     if (init) {
         // STRING: BIONICLE 0x5cc08c
         processor->action_data1 = charbaseFindAnimStateByDef(cr->cdata->CharDef, "pre_charge_attack");
@@ -5010,7 +5010,8 @@ GAMEACT(BohrokLaunch) {
         cr->JumpFlag = 1;
         cr->JumpTime = Game.LevelTime + 0.5f;
         if (ai->locator != NULL) {
-            tc->Velocity = (VuVec((float *)&ai->locator->pos) - TC_ROW(tc, 3)) * AIFloat_6009fc;
+            VuVec locpos((float *)&ai->locator->pos);
+            tc->Velocity = (locpos - TC_ROW(tc, 3)) * AIFloat_6009fc;
         }
         for (i = 0; i < nparams; i++) {
             // STRING: BIONICLE 0x5cc078
@@ -5049,13 +5050,9 @@ GAMEACT(BohrokLaunch) {
             PlaySfxById(cr->cdata->BounceSFX.Id, (NUVEC *)&TC_ROW(tc, 3));
         }
     }
-    anim = processor->action_data7 == 0 ? processor->action_data2 : processor->action_data1;
-    cr->AnimQueue.PushState(anim, 0xd, 0, 0.5f, -1);
-    pos = TC_ROW(tc, 3) + tc->Velocity;
-    processor->action_pos.y = pos.y;
-    processor->action_pos.x = pos.x;
-    processor->action_pos.z = pos.z;
-    ai->facepos = &processor->action_pos;
+    cr->AnimQueue.PushState(processor->action_data7 == 0 ? processor->action_data2 : processor->action_data1, 0xd, 0, 0.5f, -1);
+    *facepos = *(NUVEC *)&(TC_ROW(tc, 3) + tc->Velocity);
+    ai->facepos = facepos;
     return 0;
 }
 
@@ -6623,14 +6620,16 @@ GAMEACT(StrafeAttack2) {
     if (processor->action_data4 > 0.0f && processor->action_data4 < Game.LevelTime) {
         finished = 1;
     }
-    if (right) {
-        if ((char)processor->action_data2 != -1) {
-            cr->AnimQueue.PushState((char)processor->action_data2, 6, 0, 2.0f, 1);
+    if (right == 0) {
+        if (processor->action_data1 != 0xff) {
+            cr->AnimQueue.PushState(processor->action_data1, 6, 0, 2.0f, 1);
             return finished;
         }
-    } else if ((char)processor->action_data1 != -1) {
-        cr->AnimQueue.PushState((char)processor->action_data1, 6, 0, 2.0f, 1);
-        return finished;
+    } else if (right == 1) {
+        if (processor->action_data2 != 0xff) {
+            cr->AnimQueue.PushState(processor->action_data2, 6, 0, 2.0f, 1);
+            return finished;
+        }
     }
     cr->AnimQueue.PushAnim(cr->AnimSet, 6, 0, 2.0f, 1);
     return finished;
