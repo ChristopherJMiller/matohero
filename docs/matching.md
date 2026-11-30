@@ -2996,6 +2996,17 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **dfequiv's "effect differs" reasons find logic bugs** (2026-11-30). Run `tools/dfequiv.py`
+  over the uncounted functions and read the UNPROVEN `effect differs` lines: each names one
+  store or call whose value differs. Of 51 at 90%+, one was a real bug:
+  - **`VFX_LoadData`:** ours set `VFXExtraSpecials` before moving and aligning `scratch`, so it
+    pointed at the top of the region, not the zeroed block. The original assigns after, as the
+    key loop above it does.
+  - The others were slot or register timing, strength-reduced loop pointers, same-valued
+    globals, an unmatched folded stub (`NuPCZeroFolded`), and a static callee's register
+    convention (`eduiRenderGradBar`: the original passes x, c0 and c1 in edx/ecx/eax; ours
+    passes only the colours in registers; the callee is 69.9%, so fix its body).
+
 - **Loops, copies and dead stores (hand-g28/g29, 2026-11-30):**
   - A frame 0x10 larger on a nested grid loop, with three extra stack counters in ours, came
     from indexing `Arr[0][i + j]` with `i += 7`. The original is `Arr[i][j]` in two `for`
