@@ -5,6 +5,10 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **`x*c + x*c` folds into one multiply by `2c`; the original's `fmul c; fadd st, st` is
+  `x = x * c; x = x + x - 1.0f;`** (`TargetManager::Render`, 75.5% to 91.8%, with
+  `VuVec t; t = *p; A = t;` hop copies, 2026-11-30).
+
 - **When Ghidra prints the same float tail in each branch of an if/else, duplicate it per arm
   in the source.** MSVC otherwise merges our single tail. Write a ratio back into an existing
   local when the original's `fstp` goes to that local's slot (`dist = scale / dist;`), and
@@ -2419,6 +2423,10 @@ exact; `tools/permute.py` automates some of them.
   callers' code changed (`d3dGetDevice`: `NuFmvClose` 92%, `NuTexLoadDDS` and others).
 
 ## Integers and control flow
+
+- **`lea r, [a+b+1]`'s operand order follows where the sum is stored:** `c += NuStrLen(s) + 1;`
+  then `f(c)` gave `edi+eax`, and `x = c + NuStrLen(s) + 1;` gave `eax+edi`. Try both for a
+  pointer plus length plus one (`Action_PlayCutscene`, 76% to 94%).
 
 - **An arm the original moves out of line (a `jne` to a block that does `Blocked = 2` and
   rejoins the loop increment) is the else of `if (x == 0) { main path } else { ...; continue; }`,**
