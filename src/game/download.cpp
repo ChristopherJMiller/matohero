@@ -1432,11 +1432,10 @@ void FaceResidentManager::LoadAll(VARIPTR *Buffer, VARIPTR End) {
     for (i = 0; i < 6; i++) {
         Char = &DAT_0063a7c0[i];
         if (Char != NULL) {
-            Attrib = CHARATTR_FACE(Char);
-            RequestAttrib[i] = Attrib;
-            if (Attrib != NULL && Attrib != CurrentAttrib[i] && Attrib->CharDef != NULL) {
-                Game.MemWatchStart(CHARDEF_NAME(Attrib->CharDef));
-                charbaseInitCharDef(Attrib->CharDef, Buffer, End, NULL);
+            RequestAttrib[i] = CHARATTR_FACE(Char);
+            if (RequestAttrib[i] != NULL && RequestAttrib[i] != CurrentAttrib[i] && RequestAttrib[i]->CharDef != NULL) {
+                Game.MemWatchStart(CHARDEF_NAME(RequestAttrib[i]->CharDef));
+                charbaseInitCharDef(RequestAttrib[i]->CharDef, Buffer, End, NULL);
                 Game.MemWatchStop();
                 FIX_BODY_MATERIALS(RequestAttrib[i]->CharDef);
                 SetCharInst(i);
