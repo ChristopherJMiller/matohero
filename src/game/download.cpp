@@ -3691,9 +3691,10 @@ int ToyResidentManager::RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights,
             TargetRel.x = TargetPos->x - Temp.x;
             TargetRel.y = TargetPos->y - Temp.y;
             TargetRel.z = TargetPos->z - Temp.z;
-            NuVecInvMtxRotate((NUVEC *)&WeaponAimDirLoc, (NUVEC *)&TargetRel, (NUMTX *)&DrawMtx);
-            NuVecNorm((NUVEC *)&WeaponAimDirLoc, (NUVEC *)&WeaponAimDirLoc);
-            WeaponAimDirLoc.w = 1.0f;
+            VuVec *dl = &WeaponAimDirLoc;
+            NuVecInvMtxRotate((NUVEC *)dl, (NUVEC *)&TargetRel, (NUMTX *)&DrawMtx);
+            NuVecNorm((NUVEC *)dl, (NUVEC *)dl);
+            dl->w = 1.0f;
         } else {
             NuMtxSetRotationX((NUMTX *)&Mtx, -LookAngX);
             WeaponAimDirLoc.x = -Mtx.m[2][0];

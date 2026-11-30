@@ -862,33 +862,33 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
             NuVecCross((NUVEC *)&StraffeMtx.m[0][0], (NUVEC *)Up, (NUVEC *)Dir);
             Dot = VuVecDotRel((VuVec *)&StraffeMtx.m[2][0], Pos, &B);
             if (Dot < 0.0f) {
-                if (CurrentContextMoveAreaFullyEntered == 0.0f) {
-                    FindSplineMtx_90(CurrentContextMoveArea->BackSpline, K2, &V010, &StraffeMtx, 0);
+                if (CurrentContextMoveAreaFullyEntered != 0.0f) {
+                    StraffeMtx.m[3][0] = B.x;
+                    StraffeMtx.m[3][1] = B.y;
+                    StraffeMtx.m[3][2] = B.z;
+                    StraffeMtx.m[3][3] = B.w;
                     return 1;
                 }
-                StraffeMtx.m[3][0] = B.x;
-                StraffeMtx.m[3][1] = B.y;
-                StraffeMtx.m[3][2] = B.z;
-                StraffeMtx.m[3][3] = B.w;
+                FindSplineMtx_90(CurrentContextMoveArea->BackSpline, K2, &V010, &StraffeMtx, 0);
                 return 1;
             }
             Dot2 = VuVecDotRel((VuVec *)&StraffeMtx.m[2][0], Pos, &A);
-            if (Dot2 <= 0.0f) {
-                VuVecAddScale((VuVec *)&StraffeMtx.m[3][0], &B, (VuVec *)&StraffeMtx.m[2][0], Dot);
-                CurrentContextMoveAreaFullyEntered = FRAMETIME + CurrentContextMoveAreaFullyEntered;
-                if (1.0f < CurrentContextMoveAreaFullyEntered) {
-                    CurrentContextMoveAreaFullyEntered = 1.0f;
+            if (Dot2 > 0.0f) {
+                if (CurrentContextMoveAreaFullyEntered != 0.0f) {
+                    StraffeMtx.m[3][0] = A.x;
+                    StraffeMtx.m[3][1] = A.y;
+                    StraffeMtx.m[3][2] = A.z;
+                    StraffeMtx.m[3][3] = A.w;
+                    return 1;
                 }
-                return 1;
-            }
-            if (CurrentContextMoveAreaFullyEntered == 0.0f) {
                 FindSplineMtx_90(CurrentContextMoveArea->FrontSpline, K1, &V010, &StraffeMtx, 0);
                 return 1;
             }
-            StraffeMtx.m[3][0] = A.x;
-            StraffeMtx.m[3][3] = A.w;
-            StraffeMtx.m[3][1] = A.y;
-            StraffeMtx.m[3][2] = A.z;
+            VuVecAddScale((VuVec *)&StraffeMtx.m[3][0], &B, (VuVec *)&StraffeMtx.m[2][0], Dot);
+            CurrentContextMoveAreaFullyEntered = FRAMETIME + CurrentContextMoveAreaFullyEntered;
+            if (CurrentContextMoveAreaFullyEntered > 1.0f) {
+                CurrentContextMoveAreaFullyEntered = 1.0f;
+            }
             return 1;
         }
         case 1: {

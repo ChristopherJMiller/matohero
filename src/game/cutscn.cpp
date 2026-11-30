@@ -1809,9 +1809,7 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
             obj = p->gobj;
             if (p->c != NULL) {
                 obj = p->c->cdata->CharDef->obj;
-                dir.x = ((NUMTX *)&wm)->_20;
-                dir.y = ((NUMTX *)&wm)->_21;
-                dir.z = ((NUMTX *)&wm)->_22;
+                dir = *(NUVEC *)&((NUMTX *)&wm)->_20;
                 NuAtan2(dir.x, dir.z);
                 p->c->ApiPos = *(NUVEC *)&wm.m[3][0];
                 NuMtxCopy((NUMTX *)&((TerrainCharacter *)p->c->TerrCharMem)->Mtx, (NUMTX *)&wm);
@@ -1824,9 +1822,9 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
                 }
             }
             if (obj != NULL) {
+                anim_bsa = cutchar->face_anim;
                 anim = cutchar->joint_anim;
                 icutchar->frame1 = current_frame;
-                anim_bsa = cutchar->face_anim;
                 if (anim_bsa != NULL) {
                     dwa = NuHGobjEvalDwa2(numlayers, layerlist, anim_bsa, current_frame);
                 }
