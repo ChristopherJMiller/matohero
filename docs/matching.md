@@ -5,6 +5,10 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **`x /= m` after `inv = 1.0f / m` can compile to `x * inv`** (MSVC reuses the reciprocal,
+  which rounds differently). A local copy of the member plus `x = x / m` keeps the original's
+  real `fdiv` (`GetManifoldSphereEllipse`, 2026-11-29).
+
 - **Source operand order doesn't set a commutative float add's operand order, or a dot
   product's grouping.**
   - In the inlined `GScnCalcBounds`, swapping all three centre adds left `ReadObjSet` and
@@ -2404,6 +2408,20 @@ exact; `tools/permute.py` automates some of them.
   callers' code changed (`d3dGetDevice`: `NuFmvClose` 92%, `NuTexLoadDDS` and others).
 
 ## Integers and control flow
+
+- **One call per branch arm when the original has per-arm pushes and one shared `call`.**
+  The compiler cross-jumps the calls into the original's shape. A merged local or
+  `f(a ? b : c, x)` doesn't (`NuRndrQueueGobj`, 90.8% to exact, 2026-11-29;
+  `NuRndrQueueGobjEx` and `NuRndrGScnObjClipFlag` may share the shape).
+- **A search loop with a preloaded next pointer:**
+  `if (head) do { next = p->next; if (hit) { ...; goto found; } p = next; } while (next);`.
+  The plain `for (p = head; p; p = p->next)` doesn't give that layout. A null default written
+  as `x = p ? p : &def;` lays out differently from `if (!x) x = &def;`: check each one
+  (`Agent::UpdateManifold`, 72.9% to 86.4%).
+- **Merging separate `if (...) return x;` tests into one `||` can move the shared return to
+  the function's end** (`FindNearestBreak`, -0.7). Check where the original puts it first.
+- **For a two-array loop, parallel pointers for both arrays together** (+0.5% on
+  `NuConfigWrite`). Either pointer alone was worse.
 
 - **A search loop `while (w) { if (w == f) break; w = w->parent; } if (!w) return;` adds a
   test/je after the loop.** Write the found case as `goto found;` and let the loop fall out
