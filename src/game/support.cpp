@@ -125,6 +125,8 @@ int FindBestSplineIndxForwards(BIOSPLINE *Spline, VuVec *Pos, int Indx) {
     VuVec AP;
     VuVec SegDir;
     int Last;
+    VuVec *Dirs;
+    VuVec *Points;
 
     Count = 4;
     if (Spline == NULL) {
@@ -135,12 +137,14 @@ int FindBestSplineIndxForwards(BIOSPLINE *Spline, VuVec *Pos, int Indx) {
     }
     BestIndx = Indx;
     Last = Spline->NumPoints - 1;
+    Points = Spline->Points;
+    Dirs = Spline->SegDir;
     while (Indx < Last) {
-        AP.x = Pos->x - Spline->Points[Indx].x;
-        AP.y = Pos->y - Spline->Points[Indx].y;
-        AP.z = Pos->z - Spline->Points[Indx].z;
-        if (Spline->SegDir != NULL && Spline->SegMagSqr != NULL) {
-            ABdotAP = AP.x * Spline->SegDir[Indx].x + AP.y * Spline->SegDir[Indx].y + AP.z * Spline->SegDir[Indx].z;
+        AP.x = Pos->x - Points[Indx].x;
+        AP.y = Pos->y - Points[Indx].y;
+        AP.z = Pos->z - Points[Indx].z;
+        if (Dirs != NULL && Spline->SegMagSqr != NULL) {
+            ABdotAP = AP.x * Dirs[Indx].x + AP.y * Dirs[Indx].y + AP.z * Dirs[Indx].z;
             SegMagSqr = Spline->SegMagSqr[Indx];
         } else {
             SegDir.x = Spline->Points[Indx + 1].x - Spline->Points[Indx].x;

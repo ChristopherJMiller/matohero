@@ -1027,15 +1027,19 @@ GAMEACT(SetInvulnerable) {
         return 1;
     }
     invul = 1.0f;
-    if (ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
+    cr = NULL;
+    if (ai->apiobj != NULL) {
+        cr = AI_CREATURE(ai);
+    }
+    if (cr == NULL) {
         cr = (Creature *)ai;
     }
     if (init) {
         for (i = 0; i < nparams; i++) {
             pC = NuStrIStr(params[i], "time=");
             if (pC != NULL) {
+                pC += NuStrLen("time=");
                 if (cr != NULL) {
-                    pC += NuStrLen("time=");
                     cr->InvulnerableTime = AIParamToFloatEx(ai, processor, pC);
                     cr->InvulnerableTime = cr->InvulnerableTime + Game.LevelTime;
                 }
@@ -3403,7 +3407,8 @@ GAMEACT(RequestAnim) {
         }
         if (anim != NULL && type != NULL) {
             if (force) {
-                charbaseSetAnim(cr->CharInst, charbaseFindAnimStateByDef(cr->cdata->CharDef, anim), 3);
+                int st = charbaseFindAnimStateByDef(cr->cdata->CharDef, anim);
+                charbaseSetAnim(cr->CharInst, st, 3);
             } else {
                 cr->RequestSpecialAnim(anim, type, expires, priority);
             }
@@ -3417,19 +3422,17 @@ GAMEACT(RequestAnim) {
         return 1;
     }
     if (!init) {
-        if (cr->CharInst->cur_state.state != processor->action_data2) {
-            if (cr->CharInst->next_state.state == processor->action_data2) {
-                return 0;
-            }
-            if (cr->AnimQueue.Exists(processor->action_data2) != 0) {
-                return 0;
+        if (cr->CharInst->cur_state.state == processor->action_data2) {
+            if (cr->CharInst->cur_state.cycle_time > 0.99f) {
+                return 1;
             }
         } else {
-            if (cr->CharInst->cur_state.cycle_time <= 0.99f) {
-                return 0;
+            if (cr->CharInst->next_state.state != processor->action_data2) {
+                if (cr->AnimQueue.Exists(processor->action_data2) == 0) {
+                    return 1;
+                }
             }
         }
-        return 1;
     }
     return 0;
 }
