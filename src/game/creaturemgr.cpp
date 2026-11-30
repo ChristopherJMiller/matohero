@@ -1485,6 +1485,16 @@ void CreatureManager::ProcessPush() {
     }
 }
 
+/* a - (b raised by off), the original's inlined subtraction. */
+static __forceinline VuVec SubOffsY(const VuVec &a, const VuVec &b, float off) {
+    VuVec r;
+    float ty = a.y + off;
+    r.x = b.x - a.x;
+    r.y = b.y - ty;
+    r.z = b.z - a.z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x41b670
 void CreatureManager::ProcessCreatureLOS() {
     Creature *cr0;
@@ -1496,7 +1506,6 @@ void CreatureManager::ProcessCreatureLOS() {
     float cr1_viewdistance;
     VuVec dv;
     VuVec dir;
-    VuVec vStart;
 
     if (m_LOSCreatures[0] == NULL) {
         m_LOSCreatures[0] = m_Creatures.head;
@@ -1514,14 +1523,15 @@ void CreatureManager::ProcessCreatureLOS() {
             if (cr0 == NULL || cr1 == NULL) {
                 break;
             }
-            if (cr1->TeamId != cr0->TeamId) {
-                vStart = cr0->GetPos();
-                dv.x = cr1->GetPos().x - vStart.x;
-                dv.y = cr1->GetPos().y - (vStart.y + ((TerrainCharacter *)cr0->TerrCharMem)->RadiusVec.y);
-                dv.z = cr1->GetPos().z - vStart.z;
+            if (cr0->TeamId != cr1->TeamId) {
+                VuVec vStart = cr0->GetPos();
+                VuVec r = SubOffsY(vStart, cr1->GetPos(), ((TerrainCharacter *)cr0->TerrCharMem)->RadiusVec.y);
+                dv = r;
                 dv.y = dv.y + ((TerrainCharacter *)cr1->TerrCharMem)->RadiusVec.y;
                 cr0_viewdistance = cr0->cdata->VIEWDISTANCE;
                 cr1_viewdistance = cr1->cdata->VIEWDISTANCE;
+                VuVec v;
+                v = dv;
                 float fMagSqr = dv.y * dv.y + dv.z * dv.z + dv.x * dv.x;
                 if (fMagSqr < cr0_viewdistance * cr0_viewdistance && dv.y < cr0->cdata->MAX_VIEWHEIGHT && dv.y > cr0->cdata->MIN_VIEWHEIGHT) {
                     cr0_inviewrange = 1;
@@ -1537,13 +1547,12 @@ void CreatureManager::ProcessCreatureLOS() {
                     m_LOSTable[cr0->m_id] &= ~((unsigned __int64)1 << cr1->m_id);
                     m_LOSTable[cr1->m_id] &= ~((unsigned __int64)1 << cr0->m_id);
                 } else {
-                    VuVec v = dv;
-                        float fMag;
-                        VU_MAGNITUDE(v, fMag)
-                    dir = dv * (1.0f / fMag);
+                    float fMag;
+                    VU_MAGNITUDE(v, fMag)
+                    dir = v * (1.0f / fMag);
                     DynoRay Ray;
                     RayResult Result;
-                    Ray.Origin = vStart;
+                    Ray.Origin = cr0->GetPos();
                     Ray.Normal = dir;
                     Ray.Length = fMag;
                     Ray.MinTime = 0.0f;
