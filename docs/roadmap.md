@@ -275,7 +275,8 @@ lever.
    `VuVecWorldSpaceExtents` (none of its three sums matched before or after). Held as
    net-positive: `VuMtxMult` (0x4cc5b0, 65.1% to 71.4%: one sum SAME to DIFFERENT, three
    DIFFERENT to SAME). The strict rule rejects it; the variant is a hand-pass lead, to look for
-   a form that keeps all four sums. Rule for held variants: run `tools/fgroup.py` on the
+   a form that keeps all four sums. Then: `NuMtxMul` applied (63.3% to 68.0%; matching sums 4 to
+   5, none lost); `TerrainCharacter::ProcessBegin` rejected (its one matching sum lost). Rule for held variants: run `tools/fgroup.py` on the
    build before and after the variant; apply it only if no sum goes from SAME to DIFFERENT.
    Next uses: `fgroup --all` over the float-heavy 60-90% functions as a hand-pass detector. Many
    sums differ from the original's while their terms are the same: an operand order or a

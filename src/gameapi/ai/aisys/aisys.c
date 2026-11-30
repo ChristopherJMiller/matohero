@@ -1212,9 +1212,10 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
         dist += cnx->dist;
         node = &path->nodes[nodeix];
     }
-    if (pdist != NULL) {
-        *pdist = dist;
+    if (pdist == NULL) {
+        return dist;
     }
+    *pdist = dist;
     return dist;
 }
 

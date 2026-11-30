@@ -665,13 +665,13 @@ static __forceinline void NuRndrItemFillStateV(NURNDRITEM *item, int idx, NUMTL 
  * kept in the items. Returns the clip test's result (PC; PS2: nu3d/ps2/nurndr.c). */
 // FUNCTION: BIONICLE 0x53b5a0
 int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
+    unsigned char *mb;
     NUGEOM *geom;
     NUFACEONGEOM *fgeom;
     NUMTL *mtl;
     NURNDRITEM *item;
     NURNDR_STREAMREC *rec;
     NUMTX *mtx;
-    unsigned char *mb;
     int clip;
     int rv;
     int idx;
@@ -687,11 +687,12 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
         return 0;
     }
     if (gobj->flags & 2) {
-        float dist2;
-        dist2 = NuCameraDistSqr((NUVEC *)&wm->_30);
+        float dist2 = NuCameraDistSqr((NUVEC *)&wm->_30);
         if (nurndr_force_lod == 0) {
-            while ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2) {
-                gobj = gobj->next_gobj;
+            if ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2) {
+                do {
+                    gobj = gobj->next_gobj;
+                } while ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2);
             }
         }
     }
@@ -801,29 +802,30 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
         }
     }
     fgeom = (NUFACEONGEOM *)gobj->faceon_geom;
-    if (fgeom != NULL && nurndr_unk_616a34 != 0) {
-        nurndr_unk_616a34--;
-        idx = nurndr_unk_616a34;
-        item = &nurndr_items[idx];
-        item->unknown_20 = NULL;
-        item->unknown_24 = (NURNDRITEMMTLREF *)fgeom;
-        item->unknown_14 = 1;
-        item->type = 4;
-        item->flags = nurndr_unk_337a294;
-        if (clip == 1) {
-            item->flags = nurndr_unk_337a294 | 1;
-        }
-        item->unknown_0c = nurndr_unk_337a288;
-        item->unknown_10 = nurndr_unk_2cb9f18;
-        item->unknown_1c = mtx;
-        item->unknown_28 = (void *)outcode;
-        item->effect = PCSelectEffect(item);
-        NuRndrItemFillState(item, idx, &fgeom->mtl);
-        if (nurndr_override_mtl != NULL) {
-            NuMtlAddRndrItemEx(nurndr_override_mtl, item);
-        } else {
-            NuMtlAddRndrItemEx(fgeom->mtl, item);
-        }
+    if (!(fgeom != NULL && nurndr_unk_616a34 != 0)) {
+        return rv;
+    }
+    nurndr_unk_616a34--;
+    idx = nurndr_unk_616a34;
+    item = &nurndr_items[idx];
+    item->unknown_20 = NULL;
+    item->unknown_24 = (NURNDRITEMMTLREF *)fgeom;
+    item->unknown_14 = 1;
+    item->type = 4;
+    item->flags = nurndr_unk_337a294;
+    if (clip == 1) {
+        item->flags = nurndr_unk_337a294 | 1;
+    }
+    item->unknown_0c = nurndr_unk_337a288;
+    item->unknown_10 = nurndr_unk_2cb9f18;
+    item->unknown_1c = mtx;
+    item->unknown_28 = (void *)outcode;
+    item->effect = PCSelectEffect(item);
+    NuRndrItemFillState(item, idx, &fgeom->mtl);
+    if (nurndr_override_mtl != NULL) {
+        NuMtlAddRndrItemEx(nurndr_override_mtl, item);
+    } else {
+        NuMtlAddRndrItemEx(fgeom->mtl, item);
     }
     return rv;
 }

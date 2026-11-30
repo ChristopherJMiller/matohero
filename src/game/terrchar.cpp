@@ -794,8 +794,8 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
     float Push;
 
     RemainingToMoveDist = MoveMag;
-    TempPos = *Pos;
     TempDir = *MoveDir;
+    TempPos = *Pos;
     Depth = 3;
     Exit = 0;
     NewHitFlags = 0;
@@ -846,7 +846,7 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
                         fMag = VuVecLength(&TempDir);
                         if (fMag != 0.0f) {
                             fDot = 1.0f / fMag;
-                            TempDir.x = fDot * TempDir.x;
+                            TempDir.x = TempDir.x * fDot;
                             TempDir.y = TempDir.y * fDot;
                             TempDir.z = TempDir.z * fDot;
                         }

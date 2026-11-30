@@ -897,8 +897,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
     float d2;
     float d2_spawn;
     VuVec vMax;
-    VuVec vMin;
     VuMtx Mtx;
+    VuVec vMin;
 
     for (i = 0; i < 33; i++) {
         m_CreatureSets[i].NumAlive = 0;
@@ -926,8 +926,10 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
     }
     NumCreatures = 0;
     NumTargetFlagCreatures = 0;
-    for (i = 0; i < 33; i++) {
+    i = 0;
+    while (i < 33) {
         m_CreatureSets[i].Update();
+        i++;
     }
     for (i = 0; i < 8; i++) {
         m_MsgCont[i].Process();
@@ -946,8 +948,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         clipremove = 0;
         d2 = VuVecDistSqr(&cr->GetPos(), (VuVec *)((char *)DAT_00652cbc + 0x6e0));
         if (aicreat != NULL) {
-            VuVec vPos;
-            vPos = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+            VuVec vPos = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
             d2_spawn = VuVecDistSqr(&vPos, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
             if (d2_spawn < d2) {
                 d2 = d2_spawn;
@@ -986,13 +987,13 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                         max = cr->ai_n_times_spawned + 1;
                     } else {
                         float a = (float)Game.difficulty * 0.11111111f;
-                        max = (int)((1.0f - a) * aicreat->min_n_respawns + a * aicreat->max_n_respawns);
+                        max = (int)((1.0f - a) * aicreat->min_n_respawns + aicreat->max_n_respawns * a);
                     }
                     if (cr->ai_n_times_spawned < max) {
                         float u;
-                        u = 1.0f - ((float)Game.difficulty - 1.0f) * 0.11111111f;
                         cinfo->Dead = 0;
-                        cinfo->NextCheckTime = u * aicreat->max_t_respawn + (1.0f - u) * aicreat->min_t_respawn + Game.LevelTime;
+                        u = 1.0f - ((float)Game.difficulty - 1.0f) * 0.11111111f;
+                        cinfo->NextCheckTime = aicreat->max_t_respawn * u + (1.0f - u) * aicreat->min_t_respawn + Game.LevelTime;
                     } else {
                         cinfo->Dead = 1;
                         cinfo->NextCheckTime = 0.0f;
@@ -1036,11 +1037,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 VuVec vPos2 = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
                 float d2 = VuVecDistSqr(&vPos2, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
                 float resume;
-                if (aicreat->set != 0 && SetResumeRange(this, aicreat->set) > 0.0f) {
-                    resume = SetResumeRange(this, aicreat->set) * SetResumeRange(this, aicreat->set);
-                } else {
-                    resume = CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
-                }
+                resume = aicreat->set != 0 && SetResumeRange(this, aicreat->set) > 0.0f ? SetResumeRange(this, aicreat->set) * SetResumeRange(this, aicreat->set) : CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
                 if (d2 > resume) {
                     add = 0;
                 } else if (aicreat->set != 0) {
@@ -1064,8 +1061,9 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (aicreat->set == 0 || !SetRespawnOffScreen(this, aicreat->set)) {
                 spawnlist.Add(aicreat, cinfo, i);
             } else {
+                float dx;
+                dx = aicreat->pos.x - *(float *)((char *)DAT_00652cbc + 0x6e0);
                 float dz = aicreat->pos.z - *(float *)((char *)DAT_00652cbc + 0x6e8);
-                float dx = aicreat->pos.x - *(float *)((char *)DAT_00652cbc + 0x6e0);
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
                 if (range * range <= dx * dx + dz * dz) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
