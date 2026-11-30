@@ -820,7 +820,9 @@ void *pc_bloom_vertex_declaration;
  * (a position, a colour and four texture coordinate pairs). */
 // FUNCTION: BIONICLE 0x55ac00
 extern "C" void NuInitBloom(VARIPTR *buff, VARIPTR buffend) {
-    NUTEX tex;
+    /* the original's local is 8 bytes larger than a NUTEX (its frame is 8 bytes bigger): two ints of tail */
+    struct { NUTEX t; int tail[2]; } bt;
+    NUTEX &tex = bt.t;
     int i;
 
     if (pc_intel_extreme_graphics != 0) {

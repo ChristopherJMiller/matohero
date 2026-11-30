@@ -12,40 +12,47 @@ extern "C" {
 // FUNCTION: BIONICLE 0x5a5820
 ContactPoint2 *GetManifoldBoxSphere(Geom *Box, Geom *Sphere) {
     VuVec s;
-    float *M = &Box->Transform->m[0][0];
 
     VuVec D = SubFwd(Sphere->Position(), Box->Position());
     s = D;
     NuVecInvMtxRotate((NUVEC *)&s, (NUVEC *)&D, (NUMTX *)Box->Transform);
+    VuVec (VuVec::*Mul)(float) = &VuVec::operator*;
+    float *M = &Box->Transform->m[0][0];
     BoxGeom *B;
     B = (BoxGeom *)Box;
-    if (!(-B->Extents.x < s.x)) {
+    if (-B->Extents.x >= s.x) {
         D += ScaleFwd(B->Extents.x, *(VuVec *)&M[0]);
     } else {
-        D -= *(VuVec *)&M[0] * (s.x < B->Extents.x ? s.x : B->Extents.x);
+        if (s.x < B->Extents.x) {
+            D -= (((VuVec *)&M[0])->*Mul)(s.x);
+        } else {
+            D -= (((VuVec *)&M[0])->*Mul)(B->Extents.x);
+        }
     }
-    if (!(-B->Extents.y < s.y)) {
+    if (-B->Extents.y >= s.y) {
         D += ScaleFwd(B->Extents.y, *(VuVec *)&M[4]);
     } else {
-        D -= *(VuVec *)&M[4] * (s.y < B->Extents.y ? s.y : B->Extents.y);
+        if (s.y < B->Extents.y) {
+            D -= (((VuVec *)&M[4])->*Mul)(s.y);
+        } else {
+            D -= (((VuVec *)&M[4])->*Mul)(B->Extents.y);
+        }
     }
-    if (!(-B->Extents.z < s.z)) {
+    if (-B->Extents.z >= s.z) {
         D += ScaleFwd(B->Extents.z, *(VuVec *)&M[8]);
     } else {
-        D -= *(VuVec *)&M[8] * (s.z < B->Extents.z ? s.z : B->Extents.z);
+        if (s.z < B->Extents.z) {
+            D -= (((VuVec *)&M[8])->*Mul)(s.z);
+        } else {
+            D -= (((VuVec *)&M[8])->*Mul)(B->Extents.z);
+        }
     }
     float Depth = D.x * D.x + D.y * D.y + D.z * D.z;
     if (Depth < ((SphereGeom *)Sphere)->SqrRadius) {
         Depth = sqrtf(Depth);
-        VuVec Norm;
         float inv = -1.0f / Depth;
-        Norm.x = D.x * inv;
-        Norm.y = D.y * inv;
-        Norm.z = D.z * inv;
-        VuVec Point;
-        Point.x = Sphere->Position().x - D.x;
-        Point.y = Sphere->Position().y - D.y;
-        Point.z = Sphere->Position().z - D.z;
+        VuVec Norm = ScaleFwd(inv, D);
+        VuVec Point = SubFwd(Sphere->Position(), D);
         float Radius = ((SphereGeom *)Sphere)->Radius;
         void *mem = Memory::Alloc(sizeof(ContactPoint2));
         if (mem) {
