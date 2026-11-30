@@ -78,7 +78,8 @@ void SphereGeom::UpdateMinMax() {
 // FUNCTION: BIONICLE 0x59eeb0
 bool SphereGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec PminusC = R.Origin - Position();
-    float b = PminusC.x * R.Normal.x + PminusC.y * R.Normal.y + PminusC.z * R.Normal.z;
+    VuVec *N = &R.Normal;
+    float b = PminusC.x * N->x + PminusC.y * N->y + PminusC.z * R.Normal.z;
     float d = b * b - (PminusC.z * PminusC.z + PminusC.y * PminusC.y + PminusC.x * PminusC.x - SqrRadius);
     if (d < 0.0f) {
         return false;
@@ -100,7 +101,8 @@ bool SphereGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     }
     Result.Tofi = mint;
     if (Flags & RAY_NORMAL) {
-        Result.HitPoint = R.Normal * mint;
+        VuVec Hp;
+        Result.HitPoint = Hp = N->operator*(mint);
         Result.HitNormal = Result.HitPoint - Position();
     }
     return true;

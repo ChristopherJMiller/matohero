@@ -1061,12 +1061,13 @@ void SoundVoiceManagerPC::UpdateVoices(void) {
                     if (volume < -7000) {
                         StopVoice(i);
                     } else {
+                        buf = voices[i].voice;
                         level = volume - SoundVoiceVolumeOffset;
                         level = level > 0 ? 0 : level;
                         if (level < -10000) {
                             level = -10000;
                         }
-                        voices[i].voice->SetVolume(level);
+                        buf->SetVolume(level);
                     }
                 }
                 voices[i].unknown_18 = 0;

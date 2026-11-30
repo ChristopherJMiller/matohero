@@ -55,7 +55,6 @@ struct WaterGuard {
  * entries to the shader's parameter 0x1f. */
 // FUNCTION: BIONICLE 0x58bb10
 void BuildWaterTable(PCSHADEROBJECT *obj, NUMTL *mtl) {
-    static WaterGuard guard;
     NUVEC pos;
     NUVEC scale;
     NUMTX m;
@@ -66,6 +65,7 @@ void BuildWaterTable(PCSHADEROBJECT *obj, NUMTL *mtl) {
     scale.x = 0.5f;
     scale.y = 0.5f;
     scale.z = 0.5f;
+    static WaterGuard guard;
     if (water_table_frame != nuapi.frame_count) {
         water_theta = water_theta_step * mtl->power + water_theta;
     }

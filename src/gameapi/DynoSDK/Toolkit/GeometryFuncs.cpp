@@ -38,17 +38,16 @@ float RayCastSphere(VuVec &Origin, VuVec &Direction, VuVec &SpherePos, float Rad
 
 // FUNCTION: BIONICLE 0x5af1d0
 float RayCastCapsule(VuVec &Origin, VuVec &Norm, VuVec &C0, VuVec &C1, float Radius) {
-    VuVec m2;
-    VuVec m = Origin - C0;
-    m2 = m;
     VuVec d = C1 - C0;
+    VuVec m2 = Origin - C0;
+    VuVec m;
     NuVecCross((NUVEC *)&m, (NUVEC *)&d, (NUVEC *)&m2);
     VuVec n;
     NuVecCross((NUVEC *)&n, (NUVEC *)&d, (NUVEC *)&Norm);
-    double b = m.x * n.x + m.y * n.y + m.z * n.z;
     float a = n.x * n.x + n.y * n.y + n.z * n.z;
+    double b = m.x * n.x + m.y * n.y + m.z * n.z;
     double Disc = b * b - ((m.x * m.x + m.y * m.y + m.z * m.z) - (d.x * d.x + d.y * d.y + d.z * d.z) * Radius * Radius) * a;
-    if (Disc < 0.0) {
+    if (Disc < 0.0f) {
         return -FLT_MAX;
     }
     Disc = sqrt(Disc);
