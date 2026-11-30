@@ -273,7 +273,7 @@ int GenWeapon::AddPoiTrackingEffect(int fx_id, int type, int poi_id, int looping
 
     for (i = 0; i < 16; i++) {
         if (poiTrackingFx[i].poi_id == poi_id && poiTrackingFx[i].fx_id == fx_id) {
-            if (looping != 0 && poiTrackingFx[i].handle >= 0) {
+            if (looping != 0 && 0 <= poiTrackingFx[i].handle) {
                 return 0;
             }
             if (poiTrackingFx[i].duration > 0) {

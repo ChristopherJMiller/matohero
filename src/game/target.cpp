@@ -724,7 +724,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
                             Dir = ScaleBack(Line, 1.0f / Best);
                             Best = Best - TargetRayStartDist;
                             Geo = SceneMgr->RayCast(*(VuVec *)&Mtx.m[3][0], Dir, Best, 6, NULL);
-                            if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) == 0 && Geo != NULL) {
+                            if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) == 0 && NULL != Geo) {
                                 LookPriority = 0.0f;
                             }
                         }
@@ -816,7 +816,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
     while (1) {
         Best = 100000.0f;
         for (i = 0; i < NumValidTargets; i++) {
-            if ((!JustHighPriority || (TempList[i]->HighPriority)) && TempVals[i] < Best) {
+            if ((!JustHighPriority || (TempList[i]->HighPriority)) && Best > TempVals[i]) {
                 Best = TempVals[i];
                 BestIdent = i;
             }

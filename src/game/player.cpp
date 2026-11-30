@@ -3063,8 +3063,8 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 FrontEndFlag = FE_I(0x2f6c);
             }
             if (Game.LastLevelCompleted != 0) {
-                TheProfile.LvlsCompSinceShop = TheProfile.LvlsCompSinceShop + 1;
                 TheProfile.ToolTips[52] = 1000;
+                TheProfile.LvlsCompSinceShop = TheProfile.LvlsCompSinceShop + 1;
             }
             if (Game.QuitFlag3c4 == 0) {
                 if (FrontEndFlag == 0) {

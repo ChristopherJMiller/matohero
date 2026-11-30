@@ -1174,8 +1174,8 @@ static unsigned int eduicbProcessGreyPick(EDUIMENU *m, EDUIITEM *item, float fra
 static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
     EDUIITEM_COLOURPICK *cp;
     int h;
-    int h8;
     int b;
+    int h8;
     float r;
     float g;
     float bl;
@@ -1183,9 +1183,9 @@ static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, 
     NUCOLOUR32 col1;
 
     cp = (EDUIITEM_COLOURPICK *)item;
-    h = w * 3 / 4;
     item->xp = x;
     item->yp = y;
+    h = w * 3 / 4;
     eduiRenderGradBox(x, y, w, h, 0.0f, 0.16666667f, 0x80000000, 0x80000000, 0x800000ff, 0x8000ffff, 8);
     eduiRenderGradBox(x, y, w, h, 0.16666667f, 0.33333334f, 0x80000000, 0x80000000, 0x8000ffff, 0x8000ff00, 8);
     eduiRenderGradBox(x, y, w, h, 0.33333334f, 0.5f, 0x80000000, 0x80000000, 0x8000ff00, 0x80ffff00, 8);
@@ -1204,7 +1204,7 @@ static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, 
     eduiRenderGradBar(x, y + h, w, h8, 0.0f, 1.0f, col0, col1);
     b = (h8 & ~1) + (y + h) * 2;
     NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, (y + h) << 3,
-                  (int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+                  (int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, 4 * b - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
     NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)x) << 4, (y + h) << 3,
                   (int)((float)(w - 2) * cp->s + (float)x) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
     NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, (y + h) << 3,
@@ -1220,7 +1220,7 @@ static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, 
                   uimtls[UIMTL_SOLID]);
     HSVtoRGB(cp->h, cp->s, cp->v, &r, &g, &bl);
     col0 = ((((((char)0x80 << 8) + (int)(r * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(bl * 255.0f);
-    eduiRenderGradBar(x, y + h + h8, w, h8, 0.0f, 1.0f, col0, col0);
+    eduiRenderGradBar(x, y + (h + h8), w, h8, 0.0f, 1.0f, col0, col0);
     return w;
 }
 
@@ -1697,9 +1697,9 @@ void eduiMenuRender(EDUIMENU *m) {
  * and circle to cancel. */
 // FUNCTION: BIONICLE 0x4fadf0
 unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
+    int top_pressed;
     int up_pressed;
     int down_pressed;
-    int top_pressed;
     int page_up_pressed;
     int bot_pressed;
     int page_down_pressed;
@@ -1736,8 +1736,8 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
         }
         up_pressed = 0;
         top_pressed = 0;
-        page_up_pressed = 0;
         down_pressed = 0;
+        page_up_pressed = 0;
         bot_pressed = 0;
         page_down_pressed = 0;
         if (pad->paddata_db & 0x1000) {
@@ -1757,7 +1757,7 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
             m->x = (int)((float)m->x - step);
         }
         if ((pad->paddata & 0x2000) && !m->locked) {
-            step = 1500.0f * frametime;
+            step = frametime * 1500.0f;
             step = MAX(1.0f, step);
             m->x = (int)((float)m->x + step);
         }
@@ -1792,14 +1792,17 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
             while ((i = m->curr->succ) != NULL) {
                 icnt--;
                 m->curr = i;
-                if (icnt == 0) {
-                    return 0;
+                if (icnt != 0) {
+                    continue;
                 }
+                return 0;
             }
         } else if (page_up_pressed && m->bot != NULL) {
             icnt = 1;
-            for (i = m->top; i && i != m->bot; i = i->succ) {
+            i = m->top;
+            while (i && i != m->bot) {
                 icnt++;
+                i = i->succ;
             }
             m->curr = m->top;
             if (icnt != 0) {
@@ -1807,9 +1810,10 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
                     icnt--;
                     m->curr = m->curr->prev;
                     m->top = m->curr;
-                    if (icnt == 0) {
-                        return 0;
+                    if (icnt != 0) {
+                        continue;
                     }
+                    return 0;
                 }
             }
         } else if (up_pressed && m->curr->prev) {
@@ -1831,9 +1835,10 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
                 if (m->curr->succ == NULL) {
                     break;
                 }
-                if (!bot_pressed) {
-                    return 0;
+                if (bot_pressed) {
+                    continue;
                 }
+                return 0;
             }
             if (bot_pressed) {
                 icnt = 1;
@@ -1841,13 +1846,14 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
                     icnt++;
                 }
                 m->top = m->curr;
-                if (0 != icnt) {
+                if (icnt != 0) {
                     while (m->top->prev) {
                         icnt--;
                         m->top = m->top->prev;
-                        if (icnt == 0) {
-                            return 0;
+                        if (icnt != 0) {
+                            continue;
                         }
+                        return 0;
                     }
                 }
             }

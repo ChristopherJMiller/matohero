@@ -973,10 +973,10 @@ int FaceResidentManager::ProcessCharInst() {
 
 // FUNCTION: BIONICLE 0x429df0
 void WeaponResidentManager::ProcessEvenWhenPaused() {
+    CHARACTERATTRIB *Char;
     int Level;
     int i;
     DOWNLOADINFO Info;
-    CHARACTERATTRIB *Char;
     WEAPATTRIB *Attrib;
 
     if (AllLoaded == 0) {
@@ -985,8 +985,7 @@ void WeaponResidentManager::ProcessEvenWhenPaused() {
             Char = &DAT_0063a7c0[i];
             Level = TheProfile.GetToaWeaponLevel(i);
             if (Char != NULL && PermWeap[i].Blocked == 0) {
-                Attrib = CHARATTR_WEAPON(Char, Level);
-                PermWeap[i].RequestAttrib = Attrib;
+                PermWeap[i].RequestAttrib = Attrib = CHARATTR_WEAPON(Char, Level);
                 if (Attrib != NULL && Attrib != PermWeap[i].CurrentAttrib && Attrib->CharDef != NULL) {
                     AllLoaded = 0;
                     if (PermWeap[i].CharInst != NULL) {
@@ -1009,9 +1008,9 @@ void WeaponResidentManager::ProcessEvenWhenPaused() {
     if (Parent->Toy.PirakaBufferStage == 1) {
         PermWeap[6].RequestAttrib = CHARATTR_WEAPON(&DAT_0063a7c0[Parent->Toy.RequestPirakaCharacterIndx], 0);
         Info.BGParamB = Parent->Toy.RequestPirakaCharacterIndx;
-        Info.Func = DownloadManager::BGPostRequestCallback;
         Info.BGAction = 4;
         Info.BGParamA = 0;
+        Info.Func = DownloadManager::BGPostRequestCallback;
         TheDownloadManager->BGPostRequest(1, &Info);
     }
     if (Game.DebugWeaponLoading != 0 && ConsoleId == -1) {

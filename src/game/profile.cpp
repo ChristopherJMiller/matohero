@@ -850,8 +850,7 @@ void Profile::CalcGameCompletion() {
     float lvlscore;
     char lc;
 
-    float progress;
-    progress = 0.0f;
+    float progress = 0.0f;
     is_100_pct = 1;
     LOCKITEM *lock;
     if (Game.GenFlags[0xac] != 0) {
@@ -935,7 +934,7 @@ void Profile::CalcGameCompletion() {
             is_100_pct = 0;
         }
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; 6 > i; i++) {
         if ((char)(TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6]) == 0 && Game.GenFlags[5] == 0) {
             is_100_pct = 0;
         }

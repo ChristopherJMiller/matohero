@@ -1437,7 +1437,7 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
     RigidBody *Rigids[1000];
     if (Gscene) {
         DynoSetData *Set = Gscene->DynoBlock2;
-        if (Set && Set->Version >= 9) {
+        if (Set && 9 <= Set->Version) {
             int i;
             for (i = 0; i < Set->NumBodies; i++) {
                 RigidBody *Body = new RigidBody();
@@ -1478,14 +1478,14 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
                 RigidBody *BodyB = C.rigidBodyIdx[1] >= 0 ? Rigids[C.rigidBodyIdx[1]] : 0;
                 Joint *MyJoint = 0;
                 switch (C.type) {
-                case 1:
-                    if (BodyA && BodyB) {
-                        MyJoint = (Joint *)new BallJoint(BodyA, BodyB, JointPoint);
-                    }
-                    break;
                 case 2:
                     if (BodyA) {
                         MyJoint = (Joint *)new BallJoint(BodyA, 0, JointPoint);
+                    }
+                    break;
+                case 1:
+                    if (BodyA && BodyB) {
+                        MyJoint = (Joint *)new BallJoint(BodyA, BodyB, JointPoint);
                     }
                     break;
                 case 3:

@@ -1783,8 +1783,8 @@ CHARDEF *charbaseDefineCharacterByName(NUFPAR *fp, char *name, VARIPTR *ptr, VAR
     used = cur_char_def->used;
     memset(cur_char_def, 0, sizeof(CHARDEF));
     cur_char_def->prev = prev;
-    cur_char_def->succ = succ;
     cur_char_def->used = used;
+    cur_char_def->succ = succ;
     // STRING: BIONICLE 0x5d9fd8
     cur_char_def->text_base = charbaseStringAlloc("!");
     rv = cur_char_def;
@@ -1805,8 +1805,8 @@ CHARDEF *charbaseDefineCharacterByName(NUFPAR *fp, char *name, VARIPTR *ptr, VAR
     cur_char_def->anim_entry_cnt = 0;
     cur_char_def->anim_cnt = 0;
     cur_char_def->global_poi_cnt = 0;
-    cur_char_def->active_poi_cnt = 0;
     cur_char_def->tbrscale.x = 1.0f;
+    cur_char_def->active_poi_cnt = 0;
     cur_char_def->tbrscale.y = 1.0f;
     cur_char_def->tbrscale.z = 1.0f;
     cur_char_def->appdata = charbaseAppDataAlloc();

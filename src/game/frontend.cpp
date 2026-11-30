@@ -3189,9 +3189,9 @@ void UnlockRoomStuff::Process(gamepad_s *GamePad) {
 
 // FUNCTION: BIONICLE 0x439510
 void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
+    char *Creat;
     int i;
     char *Target;
-    char *Creat;
     float X;
     float Y;
     VuVec Loc;
@@ -3219,11 +3219,35 @@ void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
     if (DAT_00652cbc != NULL && DAT_00652cbc->InFrontEnd == 0) {
         DAT_00652cbc->InFrontEnd = 1;
     }
-    for (i = 0; i < 4; i++) {
-        if (InsideSpline(BonusAreaLock[i], (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
-            if (i == 0) {
-                if (!TheFrontEnd->UnlockedTrophy) {
-                    sprintf(TheFrontEnd->RoomDescStr, "UNLOCKROOM_DESC");
+    i = 0;
+    if (i < 4) {
+        do {
+            if (InsideSpline(BonusAreaLock[i], (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
+                if (i == 0) {
+                    if (!TheFrontEnd->UnlockedTrophy) {
+                        sprintf(TheFrontEnd->RoomDescStr, "UNLOCKROOM_DESC");
+                        if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
+                            TheFrontEnd->RoomDescWin->Activate(1);
+                        }
+                        if (LockedWindow != NULL && !LockedWindow->active) {
+                            LockedWindow->Activate(1);
+                        }
+                        goto AfterDesc;
+                    }
+                } else if (i == 1) {
+                    if (!TheFrontEnd->UnlockedPiraka) {
+                        // STRING: BIONICLE 0x5cb140
+                        sprintf(TheFrontEnd->RoomDescStr, "LEVEL_PIRAKABEACH");
+                        if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
+                            TheFrontEnd->RoomDescWin->Activate(1);
+                        }
+                        if (LockedWindow != NULL && !LockedWindow->active) {
+                            LockedWindow->Activate(1);
+                        }
+                        goto AfterDesc;
+                    }
+                } else if ((i == 2 || i == 3) && !TheFrontEnd->UnlockedCreature) {
+                    sprintf(TheFrontEnd->RoomDescStr, " ");
                     if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
                         TheFrontEnd->RoomDescWin->Activate(1);
                     }
@@ -3232,29 +3256,9 @@ void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
                     }
                     goto AfterDesc;
                 }
-            } else if (i == 1) {
-                if (!TheFrontEnd->UnlockedPiraka) {
-                    // STRING: BIONICLE 0x5cb140
-                    sprintf(TheFrontEnd->RoomDescStr, "LEVEL_PIRAKABEACH");
-                    if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
-                        TheFrontEnd->RoomDescWin->Activate(1);
-                    }
-                    if (LockedWindow != NULL && !LockedWindow->active) {
-                        LockedWindow->Activate(1);
-                    }
-                    goto AfterDesc;
-                }
-            } else if ((i == 2 || i == 3) && !TheFrontEnd->UnlockedCreature) {
-                sprintf(TheFrontEnd->RoomDescStr, " ");
-                if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
-                    TheFrontEnd->RoomDescWin->Activate(1);
-                }
-                if (LockedWindow != NULL && !LockedWindow->active) {
-                    LockedWindow->Activate(1);
-                }
-                goto AfterDesc;
             }
-        }
+            i++;
+        } while (i < 4);
     }
     if (TheFrontEnd->RoomDescWin != NULL && TheFrontEnd->RoomDescWin->active) {
         TheFrontEnd->RoomDescWin->Activate(0);
