@@ -537,7 +537,7 @@ void SceneManager::Initialise() {
     PoolBegin.addr = (unsigned int)PhysicsPool;
     PoolEnd.addr = PoolBegin.addr + sizeof(PhysicsPool);
     Memory::Initialise(PoolBegin, PoolEnd);
-    Scene = new DynoScene(MAXBODIES, MAXPAIRS);
+    Scene = new (0) DynoScene(MAXBODIES, MAXPAIRS);
     DAT_0069a830 = Scene;
     theRigidHelper.Scene = Scene;
     Scene->SetTimeStep(1.0f / 30.0f);

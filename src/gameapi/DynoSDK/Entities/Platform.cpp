@@ -10,13 +10,13 @@ Platform::Platform(dynoPlatform &P, NUGSCN *Gscene, bool Debug) {
     Next = 0;
     NUHSPECIAL Special;
     NuGScnGetSpecial(&Special, Gscene, P.specialIndex);
-    MeshGeom *G = new MeshGeom(P.NumVerts, P.Verts, P.NumTris, P.Indecies);
+    MeshGeom *G = new (0) MeshGeom(P.NumVerts, P.Verts, P.NumTris, P.Indecies);
     RigidMass *M;
     if (Debug) {
-        M = new RigidMass();
+        M = new (0) RigidMass();
     } else {
         M = 0;
     }
-    Body = new RigidBody(M, G);
+    Body = new (0) RigidBody(M, G);
     Body->SetSpecial(Special, false);
 }

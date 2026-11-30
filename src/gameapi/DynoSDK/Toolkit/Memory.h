@@ -47,6 +47,21 @@ struct Memory {
         }
         return r;
     }
+    /* `new (0) T`'s allocation: the free-list pop returns early, which leaves the block in
+     * eax (Alloc keeps the pool head and the block in separate registers). */
+    static __inline void *AllocEarly(size_t size) {
+        int c = ((int)size - 1) / 16;
+        void *p = Memory_Pools[c];
+        if (p == 0) {
+            Memory_MemPool->addr += 0xf;
+            Memory_MemPool->addr &= ~0xf;
+            unsigned int r = Memory_MemPool->addr;
+            Memory_MemPool->addr = r + (c + 1) * 16;
+            return (void *)r;
+        }
+        Memory_Pools[c] = *(void **)p;
+        return p;
+    }
     /* A 16-byte aligned block off the pool's bump pointer, never freed (the PS2's
      * Memory::Alloc16). */
     static __inline void *Alloc16(size_t size) {
@@ -72,14 +87,11 @@ struct Memory {
 #endif
 
 struct DynoMemBase {
-#ifdef DYNO_INLINE_NEW
-    /* `new (0) T`: the same allocation, always expanded in place. DynoScene::CreateBox,
-     * CreateSphere and CreateEllipseY expand `RigidBody`'s; a file-wide `__forceinline`
-     * would also inline the `new`s of LoadTerrainFromGscene and LoadPlatforms. */
+    /* `new (0) T`: the early-return allocation, always expanded in place. A file-wide
+     * `__forceinline` would also inline the `new`s of LoadTerrainFromGscene and LoadPlatforms. */
     __forceinline static void *operator new(size_t size, int) {
-        return Memory::Alloc(size);
+        return Memory::AllocEarly(size);
     }
-#endif
     // FUNCTION: BIONICLE 0x5995d0
     DYNO_NEW_ATTR static void *operator new(size_t size) {
         return Memory::Alloc(size);
@@ -90,11 +102,9 @@ template <class T> struct DynoMem : DynoMemBase {
     static void operator delete(void *p) {
         Memory::Free(p, sizeof(T));
     }
-#ifdef DYNO_INLINE_NEW
     static void operator delete(void *p, int) {
         Memory::Free(p, sizeof(T));
     }
-#endif
 };
 
 #endif

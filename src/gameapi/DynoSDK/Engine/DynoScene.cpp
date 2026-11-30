@@ -523,9 +523,9 @@ void DynoScene::RemoveAgents(Geom *G) {
 
 // FUNCTION: BIONICLE 0x599a90
 RigidBody *DynoScene::CreateBox(float Mass, VuVec &Extents) {
-    BoxGeom *G = new BoxGeom(Extents);
+    BoxGeom *G = new (0) BoxGeom(Extents);
     if (G) {
-        RigidMass *M = new RigidMass(Mass, Extents);
+        RigidMass *M = new (0) RigidMass(Mass, Extents);
         if (M) {
             RigidBody *B = new (0) RigidBody(M, G);
             if (B) {
@@ -538,9 +538,9 @@ RigidBody *DynoScene::CreateBox(float Mass, VuVec &Extents) {
 
 // FUNCTION: BIONICLE 0x599bd0
 RigidBody *DynoScene::CreateSphere(float Mass, float Radius) {
-    SphereGeom *G = new SphereGeom(Radius);
+    SphereGeom *G = new (0) SphereGeom(Radius);
     if (G) {
-        RigidMass *M = new RigidMass(Mass, Radius);
+        RigidMass *M = new (0) RigidMass(Mass, Radius);
         if (M) {
             RigidBody *B = new (0) RigidBody(M, G);
             if (B) {
@@ -553,9 +553,9 @@ RigidBody *DynoScene::CreateSphere(float Mass, float Radius) {
 
 // FUNCTION: BIONICLE 0x599d10
 RigidBody *DynoScene::CreateEllipseY(float Mass, float Radius, float YScale) {
-    EllipseGeom *G = new EllipseGeom(Radius, YScale);
+    EllipseGeom *G = new (0) EllipseGeom(Radius, YScale);
     if (G) {
-        RigidMass *M = new RigidMass(Mass, Radius);
+        RigidMass *M = new (0) RigidMass(Mass, Radius);
         if (M) {
             RigidBody *B = new (0) RigidBody(M, (Geom *)G);
             if (B) {
@@ -1421,14 +1421,14 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
         dynoConvexMesh &M = Set->MeshGeoms[i];
         if (M.specialIndex == SpecialIndex) {
             TransformIndex[NumShapes] = M.TransformIndex;
-            CompoundBuffer[NumShapes] = (Geom *)new ConvexMesh(M);
+            CompoundBuffer[NumShapes] = (Geom *)new (0) ConvexMesh(M);
             NumShapes++;
         }
     }
     if (NumShapes == 1) {
         return CompoundBuffer[0];
     }
-    CompoundGeom *Compound = new CompoundGeom(NumShapes);
+    CompoundGeom *Compound = new (0) CompoundGeom(NumShapes);
     for (i = 0; i < NumShapes; i++) {
         if (TransformIndex[i] == -1) {
             Compound->AddChild(CompoundBuffer[i]);
