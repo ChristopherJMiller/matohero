@@ -2996,6 +2996,15 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Proven-equivalent functions under 90% (`tools/dfequiv.py`) are mostly scheduling MSVC picks
+  itself; 0 of 9 moved in one pass** (2026-11-30, hand-g20).
+  - A named local for a bitfield word still folds into `test [mem], imm` (`IsInvulnerable`).
+  - Moving a bitfield assignment doesn't move its merged `or`/store (`InitTargetHolder`s).
+  - `val = Call(); return val;` for a float call turns `pop ecx` into `add esp, 4` (+4 points
+    on `AIParamToFloatEx`) but adds an `fstp`/`fld` round trip that dfequiv rejects: a higher
+    score that is a worse match. Run dfequiv before keeping a change to a proven function.
+  - A change to an inlined helper (`IsInvulnerable`) moves its callers: check them all.
+
 - **A frame 8 bytes larger with the same slot profile (only numbering differs) can be a
   larger struct local:** `NuInitBloom` became exact with its `NUTEX` local padded by two ints
   (`struct { NUTEX t; int tail[2]; } bt; NUTEX &tex = bt.t;`). The real type is unknown; an
