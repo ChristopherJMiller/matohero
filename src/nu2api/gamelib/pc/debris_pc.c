@@ -374,7 +374,7 @@ void NuPartSetRepeatBox(NUVEC *box) {
     maxx = minx;
     maxy = miny;
     maxz = minz;
-    for (p = pts, c = &debris_view_corners[1]; p < &pts[7]; p++, c++) {
+    for (p = pts, c = &debris_view_corners[1]; c < &debris_view_corners[8]; p++, c++) {
         x = debris_cam_mtx._20 * (*c).z * size.z + debris_cam_mtx._10 * (*c).y * size.y + debris_cam_mtx._00 * (*c).x * size.x + debris_cam_mtx._30;
         p->x = x;
         y = debris_cam_mtx._21 * (*c).z * size.z + debris_cam_mtx._11 * (*c).y * size.y + debris_cam_mtx._01 * (*c).x * size.x + debris_cam_mtx._31;

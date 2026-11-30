@@ -215,7 +215,7 @@ void AmbSfxMgr::CheckSplines() {
                     }
                     LEV->AmbArea[i].Transition = 1.0f;
                 }
-                if (insideNumOutSplines > 1) {
+                if (insideNumOutSplines >= 2) {
                     LEV->AmbArea[0].Active = 0;
                 }
             }
