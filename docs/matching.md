@@ -3147,6 +3147,14 @@ exact; `tools/permute.py` automates some of them.
   - **Watch the destructors:** `new (0)` for a class whose scalar deleting destructor is
     emitted in the same file can push `Memory::Free` out of line (`SphereGeom`: 100% to 55%).
     Check the destructors in the regress output.
+  - **Site-by-site results (2026-11-30):** only `LoadFromDynoBlock2` kept a gain (78% to 91%).
+    Its joints stay plain: the original calls `operator new(unsigned)` out of line for them.
+    Everywhere else the class's deleting destructor, emitted in the same file, lost more than
+    the caller gained.
+    - Rigid: `RigidHelper::CreateObject` 61% to 93%, but the destructor 100% to 55%.
+    - Box, Sphere and Capsule in `CreateShape`, and the Clone sites.
+    - Island, Agent and KdTerrain in the `DynoScene` adds.
+    Solving the destructor's inlined `Memory::Free` would unlock these.
 - **A pointer-stepped loop keeps stores to a local array that nothing reads; an indexed
   `arr[k].x = ...` loop lets MSVC drop them as dead and shrinks the frame**
   (`NuPartSetRepeatBox`: 52.6% to 18% indexed; 55.7% with the pointer loop ending on the other
