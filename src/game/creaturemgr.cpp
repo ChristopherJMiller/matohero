@@ -183,15 +183,16 @@ void CreatureManager::ProcessNodeLOS() {
                 node = &aisys->aipathsys->paths[m_LOSPath]->nodes[m_LOSNode];
                 if (node != NULL) {
                     *(NUVEC *)&p = node->p;
-                    VuVec r = SubRaised(p, cr0->GetPos());
-                    dv = r;
+                    dv = SubRaised(p, cr0->GetPos());
+                    VuVec v;
+                    v = dv;
                     float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
                     if (fMagSqr < 10000.0f) {
-                        VuVec v = dv;
                         float fMag;
                         VU_MAGNITUDE(v, fMag)
-                        dir = dv * (1.0f / fMag);
-                        if (SceneMgr->RayCast(cr0->GetPos(), dir, fMag, 6, NULL) != NULL) {
+                        float Tofi = fMag;
+                        dir = v * (1.0f / fMag);
+                        if (SceneMgr->RayCast(cr0->GetPos(), dir, Tofi, 6, NULL) != NULL) {
                             node->appflags |= 2;
                         } else {
                             node->appflags &= ~2;
