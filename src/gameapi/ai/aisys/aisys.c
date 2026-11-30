@@ -4243,25 +4243,45 @@ movep:
     }
     if (move_3d) {
         dist = NuVecDist(&ai->goalp, &apiobj->pos, &dp);
+        if (extra + (ai->goalr + ai->mover) < dist) {
+            scale = ai->mover;
+            if (scale == 0.0f || dist == 0.0f) {
+                dist = 0.0f;
+            } else {
+                dist = scale / dist;
+            }
+            NuVecScale(&dp, &dp, dist);
+            NuVecAdd(&ai->movep, &apiobj->pos, &dp);
+            return;
+        }
+        extra = extra + ai->goalr;
+        if (extra == 0.0f || dist == 0.0f) {
+            dist = 0.0f;
+        } else {
+            dist = extra / dist;
+        }
+        NuVecScale(&dp, &dp, dist);
+        NuVecSub(&ai->movep, &ai->goalp, &dp);
     } else {
         dist = NuVecXZDist(&ai->goalp, &apiobj->pos, &dp);
-    }
-    if (extra + (ai->goalr + ai->mover) < dist) {
-        if (ai->mover == 0.0f || dist == 0.0f) {
-            scale = 0.0f;
-        } else {
-            scale = ai->mover / dist;
+        if (extra + (ai->goalr + ai->mover) < dist) {
+            scale = ai->mover;
+            if (scale == 0.0f || dist == 0.0f) {
+                dist = 0.0f;
+            } else {
+                dist = scale / dist;
+            }
+            NuVecScale(&dp, &dp, dist);
+            NuVecAdd(&ai->movep, &apiobj->pos, &dp);
+            return;
         }
-        NuVecScale(&dp, &dp, scale);
-        NuVecAdd(&ai->movep, &apiobj->pos, &dp);
-        return;
+        extra = extra + ai->goalr;
+        if (extra == 0.0f || dist == 0.0f) {
+            dist = 0.0f;
+        } else {
+            dist = extra / dist;
+        }
+        NuVecScale(&dp, &dp, dist);
+        NuVecSub(&ai->movep, &ai->goalp, &dp);
     }
-    extra = extra + ai->goalr;
-    if (extra == 0.0f || dist == 0.0f) {
-        extra = 0.0f;
-    } else {
-        extra = extra / dist;
-    }
-    NuVecScale(&dp, &dp, extra);
-    NuVecSub(&ai->movep, &ai->goalp, &dp);
 }

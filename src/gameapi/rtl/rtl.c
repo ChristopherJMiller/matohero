@@ -3324,9 +3324,9 @@ static int edrtlProcRTL(float frametime, NUPAD *ctlpad) {
                         if (curr_rtl != NULL) {
                             helpmode = (curr_rtl->prev_id != -1) + 3;
                             if (ctl[ctl_ix][2] & ctlpad->paddata_db) {
-                                dragstart = pcpos;
                                 dragging = 1;
                                 dragundo = 1;
+                                dragstart = pcpos;
                                 drag_rtl = curr_rtl;
                             } else if (ctl[ctl_ix][1] & ctlpad->paddata_db) {
                                 delete_menu_active = 1;
