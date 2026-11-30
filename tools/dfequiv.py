@@ -41,7 +41,8 @@ hash-consed expression nodes (one shared table, so structural equality is id equ
     pointer, or two absolute addresses with disjoint ranges) may be exchanged. Effects are
     compared in a canonical topological order of that dependence graph, so a store/call order
     difference that is not provably independent is UNPROVEN.
-  * calls: effect with target, ecx/edx/eax, and the callee's `ret N` (offsetmatch.callee_pop)
+  * calls: effect with target, the seven registers and the x87 stack (masked by what the callee
+    observes, see the audit fixes), and the callee's `ret N` (offsetmatch.callee_pop)
     for the stack adjustment; eax/ecx/edx afterwards are fresh values; ebx/esi/edi/ebp survive.
     Arguments are stores (push) and so effects too.
 Register renaming: at every block entry both sides start from the same symbols; at a block exit
@@ -86,6 +87,24 @@ Proof discipline and assumptions (read these when auditing)
   * An effect is a store, a call (with its register arguments as a separate `callargs` effect), a tail
     jump, or a rep string instruction. Effects stay in order when they may conflict; a block's effect multiset
     and its dependence order must agree after the learned renaming.
+
+Audit fixes (2026-11-30, mutation tests in --selftest): the x87 stack at a call is part of the
+compared call arguments (the CRT's __ftol2/_CIsqrt/... take st0); every call pushes a phantom
+return value so an unpopped one (`call f` against `call f ; fstp st(0)`) is a visible difference;
+the untouched-entry strip of the x87 stack accounts for net pops (`fstp st(1)` was proven equal
+to `fstp st(0)`); the registers compared at a call are those the ORIGINAL's callee may read (our
+callee's code is not consulted, so a wrong callee of ours cannot hide a wrong argument); a
+callee's liveness is retried on its bounded reachable code when Ghidra's extent cuts a branch;
+inc/dec keep CF in the flags liveness; `push esp` is an escape. Register arguments: MSVC gives
+internal-linkage functions custom conventions (NuGCutCamsSysFixPtrs takes ecx, edx, edi, ebx; a
+mutant moving the ebx argument into edx stayed proven), so a call compares all of ecx, edx, eax,
+ebx, esi, edi, ebp, masked by the registers the original's callee may OBSERVE: a single-sided
+symbolic run of the callee (observable_inputs) in which a value reaching a store, a call, a
+branch, a rep string or eax/edx/x87 at ret is observed, with frame cells tracked along the CFG so
+a prologue `push ebx` restored by `pop ebx` is not an observation but `push ebx` into a callee's
+argument area is. Assumptions kept: callee-saved registers survive a call (no clobbering custom
+convention), a call through a pointer reads ecx at most (no __fastcall pointers; the source's
+only __fastcall uses are casts on direct calls).
 
 Known gaps (UNPROVEN, not wrong): SSE; jump tables; fs: segment (SEH); stack realignment
 (`and esp`); a different block layout or a branch sense inversion; dead-code or extra stores;
@@ -244,8 +263,13 @@ def our_sizes():
 
 
 INDIRECT_INPUTS = ("ecx",)  # assumption: an indirect call is a thiscall/cdecl/stdcall (no fastcall edx)
+# Registers a callee may take arguments in. MSVC gives internal-linkage functions custom
+# conventions with arguments in ANY register (NuGCutCamsSysFixPtrs takes ecx, edx, edi, ebx), so
+# the callee-saved ones are compared at calls too, masked by what the callee observes.
+ARG_REGS = ("ecx", "edx", "eax", "ebx", "esi", "edi", "ebp")
 SIZE_OF = {}  # id(image) -> function(va) -> size
 _INPUTS = {}
+_ARGBYTES = {}
 
 
 def call_inputs(image, target, depth=0):
@@ -254,19 +278,209 @@ def call_inputs(image, target, depth=0):
     key = (id(image), target)
     if key in _INPUTS:
         return _INPUTS[key]
-    allr = ("eax", "ecx", "edx")
+    allr = ARG_REGS
     _INPUTS[key] = allr  # recursion guard
     size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400  # no function there: its reachable code
     if depth > 6:
         return allr
-    try:
-        f = Func(image, target, size, "callee")
-        live = f.liveness()[0]
-        out = tuple(r for r in allr if r in live)
-    except Unproven:
-        out = allr
+    out = allr
+    for bound in sorted({size, 0x400}):  # Ghidra's extent can end before a branch target: retry bounded
+        try:
+            f = Func(image, target, bound, "callee")
+            obs, _ARGBYTES[key] = observable_inputs(f, depth)
+            out = tuple(r for r in allr if r in obs)
+            break
+        except Unproven:
+            continue
     _INPUTS[key] = out
     return out
+
+
+def call_argbytes(image, target):
+    """Bytes of stack arguments the callee reads directly ([esp+4..] at its entry), or None when
+    unknown (undecodable, a frame address reaching its arguments, a tail jump)."""
+    call_inputs(image, target)
+    return _ARGBYTES.get((id(image), target))
+
+
+def observable_inputs(f, depth):
+    """Entry registers (ARG_REGS) whose value the function may observe, by one symbolic run of
+    each block from fresh entry symbols and a dependence fixpoint over the CFG: a register is
+    observed when its entry value reaches a store's value or address, a call's target or an
+    argument its callee observes, a rep string, a branch condition, or eax/edx at ret. Values
+    saved in frame cells are tracked per cell along the CFG, so a prologue `push ebx`
+    restored by `pop ebx` is not an observation of ebx, while `push ebx` as an argument is (its
+    cell lies in the callee's argument area: its `ret N`, the stack bytes it reads itself, the
+    `add esp, N` after the call, or 64 bytes). With a frame address escaping, cells from the lowest address-taken offset up are
+    reachable by pointers and count, except the prologue's own pushes. Unmodelled: Unproven."""
+    import types
+    X = f.cs.x86
+    depths = f.depths()
+    if any(d is None for d in depths):
+        raise Unproven("callee: unknown stack depth")
+    saved = ESCAPE_ARGS[0]
+    ESCAPE_ARGS[0] = f.escape_args
+    try:
+        runs = []  # (every call inside asks call_inputs/call_argbytes for its own callee)
+        for b, blk in enumerate(f.blocks):
+            regs = {r: mk("in", (b, r)) for r in R32 if r != "esp"}
+            regs["esp"] = lin({ESP0: 1}, -depths[blk[0]])
+            runs.append(Exec(f, "c", b, {"regs": regs, "flags": mk("flin", (b,))}, types.SimpleNamespace(escape=f.escape)).run())
+    finally:
+        ESCAPE_ARGS[0] = saved
+    windows = []
+    for idx, ins in enumerate(f.insns):
+        if ins.mnemonic == "call":
+            t = f.target(ins)
+            n = (om.callee_pop(f.image, t) if t is not None else None) or 0  # stdcall: exact
+            if n <= 0 and t is not None:
+                n = call_argbytes(f.image, t)  # cdecl: what the callee reads itself
+            nxt = f.insns[idx + 1] if idx + 1 < len(f.insns) else None
+            if n is None and nxt is not None and nxt.mnemonic == "add" and nxt.operands[0].type == X.X86_OP_REG \
+                    and nxt.operands[0].reg == X.X86_REG_ESP and nxt.operands[1].type == X.X86_OP_IMM:
+                n = nxt.operands[1].imm
+            lo = -depths[idx]
+            windows.append((lo, lo + (n if n is not None else 64)))
+    argbytes = None
+    if not f.escape_args and "tail" not in f.kind:
+        argbytes = max([sx(decomp(a)[1], 32) + w - 4 for res in runs for a, w in res.frame
+                        if set(decomp(a)[0]) == {ESP0} and sx(decomp(a)[1], 32) >= 4] + [0])
+    prologue = set()  # cells of the leading pushes of block 0
+    for idx in f.blocks[0]:
+        ins = f.insns[idx]
+        m = ins.mnemonic
+        if m == "call" or m.startswith("j") or any(o.type == X.X86_OP_MEM for o in ins.operands[:1]) and m != "push":
+            break
+        if m == "push" and ins.operands[0].type == X.X86_OP_REG:
+            prologue.add(-(depths[idx] + 4))
+        elif m == "push":
+            break
+    taken = set()
+    for res in runs:
+        taken |= res.taken
+    reach = min(taken) if (f.escape and taken) else None
+
+    def frame_cell(a):
+        t, c = decomp(a)
+        return sx(c, 32) if set(t) == {ESP0} else None
+
+    def observable_cell(c, w):
+        if any(lo < c + w and c < hi for lo, hi in windows):
+            return True
+        if f.escape:
+            return (reach is None or c + w > reach) and c not in prologue
+        return False
+
+    def roots(e, out, seen):
+        if e in seen:
+            return
+        seen.add(e)
+        op, params, kids = INFO[e]
+        if op == "in":
+            out.add(("reg", params[0], params[1]))
+            return
+        if op == "flin":
+            out.add(("fl", params[0]))
+            return
+        if op == "fin":
+            out.add(("x87", params[0]))
+            return
+        if op in ("ld", "fld", "fild"):
+            c = frame_cell(kids[0])
+            vop, _, vkids = INFO[kids[1]]
+            killed = vop == "ver" and any(INFO[v][0] == "st" and INFO[v][2][0] == kids[0] and INFO[v][1][0] == params[0]
+                                          for v in vkids[1:])  # a store to the very cell earlier in the block
+            if c is not None and not killed:
+                out.add(("mem", c, params[0]))
+        for k in kids:
+            roots(k, out, seen)
+
+    def rts(*es):
+        out, seen = set(), set()
+        for e in es:
+            roots(e, out, seen)
+        return out
+    nb = len(f.blocks)
+    exit_regs, exit_flags, exit_x87, obs, fstores = [], [], [], [], []
+    for b, res in enumerate(runs):
+        exit_regs.append({r: rts(v) for r, v in res.regs.items() if r != "esp"})
+        exit_flags.append(rts(res.flags) if res.flags is not None else set())
+        exit_x87.append(rts(*res.fnorm[1]))
+        o, fs = set(), {}
+        for eff in res.effects:
+            op, params, kids = INFO[eff]
+            if op == "st":
+                o |= rts(kids[0])
+                c = frame_cell(kids[0])
+                if c is not None and not observable_cell(c, params[0]):
+                    fs[(c, params[0])] = rts(kids[1])  # the block's last store to the cell wins
+                else:
+                    o |= rts(kids[1])
+            elif op == "callargs":
+                inp = res.callinfo.get(eff, ARG_REGS)
+                o |= rts(*[k for k, r in zip(kids, ARG_REGS) if r in inp], *kids[len(ARG_REGS):])
+            else:
+                o |= rts(eff)
+        if f.kind[b] == "jcc":
+            o |= rts(res.flags) if res.flags is not None else set()
+        if f.kind[b] == "ret":
+            o |= rts(res.regs["eax"], res.regs["edx"], *res.fnorm[1])
+        obs.append(o)
+        fstores.append(fs)
+    D = [{r: set() for r in R32 if r != "esp"} for _ in range(nb)]
+    for r in ARG_REGS:
+        D[0][r] = {r}
+    FD = [set() for _ in range(nb)]
+    XD = [set() for _ in range(nb)]
+    ME = [{} for _ in range(nb)]  # block entry: frame cell (offset, width) -> entry registers it may hold
+    O = set()
+
+    def resolve(rs, b):
+        out = set()
+        for x in rs:
+            if x[0] == "reg":
+                out |= D[x[1]][x[2]]
+            elif x[0] == "fl":
+                out |= FD[x[1]]
+            elif x[0] == "x87":
+                out |= XD[x[1]]
+            else:
+                _, c, w = x
+                for (sc, sw), deps in ME[b].items():
+                    if sc < c + w and c < sc + sw:
+                        out |= deps
+        return out
+    changed = True
+    while changed:
+        changed = False
+        for b in range(nb):
+            new = O | resolve(obs[b], b)
+            if new != O:
+                O = new
+                changed = True
+            mem_out = dict(ME[b])
+            for cell, rs in fstores[b].items():
+                mem_out[cell] = resolve(rs, b)
+            for s in f.succ[b]:
+                for r, rs in exit_regs[b].items():
+                    new = D[s][r] | resolve(rs, b)
+                    if new != D[s][r]:
+                        D[s][r] = new
+                        changed = True
+                for cell, deps in mem_out.items():
+                    new = ME[s].get(cell, set()) | deps
+                    if new != ME[s].get(cell, set()):
+                        ME[s][cell] = new
+                        changed = True
+                new = FD[s] | resolve(exit_flags[b], b)
+                if new != FD[s]:
+                    FD[s] = new
+                    changed = True
+                new = XD[s] | resolve(exit_x87[b], b)
+                if new != XD[s]:
+                    XD[s] = new
+                    changed = True
+    return O, argbytes
 
 
 class Func:
@@ -414,6 +628,8 @@ class Func:
                     if mem.base == ebp or mem.index or depth[k] is None or mem.disp - depth[k] >= 0:
                         argesc = True
                 continue
+            if m == "push" and ins.operands[0].type == cs.x86.X86_OP_REG and ins.operands[0].reg == esp:
+                anyesc = argesc = True  # the frame address escapes as a value
             if m in ("push", "pop", "ret", "call"):
                 continue
             if m in ("add", "sub") and ins.operands[0].type == cs.x86.X86_OP_REG and ins.operands[0].reg == esp \
@@ -530,17 +746,23 @@ class Func:
         """Blocks whose entry flags may be read before any instruction overwrites them."""
         use, kill = [], []
         for blk in self.blocks:
-            u = k = False
+            u = k = kcf = False  # kcf: only inc/dec wrote the flags so far (CF survives them)
             for idx in blk:
                 ins = self.insns[idx]
+                m = ins.mnemonic
                 reads, writes = ins.regs_access()
                 rn = {ins.reg_name(r) for r in reads}
                 wn = {ins.reg_name(r) for r in writes}
-                if ins.mnemonic.startswith("rep"):
+                if m.startswith("rep"):
                     rn.discard("eflags")
                 if "eflags" in rn and not k:
-                    u = True
-                if "eflags" in wn or ins.mnemonic == "call":
+                    prefix = next((p for p in ("set", "cmov", "j") if m.startswith(p)), None)
+                    reads_cf = prefix is None or cc_of(m, prefix) in ("b", "ae", "a", "be")
+                    if not kcf or reads_cf:
+                        u = True
+                if m in ("inc", "dec"):
+                    kcf = True
+                elif "eflags" in wn or m == "call":
                     k = True
             use.append(u)
             kill.append(k)
@@ -579,7 +801,6 @@ class Exec:
         self.flags = entry["flags"]
         self.stack = []  # x87, bottom first
         self.base = 0
-        self.pend = None
         self.fsw = None
         self.effects = []  # effect node ids in program order
         self.barrier = mk("ver0", (bi,))
@@ -700,12 +921,8 @@ class Exec:
     # --- x87
     def need(self, n):
         while len(self.stack) <= n:
-            if self.pend is not None and len(self.stack) == self.pend[0]:
-                self.stack.append(self.pend[1])
-                self.pend = None
-            else:
-                self.stack.insert(0, mk("fin", (self.B, self.base)))
-                self.base += 1
+            self.stack.insert(0, mk("fin", (self.B, self.base)))
+            self.base += 1
 
     def st(self, i):
         self.need(i)
@@ -717,7 +934,7 @@ class Exec:
 
     def fpush(self, v):
         self.stack.append(v)
-        if len(self.stack) - self.base > 8:
+        if len(self.stack) - self.base > 8 + self.ncall:  # every call pushes a phantom `cf`
             raise Unsupported("x87 stack overflow")
 
     def fpop(self):
@@ -725,9 +942,13 @@ class Exec:
         return self.stack.pop()
 
     def fnorm(self):
+        """(net pushes, values top-first) with the untouched entry values stripped from the
+        bottom: the value at exit depth i sits at entry depth i - net, so it is untouched only
+        when it is fin(i - net) (an audit found `fstp st(1)` proven equal to `fstp st(0)` when
+        the strip compared against fin(i))."""
         top = self.stack[::-1]
         net = len(self.stack) - self.base
-        while top and top[-1] == mk("fin", (self.B, len(top) - 1)):
+        while top and len(top) - 1 - net >= 0 and top[-1] == mk("fin", (self.B, len(top) - 1 - net)):
             top.pop()
         return (net, tuple(top))
 
@@ -740,7 +961,7 @@ class Exec:
         if self.f.kind[self.B] == "tail":
             t = self.f.target(self.f.insns[blk[-1]])
             inp = call_inputs(self.f.image, t)
-            args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ("ecx", "edx", "eax")))
+            args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS) + (self.x87args(),))
             self.effects.append(args)
             self.callinfo[args] = inp
             node = mk("tail", (), (mk("callt", (t,)),))
@@ -989,7 +1210,9 @@ class Exec:
             tgt = self.rd(op, 4)
             pop = 0
         inp = call_inputs(self.f.image, op.imm) if op.type == self.cs.x86.X86_OP_IMM else INDIRECT_INPUTS
-        args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ("ecx", "edx", "eax")))
+        # the x87 stack is an argument too (the CRT's _ftol/_CIsqrt/... read st0): an audit
+        # mutant changed `fmul st(1)` before __ftol2 and stayed proven without it
+        args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS) + (self.x87args(),))
         self.effects.append(args)
         self.callinfo[args] = inp
         self.callesp.append(self.regs["esp"])
@@ -1000,8 +1223,14 @@ class Exec:
             self.regs[r] = mk("cr", (self.B, r), (node,))
         self.flags = None
         self.esp_add(pop)
-        if self.stack or True:
-            self.pend = (len(self.stack), mk("cf", (self.B,), (node,)))
+        # The callee may leave a float in st0: push it eagerly (a phantom when it returns none,
+        # symmetric on both sides). Materialising it lazily let `call f ; fstp st(0)` prove equal
+        # to `call f` alone (an x87 stack leak; audit mutant on SpecialObj::GetTransform).
+        self.fpush(mk("cf", (self.B,), (node,)))
+
+    def x87args(self):
+        net, top = self.fnorm()
+        return mk("x87", (net,), top)
 
     def rep(self, ins, ops, kind):
         r = self.regs
@@ -1374,25 +1603,28 @@ class Prover:
             order.append(effs[j])
         return order
 
-    def mask_calls(self, effs, mine, other):
-        """callargs effects keep only the registers both callees read (each side's own
-        read-set over-approximates the true one, so the intersection still contains it)."""
+    def mask_calls(self, effs, mine, ref):
+        """callargs effects keep only the registers the ORIGINAL's callee may read (its liveness
+        over-approximates the true read-set). Our callee's read-set is not consulted: it is only
+        as right as our callee is, and an audit mutant that stubbed our callee to `ret` and changed
+        the caller's ecx stayed proven under the former intersection rule. The x87 stack kid is
+        always kept."""
         out = []
         for x in effs:
             if INFO[x][0] == "callargs" and x in mine:
                 n = INFO[x][1][0]
                 keep = set(mine[x])
-                for y, inp in other.items():
+                for y, inp in ref.items():
                     if INFO[y][1][0] == n:
-                        keep &= set(inp)
+                        keep = set(inp)
                 kids = INFO[x][2]
-                x = mk("callargs", (n,), tuple(k if r in keep else mk("undef") for k, r in zip(kids, ("ecx", "edx", "eax"))))
+                x = mk("callargs", (n,), tuple(k if r in keep else mk("undef") for k, r in zip(kids, ARG_REGS)) + kids[len(ARG_REGS):])
             out.append(x)
         return out
 
     def cmp_effects(self, eo, es, info_o=None, info_s=None):
         if info_o is not None:
-            eo = self.mask_calls(eo, info_o, info_s)
+            eo = self.mask_calls(eo, info_o, info_o)
             es = self.mask_calls(es, info_s, info_o)
         for _ in range(400):
             if len(eo) != len(es):
@@ -1759,6 +1991,7 @@ def check(ctx, addr, verbose=False, patch=None):
             img = Patched(ctx.ours_img, patch)
             SIZE_OF[id(img)] = ctx.our_size
             _INPUTS.clear()
+            _ARGBYTES.clear()
         s = Func(img, ra, size, "ours")
         p = Prover(o, s, ctx.callees, addr, ra)
         p.prove()
@@ -1900,12 +2133,49 @@ def selftest(ctx, count, per, seed):
                 muts.append((ins, ins.imm_offset, raw[ins.imm_offset] ^ 4, "change an immediate"))
             if ins.modrm_offset and any(o.type == 1 for o in ins.operands) and not m.startswith("f"):
                 muts.append((ins, ins.modrm_offset, raw[ins.modrm_offset] ^ 0x08, "change a register field"))
+            # x87 (the audit's classes): st(i) of a register form, fsub<->fsubr / fdiv<->fdivr,
+            # and a `call ; fstp st(0)` whose pop is removed (an x87 stack leak)
+            if m.startswith("f") and ins.operands and all(o.type == 1 for o in ins.operands) and len(raw) == 2:
+                muts.append((ins, 1, raw[1] ^ 1, "x87 st(i) changed"))
+            if m in ("fsub", "fsubp", "fsubr", "fsubrp", "fdiv", "fdivp", "fdivr", "fdivrp"):
+                muts.append((ins, 1, raw[1] ^ 0x08, "fsub/fdiv reversed"))
+            k = f.index[ins.address]
+            if m == "fstp" and ins.op_str == "st(0)" and k and f.insns[k - 1].mnemonic == "call":
+                muts.append((ins, 0, 0x90, "x87 return not popped"))  # dd d8 -> nop + clc (both flag-only)
         rng.shuffle(muts)
         for ins, off, val, kind in muts[:per]:
-            ok2, why = check(ctx, addr, patch={ins.address + off: val})
+            patch = {ins.address + off: val}
+            if kind == "x87 return not popped":
+                patch[ins.address + 1] = 0xF8  # clc: the flags are undefined after the call anyway
+            ok2, why = check(ctx, addr, patch=patch)
             stats[(kind, "PROVEN" if ok2 else "UNPROVEN")] += 1
             if ok2:
                 odd.append(((kind, "PROVEN"), addr, f"{ins.address:#x} {ins.mnemonic} {ins.op_str}", why[:100]))
+        # our callee stubbed to `ret` with the caller's ecx changed before it: the verdict must
+        # rest on the ORIGINAL callee's read-set (the audit found it leaning on ours)
+        for blk in f.blocks:
+            idx = list(blk)
+            for k, i in enumerate(idx):
+                ins = f.insns[i]
+                if ins.mnemonic != "call" or bytes(ins.bytes)[0] != 0xE8 or om.callee_pop(ctx.ours_img, ins.operands[0].imm) != 0:
+                    continue
+                for j in reversed(idx[:k]):
+                    w = f.insns[j]
+                    raw = bytes(w.bytes)
+                    if w.mnemonic == "mov" and raw[0] == 0x8B and len(raw) == 2 and w.operands[0].type == 1 and \
+                            w.reg_name(w.operands[0].reg) == "ecx" and w.operands[1].type == 1:
+                        src = w.reg_name(w.operands[1].reg)
+                        alt = "esi" if src != "esi" else "edi"
+                        patch = {w.address + 1: 0xC0 | (1 << 3) | R32.index(alt), ins.operands[0].imm: 0xC3}
+                        ok2, why = check(ctx, addr, patch=patch)
+                        orig_reads = call_inputs(ctx.orig_img, ctx.callees.orig_of.get(ins.operands[0].imm, 0))
+                        kind = "stubbed callee, ecx changed" + ("" if "ecx" in orig_reads else " (orig ignores ecx)")
+                        stats[(kind, "PROVEN" if ok2 else "UNPROVEN")] += 1
+                        if ok2 and "ecx" in orig_reads:
+                            odd.append(((kind, "PROVEN"), addr, f"{w.address:#x} mov ecx, {src} -> {alt}; callee {ins.operands[0].imm:#x} := ret", why[:100]))
+                        break
+                    if "ecx" in {w.reg_name(r) for r in w.regs_access()[1]} or w.mnemonic == "call":
+                        break
     print(f"{done} exact functions mutated")
     for k in sorted(stats):
         print(f"  {k[0]:26s} {k[1]:9s} {stats[k]}")
