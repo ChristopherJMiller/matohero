@@ -2405,6 +2405,15 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **A call argument `s->bit ? A : B` that ours computes into a spilled temp before the earlier
+  pushes, where the original tests the bit between pushes:** write
+  `if (s->bit) f(..., A, ...); else f(..., B, ...);` (`eduicbRenderTextPick`, 83.7% to 94.8%).
+- **To stop a CSE the original doesn't do** (two identical float-to-int expressions, two
+  `_ftol2` calls there and one here), compute `(float)w` into a float local and use it in one
+  copy (`eduicbRenderTexturePick`, 83.8% to 86.9%). A key-pointer local before a `switch` got
+  `VFX_Process`'s `movsx`/`add` order right but moved its register allocation and lost 26
+  points.
+
 - **An `else if (A || B) { body }` whose body we place at the function's end, but the original
   keeps inline: split it into `else if (A) { body } else if (B) { body }`.** The body is
   duplicated, with no size cost (`Creature::GetParam`, 91.4% to exact, 2026-11-29).
