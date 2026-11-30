@@ -5,6 +5,10 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **A float `do { } while` nested inside `if (x > c)` keeps x in st0 (`fstp st(0)`). A plain
+  `while (x > c) { ... }` followed by a separate `if (n > 0)` gives the original's inverted
+  test, reload and `fcom` loop-back** (`PlasmaMgr::Process`, 80.3% to exact, 2026-11-29).
+
 - **`x /= m` after `inv = 1.0f / m` can compile to `x * inv`** (MSVC reuses the reciprocal,
   which rounds differently). A local copy of the member plus `x = x / m` keeps the original's
   real `fdiv` (`GetManifoldSphereEllipse`, 2026-11-29).
@@ -2408,6 +2412,10 @@ exact; `tools/permute.py` automates some of them.
   callers' code changed (`d3dGetDevice`: `NuFmvClose` 92%, `NuTexLoadDDS` and others).
 
 ## Integers and control flow
+
+- **Lazy callee-saved pushes (`push esi`, then `push ebp`... after each early guard) come from
+  `return`s on those guards, not a shared `goto end`** (`AIPathCnxControllerCreate`, 82% to
+  86%). The original's cascaded epilogue stubs at the end aren't reproduced yet.
 
 - **`Call(Member = Global, ...)`, an assignment as a call argument, makes MSVC store the
   member early and reload the global.** Where the original loads once and stores after
