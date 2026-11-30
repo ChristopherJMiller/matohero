@@ -2996,6 +2996,26 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Loops, copies and dead stores (hand-g28/g29, 2026-11-30):**
+  - A frame 0x10 larger on a nested grid loop, with three extra stack counters in ours, came
+    from indexing `Arr[0][i + j]` with `i += 7`. The original is `Arr[i][j]` in two `for`
+    loops: `i` is strength-reduced to `i*7` (`cmp ebx, 0x31; add ebx, 7`).
+    `NewStatusAchievements::Render` went from 49.6% to 91.6% on that alone, then to 94.1% with
+    `for (...; j++, Indx++)`.
+  - A `memcpy(dst, src, 0x30)` of a matrix, where the original has dword runs, is three
+    `*(VuVec *)` row copies (`Creature::NewDefaultMove` +14 points).
+  - MSVC drops an unused local array, and a store into a local array that is never read,
+    even under /GS. `NuPPUnpack`'s `work[132]` (from the PS2) survives in the original
+    through one such store. A `volatile` store gets the frame exact but costs registers (46.3%
+    to 43.9%). Open.
+  - A static helper MSVC sees as pure (`BinkRoundSize`) has its calls sunk to the first use.
+    The original calls it before the `malloc` and keeps the results in stack slots. Open.
+  - `PCStencilEllipsoid`'s 0x1d4-byte frame gap is never referenced in the original (its
+    locals end near esp+0xe0). An unused array is dropped (C4101). Unexplained.
+  - `EdDrawSphere` scored higher (47.4% to 56.3%) with `y1 + py` at the call, as Ghidra shows,
+    though the original's asm adds before the loop. The callee is the empty debug stub, so
+    this is a step, not the final shape.
+
 - **Frame leads in DynoSDK and LOS code (hand-g26/g27, 2026-11-30):**
   - The BoxSphere lever (out-of-line `VuVec::operator*` through a member pointer) is not
     general. Check the operand order in the original's multiply. Scalar first (`fld s;
