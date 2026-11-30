@@ -5408,6 +5408,7 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
     int CritterLocator;
     CutSceneController *cutScnControl;
     VuMtx mtx;
+    VuVec *dst;
     float avg;
     int i;
     int j;
@@ -5415,8 +5416,8 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
     CritterLocator = 0;
     seg->BossMaskLocIx = -1;
     if (seg->ICut != NULL && seg->ICut->cutscene != NULL) {
-        locs = seg->ICut->cutscene->locators;
         seg->TargetLocIx = -1;
+        locs = seg->ICut->cutscene->locators;
         if (locs != NULL) {
             if (0 != seg->Parent->LevelAccessId) {
                 for (j = 0; j < locs->nlocators; j++) {
@@ -5448,21 +5449,24 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
                         }
                     } else {
                         // STRING: BIONICLE 0x5c937c
-                        if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "playerLock") == NULL) {
+                        if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "playerLock") != NULL) {
+                            if (seg->NoMagnet == 0) {
+                                *(NUMTX *)&seg->MagnetMtx = locs->locators[j].mtx;
+                                seg->MagnetLocIx = (char)j;
+                            }
+                        } else {
                             // STRING: BIONICLE 0x5c935c
                             if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "halo") != NULL) {
-                                Copy3((NUVEC *)&seg->HaloPos, (NUVEC *)&locs->locators[j].mtx._30);
+                                dst = &seg->HaloPos;
                             } else {
                                 // STRING: BIONICLE 0x5d3bb8
                                 if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "critter") == NULL) {
                                     continue;
                                 }
                                 CritterLocator = 1;
-                                Copy3((NUVEC *)&seg->CritterPos, (NUVEC *)&locs->locators[j].mtx._30);
+                                dst = &seg->CritterPos;
                             }
-                        } else if (seg->NoMagnet == 0) {
-                            *(NUMTX *)&seg->MagnetMtx = locs->locators[j].mtx;
-                            seg->MagnetLocIx = (char)j;
+                            Copy3((NUVEC *)dst, (NUVEC *)&locs->locators[j].mtx._30);
                         }
                     }
                 }
@@ -7466,7 +7470,7 @@ extern int DAT_006517d4;
 #define CS_MAX(s) ((VuVec *)((char *)(s) + 0x10))
 
 /* terrchar.cpp's box overlap test (the original's copy at 0x4a8e80, registers for arguments). */
-static int BoxesOverlapTC(VuVec *amax, VuVec *bmin, VuVec *bmax, VuVec *amin) {
+static int BoxesOverlap(VuVec *amax, VuVec *bmin, VuVec *bmax, VuVec *amin) {
     if (amax->x < bmin->x || amax->y < bmin->y || amax->z < bmin->z || bmax->x < amin->x || bmax->y < amin->y || bmax->z < amin->z) {
         return 0;
     }
@@ -7514,7 +7518,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
                         Colour = 0xffff00;
                     }
                     AddTerrSegmentsFromSpline(Spline, Min, Max);
-                    if (Draw != 0 && BoxesOverlapTC(Min, CS_MAX(Spline), Max, (VuVec *)Spline) != 0) {
+                    if (Draw != 0 && BoxesOverlap(Min, CS_MAX(EdgeCollisionSpline[i]), Max, (VuVec *)EdgeCollisionSpline[i]) != 0) {
                         DrawSpline(EdgeCollisionSpline[i], 0.2f, Colour, Colour, 0, 3);
                     }
                 }
@@ -7531,11 +7535,12 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
                     if (k >= 6) {
                         k = 0;
                     }
+                    Spline = ClimbEdgeCollisionSpline[i];
                     Colour = RandCol;
-                    if (DebugEdgeCollisionSpline != ClimbEdgeCollisionSpline[i]) {
+                    if (DebugEdgeCollisionSpline != Spline) {
                         Colour = CLIMBCOLS[i];
                     }
-                    DrawSpline(ClimbEdgeCollisionSpline[i], 0.2f, Colour, CLIMBCOLS[i], 0, 2);
+                    DrawSpline(Spline, 0.2f, Colour, CLIMBCOLS[i], 0, 2);
                 }
                 k++;
                 i++;
@@ -7543,12 +7548,13 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
         }
         if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->EdgeSpline != NULL) {
             AddTerrSegmentsFromSpline(CurrentContextMoveArea->EdgeSpline, Min, Max);
-            if (Draw != 0 && BoxesOverlapTC(Min, CS_MAX(CurrentContextMoveArea->EdgeSpline), Max, (VuVec *)CurrentContextMoveArea->EdgeSpline) != 0) {
+            if (Draw != 0 && BoxesOverlap(Min, CS_MAX(CurrentContextMoveArea->EdgeSpline), Max, (VuVec *)CurrentContextMoveArea->EdgeSpline) != 0) {
+                Spline = CurrentContextMoveArea->EdgeSpline;
                 Colour = RandCol;
-                if (DebugEdgeCollisionSpline != CurrentContextMoveArea->EdgeSpline) {
+                if (DebugEdgeCollisionSpline != Spline) {
                     Colour = 0xffff00;
                 }
-                DrawSpline(CurrentContextMoveArea->EdgeSpline, 0.2f, Colour, 0xffff00, 0, 2);
+                DrawSpline(Spline, 0.2f, Colour, 0xffff00, 0, 2);
             }
         }
     }
