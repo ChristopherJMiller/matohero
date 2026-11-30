@@ -2996,6 +2996,19 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **op-signal pass (hand-g32, 2026-11-30):**
+  - A matrix copy the original unrolls, followed by a call that overwrites row 3, is three row
+    copies after that call (`SpineResidentManager::ProcessLink` +3 points). Drop the dead
+    row-3 copy.
+  - A `NUVEC4` row copy to a loop's matrix pointer scored worse than `rep movsd`
+    (`NuAnimBuffEvaluate_3`), because MSVC emits a `lea` per row. Row copies help only where
+    the base stays in one register.
+  - `char` to `unsigned char` on a local removes a `movsx` and gets the byte spill, but in a
+    big function it moved every register (`ANI_SimpleAni3PlayerV4Joint_Blend` 56.3% to
+    46.8%).
+  - MSVC folds `(unsigned)table[c] >> 1 & 1` into `test byte ptr [..], 2`. The original's
+    `movsx; shr; test al, 1` (`ShaderLexicalReader::Next`) needs another form, not found.
+
 - **Near misses (hand-g31, 2026-11-30):**
   - A float computed before an inlined pooled `Memory::Alloc` and passed to the constructor is a
     named local before the alloc, not an argument expression (`GetManifoldBoxSphere` 90.2% to
