@@ -3006,6 +3006,9 @@ exact; `tools/permute.py` automates some of them.
     globals, an unmatched folded stub (`NuPCZeroFolded`), and a static callee's register
     convention (`eduiRenderGradBar`: the original passes x, c0 and c1 in edx/ecx/eax; ours
     passes only the colours in registers; the callee is 69.9%, so fix its body).
+  - The 71 below 90% (bughunt-g30): no further bugs. 36 were diffed by hand; the rest were
+    judged from the reason text as CRT or folded callees, slot timing, register roles,
+    float grouping and /GS cookies.
 
 - **Loops, copies and dead stores (hand-g28/g29, 2026-11-30):**
   - A frame 0x10 larger on a nested grid loop, with three extra stack counters in ours, came
