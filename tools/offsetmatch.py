@@ -55,6 +55,16 @@ float/double read from the constant pool (pool_constant) where ours is a `__real
 symbol, the instruction reads exactly that width at an absolute address, and the original's
 bytes there are the same value (neither build has an annotation for these).
 
+R7, the final 4-byte cleanup (2026-11-30): the function's last two instructions are our
+`pop ecx; ret` against the original's `add esp, 4; ret` straight after the last shared
+instruction (a call). Both release the same 4 bytes. They differ only in ecx, which receives
+the dead argument, and in the flags `add` sets; both are dead at `ret` in every MSVC x86
+convention. Our build uses no /GL, so no caller assumes a callee preserves ecx. reccmp reads
+the original only over our length, so the report shows just our two instructions.
+The original's bytes are checked directly: `83 c4 04 c3` must start right after the last
+shared instruction and end the original function (its Ghidra extent, or int3/nop padding
+follows). The block must be the last one in the diff.
+
 Rules that replace name and offset coincidences with mechanical checks (2026-11-28):
   * R1, private statics (a static-local guard such as CalcPoiMtx's): a differing value pair in
     a writable data section of each exe, where each value appears as an imm32/disp32 only
@@ -578,11 +588,22 @@ def check(entry, orig_img, ours_img, gvars, ext, folded, callees, defer=None):
     statics = collections.defaultdict(list)  # R1: (v_o, v_r) -> [(oa, ra, v_o, v_r)]
     static_at = {}
     fo, fr = int(entry["address"], 16), int(entry.get("recomp", "0"), 16)
-    for _, blocks in entry.get("diff", []):
-        for block in blocks:
+    hunks = entry.get("diff", [])
+    last_both = None
+    for hi, (_, blocks) in enumerate(hunks):
+        for bi, block in enumerate(blocks):
             if "both" in block:
+                if block["both"]:
+                    last_both = block["both"][-1]
                 continue
             o, r = block.get("orig", []), block.get("recomp", [])
+            if (not o and len(r) == 2 and hi == len(hunks) - 1 and bi == len(blocks) - 1
+                    and last_both is not None):
+                why = final_cleanup(last_both, r, orig_img, ours_img, fo)
+                if why is None:
+                    return None
+                explained.append(why)
+                continue
             if len(o) != len(r):
                 return None
             for (oa, otext), (ra, rtext) in zip(o, r):
@@ -1088,6 +1109,26 @@ def arg_phases(X, acc):
 STATS = collections.Counter()
 
 
+def final_cleanup(last_both, ours_tail, orig_img, ours_img, fo, sizes={}):
+    """R7 (see the module docstring): the explanation, or None."""
+    if not sizes:
+        sizes.update({int(r["address"], 16): int(r["size"]) for r in csv.DictReader(open(FUNCS))})
+    oa, ra = int(last_both[0], 16), int(last_both[2], 16)
+    oi, ri = decode(orig_img, oa), decode(ours_img, ra)
+    if oi is None or ri is None or oi.mnemonic != "call" or ri.mnemonic != "call":
+        return None
+    o_next, r_next = oa + oi.size, ra + ri.size
+    if [int(x[0], 16) for x in ours_tail] != [r_next, r_next + 1]:
+        return None
+    if ours_img.read(r_next, 2) != b"\x59\xc3" or orig_img.read(o_next, 4) != b"\x83\xc4\x04\xc3":
+        return None
+    end = o_next + 4
+    if sizes.get(fo) is not None and fo + sizes[fo] != end:
+        if orig_img.read(end, 1) not in (b"\xcc", b"\x90"):
+            return None
+    return f"{o_next:#x}: R7: add esp, 4; ret against our pop ecx; ret (ecx and flags dead at ret)"
+
+
 def find(report):
     """Orig addresses (as in the report, "0x...") of functions identical apart from
     addresses reccmp can't name, with the explanation of each difference. Also written to
@@ -1142,11 +1183,11 @@ def main():
     rules = collections.Counter()
     for info in found.values():
         text = " ".join(info["offsets"])
-        for rule in ("R1", "R2", "R3", "R4", "R5", "R6"):
+        for rule in ("R1", "R2", "R3", "R4", "R5", "R6", "R7"):
             rules[rule] += f"{rule}:" in text
     print(f"{len(found)} functions identical apart from unnamed addresses; functions using "
           f"R1 {rules['R1']}, R2 {rules['R2']}, R3 {rules['R3']}, R4 {rules['R4']}, R5 {rules['R5']}, "
-          f"R6 {rules['R6']}")
+          f"R6 {rules['R6']}, R7 {rules['R7']}")
 
 
 if __name__ == "__main__":

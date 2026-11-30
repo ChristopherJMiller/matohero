@@ -3954,7 +3954,15 @@ exact; `tools/permute.py` automates some of them.
 - **`pop ecx` vs `add esp, 4`.** After a final call whose float result is returned, the
   original cleans the 4-byte argument with `add esp, 4` and we emit `pop ecx`
   (`NuPowFast`, `NuVecDist`, `NuVecXZDist`). `/G5`–`/G7`, `/Ox`, `/Gy`, `/GF` and
-  `/Ob1` don't change it. Probably source-level, not found yet.
+  `/Ob1` don't change it. Probably source-level, not found yet. More tried on 2026-11-30 with
+  tools/msvctest.py; none gives the original's code:
+  - C or C++;
+  - `double` for NuFsqrt or NuVecMag;
+  - a direct expression, a result local, or swapped arms;
+  - an unreachable `return 0.0f`;
+  - `/O1`, `/Os`, `/Ot`, `/Oi-`, `/Oa`, `/Ow`, `/Ob2`, `/GX`, `/Zi`.
+  `/Op` and `/Og-` give `add esp, 4`, but also a 0x10 frame the original lacks. Now counted by
+  offsetmatch rule R7 instead.
   The same family: after a call whose float result is stored, the original does
   `fstp [slot]` before `add esp, 0xc` and ours pops the arguments first
   (`NuGCutLocatorCalcMtx`, 97.2%; `NuGCutRigidCalcMtx`, 96.7%; `NuGCutCharAnimProcess`,

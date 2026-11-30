@@ -92,7 +92,11 @@ the method mix, not tool speed:
       (`RigidMass::SetCentreOfMass` 50%: `add ecx, 0x40` then stores through ecx);
   - `NuInitBloom` is exact with an 8-byte padded `NUTEX` local: identify the original's
     larger texture-description type;
-  - R7 (`pop ecx; ret` against `add esp, 4; ret`, 3 functions).
+  - ~~R7 (`pop ecx; ret` against `add esp, 4; ret`, 3 functions)~~ **done 2026-11-30**
+    (`tools/offsetmatch.py` `final_cleanup`). The original's `83 c4 04 c3` is read directly,
+    right after the last shared call, and must end the function. ecx and the flags are dead
+    at `ret`. It counts `NuVecDist`, `NuVecXZDist` and `NuPowFast` (+3 functions).
+    Negative tests rejected: `add esp, 8`, no `ret`, `pop edx`, and a wrong function end.
 - **Stopped:** searching 93%+, second search passes, hand polish of 95-98% reorder-only
   functions, judging held variants one at a time, and long roadmap rewrites every tick.
 - **R8 done (2026-11-29):** `tools/offsetmatch.py` counts a differing call whose original
