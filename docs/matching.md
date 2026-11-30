@@ -2984,6 +2984,11 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **When the original copies a member struct through a register (`lea eax, [esi+0x940]`, loads
+  off eax), declare the local where it's first set (`VuVec hitVec = LastHitVec();`), and assign
+  the fields in the order the original loads them** (`FPSPlayer::ProcessHitZone`, 79.2% to 99.6%
+  effective, 2026-11-30).
+
 - **A 16-byte row copy through lea'd source and destination pointers is a `VuVecData` struct
   copy (`*(VuVecData *)&a = *(VuVecData *)&b`).** A `VuVec` assignment inlines to direct
   moves. Check each site: one of `PickupManager::Slot30`'s three copies wants the plain form
