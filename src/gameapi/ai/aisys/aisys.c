@@ -2765,15 +2765,13 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
     NUANG ang2;
     NUANG ang1;
     AIPATH *path;
-    AIPATHCNX *dest_cnx;
     int start;
 
     if (!(ai->pathinfo.cnx != NULL && ai->dest_pathinfo.cnx != NULL && ai->pathinfo.path == ai->dest_pathinfo.path)) {
         return;
     }
     path = ai->pathinfo.path;
-    dest_cnx = ai->dest_pathinfo.cnx;
-    if (ai->pathinfo.cnx == dest_cnx) {
+    if (ai->pathinfo.cnx == ai->dest_pathinfo.cnx) {
         AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->pathinfo.cnx, ai->pathinfo.dist < ai->dest_pathinfo.dist);
     } else {
         dist = ai->pathinfo.dist;
@@ -2786,39 +2784,39 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
         }
         obj_to1 = AIFabs(dist * ai->pathinfo.cnx->dist);
         obj_to2 = AIFabs((1.0f - dist) * ai->pathinfo.cnx->dist);
-        dest_to1 = AIFabs(dest_cnx->dist * ai->dest_pathinfo.dist);
-        dest_to2 = AIFabs((1.0f - ai->dest_pathinfo.dist) * dest_cnx->dist);
+        dest_to1 = AIFabs(ai->dest_pathinfo.cnx->dist * ai->dest_pathinfo.dist);
+        dest_to2 = AIFabs((1.0f - ai->dest_pathinfo.dist) * ai->dest_pathinfo.cnx->dist);
         if (ai->current_route != 255) {
-            if (!(dest_cnx->routes & (1LL << ai->current_route))) {
-                node = &path->nodes[dest_cnx->ix[0]];
+            if (!(ai->dest_pathinfo.cnx->routes & (1LL << ai->current_route))) {
+                node = &ai->pathinfo.path->nodes[ai->dest_pathinfo.cnx->ix[0]];
                 if (~node->routeaccess & node->routes & (1LL << ai->current_route)) {
                     dest_to1 = FLT_MAX;
                 }
-                node = &path->nodes[dest_cnx->ix[1]];
+                node = &ai->pathinfo.path->nodes[ai->dest_pathinfo.cnx->ix[1]];
                 if (~node->routeaccess & node->routes & (1LL << ai->current_route)) {
                     dest_to2 = FLT_MAX;
                 }
             }
         }
         if (!(ai->pathinfo.cnx->flags[1] & 0x40000000)) {
-            dist = AIPathNodeDistanceToPathNode(path, ai->pathinfo.cnx->ix[0], dest_cnx->ix[0], ai->current_route, 0) + dest_to1 + obj_to1;
+            dist = AIPathNodeDistanceToPathNode(ai->pathinfo.path, ai->pathinfo.cnx->ix[0], ai->dest_pathinfo.cnx->ix[0], ai->current_route, 0) + dest_to1 + obj_to1;
             if (dist > furthest) {
                 furthest = dist;
                 dir = 1;
             }
-            dist = AIPathNodeDistanceToPathNode(path, ai->pathinfo.cnx->ix[0], dest_cnx->ix[1], ai->current_route, 0) + dest_to2 + obj_to1;
+            dist = AIPathNodeDistanceToPathNode(ai->pathinfo.path, ai->pathinfo.cnx->ix[0], ai->dest_pathinfo.cnx->ix[1], ai->current_route, 0) + dest_to2 + obj_to1;
             if (dist > furthest) {
                 furthest = dist;
                 dir = 1;
             }
         }
         if (!(ai->pathinfo.cnx->flags[0] & 0x40000000)) {
-            dist = AIPathNodeDistanceToPathNode(path, ai->pathinfo.cnx->ix[1], dest_cnx->ix[0], ai->current_route, 0) + dest_to1 + obj_to2;
+            dist = AIPathNodeDistanceToPathNode(ai->pathinfo.path, ai->pathinfo.cnx->ix[1], ai->dest_pathinfo.cnx->ix[0], ai->current_route, 0) + dest_to1 + obj_to2;
             if (dist > furthest) {
                 furthest = dist;
                 dir = 0;
             }
-            dist = AIPathNodeDistanceToPathNode(path, ai->pathinfo.cnx->ix[1], dest_cnx->ix[1], ai->current_route, 0) + dest_to2 + obj_to2;
+            dist = AIPathNodeDistanceToPathNode(ai->pathinfo.path, ai->pathinfo.cnx->ix[1], ai->dest_pathinfo.cnx->ix[1], ai->current_route, 0) + dest_to2 + obj_to2;
             if (dist > furthest) {
                 dir = 0;
             }

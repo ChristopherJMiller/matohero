@@ -2317,25 +2317,28 @@ void GUIList::CreateDynamicEntries() {
         current_count = 0;
         dynamic->fn(owner, &current_count, 0);
         if (current_count < owner->childList.m_count) {
-            do {
+            while (current_count < owner->childList.m_count) {
                 GUIWindow *w = (GUIWindow *)owner->childList.tail;
 
                 w->ActivateWithoutAnim(0);
                 owner->childList.Remove(w);
                 w->~GUIWindow();
                 w->MemPool->Free(w);
-            } while (current_count < owner->childList.m_count);
+            }
             for (GUIWindow *w = (GUIWindow *)owner->childList.head; w != NULL; w = (GUIWindow *)w->next) {
                 w->SetState((STATE)1);
             }
             i_selected = 0;
             SetSelected((GUIWindow *)owner->childList.head);
         }
-        if (current_count - owner->childList.m_count > 0) {
-            if (template_win != NULL) {
+        int have = owner->childList.m_count;
+        GUIWindow *tw = template_win;
+
+        if (current_count - have > 0) {
+            if (tw != NULL) {
                 int kind;
 
-                switch (template_win->type) {
+                switch (tw->type) {
                 case 7:
                     kind = 0;
                     break;
