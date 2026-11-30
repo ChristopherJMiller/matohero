@@ -4355,6 +4355,9 @@ GAMEACT(NidhikiGroundedState) {
         if (opponent != NULL && processor->action_timer <= 0.0f &&
             NuVecDistSqr(&ai->apiobj->pos, &opponent->ApiPos, (NUVEC *)&vToOpponent) < 9.0f) {
             vToOpponent.Normalise();
+            /* MSVC extension: the address of operator-'s temporary, read through the returned
+             * pointer as the original does (a reference reads the stack copy). Not portable: the
+             * GCC port needs a named local here. */
             const VuVec *n = &(-TC_ROW(TERRCHAR(cr), 2));
             if (vToOpponent.x * n->x + vToOpponent.y * n->y + vToOpponent.z * n->z >= NuTrigTable[12288]) {
                 processor->action_data1 = 1;
