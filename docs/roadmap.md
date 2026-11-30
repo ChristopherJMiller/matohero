@@ -88,6 +88,11 @@ the method mix, not tool speed:
     - Counting them would need a second audit round with larger mutation runs, a game-level
       hook run of the proven set, and an object-extent model for slot renaming under an escaped
       frame address.
+      - **Game-level run done 2026-11-30:** all 44 hooked into the game (`hook.py --also`).
+        It booted, ran the menus and loaded a level with no faults and normal rendering. 15
+        of the 44 ran (`NuMtxPreRotateY` 28054 calls, `NuGCutLocatorCalcMtx` 24312,
+        `buildFrustrum` 5494).
+      - The second Fable audit (mutation runs and the escape model) is running.
     - The 51 are also a work list: many are one pointer local away from exact
       (`RigidMass::SetCentreOfMass` 50%: `add ecx, 0x40` then stores through ecx);
   - `NuInitBloom` is exact with an 8-byte padded `NUTEX` local: identify the original's
