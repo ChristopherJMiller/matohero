@@ -3439,13 +3439,14 @@ AISYS *AISysLoad(VARIPTR *buff, VARIPTR *endbuff, int buffsize, NUGSCN *scene, c
  * it came in *nearest and the closest point on the path. */
 // FUNCTION: BIONICLE 0x4e1600
 static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AIPATHCNX *cnx, int dir, float *nearest) {
+    float t;
     int ix;
     AIPATHNODE *node1;
     AIPATH *path;
     AIPATHCNX *cur;
     AIPATHNODE *node2;
-    unsigned int flags;
     unsigned char shared;
+    unsigned int flags;
     NUVEC vec;
     NUVEC rotdp;
     NUVEC dp;
@@ -3461,158 +3462,108 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
     float result;
     float miny;
     float maxy;
-    float t;
     float cy;
     int narrow;
 
     path = ai->pathinfo.path;
-    if (cnx->last_checksum == path->search_checksum || path->nodes == NULL) {
-        return 0;
-    }
-    cnx->last_checksum = path->search_checksum;
-    flags = cnx->flags[1] | cnx->flags[0];
-    if (0 != flags && (dir == -1 || (flags = cnx->flags[dir]) != 0)) {
-        if (!(ai->capabilities & flags)) {
-            return 0;
-        }
-        if (flags & 0x98000000) {
-            return 0;
-        }
-    }
-    if (!apiobj->player_control && ai->current_route != 255 && !(cnx->routes & (1LL << ai->current_route))) {
-        cur = ai->pathinfo.cnx;
-        if (cur == NULL) {
-            return 0;
-        }
-        if (cur == cnx) {
-            return 0;
-        }
-        shared = cur->ix[0];
-        if (shared != cnx->ix[0] && shared != cnx->ix[1]) {
-            shared = cur->ix[1];
-            if (shared != cnx->ix[0] && cnx->ix[1] != shared) {
+    if (!(cnx->last_checksum == path->search_checksum || path->nodes == NULL)) {
+        cnx->last_checksum = path->search_checksum;
+        flags = cnx->flags[1] | cnx->flags[0];
+        if (0 != flags && (dir == -1 || (flags = cnx->flags[dir]) != 0)) {
+            if (!(ai->capabilities & flags)) {
+                return 0;
+            }
+            if (flags & 0x98000000) {
                 return 0;
             }
         }
-        node1 = &path->nodes[shared];
-        if (node1 == NULL) {
-            return 0;
-        }
-        if (!(node1->routeaccess & (1LL << ai->current_route))) {
-            return 0;
-        }
-    }
-    if (dir == -1) {
-        dir = 0;
-    }
-    node1 = &path->nodes[cnx->ix[0]];
-    node2 = &path->nodes[cnx->ix[1]];
-    narrow = 0;
-    if (node1->r > pathtol + apiobj->RADIUS) {
-        r1 = node1->r - apiobj->RADIUS;
-    } else {
-        narrow = 1;
-        r1 = node1->r;
-    }
-    if (node2->r > pathtol + apiobj->RADIUS) {
-        r2 = node2->r - apiobj->RADIUS;
-    } else {
-        r2 = node2->r;
-        narrow = 1;
-    }
-    if (node1->on_platform && !(path->updatedpos[cnx->ix[0] / 8] & (1 << (cnx->ix[0] % 8)))) {
-        AIPathNodeUpdatePos(aisys, path, node1);
-    }
-    if (node2->on_platform && !(path->updatedpos[cnx->ix[1] / 8] & (1 << (cnx->ix[1] % 8)))) {
-        AIPathNodeUpdatePos(aisys, path, node2);
-    }
-    vec.x = apiobj->pos.x - node1->p.x;
-    vec.z = apiobj->pos.z - node1->p.z;
-    NuVecRotateY(&rotdp, &vec, -cnx->roty);
-    rng = r2 - r1;
-    if (cnx->xzdist < AIFabs(rng)) {
-        if (r2 > r1) {
-            r1 = r2;
-            node1 = node2;
-        }
-        dy = AIFabs(node1->p.y - ai->aipos.y);
-        dist = NuVecXZDist(&apiobj->pos, &node1->p, &dp);
-        if (ai->aipos.y < node1->miny || ai->aipos.y > node1->maxy) {
-            d = dist - r1;
-            if (dy > d) {
-                d = dy;
+        if (!apiobj->player_control && ai->current_route != 255 && !(cnx->routes & (1LL << ai->current_route))) {
+            cur = ai->pathinfo.cnx;
+            if (cur == NULL) {
+                return 0;
             }
+            if (cur == cnx) {
+                return 0;
+            }
+            shared = cur->ix[0];
+            if (shared != cnx->ix[0] && shared != cnx->ix[1]) {
+                shared = cur->ix[1];
+                if (shared != cnx->ix[0] && shared != cnx->ix[1]) {
+                    return 0;
+                }
+            }
+            node1 = &path->nodes[shared];
+            if (node1 == NULL) {
+                return 0;
+            }
+            if (!(node1->routeaccess & (1LL << ai->current_route))) {
+                return 0;
+            }
+        }
+        if (dir == -1) {
+            dir = 0;
+        }
+        node1 = &path->nodes[cnx->ix[0]];
+        node2 = &path->nodes[cnx->ix[1]];
+        narrow = 0;
+        if (node1->r > pathtol + apiobj->RADIUS) {
+            r1 = node1->r - apiobj->RADIUS;
         } else {
-            if (dist <= r1) {
-                ai->pathinfo.narrow_path = narrow;
-                ai->pathinfo.onpath = 1;
-                AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-                ai->pathinfo.dist = rotdp.z / cnx->xzdist;
-                ai->pathinfo.width = rotdp.x;
-                ai->pathpos = apiobj->pos;
-                ix = node1 - path->nodes;
-                path->current_occupied[ix / 8] |= 1 << (ix % 8);
-                ai->insidenodeix = ix;
-                result = NuVecXZDistSqr(&apiobj->pos, &node2->p, &dp);
-                if (r2 * r2 >= result) {
-                    ix = node2 - path->nodes;
+            narrow = 1;
+            r1 = node1->r;
+        }
+        if (node2->r > pathtol + apiobj->RADIUS) {
+            r2 = node2->r - apiobj->RADIUS;
+        } else {
+            r2 = node2->r;
+            narrow = 1;
+        }
+        if (node1->on_platform && !(path->updatedpos[cnx->ix[0] / 8] & (1 << (cnx->ix[0] % 8)))) {
+            AIPathNodeUpdatePos(aisys, path, node1);
+        }
+        if (node2->on_platform && !(path->updatedpos[cnx->ix[1] / 8] & (1 << (cnx->ix[1] % 8)))) {
+            AIPathNodeUpdatePos(aisys, path, node2);
+        }
+        vec.x = apiobj->pos.x - node1->p.x;
+        vec.z = apiobj->pos.z - node1->p.z;
+        NuVecRotateY(&rotdp, &vec, -cnx->roty);
+        rng = r2 - r1;
+        if (cnx->xzdist < AIFabs(rng)) {
+            if (r2 > r1) {
+                r1 = r2;
+                node1 = node2;
+            }
+            dy = AIFabs(node1->p.y - ai->aipos.y);
+            dist = NuVecXZDist(&apiobj->pos, &node1->p, &dp);
+            if (ai->aipos.y < node1->miny || ai->aipos.y > node1->maxy) {
+                d = dist - r1;
+                if (dy > d) {
+                    d = dy;
+                }
+            } else {
+                if (dist <= r1) {
+                    ai->pathinfo.narrow_path = narrow;
+                    ai->pathinfo.onpath = 1;
+                    AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
+                    ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+                    ai->pathinfo.width = rotdp.x;
+                    ai->pathpos = apiobj->pos;
+                    ix = node1 - path->nodes;
                     path->current_occupied[ix / 8] |= 1 << (ix % 8);
                     ai->insidenodeix = ix;
+                    result = NuVecXZDistSqr(&apiobj->pos, &node2->p, &dp);
+                    if (r2 * r2 >= result) {
+                        ix = node2 - path->nodes;
+                        path->current_occupied[ix / 8] |= 1 << (ix % 8);
+                        ai->insidenodeix = ix;
+                    }
+                    return 1;
                 }
-                return 1;
+                d = dist - r1;
             }
-            d = dist - r1;
-        }
-        if (*nearest <= d) {
-            return 0;
-        }
-        *nearest = d;
-        AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-        ai->pathinfo.dist = rotdp.z / cnx->xzdist;
-        ai->pathinfo.width = rotdp.x;
-        if (dist <= r1) {
-            ai->pathpos.x = apiobj->pos.x;
-            ai->pathpos.z = apiobj->pos.z;
-        } else {
-            ai->pathpos.x = dp.x * r1 / dist;
-            ai->pathpos.x = ai->pathpos.x + node1->p.x;
-            ai->pathpos.z = dp.z * r1 / dist;
-            ai->pathpos.z = ai->pathpos.z + node1->p.z;
-        }
-        ai->pathpos.y = node1->p.y;
-        ai->insidenodeix = -1;
-        return 0;
-    }
-    theta = NuASin(rng / cnx->xzdist);
-    rotdp2 = rotdp;
-    if (rotdp2.x < 0.0f) {
-        rotdp2.x = -rotdp2.x;
-    }
-    NuVecRotateY(&rotdp2, &rotdp2, -theta);
-    cosd = NU_COS_LUT(theta) * cnx->xzdist;
-    if (rotdp2.z < 0.0f) {
-        dy = AIFabs(node1->p.y - ai->aipos.y);
-        dist = NuVecXZDist(&apiobj->pos, &node1->p, &dp);
-        if (ai->aipos.y < node1->miny || ai->aipos.y > node1->maxy) {
-            d = dist - r1;
-            if (dy > d) {
-                d = dy;
+            if (*nearest <= d) {
+                return 0;
             }
-        } else {
-            if (dist <= r1) {
-                ai->pathinfo.narrow_path = narrow;
-                ai->pathinfo.onpath = 1;
-                AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-                ai->pathinfo.width = rotdp.x;
-                ai->pathinfo.dist = rotdp.z / cnx->xzdist;
-                ai->pathpos = apiobj->pos;
-                path->current_occupied[cnx->ix[0] / 8] |= 1 << (cnx->ix[0] % 8);
-                ai->insidenodeix = cnx->ix[0];
-                return 1;
-            }
-            d = dist - r1;
-        }
-        if (d < *nearest) {
             *nearest = d;
             AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
             ai->pathinfo.dist = rotdp.z / cnx->xzdist;
@@ -3628,32 +3579,160 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
             }
             ai->pathpos.y = node1->p.y;
             ai->insidenodeix = -1;
-        }
-        if (rotdp2.z <= cosd) {
             return 0;
         }
-    }
-    if (rotdp2.z > cosd) {
-        dy = AIFabs(node2->p.y - ai->aipos.y);
-        dist = NuVecXZDist(&apiobj->pos, &node2->p, &dp);
-        if (ai->aipos.y < node2->miny || ai->aipos.y > node2->maxy) {
-            d = dist - r2;
+        theta = NuASin(rng / cnx->xzdist);
+        rotdp2 = rotdp;
+        if (rotdp2.x < 0.0f) {
+            rotdp2.x = -rotdp2.x;
+        }
+        NuVecRotateY(&rotdp2, &rotdp2, -theta);
+        cosd = NU_COS_LUT(theta) * cnx->xzdist;
+        if (rotdp2.z < 0.0f) {
+            dy = AIFabs(node1->p.y - ai->aipos.y);
+            dist = NuVecXZDist(&apiobj->pos, &node1->p, &dp);
+            if (ai->aipos.y < node1->miny || ai->aipos.y > node1->maxy) {
+                d = dist - r1;
+                if (dy > d) {
+                    d = dy;
+                }
+            } else {
+                if (dist <= r1) {
+                    ai->pathinfo.narrow_path = narrow;
+                    ai->pathinfo.onpath = 1;
+                    AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
+                    ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+                    ai->pathinfo.width = rotdp.x;
+                    ai->pathpos = apiobj->pos;
+                    path->current_occupied[cnx->ix[0] / 8] |= 1 << (cnx->ix[0] % 8);
+                    ai->insidenodeix = cnx->ix[0];
+                    return 1;
+                }
+                d = dist - r1;
+            }
+            if (d < *nearest) {
+                *nearest = d;
+                AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
+                ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+                ai->pathinfo.width = rotdp.x;
+                if (dist <= r1) {
+                    ai->pathpos.x = apiobj->pos.x;
+                    ai->pathpos.z = apiobj->pos.z;
+                } else {
+                    ai->pathpos.x = r1 * dp.x / dist;
+                    ai->pathpos.x = ai->pathpos.x + node1->p.x;
+                    ai->pathpos.z = dp.z * r1 / dist;
+                    ai->pathpos.z = ai->pathpos.z + node1->p.z;
+                }
+                ai->pathpos.y = node1->p.y;
+                ai->insidenodeix = -1;
+            }
+            if (rotdp2.z <= cosd) {
+                return 0;
+            }
+        }
+        if (rotdp2.z > cosd) {
+            dy = AIFabs(node2->p.y - ai->aipos.y);
+            dist = NuVecXZDist(&apiobj->pos, &node2->p, &dp);
+            if (ai->aipos.y < node2->miny || ai->aipos.y > node2->maxy) {
+                d = dist - r2;
+                if (dy > d) {
+                    d = dy;
+                }
+            } else {
+                if (dist <= r2) {
+                    ai->pathinfo.narrow_path = narrow;
+                    ai->pathinfo.onpath = 1;
+                    AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
+                    ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+                    ai->pathinfo.width = rotdp.x;
+                    ai->pathpos = apiobj->pos;
+                    path->current_occupied[cnx->ix[1] / 8] |= 1 << (cnx->ix[1] % 8);
+                    ai->insidenodeix = cnx->ix[1];
+                    return 1;
+                }
+                d = dist - r2;
+            }
+            if (*nearest <= d) {
+                return 0;
+            }
+            *nearest = d;
+            AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
+            ai->pathinfo.dist = rotdp.z / cnx->xzdist;
+            ai->pathinfo.width = rotdp.x;
+            if (dist <= r2) {
+                ai->pathpos.x = apiobj->pos.x;
+                ai->pathpos.z = apiobj->pos.z;
+                ai->insidenodeix = -1;
+                ai->pathpos.y = node2->p.y;
+                return 0;
+            }
+            ai->pathpos.x = dp.x * r2 / dist;
+            ai->pathpos.z = r2 * dp.z / dist;
+            ai->pathpos.x = ai->pathpos.x + node2->p.x;
+            ai->pathpos.y = node2->p.y;
+            ai->pathpos.z = ai->pathpos.z + node2->p.z;
+            ai->insidenodeix = -1;
+            return 0;
+        }
+        if (rotdp.z >= r1) {
+            if (cnx->xzdist - r2 < rotdp.z) {
+                cy = node2->p.y;
+                miny = node2->miny;
+                maxy = node2->maxy;
+            } else {
+                t = SlowButSafeDiv(rotdp.z - r1, cnx->xzdist - (r2 + r1));
+                cy = node2->p.y * t + (1.0f - t) * node1->p.y;
+                miny = node2->miny * t + (1.0f - t) * node1->miny;
+                maxy = t * node2->maxy + (1.0f - t) * node1->maxy;
+            }
+        } else {
+            maxy = node1->maxy;
+            miny = node1->miny;
+            cy = node1->p.y;
+            if (cnx->xzdist - r2 < rotdp.z) {
+                if (node2->miny < miny) {
+                    miny = node2->miny;
+                }
+                if (maxy < node2->maxy) {
+                    maxy = node2->maxy;
+                }
+            }
+        }
+        dy = AIFabs(cy - ai->aipos.y);
+        if (!(dy <= 0.0f || (ai->aipos.y >= miny && ai->aipos.y <= maxy))) {
+            d = rotdp2.x - r1;
             if (dy > d) {
                 d = dy;
             }
         } else {
-            if (dist <= r2) {
+            if (rotdp2.x < r1) {
                 ai->pathinfo.narrow_path = narrow;
                 ai->pathinfo.onpath = 1;
                 AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
                 ai->pathinfo.dist = rotdp.z / cnx->xzdist;
                 ai->pathinfo.width = rotdp.x;
                 ai->pathpos = apiobj->pos;
+                ai->insidenodeix = -1;
+                if (rotdp.z < r1) {
+                    if (r1 * r1 < NuVecXZDistSqr(&apiobj->pos, &node1->p, &dp)) {
+                        return 1;
+                    }
+                    path->current_occupied[cnx->ix[0] / 8] |= 1 << (cnx->ix[0] % 8);
+                    ai->insidenodeix = cnx->ix[0];
+                    return 1;
+                }
+                if (rotdp.z <= cnx->xzdist - r2) {
+                    return 1;
+                }
+                if (r2 * r2 < NuVecXZDistSqr(&apiobj->pos, &node2->p, &dp)) {
+                    return 1;
+                }
                 path->current_occupied[cnx->ix[1] / 8] |= 1 << (cnx->ix[1] % 8);
                 ai->insidenodeix = cnx->ix[1];
                 return 1;
             }
-            d = dist - r2;
+            d = rotdp2.x - r1;
         }
         if (*nearest <= d) {
             return 0;
@@ -3662,103 +3741,23 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
         AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
         ai->pathinfo.dist = rotdp.z / cnx->xzdist;
         ai->pathinfo.width = rotdp.x;
-        if (dist <= r2) {
+        if (r1 <= rotdp2.x) {
+            rotdp2.x = r1;
+            NuVecRotateY(&rotdp2, &rotdp2, theta);
+            if (rotdp.x < 0.0f) {
+                rotdp2.x = -rotdp2.x;
+            }
+            NuVecRotateY(&rotdp2, &rotdp2, cnx->roty);
+            ai->pathpos.x = rotdp2.x + node1->p.x;
+            ai->pathpos.z = rotdp2.z + node1->p.z;
+        } else {
             ai->pathpos.x = apiobj->pos.x;
             ai->pathpos.z = apiobj->pos.z;
-            ai->insidenodeix = -1;
-            ai->pathpos.y = node2->p.y;
-            return 0;
         }
-        ai->pathpos.x = r2 * dp.x / dist;
-        ai->pathpos.z = dp.z * r2 / dist;
-        ai->pathpos.x = ai->pathpos.x + node2->p.x;
-        ai->pathpos.y = node2->p.y;
-        ai->pathpos.z = ai->pathpos.z + node2->p.z;
+        ai->pathpos.y = node1->p.y;
         ai->insidenodeix = -1;
         return 0;
     }
-    if (rotdp.z >= r1) {
-        if (cnx->xzdist - r2 < rotdp.z) {
-            cy = node2->p.y;
-            miny = node2->miny;
-            maxy = node2->maxy;
-        } else {
-            t = SlowButSafeDiv(rotdp.z - r1, cnx->xzdist - (r2 + r1));
-            cy = node2->p.y * t + (1.0f - t) * node1->p.y;
-            miny = node2->miny * t + (1.0f - t) * node1->miny;
-            maxy = t * node2->maxy + (1.0f - t) * node1->maxy;
-        }
-    } else {
-        maxy = node1->maxy;
-        miny = node1->miny;
-        cy = node1->p.y;
-        if (cnx->xzdist - r2 < rotdp.z) {
-            if (node2->miny < miny) {
-                miny = node2->miny;
-            }
-            if (maxy < node2->maxy) {
-                maxy = node2->maxy;
-            }
-        }
-    }
-    dy = AIFabs(cy - ai->aipos.y);
-    if (!(dy <= 0.0f || (ai->aipos.y >= miny && ai->aipos.y <= maxy))) {
-        d = rotdp2.x - r1;
-        if (dy > d) {
-            d = dy;
-        }
-    } else {
-        if (rotdp2.x < r1) {
-            ai->pathinfo.narrow_path = narrow;
-            ai->pathinfo.onpath = 1;
-            AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-            ai->pathinfo.width = rotdp.x;
-            ai->pathinfo.dist = rotdp.z / cnx->xzdist;
-            ai->pathpos = apiobj->pos;
-            ai->insidenodeix = -1;
-            if (rotdp.z < r1) {
-                if (r1 * r1 < NuVecXZDistSqr(&apiobj->pos, &node1->p, &dp)) {
-                    return 1;
-                }
-                path->current_occupied[cnx->ix[0] / 8] |= 1 << (cnx->ix[0] % 8);
-                ai->insidenodeix = cnx->ix[0];
-                return 1;
-            }
-            if (rotdp.z <= cnx->xzdist - r2) {
-                return 1;
-            }
-            if (r2 * r2 < NuVecXZDistSqr(&apiobj->pos, &node2->p, &dp)) {
-                return 1;
-            }
-            path->current_occupied[cnx->ix[1] / 8] |= 1 << (cnx->ix[1] % 8);
-            ai->insidenodeix = cnx->ix[1];
-            return 1;
-        }
-        d = rotdp2.x - r1;
-    }
-    if (*nearest <= d) {
-        return 0;
-    }
-    *nearest = d;
-    AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
-    ai->pathinfo.dist = rotdp.z / cnx->xzdist;
-    ai->pathinfo.width = rotdp.x;
-    if (r1 <= rotdp2.x) {
-        rotdp2.x = r1;
-        NuVecRotateY(&rotdp2, &rotdp2, theta);
-        if (rotdp.x < 0.0f) {
-            rotdp2.x = -rotdp2.x;
-        }
-        NuVecRotateY(&rotdp2, &rotdp2, cnx->roty);
-        ai->pathpos.x = rotdp2.x + node1->p.x;
-        ai->pathpos.z = rotdp2.z + node1->p.z;
-    } else {
-        ai->pathpos.x = apiobj->pos.x;
-        ai->pathpos.z = apiobj->pos.z;
-    }
-    ai->pathpos.y = node1->p.y;
-    ai->insidenodeix = -1;
-    return 0;
     return 0;
 }
 

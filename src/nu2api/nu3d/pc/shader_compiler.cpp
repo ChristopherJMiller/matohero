@@ -327,9 +327,8 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     const char *digits[4] = {"0", "1", "2", "3"};
     char buf[0x50];
     bool env;
-    int i;
 
-    if (model == 4) {
+    if (4 == model) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f0450
             "VERTEX_SHADER_VERSION",
@@ -604,7 +603,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             // STRING: BIONICLE 0x5f0018
             definitions->AddDefinition("REFLECTIVITY_STAGE", NULL, 0);
         }
-        if (filter->stage == 0 && desc->unknown_038[4] > filter->parameter) {
+        if (filter->stage == 0 && filter->parameter < desc->unknown_038[4]) {
             definitions->AddDefinition("SPECULAR_UVSET", uvvarying[desc->unknown_0aa - 1], 1);
             uvused[0] = true;
         } else {
@@ -640,7 +639,9 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     }
 
     /* The UV sets the layers use, and what the passes write. */
-    for (i = 0; i < 4; i++) {
+    int i;
+    i = 0;
+    while (i < 4) {
         if (uvused[i]) {
             if (desc->layer_tid[i] != -1) {
                 definitions->AddDefinition(uvfunc[i],
@@ -652,6 +653,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
                     "UVSET_DEFAULT", 0);
             }
         }
+        i++;
     }
     if (filter->unknown_10) {
         definitions->AddDefinition(
@@ -709,11 +711,15 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     if (!((filter->flags >> 6) & 1)) {
         return;
     }
-    for (i = 0; i < 98; i++) {
-        if (pc_shader_semantics[i].flags & 4) {
-            ShaderParameterDefault(desc, i, buf, 0x50);
-            definitions->AddDefinition(pc_shader_semantics[i].name, buf, 1);
-        }
+    i = 0;
+    if (i < 98) {
+        do {
+            if (pc_shader_semantics[i].flags & 4) {
+                ShaderParameterDefault(desc, i, buf, 0x50);
+                definitions->AddDefinition(pc_shader_semantics[i].name, buf, 1);
+            }
+            i++;
+        } while (i < 98);
     }
     
 }

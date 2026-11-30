@@ -241,12 +241,12 @@ void RotMtxFromQuart(VuMtx &M, VuVec &q) {
  * penetration direction, pa and pb the contact points on A and B. */
 // FUNCTION: BIONICLE 0x5b3230
 bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec &pb) {
-    GjkFacet *f1;
+    GjkFacet *facet;
     int num_verts;
+    GjkFacet *f1;
     GjkFacet *f0;
     GjkFacet *f2;
     GjkFacet *f3;
-    GjkFacet *facet;
     float upper_bound2;
 
     MinSqrDist = FLT_MAX_;
@@ -271,10 +271,10 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
         axis = SmallestAxis(dir);
         // GLOBAL: BIONICLE 0x3544920
         static float sin_60 = (float)sqrt(3.0) * 0.5f;
-        Quart.x = dir.x * sin_60;
-        Quart.y = dir.y * sin_60;
-        Quart.z = dir.z * sin_60;
+        Quart.x = sin_60 * dir.x;
+        Quart.y = sin_60 * dir.y;
         Quart.w = 0.5f;
+        Quart.z = dir.z * sin_60;
         RotMtxFromQuart(rot_mat, Quart);
         {
             VuVec axisVec;
@@ -378,7 +378,7 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
                         qBuf[num_verts] = b.SupportPoint(vNeg);
                         yBuf[num_verts] = pBuf[num_verts] - qBuf[num_verts];
                         index = num_verts++;
-                        far_dist = facet->m_closest.x * yBuf[index].x + facet->m_closest.y * yBuf[index].y +
+                        far_dist = facet->m_closest.x * yBuf[index].x + yBuf[index].y * facet->m_closest.y +
                                    facet->m_closest.z * yBuf[index].z;
                         far_dist = far_dist / facet->m_dist2 * far_dist;
                         if (upper_bound2 >= far_dist) {
@@ -398,8 +398,9 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
                             goto done;
                         }
                         first->link(0, EdgeBuffer[0].m_facet, EdgeBuffer[0].m_index);
+                        i = 1;
                         last = first;
-                        for (i = 1; i != NumEdges; i++) {
+                        while (i != NumEdges) {
                             nf = AddFacet(EdgeBuffer[i].m_facet->m_indices[(EdgeBuffer[i].m_index + 1) % 3],
                                           EdgeBuffer[i].m_facet->m_indices[EdgeBuffer[i].m_index], index,
                                           facet->m_dist2, upper_bound2);
@@ -408,6 +409,7 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
                                 break;
                             }
                             last = nf;
+                            i++;
                         }
                         if (i != NumEdges) {
                             goto done;

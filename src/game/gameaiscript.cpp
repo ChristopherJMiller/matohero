@@ -1961,18 +1961,21 @@ GAMEACT(ForceLookAtOpponent) {
 
     cr = AI_CREATURE(ai);
     on = 1;
-    if (!init) {
-        return 1;
-    }
-    processor->action_data4 = Game.LevelTime;
-    for (i = 0; i < nparams; i++) {
-        if (NuStrIStr(params[i], "true") != NULL) {
-            on = 1;
-        } else if (NuStrIStr(params[i], "false") != NULL) {
-            on = 0;
+    if (init) {
+        processor->action_data4 = Game.LevelTime;
+        for (i = 0; nparams > i; i++) {
+            if (NuStrIStr(params[i], "true") != NULL) {
+                on = 1;
+            } else if (NuStrIStr(params[i], "false") != NULL) {
+                on = 0;
+            }
+        }
+        if (on) {
+            cr->ForceLookAtOpponent = 1;
+        } else {
+            cr->ForceLookAtOpponent = 0;
         }
     }
-    cr->ForceLookAtOpponent = on ? 1 : 0;
     return 1;
 }
 
@@ -3358,10 +3361,11 @@ GAMEACT(RequestAnim) {
         expires = 5.0f;
         priority = -1.0f;
         force = 0;
-        if (nparams <= 0) {
+        if (0 >= nparams) {
             return 1;
         }
-        for (i = 0; i < nparams; i++) {
+        i = 0;
+        while (i < nparams) {
             // STRING: BIONICLE 0x5cc004
             c = NuStrIStr(params[i], "type=");
             if (c != NULL) {
@@ -3395,6 +3399,7 @@ GAMEACT(RequestAnim) {
             if (c != NULL) {
                 force = 1;
             }
+            i++;
         }
         if (anim != NULL && type != NULL) {
             if (force) {
@@ -3412,15 +3417,15 @@ GAMEACT(RequestAnim) {
         return 1;
     }
     if (!init) {
-        if (cr->CharInst->cur_state.state == processor->action_data2) {
-            if (cr->CharInst->cur_state.cycle_time <= 0.99f) {
-                return 0;
-            }
-        } else {
+        if (cr->CharInst->cur_state.state != processor->action_data2) {
             if (cr->CharInst->next_state.state == processor->action_data2) {
                 return 0;
             }
             if (cr->AnimQueue.Exists(processor->action_data2) != 0) {
+                return 0;
+            }
+        } else {
+            if (cr->CharInst->cur_state.cycle_time <= 0.99f) {
                 return 0;
             }
         }
