@@ -5,6 +5,18 @@ exact; `tools/permute.py` automates some of them.
 
 ## Floating point (x87)
 
+- **Source operand order doesn't set a commutative float add's operand order, or a dot
+  product's grouping.**
+  - In the inlined `GScnCalcBounds`, swapping all three centre adds left `ReadObjSet` and
+    `ReEvalLevelOfDetail` byte-identical.
+  - In `PCStencilPols`, all 8 operand orders of a 3-term dot product kept `(y + z) + x`. The
+    original's `(x + y) + z` loads x before the preceding call's `add esp`, so the grouping
+    follows where the first `fld` lands against the call cleanup.
+  - A chained `ltime = dtime = X` compiles like two statements. It doesn't reach the
+    original's `fst local; fstp member` (`NuGScnUpdate`).
+  - The engine's "reorder + at most 4 instructions" functions (2026-11-29, 14 tried, 0 raised)
+    were register roles, caching against reloading, and scheduling, with no source lead.
+
 - **In a min/max update, `if (!(max > d))` and `if (!(min < d))` compile to `je` and `test ah, 5;
   jnp`; `max <= d` and `min >= d` give `jp` and `test ah, 1; jne`.** The two forms differ only
   for NaN, and the original's flag test shows which one it used
