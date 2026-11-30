@@ -668,7 +668,7 @@ void LevelManager::ProcessNoRadarSplines() {
         if (NoRadarWindow->active) {
             NoRadarWindow->Activate(0);
         }
-    } else if (NoRadarSplinesWasInside && NoRadarSplinesPrevState != NoRadarWindow->active) {
+    } else if (NoRadarSplinesWasInside && (unsigned short)((unsigned short)NoRadarSplinesPrevState ^ NoRadarWindow->active)) {
         NoRadarWindow->Activate(NoRadarSplinesPrevState);
     }
     

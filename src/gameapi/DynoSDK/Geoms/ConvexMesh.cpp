@@ -150,10 +150,10 @@ void ConvexMesh::Initialise() {
         for (int i = 0; i < Polys[p].NumPoints; i++) {
             VuVec &V = Verts[Indeces[Polys[p].IndeciesIndex + i]];
             float d = Normals[p].x * V.x + V.y * Normals[p].y + V.z * Normals[p].z;
-            if (max <= d) {
+            if (!(max > d)) {
                 max = d;
             }
-            if (min >= d) {
+            if (!(min < d)) {
                 min = d;
             }
         }
