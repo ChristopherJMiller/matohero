@@ -264,6 +264,11 @@ tools/permbatch.py apply WS [WS...] [--dry-run]
   improvement. It keeps going while improving, up to `--max-minutes`. It skips functions at
   `--max-score` or above, and ones listed in earlier results unless their body has changed.
   Each result line is followed by `# ADDR stop=REASON variants=N ...`.
+  - **The body comparison needs the old batch's workspace.** Once that workspace is removed,
+    a copied results file can only skip by address, so every function is skipped. To
+    re-search functions changed since, list those whose current score differs from their
+    last result's before/best scores, and run without `--skip-searched` (batch 23,
+    2026-11-30: 52 functions, 15 gains).
 - **Reduced translation units.** Each variant is scored in a smaller copy of its file:
   - the other non-static, non-inline functions' bodies are stripped (except ones before the
     target that it calls);

@@ -161,11 +161,11 @@ static __forceinline VuVec SubRaised(const VuVec &a, const VuVec &b) {
 
 // FUNCTION: BIONICLE 0x419ed0
 void CreatureManager::ProcessNodeLOS() {
-    Creature *cr0;
+    VuVec dv;
     AISYS_s *aisys = ((GameAI *)DAT_0064dc80)->aisys;
+    Creature *cr0;
     LOSPATHNODE *node;
     VuVec dir;
-    VuVec dv;
     VuVec p;
     int num_checks = LOSChecksPerFrame;
 
@@ -177,7 +177,11 @@ void CreatureManager::ProcessNodeLOS() {
         if (m_LOSNode >= aisys->aipathsys->paths[m_LOSPath]->nnodes) {
             m_LOSNode = 0;
         }
-        cr0 = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+        if (DAT_00652cbc != NULL) {
+            cr0 = (Creature *)((char *)DAT_00652cbc + 0x10);
+        } else {
+            cr0 = NULL;
+        }
         if (num_checks != 0) {
             do {
                 node = &aisys->aipathsys->paths[m_LOSPath]->nodes[m_LOSNode];
@@ -186,7 +190,7 @@ void CreatureManager::ProcessNodeLOS() {
                     dv = SubRaised(p, cr0->GetPos());
                     VuVec v;
                     v = dv;
-                    float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
+                    float fMagSqr = dv.x * dv.x + (dv.y * dv.y + dv.z * dv.z);
                     if (fMagSqr < 10000.0f) {
                         float fMag;
                         VU_MAGNITUDE(v, fMag)
@@ -1511,11 +1515,7 @@ void CreatureManager::ProcessCreatureLOS() {
         m_LOSCreatures[0] = m_Creatures.head;
         m_LOSCreatures[1] = NULL;
     }
-    if (DAT_00652cbc != NULL) {
-        m_LOSCreatures[1] = (Creature *)((char *)DAT_00652cbc + 0x10);
-    } else {
-        m_LOSCreatures[1] = NULL;
-    }
+    m_LOSCreatures[1] = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
     if (num_checks != 0) {
         while (true) {
             cr0 = m_LOSCreatures[0];
@@ -1533,7 +1533,7 @@ void CreatureManager::ProcessCreatureLOS() {
                 VuVec v;
                 v = dv;
                 float fMagSqr = dv.y * dv.y + dv.z * dv.z + dv.x * dv.x;
-                if (fMagSqr < cr0_viewdistance * cr0_viewdistance && dv.y < cr0->cdata->MAX_VIEWHEIGHT && dv.y > cr0->cdata->MIN_VIEWHEIGHT) {
+                if (fMagSqr < cr0_viewdistance * cr0_viewdistance && dv.y < cr0->cdata->MAX_VIEWHEIGHT && cr0->cdata->MIN_VIEWHEIGHT < dv.y) {
                     cr0_inviewrange = 1;
                 } else {
                     cr0_inviewrange = 0;
@@ -1568,9 +1568,10 @@ void CreatureManager::ProcessCreatureLOS() {
                 }
             }
             m_LOSCreatures[0] = m_LOSCreatures[0]->next;
-            if (m_LOSCreatures[0] == NULL || 0 == num_checks) {
-                return;
+            if (!(m_LOSCreatures[0] == NULL || 0 == num_checks)) {
+                continue;
             }
+            return;
         }
     }
 }

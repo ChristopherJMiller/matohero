@@ -2450,19 +2450,19 @@ void FPSPlayer::Render(int Flags) {
                 ToyMtl = FaceMtl;
                 Override = 1;
                 break;
-            case 2:
-                FaceMtl = TheEffectsManager->EffectMtl[1];
-                ToyMtl = FaceMtl;
-                Override = 1;
-                break;
             case 3:
                 FaceMtl = TheEffectsManager->EffectMtl[0];
                 ToyMtl = FaceMtl;
                 Override = 1;
                 break;
+            case 2:
+                FaceMtl = TheEffectsManager->EffectMtl[1];
+                ToyMtl = FaceMtl;
+                Override = 1;
+                break;
             }
         }
-        if (TheDownloadManager != 0) {
+        if (0 != TheDownloadManager) {
             if (Override != 0) {
                 Rtl = &LocalRtl;
                 rtlResetEx(Rtl, 1);
@@ -2509,14 +2509,14 @@ void FPSPlayer::Render(int Flags) {
         D = *(VuVec *)((char *)this + 0x880);
         D.Normalise();
         D.x = D.x * 3.0f + P.x;
-        D.y = D.y * 3.0f + P.y;
         D.z = D.z * 3.0f + P.z;
+        D.y = D.y * 3.0f + P.y;
         DrawDebugSeg(&P, &D, NuRandInt(), 1, 2, 2500.0f);
     }
     if (Game.GenFlags[0x3a] != 0) {
         VuVec P;
-        VuVec Q;
         P = Pos;
+        VuVec Q;
         Q = Pos - *(VuVec *)((char *)this + 0x6d0) * 2.0f;
         DrawDebugSeg(&P, &Q, 0x80808080, 1, 2, 2500.0f);
     }

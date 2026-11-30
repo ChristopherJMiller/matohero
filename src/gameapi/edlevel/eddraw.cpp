@@ -126,6 +126,7 @@ void EdDrawCube(VuMtx &Mtx, float Radius, int Colour) {
 
 // FUNCTION: BIONICLE 0x502f40
 void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
+    VuVec P0;
     typedef void (*linefn)(float, float, float, float, float, float, int);
     int a;
     int b;
@@ -137,7 +138,6 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
     float y1;
     float CosXRot;
     float SinXRot;
-    VuVec P0;
     VuVec P1;
 
     a = 0;
@@ -164,8 +164,8 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
         y0 += pos.y;
         float py = pos.y;
         for (k = 0; k < 0x10000; k += 0x2000) {
-            CosXRot = NuTrigTable[(k + 0x4000 >> 1) & 0x7fff];
             SinXRot = NuTrigTable[(k >> 1) & 0x7fff];
+            CosXRot = NuTrigTable[(k + 0x4000 >> 1) & 0x7fff];
             P0.z = SinXRot * r0 + pos.z;
             P0.x = CosXRot * r0 + pos.x;
             P1.x = CosXRot * r1 + pos.x;

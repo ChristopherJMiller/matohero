@@ -3237,7 +3237,8 @@ GAMEACT(JumpToGoalPos) {
         v = np - TC_ROW(TERRCHAR(cr), 3);
         mag = VuVecLength(&v);
         if (mag > AIFloat_6009e8) {
-            float inv = 1.0f / mag;
+            float inv;
+            inv = 1.0f / mag;
             v.x *= inv;
             v.y *= inv;
             v.z *= inv;
@@ -3254,8 +3255,8 @@ GAMEACT(JumpToGoalPos) {
     if (cr->ContextMove != 0) {
         pre_jump = 0;
     } else {
-        cr->LastTouched = NULL;
         cr->CPad.aijump = 1;
+        cr->LastTouched = NULL;
     }
 draw:
     if (Game.GenFlags[12] != 0) {

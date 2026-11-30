@@ -1349,6 +1349,7 @@ static void VuMtxMul(NUMTX *a, NUMTX *b, NUMTX *out) {
  * as a cross and a cube. */
 // FUNCTION: BIONICLE 0x52fba0
 void EffectsEdDrawTimeline(void) {
+    int matching;
     _VUVEC pos;
     char text[128];
     int bgcol;
@@ -1356,7 +1357,6 @@ void EffectsEdDrawTimeline(void) {
     int linecol;
     int edgecol;
     int k;
-    int matching;
     int placement;
     int t;
     int col;
@@ -1537,10 +1537,10 @@ void EffectsEdDrawTimeline(void) {
                 col = type_col[editing_vfx->key[editing_key].type];
             }
             EdDrawCross(&pos, 0.5f, col);
-            if (tool_mode == 2) {
-                EdDrawCube(&mtx, 0.5f, rand);
-            } else {
+            if (2 != tool_mode) {
                 EdDrawCube(&mtx, 0.5f, type_col[editing_vfx->key[editing_key].type]);
+            } else {
+                EdDrawCube(&mtx, 0.5f, rand);
             }
         } else {
             EdDrawCube(&testmtx, 0.5f, 0x80808080);

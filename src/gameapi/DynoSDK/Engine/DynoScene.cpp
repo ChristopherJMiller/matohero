@@ -1386,17 +1386,18 @@ void DynoScene::SolveConstraints() {
  * that names the body's special, as a compound if there are several. */
 // FUNCTION: BIONICLE 0x599e50
 Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
+    int i;
     Geom *CompoundBuffer[20];
     int TransformIndex[20];
     int SpecialIndex = Set->Bodies[RigidIndex].specialIndex;
     int NumShapes = 0;
-    int i;
     for (i = 0; i < Set->NumGeoms; i++) {
         dynoGeom &G = Set->Geoms[i];
         if (G.specialIndex == SpecialIndex) {
-            VuVec Extents = VuVec(G.Extents);
-            TransformIndex[NumShapes] = G.TransformIndex;
             Geom *Shape;
+            VuVec Extents;
+            Extents = VuVec(G.Extents);
+            TransformIndex[NumShapes] = G.TransformIndex;
             switch (G.Type) {
             case 1: {
                 float SphereRadius = Extents.x;
@@ -1419,13 +1420,15 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
             NumShapes++;
         }
     }
-    for (i = 0; i < Set->NumMeshes; i++) {
+    i = 0;
+    while (i < Set->NumMeshes) {
         dynoConvexMesh &M = Set->MeshGeoms[i];
         if (M.specialIndex == SpecialIndex) {
             TransformIndex[NumShapes] = M.TransformIndex;
             CompoundBuffer[NumShapes] = (Geom *)new (0) ConvexMesh(M);
             NumShapes++;
         }
+        i++;
     }
     if (NumShapes == 1) {
         return CompoundBuffer[0];
@@ -1445,7 +1448,8 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
 void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
     RigidBody *Rigids[1000];
     if (Gscene) {
-        DynoSetData *Set = Gscene->DynoBlock2;
+        DynoSetData *Set;
+        Set = Gscene->DynoBlock2;
         if (Set && 9 <= Set->Version) {
             int i;
             for (i = 0; i < Set->NumBodies; i++) {
@@ -1478,14 +1482,15 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
                 }
             }
             for (i = 0; i < Set->NumConstraints; i++) {
+                VuVec JointAxis;
                 dynoConstraint &C = Set->Constraints[i];
                 VuVec JointPoint;
                 JointPoint.Set(C.pos[0], C.pos[1], -C.pos[2]);
-                VuVec JointAxis;
                 JointAxis.Set(C.axis[0], C.axis[1], -C.axis[2]);
-                RigidBody *BodyA = C.rigidBodyIdx[0] >= 0 ? Rigids[C.rigidBodyIdx[0]] : 0;
-                RigidBody *BodyB = C.rigidBodyIdx[1] >= 0 ? Rigids[C.rigidBodyIdx[1]] : 0;
                 Joint *MyJoint = 0;
+                RigidBody *BodyA = C.rigidBodyIdx[0] >= 0 ? Rigids[C.rigidBodyIdx[0]] : 0;
+                RigidBody *BodyB;
+                BodyB = C.rigidBodyIdx[1] >= 0 ? Rigids[C.rigidBodyIdx[1]] : 0;
                 switch (C.type) {
                 case 2:
                     if (BodyA) {

@@ -1745,11 +1745,13 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
     q += NumOriginalPoints - 1;
     Dest->SegMax = q;
     q += NumOriginalPoints - 1;
-    Dest->SegTan = q;
     Dest->EndFlags = (unsigned char *)(q + (NumOriginalPoints - 1));
+    Dest->SegTan = q;
     Dest->TwoD = NumMatchPoints == 0;
-    for (i = 0; i < NumOriginalPoints; i++) {
+    i = 0;
+    while (i < NumOriginalPoints) {
         GenSplineGetPoint(Holder->Data, Holder->Type, 1, i, &Dest->Points[i]);
+        i++;
     }
     Dest->Min = Dest->Points[0];
     Dest->Max = Dest->Points[0];
@@ -1760,14 +1762,17 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
     Dest->Min.x = Dest->Min.x - v111.x;
     Dest->Min.y = Dest->Min.y - v111.y;
     Dest->Min.z = Dest->Min.z - v111.z;
-    VuVec *Mx = &Dest->Max;
+    VuVec *Mx;
+    Mx = &Dest->Max;
     Mx->x = v121.x + Mx->x;
     Mx->y = v121.y + Mx->y;
     Mx->z = v121.z + Mx->z;
     NumSegments = Dest->NumPoints - 1;
-    for (i = 0; i < NumSegments; i++) {
-        VuVec *A = &Dest->Points[i];
-        VuVec *B = &Dest->Points[i + 1];
+    for (i = 0; NumSegments > i; i++) {
+        VuVec *A;
+        A = &Dest->Points[i];
+        VuVec *B;
+        B = &Dest->Points[i + 1];
         SegDir.x = B->x - A->x;
         SegDir.y = B->y - A->y;
         SegDir.z = B->z - A->z;
@@ -1796,7 +1801,7 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
         Dest->SegMax[i].y = v121.y + Dest->SegMax[i].y;
         Dest->SegMax[i].z = v121.z + Dest->SegMax[i].z;
     }
-    for (i = 0; i < NumSegments; i++) {
+    for (i = 0; NumSegments > i; i++) {
         Dest->EndFlags[i] = 0;
         if (i > 0) {
             Dest->EndFlags[i] |= (Dest->EndFlags[i - 1] >> 2) & 3;
@@ -1805,7 +1810,7 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
             fDot = (Dest->Points[i + 2].x - Dest->Points[i + 1].x) * Dest->SegTan[i].x + (Dest->Points[i + 2].y - Dest->Points[i + 1].y) * Dest->SegTan[i].y + (Dest->Points[i + 2].z - Dest->Points[i + 1].z) * Dest->SegTan[i].z;
             if (fDot <= 0.0f) {
                 Dest->EndFlags[i] |= 4;
-                fDot = Dest->SegTan[i].x * Dest->SegTan[i + 1].x + Dest->SegTan[i].y * Dest->SegTan[i + 1].y + Dest->SegTan[i].z * Dest->SegTan[i + 1].z;
+                fDot = Dest->SegTan[i].x * Dest->SegTan[i + 1].x + Dest->SegTan[i + 1].y * Dest->SegTan[i].y + Dest->SegTan[i].z * Dest->SegTan[i + 1].z;
                 if (fDot <= 0.0f) {
                     Dest->EndFlags[i] |= 8;
                 }

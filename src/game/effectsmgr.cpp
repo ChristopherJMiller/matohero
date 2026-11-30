@@ -112,24 +112,24 @@ static NAMEID EffectMtlNames[4] = {
 
 // FUNCTION: BIONICLE 0x42dc30
 void EffectsManager::InitEffectMtls() {
-    NUMTL **pMtl;
-    NUMTL **pLoop;
-    NAMEID *Obj;
-    NUHSPECIAL Special;
     int i;
+    NUMTL **pLoop;
+    NUHSPECIAL Special;
 
+    NUMTL **pMtl;
     pMtl = EffectMtl;
     for (i = 0; i < 10; i++) {
         EffectMtl[i] = NULL;
     }
+    NAMEID *Obj;
     for (Obj = EffectMtlNames; Obj->Name != NULL; Obj++) {
-        if (NuSpecialFind(GeneralScene, &Special, Obj->Name, 0) != 0) {
-            EffectMtl[Obj->Id] = NuSpecialGetMtl(&Special, 0);
+        if (NuSpecialFind(GeneralScene, &Special, Obj->Name, 0) == 0) {
+            continue;
         }
+        EffectMtl[Obj->Id] = NuSpecialGetMtl(&Special, 0);
     }
 
-    NUMTL *mtl;
-    mtl = NuMtlCreate(1);
+    NUMTL *mtl = NuMtlCreate(1);
     mtl->diffuse.r = 2.0f;
     mtl->diffuse.g = 0.0f;
     mtl->diffuse.b = 0.0f;
@@ -240,7 +240,8 @@ void EffectsManager::InitEffectMtls() {
     EffectMtl[9] = mtl;
 
     pLoop = pMtl;
-    for (i = 10; i != 0; i--, pLoop++) {
+    i = 10;
+    while (0 != i) {
         mtl = *pLoop;
         if (mtl != NULL) {
             unsigned int f = mtl->shader_flags | 0x28020;
@@ -249,9 +250,9 @@ void EffectsManager::InitEffectMtls() {
             shaders[0] = f;
             shaders[4] = f & 0xffffffdf;
             shaders[1] = shaders[4] | 0x400000;
-            shaders[5] = shaders[4] & 0xfffd7fff;
             shaders[7] = f | 0x600;
             shaders[3] = shaders[1] & 0xffffc7ff;
+            shaders[5] = shaders[4] & 0xfffd7fff;
             shaders[11] = f & 0xffffcfff | 0x428f29;
             shaders[2] = f & 0xffffc7ff;
             shaders[8] = shaders[4] | 0x600;
@@ -260,6 +261,7 @@ void EffectsManager::InitEffectMtls() {
             shaders[10] = 0x901;
             ((void (*)(NUMTL *, unsigned int *, int))NuMtlCreateVariants)(mtl, shaders, 12);
         }
+        i--, pLoop++;
     }
 }
 

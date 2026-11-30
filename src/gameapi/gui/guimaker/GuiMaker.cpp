@@ -3571,125 +3571,123 @@ void GUIText::Draw() {
     txt = wtext;
     mh = owner->h;
     s = owner->style[owner->state];
-    if (!(txt != NULL && s != NULL && s->font != NULL && s->font->qfnt != NULL)) {
-        return;
-    }
-    if (DoPreScanForCode) {
-        r = theGuiMaker->PreScanStringW(txt, code, gui_prescan_buf_6a7eb0);
-        if (r >= 0) {
-            theGuiMaker->PreScanCallback((int)owner, r, (int)code, (int)gui_prescan_buf_6a7eb0);
-            txt = gui_prescan_buf_6a7eb0;
+    if (txt != NULL && s != NULL && s->font != NULL && s->font->qfnt != NULL) {
+        if (DoPreScanForCode) {
+            r = theGuiMaker->PreScanStringW(txt, code, gui_prescan_buf_6a7eb0);
+            if (r >= 0) {
+                theGuiMaker->PreScanCallback((int)owner, r, (int)code, (int)gui_prescan_buf_6a7eb0);
+                txt = gui_prescan_buf_6a7eb0;
+            }
         }
-    }
-    NuQFntPushPrintMode(3);
-    NuQFntSet((NUQFNT *)s->font->qfnt);
-    theGuiMaker->SetFontScale(s, s->fontScale[0], s->fontScale[1]);
-    fh = NuQFntHeight((NUQFNT *)s->font->qfnt);
-    fb = NuQFntBaseline((NUQFNT *)s->font->qfnt);
-    colour = s->fontColour;
-    gm = theGuiMaker;
-    k = gm->PhysToVirtualRatioHeight * 16.0f;
-    lineH = k * fh;
-    alpha = (unsigned char)((int)colour >> 24);
-    baseline = k * fb;
-    n = 0;
-    for (p = txt; *p != 0; p++) {
-        if (!(p[0] == 0x5c && p[1] == 0x6e)) {
-            continue;
+        NuQFntPushPrintMode(3);
+        NuQFntSet((NUQFNT *)s->font->qfnt);
+        theGuiMaker->SetFontScale(s, s->fontScale[0], s->fontScale[1]);
+        fh = NuQFntHeight((NUQFNT *)s->font->qfnt);
+        fb = NuQFntBaseline((NUQFNT *)s->font->qfnt);
+        colour = s->fontColour;
+        gm = theGuiMaker;
+        k = gm->PhysToVirtualRatioHeight * 16.0f;
+        lineH = k * fh;
+        baseline = fb * k;
+        alpha = (unsigned char)((int)colour >> 24);
+        n = 0;
+        for (p = txt; *p != 0; p++) {
+            if (!(p[0] == 0x5c && p[1] == 0x6e)) {
+                continue;
+            }
+            n++;
         }
-        n++;
-    }
-    lineStep = fh * gm->virtualDisplay.h * 0.5f;
-    lines = n + 1;
-    float total = (float)n * lineStep * 0.5f;
-    cur = txt;
-    if (lines != 0) {
-        do {
-            end = NULL;
-            p = cur;
-            while (*p != 0) {
-                if (p[0] == 0x5c && p[1] == 0x6e) {
-                    *p = 0;
-                    end = p;
+        lineStep = fh * gm->virtualDisplay.h * 0.5f;
+        lines = n + 1;
+        float total = (float)n * lineStep * 0.5f;
+        cur = txt;
+        if (lines != 0) {
+            do {
+                end = NULL;
+                p = cur;
+                while (*p != 0) {
+                    if (p[0] == 0x5c && p[1] == 0x6e) {
+                        *p = 0;
+                        end = p;
+                        break;
+                    }
+                    p++;
+                }
+                switch (this->alignment) {
+                case 3:
+                    origin = 0;
+                    x = margin_x;
+                    mw = mw - (margin_x + margin_x);
+                    break;
+                case 4:
+                    origin = 1;
+                    x = owner->w - margin_x;
+                    mw = mw - (margin_x + margin_x);
+                    break;
+                default:
+                    origin = 2;
+                    x = owner->w * 0.5f;
+                    mw = mw - (margin_x + margin_x);
+                    break;
+                case 5:
+                    origin = 0;
+                    x = margin_x;
+                    mw = mw + mw;
+                    margin_x = margin_x - 1.0f;
+                    if (margin_x < -owner->w) {
+                        margin_x = owner->w;
+                    }
                     break;
                 }
-                p++;
-            }
-            switch (this->alignment) {
-            case 3:
-                origin = 0;
-                x = margin_x;
-                mw = mw - (margin_x + margin_x);
-                break;
-            case 4:
-                origin = 1;
-                x = owner->w - margin_x;
-                mw = mw - (margin_x + margin_x);
-                break;
-            case 5:
-                origin = 0;
-                x = margin_x;
-                mw = mw + mw;
-                margin_x = margin_x - 1.0f;
-                if (margin_x < -owner->w) {
-                    margin_x = owner->w;
+                switch (this->valignment) {
+                case 0:
+                    y = (lineH - baseline) * 0.5f;
+                    y = y + margin_y;
+                    mh -= margin_y + margin_y;
+                    break;
+                case 2:
+                    y = ((owner->h - margin_y) - baseline) - (lineH - baseline) * 0.5f;
+                    mh -= margin_y + margin_y;
+                    break;
+                case 5:
+                    y = margin_y;
+                    if (margin_y < 0.0f) {
+                        k = lineH + margin_y;
+                        alpha = (unsigned char)(int)(k * (float)alpha / lineH);
+                        colour = (alpha << 24) | (colour & 0xffffff);
+                    } else if (owner->h - lineH < margin_y) {
+                        k = owner->h - margin_y;
+                        alpha = (unsigned char)(int)(k * (float)alpha / lineH);
+                        colour = (alpha << 24) | (colour & 0xffffff);
+                    }
+                    margin_y = margin_y - 0.5f;
+                    if (margin_y < -lineH) {
+                        margin_y = owner->h;
+                    }
+                    break;
+                default:
+                    y = ((owner->h - baseline) - (lineH - baseline)) * 0.5f;
+                    y = total + y;
+                    y = y + margin_y;
+                    mh -= margin_y + margin_y;
+                    break;
                 }
-                break;
-            default:
-                origin = 2;
-                x = owner->w * 0.5f;
-                mw = mw - (margin_x + margin_x);
-                break;
-            }
-            switch (this->valignment) {
-            case 0:
-                y = (lineH - baseline) * 0.5f;
-                y = y + margin_y;
-                mh -= margin_y + margin_y;
-                break;
-            case 2:
-                y = ((owner->h - margin_y) - baseline) - (lineH - baseline) * 0.5f;
-                mh -= margin_y + margin_y;
-                break;
-            case 5:
-                y = margin_y;
-                if (margin_y < 0.0f) {
-                    k = lineH + margin_y;
-                    alpha = (unsigned char)(int)(k * (float)alpha / lineH);
-                    colour = (alpha << 24) | (colour & 0xffffff);
-                } else if (owner->h - lineH < margin_y) {
-                    k = owner->h - margin_y;
-                    alpha = (unsigned char)(int)(k * (float)alpha / lineH);
-                    colour = (alpha << 24) | (colour & 0xffffff);
+                total = total - lineStep;
+                top = theGuiMaker->GetTopmostParentInline(owner);
+                if (1 == owner->state) {
+                    theGuiMaker->DrawText(x, y, origin, colour, cur, s, mw, mh, &top->textPixelsWide);
+                } else {
+                    theGuiMaker->DrawText(x, y, origin, colour, cur, s, mw, mh, NULL);
                 }
-                margin_y = margin_y - 0.5f;
-                if (margin_y < -lineH) {
-                    margin_y = owner->h;
+                lines--;
+                if (end != NULL) {
+                    *end = 0x5c;
+                    cur = end + 2;
                 }
-                break;
-            default:
-                y = ((owner->h - baseline) - (lineH - baseline)) * 0.5f;
-                y = total + y;
-                y = y + margin_y;
-                mh = mh - (margin_y + margin_y);
-                break;
-            }
-            total = total - lineStep;
-            top = theGuiMaker->GetTopmostParentInline(owner);
-            if (owner->state == 1) {
-                theGuiMaker->DrawText(x, y, origin, colour, cur, s, mw, mh, &top->textPixelsWide);
-            } else {
-                theGuiMaker->DrawText(x, y, origin, colour, cur, s, mw, mh, NULL);
-            }
-            lines--;
-            if (end != NULL) {
-                *end = 0x5c;
-                cur = end + 2;
-            }
-        } while (lines != 0);
+            } while (lines != 0);
+        }
+        NuQFntPopPrintMode();
     }
-    NuQFntPopPrintMode();
-    
 }
 
 /* Draws a textured, optionally rotated box (angle about (x + px, y + py), in degrees) in

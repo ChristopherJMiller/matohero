@@ -777,7 +777,6 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
 // FUNCTION: BIONICLE 0x4aaa70
 int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDir, float MoveMag, int SlideFlags) {
     RayResult Result;
-    VuVec TempPos;
     VuVec TempDir;
     float ToFi;
     float RemainingToMoveDist;
@@ -793,7 +792,7 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
 
     RemainingToMoveDist = MoveMag;
     TempDir = *MoveDir;
-    TempPos = *Pos;
+    VuVec TempPos = *Pos;
     Depth = 3;
     Exit = 0;
     NewHitFlags = 0;
@@ -801,8 +800,8 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
         return DebugSimpleTerrCast(Pos, FinalMove, MoveDir, MoveMag, SlideFlags);
     }
     FloorNormal = Upwards;
-    TerrainType = 0;
     TFlag = 0;
+    TerrainType = 0;
     while (1) {
         ToFi = RemainingToMoveDist;
         C = SceneMgr->SphereCast(TempPos, TempDir, Radius, ScaleY, ToFi, &Result);
@@ -832,7 +831,7 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
             if (!Result.Embedded) {
                 NewHitFlags |= 1;
                 Steep = Result.HitNormal.x * Upwards.x + Result.HitNormal.y * Upwards.y + Result.HitNormal.z * Upwards.z < SteepDot;
-                if (TFlag == 0) {
+                if (0 == TFlag) {
                     FloorNormal = Result.HitNormal;
                     TFlag = !Steep + 1;
                 }

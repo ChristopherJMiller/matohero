@@ -3313,9 +3313,11 @@ void Creature::SetTargetFlyingHeightAboveGround(float Height) {
 
 // FUNCTION: BIONICLE 0x40de20
 void Creature::NewDefaultMove() {
+    float px;
+    int AnimLocked;
+    VuVec LocalFaceDir;
     VuMtx NewMtx;
     VuVec LocalMoveDir;
-    VuVec LocalFaceDir;
     VuVec up;
     VuVec LocalVel;
     VuVec Target2;
@@ -3323,24 +3325,20 @@ void Creature::NewDefaultMove() {
     float Speed;
     float Turn;
     float FrictionX;
-    float FrictionZ;
     float x;
-    int AnimLocked;
-    int LocalAng;
     short DeltaY;
     short ang;
     float dh;
-    float rate;
     VuVec *grav;
+    float rate;
     float vx;
-    float vy;
     float vz;
-    float px;
+    float vy;
     float py;
     float pz;
 
-    AnimLocked = 0;
     Speed = 0.0f;
+    AnimLocked = 0;
     DeltaY = 0;
     Up0.Set(0.0f, 1.0f, 0.0f);
     if (Flying != 0) {
@@ -3349,11 +3347,7 @@ void Creature::NewDefaultMove() {
         }
     } else if (CPad.speed >= 0.65f) {
         Speed = cdata->RUNSPEED;
-    } else if (CPad.speed >= 0.05f) {
-        Speed = cdata->WALKSPEED;
-    } else {
-        Speed = 0.0f;
-    }
+    } else Speed = CPad.speed >= 0.05f ? cdata->WALKSPEED : 0.0f;
     if (ai_x1bf == 2) {
         Speed = cdata->CHARGESPEED;
     }
@@ -3363,12 +3357,13 @@ void Creature::NewDefaultMove() {
     } else if (Speed > 0.0f) {
         Speed = (float)m_id * 0.0078125f + Speed;
     }
-    if (JumpFlag != 0) {
+    if (0 != JumpFlag) {
         TERRCHAR(this).ShouldBeOnGround = 0;
         TERRCHAR(this).OnGround = 0;
     }
     NuVecInvMtxRotate((NUVEC *)&LocalMoveDir, (NUVEC *)&CPad.movedir, (NUMTX *)&TERRCHAR(this).Mtx);
     NuVecInvMtxRotate((NUVEC *)&LocalFaceDir, (NUVEC *)&CPad.facedir, (NUMTX *)&TERRCHAR(this).Mtx);
+    int LocalAng;
     LocalAng = NuAtan2D(-LocalFaceDir.x, -LocalFaceDir.z);
     if ((AnimLocked == 0 || Flying != 0 || AllowedToTurnWhilstAnimLocked != 0) && (CPad.speed > 0.0f || ai_facepos != NULL)) {
         ang = (short)LocalAng;
@@ -3455,7 +3450,7 @@ void Creature::NewDefaultMove() {
         }
         NewSeekHalfLife(&TERRCHAR(this).Velocity.y, dh, rate);
     }
-    if (Flying == 0 || ApiDead != 0) {
+    if (0 == Flying || ApiDead != 0) {
         if (TERRCHAR(this).CanWalkOnWalls != 0 && ContextMove == 0) {
             grav = (VuVec *)&TERRCHAR(this).Upwards;
         } else {
@@ -3463,12 +3458,13 @@ void Creature::NewDefaultMove() {
         }
         VuVecScaleAccum(&TERRCHAR(this).Velocity, grav, FRAMETIME * AIGravityAccel);
     }
+    float FrictionZ;
     if (Flying != 0 || (JumpFlag == 0 && TERRCHAR(this).OnGround != 0)) {
         NuVecInvMtxRotate((NUVEC *)&LocalVel, (NUVEC *)&TERRCHAR(this).Velocity, (NUMTX *)&TERRCHAR(this).Mtx);
-        FrictionX = FRICTIONX * FRAMETIME;
+        FrictionX = FRAMETIME * FRICTIONX;
         FrictionZ = FRICTIONZ * FRAMETIME;
         if (Flying != 0) {
-            FrictionX = FrictionX * FRICTION_FLYING_SCALE;
+            FrictionX *= FRICTION_FLYING_SCALE;
             FrictionZ = FRICTION_FLYING_SCALE * FrictionZ;
         }
         if (LocalVel.x > FrictionX) {
@@ -3486,12 +3482,12 @@ void Creature::NewDefaultMove() {
             LocalVel.z = 0.0f;
         }
         Target2.x = LocalMoveDir.x * Speed;
+        Target2.z = Speed * LocalMoveDir.z;
         Target2.y = LocalMoveDir.y * Speed;
-        Target2.z = LocalMoveDir.z * Speed;
         NewSeekHalfLife(&LocalVel, &Target2, Flying != 0 ? CALCPOW_0_5f : CALCPOW_0_1f);
-        TERRCHAR(this).Velocity.z = NewMtx.m[1][2] * LocalVel.y + NewMtx.m[0][2] * LocalVel.x + NewMtx.m[2][2] * LocalVel.z;
-        TERRCHAR(this).Velocity.x = NewMtx.m[1][0] * LocalVel.y + NewMtx.m[0][0] * LocalVel.x + NewMtx.m[2][0] * LocalVel.z;
-        TERRCHAR(this).Velocity.y = NewMtx.m[1][1] * LocalVel.y + NewMtx.m[0][1] * LocalVel.x + NewMtx.m[2][1] * LocalVel.z;
+        TERRCHAR(this).Velocity.z = NewMtx.m[1][2] * LocalVel.y + (NewMtx.m[0][2] * LocalVel.x + NewMtx.m[2][2] * LocalVel.z);
+        TERRCHAR(this).Velocity.x = NewMtx.m[1][0] * LocalVel.y + (NewMtx.m[0][0] * LocalVel.x + NewMtx.m[2][0] * LocalVel.z);
+        TERRCHAR(this).Velocity.y = NewMtx.m[1][1] * LocalVel.y + (NewMtx.m[0][1] * LocalVel.x + NewMtx.m[2][1] * LocalVel.z);
     }
     if (FallSpeedCap > 0.0f && TERRCHAR(this).Velocity.y < -FallSpeedCap) {
         TERRCHAR(this).Velocity.y = -FallSpeedCap;
@@ -3502,14 +3498,14 @@ void Creature::NewDefaultMove() {
     pz = FRAMETIME * TERRCHAR(this).Velocity.z;
     px = FRAMETIME * TERRCHAR(this).Velocity.x + RootMove.x;
     py = FRAMETIME * TERRCHAR(this).Velocity.y + RootMove.y;
+    py += PushVel.y;
     pz = pz + RootMove.z + PushVel.z;
-    px = px + PushVel.x;
-    py = py + PushVel.y;
     RootMove.x = 0.0f;
+    px = px + PushVel.x;
     RootMove.y = 0.0f;
     RootMove.z = 0.0f;
-    RootMove.w = 1.0f;
     PushVel.x = 0.0f;
+    RootMove.w = 1.0f;
     PushVel.y = 0.0f;
     PushVel.z = 0.0f;
     PushVel.w = 1.0f;
@@ -3522,9 +3518,11 @@ void Creature::NewDefaultMove() {
     if (cdata->TARGETHEIGHT != 0.0f) {
         MTXPOS(TargetMtx).y = cdata->TARGETHEIGHT + MTXPOS(TargetMtx).y;
     }
-    if (JumpFlag != 0 && JumpTime < Game.LevelTime && TERRCHAR(this).OnGround != 0 && Up0.x * TERRCHAR(this).Upwards.x + Up0.y * TERRCHAR(this).Upwards.y + Up0.z * TERRCHAR(this).Upwards.z > 0.9f) {
-        JumpFlag = 0;
+    if (!(JumpFlag != 0 && JumpTime < Game.LevelTime && TERRCHAR(this).OnGround != 0 && Up0.x * TERRCHAR(this).Upwards.x + Up0.y * TERRCHAR(this).Upwards.y + Up0.z * TERRCHAR(this).Upwards.z > 0.9f)) {
+        return;
     }
+    JumpFlag = 0;
+    
 }
 
 // FUNCTION: BIONICLE 0x40e820
