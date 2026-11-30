@@ -2420,6 +2420,16 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **A small member-array clear that comes out as `lea ecx; mov [ecx]`, or with the `rep stosd`
+  setup reordered, was a `for` loop in the original, not `memset`** (`Profile::NewGame`, 95.6%
+  to exact, 2026-11-30).
+- **`if (a && n > 0) { for (i = 0; i < n; ...) }` loads n early; drop the redundant `n > 0` when
+  the original's loop test is the only one.** A countdown `for (i = n; i > 0; i--)` after an
+  `n > 0` guard loses its test; `i >= 1` keeps `cmp i, 1`; choose by the original's test
+  (`Action_CreateSplineCreatures`, 95.9% to 97.5%).
+- **Not used: `volatile` on a local to stop constant folding** (`toyMoveIdle` +1.9). It isn't
+  original source; rejected like the dummy-parameter constructor.
+
 - **When two arms both `return Closest` and MSVC hoists the load above the `jne`, merge the
   returns: `Ret = Closest; goto done; ... done: return Ret;`.** Brace the last block if it
   declares a local the goto would skip (`DynoScene::BionicleCast`, 97.9% to exact,
