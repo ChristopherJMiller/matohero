@@ -993,12 +993,13 @@ void WeaponResidentManager::ProcessEvenWhenPaused() {
                         PermWeap[i].CharInst = NULL;
                     }
                     if (PermWeap[i].CurrentAttrib != NULL) {
-                        if (SafeCharBaseCloseCharDef(PermWeap[i].CurrentAttrib->CharDef) != 0) {
+                        if (SafeCharBaseCloseCharDef(PermWeap[i].CurrentAttrib->CharDef) == 0) {
+                            Unload(i);
+                            PermWeap[i].CurrentAttrib = NULL;
+                        } else {
                             PermWeap[i].Blocked = 2;
                             continue;
                         }
-                        Unload(i);
-                        PermWeap[i].CurrentAttrib = NULL;
                     }
                     TheDownloadManager->BGPostRequest(1, 4, Level, i);
                 }

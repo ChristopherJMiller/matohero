@@ -3721,7 +3721,9 @@ void Creature::UpdateTerrChar() {
     *(VuVec *)&RenderMtx.m[0][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[1][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[2][0] *= cdata->SCALE;
-    *(VuVec *)&RenderMtx.m[3][0] += JitterVec;
+    RenderMtx.m[3][0] += JitterVec.x;
+    RenderMtx.m[3][1] = JitterVec.y + RenderMtx.m[3][1];
+    RenderMtx.m[3][2] = JitterVec.z + RenderMtx.m[3][2];
     RenderMtx.m[0][3] = 0.0f;
     RenderMtx.m[1][3] = 0.0f;
     RenderMtx.m[2][3] = 0.0f;
@@ -3738,10 +3740,10 @@ void Creature::UpdateTerrChar() {
     if (cdata->YOFFSET != 0.0f) {
         RenderMtx.m[3][1] = cdata->SCALE * cdata->YOFFSET + RenderMtx.m[3][1];
     }
-    if (CPad.speed <= 0.0f || 0.25f <= (TERRCHAR(this).TargetMove.z * TERRCHAR(this).TargetMove.z + TERRCHAR(this).TargetMove.y * TERRCHAR(this).TargetMove.y + TERRCHAR(this).TargetMove.x * TERRCHAR(this).TargetMove.x) / FRAMETIME) {
-        StuckTime = 0.0f;
-    } else {
+    if (CPad.speed > 0.0f && (TERRCHAR(this).TargetMove.z * TERRCHAR(this).TargetMove.z + TERRCHAR(this).TargetMove.y * TERRCHAR(this).TargetMove.y + TERRCHAR(this).TargetMove.x * TERRCHAR(this).TargetMove.x) / FRAMETIME < 0.25f) {
         StuckTime = FRAMETIME + StuckTime;
+    } else {
+        StuckTime = 0.0f;
     }
     if (DAT_0063fd38 > 0.0f) {
         StuckTime = DAT_0063fd38;
