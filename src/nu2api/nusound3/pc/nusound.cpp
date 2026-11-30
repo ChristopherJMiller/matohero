@@ -350,7 +350,8 @@ void SoundVoiceManagerPC::UnloadSample(int index) {
 void SoundVoiceManagerPC::Init(int unused, char option5_value, char option6_value) {
     option5 = option5_value;
     option6 = option6_value;
-    if (FAILED(DirectSoundCreate8(NULL, &factory, NULL))) {
+    HRESULT hr = DirectSoundCreate8(NULL, &factory, NULL);
+    if (hr < 0) {
         return;
     }
     factory->SetCooperativeLevel(pc_hwnd, DSSCL_PRIORITY);
@@ -382,8 +383,8 @@ void SoundVoiceManagerPC::Init(int unused, char option5_value, char option6_valu
         PCSoundCommitTarget->CommitDeferredSettings();
     }
     memset(voices, 0, sizeof(voices));
-    NuSound3StereoStreams[0] = new SoundQueue(factory, 6);
-    NuSound3StereoStreams[1] = new SoundQueue(factory, 6);
+    NuSound3StereoStreams[0] = new SoundQueue(SoundVoiceManager.factory, 6);
+    NuSound3StereoStreams[1] = new SoundQueue(SoundVoiceManager.factory, 6);
 }
 
 /* Stores a sample's file name (lower case, without the _l suffix, with the extension). */

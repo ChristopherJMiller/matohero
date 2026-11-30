@@ -289,14 +289,13 @@ void DynoScene::RemoveBody(RigidBody *B) {
 Geom *DynoScene::OldRayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsigned short GroupMask) {
     DynoRay TempRay;
     RayResult TempResult;
-    VuVec Min, Max;
     Geom *Closest;
 
-    Result.Tofi = TempResult.Tofi = Ray.Length;
+    TempResult.Tofi = Result.Tofi = Ray.Length;
     memcpy(&TempRay, &Ray, sizeof(DynoRay));
-    Min = Ray.Origin;
-    Max = Ray.Origin;
     Closest = 0;
+    VuVec Min = Ray.Origin;
+    VuVec Max = Ray.Origin;
     if (Ray.Normal.x > 0.0f) {
         Max.x += Ray.Normal.x * Ray.Length;
     } else {
@@ -325,18 +324,22 @@ Geom *DynoScene::OldRayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, uns
             }
         }
     }
+    Geom *Ret;
 #define TERRAIN ((Geom *)TerrainGeom)
     if (TERRAIN && (TERRAIN->GroupMask & GroupMask)) {
         if (TERRAIN->RayCast(TempRay, TempResult, Flags) && TempResult.Tofi < TempRay.Length) {
             TempRay.Length = TempResult.Tofi;
             Result = TempResult;
-            Closest = TERRAIN;
+            Ret = TERRAIN;
+            goto done;
         }
     }
+    Ret = Closest;
+done:
     VuVec *N = &Result.HitNormal;
     NuVecNorm((NUVEC *)N, (NUVEC *)N);
     N->w = 1.0f;
-    return Closest;
+    return Ret;
 }
 
 // FUNCTION: BIONICLE 0x598ef0
