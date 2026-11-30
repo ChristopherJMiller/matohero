@@ -156,6 +156,7 @@ typedef struct nughgbufpc_s {
 void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end) {
     int *hdr;
     NUGHGTEXPC *tex;
+    NUGHGTEXPC *tex0;
     char *data;
     int i;
     int j;
@@ -163,6 +164,7 @@ void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR en
 
     hdr = pptr->s32;
     tex = (NUGHGTEXPC *)((char *)hdr + hdr[2]);
+    tex0 = tex;
     data = (char *)hdr + hdr[3];
     hgobj->tids = NULL;
     hgobj->numtid = 0;
@@ -195,7 +197,7 @@ void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR en
         if (i < hdr[0]) {
             PCFrameLock();
             hgobj->d3d_textures[i] = NULL;
-            tex = &tex[0];
+            tex = &tex0[i];
             if (tex->id < 0) {
                 tex->id = -tex->id;
                 d3dCreateCubeTextureFromMemory(data + tex->offset, hdr[4] - tex->offset, &hgobj->d3d_textures[i]);

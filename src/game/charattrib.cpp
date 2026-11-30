@@ -756,46 +756,44 @@ void fnCharAttribWeaponHot(NUFPAR *fp) {
 // FUNCTION: BIONICLE 0x404ca0
 void fnCharAttribWeaponFireDelay(NUFPAR *fp) {
     int CurrentWeaponIndx;
-    float ValB;
-    float val;
+    float vals[2];
 
     if (CurrentChar != NULL) {
         CurrentWeaponIndx = NuFParGetInt(fp);
-        val = 0.0f;
+        vals[1] = 0.0f;
         NuFParGetWord(fp);
         if (*fp->wbuff != '\0') {
-            val = NuAToF(fp->wbuff);
+            vals[1] = NuAToF(fp->wbuff);
         }
-        ValB = 0.0f;
+        vals[0] = 0.0f;
         NuFParGetWord(fp);
         if (*fp->wbuff != '\0') {
-            ValB = NuAToF(fp->wbuff);
+            vals[0] = NuAToF(fp->wbuff);
         }
-        CHARWEAP(CurrentWeaponIndx).NewFireDelay[1] = ValB == 0.0f ? val : ValB;
-        CHARWEAP(CurrentWeaponIndx).NewFireDelay[0] = val;
+        CHARWEAP(CurrentWeaponIndx).NewFireDelay[1] = vals[0] == 0.0f ? vals[1] : vals[0];
+        CHARWEAP(CurrentWeaponIndx).NewFireDelay[0] = vals[1];
     }
 }
 
 // FUNCTION: BIONICLE 0x404d60
 void fnCharAttribWeaponHeat(NUFPAR *fp) {
     int CurrentWeaponIndx;
-    float ValB;
-    float val;
+    float vals[2];
 
     if (CurrentChar != NULL) {
         CurrentWeaponIndx = NuFParGetInt(fp);
-        val = 0.0f;
+        vals[1] = 0.0f;
         NuFParGetWord(fp);
         if (*fp->wbuff != '\0') {
-            val = NuAToF(fp->wbuff);
+            vals[1] = NuAToF(fp->wbuff);
         }
-        ValB = 0.0f;
+        vals[0] = 0.0f;
         NuFParGetWord(fp);
         if (*fp->wbuff != '\0') {
-            ValB = NuAToF(fp->wbuff);
+            vals[0] = NuAToF(fp->wbuff);
         }
-        CHARWEAP(CurrentWeaponIndx).NewHeat[1] = ValB == 0.0f ? val : ValB;
-        CHARWEAP(CurrentWeaponIndx).NewHeat[0] = val;
+        CHARWEAP(CurrentWeaponIndx).NewHeat[1] = vals[0] == 0.0f ? vals[1] : vals[0];
+        CHARWEAP(CurrentWeaponIndx).NewHeat[0] = vals[1];
     }
 }
 

@@ -5656,6 +5656,7 @@ void GUI_GetNumHelpLines(GUIWindow *caller, void *destination, int param) {
  * changed: keys the keyboard can't rebind are greyed out, a taken one is shown as such. */
 // FUNCTION: BIONICLE 0x4602a0
 void GUI_GetKeyName(GUIWindow *caller, void *destination, int param) {
+    int pad;
     int key;
     int ctrl;
 
@@ -5685,7 +5686,8 @@ void GUI_GetKeyName(GUIWindow *caller, void *destination, int param) {
         if (caller->parent != NULL) {
             caller->SetState(caller->parent->state);
         }
-        NuUTF8ToUnicode(*(NUWCHAR **)destination, (NUWCHAR8 *)PcInput_GetCtrlInputString(PcInput_GetPadPort(0), ctrl, 1));
+        pad = PcInput_GetPadPort(0);
+        NuUTF8ToUnicode(*(NUWCHAR **)destination, (NUWCHAR8 *)PcInput_GetCtrlInputString(pad, ctrl, 1));
     }
 }
 
