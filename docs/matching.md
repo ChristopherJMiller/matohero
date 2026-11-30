@@ -2405,6 +2405,19 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **A search loop `while (w) { if (w == f) break; w = w->parent; } if (!w) return;` adds a
+  test/je after the loop.** Write the found case as `goto found;` and let the loop fall out
+  into `return;`: the not-found exit then goes straight to the epilogue as in the original.
+  With a null check before the loop, use `do { ... } while (w != NULL);`
+  (`GUIList::Update` 94.3% to exact, `GUIButton::Update` 96.9% to 99.6%, 2026-11-29).
+- **The same call in both arms of an if/else, with its argument hoisted into a local
+  (`NuQFntSet(); cc = X;` in each arm, then `NuQFntSetColour(cc)`), makes MSVC clean up the
+  stack after each arm's first call.** Calling `NuQFntSetColour(..., X)` in each arm defers one
+  `add esp` and tail-merges as the original does (`eduicbRenderTextPick`, 94.8% to 98.3%).
+- **`x*c*t + x` gets factored into `(c*t + 1)*x` (`fadd 1.0; fmul`); `x - x*c*t` likewise.** A
+  temp for the first product (`a = x*c; x = a*t + x;`) keeps the original's order
+  (`Camera::UpdatePlayerCamera`, 86.2% to 88.3%).
+
 - **A call argument `s->bit ? A : B` that ours computes into a spilled temp before the earlier
   pushes, where the original tests the bit between pushes:** write
   `if (s->bit) f(..., A, ...); else f(..., B, ...);` (`eduicbRenderTextPick`, 83.7% to 94.8%).
