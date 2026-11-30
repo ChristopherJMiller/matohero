@@ -3406,6 +3406,11 @@ exact; `tools/permute.py` automates some of them.
 
 ## reccmp limits
 
+- **An inline's out-of-line copy at an unmarked address (`call <OFFSETnn>`) isn't a source
+  difference if its code equals our callee's.** `tools/offsetmatch.py` R8 bounds it by
+  decoding and compares it. A `// FUNCTION:` marker on the header inline doesn't work: reccmp
+  reports "debug data out of sync", because the inline's lines map to many addresses.
+
 - **reccmp reads the original over *our* function's length** (confirmed 2026-11-29 by an audit,
   disassembling the originals). When ours is shorter, the original's tail is cut off and our
   closing `pop`/`ret` show as ours-only. 213 uncounted functions show it. Read a lone trailing

@@ -79,15 +79,14 @@ the method mix, not tool speed:
   - R7 (`pop ecx; ret` against `add esp, 4; ret`, 3 functions).
 - **Stopped:** searching 93%+, second search passes, hand polish of 95-98% reorder-only
   functions, judging held variants one at a time, and long roadmap rewrites every tick.
-- **Counting follow-up (R8 candidate, 2026-11-29):** count a call as equal when the original's
-  target is an unannotated out-of-line copy of an inline, and its code is byte-identical
-  (relocations normalised) to the function our call reaches.
-  - Example: `GUIButton::Update` (99.6%) calls `Press` at 0x4b5210 in the original, its
-    out-of-line copy of `GUIInput::Press` (the inline budget ran out).
-  - A `// FUNCTION:` marker on the header inline doesn't work: reccmp reports "debug data
-    out of sync", because the inline's lines map to many addresses.
-  - `tools/offsetmatch.py`'s `FoldedCallees` does this already for ICF folds; extend it to
-    unannotated targets, and measure how many functions it covers.
+- **R8 done (2026-11-29):** `tools/offsetmatch.py` counts a differing call whose original
+  target is an unmarked function with the same code as the callee ours reaches.
+  - The target's extent is decoded: direct branches inside only, ending at a `ret`, at most
+    0x400 bytes.
+  - The two callees are compared with the existing `FoldedCallees.equal`. Inside such a
+    callee, a `__real@` constant-pool read with equal bytes, both in `.rdata`, is accepted.
+  - Today it covers `GUIButton::Update` (+1 function, +776 bytes; its `Press` copy at
+    0x4b5210). No other function has an unsized call target.
 
 **Next up (reset 2026-11-28, after an independent audit).** The loop works this list top to
 bottom; each entry is one or more single-unit iterations. State: 5849/6819 functions (85.8%),
