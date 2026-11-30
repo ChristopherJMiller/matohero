@@ -2393,6 +2393,18 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **Drop an empty-range guard that the loop and its follow-up check already cover.**
+  `GetNextConnection` went from 84% to exact (2026-11-29) in three steps:
+  - `if (n == 0) return NULL;` before `for (i = 0; i < n; ...)` followed by
+    `if (nearest == FLT_MAX) return NULL;` costs an extra test/je pair; dropping the guard took
+    84% to 94.7%;
+  - `return NULL;` where the value is already NULL, written `goto done;`, jumps to the shared
+    far return as the original does (to 97.7%);
+  - two adjacent assignments swapped (`nearest = dist; nearestix = ...;`) gave the last
+    load order.
+  `tools/explain.py`'s ours-only `test`/`je` pointed at the guard.
+- **Don't hoist `NuFabs` calls into float locals** (`DebrisDrawCalculateClipBoxes`: 94% to 53%).
+
 - **Two one-bit fields of different widths compared as `movzx dx, dl; xor edx, ebx; test dx,
   dx`** is `(unsigned short)((unsigned short)a ^ b)`, the same result as `a != b` for 0/1 values
   (`LevelManager::ProcessNoRadarSplines`, 78.8% to exact, 2026-11-29).
