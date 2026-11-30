@@ -2952,6 +2952,11 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A 16-byte row copy through lea'd source and destination pointers is a `VuVecData` struct
+  copy (`*(VuVecData *)&a = *(VuVecData *)&b`).** A `VuVec` assignment inlines to direct
+  moves. Check each site: one of `PickupManager::Slot30`'s three copies wants the plain form
+  (83.5% to 91%, 2026-11-30).
+
 - **When the original reloads a member after a call that ours keeps in a register, drop the
   cached local and write every use as the member.** MSVC then keeps the value in a register
   until the first call and reloads it after, as the original does
