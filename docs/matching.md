@@ -2420,6 +2420,17 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **An if/else that stores into the same place in both arms was a ternary into a named local
+  plus one store after the join:** `Creature *first = P ? P + 0x10 : NULL; arr[0] = first;`.
+  The if/else form gets folded into `xor`, and `arr[0] = c ? a : b` duplicates the store
+  (`Creature::ChooseOpponent`, 2026-11-30).
+- **An `unsigned char` count tested with `test dl, dl; jbe` is `x > 0`, not `x != 0`.** A
+  `do { sprintf(.., i + 1); ...; i++; }` loop beats `i++` first; that swap alone was worth 10
+  points (`CShopRoom::Initialise`, 88% to 99%).
+- **Two one-bit fields compared with `xor edi, eax; je` are a plain int `(A ^ B)`.** The
+  `(unsigned short)` cast form is only for the 16-bit-load case
+  (`LevelManager::ProcessGUIOffSplines`, 86% to exact).
+
 - **A small member-array clear that comes out as `lea ecx; mov [ecx]`, or with the `rep stosd`
   setup reordered, was a `for` loop in the original, not `memset`** (`Profile::NewGame`, 95.6%
   to exact, 2026-11-30).
