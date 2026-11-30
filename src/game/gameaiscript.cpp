@@ -5513,7 +5513,7 @@ GAMEACT(CreateSplineCreatures) {
     offset.y = 0.0f;
     offset.z = 0.0f;
     offset.w = 1.0f;
-    if (init && nparams > 0) {
+    if (init) {
         for (i = 0; i < nparams; i++) {
             // STRING: BIONICLE 0x5cbf34
             c = NuStrIStr(params[i], "mingroupsize");
@@ -5593,7 +5593,7 @@ GAMEACT(CreateSplineCreatures) {
         if (nsplines != 0 && ntypes != 0 && groupsize > 0) {
             spline = splines[NuRandInt() % nsplines];
             type = types[NuRand(NULL) % ntypes];
-            for (i = groupsize; i > 0; i--) {
+            for (i = groupsize; i >= 1; i--) {
                 theCreatureManager->AddDynamicSplineCreature(type, scriptname, NULL, spline, &offset);
             }
         }

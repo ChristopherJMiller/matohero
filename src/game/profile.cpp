@@ -1456,7 +1456,9 @@ void Profile::NewGame() {
         ToaAbilityLevel[i] = 0;
         ToaWeaponLevel[i] = 0;
     }
-    memset(PirakaUnlocked, 0, sizeof(PirakaUnlocked));
+    for (i = 0; i < 7; i++) {
+        PirakaUnlocked[i] = 0;
+    }
     for (i = 0; i < 10; i++) {
         for (j = 0; j < 10; j++) {
             LockItem = &MaskLocks[i][j];
@@ -1493,7 +1495,11 @@ void Profile::NewGame() {
             }
         }
     }
-    memset(GoodieLocks, 0, sizeof(GoodieLocks));
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 64; j++) {
+            GoodieLocks[i][j] = 0;
+        }
+    }
     for (i = 0; i < 2; i++) {
         memset(SavedPuzzle[i], 0, 12);
     }
