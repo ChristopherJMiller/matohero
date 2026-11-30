@@ -795,9 +795,9 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
         }
     }
     RIGHT1 = bits_db & 8;
+    LEFT1 = bits_db & 4;
     SELECT = bits_db & BUTTON_MENUSELECT;
     CANCEL = bits_db & BUTTON_MENUCANCEL;
-    LEFT1 = bits_db & 4;
     START = bits_db & BUTTON_START;
     SELECTBUTTON = bits_db & BUTTON_SELECT;
     if (menu->item_time == 0.0f) {
@@ -838,12 +838,12 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     MenuRepeat(&FASTLEFT, &LEFT, &menu->left_repeat_time, &menu->left_repeat_count, 0.1f, frametime);
     MenuRepeat(&FASTRIGHT, &RIGHT, &menu->right_repeat_time, &menu->right_repeat_count, 0.1f, frametime);
     x_count = menu->x_max - menu->x_min + 1;
+    y_count = menu->y_max - menu->y_min + 1;
     y_min = menu->y_min;
-    y_count = menu->y_max - y_min + 1;
     if (menu->itemwait_time < menu->itemwait_duration) {
-        menu->itemwait_time = frametime + menu->itemwait_time;
         CANCEL = 0;
         SELECT = 0;
+        menu->itemwait_time = frametime + menu->itemwait_time;
         if (menu->itemwait_time >= menu->itemwait_duration) {
             menu->itemwait_time = menu->itemwait_duration;
             if (menu->itemwait_menu != -1) {

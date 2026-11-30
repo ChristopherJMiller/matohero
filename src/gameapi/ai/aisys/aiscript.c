@@ -2654,6 +2654,7 @@ ACT(SetMoveRadius) {
 ACT(GoToNode) {
     AIPATHNODE *node;
     AIPATH *path;
+    AIPATHCNX *cnx;
     int i;
     float dist;
     NUVEC dp;
@@ -2674,9 +2675,11 @@ ACT(GoToNode) {
         processor->action_data3 = node;
         if (node != NULL && node->ncnx != 0) {
             path = ai->pathinfo.path;
+            i = node - path->nodes;
             processor->action_pathinfo.path = path;
-            processor->action_pathinfo.cnx = node->cnxs[0];
-            if (processor->action_pathinfo.cnx->ix[0] == node - path->nodes) {
+            cnx = node->cnxs[0];
+            processor->action_pathinfo.cnx = cnx;
+            if (cnx->ix[0] == i) {
                 processor->action_pathinfo.dist = 0.0f;
             } else {
                 processor->action_pathinfo.dist = 1.0f;
@@ -2705,6 +2708,7 @@ ACT(GoToNode) {
 ACT(GoToNodeRandom) {
     AIPATHNODE *node;
     AIPATH *path;
+    AIPATHCNX *cnx;
     int i;
     float dist;
     NUVEC dp;
@@ -2724,9 +2728,11 @@ ACT(GoToNodeRandom) {
         processor->action_data3 = node;
         if (node != NULL && node->ncnx != 0) {
             path = ai->pathinfo.path;
+            i = node - path->nodes;
             processor->action_pathinfo.path = path;
-            processor->action_pathinfo.cnx = node->cnxs[0];
-            if (processor->action_pathinfo.cnx->ix[0] == node - path->nodes) {
+            cnx = node->cnxs[0];
+            processor->action_pathinfo.cnx = cnx;
+            if (cnx->ix[0] == i) {
                 processor->action_pathinfo.dist = 0.0f;
             } else {
                 processor->action_pathinfo.dist = 1.0f;
