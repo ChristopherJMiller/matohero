@@ -169,15 +169,9 @@ static __inline void AddRotated(VuVec *D, VuMtx *W, VuVec *T) {
 }
 
 /* The x, y and z of a vector. */
-static __inline void Copy3(VuVec *To, VuVec &From) {
-    To->x = From.x;
-    To->y = From.y;
-    To->z = From.z;
-}
-
 // FUNCTION: BIONICLE 0x5a0b40
 void RigidMass::SetCentreOfMass(VuVec &Com) {
-    Copy3(&LocalCom, Com);
+    *(NUVEC *)&LocalCom = *(NUVEC *)&Com;
 }
 
 /* 1/x, or 0 for 0. */
