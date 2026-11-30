@@ -2996,6 +2996,13 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A global-derived pointer argument (`&DAT_00652cbc->Pos`) whose calls differ only in
+  register choice and push order is a named local declared at the point of use:**
+  `VuVec *Self = &DAT_00652cbc->Pos; if (InsideSpline(b, Self) == 0)`, with `A() && B() == 0`
+  split into a nested `if` holding the local. Three proven-equivalent `LevelManager` functions
+  went exact this way (`InsideAutoPickup`, `ProcessContextCamera`, `ProcessCharDefAreas`,
+  86-89% to 100%, 2026-11-30).
+
 - **Proven-equivalent functions under 90% (`tools/dfequiv.py`) are mostly scheduling MSVC picks
   itself; 0 of 9 moved in one pass** (2026-11-30, hand-g20).
   - A named local for a bitfield word still folds into `test [mem], imm` (`IsInvulnerable`).
