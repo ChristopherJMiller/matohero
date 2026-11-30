@@ -2996,6 +2996,17 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Struct-copy and type signals (hand-g25, 2026-11-30):**
+  - A matrix the original copies as 16 unrolled dwords, where ours emits `rep movsd`, became
+    four `_VUVEC` row copies through one source pointer (`EffectsEdDrawTimeline`). Indexing
+    the source in each statement reloads it per row and scores worse.
+  - A modulo the original computes with `cdq; idiv` against a `DWORD` member is
+    `% (n * (int)member)`. Removing our cast alone leaves it unsigned (`SoundQueue::FillBuffer`,
+    a logic fix).
+  - A `rep stos` in ours against the original's separate stores from a zero register
+    (`LoadingScreenLoop_NewStatus`'s memset) runs into the function-wide zero-register dead
+    end: explicit stores dropped 83.7% to 60.3%.
+
 - **Frame-size leads (hand-g22, 2026-11-30):**
   - A float the original keeps in memory across `x == 0.0f ? a : b`, where ours holds it on
     the x87 stack, came from the two parsed values being one `float vals[2]`
