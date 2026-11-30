@@ -3135,11 +3135,18 @@ exact; `tools/permute.py` automates some of them.
   `Initialise()` in declaration order; both are in the PS2 prototype's `MemoryBuffer`
   (2026-11-29). Try a shared inline's order before touching each caller, and check its other
   users.
-- **The inlined pooled `new` (`Memory::Alloc`, Toolkit/Memory.h) keeps the pool head in eax and
-  copies it to ecx in the original (`mov ecx, eax; mov eax, [eax]`); ours loads ecx directly.**
-  It shows in `DynoScene::DynoScene`, `RigidBody::SetSpecial` and `DynoScene::AddShape`. Three
-  source forms of `Alloc` compiled identically or lost `CreateBox` and the other creators. It
-  is unsolved, and would pay off across every pooled `new`.
+- **The inlined pooled `new` comes in two shapes, chosen per call site (solved 2026-11-30).**
+  - **The two shapes:** `Memory::Alloc` keeps the pool head and the block in separate
+    registers (`RigidBody::SetSpecial`, `AddShape`, `CompoundGeom::Clone`, the contact code).
+    `Memory::AllocEarly`, the same pop with an early return, leaves the block in eax.
+  - **Selecting it:** write `new (0) T` (the `__forceinline operator new(size_t, int)`) at the
+    sites whose original has block-in-eax. That made `DynoScene::CreateBox`, `CreateSphere`,
+    `CreateEllipseY`, `Agent::UpdateManifold` and `Platform::Platform` exact.
+  - **Per site, not per class:** `new CompoundGeom` has the old shape in `Clone` and the early
+    one in `CreateShape`.
+  - **Watch the destructors:** `new (0)` for a class whose scalar deleting destructor is
+    emitted in the same file can push `Memory::Free` out of line (`SphereGeom`: 100% to 55%).
+    Check the destructors in the regress output.
 - **A pointer-stepped loop keeps stores to a local array that nothing reads; an indexed
   `arr[k].x = ...` loop lets MSVC drop them as dead and shrinks the frame**
   (`NuPartSetRepeatBox`: 52.6% to 18% indexed; 55.7% with the pointer loop ending on the other
