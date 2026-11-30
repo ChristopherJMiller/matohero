@@ -2722,14 +2722,13 @@ void GUIButton::Update(float dt) {
         w = (GUIWindow *)this;
         while (w != NULL) {
             if (w == theGuiMaker->input_focus[0]) {
-                break;
+                goto focused;
             }
             w = w->parent;
         }
-        if (w == NULL) {
-            return;
-        }
+        return;
     }
+focused:
     if (has_focus == 0) {
         if ((int)owner->state == 4 || (int)owner->state == 5) {
             owner->SetState((STATE)5);
@@ -2830,16 +2829,15 @@ void GUIList::Update(float dt) {
         if (w == NULL) {
             return;
         }
-        for (;;) {
+        do {
             if (w == theGuiMaker->input_focus[0]) {
-                break;
+                goto focused;
             }
             w = w->parent;
-            if (w == NULL) {
-                return;
-            }
-        }
+        } while (w != NULL);
+        return;
     }
+focused:
     newsel = NULL;
     if (i_selected < 0) {
         return;

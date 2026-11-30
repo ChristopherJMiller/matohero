@@ -816,12 +816,11 @@ static int eduicbRenderTextPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
             for (col = 0; col < 10; col++) {
                 if (row == tp->y && col == tp->x) {
                     NuQFntSet(system_qfont);
-                    cc = tp->i.attr.acol[1];
+                    NuQFntSetColour(system_qfont, tp->i.attr.acol[1]);
                 } else {
                     NuQFntSet(system_qfont);
-                    cc = tp->i.attr.acol[0];
+                    NuQFntSetColour(system_qfont, tp->i.attr.acol[0]);
                 }
-                NuQFntSetColour(system_qfont, cc);
                 c[0] = textrow[row][col];
                 NuQFntPrintEx(system_qfont, (x << 4) + (col * h << 4), yoff + ((y + row * h) << 3), 0, c);
             }
