@@ -3251,7 +3251,6 @@ GAMEACT(JumpToGoalPos) {
         }
         goto draw;
     }
-    finished = 0;
     if (cr->ContextMove != 0) {
         pre_jump = 0;
     } else {

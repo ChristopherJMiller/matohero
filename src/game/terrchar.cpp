@@ -817,17 +817,16 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
                 TerrainType = Result.TerrainType;
             }
             if (Result.Embedded) {
-                if (SlideFlags == 2 && Result.Errored != 0) {
+                if (Result.Errored != 0 && SlideFlags == 2) {
                     TerrCastEmbedError = 1;
                     Result.Embedded = 0;
                 }
                 if (SlideFlags == 2 && fDot >= 0.0f) {
                     Result.Embedded = 0;
-                    Push = Result.EmbeddedDist;
+                    VuVecScaleAccum(&TempPos, &Result.HitNormal, Result.EmbeddedDist);
                 } else {
-                    Push = Result.EmbeddedDist + 0.01f;
+                    VuVecScaleAccum(&TempPos, &Result.HitNormal, Result.EmbeddedDist + 0.01f);
                 }
-                VuVecScaleAccum(&TempPos, &Result.HitNormal, Push);
                 if (TFlag != 0) {
                     Exit = 1;
                 }
