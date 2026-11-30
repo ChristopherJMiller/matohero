@@ -573,7 +573,7 @@ static void ReadObjSet(NUFILE fh) {
     gscene->gobjs = NuGScnBufferAllocAligned(cnt * sizeof(NUGOBJ *), 4);
     memset(gscene->gobjs, 0, cnt * sizeof(NUGOBJ *));
     gscene->numgobj = cnt;
-    for (i = 0; i < cnt; i++) {
+    for (i = 0; cnt > i; i++) {
         flags = NuFileReadInt(fh);
         NuFileReadInt(fh);
         NuFileReadInt(fh);
@@ -658,39 +658,43 @@ static void ReadObjSet(NUFILE fh) {
         GScnCalcBounds(gobj);
     }
     low_gobj = NULL;
-    for (i = 0; i < cnt - 1; i++) {
-        gobj = gscene->gobjs[i];
-        if (low_gobj != NULL && low_gobj != gobj) {
-            if (gobj->max.x > low_gobj->max.x) {
-                low_gobj->max.x = gobj->max.x;
+    i = 0;
+    if (i < cnt - 1) {
+        do {
+            gobj = gscene->gobjs[i];
+            if (low_gobj != NULL && low_gobj != gobj) {
+                if (gobj->max.x > low_gobj->max.x) {
+                    low_gobj->max.x = gobj->max.x;
+                }
+                if (gobj->max.y > low_gobj->max.y) {
+                    low_gobj->max.y = gobj->max.y;
+                }
+                if (gobj->max.z > low_gobj->max.z) {
+                    low_gobj->max.z = gobj->max.z;
+                }
+                if (gobj->min.x < low_gobj->min.x) {
+                    low_gobj->min.x = gobj->min.x;
+                }
+                if (gobj->min.y < low_gobj->min.y) {
+                    low_gobj->min.y = gobj->min.y;
+                }
+                if (gobj->min.z < low_gobj->min.z) {
+                    low_gobj->min.z = gobj->min.z;
+                }
             }
-            if (gobj->max.y > low_gobj->max.y) {
-                low_gobj->max.y = gobj->max.y;
+            if (gobj->flags & 2) {
+                gobj->next_gobj = gscene->gobjs[i + 1];
+                if (low_gobj == NULL) {
+                    low_gobj = gobj;
+                }
+            } else {
+                if (low_gobj != NULL) {
+                    ReEvalLevelOfDetail(low_gobj);
+                }
+                low_gobj = NULL;
             }
-            if (gobj->max.z > low_gobj->max.z) {
-                low_gobj->max.z = gobj->max.z;
-            }
-            if (gobj->min.x < low_gobj->min.x) {
-                low_gobj->min.x = gobj->min.x;
-            }
-            if (gobj->min.y < low_gobj->min.y) {
-                low_gobj->min.y = gobj->min.y;
-            }
-            if (gobj->min.z < low_gobj->min.z) {
-                low_gobj->min.z = gobj->min.z;
-            }
-        }
-        if (gobj->flags & 2) {
-            gobj->next_gobj = gscene->gobjs[i + 1];
-            if (low_gobj == NULL) {
-                low_gobj = gobj;
-            }
-        } else {
-            if (low_gobj != NULL) {
-                ReEvalLevelOfDetail(low_gobj);
-            }
-            low_gobj = NULL;
-        }
+            i++;
+        } while (i < cnt - 1);
     }
     if (low_gobj != NULL) {
         ReEvalLevelOfDetail(low_gobj);

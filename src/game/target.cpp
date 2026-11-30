@@ -616,15 +616,27 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
     CalcYLook = SearchMode == 2;
     AbilityOnly = SearchMode == 6;
     BestIdent = -1;
-    NotAbility = SearchMode == 6 || CalcYLook ? 0 : 1;
+    if (SearchMode == 6 || CalcYLook) {
+        NotAbility = 0;
+    } else {
+        NotAbility = 1;
+    }
     LegoOnly = SearchMode == 5;
     NotLego = SearchMode != 5;
     LockableOnly = SearchMode == 0;
-    JustDraw = SearchMode == 1 || SearchMode == 4 ? 1 : 0;
-    OnlyTargetable = SearchMode != 4;
+    if (SearchMode == 1 || SearchMode == 4) {
+        JustDraw = 1;
+    } else {
+        JustDraw = 0;
+    }
+    OnlyTargetable = 4 != SearchMode;
     HeightCheck = TargetHeightCheck;
     SniperOnly = SearchMode == 7;
-    NotSniper = SearchMode == 7 || CalcYLook ? 0 : 1;
+    if (SearchMode == 7 || CalcYLook) {
+        NotSniper = 0;
+    } else {
+        NotSniper = 1;
+    }
     UseMinTargetZ = DAT_006076c8;
     if (Game.GenFlags[0x7e] != 0) {
         return 0;
@@ -637,7 +649,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
     UseMinTargetZ = LocalPos.z + UseMinTargetZ;
     if (DAT_00652cbc->ZoomState != 0) {
         WidthCheck = ZoomWidthScale * WidthCheck;
-        HeightCheck = ZoomHeightScale * HeightCheck;
+        HeightCheck = HeightCheck * ZoomHeightScale;
     }
     for (i = 0; i < NumTargets[1 - CurrentTargetList]; i++) {
         if (NumValidTargets >= 16) {
@@ -743,8 +755,8 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
                     }
                     if (LookPriority > 0.0f) {
                         TotalPriorityCount = LookPriority + TotalPriorityCount;
-                        TotalPriority2DY = LookPriority * Look2DY + TotalPriority2DY;
-                        if (ClosestToCentreVal < LookPriority) {
+                        TotalPriority2DY = TotalPriority2DY + LookPriority * Look2DY;
+                        if (LookPriority > ClosestToCentreVal) {
                             ClosestToCentreVal = LookPriority;
                         }
                     }
@@ -760,29 +772,30 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
                     DrawDebugSphere6(&Poi->Pos, 10.0f, 0xff00ff, 0, 2, 2500.0f);
                 }
                 NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&Poi->Pos, (NUMTX *)&Mtx);
-                if (UseMinTargetZ < LocalPos.z) {
-                    FabsDistX = AbsCopy(LocalPos.x);
-                    FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
-                    Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
-                    if (FabsDist2DX < WidthCheck && AbsCopy(Dist2DY) < PoiHeightCheck) {
-                        LookPriority = 1.0f - FabsDist2DX / WidthCheck;
-                        if (LookPriority > 0.0f) {
-                            Look2DY = Dist2DY;
-                            if (!Poi->IgnoreHeightExtraCheck) {
-                                Look2DY = Dist2DY - LookIndirectOffset;
-                                if (Look2DY < 0.0f) {
-                                    continue;
-                                }
-                                if (Look2DY < LookIndirectRange) {
-                                    LookPriority = (Look2DY / LookIndirectRange) * LookPriority;
-                                }
+                if (!(LocalPos.z > UseMinTargetZ)) {
+                    continue;
+                }
+                FabsDistX = AbsCopy(LocalPos.x);
+                FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
+                Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
+                if (FabsDist2DX < WidthCheck && AbsCopy(Dist2DY) < PoiHeightCheck) {
+                    LookPriority = 1.0f - FabsDist2DX / WidthCheck;
+                    if (LookPriority > 0.0f) {
+                        Look2DY = Dist2DY;
+                        if (!Poi->IgnoreHeightExtraCheck) {
+                            Look2DY = Dist2DY - LookIndirectOffset;
+                            if (Look2DY < 0.0f) {
+                                continue;
                             }
-                            if (LookPriority > 0.0f) {
-                                TotalPriorityCount = TotalPriorityCount + 0.5f * LookPriority;
-                                TotalPriority2DY = 0.5f * LookPriority * Look2DY + TotalPriority2DY;
-                                if (ClosestToCentreVal < LookPriority) {
-                                    ClosestToCentreVal = LookPriority;
-                                }
+                            if (Look2DY < LookIndirectRange) {
+                                LookPriority = (Look2DY / LookIndirectRange) * LookPriority;
+                            }
+                        }
+                        if (LookPriority > 0.0f) {
+                            TotalPriorityCount = LookPriority * 0.5f + TotalPriorityCount;
+                            TotalPriority2DY = 0.5f * LookPriority * Look2DY + TotalPriority2DY;
+                            if (ClosestToCentreVal < LookPriority) {
+                                ClosestToCentreVal = LookPriority;
                             }
                         }
                     }
@@ -841,7 +854,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
         {
             DynoRay Ray;
             RayResult Result;
-            Best = Best - TargetRayStartDist;
+            Best -= TargetRayStartDist;
             Ray.Origin = *(VuVec *)&Mtx.m[3][0];
             Ray.Normal = Dir;
             Ray.Length = Best;

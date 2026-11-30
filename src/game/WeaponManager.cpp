@@ -1115,8 +1115,8 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                 int TargetSweet;
                 int Reflected;
                 float Time;
-                float Range;
                 float fMagSqr;
+                float Range;
                 float fDot;
 
                 SubTargetIndx = -1;
@@ -1129,8 +1129,8 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                     TargetSweet = DAT_00652cbc->TargetSweet;
                 }
                 Range = BulletDef->Range;
-                Pos = StartPos;
                 Dir = RayDir;
+                Pos = StartPos;
                 NextDir = RayDir;
                 do {
                     Ray.Origin = Pos;
@@ -1155,7 +1155,7 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                         if ((HitTarget->ForceWeaponReflect) && Range > 1.0f) {
                             N = HitPos - *(VuVec *)&HitTarget->Mtx->m[3][0];
                             fMagSqr = N.x * N.x + N.y * N.y + N.z * N.z;
-                            fDot = N.x * Dir.x + N.y * Dir.y + N.z * Dir.z;
+                            fDot = N.y * Dir.y + N.x * Dir.x + Dir.z * N.z;
                             if (fDot < 0.0f && fMagSqr != 0.0f) {
                                 R = RayDir;
                                 VuVecScaleAccum(&R, &N, (fDot / fMagSqr) * -2.0f);
@@ -1173,7 +1173,7 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                         fx.SetIdentityAt(HitPos);
                         VFX_Trigger(BulletDef->DetonateVfx, (NUMTX *)&fx);
                     }
-                    Range = Range - Time;
+                    Range -= Time;
                     Pos = HitPos;
                     Dir = NextDir;
                 } while (Reflected != 0);
@@ -1204,12 +1204,13 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
             VFX_Trigger(BulletDef->MuzzleVfx, (NUMTX *)&mtx);
         }
         if (BulletDef->RecoilImpulse != 0.0f && (DAT_00652cbc->Flags2 & 0x8000000) == 0) {
-            char *Cre = (char *)Owner->DamageFnDataParent;
+            char *Cre;
+            Cre = (char *)Owner->DamageFnDataParent;
             if (Cre != 0 && *(int *)(Cre + 0x10) != 0) {
                 VuVec impulse;
                 impulse.x = -BulletDef->RecoilImpulse;
-                impulse.y = impulse.x * *(float *)(Cre + 0x6c4);
                 impulse.z = impulse.x * *(float *)(Cre + 0x6c8);
+                impulse.y = impulse.x * *(float *)(Cre + 0x6c4);
                 impulse.x = impulse.x * *(float *)(Cre + 0x6c0);
                 if (*(char **)(Cre + 0x604) != 0) {
                     ((RigidMass *)*(char **)(*(char **)(Cre + 0x604) + 0x10))->ApplyImpulseForce(impulse, *(VuVec *)(Cre + 0x6d0));

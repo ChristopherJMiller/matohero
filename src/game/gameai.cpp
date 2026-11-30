@@ -726,14 +726,12 @@ void AIPathCnxControlSysReset(AIPATHCNXCONTROLSYS_s *sys) {
 
 // FUNCTION: BIONICLE 0x43aeb0
 AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AISYS_s *aisys, AIPATH_s *path, char *fromnode, char *tonode, char *objname, char *cutscenename) {
-    AIPATHCNXCONTROLLER_s *controller;
-    controller = NULL;
-    AIPATHCNX_s *cnx;
     int dir;
+    AIPATHCNXCONTROLLER_s *controller = NULL;
+    AIPATHCNX_s *cnx;
     SHOOTABLE *shootable;
     PUZZLE *puzzle;
     NUHSPECIAL sph;
-    instNUGCUTSCENE *cutscene;
 
     if (sys == NULL) {
         return controller;
@@ -759,8 +757,8 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
                 if (controller == NULL) {
                     goto end;
                 }
-                controller->dir = dir;
                 controller->cnx = cnx;
+                controller->dir = dir;
                 controller->shootable = shootable;
                 return controller;
             }
@@ -793,6 +791,7 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
         goto end;
     }
     cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
+    instNUGCUTSCENE *cutscene;
     cutscene = theCutSceneManager->FindCutSceneInst(cutscenename);
     if (cnx != NULL && cutscene != NULL) {
         AIPATHCNX_ALLOC(controller, sys)
@@ -1263,18 +1262,20 @@ int MakeLayerList(NUHGOBJ *obj, short *layertab, unsigned int layerbits) {
     int i;
     unsigned int bit;
 
-    if (obj != NULL) {
-        bit = 1;
-        for (i = 0; i < 32; i++, bit <<= 1) {
-            if (obj->num_layers <= i) {
-                break;
-            }
-            if ((layerbits & bit) != 0) {
-                *layertab = (short)i;
-                layertab++;
-                count++;
-            }
+    if (obj == NULL) {
+        return count;
+    }
+    bit = 1;
+    for (i = 0; i < 32; i++, bit <<= 1) {
+        if (obj->num_layers <= i) {
+            break;
         }
+        if ((layerbits & bit) == 0) {
+            continue;
+        }
+        *layertab = (short)i;
+        layertab++;
+        count++;
     }
     return count;
 }

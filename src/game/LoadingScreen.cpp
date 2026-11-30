@@ -2089,25 +2089,26 @@ void NewStatusAchievements::Render() {
     VuMtx Mtx;
     int i;
     int Indx;
-    int j;
-    float s;
 
     i = 0;
-    if (!(TheEffectsManager != NULL && NewStatusAllDone == 0 && Stage != 0)) {
+    if (!(TheEffectsManager != NULL && 0 == NewStatusAllDone && Stage != 0)) {
         return;
     }
     Indx = 0;
-    for (; i < 49; i += 7) {
-        for (j = 0; j < 7; j++) {
+    float s;
+    int j;
+    while (49 > i) {
+        j = 0;
+        while (j < 7) {
             if (VisualAchievements[Indx] != -1) {
                 s = ACHOBJSCALE * GridSize;
-                Mtx.m[0][0] = s * GridMtx[0][i + j].m[0][0];
                 Mtx.m[0][1] = s * GridMtx[0][i + j].m[0][1];
-                Mtx.m[0][2] = s * GridMtx[0][i + j].m[0][2];
                 Mtx.m[1][0] = s * GridMtx[0][i + j].m[1][0];
+                Mtx.m[0][2] = s * GridMtx[0][i + j].m[0][2];
                 Mtx.m[1][1] = s * GridMtx[0][i + j].m[1][1];
-                Mtx.m[1][2] = s * GridMtx[0][i + j].m[1][2];
                 Mtx.m[2][0] = s * GridMtx[0][i + j].m[2][0];
+                Mtx.m[0][0] = s * GridMtx[0][i + j].m[0][0];
+                Mtx.m[1][2] = s * GridMtx[0][i + j].m[1][2];
                 Mtx.m[2][1] = s * GridMtx[0][i + j].m[2][1];
                 Mtx.m[2][2] = s * GridMtx[0][i + j].m[2][2];
                 NuMtxRotateX((NUMTX *)&Mtx, GridAngX[0][i + j]);
@@ -2120,7 +2121,9 @@ void NewStatusAchievements::Render() {
                 NuSpecialDrawAt(&TheEffectsManager->AchievementObj[VisualAchievements[Indx]], (NUMTX *)&Mtx);
             }
             Indx++;
+            j++;
         }
+        i += 7;
     }
     if (SubAchievementId != -1) {
         s = SubAchievementScale * GridSize;
@@ -2143,7 +2146,7 @@ void NewStatusAchievements::Render() {
         s = GridSize;
         Mtx.m[0][0] = v100.x * s;
         Mtx.m[0][2] = s * v100.z;
-        Mtx.m[0][1] = v100.y * s;
+        Mtx.m[0][1] = s * v100.y;
         s = GridSize;
         Mtx.m[1][0] = v010.x * s;
         Mtx.m[1][1] = v010.y * s;
@@ -3133,9 +3136,9 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     int AlmostFinished;
     AlmostFinished = 0;
     PendingStage = 0;
-    Hold = 0;
-    Outro = 0;
     UnlockType = 0;
+    Outro = 0;
+    Hold = 0;
     WindowsClosed = 0;
     DAT_00651738 = theGuiMaker->FindWindow("CustomFade", 1);
     if (DAT_00651738 != NULL) {
@@ -3381,7 +3384,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         if (((int(__fastcall *)(GameSystem *))NuZeroFolded)(&Game) != 0 || TheProfile.BlockingMenuInProgress() != 0) {
             CanExit = 0;
         }
-        if (StatusScreenFinished == 0) {
+        if (0 == StatusScreenFinished) {
             CanExit = 0;
         }
         if (NULL != StatWindow[9]) {
@@ -3433,12 +3436,12 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                             }
                             if (i != 0) {
                                 if (NewUnlock.UnlockType == 0) {
-                                    Game.LastMaskUnlocked = NewUnlock.UnlockId;
                                     mtl = 12;
-                                } else if (NewUnlock.UnlockType == 1) {
-                                    mtl = 11;
-                                } else {
+                                    Game.LastMaskUnlocked = NewUnlock.UnlockId;
+                                } else if (NewUnlock.UnlockType != 1) {
                                     goto Skip;
+                                } else {
+                                    mtl = 11;
                                 }
                                 if (StatWindow[mtl] != NULL && DAT_00651920 == 0) {
                                     ItemTimer = 2.5f;
@@ -3496,10 +3499,12 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
             Stage = 2;
         }
         if ((DAT_006518d8 >= 2 || UnlockPiraka3DStage == 2) && Hold == 0 && (Stage == 2 || UnlockPiraka3DStage == 2)) {
-            for (i = 0; i < 21; i++) {
+            i = 0;
+            while (i < 21) {
                 if (StatWindow[i] != NULL && i != 0) {
                     StatWindow[i]->Activate(0);
                 }
+                i++;
             }
             if (Stage == 2) {
                 if (StatWindow[19] != NULL) {
@@ -3558,31 +3563,35 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                 }
                 WindowsClosed = 1;
             }
-            if (Done == 0) {
+            if (Done != 0) {
+            Closed:
+                if (0 != DAT_0065183c) {
+                    Exit = 1;
+                }
+            } else {
                 if (WindowsClosed != 0 && Game.LoadingScreenMtl[0] == NULL) {
                     Done = 1;
                     Ready = 1;
-                    for (i = 0; i < 21; i += 3) {
-                        if (StatWindow[i] != NULL && StatWindow[i]->active) {
-                            Ready = 0;
-                        }
-                        if (StatWindow[i + 1] != NULL && StatWindow[i + 1]->active) {
-                            Ready = 0;
-                        }
-                        if (StatWindow[i + 2] != NULL && StatWindow[i + 2]->active) {
-                            Ready = 0;
-                        }
+                    i = 0;
+                    if (i < 21) {
+                        do {
+                            if (StatWindow[i] != NULL && StatWindow[i]->active) {
+                                Ready = 0;
+                            }
+                            if (StatWindow[i + 1] != NULL && StatWindow[i + 1]->active) {
+                                Ready = 0;
+                            }
+                            if (StatWindow[i + 2] != NULL && StatWindow[i + 2]->active) {
+                                Ready = 0;
+                            }
+                            i = i + 3;
+                        } while (i < 21);
                     }
                     Done = Ready;
                     if (Ready != 0) {
                         theCutSceneManager->FadeIn(1);
                         goto Closed;
                     }
-                }
-            } else {
-            Closed:
-                if (0 != DAT_0065183c) {
-                    Exit = 1;
                 }
             }
         }
@@ -3619,7 +3628,11 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         if (theGuiMaker != NULL) {
             wide = TheProfile.GetPrefWideScreen();
             theGuiMaker->m_Widescreen = wide;
-            theGuiMaker->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
+            if (wide != 0) {
+                theGuiMaker->m_WideMultiplier = 0.75f;
+            } else {
+                theGuiMaker->m_WideMultiplier = 1.0f;
+            }
             theGuiMaker->Render();
         }
         NuRndrEndScene();

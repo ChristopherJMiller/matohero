@@ -409,12 +409,12 @@ void SoundVoiceManagerPC::SetSampleName(const char *name, int index) {
 /* Loads a sample's .rad file (from the dat or the disk) into a DirectSound buffer. */
 // FUNCTION: BIONICLE 0x571af0
 void SoundVoiceManagerPC::LoadSample(const char *name, int index) {
+    HANDLE h;
     NUDATHDR *dat;
     char path[0x104];
     char dir[0x104];
     int start;
     int len;
-    HANDLE h;
     DWORD got;
     DWORD header[4];
     WAVEFORMATEX wf;
@@ -454,9 +454,9 @@ opened:
         samples[index].failed_byte = 1;
         return;
     }
-    bytes_per_sample = ((signed char)header[2]) * ((signed char)(header[2] >> 8));
     wf.wFormatTag = 1;
     wf.nChannels = (signed char)(header[2] >> 8);
+    bytes_per_sample = ((signed char)header[2]) * ((signed char)(header[2] >> 8));
     wf.nAvgBytesPerSec = bytes_per_sample * header[0];
     wf.nSamplesPerSec = header[0];
     wf.nBlockAlign = (WORD)bytes_per_sample;
@@ -464,7 +464,7 @@ opened:
     wf.cbSize = 0;
     memset(&desc, 0, sizeof(desc));
     desc.guid3DAlgorithm = PCDS3DAlgorithmDefault;
-    desc.dwBufferBytes = header[1] * bytes_per_sample;
+    desc.dwBufferBytes = bytes_per_sample * header[1];
     desc.lpwfxFormat = &wf;
     desc.dwSize = sizeof(desc);
     desc.dwFlags = 0xb8;

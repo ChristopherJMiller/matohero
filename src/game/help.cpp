@@ -539,7 +539,7 @@ void Help::ProcessHints() {
         if (Prompt_GenHint1->active && (TheFrontEnd->MapRoom.MapRoomInfoOn != 0 || Game.Paused() != 0)) {
             Prompt_GenHint1->Activate(0);
         }
-        if (TheProfile.ToolTips[52] == 0 && TheProfile.LvlsCompSinceShop > 1 && TheFrontEnd->BossRoom.Active == 0 &&
+        if (0 == TheProfile.ToolTips[52] && TheProfile.LvlsCompSinceShop > 1 && TheFrontEnd->BossRoom.Active == 0 &&
             !TheFrontEnd->ShopRoom.bActive && TheFrontEnd->UnlockRoom.Active == 0 && TheFrontEnd->MapRoom.MapRoomInfoOn == 0 &&
             ProcessTimer(ShopRemindTimer) != 0) {
             TheProfile.ToolTips[52] = 1000;
@@ -744,7 +744,7 @@ Clear:
         }
         State = TheProfile.ToolTips[27];
         HintActive = 0;
-        if (TheProfile.ToolTips[27] != 0) {
+        if (State != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 6 || TheProfile.GetToaAbilityLevel(6) == 0) {
                 State = 1000;
             } else {
@@ -790,7 +790,7 @@ Clear:
         }
         State = TheProfile.ToolTips[29];
         HintActive = 0;
-        if (TheProfile.ToolTips[29] != 0) {
+        if (State != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 14 || TheProfile.GetToaAbilityLevel(14) == 0) {
                 State = 1000;
             } else {
@@ -908,9 +908,7 @@ Clear:
         }
         HintActive = 0;
         if (TheProfile.ToolTips[32] != 0 || ForceConstractionHint[0] != 0) {
-            if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 0) {
-                State = 1000;
-            } else {
+            if (!(DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 0)) {
                 State = 999;
                 if (ProcessTimer(ConstractRedTimer1) != 0 || ForceConstractionHint[0] != 0) {
                     CurrentHintTargetId = DAT_00652cbc->AbilityTargetId;
@@ -921,6 +919,8 @@ Clear:
                     HintActive = 1;
                     State = 0;
                 }
+            } else {
+                State = 1000;
             }
             TheProfile.ToolTips[32] = State;
             if (0 != HintActive) {
@@ -1012,7 +1012,7 @@ Clear:
         }
         HintActive = 0;
         State = TheProfile.ToolTips[37];
-        if (TheProfile.ToolTips[37] != 0) {
+        if (State != 0) {
             if (!(DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 1 || TheProfile.GetToaAbilityLevel(1) == 0)) {
                 if (State == 1000) {
                     ConstractBlueTimer2 = ConstractBlueTime2;
@@ -1060,8 +1060,8 @@ Clear:
         }
         HintActive = 0;
         State = TheProfile.ToolTips[35];
-        if (TheProfile.ToolTips[35] != 0) {
-            if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || 0.5f <= DAT_00652cbc->EdgeHitTimer[2] || DAT_00652cbc->HasCharacter(1) == 0) {
+        if (State != 0) {
+            if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || DAT_00652cbc->EdgeHitTimer[2] >= 0.5f || DAT_00652cbc->HasCharacter(1) == 0) {
                 State = 1000;
             } else {
                 if (State == 1000) {
@@ -1077,7 +1077,7 @@ Clear:
                 }
             }
             TheProfile.ToolTips[35] = State;
-            if (HintActive != 0) {
+            if (0 != HintActive) {
                 return;
             }
         }
@@ -1103,7 +1103,7 @@ Clear:
         }
         State = TheProfile.ToolTips[41];
         HintActive = 0;
-        if (TheProfile.ToolTips[41] != 0) {
+        if (State != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 2 || TheProfile.GetToaAbilityLevel(2) == 0) {
                 State = 1000;
             } else {
@@ -1191,17 +1191,17 @@ Clear:
                 }
             }
             TheProfile.ToolTips[42] = State;
-            if (HintActive != 0) {
+            if (0 != HintActive) {
                 return;
             }
         }
         State = TheProfile.ToolTips[43];
         HintActive = 0;
-        if (TheProfile.ToolTips[43] != 0) {
+        if (State != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 3 || TheProfile.GetToaAbilityLevel(3) == 0) {
                 State = 1000;
             } else {
-                if (State == 1000) {
+                if (1000 == State) {
                     ConstractWhiteTimer2 = ConstractWhiteTime2;
                 }
                 State = 999;
@@ -1246,7 +1246,9 @@ Clear:
         State = TheProfile.ToolTips[45];
         HintActive = 0;
         if (State != 0) {
-            if (!(DAT_00652cbc->SniperTargetId == 0 || DAT_00652cbc->HasCharacter(3) == 0)) {
+            if (DAT_00652cbc->SniperTargetId == 0 || DAT_00652cbc->HasCharacter(3) == 0) {
+                State = 1000;
+            } else {
                 if (State == 1000) {
                     AbilityWhiteTimer2 = AbilityWhiteTime2;
                 }
@@ -1258,8 +1260,6 @@ Clear:
                     Prompt_GenHint1->Activate(1);
                     HintActive = 1;
                 }
-            } else {
-                State = 1000;
             }
             TheProfile.ToolTips[45] = State;
             if (HintActive != 0) {
@@ -1314,7 +1314,7 @@ Clear:
         }
         State = TheProfile.ToolTips[48];
         HintActive = 0;
-        if (TheProfile.ToolTips[48] != 0) {
+        if (State != 0) {
             if (DAT_00652cbc->CurrentAbilityTrigger == NULL || ((ABILITYTRIGGER *)DAT_00652cbc->CurrentAbilityTrigger)->Type != 6 || DAT_00652cbc->HasCharacter(5) != 0) {
                 State = 1000;
             } else {
@@ -1337,7 +1337,7 @@ Clear:
         }
         State = TheProfile.ToolTips[49];
         HintActive = 0;
-        if (TheProfile.ToolTips[49] != 0) {
+        if (State != 0) {
             if (DAT_00652cbc->CurrentAbilityTrigger == NULL || ((ABILITYTRIGGER *)DAT_00652cbc->CurrentAbilityTrigger)->Type != 6 || DAT_00652cbc->HasCharacter(5) == 0) {
                 State = 1000;
             } else {

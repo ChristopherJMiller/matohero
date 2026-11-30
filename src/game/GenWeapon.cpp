@@ -498,7 +498,6 @@ void GenWeapon::ProcessFire() {
     VuVec RelUnit;
     VuVec BaseRayDir;
     VuVec HitPos;
-    float ToFi;
     float ImpactTime;
     float ImpactSpeed;
     float Dist;
@@ -508,10 +507,10 @@ void GenWeapon::ProcessFire() {
     int j;
 
     BulletDef = TheWeaponManager->GetBulletDef(WeapAttrib->BulletType);
-    if (BulletDef == NULL) {
-        Damage = 0.0f;
-    } else {
+    if (BulletDef != NULL) {
         Damage = BulletDef->Damage;
+    } else {
+        Damage = 0.0f;
     }
     Player = DAT_00652cbc;
     if (Player->GoldMode != 0) {
@@ -536,6 +535,7 @@ void GenWeapon::ProcessFire() {
         }
         Player = DAT_00652cbc;
     }
+    float ToFi;
     if (FireState == 2) {
         if (Player != NULL) {
             Player->AddRecoil(WeapAttrib->RecoilType, WeapAttrib->RecoilValue, WeapAttrib->RecoilThresh);
@@ -550,12 +550,13 @@ void GenWeapon::ProcessFire() {
         }
         if (!(TargetId == 0 && BulletDef->Gravity == 0.0f)) {
             if (BulletDef->Speed != 0.0f && Target != NULL && Target->Velocity != NULL) {
-                VuVec *TPos = (VuVec *)&Target->Mtx->m[3];
+                VuVec *TPos;
+                TPos = (VuVec *)&Target->Mtx->m[3];
                 Rel.y = TPos->y - TargetMtx->m[3][1];
                 Rel.x = TPos->x - TargetMtx->m[3][0];
                 Rel.z = TPos->z - TargetMtx->m[3][2];
                 Dist = VuVecMagOut(&Rel);
-                if (Dist != 0.0f) {
+                if (0.0f != Dist) {
                     ImpactSpeed = 1.0f / Dist;
                     RelUnit.x = Rel.x * ImpactSpeed;
                     RelUnit.y = ImpactSpeed * Rel.y;

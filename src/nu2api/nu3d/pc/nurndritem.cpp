@@ -660,16 +660,14 @@ PCFACEONVERT pc_faceon_verts[1];
 // FUNCTION: BIONICLE 0x559f20
 extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
     NUFACEONGEOM *fgeom;
+    ID3DXEffect *effect;
     NUMTL *mtl;
-    NUMTX mtx;
     NUMTX face;
     NUVEC rot;
     NUVEC pos;
-    ID3DXEffect *effect;
     unsigned int passes;
-    unsigned int pass;
-    DWORD state_z;
     DWORD state_alpha;
+    DWORD state_z;
     float magsqr;
     float magsqr2;
     float scale;
@@ -688,11 +686,12 @@ extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
     nverts = 0;
     magsqr = NuVecMagSqr((NUVEC *)((char *)item->unknown_1c + 0x10));
     magsqr2 = NuVecMagSqr((NUVEC *)item->unknown_1c);
-    mtx = *(NUMTX *)item->unknown_1c;
+    NUMTX mtx = *(NUMTX *)item->unknown_1c;
     mtx._30 = 0.0f;
     mtx._31 = 0.0f;
     mtx._32 = 0.0f;
     scale = (float)(sqrt((magsqr2 + magsqr) * 0.5f)) * 0.5f;
+    unsigned int pass;
     if (pc_effects[item->effect].effect != NULL) {
         PCSetVertexDeclaration(0x14);
         effect = pc_effects[item->effect].effect;
@@ -703,83 +702,85 @@ extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
         }
         for (pass = 0; pass < passes; pass++) {
             effect->BeginPass(pass);
-            while (fgeom != NULL) {
-                if (fgeom->mtl != mtl) {
-                    NuTexSetMtl(fgeom->mtl);
-                    NuMtlSetRenderStates(fgeom->mtl);
-                    if (item->effect != 5) {
-                        SET_DIFFUSE_TEXTURE(effect, ((NUFACEONGEOM *)item->unknown_24)->mtl);
+            if (fgeom != NULL) {
+                do {
+                    if (fgeom->mtl != mtl) {
+                        NuTexSetMtl(fgeom->mtl);
+                        NuMtlSetRenderStates(fgeom->mtl);
+                        if (5 != item->effect) {
+                            SET_DIFFUSE_TEXTURE(effect, ((NUFACEONGEOM *)item->unknown_24)->mtl);
+                        }
+                        effect->CommitChanges();
+                        mtl = fgeom->mtl;
                     }
-                    effect->CommitChanges();
-                    mtl = fgeom->mtl;
-                }
-                sprite = fgeom->faceons;
-                n = fgeom->nfaceons;
-                while (n > 0) {
-                    ux = scale * sprite->width;
-                    vx = scale * sprite->height;
-                    NuVecMtxRotate(&rot, &sprite->pos, &mtx);
-                    pos.x = rot.x + ((NUMTX *)item->unknown_1c)->_30;
-                    pos.y = rot.y + ((NUMTX *)item->unknown_1c)->_31;
-                    pos.z = rot.z + ((NUMTX *)item->unknown_1c)->_32;
-                    NuMtxCalcCheapFaceOn(&face, &pos);
-                    rx = face._00 * ux;
-                    uvx = face._10 * vx;
-                    ry = face._01 * ux;
-                    uy = face._11 * vx;
-                    rz = face._02 * ux;
-                    uz = face._12 * vx;
-                    p0x = t.x = (rot.x - rx) + uvx;
-                    p0y = t.y = (rot.y - ry) + uy;
-                    p0z = t.z = (rot.z - rz) + uz;
-                    ADD_VERT(t, 1.0f, 0.0f);
-                    p1x = t.x = (rx - uvx) + rot.x;
-                    p1y = t.y = (ry - uy) + rot.y;
-                    p1z = t.z = (rz - uz) + rot.z;
-                    ADD_VERT(t, 0.0f, 1.0f);
-                    t.x = rot.x + uvx + rx;
-                    t.y = rot.y + uy + ry;
-                    t.z = rot.z + uz + rz;
-                    ADD_VERT(t, 0.0f, 0.0f);
-                    t.x = p0x;
-                    t.y = p0y;
-                    t.z = p0z;
-                    ADD_VERT(t, 1.0f, 0.0f);
-                    t.x = rot.x - (uvx + rx);
-                    t.y = rot.y - (uy + ry);
-                    t.z = rot.z - (uz + rz);
-                    ADD_VERT(t, 1.0f, 1.0f);
-                    t.x = p1x;
-                    t.y = p1y;
-                    t.z = p1z;
-                    ADD_VERT(t, 0.0f, 1.0f);
-                    sprite++;
-                    n--;
-                }
-                NuMtlSetAlphaTest(mtl);
-                if (mtl->attrib.alpha == 10) {
-                    if (mtl->attrib.atst == 1) {
-                        d3dSetRenderState(15, 1);
-                        d3dSetRenderState(25, 7);
-                        d3dSetRenderState(24, 0x80);
+                    sprite = fgeom->faceons;
+                    n = fgeom->nfaceons;
+                    while (n > 0) {
+                        ux = scale * sprite->width;
+                        vx = scale * sprite->height;
+                        NuVecMtxRotate(&rot, &sprite->pos, &mtx);
+                        pos.x = rot.x + ((NUMTX *)item->unknown_1c)->_30;
+                        pos.y = rot.y + ((NUMTX *)item->unknown_1c)->_31;
+                        pos.z = rot.z + ((NUMTX *)item->unknown_1c)->_32;
+                        NuMtxCalcCheapFaceOn(&face, &pos);
+                        rx = face._00 * ux;
+                        uvx = face._10 * vx;
+                        ry = face._01 * ux;
+                        uy = face._11 * vx;
+                        rz = face._02 * ux;
+                        uz = face._12 * vx;
+                        p0x = t.x = (rot.x - rx) + uvx;
+                        p0y = t.y = (rot.y - ry) + uy;
+                        p0z = t.z = (rot.z - rz) + uz;
+                        ADD_VERT(t, 1.0f, 0.0f);
+                        p1x = t.x = (rx - uvx) + rot.x;
+                        p1z = t.z = (rz - uz) + rot.z;
+                        p1y = t.y = (ry - uy) + rot.y;
+                        ADD_VERT(t, 0.0f, 1.0f);
+                        t.x = rot.x + uvx + rx;
+                        t.y = rot.y + uy + ry;
+                        t.z = rot.z + uz + rz;
+                        ADD_VERT(t, 0.0f, 0.0f);
+                        t.x = p0x;
+                        t.y = p0y;
+                        t.z = p0z;
+                        ADD_VERT(t, 1.0f, 0.0f);
+                        t.z = rot.z - (uz + rz);
+                        t.y = rot.y - (uy + ry);
+                        t.x = rot.x - (uvx + rx);
+                        ADD_VERT(t, 1.0f, 1.0f);
+                        t.x = p1x;
+                        t.y = p1y;
+                        t.z = p1z;
+                        ADD_VERT(t, 0.0f, 1.0f);
+                        sprite++;
+                        n--;
                     }
-                    d3dGetRenderState(14, &state_z);
-                    d3dSetRenderState(14, 1);
-                    d3dDrawPrimitiveUP(4, nverts / 3, pc_faceon_verts, NuPCVertexSize(0x51));
-                    d3dSetRenderState(14, state_z);
-                } else {
-                    d3dDrawPrimitiveUP(4, nverts / 3, pc_faceon_verts, NuPCVertexSize(0x51));
-                    if (mtl->attrib.alpha != 0 && mtl->attrib.atst != 1) {
-                        d3dGetRenderState(168, &state_alpha);
+                    NuMtlSetAlphaTest(mtl);
+                    if (mtl->attrib.alpha == 10) {
+                        if (1 == mtl->attrib.atst) {
+                            d3dSetRenderState(15, 1);
+                            d3dSetRenderState(25, 7);
+                            d3dSetRenderState(24, 0x80);
+                        }
                         d3dGetRenderState(14, &state_z);
-                        NuMtlSetAlphaFail(mtl);
+                        d3dSetRenderState(14, 1);
                         d3dDrawPrimitiveUP(4, nverts / 3, pc_faceon_verts, NuPCVertexSize(0x51));
-                        d3dSetRenderState(168, state_alpha);
                         d3dSetRenderState(14, state_z);
+                    } else {
+                        d3dDrawPrimitiveUP(4, nverts / 3, pc_faceon_verts, NuPCVertexSize(0x51));
+                        if (mtl->attrib.alpha != 0 && mtl->attrib.atst != 1) {
+                            d3dGetRenderState(168, &state_alpha);
+                            d3dGetRenderState(14, &state_z);
+                            NuMtlSetAlphaFail(mtl);
+                            d3dDrawPrimitiveUP(4, nverts / 3, pc_faceon_verts, NuPCVertexSize(0x51));
+                            d3dSetRenderState(168, state_alpha);
+                            d3dSetRenderState(14, state_z);
+                        }
                     }
-                }
-                nverts = 0;
-                fgeom = fgeom->next;
+                    nverts = 0;
+                    fgeom = fgeom->next;
+                } while (NULL != fgeom);
             }
             effect->EndPass();
         }
@@ -958,8 +959,8 @@ extern "C" void PCRndrBloom(float threshold) {
             pc_effects[8].SetVector(PCFX_GAUSSIAN1, gaussian1);
             pc_effects[8].SetVector(PCFX_HIPASS, hipass);
             verts[0].x = -1.0f;
-            verts[0].y = 1.0f;
             verts[0].z = 1.0f;
+            verts[0].y = 1.0f;
             verts[1].x = 1.0f;
             verts[1].y = 1.0f;
             verts[1].z = 1.0f;
@@ -975,15 +976,16 @@ extern "C" void PCRndrBloom(float threshold) {
                 n = 1;
             }
             fx = (1.0f / (512.0f / (float)n)) * pc_bloom_scale_x;
-            fx = fx + fx;
+            fx += fx;
             if (i == 0) {
                 n = 1;
             } else {
                 n = 2 << (i - 1);
             }
             fy = (1.0f / (512.0f / (float)n)) * pc_bloom_scale_y;
-            fy = fy + fy;
-            for (k = 0; k < 4; k++) {
+            fy += fy;
+            k = 0;
+            while (k < 4) {
                 if (i < 4) {
                     if (i % 2 == 0) {
                         ox = fx * pc_bloom_offsets_h[k * 3];
@@ -995,21 +997,24 @@ extern "C" void PCRndrBloom(float threshold) {
                 }
                 verts[0].uv[k][0] = ox;
                 verts[0].uv[k][1] = oy;
-                verts[1].uv[k][0] = ox + 1.0f;
                 verts[3].uv[k][0] = ox + 1.0f;
+                verts[1].uv[k][0] = ox + 1.0f;
                 verts[1].uv[k][1] = oy;
                 verts[2].uv[k][0] = ox;
                 verts[2].uv[k][1] = oy + 1.0f;
                 verts[3].uv[k][1] = oy + 1.0f;
                 verts[k].colour = 0xff000000;
+                k++;
             }
             NuRndrBeginScene(pc_bloom_rt[i + 1]);
             d3dClear(0, NULL, 1, 0xff000000, 1.0f, 0);
             if (effect->Begin(&passes, 1) == 0) {
-                for (pass = 0; pass < passes; pass++) {
+                pass = 0;
+                while (pass < passes) {
                     effect->BeginPass(pass);
                     d3dDrawPrimitiveUP(5, 2, verts, 0x30);
                     effect->EndPass();
+                    pass++;
                 }
                 effect->End();
             }

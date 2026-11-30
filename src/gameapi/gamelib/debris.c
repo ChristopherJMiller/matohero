@@ -1440,24 +1440,26 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
             dkey->lastpart = lastvspart;
             nextemit = lastvspart + emitival;
             iterations = 0;
-            while (nextemit <= endtime) {
-                iterations++;
-                if (iterations >= 100) {
-                    break;
-                }
-                if (emitmom != NULL) {
-                    NuVecAddScale((NUVEC *)&dkey->toffx, pos, emitmom, nextemit - endtime);
-                } else {
-                    dkey->toffx = pos->x;
-                    dkey->toffy = pos->y;
-                    dkey->toffz = pos->z;
-                }
-                dkey->ontime = nextemit;
-                deb = dkey->genptr(dkey, debinfo, nextemit);
-                if (debinfo->numspheres != 0 && iterations == 1 && deb != NULL) {
-                    DebrisProcessSpheres(deb, nextemit, debinfo, dkey, 1);
-                }
-                nextemit = emitival + dkey->lastpart;
+            if (nextemit <= endtime) {
+                do {
+                    iterations++;
+                    if (iterations >= 100) {
+                        break;
+                    }
+                    if (emitmom != NULL) {
+                        NuVecAddScale((NUVEC *)&dkey->toffx, pos, emitmom, nextemit - endtime);
+                    } else {
+                        dkey->toffx = pos->x;
+                        dkey->toffy = pos->y;
+                        dkey->toffz = pos->z;
+                    }
+                    dkey->ontime = nextemit;
+                    deb = dkey->genptr(dkey, debinfo, nextemit);
+                    if (debinfo->numspheres != 0 && iterations == 1 && deb != NULL) {
+                        DebrisProcessSpheres(deb, nextemit, debinfo, dkey, 1);
+                    }
+                    nextemit = emitival + dkey->lastpart;
+                } while (nextemit <= endtime);
             }
             if (dkey->disposed < dkey->count) {
                 for (i = dkey->disposed; i < dkey->count; i++) {
@@ -1639,21 +1641,17 @@ void AddVariableShotDebrisEffect(int type, NUVEC *pos, int numdeb, short emitrot
  * them back into draw order and freeing effects whose last chunk is gone. */
 // FUNCTION: BIONICLE 0x4e6bc0
 void DebrisProcessControlChunks(int index) {
+    float nexttime;
     int lp;
-    int i;
     uv1deb *deb;
+    int i;
     debinftype *debinfo;
     DEBRIS_CHUNK_CONTROL *current_control;
     float whichtime;
-    float nexttime;
     DEBRIS_CHUNK_CONTROL **current;
 
-    if (index == 1) {
-        whichtime = panelglobaltime;
-    } else {
-        whichtime = globaltime;
-    }
     current_control = debris_chunk_control_stack[index];
+    whichtime = index == 1 ? panelglobaltime : globaltime;
     while (current_control != NULL && current_control->time <= whichtime) {
         debris_chunk_control_stack[index] = current_control->next;
         i = current_control->action;
@@ -1811,16 +1809,17 @@ void DebrisProcessControlChunks(int index) {
             }
             if (lp == 0) {
                 for (i = 0; i < debrischunks + debrischunksglass; i++) {
-                    if (ParticleChunkToRender[i].chunk.pointer == current_control->chunk.pointer) {
-                        ParticleChunkToRender[i].chunk.pointer = current_control->owner->chunk[0].pointer;
-                        if (current_control->owner->count == 0) {
-                            RemoveChunkFromRenderStack(&ParticleChunkToRender[i],
-                                                       &ParticleChunkRenderStack[debinfo->drawflag]);
-                            ParticleChunkToRender[i].debinfo = NULL;
-                            ParticleChunkToRender[i].debdata = NULL;
-                        }
-                        break;
+                    if (ParticleChunkToRender[i].chunk.pointer != current_control->chunk.pointer) {
+                        continue;
                     }
+                    ParticleChunkToRender[i].chunk.pointer = current_control->owner->chunk[0].pointer;
+                    if (current_control->owner->count == 0) {
+                        RemoveChunkFromRenderStack(&ParticleChunkToRender[i],
+                                                   &ParticleChunkRenderStack[debinfo->drawflag]);
+                        ParticleChunkToRender[i].debinfo = NULL;
+                        ParticleChunkToRender[i].debdata = NULL;
+                    }
+                    break;
                 }
             }
             nexttime = current_control->time + 0.1f;

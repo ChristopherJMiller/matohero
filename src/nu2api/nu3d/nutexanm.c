@@ -821,124 +821,126 @@ void NuTexAnimEnvProc(NUTEXANIMENV *e) {
     if (e->pause_cnt > 0) {
         done = 1;
     }
-    while (!done) {
-        newix = e->pc;
-        switch (p->code[newix]) {
-        case 0:
-            e->tex_ix = p->code[e->pc + 1];
-            NTA_SETTEX(e, mtl_layer);
-            e->pc = e->pc + 2;
-            e->pause_cnt = e->pause_cnt + e->pause;
-            if (e->pause_r != 0) {
-                e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
-            }
-            done = 1;
-            break;
-        case 1:
-            e->tex_ix = NuRand(NULL) % p->code[e->pc + 1];
-            NTA_SETTEX(e, mtl_layer);
-            e->pc = e->pc + 2;
-            e->pause_cnt = e->pause_cnt + e->pause;
-            if (e->pause_r != 0) {
-                e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
-            }
-            done = 1;
-            break;
-        case 2:
-            e->tex_ix = MIN(p->code[e->pc + 3], MAX(p->code[e->pc + 2], p->code[e->pc + 1] + e->tex_ix));
-            NTA_SETTEX(e, mtl_layer);
-            e->pc = e->pc + 4;
-            e->pause_cnt = e->pause_cnt + e->pause;
-            if (e->pause_r != 0) {
-                e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
-            }
-            done = 1;
-            break;
-        case 3:
+    if (!done) {
+        do {
             newix = e->pc;
-            r = p->code[newix + 2] - p->code[newix + 1] + 1;
-            r = NuRand(NULL) % r + p->code[newix + 1];
-            e->tex_ix = MIN(p->code[newix + 4], MAX(p->code[newix + 3], e->tex_ix + r));
-            mtl_layer->tid = e->tids[e->tex_ix];
-            if (mtl_layer->unknown_b4) {
-                MTLDESC(mtl_layer)->unknown_004 = (e->tids[e->tex_ix] & 0x7fff) + 1;
-            }
-            e->pc = e->pc + 5;
-            e->pause_cnt = e->pause_cnt + e->pause;
-            if (e->pause_r != 0) {
-                e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
-            }
-            done = 1;
-            break;
-        case 4:
-            newix = e->pc;
-            e->pause_cnt += p->code[newix + 1];
-            if (p->code[newix + 2] != 0) {
-                e->pause_cnt = e->pause_cnt + NuRand(NULL) % p->code[newix + 2];
-            }
-            e->pc = newix + 3;
-            done = 1;
-            break;
-        case 7:
-            e->pause = p->code[newix + 1];
-            e->pause_r = p->code[newix + 2];
-            e->pc = newix + 3;
-            break;
-        case 9:
-            e->pc = p->code[newix + 1];
-            break;
-        case 0xb:
-            if (CheckCondition(p->code[newix + 1], e->tex_ix, p->code[newix + 2])) {
-                e->pc = p->code[newix + 3];
-            } else {
-                e->pc = newix + 4;
-            }
-            break;
-        case 0xa:
-            e->ra[e->ra_ix] = newix + 2;
-            e->ra_ix = e->ra_ix + 1;
-            e->pc = p->code[e->pc + 1];
-            break;
-        case 0xc:
-            e->ra_ix = e->ra_ix - 1;
-            e->pc = e->ra[e->ra_ix];
-            break;
-        case 0xd:
-            e->rep_count[e->rep_ix] = p->code[newix + 1];
-            if (p->code[e->pc + 2] != 0) {
-                e->rep_count[e->rep_ix] += NuRand(NULL) % p->code[e->pc + 2];
-            }
-            e->pc = e->pc + 3;
-            e->rep_start[e->rep_ix] = e->pc;
-            e->rep_ix++;
-            break;
-        case 0xe:
-            if (e->rep_count[e->rep_ix - 1] == 0) {
-                e->rep_ix = e->rep_ix - 1;
-                e->pc = newix + 1;
-            } else {
-                e->pc = e->rep_start[e->rep_ix - 1];
-                e->rep_count[e->rep_ix - 1]--;
-            }
-            break;
-        case 0xf:
-            if (!CheckCondition(p->code[newix + 1], e->tex_ix, p->code[newix + 2]) &&
-                e->rep_count[e->rep_ix - 1] != 0) {
-                e->pc = e->rep_start[e->rep_ix - 1];
-                e->rep_count[e->rep_ix - 1]--;
-            } else {
+            switch (p->code[newix]) {
+            case 0:
+                e->tex_ix = p->code[e->pc + 1];
+                NTA_SETTEX(e, mtl_layer);
+                e->pc = e->pc + 2;
+                e->pause_cnt = e->pause_cnt + e->pause;
+                if (e->pause_r != 0) {
+                    e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
+                }
+                done = 1;
+                break;
+            case 1:
+                e->tex_ix = NuRand(NULL) % p->code[e->pc + 1];
+                NTA_SETTEX(e, mtl_layer);
+                e->pc = e->pc + 2;
+                e->pause_cnt = e->pause_cnt + e->pause;
+                if (e->pause_r != 0) {
+                    e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
+                }
+                done = 1;
+                break;
+            case 2:
+                e->tex_ix = MIN(p->code[e->pc + 3], MAX(p->code[e->pc + 2], p->code[e->pc + 1] + e->tex_ix));
+                NTA_SETTEX(e, mtl_layer);
+                e->pc = e->pc + 4;
+                e->pause_cnt = e->pause_cnt + e->pause;
+                if (e->pause_r != 0) {
+                    e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
+                }
+                done = 1;
+                break;
+            case 3:
+                newix = e->pc;
+                r = p->code[newix + 2] - p->code[newix + 1] + 1;
+                r = NuRand(NULL) % r + p->code[newix + 1];
+                e->tex_ix = MIN(p->code[newix + 4], MAX(p->code[newix + 3], e->tex_ix + r));
+                mtl_layer->tid = e->tids[e->tex_ix];
+                if (mtl_layer->unknown_b4) {
+                    MTLDESC(mtl_layer)->unknown_004 = (e->tids[e->tex_ix] & 0x7fff) + 1;
+                }
+                e->pc = e->pc + 5;
+                e->pause_cnt = e->pause_cnt + e->pause;
+                if (e->pause_r != 0) {
+                    e->pause_cnt = e->pause_cnt + NuRand(NULL) % e->pause_r;
+                }
+                done = 1;
+                break;
+            case 4:
+                newix = e->pc;
+                e->pause_cnt += p->code[newix + 1];
+                if (p->code[newix + 2] != 0) {
+                    e->pause_cnt = e->pause_cnt + NuRand(NULL) % p->code[newix + 2];
+                }
                 e->pc = newix + 3;
-                e->rep_ix = e->rep_ix - 1;
+                done = 1;
+                break;
+            case 7:
+                e->pause = p->code[newix + 1];
+                e->pause_r = p->code[newix + 2];
+                e->pc = newix + 3;
+                break;
+            case 9:
+                e->pc = p->code[newix + 1];
+                break;
+            case 0xb:
+                if (CheckCondition(p->code[newix + 1], e->tex_ix, p->code[newix + 2])) {
+                    e->pc = p->code[newix + 3];
+                } else {
+                    e->pc = newix + 4;
+                }
+                break;
+            case 0xa:
+                e->ra[e->ra_ix] = newix + 2;
+                e->ra_ix = e->ra_ix + 1;
+                e->pc = p->code[e->pc + 1];
+                break;
+            case 0xc:
+                e->ra_ix = e->ra_ix - 1;
+                e->pc = e->ra[e->ra_ix];
+                break;
+            case 0xd:
+                e->rep_count[e->rep_ix] = p->code[newix + 1];
+                if (p->code[e->pc + 2] != 0) {
+                    e->rep_count[e->rep_ix] += NuRand(NULL) % p->code[e->pc + 2];
+                }
+                e->pc = e->pc + 3;
+                e->rep_start[e->rep_ix] = e->pc;
+                e->rep_ix++;
+                break;
+            case 0xe:
+                if (e->rep_count[e->rep_ix - 1] == 0) {
+                    e->rep_ix = e->rep_ix - 1;
+                    e->pc = newix + 1;
+                } else {
+                    e->pc = e->rep_start[e->rep_ix - 1];
+                    e->rep_count[e->rep_ix - 1]--;
+                }
+                break;
+            case 0xf:
+                if (!CheckCondition(p->code[newix + 1], e->tex_ix, p->code[newix + 2]) &&
+                    e->rep_count[e->rep_ix - 1] != 0) {
+                    e->pc = e->rep_start[e->rep_ix - 1];
+                    e->rep_count[e->rep_ix - 1]--;
+                } else {
+                    e->pc = newix + 3;
+                    e->rep_ix = e->rep_ix - 1;
+                }
+                break;
+            case 0x10:
+                done = 1;
+                break;
+            case 0x11:
+                NuTexAnimXRef(p->code[newix + 1], e);
+                e->pc = e->pc + 2;
+                break;
             }
-            break;
-        case 0x10:
-            done = 1;
-            break;
-        case 0x11:
-            NuTexAnimXRef(p->code[newix + 1], e);
-            e->pc = e->pc + 2;
-            break;
-        }
+        } while (!done);
     }
     if (e->pause_cnt < 0) {
         e->pause_cnt = 0;

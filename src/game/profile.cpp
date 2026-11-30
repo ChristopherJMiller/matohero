@@ -968,17 +968,16 @@ void Profile::CalcGameCompletion() {
 
 // FUNCTION: BIONICLE 0x49d680
 void Profile::CalcGamePendingCompletion(int use_current_level) {
+    int add;
     int rank;
     int CompletionId;
     int i;
     int local;
     int num_unlocked_this_level;
-    int num_collected;
     int unlock_character;
     int slot;
-    int add;
-    LOCKITEM *lock;
     LEGOSTATIC *LegoBlock;
+    LOCKITEM *lock;
 
     CalcGameCompletion();
     if (use_current_level != 0 || (use_current_level = LevelCompletePending, use_current_level != 0 && LevelCompletePendingState != 0)) {
@@ -1002,18 +1001,21 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
             }
         }
     }
+    int num_collected;
     num_collected = 0;
     num_unlocked_this_level = 0;
     if (ThePickupManager == NULL || DAT_006517c0 == NULL || DAT_0064dc44 != NULL) {
         if (NumPending != 0) {
             num_unlocked_this_level = 0;
             unlock_character = 0;
-            for (i = 0; i < NumPending; i++) {
+            i = 0;
+            while (i < NumPending) {
                 if (Pending[i].Indx == 0 && GetRequirement(0, Pending[i].Y, Pending[i].X, Pending[i].Requirement) == 0) {
                     GameCompletion = GameCompletion + 0.15f;
                 } else if (Pending[i].Indx == 1) {
                     unlock_character++;
                 }
+                i++;
             }
             num_collected = 0;
             slot = Game.LevelsAvailable->UnlockBonusId[use_current_level];
@@ -1116,13 +1118,16 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
         }
     } else {
         ThePickupManager->GetNextUnlockPickup(1);
-        while ((LegoBlock = ThePickupManager->GetNextUnlockPickup(0)) != NULL) {
-            if (LegoBlock->UnlockId < 100) {
+        if ((LegoBlock = ThePickupManager->GetNextUnlockPickup(0)) != NULL) {
+            do {
+                if (!(LegoBlock->UnlockId < 100)) {
+                    continue;
+                }
                 lock = &MaskLocks[0][LegoBlock->UnlockId];
                 if (lock != NULL && lock->Locked == 0) {
                     num_unlocked_this_level++;
                 }
-            }
+            } while ((LegoBlock = ThePickupManager->GetNextUnlockPickup(0)) != NULL);
         }
         if (Game.LevelsAvailable->BonusStage[Game.LevelsAvailable->CurrentLevelSlot] != 0) {
             DAT_006517c0->CollCannisters = 0;
@@ -1227,7 +1232,7 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
             GameCompletion = GameCompletion + 0.08163265f;
         }
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; 6 > i; i++) {
         if ((PirakaUnlocked[i] | PirakaUnlocked[6] | (Game.GenFlags[5] != 0)) == 0) {
             slot = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[i] + 1].Indx - 1];
             if (LevelCompletePending == slot || LevelsCompleted[slot] != 0) {
@@ -1240,20 +1245,22 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
         }
         GameCompletion = (float)add * 0.2857143f + GameCompletion;
     }
-    if (PirakaUnlocked[6] == 0) {
+    if (PirakaUnlocked[6] != 0) {
+        add = 0;
+    } else {
         slot = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[6] + 1].Indx - 1];
         if (LevelCompletePending == slot || LevelsCompleted[slot] != 0) {
             add = 1;
         } else {
             add = 0;
         }
-    } else {
-        add = 0;
     }
     GameCompletion = (float)add * 0.2857143f + GameCompletion;
-    if (99.999f < 0.08163265f + GameCompletion) {
-        GameCompletion = 100.0f;
+    if (!(99.999f < 0.08163265f + GameCompletion)) {
+        return;
     }
+    GameCompletion = 100.0f;
+    
 }
 
 // FUNCTION: BIONICLE 0x49bba0

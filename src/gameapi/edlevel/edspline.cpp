@@ -951,9 +951,9 @@ void SplineEditor::GenLinearPoints(int ix) {
 
 // FUNCTION: BIONICLE 0x529f60
 void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NUMTL *mtl, NUCOLOUR32 col) {
-    VuVec eye;
-    NUVTX_TC1 vtx[2];
+    float d2;
     VuVec pnts[6];
+    VuVec eye;
     VuVec &a = pnts[0];
     VuVec &b = pnts[1];
     VuVec &c = pnts[2];
@@ -962,7 +962,6 @@ void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NU
     VuVec &abc = pnts[5];
     VuVec d;
     float d1;
-    float d2;
 
     eye.x = global_camera.mtx._30;
     eye.y = global_camera.mtx._31;
@@ -991,9 +990,10 @@ void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NU
         BezierDrawDepth--;
         return;
     }
-    vtx[0].pnt.y = p1->y;
-    vtx[0].pnt.x = p1->x;
+    NUVTX_TC1 vtx[2];
     vtx[0].pnt.z = p1->z;
+    vtx[0].pnt.x = p1->x;
+    vtx[0].pnt.y = p1->y;
     vtx[1].pnt.y = p2->y;
     vtx[1].pnt.x = p2->x;
     vtx[1].pnt.z = p2->z;

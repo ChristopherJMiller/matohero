@@ -586,26 +586,30 @@ unsigned int FogPalTo;
 /* Blends the fog colour into a 256-entry palette (the original writes FogPal[1..256]). */
 // FUNCTION: BIONICLE 0x487670
 void FogPalCalc() {
+    int lp;
     int rf, gf, bf, af;
     int rn, gn, bn, an;
     unsigned short hf, hn;
 
-    int lp;
     if (0 != FogPalTo) {
         hf = (unsigned short)(FogPalFrom >> 16);
-        gf = (FogPalFrom >> 8) & 0xff;
         bf = hf & 0xff;
         af = hf >> 8;
-        hn = (unsigned short)(FogPalTo >> 16);
+        gf = (FogPalFrom >> 8) & 0xff;
         gn = (FogPalTo >> 8) & 0xff;
+        hn = (unsigned short)(FogPalTo >> 16);
         bn = hn & 0xff;
         rf = FogPalFrom & 0xff;
         an = hn >> 8;
         rn = FogPalTo & 0xff;
-        for (lp = 0; 256 > lp; lp++) {
-            FogPal[256 - lp] = ((((an * (256 - lp) + af * lp) >> 8) & 0xff) << 24) |
-                               ((((bn * (256 - lp) + bf * lp) >> 8) & 0xff) << 16) |
-                               ((((gn * (256 - lp) + gf * lp) >> 8) & 0xff) << 8) | (((rn * (256 - lp) + rf * lp) >> 8) & 0xff);
+        lp = 0;
+        if (lp < 256) {
+            do {
+                FogPal[256 - lp] = ((((an * (256 - lp) + af * lp) >> 8) & 0xff) << 24) |
+                                   ((((bn * (256 - lp) + bf * lp) >> 8) & 0xff) << 16) |
+                                   ((((gn * (256 - lp) + gf * lp) >> 8) & 0xff) << 8) | (((rn * (256 - lp) + rf * lp) >> 8) & 0xff);
+                lp++;
+            } while (lp < 256);
         }
         ((void (*)(int *))NuEmptyFolded)(FogPal);
     } else {

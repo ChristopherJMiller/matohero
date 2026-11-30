@@ -2799,177 +2799,180 @@ extern "C" float PcInput_GetMouseDeltaY(void);
 
 // FUNCTION: BIONICLE 0x44be00
 void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
-    unsigned int Old;
     float DPad[4];
+    unsigned int Old;
     float Sens;
-    int Temp;
     NUFILE Handle;
 
-    if (GamePad != NULL) {
-        if (Pad[0] == NULL || DAT_0064dd28 != 0.0f || (DAT_0064dc44 != NULL && AttractFadeOut != 0.0f)) {
-            GamePad->AnyButtonPressed = 0;
-            GamePad->CrouchAim = 0;
-            GamePad->SpecialAbilityDB = 0;
-            GamePad->Strafe = 0.0f;
-            GamePad->BringOnHud = 0;
-            GamePad->Turn = 0.0f;
-            GamePad->Move = 0.0f;
-            GamePad->FreeLookX = 0.0f;
-            GamePad->FreeLookY = 0.0f;
-            GamePad->ChangeCharacter = 0;
-            GamePad->NextCharacter = 0;
-            GamePad->PrevCharacter = 0;
-            GamePad->FirePrimary = 0;
-            GamePad->AlterZoom = 0;
-            GamePad->DebugRun = 0;
-            GamePad->MenuUp = 0;
-            GamePad->MenuRight = 0;
-            GamePad->MenuDown = 0;
-            GamePad->MenuLeft = 0;
-            GamePad->MenuActivate = 0;
-            GamePad->MenuCancel = 0;
-            GamePad->MenuCheat = 0;
-            GamePad->SpecialAbility = 0;
+    int Temp;
+    if (GamePad == NULL) {
+        return;
+    }
+    if (!(Pad[0] == NULL || DAT_0064dd28 != 0.0f || (DAT_0064dc44 != NULL && AttractFadeOut != 0.0f))) {
+        DPad[0] = (float)Pad[0]->l_alg_x - 127.0f;
+        DPad[1] = (float)Pad[0]->l_alg_y - 127.0f;
+        DPad[2] = (float)Pad[0]->r_alg_x - 127.0f;
+        DPad[3] = (float)Pad[0]->r_alg_y - 127.0f;
+        NUPAD_STICK(DPad[0], DPad[0]);
+        NUPAD_STICK(DPad[1], DPad[1]);
+        NUPAD_STICK(DPad[2], DPad[2]);
+        NUPAD_STICK(DPad[3], DPad[3]);
+        CLAMP_STICK(DPad[0]);
+        CLAMP_STICK(DPad[1]);
+        CLAMP_STICK(DPad[2]);
+        CLAMP_STICK(DPad[3]);
+        GamePad->Move = -DPad[1];
+        GamePad->Turn = DPad[0];
+        GamePad->FreeLookX = DPad[2];
+        GamePad->FreeLookY = -DPad[3];
+        if (PcInput_KeyChanged(1) != 0) {
+            Pad[0]->paddata_db |= 0x800;
+        }
+        if (PcInput_PortIsKeyboard(0) == 0 ||
+            (DAT_0064dc44 != NULL && DAT_006517c0 != NULL && DAT_006517c0->CurrentContextMoveArea != NULL &&
+             DAT_006517c0->CurrentContextMoveArea->Active != 0)) {
             GamePad->MouseX = 0.0f;
             GamePad->MouseY = 0.0f;
-            GamePad->StrafeLock = 0;
         } else {
-            DPad[0] = (float)Pad[0]->l_alg_x - 127.0f;
-            DPad[1] = (float)Pad[0]->l_alg_y - 127.0f;
-            DPad[2] = (float)Pad[0]->r_alg_x - 127.0f;
-            DPad[3] = (float)Pad[0]->r_alg_y - 127.0f;
-            NUPAD_STICK(DPad[0], DPad[0]);
-            NUPAD_STICK(DPad[1], DPad[1]);
-            NUPAD_STICK(DPad[2], DPad[2]);
-            NUPAD_STICK(DPad[3], DPad[3]);
-            CLAMP_STICK(DPad[0]);
-            CLAMP_STICK(DPad[1]);
-            CLAMP_STICK(DPad[2]);
-            CLAMP_STICK(DPad[3]);
-            GamePad->Move = -DPad[1];
-            GamePad->Turn = DPad[0];
-            GamePad->FreeLookX = DPad[2];
-            GamePad->FreeLookY = -DPad[3];
-            if (PcInput_KeyChanged(1) != 0) {
-                Pad[0]->paddata_db |= 0x800;
-            }
-            if (PcInput_PortIsKeyboard(0) == 0 ||
-                (DAT_0064dc44 != NULL && DAT_006517c0 != NULL && DAT_006517c0->CurrentContextMoveArea != NULL &&
-                 DAT_006517c0->CurrentContextMoveArea->Active != 0)) {
-                GamePad->MouseX = 0.0f;
-                GamePad->MouseY = 0.0f;
-            } else {
-                Sens = TheProfile.Preferences.Field20;
-                GamePad->MouseX = -(PcInput_GetMouseDeltaX() * 0.007874016f);
-                GamePad->MouseY = -(PcInput_GetMouseDeltaY() * 0.007874016f);
-                GamePad->MouseX = (0.016666668f / FRAMETIME) * GamePad->MouseX * Sens;
-                GamePad->MouseY = (0.016666668f / FRAMETIME) * GamePad->MouseY * Sens;
-            }
-            if (Game.Field3c0 != 0) {
-                SuppressFireButton = 1;
-            } else if ((Pad[0]->paddata & 0x40) == 0) {
-                SuppressFireButton = 0;
-            }
-            GamePad->CrouchAim = 0;
-            GamePad->ChangeCharacter = Game.In3DMenu == 0 && (Pad[0]->paddata_db & 0x10) != 0;
-            GamePad->PrevCharacter = Pad[0]->paddata_db >> 2;
-            GamePad->NextCharacter = Pad[0]->paddata_db >> 3;
-            GamePad->FirePrimary = (Pad[0]->paddata & 0x40) != 0 && !SuppressFireButton;
-            GamePad->ActivateGoldMode = Pad[0]->paddata_db >> 7;
-            GamePad->SpecialAbility = Pad[0]->paddata >> 5;
-            GamePad->SpecialAbilityDB = Pad[0]->paddata_db >> 5;
-            GamePad->DebugRun = GameDebug.Enabled != 0 && (Pad[0]->paddata & 0x4000) != 0 && !(DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0);
-            GamePad->AlterZoom = 0;
-            GamePad->MenuActivate = Pad[0]->paddata_db >> 6;
-            GamePad->MenuCancel = Pad[0]->paddata_db >> 4;
-            GamePad->MenuCheat = (Pad[0]->paddata_db & 0x80) != 0 && (Pad[0]->paddata & 0x20) != 0;
-            GamePad->MenuLeftNoDB = (Pad[0]->paddata & 0x8000) != 0 || DPad[0] < 0.0f;
-            GamePad->MenuRightNoDB = (Pad[0]->paddata & 0x2000) != 0 || DPad[0] > 0.0f;
-            GamePad->MenuUp = (Pad[0]->paddata_db & 0x1000) != 0 || (DPad[1] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[1]);
-            GamePad->MenuDown = (Pad[0]->paddata_db & 0x4000) != 0 || (DPad[1] > MenuStickThreshold && OldDPad[1] <= MenuStickThreshold);
-            GamePad->MenuLeft = (Pad[0]->paddata_db & 0x8000) != 0 || (DPad[0] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[0]) || (Pad[0]->paddata_db & 0x200) != 0;
-            GamePad->MenuRight = (Pad[0]->paddata_db & 0x2000) != 0 || (DPad[0] > MenuStickThreshold && OldDPad[0] <= MenuStickThreshold) || (Pad[0]->paddata_db & 0x400) != 0;
-            GamePad->BringOnHud = Pad[0]->paddata_db >> 8;
-            OldDPad[0] = DPad[0];
-            OldDPad[1] = DPad[1];
-            OldDPad[2] = DPad[2];
-            OldDPad[3] = DPad[3];
-            GAMEPAD_FLAGS |= (PcInput_KeyChanged(200) & 1) << 7;
-            GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xcd) & 1) << 8;
-            GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xd0) & 1) << 9;
-            GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xcb) & 1) << 10;
-            GAMEPAD_FLAGS |= (PcInput_KeyChanged(0x9c) != 0 || PcInput_KeyChanged(0x1c) != 0) << 11;
-            GAMEPAD_FLAGS |= (PcInput_KeyChanged(1) & 1) << 12;
-            GAMEPAD_FLAGS |= (PcInput_KeyDown(0xcb) & 1) << 16;
-            Temp = PcInput_KeyDown(0xcd);
-            Old = GAMEPAD_FLAGS;
+            Sens = TheProfile.Preferences.Field20;
+            GamePad->MouseX = -(PcInput_GetMouseDeltaX() * 0.007874016f);
+            GamePad->MouseY = -(PcInput_GetMouseDeltaY() * 0.007874016f);
+            GamePad->MouseX = (0.016666668f / FRAMETIME) * GamePad->MouseX * Sens;
+            GamePad->MouseY = (0.016666668f / FRAMETIME) * GamePad->MouseY * Sens;
+        }
+        if (Game.Field3c0 != 0) {
+            SuppressFireButton = 1;
+        } else if ((Pad[0]->paddata & 0x40) == 0) {
+            SuppressFireButton = 0;
+        }
+        GamePad->PrevCharacter = Pad[0]->paddata_db >> 2;
+        GamePad->ChangeCharacter = 0 == Game.In3DMenu && (Pad[0]->paddata_db & 0x10) != 0;
+        GamePad->CrouchAim = 0;
+        GamePad->NextCharacter = Pad[0]->paddata_db >> 3;
+        GamePad->FirePrimary = (Pad[0]->paddata & 0x40) != 0 && !SuppressFireButton;
+        GamePad->ActivateGoldMode = Pad[0]->paddata_db >> 7;
+        GamePad->SpecialAbility = Pad[0]->paddata >> 5;
+        GamePad->SpecialAbilityDB = Pad[0]->paddata_db >> 5;
+        GamePad->DebugRun = GameDebug.Enabled != 0 && (Pad[0]->paddata & 0x4000) != 0 && !(DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0);
+        GamePad->AlterZoom = 0;
+        GamePad->MenuActivate = Pad[0]->paddata_db >> 6;
+        GamePad->MenuCancel = Pad[0]->paddata_db >> 4;
+        GamePad->MenuCheat = (Pad[0]->paddata_db & 0x80) != 0 && (Pad[0]->paddata & 0x20) != 0;
+        GamePad->MenuLeftNoDB = (Pad[0]->paddata & 0x8000) != 0 || DPad[0] < 0.0f;
+        GamePad->MenuRightNoDB = (Pad[0]->paddata & 0x2000) != 0 || DPad[0] > 0.0f;
+        GamePad->MenuUp = (Pad[0]->paddata_db & 0x1000) != 0 || (DPad[1] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[1]);
+        GamePad->MenuDown = (Pad[0]->paddata_db & 0x4000) != 0 || (DPad[1] > MenuStickThreshold && OldDPad[1] <= MenuStickThreshold);
+        GamePad->MenuLeft = (Pad[0]->paddata_db & 0x8000) != 0 || (DPad[0] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[0]) || (Pad[0]->paddata_db & 0x200) != 0;
+        GamePad->MenuRight = (Pad[0]->paddata_db & 0x2000) != 0 || (DPad[0] > MenuStickThreshold && OldDPad[0] <= MenuStickThreshold) || (Pad[0]->paddata_db & 0x400) != 0;
+        GamePad->BringOnHud = Pad[0]->paddata_db >> 8;
+        OldDPad[0] = DPad[0];
+        OldDPad[1] = DPad[1];
+        OldDPad[2] = DPad[2];
+        OldDPad[3] = DPad[3];
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(200) & 1) << 7;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xcd) & 1) << 8;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xd0) & 1) << 9;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xcb) & 1) << 10;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0x9c) != 0 || PcInput_KeyChanged(0x1c) != 0) << 11;
+        GAMEPAD_FLAGS |= (PcInput_KeyChanged(1) & 1) << 12;
+        GAMEPAD_FLAGS |= (PcInput_KeyDown(0xcb) & 1) << 16;
+        Temp = PcInput_KeyDown(0xcd);
+        Old = GAMEPAD_FLAGS;
+        GAMEPAD_FLAGS = Old | (Temp & 1) << 17;
+        if ((Old & 0x1000) != 0) {
             GAMEPAD_FLAGS = Old | (Temp & 1) << 17;
-            if ((Old & 0x1000) != 0) {
-                GAMEPAD_FLAGS = Old | (Temp & 1) << 17;
-            }
-            if (GenFlags[0x79] == 0) {
-                GamePad->Strafe = 0.0f;
-                GamePad->StrafeLock = (Pad[0]->paddata & 3) != 0;
-            } else {
-                GamePad->Strafe = (float)(Pad[0]->r1_alg - Pad[0]->l1_alg) * TriggerScale * 0.003921569f;
-                if (GamePad->Strafe > 1.0f) {
-                    GamePad->Strafe = 1.0f;
-                } else if (GamePad->Strafe < -1.0f) {
-                    GamePad->Strafe = -1.0f;
-                }
-                GamePad->StrafeLock = 0;
-            }
+        }
+        if (GenFlags[0x79] == 0) {
             GamePad->Strafe = 0.0f;
-            if ((jpad[0]->paddata & 0x400) != 0 && (DAT_0064dc44 == NULL || DAT_006517c0 == NULL || DAT_006517c0->CurrentContextMoveArea == NULL || DAT_006517c0->CurrentContextMoveArea->Active == 0)) {
+            GamePad->StrafeLock = (Pad[0]->paddata & 3) != 0;
+        } else {
+            GamePad->Strafe = (float)(Pad[0]->r1_alg - Pad[0]->l1_alg) * TriggerScale * 0.003921569f;
+            if (GamePad->Strafe > 1.0f) {
                 GamePad->Strafe = 1.0f;
-            }
-            if ((jpad[0]->paddata & 0x200) != 0 && (DAT_0064dc44 == NULL || DAT_006517c0 == NULL || DAT_006517c0->CurrentContextMoveArea == NULL || DAT_006517c0->CurrentContextMoveArea->Active == 0)) {
+            } else if (GamePad->Strafe < -1.0f) {
                 GamePad->Strafe = -1.0f;
             }
-            GamePad->AnyButtonPressed = 0;
-            if (Pad[0]->paddata != 0) {
-                GamePad->AnyButtonPressed = 1;
-            }
-            if (DPad[0] != 0.0f) {
-                GamePad->AnyButtonPressed = 1;
-            }
-            if (DPad[1] != 0.0f) {
-                GamePad->AnyButtonPressed = 1;
-            }
-            if (DPad[2] != 0.0f) {
-                GamePad->AnyButtonPressed = 1;
-            }
-            if (DPad[3] != 0.0f) {
-                GamePad->AnyButtonPressed = 1;
-            }
+            GamePad->StrafeLock = 0;
         }
-        if (0.0f == GamePad->Move && GamePad->Turn == 0.0f && GamePad->FreeLookX == 0.0f && GamePad->FreeLookY == 0.0f) {
-            GamePad->MoveOrFreeLook = 0;
-        } else {
-            GamePad->MoveOrFreeLook = 1;
+        GamePad->Strafe = 0.0f;
+        if ((jpad[0]->paddata & 0x400) != 0 && (DAT_0064dc44 == NULL || DAT_006517c0 == NULL || NULL == DAT_006517c0->CurrentContextMoveArea || DAT_006517c0->CurrentContextMoveArea->Active == 0)) {
+            GamePad->Strafe = 1.0f;
         }
-        GamePad->DebugFloat[0] = LevelTime;
-        GamePad->DebugInt[0] = RecIndx;
-        if (RecMode != 0 && RecActive != 0) {
-            if (RecMode == 1) {
-                if (RecIndx < 0x1518) {
-                    memcpy(PadRecBuffer + RecIndx * sizeof(gamepad_s), GamePad, sizeof(gamepad_s));
+        if ((jpad[0]->paddata & 0x200) != 0 && (DAT_0064dc44 == NULL || DAT_006517c0 == NULL || NULL == DAT_006517c0->CurrentContextMoveArea || DAT_006517c0->CurrentContextMoveArea->Active == 0)) {
+            GamePad->Strafe = -1.0f;
+        }
+        GamePad->AnyButtonPressed = 0;
+        if (Pad[0]->paddata != 0) {
+            GamePad->AnyButtonPressed = 1;
+        }
+        if (DPad[0] != 0.0f) {
+            GamePad->AnyButtonPressed = 1;
+        }
+        if (DPad[1] != 0.0f) {
+            GamePad->AnyButtonPressed = 1;
+        }
+        if (DPad[2] != 0.0f) {
+            GamePad->AnyButtonPressed = 1;
+        }
+        if (DPad[3] != 0.0f) {
+            GamePad->AnyButtonPressed = 1;
+        }
+    } else {
+        GamePad->AnyButtonPressed = 0;
+        GamePad->CrouchAim = 0;
+        GamePad->SpecialAbilityDB = 0;
+        GamePad->Strafe = 0.0f;
+        GamePad->BringOnHud = 0;
+        GamePad->Turn = 0.0f;
+        GamePad->Move = 0.0f;
+        GamePad->FreeLookX = 0.0f;
+        GamePad->FreeLookY = 0.0f;
+        GamePad->ChangeCharacter = 0;
+        GamePad->NextCharacter = 0;
+        GamePad->PrevCharacter = 0;
+        GamePad->FirePrimary = 0;
+        GamePad->AlterZoom = 0;
+        GamePad->DebugRun = 0;
+        GamePad->MenuRight = 0;
+        GamePad->MenuUp = 0;
+        GamePad->MenuDown = 0;
+        GamePad->MenuLeft = 0;
+        GamePad->MenuActivate = 0;
+        GamePad->MenuCancel = 0;
+        GamePad->MenuCheat = 0;
+        GamePad->SpecialAbility = 0;
+        GamePad->MouseX = 0.0f;
+        GamePad->MouseY = 0.0f;
+        GamePad->StrafeLock = 0;
+    }
+    if (!(GamePad->Move == 0.0f && GamePad->Turn == 0.0f && GamePad->FreeLookX == 0.0f && GamePad->FreeLookY == 0.0f)) {
+        GamePad->MoveOrFreeLook = 1;
+    } else {
+        GamePad->MoveOrFreeLook = 0;
+    }
+    GamePad->DebugFloat[0] = LevelTime;
+    GamePad->DebugInt[0] = RecIndx;
+    if (RecMode != 0 && RecActive != 0) {
+        if (RecMode == 1) {
+            if (RecIndx < 0x1518) {
+                memcpy(PadRecBuffer + RecIndx * sizeof(gamepad_s), GamePad, sizeof(gamepad_s));
+            }
+            if ((Pad[1]->paddata_db & 0x7ffffff) != 0) {
+                Handle = NuFileOpen("Test.Rec", NUFILE_WRITE);
+                if (Handle != 0) {
+                    NuFileWrite(Handle, PadRecBuffer, PadRecBufferSize);
+                    NuFileClose(Handle);
                 }
-                if ((Pad[1]->paddata_db & 0x7ffffff) != 0) {
-                    Handle = NuFileOpen("Test.Rec", NUFILE_WRITE);
-                    if (Handle != 0) {
-                        NuFileWrite(Handle, PadRecBuffer, PadRecBufferSize);
-                        NuFileClose(Handle);
-                    }
-                }
-            } else if (RecMode == 2 && RecIndx < 0x1518) {
-                memcpy(GamePad, PadRecBuffer + RecIndx * sizeof(gamepad_s), sizeof(gamepad_s));
             }
-        }
-        if (In3DMenu != 0) {
-            In3DMenu--;
+        } else if (2 == RecMode && RecIndx < 0x1518) {
+            memcpy(GamePad, PadRecBuffer + RecIndx * sizeof(gamepad_s), sizeof(gamepad_s));
         }
     }
+    if (In3DMenu == 0) {
+        return;
+    }
+    In3DMenu--;
+    
 }
 
 /* Process's statics (names are placeholders). */
@@ -3011,12 +3014,12 @@ void PlayTrailer(VARIPTR *BuffStart, VARIPTR *BuffEnd);
 
 // FUNCTION: BIONICLE 0x450ec0
 void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
+    int OkToProgress;
     int _Paused;
     int BufferLimit;
     int NewInOptionsMenu;
-    int OkToProgress;
-    int NextLevelSlot;
     int NextNotOk;
+    int NextLevelSlot;
     NUFILE FileHandle;
     char String[256];
     char SubString[32];
@@ -3029,11 +3032,7 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
     int Slot;
     char Chr;
 
-    if ((OptionsWindowMain == NULL || !WINDOW_ACTIVE(OptionsWindowMain)) && (OptionsWindowScreenAdjust == NULL || !WINDOW_ACTIVE(OptionsWindowScreenAdjust))) {
-        NewInOptionsMenu = 0;
-    } else {
-        NewInOptionsMenu = 1;
-    }
+    NewInOptionsMenu = (OptionsWindowMain == NULL || !WINDOW_ACTIVE(OptionsWindowMain)) && (OptionsWindowScreenAdjust == NULL || !WINDOW_ACTIVE(OptionsWindowScreenAdjust)) ? 0 : 1;
     if (NewInOptionsMenu != *(int *)&SpinnerAngle) {
         *(int *)&SpinnerAngle = NewInOptionsMenu;
         if (NewInOptionsMenu != 0) {
@@ -3129,7 +3128,7 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                                     // STRING: BIONICLE 0x5cd1cc
                                     sprintf(SubString, " [%d] ", LevelsAvailable->OriginalGoldCanisterMask[i][j]);
                                 }
-                                CopyStringAt(String, SubString, 0x64 + j * 6);
+                                CopyStringAt(String, SubString, 0x64 + 6 * j);
                             }
                         }
                         if (BufferLimit != 0 && LevelsAvailable->BufferSizeUsed[i] >= BufferLimit) {
@@ -3155,7 +3154,7 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                     MaxMem[0] = TheDownloadManager->Character.PermCre[0][1].MaxMemUsed;
                 }
                 MaxMem[1] = TheDownloadManager->Character.PermCre[1][1].MaxMemUsed;
-                if (TheDownloadManager->Character.PermCre[1][1].MaxMemUsed < TheDownloadManager->Character.PermCre[1][0].MaxMemUsed) {
+                if (TheDownloadManager->Character.PermCre[1][0].MaxMemUsed > TheDownloadManager->Character.PermCre[1][1].MaxMemUsed) {
                     MaxMem[1] = TheDownloadManager->Character.PermCre[1][0].MaxMemUsed;
                 }
                 MaxMem[2] = TheDownloadManager->Character.PermCre[2][0].MaxMemUsed;
@@ -3167,15 +3166,19 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                 memset(MasksFound, 0, sizeof(MasksFound));
                 NumMasks = 0;
                 NumDistinctMasks = 0;
-                for (i = 0; i < LevelsAvailable->NumLevelsAvail; i++) {
-                    for (j = 0; j < 4; j++) {
-                        if (LevelsAvailable->GoldCanisterMask[i][j] >= 0 && LevelsAvailable->GoldCanisterMask[i][j] < 100) {
-                            MasksFound[LevelsAvailable->GoldCanisterMask[i][j]]++;
+                i = 0;
+                if (i < LevelsAvailable->NumLevelsAvail) {
+                    do {
+                        for (j = 0; j < 4; j++) {
+                            if (LevelsAvailable->GoldCanisterMask[i][j] >= 0 && LevelsAvailable->GoldCanisterMask[i][j] < 100) {
+                                MasksFound[LevelsAvailable->GoldCanisterMask[i][j]]++;
+                            }
                         }
-                    }
+                        i++;
+                    } while (i < LevelsAvailable->NumLevelsAvail);
                 }
                 for (i = 0; i < 100; i++) {
-                    if (MasksFound[i] != 1) {
+                    if (1 != MasksFound[i]) {
                         // STRING: BIONICLE 0x5cd17c
                         NuFileWriteStringV(FileHandle, "Mask %d found %d times\r\n", i, MasksFound[i]);
                     }
@@ -3294,7 +3297,7 @@ NoDemoPanChange:
     if (DAT_0064dd28 != 0.0f && ProcessTimer(DAT_0064dd28) != 0) {
         DAT_0064dd28 = 0.0f;
     }
-    StartTextFade = StartTextFade - DAT_00601074 * FRAMETIME;
+    StartTextFade = StartTextFade - FRAMETIME * DAT_00601074;
     if (StartTextFade < 0.0f) {
         StartTextFade = 1.0f;
     }

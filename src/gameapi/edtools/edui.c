@@ -663,13 +663,13 @@ static int eduicbRenderSelWithClipColour(EDUIMENU *menu, EDUIITEM *item, int x, 
 /* A check box: the text, then a diamond on the right (outlined, or a tick when lit). */
 // FUNCTION: BIONICLE 0x4f7d80
 static int eduicbRenderCheck(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
+    int t;
+    int r;
+    int b;
     int h;
     int yoff;
     int l;
     int pts[12];
-    int t;
-    int r;
-    int b;
 
     item->xp = x;
     item->yp = y;
@@ -685,9 +685,9 @@ static int eduicbRenderCheck(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w
     b = t + ((h - 3) << 3);
     if (item->highlight) {
         pts[0] = l;
+        pts[4] = pts[2];
         pts[1] = (b + t) >> 1;
         pts[2] = (((r + l) >> 1) + l) >> 1;
-        pts[4] = pts[2];
         pts[3] = (pts[1] + b) >> 1;
         pts[5] = b;
         pts[6] = r;
@@ -695,8 +695,8 @@ static int eduicbRenderCheck(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w
         NuRndrTriStrip2di(pts, 0, 4, item->attr.acol[0], uimtls[0]);
     } else {
         pts[0] = l;
-        pts[2] = (((r + l) >> 1) + l) >> 1;
         pts[1] = (b + t) >> 1;
+        pts[2] = (((r + l) >> 1) + l) >> 1;
         pts[3] = (pts[1] + b) >> 1;
         pts[5] = t;
         pts[4] = r;

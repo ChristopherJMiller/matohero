@@ -680,8 +680,6 @@ void TerrainCharacter::ProcessBegin() {
 // FUNCTION: BIONICLE 0x4aa4c0
 int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDir, float MoveMag, int SlideFlags) {
     RayResult Result;
-    VuVec TempPos;
-    VuVec TempDir;
     float ToFi;
     float RemainingToMoveDist;
     int Depth;
@@ -689,12 +687,11 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
     int NewHitFlags;
     int TFlag;
     int Steep;
-    Geom *C;
     float fDot;
     float fMag;
 
-    TempPos = *Pos;
-    TempDir = *MoveDir;
+    VuVec TempPos = *Pos;
+    VuVec TempDir = *MoveDir;
     RemainingToMoveDist = MoveMag;
     Depth = 3;
     Exit = 0;
@@ -702,6 +699,7 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
     FloorNormal = Upwards;
     TerrainType = 0;
     TFlag = 0;
+    Geom *C;
     while (1) {
         ToFi = RemainingToMoveDist;
         C = SceneMgr->SphereCast(TempPos, TempDir, Radius, ScaleY, ToFi, &Result);
@@ -734,7 +732,7 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
             }
             if (!Result.Embedded) {
                 NewHitFlags |= 1;
-                Steep = Result.HitNormal.x * Upwards.x + Result.HitNormal.y * Upwards.y + Result.HitNormal.z * Upwards.z < SteepDot;
+                Steep = Result.HitNormal.x * Upwards.x + Upwards.y * Result.HitNormal.y + Upwards.z * Result.HitNormal.z < SteepDot;
                 if (SlideFlags == 2) {
                     DrawDebugLine(&Result.HitPoint, &Result.HitNormal, DebugCastCols[Depth + 4], 0, 2, 2500.0f);
                     DrawDebugSphere3(&Result.HitPoint, 0.2f, DebugCastCols[Depth], 0, 2, 2500.0f);
@@ -743,7 +741,7 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
                     FloorNormal = Result.HitNormal;
                     TFlag = !Steep + 1;
                 }
-                if (SlideFlags == 2 || (SlideFlags == 1 && Steep)) {
+                if (2 == SlideFlags || (SlideFlags == 1 && Steep)) {
                     VuVecScaleAccum(&TempPos, &Result.HitNormal, 0.01f);
                     if (fDot < 0.0f) {
                         VuVecScaleAccum(&TempDir, &Result.HitNormal, -fDot);

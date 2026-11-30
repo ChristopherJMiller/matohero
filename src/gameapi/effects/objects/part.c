@@ -384,8 +384,8 @@ int AddFiniteShotPART(int type, NUVEC *pos, int repeats) {
 // FUNCTION: BIONICLE 0x5003c0
 PART *AddPart(ADDPART *ap) {
     PART *part;
-    NUVEC vec;
     NUMTX lmtx;
+    NUVEC vec;
     int count;
     int i;
 
@@ -393,21 +393,23 @@ PART *AddPart(ADDPART *ap) {
     vec.y = 0.0f;
     vec.z = -1.0f;
     if ((ap->gobj == NULL && ap->hspecial == NULL && ap->i_obj != -1 && ap->i_obj != 9999)
-        || (ap->hspecial != NULL && NuSpecialExistsFn(ap->hspecial) == 0)) {
+        || (NULL != ap->hspecial && NuSpecialExistsFn(ap->hspecial) == 0)) {
         return NULL;
     }
     part = &Part[i_part];
-    for (count = 0; part->active && (part->flags & 0x200) && count < MAXPARTS; count++) {
+    count = 0;
+    while (part->active && (part->flags & 0x200) && count < MAXPARTS) {
         i_part++;
         if (i_part == MAXPARTS) {
             i_part = 0;
         }
         part = &Part[i_part];
+        count++;
     }
     if (count != MAXPARTS) {
         part = &Part[i_part];
         if (part->active) {
-            if (part->StolenFn != NULL) {
+            if (NULL != part->StolenFn) {
                 part->StolenFn(part);
             }
             KillPart(part, 0);
@@ -425,10 +427,10 @@ PART *AddPart(ADDPART *ap) {
             }
             NuMtxSetTranslation(&part->mtx, ap->pos);
         }
-        part->start_pos = *(NUVEC *)&part->mtx._30;
         part->owner = ap->owner;
-        part->owner_flags = ap->owner_flags;
+        part->start_pos = *(NUVEC *)&part->mtx._30;
         part->target = ap->target;
+        part->owner_flags = ap->owner_flags;
         part->mom = *ap->mom;
         part->maxlifeleft = part->lifeleft = ap->lifeleft;
         part->id = -1;
@@ -443,8 +445,8 @@ PART *AddPart(ADDPART *ap) {
         part->bounce = ap->bounce;
         part->height = ap->height;
         part->i_obj = ap->i_obj;
-        part->stopped = 0;
         part->active = 1;
+        part->stopped = 0;
         part->flags = ap->flags;
         part->misc1 = 0;
         if (ap->rtl != NULL) {
@@ -546,9 +548,9 @@ PART *AddPart(ADDPART *ap) {
 /* Runs the emitters: switches them on and off and throws out the parts due this frame. */
 // FUNCTION: BIONICLE 0x500aa0
 void UpdatePartEmits(float frametime) {
-    float lastcamdist;
     NUHSPECIAL hspecial;
     int j;
+    float lastcamdist;
     ADDPART ap;
     float nextemit;
     int i;
@@ -601,7 +603,7 @@ void UpdatePartEmits(float frametime) {
                     break;
                 }
             }
-            if (pe->active == 2) {
+            if (2 == pe->active) {
                 float diff;
 
                 PARTStartOffset(i, 0.0f);
@@ -654,12 +656,13 @@ void UpdatePartEmits(float frametime) {
                             float r = NuRandFloatSeeded(&partseed);
                             char hadsounds = pe->sounds;
 
-                            pe->offtime = r * pt->ival_on_ran + pt->ival_on + pe->ontime;
-                            if (hadsounds != 0 && pe->active != 0) {
+                            pe->offtime = r * pt->ival_on_ran + (pt->ival_on + pe->ontime);
+                            if (0 != hadsounds && pe->active != 0) {
                                 for (j = 0; j < 4; j++) {
-                                    if (pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_ONEDGE) {
-                                        PlaySfxById(pt->sound_id[j], &pe->pos);
+                                    if (!(pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_ONEDGE)) {
+                                        continue;
                                     }
+                                    PlaySfxById(pt->sound_id[j], &pe->pos);
                                 }
                             }
                             if (pe->repeats != 0 && --pe->repeats == 0) {
@@ -670,7 +673,7 @@ void UpdatePartEmits(float frametime) {
                         } else {
                             float r = NuRandFloatSeeded(&partseed);
                             char wasactive;
-                            float t = (pt->ival_off + r * pt->ival_off_ran) + pe->offtime;
+                            float t = (r * pt->ival_off_ran + pt->ival_off) + pe->offtime;
                             wasactive = pe->active;
 
                             nextemit = t + 0.001f;
@@ -681,9 +684,10 @@ void UpdatePartEmits(float frametime) {
                             }
                             if (pe->sounds != 0 && pe->active != 0) {
                                 for (j = 0; 4 > j; j++) {
-                                    if (pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_OFFEDGE) {
-                                        PlaySfxById(pt->sound_id[j], &pe->pos);
+                                    if (!(pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_OFFEDGE)) {
+                                        continue;
                                     }
+                                    PlaySfxById(pt->sound_id[j], &pe->pos);
                                 }
                             }
                         }
@@ -702,8 +706,8 @@ void UpdatePartEmits(float frametime) {
                         NuVecRotateY(&pos, &pos, pe->emitroty);
                         NuVecRotateX(&pos, &pos, pe->emitrotx);
                         NuVecAdd(&pos, &pos, &pe->pos);
-                        mom.x = 0.0f;
                         mom.z = 0.0f;
+                        mom.x = 0.0f;
                         mom.y = pt->speed;
                         ap.pos = &pos;
                         mom.x = NuRandFloatSeeded(&partseed) * pt->varemit.x * 2.0f - pt->varemit.x + mom.x;
@@ -750,10 +754,10 @@ void UpdatePartEmits(float frametime) {
                         ry = (int)((float)pt->instancevarroty * NuRandFloatSeeded(&partseed) * 2.0f + (float)pt->instanceroty - (float)pt->instancevarroty);
                         rz = (int)((float)pt->instancevarrotz * NuRandFloatSeeded(&partseed) * 2.0f + (float)pt->instancerotz - (float)pt->instancevarrotz);
                         ap.rotate_y = pt->instanceroty;
-                        ap.rotate_x = pt->instancerotx;
                         ap.rotate_variation_x = pt->instancevarrotx;
-                        ap.rotate_z = pt->instancerotz;
+                        ap.rotate_x = pt->instancerotx;
                         ap.rotate_variation_y = pt->instancevarroty;
+                        ap.rotate_z = pt->instancerotz;
                         ap.rotate_variation_z = pt->instancevarrotz;
                         NuMtxRotateX(&orient, rx);
                         NuMtxRotateY(&orient, ry);
@@ -788,24 +792,30 @@ void UpdatePartEmits(float frametime) {
                         ap.tint.y = pt->tintg;
                         AddPart(&ap);
                         if (pe->sounds != 0) {
-                            for (j = 0; 4 > j; j++) {
+                            j = 0;
+                            while (4 > j) {
                                 if (pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_PERPART) {
                                     PlaySfxById(pt->sound_id[j], &pe->pos);
                                 }
+                                j++;
                             }
                         }
                     }
                     pe->lastemit = nextemit;
-                    nextemit = nextemit + emitival;
+                    nextemit += emitival;
                 }
             } while (nextemit < partglobaltime + frametime);
         }
     }
     i = 0;
-    while (i <= setswitchptr) {
+    if (!(i <= setswitchptr)) {
+        return;
+    }
+    do {
         object_switches[setswitch[i][0]] = (char)setswitch[i][1];
         i++;
-    }
+    } while (i <= setswitchptr);
+    
 }
 
 /* An inline matrix copy, member by member (the header's NuMtxCopy stays a call). */
