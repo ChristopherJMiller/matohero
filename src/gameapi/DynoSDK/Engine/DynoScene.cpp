@@ -1447,7 +1447,7 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
         if (Set && 9 <= Set->Version) {
             int i;
             for (i = 0; i < Set->NumBodies; i++) {
-                RigidBody *Body = new RigidBody();
+                RigidBody *Body = new (0) RigidBody();
                 Rigids[i] = Body;
                 Geom *Shape = CreateShape(i, Set);
                 if (Shape) {
@@ -1460,7 +1460,7 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
                 Shape->GetCentreOfMass(LocalCom);
                 VuVec v = NegOf(LocalCom);
                 InertiaParallelAxis(InertiaTensor, BodyMass, v);
-                RigidMass *RMass = new RigidMass(BodyMass, InertiaTensor);
+                RigidMass *RMass = new (0) RigidMass(BodyMass, InertiaTensor);
                 if (RMass) {
                     RMass->SetCentreOfMass(LocalCom);
                     Body->SetRigidMass(RMass);
