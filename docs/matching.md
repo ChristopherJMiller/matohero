@@ -2845,6 +2845,22 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A struct local with one live field still has its whole slot in the original: write the
+  struct copy.** `dir = *(NUVEC *)&m._20; NuAtan2(dir.x, dir.z)` gave `CUT_DrawCharacter` the
+  original's frame. Assigning only the used fields lets the dead `dir.y` store go: 77% to 97%,
+  then 99.75% with `face_anim` read before `joint_anim` as the original loads them
+  (2026-11-29). `explain.py`'s frame signal and Ghidra's gap between two locals found it.
+- **Order a branch's arms by the compare the original falls through on.**
+  `CollideWithContextMovement` went from 89% to 97.9% (2026-11-29). The original's
+  fall-through is the "!= 0" copy, with the "== 0" call after it, so the fix was
+  `if (x != 0.0f) { copy; return 1; } call; return 1;`. The same held for `if (Dot2 > 0)
+  {front} AddScale...` against `if (Dot2 <= 0) {...}`. A float compare's form also fixes its
+  NaN arm, and the original's flag test shows which form it used.
+- **`fld [1.0]; fcomp st(1)` is `1.0f < X`, and `fld X; fcomp [1.0]` is `X > 1.0f`;**
+  `explain.py`'s float-sum note shows which side the constant sits on.
+- **A residue class can improve while the score drops.** A register swap on every line costs
+  more than a structural fix gains (`Action_EngageOpponent`), so judge by the diff.
+
 - **Build a member vector in place with the `VuVec` operators rather than through a temp.**
   `DynoScene::OldSphereCast` went from 72% to 98.5% (2026-11-29). It used to build
   `VuVec d = a - b; Result.HitNormal = d;` and scale with component-wise `.x *= s`. The fix
