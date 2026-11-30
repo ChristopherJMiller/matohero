@@ -2925,6 +2925,15 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Two node pointers each adjusted by a separate `add +4` before being pushed means named
+  locals:** `na = &nodes[i]; nb = &nodes[j]; f(&na->p, &nb->p)`. An inline `&nodes[i].p` folds
+  into a `lea` (`RowMoveWander`, 84% to 98.8% with the compare operand order and a store
+  order, 2026-11-30). A pointer `==` test's operand order sets which member loads first.
+- **A failure path the original jumps into another arm's identical tail is a label on that
+  tail plus `goto`** (`DebrisProcessControlChunks`, 81.3% to 83.8%).
+- **A global tested once and then reused (`>= 0`, then `!= 0`) needs a local**, so its flags are
+  reused (`GUIMaker::Render`, 95.5% to 97.3%).
+
 - **Unsolved: a store our MSVC drops as dead that the original keeps.** `NuSoundPlayStereoV`
   stores `i.SSampleR`/`i.SSampleL` before its loop and again at the exit. Storing to the struct
   earlier, or making the field the loop variable, didn't bring it back (2026-11-30). The same
