@@ -108,13 +108,13 @@ int ClassEditor::FindNearestObject(VuVec &Origin, ClassObject &ObjectHndl, int R
                 }
             }
             if (Dist > Radius) {
-                ObjectHndl.Clear();
-                return 0;
+                goto fail;
             }
         }
         ObjectHndl.Set(NearestClass, NearestObject);
         return 1;
     }
+fail:
     ObjectHndl.Clear();
     return 0;
 }
