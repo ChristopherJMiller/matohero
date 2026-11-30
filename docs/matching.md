@@ -2996,6 +2996,24 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Type and setcc signals (hand-g24, 2026-11-30):**
+  - An `unsigned char` field compared `!= 0xff` and passed on gives `cmp al, 0xff; movzx`. A
+    `(char)` cast gives `movsx` and passes a different value for 0x80-0xfe (a logic fix in
+    `Action_StrafeAttack2`). Check the `action_*` field types in aisys.h before casting.
+  - A byte field read once into an `int` local (`fl & 1`, `fl & 2`) gives the original's single
+    `movzx` (`Action_GoToLocator`).
+  - A guard `&& n > 0` before `for (i = 0; i < n; i++)` is extra code: drop it
+    (`CollideAbilityTriggerExit`).
+  - A `&processor->action_pos` pointer hoisted before `if (init)`, stored as
+    `*facepos = *(NUVEC *)&(a + b)`, is VisorakLaunch's form (`Action_BohrokLaunch` 68.7% to
+    84.7%).
+  - Constant stores to a one-bit field in if/else arms give the original's `or`/`and` byte
+    pair (a `?:` gives `sete`), but they shifted `xCutscene`'s register allocation
+    (93.9% to 80%). Judge by the whole function's score.
+  - Not fixable from source: `if (x) b = 1; else b = 0;` on a bool still folds to `setne`.
+  - "args" hits in this batch were push-vs-mov of string literals and two loads of a spilled
+    pointer, not wrong constants.
+
 - **Struct-copy and type signals (hand-g25, 2026-11-30):**
   - A matrix the original copies as 16 unrolled dwords, where ours emits `rep movsd`, became
     four `_VUVEC` row copies through one source pointer (`EffectsEdDrawTimeline`). Indexing
