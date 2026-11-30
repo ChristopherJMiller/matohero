@@ -505,8 +505,11 @@ int LevelManager::InsideAutoPickup(VuVec *Pos) {
         }
     }
     for (i = 0; i < AutoPickupCount; i++) {
-        if (InsideSpline(AutoPickupBounds[i], Pos) != 0 && InsideSpline(AutoPickupBounds[i], &DAT_00652cbc->Pos) == 0) {
-            return 1;
+        if (InsideSpline(AutoPickupBounds[i], Pos) != 0) {
+            VuVec *Self = &DAT_00652cbc->Pos;
+            if (InsideSpline(AutoPickupBounds[i], Self) == 0) {
+                return 1;
+            }
         }
     }
     return 0;
@@ -1170,12 +1173,14 @@ void LevelManager::ProcessContextCamera() {
     }
     if (NumContextCamera != 0) {
         if (CurrentContextCameraArea != NULL) {
-            if (InsideSpline(CurrentContextCameraArea->Bounds, &DAT_00652cbc->Pos) == 0) {
+            VuVec *Self = &DAT_00652cbc->Pos;
+            if (InsideSpline(CurrentContextCameraArea->Bounds, Self) == 0) {
                 CurrentContextCameraAreaId = -1;
             }
         } else {
             NextCheck = &ContextCameraData[NextCheckContextCameraAreaId];
-            if (InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
+            VuVec *Self = &DAT_00652cbc->Pos;
+            if (InsideSpline(NextCheck->Bounds, Self) != 0) {
                 CurrentContextCameraAreaId = NextCheckContextCameraAreaId;
             }
             NextCheckContextCameraAreaId++;
@@ -1467,12 +1472,14 @@ void LevelManager::ProcessCharDefAreas() {
 
     if (NumCharDefAreas != 0) {
         if (CurrentCharDefArea != NULL) {
-            if (InsideSpline(CurrentCharDefArea->Bounds, &DAT_00652cbc->Pos) == 0) {
+            VuVec *Self = &DAT_00652cbc->Pos;
+            if (InsideSpline(CurrentCharDefArea->Bounds, Self) == 0) {
                 CurrentCharDefAreaId = -1;
             }
         } else {
             NextCheck = &CharDefAreaData[NextCheckCharDefAreaId];
-            if (InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
+            VuVec *Self = &DAT_00652cbc->Pos;
+            if (InsideSpline(NextCheck->Bounds, Self) != 0) {
                 CurrentCharDefAreaId = NextCheckCharDefAreaId;
             }
             NextCheckCharDefAreaId++;
