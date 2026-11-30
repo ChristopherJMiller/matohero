@@ -29,7 +29,9 @@ trailing `pop`/`ret` isn't a real difference. A slot line "same profiles, only n
 differently" means slot numbering, not a missing local. Use `--long` for more and `--fresh`
 after a rebuild.
 
-Pick functions by lead, not by score alone. On 2026-11-29, 12 small 92-94% functions picked
+Skip functions whose block says "pure reorder (+reg/slot)" with "signals: none": a finisher on the
+top 10 uncounted 99.4-99.8% functions (2026-11-30) found that residue was scheduling every time
+(0 of 10). Pick functions by lead, not by score alone. On 2026-11-29, 12 small 92-94% functions picked
 for being near gave 0 gains: their residue was register, slot and layout choice.
 
 ## Spinning up workers
