@@ -2791,6 +2791,29 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A shared inline constructor's store order changes the scheduling of every caller.**
+  `MemoryBuffer` computing `Remaining` first lifted `xGScene` from 93% to 98.8% (counted),
+  `xCreaturePerm` from 88% to 96% and `xCutscene` from 92% to 94%. It cost
+  `LoadWeaponCutscenes`, which now builds its buffer with the default constructor and
+  `Initialise()` in declaration order; both are in the PS2 prototype's `MemoryBuffer`
+  (2026-11-29). Try a shared inline's order before touching each caller, and check its other
+  users.
+- **The inlined pooled `new` (`Memory::Alloc`, Toolkit/Memory.h) keeps the pool head in eax and
+  copies it to ecx in the original (`mov ecx, eax; mov eax, [eax]`); ours loads ecx directly.**
+  It shows in `DynoScene::DynoScene`, `RigidBody::SetSpecial` and `DynoScene::AddShape`. Three
+  source forms of `Alloc` compiled identically or lost `CreateBox` and the other creators. It
+  is unsolved, and would pay off across every pooled `new`.
+- **A pointer-stepped loop keeps stores to a local array that nothing reads; an indexed
+  `arr[k].x = ...` loop lets MSVC drop them as dead and shrinks the frame**
+  (`NuPartSetRepeatBox`: 52.6% to 18% indexed; 55.7% with the pointer loop ending on the other
+  array's pointer, `c < &corners[8]`).
+- **Frame size isn't the goal on its own.** Merging branch-scoped locals into function scope
+  gave `BroadPhase::AABBCastColliders2D` the original's exact frame (0x884) while the score
+  fell from 49.6% to 43%. More callee-saved registers on our side (4 against 2) means we cache
+  values in registers that the original keeps in memory: a source-shape question, not a
+  missing local. Most -0x10 to -0x40 frame gaps in game code look like by-value `VuVec`
+  temporaries or locals MSVC dropped (2026-11-29 frame pass: 2 of 14 raised, none fixed).
+
 - **`?:` vs `if`/`else` when storing a float through a pointer.**
   - `if (c) p->x = a; else p->x = f();` stores in each branch, the constant with
     integer moves.

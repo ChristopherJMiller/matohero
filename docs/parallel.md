@@ -12,6 +12,26 @@ machine-wide. The tools:
 | `tools/jobslot` | machine-wide limit on heavy jobs (cl, link, reccmp, headless Ghidra) |
 | `tools/gamelock` | one game run at a time |
 
+## Briefing a hand pass
+
+Before briefing a worker on a function, run `tools/explain.py 0xADDR [...]` after a build and
+a `reccmp --json` run, and paste its block into the brief. The block shows:
+- the frame and slot difference;
+- the residue class (pure reorder; reorder plus at most 4 instructions; genuinely different),
+  with the instruction shapes found only in the original or only in ours;
+- the first differing instruction, with the source line it maps to;
+- the detector signals, with their usual source pattern;
+- float sums whose grouping differs;
+- earlier `docs/log.md` lines about the function.
+
+A function flagged "only the extent artifact" needs no work: ours is shorter, so reccmp's
+trailing `pop`/`ret` isn't a real difference. A slot line "same profiles, only numbered
+differently" means slot numbering, not a missing local. Use `--long` for more and `--fresh`
+after a rebuild.
+
+Pick functions by lead, not by score alone. On 2026-11-29, 12 small 92-94% functions picked
+for being near gave 0 gains: their residue was register, slot and layout choice.
+
 ## Spinning up workers
 
 ```sh
