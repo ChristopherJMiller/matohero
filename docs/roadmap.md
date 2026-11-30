@@ -76,10 +76,22 @@ the method mix, not tool speed:
     plus stripped bodies gives 5-15x; see docs/running.md;
   - scoring over the original's full length;
   - a dataflow-equivalence checker for the scheduling residue (proof only, no text rule):
-    **prototype done 2026-11-30** (`tools/dfequiv.py`, report-only, not counted). It proves 25 of
-    the 90 reorder-only functions by symbolic block execution: register bijections per successor,
-    one learned stack-slot bijection, and no float reassociation. A Fable soundness audit is
-    running; counting use waits on its verdict (a separate "equivalent" tier at most);
+    **done 2026-11-30** (`tools/dfequiv.py`). It works by symbolic block execution: register
+    bijections per successor, one learned stack-slot bijection, and no float reassociation.
+    - The Fable soundness audit found four false positives, all fixed: x87 call arguments, a
+      leaked x87 return, an `fstp st(i)` strip bug, and MSVC's custom register conventions for
+      static functions. Its verdict is "sound with fixes". It hand-checked 10 proofs; all were
+      genuine.
+    - `tools/progress.py` now reports the partial functions it proves as a separate,
+      **uncounted** "equivalent" line: 51 functions, 21,942 bytes on 2026-11-30 (the audit's
+      option (b)).
+    - Counting them would need a second audit round with larger mutation runs, a game-level
+      hook run of the proven set, and an object-extent model for slot renaming under an escaped
+      frame address.
+    - The 51 are also a work list: many are one pointer local away from exact
+      (`RigidMass::SetCentreOfMass` 50%: `add ecx, 0x40` then stores through ecx);
+  - `NuInitBloom` is exact with an 8-byte padded `NUTEX` local: identify the original's
+    larger texture-description type;
   - R7 (`pop ecx; ret` against `add esp, 4; ret`, 3 functions).
 - **Stopped:** searching 93%+, second search passes, hand polish of 95-98% reorder-only
   functions, judging held variants one at a time, and long roadmap rewrites every tick.

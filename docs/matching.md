@@ -2996,6 +2996,29 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A frame 8 bytes larger with the same slot profile (only numbering differs) can be a
+  larger struct local:** `NuInitBloom` became exact with its `NUTEX` local padded by two ints
+  (`struct { NUTEX t; int tail[2]; } bt; NUTEX &tex = bt.t;`). The real type is unknown; an
+  unreferenced padding local (`float f[2]`) is eliminated and adds no frame (2026-11-30).
+- **Write a function in its sibling's form:** `RowMoveTowards` in `RowMoveWander`'s flat
+  shape (the same `distsq`/`gr`/`na`/`nb` locals, the turning block, then the shared
+  `row_turning` and `AIRowStep` tail) went from 65.8% to 95.4%. A call's float result kept in
+  a named local gives the original's `fstp [slot]; fld [slot]`.
+- **A vector built in a temporary and then copied** (Ghidra: `local_40 = ...; local_30 =
+  local_40`) is `VuVec X = ScaleFwd(..)` / `SubFwd(..)` at the declaration: the temporary's
+  0x10 frame bytes come back (`GetManifoldBoxSphere` 76.7% to 86.0%). A decompiled
+  `FUN_00405690(&tmp, s)` is the out-of-line `VuVec::operator*`: call it through
+  `VuVec (VuVec::*Mul)(float) = &VuVec::operator*;`, one call per arm.
+- **A `je` straight after a run of argument pushes, landing on a second `call` with the same
+  pushes, is one call written in each arm** of the `if` that follows; the pushes are shared by
+  cross-jumping (`EdGameChangesCreate` 88% to exact: the "Reset" item in both arms, not once
+  before the `if`). The same sequence twice in the original (`movzx; fild; fstp tmp`) is the
+  statement written per arm, not shared through a `do { } while (0)` (`GUIText::Draw`).
+- **Which copy of a shared tail MSVC keeps is unsolved:** it keeps the later copy and jumps
+  earlier arms into it; when the original keeps the earlier one, reordering the cases only
+  moves the layout (`ShaderCompilerDictionary::EmitAttribute`'s FOG/POSITION tails, 86% to
+  80.5% when swapped).
+
 - **A float the original stores to its own slot and passes by address to a `float&`
   parameter (`mov [esp+X], edx`, later `lea` of that slot) means a local copy:**
   `float Tofi = fMag; RayCast(..., Tofi, ...)`. That fixed `CreatureManager::ProcessNodeLOS`'s

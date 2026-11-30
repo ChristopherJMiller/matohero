@@ -41,6 +41,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--no-write", action="store_true")
     ap.add_argument("--list", metavar="FILE", help="write the counted functions (address, size, status) to FILE")
+    ap.add_argument("--no-equivalent", action="store_true",
+                    help="skip the tools/dfequiv.py proofs of partial functions (about 40 s)")
     args = ap.parse_args()
     sys.path.insert(0, str(ROOT / "tools"))
     import workspace
@@ -133,6 +135,21 @@ def main():
             for a, n, o in fragments:
                 f.write(f"{a:#x} {n} inside {o:#x}\n")
     done = {a for a, s in status.items() if s in ("exact", "effective")}
+    # Partial functions tools/dfequiv.py proves to behave the same (instructions reordered,
+    # registers or stack slots renamed): reported beside the counts, NOT counted (the
+    # 2026-11-30 Fable audit's option (b); counting them waits on a second audit round).
+    equivalent = set()
+    if not args.no_equivalent:
+        import dfequiv
+        ctx = dfequiv.Ctx()
+        for a, s in status.items():
+            if s == "partial":
+                try:
+                    ok, _why = dfequiv.check(ctx, a)
+                except Exception:
+                    ok = False
+                if ok:
+                    equivalent.add(a)
     if args.list:
         with open(args.list, "w") as f:
             for a in sorted(done):
@@ -154,6 +171,10 @@ def main():
     summary = (f"{len(done)}/{len(funcs)} functions ({100 * len(done) / len(funcs):.2f}%), "
                f"{done_bytes}/{total_bytes} bytes ({100 * done_bytes / total_bytes:.2f}%)")
     print(summary)
+    if not args.no_equivalent:
+        eq_bytes = sum(funcs[a] for a in equivalent)
+        print(f"equivalent, not counted: {len(equivalent)} partial functions, {eq_bytes} bytes "
+              f"(tools/dfequiv.py proofs)")
     if args.no_write:
         return
 
@@ -181,6 +202,7 @@ def main():
         f"| exact (100%) | {counts['exact']} |",
         f"| effective (same code; register/ordering differences, or addresses reccmp can't name) | {counts['effective']} |",
         f"| partial (in progress) | {counts['partial']} |",
+        f"| of which proven equivalent (same behaviour, instructions reordered or registers/slots renamed; `tools/dfequiv.py`; not counted) | {len(equivalent)} |",
         f"| stubs | {counts['stub']} |",
         f"| total, game + engine | {len(funcs)} |",
         "",
