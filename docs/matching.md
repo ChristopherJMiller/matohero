@@ -1855,6 +1855,10 @@ exact; `tools/permute.py` automates some of them.
   (`WaterArc::Process`, unsolved).
 - **A 3-float copy `*(NUVEC *)&dst = *(NUVEC *)&src->_30`** gives the original's pointer-based
   loads and stores; per-component assignment doesn't (`Creature::PoiAttackSrc`).
+- **When only three dwords of a local are stored, the local may itself be a `NUVEC`, not a
+  `VuVec`:** `NUVEC P; P = *(NUVEC *)((char *)this + 0x2c0); F((VuVec *)&P, ...)`. With a
+  `VuVec P` the cast copy gave the pointer loads but kept the 16-byte local's frame position;
+  the `NUVEC` local moved it to the original's (`FPSPlayer::Render` 66.3% to 70.6%, 2026-11-30).
 - **`VuVec v = a - b;` at a declaration uses NRVO and a call; `v = a - b;` inlines
   `operator-`** with a stack temporary (`PoiObject`, `UpdateTargVel`): try both.
 - **A small helper the original inlines but also emits out of line** (`IsFrozen` inside

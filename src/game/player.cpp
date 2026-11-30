@@ -2521,11 +2521,9 @@ void FPSPlayer::Render(int Flags) {
         DrawDebugSeg(&P, &Q, 0x80808080, 1, 2, 2500.0f);
     }
     if (Game.GenFlags[0x3b] != 0) {
-        VuVec P;
-        P.x = *(float *)((char *)this + 0x2c0);
-        P.y = *(float *)((char *)this + 0x2c4);
-        P.z = *(float *)((char *)this + 0x2c8);
-        DrawDebugPoint(&P, 1.0f, NuRandInt(), 1, 2, 2500.0f);
+        NUVEC P;
+        P = *(NUVEC *)((char *)this + 0x2c0);
+        DrawDebugPoint((VuVec *)&P, 1.0f, NuRandInt(), 1, 2, 2500.0f);
     }
     DAT_006517c0->SetDefaultComplexShadows();
     ProcessMasks(0);
