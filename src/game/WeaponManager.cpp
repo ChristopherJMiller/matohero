@@ -1440,8 +1440,8 @@ void WeaponManager::ProcessBullets() {
                     }
                 }
             }
-            Bullet->Mtx.m[3][0] = NewPos.x;
             Bullet->Mtx.m[3][1] = NewPos.y;
+            Bullet->Mtx.m[3][0] = NewPos.x;
             Bullet->Mtx.m[3][2] = NewPos.z;
             Bullet->Mtx.m[3][3] = NewPos.w;
             Bullet->Mtx.m[3][3] = 1.0f;

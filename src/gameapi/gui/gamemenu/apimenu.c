@@ -513,8 +513,8 @@ MENU *NewMenu(int menucode, int y, int level) {
     int menu_index;
     short bound;
 
-    i = 0;
     menu_index = -1;
+    i = 0;
     PcInput_SetKeyboardUiOverride(1);
     CurrentMenuId = menucode;
     for (i = 0; i < MenusUsed; i++) {
@@ -526,7 +526,7 @@ MENU *NewMenu(int menucode, int y, int level) {
     GameMenu[GameMenuLevel].post = 0;
     parent_menu = GameMenu[GameMenuLevel].menu;
     if (GameMenu[GameMenuLevel].menu != -1) {
-        if (MenuInfo[GameMenu[GameMenuLevel].menu].memory_x != -1) {
+        if (MenuInfo[parent_menu].memory_x != -1) {
             MenuInfo[GameMenu[GameMenuLevel].menu].memory_x = GameMenu[GameMenuLevel].x;
         }
         if (MenuInfo[GameMenu[GameMenuLevel].menu].memory_y != -1) {

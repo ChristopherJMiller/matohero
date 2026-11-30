@@ -282,7 +282,9 @@ lever.
    registers on the two sides, so fgroup can't pair the rest). Rule refined: apply a held variant
    only if fgroup pairs at least half its sums and none goes SAME to DIFFERENT. Batch 15's
    last: `NuMtxMulR` rejected (one matching sum lost), `BoxGeom::UpdateMinMax` held (3 of 15
-   paired). Rule for held variants: run `tools/fgroup.py` on the
+   paired). Also held for thin pairing: `NuDisplayListUpdateSpecial` (2 of 8),
+   `TargetManager::HitTargetElectric` (1 of 7) and `Creature::FindHiddenNode` (0 of 3). No
+   matching sum changed in any of the three. Rule for held variants: run `tools/fgroup.py` on the
    build before and after the variant; apply it only if no sum goes from SAME to DIFFERENT.
    Next uses: `fgroup --all` over the float-heavy 60-90% functions as a hand-pass detector. Many
    sums differ from the original's while their terms are the same: an operand order or a
