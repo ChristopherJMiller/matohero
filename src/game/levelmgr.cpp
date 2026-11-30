@@ -2091,20 +2091,26 @@ void LevelManager::FindReflectionBoxes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &ReflectionMtx) {
     int i;
     float Y;
-    VuVec *Min = ReflectionAAMin;
-    VuVec *Max = ReflectionAAMax;
+    VuVec *Min;
+    VuVec *Max;
 
-    for (i = 0; i < NumReflectionBoxes; i++) {
-        if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
-            Pos.z > Min[i].z && Pos.z < Max[i].z) {
-            Y = Min[i].y;
-            MTX_COPY(ReflectionMtx, WorldMtx);
-            ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
-            ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
-            ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
-            ReflectionMtx.m[3][1] = Y - (ReflectionMtx.m[3][1] - Y);
-            return 1;
-        }
+    i = 0;
+    if (0 < NumReflectionBoxes) {
+        Min = ReflectionAAMin;
+        Max = ReflectionAAMax;
+        do {
+            if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
+                Pos.z > Min[i].z && Pos.z < Max[i].z) {
+                Y = Min[i].y;
+                MTX_COPY(ReflectionMtx, WorldMtx);
+                ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
+                ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
+                ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
+                ReflectionMtx.m[3][1] = Y - (ReflectionMtx.m[3][1] - Y);
+                return 1;
+            }
+            i++;
+        } while (i < NumReflectionBoxes);
     }
     return 0;
 }

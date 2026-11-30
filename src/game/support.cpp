@@ -1740,10 +1740,13 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
     Dest->NumPoints = NumOriginalPoints;
     Dest->Name = GenSplineGetNameInline(Holder);
     Dest->Points = (VuVec *)((char *)Dest + 0x50);
-    Dest->SegMin = Dest->Points + NumOriginalPoints;
-    Dest->SegMax = Dest->SegMin + (NumOriginalPoints - 1);
-    Dest->SegTan = Dest->SegMax + (NumOriginalPoints - 1);
-    Dest->EndFlags = (unsigned char *)(Dest->SegTan + (NumOriginalPoints - 1));
+    VuVec *q = Dest->Points + NumOriginalPoints;
+    Dest->SegMin = q;
+    q += NumOriginalPoints - 1;
+    Dest->SegMax = q;
+    q += NumOriginalPoints - 1;
+    Dest->SegTan = q;
+    Dest->EndFlags = (unsigned char *)(q + (NumOriginalPoints - 1));
     Dest->TwoD = NumMatchPoints == 0;
     for (i = 0; i < NumOriginalPoints; i++) {
         GenSplineGetPoint(Holder->Data, Holder->Type, 1, i, &Dest->Points[i]);
@@ -1757,25 +1760,28 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
     Dest->Min.x = Dest->Min.x - v111.x;
     Dest->Min.y = Dest->Min.y - v111.y;
     Dest->Min.z = Dest->Min.z - v111.z;
-    Dest->Max.x = v121.x + Dest->Max.x;
-    Dest->Max.y = v121.y + Dest->Max.y;
-    Dest->Max.z = v121.z + Dest->Max.z;
+    VuVec *Mx = &Dest->Max;
+    Mx->x = v121.x + Mx->x;
+    Mx->y = v121.y + Mx->y;
+    Mx->z = v121.z + Mx->z;
     NumSegments = Dest->NumPoints - 1;
     for (i = 0; i < NumSegments; i++) {
-        SegDir.x = Dest->Points[i + 1].x - Dest->Points[i].x;
-        SegDir.y = Dest->Points[i + 1].y - Dest->Points[i].y;
-        SegDir.z = Dest->Points[i + 1].z - Dest->Points[i].z;
-        NuVecMin((NUVEC *)&Dest->SegMin[i], (NUVEC *)&Dest->Points[i], (NUVEC *)&Dest->Points[i + 1]);
-        NuVecMax((NUVEC *)&Dest->SegMax[i], (NUVEC *)&Dest->Points[i], (NUVEC *)&Dest->Points[i + 1]);
+        VuVec *A = &Dest->Points[i];
+        VuVec *B = &Dest->Points[i + 1];
+        SegDir.x = B->x - A->x;
+        SegDir.y = B->y - A->y;
+        SegDir.z = B->z - A->z;
+        NuVecMin((NUVEC *)&Dest->SegMin[i], (NUVEC *)A, (NUVEC *)B);
+        NuVecMax((NUVEC *)&Dest->SegMax[i], (NUVEC *)A, (NUVEC *)B);
         if (NumMatchPoints != 0) {
             GenSplineGetPoint(MatchHolder->Data, MatchHolder->Type, 1, i + 1, &C);
             GenSplineGetPoint(MatchHolder->Data, MatchHolder->Type, 1, i, &D);
-            AC.x = C.x - Dest->Points[i].x;
-            AC.y = C.y - Dest->Points[i].y;
-            AC.z = C.z - Dest->Points[i].z;
-            BD.x = D.x - Dest->Points[i + 1].x;
-            BD.y = D.y - Dest->Points[i + 1].y;
-            BD.z = D.z - Dest->Points[i + 1].z;
+            AC.x = C.x - A->x;
+            AC.y = C.y - A->y;
+            AC.z = C.z - A->z;
+            BD.x = D.x - B->x;
+            BD.y = D.y - B->y;
+            BD.z = D.z - B->z;
             NuVecCross((NUVEC *)&Dest->SegTan[i], (NUVEC *)&AC, (NUVEC *)&BD);
         } else {
             NuVecCross((NUVEC *)&Dest->SegTan[i], (NUVEC *)&SegDir, (NUVEC *)&Norm);

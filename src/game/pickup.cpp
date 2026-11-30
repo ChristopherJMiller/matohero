@@ -1603,7 +1603,6 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NUHSPECIAL *LegoObjs;
     LegoObjs = TheEffectsManager->LegoObj;
     int PickupRadiusIndx;
-    int BounceValIndx;
     char *SplineName;
     NUMTL *ForceMtl;
     int UnlockId;
@@ -1659,7 +1658,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
         SubName = NuStrIStr(SplineName, "Puzzle");
         if (SubName != NULL) {
             SubName += 6;
-            Terminator = NuStrIStr(SubName, "?");
+            Terminator = NuStrIStr(SubName, (char *)L"?");
             if (Terminator != NULL) {
                 NuStrNCpy(RegenPuzzleName, SubName, Terminator - SubName + 1);
                 SubName = RegenPuzzleName;
