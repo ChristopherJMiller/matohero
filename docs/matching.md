@@ -2409,6 +2409,12 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **`Call(Member = Global, ...)`, an assignment as a call argument, makes MSVC store the
+  member early and reload the global.** Where the original loads once and stores after
+  `mov ecx, this` just before the call, write `T *x = Global; Member = x; Call(x, ...);`.
+  Storing after the call was worse (`CutSceneManager::Initialise`, 91.5% to exact,
+  2026-11-29).
+
 - **Several early-return arms ending in the same constant store (`x = 1; return;`) let MSVC
   cache the constant in a register (`mov ecx, 1`).** One if/else-if chain with a single shared
   `x = 1; return;` tail removes it (`FPSPlayer::ProcessContextMovement`, 87.1% to 90.2%,
