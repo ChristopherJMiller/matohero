@@ -113,6 +113,7 @@ static NAMEID EffectMtlNames[4] = {
 // FUNCTION: BIONICLE 0x42dc30
 void EffectsManager::InitEffectMtls() {
     NUMTL **pMtl;
+    NUMTL **pLoop;
     NAMEID *Obj;
     NUHSPECIAL Special;
     int i;
@@ -238,8 +239,9 @@ void EffectsManager::InitEffectMtls() {
     NuMtlUpdate(mtl);
     EffectMtl[9] = mtl;
 
-    for (i = 10; i != 0; i--, pMtl++) {
-        mtl = *pMtl;
+    pLoop = pMtl;
+    for (i = 10; i != 0; i--, pLoop++) {
+        mtl = *pLoop;
         if (mtl != NULL) {
             unsigned int f = mtl->shader_flags | 0x28020;
 

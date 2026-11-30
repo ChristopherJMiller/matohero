@@ -1538,13 +1538,14 @@ void FPSPlayer::Jump() {
         Rel.z += TerrChar()->RadiusOffset.z;
         Sxz = NuFsqrt(Rel.x * Rel.x + Rel.z * Rel.z);
         float Sy;
-        Sy = Rel.y;
         if (DAT_00652ce8 != 0) {
             Rel.x = -Rel.x;
             Rel.z = -Rel.z;
             Sxz = -Sxz;
             Ratio = -Ratio;
             Sy = Ratio;
+        } else {
+            Sy = Rel.y;
         }
         Time = NuFsqrt(DAT_006059e8 * Sxz * Sxz / ((Sy - Sxz * Ratio) + (Sy - Sxz * Ratio)));
         Ratio = Ratio * Time;
@@ -2073,9 +2074,7 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
             *(float *)((char *)this + 0x700) = Dot * Fwd->x;
             *(float *)((char *)this + 0x704) = Dot * Fwd->y;
             *(float *)((char *)this + 0x708) = Dot * Fwd->z;
-            AutoStraffe = 1;
-            return;
-        }
+        } else {
         if (DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 2) {
             Bits = *(int *)&Dot & 0x7fffffff;
             Dist = VuVecMagOut((VuVec *)((char *)this + 0x720));
@@ -2112,23 +2111,20 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
             *(float *)((char *)this + 0x1770) = Speed * Fwd->x;
             *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
             *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
-            AutoStraffe = 1;
-            return;
-        }
-        if (Dot < -0.01f) {
+        } else if (Dot < -0.01f) {
             Speed = -Speed;
             *(float *)((char *)this + 0x1770) = Speed * Fwd->x;
             *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
             *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
-            AutoStraffe = 1;
-            return;
+        } else {
+            InsideContext = 2;
+        }
         }
         AutoStraffe = 1;
-        InsideContext = 2;
         return;
     }
-    ForcedVelocityScale = 0.0f;
     InsideContext = 0;
+    ForcedVelocityScale = 0.0f;
 }
 
 /* DropLegoPickups: the factor on the forward vector, as an initialised static. */
