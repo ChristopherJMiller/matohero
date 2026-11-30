@@ -2992,6 +2992,17 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A store between a test and a later load stops MSVC caching the test in a register:**
+  `seg->X = -1;` before `locs = seg->...` gives the original's two `cmp [eax+0x58]` tests.
+  - When the original's non-NULL string-match arm falls through after `test eax, eax; je`,
+    write `if (NuStrIStr(..) != NULL) {..} else {..}`.
+  - Two arms ending in the same copy to different destinations (`lea edx, [..]; jmp shared`)
+    are a destination pointer local plus one copy after
+    (`LevelManager::ResetPuzzleSegmentLocators`, 71.6% to 85.2%, 2026-11-30).
+- **A source-level join of float arms is not the original's post-codegen cross-jump:** it
+  spills the live float (`fst`), so keep float tails duplicated per arm
+  (`Creature::GetShieldMtx`).
+
 - **Unsolved: the original cross-jumps identical `call operator*; call operator+; 16-byte copy`
   tails across three arms (`ClosestPointOnTriangle`); ours repeats them per arm.** Also open:
   a parameter slot reused as a local (`NuFileRead` returns from `fh`'s slot) gives a 4-byte frame
