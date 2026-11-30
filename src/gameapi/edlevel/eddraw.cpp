@@ -162,7 +162,7 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
             y1 = -y1;
         }
         y0 += pos.y;
-        y1 += pos.y;
+        float py = pos.y;
         for (k = 0; k < 0x10000; k += 0x2000) {
             CosXRot = NuTrigTable[(k + 0x4000 >> 1) & 0x7fff];
             SinXRot = NuTrigTable[(k >> 1) & 0x7fff];
@@ -170,7 +170,7 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
             P0.x = CosXRot * r0 + pos.x;
             P1.x = CosXRot * r1 + pos.x;
             P1.z = SinXRot * r1 + pos.z;
-            ((linefn)NuEmptyFolded)(P0.x, y0, P0.z, P1.x, y1, P1.z, colour);
+            ((linefn)NuEmptyFolded)(P0.x, y0, P0.z, P1.x, y1 + py, P1.z, colour);
             if (sa != 0x7000) {
                 ((linefn)NuEmptyFolded)(P0.x, y0, P0.z, r0 * NuTrigTable[(k + 0x6000 >> 1) & 0x7fff] + pos.x, y0,
                                         NuTrigTable[(k + 0x2000 >> 1) & 0x7fff] * r0 + pos.z, colour);
