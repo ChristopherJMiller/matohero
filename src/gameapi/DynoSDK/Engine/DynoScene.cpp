@@ -1194,6 +1194,7 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
     Result.EmbeddedDist = 0.0f;
     Result.MinDist = 3.4028235e+38f;
     Result.Tofi = Ray.Length;
+    Geom *Ret;
     Geom *Closest = 0;
     VuVec Extents(Ray.Radius, Ray.YScale * Ray.Radius, Ray.Radius);
     int NumColliders = BPhase->AABBCastColliders2D(Ray, Extents, List, 500);
@@ -1238,7 +1239,8 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
             N->x *= Inv;
             N->y *= Inv;
             N->z *= Inv;
-            return Closest;
+            Ret = Closest;
+            goto done;
         }
         Result.Errored = true;
         Result.EmbeddedDist = 0.0f;
@@ -1246,10 +1248,14 @@ Geom *DynoScene::BionicleCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, u
     }
     Result.Embedded = false;
     Result.Tofi = Ray.Length;
+    {
     VuVec *N = &Result.HitNormal;
     NuVecNorm((NUVEC *)N, (NUVEC *)N);
     N->w = 1.0f;
-    return Closest;
+    }
+    Ret = Closest;
+done:
+    return Ret;
 }
 
 static __forceinline void AddInto(VuVec *D, const VuVec &S) {

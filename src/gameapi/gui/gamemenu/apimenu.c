@@ -952,9 +952,7 @@ void DrawMenuEntryEx(MENU *menu, char *txt, unsigned char alpha) {
     float tx;
     float ty;
 
-    if (alpha > 0x80) {
-        alpha = 0x80;
-    }
+    alpha = alpha > 0x80 ? 0x80 : alpha;
     scale = (menu->scale == 0.0f ? MENUTEXTSCALE : menu->scale) * dme_sy;
     dy = (menu->dy == 0.0f ? MENUDY : menu->dy) * dme_sy;
     if (menu->backdropVec != NULL) {
