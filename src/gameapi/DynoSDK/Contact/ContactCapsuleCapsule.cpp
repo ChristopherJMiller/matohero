@@ -33,14 +33,14 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
         }
         f = f / e;
         *s = 0.0f;
-        if (f <= 1.0f) {
-            if (f < 0.0f) {
-                f = 0.0f;
-            }
-            *t = f;
+        if (f > 1.0f) {
+            *t = 1.0f;
             return 1;
         }
-        *t = 1.0f;
+        if (f < 0.0f) {
+            f = 0.0f;
+        }
+        *t = f;
         return 1;
     }
     float c = BminusA.y * D1->y + BminusA.z * D1->z + BminusA.x * D1->x;
