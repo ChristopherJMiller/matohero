@@ -185,17 +185,17 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         m = n.x * n.x + n.y * n.y + n.z * n.z;
         if (m > 0.0f) {
             m = NuFsqrt(m);
-            m = m != 0.0f ? 1.0f / m : 0.0f;
+            if (m != 0.0f) {
+                m = 1.0f / m;
+            } else {
+                m = 0.0f;
+            }
         }
         n.x = n.x * m;
         n.y = n.y * m;
         n.z = n.z * m;
         la = ux * ux + uy * uy + uz * uz;
-        if (!(la > 0.0f && (s = NuFsqrt(la)) != 0.0f)) {
-            la = 0.0f;
-        } else {
-            la = 1.0f / s;
-        }
+        la = (la > 0.0f && (s = NuFsqrt(la)) != 0.0f) ? 1.0f / s : 0.0f;
         t0 = n.x * b.x + n.y * b.y + n.z * b.z;
         t1 = n.x * d.x + n.y * d.y + n.z * d.z;
         k = NuFsqrt(t0 * t0 + t1 * t1);
@@ -250,8 +250,8 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
                 q.z = -uz - n.z * k;
                 break;
             case 5:
-                p.x = -ux - n.x * k;
                 p.y = -uy - n.y * k;
+                p.x = -ux - n.x * k;
                 p.z = -uz - n.z * k;
                 q.x = ux - n.x * k;
                 q.y = uy - n.y * k;

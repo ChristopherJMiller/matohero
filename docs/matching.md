@@ -2893,6 +2893,16 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A struct local initialised where it's declared (`VuVec Min = Ray.Origin;` at the point of
+  use) schedules differently from declare-then-assign.** `DynoScene::OldRayCast` went from
+  77.5% to exact (2026-11-29), 83.7% to 96.7% from this step alone. The rest:
+  - a chained `a.f = b.f = x.f`, which gives `fld; fld st(0); fstp; fstp`;
+  - a merged return: `Ret = TERRAIN; goto done;` in the hit arm, then `Ret = Closest; done:`.
+- **`mov ecx, [Global + 0xNNN]` where ours reads `[reg]`:** inside a member of that same global,
+  the original used the global by name (`SoundVoiceManager.factory`, not `this->factory`).
+  `SoundVoiceManagerPC::Init` went from 79% to exact, with an `HRESULT hr = ...; if (hr < 0)`
+  local for the original's `cmp eax, ebp` against its zero register.
+
 - **The original's linker folded identical list classes, so it stores `GUIWindowList::vftable`
   for `GUIActionList` and `GUIQueryList` members too.** Retyping `GUIMaker`'s `actions` and
   `queries` as `GUIWindowList` lifts `GUIMaker::~GUIMaker` from 91.5% to 98.3%. It costs the

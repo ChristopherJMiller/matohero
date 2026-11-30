@@ -509,9 +509,11 @@ void GameSystem::SetupRoomVisList(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     if (*(int *)(DAT_006509e8 + 0xc) != 0) {
         NumPortalRooms = NuPortalNumRooms(*(NUGSCN **)(DAT_006509e8 + 0xc));
         PortalRoomList = Buffer->s8;
+        i = 0;
         Buffer->s8 = Buffer->s8 + NumPortalRooms;
-        for (i = 0; i < NumPortalRooms; i++) {
+        while (i < NumPortalRooms) {
             PortalRoomList[i] = 0;
+            i++;
         }
     }
 }

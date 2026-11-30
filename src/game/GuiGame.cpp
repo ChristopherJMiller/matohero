@@ -6086,150 +6086,152 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
     float w;
     float result;
 
-    if (theGuiMaker != NULL && theRadar != NULL && caller != NULL && DAT_00652cbc != NULL) {
-        theRadar->radarMap.Draw(
-            NULL, theGuiMaker->PhysToVirtualRatioWidth * caller->w * RadarSizeX * 0.5f - 70.0f,
-            (theGuiMaker->PhysToVirtualRatioWidth * caller->parent->x + theGuiMaker->physicalDisplay.x) * RadarPosX + 35.0f,
-            (caller->parent->y * theGuiMaker->PhysToVirtualRatioHeight + theGuiMaker->physicalDisplay.y) * RadarPosY + 35.0f,
-            (theGuiMaker->PhysToVirtualRatioHeight / theGuiMaker->PhysToVirtualRatioWidth) * RadarAspect, 1.3f);
-        progress_pulsate = 0.0f;
-        if (TheLevelManager != NULL) {
-            progress_pulsate = RadarBlipSize * TheLevelManager->fast_pulsate * 0.5f;
-        }
-        target_pos.x = DAT_00652cbc->CameraMtx.m[2][0];
-        target_pos.z = DAT_00652cbc->CameraMtx.m[2][2];
-        lookAngle = NuAtan2D(target_pos.x, target_pos.z);
-        rsin = NU_SIN_LUT(lookAngle);
-        rcos = NU_COS_LUT(lookAngle);
-        blip = theRadar->Blips.head;
-        x_orig = caller->w * 0.5f;
-        y_orig = caller->h * 0.5f;
-        w = 1.0f / (RadarRange / RadarScale);
-        x_mul = x_orig * w * RadarEdgeScale;
-        y_mul = y_orig * w * RadarEdgeScale;
-        for (; blip != NULL; blip = blip->next) {
-            target_pos.x = blip->pos.x;
-            target_pos.z = blip->pos.z;
-            rotAngle = 0.0f;
-            blipAnim = 1.0f;
-            rad = 1.0f / RadarScale * RadarRange;
-            if (rad * rad < blip->range_sqr) {
-                x = NuFsqrt(blip->range_sqr);
-                w = RadarRange / RadarScale;
-                target_pos.x = target_pos.x * (w / x);
-                target_pos.z = w / x * target_pos.z;
-                blipAnim = RadarFadeEnd - w;
-                x = x - w;
-                if (0.0f != x && 0.0f != blipAnim) {
-                    result = x / blipAnim;
-                } else {
-                    result = 0.0f;
-                }
-                blipAnim = 1.0f - result;
-            }
-            if (blip->critical == 0 && blip->type != 5) {
-                rad = RadarBlipSize;
-            } else {
-                blipAnim = 1.0f;
-                rad = RadarBlipSizeLarge + progress_pulsate;
-            }
-            switch (blip->type) {
-            case 0:
-                current_blob = Icon_radar_blob_mask;
-                col = RadarColours[blip->colour];
-                if (theRadar->mask_required == blip->colour || blip->colour >= 6) {
-                    rad = RadarBlipSizeLarge + progress_pulsate;
-                } else {
-                    rad = RadarBlipSizeLarge;
-                }
-                break;
-            case 1:
-                current_blob = Icon_radar_blob_filled;
-                col = ((int)(blipAnim * 128.0f) << 24) | 0x8080;
-                if (blip->critical) {
-                    current_blob = Icon_radar_blob_arrow;
-                }
-                break;
-            case 2:
-                current_blob = Icon_radar_blob_filled;
-                col = ((int)(blipAnim * 128.0f) << 24) | 0x286480;
-                if (0.0f != DAT_00652cbc->CharacterDeathTime[4]) {
-                    current_blob = Icon_radar_blob_hollow;
-                }
-                if (theRadar->mask_required == 4) {
-                    rad = RadarBlipSizeLarge;
-                }
-                break;
-            case 3:
-                col = RadarColours[blip->colour];
-                if (DAT_00652cbc->CharacterDeathTime[blip->colour] == 0.0f) {
-                    current_blob = Icon_radar_blob_filled;
-                    if (blip->critical) {
-                        current_blob = Icon_radar_blob_arrow;
-                    }
-                } else {
-                    current_blob = Icon_radar_blob_hollow;
-                }
-                if (theRadar->mask_required == blip->colour) {
-                    rad = RadarBlipSize;
-                }
-                break;
-            case 4:
-                col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
-                current_blob = Icon_radar_blob_enemy;
-                if (blip->critical) {
-                    current_blob = Icon_radar_blob_arrow;
-                }
-                break;
-            case 5:
-                col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
-                current_blob = Icon_radar_blob_boss;
-                break;
-            case 6:
-                col = ((int)(blipAnim * 128.0f) << 24) | 0x8000;
-                current_blob = Icon_radar_blob_enemy;
-                break;
-            case 7:
-            case 8:
-                col = (((int)((TheLevelManager->fast_pulsate + 1.0f) * 64.0f) & 0xff) | ((int)(blipAnim * 128.0f) << 16)) << 8 | 0x80;
-                current_blob = Icon_radar_blob_filled;
-                if (blip->critical) {
-                    current_blob = Icon_radar_blob_arrow;
-                }
-                break;
-            case 9:
-                col = RadarColours[3];
-                current_blob = Icon_radar_blob_canister;
-                break;
-            case 10:
-                col = RadarColours[7];
-                current_blob = Icon_radar_blob_canister;
-                break;
-            default:
-                col = 0;
-                current_blob = NULL;
-                rad = 0.0f;
-                break;
-            }
-            if (current_blob == Icon_radar_blob_arrow) {
-                rotAngle = (float)(NuAtan2D(target_pos.x, target_pos.z) - lookAngle) * (1.0f / 65536.0f) * 360.0f;
-            }
-            if (col != 0 && current_blob != NULL && rad != 0.0f) {
-                diameter = rad + rad + rad * 0.0f;
-                w = diameter * 0.5f;
-                theGuiMaker->DrawBox((target_pos.x * rcos - target_pos.z * rsin) * x_mul + x_orig - w,
-                                     y_orig - (target_pos.x * rsin + target_pos.z * rcos) * y_mul - w, diameter,
-                                     diameter, current_blob->u, current_blob->v, current_blob->w + current_blob->u,
-                                     current_blob->h + current_blob->v, rotAngle, w, w, col,
-                                     current_blob->image->mtl);
-            }
-        }
-        theGuiMaker->DrawBox(x_orig - 4.0f, y_orig - 4.0f, 8.0f, 8.0f, Icon_radar_blob_enemy->u, Icon_radar_blob_enemy->v,
-                             Icon_radar_blob_enemy->w + Icon_radar_blob_enemy->u,
-                             Icon_radar_blob_enemy->h + Icon_radar_blob_enemy->v, 0.0f, 0.0f, 0.0f, 0x80808080,
-                             Icon_radar_blob_enemy->image->mtl);
-        NuAtan2D(target_pos.x, target_pos.z);
+    if (!(theGuiMaker != NULL && theRadar != NULL && caller != NULL && DAT_00652cbc != NULL)) {
+        return;
     }
+    theRadar->radarMap.Draw(
+        NULL, theGuiMaker->PhysToVirtualRatioWidth * caller->w * RadarSizeX * 0.5f - 70.0f,
+        (theGuiMaker->physicalDisplay.x + theGuiMaker->PhysToVirtualRatioWidth * caller->parent->x) * RadarPosX + 35.0f,
+        (theGuiMaker->physicalDisplay.y + caller->parent->y * theGuiMaker->PhysToVirtualRatioHeight) * RadarPosY + 35.0f,
+        (theGuiMaker->PhysToVirtualRatioHeight / theGuiMaker->PhysToVirtualRatioWidth) * RadarAspect, 1.3f);
+    progress_pulsate = 0.0f;
+    if (TheLevelManager != NULL) {
+        progress_pulsate = RadarBlipSize * TheLevelManager->fast_pulsate * 0.5f;
+    }
+    target_pos.x = DAT_00652cbc->CameraMtx.m[2][0];
+    target_pos.z = DAT_00652cbc->CameraMtx.m[2][2];
+    lookAngle = NuAtan2D(target_pos.x, target_pos.z);
+    rsin = NU_SIN_LUT(lookAngle);
+    rcos = NU_COS_LUT(lookAngle);
+    blip = theRadar->Blips.head;
+    x_orig = caller->w * 0.5f;
+    y_orig = caller->h * 0.5f;
+    w = 1.0f / (RadarRange / RadarScale);
+    x_mul = x_orig * w * RadarEdgeScale;
+    y_mul = y_orig * w * RadarEdgeScale;
+    for (; blip != NULL; blip = blip->next) {
+        target_pos.x = blip->pos.x;
+        target_pos.z = blip->pos.z;
+        rotAngle = 0.0f;
+        blipAnim = 1.0f;
+        rad = 1.0f / RadarScale * RadarRange;
+        if (rad * rad < blip->range_sqr) {
+            x = NuFsqrt(blip->range_sqr);
+            w = RadarRange / RadarScale;
+            target_pos.x = target_pos.x * (w / x);
+            target_pos.z = w / x * target_pos.z;
+            blipAnim = RadarFadeEnd - w;
+            x = x - w;
+            if (0.0f != x && 0.0f != blipAnim) {
+                result = x / blipAnim;
+            } else {
+                result = 0.0f;
+            }
+            blipAnim = 1.0f - result;
+        }
+        if (blip->critical == 0 && blip->type != 5) {
+            rad = RadarBlipSize;
+        } else {
+            blipAnim = 1.0f;
+            rad = RadarBlipSizeLarge + progress_pulsate;
+        }
+        switch (blip->type) {
+        case 0:
+            current_blob = Icon_radar_blob_mask;
+            col = RadarColours[blip->colour];
+            if (theRadar->mask_required == blip->colour || blip->colour >= 6) {
+                rad = RadarBlipSizeLarge + progress_pulsate;
+            } else {
+                rad = RadarBlipSizeLarge;
+            }
+            break;
+        case 1:
+            current_blob = Icon_radar_blob_filled;
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x8080;
+            if (blip->critical) {
+                current_blob = Icon_radar_blob_arrow;
+            }
+            break;
+        case 2:
+            current_blob = Icon_radar_blob_filled;
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x286480;
+            if (0.0f != DAT_00652cbc->CharacterDeathTime[4]) {
+                current_blob = Icon_radar_blob_hollow;
+            }
+            if (theRadar->mask_required == 4) {
+                rad = RadarBlipSizeLarge;
+            }
+            break;
+        case 4:
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
+            current_blob = Icon_radar_blob_enemy;
+            if (blip->critical) {
+                current_blob = Icon_radar_blob_arrow;
+            }
+            break;
+        case 3:
+            col = RadarColours[blip->colour];
+            if (DAT_00652cbc->CharacterDeathTime[blip->colour] == 0.0f) {
+                current_blob = Icon_radar_blob_filled;
+                if (blip->critical) {
+                    current_blob = Icon_radar_blob_arrow;
+                }
+            } else {
+                current_blob = Icon_radar_blob_hollow;
+            }
+            if (theRadar->mask_required == blip->colour) {
+                rad = RadarBlipSize;
+            }
+            break;
+        case 5:
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
+            current_blob = Icon_radar_blob_boss;
+            break;
+        case 7:
+        case 8:
+            col = (((int)((TheLevelManager->fast_pulsate + 1.0f) * 64.0f) & 0xff) | ((int)(128.0f * blipAnim) << 16)) << 8 | 0x80;
+            current_blob = Icon_radar_blob_filled;
+            if (blip->critical) {
+                current_blob = Icon_radar_blob_arrow;
+            }
+            break;
+        case 6:
+            current_blob = Icon_radar_blob_enemy;
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x8000;
+            break;
+        case 9:
+            col = RadarColours[3];
+            current_blob = Icon_radar_blob_canister;
+            break;
+        default:
+            col = 0;
+            current_blob = NULL;
+            rad = 0.0f;
+            break;
+        case 10:
+            col = RadarColours[7];
+            current_blob = Icon_radar_blob_canister;
+            break;
+        }
+        if (current_blob == Icon_radar_blob_arrow) {
+            rotAngle = (float)(NuAtan2D(target_pos.x, target_pos.z) - lookAngle) * (1.0f / 65536.0f) * 360.0f;
+        }
+        if (col != 0 && current_blob != NULL && rad != 0.0f) {
+            diameter = rad + rad + rad * 0.0f;
+            w = diameter * 0.5f;
+            theGuiMaker->DrawBox((target_pos.x * rcos - target_pos.z * rsin) * x_mul + x_orig - w,
+                                 y_orig - (target_pos.x * rsin + target_pos.z * rcos) * y_mul - w, diameter,
+                                 diameter, current_blob->u, current_blob->v, current_blob->w + current_blob->u,
+                                 current_blob->h + current_blob->v, rotAngle, w, w, col,
+                                 current_blob->image->mtl);
+        }
+    }
+    theGuiMaker->DrawBox(x_orig - 4.0f, y_orig - 4.0f, 8.0f, 8.0f, Icon_radar_blob_enemy->u, Icon_radar_blob_enemy->v,
+                         Icon_radar_blob_enemy->w + Icon_radar_blob_enemy->u,
+                         Icon_radar_blob_enemy->h + Icon_radar_blob_enemy->v, 0.0f, 0.0f, 0.0f, 0x80808080,
+                         Icon_radar_blob_enemy->image->mtl);
+    NuAtan2D(target_pos.x, target_pos.z);
+    
 }
 
 /* How far the window is from the middle of the list (1 at the start of the visible area, fading to 0). */

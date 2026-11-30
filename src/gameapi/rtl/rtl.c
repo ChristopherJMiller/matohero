@@ -3957,14 +3957,8 @@ static void edrtlDrawLight(int n) {
     col = (((((char)0x80 << 8) | ((int)(curr_set->rtls[n].hicol.b * 255.0f) & 0xff)) << 8 | ((int)(curr_set->rtls[n].hicol.g * 255.0f) & 0xff)) << 8)
           | ((int)(curr_set->rtls[n].hicol.r * 255.0f) & 0xff);
     switch (curr_set->rtls[n].type) {
-    case 1:
-    case 2:
-    case 3:
-    case 6:
-    case 7:
-    case 8:
-        RndrOSphere(&curr_set->rtls[n].pos, curr_set->rtls[n].r, col, numsegs, mtls[rtl_zoff != 0]);
-        break;
+    default:
+        return;
     case 4:
         p[0].pnt = curr_set->rtls[n].pos;
         p[0].diffuse = col;
@@ -3987,8 +3981,14 @@ static void edrtlDrawLight(int n) {
             RndrOSquare(&curr_set->rtls[n].pos, 2.0f, 0xffffffff, mtls[rtl_zoff != 0]);
         }
         return;
-    default:
-        return;
+    case 1:
+    case 2:
+    case 3:
+    case 6:
+    case 7:
+    case 8:
+        RndrOSphere(&curr_set->rtls[n].pos, curr_set->rtls[n].r, col, numsegs, mtls[rtl_zoff != 0]);
+        break;
     }
     if (curr_set->rtls[n].fr > curr_set->rtls[n].r) {
         RndrOSphere(&curr_set->rtls[n].pos, curr_set->rtls[n].fr, col, numsegs, mtls[rtl_zoff != 0]);

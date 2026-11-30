@@ -230,7 +230,7 @@ void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &T
     float rx;
     float ry;
 
-    if (BaseShoulderPos != NULL) {
+    if (NULL != BaseShoulderPos) {
         VuVecTween(&TempA, BaseShoulderPos, &SHOULDERCAMOFFA2, ZoomExtraScale);
     } else {
         VuVecTween(&TempA, &SHOULDERCAMOFFA1, &SHOULDERCAMOFFA2, ZoomExtraScale);
@@ -251,8 +251,8 @@ void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &T
     }
     {
         float bx = TempB.x * Mtx.m[0][0] + TempB.y * Mtx.m[1][0] + TempB.z * Mtx.m[2][0];
+        float bz = TempB.x * Mtx.m[0][2] + Mtx.m[1][2] * TempB.y + TempB.z * Mtx.m[2][2];
         float by = TempB.x * Mtx.m[0][1] + TempB.y * Mtx.m[1][1] + TempB.z * Mtx.m[2][1];
-        float bz = TempB.x * Mtx.m[0][2] + TempB.y * Mtx.m[1][2] + TempB.z * Mtx.m[2][2];
         TempB.x = bx;
         TempB.y = by;
         TempB.z = bz;
@@ -270,9 +270,11 @@ void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &T
     TempDir.y = s * TempDir.y;
     TempDir.z = s * TempDir.z;
     CamDist = CamDistScale * CamDist;
-    if (SceneMgr->SphereCast(Start, TempDir, SHOULDERCAMRADIUS, 1.0f, CamDist, NULL) != NULL) {
-        IsColliding = 1;
+    if (SceneMgr->SphereCast(Start, TempDir, SHOULDERCAMRADIUS, 1.0f, CamDist, NULL) == NULL) {
+        return;
     }
+    IsColliding = 1;
+    
 }
 
 // FUNCTION: BIONICLE 0x402e60

@@ -2091,71 +2091,73 @@ void NewStatusAchievements::Render() {
     float s;
 
     i = 0;
-    if (TheEffectsManager != NULL && NewStatusAllDone == 0 && Stage != 0) {
-        Indx = 0;
-        for (; i < 49; i += 7) {
-            for (j = 0; j < 7; j++) {
-                if (VisualAchievements[Indx] != -1) {
-                    s = ACHOBJSCALE * GridSize;
-                    Mtx.m[0][0] = s * GridMtx[0][i + j].m[0][0];
-                    Mtx.m[0][1] = s * GridMtx[0][i + j].m[0][1];
-                    Mtx.m[0][2] = s * GridMtx[0][i + j].m[0][2];
-                    Mtx.m[1][0] = s * GridMtx[0][i + j].m[1][0];
-                    Mtx.m[1][1] = s * GridMtx[0][i + j].m[1][1];
-                    Mtx.m[1][2] = s * GridMtx[0][i + j].m[1][2];
-                    Mtx.m[2][0] = s * GridMtx[0][i + j].m[2][0];
-                    Mtx.m[2][1] = s * GridMtx[0][i + j].m[2][1];
-                    Mtx.m[2][2] = s * GridMtx[0][i + j].m[2][2];
-                    NuMtxRotateX((NUMTX *)&Mtx, GridAngX[0][i + j]);
-                    NuMtxRotateY((NUMTX *)&Mtx, GridAngY[0][i + j]);
-                    VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)GridMtx[0][i + j].m[3], GridSize);
-                    if (VisualAchievements[Indx] == 0) {
-                        Mtx.m[3][2] = Mtx.m[3][2] + QUESTIONOFF;
-                    }
-                    TidyMtx(&Mtx);
-                    NuSpecialDrawAt(&TheEffectsManager->AchievementObj[VisualAchievements[Indx]], (NUMTX *)&Mtx);
+    if (!(TheEffectsManager != NULL && NewStatusAllDone == 0 && Stage != 0)) {
+        return;
+    }
+    Indx = 0;
+    for (; i < 49; i += 7) {
+        for (j = 0; j < 7; j++) {
+            if (VisualAchievements[Indx] != -1) {
+                s = ACHOBJSCALE * GridSize;
+                Mtx.m[0][0] = s * GridMtx[0][i + j].m[0][0];
+                Mtx.m[0][1] = s * GridMtx[0][i + j].m[0][1];
+                Mtx.m[0][2] = s * GridMtx[0][i + j].m[0][2];
+                Mtx.m[1][0] = s * GridMtx[0][i + j].m[1][0];
+                Mtx.m[1][1] = s * GridMtx[0][i + j].m[1][1];
+                Mtx.m[1][2] = s * GridMtx[0][i + j].m[1][2];
+                Mtx.m[2][0] = s * GridMtx[0][i + j].m[2][0];
+                Mtx.m[2][1] = s * GridMtx[0][i + j].m[2][1];
+                Mtx.m[2][2] = s * GridMtx[0][i + j].m[2][2];
+                NuMtxRotateX((NUMTX *)&Mtx, GridAngX[0][i + j]);
+                NuMtxRotateY((NUMTX *)&Mtx, GridAngY[0][i + j]);
+                VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)GridMtx[0][i + j].m[3], GridSize);
+                if (VisualAchievements[Indx] == 0) {
+                    Mtx.m[3][2] = Mtx.m[3][2] + QUESTIONOFF;
                 }
-                Indx++;
+                TidyMtx(&Mtx);
+                NuSpecialDrawAt(&TheEffectsManager->AchievementObj[VisualAchievements[Indx]], (NUMTX *)&Mtx);
             }
-        }
-        if (SubAchievementId != -1) {
-            s = SubAchievementScale * GridSize;
-            Mtx.m[0][0] = v100.x * s;
-            Mtx.m[0][1] = v100.y * s;
-            Mtx.m[0][2] = v100.z * s;
-            Mtx.m[1][0] = v010.x * s;
-            Mtx.m[1][1] = v010.y * s;
-            Mtx.m[1][2] = v010.z * s;
-            Mtx.m[2][0] = v001.x * s;
-            Mtx.m[2][1] = v001.y * s;
-            Mtx.m[2][2] = v001.z * s;
-            NuMtxRotateX((NUMTX *)&Mtx, SubAchievementAngX);
-            NuMtxRotateY((NUMTX *)&Mtx, SubAchievementAngY);
-            VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)SubAchievementMtx.m[3], GridSize);
-            TidyMtx(&Mtx);
-            NuSpecialDrawAt(&TheEffectsManager->AchievementObj[NewAchievements[SubAchievementId]], (NUMTX *)&Mtx);
-        }
-        if (DRAWTARGETPOS != 0) {
-            s = GridSize;
-            Mtx.m[0][0] = v100.x * s;
-            Mtx.m[0][1] = v100.y * s;
-            Mtx.m[0][2] = v100.z * s;
-            s = GridSize;
-            Mtx.m[1][0] = v010.x * s;
-            Mtx.m[1][1] = v010.y * s;
-            Mtx.m[1][2] = v010.z * s;
-            s = GridSize;
-            Mtx.m[2][0] = v001.x * s;
-            Mtx.m[2][1] = v001.y * s;
-            Mtx.m[2][2] = v001.z * s;
-            NuMtxRotateX((NUMTX *)&Mtx, ANGX);
-            NuMtxRotateY((NUMTX *)&Mtx, ANGY);
-            NuMtxRotateZ((NUMTX *)&Mtx, ANGZ);
-            VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)&TARGETSCREENPOS, GridSize);
-            TidyMtx(&Mtx);
-            NuSpecialDrawAt(&TheEffectsManager->AchievementObj[4], (NUMTX *)&Mtx);
+            Indx++;
         }
     }
+    if (SubAchievementId != -1) {
+        s = SubAchievementScale * GridSize;
+        Mtx.m[0][0] = v100.x * s;
+        Mtx.m[0][1] = v100.y * s;
+        Mtx.m[0][2] = v100.z * s;
+        Mtx.m[1][0] = v010.x * s;
+        Mtx.m[1][1] = v010.y * s;
+        Mtx.m[1][2] = v010.z * s;
+        Mtx.m[2][0] = v001.x * s;
+        Mtx.m[2][1] = v001.y * s;
+        Mtx.m[2][2] = v001.z * s;
+        NuMtxRotateX((NUMTX *)&Mtx, SubAchievementAngX);
+        NuMtxRotateY((NUMTX *)&Mtx, SubAchievementAngY);
+        VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)SubAchievementMtx.m[3], GridSize);
+        TidyMtx(&Mtx);
+        NuSpecialDrawAt(&TheEffectsManager->AchievementObj[NewAchievements[SubAchievementId]], (NUMTX *)&Mtx);
+    }
+    if (DRAWTARGETPOS != 0) {
+        s = GridSize;
+        Mtx.m[0][0] = v100.x * s;
+        Mtx.m[0][2] = s * v100.z;
+        Mtx.m[0][1] = v100.y * s;
+        s = GridSize;
+        Mtx.m[1][0] = v010.x * s;
+        Mtx.m[1][1] = v010.y * s;
+        Mtx.m[1][2] = v010.z * s;
+        s = GridSize;
+        Mtx.m[2][0] = v001.x * s;
+        Mtx.m[2][1] = v001.y * s;
+        Mtx.m[2][2] = v001.z * s;
+        NuMtxRotateX((NUMTX *)&Mtx, ANGX);
+        NuMtxRotateY((NUMTX *)&Mtx, ANGY);
+        NuMtxRotateZ((NUMTX *)&Mtx, ANGZ);
+        VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)&TARGETSCREENPOS, GridSize);
+        TidyMtx(&Mtx);
+        NuSpecialDrawAt(&TheEffectsManager->AchievementObj[4], (NUMTX *)&Mtx);
+    }
+    
 }
 
 // FUNCTION: BIONICLE 0x483370

@@ -956,8 +956,8 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
             LocalDirRec.x = 1.0f / LocalDir.x;
             LocalDirRec.y = 1.0f / LocalDir.y;
             LocalDirRec.z = 1.0f / LocalDir.z;
-            RVecA.x = LocalDirRec.x * VecA.x;
             RVecA.y = LocalDirRec.y * -(LocalPos.y - Target->RadiusVec->y);
+            RVecA.x = LocalDirRec.x * VecA.x;
             RVecA.z = LocalDirRec.z * -VecA.z;
             RVecA.w = LocalDirRec.w * VecA.w;
             RVecB.x = LocalDirRec.x * -(LocalPos.x + Target->RadiusVec->x);
@@ -998,18 +998,17 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                 Rel.y = Rel.y / Target->RadiusYScale;
             }
             c = (Rel.z * Rel.z + Rel.x * Rel.x + Rel.y * Rel.y) - Target->RadiusSqr;
-            if (!(c <= 0.0f)) {
+            if (c <= 0.0f) {
+                ToFi = 0.0f;
+                HitId = Target;
+            } else {
                 if (Target->RadiusYScale != 1.0f) {
                     TempDir = Dir;
                     if (Target->RadiusYScale > 0.0f) {
                         TempDir.y = TempDir.y / Target->RadiusYScale;
                     }
                     TempDirMag = VuVecLength(&TempDir);
-                    if (TempDirMag != 0.0f) {
-                        b = (TempDir.z * Rel.z + TempDir.x * Rel.x + TempDir.y * Rel.y) / TempDirMag;
-                    } else {
-                        b = -1.0f;
-                    }
+                    b = TempDirMag != 0.0f ? (TempDir.x * Rel.x + TempDir.z * Rel.z + TempDir.y * Rel.y) / TempDirMag : -1.0f;
                 } else {
                     TempDirMag = 1.0f;
                     b = Rel.z * Dir.z + Rel.y * Dir.y + Rel.x * Dir.x;
@@ -1023,15 +1022,12 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                     } else {
                         Ans = AnsB;
                     }
-                    Ans = Ans * TempDirMag;
+                    Ans *= TempDirMag;
                     if (Ans >= 0.0f && Ans <= ToFi) {
                         ToFi = Ans;
                         HitId = Target;
                     }
                 }
-            } else {
-                ToFi = 0.0f;
-                HitId = Target;
             }
         }
     }

@@ -2037,7 +2037,7 @@ static int CalculateIntersection(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, 
     NUANG ang3to2;
     AIPATH *path;
 
-    if (cnx1to2 == ai->icnx_from && cnx3to2 == ai->icnx_to) {
+    if (ai->icnx_from == cnx1to2 && cnx3to2 == ai->icnx_to) {
         return ai->intersection_left_valid | ai->intersection_right_valid;
     }
     path = ai->pathinfo.path;
@@ -2053,15 +2053,15 @@ static int CalculateIntersection(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, 
         ang3to2 = NuAngAdd(cnx3to2->roty, 0x8000);
     } else if (cnx1to2->ix[0] == cnx3to2->ix[1]) {
         node1 = &path->nodes[cnx1to2->ix[1]];
-        node3 = &path->nodes[cnx3to2->ix[0]];
         node2 = &path->nodes[cnx1to2->ix[0]];
+        node3 = &path->nodes[cnx3to2->ix[0]];
         ang1to2 = NuAngAdd(cnx1to2->roty, 0x8000);
         ang3to2 = cnx3to2->roty;
-    } else if (cnx1to2->ix[1] == cnx3to2->ix[0]) {
+    } else if (cnx3to2->ix[0] == cnx1to2->ix[1]) {
         ang1to2 = cnx1to2->roty;
+        node3 = &path->nodes[cnx3to2->ix[1]];
         node1 = &path->nodes[cnx1to2->ix[0]];
         node2 = &path->nodes[cnx1to2->ix[1]];
-        node3 = &path->nodes[cnx3to2->ix[1]];
         ang3to2 = NuAngAdd(cnx3to2->roty, 0x8000);
     } else if (cnx1to2->ix[1] == cnx3to2->ix[1]) {
         ang3to2 = cnx3to2->roty;

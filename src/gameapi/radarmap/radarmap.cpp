@@ -86,7 +86,8 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
     mins.y = 999999.0f;
     maxs.x = -999999.0f;
     maxs.y = -999999.0f;
-    for (i = 0; i < 8; i++) {
+    i = 0;
+    while (i < 8) {
         vertex2d *cp;
         cp = &circlePoints[i];
 
@@ -200,6 +201,7 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
             segment->coord[other_point].y = cp->y;
             segment->numPoints++;
         }
+        i++;
     }
     found = 0;
     i = 0;
@@ -238,7 +240,8 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
     segment->coord[segment->numPoints] = segment->coord[0];
     segment->index[segment->numPoints] = segment->numPoints;
     segment->numPoints++;
-    for (i = 0; i < segment->numPoints; i++) {
+    i = 0;
+    while (i < segment->numPoints) {
         point.x = segment->coord[i].x - centrePoint.x;
         point.z = 0.0f;
         point.y = segment->coord[i].y - centrePoint.y;
@@ -248,6 +251,7 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
             segment->coord[i].x = point.x + centrePoint.x;
             segment->coord[i].y = point.y + centrePoint.y;
         }
+        i++;
     }
 }
 

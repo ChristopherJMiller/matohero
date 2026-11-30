@@ -42,157 +42,156 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
     weights = (flags & 0x8000) ? 2 : (flags >> 14) & 1;
     indices = (flags & 0x20000) ? 2 : (flags >> 16) & 1;
     position2 = (flags >> 22) & 1;
-    index = ((((((((normal + 3 * unlit) * 3 + tangent) * 3 + binormal) * 2 + colour0) * 2 + colour1) * 5 + uvsets) * 3 + weights) * 3 + indices) * 2 + position2;
+    index = ((((((((normal + unlit * 3) * 3 + tangent) * 3 + binormal) * 2 + colour0) * 2 + colour1) * 5 + uvsets) * 3 + weights) * 3 + indices) * 2 + position2;
     slot = &pc_vertex_declarations_by_flags[index];
-    if (*slot != NULL) {
-        return *slot;
-    }
-    el[0].Stream = 0;
-    el[0].Offset = 0;
-    el[0].Type = D3DDECLTYPE_FLOAT3;
-    el[0].Method = 0;
-    el[0].Usage = D3DDECLUSAGE_POSITION;
-    el[0].UsageIndex = 0;
-    n = 1;
-    offset = 12;
-    if (normal == 1) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_FLOAT3;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_NORMAL;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 12;
-    } else if (normal == 2) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_UBYTE4N;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_NORMAL;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 4;
-    }
-    if (tangent == 1) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_FLOAT3;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_TANGENT;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 12;
-    } else if (tangent == 2) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_UBYTE4N;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_TANGENT;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 4;
-    }
-    if (binormal == 1) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_FLOAT3;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_BINORMAL;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 12;
-    } else if (binormal == 2) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_UBYTE4N;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_BINORMAL;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 4;
-    }
-    if (colour0 != 0) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_D3DCOLOR;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_COLOR;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 4;
-    }
-    if (colour1 != 0) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_D3DCOLOR;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_COLOR;
-        el[n].UsageIndex = 1;
-        n++;
-        offset += 4;
-    }
-    for (i = 0; i < uvsets; i++) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_FLOAT2;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_TEXCOORD;
-        el[n].UsageIndex = i;
-        n++;
-        offset += 8;
-    }
-    if (weights == 1) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_FLOAT2;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_BLENDWEIGHT;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 8;
-    } else if (weights == 2) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_UBYTE4N;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_BLENDWEIGHT;
-        el[n].UsageIndex = 0;
-        n++;
-        offset += 4;
-    }
-    if (indices == 1) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_FLOAT3;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_BLENDINDICES;
-        el[n].UsageIndex = 0;
-        n++;
-    } else if (indices == 2) {
-        el[n].Offset = offset;
-        el[n].Stream = 0;
-        el[n].Type = D3DDECLTYPE_UBYTE4;
-        el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_BLENDINDICES;
-        el[n].UsageIndex = 0;
-        n++;
-    }
-    if (position2 == 1) {
-        el[n].Stream = 1;
+    if (*slot == NULL) {
+        el[0].Stream = 0;
+        el[0].Offset = 0;
+        el[0].Type = D3DDECLTYPE_FLOAT3;
+        el[0].Method = 0;
+        el[0].Usage = D3DDECLUSAGE_POSITION;
+        el[0].UsageIndex = 0;
+        n = 1;
+        offset = 12;
+        if (normal == 1) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_FLOAT3;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_NORMAL;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 12;
+        } else if (normal == 2) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_UBYTE4N;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_NORMAL;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 4;
+        }
+        if (tangent == 1) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_FLOAT3;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_TANGENT;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 12;
+        } else if (tangent == 2) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_UBYTE4N;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_TANGENT;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 4;
+        }
+        if (binormal == 1) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_FLOAT3;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_BINORMAL;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 12;
+        } else if (binormal == 2) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_UBYTE4N;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_BINORMAL;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 4;
+        }
+        if (colour0 != 0) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_D3DCOLOR;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_COLOR;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 4;
+        }
+        if (colour1 != 0) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_D3DCOLOR;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_COLOR;
+            el[n].UsageIndex = 1;
+            n++;
+            offset += 4;
+        }
+        for (i = 0; i < uvsets; i++) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_FLOAT2;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_TEXCOORD;
+            el[n].UsageIndex = i;
+            n++;
+            offset += 8;
+        }
+        if (weights == 1) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_FLOAT2;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_BLENDWEIGHT;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 8;
+        } else if (weights == 2) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_UBYTE4N;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_BLENDWEIGHT;
+            el[n].UsageIndex = 0;
+            n++;
+            offset += 4;
+        }
+        if (indices == 1) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_FLOAT3;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_BLENDINDICES;
+            el[n].UsageIndex = 0;
+            n++;
+        } else if (indices == 2) {
+            el[n].Offset = offset;
+            el[n].Stream = 0;
+            el[n].Type = D3DDECLTYPE_UBYTE4;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_BLENDINDICES;
+            el[n].UsageIndex = 0;
+            n++;
+        }
+        if (position2 == 1) {
+            el[n].Stream = 1;
+            el[n].Offset = 0;
+            el[n].Type = D3DDECLTYPE_FLOAT3;
+            el[n].Method = 0;
+            el[n].Usage = D3DDECLUSAGE_POSITION;
+            el[n].UsageIndex = 1;
+            n++;
+        }
+        el[n].Stream = 0xff;
         el[n].Offset = 0;
-        el[n].Type = D3DDECLTYPE_FLOAT3;
+        el[n].Type = D3DDECLTYPE_UNUSED;
         el[n].Method = 0;
-        el[n].Usage = D3DDECLUSAGE_POSITION;
-        el[n].UsageIndex = 1;
-        n++;
+        el[n].Usage = 0;
+        el[n].UsageIndex = 0;
+        d3dCreateVertexDeclaration(el, slot);
     }
-    el[n].Stream = 0xff;
-    el[n].Offset = 0;
-    el[n].Type = D3DDECLTYPE_UNUSED;
-    el[n].Method = 0;
-    el[n].Usage = 0;
-    el[n].UsageIndex = 0;
-    d3dCreateVertexDeclaration(el, slot);
     return *slot;
 }

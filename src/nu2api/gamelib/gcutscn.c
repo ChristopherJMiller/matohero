@@ -1794,14 +1794,16 @@ static int StateAnimEvaluate(NUSTATEANIM *stateanim, unsigned char *lastix, unsi
         statechanged = 1;
     }
     if (!statechanged) {
-        while (*lastix != 0 && frame < stateanim->frames[*lastix - 1]) {
-            (*lastix)--;
-            if (*lastix != 0) {
-                *newstate = stateanim->states[*lastix - 1];
-            } else {
-                *newstate = stateanim->states[0];
-            }
-            statechanged = 1;
+        if (*lastix != 0 && frame < stateanim->frames[*lastix - 1]) {
+            do {
+                (*lastix)--;
+                if (*lastix != 0) {
+                    *newstate = stateanim->states[*lastix - 1];
+                } else {
+                    *newstate = stateanim->states[0];
+                }
+                statechanged = 1;
+            } while (*lastix != 0 && frame < stateanim->frames[*lastix - 1]);
         }
     }
     return statechanged;

@@ -27,9 +27,11 @@ GjkSimplex Simplex;
 void GjkSimplex::AddVertex(VuVec &v) {
     LastPointIndex = 0;
     LastPoint = 1;
-    while (SimplexMap & LastPoint) {
-        LastPointIndex++;
-        LastPoint <<= 1;
+    if (SimplexMap & LastPoint) {
+        do {
+            LastPointIndex++;
+            LastPoint <<= 1;
+        } while (SimplexMap & LastPoint);
     }
     Simplex[LastPointIndex] = v;
     Simplex[LastPointIndex].w = v.Dot(v);

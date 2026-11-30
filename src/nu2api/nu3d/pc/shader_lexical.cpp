@@ -152,20 +152,18 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
     char c;
     int start;
 
-    if (*pos < source->length) {
-        do {
-            if (SHADER_CLASS(*p) != 8) {
-                break;
-            }
-            (*pos)++;
-            p++;
-        } while (*pos < source->length);
+    while (*pos < source->length) {
+        if (SHADER_CLASS(*p) != 8) {
+            break;
+        }
+        (*pos)++;
+        p++;
     }
     if (*pos >= source->length) {
         return false;
     }
-    start = *pos;
     token->text = p;
+    start = *pos;
     token->length = 0;
     if (SHADER_CLASS(source->text[start]) & 1) {
         do {
