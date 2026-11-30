@@ -2893,6 +2893,13 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **The `*_TauntOpponent` family (Rahkshi, Panrahk, Lerahk, Vorahk; 90.3%, 2026-11-29) has no
+  logic bug.** Only Sidorak's had one. The original's hit-branch store order
+  (`LastHitBy = 0` before `Invulnerable |= 1`) makes the top half match byte for byte, but the
+  score falls (88.8%) while the tail's registers differ: `CharInst` in edx before `push 1`, and
+  `CurrentBoss` reloaded into eax. Put the reorder back in all four once the tail matches.
+  - Judge such a change by bytes matched, not only by the percentage.
+
 - **A struct local initialised where it's declared (`VuVec Min = Ray.Origin;` at the point of
   use) schedules differently from declare-then-assign.** `DynoScene::OldRayCast` went from
   77.5% to exact (2026-11-29), 83.7% to 96.7% from this step alone. The rest:
