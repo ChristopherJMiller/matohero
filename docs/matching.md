@@ -2992,6 +2992,16 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **`VuVec v = dv;` (copy-initialisation) can go through an extra stack temp; `VuVec v; v = dv;`
+  gives a direct copy.** Use it only where the original shows the direct copy: it raised
+  `CreatureManager::ProcessLocatorLOS` from 69% to 96% (2026-11-30) but lowered
+  `ProcessNodeLOS` and `WaterArc::Render`.
+  - A `for` search loop whose original has an `if (0 < N)` guard with the base pointers
+    loaded inside is `i = 0; if (0 < N) { ptrs; do { ... i++; } while (i < N); }`
+    (`GetReflectionMtx`, 67% to 85%).
+  - `push L"?" (WIDECHAR)` on a char-string call means the original passed a wide literal:
+    `(char *)L"?"`.
+
 - **A store between a test and a later load stops MSVC caching the test in a register:**
   `seg->X = -1;` before `locs = seg->...` gives the original's two `cmp [eax+0x58]` tests.
   - When the original's non-NULL string-match arm falls through after `test eax, eax; je`,
