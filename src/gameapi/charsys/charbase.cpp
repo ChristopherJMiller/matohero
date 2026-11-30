@@ -1815,10 +1815,10 @@ CHARDEF *charbaseDefineCharacterByName(NUFPAR *fp, char *name, VARIPTR *ptr, VAR
     cur_char_def->terr_off = charsys_terr_off;
     cur_anim_group = NULL;
     cur_anim_entry = NULL;
+    cur_char_buffer_ptr = ptr;
     cur_char_buffer_end = end;
     cur_character_default_blend_time = 0.1f;
     cur_character_default_rate = 24.0f;
-    cur_char_buffer_ptr = ptr;
     return cur_char_def;
 }
 
