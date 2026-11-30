@@ -2984,6 +2984,12 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Unsolved: the original cross-jumps identical `call operator*; call operator+; 16-byte copy`
+  tails across three arms (`ClosestPointOnTriangle`); ours repeats them per arm.** Also open:
+  a parameter slot reused as a local (`NuFileRead` returns from `fh`'s slot) gives a 4-byte frame
+  difference, but reusing `fh` as `bytes` alone lowered the score (2026-11-30, engine wave 15:
+  0 of 6).
+
 - **When the original copies a member struct through a register (`lea eax, [esi+0x940]`, loads
   off eax), declare the local where it's first set (`VuVec hitVec = LastHitVec();`), and assign
   the fields in the order the original loads them** (`FPSPlayer::ProcessHitZone`, 79.2% to 99.6%
