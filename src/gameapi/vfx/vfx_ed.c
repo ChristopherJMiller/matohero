@@ -1521,7 +1521,11 @@ void EffectsEdDrawTimeline(void) {
         pos.z = testmtx.m._32;
         EdDrawCross(&pos, 1.5f, 0x80808080);
         if (editing_key >= 0) {
-            mtx.m = editing_vfx->key[editing_key].mtx;
+            _VUVEC *src = (_VUVEC *)&editing_vfx->key[editing_key].mtx;
+            ((_VUVEC *)&mtx.m)[0] = src[0];
+            ((_VUVEC *)&mtx.m)[1] = src[1];
+            ((_VUVEC *)&mtx.m)[2] = src[2];
+            ((_VUVEC *)&mtx.m)[3] = src[3];
             VuMtxMul(&mtx.m, &testmtx.m, &mtx.m);
             pos.x = mtx.m._30;
             pos.y = mtx.m._31;

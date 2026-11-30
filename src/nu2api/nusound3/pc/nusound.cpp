@@ -1565,7 +1565,7 @@ int SoundQueue::FillBuffer(int bytes, int flags) {
     }
     EnterCriticalSection(&queue_lock);
     read_position += done;
-    write_position = (unsigned int)(write_position + bytes) % (unsigned int)(sections * format.nAvgBytesPerSec);
+    write_position = (write_position + bytes) % (sections * (int)format.nAvgBytesPerSec);
     LeaveCriticalSection(&queue_lock);
     return 1;
 }
