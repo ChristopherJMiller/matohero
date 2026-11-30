@@ -444,7 +444,7 @@ def main():
                   + ("  (doesn't compile)" if v[0] is None else ""))
         return 0
 
-    base, best_body, best_val, n, _moves = search_one(func, args.time, args.budget, args.seed)
+    base, best_body, best_val, n, _moves, _stop = search_one(func, args.time, args.budget, args.seed)
     if best_body != func.body:
         show_diff(func.body, best_body)
     if args.apply and best_body != func.body:
