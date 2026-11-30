@@ -872,7 +872,12 @@ int NuDatFileRead(NUFILE fh, void *data, int size) {
         NuFileSeek(info->ndh->fh, info->pos, 0);
     }
     bytes = info->len + info->start - info->pos;
-    size = size < (0 > bytes ? 0 : bytes) ? size : (bytes < 0 ? 0 : bytes);
+    if (size >= (0 > bytes ? 0 : bytes)) {
+        if (bytes < 0) {
+            goto none;
+        }
+        size = bytes;
+    }
     if (size != 0) {
         bytes = NuFileRead(info->ndh->fh, data, size);
         if (bytes >= 0) {
@@ -881,6 +886,7 @@ int NuDatFileRead(NUFILE fh, void *data, int size) {
         NuThreadCriticalSectionEnd(file_criticalsection);
         return bytes;
     }
+none:
     NuThreadCriticalSectionEnd(file_criticalsection);
     return 0;
 }

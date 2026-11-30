@@ -25,9 +25,16 @@ void BroadPhase::RenderColliders() {
 
 // FUNCTION: BIONICLE 0x5a2a80
 bool BroadPhase::AddCollider(Collider *C, VuVec &Min, VuVec &Max) {
-    if (!C || NumColliders >= MaxColliders || C->Scene) {
+    if (!C) {
         return false;
-    } else {
+    }
+    if (NumColliders >= MaxColliders) {
+        return false;
+    }
+    if (C->Scene) {
+        return false;
+    }
+    {
         NumEncounters = 0;
         C->Scene = this;
         EndPoint Min0;
