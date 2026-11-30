@@ -2992,6 +2992,12 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **A float the original stores to its own slot and passes by address to a `float&`
+  parameter (`mov [esp+X], edx`, later `lea` of that slot) means a local copy:**
+  `float Tofi = fMag; RayCast(..., Tofi, ...)`. That fixed `CreatureManager::ProcessNodeLOS`'s
+  frame (0xa4 to 0x84) and took it from 66.5% to 79.5% (2026-11-30). The copy also stops our
+  source writing the hit distance into `fMag`, as the original does.
+
 - **`VuVec v = dv;` (copy-initialisation) can go through an extra stack temp; `VuVec v; v = dv;`
   gives a direct copy.** Use it only where the original shows the direct copy: it raised
   `CreatureManager::ProcessLocatorLOS` from 69% to 96% (2026-11-30) but lowered
