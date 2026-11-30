@@ -2935,6 +2935,14 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **To tell a cached local from a re-read field, look for reloads after calls:** the first
+  use after a null check is CSE'd either way. A reload after a call means the source wrote
+  `ai->field`, not a local (`AIFollowPathAwayFromDestination`). A field read once and used in
+  two tests right after is a local (`GUIList::CreateDynamicEntries`, 72.7% to 91.4% with
+  `while` in place of `if` + `do`/`while`, 2026-11-30).
+- **Gluing a multi-arm early-return function's shared tail with gotos can make the layout
+  worse** (`WithinConnection`: 72% to 52%, reverted).
+
 - **Two node pointers each adjusted by a separate `add +4` before being pushed means named
   locals:** `na = &nodes[i]; nb = &nodes[j]; f(&na->p, &nb->p)`. An inline `&nodes[i].p` folds
   into a `lea` (`RowMoveWander`, 84% to 98.8% with the compare operand order and a store
