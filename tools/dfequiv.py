@@ -524,8 +524,10 @@ class Func:
                         break
                 pc = nxt
         self.insns = [got_[a] for a in sorted(got_)]
-        for x, y in zip(self.insns, self.insns[1:]):
-            pass
+        if not self.insns:
+            # a call target outside its extent (a mutated rel32 in the second audit's fuzzing)
+            # crashed build_blocks with an IndexError instead of giving UNPROVEN
+            raise Unproven(f"{label}: no code at {start:#x}")
         pc = (self.insns[-1].address + self.insns[-1].size - start) if self.insns else 0
         self.end = start + pc
         self.index = {i.address: k for k, i in enumerate(self.insns)}
