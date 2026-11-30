@@ -2420,6 +2420,14 @@ exact; `tools/permute.py` automates some of them.
 
 ## Integers and control flow
 
+- **An arm the original moves out of line (a `jne` to a block that does `Blocked = 2` and
+  rejoins the loop increment) is the else of `if (x == 0) { main path } else { ...; continue; }`,**
+  not `if (x != 0) { ...; continue; }` with the main path after it
+  (`WeaponResidentManager::ProcessEvenWhenPaused`, 78% to 98%, 2026-11-30).
+- **A doubled head test before an inline loop body (`test; je end; cmp reg, [..]; je end`) points
+  to `for (; p != NULL; p = p->Next) { if (p == Ref) break; ... }`;** jump offsets can still lower
+  the score until the rest matches (`LevelManager::RenderPuzzle`).
+
 - **Where the original has one inline `return false` block right after several checks, write
   separate `if (x) return false;` statements.** An `||` chain, with or without an else, puts the
   block at the function's end (`BroadPhase::AddCollider`, 90.2% to 99.2% effective,
