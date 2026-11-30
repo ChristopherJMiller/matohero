@@ -915,14 +915,22 @@ void ShaderGenWritePixelShader(char *buf, PCEFFECTINFO *info) {
     }
     if (info->flags & SHADERGEN_REFRACTION) {
         if (info->flags & SHADERGEN_WATER) {
-            ShaderGenAppendStrings(buf, (info->flags & SHADERGEN_EMBM) ? shadergen_strings_61a45c : shadergen_strings_61a424, 0x1c);
+            if (info->flags & SHADERGEN_EMBM) {
+                ShaderGenAppendStrings(buf, shadergen_strings_61a45c, 0x1c);
+            } else {
+                ShaderGenAppendStrings(buf, shadergen_strings_61a424, 0x1c);
+            }
         } else {
             ShaderGenAppendStrings(buf, shadergen_strings_61a404, 0x10);
         }
     }
     if (info->flags & SHADERGEN_REFRACTION2) {
         if (info->flags & SHADERGEN_WATER) {
-            ShaderGenAppendStrings(buf, (info->flags & SHADERGEN_EMBM) ? shadergen_strings_61a478 : shadergen_strings_61a440, 0x1c);
+            if (info->flags & SHADERGEN_EMBM) {
+                ShaderGenAppendStrings(buf, shadergen_strings_61a478, 0x1c);
+            } else {
+                ShaderGenAppendStrings(buf, shadergen_strings_61a440, 0x1c);
+            }
         } else {
             ShaderGenAppendStrings(buf, shadergen_strings_61a414, 0x10);
         }

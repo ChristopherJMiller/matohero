@@ -672,6 +672,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     NURNDRITEM *item;
     NURNDR_STREAMREC *rec;
     NUMTX *mtx;
+    int slot, value;
     int clip;
     int rv;
     int idx;
@@ -684,15 +685,13 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     if (nurndr_unk_337a2c8 != 0) {
         clip = 1;
     } else if (rv == 0) {
-        return 0;
+        goto done;
     }
     if (gobj->flags & 2) {
         float dist2 = NuCameraDistSqr((NUVEC *)&wm->_30);
         if (nurndr_force_lod == 0) {
-            if ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2) {
-                do {
-                    gobj = gobj->next_gobj;
-                } while ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2);
+            while ((gobj->flags & 2) && dist2 < gobj->exdata.lod.dist2) {
+                gobj = gobj->next_gobj;
             }
         }
     }
@@ -708,7 +707,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
         mtl = geom->mtl;
         mb = (unsigned char *)mtl;
         if (!(mtl->unknown_b4 == 0 ||
-              (1 == shader_model ? (((char *)mb)[0xfc] == -1 || mb[0xfe] + mb[0xfd] + mb[0xfc] == 0)
+              (1 == shader_model ? (((char *)mb)[0xfc] == -1 || mb[0xfe] + mb[0xfd] + (unsigned char)((char *)mb)[0xfc] == 0)
                                  : (((char *)mb)[0xfc] != -1)))) {
             continue;
         }
@@ -727,8 +726,8 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                     rec->mtx[n] = mtx;
                     rec->count++;
                 } else {
-                    nurndr_unk_616a34--;
-                    idx = nurndr_unk_616a34;
+                    idx = nurndr_unk_616a34 - 1;
+                    nurndr_unk_616a34 = idx;
                     item = &nurndr_items[idx];
                     item->flags = nurndr_unk_337a294;
                     item->type = 8;
@@ -741,23 +740,25 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                     item->unknown_1c = mtx;
                     item->unknown_20 = geom;
                     item->unknown_24 = NULL;
-                    rec = NuRndrStreamSlotNew(nurndr_blend_slot);
+                    slot = nurndr_blend_slot;
+                    rec = NuRndrStreamSlotNew(slot);
                     item->unknown_28 = rec;
-                    if (nurndr_blend_slot < 8) {
-                        nurndr_slot_tags[nurndr_blend_slot] = (int)geom;
+                    if (slot < 8) {
+                        nurndr_slot_tags[slot] = (int)geom;
                     }
                     rec->count = 1;
-                    rec->ent[1].slot = nurndr_blend_slot;
-                    rec->unknown_04[0] = nurndr_blend_unk;
-                    rec->ent[1].value = nurndr_blend_value;
-                    rec->w[0][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
-                    rec->w[0][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
-                    rec->w[0][2] = (float)nurndr_blend_w2 * (1.0f / 255.0f);
-                    rec->w[0][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
-                    rec->mtx[0] = mtx;
-                    if (geom->vbset->vb[nurndr_blend_slot] == -1 || geom->vbset->vb[nurndr_blend_value] == -1) {
-                        rec->ent[1].value = 1;
-                        rec->ent[1].slot = 0;
+                    ((NURNDR_STREAMREC *)item->unknown_28)->unknown_04[0] = nurndr_blend_unk;
+                    value = nurndr_blend_value;
+                    ((NURNDR_STREAMREC *)item->unknown_28)->ent[1].slot = slot;
+                    ((NURNDR_STREAMREC *)item->unknown_28)->ent[1].value = value;
+                    ((NURNDR_STREAMREC *)item->unknown_28)->w[0][0] = (float)nurndr_blend_w0 * (1.0f / 255.0f);
+                    ((NURNDR_STREAMREC *)item->unknown_28)->w[0][1] = (float)nurndr_blend_w1 * (1.0f / 255.0f);
+                    ((NURNDR_STREAMREC *)item->unknown_28)->w[0][2] = (float)nurndr_blend_w2 * (1.0f / 255.0f);
+                    ((NURNDR_STREAMREC *)item->unknown_28)->w[0][3] = (float)nurndr_blend_w3 * (1.0f / 255.0f);
+                    ((NURNDR_STREAMREC *)item->unknown_28)->mtx[0] = mtx;
+                    if (geom->vbset->vb[slot] == -1 || geom->vbset->vb[value] == -1) {
+                            ((NURNDR_STREAMREC *)item->unknown_28)->ent[1].slot = 0;
+                            ((NURNDR_STREAMREC *)item->unknown_28)->ent[1].value = 1;
                     }
                     item->effect = 3;
                     NuRndrItemFillState(item, idx, &geom->mtl);
@@ -782,28 +783,30 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                 item->unknown_20 = geom;
                 item->unknown_28 = (void *)outcode;
                 item->effect = PCSelectEffect(item);
-                NuRndrItemFillState(item, idx, &geom->mtl);
+                NuRndrItemFillState(item, nurndr_unk_616a34, &geom->mtl);
                 mtl = nurndr_override_mtl;
-                if (mtl == NULL) {
-                    if (!(nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0)) {
-                        mtl = nurndr_forced_mtl_table[geom->mtl->special_id];
-                        if (mtl == NULL) {
-                            continue;
-                        }
+                if (mtl != NULL) {
+                    NuMtlAddRndrItem(mtl, item);
+                } else if (!(nurndr_forced_mtl_table == NULL || geom->mtl->special_id == 0)) {
+                    mtl = nurndr_forced_mtl_table[geom->mtl->special_id];
+                    if (mtl == NULL) {
+                        continue;
+                    }
+                    NuMtlAddRndrItem(mtl, item);
+                } else {
+                    mtl = nurndr_forced_mtl;
+                    if (mtl != NULL) {
+                        NuMtlAddRndrItem(mtl, item);
                     } else {
-                        mtl = nurndr_forced_mtl;
-                        if (mtl == NULL) {
-                            mtl = geom->mtl;
-                        }
+                        NuMtlAddRndrItem(geom->mtl, item);
                     }
                 }
-                NuMtlAddRndrItem(mtl, item);
             }
         }
     }
     fgeom = (NUFACEONGEOM *)gobj->faceon_geom;
     if (!(fgeom != NULL && nurndr_unk_616a34 != 0)) {
-        return rv;
+        goto done;
     }
     nurndr_unk_616a34--;
     idx = nurndr_unk_616a34;
@@ -821,12 +824,13 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     item->unknown_1c = mtx;
     item->unknown_28 = (void *)outcode;
     item->effect = PCSelectEffect(item);
-    NuRndrItemFillState(item, idx, &fgeom->mtl);
+    NuRndrItemFillState(item, nurndr_unk_616a34, &fgeom->mtl);
     if (nurndr_override_mtl != NULL) {
         NuMtlAddRndrItemEx(nurndr_override_mtl, item);
     } else {
         NuMtlAddRndrItemEx(fgeom->mtl, item);
     }
+done:
     return rv;
 }
 
