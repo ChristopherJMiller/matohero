@@ -1908,13 +1908,13 @@ void PickupManager::Slot30() {
         if (p->Time > PICKUPFLASHVAL || Flash[p->UniqueIndx & 3] != 0 || p->CanBePicked == 0) {
             NuSpecialForceMtl(p->ForceMtl);
             if (p->CharInst != NULL) {
-                *(VuVec *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVec *)&p->Mtx.m[3][0];
+                *(VuVecData *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVecData *)&p->Mtx.m[3][0];
                 CalcFaceMtx(&FaceMtx, &LegoStaticDrawMtx[0], 1);
                 FaceMtx.m[3][1] = LEGOBLOCKLIFT + FaceMtx.m[3][1];
                 *(VuMtx *)&p->CharInst->mtx = FaceMtx;
                 charbaseRenderInst(p->CharInst, NULL, NULL, NULL, 0);
             } else if (p->Type >= 100) {
-                *(VuVec *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVec *)&p->Mtx.m[3][0];
+                *(VuVecData *)&LegoStaticDrawMtx[0].m[3][0] = *(VuVecData *)&p->Mtx.m[3][0];
                 CalcFaceMtx(&FaceMtx, &LegoStaticDrawMtx[0], 1);
                 FaceMtx.m[3][1] = LEGOBLOCKLIFT + FaceMtx.m[3][1];
                 NuSpecialDrawAt(p->Obj, (NUMTX *)&FaceMtx);
