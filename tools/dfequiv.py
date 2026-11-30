@@ -1833,6 +1833,15 @@ class Prover:
             return out
         if not self.sigma:
             return  # identity: the effects and loads compared equal at the same offsets
+        if self.escape:
+            # A frame address escapes (lea/push of esp, esp in a register, an ebp frame): a callee
+            # or a stored pointer may reach any cell, including ones this function never touches
+            # itself, so the cell set below is not the object extent and the map can't be checked.
+            # Second audit: `lea eax,[esp+0x4c]` changed to +0x48 in NuGScnShadowReceivers (the
+            # pointer handed to the initialising callee, with the consumer's lea unchanged) stayed
+            # PROVEN under the former neighbour rule: the only trace of the object was the lea'd
+            # value, and two address-taken offsets collapsed onto one after the map.
+            raise Unproven("stack cells renamed while a frame address escapes")
         co = cells(self.frame_o, lambda a: a)
         cs_ = cells(self.frame_s, self.ren)
         if any(isinstance(k, tuple) for k in list(co) + list(cs_)) and self.sigma:
@@ -1848,27 +1857,6 @@ class Prover:
                     raise Unproven(f"{name}: stack cell {k:+#x} accessed with several widths")
                 if i and keys[i - 1] + next(iter(cells_[keys[i - 1]])) > k:
                     raise Unproven(f"{name}: stack cells {keys[i - 1]:+#x} and {k:+#x} overlap")
-        if self.escape:
-            # address-taken stack objects: their cells must move together (R6's neighbour rule)
-            mapped_taken = {sx(decomp(self.ren(lin({ESP0: 1}, c)))[1], 32) for c in self.taken_s}
-            if mapped_taken != self.taken_o:
-                raise Unproven("address-taken stack slots differ after the learned map")
-            cells_o = sorted(k for k in co if not isinstance(k, tuple))
-            inv = {}
-            for s_off in {sx(decomp(a)[1], 32) for a, w in self.frame_s}:
-                inv[sx(decomp(self.ren(lin({ESP0: 1}, s_off)))[1], 32)] = s_off
-            clusters, cur = [], []
-            for k in cells_o:
-                if cur and k - (cur[-1] + max(co[cur[-1]])) > 4:
-                    clusters.append(cur)
-                    cur = []
-                cur.append(k)
-            if cur:
-                clusters.append(cur)
-            for cl in clusters:
-                lo_, hi_ = cl[0], cl[-1] + max(co[cl[-1]])
-                if any(lo_ - 4 <= t <= hi_ for t in self.taken_o) and len({k - inv[k] for k in cl}) != 1:
-                    raise Unproven(f"an address-taken stack object ({lo_:+#x}..{hi_:+#x}) does not move as one")
         # a callee reads its stack arguments by position: cells at or above esp at a call (a
         # 64-byte window, the argument area) must not be renamed
         def windows(vals):
