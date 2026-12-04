@@ -3194,6 +3194,21 @@ exact; `tools/permute.py` automates some of them.
     fld [t]; fcomp [t]; test ah,0x41; jne` before a store is `float h = (float)m; if (h >
     (float)m) h = (float)m;` with the second conversion CSE'd: the top of an inlined
     `SetHealth`, not a NaN guard.
+  - **Ghidra's mid-function `pfVarN` are real pointer locals.** `TerrainCharacter::Move`
+    addresses `TargetMove`, `Upwards` and `Velocity` through registers in the original; named
+    pointer locals (`VuVec *tm = &TargetMove;`) re-taken at the top of each section took it
+    from 45.5% to 51.8%. A pointer assigned only inside one branch is folded back to
+    `[esi+disp]`; a separate pointer for a later section (`up2`) splits the web and frees
+    the register, as the original's does.
+  - **`const T &r = call()` copies the returned temporary; `T r = call();` doesn't.** The value
+    form builds it in place in the call's return slot (`ClosestPoint`, +0.8).
+  - **An address-taken function-scope float pins its own slot for the whole function.**
+    Block-scoped, such floats overlay others by lifetime. A frame 0x10 long with a 12-byte
+    hole between 16-byte groups meant two dword slot groups too many; scoping `Dot` and
+    `UpVel` per block restored the frame. Count the original's dword slots against the
+    `/FAs` equates printed before the PROC.
+  - **Compare direction picks the `fcom` form.** `x > y` gives `fcom [y]; test ah,0x41; jne`;
+    `y < x` gives `fld [y]; fcomp st(1); test ah,5; jp`.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
