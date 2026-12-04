@@ -3985,6 +3985,10 @@ float GUIMaker::DrawChar(float x, float y, int origin, NUCOLOUR32 c, NUWCHAR *fm
     float fontscalex;
     float tx;
     float ty;
+    float oy;
+    float ox;
+    float by;
+    float bx;
     int alpha;
 
     charWidth = 0.0f;
@@ -4030,21 +4034,21 @@ float GUIMaker::DrawChar(float x, float y, int origin, NUCOLOUR32 c, NUWCHAR *fm
             break;
         }
         if (s->outline > 0.0f) {
-            fontscalex = s->outline + s->outline;
-            fontscaley = fontscalex / virtualDisplay.w;
-            fontscalex = fontscalex / virtualDisplay.h;
+            ox = s->outline + s->outline;
+            oy = ox / virtualDisplay.w;
+            ox = ox / virtualDisplay.h;
             NuQFntSetColour((NUQFNT *)s->font->qfnt, (s->outlineColour & 0xffffff) | (alpha << 24));
-            ty = fontscalex + y;
-            tx = fontscaley + x;
+            ty = ox + y;
+            tx = oy + x;
             NuQFntMove((NUQFNT *)s->font->qfnt, tx, ty, 0.0f);
             NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
-            fontscalex = y - fontscalex;
-            NuQFntMove((NUQFNT *)s->font->qfnt, tx, fontscalex, 0.0f);
+            by = y - ox;
+            NuQFntMove((NUQFNT *)s->font->qfnt, tx, by, 0.0f);
             NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
-            fontscaley = x - fontscaley;
-            NuQFntMove((NUQFNT *)s->font->qfnt, fontscaley, ty, 0.0f);
+            bx = x - oy;
+            NuQFntMove((NUQFNT *)s->font->qfnt, bx, ty, 0.0f);
             NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
-            NuQFntMove((NUQFNT *)s->font->qfnt, fontscaley, fontscalex, 0.0f);
+            NuQFntMove((NUQFNT *)s->font->qfnt, bx, by, 0.0f);
             NuQFntPrintW((NUQFNT *)s->font->qfnt, gui_char_buf_6a7550);
         }
         NuQFntSetColour((NUQFNT *)s->font->qfnt, c);

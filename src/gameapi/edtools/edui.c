@@ -1648,8 +1648,8 @@ void eduiMenuRender(EDUIMENU *m) {
         NuQFntPrintEx(system_qfont, (m->x + 1) << 4, yoff + (y << 3), 0, m->title);
         y += h;
     }
-    i = m->top;
-    if (i) {
+    if (m->top) {
+        i = m->top;
         track_down = m->curr != NULL;
         if (i != m->items) {
             h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 4;
