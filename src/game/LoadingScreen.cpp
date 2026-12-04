@@ -3117,6 +3117,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     GUIWindow *Win;
     char *Name;
     char acBuf[260];
+    GUIMaker *gm;
 
     DAT_00651918 = 0;
     Stage = 10;
@@ -3198,8 +3199,8 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     if (DAT_00651918 == 0) {
         slot = Game.LevelSlotToLoad;
         if (slot > -1) {
-            slot = Game.LevelsAvailable->LevelTypeSlot[Game.LevelSlotToLoad];
             zone = Game.LevelsAvailable->LevelSetSlot[Game.LevelSlotToLoad] - 1;
+            slot = Game.LevelsAvailable->LevelTypeSlot[Game.LevelSlotToLoad];
             if (zone > 0 && zone < 8) {
                 Name = LoadScreens[zone][slot];
             } else if (zone == 8) {
@@ -3255,11 +3256,11 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     }
     DAT_00652558 = total;
     Game.Field438 = 1;
-    LoadingProgress = 0;
-    DAT_0065183c = 0;
     RequestedAutoSave = 0;
     WindowsClosed = 0;
     CanExit = 0;
+    LoadingProgress = 0;
+    DAT_0065183c = 0;
     for (i = 0; i < 21; i++) {
         StatWindow[i] = NULL;
     }
@@ -3419,7 +3420,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                             LegoSpeed = LEGOACTIONSPEEDB;
                         }
                         if (TheProfile.PendingLegoCollected > 0) {
-                            TheProfile.ActionPendingLegoCount((int)LegoSpeed);
+                            TheProfile.ActionPendingLegoCount((int)(FRAMETIME * LegoSpeed));
                         } else {
                             PendingStage = 1;
                         }
@@ -3456,7 +3457,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                             PendingStage++;
                         }
                     } else if (PendingStage == 5) {
-                        if (Game.LastUnlockedChar < 0 || NULL == StatWindow[14] || Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] == 3 || StatWindow[14]->active || DAT_00651920 != 0) {
+                        if (Game.LastUnlockedChar <= -1 || NULL == StatWindow[14] || Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] == 3 || StatWindow[14]->active || DAT_00651920 != 0) {
                             PendingStage = 6;
                         } else {
                             ItemTimer = 2.5f;
@@ -3627,8 +3628,9 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         NuRndrClear(0xb00, 0, 1.0f);
         if (theGuiMaker != NULL) {
             wide = TheProfile.GetPrefWideScreen();
-            theGuiMaker->m_Widescreen = wide;
-            theGuiMaker->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
+            gm = theGuiMaker;
+            gm->m_Widescreen = wide;
+            gm->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
             theGuiMaker->Render();
         }
         NuRndrEndScene();
