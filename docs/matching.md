@@ -3155,6 +3155,23 @@ exact; `tools/permute.py` automates some of them.
     in `FindBestTarget` for `Look2DY` exactly 0); `test ah,0x41; jne` is `if (x > y)` or
     `if (!(x > y)) break`. `(Flags & 0x80) != 0` gives `test al,al; js`, and
     `(char)Flags < 0` gives `jl`.
+  - **Read per-inline temporaries' types from their stride.** `DrawDebugDraw`'s inlined
+    draw helpers leave runs of locals at a fixed spacing: 18 two-dimensional vectors 0xc
+    apart (`NUVEC`), beside 16-byte camera cells (`VuVec`). One `VuVec` where the run is
+    `NUVEC` cost 0x10 of frame, and one `NUVEC` inside the 16-byte run cost 0x10 the other
+    way. Count the original's contiguous locals by their offset deltas.
+  - **Brute-force a block's field-read order.** The scheduler moves loads, so Ghidra's order
+    is a weak guide. Writing every order of a record's 3-5 reads as `permute.py --try`
+    variants takes seconds (`DrawDebugDraw`, per record type). Re-run it after each
+    structural change: the best order moved once a pointer local was hoisted.
+  - **An expression used twice around a call can be a named local.** The original keeping
+    `sar ebx,1` in ebx across a loop setup while the operands sit on the stack was
+    `int Half = Ang >> 1;`, used in `Ay - Half` and `Step - Half + Ay`. That one local took
+    `DrawDebugDraw` from 72.0% to 98.9%.
+  - **Don't add marker globals for a loop bound one past an array.** reccmp names it after
+    whatever follows the array in each build; `tools/offsetmatch.py` counts it (`Lines+0x60
+    [past the end]`). A worker's `static int LinesEnd = 1` at the original's padding
+    (0 there) got 100% from reccmp but was a made-up global, and was dropped.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
