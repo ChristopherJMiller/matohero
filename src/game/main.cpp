@@ -1433,7 +1433,7 @@ char sys_path[64] = "sys300";
 char *DefaultServerPath = "\\\\dev4\\drive\\projects\\bionicle\\working\\data";
 // GLOBAL: BIONICLE 0x6052d4
 // STRING: BIONICLE 0x5d4748
-static char *DefaultLocalPath = "c:\\localdata\\bionicledata\\";
+char *DefaultLocalPath = "c:\\localdata\\bionicledata\\";
 // GLOBAL: BIONICLE 0x60530c
 char *dfs_name = "";
 // GLOBAL: BIONICLE 0x605498
