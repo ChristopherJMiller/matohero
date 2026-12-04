@@ -1260,21 +1260,22 @@ void WeaponManager::ProcessBullets() {
     unsigned int iDamageFlags;
     float ToFi;
 
+    Bullet = Bullets;
     down.x = 0.0f;
     down.y = -1.0f;
     down.z = 0.0f;
     down.w = 1.0f;
     key = -1;
     i = 0;
-    Bullet = Bullets;
     do {
         if (Bullet->Active) {
+            unsigned int DefFlags = Bullet->Def->DamageFlags;
             if (Bullet->Owner == (TargetInfo *)((char *)DAT_00652cbc + 0x890)) {
                 iDamageFlags = 0x40000;
             } else {
                 iDamageFlags = Bullet->Owner != 0 ? 0x20000 : 0;
             }
-            iDamageFlags = Bullet->Def->DamageFlags | iDamageFlags;
+            iDamageFlags = iDamageFlags | DefFlags;
             HitSomething = 0;
             Detonate = 0;
             Reflected = 0;
@@ -1335,9 +1336,9 @@ void WeaponManager::ProcessBullets() {
                 NuVecNorm((NUVEC *)Mx, (NUVEC *)Mx);
                 Mx->w = 1.0f;
                 NuVecCross((NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0], (NUVEC *)Mx);
-                Mx->w = 0.0f;
+                Bullet->Mtx.m[0][3] = 0.0f;
                 Bullet->Mtx.m[1][3] = 0.0f;
-                Mz->w = 0.0f;
+                Bullet->Mtx.m[2][3] = 0.0f;
                 Bullet->Mtx.m[3][3] = 1.0f;
                 Temp = -*Mz;
                 Bullet->RayDir = Temp;
@@ -1388,7 +1389,7 @@ void WeaponManager::ProcessBullets() {
                     N.x = Temp.x - TPos.x;
                     N.y = Temp.y - TPos.y;
                     N.z = Temp.z - TPos.z;
-                    fMagSqr = N.x * N.x + N.y * N.y + N.z * N.z;
+                    fMagSqr = N.Dot(N);
                     fDot = N.x * Dir->x + N.y * Dir->y + N.z * Dir->z;
                     if (fDot < 0.0f && fMagSqr != 0.0f) {
                         R = *Dir;
@@ -1467,7 +1468,7 @@ void WeaponManager::ProcessBullets() {
                     fDot = Normal.x * Dir->x + Normal.y * Dir->y + Normal.z * Dir->z;
                     if (fDot < 0.0f) {
                         VuVecScaleAccum(Dir, &Normal, -((BulletBounceBoost + 1.0f) * fDot));
-                        fMag = VuVecLength(Dir);
+                        fMag = VuVecLength(&Bullet->RayDir);
                         if (fMag != 0.0f) {
                             float s = 1.0f / fMag;
                             Dir->x = s * Dir->x;
