@@ -64,7 +64,11 @@ void MeshGeom::UpdateMinMax() {
     }
 }
 
-/* The PS2's "Jobs Fucked Gov Min(%f,%f,%f) Max(%f,%f,%f)" check on min > max is left out. */
+extern "C" {
+void (*DbgFileLine(const char *file, int line))(const char *, ...);
+void (*DbgFileLine2(const char *file, int line))(const char *, ...);
+}
+
 // FUNCTION: BIONICLE 0x5b0360
 void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
     VuMtx *T;
@@ -79,6 +83,13 @@ void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
     max.z = rz + T->m[3][2];
     max.y = ry + T->m[3][1];
     max.x = rx + T->m[3][0];
+    for (int i = 0; i < 3; i++) {
+        if ((&max.x)[i] < (&min.x)[i]) {
+            DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x68)("Extents(%f,%f,%f)", Extents.x, Extents.y, Extents.z);
+            DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x69)("Rad(%f,%f,%f)", rx, ry, rz);
+            DbgFileLine2(".\\Geoms\\MeshGeom.cpp", 0x6a)("Jobs Fucked Gov Min(%f,%f,%f) Max(%f,%f,%f)", min.x, min.y, min.z, max.x, max.y, max.z);
+        }
+    }
 }
 
 // FUNCTION: BIONICLE 0x5b0610
