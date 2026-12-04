@@ -3648,8 +3648,8 @@ exact; `tools/permute.py` automates some of them.
       chain: a trap here.
   - **Register parameters of a static function: the rule** (2026-12-04, from minimal reproductions
     under `build/scratch/rp/`; `tools/regparam.py ADDR` prints the original's and our register
-    parameters and each caller's setup, `--scan` lists every function where they differ). The
-    `--scan` rows are leads, not findings: after the padding fix 26 rows remain, and in the first round 46
+    parameters and each caller's setup, `--scan` lists every function where they differ).
+    The `--scan` rows are leads, not findings: after the padding fix 26 rows remain, and in the first round 46
     of 48 were analysis artifacts (a saved register whose pops the CFG missed, a misread callee
     propagated to its callers). Before acting, check that ours is `static` with register parameters
     in its `/FAs` header and that the original's prologue does not `push` the register. The real lead
@@ -3657,7 +3657,7 @@ exact; `tools/permute.py` automates some of them.
     (`item->id - 1 == 0`, movzx/dec/jne) gave the original's convention and made its caller
     `NuDisplayListDrawRenderScene` exact: a compare's shape, through its temporaries, can move a
     parameter's register.
-    convention is the callee's own register allocation at its entry, decided when the callee is
+    The convention is the callee's own register allocation at its entry, decided when the callee is
     compiled; the callers only follow (`CalculateIntersection` went 46.7% to 70.4% untouched once its
     callee's choice was right). It explains the scattered observations elsewhere in this file
     ("try the parameter orders" for `MtxAdd` and `clipExtents`, the `/GS` early loads, "only if the
@@ -3768,6 +3768,40 @@ exact; `tools/permute.py` automates some of them.
     first); `rtlGetFogSet`'s own copies differ, so no single source form fits (class B).
   - **Two terms in locals, the third in the accumulator:** `d = x diff; d = (d*d + dy*dy) + dz*dz;`
     gave `rtlApplySetScaleLoop` both the original's grouping and the x temporary in d's slot.
+  - **Float sweep 2, DynoSDK (17 functions, 59 of 65 sums):**
+    - A pin on one sum can regroup its siblings in a run of statements: `ConvexMesh::GetMinMax`
+      needed all three `Rad` sums pinned (also `AddRotated`, `ConvexMesh::Render`, the `WorldFace`
+      sums). Pin the whole trio and read fgroup's breakdown line.
+    - For a 3-term sum whose first fix regroups a neighbour, try the six plain orders, then
+      `a + (b + c)` forms: `HingeJoint::AddConstraints` took `y + (z + x)` for the original's
+      `(x + z) + y`, where `(x + z) + y` written out regrouped `C[4]`.
+    - A product with a reciprocal: `(-1 - R) * vn * (1 / den)` was regrouped to
+      `(recip * a) * vn`; `k = (-1 - R) * vn; ... k * (1 / den)` gives the original's
+      `recip * ((-1 - R) * vn)`, with k kept in a register in both builds (check for a spill).
+    - A running total joined mid-chain needs every partial sum nested
+      (`DynoScene::SolveConstraints`' `RelVel`); otherwise it is regrouped as `RelVel + (rest)`.
+    - fgroup's slot map can pair unrelated slots: a `mapped` DIFFERENT whose trees are equal as text
+      under register renaming is a mapping question (`GetManifoldCapsuleCapsule`, 0x5a48b8).
+  - **NaN arms: `tools/nanarm.py`.** Over the 1024 uncounted functions it judged 2547 compares,
+    60 DIFFERENT in 24 functions (52 NaN only, 8 `<` against `<=`); over the 5622 exact
+    functions, 0 DIFFERENT. The commonest real difference: `!(a >= b)`, or an if/else written
+    inverted, where the original has `a < b` (`test ah,1` against `test ah,5`). Its partition table
+    (docstring) gives the C condition for each jump form.
+  - **Hidden allocations shift every temporary.** MSVC hands out expression temporaries round
+    robin (eax, ecx, edx). When every temporary of a hunk is exactly one register ahead in the
+    original (`AddPart`, 0x5004c6-0x5005a7), the original has one extra allocation earlier (a dead
+    struct-assignment value, a CSE'd address): look for it instead of chasing each temporary.
+    A correct store order can lower the raw score while such a rotation is open; judge it with
+    the blind diff.
+  - **A chained assignment stores the inner target first** on the PC: `a = b = x` stores `b`, then
+    `a` (`AddPart`'s `maxlifeleft` at 0x50058d before `lifeleft`). The PS2 build's order differed.
+  - **A struct local the original doesn't have:** `RadarMap::drawSegment3D` 89.6% to 98.8% by
+    splitting a `vertex2d` into scalars per region (`lx, ly` in the loop, `px, py` after it); a
+    Ghidra expression recomputed twice (`(x - r)`) means no named local. Slots follow role and
+    liveness, not names or declaration order. `build/scratch/radar-tools/fr.py` reads a function's
+    frame from a /FAs compile in about 5 s, a quick filter for slot hypotheses.
+  - **A pointer re-read after a store in one arm:** set a local at the end of each arm and use it in
+    the shared tail (`BGLoadMapSegment`'s `m = Slot->Mtl`).
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;

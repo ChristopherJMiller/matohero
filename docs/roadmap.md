@@ -165,11 +165,25 @@ portable platform layer for Linux.
 - Round 4: `AIPathCnxControlSysUpdate` 46.2% to exact (all block layout) and `CalculateIntersection`
   46.7% to exact; `CalculateRightIntersection` 51.1% to 89.7%, `CShopRoom::Render` 27.5% to 56.8%,
   `Action_SetHealth` 47.4% to 52.0% (register allocation left). None changed behaviour.
-- Running: fgroup v2 (Fable: every sum judged, unpaired ones through an operand correspondence,
-  the whole function rather than the diff window, batch mode), then a second sweep from its list;
-  `AddTerrSegmentsFromSpline`; `FindBestSplineKVal3d` and `GenSplineGetDirMtx` (support.cpp);
-  `FindNearestRTL`, `rtlApplySetScaleLoop` and `rtlApplyModifiers` (rtl.c, two sum leads);
-  `AIScriptCheckReferenceScripts` and `Action_Idle` (aiscript.c).
+- **Float sweep 2, merged** (fgroup v2: every sum of the function judged, 169 DIFFERENT in 52
+  functions): support.cpp and terrchar.cpp (23 of 24 sums), engine and game (18 of 21 functions),
+  DynoSDK (17 functions, 59 of 65 sums), rtl.c, and three NaN arms in `NuRndrSetSpecularLight`.
+  All behaviour fixes; lower scores kept for the grouping in eight functions. Smoke 36 PASS with the
+  spline and terrain functions hooked (`TerrainCharacter::Move` called 18,899 times).
+  Left: `OriginInTetrahedron`, `SupportPoint`'s unrolled copies and `rtlGetFogSet` (the
+  original's own copies differ), `DynoTri::SqrDistance`'s Q temporaries, `NuPartSetRepeatBox`,
+  `GetManifoldCapsuleCapsule` (a probable fgroup slot-map error). Triage in
+  `build/scratch/fgroup-v2/triage-*.md`.
+- Round 5: `NuDisplayListDrawRenderScene` exact and `DisplayListPrintItems` 63.4% to 89.5% (the id
+  test as `item->id - 1 == 0` gives the original's register convention); radarmap
+  `drawSegment3D` 89.6% to 98.8%, `drawSegment` 94.3% to 98.4%, `BGLoadMapSegment` 98.2% to 99.4%;
+  `AddPart` 92.0% to 92.2%. `tools/regparam.py --scan` down to 26 rows (alignment padding).
+- **`tools/nanarm.py`, merged:** 60 compares in 24 uncounted functions send NaN to the other arm
+  (0 in the exact functions). A sweep over 21 of them is running (`worker/nansweep`); the two
+  in gameaiscript.cpp (`Action_StrafeAttack2`, `Action_MoveToLocator`) wait for its worker.
+- Running: the gameaiscript.cpp trio (`Action_SpinAround`, `StaticSniperAttack`,
+  `GetBoomerangTarget`); a Fable audit of the 70 uncounted functions at 97% or more (what stands
+  between each and being counted; `worker/long-finish1`); the NaN-arm sweep.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
