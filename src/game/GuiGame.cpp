@@ -6079,24 +6079,26 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
     float x_mul;
     float y_mul;
     int lookAngle;
-    float rsin;
-    float rcos;
     float diameter;
     float rotAngle;
     float x_orig;
     float y_orig;
     float progress_pulsate;
-    float blipAnim;
     float rad;
+    float blipAnim;
     VuVec target_pos;
+    float rsin;
+    float rcos;
     float w;
     float result;
+    float uv[2][2];
+    float inv;
 
     if (!(theGuiMaker != NULL && theRadar != NULL && caller != NULL && DAT_00652cbc != NULL)) {
         return;
     }
     theRadar->radarMap.Draw(
-        NULL, theGuiMaker->PhysToVirtualRatioWidth * caller->w * RadarSizeX * 0.5f - 70.0f,
+        NULL, caller->w * theGuiMaker->PhysToVirtualRatioWidth * RadarSizeX * 0.5f - 70.0f,
         (theGuiMaker->physicalDisplay.x + theGuiMaker->PhysToVirtualRatioWidth * caller->parent->x) * RadarPosX + 35.0f,
         (theGuiMaker->physicalDisplay.y + caller->parent->y * theGuiMaker->PhysToVirtualRatioHeight) * RadarPosY + 35.0f,
         (theGuiMaker->PhysToVirtualRatioHeight / theGuiMaker->PhysToVirtualRatioWidth) * RadarAspect, 1.3f);
@@ -6113,26 +6115,25 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
     x_orig = caller->w * 0.5f;
     y_orig = caller->h * 0.5f;
     w = 1.0f / (RadarRange / RadarScale);
-    x_mul = x_orig * w * RadarEdgeScale;
-    y_mul = y_orig * w * RadarEdgeScale;
+    x_mul = x_orig * w;
+    x_mul = x_mul * RadarEdgeScale;
+    y_mul = y_orig * w;
+    y_mul = y_mul * RadarEdgeScale;
     for (; blip != NULL; blip = blip->next) {
         target_pos.x = blip->pos.x;
         target_pos.z = blip->pos.z;
         rotAngle = 0.0f;
         blipAnim = 1.0f;
-        rad = 1.0f / RadarScale * RadarRange;
-        if (rad * rad < blip->range_sqr) {
+        inv = 1.0f / RadarScale;
+        inv = inv * RadarRange;
+        if (blip->range_sqr > inv * inv) {
             x = NuFsqrt(blip->range_sqr);
             w = RadarRange / RadarScale;
             target_pos.x = target_pos.x * (w / x);
             target_pos.z = w / x * target_pos.z;
             blipAnim = RadarFadeEnd - w;
             x = x - w;
-            if (0.0f != x && 0.0f != blipAnim) {
-                result = x / blipAnim;
-            } else {
-                result = 0.0f;
-            }
+            result = x != 0.0f && blipAnim != 0.0f ? x / blipAnim : 0.0f;
             blipAnim = 1.0f - result;
         }
         if (blip->critical == 0 && blip->type != 5) {
@@ -6142,6 +6143,45 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
             rad = RadarBlipSizeLarge + progress_pulsate;
         }
         switch (blip->type) {
+        case 5:
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
+            current_blob = Icon_radar_blob_boss;
+            break;
+        case 4:
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
+            current_blob = blip->critical ? Icon_radar_blob_arrow : Icon_radar_blob_enemy;
+            break;
+        case 6:
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x8000;
+            current_blob = Icon_radar_blob_enemy;
+            break;
+        case 7:
+        case 8:
+            col = (((int)((TheLevelManager->fast_pulsate + 1.0f) * 64.0f) & 0xff) | ((int)(128.0f * blipAnim) << 16)) << 8 | 0x80;
+            if (blip->critical) {
+                current_blob = Icon_radar_blob_arrow;
+            } else {
+                current_blob = Icon_radar_blob_filled;
+            }
+            break;
+        case 1:
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x8080;
+            if (blip->critical) {
+                current_blob = Icon_radar_blob_arrow;
+            } else {
+                current_blob = Icon_radar_blob_filled;
+            }
+            break;
+        case 2:
+            col = ((int)(blipAnim * 128.0f) << 24) | 0x286480;
+            current_blob = Icon_radar_blob_filled;
+            if (DAT_00652cbc->CharacterDeathTime[4] != 0.0f) {
+                current_blob = Icon_radar_blob_hollow;
+            }
+            if (theRadar->mask_required == 4) {
+                rad = RadarBlipSizeLarge;
+            }
+            break;
         case 0:
             current_blob = Icon_radar_blob_mask;
             col = RadarColours[blip->colour];
@@ -6151,37 +6191,10 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
                 rad = RadarBlipSizeLarge;
             }
             break;
-        case 1:
-            current_blob = Icon_radar_blob_filled;
-            col = ((int)(blipAnim * 128.0f) << 24) | 0x8080;
-            if (blip->critical) {
-                current_blob = Icon_radar_blob_arrow;
-            }
-            break;
-        case 2:
-            current_blob = Icon_radar_blob_filled;
-            col = ((int)(blipAnim * 128.0f) << 24) | 0x286480;
-            if (0.0f != DAT_00652cbc->CharacterDeathTime[4]) {
-                current_blob = Icon_radar_blob_hollow;
-            }
-            if (theRadar->mask_required == 4) {
-                rad = RadarBlipSizeLarge;
-            }
-            break;
-        case 4:
-            col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
-            current_blob = Icon_radar_blob_enemy;
-            if (blip->critical) {
-                current_blob = Icon_radar_blob_arrow;
-            }
-            break;
         case 3:
             col = RadarColours[blip->colour];
             if (DAT_00652cbc->CharacterDeathTime[blip->colour] == 0.0f) {
-                current_blob = Icon_radar_blob_filled;
-                if (blip->critical) {
-                    current_blob = Icon_radar_blob_arrow;
-                }
+                current_blob = blip->critical ? Icon_radar_blob_arrow : Icon_radar_blob_filled;
             } else {
                 current_blob = Icon_radar_blob_hollow;
             }
@@ -6189,24 +6202,12 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
                 rad = RadarBlipSize;
             }
             break;
-        case 5:
-            col = ((int)(blipAnim * 128.0f) << 24) | 0x80;
-            current_blob = Icon_radar_blob_boss;
-            break;
-        case 7:
-        case 8:
-            col = (((int)((TheLevelManager->fast_pulsate + 1.0f) * 64.0f) & 0xff) | ((int)(128.0f * blipAnim) << 16)) << 8 | 0x80;
-            current_blob = Icon_radar_blob_filled;
-            if (blip->critical) {
-                current_blob = Icon_radar_blob_arrow;
-            }
-            break;
-        case 6:
-            current_blob = Icon_radar_blob_enemy;
-            col = ((int)(blipAnim * 128.0f) << 24) | 0x8000;
-            break;
         case 9:
             col = RadarColours[3];
+            current_blob = Icon_radar_blob_canister;
+            break;
+        case 10:
+            col = RadarColours[7];
             current_blob = Icon_radar_blob_canister;
             break;
         default:
@@ -6214,28 +6215,30 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
             current_blob = NULL;
             rad = 0.0f;
             break;
-        case 10:
-            col = RadarColours[7];
-            current_blob = Icon_radar_blob_canister;
-            break;
         }
         if (current_blob == Icon_radar_blob_arrow) {
-            rotAngle = (float)(NuAtan2D(target_pos.x, target_pos.z) - lookAngle) * (1.0f / 65536.0f) * 360.0f;
+            rotAngle = (float)(NuAtan2D(target_pos.x, target_pos.z) - lookAngle) * (1.0f / 65536.0f);
+            rotAngle = rotAngle * 360.0f;
         }
         if (col != 0 && current_blob != NULL && rad != 0.0f) {
-            diameter = rad + rad + rad * 0.0f;
+            diameter = rad * 0.0f + (rad + rad);
+            uv[0][0] = current_blob->u;
+            uv[0][1] = current_blob->v;
+            uv[1][0] = current_blob->w + current_blob->u;
+            uv[1][1] = uv[0][1] + current_blob->h;
             w = diameter * 0.5f;
-            theGuiMaker->DrawBox((target_pos.x * rcos - target_pos.z * rsin) * x_mul + x_orig - w,
-                                 y_orig - (target_pos.x * rsin + target_pos.z * rcos) * y_mul - w, diameter,
-                                 diameter, current_blob->u, current_blob->v, current_blob->w + current_blob->u,
-                                 current_blob->h + current_blob->v, rotAngle, w, w, col,
+            theGuiMaker->DrawBox((rcos * target_pos.x - rsin * target_pos.z) * x_mul + x_orig - w,
+                                 y_orig - (rsin * target_pos.x + rcos * target_pos.z) * y_mul - w, diameter,
+                                 diameter, uv[0][0], uv[0][1], uv[1][0], uv[1][1], rotAngle, w, w, col,
                                  current_blob->image->mtl);
         }
     }
-    theGuiMaker->DrawBox(x_orig - 4.0f, y_orig - 4.0f, 8.0f, 8.0f, Icon_radar_blob_enemy->u, Icon_radar_blob_enemy->v,
-                         Icon_radar_blob_enemy->w + Icon_radar_blob_enemy->u,
-                         Icon_radar_blob_enemy->h + Icon_radar_blob_enemy->v, 0.0f, 0.0f, 0.0f, 0x80808080,
-                         Icon_radar_blob_enemy->image->mtl);
+    uv[0][0] = Icon_radar_blob_enemy->u;
+    uv[0][1] = Icon_radar_blob_enemy->v;
+    uv[1][0] = Icon_radar_blob_enemy->w + Icon_radar_blob_enemy->u;
+    uv[1][1] = uv[0][1] + Icon_radar_blob_enemy->h;
+    theGuiMaker->DrawBox(x_orig - 4.0f, y_orig - 4.0f, 8.0f, 8.0f, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f,
+                         0.0f, 0x80808080, Icon_radar_blob_enemy->image->mtl);
     NuAtan2D(target_pos.x, target_pos.z);
     
 }
