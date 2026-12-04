@@ -3397,6 +3397,22 @@ exact; `tools/permute.py` automates some of them.
     `entry = ..`, it matched (blind diff 110 to 68).
   - **A tail the original shares by `jmp`** may come out duplicated in ours. A `goto` into the first
     copy didn't fix it and made the score worse.
+  - **Equal-ranked locals of one size take addresses in declaration order,** first declared
+    lowest. Declaring `Min` before `Max` gave `HitTargetElectric` +7%. "Declaration order doesn't
+    matter" holds only when the reference-count ranks differ.
+  - **A slot's rank counts references before CSE folds them.** `NewToFi = ToFi;
+    Call(NewToFi)` ranks `NewToFi` differently from `NewToFi = ToFi; Call(ToFi)`. The original's
+    one load feeding both the store and the push came from reading `ToFi` at both uses (74% to
+    89%).
+  - **`fxch st(1); fcompp; test ah,5; jp` for `call() < a + b`** needs the call bound to a local
+    first: `float d = Call(); if (d < a + b)`. Inline, MSVC commutes it to `a + b > Call()` (no
+    fxch, `test ah,0x41; jne`). In `a + b > Call()` the sum is computed before the call and
+    spilled, which adds a slot.
+  - **An inline helper's result named in a local gets its own slot** (`Ans = AbsCopy(x); if (Ans >
+    y)`); used inline, it shares the argument temp's slot.
+  - **The order of in-place negations decides which component stays on the FPU.** The original
+    stored `VecB.z` and kept `VecB.y` on the stack; negating x, y, z, not x, z, y, matched that
+    and the slot ranking.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
