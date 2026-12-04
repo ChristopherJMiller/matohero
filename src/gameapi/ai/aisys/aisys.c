@@ -2648,9 +2648,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
         ai->goalr = ai->dest_radius;
         return;
     }
-    nextcnx = NULL;
     if (obj_cnx->ix[0] == dest_cnx->ix[0]) {
-        node = &path->nodes[obj_cnx->ix[0]];
+        node = path->nodes + obj_cnx->ix[0];
         dir = 0;
     } else if (obj_cnx->ix[0] == dest_cnx->ix[1]) {
         node = &path->nodes[obj_cnx->ix[0]];
@@ -2666,8 +2665,7 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     }
     if (node != NULL && (ai->current_route == 255 || (dest_cnx->routes & (1LL << ai->current_route)) || (node->routeaccess & (1LL << ai->current_route)))) {
         nextcnx = dest_cnx;
-    }
-    if (NULL == nextcnx) {
+    } else {
         nextcnx = GetNextConnection(ai, &dir);
     }
     if (nextcnx == NULL) {
@@ -2701,7 +2699,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     if (nextcnx == dest_cnx) {
         tgtp = ai->dest_pos;
     } else {
-        tgtp = path->nodes[nextcnx->ix[dir]].p;
+        ip = &path->nodes[nextcnx->ix[dir]].p;
+        tgtp = *ip;
         ai->no_min_speed = 1;
     }
     if (WithinConnection(aisys, &tgtp, ai->pathinfo.path, obj_cnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0)) {
@@ -2729,18 +2728,22 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
             if (NuAngSub(ang2, ang1) > 0) {
             use_ip:
-                tgtp = *ip;
+                dp = *ip;
                 ai->no_min_speed = 1;
+                ai->goalp = dp;
                 ai->goalr = 0.0f;
-                ai->goalp = tgtp;
                 return;
             }
         }
     } else {
-        tgtp = path->nodes[nextcnx->ix[dir]].p;
+        ip = &path->nodes[nextcnx->ix[dir]].p;
+        tgtp = *ip;
+        ai->goalp = tgtp;
+        ai->goalr = 0.0f;
+        return;
     }
-    ai->goalr = 0.0f;
     ai->goalp = tgtp;
+    ai->goalr = 0.0f;
 }
 
 /* AIMoveToDestination, leaving the destination as it found it (name from the PS2). */
