@@ -109,7 +109,25 @@ the method mix, not tool speed:
         It booted, ran the menus and loaded a level with no faults and normal rendering. 15
         of the 44 ran (`NuMtxPreRotateY` 28054 calls, `NuGCutLocatorCalcMtx` 24312,
         `buildFrustrum` 5494).
-      - The second Fable audit (mutation runs and the escape model) is running.
+      - **Second audit done 2026-12-03 (Fable). Counted from then on.**
+        - Two decode and stack-model holes were found by mutants and fixed: a far call, and a
+          local left below esp.
+        - The rules were made stricter: a non-identity slot map under a frame-address escape
+          is refused, and the argument window is at least 64 bytes.
+        - None of the 1143 surviving mutants is a false positive in the data-flow logic; 653
+          moves were sorted mechanically and 122 of them read.
+        - It recommended counting the proven functions that are the same code.
+        - `tools/progress.py` counts a PROVEN function as effective when
+          `dfequiv.same_code` holds: both whole functions are decoded and the normalised
+          instruction multisets are equal, apart from register and x87 copies. That is 37
+          functions and 18,625 bytes, agreeing with the auditor's hand classification.
+        - The 7 with different instruction forms stay on the uncounted "equivalent" line:
+          `IsInvulnerable`, `AddJiggy`, `GUIMaker::Create`, `AIParamToFloatEx`,
+          `NuRndrStreamInit`, `GetQuadsInAABB` and `GenerateDynamicEllipse`.
+        - Follow-up from the audit: offsetmatch R2 accepts a different vtable whose slots have
+          identical code, checking only our slot count. An annotated vtable pair is accepted
+          without comparing contents. Our `GUIDisplay` vtable slot 0 is a different destructor
+          from the original's. Check this.
     - The 51 are also a work list: many are one pointer local away from exact
       (`RigidMass::SetCentreOfMass` 50%: `add ecx, 0x40` then stores through ecx);
   - `NuInitBloom` is exact with an 8-byte padded `NUTEX` local: identify the original's

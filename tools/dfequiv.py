@@ -2228,3 +2228,52 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------------------------------------------------------- counting: same code
+# A PROVEN function counts as an effective match (tools/progress.py) only when, beyond being
+# equivalent, it is the same code in the sense the progress page uses ("register/ordering
+# differences, or addresses reccmp can't name"). Both whole functions are decoded (the
+# original over its Ghidra extent, ours over our symbol's extent; reccmp's diff reads the
+# original only over our length, so it can hide the original's tail) and their instructions
+# normalised: registers, immediates, displacements, x87 stack positions and branch/call targets
+# named generically (the proof has already paired them). The two multisets must be equal except
+# for register copies and x87 stack copies (`mov R, R`, `fxch`, `fld st(N)`, `fstp st(N)`).
+# Different instruction forms (a load folded into `test mem, imm`, `inc mem`, `lea` for
+# `mov+add`, `pop ecx` for `add esp, 4`) are equivalent but not the same code: they stay in the
+# separate "equivalent" line. The 2026-12-03 second audit classified the 44 PROVEN functions the
+# same way (37 same code, 7 instruction selection); this rule is one stricter (RowMoveWander).
+SAME_CODE_EXTRA = re.compile(r"^(mov R, R|fxch( st\(N\))?|fld st\(N\)|fstp st\(N\))$")
+_REGS = (r"\b(e?[abcd]x|[abcd][lh]|e?[sd]i|e?[sb]p|[sd]il|[sb]pl)\b")
+
+
+def shape_norm(ins):
+    m, ops = ins.mnemonic, ins.op_str
+    if m == "call" or m.startswith("j") or m.startswith("loop"):
+        return f"{m} T"
+    ops = re.sub(r"st\(\d\)", "st(N)", ops)
+    ops = re.sub(_REGS, "R", ops)
+    ops = re.sub(r"-?\b(0x[0-9a-f]+|\d+)\b", "IMM", ops)
+    return f"{m} {ops}".strip()
+
+
+def same_code(ctx, addr):
+    """True when addr's whole code differs from ours only in naming, order and copies."""
+    e = ctx.report.get(f"{addr:#x}")
+    if e is None or not e.get("recomp"):
+        return False
+    ra = int(e["recomp"], 16)
+    osz, rsz = ctx.sizes.get(addr), ctx.our_size(ra)
+    if not osz or not rsz:
+        return False
+    try:
+        # The reachable code, as the proof decodes it (Ghidra's extent can stop short of a
+        # shared epilogue).
+        o = Func(ctx.orig_img, addr, max(osz, rsz) + 0x20, "orig")
+        r = Func(ctx.ours_img, ra, rsz, "ours")
+    except Exception:
+        return False
+    bo = collections.Counter(shape_norm(i) for i in o.insns)
+    br = collections.Counter(shape_norm(i) for i in r.insns)
+    extra = list(((bo - br) + (br - bo)).elements())
+    return all(SAME_CODE_EXTRA.match(x) for x in extra)

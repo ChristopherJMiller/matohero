@@ -42,8 +42,11 @@ def main():
     ap.add_argument("--no-write", action="store_true")
     ap.add_argument("--list", metavar="FILE", help="write the counted functions (address, size, status) to FILE")
     ap.add_argument("--no-equivalent", action="store_true",
-                    help="skip the tools/dfequiv.py proofs of partial functions (about 40 s)")
+                    help="skip the tools/dfequiv.py proofs (about 40 s): a quick look only, the counts then "
+                         "miss its effective matches, so nothing is written")
     args = ap.parse_args()
+    if args.no_equivalent:
+        args.no_write = True
     sys.path.insert(0, str(ROOT / "tools"))
     import workspace
     if not args.no_write and (workspace.info(ROOT) or {}).get("role") == "worker":
@@ -134,22 +137,30 @@ def main():
         with open(args.list + ".fragments", "w") as f:
             for a, n, o in fragments:
                 f.write(f"{a:#x} {n} inside {o:#x}\n")
-    done = {a for a, s in status.items() if s in ("exact", "effective")}
-    # Partial functions tools/dfequiv.py proves to behave the same (instructions reordered,
-    # registers or stack slots renamed): reported beside the counts, NOT counted (the
-    # 2026-11-30 Fable audit's option (b); counting them waits on a second audit round).
+    # Partial functions tools/dfequiv.py proves to behave the same. Counted as effective when the
+    # code is also the same (dfequiv.same_code: only order, naming and register/x87 copies
+    # differ): the second audit's recommendation, 2026-12-03, after two Fable audits, a game run
+    # with the proven set hooked and a sound slot-renaming rule. Proven functions whose
+    # instruction forms differ (a folded load, `inc mem`, `lea` for `mov+add`) are reported
+    # beside the counts, not counted.
     equivalent = set()
+    proven_same = set()
     if not args.no_equivalent:
         import dfequiv
         ctx = dfequiv.Ctx()
-        for a, s in status.items():
+        for a, s in list(status.items()):
             if s == "partial":
                 try:
                     ok, _why = dfequiv.check(ctx, a)
+                    same = ok and dfequiv.same_code(ctx, a)
                 except Exception:
-                    ok = False
-                if ok:
+                    ok = same = False
+                if same:
+                    status[a] = "effective"
+                    proven_same.add(a)
+                elif ok:
                     equivalent.add(a)
+    done = {a for a, s in status.items() if s in ("exact", "effective")}
     if args.list:
         with open(args.list, "w") as f:
             for a in sorted(done):
@@ -173,8 +184,9 @@ def main():
     print(summary)
     if not args.no_equivalent:
         eq_bytes = sum(funcs[a] for a in equivalent)
-        print(f"equivalent, not counted: {len(equivalent)} partial functions, {eq_bytes} bytes "
-              f"(tools/dfequiv.py proofs)")
+        print(f"of the effective: {len(proven_same)} proven the same code by tools/dfequiv.py "
+              f"({sum(funcs[a] for a in proven_same)} bytes); proven equivalent with different "
+              f"instruction forms, not counted: {len(equivalent)} ({eq_bytes} bytes)")
     if args.no_write:
         return
 
@@ -201,8 +213,9 @@ def main():
         "|---|---:|",
         f"| exact (100%) | {counts['exact']} |",
         f"| effective (same code; register/ordering differences, or addresses reccmp can't name) | {counts['effective']} |",
+        f"| of which proven the same code reordered or renamed (`tools/dfequiv.py`) | {len(proven_same)} |",
         f"| partial (in progress) | {counts['partial']} |",
-        f"| of which proven equivalent (same behaviour, instructions reordered or registers/slots renamed; `tools/dfequiv.py`; not counted) | {len(equivalent)} |",
+        f"| of which proven equivalent with different instruction forms (`tools/dfequiv.py`; not counted) | {len(equivalent)} |",
         f"| stubs | {counts['stub']} |",
         f"| total, game + engine | {len(funcs)} |",
         "",
