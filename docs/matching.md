@@ -3724,6 +3724,30 @@ exact; `tools/permute.py` automates some of them.
     - Sums in one statement interact: fixing one dot product in `A*AlongX - B*AlongZ` regrouped the
       other. Enumerate the forms per sum (6 orders times 2 bracketings) with a build-and-fgroup
       script, about 20 s a try, and re-check the whole function.
+  - **Float sweep 2, engine and game (18 of 21 functions):**
+    - The original's tree is sometimes C's left-to-right order (which MSVC regrouped in ours:
+      `Camera::CalcPlayerCamera`, `CollideWithContextCamera`, `PCStencilPols`), sometimes C's order
+      reversed (`NuCameraClipTestExtentsAxisAligned`). Write whichever tree the asm shows.
+    - An inline `.Dot` can be regrouped differently at each call site in one function
+      (`WaterArc::Process`); write the sums out and re-run fgroup for all sites together.
+    - Products are trees too: `dp*dp*dp*dp` is `((dp*dp)*dp)*dp`, the original squares twice,
+      `(dp*dp)*(dp*dp)`; `(w * 0.625f) * sizew` against MSVC's `(w*sizew)*0.625`.
+    - The four `MtxMul` copies: `x + y + z` of local products stays regrouped whatever the
+      declaration order; `x = ..; y = ..; R = (x + y) + <third product>` pins it (and changing R20
+      regrouped R22, so re-check the whole function).
+    - A DIFFERENT compare with a constant on one side is often only the compare's side (`a < b`
+      against `b > a`); swap the written side.
+  - **NaN arms hide next to sums.** `NuRndrSetSpecularLight` had three compares sending NaN to the
+    other arm: `if (!(len <= FLT_MIN))` where the original's `test ah,0x41; jne` to the else arm is
+    `if (len > FLT_MIN)`, and two sign tests where the original's `test ah,1; jne` to the minus
+    arm is `if (S >= 0.0f) {plus} else {minus}`, plus arm first. Check every compare's jump, not
+    only the sums.
+  - **Unrolled copies:** before calling an odd copy MSVC's choice, check whether the original's
+    copies agree among themselves. `FindNearestRTL`'s all group `(x + y) + z`, so explicit
+    parentheses fixed our odd copy (at the cost of the original's z, y, x load order: the value
+    first); `rtlGetFogSet`'s own copies differ, so no single source form fits (class B).
+  - **Two terms in locals, the third in the accumulator:** `d = x diff; d = (d*d + dy*dy) + dz*dz;`
+    gave `rtlApplySetScaleLoop` both the original's grouping and the x temporary in d's slot.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
