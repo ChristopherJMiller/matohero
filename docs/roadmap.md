@@ -131,6 +131,16 @@ the method mix, not tool speed:
         - The 7 with different instruction forms stay on the uncounted "equivalent" line:
           `IsInvulnerable`, `AddJiggy`, `GUIMaker::Create`, `AIParamToFloatEx`,
           `NuRndrStreamInit`, `GetQuadsInAABB` and `GenerateDynamicEllipse`.
+      - **Aligned frames (`and esp`), 2026-12-03:** implemented by Fable and audited by a
+        second Fable agent.
+        - The audit found a real hole, present in plain frames too: esp at a call was never
+          compared between the sides, so a mutant shifting the stack around a call stayed
+          PROVEN. It is fixed by `Prover.check_calls`, and a splice selftest covers it.
+        - The scan after the fix kept the same set: the 144 baseline plus 39 aligned. No counted
+          function depended on the hole.
+        - Of the 35 aligned functions that are the same code, most were already counted by
+          other rules (offsetmatch's ICF NuMtxCopy acceptance). The net gain is +4 functions,
+          about 2 KB.
         - Follow-up from the audit: offsetmatch R2 accepts a different vtable whose slots have
           identical code, checking only our slot count. An annotated vtable pair is accepted
           without comparing contents. Our `GUIDisplay` vtable slot 0 is a different destructor
