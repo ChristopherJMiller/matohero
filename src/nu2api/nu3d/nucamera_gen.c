@@ -563,9 +563,9 @@ int NuCameraClipTestExtentsAxisAligned(NUVEC4 *Pos, NUVEC4 *Extents, float FarCl
     Distances[1].v4.x = ClipPlanes.NearFarPlanes.m._30 + (Pos->z * ClipPlanes.NearFarPlanes.m._20 + (Pos->x * ClipPlanes.NearFarPlanes.m._00 + Pos->y * ClipPlanes.NearFarPlanes.m._10));
     Distances[1].v4.y = ClipPlanes.NearFarPlanes.m._31 + (Pos->z * ClipPlanes.NearFarPlanes.m._21 + (Pos->x * ClipPlanes.NearFarPlanes.m._01 + Pos->y * ClipPlanes.NearFarPlanes.m._11));
     NuVecMtxTransform(&Radii[0].v, (NUVEC *)Extents, &ClipPlanes.AbsFrustrumPlanes.m);
-    Radii[0].v4.w = Extents->x * ClipPlanes.AbsFrustrumPlanes.m._03 + Extents->y * ClipPlanes.AbsFrustrumPlanes.m._13 + Extents->z * ClipPlanes.AbsFrustrumPlanes.m._23;
-    Radii[1].v4.x = Extents->y * ClipPlanes.NearFarPlanes.m._12 + Extents->x * ClipPlanes.NearFarPlanes.m._02 + Extents->z * ClipPlanes.NearFarPlanes.m._22;
-    Radii[1].v4.y = Extents->x * ClipPlanes.NearFarPlanes.m._03 + Extents->y * ClipPlanes.NearFarPlanes.m._13 + Extents->z * ClipPlanes.NearFarPlanes.m._23;
+    Radii[0].v4.w = (Extents->z * ClipPlanes.AbsFrustrumPlanes.m._23 + Extents->x * ClipPlanes.AbsFrustrumPlanes.m._03) + Extents->y * ClipPlanes.AbsFrustrumPlanes.m._13;
+    Radii[1].v4.x = (Extents->z * ClipPlanes.NearFarPlanes.m._22 + Extents->x * ClipPlanes.NearFarPlanes.m._02) + Extents->y * ClipPlanes.NearFarPlanes.m._12;
+    Radii[1].v4.y = (Extents->z * ClipPlanes.NearFarPlanes.m._23 + Extents->x * ClipPlanes.NearFarPlanes.m._03) + Extents->y * ClipPlanes.NearFarPlanes.m._13;
     ClipPlanes.NearFarPlanes.m._30 = OldFarClip;
 
     if (Distances[0].v4.x < -Radii[0].v4.x || Distances[0].v4.y < -Radii[0].v4.y ||

@@ -1265,7 +1265,7 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
         }
         GameCompletion = (float)use_current_level * 0.2857143f + GameCompletion;
     }
-    if (!(99.999f < 0.08163265f + GameCompletion)) {
+    if (!(0.08163265f + GameCompletion > 99.999f)) {
         return;
     }
     GameCompletion = 100.0f;

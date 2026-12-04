@@ -337,15 +337,15 @@ static void MtxMul(VuMtx *dst, VuMtx *A, VuMtx *B) {
 
     R.m[0][3] = 0.0f;
     R.m[1][3] = 0.0f;
-    {float x = A->m[0][0] * B->m[0][0]; float y = A->m[0][2] * B->m[2][0]; float z = B->m[1][0] * A->m[0][1]; R.m[0][0] = x + y + z;}
+    {float x = A->m[0][0] * B->m[0][0]; float y = A->m[0][2] * B->m[2][0]; R.m[0][0] = (x + y) + B->m[1][0] * A->m[0][1];}
     {float x = A->m[0][2] * B->m[2][1]; float y = B->m[1][1] * A->m[0][1]; float z = B->m[0][1] * A->m[0][0]; R.m[0][1] = x + y + z;}
     {float x = B->m[2][2] * A->m[0][2]; float y = B->m[1][2] * A->m[0][1]; float z = A->m[0][0] * B->m[0][2]; R.m[0][2] = x + y + z;}
     {float x = A->m[1][2] * B->m[2][0]; float y = A->m[1][0] * B->m[0][0]; float z = A->m[1][1] * B->m[1][0]; R.m[1][0] = x + y + z;}
     {float x = A->m[1][2] * B->m[2][1]; float y = A->m[1][1] * B->m[1][1]; float z = B->m[0][1] * A->m[1][0]; R.m[1][1] = x + y + z;}
     {float x = A->m[1][1] * B->m[1][2]; float y = A->m[1][0] * B->m[0][2]; float z = A->m[1][2] * B->m[2][2]; R.m[1][2] = x + y + z;}
-    {float x = A->m[2][2] * B->m[2][0]; float y = A->m[2][0] * B->m[0][0]; float z = B->m[1][0] * A->m[2][1]; R.m[2][0] = x + y + z;}
+    {float x = A->m[2][2] * B->m[2][0]; float y = A->m[2][0] * B->m[0][0]; R.m[2][0] = (x + y) + B->m[1][0] * A->m[2][1];}
     {float x = A->m[2][2] * B->m[2][1]; float y = B->m[0][1] * A->m[2][0]; float z = B->m[1][1] * A->m[2][1]; R.m[2][1] = x + y + z;}
-    {float x = B->m[1][2] * A->m[2][1]; float y = A->m[2][0] * B->m[0][2]; float z = A->m[2][2] * B->m[2][2]; R.m[2][2] = x + y + z;}
+    {float x = B->m[1][2] * A->m[2][1]; float y = A->m[2][0] * B->m[0][2]; R.m[2][2] = (x + y) + A->m[2][2] * B->m[2][2];}
     {float x = A->m[3][1] * B->m[1][0]; float y = A->m[3][2] * B->m[2][0]; float z = A->m[3][0] * B->m[0][0]; R.m[3][0] = x + y + z + B->m[3][0];}
     {float x = A->m[3][1] * B->m[1][1]; float y = A->m[3][0] * B->m[0][1]; float z = A->m[3][2] * B->m[2][1]; R.m[3][1] = x + y + z + B->m[3][1];}
     {float x = A->m[3][0] * B->m[0][2]; float y = B->m[2][2] * A->m[3][2]; float z = B->m[1][2] * A->m[3][1]; R.m[3][2] = x + y + z + B->m[3][2];}

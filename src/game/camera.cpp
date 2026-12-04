@@ -243,16 +243,16 @@ void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &T
     TempB.y = DAT_00605974 * TempB.y;
     TempB.z = DAT_00605974 * TempB.z;
     {
-        rx = az * Mtx.m[2][0] + ax * Mtx.m[0][0] + ay * Mtx.m[1][0];
-        ry = az * Mtx.m[2][1] + ax * Mtx.m[0][1] + ay * Mtx.m[1][1];
+        rx = (az * Mtx.m[2][0] + ax * Mtx.m[0][0]) + ay * Mtx.m[1][0];
+        ry = (az * Mtx.m[2][1] + ax * Mtx.m[0][1]) + ay * Mtx.m[1][1];
         TempA.x = rx;
         TempA.y = ry;
-        TempA.z = ax * Mtx.m[0][2] + ay * Mtx.m[1][2] + az * Mtx.m[2][2];
+        TempA.z = (ax * Mtx.m[0][2] + ay * Mtx.m[1][2]) + az * Mtx.m[2][2];
     }
     {
-        float bx = TempB.x * Mtx.m[0][0] + TempB.y * Mtx.m[1][0] + TempB.z * Mtx.m[2][0];
-        float bz = TempB.x * Mtx.m[0][2] + Mtx.m[1][2] * TempB.y + TempB.z * Mtx.m[2][2];
-        float by = TempB.x * Mtx.m[0][1] + TempB.y * Mtx.m[1][1] + TempB.z * Mtx.m[2][1];
+        float bx = (TempB.x * Mtx.m[0][0] + TempB.y * Mtx.m[1][0]) + TempB.z * Mtx.m[2][0];
+        float bz = (TempB.x * Mtx.m[0][2] + Mtx.m[1][2] * TempB.y) + TempB.z * Mtx.m[2][2];
+        float by = (TempB.x * Mtx.m[0][1] + TempB.y * Mtx.m[1][1]) + TempB.z * Mtx.m[2][1];
         TempB.x = bx;
         TempB.y = by;
         TempB.z = bz;

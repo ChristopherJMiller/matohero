@@ -1414,8 +1414,8 @@ void WeaponManager::ProcessBullets() {
                     N.x = Temp.x - TPos.x;
                     N.y = Temp.y - TPos.y;
                     N.z = Temp.z - TPos.z;
-                    fMagSqr = N.Dot(N);
-                    fDot = N.x * Dir->x + N.y * Dir->y + N.z * Dir->z;
+                    fMagSqr = (N.x * N.x + N.z * N.z) + N.y * N.y;
+                    fDot = (N.z * Dir->z + N.y * Dir->y) + N.x * Dir->x;
                     if (fDot < 0.0f && fMagSqr != 0.0f) {
                         R = *Dir;
                         VuVecScaleAccum(&R, &N, (fDot / fMagSqr) * -2.0f);
@@ -1530,7 +1530,7 @@ void WeaponManager::ProcessBullets() {
                 }
                 ToFi = Bullet->GroundHugDropDist;
                 if (SceneMgr->RayCast(*(VuVec *)&Bullet->Mtx.m[3][0], down, ToFi, 2, &Result) != 0) {
-                    VuVecScaleAccum(Dir, &Result.HitNormal, -(Result.HitNormal.x * Dir->x + Result.HitNormal.y * Dir->y + Result.HitNormal.z * Dir->z));
+                    VuVecScaleAccum(Dir, &Result.HitNormal, -((Result.HitNormal.z * Dir->z + Result.HitNormal.y * Dir->y) + Result.HitNormal.x * Dir->x));
                     NuVecNorm((NUVEC *)Dir, (NUVEC *)Dir);
                     Dir->w = 1.0f;
                     Bullet->GroundY = Bullet->Mtx.m[3][1] - ToFi;

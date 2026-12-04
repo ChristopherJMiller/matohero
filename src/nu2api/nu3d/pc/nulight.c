@@ -245,7 +245,7 @@ void NuLgtArcLaserDraw(int paused) {
             norm.y = pnts[4].x - pnts[5].x;
             norm.z = 0.0f;
             NuVecNorm(&norm, &norm);
-            norm.x = norm.x * ((float)nurndr_pixel_width * (150.0f / 240.0f) * NuLgtArcLaserData[n].sizew);
+            norm.x = norm.x * (((float)nurndr_pixel_width * (150.0f / 240.0f)) * NuLgtArcLaserData[n].sizew);
             norm.y = norm.y * NuLgtArcLaserData[n].sizew * 150.0f;
             pnts[7].x -= pnts[6].x;
             pnts[7].y -= pnts[6].y;
@@ -317,8 +317,8 @@ void NuLgtArcLaserDraw(int paused) {
                 pnts[0].z = pnts[5].z;
                 pnts[0].x = rx = pnts[5].x - norm2.x + wx;
                 pnts[0].y = ry = pnts[5].y - norm2.y + wy;
-                pnts[2].x = wx + pnts[5].x + norm2.x;
-                pnts[2].y = wy + pnts[5].y + norm2.y;
+                pnts[2].x = (pnts[5].x + wx) + norm2.x;
+                pnts[2].y = (pnts[5].y + wy) + norm2.y;
                 if (!(rx < -50.0f && pnts[1].x < 50.0f) && !(rx > 700.0f && pnts[1].x > 700.0f) &&
                     !(ry < -50.0f && pnts[1].y < -50.0f) && !(ry > 530.0f && pnts[1].y > 530.0f)) {
                     NuRndrVtxCol2d(NuLgtArcLaserData[n].col);

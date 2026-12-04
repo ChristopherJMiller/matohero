@@ -2197,7 +2197,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                                 if (Result.HitNormal.y > FLOORNORMALY) {
                                     Normal = (VuVec *)&v010;
                                 }
-                                fDot = Vel->z * Normal->z + Vel->y * Normal->y + Vel->x * Normal->x;
+                                fDot = (Vel->z * Normal->z + Vel->y * Normal->y) + Vel->x * Normal->x;
                                 if (fDot > 0.0f) {
                                     VU_MAGNITUDE(*Vel, Mag);
                                 } else {

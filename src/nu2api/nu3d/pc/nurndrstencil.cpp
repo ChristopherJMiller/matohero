@@ -523,7 +523,7 @@ extern "C" void PCStencilPols(NUMTX *mtx, NUVEC4 *norms, NUVEC4 *verts, NUVEC *e
             p[0].v4 = *norms;
             p[0].w = 1.0f;
             NuVec4MtxRotateVU0(&p[0].v4, &p[0].v4, &m->m);
-            if (!(p[0].x * ext->x + p[0].y * ext->y + ext->z * p[0].z > 0.0f)) {
+            if (!((p[0].x * ext->x + p[0].y * ext->y) + ext->z * p[0].z > 0.0f)) {
                 nv = *(int *)&norms->w;
                 vp = verts;
                 if (nv > 0) {

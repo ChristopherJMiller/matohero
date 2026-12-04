@@ -3503,7 +3503,7 @@ void Creature::NewDefaultMove() {
     px = FRAMETIME * TERRCHAR(this).Velocity.x + RootMove.x;
     py = FRAMETIME * TERRCHAR(this).Velocity.y + RootMove.y;
     py += PushVel.y;
-    pz = pz + RootMove.z + PushVel.z;
+    pz = (pz + RootMove.z) + PushVel.z;
     RootMove.x = 0.0f;
     px = px + PushVel.x;
     RootMove.y = 0.0f;

@@ -1533,7 +1533,7 @@ void CreatureManager::ProcessCreatureLOS() {
                 VuVec v;
                 v = dv;
                 float fMagSqr = dv.y * dv.y + dv.z * dv.z + dv.x * dv.x;
-                if (fMagSqr < cr0_viewdistance * cr0_viewdistance && dv.y < cr0->cdata->MAX_VIEWHEIGHT && cr0->cdata->MIN_VIEWHEIGHT < dv.y) {
+                if (fMagSqr < cr0_viewdistance * cr0_viewdistance && dv.y < cr0->cdata->MAX_VIEWHEIGHT && dv.y > cr0->cdata->MIN_VIEWHEIGHT) {
                     cr0_inviewrange = 1;
                 } else {
                     cr0_inviewrange = 0;

@@ -386,12 +386,12 @@ int WaterArc::Process() {
         for (i = 0; i < m_TargetCount; i++) {
             pos = *(VuVec *)m_TargetArray[i]->Mtx->m[3];
             ray = pos - m_ReferencePoints[0];
-            fMagSqr = ray.Dot(ray);
+            fMagSqr = (ray.x * ray.x + ray.z * ray.z) + ray.y * ray.y;
             if (fMagSqr < m_FrontEdge * m_FrontEdge && fMagSqr > m_BackEdge * m_BackEdge - water_damage_min) {
                 fMin = fMagSqr;
                 for (j = 0; j < m_VisibleCount; j++) {
                     rel = pos - m_VisiblePoints[j];
-                    fDist = rel.Dot(rel);
+                    fDist = (rel.x * rel.x + rel.z * rel.z) + rel.y * rel.y;
                     if (fDist < fMin) {
                         fMin = fDist;
                     }

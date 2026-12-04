@@ -1266,18 +1266,18 @@ void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
         blocks = ((unsigned int)(n - 4) >> 2) + 1;
         i = blocks * 4;
         do {
-            dst[0] = src[1] * m[4] + m[8] * src[2] + src[0] * m[0] + m[0xc];
-            dst[1] = m[5] * src[1] + m[9] * src[2] + src[0] * m[1] + m[0xd];
-            dst[2] = m[6] * src[1] + m[10] * src[2] + src[0] * m[2] + m[0xe];
-            dst[3] = src[3] * m[0] + src[4] * m[4] + m[8] * src[5] + m[0xc];
-            dst[4] = src[3] * m[1] + m[5] * src[4] + m[9] * src[5] + m[0xd];
-            dst[5] = m[6] * src[4] + m[10] * src[5] + src[3] * m[2] + m[0xe];
-            dst[6] = src[8] * m[8] + src[6] * m[0] + src[7] * m[4] + m[0xc];
-            dst[7] = src[7] * m[5] + src[8] * m[9] + src[6] * m[1] + m[0xd];
-            dst[8] = src[8] * m[10] + src[6] * m[2] + src[7] * m[6] + m[0xe];
-            dst[9] = src[9] * m[0] + src[10] * m[4] + m[8] * src[11] + m[0xc];
-            dst[10] = src[9] * m[1] + m[5] * src[10] + m[9] * src[11] + m[0xd];
-            dst[11] = m[6] * src[10] + m[10] * src[11] + src[9] * m[2] + m[0xe];
+            dst[0] = ((src[0] * m[0] + m[8] * src[2]) + src[1] * m[4]) + m[0xc];
+            dst[1] = ((src[0] * m[1] + m[9] * src[2]) + m[5] * src[1]) + m[0xd];
+            dst[2] = ((src[0] * m[2] + m[10] * src[2]) + m[6] * src[1]) + m[0xe];
+            dst[3] = ((m[8] * src[5] + src[4] * m[4]) + src[3] * m[0]) + m[0xc];
+            dst[4] = ((m[9] * src[5] + m[5] * src[4]) + src[3] * m[1]) + m[0xd];
+            dst[5] = ((src[3] * m[2] + m[10] * src[5]) + m[6] * src[4]) + m[0xe];
+            dst[6] = ((src[7] * m[4] + src[6] * m[0]) + src[8] * m[8]) + m[0xc];
+            dst[7] = ((src[6] * m[1] + src[8] * m[9]) + src[7] * m[5]) + m[0xd];
+            dst[8] = ((src[7] * m[6] + src[6] * m[2]) + src[8] * m[10]) + m[0xe];
+            dst[9] = ((m[8] * src[11] + src[10] * m[4]) + src[9] * m[0]) + m[0xc];
+            dst[10] = ((m[9] * src[11] + m[5] * src[10]) + src[9] * m[1]) + m[0xd];
+            dst[11] = ((src[9] * m[2] + m[10] * src[11]) + m[6] * src[10]) + m[0xe];
             src += 12;
             dst += 12;
             blocks--;
@@ -1287,9 +1287,9 @@ void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
         n -= i;
         do {
             n--;
-            dst[1] = m[5] * src[1] + m[9] * src[2] + src[0] * m[1] + m[0xd];
-            dst[2] = m[6] * src[1] + m[10] * src[2] + src[0] * m[2] + m[0xe];
-            dst[0] = src[1] * m[4] + m[8] * src[2] + src[0] * m[0] + m[0xc];
+            dst[1] = ((src[0] * m[1] + m[9] * src[2]) + m[5] * src[1]) + m[0xd];
+            dst[2] = ((src[0] * m[2] + m[10] * src[2]) + m[6] * src[1]) + m[0xe];
+            dst[0] = ((src[0] * m[0] + m[8] * src[2]) + src[1] * m[4]) + m[0xc];
             src += 3;
             dst += 3;
         } while (n != 0);
@@ -1907,7 +1907,7 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     dp = NuVecDot(&cv, &lv);
     md = numtx_identity;
     result = NuFsqrt(sldir.x * sldir.x + sldir.z * sldir.z);
-    if (!(result <= 1.17549435e-38f)) {
+    if (result > 1.17549435e-38f) {
         md._01 = 0.0f;
         u = 1.0f / result;
         md._22 = sldir.z;
@@ -1927,24 +1927,24 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     md._12 = -result;
     md._31 = 0.5f;
     if (dp < 0.0f) {
-        v = dp * dp * dp * dp;
+        v = (dp * dp) * (dp * dp);
         v = v * v;
         v = v * v;
         v *= v;
         u = 1.0f - v;
         result = lv.x * v;
-        if (lv.x * md._00 + lv.y * md._10 + lv.z * md._20 < 0.0f) {
-            md._00 = u * md._00 - result;
-            md._10 = u * md._10 - lv.y * v;
-            md._20 = u * md._20 - lv.z * v;
-        } else {
+        if (lv.x * md._00 + lv.y * md._10 + lv.z * md._20 >= 0.0f) {
             md._00 = u * md._00 + result;
             md._10 = u * md._10 + lv.y * v;
             md._20 = u * md._20 + lv.z * v;
+        } else {
+            md._00 = u * md._00 - result;
+            md._10 = u * md._10 - lv.y * v;
+            md._20 = u * md._20 - lv.z * v;
         }
         hv.x = lv.y * v;
         v = lv.z * v;
-        if (!(lv.z * sldir.y + lv.x * md._01 + lv.y * md._11 < 0.0f)) {
+        if ((lv.y * md._11 + lv.x * md._01) + lv.z * sldir.y >= 0.0f) {
             md._01 = result + u * md._01;
             md._11 = md._11 * u + hv.x;
             md._21 = u * sldir.y + v;

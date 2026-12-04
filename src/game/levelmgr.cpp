@@ -1110,7 +1110,7 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
             Dir.y = 0.0f;
             NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
             Count = MaxPoints + 1;
-            fDot = Dir.x * Mtx->m[2][0] + Dir.y * Mtx->m[2][1] + Dir.z * Mtx->m[2][2];
+            fDot = (Dir.z * Mtx->m[2][2] + Dir.y * Mtx->m[2][1]) + Dir.x * Mtx->m[2][0];
             Dir.w = 1.0f;
             Line.x = -Mtx->m[1][0];
             Line.y = -Mtx->m[1][1];
