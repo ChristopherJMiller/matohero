@@ -3218,6 +3218,15 @@ exact; `tools/permute.py` automates some of them.
     `/FAs` equates printed before the PROC.
   - **Compare direction picks the `fcom` form.** `x > y` gives `fcom [y]; test ah,0x41; jne`;
     `y < x` gives `fld [y]; fcomp st(1); test ah,5; jp`.
+  - **`add reg,0x30` then `[reg+4]`, `[reg+8]` is a pointer to a matrix row.**
+    `float *p = &X->Mtx->m[3][0];` gives the original's shape; member offsets straight off
+    the matrix pointer fold into `[reg+0x34]` (`ProcessBullets`, two sites).
+  - **While the slot order is wrong, raw score and structure can move apart.**
+    `ProcessBullets`' NegZ stage copy gives the original's frame and its two-stage copy, but
+    the raw score falls from 63.5% to 60.7% while the slot-blind diff improves (306 to 288
+    lines). Keep such variants (`build/scratch/WeaponManager.ProcessBullets.negz2.cpp`) for
+    when the layout is solved. Strip trailing whitespace before a slot-blind diff, or
+    source-line annotations inflate it.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
