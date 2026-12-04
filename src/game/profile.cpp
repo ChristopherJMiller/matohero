@@ -1013,7 +1013,7 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
                 if (rank > 0) {
                     GameCompletion = GameCompletion - ((float)rank * 0.2f + 1.2f);
                 }
-                GameCompletion = (float)LevelCompletePendingState * 0.2f + 1.2f + GameCompletion;
+                GameCompletion = ((float)LevelCompletePendingState * 0.2f + 1.2f) + GameCompletion;
             }
         }
     }
