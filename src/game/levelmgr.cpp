@@ -5852,6 +5852,9 @@ counted:
 
 extern NAMEID ColourList[18];
 
+// GLOBAL: BIONICLE 0x604ac8
+static float AbilityTargetExtraWidth = 0.1f;
+
 // FUNCTION: BIONICLE 0x47a020
 void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NUHSPECIAL TempObj[1000];
@@ -5876,6 +5879,8 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int NumSplines;
     int j;
     int k;
+    int Aligned;
+    int NumPts;
 
     TriggerPos = *(VuVec *)&v000;
     // STRING: BIONICLE 0x5d3ca0
@@ -5905,13 +5910,13 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 NumAbilityHelpPoints[i] += GenSplineGetNumPoints(&GenSplines[j], 0);
             }
             AbilityHelpPoints[i] = (VuVec *)((Buffer->intaddr + 15) & ~15);
-            Num = (Buffer->intaddr + 15) & ~15;
-            Buffer->intaddr = Num;
-            Buffer->intaddr = NumAbilityHelpPoints[i] * 16 + Num;
+            Aligned = (Buffer->intaddr + 15) & ~15;
+            Buffer->intaddr = Aligned;
+            Buffer->intaddr = NumAbilityHelpPoints[i] * 16 + Aligned;
             NumAbilityHelpPoints[i] = 0;
             for (j = 0; j < NumSplines; j++) {
-                Num = GenSplineGetNumPoints(&GenSplines[j], 0);
-                for (k = 0; k < Num; k++) {
+                NumPts = GenSplineGetNumPoints(&GenSplines[j], 0);
+                for (k = 0; k < NumPts; k++) {
                     GenSplineGetPoint(&GenSplines[j], 0, k, &AbilityHelpPoints[i][NumAbilityHelpPoints[i]]);
                     *(int *)&AbilityHelpPoints[i][NumAbilityHelpPoints[i]].w = NuPortalWhichRoom(LEV->Scene, (NUVEC *)&AbilityHelpPoints[i][NumAbilityHelpPoints[i]]);
                     NumAbilityHelpPoints[i]++;
@@ -5924,13 +5929,13 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     // STRING: BIONICLE 0x5d3c3c
     NumInSpline = GenSplineFindAllBeg(LEV->Scene, "EnterAbility", GenSplines, 256);
     NumAbilityTriggers = NumAbilityTriggers + NumInSpline + NumAbilityTriggerObj;
-    AbilityTrigger = (ABILITYTRIGGER *)((Buffer->intaddr + 15) & ~15);
+    Trigger = (ABILITYTRIGGER *)((Buffer->intaddr + 15) & ~15);
+    AbilityTrigger = Trigger;
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumAbilityTriggers * sizeof(ABILITYTRIGGER);
     memset(AbilityTrigger, 0, NumAbilityTriggers * sizeof(ABILITYTRIGGER));
     Num = NumAbilityTriggers;
     NumAbilityTriggers = 0;
-    Trigger = AbilityTrigger;
     for (i = 0; i < Num; i++) {
         TriggerFound = 0;
         Valid = 1;
@@ -5942,20 +5947,20 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             Trigger->Type = GetAbilityType(Trigger->Name);
             Obj = &TempObj[i];
         } else {
-            TempSpline = GenSplines[i - NumAbilityTriggerObj];
-            Trigger->Name = GenSplineGetName(&TempSpline);
+            Spline = GenSplines[i - NumAbilityTriggerObj];
+            Trigger->Name = GenSplineGetName(&Spline);
             Trigger->Type = GetAbilityType(Trigger->Name);
             Upwards = NULL;
-            Trigger->Bounds = GenerateBioSpline(&TempSpline, 0, 1, 0, 3.0f, Buffer, BufferEnd);
+            Trigger->Bounds = GenerateBioSpline(&Spline, 0, 1, 0, 3.0f, Buffer, BufferEnd);
             Obj = NULL;
             // STRING: BIONICLE 0x5d3c2c
             sprintf(TempName, "AbilityDir%s", Trigger->Bounds->Name + 12);
             if (Trigger->Type != 3 && Trigger->Type != 6) {
                 Upwards = (VuVec *)&v010;
             }
-            if (GenSplineFind(LEV->Scene, TempName, &Spline) != 0) {
-                GenSplineGetDirMtx(&Spline, Upwards, &Trigger->Mtx);
-                GenSplineGetPoint(&Spline, 0, 2, &TriggerPos);
+            if (GenSplineFind(LEV->Scene, TempName, &TempSpline) != 0) {
+                GenSplineGetDirMtx(&TempSpline, Upwards, &Trigger->Mtx);
+                GenSplineGetPoint(&TempSpline, 0, 2, &TriggerPos);
                 if (TriggerPos.x != 0.0f || TriggerPos.y != 0.0f || TriggerPos.z != 0.0f) {
                     TriggerFound = 1;
                 }
@@ -6037,7 +6042,7 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 Trigger->Target->AbilityJump = 1;
                 Trigger->Target->NoLineSightReq = 1;
                 Trigger->Target->LookIndirectlyAt = 1;
-                Trigger->Target->ExtraWidth = 0.1f;
+                Trigger->Target->ExtraWidth = AbilityTargetExtraWidth;
                 Trigger->Target->DamageFn = NULL;
                 Trigger->Target->DamageFnDataParent = Trigger;
             } else if (Trigger->Type == 6) {
