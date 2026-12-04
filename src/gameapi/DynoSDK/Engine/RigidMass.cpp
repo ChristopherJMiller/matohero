@@ -160,9 +160,9 @@ static __inline void Scale3(VuVec *V, float s) {
 
 /* D += T times the matrix W (as a row vector), in x, y and z. */
 static __inline void AddRotated(VuVec *D, VuMtx *W, VuVec *T) {
-    float z = W->m[2][2] * T->z + W->m[1][2] * T->y + W->m[0][2] * T->x;
+    float z = (W->m[2][2] * T->z + W->m[1][2] * T->y) + W->m[0][2] * T->x;
     float x = W->m[2][0] * T->z + W->m[1][0] * T->y + W->m[0][0] * T->x;
-    float y = W->m[2][1] * T->z + W->m[1][1] * T->y + W->m[0][1] * T->x;
+    float y = (W->m[2][1] * T->z + W->m[1][1] * T->y) + W->m[0][1] * T->x;
     D->x = x + D->x;
     D->y = y + D->y;
     D->z = z + D->z;
@@ -420,14 +420,14 @@ void RigidMass::ApplyContactImpulse(VuVec &WorldPoint, VuVec &Normal, VuVec &Vel
     CalculateWorldInertia(WI);
     NuVecCross((NUVEC *)&rn, (NUVEC *)&r, (NUVEC *)&Normal);
     VuVec t;
-    t.z = rn.y * WI.m[1][2] + (rn.x * WI.m[0][2] + rn.z * WI.m[2][2]);
+    t.z = (rn.z * WI.m[2][2] + rn.y * WI.m[1][2]) + rn.x * WI.m[0][2];
     t.x = WI.m[0][0] * rn.x + (rn.y * WI.m[1][0] + WI.m[2][0] * rn.z);
     t.y = WI.m[0][1] * rn.x + (WI.m[1][1] * rn.y + WI.m[2][1] * rn.z);
     VuVec c;
     NuVecCross((NUVEC *)&c, (NUVEC *)&t, (NUVEC *)&r);
+    float k = (-1.0f - Restitution) * vn;
     VuVec Impulse =
-        Normal * ((-1.0f - Restitution) * vn *
-                  (1.0f / (c.x * Normal.x + (c.y * Normal.y + (Normal.z * c.z + InvPMass)) + InverseMass)));
+        Normal * (k * (1.0f / ((((Normal.z * c.z + c.y * Normal.y) + c.x * Normal.x) + InvPMass) + InverseMass)));
     float im = InverseMass;
     VuVec dv = ScaleBack(Impulse, im);
     LinearVelocity.x = dv.x + LinearVelocity.x;

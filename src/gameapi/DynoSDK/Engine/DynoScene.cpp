@@ -1269,8 +1269,8 @@ static __forceinline void AddInto(VuVec *D, const VuVec &S) {
 
 static __forceinline void InertiaMul(VuVec &r, const float *W, const VuVec &J) {
     r.x = W[0] * J.x + W[4] * J.y + W[8] * J.z;
-    r.y = W[5] * J.y + W[9] * J.z + W[1] * J.x;
-    r.z = W[6] * J.y + W[10] * J.z + W[2] * J.x;
+    r.y = (W[1] * J.x + W[9] * J.z) + W[5] * J.y;
+    r.z = (W[2] * J.x + W[10] * J.z) + W[6] * J.y;
 }
 
 static __forceinline float MaskFabs(float f) {
@@ -1342,14 +1342,14 @@ void DynoScene::SolveConstraints() {
             Constraint &C = Constraints[i];
             float RelVel = 0.0f;
             if (C.Body1) {
-                RelVel = C.J1l.x * C.Body1->NetForce.x + C.Body1->NetForce.y * C.J1l.y + C.Body1->NetForce.z * C.J1l.z +
-                         C.J1a.x * C.Body1->NetTorque.x + C.J1a.y * C.Body1->NetTorque.y +
-                         C.J1a.z * C.Body1->NetTorque.z;
+                RelVel = ((((C.Body1->NetForce.z * C.J1l.z + C.Body1->NetForce.y * C.J1l.y) + C.Body1->NetForce.x * C.J1l.x) +
+                           C.Body1->NetTorque.z * C.J1a.z) + C.Body1->NetTorque.y * C.J1a.y) +
+                         C.Body1->NetTorque.x * C.J1a.x;
             }
             if (C.Body2) {
-                RelVel = C.Body2->NetForce.x * C.J2l.x + C.J2l.y * C.Body2->NetForce.y + C.J2l.z * C.Body2->NetForce.z +
-                         RelVel + C.J2a.x * C.Body2->NetTorque.x + C.J2a.y * C.Body2->NetTorque.y +
-                         C.J2a.z * C.Body2->NetTorque.z;
+                RelVel = (((RelVel + ((C.Body2->NetForce.z * C.J2l.z + C.Body2->NetForce.y * C.J2l.y) + C.Body2->NetForce.x * C.J2l.x)) +
+                           C.Body2->NetTorque.z * C.J2a.z) + C.Body2->NetTorque.y * C.J2a.y) +
+                         C.Body2->NetTorque.x * C.J2a.x;
             }
             float NewLamda = (C.n - RelVel) * C.invd();
             if (C.Dependency) {

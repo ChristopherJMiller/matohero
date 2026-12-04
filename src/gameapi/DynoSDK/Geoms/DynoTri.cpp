@@ -93,7 +93,7 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
     }
     VuVec bp;
     VuVec d = SubFwd(Ray.Origin, A);
-    float dist = d.x * Normal.x + d.z * Normal.z + d.y * Normal.y;
+    float dist = (d.x * Normal.x + d.z * Normal.z) + d.y * Normal.y;
     VuVec P;
     if (!(dist < Ray.Radius)) {
         float t = (Ray.Radius - dist) / dn;

@@ -219,7 +219,7 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
         if (T.x * NormalA.x + T.y * NormalA.y + T.z * NormalA.z < 0.0f) {
             NormalA = NegFwd(NormalA);
         }
-        if (0.0f < NormalB.z * NormalA.z + NormalB.y * NormalA.y + NormalB.x * NormalA.x) {
+        if (0.0f < (NormalB.x * NormalA.x + NormalB.y * NormalA.y) + NormalB.z * NormalA.z) {
             NormalB = NegFwd(NormalB);
         }
         int U = (FaceB + 1) % 3;

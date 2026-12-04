@@ -132,7 +132,7 @@ void CapsuleGeom::GetInertiaTensor(float Mass, VuMtx &I) {
     float CylLength = (HalfLength - Radius) * 2.0f;
     float CylinderMass;
     CylinderMass = CylLength * Density * SqrRadius * 3.141579f;
-    float CapMass = SqrRadius * Radius * Density * 4.188772f;
+    float CapMass = (SqrRadius * Radius) * Density * 4.188772f;
     float SphereIxx = CapMass * SqrRadius * 0.4f;
     float CylinderIxx = CylinderMass * CylLength * CylLength * (1.0f / 12.0f);
     CylinderIxx = CylinderIxx + CylinderMass * SqrRadius * 0.25f;

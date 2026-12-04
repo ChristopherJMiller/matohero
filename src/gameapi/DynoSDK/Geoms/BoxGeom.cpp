@@ -115,9 +115,9 @@ void BoxGeom::UpdateMinMax() {
     F.m[2][0] = AbsF(T->m[2][0]);
     F.m[2][1] = AbsF(T->m[2][1]);
     F.m[2][2] = AbsF(T->m[2][2]);
-    Radius.x = F.m[2][0] * Extents.z + F.m[1][0] * Extents.y + F.m[0][0] * Extents.x;
-    Radius.y = F.m[2][1] * Extents.z + F.m[1][1] * Extents.y + F.m[0][1] * Extents.x;
-    Radius.z = F.m[2][2] * Extents.z + F.m[1][2] * Extents.y + F.m[0][2] * Extents.x;
+    Radius.x = (F.m[2][0] * Extents.z + F.m[1][0] * Extents.y) + F.m[0][0] * Extents.x;
+    Radius.y = (F.m[2][1] * Extents.z + F.m[1][1] * Extents.y) + F.m[0][1] * Extents.x;
+    Radius.z = (F.m[2][2] * Extents.z + F.m[1][2] * Extents.y) + F.m[0][2] * Extents.x;
     VuVec Min = Position() - Radius;
     VuVec Max = AddPosRadius(Position(), Radius);
     if (Proxy) {

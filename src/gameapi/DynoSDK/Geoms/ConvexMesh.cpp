@@ -133,9 +133,9 @@ void ConvexMesh::GetMinMax(VuVec &min, VuVec &max) {
     FabsTransform.m[2][0] = AbsF(T->m[2][0]);
     FabsTransform.m[2][1] = AbsF(T->m[2][1]);
     FabsTransform.m[2][2] = AbsF(T->m[2][2]);
-    Rad.x = FabsTransform.m[0][0] * Extents.x + FabsTransform.m[1][0] * Extents.y + FabsTransform.m[2][0] * Extents.z;
-    Rad.y = FabsTransform.m[0][1] * Extents.x + FabsTransform.m[1][1] * Extents.y + FabsTransform.m[2][1] * Extents.z;
-    Rad.z = FabsTransform.m[0][2] * Extents.x + FabsTransform.m[1][2] * Extents.y + FabsTransform.m[2][2] * Extents.z;
+    Rad.x = (FabsTransform.m[0][0] * Extents.x + FabsTransform.m[1][0] * Extents.y) + FabsTransform.m[2][0] * Extents.z;
+    Rad.y = (FabsTransform.m[0][1] * Extents.x + FabsTransform.m[2][1] * Extents.z) + FabsTransform.m[1][1] * Extents.y;
+    Rad.z = (FabsTransform.m[0][2] * Extents.x + FabsTransform.m[2][2] * Extents.z) + FabsTransform.m[1][2] * Extents.y;
     min = Position() - Rad;
     max = Rad + Position();
 }
@@ -204,9 +204,9 @@ void ConvexMesh::Render() {
             NuVecMtxTransform((NUVEC *)&B, (NUVEC *)vb, (NUMTX *)Transform);
             VuVec N;
             VuMtx *T = Transform;
-            N.y = T->m[1][1] * Normals[p].y + T->m[2][1] * Normals[p].z + Normals[p].x * T->m[0][1];
+            N.y = (Normals[p].x * T->m[0][1] + T->m[2][1] * Normals[p].z) + T->m[1][1] * Normals[p].y;
             N.x = T->m[0][0] * Normals[p].x + T->m[1][0] * Normals[p].y + T->m[2][0] * Normals[p].z;
-            N.z = Normals[p].x * T->m[0][2] + T->m[1][2] * Normals[p].y + T->m[2][2] * Normals[p].z;
+            N.z = (Normals[p].x * T->m[0][2] + T->m[2][2] * Normals[p].z) + T->m[1][2] * Normals[p].y;
             A += ScaleBack(N, GetRadius());
             B += ScaleBack(N, GetRadius());
             RenderLine(A, B, -1);
@@ -220,9 +220,9 @@ void ConvexMesh::Render() {
 static __forceinline VuVec InlineMtxTransform(VuVec &v, VuMtx &m) {
     VuVec r;
 
-    r.z = m.m[0][2] * v.x + m.m[2][2] * v.z + m.m[1][2] * v.y + m.m[3][2];
+    r.z = (m.m[0][2] * v.x + m.m[2][2] * v.z) + m.m[1][2] * v.y + m.m[3][2];
     r.x = m.m[2][0] * v.z + m.m[1][0] * v.y + m.m[0][0] * v.x + m.m[3][0];
-    r.y = m.m[0][1] * v.x + m.m[2][1] * v.z + m.m[1][1] * v.y + m.m[3][1];
+    r.y = (m.m[0][1] * v.x + m.m[2][1] * v.z) + m.m[1][1] * v.y + m.m[3][1];
     return r;
 }
 
@@ -265,8 +265,8 @@ void ConvexMesh::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
     VuMtx *T = Transform;
     VuVec &Nb = Normals[Best];
     float nx = T->m[0][0] * Nb.x + T->m[1][0] * Nb.y + T->m[2][0] * Nb.z;
-    float ny = T->m[0][1] * Nb.x + T->m[1][1] * Nb.y + T->m[2][1] * Nb.z;
-    float nz = T->m[0][2] * Nb.x + T->m[1][2] * Nb.y + T->m[2][2] * Nb.z;
+    float ny = (T->m[0][1] * Nb.x + T->m[2][1] * Nb.z) + T->m[1][1] * Nb.y;
+    float nz = (T->m[0][2] * Nb.x + T->m[2][2] * Nb.z) + T->m[1][2] * Nb.y;
     Feature.Normal.z = nz;
     Feature.Normal.x = nx;
     Feature.Normal.y = ny;
@@ -277,8 +277,8 @@ void ConvexMesh::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
         T = Transform;
         VuVec &Out = Feature.Points[Feature.NumPoints];
         float px = T->m[0][0] * V.x + T->m[1][0] * V.y + T->m[2][0] * V.z;
-        float py = T->m[0][1] * V.x + T->m[1][1] * V.y + T->m[2][1] * V.z;
-        float pz = T->m[0][2] * V.x + T->m[1][2] * V.y + T->m[2][2] * V.z;
+        float py = (T->m[0][1] * V.x + T->m[2][1] * V.z) + T->m[1][1] * V.y;
+        float pz = (T->m[0][2] * V.x + T->m[2][2] * V.z) + T->m[1][2] * V.y;
         Out.z = pz;
         Out.x = px;
         Out.y = py;

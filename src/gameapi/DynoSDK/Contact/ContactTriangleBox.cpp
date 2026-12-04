@@ -96,8 +96,8 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
     }
     VuVec WorldFace;
     WorldFace.x = FaceNorm.x * M[0] + M[4] * FaceNorm.y + FaceNorm.z * M[8];
-    WorldFace.y = FaceNorm.y * M[5] + FaceNorm.z * M[9] + FaceNorm.x * M[1];
-    WorldFace.z = FaceNorm.y * M[6] + FaceNorm.z * M[10] + FaceNorm.x * M[2];
+    WorldFace.y = (FaceNorm.x * M[1] + FaceNorm.z * M[9]) + FaceNorm.y * M[5];
+    WorldFace.z = (FaceNorm.x * M[2] + FaceNorm.z * M[10]) + FaceNorm.y * M[6];
     if (TriD + BoxRad < MinDepth) {
         Normal.x = -WorldFace.x;
         Normal.y = -WorldFace.y;

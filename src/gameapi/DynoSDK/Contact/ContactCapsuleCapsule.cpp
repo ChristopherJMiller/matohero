@@ -49,7 +49,7 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
         *s = Clamp01(-(c / a));
         return 1;
     }
-    float b = D1->y * D2->y + D2->x * D1->x + D1->z * D2->z;
+    float b = (D1->z * D2->z + D2->x * D1->x) + D1->y * D2->y;
     float denom = e * a - b * b;
     if (denom != 0.0f) {
         *s = Clamp01((b * f - c * e) / denom);

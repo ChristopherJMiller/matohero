@@ -197,9 +197,9 @@ void GjkSimplex::ComputeDeterminants() {
         } else {
             k = 0;
         }
-        DetCache[15][2] = Simplex[0].Dot(EdgeCache[k][2]) * DetCache[11][0] +
-                          Simplex[1].Dot(EdgeCache[k][2]) * DetCache[11][1] +
-                          Simplex[3].Dot(EdgeCache[k][2]) * DetCache[11][3];
+        DetCache[15][2] = (Simplex[3].Dot(EdgeCache[k][2]) * DetCache[11][3] +
+                           Simplex[1].Dot(EdgeCache[k][2]) * DetCache[11][1]) +
+                          Simplex[0].Dot(EdgeCache[k][2]) * DetCache[11][0];
         if (NormCache[0][3] >= NormCache[1][3]) {
             k = 1;
             if (NormCache[1][3] < NormCache[2][3]) {

@@ -140,7 +140,7 @@ void HingeJoint::AddConstraints(Constraint *C) {
     C[3].J1a = LeverB;
     C[3].J2l.Set(0.0f, 0.0f, 0.0f);
     C[3].J2a = -LeverB;
-    C[3].c = -((Cross.y * LeverB.y + Cross.z * LeverB.z + Cross.x * LeverB.x) * AngularErp);
+    C[3].c = -((Cross.y * LeverB.y + (Cross.z * LeverB.z + Cross.x * LeverB.x)) * AngularErp);
 
     C[4].J1l.Set(0.0f, 0.0f, 0.0f);
     C[4].J1a = LeverA;

@@ -133,7 +133,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         int NumContacts = ClipPolyToPlanes(Fb->NumPoints, Fa->NumPoints, Fa->Points, Planes, Contacts);
         float RadSum = Fb->Radius + Fa->Radius;
         for (int i = 0; i < NumContacts; i++) {
-            float fDot = Normal.z * Fb->Normal.z + Fb->Normal.x * Normal.x + Normal.y * Fb->Normal.y;
+            float fDot = (Normal.y * Fb->Normal.y + Fb->Normal.x * Normal.x) + Normal.z * Fb->Normal.z;
             if (fDot != 0.0f) {
                 float depth = ((Contacts[i].x - Fb->Points[0].x) * Fb->Normal.x + (Contacts[i].y - Fb->Points[0].y) * Fb->Normal.y + (Contacts[i].z - Fb->Points[0].z) * Fb->Normal.z) / fDot + RadSum;
                 if (0.0f < depth) {
