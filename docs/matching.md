@@ -3120,6 +3120,41 @@ exact; `tools/permute.py` automates some of them.
     parameter or local. Pointer, reference, array and struct wrappers don't force a local into
     memory, and `volatile` or an inline wrapper around a constant-count loop stops the
     unrolling.
+  - **`/FAs` settles frame questions.** Compiling the file with `/FAs` lists every local with
+    its ebp offset and shows which block-scoped locals share slots
+    (`build/scratch/cod-fas.py`). In `WeaponManager::FireBullet` it showed the 0x60-byte
+    `RayResult` flush at the top of the frame and the extra 0x10 below it.
+  - **A frame 0x10 long can be an FPU copy's temp.** A float-typed 16-byte copy compiles to
+    `fld/fst` of x and int moves of y, z, w. With x live on the FPU across a loop edge, it
+    needs a 16-byte temp. Copying through a 4-int struct at the loop edge
+    (`*(IntVec4 *)&Pos = *(IntVec4 *)&HitPos`) removed it, and the frame matched
+    (`FireBullet` 58.8% to 66.8%). Int-struct copies also change which webs get registers:
+    there, HitTarget got ebx as in the original, but the zero register moved from edx to esi.
+  - **Read `this` registers at member calls.** At the original's `mov ecx,ebx; call
+    VuVec::operator-()` ebx held RayDir, while ours negated `Mtx.m[1]`, a logic bug that
+    Ghidra's output hides.
+  - **A PS2 local pair is two variables.** The prototype's `Best` and `Time` in
+    `TargetManager::FindBestTarget` are separate: with one variable the min-search kept the
+    minimum in memory, where the original keeps it on the x87 stack (58.3% to 61.5%).
+  - **Block-scope per-loop float temporaries.** Declared at function scope, the `Fabs*` and
+    `Dist2DY` set of two loops cost 0x10 of frame; inside the loop bodies MSVC shares their
+    slots (frame matched, 61.5% to 63.7%).
+  - **A block-local pointer gets the register.** With a function-scope `Target`, ours spilled
+    it and gave ebx to the loop index. Declared in the for body, Target took ebx and `i` went
+    to memory, as in the original (64.2% to 66.0%).
+  - **Leave loop-invariant divisions to the compiler.** `1.0f / W` inside the loop is hoisted
+    into the preheader after the loop guard. An explicit `Inv` local plus an
+    `if (n > 0)` wrapper gave a second guard and another preheader.
+  - **An unconditional statement at a merge stops jump threading.** A branch that sets
+    `LookPriority = 0` and jumps into a later `if (LookPriority > 0)` was threaded in ours.
+    The original reads `Look2DY = arr[i]` at the merge before the test, so nothing is
+    threaded.
+  - **A value used twice on the x87 stack needs a named temp.** `Half = 0.5f * LP` added to
+    two sums is CSE'd; `0.5f * LP` written twice in different operand orders is not.
+  - **x87 compare polarity.** `fcom; test ah,0x41; jnp` is `x <= y` (ours had `<`, a logic fix
+    in `FindBestTarget` for `Look2DY` exactly 0); `test ah,0x41; jne` is `if (x > y)` or
+    `if (!(x > y)) break`. `(Flags & 0x80) != 0` gives `test al,al; js`, and
+    `(char)Flags < 0` gives `jl`.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
