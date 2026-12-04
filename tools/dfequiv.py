@@ -9,8 +9,12 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
                                            default: the 2026-11-30 audit's reorder_only.tsv)
   tools/dfequiv.py --exact N               the first N functions the report scores 100%
                                            (positive control: each must be PROVEN)
-  options: -v (print the bijections of every proven function), --why (print the unproven reason
-  with its block and addresses)
+  tools/dfequiv.py --exact-aligned         positive control on every 100% function with an
+                                           aligned frame (`and esp`)
+  tools/dfequiv.py --selftest N            mutation tests on N exact functions
+  tools/dfequiv.py --selftest-aligned N    mutation tests on N exact aligned-frame functions
+  options: -v (print the bijections of every proven function), --same-code (tag proven
+  functions with same_code), --per/--seed (selftests)
 
 Honesty over coverage: any construct not modelled (an instruction, a jump table, a segment
 override, a stack realignment, a tail jump, ...) makes the answer UNPROVEN, never PROVEN.
@@ -106,8 +110,55 @@ argument area is. Assumptions kept: callee-saved registers survive a call (no cl
 convention), a call through a pointer reads ecx at most (no __fastcall pointers; the source's
 only __fastcall uses are casts on direct calls).
 
-Known gaps (UNPROVEN, not wrong): SSE; jump tables; fs: segment (SEH); stack realignment
-(`and esp`); a different block layout or a branch sense inversion; dead-code or extra stores;
+Aligned frames (MSVC 7.1 `and esp`, 2026-12-03)
+----------------------------------------------------
+Shape recognised: exactly one `and esp, -8/-16/-32/-64` on each side, in the entry block, the
+same mask on both sides, executed when esp is the entry esp minus a known depth d and ebp
+holds that very esp (`push ebp ; mov ebp, esp ; [loads through ebp] ; and esp, -N`). Anything
+else (a second `and`, another mask, a mask differing between the sides, ebp not the frame
+pointer at the `and`) is UNPROVEN.
+  * The `and` yields the symbol A = algn(mask, d) = (esp0 - d) & mask: a deterministic function
+    of the entry esp, so one symbol for both sides. Two frame bases follow: locals are `A + c`
+    (through esp), arguments and the saved ebp are `esp0 + c` (through ebp = esp0 - d, which is
+    carried from block to block as that expression when BOTH sides leave a block with it; an
+    ebp re-used as a general register is an ordinary register, and `mov esp, ebp` through it
+    fails the check at `ret`). `mov esp, ebp` restores the entry frame by plain evaluation;
+    `ret` still requires esp == entry esp on both sides.
+  * Disjointness is proved, not assumed: A <= esp0 - d. Exec.note_frame admits a plain A cell
+    only when it ends at or below A (c + w <= 0), and an entry-region cell only at or above
+    esp0 - d while the aligned frame lives (at or above esp otherwise), so a plain A cell and a
+    plain entry cell never overlap (may_alias). A cell addressed through esp must not lie below
+    esp. A plain A cell is refused after `mov esp, ebp`.
+  * Escape is value-flow, per region (Prover.frame_scan / Exec.leak): a register holding a
+    frame address read as an operand VALUE, or an lea of one, is a leak of its region ("local"
+    for A, "args" for esp0); `mov ebp, esp`, `mov esp, ebp`, `add/sub/and esp, imm` and memory
+    operand bases are not. Any leak: pointers may alias the locals and the slot map must be the
+    identity (audit 2's rule). Only an "args" leak (`lea r, [ebp+n]`, ebp as an operand, e.g.
+    the security cookie's `xor eax, ebp`) lets pointers and callees reach the incoming
+    arguments. ASSUMED: a pointer into the A region (an address-taken local) is not used to
+    reach the entry region (object bounds; the same assumption as the plain frames' `lea` with
+    a negative offset), and a callee does not use the caller's ebp (passed along as a
+    callee-saved register) as a pointer.
+  * Slot renaming acts on plain A cells only (Prover.renamable); entry-region cells never
+    move. The rules are the plain frames': one bijection, learned then verified frozen; no
+    non-identity map under an escape; no indexed frame access; the same cell set and widths;
+    the argument window of every call pinned (and every call's esp must be a plain A address).
+  * Stack depth. `mov esp, ebp` hides a wrong depth from the check at `ret`, so no stack effect
+    is guessed in an aligned frame. A direct callee's `ret N` comes from stack_pop (every
+    direct branch followed; ASSUMED: the rets behind a jump table pop the same as the ones
+    seen). A call through a pointer, or a callee without a readable `ret N` (__alloca_probe),
+    pops the symbol upop(block, call number), shared by both sides because the two calls are
+    compared as effects (same target and observed arguments, hence the same callee and stack
+    effect). The proof then holds for every value of the symbol: cells `A + c + upop` are exact
+    against cells of the same form and may-alias against every other frame cell. frame_scan
+    solves a symbol only where the ORIGINAL's joins force it (ASSUMED: the original's esp is
+    path-independent at every join, as compiler output addressing locals through esp must be);
+    our side is run with the original's solution and its joins are checked, not assumed.
+  * A callee with an aligned frame is not analysed (all its registers count as observed).
+
+Known gaps (UNPROVEN, not wrong): SSE; jump tables; fs: segment (SEH); aligned frames that
+re-save ebp and use it as a general register, or whose slots moved while a local's address
+escapes; a different block layout or a branch sense inversion; dead-code or extra stores;
 registers differing only in dead values at a call (ecx/edx/eax are all compared at calls);
 imported (indirect) calls with a `ret N` the tool can't see leave the stack depth wrong, which the
 check at `ret` catches. See the soundness notes in the hand-back report.
@@ -170,6 +221,28 @@ def cval(e):
 
 
 ESP0 = mk("esp0")
+ALIGN_MASKS = (-8, -16, -32, -64)
+
+
+def is_fb(k):
+    """A frame base: the entry esp, or the aligned stack pointer A = (esp0 - d) & mask of an
+    `and esp, mask` executed d bytes below the entry esp (node `algn`, params (mask, d): a
+    deterministic function of the entry esp, so both sides share the symbol)."""
+    return k == ESP0 or INFO[k][0] == "algn"
+
+
+def has_fb(t):
+    return any(is_fb(k) for k in t)
+
+
+def pure(a):
+    """(base, signed offset) of a plain frame cell address `base + c`, else None."""
+    t, c = decomp(a)
+    if len(t) == 1:
+        (k, v), = t.items()
+        if v == 1 and is_fb(k):
+            return k, sx(c, 32)
+    return None
 
 
 def lin(terms, c):
@@ -272,6 +345,60 @@ _INPUTS = {}
 _ARGBYTES = {}
 
 
+_STACKPOP = {}
+
+
+def stack_pop(image, target):
+    """Aligned frames: bytes the function at target pops (`ret N`), or None when unknown.
+    om.callee_pop gives up after 400 instructions or at a jump table; this follows every direct
+    branch (30000 instructions) and steps over an indirect jump, on the assumption that every
+    `ret` of one function pops the same amount (so the ones behind a jump table agree with the
+    ones seen). None also for a callee that sets esp from anything but ebp (__alloca_probe:
+    `xchg eax, esp`), whose stack effect is not a `ret N`."""
+    key = (id(image), target)
+    if key in _STACKPOP:
+        return _STACKPOP[key]
+    rets, seen, work, bad = set(), set(), [target], False
+    while work and not bad and len(seen) < 30000:
+        va = work.pop()
+        while va not in seen and len(seen) < 30000:
+            seen.add(va)
+            try:
+                ins = om.decode_detail(image, va)
+            except Exception:
+                ins = None
+            if ins is None or ins.bytes[0] == 0xcc:
+                bad = True
+                break
+            m = ins.mnemonic
+            if m == "ret":
+                rets.add(ins.operands[0].imm if ins.operands else 0)
+                break
+            if m.startswith(("j", "loop")):
+                if ins.operands and ins.operands[0].type == om.OP_IMM:
+                    work.append(ins.operands[0].imm)
+                elif m != "jmp":
+                    bad = True
+                if m == "jmp":
+                    break
+            elif m not in ("push", "pop", "call", "cmp", "test") and ins.operands and ins.operands[0].type == 1 \
+                    and ins.reg_name(ins.operands[0].reg) in ("esp", "sp"):
+                o = ins.operands
+                std = (m in ("add", "sub", "and") and o[1].type == 2) or \
+                      (m == "mov" and o[1].type == 1 and ins.reg_name(o[1].reg) == "ebp") or \
+                      (m == "lea" and ins.reg_name(o[1].mem.base) in ("ebp", "esp") and not o[1].mem.index)
+                if not std:
+                    bad = True
+                    break
+            elif m in ("xchg", "leave", "enter") and "esp" in ins.op_str:
+                bad = True
+                break
+            va += ins.size
+    out = next(iter(rets)) if len(rets) == 1 and not bad and not work else None
+    _STACKPOP[key] = out
+    return out
+
+
 def call_inputs(image, target, depth=0):
     """Registers among eax/ecx/edx the function at target may read before writing them (its
     liveness at entry, on its own decoded CFG). Anything unknown: all three."""
@@ -315,6 +442,8 @@ def observable_inputs(f, depth):
     reachable by pointers and count, except the prologue's own pushes. Unmodelled: Unproven."""
     import types
     X = f.cs.x86
+    if f.align:
+        raise Unproven("callee: aligned frame (its registers are all taken as observed)")
     depths = f.depths()
     if any(d is None for d in depths):
         raise Unproven("callee: unknown stack depth")
@@ -537,6 +666,13 @@ class Func:
         self.index = {i.address: k for k, i in enumerate(self.insns)}
         self.build_blocks()
         self.escape, self.escape_args = self.find_escape()
+        # `and esp, imm` instructions (index, mask): an aligned frame. find_escape's syntactic
+        # answer is (True, True) for these (`mov ebp, esp`); the prover replaces it by a value-flow
+        # one (Prover.frame_scan).
+        X = capstone.x86
+        self.align = [(k, i.operands[1].imm) for k, i in enumerate(self.insns)
+                      if i.mnemonic == "and" and i.operands[0].type == X.X86_OP_REG
+                      and i.operands[0].reg == X.X86_REG_ESP and i.operands[1].type == X.X86_OP_IMM]
 
     def target(self, ins):
         ops = ins.operands
@@ -823,6 +959,9 @@ class Exec:
         self.callinfo = {}  # callargs effect -> registers its callee reads
         self.callesp = []  # esp offset (from the entry esp) at each call
         self.cs = func.cs
+        self.aligned = getattr(ctx, "aligned", False)
+        self.leaks = set()  # aligned mode: "args" / "local", a frame address used as a value
+        self.upop = getattr(ctx, "upop", {}).get(side, {})  # aligned mode: solved unknown stack effects
 
     # --- register access
     def rd_reg(self, name):
@@ -871,8 +1010,46 @@ class Exec:
     def alias(self, a1, w1, a2, w2):
         return may_alias(a1, w1, a2, w2, self.ctx.escape)
 
+    def leak(self, v):
+        """Aligned mode: a value holding a frame address is read as a VALUE (not as the base of
+        a memory operand): pointers may now reach that region."""
+        if self.aligned:
+            for k in decomp(v)[0]:
+                if k == ESP0:
+                    self.leaks.add("args")
+                elif INFO[k][0] == "algn":
+                    self.leaks.add("local")
+
     def note_frame(self, a, w):
         t, c = decomp(a)
+        if self.aligned and has_fb(t):
+            self.frame.append((a, w))
+            p = pure(a)
+            te, ce = decomp(self.regs["esp"])
+            al = [k for k in te if INFO[k][0] == "algn"]
+            if set(te) == {ESP0} and te[ESP0] == 1:
+                mode = "entry"  # before the `and esp`, or after `mov esp, ebp`
+            elif len(al) == 1 and te[al[0]] == 1 and all(k == al[0] or INFO[k][0] == "upop" for k in te):
+                mode = "aligned"  # esp = A + c (+ unknown stack effects of earlier calls)
+            else:
+                raise Unsupported("frame access with esp unknown")
+            if p is not None and p[0] == ESP0:
+                # an entry-region cell: at or above esp, or (aligned) at or above the esp the
+                # `and` started from. A <= that esp (the `and` only clears bits), so the entry
+                # region is disjoint from the aligned region [.., A).
+                if p[1] < (sx(ce, 32) if mode == "entry" else -INFO[al[0]][1][1]):
+                    raise Unsupported("entry-frame access below esp / below the pre-alignment esp")
+                return
+            if p is not None:
+                if mode == "entry":
+                    raise Unsupported("aligned-frame access outside the aligned frame's lifetime")
+                if p[1] + w > 0:
+                    raise Unsupported("aligned-frame access at or above the aligned base")
+            if t == te and sx(c - ce, 32) < 0:
+                raise Unsupported("frame access below esp (aligned frame)")
+            # (a frame address with other terms than esp's, e.g. a pointer taken before a call
+            # with an unknown stack effect, is not checked against esp)
+            return
         if ESP0 in t:
             self.frame.append((a, w))
             if set(t) == {ESP0}:
@@ -926,7 +1103,10 @@ class Exec:
     def rd(self, op, w=None):
         t = op.type
         if t == self.cs.x86.X86_OP_REG:
-            return self.rd_reg(self.f.insns[0].reg_name(op.reg))
+            name = self.f.insns[0].reg_name(op.reg)
+            if self.aligned and name in SUB:
+                self.leak(self.regs[SUB[name][0]])
+            return self.rd_reg(name)
         if t == self.cs.x86.X86_OP_IMM:
             width = w or op.size
             return const(op.imm & (M if width == 4 else (1 << (8 * width)) - 1))
@@ -996,6 +1176,7 @@ class Exec:
         res.frame = self.frame
         res.callinfo = self.callinfo
         res.callesp = self.callesp
+        res.leaks = self.leaks
         res.taken = taken_offsets(list(self.effects) + [v for r, v in self.regs.items() if r != "esp"])
         return res
 
@@ -1033,6 +1214,14 @@ class Exec:
 
     # --- integer instructions
     def i_mov(self, ins, ops):
+        X = self.cs.x86
+        if self.aligned and ops[0].type == X.X86_OP_REG and ops[1].type == X.X86_OP_REG and \
+                {ops[0].reg, ops[1].reg} == {X.X86_REG_ESP, X.X86_REG_EBP}:
+            # `mov ebp, esp` / `mov esp, ebp`: the frame pointer, not a leak (ebp is read as a
+            # value nowhere else without being recorded by rd)
+            name = lambda o: self.f.insns[0].reg_name(o.reg)
+            self.regs[name(ops[0])] = self.regs[name(ops[1])]
+            return
         self.wr(ops[0], self.rd(ops[1], ops[0].size))
 
     def i_movzx(self, ins, ops):
@@ -1049,7 +1238,10 @@ class Exec:
             self.wr(ops[0], mk("sx", (w,), (v,)))
 
     def i_lea(self, ins, ops):
-        self.wr(ops[0], self.addr(ops[1]))
+        a = self.addr(ops[1])
+        if ops[0].reg != self.cs.x86.X86_REG_ESP:
+            self.leak(a)
+        self.wr(ops[0], a)
 
     def i_push(self, ins, ops):
         v = self.rd(ops[0], 4)
@@ -1092,17 +1284,37 @@ class Exec:
         self.wr(ops[0], r)
 
     def i_add(self, ins, ops):
+        if self.aligned and ops[0].type == 1 and ops[0].reg == self.cs.x86.X86_REG_ESP and ops[1].type == 2:
+            a, b = self.regs["esp"], const(ops[1].imm)  # (not a leak of the frame address)
+            self.flags = mk("fl", ("add", 4), (a, b))
+            self.regs["esp"] = add(a, b)
+            return
         self.alu("add", ins, ops)
 
     def i_sub(self, ins, ops):
         if ops[0].type == 1 and ops[0].reg == self.cs.x86.X86_REG_ESP and ops[1].type == 2:
+            if self.aligned:
+                self.flags = mk("fl", ("sub", 4), (self.regs["esp"], const(ops[1].imm)))
             self.esp_add(-ops[1].imm)
             return
         self.alu("sub", ins, ops)
 
     def i_and(self, ins, ops):
         if ops[0].type == 1 and ops[0].reg == self.cs.x86.X86_REG_ESP:
-            raise Unsupported("stack realignment (and esp)")
+            if not self.aligned:
+                raise Unsupported("stack realignment (and esp)")
+            # MSVC 7.1's aligned frame: `push ebp ; mov ebp, esp ; and esp, -N`. esp must be the
+            # entry esp minus a known depth d and ebp must hold that very esp (so `mov esp, ebp`
+            # restores the entry frame). The result is the symbol A(mask, d).
+            pe = pure(self.regs["esp"])
+            if ops[1].type != 2 or sx(ops[1].imm, 32) not in ALIGN_MASKS:
+                raise Unsupported("stack realignment with an unrecognised mask")
+            if pe is None or pe[0] != ESP0 or pe[1] > 0 or self.regs["ebp"] != self.regs["esp"]:
+                raise Unsupported("stack realignment in an unrecognised frame shape")
+            mask = const(ops[1].imm)
+            self.flags = mk("fl", ("and", 4), (self.regs["esp"], mask))
+            self.regs["esp"] = mk("algn", (sx(ops[1].imm, 32), -pe[1]))
+            return
         self.alu("and", ins, ops)
 
     def i_or(self, ins, ops):
@@ -1227,12 +1439,14 @@ class Exec:
         op = ops[0]
         if op.type == self.cs.x86.X86_OP_IMM:
             tgt = mk("callt", (op.imm,))
-            pop = om.callee_pop(self.f.image, op.imm)
-            if pop is None:
+            pop = stack_pop(self.f.image, op.imm) if self.aligned else om.callee_pop(self.f.image, op.imm)
+            if pop is None and self.aligned:
+                pop = self.unknown_pop()
+            elif pop is None:
                 pop = 0  # unknown (no ret found, indirect jump): assume cdecl; the check at `ret` catches a wrong guess
         else:
             tgt = self.rd(op, 4)
-            pop = 0
+            pop = self.unknown_pop() if self.aligned else 0
         inp = call_inputs(self.f.image, op.imm) if op.type == self.cs.x86.X86_OP_IMM else INDIRECT_INPUTS
         # the x87 stack is an argument too (the CRT's _ftol/_CIsqrt/... read st0): an audit
         # mutant changed `fmul st(1)` before __ftol2 and stayed proven without it
@@ -1246,11 +1460,23 @@ class Exec:
         for r in ("eax", "ecx", "edx"):
             self.regs[r] = mk("cr", (self.B, r), (node,))
         self.flags = None
-        self.esp_add(pop)
+        if isinstance(pop, tuple):
+            self.regs["esp"] = add(self.regs["esp"], pop[0])
+        else:
+            self.esp_add(pop)
         # The callee may leave a float in st0: push it eagerly (a phantom when it returns none,
         # symmetric on both sides). Materialising it lazily let `call f ; fstp st(0)` prove equal
         # to `call f` alone (an x87 stack leak; audit mutant on SpecialObj::GetTransform).
         self.fpush(mk("cf", (self.B,), (node,)))
+
+    def unknown_pop(self):
+        """Aligned frames: the stack effect of a call through a pointer, or of a callee whose
+        `ret N` can't be read, is the symbol upop(block, call number): the SAME symbol on both
+        sides, because the two calls are compared as effects (same target, same observed
+        arguments), so the callees and their stack effects are the same. No value is assumed for
+        it; Prover.frame_scan solves it where the paths into a join force it."""
+        u = mk("upop", (self.B, self.ncall))
+        return (self.upop.get(u, u),)
 
     def x87args(self):
         net, top = self.fnorm()
@@ -1447,12 +1673,20 @@ def may_alias(a1, w1, a2, w2, escape):
     if t1 == t2:
         d = sx(c2 - c1, 32)
         return -w2 < d < w1
-    f1, f2 = ESP0 in t1, ESP0 in t2
+    f1, f2 = has_fb(t1), has_fb(t2)
+    if f1 and f2:
+        p1, p2 = pure(a1), pure(a2)
+        if p1 is not None and p2 is not None and p1[0] != p2[0]:
+            # a plain cell of the aligned region against a plain cell of the entry region:
+            # disjoint (Exec.note_frame admits A cells only in [esp, A) and entry cells only at
+            # or above the pre-alignment esp, and A <= that esp)
+            return False
+        return True
     if f1 != f2:
         if escape:
             return True
         t, c = (t1, c1) if f1 else (t2, c2)
-        if set(t) == {ESP0} and sx(c, 32) < 0:
+        if pure(a1 if f1 else a2) is not None and sx(c, 32) < 0:
             return False  # a plain local cell cannot be reached by a pointer from elsewhere
         return True
     return True
@@ -1472,6 +1706,109 @@ class Prover:
         self.note = []
         self.strings = 0
         self.frozen = False
+        self.aligned = bool(orig.align or ours.align)
+        self.leaks = set()
+        if self.aligned:
+            for name, f in (("original", orig), ("ours", ours)):
+                if len(f.align) != 1 or f.align[0][0] not in f.blocks[0]:
+                    raise Unproven(f"stack realignment: {name} has {len(f.align)} `and esp` (one, in the entry block, is recognised)")
+            if orig.align[0][1] != ours.align[0][1]:
+                raise Unproven(f"stack realignment: masks differ ({orig.align[0][1] & M:#x} / {ours.align[0][1] & M:#x})")
+            ESCAPE_ARGS[0] = True
+            lo, so = self.frame_scan(orig, "original", "o")
+            ls, ss = self.frame_scan(ours, "ours", "s", given=so)
+            self.leaks = lo | ls
+            self.upop = {"o": so, "s": ss}
+            # value-flow escape: any frame address used as a value lets pointers reach the locals
+            # (and forbids a non-identity slot map); only an ENTRY-region address used as a value
+            # (lea [ebp+n], ebp read as an operand) lets them reach the incoming arguments
+            self.escape = bool(self.leaks)
+            ESCAPE_ARGS[0] = "args" in self.leaks
+
+    def renamable(self, kids):
+        """The slot map acts on cells of the aligned region only (aligned frames), or of the
+        entry-esp frame (plain frames)."""
+        if self.aligned:
+            return any(INFO[k][0] == "algn" for k in kids)
+        return ESP0 in kids
+
+    def frame_scan(self, f, name, side, given=None):
+        """Aligned frames, one side, by one run of every block with esp/ebp carried along the
+        CFG: (1) the frame addresses used as values (Exec.leak); (2) the unknown stack effects
+        (Exec.unknown_pop) that the ORIGINAL's CFG forces. The original's real esp is the same
+        on every path into a block (assumption: it is compiler output that addresses its locals
+        through esp, so esp is static), so two paths whose modelled esp differ give a linear
+        equation in the upop symbols; it is solved for one symbol (coefficient 1) and
+        substituted. `push a ; call [vtbl+8]` on one arm of an `if` gives upop = 4; a cdecl
+        `call [p] ; add esp, 8` in a loop gives upop = 0. What is not forced stays a symbol:
+        cells addressed through esp after such a call are `A + c + upop`, exact against each
+        other, may-alias against every other frame cell, never renamed.
+        OUR side solves nothing: it is run with the original's solution (`given`; the symbols
+        are shared call by call), and a join whose paths then disagree is UNPROVEN. So nothing
+        is assumed about our code's stack discipline (a mutant dropping a cdecl cleanup on one
+        arm would otherwise have "solved" its callee into popping the arguments).
+        A symbol must not survive into a block from which its call can run again (the name
+        would then stand for two executions)."""
+        import types
+        sub = dict(given or {})
+        ctx = types.SimpleNamespace(escape=True, aligned=True, upop={side: sub} if given is not None else {})
+
+        def ap(e):
+            for _ in range(200):
+                t, c = decomp(e)
+                hit = [k for k in t if k in sub]
+                if not hit:
+                    return e
+                out = lin({k: v for k, v in t.items() if k not in sub}, c)
+                for k in hit:
+                    out = add(out, scale(sub[k], t[k]))
+                e = out
+            raise Unproven(f"{name}: stack effects not solvable")
+        pos = {b: i for i, b in enumerate(f.rpo)}
+        entry = {0: (ESP0, mk("in", (0, "ebp")))}
+        leaks = set()
+        for b in f.rpo:
+            if b not in entry:
+                raise Unproven(f"{name}: block {b} has no processed predecessor")
+            regs = {r: mk("in", (b, r)) for r in R32}
+            regs["esp"], regs["ebp"] = ap(entry[b][0]), entry[b][1]
+            try:
+                res = Exec(f, side, b, {"regs": regs, "flags": mk("flin", (b,))}, ctx).run()
+            except Unproven as e:
+                raise Unproven(f"{name} block {b} ({f.insns[f.blocks[b][0]].address:#x}): {e}")
+            leaks |= res.leaks
+            for t in f.succ[b]:
+                if t not in entry:
+                    entry[t] = (res.regs["esp"], res.regs["ebp"])
+                    continue
+                td, cd = decomp(add(ap(entry[t][0]), ap(res.regs["esp"]), -1))
+                if not td and cd == 0:
+                    continue
+                cand = [k for k, v in td.items() if INFO[k][0] == "upop" and v in (1, M)]
+                if given is not None or len(cand) == 0 or any(INFO[k][0] != "upop" for k in td):
+                    raise Unproven(f"{name}: block {b} -> {t}: stack depth differs between paths")
+                pick = max(cand, key=lambda k: (pos[INFO[k][1][0]], INFO[k][1][1]))
+                rest = lin({k: v for k, v in td.items() if k != pick}, cd)
+                val = scale(rest, -1 if td[pick] == 1 else 1)
+                if is_const(val) and (sx(cval(val), 32) < 0 or cval(val) % 4):
+                    raise Unproven(f"{name}: block {b} -> {t}: a callee's stack effect would be {sx(cval(val), 32)}")
+                sub[pick] = val
+        sub = {k: ap(v) for k, v in sub.items()}
+        # reachability (one or more edges)
+        reach = {b: set(f.succ[b]) for b in range(len(f.blocks))}
+        changed = True
+        while changed:
+            changed = False
+            for b in reach:
+                new = set().union(*[reach[t] for t in reach[b]]) - reach[b] if reach[b] else set()
+                if new:
+                    reach[b] |= new
+                    changed = True
+        for b in entry:
+            for k in decomp(ap(entry[b][0]))[0]:
+                if INFO[k][0] == "upop" and INFO[k][1][0] in reach[b]:
+                    raise Unproven(f"{name}: an unknown callee stack effect (block {INFO[k][1][0]}) is live around a loop")
+        return leaks, sub
 
     # --- renaming of our expressions into the original's names
     def ren(self, e):
@@ -1486,7 +1823,10 @@ class Prover:
         elif op == "lin":
             nk = [self.ren(k) for k in kids]
             c = params[0]
-            c = self.sigma.get(c, c) if ESP0 in kids else self.gamma.get(c, c)
+            if has_fb(kids):
+                c = self.sigma.get(c, c) if self.renamable(kids) else c
+            else:
+                c = self.gamma.get(c, c)
             t = {}
             for k, co in zip(nk, params[1]):
                 tt, cc = decomp(k)
@@ -1515,7 +1855,9 @@ class Prover:
             return ("callt", pa[0], pb[0])
         if oa == "lin":
             if ka == kb:
-                return ("const", pa[0], pb[0], ESP0 in ka) if pa[1] == pb[1] else ("x", a, b)
+                if has_fb(ka) and not self.renamable(ka):
+                    return ("x", a, b)  # an entry-region cell of an aligned frame never moves
+                return ("const", pa[0], pb[0], has_fb(ka)) if pa[1] == pb[1] else ("x", a, b)
         if len(ka) != len(kb) or pa != pb:
             return ("x", a, b)
         orders = [(ka, kb)]
@@ -1740,6 +2082,8 @@ class Prover:
         self.callesp_s += rs.callesp
         self.taken_o |= ro.taken
         self.taken_s |= rs.taken
+        if self.aligned and not (ro.leaks | rs.leaks) <= self.leaks:
+            raise Unproven("internal: a frame address escapes that the frame scan did not see")
         self.stats["effects"] += len(ro.effects)
         self.stats["insns"] += len(o.blocks[b])
         self.cmp_effects(ro.effects, rs.effects, ro.callinfo, rs.callinfo)
@@ -1792,7 +2136,26 @@ class Prover:
         fresh = phi is None
         if fresh:
             phi, used = {}, set()
+        # Aligned frames: ebp is the frame pointer (entry esp - 4). When both sides leave the
+        # block with ebp holding the SAME plain entry-region address, the successor starts with
+        # that address in ebp on both sides (not an opaque symbol), so [ebp+n] stays an explicit
+        # entry-region cell and `mov esp, ebp` restores the entry frame.
+        carry = None
+        if self.aligned:
+            p = pure(ro.regs["ebp"])
+            if ro.regs["ebp"] == rs.regs["ebp"] and p is not None and p[0] == ESP0:
+                carry = ro.regs["ebp"]
+            if fresh and carry is not None:
+                phi["ebp"] = "ebp"
+                used.add("ebp")
+            if not fresh:
+                ent = self.entries[t][0]["regs"]["ebp"]
+                if pure(ent) is not None or carry is not None:
+                    if carry != ent:
+                        raise Unproven(f"block {b} -> {t}: ebp is the frame pointer on one path only")
         for r in sorted(live):
+            if r == "ebp" and carry is not None:
+                continue
             eo = ro.regs[r]
             if not fresh:
                 if not self.unify(eo, rs.regs[phi[r]]):
@@ -1840,6 +2203,8 @@ class Prover:
             else:
                 eo["regs"][r] = mk("dead", (t, r, "o"))
             es["regs"][r] = mk("in", (t, inv[r])) if r in inv else mk("dead", (t, r, "s"))
+        if carry is not None:
+            eo["regs"]["ebp"] = es["regs"]["ebp"] = carry
         # an x87 value in the entry stack is a symbol of the block, not carried as an expression
         # (x87 entry symbols fin(t, k) are shared by both sides; their exit values were proven equal)
         self.entries[t] = (eo, es)
@@ -1849,11 +2214,14 @@ class Prover:
         def cells(accs, rename):
             out = {}
             for a, w in accs:
-                t, c = decomp(rename(a))
-                if set(t) != {ESP0}:
-                    out.setdefault(("indexed", sx(c, 32)), set()).add(w)
-                    continue
-                out.setdefault(sx(c, 32), set()).add(w)
+                a = rename(a)
+                p = pure(a)
+                if p is None:
+                    out.setdefault(("indexed", sx(decomp(a)[1], 32)), set()).add(w)
+                elif not self.renamable((p[0],)):
+                    out.setdefault(("entry", p[1]), set()).add(w)  # aligned frame: never renamed
+                else:
+                    out.setdefault(p[1], set()).add(w)
             return out
         if not self.sigma:
             return  # identity: the effects and loads compared equal at the same offsets
@@ -1868,7 +2236,7 @@ class Prover:
             raise Unproven("stack cells renamed while a frame address escapes")
         co = cells(self.frame_o, lambda a: a)
         cs_ = cells(self.frame_s, self.ren)
-        if any(isinstance(k, tuple) for k in list(co) + list(cs_)) and self.sigma:
+        if any(isinstance(k, tuple) and k[0] == "indexed" for k in list(co) + list(cs_)) and self.sigma:
             raise Unproven("indexed frame access with moved stack cells")
         if set(co) != set(cs_) or any(co[k] != cs_[k] for k in co):
             only = sorted((set(co) ^ set(cs_)), key=str)[:4]
@@ -1886,11 +2254,13 @@ class Prover:
         def windows(vals, image):
             out = []
             for v, tgt in vals:
-                t, c = decomp(v)
-                if set(t) == {ESP0}:
+                p = pure(v)
+                if p is not None and self.renamable((p[0],)):
                     # the callee's known argument size may widen the 64-byte window, never shrink it
                     n = 64 if tgt is None else max(64, om.callee_pop(image, tgt) or 0, call_argbytes(image, tgt) or 0)
-                    out.append((sx(c, 32), n))
+                    out.append((p[1], n))
+                elif self.aligned:
+                    raise Unproven("a call outside the aligned region with moved stack cells")
             return out
         wo, ws = windows(self.callesp_o, self.o.image), windows(self.callesp_s, self.s.image)
         for s_off, o_off in self.sigma.items():
@@ -1898,8 +2268,8 @@ class Prover:
             oo = sx(o_off, 32)
             if so != oo and (any(e <= so < e + n for e, n in ws) or any(e <= oo < e + n for e, n in wo)):
                 raise Unproven(f"a renamed stack cell ({so:+#x} -> {oo:+#x}) lies in a call's argument area")
-        offs_s = {sx(decomp(a)[1], 32) for a, w in self.frame_s if set(decomp(a)[0]) == {ESP0}}
-        mapped = {sx(decomp(self.ren(lin({ESP0: 1}, c)))[1], 32) for c in offs_s}
+        offs_s = {pure(a) for a, w in self.frame_s if pure(a) is not None and self.renamable((pure(a)[0],))}
+        mapped = {(k, sx(decomp(self.ren(lin({k: 1}, c)))[1], 32)) for k, c in offs_s}
         if len(mapped) != len(offs_s):
             raise Unproven("the learned slot map is not injective on our cells")
         # gamma and sigma must stay injective as learned (checked on insertion)
@@ -2029,6 +2399,17 @@ def check(ctx, addr, verbose=False, patch=None):
             f"b{t}: " + ",".join(f"{r}->{p.phi[t][r]}" for r in sorted(p.live[t]) if p.phi[t][r] != r)
             for t in sorted(p.phi) if any(p.phi[t].get(r) != r for r in p.live[t]))
     return True, info
+
+
+def has_and_esp(image, va, size):
+    """`and esp, imm8` (83 E4 ib) at an instruction boundary of the function's linear decode."""
+    import capstone
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    try:
+        data = image.read(va, min(size, 0x40))
+    except Exception:
+        return False
+    return any(i.mnemonic == "and" and i.op_str.startswith("esp,") for i in md.disasm(data, va))
 
 
 def rw(f, ins):
@@ -2199,20 +2580,159 @@ def selftest(ctx, count, per, seed):
         print("  CHECK", o)
 
 
+def selftest_aligned(ctx, count, per, seed):
+    """Mutation tests on exact functions with an aligned frame (`and esp`), proven first. On
+    top of --selftest's classes (adjacent swaps, condition/displacement/immediate/register
+    flips), the frame-specific ones: an esp-relative displacement (moves a local), an
+    ebp-relative displacement (moves an argument read), the `and esp` mask, the `sub esp`
+    (altered or dropped), a store moved across the adjacent call, a pushed call argument.
+    Every PROVEN mutant is printed (CHECK) for classification."""
+    import random
+    rng = random.Random(seed)
+    base = [int(k, 16) for k, e in ctx.report.items()
+            if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub")
+            and 40 <= ctx.sizes.get(int(k, 16), 0) <= 2500 and has_and_esp(ctx.orig_img, int(k, 16), ctx.sizes[int(k, 16)])]
+    rng.shuffle(base)
+    stats = collections.Counter()
+    odd = []
+    done = 0
+    X = None
+    for addr in base:
+        if done >= count:
+            break
+        ok, _ = check(ctx, addr)
+        if not ok:
+            continue
+        done += 1
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours")
+        X = f.cs.x86
+        muts = collections.defaultdict(list)  # class -> [(patch, text)]
+
+        def one(ins, off, val, kind, note=""):
+            muts[kind].append(({ins.address + off: val & 0xFF}, f"{ins.address:#x} {ins.mnemonic} {ins.op_str} {note}"))
+        for blk in f.blocks:
+            for x, y in zip(blk, blk[1:]):
+                a, b = f.insns[x], f.insns[y]
+                if any(i.mnemonic in ("ret", "nop") or i.mnemonic.startswith("j") for i in (a, b)):
+                    continue
+                if "call" in (a.mnemonic, b.mnemonic):
+                    st, cl = (a, b) if b.mnemonic == "call" else (b, a)
+                    if st.mnemonic == "call":
+                        continue
+                    is_store = (st.mnemonic == "mov" and st.operands[0].type == X.X86_OP_MEM) or \
+                        st.mnemonic in ("fstp", "fst", "fistp") and st.operands[0].type == X.X86_OP_MEM
+                    if not is_store:
+                        continue
+                    cb = bytearray(cl.bytes)
+                    if cb[0] == 0xE8:  # rel32 moves with the instruction
+                        delta = len(st.bytes) if cl is b else -len(st.bytes)
+                        rel = (int.from_bytes(cb[1:5], "little") + delta) & M
+                        cb[1:5] = rel.to_bytes(4, "little")
+                    new = (bytes(cb) + bytes(st.bytes)) if cl is b else (bytes(st.bytes) + bytes(cb))
+                    muts["store moved across a call"].append(
+                        ({a.address + k: v for k, v in enumerate(new)},
+                         f"{st.address:#x} {st.mnemonic} {st.op_str} {'after' if cl is b else 'before'} call {cl.op_str}"))
+                    continue
+                patch = {a.address + k: v for k, v in enumerate(bytes(b.bytes) + bytes(a.bytes))}
+                kind = "swap independent" if independent(f, a, b) else "swap dependent"
+                muts[kind].append((patch, f"{a.address:#x} {a.mnemonic} {a.op_str} ; {b.mnemonic} {b.op_str}"))
+            last_call = -1
+            for pos, i in enumerate(blk):
+                if f.insns[i].mnemonic != "call":
+                    continue
+                for j in blk[last_call + 1:pos]:
+                    p = f.insns[j]
+                    raw = bytes(p.bytes)
+                    if p.mnemonic != "push":
+                        continue
+                    if 0x50 <= raw[0] <= 0x57 and raw[0] not in (0x54, 0x55):
+                        alt = raw[0] ^ 1
+                        if alt in (0x54, 0x55):
+                            alt = raw[0] ^ 2
+                        one(p, 0, alt, "pushed argument changed", f"-> push {R32[alt - 0x50]}")
+                    elif raw[0] == 0x6A:
+                        one(p, 1, raw[1] ^ 4, "pushed argument changed", "(imm ^ 4)")
+                    elif p.disp_offset and p.disp_size:
+                        one(p, p.disp_offset, raw[p.disp_offset] ^ 4, "pushed argument changed", "(disp ^ 4)")
+                last_call = pos
+        for ins in f.insns:
+            raw = bytes(ins.bytes)
+            m = ins.mnemonic
+            if m in ("ret", "nop", "call", "jmp"):
+                continue
+            if m.startswith("j"):
+                one(ins, 1 if raw[0] == 0x0f else 0, raw[1 if raw[0] == 0x0f else 0] ^ 1, "flip condition")
+                continue
+            if m == "and" and ins.op_str.startswith("esp,") and len(raw) == 3:
+                for v in (raw[2] ^ 0x08, 0xE0, 0xFC, 0xF4):
+                    if v != raw[2]:
+                        one(ins, 2, v, "and esp mask changed", f"-> {v:#x}")
+                muts["and esp dropped"].append(({ins.address + k: 0x90 for k in range(3)}, f"{ins.address:#x} and esp -> nops"))
+                continue
+            if m == "sub" and ins.op_str.startswith("esp,") and ins.imm_offset:
+                for bit in (4, 8, 0x10, 0x40):
+                    one(ins, ins.imm_offset, raw[ins.imm_offset] ^ bit, "sub esp altered", f"(imm ^ {bit:#x})")
+                muts["sub esp dropped"].append(({ins.address + k: 0x90 for k in range(len(raw))}, f"{ins.address:#x} sub esp -> nops"))
+                continue
+            if m == "add" and ins.op_str.startswith("esp,") and ins.imm_offset:
+                for bit in (4, 8):
+                    one(ins, ins.imm_offset, raw[ins.imm_offset] ^ bit, "add esp altered", f"(imm ^ {bit:#x})")
+                muts["add esp altered"].append(({ins.address + k: 0x90 for k in range(len(raw))}, f"{ins.address:#x} add esp -> nops"))
+                continue
+            mem = [o for o in ins.operands if o.type == X.X86_OP_MEM]
+            if mem and ins.disp_offset and ins.disp_size and m != "lea":
+                base_ = ins.reg_name(mem[0].mem.base) if mem[0].mem.base else None
+                bit = rng.choice((4, 8, 0x10))
+                if base_ == "esp":
+                    one(ins, ins.disp_offset, raw[ins.disp_offset] ^ bit, "esp-relative displacement", f"(disp ^ {bit:#x})")
+                elif base_ == "ebp":
+                    one(ins, ins.disp_offset, raw[ins.disp_offset] ^ bit, "ebp-relative displacement", f"(disp ^ {bit:#x})")
+                else:
+                    one(ins, ins.disp_offset, raw[ins.disp_offset] ^ 4, "other displacement")
+            elif mem and ins.disp_offset and ins.disp_size:
+                one(ins, ins.disp_offset, raw[ins.disp_offset] ^ 4, "lea displacement")
+            if ins.imm_offset and ins.imm_size:
+                one(ins, ins.imm_offset, raw[ins.imm_offset] ^ 4, "change an immediate")
+            if ins.modrm_offset and any(o.type == 1 for o in ins.operands) and not m.startswith("f"):
+                one(ins, ins.modrm_offset, raw[ins.modrm_offset] ^ 0x08, "change a register field")
+        for kind in sorted(muts):
+            lst = muts[kind]
+            rng.shuffle(lst)
+            for patch, text in lst[:per]:
+                ok2, why = check(ctx, addr, patch=patch)
+                stats[(kind, "PROVEN" if ok2 else "UNPROVEN")] += 1
+                if ok2 or kind == "swap independent":
+                    if ok2 != (kind == "swap independent") or ok2 and kind != "swap independent":
+                        odd.append((kind, "PROVEN" if ok2 else "UNPROVEN", f"{addr:#x}", text, why[:110]))
+    print(f"{done} exact aligned-frame functions mutated")
+    for k in sorted(stats):
+        print(f"  {k[0]:28s} {k[1]:9s} {stats[k]}")
+    for o in odd:
+        print("  CHECK", o)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("addrs", nargs="*")
     ap.add_argument("--scan", action="store_true")
     ap.add_argument("--list", default=str(AUDIT))
     ap.add_argument("--exact", type=int, default=0)
+    ap.add_argument("--exact-aligned", action="store_true",
+                    help="positive control: every 100%% function whose original has an `and esp` frame")
+    ap.add_argument("--same-code", action="store_true", help="also print same_code for proven functions")
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--selftest", type=int, default=0, help="mutation tests on N exact functions")
+    ap.add_argument("--selftest-aligned", type=int, default=0, help="mutation tests on N exact aligned-frame functions")
     ap.add_argument("--per", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
     ctx = Ctx()
     if a.selftest:
         selftest(ctx, a.selftest, a.per, a.seed)
+        return
+    if a.selftest_aligned:
+        selftest_aligned(ctx, a.selftest_aligned, a.per, a.seed)
         return
     addrs = [int(x, 16) for x in a.addrs]
     if a.scan:
@@ -2221,18 +2741,22 @@ def main():
         addrs += [int(k, 16) for k, e in ctx.report.items()
                   if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub")
                   and 40 <= ctx.sizes.get(int(k, 16), 0) <= 600][:a.exact]
+    if a.exact_aligned:
+        for k, e in ctx.report.items():
+            if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub") and ctx.sizes.get(int(k, 16)):
+                if has_and_esp(ctx.orig_img, int(k, 16), ctx.sizes[int(k, 16)]):
+                    addrs.append(int(k, 16))
     proven = 0
     for ad in addrs:
         ok, why = check(ctx, ad, a.v)
         name = ctx.report.get(f"{ad:#x}", {}).get("name", "?")
         proven += ok
-        print(f"{ad:#x} {name}: {'PROVEN' if ok else 'UNPROVEN'}: {why}")
+        tag = ""
+        if ok and a.same_code:
+            tag = " [same_code]" if same_code(ctx, ad) else " [not same_code]"
+        print(f"{ad:#x} {name}: {'PROVEN' if ok else 'UNPROVEN'}{tag}: {why}", flush=True)
     if len(addrs) > 1:
         print(f"{proven} of {len(addrs)} proven")
-
-
-if __name__ == "__main__":
-    main()
 
 
 # ---------------------------------------------------------------- counting: same code
@@ -2282,3 +2806,7 @@ def same_code(ctx, addr):
     br = collections.Counter(shape_norm(i) for i in r.insns)
     extra = list(((bo - br) + (br - bo)).elements())
     return all(SAME_CODE_EXTRA.match(x) for x in extra)
+
+
+if __name__ == "__main__":
+    main()
