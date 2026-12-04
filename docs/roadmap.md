@@ -64,7 +64,16 @@ portable platform layer for Linux.
 - Raised:
   - `FPSPlayer::ProcessMove` 86.4% to 86.9%;
   - `WeaponManager::ProcessBullets` 59.4% to 63.5%;
-  - `Profile::CalcGameCompletion` 55.7% to 79.4%.
+  - `Profile::CalcGameCompletion` 55.7% to 79.4%;
+  - `AIMoveToDestination` 86.9% to 91.2%, `CollideWithContextMovement` 97.9% to 99.7%,
+    `FPSPlayer::ProcessDeath` 78.7% to 79.4%;
+  - `WeaponManager::FireBullet` 58.8% to 66.8%, frame matched, with a logic fix (the Erratic
+    block's no-target Z axis is `-RayDir`);
+  - `TargetManager::FindBestTarget` 58.3% to 70.6%, frame matched, with a logic fix (the
+    indirect-look cut is `Look2DY <= 0`). Both notes: `build/scratch/notes.{FireBullet,FindBestTarget}.md`.
+- Structural passes in the 50-80% band yield more than near-miss passes: +8 to +12 points each.
+  Running: `DrawDebugDraw` (67.5%, 6.4 KB, frame 0x10 long) and `TerrainCharacter::Move`
+  (47.6%, 4.7 KB, vector reads through pointer locals).
 - Material for the next pass is in `build/scratch`:
   - `player.ProcessMove.dup.cpp`: the original's shape, slot numbering left;
   - `WeaponManager.ProcessBullets.negz.cpp` and `notes.ProcessBullets.md`: the original's frame,
