@@ -367,7 +367,7 @@ bool GjkConvex::GjkRayCast(VuVec &Origin, VuVec &Direction, float &Tofi) {
         if (d > r) {
             return false;
         }
-        vd = v.x * Direction.x + v.z * Direction.z + v.y * Direction.y;
+        vd = (v.y * Direction.y + v.x * Direction.x) + v.z * Direction.z;
         if (vd > 0.0f) {
             return false;
         }

@@ -785,9 +785,9 @@ void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *Range) {
     absmtx.m[2][0] = FabsBits(wm->m[2][0]);
     a21 = FabsBits(wm->m[2][1]);
     a22 = FabsBits(wm->m[2][2]);
-    Ext.z = a12 * Range->y + a02 * Range->x + a22 * Range->z;
-    Ext.x = absmtx.m[1][0] * Range->y + absmtx.m[0][0] * Range->x + absmtx.m[2][0] * Range->z;
-    Ext.y = a11 * Range->y + (a01 * Range->x + a21 * Range->z);
+    Ext.z = (a12 * Range->y + a02 * Range->x) + a22 * Range->z;
+    Ext.x = (absmtx.m[1][0] * Range->y + absmtx.m[0][0] * Range->x) + absmtx.m[2][0] * Range->z;
+    Ext.y = (a11 * Range->y + a01 * Range->x) + a21 * Range->z;
     wmin->x = wm->m[3][0] - Ext.x;
     wmin->y = wm->m[3][1] - Ext.y;
     wmin->z = wm->m[3][2] - Ext.z;
@@ -1031,7 +1031,7 @@ int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints) {
     NumPoints = GenSplineGetNumPointsInline(Holder, AllPoints);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, 0, &A);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, NumPoints - 1, &B);
-    if ((B.z - A.z) * (B.z - A.z) + (B.y - A.y) * (B.y - A.y) + (B.x - A.x) * (B.x - A.x) <= ClosedPointMaxDistSqr) {
+    if (((B.z - A.z) * (B.z - A.z) + (B.x - A.x) * (B.x - A.x)) + (B.y - A.y) * (B.y - A.y) <= ClosedPointMaxDistSqr) {
         return 1;
     }
     return 0;

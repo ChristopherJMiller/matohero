@@ -81,13 +81,13 @@ void HingeJoint::AddConstraints(Constraint *C) {
     VuVec Diff;
     if (Body1) {
         VuMtx *T = &Body1->GetTransform();
-        R1.z = T->m[2][2] * HingeLeverA.z + T->m[0][2] * HingeLeverA.x + T->m[1][2] * HingeLeverA.y;
-        R1.x = T->m[2][0] * HingeLeverA.z + T->m[1][0] * HingeLeverA.y + HingeLeverA.x * T->m[0][0];
-        R1.y = T->m[2][1] * HingeLeverA.z + T->m[1][1] * HingeLeverA.y + T->m[0][1] * HingeLeverA.x;
+        R1.z = (T->m[2][2] * HingeLeverA.z + T->m[1][2] * HingeLeverA.y) + T->m[0][2] * HingeLeverA.x;
+        R1.x = (T->m[2][0] * HingeLeverA.z + T->m[1][0] * HingeLeverA.y) + HingeLeverA.x * T->m[0][0];
+        R1.y = (T->m[2][1] * HingeLeverA.z + T->m[1][1] * HingeLeverA.y) + T->m[0][1] * HingeLeverA.x;
         T = &Body1->GetTransform();
-        AxisA.x = T->m[2][0] * HingeAxisA.z + T->m[1][0] * HingeAxisA.y + T->m[0][0] * HingeAxisA.x;
-        AxisA.y = T->m[2][1] * HingeAxisA.z + T->m[0][1] * HingeAxisA.x + T->m[1][1] * HingeAxisA.y;
-        AxisA.z = T->m[2][2] * HingeAxisA.z + T->m[0][2] * HingeAxisA.x + T->m[1][2] * HingeAxisA.y;
+        AxisA.x = (T->m[2][0] * HingeAxisA.z + T->m[1][0] * HingeAxisA.y) + T->m[0][0] * HingeAxisA.x;
+        AxisA.y = (T->m[2][1] * HingeAxisA.z + T->m[0][1] * HingeAxisA.x) + T->m[1][1] * HingeAxisA.y;
+        AxisA.z = (T->m[2][2] * HingeAxisA.z + T->m[0][2] * HingeAxisA.x) + T->m[1][2] * HingeAxisA.y;
         VuVec *Com = &Body1->MyRigidMass->WorldCom;
         VuVec W1 = R1.AddFwd(*Com);
         LeverA = W1;
@@ -97,13 +97,13 @@ void HingeJoint::AddConstraints(Constraint *C) {
     VuVec R2;
     if (Body2) {
         VuMtx *T = &Body2->GetTransform();
-        R2.z = T->m[0][2] * HingeLeverB.x + T->m[2][2] * HingeLeverB.z + HingeLeverB.y * T->m[1][2];
-        R2.x = T->m[2][0] * HingeLeverB.z + T->m[1][0] * HingeLeverB.y + T->m[0][0] * HingeLeverB.x;
-        R2.y = T->m[0][1] * HingeLeverB.x + T->m[2][1] * HingeLeverB.z + T->m[1][1] * HingeLeverB.y;
+        R2.z = (T->m[0][2] * HingeLeverB.x + T->m[2][2] * HingeLeverB.z) + HingeLeverB.y * T->m[1][2];
+        R2.x = (T->m[2][0] * HingeLeverB.z + T->m[1][0] * HingeLeverB.y) + T->m[0][0] * HingeLeverB.x;
+        R2.y = (T->m[0][1] * HingeLeverB.x + T->m[2][1] * HingeLeverB.z) + T->m[1][1] * HingeLeverB.y;
         T = &Body2->GetTransform();
-        AxisB.x = T->m[2][0] * HingeAxisB.z + T->m[1][0] * HingeAxisB.y + T->m[0][0] * HingeAxisB.x;
-        AxisB.y = T->m[0][1] * HingeAxisB.x + HingeAxisB.z * T->m[2][1] + T->m[1][1] * HingeAxisB.y;
-        AxisB.z = T->m[0][2] * HingeAxisB.x + HingeAxisB.z * T->m[2][2] + T->m[1][2] * HingeAxisB.y;
+        AxisB.x = (T->m[2][0] * HingeAxisB.z + T->m[1][0] * HingeAxisB.y) + T->m[0][0] * HingeAxisB.x;
+        AxisB.y = (T->m[0][1] * HingeAxisB.x + HingeAxisB.z * T->m[2][1]) + T->m[1][1] * HingeAxisB.y;
+        AxisB.z = (T->m[0][2] * HingeAxisB.x + HingeAxisB.z * T->m[2][2]) + T->m[1][2] * HingeAxisB.y;
         VuVec *Com = &Body2->MyRigidMass->WorldCom;
         VuVec W2 = R2.AddFwd(*Com);
         LeverB = W2;

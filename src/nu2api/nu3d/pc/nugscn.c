@@ -391,8 +391,8 @@ static __forceinline void GScnCalcBounds(NUGOBJ *gobj) {
         X2 = GScnSqr(gobj->max.x - gobj->cntr.x);
         gobj->cntr_r2 = GScnMax(gobj->cntr_r2, X2 + y2 + z2);
         Y2 = GScnSqr(gobj->max.y - gobj->cntr.y);
-        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Y2 + z2 + x2);
-        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Y2 + z2 + X2);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, (Y2 + z2) + x2);
+        gobj->cntr_r2 = GScnMax(gobj->cntr_r2, (Y2 + z2) + X2);
         Z2 = GScnSqr(gobj->max.z - gobj->cntr.z);
         gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Z2 + x2 + y2);
         gobj->cntr_r2 = GScnMax(gobj->cntr_r2, Z2 + X2 + y2);

@@ -5,8 +5,15 @@
 
 Prints functions that lost an exact match (<), dropped in similarity (-), left the report
 (!), newly matched exactly (>) or improved (+). Exits 1 if anything got worse, so a loop iteration can't miss
-a regression that isn't a lost 100% (e.g. 97% -> 60%)."""
+a regression that isn't a lost 100% (e.g. 97% -> 60%).
+
+A drop that was reviewed and is intended (a behaviour fix: the original's float grouping or logic,
+at a lower score) is allowed by naming its address in BH_ALLOW_DROP (comma- or space-separated):
+it is still printed, marked "allowed", and doesn't count as worse. A function leaving the report
+is never allowed."""
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -53,6 +60,7 @@ def main():
         except Exception:
             return False
 
+    allowed = {a.lower() for a in re.split(r"[,\s]+", os.environ.get("BH_ALLOW_DROP", "")) if a}
     worse = False
     for addr in sorted(set(before) | set(after), key=lambda a: int(a, 16)):
         name, old = before.get(addr, (None, None))
@@ -71,11 +79,11 @@ def main():
         elif new < old and artifacts_only(addr):
             print(f"= {addr} {name} {old:.2%} -> {new:.2%} (only addresses our layout names: constants, folded callees)")
         elif old == 1.0 and new < 1.0:
-            print(f"< {addr} {name} {old:.2%} -> {new:.2%}")
-            worse = True
+            print(f"< {addr} {name} {old:.2%} -> {new:.2%}" + (" (allowed: BH_ALLOW_DROP)" if addr in allowed else ""))
+            worse = worse or addr not in allowed
         elif new < old - 0.005:
-            print(f"- {addr} {name} {old:.2%} -> {new:.2%}")
-            worse = True
+            print(f"- {addr} {name} {old:.2%} -> {new:.2%}" + (" (allowed: BH_ALLOW_DROP)" if addr in allowed else ""))
+            worse = worse or addr not in allowed
         elif new == 1.0 and old < 1.0:
             print(f"> {addr} {name} {old:.2%} -> 100%")
         elif new > old + 0.005:
