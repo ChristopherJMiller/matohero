@@ -894,7 +894,12 @@ class Exec:
         for sid, sa, sw in src:
             if self.alias(a, w, sa, sw):
                 parts.append(sid)
-        return mk("ver", (), tuple(parts[:1]) + tuple(sorted(parts[1:]))) if len(parts) > 1 else self.barrier
+        if len(parts) > 1:
+            return mk("ver", (), tuple(parts[:1]) + tuple(sorted(parts[1:])))
+        # No aliasing store: the barrier, or for an incoming-argument cell (no callee can reach
+        # it) the block-entry memory. Returning the barrier there made an argument read after a
+        # call differ from the same read before it (2026-12-03: ShaderGenWriteHeader).
+        return parts[0]
 
     def load(self, a, w, kind="ld"):
         if kind == "fld" and is_const(a):
