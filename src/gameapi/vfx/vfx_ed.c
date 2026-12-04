@@ -1369,7 +1369,6 @@ void EffectsEdDrawTimeline(void) {
     int rand;
     char cut[256];
     _VUMTX mtx;
-    VFX_KEY *key;
     int HBX;
     float timeline_pos;
 
@@ -1462,22 +1461,17 @@ void EffectsEdDrawTimeline(void) {
                 col = type_col[editing_vfx->key[editing_key].type];
             }
             NuQFntSetColour(vfx_qfont, col);
-            key = &editing_vfx->key[editing_key];
-            switch (key->type) {
-            case VFX_SFX:
-                // STRING: BIONICLE 0x5df9e8
-                sprintf(text, "Key %d: SFX \"%s\" Vol = %.02f", editing_key, VFX_GetKeyName(key), key->parameter1);
-                break;
+            switch (editing_vfx->key[editing_key].type) {
             case VFX_PARTICLE:
                 // STRING: BIONICLE 0x5dfa74
-                sprintf(text, "Key %d: Particle \"%s\" x%d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
+                sprintf(text, "Key %d: Particle \"%s\" x%d", editing_key, VFX_GetKeyName(&editing_vfx->key[editing_key]), (int)editing_vfx->key[editing_key].parameter1);
                 break;
             case VFX_PART:
                 // STRING: BIONICLE 0x5dfa5c
-                sprintf(text, "Key %d: PART \"%s\" x%d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
+                sprintf(text, "Key %d: PART \"%s\" x%d", editing_key, VFX_GetKeyName(&editing_vfx->key[editing_key]), (int)editing_vfx->key[editing_key].parameter1);
                 break;
             case VFX_CUTSCENE:
-                if (VFX_GetKeyName(key) == NULL) {
+                if (VFX_GetKeyName(&editing_vfx->key[editing_key]) == NULL) {
                     // STRING: BIONICLE 0x5dfa50
                     NuStrCpy(cut, "missing\\");
                     NuStrCat(cut, FindCutSceneNameById(editing_vfx->key[editing_key].CutId));
@@ -1485,25 +1479,28 @@ void EffectsEdDrawTimeline(void) {
                     // STRING: BIONICLE 0x5dfa30
                     sprintf(text, "Key %d: Cutscene \"%s\" Rate = %d", k, cut, (int)editing_vfx->key[editing_key].parameter1);
                 } else {
-                    key = &editing_vfx->key[editing_key];
-                    sprintf(text, "Key %d: Cutscene \"%s\" Rate = %d", editing_key, VFX_GetKeyName(key), (int)key->parameter1);
+                    sprintf(text, "Key %d: Cutscene \"%s\" Rate = %d", editing_key, VFX_GetKeyName(&editing_vfx->key[editing_key]), (int)editing_vfx->key[editing_key].parameter1);
                 }
-                break;
-            case VFX_VFX:
-                // STRING: BIONICLE 0x5df9d4
-                sprintf(text, "Key %d: VFX \"%s\"", editing_key, VFX_GetKeyName(key));
                 break;
             case VFX_SPECIAL:
                 // STRING: BIONICLE 0x5dfa08
-                sprintf(text, "Key %d: Special \"%s\" Duration = %0.2f", editing_key, VFX_GetKeyName(key), key->parameter1);
+                sprintf(text, "Key %d: Special \"%s\" Duration = %0.2f", editing_key, VFX_GetKeyName(&editing_vfx->key[editing_key]), editing_vfx->key[editing_key].parameter1);
+                break;
+            case VFX_SFX:
+                // STRING: BIONICLE 0x5df9e8
+                sprintf(text, "Key %d: SFX \"%s\" Vol = %.02f", editing_key, VFX_GetKeyName(&editing_vfx->key[editing_key]), editing_vfx->key[editing_key].parameter1);
+                break;
+            case VFX_VFX:
+                // STRING: BIONICLE 0x5df9d4
+                sprintf(text, "Key %d: VFX \"%s\"", editing_key, VFX_GetKeyName(&editing_vfx->key[editing_key]));
                 break;
             case VFX_PARAM:
                 // STRING: BIONICLE 0x5df9b8
-                sprintf(text, "Key %d: Param \"%s\" = %.02f", editing_key, VFX_GetKeyName(key), key->parameter1);
+                sprintf(text, "Key %d: Param \"%s\" = %.02f", editing_key, VFX_GetKeyName(&editing_vfx->key[editing_key]), editing_vfx->key[editing_key].parameter1);
                 break;
             case VFX_CALLBACK:
                 // STRING: BIONICLE 0x5df998
-                sprintf(text, "Key %d: Callback \"%s\" = %.02f", editing_key, VFX_GetKeyName(key), key->parameter1);
+                sprintf(text, "Key %d: Callback \"%s\" = %.02f", editing_key, VFX_GetKeyName(&editing_vfx->key[editing_key]), editing_vfx->key[editing_key].parameter1);
                 break;
             }
             if (editing_vfx->key[editing_key].notfound != NULL) {
@@ -1521,17 +1518,18 @@ void EffectsEdDrawTimeline(void) {
             NuQFntPrintEx(vfx_qfont, (20 - (int)(timeline_time / timeline_zoom * -600.0f)) * 16, 0xaa0, 0, text);
         }
         NuRndrLineRect2di((20 - (int)(timeline_time / timeline_zoom * -600.0f)) * 16, 0xaa0, 0, 0x230, curscol, numtl_defaultmtl2d);
-        pos.y = testmtx.m._31;
-        pos.w = testmtx.m._33;
         pos.x = testmtx.m._30;
+        pos.y = testmtx.m._31;
         pos.z = testmtx.m._32;
+        pos.w = testmtx.m._33;
         EdDrawCross(&pos, 1.5f, 0x80808080);
         if (editing_key >= 0) {
-            _VUVEC *src = (_VUVEC *)&editing_vfx->key[editing_key].mtx;
-            ((_VUVEC *)&mtx.m)[0] = src[0];
-            ((_VUVEC *)&mtx.m)[1] = src[1];
-            ((_VUVEC *)&mtx.m)[2] = src[2];
-            ((_VUVEC *)&mtx.m)[3] = src[3];
+            int *d = (int *)&mtx.m;
+            int *s = (int *)&editing_vfx->key[editing_key].mtx;
+            d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = s[3];
+            d[4] = s[4]; d[5] = s[5]; d[6] = s[6]; d[7] = s[7];
+            d[8] = s[8]; d[9] = s[9]; d[10] = s[10]; d[11] = s[11];
+            d[12] = s[12]; d[13] = s[13]; d[14] = s[14]; d[15] = s[15];
             VuMtxMul(&mtx.m, &testmtx.m, &mtx.m);
             pos.x = mtx.m._30;
             pos.y = mtx.m._31;
@@ -1543,11 +1541,12 @@ void EffectsEdDrawTimeline(void) {
                 col = type_col[editing_vfx->key[editing_key].type];
             }
             EdDrawCross(&pos, 0.5f, col);
-            if (2 != tool_mode) {
-                EdDrawCube(&mtx, 0.5f, type_col[editing_vfx->key[editing_key].type]);
+            if (tool_mode == 2) {
+                col = rand;
             } else {
-                EdDrawCube(&mtx, 0.5f, rand);
+                col = type_col[editing_vfx->key[editing_key].type];
             }
+            EdDrawCube(&mtx, 0.5f, col);
         } else {
             EdDrawCube(&testmtx, 0.5f, 0x80808080);
         }
