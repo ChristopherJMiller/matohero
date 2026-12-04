@@ -3356,6 +3356,32 @@ exact; `tools/permute.py` automates some of them.
   - **`permute.py --minutes 4` once the structure is right** added 11 points on a function of sixteen
     near-identical inlined tests (60.2% to 71.25%). Its moves (do-while with a guard, `for` with
     `continue`, `!(a > b)`, store order) need a behaviour review before they are kept.
+  - **A member reloaded in a loop can take a register from the variable that should have it.**
+    In `HitTarget`, `HitId->SubTargetOffsets[i].x` written about eleven times in a depth-2 loop
+    outweighed `Start`. One element pointer per statement group (`{ VuVec *o =
+    &HitId->SubTargetOffsets[i]; PA.x = o->x - Start.x; .. }`, then the same for `QA`) gave the
+    original's per-group base reload and `add eax,esi`, and gave `Start` the original's edi.
+  - **Store, negate in place, then multiply.** `fld; fchs; fstp` after the stores is
+    `VecA.x = -VecA.x` as a statement; `rec * -(a - b)` folds the negation into the product.
+  - **Vector temporaries the original keeps on the FPU are float locals:** `float px = Stop.x -
+    Start.x; ..; PQSqr = pz*pz + py*py + px*px` gives `fld st(0); fmul st(1)`. A `VuVec` with an
+    inline helper stores and reloads instead.
+  - **A variable split can cost frame size.** A separate inner loop counter improved the registers
+    but made `HitTarget`'s frame 0x10 larger. With one counter for both loops the frame was the
+    original's and the score rose from 51% to 67%. Check `sub esp` after every split.
+  - **Store order can regroup a float sum.** Storing `Rel` x, y, z instead of y, x, z regrouped four
+    sphere-arm sums, which `tools/fgroup.py` reported DIFFERENT. Sums that don't pair at the start
+    of a pass may pair later, so run fgroup on the final state too.
+  - **Statement order inside a spilling macro can move the whole structure.** Putting
+    `ANI_SimpleAni3PlayerV4Joint`'s `KEY6` reads in the original's order (`IBlend0`, `IValue0`,
+    `IValue1`) took the blind diff from 139 lines to 47. Brute-force such a block's orders early.
+  - **A dead parameter's slot can hold a new local.** The original kept the clamped joint count in
+    the slot of the no-longer-used `Frame` argument and added it into the end pointer. A local
+    `NJ = NumJoints; if (..) NJ = ..; END += NJ;` fixed the frame and every slot (35 lines to 12,
+    98.86%).
+  - **Zero-extension timing comes from the types.** `mov dx,[m]; movzx edx,dx; cmp edx,6` is an
+    `unsigned short` local plus an `int` copy for the compare and index. An `unsigned int` alone
+    gives `movzx edx,word ptr`, and an `unsigned short` alone gives `cmp dx,6`.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
