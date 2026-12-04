@@ -3713,6 +3713,17 @@ exact; `tools/permute.py` automates some of them.
     late; the order of the increments decides it.
   - **Testing the negative case first** gave `Action_Idle`'s inline arm with its own epilogue
     (`jge` over it), where the positive-first form tail-merged the return.
+  - **Float sweep 2 (support.cpp, terrchar.cpp; 23 of 24 sums fixed by parentheses alone):**
+    - MSVC regroups an unparenthesised flat chain even when it is in C order
+      (`TerrainCharacter::ProcessBegin`'s C-order chain compiled as `(z + y) + x`); writing the
+      parentheses C already implies pins the tree.
+    - A tree that left-grouping parentheses don't reach can often be written `a + (b + c)`: for the
+      original's `(z + y) + x`, `x + (y + z)` is the same value (one `+`'s operands swapped) and MSVC
+      keeps it, where `(z + y) + x` written out was regrouped back (`GenerateCollSpline`,
+      `FindBestSplineKVal`'s AlongZ sum).
+    - Sums in one statement interact: fixing one dot product in `A*AlongX - B*AlongZ` regrouped the
+      other. Enumerate the forms per sum (6 orders times 2 bracketings) with a build-and-fgroup
+      script, about 20 s a try, and re-check the whole function.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
