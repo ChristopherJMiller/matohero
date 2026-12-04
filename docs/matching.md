@@ -3382,6 +3382,21 @@ exact; `tools/permute.py` automates some of them.
   - **Zero-extension timing comes from the types.** `mov dx,[m]; movzx edx,dx; cmp edx,6` is an
     `unsigned short` local plus an `int` copy for the compare and index. An `unsigned int` alone
     gives `movzx edx,word ptr`, and an `unsigned short` alone gives `cmp dx,6`.
+  - **Copy the PS2's pointer shape for a block of member stores.** The PS2 asm of
+    `charbaseSetAnim` wrote its reset block through `cas = &i->next_state`. Our
+    `i->next_state.*` had turned the flag test into a dword load CSE'd with the later
+    read-modify-write. Through `cas` it became the original's `mov al,byte [..]; test al,1` and
+    `and dword [..],-2` (42.7% to 87.65% with the other changes).
+  - **A struct copy whose destination is reused gives `lea dst` and interleaved dword moves.**
+    That happens with a second copy to the same member, or a compare through the same pointer.
+    Field-wise stores never give it.
+  - **`fstp [slot]; fld [slot]` between a division and a compare** is the quotient assigned to a
+    float local, here `endframe = time / endframe; if (endframe < lock)`.
+  - **Initialise a zero local where the PS2 does.** `next_blend_val = 0.0f` at the top of the
+    function spilled a dead zero store at entry. Where the PS2's `mtc1 $zero` sits, after
+    `entry = ..`, it matched (blind diff 110 to 68).
+  - **A tail the original shares by `jmp`** may come out duplicated in ours. A `goto` into the first
+    copy didn't fix it and made the score worse.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
