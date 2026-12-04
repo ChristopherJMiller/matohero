@@ -7297,6 +7297,7 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
     VuVec Rel;
     float FabsDist2DX;
     float Dist2DY;
+    float FabsDist2DY;
     VuVec *BestPoints[16];
     VuVec Dir;
     float BestPointVals[16];
@@ -7318,16 +7319,20 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
                 theRadar->AddBlip(Trigger);
             }
             if (Trigger->Type == 6) {
-                Dist = (Trigger->Mtx.m[3][0] - Pos->x) * (Trigger->Mtx.m[3][0] - Pos->x) + (Trigger->Mtx.m[3][1] - Pos->y) * (Trigger->Mtx.m[3][1] - Pos->y) +
-                       (Trigger->Mtx.m[3][2] - Pos->z) * (Trigger->Mtx.m[3][2] - Pos->z);
+                float Dist6;
+                VuVec *TP = (VuVec *)&Trigger->Mtx.m[3][0];
+                float dx = TP->x - Pos->x;
+                float dy = TP->y - Pos->y;
+                float dz = TP->z - Pos->z;
+                Dist6 = dx * dx + dy * dy + dz * dz;
                 if (Trigger->Bounds != NULL) {
                     if (InsideSpline(Trigger->Bounds, Pos) != 0) {
                         Found = Trigger;
                     }
-                } else if (Dist < AbilityTriggerNearSqr) {
+                } else if (Dist6 < AbilityTriggerNearSqr) {
                     Found = Trigger;
                 }
-                if (Dist < AbilityTriggerHelpSqr && NumAbilityHelpPoints[5] < 8) {
+                if (Dist6 < AbilityTriggerHelpSqr && NumAbilityHelpPoints[5] < 8) {
                     VuVec *Pts = AbilityHelpPoints[5] + NumAbilityHelpPoints[5];
                     NumAbilityHelpPoints[5]++;
                     *Pts = *(VuVec *)&Trigger->TargetMtx.m[3][0];
@@ -7348,12 +7353,13 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
             if ((Slot == 5 || Game.PortalRoomList[*(int *)((char *)&AbilityHelpPoints[Slot][j] + 0xc)] != 0)) {
                 NuVecInvMtxTransform((NUVEC *)&Rel, (NUVEC *)&AbilityHelpPoints[Slot][j], (NUMTX *)&DAT_00652cbc->UseCamMtx);
                 if (Rel.z <= 30.0f && Rel.z > 0.3f) {
-                    FabsDist2DX = AbsCopy(Rel.x) * (1.0f / Rel.z);
+                    FabsDist2DX = AbsCopy(Rel.x);
                     Dist2DY = AbsCopy(Rel.y * (1.0f / Rel.z));
-                    if (FabsDist2DX < 0.6f && Dist2DY < 0.45f && n < 16) {
+                    if (FabsDist2DX * (1.0f / Rel.z) < 0.6f && Dist2DY < 0.45f && n < 16) {
+                        FabsDist2DY = AbsCopy(Rel.y);
+                        BestPointVals[n] = FabsDist2DY * 0.5f + FabsDist2DX;
                         BestPoints[n] = &AbilityHelpPoints[Slot][j];
                         n++;
-                        BestPointVals[n - 1] = AbsCopy(Rel.y) * 0.5f + AbsCopy(Rel.x);
                     }
                 }
             }
@@ -7396,27 +7402,24 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
             Dir.y = BestPoints[BestIdx]->y - DAT_00652cbc->UseCamMtx.m[3][1];
             Dir.z = BestPoints[BestIdx]->z - DAT_00652cbc->UseCamMtx.m[3][2];
             VU_MAGNITUDE(Dir, Dist);
-            if (Dist <= 1.0f) {
-                HelpPoints[Slot] = BestPoints[BestIdx];
-                break;
-            }
-            {
+            if (Dist > 1.0f) {
                 DynoRay Ray;
                 RayResult Result;
+                Ray.MinTime = 0.0f;
                 Dir.x = Dir.x * (1.0f / Dist);
                 Dir.y = Dir.y * (1.0f / Dist);
                 Dir.z = Dir.z * (1.0f / Dist);
                 Ray.Origin = *(VuVec *)&DAT_00652cbc->UseCamMtx.m[3][0];
                 Ray.Normal = Dir;
                 Ray.Length = Dist;
-                Ray.MinTime = 0.0f;
                 Ray.MaxTime = Dist;
-                if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) == NULL) {
-                    HelpPoints[Slot] = BestPoints[BestIdx];
-                    break;
+                if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) != NULL) {
+                    BestPointVals[BestIdx] = 10000000.0f;
+                    continue;
                 }
             }
-            BestPointVals[BestIdx] = 10000000.0f;
+            HelpPoints[Slot] = BestPoints[BestIdx];
+            break;
         }
     }
     return Found;
