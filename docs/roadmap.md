@@ -56,6 +56,38 @@ portable platform layer for Linux.
 
 ## Queue
 
+**Long-haul round (2026-12-03/04).** One worker per function for about 2 hours. Results:
+- Counted: `GameSystem::Process` (77.3% to 98.6%, reccmp effective).
+- Exact: `edppDrawCursor` and `edpartDrawCursor`, the last two large stubs (10 KB). Each was
+  done in under 45 minutes from the disassembly and the PS2 locals; brief in
+  `build/scratch/briefs/newfn.md`.
+- Raised:
+  - `FPSPlayer::ProcessMove` 86.4% to 86.9%;
+  - `WeaponManager::ProcessBullets` 59.4% to 63.5%;
+  - `Profile::CalcGameCompletion` 55.7% to 79.4%.
+- Material for the next pass is in `build/scratch`:
+  - `player.ProcessMove.dup.cpp`: the original's shape, slot numbering left;
+  - `WeaponManager.ProcessBullets.negz.cpp` and `notes.ProcessBullets.md`: the original's frame,
+    slot order left;
+  - `notes.Profile.md` and `profile.CalcGamePendingCompletion.unrolled.cpp`.
+- What's left:
+  - Only 22 small Ghidra fragments (3 KB) have no source.
+  - The 759 uncounted functions (645 KB) are all partial matches. 329 of them (290 KB) are at
+    85% or more.
+- dfequiv over those 329 (`build/scratch/dfequiv-scan85.txt`):
+  - real differences: a store differs in 75, block count or shape in 76, a branch condition
+    in 26;
+  - gaps in the tool: a jump table in 23, an SSE `movaps` copy in 10, call-argument windows
+    in 12. These are being added by a Fable worker (`worker/tool-dfx`), and a Fable audit is
+    due before any of them count.
+- Next long-haul targets: the 95%+ functions of 1.2 KB or more. There are 31 (about 70 KB).
+  Each was tried once or twice in short slots, and the ones the tool can't prove need exact
+  source. Candidates:
+  - `AISysGetPathPos` 97.7%, `SetOverrides` 99.8%, `PCRndrDrawItemSkin` 96%;
+  - `FPSPlayer::ProcessTarget` 98.8%, `SplineEditor::BezierLinePos` 98.3%;
+  - `TriggerShootable` 97.5%, `CollideWithContextMovement` 97.9%, `NuRainProcess` 97.1%;
+  - `Action_EngageShootable` 97.4%, `PreparingForSpecialMove` 95.1%.
+
 **Big-function campaign (2026-12-03, Chris: "go for the big ones").** Bytes count only for
 whole matched functions, and what is left is mostly big:
 - 857 uncounted functions average 830 B, against 168 B for counted ones.
@@ -3297,7 +3329,7 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       eax). Written, run with `--also` (the level plays): the three charsys `*Fixup` (42-56%),
       `edmainProcess` 50%, `SaveSystemInitialiseEx` 96%, `loadsaveCallEachFrame` 93%,
       `SolveQuadratic` 87%; not run: the EdDraw* and edrtl draw functions (editor only).
-      Left: `edpartDrawCursor` (~4.7 KB), `edppDrawCursor` (~5.5 KB), `edrtlDrawRTLInfo`,
+      Left: `edrtlDrawRTLInfo` (the two DrawCursor functions exact 2026-12-04),
       `EffectsEdDrawTimeline`, `CastPart` `0x528e40`, `GetButtonIconString` (needs
       `0x526a20`/`0x526700`), the nuconfig parser group `0x5277b0`-`0x528c20` (write the file
       at once: register arguments), `SpecialInstance`'s constructor.
@@ -4103,7 +4135,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       `FogInfo` (`0x4f24e0`–`0x4f33b0`) still stubs. `DebMat` starts at `0x3556b40`.
 - [ ] `gameapi/effects/objects/edpart.c` (`0x504b50`–`0x50d1f0`; a Sonnet worker finished
       it): 129 of 146 exact, 16 at 93–99.8% (mostly a loop-end or array-end address),
-      `edpartDrawCursor` `0x504ff0` (4.7 KB) still a stub. The editor's menus,
+      `edpartDrawCursor` `0x504ff0` (4.7 KB) exact 2026-12-04. The editor's menus,
       save/load (`edpartLoadSingleType` runs at level load), `edpartDoInput`,
       `edpartProc`, the `EDREG edpartdesc` table `0x609158`. Far: the world and things
       instance menus 64–73% (0 and 1 in swapped registers). The emitter code indexes
@@ -4191,7 +4223,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - [x] `gameapi/gamelib/edptl.c` part 1 (`0x50d250`–`0x512e47`, the particle editor):
       78 exact.
       - About 100 functions in that span, most of them small menu callbacks that
-        `pc_objects.csv` leaves out. `edppDrawCursor` (`0x50dea0`, 5 KB) is stubbed.
+        `pc_objects.csv` leaves out. `edppDrawCursor` (`0x50dea0`, 5 KB) exact 2026-12-04.
       - Near: `cbPtlChangeY`/`Z`/`CutOn`/`CutOff` 49–75% (the original reuses the dead
         `item` argument slot for a temporary), `edptlcbDeleteOrphans` 63%,
         `cbPtlSelGSort` 66%, `edptlcbDetailMenu` 63%.

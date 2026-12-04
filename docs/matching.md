@@ -3078,6 +3078,28 @@ exact; `tools/permute.py` automates some of them.
     if (MaxA <= MaxB) M = MaxB;`. Writing `M = a; if (M <= b)` loads `a` straight into M.
   - **`permute.py`'s bracket moves re-associate float sums.** They are not behaviour-safe:
     check any gain it reports before applying it.
+  - **Line vertices are stored one vertex at a time.** For `NUVTX_TC1 p[2]` lines the original
+    writes p[0]'s xyz, then p[0].diffuse, then p[1]'s xyz, then p[1].diffuse. Both diffuse
+    stores last scored 72-91%; per-vertex order made `edppDrawCursor` and `edpartDrawCursor`
+    exact. A diff offset off by exactly 0x24 (sizeof NUVTX_TC1) means the other vertex.
+  - **Branch polarity.** Where the original jumps (`je`) over a block whose code sits after
+    the other arm, the source has the `!= 0` arm first. Swapping three
+    `if (copy_mode == 0) {A} else {B}` took `edpartDrawCursor` from 73.7% to 94.5%.
+  - **No Ghidra function at the address.** A read-only headless script that runs
+    `disassemble(addr); createFunction(addr, name)` before decompiling gives at least a
+    skeleton.
+  - **Strings shared between files get one `// STRING:` annotation.** A second copy fails
+    dupcheck and the merge.
+  - **Check for compiler unrolling before hand-unrolling.** MSVC 7.1 unrolls constant-trip
+    loops itself (25 as 5x5). In `Profile::CalcGameCompletion` only the tail was unrolled by
+    hand: a term then its check per element, each added with its own `faddp`.
+  - **An inlined helper reads its globals at the top.** Declaring
+    `numLevels = Game.LevelsAvailable->NumLevelsAvail` before the helper's tests gave the
+    original's hoisted load and frame (55.7% to 75%).
+  - **A row-pointer compare against row N's base is `Y <= N`.**
+  - **A constant hoisted into a register needs two counted uses.** In
+    `CalcGamePendingCompletion`, two dummy stores of 1 reproduced the original's `mov ebx,1;
+    push ebx`, and one did not. The real two uses there are still unknown.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
