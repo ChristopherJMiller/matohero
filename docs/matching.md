@@ -2996,6 +2996,52 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
+  function did better than ten-minute slots.
+  - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
+    when the flag is set) costs an `xor` each. Those xors swap two long-lived locals between
+    edi and ebp across the whole function. Dropping 27 of them took `Help::ProcessHints` from
+    86.6% to 95.4%. Count the orig-only and ours-only `xor R, R` in explain.py.
+  - **ICF-folded callbacks.** When the original's cross-jumped call tail starts later than
+    ours (we merge deeper), a pushed operand differs: often a callback the linker folded into
+    an identical one. Declare a second callee and alias it:
+    `#pragma comment(linker, "/alternatename:_cbB=_cbA")`. The compiler then sees two callees
+    and the linker gives them one address (`CreateKeyMenu` exact).
+  - **Pointer locals.** A pointer to a member array pins stores of constants in source order
+    (`float *sp = ShopMtx.m[3]; sp[0] = ...`; `CShopRoom::Initialise` exact). Ghidra's
+    mid-function pfVarN locals are real pointer locals (`VuVec *Vel =
+    &TerrChar()->Velocity;`).
+  - **Matrix rows as int structs.** A 16-byte row copied through a plain 4-int struct gives the
+    original's pointer-register copy. Being int-typed, it lets later float compares move above
+    the stores (`FPSPlayer::ProcessTarget` 86.7% to 98.8%, with a volatile read of a member the
+    original reloads). `*(int *)&f = *(int *)&g` is the original's int copy of a float.
+  - **Bitfield stores.** They are emitted in source order, and merged masks depend on what lies
+    between them. Read the order from the original's `(x ^ v) & mask ^ x` runs.
+    `Temp = cond; Field = Temp;` locals moved register allocation towards the original
+    (`GameSystem::InterpretPad` 87.6% to 91.6%).
+  - **Missing initialisations.** Counting the original's zero-store runs against ours found
+    locals our source never initialised. In `LoadingScreenLoop_New` that was a logic fix and
+    an exact frame (73.2% to 82.1%). In NewStatus a missing flag reset and an alpha of 128, not
+    255, were logic fixes.
+  - **Inline accessors from the PS2 dump.** Getters such as `getSource`/`getTarget`/`getDist2`
+    used at call sites give the original's by-value argument temporaries (a frame 0x10 short:
+    `GjkSimplex::penDepth` 80.5% to 87.7%, frame exact).
+  - **Loop top tests.** `if (p) { i = p; ... }` keeps a loop's top test where
+    `i = p; if (i)` lets MSVC rotate it away (`eduiMenuRender` 96.1% to 99.65%).
+  - **Fresh locals.** Give a reused float local's new value its own local
+    (`GUIMaker::DrawChar` 97.4% to 99.6%).
+  - **Comparisons.** `test ah, 0x41; jne` is `x > y`; `!(x <= y)` gives the jnp form and
+    differs for NaN. Write the form the original's flag test shows, which sometimes fixes NaN
+    handling too.
+  - **Dead ends.**
+    - Float operand order in a product or sum (MSVC canonicalises).
+    - Slot numbering (it follows reference counts, not declaration order).
+    - A compare of a value with a copy of itself (MSVC folds every source form tried;
+      `ProcessTarget`'s last block).
+    - `tools/permute.py` at 97%+.
+    - Never put a helper between a `// FUNCTION` annotation and its function: the helper
+      takes over the annotation.
+
 - **Last signal pass (hand-g33, 2026-12-03):**
   - An element address the original keeps in a callee-saved register across the first of two
     similar calls was computed before that call. Write the second call's pointer as a local
