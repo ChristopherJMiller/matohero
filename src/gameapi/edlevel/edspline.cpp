@@ -854,7 +854,7 @@ void SplineEditor::GenBezierPoints(int ix) {
     EdBSpline *spline;
     VuVec pnts[2][3];
     int px;
-    int b;
+    unsigned int b;
     int kx;
     int full;
     float dist;
@@ -878,16 +878,13 @@ void SplineEditor::GenBezierPoints(int ix) {
     dist = 0.0f;
     b = 1;
     for (kx = 1; kx < spline->numKnots; kx++) {
-        pnts[b][1] = Splines[ix].knots[kx].cp[1];
         pnts[b][0] = Splines[ix].knots[kx].cp[0];
+        pnts[b][1] = Splines[ix].knots[kx].cp[1];
         pnts[b][2] = Splines[ix].knots[kx].cp[2];
-        b ^= 1;
-        len = BezierLineLength(&pnts[b][0], &pnts[b][2], &pnts[b ^ 1][0],
-            &pnts[b ^ 1][1]);
+        len = BezierLineLength(&pnts[b ^ 1][0], &pnts[b ^ 1][2], &pnts[b][0], &pnts[b][1]);
         if (dist < len) {
             do {
-                BezierLinePos(&Pnts[px].pos, &pnts[b][0], &pnts[b][2], &pnts[b ^ 1][0],
-                    &pnts[b ^ 1][1], dist);
+                BezierLinePos(&Pnts[px].pos, &pnts[b ^ 1][0], &pnts[b ^ 1][2], &pnts[b][0], &pnts[b][1], dist);
                 if (theLevelEditor.Settings.SnapTerrain) {
                     SnapTerrainHeight(&Pnts[px].pos, spline);
                 }
@@ -907,6 +904,7 @@ void SplineEditor::GenBezierPoints(int ix) {
         if (px >= MaxPnts) {
             return;
         }
+        b ^= 1;
     }
     if (!full) {
         numPnts = px;
