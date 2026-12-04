@@ -3486,6 +3486,34 @@ exact; `tools/permute.py` automates some of them.
   - **An unrolled loop's copies can differ in slots and sum grouping from copy to copy;** judge them
     with `fgroup`, and `build/scratch/fogset-pat.py` (with `fogset-fa.py`, `fogset-fs.sh`) classifies
     each copy's load order from /FAs output.
+  - **An out-of-line `VuVec::Magnitude` call where the original is longer and has no call means
+    the inline SSE macro:** `VU_MAGNITUDE` (Contact/ContactPoint.h) runs the same instructions in
+    place, and fixed `CapsuleGeom::RayCast`'s frame and saved registers (42.6% to 60.9%).
+  - **Vectors initialised at their use, in the original's order, with each difference in its own
+    local:** reusing `C0 = C1 - C0` added a copy stage, and `Diff = C1 - C0` gave the original's
+    slot shared by C0, Diff and Sum. Init and assign forms give the same code for the first
+    statements but move later slots: try both per statement (`permute --try` over all 64 init or
+    assign combinations of six statements took one run).
+  - **A member pointer read once into a local** (`VuMtx *T = Transform`) keeps it in a register
+    across statements, as the original keeps eax; through the member, inline copy temporaries
+    take the register and it is reloaded.
+  - **`return a > 0 && b < L;`** gives the original's int `mov eax,1` / `xor eax,eax` tail, where
+    `if (..) return true; return false;` gives the byte forms.
+  - **`dec reg; je; dec reg; jne` is a `switch` with cases 1 and 2;** a one-case `switch` also
+    gives the dec form, where `if (x == 1)` gives `cmp` (`NuPCShaderLookup`).
+  - **Ghidra's local types are hints worth trying:** `sVar3` as `short offset` raised
+    `NuPCShaderLookup` 42% to 54%.
+  - **A guarded do-while over an element pointer, with the count added before the loop,**
+    reproduces the original's preheader (`lea esi,[el+ecx*8]; mov [slot],esi; add ecx,edi`); the
+    spilled pointer can share a dead int's slot.
+  - **Declaration order doesn't pick registers, statement order can:** permute's statement swap
+    gave `NuPCShaderLookup`'s tangent and colour0 their registers where no declaration order did.
+  - **The nufile inline cycle (NuFileSeek, NuMemFileSeek, NuDatFileSeek):** a top-level call to a
+    cycle member is never inlined; a chain entered at NuFileSeek inlines DatSeek at depth 3; any
+    direct reference to DatSeek or MemSeek from another function moves their out-of-line copies
+    and regresses seven functions (docs/log.md:571); `#pragma inline_depth` acts only at the top
+    of the file and flips the other callers. Writing a cycle member's body out by hand is the
+    workable way to get the original's code where it inlined (`NuDatFileLoadBuffer`, 35% to 66%).
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
