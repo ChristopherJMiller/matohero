@@ -103,8 +103,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
             d3dVBUnlock(pc_offscreen_vb);
         } else {
             d3dVBLock(0, 0, &data, 0x2000, pc_offscreen_vb);
-            off = 0;
-            for (vtx = 0; vtx < item->unknown_20->nverts; vtx++) {
+            for (vtx = 0, off = 0; vtx < item->unknown_20->nverts; vtx++, off += 0xc) {
                 NUVEC sum;
                 NUVEC v;
                 float w;
@@ -117,7 +116,6 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
                 }
                 *(NUVEC *)data = sum;
                 data = (NUVEC *)data + 1;
-                off += 0xc;
             }
             d3dVBUnlock(pc_offscreen_vb);
         }
@@ -140,12 +138,13 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     forced = item->unknown_34->mtl;
     shmtl = mtl;
     if (forced != NULL) {
-        shmtl = forced;
         if (mtl->shader_flags != forced->shader_flags) {
             shmtl = NuMtlGetForcedVariant(mtl, forced);
             if (shmtl == mtl) {
                 shmtl = item->unknown_34->mtl;
             }
+        } else {
+            shmtl = forced;
         }
     }
     shader = (PCSHADEROBJECT *)shmtl->shader;
@@ -161,8 +160,10 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     if (shader->params[PCSEM_LIGHT_POSITION0].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_DIR].param.reg >= 0) {
         g = item->unknown_34;
         ld = &g->light_dir[0];
-        float inv = 1.0f / sqrtf(ld->z * ld->z + ld->x * ld->x +
-                           ld->y * ld->y);
+        len = ld->z * ld->z;
+        len += ld->x * ld->x;
+        len += ld->y * ld->y;
+        float inv = 1.0f / sqrtf(len);
         ld->x = inv * ld->x;
         ld->y = inv * ld->y;
         ld->z = inv * ld->z;
@@ -205,11 +206,12 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     }
     if (shader->params[PCSEM_LIGHT_COLOR0].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_COLOR].param.reg >= 0) {
         g = item->unknown_34;
-        col.x = g->light_col[0].col.r;
-        col.y = g->light_col[0].col.g;
-        col.z = g->light_col[0].col.b;
+        lc = &g->light_col[0];
+        col.x = lc->col.r;
+        col.y = lc->col.g;
+        col.z = lc->col.b;
         if (shader->params[PCSEM_LIGHT_COLOR0].param.reg >= 0) {
-            NuShaderManagerSetfv(PCSEM_LIGHT_COLOR0, (float *)&g->light_col[0]);
+            NuShaderManagerSetfv(PCSEM_LIGHT_COLOR0, (float *)lc);
         }
     }
     if (shader->params[PCSEM_LIGHT_COLOR1].param.reg >= 0 || shader->params[PCSEM_AVERAGE_LIGHT_COLOR].param.reg >= 0) {
@@ -274,12 +276,11 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     }
     if (shmtl->shader_flags & 0xc000) {
         prim = item->unknown_20->prim;
-        for (i = 0; i < prim->nbones; i++) {
+        for (i = 0; i < prim->nbones; i++, prim = item->unknown_20->prim) {
             if (shader->params[PCSEM_SKIN_MATRIX_0 + i].param.reg >= 0) {
                 NuShaderObjectSetfv(shader, PCSEM_SKIN_MATRIX_0 + i,
                                     (char *)item->unknown_1c + prim->bones[i] * 0x40);
             }
-            prim = item->unknown_20->prim;
         }
     }
     campos[3] = 1.0f;
