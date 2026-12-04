@@ -3292,6 +3292,31 @@ exact; `tools/permute.py` automates some of them.
   - **Read the constant pool.** The PC build changed scatter constants from the PS2's (`1.25`,
     `0.25`, `1.2`, `1.7625`, and an angle scale of `-16384` for the PS2's `10430.378`). `fmul
     [addr]` operands that differ in the diff are worth reading as floats.
+  - **A far-away struct copy can set the register rotation for the rest of a function.**
+    In `Action_RoodakaMove` an eax/ecx/edx rotation that ran through the whole tail came from
+    `pm = &ai->movep; pm->x = ..; pm->y = ..; pm->z = ..`. The original's `add edx,0xf0`,
+    then `[edx]`, `[edx+4]`, `[edx+8]` with the loads interleaved, is `ai->movep = *(NUVEC
+    *)&v`. That one copy took the function from 84.9% to 96.7%. A lead that only perturbs the
+    rotation (a ternary scored 90.6% and added a null check) points at an earlier cause.
+  - **No pointer local the PS2 lacks.** In `EffectsEdDrawTimeline` the original's `esi` was the
+    compiler's common subexpression for `editing_vfx->key[editing_key]`. The PS2's locals have
+    no `key`. Writing the expression out at every use, with no `key` local, took the blind diff
+    from 26 lines to 1 and the score from 69.6% to 98.0%. Check the PS2 locals before adding a
+    pointer local.
+  - **Switch case order is code layout.** Put the cases in the original's code order; the jump
+    table gives it (`EffectsEdDrawTimeline`: 0,1,4,5,2,3,6,7; blind diff 90 to 53). Check that
+    no case falls through before moving one.
+  - **An unrolled 16-dword copy is 16 `int` assignments through pointers;** a struct assignment
+    gives `rep movsd`.
+  - **A shared call argument assigned per arm** (`col = ..` in each arm, then one call) fixed a
+    register choice that per-arm calls didn't.
+  - **An unused local can change the code.** Dropping `EffectsEdDrawTimeline`'s now unused
+    `VFX_KEY *key;` lowered it from 99.86% to 99.72%; it is kept with a comment.
+  - **The raw score can fall while structure improves:** 79.4% to about 70% while the blind
+    diff went from 90 to 26, because a size gap moves every jump. Judge by the blind diff until
+    the end.
+  - **MSVC canonicalises operand order** in `c + len + 1` and in `1/t` forms; rewrites of one
+    expression compile identically, so don't spend variants on them.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
