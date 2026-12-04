@@ -4702,7 +4702,6 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     if (VortexJumping != 0) {
         return;
     }
-    MoveSpeed = MoveIn * MainWalkSpeed;
     if (StrafeOn != 0) {
         f = MouseStrafeScale * GPad->MouseX;
     } else {
@@ -4713,6 +4712,7 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     if (MaxTurn < 1.0f) {
         MaxTurn = 1.0f;
     }
+    MoveSpeed = MoveIn * MainWalkSpeed;
     if (PcInput_PortIsKeyboard(0) != 0) {
         GPad->FreeLookY = MouseLookYScale * GPad->MouseY + GPad->FreeLookY;
         if (ZoomState == 2) {
@@ -4754,9 +4754,9 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
             ErroredInputTimer = 0.0f;
         }
         ProcessTimer(ErroredInputTimer);
-        SideStepSpeed = f * SideStepSpeed;
         Turn = Turn * f;
         MoveSpeed = f * MoveSpeed;
+        SideStepSpeed = f * SideStepSpeed;
     }
     if (((InsideContext != 0 && DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 1) ||
          TheDownloadManager->Toy.Anim_State == 0x28) &&
@@ -4778,7 +4778,7 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
             }
             Turn = FreeLookTurnScale * FreeLookScale * f;
         } else if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
-            Turn = (1.0f - ZoomLevel) * Turn + FreeLookScale * GPad->FreeLookX * FreeLookTurnScale;
+            Turn = FreeLookScale * GPad->FreeLookX * FreeLookTurnScale + (1.0f - ZoomLevel) * Turn;
         } else {
             Turn = FreeLookScale * GPad->FreeLookX * FreeLookTurnScale + Turn;
         }
@@ -5012,20 +5012,21 @@ Anim:
                 }
             }
         } else {
-            if (StrafeOn != 0 || (f = NuFabs(Turn)) <= prev || (DAT_00652cbc->Flags2 & 0x8000000) != 0 || ScopeOn != 0) {
+            if (StrafeOn == 0 && (f = NuFabs(Turn)) > prev && (DAT_00652cbc->Flags2 & 0x8000000) == 0 && ScopeOn == 0) {
+                f = NuFabs(Turn);
+                if (f >= TurnWalkLimit) {
+                    MoveState = 3;
+                    TheDownloadManager->Toy.toyAnmBeginRun(3);
+                } else {
+                    MoveState = 1;
+                    TheDownloadManager->Toy.toyAnmBeginRun(MoveState);
+                }
+            } else {
                 MoveState = 0;
                 if (TheDownloadManager->Toy.Anim_State != 0x16 && TheDownloadManager->Toy.Anim_State != 0x15) {
                     TheDownloadManager->Toy.toyAnmBeginIdle();
                 }
                 goto Fixups;
-            }
-            f = NuFabs(Turn);
-            if (f < TurnWalkLimit) {
-                MoveState = 1;
-                TheDownloadManager->Toy.toyAnmBeginRun(MoveState);
-            } else {
-                MoveState = 3;
-                TheDownloadManager->Toy.toyAnmBeginRun(3);
             }
         }
     }
