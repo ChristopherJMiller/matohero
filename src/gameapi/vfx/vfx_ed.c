@@ -1369,6 +1369,7 @@ void EffectsEdDrawTimeline(void) {
     int rand;
     char cut[256];
     _VUMTX mtx;
+    VFX_KEY *key; /* unused, but it changes the code: 99.86% with it, 99.72% without */
     int HBX;
     float timeline_pos;
 
