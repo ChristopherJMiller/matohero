@@ -3622,6 +3622,30 @@ exact; `tools/permute.py` automates some of them.
       predecessors, not a shared source block.
     - An `int on` flag with `if (on) {ON} else {OFF}` over the chain hoisted a mask and moved the
       chain: a trap here.
+  - **A static function's register parameters follow its own reference counts** (aisys.c's
+    `CalculateRightIntersection`, read from the `/FAs` header lines such as `; _node1$ = ebx`):
+    - eax and edx go to parameters used only before the first call;
+    - the third, ebx, goes to the parameter with the most distinct references after CSE, ties to the
+      earlier one;
+    - unused locals and overwritten dead stores are dropped before the count; a store to an
+      address-taken local survives and counts;
+    - the caller follows: fixing the callee's choice took `CalculateIntersection` from 46.7% to 70.4%
+      with no change to it.
+    A reference added only to steer the count is not the original's source. It stays a commented
+    interim form, with the real one logged as a lead.
+  - **Tail merging of two arms' last store:** where the original jumps from one arm into the other's
+    final store, end both arms with the same statement (`CalculateIntersection`'s `ang3to2`).
+  - **A pointer stepped beside an index: write it at its use** (`Mask = &Masks[Sel]`). MSVC
+    strength-reduces it with one hoisted `Count*12` shared by the wrap-around add and subtract, as
+    the original does. An explicit `Mask += Count` and `Mask -= Count` costs an `imul`
+    (`CShopRoom::Render` 27.5% to 56.8%).
+  - **PS2 locals that look redundant are real variables:** `selection` beside `Sel`
+    (`Sel = selection - 3`, the original's `lea ebx,[eax-3]`) moved the callee-saved registers and
+    added 18 points.
+  - **`a >= b` gives `cmp a,b; jl`, `b <= a` gives `cmp b,a; jg`:** compare operand order is free
+    for integers and scores.
+  - **An `= 0` at the declaration of a local whose zero the compiler hoists changes which variable
+    gets ebx** (`Action_SetHealth`). permute.py scores `volatile` bodies wrongly: confirm with a build.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;

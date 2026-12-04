@@ -162,11 +162,20 @@ portable platform layer for Linux.
     `Camera::CalcPlayerCamera`, `FullReflect`, `NuRndrSetSpecularLight`,
     `NuVecMtxTransformArrayPC`, `GetManifoldBoxBox`, `DynoScene::SolveConstraints`, and the
     call sites of the inline `Dot`.
+- Round 4: `AIPathCnxControlSysUpdate` 46.2% to exact (all block layout) and `CalculateIntersection`
+  46.7% to exact; `CalculateRightIntersection` 51.1% to 89.7%, `CShopRoom::Render` 27.5% to 56.8%,
+  `Action_SetHealth` 47.4% to 52.0% (register allocation left). None changed behaviour.
 - Running: fgroup v2 (Fable: every sum judged, unpaired ones through an operand correspondence,
   the whole function rather than the diff window, batch mode), then a second sweep from its list;
-  `CalculateRightIntersection` and `CalculateIntersection` (aisys.c), `Action_SetHealth`.
+  `AddTerrSegmentsFromSpline`; `FindBestSplineKVal3d` and `GenSplineGetDirMtx` (support.cpp);
+  `FindNearestRTL`, `rtlApplySetScaleLoop` and `rtlApplyModifiers` (rtl.c, two sum leads);
+  `AIScriptCheckReferenceScripts` and `Action_Idle` (aiscript.c).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
+  `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
+  commented dead store `t = cnx3to2->xzdist;`. The PS2 build reads cnx3to2 once and node1 three times,
+  as ours does, so the original's real form is still to be found; `CalculateIntersection`'s exact
+  match depends on that convention.
 - Material for the next pass is in `build/scratch`:
   - `player.ProcessMove.dup.cpp`: the original's shape, slot numbering left;
   - `WeaponManager.ProcessBullets.negz.cpp` and `notes.ProcessBullets.md`: the original's frame,
