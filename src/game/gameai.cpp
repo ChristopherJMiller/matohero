@@ -1347,7 +1347,7 @@ void GlobalCharacterRender(NUVEC *p, short roty, int id, int highlight, EDCREATU
         id = ((GameAI *)DAT_0064dc80)->RemapCreatureId(id);
     }
     if (id >= 0 && (cdata = CData.m_CData[id]) != NULL && cdata->CharDef != NULL && (obj = cdata->CharDef->obj) != NULL &&
-        (count = MakeLayerList(obj, layertab, 0xffffffff >> (0x20 - obj->num_layers))) > 0) {
+        (count = MakeLayerList(obj, layertab, layerbits = 0xffffffff >> (0x20 - obj->num_layers))) > 0) {
         roty = (short)NuAngAdd(roty, 0x8000);
         NuMtxSetTranslation(&m, p);
         NuMtxPreRotateY(&m, roty);
@@ -1356,9 +1356,9 @@ void GlobalCharacterRender(NUVEC *p, short roty, int id, int highlight, EDCREATU
     }
     if (edcreat != NULL) {
         if ((NuStrICmp(edcreat->scriptname, "BohrokLaunch") == 0 || NuStrICmp(edcreat->scriptname, "VisorakLaunch") == 0) && edcreat->edlocator != NULL) {
-            pos = *(VuVec *)&edcreat->pos;
+            *(NUVEC *)&pos = edcreat->pos;
             p0 = pos;
-            loc = *(VuVec *)&edcreat->edlocator->pos;
+            *(NUVEC *)&loc = edcreat->edlocator->pos;
             s = (loc - pos) * AIFloat_6009fc;
             dt = AILaunchTime / (float)AINumLaunchSteps;
             for (i = 0; i < AINumLaunchSteps; i++) {
