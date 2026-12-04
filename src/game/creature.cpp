@@ -1725,6 +1725,7 @@ void Creature::EvalAnimRoot(NUMTX *mtx, NUVEC *_t0, NUVEC *_t1, NUVEC *loc_off, 
 void Creature::UpdateGlass() {
     int i;
     int on;
+    NUMTL *vm;
 
     if (cdata->GlassFadeTime != 0.0f) {
         on = Opponent != NULL;
@@ -1746,7 +1747,8 @@ void Creature::UpdateGlass() {
                         GlassMtl[i]->diffuse.g = cdata->GlassColG;
                         GlassMtl[i]->diffuse.b = cdata->GlassColB;
                         GlassMtl[i]->desc[(0xcc - 0xb8) / 4] = ((((int)(cdata->GlassColB * 255.0f) | 0xffffff00) << 8 | ((int)(cdata->GlassColG * 255.0f) & 0xff)) << 8) | ((int)(cdata->GlassColR * 255.0f) & 0xff);
-                        NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20)->desc[(0xcc - 0xb8) / 4] = GlassMtl[i]->desc[(0xcc - 0xb8) / 4];
+                        vm = NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20);
+                        vm->desc[(0xcc - 0xb8) / 4] = GlassMtl[i]->desc[(0xcc - 0xb8) / 4];
                         NuMtlUpdate(GlassMtl[i]);
                     }
                     GlassAlpha = 0.0f;
@@ -1761,7 +1763,8 @@ void Creature::UpdateGlass() {
                         }
                         GlassMtl[i]->alpha = GlassAlpha;
                         GlassMtl[i]->power = GlassAlpha * 0.0625f;
-                        NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20)->power = GlassMtl[i]->power;
+                        vm = NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20);
+                        vm->power = GlassMtl[i]->power;
                         NuMtlUpdate(GlassMtl[i]);
                     }
                 }
@@ -1769,20 +1772,21 @@ void Creature::UpdateGlass() {
             return;
         }
         for (i = 0; i < 2; i++) {
-            if (0.0f < GlassAlpha) {
+            if (GlassAlpha > 0.0f) {
                 if (i == 0) {
                     GlassAlpha = GlassAlpha - (float)(1.0f / cdata->GlassFadeTime) * FRAMETIME;
                 }
                 if (GlassMtl[i] != NULL) {
-                    if (GlassAlpha > 0.0f) {
-                        GlassMtl[i]->alpha = GlassAlpha;
-                        GlassMtl[i]->power = GlassAlpha * 0.0625f;
-                        NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20)->power = GlassMtl[i]->power;
-                        NuMtlUpdate(GlassMtl[i]);
-                    } else {
+                    if (GlassAlpha <= 0.0f) {
                         theCreatureManager->ReleaseGlassMtl(GlassMtl[i]);
                         GlassMtl[i] = NULL;
                         GlassAlpha = 0.0f;
+                    } else {
+                        GlassMtl[i]->alpha = GlassAlpha;
+                        GlassMtl[i]->power = GlassAlpha * 0.0625f;
+                        vm = NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20);
+                        vm->power = GlassMtl[i]->power;
+                        NuMtlUpdate(GlassMtl[i]);
                     }
                 }
             }
