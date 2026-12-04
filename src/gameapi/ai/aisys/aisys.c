@@ -1992,11 +1992,11 @@ static int CalculateRightIntersection(APIOBJECT *apiobj, AIPATHCNX *cnx1to2, AIP
         r3 = 0.0f;
     }
     start1to2.x = r1;
-    start1to2.z = 0.0f;
-    start1to2.y = 0.0f;
-    end1to2.z = cnx1to2->xzdist;
-    end1to2.y = 0.0f;
     end1to2.x = r1;
+    start1to2.y = 0.0f;
+    start1to2.z = 0.0f;
+    end1to2.y = 0.0f;
+    end1to2.z = cnx1to2->xzdist;
     tempang = NuAngAdd(ang1to2, NuASin((r2 - r1) / cnx1to2->xzdist));
     NuVecRotateY(&start1to2, &start1to2, tempang);
     NuVecRotateY(&end1to2, &end1to2, tempang);
@@ -2007,6 +2007,9 @@ static int CalculateRightIntersection(APIOBJECT *apiobj, AIPATHCNX *cnx1to2, AIP
     start3to2.z = 0.0f;
     end3to2.x = -r3;
     end3to2.y = 0.0f;
+    /* a dead store of t: the extra reference to cnx3to2 is what makes MSVC take cnx3to2 (not
+     * node1) as the third register parameter, as the original does */
+    t = cnx3to2->xzdist;
     end3to2.z = cnx3to2->xzdist;
     tempang = NuAngSub(ang3to2, NuASin((r2 - r3) / cnx3to2->xzdist));
     NuVecRotateY(&start3to2, &start3to2, tempang);
@@ -2037,7 +2040,7 @@ static int CalculateIntersection(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, 
     NUANG ang3to2;
     AIPATH *path;
 
-    if (ai->icnx_from == cnx1to2 && cnx3to2 == ai->icnx_to) {
+    if (cnx1to2 == ai->icnx_from && cnx3to2 == ai->icnx_to) {
         return ai->intersection_left_valid | ai->intersection_right_valid;
     }
     path = ai->pathinfo.path;
@@ -2057,18 +2060,18 @@ static int CalculateIntersection(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, 
         node3 = &path->nodes[cnx3to2->ix[0]];
         ang1to2 = NuAngAdd(cnx1to2->roty, 0x8000);
         ang3to2 = cnx3to2->roty;
-    } else if (cnx3to2->ix[0] == cnx1to2->ix[1]) {
-        ang1to2 = cnx1to2->roty;
-        node3 = &path->nodes[cnx3to2->ix[1]];
+    } else if (cnx1to2->ix[1] == cnx3to2->ix[0]) {
         node1 = &path->nodes[cnx1to2->ix[0]];
         node2 = &path->nodes[cnx1to2->ix[1]];
+        node3 = &path->nodes[cnx3to2->ix[1]];
+        ang1to2 = cnx1to2->roty;
         ang3to2 = NuAngAdd(cnx3to2->roty, 0x8000);
     } else if (cnx1to2->ix[1] == cnx3to2->ix[1]) {
-        ang3to2 = cnx3to2->roty;
-        ang1to2 = cnx1to2->roty;
         node1 = &path->nodes[cnx1to2->ix[0]];
         node2 = &path->nodes[cnx1to2->ix[1]];
         node3 = &path->nodes[cnx3to2->ix[0]];
+        ang1to2 = cnx1to2->roty;
+        ang3to2 = cnx3to2->roty;
     } else {
         return 0;
     }
