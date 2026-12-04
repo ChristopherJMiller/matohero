@@ -64,6 +64,18 @@ exact; `tools/permute.py` automates some of them.
       note is the old tool's guess, not a verdict.
     - `tools/fgroup.py --batch ADDRS.txt [--detail OUT.txt]` judges many functions on one reccmp
       load, one summary line each; `tools/fgroup.py --selftest` runs its tests.
+    - **`tools/nanarm.py 0xADDR [...]` checks the NaN arm of every float compare the same way.**
+      It runs on fgroup's load and operand pairing. For each `fcom*`/`ftst` it finds the
+      `fnstsw ax; test ah, K; jcc` that consumes it (also `and ah`/`cmp ah`, `sahf`, a consumer
+      several instructions later) and works out which of less, equal, greater take the same way
+      as NaN. That set does not depend on the block layout, so it is compared between the two
+      builds; a compare with its operands reversed has less and greater exchanged first.
+      `DIFFERENT NaN only` is a `<` against a `!(>=)`: write the form the original's jump shows.
+      `DIFFERENT test differs` means equal changes arm too (`<` against `<=`). `SAME?` and
+      `DIFFERENT?` are weak pairs (operands matched only with registers and stack offsets
+      blanked): check them by hand. `twice`, `setcc` and `stored` consumers are listed, not
+      judged. `--batch ADDRS.txt --ranked OUT.txt` gives one line per function and the
+      functions with DIFFERENT compares, most first; `--selftest` runs its tests.
   - **The variant search's `bracket-sum` gains (2026-11-29) came from instruction
     scheduling.** The score rose 0.5 to 7 points in each case.
     - In `MtxMul4` and `ProcessLocatorLOS`, the old build already had the original's

@@ -36,8 +36,9 @@ Every sum with at least --min-ops add/sub nodes gets a verdict, by the first rul
 Operand names. Each side's integer code is evaluated symbolically, forward, taking the first
 iteration of a loop and merging at forward joins: a register holds `entry register`, `constant`,
 `argument`, `value stored at address`, `result of the k-th call to F`, or a sum of those. So
-`[ebx+4]` after `lea ebx, [esi+0x20]` is the operand `[esi+0x24]`, and `[eax+4]` under two
-different eax is two operands. esp is followed through pushes, pops, `sub/add esp` and
+`[ebx+4]` after `lea ebx, [esi+0x20]` is the operand `[esi+0x24]`, `[edx+ecx]` after
+`sub edx, ecx` is the operand `[edx]` of before, and `[eax+4]` under two different eax is two
+operands. esp is followed through pushes, pops, `sub/add esp` and
 callee-popped arguments (the callee's `ret N`, read from the binary; a call whose callee is
 unknown is solved from the jumps and returns around it), so a stack operand is a frame slot.
 
@@ -81,7 +82,7 @@ Limits:
   - an operand's name is where it is read from, not when: a member read before a store to it on one
     side and after it on the other is the same operand here;
   - a compare with its two sides exchanged (`a cmp b` against `b cmp a`) is DIFFERENT, though no
-    sum is regrouped;
+    sum is regrouped (tools/nanarm.py judges compares: where NaN goes at the branch that follows);
   - sums with the same operands are paired in order (first the pair whose stores reccmp aligned),
     so a function with an extra copy of a sum can pair the wrong two."""
 import argparse
@@ -310,7 +311,28 @@ class Names:
         ids = []
         for s in (a[0], b[0]):
             ids += self.tab[s][1] if self.tab[s][0] == "add" else (s,)
+        for s in list(ids):  # x + (-x): `sub edx, edi` ... `[edx + edi]`
+            t = self.tab[s]
+            if t[0] == "neg" and s in ids and t[1][0] in ids:
+                ids.remove(s)
+                ids.remove(t[1][0])
+        if len(ids) < 2:
+            return (ids[0] if ids else None, a[1] + b[1])
         return (self(("add", tuple(sorted(ids)))), a[1] + b[1])
+
+    def neg(self, v):
+        """-v, as a value vsum can cancel against v."""
+        if v[0] is None:
+            return (None, -v[1])
+        t = self.tab[v[0]]
+        if t[0] == "neg":
+            return (t[1][0], -v[1])
+        if t[0] == "add":
+            out = (None, -v[1])
+            for x in t[1]:
+                out = self.vsum(out, self.neg((x, 0)))
+            return out
+        return (self(("neg", (v[0], 0))), -v[1])
 
     @staticmethod
     def order(v):
@@ -750,9 +772,12 @@ class Side:
             self.forget(self.addr(parse_mem(ops[0]), i))
             if mn == "fistp":
                 self.pop()
-        elif re.fullmatch(r"f(u?com|icom)(p{0,2})", mn):
+        elif mn == "ftst":  # st0 against zero (tools/nanarm.py reads the branch that follows)
             a, sa = self.get(0)
-            b, sb = self.fvalue(ops[0], i) if ops else self.get(1)
+            self.record("cmp", "cmp", ("cmp", a, Leaf("0.0", (N(("k", "0.0")), 0), None, i)), src, i, sa)
+        elif re.fullmatch(r"f(u?comi?|icom)(p{0,2})", mn):
+            a, sa = self.get(0)
+            b, sb = self.fvalue(ops[-1], i) if ops else self.get(1)  # `fcomi st, st(1)`: the last operand
             for _ in range(len(mn) - len(mn.rstrip("p"))):
                 self.pop()
             if mn.startswith("fi"):
@@ -936,7 +961,7 @@ class Side:
             if b[0] is None:
                 self.setreg(o0, (a[0], a[1] + (b[1] if mn == "add" else -b[1])), i)
             else:
-                self.setreg(o0, N.vsum(a, b) if mn == "add" else (N(("sub", a, b)), 0), i)
+                self.setreg(o0, N.vsum(a, b if mn == "add" else N.neg(b)), i)
         elif mn in ("inc", "dec") and o0 in REGS:
             self.setreg(o0, (self.reg[o0][0], self.reg[o0][1] + (1 if mn == "inc" else -1)), i)
         elif mn == "xchg" and o0 in REGS and o1 in REGS:
@@ -1160,17 +1185,19 @@ def textkey(x):
     return "[%s%+#x]" % x.fa if getattr(x, "fa", None) else str(x)
 
 
-def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2):
+def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2, keep=None):
     """orig, ours: [(address, text, source line)]; codes: difflib opcodes between the two texts
-    (computed when None). Returns the result dict that analyze() documents."""
+    (computed when None). Returns the result dict that analyze() documents. keep: which records to
+    pair, in place of the --min-ops rule (tools/nanarm.py pairs the compares, whatever their size)."""
+    keep = keep or (lambda r: count_ops(r.tree) >= min_ops)
     N = Names()
     so, sn = Side("o", orig, pops_o, N), Side("n", ours, pops_n, N)
     if codes is None:
         codes = difflib.SequenceMatcher(None, [x[1] for x in orig], [x[1] for x in ours], autojunk=False).get_opcodes()
     eq, rep = align(codes, so, sn)
     mp = Mapping(so, sn, eq, rep)
-    ro = [r for r in so.recs if count_ops(r.tree) >= min_ops]
-    rn = [r for r in sn.recs if count_ops(r.tree) >= min_ops]
+    ro = [r for r in so.recs if keep(r)]
+    rn = [r for r in sn.recs if keep(r)]
     pairs, used = [], set()
 
     def take(a, b, same, how):
@@ -1220,7 +1247,7 @@ def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2):
                 j = eq.get(a.idx, rep.get(a.idx))
                 hit = next((x for x in lb if x[0].idx == j), None)
                 if hit:
-                    lb.remove(hit)
+                    del lb[next(n for n, x in enumerate(lb) if x is hit)]  # not remove(): equal records compare equal
                     take(a, hit[0], ca == hit[1], how(a, hit[0]))
                 else:
                     rest.append((a, ca))
@@ -1247,7 +1274,7 @@ def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2):
             a.why += "; by shape alone (stack operands relative to the sum's lowest) it is %s ours at %s" % (
                 "the SAME as" if ca == shape(b)[1] else "DIFFERENT from", "line %d" % b.idx if b.addr is None else "%#x" % b.addr)
     return dict(pairs=pairs, unpaired_orig=ua, unpaired_ours=ub, bad_orig=so.bad, bad_ours=sn.bad,
-                total=(len(ro), len(rn)), sides=(so, sn), mapping=mp)
+                total=(len(ro), len(rn)), sides=(so, sn), mapping=mp, align=(eq, rep))
 
 
 # ---------------------------------------------------------------- loading through reccmp
@@ -1392,7 +1419,7 @@ def load(addrs, cache, fresh=False):
 SRC = re.compile(r"\s*\t\((\S+?:\d+)(?:, pinned)?\)\s*$")
 
 
-def judge_stream(s, min_ops=2):
+def judge_stream(s, min_ops=2, keep=None):
     orig = [(int(a, 16) if a else None, t, None) for a, t in s["orig"]]
     ours = []
     for a, t in s["ours"]:
@@ -1403,7 +1430,7 @@ def judge_stream(s, min_ops=2):
         if tag == "equal":
             for k in range(i2 - i1):
                 orig[i1 + k] = orig[i1 + k][:2] + (ours[j1 + k][2],)
-    r = judge(orig, ours, codes, s["pops_o"], s["pops_n"], min_ops)
+    r = judge(orig, ours, codes, s["pops_o"], s["pops_n"], min_ops, keep)
     r["name"] = s["name"]
     return r
 
