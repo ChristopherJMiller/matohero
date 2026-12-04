@@ -80,6 +80,19 @@ portable platform layer for Linux.
   - gaps in the tool: a jump table in 23, an SSE `movaps` copy in 10, call-argument windows
     in 12. These are being added by a Fable worker (`worker/tool-dfx`), and a Fable audit is
     due before any of them count.
+- Long-haul passes on 96-99% functions yield little: `Help::ProcessHints` no change (one
+  edi/ebp colouring choice that every variant flips), `AISysGetPathPos` no change (operand order
+  of a lerp at two of four inline sites, and the direction a shared tail is cross-jumped),
+  `SetOverrides` 99.83% to 99.91% (one prologue load left). Notes in
+  `build/scratch/notes.{ProcessHints,AISysGetPathPos,SetOverrides}.md`.
+- **Next tool lever after `worker/tool-dfx` and its audit: equivalence modulo tail merging.**
+  dfequiv pairs blocks by index, so any difference in cross-jumping or tail duplication is a
+  "control-flow shape" or "block count" failure: 76 of the 329 functions, 88 KB, the largest
+  bucket. A bisimulation search pairs (original block, our block) states on the fly, so one
+  block may pair with several partners. It starts at the two entries, runs each side to its
+  next branch, requires the same condition, and pairs the successors with their register and
+  slot maps. That would handle a shared tail merged one way in the original and another way in
+  ours (`AISysGetPathPos`'s site 4).
 - Next long-haul targets: the 95%+ functions of 1.2 KB or more. There are 31 (about 70 KB).
   Each was tried once or twice in short slots, and the ones the tool can't prove need exact
   source. Candidates:
