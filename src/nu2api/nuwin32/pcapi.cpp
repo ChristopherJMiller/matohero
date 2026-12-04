@@ -2792,6 +2792,13 @@ extern "C" int NuPadGetMaxDevicesPS(void) {
     return 12;
 }
 
+/* The `return 0` the linker folded the memory-card layer and the pad deadzone query into
+ * (src/nu2api/nucore/folded.h): it lies among this file's functions, built with /Od. */
+// FUNCTION: BIONICLE 0x57a600
+extern "C" int NuPCZeroFolded() {
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x57a610
 extern "C" void PcInput_SetKeyboardUiOverride(int value) {
     PC_INPUT_RUNTIME *state;
