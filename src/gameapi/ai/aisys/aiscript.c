@@ -1743,11 +1743,10 @@ ACT(Idle) {
                 i++;
             } while (i < nparams);
             if (frames != 0) {
-                if (frames >= 0) {
-                    processor->action_data1 = (unsigned char)(frames > 0xff ? 0xff : frames);
-                    return 0;
+                if (frames < 0) {
+                    return processor->action_data1 = 0;
                 }
-                processor->action_data1 = 0;
+                processor->action_data1 = (unsigned char)(frames > 0xff ? 0xff : frames);
                 return 0;
             }
         }
