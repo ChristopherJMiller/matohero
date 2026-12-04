@@ -15,12 +15,14 @@
 #include "edtools/edui.h"
 #include <stdio.h>
 #include "nufloat.h"
+#include "nurndr.h"
+#include "nuqfnt.h"
 #include "nuvec.h"
 #include <string.h>
 
 /* The part (moving 3D object) effects editor (gameapi/effects/objects/edpart.c on the PS2;
  * names are the PS2's). The editor's menus, page loading and saving, cursor input and
- * registration; the cursor's drawing (0x504ff0) is still a stub. */
+ * registration, and the cursor's drawing. */
 
 /* The editor's state (PS2 names where known; the emitters are part_emits, which the editor
  * runs over 512 entries, as its debris-editor ancestor did). */
@@ -51,6 +53,15 @@ int edpart_emitroty;
 
 // GLOBAL: BIONICLE 0x6c808c
 int edpart_emitrotx;
+
+// GLOBAL: BIONICLE 0x6c7fdc
+int edpart_num_orphans;
+
+// GLOBAL: BIONICLE 0x6c7ff0
+int edpart_readout;
+
+// GLOBAL: BIONICLE 0x6c80a4
+int edpart_copyrotz;
 
 // GLOBAL: BIONICLE 0x6c80a8
 int edpart_copyroty;
@@ -484,6 +495,392 @@ void edpartMultipleCopyPaste(void) {
             }
         }
     }
+}
+
+/* Draws the cursor (axes, arrows, the emitter's direction or the copy cube) and the info box. */
+// FUNCTION: BIONICLE 0x504ff0
+void edpartDrawCursor(void) {
+    NUVTX_TC1 p[2];
+    NUVEC orient;
+    int cursor_rotz;
+    int cursor_roty;
+
+    if (edpart_copy_mode != 0) {
+        cursor_rotz = edpart_copyrotz;
+        cursor_roty = edpart_copyroty;
+    } else {
+        cursor_rotz = edpart_rotz;
+        cursor_roty = edpart_roty;
+    }
+    orient.x = 0.5f;
+    orient.y = 0.0f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x - orient.x;
+    p[0].pnt.y = edpart_cam_pos.y - orient.y;
+    p[0].pnt.z = edpart_cam_pos.z - orient.z;
+    p[0].diffuse = -1;
+    p[1].pnt.x = edpart_cam_pos.x;
+    p[1].pnt.y = edpart_cam_pos.y;
+    p[1].pnt.z = edpart_cam_pos.z;
+    p[1].diffuse = -1;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    p[0].pnt.x = edpart_cam_pos.x;
+    p[0].pnt.y = edpart_cam_pos.y;
+    p[0].pnt.z = edpart_cam_pos.z;
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.0f;
+    orient.y = 0.5f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x - orient.x;
+    p[0].pnt.y = edpart_cam_pos.y - orient.y;
+    p[0].pnt.z = edpart_cam_pos.z - orient.z;
+    p[0].diffuse = -1;
+    p[1].pnt.x = edpart_cam_pos.x;
+    p[1].pnt.y = edpart_cam_pos.y;
+    p[1].pnt.z = edpart_cam_pos.z;
+    p[1].diffuse = -1;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    p[0].pnt.x = edpart_cam_pos.x;
+    p[0].pnt.y = edpart_cam_pos.y;
+    p[0].pnt.z = edpart_cam_pos.z;
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.0f;
+    orient.y = 0.0f;
+    orient.z = 0.5f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x - orient.x;
+    p[0].pnt.y = edpart_cam_pos.y - orient.y;
+    p[0].pnt.z = edpart_cam_pos.z - orient.z;
+    p[0].diffuse = -1;
+    p[1].pnt.x = edpart_cam_pos.x;
+    p[1].pnt.y = edpart_cam_pos.y;
+    p[1].pnt.z = edpart_cam_pos.z;
+    p[1].diffuse = -1;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    p[0].pnt.x = edpart_cam_pos.x;
+    p[0].pnt.y = edpart_cam_pos.y;
+    p[0].pnt.z = edpart_cam_pos.z;
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.55f;
+    orient.y = 0.05f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x + orient.x;
+    p[0].pnt.y = edpart_cam_pos.y + orient.y;
+    p[0].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    orient.x = 0.6f;
+    orient.y = -0.05f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.6f;
+    orient.y = 0.05f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x + orient.x;
+    p[0].pnt.y = edpart_cam_pos.y + orient.y;
+    p[0].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    orient.x = 0.55f;
+    orient.y = -0.05f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.0f;
+    orient.y = 0.65f;
+    orient.z = -0.025f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x + orient.x;
+    p[0].pnt.y = edpart_cam_pos.y + orient.y;
+    p[0].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    orient.x = 0.0f;
+    orient.y = 0.6f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.0f;
+    orient.y = 0.65f;
+    orient.z = 0.025f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x + orient.x;
+    p[0].pnt.y = edpart_cam_pos.y + orient.y;
+    p[0].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    orient.x = 0.0f;
+    orient.y = 0.6f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.0f;
+    orient.y = 0.6f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x + orient.x;
+    p[0].pnt.y = edpart_cam_pos.y + orient.y;
+    p[0].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    orient.x = 0.0f;
+    orient.y = 0.55f;
+    orient.z = 0.0f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.0f;
+    orient.y = 0.05f;
+    orient.z = 0.55f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x + orient.x;
+    p[0].pnt.y = edpart_cam_pos.y + orient.y;
+    p[0].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    orient.x = 0.0f;
+    orient.y = 0.05f;
+    orient.z = 0.6f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.0f;
+    orient.y = 0.05f;
+    orient.z = 0.6f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x + orient.x;
+    p[0].pnt.y = edpart_cam_pos.y + orient.y;
+    p[0].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    orient.x = 0.0f;
+    orient.y = -0.05f;
+    orient.z = 0.55f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    orient.x = 0.0f;
+    orient.y = -0.05f;
+    orient.z = 0.55f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[0].pnt.x = edpart_cam_pos.x + orient.x;
+    p[0].pnt.y = edpart_cam_pos.y + orient.y;
+    p[0].pnt.z = edpart_cam_pos.z + orient.z;
+    p[0].diffuse = 0xff00ff00;
+    orient.x = 0.0f;
+    orient.y = -0.05f;
+    orient.z = 0.6f;
+    NuVecRotateZ(&orient, &orient, cursor_rotz);
+    NuVecRotateY(&orient, &orient, cursor_roty);
+    p[1].pnt.x = edpart_cam_pos.x + orient.x;
+    p[1].pnt.y = edpart_cam_pos.y + orient.y;
+    p[1].pnt.z = edpart_cam_pos.z + orient.z;
+    p[1].diffuse = 0xff00ff00;
+    NuRndrLine3d(p, edpart_mtl, NULL);
+    if (edpart_copy_mode != 0) {
+        edbitsDrawCube(edpart_cam_pos.x, edpart_cam_pos.y, edpart_cam_pos.z, edpart_copy_size, edpart_copy_size,
+                       edpart_copy_size, 0, 0, 0, 0, 0, -1, edpart_mtl);
+    } else {
+        orient.x = 0.0f;
+        orient.y = 0.375f;
+        orient.z = 0.0f;
+        NuVecRotateZ(&orient, &orient, edpart_emitrotz);
+        NuVecRotateY(&orient, &orient, edpart_emitroty);
+        NuVecRotateX(&orient, &orient, edpart_emitrotx);
+        NuVecRotateZ(&orient, &orient, cursor_rotz);
+        NuVecRotateY(&orient, &orient, cursor_roty);
+        p[0].pnt.x = edpart_cam_pos.x;
+        p[0].pnt.y = edpart_cam_pos.y;
+        p[0].pnt.z = edpart_cam_pos.z;
+        p[1].pnt.x = edpart_cam_pos.x + orient.x;
+        p[1].pnt.y = edpart_cam_pos.y + orient.y;
+        p[1].pnt.z = edpart_cam_pos.z + orient.z;
+        p[0].diffuse = 0xff0000ff;
+        p[1].diffuse = 0xff0000ff;
+        NuRndrLine3d(p, edpart_mtl, NULL);
+        orient.x = 0.0f;
+        orient.y = 0.375f;
+        orient.z = 0.125f;
+        NuVecRotateZ(&orient, &orient, edpart_emitrotz);
+        NuVecRotateY(&orient, &orient, edpart_emitroty);
+        NuVecRotateX(&orient, &orient, edpart_emitrotx);
+        NuVecRotateZ(&orient, &orient, cursor_rotz);
+        NuVecRotateY(&orient, &orient, cursor_roty);
+        p[0].pnt.x = edpart_cam_pos.x + orient.x;
+        p[0].pnt.y = edpart_cam_pos.y + orient.y;
+        p[0].pnt.z = edpart_cam_pos.z + orient.z;
+        p[0].diffuse = 0xff0000ff;
+        NuRndrLine3d(p, edpart_mtl, NULL);
+        if (edpart_dpad_mode == 3) {
+            orient.x = 0.0f;
+            orient.y = 0.25f;
+            orient.z = 0.0f;
+            NuVecRotateZ(&orient, &orient, edpart_refrotz);
+            NuVecRotateY(&orient, &orient, edpart_refroty);
+            NuVecRotateZ(&orient, &orient, cursor_rotz);
+            NuVecRotateY(&orient, &orient, cursor_roty);
+            p[0].pnt.x = edpart_cam_pos.x;
+            p[0].pnt.y = edpart_cam_pos.y;
+            p[0].pnt.z = edpart_cam_pos.z;
+            p[1].pnt.x = edpart_cam_pos.x + orient.x;
+            p[1].pnt.y = edpart_cam_pos.y + orient.y;
+            p[1].pnt.z = edpart_cam_pos.z + orient.z;
+            p[0].diffuse = 0xffff0000;
+            p[1].diffuse = 0xffff0000;
+            NuRndrLine3d(p, edpart_mtl, NULL);
+            if (edpart_curr != -1) {
+                orient.x = 0.0f;
+                orient.y = part_emits[edpart_curr].refoff;
+                orient.z = 0.0f;
+                NuVecRotateZ(&orient, &orient, edpart_refrotz);
+                NuVecRotateY(&orient, &orient, edpart_refroty);
+                NuVecRotateZ(&orient, &orient, cursor_rotz);
+                NuVecRotateY(&orient, &orient, cursor_roty);
+                edbitsDrawCube(edpart_cam_pos.x + orient.x, edpart_cam_pos.y + orient.y, edpart_cam_pos.z + orient.z,
+                               0.25f, 0.0f, 0.25f, edpart_refrotz, edpart_refroty, 0, cursor_rotz, cursor_roty,
+                               0xffff0000, edpart_mtl);
+            }
+        }
+    }
+    NuRndrRect2di(0x1720, 0x9b0, 0xf00, 0x410, 0x80808080, edpart_boxmtl);
+    NuRndrRect2di(0x1710, 0x8f0, 0xf20, 0xc0, 0x80000000, edpart_boxmtl);
+    NuRndrLine2di(0x1710, 0x9b0, 0x1710, 0xdc8, 0x80000000, edpart_boxmtl);
+    NuRndrLine2di(0x2630, 0x9b0, 0x2630, 0xdc8, 0x80000000, edpart_boxmtl);
+    NuRndrLine2di(0x1710, 0xdc8, 0x2630, 0xdc8, 0x80000000, edpart_boxmtl);
+    NuQFntPushPrintMode(2);
+    NuQFntPushCoordinateSystem(1);
+    NuQFntSet(system_qfont);
+    NuQFntSetColour(system_qfont, 0x80808080);
+    NuQFntPrintEx(system_qfont, 0x17c0, 0x988, 0, "Info Box");
+    if (edpart_readout == 0) {
+        if (edpart_num_orphans > 0) {
+            NuQFntSetColour(system_qfont, 0x80202080);
+            // STRING: BIONICLE 0x5dc1cc
+            NuQFntPrintEx(system_qfont, 0x17c0, 0x988, 0, "WARNING: %d Orphans", edpart_num_orphans);
+        } else {
+            NuQFntSetColour(system_qfont, 0x80808080);
+            NuQFntPrintEx(system_qfont, 0x17c0, 0x988, 0, "Info Box");
+        }
+    } else if (edpart_readout == 1) {
+        NuQFntSetColour(system_qfont, 0x80808080);
+        NuQFntPrintEx(system_qfont, 0x17c0, 0x988, 0, "Co-ordinates");
+    }
+    NuQFntSetColour(system_qfont, 0x80000000);
+    if (edpart_readout == 0) {
+        if (edpart_copy_mode == 0) {
+            if (edpart_create_type == -1) {
+                NuQFntPrintEx(system_qfont, 0x17c0, 0xa50, 0, "Current Type: <none>");
+            } else {
+                NuQFntPrintEx(system_qfont, 0x17c0, 0xa50, 0, "Current Type: %s", part_types[edpart_create_type].id);
+            }
+            if (edpart_create_type == -1) {
+                // STRING: BIONICLE 0x5dc178
+                NuQFntPrintEx(system_qfont, 0x17c0, 0xaf0, 0, "Current List: <none>");
+            } else if (edpart_effect_list == 1) {
+                NuQFntPrintEx(system_qfont, 0x17c0, 0xaf0, 0, "Current List: Level");
+            } else if (edpart_effect_list == 0) {
+                NuQFntPrintEx(system_qfont, 0x17c0, 0xaf0, 0, "Current List: General");
+            }
+        }
+        if (edpart_copy_mode != 0) {
+            if (edpart_copy_enclosed > 8) {
+                NuQFntSetColour(system_qfont, 0x80000080);
+            }
+            NuQFntPrintEx(system_qfont, 0x17c0, 0xc30, 0, "Enclosed: %d", edpart_copy_enclosed);
+            NuQFntSetColour(system_qfont, 0x80000000);
+        } else {
+            if (edpart_curr == -1) {
+                NuQFntPrintEx(system_qfont, 0x17c0, 0xc30, 0, "Highlight: <none>");
+            } else {
+                edbitsDrawCube(edpart_cam_pos.x, edpart_cam_pos.y, edpart_cam_pos.z, edpart_nearest_type->varstart.x,
+                               edpart_nearest_type->varstart.y, edpart_nearest_type->varstart.z, edpart_emitrotz,
+                               edpart_emitroty, edpart_emitrotx, cursor_rotz, cursor_roty, 0xff0000ff, edpart_mtl);
+                NuQFntSet(system_qfont);
+                NuQFntSetColour(system_qfont, 0x80000000);
+                NuQFntPrintEx(system_qfont, 0x17c0, 0xc30, 0, "Highlight: %s", edpart_nearest_type);
+                // STRING: BIONICLE 0x5dc104
+                NuQFntPrintEx(system_qfont, 0x1860, 0xcd0, 0, "Instances: %d of %d", edpart_nearest_type->objectcount, 8);
+            }
+        }
+        // STRING: BIONICLE 0x5dc0e8
+        NuQFntPrintEx(system_qfont, 0x17c0, 0xd70, 0, "Types: %d/%d; Emits: %d/%d", part_types_used, MAX_PART_TYPES,
+                      part_emits_used, 0x28);
+        NuQFntPopPrintMode();
+        NuQFntPopCoordinateSystem();
+        return;
+    } else if (edpart_readout == 1) {
+        if (edpart_curr == -1) {
+            NuQFntPrintEx(system_qfont, 0x17c0, 0xa50, 0, "Highlight: <none>");
+            NuQFntPopPrintMode();
+            NuQFntPopCoordinateSystem();
+            return;
+        }
+        NuQFntPrintEx(system_qfont, 0x17c0, 0xa50, 0, "Highlight: %s", edpart_nearest_type);
+        NuQFntPrintEx(system_qfont, 0x17c0, 0xaf0, 0, "XYZ: %0.2f %0.2f %0.2f", edpart_nearest_emit->pos.x,
+                      edpart_nearest_emit->pos.y, edpart_nearest_emit->pos.z);
+        NuQFntPrintEx(system_qfont, 0x17c0, 0xb90, 0, "RotZ: %d", edpart_nearest_emit->rotz);
+        NuQFntPrintEx(system_qfont, 0x17c0, 0xc30, 0, "RotY: %d", edpart_nearest_emit->roty);
+        NuQFntPrintEx(system_qfont, 0x17c0, 0xcd0, 0, "EmitRotZ: %d", edpart_nearest_emit->emitrotz);
+        NuQFntPrintEx(system_qfont, 0x17c0, 0xd70, 0, "EmitRotY: %d", edpart_nearest_emit->emitroty);
+    }
+    NuQFntPopPrintMode();
+    NuQFntPopCoordinateSystem();
 }
 
 /* Makes the emitter nearest the cursor the current one (and its type the current type). */
