@@ -3091,7 +3091,7 @@ GAMEACT(SetHealth) {
     int i;
     int iVal;
     int iPrevVal;
-    int iNoDisplay;
+    int iNoDisplay = 0;
     char *pC;
     Creature *pObj = NULL;
 
@@ -3100,7 +3100,6 @@ GAMEACT(SetHealth) {
         iPrevVal = pObj->Health;
         iVal = pObj->MaxHealth;
     }
-    iNoDisplay = 0;
     if (init && 0 < nparams) {
         for (i = 0; i < nparams; i++) {
             pC = NuStrIStr(params[i], "creature=");
@@ -3151,18 +3150,18 @@ GAMEACT(SetHealth) {
             }
         }
     }
-    if (pObj != NULL) {
-        pObj->Health = iVal;
-        if (iVal > pObj->MaxHealth) {
-            pObj->MaxHealth = iVal;
-        }
-        if (!iNoDisplay && !pObj->Boss) {
-            TheTargetManager->RegisterTargetDamage((TargetInfo *)pObj->Target, (float)iPrevVal / (float)pObj->MaxHealth, (float)iVal / (float)pObj->MaxHealth, 0);
-        }
-        if (pObj->Health == 0) {
-            CREATURE_APIOBJ(pObj)->dead = 1;
-        }
+    if (pObj == NULL) {
         return 1;
+    }
+    pObj->Health = iVal;
+    if (iVal > pObj->MaxHealth) {
+        pObj->MaxHealth = iVal;
+    }
+    if (!iNoDisplay && !pObj->Boss) {
+        TheTargetManager->RegisterTargetDamage((TargetInfo *)pObj->Target, (float)iPrevVal / (float)pObj->MaxHealth, (float)iVal / (float)pObj->MaxHealth, 0);
+    }
+    if (pObj->Health == 0) {
+        CREATURE_APIOBJ(pObj)->dead = 1;
     }
     return 1;
 }
