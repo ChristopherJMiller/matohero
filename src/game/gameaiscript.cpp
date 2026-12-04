@@ -6143,9 +6143,7 @@ GAMEACT(RoodakaMove) {
     float fLeftDistSq;
     float fRightDistSq;
     float fCurrentDistSq;
-    VuVec *vMove;
     float t;
-    float inv;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
@@ -6277,11 +6275,7 @@ GAMEACT(RoodakaMove) {
         }
         VuVec vTargetPos;
         FindBestSplinePoint(SPLINE, fSplinePos, &vTargetPos, 0);
-        NUVEC *pm;
-        pm = &ai->movep;
-        pm->x = vTargetPos.x;
-        pm->y = vTargetPos.y;
-        pm->z = vTargetPos.z;
+        ai->movep = *(NUVEC *)&vTargetPos;
         return 0;
     }
     if (iFlags & 0x10) {
@@ -6318,18 +6312,18 @@ GAMEACT(RoodakaMove) {
         }
         cr->RequestSpecialAnim("lighthouse_jump", "attack", 0.5f, 5.0f);
         FindBestSplinePoint(SPLINE, 0.0f, &vTargetPos, 0);
-        if (vCurrentPos.y > vTargetPos.y) {
-            return 0;
+        if (vCurrentPos.y <= vTargetPos.y) {
+            // STRING: BIONICLE 0x5cc38c
+            cr->RequestSpecialAnim("topdropland", "attack", 0.5f, -1.0f);
+            vCurrentPos.y = vTargetPos.y;
+            TERRCHAR(cr)->SetPos(vCurrentPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
+            TERRCHAR(cr)->Velocity.x = 0.0f;
+            TERRCHAR(cr)->Velocity.y = 0.0f;
+            TERRCHAR(cr)->Velocity.z = 0.0f;
+            TERRCHAR(cr)->Velocity.w = 1.0f;
+            return 1;
         }
-        // STRING: BIONICLE 0x5cc38c
-        cr->RequestSpecialAnim("topdropland", "attack", 0.5f, -1.0f);
-        vCurrentPos.y = vTargetPos.y;
-        TERRCHAR(cr)->SetPos(vCurrentPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
-        TERRCHAR(cr)->Velocity.x = 0.0f;
-        TERRCHAR(cr)->Velocity.y = 0.0f;
-        TERRCHAR(cr)->Velocity.z = 0.0f;
-        TERRCHAR(cr)->Velocity.w = 1.0f;
-        return 1;
+        return 0;
     }
     {
         VuVec vLeft;
@@ -6348,14 +6342,10 @@ GAMEACT(RoodakaMove) {
         fRightDistSq = VuVecDistSqr(&vPlayerPos, &vRight) - fCurrentDistSq;
         cr->CPad.strafe = 0;
         if (fRightDistSq > fLeftDistSq && fRightDistSq > 0.010000001f) {
-            vMove = &vRight;
+            AIMoveInstruction(ai, (NUVEC *)&vRight, 0.0f, NULL, 1, 0.0f);
+            cr->CPad.strafe = 1;
         } else if (fLeftDistSq > fRightDistSq && fLeftDistSq > 0.010000001f) {
-            vMove = &vLeft;
-        } else {
-            vMove = NULL;
-        }
-        if (NULL != vMove) {
-            AIMoveInstruction(ai, (NUVEC *)vMove, 0.0f, NULL, 1, 0.0f);
+            AIMoveInstruction(ai, (NUVEC *)&vLeft, 0.0f, NULL, 1, 0.0f);
             cr->CPad.strafe = 1;
         }
     }
