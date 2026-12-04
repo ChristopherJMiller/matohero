@@ -475,7 +475,13 @@ def check_and_commit(main, st, record, state, args):
     if not message:
         subjects = state["subjects"]
         message = subjects[0] if len(subjects) == 1 else f"Merge {branch}\n\n" + "\n".join(f"- {s}" for s in subjects)
-    message += f"\n\nSquashed from {branch} at {state['tip'][:7]}."
+    squashed = f"Squashed from {branch} at {state['tip'][:7]}."
+    # Keep a trailer block (Co-Authored-By:, Claude-Session: ...) last: the note goes before it.
+    body, sep, last = message.rstrip("\n").rpartition("\n\n")
+    if sep and last and all(re.match(r"^[A-Za-z][\w-]*: ", l) for l in last.splitlines()):
+        message = f"{body}\n\n{squashed}\n\n{last}"
+    else:
+        message += f"\n\n{squashed}"
     git("commit", "-q", "-m", message, cwd=st)
     shutil.copy(st / "build" / "report.json", st / "build" / "report.base.json")
     record["baseline"] = git("rev-parse", "HEAD", cwd=st)
