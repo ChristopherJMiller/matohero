@@ -3413,6 +3413,26 @@ exact; `tools/permute.py` automates some of them.
   - **The order of in-place negations decides which component stays on the FPU.** The original
     stored `VecB.z` and kept `VecB.y` on the stack; negating x, y, z, not x, z, y, matched that
     and the slot ranking.
+  - **A float sum's parentheses are behaviour; its operand order inside one `+` is not.** MSVC
+    canonicalises an unparenthesised chain (every order of a flat `a+b+c+d` compiled the same in
+    `IntersectBoxBox`), so explicit parentheses are what pin the shape, and a different shape can
+    round differently. Keep only the grouping the original's asm computes, even when another scores
+    higher: permute's 78.1% there re-bracketed two sums, and the original's grouping (76.7%) is
+    what was kept. `tools/fgroup.py` judges only the sums it can pair; compare the unpaired ones it
+    lists too, with the operands masked.
+  - **Searching sum shapes mechanically:** enumerate the chain's trees (leaf orders times
+    parenthesisations, 120 to 264 variants) into a `permute.py --try` file, about a minute
+    (`build/scratch/boxbox-gen3.py`, `boxbox-gen5.py`). Filter the candidates to the original's
+    association first.
+  - **Inline-helper locals from separate calls share one slot** by lifetime colouring, and turn an
+    int copy into an fld/fstp round trip. Function-level locals assigned together (overlapping
+    lifetimes) give the original's distinct slots and int loads (`IntersectBoxBox`'s abs trio).
+  - **A by-value temporary takes the slot of the next local declared after it:** `VuVec V =
+    SubFwd(B, A);` declared before `VuVec T;` put the temporary in T's slot, as the original's first
+    20 instructions.
+  - **A flat run of early returns with one shared fail tail** (`if (!(x > 0)) return false;` ...
+    `if (f < 0) return false;`) is what puts the `xor al,al` epilogue in the middle; nesting the
+    success path moves it.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
