@@ -875,6 +875,14 @@ class Exec:
         t, c = decomp(a)
         if ESP0 in t:
             self.frame.append((a, w))
+            if set(t) == {ESP0}:
+                # a cell below the stack pointer is not this function's to keep (an exception
+                # frame or APC may overwrite it): the second audit's `add esp, 8` -> `add esp,
+                # 0xc` / `or esp, 8` in the ebp-framed PCSetQualityLevel left [ebp-4] below esp
+                # and stayed PROVEN
+                te, ce = decomp(self.regs["esp"])
+                if set(te) != {ESP0} or sx(c, 32) < sx(ce, 32):
+                    raise Unsupported("frame access below esp, or esp unknown")
 
     def version(self, a, w):
         if arg_cell(a):
@@ -2000,6 +2008,8 @@ def check(ctx, addr, verbose=False, patch=None):
         return False, str(ex)
     except RecursionError:
         return False, "recursion limit"
+    except Exception as ex:  # an unmodelled operand (a segment register, ...) must not end a scan
+        return False, f"internal error, {type(ex).__name__}: {ex}"
     regmaps = collections.Counter()
     for t, phi in p.phi.items():
         for r in p.live[t]:
