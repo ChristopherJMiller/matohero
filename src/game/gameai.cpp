@@ -880,19 +880,18 @@ void AIPathCnxControlSysUpdate(AIPATHCNXCONTROLSYS_s *sys) {
                     nframes = 0x400;
                 }
                 frame = (int)((instNUGCUTSCENE *)c->cutscene)->cframe;
-            joined:
                 if (frame < 1) {
-                first:
                     frame = 1;
-                } else if (nframes < frame) {
+                } else if (frame > nframes) {
                     frame = nframes;
                 }
                 frame--;
                 bit = (1 << (frame / 32)) & c->bitfield[frame % 32];
             test:
-                if (bit == 0) {
-                    goto off;
+                if (bit != 0) {
+                    goto on;
                 }
+                goto off;
             on:
                 c->cnx->open = c->on_open;
                 c->cnx->flags[c->dir] &= ~c->off_flags;
@@ -902,29 +901,36 @@ void AIPathCnxControlSysUpdate(AIPATHCNXCONTROLSYS_s *sys) {
                     c->cnx->flags[~c->dir & 1] |= c->on_flags;
                 }
             } else {
-                if (c->puzzle == NULL) {
-                    if (c->shootable != NULL) {
-                        bit = ((SHOOTABLE *)c->shootable)->Active;
-                        goto test;
-                    }
-                    if (c->message == NULL) {
-                        if (!c->checkvisible || NuSpecialGetVisibilityFn(&c->hspecial) != 0) {
-                            anim = NuSpecialGetInstAnim(&c->hspecial);
-                            if (anim != NULL) {
-                                nframes = (int)c->hspecial.scene->instanimdata[anim->anim_ix]->time;
-                                if (nframes > 0x400) {
-                                    nframes = 0x400;
-                                }
-                                frame = (int)anim->ltime;
-                                goto joined;
-                            }
-                            goto first;
-                        }
-                    } else if (c->message->val != 0.0f) {
+                if (c->puzzle != NULL) {
+                    if (!((PUZZLE *)c->puzzle)->PuzzleSegment->Completed) {
                         goto on;
                     }
-                } else if (!((PUZZLE *)c->puzzle)->PuzzleSegment->Completed) {
-                    goto on;
+                } else if (c->shootable != NULL) {
+                    bit = ((SHOOTABLE *)c->shootable)->Active;
+                    goto test;
+                } else if (c->message != NULL) {
+                    if (c->message->val != 0.0f) {
+                        goto on;
+                    }
+                } else if (!c->checkvisible || NuSpecialGetVisibilityFn(&c->hspecial) != 0) {
+                    anim = NuSpecialGetInstAnim(&c->hspecial);
+                    if (anim != NULL) {
+                        nframes = (int)c->hspecial.scene->instanimdata[anim->anim_ix]->time;
+                        if (nframes > 0x400) {
+                            nframes = 0x400;
+                        }
+                        frame = (int)anim->ltime;
+                        if (frame < 1) {
+                            frame = 1;
+                        } else if (frame > nframes) {
+                            frame = nframes;
+                        }
+                    } else {
+                        frame = 1;
+                    }
+                    frame--;
+                    bit = (1 << (frame / 32)) & c->bitfield[frame % 32];
+                    goto test;
                 }
             off:
                 c->cnx->open = c->off_open;
