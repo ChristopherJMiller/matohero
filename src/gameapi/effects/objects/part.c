@@ -432,7 +432,7 @@ PART *AddPart(ADDPART *ap) {
         part->target = ap->target;
         part->owner_flags = ap->owner_flags;
         part->mom = *ap->mom;
-        part->maxlifeleft = part->lifeleft = ap->lifeleft;
+        part->lifeleft = part->maxlifeleft = ap->lifeleft;
         part->id = -1;
         part->player_id = -1;
         part->scaletime = ap->frametime;
