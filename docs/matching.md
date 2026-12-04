@@ -3272,6 +3272,26 @@ exact; `tools/permute.py` automates some of them.
     from Ghidra, which lists by address.
   - **A source temp the original lacks adds a store and reload.** `float r = NuRand...;` before
     its use; fold the call into the expression when the original keeps the result on the FPU.
+  - **Slots first: one source variable per original slot.** In `edgraCalculatePage` about 170 of
+    195 differing lines were `[esp+N]`. Matching the slots took it from 70% to 97.6% with
+    no restructuring:
+    - one variable where the original has one slot (case 1's `rand*size` and its sqrt result);
+    - separate floats where it has separate slots (`r3`, `r4`);
+    - no named local for a value the original keeps in a CSE temp. Case 1's `r` shared the
+      count-down's slot, so it is written through `pos[j].w`.
+    Make a per-slot reference table first. `tools/slots.py` reports nothing for `__chkstk`
+    frames; `build/scratch/sl-chkstk.py` counts the pushes. A frame's `sub esp` is replaced by
+    `mov eax,N; call __chkstk`.
+  - **A struct copy against field stores picks the strength-reduced pointer's base.** The
+    original's `[edi-4]` came from `pos[j].x = ..; .y = ..; .z = ..`; `*(NUVEC *)&pos[j] = ..`
+    based the pointer on x (44% to 70%).
+  - **A local assigned in the condition, `&& (num = X) > 0`,** gives the original's
+    `mov ecx,eax` and its count-down loops. The score fell until the slots were right.
+  - **`T *p = &arr[j];` first in a loop body orders the induction increments** (matrix before
+    vector).
+  - **Read the constant pool.** The PC build changed scatter constants from the PS2's (`1.25`,
+    `0.25`, `1.2`, `1.7625`, and an angle scale of `-16384` for the PS2's `10430.378`). `fmul
+    [addr]` operands that differ in the diff are worth reading as floats.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
