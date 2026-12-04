@@ -2846,10 +2846,11 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
         } else if ((Pad[0]->paddata & 0x40) == 0) {
             SuppressFireButton = 0;
         }
-        GamePad->PrevCharacter = Pad[0]->paddata_db >> 2;
-        GamePad->ChangeCharacter = 0 == Game.In3DMenu && (Pad[0]->paddata_db & 0x10) != 0;
         GamePad->CrouchAim = 0;
+        Temp = 0 == Game.In3DMenu && (Pad[0]->paddata_db & 0x10) != 0;
+        GamePad->ChangeCharacter = Temp;
         GamePad->NextCharacter = Pad[0]->paddata_db >> 3;
+        GamePad->PrevCharacter = Pad[0]->paddata_db >> 2;
         GamePad->FirePrimary = (Pad[0]->paddata & 0x40) != 0 && !SuppressFireButton;
         GamePad->ActivateGoldMode = Pad[0]->paddata_db >> 7;
         GamePad->SpecialAbility = Pad[0]->paddata >> 5;
@@ -2859,12 +2860,16 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
         GamePad->MenuActivate = Pad[0]->paddata_db >> 6;
         GamePad->MenuCancel = Pad[0]->paddata_db >> 4;
         GamePad->MenuCheat = (Pad[0]->paddata_db & 0x80) != 0 && (Pad[0]->paddata & 0x20) != 0;
-        GamePad->MenuLeftNoDB = (Pad[0]->paddata & 0x8000) != 0 || DPad[0] < 0.0f;
-        GamePad->MenuRightNoDB = (Pad[0]->paddata & 0x2000) != 0 || DPad[0] > 0.0f;
-        GamePad->MenuUp = (Pad[0]->paddata_db & 0x1000) != 0 || (DPad[1] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[1]);
-        GamePad->MenuDown = (Pad[0]->paddata_db & 0x4000) != 0 || (DPad[1] > MenuStickThreshold && OldDPad[1] <= MenuStickThreshold);
-        GamePad->MenuLeft = (Pad[0]->paddata_db & 0x8000) != 0 || (DPad[0] < -MenuStickThreshold && -MenuStickThreshold <= OldDPad[0]) || (Pad[0]->paddata_db & 0x200) != 0;
+        Temp = (Pad[0]->paddata & 0x8000) != 0 || DPad[0] < 0.0f;
+        GamePad->MenuLeftNoDB = Temp;
+        Temp = (Pad[0]->paddata & 0x2000) != 0 || DPad[0] > 0.0f;
+        GamePad->MenuRightNoDB = Temp;
+        Temp = (Pad[0]->paddata_db & 0x1000) != 0 || (DPad[1] < -MenuStickThreshold && OldDPad[1] >= -MenuStickThreshold);
+        GamePad->MenuUp = Temp;
+        Temp = (Pad[0]->paddata_db & 0x4000) != 0 || (DPad[1] > MenuStickThreshold && OldDPad[1] <= MenuStickThreshold);
+        GamePad->MenuDown = Temp;
         GamePad->MenuRight = (Pad[0]->paddata_db & 0x2000) != 0 || (DPad[0] > MenuStickThreshold && OldDPad[0] <= MenuStickThreshold) || (Pad[0]->paddata_db & 0x400) != 0;
+        GamePad->MenuLeft = (Pad[0]->paddata_db & 0x8000) != 0 || (DPad[0] < -MenuStickThreshold && OldDPad[0] >= -MenuStickThreshold) || (Pad[0]->paddata_db & 0x200) != 0;
         GamePad->BringOnHud = Pad[0]->paddata_db >> 8;
         OldDPad[0] = DPad[0];
         OldDPad[1] = DPad[1];
@@ -2920,9 +2925,9 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
         }
     } else {
         GamePad->AnyButtonPressed = 0;
+        GamePad->Strafe = 0.0f;
         GamePad->CrouchAim = 0;
         GamePad->SpecialAbilityDB = 0;
-        GamePad->Strafe = 0.0f;
         GamePad->BringOnHud = 0;
         GamePad->Turn = 0.0f;
         GamePad->Move = 0.0f;
@@ -2958,7 +2963,8 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
             if (RecIndx < 0x1518) {
                 memcpy(PadRecBuffer + RecIndx * sizeof(gamepad_s), GamePad, sizeof(gamepad_s));
             }
-            if ((Pad[1]->paddata_db & 0x7ffffff) != 0) {
+            Temp = Pad[1]->paddata_db << 5;
+            if (Temp != 0) {
                 Handle = NuFileOpen("Test.Rec", NUFILE_WRITE);
                 if (Handle != 0) {
                     NuFileWrite(Handle, PadRecBuffer, PadRecBufferSize);
