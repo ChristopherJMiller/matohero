@@ -1287,6 +1287,8 @@ void *NuFileLoad(char *fname) {
     return mem;
 }
 
+// The retry loops are NuDatFileSeek(fh, 0, 0) written out: the original seeks ndh->fh to the entry's start
+// (through the inlined NuFileSeek ladder) and stores the result in ndh->pos and the entry's pos.
 // FUNCTION: BIONICLE 0x567c80
 int NuDatFileLoadBuffer(NUDATHDR *ndh, char *fname, void *mem, int buffsize) {
     char *loadaddr;
@@ -1309,7 +1311,8 @@ int NuDatFileLoadBuffer(NUDATHDR *ndh, char *fname, void *mem, int buffsize) {
             loadaddr = (char *)mem + size - psize + 0x100;
             if (size + 0x100 <= buffsize && size != 0) {
                 while (NuDatFileRead(fh, loadaddr, psize) < 0) {
-                    while (NuFileSeek(fh, 0, 0) < 0) {
+                    while ((datfiles[fh - 0x800].ndh->pos = NuFileSeek(datfiles[fh - 0x800].ndh->fh, datfiles[fh - 0x800].start, 0),
+                    datfiles[fh - 0x800].pos = datfiles[fh - 0x800].ndh->pos) < 0) {
                     }
                 }
                 NuFileClose(fh);
@@ -1318,7 +1321,8 @@ int NuDatFileLoadBuffer(NUDATHDR *ndh, char *fname, void *mem, int buffsize) {
             }
         } else if (psize <= buffsize && psize != 0) {
             while (NuDatFileRead(fh, mem, psize) < 0) {
-                while (NuFileSeek(fh, 0, 0) < 0) {
+                while ((datfiles[fh - 0x800].ndh->pos = NuFileSeek(datfiles[fh - 0x800].ndh->fh, datfiles[fh - 0x800].start, 0),
+                    datfiles[fh - 0x800].pos = datfiles[fh - 0x800].ndh->pos) < 0) {
                 }
             }
             NuFileClose(fh);
