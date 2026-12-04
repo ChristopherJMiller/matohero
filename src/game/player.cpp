@@ -3589,19 +3589,17 @@ void FPSPlayer::ProcessDeath(gamepad_s *GPad) {
     VuMtx _Mtx;
 
     NoControl = 0;
+    AnyMasksQ = 0;
     if ((((unsigned char *)this)[0x690] & 0x1c) == 0 && TerrEdgeFlag != 0 && MegaJump == 0 &&
         DAT_006517c0->InSafeExclusion(&Pos) == 0) {
         NuMtxCopy((NUMTX *)&LastSafeMtx, (NUMTX *)&TerrMtx());
     }
-    if (CharacterDeathTime[CurrentCharacterSlot] != 0.0f) {
-        NoControl = 1;
-    }
+    NoControl = CharacterDeathTime[CurrentCharacterSlot] != 0.0f;
     if (DeathTime != 0.0f) {
         if (DeathTime < TimeTakesToDie) {
             TintWindowActivate();
             DeathTime = FRAMETIME + DeathTime;
             if (DeathTime >= TimeTakesToDie) {
-                AnyMasksQ = 0;
                 for (i = 0; i < 7; i++) {
                     if (CurrentCharacterSlot != i && CharacterDeathTime[i] == 0.0f && CharacterSlots[i] != 0xd) {
                         AnyMasksQ = 1;
