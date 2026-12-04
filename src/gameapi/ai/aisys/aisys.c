@@ -2453,6 +2453,7 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     NUANG ang2;
     AIPATHNODE *node;
     NUVEC *objpos;
+    NUVEC *ip;
     int nodeix;
 
     dir = 0;
@@ -2479,10 +2480,10 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             AISysCharacterSetPathCnx(ai, objpos, ai->dest_pathinfo.cnx, dir);
         }
         if (ai->pathinfo.cnx != ai->dest_pathinfo.cnx) {
-            dist = ai->pathinfo.dist;
             nearest = FLT_MAX;
-            nodeix = dest_cnx->ix[0];
             dir = ai->pathinfo.dir;
+            nodeix = dest_cnx->ix[0];
+            dist = ai->pathinfo.dist;
             if (dist > 1.0f) {
                 dist = 1.0f;
             } else if (dist < 0.0f) {
@@ -2581,8 +2582,8 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             }
             ai->goalnode = &path->nodes[nodeix];
             AISysCharacterSetPathCnx(ai, objpos, obj_cnx, dir);
-            nextcnx = GetNextConnection(ai, &dir);
             prev_cnx = NULL;
+            nextcnx = GetNextConnection(ai, &dir);
             if (nextcnx != NULL) {
                 do {
                     if (nextcnx == prev_cnx ||
@@ -2673,14 +2674,15 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     blocked:
         ai->goalp = path->nodes[ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0]].p;
         ai->goalr = 0.0f;
-        if (NuVecDistSqr(&ai->goalp, objpos, &dp_dest) < 1.0f) {
+        dist = NuVecDistSqr(&ai->goalp, objpos, &dp_dest);
+        if (dist < 1.0f) {
             ai->goalp = apiobj->pos;
         }
         ai->stuck_path_cnx_blocked = 1;
         return;
     }
     flags = nextcnx->flags[dir];
-    if (flags & 0xdfffffff) {
+    if ((unsigned int)flags & ~0x20000000LL) {
         if (flags & 0xd8000000) {
             ai->goalp = apiobj->pos;
             ai->goalr = 0.0f;
@@ -2689,9 +2691,9 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             return;
         }
         if (!(ai->capabilities & flags)) {
-            ai->stuck_cnx_flags = nextcnx->flags[dir];
             ai->stuck_not_got_capability = 1;
             ai->stuck_path_cnx_blocked = 1;
+            ai->stuck_cnx_flags = nextcnx->flags[dir];
             goto blocked;
         }
         ai->going_to_special_move_cnx = 1;
@@ -2708,40 +2710,37 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
         return;
     }
     used_intersection = CalculateIntersection(aisys, ai, apiobj, obj_cnx, nextcnx);
-    if (!used_intersection) {
+    if (used_intersection) {
+        if (ai->intersection_right_valid) {
+            ip = &ai->intersection_right;
+            NuVecSub(&dp_dest, ip, objpos);
+            ang1 = NuAtan2D(dp_dest.x, dp_dest.z);
+            NuVecSub(&dp_dest, &tgtp, objpos);
+            ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
+            if (NuAngSub(ang2, ang1) < 0) {
+                goto use_ip;
+            }
+        }
+        if (ai->intersection_left_valid) {
+            ip = &ai->intersection_left;
+            NuVecSub(&dp_dest, ip, objpos);
+            ang1 = NuAtan2D(dp_dest.x, dp_dest.z);
+            NuVecSub(&dp_dest, &tgtp, objpos);
+            ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
+            if (NuAngSub(ang2, ang1) > 0) {
+            use_ip:
+                tgtp = *ip;
+                ai->no_min_speed = 1;
+                ai->goalr = 0.0f;
+                ai->goalp = tgtp;
+                return;
+            }
+        }
+    } else {
         tgtp = path->nodes[nextcnx->ix[dir]].p;
-        ai->goalp = tgtp;
-        ai->goalr = 0.0f;
-        return;
     }
-    if (ai->intersection_right_valid) {
-        NuVecSub(&dp_dest, &ai->intersection_right, objpos);
-        ang1 = NuAtan2D(dp_dest.x, dp_dest.z);
-        NuVecSub(&dp_dest, &tgtp, objpos);
-        ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
-        if (NuAngSub(ang2, ang1) < 0) {
-            goto use_right;
-        }
-    }
-    if (ai->intersection_left_valid) {
-        NuVecSub(&dp_dest, &ai->intersection_left, objpos);
-        ang1 = NuAtan2D(dp_dest.x, dp_dest.z);
-        NuVecSub(&dp_dest, &tgtp, objpos);
-        ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
-        if (NuAngSub(ang2, ang1) > 0) {
-            ai->goalp = ai->intersection_left;
-            ai->no_min_speed = 1;
-            ai->goalr = 0.0f;
-            return;
-        }
-    }
+    ai->goalr = 0.0f;
     ai->goalp = tgtp;
-    ai->goalr = 0.0f;
-    return;
-use_right:
-    ai->no_min_speed = 1;
-    ai->goalp = ai->intersection_right;
-    ai->goalr = 0.0f;
 }
 
 /* AIMoveToDestination, leaving the destination as it found it (name from the PS2). */
