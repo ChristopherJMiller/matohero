@@ -513,6 +513,10 @@ class Func:
                     raise Unproven(f"{label}: undecodable byte at {pc:#x}")
                 got_[pc] = ins
                 m = ins.mnemonic
+                if ins.opcode[0] == 0xFF and (ins.modrm >> 3) & 7 in (3, 5) or ins.opcode[0] in (0x9A, 0xEA):
+                    # capstone names a far call/jump (FF /3, FF /5: m16:32) plain `call`/`jmp`;
+                    # the second audit's /n mutants of `call [mem]` (FF /2 -> /3) stayed PROVEN
+                    raise Unproven(f"{label}: far call/jump at {pc:#x}")
                 nxt = pc + ins.size
                 if m == "ret":
                     break
