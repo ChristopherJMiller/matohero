@@ -778,15 +778,15 @@ static __inline LOCKITEM *CalcGetLockItem(Profile *p, int Indx, int Y, int X) {
     int LevelIndex;
     int CompletionId;
 
+    numLevels = Game.LevelsAvailable->NumLevelsAvail;
     if (Indx == 0) {
         return &p->MaskLocks[Y][X];
     }
     if (Indx == 1) {
-        if (Y < 3) {
+        if (Y <= 2) {
             return &p->CharLocks[Y][X];
         }
         id = Y * 6 + X;
-        numLevels = Game.LevelsAvailable->NumLevelsAvail;
         LevelIndex = -1;
         DummyLockItem.Locked = 1;
         DummyLockItem.NumRequirementsNeeded = 1;
@@ -816,15 +816,15 @@ static __inline int CalcGetLocked(Profile *p, int Indx, int Y, int X) {
     int LevelIndex;
     int CompletionId;
 
+    numLevels = Game.LevelsAvailable->NumLevelsAvail;
     if (Indx == 0) {
         return p->MaskLocks[Y][X].Locked;
     }
     if (Indx == 1) {
-        if (Y < 3) {
+        if (Y <= 2) {
             return p->CharLocks[Y][X].Locked;
         }
         id = Y * 6 + X;
-        numLevels = Game.LevelsAvailable->NumLevelsAvail;
         LevelIndex = -1;
         for (i = 0; i < numLevels; i++) {
             if (Game.LevelsAvailable->UnlockCharId[i] == id) {
@@ -921,40 +921,54 @@ void Profile::CalcGameCompletion() {
             progress += (float)(CalcGetLocked(&TheProfile, 0, i, j) == 0) * 0.15f;
         }
     }
+#define ACH_TERM(j)                                                                                                    \
+    progress += (float)(CalcGetLocked(&TheProfile, 2, i, j) == 0) * 0.08163265f;                                       \
+    if (CalcGetLocked(&TheProfile, 2, i, j) != 0) {                                                                    \
+        is_100_pct = 0;                                                                                                \
+    }
     for (i = 0; i < 7; i++) {
-        for (j = 0; 6 > j; j++) {
-            if (CalcGetLocked(&TheProfile, 2, i, j) != 0) {
-                is_100_pct = 0;
-            }
-        }
-        for (j = 0; 7 > j; j++) {
-            progress += (float)(CalcGetLocked(&TheProfile, 2, i, j) == 0) * 0.08163265f;
-        }
+        ACH_TERM(0)
+        ACH_TERM(1)
+        ACH_TERM(2)
+        ACH_TERM(3)
+        ACH_TERM(4)
+        ACH_TERM(5)
+        progress += (float)(CalcGetLocked(&TheProfile, 2, i, 6) == 0) * 0.08163265f;
         if (CalcGetLocked(&TheProfile, 2, i, 6) != 0 && i != 6) {
             is_100_pct = 0;
         }
     }
-    for (i = 0; 6 > i; i++) {
-        if ((char)(TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6]) == 0 && Game.GenFlags[5] == 0) {
-            is_100_pct = 0;
-        }
+#undef ACH_TERM
+#define PIRAKA_TERM(k)                                                                                                 \
+    progress += (float)((char)(TheProfile.PirakaUnlocked[k] | TheProfile.PirakaUnlocked[6]) | (Game.GenFlags[5] != 0)) * 0.2857143f; \
+    if (((char)(TheProfile.PirakaUnlocked[k] | TheProfile.PirakaUnlocked[6]) | (Game.GenFlags[5] != 0)) == 0) {         \
+        is_100_pct = 0;                                                                                                \
     }
+    PIRAKA_TERM(0)
+    PIRAKA_TERM(1)
+    PIRAKA_TERM(2)
+    PIRAKA_TERM(3)
+    PIRAKA_TERM(4)
+    PIRAKA_TERM(5)
+#undef PIRAKA_TERM
+    progress += (float)TheProfile.PirakaUnlocked[6] * 0.2857143f;
     if (TheProfile.PirakaUnlocked[6] == 0) {
         is_100_pct = 0;
     }
-    for (i = 0; 6 > i; i++) {
-        if (TheProfile.ToaAbilityLevel[i] < 10 || TheProfile.ToaStrengthLevel[i] < 10 || TheProfile.ToaWeaponLevel[i] < 10) {
-            is_100_pct = 0;
-        }
+#define TOA_TERM(k)                                                                                                    \
+    progress += (float)TheProfile.ToaAbilityLevel[k] * 0.072222225f;                                                   \
+    progress += (float)TheProfile.ToaStrengthLevel[k] * 0.072222225f;                                                  \
+    progress += (float)TheProfile.ToaWeaponLevel[k] * 0.072222225f;                                                    \
+    if (TheProfile.ToaAbilityLevel[k] < 10 || TheProfile.ToaStrengthLevel[k] < 10 || TheProfile.ToaWeaponLevel[k] < 10) { \
+        is_100_pct = 0;                                                                                                \
     }
-    for (i = 0; 6 > i; i++) {
-        progress += (float)TheProfile.ToaWeaponLevel[i] * 0.072222225f + (float)TheProfile.ToaStrengthLevel[i] * 0.072222225f +
-                    (float)TheProfile.ToaAbilityLevel[i] * 0.072222225f;
-    }
-    for (i = 0; 6 > i; i++) {
-        progress += (float)((char)(TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6]) | (Game.GenFlags[5] != 0)) * 0.2857143f;
-    }
-    progress = progress + (float)TheProfile.PirakaUnlocked[6] * 0.2857143f;
+    TOA_TERM(0)
+    TOA_TERM(1)
+    TOA_TERM(2)
+    TOA_TERM(3)
+    TOA_TERM(4)
+    TOA_TERM(5)
+#undef TOA_TERM
     if (0 < NumCheats) {
         for (i = 0; i < NumCheats; i++) {
             progress = progress + (float)TheProfile.GoodieLocks[1][i] * (6.0f / (float)NumCheats);
