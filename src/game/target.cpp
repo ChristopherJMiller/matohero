@@ -929,8 +929,8 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
     int i;
     int j;
 
-    TempDir = Dir;
     TargetList = Targets[1 - CurrentTargetList];
+    TempDir = Dir;
     HitId = NULL;
     VuVecAddScale(&Stop, &Start, &Dir, ToFi);
     NuVecMin((NUVEC *)&Min, (NUVEC *)&Start, (NUVEC *)&Stop);
@@ -957,18 +957,28 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
             NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&Dir, (NUMTX *)&Mtx);
             TimeOut = ToFi;
             TimeIn = 0.0f;
-            VecA.x = -(LocalPos.x - Target->RadiusVec->x);
+            VecA.x = LocalPos.x - Target->RadiusVec->x;
+            VecA.y = LocalPos.y - Target->RadiusVec->y;
             VecA.z = LocalPos.z - Target->RadiusVec->z;
+            VecB.x = LocalPos.x + Target->RadiusVec->x;
+            VecB.y = LocalPos.y + Target->RadiusVec->y;
+            VecB.z = LocalPos.z + Target->RadiusVec->z;
+            VecA.x = -VecA.x;
+            VecA.y = -VecA.y;
+            VecA.z = -VecA.z;
+            VecB.x = -VecB.x;
+            VecB.y = -VecB.y;
+            VecB.z = -VecB.z;
             LocalDirRec.x = 1.0f / LocalDir.x;
             LocalDirRec.y = 1.0f / LocalDir.y;
             LocalDirRec.z = 1.0f / LocalDir.z;
-            RVecA.y = LocalDirRec.y * -(LocalPos.y - Target->RadiusVec->y);
             RVecA.x = LocalDirRec.x * VecA.x;
-            RVecA.z = LocalDirRec.z * -VecA.z;
+            RVecA.y = LocalDirRec.y * VecA.y;
+            RVecA.z = LocalDirRec.z * VecA.z;
             RVecA.w = LocalDirRec.w * VecA.w;
-            RVecB.x = LocalDirRec.x * -(LocalPos.x + Target->RadiusVec->x);
-            RVecB.y = LocalDirRec.y * -(LocalPos.y + Target->RadiusVec->y);
-            RVecB.z = LocalDirRec.z * -(LocalPos.z + Target->RadiusVec->z);
+            RVecB.x = LocalDirRec.x * VecB.x;
+            RVecB.y = LocalDirRec.y * VecB.y;
+            RVecB.z = LocalDirRec.z * VecB.z;
             RVecB.w = LocalDirRec.w * VecB.w;
             NuVecMin((NUVEC *)&VecMin, (NUVEC *)&RVecA, (NUVEC *)&RVecB);
             NuVecMax((NUVEC *)&VecMax, (NUVEC *)&RVecA, (NUVEC *)&RVecB);
@@ -997,9 +1007,10 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                 HitId = Target;
             }
         } else {
-            Rel.y = Start.y - Target->Mtx->m[3][1];
-            Rel.x = Start.x - Target->Mtx->m[3][0];
-            Rel.z = Start.z - Target->Mtx->m[3][2];
+            float *mp = Target->Mtx->m[3];
+            Rel.y = Start.y - mp[1];
+            Rel.x = Start.x - mp[0];
+            Rel.z = Start.z - mp[2];
             if (Target->RadiusYScale > 0.0f) {
                 Rel.y = Rel.y / Target->RadiusYScale;
             }
@@ -1023,7 +1034,7 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                 if (RootSqr >= 0.0f) {
                     Root = NuFsqrt(RootSqr);
                     AnsB = -b - Root;
-                    if (0.0f > AnsB) {
+                    if (AnsB < 0.0f) {
                         Ans = Root - b;
                     } else {
                         Ans = AnsB;
@@ -1045,18 +1056,26 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
             }
             *SubTargetId = -1;
             BestScaleSqr = 1.0f;
-            PQ = Stop - Start;
-            PQSqr = VecMagSqrInl(&PQ);
-            if (0.01f < PQSqr && HitId->NumSubTargets > 0) {
+            float px = Stop.x - Start.x;
+            float py = Stop.y - Start.y;
+            float pz = Stop.z - Start.z;
+            PQSqr = pz * pz + py * py + px * px;
+            if (PQSqr > 0.01f && HitId->NumSubTargets > 0) {
                 float InvPQSqr;
                 InvPQSqr = 1.0f / PQSqr;
                 for (i = 0; i < HitId->NumSubTargets; i++) {
-                    PA.x = HitId->SubTargetOffsets[i].x - Start.x;
-                    PA.y = HitId->SubTargetOffsets[i].y - Start.y;
-                    PA.z = HitId->SubTargetOffsets[i].z - Start.z;
-                    QA.x = HitId->SubTargetOffsets[i].x - Stop.x;
-                    QA.y = HitId->SubTargetOffsets[i].y - Stop.y;
-                    QA.z = HitId->SubTargetOffsets[i].z - Stop.z;
+                    {
+                        VuVec *o = &HitId->SubTargetOffsets[i];
+                        PA.x = o->x - Start.x;
+                        PA.y = o->y - Start.y;
+                        PA.z = o->z - Start.z;
+                    }
+                    {
+                        VuVec *o = &HitId->SubTargetOffsets[i];
+                        QA.x = o->x - Stop.x;
+                        QA.y = o->y - Stop.y;
+                        QA.z = o->z - Stop.z;
+                    }
                     NuVecCross((NUVEC *)&PAcrossQA, (NUVEC *)&PA, (NUVEC *)&QA);
                     ScaleSqr = ((PAcrossQA.x * PAcrossQA.x + PAcrossQA.y * PAcrossQA.y + PAcrossQA.z * PAcrossQA.z) * InvPQSqr) /
                                (HitId->SubTargetOffsets[i].w * HitId->SubTargetOffsets[i].w);
