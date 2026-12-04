@@ -1172,6 +1172,10 @@ static void LevelSetSelectedCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned 
     int i;
     int CompId;
     int Count;
+    int MaxA;
+    int MaxB;
+    LEVELSAVAIL *la;
+    int *pMax;
     char Name[0x40];
 
     LevelSetFrom = Game.LevelsAvailable->LevelSet[item->uval].Indx;
@@ -3027,6 +3031,12 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
     int NewInOptionsMenu;
     int NextNotOk;
     int NextLevelSlot;
+    int LastSlot;
+    int Count;
+    int MaxA;
+    int MaxB;
+    LEVELSAVAIL *la;
+    int *pMax;
     NUFILE FileHandle;
     char String[256];
     char SubString[32];
@@ -3071,13 +3081,14 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
     }
     IntoLevelTime = 0.0f;
     if (LevelsAvailable != NULL && GenFlags[0x4d] != 0) {
+        LastSlot = Game.LevelsAvailable->NumLevelsAvail - 1;
         NextLevelSlot = Game.LevelsAvailable->CurrentLevelSlot + 1;
         NextNotOk = 1;
         do {
-            if (NextLevelSlot > Game.LevelsAvailable->NumLevelsAvail - 1) {
+            if (NextLevelSlot > LastSlot) {
                 NextLevelSlot = 0;
-                NextNotOk = LevelsAvailable->Status[NextLevelSlot] == 0;
-            } else if (NextLevelSlot >= 0) {
+            }
+            if (NextLevelSlot >= 0) {
                 NextNotOk = LevelsAvailable->Status[NextLevelSlot] == 0;
             }
             if (NextNotOk) {
@@ -3111,9 +3122,10 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                         CopyStringAt(String, SubString, 5);
                         sprintf(SubString, "%s", ConvertIdToName(LevelStatusList, LevelsAvailable->Status[i]));
                         CopyStringAt(String, SubString, 0x19);
-                        if (LevelsAvailable->Status[i] != 0) {
+                        la = LevelsAvailable;
+                        if (la->Status[i] != 0) {
                             // STRING: BIONICLE 0x5cd1f0
-                            sprintf(SubString, "Mem -- %d", LevelsAvailable->BufferSizeUsed[i]);
+                            sprintf(SubString, "Mem -- %d", la->BufferSizeUsed[i]);
                             CopyStringAt(String, SubString, 0x28);
                             // STRING: BIONICLE 0x5cd1e4
                             sprintf(SubString, "(%1.2fM)", (double)((float)LevelsAvailable->BufferSizeUsed[i] * 9.5367431640625e-07f));
@@ -3156,41 +3168,45 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                         NuFileWriteString(FileHandle, "\r\n");
                     }
                 }
-                MaxMem[0] = TheDownloadManager->Character.PermCre[0][0].MaxMemUsed;
-                if (MaxMem[0] <= TheDownloadManager->Character.PermCre[0][1].MaxMemUsed) {
-                    MaxMem[0] = TheDownloadManager->Character.PermCre[0][1].MaxMemUsed;
+                MaxA = TheDownloadManager->Character.PermCre[0][0].MaxMemUsed;
+                MaxB = TheDownloadManager->Character.PermCre[0][1].MaxMemUsed;
+                MaxMem[0] = MaxA;
+                if (MaxA <= MaxB) {
+                    MaxMem[0] = MaxB;
                 }
-                MaxMem[1] = TheDownloadManager->Character.PermCre[1][1].MaxMemUsed;
-                if (TheDownloadManager->Character.PermCre[1][0].MaxMemUsed > TheDownloadManager->Character.PermCre[1][1].MaxMemUsed) {
-                    MaxMem[1] = TheDownloadManager->Character.PermCre[1][0].MaxMemUsed;
+                MaxB = TheDownloadManager->Character.PermCre[1][1].MaxMemUsed;
+                MaxA = TheDownloadManager->Character.PermCre[1][0].MaxMemUsed;
+                MaxMem[1] = MaxB;
+                if (MaxA > MaxB) {
+                    MaxMem[1] = MaxA;
                 }
-                MaxMem[2] = TheDownloadManager->Character.PermCre[2][0].MaxMemUsed;
-                if (MaxMem[2] <= TheDownloadManager->Character.PermCre[2][1].MaxMemUsed) {
-                    MaxMem[2] = TheDownloadManager->Character.PermCre[2][1].MaxMemUsed;
+                MaxB = TheDownloadManager->Character.PermCre[2][1].MaxMemUsed;
+                MaxA = TheDownloadManager->Character.PermCre[2][0].MaxMemUsed;
+                pMax = &MaxMem[2];
+                *pMax = MaxA;
+                if (MaxA <= MaxB) {
+                    *pMax = MaxB;
                 }
                 // STRING: BIONICLE 0x5cd198
                 NuFileWriteStringV(FileHandle, "Permcre slots (%d) (%d) (%d)\r\n", MaxMem[0], MaxMem[1], MaxMem[2]);
-                memset(MasksFound, 0, sizeof(MasksFound));
                 NumMasks = 0;
                 NumDistinctMasks = 0;
-                i = 0;
-                if (i < LevelsAvailable->NumLevelsAvail) {
-                    do {
-                        for (j = 0; j < 4; j++) {
-                            if (LevelsAvailable->GoldCanisterMask[i][j] >= 0 && LevelsAvailable->GoldCanisterMask[i][j] < 100) {
-                                MasksFound[LevelsAvailable->GoldCanisterMask[i][j]]++;
-                            }
+                memset(MasksFound, 0, sizeof(MasksFound));
+                for (i = 0; i < LevelsAvailable->NumLevelsAvail; i++) {
+                    for (j = 0; j < 4; j++) {
+                        if (LevelsAvailable->GoldCanisterMask[i][j] >= 0 && LevelsAvailable->GoldCanisterMask[i][j] < 100) {
+                            MasksFound[LevelsAvailable->GoldCanisterMask[i][j]]++;
                         }
-                        i++;
-                    } while (i < LevelsAvailable->NumLevelsAvail);
+                    }
                 }
                 for (i = 0; i < 100; i++) {
-                    if (1 != MasksFound[i]) {
+                    Count = MasksFound[i];
+                    if (1 != Count) {
                         // STRING: BIONICLE 0x5cd17c
-                        NuFileWriteStringV(FileHandle, "Mask %d found %d times\r\n", i, MasksFound[i]);
+                        NuFileWriteStringV(FileHandle, "Mask %d found %d times\r\n", i, Count);
                     }
-                    NumMasks += MasksFound[i];
-                    if (MasksFound[i] != 0) {
+                    NumMasks += Count;
+                    if (Count != 0) {
                         NumDistinctMasks++;
                     }
                 }
