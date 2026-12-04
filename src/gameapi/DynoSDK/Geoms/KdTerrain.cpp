@@ -272,13 +272,12 @@ int KdTerrain::GetQuadsInAABB(VuVec &Min, VuVec &Max, int MaxQuads, int *QuadLis
 
 // FUNCTION: BIONICLE 0x59de80
 float KdTerrain::SqrDistanceFromPoint(VuVec &P, VuVec &ClosestPoint, float Tolerance) {
-    VuVec Min, Max;
     int QuadList[500];
     float MinSqrDist = FLT_MAX;
     VuVec Rad(Tolerance, Tolerance, Tolerance);
 
-    Min = P - Rad;
-    Max = P + Rad;
+    VuVec Min = SubFwd(P, Rad);
+    VuVec Max = Rad.AddFwd(P);
     int NumQuads = GetQuadsInAABB(Min, Max, 500, QuadList);
     for (int i = 0; i < NumQuads; i++) {
         KdQuad *q = &Quads[QuadList[i]];
@@ -289,15 +288,15 @@ float KdTerrain::SqrDistanceFromPoint(VuVec &P, VuVec &ClosestPoint, float Toler
         VuVec Closest;
         Tri.Init(Verts[ci], Verts[bi], Verts[q->Indeces[0]]);
         float SqrDist = Tri.SqrDistance(P, Closest);
-        if (MinSqrDist > SqrDist) {
+        if (SqrDist < MinSqrDist) {
             MinSqrDist = SqrDist;
             ClosestPoint = Closest;
         }
         if (ci != di) {
             DynoTri Tri2;
-            Tri2.Init(Verts[q->Indeces[0]], Verts[di], Verts[ci]);
+            Tri2.Init(Verts[ci], Verts[di], Verts[bi]);
             SqrDist = Tri2.SqrDistance(P, Closest);
-            if (MinSqrDist > SqrDist) {
+            if (SqrDist < MinSqrDist) {
                 MinSqrDist = SqrDist;
                 ClosestPoint = Closest;
             }
