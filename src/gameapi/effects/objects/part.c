@@ -653,10 +653,10 @@ void UpdatePartEmits(float frametime) {
                             break;
                         }
                         if (pe->ontime >= pe->offtime) {
-                            float r = NuRandFloatSeeded(&partseed);
-                            char hadsounds = pe->sounds;
+                            char hadsounds;
 
-                            pe->offtime = r * pt->ival_on_ran + (pt->ival_on + pe->ontime);
+                            pe->offtime = NuRandFloatSeeded(&partseed) * pt->ival_on_ran + pt->ival_on + pe->ontime;
+                            hadsounds = pe->sounds;
                             if (0 != hadsounds && pe->active != 0) {
                                 for (j = 0; j < 4; j++) {
                                     if (!(pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_ONEDGE)) {
@@ -671,13 +671,13 @@ void UpdatePartEmits(float frametime) {
                             }
                         
                         } else {
-                            float r = NuRandFloatSeeded(&partseed);
                             char wasactive;
-                            float t = (r * pt->ival_off_ran + pt->ival_off) + pe->offtime;
+                            float t = NuRandFloatSeeded(&partseed) * pt->ival_off_ran + pt->ival_off;
                             wasactive = pe->active;
 
-                            nextemit = t + 0.001f;
-                            pe->ontime = t;
+                            nextemit = t + pe->offtime;
+                            pe->ontime = nextemit;
+                            nextemit = nextemit + 0.001f;
                             pe->lastemit = (nextemit - emitival) + 0.001f;
                             if (wasactive == 2) {
                                 pe->active = 0;
@@ -696,9 +696,6 @@ void UpdatePartEmits(float frametime) {
                 if (nextemit < partglobaltime + frametime) {
                     if (0 != pe->active && (pt->cutoff == 0.0f || pe->camdist < pt->cutoff)) {
                         ap = Default_ADDPART;
-                        mom.x = 0.0f;
-                        mom.y = 0.0f;
-                        mom.z = 0.0f;
                         pos.x = NuRandFloatSeeded(&partseed) * pt->varstart.x * 2.0f - pt->varstart.x;
                         pos.y = NuRandFloatSeeded(&partseed) * pt->varstart.y * 2.0f - pt->varstart.y;
                         pos.z = NuRandFloatSeeded(&partseed) * pt->varstart.z * 2.0f - pt->varstart.z;
@@ -708,17 +705,17 @@ void UpdatePartEmits(float frametime) {
                         NuVecAdd(&pos, &pos, &pe->pos);
                         mom.z = 0.0f;
                         mom.x = 0.0f;
-                        mom.y = pt->speed;
                         ap.pos = &pos;
+                        mom.y = pt->speed;
                         mom.x = NuRandFloatSeeded(&partseed) * pt->varemit.x * 2.0f - pt->varemit.x + mom.x;
                         mom.y = NuRandFloatSeeded(&partseed) * pt->varemit.y * 2.0f - pt->varemit.y + mom.y;
                         mom.z = NuRandFloatSeeded(&partseed) * pt->varemit.z * 2.0f - pt->varemit.z + mom.z;
                         NuVecRotateZ(&mom, &mom, pe->emitrotz);
                         NuVecRotateY(&mom, &mom, pe->emitroty);
                         NuVecRotateX(&mom, &mom, pe->emitrotx);
+                        ap.mom = &mom;
                         ap.bounce = pt->bounce;
                         ap.gravity = pt->grav;
-                        ap.mom = &mom;
                         if (pt->objectcount == 0) {
                             whichobject = 0;
                         } else if (pt->objectdistribution == 0) {
@@ -735,61 +732,58 @@ void UpdatePartEmits(float frametime) {
                         if (pt->object[whichobject] == 9999) {
                             ap.gobj = NULL;
                         } else if (pt->object[whichobject] != -1) {
-                            NUGSCN *scene;
-
-                            if (pt->objectscene[whichobject] != 0) {
-                                scene = edbits_things_scene;
-                                if (pt->objectscene[whichobject] != 1) {
-                                    break;
-                                }
+                            if (pt->objectscene[whichobject] == 0) {
+                                ap.hspecial = &hspecial;
+                                NuGScnGetSpecial(&hspecial, part_page_scene[pt->pageid], pt->object[whichobject]);
+                            } else if (pt->objectscene[whichobject] == 1) {
+                                ap.hspecial = &hspecial;
+                                NuGScnGetSpecial(&hspecial, edbits_things_scene, pt->object[whichobject]);
                             } else {
-                                scene = part_page_scene[pt->pageid];
+                                break;
                             }
-                            ap.hspecial = &hspecial;
-                            NuGScnGetSpecial(&hspecial, scene, pt->object[whichobject]);
                         }
                         ap.lifeleft = NuRandFloatSeeded(&partseed) * pt->ranmaxlife + pt->maxlife;
                         NuMtxSetIdentity(&orient);
                         rx = (int)((float)pt->instancevarrotx * NuRandFloatSeeded(&partseed) * 2.0f + (float)pt->instancerotx - (float)pt->instancevarrotx);
                         ry = (int)((float)pt->instancevarroty * NuRandFloatSeeded(&partseed) * 2.0f + (float)pt->instanceroty - (float)pt->instancevarroty);
                         rz = (int)((float)pt->instancevarrotz * NuRandFloatSeeded(&partseed) * 2.0f + (float)pt->instancerotz - (float)pt->instancevarrotz);
-                        ap.rotate_y = pt->instanceroty;
-                        ap.rotate_variation_x = pt->instancevarrotx;
                         ap.rotate_x = pt->instancerotx;
-                        ap.rotate_variation_y = pt->instancevarroty;
+                        ap.rotate_y = pt->instanceroty;
                         ap.rotate_z = pt->instancerotz;
+                        ap.rotate_variation_x = pt->instancevarrotx;
+                        ap.rotate_variation_y = pt->instancevarroty;
                         ap.rotate_variation_z = pt->instancevarrotz;
                         NuMtxRotateX(&orient, rx);
                         NuMtxRotateY(&orient, ry);
                         NuMtxRotateZ(&orient, rz);
-                        orient._31 = pos.y;
                         orient._30 = pos.x;
+                        orient._31 = pos.y;
                         orient._32 = pos.z;
-                        ap.flags = pt->flags & ~0x60000;
                         ap.mtx = &orient;
+                        ap.flags = pt->flags & ~0x60000;
                         if (pt->trail1_debris != -1) {
-                            ap.flags |= 0x40000;
                             ap.trail1 = pt->trail1_debris;
+                            ap.flags |= 0x40000;
                         }
                         if (pt->trail2_debris != -1) {
-                            ap.flags |= 0x40000;
                             ap.trail2 = pt->trail2_debris;
+                            ap.flags |= 0x40000;
                         }
                         if (pt->emitter_debris != -1) {
-                            ap.flags |= 0x20000;
                             ap.make_emitter = pt->emitter_debris;
+                            ap.flags |= 0x20000;
                         }
-                        ap.die_debris = pt->die_debris;
                         ap.trail1_persec = pt->trail1_debris_persec;
                         ap.trail2_persec = pt->trail2_debris_persec;
+                        ap.impact_debris = pt->impact_debris;
                         if (pt->impact_part == -1 && pt->impact_part_name[0] != 0) {
                             pt->impact_part = PARTLookupType(pt->impact_part_name);
                         }
-                        ap.impact_debris = pt->impact_debris;
                         ap.impact_part = pt->impact_part;
+                        ap.die_debris = pt->die_debris;
                         ap.tint.x = pt->tintr;
-                        ap.tint.z = pt->tintb;
                         ap.tint.y = pt->tintg;
+                        ap.tint.z = pt->tintb;
                         AddPart(&ap);
                         if (pe->sounds != 0) {
                             j = 0;
