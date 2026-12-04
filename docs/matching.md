@@ -50,8 +50,20 @@ exact; `tools/permute.py` automates some of them.
     line's brackets and moving it regrouped it. A line nobody touched (`FindBestSplineKVal`'s
     `AlongZ`) has a grouping that differs from the original's. Read the grouping off the code:
     each `fld`/`fmul` pair is a term, and each `faddp` joins the two newest.
-    `tools/fgroup.py 0xADDR [...]` does this for you: it rebuilds each side's sums from the
-    `reccmp --verbose` diff and lists the ones grouped differently (`--all` also the SAME ones).
+    `tools/fgroup.py 0xADDR [...]` does this for you: it rebuilds every sum of both builds' whole
+    function (not only reccmp's diff window) and gives each a verdict (`--all` lists the SAME ones
+    too; `--fresh` after a rebuild).
+    - `unchanged`: the sum sits in a stretch both builds share. `text`: its operands read the same
+      on both sides. `mapped`: they don't (another stack slot or register), and the tool matched
+      them from the code around the sums: the address of a local passed to the same call, the slot
+      that receives the same value, a pointer computed the same way. It prints the operand pairs
+      it used; `(offset)` marks a slot matched only by its distance from a matched one.
+    - `unpaired` means UNKNOWN: the code doesn't say which operand is which. Don't settle it by
+      masking the operands: `GenSplineAlreadyClosed`'s three orders all read
+      `(a*a + b*b) + c*c` masked, and only one is the original's. The line's `by shape alone`
+      note is the old tool's guess, not a verdict.
+    - `tools/fgroup.py --batch ADDRS.txt [--detail OUT.txt]` judges many functions on one reccmp
+      load, one summary line each; `tools/fgroup.py --selftest` runs its tests.
   - **The variant search's `bracket-sum` gains (2026-11-29) came from instruction
     scheduling.** The score rose 0.5 to 7 points in each case.
     - In `MtxMul4` and `ProcessLocatorLOS`, the old build already had the original's
@@ -3418,8 +3430,8 @@ exact; `tools/permute.py` automates some of them.
     `IntersectBoxBox`), so explicit parentheses are what pin the shape, and a different shape can
     round differently. Keep only the grouping the original's asm computes, even when another scores
     higher: permute's 78.1% there re-bracketed two sums, and the original's grouping (76.7%) is
-    what was kept. `tools/fgroup.py` judges only the sums it can pair; compare the unpaired ones it
-    lists too, with the operands masked.
+    what was kept. `tools/fgroup.py` leaves a sum `unpaired` when it can't tell which operand is
+    which; read those from the disassembly, operand by operand (masked shapes mislead).
   - **Searching sum shapes mechanically:** enumerate the chain's trees (leaf orders times
     parenthesisations, 120 to 264 variants) into a `permute.py --try` file, about a minute
     (`build/scratch/boxbox-gen3.py`, `boxbox-gen5.py`). Filter the candidates to the original's
