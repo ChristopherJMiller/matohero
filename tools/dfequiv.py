@@ -14,10 +14,11 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
   tools/dfequiv.py --selftest N            mutation tests on N exact functions
   tools/dfequiv.py --selftest-aligned N    mutation tests on N exact aligned-frame functions
   tools/dfequiv.py --selftest-splice N     inserted-instruction mutants (esp moved around a call)
+  tools/dfequiv.py --selftest-new N        mutants for the 2026-12-04 constructs (see below)
   options: -v (print the bijections of every proven function), --same-code (tag proven
   functions with same_code), --per/--seed (selftests)
 
-Honesty over coverage: any construct not modelled (an instruction, a jump table, a segment
+Honesty over coverage: any construct not modelled (an instruction, an unrecognised jump table, a segment
 override, a stack realignment, a tail jump, ...) makes the answer UNPROVEN, never PROVEN.
 
 What is proved (a simulation proof over the control-flow graph)
@@ -25,7 +26,7 @@ What is proved (a simulation proof over the control-flow graph)
 Both functions are decoded linearly (capstone, as offsetmatch does) and cut into basic blocks.
 The CFG must have the same shape: the same number of blocks, block i of the original paired
 with block i of ours, the same terminator kind and the same successor block indices (a
-conditional's taken/fall-through are not exchanged). Every block must be reachable.
+conditional's taken/fall-through are not exchanged; a table jump's targets entry by entry). Every block must be reachable.
 
 Each block is executed symbolically on both sides from the same entry symbols. Values are
 hash-consed expression nodes (one shared table, so structural equality is id equality):
@@ -81,7 +82,8 @@ Proof discipline and assumptions (read these when auditing)
     them, PROVIDED no pointer into the frame reaches them (no lea of the frame at an offset >= 0, no
     esp/ebp-frame tricks); this assumes the caller never leaks the address of its outgoing arguments.
     Locals (negative offsets) are not aliased by pointers unless a lea of the frame exists anywhere in either
-    function. Stack cells in a 64-byte window above esp at any call (the callee's argument area) never move.
+    function. Stack cells in a 64-byte window above esp at any call (the callee's argument area) never move
+    (exactly the argument size where it is known, see "Call argument windows").
   * Float constants loaded from .rdata (fld/fadd/... mem) compare by VALUE (immutable pool). Integer
     constants/addresses: offsetmatch's FoldedCallees.field_ok (same offset from the same annotated global,
     R2/R3 tables), but stricter: an anchor at a negative or past-the-end offset (the tagged cases of
@@ -179,7 +181,106 @@ side, the function re-linked). Fixes, for plain frames too where noted:
     that never set ebp from esp (__SEH_epilog restores its caller's frame) and `pop esp` give
     "unknown", not the `ret N`.
 
-Known gaps (UNPROVEN, not wrong): SSE; jump tables; fs: segment (SEH); aligned frames that
+SSE 16-byte moves (2026-12-04)
+----------------------------------
+Modelled: movaps and movups between an xmm register and a 16-byte memory operand (both
+directions) and between two xmm registers. Every other SSE instruction is unmodelled.
+  * An xmm register is four 32-bit cells. A load is four `ld(4, a + 4k, version)`, all taken
+    before anything is written; a store is four `st(4, a + 4k, v)` effects. So the memory model
+    is the one of the 4-byte accesses: each cell aliases, orders and renames on its own, and a
+    16-byte copy is equal to four 4-byte integer copies of the same cells.
+  * xmm registers are NOT renamed and carry nothing across a block or a call: a read needs a
+    write in the same block since the last call (else UNPROVEN). The registers written since
+    the last call, by name, with their values, are an argument of every call (a kid of
+    `callargs`, never masked) and must be equal at every block exit. By induction the two
+    sides' xmm state is the same at every call and block boundary, so no assumption about
+    callees reading or returning xmm registers is made. In a callee's analysis
+    (observable_inputs) what a block leaves in xmm registers is observed.
+  * Alignment. movaps faults unless its address is a multiple of 16; movups never does. Nothing
+    is recorded when the address is certainly aligned: a constant multiple of 16, or
+    algn(mask, d) + c with the mask -16 or stronger and c a multiple of 16 (a misaligned
+    constant address is UNPROVEN). Otherwise the requirement is a fact al16(c mod 16, a - c);
+    the residue is a parameter, so neither the slot map nor a paired global rewrites it (two
+    stack cells or two paired globals must be congruent mod 16 as they are). The two sides'
+    fact SETS must be equal per block (Prover.cmp_al16): one side faults in the block exactly
+    when the other does. This is strict in both directions (our movups for the original's
+    movaps is UNPROVEN too). As for any faulting load, the effects a block performs before
+    the fault are not ordered against it.
+  * Coverage: none today. Every movaps of the game (170, in 56 functions) is VuVec::Magnitude
+    inlined: `movaps xmm0, [v] ; mulps xmm0, xmm0 ; movaps xmm1, xmm0 ; shufps ; addss ;
+    movhlps ; addss ; sqrtss ; movss [m], xmm0`, so those functions now stop at the mulps.
+    --selftest-new therefore tests the moves on synthetic code (a copy inserted on both sides).
+
+Jump tables (2026-12-04)
+----------------------------
+MSVC's switch: `cmp x, N-1 ; ja default ; jmp [x*4 + T]`, and the two-level form
+`... ; movzx r, byte ptr [x + B] ; jmp [r*4 + T]` (also `xor r, r ; mov rl, [x + B]`).
+  * The CFG. Func.find_table (only for the two functions under proof; a callee with an indirect
+    jump stays unanalysed, all its registers observed) GUESSES the tables from the instructions
+    falling through to the jump: T from the jump, N from the nearest `ja` and the `cmp` before
+    it, B from a byte load between the `ja` and the jump. It reads the N targets from the image
+    (T[i], or T[B[i]]); T and B must lie in .text/.rdata (never written), every target inside
+    the function. The block is a `jtab` block; its successors are the distinct target blocks in
+    index order, so the usual shape check (same kinds, same successor lists) covers it.
+  * The guess is then PROVED on the symbolic values, each side on its own (Prover.jt_side):
+    the jump's operand is 4*idx + T; idx is the entry value i of a register (direct), or the
+    zero-extended byte jtbyte(B's N bytes, i) (two-level; Exec.load gives a byte read at
+    i + B that node, a function of i by the table's CONTENT, and the block must read B with
+    no other index); the block has ONE predecessor P, ending in `ja`, falling through into
+    it, whose flags are a 32-bit cmp(x, K) with K constant and x the value the register holds
+    at P's exit; N = K + 1 is the bound the tables were decoded with. Hence i < N.
+  * The two sides (Prover.jumptable): P's branch conditions were proved equal by Prover.branch
+    ((`a`, cmp(x, K)) on both sides, operands not exchanged), so the two indices are the same
+    value; the bounds must be equal, and for every i < N the two targets must be the same
+    block number (the composition T[B[i]] in the two-level form, so tables encoded
+    differently but leading to the same blocks are equal; a table byte that stays live in a
+    register still needs the same byte values). The successors' entry states: exit_to.
+  * Not recognised (UNPROVEN): an index re-loaded from memory after the guard (`cmp [ebp-4],
+    N ; ja ; mov r, [ebp-4] ; jmp`), a guard other than `ja` after a compare with a constant,
+    a table jump with several predecessors, tail jumps through a pointer (`jmp [r + n]`,
+    `jmp [import]`), a callee containing a table jump (not analysed; and stack_pop still
+    ASSUMES the rets behind its table pop the same).
+
+Call argument windows (2026-12-04)
+--------------------------------------
+A call's argument window is the stack area its callee may read: [esp, esp + n) at the call.
+It is used twice: in a callee's analysis (observable_inputs), a register the callee pushes
+INTO the window of one of its own calls is observed; in the proof, cells in the window are
+pinned (check_frame, check_calls). The rule was n = the callee's `ret N` if N > 0, else at
+least 64 bytes (a safety margin for an unknown argument size). 64 bytes above a cdecl call
+usually cover the caller's saved registers, so nearly every function calling a cdecl function
+"observed" ebx/esi/edi/ebp, and its callers had to pass identical values in them.
+  * known_args(f, call): the window's size when two sources agree. `ret N`, N > 0: N (unless
+    the callee's own accesses reach beyond it). Plain `ret`: the caller's cleanup, i.e. the
+    first esp-writing instruction after the call in its block being `add esp, N` (else 0),
+    AND the callee's exact extent (args_exact) being known and within N. args_exact reads the
+    callee's code: no frame address at all, esp moved only by push/pop/call/ret/add/sub imm,
+    a consistent stack depth that is 0 at every ret, tail jumps only to exact direct targets.
+    A deferred cleanup, a `pop ecx` cleanup, a variadic or unreadable callee, a call through
+    a pointer: not known, 64 bytes as before.
+  * observable_inputs uses the known size only when no frame address of the analysed function
+    escapes (with one, a callee could reach the cells above its arguments through it; the
+    64-byte rule and the prologue exemption stay as they were). Single-sided, on the
+    original's callee, as the whole analysis is.
+  * check_frame / check_calls use it only when it is known on BOTH sides, call by call, with
+    the same value, and no frame address escapes in either function (a slot map is refused
+    under an escape anyway).
+  * ASSUMED, as for the `ret N` window before: a callee does not read above its own
+    arguments into its caller's frame (and neither do the callee's callees).
+  * Effect on the 85% list: three functions get past their callargs difference
+    (FileLoadSingleEffectType, DynoScene::OldSphereCast, cbPtlGSortMenu) and stop at
+    another one; none becomes PROVEN. The other callargs differences there are not window
+    effects: ecx/edx/eax compared because the callee may return them (edx at ret) or read
+    them, callees that cannot be analysed (aligned frames, _ftol2, SSE), cleanups deferred
+    past the next push.
+  * rep stos. With fewer registers live, esi is now often dead before a `rep stosd`; the rep
+    node carried esi for every string instruction (and replaced it afterwards), so the two
+    sides' junk symbols made equal code UNPROVEN (the exact Profile::NewGame lost its
+    proof). rep stos now neither reads nor writes esi, as the instruction does.
+
+Known gaps (UNPROVEN, not wrong): SSE other than the 16-byte moves (mulps, shufps, addss,
+movhlps, sqrtss, movss: the inlined VuVec::Magnitude); xmm registers renamed or live across a
+block or a call; jump tables in the forms listed above as not recognised; fs: segment (SEH); aligned frames that
 re-save ebp and use it as a general register, or whose slots moved while a local's address
 escapes; a different block layout or a branch sense inversion; dead-code or extra stores;
 registers differing only in dead values at a call (ecx/edx/eax are all compared at calls);
@@ -451,7 +552,8 @@ def call_inputs(image, target, depth=0):
     for bound in sorted({size, 0x400}):  # Ghidra's extent can end before a branch target: retry bounded
         try:
             f = Func(image, target, bound, "callee")
-            obs, _ARGBYTES[key] = observable_inputs(f, depth)
+            obs, lower, exact = observable_inputs(f, depth)
+            _ARGBYTES[key] = (lower, exact)
             out = tuple(r for r in allr if r in obs)
             _ANALYSED.add(key)
             break
@@ -465,7 +567,121 @@ def call_argbytes(image, target):
     """Bytes of stack arguments the callee reads directly ([esp+4..] at its entry), or None when
     unknown (undecodable, a frame address reaching its arguments, a tail jump)."""
     call_inputs(image, target)
-    return _ARGBYTES.get((id(image), target))
+    return _ARGBYTES.get((id(image), target), (None, None))[0]
+
+
+def call_argexact(image, target):
+    """The EXACT extent of the callee's own stack arguments, [esp+4, esp+4+n) at its entry, or
+    None when its code does not settle it (args_exact)."""
+    call_inputs(image, target)
+    return _ARGBYTES.get((id(image), target), (None, None))[1]
+
+
+def args_exact(f, depths, runs):
+    """Bytes of stack arguments the function reads or writes, when its code settles that: every
+    access to its frame is an explicit [esp + n] whose n is certain. Required:
+      * no frame address anywhere (find_escape: no lea of the frame, esp never read as a
+        value, no ebp frame), no table jump, no aligned frame;
+      * a tail jump only at depth 0 to a direct target whose own extent is exact (the target
+        then sees this function's arguments as its own: the larger of the two extents);
+      * esp is written only by push/pop of a 32-bit operand (not esp), call, ret,
+        `add/sub esp, imm` and the padding `lea esp, [esp]` (so not by leave, enter, pushfd,
+        `mov esp, r`, ...);
+      * every frame access is a plain [esp + n] (no index register);
+      * the modelled stack depth agrees on every edge and is 0 at every ret, and every block
+        reaches a ret. The model takes a direct callee's `ret N` and assumes 0 for one it
+        cannot read (a call through a pointer, om.callee_pop None); a wrong 0 leaves the
+        modelled depth too large from there to the ret, where it is caught.
+    What is not covered is a callee of f reading above its own arguments into f's frame; no
+    compiled function does (the assumption already behind the exact `ret N` window)."""
+    X = f.cs.x86
+    if f.escape or f.escape_args or f.align or f.jt or any(d is None for d in depths):
+        return None
+    for ins in f.insns:
+        if not any(ins.reg_name(r) in ("esp", "sp") for r in ins.regs_access()[1]):
+            continue
+        m, ops = ins.mnemonic, ins.operands
+        if m in ("call", "ret"):
+            continue
+        if m in ("push", "pop") and len(ops) == 1 and ops[0].size == 4 and not (ops[0].type == X.X86_OP_REG and ops[0].reg == X.X86_REG_ESP):
+            continue
+        if m in ("add", "sub") and ops[0].type == X.X86_OP_REG and ops[0].reg == X.X86_REG_ESP and ops[1].type == X.X86_OP_IMM:
+            continue
+        if m == "lea" and ops[0].reg == X.X86_REG_ESP and ops[1].mem.base == X.X86_REG_ESP and not ops[1].mem.index \
+                and ops[1].mem.disp == 0 and not ops[1].mem.segment:
+            continue  # `lea esp, [esp]`: MSVC's 4- and 7-byte padding before a loop
+        return None
+    for b in range(len(f.blocks)):
+        d = f.depth_exit.get(b)
+        if d is None or any(depths[f.blocks[t][0]] != d for t in f.succ[b]) or (f.kind[b] in ("ret", "tail") and d != 0):
+            return None
+    tails = []
+    for b in range(len(f.blocks)):
+        if f.kind[b] == "tail":
+            t = f.target(f.insns[f.blocks[b][-1]])
+            tails.append(call_argexact(f.image, t) if t is not None else None)
+    if any(x is None for x in tails):
+        return None
+    reach = {b for b in range(len(f.blocks)) if f.kind[b] in ("ret", "tail")}
+    work = list(reach)
+    while work:
+        for q in f.preds[work.pop()]:
+            if q not in reach:
+                reach.add(q)
+                work.append(q)
+    if len(reach) != len(f.blocks):
+        return None
+    for res in runs:
+        for a, w in res.frame:
+            if decomp(a)[0] != {ESP0: 1}:
+                return None  # an indexed frame access ([esp + r*4 + n]): its extent is not known
+    return max([sx(decomp(a)[1], 32) + w - 4 for res in runs for a, w in res.frame
+                if set(decomp(a)[0]) == {ESP0} and sx(decomp(a)[1], 32) >= 4] + [0] + tails)
+
+
+ARGWIN = [True]  # --old-arg-windows: the 64-byte minimum everywhere (for audit comparisons)
+
+
+def known_args(f, k):
+    """The size of the stack-argument area of the call f.insns[k], when it is KNOWN from two
+    agreeing sources, else None (the 64-byte minimum window then applies):
+      * a callee with `ret N`, N > 0 (stdcall/thiscall): N, unless the callee's own accesses
+        (args_exact) reach beyond N;
+      * a callee with a plain `ret` (cdecl, or thiscall without stack arguments): the caller's
+        cleanup `add esp, N`, the first instruction after the call, in its block, that writes
+        esp (0 when that is something else or the block ends), provided the callee's accesses
+        are exactly known (args_exact) and stay within N. A merged cleanup only makes N
+        larger. A cleanup the compiler deferred past another push, a `pop ecx` cleanup of a
+        callee that reads its argument, a variadic callee (it takes the address of its
+        arguments), a callee the analysis cannot read: None.
+    A call through a pointer is never known."""
+    if not ARGWIN[0]:
+        return None
+    ins = f.insns[k]
+    t = f.target(ins)
+    if t is None:
+        return None
+    pop = om.callee_pop(f.image, t)
+    if pop is None:
+        return None
+    a = call_argexact(f.image, t)
+    if pop > 0:
+        return pop if max(a or 0, call_argbytes(f.image, t) or 0) <= pop else None
+    X = f.cs.x86
+    if a is None:
+        return None
+    n = 0
+    for j in range(k + 1, len(f.insns)):
+        nxt = f.insns[j]
+        if j in f.block_of or nxt.address != f.insns[j - 1].address + f.insns[j - 1].size:
+            break  # the block ends
+        if not any(nxt.reg_name(r) in ("esp", "sp") for r in nxt.regs_access()[1]):
+            continue
+        if nxt.mnemonic == "add" and nxt.operands[0].type == X.X86_OP_REG and nxt.operands[0].reg == X.X86_REG_ESP \
+                and nxt.operands[1].type == X.X86_OP_IMM:
+            n = nxt.operands[1].imm
+        break
+    return n if a <= n else None
 
 
 def observable_inputs(f, depth):
@@ -476,7 +692,9 @@ def observable_inputs(f, depth):
     saved in frame cells are tracked per cell along the CFG, so a prologue `push ebx`
     restored by `pop ebx` is not an observation of ebx, while `push ebx` as an argument is (its
     cell lies in the callee's argument area: its `ret N`, the stack bytes it reads itself, the
-    `add esp, N` after the call, or 64 bytes). With a frame address escaping, cells from the lowest address-taken offset up are
+    `add esp, N` after the call, or 64 bytes; exactly the known argument size (known_args)
+    when no frame address of this function escapes, so that the registers it saves above the
+    arguments of an inner cdecl call are not taken as read by that call). With a frame address escaping, cells from the lowest address-taken offset up are
     reachable by pointers and count, except the prologue's own pushes. Unmodelled: Unproven."""
     import types
     X = f.cs.x86
@@ -500,7 +718,13 @@ def observable_inputs(f, depth):
         if ins.mnemonic == "call":
             t = f.target(ins)
             n = (om.callee_pop(f.image, t) if t is not None else None) or 0  # stdcall: exact
-            if n <= 0:
+            known = known_args(f, idx) if not f.escape else None
+            if n <= 0 and known is not None:
+                # a cdecl callee whose argument size is known (the caller's cleanup and the
+                # callee's own accesses agree), and no pointer into this frame exists: the
+                # cells above the arguments (saved registers, locals) are not the callee's
+                n = known
+            elif n <= 0:
                 # cdecl or indirect: the callee's direct reads and the `add esp, N` cleanup are
                 # lower bounds (an indexed or pointer read of the arguments is not in them), so
                 # they may only widen the 64-byte fallback. Second audit: an indirect call got an
@@ -517,6 +741,7 @@ def observable_inputs(f, depth):
     if not f.escape_args and "tail" not in f.kind:
         argbytes = max([sx(decomp(a)[1], 32) + w - 4 for res in runs for a, w in res.frame
                         if set(decomp(a)[0]) == {ESP0} and sx(decomp(a)[1], 32) >= 4] + [0])
+    exact = args_exact(f, depths, runs)
     prologue = set()  # cells of the leading pushes of block 0
     for idx in f.blocks[0]:
         ins = f.insns[idx]
@@ -543,6 +768,8 @@ def observable_inputs(f, depth):
             return (reach is None or c + w > reach) and c not in prologue
         return False
 
+    cur = [None]  # the block being traced: (effect -> position, its frame stores in order)
+
     def roots(e, out, seen):
         if e in seen:
             return
@@ -563,7 +790,23 @@ def observable_inputs(f, depth):
             killed = vop == "ver" and any(INFO[v][0] == "st" and INFO[v][2][0] == kids[0] and INFO[v][1][0] == params[0]
                                           for v in vkids[1:])  # a store to the very cell earlier in the block
             if c is not None and not killed:
-                out.add(("mem", c, params[0]))
+                # Audit 2026-12-04: a load taken after a call/rep barrier names only the stores
+                # since that barrier, and ("mem", ...) is the BLOCK-ENTRY content of the cell, so
+                # `mov [esp+4], ebx ; call f ; mov eax, [esp+4] ; ret` in one block lost ebx
+                # (as did `pop esi` after a call when esi then reaches a tail jump's callee).
+                # The block's own stores to the cell before the barrier are its sources too,
+                # back to the latest one covering the whole cell.
+                bar = vkids[0] if vop == "ver" else kids[1]
+                pos, fst = cur[0]
+                covered = False
+                for i, sc, sw, val in reversed(fst if bar in pos else []):
+                    if i < pos[bar] and sc < c + params[0] and c < sc + sw:
+                        roots(val, out, seen)
+                        if sc <= c and c + params[0] <= sc + sw:
+                            covered = True
+                            break
+                if not covered:
+                    out.add(("mem", c, params[0]))
         for k in kids:
             roots(k, out, seen)
 
@@ -575,6 +818,9 @@ def observable_inputs(f, depth):
     nb = len(f.blocks)
     exit_regs, exit_flags, exit_x87, obs, fstores = [], [], [], [], []
     for b, res in enumerate(runs):
+        cur[0] = ({eff: i for i, eff in enumerate(res.effects)},
+                  [(i, frame_cell(INFO[eff][2][0]), INFO[eff][1][0], INFO[eff][2][1]) for i, eff in enumerate(res.effects)
+                   if INFO[eff][0] == "st" and frame_cell(INFO[eff][2][0]) is not None])
         exit_regs.append({r: rts(v) for r, v in res.regs.items() if r != "esp"})
         exit_flags.append(rts(res.flags) if res.flags is not None else set())
         exit_x87.append(rts(*res.fnorm[1]))
@@ -597,6 +843,9 @@ def observable_inputs(f, depth):
             o |= rts(res.flags) if res.flags is not None else set()
         if f.kind[b] == "ret":
             o |= rts(res.regs["eax"], res.regs["edx"], *res.fnorm[1])
+        if res.jaddr is not None:
+            o |= rts(res.jaddr)
+        o |= rts(res.xmm, *res.al16)  # what is left in xmm registers; the addresses a movaps faults on
         obs.append(o)
         fstores.append(fs)
     D = [{r: set() for r in R32 if r != "esp"} for _ in range(nb)]
@@ -652,16 +901,20 @@ def observable_inputs(f, depth):
                 if new != XD[s]:
                     XD[s] = new
                     changed = True
-    return O, argbytes
+    return O, argbytes, exact
 
 
 class Func:
     """One function of one exe: instructions, basic blocks, liveness."""
 
-    def __init__(self, image, start, size, label):
+    def __init__(self, image, start, size, label, jtab=False):
         import capstone
         self.cs = capstone
         self.image, self.start, self.label = image, start, label
+        # jump tables (only for the two functions under proof, jtab=True: the prover verifies
+        # each guess of find_table; a callee with an indirect jump stays unanalysed)
+        self.jt = {}  # address of the `jmp [idx*4 + T]` -> (T, bound, byte table or None, targets)
+        prev = {}  # address -> address of the instruction decoded just before it (fall-through)
         md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
         md.detail = True
         # Reachable code only (Ghidra's extent can end early or include jump-table data).
@@ -691,8 +944,14 @@ class Func:
                     ops = ins.operands
                     if ops and ops[0].type == capstone.x86.X86_OP_IMM:
                         todo.append(ops[0].imm)
+                    elif m == "jmp" and jtab:
+                        tab = self.find_table(ins, prev, got_, lo, hi)
+                        if tab is not None:
+                            self.jt[pc] = tab
+                            todo.extend(tab[3])
                     if m == "jmp":
                         break
+                prev[nxt] = pc
                 pc = nxt
         self.insns = [got_[a] for a in sorted(got_)]
         if not self.insns:
@@ -718,6 +977,66 @@ class Func:
             return ops[0].imm
         return None
 
+    def find_table(self, ins, prev, got_, lo, hi):
+        """A GUESS at MSVC's switch tables behind `jmp dword ptr [idx*4 + T]`, from the
+        instructions that fall through to it: the nearest `ja` and, before it, `cmp x, N-1`
+        give the bound N; a byte load `[r + B]` between the `ja` and the jmp makes it the
+        two-level form (index i -> T[B[i]]). Returns (T, N, B or None, the N target addresses
+        in index order) or None (not recognised: the jump stays an unmodelled indirect jump).
+        Only the control-flow graph is built from the guess; Prover.jumptable then proves, on
+        the symbolic values, that the jump reads exactly these tables with an index below N."""
+        X = self.cs.x86
+        op = ins.operands[0]
+        if op.type != X.X86_OP_MEM or op.mem.base or not op.mem.index or op.mem.scale != 4 or op.mem.segment:
+            return None
+        table = op.mem.disp & M
+        between, a = [], prev.get(ins.address)
+        while a is not None and got_[a].mnemonic != "ja" and len(between) < 6:
+            between.append(got_[a])
+            a = prev.get(a)
+        if a is None or got_[a].mnemonic != "ja":
+            return None
+        c = prev.get(a)
+        for _ in range(4):  # (mov/push/pop between the cmp and the ja)
+            if c is None or got_[c].mnemonic == "cmp":
+                break
+            c = prev.get(c)
+        if c is None or got_[c].mnemonic != "cmp" or got_[c].operands[1].type != X.X86_OP_IMM:
+            return None
+        n = (got_[c].operands[1].imm & M) + 1
+        if not 1 <= n <= 1024:
+            return None
+        btab = None
+        for i in between:
+            for o in i.operands:
+                if o.type == X.X86_OP_MEM and o.size == 1 and o.mem.base and not o.mem.index \
+                        and not o.mem.segment and self.readonly(o.mem.disp & M):
+                    btab = o.mem.disp & M
+        try:
+            if btab is not None:
+                if not self.readonly(btab + n - 1):
+                    return None
+                sel = list(self.image.read(btab, n))
+            else:
+                sel = list(range(n))
+            m = max(sel) + 1
+            if not self.readonly(table) or not self.readonly(table + 4 * m - 1):
+                return None
+            raw = self.image.read(table, 4 * m)
+        except Exception:
+            return None
+        ent = [int.from_bytes(raw[4 * k:4 * k + 4], "little") for k in range(m)]
+        targets = [ent[k] for k in sel]
+        if not all(lo <= t < hi for t in targets):
+            return None
+        return table, n, btab, targets
+
+    def readonly(self, va):
+        """In .text or .rdata: bytes the program never writes (the assumption already made for
+        the float constants of .rdata)."""
+        sec = self.image.section(va)
+        return sec is not None and sec[0] in (".text", ".rdata")
+
     def build_blocks(self):
         n = len(self.insns)
         leaders = {0}
@@ -734,8 +1053,14 @@ class Func:
                     leaders.add(k + 1)
                 if m != "ret":
                     t = self.target(ins)
+                    if ins.address in self.jt:
+                        for t in self.jt[ins.address][3]:
+                            if t not in self.index:
+                                raise Unproven(f"{self.label}: jump table at {ins.address:#x} leads to undecoded code")
+                            leaders.add(self.index[t])
+                        continue
                     if t is None:
-                        raise Unproven(f"{self.label}: indirect jump at {ins.address:#x} (jump table)")
+                        raise Unproven(f"{self.label}: indirect jump at {ins.address:#x} (jump table not recognised, or a tail jump through a pointer)")
                     if t not in self.index:
                         if m != "jmp":
                             raise Unproven(f"{self.label}: conditional jump out of the function at {ins.address:#x}")
@@ -749,6 +1074,7 @@ class Func:
             self.blocks.append(list(range(s, e)))
             self.block_of[s] = bi
         self.succ, self.kind, self.cond = [], [], []
+        self.jtab = {}  # block of a table jump -> the target block of every index, in index order
         for bi, blk in enumerate(self.blocks):
             last = self.insns[blk[-1]]
             m = last.mnemonic
@@ -756,6 +1082,10 @@ class Func:
             if m == "ret":
                 self.kind.append("ret")
                 self.succ.append([])
+            elif last.address in self.jt:
+                self.jtab[bi] = [self.block_of[self.index[t]] for t in self.jt[last.address][3]]
+                self.kind.append("jtab")
+                self.succ.append(list(dict.fromkeys(self.jtab[bi])))  # each once, in index order
             elif m == "jmp" and self.target(last) not in self.index:
                 self.kind.append("tail")
                 self.succ.append([])
@@ -836,6 +1166,7 @@ class Func:
         blocks_at = {self.blocks[b][0]: b for b in range(len(self.blocks))}
         bwork = [(0, 0)]
         seen = {}
+        self.depth_exit = {}  # block -> depth after its last instruction
         while bwork:
             b, d = bwork.pop()
             if b in seen:
@@ -858,6 +1189,7 @@ class Func:
                     t = self.target(ins)
                     pop = om.callee_pop(self.image, t) if t is not None else 0
                     d = d - (pop or 0)
+            self.depth_exit[b] = d
             for t in self.succ[b]:
                 bwork.append((t, d))
         return out
@@ -999,6 +1331,13 @@ class Exec:
         self.cs = func.cs
         self.aligned = getattr(ctx, "aligned", False)
         self.leaks = set()  # aligned mode: "args" / "local", a frame address used as a value
+        self.jaddr = None
+        # a block ending in a two-level table jump: its byte table (address, the N bytes)
+        tab = func.jt.get(func.insns[func.blocks[bi][-1]].address)
+        self.jtb = (tab[2], bytes(func.image.read(tab[2], tab[1]))) if tab and tab[2] is not None else None
+        self.jtbytes = set()  # the indices the byte table was read with
+        self.xmm = {}  # xmm register -> four 32-bit cells, written in this block since the last call
+        self.al16 = set()  # `al16` facts: addresses a movaps requires to be 16-aligned
         self.upop = getattr(ctx, "upop", {}).get(side, {})  # aligned mode: solved unknown stack effects
 
     # --- register access
@@ -1122,6 +1461,15 @@ class Exec:
             if sec is not None and sec[0] == ".rdata":
                 # an immutable constant-pool float: its value, not its address
                 return mk("fconstmem", (w, bytes(self.f.image.read(cval(a), w))))
+        if kind == "ld" and w == 1 and self.jtb is not None:
+            t, c = decomp(a)
+            if c == self.jtb[0] and list(t.values()) == [1]:
+                # the byte table of this block's table jump, read at i + B: the value B[i] as a
+                # function of i, by the table's CONTENT (read-only bytes). Valid for i < N only:
+                # Prover.jt_side proves that for the jump's index and refuses any other index.
+                i = next(iter(t))
+                self.jtbytes.add(i)
+                return mk("jtbyte", (self.jtb[1],), (i,))
         self.note_frame(a, w)
         return mk(kind, (w,), (a, self.version(a, w)))
 
@@ -1203,7 +1551,8 @@ class Exec:
         if self.f.kind[self.B] == "tail":
             t = self.f.target(self.f.insns[blk[-1]])
             inp = call_inputs(self.f.image, t)
-            args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS) + (self.x87args(),))
+            args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS)
+                      + (self.x87args(), self.xmmargs()))
             self.effects.append(args)
             self.callinfo[args] = inp
             node = mk("tail", (), (mk("callt", (t,)),))
@@ -1215,6 +1564,8 @@ class Exec:
         res.callinfo = self.callinfo
         res.callesp = self.callesp
         res.leaks = self.leaks
+        res.xmm, res.al16 = self.xmmargs(), self.al16
+        res.jaddr, res.jtbytes = self.jaddr, self.jtbytes
         res.taken = taken_offsets(list(self.effects) + [v for r, v in self.regs.items() if r != "esp"])
         return res
 
@@ -1236,6 +1587,9 @@ class Exec:
         if m.startswith("set"):
             cc = cc_of(m, "set")
             self.wr(ops[0], mk("setcc", (cc,), (self.need_flags(),)))
+            return
+        if m == "jmp" and ins.address in self.f.jt:
+            self.jaddr = self.addr(ops[0])  # the table cell read (Prover.jumptable)
             return
         if m.startswith("j"):
             return  # terminator, handled by the prover
@@ -1500,10 +1854,13 @@ class Exec:
             self.leak(self.regs["ebp"])
         # the x87 stack is an argument too (the CRT's _ftol/_CIsqrt/... read st0): an audit
         # mutant changed `fmul st(1)` before __ftol2 and stayed proven without it
-        args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS) + (self.x87args(),))
+        args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS)
+                  + (self.x87args(), self.xmmargs()))
+        self.xmm = {}  # caller-saved: whatever the callee leaves there is not ours to read
         self.effects.append(args)
         self.callinfo[args] = inp
-        self.callesp.append((self.regs["esp"], op.imm if op.type == self.cs.x86.X86_OP_IMM else None))
+        self.callesp.append((self.regs["esp"], op.imm if op.type == self.cs.x86.X86_OP_IMM else None,
+                             known_args(self.f, self.f.index[ins.address])))
         node = mk("call", (self.ncall,), (tgt,))
         self.ncall += 1
         self.barrier_effect(node)
@@ -1532,12 +1889,90 @@ class Exec:
         net, top = self.fnorm()
         return mk("x87", (net,), top)
 
+    # --- SSE: 16-byte moves only
+    def xmmargs(self):
+        """The xmm registers written in this block since the last call, by NAME (no renaming):
+        part of a call's arguments and of the state compared at every block exit."""
+        names = tuple(sorted(self.xmm))
+        return mk("xmm", names, tuple(v for n in names for v in self.xmm[n]))
+
+    def align16(self, a):
+        """movaps faults (#GP) unless its memory operand is 16-aligned. Nothing to record when
+        that is certain (a constant multiple of 16; the aligned frame base of a mask of -16 or
+        stronger plus a multiple of 16). Otherwise the requirement is the fact al16(c mod 16,
+        a - c): `a - c + (c mod 16)` is a multiple of 16. The residue is a parameter, so neither
+        the slot map nor a paired global moves it; the two sides' fact sets are compared per
+        block (Prover.cmp_al16)."""
+        t, c = decomp(a)
+        if not t:
+            if c % 16:
+                raise Unsupported("movaps on a misaligned constant address")
+            return
+        if len(t) == 1 and c % 16 == 0:
+            (k, v), = t.items()
+            if v == 1 and INFO[k][0] == "algn" and INFO[k][1][0] in (-16, -32, -64):
+                return
+        self.al16.add(mk("al16", (c & 15,), (lin(t, 0),)))
+
+    def sse_mov(self, ins, ops, aligned):
+        """movaps/movups xmm<-m128, m128<-xmm, xmm<-xmm: a copy of four 32-bit cells, so the
+        memory model is the one of the 4-byte accesses (four loads taken before any of the four
+        stores; each cell aliases on its own). An xmm register can only be read after a write
+        in the same block and since the last call."""
+        X = self.cs.x86
+        if len(ops) != 2:
+            raise Unsupported(f"{ins.mnemonic} form")
+
+        def xname(o):
+            n = ins.reg_name(o.reg)
+            if not re.fullmatch(r"xmm[0-7]", n or ""):
+                raise Unsupported(f"{ins.mnemonic} operand {n}")
+            return n
+        d, s_ = ops
+        if d.type == X.X86_OP_MEM and s_.type == X.X86_OP_MEM:
+            raise Unsupported(f"{ins.mnemonic} form")
+        if s_.type == X.X86_OP_REG:
+            n = xname(s_)
+            if n not in self.xmm:
+                raise Unsupported(f"{n} read with no write in the block since the last call")
+            v = self.xmm[n]
+        elif s_.type == X.X86_OP_MEM and s_.size == 16:
+            a = self.addr(s_)
+            if aligned:
+                self.align16(a)
+            v = tuple(self.load(add(a, const(4 * k)), 4) for k in range(4))
+        else:
+            raise Unsupported(f"{ins.mnemonic} form")
+        if d.type == X.X86_OP_REG:
+            self.xmm[xname(d)] = v
+        elif d.type == X.X86_OP_MEM and d.size == 16:
+            a = self.addr(d)
+            if aligned:
+                self.align16(a)
+            for k in range(4):
+                self.store(add(a, const(4 * k)), 4, v[k])
+        else:
+            raise Unsupported(f"{ins.mnemonic} form")
+
+    def i_movaps(self, ins, ops):
+        self.sse_mov(ins, ops, True)
+
+    def i_movups(self, ins, ops):
+        self.sse_mov(ins, ops, False)
+
     def rep(self, ins, ops, kind):
         r = self.regs
-        node = mk("rep", (self.ncall, kind), (r["esi"], r["edi"], r["ecx"], snap(r["eax"]) if kind.startswith("stos") else mk("undef")))
+        # rep stos reads eax, ecx, edi and leaves esi alone; rep movs reads esi, edi, ecx.
+        # (esi was a kid of every rep node and was replaced after it. With esi dead on both
+        # sides before a rep stos, the two junk symbols made equal code UNPROVEN: Profile::
+        # NewGame, once a callee further down no longer counted as reading esi, 2026-12-04.)
+        stos = kind.startswith("stos")
+        node = mk("rep", (self.ncall, kind), (mk("undef") if stos else r["esi"], r["edi"], r["ecx"],
+                                              snap(r["eax"]) if stos else mk("undef")))
         self.ncall += 1
         self.barrier_effect(node)
-        r["esi"] = mk("repesi", (kind,), (node,))
+        if not stos:
+            r["esi"] = mk("repesi", (kind,), (node,))
         r["edi"] = mk("repedi", (kind,), (node,))
         r["ecx"] = const(0)
 
@@ -2074,6 +2509,23 @@ class Prover:
                 raise Unproven(f"effect differs: {describe(um_o[0])}  /  {describe(um_s[0])}")
         raise Unproven("effect comparison did not converge")
 
+    def cmp_al16(self, fo, fs):
+        """The alignment requirements (Exec.align16) of the block must be the same SET of facts
+        on both sides: then one side faults in the block exactly when the other does. (As for
+        any faulting load, the effects done before the fault are not ordered against it.)"""
+        so = set(fo)
+        for _ in range(64):
+            ss = {self.ren(x) for x in fs}
+            if ss == so:
+                return
+            for x, y in ((x, y) for x in sorted(so - ss) for y in sorted(fs) if self.ren(y) not in so):
+                if self.unify(x, y):
+                    break
+            else:
+                d = sorted(so ^ ss)[0]
+                raise Unproven(f"movaps alignment requirements differ ({describe(d)} on one side only)")
+        raise Unproven("movaps alignment comparison did not converge")
+
     # --- one block pair
     def prove(self):
         """Learn the slot and constant maps in a first pass, then re-run the whole proof with
@@ -2111,6 +2563,7 @@ class Prover:
         self.taken_o, self.taken_s = set(), set()
         self.callesp_o, self.callesp_s = [], []
         self.stats = collections.Counter()
+        self.res = {}
         for b in o.rpo:
             if b not in self.entries:
                 raise Unproven(f"block {b}: no processed predecessor")
@@ -2131,6 +2584,7 @@ class Prover:
         self.frame_s += rs.frame
         self.callesp_o += ro.callesp
         self.callesp_s += rs.callesp
+        self.res[b] = (ro, rs)
         self.taken_o |= ro.taken
         self.taken_s |= rs.taken
         if self.aligned and not (ro.leaks | rs.leaks) <= self.leaks:
@@ -2138,9 +2592,14 @@ class Prover:
         self.stats["effects"] += len(ro.effects)
         self.stats["insns"] += len(o.blocks[b])
         self.cmp_effects(ro.effects, rs.effects, ro.callinfo, rs.callinfo)
+        self.cmp_al16(ro.al16, rs.al16)
+        if not self.unify(ro.xmm, rs.xmm):
+            raise Unproven(f"xmm registers at the block's exit: {describe(ro.xmm)}  /  {describe(rs.xmm)}")
         kind = o.kind[b]
         if kind == "jcc":
             self.branch(b, ro, rs)
+        if kind == "jtab":
+            self.jumptable(b, ro, rs)
         if kind in ("ret", "tail"):
             self.ret(b, ro, rs, kind)
             return
@@ -2160,6 +2619,82 @@ class Prover:
             if c == co and self.unify(fo, f):
                 return
         raise Unproven(f"branch condition j{co} on {describe(fo)} against j{cs_} on {describe(fs)}")
+
+    def jumptable(self, b, ro, rs):
+        """A block ending in `jmp [idx*4 + T]`. Each side on its own (jt_side): the jump reads
+        the tables Func.find_table decoded, with the index the guarding `ja` of the block's only
+        predecessor P left below the bound N. The two indices are the same value: Prover.branch
+        proved P's conditions equal, (`a`, cmp(x, N-1)) on both sides, and x is the index on
+        each side. Then: the same N, and for every i < N the two targets are the same block
+        (blocks are paired by number). The successors' entry states are proved by exit_to as
+        for any other edge."""
+        ns = []
+        for side, (f, name, res) in enumerate(((self.o, "the original", ro), (self.s, "ours", rs))):
+            try:
+                ns.append(self.jt_side(f, b, res, side))
+            except Unproven as e:
+                raise Unproven(f"jump table of {name}: {e}")
+        if ns[0] != ns[1]:
+            raise Unproven(f"jump table bounds differ ({ns[0]} / {ns[1]})")
+        to, ts = self.o.jtab[b], self.s.jtab[b]
+        if len(to) != ns[0] or len(ts) != ns[0]:
+            raise Unproven("internal: jump table length")
+        for i, (x, y) in enumerate(zip(to, ts)):
+            if x != y:
+                raise Unproven(f"jump table entry {i} leads to block {x} in the original, to block {y} in ours")
+
+    def jt_side(self, f, b, res, side):
+        """One side of a table jump; returns the proved bound N. Checked on the symbolic values:
+          * the jump's memory operand is 4*idx + T with T the decoded table;
+          * two-level form: idx is the zero-extended byte loaded from i + B, B the decoded byte
+            table (both tables lie in .text/.rdata, never written, so the stores before the load
+            do not matter). Exec.load makes that byte the node jtbyte(the N bytes of B, i), so
+            it compares by the table's content wherever it flows (it often stays live in a
+            register), and the block reads B with no other index. Direct form: idx is i;
+          * i is the block-entry value of a register r;
+          * the block has ONE predecessor P, which ends in `ja` and reaches the block by falling
+            through; P's flags are cmp(x, K) on 32 bits with K a constant, and r holds x at P's
+            exit. So i <= K unsigned, and N = K + 1 must be the bound the tables were decoded
+            with."""
+        last = f.insns[f.blocks[b][-1]]
+        table, n, btab, _ = f.jt[last.address]
+        t, c = decomp(res.jaddr)
+        if c != table or list(t.values()) != [4]:
+            raise Unproven(f"the jump reads {describe(res.jaddr)}, not the decoded table")
+        idx = next(iter(t))
+        if btab is not None:
+            op, params, kids = INFO[idx]
+            if op == "zx" and params == (1,):
+                v = kids[0]  # movzx r, byte ptr [i + B]
+            elif op == "m8l" and kids[0] == const(0):
+                v = kids[1]  # xor r, r ; mov rl, byte ptr [i + B]
+            else:
+                raise Unproven(f"the index {describe(idx)} is not a zero-extended table byte")
+            if INFO[v][0] != "jtbyte":
+                raise Unproven(f"the index {describe(idx)} is not read from the decoded byte table")
+            idx = INFO[v][2][0]
+        elif INFO[idx][0] in ("zx", "m8l"):
+            raise Unproven("a byte-table index with no byte table decoded")
+        if INFO[idx][0] != "in" or INFO[idx][1][0] != b:
+            raise Unproven(f"the index {describe(idx)} is not a register value at the block's entry")
+        if any(x != idx for x in res.jtbytes):
+            raise Unproven("the byte table is also read with an index that is not the guarded one")
+        regs = [r for r in R32 if r != "esp" and self.entries[b][side]["regs"][r] == idx]
+        preds = f.preds[b]
+        if len(preds) != 1 or f.kind[preds[0]] != "jcc" or f.succ[preds[0]][1] != b or f.succ[preds[0]][0] == b:
+            raise Unproven("the table jump is not guarded by one fall-through predecessor")
+        P = preds[0]
+        if f.cond[self.cond_index(f, P)] != "a":
+            raise Unproven("the guard before the table jump is not `ja`")
+        fl = self.res[P][side].flags
+        if fl is None or INFO[fl][0] != "fl" or INFO[fl][1] != ("cmp", 4) or not is_const(INFO[fl][2][1]):
+            raise Unproven("the guard before the table jump is not a 32-bit compare with a constant")
+        x, k = INFO[fl][2]
+        if not any(self.res[P][side].regs[r] == x for r in regs):
+            raise Unproven("the guard before the table jump does not compare the index")
+        if cval(k) + 1 != n:
+            raise Unproven("the guard's bound is not the one the table was decoded with")
+        return n
 
     def cond_index(self, f, b):
         return sum(1 for x in range(b) if f.kind[x] == "jcc")
@@ -2293,7 +2828,7 @@ class Prover:
                 out[p] = img[1]
             return out
         indexed = None
-        for (eo, to), (es, ts) in zip(self.callesp_o, self.callesp_s):
+        for (eo, to, ko), (es, ts, ks) in zip(self.callesp_o, self.callesp_s):
             if eo == es:
                 if not any(a != b for a, b in self.sigma.items()):
                     continue
@@ -2328,6 +2863,8 @@ class Prover:
             if d and indexed:
                 raise Unproven("esp at a call differs between the sides, with indexed frame accesses")
             n = 64 if to is None else max(64, om.callee_pop(self.o.image, to) or 0, call_argbytes(self.o.image, to) or 0)
+            if ko is not None and ko == ks and not self.escape:
+                n = ko  # the argument size is known on both sides (known_args) and agrees
             for (k, x), y in cache["s"].items():
                 if k != ps[0]:
                     continue
@@ -2389,18 +2926,18 @@ class Prover:
                     raise Unproven(f"{name}: stack cells {keys[i - 1]:+#x} and {k:+#x} overlap")
         # a callee reads its stack arguments by position: cells at or above esp at a call (a
         # 64-byte window, the argument area) must not be renamed
-        def windows(vals, image):
-            out = []
-            for v, tgt in vals:
+        # (64 bytes at least, more when the callee reads more; exactly the argument size when
+        # it is known on BOTH sides and agrees, known_args. No frame address escapes here.)
+        wo, ws = [], []
+        for co_, cs2 in zip(self.callesp_o, self.callesp_s):
+            known = co_[2] if co_[2] is not None and co_[2] == cs2[2] else None
+            for (v, tgt, _), image, out in ((co_, self.o.image, wo), (cs2, self.s.image, ws)):
                 p = pure(v)
                 if p is not None and self.renamable((p[0],)):
-                    # the callee's known argument size may widen the 64-byte window, never shrink it
                     n = 64 if tgt is None else max(64, om.callee_pop(image, tgt) or 0, call_argbytes(image, tgt) or 0)
-                    out.append((p[1], n))
+                    out.append((p[1], n if known is None else known))
                 elif self.aligned:
                     raise Unproven("a call outside the aligned region with moved stack cells")
-            return out
-        wo, ws = windows(self.callesp_o, self.o.image), windows(self.callesp_s, self.s.image)
         for s_off, o_off in self.sigma.items():
             so = sx(s_off, 32)
             oo = sx(o_off, 32)
@@ -2440,6 +2977,8 @@ def describe(e, depth=0):
         return f"{params[1]}@b{params[0]}"
     if op == "esp0":
         return "esp0"
+    if op == "jtbyte":
+        return f"jtbyte({len(params[0])} bytes,{describe(kids[0], depth + 1)})"
     if op == "lin":
         parts = []
         for k, c in zip(kids, params[1]):
@@ -2497,8 +3036,40 @@ class Ctx:
         return len(data.rstrip(b"\xcc\x90"))
 
 
+_INPUTS_WIDE = {}  # observable_inputs under the 64-byte windows (check's fallback), kept apart
+
+
 def check(ctx, addr, verbose=False, patch=None):
-    """(True, summary) when proven, (False, reason) otherwise."""
+    """(True, summary) when proven, (False, reason) otherwise.
+
+    Tried with the known argument windows first, then, if that fails, with the 64-byte
+    minimum windows everywhere (--old-arg-windows). Each mode is a sound proof on its own
+    (the narrower windows compare fewer callee inputs at calls; the 64-byte ones compare more
+    and pin the cells there), so a proof in either one stands. The fallback keeps functions
+    the narrower windows lose: with fewer cells observed at a call, a store reordered across
+    a push is no longer pinned to its cell there, and the slot pairing can go wrong
+    (xCreaturePerm 0x46c240). Its observable_inputs cache is kept apart from the main one,
+    because those results depend on the window mode. Not with a patch (the selftests test
+    one mode at a time) or when the mode is already the 64-byte one."""
+    global _INPUTS
+    ok, info = _check_once(ctx, addr, verbose, patch)
+    if ok or patch or not ARGWIN[0]:
+        return ok, info
+    saved = _INPUTS
+    _INPUTS = _INPUTS_WIDE
+    ARGWIN[0] = False
+    try:
+        ok2, info2 = _check_once(ctx, addr, verbose, patch)
+    finally:
+        ARGWIN[0] = True
+        _INPUTS = saved
+    if ok2:
+        return True, info2 + " (with the 64-byte argument windows)"
+    return ok, info
+
+
+def _check_once(ctx, addr, verbose=False, patch=None):
+    """check() in the current window mode."""
     e = ctx.report.get(f"{addr:#x}")
     if e is None or not e.get("recomp") or e.get("stub"):
         return False, "not in the report (no matched function of ours)"
@@ -2507,14 +3078,14 @@ def check(ctx, addr, verbose=False, patch=None):
     if not size or not osz:
         return False, "no size for one side"
     try:
-        o = Func(ctx.orig_img, addr, max(osz, size) + 0x20, "orig")
+        o = Func(ctx.orig_img, addr, max(osz, size) + 0x20, "orig", jtab=True)
         img = ctx.ours_img
         if patch:
             img = Patched(ctx.ours_img, patch)
             SIZE_OF[id(img)] = ctx.our_size
             _INPUTS.clear()
             _ARGBYTES.clear()
-        s = Func(img, ra, size, "ours")
+        s = Func(img, ra, size, "ours", jtab=True)
         p = Prover(o, s, ctx.callees, addr, ra)
         p.prove()
     except Unproven as ex:
@@ -2631,7 +3202,7 @@ def selftest(ctx, count, per, seed):
         done += 1
         e = ctx.report[f"{addr:#x}"]
         ra = int(e["recomp"], 16)
-        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours")
+        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
         pairs = []
         for blk in f.blocks:
             for x, y in zip(blk, blk[1:]):
@@ -2743,7 +3314,7 @@ def selftest_aligned(ctx, count, per, seed):
             continue
         done += 1
         ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
-        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours")
+        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
         X = f.cs.x86
         muts = collections.defaultdict(list)  # class -> [(patch, text)]
 
@@ -2926,12 +3497,12 @@ def selftest_splice(ctx, count, seed):
             continue
         ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
         size = ctx.our_size(ra)
-        f = Func(ctx.ours_img, ra, size, "ours")
+        f = Func(ctx.ours_img, ra, size, "ours", jtab=True)
         calls = [k for k, i in enumerate(f.insns) if i.mnemonic == "call"][:3]
-        if not calls:
+        if not calls or f.jt:  # (relink does not move a jump table's targets)
             continue
         done[frame] += 1
-        o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], size) + 0x20, "orig")
+        o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], size) + 0x20, "orig", jtab=True)
         sub4, add4 = b"\x83\xEC\x04", b"\x83\xC4\x04"
         for k in calls:
             for name, pre, post in (("sub esp,4 ; call ; add esp,4", sub4, add4), ("add esp,4 ; call ; sub esp,4", add4, sub4)):
@@ -2942,7 +3513,7 @@ def selftest_splice(ctx, count, seed):
                 _INPUTS.clear()
                 _ARGBYTES.clear()
                 try:
-                    Prover(o, Func(img, ra, len(code), "ours"), ctx.callees, addr, ra).prove()
+                    Prover(o, Func(img, ra, len(code), "ours", jtab=True), ctx.callees, addr, ra).prove()
                     ok = True
                 except Unproven:
                     ok = False
@@ -2956,6 +3527,260 @@ def selftest_splice(ctx, count, seed):
         print(f"  {k[0]:8s} {k[1]:30s} {k[2]:9s} {stats[k]}")
     for x in odd:
         print("  CHECK", x)
+
+
+def splice_check(ctx, keep, addr, ins_o, ins_s):
+    """Prove addr with raw instructions inserted on both sides: ins_o / ins_s are lists of
+    (instruction index, bytes), the code re-linked in place. True when PROVEN."""
+    ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+    size = ctx.our_size(ra)
+    sides = []
+    for img, va, extent, ins, sizer in ((ctx.orig_img, addr, max(ctx.sizes[addr], size) + 0x20, ins_o, ctx.sizes.get),
+                                        (ctx.ours_img, ra, size, ins_s, ctx.our_size)):
+        f = Func(img, va, extent, "base", jtab=True)
+        items = []
+        for k, it in enumerate(f.insns):
+            items += [raw for at, raw in ins if at == k] + [it]
+        code = relink(items, va)
+        new = Spliced(img, va, code)
+        keep.append(new)  # (the caches are keyed by id(image): no id may be reused)
+        SIZE_OF[id(new)] = sizer
+        sides.append((new, va, len(code)))
+    try:
+        (io, vo, no), (is_, vs, ns) = sides
+        Prover(Func(io, vo, no, "orig", jtab=True), Func(is_, vs, ns, "ours", jtab=True), ctx.callees, addr, ra).prove()
+        return True
+    except (Unproven, RecursionError):
+        return False
+    except Exception:
+        return False
+
+
+# movaps xmm0, [ecx+0x20] ; movaps [edx+0x40], xmm0 and the pieces of its mutants
+SSE_LOAD, SSE_STORE = b"\x0F\x28\x41\x20", b"\x0F\x29\x42\x40"
+SSE_CASES = [
+    # (class, expected PROVEN, original's instructions, ours)
+    ("control: the same 16-byte copy", True, [SSE_LOAD, SSE_STORE], [SSE_LOAD, SSE_STORE]),
+    ("control: movups copy", True, [b"\x0F\x10\x41\x20", b"\x0F\x11\x42\x40"], [b"\x0F\x10\x41\x20", b"\x0F\x11\x42\x40"]),
+    ("control: through xmm1 on both sides", True, [SSE_LOAD, b"\x0F\x28\xC8", b"\x0F\x29\x4A\x40"],
+     [SSE_LOAD, b"\x0F\x28\xC8", b"\x0F\x29\x4A\x40"]),
+    ("control: independent store moved (same base, disjoint)", True,
+     [SSE_LOAD, b"\x89\x41\x30", SSE_STORE], [b"\x89\x41\x30", SSE_LOAD, SSE_STORE]),
+    ("control: store just below the loaded cells moved", True,
+     [SSE_LOAD, b"\x89\x41\x1C", SSE_STORE], [b"\x89\x41\x1C", SSE_LOAD, SSE_STORE]),
+    ("control: store just above the stored cells moved", True,
+     [SSE_LOAD, SSE_STORE, b"\x89\x42\x50"], [SSE_LOAD, b"\x89\x42\x50", SSE_STORE]),
+    ("load moved after a store into its last cell", False,
+     [SSE_LOAD, b"\x89\x41\x2C", SSE_STORE], [b"\x89\x41\x2C", SSE_LOAD, SSE_STORE]),
+    ("load moved after a store straddling its first cell", False,
+     [SSE_LOAD, b"\x89\x41\x1E", SSE_STORE], [b"\x89\x41\x1E", SSE_LOAD, SSE_STORE]),
+    ("16-byte store moved after a store straddling its end", False,
+     [SSE_LOAD, SSE_STORE, b"\x89\x42\x4E"], [SSE_LOAD, b"\x89\x42\x4E", SSE_STORE]),
+    ("load displacement +4", False, [SSE_LOAD, SSE_STORE], [b"\x0F\x28\x41\x24", SSE_STORE]),
+    ("load displacement +16", False, [SSE_LOAD, SSE_STORE], [b"\x0F\x28\x41\x30", SSE_STORE]),
+    ("store displacement +4", False, [SSE_LOAD, SSE_STORE], [SSE_LOAD, b"\x0F\x29\x42\x44"]),
+    ("store displacement +16", False, [SSE_LOAD, SSE_STORE], [SSE_LOAD, b"\x0F\x29\x42\x50"]),
+    ("source and destination exchanged", False, [SSE_LOAD, SSE_STORE], [b"\x0F\x28\x42\x40", b"\x0F\x29\x41\x20"]),
+    ("load moved after a store into its source", False,
+     [SSE_LOAD, b"\x89\x41\x24", SSE_STORE], [b"\x89\x41\x24", SSE_LOAD, SSE_STORE]),
+    ("16-byte store moved after a store into its cells", False,
+     [SSE_LOAD, SSE_STORE, b"\x89\x42\x48"], [SSE_LOAD, b"\x89\x42\x48", SSE_STORE]),
+    ("16-byte store moved across a store through another pointer", False,
+     [SSE_LOAD, SSE_STORE, b"\x89\x41\x48"], [SSE_LOAD, b"\x89\x41\x48", SSE_STORE]),
+    ("movaps load for the original's movups (may fault)", False,
+     [b"\x0F\x10\x41\x20", SSE_STORE], [SSE_LOAD, SSE_STORE]),
+    ("movaps store for the original's movups (may fault)", False,
+     [SSE_LOAD, b"\x0F\x11\x42\x40"], [SSE_LOAD, SSE_STORE]),
+    ("movups for the original's movaps (strict: the fault is lost)", False,
+     [SSE_LOAD, SSE_STORE], [b"\x0F\x10\x41\x20", SSE_STORE]),
+    ("movaps on a stack cell 4 bytes off", False,
+     [b"\x0F\x28\x44\x24\x10", SSE_STORE], [b"\x0F\x28\x44\x24\x14", SSE_STORE]),
+    ("another xmm register (strict: xmm state is compared by name)", False,
+     [SSE_LOAD, SSE_STORE], [b"\x0F\x28\x49\x20", b"\x0F\x29\x4A\x40"]),
+    ("copy of the wrong register (xmm1 never written)", False,
+     [SSE_LOAD, SSE_STORE], [SSE_LOAD, b"\x0F\x29\x4A\x40"]),
+    ("an xmm value left over that the original does not leave", False,
+     [SSE_LOAD, SSE_STORE], [SSE_LOAD, SSE_STORE, b"\x0F\x28\x49\x20"]),
+]
+
+
+def selftest_new(ctx, count, seed):
+    """Mutants for the constructs added on 2026-12-04, on `count` exact, proven functions each.
+    SSE: no exact function of the build uses movaps/movups as a plain copy (each is followed
+    by mulps), so the cases are SYNTHETIC: a 16-byte copy inserted at the entry, on both sides,
+    with one of the two sides altered (SSE_CASES; controls must be PROVEN, mutants UNPROVEN).
+    Jump tables: selftest_jtab. Call arguments: selftest_args. Every result that is not the
+    expected one is printed (CHECK)."""
+    import random
+    rng = random.Random(seed)
+    exact = [int(k, 16) for k, e in ctx.report.items()
+             if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub") and 60 <= ctx.sizes.get(int(k, 16), 0) <= 1500]
+    rng.shuffle(exact)
+    stats, odd, keep = collections.Counter(), [], []
+    done = 0
+    for addr in exact:
+        if done >= count:
+            break
+        if not check(ctx, addr)[0] or not splice_check(ctx, keep, addr, [], []):
+            continue  # (the second: the re-linked code itself must prove)
+        done += 1
+        for name, expect, co, cs_ in SSE_CASES:
+            ok = splice_check(ctx, keep, addr, [(0, x) for x in co], [(0, x) for x in cs_])
+            stats[("sse", name, "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok != expect:
+                odd.append(("sse", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+    print(f"{done} exact functions with an inserted 16-byte copy")
+    jdone = selftest_jtab(ctx, count, rng, exact, stats, odd)
+    print(f"{jdone} exact functions with a jump table mutated")
+    adone, saved = selftest_args(ctx, count, exact, stats, odd, keep)
+    print(f"{adone} exact functions with calls mutated")
+    for k in sorted(stats):
+        print(f"  {k[0]:5s} {k[1]:62s} {k[2]:9s} {stats[k]}")
+    for x in odd:
+        print("  CHECK", x)
+    for (callee, reg), n in sorted(saved.items()):
+        print(f"  UNOBSERVED {reg} at {n} call(s) of {callee:#x} {ctx.report.get(f'{callee:#x}', {}).get('name', '?')}")
+
+
+def selftest_args(ctx, count, exact, stats, odd, keep):
+    """Call-argument mutants on OUR side of exact, proven functions (up to 3 direct calls each):
+      * `push eax` right before the call, `add esp, 4` after it: every stack argument moves
+        by one cell. Must be UNPROVEN.
+      * `push eax` before the first push of the call's arguments, `add esp, 4` after the call:
+        an extra cell above the arguments. UNPROVEN (an extra store).
+      * `not R` before the call and again after it, R = ebx, esi, edi, ebp: the callee gets
+        another value in a callee-saved register. PROVEN exactly when the original's callee
+        is taken not to observe R (it saves and restores it, or never touches it). Those
+        (callee, R) pairs are returned and printed (UNOBSERVED) for review: run once with
+        --old-arg-windows and once without, the difference is what the known argument sizes
+        (known_args) newly allow."""
+    done, saved = 0, collections.Counter()
+    for addr in exact:
+        if done >= count:
+            break
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        try:
+            f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+        except Unproven:
+            continue
+        calls = [k for k, i in enumerate(f.insns) if i.mnemonic == "call" and f.target(i) is not None][:3]
+        if not calls or f.jt or not check(ctx, addr)[0] or not splice_check(ctx, keep, addr, [], []):
+            continue
+        done += 1
+        for k in calls:
+            first = k
+            while first > 0 and f.insns[first - 1].mnemonic == "push":
+                first -= 1
+            callee = ctx.callees.orig_of.get(f.target(f.insns[k]), f.target(f.insns[k]))
+            cases = [("extra cell pushed last (arguments shifted)", [(k, b"\x50"), (k + 1, b"\x83\xC4\x04")], None)]
+            if first != k:
+                cases.append(("extra cell pushed above the arguments", [(first, b"\x50"), (k + 1, b"\x83\xC4\x04")], None))
+            for reg, code in (("ebx", b"\xF7\xD3"), ("esi", b"\xF7\xD6"), ("edi", b"\xF7\xD7"), ("ebp", b"\xF7\xD5")):
+                cases.append((f"callee-saved {reg} inverted around the call", [(k, code), (k + 1, code)], reg))
+            for name, ins, reg in cases:
+                ok = splice_check(ctx, keep, addr, [], ins)
+                stats[("args", name, "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok and reg is None:
+                    odd.append(("args", name, f"{addr:#x}", f"call at {f.insns[k].address:#x}"))
+                elif ok:
+                    saved[(callee, reg)] += 1
+    return done, saved
+
+
+def selftest_jtab(ctx, count, rng, exact, stats, odd):
+    """Jump-table mutants on OUR side of exact, proven functions with a table jump: table
+    entries swapped or redirected, byte-table entries swapped, the bound, the guard, the
+    table addresses, the scale and the index register changed. All must be UNPROVEN, except
+    the class marked (equivalent): both tables of a two-level jump re-encoded so that every
+    index still reaches the same block, which is PROVEN unless the table byte stays live."""
+    done = collections.Counter()
+
+    def le(v):
+        return (v & M).to_bytes(4, "little")
+    for addr in exact:
+        if done["direct"] >= count and done["two-level"] >= count:
+            break
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        try:
+            f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+        except Unproven:
+            continue
+        form = "two-level" if any(t[2] is not None for t in f.jt.values()) else "direct"
+        if not f.jt or done[form] >= count or not check(ctx, addr)[0]:
+            continue
+        done[form] += 1
+        for jaddr, (table, n, btab, targets) in sorted(f.jt.items())[:2]:
+            k = f.index[jaddr]
+            jmp = f.insns[k]
+            sel = list(ctx.ours_img.read(btab, n)) if btab is not None else list(range(n))
+            m = max(sel) + 1
+            ent = [int.from_bytes(ctx.ours_img.read(table + 4 * i, 4), "little") for i in range(m)]
+            muts = []  # (class, patch)
+
+            def put(va, data):
+                return {va + i: b for i, b in enumerate(data)}
+            pairs = [(i, j) for i in range(m) for j in range(i + 1, m) if ent[i] != ent[j]]
+            rng.shuffle(pairs)
+            for i, j in pairs[:3]:
+                muts.append(("two table entries swapped", {**put(table + 4 * i, le(ent[j])), **put(table + 4 * j, le(ent[i]))}))
+                muts.append(("a table entry redirected to another case", put(table + 4 * i, le(ent[j]))))
+            if btab is not None:
+                bp = [(i, j) for i in range(n) for j in range(i + 1, n) if sel[i] != sel[j]]
+                rng.shuffle(bp)
+                for i, j in bp[:3]:
+                    muts.append(("two byte-table entries swapped", {btab + i: sel[j], btab + j: sel[i]}))
+                    muts.append(("a byte-table entry changed", {btab + i: sel[j]}))
+                for i, j in pairs[:2]:  # values i and j exchanged in the byte table AND the two entries
+                    patch = {**put(table + 4 * i, le(ent[j])), **put(table + 4 * j, le(ent[i]))}
+                    for x in range(n):
+                        if sel[x] in (i, j):
+                            patch[btab + x] = j if sel[x] == i else i
+                    muts.append(("(equivalent) both tables re-encoded, same targets", patch))
+            raw = bytes(jmp.bytes)
+            muts.append(("table address +4 in the jump", put(jaddr + jmp.disp_offset, le(table + 4))))
+            muts.append(("table address -4 in the jump", put(jaddr + jmp.disp_offset, le(table - 4))))
+            sib = jmp.modrm_offset + 1
+            muts.append(("scale 4 -> 8 in the jump", {jaddr + sib: (raw[sib] & 0x3F) | 0xC0}))
+            muts.append(("scale 4 -> 2 in the jump", {jaddr + sib: (raw[sib] & 0x3F) | 0x40}))
+            idx = (raw[sib] >> 3) & 7
+            alt = next(r for r in (0, 1, 2, 3, 6, 7) if r != idx)
+            muts.append(("index register changed in the jump", {jaddr + sib: (raw[sib] & 0xC7) | (alt << 3)}))
+            guard = cmp_ = None
+            for q in range(k - 1, max(k - 12, -1), -1):
+                i = f.insns[q]
+                if guard is None and i.mnemonic == "ja":
+                    guard = i
+                elif guard is not None and i.mnemonic == "cmp":
+                    cmp_ = i
+                    break
+            if guard is not None:
+                g = bytes(guard.bytes)
+                o = 1 if g[0] == 0x0F else 0
+                muts.append(("guard ja -> jae", {guard.address + o: g[o] ^ 4}))  # 77 -> 73, 0F 87 -> 0F 83
+                muts.append(("guard ja -> jg (signed)", {guard.address + o: g[o] | 8}))  # 77 -> 7F
+                muts.append(("guard dropped (nops)", {guard.address + i: 0x90 for i in range(len(g))}))
+            if cmp_ is not None and cmp_.imm_offset:
+                c = bytes(cmp_.bytes)
+                muts.append(("bound +1", {cmp_.address + cmp_.imm_offset: (c[cmp_.imm_offset] + 1) & 0xFF}))
+                if n > 1:
+                    muts.append(("bound -1", {cmp_.address + cmp_.imm_offset: (c[cmp_.imm_offset] - 1) & 0xFF}))
+                if cmp_.modrm_offset and c[cmp_.modrm_offset] >> 6 == 3:
+                    muts.append(("guard compares another register", {cmp_.address + cmp_.modrm_offset: c[cmp_.modrm_offset] ^ 1}))
+            if btab is not None:
+                for q in range(k - 1, max(k - 6, -1), -1):
+                    i = f.insns[q]
+                    if i.mnemonic == "ja":
+                        break
+                    if i.disp_offset and (i.disp & M) == btab:
+                        muts.append(("byte table address +1", put(i.address + i.disp_offset, le(btab + 1))))
+                        if i.mnemonic == "movzx":
+                            muts.append(("movzx -> movsx on the table byte", {i.address + 1: 0xBE}))
+            for kind, patch in muts:
+                ok, why = check(ctx, addr, patch=patch)
+                stats[("jtab", kind, "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok and not kind.startswith("(equivalent)"):
+                    odd.append(("jtab", kind, f"{addr:#x}", f"jump at {jaddr:#x}", sorted((hex(a), hex(b)) for a, b in patch.items())[:8]))
+    return f"{done['direct']} direct + {done['two-level']} two-level"
 
 
 def main():
@@ -2972,9 +3797,14 @@ def main():
     ap.add_argument("--selftest-aligned", type=int, default=0, help="mutation tests on N exact aligned-frame functions")
     ap.add_argument("--selftest-splice", type=int, default=0,
                     help="inserted-instruction mutants (esp moved around a call) on N aligned + N plain exact functions")
+    ap.add_argument("--selftest-new", type=int, default=0,
+                    help="mutants for the 2026-12-04 constructs (16-byte SSE moves, jump tables, argument windows)")
+    ap.add_argument("--old-arg-windows", action="store_true",
+                    help="audit comparisons: never shrink a call's argument window below 64 bytes")
     ap.add_argument("--per", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
+    ARGWIN[0] = not a.old_arg_windows
     ctx = Ctx()
     if a.selftest:
         selftest(ctx, a.selftest, a.per, a.seed)
@@ -2984,6 +3814,9 @@ def main():
         return
     if a.selftest_splice:
         selftest_splice(ctx, a.selftest_splice, a.seed)
+        return
+    if a.selftest_new:
+        selftest_new(ctx, a.selftest_new, a.seed)
         return
     addrs = [int(x, 16) for x in a.addrs]
     if a.scan:
@@ -3049,8 +3882,8 @@ def same_code(ctx, addr):
     try:
         # The reachable code, as the proof decodes it (Ghidra's extent can stop short of a
         # shared epilogue).
-        o = Func(ctx.orig_img, addr, max(osz, rsz) + 0x20, "orig")
-        r = Func(ctx.ours_img, ra, rsz, "ours")
+        o = Func(ctx.orig_img, addr, max(osz, rsz) + 0x20, "orig", jtab=True)
+        r = Func(ctx.ours_img, ra, rsz, "ours", jtab=True)
     except Exception:
         return False
     bo = collections.Counter(shape_norm(i) for i in o.insns)
