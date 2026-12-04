@@ -3658,6 +3658,26 @@ exact; `tools/permute.py` automates some of them.
     for integers and scores.
   - **An `= 0` at the declaration of a local whose zero the compiler hoists changes which variable
     gets ebx** (`Action_SetHealth`). permute.py scores `volatile` bodies wrongly: confirm with a build.
+  - **A static helper the original inlines at one call and calls at another is one `static __inline`
+    function** (`BoxesOverlap` 0x4a8e80 in `AddTerrSegmentsFromSpline`, 41.7% to 84.1%): with /Ob1
+    MSVC inlines it per call site and keeps the out-of-line copy. A `__forceinline` duplicate scores
+    the same but is not the original's source. The inlined helper's pointer arguments are why the
+    original computes `&SegMax[i]` and `&SegMin[i]` once and tests through them.
+  - **A second pointer local for another use of the same array** (`q = &Points[i + 1]` beside
+    `p = &Points[i]`) changes strength reduction: the induction variable's base follows each
+    pointer's own elements (`FindBestSplineKVal3d`, 61% to 89%).
+  - **Write the index store first in each arm** when every arm ends with `BestIndx = i` after its K
+    store: otherwise MSVC merges the common store into a shared tail the original doesn't have.
+  - **A flat squared sum over CSE'd loads squares the last-loaded value first:** `z*z + y*y + x*x`
+    on `SegDir[i]` compiled as `(x*x + y*y) + z*z`. Named `x`, `y`, `z` float locals read first and
+    then `sz*sz + sy*sy + sx*sx` gave the original's `(z*z + y*y) + x*x` (a behaviour fix in
+    `FindBestSplineKVal3d`).
+  - **A shared w copied as an int through one local** reproduces the original's single merged w store
+    after two arms (`GenSplineGetDirMtx`); a float local goes through the x87 and scores lower.
+  - **`LastSeg = p; p++; N++;`** gives the original's global counter loaded early and incremented
+    late; the order of the increments decides it.
+  - **Testing the negative case first** gave `Action_Idle`'s inline arm with its own epilogue
+    (`jge` over it), where the positive-first form tail-merged the return.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
