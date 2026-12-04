@@ -3189,7 +3189,16 @@ exact; `tools/permute.py` automates some of them.
   - **Cross-jumping hides per-site schedules.** MSVC merges identical tails of 21 bytes or
     more. `FPSPlayer::Initialise`'s three matrix-copy sites became one in ours because ours
     hoisted `push 0; push &Mtx` above each `rep movsd`, so all three ended in the same 24
-    bytes; the original's sites schedule the pushes differently and stay separate.
+    bytes; the original's sites schedule the pushes differently and stay separate. The fix
+    was the ladder's shape: an if/else with the shared default arm last, rather than gotos
+    to a label mid-chain (76.4% to 80.8%). Loading the global into a local before its null
+    test (`Level = G; if (Level)`) then gave the original's edi (+2).
+  - **A 16-dword copy as unrolled movs is four row copies.** `*(VuVec *)M.m[i] = *(VuVec
+    *)T.m[i]` per row matches the original's 16 movs; a whole-`VuMtx` assignment is
+    `rep movsd` (`FPSPlayer::Initialise` 82.7% to 87.4%).
+  - **`x ? "a" : "b"` as a call argument selects into a register.** The original's
+    push-per-arm shape is one call per arm, with the arms in the order its `je` falls
+    through.
   - **A float compare of a value against itself is an inlined clamp.** `fild [m]; fst [t];
     fld [t]; fcomp [t]; test ah,0x41; jne` before a store is `float h = (float)m; if (h >
     (float)m) h = (float)m;` with the second conversion CSE'd: the top of an inlined
