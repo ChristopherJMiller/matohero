@@ -369,6 +369,7 @@ _ARGBYTES = {}
 
 
 _STACKPOP = {}
+_ANALYSED = set()  # call_inputs keys whose callee was analysed (its answer is not the fallback)
 
 
 def stack_pop(image, target):
@@ -382,6 +383,7 @@ def stack_pop(image, target):
     if key in _STACKPOP:
         return _STACKPOP[key]
     rets, seen, work, bad = set(), set(), [target], False
+    framed = restores = False  # `mov ebp, esp` seen / esp restored from ebp
     while work and not bad and len(seen) < 30000:
         va = work.pop()
         while va not in seen and len(seen) < 30000:
@@ -404,19 +406,31 @@ def stack_pop(image, target):
                     bad = True
                 if m == "jmp":
                     break
-            elif m not in ("push", "pop", "call", "cmp", "test") and ins.operands and ins.operands[0].type == 1 \
+            elif m not in ("push", "call", "cmp", "test") and ins.operands and ins.operands[0].type == 1 \
                     and ins.reg_name(ins.operands[0].reg) in ("esp", "sp"):
                 o = ins.operands
-                std = (m in ("add", "sub", "and") and o[1].type == 2) or \
-                      (m == "mov" and o[1].type == 1 and ins.reg_name(o[1].reg) == "ebp") or \
-                      (m == "lea" and ins.reg_name(o[1].mem.base) in ("ebp", "esp") and not o[1].mem.index)
+                std = len(o) == 2 and (
+                    (m in ("add", "sub", "and") and o[1].type == 2) or
+                    (m == "mov" and o[1].type == 1 and ins.reg_name(o[1].reg) == "ebp") or
+                    (m == "lea" and ins.reg_name(o[1].mem.base) in ("ebp", "esp") and not o[1].mem.index))
                 if not std:
-                    bad = True
+                    bad = True  # (`pop esp` too)
                     break
-            elif m in ("xchg", "leave", "enter") and "esp" in ins.op_str:
+                if m != "and" and (m == "mov" or (m == "lea" and ins.reg_name(o[1].mem.base) == "ebp")):
+                    restores = True
+            elif m == "xchg" and "esp" in ins.op_str or m == "enter":
                 bad = True
                 break
+            elif m == "leave":
+                restores = True
+            elif (m == "mov" and ins.op_str == "ebp, esp") or (m == "lea" and ins.op_str.startswith("ebp, [esp")):
+                framed = True
             va += ins.size
+    # esp restored from an ebp this function never set up as its frame pointer (__SEH_epilog:
+    # `pop ... ; leave ; push ecx ; ret` unwinds its CALLER's frame): not a plain `ret N` effect.
+    # (The former test for `leave` looked for "esp" in its empty operand string.)
+    if restores and not framed:
+        bad = True
     out = next(iter(rets)) if len(rets) == 1 and not bad and not work else None
     _STACKPOP[key] = out
     return out
@@ -439,6 +453,7 @@ def call_inputs(image, target, depth=0):
             f = Func(image, target, bound, "callee")
             obs, _ARGBYTES[key] = observable_inputs(f, depth)
             out = tuple(r for r in allr if r in obs)
+            _ANALYSED.add(key)
             break
         except Unproven:
             continue
@@ -1243,6 +1258,13 @@ class Exec:
             # `mov ebp, esp` / `mov esp, ebp`: the frame pointer, not a leak (ebp is read as a
             # value nowhere else without being recorded by rd)
             name = lambda o: self.f.insns[0].reg_name(o.reg)
+            if ops[0].reg == X.X86_REG_EBP:
+                # only the prologue's `mov ebp, esp` (esp still the plain entry frame). A later
+                # one would put an aligned-region address in ebp with no leak recorded, and
+                # ebp is handed to every callee and carried opaquely across blocks.
+                pe = pure(self.regs["esp"])
+                if pe is None or pe[0] != ESP0:
+                    raise Unsupported("mov ebp, esp inside the aligned frame")
             self.regs[name(ops[0])] = self.regs[name(ops[1])]
             return
         self.wr(ops[0], self.rd(ops[1], ops[0].size))
@@ -1471,6 +1493,11 @@ class Exec:
             tgt = self.rd(op, 4)
             pop = self.unknown_pop() if self.aligned else 0
         inp = call_inputs(self.f.image, op.imm) if op.type == self.cs.x86.X86_OP_IMM else INDIRECT_INPUTS
+        if self.aligned and "ebp" in inp and (id(self.f.image), op.imm) in _ANALYSED:
+            # the callee was analysed and reads ebp: the frame pointer is a value handed to it,
+            # a leak of its region like any other read of ebp. (A callee that could not be
+            # analysed is ASSUMED to treat ebp as callee-saved, see the docstring.)
+            self.leak(self.regs["ebp"])
         # the x87 stack is an argument too (the CRT's _ftol/_CIsqrt/... read st0): an audit
         # mutant changed `fmul st(1)` before __ftol2 and stayed proven without it
         args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS) + (self.x87args(),))
