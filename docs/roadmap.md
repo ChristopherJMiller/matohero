@@ -71,9 +71,36 @@ portable platform layer for Linux.
     block's no-target Z axis is `-RayDir`);
   - `TargetManager::FindBestTarget` 58.3% to 70.6%, frame matched, with a logic fix (the
     indirect-look cut is `Look2DY <= 0`). Both notes: `build/scratch/notes.{FireBullet,FindBestTarget}.md`.
-- Structural passes in the 50-80% band yield more than near-miss passes: +8 to +12 points each.
-  Running: `DrawDebugDraw` (67.5%, 6.4 KB, frame 0x10 long) and `TerrainCharacter::Move`
-  (47.6%, 4.7 KB, vector reads through pointer locals).
+- Structural passes in the 50-80% band yield more than near-miss passes, +6 to +32 points each:
+  - `DrawDebugDraw` 67.5% to 99.9%, counted by offsetmatch (6.4 KB). A worker's marker global
+    at the original's padding was dropped: offsetmatch counts the loop bound one past `Lines`.
+  - `FPSPlayer::Initialise` 75.8% to 88.0% (the start-position ladder's default arm last, so
+    the copy sites stop cross-jumping);
+  - `TerrainCharacter::Move` 47.6% to 56.7% (pointer locals, block-scoped temporaries);
+  - `LoadingScreenLoop_New` 82.1% to 84.6%, with a logic fix: the pending lego count per frame
+    is `FRAMETIME * LegoSpeed`;
+  - `Profile::CalcGamePendingCompletion` 76.5% to 82.8%. Its Piraka loop is kept rolled, which
+    is not the original's shape, with a source note on when to switch;
+  - `WeaponManager::ProcessBullets` pass 2: 63.5% to 63.6%. The slot order is the blocker;
+    `build/scratch/WeaponManager.ProcessBullets.negz2.cpp` has the original's frame.
+  Notes for each are in `build/scratch/notes.*.md`.
+- dfequiv gained MSVC jump tables, SSE 16-byte moves and known call-argument windows
+  (`worker/tool-dfx`).
+  - A Fable audit found the jump tables, SSE and the `rep stos` change sound. It found one
+    lost observation behind the narrower windows, which is fixed.
+  - The narrower windows lost `xCreaturePerm`, so `check()` now falls back to the 64-byte
+    windows. Each mode is sound on its own.
+  - Over all 1245 partial functions: none lost, 9 proven gained, 6 of them `same_code`
+    (`FaceInfo::Process`, `NuTexAnimEnvProc`, `Creature::BrutakaProcess`,
+    `GUI_DrawSilverCanChris`, `rtlCalcLights`, `RefreshUI`). All six were hand-checked.
+  - The audit's synthetic false-PROVEN cases (`build/scratch/dfequiv-audit-synth.py`) should
+    become a selftest.
+  - Not modelled: the rest of the inlined `VuVec::Magnitude` SSE sequence (`mulps`, `shufps`,
+    `addss`, `movhlps`, `sqrtss`, `movss`). It is all 10 of the "SSE" stops.
+- Running: `MapRoomStuff::Process`, `AISysCharacterTestPathCnx`, `UpdatePartEmits` (long-haul),
+  and the tail-merge bisimulation (`worker/tool-bisim`, Fable). The bisimulation reports
+  `same_code` and a per-paired-block `same_code_paired` separately; whether the latter counts
+  is for an audit to decide.
 - Material for the next pass is in `build/scratch`:
   - `player.ProcessMove.dup.cpp`: the original's shape, slot numbering left;
   - `WeaponManager.ProcessBullets.negz.cpp` and `notes.ProcessBullets.md`: the original's frame,
