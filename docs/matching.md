@@ -3227,6 +3227,16 @@ exact; `tools/permute.py` automates some of them.
     lines). Keep such variants (`build/scratch/WeaponManager.ProcessBullets.negz2.cpp`) for
     when the layout is solved. Strip trailing whitespace before a slot-blind diff, or
     source-line annotations inflate it.
+  - **A PS2 `slti i,N` loop with N copies on the PC was unrolled by MSVC.** In
+    `CalcGamePendingCompletion` the PS2 has a 7-trip loop; `for (i = 0; i < 7; i++)` with
+    `&& i < 6` unrolls to the PC's 7 copies, folding the condition out of the last. `7 > i`,
+    `i != 7`, `i <= 6` and `while` stay rolled. A rolled form can score higher while the
+    shape is wrong (82.8% against 76.0% there, until the function-wide 0/1 registers are
+    solved); say so in a source comment when keeping it.
+  - **Stores to a parameter's home slot are the parameter.** The tail's 0/1 flag that the
+    original stores at `[esp+param]` was `use_current_level` itself, not a new local.
+  - **A conversion per arm.** `float cf = (float)Id;` in each arm of an if/else gives the
+    original's per-arm `fild`; in the common code it gave one `fild` and a spill.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
