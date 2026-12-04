@@ -3172,6 +3172,28 @@ exact; `tools/permute.py` automates some of them.
     whatever follows the array in each build; `tools/offsetmatch.py` counts it (`Lines+0x60
     [past the end]`). A worker's `static int LinesEnd = 1` at the original's padding
     (0 there) got 100% from reccmp but was a made-up global, and was dropped.
+  - **Read the whole diff for differing expressions, not only pushdiff's flags.**
+    `LoadingScreenLoop_New` had a real logic bug pushdiff did not flag: ours passed
+    `(int)LegoSpeed` where the original computes `fld FRAMETIME; fmul [LegoSpeed]` before
+    `_ftol2`. Its one flagged argument (`push edi` against `push 1`) was a constant-1 web in
+    edi, a naming artefact. Check a flagged register push for a constant web before calling it
+    a bug.
+  - **Match the compare constant, not just its meaning.** MSVC keeps `x <= -1` as `cmp -1;
+    jle` and `x < 0` as `cmp 0; jl`.
+  - **The order of two reads from one struct sets the load order.** Swapping two
+    `Game.X->arr[i]` reads to the original's order gained a point
+    (`LoadingScreenLoop_New`), through slot and register effects downstream.
+  - **A constant 1 pinned in a callee-saved register.** MSVC value-numbers every later 1 onto
+    the first `mov edi,1` of a `Done = AllClosed = 1` in a loop-heavy function, giving
+    `push edi` and `mov edi,1; jmp` join fixes. No source form tried stopped it.
+  - **Cross-jumping hides per-site schedules.** MSVC merges identical tails of 21 bytes or
+    more. `FPSPlayer::Initialise`'s three matrix-copy sites became one in ours because ours
+    hoisted `push 0; push &Mtx` above each `rep movsd`, so all three ended in the same 24
+    bytes; the original's sites schedule the pushes differently and stay separate.
+  - **A float compare of a value against itself is an inlined clamp.** `fild [m]; fst [t];
+    fld [t]; fcomp [t]; test ah,0x41; jne` before a store is `float h = (float)m; if (h >
+    (float)m) h = (float)m;` with the second conversion CSE'd: the top of an inlined
+    `SetHealth`, not a NaN guard.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
