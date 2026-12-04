@@ -337,7 +337,8 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
     float rndrPoints[26];
     float sin;
     float cos;
-    vertex2d cornerPoint;
+    float lx, ly;
+    float px, py;
     vertex2d centrePoint;
     float cornerPointX;
     float cornerPointY;
@@ -361,10 +362,10 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
             if (i > 11) {
                 return;
             }
-            cornerPoint.x = segment->coord[i].x - radius;
-            cornerPoint.y = segment->coord[i].y - radius;
-            rndrPoints[i * 2] = (cos * cornerPoint.x - cornerPoint.y * sin) + radius;
-            rndrPoints[i * 2 + 1] = cornerPoint.x * sin + cornerPoint.y * cos + radius;
+            lx = segment->coord[i].x - radius;
+            ly = segment->coord[i].y - radius;
+            rndrPoints[i * 2] = (cos * lx - ly * sin) + radius;
+            rndrPoints[i * 2 + 1] = lx * sin + ly * cos + radius;
         }
         for (i = 0; i < segment->numPoints; i++) {
             if (i > 11) {
@@ -373,10 +374,10 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
             rndrPoints[i * 2] = pos.x + rndrPoints[i * 2];
             rndrPoints[i * 2 + 1] = aspect * rndrPoints[i * 2 + 1] + pos.y;
         }
-        cornerPoint.x = centrePoint.x - radius;
-        cornerPoint.y = centrePoint.y - radius;
-        cornerPointY = cornerPoint.y * cos + cornerPoint.x * sin + radius;
-        cornerPointX = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
+        px = centrePoint.x - radius;
+        py = centrePoint.y - radius;
+        cornerPointX = (px * cos - py * sin) + radius;
+        cornerPointY = py * cos + px * sin + radius;
         cornerPointX = cornerPointX + pos.x;
         cornerPointY = cornerPointY * aspect + pos.y;
         for (i = 0; i < segment->numPoints - 1; i++) {
@@ -462,7 +463,8 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
     NUMTX mtx;
     NUVTX_TC1 vtx[6];
     int n;
-    vertex2d cornerPoint;
+    float lx, ly;
+    float px, py;
     vertex2d centrePoint;
     float cornerPointX;
     float cornerPointY;
@@ -489,10 +491,10 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
             if (i > 11) {
                 return;
             }
-            cornerPoint.x = segment->coord[i].x - radius;
-            cornerPoint.y = segment->coord[i].y - radius;
-            rndrPoints[i * 2] = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
-            rndrPoints[i * 2 + 1] = cornerPoint.x * sin + cornerPoint.y * cos + radius;
+            lx = segment->coord[i].x - radius;
+            ly = segment->coord[i].y - radius;
+            rndrPoints[i * 2] = (lx * cos - ly * sin) + radius;
+            rndrPoints[i * 2 + 1] = lx * sin + ly * cos + radius;
         }
         for (i = 0; i < segment->numPoints; i++) {
             if (i > 11) {
@@ -501,10 +503,10 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
             rndrPoints[i * 2] = pos.x + rndrPoints[i * 2];
             rndrPoints[i * 2 + 1] = aspect * rndrPoints[i * 2 + 1] + pos.y;
         }
-        cornerPoint.x = centrePoint.x - radius;
-        cornerPoint.y = centrePoint.y - radius;
-        cornerPointX = (cornerPoint.x * cos - cornerPoint.y * sin) + radius;
-        cornerPointY = cornerPoint.y * cos + cornerPoint.x * sin + radius;
+        px = centrePoint.x - radius;
+        py = centrePoint.y - radius;
+        cornerPointX = (px * cos - py * sin) + radius;
+        cornerPointY = py * cos + px * sin + radius;
         cornerPointX = cornerPointX + pos.x;
         cornerPointY = cornerPointY * aspect + pos.y;
         for (i = 0; i < segment->numPoints - 1; i++) {
@@ -544,9 +546,9 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
                     vtx[n].pnt.x = triPoints[n * 2];
                     vtx[n].pnt.y = triPoints[n * 2 + 1];
                     vtx[n].pnt.z = 0.0f;
-                    vtx[n].diffuse = col;
                     vtx[n].tc[0] = triUV[n * 2];
                     vtx[n].tc[1] = triUV[n * 2 + 1];
+                    vtx[n].diffuse = col;
                 }
                 vtx[5] = vtx[2];
                 vtx[4] = vtx[2];
@@ -587,9 +589,9 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
                 vtx[n].pnt.x = triPoints[n * 2];
                 vtx[n].pnt.y = triPoints[n * 2 + 1];
                 vtx[n].pnt.z = 0.0f;
-                vtx[n].diffuse = col;
                 vtx[n].tc[0] = triUV[n * 2];
                 vtx[n].tc[1] = triUV[n * 2 + 1];
+                vtx[n].diffuse = col;
             }
             vtx[5] = vtx[2];
             vtx[4] = vtx[2];
@@ -716,6 +718,7 @@ void RadarMap::BGLoadMapSegment(int id, RADARMEMSLOT *Slot) {
     int Row;
     int FileRowIdent;
     int FileColIdent;
+    NUMTL *m;
 
     Slot->CurrentIdent = id;
     Column = id / 1000;
@@ -749,10 +752,12 @@ void RadarMap::BGLoadMapSegment(int id, RADARMEMSLOT *Slot) {
         if (mode_3d != 0) {
             Slot->Mtl = NuMtlCreate(1);
             Slot->Mtl->sort_pri = (short)radar_sort_pri;
+            m = Slot->Mtl;
         } else {
             Slot->Mtl = NuMtlCreate(1);
+            m = Slot->Mtl;
         }
-        Slot->Mtl->attrib.alpha = 1;
+        m->attrib.alpha = 1;
         Slot->Mtl->attrib.atst = 1;
         Slot->Mtl->attrib.zmode = 3;
         Slot->Mtl->attrib.aref = 0;
