@@ -9,8 +9,6 @@ extern "C" {
 // FUNCTION: BIONICLE 0x5a1980
 float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
     float vb;
-    float dy;
-    VuVec Q;
     VuVec &A = Verts[0];
     VuVec &B = Verts[1];
     VuVec &C = Verts[2];
@@ -23,8 +21,8 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
     if (d1 <= 0.0f && d2 <= 0.0f) {
         ClosestPoint.x = A.x;
         ClosestPoint.y = A.y;
-        ClosestPoint.w = A.w;
         ClosestPoint.z = A.z;
+        ClosestPoint.w = A.w;
         return ap.x * ap.x + ap.y * ap.y + ap.z * ap.z;
     }
     VuVec bp = SubFwd(P, B);
@@ -33,8 +31,8 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
     if (d3 >= 0.0f && d4 <= d3) {
         ClosestPoint.x = B.x;
         ClosestPoint.y = B.y;
-        ClosestPoint.w = B.w;
         ClosestPoint.z = B.z;
+        ClosestPoint.w = B.w;
         return bp.x * bp.x + bp.y * bp.y + bp.z * bp.z;
     }
     VuVec cp = SubFwd(P, C);
@@ -48,40 +46,35 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
         return cp.x * cp.x + cp.y * cp.y + cp.z * cp.z;
     }
     float vc = d4 * d1 - d3 * d2;
-    vb = d5 * d2 - d1 * d6;
-    float va = d3 * d6 - d5 * d4;
-    if (vc <= 0.0f && d1 >= 0.0f && 0.0f >= d3) {
-        float v;
-        v = d1 / (d1 - d3);
-        Q.x = A.x + ab.x * v;
-        Q.y = A.y + ab.y * v;
-        Q.z = A.z + ab.z * v;
-    } else if (vb <= 0.0f && 0.0f <= d2 && d6 <= 0.0f) {
+    VuVec (VuVec::*Mul)(float) = &VuVec::operator*;
+    float va;
+    if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
+        float v = d1 / (d1 - d3);
+        ClosestPoint = A + (ab.*Mul)(v);
+    } else if ((vb = d5 * d2 - d1 * d6) <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
         float w = d2 / (d2 - d6);
-        Q.x = A.x + ac.x * w;
-        Q.y = A.y + w * ac.y;
-        Q.z = A.z + ac.z * w;
-    } else if (va <= 0.0f && d4 - d3 >= 0.0f && d5 - d6 >= 0.0f) {
-        float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-        VuVec bc = SubFwd(C, B);
-        Q.x = B.x + bc.x * w;
-        Q.y = bc.y * w + B.y;
-        Q.z = B.z + bc.z * w;
+        ClosestPoint = A + (ac.*Mul)(w);
     } else {
-        float denom = 1.0f / (va + vb + vc);
-        float v = vb * denom;
-        float w = vc * denom;
-        Q.x = ac.x * w + v * ab.x + A.x;
-        Q.y = ac.y * w + ab.y * v + A.y;
-        Q.z = ac.z * w + ab.z * v + A.z;
+        va = d3 * d6 - d5 * d4;
+        VuVec bc = SubFwd(C, B);
+        if (va <= 0.0f && d4 - d3 >= 0.0f && d5 - d6 >= 0.0f) {
+            float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+            ClosestPoint = B + (bc.*Mul)(w);
+        } else {
+            VuVec Q;
+            float denom = 1.0f / (va + vb + vc);
+            float v = vb * denom;
+            float w = vc * denom;
+            Q.x = ac.x * w + v * ab.x + A.x;
+            Q.y = ac.y * w + ab.y * v + A.y;
+            Q.z = ac.z * w + ab.z * v + A.z;
+            ClosestPoint = Q;
+            VuVec D = P - ClosestPoint;
+            return D.y * D.y + D.z * D.z + D.x * D.x;
+        }
     }
-    ClosestPoint.x = Q.x;
-    ClosestPoint.y = Q.y;
-    ClosestPoint.z = Q.z;
-    float dx = P.x - Q.x;
-    float dz = P.z - Q.z;
-    dy = P.y - Q.y;
-    return dz * dz + dx * dx + dy * dy;
+    VuVec D = P - ClosestPoint;
+    return D.z * D.z + D.y * D.y + D.x * D.x;
 }
 
 // FUNCTION: BIONICLE 0x5a21e0
@@ -115,10 +108,7 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
         P.y = Ray.Origin.y;
         P.z = Ray.Origin.z;
     }
-    VuVec ap;
-    ap.x = P.x - A.x;
-    ap.y = P.y - A.y;
-    ap.z = P.z - A.z;
+    VuVec ap = SubFwd(P, A);
     float d2 = acx * ap.x + acy * ap.y + acz * ap.z;
     float d1 = abx * ap.x + aby * ap.y + abz * ap.z;
     float toi;

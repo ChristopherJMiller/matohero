@@ -90,70 +90,49 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
 
 // FUNCTION: BIONICLE 0x5a4460
 ContactPoint2 *GetManifoldCapsuleCapsule(Geom *CapsuleA, Geom *CapsuleB) {
-    VuVec DirA;
-    VuVec StartA;
     CapsuleView *A = (CapsuleView *)CapsuleA;
     CapsuleView *B = (CapsuleView *)CapsuleB;
     VuVec &AxisA = *(VuVec *)&CapsuleA->Transform->m[1][0];
     VuVec &AxisB = *(VuVec *)&CapsuleB->Transform->m[1][0];
-    VuVec StartB;
-    VuVec EndB;
-    VuVec DirB;
-    VuVec PointA;
-    VuVec PointB;
-    VuVec Norm;
+    VuVec &PosA = *(VuVec *)&CapsuleA->Transform->m[3][0];
+    VuVec &PosB = *(VuVec *)&CapsuleB->Transform->m[3][0];
     float s;
     float t;
     float s2;
 
-    StartA.x = CapsuleA->Position().x - A->HalfLength * AxisA.x;
-    StartA.y = CapsuleA->Position().y - A->HalfLength * AxisA.y;
-    StartA.z = CapsuleA->Position().z - A->HalfLength * AxisA.z;
-    StartB.x = CapsuleB->Position().x - B->HalfLength * AxisB.x;
-    StartB.y = CapsuleB->Position().y - B->HalfLength * AxisB.y;
-    StartB.z = CapsuleB->Position().z - B->HalfLength * AxisB.z;
-    EndB.x = B->HalfLength * AxisB.x + CapsuleB->Position().x;
-    EndB.y = AxisB.y * B->HalfLength + CapsuleB->Position().y;
-    EndB.z = B->HalfLength * AxisB.z + CapsuleB->Position().z;
-    DirA.x = (A->HalfLength * AxisA.x + CapsuleA->Position().x) - StartA.x;
-    DirA.y = (A->HalfLength * AxisA.y + CapsuleA->Position().y) - StartA.y;
-    DirA.z = (A->HalfLength * AxisA.z + CapsuleA->Position().z) - StartA.z;
-    DirB.x = EndB.x - StartB.x;
-    DirB.y = EndB.y - StartB.y;
-    DirB.z = EndB.z - StartB.z;
+    VuVec StartA = SubFwd(PosA, ScaleFwd(A->HalfLength, AxisA));
+    VuVec EndA = ScaleFwd(A->HalfLength, AxisA).AddFwd(PosA);
+    VuVec StartB = SubFwd(PosB, ScaleFwd(B->HalfLength, AxisB));
+    VuVec EndB = ScaleFwd(B->HalfLength, AxisB).AddFwd(PosB);
+    VuVec DirA = SubFwd(EndA, StartA);
+    VuVec DirB = SubFwd(EndB, StartB);
     ContactPoint2 *Manifold = 0;
     int NumPoints;
     NumPoints = ClosestPointsLineLine(&StartA, &DirA, &StartB, &DirB, &s, &t, &s2, (float *)&NumPoints);
-    PointA.x = DirA.x * s + StartA.x;
-    PointA.y = DirA.y * s + StartA.y;
-    PointA.z = DirA.z * s + StartA.z;
-    PointB.x = DirB.x * t + StartB.x;
-    PointB.y = DirB.y * t + StartB.y;
-    PointB.z = DirB.z * t + StartB.z;
-    Norm.x = PointA.x - PointB.x;
-    Norm.y = PointA.y - PointB.y;
-    Norm.z = PointA.z - PointB.z;
+    VuVec PointA = ScaleBack(DirA, s);
+    PointA = PointA.AddFwd(StartA);
+    VuVec &PointB = DirB;
+    PointB = ScaleBack(DirB, t);
+    PointB = PointB.AddFwd(StartB);
+    VuVec Norm = SubFwd(PointA, PointB);
     float RadSum = B->Radius + A->Radius;
     float Sqr = Norm.x * Norm.x + Norm.z * Norm.z + Norm.y * Norm.y;
-    if (0.0f != Sqr && Sqr <= RadSum * RadSum) {
+    if (0.0f != Sqr && !(RadSum * RadSum < Sqr)) {
         float Depth = RadSum - sqrtf(Sqr);
         float inv = 1.0f / sqrtf(Sqr);
         Norm.x = Norm.x * inv;
         Norm.y = Norm.y * inv;
         Norm.z = Norm.z * inv;
-        VuVec Point;
-        Point.x = PointA.x - Norm.x * A->Radius;
-        Point.y = PointA.y - Norm.y * A->Radius;
-        Point.z = PointA.z - Norm.z * A->Radius;
+        VuVec Point = ScaleFwd(A->Radius, Norm);
+        Point = SubFwd(PointA, Point);
         ContactPoint2 *Cp = new ContactPoint2(Point, Norm, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
         if (Cp) {
             Cp->Next = 0;
             Manifold = Cp;
         }
         if (NumPoints == 2) {
-            VuVec Step = DirB * s2;
-            VuVec Point2;
-            Point2 = Point + Step;
+            VuVec (VuVec::*Mul)(float) = &VuVec::operator*;
+            VuVec Point2 = StartA + (DirA.*Mul)(s2);
             Cp = new ContactPoint2(Point2, Norm, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
             if (Cp) {
                 Cp->Next = Manifold;

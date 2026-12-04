@@ -10,6 +10,13 @@ extern "C" {
 
 void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVec &Normal, float Depth);
 
+/* The PS2's inline fabs: the sign bit masked off through a result local. */
+static __forceinline float FabsBits(float f) {
+    float result;
+    *(int *)&result = *(int *)&f & 0x7fffffff;
+    return result;
+}
+
 static __inline float Min3(float a, float b, float c) {
     float m = (a <= b) ? a : b;
     return (c <= m) ? c : m;
@@ -78,9 +85,9 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
     }
 
     /* The triangle's face normal. */
-    FabsFaceNorm.y = fabsf(FaceNorm.y);
-    FabsFaceNorm.x = fabsf(FaceNorm.x);
-    FabsFaceNorm.z = fabsf(FaceNorm.z);
+    FabsFaceNorm.y = FabsBits(FaceNorm.y);
+    FabsFaceNorm.x = FabsBits(FaceNorm.x);
+    FabsFaceNorm.z = FabsBits(FaceNorm.z);
     float BoxRad;
     BoxRad = FabsFaceNorm.y * Ext[1] + FabsFaceNorm.x * Ext[0] + FabsFaceNorm.z * Ext[2];
     float TriD = FaceNorm.y * Tri[0].y + FaceNorm.x * Tri[0].x + FaceNorm.z * Tri[0].z;
@@ -117,9 +124,9 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
             if (fMagSqr >= 0.00001f) {
                 NuVecNorm((NUVEC *)&TestAxis, (NUVEC *)&TestAxis);
                 VuVec FabsTestAxis;
-                FabsTestAxis.y = fabsf(TestAxis.y);
-                FabsTestAxis.x = fabsf(TestAxis.x);
-                FabsTestAxis.z = fabsf(TestAxis.z);
+                FabsTestAxis.y = FabsBits(TestAxis.y);
+                FabsTestAxis.x = FabsBits(TestAxis.x);
+                FabsTestAxis.z = FabsBits(TestAxis.z);
                 float d0 = TestAxis.y * Tri[0].y + TestAxis.z * Tri[0].z + TestAxis.x * Tri[0].x;
                 float d1 = TestAxis.y * Tri[1].y + TestAxis.z * Tri[1].z + TestAxis.x * Tri[1].x;
                 float d2 = TestAxis.y * Tri[2].y + TestAxis.z * Tri[2].z + TestAxis.x * Tri[2].x;

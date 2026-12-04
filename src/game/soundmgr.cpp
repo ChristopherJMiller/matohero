@@ -831,7 +831,6 @@ int SoundManager::MusicChangeRequired() {
 void SoundManager::ProcessLevelMusic() {
     int new_music;
     float seek_pos;
-    LEVELMUSIC *lm;
 
     m_SuppressMusicChange -= FRAMETIME;
     if (m_SuppressMusicChange < 0.0f) {
@@ -869,12 +868,12 @@ void SoundManager::ProcessLevelMusic() {
             if (m_MusicOverride > -1) {
                 m_PreSeekMusic = m_MusicOverride;
             } else {
-                lm = &CURLEV->LevelMusic[1 - m_MusicState];
-                if (lm->NumSeek > 0) {
-                    seek_pos = lm->Seek[lm->SeekCurrent];
-                    lm->SeekCurrent = (lm->SeekCurrent + 1) % lm->NumSeek;
+                if (CURLEV->LevelMusic[1 - m_MusicState].NumSeek > 0) {
+                    seek_pos = CURLEV->LevelMusic[1 - m_MusicState].Seek[CURLEV->LevelMusic[1 - m_MusicState].SeekCurrent];
+                    CURLEV->LevelMusic[1 - m_MusicState].SeekCurrent =
+                        (CURLEV->LevelMusic[1 - m_MusicState].SeekCurrent + 1) % CURLEV->LevelMusic[1 - m_MusicState].NumSeek;
                 }
-                m_PreSeekMusic = lm->Track;
+                m_PreSeekMusic = CURLEV->LevelMusic[1 - m_MusicState].Track;
             }
             ResetPreSeek();
             SetPreSeekStartPoint(seek_pos);
