@@ -2005,24 +2005,27 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, int Linear) {
     float fDot;
     float fAbs;
     int i;
+    int j;
 
     NumSegments = Spline->NumPoints - 1;
     for (i = 0; i < NumSegments; i++) {
-        AP.x = Pos->x - Spline->Points[i].x;
-        AP.y = Pos->y - Spline->Points[i].y;
-        AP.z = Pos->z - Spline->Points[i].z;
-        SegmentKVal[i] = (AP.z * Spline->SegDir[i].z + AP.x * Spline->SegDir[i].x + AP.y * Spline->SegDir[i].y) / Spline->SegMagSqr[i];
-        fDot = AP.x * Spline->SegDir[i].z - AP.z * Spline->SegDir[i].x;
+        VuVec *p = &Spline->Points[i];
+        float dx = Pos->x - p->x;
+        float dy = Pos->y - p->y;
+        AP.z = Pos->z - p->z;
+        VuVec *d = &Spline->SegDir[i];
+        SegmentKVal[i] = (dy * d->y + dx * d->x + AP.z * d->z) / Spline->SegMagSqr[i];
+        fDot = dx * Spline->SegDir[i].z - AP.z * Spline->SegDir[i].x;
         *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
         SegmentDist2D[i] = fAbs / Spline->SegMag[i];
     }
     BestSegment = -1;
     BestDist = 100.0f;
-    for (i = 0; i < NumSegments; i++) {
-        if (SegmentDist2D[i] < BestDist && SegmentKVal[i] >= 0.0f && SegmentKVal[i] <= 1.0f) {
-            BestSegmentFraction = SegmentKVal[i];
-            BestDist = SegmentDist2D[i];
-            BestSegment = i;
+    for (j = 0; j < NumSegments; j++) {
+        if (SegmentDist2D[j] < BestDist && SegmentKVal[j] >= 0.0f && SegmentKVal[j] <= 1.0f) {
+            BestSegment = j;
+            BestSegmentFraction = SegmentKVal[j];
+            BestDist = SegmentDist2D[j];
         }
     }
     for (i = 1; NumSegments > i; i++) {
@@ -2038,8 +2041,8 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, int Linear) {
             }
         }
     }
-    if (BestSegment == -1) {
-        return -10000.0f;
+    if (BestSegment != -1) {
+        return (float)BestSegment + BestSegmentFraction;
     }
-    return (float)BestSegment + BestSegmentFraction;
+    return -10000.0f;
 }
