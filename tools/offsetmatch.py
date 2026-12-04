@@ -331,16 +331,22 @@ def equivalent(v_orig, v_ours, gvars, ext):
     reported as (offset, name, tag), the tag naming a negative or past-the-end offset for
     review (`--explain`). A vtable is an anchor only at offset 0 (the vtables of two
     classes can sit the same distance apart in both builds by chance); .rdata values are
-    R2's and R3's (FoldedCallees.field_ok)."""
+    R2's and R3's (FoldedCallees.field_ok).
+
+    A hit inside a global's extent (no tag) wins over a closer tagged one: `NuRainOld + 0x30`
+    is also `NuRainUTL - 0x10` in both builds, and the field of the global that holds the
+    address is the real anchor (2026-12-04: the closer negative anchor made dfequiv, which
+    refuses tagged anchors, reject NuRainProcess)."""
     best = None
     for orig, recomp, name in gvars:
         d = v_ours - recomp
         near = -MAX_DELTA < d <= ext[(orig, recomp)] + MAX_DELTA
-        if near and v_orig - orig == d and (best is None or abs(d) < abs(best[0])):
+        if near and v_orig - orig == d:
             if d != 0 and "vftable" in name:
                 continue
             tag = "negative offset" if d < 0 else "past the end" if d > 0 and d >= ext[(orig, recomp)] else ""
-            best = (d, name, tag)
+            if best is None or (tag == "", abs(d) * -1) > (best[2] == "", abs(best[0]) * -1):
+                best = (d, name, tag)
     return best
 
 
