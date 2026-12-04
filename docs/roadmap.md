@@ -56,6 +56,23 @@ portable platform layer for Linux.
 
 ## Queue
 
+**Big-function campaign (2026-12-03, Chris: "go for the big ones").** Bytes count only for
+whole matched functions, and what is left is mostly big:
+- 857 uncounted functions average 830 B, against 168 B for counted ones.
+- Functions of 1 KB or more hold 456 KB of the 711 KB uncounted.
+- Score-weighted, the bytes are about 90% decompiled; the gap is exactness.
+
+The work list is the functions of at least 800 B at 90% or more, ranked by size times
+closeness: 96 functions, 149 KB (`build/scratch/bigwin.tsv`).
+- Each gets a dedicated single-function worker with about 75 minutes
+  (`build/scratch/briefs/bigfn.md`), run in parallel, one worker per source file.
+- Round 1: AISysGetPathPos (5.3 KB, 97.7%) with AIPathSysLoad, WaterArc::Process (4.2 KB,
+  98.9%) with FindTargets, PCRndrDrawItemSkin (3.2 KB), SplineEditor::BezierLinePos (2.4 KB),
+  LevelManager::TriggerShootable (2.1 KB).
+- Next: Action_EngageShootable, CreateKeyMenu, ButtonWall::ProcessLinkUpWindow, NuDatOpenEx.
+  Then the big 99%+ ones tried before in short slots (SetOverrides 3.7 KB, FileLoadSingleEffectType,
+  CShopRoom::Initialise, ShaderGenWriteVertexShader), which get a deep pass.
+
 **Plan from the third audit (2026-11-29 evening, Fable; data in the session scratchpad, audit3).**
 The pace drop on the 29th (+10 functions from code in a day, against +93 on the 28th) came from
 the method mix, not tool speed:
