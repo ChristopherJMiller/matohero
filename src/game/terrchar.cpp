@@ -160,7 +160,7 @@ static int DebugTerrSegIndx = -1;
 /* True if the box a (min amin, max amax) overlaps the box b (register arguments: the
  * original passes them in ecx, edx, edi and esi). */
 // FUNCTION: BIONICLE 0x4a8e80
-static int BoxesOverlap(VuVec *bmin, VuVec *amax, VuVec *bmax, VuVec *amin) {
+static __inline int BoxesOverlap(VuVec *bmin, VuVec *amax, VuVec *bmax, VuVec *amin) {
     if (amax->x < bmin->x || amax->y < bmin->y || amax->z < bmin->z || bmax->x < amin->x || bmax->y < amin->y || bmax->z < amin->z) {
         return 0;
     }
@@ -430,7 +430,7 @@ void AddTerrSegmentsFromSpline(COLLSPLINE *Spline, VuVec *Min, VuVec *Max) {
             if (DebugTerrSegIndx == i) {
                 DrawDebugLine(&Spline->SegMin[i], &Spline->SegMax[i], NuRandInt() & 0xffffff, 0, 3, 2500.0f);
             }
-            if (!(Spline->SegMax[i].x < Min->x || Spline->SegMax[i].y < Min->y || Spline->SegMax[i].z < Min->z || Max->x < Spline->SegMin[i].x || Max->y < Spline->SegMin[i].y || Max->z < Spline->SegMin[i].z) && NumTerrSegs < 16) {
+            if (BoxesOverlap(Min, &Spline->SegMax[i], Max, &Spline->SegMin[i]) && NumTerrSegs < 16) {
                 TerrSeg->Spline = Spline;
                 VuVecCopyInl(TerrSeg->A, Spline->Points[i]);
                 VuVecCopyInl(TerrSeg->B, Spline->Points[i + 1]);
@@ -442,8 +442,8 @@ void AddTerrSegmentsFromSpline(COLLSPLINE *Spline, VuVec *Min, VuVec *Max) {
                     TerrSeg->AB.y = 0.0f;
                 }
                 TerrSeg->EndTypeA = Spline->EndFlags[i] & 3;
-                TerrSeg->Indx = i;
                 TerrSeg->EndTypeB = (Spline->EndFlags[i] & 0xc) >> 2;
+                TerrSeg->Indx = i;
                 TerrSeg->EndLinkB = NULL;
                 if (LastSeg != NULL && LastSeg->Indx == i - 1) {
                     TerrSeg->EndLinkA = LastSeg;
@@ -451,9 +451,9 @@ void AddTerrSegmentsFromSpline(COLLSPLINE *Spline, VuVec *Min, VuVec *Max) {
                 } else {
                     TerrSeg->EndLinkA = NULL;
                 }
-                NumTerrSegs++;
                 LastSeg = TerrSeg;
                 TerrSeg++;
+                NumTerrSegs++;
             }
         }
     }
