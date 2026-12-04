@@ -1545,6 +1545,7 @@ void LevelManager::FindFaceOns3D(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 // FUNCTION: BIONICLE 0x472810
 void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
     short DeltaAngZ;
+    short Temp;
     VuMtx Mtx;
     VuVec Rel;
     VuMtx cutcam;
@@ -1583,25 +1584,25 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
         break;
     case 1:
         cut = (char *)theCutSceneManager->Field0ac;
-        if ((cut != NULL && *(int *)(*(char **)(cut + 0x58) + 0x10) != 0) || theCutSceneManager->Field0a0 != 0 ||
-            theCutSceneManager->Field0a4 != 0) {
-            if (cut != NULL && *(int *)(*(char **)(cut + 0x58) + 0x10) != 0) {
-                cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
-                                    *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
-                dot0 = Rel.x * cutcam.m[2][0] + Rel.y * cutcam.m[2][1] + cutcam.m[2][2] * Rel.z;
-                dot1 = Rel.x * cutcam.m[0][0] + Rel.y * cutcam.m[0][1] + Rel.z * cutcam.m[0][2];
-                dot2 = Rel.x * cutcam.m[1][0] + Rel.y * cutcam.m[1][1] + Rel.z * cutcam.m[1][2];
-            } else {
-                dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
-                dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + DAT_00652cbc->UseCamMtx.m[0][2] * Rel.z;
-                dot2 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
-            }
+        if ((cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0) && theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == 0) {
+            dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
+            dot1 = (Rel.z * DAT_00652cbc->UseCamMtx.m[0][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[0][0];
+            dot2 = (Rel.z * DAT_00652cbc->UseCamMtx.m[1][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
+            Temp = NuAtan2D(dot2 + dot1, dot0);
+        } else if ((cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0)) {
+            dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
+            dot1 = (Rel.z * DAT_00652cbc->UseCamMtx.m[0][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[0][0];
+            dot2 = (Rel.z * DAT_00652cbc->UseCamMtx.m[1][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
+            Temp = NuAtan2D(dot2 + dot1, dot0);
         } else {
-            dot1 = Rel.x * DAT_00652cbc->UseCamMtx.m[0][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[0][2];
-            dot2 = Rel.x * DAT_00652cbc->UseCamMtx.m[1][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2];
-            dot0 = Rel.x * DAT_00652cbc->UseCamMtx.m[2][0] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[2][2];
+            cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
+                                    *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
+            dot0 = (cutcam.m[2][2] * Rel.z + cutcam.m[2][0] * Rel.x) + cutcam.m[2][1] * Rel.y;
+            dot1 = (cutcam.m[0][2] * Rel.z + cutcam.m[0][0] * Rel.x) + cutcam.m[0][1] * Rel.y;
+            dot2 = (cutcam.m[1][2] * Rel.z + cutcam.m[1][0] * Rel.x) + cutcam.m[1][1] * Rel.y;
+            Temp = NuAtan2D(dot2 + dot1, dot0);
         }
-        DeltaAngZ = NuAtan2D(dot2 + dot1, dot0) * -2 - FaceOn->Data;
+        DeltaAngZ = Temp * -2 - FaceOn->Data;
         FaceOn->Data += DeltaAngZ;
         NuMtxPreRotateZ((NUMTX *)&Mtx, DeltaAngZ);
         NuVecNorm((NUVEC *)&Mtx.m[2][0], (NUVEC *)&Rel);
@@ -6046,12 +6047,9 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 Trigger->Target->DamageFn = NULL;
                 Trigger->Target->DamageFnDataParent = Trigger;
             } else if (Trigger->Type == 6) {
-                MTX_COPY(Trigger->TargetMtx, Trigger->Mtx);
+                Trigger->TargetMtx = Trigger->Mtx;
                 if (TriggerFound) {
-                    Trigger->TargetMtx.m[3][0] = TriggerPos.x;
-                    Trigger->TargetMtx.m[3][1] = TriggerPos.y;
-                    Trigger->TargetMtx.m[3][2] = TriggerPos.z;
-                    Trigger->TargetMtx.m[3][3] = TriggerPos.w;
+                    *(VuVec *)&Trigger->TargetMtx.m[3][0] = TriggerPos;
                 } else {
                     Trigger->TargetMtx.m[3][1] = Trigger->TargetMtx.m[3][1] + 1.0f;
                 }
