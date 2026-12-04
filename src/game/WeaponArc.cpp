@@ -423,8 +423,8 @@ int WaterArc::FindTargets() {
 
     VuVec RayDir = m_Target - m_Source;
     m_TargetCount = 0;
-    Time = m_Bullet->Range;
     VuVec NewStart = m_Source;
+    Time = m_Bullet->Range;
     if (m_Locked) {
         VuVec (VuVec::*pSub)(const VuVec &) const = &VuVec::operator-;
         RayDir = (m_Target.*pSub)(m_Source);
@@ -446,8 +446,9 @@ int WaterArc::FindTargets() {
     if (Target) {
         HitPos = *(VuVec *)Target->Mtx->m[3];
     }
+    i = 0;
     nMax = 3 - (0 != Target);
-    for (i = 0; i < nMax; i++) {
+    for (; i < nMax; i++) {
         OldTime = Time;
         Hit = TheTargetManager->HitTargetElectric(NewStart, RayDir, Time, fRayCheckWidthG, m_Owner);
         if (Hit == NULL) {
@@ -466,7 +467,7 @@ int WaterArc::FindTargets() {
     }
     m_ReferencePoints[0] = m_Source;
     m_ReferenceCount = 1;
-    for (i = 0; m_TargetCount > i; i++) {
+    for (i = 0; i < m_TargetCount; i++) {
         m_ReferencePoints[i + 1] = *(VuVec *)m_TargetArray[i]->Mtx->m[3];
         m_ReferenceCount++;
     }
@@ -474,11 +475,11 @@ int WaterArc::FindTargets() {
         m_ReferencePoints[m_ReferenceCount] = HitPos;
         m_ReferenceCount++;
     }
-    if (!m_TargetCount) {
-        m_Locked = 0;
-    } else {
+    if (m_TargetCount) {
         m_Locked = 1;
         HitPos = *(VuVec *)m_TargetArray[m_TargetCount - 1]->Mtx->m[3];
+    } else {
+        m_Locked = 0;
     }
     PlaySfxById(m_Bullet->DetonateSfx, (NUVEC *)&HitPos);
     return 1;
