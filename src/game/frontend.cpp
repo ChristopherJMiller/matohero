@@ -638,7 +638,13 @@ void MapRoomStuff::Render() {
 
 #define LEVINDX(z) (Game.LevelsAvailable->LevelSet[(z) + 2].Indx)
 #define COMPID(i) (Game.LevelsAvailable->CompletionId[i])
-#define CUTINPROGRESS() ((theCutSceneManager->Field0ac != NULL && theCutSceneManager->Field0ac->cutscene->cameras != NULL) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)
+static __forceinline int CinematicInProgress(CutSceneManager *m) {
+    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
+        return 1;
+    }
+    return 0;
+}
+#define CUTINPROGRESS() CinematicInProgress(theCutSceneManager)
 
 /* The map room's per-frame work: which zone and level the player stands in (their splines),
  * the unlock cutscenes, the vortex jump to a level, the info windows, and the doors' and
@@ -668,10 +674,10 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
     if (GotTempStuff == 0 && TheDownloadManager->BGLoading() == 0) {
         DOWNLOADINFO Info;
 
-        Info.Func = BGLoadCallback;
         Info.BGAction = 8;
         Info.BGParamA = 0;
         Info.BGParamB = 0;
+        Info.Func = BGLoadCallback;
         TheDownloadManager->BGPostRequest(1, &Info);
     }
     if (DAT_0064dc40 != 0 && DonorScene != NULL && (DAT_0064dc40 & 1) != 0) {
@@ -690,7 +696,9 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
             ChosenZone = -1;
         }
         ChosenLevelIndx = -1;
-        if (!CUTINPROGRESS()) {
+        if (CUTINPROGRESS()) {
+            DAT_0064dc4c++;
+        } else {
             if (ZoneCutTriggerSpline != NULL && InsideSpline(ZoneCutTriggerSpline, &DAT_00652cbc->Pos) != 0) {
                 for (i = 0; i < 8; i++) {
                     if (TheProfile.PlayedZoneUnlockCutscene[i] == 0 && TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i))) != 0) {
@@ -700,13 +708,8 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                     }
                 }
             }
-        } else {
-            DAT_0064dc4c++;
         }
-        Cut = 0;
-        if (CUTINPROGRESS()) {
-            Cut = 1;
-        }
+        Cut = CUTINPROGRESS();
         for (i = 0; i < 8; i++) {
             if (LevelCutTriggerSpline[i] != NULL && InsideSpline(LevelCutTriggerSpline[i], &DAT_00652cbc->Pos) != 0) {
                 ChosenZone = i;
@@ -737,31 +740,36 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                             Dir.y = 0.0f;
                             NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
                             Dir.w = 1.0f;
-                            if (0.85f < Dir.x * DAT_00652cbc->TerrMtx().m[2][0] + Dir.y * DAT_00652cbc->TerrMtx().m[2][1] + Dir.z * DAT_00652cbc->TerrMtx().m[2][2]) {
+                            if (0.85f < Dir.x * DAT_00652cbc->TerrMtx().m[2][0] + (Dir.y * DAT_00652cbc->TerrMtx().m[2][1] + Dir.z * DAT_00652cbc->TerrMtx().m[2][2])) {
                                 Facing = 1;
                             }
                         }
                         DAT_00652cbc->BlockFireTimer = DAT_00605970;
                         if (GamePad->MenuActivate && Facing != 0) {
-                            if (NewDoors == NULL || NuSpecialExistsFn(&NewDoors[ChosenZone][j]) == 0 || DAT_00652cbc->CurrentCharacterSlot > 5) {
+                            if (NewDoors == NULL || NuSpecialExistsFn(&NewDoors[ChosenZone][j]) == 0 || DAT_00652cbc->CurrentCharacterSlot >= 6) {
                                 // STRING: BIONICLE 0x5caaa8
                                 Win = theGuiMaker->FindWindow("Fadeout_Vortex", 1);
                                 vortexChosen = ChosenLevelIndx;
-                                if (Win == NULL) {
+                                if (Win != NULL) {
+                                    if (!Win->active) {
+                                        theGuiMaker->ActivateWindow("Fadeout_Vortex", 1);
+                                    }
+                                } else {
                                     TheFrontEnd->ChangingLevel = 1;
-                                    if (vortexChosen >= 0) {
+                                    if (vortexChosen > -1) {
                                         ChangeLevel(vortexChosen, 0);
                                     } else {
                                         ChangeLevel("FrontEnd_Hub", 2);
                                     }
-                                } else if (!Win->active) {
-                                    theGuiMaker->ActivateWindow("Fadeout_Vortex", 1);
                                 }
                             } else {
                                 vortexChosen = ChosenLevelIndx;
                                 VuVec Target;
 
-                                Target = *(VuVec *)NuSpecialGetPos(&NewDoors[ChosenZone][j]);
+                                NUVEC *tp = NuSpecialGetPos(&NewDoors[ChosenZone][j]);
+                                Target.z = tp->z;
+                                Target.y = tp->y;
+                                Target.x = tp->x;
                                 Target.w = 0.0f;
                                 DAT_00652cbc->VortexJump(&Target);
                             }
@@ -776,7 +784,7 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         TitleWindow->Activate(0);
     }
     if (TitleWindow == NULL || !TitleWindow->active) {
-        if (ChosenZone == -1 || ChosenLevelIndx != -1 || ChosenZone > 5) {
+        if (ChosenZone == -1 || ChosenLevelIndx != -1 || ChosenZone >= 6) {
             if (NewZoneSelectWindow->active) {
                 NewZoneSelectWindow->Activate(0);
                 if (ZoneInfoWindow->active) {
@@ -789,22 +797,17 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         if (LevelInfoWindowSpec != NULL && LevelInfoWindowBonus != NULL && LevelInfoWindow != NULL) {
             i = ChosenLevelIndx;
             if (Game.LevelsAvailable->BonusStage[i] != 0) {
-                Flag = !NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[COMPID(i)] != 0;
-                Win = LevelInfoWindowBonus;
+                LevelInfoWindowBonus->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[COMPID(i)] != 0 ? 1 : 0);
             } else {
                 Id = COMPID(i);
                 if (Id > 0 && Id <= 0x18 && Id % 4 == 0) {
-                    Flag = !NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0;
-                    Win = LevelInfoWindowSpec;
+                    LevelInfoWindowSpec->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0 ? 1 : 0);
                 } else if (Game.LevelsAvailable->LevelSetSlot[i] == 8) {
-                    Flag = !NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0;
-                    Win = LevelInfoWindowSpec;
+                    LevelInfoWindowSpec->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0 ? 1 : 0);
                 } else {
-                    Flag = !NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0;
-                    Win = LevelInfoWindow;
+                    LevelInfoWindow->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0 ? 1 : 0);
                 }
             }
-            Win->Activate(Flag);
         }
         if (ChosenLevelIndx == -1) {
             if (LevelInfoWindowSpec != NULL && LevelInfoWindowSpec->active) {
@@ -829,8 +832,9 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                 if (TheProfile.GetLevelUnlocked(Id) != 0) {
                     i = ChosenLevelIndx;
                     j = LEVINDX(ChosenZone);
+                    k = i - j;
                     if ((TheProfile.GetLevelUnlocked(Id) != 0 || TheProfile.LevelsCompleted[Id] != 0 ||
-                         LevelSelectPuzzles[ChosenZone][i - j] == NULL || DAT_006517c0->IsPuzzleCompleted(LevelSelectPuzzles[ChosenZone][i - j]) != 0) &&
+                         LevelSelectPuzzles[ChosenZone][k] == NULL || DAT_006517c0->IsPuzzleCompleted(LevelSelectPuzzles[ChosenZone][k]) != 0) &&
                         !NewLevelSelectWindowB->active && Facing != 0) {
                         NewLevelSelectWindowB->Activate(1);
                     }
@@ -841,11 +845,12 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         }
         IsFacingZoneMid = 0;
         if (ZoneWindowOn != NULL) {
-            if (ChosenZone > -1 && ChosenZone < 6 && InsideSpline(ZoneWindowOn, &DAT_00652cbc->Pos) != 0 && ZoneDirections[ChosenZone] != NULL &&
+            BIOSPLINE **zd = &ZoneDirections[ChosenZone];
+            if (ChosenZone > -1 && ChosenZone < 6 && InsideSpline(ZoneWindowOn, &DAT_00652cbc->Pos) != 0 && *zd != NULL &&
                 DAT_00652cbc->Pos.y > -12.0f) {
                 VuVec ZoneDir;
 
-                ZoneDir = *ZoneDirections[ChosenZone]->Points;
+                ZoneDir = *(*zd)->Points;
                 Dir = ZoneDir - DAT_00652cbc->Pos;
                 NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
                 Dir.w = 1.0f;
@@ -879,12 +884,12 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         MapRoomInfoOn = 1;
     }
     if (LevelSelected != 0) {
-        i = ChosenLevelIndx;
         TheFrontEnd->ChangingLevel = 1;
-        if (i < 0) {
-            i = vortexChosen;
+        if (ChosenLevelIndx > -1) {
+            ChangeLevel(ChosenLevelIndx, 0);
+        } else {
+            ChangeLevel(vortexChosen, 0);
         }
-        ChangeLevel(i, 0);
     }
     for (i = 0; i < 8; i++) {
         for (j = 0; j < 4; j++) {
@@ -907,8 +912,10 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                 } else if (TheProfile.GetLevelUnlocked(Id + j) == 0) {
                     NuSpecialSetDrawMtx(&NewDoors[i][j], (NUMTX *)&BaseDoorDrawMtx[i][j]);
                 } else if (DAT_0064dc58 != 0 || (LevelSelectPuzzles[i][j] != NULL && DAT_006517c0->IsPuzzleCompleted(LevelSelectPuzzles[i][j]) != 0)) {
-                    Cur = *(VuMtx *)NuSpecialGetMtx(&NewDoors[i][j]);
-                    Draw = *(VuMtx *)NuSpecialGetDrawMtx(&NewDoors[i][j]);
+                    VuMtx *cm = (VuMtx *)NuSpecialGetMtx(&NewDoors[i][j]);
+                    VuMtx *dm = (VuMtx *)NuSpecialGetDrawMtx(&NewDoors[i][j]);
+                    Cur = *cm;
+                    Draw = *dm;
                     NewSeekHalfLife((VuVec *)&Draw.m[0][0], (VuVec *)&Cur.m[0][0], CALCPOW_0_2f);
                     NewSeekHalfLife((VuVec *)&Draw.m[1][0], (VuVec *)&Cur.m[1][0], CALCPOW_0_2f);
                     NewSeekHalfLife((VuVec *)&Draw.m[2][0], (VuVec *)&Cur.m[2][0], CALCPOW_0_2f);
