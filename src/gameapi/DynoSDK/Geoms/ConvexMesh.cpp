@@ -199,8 +199,9 @@ void ConvexMesh::Render() {
         for (int i = 0; i < n; i++) {
             VuVec B;
             VuVec A;
+            VuVec *vb = &Verts[Indeces[first + (i + 1) % n]];
             NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[first + i]], (NUMTX *)Transform);
-            NuVecMtxTransform((NUVEC *)&B, (NUVEC *)&Verts[Indeces[first + (i + 1) % n]], (NUMTX *)Transform);
+            NuVecMtxTransform((NUVEC *)&B, (NUVEC *)vb, (NUMTX *)Transform);
             VuVec N;
             VuMtx *T = Transform;
             N.y = T->m[1][1] * Normals[p].y + T->m[2][1] * Normals[p].z + Normals[p].x * T->m[0][1];

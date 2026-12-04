@@ -548,7 +548,6 @@ static void xAnimEntry(NUFPAR *fp) {
     int noload;
     char anim_name[64];
     char bsa_name[64];
-    CHARDEF *cd;
 
     if (char_anim_entry_cnt >= maxcharanimentrys) {
         // STRING: BIONICLE 0x5d9c70
@@ -562,8 +561,7 @@ static void xAnimEntry(NUFPAR *fp) {
     cur_char_def->anim_entry_cnt++;
     char_anim_entry_cnt++;
     NuFParGetWord(fp);
-    cd = cur_char_def;
-    cur_anim_entry->name = (short)(charbaseStringAlloc(fp->wbuff) - cd->text_base);
+    cur_anim_entry->name = (short)(charbaseStringAlloc(fp->wbuff) - cur_char_def->text_base);
     cur_anim_entry->rate = cur_character_default_rate;
     cur_anim_entry->backwards = 0;
     cur_anim_entry->anim = -1;
@@ -592,26 +590,26 @@ static void xAnimEntry(NUFPAR *fp) {
     cur_anim_entry->vel_from = 0.0f;
     cur_anim_entry->ratecontrol_scale = 1.0f;
     cur_anim_entry->vel_to = 1.0f;
-    cur_anim_entry->activepois = cd->active_poi_cnt;
+    cur_anim_entry->activepois = cur_char_def->active_poi_cnt;
     cur_anim_entry->activepoicnt = 0;
     cur_anim_entry->sfxcnt = 0;
-    cur_anim_entry->sfxs = cd->animsfx_cnt;
+    cur_anim_entry->sfxs = cur_char_def->animsfx_cnt;
     cur_anim_entry->layer_cnt = 0;
     cur_anim_entry->layer_off_cnt = 0;
     cur_anim_entry->layer_on_cnt = 0;
     cur_anim_entry->blend_pri = 0;
-    cur_anim_entry->terr_r = cd->terr_r;
-    cur_anim_entry->terr_sy = cd->terr_sy;
-    cur_anim_entry->terr_off = cd->terr_off;
+    cur_anim_entry->terr_r = cur_char_def->terr_r;
+    cur_anim_entry->terr_sy = cur_char_def->terr_sy;
+    cur_anim_entry->terr_off = cur_char_def->terr_off;
     cur_anim_entry->tbrscale.x = cur_anim_entry->tbrscale.y = cur_anim_entry->tbrscale.z = 0.0f;
     cur_anim_entry->exit_frame = -1;
     cur_anim_entry->loop_frame = -1;
     cur_anim_entry->next_cnt = 0;
-    cur_anim_entry->next = cd->animnext_cnt;
+    cur_anim_entry->next = cur_char_def->animnext_cnt;
     cur_anim_entry->sem_cnt = 0;
-    cur_anim_entry->sems = cd->sem_cnt;
+    cur_anim_entry->sems = cur_char_def->sem_cnt;
     cur_anim_entry->anim_flag_cnt = 0;
-    cur_anim_entry->anim_flags = cd->animflag_cnt;
+    cur_anim_entry->anim_flags = cur_char_def->animflag_cnt;
     cur_anim_entry->hold_at_end = 0;
     cur_anim_entry->loop_at_end = 1;
     cur_anim_entry->anim_attr = 0;
