@@ -968,6 +968,11 @@ void WeaponManager::DamageTarget(TargetInfo *Target, TargetInfo *Owner, int *Sub
 // GLOBAL: BIONICLE 0x607a20
 float RecoilVelDivisor = 15.0f;
 
+/* A 16-byte row copied as four ints (the original's copies of Pos/Dir keep no float in a register). */
+struct IntVec4 {
+    int a, b, c, d;
+};
+
 // FUNCTION: BIONICLE 0x4b3640
 BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir, TargetInfo *Owner, TargetInfo *Target, float Speed, float Damage, int Flags) {
     BULLETDEF *BulletDef;
@@ -1059,21 +1064,22 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                         }
                         if (Bullet->Def->AttachedParticleBehindDist != 0.0f) {
                             drawpos = *(VuVec *)&fxMtx.m[3][0];
-                            (drawpos.*Add)((((VuVec *)&Bullet->Mtx.m[2][0])->*Mul)(BulletDef->AttachedParticleBehindDist));
+                            (drawpos.*Add)((((VuVec *)&Bullet->Mtx.m[2][0])->*Mul)(Bullet->Def->AttachedParticleBehindDist));
                             *(VuVec *)&fxMtx.m[3][0] = drawpos;
                         }
                         DebrisPosOrientationMtx(Ang, (NUMTX *)&fxMtx);
                     }
                 }
                 if (Bullet->Def->ErraticDist != 0.0f) {
-                    Z = (VuVec *)&Bullet->ErraticMtx.m[2][0];
                     if (Target != 0 && (tm = Target->Mtx) != 0) {
-                        Z->x = Bullet->Mtx.m[3][0] - tm->m[3][0];
-                        Z->y = Bullet->Mtx.m[3][1] - tm->m[3][1];
-                        Z->z = Bullet->Mtx.m[3][2] - tm->m[3][2];
+                        VuVec *Zt = (VuVec *)&Bullet->ErraticMtx.m[2][0];
+                        Zt->x = Bullet->Mtx.m[3][0] - tm->m[3][0];
+                        Zt->y = Bullet->Mtx.m[3][1] - tm->m[3][1];
+                        Zt->z = Bullet->Mtx.m[3][2] - tm->m[3][2];
                     } else {
-                        *Z = -*(VuVec *)&Bullet->Mtx.m[1][0];
+                        *(VuVec *)&Bullet->ErraticMtx.m[2][0] = -RayDir;
                     }
+                    Z = (VuVec *)&Bullet->ErraticMtx.m[2][0];
                     NuVecNorm((NUVEC *)Z, (NUVEC *)Z);
                     Z->w = 1.0f;
                     NuVecCross((NUVEC *)&Bullet->ErraticMtx.m[0][0], (NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)Z);
@@ -1082,7 +1088,7 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                     NuVecCross((NUVEC *)&Bullet->ErraticMtx.m[1][0], (NUVEC *)&Bullet->ErraticMtx.m[2][0], (NUVEC *)&Bullet->ErraticMtx.m[0][0]);
                     Bullet->ErraticMtx.m[0][3] = 0.0f;
                     Bullet->ErraticMtx.m[1][3] = 0.0f;
-                    Z->w = 0.0f;
+                    Bullet->ErraticMtx.m[2][3] = 0.0f;
                     *(VuVec *)&Bullet->ErraticMtx.m[3][0] = StartPos;
                     if (Target != 0 && (tm = Target->Mtx) != 0 && Bullet->Speed != 0.0f) {
                         drawpos = *(VuVec *)&tm->m[3][0];
@@ -1129,19 +1135,20 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                     TargetSweet = DAT_00652cbc->TargetSweet;
                 }
                 Range = BulletDef->Range;
-                Dir = RayDir;
                 Pos = StartPos;
+                Dir = RayDir;
                 NextDir = RayDir;
                 do {
-                    Ray.Origin = Pos;
-                    Ray.Normal = Dir;
+                    *(IntVec4 *)&Ray.Origin = *(IntVec4 *)&Pos;
+                    *(IntVec4 *)&Ray.Normal = *(IntVec4 *)&Dir;
                     Reflected = 0;
                     Time = Range;
                     Ray.Length = Range;
                     Ray.MinTime = 0.0f;
                     Ray.MaxTime = Range;
-                    HitTarget = TheTargetManager->GetTargetFromGeom(SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6));
+                    Geom *Hit = SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6);
                     Time = Result.Tofi;
+                    HitTarget = TheTargetManager->GetTargetFromGeom(Hit);
                     if (HitTarget == 0) {
                         HitTarget = TheTargetManager->HitTarget(Pos, Dir, Time, 0, Owner, SubPntr);
                     }
@@ -1169,13 +1176,28 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                     }
                     DrawWeaponEffect(BulletDef, &Pos, &HitPos);
                     {
-                        VuMtxAt fx;
-                        fx.SetIdentityAt(HitPos);
+                        VuMtx fx;
+                        fx.m[3][0] = HitPos.x;
+                        fx.m[3][1] = HitPos.y;
+                        fx.m[0][0] = 1.0f;
+                        fx.m[0][1] = 0.0f;
+                        fx.m[0][2] = 0.0f;
+                        fx.m[0][3] = 0.0f;
+                        fx.m[1][0] = 0.0f;
+                        fx.m[1][1] = 1.0f;
+                        fx.m[1][2] = 0.0f;
+                        fx.m[1][3] = 0.0f;
+                        fx.m[2][0] = 0.0f;
+                        fx.m[2][1] = 0.0f;
+                        fx.m[2][2] = 1.0f;
+                        fx.m[2][3] = 0.0f;
+                        fx.m[3][2] = HitPos.z;
+                        fx.m[3][3] = 1.0f;
                         VFX_Trigger(BulletDef->DetonateVfx, (NUMTX *)&fx);
                     }
                     Range -= Time;
                     Pos = HitPos;
-                    Dir = NextDir;
+                    *(IntVec4 *)&Dir = *(IntVec4 *)&NextDir;
                 } while (Reflected != 0);
                 PlaySfxById(BulletDef->FireSfx, (NUVEC *)&StartPos);
                 PlaySfxById(BulletDef->DetonateSfx, (NUVEC *)&HitPos);
@@ -1190,7 +1212,7 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
             VuVec look = RayDir;
             NuVecNorm((NUVEC *)&look, (NUVEC *)&look);
             look.w = 1.0f;
-            *(VuVec *)&mtx.m[2][0] = look;
+            *(IntVec4 *)&mtx.m[2][0] = *(IntVec4 *)&look;
             *(VuVec *)&mtx.m[1][0] = V010;
             NuVecCross((NUVEC *)&mtx.m[0][0], (NUVEC *)&mtx.m[1][0], (NUVEC *)&mtx.m[2][0]);
             NuVecNorm((NUVEC *)&mtx.m[0][0], (NUVEC *)&mtx.m[0][0]);
@@ -1208,10 +1230,10 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
             Cre = (char *)Owner->DamageFnDataParent;
             if (Cre != 0 && *(int *)(Cre + 0x10) != 0) {
                 VuVec impulse;
-                impulse.x = -BulletDef->RecoilImpulse;
-                impulse.z = impulse.x * *(float *)(Cre + 0x6c8);
-                impulse.y = impulse.x * *(float *)(Cre + 0x6c4);
-                impulse.x = impulse.x * *(float *)(Cre + 0x6c0);
+                impulse.z = -BulletDef->RecoilImpulse;
+                impulse.x = impulse.z * *(float *)(Cre + 0x6c0);
+                impulse.y = impulse.z * *(float *)(Cre + 0x6c4);
+                impulse.z = impulse.z * *(float *)(Cre + 0x6c8);
                 if (*(char **)(Cre + 0x604) != 0) {
                     ((RigidMass *)*(char **)(*(char **)(Cre + 0x604) + 0x10))->ApplyImpulseForce(impulse, *(VuVec *)(Cre + 0x6d0));
                 } else {
@@ -1219,8 +1241,9 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                 }
             }
         }
+        return Bullet;
     }
-    return Bullet;
+    return 0;
 }
 
 // GLOBAL: BIONICLE 0x607a08
