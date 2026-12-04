@@ -3473,6 +3473,19 @@ exact; `tools/permute.py` automates some of them.
     `CalcGamePendingCompletion`'s `(float)P * 0.2f + 1.2f + GameCompletion` compiled as
     `(P*0.2 + GC) + 1.2`. Writing C's own order explicitly, `(P*0.2f + 1.2f) + GC`, gave the
     original's grouping.
+  - **A single `x = n` under `&&`/`||` gets `arr[x]` strength-reduced.** When `n` is the loop
+    variable and `arr[x].f` is read in the loop, `if (a && (x == -1 || arr[n].f < arr[x].f)) x = n;`
+    makes MSVC track `x*sizeof` in per-copy stack temporaries (`rtlGetFogSet`: frame 0x48 against
+    0x28, an extra `ebp`, no `imul`; the "tracked pointer" listed as unsolved). Two arms, `if (x ==
+    -1) x = n; else if (arr[n].f < arr[x].f) x = n;`, which MSVC cross-jumps, give the original's
+    plain index and `imul` (20% to 98%). `x < 0` or a dead second arm brings the temporaries back.
+  - **A stack slot loaded where a parameter's home is can be a real local spilled there:** the
+    original's `fcomp [esp+0x38]` in `rtlGetFogSet` is the PS2's float `d`, the stored sum, in
+    `set`'s slot. Its other x/y/r slots were MSVC's CSE temporaries, not `dx`/`dy`/`dz` locals.
+    Check the PS2's locals before keeping per-axis temporaries.
+  - **An unrolled loop's copies can differ in slots and sum grouping from copy to copy;** judge them
+    with `fgroup`, and `build/scratch/fogset-pat.py` (with `fogset-fa.py`, `fogset-fs.sh`) classifies
+    each copy's load order from /FAs output.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
