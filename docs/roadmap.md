@@ -92,7 +92,10 @@ portable platform layer for Linux.
     windows. Each mode is sound on its own.
   - Over all 1245 partial functions: none lost, 9 proven gained, 6 of them `same_code`
     (`FaceInfo::Process`, `NuTexAnimEnvProc`, `Creature::BrutakaProcess`,
-    `GUI_DrawSilverCanChris`, `rtlCalcLights`, `RefreshUI`). All six were hand-checked.
+    `GUI_DrawSilverCanChris`, `rtlCalcLights`, `RefreshUI`). All six were hand-checked. Three
+    were already counted (`BrutakaProcess` and `rtlCalcLights` as reccmp effective matches,
+    `GUI_DrawSilverCanChris` by offsetmatch), so the count rose by three: 6017 to 6020
+    functions, 61.49% to 61.70% of bytes, with the long-haul gains.
   - The audit's synthetic false-PROVEN cases (`build/scratch/dfequiv-audit-synth.py`) should
     become a selftest.
   - Not modelled: the rest of the inlined `VuVec::Magnitude` SSE sequence (`mulps`, `shufps`,
