@@ -3042,6 +3042,49 @@ exact; `tools/permute.py` automates some of them.
     - Never put a helper between a `// FUNCTION` annotation and its function: the helper
       takes over the annotation.
 
+- **Long-haul passes (2 hours on one function, 2026-12-03).** `GameSystem::Process` went from
+  77.3% to 98.6% (reccmp effective), `FPSPlayer::ProcessMove` from 86.4% to 86.9%, and
+  `WeaponManager::ProcessBullets` from 59.4% to 63.5%.
+  - **A frame 4 or 8 bytes short can be one array element the original keeps in memory.**
+    Taking the address of just that element (`int *p = &MaxMem[2]; *p = ...`) gives it a
+    slot, while the other elements stay in registers. Ghidra shows it as the only stack local
+    among register variables. This took `GameSystem::Process` from 86.9% to 94.0%.
+  - **A frame 0x10 short can be a stage copy.** `Temp = -*Mz; RayDir = Temp;` through a local
+    declared earlier makes one more 16-byte copy and temporary than `VuVec NegZ = -*Mz;` at
+    the point of use (`ProcessBullets`).
+  - **Matching the frame size isn't enough.** Slot order follows reference counts. Count the
+    original's references per local before moving declarations. A dummy local that only fills
+    the frame scored a little higher but kept the wrong layout.
+  - **Judge structure with a slot-blind diff.** While slot numbering differs, the raw score can
+    fall as the structure improves. Mask `[esp+N]` and, where a pair is swapped, swap ebx and
+    edi in ours, then diff. Both workers wrote one; a copy is `build/scratch/norm-diff.py`.
+  - **A hoisted read changes register weights.** In `ProcessMove`, hoisting
+    `Bits = *((unsigned *)GPad + 0xf)` above a branch flipped GPad and two other webs between
+    ebx and edi across the whole function. The original reads it after the `je`, so the read
+    goes inside the condition: `(Bits = ...) & 8`. Interfering webs take opposite registers,
+    so a swapped pair is one flip, not several.
+  - **Early loads mean early reads.** An original that loads a member before a conditional
+    (`mov ecx,[esi+0xe0]; mov edx,[ecx+0xcc]` ahead of an unrelated `cmp`) read it into a
+    local in the source.
+  - **A count-down loop over an incrementing pointer comes from a plain `for`.** Our guard plus
+    `do`/`while` kept `i` counting up.
+  - **Zero stores take the most recent zero register.** Placed after a `memset`, they reuse
+    eax from the `rep stosd`.
+  - **A value kept in a callee-saved register across a call is a local read once**
+    (`int Count = MasksFound[i];`).
+  - **A CSE'd pointer flips the SIB base and index.** Name it as a local (`la`) and the
+    `[ebx+eax]` order matches.
+  - **Two shared temps reproduce a max's load, cmp, mov shape.** `MaxA = a; MaxB = b; M = MaxA;
+    if (MaxA <= MaxB) M = MaxB;`. Writing `M = a; if (M <= b)` loads `a` straight into M.
+  - **`permute.py`'s bracket moves re-associate float sums.** They are not behaviour-safe:
+    check any gain it reports before applying it.
+  - **Material for the next passes.**
+    - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
+      with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
+      what's left is slot numbering.
+    - `build/scratch/WeaponManager.ProcessBullets.negz.cpp` has the original's frame. Its slot
+      order is still wrong, as described in `build/scratch/notes.ProcessBullets.md`.
+
 - **Last signal pass (hand-g33, 2026-12-03):**
   - An element address the original keeps in a callee-saved register across the first of two
     similar calls was computed before that call. Write the second call's pointer as a local
