@@ -2554,8 +2554,8 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     NewStatusAchievements Achievements;
     int Stage;
     int CanSkip;
-    int AchievementFlags;
     int Finished;
+    int AchievementFlags;
     float FadeOutTimer;
     int FinishStage;
     int LegoCountFlags;
@@ -2838,6 +2838,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
         LegoCountRet = LegoCount.Process(LegoCountFlags);
         Boss3DRet = Boss3D.Process(Boss3DFlags);
         LevelBossRet = LevelBoss.Process(LevelBossFlags);
+        AchievementFlags = 0;
         SilverCanisterFlags = 0;
         GoldCanisterFlags = 0;
         LegoCountFlags = 0;
@@ -2934,12 +2935,13 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
                 Fade = FadeInTimer;
             }
             if (theGuiMaker != NULL) {
+                int col = (int)(128.0f * Fade) << 24;
                 mtl = Game.LoadingScreenCurrentSlotA;
                 if (Game.GenFlags[0xa7] != 0) {
                     mtl = 0;
                 }
                 if (Game.LoadingScreenMtl[mtl] != NULL) {
-                    NuRndrRect2di(LoadingRectX, LoadingRectY, LoadingRectW, LoadingRectH, (int)(255.0f * Fade) << 24, Game.LoadingScreenMtl[mtl]);
+                    NuRndrRect2di(LoadingRectX, LoadingRectY, LoadingRectW, LoadingRectH, col, Game.LoadingScreenMtl[mtl]);
                 }
             }
         }
@@ -3095,7 +3097,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     int Outro;
     int RequestedAutoSave;
     GUIWindow *StatWindow[21];
-    int Done;
+    volatile int Done;
     int Exit;
     float OutroTimer;
     LoadingBgFn *Fn;
@@ -3104,6 +3106,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     int Hold;
     int CanExit;
     int Ready;
+    int AllClosed;
     int i;
     int slot;
     int zone;
@@ -3111,11 +3114,13 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     int wide;
     int mtl;
     PENDINGUNLOCK *Pending;
+    GUIWindow *Win;
     char *Name;
     char acBuf[260];
 
     DAT_00651918 = 0;
-    Stage = UnlockPiraka3DStage = 10;
+    Stage = 10;
+    UnlockPiraka3DStage = 10;
     LegoSpeed = LEGOACTIONSPEEDA;
     OutroTimer = 10.0f;
     UnlockPiraka3DStageTimer = 5.0f;
@@ -3135,7 +3140,6 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     UnlockType = 0;
     Outro = 0;
     Hold = 0;
-    WindowsClosed = 0;
     DAT_00651738 = theGuiMaker->FindWindow("CustomFade", 1);
     if (DAT_00651738 != NULL) {
         DAT_00651738->Activate(0);
@@ -3253,6 +3257,9 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     Game.Field438 = 1;
     LoadingProgress = 0;
     DAT_0065183c = 0;
+    RequestedAutoSave = 0;
+    WindowsClosed = 0;
+    CanExit = 0;
     for (i = 0; i < 21; i++) {
         StatWindow[i] = NULL;
     }
@@ -3432,16 +3439,16 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                             }
                             if (i != 0) {
                                 if (NewUnlock.UnlockType == 0) {
-                                    mtl = 12;
                                     Game.LastMaskUnlocked = NewUnlock.UnlockId;
+                                    Win = StatWindow[12];
                                 } else if (NewUnlock.UnlockType != 1) {
                                     goto Skip;
                                 } else {
-                                    mtl = 11;
+                                    Win = StatWindow[11];
                                 }
-                                if (StatWindow[mtl] != NULL && DAT_00651920 == 0) {
+                                if (Win != NULL && DAT_00651920 == 0) {
                                     ItemTimer = 2.5f;
-                                    StatWindow[mtl]->Activate(1);
+                                    Win->Activate(1);
                                     PlaySfxById(SfxId3, NULL);
                                 }
                             }
@@ -3566,25 +3573,22 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
                 }
             } else {
                 if (WindowsClosed != 0 && Game.LoadingScreenMtl[0] == NULL) {
-                    Done = 1;
-                    Ready = 1;
+                    Done = AllClosed = 1;
                     i = 0;
-                    if (i < 21) {
-                        do {
-                            if (StatWindow[i] != NULL && StatWindow[i]->active) {
-                                Ready = 0;
-                            }
-                            if (StatWindow[i + 1] != NULL && StatWindow[i + 1]->active) {
-                                Ready = 0;
-                            }
-                            if (StatWindow[i + 2] != NULL && StatWindow[i + 2]->active) {
-                                Ready = 0;
-                            }
-                            i = i + 3;
-                        } while (i < 21);
-                    }
-                    Done = Ready;
-                    if (Ready != 0) {
+                    do {
+                        if (StatWindow[i] != NULL && StatWindow[i]->active) {
+                            AllClosed = 0;
+                        }
+                        if (StatWindow[i + 1] != NULL && StatWindow[i + 1]->active) {
+                            AllClosed = 0;
+                        }
+                        if (StatWindow[i + 2] != NULL && StatWindow[i + 2]->active) {
+                            AllClosed = 0;
+                        }
+                        i = i + 3;
+                    } while (i < 21);
+                    Done = AllClosed;
+                    if (AllClosed != 0) {
                         theCutSceneManager->FadeIn(1);
                         goto Closed;
                     }
@@ -3624,11 +3628,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         if (theGuiMaker != NULL) {
             wide = TheProfile.GetPrefWideScreen();
             theGuiMaker->m_Widescreen = wide;
-            if (wide != 0) {
-                theGuiMaker->m_WideMultiplier = 0.75f;
-            } else {
-                theGuiMaker->m_WideMultiplier = 1.0f;
-            }
+            theGuiMaker->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
             theGuiMaker->Render();
         }
         NuRndrEndScene();
