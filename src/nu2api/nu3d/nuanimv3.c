@@ -219,9 +219,9 @@ static unsigned char CurveSetMask[3] = {2, 1, 8};
 /* Decodes one curve of a joint at the current key block into *dst: a 6-bit blended pair of
  * 8-bit keys, or a constant. */
 #define V4_JOINT_KEY6(dst) \
+        IBlend0 = *(unsigned int *)Keys >> 8;                                                                      \
         IValue0 = *(unsigned int *)Keys & 0xff;                                                                    \
         IValue1 = *(unsigned int *)(Keys + CurveSize) & 0xff;                                                      \
-        IBlend0 = *(unsigned int *)Keys >> 8;                                                                      \
         Blend = ((IBlend0 >> (ISubKey * 6)) & 0x3f) * 0.0158730205f;                                               \
         if (ISubKey < 3) {                                                                                         \
             Value0 = (float)IValue0;                                                                               \
@@ -265,8 +265,9 @@ static unsigned char CurveSetMask[3] = {2, 1, 8};
  * each joint with translation, rotation or scale curves, its three curves of each. */
 // FUNCTION: BIONICLE 0x551ab0
 int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, int NumJoints, int StartJoint) {
-    int IFrame;
     int ISubKey;
+    unsigned char *curvesetflagsEND;
+    int IFrame;
     float FrameFrac;
     float *Results;
     unsigned short *KeyTypes;
@@ -276,23 +277,25 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
     unsigned int CurveSize;
     int TriXYZ;
     unsigned char *curvesetflags;
-    unsigned char *curvesetflagsEND;
     char *DestCurveSetFlags;
     unsigned char CurveSetFlag;
     unsigned short KeyType;
+    unsigned short KT;
+    int K;
+    int NJ;
     unsigned int IValue0;
     unsigned int IValue1;
     unsigned int IBlend0;
     float Value0;
-    float Value1;
     float Blend;
+    float Value1;
 
     curvesetflags = AHdr->curvesetflags;
     if (AHdr->NumFrames == 1) {
         Frame = 0.0f;
     } else {
         Frame = (Frame - AHdr->FirstFrame) * (AHdr->NumFrames - 1) / (AHdr->OriginalNumFrames - 1);
-        if (0.0f > Frame) {
+        if (Frame < 0.0f) {
             Frame = 0.0f;
         }
         if (Frame >= AHdr->NumFrames - 1) {
@@ -306,16 +309,17 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
     CurveScalesMins = AHdr->CurveScalesMins;
     Constants = AHdr->Constants - 16;
     FrameFrac = Frame - IFrame;
-    Keys = (unsigned char *)AHdr->Keys + IFrame / 4 * CurveSize;
     ISubKey = IFrame & 3;
-    if (AHdr->NumNodes < NumJoints) {
-        NumJoints = AHdr->NumNodes;
+    Keys = (unsigned char *)AHdr->Keys + IFrame / 4 * CurveSize;
+    NJ = NumJoints;
+    if (AHdr->NumNodes < NJ) {
+        NJ = AHdr->NumNodes;
     }
     curvesetflagsEND = curvesetflags + StartJoint;
     DestCurveSetFlags = AnimBuf->CurveSetFlags + StartJoint;
     for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
-        CurveSetFlag = *curvesetflags;
         TriXYZ = 0;
+        CurveSetFlag = *curvesetflags;
         do {
             if ((CurveSetMask[TriXYZ] & CurveSetFlag) == 0) {
                 Results += 3;
@@ -341,7 +345,8 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
             TriXYZ++;
         } while (TriXYZ < 3);
     }
-    for (; curvesetflags < curvesetflagsEND + NumJoints; curvesetflags++) {
+    curvesetflagsEND += NJ;
+    for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
         CurveSetFlag = *curvesetflags;
         *DestCurveSetFlags = CurveSetFlag;
         DestCurveSetFlags++;
@@ -359,13 +364,18 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
                 Results = Results + 3;
                 KeyTypes += 3;
             } else {
-                KeyType = *KeyTypes++;
-                V4_JOINT_CURVE_C(Results, KeyType)
-                KeyType = *KeyTypes++;
-                V4_JOINT_CURVE_C(Results + 1, KeyType)
-                KeyType = *KeyTypes++;
-                V4_JOINT_CURVE_C(Results + 2, KeyType)
-                Results += 3;
+                KT = *KeyTypes++;
+                K = KT;
+                V4_JOINT_CURVE_C(Results, K)
+                Results++;
+                KT = *KeyTypes++;
+                K = KT;
+                V4_JOINT_CURVE_C(Results, K)
+                Results++;
+                KT = *KeyTypes++;
+                K = KT;
+                V4_JOINT_CURVE_C(Results, K)
+                Results++;
             }
         }
     }
