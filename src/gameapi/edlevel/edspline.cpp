@@ -1174,6 +1174,7 @@ void SplineEditor::Process(EdInputContext &Input) {
     VuVec delta;
     VuVec cps[3];
     EdBSpline *spline;
+    EdKnot *knot;
     int pressed;
     int buttons;
     int released;
@@ -1237,35 +1238,34 @@ void SplineEditor::Process(EdInputContext &Input) {
     }
     pos = theLevelEditor.edCursorPos;
     if (theLevelEditor.Settings.SnapTerrain) {
-        float y;
+        float cy;
         int snapped;
 
-        y = EdTerrShadow((NUVEC *)&pos, 0.0f, 100.0f, 0);
-        snapped = 0;
-        if (y < 2000000.0f) {
-            pos.y = y;
-            snapped = 1;
-        }
+        snapped = SnapTerrainHeight(&pos, NULL);
+        cy = pos.y;
         if (snapped) {
-            pos.y += splineHeight;
+            cy = pos.y + splineHeight;
         }
-        theLevelEditor.edCursorPos.Set(pos.x, pos.y, pos.z);
+        theLevelEditor.edCursorPos.Set(pos.x, cy, pos.z);
         edcamSetPos((NUVEC *)&theLevelEditor.edCursorPos);
     }
-    probe.Set(pos.x, 0.0f, pos.z);
+    probe = pos;
+    probe.y = 0.0f;
     if (pressed & 0xc0) {
         SelectPoint(&probe);
         if (GetSelectedPos(&pos)) {
             theLevelEditor.edCursorPos.Set(pos.x, pos.y + splineHeight, pos.z);
             edcamSetPos((NUVEC *)&theLevelEditor.edCursorPos);
-            probe.Set(pos.x, 0.0f, pos.z);
+            probe = pos;
+            probe.y = 0.0f;
         }
     }
     if (splineIx != -1) {
         if (knotIx != -1 && cpIx != -1 && (buttons & 0x40)) {
             spline = &Splines[splineIx];
+            knot = &spline->knots[knotIx];
             if (cpIx != 0) {
-                spline->knots[knotIx].cp[cpIx] = pos;
+                knot->cp[cpIx] = pos;
             } else {
                 cps[0] = spline->knots[knotIx].cp[0];
                 cps[1] = spline->knots[knotIx].cp[1];
@@ -1278,9 +1278,9 @@ void SplineEditor::Process(EdInputContext &Input) {
                     if (theLevelEditor.Settings.SnapTerrain) {
                         SnapTerrainHeight(&cps[i], NULL);
                     }
-                    spline->knots[knotIx].cp[i].x = cps[i].x;
-                    spline->knots[knotIx].cp[i].y = cps[i].y;
-                    spline->knots[knotIx].cp[i].z = cps[i].z;
+                    knot->cp[i].x = cps[i].x;
+                    knot->cp[i].y = cps[i].y;
+                    knot->cp[i].z = cps[i].z;
                 }
             }
         }
@@ -1292,6 +1292,7 @@ void SplineEditor::Process(EdInputContext &Input) {
                 cps[1] = spline->knots[kx].cp[1];
                 cps[2] = spline->knots[kx].cp[2];
                 cps[0] = spline->knots[kx].cp[0];
+                knot = &spline->knots[kx];
                 for (i = 0; i < 3; i++) {
                     cps[i].x += delta.x;
                     cps[i].y += delta.y;
@@ -1299,9 +1300,9 @@ void SplineEditor::Process(EdInputContext &Input) {
                     if (theLevelEditor.Settings.SnapTerrain) {
                         SnapTerrainHeight(&cps[i], NULL);
                     }
-                    spline->knots[kx].cp[i].x = cps[i].x;
-                    spline->knots[kx].cp[i].y = cps[i].y;
-                    spline->knots[kx].cp[i].z = cps[i].z;
+                    knot->cp[i].x = cps[i].x;
+                    knot->cp[i].y = cps[i].y;
+                    knot->cp[i].z = cps[i].z;
                 }
                 spline = &Splines[splineIx];
             }
