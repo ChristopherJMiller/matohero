@@ -345,6 +345,7 @@ typedef struct debris_chunk_control_s {
 
 extern float globaltime;
 extern float panelglobaltime;
+extern int globalframes;
 extern float renderglobaltime;
 extern float renderpanelglobaltime;
 extern float timeincrement;
