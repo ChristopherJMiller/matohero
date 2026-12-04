@@ -3100,6 +3100,26 @@ exact; `tools/permute.py` automates some of them.
   - **A constant hoisted into a register needs two counted uses.** In
     `CalcGamePendingCompletion`, two dummy stores of 1 reproduced the original's `mov ebx,1;
     push ebx`, and one did not. The real two uses there are still unknown.
+  - **Lost tail merges cost whole points.** If ours jumps to a shared epilogue where the
+    original has its own epilogue with a store scheduled between the pops, the original's
+    two tails differed. One lost merge shifts every later address through loop-head
+    alignment padding. Giving the arm its own return and a pointer-local copy
+    (`ip = &arr[i].p; tgt = *ip;`, the original's `lea; mov edx,ecx` shape) took
+    `AIMoveToDestination` from 86.9% to 91.2%. Its many paired register differences were not a
+    register flip: a diff that maps eax/ecx/edx to one name showed tail merges and store order.
+  - **Locals per case block.** Slot order follows reference counts within each case when the
+    original's cases had their own locals. Declaring the float locals inside each `case`
+    took `LevelManager::CollideWithContextMovement` from 97.9% to 99.2%; a fresh local for a
+    reused one's second purpose added 0.5.
+  - **`static` globals can be reordered past stores.** MSVC may hoist a load of a `static`
+    global that is never address-taken above a byte store; a non-static global may alias the
+    store, so the load stays after it. `SetOverrides`' `DefaultLocalPath` was `static` in ours
+    and plain in the original (99.83% to 99.91%).
+  - **A flag kept in memory while 0/1/-1 sit in registers** (`FPSPlayer::ProcessDeath`): the
+    original's flag shares a slot with an inline's parameter, so it may have been an inline's
+    parameter or local. Pointer, reference, array and struct wrappers don't force a local into
+    memory, and `volatile` or an inline wrapper around a constant-count loop stops the
+    unrolling.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
