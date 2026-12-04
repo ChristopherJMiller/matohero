@@ -3433,6 +3433,32 @@ exact; `tools/permute.py` automates some of them.
   - **A flat run of early returns with one shared fail tail** (`if (!(x > 0)) return false;` ...
     `if (f < 0) return false;`) is what puts the `xor al,al` epilogue in the middle; nesting the
     success path moves it.
+  - **A separate loop variable per loop** changes MSVC's induction-variable choice: the PS2 lists
+    three `i` locals for `FindBestSplineKVal`, and giving the selection loop its own `j` produced
+    the original's second induction variable and sum grouping (61% to 64%).
+  - **A `VuVec *p = &Arr[i]` local, where the PS2 has one, reproduces the original's induction
+    variables per array.** Points and SegDir behaved differently in `FindBestSplineKVal`: a pointer
+    on SegDir for the KVal sum only, with `fDot` indexing directly, gave 92%; a pointer for both uses
+    gave 50%.
+  - **Partial vector temporaries:** float locals for x and y, with the struct kept only for the
+    component the original spills (`AP.z`), reproduce "only z is spilled" and keep the frame size.
+  - **MSVC regroups an unrolled loop's copies of one sum on its own:** the original's copies of
+    `FindBestSplineKVal`'s sum are (y+x)+z, (y+x)+z, (y+z)+x, (y+z)+x. Write the source in the
+    remainder loop's grouping; a copy that still differs is the compiler's choice, not the
+    source's.
+  - **A switch's case bodies in the original's layout order can be most of the score:**
+    `GUI_DrawRadar` went from 38.6% to 70.5% with the cases reordered, plus an if/else for a
+    choice so that `critical` is not live across it. Reorder only when every case ends in
+    `break` or `return`.
+  - **MSVC folds constant chains that the original computes step by step:** `1.0f/S*R` becomes
+    `R/S`, and `(float)d * (1/65536.0f) * 360.0f` becomes one constant. A float local per step
+    keeps the original's `fdiv`/`fmul`s, which is also what C's left-to-right order says.
+    `(a*b)*c` with `b` loop-invariant gets `b*c` hoisted unless written as two statements.
+  - **The PS2's local arrays for call arguments:** `GUI_DrawRadar`'s `float uv[2][2]`, filled before
+    both DrawBox calls, restored 0x10 frame bytes and the original's stack copies (+11 points).
+    Check the PS2 locals whenever arguments are stored to the stack and then pushed.
+  - **The operand order of a commutative `fmul` between two memory operands** is MSVC's choice
+    here; the source order changed nothing.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
