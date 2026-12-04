@@ -29,13 +29,15 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
     int index;
     void **slot;
     int n;
-    int offset;
+    short offset;
     int i;
-    D3DVERTEXELEMENT9 el[19];
+    D3DVERTEXELEMENT9 *q;
+    D3DVERTEXELEMENT9 *e;
+    D3DVERTEXELEMENT9 el[20];
 
     normal = ((flags & 8) || (flags & 0x880000)) ? 2 : (flags >> 2) & 1;
+    binormal = ((flags & 0x80) != 0) ? 2 : (flags >> 6) & 1;
     tangent = ((flags & 0x20) || (flags & 0x1000000)) ? 2 : (flags >> 4) & 1;
-    binormal = ((char)flags < 0) ? 2 : (flags >> 6) & 1;
     colour0 = (flags >> 8) & 1;
     colour1 = (flags & 0x600) != 0;
     uvsets = (flags >> 11) & 7;
@@ -53,26 +55,30 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
         el[0].UsageIndex = 0;
         n = 1;
         offset = 12;
-        if (normal == 1) {
-            el[n].Offset = offset;
+        switch (normal) {
+        case 1:
             el[n].Stream = 0;
+            el[n].Offset = offset;
             el[n].Type = D3DDECLTYPE_FLOAT3;
             el[n].Method = 0;
             el[n].Usage = D3DDECLUSAGE_NORMAL;
             el[n].UsageIndex = 0;
             n++;
             offset += 12;
-        } else if (normal == 2) {
-            el[n].Offset = offset;
+            break;
+        case 2:
             el[n].Stream = 0;
+            el[n].Offset = offset;
             el[n].Type = D3DDECLTYPE_UBYTE4N;
             el[n].Method = 0;
             el[n].Usage = D3DDECLUSAGE_NORMAL;
             el[n].UsageIndex = 0;
             n++;
             offset += 4;
+            break;
         }
-        if (tangent == 1) {
+        switch (tangent) {
+        case 1:
             el[n].Offset = offset;
             el[n].Stream = 0;
             el[n].Type = D3DDECLTYPE_FLOAT3;
@@ -81,7 +87,8 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].UsageIndex = 0;
             n++;
             offset += 12;
-        } else if (tangent == 2) {
+            break;
+        case 2:
             el[n].Offset = offset;
             el[n].Stream = 0;
             el[n].Type = D3DDECLTYPE_UBYTE4N;
@@ -90,8 +97,10 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].UsageIndex = 0;
             n++;
             offset += 4;
+            break;
         }
-        if (binormal == 1) {
+        switch (binormal) {
+        case 1:
             el[n].Offset = offset;
             el[n].Stream = 0;
             el[n].Type = D3DDECLTYPE_FLOAT3;
@@ -100,7 +109,8 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].UsageIndex = 0;
             n++;
             offset += 12;
-        } else if (binormal == 2) {
+            break;
+        case 2:
             el[n].Offset = offset;
             el[n].Stream = 0;
             el[n].Type = D3DDECLTYPE_UBYTE4N;
@@ -109,6 +119,7 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].UsageIndex = 0;
             n++;
             offset += 4;
+            break;
         }
         if (colour0 != 0) {
             el[n].Offset = offset;
@@ -130,17 +141,24 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             n++;
             offset += 4;
         }
-        for (i = 0; i < uvsets; i++) {
-            el[n].Offset = offset;
-            el[n].Stream = 0;
-            el[n].Type = D3DDECLTYPE_FLOAT2;
-            el[n].Method = 0;
-            el[n].Usage = D3DDECLUSAGE_TEXCOORD;
-            el[n].UsageIndex = i;
-            n++;
-            offset += 8;
+        i = 0;
+        if (uvsets > 0) {
+            q = &el[n];
+            n += uvsets;
+            do {
+                q->Offset = offset;
+                q->Stream = 0;
+                q->Type = D3DDECLTYPE_FLOAT2;
+                q->Method = 0;
+                q->Usage = D3DDECLUSAGE_TEXCOORD;
+                q->UsageIndex = i;
+                q++;
+                offset += 8;
+                i++;
+            } while (i < uvsets);
         }
-        if (weights == 1) {
+        switch (weights) {
+        case 1:
             el[n].Offset = offset;
             el[n].Stream = 0;
             el[n].Type = D3DDECLTYPE_FLOAT2;
@@ -149,7 +167,8 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].UsageIndex = 0;
             n++;
             offset += 8;
-        } else if (weights == 2) {
+            break;
+        case 2:
             el[n].Offset = offset;
             el[n].Stream = 0;
             el[n].Type = D3DDECLTYPE_UBYTE4N;
@@ -158,8 +177,10 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].UsageIndex = 0;
             n++;
             offset += 4;
+            break;
         }
-        if (indices == 1) {
+        switch (indices) {
+        case 1:
             el[n].Offset = offset;
             el[n].Stream = 0;
             el[n].Type = D3DDECLTYPE_FLOAT3;
@@ -167,7 +188,8 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].Usage = D3DDECLUSAGE_BLENDINDICES;
             el[n].UsageIndex = 0;
             n++;
-        } else if (indices == 2) {
+            break;
+        case 2:
             el[n].Offset = offset;
             el[n].Stream = 0;
             el[n].Type = D3DDECLTYPE_UBYTE4;
@@ -175,8 +197,10 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].Usage = D3DDECLUSAGE_BLENDINDICES;
             el[n].UsageIndex = 0;
             n++;
+            break;
         }
-        if (position2 == 1) {
+        switch (position2) {
+        case 1:
             el[n].Stream = 1;
             el[n].Offset = 0;
             el[n].Type = D3DDECLTYPE_FLOAT3;
@@ -184,13 +208,15 @@ extern "C" void *NuPCShaderLookup(unsigned int flags) {
             el[n].Usage = D3DDECLUSAGE_POSITION;
             el[n].UsageIndex = 1;
             n++;
+            break;
         }
-        el[n].Stream = 0xff;
-        el[n].Offset = 0;
-        el[n].Type = D3DDECLTYPE_UNUSED;
-        el[n].Method = 0;
-        el[n].Usage = 0;
-        el[n].UsageIndex = 0;
+        e = &el[n];
+        e->Stream = 0xff;
+        e->Offset = 0;
+        e->Type = D3DDECLTYPE_UNUSED;
+        e->Method = 0;
+        e->Usage = 0;
+        e->UsageIndex = 0;
         d3dCreateVertexDeclaration(el, slot);
     }
     return *slot;
