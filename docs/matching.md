@@ -3337,6 +3337,25 @@ exact; `tools/permute.py` automates some of them.
   - **A strength-reduced pointer's bias depends on the shape of a block's copy,** not on the
     offsets used: `add ebx,0x78` against our `0x48` moved only with the word range of the
     `TargetMtx` copy. It is still unsolved; probe it with `build/scratch/abtrig-bias.sh`.
+  - **A static `__inline` helper is inlined only within MSVC's budget.** In a big function some
+    call sites silently stay calls: `cropToCircle2` was 195 bytes short with two `call
+    NearCoord` of sixteen. Look for `call <helper>` in our listing and use `__forceinline`.
+  - **Pass an inline helper's arguments directly.** A named local fed to several calls
+    (`a = ..; NearCoord(a, x1)`) collapses their parameter temps into one slot and shifts the
+    frame. `NearCoord(segment->coord[i].x, x1)` gives one temp per call, as the PS2's sixteen
+    `a`/`b` pairs show (blind diff 784 to 199).
+  - **A value selected for a jump-threaded `||` is two statements, not a ternary.**
+    `if (w == 1) v = A; else if (w == -1) v = B;` before `if (w == 1 || w == -1) {..}` gives the
+    original's `cmp; jne; mov; jmp; cmp; jne`; the ternary inside the arm gave a far `je`.
+  - **Sibling block scopes share slots.** `float s, t` in the first loop's body share with a later
+    loop's temps, and `NUVEC point` in the last loop shares with a `{ vertex2d mins, maxs; .. }`
+    block above: together they gave the original's 0x88 frame.
+  - **Blind diffs when frames differ.** Parameter offsets shift by the frame difference, so adjust
+    them. reccmp's verbose diff elides identical regions, so disassemble both sides in full
+    (`build/scratch/full-blind.py`, capstone).
+  - **`permute.py --minutes 4` once the structure is right** added 11 points on a function of sixteen
+    near-identical inlined tests (60.2% to 71.25%). Its moves (do-while with a guard, `for` with
+    `continue`, `!(a > b)`, store order) need a behaviour review before they are kept.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
