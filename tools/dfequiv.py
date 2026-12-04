@@ -13,6 +13,7 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
                                            aligned frame (`and esp`)
   tools/dfequiv.py --selftest N            mutation tests on N exact functions
   tools/dfequiv.py --selftest-aligned N    mutation tests on N exact aligned-frame functions
+  tools/dfequiv.py --selftest-splice N     inserted-instruction mutants (esp moved around a call)
   options: -v (print the bijections of every proven function), --same-code (tag proven
   functions with same_code), --per/--seed (selftests)
 
@@ -155,6 +156,28 @@ pointer at the `and`) is UNPROVEN.
     path-independent at every join, as compiler output addressing locals through esp must be);
     our side is run with the original's solution and its joins are checked, not assumed.
   * A callee with an aligned frame is not analysed (all its registers count as observed).
+
+Audit of the aligned frames (2026-12-03, splice mutants: instructions inserted/removed on our
+side, the function re-linked). Fixes, for plain frames too where noted:
+  * esp at a call (Prover.check_calls; plain frames too). esp is not an effect and is not
+    compared between the sides at block edges, so `push a ; sub esp, 4 ; call f ; add esp, 4`
+    (the callee reads its stack arguments 4 bytes off) and `add esp, 4 ; call f ; sub esp, 4`
+    (the callee's return address lands on the lowest live local) stored the same cells and
+    stayed PROVEN (381 of 388 mutants on aligned frames, 336 of 341 on plain ones). Now, per
+    call pair: the cells in the callee's argument window sit at the same distance from esp on
+    both sides, and no cell of ours lies below our esp unless the original's does; any
+    difference is refused while a frame address escapes (objects reached through pointers
+    have no cells) or when esp is above the entry esp. A whole frame moved consistently
+    (`sub esp` altered, no stack arguments) is still accepted. --selftest-splice re-runs
+    these mutants.
+  * `mov ebp, esp` is the frame pointer (no leak) only in the prologue, while esp is the plain
+    entry frame; inside the aligned frame it is UNPROVEN (it put an aligned-region address in
+    ebp, which every callee receives and which crosses blocks as an opaque symbol).
+  * A callee that was analysed and READS ebp gets the frame pointer as a value: a leak of its
+    region. (Unanalysed callees: ebp is assumed callee-saved, as before.)
+  * stack_pop: `leave` (its test was dead), `mov esp, ebp` or `lea esp, [ebp+n]` in a callee
+    that never set ebp from esp (__SEH_epilog restores its caller's frame) and `pop esp` give
+    "unknown", not the `ret N`.
 
 Known gaps (UNPROVEN, not wrong): SSE; jump tables; fs: segment (SEH); aligned frames that
 re-save ebp and use it as a general register, or whose slots moved while a local's address
@@ -2069,6 +2092,7 @@ class Prover:
             except Unproven as e:
                 raise Unproven(f"block {b} ({o.insns[o.blocks[b][0]].address:#x}/"
                                f"{s.insns[s.blocks[b][0]].address:#x}): {e}")
+        self.check_calls()
         self.check_frame()
 
     def block(self, b):
@@ -2208,6 +2232,93 @@ class Prover:
         # an x87 value in the entry stack is a symbol of the block, not carried as an expression
         # (x87 entry symbols fin(t, k) are shared by both sides; their exit values were proven equal)
         self.entries[t] = (eo, es)
+
+    def check_calls(self):
+        """The stack pointer at every call must agree with the cell correspondence. esp is not
+        an effect and is not compared at block edges, so without this a side could run a call
+        with esp moved against the cells it stored: `push a ; sub esp, 4 ; call f ; add esp, 4`
+        (the callee reads its arguments 4 bytes off) or `add esp, 4 ; call f ; sub esp, 4` (the
+        callee's return address overwrites the lowest live local) stored the same cells as the
+        original and stayed PROVEN (audit of the aligned frames, 2026-12-03; plain frames too).
+        Per call pair, with d = our esp - the original's:
+          * a cell of ours in the callee's argument window [esp, esp+n) must be the cell the
+            original has at the same distance from ITS esp (and the other way round);
+          * a cell of ours below our esp (the callee's to overwrite) must map to a cell below
+            the original's esp.
+        Cells: the plain cells of the renamable region (below the entry esp, or the aligned
+        region). With d = 0 and the identity map this holds trivially; with d = 0 the first
+        rule is check_frame's pinned argument window. With d != 0 and a frame address escaping
+        (objects reached through pointers have no cells here), or esp above the entry esp:
+        UNPROVEN."""
+        if len(self.callesp_o) != len(self.callesp_s):
+            raise Unproven("internal: call counts differ")
+        cache = {}
+
+        def cells(accs, ours):
+            out = {}
+            for a, w in accs:
+                p = pure(a)
+                if p is None or not self.renamable((p[0],)) or p[1] >= 0:
+                    continue
+                img = pure(self.ren(a)) if ours else p
+                if img is None or img[0] != p[0]:
+                    raise Unproven("internal: a renamed stack cell left its region")
+                out[p] = img[1]
+            return out
+        indexed = None
+        for (eo, to), (es, ts) in zip(self.callesp_o, self.callesp_s):
+            if eo == es:
+                if not any(a != b for a, b in self.sigma.items()):
+                    continue
+                d = 0
+                po = ps = pure(eo)
+                if po is None:
+                    continue  # (aligned frames: check_frame refuses; plain frames: as before)
+            else:
+                po, ps = pure(eo), pure(es)
+                if po is None or ps is None or po[0] != ps[0]:
+                    td, d = decomp(add(es, eo, -1))
+                    if td:
+                        raise Unproven("esp at a call differs between the sides by a non-constant")
+                    raise Unproven("esp at a call differs between the sides (unknown stack effects before it)")
+                d = ps[1] - po[1]
+            if d and not self.renamable((ps[0],)):
+                raise Unproven("esp at a call outside the aligned frame differs between the sides")
+            if d and self.escape:
+                # an address-taken object has no cells of its own here: bytes written through
+                # the pointer (an argument object built in place, a buffer at the bottom of
+                # the frame) would move against esp unseen
+                raise Unproven("esp at a call differs between the sides while a frame address escapes")
+            if d > 0 and ps[1] > 0:
+                # (plain frames) esp above the entry esp: the callee's return address would
+                # overwrite ours
+                raise Unproven("esp at a call is above the entry esp")
+            if "s" not in cache:
+                cache["s"] = cells(self.frame_s, True)
+                cache["o"] = cells(self.frame_o, False)
+                cache["inv"] = {(k[0], v): k[1] for k, v in cache["s"].items()}
+                indexed = any(has_fb(decomp(a)[0]) and pure(a) is None for a, w in self.frame_o + self.frame_s)
+            if d and indexed:
+                raise Unproven("esp at a call differs between the sides, with indexed frame accesses")
+            n = 64 if to is None else max(64, om.callee_pop(self.o.image, to) or 0, call_argbytes(self.o.image, to) or 0)
+            for (k, x), y in cache["s"].items():
+                if k != ps[0]:
+                    continue
+                if ps[1] <= x < ps[1] + n and y != x - d:
+                    raise Unproven(f"esp at a call is {d:+#x} from the original's but the argument-area cell "
+                                   f"{x:+#x} of ours maps to {y:+#x}")
+                if x < ps[1] and y >= po[1]:
+                    raise Unproven(f"esp at a call is {d:+#x} from the original's: our cell {x:+#x} lies below esp "
+                                   f"(the callee overwrites it), the original's {y:+#x} does not")
+            for (k, z) in cache["o"]:
+                if k == po[0] and po[1] <= z < po[1] + n and cache["inv"].get((k, z), z + d) != z + d:
+                    raise Unproven(f"esp at a call is {d:+#x} from the original's but the original's argument-area "
+                                   f"cell {z:+#x} is our {cache['inv'][(k, z)]:+#x}")
+            if d:
+                for (k, z) in cache["o"]:
+                    if k == po[0] and po[1] <= z < po[1] + n and (k, z) not in cache["inv"]:
+                        raise Unproven(f"esp at a call is {d:+#x} from the original's and the original's "
+                                       f"argument-area cell {z:+#x} has no cell of ours")
 
     def check_frame(self):
         """The learned slot map must be one bijection of the stack cells in use."""
@@ -2712,6 +2823,114 @@ def selftest_aligned(ctx, count, per, seed):
         print("  CHECK", o)
 
 
+class Spliced:
+    """Our image with one function's code replaced by a longer or shorter one (--selftest-splice)."""
+
+    def __init__(self, base, va, code):
+        self.base, self.va, self.code = base, va, code
+        self.sections = base.sections
+
+    def read(self, va, n):
+        lo, hi = self.va, self.va + len(self.code)
+        if va + n <= lo or va >= hi:
+            return self.base.read(va, n)
+        out = bytearray()
+        for a in range(va, va + n):
+            out += self.code[a - lo:a - lo + 1] if lo <= a < hi else bytes(self.base.read(a, 1))
+        return bytes(out)
+
+    def section(self, va):
+        return self.base.section(va)
+
+    def in_rdata(self, va):
+        return self.base.in_rdata(va)
+
+
+def relink(items, va):
+    """Code for a list of instructions (capstone, from one Func) and raw byte strings (inserted
+    instructions), laid out at va: every direct jump is re-encoded rel32 to its target's new
+    place, every direct call to its unchanged target."""
+    def kind(it):
+        if isinstance(it, bytes):
+            return "raw"
+        if it.mnemonic == "call" and it.bytes[0] == 0xE8:
+            return "call"
+        if it.mnemonic.startswith("j") and it.operands and it.operands[0].type == 2:
+            return "jmp" if it.mnemonic == "jmp" else "jcc"
+        return "raw"
+    size = [len(it) if isinstance(it, bytes) else {"raw": it.size, "call": 5, "jmp": 5, "jcc": 6}[kind(it)] for it in items]
+    pos, a, where = [], va, {}
+    for it, n in zip(items, size):
+        pos.append(a)
+        if not isinstance(it, bytes):
+            where.setdefault(it.address, a)
+        a += n
+    out = bytearray()
+    for it, p, n in zip(items, pos, size):
+        k = kind(it)
+        if k == "raw":
+            out += it if isinstance(it, bytes) else bytes(it.bytes)
+            continue
+        t = it.operands[0].imm
+        rel = ((t if k == "call" else where.get(t, t)) - (p + n)) & M
+        b = bytes(it.bytes)
+        head = b"\xE8" if k == "call" else b"\xE9" if k == "jmp" else bytes([0x0F, b[1] if b[0] == 0x0F else b[0] + 0x10])
+        out += head + rel.to_bytes(4, "little")
+    return bytes(out)
+
+
+def selftest_splice(ctx, count, seed):
+    """Mutants that need an inserted instruction (the 2026-12-03 audit of the aligned frames):
+    esp moved around a call on our side. `sub esp, 4 ; call ; add esp, 4` shifts the callee's
+    stack arguments, `add esp, 4 ; call ; sub esp, 4` puts its return address on the lowest
+    cell of the frame; neither changes a store, a load or a register. On up to 3 calls of
+    `count` exact functions with an aligned frame and `count` with a plain one, proven first.
+    Every PROVEN mutant is printed (CHECK): it is equivalent only when the callee takes no
+    stack argument and (second form) the 4 bytes at esp are unused."""
+    import random
+    rng = random.Random(seed)
+    exact = [int(k, 16) for k, e in ctx.report.items()
+             if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub") and 60 <= ctx.sizes.get(int(k, 16), 0) <= 2500]
+    rng.shuffle(exact)
+    stats, odd, done = collections.Counter(), [], collections.Counter()
+    for addr in exact:
+        frame = "aligned" if has_and_esp(ctx.orig_img, addr, ctx.sizes[addr]) else "plain"
+        if done[frame] >= count or not check(ctx, addr)[0]:
+            continue
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        size = ctx.our_size(ra)
+        f = Func(ctx.ours_img, ra, size, "ours")
+        calls = [k for k, i in enumerate(f.insns) if i.mnemonic == "call"][:3]
+        if not calls:
+            continue
+        done[frame] += 1
+        o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], size) + 0x20, "orig")
+        sub4, add4 = b"\x83\xEC\x04", b"\x83\xC4\x04"
+        for k in calls:
+            for name, pre, post in (("sub esp,4 ; call ; add esp,4", sub4, add4), ("add esp,4 ; call ; sub esp,4", add4, sub4)):
+                items = list(f.insns)
+                code = relink(items[:k] + [pre, items[k], post] + items[k + 1:], ra)
+                img = Spliced(ctx.ours_img, ra, code)
+                SIZE_OF[id(img)] = ctx.our_size
+                _INPUTS.clear()
+                _ARGBYTES.clear()
+                try:
+                    Prover(o, Func(img, ra, len(code), "ours"), ctx.callees, addr, ra).prove()
+                    ok = True
+                except Unproven:
+                    ok = False
+                except Exception:
+                    ok = False
+                stats[(frame, name, "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok:
+                    odd.append((frame, name, f"{addr:#x}", f"{f.insns[k].address:#x} call {f.insns[k].op_str}"))
+    print(f"{done['aligned']} aligned-frame and {done['plain']} plain-frame exact functions mutated")
+    for k in sorted(stats):
+        print(f"  {k[0]:8s} {k[1]:30s} {k[2]:9s} {stats[k]}")
+    for x in odd:
+        print("  CHECK", x)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("addrs", nargs="*")
@@ -2724,6 +2943,8 @@ def main():
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--selftest", type=int, default=0, help="mutation tests on N exact functions")
     ap.add_argument("--selftest-aligned", type=int, default=0, help="mutation tests on N exact aligned-frame functions")
+    ap.add_argument("--selftest-splice", type=int, default=0,
+                    help="inserted-instruction mutants (esp moved around a call) on N aligned + N plain exact functions")
     ap.add_argument("--per", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
@@ -2733,6 +2954,9 @@ def main():
         return
     if a.selftest_aligned:
         selftest_aligned(ctx, a.selftest_aligned, a.per, a.seed)
+        return
+    if a.selftest_splice:
+        selftest_splice(ctx, a.selftest_splice, a.seed)
         return
     addrs = [int(x, 16) for x in a.addrs]
     if a.scan:
