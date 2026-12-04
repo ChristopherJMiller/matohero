@@ -17,6 +17,8 @@ struct DT_Edge {
         m_facet = f;
         m_index = i;
     }
+    int getSource();
+    int getTarget();
 };
 
 /* gameapi/DynoSDK/Gjk/GjkFacet.cpp: a triangle of the expanding polytope in EPA
@@ -47,9 +49,25 @@ struct GjkFacet {
     bool link(int edge0, GjkFacet *facet, int edge1);
     bool computeClosest(VuVec *verts);
     bool isClosestInternal();
+    VuVec &getClosest() {
+        return m_closest;
+    }
+    bool isObsolete() {
+        return m_obsolete;
+    }
+    float getDist2() {
+        return m_dist2;
+    }
     VuVec getClosestPoint(VuVec *verts);
     void silhouette(int index, VuVec &w, DT_Edge *EdgeBuffer, int &NumEdges);
     void silhouette(VuVec &w, DT_Edge *EdgeBuffer, int &NumEdges);
 };
+
+inline int DT_Edge::getSource() {
+    return m_facet->m_indices[m_index];
+}
+inline int DT_Edge::getTarget() {
+    return m_facet->m_indices[(m_index + 1) % 3];
+}
 
 #endif

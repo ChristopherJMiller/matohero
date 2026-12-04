@@ -271,8 +271,8 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
         axis = SmallestAxis(dir);
         // GLOBAL: BIONICLE 0x3544920
         static float sin_60 = (float)sqrt(3.0) * 0.5f;
-        Quart.x = sin_60 * dir.x;
-        Quart.y = sin_60 * dir.y;
+        Quart.x = dir.x * sin_60;
+        Quart.y = dir.y * sin_60;
         Quart.w = 0.5f;
         Quart.z = dir.z * sin_60;
         RotMtxFromQuart(rot_mat, Quart);
@@ -351,8 +351,8 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
         f1 = AddFacet(0, 3, 1, 0.0f, FLT_MAX_);
         f2 = AddFacet(0, 2, 3, 0.0f, FLT_MAX_);
         f3 = AddFacet(1, 3, 2, 0.0f, FLT_MAX_);
-        if (f0 && f0->m_dist2 > 9.9999997e-05f && f1 && f1->m_dist2 > 9.9999997e-05f && f2 &&
-            f2->m_dist2 > 9.9999997e-05f && f3 && f3->m_dist2 > 9.9999997e-05f) {
+        if (f0 && !(f0->m_dist2 <= 9.9999997e-05f) && f1 && !(f1->m_dist2 <= 9.9999997e-05f) && f2 &&
+            !(f2->m_dist2 <= 9.9999997e-05f) && f3 && !(f3->m_dist2 <= 9.9999997e-05f)) {
             f0->link(0, f1, 2);
             f0->link(1, f3, 2);
             f0->link(2, f2, 0);
@@ -372,16 +372,15 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
                         GjkFacet *nf;
                         int i;
 
-                        VuVec vNeg = -facet->m_closest;
+                        VuVec vNeg = -facet->getClosest();
 
-                        pBuf[num_verts] = a.SupportPoint(facet->m_closest);
+                        pBuf[num_verts] = a.SupportPoint(facet->getClosest());
                         qBuf[num_verts] = b.SupportPoint(vNeg);
                         yBuf[num_verts] = pBuf[num_verts] - qBuf[num_verts];
                         index = num_verts++;
-                        far_dist = facet->m_closest.x * yBuf[index].x + yBuf[index].y * facet->m_closest.y +
-                                   facet->m_closest.z * yBuf[index].z;
+                        far_dist = yBuf[index].Dot(facet->getClosest());
                         far_dist = far_dist / facet->m_dist2 * far_dist;
-                        if (upper_bound2 >= far_dist) {
+                        if (!(upper_bound2 < far_dist)) {
                             upper_bound2 = far_dist;
                         }
                         if (upper_bound2 <= facet->m_dist2 * 9.99999975e-06f) {
@@ -391,9 +390,8 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
                         if (NumEdges == 0) {
                             return false;
                         }
-                        first = AddFacet(EdgeBuffer[0].m_facet->m_indices[(EdgeBuffer[0].m_index + 1) % 3],
-                                         EdgeBuffer[0].m_facet->m_indices[EdgeBuffer[0].m_index], index,
-                                         facet->m_dist2, upper_bound2);
+                        first = AddFacet(EdgeBuffer[0].getTarget(), EdgeBuffer[0].getSource(), index, facet->getDist2(),
+                                         upper_bound2);
                         if (!first) {
                             goto done;
                         }
@@ -401,9 +399,8 @@ bool GjkSimplex::penDepth(GjkConvex &a, GjkConvex &b, VuVec &v, VuVec &pa, VuVec
                         i = 1;
                         last = first;
                         while (i != NumEdges) {
-                            nf = AddFacet(EdgeBuffer[i].m_facet->m_indices[(EdgeBuffer[i].m_index + 1) % 3],
-                                          EdgeBuffer[i].m_facet->m_indices[EdgeBuffer[i].m_index], index,
-                                          facet->m_dist2, upper_bound2);
+                            nf = AddFacet(EdgeBuffer[i].getTarget(), EdgeBuffer[i].getSource(), index,
+                                          facet->getDist2(), upper_bound2);
                             if (!nf || !nf->link(0, EdgeBuffer[i].m_facet, EdgeBuffer[i].m_index) ||
                                 !nf->link(2, last, 1)) {
                                 break;
