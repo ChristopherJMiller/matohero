@@ -1489,21 +1489,21 @@ void fogFree(FOGSET *fog) {
 FOGSET *rtlGetFogSet(void *set, NUVEC *pos) {
     int n;
     int bestix;
-    float dx;
-    float dy;
-    float dz;
-    float r;
+    float d;
 
     bestix = -1;
     if (set != NULL) {
         for (n = 0; n < 32; n++) {
             if (((RTLSET *)set)->fogs[n].type != 0) {
-                dz = pos->z - ((RTLSET *)set)->fogs[n].pos.z;
-                r = ((RTLSET *)set)->fogs[n].r;
-                dy = pos->y - ((RTLSET *)set)->fogs[n].pos.y;
-                dx = pos->x - ((RTLSET *)set)->fogs[n].pos.x;
-                if (dz * dz + dx * dx + dy * dy < r * r && (bestix == -1 || ((RTLSET *)set)->fogs[n].r < ((RTLSET *)set)->fogs[bestix].r)) {
-                    bestix = n;
+                d = (pos->z - ((RTLSET *)set)->fogs[n].pos.z) * (pos->z - ((RTLSET *)set)->fogs[n].pos.z) +
+                    (pos->x - ((RTLSET *)set)->fogs[n].pos.x) * (pos->x - ((RTLSET *)set)->fogs[n].pos.x) +
+                    (pos->y - ((RTLSET *)set)->fogs[n].pos.y) * (pos->y - ((RTLSET *)set)->fogs[n].pos.y);
+                if (d < ((RTLSET *)set)->fogs[n].r * ((RTLSET *)set)->fogs[n].r) {
+                    if (bestix == -1) {
+                        bestix = n;
+                    } else if (((RTLSET *)set)->fogs[n].r < ((RTLSET *)set)->fogs[bestix].r) {
+                        bestix = n;
+                    }
                 }
             }
         }
