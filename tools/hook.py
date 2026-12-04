@@ -29,7 +29,8 @@ relocating.
                              bhhook-trace.txt next to the exe every 5 s
   tools/hook.py --skip A,B   leave functions A and B (names or name prefixes) to the exe,
                              e.g. to bisect a hook that breaks the game
-  tools/hook.py --also A,B   hook functions A and B although they don't match yet: the
+  tools/hook.py --also A,B   hook functions A and B (name prefixes or original addresses such
+                             as 0x4a4510, for overloads) although they don't match yet: the
                              default smoke test only runs matched code, so this is how a
                              written-but-mismatching function gets run in the game
 """
@@ -265,10 +266,10 @@ def main():
             # LoadFile crashed the game that way against the original ParseFile (2026-11-26).
             print(f"not hooked: {e['name']} ({e['address']}): effective, but pushes reordered")
             status = "partial"
-        if status == "partial" and any(e["name"].startswith(p) for p in also):
+        if status == "partial" and any(e["name"].startswith(p) or e["address"] == p.lower() for p in also):
             status = "matched"
             also_recomp.append(recomp)
-        if status == "matched" and any(e["name"].startswith(p) for p in skip):
+        if status == "matched" and any(e["name"].startswith(p) or e["address"] == p.lower() for p in skip):
             status = "partial"
         funcs[name] = (int(e["address"], 16), status, obj)
         display[name] = e["name"]
