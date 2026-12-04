@@ -1633,6 +1633,25 @@ char VFX_CutsceneUnloaded(char *name, NUGCUTSCENE *cut) {
     return ret;
 }
 
+/* NuMtxCopy expanded in place (the original's debris and part arms copy element by element). */
+#define MTX_COPY_INLINE(d, s) \
+    ((d)._00 = (s)._00, (d)._01 = (s)._01, (d)._02 = (s)._02, (d)._03 = (s)._03, (d)._10 = (s)._10, (d)._11 = (s)._11, \
+     (d)._12 = (s)._12, (d)._13 = (s)._13, (d)._20 = (s)._20, (d)._21 = (s)._21, (d)._22 = (s)._22, (d)._23 = (s)._23, \
+     (d)._30 = (s)._30, (d)._31 = (s)._31, (d)._32 = (s)._32, (d)._33 = (s)._33)
+
+/* VFX_Release as the update loop inlines it (the identity copy expanded, not called). */
+static __forceinline void VFX_ReleaseInl(int id) {
+    VFX_INSTANCE *ivfx;
+
+    if (id >= 0 && vfx_data->ActiveVFX[id].handle >= 0) {
+        VFX_Stop(id);
+        ivfx = &vfx_data->ActiveVFX[id];
+        ivfx->handle = -1;
+        ivfx->time = 0.0f;
+        MTX_COPY_INLINE(ivfx->mtx, numtx_identity);
+    }
+}
+
 /* Updates the playing VFX: fades and moves their cutscenes, particles and parts, ends the keys
  * that have run out and releases the VFX that have finished. */
 // FUNCTION: BIONICLE 0x4cf950
@@ -1721,7 +1740,7 @@ void VFX_UpdateSystems(float dt) {
                     if (ivfx->mtx_changed) {
                         VuMtxMult(&md, &tkey->mtx, &ivfx->mtx);
                         td.m = md;
-                        m = td.m;
+                        MTX_COPY_INLINE(m, td.m);
                         DebrisPosOrientationMtx(ivfx->debris[j], &m);
                     }
                     still_playing = 1;
@@ -1739,7 +1758,7 @@ void VFX_UpdateSystems(float dt) {
                             if (ivfx->mtx_changed) {
                                 VuMtxMult(&mp, &tkey->mtx, &ivfx->mtx);
                                 tp.m = mp;
-                                m = tp.m;
+                                MTX_COPY_INLINE(m, tp.m);
                                 PARTEmitterPos(ivfx->part[j], m._30, m._31, m._32);
                             }
                             still_playing = 1;
@@ -1757,7 +1776,7 @@ void VFX_UpdateSystems(float dt) {
                         if (ivfx->is_persistent) {
                             VFX_Stop(i);
                         } else {
-                            VFX_Release(i);
+                            VFX_ReleaseInl(i);
                         }
                     } else if (1.2f * vfx_data->VFXList[ivfx->handle].duration < ivfx->time) {
                         ivfx->time = 0.0f;
@@ -1768,7 +1787,7 @@ void VFX_UpdateSystems(float dt) {
                 if (vfx_data->failsafe_timeout != 0) {
                     ivfx->frames_since_last_touched = ivfx->frames_since_last_touched + 1;
                     if (vfx_data->failsafe_timeout < ivfx->frames_since_last_touched) {
-                        VFX_Release(i);
+                        VFX_ReleaseInl(i);
                     }
                 }
             }
