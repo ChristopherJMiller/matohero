@@ -884,9 +884,9 @@ void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
         V1.x *= T3;
         V1.y *= T3;
         V1.z *= T3;
-        Dest->x = (V1.x + V2.x + V3.x + Temp.x) * 0.5f;
-        Dest->y = (V1.y + V2.y + V3.y + Temp.y) * 0.5f;
-        Dest->z = (V1.z + V2.z + V3.z + Temp.z) * 0.5f;
+        Dest->x = (((V1.x + V2.x) + V3.x) + Temp.x) * 0.5f;
+        Dest->y = (((V1.y + V2.y) + V3.y) + Temp.y) * 0.5f;
+        Dest->z = (((V1.z + V2.z) + V3.z) + Temp.z) * 0.5f;
     }
 }
 
@@ -1833,7 +1833,7 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
             Dest->EndFlags[i] |= (Dest->EndFlags[i - 1] >> 2) & 3;
         }
         if (i < Dest->NumPoints - 2) {
-            fDot = (Dest->Points[i + 2].x - Dest->Points[i + 1].x) * Dest->SegTan[i].x + (Dest->Points[i + 2].y - Dest->Points[i + 1].y) * Dest->SegTan[i].y + (Dest->Points[i + 2].z - Dest->Points[i + 1].z) * Dest->SegTan[i].z;
+            fDot = (Dest->Points[i + 2].x - Dest->Points[i + 1].x) * Dest->SegTan[i].x + ((Dest->Points[i + 2].y - Dest->Points[i + 1].y) * Dest->SegTan[i].y + (Dest->Points[i + 2].z - Dest->Points[i + 1].z) * Dest->SegTan[i].z);
             if (fDot <= 0.0f) {
                 Dest->EndFlags[i] |= 4;
                 fDot = Dest->SegTan[i].x * Dest->SegTan[i + 1].x + Dest->SegTan[i + 1].y * Dest->SegTan[i].y + Dest->SegTan[i].z * Dest->SegTan[i + 1].z;
@@ -1887,9 +1887,9 @@ void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNo
             } else {
                 DrawDebugQuad(&Spline->Points[j], &Spline->Points[j + 1], &C, &D, ColA, DrawNow, DrawFlags, CollDrawViewDistSqr);
             }
-            Mid.x = (Spline->Points[j].x + Spline->Points[j + 1].x + C.x + D.x) * 0.25f;
-            Mid.y = (Spline->Points[j].y + Spline->Points[j + 1].y + C.y + D.y) * 0.25f;
-            Mid.z = (Spline->Points[j].z + Spline->Points[j + 1].z + C.z + D.z) * 0.25f;
+            Mid.x = (((Spline->Points[j].x + Spline->Points[j + 1].x) + C.x) + D.x) * 0.25f;
+            Mid.y = (((Spline->Points[j].y + Spline->Points[j + 1].y) + C.y) + D.y) * 0.25f;
+            Mid.z = (((Spline->Points[j].z + Spline->Points[j + 1].z) + C.z) + D.z) * 0.25f;
             DrawDebugArrow(&Mid, &Spline->SegTan[j], -0.5f, ColB, DrawNow, DrawFlags, CollDrawViewDistSqr);
         }
     }
@@ -1937,13 +1937,13 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
         dx = Pos->x - Spline->Points[i].x;
         dy = Pos->y - Spline->Points[i].y;
         dz = Pos->z - Spline->Points[i].z;
-        KVal[i] = (dy * Spline->SegDir[i].y + (dx * Spline->SegDir[i].x + dz * Spline->SegDir[i].z)) / Spline->SegMagSqr[i];
+        KVal[i] = ((dx * Spline->SegDir[i].x + dy * Spline->SegDir[i].y) + dz * Spline->SegDir[i].z) / Spline->SegMagSqr[i];
         AlongX = dy * Axis->m[0][1] + (dz * Axis->m[0][2] + dx * Axis->m[0][0]);
-        AlongZ = dz * Axis->m[2][2] + dy * Axis->m[2][1] + dx * Axis->m[2][0];
-        fDot = (Spline->SegDir[i].x * Axis->m[2][0] + Axis->m[2][2] * Spline->SegDir[i].z + Spline->SegDir[i].y * Axis->m[2][1]) * AlongX - (Spline->SegDir[i].x * Axis->m[0][0] + Spline->SegDir[i].y * Axis->m[0][1] + Spline->SegDir[i].z * Axis->m[0][2]) * AlongZ;
+        AlongZ = dx * Axis->m[2][0] + (dy * Axis->m[2][1] + dz * Axis->m[2][2]);
+        fDot = (Spline->SegDir[i].x * Axis->m[2][0] + (Spline->SegDir[i].y * Axis->m[2][1] + Spline->SegDir[i].z * Axis->m[2][2])) * AlongX - ((Spline->SegDir[i].z * Axis->m[0][2] + Spline->SegDir[i].y * Axis->m[0][1]) + Spline->SegDir[i].x * Axis->m[0][0]) * AlongZ;
         *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
         PerpDist[i] = fAbs / Spline->SegMag[i];
-        fDot = dz * Axis->m[1][2] + dy * Axis->m[1][1] + dx * Axis->m[1][0];
+        fDot = (dx * Axis->m[1][0] + dy * Axis->m[1][1]) + dz * Axis->m[1][2];
         *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
         YDist[i] = fAbs;
         PlaneDistSqr[i] = AlongZ * AlongZ + AlongX * AlongX;
