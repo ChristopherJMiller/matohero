@@ -3637,6 +3637,14 @@ exact; `tools/permute.py` automates some of them.
   - **Register parameters of a static function: the rule** (2026-12-04, from minimal reproductions
     under `build/scratch/rp/`; `tools/regparam.py ADDR` prints the original's and our register
     parameters and each caller's setup, `--scan` lists every function where they differ). The
+    `--scan` rows are leads, not findings: after the padding fix 26 rows remain, and in the first round 46
+    of 48 were analysis artifacts (a saved register whose pops the CFG missed, a misread callee
+    propagated to its callers). Before acting, check that ours is `static` with register parameters
+    in its `/FAs` header and that the original's prologue does not `push` the register. The real lead
+    of that round: `DisplayListPrintItems`, where writing the id test in the original's shape
+    (`item->id - 1 == 0`, movzx/dec/jne) gave the original's convention and made its caller
+    `NuDisplayListDrawRenderScene` exact: a compare's shape, through its temporaries, can move a
+    parameter's register.
     convention is the callee's own register allocation at its entry, decided when the callee is
     compiled; the callers only follow (`CalculateIntersection` went 46.7% to 70.4% untouched once its
     callee's choice was right). It explains the scattered observations elsewhere in this file

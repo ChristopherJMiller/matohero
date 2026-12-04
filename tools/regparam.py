@@ -212,6 +212,15 @@ def analyze(image, start, _stack=()):
         rd, wr = _regs(ins)
         push = None
         m = ins.mnemonic
+        ops2 = ins.operands
+        # Alignment padding (`lea ebx,[ebx]`, `mov edi,edi`) neither reads nor writes: counting it
+        # as a read made callee-saved registers look like parameters.
+        if (m == "lea" and len(ops2) == 2 and ops2[1].type == X.X86_OP_MEM
+                and ops2[1].mem.index == 0 and ops2[1].mem.disp == 0
+                and ops2[1].mem.base == ops2[0].reg) or (
+                m == "mov" and len(ops2) == 2 and ops2[0].type == X.X86_OP_REG
+                and ops2[1].type == X.X86_OP_REG and ops2[0].reg == ops2[1].reg):
+            rd, wr = set(), set()
         if m == "push" and ins.operands[0].type == X.X86_OP_REG:
             push = FULL.get(ins.reg_name(ins.operands[0].reg))
             rd.discard(push)
