@@ -2996,6 +2996,21 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Last signal pass (hand-g33, 2026-12-03):**
+  - An element address the original keeps in a callee-saved register across the first of two
+    similar calls was computed before that call. Write the second call's pointer as a local
+    before the first (`ConvexMesh::Render` 52.6% to 75.1%).
+  - A global the original reloads at every use (`cur_char_def`) shouldn't get a local: ours
+    held a register and a spill for it (`xAnimEntry` 50.6% to 55.7%).
+  - Reordering a three-term float sum is a grouping change: keep it only if fgroup pairs the
+    sums. `ConvexMesh::Render`'s normal rotation (+1 point) was dropped, with 4 sums unpaired.
+  - Open:
+    - a dead x87 accumulator loop the original keeps (`GUI_MoveLvlSel`; `double` and a dead
+      `if` don't keep ours);
+    - a dead store of an inlined `StrLen` result (`cbEffectRename`, frame 4 bigger);
+    - `VFX_Render` and `ClipFeatures` lack 170-200 bytes of code: they need a dedicated
+      pass.
+
 - **op-signal pass (hand-g32, 2026-11-30):**
   - A matrix copy the original unrolls, followed by a call that overwrites row 3, is three row
     copies after that call (`SpineResidentManager::ProcessLink` +3 points). Drop the dead
