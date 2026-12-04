@@ -142,9 +142,13 @@ def main():
     # differ): the second audit's recommendation, 2026-12-03, after two Fable audits, a game run
     # with the proven set hooked and a sound slot-renaming rule. Proven functions whose
     # instruction forms differ (a folded load, `inc mem`, `lea` for `mov+add`) are reported
-    # beside the counts, not counted.
+    # beside the counts, not counted. Also counted, on their own line, since the 2026-12-04 audit
+    # of the product graph: functions whose code is the same up to block layout and branch sense
+    # (dfequiv.same_code_layout); a tail merged or duplicated differently, which changes the code
+    # size, is not.
     equivalent = set()
     proven_same = set()
+    proven_layout = set()  # of proven_same: the same code up to block layout and branch sense
     if not args.no_equivalent:
         import dfequiv
         ctx = dfequiv.Ctx()
@@ -153,11 +157,14 @@ def main():
                 try:
                     ok, _why = dfequiv.check(ctx, a)
                     same = ok and dfequiv.same_code(ctx, a)
+                    layout = ok and not same and dfequiv.same_code_layout(ctx, a)
                 except Exception:
-                    ok = same = False
-                if same:
+                    ok = same = layout = False
+                if same or layout:
                     status[a] = "effective"
                     proven_same.add(a)
+                if layout:
+                    proven_layout.add(a)
                 elif ok:
                     equivalent.add(a)
     done = {a for a, s in status.items() if s in ("exact", "effective")}
@@ -185,7 +192,8 @@ def main():
     if not args.no_equivalent:
         eq_bytes = sum(funcs[a] for a in equivalent)
         print(f"of the effective: {len(proven_same)} proven the same code by tools/dfequiv.py "
-              f"({sum(funcs[a] for a in proven_same)} bytes); proven equivalent with different "
+              f"({sum(funcs[a] for a in proven_same)} bytes; {len(proven_layout)} of them up to block "
+              f"layout and branch sense); proven equivalent with different "
               f"instruction forms, not counted: {len(equivalent)} ({eq_bytes} bytes)")
     if args.no_write:
         return
@@ -214,6 +222,7 @@ def main():
         f"| exact (100%) | {counts['exact']} |",
         f"| effective (same code; register/ordering differences, or addresses reccmp can't name) | {counts['effective']} |",
         f"| of which proven the same code reordered or renamed (`tools/dfequiv.py`) | {len(proven_same)} |",
+        f"| of those, the same code up to block layout and branch sense (`dfequiv.same_code_layout`) | {len(proven_layout)} |",
         f"| partial (in progress) | {counts['partial']} |",
         f"| of which proven equivalent with different instruction forms (`tools/dfequiv.py`; not counted) | {len(equivalent)} |",
         f"| stubs | {counts['stub']} |",

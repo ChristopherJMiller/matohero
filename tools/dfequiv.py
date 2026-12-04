@@ -15,8 +15,10 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
   tools/dfequiv.py --selftest-aligned N    mutation tests on N exact aligned-frame functions
   tools/dfequiv.py --selftest-splice N     inserted-instruction mutants (esp moved around a call)
   tools/dfequiv.py --selftest-new N        mutants for the 2026-12-04 constructs (see below)
+  tools/dfequiv.py --selftest-bisim N      layout mutants for the product-graph proof (see below)
   options: -v (print the bijections of every proven function), --same-code (tag proven
-  functions with same_code), --per/--seed (selftests)
+  functions with same_code, same_code_paired and same_code_layout), --per/--seed (selftests), --no-bisim (the
+  index pairing only), --bisim-only (the product graph only)
 
 Honesty over coverage: any construct not modelled (an instruction, an unrecognised jump table, a segment
 override, a stack realignment, a tail jump, ...) makes the answer UNPROVEN, never PROVEN.
@@ -24,7 +26,8 @@ override, a stack realignment, a tail jump, ...) makes the answer UNPROVEN, neve
 What is proved (a simulation proof over the control-flow graph)
 ------------------------------------------------------------------
 Both functions are decoded linearly (capstone, as offsetmatch does) and cut into basic blocks.
-The CFG must have the same shape: the same number of blocks, block i of the original paired
+The CFG must have the same shape (or the same shape once unrolled along the product graph, see
+"Product graph" below): the same number of blocks, block i of the original paired
 with block i of ours, the same terminator kind and the same successor block indices (a
 conditional's taken/fall-through are not exchanged; a table jump's targets entry by entry). Every block must be reachable.
 
@@ -278,11 +281,52 @@ usually cover the caller's saved registers, so nearly every function calling a c
     sides' junk symbols made equal code UNPROVEN (the exact Profile::NewGame lost its
     proof). rep stos now neither reads nor writes esi, as the instruction does.
 
+Product graph: tail merging and block layout (2026-12-04)
+------------------------------------------------------------
+The proof above pairs block i with block i, so any difference in how the compiler merged
+identical tails (cross-jumping), duplicated one, ordered the blocks or chose a branch's sense
+failed on the CFG shape. When the index-paired proof fails (for any reason), prove_pair tries
+a second, independent proof on the product graph (unfold); a function is PROVEN when either
+succeeds. --no-bisim gives the former behaviour.
+  * States are pairs (original block, our block), from the two entries. Each side's code for
+    a state is its block and the blocks behind unconditional jumps and fall-throughs, up to
+    the next EVENT (a conditional branch, a table jump, a ret, a tail jump). `jmp` and
+    fall-through are not events, so the two sides may be cut into blocks differently (one
+    jumps into a merged tail where the other falls into its copy); nothing is split inside
+    a block. The events must be of the same kind; the successors are paired taken/taken and
+    fall/fall, table targets index by index. A block may be in several states.
+  * No new proof rule. unfold returns each function UNROLLED along the states (state n is
+    block n of both; the same instructions; successors by state number): the function with
+    tails duplicated and blocks laid out again, which computes what the function computes
+    (the argument is in unfold's docstring). The two unrolled functions have the same shape
+    and go through Prover unchanged: entry symbols, register map, slot map, flags, x87,
+    frames, calls, jump tables, two passes with the maps frozen. So every state reached is
+    proved, with its own register map; a state reached again (a join or a loop) must
+    satisfy the map, flags, x87 stack and esp fixed by its first predecessor (exit_to), with
+    no generalisation; every path of either function is a path of its unrolled form.
+  * Inverted branches. `jcc T ; F` against `jncc F ; T`: when the two condition codes are
+    each other's negation (cc_inverted, a guess from the mnemonics, also through the cmp
+    operand swap), our successors are paired the other way round and our unrolled branch
+    carries the negated condition (the same function again). Prover.branch then proves the
+    two conditions equal as always, so a wrong guess is UNPROVEN.
+  * Bounds: a loop made of unconditional jumps only, or more than 4 * (blocks of both) + 64
+    states, is UNPROVEN.
+  * Jump tables: Prover.jt_side's conditions are checked on the unrolled functions (the
+    state of the table jump must have ONE predecessor state, its guard).
+  * same_code_paired (at the end of this file) is same_code per state; report-only.
+  * --selftest-bisim: equivalent layouts built from exact functions (a tail duplicated on
+    either side, a block moved, a branch inverted) must be PROVEN; a mutated copy, a branch
+    into the wrong copy or to another block, swapped targets, an effect dropped or doubled
+    in a tail, a back-edge moved must be UNPROVEN. --selftest-splice and --selftest-new now
+    also put their mutants through the product graph (prove_pair), as check() does for
+    --selftest and --selftest-aligned.
+
 Known gaps (UNPROVEN, not wrong): SSE other than the 16-byte moves (mulps, shufps, addss,
 movhlps, sqrtss, movss: the inlined VuVec::Magnitude); xmm registers renamed or live across a
 block or a call; jump tables in the forms listed above as not recognised; fs: segment (SEH); aligned frames that
 re-save ebp and use it as a general register, or whose slots moved while a local's address
-escapes; a different block layout or a branch sense inversion; dead-code or extra stores;
+escapes; a block split by an instruction the other side lacks, a branch the other side lacks
+(a duplicated or folded test), a loop entered with different register maps; dead-code or extra stores;
 registers differing only in dead values at a call (ecx/edx/eax are all compared at calls);
 imported (indirect) calls with a `ret N` the tool can't see leave the stack depth wrong, which the
 check at `ret` catches. See the soundness notes in the hand-back report.
@@ -291,6 +335,7 @@ check at `ret` catches. See the soundness notes in the hand-back report.
 import argparse
 import bisect
 import collections
+import copy
 import csv
 import json
 import re
@@ -1298,6 +1343,187 @@ class Func:
         nm = self.insns[0].reg_name(reg)
         e = SUB.get(nm)
         return e[0] if e else None
+
+
+# ---------------------------------------------------------------- product graph (tail merging, layout)
+CC_NEG = {"e": "ne", "l": "ge", "g": "le", "b": "ae", "a": "be", "s": "ns", "p": "np", "o": "no"}
+CC_NEG.update({v: k for k, v in list(CC_NEG.items())})
+BISIM = [True]  # False: index pairing only (--no-bisim); "only": the product graph only (--bisim-only)
+
+
+def cc_inverted(co, cs):
+    """A GUESS, from the two condition codes alone, that our branch is the original's with
+    the sense inverted (`je T ; F` laid out as `jne F ; T`). Only the pairing of the
+    successors is chosen by it; Prover.branch then proves the conditions equal."""
+    if co == cs or CC_SWAP.get(cs) == co:
+        return False
+    n = CC_NEG.get(cs)
+    return n is not None and (n == co or CC_SWAP.get(n) == co)
+
+
+def chain(f, b):
+    """The blocks run from block b up to the next EVENT: a conditional branch, a table jump,
+    a ret or a tail jump. An unconditional `jmp` inside the function and a fall-through into
+    a jump target are not events (they are layout); the chain follows them."""
+    seq = [b]
+    while f.kind[seq[-1]] in ("jmp", "fall"):
+        nxt = f.succ[seq[-1]][0]
+        if nxt in seq:
+            raise Unproven(f"{f.label}: a loop without a conditional branch (block {nxt})")
+        seq.append(nxt)
+    return seq
+
+
+def unfold(o, s):
+    """The product graph of two functions, as two UNFOLDED functions (views) with the same
+    control-flow shape, for the index-paired proof (Prover) to run on.
+
+    A state is a pair (original block, our block), the two entries first. Each side's code
+    for the state is its chain(): its block and the blocks behind unconditional jumps and
+    fall-throughs, up to the next event. The two events must be of the same kind; their
+    successors are paired into new states: taken with taken and fall-through with
+    fall-through (exchanged, with our condition negated, when cc_inverted guesses an
+    inverted branch), table targets index by index. A state already seen is not expanded
+    again. State n becomes block n of BOTH views: the same instructions as the function's
+    (Func.insns is shared; a block is a list of instruction indices, and an instruction may
+    now be in several blocks), successors by state number.
+
+    Why a proof on the views is a proof on the functions. A view is the function unrolled:
+    view block n runs exactly the instructions the function runs from block b to its next
+    event (the skipped `jmp`s do nothing), ends in that event, and its successor for every
+    outcome of the event is a state whose component on this side is the function's
+    successor block for that outcome. So by induction every path of the function from its
+    entry is a path of the view through the same instructions, and the other way round:
+    the view computes what the function computes (it is the function with tails duplicated
+    and blocks laid out again, which a compiler may do). For an inverted branch the view of
+    ours has `jcc T ; F` as `jncc F ; T`: the same function again. Nothing here compares the
+    two sides; Prover does, on the views, with every rule it has (it sees two functions of
+    the same shape and proves every block pair, i.e. every state reached, and every edge).
+    One block of a function may be in several states (a tail the other side duplicated):
+    each is proved on its own, with its own entry symbols and register map. A state reached
+    again along another edge or around a loop must satisfy the register map, flags, x87
+    stack and esp its first predecessor fixed (Prover.exit_to): a revisit with different
+    maps is UNPROVEN, there is no generalisation.
+
+    Per-instruction facts stay the function's: Func.escape, align, jt, index, and block_of
+    (known_args ends a call's cleanup search at the REAL block's end)."""
+    limit = 4 * (len(o.blocks) + len(s.blocks)) + 64
+    num, pairs = {}, []
+
+    def state(bo, bs):
+        n = num.get((bo, bs))
+        if n is None:
+            if len(pairs) >= limit:
+                raise Unproven(f"product graph: more than {limit} states")
+            n = num[(bo, bs)] = len(pairs)
+            pairs.append((bo, bs))
+        return n
+    state(0, 0)
+    cond_o = {b: o.cond[k] for k, b in enumerate(x for x in range(len(o.blocks)) if o.kind[x] == "jcc")}
+    cond_s = {b: s.cond[k] for k, b in enumerate(x for x in range(len(s.blocks)) if s.kind[x] == "jcc")}
+    chains, kinds, succs, conds, jtabs, inv = [], [], [], [[], []], {}, []
+    n = 0
+    while n < len(pairs):
+        bo, bs = pairs[n]
+        co, cs_ = chain(o, bo), chain(s, bs)
+        eo, es = co[-1], cs_[-1]
+        kind = o.kind[eo]
+        if kind != s.kind[es]:
+            raise Unproven(f"product graph: state {n} (original block {bo} at {o.insns[o.blocks[bo][0]].address:#x}, "
+                           f"our block {bs} at {s.insns[s.blocks[bs][0]].address:#x}): the original runs to a "
+                           f"{kind}, ours to a {s.kind[es]}")
+        flip = False
+        if kind == "jcc":
+            (to, fo), (ts, fs) = o.succ[eo], s.succ[es]
+            cco, ccs = cond_o[eo], cond_s[es]
+            flip = cc_inverted(cco, ccs)
+            if flip:
+                ts, fs, ccs = fs, ts, CC_NEG[ccs]
+            succ = [state(to, ts), state(fo, fs)]
+            conds[0].append(cco)
+            conds[1].append(ccs)
+        elif kind == "jtab":
+            jo, js = o.jtab[eo], s.jtab[es]
+            if len(jo) != len(js):
+                raise Unproven(f"product graph: state {n}: jump table bounds differ ({len(jo)} / {len(js)})")
+            jtabs[n] = [state(x, y) for x, y in zip(jo, js)]
+            succ = list(dict.fromkeys(jtabs[n]))
+        else:
+            succ = []
+        chains.append((co, cs_))
+        kinds.append(kind)
+        succs.append(succ)
+        inv.append(flip)
+        n += 1
+    views = []
+    for side, f in enumerate((o, s)):
+        v = copy.copy(f)
+        v.real = f
+        v.chains = [c[side] for c in chains]
+        v.blocks = [[i for b in c[side] for i in f.blocks[b]] for c in chains]
+        v.kind, v.succ, v.cond, v.jtab = list(kinds), [list(x) for x in succs], conds[side], dict(jtabs)
+        v.inverted = list(inv)
+        v.pairs = list(pairs)
+        seen, order = set(), []
+        stack = [(0, iter(v.succ[0]))]
+        seen.add(0)
+        while stack:  # reverse post-order from state 0
+            b, it = stack[-1]
+            for t in it:
+                if t not in seen:
+                    seen.add(t)
+                    stack.append((t, iter(v.succ[t])))
+                    break
+            else:
+                order.append(b)
+                stack.pop()
+        v.rpo = order[::-1]
+        if len(seen) != len(v.blocks):
+            raise Unproven("internal: product graph state not reachable")
+        v.preds = collections.defaultdict(list)
+        for b, ss in enumerate(v.succ):
+            for t in ss:
+                v.preds[t].append(b)
+        views.append(v)
+    return views[0], views[1]
+
+
+def check_index(ctx, addr):
+    """check() by the index pairing alone: the selftests choose their exact functions with
+    it, so that the functions (and so the mutants) are the ones from before the product
+    graph; the mutants themselves get the whole check."""
+    saved, BISIM[0] = BISIM[0], False
+    try:
+        return check(ctx, addr)
+    finally:
+        BISIM[0] = saved
+
+
+def prove_pair(ctx, o, s, addr, ra):
+    """Prove two decoded functions equivalent: block i against block i first (the proof as
+    it was), and when that fails, on the product graph (unfold). Each is a proof on its own.
+    Returns (the Prover that succeeded, the two functions or views it ran on); Unproven
+    otherwise (the first proof's reason, then the product graph's)."""
+    first = None
+    if BISIM[0] != "only":
+        try:
+            p = Prover(o, s, ctx.callees, addr, ra)
+            p.prove()
+            return p, o, s
+        except Unproven as ex:
+            if not BISIM[0]:
+                raise
+            first = ex
+    try:
+        vo, vs = unfold(o, s)
+        p = Prover(vo, vs, ctx.callees, addr, ra)
+        p.prove()
+        return p, vo, vs
+    except Unproven as ex:
+        if first is None:
+            raise
+        raise Unproven(f"{first} [product graph: {ex}]")
+
 
 
 # ---------------------------------------------------------------- symbolic execution
@@ -3025,6 +3251,7 @@ class Ctx:
         self.callees = om.FoldedCallees(self.orig_img, self.ours_img, gvars, ext, folded, entries)
         self.sizes = {int(r["address"], 16): int(r["size"]) for r in csv.DictReader(open(om.FUNCS))}
         self.map = our_sizes()
+        self.pairing = {}  # addr -> the two functions (or views) of its last successful proof
         SIZE_OF[id(self.orig_img)] = lambda va: self.sizes.get(va)
         SIZE_OF[id(self.ours_img)] = self.our_size
 
@@ -3086,8 +3313,7 @@ def _check_once(ctx, addr, verbose=False, patch=None):
             _INPUTS.clear()
             _ARGBYTES.clear()
         s = Func(img, ra, size, "ours", jtab=True)
-        p = Prover(o, s, ctx.callees, addr, ra)
-        p.prove()
+        p, o, s = prove_pair(ctx, o, s, addr, ra)
     except Unproven as ex:
         return False, str(ex)
     except RecursionError:
@@ -3099,9 +3325,16 @@ def _check_once(ctx, addr, verbose=False, patch=None):
         for r in p.live[t]:
             if phi.get(r) != r:
                 regmaps[f"{r}->{phi[r]}"] += 1
+    if patch is None:
+        ctx.pairing[addr] = (o, s)
     info = (f"{len(o.blocks)} blocks, {p.stats['insns']} insns, {p.stats['effects']} effects; "
             f"stack cells moved {len([1 for a, b in p.sigma.items() if a != b])}, "
             f"constants paired {len(p.gamma)} ({p.strings} string literals by content), register renames {dict(regmaps) or 'none'}")
+    if hasattr(o, "pairs"):
+        info += (f"; by the product graph ({len(o.real.blocks)} / {len(s.real.blocks)} blocks in {len(o.pairs)} states"
+                 f", {sum(o.inverted)} inverted branches)")
+    if verbose and hasattr(o, "pairs"):
+        info += "\n    states (original block/our block): " + " ".join(f"{n}={a}/{b}" for n, (a, b) in enumerate(o.pairs))
     if verbose:
         info += "\n    slot map (ours->orig): " + ", ".join(f"{sx(a, 32):+#x}->{sx(b, 32):+#x}" for a, b in sorted(p.sigma.items()))
         info += "\n    per-block register map (orig->ours, live regs): " + "; ".join(
@@ -3196,7 +3429,7 @@ def selftest(ctx, count, per, seed):
     for addr in base:
         if done >= count:
             break
-        ok, _ = check(ctx, addr)
+        ok, _ = check_index(ctx, addr)
         if not ok:
             continue
         done += 1
@@ -3309,7 +3542,7 @@ def selftest_aligned(ctx, count, per, seed):
     for addr in base:
         if done >= count:
             break
-        ok, _ = check(ctx, addr)
+        ok, _ = check_index(ctx, addr)
         if not ok:
             continue
         done += 1
@@ -3493,7 +3726,7 @@ def selftest_splice(ctx, count, seed):
     stats, odd, done = collections.Counter(), [], collections.Counter()
     for addr in exact:
         frame = "aligned" if has_and_esp(ctx.orig_img, addr, ctx.sizes[addr]) else "plain"
-        if done[frame] >= count or not check(ctx, addr)[0]:
+        if done[frame] >= count or not check_index(ctx, addr)[0]:
             continue
         ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
         size = ctx.our_size(ra)
@@ -3513,7 +3746,7 @@ def selftest_splice(ctx, count, seed):
                 _INPUTS.clear()
                 _ARGBYTES.clear()
                 try:
-                    Prover(o, Func(img, ra, len(code), "ours", jtab=True), ctx.callees, addr, ra).prove()
+                    prove_pair(ctx, o, Func(img, ra, len(code), "ours", jtab=True), addr, ra)
                     ok = True
                 except Unproven:
                     ok = False
@@ -3527,6 +3760,15 @@ def selftest_splice(ctx, count, seed):
         print(f"  {k[0]:8s} {k[1]:30s} {k[2]:9s} {stats[k]}")
     for x in odd:
         print("  CHECK", x)
+
+
+def splice_index(ctx, keep, addr):
+    """The re-linked, unchanged code proves by the index pairing (a selftest's precondition)."""
+    saved, BISIM[0] = BISIM[0], False
+    try:
+        return splice_check(ctx, keep, addr, [], [])
+    finally:
+        BISIM[0] = saved
 
 
 def splice_check(ctx, keep, addr, ins_o, ins_s):
@@ -3548,12 +3790,311 @@ def splice_check(ctx, keep, addr, ins_o, ins_s):
         sides.append((new, va, len(code)))
     try:
         (io, vo, no), (is_, vs, ns) = sides
-        Prover(Func(io, vo, no, "orig", jtab=True), Func(is_, vs, ns, "ours", jtab=True), ctx.callees, addr, ra).prove()
+        prove_pair(ctx, Func(io, vo, no, "orig", jtab=True), Func(is_, vs, ns, "ours", jtab=True), addr, ra)
         return True
     except (Unproven, RecursionError):
         return False
     except Exception:
         return False
+
+
+# ---------------------------------------------------------------- --selftest-bisim
+def lay_items(f):
+    """f's instructions as layout items: lab (a label, here ("a", address)), ins, and for a
+    direct jump `to`: the label of its target inside the function, or the absolute address
+    of a tail jump's target. An item may also carry raw (bytes replacing the instruction)
+    or head (the opcode of a jump that has no instruction: E9, or 0F 8x)."""
+    out = []
+    for i in f.insns:
+        to = None
+        if i.mnemonic.startswith("j") and f.target(i) is not None:
+            to = ("a", f.target(i)) if f.target(i) in f.index else f.target(i)
+        out.append({"lab": ("a", i.address), "ins": i, "to": to})
+    return out
+
+
+def lay_link(items, va):
+    """Code for layout items placed one after the other at va: jumps rel32 to their labels'
+    new places, direct calls and tail jumps to their unchanged targets."""
+    def head(it):
+        if it.get("head"):
+            return it["head"]
+        b = bytes(it["ins"].bytes)
+        if it["ins"].mnemonic == "jmp":
+            return b"\xE9"
+        return bytes([0x0F, b[1] if b[0] == 0x0F else b[0] + 0x10])
+
+    def size(it):
+        if it.get("to") is not None:
+            return len(head(it)) + 4
+        if it.get("raw") is not None:
+            return len(it["raw"])
+        return 5 if it["ins"].mnemonic == "call" and it["ins"].bytes[0] == 0xE8 else it["ins"].size
+    where, a = {}, va
+    for it in items:
+        if it.get("lab") is not None:
+            if it["lab"] in where:
+                raise ValueError("label twice")
+            where[it["lab"]] = a
+        a += size(it)
+    out = bytearray()
+    for it in items:
+        end = va + len(out) + size(it)
+        if it.get("to") is not None:
+            t = it["to"] if isinstance(it["to"], int) else where[it["to"]]
+            out += head(it) + ((t - end) & M).to_bytes(4, "little")
+        elif it.get("raw") is not None:
+            out += it["raw"]
+        elif it["ins"].mnemonic == "call" and it["ins"].bytes[0] == 0xE8:
+            out += b"\xE8" + ((it["ins"].operands[0].imm - end) & M).to_bytes(4, "little")
+        else:
+            out += bytes(it["ins"].bytes)
+    return bytes(out)
+
+
+def lay_first(f, b):
+    return f.insns[f.blocks[b][0]].address
+
+
+def lay_at(items, lab):
+    return next(k for k, it in enumerate(items) if it.get("lab") == lab)
+
+
+def lay_dup(f, items, T, P, tag):
+    """Block T copied to the end of the function (labels (tag, address)), and predecessor P
+    alone sent to the copy: its jump retargeted, or a `jmp copy` inserted where it fell
+    through. The copy ends as T does, with a `jmp` to T's fall-through successor added
+    where T falls through. An equivalent layout (T duplicated when it has other
+    predecessors, moved otherwise)."""
+    items = [dict(it) for it in items]
+    tl = (tag, lay_first(f, T))
+    cp = []
+    for i in f.blocks[T]:
+        it = dict(items[lay_at(items, ("a", f.insns[i].address))])
+        it["lab"] = (tag, f.insns[i].address)
+        cp.append(it)
+    if f.kind[T] in ("fall", "jcc"):
+        cp.append({"lab": None, "ins": None, "head": b"\xE9", "to": ("a", lay_first(f, f.succ[T][-1]))})
+    k = lay_at(items, ("a", f.insns[f.blocks[P][-1]].address))
+    if f.kind[P] == "jmp" or (f.kind[P] == "jcc" and f.succ[P][0] == T):
+        items[k]["to"] = tl
+    else:
+        items.insert(k + 1, {"lab": None, "ins": None, "head": b"\xE9", "to": tl})
+    return items + cp
+
+
+def lay_invert(f, items, B, negate=True):
+    """`jcc T ; F` as `jncc F ; jmp T` (negate=False: the condition kept, i.e. the two
+    targets swapped: not equivalent)."""
+    items = [dict(it) for it in items]
+    k = lay_at(items, ("a", f.insns[f.blocks[B][-1]].address))
+    b = bytes(items[k]["ins"].bytes)
+    code = b[1] if b[0] == 0x0F else b[0] + 0x10
+    taken = items[k]["to"]
+    items[k]["head"] = bytes([0x0F, code ^ 1 if negate else code])
+    items[k]["to"] = ("a", lay_first(f, f.succ[B][1]))
+    items.insert(k + 1, {"lab": None, "ins": None, "head": b"\xE9", "to": taken})
+    return items
+
+
+def lay_flip(it):
+    """One byte of a plain instruction changed (a displacement, an immediate or a register
+    field, as --selftest does), or None."""
+    ins = it.get("ins")
+    if ins is None or it.get("to") is not None or it.get("raw") is not None:
+        return None
+    m, raw = ins.mnemonic, bytearray(ins.bytes)
+    if m in ("ret", "nop", "call") or m.startswith("j"):
+        return None
+    if ins.disp_offset and ins.op_str.count("[") and ins.disp_size:
+        raw[ins.disp_offset] ^= 4
+    elif ins.imm_offset and ins.imm_size:
+        raw[ins.imm_offset] ^= 4
+    elif ins.modrm_offset and any(o.type == 1 for o in ins.operands) and not m.startswith("f"):
+        raw[ins.modrm_offset] ^= 0x08
+    else:
+        return None
+    return bytes(raw)
+
+
+def lay_effect(it):
+    """A push, a direct call or a store to memory (an effect of the block)."""
+    ins = it.get("ins")
+    if ins is None or it.get("to") is not None:
+        return False
+    m = ins.mnemonic
+    if m == "push" or (m == "call" and ins.bytes[0] == 0xE8):
+        return True
+    return m in ("mov", "fstp", "fst", "fistp") and bool(ins.operands) and ins.operands[0].type == 3
+
+
+def bisim_check(ctx, keep, addr, base, items_o, items_s):
+    """prove_pair on addr with one or both sides laid out again (None: the side as it is).
+    (True, "") or (False, reason)."""
+    ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+    sides = []
+    try:
+        for f, img, va, items, sizer, label in ((base[0], ctx.orig_img, addr, items_o, ctx.sizes.get, "orig"),
+                                                (base[1], ctx.ours_img, ra, items_s, ctx.our_size, "ours")):
+            if items is None:
+                sides.append(f)
+                continue
+            code = lay_link(items, va)
+            new = Spliced(img, va, code)
+            keep.append(new)  # (the caches are keyed by id(image): no id may be reused)
+            SIZE_OF[id(new)] = sizer
+            sides.append(Func(new, va, len(code), label, jtab=True))
+        prove_pair(ctx, sides[0], sides[1], addr, ra)
+        return True, ""
+    except (Unproven, RecursionError) as ex:
+        return False, str(ex)
+    except Exception as ex:
+        return False, f"internal error, {type(ex).__name__}: {ex}"
+
+
+def selftest_bisim(ctx, count, per, seed):
+    """Mutation tests for the product-graph proof (unfold), on `count` exact functions that
+    prove, have no jump table and at least 4 blocks. The code of one side is laid out again
+    (lay_link) and proved against the other side as it is.
+    Equivalent layouts, which must be PROVEN:
+      * a tail duplicated on our side (block T copied to the end, ONE predecessor sent to the
+        copy: the original cross-jumped where ours did not), and on the original's side
+        (ours cross-jumped where the original did not; a cross-jump undone);
+      * a block moved (T has one predecessor: the copy replaces it);
+      * a branch inverted (`jcc T ; F` as `jncc F ; jmp T`);
+      * two tails duplicated at once.
+    Mutants, which must be UNPROVEN, each built on a tail duplicated on our side (so that
+    the index pairing has no say and the product graph decides):
+      * one copy of the duplicated tail mutated (a byte of one instruction: the copy, or the
+        tail the other predecessors still share);
+      * a branch sent into the wrong copy (two tails duplicated, the predecessor of the first
+        sent to the copy of the second);
+      * a branch sent to another block (any jump, any other block or copy);
+      * a branch's targets swapped (the inversion without negating the condition);
+      * an effect (push, call, store) dropped from, or run twice in, the tail or its copy;
+      * a loop back-edge (a jump to a lower address) sent elsewhere.
+    Every result that is not the expected one is printed (CHECK), with the reason for an
+    unproven control. A mutant that is PROVEN is not necessarily a hole (two tails with
+    the same code, a jump sent to an equivalent block): each needs a look."""
+    import random
+    rng = random.Random(seed)
+    exact = [int(k, 16) for k, e in ctx.report.items()
+             if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub") and 60 <= ctx.sizes.get(int(k, 16), 0) <= 1500]
+    rng.shuffle(exact)
+    stats, odd, keep, done = collections.Counter(), [], [], 0
+
+    def run(kind, expect, addr, base, io, is_, what):
+        ok, why = bisim_check(ctx, keep, addr, base, io, is_)
+        stats[(kind, "PROVEN" if ok else "UNPROVEN")] += 1
+        if ok != expect:
+            odd.append((kind, "PROVEN" if ok else "UNPROVEN", f"{addr:#x}", what, why[-200:]))
+        return ok
+    for addr in exact:
+        if done >= count:
+            break
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        size = ctx.our_size(ra)
+        try:
+            o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], size) + 0x20, "orig", jtab=True)
+            f = Func(ctx.ours_img, ra, size, "ours", jtab=True)
+        except Unproven:
+            continue
+        if o.jt or f.jt or len(f.blocks) < 4 or len(o.blocks) != len(f.blocks) or not check(ctx, addr)[0]:
+            continue
+        base = (o, f)
+        if not bisim_check(ctx, keep, addr, base, lay_items(o), lay_items(f))[0]:
+            continue  # (the re-linked code itself must prove)
+        cands = [(T, P) for T in range(1, len(f.blocks)) for P in f.preds[T] if f.kind[T] != "tail"]
+        shared = [(T, P) for T, P in cands if len(f.preds[T]) > 1]
+        if not shared:
+            continue
+        done += 1
+        rng.shuffle(cands)
+        rng.shuffle(shared)
+        items = lay_items(f)
+        for T, P in shared[:per]:
+            what = f"block {T} at {lay_first(f, T):#x} for predecessor {P}"
+            run("control: tail duplicated (ours)", True, addr, base, None, lay_dup(f, items, T, P, "c"), what)
+            run("control: tail duplicated (original)", True, addr, base, lay_dup(o, lay_items(o), T, P, "c"), None, what)
+        for T, P in [x for x in cands if len(f.preds[x[0]]) == 1][:per]:
+            run("control: block moved (ours)", True, addr, base, None, lay_dup(f, items, T, P, "c"),
+                f"block {T} at {lay_first(f, T):#x}")
+        jccs = [b for b in range(len(f.blocks)) if f.kind[b] == "jcc"]
+        rng.shuffle(jccs)
+        for B in jccs[:per]:
+            what = f"branch at {f.insns[f.blocks[B][-1]].address:#x}"
+            run("control: branch inverted (ours)", True, addr, base, None, lay_invert(f, items, B), what)
+            run("control: branch inverted (original)", True, addr, base, lay_invert(o, lay_items(o), B), None, what)
+        two = [(a, b) for a in shared for b in shared if a[0] != b[0]]
+        rng.shuffle(two)
+        for (T1, P1), (T2, P2) in two[:per]:
+            if P1 == P2:
+                continue
+            what = f"blocks {T1} (predecessor {P1}) and {T2} (predecessor {P2})"
+            good = lay_dup(f, lay_dup(f, items, T1, P1, "c"), T2, P2, "d")
+            if not run("control: two tails duplicated (ours)", True, addr, base, None, good, what):
+                continue
+            bad = lay_dup(f, lay_dup(f, items, T1, P1, "c"), T2, P2, "d")
+            # P1's jump, which lay_dup sent to the copy of T1, into the copy of T2
+            hit = [it for it in bad if it.get("to") == ("c", lay_first(f, T1))]
+            if len(hit) == 1:
+                hit[0]["to"] = ("d", lay_first(f, T2))
+                run("branch into the wrong copy", False, addr, base, None, bad, what)
+        for T, P in shared[:per]:
+            dup = lay_dup(f, items, T, P, "c")
+            what = f"block {T} at {lay_first(f, T):#x} duplicated for predecessor {P}"
+            if not bisim_check(ctx, keep, addr, base, None, dup)[0]:
+                continue
+            tail = [k for k, it in enumerate(dup) if it.get("lab") and it["lab"][1] in
+                    {f.insns[i].address for i in f.blocks[T]}]
+            # one copy mutated
+            flips = [k for k in tail if lay_flip(dup[k]) is not None]
+            rng.shuffle(flips)
+            for k in flips[:2]:
+                bad = [dict(it) for it in dup]
+                bad[k]["raw"] = lay_flip(dup[k])
+                ins = dup[k]["ins"]
+                run("one copy of the tail mutated", False, addr, base, None, bad,
+                    f"{what}; {ins.address:#x} {ins.mnemonic} {ins.op_str} in the {'copy' if dup[k]['lab'][0] == 'c' else 'shared tail'}")
+            # an effect dropped / run twice
+            effs = [k for k in tail if lay_effect(dup[k])]
+            rng.shuffle(effs)
+            for k in effs[:2]:
+                ins = dup[k]["ins"]
+                w2 = f"{what}; {ins.address:#x} {ins.mnemonic} {ins.op_str} in the {'copy' if dup[k]['lab'][0] == 'c' else 'shared tail'}"
+                bad = [dict(it) for it in dup]
+                bad[k]["raw"] = b""
+                run("an effect of the tail dropped", False, addr, base, None, bad, w2)
+                bad = [dict(it) for it in dup]
+                bad.insert(k + 1, dict(dup[k], lab=None))
+                run("an effect of the tail run twice", False, addr, base, None, bad, w2)
+            # a branch to another block; a back-edge elsewhere
+            leaders = [("a", lay_first(f, b)) for b in range(1, len(f.blocks))] + [("c", lay_first(f, T))]
+
+            def others(to):  # (T and its copy are the same code: not a wrong target for each other)
+                return [x for x in leaders if x[1] != to[1]]
+            jumps = [k for k, it in enumerate(dup) if isinstance(it.get("to"), tuple)]
+            rng.shuffle(jumps)
+            for k in jumps[:2]:
+                bad = [dict(it) for it in dup]
+                bad[k]["to"] = rng.choice(others(dup[k]["to"]))
+                run("a branch sent to another block", False, addr, base, None, bad,
+                    f"{what}; jump at {dup[k]['ins'].address if dup[k]['ins'] else 0:#x} to {bad[k]['to'][0]}:{bad[k]['to'][1]:#x}")
+            back = [k for k in jumps if dup[k].get("ins") is not None and dup[k]["to"][1] <= dup[k]["ins"].address]
+            for k in back[:2]:
+                bad = [dict(it) for it in dup]
+                bad[k]["to"] = rng.choice(others(dup[k]["to"]))
+                run("a loop back-edge sent elsewhere", False, addr, base, None, bad,
+                    f"{what}; jump at {dup[k]['ins'].address:#x} to {bad[k]['to'][0]}:{bad[k]['to'][1]:#x}")
+            # a branch's targets swapped
+            for B in jccs[:2]:
+                run("a branch's targets swapped", False, addr, base, None, lay_invert(f, dup, B, negate=False),
+                    f"{what}; branch at {f.insns[f.blocks[B][-1]].address:#x}")
+    print(f"{done} exact functions laid out again")
+    for k in sorted(stats):
+        print(f"  {k[0]:38s} {k[1]:9s} {stats[k]}")
+    for x in odd:
+        print("  CHECK", x)
 
 
 # movaps xmm0, [ecx+0x20] ; movaps [edx+0x40], xmm0 and the pieces of its mutants
@@ -3621,7 +4162,7 @@ def selftest_new(ctx, count, seed):
     for addr in exact:
         if done >= count:
             break
-        if not check(ctx, addr)[0] or not splice_check(ctx, keep, addr, [], []):
+        if not check_index(ctx, addr)[0] or not splice_index(ctx, keep, addr):
             continue  # (the second: the re-linked code itself must prove)
         done += 1
         for name, expect, co, cs_ in SSE_CASES:
@@ -3664,7 +4205,7 @@ def selftest_args(ctx, count, exact, stats, odd, keep):
         except Unproven:
             continue
         calls = [k for k, i in enumerate(f.insns) if i.mnemonic == "call" and f.target(i) is not None][:3]
-        if not calls or f.jt or not check(ctx, addr)[0] or not splice_check(ctx, keep, addr, [], []):
+        if not calls or f.jt or not check_index(ctx, addr)[0] or not splice_index(ctx, keep, addr):
             continue
         done += 1
         for k in calls:
@@ -3706,7 +4247,7 @@ def selftest_jtab(ctx, count, rng, exact, stats, odd):
         except Unproven:
             continue
         form = "two-level" if any(t[2] is not None for t in f.jt.values()) else "direct"
-        if not f.jt or done[form] >= count or not check(ctx, addr)[0]:
+        if not f.jt or done[form] >= count or not check_index(ctx, addr)[0]:
             continue
         done[form] += 1
         for jaddr, (table, n, btab, targets) in sorted(f.jt.items())[:2]:
@@ -3799,12 +4340,17 @@ def main():
                     help="inserted-instruction mutants (esp moved around a call) on N aligned + N plain exact functions")
     ap.add_argument("--selftest-new", type=int, default=0,
                     help="mutants for the 2026-12-04 constructs (16-byte SSE moves, jump tables, argument windows)")
+    ap.add_argument("--selftest-bisim", type=int, default=0,
+                    help="layout mutants for the product-graph proof (tails duplicated, branches redirected)")
     ap.add_argument("--old-arg-windows", action="store_true",
                     help="audit comparisons: never shrink a call's argument window below 64 bytes")
+    ap.add_argument("--no-bisim", action="store_true", help="index pairing only (the proof before the product graph)")
+    ap.add_argument("--bisim-only", action="store_true", help="the product-graph proof only (tests)")
     ap.add_argument("--per", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
     ARGWIN[0] = not a.old_arg_windows
+    BISIM[0] = False if a.no_bisim else "only" if a.bisim_only else True
     ctx = Ctx()
     if a.selftest:
         selftest(ctx, a.selftest, a.per, a.seed)
@@ -3817,6 +4363,9 @@ def main():
         return
     if a.selftest_new:
         selftest_new(ctx, a.selftest_new, a.seed)
+        return
+    if a.selftest_bisim:
+        selftest_bisim(ctx, a.selftest_bisim, a.per, a.seed)
         return
     addrs = [int(x, 16) for x in a.addrs]
     if a.scan:
@@ -3838,6 +4387,8 @@ def main():
         tag = ""
         if ok and a.same_code:
             tag = " [same_code]" if same_code(ctx, ad) else " [not same_code]"
+            tag += " [same_code_paired]" if same_code_paired(ctx, ad) else " [not same_code_paired]"
+            tag += " [same_code_layout]" if same_code_layout(ctx, ad) else ""
         print(f"{ad:#x} {name}: {'PROVEN' if ok else 'UNPROVEN'}{tag}: {why}", flush=True)
     if len(addrs) > 1:
         print(f"{proven} of {len(addrs)} proven")
@@ -3890,6 +4441,89 @@ def same_code(ctx, addr):
     br = collections.Counter(shape_norm(i) for i in r.insns)
     extra = list(((bo - br) + (br - bo)).elements())
     return all(SAME_CODE_EXTRA.match(x) for x in extra)
+
+
+# same_code_paired: the same rule per PAIR of blocks the proof compared, for functions whose
+# tails were merged or duplicated differently (a merged tail is one block of instructions on
+# one side and two on the other, so the whole-function multisets differ). For every pair the
+# successful proof ran (block i / block i of the index pairing; every state of the product
+# graph, a block being counted once per state it is in), the two instruction multisets must
+# be equal up to the same copies, where
+#   * an unconditional direct `jmp` inside the function is not counted (it is layout: one side
+#     jumps to the shared tail where the other falls into its copy);
+#   * conditional jumps are named by their condition (`j<cc> T`), ours negated in a state
+#     whose branch the product graph paired inverted.
+# Not counted by itself: tools/progress.py counts same_code, or same_code_layout below (this
+# rule plus the same whole-function code up to layout and branch sense).
+def pair_shapes(f, n, flip):
+    out = collections.Counter()
+    for i in f.blocks[n]:
+        ins = f.insns[i]
+        m = ins.mnemonic
+        if m == "jmp" and f.target(ins) in f.index:
+            continue
+        if m.startswith("j") and m != "jmp":
+            cc = cc_of(m, "j")
+            out[f"j{CC_NEG[cc] if flip and i == f.blocks[n][-1] else cc} T"] += 1
+            continue
+        out[shape_norm(ins)] += 1
+    return out
+
+
+def same_code_paired(ctx, addr):
+    """True when every block pair of addr's proof has the same code up to naming, order and
+    copies (see above). Runs the proof when it has not been run."""
+    if addr not in ctx.pairing and not check(ctx, addr)[0]:
+        return False
+    o, s = ctx.pairing[addr]
+    inv = getattr(s, "inverted", None)
+    for n in range(len(o.blocks)):
+        bo, br = pair_shapes(o, n, False), pair_shapes(s, n, bool(inv and inv[n]))
+        if not all(SAME_CODE_EXTRA.match(x) for x in ((bo - br) + (br - bo)).elements()):
+            return False
+    return True
+
+
+# same_code_layout: the counting rule decided after the 2026-12-04 Fable audit of the product
+# graph. same_code_paired, and the whole functions have the same instructions once in-function
+# `jmp`s are dropped and each conditional jump is named by its condition up to negation: so the
+# two sides differ only in block layout and branch sense. A tail merged on one side and
+# duplicated on the other leaves the copy's instructions extra on one side, and fails here (the
+# audit's `AIScriptOpenFile`, `eduicbProcessGreyPick`, `AISysGetPathPos`): those code sizes
+# differ from the original's, so they stay in the "equivalent" line.
+def layout_shapes(f):
+    out = collections.Counter()
+    for ins in f.insns:
+        m = ins.mnemonic
+        if m == "jmp" and f.target(ins) in f.index:
+            continue
+        if m.startswith("j") and m != "jmp":
+            cc = cc_of(m, "j")
+            out["j" + "/".join(sorted((cc, CC_NEG[cc]))) + " T"] += 1
+            continue
+        out[shape_norm(ins)] += 1
+    return out
+
+
+def same_code_layout(ctx, addr):
+    """True when addr is same_code_paired and its whole code is ours up to naming, order,
+    copies, in-function jmps and branch sense (no merged or duplicated tails)."""
+    if not same_code_paired(ctx, addr):
+        return False
+    e = ctx.report.get(f"{addr:#x}")
+    if e is None or not e.get("recomp"):
+        return False
+    ra = int(e["recomp"], 16)
+    osz, rsz = ctx.sizes.get(addr), ctx.our_size(ra)
+    if not osz or not rsz:
+        return False
+    try:
+        o = Func(ctx.orig_img, addr, max(osz, rsz) + 0x20, "orig", jtab=True)
+        r = Func(ctx.ours_img, ra, rsz, "ours", jtab=True)
+    except Exception:
+        return False
+    bo, br = layout_shapes(o), layout_shapes(r)
+    return all(SAME_CODE_EXTRA.match(x) for x in ((bo - br) + (br - bo)).elements())
 
 
 if __name__ == "__main__":
