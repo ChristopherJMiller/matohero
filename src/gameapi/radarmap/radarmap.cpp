@@ -40,7 +40,7 @@ static void NuDebugMsg(char *msg) {
 }
 
 /* Whether the two coordinates are within 0.01 of each other. */
-static __inline int NearCoord(float a, float b) {
+static __forceinline int NearCoord(float a, float b) {
     return a == b || (a < b && a + 0.01f > b) || (a > b && a - 0.01f < b);
 }
 
@@ -63,167 +63,177 @@ static __inline int NearCoord(float a, float b) {
  * centre and radius pulled onto it. */
 // FUNCTION: BIONICLE 0x594210
 void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *segment, float x1, float y1, float x2, float y2) {
+    float r2;
+    int i;
     int within_x;
-    NUVEC seg1;
     NUVEC seg2;
     NUVEC radar1;
     NUVEC radar2;
     NUVEC scaled;
-    vertex2d mins;
-    int i;
-    vertex2d maxs;
     int within_y;
     int found;
     int other_point;
-    NUVEC point;
-    float s, t;
-    float r2;
+    float xx, yy;
 
     segment->numPoints = 0;
+    NUVEC seg1;
     seg1.z = 0.0f;
     radar1.z = 0.0f;
-    mins.x = 999999.0f;
+    {
+    vertex2d mins, maxs;
     mins.y = 999999.0f;
+    mins.x = 999999.0f;
     maxs.x = -999999.0f;
     maxs.y = -999999.0f;
     i = 0;
-    while (i < 8) {
-        vertex2d *cp;
-        cp = &circlePoints[i];
+    if (i < 8) {
+        do {
+            float s, t;
+            vertex2d *cp;
+            cp = &circlePoints[i];
 
-        if (cp->x < mins.x) {
-            mins.x = cp->x;
-        }
-        if (cp->x > maxs.x) {
-            maxs.x = cp->x;
-        }
-        if (cp->y < mins.y) {
-            mins.y = cp->y;
-        }
-        if (cp->y > maxs.y) {
-            maxs.y = cp->y;
-        }
-        within_x = 0;
-        if (x1 < cp->x) {
-            within_x = 1;
-        }
-        if (x2 > cp->x) {
-            within_x--;
-        }
-        within_y = 0;
-        if (y1 < cp->y) {
-            within_y = 1;
-        }
-        if (y2 > cp->y) {
-            within_y--;
-        }
-        if (!(!within_x && !within_y)) {
-            if (within_y == 1 || within_y == -1) {
-                seg2.x = x2 - x1;
-                seg2.z = 0.0f;
-                seg2.y = 0.0f;
-                seg1.z = 0.0f;
-                seg1.x = x1;
-                other_point = (i + 7) % 8;
-                radar1.y = circlePoints[other_point].y;
-                radar1.x = circlePoints[other_point].x;
-                radar2.x = cp->x - radar1.x;
-                radar2.y = cp->y - radar1.y;
-                seg1.y = within_y == 1 ? y2 : y1;
-                if (NuLineLineIntersect(&radar1, &radar2, &seg1, &seg2, &s, &t) && s > 0.0f && s < 1.0f && t > 0.0f && t < 1.0f) {
-                    NuVecScale(&scaled, &radar2, s);
-                    scaled.x = scaled.x + radar1.x;
-                    scaled.z = 0.0f;
-                    scaled.y = scaled.y + radar1.y;
-                    segment->index[segment->numPoints] = segment->numPoints;
-                    segment->coord[segment->numPoints].x = scaled.x;
-                    segment->coord[segment->numPoints].y = scaled.y;
-                    segment->numPoints++;
+            if (cp->x < mins.x) {
+                mins.x = cp->x;
+            }
+            if (cp->x > maxs.x) {
+                maxs.x = cp->x;
+            }
+            if (cp->y < mins.y) {
+                mins.y = cp->y;
+            }
+            if (cp->y > maxs.y) {
+                maxs.y = cp->y;
+            }
+            within_x = 0;
+            if (x1 < cp->x) {
+                within_x = 1;
+            }
+            if (x2 > cp->x) {
+                within_x--;
+            }
+            within_y = 0;
+            if (y1 < cp->y) {
+                within_y = 1;
+            }
+            if (y2 > cp->y) {
+                within_y--;
+            }
+            if (!within_x && !within_y) {
+                segment->index[segment->numPoints] = segment->numPoints;
+                other_point = segment->numPoints;
+                segment->coord[other_point].x = cp->x;
+                segment->coord[other_point].y = cp->y;
+                segment->numPoints++;
+            } else {
+                if (1 == within_y) {
+                    yy = y2;
+                } else if (within_y == -1) {
+                    yy = y1;
                 }
-                other_point = (i + 1) % 8;
-                radar1.x = cp->x;
-                radar1.y = cp->y;
-                radar2.x = circlePoints[other_point].x - radar1.x;
-                radar2.y = circlePoints[other_point].y - radar1.y;
-                if (NuLineLineIntersect(&radar1, &radar2, &seg1, &seg2, &s, &t) && s > 0.0f && s < 1.0f && t > 0.0f && t < 1.0f) {
-                    NuVecScale(&scaled, &radar2, s);
-                    scaled.x = scaled.x + radar1.x;
-                    scaled.z = 0.0f;
-                    scaled.y = scaled.y + radar1.y;
-                    segment->index[segment->numPoints] = segment->numPoints;
-                    segment->coord[segment->numPoints].x = scaled.x;
-                    segment->coord[segment->numPoints].y = scaled.y;
-                    segment->numPoints++;
+                if (within_y == 1 || within_y == -1) {
+                    seg2.x = x2 - x1;
+                    seg2.z = 0.0f;
+                    seg2.y = 0.0f;
+                    seg1.z = 0.0f;
+                    other_point = (i + 7) % 8;
+                    seg1.x = x1;
+                    seg1.y = yy;
+                    radar1.x = circlePoints[other_point].x;
+                    radar1.y = circlePoints[other_point].y;
+                    radar2.x = cp->x - radar1.x;
+                    radar2.y = cp->y - radar1.y;
+                    if (NuLineLineIntersect(&radar1, &radar2, &seg1, &seg2, &s, &t) && s > 0.0f && s < 1.0f && t > 0.0f && t < 1.0f) {
+                        NuVecScale(&scaled, &radar2, s);
+                        scaled.z = 0.0f;
+                        scaled.y = scaled.y + radar1.y;
+                        scaled.x = scaled.x + radar1.x;
+                        segment->index[segment->numPoints] = segment->numPoints;
+                        segment->coord[segment->numPoints].x = scaled.x;
+                        segment->coord[segment->numPoints].y = scaled.y;
+                        segment->numPoints++;
+                    }
+                    other_point = (i + 1) % 8;
+                    radar1.x = cp->x;
+                    radar1.y = cp->y;
+                    radar2.x = circlePoints[other_point].x - radar1.x;
+                    radar2.y = circlePoints[other_point].y - radar1.y;
+                    if (NuLineLineIntersect(&radar1, &radar2, &seg1, &seg2, &s, &t) && s > 0.0f && s < 1.0f && t > 0.0f && t < 1.0f) {
+                        NuVecScale(&scaled, &radar2, s);
+                        scaled.z = 0.0f;
+                        scaled.y = scaled.y + radar1.y;
+                        scaled.x = scaled.x + radar1.x;
+                        segment->index[segment->numPoints] = segment->numPoints;
+                        segment->coord[segment->numPoints].x = scaled.x;
+                        segment->coord[segment->numPoints].y = scaled.y;
+                        segment->numPoints++;
+                    }
+                }
+                if (1 == within_x) {
+                    xx = x2;
+                } else if (within_x == -1) {
+                    xx = x1;
+                }
+                if (within_x == 1 || within_x == -1) {
+                    seg2.y = y2 - y1;
+                    seg2.x = 0.0f;
+                    seg2.z = 0.0f;
+                    seg1.z = 0.0f;
+                    seg1.y = y1;
+                    other_point = (i + 7) % 8;
+                    seg1.x = xx;
+                    radar1.x = circlePoints[other_point].x;
+                    radar1.y = circlePoints[other_point].y;
+                    radar2.x = cp->x - radar1.x;
+                    radar2.y = cp->y - radar1.y;
+                    if (NuLineLineIntersect(&seg1, &seg2, &radar1, &radar2, &s, &t) && s > 0.0f && s < 1.0f && t > 0.0f && t < 1.0f) {
+                        NuVecScale(&scaled, &seg2, s);
+                        scaled.z = 0.0f;
+                        scaled.y = scaled.y + seg1.y;
+                        scaled.x = scaled.x + seg1.x;
+                        segment->index[segment->numPoints] = segment->numPoints;
+                        segment->coord[segment->numPoints].x = scaled.x;
+                        segment->coord[segment->numPoints].y = scaled.y;
+                        segment->numPoints++;
+                    }
+                    other_point = (i + 1) % 8;
+                    radar1.x = cp->x;
+                    radar1.y = cp->y;
+                    radar2.x = circlePoints[other_point].x - radar1.x;
+                    radar2.y = circlePoints[other_point].y - radar1.y;
+                    if (NuLineLineIntersect(&seg1, &seg2, &radar1, &radar2, &s, &t) && s > 0.0f && s < 1.0f && t > 0.0f && t < 1.0f) {
+                        NuVecScale(&scaled, &seg2, s);
+                        scaled.x = scaled.x + seg1.x;
+                        scaled.z = 0.0f;
+                        scaled.y = scaled.y + seg1.y;
+                        segment->index[segment->numPoints] = segment->numPoints;
+                        segment->coord[segment->numPoints].x = scaled.x;
+                        segment->coord[segment->numPoints].y = scaled.y;
+                        segment->numPoints++;
+                    }
                 }
             }
-            if (within_x == 1 || within_x == -1) {
-                seg2.y = y2 - y1;
-                seg2.z = 0.0f;
-                seg2.x = 0.0f;
-                seg1.z = 0.0f;
-                seg1.y = y1;
-                other_point = (i + 7) % 8;
-                radar1.y = circlePoints[other_point].y;
-                radar1.x = circlePoints[other_point].x;
-                radar2.x = cp->x - radar1.x;
-                radar2.y = cp->y - radar1.y;
-                seg1.x = within_x == 1 ? x2 : x1;
-                if (NuLineLineIntersect(&seg1, &seg2, &radar1, &radar2, &s, &t) && s > 0.0f && s < 1.0f && t > 0.0f && t < 1.0f) {
-                    NuVecScale(&scaled, &seg2, s);
-                    scaled.x = scaled.x + seg1.x;
-                    scaled.z = 0.0f;
-                    scaled.y = scaled.y + seg1.y;
-                    segment->index[segment->numPoints] = segment->numPoints;
-                    segment->coord[segment->numPoints].x = scaled.x;
-                    segment->coord[segment->numPoints].y = scaled.y;
-                    segment->numPoints++;
-                }
-                other_point = (i + 1) % 8;
-                radar1.x = cp->x;
-                radar1.y = cp->y;
-                radar2.x = circlePoints[other_point].x - radar1.x;
-                radar2.y = circlePoints[other_point].y - radar1.y;
-                if (NuLineLineIntersect(&seg1, &seg2, &radar1, &radar2, &s, &t) && s > 0.0f && s < 1.0f && t > 0.0f && t < 1.0f) {
-                    NuVecScale(&scaled, &seg2, s);
-                    scaled.x = scaled.x + seg1.x;
-                    scaled.z = 0.0f;
-                    scaled.y = scaled.y + seg1.y;
-                    segment->index[segment->numPoints] = segment->numPoints;
-                    segment->coord[segment->numPoints].x = scaled.x;
-                    segment->coord[segment->numPoints].y = scaled.y;
-                    segment->numPoints++;
-                }
-            }
-        } else {
-            segment->index[segment->numPoints] = segment->numPoints;
-            other_point = segment->numPoints;
-            segment->coord[other_point].x = cp->x;
-            segment->coord[other_point].y = cp->y;
-            segment->numPoints++;
-        }
-        i++;
+            i++;
+        } while (8 > i);
+    }
     }
     found = 0;
     i = 0;
-    while (i < segment->numPoints) {
-        int n = segment->numPoints;
-        int nxt = (i + 1) % n;
-        float a, b;
-
-        a = segment->coord[i].x;
-        if ((NearCoord(a, x1) && NearCoord((b = segment->coord[nxt].y), y1)) || (NearCoord((a = segment->coord[nxt].x), x1) && NearCoord((b = segment->coord[i].y), y1))) {
+    do {
+        int nxt;
+        if (segment->numPoints <= i) {
+            break;
+        }
+        nxt = (i + 1) % segment->numPoints;
+        if ((NearCoord(segment->coord[i].x, x1) && NearCoord(segment->coord[nxt].y, y1)) || (NearCoord(segment->coord[nxt].x, x1) && NearCoord(segment->coord[i].y, y1))) {
             RDR_INSERT(i, i, x1, y1);
         }
-        a = segment->coord[i].x;
-        if ((NearCoord(a, x1) && NearCoord((b = segment->coord[nxt].y), y2)) || (NearCoord((a = segment->coord[nxt].x), x1) && NearCoord((b = segment->coord[i].y), y2))) {
+        if ((NearCoord(segment->coord[i].x, x1) && NearCoord(segment->coord[nxt].y, y2)) || (NearCoord(segment->coord[nxt].x, x1) && NearCoord(segment->coord[i].y, y2))) {
             RDR_INSERT(i, i, x1, y2);
         }
-        a = segment->coord[i].x;
-        if ((NearCoord(a, x2) && NearCoord((b = segment->coord[nxt].y), y1)) || (NearCoord((a = segment->coord[nxt].x), x2) && NearCoord((b = segment->coord[i].y), y1))) {
+        if ((NearCoord(segment->coord[i].x, x2) && NearCoord(segment->coord[nxt].y, y1)) || (NearCoord(segment->coord[nxt].x, x2) && NearCoord(segment->coord[i].y, y1))) {
             RDR_INSERT(i, i + 1, x2, y1);
         }
-        a = segment->coord[i].x;
-        if ((NearCoord(a, x2) && NearCoord((b = segment->coord[nxt].y), y2)) || (NearCoord((a = segment->coord[nxt].x), x2) && NearCoord((b = segment->coord[i].y), y2))) {
+        if ((NearCoord(segment->coord[i].x, x2) && NearCoord(segment->coord[nxt].y, y2)) || (NearCoord(segment->coord[nxt].x, x2) && NearCoord(segment->coord[i].y, y2))) {
             RDR_INSERT(i, i, x2, y2);
             segment->index[segment->numPoints] = segment->numPoints;
             segment->numPoints++;
@@ -232,26 +242,23 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
             segment->numPoints++;
         }
         i = i + 1;
-        if (found) {
-            break;
-        }
-    }
+    } while (!found);
     r2 = radius * radius;
     segment->coord[segment->numPoints] = segment->coord[0];
     segment->index[segment->numPoints] = segment->numPoints;
     segment->numPoints++;
-    i = 0;
-    while (i < segment->numPoints) {
+    for (i = 0; i < segment->numPoints; i++) {
+        NUVEC point;
         point.x = segment->coord[i].x - centrePoint.x;
         point.z = 0.0f;
         point.y = segment->coord[i].y - centrePoint.y;
-        if (NuVecMagSqr(&point) > r2) {
-            NuVecNorm(&point, &point);
-            NuVecScale(&point, &point, radius);
-            segment->coord[i].x = point.x + centrePoint.x;
-            segment->coord[i].y = point.y + centrePoint.y;
+        if (!(NuVecMagSqr(&point) > r2)) {
+            continue;
         }
-        i++;
+        NuVecNorm(&point, &point);
+        NuVecScale(&point, &point, radius);
+        segment->coord[i].x = point.x + centrePoint.x;
+        segment->coord[i].y = point.y + centrePoint.y;
     }
 }
 
