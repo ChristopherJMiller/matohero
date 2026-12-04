@@ -2929,7 +2929,6 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     FullClimbMode = 0;
     MegaJump = 0;
     MegaJumpVelocity = *(VuVec *)&v000;
-    ZoomTargetDistZ = ZoomTargetDistInit;
     CurrentAbilityTrigger = 0;
     ClimbAbilityTrigger = 0;
     JumpNow = 0;
@@ -2939,6 +2938,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     ZoomMagnification = 1.0f;
     ZoomLookScale = 1.0f;
     ZoomOutScale = 1.0f;
+    ZoomTargetDistZ = ZoomTargetDistInit;
     SubTargetId = 0;
     OffGroundTimer = 0.0f;
     LevelCompleteTimer = 0.0f;
@@ -2946,6 +2946,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NuMtxSetIdentity((NUMTX *)&AutoStraffeMtx);
     StrafeOn = 0;
     ForcedTargetId = 0;
+    TurnSpeedScale = 1.0f;
     TargetWidth = 0.2f;
     if (CurrentDeathSlot == -1 || SoftReset != 2) {
         DeathCamAngX = 0;
@@ -2953,7 +2954,6 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         DeathCamHeightScale = 1.0f;
         DeathTime = 0.0f;
     }
-    TurnSpeedScale = 1.0f;
     AbilityWeaponHeldTimer = 0.0f;
     ErroredInputTimer = 0.0f;
     JustEnteredFreeLook = 0;
@@ -3047,70 +3047,69 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     if (theGuiMaker != 0) {
         theGuiMaker->ActivateWindow("Scope", 0);
     }
-    if (DAT_006509e8 != 0) {
-        leveldata_s *Level = (leveldata_s *)DAT_006509e8;
+    leveldata_s *Level = (leveldata_s *)DAT_006509e8;
 
-        if ((DAT_0064dc44 == 0 || FE_I(8) == 0) && Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] == 0) {
-            goto DefaultMtx;
-        }
-        if (Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] == 0) {
-            FrontEndFlag = 0;
-            if (DAT_0064dc44 != 0) {
-                FrontEndFlag = FE_I(0x2f6c);
-            }
-            if (Game.LastLevelCompleted != 0) {
-                TheProfile.ToolTips[52] = 1000;
-                TheProfile.LvlsCompSinceShop = TheProfile.LvlsCompSinceShop + 1;
-            }
-            if (Game.QuitFlag3c4 == 0) {
-                if (FrontEndFlag == 0) {
-                    if (FE_I(8) != 0 && Game.FrontEndEnterLocation == 3) {
-                        // STRING: BIONICLE 0x5d53a8
-                        Found = NuSpecialFind(Level->Scene, &Special, "StartPosBonus", 0);
-                        if (Found != 0) {
-                            goto SetSpecialMtx;
+    if (Level != 0) {
+        if (((DAT_0064dc44 != 0 && FE_I(8) != 0) || Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] != 0)) {
+            if (Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] == 0) {
+                FrontEndFlag = 0;
+                if (DAT_0064dc44 != 0) {
+                    FrontEndFlag = FE_I(0x2f6c);
+                }
+                if (Game.LastLevelCompleted != 0) {
+                    TheProfile.ToolTips[52] = 1000;
+                    TheProfile.LvlsCompSinceShop = TheProfile.LvlsCompSinceShop + 1;
+                }
+                if (Game.QuitFlag3c4 == 0) {
+                    if (FrontEndFlag == 0) {
+                        if (FE_I(8) != 0 && Game.FrontEndEnterLocation == 3) {
+                            // STRING: BIONICLE 0x5d53a8
+                            Found = NuSpecialFind(Level->Scene, &Special, "StartPosBonus", 0);
+                            if (Found != 0) {
+                                goto SetSpecialMtx;
+                            }
+                            if (Game.QuitFlag3c4 != 0) {
+                                goto DefaultMtx;
+                            }
+                            Level = (leveldata_s *)DAT_006509e8;
                         }
-                        if (Game.QuitFlag3c4 != 0) {
+                        // STRING: BIONICLE 0x5d5398
+                        Found = NuSpecialFind(Level->Scene, &Special, "StartPosLevels", 0);
+                        if (Found == 0) {
                             goto DefaultMtx2;
                         }
-                        Level = (leveldata_s *)DAT_006509e8;
+                        Mtx = *(VuMtx *)NuSpecialGetMtx(&Special);
+                        TerrChar()->SetMtx(Mtx, 0);
+                        goto SetAng;
                     }
-                    // STRING: BIONICLE 0x5d5398
-                    Found = NuSpecialFind(Level->Scene, &Special, "StartPosLevels", 0);
-                    if (Found == 0) {
-                        goto DefaultMtx2;
-                    }
-                    Mtx = *(VuMtx *)NuSpecialGetMtx(&Special);
-                    TerrChar()->SetMtx(Mtx, 0);
-                    goto SetAng;
+                    goto StartPos;
                 }
-                goto StartPos;
+                if (FrontEndFlag == 0) {
+                    goto DefaultMtx;
+                }
+            StartPos:
+                Found = NuSpecialFind(Level->Scene, &Special, "StartPos", 0);
+                if (Found == 0) {
+                    goto DefaultMtx2;
+                }
+                Mtx = *(VuMtx *)NuSpecialGetMtx(&Special);
+                TerrChar()->SetMtx(Mtx, 0);
+                goto SetAng;
             }
-            if (FrontEndFlag == 0) {
+            // STRING: BIONICLE 0x5d5388
+            Found = NuSpecialFind(Level->Scene, &Special, "startposBonus", 0);
+            if (Found == 0) {
                 goto DefaultMtx;
             }
-        StartPos:
-            Found = NuSpecialFind(Level->Scene, &Special, "StartPos", 0);
-            if (Found == 0) {
-                goto DefaultMtx2;
-            }
+        SetSpecialMtx:
             Mtx = *(VuMtx *)NuSpecialGetMtx(&Special);
             TerrChar()->SetMtx(Mtx, 0);
-            goto SetAng;
+        } else {
+        DefaultMtx2:
+            Level = (leveldata_s *)DAT_006509e8;
+        DefaultMtx:
+            TerrChar()->SetMtx(Level->StartMtx, 0);
         }
-        // STRING: BIONICLE 0x5d5388
-        Found = NuSpecialFind(Level->Scene, &Special, "startposBonus", 0);
-        if (Found == 0) {
-            goto DefaultMtx2;
-        }
-    SetSpecialMtx:
-        Mtx = *(VuMtx *)NuSpecialGetMtx(&Special);
-        TerrChar()->SetMtx(Mtx, 0);
-        goto SetAng;
-    DefaultMtx2:
-        Level = (leveldata_s *)DAT_006509e8;
-    DefaultMtx:
-        TerrChar()->SetMtx(Level->StartMtx, 0);
     SetAng:
         AngX = (short)NuAtan2D(-TerrMtx().m[2][1], NuFsqrt(TerrMtx().m[2][2] * TerrMtx().m[2][2] + TerrMtx().m[2][0] * TerrMtx().m[2][0]));
         LookFloorAngX = AngX;
@@ -3138,7 +3137,11 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         MinLevelProgressIndx = -1;
         HealthBars = 9;
         PL_I(0xb0c) = MaxHealth;
-        PlayerHealth = (float)MaxHealth;
+        {
+            float Health = (float)MaxHealth;
+            if (Health > (float)MaxHealth) Health = (float)MaxHealth;
+            PlayerHealth = Health;
+        }
         for (i = 0; i < 7; i++) {
             CharacterDeathTime[i] = 0.0f;
             CharacterPendingResurrection[i] = 0;
@@ -3169,14 +3172,13 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         NumDeaths = 0;
         BossFinalKill = 0;
         if (theGuiMaker != 0) {
-            if (Game.GenFlags[0x65] == 0) {
-                // STRING: BIONICLE 0x5d5370
-                name = "zamor_bar";
-            } else {
+            if (Game.GenFlags[0x65] != 0) {
                 // STRING: BIONICLE 0x5d537c
-                name = "hero_bar";
+                ZamorWindow = theGuiMaker->FindWindow("hero_bar", 1);
+            } else {
+                // STRING: BIONICLE 0x5d5370
+                ZamorWindow = theGuiMaker->FindWindow("zamor_bar", 1);
             }
-            ZamorWindow = theGuiMaker->FindWindow(name, 1);
             // STRING: BIONICLE 0x5d5368
             RadarWindow = theGuiMaker->FindWindow("Radar", 1);
             // STRING: BIONICLE 0x5d535c
@@ -3198,20 +3200,22 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         CharacterAliveIcons[4] = theGuiMaker->FindWindowIncChildren("char_brown_button");
         // STRING: BIONICLE 0x5d52c8
         CharacterAliveIcons[5] = theGuiMaker->FindWindowIncChildren("char_black_button");
-        if (TheProfile.GetPrefWideScreen() == 0) {
-            // STRING: BIONICLE 0x5d52ac
-            name = "letterbox";
-        } else {
+        if (TheProfile.GetPrefWideScreen() != 0) {
             // STRING: BIONICLE 0x5d52b8
-            name = "letterboxtiny";
+            GuiLetterbox = theGuiMaker->FindWindowIncChildren("letterboxtiny");
+        } else {
+            // STRING: BIONICLE 0x5d52ac
+            GuiLetterbox = theGuiMaker->FindWindowIncChildren("letterbox");
         }
-        GuiLetterbox = theGuiMaker->FindWindowIncChildren(name);
     }
     PredictionStep = 0.1f;
     PredictionStart = 0;
     memset(PredictionData, 0, sizeof(PredictionData));
+    *(VuVec *)LastSafeMtx.m[0] = *(VuVec *)TerrMtx().m[0];
     Game.CameraShake = 0.0f;
-    LastSafeMtx = TerrMtx();
+    *(VuVec *)LastSafeMtx.m[1] = *(VuVec *)TerrMtx().m[1];
+    *(VuVec *)LastSafeMtx.m[2] = *(VuVec *)TerrMtx().m[2];
+    *(VuVec *)LastSafeMtx.m[3] = *(VuVec *)TerrMtx().m[3];
     if (SoftReset != 2) {
         SetupMasksFromCheckpoint(-2);
     }
