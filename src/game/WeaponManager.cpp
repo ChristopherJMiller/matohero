@@ -1367,7 +1367,8 @@ void WeaponManager::ProcessBullets() {
                 Bullet->RayDir = Temp;
                 Bullet->ETA = Bullet->ETA - FRAMETIME;
                 if (DAT_006a7138 != 0 && Bullet->Target != 0 && Bullet->Target->Mtx != 0) {
-                    TPos = *(VuVec *)&Bullet->Target->Mtx->m[3][0];
+                    float *tm = &Bullet->Target->Mtx->m[3][0];
+                    TPos = *(VuVec *)tm;
                     DrawDebugSphere2(&TPos, 4.0f, 0xffffff, 0, 2, 2500.0f);
                 }
             }
@@ -1405,9 +1406,10 @@ void WeaponManager::ProcessBullets() {
                 TempPos = TempDir + *(VuVec *)&Bullet->Mtx.m[3][0];
                 NewPos = TempPos;
                 if ((Target->ForceWeaponReflect) || (Bullet->Def->Lego != 0 && Target->LegoTarget == 0)) {
-                    TPos.x = Target->Mtx->m[3][0];
-                    TPos.y = Target->Mtx->m[3][1];
-                    TPos.z = Target->Mtx->m[3][2];
+                    float *tp = &Target->Mtx->m[3][0];
+                    TPos.x = tp[0];
+                    TPos.y = tp[1];
+                    TPos.z = tp[2];
                     VuVecAddScale(&Temp, (VuVec *)&Bullet->Mtx.m[3][0], Dir, ToFi);
                     N.x = Temp.x - TPos.x;
                     N.y = Temp.y - TPos.y;
