@@ -3237,6 +3237,22 @@ exact; `tools/permute.py` automates some of them.
     original stores at `[esp+param]` was `use_current_level` itself, not a new local.
   - **A conversion per arm.** `float cf = (float)Id;` in each arm of an if/else gives the
     original's per-arm `fild`; in the common code it gave one `fild` and a spill.
+  - **A virtual call per arm.** When the original loads the vtable (`mov edx,[esi]`) inside
+    each arm of a flag's branches, the source calls `Win->Activate(cond ? 1 : 0)` in each arm.
+    Shared `Win`/`Flag` locals and one call after the join put the load after the join
+    (`MapRoomStuff::Process` 77.3% to 79.3%). Likewise `if (x > -1) F(x, 0); else F(y, 0);`
+    gives `push 0; jle; push x; jmp; push y`, where `F(x > -1 ? x : y, 0)` gives a
+    conditional overwrite.
+  - **`Cut = Inline();` when a 0 is stored before the last `je`.** `Cut = 0; if (Inline())
+    Cut = 1;` stores it elsewhere. A forceinline function in place of a macro also moved the
+    block layout (+3 points).
+  - **Right grouping where MSVC won't reorder a sum.** The door dot needed
+    `a + (b + c)` to give the original's z, y, x order; other sums are canonicalised, so try
+    the parenthesised forms.
+  - **A difference kept in a callee-saved register across a call is a named local** assigned
+    where its last operand is read (`k = i - j;`, +3.2).
+  - **Two block copies around calls:** take both source pointers into locals first, then copy
+    (`cm = GetMtx(); dm = GetDrawMtx(); Cur = *cm; Draw = *dm;`, +1.2).
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
