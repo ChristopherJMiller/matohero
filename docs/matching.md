@@ -3543,6 +3543,23 @@ exact; `tools/permute.py` automates some of them.
     and sends NaN the other way. Pick the form whose jump the original has, as behaviour.
   - **Re-test separate loop variables after every other change:** a tie between two equally used
     slots flipped once the rest of the frame lined up (+4.5 points in one build).
+  - **A flat early-return rewrite of nested logic can be right and still score 48%.**
+    `GetManifoldTriangleEllipse` (47.8% to exact in about an hour) had the right behaviour as
+    early returns; the original nests everything under one test (`jnp` past the whole body).
+    Restructuring to the nesting gave +20 points before any detail.
+  - **A two-hop copy needs a named local with a real use.** `VuVec AB = SubFwd(..)` used only by
+    a plain copy collapses to one hop; for the original's r -> AB -> copy, declare the copy and
+    assign `ABc = AB;` (operator=) right before the call that takes it. A copy made only for one
+    call argument appears after the other arguments are computed, its last word stored after the
+    pushes begin.
+  - **Locals declared with initialisers inside a block can share a dead earlier local's slot;**
+    declared at the function top and assigned in the block, they get their own, as the original's.
+  - **A repeated textual reciprocal is CSE'd and its last use pops it** (`fmul [mem]`); a named
+    `float Inv` keeps it one statement longer (`fld; fmul st(1); fstp; fstp st(0)`). The
+    `fld 1.0; fdiv` sits where the source computes it.
+  - **A register reused for a load after an allocation's null test means the load is inside the
+    test:** split `new T(args)` into `operator new(sizeof)`, `if (Mem)`, the read, then placement
+    new. A read written before the `new` is hoisted into a callee-saved register.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
