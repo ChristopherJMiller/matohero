@@ -800,14 +800,6 @@ void LevelManager::ResetContextMovement() {
 // FUNCTION: BIONICLE 0x470a80
 int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
     CONTEXTMOVEDATA *Area;
-    float fNum;
-    float Half;
-    float K1;
-    float K2;
-    float Diff;
-    float K;
-    float Dot;
-    float Dot2;
     VuVec *Pos;
     VuVec *Dir;
     VuVec *Up;
@@ -826,6 +818,14 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
             VuVec B;
             VuVec A;
             VuVec C;
+            float fNum;
+            float Half;
+            float K1;
+            float K2;
+            float Diff;
+            float K;
+            float Dot;
+            float Dot2;
 
             fNum = (float)Area->FrontSpline->NumPoints;
             Half = fNum * 0.5f;
@@ -898,6 +898,13 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
             VuVec A;
             VuVec D;
             VuVec C;
+            float fNum;
+            float Half;
+            float K1;
+            float K2;
+            float Diff;
+            float K;
+            float Dot;
 
             fNum = (float)Area->FrontSpline->NumPoints;
             Half = fNum * 0.5f;
@@ -930,10 +937,10 @@ int LevelManager::CollideWithContextMovement(VuMtx &Mtx, VuMtx &StraffeMtx) {
             Up->z = V010.z;
             Up->w = V010.w;
             NuVecCross((NUVEC *)&StraffeMtx.m[0][0], (NUVEC *)Up, (NUVEC *)Dir);
-            K = FindBestSplineKVal(CurrentContextMoveArea->CentreSpline, Pos, 0);
-            FindBestSplinePoint(CurrentContextMoveArea->CentreSpline, K, &C, 0);
+            float KC = FindBestSplineKVal(CurrentContextMoveArea->CentreSpline, Pos, 0);
+            FindBestSplinePoint(CurrentContextMoveArea->CentreSpline, KC, &C, 0);
             if (CurrentContextMoveAreaFullyEntered == 0.0f) {
-                FindSplineMtx_90(CurrentContextMoveArea->CentreSpline, K, &V010, &StraffeMtx, 0);
+                FindSplineMtx_90(CurrentContextMoveArea->CentreSpline, KC, &V010, &StraffeMtx, 0);
             }
             Dot = VuVecDotRel((VuVec *)&StraffeMtx.m[2][0], Pos, &C);
             if (CurrentContextMoveAreaFullyEntered != 0.0f) {
@@ -3527,7 +3534,11 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
             Init = Shootable->Init;
             name = Init->SpawnCritters[NuRandInt() % (unsigned int)Init->SpawnCount];
             id = CData.GetID(name);
-            VuVec pos = *Pos;
+            VuVec pos;
+            pos.y = Pos->y;
+            pos.z = Pos->z;
+            pos.w = Pos->w;
+            pos.x = Pos->x;
             pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
             pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
             pos.z = NuRandFloatRange(-0.5f, 0.5f) + pos.z;
