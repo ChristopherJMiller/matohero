@@ -196,6 +196,10 @@ class Image:
         sec = self.section(va)
         return bool(sec) and sec[0] == ".rdata"
 
+    def in_text(self, va):
+        sec = self.section(va)
+        return bool(sec) and sec[0] == ".text"
+
     def in_writable_data(self, va):
         sec = self.section(va)
         return bool(sec) and bool(sec[3] & 0x80000000) and not sec[3] & 0x20000000  # write, not code
@@ -413,8 +417,28 @@ class FoldedCallees:
             if not (self.same_target(o, r) or self.equal(o, r)):
                 ok = False
                 break
+        if ok:
+            # The original's vtable must not be longer than ours (a virtual we lack): the dword
+            # after our last slot is not code, or it starts another vtable some code refers to
+            # (vtables lie back to back without RTTI). Second dfequiv audit, 2026-12-03.
+            nxt = struct.unpack("<I", self.orig_img.read(v_o + 4 * n, 4))[0]
+            if self.orig_img.in_text(nxt) and (v_o + 4 * n) not in self.orig_text_refs():
+                ok = False
         self.vcache[key] = ok
         return ok
+
+    def orig_text_refs(self):
+        """Every 4-aligned .rdata address the original's code holds as a 32-bit value (cached)."""
+        if getattr(self, "_text_refs", None) is None:
+            start, end = 0x401000, 0x5B4A34
+            text = self.orig_img.read(start, end - start)
+            refs = set()
+            for i in range(len(text) - 3):
+                v = struct.unpack_from("<I", text, i)[0]
+                if v % 4 == 0 and self.orig_img.in_rdata(v):
+                    refs.add(v)
+            self._text_refs = refs
+        return self._text_refs
 
     def table_shifted(self, v_o, v_r, delta):
         """R3: our .rdata object at v_r (up to the next symbol) against the original's at
