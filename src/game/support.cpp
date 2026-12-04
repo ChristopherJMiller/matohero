@@ -348,11 +348,19 @@ void GenSplineGetDirMtx(SPLINEHOLDER *Holder, VuVec *Upwards, VuMtx *Mtx) {
         GenSplineGetPointInline(Holder->Data, Holder->Type, 0, 0, MROW(3));
         GenSplineGetPointInline(Holder->Data, Holder->Type, 0, 1, &B);
         r1 = MROW(1);
+        int w;
         if (Upwards != NULL) {
-            *r1 = *Upwards;
+            r1->x = Upwards->x;
+            r1->y = Upwards->y;
+            r1->z = Upwards->z;
+            w = *(int *)&Upwards->w;
         } else {
-            *r1 = V010;
+            r1->x = V010.x;
+            r1->y = V010.y;
+            r1->z = V010.z;
+            w = *(int *)&V010.w;
         }
+        *(int *)&r1->w = w;
         r2 = MROW(2);
         r2->x = B.x - MROW(3)->x;
         r2->y = B.y - MROW(3)->y;
@@ -1671,13 +1679,15 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
     VuVec AP;
 
     BestDistSqr = FLT_MAX;
-    NumSegs = Spline->NumPoints - 1;
     BestIndx = -1;
+    NumSegs = Spline->NumPoints - 1;
     for (i = 0; i < NumSegs; i++) {
-        AP.x = Pos->x - Spline->Points[i].x;
-        AP.y = Pos->y - Spline->Points[i].y;
-        AP.z = Pos->z - Spline->Points[i].z;
-        ABdotAP = AP.x * Spline->SegDir[i].x + AP.z * Spline->SegDir[i].z + AP.y * Spline->SegDir[i].y;
+        VuVec *p = &Spline->Points[i];
+        AP.x = Pos->x - p->x;
+        AP.y = Pos->y - p->y;
+        AP.z = Pos->z - p->z;
+        VuVec *d = &Spline->SegDir[i];
+        ABdotAP = AP.x * d->x + AP.z * d->z + AP.y * d->y;
         if (ABdotAP <= 0.0f) {
             DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
             if (DistSqr < BestDistSqr) {
@@ -1686,16 +1696,20 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
                 BestK = 0.0f;
             }
         } else {
-            SegMagSqr = Spline->SegDir[i].z * Spline->SegDir[i].z + Spline->SegDir[i].y * Spline->SegDir[i].y + Spline->SegDir[i].x * Spline->SegDir[i].x;
+            float sx = Spline->SegDir[i].x;
+            float sy = Spline->SegDir[i].y;
+            float sz = Spline->SegDir[i].z;
+            SegMagSqr = sz * sz + sy * sy + sx * sx;
             if (SegMagSqr <= ABdotAP) {
-                AP.x = Pos->x - Spline->Points[i + 1].x;
-                AP.y = Pos->y - Spline->Points[i + 1].y;
-                AP.z = Pos->z - Spline->Points[i + 1].z;
+                VuVec *q = &Spline->Points[i + 1];
+                AP.x = Pos->x - q->x;
+                AP.y = Pos->y - q->y;
+                AP.z = Pos->z - q->z;
                 DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
                 if (DistSqr < BestDistSqr) {
                     BestDistSqr = DistSqr;
-                    BestK = 1.0f;
                     BestIndx = i;
+                    BestK = 1.0f;
                 }
             } else {
                 t = ABdotAP / SegMagSqr;
@@ -1706,8 +1720,8 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
                 DistSqr = AP.z * AP.z + AP.y * AP.y + AP.x * AP.x;
                 if (DistSqr < BestDistSqr) {
                     BestDistSqr = DistSqr;
-                    BestK = t;
                     BestIndx = i;
+                    BestK = t;
                 }
             }
         }
