@@ -3609,6 +3609,19 @@ exact; `tools/permute.py` automates some of them.
     jumps on less, equal or NaN (so the fall-through is `a > c`), and `jp X` jumps on greater or NaN
     (so X is the else of `if (a <= c)`). `c < a` loads the constant first and tests `ah,5`; it is not
     the same code as `a > c`.
+  - **A function at 46% can be all block layout** (`AIPathCnxControlSysUpdate`, 46.2% to exact, no
+    logic change):
+    - A chain whose null arms sit after the `ret` is `if (p != NULL) {..} else if (q != NULL) ..`;
+      the `p == NULL` first form puts the next arm inline.
+    - A `goto` target reached from a conditional is laid out right after it, so the test's polarity
+      picks the inline block: `if (bit != 0) goto on; goto off;` and `if (bit == 0) goto off;` swap the
+      on and off blocks.
+    - Two copies of a clamp-and-convert in the original (each with its own `_ftol2`) are two source
+      copies with no shared label; a shared `calc:` label lets MSVC merge the calls.
+    - A Ghidra `joined_r0x...` label across two arms can be a compare MSVC duplicated into both
+      predecessors, not a shared source block.
+    - An `int on` flag with `if (on) {ON} else {OFF}` over the chain hoisted a mask and moved the
+      chain: a trap here.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
