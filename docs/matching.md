@@ -3560,6 +3560,47 @@ exact; `tools/permute.py` automates some of them.
   - **A register reused for a load after an allocation's null test means the load is inside the
     test:** split `new T(args)` into `operator new(sizeof)`, `if (Mem)`, the read, then placement
     new. A read written before the `new` is hoisted into a callee-saved register.
+  - **A PS2 local block repeated per call site (`vmtx; p2; p1` twice) marks an inlined static helper.**
+    In `edrtlDrawLight` (38.9% to 71.4%) it was `RndrDebugLine(NULL, p)` from stded.c. The original
+    keeps the helper's vector copies as stores because the helper takes their address in a branch
+    that `mtx == NULL` later removes; writing the body with `NUMTX *mtx = NULL;` and the dead
+    `if (mtx)` transform kept them and fixed the frame (0x48 to 0x74). Plain copies are dropped.
+  - **A VuVec assignment copies 16 bytes and reads past a 12-byte position;** the original's three
+    dword moves are a NUVEC copy, `*(NUVEC *)&v = src`. In `GlobalCharacterRender` (61.8% to 95.6%)
+    the lighter copy also lowered the creature pointer's use count so it spilled as the original's
+    does, and every callee-saved register then matched. When a parameter is spilled in the original
+    and not in ours, reduce its uses rather than reorder other locals.
+  - **An unused PS2 local can be real:** `layerbits = X` written inside the call argument gave the
+    original's `mov eax,-1; shr` where the inline constant gave `or edx,-1`.
+  - **A call the original makes in a shared tail is one call statement per arm:** MSVC's cross-jump
+    merges the common suffix (`ProcessFaceOn3D`, 56.1% to 84.3%). A narrowing result goes into a
+    `short` local, the dependent read after the join.
+  - **Identical source arms merge in ours where the original kept two copies:** the shortfall shows
+    as size (867 against 980 bytes) and shifted addresses in every later hunk. Not solved without a
+    made-up store; the two copies differ only in a register.
+  - **A toggled buffer index can turn into pointer induction variables:** in `GenBezierPoints`
+    (37.6% to 46.4%) `b ^= 1` before the call made MSVC strength-reduce `b*0x30` (extra slots, frame
+    0x98); toggling at the end of the body with the buffers as `pnts[b ^ 1]` and `pnts[b]` avoided it.
+    The original toggles early, so this is a workaround, not the original's form.
+  - **The induction base also moves with the copy form:** `FindAbilityTrigger` got the original's
+    base (+0x78) from a whole-struct `TargetMtx = Mtx`, not from field-wise copies (+0x48).
+  - **Float sums, from the sweep of the 1024 uncounted functions** (189 DIFFERENT of 774 paired sums,
+    16 functions fixed):
+    - Explicit parentheses pin a sum; source term order inside an unparenthesised chain doesn't.
+      Write the original's tree, read from its asm, and check with fgroup.
+    - Fixing one sum can regroup others in the same function (`MulMtx`): iterate build and fgroup
+      to a fixpoint.
+    - Parenthesising C's order is not always right: in `HingeJoint` the unparenthesised `R1.z`
+      already compiled to the original's grouping, and C's order broke it.
+    - fgroup pairs sums by their actual operands, so a paired SAME is real. An unpaired sum needs
+      its leaves named on both sides (frame offset to variable, base + offset to field). A masked
+      shape cannot tell `(z*z + x*x) + y*y` from `(y*y + z*z) + x*x` (`GenSplineAlreadyClosed`).
+    - A sum that disappears from fgroup's output after a fix is either in an unchanged stretch
+      (identical to the original) or cut at the diff's edge; check which.
+    - Matrix products can be fixed mechanically: map the original tree's `[reg+off]` leaves to the
+      source terms by offset and rebuild each line (`build/scratch/fgsweep/mtxfix.py`).
+    - Locals that look like scheduling hacks (`float x, y, z; R = x + y + z` in the `MtxMul` copies)
+      can hold the rest of the function together; inlining them cost 32 points for two sums.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;

@@ -144,9 +144,29 @@ portable platform layer for Linux.
     pass's terms), so `Profile::IsPirakaPending` can flip; only ever towards UNPROVEN. Make the
     learning order canonical. The audit's harness (`build/scratch/audit-bisim/`: synthetic cases,
     oracle fuzzers) and the earlier one should become selftests.
-- Running: `ClipPolyToPlanes` (30.8%), `CollideAbilityTrigger` (62.8%), `GetManifoldTriangleEllipse`
-  (47.8%), and the float-association sweep (`worker/fgsweep`: fgroup over all 1024 uncounted
-  functions, fixing what parentheses can).
+- Round 3: `GetManifoldTriangleEllipse` 47.8% to exact; `CollideAbilityTrigger` 62.8% to 95.5% and
+  `GlobalCharacterRender` 61.8% to 95.6% (both reccmp effective; the latter stops reading a float
+  past each position, the former sends a NaN distance where the original does); `ProcessFaceOn3D`
+  56.1% to 84.3%, `FindAbilityTrigger` 74.7% to 79.5%, `edrtlDrawLight` 38.9% to 71.4%,
+  `GenBezierPoints` 37.6% to 46.4%, `ClipPolyToPlanes` 30.8% to 38.9%.
+- **Float-association sweep, merged.** fgroup over the 1024 uncounted functions: 774 paired sums,
+  189 DIFFERENT in 51 functions; 16 functions fixed (the matrix products, GScnCalcBounds, which made
+  `ReEvalLevelOfDetail` and `ReadObjSet` exact, the joints, the GJK and triangle support code). The
+  review caught two errors: a "fix" judged by masked shape that changed nothing
+  (`GenSplineAlreadyClosed`, now the original's `(z*z + x*x) + y*y` at a 3-point cost, allowed
+  through `BH_ALLOW_DROP`) and a sum parenthesised into C's order that had matched before
+  (`HingeJoint`'s `R1.z`).
+  - Leads left (build/scratch/fgsweep/triage.md): `FindNearestRTL` and `rtlApplySetScaleLoop`
+    (rtl.c), `ConvexMesh::GetMinMax` and `SupportPoint`, `OriginInTetrahedron`,
+    `BoxGeom::UpdateMinMax`, `RigidMass::IntegrateVelocity`, `NuCameraClipTestExtentsAxisAligned`,
+    `Camera::CalcPlayerCamera`, `FullReflect`, `NuRndrSetSpecularLight`,
+    `NuVecMtxTransformArrayPC`, `GetManifoldBoxBox`, `DynoScene::SolveConstraints`, and the
+    call sites of the inline `Dot`.
+- Running: fgroup v2 (Fable: every sum judged, unpaired ones through an operand correspondence,
+  the whole function rather than the diff window, batch mode), then a second sweep from its list;
+  `CalculateRightIntersection` and `CalculateIntersection` (aisys.c), `Action_SetHealth`.
+- Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
+  form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
 - Material for the next pass is in `build/scratch`:
   - `player.ProcessMove.dup.cpp`: the original's shape, slot numbering left;
   - `WeaponManager.ProcessBullets.negz.cpp` and `notes.ProcessBullets.md`: the original's frame,
