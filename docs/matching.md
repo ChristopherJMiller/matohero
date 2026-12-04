@@ -3514,6 +3514,16 @@ exact; `tools/permute.py` automates some of them.
     and regresses seven functions (docs/log.md:571); `#pragma inline_depth` acts only at the top
     of the file and flips the other callers. Writing a cycle member's body out by hand is the
     workable way to get the original's code where it inlined (`NuDatFileLoadBuffer`, 35% to 66%).
+  - **At 30-40% with a very different frame, look for a logic bug first.** `KdTerrain::
+    SqrDistanceFromPoint` (36.7%) built each quad's second triangle from the wrong vertices; with
+    that and one copy form fixed it was exact in six builds. Read which array elements each
+    `fld [base+reg]` loads before touching structure.
+  - **A by-value helper's result declared at its use, `VuVec Min = SubFwd(P, Rad);`, costs one copy
+    hop;** assigned to a pre-declared local it costs two.
+  - **`fcom dword [m]; test ah,5; jp` is `if (new < old)` with the new value on the FPU**
+    (`SqrDist < MinSqrDist`), not `old > new`.
+  - **Copies of one struct mixing `fld/fstp` and `mov` per component** are the scheduler's choice
+    under register pressure, not a source difference.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;

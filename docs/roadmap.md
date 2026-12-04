@@ -127,11 +127,26 @@ portable platform layer for Linux.
     listing DIFFERENT sums whose original grouping is C's left-to-right order of our source
     (fixable with parentheses, as above). Check each against the score and the other sums;
     keep only fixes that leave no sum going SAME to DIFFERENT.
-- Running: `NuPCShaderLookup` (23.3%), `rtlGetFogSet` (39.9%), `CapsuleGeom::RayCast` (42.6%)
-  and `NuDatFileLoadBuffer` (35.2%), the untried functions with the most bytes to win; and the
-  Fable audit of the tail-merge bisimulation (`worker/tool-bisim`), which reports `same_code`
-  and a per-paired-block `same_code_paired` separately; whether the latter counts is for the
-  audit to decide.
+- Round 2, second half: `KdTerrain::SqrDistanceFromPoint` 36.7% to exact (logic fix: each terrain
+  quad's second triangle is (ci, di, bi)), `CapsuleGeom::RayCast` 42.6% to 98.0%, `rtlGetFogSet`
+  39.9% to 98.2%, `NuDatFileLoadBuffer` 35.2% to 66.0%, `NuPCShaderLookup` 23.3% to 61.3%. The
+  lowest-scoring untried functions gave the most: two logic fixes and three functions past 98% in
+  under 2 hours each.
+- **Tail-merge bisimulation (`dfequiv` product graph), merged 2026-12-04.** The Fable audit said
+  merge as is: 104 synthetic pairs; 34000 oracle-fuzzed pairs, with none of the 11617 that behave
+  differently PROVEN; mutation fuzz of the gains; selftests and scans reproduced. 25 functions
+  gained, none lost. Counting, decided strictly (the audit's fallback): `same_code` as before, plus
+  `same_code_layout`, the same whole-function code up to block layout and branch sense, on its own
+  line of the progress page. Merged or duplicated tails (`AIScriptOpenFile`,
+  `eduicbProcessGreyPick`, `AISysGetPathPos`, and `Action_RequestAnim`'s shared jcc) change the
+  code size, so they stay in the "equivalent" line.
+  - Follow-ups: the proof's verdicts depend on scan order (hash-cons ids order the learning
+    pass's terms), so `Profile::IsPirakaPending` can flip; only ever towards UNPROVEN. Make the
+    learning order canonical. The audit's harness (`build/scratch/audit-bisim/`: synthetic cases,
+    oracle fuzzers) and the earlier one should become selftests.
+- Running: `ClipPolyToPlanes` (30.8%), `CollideAbilityTrigger` (62.8%), `GetManifoldTriangleEllipse`
+  (47.8%), and the float-association sweep (`worker/fgsweep`: fgroup over all 1024 uncounted
+  functions, fixing what parentheses can).
 - Material for the next pass is in `build/scratch`:
   - `player.ProcessMove.dup.cpp`: the original's shape, slot numbering left;
   - `WeaponManager.ProcessBullets.negz.cpp` and `notes.ProcessBullets.md`: the original's frame,
