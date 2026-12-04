@@ -100,10 +100,38 @@ portable platform layer for Linux.
     become a selftest.
   - Not modelled: the rest of the inlined `VuVec::Magnitude` SSE sequence (`mulps`, `shufps`,
     `addss`, `movhlps`, `sqrtss`, `movss`). It is all 10 of the "SSE" stops.
-- Running: `MapRoomStuff::Process`, `AISysCharacterTestPathCnx`, `UpdatePartEmits` (long-haul),
-  and the tail-merge bisimulation (`worker/tool-bisim`, Fable). The bisimulation reports
-  `same_code` and a per-paired-block `same_code_paired` separately; whether the latter counts
-  is for an audit to decide.
+- Round 2 (2026-12-04), larger and lower-scoring functions, one Sonnet worker each:
+  - counted: `EffectsEdDrawTimeline` (79.4% to 99.86%) and `ANI_SimpleAni3PlayerV4Joint`
+    (53.7% to 98.9%);
+  - raised by 15 to 54 points: `edgraCalculatePage` 68.6% to 98.7% (logic fix: the
+    scatter-height constants), `Action_RoodakaMove` 82.9% to 96.7%, `GUI_DrawRadar` 38.6% to
+    92.2%, `FindBestSplineKVal` 59.5% to 92.0%, `HitTargetElectric` 59.2% to 91.5%,
+    `charbaseSetAnim` 42.7% to 87.7%, `MapRoomStuff::Process` 69.3% to 85.4%,
+    `IntersectBoxBox` 60.8% to 76.7%, `FindAbilityTrigger` 57.9% to 74.7%;
+  - raised by 3 to 19 points: `cropToCircle2` 58.3% to 71.3%, `HitTarget` 53.4% to 67.2%,
+    `UpdatePartEmits` 68.4% to 79.0%, `AISysCharacterTestPathCnx` 61.5% to 64.8%,
+    `SplineEditor::Process` 30.5% to 49.2% (logic fixes: after a terrain snap only the cursor
+    gets the spline height, and the probe keeps `pos.w`).
+  - Smoke: 18/18 twice with the new ones hooked; `charbaseSetAnim` 140324 calls, `HitTarget`
+    3097.
+  - Notes: `build/scratch/notes.<function>.md`.
+- **Float association is behaviour (2026-12-04).** MSVC regroups an unparenthesised float
+  chain, and a different grouping can round differently. A long-haul pass's permute moves
+  re-bracketed two of `IntersectBoxBox`'s sums (kept at the original's grouping, 76.7% instead
+  of 78.1%). An `fgroup` audit of this round's 31 functions found one older case:
+  `CalcGamePendingCompletion`'s `(float)P * 0.2f + 1.2f + GameCompletion`, which our build
+  computed as `(P*0.2 + GC) + 1.2`. Parenthesised as C's order, it now matches (four sums
+  DIFFERENT to SAME, 82.8% to 83.0%). The worker brief now requires fgroup on the final state,
+  including the unpaired sums' shapes.
+  - **Next: a behaviour-fidelity sweep,** `fgroup --all` over every uncounted float function,
+    listing DIFFERENT sums whose original grouping is C's left-to-right order of our source
+    (fixable with parentheses, as above). Check each against the score and the other sums;
+    keep only fixes that leave no sum going SAME to DIFFERENT.
+- Running: `NuPCShaderLookup` (23.3%), `rtlGetFogSet` (39.9%), `CapsuleGeom::RayCast` (42.6%)
+  and `NuDatFileLoadBuffer` (35.2%), the untried functions with the most bytes to win; and the
+  Fable audit of the tail-merge bisimulation (`worker/tool-bisim`), which reports `same_code`
+  and a per-paired-block `same_code_paired` separately; whether the latter counts is for the
+  audit to decide.
 - Material for the next pass is in `build/scratch`:
   - `player.ProcessMove.dup.cpp`: the original's shape, slot numbering left;
   - `WeaponManager.ProcessBullets.negz.cpp` and `notes.ProcessBullets.md`: the original's frame,

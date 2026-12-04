@@ -3459,6 +3459,20 @@ exact; `tools/permute.py` automates some of them.
     Check the PS2 locals whenever arguments are stored to the stack and then pushed.
   - **The operand order of a commutative `fmul` between two memory operands** is MSVC's choice
     here; the source order changed nothing.
+  - **A pointer to the element being written, under the PS2's name, can reshape distant code.**
+    `SplineEditor::Process`'s `EdKnot *knot` turned two 3-trip loops into the original's
+    pointer-walking count-down loops and removed a `mov [knotIx],0; mov reg,[knotIx]` reload in
+    four unrelated blocks (28% to 49%). Look up the PS2's locals (`knot`, `j`, `hit`) before
+    inventing one.
+  - **`x += h` on a variable that is used later is a behaviour question, not a layout one.**
+    Check what the original leaves in it: after a terrain snap, the original keeps `pos.y` at the
+    terrain height and gives only the cursor `pos.y + splineHeight`, through a temporary.
+  - **`v = src; v.y = 0` against `v.Set(x, 0, z)`:** the struct copy keeps `src.w`; `Set` writes
+    w as 1.0. The original's stores show which one it is (here `pos.w` copied).
+  - **Unparenthesised float chains in older code can be wrong too:** an `fgroup` audit found
+    `CalcGamePendingCompletion`'s `(float)P * 0.2f + 1.2f + GameCompletion` compiled as
+    `(P*0.2 + GC) + 1.2`. Writing C's own order explicitly, `(P*0.2f + 1.2f) + GC`, gave the
+    original's grouping.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
