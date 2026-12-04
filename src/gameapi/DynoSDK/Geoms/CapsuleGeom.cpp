@@ -7,6 +7,7 @@ extern "C" {
 #include "Geoms/CapsuleGeom.h"
 #include "Engine/Collider.h"
 #include "Toolkit/DynoDraw.h"
+#include "Contact/ContactPoint.h"
 
 /* A capsule shape (PS2: gameapi/DynoSDK/Geoms/CapsuleGeom.cpp). */
 
@@ -87,24 +88,24 @@ void CapsuleGeom::Render() {
 
 // FUNCTION: BIONICLE 0x5aa370
 bool CapsuleGeom::RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
-    VuVec C0;
-    C0 = Position() - YAXIS * HalfLength;
-    VuVec C1 = YAXIS * HalfLength + Position();
-    VuVec OminusC0;
-    OminusC0 = Ray.Origin - C0;
+    VuMtx *T = Transform;
+    VuVec C0 = *(VuVec *)&T->m[3][0] - *(VuVec *)&T->m[1][0] * HalfLength;
+    VuVec C1 = *(VuVec *)&T->m[1][0] * HalfLength + *(VuVec *)&T->m[3][0];
+    VuVec OminusC0 = Ray.Origin - C0;
     VuVec OminusC1;
-    C0 = C1 - C0;
     OminusC1 = Ray.Origin - C1;
-    float D = C0.Magnitude();
+    VuVec Diff = C1 - C0;
+    float D;
+    VU_MAGNITUDE(Diff, D);
     float a = Ray.Length * Ray.Length;
     a = a + a;
     VuVec Sum;
     Sum = OminusC1 + OminusC0;
-    float b = (Sum.y * Ray.Normal.y + Sum.z * Ray.Normal.z + Sum.x * Ray.Normal.x) * Ray.Length;
+    float b = (Sum.z * Ray.Normal.z + Sum.y * Ray.Normal.y + Sum.x * Ray.Normal.x) * Ray.Length;
     b = b + b;
     float E = D + Radius;
-    float c = OminusC1.z * OminusC1.z + OminusC0.z * OminusC0.z + OminusC1.y * OminusC1.y +
-              OminusC0.y * OminusC0.y + OminusC1.x * OminusC1.x + OminusC0.x * OminusC0.x;
+    float c = (((((OminusC1.z * OminusC1.z + OminusC0.z * OminusC0.z) + OminusC1.y * OminusC1.y) +
+              OminusC0.y * OminusC0.y) + OminusC1.x * OminusC1.x) + OminusC0.x * OminusC0.x);
     float Bsqr4ac = b * b - (c - E * E) * a * 4.0f;
     if (Bsqr4ac < 0.0f) {
         return false;
@@ -117,10 +118,7 @@ bool CapsuleGeom::RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
         Lamda2 = Lamda1;
     }
     Result.Tofi = Lamda2;
-    if (Lamda2 > 0.0f && Lamda2 < Ray.Length) {
-        return true;
-    }
-    return false;
+    return Lamda2 > 0.0f && Lamda2 < Ray.Length;
 }
 
 // FUNCTION: BIONICLE 0x5aa6b0
