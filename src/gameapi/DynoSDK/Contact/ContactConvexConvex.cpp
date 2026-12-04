@@ -23,34 +23,40 @@ GjkFeature FeatureB;
  * and the number of corners is returned. */
 // FUNCTION: BIONICLE 0x5a78d0
 int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, VuVec *Result) {
+    int InSetSize = NumPoints;
     VuVec *InSet = Poly;
     VuVec *OutSet = Result;
-    int OutSetSize;
+    int OutSetSize = 0;
     char ClipPlane = 0;
 
     VuVec Buffer[16];
     if (0 < NumPlanes) {
         do {
-            OutSetSize = 0;
             VuVec &Plane = Planes[ClipPlane];
             int i = 0;
-            if (0 < NumPoints) {
-                VuVec *Out = OutSet;
+            VuVec *Out = OutSet;
+            if (0 < InSetSize) {
                 VuVec *Pp = InSet;
                 do {
                     VuVec &P = *Pp;
                     i++;
-                    VuVec &Q = (i != NumPoints) ? Pp[1] : InSet[0];
-                    float PDot = Plane.x * P.x + Plane.z * P.z + Plane.y * P.y;
+                    VuVec &Q = (i != InSetSize) ? Pp[1] : InSet[0];
+                    float Pz = Plane.z * P.z;
+                    float Py = Plane.y * P.y;
+                    float Px = Plane.x * P.x;
+                    float PDot = Pz + Py + Px;
+                    float Qy = Q.y * Plane.y;
+                    float Qz = Plane.z * Q.z;
+                    float Qx = Plane.x * Q.x;
+                    float QDot = Qy + Qz + Qx;
                     float PSign = PDot - Plane.w;
-                    float QDot = Q.x * Plane.x + Plane.z * Q.z + Q.y * Plane.y;
-                    bool Inside = PSign < 0.0f;
-                    if (Inside) {
+                    float QSign = QDot - Plane.w;
+                    if (PSign < 0.0f) {
                         OutSetSize++;
                         *Out = P;
                         Out++;
                     }
-                    if ((QDot - Plane.w < 0.0f) != Inside) {
+                    if ((QSign < 0.0f) != (PSign < 0.0f)) {
                         OutSetSize++;
                         float Lamda = PSign / (PDot - QDot);
                         VuVec Edge = SubFwd(Q, P);
@@ -61,24 +67,25 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                         Out++;
                     }
                     Pp++;
-                } while (i < NumPoints);
+                } while (i < InSetSize);
             }
-            if (OutSet != Result) {
-                OutSet = Result;
-                InSet = Buffer;
-            } else {
-                InSet = Result;
+            if (OutSet == Result) {
                 OutSet = Buffer;
+                InSet = Result;
+            } else {
+                InSet = Buffer;
+                OutSet = Result;
             }
             ClipPlane++;
-            NumPoints = OutSetSize;
+            InSetSize = OutSetSize;
+            OutSetSize = 0;
         } while (ClipPlane < NumPlanes);
         if (OutSet != Result) {
-            return OutSetSize;
+            return InSetSize;
         }
     }
-    memcpy(Result, Buffer, NumPoints * sizeof(VuVec));
-    return NumPoints;
+    memcpy(Result, Buffer, InSetSize * sizeof(VuVec));
+    return InSetSize;
 }
 
 static __forceinline VuVec NegFwd(const VuVec &v) {
