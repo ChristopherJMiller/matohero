@@ -3253,6 +3253,25 @@ exact; `tools/permute.py` automates some of them.
     where its last operand is read (`k = i - j;`, +3.2).
   - **Two block copies around calls:** take both source pointers into locals first, then copy
     (`cm = GetMtx(); dm = GetDrawMtx(); Cur = *cm; Draw = *dm;`, +1.2).
+  - **Flag tests give the operand order and polarity.** `fcom` of the first-loaded value with
+    `test ah,5; jp` over a return is `if (!(a < b)) return`; `test ah,0x41; jne` is
+    `!(a > b)`; `test ah,1; jne` is `a >= b`. Write `!(d < *nearest)`, not `*nearest <= d`,
+    where the original loads `d` first (`AISysCharacterTestPathCnx`, about ten sites). A call
+    result compared against a product is stored first and the product computed after it:
+    `result = Call(); if (!(r1*r1 >= result))`.
+  - **Ghidra's `if` often shows the inverted condition.** Take the arm order from the
+    original's fall-through: a `jp` to the second arm meant `if (z < r1) {A} else {B}`.
+  - **A fully spilled int is not made by `volatile` or `&x`.** In `UpdatePartEmits` the
+    original keeps `i` and `setswitchptr` wholly in memory; `volatile` adds reloads and a loop
+    guard (46-50%), and `&x` through an inline is forwarded away, through a real call still
+    enregistered. The `/FAs` sign of such a variable is its slot in the temporaries pass,
+    before the 12-byte locals. The cause is still unknown.
+  - **All orders of a small group at once.** `build/scratch/perm5.py` writes every order of 3-6
+    adjacent independent stores as `permute.py --try` variants (`applyv.py` applies one); it
+    gained 3-4 points on `UpdatePartEmits`' ADDPART stores. Take store order from the asm, not
+    from Ghidra, which lists by address.
+  - **A source temp the original lacks adds a store and reload.** `float r = NuRand...;` before
+    its use; fold the call into the expression when the original keeps the result on the FPU.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
