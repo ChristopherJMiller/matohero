@@ -1001,6 +1001,12 @@ void cbEffectChangeParameterValue(EDUIMENU *menu, EDUIITEM *item, unsigned int b
     editing_vfx->key[editing_key].parameter1 = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
+/* The Volume slider's own callback in the original, folded by its linker into the one above.
+ * Declared only, and aliased to it at link time, so the compiler still sees two functions
+ * (it ends the shared tail of the slider calls at the callback) and both have one address. */
+void cbEffectChangeVolume(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
+#pragma comment(linker, "/alternatename:_cbEffectChangeVolume=_cbEffectChangeParameterValue")
+
 /* A game function picked from the list. */
 // FUNCTION: BIONICLE 0x52f660
 void cbEffectPickGameFunc(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
@@ -1761,7 +1767,7 @@ void CreateKeyMenu(void) {
                 // STRING: BIONICLE 0x5dfc5c
                 eduiMenuAddItem(submenu, eduiItemSelCreate(7, &vfx_attr, 0, 0, cbEffectPickSfx, "Change SFX"));
                 // STRING: BIONICLE 0x5dfc54
-                eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangeParameterValue, 0.0f, 1.0f, editing_vfx->key[editing_key].parameter1, "Volume "));
+                eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangeVolume, 0.0f, 1.0f, editing_vfx->key[editing_key].parameter1, "Volume "));
                 break;
             case VFX_VFX:
                 // STRING: BIONICLE 0x5dfc48
@@ -1803,10 +1809,7 @@ eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangePar
             case VFX_CALLBACK:
                 // STRING: BIONICLE 0x5dfbb8
                 eduiMenuAddItem(submenu, eduiItemSelCreate(7, &vfx_attr, 0, 0, cbEffectChangeGameFunc, "Change callback"));
-                {
-                    float v = editing_vfx->key[editing_key].parameter1;
-                    eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangeParameterValue, 0.0f, 1.0f, v, "Value "));
-                }
+                eduiMenuAddItem(submenu, eduiItemSliderCreate(8, &vfx_attr, 0, cbEffectChangeParameterValue, 0.0f, 1.0f, editing_vfx->key[editing_key].parameter1, "Value "));
                 break;
             }
         }
