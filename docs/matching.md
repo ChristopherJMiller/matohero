@@ -3524,6 +3524,25 @@ exact; `tools/permute.py` automates some of them.
     (`SqrDist < MinSqrDist`), not `old > new`.
   - **Copies of one struct mixing `fld/fstp` and `mov` per component** are the scheduler's choice
     under register pressure, not a source difference.
+  - **An induction base that is off by a constant comes from the copy source.** MSVC's strength
+    reduction bases the loop pointer on a whole-struct copy's source (source + 8). In
+    `LevelManager::CollideAbilityTrigger` (62.8% to 95.5%) the original's esi was Trigger+0x38
+    and ours +0x78; reading the position through a `VuVec *` local, the PS2's `LocalPos`, gave the
+    original's base. Field-wise copies give no induction variable at all. `FindAbilityTrigger`'s
+    0x48 against 0x78 is likely the same.
+  - **Named per-term differences pin a squared distance's load order:** `dx = a.x - p.x; dy; dz;
+    D = dx*dx + dy*dy + dz*dz` gave the original's x, y, z loads and (z*z + y*y) + x*x, where the
+    inline chain loaded z first and summed (x*x + y*y) + z*z. Reversing the inline chain compiled
+    the same, so MSVC canonicalises that form.
+  - **`n++; arr[n-1] = v` strength-reduces a pointer and spills `n`;** `arr[n] = v; n++` does not.
+  - **A named float for an inline result** (`FabsDist2DY = AbsCopy(Rel.y)`) stops its int temp
+    coalescing with other temps; a value the original reads twice (`|x|`) needs its own local.
+    A block-scoped float for one of a variable's two uses can share the slot the original shares.
+  - **`<=` and `!(>)` differ on NaN, and the asm says which:** `fcomp c; test ah,0x41; jne skip` is
+    `if (D > c) { ... }`, which sends NaN to the skip side; `if (D <= c) { take; }` compiles to `jnp`
+    and sends NaN the other way. Pick the form whose jump the original has, as behaviour.
+  - **Re-test separate loop variables after every other change:** a tie between two equally used
+    slots flipped once the rest of the frame lined up (+4.5 points in one build).
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
