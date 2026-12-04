@@ -4136,9 +4136,10 @@ void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
         MidShelfCut = theCutSceneManager->FindCutSceneInst("middleShelf");
         // STRING: BIONICLE 0x5cb0b4
         BotShelfCut = theCutSceneManager->FindCutSceneInst("bottomShelf");
-        FixItVal[0] = 0;
-        FixItVal[1] = 0;
-        FixItVal[2] = 0;
+        int *fx = FixItVal;
+        fx[0] = 0;
+        fx[1] = 0;
+        fx[2] = 0;
         NonBuySFX = GetSfxId("PB_negative");
         BuyCheatSFX = GetSfxId("Shop_Buy_Cheat");
         // STRING: BIONICLE 0x5cb094
@@ -4227,10 +4228,11 @@ void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
         Centre.m[3][3] = 1.0f;
         ShopMtxCopyInl((NUMTX *)&ShopMtx, &numtx_identity);
         NuMtxPreRotateY((NUMTX *)&ShopMtx, 0x8110);
-        ShopMtx.m[3][0] = 1.0f;
-        ShopMtx.m[3][1] = 13.0f;
-        ShopMtx.m[3][2] = -24.0f;
-        ShopMtx.m[3][3] = 1.0f;
+        float *sp = ShopMtx.m[3];
+        sp[0] = 1.0f;
+        sp[1] = 13.0f;
+        sp[2] = -24.0f;
+        sp[3] = 1.0f;
         CurSelection[2] = 3;
         PendingSelection[2] = 3;
         CurSelection[0] = 0;
