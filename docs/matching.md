@@ -3634,17 +3634,52 @@ exact; `tools/permute.py` automates some of them.
       predecessors, not a shared source block.
     - An `int on` flag with `if (on) {ON} else {OFF}` over the chain hoisted a mask and moved the
       chain: a trap here.
-  - **A static function's register parameters follow its own reference counts** (aisys.c's
-    `CalculateRightIntersection`, read from the `/FAs` header lines such as `; _node1$ = ebx`):
-    - eax and edx go to parameters used only before the first call;
-    - the third, ebx, goes to the parameter with the most distinct references after CSE, ties to the
-      earlier one;
-    - unused locals and overwritten dead stores are dropped before the count; a store to an
-      address-taken local survives and counts;
-    - the caller follows: fixing the callee's choice took `CalculateIntersection` from 46.7% to 70.4%
-      with no change to it.
-    A reference added only to steer the count is not the original's source. It stays a commented
-    interim form, with the real one logged as a lead.
+  - **Register parameters of a static function: the rule** (2026-12-04, from minimal reproductions
+    under `build/scratch/rp/`; `tools/regparam.py ADDR` prints the original's and our register
+    parameters and each caller's setup, `--scan` lists every function where they differ). The
+    convention is the callee's own register allocation at its entry, decided when the callee is
+    compiled; the callers only follow (`CalculateIntersection` went 46.7% to 70.4% untouched once its
+    callee's choice was right). It explains the scattered observations elsewhere in this file
+    ("try the parameter orders" for `MtxAdd` and `clipExtents`, the `/GS` early loads, "only if the
+    callee keeps it in eax/ecx/edx/ebx, not ebp", `instNuGCutCamSysUpdate`'s loop bound, a helper made
+    `static`), which stay as evidence:
+    - **A parameter the callee keeps in a callee-saved register arrives in that register** (`esi`,
+      `edi`, `ebx`), and the callee then neither saves nor writes it. **Never `ebp`**: the parameter
+      that lands in `ebp` is a stack parameter loaded in the prologue (`mov ebp, [esp+N]`).
+    - **If the callee reuses that register for anything else** (a temporary after the parameter's
+      last use is enough), it must save it, and the parameter arrives in a free scratch register and
+      is copied in the prologue (`push ebx; mov ebx, eax`), or on the stack. So a late expression
+      that borrows a register changes the convention.
+    - **A parameter used only before the first call arrives in `eax`, `ecx` or `edx`**, where the
+      expression temporaries of the entry block leave one free (four pointers summed in one
+      expression got two; `fB`'s six got three).
+    - **Callee-saved registers go out by weight, `esi`, `edi`, `ebx`, then `ebp`**, to parameters,
+      locals and hoisted constants alike. The weight is the number of references as written, before
+      CSE (the same field read twice counts twice, and so does a store to an address-taken local;
+      unused locals and overwritten dead stores don't count). **A reference under a condition weighs
+      half per branch it sits behind**, whatever the syntax (`&&` chain, nested `if`, early
+      `return`), and nothing at all behind five or six (a use behind four branches still broke a
+      tie, behind five it didn't). **A tie goes to the parameter declared later**; the order of use
+      doesn't matter.
+    - So when the original and ours swap two parameters between `ebx` and `ebp` (or a register and
+      the stack), compare their weights: a real extra reference, one branch more or less in front of
+      a use, or the declaration order of two tied parameters decides it. Take the declaration order
+      from the PS2 prototype: MIPS passes the first eight arguments in `a0`-`a3` and `t0`-`t3` in
+      declaration order, so `orig/ps2proto/stdump` records the source's order for register
+      parameters too. Don't reorder a signature against it.
+    - `CalculateRightIntersection`: `cnx3to2` (two references) and `node1` (`r`, `&p`, and `p.y`
+      behind the five-condition chain) are tied; `node1` is declared later and takes `ebx`. The
+      original has `cnx3to2` in `ebx`. Declaring `cnx3to2` after `node1` gives the original's
+      convention with no extra reference and keeps the caller exact, but the PS2 prototype declares
+      `cnx3to2` third (`a2`) and `node1` sixth (`t1`), so the original's source breaks the tie by
+      weight instead: a use of `node1` behind one more branch, or a sixth condition in the chain,
+      also flips it. The reordered candidate with `d = cnx3to2->xzdist;` read after `start3to2.x`
+      put the 3-side stores in the original's order but scored 66.7% against 89.7% for the
+      committed dead store of `t` (`build/scratch/rp/cri-candidate.patch`); the dead store stays
+      until the original's weight difference is found.
+    - Not explained: `AIScriptCheckReferenceScripts` (the original gives `ebx` to `ai`, a register
+      parameter; ours hoists the constant 1 into `ebx` and leaves `ai` on the stack; moving `ai` in
+      the declaration changes nothing, so it is not a tie), and loop weights (not measured).
   - **Tail merging of two arms' last store:** where the original jumps from one arm into the other's
     final store, end both arms with the same statement (`CalculateIntersection`'s `ang3to2`).
   - **A pointer stepped beside an index: write it at its use** (`Mask = &Masks[Sel]`). MSVC
