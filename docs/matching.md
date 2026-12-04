@@ -3601,6 +3601,14 @@ exact; `tools/permute.py` automates some of them.
       source terms by offset and rebuild each line (`build/scratch/fgsweep/mtxfix.py`).
     - Locals that look like scheduling hacks (`float x, y, z; R = x + y + z` in the `MtxMul` copies)
       can hold the rest of the function together; inlining them cost 32 points for two sums.
+  - **A call whose result gets a field copied: through a temp.** `Call(m, ..)->x = m->x` lets MSVC
+    keep `m` in a free callee-saved register across the call; the original reloads it after.
+    `v = Call(m, ..); v->x = m->x;` gave the reload (`Creature::UpdateGlass`, 51.6% to 82.0%, +25
+    points from this alone).
+  - **Reading a branch's NaN arm from the test bits:** after `fcomp c; fnstsw; test ah,0x41`, `jne X`
+    jumps on less, equal or NaN (so the fall-through is `a > c`), and `jp X` jumps on greater or NaN
+    (so X is the else of `if (a <= c)`). `c < a` loads the constant first and tests `ah,5`; it is not
+    the same code as `a > c`.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
