@@ -3940,7 +3940,6 @@ void FrontEnd::Render(int Flags) {
 
 // FUNCTION: BIONICLE 0x433e60
 void CShopRoom::Render() {
-    VuMtx Mtx;
     NUANIMTIME atime;
     int n;
     int Row;
@@ -3954,53 +3953,52 @@ void CShopRoom::Render() {
     NUHSPECIAL *Draw;
     NUGCUTLOCATOR *Loc;
 
-    Sold = NULL;
     Row = 0;
+    Sold = NULL;
     int Sel;
+    int selection;
+    VuMtx Mtx;
     do {
         switch (Row) {
-        case 0:
-            Cut = TopShelfCut;
-            RowIcon = &HintIcon;
-            Masks = NULL;
-            Sel = CurSelection[0];
-            Count = NumItems[0];
-            LocId = &TopLoc[0];
-            break;
+        default:
+            return;
         case 1:
             Masks = NULL;
-            Cut = MidShelfCut;
             RowIcon = &CheatIcon;
-            LocId = &MidLoc[0];
-            Sel = CurSelection[1];
+            Cut = MidShelfCut;
+            selection = CurSelection[1];
             Count = NumItems[1];
+            LocId = &MidLoc[0];
             break;
         case 2:
             RowIcon = NULL;
             Masks = &MaskIcon[0];
             Cut = BotShelfCut;
-            Sel = CurSelection[2];
-            LocId = &BotLoc[0];
+            selection = CurSelection[2];
             Count = NumItems[2];
+            LocId = &BotLoc[0];
             break;
-        default:
-            return;
+        case 0:
+            RowIcon = &HintIcon;
+            Cut = TopShelfCut;
+            Masks = NULL;
+            selection = CurSelection[0];
+            Count = NumItems[0];
+            LocId = &TopLoc[0];
+            break;
         }
         n = Cut->cutscene->locators->nlocators;
-        Sel -= 3;
+        Sel = selection - 3;
         if (n > 0) {
-            Mask = Masks + Sel;
             do {
                 if (0 > Sel) {
                     Sel += Count;
-                    Mask += Count;
                 }
-                if (Count <= Sel) {
-                    Sel -= Count;
-                    Mask -= Count;
+                if (Sel >= Count) {
+                    Sel = Sel - Count;
                 }
                 Loc = &Cut->cutscene->locators->locators[*LocId];
-                if (Loc != NULL && Loc->anim != NULL) {
+                if (NULL != Loc && Loc->anim != NULL) {
                     if (Row < 2 && TheProfile.GoodieLocks[Row][Sel] == 0) {
                         Sold = &SoldIcon;
                     }
@@ -4009,6 +4007,7 @@ void CShopRoom::Render() {
                     Mtx.m[3][1] += 0.9f;
                     NuMtxPreRotateY((NUMTX *)&Mtx, 0x8110);
                     if (NULL != Masks) {
+                        Mask = &Masks[Sel];
                         if (NuSpecialExistsFn(Mask) != 0) {
                             NuSpecialDrawAt(Mask, (NUMTX *)&Mtx);
                         }
@@ -4023,7 +4022,6 @@ void CShopRoom::Render() {
                         Sold = NULL;
                     }
                 }
-                Mask++;
                 LocId++;
                 Sel++;
                 n--;
