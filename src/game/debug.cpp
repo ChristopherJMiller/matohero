@@ -147,10 +147,10 @@ static void DrawLine_Now(VuVec *P0, VuVec *P1, int Colour, int DrawRegardless, i
         if ((View & 1) != 0 && DAT_0063a2cc != NULL) {
             NUMTX *CamMtx = (NUMTX *)(DAT_0063a2cc + 0xd0);
             if (CamMtx != NULL) {
-                VuVec A;
+                NUVEC A;
                 NUVEC B;
 
-                NuVecInvMtxTransform((NUVEC *)&A, (NUVEC *)P0, CamMtx);
+                NuVecInvMtxTransform(&A, (NUVEC *)P0, CamMtx);
                 NuVecInvMtxTransform(&B, (NUVEC *)P1, CamMtx);
                 A.x = VIEW2DSCALEX * A.x + VIEW2DOFFX;
                 A.z = VIEW2DOFFY - VIEW2DSCALEZ * A.z;
@@ -437,10 +437,10 @@ static __forceinline void DrawLineI(VuVec *P0, VuVec *P1, int Colour, int View, 
         if ((View & 1) != 0 && DAT_0063a2cc != NULL) {
             NUMTX *CamMtx = (NUMTX *)(DAT_0063a2cc + 0xd0);
             if (CamMtx != NULL) {
-                VuVec A;
+                NUVEC A;
                 NUVEC B;
 
-                NuVecInvMtxTransform((NUVEC *)&A, (NUVEC *)P0, CamMtx);
+                NuVecInvMtxTransform(&A, (NUVEC *)P0, CamMtx);
                 NuVecInvMtxTransform(&B, (NUVEC *)P1, CamMtx);
                 A.x = VIEW2DSCALEX * A.x + VIEW2DOFFX;
                 A.z = VIEW2DOFFY - VIEW2DSCALEZ * A.z;
@@ -455,9 +455,11 @@ static __forceinline void DrawLineI(VuVec *P0, VuVec *P1, int Colour, int View, 
     }
 }
 
+// GLOBAL: BIONICLE 0x5fa4b8
+static int Lines[24] = {0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7};
+
 /* A debug box: the 8 corners of the radius box through the matrix, then its 12 edges. */
 static __forceinline void DrawRect_Now(NUMTX *Mtx, VuVec *RadiusVec, int Colour, int DrawRegardless, int View, float DrawDistSqr) {
-    static int Lines[24] = {0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7};
     VuVec P[8];
     int i;
 
@@ -504,10 +506,10 @@ void DrawDebugDraw() {
     while (1) {
         switch (Draw->Type) {
         case DEBTYPE_CROSS: {
-            float Radius = ((DEBCROSS *)Draw)->Radius;
-            int Colour = ((DEBCROSS *)Draw)->Colour;
-            int View = ((DEBCROSS *)Draw)->View;
             float DrawDistSqr = ((DEBCROSS *)Draw)->DrawDistSqr;
+            int Colour = ((DEBCROSS *)Draw)->Colour;
+            float Radius = ((DEBCROSS *)Draw)->Radius;
+            int View = ((DEBCROSS *)Draw)->View;
             VuVec *Pos = &((DEBCROSS *)Draw)->Pos;
 
             if (GameDebug.DrawEnabled != 0) {
@@ -538,16 +540,22 @@ void DrawDebugDraw() {
         case DEBTYPE_QUAD:
             Size = 0x60;
             break;
-        case DEBTYPE_BOX:
+        case DEBTYPE_BOX: {
+            float DrawDistSqr = ((DEBBOX *)Draw)->DrawDistSqr;
+            int View = ((DEBBOX *)Draw)->View;
+            int Colour = ((DEBBOX *)Draw)->Colour;
+
             if (GameDebug.DrawEnabled != 0) {
-                DrawRect_Now(&((DEBBOX *)Draw)->Mtx, &((DEBBOX *)Draw)->RadiusVec, ((DEBBOX *)Draw)->Colour, 0, ((DEBBOX *)Draw)->View, ((DEBBOX *)Draw)->DrawDistSqr);
+                DrawRect_Now(&((DEBBOX *)Draw)->Mtx, &((DEBBOX *)Draw)->RadiusVec, Colour, 0, View, DrawDistSqr);
             }
             Size = 0x70;
             break;
+        }
         case DEBTYPE_CIRCLE: {
             float DrawDistSqr = ((DEBCROSS *)Draw)->DrawDistSqr;
             int View = ((DEBCROSS *)Draw)->View;
             int Colour = ((DEBCROSS *)Draw)->Colour;
+            VuVec *Pos = &((DEBCROSS *)Draw)->Pos;
 
             if (GameDebug.DrawEnabled != 0) {
                 VuVec p0;
@@ -558,11 +566,11 @@ void DrawDebugDraw() {
                 p2.x = 0.0f;
                 p2.y = 0.0f;
                 p2.z = ((DEBCROSS *)Draw)->Radius;
-                NuVecAdd((NUVEC *)&p1, (NUVEC *)&p2, (NUVEC *)&((DEBCROSS *)Draw)->Pos);
+                NuVecAdd((NUVEC *)&p1, (NUVEC *)&p2, (NUVEC *)Pos);
                 for (i = 0x1000; i < 0x11000; i += 0x1000) {
                     p0 = p1;
                     NuVecRotateY((NUVEC *)&p1, (NUVEC *)&p2, i);
-                    NuVecAdd((NUVEC *)&p1, (NUVEC *)&p1, (NUVEC *)&((DEBCROSS *)Draw)->Pos);
+                    NuVecAdd((NUVEC *)&p1, (NUVEC *)&p1, (NUVEC *)Pos);
                     DrawLineI(&p0, &p1, Colour, View, DrawDistSqr);
                 }
             }
@@ -571,30 +579,32 @@ void DrawDebugDraw() {
         }
         case DEBTYPE_SEGMENT: {
             float DrawDistSqr = ((DEBSEGMENT *)Draw)->DrawDistSqr;
-            int Colour = ((DEBSEGMENT *)Draw)->Colour;
             int View = ((DEBSEGMENT *)Draw)->View;
+            int Colour = ((DEBSEGMENT *)Draw)->Colour;
             int Ang = ((DEBSEGMENT *)Draw)->Ang;
             int Ay = ((DEBSEGMENT *)Draw)->Ay;
 
             if (GameDebug.DrawEnabled != 0) {
                 VuVec p0;
                 VuVec p1;
-                NUVEC p2;
+                VuVec p2;
                 int i;
                 int Step;
                 int a;
 
                 p2.x = 0.0f;
                 p2.y = 0.0f;
+                int Half = Ang >> 1;
+
                 p2.z = ((DEBSEGMENT *)Draw)->Radius;
-                NuVecRotateY((NUVEC *)&p1, &p2, Ay - (Ang >> 1));
+                NuVecRotateY((NUVEC *)&p1, (NUVEC *)&p2, Ay - Half);
                 NuVecAdd((NUVEC *)&p1, (NUVEC *)&p1, (NUVEC *)&((DEBSEGMENT *)Draw)->Pos);
                 DrawLineI(&((DEBSEGMENT *)Draw)->Pos, &p1, Colour, View, DrawDistSqr);
                 Step = Ang / 8;
-                a = Step - (Ang >> 1) + Ay;
+                a = Step - Half + Ay;
                 for (i = 8; i != 0; i--) {
                     p0 = p1;
-                    NuVecRotateY((NUVEC *)&p1, &p2, a);
+                    NuVecRotateY((NUVEC *)&p1, (NUVEC *)&p2, a);
                     NuVecAdd((NUVEC *)&p1, (NUVEC *)&p1, (NUVEC *)&((DEBSEGMENT *)Draw)->Pos);
                     DrawLineI(&p0, &p1, Colour, View, DrawDistSqr);
                     a += Step;
