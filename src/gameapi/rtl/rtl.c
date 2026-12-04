@@ -3961,21 +3961,41 @@ static void edrtlDrawLight(int n) {
         return;
     case 4:
         p[0].pnt = curr_set->rtls[n].pos;
-        p[0].diffuse = col;
         p[1].diffuse = col;
+        p[0].diffuse = col;
         NuVecScale(&p[1].pnt, &curr_set->rtls[n].dir, curr_set->rtls[n].fr);
         NuVecSub(&p[1].pnt, &p[0].pnt, &p[1].pnt);
-        EDLINE(p[0].pnt.x, p[0].pnt.y, p[0].pnt.z, p[1].pnt.x, p[1].pnt.y, p[1].pnt.z, p[0].diffuse);
+        {
+            _VUVEC p1, p2;
+            NUMTX *mtx = NULL;
+            p1.v = p[0].pnt;
+            p2.v = p[1].pnt;
+            if (mtx) {
+                NuVecMtxTransform(&p1.v, &p1.v, mtx);
+                NuVecMtxTransform(&p2.v, &p2.v, mtx);
+            }
+            EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p[0].diffuse);
+        }
         RndrOSphere(&curr_set->rtls[n].pos, curr_set->rtls[n].r, col, numsegs, mtls[rtl_zoff != 0]);
         break;
     case 5:
         p[0].pnt = curr_set->rtls[n].pos;
-        p[0].diffuse = col;
         p[1].diffuse = col;
+        p[0].diffuse = col;
         NuVecScale(&p[1].pnt, &curr_set->rtls[n].dir, 2.0f);
         NuVecMtxRotate(&p[1].pnt, &p[1].pnt, &global_camera.mtx);
         NuVecSub(&p[1].pnt, &p[0].pnt, &p[1].pnt);
-        EDLINE(p[0].pnt.x, p[0].pnt.y, p[0].pnt.z, p[1].pnt.x, p[1].pnt.y, p[1].pnt.z, p[0].diffuse);
+        {
+            _VUVEC p1, p2;
+            NUMTX *mtx = NULL;
+            p1.v = p[0].pnt;
+            p2.v = p[1].pnt;
+            if (mtx) {
+                NuVecMtxTransform(&p1.v, &p1.v, mtx);
+                NuVecMtxTransform(&p2.v, &p2.v, mtx);
+            }
+            EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p[0].diffuse);
+        }
         RndrOSphere(&curr_set->rtls[n].pos, 2.0f, col, numsegs, mtls[rtl_zoff != 0]);
         if (&curr_set->rtls[n] == curr_rtl) {
             RndrOSquare(&curr_set->rtls[n].pos, 2.0f, 0xffffffff, mtls[rtl_zoff != 0]);
