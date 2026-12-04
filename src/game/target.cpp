@@ -1109,8 +1109,8 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
     VuVec LocalDir;
     VuVec LocalPos;
     VuVec Stop;
-    VuVec Max;
     VuVec Min;
+    VuVec Max;
     VuVec PX;
     VuVec Off;
     VuMtx Mtx;
@@ -1121,6 +1121,7 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
     float fWidthSq;
     float fMagSqr;
     float fDot;
+    float Ans;
     int i;
     int j;
 
@@ -1129,7 +1130,7 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
     NewToFi = ToFi;
     HitId = NULL;
     fMaxSrcOffSqr = 0.0f;
-    VuVecAddScale(&Stop, &Start, &Dir, NewToFi);
+    VuVecAddScale(&Stop, &Start, &Dir, ToFi);
     NuVecMin((NUVEC *)&Min, (NUVEC *)&Start, (NUVEC *)&Stop);
     NuVecMax((NUVEC *)&Max, (NUVEC *)&Start, (NUVEC *)&Stop);
     for (i = 0; i < NumTargets[1 - CurrentTargetList]; i++) {
@@ -1153,8 +1154,8 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
             Mtx.m[1][3] = 1.0f;
             NuVecCross((NUVEC *)&Mtx.m[2][0], (NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[1][0]);
             NuVecCross((NUVEC *)&Mtx.m[1][0], (NUVEC *)&Mtx.m[2][0], (NUVEC *)&Mtx.m[0][0]);
-            TimeOut = ToFi;
             TimeIn = 0.0f;
+            TimeOut = ToFi;
             VecA.x = LocalPos.x - Target->RadiusVec->x;
             VecA.y = LocalPos.y - Target->RadiusVec->y;
             VecA.z = LocalPos.z - Target->RadiusVec->z;
@@ -1165,8 +1166,8 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
             VecA.y = -VecA.y;
             VecA.z = -VecA.z;
             VecB.x = -VecB.x;
-            VecB.z = -VecB.z;
             VecB.y = -VecB.y;
+            VecB.z = -VecB.z;
             if (LocalDir.x == 0.0f) {
                 LocalDir.x = 0.001f;
             }
@@ -1202,7 +1203,8 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
                         break;
                     }
                 } else {
-                    if (AbsCopy(((float *)&LocalPos)[j]) > ((float *)Target->RadiusVec)[j]) {
+                    Ans = AbsCopy(((float *)&LocalPos)[j]);
+                    if (Ans > ((float *)Target->RadiusVec)[j]) {
                         break;
                     }
                 }
@@ -1214,9 +1216,10 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
                 fMaxSrcOffSqr = TimeIn * TimeIn;
             }
         } else {
-            Off.x = Target->Mtx->m[3][0] - Start.x;
-            Off.y = Target->Mtx->m[3][1] - Start.y;
-            Off.z = Target->Mtx->m[3][2] - Start.z;
+            float *mp = Target->Mtx->m[3];
+            Off.x = mp[0] - Start.x;
+            Off.y = mp[1] - Start.y;
+            Off.z = mp[2] - Start.z;
             fMagSqr = Off.x * Off.x + Off.y * Off.y + Off.z * Off.z;
             if (fMagSqr <= Target->RadiusSqr) {
                 ToFi = 0.0f;
@@ -1227,11 +1230,12 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
             if (fDot > 0.0f) {
                 if (VuVecLength(&Off) < ToFi + Target->Radius) {
                     VuVecAddScale(&PX, &Start, &Dir, fDot);
-                    if (fWidthSq + Target->RadiusSqr > VuVecDistSqr((VuVec *)&Target->Mtx->m[3][0], &PX) &&
+                    float d = VuVecDistSqr((VuVec *)&Target->Mtx->m[3][0], &PX);
+                    if (d < fWidthSq + Target->RadiusSqr &&
                         fMagSqr > fMaxSrcOffSqr) {
+                        fMaxSrcOffSqr = fMagSqr;
                         NewToFi = NuFsqrt(fMagSqr);
                         HitId = Target;
-                        fMaxSrcOffSqr = fMagSqr;
                     }
                 }
             }
