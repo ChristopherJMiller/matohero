@@ -859,14 +859,26 @@ void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
         V2.y = P[0].y + P[0].y - P[1].y * 5.0f + P[2].y * 4.0f - P[3].y;
         V2.z = P[0].z + P[0].z - P[1].z * 5.0f + P[2].z * 4.0f - P[3].z;
         T2 = TLocal * TLocal;
+        V2.x *= T2;
+        V2.y *= T2;
+        V2.z *= T2;
         V1.x = (P[1].x - P[2].x) * 3.0f;
         V1.y = (P[1].y - P[2].y) * 3.0f;
         V1.z = (P[1].z - P[2].z) * 3.0f;
+        V1.x -= P[0].x;
+        V1.y -= P[0].y;
+        V1.z -= P[0].z;
+        V1.x += P[3].x;
+        V1.y += P[3].y;
+        V1.z += P[3].z;
         Dest->w = 1.0f;
         T3 = T2 * TLocal;
-        Dest->x = ((V1.x - P[0].x + P[3].x) * T3 + V2.x * T2 + V3.x + Temp.x) * 0.5f;
-        Dest->y = ((V1.y - P[0].y + P[3].y) * T3 + V2.y * T2 + V3.y + Temp.y) * 0.5f;
-        Dest->z = ((V1.z - P[0].z + P[3].z) * T3 + V2.z * T2 + V3.z + Temp.z) * 0.5f;
+        V1.x *= T3;
+        V1.y *= T3;
+        V1.z *= T3;
+        Dest->x = (V1.x + V2.x + V3.x + Temp.x) * 0.5f;
+        Dest->y = (V1.y + V2.y + V3.y + Temp.y) * 0.5f;
+        Dest->z = (V1.z + V2.z + V3.z + Temp.z) * 0.5f;
     }
 }
 
