@@ -1482,13 +1482,15 @@ void SetOverrides(int argc, char **argv) {
         }
         argc--;
         argv++;
-        while (argc != 0 && *argv != NULL) {
+        while (argc != 0) {
             last_argc = argc;
+            if (*argv == NULL)
+                break;
             // STRING: BIONICLE 0x5d4ad0
             if (NuStrICmp(*argv, "CMDFILE") == 0) {
                 argv++;
-                argc--;
                 ptr = argv;
+                argc--;
                 OpenCmdFile(*argv, &ptr, &argc);
                 last_argc = argc;
                 cmds[0] = 0;
