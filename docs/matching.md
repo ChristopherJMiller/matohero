@@ -3317,6 +3317,26 @@ exact; `tools/permute.py` automates some of them.
     the end.
   - **MSVC canonicalises operand order** in `c + len + 1` and in `1/t` forms; rewrites of one
     expression compile identically, so don't spend variants on them.
+  - **A frame short by several slots can come from one local reused for two roles.** In
+    `FindAbilityTrigger` our `Num` held the aligned buffer address, a spline point count and the
+    trigger-loop bound. It coalesced with the compiler's pointer temps, took their weight and
+    sank to the bottom of the frame, where the original's `Num` (two references) sits at the
+    top. Separate locals (`Aligned`, `NumPts`) gave the original's frame, 0x3ba4, and its whole
+    slot layout at once (58% to 66%).
+  - **Slot layout follows loop-weighted reference counts; declaration order has no effect.**
+    The lowest address is the most referenced. Struct locals sit by weight too, so which
+    holder serves which role moves the layout and the `lea`s. A `/FAs` compile of one file
+    (about 11 s, `build/scratch/abtrig-frm.py`) lists every local and temp with its offset;
+    map the original's slots with `listing = steady_slot - (frame + 12)`.
+  - **Slot tables: `build/scratch/slt.py`.** A slot read while call arguments are pending is
+    `off - pending`; the older `sl-chkstk.py` added the depth and mislabels those.
+  - **`T *p = X; Member = p;` against `Member = X; p = Member;`.** The first keeps `p` in its slot,
+    as the original does; the second makes later code reload the member (66% to 75%).
+  - **A float the original reads from `.data` is a global, not an immediate.** `mov esi,[0x604ac8]`
+    reads a 0.1f that only `FindAbilityTrigger` uses; it is a file static there.
+  - **A strength-reduced pointer's bias depends on the shape of a block's copy,** not on the
+    offsets used: `add ebx,0x78` against our `0x48` moved only with the word range of the
+    `TargetMtx` copy. It is still unsolved; probe it with `build/scratch/abtrig-bias.sh`.
   - **Material for the next passes.**
     - `build/scratch/player.ProcessMove.dup.cpp` has the original's duplicated StrafeOn tails,
       with the register swap fixed. It is at 85.8%, with a slot-blind similarity of 0.97;
