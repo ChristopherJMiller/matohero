@@ -73,6 +73,13 @@ closeness: 96 functions, 149 KB (`build/scratch/bigwin.tsv`).
   Then the big 99%+ ones tried before in short slots (SetOverrides 3.7 KB, FileLoadSingleEffectType,
   CShopRoom::Initialise, ShaderGenWriteVertexShader), which get a deep pass.
 
+**Smoke coverage (2026-12-03):** the scripted route (`tools/smoke.py`) passed all 18
+checkpoints twice, but coverage was 1284 against the minimum of 1290. The likely cause is the
+documented drift: about a dozen callers became hooked today, so their callees no longer enter
+through the original. The trace is saved in `build/scratch/smoke-trace-2026-12-03.txt`. The
+next drop should be diffed against it before the minimum is lowered.
+The quick fixed-timing smoke test fails at loads above about 10, so use `tools/smoke.py` then.
+
 **Plan from the third audit (2026-11-29 evening, Fable; data in the session scratchpad, audit3).**
 The pace drop on the 29th (+10 functions from code in a day, against +93 on the 28th) came from
 the method mix, not tool speed:
