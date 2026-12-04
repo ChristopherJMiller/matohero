@@ -982,7 +982,6 @@ void Profile::CalcGameCompletion() {
 
 // FUNCTION: BIONICLE 0x49d680
 void Profile::CalcGamePendingCompletion(int use_current_level) {
-    int add;
     int rank;
     int CompletionId;
     int i;
@@ -996,14 +995,17 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
     CalcGameCompletion();
     if (use_current_level != 0 || (use_current_level = LevelCompletePending, use_current_level != 0 && LevelCompletePendingState != 0)) {
         use_current_level = LevelCompletePending;
+        float cf;
         if (use_current_level == 0 || LevelCompletePendingState == 0) {
             CompletionId = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->CurrentLevelSlot];
             rank = LevelsCompleted[CompletionId];
+            cf = (float)CompletionId;
         } else {
             CompletionId = use_current_level;
             rank = LevelsCompleted[use_current_level];
+            cf = (float)CompletionId;
         }
-        if (!((float)CompletionId > 25.0f)) {
+        if (!(cf > 25.0f)) {
             if (rank == 0 && LevelCompletePendingState != 0) {
                 GameCompletion = GameCompletion + 0.08163265f;
             }
@@ -1144,8 +1146,7 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
             } while ((LegoBlock = ThePickupManager->GetNextUnlockPickup(0)) != NULL);
         }
         if (Game.LevelsAvailable->BonusStage[Game.LevelsAvailable->CurrentLevelSlot] != 0) {
-            DAT_006517c0->CollCannisters = 0;
-            DAT_006517c0->CollBonCannisters = 0;
+            memset(&DAT_006517c0->CollCannisters, 0, 8);
         }
         GameCompletion = (float)(DAT_006517c0->CollBonCannisters - num_unlocked_this_level) * 0.15f + GameCompletion;
         slot = Game.LevelsAvailable->UnlockBonusId[Game.LevelsAvailable->CurrentLevelSlot];
@@ -1246,30 +1247,24 @@ void Profile::CalcGamePendingCompletion(int use_current_level) {
             GameCompletion = GameCompletion + 0.08163265f;
         }
     }
-    for (i = 0; 6 > i; i++) {
-        if ((PirakaUnlocked[i] | PirakaUnlocked[6] | (Game.GenFlags[5] != 0)) == 0) {
+    /* The PS2's loop (`slti i,7`). The original's PC code has it unrolled by MSVC, which
+       `for (i = 0; i < 7; i++)` with `(Game.GenFlags[5] != 0 && i < 6)` reproduces; written
+       `7 > i` it stays rolled and, until the function-wide 0/1 registers (ebx/edi) are
+       solved, scores higher (82.8% against 76.0%). Not the original's shape: switch back
+       then (build/scratch/notes.CalcGamePendingCompletion.md). */
+    for (i = 0; 7 > i; i++) {
+        if ((TheProfile.PirakaUnlocked[i] | TheProfile.PirakaUnlocked[6] | (i != 6 && Game.GenFlags[5] != 0)) != 0) {
+            use_current_level = 0;
+        } else {
             slot = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[i] + 1].Indx - 1];
-            if (LevelCompletePending == slot || LevelsCompleted[slot] != 0) {
-                add = 1;
+            if (TheProfile.LevelCompletePending == slot || TheProfile.LevelsCompleted[slot] != 0) {
+                use_current_level = 1;
             } else {
-                add = 0;
+                use_current_level = 0;
             }
-        } else {
-            add = 0;
         }
-        GameCompletion = (float)add * 0.2857143f + GameCompletion;
+        GameCompletion = (float)use_current_level * 0.2857143f + GameCompletion;
     }
-    if (PirakaUnlocked[6] != 0) {
-        add = 0;
-    } else {
-        slot = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[6] + 1].Indx - 1];
-        if (LevelCompletePending == slot || LevelsCompleted[slot] != 0) {
-            add = 1;
-        } else {
-            add = 0;
-        }
-    }
-    GameCompletion = (float)add * 0.2857143f + GameCompletion;
     if (!(99.999f < 0.08163265f + GameCompletion)) {
         return;
     }
