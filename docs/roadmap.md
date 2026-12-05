@@ -284,8 +284,17 @@ portable platform layer for Linux.
   joints, so the DynoSDK contact code (these five, `BoxGeom::SupportFeature`,
   `GetManifoldTriangleBox`) is checked by reccmp, fgroup, nanarm and asm review only. A lead: a
   smoke route through physics debris or a breakable object would reach it.
-- Running: round 3 continued: `ConvexMesh::SupportFeature`, `DynoTri::SphereCast`,
-  `KdTerrain::RayCast`, `GetManifoldCapsuleCapsule`.
+- Round 3, fifth set (DynoSDK): **`DynoTri::SphereCast` 48.3% to effective** (a NaN plane distance
+  returns false, as the original's `test ah,1` at 0x5a2364; it ran 391,499 times in the smoke),
+  `GetManifoldCapsuleCapsule` 60.5% to 93.5% (PS2 locals, then permute), `KdTerrain::RayCast` 53.5% to
+  77.7% (vertex pointers in the original's load order; 99,695 calls in the smoke),
+  `ConvexMesh::SupportFeature` 36.9% to 58.2% (the inline `+=` translation), `AABBCastColliders2D`
+  44.85% to 81.0% (the step direction as one compare: a NaN Delta decrements, as the original).
+  Smoke PASS (621 s, coverage 2768). Leads: `RayCast`'s quad flag reloads (the original rereads the
+  flag byte and word per corner), `ConvexMesh::SupportFeature`'s unrolled max-normal loop (mixed
+  groupings from one source), `CapsuleCapsule`'s normalise through st(1).
+- Running: round 3 continued: `TerrainCharacter::Move`, `WeaponManager::ProcessBullets`,
+  `AISysCharacterTestPathCnx`, `ShaderCompilerBase::Configure`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
