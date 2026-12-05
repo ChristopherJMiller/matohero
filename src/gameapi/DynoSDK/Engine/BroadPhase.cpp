@@ -122,26 +122,20 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
     int NumColliders;
     Collider *TouchList[512];
     ColliderList List(NUSET_NOINIT);
-    VuVec Normal;
-    float Delta[3];
     float Time[3];
+    int Index[3];
     float *Origin;
     Origin = &R.Origin.x;
     float *Ext;
     Ext = &Extents.x;
 
     List.Data = (Collider **)((Memory_MemPool->addr + 0xf) & ~0xf);
-    Normal.y = R.Normal.y * R.Length;
-    Normal.x = R.Length * R.Normal.x;
-    Normal.z = R.Normal.z * R.Length;
+    VuVec DeltaVec = R.Normal * R.Length;
+    float *Delta = &DeltaVec.x;
     NumTouched = 0;
     NumColliders = 0;
     List.NumItems = 0;
     List.MaxItems = 0x200;
-    Delta[0] = Normal.x;
-    Delta[2] = Normal.z;
-    Delta[1] = Normal.y;
-    int Index[3];
     if (Extents.z * Extents.z + Extents.y * Extents.y + Extents.x * Extents.x == 0.0f) {
         EndPoint PointX;
         EndPoint PointZ;
@@ -156,27 +150,27 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         Index[0] = PointList[0].Stab(PointX, List);
         Index[2] = PointList[2].Stab(PointZ, List);
     } else {
-        EndPoint MaxPointZ;
-        int MinIndex[3];
-        int MaxIndex[3];
         EndPoint MinPointX;
-        EndPoint MinPointZ;
+        int MaxIndex[3];
+        EndPoint MaxPointZ;
         EndPoint MaxPointX;
+        int MinIndex[3];
+        EndPoint MinPointZ;
+        MaxPointX.Type = 1;
+        MaxPointZ.Type = 1;
         MinPointX.Pos = R.Origin.x - Extents.x;
+        MinPointZ.Pos = R.Origin.z - Extents.z;
+        MaxPointX.Pos = R.Origin.x + Extents.x;
+        MaxPointZ.Pos = R.Origin.z + Extents.z;
         MinPointX.Owner = 0;
         MinPointX.Type = 0;
         MinPointX.StabCounter = 0;
-        MaxPointX.Pos = R.Origin.x + Extents.x;
-        MaxPointX.Type = 1;
         MaxPointX.Owner = 0;
         MaxPointX.StabCounter = 0;
-        MinPointZ.Pos = R.Origin.z - Extents.z;
         MinPointZ.Owner = 0;
         MinPointZ.Type = 0;
         MinPointZ.StabCounter = 0;
-        MaxPointZ.Pos = R.Origin.z + Extents.z;
         MaxPointZ.Owner = 0;
-        MaxPointZ.Type = 1;
         MaxPointZ.StabCounter = 0;
         PointList[0].Range(MinPointX, MaxPointX, MinIndex[0], MaxIndex[0], List);
         PointList[2].Range(MinPointZ, MaxPointZ, MinIndex[2], MaxIndex[2], List);
@@ -201,15 +195,21 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
     } else {
         Axis = 0;
     }
-    while (Time[Axis] < 1.0f) {
-        int PointIndex = Index[Axis];
-        if (Delta[Axis] >= 0.0f) {
+    float *TP = &Time[Axis];
+    while (*TP < 1.0f) {
+        int *IP = &Index[Axis];
+        int PointIndex = *IP;
+        int Negative;
+        if (Delta[Axis] < 0.0f) {
+            Negative = 1;
+        } else {
+            Negative = 0;
             PointIndex--;
         }
         EndPoint &P = PointList[Axis].Points[PointIndex];
         Collider *C;
         C = P.Owner;
-        if (P.Type == (0.0f > Delta[Axis])) {
+        if (P.Type == Negative) {
             C->Counter++;
             if (C->Counter == 2) {
                 C->Counter = 0;
@@ -220,10 +220,12 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         } else {
             C->Counter = 0;
         }
-        Time[Axis] = PointList[Axis].DistanceToInterval(Index[Axis], Origin[Axis], Ext[Axis], Delta[Axis]);
+        *TP = PointList[Axis].DistanceToInterval(*IP, Origin[Axis], Ext[Axis], Delta[Axis]);
         Axis = Time[2] < Time[0] ? 2 : 0;
+        TP = &Time[Axis];
     }
-    for (int k = 0; k < List.NumItems; k++) {
+    int NumItems = List.NumItems;
+    for (int k = 0; k < NumItems; k++) {
         List.Data[k]->Counter = 0;
     }
     for (int m = 0; m < NumTouched; m++) {
