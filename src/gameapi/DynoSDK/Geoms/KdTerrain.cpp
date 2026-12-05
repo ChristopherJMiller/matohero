@@ -327,37 +327,38 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             t = NearMinStack.Pop();
         }
         KdNode *n = &Nodes[NodeIndex];
+        float *Nrm = &R.Normal.x;
         if (!(t > Result.Tofi)) {
-            int axis = n->Norm_Index;
+            unsigned char axis = n->Norm_Index;
             if (axis != 3) {
-                float p = t * AXIS(R.Normal, axis) + AXIS(R.Origin, axis);
+                float p = t * Nrm[axis] + AXIS(R.Origin, axis);
                 if (p < n->Back_Plane) {
                     NearStack.Push(n->Back_Index);
                     NearMinStack.Push(t);
                     float dt = n->Back_Plane - p;
-                    if (AXIS(R.Normal, n->Norm_Index) != 0.0f) {
-                        dt /= AXIS(R.Normal, n->Norm_Index);
+                    if (Nrm[n->Norm_Index] != 0.0f) {
+                        dt /= Nrm[n->Norm_Index];
                     }
                     if (dt >= 0.0f && dt < Result.Tofi) {
                         FarStack.Push(NodeIndex + 1);
                         FarMinStack.Push(dt);
                     }
-                } else if (!(p > n->Front_Plane)) {
-                    NearStack.Push(n->Back_Index);
-                    NearStack.Push(NodeIndex + 1);
-                    NearMinStack.Push(t);
-                    NearMinStack.Push(t);
-                } else {
+                } else if (p > n->Front_Plane) {
                     NearStack.Push(NodeIndex + 1);
                     NearMinStack.Push(t);
                     float dt = n->Front_Plane - p;
-                    if (AXIS(R.Normal, n->Norm_Index) != 0.0f) {
-                        dt /= AXIS(R.Normal, n->Norm_Index);
+                    if (Nrm[n->Norm_Index] != 0.0f) {
+                        dt /= Nrm[n->Norm_Index];
                     }
                     if (dt >= 0.0f && dt < Result.Tofi) {
                         FarStack.Push(n->Back_Index);
                         FarMinStack.Push(dt);
                     }
+                } else {
+                    NearStack.Push(n->Back_Index);
+                    NearStack.Push(NodeIndex + 1);
+                    NearMinStack.Push(t);
+                    NearMinStack.Push(t);
                 }
             } else {
                 float d;
@@ -377,12 +378,12 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                             QMax.z = CORNER(q, 10)->z;
                             d = RayCastAABB(QMin, QMax, R.Origin, R.Normal);
                             if (d >= 0.0f && d < Result.Tofi) {
+                                VuVec *V3 = &Verts[q->Indeces[3]];
                                 VuVec *V0 = &Verts[q->Indeces[0]];
-                                VuVec *V3;
-                                V3 = &Verts[q->Indeces[3]];
-                                VuVec Normal;
+                                VuVec *V1 = &Verts[q->Indeces[1]];
                                 VuVec *V2 = &Verts[q->Indeces[2]];
-                                d = RayCastTri(*V2, Verts[q->Indeces[1]], *V0, R.Origin, R.Normal, Normal);
+                                VuVec Normal;
+                                d = RayCastTri(*V2, *V1, *V0, R.Origin, R.Normal, Normal);
                                 if (d >= 0.0f && d <= Result.Tofi) {
                                     Result.Tofi = d;
                                     Result.HitNormal = Normal;
@@ -403,13 +404,13 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             }
         }
     } while (!NearStack.IsEmpty() || !FarStack.IsEmpty());
-    if (Result.FaceIndex == -1) {
-        return false;
+    if (Result.FaceIndex != -1) {
+        Result.HitPoint = R.Origin + R.Normal * Result.Tofi;
+        Result.TerrainType = Quads[Result.FaceIndex].Material;
+        Result.FilterType = Quads[Result.FaceIndex].TerrainExtra;
+        return true;
     }
-    Result.TerrainType = Quads[Result.FaceIndex].Material;
-    Result.HitPoint = R.Origin + R.Normal * Result.Tofi;
-    Result.FilterType = Quads[Result.FaceIndex].TerrainExtra;
-    return true;
+    return false;
 }
 
 // FUNCTION: BIONICLE 0x59bb90
