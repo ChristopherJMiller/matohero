@@ -342,7 +342,14 @@ portable platform layer for Linux.
 - Retry b: `RayCastCapsule` exact (`(float)Disc < 0.0f` gives the original's `fcom dword`).
 - Retry a: `Action_SetAttackStatus` exact with a logic fix (the original's `jne` from `cmp nparams,1`
   lands on a shared `test eax,eax`, so no parameters means attacking on; ours had it off),
-  `TriggerShootable` exact. Staging at 6085/6819 (89.24%), 63.97% of bytes. Smoke next.
+  `TriggerShootable` exact. 6085/6819 (89.24%), 63.97% of bytes. Smoke PASS (618 s, coverage
+  2768): `RayCastCapsule` called 119,705 times; the three action and shootable functions are off
+  the route.
+- Retry c: `TerrainCharacter::SetRadius` effective (`Body` read into a local ahead of the float
+  work), `ProcessLocatorLOS` 96.0% to 98.0%. Batch e: none of 20 moved; three are proven but in
+  other instruction forms. Smoke next.
+- Study running: the GAMEACT return-1 epilogue shape (the original keeps the early `mov eax,1; ret`
+  apart from the main `mov eax,1; pop esi; ret`; ours cross-jumps them), from exact siblings.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
