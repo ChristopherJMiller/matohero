@@ -293,8 +293,19 @@ portable platform layer for Linux.
   Smoke PASS (621 s, coverage 2768). Leads: `RayCast`'s quad flag reloads (the original rereads the
   flag byte and word per corner), `ConvexMesh::SupportFeature`'s unrolled max-normal loop (mixed
   groupings from one source), `CapsuleCapsule`'s normalise through st(1).
-- Running: round 3 continued: `TerrainCharacter::Move`, `WeaponManager::ProcessBullets`,
-  `AISysCharacterTestPathCnx`, `ShaderCompilerBase::Configure`.
+- Round 3, sixth set (game code): `AISysCharacterTestPathCnx` 64.8% to 75.3% (a logic fix: the
+  inside-node tail tests `cosd - r2` as the original at 0x4e22bd, ours `xzdist - r2`; review caught
+  the worker's `p1` pointer used after `node1 = node2`), `TerrainCharacter::Move` 56.82% to 56.98%.
+  Smoke PASS (651 s, coverage 2771): `AISysCharacterTestPathCnx` called 1,202,522 times,
+  `AABBCastColliders2D` 80,580, `TerrainCharacter::Move` 10,437. No change kept:
+  `TargetManager::FindBestTarget` (70.6%; ~20 points are slot placement by the slot-blind diff,
+  `build/scratch/r3/blind.py`), `WeaponManager::ProcessBullets` (64.06%; `VuVec NegZ = -*Mz;` gives
+  the original's 0x3d4 frame but scores 61% while `C` sits after `key`). Big functions (900+
+  instructions) stall on slot layout; the round's gains came from 200-650 instruction functions at
+  35-65%. Leads: `TerrainCharacter::Move`'s fourth scalar slot (notes, slot maps),
+  `FindBestTarget`'s `Time`/`Time2` with `VU_MAGNITUDE` as a base.
+- Running: round 3 continued: `ShaderCompilerBase::Configure`, `RadarMap::cropToCircle2`,
+  `PickupManager::Find`, `ClipPolyToPlanes`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
