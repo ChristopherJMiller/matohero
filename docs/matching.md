@@ -3815,6 +3815,24 @@ exact; `tools/permute.py` automates some of them.
     is placed after its later predecessor, and a `goto` into it doesn't keep it inline
     (`ParseExpression`). Ghidra can misplace stores of FPU-carried values (`fst` in an arm,
     `fstp` at the join): read the asm.
+  - **Batch passes (small untried functions, one file per worker, 2026-12-04):** 4 of 33 exact
+    (`Action_ProcessBoss`; `GUIMaker::FindWindow`, `CloseAllWindowsImmediately`,
+    `RegisterPakFile`). What worked:
+    - a pointer used several times, taken once in the `&&` chain (`(cr = AI_CREATURE(ai)) != NULL`);
+    - `if (x == 9) return 1;` before a switch on an `unsigned short` gives the original's
+      `cmp si,9` before the jump table; write the case bodies in the order of the original's
+      jump-table targets;
+    - `if (init) {...} else {...}` puts the init arm on the fall-through;
+    - `NuStrLen(a) == NuStrLen(b)` calls `b` first: swap the operands to the original's call order;
+    - a counter grown in the copy loops (`CloseList[count++]`, `count = 0` first) keeps the
+      original's count slot; `count += n` after the loop doesn't;
+    - an index expression written at each use instead of a local changes what is live across a
+      call (`RegisterPakFile`'s `bank * 73 + n`);
+    - a search loop whose hit jumps past `w = NULL` gives the original's `xor` after the loop
+      (MSVC threads the jump when a second test follows, so `SetQuery` stays).
+    Dead ends: `mov eax,1` before `pop esi` in small actions; a bitfield read-modify-write through
+    a register (`Action_SetTargetable`). An orig-only `faddp` at an arm's end can be cross-jumped
+    into a shared tail in ours (`GUIWindow::Animate`: the same sum, not a miscompile).
   - **Hidden allocations shift every temporary.** MSVC hands out expression temporaries round
     robin (eax, ecx, edx). When every temporary of a hunk is exactly one register ahead in the
     original (`AddPart`, 0x5004c6-0x5005a7), the original has one extra allocation earlier (a dead
