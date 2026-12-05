@@ -192,8 +192,8 @@ directions) and between two xmm registers. Every other SSE instruction is unmode
     before anything is written; a store is four `st(4, a + 4k, v)` effects. So the memory model
     is the one of the 4-byte accesses: each cell aliases, orders and renames on its own, and a
     16-byte copy is equal to four 4-byte integer copies of the same cells.
-  * xmm registers are NOT renamed and carry nothing across a block or a call: a read needs a
-    write in the same block since the last call (else UNPROVEN). The registers written since
+  * xmm registers are NOT renamed. (Until 2026-12-05 they carried nothing across a block or a call and
+    a read needed a write in the block; see the 2026-12-05 section: unwritten registers are now symbols.) The registers written since
     the last call, by name, with their values, are an argument of every call (a kid of
     `callargs`, never masked) and must be equal at every block exit. By induction the two
     sides' xmm state is the same at every call and block boundary, so no assumption about
@@ -209,7 +209,7 @@ directions) and between two xmm registers. Every other SSE instruction is unmode
     when the other does. This is strict in both directions (our movups for the original's
     movaps is UNPROVEN too). As for any faulting load, the effects a block performs before
     the fault are not ordered against it.
-  * Coverage: none today. Every movaps of the game (170, in 56 functions) is VuVec::Magnitude
+  * Coverage then: none. Every movaps of the game (170, in 56 functions) is VuVec::Magnitude
     inlined: `movaps xmm0, [v] ; mulps xmm0, xmm0 ; movaps xmm1, xmm0 ; shufps ; addss ;
     movhlps ; addss ; sqrtss ; movss [m], xmm0`, so those functions now stop at the mulps.
     --selftest-new therefore tests the moves on synthetic code (a copy inserted on both sides).
@@ -344,9 +344,81 @@ argument: two synthetic pairs that break this are PROVEN, with these rules and, 
 in place of the store, without them); the caller leaks no address of its outgoing arguments
 (so `*p = x` through an argument's VALUE is not a store to an argument cell).
 
-Known gaps (UNPROVEN, not wrong): SSE other than the 16-byte moves (mulps, shufps, addss,
-movhlps, sqrtss, movss: the inlined VuVec::Magnitude); xmm registers renamed or live across a
-block or a call; jump tables in the forms listed above as not recognised; fs: segment (SEH); aligned frames that
+SSE single-precision float code and fs: operands (2026-12-05, corrected after the audit)
+------------------------------------------------------------------------------------------------
+Modelled (Exec.sse; each xmm register is four 32-bit lanes, as the 16-byte moves above):
+  * packed and scalar add, mul, sub, div, min, max, sqrt, rcp, rsqrt (ps/ss), cmpXXps/ss
+    (eq lt le unord neq nlt nle ord), xorps/andps/orps/andnps (and pxor/pand/por/pandn on xmm),
+    shufps (exact lane selection from the immediate), movhlps, movlhps, unpcklps, unpckhps, movss
+    (a load zeroes lanes 1-3; a register copy and the ops above on a scalar keep lanes 1-3), cvtsi2ss,
+    cvtss2si, cvttss2si, comiss/ucomiss (a flag node). Doubles, integer lanes, movd/movq, cvt*sd,
+    movmskps, pshufd, ...: UNPROVEN.
+  * Per lane, single precision: a lane op is a node of its own (sadd, smul, ssub, sdiv, smin, smax,
+    ssqrt, srcp, srsqrt, scmp, andn, scvtsi, ...). An SSE result and an x87 result are never equal
+    nodes (x87 stores go through `fst`, loads are `fld`), so single-precision SSE against extended
+    x87 code is UNPROVEN, as are an x87 constant and an SSE constant.
+  * NO SSE operation is commutative. With two NaN operands an SSE add/mul returns the FIRST
+    (destination) operand's NaN, unlike x87, so `addss a, b` and `addss b, a` differ in which NaN
+    (payload) comes out; the operands stay in order (sadd/smul are not in COMM). xorps/andps/orps
+    are bit operations (bitop: exact and commutative; xorps r, r is zero). Nothing is re-associated.
+  * Memory: a 16-byte memory operand is four 4-byte loads (alignment facts as for movaps: every
+    packed memory operand of the legacy SSE encoding faults unless 16-aligned), a scalar one a
+    4-byte load. A load from a constant address of .rdata (the compiler's constant pool) is the
+    node sconstmem(width, bytes): equal by VALUE, like the fld constants.
+  * xmm registers across blocks: a register the block did not write holds the symbol
+    xin(block, reg, lane). Registers WRITTEN in a block are compared by name at its exit and at
+    every call (never renamed; a register our side writes and the original does not is UNPROVEN).
+    By induction over executions the unwritten registers are equal on both sides at every block
+    entry (the entry of the function is the same machine state, and a block exit compares every
+    register it wrote), so a free symbol per block entry is a sound abstraction. A register read
+    after a call with no write since (what the callee left in it) is UNPROVEN: paired callees
+    matched by name may leave different contents.
+  * ASSUMED: MXCSR (rounding, denormal and exception masks) is the same on both sides; .rdata
+    constants are immutable.
+fs: operands (SEH):
+  * ASSUMED: only `fs:[0]` (displacement 0, no base, no index) is the SEH chain and a separate address
+    space (FSB). Any other fs: operand (fs:[0x18] is the TEB's own linear address, which ordinary
+    stores can alias) and any other segment are UNPROVEN. The game uses fs:[0] only.
+  * Loads are versioned like any load (the stores since the last call that may alias, so the barrier
+    of every call); a store is an effect ordered against every call, rep string and other fs:[0] store;
+    it may be exchanged with ordinary stores (never aliasing, also not under an escaped frame; may_alias).
+    A function with an fs: store is a forced frame escape and argument escape (find_escape): the
+    slot map is the identity and pointers may reach every frame cell.
+  * In a function with an fs: operand (Prover.imgrule) may_alias also knows that a constant address
+    with both ends inside a section of the same exe is never a stack cell, escape or not: an SEH
+    function escapes its frame from the prologue on, and every global load then depended on every
+    frame store before it. For other functions check() tries it only as a third attempt, after the
+    proofs without it failed (applied everywhere it moved the first-learned slot pair of
+    DrawLine_Now, an exact function proven before, and lost its proof).
+  * EH handlers. Every constant that is the address of a handler stub (`mov eax, FuncInfo ; jmp rel32`
+    in .text; Exec records them as immediates) is paired in program order with ours per block and
+    must pass Prover.eh_handler, whether the two values are equal or differ (an equal value names a
+    different stub in each exe). A pair passes only when both stubs jump to `___CxxFrameHandler`
+    (both named so in the Ghidra export and the map; ASSUMED the CRT's handler is the same code in
+    both builds), the FuncInfo structures (VC7.1, 7 dwords) have the same magic and state count and no
+    try blocks and no IP-to-state map (a catch is UNPROVEN), and for every state the same previous
+    state and either no unwind action on both sides or two funclets that PROVE equivalent as
+    functions: a nested index-paired Prover run over an 0x80-byte decoding window of each funclet
+    (a longer funclet, or one needing the product graph, is UNPROVEN), ebp (the parent's frame) the
+    input. The funclets address the parent's frame through ebp; that the two ebp are the same frame
+    relies on the parent's proof (the registration record and every frame cell at the same offsets,
+    the slot map being the identity under the forced escape). State numbers are plain stores of the
+    parent (`mov [esp+N], state`) and are compared as such. A function whose funclet differs in code
+    (ours calls a two-argument delete where the original calls a one-argument one, a tail jump for a
+    call) is UNPROVEN: reccmp does not compare funclets.
+  * Not modelled (UNPROVEN): a fault, other than the existing assumption that the effects before a
+    faulting access are not ordered against it, entering the handler at a point other than a call.
+  * --selftest-sse / --selftest-fs: synthetic sequences inserted on both sides of exact functions
+    (controls PROVEN, every mutant UNPROVEN) and one-byte mutants of the SSE / fs: functions that
+    prove, including the EH data (funclet instructions, FuncInfo fields, the stub's jump target).
+    Known equivalent mutants that stay PROVEN (printed as CHECK, each verified by hand): a movaps
+    turned into movups whose address is certainly aligned anyway (a constant multiple of 16, a frame
+    cell of an aligned frame) or whose fault condition another movaps of the block already carries
+    (`[ecx]` beside `[ecx+0x10]`).
+
+Known gaps (UNPROVEN, not wrong): SSE outside the list above (doubles, integer lanes, movd/movq);
+xmm registers renamed; a C++ catch (try blocks) and any EH funclet that differs in code; jump tables in
+the forms listed above as not recognised; aligned frames that
 re-save ebp and use it as a general register, or whose slots moved while a local's address
 escapes; a block split by an instruction the other side lacks, a branch the other side lacks
 (a duplicated or folded test), a loop entered with different register maps; dead-code or extra stores;
@@ -376,6 +448,7 @@ LIBRARY_START = 0x5B4A34  # the statically linked CRT starts here (tools/progres
 COMM_CROSS = [True]  # False: --no-comm-cross
 MISSED_SIZES = [True]  # False: no size for the functions Ghidra missed (--no-missed-sizes)
 COOKIE = [True]  # False: every `xor r, esp` is an escape (--no-cookie; the rule before 2026-12-04)
+IMGRULE = [False]  # the constant-address rule of may_alias for every function (check's third attempt)
 ESCAPE_ARGS = [False]  # set per proof: a pointer may reach the incoming-argument cells
 M = 0xFFFFFFFF
 AUDIT = Path("/tmp/claude-1000/-home-chris-Games-BiHeroes/0195b2e3-44fe-469b-9bab-7c5f97f28eb2/"
@@ -419,6 +492,7 @@ def cval(e):
 
 
 ESP0 = mk("esp0")
+FSB = mk("fsbase")  # the base of the fs: segment (an address space of its own)
 ALIGN_MASKS = (-8, -16, -32, -64)
 
 
@@ -524,6 +598,38 @@ def cc_of(mnemonic, prefix):
 
 
 # ---------------------------------------------------------------- decoding and CFG
+_LIBNAMES = []
+
+
+def is_eh_stub(image, v):
+    """v is the address of a C++ EH handler stub: `mov eax, imm32 ; jmp rel32` in .text."""
+    if not 0x401000 <= v < 0x10000000:
+        return False
+    sec = image.section(v)
+    if sec is None or sec[0] != ".text":
+        return False
+    try:
+        b = bytes(image.read(v, 10))
+    except Exception:
+        return False
+    return len(b) == 10 and b[0] == 0xB8 and b[5] == 0xE9
+
+
+def lib_names():
+    """(original, ours): function address -> name, from the Ghidra export and the linker map. Only
+    used to recognise the statically linked CRT's `___CxxFrameHandler` in both builds."""
+    if not _LIBNAMES:
+        o, s = {}, {}
+        for r in csv.DictReader(open(om.FUNCS)):
+            o[int(r["address"], 16)] = r["name"]
+        for line in open(om.MAP, encoding="latin-1"):
+            m = re.match(r"\s+0001:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8}) f", line)
+            if m:
+                s[int(m.group(2), 16)] = m.group(1)
+        _LIBNAMES.extend((o, s))
+    return _LIBNAMES
+
+
 def our_sizes():
     addrs = set()
     for line in open(om.MAP, encoding="latin-1"):
@@ -1288,6 +1394,9 @@ class Func:
             if k in cookie:
                 anyesc = True  # (pointers may still reach the locals; only the arguments are spared)
                 continue
+            if "fs:" in ins.op_str and ins.operands and ins.operands[0].type == cs.x86.X86_OP_MEM:
+                anyesc = argesc = True  # an fs: store (the SEH chain): the frame is reachable by the handler
+                at.append(k)
             if m == "lea":
                 mem = ins.operands[1].mem
                 if mem.base in (esp, ebp) and ins.operands[0].reg != esp:
@@ -1854,6 +1963,8 @@ class Exec:
         self.jtb = (tab[2], bytes(func.image.read(tab[2], tab[1]))) if tab and tab[2] is not None else None
         self.jtbytes = set()  # the indices the byte table was read with
         self.xmm = {}  # xmm register -> four 32-bit cells, written in this block since the last call
+        self.nxcall = 0  # calls so far in the block
+        self.eh = []  # EH handler stubs used as immediates, in program order
         self.al16 = set()  # `al16` facts: addresses a movaps requires to be 16-aligned
         self.upop = getattr(ctx, "upop", {}).get(side, {})  # aligned mode: solved unknown stack effects
 
@@ -1893,7 +2004,11 @@ class Exec:
     def addr(self, op):
         mem = op.mem
         if mem.segment:
-            raise Unsupported(f"segment override at an operand")
+            # fs:[disp] (the SEH chain, fs:[0]) is a separate address space: the symbol FSB plus
+            # the displacement, nothing else (no base or index register, no other segment)
+            if mem.segment != self.cs.x86.X86_REG_FS or mem.base or mem.index or mem.disp != 0:
+                raise Unsupported(f"segment override at an operand")
+            return add(const(mem.disp), FSB)
         a = const(mem.disp)
         if mem.base:
             a = add(a, self.regs[self.f.reg32_name(mem.base)])
@@ -1902,7 +2017,7 @@ class Exec:
         return a
 
     def alias(self, a1, w1, a2, w2):
-        return may_alias(a1, w1, a2, w2, self.ctx.escape)
+        return may_alias(a1, w1, a2, w2, self.ctx.escape, getattr(self.ctx, "imgrule", False))
 
     def leak(self, v):
         """Aligned mode: a value holding a frame address is read as a VALUE (not as the base of
@@ -1979,6 +2094,14 @@ class Exec:
         return parts[0]
 
     def load(self, a, w, kind="ld"):
+        if kind == "sld":
+            # an SSE load: a constant-pool cell of .rdata compares by VALUE (as for fld), as a
+            # lane (never equal to an x87 constant); anything else is a plain 4-byte load
+            if is_const(a):
+                sec = self.f.image.section(cval(a))
+                if sec is not None and sec[0] == ".rdata":
+                    return mk("sconstmem", (w, bytes(self.f.image.read(cval(a), w))))
+            kind = "ld"
         if kind == "fld" and is_const(a):
             sec = self.f.image.section(cval(a))
             if sec is not None and sec[0] == ".rdata":
@@ -2018,7 +2141,10 @@ class Exec:
             return self.rd_reg(name)
         if t == self.cs.x86.X86_OP_IMM:
             width = w or op.size
-            return const(op.imm & (M if width == 4 else (1 << (8 * width)) - 1))
+            v = op.imm & (M if width == 4 else (1 << (8 * width)) - 1)
+            if width == 4 and is_eh_stub(self.f.image, v):
+                self.eh.append(v)  # an EH handler address: Prover.block pairs and compares them
+            return const(v)
         if t == self.cs.x86.X86_OP_MEM:
             return self.load(self.addr(op), op.size)
         raise Unsupported("operand type")
@@ -2088,6 +2214,7 @@ class Exec:
         res.callesp = self.callesp
         res.leaks = self.leaks
         res.xmm, res.al16 = self.xmmargs(), self.al16
+        res.eh = self.eh
         res.jaddr, res.jtbytes = self.jaddr, self.jtbytes
         res.taken = taken_offsets(list(self.effects) + [v for r, v in self.regs.items() if r != "esp"])
         return res
@@ -2120,6 +2247,8 @@ class Exec:
             return
         if m.startswith("f"):
             return self.x87(ins, ops)
+        if self.sse(ins, ops):
+            return
         raise Unsupported(f"instruction {ins.mnemonic} {ins.op_str} at {ins.address:#x}")
 
     def need_flags(self):
@@ -2379,7 +2508,8 @@ class Exec:
         # mutant changed `fmul st(1)` before __ftol2 and stayed proven without it
         args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS)
                   + (self.x87args(), self.xmmargs()))
-        self.xmm = {}  # caller-saved: whatever the callee leaves there is not ours to read
+        self.xmm = {}  # caller-saved: the callee leaves unknown values (xlanes) there
+        self.nxcall += 1
         self.effects.append(args)
         self.callinfo[args] = inp
         self.callesp.append((self.regs["esp"], op.imm if op.type == self.cs.x86.X86_OP_IMM else None,
@@ -2455,15 +2585,12 @@ class Exec:
         if d.type == X.X86_OP_MEM and s_.type == X.X86_OP_MEM:
             raise Unsupported(f"{ins.mnemonic} form")
         if s_.type == X.X86_OP_REG:
-            n = xname(s_)
-            if n not in self.xmm:
-                raise Unsupported(f"{n} read with no write in the block since the last call")
-            v = self.xmm[n]
+            v = self.xget(xname(s_))
         elif s_.type == X.X86_OP_MEM and s_.size == 16:
             a = self.addr(s_)
             if aligned:
                 self.align16(a)
-            v = tuple(self.load(add(a, const(4 * k)), 4) for k in range(4))
+            v = tuple(self.load(add(a, const(4 * k)), 4, "sld") for k in range(4))
         else:
             raise Unsupported(f"{ins.mnemonic} form")
         if d.type == X.X86_OP_REG:
@@ -2482,6 +2609,161 @@ class Exec:
 
     def i_movups(self, ins, ops):
         self.sse_mov(ins, ops, False)
+
+    # --- SSE arithmetic, shuffles, scalar moves (2026-12-05)
+    SSE_ARITH = {"add": "sadd", "mul": "smul", "sub": "ssub", "div": "sdiv", "min": "smin", "max": "smax"}
+
+    def xname(self, ins, o):
+        n = ins.reg_name(o.reg) if o.type == self.cs.x86.X86_OP_REG else None
+        if not re.fullmatch(r"xmm[0-7]", n or ""):
+            raise Unsupported(f"{ins.mnemonic} operand {ins.op_str}")
+        return n
+
+    def xlanes(self, n):
+        """The lanes of xmm register n as this block finds it: the block's own value, else a
+        symbol for the value it holds on entry (no call yet in the block) or that the last call
+        left in it. Both are the same on the two sides: every block exit compares the registers
+        the block wrote, and two equal calls leave the same registers (as for eax/ecx/edx)."""
+        if not self.nxcall:
+            return tuple(mk("xin", (self.B, n, k)) for k in range(4))
+        # after a call with no write since: whatever the callee left (paired callees matched by
+        # name may leave different contents): not readable
+        raise Unsupported(f"{n} read after a call with no write since")
+
+    def xget(self, n):
+        return self.xmm[n] if n in self.xmm else self.xlanes(n)
+
+    def xsrc(self, ins, o, packed):
+        """The source operand's lanes: a register's four lanes, a 16-byte memory operand (which
+        faults unless 16-aligned, like movaps) as four 4-byte loads, or for a scalar op a 4-byte
+        load as lane 0 alone (the other lanes are never read)."""
+        X = self.cs.x86
+        if o.type == X.X86_OP_REG:
+            return self.xget(self.xname(ins, o))
+        if o.type != X.X86_OP_MEM:
+            raise Unsupported(f"{ins.mnemonic} operand {ins.op_str}")
+        a = self.addr(o)
+        if packed:
+            if o.size != 16:
+                raise Unsupported(f"{ins.mnemonic} memory operand size {o.size}")
+            self.align16(a)
+            return tuple(self.load(add(a, const(4 * k)), 4, "sld") for k in range(4))
+        if o.size != 4:
+            raise Unsupported(f"{ins.mnemonic} memory operand size {o.size}")
+        return (self.load(a, 4, "sld"),)
+
+    def sse(self, ins, ops):
+        """SSE single precision, lane-wise on the four 32-bit cells of each xmm register (see the
+        docstring). Returns False for an instruction that is not one of these."""
+        m = ins.mnemonic
+        X = self.cs.x86
+        mm = re.fullmatch(r"(add|mul|sub|div|min|max|sqrt|rcp|rsqrt)(ps|ss)", m)
+        if mm:
+            kind, form = mm.groups()
+            packed = form == "ps"
+            if len(ops) != 2:
+                raise Unsupported(f"{m} form")
+            dn = self.xname(ins, ops[0])
+            src = self.xsrc(ins, ops[1], packed)
+            if kind in ("sqrt", "rcp", "rsqrt"):
+                # unary: the destination's old value is not read; scalar keeps lanes 1-3
+                f = lambda x: mk("s" + kind, (), (x,))
+                if packed:
+                    self.xmm[dn] = tuple(f(x) for x in src)
+                else:
+                    self.xmm[dn] = (f(src[0]),) + tuple(self.xget(dn)[1:])
+                return True
+            d = self.xget(dn)
+            op = self.SSE_ARITH[kind]
+            if packed:
+                self.xmm[dn] = tuple(mk(op, (), (d[k], src[k])) for k in range(4))
+            else:
+                self.xmm[dn] = (mk(op, (), (d[0], src[0])),) + tuple(d[1:])
+            return True
+        if m in ("xorps", "andps", "orps", "andnps", "pxor", "pand", "por", "pandn"):
+            if len(ops) != 2:
+                raise Unsupported(f"{m} form")
+            dn = self.xname(ins, ops[0])
+            src = self.xsrc(ins, ops[1], True)
+            zero_idiom = (m in ("xorps", "pxor") and ops[1].type == X.X86_OP_REG
+                          and ins.reg_name(ops[1].reg) == dn)
+            d = src if zero_idiom else self.xget(dn)  # xor r, r never reads r's old value
+            base = {"xorps": "xor", "pxor": "xor", "andps": "and", "pand": "and", "orps": "or", "por": "or"}.get(m)
+            if base:
+                self.xmm[dn] = tuple(bitop(base, d[k], src[k]) for k in range(4))
+            else:  # andn: (~dest) & source
+                self.xmm[dn] = tuple(mk("andn", (), (d[k], src[k])) for k in range(4))
+            return True
+        mc = re.fullmatch(r"cmp(eq|lt|le|unord|neq|nlt|nle|ord)(ps|ss)", m)
+        if mc:
+            pred, form = mc.groups()
+            packed = form == "ps"
+            if len(ops) != 2:
+                raise Unsupported(f"{m} form")
+            dn = self.xname(ins, ops[0])
+            src = self.xsrc(ins, ops[1], packed)
+            d = self.xget(dn)
+            if packed:
+                self.xmm[dn] = tuple(mk("scmp", (pred,), (d[k], src[k])) for k in range(4))
+            else:
+                self.xmm[dn] = (mk("scmp", (pred,), (d[0], src[0])),) + tuple(d[1:])
+            return True
+        if m == "shufps":
+            if len(ops) != 3 or ops[2].type != X.X86_OP_IMM:
+                raise Unsupported("shufps form")
+            dn = self.xname(ins, ops[0])
+            src = self.xsrc(ins, ops[1], True)
+            d = self.xget(dn)
+            im = ops[2].imm & 0xFF
+            self.xmm[dn] = (d[im & 3], d[(im >> 2) & 3], src[(im >> 4) & 3], src[(im >> 6) & 3])
+            return True
+        if m in ("movhlps", "movlhps", "unpcklps", "unpckhps"):
+            if len(ops) != 2:
+                raise Unsupported(f"{m} form")
+            dn = self.xname(ins, ops[0])
+            if m in ("movhlps", "movlhps"):
+                src = self.xget(self.xname(ins, ops[1]))
+            else:
+                src = self.xsrc(ins, ops[1], True)
+            d = self.xget(dn)
+            self.xmm[dn] = {"movhlps": (src[2], src[3], d[2], d[3]),
+                            "movlhps": (d[0], d[1], src[0], src[1]),
+                            "unpcklps": (d[0], src[0], d[1], src[1]),
+                            "unpckhps": (d[2], src[2], d[3], src[3])}[m]
+            return True
+        if m == "movss":
+            if len(ops) != 2:
+                raise Unsupported("movss form")
+            d, s_ = ops
+            if d.type == X.X86_OP_MEM:
+                if d.size != 4:
+                    raise Unsupported("movss memory size")
+                self.store(self.addr(d), 4, self.xget(self.xname(ins, s_))[0])
+            elif s_.type == X.X86_OP_MEM:
+                if s_.size != 4:
+                    raise Unsupported("movss memory size")
+                self.xmm[self.xname(ins, d)] = (self.load(self.addr(s_), 4, "sld"), const(0), const(0), const(0))
+            else:  # register to register: lane 0 only, lanes 1-3 keep the destination's
+                dn = self.xname(ins, d)
+                self.xmm[dn] = (self.xget(self.xname(ins, s_))[0],) + tuple(self.xget(dn)[1:])
+            return True
+        if m == "cvtsi2ss":
+            dn = self.xname(ins, ops[0])
+            if ops[1].type == X.X86_OP_MEM and ops[1].size != 4:
+                raise Unsupported("cvtsi2ss memory size")
+            v = self.rd(ops[1], 4)
+            self.xmm[dn] = (mk("scvtsi", (), (v,)),) + tuple(self.xget(dn)[1:])
+            return True
+        if m in ("cvttss2si", "cvtss2si"):
+            src = self.xsrc(ins, ops[1], False)
+            self.wr(ops[0], mk("s" + m, (), (src[0],)))
+            return True
+        if m in ("comiss", "ucomiss"):
+            a = self.xget(self.xname(ins, ops[0]))
+            b = self.xsrc(ins, ops[1], False)
+            self.setflags("s" + m, 4, (a[0], b[0]))
+            return True
+        return False
 
     def rep(self, ins, ops, kind):
         r = self.regs
@@ -2675,9 +2957,28 @@ def arg_cell(a, escape=None, pre=False):
     return set(t) == {ESP0} and 4 <= sx(c, 32) < 0x10000
 
 
-def may_alias(a1, w1, a2, w2, escape):
+IMAGES = []  # the two exes' images (Ctx)
+_IN_IMAGE = {}
+
+
+def in_image(c, w):
+    """The constant address c (w bytes) lies in a section of either exe: never a stack cell."""
+    k = (c, w)
+    r = _IN_IMAGE.get(k)
+    if r is None:
+        r = _IN_IMAGE[k] = any(img.section(c) is not None and img.section((c + w - 1) & M) is not None for img in IMAGES)
+    return r
+
+
+def is_fs(a):
+    return FSB in decomp(a)[0]
+
+
+def may_alias(a1, w1, a2, w2, escape, imgrule=False):
     t1, c1 = decomp(a1)
     t2, c2 = decomp(a2)
+    if (FSB in t1) != (FSB in t2):
+        return False  # fs: memory never aliases ordinary memory or the stack, escaped or not
     if t1 == t2:
         d = sx(c2 - c1, 32)
         return -w2 < d < w1
@@ -2691,6 +2992,11 @@ def may_alias(a1, w1, a2, w2, escape):
             return False
         return True
     if f1 != f2:
+        # a constant address inside either exe's image (.data/.bss/.rdata) is not on the stack, even
+        # when a frame address has escaped (SEH frames escape through `mov fs:[0], esp`)
+        tc, cc, wc = (t2, c2, w2) if f1 else (t1, c1, w1)
+        if imgrule and not tc and in_image(cc, wc):
+            return False
         if escape:
             return True
         t, c = (t1, c1) if f1 else (t2, c2)
@@ -2710,6 +3016,9 @@ class Prover:
         self.gamma = {}  # our address-like constant -> orig one
         self.memo = {}
         self.escape = orig.escape or ours.escape
+        # the constant-address rule of may_alias: only for functions with an fs: operand (an SEH
+        # frame escapes from the prologue on); it is not applied elsewhere so that no earlier verdict moves
+        self.imgrule = IMGRULE[0] or any(i.op_str.find("fs:") >= 0 for f in (orig, ours) for i in f.insns)
         ESCAPE_ARGS[0] = orig.escape_args or ours.escape_args
         self.note = []
         self.strings = 0
@@ -2911,7 +3220,8 @@ class Prover:
                 return False
             if so[0] == ".text" and sr[0] == ".text":
                 # a function pointer: a matched pair of functions, or functions with the same code
-                if not (self.callees.same_target(vo, vr) or self.callees.equal(vo, vr)):
+                if not (self.callees.same_target(vo, vr) or self.callees.equal(vo, vr)
+                        or self.eh_handler(vo, vr)):
                     return False
                 if vr in self.gamma or vo in self.gamma.values():
                     return False
@@ -2937,6 +3247,58 @@ class Prover:
                 self.memo.clear()
                 return True
         return False
+
+    def eh_handler(self, vo, vr):
+        """Two C++ exception handler stubs of an SEH frame (the address a prologue pushes before
+        `mov fs:[0], esp`): `mov eax, FuncInfo ; jmp __CxxFrameHandler` on both sides, the same
+        handler routine, and FuncInfo structures (VC7.1: magic, maxState, unwind map, try
+        blocks, IP map) that agree: same magic and state count, no try blocks, no IP map, and
+        per state the same previous state and an unwind action that is either absent on both
+        sides or a funclet pair proved equivalent here (a nested proof of the two funclets as
+        functions: ebp is their input, the parent's frame)."""
+        key = (vo, vr)
+        cache = self.__dict__.setdefault("eh_cache", {})
+        if key not in cache:
+            saved = ESCAPE_ARGS[0]
+            try:
+                cache[key] = self._eh_handler(vo, vr)
+            except Exception:
+                cache[key] = False
+            finally:
+                ESCAPE_ARGS[0] = saved
+        return cache[key]
+
+    def _eh_handler(self, vo, vr):
+        import struct
+        info = []
+        for img, v in ((self.o.image, vo), (self.s.image, vr)):
+            b = bytes(img.read(v, 10))
+            if b[0] != 0xB8 or b[5] != 0xE9:
+                return False
+            fi = struct.unpack("<I", b[1:5])[0]
+            jt = (v + 10 + struct.unpack("<i", b[6:10])[0]) & M
+            hdr = struct.unpack("<7I", bytes(img.read(fi, 28)))
+            info.append((fi, jt, hdr))
+        (fo_, jo, ho), (fr_, jr, hr) = info
+        no, ns = lib_names()
+        if not (no.get(jo) == ns.get(jr) == "___CxxFrameHandler"):
+            return False
+        if ho[0] != 0x19930520 or hr[0] != ho[0] or ho[1] != hr[1] or ho[1] > 64:
+            return False
+        if ho[3] or hr[3] or ho[5] or hr[5]:  # try blocks, IP-to-state map: not modelled
+            return False
+        n = ho[1]
+        um_o = struct.unpack("<%dI" % (2 * n), bytes(self.o.image.read(ho[2], 8 * n))) if n else ()
+        um_r = struct.unpack("<%dI" % (2 * n), bytes(self.s.image.read(hr[2], 8 * n))) if n else ()
+        for k in range(n):
+            to, ao, tr, ar = um_o[2 * k], um_o[2 * k + 1], um_r[2 * k], um_r[2 * k + 1]
+            if to != tr or bool(ao) != bool(ar):
+                return False
+            if ao:
+                fo = Func(self.o.image, ao, 0x80, "eh-orig")
+                fr = Func(self.s.image, ar, 0x80, "eh-ours")
+                Prover(fo, fr, self.callees, ao, ar).prove()
+        return True
 
     def same_string(self, vo, vr):
         """Rule S (not in offsetmatch): both addresses in .rdata, holding the same non-empty
@@ -2977,7 +3339,7 @@ class Prover:
         deps = [[] for _ in range(n)]
         for j in range(n):
             for i in range(j):
-                if conflict(effs[i], effs[j], self.escape):
+                if conflict(effs[i], effs[j], self.escape, self.imgrule):
                     deps[j].append(i)
         done, order = set(), []
         while len(order) < n:
@@ -3126,6 +3488,13 @@ class Prover:
         self.stats["insns"] += len(o.blocks[b])
         self.cmp_effects(ro.effects, rs.effects, ro.callinfo, rs.callinfo)
         self.cmp_al16(ro.al16, rs.al16)
+        # EH handler stubs used as constants: every pair, equal values or not, must pass the FuncInfo
+        # comparison (an equal value on both sides names a different stub in each exe)
+        if len(ro.eh) != len(rs.eh):
+            raise Unproven("EH handler constants: a different number on the two sides")
+        for vo, vr in zip(ro.eh, rs.eh):
+            if not self.eh_handler(vo, vr):
+                raise Unproven(f"EH handler {vo:#x} / {vr:#x}: the FuncInfo, unwind map or funclets differ")
         if not self.unify(ro.xmm, rs.xmm):
             raise Unproven(f"xmm registers at the block's exit: {describe(ro.xmm)}  /  {describe(rs.xmm)}")
         kind = o.kind[b]
@@ -3483,7 +3852,7 @@ class Prover:
         # gamma and sigma must stay injective as learned (checked on insertion)
 
 
-def conflict(a, b, escape):
+def conflict(a, b, escape, imgrule=False):
     """True when effects a (earlier) and b may not be exchanged."""
     oa, pa, ka = INFO[a]
     ob, pb, kb = INFO[b]
@@ -3492,7 +3861,7 @@ def conflict(a, b, escape):
             if INFO[x][0] == "st" and arg_cell(INFO[x][2][0], escape):
                 return False
         return True
-    return may_alias(ka[0], pa[0], kb[0], pb[0], escape)
+    return may_alias(ka[0], pa[0], kb[0], pb[0], escape, imgrule)
 
 
 def rebuild(op, params, kids):
@@ -3552,6 +3921,7 @@ class Ctx:
         self.report = {e["address"]: e for e in json.load(open(ROOT / "build" / "report.json"))["data"]}
         entries = list(self.report.values())
         self.orig_img, self.ours_img = om.Image(om.ORIG), om.Image(om.RECOMP)
+        IMAGES[:] = [self.orig_img, self.ours_img]
         gvars = om.variables()
         ext = om.extents(gvars)
         folded = om.folded_functions(self.orig_img, self.ours_img)
@@ -3596,18 +3966,28 @@ def check(ctx, addr, verbose=False, patch=None):
     one mode at a time) or when the mode is already the 64-byte one."""
     global _INPUTS
     ok, info = _check_once(ctx, addr, verbose, patch)
-    if ok or patch or not ARGWIN[0]:
+    if ok:
         return ok, info
-    saved = _INPUTS
-    _INPUTS = _INPUTS_WIDE
-    ARGWIN[0] = False
+    if not patch and ARGWIN[0]:
+        saved = _INPUTS
+        _INPUTS = _INPUTS_WIDE
+        ARGWIN[0] = False
+        try:
+            ok2, info2 = _check_once(ctx, addr, verbose, patch)
+        finally:
+            ARGWIN[0] = True
+            _INPUTS = saved
+        if ok2:
+            return True, info2 + " (with the 64-byte argument windows)"
+    # third attempt (2026-12-05): the constant-address rule of may_alias for any function. A sound
+    # proof on its own; kept as a fallback because applied everywhere it lost the exact DrawLine_Now.
+    IMGRULE[0] = True
     try:
-        ok2, info2 = _check_once(ctx, addr, verbose, patch)
+        ok3, info3 = _check_once(ctx, addr, verbose, patch)
     finally:
-        ARGWIN[0] = True
-        _INPUTS = saved
-    if ok2:
-        return True, info2 + " (with the 64-byte argument windows)"
+        IMGRULE[0] = False
+    if ok3:
+        return True, info3 + " (with the constant-address aliasing rule)"
     return ok, info
 
 
@@ -4908,6 +5288,448 @@ def selftest_jtab(ctx, count, rng, exact, stats, odd):
     return f"{done['direct']} direct + {done['two-level']} two-level"
 
 
+# ---------------------------------------------------------------- --selftest-sse / --selftest-fs
+def uses_operand(ctx, addr, needle):
+    """The original function at addr has an instruction whose operands contain needle ("xmm", "fs:")."""
+    import capstone
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    sz = ctx.sizes.get(addr, 0)
+    return bool(sz) and any(needle in i.op_str for i in md.disasm(bytes(ctx.orig_img.read(addr, sz)), addr))
+
+
+def proven_bases(ctx, needle, count, rng):
+    """Up to `count` functions of the report whose original uses `needle` and that PROVE (the
+    mutants of their code must not): the exact ones and the non-exact proven ones."""
+    cands = [int(k, 16) for k, e in ctx.report.items()
+             if e.get("recomp") and not e.get("stub") and 20 <= ctx.sizes.get(int(k, 16), 0) <= 2500
+             and uses_operand(ctx, int(k, 16), needle)]
+    rng.shuffle(cands)
+    out = []
+    for a in cands:
+        if len(out) >= count:
+            break
+        if check(ctx, a)[0]:
+            out.append(a)
+    return out
+
+
+def item_kind(it):
+    return None if isinstance(it, bytes) else it.mnemonic
+
+
+def edit_check(ctx, keep, addr, edit):
+    """Our function with its instruction list edited (edit(items) -> items), re-linked in place:
+    True when the result is PROVEN against the original."""
+    ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+    size = ctx.our_size(ra)
+    f = Func(ctx.ours_img, ra, size, "ours", jtab=True)
+    if f.jt:
+        return None
+    items = edit(list(f.insns))
+    if items is None:
+        return None
+    code = relink(items, ra)
+    img = Spliced(ctx.ours_img, ra, code)
+    keep.append(img)
+    SIZE_OF[id(img)] = ctx.our_size
+    _INPUTS.clear()
+    _ARGBYTES.clear()
+    try:
+        o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], size) + 0x20, "orig", jtab=True)
+        prove_pair(ctx, o, Func(img, ra, len(code), "ours", jtab=True), addr, ra)
+        return True
+    except Exception:
+        return False
+
+
+def xb(op, d, s=None, pfx=b"", imm=None, mem=None):
+    """One SSE instruction: reg,reg (modrm 0xC0) or reg,[mem=(base, disp8)] (base 1 ecx, 2 edx)."""
+    if mem is not None:
+        b = pfx + bytes([0x0F, op, 0x40 | (d << 3) | mem[0], mem[1]])
+    else:
+        b = pfx + bytes([0x0F, op, 0xC0 | (d << 3) | s])
+    return b + (bytes([imm]) if imm is not None else b"")
+
+
+def xst(op, s, mem, pfx=b""):
+    return pfx + bytes([0x0F, op, 0x40 | (s << 3) | mem[0], mem[1]])
+
+
+F3 = b"\xF3"
+L0, L1 = xb(0x28, 0, mem=(1, 0x20)), xb(0x28, 1, mem=(1, 0x30))
+ST0, ST1 = xst(0x29, 0, (2, 0x40)), xst(0x29, 1, (2, 0x50))
+SSE_SYN = [
+    # (class, expected PROVEN, original's instructions, ours)
+    ("control: mulps", True, [L0, L1, xb(0x59, 0, 1), ST0], [L0, L1, xb(0x59, 0, 1), ST0]),
+    ("control: loads exchanged", True, [L0, L1, xb(0x58, 0, 1), ST0], [L1, L0, xb(0x58, 0, 1), ST0]),
+    ("addps operands exchanged (NaN: the first operand's payload wins)", False, [L0, L1, xb(0x58, 0, 1), ST0],
+     [L1, xb(0x28, 0, 1), xb(0x58, 0, mem=(1, 0x20)), ST0]),
+    ("mulps operands exchanged (NaN: the first operand's payload wins)", False, [L0, L1, xb(0x59, 0, 1), ST0],
+     [L1, xb(0x28, 0, 1), xb(0x59, 0, mem=(1, 0x20)), ST0]),
+    ("control: scalar chain", True,
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xb(0x59, 0, mem=(1, 0x24), pfx=F3), xb(0x51, 0, 0, pfx=F3), xst(0x11, 0, (2, 0x40), F3)],
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xb(0x59, 0, mem=(1, 0x24), pfx=F3), xb(0x51, 0, 0, pfx=F3), xst(0x11, 0, (2, 0x40), F3)]),
+    ("control: the Magnitude idiom", True,
+     [L0, xb(0x59, 0, 0), xb(0x28, 1, 0), xb(0xC6, 1, 1, imm=0x55), xb(0x58, 0, 1, pfx=F3), xb(0x12, 1, 0),
+      xb(0x58, 0, 1, pfx=F3), xb(0x51, 0, 0, pfx=F3), xst(0x11, 0, (2, 0x40), F3)],
+     [L0, xb(0x59, 0, 0), xb(0x28, 1, 0), xb(0xC6, 1, 1, imm=0x55), xb(0x58, 0, 1, pfx=F3), xb(0x12, 1, 0),
+      xb(0x58, 0, 1, pfx=F3), xb(0x51, 0, 0, pfx=F3), xst(0x11, 0, (2, 0x40), F3)]),
+    ("control: xorps zeroes", True, [xb(0x57, 0, 0), ST0], [xb(0x57, 0, 0), ST0]),
+    ("control: xorps zero = a second xorps", True, [xb(0x57, 0, 0), ST0], [xb(0x57, 0, 0), xb(0x57, 0, 0), ST0]),
+    ("mulps for addps", False, [L0, L1, xb(0x58, 0, 1), ST0], [L0, L1, xb(0x59, 0, 1), ST0]),
+    ("subps for addps", False, [L0, L1, xb(0x58, 0, 1), ST0], [L0, L1, xb(0x5C, 0, 1), ST0]),
+    ("subps operands exchanged", False, [L0, L1, xb(0x5C, 0, 1), ST0],
+     [L1, xb(0x28, 0, 1), xb(0x5C, 0, mem=(1, 0x20)), ST0]),
+    ("divps operands exchanged", False, [L0, L1, xb(0x5E, 0, 1), ST0],
+     [L1, xb(0x28, 0, 1), xb(0x5E, 0, mem=(1, 0x20)), ST0]),
+    ("minps operands exchanged", False, [L0, L1, xb(0x5D, 0, 1), ST0],
+     [L1, xb(0x28, 0, 1), xb(0x5D, 0, mem=(1, 0x20)), ST0]),
+    ("mulss for mulps (lanes 1-3 kept)", False, [L0, L1, xb(0x59, 0, 1), ST0], [L0, L1, xb(0x59, 0, 1, pfx=F3), ST0]),
+    ("addss for addps", False, [L0, L1, xb(0x58, 0, 1), ST0], [L0, L1, xb(0x58, 0, 1, pfx=F3), ST0]),
+    ("sqrtps for sqrtss", False, [L0, xb(0x51, 0, 0, pfx=F3), ST0], [L0, xb(0x51, 0, 0), ST0]),
+    ("rsqrtss for sqrtss", False, [L0, xb(0x51, 0, 0, pfx=F3), ST0], [L0, xb(0x52, 0, 0, pfx=F3), ST0]),
+    ("shufps immediate 0x55 -> 0x56", False,
+     [L0, xb(0xC6, 0, 0, imm=0x55), ST0], [L0, xb(0xC6, 0, 0, imm=0x56), ST0]),
+    ("shufps immediate 0x55 -> 0x95", False,
+     [L0, xb(0xC6, 0, 0, imm=0x55), ST0], [L0, xb(0xC6, 0, 0, imm=0x95), ST0]),
+    ("shufps from the other register", False,
+     [L0, L1, xb(0xC6, 0, 1, imm=0x44), ST0], [L0, L1, xb(0xC6, 1, 0, imm=0x44), ST0]),
+    ("movhlps for movlhps", False, [L0, L1, xb(0x12, 0, 1), ST0], [L0, L1, xb(0x16, 0, 1), ST0]),
+    ("unpckhps for unpcklps", False, [L0, L1, xb(0x14, 0, 1), ST0], [L0, L1, xb(0x15, 0, 1), ST0]),
+    ("andnps for andps", False, [L0, L1, xb(0x54, 0, 1), ST0], [L0, L1, xb(0x55, 0, 1), ST0]),
+    ("orps for xorps", False, [L0, L1, xb(0x57, 0, 1), ST0], [L0, L1, xb(0x56, 0, 1), ST0]),
+    ("cmpltps for cmpnleps", False, [L0, L1, xb(0xC2, 0, 1, imm=1), ST0], [L0, L1, xb(0xC2, 0, 1, imm=6), ST0]),
+    ("cmpltps operands exchanged", False, [L0, L1, xb(0xC2, 0, 1, imm=1), ST0],
+     [L1, xb(0x28, 0, 1), xb(0xC2, 0, mem=(1, 0x20), imm=1), ST0]),
+    ("load displacement +4", False, [L0, ST0], [xb(0x28, 0, mem=(1, 0x24)), ST0]),
+    ("scalar load displacement +4", False,
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xst(0x11, 0, (2, 0x40), F3)],
+     [xb(0x10, 0, mem=(1, 0x24), pfx=F3), xst(0x11, 0, (2, 0x40), F3)]),
+    ("scalar store displacement +4", False,
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xst(0x11, 0, (2, 0x40), F3)],
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xst(0x11, 0, (2, 0x44), F3)]),
+    ("another xmm register", False, [L0, L1, xb(0x59, 0, 1), ST0], [L0, L1, xb(0x59, 0, 1), ST1]),
+    ("movss load for movaps load (lanes 1-3 zeroed)", False, [L0, ST0],
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), ST0]),
+    ("x87 for scalar SSE (rounding differs)", False,
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xb(0x59, 0, mem=(1, 0x24), pfx=F3), xst(0x11, 0, (2, 0x40), F3)],
+     [b"\xD9\x41\x20", b"\xD8\x49\x24", b"\xD9\x5A\x40"]),
+    ("x87 for scalar SSE, plain copy", False,
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xst(0x11, 0, (2, 0x40), F3)], [b"\xD9\x41\x20", b"\xD9\x5A\x40"]),
+    ("a store moved across the aliasing store", False,
+     [L0, ST0, b"\x89\x42\x48"], [L0, b"\x89\x42\x48", ST0]),
+    ("one lane stored instead of the register", False,
+     [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xst(0x11, 0, (2, 0x40), F3)], [L0, ST0]),
+]
+
+
+SSE_OPSWAP = {0x58: 0x5C, 0x5C: 0x58, 0x59: 0x5E, 0x5E: 0x59, 0x5D: 0x5F, 0x5F: 0x5D, 0x51: 0x52, 0x52: 0x51,
+              0x54: 0x56, 0x56: 0x54, 0x55: 0x54, 0x57: 0x54, 0x12: 0x16, 0x16: 0x12, 0x14: 0x15, 0x15: 0x14,
+              0x28: 0x10, 0x10: 0x28, 0x29: 0x11, 0x11: 0x29}
+
+
+def sse_mutants(f):
+    """(instruction, {offset: byte}, class) for every xmm instruction of f: the register fields,
+    the opcode (to its neighbour: add/sub, mul/div, min/max, and/or, movhlps/movlhps, unpck, movaps/
+    movups), the shufps/cmpps immediate, a displacement. Every one must change the function."""
+    aligned_ops = collections.Counter(i.op_str.split(",")[-1].strip() if "[" in i.op_str.split(",")[-1] else i.op_str.split(",")[0].strip()
+                                      for i in f.insns if i.mnemonic == "movaps" and "[" in i.op_str)
+    for pos, ins in enumerate(f.insns):
+        if "xmm" not in ins.op_str:
+            continue
+        raw = bytes(ins.bytes)
+        mo = ins.modrm_offset
+        if not mo:
+            continue
+        mem_op = ins.op_str.split(",")[0] if "[" in ins.op_str.split(",")[0] else ins.op_str.split(",")[-1]
+        # another movaps of the same memory operand carries the fault condition, and in an aligned
+        # frame (`and esp, -16`) a stack operand is certainly aligned: movaps -> movups is equivalent
+        dup_aligned = ins.mnemonic == "movaps" and "[" in ins.op_str and aligned_ops[mem_op.strip()] > 1
+        # a destination register copied over completely a few instructions later: a lane changed
+        # now never reaches an effect (those mutants are equivalent)
+        later = f.insns[pos + 1:pos + 40]
+        dn = ins.op_str.split(",")[0]
+        overwritten = any(i.mnemonic == "movaps" and i.op_str.startswith(dn + ",") for i in later)
+        yield ins, {mo: raw[mo] ^ 0x08}, "xmm reg field"
+        if raw[mo] >> 6 == 3:
+            # (not `shufps xmm1, xmm1` -> `xmm1, xmm0` after `movaps xmm1, xmm0`: the same value)
+            if not (ins.mnemonic == "shufps" and ins.operands[0].reg == ins.operands[1].reg):
+                yield ins, {mo: raw[mo] ^ 0x01}, "xmm rm field"
+        else:
+            yield ins, {mo: raw[mo] ^ 0x01}, "memory base register"
+        op = raw[mo - 1]
+        if op in SSE_OPSWAP and mo >= 2 and raw[mo - 2] == 0x0F and not (op in (0x28, 0x10, 0x29, 0x11) and raw[mo] >> 6 == 3) \
+                and not ((dup_aligned or f.align) and op in (0x28, 0x29)):
+            yield ins, {mo - 1: SSE_OPSWAP[op]}, "opcode " + ins.mnemonic
+        if ins.disp_offset and ins.disp_size:
+            yield ins, {ins.disp_offset: raw[ins.disp_offset] ^ 4}, "displacement"
+        if (ins.mnemonic == "shufps" or ins.mnemonic.startswith("cmp")) and not overwritten:
+            yield ins, {len(raw) - 1: raw[-1] ^ 0x01}, "immediate +-1"
+            yield ins, {len(raw) - 1: raw[-1] ^ 0x40}, "immediate 0x40"
+        if raw[0] == 0xF3 and len(raw) > 2:  # scalar -> packed: drop the prefix by turning it into another prefix
+            yield ins, {0: 0x66}, "scalar prefix -> 66"
+
+
+def selftest_sse(ctx, count, per, seed):
+    """Mutation tests for the SSE model. (1) Synthetic: instruction sequences inserted at the entry
+    of `count` exact functions, on both sides, ours altered (SSE_SYN: controls must be PROVEN,
+    every mutant UNPROVEN), and a call between the write and the read of an xmm register.
+    (2) Real code: every xmm instruction of the functions that use SSE and prove (the exact ones and
+    the proven non-exact ones; up to `count`) mutated one byte at a time on our side: all UNPROVEN.
+    Every result that is not the expected one is printed (CHECK)."""
+    import random
+    rng = random.Random(seed)
+    exact = [int(k, 16) for k, e in ctx.report.items()
+             if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub") and 60 <= ctx.sizes.get(int(k, 16), 0) <= 1500]
+    rng.shuffle(exact)
+    stats, odd, keep = collections.Counter(), [], []
+    done = 0
+    for addr in exact:
+        if done >= count:
+            break
+        if not check_index(ctx, addr)[0] or not splice_index(ctx, keep, addr):
+            continue
+        done += 1
+        for name, expect, co, cs_ in SSE_SYN:
+            ok = splice_check(ctx, keep, addr, [(0, x) for x in co], [(0, x) for x in cs_])
+            stats[("syn", name, "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok != expect:
+                odd.append(("syn", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+        kc = next((k for k, i in enumerate(f.insns) if i.mnemonic == "call"), None)
+        if kc is not None and kc in f.blocks[0] and not any(i.mnemonic.startswith("j") for i in f.insns[:kc]):
+            for name, expect, io, is_ in (
+                    ("control: write before the call, read before it", True, [(0, L0), (kc, ST0)], [(0, L0), (kc, ST0)]),
+                    ("an xmm register read after the call (the callee clobbers it)", False,
+                     [(0, L0), (kc, ST0)], [(0, L0), (kc + 1, ST0)]),
+                    ("the write moved after the call", False, [(0, L0), (kc, ST0)], [(kc + 1, L0), (kc + 1, ST0)]),
+                    ("the write moved before the call (a callee argument)", False,
+                     [(kc + 1, L0), (kc + 1, ST0)], [(0, L0), (kc + 1, ST0)])):
+                ok = splice_check(ctx, keep, addr, io, is_)
+                stats[("call", name, "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok != expect:
+                    odd.append(("call", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+    print(f"{done} exact functions with SSE sequences inserted")
+    bases = proven_bases(ctx, "xmm", count, rng)
+    for addr in bases:
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+        muts = list(sse_mutants(f))
+        rng.shuffle(muts)
+        for ins, patch, kind in muts[:per]:
+            ok, why = check(ctx, addr, patch={ins.address + o: v for o, v in patch.items()})
+            stats[("real", kind.split(" ")[0] + " " + kind.split(" ")[1] if kind.startswith("xmm") else kind.split(" ")[0], "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok:
+                odd.append(("real", kind, f"{addr:#x}", f"{ins.address:#x} {ins.mnemonic} {ins.op_str}"))
+    print(f"{len(bases)} functions that use SSE and prove, mutated: " + " ".join(f"{a:#x}" for a in bases))
+    for k in sorted(stats):
+        print(f"  {k[0]:5s} {k[1]:62s} {k[2]:9s} {stats[k]}")
+    for x in odd:
+        print("  CHECK", x)
+
+
+def eh_funclets(img, stub):
+    """(FuncInfo address, jump target, header, [(toState, action)]) of a C++ EH handler stub
+    (`mov eax, FuncInfo ; jmp __CxxFrameHandler`), or None."""
+    import struct
+    b = bytes(img.read(stub, 10))
+    if b[0] != 0xB8 or b[5] != 0xE9:
+        return None
+    fi = struct.unpack("<I", b[1:5])[0]
+    jt = (stub + 10 + struct.unpack("<i", b[6:10])[0]) & M
+    hdr = struct.unpack("<7I", bytes(img.read(fi, 28)))
+    n = hdr[1]
+    um = struct.unpack("<%dI" % (2 * n), bytes(img.read(hdr[2], 8 * n))) if 0 < n <= 64 else ()
+    return fi, jt, hdr, [(um[2 * k], um[2 * k + 1]) for k in range(n)]
+
+
+FS_S1 = b"\x64\xC7\x05\x00\x00\x00\x00\x01\x00\x00\x00"  # mov dword ptr fs:[0], 1
+FS_S2 = b"\x64\xC7\x05\x00\x00\x00\x00\x02\x00\x00\x00"  # mov dword ptr fs:[0], 2
+FS_S4 = b"\x64\xC7\x05\x04\x00\x00\x00\x01\x00\x00\x00"  # mov dword ptr fs:[4], 1
+FS_LD = b"\x64\x8B\x15\x00\x00\x00\x00"  # mov edx, dword ptr fs:[0]
+FS_LD4 = b"\x64\x8B\x15\x04\x00\x00\x00"  # mov edx, dword ptr fs:[4]
+USE_EDX = b"\x89\x51\x10"  # mov dword ptr [ecx + 0x10], edx (a use of the loaded value)
+FS_ST = b"\x64\x89\x15\x00\x00\x00\x00"  # mov dword ptr fs:[0], edx
+ORD_ST = b"\x89\x59\x08"  # mov dword ptr [ecx + 8], ebx
+FS_SYN = [
+    # (class, expected PROVEN, original's instructions, ours)
+    ("control: two fs stores", True, [FS_S1, FS_S2], [FS_S1, FS_S2]),
+    ("control: an fs load and a store", True, [FS_LD, FS_S1], [FS_LD, FS_S1]),
+    ("control: an fs load exchanged with an ordinary store", True, [FS_LD, USE_EDX, ORD_ST], [ORD_ST, FS_LD, USE_EDX]),
+    ("control: the SEH chain copy (load, store back)", True, [FS_LD, FS_ST], [FS_LD, FS_ST]),
+    ("fs stores exchanged", False, [FS_S1, FS_S2], [FS_S2, FS_S1]),
+    ("an fs load moved after an fs store", False, [FS_LD, USE_EDX, FS_S1], [FS_S1, FS_LD, USE_EDX]),
+    ("an fs store moved after an fs load", False, [FS_S1, FS_LD, USE_EDX], [FS_LD, USE_EDX, FS_S1]),
+    ("fs:[4] load (not modelled) across an fs:[0] store", False,
+     [FS_LD4, USE_EDX, FS_S1], [FS_S1, FS_LD4, USE_EDX]),
+    ("fs:[4] for fs:[0] in a store (only fs:[0] is modelled)", False, [FS_S1], [FS_S4]),
+    ("fs:[4] for fs:[0] in a load", False, [FS_LD, FS_ST], [FS_LD4, FS_ST]),
+    ("an fs store dropped", False, [FS_S1, FS_S2], [FS_S2]),
+    ("an fs store doubled", False, [FS_S1], [FS_S1, FS_S1]),
+    ("an fs load read as ordinary memory", False, [FS_LD, FS_ST], [b"\x8B\x15\x00\x00\x00\x00", FS_ST]),
+    ("an fs store written as ordinary memory", False, [FS_S1], [b"\xC7\x05\x00\x00\x00\x00\x01\x00\x00\x00"]),
+    ("gs for fs", False, [FS_S1], [b"\x65" + FS_S1[1:]]),
+    ("control: an fs store exchanged with an ordinary store (separate spaces)", True, [FS_S1, ORD_ST], [ORD_ST, FS_S1]),
+]
+
+
+def selftest_fs(ctx, count, per, seed):
+    """Mutation tests for fs: operands and the EH handler pairs, on `count` functions that use
+    fs: and prove (exact or not). On our side: an fs offset changed; a different segment
+    (gs, ds); the register of an fs store changed; an fs store or load dropped (nops); an fs store
+    moved across the call next to it, or across a neighbouring store (re-linked); and in the
+    EH data: a funclet instruction changed, a FuncInfo field (maxState, a toState, an action
+    cleared), the stub's jump target. All must be UNPROVEN."""
+    import random
+    rng = random.Random(seed)
+    stats, odd, keep = collections.Counter(), [], []
+    exact = [int(k, 16) for k, e in ctx.report.items()
+             if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub") and 60 <= ctx.sizes.get(int(k, 16), 0) <= 1500]
+    rng.shuffle(exact)
+    sdone = 0
+    for addr in exact:
+        if sdone >= count:
+            break
+        if not check_index(ctx, addr)[0] or not splice_index(ctx, keep, addr):
+            continue
+        sdone += 1
+        for name, expect, co, cs_ in FS_SYN:
+            ok = splice_check(ctx, keep, addr, [(0, x) for x in co], [(0, x) for x in cs_])
+            stats[("syn: " + name, "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok != expect:
+                odd.append(("syn", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+        kc = next((k for k, i in enumerate(f.insns) if i.mnemonic == "call"), None)
+        if kc is not None and kc in f.blocks[0] and not any(i.mnemonic.startswith("j") for i in f.insns[:kc]):
+            for name, expect, io, is_ in (
+                    ("control: an fs store before the call", True, [(kc, FS_S1)], [(kc, FS_S1)]),
+                    ("an fs store moved after a call", False, [(kc, FS_S1)], [(kc + 1, FS_S1)]),
+                    ("an fs store moved before a call", False, [(kc + 1, FS_S1)], [(kc, FS_S1)]),
+                    ("an fs load moved after a call", False, [(kc, FS_LD), (kc, USE_EDX)], [(kc + 1, FS_LD), (kc + 1, USE_EDX)]),
+                    ("an fs store dropped before a call", False, [(kc, FS_S1)], []),
+                    ("control: an fs load kept before the call", True, [(kc, FS_LD), (kc, USE_EDX)], [(kc, FS_LD), (kc, USE_EDX)])):
+                ok = splice_check(ctx, keep, addr, io, is_)
+                stats[("syn: " + name, "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok != expect:
+                    odd.append(("call", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+    print(f"{sdone} exact functions with fs: sequences inserted")
+    bases = proven_bases(ctx, "fs:", count, rng)
+    for addr in bases:
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+        fsi = [k for k, i in enumerate(f.insns) if "fs:" in i.op_str]
+        muts = []  # (class, patch dict)
+        for k in fsi:
+            ins = f.insns[k]
+            raw = bytes(ins.bytes)
+            muts.append(("fs offset", {ins.address + len(raw) - 4: raw[-4] ^ 4}))
+            for pfx, nm in ((0x65, "gs"), (0x3E, "ds")):
+                muts.append((f"segment {nm}", {ins.address: pfx}))
+            if ins.operands[0].type == 3:  # a store: its source register / dropped
+                if len(raw) >= 7 and raw[1] == 0x89:
+                    muts.append(("fs store: source register", {ins.address + 2: raw[2] ^ 0x08}))
+                muts.append(("fs store dropped", {ins.address + o: 0x90 for o in range(len(raw))}))
+            else:
+                muts.append(("fs load dropped", {ins.address + o: 0x90 for o in range(len(raw))}))
+        # EH data: the handler stubs ours pushes
+        for ins in f.insns:
+            if ins.mnemonic == "push" and ins.operands[0].type == 2:
+                v = ins.operands[0].imm & M
+                sec = ctx.ours_img.section(v)
+                if sec is None or sec[0] != ".text":
+                    continue
+                try:
+                    info = eh_funclets(ctx.ours_img, v)
+                except Exception:
+                    info = None
+                if info is None:
+                    continue
+                fi, jt, hdr, um = info
+                muts.append(("EH stub jump target", {v + 6: bytes(ctx.ours_img.read(v + 6, 1))[0] ^ 4}))
+                muts.append(("EH maxState", {fi + 4: (hdr[1] + 1) & 0xFF}))
+                muts.append(("EH tryblocks", {fi + 12: 1}))
+                for k, (to, act) in enumerate(um):
+                    um_addr = hdr[2] + 8 * k
+                    muts.append(("EH toState", {um_addr: bytes(ctx.ours_img.read(um_addr, 1))[0] ^ 1}))
+                    if act:
+                        muts.append(("EH action cleared", {um_addr + 4: 0, um_addr + 5: 0, um_addr + 6: 0, um_addr + 7: 0}))
+                        fl = Func(ctx.ours_img, act, 0x80, "funclet")
+                        for ii in fl.insns:
+                            r2 = bytes(ii.bytes)
+                            if ii.disp_offset and ii.disp_size:
+                                muts.append(("EH funclet displacement", {ii.address + ii.disp_offset: r2[ii.disp_offset] ^ 4}))
+                            if ii.imm_offset and ii.imm_size and ii.mnemonic != "call" and not ii.mnemonic.startswith("j"):
+                                muts.append(("EH funclet immediate", {ii.address + ii.imm_offset: r2[ii.imm_offset] ^ 4}))
+                            if ii.mnemonic == "call":
+                                muts.append(("EH funclet callee", {ii.address + 1: r2[1] ^ 0x10}))
+        rng.shuffle(muts)
+        seen = collections.Counter()
+        picked = []
+        for kind, patch in muts:  # at most `per` of each class per function
+            if seen[kind] < max(1, per // 3):
+                seen[kind] += 1
+                picked.append((kind, patch))
+        for kind, patch in picked:
+            ok, why = check(ctx, addr, patch=patch)
+            stats[(kind, "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok:
+                odd.append((kind, f"{addr:#x}", sorted(f"{a:#x}" for a in patch)[:1], why[:80]))
+        # moves: an fs store across the nearest call in its block (re-linked), and across the
+        # call or the store next to it
+        for k in fsi:
+            ins = f.insns[k]
+            if ins.operands[0].type != 3 or f.jt:
+                continue
+            blk = next(b for b in f.blocks if k in b)
+            for target, name in ((max([c for c in blk if c < k and f.insns[c].mnemonic == "call"] or [None], key=lambda x: -1 if x is None else x), "before"),
+                                 (min([c for c in blk if c > k and f.insns[c].mnemonic == "call"] or [None], key=lambda x: 10**9 if x is None else x), "after")):
+                if target is None:
+                    continue
+
+                def edit(items, k=k, c=target, name=name):
+                    it = items.pop(k)
+                    items.insert(c if name == "before" else c, it)  # before: just ahead of the call; after: just behind it
+                    return items
+                ok = edit_check(ctx, keep, addr, edit)
+                if ok is None:
+                    continue
+                stats[("fs store moved across a call (far)", "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok:
+                    odd.append(("fs store moved across a call (far)", f"{addr:#x}", f"{ins.address:#x} {name} {f.insns[target].address:#x}"))
+        for k in fsi:
+            ins = f.insns[k]
+            if ins.operands[0].type != 3 or f.jt:
+                continue
+            for d, name in ((1, "after"), (-1, "before")):
+                j = k + d
+                if not 0 <= j < len(f.insns) or f.insns[j].mnemonic.startswith("j") or f.insns[j].mnemonic == "ret":
+                    continue
+                nb = f.insns[j]
+                if nb.mnemonic == "call":
+                    kind = "fs store moved across a call"
+                elif nb.operands and nb.operands[0].type == 3 and "[" in nb.op_str.split(",")[0]:
+                    kind = "fs store moved across a store"
+                else:
+                    continue
+
+                def edit(items, k=k, j=j):
+                    items[k], items[j] = items[j], items[k]
+                    return items
+                ok = edit_check(ctx, keep, addr, edit)
+                if ok is None:
+                    continue
+                stats[(kind, "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok:
+                    odd.append((kind, f"{addr:#x}", f"{ins.address:#x} {ins.mnemonic} {ins.op_str} ; {nb.mnemonic} {nb.op_str}"))
+    print(f"{len(bases)} functions that use fs: and prove, mutated")
+    for k in sorted(stats):
+        print(f"  {k[0]:36s} {k[1]:9s} {stats[k]}")
+    for x in odd:
+        print("  CHECK", x)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("addrs", nargs="*")
@@ -4943,6 +5765,10 @@ def main():
                          "and as callees unanalysed)")
     ap.add_argument("--selftest-cookie", type=int, default=0,
                     help="mutants for the /GS cookie idiom (Func.cookie_xors) on N exact functions with a cookie")
+    ap.add_argument("--selftest-sse", type=int, default=0,
+                    help="mutants for the SSE model: synthetic sequences on N exact functions, one-byte mutants of N SSE functions")
+    ap.add_argument("--selftest-fs", type=int, default=0,
+                    help="mutants for fs: operands and EH handler pairs on N functions that use fs:")
     ap.add_argument("--per", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
@@ -4965,6 +5791,12 @@ def main():
         return
     if a.selftest_new:
         selftest_new(ctx, a.selftest_new, a.seed)
+        return
+    if a.selftest_sse:
+        selftest_sse(ctx, a.selftest_sse, a.per, a.seed)
+        return
+    if a.selftest_fs:
+        selftest_fs(ctx, a.selftest_fs, a.per, a.seed)
         return
     if a.selftest_cookie:
         selftest_cookie(ctx, a.selftest_cookie, a.seed)
