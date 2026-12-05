@@ -2277,9 +2277,8 @@ void *CreatureData::AppDataAlloc() {
     if (parCData != NULL) {
         appdata = (CREATUREAPPDATA *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
-        appdata->m_sounds.NumSounds = 0;
         ParseBufferPtr->intaddr += sizeof(CREATUREAPPDATA);
-        appdata->m_sounds.Sounds = NULL;
+        memset(appdata, 0, sizeof(CREATUREAPPDATA));
     }
     return appdata;
 }
