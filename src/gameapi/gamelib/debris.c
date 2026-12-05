@@ -1678,7 +1678,7 @@ void DebrisProcessControlChunks(int index) {
                 if (MAX(quad1, quad2) < debinfo->etime) {
                     nexttime = MAX(quad1, quad2) - current_control->fvariable;
                     current_control->fvariable = MAX(quad1, quad2);
-                    if (nexttime > 0.02f) {
+                    if (!(nexttime <= 0.02f)) {
                         current_control->time += nexttime;
                         goto add_to_stack;
                     }

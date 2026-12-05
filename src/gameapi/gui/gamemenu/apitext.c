@@ -671,7 +671,7 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
         splits--;
     }
     smarttextex_longestwidth = longestwidth;
-    if (!(longestwidth <= maxwidth)) {
+    if (longestwidth > maxwidth) {
         smarttextex_longestwidth = maxwidth;
         newscalex = (maxwidth / longestwidth) * scalex;
     } else {
