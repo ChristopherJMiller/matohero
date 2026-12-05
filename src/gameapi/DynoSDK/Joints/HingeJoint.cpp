@@ -76,8 +76,8 @@ void HingeJoint::AddConstraints(Constraint *C) {
     VuVec R1;
     VuVec AxisA = HingeAxisA;
     VuVec AxisB = HingeAxisB;
-    VuVec LeverB = HingeLeverB;
     VuVec LeverA = HingeLeverA;
+    VuVec LeverB = HingeLeverB;
     VuVec Diff;
     if (Body1) {
         VuMtx *T = &Body1->GetTransform();
@@ -90,7 +90,9 @@ void HingeJoint::AddConstraints(Constraint *C) {
         AxisA.z = (T->m[2][2] * HingeAxisA.z + T->m[0][2] * HingeAxisA.x) + T->m[1][2] * HingeAxisA.y;
         VuVec *Com = &Body1->MyRigidMass->WorldCom;
         VuVec W1 = R1.AddFwd(*Com);
-        LeverA = W1;
+        LeverA.x = W1.x;
+        LeverA.y = W1.y;
+        LeverA.z = W1.z;
         Diff = W1;
     }
     float Bz = LeverB.z;
@@ -145,7 +147,8 @@ void HingeJoint::AddConstraints(Constraint *C) {
     C[4].J1l.Set(0.0f, 0.0f, 0.0f);
     C[4].J1a = LeverA;
     C[4].J2l.Set(0.0f, 0.0f, 0.0f);
-    C[4].c = -((LeverA.y * Cross.y + LeverA.z * Cross.z + LeverA.x * Cross.x) * AngularErp);
+    float pa = LeverA.x * Cross.x + LeverA.z * Cross.z;
+    C[4].c = -((pa + LeverA.y * Cross.y) * AngularErp);
     C[4].J2a = -LeverA;
 
     for (int i = 0; i < 5; i++) {
