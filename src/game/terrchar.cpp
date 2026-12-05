@@ -606,10 +606,10 @@ void TerrainCharacter::ProcessBegin() {
                     AnyHit = 1;
                     Point[i] = Delta + Down * Result.Tofi;
                 } else {
-                    Start = MTXPOS(Mtx);
                     Dir.z = (pm0->m[1][2] * FloorSenseDir[i].y + pm0->m[0][2] * FloorSenseDir[i].x) + pm0->m[2][2] * FloorSenseDir[i].z;
                     Dir.x = pm0->m[1][0] * FloorSenseDir[i].y + pm0->m[2][0] * FloorSenseDir[i].z + FloorSenseDir[i].x * pm0->m[0][0];
                     Dir.y = (pm0->m[1][1] * FloorSenseDir[i].y + pm0->m[0][1] * FloorSenseDir[i].x) + pm0->m[2][1] * FloorSenseDir[i].z;
+                    Start = MTXPOS(Mtx);
                     ToFi = FloorSenseScale;
                     if (InlineRayCast(Start, Dir, ToFi, 6, &Result2) == NULL) {
                         VuVecScaleAccum(&Start, &Down, FloorSenseRayLen);
