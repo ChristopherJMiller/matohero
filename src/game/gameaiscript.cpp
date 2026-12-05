@@ -6402,7 +6402,6 @@ GAMEACT(StrafeAttack) {
     BIOSPLINE *&spline = *(BIOSPLINE **)&processor->action_data3;
     int i;
     char *c;
-    char *times;
     int fire;
     VuVec pos;
     VuVec p0;
@@ -6413,7 +6412,6 @@ GAMEACT(StrafeAttack) {
     float firePeriod;
     float timer;
     int dir;
-    char buf[5];
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
@@ -6426,7 +6424,7 @@ GAMEACT(StrafeAttack) {
             if (c != NULL) {
                 ((GameAI *)DAT_0064dc80)->GetAllSplinePaths(c + 1 + NuStrLen("spline"), &spline, 1);
             } else {
-                times = NuStrIStr(params[i], "duration=");
+                char *times = NuStrIStr(params[i], "duration=");
                 if (times != NULL) {
                     StrafeDuration = AIParamToFloatEx(ai, &ai->processor, times + 1 + NuStrLen("duration"));
                 } else {
@@ -6506,7 +6504,10 @@ GAMEACT(StrafeAttack) {
         }
     }
     ai->facepos = (NUVEC *)((char *)DAT_00652cbc + 0x4c);
-    sprintf(buf, "once");
+    {
+        char buf[5];
+        sprintf(buf, "once");
+    }
     if (fire) {
         if (0 != StrafeAttackType) {
             if (StrafeAttackType == 1) {

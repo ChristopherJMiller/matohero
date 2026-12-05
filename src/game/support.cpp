@@ -137,35 +137,37 @@ int FindBestSplineIndxForwards(BIOSPLINE *Spline, VuVec *Pos, int Indx) {
     }
     BestIndx = Indx;
     Last = Spline->NumPoints - 1;
-    Points = Spline->Points;
-    Dirs = Spline->SegDir;
-    while (Indx < Last) {
-        AP.x = Pos->x - Points[Indx].x;
-        AP.y = Pos->y - Points[Indx].y;
-        AP.z = Pos->z - Points[Indx].z;
-        if (Dirs != NULL && Spline->SegMagSqr != NULL) {
-            ABdotAP = AP.x * Dirs[Indx].x + AP.y * Dirs[Indx].y + AP.z * Dirs[Indx].z;
-            SegMagSqr = Spline->SegMagSqr[Indx];
-        } else {
-            SegDir.x = Spline->Points[Indx + 1].x - Spline->Points[Indx].x;
-            SegDir.y = Spline->Points[Indx + 1].y - Spline->Points[Indx].y;
-            SegDir.z = Spline->Points[Indx + 1].z - Spline->Points[Indx].z;
-            ABdotAP = AP.x * SegDir.x + AP.y * SegDir.y + AP.z * SegDir.z;
-            SegMagSqr = SegDir.x * SegDir.x + SegDir.y * SegDir.y + SegDir.z * SegDir.z;
-        }
-        if (Indx == 0 && ABdotAP <= 0.0f) {
-            return -1;
-        }
-        if (ABdotAP > SegMagSqr) {
-            Indx++;
-            BestIndx = Indx;
-            Count = 4;
-        } else {
-            Count--;
-            if (Count <= 0) {
-                break;
+    if (Indx < Last) {
+        Dirs = Spline->SegDir;
+        Points = Spline->Points;
+        while (Indx < Last) {
+            AP.x = Pos->x - Points[Indx].x;
+            AP.y = Pos->y - Points[Indx].y;
+            AP.z = Pos->z - Points[Indx].z;
+            if (Dirs != NULL && Spline->SegMagSqr != NULL) {
+                ABdotAP = AP.x * Dirs[Indx].x + AP.y * Dirs[Indx].y + AP.z * Dirs[Indx].z;
+                SegMagSqr = Spline->SegMagSqr[Indx];
+            } else {
+                SegDir.x = Spline->Points[Indx + 1].x - Spline->Points[Indx].x;
+                SegDir.y = Spline->Points[Indx + 1].y - Spline->Points[Indx].y;
+                SegDir.z = Spline->Points[Indx + 1].z - Spline->Points[Indx].z;
+                ABdotAP = AP.x * SegDir.x + AP.y * SegDir.y + AP.z * SegDir.z;
+                SegMagSqr = SegDir.x * SegDir.x + SegDir.y * SegDir.y + SegDir.z * SegDir.z;
             }
-            Indx++;
+            if (Indx == 0 && ABdotAP <= 0.0f) {
+                return -1;
+            }
+            if (ABdotAP > SegMagSqr) {
+                Indx++;
+                BestIndx = Indx;
+                Count = 4;
+            } else {
+                Count--;
+                if (Count <= 0) {
+                    break;
+                }
+                Indx++;
+            }
         }
     }
     return BestIndx;

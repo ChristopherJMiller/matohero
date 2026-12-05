@@ -143,9 +143,8 @@ void Sidorak_TauntOpponent(float vulnerable_time) {
         CurrentBoss->Invulnerable = 1;
         charbaseSetAnim(CurrentBoss->CharInst, HitState, 3);
     }
-    if (CurrentBoss->Invulnerable != 0 && Timer > 0.0f) {
-        anim = HitState;
-    } else {
+    anim = HitState;
+    if (!(CurrentBoss->Invulnerable != 0 && Timer > 0.0f)) {
         anim = BeckonState;
     }
     charbaseSetAnim(CurrentBoss->CharInst, anim, 1);

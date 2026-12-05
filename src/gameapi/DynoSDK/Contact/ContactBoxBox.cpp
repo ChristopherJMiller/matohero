@@ -123,35 +123,32 @@ int ClipQuadToBoxFace(BoxGeom &Box, char BoxFace, VuVec *Quad, VuVec *Result) {
     char AxisUV[2];
     AxisUV[0] = (BoxFace + 1) % 3;
     AxisUV[1] = (BoxFace + 2) % 3;
-    for (int n = 0; n < 2; n++) {
-        int A = AxisUV[n];
+    char *AxisP = AxisUV;
+    for (int n = 2; n != 0; n--, AxisP++) {
+        int A = *AxisP;
         float E;
-        E = (&Box.Extents.x)[A];
+        E = Box.Extents[A];
         for (float sign = 1.0f; sign >= -1.0f; sign -= 2.0f) {
             OutSetSize = 0;
             VuVec *Out;
             Out = OutSet;
-            for (int i = 0; i < InSetSize;) {
-                VuVec &P = InSet[i];
+            VuVec *Pp = InSet;
+            for (int i = 0; i < InSetSize; Pp++) {
+                VuVec &P = *Pp;
                 i++;
-                VuVec &Q = (i != InSetSize) ? InSet[i] : InSet[0];
-                bool Inside;
-                Inside = sign * (&P.x)[A] < E;
-                if (Inside) {
+                VuVec &Q = (i != InSetSize) ? Pp[1] : InSet[0];
+                if (sign * P[A] < E) {
                     OutSetSize++;
                     *Out = P;
                     Out++;
                 }
-                if ((sign * (&Q.x)[A] < E) != Inside) {
-                    VuVec Delta;
+                if ((sign * Q[A] < E) != (sign * P[A] < E)) {
                     OutSetSize++;
-                    float lamda = (E * sign - (&P.x)[A]) / ((&Q.x)[A] - (&P.x)[A]);
-                    Delta.y = Q.y - P.y;
-                    Delta.x = Q.x - P.x;
-                    Delta.z = Q.z - P.z;
-                    Out->z = Delta.z * lamda + P.z;
-                    Out->x = lamda * Delta.x + P.x;
-                    Out->y = P.y + Delta.y * lamda;
+                    float lamda = (E * sign - P[A]) / (Q[A] - P[A]);
+                    VuVec Delta = SubFwd(Q, P);
+                    VuVec Scaled = ScaleBack(Delta, lamda);
+                    VuVec Sum = Scaled.AddFwd(P);
+                    *Out = Sum;
                     Out++;
                 }
             }

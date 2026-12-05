@@ -31,6 +31,11 @@ struct __declspec(align(16)) VuVec {
 
     VuVec &operator=(const VuVec &v);
 
+    /* The component by index (the PS2's float &operator[]). */
+    float &operator[](int i) {
+        return (&x)[i];
+    }
+
     /* Not equal (an out-of-line copy at 0x46df30, in game/levelmgr.cpp). */
     int operator!=(const VuVec &v) const;
 
