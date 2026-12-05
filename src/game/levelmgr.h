@@ -451,6 +451,7 @@ struct LevelManager : Thing {
     void FindHalo();
     void ProcessHaloColumn();
     void FinishedProgressTask(void *task);
+    PUZZLE *FindNextConstraction();
     PUZZLE *FindNextGoldConstraction();
     void ResetPuzzlesForCheckpoint(int Indx);
     void FindActions(VARIPTR *Buffer, VARIPTR *BufferEnd);

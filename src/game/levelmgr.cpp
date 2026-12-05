@@ -6809,16 +6809,27 @@ float DAT_00604b08 = 0.5f;
 // GLOBAL: BIONICLE 0x604b68
 int DAT_00604b68 = 1;
 
+/* PS2 FindNextConstraction (0x3f8bb8): the first critical progress task of type 2, as its puzzle. */
+inline PUZZLE *LevelManager::FindNextConstraction() {
+    GameProgress *p;
+
+    for (p = CurrentCriticalProgressTask; p != NULL; p = p->next) {
+        if (p->Type == 2) {
+            return (PUZZLE *)p->Task;
+        }
+    }
+    return NULL;
+}
+
 // FUNCTION: BIONICLE 0x47b7e0
 void LevelManager::ProcessShootable() {
     PUZZLE *nextPuzzle;
     SHOOTABLE *Data;
-    GameProgress *Prog;
+    int grow;
     int i;
     int active;
     int hidden;
     EditorObject *Obj;
-    float t;
     VuVec Temp;
     float WobbleTime;
     float WobbleScale;
@@ -6830,37 +6841,67 @@ void LevelManager::ProcessShootable() {
     int Count;
 
     Data = ShootableData;
-    nextPuzzle = NULL;
-    for (Prog = CurrentCriticalProgressTask; Prog != NULL; Prog = Prog->next) {
-        if (Prog->Type == 2) {
-            nextPuzzle = (PUZZLE *)Prog->Task;
-            break;
-        }
-    }
+    nextPuzzle = FindNextConstraction();
     if (TheTargetManager != NULL) {
         for (Count = 0; Count < NumShootable; Count++, Data++) {
             if (Data->Init != NULL && Data->Init->SplineName != NULL) {
+                grow = 0;
                 if (GF(0x86) != 0) {
-                    if (Data->Grown == 0) {
-                        if (Data->StopByPuzzle == nextPuzzle && (TriggerGrowable & 1) != 0) {
-                            goto growblock;
-                        }
-                    inactive:
-                        if (Data->Grown == 0) {
-                            Data->Active = 0;
-                        }
+                    if (Data->Grown == 0 && Data->StopByPuzzle == nextPuzzle && (TriggerGrowable & 1) != 0) {
+                        grow = 1;
                     }
-                    goto normal;
+                } else if (Data->Grown == 0 && Data->StopByPuzzle == nextPuzzle) {
+                    grow = 1;
                 }
-                if (Data->Grown != 0) {
-                    goto normal;
+                if (grow != 0) {
+                    if (Data->RebuildCutsceneBank == NULL || Data->RebuildCutsceneBank->started != 2) {
+                        if (nextPuzzle != NULL && (VuVecDistSqr(&DAT_00652cbc->Pos, (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
+                                                   Data->RebuildCutsceneBank->started == 1)) {
+                            if (Data->SpawnTimer < 0.0f) {
+                                Data->SpawnTimer = (Data->Init->RandomTimeMax - Data->Init->RandomTimeMin) * NuRandFloat() + Data->Init->RandomTimeMin;
+                                if (GF(0x86) == 0) {
+                                    Data->SpawnTimer = Data->SpawnTimer + Data->Init->SpawnDelay;
+                                }
+                                Data->Rebuilding = 0;
+                                Data->ReadyToGrow = 0;
+                                Data->Growing = 0;
+                                Data->Grown = 0;
+                                continue;
+                            }
+                            finished = ProcessTimer(Data->SpawnTimer);
+                            if ((finished != 0 && Data->StopByPuzzle != NULL && Data->StopByPuzzle->PuzzleSegment->Completed == 0 && DAT_00652cbc->CanGoGold == 0 &&
+                                 DAT_00652cbc->GoldMode == 0 && Data->ReadyToGrow == 0) ||
+                                Data->StopByPuzzle == NULL) {
+                                Data->Rebuilding = 1;
+                                Data->ReadyToGrow = 1;
+                            }
+                            if (Data->ReadyToGrow != 0 && Data->Growing == 0) {
+                                if (Data->RebuildCutsceneBank->location >= 12) {
+                                    Data->RebuildCutsceneBank->location = 0;
+                                }
+                                Data->RebuildCutscene = Data->RebuildCutsceneBank->icut[Data->RebuildCutsceneBank->location++];
+                                instNuGCutSceneSetPos(Data->RebuildCutscene, (NUVEC *)&Data->Mtx.m[3][0]);
+                                theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
+                                Data->ReadyToGrow = 0;
+                                Data->Growing = 1;
+                                Data->Grown = 0;
+                                Data->RebuildCutsceneBank->started = 1;
+                                Data->Active = 0;
+                            }
+                            if (DAT_00652cbc->GoldMode != 0 || Data->StopByPuzzle->PuzzleSegment->Completed != 0) {
+                                Data->RebuildCutsceneBank->started = 2;
+                                if (GF(0x86) != 0) {
+                                    TriggerGrowable = 0;
+                                }
+                            }
+                        }
+                    } else {
+                        continue;
+                    }
+                } else if (Data->Grown == 0) {
+                    Data->Active = 0;
                 }
-                if (Data->StopByPuzzle != nextPuzzle) {
-                    goto inactive;
-                }
-                goto growblock;
             }
-        normal:
             if (Data->Active != 0) {
                 Obj = NULL;
                 if (Data->OriginalObj != NULL && (Obj = Data->OriginalObj[0]) != NULL && Obj->Type == 3 &&
@@ -6994,10 +7035,7 @@ void LevelManager::ProcessShootable() {
                         DAT_006517c0->m_NewHaloOn[0] = 1;
                         DAT_006517c0->m_NewHaloScaleX[0] = DAT_00604b04;
                         DAT_006517c0->m_NewHaloScaleY[0] = DAT_00604b08;
-                        DAT_006517c0->m_NewHaloMtx[0].m[3][0] = Data->Mtx.m[3][0];
-                        DAT_006517c0->m_NewHaloMtx[0].m[3][1] = Data->Mtx.m[3][1];
-                        DAT_006517c0->m_NewHaloMtx[0].m[3][3] = Data->Mtx.m[3][3];
-                        DAT_006517c0->m_NewHaloMtx[0].m[3][2] = Data->Mtx.m[3][2];
+                        *(VuVec *)&DAT_006517c0->m_NewHaloMtx[0].m[3][0] = *(VuVec *)&Data->Mtx.m[3][0];
                         if (Data->Constract != 0) {
                             theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
                             Data->Rebuilding = 1;
@@ -7022,55 +7060,6 @@ void LevelManager::ProcessShootable() {
                     }
                 }
             }
-            goto next;
-        growblock:
-            if (Data->RebuildCutsceneBank == NULL || Data->RebuildCutsceneBank->started != 2) {
-                if (nextPuzzle != NULL && (VuVecDistSqr(&DAT_00652cbc->Pos, (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
-                                           Data->RebuildCutsceneBank->started == 1)) {
-                    if (Data->SpawnTimer < 0.0f) {
-                        t = Data->Init->RandomTimeMax - Data->Init->RandomTimeMin;
-                        Data->SpawnTimer = t * NuRandFloat() + Data->Init->RandomTimeMin;
-                        if (GF(0x86) == 0) {
-                            Data->SpawnTimer = Data->SpawnTimer + Data->Init->SpawnDelay;
-                        }
-                        Data->Rebuilding = 0;
-                        Data->ReadyToGrow = 0;
-                        Data->Growing = 0;
-                        Data->Grown = 0;
-                        continue;
-                    }
-                    finished = ProcessTimer(Data->SpawnTimer);
-                    if ((finished != 0 && Data->StopByPuzzle != NULL && Data->StopByPuzzle->PuzzleSegment->Completed == 0 && DAT_00652cbc->CanGoGold == 0 &&
-                         DAT_00652cbc->GoldMode == 0 && Data->ReadyToGrow == 0) ||
-                        Data->StopByPuzzle == NULL) {
-                        Data->Rebuilding = 1;
-                        Data->ReadyToGrow = 1;
-                    }
-                    if (Data->ReadyToGrow != 0 && Data->Growing == 0) {
-                        if (Data->RebuildCutsceneBank->location >= 12) {
-                            Data->RebuildCutsceneBank->location = 0;
-                        }
-                        Data->RebuildCutscene = Data->RebuildCutsceneBank->icut[Data->RebuildCutsceneBank->location];
-                        Data->RebuildCutsceneBank->location++;
-                        instNuGCutSceneSetPos(Data->RebuildCutscene, (NUVEC *)&Data->Mtx.m[3][0]);
-                        theCutSceneManager->Play((CUTSCENE *)Data->RebuildCutscene, &Data->Mtx, 1, 0, 1, 0, NULL, -1, NULL, 0);
-                        Data->ReadyToGrow = 0;
-                        Data->Growing = 1;
-                        Data->Grown = 0;
-                        Data->RebuildCutsceneBank->started = 1;
-                        Data->Active = 0;
-                    }
-                    if (DAT_00652cbc->GoldMode != 0 || Data->StopByPuzzle->PuzzleSegment->Completed != 0) {
-                        Data->RebuildCutsceneBank->started = 2;
-                        if (GF(0x86) != 0) {
-                            TriggerGrowable = 0;
-                        }
-                    }
-                }
-                goto normal;
-            }
-            continue;
-        next:;
         }
     }
 }
