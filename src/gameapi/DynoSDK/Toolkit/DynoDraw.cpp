@@ -99,8 +99,8 @@ void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
         if (Lat < 0x4000) {
             h1 = -h1;
         }
-        float y0 = h0 + Pos.y;
-        float y1 = h1 + Pos.y;
+        h0 = h0 + Pos.y;
+        h1 = h1 + Pos.y;
         int Ang = 0x4000;
         int Last;
         do {
@@ -108,22 +108,21 @@ void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
             VuVec Qb;
             VuVec Pa;
             VuVec Qa;
-            unsigned int Sin = ((unsigned int)Ang >> 1) & 0x7fff;
-            float cs = NuTrigTable[Sin];
-            float sn = NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
-            Pa.x = Pos.x + s0 * cs;
-            Pa.y = y0;
-            Pb.x = s1 * cs + Pos.x;
-            Pa.z = s0 * sn + Pos.z;
-            Pb.y = y1;
-            Pb.z = s1 * sn + Pos.z;
+            unsigned int Idx = ((unsigned int)Ang >> 1) & 0x7fff;
+            float *Sn = &NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
+            Pa.x = s0 * NuTrigTable[Idx] + Pos.x;
+            Pa.z = s0 * *Sn + Pos.z;
+            Pb.x = s1 * NuTrigTable[Idx] + Pos.x;
+            Pb.z = s1 * *Sn + Pos.z;
+            Pa.y = h0;
+            Pb.y = h1;
             RenderLineInl(Pa, Pb, Colour);
-            Qa.x = Pos.x + s1 * cs;
-            Qa.y = y1;
-            Qa.z = s1 * sn + Pos.z;
-            Qb.x = s1 * NuTrigTable[((Ang + 0x1000) >> 1) & 0x7fff] + Pos.x;
-            Qb.y = y1;
-            Qb.z = s1 * NuTrigTable[((Ang - 0x3000) >> 1) & 0x7fff] + Pos.z;
+            Qa.x = s0 * NuTrigTable[Idx] + Pos.x;
+            Qa.z = s0 * *Sn + Pos.z;
+            Qb.x = s0 * NuTrigTable[((Ang + 0x1000) >> 1) & 0x7fff] + Pos.x;
+            Qb.z = s0 * NuTrigTable[((Ang - 0x3000) >> 1) & 0x7fff] + Pos.z;
+            Qa.y = h0;
+            Qb.y = h0;
             RenderLineInl(Qa, Qb, Colour);
             Last = Ang - 0x3000;
             Ang += 0x1000;

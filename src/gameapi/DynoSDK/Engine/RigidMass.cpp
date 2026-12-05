@@ -435,10 +435,11 @@ void RigidMass::ApplyContactImpulse(VuVec &WorldPoint, VuVec &Normal, VuVec &Vel
     LinearVelocity.z = dv.z + LinearVelocity.z;
     VuVec e;
     NuVecCross((NUVEC *)&e, (NUVEC *)&Impulse, (NUVEC *)&r);
-    AngularVelocity.z = WI.m[0][2] * e.x + (e.y * WI.m[1][2] + e.z * WI.m[2][2]) + AngularVelocity.z;
-    AngularVelocity.x = e.x * WI.m[0][0] + e.y * WI.m[1][0] + AngularVelocity.x + e.z * WI.m[2][0];
-    AngularVelocity.y = WI.m[0][1] * e.x + e.y * WI.m[1][1] + AngularVelocity.y + e.z * WI.m[2][1];
-    
+    VuVec a;
+    a.z = (e.z * WI.m[2][2] + e.y * WI.m[1][2]) + e.x * WI.m[0][2];
+    a.x = (e.z * WI.m[2][0] + e.y * WI.m[1][0]) + e.x * WI.m[0][0];
+    a.y = (e.z * WI.m[2][1] + e.y * WI.m[1][1]) + e.x * WI.m[0][1];
+    Add3(AngularVelocity, a);
 }
 
 // FUNCTION: BIONICLE 0x5a18b0

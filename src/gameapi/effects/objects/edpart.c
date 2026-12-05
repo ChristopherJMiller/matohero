@@ -1580,6 +1580,7 @@ void edpartWorldInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     int mxgroup;
     int curr_set;
     int used;
+    int hl;
     int n;
     int i;
     int j;
@@ -1598,6 +1599,7 @@ void edpartWorldInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
         for (i = 0; i < n; i++) {
             name = NULL;
             used = 0;
+            hl = 0;
             spec.scene = NULL;
             spec.special = NULL;
             NuGScnGetSpecial(&spec, edbits_base_scene, i);
@@ -1607,10 +1609,11 @@ void edpartWorldInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
             for (j = 0; j < edpart_nearest_type->objectcount; j++) {
                 if (edpart_nearest_type->object[j] == i && edpart_nearest_type->objectscene[j] == 0) {
                     used = 1;
+                    hl = 1;
                 }
             }
             if (edpart_filter == 0 || NuStrNCmp(edpart_filter_string, name, NuStrLen(edpart_filter_string)) == 0 ||
-                used != 0) {
+                hl != 0) {
                 eduiMenuAddItem(edpart_worldinstance_menu,
                                 eduiItemToggleCreate(i, &edblack, used, mxgroup, edpartSetInstanceType, name));
                 mxgroup++;
@@ -1645,6 +1648,7 @@ void edpartThingsInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     NUHSPECIAL spec;
     char *name;
     int used;
+    int hl;
     int curr_set;
     int mxgroup;
     int j;
@@ -1663,6 +1667,7 @@ void edpartThingsInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
         for (i = 0; i < n; i++) {
             name = NULL;
             used = 0;
+            hl = 0;
             spec.scene = NULL;
             spec.special = NULL;
             NuGScnGetSpecial(&spec, edbits_things_scene, i);
@@ -1672,10 +1677,11 @@ void edpartThingsInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
             for (j = 0; j < edpart_nearest_type->objectcount; j++) {
                 if (edpart_nearest_type->object[j] == i && edpart_nearest_type->objectscene[j] == 1) {
                     used = 1;
+                    hl = 1;
                 }
             }
             if (edpart_filter == 0 || NuStrNCmp(edpart_filter_string, name, NuStrLen(edpart_filter_string)) == 0 ||
-                used != 0) {
+                hl != 0) {
                 eduiMenuAddItem(edpart_thingsinstance_menu,
                                 eduiItemToggleCreate(i, &edblack, used, mxgroup, edpartSetInstanceType, name));
                 mxgroup++;

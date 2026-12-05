@@ -2139,6 +2139,7 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
     NUVEC vec;
     NUMTX mtx;
     int angy;
+    int angz;
     int i;
 
     if (current_deb_key->pointer >= current_deb_key->debcount) {
@@ -2153,7 +2154,8 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
     vec.z = 0.0f;
     vec.y = 0.0f;
     angy = (int)(NuRandFloatSeeded(&debrisseed) * 65536.0f);
-    NuVecRotateZ(&vec, &vec, NuASin(NuRandFloatSeeded(&debrisseed) * 2.0f - 1.0f));
+    angz = NuASin(NuRandFloatSeeded(&debrisseed) * 2.0f - 1.0f);
+    NuVecRotateZ(&vec, &vec, angz);
     NuVecRotateY(&vec, &vec, angy);
     NuMtxCopy(&mtx, &numtx_identity);
     mtx._00 = debinfo->variable_start.x;
@@ -2161,16 +2163,16 @@ uv1deb *GenDebIndexSpheroid(debkeydatatype *current_deb_key, debinftype *debinfo
     mtx._22 = debinfo->variable_start.z;
     NuVecMtxTransform(&vec, &vec, &mtx);
     NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
+    deb->x = vec.x;
     deb->y = vec.y;
     deb->z = vec.z;
-    deb->x = vec.x;
     vec.x = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.x * 2.0f - debinfo->variable_emit.x;
     vec.y = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.y * 2.0f - debinfo->variable_emit.y + debinfo->emitmag;
     vec.z = NuRandFloatSeeded(&debrisseed) * debinfo->variable_emit.z * 2.0f - debinfo->variable_emit.z;
     NuVecMtxTransform(&vec, &vec, &current_deb_key->emitrotmtx);
     deb->mx = vec.x;
-    deb->mz = vec.z;
     deb->my = vec.y;
+    deb->mz = vec.z;
     if (current_deb_key->gencode != NULL) {
         current_deb_key->gencode(current_deb_key, debinfo, deb);
     }

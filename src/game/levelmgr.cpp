@@ -1951,7 +1951,7 @@ void LevelManager::FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             GenSplineFind(LEV->Scene, Found + 4, &Spline);
             Poi->AreaBounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
         }
-        Poi->Pos = *(VuVec *)NuSpecialGetPos(Spec);
+        *(NUVEC *)&Poi->Pos = *NuSpecialGetPos(Spec);
         Poi->Active = 1;
         Poi->Visible = 1;
         Poi->RoomId = (char)RoomInfo[i];
