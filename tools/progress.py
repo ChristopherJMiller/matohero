@@ -165,7 +165,7 @@ def main():
                     proven_same.add(a)
                 if layout:
                     proven_layout.add(a)
-                elif ok:
+                elif ok and not same:
                     equivalent.add(a)
     done = {a for a, s in status.items() if s in ("exact", "effective")}
     if args.list:
