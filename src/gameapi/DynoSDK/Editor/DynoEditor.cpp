@@ -1,3 +1,9 @@
+#define DYNO_EARLY_NEW
+#include "Toolkit/Memory.h"
+struct Rigid;
+template <> struct DynoEarlyNew<Rigid> {
+    enum { value = 1 };
+};
 #include "DynoEditor.h"
 #include "Engine/DynoScene.h"
 #include "edlevel/edcontrol.h"
@@ -325,7 +331,7 @@ void RigidHelper::ClearAll() {
 
 // FUNCTION: BIONICLE 0x59eb10
 void *RigidHelper::CreateObject() {
-    Rigid *r = new (0) Rigid;
+    Rigid *r = new Rigid;
 
     if (r) {
         r->Next = Head;

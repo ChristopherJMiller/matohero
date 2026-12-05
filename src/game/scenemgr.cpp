@@ -1,3 +1,9 @@
+#define DYNO_EARLY_NEW
+#include "DynoSDK/Toolkit/Memory.h"
+struct DynoScene;
+template <> struct DynoEarlyNew<DynoScene> {
+    enum { value = 1 };
+};
 #include "scenemgr.h"
 #include "DynoSDK/Engine/DynoScene.h"
 #include "gamesys.h"
@@ -537,7 +543,7 @@ void SceneManager::Initialise() {
     PoolBegin.addr = (unsigned int)PhysicsPool;
     PoolEnd.addr = PoolBegin.addr + sizeof(PhysicsPool);
     Memory::Initialise(PoolBegin, PoolEnd);
-    Scene = new (0) DynoScene(MAXBODIES, MAXPAIRS);
+    Scene = new DynoScene(MAXBODIES, MAXPAIRS);
     DAT_0069a830 = Scene;
     theRigidHelper.Scene = Scene;
     Scene->SetTimeStep(1.0f / 30.0f);

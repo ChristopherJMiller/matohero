@@ -16,6 +16,9 @@ struct BoxGeom;
 struct SphereGeom;
 struct RigidMass;
 struct RigidBody;
+struct CapsuleGeom;
+struct ConvexMesh;
+struct CompoundGeom;
 template <> struct DynoEarlyNew<BoxGeom> {
     enum { value = 1 };
 };
@@ -26,6 +29,15 @@ template <> struct DynoEarlyNew<RigidMass> {
     enum { value = 1 };
 };
 template <> struct DynoEarlyNew<RigidBody> {
+    enum { value = 1 };
+};
+template <> struct DynoEarlyNew<CapsuleGeom> {
+    enum { value = 1 };
+};
+template <> struct DynoEarlyNew<ConvexMesh> {
+    enum { value = 1 };
+};
+template <> struct DynoEarlyNew<CompoundGeom> {
     enum { value = 1 };
 };
 
@@ -1424,17 +1436,17 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
             switch (G.Type) {
             case 1: {
                 float SphereRadius = Extents.x;
-                Shape = new (0) SphereGeom(SphereRadius);
+                Shape = new SphereGeom(SphereRadius);
                 break;
             }
             case 2: {
                 float Radius = Extents.x > Extents.z ? Extents.x : Extents.z;
                 float Length = (Extents.y - Radius) + (Extents.y - Radius);
-                Shape = (Geom *)new (0) CapsuleGeom(Radius, Length);
+                Shape = (Geom *)new CapsuleGeom(Radius, Length);
                 break;
             }
             case 3:
-                Shape = new (0) BoxGeom(Extents);
+                Shape = new BoxGeom(Extents);
                 break;
             default:
                 continue;
@@ -1448,7 +1460,7 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
         dynoConvexMesh &M = Set->MeshGeoms[i];
         if (M.specialIndex == SpecialIndex) {
             TransformIndex[NumShapes] = M.TransformIndex;
-            CompoundBuffer[NumShapes] = (Geom *)new (0) ConvexMesh(M);
+            CompoundBuffer[NumShapes] = (Geom *)new ConvexMesh(M);
             NumShapes++;
         }
         i++;
@@ -1456,7 +1468,7 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
     if (NumShapes == 1) {
         return CompoundBuffer[0];
     }
-    CompoundGeom *Compound = new (0) CompoundGeom(NumShapes);
+    CompoundGeom *Compound = new CompoundGeom(NumShapes);
     for (i = 0; i < NumShapes; i++) {
         if (TransformIndex[i] == -1) {
             Compound->AddChild(CompoundBuffer[i]);
@@ -1476,7 +1488,7 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
         if (Set && 9 <= Set->Version) {
             int i;
             for (i = 0; i < Set->NumBodies; i++) {
-                RigidBody *Body = new (0) RigidBody();
+                RigidBody *Body = new RigidBody();
                 Rigids[i] = Body;
                 Geom *Shape = CreateShape(i, Set);
                 if (Shape) {
@@ -1489,7 +1501,7 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
                 Shape->GetCentreOfMass(LocalCom);
                 VuVec v = NegOf(LocalCom);
                 InertiaParallelAxis(InertiaTensor, BodyMass, v);
-                RigidMass *RMass = new (0) RigidMass(BodyMass, InertiaTensor);
+                RigidMass *RMass = new RigidMass(BodyMass, InertiaTensor);
                 if (RMass) {
                     RMass->SetCentreOfMass(LocalCom);
                     Body->SetRigidMass(RMass);
