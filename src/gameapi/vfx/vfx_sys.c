@@ -1679,22 +1679,20 @@ void VFX_UpdateSystems(float dt) {
             for (j = 0; j < 16; j++) {
                 if (ivfx->icut[j] != NULL) {
                     if (ivfx->icut_key[j] >= 0) {
-                        tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]];
                         time_passed = ivfx->time - vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].time;
-                        if (tkey->fadein > 0.0001f) {
-                            fadein = tkey->fadein;
+                        if (vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]].fadein > 0.0001f) {
+                            fadein = vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]].fadein;
                         } else {
                             fadein = 0.0001f;
                         }
-                        fadeout = 0.0001f < tkey->fadeout ? tkey->fadeout : 0.0001f;
-                        time_passed = time_passed / fadein;
-                        if (time_passed < 1.0f) {
-                            ivfx->icut[j]->alpha = time_passed;
+                        if (vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]].fadeout > 0.0001f) {
+                            fadeout = vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]].fadeout;
                         } else {
-                            ivfx->icut[j]->alpha = 1.0f;
+                            fadeout = 0.0001f;
                         }
-                        time_passed = instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout < ivfx->icut[j]->alpha ? instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout : ivfx->icut[j]->alpha;
-                        ivfx->icut[j]->alpha = time_passed;
+                        time_passed = time_passed / fadein;
+                        ivfx->icut[j]->alpha = time_passed < 1.0f ? time_passed : 1.0f;
+                        ivfx->icut[j]->alpha = instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout < ivfx->icut[j]->alpha ? instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout : ivfx->icut[j]->alpha;
                         ivfx->icut[j]->alpha = vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]].alpha * ivfx->icut[j]->alpha;
                     }
                     if (instNuGCutSceneIsFinished(ivfx->icut[j])) {
@@ -1719,8 +1717,8 @@ void VFX_UpdateSystems(float dt) {
             }
             for (j = 0; j < 16; j++) {
                 if (ivfx->special[j] != NULL && ivfx->special_key[j] >= 0) {
-                    tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]];
-                    if (tkey->parameter1 < ivfx->time - tkey->time) {
+                    if (vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].parameter1 <
+                        (float)(ivfx->time - vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].time)) {
                         ivfx->special_key[j] = -1;
                         ivfx->special[j] = NULL;
                     }
@@ -1738,7 +1736,7 @@ void VFX_UpdateSystems(float dt) {
                         }
                     }
                     if (ivfx->mtx_changed) {
-                        VuMtxMult(&md, &tkey->mtx, &ivfx->mtx);
+                        VuMtxMult(&md, &vfx_data->VFXList[ivfx->handle].key[ivfx->debris_key[j]].mtx, &ivfx->mtx);
                         td.m = md;
                         MTX_COPY_INLINE(m, td.m);
                         DebrisPosOrientationMtx(ivfx->debris[j], &m);
@@ -1748,15 +1746,16 @@ void VFX_UpdateSystems(float dt) {
             }
             for (j = 0; j < 16; j++) {
                 if (ivfx->part[j] >= 0) {
+                    float part_time;
                     tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->part_key[j]];
                     if (PARTGetTotalOffTime(tkey->handle) != 0.0f || still_playing) {
-                        time_passed = ivfx->time;
-                        if (time_passed > PARTGetTotalOnTime(tkey->handle) + tkey->time) {
+                        part_time = ivfx->time;
+                        if (part_time > PARTGetTotalOnTime(tkey->handle) + tkey->time) {
                             RemovePARTEffect(ivfx->part[j]);
                             ivfx->part[j] = -1;
                         } else {
                             if (ivfx->mtx_changed) {
-                                VuMtxMult(&mp, &tkey->mtx, &ivfx->mtx);
+                                VuMtxMult(&mp, &vfx_data->VFXList[ivfx->handle].key[ivfx->part_key[j]].mtx, &ivfx->mtx);
                                 tp.m = mp;
                                 MTX_COPY_INLINE(m, tp.m);
                                 PARTEmitterPos(ivfx->part[j], m._30, m._31, m._32);
@@ -1770,7 +1769,7 @@ void VFX_UpdateSystems(float dt) {
                 }
             }
             if (!still_playing) {
-                if (vfx_data->VFXList[ivfx->handle].duration < ivfx->time) {
+                if (ivfx->time > vfx_data->VFXList[ivfx->handle].duration) {
                     if (editing_vfx_timeline == 0 || !(vfx_data->VFXList[ivfx->handle].flags & VFX_FLAG_LOOPING) ||
                         editing_vfx != &vfx_data->VFXList[ivfx->handle]) {
                         if (ivfx->is_persistent) {
@@ -1785,8 +1784,7 @@ void VFX_UpdateSystems(float dt) {
             }
             if (ivfx->is_persistent) {
                 if (vfx_data->failsafe_timeout != 0) {
-                    ivfx->frames_since_last_touched = ivfx->frames_since_last_touched + 1;
-                    if (vfx_data->failsafe_timeout < ivfx->frames_since_last_touched) {
+                    if (ivfx->frames_since_last_touched++ > vfx_data->failsafe_timeout) {
                         VFX_ReleaseInl(i);
                     }
                 }
