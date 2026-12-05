@@ -863,6 +863,7 @@ void Creature::UpdateAiJump() {
     float Sy;
     int Flags;
     int mask;
+    int pa;
 
     Flags = *(int *)((char *)&CPad + 0x28);
     int i;
@@ -958,10 +959,11 @@ void Creature::UpdateAiJump() {
             ContextMove = 0;
             ContextStage = 0;
             JumpToPos = NULL;
-            AnimQueue.PushRaw(1, 0, JumpData->Anim[2], 0, 1.0f, 3);
+            pa = JumpData->Anim[2];
         } else {
-            AnimQueue.PushRaw(1, 0, JumpData->Anim[1], 0, 1.0f, 3);
+            pa = JumpData->Anim[1];
         }
+        AnimQueue.PushRaw(1, 0, pa, 0, 1.0f, 3);
     }
 }
 

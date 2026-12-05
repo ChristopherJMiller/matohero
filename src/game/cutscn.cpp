@@ -2266,10 +2266,13 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
             }
             if (usepakfile == 0) {
                 if (csi->OverrideBuff == NULL) {
-                    csi->gcutscene = NuGCutSceneLoad(path, info->Mem.MemPtr, info->Mem.MemEnd, 0);
+                    buff = info->Mem.MemPtr;
+                    end = info->Mem.MemEnd;
                 } else {
-                    csi->gcutscene = NuGCutSceneLoad(path, csi->OverrideBuff, &csi->OverrideBuffEnd, 0);
+                    buff = csi->OverrideBuff;
+                    end = &csi->OverrideBuffEnd;
                 }
+                csi->gcutscene = NuGCutSceneLoad(path, buff, end, 0);
             } else {
                 len = NuStrLen(((leveldata_s *)DAT_006509e8)->Path);
                 item = NuFilePakGetItem(pak, path + len + 1);
