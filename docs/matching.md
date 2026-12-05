@@ -3893,6 +3893,28 @@ exact; `tools/permute.py` automates some of them.
       self-assignment such as `m->_13 = m->_13`, dropped even through a local; four bit-field
       stores never gave the original's xor-insert form; a byte load that clobbers its own address
       register (ours `push ebx; mov bl,..; pop ebx`) is allocation.
+    Round 3, larger functions at 45-65% (`ProcessLink` 48 to 57%, `ManageAICreatures` 63 to 69%,
+    `GUI_DrawTextTicker` 53 to 61%, `charbaseUpdateInst` 53 to 81% with its frame exact):
+    - the whole-function score is dominated by frame and slot offsets, so a block-correct change can
+      score lower alone; build combinations of on/off edits (`build/scratch/r3/variants.py`, about 8 s
+      a build) and keep the faithful form as the base when the raw score dips;
+    - a guarded do-while on a float field, or one through `cnt`/`curtime` copies, spills the field
+      every iteration; `while (s->realtime > end) { s->realtime -= end - 1.0f; s->loopcnt++; }` on the
+      fields keeps it in st0 with one fstp at the shared tail and the counter in a register;
+    - a float `c ? x : 1.0f` ternary uses the compiler's temp slot, where a user `axis` local takes
+      its own (4 bytes of frame);
+    - a named pointer for a repeated `&arr[i]` that the original spills across a call;
+    - `vMin = -vMax` gives the PS2's VuVec temporary and its 4-dword copy (w copied unset);
+    - two `VuVec vPos` in different scopes may share one slot in the original: declare one;
+    - `VuVec(&nuvec.x)` reads z first, into its own local;
+    - a set accessor read once inside the condition, `(rr = F()) > 0.0f`, for the original's single fld;
+    - NUVEC struct assignment gives the original's lea and mov pairs (field copies give fld/fstp);
+    - a packed colour whose bytes the original doesn't fold: `((unsigned char *)&c)[k]` reads into int
+      temporaries (a `(c >> 16) & 0xff` chain folds to `& 0xffffff`);
+    - two identical-looking arms in the diff, one reached by a backward je/jnp, are two source copies;
+    - a compare's operand order follows `sum > w*k` against `w*k < sum`, with the same NaN arm;
+    - the PS2 locals list (`tmp`, `actvel`) names a missing temp; slots.py shows `lea esp,[esp]`
+      padding as a fake slot.
     Dead ends: `mov eax,1` before `pop esi` in small actions; a bitfield read-modify-write through
     a register (`Action_SetTargetable`). An orig-only `faddp` at an arm's end can be cross-jumped
     into a shared tail in ours (`GUIWindow::Animate`: the same sum, not a miscompile).

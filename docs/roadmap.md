@@ -240,10 +240,18 @@ portable platform layer for Linux.
   `GUIWindowAddList` exact, `WavReader::SeekTime` counted (reccmp effective). All ten passes:
   25 exact of 195 (13%); every small function had a pass. Lead: `EffectsManager::~EffectsManager` (0x42f240) is a scalar deleting
   destructor (`call 0x402980; mov eax,esi; ret 4`); its annotation looks wrong.
-- Running: round 3 of structural passes on
-  larger 45-65% functions, one worker each (plan: `build/scratch/round3-plan.md`):
-  `GUI_DrawTextTicker`, `SpineResidentManager::ProcessLink`, `ManageAICreatures`,
-  `charbaseUpdateInst`.
+- Round 3, structural passes on larger 45-65% functions, one worker each (plan:
+  `build/scratch/round3-plan.md`, notes in `build/scratch/r3/`), first four merged (2026-12-05):
+  `charbaseUpdateInst` 53.4% to 80.5% (frame exact), `GUI_DrawTextTicker` 53.2% to 61.5% (three
+  behaviour fixes: two NaN arms at 0x463c25 and 0x463cc7, and the lower-case fallback taking the
+  unlowered wide letter at 0x4641bd), `ManageAICreatures` 63.3% to 69.4%,
+  `SpineResidentManager::ProcessLink` 48.4% to 57.1%. None exact. The smoke run called
+  `ManageAICreatures` and `charbaseUpdateInst`; `ProcessLink` and the ticker aren't on its route.
+  Leads: `charbaseUpdateInst`'s slot order (`terr_sy`, `anm`, `terr_r`) and cae[1]'s ratescale in
+  esi; the ticker's `timerD` before `barProgress` (the original's order, lower until the slot rule
+  is known).
+- Running: round 3 continued: `BoxGeom::SupportFeature`, `Creature::NewDefaultMove`,
+  `EffectsEdProcessTimeline`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
