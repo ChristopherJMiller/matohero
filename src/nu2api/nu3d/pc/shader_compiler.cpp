@@ -232,11 +232,11 @@ void ShaderCompilerBase::ShaderParameterDefault(NUSHADERMTLDESC *desc, int id, c
  * inline members, each testing the stage first (the description's bit fields read through
  * inline code, so the compiler shifts and masks them). */
 #define STAGE0_FLAG(N, FIELD) \
-    static __inline bool Stage0Flag##N(PC_SHADER_MATERIAL_FILTER_VIEW *f) { \
-        if (f->stage != 0) { \
-            return false; \
+    static __inline int Stage0Flag##N(PC_SHADER_MATERIAL_FILTER_VIEW *f) { \
+        if (f->stage == 0) { \
+            return f->desc->fb.FIELD; \
         } \
-        return f->desc->fb.FIELD; \
+        return 0; \
     }
 STAGE0_FLAG(0, blend)
 STAGE0_FLAG(1, b1)
@@ -249,13 +249,27 @@ STAGE0_FLAG(14, b14)
 STAGE0_FLAG(17, b17)
 STAGE0_FLAG(18, b18)
 STAGE0_FLAG(19, extra_pass)
-static __inline bool Stage0Flag16(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
-    if (f->stage != 0) {
-        return false;
+/* The same test where the original's chain leaves no result temporary. */
+#define STAGE0_FLAG_AND(N, FIELD) \
+    static __inline int Stage0Flag##N##And(PC_SHADER_MATERIAL_FILTER_VIEW *f) { \
+        return f->stage == 0 && f->desc->fb.FIELD; \
     }
-    return *((unsigned char *)f->desc + 2) & 1;
+STAGE0_FLAG_AND(17, b17)
+STAGE0_FLAG_AND(9, b9)
+STAGE0_FLAG_AND(18, b18)
+static __inline int Stage0Flag16(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+    return f->stage == 0 ? *((unsigned char *)f->desc + 2) & 1 : 0;
 }
-static __inline bool Stage0BitsF8(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+static __inline int NoVariantAndFlag(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+    if (f->stage != 0) {
+        return 0;
+    }
+    if (f->desc->bits.group_b) {
+        return 1;
+    }
+    return 0;
+}
+static __inline int Stage0BitsF8(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
     bool r;
 
     r = false;
@@ -273,7 +287,7 @@ static __inline bool BitsPlain(NUSHADERDESCBITS b) {
 static __inline int BitsF8(NUSHADERDESCBITS b) {
     return b.f8;
 }
-static __inline int BitsF19(NUSHADERDESCBITS b) {
+static __inline bool BitsF19(NUSHADERDESCBITS b) {
     return b.f19;
 }
 static __inline int BitsF24(NUSHADERDESCBITS b) {
@@ -285,6 +299,24 @@ static __inline int BitsUVSets(NUSHADERDESCBITS b, int n) {
     r = (int)b.uvsets >= n;
     return r;
 }
+static __inline int Greater(int a, int b) {
+    int r;
+
+    r = a > b;
+    return r;
+}
+static __inline bool Stage0SpecularUV(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+    if (f->stage == 0) {
+        return Greater(f->desc->unknown_038[4], f->parameter);
+    }
+    return false;
+}
+static __inline bool Stage0UVSets(PC_SHADER_MATERIAL_FILTER_VIEW *f, int n) {
+    if (f->stage == 0) {
+        return BitsUVSets(f->desc->bits, n);
+    }
+    return false;
+}
 
 /* Adds the definitions a shader of the filter view needs: the shader model, the vertex
  * transform, which layers and surface kinds the description has and how they combine, the
@@ -293,7 +325,6 @@ static __inline int BitsUVSets(NUSHADERDESCBITS b, int n) {
 // FUNCTION: BIONICLE 0x58e9f0
 void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, ShaderCompilerDictionary *definitions) {
     NUSHADERMTLDESC *desc = filter->desc;
-    int model = definitions->profile_a;
     bool uvused[4] = {false, false, false, false};
     const char *uvfunc[4] = {
         // STRING: BIONICLE 0x5f0528
@@ -325,6 +356,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         // STRING: BIONICLE 0x5f046c
         "COMBINE_MULTIPLY"};
     const char *digits[4] = {"0", "1", "2", "3"};
+    int model = definitions->profile_a;
     char buf[0x50];
     bool env;
 
@@ -364,7 +396,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     }
 
     /* The vertex transform. */
-    if (Stage0Flag18(filter) && (desc->bits.skin0 || desc->bits.skin1) && !desc->bits.skin_alt) {
+    if (Stage0Flag18(filter) && (filter->desc->bits.skin0 || filter->desc->bits.skin1) && !filter->desc->bits.skin_alt) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f03dc
             "FUNC_pipePosition",
@@ -378,7 +410,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f0398
             "FUNC_computeTangent", "VERTEX_TRANSFORM_SKINNING", 0);
-        if (filter->HasNoVariantAndFlag()) {
+        if (NoVariantAndFlag(filter)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f0310
                 "FUNC_computeBitangent", "VERTEX_TRANSFORM_SKINNING", 0);
@@ -391,11 +423,11 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         definitions->AddDefinition("FUNC_pipePosition",
             // STRING: BIONICLE 0x5f035c
             "VERTEX_TRANSFORM_WATER", 0);
-    } else if (BitsPlain(desc->bits)) {
+    } else if (BitsPlain(filter->desc->bits)) {
         definitions->AddDefinition("FUNC_pipePosition",
             // STRING: BIONICLE 0x5f0350
             "VERTEX_RAW", 0);
-    } else if ((desc->bits.skin0 || desc->bits.skin1) && !desc->bits.skin_alt) {
+    } else if ((filter->desc->bits.skin0 || filter->desc->bits.skin1) && !filter->desc->bits.skin_alt) {
         definitions->AddDefinition("FUNC_pipePosition", "VERTEX_TRANSFORM_SKINNING", 0);
         definitions->AddDefinition("FUNC_computeNormal", "VERTEX_TRANSFORM_SKINNING", 0);
         definitions->AddDefinition("FUNC_computeTangent", "VERTEX_TRANSFORM_SKINNING", 0);
@@ -412,12 +444,12 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             definitions->AddDefinition("FUNC_computeBitangent", "VERTEX_TRANSFORM_SKINNING", 0);
         }
     }
-    if (BitsF19(desc->bits)) {
+    if (BitsF19(filter->desc->bits)) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f0300
             "VERTEX_GROUP", NULL, 0);
     }
-    if (BitsF24(desc->bits)) {
+    if (BitsF24(filter->desc->bits)) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f02dc
             "FUNC_WATERCOEF",
@@ -427,7 +459,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
 
     /* The surface. */
     if (Stage0Flag14(filter)) {
-        uvused[desc->unknown_0a8 - 1] = true;
+        uvused[*((unsigned char *)desc + 0xae) - 1] = true;
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f02a8
             "FUNC_fs_computeVTFNormal",
@@ -435,7 +467,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             "VTF_SURFACE_NORMAL_MAP", 0);
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f0294
-            "VTF_NORMAL_UVSET", uvvarying[desc->unknown_0a8 - 1], 1);
+            "VTF_NORMAL_UVSET", uvvarying[*((unsigned char *)desc + 0xae) - 1], 1);
     }
     if (Stage0Flag1(filter)) {
         uvused[desc->unknown_0a9 - 1] = true;
@@ -486,7 +518,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f01d0
             "COMBINE_OP_1", combine[*((unsigned char *)desc + 0x44)], 1);
-        if (filter->stage == 0 && BitsUVSets(desc->bits, 1)) {
+        if (Stage0UVSets(filter, 1)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f01c0
                 "LAYER1_ALPHA", NULL, 0);
@@ -511,7 +543,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f0164
             "COMBINE_OP_2", combine[*((unsigned char *)desc + 0x45)], 1);
-        if (filter->stage == 0 && BitsUVSets(desc->bits, 2)) {
+        if (Stage0UVSets(filter, 2)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f0154
                 "LAYER2_ALPHA", NULL, 0);
@@ -532,7 +564,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f011c
             "COMBINE_OP_3", combine[*((unsigned char *)desc + 0x46)], 1);
-        if (filter->stage == 0 && BitsUVSets(desc->bits, 3)) {
+        if (Stage0UVSets(filter, 3)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f010c
                 "LAYER3_ALPHA", NULL, 0);
@@ -551,7 +583,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     }
 
     /* The lighting and the specular. */
-    if (filter->stage == 0 && !(desc->flags & 0x1000)) {
+    if (filter->stage == 0 && !(filter->desc->flags & 0x1000)) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f00c0
             "LIGHTING_STAGE",
@@ -581,7 +613,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
 
     /* The environment map. */
     env = false;
-    if (Stage0Flag5(filter) && Stage0Flag17(filter)) {
+    if (Stage0Flag5(filter) && Stage0Flag17And(filter)) {
         env = true;
         // STRING: BIONICLE 0x5f0048
         definitions->AddDefinition("ENVMAP_STAGE", "ENVMAP_SPHERE", 0);
@@ -603,8 +635,8 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             // STRING: BIONICLE 0x5f0018
             definitions->AddDefinition("REFLECTIVITY_STAGE", NULL, 0);
         }
-        if (filter->stage == 0 && filter->parameter < desc->unknown_038[4]) {
-            definitions->AddDefinition("SPECULAR_UVSET", uvvarying[desc->unknown_0aa - 1], 1);
+        if (Stage0SpecularUV(filter)) {
+            definitions->AddDefinition("SPECULAR_UVSET", uvvarying[*((unsigned char *)desc + 0xaa) - 1], 1);
             uvused[0] = true;
         } else {
             // STRING: BIONICLE 0x5f0000
@@ -620,10 +652,10 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
 
     /* The refraction. */
     if (Stage0Flag10(filter)) {
-        if (Stage0Flag9(filter)) {
+        if (Stage0Flag9And(filter)) {
             // STRING: BIONICLE 0x5effc8
             definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_WATER", 0);
-        } else if (Stage0Flag18(filter)) {
+        } else if (Stage0Flag18And(filter)) {
             definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_GLASS", 0);
         } else {
             definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_DEFAULT", 0);
@@ -632,7 +664,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         // STRING: BIONICLE 0x5eff90
         definitions->AddDefinition("RENDER_WHITE", NULL, 0);
     }
-    if (desc->flags & 0x400000) {
+    if (filter->desc->flags & 0x400000) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5eff84
             "SHIELD_HACK", NULL, 0);
@@ -643,7 +675,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     i = 0;
     while (i < 4) {
         if (uvused[i]) {
-            if (desc->layer_tid[i] != -1) {
+            if (filter->desc->layer_tid[i] != -1) {
                 definitions->AddDefinition(uvfunc[i],
                     // STRING: BIONICLE 0x5eff74
                     "UVSET_ANIMATION", 0);
@@ -677,7 +709,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     definitions->AddDefinition(
         // STRING: BIONICLE 0x5eff24
         "RENDER_TARGET_COUNT", digits[i], 1);
-    if (filter->unknown_14 && filter->stage == 0 && !(desc->flags & 0x1000)) {
+    if (filter->unknown_14 && filter->stage == 0 && !(filter->desc->flags & 0x1000)) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5eff0c
             "HACK_MOTION_VECTOR_NULL", NULL, 0);
@@ -708,7 +740,8 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             // STRING: BIONICLE 0x5efe88
             "PACKED_BITANGENT", NULL, 0);
     }
-    if (!((filter->flags >> 6) & 1)) {
+    int pass = (filter->flags >> 6) & 1;
+    if (!pass) {
         return;
     }
     i = 0;
