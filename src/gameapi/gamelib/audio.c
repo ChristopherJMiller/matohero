@@ -953,10 +953,11 @@ void PlayMusic(int Sfx, int Mode) {
             Music.CurMode = MUSIC_ACTIVE;
             Music.CurPreSeek = -1;
         } else {
-            short tmp = Music.CurSfx;
+            short tmp;
 
-            Music.CurSfx = Sfx;
             Music.CurStream = 1 - Music.CurStream;
+            tmp = Music.CurSfx;
+            Music.CurSfx = Sfx;
             Music.OppSfx = tmp;
             Music.CurVol = 0.0f;
             Music.UnpaseMusic = 0;
