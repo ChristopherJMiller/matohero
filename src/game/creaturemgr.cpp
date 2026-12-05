@@ -903,6 +903,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
     int remove;
     int clipremove;
     float d2_spawn;
+    VuVec vPos;
     VuVec vMax;
     VuMtx Mtx;
     VuVec vMin;
@@ -941,7 +942,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
     for (i = 0; i < 8; i++) {
         m_MsgCont[i].Process();
     }
-    for (cr = m_Creatures.head; cr != NULL;) {
+    for (cr = m_Creatures.head; cr != NULL; cr = next) {
         next = cr->next;
         unsigned char ix = cr->AiIndex;
         if (ix != 0xff) {
@@ -955,8 +956,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         clipremove = 0;
         d2 = VuVecDistSqr(&cr->GetPos(), (VuVec *)((char *)DAT_00652cbc + 0x6e0));
         if (aicreat != NULL) {
-            VuVec vPos;
-            vPos = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
+            vPos = VuVec(&aicreat->pos.x);
             d2_spawn = VuVecDistSqr(&vPos, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
             if (d2_spawn < d2) {
                 d2 = d2_spawn;
@@ -1018,13 +1018,11 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 cinfo->cr = NULL;
             }
             RemoveCreature(cr);
-            cr = next;
         } else {
             NumCreatures++;
             if (CREATURE_TARGET_FLAG(cr)) {
                 NumTargetFlagCreatures++;
             }
-            cr = next;
         }
     }
     for (i = 0; i < aisys->ncreatures; i++) {
@@ -1043,11 +1041,12 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 add = 0;
             } else {
             distance_check:
-                VuVec vPos2 = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
-                float d2 = VuVecDistSqr(&vPos2, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
+                vPos = VuVec(&aicreat->pos.x);
+                float d2 = VuVecDistSqr(&vPos, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
                 float resume;
-                if (aicreat->set != 0 && SetResumeRange(this, aicreat->set) > 0.0f) {
-                    resume = SetResumeRange(this, aicreat->set) * SetResumeRange(this, aicreat->set);
+                float rr;
+                if (aicreat->set != 0 && (rr = SetResumeRange(this, aicreat->set)) > 0.0f) {
+                    resume = rr * rr;
                 } else {
                     resume = CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
                 }
@@ -1074,14 +1073,16 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (aicreat->set == 0 || !SetRespawnOffScreen(this, aicreat->set)) {
                 spawnlist.Add(aicreat, cinfo, i);
             } else {
-                float dx = aicreat->pos.x - *(float *)((char *)DAT_00652cbc + 0x6e0);
                 float dz = aicreat->pos.z - *(float *)((char *)DAT_00652cbc + 0x6e8);
+                float dx = aicreat->pos.x - *(float *)((char *)DAT_00652cbc + 0x6e0);
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
                 if (range * range <= dx * dx + dz * dz) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
-                    VuVec vPos3 = VuVec(aicreat->pos.x, aicreat->pos.y, aicreat->pos.z);
                     vMax = VuVec(r, r, r);
-                    vMin = VuVec(-r, -r, -r);
+                    vMin = -vMax;
+                    Mtx.m[3][0] = aicreat->pos.x;
+                    Mtx.m[3][1] = aicreat->pos.y;
+                    Mtx.m[3][2] = aicreat->pos.z;
                     Mtx.m[0][0] = 1.0f;
                     Mtx.m[0][1] = 0.0f;
                     Mtx.m[0][2] = 0.0f;
@@ -1094,9 +1095,6 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                     Mtx.m[2][1] = 0.0f;
                     Mtx.m[2][2] = 1.0f;
                     Mtx.m[2][3] = 0.0f;
-                    Mtx.m[3][0] = aicreat->pos.x;
-                    Mtx.m[3][1] = aicreat->pos.y;
-                    Mtx.m[3][2] = aicreat->pos.z;
                     Mtx.m[3][3] = 1.0f;
                     if (NuCameraClipTestExtents((NUVEC *)&vMin, (NUVEC *)&vMax, (NUMTX *)&Mtx, 0.0f, 0) == 0) {
                         spawnlist.Add(aicreat, cinfo, i);
@@ -1119,12 +1117,12 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         }
         cinfo->cr = cr;
         cr->ApiFlags &= ~0x1000;
+        cr->AiIndex = (unsigned char)spawnlist.entries[i].ix;
         *(unsigned int *)((char *)cr + 0x70) |= 0x400;
         cr->ai_area = aicreat->area;
-        cr->AiIndex = (unsigned char)spawnlist.entries[i].ix;
         cr->ai_locator = aicreat->locator;
-        cr->ai_n_times_spawned = cinfo->NumRespawn;
         cr->ai_respawn_locator = aicreat->respawn_locator;
+        cr->ai_n_times_spawned = cinfo->NumRespawn;
         cr->ResetAICreature(aisys);
         if (cinfo->Suspended) {
             cr->Health = cinfo->Health;
