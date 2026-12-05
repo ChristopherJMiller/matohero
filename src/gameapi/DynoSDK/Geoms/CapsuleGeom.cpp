@@ -155,9 +155,9 @@ void CapsuleGeom::GetInertiaTensor(float Mass, VuMtx &I) {
     z[13] = 0.0f;
     z[14] = 0.0f;
     z[15] = 0.0f;
-    I.m[0][0] = CapsuleIxx;
-    I.m[2][2] = CapsuleIxx;
-    I.m[1][1] = CapsuleIyy;
+    z[0] = CapsuleIxx;
+    z[5] = CapsuleIyy;
+    z[10] = CapsuleIxx;
 }
 
 // FUNCTION: BIONICLE 0x5aa7f0

@@ -37,14 +37,7 @@ void RenderBox(VuVec &Min, VuVec &Max, int Colour) {
 
 // FUNCTION: BIONICLE 0x5ae660
 void RenderBox(VuMtx &T, VuVec &Extents, int Colour) {
-    VuVec Min;
-    {
-        VuVec t;
-        t.x = Extents.x * -1.0f;
-        t.y = Extents.y * -1.0f;
-        t.z = Extents.z * -1.0f;
-        Min = t;
-    }
+    VuVec Min = Extents * -1.0f;
     VuVec Max;
     Max = Extents;
     NuRndrWireBox((NUVEC *)&Min, (NUVEC *)&Max, (NUMTX *)&T, Colour);
@@ -53,21 +46,21 @@ void RenderBox(VuMtx &T, VuVec &Extents, int Colour) {
 // FUNCTION: BIONICLE 0x5ae6f0
 void RenderSphere(VuMtx &T, float Radius, int Colour) {
     if (&T) {
-        VuMtx M = T;
-        M.m[0][1] = Radius * M.m[0][1];
-        M.m[1][0] = M.m[1][0] * Radius;
-        M.m[0][0] = M.m[0][0] * Radius;
-        M.m[0][2] = Radius * M.m[0][2];
-        M.m[0][3] = 0.0f;
-        M.m[1][3] = 0.0f;
-        M.m[2][3] = 0.0f;
-        M.m[3][3] = 1.0f;
-        M.m[1][1] = M.m[1][1] * Radius;
-        M.m[1][2] = M.m[1][2] * Radius;
-        M.m[2][1] = Radius * M.m[2][1];
-        M.m[2][0] = M.m[2][0] * Radius;
-        M.m[2][2] = M.m[2][2] * Radius;
-        NuRndrSphereMtx((NUMTX *)&M, Colour, 12, 0);
+        NUMTX M = *(NUMTX *)&T;
+        M._00 = M._00 * Radius;
+        M._01 = M._01 * Radius;
+        M._02 = M._02 * Radius;
+        M._03 = 0.0f;
+        M._10 = M._10 * Radius;
+        M._11 = M._11 * Radius;
+        M._12 = M._12 * Radius;
+        M._13 = 0.0f;
+        M._20 = M._20 * Radius;
+        M._21 = M._21 * Radius;
+        M._22 = M._22 * Radius;
+        M._23 = 0.0f;
+        M._33 = 1.0f;
+        NuRndrSphereMtx(&M, Colour, 12, 0);
     }
 }
 

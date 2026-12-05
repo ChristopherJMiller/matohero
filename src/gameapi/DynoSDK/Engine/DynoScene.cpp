@@ -242,7 +242,7 @@ void Island::ReleaseBody(RigidBody *B) {
 }
 
 // FUNCTION: BIONICLE 0x598de0
-void Island::AddBody(RigidBody *B) {
+inline void Island::AddBody(RigidBody *B) {
     if (B) {
         BodyList.AddHead(B);
         B->MyIsland = this;
@@ -500,10 +500,9 @@ void DynoScene::RemoveAgents(Geom *G) {
         if (G == PairList.Data[i].G0 || G == PairList.Data[i].G1) {
             Agent *A = PairList.Data[i].A;
             if (A) {
-                Island *I = A->MyIsland;
-                if (I) {
-                    I->Subdivide = 1;
-                    I->AgentList.Remove(A);
+                if (A->MyIsland) {
+                    A->MyIsland->Subdivide = 1;
+                    A->MyIsland->AgentList.Remove(A);
                     A->MyIsland = 0;
                 }
                 ContactJoint *J = A->Joints.Head;
