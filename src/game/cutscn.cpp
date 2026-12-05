@@ -996,6 +996,7 @@ bool CutSceneManager::ScenePresent(CutInfo *Info, SceneInfo *Scene) {
                 return true;
             }
         }
+        return false;
     }
     return false;
 }

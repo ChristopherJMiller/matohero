@@ -546,13 +546,16 @@ int Plasma::IsPlasmaCutscene(instNUGCUTSCENE_s *icut) {
 int PlasmaMgr::IsPlasmaCutscene(instNUGCUTSCENE_s *icut) {
     int i;
 
-    if (icut != NULL && icut->ichars != NULL) {
-        for (i = 0; i < 8; i++) {
-            if (Plasma_instances[i].IsPlasmaCutscene(icut) != 0) {
-                return Plasma_instances[i].UniqueId + 1;
-            }
-        }
+    if (icut == NULL) {
         return 0;
+    }
+    if (icut->ichars == NULL) {
+        return 0;
+    }
+    for (i = 0; i < 8; i++) {
+        if (Plasma_instances[i].IsPlasmaCutscene(icut) != 0) {
+            return Plasma_instances[i].UniqueId + 1;
+        }
     }
     return 0;
 }

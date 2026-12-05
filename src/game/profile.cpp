@@ -319,13 +319,16 @@ __inline int Profile::GetPirakaUnlocked(int Slot) {
 int Profile::IsPirakaPending(int PirakaId) {
     int CompletionId;
 
-    if (GetPirakaUnlocked(PirakaId) == 0) {
-        CompletionId = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[PirakaId] + 1].Indx - 1];
-        if (LevelCompletePending == CompletionId || LevelsCompleted[CompletionId] != 0) {
-            return 1;
+    if (GetPirakaUnlocked(PirakaId) != 0) {
+        return 0;
+    }
+    CompletionId = Game.LevelsAvailable->CompletionId[Game.LevelsAvailable->LevelSet[PIRAKAREMAPTOLEVSET[PirakaId] + 1].Indx - 1];
+    if (LevelCompletePending != CompletionId) {
+        if (LevelsCompleted[CompletionId] == 0) {
+            return 0;
         }
     }
-    return 0;
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x49a4f0
