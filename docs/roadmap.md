@@ -470,8 +470,19 @@ portable platform layer for Linux.
   case order scores 40.7%, diff saved). Second looks yield less than first passes.
 - The unstudied pool is nearly used up: 21 functions of 150 B or more in the 15-97% band; 498 studied functions
   (432 KB) remain in the 40-93% band.
-- Running: a permuter batch over the 452 uncounted 60-93% functions, largest first (r3-perm, adaptive
-  budget; apply gains with tools/permapply.py); structural passes on the last unstudied functions (r3-struct7).
+- The last unstudied functions (notes.struct7.md): `EdDrawCircle` 46.5% to exact, `FindBestSplineIndxForwards`
+  83.3% to 94.2% (reccmp effective); both counted, 6114 to 6116 functions, 64.93% of bytes. A rounding fix in
+  `ClipQuadToBoxFace` (15.3% to 26.1%): the original rounds each `Delta*lamda` product to float before the add
+  (0x5a6bfe), ours kept it on the FPU stack. A worker's "fix" to `NuSoundSetSampleTable` was not one (the final
+  count is the same; the loop calls nothing).
+- Permuter batch r3-perm, first 56 functions: 16 gains merged through tools/permbatch.py (`HitTarget` 67.4% to
+  80.2%, `charbaseSetAnim` 87.7% to 92.4%). Two held variants were rejected by fgroup; of the un-held ones,
+  `FireBullet`'s reorder-sum turned two SAME sums DIFFERENT and `charbaseUpdateInst` lost six traceable sums, so
+  both were left out. Un-held gains now get the same fgroup before/after check.
+- Smoke PASS (626 s, coverage 2788) with the 23 changed functions hooked; `AISysCharacterTestPathCnx` 2287399
+  calls, `charbaseSetAnim` 141596, `HitTarget` 3398.
+- Running: the permuter batch (r3-perm, the rest of the 452); near-miss passes on 13 uncounted 93%+ functions
+  with no round 3 notes, aimed at the count (r3-near1).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
