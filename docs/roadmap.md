@@ -348,6 +348,17 @@ portable platform layer for Linux.
 - Retry c: `TerrainCharacter::SetRadius` effective (`Body` read into a local ahead of the float
   work), `ProcessLocatorLOS` 96.0% to 98.0%. Batch e: none of 20 moved; three are proven but in
   other instruction forms. Smoke next.
+- Strategy audit (Fable, read-only; scan in build/scratch/r3/audit/): stop generic retry batches
+  (round 3 counted 7 of 117; the last three 0 of 49; about 60% of blockers are scheduling, register,
+  slot or zero-register classes with no source lever). Next, ranked: (1) dfequiv coverage: SSE
+  (`VU_MAGNITUDE` inlines, 55 functions, 71 KB) and `fs:` SEH operands (24, 20.5 KB), a Sonnet
+  implementation under mutation tests, then a Fable audit before it counts; 120 uncounted functions
+  already have the original's instruction multiset. (2) The epilogue study, extended to arms laid out
+  after `ret`. (3) An integer-form study (11 proven functions: unfolded loads, `test byte`, `inc mem`,
+  `lea` against `inc`/`add`). (4) Long single-function passes on big near-misses for bytes
+  (`AISysGetPathPos` 5271 B proven, `CollideWithContextMovement` 2091 B, `PCRndrDrawItemSkin`,
+  `GameSystem::InterpretPad`, `AIMoveToDestination`). Also a first-pass batch on the ~45 untried
+  functions at 60%+. Fixed: progress.py listed same-code proofs again as "other instruction forms".
 - Study running: the GAMEACT return-1 epilogue shape (the original keeps the early `mov eax,1; ret`
   apart from the main `mov eax,1; pop esi; ret`; ours cross-jumps them), from exact siblings.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
