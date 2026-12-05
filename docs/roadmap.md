@@ -394,7 +394,14 @@ portable platform layer for Linux.
 - The x87 parentheses batch: `Condition_MovingBeyondOpponent`, `FindBestSplineKVal3d` exact;
   `OriginInTetrahedron` 98.4% (LOGIC FIX: six dot products grouped as the original);
   `eduicbProcessTexturePick` 99.6%; eight unchanged (notes.parens.md).
-- Running: the dfequiv SSE/fs: extension (audit before it counts), the memset leads' second pass.
+- The memset leads' second pass: none of the 14 is a lead (inlined helpers' memsets, already in
+  our source, or initialisers the x86 writes the same; notes.memset2.md). Smoke of the
+  parentheses merges PASS (651 s, coverage 2774). 6106/6819 (89.54%), 64.39% of bytes.
+- A fresh float-grouping sweep (838 uncounted functions): 1725 sums SAME, 27 DIFFERENT, 252
+  UNKNOWN; `NuPartSetRepeatBox` ROUNDING FIX (MSVC re-associated `m * c.x * size.x`; float locals
+  keep the written grouping), the rest unrolled copies or tool artefacts (notes.fgsweep.md).
+- Running: the dfequiv SSE/fs: extension (audit before it counts), the wrong-data scans (fields,
+  globals, constants below 80%), the unpaired float sums in the worst seven functions.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
