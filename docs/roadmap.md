@@ -439,8 +439,14 @@ portable platform layer for Linux.
 - The merged prover over every reccmp-exact function: 3278 of 3858 proven; no unwind-code difference
   left after the nine fixed. The refusals are form or prover limits (a pooled empty-string tail in 22,
   slot order, ICF folds, STL try blocks): notes.exactscan.md, with two prover follow-ups.
-- Running: structural passes on GetManifoldTriangleBox, DynoScene::SolveConstraints,
-  FPSPlayer::Terrain, NuPartDrawBatch.
+- Structural passes (notes.struct4.md): `DynoScene::SolveConstraints` 75.26% -> 76.98% with two
+  rounding fixes (Body1 RelVel and InertiaMul's x summed as the original), `GetManifoldTriangleBox`
+  75.24% -> 75.64%; `FPSPlayer::Terrain` and `NuPartDrawBatch` unchanged. Known rounding difference left:
+  `NuPartDrawBatch` pos.y, where MSVC factors `dt` out of `gs*dt*dt*g + my*dt` in every source form found
+  (named locals are spilled and the sum regrouped).
+- The five functions whose source uses `new (0)` have unwind funclets that differ (SceneManager::Initialise,
+  CreateShape, LoadFromDynoBlock2, RigidHelper::CreateObject; ClipFeatures has an extra guarded static).
+- Running: those five funclet fixes.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
