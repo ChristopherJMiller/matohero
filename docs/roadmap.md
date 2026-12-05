@@ -204,7 +204,14 @@ portable platform layer for Linux.
   `DynoTri::SphereCast`'s unpaired capsule compares (0x5a2609); `RayCastCapsule`'s `Disc`
   (the original compares with a float constant: a float `Disc`?); `DynoScene::OldSphereCast`
   (the original advances one pointer in place).
-- Running: the dfequiv rules audit.
+- **Smoke coverage needs a new measure.** It counts calls that go through the hooks, so every hot
+  caller we hook takes its callees out of the count (1278 to 1251 with `FPSPlayer::Process`,
+  `charbaseUpdateInst` and the RayCasts hooked); the 1290 minimum is now unreachable by design.
+  Counting entries of our own functions too (a counter per function in the hooked build, or a
+  trace of both entry points) would measure what the route exercises.
+- Running: the dfequiv rules audit; batch passes over the untried functions of gameaiscript.cpp
+  (22) and GuiMaker.cpp (11). Main's smoke to rerun on a quieter machine (the last one was slow,
+  load 15, and timed out once; run 1 matched all 18 screenshots).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
