@@ -1856,15 +1856,13 @@ __inline int Creature::IsFrozenInline() {
 
 // FUNCTION: BIONICLE 0x40cab0
 void Creature::UpdateTargVel() {
-    VuVec v;
-
     if (IsFrozenInline() != 0) {
         TargVel.x = 0.0f;
         TargVel.y = 0.0f;
         TargVel.z = 0.0f;
         TargVel.w = 1.0f;
     } else {
-        v = GetPos() - TERRCHAR(this).OldPos;
+        VuVec v = GetPos() - TERRCHAR(this).OldPos;
         v.x *= DAT_0069a9e0;
         v.y *= DAT_0069a9e0;
         v.z *= DAT_0069a9e0;
