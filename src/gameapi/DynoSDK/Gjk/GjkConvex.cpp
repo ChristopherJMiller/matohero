@@ -120,97 +120,103 @@ void GjkSimplex::GetClosestPoints(VuVec &Pa, VuVec &Pb) {
  * simplex that contains the newest vertex, from the edge and norm caches. */
 // FUNCTION: BIONICLE 0x5a8810
 void GjkSimplex::ComputeDeterminants() {
-    char j;
-    char s3;
-    char b;
-    char si;
-    char s2;
-    char sj;
-
     DetCache[LastPoint][LastPointIndex] = 1.0f;
-    char bj;
-    char k;
     char i;
+    char b;
     for (i = 0, b = 1; i < 4; i++, b <<= 1) {
         if (SimplexMap & b) {
-            si = LastPoint | b;
+            char si = LastPoint | b;
             DetCache[si][i] = Simplex[LastPointIndex].Dot(EdgeCache[LastPointIndex][i]);
             DetCache[si][LastPointIndex] = Simplex[i].Dot(EdgeCache[i][LastPointIndex]);
+            char j;
+            char bj;
             for (j = 0, bj = 1; j < i; j++, bj <<= 1) {
                 if (SimplexMap & bj) {
-                    s2 = bj | si;
-                    k = i;
+                    char k = i;
+                    char s2 = bj | si;
                     if (!(NormCache[i][j] < NormCache[LastPointIndex][j])) {
                         k = LastPointIndex;
                     }
                     DetCache[s2][j] = Simplex[i].Dot(EdgeCache[k][j]) * DetCache[si][i] +
                                       Simplex[LastPointIndex].Dot(EdgeCache[k][j]) * DetCache[si][LastPointIndex];
-                    k = LastPointIndex;
-                    s3 = LastPoint | bj;
+                    char s3 = LastPoint | bj;
+                    char k2 = LastPointIndex;
                     if (NormCache[j][i] < NormCache[LastPointIndex][i]) {
-                        k = j;
+                        k2 = j;
                     }
-                    DetCache[s2][i] = Simplex[j].Dot(EdgeCache[k][i]) * DetCache[s3][j] +
-                                      Simplex[LastPointIndex].Dot(EdgeCache[k][i]) * DetCache[s3][LastPointIndex];
-                    k = i;
-                    sj = b | bj;
+                    DetCache[s2][i] = Simplex[j].Dot(EdgeCache[k2][i]) * DetCache[s3][j] +
+                                      Simplex[LastPointIndex].Dot(EdgeCache[k2][i]) * DetCache[s3][LastPointIndex];
+                    char sj = b | bj;
+                    char k3 = i;
                     if (!(NormCache[i][LastPointIndex] < NormCache[j][LastPointIndex])) {
-                        k = j;
+                        k3 = j;
                     }
                     DetCache[s2][LastPointIndex] =
-                        Simplex[j].Dot(EdgeCache[k][LastPointIndex]) * DetCache[sj][j] +
-                        EdgeCache[k][LastPointIndex].Dot(Simplex[i]) * DetCache[sj][i];
+                        Simplex[j].Dot(EdgeCache[k3][LastPointIndex]) * DetCache[sj][j] +
+                        EdgeCache[k3][LastPointIndex].Dot(Simplex[i]) * DetCache[sj][i];
                 }
             }
         }
     }
     if (PointMap == 0xf) {
-        if (!(NormCache[1][0] < NormCache[2][0])) {
+        char k;
+        if (NormCache[1][0] < NormCache[2][0]) {
+            if (NormCache[1][0] < NormCache[3][0]) {
+                k = 1;
+            } else {
+                k = 3;
+            }
+        } else {
             k = 2;
             if (!(NormCache[2][0] < NormCache[3][0])) {
                 k = 3;
             }
-        } else if (!(NormCache[1][0] < NormCache[3][0])) {
-            k = 3;
-        } else {
-            k = 1;
         }
-        DetCache[15][0] = Simplex[1].Dot(EdgeCache[k][0]) * DetCache[14][1] +
-                          Simplex[2].Dot(EdgeCache[k][0]) * DetCache[14][2] +
-                          Simplex[3].Dot(EdgeCache[k][0]) * DetCache[14][3];
-        if (!(NormCache[0][1] < NormCache[2][1])) {
+        DetCache[15][0] = (Simplex[3].Dot(EdgeCache[k][0]) * DetCache[14][3] +
+                           Simplex[2].Dot(EdgeCache[k][0]) * DetCache[14][2]) +
+                          Simplex[1].Dot(EdgeCache[k][0]) * DetCache[14][1];
+        if (NormCache[0][1] < NormCache[2][1]) {
+            if (NormCache[0][1] < NormCache[3][1]) {
+                k = 0;
+            } else {
+                k = 3;
+            }
+        } else {
             k = 2;
             if (!(NormCache[2][1] < NormCache[3][1])) {
                 k = 3;
             }
-        } else k = !(NormCache[0][1] < NormCache[3][1]) ? 3 : 0;
+        }
         DetCache[15][1] = Simplex[0].Dot(EdgeCache[k][1]) * DetCache[13][0] +
                           Simplex[2].Dot(EdgeCache[k][1]) * DetCache[13][2] +
                           Simplex[3].Dot(EdgeCache[k][1]) * DetCache[13][3];
-        if (!(NormCache[0][2] < NormCache[1][2])) {
+        if (NormCache[0][2] < NormCache[1][2]) {
+            if (NormCache[0][2] < NormCache[3][2]) {
+                k = 0;
+            } else {
+                k = 3;
+            }
+        } else {
             k = 1;
             if (!(NormCache[1][2] < NormCache[3][2])) {
                 k = 3;
             }
-        } else if (!(NormCache[0][2] < NormCache[3][2])) {
-            k = 3;
-        } else {
-            k = 0;
         }
-        DetCache[15][2] = (Simplex[3].Dot(EdgeCache[k][2]) * DetCache[11][3] +
-                           Simplex[1].Dot(EdgeCache[k][2]) * DetCache[11][1]) +
+        DetCache[15][2] = (Simplex[1].Dot(EdgeCache[k][2]) * DetCache[11][1] +
+                           Simplex[3].Dot(EdgeCache[k][2]) * DetCache[11][3]) +
                           Simplex[0].Dot(EdgeCache[k][2]) * DetCache[11][0];
-        if (!(NormCache[0][3] < NormCache[1][3])) {
-            k = 1;
-            if (NormCache[1][3] < NormCache[2][3]) {
-                goto last;
+        if (NormCache[0][3] < NormCache[1][3]) {
+            if (NormCache[0][3] < NormCache[2][3]) {
+                k = 0;
+            } else {
+                k = 2;
             }
-        } else if (NormCache[0][3] < NormCache[2][3]) {
-            k = 0;
-            goto last;
+        } else {
+            k = 1;
+            if (!(NormCache[1][3] < NormCache[2][3])) {
+                k = 2;
+            }
         }
-        k = 2;
-    last:
         DetCache[15][3] = Simplex[0].Dot(EdgeCache[k][3]) * DetCache[7][0] +
                           Simplex[1].Dot(EdgeCache[k][3]) * DetCache[7][1] +
                           Simplex[2].Dot(EdgeCache[k][3]) * DetCache[7][2];
