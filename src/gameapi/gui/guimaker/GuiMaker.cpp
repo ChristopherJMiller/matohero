@@ -641,14 +641,13 @@ void GUIMaker::CloseAllWindowsImmediately(GUIWindow *except) {
     int i;
     int count;
 
+    count = 0;
     for (i = 0; i < m_ActiveWindowCount; i++) {
-        CloseList[i] = m_ActiveWindowList[i];
+        CloseList[count++] = m_ActiveWindowList[i];
     }
-    count = m_ActiveWindowCount;
     for (i = 0; i < m_DeathWindowCount; i++) {
-        CloseList[count + i] = m_DeathWindowList[i];
+        CloseList[count++] = m_DeathWindowList[i];
     }
-    count += m_DeathWindowCount;
     for (i = 0; i < count; i++) {
         if (CloseList[i] != except) {
             CloseList[i]->ActivateWithoutAnim(0);
@@ -851,14 +850,13 @@ void GUIMaker::RegisterDataBank(char bank, char *name) {
 void GUIMaker::RegisterPakFile(char bank, char *name, char perm) {
     int n = m_DataBank[bank].m_NumPakFiles;
     char *buf = (char *)BigBuffer.MemAlloc(NuStrLen(name) + 1);
-    int idx = bank * 73 + n;
 
-    m_DataBank->m_PakFile[idx].Name = buf;
-    NuStrCpy(m_DataBank->m_PakFile[idx].Name, name);
-    m_DataBank->m_PakFile[idx].Permanent = perm;
-    m_DataBank->m_PakFile[idx].Loaded = 0;
-    m_DataBank->m_PakFile[idx].BufferStart.intaddr = 0;
-    m_DataBank->m_PakFile[idx].BufferEnd.intaddr = 0;
+    m_DataBank->m_PakFile[bank * 73 + n].Name = buf;
+    NuStrCpy(m_DataBank->m_PakFile[bank * 73 + n].Name, name);
+    m_DataBank->m_PakFile[bank * 73 + n].Permanent = perm;
+    m_DataBank->m_PakFile[bank * 73 + n].Loaded = 0;
+    m_DataBank->m_PakFile[bank * 73 + n].BufferStart.intaddr = 0;
+    m_DataBank->m_PakFile[bank * 73 + n].BufferEnd.intaddr = 0;
     m_DataBank[bank].m_NumPakFiles++;
 }
 
@@ -1420,9 +1418,11 @@ GUIWindow *GUIMaker::FindWindow(char *name, int bIncludeBusyLoading) {
 
             for (; w != NULL; w = w->next) {
                 if (NuStrICmp(name, w->GetName()) == 0) {
-                    break;
+                    goto hit;
                 }
             }
+            w = NULL;
+        hit:
             found = (GUIWindow *)w;
             if (found != NULL) {
                 break;
