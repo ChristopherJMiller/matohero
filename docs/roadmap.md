@@ -5044,7 +5044,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   the fix adds a `jmp`). The merge gate refuses any loss, and committing past it was blocked, so
   the fix is not merged (diff: `build/scratch/r3/gradpick-nan.diff`). Should behaviour fixes to
   uncounted functions be allowed to lower their score (for example with an explicit accept list
-  in `tools/workspace.py merge`)? Until then they wait. Related, smaller: `strstr` (98.5%) differs
+  in `tools/workspace.py merge`)? Until then they wait. Two rounding fixes wait on the same
+  question: `PCStencilEllipsoid` 44.81% to 42.73% (three dots grouped (z + x) + y as the original;
+  `build/scratch/r3/ellipsoid-rounding.diff`) and `PCRndrDrawItemFaceOn` 68.99% to 57.68% (the third
+  vertex (rot + u) + r; `build/scratch/r3/faceon-rounding.diff`). Related, smaller: `strstr` (98.5%) differs
   only by its `jmp` into the middle of `strchr` (the CRT's own tail sharing); a counting rule for a
   jump to the same offset inside a matched function would count it.
 
