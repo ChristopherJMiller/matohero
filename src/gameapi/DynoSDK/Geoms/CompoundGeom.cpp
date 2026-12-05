@@ -218,7 +218,8 @@ Geom *CompoundGeom::Clone() {
         return 0;
     }
     for (int i = 0; i < NumChildren; i++) {
-        c->AddChild(Children[i]->Clone(), LocalTransforms[i]);
+        Geom *g = Children[i]->Clone();
+        c->AddChild(g, LocalTransforms[i]);
     }
     return c;
 }
