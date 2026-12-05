@@ -131,20 +131,6 @@ struct WaterWeaponArc : Thing {
     }
     virtual void Render();
     void Trigger(VuVec &rSource, VuVec &rDir, bulletdef_s *bullet, TargetInfo *Owner);
-
-    /* Taken from the level's buffer, 16-byte aligned and cleared. */
-    static void *operator new(size_t size) {
-        void *mem;
-
-        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
-        DAT_0064ecd0->intaddr += size;
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
-        memset(mem, 0, size);
-        return mem;
-    }
-    static void operator delete(void *mem) {
-    }
 };
 
 #endif

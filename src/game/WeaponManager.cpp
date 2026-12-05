@@ -206,7 +206,7 @@ WeaponManager::WeaponManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             Def->AttachedParticle = LookupDebrisEffectPage(Def->AttachedParticleName, 0);
         }
     }
-    mpElecWpnArc = new WaterWeaponArc(Buffer, BufferEnd);
+    mpElecWpnArc = new (1) WaterWeaponArc(Buffer, BufferEnd);
 }
 
 // SYNTHETIC: BIONICLE 0x4b1b10

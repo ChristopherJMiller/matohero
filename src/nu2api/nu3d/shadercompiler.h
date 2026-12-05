@@ -45,8 +45,9 @@ static __inline void *operator new(size_t size, VirtualStackAllocator &arena) {
     return p;
 }
 
-static __inline void operator delete(void *p, VirtualStackAllocator &arena) {
-    arena.top = (char *)p;
+/* Empty, and called from the unwind funclets of `new (arena)` expressions (the original's is
+ * the exe-wide empty function). */
+inline __declspec(noinline) void operator delete(void *p, VirtualStackAllocator &arena) {
 }
 
 

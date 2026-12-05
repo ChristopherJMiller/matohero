@@ -574,7 +574,7 @@ static __inline VuVec CrossVec(VuVec &a, VuVec &b) {
 // FUNCTION: BIONICLE 0x41ab60
 Creature *CreatureManager::NewCreature(int id) {
     int cdid = ((GameAI *)DAT_0064dc80)->RemapCreatureId(id);
-    Creature *cr = new Creature(cdid, 0);
+    Creature *cr = new (1) Creature(cdid, 0);
 
     if (cr != NULL) {
         if (cr->m_ok == 0) {

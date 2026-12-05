@@ -1,3 +1,9 @@
+#define DYNO_EARLY_NEW
+#include "Toolkit/Memory.h"
+struct ContactJoint;
+template <> struct DynoEarlyNew<ContactJoint> {
+    enum { value = 1 };
+};
 #include "Engine/DynoScene.h"
 #include "Contact/ContactPoint.h"
 #include "Joints/Constraint.h"
@@ -81,7 +87,7 @@ bool Agent::UpdateManifold(DynoScene *Engine) {
                 MB = &Engine->DefaultMaterial;
             }
             float Friction = (MB->Friction + MA->Friction) * 0.5f;
-            ContactJoint *NewCj = new (0) ContactJoint(BodyA, BodyB, Friction, NewP->Hash);
+            ContactJoint *NewCj = new ContactJoint(BodyA, BodyB, Friction, NewP->Hash);
             NewCj->Update(NewP->Point, NewP->Normal, NewP->Depth);
             NewJointList.AddHead(NewCj);
         }

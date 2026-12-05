@@ -10,6 +10,25 @@ extern "C" {
 /* CreateBox and CreateSphere call the geoms' constructors out of line. */
 #define DYNO_CTOR_ATTR __declspec(noinline)
 #define DYNO_INLINE_NEW
+#define DYNO_EARLY_NEW
+#include "Toolkit/Memory.h"
+struct BoxGeom;
+struct SphereGeom;
+struct RigidMass;
+struct RigidBody;
+template <> struct DynoEarlyNew<BoxGeom> {
+    enum { value = 1 };
+};
+template <> struct DynoEarlyNew<SphereGeom> {
+    enum { value = 1 };
+};
+template <> struct DynoEarlyNew<RigidMass> {
+    enum { value = 1 };
+};
+template <> struct DynoEarlyNew<RigidBody> {
+    enum { value = 1 };
+};
+
 #include "Engine/DynoScene.h"
 #include "Contact/Manifold.h"
 #include "Joints/Constraint.h"
@@ -522,11 +541,11 @@ void DynoScene::RemoveAgents(Geom *G) {
 
 // FUNCTION: BIONICLE 0x599a90
 RigidBody *DynoScene::CreateBox(float Mass, VuVec &Extents) {
-    BoxGeom *G = new (0) BoxGeom(Extents);
+    BoxGeom *G = new BoxGeom(Extents);
     if (G) {
-        RigidMass *M = new (0) RigidMass(Mass, Extents);
+        RigidMass *M = new RigidMass(Mass, Extents);
         if (M) {
-            RigidBody *B = new (0) RigidBody(M, G);
+            RigidBody *B = new RigidBody(M, G);
             if (B) {
                 return B;
             }
@@ -537,11 +556,11 @@ RigidBody *DynoScene::CreateBox(float Mass, VuVec &Extents) {
 
 // FUNCTION: BIONICLE 0x599bd0
 RigidBody *DynoScene::CreateSphere(float Mass, float Radius) {
-    SphereGeom *G = new (0) SphereGeom(Radius);
+    SphereGeom *G = new SphereGeom(Radius);
     if (G) {
-        RigidMass *M = new (0) RigidMass(Mass, Radius);
+        RigidMass *M = new RigidMass(Mass, Radius);
         if (M) {
-            RigidBody *B = new (0) RigidBody(M, G);
+            RigidBody *B = new RigidBody(M, G);
             if (B) {
                 return B;
             }
@@ -552,11 +571,11 @@ RigidBody *DynoScene::CreateSphere(float Mass, float Radius) {
 
 // FUNCTION: BIONICLE 0x599d10
 RigidBody *DynoScene::CreateEllipseY(float Mass, float Radius, float YScale) {
-    EllipseGeom *G = new (0) EllipseGeom(Radius, YScale);
+    EllipseGeom *G = new EllipseGeom(Radius, YScale);
     if (G) {
-        RigidMass *M = new (0) RigidMass(Mass, Radius);
+        RigidMass *M = new RigidMass(Mass, Radius);
         if (M) {
-            RigidBody *B = new (0) RigidBody(M, (Geom *)G);
+            RigidBody *B = new RigidBody(M, (Geom *)G);
             if (B) {
                 return B;
             }

@@ -98,7 +98,27 @@ struct DynoMemBase {
     }
 };
 
+#ifdef DYNO_EARLY_NEW
+/* A class whose `new T` the original expands in place with the early-return allocation
+ * (DynoScene's CreateBox and the like): `new T`, not `new (0) T`, so the unwind code of
+ * the expression calls the one-argument `operator delete`. A TU opts in with DYNO_EARLY_NEW
+ * and specialises DynoEarlyNew<T>::value before including the class's header. */
+template <class T> struct DynoEarlyNew {
+    enum { value = 0 };
+};
+template <class T, int Early = DynoEarlyNew<T>::value> struct DynoMemSel : DynoMemBase {};
+template <class T> struct DynoMemSel<T, 1> : DynoMemBase {
+    __forceinline static void *operator new(size_t size) {
+        return Memory::AllocEarly(size);
+    }
+    __forceinline static void *operator new(size_t size, int i) {
+        return DynoMemBase::operator new(size, i);
+    }
+};
+template <class T> struct DynoMem : DynoMemSel<T> {
+#else
 template <class T> struct DynoMem : DynoMemBase {
+#endif
     static void operator delete(void *p) {
         Memory::Free(p, sizeof(T));
     }

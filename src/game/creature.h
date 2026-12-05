@@ -546,6 +546,10 @@ struct Creature {
     static void *operator new(size_t size);
     static void operator delete(void *mem) {
     }
+    /* `new (1) Creature`: the same allocation; its placement delete (the new-expression's
+     * unwind code) hands the block back to the pool. */
+    static void *operator new(size_t size, int clear);
+    static void operator delete(void *mem, int clear);
     Creature(int id, int isplayer);
     ~Creature();
     void ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set);
@@ -740,6 +744,18 @@ inline void *Creature::operator new(size_t size) {
         memset(mem, 0, 0xf40);
     }
     return mem;
+}
+
+inline void *Creature::operator new(size_t size, int clear) {
+    void *mem = NuMemBlkAlloc(CreatureList::memblk);
+    if (mem != NULL) {
+        memset(mem, 0, 0xf40);
+    }
+    return mem;
+}
+
+inline void Creature::operator delete(void *mem, int clear) {
+    NuMemBlkFree(CreatureList::memblk, mem);
 }
 
 #endif
