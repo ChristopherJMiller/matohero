@@ -436,6 +436,9 @@ portable platform layer for Linux.
   (`PuzzleSegmentInProgress`: the flag cleared before `PlaySfxById`), the rest form
   (notes.refuse.md). `AISysGetPathPos` (5.3 KB) proven equivalent, not same code: the inlined
   interpolation's load order and a duplicated loop-condition block.
+- The merged prover over every reccmp-exact function: 3278 of 3858 proven; no unwind-code difference
+  left after the nine fixed. The refusals are form or prover limits (a pooled empty-string tail in 22,
+  slot order, ICF folds, STL try blocks): notes.exactscan.md, with two prover follow-ups.
 - Running: structural passes on GetManifoldTriangleBox, DynoScene::SolveConstraints,
   FPSPlayer::Terrain, NuPartDrawBatch.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
