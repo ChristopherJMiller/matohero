@@ -279,6 +279,11 @@ portable platform layer for Linux.
   (`build/scratch/r3/ClipFeatures.cc.v1.cpp` drops the `Contacts` constructor call as the original);
   `ComputeDeterminants`' double loop allocation (i in ebp, j in edx); `HingeJoint`'s W1/W2 slots
   shared with R2 (0x10 of frame).
+  Smoke PASS (826 s, coverage 2767) with the five hooked, but none is called: the route steps the
+  physics scene (`DynoScene::Evolve` 7,725 calls, 87 bodies added) without island sweeps, contacts or
+  joints, so the DynoSDK contact code (these five, `BoxGeom::SupportFeature`,
+  `GetManifoldTriangleBox`) is checked by reccmp, fgroup, nanarm and asm review only. A lead: a
+  smoke route through physics debris or a breakable object would reach it.
 - Running: round 3 continued: `ConvexMesh::SupportFeature`, `DynoTri::SphereCast`,
   `KdTerrain::RayCast`, `GetManifoldCapsuleCapsule`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
