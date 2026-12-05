@@ -304,8 +304,18 @@ portable platform layer for Linux.
   instructions) stall on slot layout; the round's gains came from 200-650 instruction functions at
   35-65%. Leads: `TerrainCharacter::Move`'s fourth scalar slot (notes, slot maps),
   `FindBestTarget`'s `Time`/`Time2` with `VU_MAGNITUDE` as a base.
-- Running: round 3 continued: `ShaderCompilerBase::Configure`, `RadarMap::cropToCircle2`,
-  `PickupManager::Find`, `ClipPolyToPlanes`.
+- Round 3, seventh set: `RadarMap::cropToCircle2` 71.25% to 72.45% (an uninitialized-read fix:
+  the top zero stores are `radar1.z` and `radar2.z` as the original at 0x594228; ours zeroed
+  `seg1.z`, dead, and never `radar2.z`, which the intersection and scale read; left: slot order
+  only), `PickupManager::Find` 67.4% to 81.2% (the halo identity matrix field by field, NuStrLen
+  once, pointer-walk mask loops, a shared requirement tail). Smoke PASS (661 s, coverage 2768):
+  `Find` called once (level load); `cropToCircle2` 0 times (the radar crop is off the smoke
+  route). `ShaderCompilerBase::Configure` 61.1% to 87.1% (two read fixes: the VTF normal UV set
+  is the byte at +0xae, ours read +0xa8; the specular UV set a byte at +0xaa, ours a short),
+  `ClipPolyToPlanes` 38.9% to 62.9% (the hit arm's pointer bump and edge before the divide):
+  merged, smoke next.
+- Running: round 3 continued: `CutSceneManager::LoadCutScenes`, `LevelManager::FindShootable`,
+  `NuShaderObjectKeyGenerate3`, `AIScriptProcess`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
