@@ -428,7 +428,16 @@ portable platform layer for Linux.
   tools/reccmp_fixes.py pairs all 54 annotated ones exactly (each verified: the same users on both sides),
   installed by tools/reccmp and every Compare builder. ApplyFog exact, GetPointOfInterest 80.41%.
   Smoke of both PASS (653 s, coverage 2778).
-- Running: the dfequiv audit fixes (then merge; WaterArc::Process 4.1 KB is then provable).
+- dfequiv SSE/fs:/EH merged after the audit's fixes (284 -> 308 non-exact proven, none lost). Counted
+  6106 -> 6111, 64.39% -> 64.75% of bytes: `WaterArc::Process` (4163 B, with the static pairing fix),
+  `ToyResidentManager::HoldWeaponTwoHands`, `DynoScene::DynoScene`, `SphereGeom::Clone`,
+  `CompoundGeom::Clone`; the other 17 same-code proofs were already counted. Smoke PASS (648 s, 2776).
+- Prover refusal triage (40 largest uncounted 90%+): one real order bug fixed
+  (`PuzzleSegmentInProgress`: the flag cleared before `PlaySfxById`), the rest form
+  (notes.refuse.md). `AISysGetPathPos` (5.3 KB) proven equivalent, not same code: the inlined
+  interpolation's load order and a duplicated loop-condition block.
+- Running: structural passes on GetManifoldTriangleBox, DynoScene::SolveConstraints,
+  FPSPlayer::Terrain, NuPartDrawBatch.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
