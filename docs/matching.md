@@ -3878,6 +3878,21 @@ exact; `tools/permute.py` automates some of them.
       shares a block with a compare-tree case goes into the table group when written alone at
       its position (MSVC cross-jumps the identical blocks);
     - swapping a float product's operands never changed the code (three functions).
+    The last two passes (`IsPlasmaCutscene`, `IsPirakaPending`, `ScenePresent`,
+    `GUIWindowAddText/Button/List`; `WavReader::SeekTime` effective):
+    - a guard function whose original has two return-false blocks (the guard's, and the loop's
+      end with esi popped) gets a `return false;` inside the guard block after the loop as well
+      as the guard's own; one trailing return folds them;
+    - return 0 laid out before a shared `mov eax,1` block: an early `if (g) return 0;`, then
+      `if (a != b) { if (c == 0) return 0; } return 1;`;
+    - a bank index read into a local (`bank = g->cur; g->m_DataBank[bank].Pool`) gives the
+      original's `lea [idx+base+off]` with the owner in ecx; a reference accessor gave add/add;
+    - a tail that stores once comes from one result local set in both arms;
+    - `if (a && b) {...} else {...}` emits the else block after the fall-through arm;
+    - dead ends: float product operand order (24 flipped products, byte-identical output); a
+      self-assignment such as `m->_13 = m->_13`, dropped even through a local; four bit-field
+      stores never gave the original's xor-insert form; a byte load that clobbers its own address
+      register (ours `push ebx; mov bl,..; pop ebx`) is allocation.
     Dead ends: `mov eax,1` before `pop esi` in small actions; a bitfield read-modify-write through
     a register (`Action_SetTargetable`). An orig-only `faddp` at an arm's end can be cross-jumped
     into a shared tail in ours (`GUIWindow::Animate`: the same sum, not a miscompile).

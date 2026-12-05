@@ -236,11 +236,14 @@ portable platform layer for Linux.
   `CapsuleGeom::GetInertiaTensor`, `RenderBox`, `RenderSphere` exact, `AddAgent` and `AddJoint`
   raised. src/game remainder (20): `PlasmaMgr::IsPlasmaCutscene`, `Profile::IsPirakaPending`,
   `CutSceneManager::ScenePresent` exact. 9 batch passes so far (2026-12-04): 22 exact of 162
-  tried (14%). Lead: `EffectsManager::~EffectsManager` (0x42f240) is a scalar deleting
+  tried (14%). gameapi and nu2api rest (33): `GUIWindowAddText`, `GUIWindowAddButton`,
+  `GUIWindowAddList` exact, `WavReader::SeekTime` counted (reccmp effective). All ten passes:
+  25 exact of 195 (13%); every small function had a pass. Lead: `EffectsManager::~EffectsManager` (0x42f240) is a scalar deleting
   destructor (`call 0x402980; mov eax,esi; ret 4`); its annotation looks wrong.
-- Running: the last batch pass (gameapi and nu2api rest, 33); round 3 of structural passes on
+- Running: round 3 of structural passes on
   larger 45-65% functions, one worker each (plan: `build/scratch/round3-plan.md`):
-  `GUI_DrawTextTicker`, `SpineResidentManager::ProcessLink`, `ManageAICreatures`.
+  `GUI_DrawTextTicker`, `SpineResidentManager::ProcessLink`, `ManageAICreatures`,
+  `charbaseUpdateInst`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
