@@ -1435,29 +1435,28 @@ void LevelManager::SetCheckpointMessage(int Indx) {
 void LevelManager::FindCharDefAreas(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER Spline;
     CHARDEFDOWNLOADDATA *Data;
+    int i;
 
     NumCharDefAreas = LEV->NumCharAreas - 2;
     if (NumCharDefAreas < 0) {
         NumCharDefAreas = 0;
     }
-    Data = (CHARDEFDOWNLOADDATA *)((Buffer->intaddr + 15) & ~15);
+    CharDefAreaData = (CHARDEFDOWNLOADDATA *)((Buffer->intaddr + 15) & ~15);
+    Data = CharDefAreaData;
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumCharDefAreas * sizeof(CHARDEFDOWNLOADDATA);
-    CharDefAreaData = Data;
     CurrentCharDefArea = NULL;
-    int i;
-    if (NumCharDefAreas <= 0) {
-        return;
-    }
     i = 1;
-    do {
-        Data->Name = LEV->CharAreaName[i];
-        Data->DownloadId = i;
-        GenSplineFind(LEV->Scene, Data->Name, &Spline);
-        Data->Bounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
-        Data++;
-    } while (i++ < NumCharDefAreas);
-    
+    if (NumCharDefAreas > 0) {
+        do {
+            Data->Name = LEV->CharAreaName[i];
+            Data->DownloadId = i;
+            GenSplineFind(LEV->Scene, Data->Name, &Spline);
+            Data->Bounds = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+            i++;
+            Data++;
+        } while (i - 1 < NumCharDefAreas);
+    }
 }
 
 // FUNCTION: BIONICLE 0x472520
@@ -3950,7 +3949,6 @@ void LevelManager::RenderContextMovement() {
 }
 
 /* The other debug draw call shapes (the same empty function, folded into 0x5af030). */
-#define DrawDebugSphere3 ((void (*)(VuVec *, float, int))NuEmptyFolded)
 #define DrawDebugScene ((void (*)(void *))NuEmptyFolded)
 #define DrawDebugMtx ((void (*)(VuMtx *, float, int, int, int, float))NuEmptyFolded)
 #define DrawDebugLine ((void (*)(VuVec *, VuVec *, int, int, int, float))NuEmptyFolded)
@@ -3967,7 +3965,7 @@ void LevelManager::RenderAbilityTrigger() {
 
     Trigger = AbilityTrigger;
     if (Game.GenFlags[0x1d] != 0) {
-        for (i = 0; i < NumAbilityTriggers; i++) {
+        for (i = 0; i < NumAbilityTriggers; i++, Trigger++) {
             if ((Trigger->HiddenByShootable == NULL || Trigger->HiddenByShootable->Active == 0) &&
                 (Trigger->HiddenByPuzzle == NULL || Trigger->HiddenByPuzzle->Progress > Trigger->HiddenByPuzzle->NumSegments)) {
                 if (Trigger->Bounds != NULL) {
@@ -3976,11 +3974,10 @@ void LevelManager::RenderAbilityTrigger() {
                         DrawDebugSphere((VuVec *)Trigger, 1.5f, 0xff00ff, 1, 2, 2500.0f);
                     }
                 } else {
-                    DrawDebugSphere3((VuVec *)Trigger, 1.5f, 0xffffff);
+                    DrawDebugSphere((VuVec *)Trigger, 1.5f, 0xffffff, 1, 2, 2500.0f);
                     DrawDebugSphere((VuVec *)Trigger, 1.5f, 0xffffff, 1, 2, 2500.0f);
                 }
             }
-            Trigger++;
         }
     }
 }
@@ -4066,9 +4063,9 @@ void LevelManager::RenderSkydome() {
         }
         NuMtxCopy((NUMTX *)&mtx, &numtx_identity);
         if (theCutSceneManager != NULL && (theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0)) {
-            Copy3((NUVEC *)&mtx.m[3][0], (NUVEC *)&theCutSceneManager->CutCamera.NuCam->mtx._30);
+            *(NUVEC *)&mtx.m[3][0] = *(NUVEC *)&theCutSceneManager->CutCamera.NuCam->mtx._30;
         } else {
-            Copy4((VuVec *)&mtx.m[3][0], &DAT_00652cbc->Pos);
+            *(VuVec *)&mtx.m[3][0] = DAT_00652cbc->Pos;
         }
         NuMtxCopy((NUMTX *)&smtx, (NUMTX *)&mtx);
         smtx.m[0][0] = 1.0f;
