@@ -400,8 +400,19 @@ portable platform layer for Linux.
 - A fresh float-grouping sweep (838 uncounted functions): 1725 sums SAME, 27 DIFFERENT, 252
   UNKNOWN; `NuPartSetRepeatBox` ROUNDING FIX (MSVC re-associated `m * c.x * size.x`; float locals
   keep the written grouping), the rest unrolled copies or tool artefacts (notes.fgsweep.md).
-- Running: the dfequiv SSE/fs: extension (audit before it counts), the wrong-data scans (fields,
-  globals, constants below 80%), the unpaired float sums in the worst seven functions.
+- Wrong-data scans (operand, field-displacement, substitution, width scans; 108 leads, about 80
+  checked): two BUG FIXES, wrong-field stores: `Action_CreateCreatures` set the spawn locator in
+  `ai.respawn_locator` (the original: `ai.locator`), `VFX_Process` a cutscene key's rate in the
+  instance's `gframe` (notes.fields.md).
+- NaN-arm sweep (838 functions): 2181 compares SAME; NaN FIXES in `SmartTextEx` and
+  `DebrisProcessControlChunks`; `eduicbProcessGradPick`'s lowers its score (Needs from Chris).
+- Unpaired float sums (199 in seven functions, 190 SAME): ROUNDING FIXES in `MeshGeom::GetMinMax`
+  (26% to 32%) and `TerrainCharacter::Move`; two more lower their scores (Needs from Chris).
+- Smoke of the field, NaN and rounding fixes PASS (627 s, coverage 2777; `VFX_Process` 8056 calls,
+  `DebrisProcessControlChunks` 21516, `SmartTextEx` 710). 6106/6819 (89.54%), 64.39% of bytes.
+- Running: the dfequiv SSE/fs: extension (audit before it counts), the call-set triage (42
+  functions calling a different set of functions; ClosestPointOnTriangle judged: inlining and a
+  cross-jumped tail, signs right).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
