@@ -843,7 +843,8 @@ void AIPathCnxControllerSetOnRange(AIPATHCNXCONTROLLER_s *controller, int from, 
         if (to > nframes) {
             to = nframes;
         }
-        for (i = from - 1; i <= to - 1; i++) {
+        to--;
+        for (i = from - 1; i <= to; i++) {
             controller->bitfield[i % 32] |= 1 << (i / 32);
         }
     }

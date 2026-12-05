@@ -5646,8 +5646,8 @@ void GUI_GetNumHelpLines(GUIWindow *caller, void *destination, int param) {
             *(int *)destination = NumHelpLines;
             return;
         }
-        NumHelpLines++;
         i = n;
+        NumHelpLines++;
     } while (i < 7);
     *(int *)destination = NumHelpLines;
 }

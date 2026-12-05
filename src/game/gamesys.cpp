@@ -467,7 +467,10 @@ int GameSystem::Paused() {
 // FUNCTION: BIONICLE 0x44bc60
 int GameSystem::CanPause() {
     if (DAT_006517c0 != NULL) {
-        if (DAT_006517c0->MagnetFadeVal != 0.0f || DAT_006517c0->WaitIntroCutscene != 0 || DAT_0064dd28 != 0.0f) {
+        if (DAT_006517c0->MagnetFadeVal != 0.0f || DAT_006517c0->WaitIntroCutscene != 0) {
+            return 0;
+        }
+        if (DAT_0064dd28 != 0.0f) {
             return 0;
         }
     }
@@ -1728,14 +1731,14 @@ static void CreateBurnoutMenu() {
 // FUNCTION: BIONICLE 0x44f110
 static void cbEdTintCol(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIITEM_COLOURPICK *cp;
-    TINTSCREEN *t;
+    int i;
     unsigned int col;
     char buf[0x40];
 
     cp = (EDUIITEM_COLOURPICK *)item;
-    t = &TINTS[item->uval];
-    t->Col = (((unsigned char)(int)(cp->b * 128.0f) << 8 | (unsigned char)(int)(cp->g * 128.0f)) << 8 | ((int)(cp->r * 128.0f) & 0xff)) | (t->Col & 0xff000000);
-    col = TINTS[item->uval].Col;
+    i = item->uval;
+    TINTS[i].Col = (((unsigned char)(int)(cp->b * 128.0f) << 8 | (unsigned char)(int)(cp->g * 128.0f)) << 8 | ((int)(cp->r * 128.0f) & 0xff)) | (TINTS[i].Col & 0xff000000);
+    col = TINTS[i].Col;
     // STRING: BIONICLE 0x5ccd30
     sprintf(buf, "Tint - %d,%d,%d,%d", col & 0xff, (col >> 8) & 0xff, (col >> 16) & 0xff, col >> 24);
     if (TintMenu != NULL) {

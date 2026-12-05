@@ -1026,6 +1026,15 @@ void FindSplineMtx_90(BIOSPLINE *Spline, float KVal, VuVec *Upwards, VuMtx *Mtx,
     TidyMtx(Mtx);
 }
 
+/* The point count through the holder alone (a NULL Data falls into the inner function's own
+ * test), as GenSplineAlreadyClosed inlines it. */
+__inline int GenSplineNumPointsOfHolder(SPLINEHOLDER *Holder, int AllPoints) {
+    if (Holder != NULL) {
+        return GenSplineGetNumPoints(Holder->Data, Holder->Type, AllPoints);
+    }
+    return 0;
+}
+
 /* Two points closer than this (squared) make a spline's ends meet. */
 // GLOBAL: BIONICLE 0x607600
 static float ClosedPointMaxDistSqr = 0.01f;
@@ -1036,10 +1045,13 @@ int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints) {
     VuVec B;
     int NumPoints;
 
-    NumPoints = GenSplineGetNumPointsInline(Holder, AllPoints);
+    NumPoints = GenSplineNumPointsOfHolder(Holder, AllPoints);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, 0, &A);
     GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, NumPoints - 1, &B);
-    if (((B.z - A.z) * (B.z - A.z) + (B.x - A.x) * (B.x - A.x)) + (B.y - A.y) * (B.y - A.y) <= ClosedPointMaxDistSqr) {
+    float dx = B.x - A.x;
+    float dy = B.y - A.y;
+    float dz = B.z - A.z;
+    if ((dz * dz + dx * dx) + dy * dy <= ClosedPointMaxDistSqr) {
         return 1;
     }
     return 0;
