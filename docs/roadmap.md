@@ -446,7 +446,12 @@ portable platform layer for Linux.
   (named locals are spilled and the sum regrouped).
 - The five functions whose source uses `new (0)` have unwind funclets that differ (SceneManager::Initialise,
   CreateShape, LoadFromDynoBlock2, RigidHelper::CreateObject; ClipFeatures has an extra guarded static).
-- Running: those five funclet fixes.
+- Four of them fixed (plain `new T` through the DYNO_EARLY_NEW opt-in; each funclet's delete frees to the
+  original's Memory_Pools slot, all 11 pairs checked). ClipFeatures stays open: the PS2 declares
+  `static VuVec Contacts[50]` like `Planes[20]`, yet the original constructs only Planes with an unwind
+  state; a worker's made-up single-object type was dropped. Smoke PASS (638 s, coverage 2780).
+- Running: a permuter batch over the 452 uncounted 60-93% functions, largest first (r3-perm, adaptive
+  budget; apply gains with tools/permapply.py), and structural passes on six unstudied functions.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
