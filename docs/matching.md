@@ -3787,6 +3787,34 @@ exact; `tools/permute.py` automates some of them.
     functions, 0 DIFFERENT. The commonest real difference: `!(a >= b)`, or an if/else written
     inverted, where the original has `a < b` (`test ah,1` against `test ah,5`). Its partition table
     (docstring) gives the C condition for each jump form.
+  - **The NaN-arm sweep (21 functions, 2026-12-04).** Write the condition whose true-set is the
+    arm's outcomes: after `test ah,5`, `jp` to an arm means `!(a < b)`; after `test ah,1`, `jne`
+    means `!(a >= b)`; after `test ah,0x41`, `jne` means `!(a > b)` and `je` means `a > b` goes the
+    other way. Keep the original's compare side: `0.0f > tt` for `tt < 0.0f` makes MSVC reverse the
+    compare's operands, which fgroup then reports as DIFFERENT sums. A `?:` min or max decides which
+    operand wins on EQ and NaN: for `jp` on EQ, GT, NaN write `a < b ? a : b`. Check every unrolled
+    copy and the tail loop before calling a function class B (`Island::Sweep`'s six all agreed).
+    When the two builds keep two pointers in exchanged registers, nanarm's text pairing reports
+    reversed-operand DIFFERENTs: read those by hand. Four functions lost score for the original's
+    arm (`VFX_UpdateSystems` 53.6% to 44.7%: the fade min evaluates the call first, as the original
+    does at 0x4cfa97).
+  - **Smoke coverage counts calls through the hooks.** When a caller is hooked (`--also`, or newly
+    counted), its calls to our copies go direct, so its callees can leave the trace (1275 to 1273:
+    11 callees out, 9 hooked callers in). Diff the traces' called sets before reading a coverage
+    drop as a behaviour change.
+  - **gameaiscript.cpp (`Action_StaticSniperAttack` exact, `Action_SpinAround` 99.2%):**
+    `for (i = 0; ...)` against a hoisted `i = 0;` flips which parameter of a param loop gets `ebx`;
+    `c += NuStrLen("k") + 1; Call(c)` against `Call(c + 1 + NuStrLen("k"))` changes the `lea`;
+    a zero stored at a call argument's base + 4 is `.y` (count the pending pushes); `float &`
+    aliases of member fields cost a frame temporary across a call; `mag = Call(); if (r*r > mag)`
+    gives `fld; fld st0; fmul; fcomp st(2)`. A call whose result is an argument, written as its
+    own statement first (`int colour = NuRandInt();`), is called before the constant pushes.
+  - **Scheduling walls (SetPalNtsc, NuCameraClipTestExtentsAxisAligned, and 52 of the 70 functions
+    at 97% or more in the last-mile audit):** copy-chain order and x-term-first loads that MSVC
+    canonicalises; neither operand order nor association moves them. A block with two predecessors
+    is placed after its later predecessor, and a `goto` into it doesn't keep it inline
+    (`ParseExpression`). Ghidra can misplace stores of FPU-carried values (`fst` in an arm,
+    `fstp` at the join): read the asm.
   - **Hidden allocations shift every temporary.** MSVC hands out expression temporaries round
     robin (eax, ecx, edx). When every temporary of a hunk is exactly one register ahead in the
     original (`AddPart`, 0x5004c6-0x5005a7), the original has one extra allocation earlier (a dead

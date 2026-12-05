@@ -181,9 +181,30 @@ portable platform layer for Linux.
 - **`tools/nanarm.py`, merged:** 60 compares in 24 uncounted functions send NaN to the other arm
   (0 in the exact functions). A sweep over 21 of them is running (`worker/nansweep`); the two
   in gameaiscript.cpp (`Action_StrafeAttack2`, `Action_MoveToLocator`) wait for its worker.
-- Running: the gameaiscript.cpp trio (`Action_SpinAround`, `StaticSniperAttack`,
-  `GetBoomerangTarget`); a Fable audit of the 70 uncounted functions at 97% or more (what stands
-  between each and being counted; `worker/long-finish1`); the NaN-arm sweep.
+- Round 6: the NaN-arm sweep (21 functions; nanarm 54 DIFFERENT to 6, those 6 a pairing artifact
+  of `Island::Sweep`'s exchanged registers), the last three gameaiscript.cpp NaN arms,
+  `Action_StaticSniperAttack` exact with a logic fix (the vector to the opponent flattened in y, not
+  w), `Action_SpinAround` 85.8% to 99.2%, `FaceResidentManager::LookAt` counted. Lower scores kept
+  for the original's NaN arm: `BroadPhase::AABBCastColliders2D`, `VFX_UpdateSystems`,
+  `ClosestPointsLineLine`, `FPSPlayer::ProcessContextMovement` (a layout search for the same jump
+  sets is a lead).
+- **Last-mile audit (Fable) of the 70 uncounted functions at 97% or more:** no behaviour
+  difference; 7 were already counted, `LookAt` now is, 52 are scheduling or register walls
+  (table in the merge's report; notes in `build/scratch/lastmile/`). Proposals:
+  - five dfequiv rules (the /GS cookie idiom, blocks before an argument's address is taken,
+    stores that can't reach an argument cell, sizes for functions Ghidra missed, commutative
+    crosswise learning) would count 11 more (about 9.5 KB): under a second Fable audit on
+    `worker/audit-dfequiv` before anything counts;
+  - offsetmatch: judge two differing fields of one instruction separately
+    (`SceneManager::Initialise`); a static guard sharing its address with an array end
+    (`BuildWaterTable`, a counting-rule judgement);
+  - dfequiv: a pointer argument can't point into the callee's frame
+    (`CollideWithContextMovement`, 2091 bytes; not small).
+- Leads: `Island::Sweep`'s GeomA/GeomB store order (the original stores GeomA first);
+  `DynoTri::SphereCast`'s unpaired capsule compares (0x5a2609); `RayCastCapsule`'s `Disc`
+  (the original compares with a float constant: a float `Disc`?); `DynoScene::OldSphereCast`
+  (the original advances one pointer in place).
+- Running: the dfequiv rules audit.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
