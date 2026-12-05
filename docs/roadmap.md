@@ -270,9 +270,17 @@ portable platform layer for Linux.
   `RenderCapsule` 18.4% to 35.6% (rewritten from the PS2's VuVec locals). Leads: BoxBox's quad
   block (178 bytes: the original rewrites UpF's slot before `QuadB[1]`), `VFX_Render`'s blend
   temps once its two low dwords are found, `RenderCapsule`'s Height copies (0x40 of frame).
-- Running: round 3 continued (DynoSDK, after the SupportFeature and TriangleBox results):
-  `ClipFeatures`, `HingeJoint::AddConstraints`, `GjkSimplex::ComputeDeterminants`,
-  `Island::Sweep`.
+- Round 3, fourth set (DynoSDK, 2026-12-05): **`Island::Sweep` 51.6% to effective** (`VU_MAGNITUDE`,
+  the original's single-precision SSE, a behaviour fix; GeomA stored before GeomB; `qsort` at
+  0x5b5db0 added to `src/library.h`), `ClipFeatures` 40.5% to 67.5% (plane offset grouping fix),
+  `GjkSimplex::ComputeDeterminants` 47.0% to 55.4% (a DetCache grouping fix),
+  `HingeJoint::AddConstraints` 52.3% to 54.25% (a row's grouping fix; the worker's LeverB.z change
+  was a dead store, not taken). Leads: `ClipFeatures`' ebx/edi rotation, then its i/j plane walker
+  (`build/scratch/r3/ClipFeatures.cc.v1.cpp` drops the `Contacts` constructor call as the original);
+  `ComputeDeterminants`' double loop allocation (i in ebp, j in edx); `HingeJoint`'s W1/W2 slots
+  shared with R2 (0x10 of frame).
+- Running: round 3 continued: `ConvexMesh::SupportFeature`, `DynoTri::SphereCast`,
+  `KdTerrain::RayCast`, `GetManifoldCapsuleCapsule`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a

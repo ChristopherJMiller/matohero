@@ -3915,6 +3915,44 @@ exact; `tools/permute.py` automates some of them.
     - a compare's operand order follows `sum > w*k` against `w*k < sum`, with the same NaN arm;
     - the PS2 locals list (`tmp`, `actvel`) names a missing temp; slots.py shows `lea esp,[esp]`
       padding as a fake slot.
+    Round 3, later sets (VFX, DynoSDK: `SupportFeature` 46 to 96% proven, `Island::Sweep` 52% to
+    effective, `GetManifoldTriangleBox` 12 to 75%, `VFX_UpdateSystems` 45 to 76%):
+    - MSVC reassociates a three-term float sum whatever the source order or parentheses (six orders,
+      identical code); only a named partial (`p = a + b; r = p + c;`) holds a grouping, and a nearby
+      edit can flip an unrelated sum: run fgroup after every edit. The inline `VuVec::Dot` compiles
+      to (y + z) + x, the original's, where hand-written dot products regrouped;
+    - vector arithmetic through the VuVec operators (`AddFwd`, unary `-`, in-place `+=`/`-=`) gives
+      the original's 16-byte temporaries and 4-word copies; `VuVec X = -Y;` at the declaration gives
+      a two-level temporary, `X = -Y;` three; an x87 value kept across three sums means in place;
+    - look for calls the original doesn't make: the `ContactPoint2` constructor is expanded in place
+      in the contact builders (BoxBox, ClipFeatures), and a CRT call left as the only diff may lack its
+      `src/library.h` marker (`qsort` at 0x5b5db0 made `Island::Sweep` effective);
+    - an SSE `mulps/shufps/addss/movhlps/addss/sqrtss` is `VU_MAGNITUDE`, and it is behaviour (single
+      precision, (x*x + y*y) + z*z): a hand-written `sqrt()` differed in code and result;
+    - no cached pointer locals where the original rereads (`Box->Transform`, `Extents`, the VFX key
+      spelled out as `vfx_data->VFXList[h].key[idx]` in each read: +10 to +17 points), but keep the
+      PS2's own pointer locals (`GjkA`, `GjkB`) and give a scalar the original loads before a pointer
+      chain its own local (`float dt = Scene->dt;`);
+    - store order steers registers for the whole following block (`Island::Sweep`'s GeomA before
+      GeomB); a global register rotation can cost more than real structure gains, so judge a variant
+      by the blind diff too;
+    - a float spilled through fstp/fld is a `(float)` cast or a named float, and it is behaviour (the
+      original rounds there); read min, max and clamps from the jump (`test ah,5; jp` after
+      `fld a; fcomp b` is a < b; `test ah,0x41; jne` is a > b), not from Ghidra;
+    - a store the original omits is often dead, not behaviour: `HingeJoint`'s LeverB.z is overwritten
+      by `PlaneSpace` (by reference) before any read. Follow the next reads, through calls, first;
+    - a global read once into locals steers allocation (`ki = editing_key; ek = (short)ki;`: 74.5
+      against 69.7 for the other order); a PS2 `VuMtx` local stays 64 bytes when three rows are used;
+    - a loop counter MSVC rebases to 0 stays put when the step is a named local shared by the lookup
+      and the increment (`Next = Ang + 0x2000; ... Ang = Next;`);
+    - `if (b++ > limit)` compares the old value: read which one the original compares.
+    - an inlined `VuVec::operator*` is a body-local temp copied to the destination; a vector the
+      original builds in a matrix row is a reference to the row (`VuVec &up = *(VuVec *)M.m[1];`);
+      `a || b` with the body between the tests and the else after is `if (a) goto body; if (b) {
+      body: ... } else ...` (`NewDefaultMove`);
+    - a whole-struct copy (`knot->cp[i] = cps[i]`, w included) instead of field copies decides whether
+      a loop counter stays in a register; a 12-byte hole next to a lone int can be a PS2-listed local
+      the PC compiler keeps (`SplineEditor::Process`'s `VuVec tpos`).
     Dead ends: `mov eax,1` before `pop esi` in small actions; a bitfield read-modify-write through
     a register (`Action_SetTargetable`). An orig-only `faddp` at an arm's end can be cross-jumped
     into a shared tail in ours (`GUIWindow::Animate`: the same sum, not a miscompile).
