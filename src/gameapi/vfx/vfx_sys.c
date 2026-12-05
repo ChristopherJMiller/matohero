@@ -1974,6 +1974,7 @@ void VFX_Render(int paused) {
     float fadeout;
     float blend;
     float ang;
+    float rot;
     ypos = 0.0f;
 
     for (i = 0; i < 40; i++) {
@@ -1985,31 +1986,36 @@ void VFX_Render(int paused) {
             *(_VUVEC *)&faceon._30 = *(_VUVEC *)&vfx_zero;
             for (j = 0; j < 16; j++) {
                 if (ivfx->special[j] != NULL && ivfx->special_key[j] >= 0) {
-                    tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]];
-                    time_passed = ivfx->time - tkey->time;
-                    time_left = tkey->parameter1 + tkey->time - ivfx->time;
-                    if (!(tkey->fadein > 0.0001f)) {
-                        fadein = 0.0001f;
+                    time_passed = ivfx->time - vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].time;
+                    time_left = vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].parameter1 + vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].time - ivfx->time;
+                    if (vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].fadein > 0.0001f) {
+                        fadein = vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].fadein;
                     } else {
-                        fadein = tkey->fadein;
+                        fadein = 0.0001f;
                     }
-                    fadeout = tkey->fadeout > 0.0001f ? tkey->fadeout : 0.0001f;
+                    tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]];
+                    if (tkey->fadeout > 0.0001f) {
+                        fadeout = tkey->fadeout;
+                    } else {
+                        fadeout = 0.0001f;
+                    }
                     blend = time_passed / fadein;
-                    if (blend >= 1.0f) {
-                        blend = 1.0f;
-                    }
+                    blend = blend < 1.0f ? blend : 1.0f;
                     if (time_left / fadeout < blend) {
                         blend = time_left / fadeout;
                     }
-                    blend = blend * tkey->alpha;
+                    blend = blend * vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].alpha;
                     rotated = 0;
-                    if (tkey->extra != NULL) {
-                        extra = (VFX_KEY_EXTRA_SPECIAL *)tkey->extra;
-                        ang = time_passed / tkey->parameter1;
+                    if (vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].extra != NULL) {
+                        extra = (VFX_KEY_EXTRA_SPECIAL *)vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].extra;
+                        ang = time_passed / vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].parameter1;
                         scale = (extra->scale_end - extra->scale_start) * ang + extra->scale_start;
-                        xrot = (NUANG)(((extra->rot_x_end - extra->rot_x_start) * ang + extra->rot_x_start) * 182.04445f);
-                        yrot = (NUANG)(((extra->rot_y_end - extra->rot_y_start) * ang + extra->rot_y_start) * 182.04445f);
-                        zrot = (NUANG)(((extra->rot_z_end - extra->rot_z_start) * ang + extra->rot_z_start) * 182.04445f);
+                        rot = (extra->rot_x_end - extra->rot_x_start) * ang + extra->rot_x_start;
+                        xrot = (NUANG)(rot * 182.04445f);
+                        rot = (extra->rot_y_end - extra->rot_y_start) * ang + extra->rot_y_start;
+                        yrot = (NUANG)(rot * 182.04445f);
+                        rot = (extra->rot_z_end - extra->rot_z_start) * ang + extra->rot_z_start;
+                        zrot = (NUANG)(rot * 182.04445f);
                         if (xrot != 0 || yrot != 0 || zrot != 0) {
                             rotated = 1;
                         }
@@ -2050,7 +2056,7 @@ void VFX_Render(int paused) {
                         m._32 = pos.z;
                         m._33 = pos.w;
                     }
-                    if (tkey->flags & VFX_KEY_FLAG_FACEON) {
+                    if (vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].flags & VFX_KEY_FLAG_FACEON) {
                         temp.x = m._30;
                         temp.y = m._31;
                         temp.z = m._32;
@@ -2067,7 +2073,7 @@ void VFX_Render(int paused) {
                         m._30 = m._30 + xpos;
                         m._32 = m._32 + zpos;
                     }
-                    if (tkey->flags & VFX_KEY_FLAG_GLASS) {
+                    if (vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].flags & VFX_KEY_FLAG_GLASS) {
                         NuSpecialDrawAt(ivfx->special[j], &m);
                     } else {
                         NuSpecialDrawAtAlpha(ivfx->special[j], &m, blend);
