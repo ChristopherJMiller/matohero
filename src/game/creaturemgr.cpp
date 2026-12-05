@@ -618,13 +618,15 @@ Creature *CreatureManager::AddDynamicSplineCreature(int id, char *scriptname, AI
     cr->FollowingSpline = spline;
     KdTerrain *terrain = SceneMgr->Scene->GetTerrain();
     float dist = terrain->SqrDistanceFromPoint(vStart, vClosestPoint, 2.0f);
-    VuVec *m1 = (VuVec *)tc->Mtx.m[1];
+    VuVec *m1;
     if (dist <= 4.0f) {
         VuVec n = vStart - vClosestPoint;
+        m1 = (VuVec *)tc->Mtx.m[1];
         (*m1) = n;
         NuVecNorm((NUVEC *)&(*m1), (NUVEC *)&(*m1));
         (*m1).w = 1.0f;
     } else {
+        m1 = (VuVec *)tc->Mtx.m[1];
         (*m1) = *(VuVec *)&v010;
     }
     tc->Upwards = (*m1);
@@ -632,10 +634,12 @@ Creature *CreatureManager::AddDynamicSplineCreature(int id, char *scriptname, AI
     vDir = vStart - vPointAlongSpline;
     NuVecNorm((NUVEC *)&vDir, (NUVEC *)&vDir);
     vDir.w = 1.0f;
-    (*(VuVec *)tc->Mtx.m[0]) = CrossVec((*m1), vDir);
-    NuVecNorm((NUVEC *)&(*(VuVec *)tc->Mtx.m[0]), (NUVEC *)&(*(VuVec *)tc->Mtx.m[0]));
-    (*(VuVec *)tc->Mtx.m[0]).w = 1.0f;
-    (*m1) = CrossVec(vDir, (*(VuVec *)tc->Mtx.m[0]));
+    VuVec c0 = CrossVec((*m1), vDir);
+    VuVec *m0 = (VuVec *)tc->Mtx.m[0];
+    (*m0) = c0;
+    NuVecNorm((NUVEC *)m0, (NUVEC *)m0);
+    (*m0).w = 1.0f;
+    (*m1) = CrossVec(vDir, (*m0));
     (*(VuVec *)tc->Mtx.m[2]) = vDir;
     tc->CanWalkOnWalls = 1;
     tc->ClimbWallMode = 1;

@@ -1526,8 +1526,8 @@ static void CreateCheckpointMenu() {
     int n;
 
     if (CheckpointMenu == NULL) {
-        memset(checkpoints, 0, sizeof(checkpoints));
         checkpoint_count = 0;
+        memset(checkpoints, 0, sizeof(checkpoints));
         // STRING: BIONICLE 0x5ccc14
         CheckpointMenu = eduiMenuCreate(256, 70, 180, 250, DAT_006524ec, cbEdMenuDestroy, "Reset to checkpoint");
         if (CheckpointMenu != NULL) {

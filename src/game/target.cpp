@@ -316,12 +316,13 @@ void TargetManager::SplashDamage(VuVec &Start, float InnerRadius, float OuterRad
                 Impulse = Rel;
                 NuVecNorm((NUVEC *)&Impulse, (NUVEC *)&Impulse);
                 Scale = (float)DamageVal;
+                TARGETDAMAGEFN fn = Target->DamageFn;
                 Impulse.x = Impulse.x * Scale;
                 Impulse.w = 1.0f;
                 Impulse.y = Impulse.y * Scale;
                 Impulse.z = Impulse.z * Scale;
-                if (Target->DamageFn != NULL) {
-                    Target->DamageFn(Target, DamageVal, DamageFlags, -1, Owner, 0, &Impulse);
+                if (fn != NULL) {
+                    fn(Target, DamageVal, DamageFlags, -1, Owner, 0, &Impulse);
                 }
             }
         } else if (Game.ViewTargetCollision) {

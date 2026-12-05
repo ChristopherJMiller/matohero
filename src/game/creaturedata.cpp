@@ -1410,8 +1410,8 @@ static void xEndCreature(NUFPAR *Fp) {
             parCData->Joints[i] = charbaseFindJointByDef(cd, 0 <= i ? m_JointNames[i] : NULL);
         }
         cd->terr_r = parCData->SCALE * cd->terr_r;
-        memset(&iterator, 0, sizeof(iterator));
         cd->terr_off.y = parCData->SCALE * cd->terr_off.y;
+        memset(&iterator, 0, sizeof(iterator));
         while (charbaseIterateAnimEntries(cd, &iterator, &entry) != 0) {
             if (entry->speedrate_cycle) {
                 entry->speedrate *= parCData->SCALE;
