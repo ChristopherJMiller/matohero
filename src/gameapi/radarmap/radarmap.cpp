@@ -77,7 +77,7 @@ void RadarMap::cropToCircle2(vertex2d centrePoint, float radius, RDR_SEGMENT *se
 
     segment->numPoints = 0;
     NUVEC seg1;
-    seg1.z = 0.0f;
+    radar2.z = 0.0f;
     radar1.z = 0.0f;
     {
     vertex2d mins, maxs;
