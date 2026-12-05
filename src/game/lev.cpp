@@ -3492,7 +3492,7 @@ NoPiraka:
     }
     LoadLevelProgress = 80.0f;
     Skydome = Level->SkydomeIndex[1];
-    if (Skydome >= 0 && ((Slash = strrchr(Path, '/')) != NULL || (Slash = strrchr(Path, '\\')) != NULL)) {
+    if (Skydome >= 0 && ((Slash = strchr(Path, '/')) != NULL || (Slash = strchr(Path, '\\')) != NULL)) {
         *Slash = 0;
         // STRING: BIONICLE 0x5d3780
         strcat(Path, "\\skydomes");

@@ -71,7 +71,7 @@ extern unsigned int __security_cookie;
 // strstr
 
 // LIBRARY: BIONICLE 0x5b58c0
-// strrchr
+// strchr
 
 /* d3dx9_30.dll's import thunks (the D3DX headers don't declare dllimport, so calls go
  * through a jmp to the import). Addresses from the jmp's import slot. */
@@ -215,3 +215,592 @@ extern unsigned int __security_cookie;
 
 // LIBRARY: BIONICLE 0x5b5db0
 // qsort
+
+/* The statically linked CRT's internals: each original address holds the same routine as
+ * ours (same code over its extent; the differences are CRT data and calls, named below). */
+// LIBRARY: BIONICLE 0x5b8457
+// _flsbuf
+
+// LIBRARY: BIONICLE 0x5b85fe
+// _output
+
+// LIBRARY: BIONICLE 0x5b9a9b
+// _getptd
+
+// LIBRARY: BIONICLE 0x5b5710
+// doexit
+
+/* The statically linked CRT's internals (found by walking the original's and our copy's code in
+ * step: the same instructions, differing only in the addresses of the data and callees below). */
+
+// LIBRARY: BIONICLE 0x5b4c66
+// report_failure
+
+// LIBRARY: BIONICLE 0x5b51e4
+// __global_unwind2
+
+// LIBRARY: BIONICLE 0x5b5226
+// __local_unwind2
+
+// LIBRARY: BIONICLE 0x5b52ba
+// _NLG_Notify
+
+// LIBRARY: BIONICLE 0x5b564c
+// __crtExitProcess
+
+// LIBRARY: BIONICLE 0x5b568e
+// _initterm
+
+// LIBRARY: BIONICLE 0x5b59bd
+// _amsg_exit
+
+// LIBRARY: BIONICLE 0x5b6033
+// isdigit
+
+// LIBRARY: BIONICLE 0x5b606d
+// isxdigit
+
+// LIBRARY: BIONICLE 0x5b60ac
+// isspace
+
+// LIBRARY: BIONICLE 0x5b6a8e
+// _fsopen
+
+// LIBRARY: BIONICLE 0x5b7c48
+// _callnewh
+
+// LIBRARY: BIONICLE 0x5b8570
+// write_char
+
+// LIBRARY: BIONICLE 0x5b85a3
+// write_multi_char
+
+// LIBRARY: BIONICLE 0x5b85c7
+// write_string
+
+// LIBRARY: BIONICLE 0x5b8e20
+// __security_error_handler
+
+// LIBRARY: BIONICLE 0x5b8f6c
+// __SEH_prolog
+
+// LIBRARY: BIONICLE 0x5b8fa7
+// __SEH_epilog
+
+// LIBRARY: BIONICLE 0x5b90a4
+// _lock_file2
+
+// LIBRARY: BIONICLE 0x5b90f6
+// _unlock_file2
+
+// LIBRARY: BIONICLE 0x5ba361
+// _unlock
+
+// LIBRARY: BIONICLE 0x5ba376
+// _mtinitlocknum
+
+// LIBRARY: BIONICLE 0x5ba416
+// _lock
+
+// LIBRARY: BIONICLE 0x5ba4cf
+// _NMSG_WRITE
+
+// LIBRARY: BIONICLE 0x5ba647
+// _FF_MSGBANNER
+
+// LIBRARY: BIONICLE 0x5baea1
+// __isctype_mt
+
+// LIBRARY: BIONICLE 0x5bafe8
+// __updatetlocinfo_lk
+
+// LIBRARY: BIONICLE 0x5bb0a9
+// __updatetlocinfo
+
+// LIBRARY: BIONICLE 0x5bb0e4
+// _filbuf
+
+// LIBRARY: BIONICLE 0x5bb1c5
+// _read_lk
+
+// LIBRARY: BIONICLE 0x5bb44d
+// _inc
+
+// LIBRARY: BIONICLE 0x5bb463
+// _input
+
+// LIBRARY: BIONICLE 0x5bc28e
+// _close_lk
+
+// LIBRARY: BIONICLE 0x5bc3d7
+// _write_lk
+
+// LIBRARY: BIONICLE 0x5bc593
+// _write
+
+// LIBRARY: BIONICLE 0x5bda30
+// __sbh_find_block
+
+// LIBRARY: BIONICLE 0x5bda5b
+// __sbh_free_block
+
+// LIBRARY: BIONICLE 0x5bdd73
+// __sbh_alloc_new_region
+
+// LIBRARY: BIONICLE 0x5bde2a
+// __sbh_alloc_new_group
+
+// LIBRARY: BIONICLE 0x5be20f
+// __sbh_alloc_block
+
+// LIBRARY: BIONICLE 0x5be50b
+// _openfile
+
+// LIBRARY: BIONICLE 0x5be673
+// _errno
+
+// LIBRARY: BIONICLE 0x5be67c
+// __doserrno
+
+// LIBRARY: BIONICLE 0x5be685
+// _dosmaperr
+
+// LIBRARY: BIONICLE 0x5be6f8
+// _getstream
+
+// LIBRARY: BIONICLE 0x5be81a
+// _lseek_lk
+
+// LIBRARY: BIONICLE 0x5be88e
+// _lseek
+
+// LIBRARY: BIONICLE 0x5c0111
+// _ValidateEH3RN
+
+// LIBRARY: BIONICLE 0x5c0a82
+// _getbuf
+
+// LIBRARY: BIONICLE 0x5c0ac6
+// _isatty
+
+// LIBRARY: BIONICLE 0x5c0b50
+// wctomb
+
+// LIBRARY: BIONICLE 0x5c0b80
+// _aulldvrm
+
+// LIBRARY: BIONICLE 0x5c0c15
+// __crtMessageBoxA
+
+// LIBRARY: BIONICLE 0x5c0d0e
+// calloc
+
+// LIBRARY: BIONICLE 0x5c143a
+// __crtInitCritSecAndSpinCount
+
+// LIBRARY: BIONICLE 0x5c1509
+// __crtGetStringTypeA
+
+// LIBRARY: BIONICLE 0x5c1ae0
+// _lseeki64_lk
+
+// LIBRARY: BIONICLE 0x5c1b63
+// _set_osfhnd
+
+// LIBRARY: BIONICLE 0x5c1bdf
+// _free_osfhnd
+
+// LIBRARY: BIONICLE 0x5c1c5e
+// _get_osfhandle
+
+// LIBRARY: BIONICLE 0x5c1c9f
+// _lock_fhandle
+
+// LIBRARY: BIONICLE 0x5c1d3f
+// _unlock_fhandle
+
+// LIBRARY: BIONICLE 0x5c1d61
+// _alloc_osfhnd
+
+// LIBRARY: BIONICLE 0x5c1edd
+// _ungetc_lk
+
+// LIBRARY: BIONICLE 0x5c1f8e
+// _resetstkoflw
+
+// LIBRARY: BIONICLE 0x5c2131
+// mbtowc
+
+// LIBRARY: BIONICLE 0x5c3083
+// _tsopen_lk
+
+// LIBRARY: BIONICLE 0x5c336a
+// _sopen
+
+// LIBRARY: BIONICLE 0x5c44ca
+// __ansicp
+
+// LIBRARY: BIONICLE 0x5c4511
+// __convertcp
+
+// LIBRARY: BIONICLE 0x5c473e
+// atol
+
+// LIBRARY: BIONICLE 0x5c47c6
+// _chsize_lk
+
+// LIBRARY: BIONICLE 0x5c4f41
+// _setmode_lk
+
+// LIBRARY: BIONICLE 0x5c51d8
+// _RtlUnwind@16
+
+/* The CRT's data those functions use (original address, our map's name without its leading underscore). */
+// GLOBAL: BIONICLE 0x639110
+extern FILE _iob[];
+
+// GLOBAL: BIONICLE 0x5f1558
+extern const char __lookuptable[];
+
+// GLOBAL: BIONICLE 0x5f90ac
+extern _PVFV __xp_a[];
+
+// GLOBAL: BIONICLE 0x5f90b4
+extern _PVFV __xp_z[];
+
+// GLOBAL: BIONICLE 0x5f90b8
+extern _PVFV __xt_a[];
+
+// GLOBAL: BIONICLE 0x5f90c0
+extern _PVFV __xt_z[];
+
+// GLOBAL: BIONICLE 0x639090
+extern const unsigned long __NLG_Destination[];
+
+// GLOBAL: BIONICLE 0x6390a0
+extern void (*_aexit_rtn)(int);
+
+// GLOBAL: BIONICLE 0x6390a4
+extern int __app_type;
+
+// GLOBAL: BIONICLE 0x6390f0
+extern _PVFV _cfltcvt_tab[6];
+
+// GLOBAL: BIONICLE 0x639108
+extern char *__nullstring;
+
+// GLOBAL: BIONICLE 0x63910c
+extern unsigned short *__wnullstring;
+
+// GLOBAL: BIONICLE 0x639394
+extern unsigned long __tlsindex;
+
+// GLOBAL: BIONICLE 0x639560
+extern struct _XCPT_ACTION _XcptActTab[];
+
+// GLOBAL: BIONICLE 0x6395e8
+extern struct ioinfo __badioinfo;
+
+// GLOBAL: BIONICLE 0x639618
+extern struct threadlocaleinfostruct __initiallocinfo;
+
+// GLOBAL: BIONICLE 0x63966c
+extern struct threadlocaleinfostruct *__ptlocinfo;
+
+// GLOBAL: BIONICLE 0x639ad0
+extern int __mb_cur_max;
+
+// GLOBAL: BIONICLE 0x639ad4
+extern char *__decimal_point;
+
+// GLOBAL: BIONICLE 0x639b0c
+extern const unsigned short *_pctype;
+
+// GLOBAL: BIONICLE 0x3544944
+extern int _umaskval;
+
+// GLOBAL: BIONICLE 0x3544948
+extern unsigned int _osplatform;
+
+// GLOBAL: BIONICLE 0x3544954
+extern unsigned int _winmajor;
+
+// GLOBAL: BIONICLE 0x3544980
+extern char _exitflag;
+
+// GLOBAL: BIONICLE 0x3544984
+extern int _C_Termination_Done;
+
+// GLOBAL: BIONICLE 0x3544988
+extern int _C_Exit_Done;
+
+// GLOBAL: BIONICLE 0x3544994
+extern int __error_mode;
+
+// GLOBAL: BIONICLE 0x35449b4
+extern unsigned int _cflush;
+
+// GLOBAL: BIONICLE 0x35449c4
+extern PFLS_GETVALUE_FUNCTION gpFlsGetValue;
+
+// GLOBAL: BIONICLE 0x35449c8
+extern PFLS_SETVALUE_FUNCTION gpFlsSetValue;
+
+// GLOBAL: BIONICLE 0x3544b20
+extern int _adbgmsg;
+
+// GLOBAL: BIONICLE 0x3544c40
+extern int _newmode;
+
+// GLOBAL: BIONICLE 0x3544d00
+extern unsigned int __lc_codepage;
+
+// GLOBAL: BIONICLE 0x3544d2c
+extern int _commode;
+
+// GLOBAL: BIONICLE 0x3544df8
+extern int _fmode;
+
+// GLOBAL: BIONICLE 0x362a540
+extern void *__sbh_pHeaderDefer;
+
+// GLOBAL: BIONICLE 0x362a544
+extern int __sbh_cntHeaderList;
+
+// GLOBAL: BIONICLE 0x362a548
+extern void *__sbh_pHeaderList;
+
+// GLOBAL: BIONICLE 0x362a54c
+extern unsigned int __sbh_threshold;
+
+// GLOBAL: BIONICLE 0x362a550
+extern void *__sbh_pHeaderScan;
+
+// GLOBAL: BIONICLE 0x362a554
+extern int __sbh_sizeHeaderList;
+
+// GLOBAL: BIONICLE 0x362a558
+extern int __sbh_indGroupDefer;
+
+// GLOBAL: BIONICLE 0x362a55c
+extern void *_crtheap;
+
+// GLOBAL: BIONICLE 0x362a560
+extern int __active_heap;
+
+// GLOBAL: BIONICLE 0x362a564
+extern int _nhandle;
+
+// GLOBAL: BIONICLE 0x362a580
+extern struct ioinfo *__pioinfo[64];
+
+// GLOBAL: BIONICLE 0x362a688
+extern void **__piob;
+
+// GLOBAL: BIONICLE 0x362b6a0
+extern int _nstream;
+
+// GLOBAL: BIONICLE 0x362b6ac
+extern _PVFV *__onexitend;
+
+// GLOBAL: BIONICLE 0x362b6b0
+extern _PVFV *__onexitbegin;
+
+/* More CRT internals, named as the PDB names them (the walk found the callees and handlers of the above). */
+
+// LIBRARY: BIONICLE 0x592510
+// std::basic_string<char,std::char_traits<char>,std::allocator<char> >::erase
+
+// LIBRARY: BIONICLE 0x592590
+// std::basic_string<char,std::char_traits<char>,std::allocator<char> >::_Copy
+
+// LIBRARY: BIONICLE 0x5b4a7f
+// std::_String_base::_Xran
+
+// LIBRARY: BIONICLE 0x5b4ad7
+// std::_String_base::_Xlen
+
+// LIBRARY: BIONICLE 0x5b5204
+// __unwind_handler
+
+// LIBRARY: BIONICLE 0x5b674a
+// _flush
+
+// LIBRARY: BIONICLE 0x5b75d5
+// siglookup
+
+// LIBRARY: BIONICLE 0x5b7ac2
+// _CxxThrowException
+
+// LIBRARY: BIONICLE 0x5b7fb0
+// __EH_prolog
+
+// LIBRARY: BIONICLE 0x5b9075
+// _lock_file
+
+// LIBRARY: BIONICLE 0x5b9119
+// _stbuf
+
+// LIBRARY: BIONICLE 0x5b91a1
+// _ftbuf
+
+// LIBRARY: BIONICLE 0x5ba1f0
+// _floor_default
+
+// LIBRARY: BIONICLE 0x5bb3a2
+// _read
+
+// LIBRARY: BIONICLE 0x5bc640
+// _CIpow_pentium4
+
+// LIBRARY: BIONICLE 0x5be999
+// _winput
+
+// LIBRARY: BIONICLE 0x5bf85e
+// wcslen
+
+// LIBRARY: BIONICLE 0x5bf874
+// _raise_exc
+
+// LIBRARY: BIONICLE 0x5bfb19
+// _handle_exc
+
+// LIBRARY: BIONICLE 0x5bfd3d
+// _set_errno
+
+// LIBRARY: BIONICLE 0x5bfd65
+// _errcode
+
+// LIBRARY: BIONICLE 0x5bfd92
+// _umatherr
+
+// LIBRARY: BIONICLE 0x5bfe30
+// _handle_qnan1
+
+// LIBRARY: BIONICLE 0x5bfe83
+// _except1
+
+// LIBRARY: BIONICLE 0x5bff3f
+// _set_exp
+
+// LIBRARY: BIONICLE 0x5bff69
+// _sptype
+
+// LIBRARY: BIONICLE 0x5bffc4
+// _decomp
+
+// LIBRARY: BIONICLE 0x5c0080
+// _statfp
+
+// LIBRARY: BIONICLE 0x5c008b
+// _clrfp
+
+// LIBRARY: BIONICLE 0x5c0097
+// _ctrlfp
+
+// LIBRARY: BIONICLE 0x5c00bb
+// _set_statfp
+
+// LIBRARY: BIONICLE 0x5c13dd
+// _matherr
+
+// LIBRARY: BIONICLE 0x5c1419
+// _frnd
+
+// LIBRARY: BIONICLE 0x5c142a
+// __crtInitCritSecNoSpinCount
+
+// LIBRARY: BIONICLE 0x5c1f49
+// ungetc
+
+// LIBRARY: BIONICLE 0x5c3416
+// iswctype
+
+// LIBRARY: BIONICLE 0x5c3468
+// _getwc_lk
+
+// LIBRARY: BIONICLE 0x5c3673
+// iswspace
+
+// LIBRARY: BIONICLE 0x5c382b
+// wcstombs
+
+// LIBRARY: BIONICLE 0x5c4b30
+// _filwbuf
+
+// LIBRARY: BIONICLE 0x5b5d10
+// strrchr
+
+/* The data of those routines. */
+
+// GLOBAL: BIONICLE 0x6393a8
+extern struct lockentry _locktable[];
+
+// GLOBAL: BIONICLE 0x6394c8
+extern struct rterr rterrs[];
+
+// GLOBAL: BIONICLE 0x6395d8
+extern int _First_FPE_Indx;
+
+// GLOBAL: BIONICLE 0x6395dc
+extern int _Num_FPE;
+
+// GLOBAL: BIONICLE 0x6395e4
+extern int _XcptActTabCount;
+
+// GLOBAL: BIONICLE 0x639840
+extern struct errentry errtable[];
+
+// GLOBAL: BIONICLE 0x639b10
+extern const unsigned short *_pwctype;
+
+// GLOBAL: BIONICLE 0x3544998
+extern void (*ctrlc_action)(int);
+
+// GLOBAL: BIONICLE 0x354499c
+extern void (*ctrlbreak_action)(int);
+
+// GLOBAL: BIONICLE 0x35449a0
+extern void (*abort_action)(int);
+
+// GLOBAL: BIONICLE 0x35449a4
+extern void (*term_action)(int);
+
+// GLOBAL: BIONICLE 0x35449ac
+extern int (*_pnhHeap)(unsigned int);
+
+// GLOBAL: BIONICLE 0x35449b0
+extern void (*user_handler)(int);
+
+// GLOBAL: BIONICLE 0x35449b8
+extern void *_stdbuf[2];
+
+// GLOBAL: BIONICLE 0x3544c48
+extern int nValidPages;
+
+// GLOBAL: BIONICLE 0x3544c50
+extern unsigned int rgValidPages[];
+
+// GLOBAL: BIONICLE 0x3544c90
+extern long lModifying;
+
+// GLOBAL: BIONICLE 0x3544c98
+extern void *pfnMessageBoxA;
+
+// GLOBAL: BIONICLE 0x3544c9c
+extern void *pfnGetActiveWindow;
+
+// GLOBAL: BIONICLE 0x3544ca0
+extern void *pfnGetLastActivePopup;
+
+// GLOBAL: BIONICLE 0x3544ca4
+extern void *pfnGetProcessWindowStation;
+
+// GLOBAL: BIONICLE 0x3544ca8
+extern void *pfnGetUserObjectInformationA;
+
+// GLOBAL: BIONICLE 0x3544cb0
+extern void *__crtInitCritSecAndSpinCount;
+
+// GLOBAL: BIONICLE 0x362a680
+extern int __use_sse2_mathfcns;
