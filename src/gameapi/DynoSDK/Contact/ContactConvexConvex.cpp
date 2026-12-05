@@ -44,7 +44,8 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                     float Pz = Plane.z * P.z;
                     float Py = Plane.y * P.y;
                     float Px = Plane.x * P.x;
-                    float PDot = Pz + Py + Px;
+                    float PDot;
+                    PDot = Pz + Py + Px;
                     float Qy = Q.y * Plane.y;
                     float Qz = Plane.z * Q.z;
                     float Qx = Plane.x * Q.x;
@@ -56,15 +57,14 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                         *Out = P;
                         Out++;
                     }
-                    if ((QSign < 0.0f) != (PSign < 0.0f)) {
+                    if ((0.0f > QSign) != (PSign < 0.0f)) {
                         OutSetSize++;
-                        float Lamda = PSign / (PDot - QDot);
                         VuVec Edge = SubFwd(Q, P);
-                        VuVec Step;
-                        Step = ScaleBack(Edge, Lamda);
+                        VuVec *Dst = Out++;
+                        float Lamda = PSign / (PDot - QDot);
+                        VuVec Step = ScaleBack(Edge, Lamda);
                         VuVec Hit = Step.AddFwd(P);
-                        *Out = Hit;
-                        Out++;
+                        *Dst = Hit;
                     }
                     Pp++;
                 } while (i < InSetSize);
@@ -73,8 +73,8 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                 OutSet = Buffer;
                 InSet = Result;
             } else {
-                InSet = Buffer;
                 OutSet = Result;
+                InSet = Buffer;
             }
             ClipPlane++;
             InSetSize = OutSetSize;
