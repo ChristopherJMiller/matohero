@@ -25,6 +25,38 @@ static __inline void PutFloat(unsigned char *p, unsigned int v) {
     p[3] = (unsigned char)(v >> 24);
 }
 
+static __inline int LayerUsed(NUSHADERMTLDESC *d) {
+    if (d->layer_tid[0] == -1 && d->layer_tid[1] == -1 && d->layer_tid[2] == -1 && d->layer_tid[3] == -1) {
+        return 0;
+    }
+    return 1;
+}
+
+static __inline bool FlagsBit6(unsigned int f) {
+    return f >> 6 & 1;
+}
+
+static __inline int Stage0Bit(PC_SHADER_MATERIAL_FILTER_VIEW *f, int n) {
+    if (f->stage == 0) {
+        return f->desc->flags >> n & 1;
+    }
+    return 0;
+}
+
+static __inline int Greater(int a, int b) {
+    int r;
+
+    r = a > b;
+    return r;
+}
+
+static __inline bool Stage0Greater(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+    if (f->stage == 0) {
+        return Greater(f->desc->unknown_038[4], f->parameter);
+    }
+    return false;
+}
+
 #define DESC_BYTE(d, off) (((unsigned char *)(d))[off])
 #define DESC_INT(d, off) (*(int *)((unsigned char *)(d) + (off)))
 #define DESC_UINT(d, off) (*(unsigned int *)((unsigned char *)(d) + (off)))
@@ -47,14 +79,14 @@ void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIE
         k[0x18] = 0;
     }
     PutInt(&k[0], filter->flags);
-    PutInt(&k[8], filter->stage == 0 ? (int)(desc->flags & 0xfffffe3f) : 0x1000);
+    PutInt(&k[8], filter->stage ? 0x1000 : (int)(desc->flags & 0xfffffe3f));
     PutInt(&k[4], filter->GetVertexFlags());
-    if (filter->stage == 0 && (filter->desc->flags & 1 || (filter->desc->flags >> 1 & 1))) {
+    if ((char)Stage0Bit(filter, 0) || (char)Stage0Bit(filter, 1)) {
         k[0xd] = DESC_BYTE(desc, 0xa9);
     } else {
         k[0xd] = 0;
     }
-    if (filter->stage == 0 && filter->parameter < DESC_INT(desc, 0x48)) {
+    if (Stage0Greater(filter)) {
         k[0xe] = DESC_BYTE(desc, 0xaa);
     } else {
         k[0xe] = 0;
@@ -63,7 +95,7 @@ void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIE
     k[0x10] = filter->HasDiffuse(1) ? DESC_BYTE(desc, 0xab) : 0;
     k[0x11] = filter->HasDiffuse(2) ? DESC_BYTE(desc, 0xac) : 0;
     k[0x12] = filter->HasDiffuse(3) ? DESC_BYTE(desc, 0xad) : 0;
-    if (filter->stage == 0 && ((filter->desc->flags >> 13 & 1) || (filter->desc->flags >> 14 & 1))) {
+    if ((char)Stage0Bit(filter, 13) || (char)Stage0Bit(filter, 14)) {
         k[0x13] = DESC_BYTE(desc, 0xae);
     } else {
         k[0x13] = 0;
@@ -71,13 +103,8 @@ void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIE
     k[0x14] = filter->HasLayer(1) ? DESC_BYTE(desc, 0x44) : 0;
     k[0x15] = filter->HasLayer(2) ? DESC_BYTE(desc, 0x45) : 0;
     k[0x16] = filter->HasLayer(3) ? DESC_BYTE(desc, 0x46) : 0;
-    if (desc->layer_tid[0] == -1 && desc->layer_tid[1] == -1 && desc->layer_tid[2] == -1 &&
-        desc->layer_tid[3] == -1) {
-        k[0x17] = 0;
-    } else {
-        k[0x17] = 1;
-    }
-    if (filter->flags >> 6 & 1) {
+    k[0x17] = (char)LayerUsed(filter->desc) != 0;
+    if (FlagsBit6(filter->flags)) {
         for (i = 0; 4 > i; i++) {
             PutInt(&k[0x19], DESC_INT(desc, 0x14 + i * 4));
             PutFloat(&k[0x29 + i * 4], DESC_UINT(desc, 0x24 + i * 4));
