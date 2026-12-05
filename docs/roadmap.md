@@ -450,8 +450,24 @@ portable platform layer for Linux.
   original's Memory_Pools slot, all 11 pairs checked). ClipFeatures stays open: the PS2 declares
   `static VuVec Contacts[50]` like `Planes[20]`, yet the original constructs only Planes with an unwind
   state; a worker's made-up single-object type was dropped. Smoke PASS (638 s, coverage 2780).
+- Structural passes on 14 unstudied functions (notes.struct5.md, notes.struct6.md in build/scratch/r3):
+  `GUI_StatusMaskIcon` 75.0% to 99.0%, counted (reccmp effective; the original's five ifs for a hand-unrolled
+  loop): 6111 to 6112 functions, 64.81% of bytes. `GenDebIndexSpheroid` 82.9% to 99.2%; eight more raised 3 to
+  21 points. Four logic fixes:
+  - `CollideTerrSegmentCache` stored the int 2 into the float debug timer (the original stores 2.0f);
+  - `Action_JumpAttack`'s debug position is copied as three words (ours went through the FPU);
+  - `RenderEllipse`'s latitude-ring line uses `s0`/`h0` (an earlier pass's `s1`/`y1` was wrong, by the
+    original's frame slots; docs/log.md corrected);
+  - `FindPointsOfInterest` copies the special's position as 12 bytes (ours copied 16 into the padding).
+  One worker gain was cut back: `ApplyContactImpulse`'s flat sum grouped `a.z` otherwise (fgroup), now the
+  original's grouping at 89.6% instead of 90.1%. The task template (build/scratch/briefs/task-structural.md)
+  now requires fgroup before committing a float change. Smoke PASS (629 s, coverage 2777;
+  `CollideTerrSegmentCache` 11728 calls).
+- The unstudied pool is nearly used up: 21 functions of 150 B or more in the 15-97% band; 498 studied functions
+  (432 KB) remain in the 40-93% band.
 - Running: a permuter batch over the 452 uncounted 60-93% functions, largest first (r3-perm, adaptive
-  budget; apply gains with tools/permapply.py), and structural passes on six unstudied functions.
+  budget; apply gains with tools/permapply.py); structural passes on the last unstudied functions (r3-struct7)
+  and second looks at six larger functions with no round 3 notes (r3-struct8).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
