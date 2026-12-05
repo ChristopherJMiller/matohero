@@ -234,7 +234,7 @@ portable platform layer for Linux.
   nu3d and nucore (26): `NuPCVertexSize`, `ShaderConditionPrecedence`,
   `ShaderRegisterComponents` exact; DynoSDK (22): `DynoScene::AddBody`,
   `CapsuleGeom::GetInertiaTensor`, `RenderBox`, `RenderSphere` exact, `AddAgent` and `AddJoint`
-  raised. 16 batch passes so far: 25 exact of 213 tried (12%).
+  raised. 8 batch passes so far (2026-12-04): 19 exact of 142 tried (13%).
 - Running: the last two batch passes over the untried small functions: src/game (20) and the
   rest of gameapi and nu2api (33).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
