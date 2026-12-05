@@ -312,10 +312,18 @@ portable platform layer for Linux.
   `Find` called once (level load); `cropToCircle2` 0 times (the radar crop is off the smoke
   route). `ShaderCompilerBase::Configure` 61.1% to 87.1% (two read fixes: the VTF normal UV set
   is the byte at +0xae, ours read +0xa8; the specular UV set a byte at +0xaa, ours a short),
-  `ClipPolyToPlanes` 38.9% to 62.9% (the hit arm's pointer bump and edge before the divide):
-  merged, smoke next.
-- Running: round 3 continued: `CutSceneManager::LoadCutScenes`, `LevelManager::FindShootable`,
-  `NuShaderObjectKeyGenerate3`, `AIScriptProcess`.
+  `ClipPolyToPlanes` 38.9% to 62.9% (the hit arm's pointer bump and edge before the divide).
+  Smoke PASS (626 s, coverage 2769): `Configure` called 82 times; `ClipPolyToPlanes` 0 (the
+  contact builders are off the smoke route).
+- Round 3, eighth set: `AIScriptProcess` 51.7% to 57.2% (a logic fix: the finished reference
+  script's pop is an `if`, one per frame, as the original at 0x4d8c9d falling to 0x4d8ca7; ours
+  looped, its jumps back read wrongly as the pop's), `LevelManager::FindShootable` 59.2% to 80.0%
+  (the PS2's `Counts[3][2]` zeroed by the PS2's loop, which keeps the original's two dead stores;
+  the worker's unused address-of pointer gave the same code and was replaced),
+  `CutSceneManager::LoadCutScenes` 44.4% to 56.1% (frame exact; array members tested in the
+  name-compare condition as the original's `lea; test`). Smoke next.
+- Running: round 3 continued: `NuShaderObjectKeyGenerate3`, `LevelManager::ProcessShootable`,
+  `TerrainCharacter::ProcessBegin`, `Action_GoToLocator`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
