@@ -193,8 +193,14 @@ portable platform layer for Linux.
   (table in the merge's report; notes in `build/scratch/lastmile/`). Proposals:
   - five dfequiv rules (the /GS cookie idiom, blocks before an argument's address is taken,
     stores that can't reach an argument cell, sizes for functions Ghidra missed, commutative
-    crosswise learning) would count 11 more (about 9.5 KB): under a second Fable audit on
-    `worker/audit-dfequiv` before anything counts;
+    crosswise learning): **merged after a second Fable audit**, which broke two of them with
+    crafted pairs (an imitated cookie idiom; a pre-argument state whose chain runs into the
+    block taking `&arg`), fixed both and turned the probes into selftests. +10 counted (one of
+    the 11 was already). Audit leads: verdicts depend on run order (`RadarMap::BGLoadMapSegment`,
+    `NewStatusBoss3D::Render` proven in a full run only; completeness, not soundness); two equal
+    address constants are accepted without `field_ok`; a stricter argument-store rule (no frame
+    address taken at all) would keep only `InitShootableInit`; `--selftest`'s independence test
+    calls every swap with a push dependent, so a correct PROVEN shows as CHECK;
   - offsetmatch: judge two differing fields of one instruction separately
     (`SceneManager::Initialise`); a static guard sharing its address with an array end
     (`BuildWaterTable`, a counting-rule judgement);
@@ -209,8 +215,11 @@ portable platform layer for Linux.
   `charbaseUpdateInst` and the RayCasts hooked); the 1290 minimum is now unreachable by design.
   Counting entries of our own functions too (a counter per function in the hooked build, or a
   trace of both entry points) would measure what the route exercises.
-- Running: the dfequiv rules audit; batch passes over the untried functions of gameaiscript.cpp
-  (22) and GuiMaker.cpp (11). Main's smoke to rerun on a quieter machine (the last one was slow,
+- **Batch passes over untried small functions, one file per worker:** gameaiscript.cpp (22):
+  `Action_ProcessBoss` exact, three raised; GuiMaker.cpp (11): `FindWindow`,
+  `CloseAllWindowsImmediately`, `RegisterPakFile` exact. Left: SetQuery (jump threading),
+  `GUIWindow::Animate` (a faddp cross-jumped into a shared tail), the small actions' epilogue order.
+- Running: batch passes over levelmgr.cpp (8) and player.cpp/creature.cpp (11). Main's smoke to rerun on a quieter machine (the last one was slow,
   load 15, and timed out once; run 1 matched all 18 screenshots).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
