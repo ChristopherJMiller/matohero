@@ -31,7 +31,6 @@ int NuPCVertexSize(int vtxtype) {
         return 0x38;
     case 0xd9:
         return 0x2c;
-    case 0x4b:
     case 0x59:
         return 0x24;
     case 0x11:
@@ -40,9 +39,12 @@ int NuPCVertexSize(int vtxtype) {
         return 0xc;
     case 3:
         return 0xa0;
+    case 0x4b:
+        return 0x24;
     case 0x40:
         return 8;
     case -1:
+    case 0:
         return 0;
     case 0x51:
         return 0x18;

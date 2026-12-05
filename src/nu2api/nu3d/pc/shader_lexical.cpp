@@ -392,16 +392,28 @@ int ShaderDeclarationSemantic(ShaderLexicalSlice *s) {
  * defined; a bracket group (\x80) is 10 and an operand 1000. */
 // FUNCTION: BIONICLE 0x5915f0
 int ShaderConditionPrecedence(const char *op) {
-    if (strcmp(op, "&&") == 0 ||
-        strcmp(op, "||") == 0) {
+    if (strcmp(op, "&&") == 0) {
         return 1;
     }
-    if (strcmp(op, "==") == 0 ||
-        strcmp(op, "<=") == 0 ||
-        strcmp(op, ">=") == 0 ||
-        strcmp(op, "<") == 0 ||
-        strcmp(op, ">") == 0 ||
-        strcmp(op, "!=") == 0) {
+    if (strcmp(op, "||") == 0) {
+        return 1;
+    }
+    if (strcmp(op, "==") == 0) {
+        return 2;
+    }
+    if (strcmp(op, "<=") == 0) {
+        return 2;
+    }
+    if (strcmp(op, ">=") == 0) {
+        return 2;
+    }
+    if (strcmp(op, "<") == 0) {
+        return 2;
+    }
+    if (strcmp(op, ">") == 0) {
+        return 2;
+    }
+    if (strcmp(op, "!=") == 0) {
         return 2;
     }
     if (strcmp(op, "!") == 0) {

@@ -223,7 +223,7 @@ const char *ShaderRegisterComponents(int first, int count) {
             // STRING: BIONICLE 0x5f0730
             return ".xyzw";
         }
-        return "????";
+        break;
     case 1:
         if (count == 1) {
             // STRING: BIONICLE 0x5f0724
@@ -237,7 +237,7 @@ const char *ShaderRegisterComponents(int first, int count) {
             // STRING: BIONICLE 0x5f0718
             return ".yzw";
         }
-        break;
+        return "????";
     case 2:
         if (count == 1) {
             // STRING: BIONICLE 0x5f0714
@@ -247,13 +247,13 @@ const char *ShaderRegisterComponents(int first, int count) {
             // STRING: BIONICLE 0x5f0710
             return ".zw";
         }
-        break;
+        return "????";
     case 3:
         if (count == 1) {
             // STRING: BIONICLE 0x5f070c
             return ".w";
         }
-        break;
+        return "????";
     default:
         // STRING: BIONICLE 0x5f0704
         return "??????";
