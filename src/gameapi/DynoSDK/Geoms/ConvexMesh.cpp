@@ -282,12 +282,10 @@ void ConvexMesh::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
         Out.z = pz;
         Out.x = px;
         Out.y = py;
-        Feature.Points[Feature.NumPoints].x = Transform->m[3][0] + Feature.Points[Feature.NumPoints].x;
-        Feature.Points[Feature.NumPoints].y = Transform->m[3][1] + Feature.Points[Feature.NumPoints].y;
-        Feature.Points[Feature.NumPoints].z = Transform->m[3][2] + Feature.Points[Feature.NumPoints].z;
+        Feature.Points[Feature.NumPoints] += *(VuVec *)Transform->m[3];
         Feature.NumPoints++;
     }
-    if (Feature.NumPoints < 2) {
+    if (Feature.NumPoints <= 1) {
         Feature.NumPoints = 1;
         Feature.Points[0] = Feature.Cp;
     }
