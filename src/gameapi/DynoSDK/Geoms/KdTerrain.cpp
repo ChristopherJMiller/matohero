@@ -254,12 +254,13 @@ int KdTerrain::GetQuadsInAABB(VuVec &Min, VuVec &Max, int MaxQuads, int *QuadLis
             if (b->Min.x <= Max.x && b->Max.x >= Min.x && b->Min.y <= Max.y && b->Max.y >= Min.y && b->Min.z <= Max.z &&
                 b->Max.z >= Min.z) {
                 for (unsigned short i = 0; i < b->NumTris(); i++) {
-                    KdQuad *q = &Quads[b->TriIndex() + i];
+                    int QuadIndex = b->TriIndex() + i;
+                    KdQuad *q = &Quads[QuadIndex];
                     if (q->TerrainExtra == 0 || (FilterMask & q->TerrainExtra) == 0) {
                         if (CORNER(q, 0)->x <= Max.x && CORNER(q, 2)->y <= Max.y && CORNER(q, 4)->z <= Max.z &&
                             CORNER(q, 6)->x >= Min.x && CORNER(q, 8)->y >= Min.y && CORNER(q, 10)->z >= Min.z &&
                             NumQuads < MaxQuads) {
-                            QuadList[NumQuads] = b->TriIndex() + i;
+                            QuadList[NumQuads] = QuadIndex;
                             NumQuads++;
                         }
                     }

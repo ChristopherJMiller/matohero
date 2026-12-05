@@ -189,10 +189,7 @@ void Creature::GetFootMtx(VuMtx *Mtx) {
 
 // FUNCTION: BIONICLE 0x4059b0
 int Creature::IsInvulnerable() {
-    if ((Invulnerable != 0 || InvulnerableOneFrame != 0) && cdata->INVULNERABILITY >= 0) {
-        return 1;
-    }
-    return 0;
+    return (Invulnerable != 0 || InvulnerableOneFrame != 0) && cdata->INVULNERABILITY >= 0 ? 1 : 0;
 }
 
 // FUNCTION: BIONICLE 0x405a20
