@@ -2919,7 +2919,7 @@ ACT(GoToLocator) {
     char buf[64];
     int personal = 0;
     int indexed = 0;
-    int random;
+    int random = 0;
     float mintime = 0.0f;
     float maxtime = 0.0f;
     float dist;
@@ -2928,12 +2928,11 @@ ACT(GoToLocator) {
     char *c;
     signed char id;
     AILOCATOR *locator;
-    NUVEC *p;
-    NUVEC *v;
     NUVEC dp;
+    NUVEC *src;
+    NUVEC *dst;
     int mode;
     int fl;
-    random = 0;
 
     if (ai == NULL || ai->apiobj == NULL || ai->apiobj->objptr == NULL || ai->pathinfo.path == NULL ||
         ai->pathinfo.cnx == NULL) {
@@ -2942,9 +2941,8 @@ ACT(GoToLocator) {
     if (init) {
         processor->action_data1 = 0;
         processor->action_data3 = ai->locator;
-        if (nparams != 0 && 0 < nparams) {
-            i = 0;
-            do {
+        if (nparams != 0) {
+            for (i = 0; i < nparams; i++) {
                 if (AIActionParseSpeedFn == NULL || !AIActionParseSpeedFn(params[i], &ai->speed)) {
                     if (NuStrIStr(params[i], "name") == NULL && NuStrIStr(params[i], "teleport") == NULL) {
                         if (NuStrIStr(params[i], "personal") != NULL) {
@@ -2998,41 +2996,43 @@ ACT(GoToLocator) {
                             if (locator == NULL) {
                                 return 1;
                             }
-                            ai->apiobj->pos = locator->pos;
+                            src = &locator->pos;
+                            dst = &ai->apiobj->pos;
+                            *dst = *src;
                             return 1;
                         }
                     }
                 }
-                i++;
-            } while (i < nparams);
+            }
         }
         if (processor->action_timer == 0.0f) {
-            processor->action_timer = maxtime > mintime ? (maxtime - mintime) * NuRandFloat() + mintime : 0.01f;
+            if (maxtime > mintime) {
+                processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
+            } else {
+                processor->action_timer = 0.01f;
+            }
         }
         locator = (AILOCATOR *)processor->action_data3;
         if (locator != NULL) {
-            p = &locator->pos;
             if (processor->action_data1 & 8) {
-                AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, AIMOVE_DIRECTLYTOWARDS, ai->goalrange);
+                AIMoveInstruction(ai, &locator->pos, 0.0f, &locator->pathinfo, AIMOVE_DIRECTLYTOWARDS, ai->goalrange);
             } else {
-                AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
+                AIMoveInstruction(ai, &locator->pos, 0.0f, &locator->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
             }
-            v = &processor->action_pos;
-            v->x = 0.0f;
-            v->y = 0.0f;
-            v->z = 1.0f;
-            NuVecRotateY(v, v, locator->roty);
-            NuVecAdd(v, v, p);
+            processor->action_pos.x = 0.0f;
+            processor->action_pos.y = 0.0f;
+            processor->action_pos.z = 1.0f;
+            NuVecRotateY(&processor->action_pos, &processor->action_pos, locator->roty);
+            NuVecAdd(&processor->action_pos, &processor->action_pos, &locator->pos);
             return 0;
         }
     } else {
         locator = (AILOCATOR *)processor->action_data3;
         if (locator != NULL) {
-            p = &locator->pos;
             if (processor->action_data1 & 8) {
-                AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, AIMOVE_DIRECTLYTOWARDS, ai->goalrange);
+                AIMoveInstruction(ai, &locator->pos, 0.0f, &locator->pathinfo, AIMOVE_DIRECTLYTOWARDS, ai->goalrange);
             } else {
-                AIMoveInstruction(ai, p, 0.0f, &locator->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
+                AIMoveInstruction(ai, &locator->pos, 0.0f, &locator->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
             }
             if ((processor->action_data1 & 4) && ai->opponent != NULL) {
                 ai->facepos = &ai->opponent->pos;
@@ -3041,7 +3041,7 @@ ACT(GoToLocator) {
             if ((fl & 1) && ai->apiobj->ground == 0) {
                 return 0;
             }
-            dist = (fl & 2) != 0 ? NuVecXZDistSqr(&ai->aipos, p, &dp) : NuVecDistSqr(&ai->aipos, p, &dp);
+            dist = (fl & 2) != 0 ? NuVecXZDistSqr(&ai->aipos, &locator->pos, &dp) : NuVecDistSqr(&ai->aipos, &locator->pos, &dp);
             r = ai_moveradius + ai->goalrange;
             r = dt * ai->apiobj->xz_vel + r;
             if (r * r > dist) {
@@ -3065,7 +3065,7 @@ ACT(GoToLocator) {
                 if (AIBigJumpToDestinationFn == NULL) {
                     return 0;
                 }
-                if (AIBigJumpToDestinationFn(ai->apiobj, p) == 0) {
+                if (AIBigJumpToDestinationFn(ai->apiobj, &locator->pos) == 0) {
                     return 0;
                 }
             }
