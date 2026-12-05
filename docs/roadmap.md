@@ -330,11 +330,15 @@ portable platform layer for Linux.
   `Crc16`/`Crc16Reverse` are their own compiland by address (after shaderSemantics', before
   shader_dictionary's); moving them makes KeyGenerate3 reread `*key` after the call as the
   original, but raw falls 50.58% to 50.14% until its tail is solved
-  (`build/scratch/r3/crc16-move.patch`). Smoke next.
+  (`build/scratch/r3/crc16-move.patch`). Smoke PASS (724 s, coverage 2771): `ProcessBegin` called
+  15,384 times, `ProcessShootable` 7,867, `KeyGenerate3` 1,335.
+- `Action_GoToLocator` 62.9% to 84.9% (member addresses spelled out where the original keeps
+  them only as temporaries; `if (n != 0) for`; the wait time as an if/else). Smoke next.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
-- Running: `Action_GoToLocator`, the two 95% batches.
+- Running: the two 95% batches; two retry batches of 35 functions at 97-99.9% that stalled
+  before this round (each reads what stopped it and tries only the round's new forms).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
