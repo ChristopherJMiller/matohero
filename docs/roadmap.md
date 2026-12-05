@@ -250,8 +250,15 @@ portable platform layer for Linux.
   Leads: `charbaseUpdateInst`'s slot order (`terr_sy`, `anm`, `terr_r`) and cae[1]'s ratescale in
   esi; the ticker's `timerD` before `barProgress` (the original's order, lower until the slot rule
   is known).
-- Running: round 3 continued: `BoxGeom::SupportFeature`, `Creature::NewDefaultMove`,
-  `EffectsEdProcessTimeline`.
+- Round 3, second set (2026-12-05): `BoxGeom::SupportFeature` 46.0% to 96.2%, counted (dfequiv
+  proven; a dot-product grouping fix: `VuVec::Dot` compiles to the original's (y + z) + x),
+  `EffectsEdProcessTimeline` 56.9% to 74.5% (frame matched), `VFX_UpdateSystems` 44.7% to 75.8% (a
+  failsafe fix: the counter compared before its increment, 0x4d01d6), `Creature::NewDefaultMove`
+  64.9% to 69.2% (a NaN fix at 0x40e33d), `SplineEditor::Process` 49.2% to 49.9%. Leads:
+  `SplineEditor::Process`'s whole-struct `knot->cp[i] = cps[i]` copy once the frame (the PS2's
+  `VuVec tpos`) is found (`build/scratch/r3/edspline.full.cpp`); `VFX_UpdateSystems`' four
+  unreferenced dwords; DynoSDK functions written with the VuVec operators (SupportFeature's lesson).
+- Running: round 3 continued: `GetManifoldTriangleBox` (12%), `RenderCapsule` (18%).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
