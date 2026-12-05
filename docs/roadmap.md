@@ -420,8 +420,15 @@ portable platform layer for Linux.
   Side finding: 0x599a90 `DynoScene::CreateBox`, 0x599bd0 `CreateSphere`, 0x4b18d0
   `WeaponManager::WeaponManager`, 0x58da60 `ShaderManagerHLSLPc::ShaderManagerHLSLPc`, counted exact
   by reccmp, have unwind funclets that differ from the original's (reccmp does not compare them).
-- Running: the dfequiv audit fixes (then merge), the unwind-funclet fixes, function-local statics
-  (reccmp pairs 23 of 55 function-local GLOBAL markers against 4126 of 4128 at file scope).
+- Unwind funclets made the original's in nine reccmp-exact functions (WeaponManager::WeaponManager,
+  ShaderManagerHLSLPc::ShaderManagerHLSLPc, CreateBox/CreateSphere/CreateEllipseY, Agent::UpdateManifold,
+  Platform::Platform, CreatureManager::NewCreature): the delete each new-expression pairs with (notes.ehfun.md).
+  Follow-up: other Dyno functions still using `new (0) T` (not 100%, funclets unchecked).
+- Function-local statics: reccmp e91a51bf pairs them only for global C functions (23 of 55);
+  tools/reccmp_fixes.py pairs all 54 annotated ones exactly (each verified: the same users on both sides),
+  installed by tools/reccmp and every Compare builder. ApplyFog exact, GetPointOfInterest 80.41%.
+  Smoke of both PASS (653 s, coverage 2778).
+- Running: the dfequiv audit fixes (then merge; WaterArc::Process 4.1 KB is then provable).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
@@ -5053,6 +5060,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - Hooked but not reached in the smoke test's first level.
 
 ## Needs from Chris
+- Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
+  build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 
 - **DirectX SDK (April 2006)**, the release that shipped `d3dx9_30.dll`. The game uses
   `ID3DXEffect`/`ID3DXEffectPool`/`ID3DXFont`, whose method layouts changed after the
