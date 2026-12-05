@@ -231,7 +231,12 @@ portable platform layer for Linux.
   gameai.cpp, gamesys.cpp, support.cpp, GuiGame.cpp, pickup.cpp (23): `GenSplineAlreadyClosed`,
   `AIPathCnxControllerSetOnRange`, `GameSystem::CanPause`, `cbEdTintCol` exact. 115 small
   functions in 71 files are still untried (2026-12-04).
-- Running: batch passes over nu2api's nu3d and nucore (26) and DynoSDK (22).
+  nu3d and nucore (26): `NuPCVertexSize`, `ShaderConditionPrecedence`,
+  `ShaderRegisterComponents` exact; DynoSDK (22): `DynoScene::AddBody`,
+  `CapsuleGeom::GetInertiaTensor`, `RenderBox`, `RenderSphere` exact, `AddAgent` and `AddJoint`
+  raised. 16 batch passes so far: 25 exact of 213 tried (12%).
+- Running: the last two batch passes over the untried small functions: src/game (20) and the
+  rest of gameapi and nu2api (33).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a

@@ -3860,6 +3860,24 @@ exact; `tools/permute.py` automates some of them.
       `T *t = &TABLE[i]` folds it into one register;
     - `mov edi,[g]; dec edi; mov [g],edi` with edi reused is `cnt = g - 1; g = cnt;`;
     - a local holding a constant is folded back into the constant.
+    DynoSDK and nu3d passes (`DynoScene::AddBody`, `CapsuleGeom::GetInertiaTensor`, `RenderBox`,
+    `RenderSphere`, `NuPCVertexSize`, `ShaderConditionPrecedence`, `ShaderRegisterComponents`):
+    - a callee defined in the same file tells MSVC which registers it preserves, so the caller
+      keeps a value in a scratch register across the call; when the original saves an extra
+      callee-saved register there, `inline` on the callee's definition makes it opaque
+      (`Island::AddBody`; it also raised `AddAgent` 47 to 77% and `AddJoint` 32 to 55%);
+    - a local `VuMtx`/`VuVec` forces an ebp frame with `and esp,-16` (16-byte aligned); with an
+      esp-only original frame, copy into a `NUMTX`;
+    - a temp copy (`fstp [t]; mov eax,[t]; mov [Min],eax`) is a returned struct: use the inline
+      operator (`Extents * -1.0f`), not component stores;
+    - an `||` chain ending in `return N` puts the return block last; separate
+      `if (...) return N;` tests give the original's inline block after the last test;
+    - a switch's shared failure block after the first case: the first case `break`s to the
+      common tail and the later cases return the value themselves;
+    - jump-table cases are emitted in source order before the compare-tree cases; a case that
+      shares a block with a compare-tree case goes into the table group when written alone at
+      its position (MSVC cross-jumps the identical blocks);
+    - swapping a float product's operands never changed the code (three functions).
     Dead ends: `mov eax,1` before `pop esi` in small actions; a bitfield read-modify-write through
     a register (`Action_SetTargetable`). An orig-only `faddp` at an arm's end can be cross-jumped
     into a shared tail in ours (`GUIWindow::Animate`: the same sum, not a miscompile).
