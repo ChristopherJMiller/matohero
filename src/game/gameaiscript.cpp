@@ -4690,7 +4690,8 @@ GAMEACT(ChargeAttack) {
     if (Game.GenFlags[12] != 0) {
         VuVec pos;
         *(NUVEC *)&pos = target_pos;
-        DrawDebugSphere3(&pos, 1.0f, NuRandInt(), 0, 2, 2500.0f);
+        int colour = NuRandInt();
+        DrawDebugSphere3(&pos, 1.0f, colour, 0, 2, 2500.0f);
     }
     return finished;
 }
@@ -5287,7 +5288,7 @@ GAMEACT(MoveToLocator) {
                         if ((processor->action_data1 & 4) == 0 || ai->opponent == NULL) {
                             ai->facepos = &processor->action_pos;
                         }
-                        if (processor->action_timer <= 0.0f) {
+                        if (!(processor->action_timer > 0.0f)) {
                             return 1;
                         }
                         processor->action_timer = processor->action_timer - dt;
@@ -6575,7 +6576,7 @@ GAMEACT(StrafeAttack2) {
                             c = NuStrIStr(params[i], "timeout");
                             if (c != NULL) {
                                 timeout = AIParamToFloatEx(ai, processor, c + 8);
-                                if (!(timeout <= 0.0f)) {
+                                if (timeout > 0.0f) {
                                     processor->action_data4 = Game.LevelTime + timeout;
                                 } else {
                                     processor->action_data4 = -1.0f;
@@ -6604,7 +6605,7 @@ GAMEACT(StrafeAttack2) {
     delta.y = lpos.y - foot.y;
     delta.z = lpos.z - foot.z;
     NuVecCross((NUVEC *)&cross, (NUVEC *)&delta, (NUVEC *)&TC_ROW(TERRCHAR(cr), 2));
-    right = cross.y >= 0.0f;
+    right = !(cross.y < 0.0f);
     cr->CPad.strafe = 1;
     AIMoveInstruction(ai, &((AILOCATOR *)processor->action_data3)->pos, 0.0f, &((AILOCATOR *)processor->action_data3)->pathinfo, 1, ai->goalrange);
     if (NULL != ai->opponent) {
