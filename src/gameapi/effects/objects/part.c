@@ -548,6 +548,7 @@ PART *AddPart(ADDPART *ap) {
 /* Runs the emitters: switches them on and off and throws out the parts due this frame. */
 // FUNCTION: BIONICLE 0x500aa0
 void UpdatePartEmits(float frametime) {
+    short rx;
     NUHSPECIAL hspecial;
     int j;
     float lastcamdist;
@@ -564,7 +565,6 @@ void UpdatePartEmits(float frametime) {
     int whichobject;
     int setswitch[32][2];
     int setswitchptr;
-    short rx;
     short ry;
     short rz;
 
@@ -617,14 +617,16 @@ void UpdatePartEmits(float frametime) {
         pe->camdist = CameraEmitterDistance(&pe->pos);
         if (0 != pe->sounds) {
             j = 0;
-            while (j < 4) {
-                if (pt->sound_id[j] != -1) {
-                    SetSfxBit_On(pt->sound_id[j]);
-                    if (pt->sound_type[j] == PART_SOUND_CONTINUOUS) {
-                        PlaySfxById(pt->sound_id[j], &pe->pos);
+            if (j < 4) {
+                do {
+                    if (pt->sound_id[j] != -1) {
+                        SetSfxBit_On(pt->sound_id[j]);
+                        if (pt->sound_type[j] == PART_SOUND_CONTINUOUS) {
+                            PlaySfxById(pt->sound_id[j], &pe->pos);
+                        }
                     }
-                }
-                j++;
+                    j++;
+                } while (j < 4);
             }
         }
         iterations = 0;
@@ -637,8 +639,8 @@ void UpdatePartEmits(float frametime) {
                 }
             } else {
                 pe->ontime = partglobaltime;
-                pe->lastemit = partglobaltime - emitival + 0.001f;
                 pe->offtime = pe->ontime - 1.0f;
+                pe->lastemit = partglobaltime - emitival + 0.001f;
             }
         }
         nextemit = emitival + pe->lastemit;
@@ -647,51 +649,49 @@ void UpdatePartEmits(float frametime) {
                 if (iterations++ >= 100) {
                     break;
                 }
-                if (nextemit >= pe->offtime) {
-                    do {
-                        if (!(nextemit > pe->ontime && partglobaltime + frametime > nextemit)) {
-                            break;
-                        }
-                        if (pe->ontime >= pe->offtime) {
-                            char hadsounds;
+                while (nextemit >= pe->offtime) {
+                    if (!(nextemit > pe->ontime && partglobaltime + frametime > nextemit)) {
+                        break;
+                    }
+                    if (pe->ontime >= pe->offtime) {
+                        char hadsounds;
 
-                            pe->offtime = NuRandFloatSeeded(&partseed) * pt->ival_on_ran + pt->ival_on + pe->ontime;
-                            hadsounds = pe->sounds;
-                            if (0 != hadsounds && pe->active != 0) {
-                                for (j = 0; j < 4; j++) {
-                                    if (!(pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_ONEDGE)) {
-                                        continue;
-                                    }
+                        pe->offtime = NuRandFloatSeeded(&partseed) * pt->ival_on_ran + pt->ival_on + pe->ontime;
+                        hadsounds = pe->sounds;
+                        if (0 != hadsounds && pe->active != 0) {
+                            for (j = 0; j < 4; j++) {
+                                if (pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_ONEDGE) {
                                     PlaySfxById(pt->sound_id[j], &pe->pos);
                                 }
                             }
-                            if (pe->repeats != 0 && --pe->repeats == 0) {
-                                RemovePARTEffect(i);
-                                nextemit = partglobaltime + 99999.9f;
-                            }
+                        }
+                        if (pe->repeats != 0 && --pe->repeats == 0) {
+                            RemovePARTEffect(i);
+                            nextemit = partglobaltime + 99999.9f;
+                        }
                         
-                        } else {
-                            char wasactive;
-                            float t = NuRandFloatSeeded(&partseed) * pt->ival_off_ran + pt->ival_off;
-                            wasactive = pe->active;
+                    } else {
+                        char wasactive;
+                        float t;
+                        t = NuRandFloatSeeded(&partseed) * pt->ival_off_ran + pt->ival_off;
+                        wasactive = pe->active;
 
-                            nextemit = t + pe->offtime;
-                            pe->ontime = nextemit;
-                            nextemit = nextemit + 0.001f;
-                            pe->lastemit = (nextemit - emitival) + 0.001f;
-                            if (wasactive == 2) {
-                                pe->active = 0;
-                            }
-                            if (pe->sounds != 0 && pe->active != 0) {
-                                for (j = 0; 4 > j; j++) {
-                                    if (!(pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_OFFEDGE)) {
-                                        continue;
-                                    }
-                                    PlaySfxById(pt->sound_id[j], &pe->pos);
+                        nextemit = t + pe->offtime;
+                        pe->ontime = nextemit;
+                        nextemit += 0.001f;
+                        pe->lastemit = (nextemit - emitival) + 0.001f;
+                        if (wasactive == 2) {
+                            pe->active = 0;
+                        }
+                        if (pe->sounds != 0 && pe->active != 0) {
+                            for (j = 0; 4 > j; j++) {
+                                if (!(pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_OFFEDGE)) {
+                                    continue;
                                 }
+                                PlaySfxById(pt->sound_id[j], &pe->pos);
                             }
                         }
-                    } while (nextemit >= pe->offtime);
+                    }
                 }
                 if (nextemit < partglobaltime + frametime) {
                     if (0 != pe->active && (pt->cutoff == 0.0f || pe->camdist < pt->cutoff)) {
@@ -714,8 +714,8 @@ void UpdatePartEmits(float frametime) {
                         NuVecRotateY(&mom, &mom, pe->emitroty);
                         NuVecRotateX(&mom, &mom, pe->emitrotx);
                         ap.mom = &mom;
-                        ap.bounce = pt->bounce;
                         ap.gravity = pt->grav;
+                        ap.bounce = pt->bounce;
                         if (pt->objectcount == 0) {
                             whichobject = 0;
                         } else if (pt->objectdistribution == 0) {
@@ -786,30 +786,26 @@ void UpdatePartEmits(float frametime) {
                         ap.tint.z = pt->tintb;
                         AddPart(&ap);
                         if (pe->sounds != 0) {
-                            j = 0;
-                            while (4 > j) {
+                            for (j = 0; 4 > j; j++) {
                                 if (pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_PERPART) {
                                     PlaySfxById(pt->sound_id[j], &pe->pos);
                                 }
-                                j++;
                             }
                         }
                     }
                     pe->lastemit = nextemit;
-                    nextemit += emitival;
+                    nextemit = nextemit + emitival;
                 }
             } while (nextemit < partglobaltime + frametime);
         }
     }
     i = 0;
-    if (!(i <= setswitchptr)) {
-        return;
+    if (i <= setswitchptr) {
+        do {
+            object_switches[setswitch[i][0]] = (char)setswitch[i][1];
+            i++;
+        } while (i <= setswitchptr);
     }
-    do {
-        object_switches[setswitch[i][0]] = (char)setswitch[i][1];
-        i++;
-    } while (i <= setswitchptr);
-    
 }
 
 /* An inline matrix copy, member by member (the header's NuMtxCopy stays a call). */

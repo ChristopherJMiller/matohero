@@ -1278,11 +1278,7 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
                     return;
                 }
             }
-            if (forced_debris_thinning != 0) {
-                emitival = SlowButSafeDiv(1.0f, SlowButSafeDiv((float)partspersec, debris_thinning_level));
-            } else {
-                emitival = SlowButSafeDiv(1.0f, SlowButSafeDiv((float)partspersec, debinfo->maxthin < debris_thinning_level ? debinfo->maxthin : debris_thinning_level));
-            }
+            emitival = forced_debris_thinning != 0 ? SlowButSafeDiv(1.0f, SlowButSafeDiv((float)partspersec, debris_thinning_level)) : SlowButSafeDiv(1.0f, SlowButSafeDiv((float)partspersec, debinfo->maxthin < debris_thinning_level ? debinfo->maxthin : debris_thinning_level));
             if (emitrotmtx == NULL) {
                 emitrotmtx = &numtx_identity;
             }
@@ -1427,7 +1423,7 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
                 }
             }
             dkey->debcount += tnumdeb;
-            if (mom != NULL) {
+            if (NULL != mom) {
                 dkey->toffmx = mom->x;
                 dkey->toffmy = mom->y;
                 dkey->toffmz = mom->z;
@@ -1449,8 +1445,8 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
                     if (emitmom != NULL) {
                         NuVecAddScale((NUVEC *)&dkey->toffx, pos, emitmom, nextemit - endtime);
                     } else {
-                        dkey->toffx = pos->x;
                         dkey->toffy = pos->y;
+                        dkey->toffx = pos->x;
                         dkey->toffz = pos->z;
                     }
                     dkey->ontime = nextemit;

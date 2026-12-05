@@ -7520,8 +7520,8 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
     int n;
     float age;
     NUWCHAR *tempBuff;
-    char *LevelName;
     GUIQuery *q;
+    char *LevelName;
     float barProgress;
     float fProgress;
     float individualProg;
@@ -7537,168 +7537,171 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
     float y;
     float fi;
 
-    if (NULL != theGuiMaker) {
-        char tableString[1024] = {' '};
-        NUWCHAR buffer[1024] = {' '};
-        letter[0] = 0;
-        letter[1] = 0;
-        scrollText = 0;
-        NoEndChar = 0;
-        GUIStyle Style[2];
-        Style[0] = *caller->style[0];
-        Style[1] = *caller->style[1];
-        centered = 0;
-        if ((int)param != 10) {
-            NuStrCpy(tableString, TheFrontEnd->UnlockRoom.GetCurrentSubStr((int)param));
+    if (NULL == theGuiMaker) {
+        return;
+    }
+    char tableString[1024] = {' '};
+    NUWCHAR buffer[1024] = {' '};
+    letter[0] = 0;
+    letter[1] = 0;
+    scrollText = 0;
+    NoEndChar = 0;
+    GUIStyle Style[2];
+    Style[0] = *caller->style[0];
+    Style[1] = *caller->style[1];
+    centered = 0;
+    if ((int)param != 10) {
+        NuStrCpy(tableString, TheFrontEnd->UnlockRoom.GetCurrentSubStr((int)param));
+    }
+    if ((int)param == 0 || (caller->bolt_on_text != NULL && caller->bolt_on_text->alignment == 1)) {
+        centered = 1;
+    }
+    Style[0].fontScale[0] = (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f) * Style[0].fontScale[0];
+    Style[1].fontScale[0] = (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f) * Style[1].fontScale[0];
+    CHARDISTAPART = Style[0].fontScale[0] * 1.05f;
+    LINEDISTAPART = Style[0].fontScale[1] * 1.75f;
+    top = theGuiMaker->GetTopmostParent(caller);
+    firstPass = 1;
+    if ((int)param == -1) {
+        if (caller->bolt_on_text != NULL && (q = caller->GetQueryForType(0, NULL)) != NULL &&
+            caller->bolt_on_text != NULL) {
+            q->fn(caller, &caller->bolt_on_text->wtext, 0);
         }
-        if ((int)param == 0 || (caller->bolt_on_text != NULL && caller->bolt_on_text->alignment == 1)) {
-            centered = 1;
+        NuStrCpyW(buffer, caller->bolt_on_text->wtext);
+    } else if ((int)param == 10) {
+        sprintf(tableString, "Boss%i_Desc", TheFrontEnd->BossRoom.SelIndx + 1);
+        NuStrCpyW(buffer, NuStringTableGetByName(tableString));
+    } else if ((int)param == 11) {
+        if (TheFrontEnd->SelCreatSet == -1) {
+            goto done;
         }
-        Style[0].fontScale[0] = (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f) * Style[0].fontScale[0];
-        Style[1].fontScale[0] = (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f) * Style[1].fontScale[0];
-        CHARDISTAPART = Style[0].fontScale[0] * 1.05f;
-        LINEDISTAPART = Style[0].fontScale[1] * 1.75f;
-        top = theGuiMaker->GetTopmostParent(caller);
-        firstPass = 1;
-        if ((int)param == -1) {
-            if (caller->bolt_on_text != NULL && (q = caller->GetQueryForType(0, NULL)) != NULL &&
-                caller->bolt_on_text != NULL) {
-                q->fn(caller, &caller->bolt_on_text->wtext, 0);
-            }
-            NuStrCpyW(buffer, caller->bolt_on_text->wtext);
-        } else if ((int)param == 10) {
-            sprintf(tableString, "Boss%i_Desc", TheFrontEnd->BossRoom.SelIndx + 1);
-            NuStrCpyW(buffer, NuStringTableGetByName(tableString));
-        } else if ((int)param == 11) {
-            if (TheFrontEnd->SelCreatSet == -1) {
-                goto done;
-            }
-            // STRING: BIONICLE 0x5d1d2c
-            sprintf(tableString, "Creat_%i", TheFrontEnd->SelCreatSet);
-            NuStrCpyW(buffer, NuStringTableGetByName(tableString));
-        } else if ((int)param >= 12 && (int)param <= 19) {
-            NoEndChar = 1;
-            switch ((int)param) {
-            case 12:
-                // STRING: BIONICLE 0x5d1d14
-                tempBuff = NuStringTableGetByName("STATUS_LEVEL_COMPLETED");
-                NuStrCpyW(buffer, tempBuff);
-                break;
-            case 13:
-                // STRING: BIONICLE 0x5d1d04
-                tempBuff = NuStringTableGetByName("STATUS_GRADE");
-                NuStrCpyW(buffer, tempBuff);
-                break;
-            case 14:
-                // STRING: BIONICLE 0x5d1cf8
-                tempBuff = NuStringTableGetByName("STATUS_LEGO");
-                NuStrCpyW(buffer, tempBuff);
-                break;
-            case 15:
-                // STRING: BIONICLE 0x5d1ce8
-                tempBuff = NuStringTableGetByName("STATUS_SILVERC");
-                NuStrCpyW(buffer, tempBuff);
-                break;
-            case 16:
-                // STRING: BIONICLE 0x5d1cd8
-                tempBuff = NuStringTableGetByName("STATUS_GOLDC");
-                NuStrCpyW(buffer, tempBuff);
-                break;
-            case 17:
-                // STRING: BIONICLE 0x5d1cc4
-                tempBuff = NuStringTableGetByName("STATUS_LEVEL_UNLOCK");
-                NuStrCpyW(buffer, tempBuff);
-                break;
-            case 18:
-                // STRING: BIONICLE 0x5d1cac
-                tempBuff = NuStringTableGetByName("STATUS_PIRAKA_UNLOCK");
-                NuStrCpyW(buffer, tempBuff);
-                break;
-            case 19:
-                // STRING: BIONICLE 0x5d1c98
-                tempBuff = NuStringTableGetByName("STATUS_ACHEIVEMENT");
-                NuStrCpyW(buffer, tempBuff);
-                break;
-            default:
-                NuStrCpyW(buffer, (NUWCHAR *)param);
-                break;
-            }
-        } else if ((int)param == 0 || (int)param == 6 || (int)param == 8) {
-            NuAsciiToUnicode(buffer, tableString);
-        } else {
-            NuStrCpyW(buffer, NuStringTableGetByName(tableString));
+        // STRING: BIONICLE 0x5d1d2c
+        sprintf(tableString, "Creat_%i", TheFrontEnd->SelCreatSet);
+        NuStrCpyW(buffer, NuStringTableGetByName(tableString));
+    } else if ((int)param >= 12 && (int)param <= 19) {
+        NoEndChar = 1;
+        switch ((int)param) {
+        case 12:
+            // STRING: BIONICLE 0x5d1d14
+            tempBuff = NuStringTableGetByName("STATUS_LEVEL_COMPLETED");
+            NuStrCpyW(buffer, tempBuff);
+            break;
+        case 13:
+            // STRING: BIONICLE 0x5d1d04
+            tempBuff = NuStringTableGetByName("STATUS_GRADE");
+            NuStrCpyW(buffer, tempBuff);
+            break;
+        case 14:
+            // STRING: BIONICLE 0x5d1cf8
+            tempBuff = NuStringTableGetByName("STATUS_LEGO");
+            NuStrCpyW(buffer, tempBuff);
+            break;
+        case 15:
+            // STRING: BIONICLE 0x5d1ce8
+            tempBuff = NuStringTableGetByName("STATUS_SILVERC");
+            NuStrCpyW(buffer, tempBuff);
+            break;
+        case 16:
+            // STRING: BIONICLE 0x5d1cd8
+            tempBuff = NuStringTableGetByName("STATUS_GOLDC");
+            NuStrCpyW(buffer, tempBuff);
+            break;
+        case 17:
+            // STRING: BIONICLE 0x5d1cc4
+            tempBuff = NuStringTableGetByName("STATUS_LEVEL_UNLOCK");
+            NuStrCpyW(buffer, tempBuff);
+            break;
+        case 18:
+            // STRING: BIONICLE 0x5d1cac
+            tempBuff = NuStringTableGetByName("STATUS_PIRAKA_UNLOCK");
+            NuStrCpyW(buffer, tempBuff);
+            break;
+        case 19:
+            // STRING: BIONICLE 0x5d1c98
+            tempBuff = NuStringTableGetByName("STATUS_ACHEIVEMENT");
+            NuStrCpyW(buffer, tempBuff);
+            break;
+        default:
+            NuStrCpyW(buffer, (NUWCHAR *)param);
+            break;
         }
-        stringLength = NuStrLenW(buffer);
-        i = 0;
-        while (i < stringLength) {
-            if (buffer[i] == '^') {
-                if (buffer[i + 1] == 'L') {
-                    buffer[i] = 0;
-                    LevelName = TheFrontEnd->UnlockRoom.GetCurrentSubInfo(1);
-                    if (LevelName != NULL) {
-                        RemapLevelName(LevelName);
-                        NuStrCpy(tableString, LevelName);
-                    } else {
-                        NuStrCpy(tableString, "");
-                    }
-                    NuStrCatW(buffer, NuStringTableGetByName(tableString));
-                    stringLength = NuStrLenW(buffer);
-                } else if (buffer[i + 1] == 'S' || buffer[i + 1] == 'T' || buffer[i + 1] == 'U' || buffer[i + 1] == 'V' ||
-                           buffer[i + 1] == 'W' || buffer[i + 1] == 'X' || buffer[i + 1] == 'Y' || buffer[i + 1] == 'Z') {
-                    if (buffer[i + 1] == 'S') {
-                        GUI_GetStatusLevel(NULL, &tempBuff, 0);
-                    } else if (buffer[i + 1] == 'T') {
-                        GUI_GetStatusComplete(NULL, &tempBuff, 0);
-                    } else if (buffer[i + 1] == 'U') {
-                        tempBuff = wCharBuff;
-                        GUI_SPrintInt(wCharBuff, (int)LegoLastScore);
-                    } else if (buffer[i + 1] == 'V') {
-                        GUI_GetStatusUnlockedCharacter(NULL, &tempBuff, 0);
-                    } else if (buffer[i + 1] == 'W') {
-                        GUI_GetStatusUnlockedMask(NULL, &tempBuff, 0);
-                    } else if (buffer[i + 1] == 'X') {
-                        GUI_GetStatusUnlockedLevel(NULL, &tempBuff, 0);
-                    } else if (buffer[i + 1] == 'Y') {
-                        GUI_GetStatusUnlockedPiraka(NULL, &tempBuff, 0);
-                    } else if (buffer[i + 1] == 'Z') {
-                        GUI_GetStatusUnlockedAchievment(NULL, &tempBuff, 0);
-                    }
-                    NuStrCatW(&buffer[stringLength], tempBuff);
-                    stringLength = NuStrLenW(buffer);
+    } else if ((int)param == 0 || (int)param == 6 || (int)param == 8) {
+        NuAsciiToUnicode(buffer, tableString);
+    } else {
+        NuStrCpyW(buffer, NuStringTableGetByName(tableString));
+    }
+    stringLength = NuStrLenW(buffer);
+    i = 0;
+    while (i < stringLength) {
+        if (buffer[i] == '^') {
+            if (buffer[i + 1] == 'L') {
+                buffer[i] = 0;
+                LevelName = TheFrontEnd->UnlockRoom.GetCurrentSubInfo(1);
+                if (LevelName != NULL) {
+                    RemapLevelName(LevelName);
+                    NuStrCpy(tableString, LevelName);
+                } else {
+                    NuStrCpy(tableString, "");
                 }
+                NuStrCatW(buffer, NuStringTableGetByName(tableString));
+                stringLength = NuStrLenW(buffer);
+            } else if (buffer[i + 1] == 'S' || buffer[i + 1] == 'T' || buffer[i + 1] == 'U' || buffer[i + 1] == 'V' ||
+                       buffer[i + 1] == 'W' || buffer[i + 1] == 'X' || buffer[i + 1] == 'Y' || buffer[i + 1] == 'Z') {
+                if (buffer[i + 1] == 'S') {
+                    GUI_GetStatusLevel(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'T') {
+                    GUI_GetStatusComplete(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'U') {
+                    tempBuff = wCharBuff;
+                    GUI_SPrintInt(wCharBuff, (int)LegoLastScore);
+                } else if (buffer[i + 1] == 'V') {
+                    GUI_GetStatusUnlockedCharacter(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'W') {
+                    GUI_GetStatusUnlockedMask(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'X') {
+                    GUI_GetStatusUnlockedLevel(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'Y') {
+                    GUI_GetStatusUnlockedPiraka(NULL, &tempBuff, 0);
+                } else if (buffer[i + 1] == 'Z') {
+                    GUI_GetStatusUnlockedAchievment(NULL, &tempBuff, 0);
+                }
+                NuStrCatW(&buffer[stringLength], tempBuff);
+                stringLength = NuStrLenW(buffer);
             }
-            i++;
         }
-        if ((int)param == 7 || (int)param == 1 || (int)param == 9 || (int)param == 10) {
-            scrollText = 1;
+        i++;
+    }
+    if ((int)param == 7 || (int)param == 1 || (int)param == 9 || (int)param == 10) {
+        scrollText = 1;
+    }
+    if ((int)param == 0) {
+        age = PREPRINTWAIT * 0.33333334f;
+        if (top->age < age) {
+            memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
+            teleMoveY = 0.0f;
         }
-        if ((int)param == 0) {
-            age = PREPRINTWAIT * 0.33333334f;
-            if (top->age < age) {
-                memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
-                teleMoveY = 0.0f;
-            }
-            age = top->age - age;
-        } else if ((int)param == 11) {
-            age = PREPRINTWAIT * 0.33333334f;
-            if (top->age < age) {
-                memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
-                teleMoveY = 0.0f;
-            }
-            age = top->age - age;
-        } else if ((int)param != -1) {
-            if (top->age < PREPRINTWAIT) {
-                memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
-                teleMoveY = 0.0f;
-            }
-            age = top->age - PREPRINTWAIT;
-        } else {
-            age = top->age;
+        age = top->age - age;
+    } else if ((int)param == 11) {
+        age = PREPRINTWAIT * 0.33333334f;
+        if (top->age < age) {
+            memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
+            teleMoveY = 0.0f;
         }
-        if (age < 0.0f) {
-            age = 0.0f;
+        age = top->age - age;
+    } else if ((int)param != -1) {
+        if (top->age < PREPRINTWAIT) {
+            memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
+            teleMoveY = 0.0f;
         }
-        while (1) {
+        age = top->age - PREPRINTWAIT;
+    } else {
+        age = top->age;
+    }
+    if (age < 0.0f) {
+        age = 0.0f;
+    }
+    if (1) {
+        do {
             fProgress = (age / TELEPRINTSPEEDPERCHAR) * 0.0009765625f;
             if (top->age > 1.0f && (jpad[0]->paddata & 0x40) != 0 && fProgress <= 1.0f) {
                 top->age = FRAMETIME + FRAMETIME + top->age;
@@ -7745,7 +7748,7 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                         } else {
                             CurrentUnlockTimer[i] = 1.0f - individualProg / CHARSTRANSALPHA;
                         }
-                    } else if (individualProg < 0.0f || individualProg > CHARSTRANSALPHA) {
+                    } else if (0.0f > individualProg || individualProg > CHARSTRANSALPHA) {
                         CurrentUnlockTimer[i] = 1.0f;
                     } else {
                         CurrentUnlockTimer[i] = individualProg / CHARSTRANSALPHA;
@@ -7756,20 +7759,18 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                         SearchDist = stringLength - i;
                     }
                     if (buffer[i] == ' ') {
-                        s = 1;
-                        while (s < SearchDist) {
+                        for (s = 1; s < SearchDist; s++) {
                             nextSpace++;
                             if (buffer[i + s] == ' ' || buffer[i + s] == 0) {
                                 break;
                             }
-                            s++;
                         }
                     }
                     if (buffer[i] == '*') {
                         x = 0.0f;
                         y = y + LINEDISTAPART;
                     } else if (nextSpace != 0 &&
-                               (float)(nextSpace + 1) * CHARDISTAPART + x > caller->parent->w * 0.95f) {
+                               (float)(nextSpace + 1) * CHARDISTAPART + x > 0.95f * caller->parent->w) {
                         x = 0.0f;
                         y = y + LINEDISTAPART;
                     } else if (buffer[i] == '@') {
@@ -7803,9 +7804,7 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                                     letter[0] = buffer[i];
                                 }
                             } else letter[0] = !((float)stringLength * 0.0009765625f > fProgress) ? buffer[i] : 0xa3;
-                            if (letter[0] != 0xa3) {
-                                alpha = caller->alpha * CurrentUnlockTimer[i];
-                            } else {
+                            if (letter[0] == 0xa3) {
                                 cycle = NuFmod(top->age, 1.0f);
                                 if (i == iProgress && age != 0.0f) {
                                     alpha = caller->alpha;
@@ -7816,6 +7815,8 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                                 } else {
                                     alpha = 0.0f;
                                 }
+                            } else {
+                                alpha = caller->alpha * CurrentUnlockTimer[i];
                             }
                         }
                         if ((firstPass == 1 || letter[0] == 0xa3) && (firstPass == 0 || letter[0] != 0xa3)) {
@@ -7838,7 +7839,7 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                                     centreOffset = (float)stringLength * CHARDISTAPART * -0.5f;
                                 }
                                 if (scrollText == 0 || scrollY + y >= 0.0f) {
-                                    theGuiMaker->DrawChar(centreOffset + x, (scrollY + Style[1].fontScale[1] * 0.5f) + y, 2,
+                                    theGuiMaker->DrawChar(centreOffset + x, (Style[1].fontScale[1] * 0.5f + scrollY) + y, 2,
                                                           col, letter, &Style[1]);
                                 }
                             }
@@ -7880,8 +7881,9 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                 return;
             }
             firstPass = 0;
-        }
+        } while (1);
     }
+    
 }
 
 /* The window's text (from its query, if it has one) wrapped over up to five lines, drawn

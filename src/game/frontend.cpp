@@ -3597,24 +3597,23 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
     VuVec *Pos;
     char *Name;
     float OffX;
-    float OffY;
     float Zero;
+    float OffY;
     float fX;
     int i;
-    int j;
-    int k;
     int Locked;
+    int k;
 
     if (Active == 0) {
         if (LoadingStage != 0) {
             return;
         }
         switch (Indx) {
-        case 1:
-            DumpCurrentScreen();
-            break;
         case 2:
             DumpCurrentModel();
+            break;
+        case 1:
+            DumpCurrentScreen();
             break;
         }
         BgLoadFile = NULL;
@@ -3634,7 +3633,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             TheFrontEnd->NavHelp[2] = 1;
         }
     }
-    if (LoadingStage == 0) {
+    if (0 == LoadingStage) {
         if (Indx == 1) {
             if (Current != 0) {
                 if (TheDownloadManager->BGLoading() == 0 && BgLoadFile != TheFrontEnd->UnlockableMaskData[Width * CursorY + CursorX].ImagePath && RemoveStuff() != 0) {
@@ -3654,9 +3653,9 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             if (TheDownloadManager->BGLoading() == 0 && BgReqMade == 0 && BgLoadFile != RequestBgLoadFile && RemoveStuff() != 0) {
                 BgReqMade = 1;
                 Info.Func = BGLoadModelCallback;
+                Info.BGAction = 8;
                 Info.BGParamA = 0;
                 Info.BGParamB = 0;
-                Info.BGAction = 8;
                 TheDownloadManager->BGPostRequest(1, &Info);
             }
         }
@@ -3725,27 +3724,34 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
         TheTargetManager->RegisterTarget((TargetInfo *)&TargetH);
     }
     k = 0;
-    for (j = 0; j < Height; j++) {
-        for (i = 0; i < Width; i++) {
-            NewSeekHalfLife(&ButtonScale[k], 1.0f, CALCPOW_0_1f);
-            k++;
-        }
+    int j;
+    j = 0;
+    if (j < Height) {
+        do {
+            i = 0;
+            while (i < Width) {
+                NewSeekHalfLife(&ButtonScale[k], 1.0f, CALCPOW_0_1f);
+                k++;
+                i++;
+            }
+            j++;
+        } while (j < Height);
     }
     OffX = 0.0f;
     OffY = 0.0f;
     if (Current != 0) {
         if (Indx == 3) {
-            OffX = 0.0f;
             OffY = 0.75f;
+            OffX = 0.0f;
         } else if (Indx == 1) {
             OffX = 0.5f;
             OffY = 0.35f;
         } else if (Indx == 2) {
-            OffX = 0.0f;
             OffY = 0.8f;
+            OffX = 0.0f;
         }
         if (MenuDepth >= 1) {
-            ButtonScale[Width * CursorY + CursorX] = WALLSELECTEDSCALE;
+            ButtonScale[CursorY * Width + CursorX] = WALLSELECTEDSCALE;
             TheFrontEnd->ForceCamera = 1;
             NuMtxCopy((NUMTX *)&TheFrontEnd->ForceCameraMtx, (NUMTX *)&Centre);
             TheFrontEnd->ForceCameraMtx.m[3][0] += OffX;
@@ -3765,7 +3771,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
         if (SubInfoWindow != NULL && !SubInfoWindow->active) {
             SubInfoWindow->Activate(1);
         }
-    } else if (MenuDepth != 1) {
+    } else if (1 != MenuDepth) {
         if (SubInfoWindow != NULL && SubInfoWindow->active) {
             if (Current != 0 && (Indx != 3 || MenuDepth == 0)) {
                 SubInfoWindow->Activate(0);
@@ -3812,10 +3818,11 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             j = -1;
             k = Width * CursorY + CursorX;
             for (i = 0; i < 50; i++) {
-                if (k == Game.LevelsAvailable->UnlockBonusId[i] || k == Game.LevelsAvailable->UnlockCharId[i]) {
-                    j = i;
-                    break;
+                if (!(k == Game.LevelsAvailable->UnlockBonusId[i] || k == Game.LevelsAvailable->UnlockCharId[i])) {
+                    continue;
                 }
+                j = i;
+                break;
             }
             if (Indx == 2 && j > -1) {
                 NuStrCpy(SubInfoText[1], Game.LevelsAvailable->LevelName[j]);
@@ -3824,12 +3831,10 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             }
         }
     }
-    if (Current == 0) {
-        return;
+    if (Current != 0) {
+        LastCursorX = CursorX;
+        LastCursorY = CursorY;
     }
-    LastCursorX = CursorX;
-    LastCursorY = CursorY;
-    
 }
 
 // FUNCTION: BIONICLE 0x436390

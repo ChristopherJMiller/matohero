@@ -925,23 +925,22 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
     for (i = 0; i < aisys->ncreatures; i++) {
         aicreat = &aisys->creatures[i];
         cinfo = &m_CreatureInfo[i];
-        if (aicreat->aitype != 0xff) {
-            m_CreatureSets[aicreat->set].TotalMembers++;
-            if (!cinfo->Dead && cinfo->cr == NULL) {
-                if ((cinfo->NumRespawn > 0 && !cinfo->Suspended) || m_CreatureSets[aicreat->set].MaxAlive > 0) {
-                    m_CreatureSets[aicreat->set].NumWaiting++;
-                } else {
-                    m_CreatureSets[aicreat->set].NumAlive++;
-                }
+        if (aicreat->aitype == 0xff) {
+            continue;
+        }
+        m_CreatureSets[aicreat->set].TotalMembers++;
+        if (!cinfo->Dead && cinfo->cr == NULL) {
+            if ((cinfo->NumRespawn > 0 && !cinfo->Suspended) || m_CreatureSets[aicreat->set].MaxAlive > 0) {
+                m_CreatureSets[aicreat->set].NumWaiting++;
+            } else {
+                m_CreatureSets[aicreat->set].NumAlive++;
             }
         }
     }
     NumCreatures = 0;
     NumTargetFlagCreatures = 0;
-    i = 0;
-    while (i < 33) {
+    for (i = 0; i < 33; i++) {
         m_CreatureSets[i].Update();
-        i++;
     }
     for (i = 0; i < 8; i++) {
         m_MsgCont[i].Process();
@@ -1041,19 +1040,13 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (aicreat->set != 0 && !SetPortalCheck(this, aicreat->set)) {
                 goto distance_check;
             }
-            if (cinfo->RoomId >= 0 && Game.PortalRoomList[cinfo->RoomId] == 0) {
-                add = 0;
-            } else {
+            if (!(cinfo->RoomId >= 0 && Game.PortalRoomList[cinfo->RoomId] == 0)) {
             distance_check:
                 vPos = VuVec(&aicreat->pos.x);
                 float d2 = VuVecDistSqr(&vPos, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
                 float resume;
                 float rr;
-                if (aicreat->set != 0 && (rr = SetResumeRange(this, aicreat->set)) > 0.0f) {
-                    resume = rr * rr;
-                } else {
-                    resume = CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
-                }
+                resume = (aicreat->set != 0 && (rr = SetResumeRange(this, aicreat->set)) > 0.0f) ? rr * rr : CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
                 if (d2 > resume) {
                     add = 0;
                 } else if (aicreat->set != 0) {
@@ -1067,6 +1060,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                     }
                     add = 0;
                 }
+            } else {
+                add = 0;
             }
         }
     area_check:
@@ -1077,14 +1072,15 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (aicreat->set == 0 || !SetRespawnOffScreen(this, aicreat->set)) {
                 spawnlist.Add(aicreat, cinfo, i);
             } else {
+                float dx;
+                dx = aicreat->pos.x - *(float *)((char *)DAT_00652cbc + 0x6e0);
                 float dz = aicreat->pos.z - *(float *)((char *)DAT_00652cbc + 0x6e8);
-                float dx = aicreat->pos.x - *(float *)((char *)DAT_00652cbc + 0x6e0);
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
                 if (range * range <= dx * dx + dz * dz) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
                     vMax = VuVec(r, r, r);
-                    vMin = -vMax;
                     Mtx.m[3][0] = aicreat->pos.x;
+                    vMin = -vMax;
                     Mtx.m[3][1] = aicreat->pos.y;
                     Mtx.m[3][2] = aicreat->pos.z;
                     Mtx.m[0][0] = 1.0f;
@@ -1123,10 +1119,10 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         cr->ApiFlags &= ~0x1000;
         cr->AiIndex = (unsigned char)spawnlist.entries[i].ix;
         *(unsigned int *)((char *)cr + 0x70) |= 0x400;
-        cr->ai_area = aicreat->area;
         cr->ai_locator = aicreat->locator;
-        cr->ai_respawn_locator = aicreat->respawn_locator;
+        cr->ai_area = aicreat->area;
         cr->ai_n_times_spawned = cinfo->NumRespawn;
+        cr->ai_respawn_locator = aicreat->respawn_locator;
         cr->ResetAICreature(aisys);
         if (cinfo->Suspended) {
             cr->Health = cinfo->Health;

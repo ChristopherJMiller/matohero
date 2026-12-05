@@ -2133,12 +2133,9 @@ CHARANIMNEXT *EvalNextAnim(CHARINST *i, CHARANIMSTATE *st, CHARANIMENTRY *en, in
 // FUNCTION: BIONICLE 0x4c8650
 int charbaseSetAnim(CHARINST *i, int state, int flags) {
     CHARANIMENTRY *entry;
-    CHARANIMSTATE *cas;
     float lock_before_time;
     float next_blend_val;
-    float blend_time;
     CHARANIMSTATE cur_state;
-    CHARDEF *cd;
 
     if (i == NULL) {
         return -1;
@@ -2146,7 +2143,9 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
     if (state < 0) {
         return i->cur_state.state;
     }
+    CHARDEF *cd;
     cd = i->cd;
+    CHARANIMSTATE *cas;
     if (i->anim_pair) {
         cas = &i->next_state;
         i->blend_val = 0.0f;
@@ -2163,6 +2162,7 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
     float cycle;
     CHARANIMNEXT *next;
     float endframe;
+    float blend_time;
     if (state != i->cur_state.state || (flags & 4) || i->next_state.state != -1) {
         if ((flags & 2) == 0 && i->cur_state.state != -1) {
             next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, i->cur_state.state);
@@ -2170,190 +2170,7 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                 return i->cur_state.state;
             }
         }
-        if ((flags & 1) == 0 && i->cur_state.state != -1) {
-            if (state == i->next_state.state && (flags & 4) == 0) {
-                return i->cur_state.state;
-            }
-            entry = i->cur_state.entry;
-            next_blend_val = 0.0f;
-            blend_time = entry->blend_out_time;
-            if (i->next_state.state != -1) {
-                if (i->blend_val > 0.5f) {
-                    next_blend_val = 1.0f - i->blend_val;
-                    cur_state = i->next_state;
-                } else {
-                    next_blend_val = i->blend_val;
-                    cur_state = i->cur_state;
-                }
-                entry = &cd->anim_entries[i->cd->anim_groups[state].entries];
-                lock_before_time = cur_state.lock_before_time;
-                next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, state);
-                if (next != NULL) {
-                    if (next->entry >= 0) {
-                        entry = &cd->anim_entries[next->entry];
-                    }
-                    if (next->lock_before_time >= 0.0f) {
-                        lock_before_time = next->lock_before_time;
-                    }
-                    if (next->hold) {
-                        i->cur_state.hold_at_end = 1;
-                    }
-                }
-                if (lock_before_time > 0.0f && cur_state.entry != NULL && (flags & 2) == 0) {
-                    endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cur_state.entry->anim].anim);
-                    if (endframe <= 0.0f) {
-                        endframe = 1.0f;
-                    }
-                    endframe = cur_state.time / endframe;
-                    if (endframe < lock_before_time) {
-                        return i->cur_state.state;
-                    }
-                }
-                if (entry->blend_pri < i->next_state.entry->blend_pri) {
-                    return i->cur_state.state;
-                }
-            }
-            i->blend_val = next_blend_val;
-            cas = &i->next_state;
-            cas->state = -1;
-            cas->group = NULL;
-            cas->entry = NULL;
-            cas->loopcnt = 0;
-            cas->sem_db = 0;
-            cas->poi_db = 0;
-            cas->hold_at_end = 0;
-            if (i->cur_state.state == -1) {
-                cas = &i->cur_state;
-            }
-            cas->state = state;
-            cas->realtime = 1.0f;
-            cas->time = 1.0f;
-            cas->cycle_time = 0.0f;
-            cas->group = NULL;
-            cas->entry = NULL;
-            cas->lock_before_time = -1.0f;
-            cas->sem_db = 0;
-            cas->poi_db = 0;
-            cas->hold_at_end = 0;
-            if (i->cd->anim_group_cnt != 0) {
-                cas->group = &cd->anim_groups[state];
-                if (cas->group->entry_cnt != 0) {
-                    cas->entry = &cd->anim_entries[i->cd->anim_groups[state].entries];
-                    lock_before_time = i->cur_state.lock_before_time;
-                    if (flags & 8) {
-                        endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cas->entry->anim].anim);
-                        cas->time = endframe;
-                        cas->cycle_time = 1.0f;
-                    }
-                    next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, state);
-                    if (next != NULL) {
-                        if (next->entry >= 0) {
-                            cas->entry = &cd->anim_entries[next->entry];
-                            if (next->next_group >= 0) {
-                                cas->state = next->next_group;
-                                cas->group = &cd->anim_groups[next->next_group];
-                            }
-                        }
-                        if (next->lock_before_time >= 0.0f) {
-                            lock_before_time = next->lock_before_time;
-                        }
-                        if (next->hold) {
-                            i->cur_state.hold_at_end = 1;
-                        }
-                    }
-                    if (lock_before_time > 0.0f && i->cur_state.entry != NULL && (flags & 2) == 0) {
-                        endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[i->cur_state.entry->anim].anim);
-                        if (endframe <= 0.0f) {
-                            endframe = 1.0f;
-                        }
-                        endframe = i->cur_state.time / endframe;
-                        if (endframe < lock_before_time) {
-                            cas->group = NULL;
-                            cas->entry = NULL;
-                            cas->sem_db = 0;
-                            cas->poi_db = 0;
-                            cas->state = -1;
-                            cas->hold_at_end = 0;
-                            return i->cur_state.state;
-                        }
-                    }
-                    entry = cas->entry;
-                    cas->rate = entry->rate;
-                    cas->run_vel = entry->run_vel;
-                    if (cas->run_vel.x == FLT_MAX) {
-                        cas->run_vel.x = i->cur_state.run_vel.x;
-                    }
-                    if (cas->run_vel.y == FLT_MAX) {
-                        cas->run_vel.y = i->cur_state.run_vel.y;
-                    }
-                    if (cas->run_vel.z == FLT_MAX) {
-                        cas->run_vel.z = i->cur_state.run_vel.z;
-                    }
-                    if (cas->run_vel.x == FLT_MAX) {
-                        cas->run_vel.x = 0.0f;
-                    }
-                    if (cas->run_vel.y == FLT_MAX) {
-                        cas->run_vel.y = 0.0f;
-                    }
-                    if (cas->run_vel.z == FLT_MAX) {
-                        cas->run_vel.z = 0.0f;
-                    }
-                    if (blend_time < 0.0f) {
-                        blend_time = cas->entry->blend_time;
-                    }
-                    cas->blend_vel = cas->entry->blend_vel;
-                    entry = cas->entry;
-                    cas->blend_time = blend_time;
-                    cas->vel_sin_scale = entry->vel_sin_scale;
-                    cas->vel_sin_offset = entry->vel_sin_offset;
-                    cas->vel_sin_apply = entry->vel_sin_apply;
-                    cas->lock_before_time = entry->lock_before_time;
-                    cas->frozen = 0;
-                    if (next != NULL) {
-                        endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[entry->anim].anim);
-                        if (endframe <= FLT_EPSILON) {
-                            endframe = 1.0f;
-                        }
-                        cas->realtime = cas->time = next->entry_time;
-                        cas->cycle_time = cas->time / endframe;
-                        if (next->blend_time >= 0.0f) {
-                            cas->blend_time = next->blend_time;
-                        }
-                        if (next->use_blend_vel) {
-                            cas->blend_vel = next->blend_vel;
-                        }
-                        if (next->use_run_vel) {
-                            cas->run_vel = next->run_vel;
-                            if (next->vel_sin_scale != 0.0f) {
-                                cas->vel_sin_scale = next->vel_sin_scale;
-                                cas->vel_sin_offset = next->vel_sin_offset;
-                                cas->vel_sin_apply = next->vel_sin_apply;
-                            }
-                        }
-                        if (next->match_cycle && i->cur_state.entry != NULL) {
-                            cas->realtime = i->cur_state.realtime;
-                            cycle = i->cur_state.cycle_time;
-                            cas->cycle_time = cycle;
-                            cas->time = cycle * endframe;
-                        }
-                        if (cas != &i->cur_state && next->freeze_current) {
-                            i->cur_state.rate = 0.0f;
-                        }
-                        if (cas->blend_time == 0.0f) {
-                            i->cur_state = *cas;
-                            i->blend_val = 0.0f;
-                            cas->group = NULL;
-                            cas->entry = NULL;
-                            cas->sem_db = 0;
-                            cas->poi_db = 0;
-                            cas->state = -1;
-                            cas->hold_at_end = 0;
-                            return i->cur_state.state;
-                        }
-                    }
-                }
-            }
-        } else {
+        if (!((flags & 1) == 0 && i->cur_state.state != -1)) {
             i->blend_val = 0.0f;
             i->next_state.state = -1;
             i->next_state.group = NULL;
@@ -2395,6 +2212,187 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                     if ((flags & 8) && NULL != cd->anims[cas->entry->anim].anim) {
                         cas->time = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cas->entry->anim].anim);
                         cas->cycle_time = 1.0f;
+                    }
+                }
+            }
+        } else {
+            if (state == i->next_state.state && (flags & 4) == 0) {
+                return i->cur_state.state;
+            }
+            entry = i->cur_state.entry;
+            blend_time = entry->blend_out_time;
+            next_blend_val = 0.0f;
+            if (i->next_state.state != -1) {
+                if (i->blend_val > 0.5f) {
+                    next_blend_val = 1.0f - i->blend_val;
+                    cur_state = i->next_state;
+                } else {
+                    cur_state = i->cur_state;
+                    next_blend_val = i->blend_val;
+                }
+                entry = &cd->anim_entries[i->cd->anim_groups[state].entries];
+                lock_before_time = cur_state.lock_before_time;
+                next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, state);
+                if (next != NULL) {
+                    if (next->entry >= 0) {
+                        entry = &cd->anim_entries[next->entry];
+                    }
+                    if (next->lock_before_time >= 0.0f) {
+                        lock_before_time = next->lock_before_time;
+                    }
+                    if (next->hold) {
+                        i->cur_state.hold_at_end = 1;
+                    }
+                }
+                if (lock_before_time > 0.0f && cur_state.entry != NULL && (flags & 2) == 0) {
+                    endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cur_state.entry->anim].anim);
+                    if (endframe <= 0.0f) {
+                        endframe = 1.0f;
+                    }
+                    endframe = cur_state.time / endframe;
+                    if (endframe < lock_before_time) {
+                        return i->cur_state.state;
+                    }
+                }
+                if (entry->blend_pri < i->next_state.entry->blend_pri) {
+                    return i->cur_state.state;
+                }
+            }
+            cas = &i->next_state;
+            i->blend_val = next_blend_val;
+            cas->state = -1;
+            cas->group = NULL;
+            cas->entry = NULL;
+            cas->loopcnt = 0;
+            cas->sem_db = 0;
+            cas->poi_db = 0;
+            cas->hold_at_end = 0;
+            if (i->cur_state.state == -1) {
+                cas = &i->cur_state;
+            }
+            cas->state = state;
+            cas->realtime = 1.0f;
+            cas->time = 1.0f;
+            cas->cycle_time = 0.0f;
+            cas->group = NULL;
+            cas->entry = NULL;
+            cas->lock_before_time = -1.0f;
+            cas->sem_db = 0;
+            cas->poi_db = 0;
+            cas->hold_at_end = 0;
+            if (i->cd->anim_group_cnt != 0) {
+                cas->group = &cd->anim_groups[state];
+                if (cas->group->entry_cnt != 0) {
+                    cas->entry = &cd->anim_entries[i->cd->anim_groups[state].entries];
+                    lock_before_time = i->cur_state.lock_before_time;
+                    if (flags & 8) {
+                        cas->time = endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cas->entry->anim].anim);
+                        cas->cycle_time = 1.0f;
+                    }
+                    next = EvalNextAnim(i, &i->cur_state, i->cur_state.entry, state);
+                    if (NULL != next) {
+                        if (next->entry >= 0) {
+                            cas->entry = &cd->anim_entries[next->entry];
+                            if (next->next_group >= 0) {
+                                cas->state = next->next_group;
+                                cas->group = &cd->anim_groups[next->next_group];
+                            }
+                        }
+                        if (next->lock_before_time >= 0.0f) {
+                            lock_before_time = next->lock_before_time;
+                        }
+                        if (next->hold) {
+                            i->cur_state.hold_at_end = 1;
+                        }
+                    }
+                    if (lock_before_time > 0.0f && i->cur_state.entry != NULL && (flags & 2) == 0) {
+                        endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[i->cur_state.entry->anim].anim);
+                        if (endframe <= 0.0f) {
+                            endframe = 1.0f;
+                        }
+                        endframe = i->cur_state.time / endframe;
+                        if (endframe < lock_before_time) {
+                            cas->group = NULL;
+                            cas->entry = NULL;
+                            cas->sem_db = 0;
+                            cas->poi_db = 0;
+                            cas->state = -1;
+                            cas->hold_at_end = 0;
+                            return i->cur_state.state;
+                        }
+                    }
+                    entry = cas->entry;
+                    cas->run_vel = entry->run_vel;
+                    cas->rate = entry->rate;
+                    if (cas->run_vel.x == FLT_MAX) {
+                        cas->run_vel.x = i->cur_state.run_vel.x;
+                    }
+                    if (cas->run_vel.y == FLT_MAX) {
+                        cas->run_vel.y = i->cur_state.run_vel.y;
+                    }
+                    if (cas->run_vel.z == FLT_MAX) {
+                        cas->run_vel.z = i->cur_state.run_vel.z;
+                    }
+                    if (cas->run_vel.x == FLT_MAX) {
+                        cas->run_vel.x = 0.0f;
+                    }
+                    if (cas->run_vel.y == FLT_MAX) {
+                        cas->run_vel.y = 0.0f;
+                    }
+                    if (cas->run_vel.z == FLT_MAX) {
+                        cas->run_vel.z = 0.0f;
+                    }
+                    if (blend_time < 0.0f) {
+                        blend_time = cas->entry->blend_time;
+                    }
+                    cas->blend_vel = cas->entry->blend_vel;
+                    entry = cas->entry;
+                    cas->blend_time = blend_time;
+                    cas->vel_sin_scale = entry->vel_sin_scale;
+                    cas->vel_sin_apply = entry->vel_sin_apply;
+                    cas->vel_sin_offset = entry->vel_sin_offset;
+                    cas->lock_before_time = entry->lock_before_time;
+                    cas->frozen = 0;
+                    if (next != NULL) {
+                        endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[entry->anim].anim);
+                        if (endframe <= FLT_EPSILON) {
+                            endframe = 1.0f;
+                        }
+                        cas->realtime = cas->time = next->entry_time;
+                        cas->cycle_time = cas->time / endframe;
+                        if (next->blend_time >= 0.0f) {
+                            cas->blend_time = next->blend_time;
+                        }
+                        if (next->use_blend_vel) {
+                            cas->blend_vel = next->blend_vel;
+                        }
+                        if (next->use_run_vel) {
+                            cas->run_vel = next->run_vel;
+                            if (next->vel_sin_scale != 0.0f) {
+                                cas->vel_sin_scale = next->vel_sin_scale;
+                                cas->vel_sin_offset = next->vel_sin_offset;
+                                cas->vel_sin_apply = next->vel_sin_apply;
+                            }
+                        }
+                        if (next->match_cycle && i->cur_state.entry != NULL) {
+                            cas->realtime = i->cur_state.realtime;
+                            cas->cycle_time = cycle = i->cur_state.cycle_time;
+                            cas->time = endframe * cycle;
+                        }
+                        if (cas != &i->cur_state && next->freeze_current) {
+                            i->cur_state.rate = 0.0f;
+                        }
+                        if (cas->blend_time == 0.0f) {
+                            i->cur_state = *cas;
+                            i->blend_val = 0.0f;
+                            cas->group = NULL;
+                            cas->entry = NULL;
+                            cas->sem_db = 0;
+                            cas->poi_db = 0;
+                            cas->hold_at_end = 0;
+                            cas->state = -1;
+                            return i->cur_state.state;
+                        }
                     }
                 }
             }

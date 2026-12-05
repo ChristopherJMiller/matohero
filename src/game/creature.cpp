@@ -3323,32 +3323,31 @@ static __inline float FabsCopy(float f) {
 
 // FUNCTION: BIONICLE 0x40de20
 void Creature::NewDefaultMove() {
+    float vy;
+    short ang;
+    float rate;
+    float vz;
     int AnimLocked;
     VuVec LocalFaceDir;
-    VuVec LocalMoveDir;
     VuVec Target2;
+    VuVec LocalMoveDir;
     VuMtx NewMtx;
     VuVec &up = *(VuVec *)NewMtx.m[1];
     VuVec Up0;
     VuVec LocalVel;
     float Speed;
-    float Turn;
     float FrictionX;
     float x;
     short DeltaY;
-    short ang;
     float dh;
     VuVec *grav;
-    float rate;
     float vx;
-    float vz;
-    float vy;
 
     Speed = 0.0f;
     AnimLocked = 0;
     DeltaY = 0;
     Up0.Set(0.0f, 1.0f, 0.0f);
-    if (Flying != 0) {
+    if (0 != Flying) {
         if (CPad.speed >= 0.05f) {
             Speed = cdata->FLYINGSPEED;
         }
@@ -3374,7 +3373,7 @@ void Creature::NewDefaultMove() {
     NuVecInvMtxRotate((NUVEC *)&LocalFaceDir, (NUVEC *)&CPad.facedir, (NUMTX *)&TERRCHAR(this).Mtx);
     int LocalAng;
     LocalAng = NuAtan2D(-LocalFaceDir.x, -LocalFaceDir.z);
-    if ((AnimLocked == 0 || Flying != 0 || AllowedToTurnWhilstAnimLocked != 0) && (CPad.speed > 0.0f || ai_facepos != NULL)) {
+    if ((AnimLocked == 0 || 0 != Flying || AllowedToTurnWhilstAnimLocked != 0) && (CPad.speed > 0.0f || ai_facepos != NULL)) {
         ang = (short)LocalAng;
         if (ai_facepos != NULL && (float)LookAng > FabsCopy((float)ang) && ai_x1b9 == 0) {
             FacingGoal = ang;
@@ -3387,6 +3386,7 @@ void Creature::NewDefaultMove() {
             RotY = 0;
         }
     }
+    float Turn;
     if ((AnimLocked == 0 || AllowedToTurnWhilstAnimLocked != 0) && RotY != 0) {
         Turn = (float)RotY * DAT_0069a9e0;
         if (Turn < -cdata->TURNSPEED) {
@@ -3433,7 +3433,7 @@ void Creature::NewDefaultMove() {
     up.w = 0.0f;
     NewMtx.m[2][3] = 0.0f;
     NuMtxPreRotateY((NUMTX *)&NewMtx, DeltaY);
-    if (Flying != 0 && ApiDead == 0 && Constracting == 0) {
+    if (0 != Flying && ApiDead == 0 && Constracting == 0) {
         if (((AIPATHINFO_s *)ai_pathinfo)->onpath != 0) {
             if (Opponent != NULL) {
                 SetTargetFlyingHeight(CruisingHeight + Opponent->GetPos().y);
@@ -3470,7 +3470,7 @@ void Creature::NewDefaultMove() {
         FrictionX = FRAMETIME * FRICTIONX;
         FrictionZ = FRICTIONZ * FRAMETIME;
         if (Flying != 0) {
-            FrictionX *= FRICTION_FLYING_SCALE;
+            FrictionX = FrictionX * FRICTION_FLYING_SCALE;
             FrictionZ = FRICTION_FLYING_SCALE * FrictionZ;
         }
         if (LocalVel.x > FrictionX) {
@@ -3488,10 +3488,10 @@ void Creature::NewDefaultMove() {
             LocalVel.z = 0.0f;
         }
         VuVec r;
-        r.x = LocalMoveDir.x * Speed;
         r.y = LocalMoveDir.y * Speed;
-        r.z = LocalMoveDir.z * Speed;
         Target2 = r;
+        r.x = LocalMoveDir.x * Speed;
+        r.z = LocalMoveDir.z * Speed;
         rate = CALCPOW_0_5f;
         if (Flying == 0) {
             rate = CALCPOW_0_1f;
@@ -3511,8 +3511,8 @@ void Creature::NewDefaultMove() {
     Move.z = FRAMETIME * TERRCHAR(this).Velocity.z;
     Move.x = FRAMETIME * TERRCHAR(this).Velocity.x + RootMove.x;
     Move.y = FRAMETIME * TERRCHAR(this).Velocity.y + RootMove.y;
-    Move.y += PushVel.y;
     Move.z = (Move.z + RootMove.z) + PushVel.z;
+    Move.y += PushVel.y;
     RootMove.x = 0.0f;
     Move.x = Move.x + PushVel.x;
     RootMove.y = 0.0f;
@@ -4204,151 +4204,152 @@ Creature::Creature(int id, int isplayer) {
     if (cdata == NULL) {
         return;
     }
-    if (!(cdata->CharDef != NULL && SetCharInst() == NULL)) {
-        ApiAi = &ai_base_aiscript;
-        ApiPos = startpos;
-        ApiFlags = (ApiFlags & ~4) | 0x1001;
-        ApiId = (unsigned char)m_id;
-        LastTimeDamaged = 0.0f;
-        LastTimeTargeted = 0.0f;
-        ApiOwner = this;
-        ApiFlags0 = 0;
-        ApiType = 0xff;
-        ApiPushPriority = (short)cdata->PUSHPRIORITY * 64 + (short)m_id;
-        ApiRadius = cdata->RADIUS;
-        ApiAngZ = 0;
-        ai_mover = 1.0f;
-        ai_apiobj = (char *)this + 0x28;
-        AiIndex = 0xff;
-        {
-            int mask;
-            mask = LevelCharacterTypeIDFn(cdata->name);
-
-            if (mask != 0xff) {
-                if (mask < 0x40) {
-                    ai_typemask = (unsigned __int64)1 << mask;
-                } else {
-                    ai_typemask = (unsigned __int64)-1;
-                }
-            }
-        }
-        ai_abilities = cdata->ABILITIES;
-        rtlResetEx((RTLDATA *)RtlDataMem, 1);
-        RootAnimState[0] = -1;
-        RootAnimState[1] = -1;
-        DeathFallMode = -1;
-        DeathAnimState = -1;
-        if (PhysicsShadowsEnabled != 0) {
-            CreatePhysicsShadow();
-        }
-        TERRCHAR(this).Initialise(this, 40.0f, 1.0f, 1.0f, 1);
-        TERRCHAR(this).Reset(0);
-        TERRCHAR(this).TargetMove = *(VuVec *)&v000;
-        NuMtxCopy((NUMTX *)&TERRCHAR(this).Mtx, &numtx_identity);
-        TERRCHAR(this).EdgeCollision = cdata->EDGECOLLISION;
-        TERRCHAR(this).UpSeekSpeed = CALCPOW_0_05f;
-        TERRCHAR(this).ParentCreature = this;
-        TERRCHAR(this).CreatureCollision = 1;
-        TERRCHAR(this).TerrainMode = cdata->TERRAINMODE;
-        LookJoints[0].Owner = this;
-        LookJoints[1].Owner = this;
-        LookJoints[1].Data = &cdata->LookJoints[1];
-        LookJoints[0].Data = &cdata->LookJoints[0];
-        LookJoints[2].Owner = this;
-        LookJoints[2].Data = &cdata->LookJoints[2];
-        LookJoints[3].Owner = this;
-        LookJoints[3].Data = &cdata->LookJoints[3];
-        TargVel = *(VuVec *)&v000;
-        ((TargetInfo *)Target)->Velocity = &TargVel;
-        ((TargetInfo *)Target)->Radius = 1.0f;
-        ((TargetInfo *)Target)->RadiusSqr = 1.0f;
-        ((TargetInfo *)Target)->RadiusYScale = 1.0f;
-        ((TargetInfo *)Target)->Creature = (isplayer == 0);
-        if (cdata->TARGETHEIGHT == 0.0f) {
-            ((TargetInfo *)Target)->Mtx = (VuMtx *)&TERRCHAR(this).Mtx;
-        } else {
-            ((TargetInfo *)Target)->Mtx = (VuMtx *)((char *)this + 0x8e0);
-        }
-        ((TargetInfo *)Target)->Min = (VuVec *)&AABBMin;
-        ((TargetInfo *)Target)->Max = (VuVec *)&AABBMax;
-        ((TargetInfo *)Target)->Lockable = 1;
-        ((TargetInfo *)Target)->Targetable = 1;
-        ((TargetInfo *)Target)->HighPriority = 1;
-        ((TargetInfo *)Target)->DamageFn = Creature::TargetDamageCallback;
-        ((TargetInfo *)Target)->DamageFnDataParent = this;
-        ((TargetInfo *)Target)->type = 1;
-        ((TargetInfo *)Target)->AbilityTarget = cdata->AbilityTarget;
-        if (0 != cdata->AbilityTarget) {
-            ((TargetInfo *)Target)->Lockable = 0;
-            ((TargetInfo *)Target)->LowPriority = 1;
-            ((TargetInfo *)Target)->Critter = 1;
-            ((TargetInfo *)Target)->MaxTargetRange = 20.0f;
-        }
-        if (cdata->SubTargets != NULL) {
-            HitTargets = HitTargetBuffer;
-            HitTargetBufferUsed = 1;
-            for (i = 0; i < cdata->NumSubTargets; i++) {
-                HitTargets[i].Owner = this;
-                HitTargets[i].Data = &cdata->SubTargets[i];
-                HitTargets[i].Health = cdata->SubTargets[i].InitialHealth;
-                HitTargets[i].Enabled = 1;
-                HitTargets[i].FlashTime = 0.0f;
-                ((TargetInfo *)HitTargets[i].Target)->Radius = cdata->SubTargets[i].Radius;
-                ((TargetInfo *)HitTargets[i].Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
-                ((TargetInfo *)HitTargets[i].Target)->RadiusYScale = cdata->SubTargets[0].YScale;
-                ((TargetInfo *)HitTargets[i].Target)->Creature = 1;
-                ((TargetInfo *)HitTargets[i].Target)->Mtx = &HitTargets[i].Mtx;
-                ((TargetInfo *)HitTargets[i].Target)->Min = &HitTargets[i].AABBMin;
-                ((TargetInfo *)HitTargets[i].Target)->Max = &HitTargets[i].AABBMax;
-                ((TargetInfo *)HitTargets[i].Target)->Lockable = 1;
-                ((TargetInfo *)HitTargets[i].Target)->Targetable = 1;
-                ((TargetInfo *)HitTargets[i].Target)->HighPriority = 1;
-                ((TargetInfo *)HitTargets[i].Target)->DamageFn = Creature::HitTargetDamageCallback;
-                ((TargetInfo *)HitTargets[i].Target)->DamageFnDataParent = &HitTargets[i];
-                ((TargetInfo *)HitTargets[i].Target)->type = 5;
-            }
-        }
-        if (cdata->ColliderData != NULL) {
-            ColliderBufferUsed = 1;
-            Colliders = ColliderBuffer;
-            for (i = 0; i < cdata->NumColliderData; i++) {
-                Colliders[i].Owner = this;
-                Colliders[i].Data = &cdata->ColliderData[i];
-                Colliders[i].Enabled = 1;
-                Colliders[i].Active = 0;
-            }
-        }
-        if (isplayer != 0) {
-            ((TargetInfo *)Target)->LowPriority = 1;
-            ((TargetInfo *)Target)->type = 2;
-        }
-        MaxHealth = Health = cdata->HEALTH;
-        NoShockwaveImpulse = cdata->NoShockwaveImpulse;
-        Magnetised = 0;
-        DropLegoOnDamage = cdata->DropLegoOnDamage;
-        WasMagnetised = 0;
-        Targetable = 1;
-        Pushable = 1;
-        OnResurrectedEnabled = 1;
-        OnDeadEnabled = 1;
-        OnHitEnabled = 1;
-        TimeSinceLastOnHit = 0.0f;
-        MaxOnHitFrequency = 0.0f;
-        AIGravityAccel = -19.6f;
-        CruisingHeight = 4.0f;
-        CruisingHeightBob = 0.25f;
-        // STRING: BIONICLE 0x5c8758
-        FootWaterFx[0] = LookupDebrisEffectPage("NME_WATERSPLASH", 0);
-        // STRING: BIONICLE 0x5c8748
-        FootWaterFx[1] = LookupDebrisEffectPage("WATER_RIPPLES", 0);
-        FrozenVFX = -1;
-        ShieldVfxHandle = -1;
-        ShieldHitVfxHandle = -1;
-        ForceGlassOn = 0;
-        ForceGlassOff = 0;
-        ForceLookAtOpponent = 0;
-        m_ok = 1;
-        ShowHealthTimer = 0.0f;
-        SpeedOverride = 0.0f;
+    if (cdata->CharDef != NULL && SetCharInst() == NULL) {
+        return;
     }
+    ApiAi = &ai_base_aiscript;
+    ApiPos = startpos;
+    ApiFlags = (ApiFlags & ~4) | 0x1001;
+    ApiId = (unsigned char)m_id;
+    LastTimeDamaged = 0.0f;
+    LastTimeTargeted = 0.0f;
+    ApiOwner = this;
+    ApiFlags0 = 0;
+    ApiType = 0xff;
+    ApiPushPriority = (short)cdata->PUSHPRIORITY * 64 + (short)m_id;
+    ApiRadius = cdata->RADIUS;
+    ApiAngZ = 0;
+    ai_mover = 1.0f;
+    ai_apiobj = (char *)this + 0x28;
+    AiIndex = 0xff;
+    {
+        int mask = LevelCharacterTypeIDFn(cdata->name);
+
+        if (mask != 0xff) {
+            if (mask < 0x40) {
+                ai_typemask = (unsigned __int64)1 << mask;
+            } else {
+                ai_typemask = (unsigned __int64)-1;
+            }
+        }
+    }
+    ai_abilities = cdata->ABILITIES;
+    rtlResetEx((RTLDATA *)RtlDataMem, 1);
+    RootAnimState[0] = -1;
+    RootAnimState[1] = -1;
+    DeathFallMode = -1;
+    DeathAnimState = -1;
+    if (PhysicsShadowsEnabled != 0) {
+        CreatePhysicsShadow();
+    }
+    TERRCHAR(this).Initialise(this, 40.0f, 1.0f, 1.0f, 1);
+    TERRCHAR(this).Reset(0);
+    TERRCHAR(this).TargetMove = *(VuVec *)&v000;
+    NuMtxCopy((NUMTX *)&TERRCHAR(this).Mtx, &numtx_identity);
+    TERRCHAR(this).EdgeCollision = cdata->EDGECOLLISION;
+    TERRCHAR(this).UpSeekSpeed = CALCPOW_0_05f;
+    TERRCHAR(this).ParentCreature = this;
+    TERRCHAR(this).CreatureCollision = 1;
+    TERRCHAR(this).TerrainMode = cdata->TERRAINMODE;
+    LookJoints[0].Owner = this;
+    LookJoints[1].Owner = this;
+    LookJoints[1].Data = &cdata->LookJoints[1];
+    LookJoints[0].Data = &cdata->LookJoints[0];
+    LookJoints[2].Owner = this;
+    LookJoints[2].Data = &cdata->LookJoints[2];
+    LookJoints[3].Owner = this;
+    LookJoints[3].Data = &cdata->LookJoints[3];
+    TargVel = *(VuVec *)&v000;
+    ((TargetInfo *)Target)->Velocity = &TargVel;
+    ((TargetInfo *)Target)->Radius = 1.0f;
+    ((TargetInfo *)Target)->RadiusSqr = 1.0f;
+    ((TargetInfo *)Target)->RadiusYScale = 1.0f;
+    ((TargetInfo *)Target)->Creature = (isplayer == 0);
+    if (cdata->TARGETHEIGHT == 0.0f) {
+        ((TargetInfo *)Target)->Mtx = (VuMtx *)&TERRCHAR(this).Mtx;
+    } else {
+        ((TargetInfo *)Target)->Mtx = (VuMtx *)((char *)this + 0x8e0);
+    }
+    ((TargetInfo *)Target)->Min = (VuVec *)&AABBMin;
+    ((TargetInfo *)Target)->Max = (VuVec *)&AABBMax;
+    ((TargetInfo *)Target)->Lockable = 1;
+    ((TargetInfo *)Target)->Targetable = 1;
+    ((TargetInfo *)Target)->HighPriority = 1;
+    ((TargetInfo *)Target)->DamageFn = Creature::TargetDamageCallback;
+    ((TargetInfo *)Target)->DamageFnDataParent = this;
+    ((TargetInfo *)Target)->type = 1;
+    ((TargetInfo *)Target)->AbilityTarget = cdata->AbilityTarget;
+    if (0 != cdata->AbilityTarget) {
+        ((TargetInfo *)Target)->Lockable = 0;
+        ((TargetInfo *)Target)->LowPriority = 1;
+        ((TargetInfo *)Target)->Critter = 1;
+        ((TargetInfo *)Target)->MaxTargetRange = 20.0f;
+    }
+    if (cdata->SubTargets != NULL) {
+        HitTargets = HitTargetBuffer;
+        HitTargetBufferUsed = 1;
+        for (i = 0; i < cdata->NumSubTargets; i++) {
+            HitTargets[i].Owner = this;
+            HitTargets[i].Data = &cdata->SubTargets[i];
+            HitTargets[i].Health = cdata->SubTargets[i].InitialHealth;
+            HitTargets[i].Enabled = 1;
+            HitTargets[i].FlashTime = 0.0f;
+            ((TargetInfo *)HitTargets[i].Target)->Radius = cdata->SubTargets[i].Radius;
+            ((TargetInfo *)HitTargets[i].Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
+            ((TargetInfo *)HitTargets[i].Target)->RadiusYScale = cdata->SubTargets[0].YScale;
+            ((TargetInfo *)HitTargets[i].Target)->Creature = 1;
+            ((TargetInfo *)HitTargets[i].Target)->Mtx = &HitTargets[i].Mtx;
+            ((TargetInfo *)HitTargets[i].Target)->Min = &HitTargets[i].AABBMin;
+            ((TargetInfo *)HitTargets[i].Target)->Max = &HitTargets[i].AABBMax;
+            ((TargetInfo *)HitTargets[i].Target)->Lockable = 1;
+            ((TargetInfo *)HitTargets[i].Target)->Targetable = 1;
+            ((TargetInfo *)HitTargets[i].Target)->HighPriority = 1;
+            ((TargetInfo *)HitTargets[i].Target)->DamageFn = Creature::HitTargetDamageCallback;
+            ((TargetInfo *)HitTargets[i].Target)->DamageFnDataParent = &HitTargets[i];
+            ((TargetInfo *)HitTargets[i].Target)->type = 5;
+        }
+    }
+    if (cdata->ColliderData != NULL) {
+        ColliderBufferUsed = 1;
+        Colliders = ColliderBuffer;
+        for (i = 0; i < cdata->NumColliderData; i++) {
+            Colliders[i].Owner = this;
+            Colliders[i].Data = &cdata->ColliderData[i];
+            Colliders[i].Enabled = 1;
+            Colliders[i].Active = 0;
+        }
+    }
+    if (isplayer != 0) {
+        ((TargetInfo *)Target)->LowPriority = 1;
+        ((TargetInfo *)Target)->type = 2;
+    }
+    NoShockwaveImpulse = cdata->NoShockwaveImpulse;
+    MaxHealth = Health = cdata->HEALTH;
+    Magnetised = 0;
+    DropLegoOnDamage = cdata->DropLegoOnDamage;
+    WasMagnetised = 0;
+    Targetable = 1;
+    Pushable = 1;
+    OnResurrectedEnabled = 1;
+    OnDeadEnabled = 1;
+    OnHitEnabled = 1;
+    TimeSinceLastOnHit = 0.0f;
+    MaxOnHitFrequency = 0.0f;
+    AIGravityAccel = -19.6f;
+    CruisingHeight = 4.0f;
+    CruisingHeightBob = 0.25f;
+    // STRING: BIONICLE 0x5c8758
+    FootWaterFx[0] = LookupDebrisEffectPage("NME_WATERSPLASH", 0);
+    // STRING: BIONICLE 0x5c8748
+    FootWaterFx[1] = LookupDebrisEffectPage("WATER_RIPPLES", 0);
+    FrozenVFX = -1;
+    ShieldVfxHandle = -1;
+    ShieldHitVfxHandle = -1;
+    ForceGlassOn = 0;
+    ForceGlassOff = 0;
+    ForceLookAtOpponent = 0;
+    m_ok = 1;
+    ShowHealthTimer = 0.0f;
+    SpeedOverride = 0.0f;
+    
 }

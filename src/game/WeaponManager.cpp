@@ -1264,6 +1264,7 @@ float trail_scale = 1.0f;
 
 // FUNCTION: BIONICLE 0x4b1d90
 void WeaponManager::ProcessBullets() {
+    int HitSomething;
     BULLET *Bullet;
     int i;
     RayResult Result;
@@ -1274,7 +1275,6 @@ void WeaponManager::ProcessBullets() {
     VuVec down;
     VuVec TempDir;
     VuVec TempPos;
-    int HitSomething;
     int Detonate;
     int Reflected;
     int key;
@@ -1318,14 +1318,10 @@ void WeaponManager::ProcessBullets() {
                 VuVecScaleAccum(E3, E2, -(FRAMETIME * Bullet->Speed));
                 f = 1.0f;
                 if (Bullet->ETA < ErraticFadeTime) {
-                    if (Bullet->ETA < 0.0f) {
-                        f = 0.0f;
-                    } else {
-                        f = Bullet->ETA / ErraticFadeTime;
-                    }
+                    f = Bullet->ETA < 0.0f ? 0.0f : Bullet->ETA / ErraticFadeTime;
                 }
-                TPos.x = f * Bullet->Def->ErraticDist;
                 TPos.y = 0.0f;
+                TPos.x = f * Bullet->Def->ErraticDist;
                 TPos.z = -ErraticBackDist;
                 TPos.w = 1.0f;
                 NuVecMtxTransform((NUVEC *)&TPos, (NUVEC *)&TPos, (NUMTX *)&Bullet->ErraticMtx);
@@ -1340,11 +1336,11 @@ void WeaponManager::ProcessBullets() {
                             float s = -Bullet->Speed;
                             end.x = E2->x * s + start.x;
                             end.y = E2->y * s + start.y;
-                            end.z = E2->z * s + start.z;
+                            end.z = start.z + E2->z * s;
                             end.w = E2->w;
                             DrawDebugLine2(&start, &end, 0xffff, 0, 2, 2500.0f);
-                            tImpact = tImpact - 1.0f;
                             start = end;
+                            tImpact = tImpact - 1.0f;
                         } while (tImpact > 0.0f);
                     }
                 }
@@ -1394,9 +1390,9 @@ void WeaponManager::ProcessBullets() {
                 Target = TheTargetManager->HitTarget(*(VuVec *)&Bullet->Mtx.m[3][0], Bullet->RayDir, ToFi, 0, Bullet->Owner, 0);
             }
             if (Target != 0) {
+                VuVec R;
                 VuVec TPos;
                 VuVec N;
-                VuVec R;
                 float fMagSqr;
                 float fDot;
                 VuVec *Dir = &Bullet->RayDir;
@@ -1461,15 +1457,15 @@ void WeaponManager::ProcessBullets() {
                     if (Bullet->Def->ImpulseStrength != 0.0f && Bullet->Speed != 0.0f) {
                         float s = Bullet->Def->ImpulseStrength / Bullet->Speed;
                         RayImpulse.x = s * Bullet->RayDir.x;
-                        RayImpulse.y = s * Bullet->RayDir.y;
+                        RayImpulse.y = Bullet->RayDir.y * s;
                         RayImpulse.z = s * Bullet->RayDir.z;
                         Body->MyRigidMass->ApplyImpulseForce(RayImpulse, NewPos);
                     }
                 }
             }
             Bullet->Mtx.m[3][1] = NewPos.y;
-            Bullet->Mtx.m[3][0] = NewPos.x;
             Bullet->Mtx.m[3][2] = NewPos.z;
+            Bullet->Mtx.m[3][0] = NewPos.x;
             Bullet->Mtx.m[3][3] = NewPos.w;
             Bullet->Mtx.m[3][3] = 1.0f;
             if (HitSomething != 0 && Bullet->Def->DetonateMode == 1) {
@@ -1490,7 +1486,7 @@ void WeaponManager::ProcessBullets() {
                     float fDot;
                     float fMag;
 
-                    fDot = Normal.x * Dir->x + Normal.y * Dir->y + Normal.z * Dir->z;
+                    fDot = Normal.x * Dir->x + (Normal.y * Dir->y + Normal.z * Dir->z);
                     if (fDot < 0.0f) {
                         VuVecScaleAccum(Dir, &Normal, -((BulletBounceBoost + 1.0f) * fDot));
                         fMag = VuVecLength(&Bullet->RayDir);
@@ -1509,8 +1505,9 @@ void WeaponManager::ProcessBullets() {
             }
             Bullet->Life = Bullet->Life - FRAMETIME;
             if (Bullet->Def->GroundHugging) {
-                VuVec *Dir = &Bullet->RayDir;
                 float fMag;
+                VuVec *Dir;
+                Dir = &Bullet->RayDir;
                 float s = Bullet->Speed;
 
                 Temp.x = s * Dir->x;
@@ -1530,7 +1527,7 @@ void WeaponManager::ProcessBullets() {
                 }
                 ToFi = Bullet->GroundHugDropDist;
                 if (SceneMgr->RayCast(*(VuVec *)&Bullet->Mtx.m[3][0], down, ToFi, 2, &Result) != 0) {
-                    VuVecScaleAccum(Dir, &Result.HitNormal, -((Result.HitNormal.z * Dir->z + Result.HitNormal.y * Dir->y) + Result.HitNormal.x * Dir->x));
+                    VuVecScaleAccum(Dir, &Result.HitNormal, -((Result.HitNormal.y * Dir->y + Result.HitNormal.z * Dir->z) + Result.HitNormal.x * Dir->x));
                     NuVecNorm((NUVEC *)Dir, (NUVEC *)Dir);
                     Dir->w = 1.0f;
                     Bullet->GroundY = Bullet->Mtx.m[3][1] - ToFi;
@@ -1548,14 +1545,14 @@ void WeaponManager::ProcessBullets() {
                 Bullet->Mtx.m[3][1] = ToFi + Bullet->GroundY;
                 NewPos.y = Bullet->GroundY;
             }
-            if ((HitSomething != 0 && Bullet->Def->DetonateMode == 0) ||
+            if ((HitSomething != 0 && 0 == Bullet->Def->DetonateMode) ||
                 (Bullet->Def->DetonateMode == 1 && (Bullet->Life <= 0.0f || Bullet->HitGroundTimer > BulletMaxHitGroundTime)) ||
                 Bullet->DetonateImmediately != 0) {
                 VuVec Back;
 
                 Back = Bullet->RayDir;
-                Back.x = Back.x * m_ShortenImpactPosDist;
                 Back.y = Back.y * m_ShortenImpactPosDist;
+                Back.x = Back.x * m_ShortenImpactPosDist;
                 Back.z = Back.z * m_ShortenImpactPosDist;
                 Bullet->Mtx.m[3][0] = Bullet->Mtx.m[3][0] - Back.x;
                 Bullet->Mtx.m[3][1] = Bullet->Mtx.m[3][1] - Back.y;
@@ -1573,13 +1570,15 @@ void WeaponManager::ProcessBullets() {
 
                 Mom = Bullet->RayDir * Bullet->Speed;
                 Mom2 = Mom * trail_scale;
-                for (j = 0; j < Bullet->Def->NumTrailParticles; j++) {
+                j = 0;
+                while (j < Bullet->Def->NumTrailParticles) {
                     if (Bullet->Def->TrailParticle[j] != -1) {
                         AddVariableShotDebrisEffectTimed3(Bullet->Def->TrailParticle[j], (NUVEC *)&NewPos, 0, trail_rate, FRAMETIME, 0, 0);
                         if (Bullet->RequiresReflection) {
                             AddVariableShotDebrisEffectTimed3(Bullet->Def->TrailParticle[j], (NUVEC *)&Bullet->ReflectionMtx.m[3][0], (NUVEC *)&Mom2, trail_rate, FRAMETIME, 0, 0);
                         }
                     }
+                    j++;
                 }
             } else {
                 if (Bullet->Def->HitParticle != -1) {

@@ -66,11 +66,11 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
                 { VuVec t = ScaleFwd(B->Extents.z, *(VuVec *)&M[8]); D -= t; }
             }
         }
-        float Depth = D.x * D.x + D.z * D.z + D.y * D.y;
+        float Depth = D.x * D.x + D.y * D.y + D.z * D.z;
         if (Depth < E->SqrRadius) {
             Depth = sqrtf(Depth);
-            VuVec Norm;
             float inv = -1.0f / Depth;
+            VuVec Norm;
             Norm.x = inv * D.x;
             Norm.y = D.y * inv;
             Norm.z = inv * D.z;
@@ -86,6 +86,6 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
                 Manifold = Cp;
             }
         }
-    } while (!(E->YScale < 1.0f) && (t = t + 1.0f, 2.0f > t));
+    } while (!(E->YScale < 1.0f) && (t = t + 1.0f, t < 2.0f));
     return Manifold;
 }

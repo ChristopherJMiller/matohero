@@ -573,12 +573,12 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
 
 // FUNCTION: BIONICLE 0x4a9b20
 void TerrainCharacter::ProcessBegin() {
+    VuVec BC;
     VuVec Delta;
     VuVec Start;
     VuVec Down;
     VuVec Point[3];
     VuVec AB;
-    VuVec BC;
     VuVec Norm;
     VuVec Dir;
     float ToFi;
@@ -591,91 +591,93 @@ void TerrainCharacter::ProcessBegin() {
     if (OnGround != 0 && JumpClearanceTimer == 0.0f) {
         ShouldBeOnGround = 1;
     }
-    if (MTXPOS(Mtx).x == MTXPOS(Mtx).x) {
-        if (ClimbWallMode) {
-            AnyHit = 0;
-            pm0 = &Mtx;
-            Down.x = -Upwards.x;
-            Down.y = -Upwards.y;
-            Down.z = -Upwards.z;
-            for (i = 0; i < 3; i++) {
-                Delta.x = FloorSenseScale * FloorSenseDir[i].x;
-                Delta.y = FloorSenseScale * FloorSenseDir[i].y;
-                Delta.z = FloorSenseScale * FloorSenseDir[i].z;
-                NuVecMtxTransform((NUVEC *)&Delta, (NUVEC *)&Delta, (NUMTX *)pm0);
-                if (InlineRayCastNoOut(Delta, Down, FloorSenseRayLen, 6, &Result) != NULL) {
-                    AnyHit = 1;
-                    Point[i] = Delta + Down * Result.Tofi;
-                } else {
-                    Dir.z = (pm0->m[1][2] * FloorSenseDir[i].y + pm0->m[0][2] * FloorSenseDir[i].x) + pm0->m[2][2] * FloorSenseDir[i].z;
-                    Dir.x = pm0->m[1][0] * FloorSenseDir[i].y + pm0->m[2][0] * FloorSenseDir[i].z + FloorSenseDir[i].x * pm0->m[0][0];
-                    Dir.y = (pm0->m[1][1] * FloorSenseDir[i].y + pm0->m[0][1] * FloorSenseDir[i].x) + pm0->m[2][1] * FloorSenseDir[i].z;
-                    Start = MTXPOS(Mtx);
+    if (MTXPOS(Mtx).x != MTXPOS(Mtx).x) {
+        return;
+    }
+    if (ClimbWallMode) {
+        AnyHit = 0;
+        pm0 = &Mtx;
+        Down.x = -Upwards.x;
+        Down.y = -Upwards.y;
+        Down.z = -Upwards.z;
+        for (i = 0; 3 > i; i++) {
+            Delta.x = FloorSenseScale * FloorSenseDir[i].x;
+            Delta.y = FloorSenseScale * FloorSenseDir[i].y;
+            Delta.z = FloorSenseScale * FloorSenseDir[i].z;
+            NuVecMtxTransform((NUVEC *)&Delta, (NUVEC *)&Delta, (NUMTX *)pm0);
+            if (InlineRayCastNoOut(Delta, Down, FloorSenseRayLen, 6, &Result) != NULL) {
+                AnyHit = 1;
+                Point[i] = Delta + Down * Result.Tofi;
+            } else {
+                Dir.z = (pm0->m[1][2] * FloorSenseDir[i].y + pm0->m[0][2] * FloorSenseDir[i].x) + pm0->m[2][2] * FloorSenseDir[i].z;
+                Dir.x = pm0->m[1][0] * FloorSenseDir[i].y + pm0->m[2][0] * FloorSenseDir[i].z + FloorSenseDir[i].x * pm0->m[0][0];
+                Dir.y = (pm0->m[1][1] * FloorSenseDir[i].y + pm0->m[0][1] * FloorSenseDir[i].x) + pm0->m[2][1] * FloorSenseDir[i].z;
+                Start = MTXPOS(Mtx);
+                ToFi = FloorSenseScale;
+                if (InlineRayCast(Start, Dir, ToFi, 6, &Result2) == NULL) {
+                    VuVecScaleAccum(&Start, &Down, FloorSenseRayLen);
+                    Dir.x = -Dir.x;
+                    Dir.y = -Dir.y;
+                    Dir.z = -Dir.z;
                     ToFi = FloorSenseScale;
-                    if (InlineRayCast(Start, Dir, ToFi, 6, &Result2) == NULL) {
-                        VuVecScaleAccum(&Start, &Down, FloorSenseRayLen);
-                        Dir.x = -Dir.x;
-                        Dir.y = -Dir.y;
-                        Dir.z = -Dir.z;
-                        ToFi = FloorSenseScale;
-                        if (SceneMgr->RayCast(Start, Dir, ToFi, 6, NULL) == NULL && SomeContact != 0) {
-                            break;
-                        }
-                        Point[i] = Start + Dir * ToFi;
+                    if (SceneMgr->RayCast(Start, Dir, ToFi, 6, NULL) == NULL && SomeContact != 0) {
+                        break;
                     }
                     Point[i] = Start + Dir * ToFi;
-                    if (DrawSenseStuff != 0) {
-                        DrawDebugSphere3(&Point[i], 0.3f, 0xff0000, 0, 2, 2500.0f);
-                        DrawDebugLine(&MTXPOS(Mtx), &Point[i], 0xffff00, 0, 2, 2500.0f);
-                    }
+                }
+                Point[i] = Start + Dir * ToFi;
+                if (0 != DrawSenseStuff) {
+                    DrawDebugSphere3(&Point[i], 0.3f, 0xff0000, 0, 2, 2500.0f);
+                    DrawDebugLine(&MTXPOS(Mtx), &Point[i], 0xffff00, 0, 2, 2500.0f);
                 }
             }
-            if (AnyHit != 0) {
-                AB.x = Point[1].x - Point[0].x;
-                AB.y = Point[1].y - Point[0].y;
-                AB.z = Point[1].z - Point[0].z;
-                BC.x = Point[2].x - Point[1].x;
-                BC.y = Point[2].y - Point[1].y;
-                BC.z = Point[2].z - Point[1].z;
-                NuVecCross((NUVEC *)&Norm, (NUVEC *)&BC, (NUVEC *)&AB);
-                NuVecNorm((NUVEC *)&Norm, (NUVEC *)&Norm);
-                Norm.w = 1.0f;
-                if (DrawSenseStuff != 0) {
-                    for (i = 0; i < 3; i++) {
-                        DrawDebugSphere3(&Point[i], 0.3f, 0xff0000, 0, 2, 2500.0f);
-                        DrawDebugLine(&Point[i], &Norm, 0xffff00, 0, 2, 2500.0f);
-                    }
-                }
-            } else {
-                Norm = V010;
-            }
-            NewSeekHalfLife(&Upwards, &Norm, UpSeekSpeed);
-            NuVecNorm((NUVEC *)&Upwards, (NUVEC *)&Upwards);
-            Upwards.w = 1.0f;
+        }
+        if (AnyHit != 0) {
+            AB.x = Point[1].x - Point[0].x;
+            AB.y = Point[1].y - Point[0].y;
+            AB.z = Point[1].z - Point[0].z;
+            BC.x = Point[2].x - Point[1].x;
+            BC.y = Point[2].y - Point[1].y;
+            BC.z = Point[2].z - Point[1].z;
+            NuVecCross((NUVEC *)&Norm, (NUVEC *)&BC, (NUVEC *)&AB);
+            NuVecNorm((NUVEC *)&Norm, (NUVEC *)&Norm);
+            Norm.w = 1.0f;
             if (DrawSenseStuff != 0) {
-                DrawDebugLine(&MTXPOS(Mtx), &Upwards, 0xff00, 0, 2, 2500.0f);
-                DrawDebugLine(&MTXPOS(Mtx), &Norm, 0xff0000, 0, 2, 2500.0f);
+                for (i = 0; i < 3; i++) {
+                    DrawDebugSphere3(&Point[i], 0.3f, 0xff0000, 0, 2, 2500.0f);
+                    DrawDebugLine(&Point[i], &Norm, 0xffff00, 0, 2, 2500.0f);
+                }
             }
-        } else if (Upwards.y <= 0.99f) {
-            NewSeekHalfLife(&Upwards, &V010, UpSeekSpeed);
-            NuVecNorm((NUVEC *)&Upwards, (NUVEC *)&Upwards);
-            Upwards.w = 1.0f;
         } else {
-            Upwards = V010;
+            Norm = V010;
         }
-        if (RequiresHeight && OnGround == 0 && SceneMgr != NULL) {
-            Down.x = -Upwards.x;
-            Down.y = -Upwards.y;
-            Down.z = -Upwards.z;
-            ToFi = FloorHeightCast;
-            SceneMgr->RayCast(MTXPOS(Mtx), Down, ToFi, 6, NULL);
-            Height = ToFi - RadiusOffset.y;
-            if (!(Height < 0.0f)) {
-                return;
-            }
+        NewSeekHalfLife(&Upwards, &Norm, UpSeekSpeed);
+        NuVecNorm((NUVEC *)&Upwards, (NUVEC *)&Upwards);
+        Upwards.w = 1.0f;
+        if (DrawSenseStuff != 0) {
+            DrawDebugLine(&MTXPOS(Mtx), &Upwards, 0xff00, 0, 2, 2500.0f);
+            DrawDebugLine(&MTXPOS(Mtx), &Norm, 0xff0000, 0, 2, 2500.0f);
         }
-        Height = 0.0f;
+    } else if (Upwards.y <= 0.99f) {
+        NewSeekHalfLife(&Upwards, &V010, UpSeekSpeed);
+        NuVecNorm((NUVEC *)&Upwards, (NUVEC *)&Upwards);
+        Upwards.w = 1.0f;
+    } else {
+        Upwards = V010;
     }
+    if (RequiresHeight && OnGround == 0 && SceneMgr != NULL) {
+        Down.x = -Upwards.x;
+        Down.y = -Upwards.y;
+        Down.z = -Upwards.z;
+        ToFi = FloorHeightCast;
+        SceneMgr->RayCast(MTXPOS(Mtx), Down, ToFi, 6, NULL);
+        Height = ToFi - RadiusOffset.y;
+        if (!(Height < 0.0f)) {
+            return;
+        }
+    }
+    Height = 0.0f;
+    
 }
 
 // FUNCTION: BIONICLE 0x4aa4c0
