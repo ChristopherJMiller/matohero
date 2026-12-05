@@ -744,7 +744,8 @@ void ShaderCompilerDictionary::Expand(ShaderNode *nodes, ShaderCompilerBufferAll
             }
             if (ast != NULL) {
                 ast->uses++;
-                AddDefinition(RenderASTName(ast), 0, 0);
+                const char *rendered = RenderASTName(ast);
+                AddDefinition(rendered, 0, 0);
             }
             break;
         }
