@@ -1268,7 +1268,8 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
         vel2->x = k * tm->x;
         vel2->y = k * tm->y;
         vel2->z = k * tm->z;
-        VuVecScaleAccum(vel2, up2, UpVel - (vel2->z * up2->z + vel2->y * up2->y + vel2->x * up2->x));
+        /* Read through Velocity, not vel2: through vel2 MSVC forwards the stored z and regroups the sum (z + x) + y. */
+        VuVecScaleAccum(vel2, up2, UpVel - (Velocity.z * up2->z + Velocity.y * up2->y + Velocity.x * up2->x));
     }
     if (OnGround != 0) {
         float Dot = UpVel;

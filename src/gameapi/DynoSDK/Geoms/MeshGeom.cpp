@@ -73,10 +73,9 @@ void (*DbgFileLine2(const char *file, int line))(const char *, ...);
 void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
     VuMtx *T;
     T = Transform;
-    float rx = AbsF(T->m[2][0]) * Extents.z + AbsF(T->m[1][0]) * Extents.y + AbsF(T->m[0][0]) * Extents.x;
-    float ry;
-    ry = AbsF(T->m[1][1]) * Extents.y + AbsF(T->m[2][1]) * Extents.z + AbsF(T->m[0][1]) * Extents.x;
-    float rz = AbsF(T->m[1][2]) * Extents.y + AbsF(T->m[2][2]) * Extents.z + AbsF(T->m[0][2]) * Extents.x;
+    float rx = AbsF(T->m[0][0]) * Extents.x + AbsF(T->m[1][0]) * Extents.y + AbsF(T->m[2][0]) * Extents.z;
+    float ry = AbsF(T->m[0][1]) * Extents.x + AbsF(T->m[2][1]) * Extents.z + AbsF(T->m[1][1]) * Extents.y;
+    float rz = AbsF(T->m[0][2]) * Extents.x + AbsF(T->m[2][2]) * Extents.z + AbsF(T->m[1][2]) * Extents.y;
     min.y = T->m[3][1] - ry;
     min.x = T->m[3][0] - rx;
     min.z = T->m[3][2] - rz;
