@@ -225,13 +225,17 @@ def boot_to_level(i, step):
       otherwise title/main menu: Return (Press any button, New Game)."""
     deadline = time.time() + step.get("timeout", 300) * float(os.environ.get("BH_SCALE", "1"))
     escapes = 0
+    past_save = False
     c0 = fresh()
     while time.time() < deadline:
         c1 = fresh()
 
         def up(f, n=15):
             return c1.get(f, 0) - c0.get(f, 0) >= n
-        if up("FPSPlayer::ProcessCharInst", 30):
+        # FPSPlayer::Process calls ProcessCharInst; when Process is hooked (matched or --also)
+        # the trace no longer sees ProcessCharInst, so past the save prompt Process's own count
+        # marks the level (before it, a title demo could run Process).
+        if up("FPSPlayer::ProcessCharInst", 30) or (past_save and up("FPSPlayer::Process", 30)):
             log("%d boot_to_level: level" % i)
             return
         if up("MenuUpdateSaveCancel"):
@@ -245,6 +249,7 @@ def boot_to_level(i, step):
             st, acts = "booting", []
         else:
             st, acts = "title/menu", ["Return"]
+        past_save = past_save or st in ("cancel", "confirm", "save")
         log("%d boot_to_level: %s -> %s" % (i, st, "+".join(acts)))
         for a in acts:
             tap(a)
