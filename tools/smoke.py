@@ -353,7 +353,8 @@ def shim_main(argv):
 # the runner
 # --------------------------------------------------------------------------------------
 def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900):
-    """One run of `route` under the game lock.  Returns the rungame exit status."""
+    """One run of `route` under the game lock.  Returns the rungame exit status.  `timeout`
+    bounds the whole run (game lock, hook install, boot, route) and scales with the waits."""
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     shim = os.path.join(out, "bin")
@@ -385,7 +386,7 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900)
         pre, len(route) + 4, keys, os.path.join(out, "rungame.log"))
     cmd = ["tools/gamelock", "--wait", "sh", "-c", inner]
     try:
-        r = subprocess.run(cmd, cwd=ROOT, env=env, timeout=timeout)
+        r = subprocess.run(cmd, cwd=ROOT, env=env, timeout=timeout * scale)
         rc = r.returncode
     except subprocess.TimeoutExpired:
         rc = 124
