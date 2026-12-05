@@ -371,10 +371,17 @@ portable platform layer for Linux.
   `AISysGetPathPos`: no change (the shared tail is compiler cross-jumping of three arms with
   different radii, not one source test). Smoke PASS (629 s, coverage 2771): `PlayMusic` called 4
   times, the other five off the route. 6093/6819 (89.35%), 64.17% of bytes.
-- Running: the dfequiv SSE/fs: extension (audit before it counts), the big near-misses
-  (`CollideWithContextMovement`, `PCRndrDrawItemSkin`, `InterpretPad`), batch g (`ProcessInputs`
-  and the shader tests with the ternary form, six never tried), `VuMtxRotateZ` for the four Debris
-  callers through the folded-callee rule.
+- `VuMtxRotateZ` exact by parentheses alone (`(m20 * sinx) + m->_21 * cosx`: in a function whose
+  float locals spill, the parentheses also move the stack slots); debris.c's static copy written
+  the same, so the four Debris callers count through offsetmatch's folded-callee rule. Smoke PASS
+  (630 s, coverage 2771; `DebrisOrientation`, `DebrisEmitterOrientation` called 687 times).
+  6097/6819 (89.41%), 64.19% of bytes.
+- `CreatureData::AppDataAlloc` exact (the PS2's `memset(appdata, 0, 8)` after the bump). A scan
+  of the PS2's 868 `jal memset` sites against 822 uncounted functions: `charvfxFixup` and
+  `charsfxFixup` exact (`memset(it, 0, sizeof(it))`); 14 leads left in files busy at the time
+  (build/scratch/r3/notes.memset.md). The big near-misses: no change (notes.bignear.md).
+- Running: the dfequiv SSE/fs: extension (audit before it counts), the x87 parentheses batch (13,
+  eight already proven).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
