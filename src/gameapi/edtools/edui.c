@@ -796,6 +796,7 @@ static int eduicbRenderTextPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
     char tmp[64];
     int h;
     int yoff;
+    int iw;
     int row;
     int col;
     NUCOLOUR32 cc;
@@ -806,7 +807,11 @@ static int eduicbRenderTextPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
     h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 3;
     yoff = (int)(NuQFntHeight(system_qfont) * 0.125f + NuQFntBaseline(system_qfont));
     if (tp->active) {
-        item_width = MAX(w, h * 10);
+        iw = w;
+        if (iw <= h * 10) {
+            iw = h * 10;
+        }
+        item_width = iw;
         if (tp->clipbuffer) {
             NuRndrRect2di(x << 4, y << 3, item_width << 4, h * 3 << 4, tp->i.attr.bcol[0], uimtls[ui_bgmtl]);
         } else {
