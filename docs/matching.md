@@ -3946,6 +3946,33 @@ exact; `tools/permute.py` automates some of them.
     - a loop counter MSVC rebases to 0 stays put when the step is a named local shared by the lookup
       and the increment (`Next = Ang + 0x2000; ... Ang = Next;`);
     - `if (b++ > limit)` compares the old value: read which one the original compares.
+    - early returns: `if (c) return true;` puts the epilogue inline; `if (conj) {arm} else return
+      true;` or `else if ... else return false;` puts it after the tail, as the original
+      (`DynoTri::SphereCast` to effective); a scalar's declaration point (`float toi` next to `P`)
+      can flip a 92% raw function into an effective match;
+    - `const VuVec &x = a - b;` bound to a call result reads the result slot directly; arms with
+      `fld st(0); fstp [eax]` then a compare are `Result.Tofi = f(); return Result.Tofi <= L;`;
+    - name the PS2's locals first and drop extra by-value copies (`GetManifoldCapsuleCapsule` +11,
+      then permute 72 to 93%); a reference to a Transform row declared at the top hoists the pointer
+      load, so declare it at first use; vertex pointers as named locals in the original's load order
+      (`KdTerrain::RayCast` +19); a pointer to a sub-struct at loop scope (`float *Nrm =
+      &R.Normal.x;`) gives `lea reg,[R+0x10]` plus `[eax+reg]` addressing;
+    - a pointer local is valid only until its base changes: `p1 = &node1->p` used after
+      `node1 = node2` read the old node where the original recomputes the address from the register
+      (`AISysCharacterTestPathCnx`, caught in review). Check every pointer local against later
+      reassignments of its base;
+    - a compare feeding a stored flag and a conditional step is one compare (`if (d < 0) f = 1; else
+      { f = 0; i--; }`); two compares (`d >= 0` for the step, `0 > d` for the flag) sent NaN the
+      other way (`AABBCastColliders2D`);
+    - Ghidra's reuse of one variable can hide a live value: the original's tail tested `cosd - r2`
+      (ours `xzdist - r2`), and keeping `cosd` live also fixed the frame;
+    - big functions (900+ instructions) stall on slot layout: the frame size can be exact while one
+      scalar group lands in the vector area and shifts every later vector (`TerrainCharacter::Move`:
+      ~800 of 1211 instructions differ by offset only). Start from the original's slot map (Ghidra's
+      `local_k` against the frame top) and judge changes with a slot-blind diff
+      (`build/scratch/r3/blind.py`: ~20 of `FindBestTarget`'s ~30 missing points are placement); an
+      inline-asm `result` temp merges slots with unrelated flags, so write the asm result into the
+      named local (`VU_MAGNITUDE`).
     - an inlined `VuVec::operator*` is a body-local temp copied to the destination; a vector the
       original builds in a matrix row is a reference to the row (`VuVec &up = *(VuVec *)M.m[1];`);
       `a || b` with the body between the tests and the else after is `if (a) goto body; if (b) {
