@@ -6197,8 +6197,8 @@ void LevelManager::PuzzleSegmentInProgress(PUZZLE *puzz, PUZZLESEGMENT *seg, gam
     if (seg->ICut->rate < 0.0f && IsGamePadAbility(GamePad, seg, 1) != 0) {
         if (DAT_00652cbc->CurrentCharacterSlot == seg->SegColour || (DAT_00652cbc->CurrentCharacterSlot == 6 && seg->SegColour > 7)) {
             theCutSceneManager->Play((CUTSCENE *)seg->ICut, NULL, 1, 0, 0, 0, NULL, -1, NULL, 0);
-            PlaySfxById(ConstrStartSFX, (NUVEC *)&seg->TriggerMtx.m[3][0]);
             DAT_006517e8 = 0;
+            PlaySfxById(ConstrStartSFX, (NUVEC *)&seg->TriggerMtx.m[3][0]);
         }
     }
 }
