@@ -6953,7 +6953,7 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
                 if (halfHeartSilv == 2) {
                     scale = 0.5f;
                 }
-            } else if (heartTop - 20.0f >= playerHealth) {
+            } else if (!(heartTop - 20.0f < playerHealth)) {
                 scale = 0.0f;
             } else {
                 scale = 0.5f;

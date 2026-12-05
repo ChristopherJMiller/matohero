@@ -2714,10 +2714,10 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 }
                 if (cae[0]->ratecontrol_id != -1) {
                     ratescale = i->ratecontrols[cae[0]->ratecontrol_id];
-                    if (ratescale <= cae[0]->ratecontrol_min) {
+                    if (!(ratescale > cae[0]->ratecontrol_min)) {
                         ratescale = cae[0]->ratecontrol_min;
                     }
-                    if (ratescale >= cae[0]->ratecontrol_max) {
+                    if (!(ratescale < cae[0]->ratecontrol_max)) {
                         ratescale = cae[0]->ratecontrol_max;
                     }
                     ratescale = cae[0]->ratecontrol_scale * ratescale;
@@ -2848,10 +2848,10 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 }
                 if (cae[1]->ratecontrol_id != -1) {
                     ratescale = i->ratecontrols[cae[1]->ratecontrol_id];
-                    if (ratescale <= cae[1]->ratecontrol_min) {
+                    if (!(ratescale > cae[1]->ratecontrol_min)) {
                         ratescale = cae[1]->ratecontrol_min;
                     }
-                    if (cae[1]->ratecontrol_max <= ratescale) {
+                    if (!(ratescale < cae[1]->ratecontrol_max)) {
                         ratescale = cae[1]->ratecontrol_max;
                     }
                     ratescale = ratescale * cae[1]->ratecontrol_scale;
@@ -2953,12 +2953,12 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 }
             }
             if (anm[1] != NULL) {
-                if (!(cas[1]->blend_time > 0.0f)) {
+                if (cas[1]->blend_time <= 0.0f) {
                     i->blend_val = 1.0f;
                 } else {
                     i->blend_val = time_inc / cas[1]->blend_time + i->blend_val;
                 }
-                if (!(i->blend_val < 1.0f)) {
+                if (i->blend_val >= 1.0f) {
                     i->cur_state = i->next_state;
                     i->anim_vel.x = vel[1].x;
                     i->anim_vel.z = vel[1].z;

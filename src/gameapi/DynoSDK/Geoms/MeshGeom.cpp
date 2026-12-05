@@ -132,12 +132,12 @@ bool MeshGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     for (int t = 0; t < NumTris; t++) {
         float d = RayCastTri(Verts[Indeces[t * 3 + 2]], Verts[Indeces[t * 3 + 1]], Verts[Indeces[t * 3]], Origin,
                              RayNorm, Local);
-        if (d >= 0.0f && d < Result.Tofi) {
+        if (d >= 0.0f && d <= Result.Tofi) {
             Result.Tofi = d;
             Result.HitNormal = Local;
         }
     }
-    if (Result.Tofi < R.Length) {
+    if (!(Result.Tofi >= R.Length)) {
         float x = Result.HitNormal.x;
         VuMtx *M = Transform;
         float y = Result.HitNormal.y;

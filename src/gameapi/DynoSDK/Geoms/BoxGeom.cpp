@@ -219,7 +219,7 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                 axis = i;
                 tmin = tn;
             }
-            if (!(tmin <= tmax)) {
+            if (tmin > tmax) {
                 return false;
             }
         }

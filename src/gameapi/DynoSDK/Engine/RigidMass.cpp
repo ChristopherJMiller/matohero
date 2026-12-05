@@ -412,7 +412,7 @@ void RigidMass::ApplyContactImpulse(VuVec &WorldPoint, VuVec &Normal, VuVec &Vel
     }
     float InvPMass = PMass == 0.0f ? 0.0f : 1.0f / PMass;
     vn = -(Normal.x * Velocity.x + (Velocity.y * Normal.y + Velocity.z * Normal.z));
-    if (!(vn <= 0.0f)) {
+    if (vn > 0.0f) {
         return;
     }
     VuVec r = WorldPoint - WorldCom;

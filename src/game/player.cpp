@@ -2078,7 +2078,7 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
         if (DAT_006517c0->CurrentContextMoveArea != 0 && 2 == DAT_006517c0->CurrentContextMoveArea->Type) {
             Bits = *(int *)&Dot & 0x7fffffff;
             Dist = VuVecMagOut((VuVec *)((char *)this + 0x720));
-            if (!(0.1f >= Dist)) {
+            if (Dist > 0.1f) {
                 Dist = 1.0f / Dist;
                 Dir.x = Dist * ((VuVec *)((char *)this + 0x720))->x;
                 Dir.y = Dist * ((VuVec *)((char *)this + 0x720))->y;
@@ -5211,7 +5211,7 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
             float m;
             m = (float)MaxHealth;
 
-            PlayerHealth = h <= m ? h : m;
+            PlayerHealth = h > m ? m : h;
         }
         if (GlowMode == 0) {
             GlowMode = 2;

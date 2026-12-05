@@ -1688,12 +1688,12 @@ void VFX_UpdateSystems(float dt) {
                         }
                         fadeout = 0.0001f < tkey->fadeout ? tkey->fadeout : 0.0001f;
                         time_passed = time_passed / fadein;
-                        if (!(time_passed > 1.0f)) {
+                        if (time_passed < 1.0f) {
                             ivfx->icut[j]->alpha = time_passed;
                         } else {
                             ivfx->icut[j]->alpha = 1.0f;
                         }
-                        time_passed = ivfx->icut[j]->alpha <= instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout ? ivfx->icut[j]->alpha : instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout;
+                        time_passed = instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout < ivfx->icut[j]->alpha ? instNuGCutSceneTimeLeft(vfx_data->ActiveVFX[i].icut[j]) / fadeout : ivfx->icut[j]->alpha;
                         ivfx->icut[j]->alpha = time_passed;
                         ivfx->icut[j]->alpha = vfx_data->VFXList[ivfx->handle].key[ivfx->icut_key[j]].alpha * ivfx->icut[j]->alpha;
                     }
@@ -1751,7 +1751,7 @@ void VFX_UpdateSystems(float dt) {
                     tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->part_key[j]];
                     if (PARTGetTotalOffTime(tkey->handle) != 0.0f || still_playing) {
                         time_passed = ivfx->time;
-                        if (!(time_passed <= PARTGetTotalOnTime(tkey->handle) + tkey->time)) {
+                        if (time_passed > PARTGetTotalOnTime(tkey->handle) + tkey->time) {
                             RemovePARTEffect(ivfx->part[j]);
                             ivfx->part[j] = -1;
                         } else {

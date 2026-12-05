@@ -95,7 +95,7 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
     VuVec d = SubFwd(Ray.Origin, A);
     float dist = (d.x * Normal.x + d.z * Normal.z) + d.y * Normal.y;
     VuVec P;
-    if (!(dist < Ray.Radius)) {
+    if (dist >= Ray.Radius) {
         float t = (Ray.Radius - dist) / dn;
         Result.Tofi = t;
         P = Ray.Origin + Ray.Normal * t;
@@ -134,13 +134,13 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
                     toi = RayCastCapsule(Ray.Origin, Ray.Normal, A, C, Ray.Radius);
                 } else {
                     float va = d6 * d3 - d5 * d4;
-                    if (va > 0.0f) {
+                    if (!(va <= 0.0f)) {
                         return true;
                     }
-                    if (d4 - d3 < 0.0f) {
+                    if (!(d4 - d3 >= 0.0f)) {
                         return true;
                     }
-                    if (d5 - d6 < 0.0f) {
+                    if (!(d5 - d6 >= 0.0f)) {
                         return true;
                     }
                     toi = RayCastCapsule(Ray.Origin, Ray.Normal, B, C, Ray.Radius);
@@ -152,7 +152,7 @@ bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
         toi = RayCastSphere(Ray.Origin, Ray.Normal, B, Ray.Radius);
     }
     Result.Tofi = toi;
-    return toi < Ray.Length;
+    return toi <= Ray.Length;
 }
 
 // FUNCTION: BIONICLE 0x5a1fd0

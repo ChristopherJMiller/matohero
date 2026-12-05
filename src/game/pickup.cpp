@@ -2248,7 +2248,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             } else {
                 PickBlock(p);
             }
-        } else if (p->Time <= 0.0f) {
+        } else if (!(p->Time > 0.0f)) {
             DestroyDynLegoBlock(p);
         } else {
             if (p->Type >= 100 && theRadar != NULL) {

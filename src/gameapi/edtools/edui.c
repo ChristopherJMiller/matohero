@@ -1466,7 +1466,7 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         }
         scale = dynascale * s->granularity;
         s->actval = MAX(s->start, s->actval - scale);
-        if (!(s->actval <= 0.0f)) {
+        if (s->actval > 0.0f) {
             s->actval = scale / 2.0 + s->actval;
         } else {
             s->actval = s->actval - scale / 2.0;
@@ -1484,7 +1484,7 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         v = s->rng + s->start;
         scale = dynascale * s->granularity;
         s->actval = MIN(v, scale + s->actval);
-        if (!(s->actval <= 0.0f)) {
+        if (s->actval > 0.0f) {
             s->actval = scale / 2.0 + s->actval;
         } else {
             s->actval = s->actval - scale / 2.0;

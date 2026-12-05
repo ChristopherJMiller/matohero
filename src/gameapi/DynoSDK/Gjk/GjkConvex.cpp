@@ -140,7 +140,7 @@ void GjkSimplex::ComputeDeterminants() {
                 if (SimplexMap & bj) {
                     s2 = bj | si;
                     k = i;
-                    if (NormCache[i][j] >= NormCache[LastPointIndex][j]) {
+                    if (!(NormCache[i][j] < NormCache[LastPointIndex][j])) {
                         k = LastPointIndex;
                     }
                     DetCache[s2][j] = Simplex[i].Dot(EdgeCache[k][j]) * DetCache[si][i] +
@@ -154,7 +154,7 @@ void GjkSimplex::ComputeDeterminants() {
                                       Simplex[LastPointIndex].Dot(EdgeCache[k][i]) * DetCache[s3][LastPointIndex];
                     k = i;
                     sj = b | bj;
-                    if (NormCache[i][LastPointIndex] >= NormCache[j][LastPointIndex]) {
+                    if (!(NormCache[i][LastPointIndex] < NormCache[j][LastPointIndex])) {
                         k = j;
                     }
                     DetCache[s2][LastPointIndex] =
@@ -165,12 +165,12 @@ void GjkSimplex::ComputeDeterminants() {
         }
     }
     if (PointMap == 0xf) {
-        if (NormCache[1][0] >= NormCache[2][0]) {
+        if (!(NormCache[1][0] < NormCache[2][0])) {
             k = 2;
-            if (NormCache[2][0] >= NormCache[3][0]) {
+            if (!(NormCache[2][0] < NormCache[3][0])) {
                 k = 3;
             }
-        } else if (NormCache[3][0] <= NormCache[1][0]) {
+        } else if (!(NormCache[1][0] < NormCache[3][0])) {
             k = 3;
         } else {
             k = 1;
@@ -178,21 +178,21 @@ void GjkSimplex::ComputeDeterminants() {
         DetCache[15][0] = Simplex[1].Dot(EdgeCache[k][0]) * DetCache[14][1] +
                           Simplex[2].Dot(EdgeCache[k][0]) * DetCache[14][2] +
                           Simplex[3].Dot(EdgeCache[k][0]) * DetCache[14][3];
-        if (NormCache[0][1] >= NormCache[2][1]) {
+        if (!(NormCache[0][1] < NormCache[2][1])) {
             k = 2;
-            if (NormCache[2][1] >= NormCache[3][1]) {
+            if (!(NormCache[2][1] < NormCache[3][1])) {
                 k = 3;
             }
-        } else k = NormCache[3][1] <= NormCache[0][1] ? 3 : 0;
+        } else k = !(NormCache[0][1] < NormCache[3][1]) ? 3 : 0;
         DetCache[15][1] = Simplex[0].Dot(EdgeCache[k][1]) * DetCache[13][0] +
                           Simplex[2].Dot(EdgeCache[k][1]) * DetCache[13][2] +
                           Simplex[3].Dot(EdgeCache[k][1]) * DetCache[13][3];
-        if (NormCache[0][2] >= NormCache[1][2]) {
+        if (!(NormCache[0][2] < NormCache[1][2])) {
             k = 1;
-            if (NormCache[3][2] <= NormCache[1][2]) {
+            if (!(NormCache[1][2] < NormCache[3][2])) {
                 k = 3;
             }
-        } else if (NormCache[0][2] >= NormCache[3][2]) {
+        } else if (!(NormCache[0][2] < NormCache[3][2])) {
             k = 3;
         } else {
             k = 0;
@@ -200,7 +200,7 @@ void GjkSimplex::ComputeDeterminants() {
         DetCache[15][2] = (Simplex[3].Dot(EdgeCache[k][2]) * DetCache[11][3] +
                            Simplex[1].Dot(EdgeCache[k][2]) * DetCache[11][1]) +
                           Simplex[0].Dot(EdgeCache[k][2]) * DetCache[11][0];
-        if (NormCache[0][3] >= NormCache[1][3]) {
+        if (!(NormCache[0][3] < NormCache[1][3])) {
             k = 1;
             if (NormCache[1][3] < NormCache[2][3]) {
                 goto last;

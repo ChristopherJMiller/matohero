@@ -1558,7 +1558,7 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
                                 }
                             } else {
                                 r = tonode->p.y - AISpecialMoveHeightTol;
-                                if (r <= cr->ApiMin.y || r <= checkcr->ApiMin.y) {
+                                if (!(r > cr->ApiMin.y) || !(r > checkcr->ApiMin.y)) {
                                 checkpos:
                                 jump_range = checkcr->ai_mover + checkcr->ai_mover + ai->mover;
                                 dp.x = checkcr->ApiPos.x - tonode->p.x;

@@ -105,10 +105,10 @@ void Island::Sweep(DynoScene *Scene) {
     qsort(SweptAgentList, NumSweptAgents, sizeof(SweptAgent), SweptAgentComp);
     for (int i = 0; i < NumSweptAgents; i++) {
         Agent *A = SweptAgentList[i].A;
-        float MinGeomTofi = A->GeomB->Tofi <= A->GeomA->Tofi ? A->GeomB->Tofi : A->GeomA->Tofi;
-        if (SweptAgentList[i].Tofi <= MinGeomTofi) {
-            A->GeomB->Tofi = SweptAgentList[i].Tofi >= A->GeomB->Tofi ? A->GeomB->Tofi : SweptAgentList[i].Tofi;
-            A->GeomA->Tofi = SweptAgentList[i].Tofi >= A->GeomA->Tofi ? A->GeomA->Tofi : SweptAgentList[i].Tofi;
+        float MinGeomTofi = A->GeomA->Tofi < A->GeomB->Tofi ? A->GeomA->Tofi : A->GeomB->Tofi;
+        if (!(MinGeomTofi < SweptAgentList[i].Tofi)) {
+            A->GeomB->Tofi = SweptAgentList[i].Tofi < A->GeomB->Tofi ? SweptAgentList[i].Tofi : A->GeomB->Tofi;
+            A->GeomA->Tofi = SweptAgentList[i].Tofi < A->GeomA->Tofi ? SweptAgentList[i].Tofi : A->GeomA->Tofi;
         }
     }
     for (int i = 0; i < NumSweptAgents; i++) {

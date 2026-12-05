@@ -86,6 +86,6 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
                 Manifold = Cp;
             }
         }
-    } while (1.0f <= E->YScale && (t = t + 1.0f, 2.0f > t));
+    } while (!(E->YScale < 1.0f) && (t = t + 1.0f, 2.0f > t));
     return Manifold;
 }

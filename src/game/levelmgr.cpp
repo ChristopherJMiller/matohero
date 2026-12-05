@@ -6976,7 +6976,7 @@ void LevelManager::ProcessShootable() {
                         if (Data->Init->RebuildCutsceneDir != 0) {
                             finished = instNuGCutSceneIsFinished(Data->RebuildCutscene);
                         } else {
-                            finished = Data->RebuildCutscene->cframe <= 1.0f;
+                            finished = !(Data->RebuildCutscene->cframe > 1.0f);
                         }
                         if (finished != 0) {
                             if (Data->StopByPuzzle == NULL && Data->Rebuilding != 0) {

@@ -59,7 +59,7 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
     e = 1.0f / e;
     float tt = (b * *s + f) * e;
     *t = tt;
-    if (!(tt >= 0.0f)) {
+    if (tt < 0.0f) {
         *t = 0.0f;
         *s = Clamp01(-(c / a));
     } else {
@@ -74,7 +74,7 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
     *s2 = 1.0f;
     tt = (b + f) * e;
     *t2 = tt;
-    if (!(tt >= 0.0f)) {
+    if (tt < 0.0f) {
         *t2 = 0.0f;
         a = -(c / a);
     } else {

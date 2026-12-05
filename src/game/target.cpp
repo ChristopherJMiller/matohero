@@ -1034,7 +1034,7 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                 if (RootSqr >= 0.0f) {
                     Root = NuFsqrt(RootSqr);
                     AnsB = -b - Root;
-                    if (AnsB < 0.0f) {
+                    if (!(AnsB >= 0.0f)) {
                         Ans = Root - b;
                     } else {
                         Ans = AnsB;

@@ -180,7 +180,7 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         MaxPointZ.StabCounter = 0;
         PointList[0].Range(MinPointX, MaxPointX, MinIndex[0], MaxIndex[0], List);
         PointList[2].Range(MinPointZ, MaxPointZ, MinIndex[2], MaxIndex[2], List);
-        Index[0] = Delta[0] <= 0.0f ? MinIndex[0] : MaxIndex[0];
+        Index[0] = Delta[0] > 0.0f ? MaxIndex[0] : MinIndex[0];
         Index[2] = MinIndex[2];
         if (Delta[2] > 0.0f) {
             Index[2] = MaxIndex[2];
@@ -196,7 +196,7 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
     Time[0] = PointList[0].DistanceToInterval(Index[0], R.Origin.x, Extents.x, Delta[0]);
     Time[2] = PointList[2].DistanceToInterval(Index[2], R.Origin.z, Extents.z, Delta[2]);
     int Axis;
-    if (!(Time[0] <= Time[2])) {
+    if (Time[2] < Time[0]) {
         Axis = 2;
     } else {
         Axis = 0;
@@ -221,7 +221,7 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
             C->Counter = 0;
         }
         Time[Axis] = PointList[Axis].DistanceToInterval(Index[Axis], Origin[Axis], Ext[Axis], Delta[Axis]);
-        Axis = !(Time[2] >= Time[0]) ? 2 : 0;
+        Axis = Time[2] < Time[0] ? 2 : 0;
     }
     for (int k = 0; k < List.NumItems; k++) {
         List.Data[k]->Counter = 0;

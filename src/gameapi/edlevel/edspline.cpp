@@ -975,7 +975,7 @@ void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NU
         d1 = 5.5f;
     }
     d = *p2 - *p1;
-    if (d.Dot(d) >= SubdivideScale * d1 && BezierDrawDepth < 16) {
+    if (d.Dot(d) > SubdivideScale * d1 && BezierDrawDepth < 16) {
         BezierDrawDepth++;
         a = (*c1 + *c2) * 0.5f;
         b = (*p1 + *c1) * 0.5f;
