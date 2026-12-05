@@ -171,6 +171,18 @@ int ClipQuadToBoxFace(BoxGeom &Box, char BoxFace, VuVec *Quad, VuVec *Result) {
     return OutSetSize;
 }
 
+/* The point's constructor, expanded in place here (it is out of line for the other builders). */
+static __inline void InitContact(ContactPoint2 *C, VuVec &P, VuVec &N, float D, unsigned int H, Material *A, Material *B) {
+    C->Point = P;
+    C->Normal = N;
+    C->Depth = D;
+    C->Hash = H;
+    C->Next = 0;
+    C->MaterialA = A;
+    C->MaterialB = B;
+    C->TerrainType = 0;
+}
+
 static __forceinline VuVec NegFwd(const VuVec &v) {
     VuVec r;
     r.x = -v.x;
@@ -197,7 +209,7 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
             BoxA = (BoxGeom *)Box1;
             BoxB = (BoxGeom *)Box0;
         }
-        VuMtx *MA = BoxA->Transform;
+        VuMtx *&MA = BoxA->Transform;
         VuMtx *MB;
         MB = BoxB->Transform;
         VuVec NormalA = *(VuVec *)&MA->m[Face][0];
@@ -206,66 +218,68 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
         float MaxCosTheta = -FLT_MAX;
         for (int i = 0; i < 3; i++) {
             float FabsCosTheta = fabsf(NormalA.x * mb[i * 4] + NormalA.z * mb[i * 4 + 2] + NormalA.y * mb[i * 4 + 1]);
-            if (MaxCosTheta < FabsCosTheta) {
+            if (FabsCosTheta > MaxCosTheta) {
                 FaceB = i;
                 MaxCosTheta = FabsCosTheta;
             }
         }
-        VuVec NormalB;
-        NormalB.y = mb[FaceB * 4 + 1];
-        NormalB.x = mb[FaceB * 4];
-        NormalB.z = mb[FaceB * 4 + 2];
-        VuVec T = SubFwd(*(VuVec *)&mb[12], *(VuVec *)&MA->m[3][0]);
-        if (T.x * NormalA.x + T.y * NormalA.y + T.z * NormalA.z < 0.0f) {
-            NormalA = NegFwd(NormalA);
-        }
-        if (0.0f < (NormalB.x * NormalA.x + NormalB.y * NormalA.y) + NormalB.z * NormalA.z) {
-            NormalB = NegFwd(NormalB);
-        }
-        int U = (FaceB + 1) % 3;
-        int Vi = (FaceB + 2) % 3;
-        float ExtV = (&BoxB->Extents.x)[Vi];
-        float ExtU = (&BoxB->Extents.x)[U];
-        VuVec UV = ScaleFwd(ExtU, *(VuVec *)&mb[4 * U]);
-        VuVec VV = ScaleFwd(ExtV, *(VuVec *)&mb[Vi * 4]);
-        VuVec Offs = ScaleFwd((&BoxB->Extents.x)[FaceB], NormalB);
-        VuVec FaceBCentre = Offs.AddFwd(*(VuVec *)&mb[12]);
-        VuVec UpF = UV.AddFwd(FaceBCentre);
         VuVec QuadB[4];
-        QuadB[0] = VV.AddFwd(UpF);
-        QuadB[1] = SubFwd(UpF, VV);
-        VuVec FmU = SubFwd(FaceBCentre, UV);
-        QuadB[2] = SubFwd(FmU, VV);
-        QuadB[3] = VV.AddFwd(FmU);
-        for (int i = 0; i < 4; i++) {
-            QuadB[i].x = QuadB[i].x - MA->m[3][0];
-            QuadB[i].y = QuadB[i].y - MA->m[3][1];
-            QuadB[i].z = QuadB[i].z - MA->m[3][2];
-            NuVecInvMtxRotate((NUVEC *)&QuadB[i], (NUVEC *)&QuadB[i], (NUMTX *)MA);
-        }
         VuVec Buffer[16];
+        {
+            VuVec NormalB;
+            {
+                VuVec T = SubFwd(*(VuVec *)&mb[12], *(VuVec *)&MA->m[3][0]);
+                NormalB.y = mb[FaceB * 4 + 1];
+                NormalB.x = mb[FaceB * 4];
+                NormalB.z = mb[FaceB * 4 + 2];
+                float TN = T.x * NormalA.x + T.y * NormalA.y;
+                if (TN + T.z * NormalA.z < 0.0f) {
+                    NormalA = NegFwd(NormalA);
+                }
+            }
+            if (0.0f < (NormalA.x * NormalB.x + NormalB.y * NormalA.y) + NormalB.z * NormalA.z) {
+                NormalB = NegFwd(NormalB);
+            }
+            int U = (FaceB + 1) % 3;
+            int Vi = (FaceB + 2) % 3;
+            float ExtV = (&BoxB->Extents.x)[Vi];
+            float ExtU = (&BoxB->Extents.x)[U];
+            VuVec UV = ScaleFwd(ExtU, *(VuVec *)&mb[4 * U]);
+            VuVec VV = ScaleFwd(ExtV, *(VuVec *)&mb[Vi * 4]);
+            VuVec Offs = ScaleFwd((&BoxB->Extents.x)[FaceB], NormalB);
+            VuVec FaceBCentre = Offs.AddFwd(*(VuVec *)&mb[12]);
+            VuVec UpF = UV.AddFwd(FaceBCentre);
+            QuadB[0] = VV.AddFwd(UpF);
+            QuadB[1] = SubFwd(UpF, VV);
+            VuVec FmU = SubFwd(FaceBCentre, UV);
+            QuadB[2] = SubFwd(FmU, VV);
+            QuadB[3] = VV.AddFwd(FmU);
+            for (int i = 0; i < 4; i++) {
+                QuadB[i].x = QuadB[i].x - MA->m[3][0];
+                QuadB[i].y = QuadB[i].y - MA->m[3][1];
+                QuadB[i].z = QuadB[i].z - MA->m[3][2];
+                NuVecInvMtxRotate((NUVEC *)&QuadB[i], (NUVEC *)&QuadB[i], (NUMTX *)MA);
+            }
+        }
         int Axis = SepAxis % 3;
         int NumPoints = ClipQuadToBoxFace(*BoxA, (char)Axis, QuadB, Buffer);
         for (int i = 0; i < NumPoints; i++) {
-            float Depth = (&BoxA->Extents.x)[Axis] - fabsf((&Buffer[i].x)[Axis]);
+            float Depth = (&BoxA->Extents.x)[Axis] - FabsBits((&Buffer[i].x)[Axis]);
             if (Depth >= 0.0f) {
-                float *m = &MA->m[0][0];
                 VuVec P;
-                P.x = Buffer[i].y * m[4] + Buffer[i].x * m[0] + m[8] * Buffer[i].z + m[12];
-                P.y = m[1] * Buffer[i].x + Buffer[i].y * m[5] + m[13] + Buffer[i].z * m[9];
-                P.z = m[2] * Buffer[i].x + m[6] * Buffer[i].y + m[10] * Buffer[i].z + m[14];
+                P.z = (MA->m[2][2] * Buffer[i].z + MA->m[1][2] * Buffer[i].y) + MA->m[0][2] * Buffer[i].x;
+                P.x = (MA->m[2][0] * Buffer[i].z + MA->m[1][0] * Buffer[i].y) + MA->m[0][0] * Buffer[i].x;
+                P.y = (MA->m[2][1] * Buffer[i].z + MA->m[1][1] * Buffer[i].y) + MA->m[0][1] * Buffer[i].x;
+                P += *(VuVec *)MA->m[3];
                 VuVec Norm = NormalA;
                 if (SepAxis < 3) {
-                    Norm.x = -NormalA.x;
-                    P.x = P.x - Depth * Norm.x;
-                    Norm.z = -NormalA.z;
-                    Norm.y = -NormalA.y;
-                    P.y = P.y - Norm.y * Depth;
-                    P.z = P.z - Norm.z * Depth;
+                    Norm = -NormalA;
+                    P -= Norm * Depth;
                 }
                 void *mem = Memory::Alloc(sizeof(ContactPoint2));
                 if (mem) {
-                    ContactPoint2 *Cp = new (mem) ContactPoint2(P, Norm, Depth, i, Box0->MyMaterial, Box1->MyMaterial, 0);
+                    ContactPoint2 *Cp = (ContactPoint2 *)mem;
+                    InitContact(Cp, P, Norm, Depth, i, Box0->MyMaterial, Box1->MyMaterial);
                     Cp->Next = Manifold;
                     Manifold = Cp;
                 }
