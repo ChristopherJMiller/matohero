@@ -5037,6 +5037,16 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - **DirectX SDK (April 2006)**, the release that shipped `d3dx9_30.dll`. The game uses
   `ID3DXEffect`/`ID3DXEffectPool`/`ID3DXFont`, whose method layouts changed after the
   Dec 2002 SDK in `~/Downloads`. Needed once renderer code is reached; archive.org has it.
+- **A behaviour fix that lowers a score (2026-12-05).** `eduicbProcessGradPick` (an editor
+  callback, `edui.c:2485`, `2496`) sends NaN to the other arm from the original at both of its
+  range tests. Written `!(lo > v)` and `!(hi < v)`, both match the original's NaN arms (nanarm
+  SAME), but the function's score falls 56.07% to 53.28% (our layout already differs there, and
+  the fix adds a `jmp`). The merge gate refuses any loss, and committing past it was blocked, so
+  the fix is not merged (diff: `build/scratch/r3/gradpick-nan.diff`). Should behaviour fixes to
+  uncounted functions be allowed to lower their score (for example with an explicit accept list
+  in `tools/workspace.py merge`)? Until then they wait. Related, smaller: `strstr` (98.5%) differs
+  only by its `jmp` into the middle of `strchr` (the CRT's own tail sharing); a counting rule for a
+  jump to the same offset inside a matched function would count it.
 
 ## Decisions
 
