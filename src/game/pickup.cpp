@@ -1589,6 +1589,25 @@ extern char *DAT_006509e8;
 extern NAMEID ColourList[18];
 #define LEV ((leveldata_s *)DAT_006509e8)
 
+static __forceinline void SetMtxIdentityInl(VuMtx *d) {
+    d->m[0][0] = numtx_identity._00;
+    d->m[0][1] = numtx_identity._01;
+    d->m[0][2] = numtx_identity._02;
+    d->m[0][3] = numtx_identity._03;
+    d->m[1][0] = numtx_identity._10;
+    d->m[1][1] = numtx_identity._11;
+    d->m[1][2] = numtx_identity._12;
+    d->m[1][3] = numtx_identity._13;
+    d->m[2][0] = numtx_identity._20;
+    d->m[2][1] = numtx_identity._21;
+    d->m[2][2] = numtx_identity._22;
+    d->m[2][3] = numtx_identity._23;
+    d->m[3][0] = numtx_identity._30;
+    d->m[3][1] = numtx_identity._31;
+    d->m[3][2] = numtx_identity._32;
+    d->m[3][3] = numtx_identity._33;
+}
+
 // FUNCTION: BIONICLE 0x48b570
 void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER GenSplines[256];
@@ -1694,7 +1713,8 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             // STRING: BIONICLE 0x5d5090
             if (NuStrIStr(SplineName, "Bonus") != NULL && NumInSpline < 5) {
                 ObjType = 0x13;
-                UnlockId = SplineName[NuStrLen(SplineName) - 2] * 10 + SplineName[NuStrLen(SplineName) - 1] - 0x210;
+                Temp = NuStrLen(SplineName);
+                UnlockId = SplineName[Temp - 2] * 10 + SplineName[Temp - 1] - 0x210;
                 if (Game.NumLevelMaskIds < 4) {
                     Game.LevelMaskIds[Game.NumLevelMaskIds] = UnlockId;
                     Game.NumLevelMaskIds++;
@@ -1754,7 +1774,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 if (ObjType == 0x13 || ObjType == 0x12) {
                     LegoBlock->HaloDrawMtx = (VuMtx *)((Buffer->intaddr + 0x3f) & ~0x3f);
                     Buffer->intaddr = ((Buffer->intaddr + 0x3f) & ~0x3f) + 0x40;
-                    NuMtxCopy((NUMTX *)LegoBlock->HaloDrawMtx, &numtx_identity);
+                    SetMtxIdentityInl(LegoBlock->HaloDrawMtx);
                 } else {
                     LegoBlock->HaloDrawMtx = NULL;
                 }
@@ -1766,16 +1786,16 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                     LegoBlock->UnlockId = j + 100;
                     Temp = Game.LevelsAvailable->UnlockBonusId[Game.LevelsAvailable->CurrentLevelSlot];
                     if (Temp != -1) {
-                        if (TheProfile.GetRequirement(1, Temp / 6, Temp - Temp / 6 * 6, j) != 0) {
-                            LegoBlock->ActiveState = 0;
-                            LegoBlock->BeenCollected = 2;
-                        }
+                        Temp = TheProfile.GetRequirement(1, Temp / 6, Temp - Temp / 6 * 6, j);
+                        goto GotReq;
                     }
                 } else {
                     Id = (signed char)UnlockId;
                     LegoBlock->UnlockId = Id;
                     if (Id >= 0) {
-                        if (TheProfile.GetRequirement(0, Id / 10, Id - Id / 10 * 10, 0) != 0) {
+                        Temp = TheProfile.GetRequirement(0, Id / 10, Id - Id / 10 * 10, 0);
+                    GotReq:
+                        if (Temp != 0) {
                             LegoBlock->ActiveState = 0;
                             LegoBlock->BeenCollected = 2;
                         }
@@ -1827,17 +1847,19 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     }
     SortRoomInfo(StaticPickups, sizeof(LEGOSTATIC), RoomId, NumStatic, StaticRoomCounts, *Buffer, BufferEnd);
     NumStaticMasks = 0;
-    for (i = 0; i < NumStatic; i++) {
-        if ((StaticPickups[i].Type >= 100 && StaticPickups[i].Type <= 0x6a) || StaticPickups[i].Type == 0x12 || StaticPickups[i].Type == 0x13) {
+    LegoBlock = StaticPickups;
+    for (i = 0; i < NumStatic; i++, LegoBlock++) {
+        if ((LegoBlock->Type >= 100 && LegoBlock->Type <= 0x6a) || LegoBlock->Type == 0x12 || LegoBlock->Type == 0x13) {
             NumStaticMasks++;
         }
     }
     MaskStaticPickups = (LEGOSTATIC **)((Buffer->intaddr + 3) & ~3);
     Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + NumStaticMasks * 4;
     NumStaticMasks = 0;
-    for (i = 0; i < NumStatic; i++) {
-        if ((StaticPickups[i].Type >= 100 && StaticPickups[i].Type <= 0x6a) || StaticPickups[i].Type == 0x12 || StaticPickups[i].Type == 0x13) {
-            MaskStaticPickups[NumStaticMasks] = &StaticPickups[i];
+    LegoBlock = StaticPickups;
+    for (i = 0; i < NumStatic; i++, LegoBlock++) {
+        if ((LegoBlock->Type >= 100 && LegoBlock->Type <= 0x6a) || LegoBlock->Type == 0x12 || LegoBlock->Type == 0x13) {
+            MaskStaticPickups[NumStaticMasks] = LegoBlock;
             NumStaticMasks++;
         }
     }
