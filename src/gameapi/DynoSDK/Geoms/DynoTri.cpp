@@ -79,77 +79,67 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
 
 // FUNCTION: BIONICLE 0x5a21e0
 bool DynoTri::SphereCast(DynoRay &Ray, RayResult &Result, RayFlags Flags) {
-    VuVec cp;
+    VuVec P;
+    float toi;
     VuVec &A = Verts[0];
     VuVec &B = Verts[1];
-    VuVec &C = Verts[2];
+    VuVec &Dir = Ray.Normal;
     VuVec ab = SubFwd(B, A);
+    VuVec &C = Verts[2];
     VuVec ac = SubFwd(C, A);
-    float abx = ab.x, aby = ab.y, abz = ab.z;
-    float acx = ac.x, acy = ac.y, acz = ac.z;
-    float dn = Normal.z * Ray.Normal.z + Ray.Normal.y * Normal.y + Ray.Normal.x * Normal.x;
+    float dn = Dir.z * Normal.z + Dir.y * Normal.y + Dir.x * Normal.x;
     if (dn >= -1e-6f) {
         return false;
     }
-    VuVec bp;
-    VuVec d = SubFwd(Ray.Origin, A);
+    VuVec d;
+    d = SubFwd(Ray.Origin, A);
     float dist = (d.x * Normal.x + d.z * Normal.z) + d.y * Normal.y;
-    VuVec P;
     if (dist >= Ray.Radius) {
         float t = (Ray.Radius - dist) / dn;
         Result.Tofi = t;
-        P = Ray.Origin + Ray.Normal * t;
-    } else {
-        if (dist < 0.0f) {
-            return false;
-        }
+        P = Ray.Origin + Dir * t;
+    } else if (dist >= 0.0f) {
         Result.Tofi = 0.0f;
-        P.x = Ray.Origin.x;
-        P.y = Ray.Origin.y;
-        P.z = Ray.Origin.z;
+        P = Ray.Origin;
+    } else {
+        return false;
     }
     VuVec ap = SubFwd(P, A);
-    float d2 = acx * ap.x + acy * ap.y + acz * ap.z;
-    float d1 = abx * ap.x + aby * ap.y + abz * ap.z;
-    float toi;
+    float d1 = ap.Dot(ab);
+    float d2 = ac.Dot(ap);
     if (!(d1 <= 0.0f && d2 <= 0.0f)) {
-        bp.x = P.x - B.x;
-        bp.y = P.y - B.y;
-        bp.z = P.z - B.z;
-        float d3 = bp.x * abx + bp.y * aby + bp.z * abz;
-        float d4 = bp.x * acx + bp.y * acy + bp.z * acz;
+        VuVec bp = SubFwd(P, B);
+        float d3 = bp.Dot(ab);
+        float d4 = ac.Dot(bp);
         if (d3 >= 0.0f && d4 <= d3) {
-            toi = RayCastSphere(Ray.Origin, Ray.Normal, B, Ray.Radius);
+            toi = RayCastSphere(Ray.Origin, Dir, B, Ray.Radius);
         } else {
-            float vc = d4 * d1 - d3 * d2;
+            float vc = d4 * d1 - d2 * d3;
             if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
-                toi = RayCastCapsule(Ray.Origin, Ray.Normal, A, B, Ray.Radius);
+                toi = RayCastCapsule(Ray.Origin, Dir, A, B, Ray.Radius);
             } else {
-                cp = P - C;
-                float d5 = cp.x * abx + cp.z * abz + cp.y * aby;
-                float d6 = cp.x * acx + cp.y * acy + cp.z * acz;
+                const VuVec &cp = P - C;
+                float d5 = cp.Dot(ab);
+                float d6 = cp.Dot(ac);
                 if (d6 >= 0.0f && d5 <= d6) {
-                    toi = RayCastSphere(Ray.Origin, Ray.Normal, C, Ray.Radius);
+                    Result.Tofi = RayCastSphere(Ray.Origin, Dir, C, Ray.Radius);
+                    return Result.Tofi <= Ray.Length;
                 } else if (d5 * d2 - d6 * d1 <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
-                    toi = RayCastCapsule(Ray.Origin, Ray.Normal, A, C, Ray.Radius);
+                    Result.Tofi = RayCastCapsule(Ray.Origin, Dir, A, C, Ray.Radius);
+                    return Result.Tofi <= Ray.Length;
                 } else {
                     float va = d6 * d3 - d5 * d4;
-                    if (!(va <= 0.0f)) {
+                    if (va <= 0.0f && d4 - d3 >= 0.0f && d5 - d6 >= 0.0f) {
+                        toi = RayCastCapsule(Ray.Origin, Dir, B, C, Ray.Radius);
+                    } else {
                         return true;
                     }
-                    if (!(d4 - d3 >= 0.0f)) {
-                        return true;
-                    }
-                    if (!(d5 - d6 >= 0.0f)) {
-                        return true;
-                    }
-                    toi = RayCastCapsule(Ray.Origin, Ray.Normal, B, C, Ray.Radius);
                 }
             }
         }
     } else {
         /* The original passes Verts[1] here, not Verts[0] (the vertex-A region casts at B). */
-        toi = RayCastSphere(Ray.Origin, Ray.Normal, B, Ray.Radius);
+        toi = RayCastSphere(Ray.Origin, Dir, B, Ray.Radius);
     }
     Result.Tofi = toi;
     return toi <= Ray.Length;
