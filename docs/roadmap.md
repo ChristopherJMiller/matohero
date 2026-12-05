@@ -380,8 +380,21 @@ portable platform layer for Linux.
   of the PS2's 868 `jal memset` sites against 822 uncounted functions: `charvfxFixup` and
   `charsfxFixup` exact (`memset(it, 0, sizeof(it))`); 14 leads left in files busy at the time
   (build/scratch/r3/notes.memset.md). The big near-misses: no change (notes.bignear.md).
-- Running: the dfequiv SSE/fs: extension (audit before it counts), the x87 parentheses batch (13,
-  eight already proven).
+- The folded-callee scan (810 uncounted functions through offsetmatch's check with call pairs
+  forced equal): 11 blocked by call pairs alone, 10 of them CRT callers; the one source pair
+  (`VuMtxSetRotY`, the original keeps w self-copies MSVC deletes) not merged (notes.fold.md).
+- CRT markers: about 130 LIBRARY/GLOBAL markers in `src/library.h` (each a whole-extent instruction
+  match against our linked copy, named as the PDB names our side): `sprintf`, `vsprintf`, `srand`,
+  `rand`, `exit`, `_exit`, `sscanf`, `fopen`, `_except_handler3`, `strchr` and about 85 library
+  routines exact (exact 5664 to 5758). The old `strrchr` marker sat on the CRT's `strchr`: BUG FIX,
+  `LoadLevel` cuts the sky dome path at the first slash as the original (ours cut at the last).
+  `___from_strstr_to_strchr` left unmarked (it split `strchr`'s entry, a regression the merge gate
+  refuses), so `strstr` stays 98.5%. Smoke PASS (627 s, coverage 2775; `LoadLevel`,
+  `AppDataAlloc` 109 calls). 6102/6819 (89.49%), 64.22% of bytes.
+- The x87 parentheses batch: `Condition_MovingBeyondOpponent`, `FindBestSplineKVal3d` exact;
+  `OriginInTetrahedron` 98.4% (LOGIC FIX: six dot products grouped as the original);
+  `eduicbProcessTexturePick` 99.6%; eight unchanged (notes.parens.md).
+- Running: the dfequiv SSE/fs: extension (audit before it counts), the memset leads' second pass.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
