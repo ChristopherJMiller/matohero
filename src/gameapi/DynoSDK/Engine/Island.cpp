@@ -5,6 +5,7 @@
 #include "Joints/Constraint.h"
 #include "Toolkit/DynoDraw.h"
 #include "Gjk/GjkConvex.h"
+#include "Contact/ContactPoint.h"
 
 extern "C" void *NuScratchAlloc64(int size);
 extern "C" void NuScratchRelease(void);
@@ -84,20 +85,19 @@ void Island::Sweep(DynoScene *Scene) {
         VuVec RelVel = SubFwd(A.GeomA->Body->MyRigidMass->LinearVelocity, A.GeomB->Body->MyRigidMass->LinearVelocity);
         if (A.GeomA->Tofi < 0.0f) {
             A.GeomA->Tofi = 1.0f;
-            A.GeomA->Position().x -= VelA.x;
-            A.GeomA->Position().y -= VelA.y;
-            A.GeomA->Position().z -= VelA.z;
+            A.GeomA->Position() -= VelA;
         }
         if (A.GeomB->Tofi < 0.0f) {
             A.GeomB->Tofi = 1.0f;
-            A.GeomB->Position().x -= VelB.x;
-            A.GeomB->Position().y -= VelB.y;
-            A.GeomB->Position().z -= VelB.z;
+            A.GeomB->Position() -= VelB;
         }
-        float fMag = (float)sqrt(RelVel.x * RelVel.x + RelVel.z * RelVel.z + RelVel.y * RelVel.y);
+        GjkConvex *GjkA = (GjkConvex *)A.GeomA;
+        GjkConvex *GjkB = (GjkConvex *)A.GeomB;
+        float fMag;
+        VU_MAGNITUDE(RelVel, fMag);
         if (fMag > 20.0f) {
             float Tofi = 1.0f;
-            if (GjkConvex::TimeOfImpact(*(GjkConvex *)A.GeomA, *(GjkConvex *)A.GeomB, VelA, VelB, Tofi) && Tofi > 0.0f) {
+            if (GjkConvex::TimeOfImpact(*GjkA, *GjkB, VelA, VelB, Tofi) && Tofi > 0.0f) {
                 SweptAgentList[a].Tofi = Tofi;
             }
         }
@@ -107,14 +107,15 @@ void Island::Sweep(DynoScene *Scene) {
         Agent *A = SweptAgentList[i].A;
         float MinGeomTofi = A->GeomA->Tofi < A->GeomB->Tofi ? A->GeomA->Tofi : A->GeomB->Tofi;
         if (!(MinGeomTofi < SweptAgentList[i].Tofi)) {
-            A->GeomB->Tofi = SweptAgentList[i].Tofi < A->GeomB->Tofi ? SweptAgentList[i].Tofi : A->GeomB->Tofi;
             A->GeomA->Tofi = SweptAgentList[i].Tofi < A->GeomA->Tofi ? SweptAgentList[i].Tofi : A->GeomA->Tofi;
+            A->GeomB->Tofi = SweptAgentList[i].Tofi < A->GeomB->Tofi ? SweptAgentList[i].Tofi : A->GeomB->Tofi;
         }
     }
     for (int i = 0; i < NumSweptAgents; i++) {
         Agent *A = SweptAgentList[i].A;
         if (A->GeomA->Tofi > 0.0f) {
-            VuVec Vel = Scaled(Scene->dt, A->GeomA->Body->MyRigidMass->LinearVelocity);
+            float dt = Scene->dt;
+            VuVec Vel = Scaled(dt, A->GeomA->Body->MyRigidMass->LinearVelocity);
             A->GeomA->Tofi += 0.05f;
             if (A->GeomA->Tofi > 1.0f) {
                 A->GeomA->Tofi = 1.0f;
@@ -130,7 +131,8 @@ void Island::Sweep(DynoScene *Scene) {
             if (A->GeomB->Tofi > 1.0f) {
                 A->GeomB->Tofi = 1.0f;
             }
-            VuVec Vel = Scaled(Scene->dt, A->GeomB->Body->MyRigidMass->LinearVelocity);
+            float dt = Scene->dt;
+            VuVec Vel = Scaled(dt, A->GeomB->Body->MyRigidMass->LinearVelocity);
             float t = A->GeomB->Tofi;
             VuVec Move = Scaled(t, Vel);
             A->GeomB->Position() += Move;

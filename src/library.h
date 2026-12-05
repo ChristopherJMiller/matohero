@@ -212,3 +212,6 @@ extern unsigned int __security_cookie;
 
 // LIBRARY: BIONICLE 0x5b6294
 // sscanf
+
+// LIBRARY: BIONICLE 0x5b5db0
+// qsort
