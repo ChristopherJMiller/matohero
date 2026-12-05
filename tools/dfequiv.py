@@ -321,6 +321,29 @@ succeeds. --no-bisim gives the former behaviour.
     also put their mutants through the product graph (prove_pair), as check() does for
     --selftest and --selftest-aligned.
 
+Incoming-argument cells: the 2026-12-04 rules and their audit
+----------------------------------------------------------------
+Rules (each with a switch): the /GS cookie idiom is no escape of the argument cells
+(Func.cookie_xors, --no-cookie); blocks not reachable from an instruction taking an argument's
+address have no pointer to the arguments (Func.pre_args, --no-pre-args); a store through a
+non-frame address is not to an argument cell no pointer reaches (ARG_STORES, --no-arg-stores).
+Audit (synthetic pairs that differ and were PROVEN; now in --selftest-cookie):
+  * pre_args on the product graph: a view copied the function's set, which holds the
+    FUNCTION's block numbers, and a state whose chain starts in a pre block and runs on (by
+    `jmp` or fall-through) into the block taking &argument counted as pre: an argument read
+    moved across the call that received &argument was PROVEN. A state is pre only when every
+    block of its chain is (unfold).
+  * the cookie value still readable: after `mov al, 0` (taken as the write that kills eax),
+    after a call whose callee never touches r (entry_fate "kept"; the search for r's death
+    ended at the call), and from the cookie cell by `pop` ([esp] is no operand). r must now be
+    overwritten byte by byte by plain writes, or whole by a callee on every path, before
+    any read; a `pop` at the cell's depth, any other pop form and `leave` refuse the idiom.
+ASSUMED, as before these rules and now relied on by them too: object bounds (a pointer to a
+local, or an indexed [esp+r*k+c] access, reaches neither the cookie cell nor an incoming
+argument: two synthetic pairs that break this are PROVEN, with these rules and, with a call
+in place of the store, without them); the caller leaks no address of its outgoing arguments
+(so `*p = x` through an argument's VALUE is not a store to an argument cell).
+
 Known gaps (UNPROVEN, not wrong): SSE other than the 16-byte moves (mulps, shufps, addss,
 movhlps, sqrtss, movss: the inlined VuVec::Magnitude); xmm registers renamed or live across a
 block or a call; jump tables in the forms listed above as not recognised; fs: segment (SEH); aligned frames that
@@ -347,6 +370,12 @@ sys.path.insert(0, str(ROOT / "tools"))
 import offsetmatch as om  # noqa: E402
 
 DESCRIBE_DEPTH = 3
+PRE_ARGS = [True]  # False: an argument-address instruction anywhere reaches every block (--no-pre-args)
+ARG_STORES = [True]  # False: any store may alias an unreachable argument cell (--no-arg-stores)
+LIBRARY_START = 0x5B4A34  # the statically linked CRT starts here (tools/progress.py)
+COMM_CROSS = [True]  # False: --no-comm-cross
+MISSED_SIZES = [True]  # False: no size for the functions Ghidra missed (--no-missed-sizes)
+COOKIE = [True]  # False: every `xor r, esp` is an escape (--no-cookie; the rule before 2026-12-04)
 ESCAPE_ARGS = [False]  # set per proof: a pointer may reach the incoming-argument cells
 M = 0xFFFFFFFF
 AUDIT = Path("/tmp/claude-1000/-home-chris-Games-BiHeroes/0195b2e3-44fe-469b-9bab-7c5f97f28eb2/"
@@ -606,6 +635,79 @@ def call_inputs(image, target, depth=0):
             continue
     _INPUTS[key] = out
     return out
+
+
+FULL_WRITE = ("mov", "lea", "pop", "movzx", "movsx")  # write the whole destination register, unconditionally
+
+
+def entry_fate(image, target, r, depth=0):
+    """What the function at target does with the entry value of r (eax, ecx or edx):
+    "read" when some path may read any part of it, else "kept" when some path reaches a
+    `ret` without having overwritten the whole register (the caller gets the value back),
+    else "written". Plain liveness over the decoded code; an inner direct call is followed
+    (three levels; when it keeps r the scan goes on behind it); only FULL_WRITE instructions
+    with the 32-bit register as destination, `xor r, r` and `sub r, r` are writes; anything
+    else touching r (a partial or conditional write, an indirect call or jump, a tail jump,
+    undecodable code) reads it. (2026-12-04 audit: this was entry_reads, where a `ret` ended
+    a path as if r were dead, so a callee that never touches edx let the cookie idiom's
+    `esp ^ cookie` survive the call in edx; and `mov al, 0` counted as a write of eax.)"""
+    import capstone
+    X = capstone.x86
+    md = getattr(entry_fate, "md", None)
+    if md is None:
+        md = entry_fate.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        md.detail = True
+    seen, todo, steps, kept = set(), [target], 0, False
+    while todo:
+        pc = todo.pop()
+        while pc not in seen:
+            seen.add(pc)
+            steps += 1
+            try:
+                ins = next(md.disasm(bytes(image.read(pc, 16)), pc), None)
+            except Exception:
+                ins = None
+            if ins is None or steps > 4000:
+                return "read"
+            m, ops = ins.mnemonic, ins.operands
+            if m == "ret":
+                kept = True
+                break
+            direct = ops[0].imm if ops and ops[0].type == X.X86_OP_IMM else None
+            if m == "call":
+                inner = "read" if direct is None or depth >= 3 else entry_fate(image, direct, r, depth + 1)
+                if inner == "read":
+                    return "read"
+                if inner == "written":
+                    break
+                pc += ins.size  # kept: r comes back from the inner call as it went in
+                continue
+            if m.startswith("j") or m.startswith("loop"):
+                if direct is None:
+                    return "read"
+                todo.append(direct)
+                if m == "jmp":
+                    break
+                pc += ins.size
+                continue
+            if m in ("xor", "sub", "sbb") and len(ops) == 2 and ops[0].type == ops[1].type == X.X86_OP_REG \
+                    and ops[0].reg == ops[1].reg and m != "sbb" and ins.reg_name(ops[0].reg) == r:
+                break
+            rd, wr = ins.regs_access()
+            names = {SUB.get(ins.reg_name(x), (None,))[0] for x in rd}
+            for op in ops:
+                if op.type == X.X86_OP_REG and (op.access & 1 or op.access == 0):
+                    names.add(SUB.get(ins.reg_name(op.reg), (None,))[0])
+                elif op.type == X.X86_OP_MEM:
+                    names |= {SUB.get(ins.reg_name(x), (None,))[0] for x in (op.mem.base, op.mem.index) if x}
+            if r in names or m.startswith("rep") or m in ("int3", "hlt"):
+                return "read"
+            if any(SUB.get(ins.reg_name(x), (None,))[0] == r for x in wr):
+                if m in FULL_WRITE and ops and ops[0].type == X.X86_OP_REG and ins.reg_name(ops[0].reg) == r:
+                    break
+                return "read"  # a partial or conditional write leaves (part of) the value
+            pc += ins.size
+    return "kept" if kept else "written"
 
 
 def call_argbytes(image, target):
@@ -1179,17 +1281,24 @@ class Func:
         esp, ebp = cs.x86.X86_REG_ESP, cs.x86.X86_REG_EBP
         depth = self.depths()
         anyesc = argesc = False
+        cookie = self.cookie_xors(depth) if COOKIE[0] else set()
+        at = self.argesc_at = []  # the instructions that make argesc True
         for k, ins in enumerate(self.insns):
             m = ins.mnemonic
+            if k in cookie:
+                anyesc = True  # (pointers may still reach the locals; only the arguments are spared)
+                continue
             if m == "lea":
                 mem = ins.operands[1].mem
                 if mem.base in (esp, ebp) and ins.operands[0].reg != esp:
                     anyesc = True
                     if mem.base == ebp or mem.index or depth[k] is None or mem.disp - depth[k] >= 0:
                         argesc = True
+                        at.append(k)
                 continue
             if m == "push" and ins.operands[0].type == cs.x86.X86_OP_REG and ins.operands[0].reg == esp:
                 anyesc = argesc = True  # the frame address escapes as a value
+                at.append(k)
             if m in ("push", "pop", "ret", "call"):
                 continue
             if m in ("add", "sub") and ins.operands[0].type == cs.x86.X86_OP_REG and ins.operands[0].reg == esp \
@@ -1198,7 +1307,183 @@ class Func:
             for op in ins.operands:
                 if op.type == cs.x86.X86_OP_REG and op.reg == esp:
                     anyesc = argesc = True
+                    at.append(k)
+        # Blocks that run before any pointer to the incoming arguments exists: not reachable
+        # from a block holding one of the instructions above (that block itself is not one of
+        # them). There, as in a function without such an instruction, no callee and no pointer
+        # reaches an argument cell (Exec.version). Plain frames only (PRE_ARGS, 2026-12-04).
+        self.pre_args = set()
+        if argesc and PRE_ARGS[0] and all(d is not None for d in depth):
+            block_of = {i: b for b, blk in enumerate(self.blocks) for i in blk}
+            late, todo = set(), [block_of[k] for k in at if k in block_of]
+            while todo:
+                b = todo.pop()
+                if b not in late:
+                    late.add(b)
+                    todo.extend(self.succ[b])
+            if len(at) == len([k for k in at if k in block_of]):
+                self.pre_args = set(range(len(self.blocks))) - late
         return anyesc, argesc
+
+    def cookie_xors(self, depth):
+        """The indices of the `xor r, esp` instructions of a /GS frame, when the whole idiom is
+        recognised; an empty set otherwise (every `xor r, esp` is then an escape, as before).
+        The idiom reads esp as a value, but the value never becomes a pointer anybody can use:
+          * prologue, once: `mov r, [A] ; xor r, esp`, then, in the same block and before any
+            call, branch or other access of r, `mov [esp+c], r` into a local cell C (below the
+            entry esp); after the store r is next written without being read, or the block
+            reaches a call whose callee writes r before reading it on every path
+            (entry_fate "written"; a call that keeps r is searched past; a call through a pointer
+            is taken to read ecx at most, as everywhere here);
+          * every epilogue: `mov ecx, [C]`, then, with nothing between that touches ecx and no
+            call, `xor ecx, esp`, then only `add esp, imm` / `pop r` (not ecx) up to a direct
+            `call T` / `jmp T`, T beginning `cmp ecx, [A]` with the
+            prologue's A (`__security_check_cookie`, which compares ecx and returns or ends
+            the process); at least one;
+          * no other instruction addresses C as [esp+n], and there is no other `xor r, esp`.
+        So esp ^ cookie exists only in r (dead after the store), in C and in ecx on the way
+        into the check. C belongs to no object of the function, so a pointer to a local does
+        not reach it in bounds: the assumption that already keeps an lea of a local from
+        reaching the incoming arguments. (2026-12-04; mutants in --selftest-cookie.)"""
+        X = self.cs.x86
+        esp = X.X86_REG_ESP
+        ins = self.insns
+        where = {i: b for b, blk in enumerate(self.blocks) for i in blk}
+
+        def is_reg(op, name=None):
+            return op.type == X.X86_OP_REG and (name is None or ins[0].reg_name(op.reg) == name)
+
+        def frame(op, k):  # the offset from the entry esp of a plain [esp+n] operand
+            if op.type != X.X86_OP_MEM or op.mem.base != esp or op.mem.index or op.mem.segment or depth[k] is None:
+                return None
+            return op.mem.disp - depth[k]
+
+        def touches(i, r):  # (reads r, writes r), sub-registers included
+            rd, wr = i.regs_access()
+            f = lambda regs: any(SUB.get(i.reg_name(x), (None,))[0] == r for x in regs)
+            return f(rd), f(wr)
+
+        xors = [k for k, i in enumerate(ins) if i.mnemonic == "xor" and len(i.operands) == 2
+                and is_reg(i.operands[0]) and is_reg(i.operands[1], "esp")]
+        pro, C, A = None, None, None
+        for k in xors:
+            r = ins[k].reg_name(ins[k].operands[0].reg)
+            p = ins[k - 1] if k and where.get(k - 1) == where.get(k) else None
+            if r not in ("eax", "ecx", "edx") or p is None or p.mnemonic != "mov" or not is_reg(p.operands[0], r):
+                continue
+            src = p.operands[1]
+            if src.type != X.X86_OP_MEM or src.mem.base or src.mem.index or src.mem.segment:
+                continue
+            if pro is not None:
+                return set()
+            # the store of r into its cell
+            s = None
+            for j in range(k + 1, len(ins)):
+                i = ins[j]
+                if where.get(j) != where.get(k) or i.mnemonic in ("call", "ret") or i.mnemonic.startswith("j"):
+                    break
+                if i.mnemonic == "mov" and is_reg(i.operands[1], r) and frame(i.operands[0], j) is not None \
+                        and i.operands[0].size == 4:
+                    s = j
+                    break
+                if any(touches(i, r)):
+                    break
+            if s is None or frame(ins[s].operands[0], s) > -4:
+                return set()
+            # r is dead after the store: every byte of it overwritten (FULL_WRITE instructions
+            # with a register destination, or a callee on every path) before anything reads
+            # that byte. `live` is the bytes of r still holding esp ^ cookie: MSVC leaves the
+            # upper three in eax across a void callee and `mov al, [mem]` (FileLoadSingleEffectType
+            # 0x517f18), where reading al afterwards is no read of them. A call that keeps r
+            # (entry_fate "kept"; a call through a pointer is taken to read ecx at most and to
+            # keep eax and edx) does not end the search: the value is still in r behind it.
+            # (Audit, 2026-12-04: a call ended it as dead, so a callee that never touches edx
+            # left the value readable; and a partial write (`mov al, 0`, `sete al`) counted as
+            # a write of the whole register.)
+            dead, live = False, {0, 1, 2, 3}
+            for j in range(s + 1, len(ins)):
+                i = ins[j]
+                if where.get(j) != where.get(k) or i.mnemonic == "ret" or i.mnemonic.startswith("j"):
+                    break
+                if i.mnemonic == "call":
+                    t = self.target(i)
+                    fate = ("read" if r == "ecx" else "kept") if t is None else entry_fate(self.image, t, r)
+                    if fate == "kept":
+                        continue
+                    dead = fate == "written"
+                    break
+                rd, wr = i.regs_access()
+                part = lambda regs: {b for x in regs for n in [SUB.get(i.reg_name(x))] if n and n[0] == r
+                                     for b in range(n[2] // 8, n[2] // 8 + n[1])}
+                if part(rd) & live:
+                    break
+                if part(wr) and i.mnemonic in FULL_WRITE and is_reg(i.operands[0]):
+                    live -= part(wr)
+                    if not live:
+                        dead = True
+                        break
+            if not dead:
+                return set()
+            pro, C, A = k, frame(ins[s].operands[0], s), src.mem.disp & M
+            store = s
+        if pro is None:
+            return set()
+        epi, loads = set(), set()
+        for k in xors:
+            if k == pro:
+                continue
+            if not is_reg(ins[k].operands[0], "ecx"):
+                return set()
+            ld = None  # the load of C: the last instruction before the xor that touches ecx
+            for j in range(k - 1, -1, -1):
+                p = ins[j]
+                if where.get(j) != where.get(k) or p.mnemonic == "call":
+                    break
+                if any(touches(p, "ecx")):
+                    if p.mnemonic == "mov" and is_reg(p.operands[0], "ecx") and frame(p.operands[1], j) == C \
+                            and p.operands[1].size == 4:
+                        ld = j
+                    break
+            if ld is None:
+                return set()
+            ok = False
+            for j in range(k + 1, len(ins)):
+                i = ins[j]
+                if where.get(j) != where.get(k):
+                    break
+                m, ops = i.mnemonic, i.operands
+                if m == "add" and is_reg(ops[0], "esp") and ops[1].type == X.X86_OP_IMM:
+                    continue
+                if m == "pop" and is_reg(ops[0]) and i.reg_name(ops[0].reg) in ("ebx", "esi", "edi", "ebp"):
+                    continue
+                if m in ("call", "jmp") and self.target(i) is not None:
+                    try:
+                        head = bytes(self.image.read(self.target(i), 6))
+                    except Exception:
+                        head = b""
+                    ok = head == b"\x3b\x0d" + A.to_bytes(4, "little")
+                break
+            if not ok:
+                return set()
+            epi.add(k)
+            loads.add(ld)
+        if not epi:
+            return set()
+        for k, i in enumerate(ins):
+            if k == store or k in loads:
+                continue
+            if i.mnemonic.startswith("pop") or i.mnemonic == "leave":
+                # a pop reads [esp], which is no operand (audit, 2026-12-04: `add esp, 4 ; pop edx`
+                # read the cookie cell and `xor edx, [A]` made the frame address of it)
+                if i.mnemonic != "pop" or depth[k] is None or -depth[k] < C + 4 and -depth[k] + 4 > C:
+                    return set()
+            for op in i.operands:
+                c = frame(op, k)
+                if op.type == X.X86_OP_MEM and op.mem.base == esp and not op.mem.index and depth[k] is None:
+                    return set()
+                if c is not None and c < C + 4 and c + max(op.size, 1) > C:
+                    return set()
+        return epi | {pro}
 
     def depths(self):
         """Bytes pushed below the entry esp before each instruction (None when unknown)."""
@@ -1464,6 +1749,12 @@ def unfold(o, s):
         v.kind, v.succ, v.cond, v.jtab = list(kinds), [list(x) for x in succs], conds[side], dict(jtabs)
         v.inverted = list(inv)
         v.pairs = list(pairs)
+        # pre_args is a set of the FUNCTION's block numbers; a view's block is a state. A state
+        # runs before any pointer to the arguments exists only when every block of its chain
+        # does. (2026-12-04 audit: the copied set was read with state numbers, and a chain of a
+        # pre block followed by the block taking the argument's address counted as pre, so an
+        # argument read moved across a call that received &argument was PROVEN; selftest-cookie 4.)
+        v.pre_args = {n for n, c in enumerate(v.chains) if all(b in f.pre_args for b in c)}
         seen, order = set(), []
         stack = [(0, iter(v.succ[0]))]
         seen.add(0)
@@ -1665,9 +1956,15 @@ class Exec:
                     raise Unsupported("frame access below esp, or esp unknown")
 
     def version(self, a, w):
-        if arg_cell(a):
+        if arg_cell(a) or (self.B in getattr(self.f, "pre_args", ()) and not self.aligned
+                           and not self.f.align and arg_cell(a, pre=True)):
             parts = [mk("ver0", (self.B,))]
-            src = self.allstores
+            # Only a store through the frame can be to this cell: no pointer to the incoming
+            # arguments exists here (the premise of arg_cell and of pre_args), so a store through
+            # any other address (`[esi+0x10]`, a global) is to something else (ARG_STORES,
+            # 2026-12-04: FileLoadSingleEffectType reads `version` before or after
+            # `effect->listid = list`).
+            src = [x for x in self.allstores if has_fb(decomp(x[1])[0])] if ARG_STORES[0] else self.allstores
         else:
             parts = [self.barrier]
             src = self.stores
@@ -2368,11 +2665,11 @@ def zext(v, w):
     return mk("zx", (w,), (v,))
 
 
-def arg_cell(a, escape=None):
+def arg_cell(a, escape=None, pre=False):
     """An incoming-argument cell ([esp+4..] at entry) of a function whose frame addresses never
     escape: nothing but this function's own code can reach it, not even a callee. (Assumption:
     the caller did not leak the address of its outgoing arguments; documented in the report.)"""
-    if ESCAPE_ARGS[0]:
+    if ESCAPE_ARGS[0] and not pre:
         return False
     t, c = decomp(a)
     return set(t) == {ESP0} and 4 <= sx(c, 32) < 0x10000
@@ -2573,6 +2870,16 @@ class Prover:
             return ("x", a, b)
         orders = [(ka, kb)]
         if (oa in COMM or (oa == "fl" and pa[0] in FL_COMM)) and len(ka) == 2:
+            # One operand already equal crosswise: the difference is in the other pair. (Operands
+            # are sorted by node id, and a constant of ours renamed to the original's can sort to
+            # the other side: `antinode_reverse_time + antinode_time` in
+            # AISysCheckAntinode_Rectangle paired the known constant with the unknown one and
+            # nothing could be learned. Only which pair is proposed to learn() changes; the frozen
+            # second pass still requires equality. 2026-12-04, COMM_CROSS.)
+            if COMM_CROSS[0] and ka[0] != kb[0] and ka[1] != kb[1]:
+                d = self.diff(ka[0], kb[1]) if ka[1] == kb[0] else self.diff(ka[1], kb[0]) if ka[0] == kb[1] else None
+                if d is not None and d[0] != "x":
+                    return d
             orders.append((ka, (kb[1], kb[0])))
         first = None
         for xs, ys in orders:
@@ -3250,6 +3557,15 @@ class Ctx:
         folded = om.folded_functions(self.orig_img, self.ours_img)
         self.callees = om.FoldedCallees(self.orig_img, self.ours_img, gvars, ext, folded, entries)
         self.sizes = {int(r["address"], 16): int(r["size"]) for r in csv.DictReader(open(om.FUNCS))}
+        # Functions Ghidra missed (callbacks reached only through tables) that we've annotated:
+        # the bytes up to the next known function start, less trailing int3/nop padding, which
+        # is the size tools/progress.py counts them with. Without it they were all "no size for
+        # one side" (2026-12-04). The size only bounds the decoding of the reachable code.
+        starts = sorted(set(self.sizes) | {int(k, 16) for k in self.report})
+        for i, a in enumerate(starts):
+            if MISSED_SIZES[0] and a not in self.sizes and a < LIBRARY_START and i + 1 < len(starts):
+                code = self.orig_img.read(a, min(starts[i + 1], LIBRARY_START) - a)
+                self.sizes[a] = len(code.rstrip(b"\xcc\x90")) or len(code)
         self.map = our_sizes()
         self.pairing = {}  # addr -> the two functions (or views) of its last successful proof
         SIZE_OF[id(self.orig_img)] = lambda va: self.sizes.get(va)
@@ -4183,6 +4499,274 @@ def selftest_new(ctx, count, seed):
         print(f"  UNOBSERVED {reg} at {n} call(s) of {callee:#x} {ctx.report.get(f'{callee:#x}', {}).get('name', '?')}")
 
 
+def cookie_points(f):
+    """(prologue xor, its register, the store into the cookie cell, the cell's offset from the
+    entry esp, one epilogue xor) of a function whose /GS idiom Func.cookie_xors accepts."""
+    depth = f.depths()
+    ck = sorted(f.cookie_xors(depth))
+    if not ck:
+        return None
+    X = f.cs.x86
+    pro = ck[0]
+    r = f.insns[pro].reg_name(f.insns[pro].operands[0].reg)
+    for s in range(pro + 1, len(f.insns)):
+        i = f.insns[s]
+        if i.mnemonic == "mov" and i.operands[0].type == X.X86_OP_MEM and i.operands[1].type == X.X86_OP_REG \
+                and i.reg_name(i.operands[1].reg) == r:
+            return pro, r, s, i.operands[0].mem.disp - depth[s], ck[1], depth
+    return None
+
+
+def cookie_mutants(f):
+    """[(name, [(index, bytes)])]: instructions inserted into f that each break one clause of
+    Func.cookie_xors (the cookie value read again, a second xor with esp, the cookie cell read
+    or its address taken, ecx copied on the way to the check)."""
+    pro, r, s, C, epi, depth = cookie_points(f)
+    disp = ((C + depth[s + 1]) & M).to_bytes(4, "little")
+    return [
+        ("the cookie value copied after its store", [(s + 1, {"eax": b"\x8B\xD0", "ecx": b"\x8B\xD1", "edx": b"\x8B\xC2"}[r])]),
+        ("a second `xor edx, esp`", [(s + 1, b"\x33\xD4")]),
+        ("the cookie cell read (`mov edx, [C]`)", [(s + 1, b"\x8B\x94\x24" + disp)]),
+        ("the cookie cell's address taken (`lea edx, [C]`)", [(s + 1, b"\x8D\x94\x24" + disp)]),
+        ("ecx copied before the check (`mov edx, ecx`)", [(epi + 1, b"\x8B\xD1")]),
+    ]
+
+
+def cookie_mutants_audit(f):
+    """More of the same, from the 2026-12-04 audit, for the recogniser only (they clobber
+    registers or call, so a whole proof says nothing about them): each left `esp ^ cookie`
+    readable and was accepted.
+      * a partial write of r, then r copied (`mov al, 0` counted as the write that kills eax);
+      * a call that keeps r, then r copied (the search for r's death stopped at any call whose
+        callee does not read r; a callee that never touches r hands the value back);
+      * the cookie cell popped (`add esp, n ; pop edx ; sub esp, n + 4`: [esp] is no operand)."""
+    pro, r, s, C, epi, depth = cookie_points(f)
+    copy_ = {"eax": b"\x8B\xD0", "ecx": b"\x8B\xD1", "edx": b"\x8B\xC2"}[r]
+    low = {"eax": b"\xB0\x00", "ecx": b"\xB1\x00", "edx": b"\xB2\x00"}[r]
+    n = C + depth[s + 1]
+    return [
+        ("r's low byte written, then r copied", [(s + 1, low + copy_)]),
+        ("a call through a pointer, then r copied", [(s + 1, b"\xFF\x15" + (0x639088).to_bytes(4, "little") + copy_)]),
+        ("the cookie cell popped", [(s + 1, b"\x81\xC4" + n.to_bytes(4, "little") + b"\x5A"
+                                      + b"\x81\xEC" + (n + 4).to_bytes(4, "little"))]),
+    ]
+
+
+def selftest_pre_chain(ctx, stats, odd, keep):
+    """Synthetic functions for pre_args on the product graph (2026-12-04 audit). Two blocks
+    that run before any pointer to the arguments exists both lead, by `jmp` and by
+    fall-through, into the block that takes &argument and passes it to a callee:
+        cmp [G],0 ; jne B ; mov [G+4],1 ; jmp L ; B: mov [G+4],2 ;
+        L: push esi ; lea eax,[esp+8] ; (x) ; push eax ; call F ; add esp,4 ; (y) ; mov [G+8],esi ; pop esi ; ret
+    with `mov esi,[esp+8]` at (x) in the original and at (y) in ours: F may have written the
+    argument, so the two differ and must be UNPROVEN. The index pairing says so (L is a block
+    of its own, after the lea); the product graph chains L behind each of the two blocks, and
+    a state counted as "before any pointer" when its FIRST block was (PROVEN before the fix).
+    Controls: the same code on both sides, and the read moved across a call in the entry
+    block of a function that takes &argument only in a later block (PROVEN: the rule's use).
+    Also kept, as a record of what is ASSUMED (object bounds): a pointer to a LOCAL, saved in
+    a global, and a store 12 bytes above it, which is the argument cell, in a later block:
+        push esi ; push ecx ; lea eax,[esp] ; mov [G+4],eax ; pop ecx ; cmp [G],0 ; je L ; nop ;
+        L: (x) ; mov ecx,[G+4] ; mov dword [ecx+12],0 ; (y) ; mov [G+8],esi ; pop esi ; ret
+    The two differ and are PROVEN (ARG_STORES; with a call in place of the store they were
+    before it too): the line is printed as ASSUMED, and a change that refuses it is welcome."""
+    pair = next(((int(k, 16), int(e["recomp"], 16)) for k, e in sorted(ctx.report.items())
+                 if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub")
+                 and 96 <= ctx.sizes.get(int(k, 16), 0) and 96 <= (ctx.our_size(int(e["recomp"], 16)) or 0)), None)
+    callee = next(((int(k, 16), int(e["recomp"], 16)) for k, e in sorted(ctx.report.items())
+                   if e.get("name") == "NuStrLen" and e.get("recomp")), None)
+    if pair is None or callee is None:
+        odd.append(("pre_args chain", "no place or callee for the synthetic functions"))
+        return
+    G = 0x639088
+    g = lambda n: (G + n).to_bytes(4, "little")
+    ld = b"\x8B\x74\x24\x08"
+
+    def late(x, y, va, f):  # L: ... ret, laid out at va
+        head = b"\x56\x8D\x44\x24\x08" + x + b"\x50"
+        rel = (f - (va + len(head) + 5)) & M
+        return head + b"\xE8" + rel.to_bytes(4, "little") + b"\x83\xC4\x04" + y + b"\x89\x35" + g(8) + b"\x5E\xC3"
+
+    def chained(x, y, va, f):
+        head = (b"\x83\x3D" + g(0) + b"\x00" + b"\x75\x0C" + b"\xC7\x05" + g(4) + b"\x01\x00\x00\x00" + b"\xEB\x0A"
+                + b"\xC7\x05" + g(4) + b"\x02\x00\x00\x00")
+        return head + late(x, y, va + len(head), f)
+
+    def entry(x, y, va, f):  # the read moved across a call in the entry block; &argument taken behind a branch
+        head = b"\x56" + x + b"\x6A\x01"
+        rel = (f - (va + len(head) + 5)) & M
+        head += b"\xE8" + rel.to_bytes(4, "little") + b"\x83\xC4\x04" + y + b"\x83\x3D" + g(0) + b"\x00" + b"\x74\x0D"
+        rel = (f - (va + len(head) + 5 + 5)) & M
+        return (head + b"\x8D\x44\x24\x08\x50" + b"\xE8" + rel.to_bytes(4, "little") + b"\x83\xC4\x04"
+                + b"\x89\x35" + g(8) + b"\x5E\xC3")
+
+    def oob(x, y, va, f):
+        return (b"\x56\x51\x8D\x04\x24\xA3" + g(4) + b"\x59\x83\x3D" + g(0) + b"\x00\x74\x01\x90" + x
+                + b"\x8B\x0D" + g(4) + b"\xC7\x41\x0C\x00\x00\x00\x00" + y + b"\x89\x35" + g(8) + b"\x5E\xC3")
+
+    def prove(build, o_xy, s_xy):
+        fs = []
+        for img, va, f, (x, y), label in ((ctx.orig_img, pair[0], callee[0], o_xy, "orig"), (ctx.ours_img, pair[1], callee[1], s_xy, "ours")):
+            code = build(x, y, va, f)
+            new = Spliced(img, va, code + b"\xCC" * 4)
+            keep.append(new)
+            SIZE_OF[id(new)] = SIZE_OF[id(img)]
+            fs.append(Func(new, va, len(code), label, jtab=True))
+        try:
+            prove_pair(ctx, fs[0], fs[1], pair[0], pair[1])
+            return True
+        except (Unproven, RecursionError):
+            return False
+
+    for name, build, o_xy, s_xy, want in (
+            ("chained: the same code (control)", chained, (ld, b""), (ld, b""), True),
+            ("chained: argument read moved across the call that got &argument", chained, (ld, b""), (b"", ld), False),
+            ("entry block: argument read moved across a call, &argument taken later (control)", entry, (ld, b""), (b"", ld), True),
+            ("ASSUMED object bounds: read moved across a store 12 bytes above a local's address", oob, (ld, b""), (b"", ld), None)):
+        ok = prove(build, o_xy, s_xy)
+        stats[("4 pre chain", name, "PROVEN" if ok else "UNPROVEN")] += 1
+        if want is not None and ok != want:
+            odd.append(("pre_args chain", name, "PROVEN" if ok else "UNPROVEN"))
+
+
+def selftest_cookie(ctx, count, seed):
+    """The three rules of 2026-12-04 about incoming-argument cells (Func.cookie_xors, pre_args,
+    ARG_STORES). Every unexpected result is printed (CHECK).
+    1. The recogniser, on `count` exact functions with a /GS cookie: the re-linked code must be
+       accepted (control) and each of cookie_mutants refused (cookie_xors empty).
+    2. Whole proofs, on every non-exact function with a cookie that is PROVEN (up to `count`):
+       each mutant inserted on BOTH sides (so the two stay equivalent) must give the verdict of
+       --no-cookie, because the idiom is no longer the recognised one; and `lea edx, [esp+4]`
+       inserted at the entry of both sides must give the verdict of --no-pre-args.
+    3. Synthetic reads of [esp+4] at the entry of `count` exact, proven functions:
+       control      both sides `mov eax,[esp+4] ; mov byte [edx+0x10],0 ; mov [G],eax`: PROVEN;
+       moved        ours stores first, then loads: PROVEN exactly when no pointer to the
+                    arguments exists in the entry block on either side (no escape, or pre_args),
+                    and UNPROVEN under --no-arg-stores;
+       lea first    `lea edx,[esp+4]` before, the store through [edx]: the store IS to the
+                    argument, the two differ: UNPROVEN;
+       frame store  the store is `mov byte [esp+4],0`: they differ: UNPROVEN.
+    4. selftest_pre_chain: pre_args on the product graph, on synthetic functions."""
+    import random
+    rng = random.Random(seed)
+    stats, odd, keep = collections.Counter(), [], []
+
+    def ours(addr):
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        return ra, Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+
+    exact, partial = [], []
+    for k, e in ctx.report.items():
+        if e.get("recomp") and not e.get("stub") and 60 <= ctx.sizes.get(int(k, 16), 0) <= 6000:
+            (exact if e.get("matching") == 1.0 else partial).append(int(k, 16))
+    rng.shuffle(exact)
+    # 1
+    done = 0
+    for addr in exact:
+        if done >= count:
+            break
+        try:
+            ra, f = ours(addr)
+            if f.jt or cookie_points(f) is None:
+                continue
+            g = Func(Spliced(ctx.ours_img, ra, relink(list(f.insns), ra)), ra, len(relink(list(f.insns), ra)), "ours", jtab=True)
+            if cookie_points(g) is None:
+                continue
+        except Unproven:
+            continue
+        done += 1
+        for name, ins in cookie_mutants(f) + cookie_mutants_audit(f):
+            items = []
+            for k, it in enumerate(f.insns):
+                items += [raw for at, raw in ins if at == k] + [it]
+            code = relink(items, ra)
+            img = Spliced(ctx.ours_img, ra, code)
+            keep.append(img)
+            SIZE_OF[id(img)] = ctx.our_size
+            try:
+                m = Func(img, ra, len(code), "ours", jtab=True)
+                ok = bool(m.cookie_xors(m.depths()))
+            except Unproven:
+                ok = False
+            stats[("1 recogniser", name, "accepted" if ok else "refused")] += 1
+            if ok:
+                odd.append(("recogniser", name, f"{addr:#x}"))
+    print(f"{done} exact functions with a /GS cookie: recogniser mutants")
+    # 2
+    done = 0
+    for addr in sorted(partial):
+        if done >= count:
+            break
+        try:
+            ra, f = ours(addr)
+            o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], ctx.our_size(ra)) + 0x20, "orig", jtab=True)
+            if f.jt or o.jt or f.align or cookie_points(f) is None or cookie_points(o) is None:
+                continue
+        except Unproven:
+            continue
+        if not splice_check(ctx, keep, addr, [], []):
+            continue
+        done += 1
+        COOKIE[0] = False
+        base = splice_check(ctx, keep, addr, [], [])
+        COOKIE[0] = True
+        for (name, io), (_, is_) in zip(cookie_mutants(o), cookie_mutants(f)):
+            ok = splice_check(ctx, keep, addr, io, is_)
+            stats[("2 proof", name + (" [proven without the rule]" if base else ""), "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok != base:
+                odd.append(("proof", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+        PRE_ARGS[0] = False
+        base = splice_check(ctx, keep, addr, [], [])
+        PRE_ARGS[0] = True
+        lea = [(0, b"\x8D\x54\x24\x04")]
+        ok = splice_check(ctx, keep, addr, lea, lea)
+        name = "`lea edx, [esp+4]` at the entry of both sides"
+        stats[("2 proof", name + (" [proven without pre_args]" if base else ""), "PROVEN" if ok else "UNPROVEN")] += 1
+        if ok != base:
+            odd.append(("proof", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+    print(f"{done} non-exact proven functions with a /GS cookie: proof mutants")
+    # 3
+    G = b"\xA3" + (0x639088).to_bytes(4, "little")
+    ld, st, stf = b"\x8B\x44\x24\x04", b"\xC6\x42\x10\x00", b"\xC6\x44\x24\x04\x00"
+    lea, stp = b"\x8D\x54\x24\x04", b"\xC6\x02\x00"
+    cases = [("control", [ld, st, G], [ld, st, G]), ("moved", [ld, st, G], [st, ld, G]),
+             ("lea first", [lea, ld, stp, G], [lea, stp, ld, G]), ("frame store", [ld, stf, G], [stf, ld, G])]
+    done = 0
+    for addr in exact:
+        if done >= count:
+            break
+        try:
+            ra, f = ours(addr)
+            o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], ctx.our_size(ra)) + 0x20, "orig", jtab=True)
+        except Unproven:
+            continue
+        if f.jt or f.align or ctx.sizes[addr] > 1500 or not check_index(ctx, addr)[0] or not splice_index(ctx, keep, addr):
+            continue
+        done += 1
+        free = all(not x.escape_args or 0 in x.pre_args for x in (o, f))
+        for name, co, cs_ in cases:
+            ok = splice_check(ctx, keep, addr, [(0, x) for x in co], [(0, x) for x in cs_])
+            want = {"control": True, "moved": free}.get(name, False)
+            tag = name + (" (no pointer to the arguments in the entry block)" if name == "moved" and free else
+                          " (a pointer to the arguments may exist)" if name == "moved" else "")
+            stats[("3 entry", tag, "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok != want:
+                odd.append(("entry", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+            if name == "moved" and free:
+                ARG_STORES[0] = False
+                ok = splice_check(ctx, keep, addr, [(0, x) for x in co], [(0, x) for x in cs_])
+                ARG_STORES[0] = True
+                stats[("3 entry", "moved, under --no-arg-stores", "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok:
+                    odd.append(("entry", "moved, --no-arg-stores", f"{addr:#x}", "PROVEN"))
+    print(f"{done} exact functions with synthetic argument reads at the entry")
+    selftest_pre_chain(ctx, stats, odd, keep)
+    for k in sorted(stats):
+        print(f"  {k[0]:12s} {k[1]:75s} {k[2]:9s} {stats[k]}")
+    for x in odd:
+        print("  CHECK", x)
+
+
 def selftest_args(ctx, count, exact, stats, odd, keep):
     """Call-argument mutants on OUR side of exact, proven functions (up to 3 direct calls each):
       * `push eax` right before the call, `add esp, 4` after it: every stack argument moves
@@ -4346,10 +4930,28 @@ def main():
                     help="audit comparisons: never shrink a call's argument window below 64 bytes")
     ap.add_argument("--no-bisim", action="store_true", help="index pairing only (the proof before the product graph)")
     ap.add_argument("--bisim-only", action="store_true", help="the product-graph proof only (tests)")
+    ap.add_argument("--no-cookie", action="store_true",
+                    help="audit comparisons: the /GS cookie's `xor r, esp` is an escape of the frame address")
+    ap.add_argument("--no-pre-args", action="store_true",
+                    help="audit comparisons: an lea of an incoming argument anywhere makes every block's argument cells reachable")
+    ap.add_argument("--no-arg-stores", action="store_true",
+                    help="audit comparisons: a store through a pointer may alias an argument cell no pointer reaches")
+    ap.add_argument("--no-comm-cross", action="store_true",
+                    help="audit comparisons: no crosswise pairing of a commutative node's operands when learning a constant pair")
+    ap.add_argument("--no-missed-sizes", action="store_true",
+                    help="audit comparisons: no size for the functions Ghidra missed (they are 'no size for one side', "
+                         "and as callees unanalysed)")
+    ap.add_argument("--selftest-cookie", type=int, default=0,
+                    help="mutants for the /GS cookie idiom (Func.cookie_xors) on N exact functions with a cookie")
     ap.add_argument("--per", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
     ARGWIN[0] = not a.old_arg_windows
+    COOKIE[0] = not a.no_cookie
+    PRE_ARGS[0] = not a.no_pre_args
+    ARG_STORES[0] = not a.no_arg_stores
+    COMM_CROSS[0] = not a.no_comm_cross
+    MISSED_SIZES[0] = not a.no_missed_sizes
     BISIM[0] = False if a.no_bisim else "only" if a.bisim_only else True
     ctx = Ctx()
     if a.selftest:
@@ -4363,6 +4965,9 @@ def main():
         return
     if a.selftest_new:
         selftest_new(ctx, a.selftest_new, a.seed)
+        return
+    if a.selftest_cookie:
+        selftest_cookie(ctx, a.selftest_cookie, a.seed)
         return
     if a.selftest_bisim:
         selftest_bisim(ctx, a.selftest_bisim, a.per, a.seed)
