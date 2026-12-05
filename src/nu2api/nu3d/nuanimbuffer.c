@@ -397,7 +397,7 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
     jointdata = hgobj->joints;
     NumJoints = hgobj->num_joints;
     ajoint = anim_buff->joints;
-    if (animdata->NumNodes < NumJoints) {
+    if (animdata->NumNodes < hgobj->num_joints) {
         NumJoints = animdata->NumNodes;
     }
     pCurveSetFlags = (unsigned char *)anim_buff->CurveSetFlags;
@@ -419,7 +419,7 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
         } else if (curvesetflags & 0x20) {
             NuMtxCopy(WT, &jointdata->orient);
         } else {
-            *WT = numtx_identity;
+            NuMtxCopy(WT, &numtx_identity);
         }
         scale = &scale_array[i];
         if (curvesetflags & 8) {
@@ -478,7 +478,7 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
         }
     }
     for (; i < hgobj->num_joints; i++, WT++) {
-        *WT = numtx_identity;
+        NuMtxCopy(WT, &numtx_identity);
     }
     AnimBuffEvalCB = NULL;
     AnimBuffEvalData = NULL;

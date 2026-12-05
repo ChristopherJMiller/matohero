@@ -290,13 +290,13 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
     pitch = (int)((float)g_soundInfo[id].pitch * 3763.0f / 44100.0f);
     pan = g_soundInfo[id].pan;
     loop = g_soundInfo[id].loop;
+    buzzTimer = g_soundInfo[id].buzzTimer;
     rumbleStr = g_soundInfo[id].rumbleStrength;
     rumbleSustain = g_soundInfo[id].rumbleSustain;
     rumbleRelease = g_soundInfo[id].rumbleRelease;
-    buzzTimer = g_soundInfo[id].buzzTimer;
-    oldfar = nusound_fade_end;
-    oldnear = nusound_fade_start;
     if (g_soundInfo[id].fallOff_near != 0.0f || g_soundInfo[id].fallOff_far != 0.0f) {
+        oldnear = nusound_fade_start;
+        oldfar = nusound_fade_end;
         nusound_fade_start = g_soundInfo[id].fallOff_near * oldnear / 2.0f;
         nusound_fade_end = g_soundInfo[id].fallOff_far * oldfar / 15.0f;
     }
@@ -317,13 +317,13 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
     if (pitch_override != 1.0f) {
         pitch = (int)((float)g_soundInfo[id].pitch * pitch_override * 3763.0f / 44100.0f);
     }
-    if (1.0f == volume_override) {
-        vol = g_soundInfo[id].volume;
-    } else {
+    if (1.0f != volume_override) {
         if (volume_override > 1.0f) {
             volume_override = 1.0f;
         }
         vol = (int)((float)g_soundInfo[id].volume * volume_override);
+    } else {
+        vol = g_soundInfo[id].volume;
     }
     vol = (int)((float)vol * MASTERVOLUME);
     if (g_soundInfo[id].pitch_rnd != 0.0f) {
@@ -360,14 +360,16 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
             } else {
                 rvol = (int)((pan + 1.0f) * (float)vol);
             }
-            if (loop) {
+            if (!loop) {
+                if (pri != 0) {
+                    NuSoundPlayPri(sfx, lvol, rvol, pitch, buzzTimer, rumbleStr, rumbleSustain, rumbleRelease, pri);
+                } else {
+                    NuSoundPlay(sfx, lvol, rvol, pitch, buzzTimer, rumbleStr, rumbleSustain, rumbleRelease);
+                }
+            } else {
                 pos = *NUMTX_GET_ROW_VEC(&global_camera.mtx, 3);
                 NuVecAdd(&pos, &pos, NUMTX_GET_ROW_VEC(&global_camera.mtx, 2));
                 NuSoundPlay3dLoopSfx(&pos, sfx, lvol, rvol, pitch, buzzTimer, rumbleStr, rumbleSustain, rumbleRelease);
-            } else if (pri != 0) {
-                NuSoundPlayPri(sfx, lvol, rvol, pitch, buzzTimer, rumbleStr, rumbleSustain, rumbleRelease, pri);
-            } else {
-                NuSoundPlay(sfx, lvol, rvol, pitch, buzzTimer, rumbleStr, rumbleSustain, rumbleRelease);
             }
         }
     }
