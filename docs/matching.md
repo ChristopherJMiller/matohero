@@ -4035,6 +4035,60 @@ exact; `tools/permute.py` automates some of them.
     - `build/scratch/WeaponManager.ProcessBullets.negz.cpp` has the original's frame. Its slot
       order is still wrong, as described in `build/scratch/notes.ProcessBullets.md`.
 
+- **Round 3 focused studies (2026-12-04 to 12-05).** Generic batches counted 7 of 117; studies of
+  one shape across many functions, and scans with the PS2 or the linker as the oracle, did better.
+  - **Exits returning a constant.** MSVC 7.1 keeps the original's separate early `mov eax,1; ret`
+    (the later exits sharing a partial pop chain) when each condition is its own nested `if`, each
+    block ends in `return 1`, and `if (!init) return 1;` sits in the innermost block; `&&` chains or
+    function-level guards merge every exit into one chain, a single return duplicates the epilogue
+    (`Action_SetPushable`, `SetUndead`, `SetMovementMode` exact). An early `if (n <= 0) return 1;`
+    inside the init block gets its own exit; before it, the exit merges (`SetCreatureState` 98.8%).
+    Out-of-line arms after `ret` did not respond to any condition or arm form.
+  - **Integer forms.** A bool test of a member as `return cond ? 1 : 0;` keeps `mov r,[m]; test
+    r,imm` and the `mov eax,1; ret; xor eax,eax; ret` tail; if/return and a named local fold to
+    `test [m],imm` (`Creature::IsInvulnerable` exact). A sum used twice, named at its first use,
+    gives the original's registers (`KdTerrain::GetQuadsInAABB` exact). A `jne` from `cmp eax,1`
+    onto a shared `test eax,eax` with eax still the count is `(n == 1 ? f() : n) == 0` (a logic fix
+    in `Action_SetAttackStatus`: n == 0 takes the true arm). `x = a; if (x <= b) x = b;` gives `cmp;
+    jg` over a `mov` where `MAX` gives the other polarity. A char-table class bit tested as `movsx;
+    shr; test al,1`, and `test ah,8` on a bitfield through any local, still fold under every form.
+  - **x87 forms.** In a function whose float locals spill, parentheses around one product of a sum
+    move the stack slots as well as the operand order (`VuMtxRotateZ`: `(m20 * sinx) + m->_21 *
+    cosx` exact where `a + b`, `(a) + (b)`, `a + (b)` were not): try the mixed forms. A product of an
+    object with itself by value gives `fld st(0); fmul st(1)`; through a static inline taking two
+    pointers each factor is loaded (`fld [m]; fmul [m+imm]`, `FindBestSplineKVal3d` exact).
+    `((float)i) / x` gives `fld; fdivp` where `(float)i / x` fuses `fdivr [m]`. `(float)D < 0.0f`
+    on a double gives `fcom dword [0.0f]` with no rounding store. Operand order of `+` and `*`
+    matters in some expressions (a written-out dot: 3 of 16 orders exact) and not others: when every
+    variant compiles the same, stop. Run `tools/fgroup.py` on dots written with `VuVec::Dot`: the
+    original's mix term groupings (`OriginInTetrahedron`: six of eight differed, a logic fix).
+  - **Locals and pointers.** A pointer local to a struct (`Init = S->Init`) stops MSVC holding a
+    shared value in a register where the original rereads memory (`TriggerShootable` exact); named
+    pointer locals for member addresses the original keeps as CSE temporaries cost a callee-saved
+    register and reloads (`Action_GoToLocator` +13 spelled out). A global cleared before or after a
+    memset moves the zero register (`CreateCheckpointMenu` exact). An indirect-call target in a
+    local hoists its load (`SplashDamage`). MSVC 7.1 deletes `x = x` and copies through a local, so
+    the original's surviving self-copies (`VuMtxSetRotY`'s w) come from a form it cannot prove is one
+    lvalue; a conditional no-op store `test; mov [m],eax; je; mov [m],eax` is a self-assign in an `if`.
+  - **memset from the PS2.** Where the PS2 calls `memset(p, 0, n)` for a small object the PC source
+    clears field by field, write the memset: MSVC inlines it as zero-register stores through a copied
+    pointer in the PS2's order (`CreatureData::AppDataAlloc`, `charvfxFixup`, `charsfxFixup` from
+    56-71% to exact). Not a lead where the x86 keeps the object in registers (`rtlApplyModifiers`) or
+    the memset is in an inlined helper. Scripts: build/scratch/r3/memscan/.
+  - **Folded callees and library markers.** A static copy the original's linker folded counts its
+    callers once it compiles to the original's code (`VuMtxRotateZ` exact: four Debris callers by
+    offsetmatch). A scan forcing offsetmatch's call pairs equal (build/scratch/r3/fold/) found the rest
+    are CRT callers: LIBRARY/GLOBAL markers in `src/library.h` named as the PDB names our side
+    (reccmp's entity table: usually the map name minus one underscore; undecorated asm routines and
+    statics keep theirs) made `sprintf`, `rand`, `exit`, `fopen` and about 90 more exact. Check an
+    existing marker's bytes: `strrchr` sat on the CRT's `strchr` and hid `LoadLevel`'s path bug. A
+    marker inside another routine's extent splits its entry (`___from_strstr_to_strchr`).
+  - **Workflow.** A `// FUNCTION` marker must stay directly above its function: a helper inserted
+    between them is matched in its place. Cut scanned bodies at FUNCTION/STUB markers only.
+    `tools/msvctest.py` with llvm-objdump checks a shape on a stub, but a stub keeps floats in
+    registers where the real function spills. Check dfequiv before polishing a 95-97% function
+    whose diff is only order: it may already be proven.
+
 - **Last signal pass (hand-g33, 2026-12-03):**
   - An element address the original keeps in a callee-saved register across the first of two
     similar calls was computed before that call. Write the second call's pointer as a local
