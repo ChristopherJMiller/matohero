@@ -2886,42 +2886,45 @@ GAMEACT(SetPath) {
 
 // FUNCTION: BIONICLE 0x441890
 GAMEACT(StaticSniperAttack) {
+    APIOBJECT *opp;
+    float mag;
+    Creature *cr;
     Creature *opponent;
     char *c;
     int i;
-    float &firedelay = processor->action_data5;
-    float &fireRange = processor->action_data4;
     VuVec vCreatureToOpponent;
 
-    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
         if (init) {
-            firedelay = 0.0f;
+            processor->action_data5 = 0.0f;
             processor->action_data1 = 0;
             processor->action_timer = 0.0f;
-            AI_CREATURE(ai)->FireCount = 0;
+            cr->FireCount = 0;
             for (i = 0; i < nparams; i++) {
                 // STRING: BIONICLE 0x5cc014
                 c = NuStrIStr(params[i], "delaytime");
                 if (c != NULL) {
-                    firedelay = AIParamToFloatEx(ai, &ai->processor, c + 10);
+                    processor->action_data5 = AIParamToFloatEx(ai, &ai->processor, c + 10);
                 }
                 // STRING: BIONICLE 0x5cc040
                 c = NuStrIStr(params[i], "firerange");
                 if (c != NULL) {
-                    fireRange = AIParamToFloatEx(ai, &ai->processor, c + 10);
+                    processor->action_data4 = AIParamToFloatEx(ai, &ai->processor, c + 10);
                 }
             }
         }
-        if (ai->opponent != NULL && ai->opponent->ai != NULL && ai->opponent->objptr != NULL) {
-            opponent = (Creature *)ai->opponent->objptr;
+        opp = ai->opponent;
+        if (opp != NULL && opp->ai != NULL && opp->objptr != NULL) {
+            opponent = (Creature *)opp->objptr;
             processor->action_timer -= dt;
-            NuVecSub((NUVEC *)&vCreatureToOpponent, &opponent->ApiPos, &AI_CREATURE(ai)->ApiPos);
-            vCreatureToOpponent.w = 0.0f;
-            if (NuVecMagSqr((NUVEC *)&vCreatureToOpponent) < fireRange * fireRange) {
+            NuVecSub((NUVEC *)&vCreatureToOpponent, &opponent->ApiPos, &cr->ApiPos);
+            vCreatureToOpponent.y = 0.0f;
+            mag = NuVecMagSqr((NUVEC *)&vCreatureToOpponent);
+            if (processor->action_data4 * processor->action_data4 > mag) {
                 ai->facepos = &opponent->ApiPos;
                 if (processor->action_timer <= 0.0f) {
-                    AI_CREATURE(ai)->CPad.attacks = 2;
-                    processor->action_timer = firedelay;
+                    cr->CPad.attacks = 2;
+                    processor->action_timer = processor->action_data5;
                 }
             }
         }
@@ -4412,22 +4415,26 @@ GAMEACT(SpinAround) {
                     // STRING: BIONICLE 0x5cc4a8
                     c = NuStrIStr(params[i], "angle");
                     if (c != NULL) {
-                        processor->action_data4 = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("angle"));
+                        c += NuStrLen("angle") + 1;
+                        processor->action_data4 = AIParamToFloatEx(ai, &ai->processor, c);
                     }
                     else {
                         c = NuStrIStr(params[i], "time");
                         if (c != NULL) {
-                            processor->action_data5 = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("time"));
+                            c += NuStrLen("time") + 1;
+                            processor->action_data5 = AIParamToFloatEx(ai, &ai->processor, c);
                         }
                         else {
                             c = NuStrIStr(params[i], "mintime");
                             if (c != NULL) {
-                                mintime = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("mintime"));
+                                c += NuStrLen("mintime") + 1;
+                                mintime = AIParamToFloatEx(ai, &ai->processor, c);
                             }
                             else {
                                 c = NuStrIStr(params[i], "maxtime");
                                 if (c != NULL) {
-                                    maxtime = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("maxtime"));
+                                    c += NuStrLen("maxtime") + 1;
+                                    maxtime = AIParamToFloatEx(ai, &ai->processor, c);
                                 }
                                 // STRING: BIONICLE 0x5cc490
                                 else if (NuStrIStr(params[i], "faceopponent") != NULL) {
