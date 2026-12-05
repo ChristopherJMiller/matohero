@@ -213,8 +213,12 @@ portable platform layer for Linux.
 - **Smoke coverage needs a new measure.** It counts calls that go through the hooks, so every hot
   caller we hook takes its callees out of the count (1278 to 1251 with `FPSPlayer::Process`,
   `charbaseUpdateInst` and the RayCasts hooked); the 1290 minimum is now unreachable by design.
-  Counting entries of our own functions too (a counter per function in the hooked build, or a
-  trace of both entry points) would measure what the route exercises.
+  The same effect hid the boot step's level marker (`FPSPlayer::ProcessCharInst`, called from
+  the hooked `FPSPlayer::Process`): the step pressed Return in the level until its timeout, 5.5
+  minutes per run (fixed: past the save prompt `FPSPlayer::Process` marks the level). And the
+  retry's run timeout didn't scale with its waits (fixed). Both smoke runs of 2026-12-04 22:11
+  matched all 18 screenshots. Running: a Fable tools worker making `--trace` count calls
+  between our own functions (patching the DLL's internal call sites to the trace stubs).
 - **Batch passes over untried small functions, one file per worker:** gameaiscript.cpp (22):
   `Action_ProcessBoss` exact, three raised; GuiMaker.cpp (11): `FindWindow`,
   `CloseAllWindowsImmediately`, `RegisterPakFile` exact. Left: SetQuery (jump threading),
@@ -223,8 +227,10 @@ portable platform layer for Linux.
   creature.cpp (11): `Creature::UpdateTargVel` exact. Lead: `FPSPlayer::FPSPlayer` and
   `~FPSPlayer` (93.6%, 67.5%) need Creature as a real member at 0x10 in player.h (the original's
   unwind states around the Creature constructor and destructor).
-- Running: batch passes over two mixed sets (gameai.cpp, gamesys.cpp, support.cpp, GuiGame.cpp,
-  pickup.cpp: 23; edui.c, nurndr.c, nufile.c, debris.c, nuspecial.c: 19). Main's smoke to rerun on a quieter machine (the last one was slow,
+  edui.c, nurndr.c, nufile.c, debris.c, nuspecial.c (19): `NuFileEndBlkRead` exact; the rest
+  allocation, a hoisted constant, register-passed static callees, ICF `NuMtxCopy`.
+- Running: a batch pass over gameai.cpp, gamesys.cpp, support.cpp, GuiGame.cpp, pickup.cpp
+  (23). Main's smoke to rerun on a quieter machine (the last one was slow,
   load 15, and timed out once; run 1 matched all 18 screenshots).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
