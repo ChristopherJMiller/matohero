@@ -462,12 +462,16 @@ portable platform layer for Linux.
   One worker gain was cut back: `ApplyContactImpulse`'s flat sum grouped `a.z` otherwise (fgroup), now the
   original's grouping at 89.6% instead of 90.1%. The task template (build/scratch/briefs/task-structural.md)
   now requires fgroup before committing a float change. Smoke PASS (629 s, coverage 2777;
-  `CollideTerrSegmentCache` 11728 calls).
+  `CollideTerrSegmentCache` 11728 calls). Second set's smoke PASS (674 s, coverage 2778):
+  `GenDebIndexSpheroid` and `ApplyContactImpulse` counted (reccmp effective), 6112 to 6114 functions, 64.90% of
+  bytes. `ApplyContactImpulse` is effective only in the original's grouping, which the worker's 90.1% form lacked.
+- Second looks at six larger studied functions (notes.struct8.md): `PlaySfxByIdEx` 59.7% to 70.6%,
+  `NuAnimBuffEvaluate_3` 51.4% to 55.2%; the other four are register choice (`charbaseInit` in the original's
+  case order scores 40.7%, diff saved). Second looks yield less than first passes.
 - The unstudied pool is nearly used up: 21 functions of 150 B or more in the 15-97% band; 498 studied functions
   (432 KB) remain in the 40-93% band.
 - Running: a permuter batch over the 452 uncounted 60-93% functions, largest first (r3-perm, adaptive
-  budget; apply gains with tools/permapply.py); structural passes on the last unstudied functions (r3-struct7)
-  and second looks at six larger functions with no round 3 notes (r3-struct8).
+  budget; apply gains with tools/permapply.py); structural passes on the last unstudied functions (r3-struct7).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
