@@ -152,9 +152,9 @@ int CreatureManager::RemoveDependancies(int DepType, int Id) {
  * at the middle of the node), the way the original's inlined subtraction returns it. */
 static __forceinline VuVec SubRaised(const VuVec &a, const VuVec &b) {
     VuVec r;
-    float ty = a.y + 0.5f;
+    r.y = a.y + 0.5f;
     r.x = a.x - b.x;
-    r.y = ty - b.y;
+    r.y = r.y - b.y;
     r.z = a.z - b.z;
     return r;
 }

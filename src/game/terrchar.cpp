@@ -214,11 +214,12 @@ void TerrainCharacter::SetRadius(float _Radius, float _ScaleY, float _Radius2D) 
     fo->x = negr * Upwards.x;
     fo->y = negr * Upwards.y;
     fo->z = negr * Upwards.z;
+    RigidBody *body = Body;
     fo->y = ScaleY * fo->y;
-    if (Body == NULL) {
+    if (body == NULL) {
         return;
     }
-    EllipseGeom *G = (EllipseGeom *)Body->Geometry;
+    EllipseGeom *G = (EllipseGeom *)body->Geometry;
     G->Radius = Radius;
     G->SqrRadius = Radius * Radius;
     G->YScale = ScaleY;
