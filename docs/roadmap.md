@@ -333,12 +333,22 @@ portable platform layer for Linux.
   (`build/scratch/r3/crc16-move.patch`). Smoke PASS (724 s, coverage 2771): `ProcessBegin` called
   15,384 times, `ProcessShootable` 7,867, `KeyGenerate3` 1,335.
 - `Action_GoToLocator` 62.9% to 84.9% (member addresses spelled out where the original keeps
-  them only as temporaries; `if (n != 0) for`; the wait time as an if/else). Smoke next.
+  them only as temporaries; `if (n != 0) for`; the wait time as an if/else).
+- The 95% game batch: `AddDynamicSplineCreature` and `CreateCheckpointMenu` exact (a cross product
+  through a temporary; a global cleared before the memset), `SplashDamage` 99.4%, `xEndCreature`
+  99.2%; nine unchanged. Smoke PASS with these and `Action_GoToLocator` hooked (631 s, coverage
+  2769): `xEndCreature` called 64 times; the other four are off the smoke route.
+- The engine 95% batch: none of 11 moved (scheduling, register choice, slots; notes.batch95b.md).
+- Retry b: `RayCastCapsule` exact (`(float)Disc < 0.0f` gives the original's `fcom dword`).
+- Retry a: `Action_SetAttackStatus` exact with a logic fix (the original's `jne` from `cmp nparams,1`
+  lands on a shared `test eax,eax`, so no parameters means attacking on; ours had it off),
+  `TriggerShootable` exact. Staging at 6085/6819 (89.24%), 63.97% of bytes. Smoke next.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
-- Running: the two 95% batches; two retry batches of 35 functions at 97-99.9% that stalled
-  before this round (each reads what stopped it and tries only the round's new forms).
+- Running: an 80-95% batch with no hand pass yet (18), and three batches of uncounted 90-99%
+  functions (20, 19, 20), file-disjoint. The candidate filter had used a stale counted list
+  (build/scratch/counted-new.txt, 4 December); the main cycle now rewrites it each run.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
