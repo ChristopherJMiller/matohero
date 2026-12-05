@@ -274,46 +274,35 @@ bool BoxGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 // FUNCTION: BIONICLE 0x59fe50
 void BoxGeom::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
     VuVec Ea;
-    int Face = 0;
     float Sign = 1.0f;
     float MaxCosAngle = -3.4028235e38f;
-    VuVec *Axis = (VuVec *)Transform;
     float *E = &Extents.x;
     Feature.ReverseWinding = false;
+    int Face = 0;
     for (int i = 0; i < 3; i++) {
-        float Cos = Axis[i].x * Normal.x + Normal.y * Axis[i].y + Axis[i].z * Normal.z;
+        float Cos = ((VuVec *)Transform)[i].Dot(Normal);
         float FabsCos = AbsF(Cos);
         if (FabsCos > MaxCosAngle) {
             Face = i;
             Sign = Cos < 0.0f ? -1.0f : 1.0f;
-            VuVec Norm = Axis[i] * Sign;
+            MaxCosAngle = FabsCos;
+            VuVec Norm = ((VuVec *)Transform)[i] * Sign;
             Feature.Normal = Norm;
             Feature.ReverseWinding = Sign < 0.0f;
-            MaxCosAngle = FabsCos;
         }
     }
     int a = (Face + 1) % 3;
-    VuVec FaceNormal;
-    FaceNormal = Axis[Face] * Sign;
     int b = (Face + 2) % 3;
-    Ea = Axis[a] * E[a];
-    VuVec Eb = Axis[b] * E[b];
+    VuVec FaceNormal;
+    FaceNormal = ((VuVec *)Transform)[Face] * Sign;
+    Ea = ((VuVec *)Transform)[a] * E[a];
+    VuVec Eb;
+    Eb = ((VuVec *)Transform)[b] * E[b];
     FaceNormal = FaceNormal * E[Face];
-    float Eax = Ea.x, Eay = Ea.y, Eaz = Ea.z;
-    float Ebx = Eb.x, Eby = Eb.y, Ebz = Eb.z;
-    float Fx = FaceNormal.x, Fy = FaceNormal.y, Fz = FaceNormal.z;
     Feature.Radius = 0.0f;
     Feature.NumPoints = 4;
-    Feature.Points[0].x = Ebx + Eax + Fx + Transform->m[3][0];
-    Feature.Points[0].y = Eby + Eay + Fy + Transform->m[3][1];
-    Feature.Points[0].z = Ebz + Eaz + Fz + Transform->m[3][2];
-    Feature.Points[1].x = (Fx + Transform->m[3][0] + Eax) - Ebx;
-    Feature.Points[1].y = (Fy + Transform->m[3][1] + Eay) - Eby;
-    Feature.Points[1].z = (Fz + Transform->m[3][2] + Eaz) - Ebz;
-    Feature.Points[2].x = ((Fx + Transform->m[3][0]) - Eax) - Ebx;
-    Feature.Points[2].y = ((Fy + Transform->m[3][1]) - Eay) - Eby;
-    Feature.Points[2].z = ((Fz + Transform->m[3][2]) - Eaz) - Ebz;
-    Feature.Points[3].x = ((Fx + Transform->m[3][0]) - Eax) + Ebx;
-    Feature.Points[3].y = ((Fy + Transform->m[3][1]) - Eay) + Eby;
-    Feature.Points[3].z = ((Fz + Transform->m[3][2]) - Eaz) + Ebz;
+    Feature.Points[0] = (FaceNormal.AddFwd(*(VuVec *)Transform->m[3]) + Ea) + Eb;
+    Feature.Points[1] = (FaceNormal.AddFwd(*(VuVec *)Transform->m[3]) + Ea) - Eb;
+    Feature.Points[2] = (FaceNormal.AddFwd(*(VuVec *)Transform->m[3]) - Ea) - Eb;
+    Feature.Points[3] = (FaceNormal.AddFwd(*(VuVec *)Transform->m[3]) - Ea) + Eb;
 }
