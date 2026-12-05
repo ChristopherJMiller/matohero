@@ -3527,7 +3527,8 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
     if (Shootable->Init->SpawnMax > 0 && Shootable->Init->SpawnCount > 0) {
         int NumCritters;
 
-        NumCritters = NuRandIntRange(Shootable->Init->SpawnMin, Shootable->Init->SpawnMax);
+        Init = Shootable->Init;
+        NumCritters = NuRandIntRange(Init->SpawnMin, Init->SpawnMax);
         for (; NumCritters > 0; NumCritters--) {
             int id;
             char *name;
@@ -3535,10 +3536,10 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
             name = Init->SpawnCritters[NuRandInt() % (unsigned int)Init->SpawnCount];
             id = CData.GetID(name);
             VuVec pos;
+            pos.x = Pos->x;
             pos.y = Pos->y;
             pos.z = Pos->z;
             pos.w = Pos->w;
-            pos.x = Pos->x;
             pos.x = NuRandFloatRange(-0.5f, 0.5f) + pos.x;
             pos.y = NuRandFloatRange(-0.5f, 0.5f) + pos.y;
             pos.z = NuRandFloatRange(-0.5f, 0.5f) + pos.z;

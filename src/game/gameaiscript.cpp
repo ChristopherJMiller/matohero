@@ -1004,10 +1004,8 @@ GAMEACT(SetAttackStatus) {
     if (obj != NULL && init && ai->opponent != NULL && ai->opponent->objptr != NULL &&
         ((Creature *)ai->opponent->objptr)->m_IsPlayer != 0) {
         WantAmAttacking = 0;
-        if (nparams == 1) {
-            if (NuStrICmp(params[0], "true") == 0) {
-                WantAmAttacking = 1;
-            }
+        if ((nparams == 1 ? NuStrICmp(params[0], "true") : nparams) == 0) {
+            WantAmAttacking = 1;
         }
         if (obj->HasSetAttackMode != WantAmAttacking) {
             theCreatureManager->SetAttackStatus(obj, WantAmAttacking);
@@ -6038,8 +6036,8 @@ GAMEACT(EngageShootable) {
     dist = NuVecDistSqr(&ai->apiobj->pos, (NUVEC *)&shootable->Mtx.m[3][0], &dp);
     DrawDebugSphere3((VuVec *)&shootable->Mtx.m[3][0], 1.0f, -1, 0, 2, 2500.0f);
     NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&shootable->Mtx.m[3][0], (NUMTX *)&TERRCHAR(cr)->Mtx);
-    fof = 1;
     az = FAbsCopy(LocalPos.z);
+    fof = 1;
     if ((LocalPos.x > 0.0f && LocalPos.x > az) || -az > LocalPos.x) {
         fof = 0;
     }
