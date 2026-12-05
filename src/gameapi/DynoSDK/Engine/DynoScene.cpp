@@ -1286,9 +1286,9 @@ static __forceinline void AddInto(VuVec *D, const VuVec &S) {
 }
 
 static __forceinline void InertiaMul(VuVec &r, const float *W, const VuVec &J) {
-    r.x = W[0] * J.x + W[4] * J.y + W[8] * J.z;
-    r.y = (W[1] * J.x + W[9] * J.z) + W[5] * J.y;
-    r.z = (W[2] * J.x + W[10] * J.z) + W[6] * J.y;
+    r.x = (W[4] * J.y + W[8] * J.z) + W[0] * J.x;
+    r.y = (W[9] * J.z + W[1] * J.x) + W[5] * J.y;
+    r.z = (W[10] * J.z + W[2] * J.x) + W[6] * J.y;
 }
 
 static __forceinline float MaskFabs(float f) {
@@ -1305,9 +1305,11 @@ void DynoScene::SolveConstraints() {
         float RelVel = 0.0f;
         float Denom = 0.0f;
         if (C.Body1) {
-            RelVel = C.J1a.x * C.Body1->AngularVelocity.x + C.Body1->AngularVelocity.y * C.J1a.y +
-                     C.Body1->AngularVelocity.z * C.J1a.z + C.Body1->LinearVelocity.x * C.J1l.x +
-                     C.Body1->LinearVelocity.y * C.J1l.y + C.Body1->LinearVelocity.z * C.J1l.z;
+            RelVel = ((((C.Body1->LinearVelocity.z * C.J1l.z + C.Body1->LinearVelocity.y * C.J1l.y) +
+                        C.Body1->LinearVelocity.x * C.J1l.x) +
+                       C.Body1->AngularVelocity.z * C.J1a.z) +
+                      C.Body1->AngularVelocity.y * C.J1a.y) +
+                     C.Body1->AngularVelocity.x * C.J1a.x;
             if (C.Body1->WorldInertia) {
                 float InvMass = C.Body1->InverseMass;
                 C.B1l = C.J1l * InvMass;

@@ -43,11 +43,11 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
     NuVecInvMtxTransform((NUVEC *)&Tri[0], (NUVEC *)&vA, (NUMTX *)Box->Transform);
     NuVecInvMtxTransform((NUVEC *)&Tri[1], (NUVEC *)&vB, (NUMTX *)Box->Transform);
     NuVecInvMtxTransform((NUVEC *)&Tri[2], (NUVEC *)&vC, (NUMTX *)Box->Transform);
+    MinDepth = FLT_MAX;
     VuVec TriEdge[3];
     TriEdge[0] = SubFwd(Tri[1], Tri[0]);
     TriEdge[1] = SubFwd(Tri[2], Tri[1]);
     TriEdge[2] = SubFwd(Tri[0], Tri[2]);
-    MinDepth = FLT_MAX;
     NuVecCross((NUVEC *)&FaceNorm, (NUVEC *)&TriEdge[0], (NUVEC *)&TriEdge[1]);
     NuVecNorm((NUVEC *)&FaceNorm, (NUVEC *)&FaceNorm);
     FaceNorm.w = 1.0f;
@@ -136,10 +136,10 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
                     return;
                 }
                 if (DepthFront < MinDepth) {
+                    MinDepth = DepthFront;
                     Normal.x = TestAxis.x * XF[0] + TestAxis.y * XF[4] + TestAxis.z * XF[8];
                     Normal.y = (TestAxis.x * XF[1] + TestAxis.z * XF[9]) + TestAxis.y * XF[5];
                     Normal.z = (TestAxis.x * XF[2] + TestAxis.z * XF[10]) + TestAxis.y * XF[6];
-                    MinDepth = DepthFront;
                 }
                 float DepthBack = BoxR + TriMax;
                 if (DepthBack < 0.0f) {
