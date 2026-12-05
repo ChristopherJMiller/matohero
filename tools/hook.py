@@ -26,7 +26,9 @@ relocating.
   tools/hook.py --install    also copy it into run/game (see tools/rungame); takes the game
                              lock (tools/gamelock) and only works from the main tree
   tools/hook.py --trace      count calls to each hooked function; the DLL rewrites
-                             bhhook-trace.txt next to the exe every 5 s
+                             bhhook-trace.txt next to the exe every 5 s. Calls between
+                             hooked functions inside the DLL count too
+                             (count_internal_calls; its sites: build/hook/trace-sites.txt)
   tools/hook.py --skip A,B   leave functions A and B (names or name prefixes) to the exe,
                              e.g. to bisect a hook that breaks the game
   tools/hook.py --also A,B   hook functions A and B (name prefixes or original addresses such
@@ -42,6 +44,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -95,6 +98,293 @@ def parse_map(path):
         if m and m.group(1) != "0000":
             out[m.group(3)] = (int(m.group(4), 16), bool(m.group(5)), m.group(6))
     return out
+
+
+class Image:
+    """A linked PE: its bytes, sections and base relocations, by virtual address."""
+
+    def __init__(self, path):
+        self.data = d = bytearray(Path(path).read_bytes())
+        pe = struct.unpack_from("<I", d, 0x3c)[0]
+        opt = pe + 24
+        self.base = struct.unpack_from("<I", d, opt + 28)[0]
+        self.reloc_dir = struct.unpack_from("<II", d, opt + 96 + 8 * 5)
+        o = opt + struct.unpack_from("<H", d, pe + 20)[0]
+        self.sections = []  # (name, address, bytes present in the file, file offset, executable)
+        for _ in range(struct.unpack_from("<H", d, pe + 6)[0]):
+            vsize, rva, rsize, rptr = struct.unpack_from("<IIII", d, o + 8)
+            flags = struct.unpack_from("<I", d, o + 36)[0]
+            self.sections.append((bytes(d[o:o + 8]).rstrip(b"\0").decode(), self.base + rva,
+                                  min(vsize, rsize), rptr, bool(flags & 0x20000000)))
+            o += 40
+
+    def off(self, va):
+        for _, start, size, rptr, _ in self.sections:
+            if start <= va < start + size:
+                return rptr + va - start
+        return None
+
+    def u32(self, va):
+        return struct.unpack_from("<I", self.data, self.off(va))[0]
+
+    def relocs(self):
+        """Addresses of the 32-bit absolute addresses the loader would rebase."""
+        rva, size = self.reloc_dir
+        out, o = set(), self.off(self.base + rva) if size else 0
+        end = o + size
+        while o < end:
+            page, block = struct.unpack_from("<II", self.data, o)
+            if not block:
+                break
+            for (e,) in struct.iter_unpack("<H", self.data[o + 8:o + block]):
+                if e >> 12 == 3:
+                    out.add(self.base + page + (e & 0xfff))
+            o += block
+        return out
+
+
+PADDING = re.compile(r"nop|int3|mov edi, edi|lea (e[a-z]{2}), \[\1(?: \+ 0)?\]|jmp 0x[0-9a-f]+")  # (MSVC pads with jmp $+5 too)
+
+
+def decode_code(img, relocs, starts):
+    """Follow the code of img from every known entry: the map's functions (starts), each
+    address a relocated pointer outside the code holds (vtables, EH tables, callback
+    tables, the hook table), each address a code immediate holds (push offset handler) and
+    each jump table entry. Jump tables sit in .text, so nothing is decoded linearly: a
+    table is found through its `jmp [reg*4+table]`, and its entries are the relocated
+    dwords from there. Returns (instructions: address -> size, direct branches:
+    address -> (mnemonic, target, offset of the rel32 or None), table entry addresses,
+    data labels in the code (byte tables of two-level switches), problems)."""
+    import capstone
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    code = [(start, size, rptr) for _, start, size, rptr, x in img.sections if x]
+
+    def in_code(va):
+        return any(start <= va < start + size for start, size, _ in code)
+
+    insns, branches, tables, labels, problems = {}, {}, set(), set(), []
+    inside = set()  # addresses inside an instruction, past its first byte
+    work = [a for a in starts if in_code(a)]
+    work += [v for v in (img.u32(r) for r in relocs if not in_code(r)) if in_code(v)]
+    data = bytes(img.data)
+    while work:
+        a = work.pop()
+        while a is not None and a not in insns:
+            if a in inside or a in tables:
+                problems.append(f"{a:#x}: an entry inside another instruction or a jump table")
+                break
+            if not in_code(a):
+                problems.append(f"{a:#x}: code runs out of the section")
+                break
+            o = img.off(a)
+            chunk, a = a, None  # a: where to go on when the chunk ends in mid-run
+            for addr, size, mn, ops in md.disasm_lite(data[o:o + 4096], chunk):
+                if addr in insns:
+                    break
+                if addr in inside or any(addr + k in insns or addr + k in tables for k in range(size)):
+                    problems.append(f"{addr:#x}: overlaps another instruction or a jump table")
+                    break
+                insns[addr] = size
+                inside.update(range(addr + 1, addr + size))
+                if re.fullmatch(r"0x[0-9a-f]+", ops) and (mn[0] == "j" or mn.startswith("loop") or mn == "call"):
+                    b0 = data[o + addr - chunk]
+                    rel = 1 if b0 in (0xe8, 0xe9) and size == 5 else 2 if b0 == 0x0f and size == 6 else None
+                    branches[addr] = (mn, int(ops, 16), rel)
+                    work.append(int(ops, 16))
+                else:
+                    # A relocated address in the instruction that points into the code: a
+                    # table when it is the displacement of a memory operand, an entry
+                    # point (a handler, a callback) when it is an immediate.
+                    for p in range(addr + 1, addr + size - 3):
+                        v = img.u32(p) if p in relocs else 0
+                        if not in_code(v):
+                            continue
+                        if not re.search(r"\[[^\]]*%#x[^\]]*\]" % v, ops):
+                            work.append(v)
+                        elif mn in ("jmp", "call") and "*4" in ops:
+                            t = v
+                            while t in relocs and t not in tables and in_code(img.u32(t)):
+                                tables.add(t)
+                                work.append(img.u32(t))
+                                t += 4
+                        else:
+                            labels.add(v)
+                if mn in ("jmp", "ret", "retf", "int3", "iretd", "hlt", "ud2"):
+                    break
+            else:
+                # The chunk ran out, or stopped at bytes that aren't an instruction
+                # (disasm_lite just ends): the second when a fresh chunk gives nothing.
+                a = addr + size if chunk in insns else chunk
+                if a == chunk:
+                    problems.append(f"{a:#x}: not an instruction")
+                    break
+    for t in tables:
+        if any(t + k in insns or t + k in inside for k in range(4)):
+            problems.append(f"{t:#x}: a jump table entry overlaps an instruction")
+    for v in labels:
+        if v in insns or v in inside:
+            problems.append(f"{v:#x}: read as data and run as code")
+    return insns, branches, tables, labels, problems
+
+
+def count_internal_calls(dll, reloc_dll, map_path, display):
+    """Send the trace DLL's own calls to hooked functions through their trace stubs.
+
+    The exe's calls reach trace{i} through the patched original, but a call from one of
+    our functions to another is linked straight to the callee, so the trace missed every
+    call whose caller is hooked too (FPSPlayer::ProcessCharInst under FPSPlayer::Process).
+    Here every `call rel32` to the start of a hooked function is retargeted to its stub, and
+    so is every `jmp rel32`/`jcc rel32` to one from another function (tail calls), and
+    every relocated pointer to one (function pointers in our code and data; found in
+    reloc_dll, the same link without /FIXED, whose sections must be the same bytes).
+    The stub only changes the arithmetic flags (lock inc: not CF, not DF) before jumping
+    on, and no MSVC convention passes anything in flags, so the callee sees the call as
+    it was made; registers and the stack, a static's private register convention too,
+    pass untouched.
+
+    The sites come from following the code from its entries (decode_code), never from a
+    linear pass, and are checked: each is a whole decoded instruction, its old target is
+    exactly a hooked function's start, and after patching the code decodes to the same
+    instructions with each site on its target's stub."""
+    import bisect
+    img, rel = Image(dll), Image(reloc_dll)
+    for (name, start, size, rptr, _), other in zip(img.sections, rel.sections):
+        a, b = img.data[rptr:rptr + size], rel.data[other[3]:other[3] + other[2]]
+        # (.rdata differs in the export directory's timestamp)
+        if other[:3] != (name, start, size) or (a != b and sum(x != y for x, y in zip(a, b)) > 4):
+            sys.exit(f"{reloc_dll.name}: section {name} differs from {dll.name}'s; can't take its relocations")
+    relocs = rel.relocs()
+    syms, hooks_at = [], None
+    for line in open(map_path, encoding="latin-1"):
+        m = MAP_LINE.match(line)
+        if m and m.group(1) != "0000":
+            if m.group(5):
+                syms.append((int(m.group(4), 16), m.group(3)))
+            if m.group(3) == "_bh_hooks":
+                hooks_at = int(m.group(4), 16)
+    syms.sort()
+    starts = [a for a, _ in syms]
+
+    # The hook table names the stubs; each stub names its function.
+    stub_of, stubs, shared = {}, {}, 0  # function -> stub; stub -> function
+    while img.u32(hooks_at):
+        stub = img.u32(hooks_at + 4)
+        o = img.off(stub)
+        if img.data[o:o + 3] != b"\xf0\xff\x05" or img.data[o + 7] != 0xe9:
+            sys.exit(f"hook table entry {img.u32(hooks_at):#x}: {stub:#x} isn't a trace stub")
+        func = (stub + 12 + struct.unpack_from("<i", img.data, o + 8)[0]) & 0xffffffff
+        stubs[stub] = func
+        if func in stub_of:
+            shared += 1  # two originals on one of our functions: its calls count for the first
+        else:
+            stub_of[func] = stub
+        hooks_at += 8
+
+    insns, branches, tables, labels, problems = decode_code(img, relocs, starts)
+    if problems:
+        sys.exit("trace: the DLL's code doesn't decode cleanly, so no call is rerouted:\n  " + "\n  ".join(problems[:20]))
+
+    def owner(a):
+        i = bisect.bisect_right(starts, a) - 1
+        return syms[i] if i >= 0 else (0, "?")
+
+    counts = collections.Counter()
+    sites, listing = {}, []  # address of the dword -> (old, new)
+    for addr, (mn, target, relo) in sorted(branches.items()):
+        if target not in stub_of or addr - 7 in stubs:  # (a stub's own jump stays)
+            continue
+        kind = "call" if mn == "call" else "jmp" if mn == "jmp" else "jcc"
+        if kind != "call" and owner(addr)[0] == target:
+            counts[f"{kind} to its own function's start (a loop, left)"] += 1
+            continue
+        if relo is None:
+            counts[f"short or prefixed {kind} (can't be rerouted)"] += 1
+            continue
+        counts[kind] += 1
+        end = addr + insns[addr]
+        sites[addr + relo] = (target - end) & 0xffffffff, (stub_of[target] - end) & 0xffffffff
+        listing.append((addr, kind, owner(addr)[1], target))
+    for r in sorted(relocs):
+        o = img.off(r)
+        if o is None:
+            continue
+        target = img.u32(r)
+        if target not in stub_of:
+            continue
+        if any(start <= r < start + size for _, start, size, _, x in img.sections if x):
+            if r in tables or not any(r - k in insns and r - k + insns[r - k] >= r + 4 for k in range(1, 12)):
+                counts["pointer in code outside an instruction (left)"] += 1
+                continue
+            kind = "pointer in code"
+        else:
+            kind = "pointer in data"
+        counts[kind] += 1
+        sites[r] = target, stub_of[target]
+        listing.append((r, kind, owner(r)[1] if kind == "pointer in code" else "", target))
+    for a, (old, new) in sites.items():
+        o = img.off(a)
+        if struct.unpack_from("<I", img.data, o)[0] != old:
+            sys.exit(f"trace: {a:#x} doesn't hold {old:#x}")
+        struct.pack_into("<I", img.data, o, new)
+
+    # The patched code must decode to the same instructions, each site now on the stub
+    # of its old target.
+    insns2, branches2, tables2, _, problems = decode_code(img, relocs, starts)
+    if problems or insns2 != insns or tables2 != tables:
+        sys.exit("trace: the patched DLL decodes differently; left unpatched\n  " + "\n  ".join(problems[:20]))
+    for addr, kind, _, target in listing:
+        now = branches2[addr][1] if kind in ("call", "jmp", "jcc") else img.u32(addr)
+        if stubs.get(now) != target:
+            sys.exit(f"trace: {addr:#x} should reach {target:#x} through its stub, and reaches {now:#x}")
+    changed = sum(1 for a, (m, t, _) in branches2.items() if branches[a][1] != t)
+    if changed != sum(counts[k] for k in ("call", "jmp", "jcc")):
+        sys.exit("trace: a branch outside the sites changed")
+
+    # What the walk never reached: bytes of the code sections in no instruction or table.
+    # Padding aside they are byte tables (labels) or code nothing visibly refers to; a
+    # call in such code would stay uncounted, so say how many there could be.
+    import capstone
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    unseen = unseen_bytes = maybe = total = 0
+    for _, start, size, rptr, x in img.sections:
+        if not x:
+            continue
+        total += size
+        a = start
+        while a < start + size:
+            if a in insns:
+                a += insns[a]
+            elif a in tables:
+                a += 4
+            else:
+                b = a
+                while b < start + size and b not in insns and b not in tables:
+                    b += 1
+                gap = bytes(img.data[rptr + a - start:rptr + b - start])
+                dec = list(md.disasm_lite(gap, a))
+                pad = sum(s for _, s, mn, ops in dec) == len(gap) and all(
+                    PADDING.fullmatch(f"{mn} {ops}".strip()) for _, _, mn, ops in dec)
+                if not (pad or not gap.strip(b"\0\xcc") or a in labels):
+                    unseen += 1
+                    unseen_bytes += len(gap)
+                    for k in range(len(gap) - 4):
+                        if gap[k] in (0xe8, 0xe9) and (a + k + 5 + struct.unpack_from("<i", gap, k + 1)[0]) & 0xffffffff in stub_of:
+                            maybe += 1
+                a = b
+    Path(dll).write_bytes(img.data)
+    with open(OUT / "trace-sites.txt", "w") as f:
+        by_addr = {a: n for a, n in syms}
+        for addr, kind, caller, target in listing:
+            name = by_addr.get(target, "?")
+            f.write(f"{addr:#x} {kind}: {display.get(caller, caller)} -> {display.get(name, name)}\n")
+    left = "; ".join(f"{n} {k}" for k, n in sorted(counts.items()) if k not in ("call", "jmp", "jcc", "pointer in code", "pointer in data"))
+    print(f"trace: {counts['call']} calls, {counts['jmp']} tail jumps and {counts['jcc']} conditional jumps inside the DLL "
+          f"now go through the stubs of {len({t for _, _, _, t in listing})} functions, and {counts['pointer in code']} function "
+          f"pointers in code and {counts['pointer in data']} in data (build/hook/trace-sites.txt)"
+          + (f"; {left}" if left else "")
+          + (f"; {shared} hooks share a function with another" if shared else ""))
+    print(f"trace: decoded {len(insns)} instructions and {len(tables)} jump table entries, the same after patching; "
+          f"{unseen_bytes} of {total} code bytes in {unseen} runs were never reached ({maybe} possible calls to hooked functions in them)")
 
 
 # The first line of a function definition (one-line signatures, as reccmp needs).
@@ -425,12 +715,12 @@ def main():
     if r.returncode:
         sys.exit(r.stdout)
 
-    def link(extra):
+    def link(extra, stem="xinput1_1", fixed=True):
         rsp = OUT / "link.rsp"
         rsp.write_text("\n".join(
-            ["/nologo", "/DLL", "/FIXED", f"/BASE:{DLL_BASE:#x}", "/OPT:NOREF", "/OPT:NOICF",
-             f"/DEF:{winpath(HOOK_SRC / 'xinput1_1.def')}", f"/OUT:{winpath(OUT / 'xinput1_1.dll')}",
-             f"/MAP:{winpath(OUT / 'xinput1_1.map')}", f'"{winpath(OUT / "hookmain.obj")}"']
+            ["/nologo", "/DLL"] + ["/FIXED"] * fixed + [f"/BASE:{DLL_BASE:#x}", "/OPT:NOREF", "/OPT:NOICF",
+             f"/DEF:{winpath(HOOK_SRC / 'xinput1_1.def')}", f"/OUT:{winpath(OUT / f'{stem}.dll')}",
+             f"/MAP:{winpath(OUT / f'{stem}.map')}", f'"{winpath(OUT / "hookmain.obj")}"']
             + [f'"{winpath(o)}"' for o in objs + extra]
             + ["libcmt.lib", "kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "oleaut32.lib", "shell32.lib"]
             # Import libraries build.py made from tools/lib/*.def (binkw32.dll), but not
@@ -511,6 +801,13 @@ def main():
         sys.exit(second.stdout)
 
     dll = OUT / "xinput1_1.dll"
+    if args.trace:
+        # The same link again without /FIXED, only for its relocations: they say which
+        # dwords are addresses (jump tables in the code, function pointers).
+        third = link([OUT / "glue.obj"], stem="xinput1_1.reloc", fixed=False)
+        if third.returncode:
+            sys.exit(third.stdout)
+        count_internal_calls(dll, OUT / "xinput1_1.reloc.dll", OUT / "xinput1_1.map", display)
     print(f"built {dll.relative_to(ROOT)}{' (trace)' if args.trace else ''}: {len(hooks)} hooked functions from "
           f"{len(include)} objects ({unbound} unmatched functions left to the exe); "
           f"{len(data_syms)} globals and {len(func_syms)} functions bound to the exe")
