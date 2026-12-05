@@ -1,3 +1,4 @@
+#include <string.h>
 #include "charsys/charvfx.h"
 
 extern "C" {
@@ -94,8 +95,7 @@ void charvfxFixup(void) {
     CHARVFXPOI *vp;
 
     for (cd = charbaseGetCharDef(0); cd; cd = charbaseGetCharDef(cd)) {
-        it[0] = 0;
-        it[1] = 0;
+        memset(it, 0, sizeof(it));
         while (charbaseIteratePOIData(cd, (charpoifn *)charvfxPoiCB, (CHARITERATOR *)it, (void **)&vp)) {
             vp->id = VFX_GetByName(vp->name);
         }
