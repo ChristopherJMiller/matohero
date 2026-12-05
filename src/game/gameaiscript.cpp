@@ -972,19 +972,29 @@ GAMEACT(SetCruiseHeight) {
 GAMEACT(SetMovementMode) {
     Creature *obj;
 
-    if (ai != NULL && (obj = AI_CREATURE(ai)) != NULL && init) {
-        obj->MovementMode = 0;
-        if (nparams == 1) {
+    if (ai != NULL) {
+        obj = AI_CREATURE(ai);
+        if (obj != NULL) {
+            if (!init) {
+                return 1;
+            }
+            obj->MovementMode = 0;
+            if (nparams != 1) {
+                return 1;
+            }
             // STRING: BIONICLE 0x5cc100
             if (NuStrICmp(params[0], "alwayswalk") == 0) {
                 obj->MovementMode = 1;
+                return 1;
             // STRING: BIONICLE 0x5cc0f4
             } else if (NuStrICmp(params[0], "alwaysrun") == 0) {
                 obj->MovementMode = 2;
+                return 1;
             // STRING: BIONICLE 0x5cc0ec
             } else if (NuStrICmp(params[0], "nomove") == 0) {
                 obj->MovementMode = 5;
             }
+            return 1;
         }
         return 1;
     }
@@ -1109,7 +1119,10 @@ GAMEACT(SetPushable) {
 
     if (ai != NULL && ai->apiobj != NULL) {
         cr = AI_CREATURE(ai);
-        if (cr != NULL && init) {
+        if (cr != NULL) {
+            if (!init) {
+                return 1;
+            }
             cr->Pushable = 1;
             for (i = 0; i < nparams; i++) {
                 if (NuStrICmp(params[i], "false") == 0) {
@@ -1129,7 +1142,10 @@ GAMEACT(SetUndead) {
 
     if (ai != NULL && ai->apiobj != NULL) {
         cr = AI_CREATURE(ai);
-        if (cr != NULL && init) {
+        if (cr != NULL) {
+            if (!init) {
+                return 1;
+            }
             cr->UnDead = 1;
             for (i = 0; i < nparams; i++) {
                 if (NuStrICmp(params[i], "false") == 0) {
