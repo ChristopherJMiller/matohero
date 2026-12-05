@@ -66,20 +66,6 @@ void RenderSphere(VuMtx &T, float Radius, int Colour) {
 
 #define LUT(a) NuTrigTable[((a) >> 1) & 0x7fff]
 
-/* A line from (x0, y0, z0) to (x1, y1, z1). */
-static __inline void Line(float x0, float y0, float z0, float x1, float y1, float z1, int Colour, VuMtx *Mtx) {
-    NUVTX_TC1 Vtx[2];
-    Vtx[0].pnt.x = x0;
-    Vtx[0].pnt.y = y0;
-    Vtx[0].pnt.z = z0;
-    Vtx[0].diffuse = Colour;
-    Vtx[1].pnt.x = x1;
-    Vtx[1].pnt.y = y1;
-    Vtx[1].pnt.z = z1;
-    Vtx[1].diffuse = Colour;
-    NuRndrLine3d(Vtx, 0, (NUMTX *)Mtx);
-}
-
 /* RenderLine, inlined into the ellipse and capsule loops. */
 static __forceinline void RenderLineInl(VuVec &A, VuVec &B, int Colour) {
     NUVTX_TC1 Vtx[2];
@@ -147,23 +133,32 @@ void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
     } while (Lat > -0x1000);
 }
 
+/* RenderLine with a transform (PS2 0x298c50), inlined into RenderCapsule. */
+static __forceinline void RenderLineMtx(VuVec &A, VuVec &B, int Colour, VuMtx *Mtx) {
+    NUVTX_TC1 Vtx[2];
+    Vtx[0].pnt = *(NUVEC *)&A;
+    Vtx[1].pnt = *(NUVEC *)&B;
+    Vtx[0].diffuse = Colour;
+    Vtx[1].diffuse = Colour;
+    NuRndrLine3d(Vtx, 0, (NUMTX *)Mtx);
+}
+
 // FUNCTION: BIONICLE 0x5aea90
 void RenderCapsule(VuMtx &T, float HalfLength, float Radius, int Colour) {
-    for (int Lat = 0; 8 > Lat; Lat++) {
+    int Lat = 0;
+    do {
         float s0;
         if (!(Lat < 4)) {
-            s0 = LUT((8 - Lat) * 0x1000);
+            s0 = Radius * LUT((8 - Lat) * 0x1000);
         } else {
-            s0 = LUT(Lat << 12);
+            s0 = Radius * LUT(Lat << 12);
         }
-        s0 = Radius * s0;
         float s1;
         if (Lat < 3) {
-            s1 = LUT((Lat + 1) * 0x1000);
+            s1 = Radius * LUT((Lat + 1) * 0x1000);
         } else {
-            s1 = LUT((7 - Lat) * 0x1000);
+            s1 = Radius * LUT((7 - Lat) * 0x1000);
         }
-        s1 = Radius * s1;
         float h0 = (float)NuFsqrt(Radius * Radius - s0 * s0);
         float h1 = (float)NuFsqrt(Radius * Radius - s1 * s1);
         if (Lat > 4) {
@@ -175,31 +170,50 @@ void RenderCapsule(VuMtx &T, float HalfLength, float Radius, int Colour) {
         int Ang = 0x4000;
         int Last;
         do {
-            float y1;
-            unsigned int Sin = ((unsigned int)Ang >> 1) & 0x7fff;
-            float x = s0 * NuTrigTable[Sin];
-            float sn = NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
-            float z = s0 * NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
-            float cs = NuTrigTable[Sin];
-            float sn2 = NuTrigTable[((Ang - 0x2000) >> 1) & 0x7fff];
-            float cs2 = NuTrigTable[((Ang + 0x2000) >> 1) & 0x7fff];
-            float y0;
+            VuVec Pa;
+            VuVec Pb;
+            VuVec Qa;
+            VuVec Ra;
+            int Next = Ang + 0x2000;
+            Pa.x = s0 * LUT(Ang);
+            Pa.z = s0 * LUT(Ang - 0x4000);
+            Pb.x = s1 * LUT(Ang);
+            Pb.z = s1 * LUT(Ang - 0x4000);
+            Ra.x = s0 * LUT(Ang);
+            Ra.z = s0 * LUT(Ang - 0x4000);
+            Qa.x = s0 * LUT(Next);
+            Qa.z = s0 * LUT(Ang - 0x2000);
+            float y;
             if (Lat < 4) {
-                y0 = h0 + HalfLength;
-                y1 = h1 + HalfLength;
+                y = h0 + HalfLength;
+                Pa.y = y;
+                Pb.y = h1 + HalfLength;
             } else {
-                y0 = h0 - HalfLength;
-                y1 = h1 - HalfLength;
+                y = h0 - HalfLength;
+                Pa.y = y;
+                Pb.y = h1 - HalfLength;
             }
+            Ra.y = y;
+            Qa.y = y;
             if (Lat == 4) {
-                float yy = HalfLength + HalfLength + y0;
-                Line(x, y0, z, x + 0.0f, yy, z + 0.0f, Colour, &T);
-                Line(x + 0.0f, yy, z + 0.0f, s0 * cs2 + 0.0f, HalfLength + HalfLength + y0, s0 * sn2 + 0.0f, Colour, &T);
+                VuVec Height;
+                Height.x = 0.0f;
+                Height.y = HalfLength + HalfLength;
+                Height.z = 0.0f;
+                VuVec Sa = Height + Ra;
+                RenderLineMtx(Ra, Sa, Colour, &T);
+                VuVec Height2;
+                Height2.x = 0.0f;
+                Height2.y = HalfLength + HalfLength;
+                Height2.z = 0.0f;
+                VuVec Sb = Height2 + Qa;
+                RenderLineMtx(Sa, Sb, Colour, &T);
             }
-            Line(x, y0, z, s1 * cs, y1, s1 * sn, Colour, &T);
-            Line(x, y0, z, s0 * cs2, y0, s0 * sn2, Colour, &T);
-            Last = Ang - 0x2000;
-            Ang += 0x2000;
+            RenderLineMtx(Pa, Pb, Colour, &T);
+            RenderLineMtx(Ra, Qa, Colour, &T);
+            Last = Next - 0x4000;
+            Ang = Next;
         } while (Last < 0x10000);
-    }
+        Lat++;
+    } while (Lat < 8);
 }
