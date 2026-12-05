@@ -1485,6 +1485,9 @@ GAMEACT(SetCreatureState) {
     if (init) {
         Name = NULL;
         State = NULL;
+        if (nparams <= 0) {
+            return 1;
+        }
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "name=");
             if (c != NULL) {
