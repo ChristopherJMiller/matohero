@@ -96,25 +96,35 @@ static __forceinline VuVec NegFwd(const VuVec &v) {
     return r;
 }
 
+/* The point's constructor, expanded in place here (it is out of line for the other sites). */
+static __forceinline void InitContact(ContactPoint2 *C, VuVec &P, VuVec &N, float D, unsigned int H, Material *A, Material *B) {
+    C->Point = P;
+    C->Normal = N;
+    C->Depth = D;
+    C->Hash = H;
+    C->Next = 0;
+    C->MaterialA = A;
+    C->MaterialB = B;
+    C->TerrainType = 0;
+}
+
 /* Contact points for two features, A's against B's, along Normal (A to B). */
 // FUNCTION: BIONICLE 0x5a7b80
 void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVec &Normal, float Depth) {
     VuVec OrigonalNorm = -Normal;
 
-    if (Fb->NumPoints < Fa->NumPoints) {
+    if (Fa->NumPoints > Fb->NumPoints) {
         GjkFeature *Temp = Fa;
         Fa = Fb;
-        Normal = OrigonalNorm;
+        Normal = -Normal;
         Fb = Temp;
     }
     if (Fa->NumPoints == 1) {
         VuVec v = ScaleFwd(Fa->Radius, Normal);
         VuVec Point = v.AddFwd(Fa->Cp);
         ContactPoint2 *Cp = new (0) ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
-        if (Cp) {
-            Cp->Next = Manifold;
-            Manifold = Cp;
-        }
+        Cp->Next = Manifold;
+        Manifold = Cp;
         return;
     }
     if (Fa->NumPoints != 2 || Fb->NumPoints != 2) {
@@ -127,33 +137,34 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
             if (!Fb->ReverseWinding) {
                 Planes[i - 1] = NegFwd(Planes[i - 1]);
             }
-            Planes[i - 1].w = Fb->Points[i - 1].y * Planes[i - 1].y + Planes[i - 1].x * Fb->Points[i - 1].x + Planes[i - 1].z * Fb->Points[i - 1].z;
+            float wzx = Planes[i - 1].z * Fb->Points[i - 1].z + Planes[i - 1].x * Fb->Points[i - 1].x;
+            Planes[i - 1].w = wzx + Fb->Points[i - 1].y * Planes[i - 1].y;
         }
         static VuVec Contacts[50];
         int NumContacts = ClipPolyToPlanes(Fb->NumPoints, Fa->NumPoints, Fa->Points, Planes, Contacts);
         float RadSum = Fb->Radius + Fa->Radius;
         for (int i = 0; i < NumContacts; i++) {
+            VuVec d = SubFwd(Contacts[i], Fb->Points[0]);
             float fDot = (Normal.y * Fb->Normal.y + Fb->Normal.x * Normal.x) + Normal.z * Fb->Normal.z;
             if (fDot != 0.0f) {
-                float depth = ((Contacts[i].x - Fb->Points[0].x) * Fb->Normal.x + (Contacts[i].y - Fb->Points[0].y) * Fb->Normal.y + (Contacts[i].z - Fb->Points[0].z) * Fb->Normal.z) / fDot + RadSum;
-                if (0.0f < depth) {
-                    VuVec CPoint;
-                    CPoint.x = OrigonalNorm.x * Fa->Radius + Contacts[i].x;
-                    CPoint.y = OrigonalNorm.y * Fa->Radius + Contacts[i].y;
-                    CPoint.z = OrigonalNorm.z * Fa->Radius + Contacts[i].z;
-                    CPoint.w = Contacts[i].w;
-                    ContactPoint2 *Cp = new (0) ContactPoint2(CPoint, OrigonalNorm, depth, i + 1, 0, 0, 0);
-                    if (Cp) {
-                        Cp->Next = Manifold;
-                        Manifold = Cp;
+                float dzy = d.z * Fb->Normal.z + d.y * Fb->Normal.y;
+                float depth = (dzy + d.x * Fb->Normal.x) / fDot + RadSum;
+                if (depth > 0.0f) {
+                    VuVec Point = Contacts[i];
+                    Point += ScaleFwd(Fa->Radius, OrigonalNorm);
+                    ContactPoint2 *Cq = (ContactPoint2 *)DynoMemBase::operator new(sizeof(ContactPoint2), 0);
+                    if (Cq) {
+                        InitContact(Cq, Point, OrigonalNorm, depth, i + 1, 0, 0);
                     }
+                    Cq->Next = Manifold;
+                    Manifold = Cq;
                 }
             }
         }
         return;
     }
     VuVec Offset = Normal * Fa->Radius;
-    VuVec Point = Offset + Fa->Cp;
+    VuVec Point = Fa->Cp + Offset;
     ContactPoint2 *Cp = new ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
     Cp->Next = Manifold;
     Manifold = Cp;
