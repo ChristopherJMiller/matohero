@@ -210,15 +210,14 @@ portable platform layer for Linux.
   `DynoTri::SphereCast`'s unpaired capsule compares (0x5a2609); `RayCastCapsule`'s `Disc`
   (the original compares with a float constant: a float `Disc`?); `DynoScene::OldSphereCast`
   (the original advances one pointer in place).
-- **Smoke coverage needs a new measure.** It counts calls that go through the hooks, so every hot
-  caller we hook takes its callees out of the count (1278 to 1251 with `FPSPlayer::Process`,
-  `charbaseUpdateInst` and the RayCasts hooked); the 1290 minimum is now unreachable by design.
-  The same effect hid the boot step's level marker (`FPSPlayer::ProcessCharInst`, called from
-  the hooked `FPSPlayer::Process`): the step pressed Return in the level until its timeout, 5.5
-  minutes per run (fixed: past the save prompt `FPSPlayer::Process` marks the level). And the
-  retry's run timeout didn't scale with its waits (fixed). Both smoke runs of 2026-12-04 22:11
-  matched all 18 screenshots. Running: a Fable tools worker making `--trace` count calls
-  between our own functions (patching the DLL's internal call sites to the trace stubs).
+- [x] **Smoke coverage as a real measure.** The trace counted only calls entering through the
+  original's entry point, so hooking a hot caller hid its callees (1278 to 1252) and the boot
+  step's level marker (it then pressed Return in the level until its timeout, 5.5 minutes per
+  run, which also flooded `DownloadManager::BGPostRequest`). `hook.py --trace` now routes the
+  DLL's own call sites, tail jumps and function pointers through the counters (a Fable worker;
+  checked by a full re-decode). Main's smoke at 22:40 passed on its first run, 633 s, coverage
+  2772 (every function of the earlier traces included); the minimum is re-based to 2700. The
+  retry's run timeout now scales with its waits.
 - **Batch passes over untried small functions, one file per worker:** gameaiscript.cpp (22):
   `Action_ProcessBoss` exact, three raised; GuiMaker.cpp (11): `FindWindow`,
   `CloseAllWindowsImmediately`, `RegisterPakFile` exact. Left: SetQuery (jump threading),
@@ -229,9 +228,10 @@ portable platform layer for Linux.
   unwind states around the Creature constructor and destructor).
   edui.c, nurndr.c, nufile.c, debris.c, nuspecial.c (19): `NuFileEndBlkRead` exact; the rest
   allocation, a hoisted constant, register-passed static callees, ICF `NuMtxCopy`.
-- Running: a batch pass over gameai.cpp, gamesys.cpp, support.cpp, GuiGame.cpp, pickup.cpp
-  (23). Main's smoke to rerun on a quieter machine (the last one was slow,
-  load 15, and timed out once; run 1 matched all 18 screenshots).
+  gameai.cpp, gamesys.cpp, support.cpp, GuiGame.cpp, pickup.cpp (23): `GenSplineAlreadyClosed`,
+  `AIPathCnxControllerSetOnRange`, `GameSystem::CanPause`, `cbEdTintCol` exact. 115 small
+  functions in 71 files are still untried (2026-12-04).
+- Running: batch passes over nu2api's nu3d and nucore (26) and DynoSDK (22).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a

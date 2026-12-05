@@ -3849,6 +3849,17 @@ exact; `tools/permute.py` automates some of them.
       can't match them;
     - a one-byte jump-offset difference can be `mov eax,[abs]` (5 bytes) against the ecx form (6
       bytes): register choice only.
+    More (`GenSplineAlreadyClosed`, `AIPathCnxControllerSetOnRange`, `CanPause`, `cbEdTintCol`,
+    `NuFileEndBlkRead`):
+    - several `return 0` exits the original lays out as one early block: split the first
+      guard's last test into its own `if (x) return 0;` (a combined `||` puts the block last);
+    - a wrapper inline that guards only the holder lets a NULL inner pointer fall into the
+      inner function's own test (a `je` a few bytes off can be a different target);
+    - a bound decremented in place (`dec ebx`) is `to--;` then `i <= to`;
+    - `[edi+ebp+0x7c8]` wants the index in a local and `TABLE[i].field` at each use; a
+      `T *t = &TABLE[i]` folds it into one register;
+    - `mov edi,[g]; dec edi; mov [g],edi` with edi reused is `cnt = g - 1; g = cnt;`;
+    - a local holding a constant is folded back into the constant.
     Dead ends: `mov eax,1` before `pop esi` in small actions; a bitfield read-modify-write through
     a register (`Action_SetTargetable`). An orig-only `faddp` at an arm's end can be cross-jumped
     into a shared tail in ours (`GUIWindow::Animate`: the same sum, not a miscompile).
