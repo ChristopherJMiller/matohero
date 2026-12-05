@@ -5679,21 +5679,19 @@ void LevelManager::FindShootable(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SHOOTABLEINIT *Init;
     SHOOTABLE *Data;
     int i;
-    int numShootables;
-    int InstpuzzCount;
     PUZZLE *Puzz;
     PUZZLESEGMENT *seg;
     SHOOTABLEINIT *edShootableInit;
     SHOOTABLEINIT *Cur;
     int InList;
     int j;
-    VuVec pos;
     int cnt;
     SHOOTABLE *Shoot;
     char *Name;
-    VuVec *MPos;
 
     OrganisePuzzleList();
+    {
+    int Counts[3][2];
     Init = &DefaultPuzzleShootableInit;
     NumShootable = 0;
     ShootableCount = 0;
@@ -5718,8 +5716,10 @@ void LevelManager::FindShootable(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     DefaultPuzzleShootableInit.MaxLegoPickups = 20;
     Init = LEV->LevelControl.ShootableInit;
     InList = 0;
-    numShootables = 0;
-    InstpuzzCount = 0;
+    for (i = 0; i < 3; i++) {
+        Counts[i][0] = 0;
+        Counts[i][1] = 0;
+    }
     Cur = Init;
     if (Init != NULL) {
         do {
@@ -5741,8 +5741,7 @@ counted:
     for (Init = LEV->LevelControl.ShootableInit; Init != NULL; Init = Init->Next) {
         if (!Init->RefOnly && Init->Amend == NULL) {
             if (Init->Objs[0].Name != NULL) {
-                cnt = NuSpecialFindMultiWC(LEV->Scene, NULL, NULL, Init->Objs[0].Name, 100, 0);
-                numShootables += cnt;
+                Counts[0][0] += NuSpecialFindMultiWC(LEV->Scene, NULL, NULL, Init->Objs[0].Name, 100, 0);
                 cnt = NuSpecialFindMultiWC(LEV->Scene, NULL, NULL, Init->Objs[0].Name, 100, 0);
                 NumShootable += cnt;
                 if (Init->SpawnPuzzleName != NULL) {
@@ -5760,10 +5759,11 @@ counted:
     for (Puzz = LEV->LevelControl.PuzzleInit; Puzz != NULL; Puzz = Puzz->Next) {
         for (seg = Puzz->PuzzleSegment; seg != NULL; seg = seg->Next) {
             if (seg->BecomeShootableType != NULL) {
-                InstpuzzCount++;
                 NumShootable++;
+                Counts[2][0]++;
             }
         }
+    }
     }
     Data = (SHOOTABLE *)((Buffer->intaddr + 15) & ~15);
     ShootableData = Data;
@@ -5777,9 +5777,10 @@ counted:
     }
     for (Puzz = LEV->LevelControl.PuzzleInit; Puzz != NULL; Puzz = Puzz->Next) {
         for (seg = Puzz->PuzzleSegment; seg != NULL; seg = seg->Next) {
-            if (seg->BecomeShootableType != NULL) {
+            char *BecomeType = seg->BecomeShootableType;
+            if (BecomeType != NULL) {
                 for (Init = LEV->LevelControl.ShootableInit; Init != NULL; Init = Init->Next) {
-                    if (NuStrICmp(Init->Name, seg->BecomeShootableType) == 0) {
+                    if (NuStrICmp(Init->Name, BecomeType) == 0) {
                         seg->BecomeShootable = Data;
                         RegisterShootableSingle(Init, seg->BecomeShootableName, seg, Buffer, BufferEnd, Data, NULL);
                         Data++;
@@ -5835,11 +5836,11 @@ counted:
             ShootableLists[0].Shootables[ShootableLists[0].Size] = Shoot;
             ShootableLists[0].Size++;
         }
-        if (Shoot->Init != NULL && (Name = Shoot->Init->SpawnPuzzleName) != NULL) {
-            MPos = (VuVec *)&Shoot->Mtx.m[3][0];
-            pos.x = MPos->x;
-            pos.y = MPos->y;
-            pos.z = MPos->z;
+        if (Shoot->Init != NULL && Shoot->Init->SpawnPuzzleName != NULL) {
+            char *Name = Shoot->Init->SpawnPuzzleName;
+            VuVec pos;
+            NUVEC *MPos = (NUVEC *)&Shoot->Mtx.m[3][0];
+            *(NUVEC *)&pos = *MPos;
             if (GF(0x6c) == 0) {
                 Shoot->ToPuzzle = CreateInstPuzzleByName(Name, &pos, Shoot, Buffer, BufferEnd, Data);
                 Data++;
