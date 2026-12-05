@@ -1894,7 +1894,7 @@ void VFX_Process(float dt) {
                                                 VFX_RotateMtxToFaceOn(&m2);
                                             }
                                             newcut->alpha = 0.0f;
-                                            newcut->gframe = vfx->key[j].parameter1;
+                                            newcut->rate = vfx->key[j].parameter1;
                                             instNuGCutSceneReset(newcut);
                                             instNuGCutSceneSetMtx(newcut, &m2);
                                             instNuGCutSceneWaitAtEnd(newcut, 0);

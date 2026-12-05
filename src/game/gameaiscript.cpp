@@ -7300,7 +7300,7 @@ GAMEACT(CreateCreatures) {
                 pos.w = 1.0f;
                 cr = theCreatureManager->AddDynamicCreature(type, pos, roty, scriptname, &locator->pathinfo, group, set_on_surface, creature_set);
                 if (cr != NULL) {
-                    CREATURE_AI(cr)->respawn_locator = locator;
+                    CREATURE_AI(cr)->locator = locator;
                 }
             }
         }
