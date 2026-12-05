@@ -777,11 +777,13 @@ __inline int NuFileSeek(NUFILE fh, int offset, int origin) {
 // FUNCTION: BIONICLE 0x566dd0
 void NuFileEndBlkRead(NUFILE fh) {
     int pos;
+    int cnt;
 
-    blkcnt--;
+    cnt = blkcnt - 1;
+    blkcnt = cnt;
     pos = NuFilePos(fh);
-    if (pos != nufile_blkinfo[blkcnt].pos + nufile_blkinfo[blkcnt].hdr.size) {
-        NuFileSeek(fh, nufile_blkinfo[blkcnt].pos + nufile_blkinfo[blkcnt].hdr.size, 0);
+    if (pos != nufile_blkinfo[cnt].pos + nufile_blkinfo[cnt].hdr.size) {
+        NuFileSeek(fh, nufile_blkinfo[cnt].pos + nufile_blkinfo[cnt].hdr.size, 0);
     }
 }
 
