@@ -321,9 +321,20 @@ portable platform layer for Linux.
   (the PS2's `Counts[3][2]` zeroed by the PS2's loop, which keeps the original's two dead stores;
   the worker's unused address-of pointer gave the same code and was replaced),
   `CutSceneManager::LoadCutScenes` 44.4% to 56.1% (frame exact; array members tested in the
-  name-compare condition as the original's `lea; test`). Smoke next.
-- Running: round 3 continued: `NuShaderObjectKeyGenerate3`, `LevelManager::ProcessShootable`,
-  `TerrainCharacter::ProcessBegin`, `Action_GoToLocator`.
+  name-compare condition as the original's `lea; test`). Smoke PASS (797 s, coverage 2770):
+  `AIScriptProcess` called 20,598 times, `LoadCutScenes` 3, `FindShootable` 1.
+- Round 3, ninth set: `LevelManager::ProcessShootable` 65.4% to 87.1% (the PS2's block shape: a
+  `grow` flag, the growth block first; read from the PS2 disassembly), `NuShaderObjectKeyGenerate3`
+  33.2% to 50.6% (stage-0 bit tests as int inlines narrowed with `(char)`),
+  `TerrainCharacter::ProcessBegin` 63.6% to 66.7% (Dir before Start). Lead, not merged:
+  `Crc16`/`Crc16Reverse` are their own compiland by address (after shaderSemantics', before
+  shader_dictionary's); moving them makes KeyGenerate3 reread `*key` after the call as the
+  original, but raw falls 50.58% to 50.14% until its tail is solved
+  (`build/scratch/r3/crc16-move.patch`). Smoke next.
+- Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
+  fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
+  hand pass; two batches of them (game code; engine and editor) are running.
+- Running: `Action_GoToLocator`, the two 95% batches.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a

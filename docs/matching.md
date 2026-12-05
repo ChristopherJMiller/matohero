@@ -3973,6 +3973,36 @@ exact; `tools/permute.py` automates some of them.
       (`build/scratch/r3/blind.py`: ~20 of `FindBestTarget`'s ~30 missing points are placement); an
       inline-asm `result` temp merges slots with unrelated flags, so write the asm result into the
       named local (`VU_MAGNITUDE`).
+    - read the PS2's disassembly (llvm-objdump of `orig/ps2proto/BION~213.ELF`) for control-flow
+      shape and for how it touches a local, not only the stdump's names: `ProcessShootable`'s
+      `grow` flag with the growth block first (65% to 87%; the goto version laid the blocks out
+      differently and lost the zero register); `FindShootable`'s dead `Counts[3][2]` stores come
+      back through the PS2's own zeroing loop (a variable index keeps the array in memory; MSVC
+      then drops only the zero stores of elements never read), not an unused `&Counts` pointer;
+    - list every jump to a target before calling a block a loop: `AIScriptProcess`'s jumps back
+      to the pop test were the first loop's break arms, so the pop is an `if` (one per frame),
+      where ours had looped (a logic fix);
+    - a "store order" difference can be a missing initialisation: `cropToCircle2` zeroed a field
+      both arms set (dead) where the original zeroes `radar2.z`, which the intersection reads;
+    - check each field read's displacement, not its name: `Configure` read the UV set at +0xa8
+      and +0xaa (short) where the original reads bytes at +0xae and +0xaa;
+    - inline predicates: the positive test first (`if (f->stage == 0) return x; return 0;`) or
+      an `&&` chain leaves no result temporary, where `if (c) return 0;` first, a ternary or a
+      local `r` keep a slot; an int inline narrowed with `(char)` at the call gives `and eax,1;
+      cmp al,bl`; a bool inline on a flags word gives `shr; test al,1`; read the member
+      (`filter->desc`) where the original reloads `[edi]`, not a cached local;
+    - `lea eax,[reg+N]; test eax,eax; je` in a condition chain is a struct array member tested
+      as a condition (always true, kept by MSVC 7.1); `lea reg,[esi+N]` then dword stores
+      through it is a constant-size `memset` of a member struct; a `mov edx,[g+N]; mov
+      [eax+N],edx` chain is a per-field copy (a struct assign gives `rep movsd`);
+    - a field the original reads once and reloads from a spill across a call loop is a source
+      local (`seg->BecomeShootableType` across `NuStrICmp`); a statement on the wrong side of a
+      divide or a pointer bump (`VuVec *Dst = Out++;` before the divide in `ClipPolyToPlanes`)
+      can be most of a gap that looks like register naming;
+    - callees defined in the same file let MSVC forward values across the call; the original
+      rereading after a call is a hint the callee is in another compiland (check the address
+      layout: `Crc16` sits after shaderSemantics');
+    - `for (i = 0; 4 > i; i++)` stays rolled where `i < 4` is unrolled.
     - an inlined `VuVec::operator*` is a body-local temp copied to the destination; a vector the
       original builds in a matrix row is a reference to the row (`VuVec &up = *(VuVec *)M.m[1];`);
       `a || b` with the body between the tests and the else after is `if (a) goto body; if (b) {
