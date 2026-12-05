@@ -4159,9 +4159,10 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
         return;
     }
     processor->script_timer += dt;
-    if (0 < processor->nactive_refscripts) {
-        for (i = 0; i < processor->nactive_refscripts; i++) {
-            refscript = processor->active_refscripts[i];
+    {
+        AIREFSCRIPT **refp = processor->active_refscripts;
+        for (i = 0; i < processor->nactive_refscripts; i++, refp++) {
+            refscript = *refp;
             if (NuListGetHead(&refscript->conditions) != NULL &&
                 AIScriptProcessStateConditions(aisys, &refscript->conditions, apiobj, ai, processor, dt, 1) == NULL) {
                 processor->nactive_refscripts = i;
@@ -4181,13 +4182,8 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
             }
         }
     }
-    /* The original repeats this pop (its jmp back to the count reload at 0x4d8bbd): every
-     * finished reference script whose base state is current returns in the same frame. */
-    for (;;) {
-        i = processor->nactive_refscripts;
-        if (!(i != 0 && processor->new_aistate == NULL && processor->aiscript->base == processor->aistate)) {
-            break;
-        }
+    i = processor->nactive_refscripts;
+    if (i != 0 && processor->new_aistate == NULL && processor->aiscript->base == processor->aistate) {
         refscript = processor->active_refscripts[i - 1];
         processor->nactive_refscripts = i - 1;
         if (i - 1 != 0) {
@@ -4244,12 +4240,7 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
                 processor->action_pos.z = 0.0f;
                 processor->action_pos.y = 0.0f;
                 processor->action_pos.x = 0.0f;
-                processor->action_pathinfo.path = NULL;
-                processor->action_pathinfo.cnx = NULL;
-                *(unsigned int *)&processor->action_pathinfo.dir = 0;
-                *(unsigned int *)&processor->action_pathinfo.nextcheck = 0;
-                processor->action_pathinfo.dist = 0.0f;
-                processor->action_pathinfo.width = 0.0f;
+                memset(&processor->action_pathinfo, 0, sizeof(AIPATHINFO));
                 if (ai != NULL) {
                     ai->speed = 0;
                     ai->goalnode = NULL;
