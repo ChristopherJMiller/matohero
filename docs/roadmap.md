@@ -481,8 +481,18 @@ portable platform layer for Linux.
   both were left out. Un-held gains now get the same fgroup before/after check.
 - Smoke PASS (626 s, coverage 2788) with the 23 changed functions hooked; `AISysCharacterTestPathCnx` 2287399
   calls, `charbaseSetAnim` 141596, `HitTarget` 3398.
-- Running: the permuter batch (r3-perm, the rest of the 452); near-miss passes on 13 uncounted 93%+ functions
-  with no round 3 notes, aimed at the count (r3-near1).
+- Near misses (notes.near1.md): of 13 uncounted 93%+ functions with no round 3 notes, one raised
+  (`ShaderCompilerDictionary::Expand` 94.8%), none counted. `MidSpecialMove` and `GenerateDynamicEllipse` are
+  PROVEN but not same_code (scheduling).
+- dfequiv over the 297 uncounted 85%+ functions (build/scratch/r3/dfequiv-scan85-r3.txt): 23 PROVEN, none
+  same_code (5 same_code_paired). Only three refuse on a data address the two builds name differently (the
+  matrix pool at pool-0x40 in `NuRndrGScnObjClipFlag`, `BitCountTable[36]` in `NuTexCreate`, timeGetTime's IAT
+  slot in `UpdateVoices`), so an alias-pairing extension is not worth a unit yet. The largest buckets are still
+  control-flow shape (25), a register at a block edge (13) and effect counts (11).
+- Running: the permuter batch (r3-perm, the rest of the 452); near-miss passes on the uncounted 95%+ functions
+  of 1 KB or more (25 functions, 53 KB): set A (r3-near2: `GenDebIndexBounceXZ`, `CollideWithContextMovement`,
+  `SplashDamage`, `rtlGetFogSet`, `NuDatOpenEx`, `ProcessLinkUpWindow`) and set B (r3-near3: the two
+  `RadarMap::drawSegment`s, `ProcessTarget`, `edgraCalculatePage`, `BezierLinePos`, `NuRainProcess`).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
