@@ -328,7 +328,7 @@ static float Condition_MovingBeyondOpponent(AISYS *aisys, AISCRIPTPROCESS *proce
     if (ai != NULL && ai->apiobj != NULL && (ch = AI_CREATURE(ai)) != NULL && ch->Opponent != NULL) {
         NuVecSub((NUVEC *)&vToOpponent, (NUVEC *)((char *)ch->Opponent + 0x3c), &ai->apiobj->pos);
         vMoveDir = -*(VuVec *)((char *)ch + 0x6c0);
-        if (vToOpponent.Dot(vMoveDir) < 0.0f) {
+        if (vToOpponent.x * vMoveDir.x + vMoveDir.y * vToOpponent.y + vToOpponent.z * vMoveDir.z < 0.0f) {
             return 1.0f;
         }
     }

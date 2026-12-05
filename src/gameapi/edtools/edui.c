@@ -1295,8 +1295,8 @@ static unsigned int eduicbProcessTexturePick(EDUIMENU *m, EDUIITEM *item, float 
     } else {
         dy = (dy + 32) * 255 / 223;
     }
-    ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)dx / (((EDUIITEM_TEXTUREPICK *)item)->zoom * 8192.0f) + ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which];
-    ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] = (float)dy / (((EDUIITEM_TEXTUREPICK *)item)->zoom * 8192.0f) + ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which];
+    ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] = ((float)dx) / (((EDUIITEM_TEXTUREPICK *)item)->zoom * 8192.0f) + ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which];
+    ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] = ((float)dy) / (((EDUIITEM_TEXTUREPICK *)item)->zoom * 8192.0f) + ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which];
     ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] = MIN(1.0f, MAX(0.0f, ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which]));
     ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] = MIN(1.0f, MAX(0.0f, ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which]));
     ladj = pad->l2_alg;

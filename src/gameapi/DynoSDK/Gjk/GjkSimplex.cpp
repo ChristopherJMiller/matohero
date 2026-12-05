@@ -145,6 +145,17 @@ static __inline float AbsF(float f) {
     return r;
 }
 
+/* The dot products the original computed, each with its own term grouping. */
+static __inline float DotYZX(VuVec &n, VuVec &v) {
+    return (n.y * v.y + n.z * v.z) + n.x * v.x;
+}
+static __inline float DotXZY(VuVec &n, VuVec &v) {
+    return (n.x * v.x + n.z * v.z) + n.y * v.y;
+}
+static __inline float DotZXY(VuVec &n, VuVec &v) {
+    return (n.z * v.z + n.x * v.x) + n.y * v.y;
+}
+
 /* Whether the origin is inside the tetrahedron v0 v1 v2 v3: it is on the same side of each
  * face as the opposite vertex. */
 // FUNCTION: BIONICLE 0x5b2b70
@@ -168,10 +179,10 @@ bool OriginInTetrahedron(VuVec &v0, VuVec &v1, VuVec &v2, VuVec &v3) {
     A = v0 - v3;
     B = v1 - v3;
     NuVecCross((NUVEC *)&normal4, (NUVEC *)&A, (NUVEC *)&B);
-    return (0.0f < normal1.Dot(v0)) != (0.0f < normal1.Dot(v3)) &&
-           (0.0f < normal2.Dot(v1)) != (0.0f < normal2.Dot(v0)) &&
-           (0.0f < normal3.Dot(v2)) != (0.0f < normal3.Dot(v1)) &&
-           (0.0f < normal4.Dot(v3)) != (0.0f < normal4.Dot(v2));
+    return (0.0f < DotYZX(normal1, v0)) != (0.0f < DotXZY(normal1, v3)) &&
+           (0.0f < normal2.Dot(v1)) != (0.0f < DotZXY(normal2, v0)) &&
+           (0.0f < DotXZY(normal3, v2)) != (0.0f < normal3.Dot(v1)) &&
+           (0.0f < DotXZY(normal4, v3)) != (0.0f < DotXZY(normal4, v2));
 }
 
 /* The index of the component of v with the smallest magnitude. */

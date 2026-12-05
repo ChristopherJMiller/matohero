@@ -1676,6 +1676,11 @@ void SetPalNtsc(int Pal) {
     CalcFrameTimes();
 }
 
+/* A dot product summed z, y, x (as the original groups it). */
+static __inline float DotZYX(VuVec *a, VuVec *b) {
+    return a->z * b->z + a->y * b->y + a->x * b->x;
+}
+
 // FUNCTION: BIONICLE 0x4a1870
 float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
     float BestDistSqr;
@@ -1708,10 +1713,7 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
                 BestK = 0.0f;
             }
         } else {
-            float sx = Spline->SegDir[i].x;
-            float sy = Spline->SegDir[i].y;
-            float sz = Spline->SegDir[i].z;
-            SegMagSqr = sz * sz + sy * sy + sx * sx;
+            SegMagSqr = DotZYX(&Spline->SegDir[i], &Spline->SegDir[i]);
             if (SegMagSqr <= ABdotAP) {
                 VuVec *q = &Spline->Points[i + 1];
                 AP.x = Pos->x - q->x;
