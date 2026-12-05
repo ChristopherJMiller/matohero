@@ -3830,6 +3830,25 @@ exact; `tools/permute.py` automates some of them.
       call (`RegisterPakFile`'s `bank * 73 + n`);
     - a search loop whose hit jumps past `w = NULL` gives the original's `xor` after the loop
       (MSVC threads the jump when a second test follows, so `SetQuery` stays).
+    Later passes (levelmgr.cpp: `RenderAbilityTrigger`, `FindCharDefAreas`; creature.cpp:
+    `UpdateTargVel`):
+    - a callee-saved register that only a guarded loop uses is pushed after the guard
+      (shrink-wrapping); when the original pushes it in the prologue, set the variable before
+      the guard (`i = 1; if (n > 0) {...}`);
+    - calls through one folded empty-function alias can take different argument counts: the
+      caller's `add esp,N` shows the real total;
+    - `inc edi` before `add esi,K` is `for (...; i++, p++)`; `i++` in the body with
+      `while (i - 1 < n)` gives `inc` then `lea r,[r-1]`;
+    - a struct local the original builds in place (`v = A - B`, scaled, then `&v` passed) is
+      declared at its point of use (`VuVec v = A - B;`); declared at the top, ours made a copy;
+    - MSVC lays out `if (a || b || c) X else Y` and its inversions the same way, so an
+      original's inline shared block can mean separate source arms (`ProcessHealthPulse`:
+      per-arm copies 88% against 75% merged);
+    - unwind-state stores in a constructor or destructor (`mov byte [esp+N],0/1`) mean a real
+      member subobject with a destructor (FPSPlayer's Creature at 0x10): the cast-call form
+      can't match them;
+    - a one-byte jump-offset difference can be `mov eax,[abs]` (5 bytes) against the ecx form (6
+      bytes): register choice only.
     Dead ends: `mov eax,1` before `pop esi` in small actions; a bitfield read-modify-write through
     a register (`Action_SetTargetable`). An orig-only `faddp` at an arm's end can be cross-jumped
     into a shared tail in ours (`GUIWindow::Animate`: the same sum, not a miscompile).

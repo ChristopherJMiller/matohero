@@ -219,7 +219,12 @@ portable platform layer for Linux.
   `Action_ProcessBoss` exact, three raised; GuiMaker.cpp (11): `FindWindow`,
   `CloseAllWindowsImmediately`, `RegisterPakFile` exact. Left: SetQuery (jump threading),
   `GUIWindow::Animate` (a faddp cross-jumped into a shared tail), the small actions' epilogue order.
-- Running: batch passes over levelmgr.cpp (8) and player.cpp/creature.cpp (11). Main's smoke to rerun on a quieter machine (the last one was slow,
+  levelmgr.cpp (8): `RenderAbilityTrigger` and `FindCharDefAreas` exact; player.cpp and
+  creature.cpp (11): `Creature::UpdateTargVel` exact. Lead: `FPSPlayer::FPSPlayer` and
+  `~FPSPlayer` (93.6%, 67.5%) need Creature as a real member at 0x10 in player.h (the original's
+  unwind states around the Creature constructor and destructor).
+- Running: batch passes over two mixed sets (gameai.cpp, gamesys.cpp, support.cpp, GuiGame.cpp,
+  pickup.cpp: 23; edui.c, nurndr.c, nufile.c, debris.c, nuspecial.c: 19). Main's smoke to rerun on a quieter machine (the last one was slow,
   load 15, and timed out once; run 1 matched all 18 screenshots).
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
