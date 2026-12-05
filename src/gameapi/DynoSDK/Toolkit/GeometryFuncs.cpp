@@ -47,7 +47,7 @@ float RayCastCapsule(VuVec &Origin, VuVec &Norm, VuVec &C0, VuVec &C1, float Rad
     float a = n.x * n.x + n.y * n.y + n.z * n.z;
     double b = m.x * n.x + m.y * n.y + m.z * n.z;
     double Disc = b * b - ((m.x * m.x + m.y * m.y + m.z * m.z) - (d.x * d.x + d.y * d.y + d.z * d.z) * Radius * Radius) * a;
-    if (Disc < 0.0f) {
+    if ((float)Disc < 0.0f) {
         return -FLT_MAX;
     }
     Disc = sqrt(Disc);
