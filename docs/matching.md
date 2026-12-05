@@ -4089,6 +4089,45 @@ exact; `tools/permute.py` automates some of them.
     registers where the real function spills. Check dfequiv before polishing a 95-97% function
     whose diff is only order: it may already be proven.
 
+  - **Bug scans over the uncounted functions (2026-12-05).** Each scan pairs one kind of operation
+    between the two sides and reads only the disagreements:
+    - *memset, second pass:* before calling a function "PS2 memset, ours none", check whether the
+      memset follows NuMemAllocFn/AIScriptAlloc/a bump-and-align (an inlined helper's), whether the
+      x86 already shows `rep stosd` or zero stores ours matches, and whether the regex missed it.
+    - *Float groupings (tools/fgroup.py):* MSVC 7.1 can re-associate a product chain (`m * c.x *
+      size.x` compiled as `(m*size.x)*c.x`); a float local for the struct member keeps the written
+      association (NuPartSetRepeatBox). It regroups three-term sums itself (`y+x+z` as `(z+y)+x`)
+      when a term sits in a register or is shared; reading the value through another path than the
+      store just made (`Velocity.x` where `vel2 = &Velocity` was written) stops store forwarding and
+      keeps the written grouping; `(float)(a + b) + c` forces `a + b` first. In a compiler-unrolled
+      loop each copy's grouping is MSVC's choice. Token-diff the trees before chasing an operand
+      order fgroup leaves unsorted.
+    - *Wrong data:* single-field swaps hide in 85-99% functions with small diffs; a per-store scan for
+      "same value, different displacement, both valid fields of the struct" found two; broad
+      operand-multiset scans mostly return scheduling noise.
+    - *NaN arms (tools/nanarm.py):* after `fcomp; fnstsw ax; test ah,0x41` the original's `jne` (LT,
+      EQ, UN) is `if (a > b)` and its `jnp` (LT, EQ) is `if (!(a <= b))`. Its weak (aligned) pairs can
+      flag reversed operands as DIFFERENT? when both sides agree.
+    - *Call sets (tools/callsets.py):* 42 functions, no bug. Merging the original's single shared call
+      through a local that picks the argument helps when the choice is a plain value (UpdateAiJump,
+      LoadCutScenes) and hurts when the shared tail also fixes argument registers or constants. An
+      "original only" callee that looks unrelated can be the next function reached through the size
+      margin: check the `ret` offsets.
+    - *Prover refusals:* of the 40 largest uncounted 90%+ functions one real difference, a store on
+      the other side of a call (PuzzleSegmentInProgress); a global load moved across stores is
+      scheduling, and "effect differs" with identical text on both sides is grouping or memory order.
+      Swapping a float sum's source operands did not change MSVC's output in either test.
+  - **Unwind funclets.** reccmp does not compare them, so a function can score 100% with the wrong
+    delete. MSVC 7.1 pairs plain `new T` with the one-argument `operator delete(void*)`; `new (x) T`
+    needs a matching placement delete, and its funclet pushes `x` after the pointer; with no matching
+    delete no unwind state is emitted. A `static` delete that does work gets register arguments and a
+    tail `jmp` in the funclet; an extern one (`inline __declspec(noinline)`) a cdecl call. The
+    early-return pool allocation is a property of the call site's inlining: opt in per class and TU
+    (`DYNO_EARLY_NEW`, DynoSDK/Toolkit/Memory.h).
+  - **Function-local statics.** reccmp e91a51bf pairs a `// GLOBAL:` marker inside a function only when
+    the parent is a global C function (the parent's decorated symbol is never a substring of the
+    PDB's undecorated `var___Func` name); tools/reccmp_fixes.py pairs them exactly, and any new tool
+    that builds a reccmp Compare must call `reccmp_fixes.install()` first.
 - **Last signal pass (hand-g33, 2026-12-03):**
   - An element address the original keeps in a callee-saved register across the first of two
     similar calls was computed before that call. Write the second call's pointer as a local
