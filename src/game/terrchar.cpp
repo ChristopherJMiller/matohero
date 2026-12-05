@@ -900,8 +900,8 @@ extern float CALCPOW_0_1f;
 /* dst = (src.x, 0, src.z): reads a returned temporary in place. */
 static __forceinline void SetXZ(VuVec &dst, const VuVec &src) {
     dst.x = src.x;
-    dst.y = 0.0f;
     dst.z = src.z;
+    dst.y = 0.0f;
     dst.w = 1.0f;
 }
 
@@ -912,6 +912,7 @@ static __forceinline void CopyXZ(VuVec &dst, const VuVec &src) {
 
 // FUNCTION: BIONICLE 0x4aaea0
 void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
+    VuVec Start;
     VuVec Dir;
     float Mag;
     int Hit;
@@ -1168,7 +1169,6 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
     }
     float UpVel;
     VuVec Move_;
-    VuVec Start;
     tm = &TargetMove;
     up = &Upwards;
     if (OnGround != 0) {
