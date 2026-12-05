@@ -53,6 +53,10 @@ portable platform layer for Linux.
    `src/stubs/<address>.c`) and limits (6–8 workers on this machine). The rnc pilot got the
    plain function exact but used its own local names and a `volatile` workaround. Briefs
    now require PS2 locals and rule out constructs that aren't in the original.
+   Review each hand-back's whole file list (`git diff --stat staging HEAD`), not only the
+   source diff: a worker once force-added `build/scratch/notes.md` (build/ is ignored), it was
+   merged and pushed with `RenderCapsule`, and every workspace made from it failed to create
+   (2026-12-05).
 
 ## Queue
 
@@ -258,7 +262,17 @@ portable platform layer for Linux.
   `SplineEditor::Process`'s whole-struct `knot->cp[i] = cps[i]` copy once the frame (the PS2's
   `VuVec tpos`) is found (`build/scratch/r3/edspline.full.cpp`); `VFX_UpdateSystems`' four
   unreferenced dwords; DynoSDK functions written with the VuVec operators (SupportFeature's lesson).
-- Running: round 3 continued: `GetManifoldTriangleBox` (12%), `RenderCapsule` (18%).
+- Round 3, third set (2026-12-05): `GetManifoldTriangleBox` 12.0% to 75.2% (fixes from the
+  original: the min/max of three as its `<` and `>` compares, the edge test entering on NaN,
+  `TriF.Normal` no longer written, sums in its groupings), `VFX_Render` 40.9% to 56.8% (the
+  blend clamp sends NaN to 1.0 and each rotation lerp is rounded to float, as the original),
+  `GetManifoldBoxBox` 34.8% to 50.3% (frame matched; the contact constructor expanded in place),
+  `RenderCapsule` 18.4% to 35.6% (rewritten from the PS2's VuVec locals). Leads: BoxBox's quad
+  block (178 bytes: the original rewrites UpF's slot before `QuadB[1]`), `VFX_Render`'s blend
+  temps once its two low dwords are found, `RenderCapsule`'s Height copies (0x40 of frame).
+- Running: round 3 continued (DynoSDK, after the SupportFeature and TriangleBox results):
+  `ClipFeatures`, `HingeJoint::AddConstraints`, `GjkSimplex::ComputeDeterminants`,
+  `Island::Sweep`.
 - Leads: `edrtlDrawLight` as a call to a static inline copy of `RndrDebugLine` (the original's likely
   form); `ProcessFaceOn3D`'s third camera arm, merged into the second in ours.
   `CalculateRightIntersection` gets the original's register parameters (cnx3to2 in ebx) only through a
