@@ -317,7 +317,8 @@ The "Next up" entries as they stood when moved; item 2's sub-entries are the bat
      `Agent::RenderManifold` exact, six raised (`VuVecWorldSpaceExtents` 40% to 66%); the
      frame pointed at the cause in 4 of 22 here, fewer than in the first passes. Pass 4 (the
      last 34): `MeshGeom::CalculateExtents` effective, five raised; a logic fix in
-     `RenderEllipse` (its second ring line uses `s1`/`y1`); `MeshGeom::GetMinMax` lacks the
+     `RenderEllipse` (its second ring line uses `s1`/`y1`; wrong, corrected in round 3: the
+     latitude-ring line uses `s0`/`h0`, by the original's frame slots); `MeshGeom::GetMinMax` lacks the
      PS2's `if (max[i] < min[i])` assert-and-print block (`FUN_005c5180(file, line)` returning a
      printer, `FUN_005c50f0`), which needs the assert mechanism modelled.
    - 35-40% band (19): `Collider::GetMinMax`, `Island::Render`, `Action_DamageSelf` exact (a
