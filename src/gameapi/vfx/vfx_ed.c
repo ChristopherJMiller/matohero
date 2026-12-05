@@ -1858,12 +1858,12 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
     float actualtime;
     VFX_KEY *key;
     float t;
-    _VUVEC axes[3];
+    _VUMTX axes;
     _VUVEC stored;
-    _VUVEC moved;
-    _VUVEC row;
     float targettime;
     VFX_DESC *vfx;
+    short ek;
+    int ki;
 
     x_move = pad->l_alg_x - 0x80;
     if (abs(x_move) < 0x20) {
@@ -1874,15 +1874,17 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
         y_move = 0;
     }
     vfx = editing_vfx;
+    ki = editing_key;
+    ek = (short)ki;
     current_key_time = -1.0f;
     tool_mode = 0;
-    if (editing_key >= 0) {
+    if (ek >= 0) {
         if ((pad->paddata & 1) != 0 && (pad->paddata_db & 1) == 0) {
             tool_mode = 1;
         } else if ((pad->paddata & 4) != 0 && (pad->paddata_db & 4) == 0) {
             tool_mode = 2;
         }
-        current_key_time = editing_vfx->key[editing_key].time;
+        current_key_time = editing_vfx->key[ki].time;
     }
     if (tool_mode == 0) {
         timeline_time = (float)x_move * timeline_zoom * 0.0001f + timeline_time;
@@ -1965,7 +1967,7 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
                 if (best >= 0) {
                     timeline_time = vfx->key[best].time;
                 }
-            } else if (editing_key >= 0) {
+            } else if (ek >= 0) {
                 if ((pad->paddata_db & 0x8000) != 0) {
                     k = FindPreviousKey(current_key_time, &current_key_time);
                     if (k >= 0) {
@@ -1981,7 +1983,7 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
                         key_cycle = 0;
                     }
                 } else if ((pad->paddata & 0x40) != 0) {
-                    editing_vfx->key[editing_key].time = timeline_time;
+                    editing_vfx->key[ki].time = timeline_time;
                     if (timeline_time > editing_vfx->duration) {
                         editing_vfx->duration = timeline_time;
                     }
@@ -1995,73 +1997,87 @@ void EffectsEdProcessTimeline(NUPAD *pad) {
             timeline_zoom = timeline_zoom * 1.01f;
         }
     } else {
-        key = &editing_vfx->key[editing_key];
+        key = &editing_vfx->key[ki];
         if (tool_mode == 1) {
             stored = *(_VUVEC *)&key->mtx._30;
             if ((pad->paddata & 4) != 0 && (pad->paddata & 8) != 0) {
                 *(_VUVEC *)&key->mtx._30 = vec_origin;
             } else if ((pad->paddata & 0x1000) != 0) {
                 *(_VUVEC *)&key->mtx._30 = vec_origin;
-                VuMtxMulAssign(&key->mtx, 0, &Scale_up.m);
-                *(_VUVEC *)&editing_vfx->key[editing_key].mtx._30 = stored;
-            } else if ((pad->paddata & 0x4000) == 0) {
-                axes[0] = local_VFX_axes_x;
-                axes[1] = v010;
-                axes[2] = local_VFX_axes_z;
-                VuVecSubAssign((_VUVEC *)&key->mtx._30, 0, VuVecScale(&axes[(pad->paddata & 2) != 0 ? 2 : 1], 0, &moved, (float)y_move * 0.0005f));
-                VuVecAddAssign((_VUVEC *)&key->mtx._30, 0, VuVecScale(&axes[0], 0, &moved, (float)x_move * 0.0005f));
-            } else {
+                VuMtxMulAssign(&editing_vfx->key[ki].mtx, 0, &Scale_up.m);
+                *(_VUVEC *)&editing_vfx->key[ki].mtx._30 = stored;
+            } else if ((pad->paddata & 0x4000) != 0) {
                 *(_VUVEC *)&key->mtx._30 = vec_origin;
-                VuMtxMulAssign(&key->mtx, 0, &Scale_down.m);
-                *(_VUVEC *)&editing_vfx->key[editing_key].mtx._30 = stored;
+                VuMtxMulAssign(&editing_vfx->key[ki].mtx, 0, &Scale_down.m);
+                *(_VUVEC *)&editing_vfx->key[ki].mtx._30 = stored;
+            } else {
+                {
+                    _VUVEC *sel;
+                    _VUVEC *dst;
+                    _VUVEC moved;
+
+                    axes.v[0] = local_VFX_axes_x;
+                    axes.v[1] = v010;
+                    axes.v[2] = local_VFX_axes_z;
+                    dst = (_VUVEC *)&editing_vfx->key[ki].mtx._30;
+                    sel = &axes.v[1];
+                    if ((pad->paddata & 2) != 0) {
+                        sel = &axes.v[2];
+                    }
+                    VuVecSubAssign(dst, 0, VuVecScale(sel, 0, &moved, (float)y_move * 0.0005f));
+                    dst = (_VUVEC *)&editing_vfx->key[ki].mtx._30;
+                    VuVecAddAssign(dst, 0, VuVecScale(&axes.v[0], 0, &moved, (float)x_move * 0.0005f));
+                }
             }
         } else if (tool_mode == 2) {
             stored = *(_VUVEC *)&key->mtx._30;
             *(_VUVEC *)&key->mtx._30 = vec_origin;
             if (((pad->paddata_db & 4) != 0 && (pad->paddata & 8) != 0) || ((pad->paddata & 4) != 0 && (pad->paddata_db & 8) != 0)) {
-                row = *(_VUVEC *)&editing_vfx->key[editing_key].mtx;
-                t = NuFloor(VuVecMagnitude(&row, 0) * 100.0f) * 0.01f;
-                NuMtxCopy(&editing_vfx->key[editing_key].mtx, &numtx_identity);
-                key = &editing_vfx->key[editing_key];
+                _VUVEC row;
+
+                row = *(_VUVEC *)&editing_vfx->key[ki].mtx;
+                t = NuFloor(VuVecMagnitude(&row, 0) * 100.0f);
+                t = t * 0.01f;
+                NuMtxCopy(&editing_vfx->key[ki].mtx, &numtx_identity);
+                key = &editing_vfx->key[ki];
                 key->mtx._00 = t;
                 key->mtx._11 = t;
                 key->mtx._22 = t;
                 key->mtx._33 = 1.0f;
             }
-            key = &editing_vfx->key[editing_key];
             if ((pad->paddata & 2) != 0) {
                 if ((pad->paddata_db & 0x8000) != 0) {
-                    VuMtxMul(&Rotate_90_RollLeft.m, &key->mtx, &key->mtx);
+                    VuMtxMul(&Rotate_90_RollLeft.m, &editing_vfx->key[ki].mtx, &editing_vfx->key[ki].mtx);
                 } else if ((pad->paddata_db & 0x2000) != 0) {
-                    VuMtxMul(&Rotate_90_RollRight.m, &key->mtx, &key->mtx);
+                    VuMtxMul(&Rotate_90_RollRight.m, &editing_vfx->key[ki].mtx, &editing_vfx->key[ki].mtx);
                 }
             } else if ((pad->paddata_db & 0x8000) != 0) {
-                VuMtxMulAssign(&key->mtx, 0, &Rotate_90_Left.m);
+                VuMtxMulAssign(&editing_vfx->key[ki].mtx, 0, &Rotate_90_Left.m);
             } else if ((pad->paddata_db & 0x2000) != 0) {
-                VuMtxMulAssign(&key->mtx, 0, &Rotate_90_Right.m);
+                VuMtxMulAssign(&editing_vfx->key[ki].mtx, 0, &Rotate_90_Right.m);
             }
             if ((pad->paddata_db & 0x1000) != 0) {
-                VuMtxMul(&Rotate_90_Forward.m, &key->mtx, &key->mtx);
+                VuMtxMul(&Rotate_90_Forward.m, &editing_vfx->key[ki].mtx, &editing_vfx->key[ki].mtx);
             } else if ((pad->paddata_db & 0x4000) != 0) {
-                VuMtxMul(&Rotate_90_Back.m, &key->mtx, &key->mtx);
+                VuMtxMul(&Rotate_90_Back.m, &editing_vfx->key[ki].mtx, &editing_vfx->key[ki].mtx);
             }
             if ((pad->paddata & 2) != 0) {
                 if (x_move < -0x50) {
-                    VuMtxMul(&Rotate_RollLeft.m, &key->mtx, &key->mtx);
+                    VuMtxMul(&Rotate_RollLeft.m, &editing_vfx->key[ki].mtx, &editing_vfx->key[ki].mtx);
                 } else if (x_move > 0x50) {
-                    VuMtxMul(&Rotate_RollRight.m, &key->mtx, &key->mtx);
+                    VuMtxMul(&Rotate_RollRight.m, &editing_vfx->key[ki].mtx, &editing_vfx->key[ki].mtx);
                 }
             } else if (x_move < -0x50) {
-                VuMtxMulAssign(&key->mtx, 0, &Rotate_Left.m);
+                VuMtxMulAssign(&editing_vfx->key[ki].mtx, 0, &Rotate_Left.m);
             } else if (x_move > 0x50) {
-                VuMtxMulAssign(&key->mtx, 0, &Rotate_Right.m);
+                VuMtxMulAssign(&editing_vfx->key[ki].mtx, 0, &Rotate_Right.m);
             }
             if (y_move < -0x50) {
-                VuMtxMul(&Rotate_Forward.m, &key->mtx, &key->mtx);
+                VuMtxMul(&Rotate_Forward.m, &editing_vfx->key[ki].mtx, &editing_vfx->key[ki].mtx);
             } else if (y_move > 0x50) {
-                VuMtxMul(&Rotate_Back.m, &key->mtx, &key->mtx);
+                VuMtxMul(&Rotate_Back.m, &editing_vfx->key[ki].mtx, &editing_vfx->key[ki].mtx);
             }
-            *(_VUVEC *)&key->mtx._30 = stored;
+            *(_VUVEC *)&editing_vfx->key[ki].mtx._30 = stored;
         }
     }
 common:
