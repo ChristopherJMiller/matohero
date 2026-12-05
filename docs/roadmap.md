@@ -654,7 +654,10 @@ lever.
    same-value immediates dropped): no bug beyond `LoadAll`'s (already fixed); the rest are
    folded vtables, static guards, rdata constants at other addresses, loop end pointers, base
    pointer choices and scheduling. Scripts kept in build/scratch/opnames/ (`opscan2.py --min
-   0.8`); worth a rerun below 80% some time.
+   0.8`). **Correction (2026-12-05):** opscan2's window left out our .data/.bss, so it saw only
+   constants on our side; `opnames/r3/opscan5.py` (both data ranges, ours mapped into the original's
+   space) and `opscan6.py` (replacement blocks) reran 40-80% (107) and 80%+ (99): no wrong data
+   (build/scratch/r3/notes.opscan.md).
 4. **Small functions** (<800 B): quick passes, nearest first; the 70-99% pool was worked on
    2026-11-28 (log), so the next is 60-80%.
 5. ~~**Frame-signal functions at 50-85%**~~ **done 2026-11-28** (the 13 untried):
