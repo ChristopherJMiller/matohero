@@ -1059,9 +1059,12 @@ static void fnGUIWindowDependency(NUFPAR *fp) {
  * info (inlined there); 0 when the pool is full. */
 // FUNCTION: BIONICLE 0x4bfc90
 static int GUIWindowAddText() {
+    int bank;
+
     if (pGUI.window->bolt_on_text == NULL) {
+        bank = theGuiMaker->m_DataBankCurrent;
         pGUI.window->bolt_on_text = MemoryPoolAllocator::CreateObject<GUIText>(
-            theGuiMaker->CurrentBank().TextPool);
+            theGuiMaker->m_DataBank[bank].TextPool);
         if (pGUI.window->bolt_on_text == NULL) {
             return 0;
         }
@@ -1108,9 +1111,12 @@ static void fnGUIWindowMargin(NUFPAR *fp) {
 
 // FUNCTION: BIONICLE 0x4bfe70
 static int GUIWindowAddButton() {
+    int bank;
+
     if (pGUI.window->bolt_on_button == NULL) {
+        bank = theGuiMaker->m_DataBankCurrent;
         pGUI.window->bolt_on_button = MemoryPoolAllocator::CreateObject<GUIButton>(
-            theGuiMaker->CurrentBank().ButtonPool);
+            theGuiMaker->m_DataBank[bank].ButtonPool);
         if (pGUI.window->bolt_on_button == NULL) {
             return 0;
         }
@@ -1200,9 +1206,12 @@ static void fnGUIWindowSlider(NUFPAR *fp) {
 
 // FUNCTION: BIONICLE 0x4c01d0
 static int GUIWindowAddList() {
+    int bank;
+
     if (pGUI.window->bolt_on_list == NULL) {
+        bank = theGuiMaker->m_DataBankCurrent;
         pGUI.window->bolt_on_list = MemoryPoolAllocator::CreateObject<GUIList>(
-            theGuiMaker->CurrentBank().ListPool);
+            theGuiMaker->m_DataBank[bank].ListPool);
         if (pGUI.window->bolt_on_list == NULL) {
             return 0;
         }

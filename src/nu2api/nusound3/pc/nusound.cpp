@@ -1449,16 +1449,21 @@ int WavReader::SeekTime(float seconds) {
     int align = format.nBlockAlign;
     int sample;
     int limit;
+    int result;
 
     sample = (int)((format.nAvgBytesPerSec / align) * seconds);
     current_sample = sample;
     limit = PCMIN(end_sample, sample);
     if (start_sample > limit) {
-        current_sample = start_sample;
-        return align * start_sample;
+        result = start_sample;
+    } else {
+        result = end_sample;
+        if (result >= sample) {
+            result = sample;
+        }
     }
-    current_sample = PCMIN(end_sample, sample);
-    return align * current_sample;
+    current_sample = result;
+    return align * result;
 }
 
 /* Queues a command for the stream thread; false when the queue (8 entries) is full. */
@@ -1756,21 +1761,21 @@ int SoundQueue::SetVolume(int volume) {
 /* 0 idle, 1 playing, 2 busy (commands pending or starting). */
 // FUNCTION: BIONICLE 0x573f20
 int SoundQueue::GetStatus(void) {
-    if (this == NULL) {
-        return 0;
-    }
-    if (state == 2) {
-        return 1;
-    }
-    if (count == 0) {
-        if (state == 0) {
-            return 0;
+    if (this != NULL) {
+        if (state == 2) {
+            return 1;
         }
-        if (state == 3) {
-            return 0;
+        if (count == 0) {
+            if (state == 0) {
+                return 0;
+            }
+            if (state == 3) {
+                return 0;
+            }
         }
+        return 2;
     }
-    return 2;
+    return 0;
 }
 
 /* Pauses the buffer for a lost focus; the state lock stays held until CancelPause. */
