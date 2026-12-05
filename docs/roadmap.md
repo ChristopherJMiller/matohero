@@ -410,9 +410,18 @@ portable platform layer for Linux.
   (26% to 32%) and `TerrainCharacter::Move`; two more lower their scores (Needs from Chris).
 - Smoke of the field, NaN and rounding fixes PASS (627 s, coverage 2777; `VFX_Process` 8056 calls,
   `DebrisProcessControlChunks` 21516, `SmartTextEx` 710). 6106/6819 (89.54%), 64.39% of bytes.
-- Running: the dfequiv SSE/fs: extension (audit before it counts), the call-set triage (42
-  functions calling a different set of functions; ClosestPointOnTriangle judged: inlining and a
-  cross-jumped tail, signs right).
+- Call-set triage (42 functions calling a different set of functions): no behaviour bug (tail
+  merges, inlining, linker folds, /GS and conversion forms, one tool artefact); `UpdateAiJump` and
+  `LoadCutScenes` raised by one shared call after choosing the argument (notes.calls.md). Smoke
+  PASS (631 s, coverage 2778; `MeshGeom::GetMinMax` 417223 calls, `TerrainCharacter::Move` 17038).
+- The dfequiv SSE/fs: extension (24 newly proven, 22 same code): a Fable audit found no false PROVEN
+  among them and asked for three fixes first (SSE add/mul not commutative: with two NaNs SSE returns
+  the first operand's; no xmm read after a call without a write; `fs:[0]` only), plus hardening.
+  Side finding: 0x599a90 `DynoScene::CreateBox`, 0x599bd0 `CreateSphere`, 0x4b18d0
+  `WeaponManager::WeaponManager`, 0x58da60 `ShaderManagerHLSLPc::ShaderManagerHLSLPc`, counted exact
+  by reccmp, have unwind funclets that differ from the original's (reccmp does not compare them).
+- Running: the dfequiv audit fixes (then merge), the unwind-funclet fixes, function-local statics
+  (reccmp pairs 23 of 55 function-local GLOBAL markers against 4126 of 4128 at file scope).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
