@@ -1214,7 +1214,7 @@ void SplineEditor::Process(EdInputContext &Input) {
             if (splineIx < 0 || splineIx >= numSplines) {
                 splineIx = 0;
             }
-            if (knotIx < 0 || Splines[splineIx].numKnots <= knotIx) {
+            if (knotIx < 0 || knotIx >= Splines[splineIx].numKnots) {
                 knotIx = 0;
             }
             pos = Splines[splineIx].knots[knotIx].cp[0];
@@ -1262,13 +1262,11 @@ void SplineEditor::Process(EdInputContext &Input) {
         if (knotIx != -1 && cpIx != -1 && (buttons & 0x40)) {
             spline = &Splines[splineIx];
             knot = &spline->knots[knotIx];
-            if (cpIx != 0) {
-                knot->cp[cpIx] = pos;
-            } else {
+            if (cpIx == 0) {
                 cps[0] = spline->knots[knotIx].cp[0];
                 cps[1] = spline->knots[knotIx].cp[1];
-                delta = pos - cps[0];
                 cps[2] = spline->knots[knotIx].cp[2];
+                delta = pos - cps[0];
                 for (i = 0; i < 3; i++) {
                     cps[i].x += delta.x;
                     cps[i].y += delta.y;
@@ -1280,6 +1278,8 @@ void SplineEditor::Process(EdInputContext &Input) {
                     knot->cp[i].y = cps[i].y;
                     knot->cp[i].z = cps[i].z;
                 }
+            } else {
+                knot->cp[cpIx] = pos;
             }
         }
         if (splineIx != -1 && knotIx != -1 && cpIx != -1 && (buttons & 0x40) && (buttons & 0x1000)) {
@@ -1317,7 +1317,7 @@ void SplineEditor::Process(EdInputContext &Input) {
     }
     if (splineIx != -1 && knotIx != -1 && cpIx != -1 && (pressed & 0x10)) {
         DeletePoint(splineIx, knotIx);
-        knotIx = cpIx = -1;
+        cpIx = knotIx = -1;
         if (Splines[splineIx].numKnots == 0) {
             DeleteSpline(splineIx);
             splineIx = -1;
