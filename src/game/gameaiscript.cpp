@@ -770,19 +770,20 @@ GAMEACT(PlayMusic) {
     char *c;
     int i;
 
-    if (theSoundManager != NULL) {
-        if (init) {
-            proc->action_data4 = -1.0f;
-            for (i = 0; i < nparams; i++) {
-                c = NuStrIStr(params[i], "name");
-                if (c != NULL) {
-                    proc->action_data4 = (float)theSoundManager->FindStreamByName(c + NuStrLen("name") + 1);
-                }
-            }
-        }
-        theSoundManager->SetMusicOverride((short)(int)proc->action_data4);
+    if (theSoundManager == NULL) {
         return 1;
     }
+    if (init) {
+        proc->action_data4 = -1.0f;
+        for (i = 0; i < nparams; i++) {
+            c = NuStrIStr(params[i], "name");
+            if (c != NULL) {
+                c += NuStrLen("name") + 1;
+                proc->action_data4 = (float)theSoundManager->FindStreamByName(c);
+            }
+        }
+    }
+    theSoundManager->SetMusicOverride((short)(int)proc->action_data4);
     return 1;
 }
 
@@ -2113,7 +2114,7 @@ GAMEACT(RenameShootableIfTriggered) {
             }
         }
         if (from != NULL && to != NULL) {
-            if (NuStrLen(to) == NuStrLen(from) && (shoot = DAT_006517c0->FindShootableByName(from)) != NULL && shoot->Active == 0) {
+            if (NuStrLen(from) == NuStrLen(to) && (shoot = DAT_006517c0->FindShootableByName(from)) != NULL && shoot->Active == 0) {
                 NuStrCpy(shoot->Name, to);
             }
         }
@@ -3617,7 +3618,92 @@ GAMEACT(MoveToRandomNode) {
         return 1;
     }
     float dist;
-    if (!init) {
+    if (init) {
+        if (nparams != 0) {
+            minrange = 0.0f;
+            maxrange = 3.4028235e38f;
+            use_player_range = 0;
+            nCandidateNodes = 0;
+            for (i = 0; i < nparams; i++) {
+                if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &ai->speed)) {
+                    ai->goalrange = AIParamToFloatEx(ai, processor, params[i]);
+                } else {
+                    // STRING: BIONICLE 0x5cc484
+                    c = NuStrIStr(params[i], "min_range");
+                    if (c != NULL) {
+                        c += NuStrLen("min_range") + 1;
+                        minrange = AIParamToFloatEx(ai, &ai->processor, c);
+                    } else {
+                        // STRING: BIONICLE 0x5cc478
+                        c = NuStrIStr(params[i], "max_range");
+                        if (c != NULL) {
+                            c += NuStrLen("max_range") + 1;
+                            maxrange = AIParamToFloatEx(ai, &ai->processor, c);
+                        } else {
+                            // STRING: BIONICLE 0x5cc464
+                            c = NuStrIStr(params[i], "max_player_range");
+                            if (c != NULL) {
+                                c += NuStrLen("max_player_range") + 1;
+                                maxrange = AIParamToFloatEx(ai, &ai->processor, c);
+                                use_player_range = 1;
+                            }
+                        }
+                    }
+                }
+            }
+            mypath = ai->pathinfo.path;
+            if (mypath != NULL) {
+                if (minrange > 0.0f || maxrange < 3.4028235e38f) {
+                    dodistcheck = 1;
+                } else {
+                    dodistcheck = 0;
+                }
+                for (i = 0; i < mypath->nnodes; i++) {
+                    if (ai->insidenodeix != i) {
+                        if (dodistcheck) {
+                            if (use_player_range) {
+                                dist = NuVecXZDistSqr(&aisys->player->pos, &mypath->nodes[i].p, &dp);
+                            } else {
+                                dist = NuVecXZDistSqr(&ai->aipos, &mypath->nodes[i].p, &dp);
+                            }
+                            if (dist < minrange || dist > maxrange) {
+                                continue;
+                            }
+                        }
+                        if (ai->insidenodeix != -1) {
+                            currentnodeix = ai->insidenodeix;
+                        } else {
+                            currentnodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
+                        }
+                        if (ai->pathinfo.path->routes[currentnodeix][i] != 255) {
+                            candidateNodes[nCandidateNodes] = i;
+                            nCandidateNodes++;
+                        }
+                    }
+                }
+                if (nCandidateNodes != 0) {
+                    node = &mypath->nodes[candidateNodes[NuRandInt() % nCandidateNodes]];
+                    processor->action_data3 = node;
+                    if (node == NULL || node->ncnx == 0) {
+                        return 0;
+                    }
+                    processor->action_pathinfo.cnx = node->cnxs[0];
+                    processor->action_pathinfo.path = ai->pathinfo.path;
+                    if (processor->action_pathinfo.cnx->ix[0] == node - ai->pathinfo.path->nodes) {
+                        processor->action_pathinfo.dist = 0.0f;
+                    } else {
+                        processor->action_pathinfo.dist = 1.0f;
+                    }
+                    processor->action_pathinfo.onpath = 1;
+                    processor->action_pathinfo.dir = 0;
+                    processor->action_pathinfo.width = 0.0f;
+                    AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, ai->goalrange);
+                    return 0;
+                }
+                return 1;
+            }
+        }
+    } else {
         node = (AIPATHNODE *)processor->action_data3;
         if (node == NULL) {
             return 1;
@@ -3625,91 +3711,6 @@ GAMEACT(MoveToRandomNode) {
         dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
         AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, ai->goalrange);
         if (dist < node->r2) {
-            return 1;
-        }
-        return 0;
-    }
-    if (nparams != 0) {
-        minrange = 0.0f;
-        maxrange = 3.4028235e38f;
-        use_player_range = 0;
-        nCandidateNodes = 0;
-        for (i = 0; i < nparams; i++) {
-            if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &ai->speed)) {
-                ai->goalrange = AIParamToFloatEx(ai, processor, params[i]);
-            } else {
-                // STRING: BIONICLE 0x5cc484
-                c = NuStrIStr(params[i], "min_range");
-                if (c != NULL) {
-                    c += NuStrLen("min_range");
-                    minrange = AIParamToFloatEx(ai, &ai->processor, c + 1);
-                } else {
-                    // STRING: BIONICLE 0x5cc478
-                    c = NuStrIStr(params[i], "max_range");
-                    if (c != NULL) {
-                        c += NuStrLen("max_range");
-                        maxrange = AIParamToFloatEx(ai, &ai->processor, c + 1);
-                    } else {
-                        // STRING: BIONICLE 0x5cc464
-                        c = NuStrIStr(params[i], "max_player_range");
-                        if (c != NULL) {
-                            c += NuStrLen("max_player_range");
-                            maxrange = AIParamToFloatEx(ai, &ai->processor, c + 1);
-                            use_player_range = 1;
-                        }
-                    }
-                }
-            }
-        }
-        mypath = ai->pathinfo.path;
-        if (mypath != NULL) {
-            if (minrange > 0.0f || maxrange < 3.4028235e38f) {
-                dodistcheck = 1;
-            } else {
-                dodistcheck = 0;
-            }
-            for (i = 0; i < mypath->nnodes; i++) {
-                if (ai->insidenodeix != i) {
-                    if (dodistcheck) {
-                        if (use_player_range) {
-                            dist = NuVecXZDistSqr(&aisys->player->pos, &mypath->nodes[i].p, &dp);
-                        } else {
-                            dist = NuVecXZDistSqr(&ai->aipos, &mypath->nodes[i].p, &dp);
-                        }
-                        if (dist < minrange || dist > maxrange) {
-                            continue;
-                        }
-                    }
-                    if (ai->insidenodeix != -1) {
-                        currentnodeix = ai->insidenodeix;
-                    } else {
-                        currentnodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
-                    }
-                    if (ai->pathinfo.path->routes[currentnodeix][i] != 255) {
-                        candidateNodes[nCandidateNodes] = i;
-                        nCandidateNodes++;
-                    }
-                }
-            }
-            if (nCandidateNodes != 0) {
-                node = &mypath->nodes[candidateNodes[NuRandInt() % nCandidateNodes]];
-                processor->action_data3 = node;
-                if (node == NULL || node->ncnx == 0) {
-                    return 0;
-                }
-                processor->action_pathinfo.cnx = node->cnxs[0];
-                processor->action_pathinfo.path = ai->pathinfo.path;
-                if (processor->action_pathinfo.cnx->ix[0] == node - ai->pathinfo.path->nodes) {
-                    processor->action_pathinfo.dist = 0.0f;
-                } else {
-                    processor->action_pathinfo.dist = 1.0f;
-                }
-                processor->action_pathinfo.onpath = 1;
-                processor->action_pathinfo.dir = 0;
-                processor->action_pathinfo.width = 0.0f;
-                AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, ai->goalrange);
-                return 0;
-            }
             return 1;
         }
     }
@@ -4148,7 +4149,9 @@ GAMEACT(SetMessage) {
 }
 // FUNCTION: BIONICLE 0x44a1c0
 GAMEACT(ProcessBoss) {
-    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL) {
+    Creature *cr;
+
+    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
         if (init) {
             processor->action_data6 = 9;
             if (NuStrICmp(params[0], "Brutaka") == 0) {
@@ -4183,27 +4186,29 @@ GAMEACT(ProcessBoss) {
                 processor->action_data6 = 8;
             }
         }
+        if (processor->action_data6 == 9) {
+            return 1;
+        }
         switch (processor->action_data6) {
-        case 8:
-            return AI_CREATURE(ai)->NidhikiProcess(aisys, ai);
         case 0:
-            return AI_CREATURE(ai)->BrutakaProcess(aisys, ai);
+            return cr->BrutakaProcess(aisys, ai);
         case 1:
         case 2:
-            return AI_CREATURE(ai)->LerahkProcess(aisys, ai);
+            return cr->LerahkProcess(aisys, ai);
         case 3:
-            return AI_CREATURE(ai)->PanrahkProcess(aisys, ai);
+            return cr->PanrahkProcess(aisys, ai);
         case 4:
         case 5:
-            return AI_CREATURE(ai)->RahkshiProcess(aisys, ai);
+            return cr->RahkshiProcess(aisys, ai);
         case 6:
-            return AI_CREATURE(ai)->VorahkProcess(aisys, ai);
+            return cr->VorahkProcess(aisys, ai);
         case 7:
-            return AI_CREATURE(ai)->SidorakProcess(aisys, ai);
+            return cr->SidorakProcess(aisys, ai);
+        case 8:
+            return cr->NidhikiProcess(aisys, ai);
         default:
             return 1;
         }
-        return 1;
     }
     return 1;
 }
