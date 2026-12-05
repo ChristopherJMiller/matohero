@@ -363,8 +363,18 @@ portable platform layer for Linux.
   (`AISysGetPathPos` 5271 B proven, `CollideWithContextMovement` 2091 B, `PCRndrDrawItemSkin`,
   `GameSystem::InterpretPad`, `AIMoveToDestination`). Also a first-pass batch on the ~45 untried
   functions at 60%+. Fixed: progress.py listed same-code proofs again as "other instruction forms".
-- Study running: the GAMEACT return-1 epilogue shape (the original keeps the early `mov eax,1; ret`
-  apart from the main `mov eax,1; pop esi; ret`; ours cross-jumps them), from exact siblings.
+- The GAMEACT epilogue study: `Action_SetPushable`, `SetUndead`, `SetMovementMode` exact (each
+  condition its own nested `if`, each block ending in `return 1`, `if (!init) return 1;` innermost);
+  the follow-up on 13 more moved only `SetCreatureState` (98.8%): out-of-line arms after `ret` did
+  not respond to any condition or arm form. The integer-form study: `Creature::IsInvulnerable`
+  (`return cond ? 1 : 0;` keeps `mov r,[m]; test r,imm`) and `KdTerrain::GetQuadsInAABB` exact.
+  `AISysGetPathPos`: no change (the shared tail is compiler cross-jumping of three arms with
+  different radii, not one source test). Smoke PASS (629 s, coverage 2771): `PlayMusic` called 4
+  times, the other five off the route. 6093/6819 (89.35%), 64.17% of bytes.
+- Running: the dfequiv SSE/fs: extension (audit before it counts), the big near-misses
+  (`CollideWithContextMovement`, `PCRndrDrawItemSkin`, `InterpretPad`), batch g (`ProcessInputs`
+  and the shader tests with the ternary form, six never tried), `VuMtxRotateZ` for the four Debris
+  callers through the folded-callee rule.
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
