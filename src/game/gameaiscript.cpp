@@ -4779,8 +4779,9 @@ GAMEACT(JumpAttack) {
         finished = 1;
     }
     if (Game.GenFlags[12] != 0) {
-        pos = VuVec(target_pos.x, target_pos.y, target_pos.z);
-        DrawDebugSphere3(&pos, 1.0f, NuRandInt(), 0, 2, 2500.0f);
+        *(NUVEC *)&pos = target_pos;
+        int colour = NuRandInt();
+        DrawDebugSphere3(&pos, 1.0f, colour, 0, 2, 2500.0f);
     }
     return finished;
 }

@@ -4528,14 +4528,14 @@ void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
             MaskCans[i].alpha = 1.0f;
             MaskCans[i].x = 0.0f;
             MaskCans[i].y = 0.0f;
+            Y = UnlockCharId / 6;
             if (UnlockCharId == -1) {
                 MaskCans[i].state = 7;
             } else {
-                Y = UnlockCharId / 6;
                 X = UnlockCharId - Y * 6;
                 if (TheProfile.GetRequirement(1, Y, X, i - 4) != 0) {
-                    SilvCansUnlocked++;
                     MaskCans[i].state = 5;
+                    SilvCansUnlocked++;
                 } else {
                     MaskCans[i].state = 0;
                 }
@@ -4549,11 +4549,11 @@ void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
     for (i = 4; i < 9; i++) {
         if (MaskCans[i].state == 0) {
             UnlockCharId = Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed];
+            Y = UnlockCharId / 6;
+            X = UnlockCharId - Y * 6;
             if (UnlockCharId == -1) {
                 MaskCans[i].state = 7;
             }
-            Y = UnlockCharId / 6;
-            X = UnlockCharId - Y * 6;
             if (TheProfile.GetRequirement(1, Y, X, i - 4) != 0 && MaskCans[i].state != 5) {
                 MaskCans[i].state = 1;
                 MaskCans[i].x = 320.0f;
@@ -4567,10 +4567,20 @@ void GUI_StatusMaskIcon(GUIWindow *caller, GUINamed *param) {
         }
     }
     if (SilvCansUnlocked >= 5) {
-        for (i = 4; 9 > i; i++) {
-            if (MaskCans[i].state == 5) {
-                MaskCans[i].state = 6;
-            }
+        if (MaskCans[4].state == 5) {
+            MaskCans[4].state = 6;
+        }
+        if (MaskCans[5].state == 5) {
+            MaskCans[5].state = 6;
+        }
+        if (MaskCans[6].state == 5) {
+            MaskCans[6].state = 6;
+        }
+        if (MaskCans[7].state == 5) {
+            MaskCans[7].state = 6;
+        }
+        if (MaskCans[8].state == 5) {
+            MaskCans[8].state = 6;
         }
         if (AllSilvCansUnlocked == 0 && MaskCans[12].state == 0) {
             MaskCans[12].state = 1;

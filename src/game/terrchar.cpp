@@ -556,8 +556,8 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
                             Player->TakeEdgeCollisionDamage();
                         }
                         if (DAT_006517c0 != NULL) {
-                            *(COLLSPLINE **)((char *)DAT_006517c0 + 0x968) = TerrSeg->Spline;
-                            *(int *)((char *)DAT_006517c0 + 0x964) = 2;
+                            DAT_006517c0->DebugEdgeCollisionSpline = TerrSeg->Spline;
+                            DAT_006517c0->DebugEdgeCollisionSplineTimer = 2.0f;
                         }
                     }
                     VuVecScaleAccum(Move, &TerrSeg->Tan, -DotP);
