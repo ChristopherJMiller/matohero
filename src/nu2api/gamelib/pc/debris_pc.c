@@ -358,6 +358,7 @@ void NuPartSetRepeatBox(NUVEC *box) {
     float minx, miny, minz;
     float maxx, maxy, maxz;
     float x, y, z;
+    float sx, sy, sz;
     NUVEC *c;
     NUVEC *p;
 
@@ -365,6 +366,9 @@ void NuPartSetRepeatBox(NUVEC *box) {
         debris_cam_mtx = global_camera.mtx;
     }
     size = *box;
+    sx = size.x;
+    sy = size.y;
+    sz = size.z;
     minx = debris_cam_mtx._00 * debris_view_corners[0].x * size.x + debris_cam_mtx._10 * debris_view_corners[0].y * size.y +
            debris_cam_mtx._20 * debris_view_corners[0].z * size.z + debris_cam_mtx._30;
     miny = debris_cam_mtx._01 * debris_view_corners[0].x * size.x + debris_cam_mtx._11 * debris_view_corners[0].y * size.y +
@@ -375,11 +379,11 @@ void NuPartSetRepeatBox(NUVEC *box) {
     maxy = miny;
     maxz = minz;
     for (p = pts, c = &debris_view_corners[1]; c < &debris_view_corners[8]; p++, c++) {
-        x = debris_cam_mtx._20 * (*c).z * size.z + debris_cam_mtx._10 * (*c).y * size.y + debris_cam_mtx._00 * (*c).x * size.x + debris_cam_mtx._30;
+        x = debris_cam_mtx._20 * (*c).z * sz + debris_cam_mtx._10 * (*c).y * sy + debris_cam_mtx._00 * (*c).x * sx + debris_cam_mtx._30;
         p->x = x;
-        y = debris_cam_mtx._21 * (*c).z * size.z + debris_cam_mtx._11 * (*c).y * size.y + debris_cam_mtx._01 * (*c).x * size.x + debris_cam_mtx._31;
+        y = debris_cam_mtx._21 * (*c).z * sz + debris_cam_mtx._11 * (*c).y * sy + debris_cam_mtx._01 * (*c).x * sx + debris_cam_mtx._31;
         p->y = y;
-        z = debris_cam_mtx._22 * (*c).z * size.z + debris_cam_mtx._12 * (*c).y * size.y + debris_cam_mtx._02 * (*c).x * size.x + debris_cam_mtx._32;
+        z = debris_cam_mtx._22 * (*c).z * sz + debris_cam_mtx._12 * (*c).y * sy + debris_cam_mtx._02 * (*c).x * sx + debris_cam_mtx._32;
         p->z = z;
         if (x < minx) {
             minx = x;
