@@ -96,9 +96,9 @@ def CP(name, kind):
 
 
 def SHOP(name):
-    # CShopRoom::Process (once per frame in the shop), not ProcessShelfMove: since Process
-    # matched and is hooked it calls ProcessShelfMove inside our DLL, which the trace doesn't
-    # count. A wait's function must keep an unhooked caller (2026-11-29: this one timed out).
+    # CShopRoom::Process (once per frame in the shop). The trace counts calls between hooked
+    # functions too (hook.py routes the DLL's own call sites through the counters, 2026-12-04),
+    # so a wait's function may have hooked callers; it must not be inlined into them.
     return W("CShopRoom::Process", 30, timeout=20, fallback=10, abs=False)
 
 
@@ -225,17 +225,13 @@ def boot_to_level(i, step):
       otherwise title/main menu: Return (Press any button, New Game)."""
     deadline = time.time() + step.get("timeout", 300) * float(os.environ.get("BH_SCALE", "1"))
     escapes = 0
-    past_save = False
     c0 = fresh()
     while time.time() < deadline:
         c1 = fresh()
 
         def up(f, n=15):
             return c1.get(f, 0) - c0.get(f, 0) >= n
-        # FPSPlayer::Process calls ProcessCharInst; when Process is hooked (matched or --also)
-        # the trace no longer sees ProcessCharInst, so past the save prompt Process's own count
-        # marks the level (before it, a title demo could run Process).
-        if up("FPSPlayer::ProcessCharInst", 30) or (past_save and up("FPSPlayer::Process", 30)):
+        if up("FPSPlayer::ProcessCharInst", 30):
             log("%d boot_to_level: level" % i)
             return
         if up("MenuUpdateSaveCancel"):
@@ -249,7 +245,6 @@ def boot_to_level(i, step):
             st, acts = "booting", []
         else:
             st, acts = "title/menu", ["Return"]
-        past_save = past_save or st in ("cancel", "confirm", "save")
         log("%d boot_to_level: %s -> %s" % (i, st, "+".join(acts)))
         for a in acts:
             tap(a)
@@ -402,14 +397,12 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900)
 
 BASE = os.path.dirname(HERE)  # this tree: build/smoke-out and build/smoke-ref live here
 REFDIR = os.path.join(BASE, "build/smoke-ref")
-# Hooked functions with calls in the default hook set (1334 at 13:21 on 2026-11-28; 1306 at
-# 19:20 with no behaviour change). The trace counts calls that enter through the original's
-# entry point, so when a caller becomes hooked its callees are called inside our DLL and stop
-# counting (GUIMaker::DrawBox exact took NuRndrAddVtx2d, NuRndrBegin2d/End2d and GuiVtxColour2d
-# to 0): the count drifts down as matching grows. Compare a drop against the previous build's
-# trace (which functions went to 0, and whether a hooked caller explains each) before calling
-# it a regression, then lower this.
-COVERAGE_MIN = 1290
+# Hooked functions with calls. Until 2026-12-04 the trace counted only calls entering through
+# the original's entry point, so hooking a caller hid its callees and the count drifted down
+# (1334 on 2026-11-28, 1252 on 2026-12-04). Calls between our own functions count since, and
+# the route reaches 2772 (2026-12-04 22:40, the NaN-sweep --also set); a drop below this means
+# the route stopped exercising code: compare the trace with build/scratch/smoke-trace-*.txt.
+COVERAGE_MIN = 2700
 
 
 def im(*args):
