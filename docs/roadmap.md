@@ -347,7 +347,11 @@ portable platform layer for Linux.
   the route.
 - Retry c: `TerrainCharacter::SetRadius` effective (`Body` read into a local ahead of the float
   work), `ProcessLocatorLOS` 96.0% to 98.0%. Batch e: none of 20 moved; three are proven but in
-  other instruction forms. Smoke next.
+  other instruction forms. Retry d: `eduicbRenderTextPick` 99.71% (`iw = w; if (iw <= h * 10)`;
+  counted through offsetmatch: one past the textrow array). Batch 80: `CompoundGeom::Clone` 90.9%.
+  Smoke PASS with these hooked (627 s, coverage 2772): `SetRadius` called 16,961 times, the two LOS
+  functions 8,663; `Clone` and the editor callback are off the route. 6087/6819 (89.27%), 64.06% of
+  bytes. Batch f: `PlayMusic` 95.8%, nothing counted.
 - Strategy audit (Fable, read-only; scan in build/scratch/r3/audit/): stop generic retry batches
   (round 3 counted 7 of 117; the last three 0 of 49; about 60% of blockers are scheduling, register,
   slot or zero-register classes with no source lever). Next, ranked: (1) dfequiv coverage: SSE
