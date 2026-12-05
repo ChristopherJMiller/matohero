@@ -29,6 +29,9 @@ def sized_globals():
     os.environ.setdefault("WINEDEBUG", "-all")
     os.chdir(ROOT)
     from reccmp.compare import Compare
+    sys.path.insert(0, str(ROOT / "tools"))
+    import reccmp_fixes
+    reccmp_fixes.install()
     from reccmp.compare.db import ImageId
     from reccmp.project.detect import argparse_parse_project_target
     logging.disable(logging.CRITICAL)

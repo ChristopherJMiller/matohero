@@ -23,4 +23,8 @@ if [[ "$(cd "${project:-.}" 2>/dev/null && pwd -P)" != "$(pwd -P)" ]]; then
     echo "reccmp-build.yml: project is $project, not this tree ($root); delete it to regenerate" >&2
     exit 1
 fi
+if [[ "$tool" == reccmp ]]; then
+    # reccmp's own tool, through the launcher that installs tools/reccmp_fixes.py first.
+    exec "$root/tools/jobslot" "$root/.venv/bin/python3" "$root/tools/reccmp_fixes.py" reccmp "$@"
+fi
 exec "$root/tools/jobslot" "reccmp-$tool" "$@"

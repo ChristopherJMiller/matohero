@@ -1285,6 +1285,9 @@ def dump(cache, addrs):
     sys.argv = ["reccmp-reccmp", "--target", "BIONICLE"]
     from capstone import CS_ARCH_X86, CS_MODE_32, Cs
     from reccmp.compare import Compare
+    sys.path.insert(0, str(ROOT / "tools"))
+    import reccmp_fixes
+    reccmp_fixes.install()
     from reccmp.tools import asmcmp
     from reccmp.types import ImageId
     compare = Compare.from_target(asmcmp.argparse_parse_project_target(asmcmp.parse_args()))

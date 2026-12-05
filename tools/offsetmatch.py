@@ -153,7 +153,7 @@ def variables():
     stamp = PDB.stat().st_mtime
     if VARS.exists():
         cached = json.load(open(VARS))
-        if cached.get("pdb_mtime") == stamp and cached.get("version") == 2:
+        if cached.get("pdb_mtime") == stamp and cached.get("version") == 3:
             return cached["vars"]
     # This tree's prefix even if the caller set another (e.g. run/prefix for the game).
     os.environ["WINEPREFIX"] = str(ROOT / "toolchain" / "wineprefix")
@@ -163,14 +163,17 @@ def variables():
     import logging
     from reccmp.compare import Compare
     from reccmp.project.detect import argparse_parse_project_target
+    sys.path.insert(0, str(ROOT / "tools"))
+    import reccmp_fixes
+    reccmp_fixes.install()
     logging.disable(logging.CRITICAL)
     target = argparse_parse_project_target(argparse.Namespace(target="BIONICLE", paths_target=None))
     compare = Compare.from_target(target)
     # Annotated vtables too: a destructor the original's linker folded stores its class's
-    # vtable address, which differs between the builds like any global's (version 2).
+    # vtable address, which differs between the builds like any global's (version 2); version 3: function-local statics paired by tools/reccmp_fixes.py.
     out = [(m.orig_addr, m.recomp_addr, m.name) for m in compare.get_variables()]
     out += [(m.orig_addr, m.recomp_addr, m.name) for m in compare.get_vtables()]
-    json.dump({"pdb_mtime": stamp, "version": 2, "vars": out}, open(VARS, "w"))
+    json.dump({"pdb_mtime": stamp, "version": 3, "vars": out}, open(VARS, "w"))
     return out
 
 
@@ -856,6 +859,9 @@ def reccmp_compare():
         from reccmp.compare import Compare
         from reccmp.project.detect import argparse_parse_project_target
         logging.disable(logging.CRITICAL)
+        sys.path.insert(0, str(ROOT / "tools"))
+        import reccmp_fixes
+        reccmp_fixes.install()
         target = argparse_parse_project_target(argparse.Namespace(target="BIONICLE", paths_target=None))
         _compare.append(Compare.from_target(target))
     return _compare[0]

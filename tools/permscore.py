@@ -20,6 +20,7 @@ Loading reccmp's database takes a few seconds; a Scorer does it once.
 import argparse
 import logging
 import os
+import sys
 import re
 import struct
 from pathlib import Path
@@ -120,6 +121,9 @@ def load_compare():
     os.environ["WINEPREFIX"] = str(ROOT / "toolchain" / "wineprefix")
     os.environ.setdefault("WINEDEBUG", "-all")
     from reccmp.compare import Compare
+    sys.path.insert(0, str(ROOT / "tools"))
+    import reccmp_fixes
+    reccmp_fixes.install()
     from reccmp.project.detect import argparse_add_project_target_args, argparse_parse_project_target
     logging.disable(logging.CRITICAL)
     ap = argparse.ArgumentParser()
