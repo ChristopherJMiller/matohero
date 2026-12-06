@@ -451,7 +451,7 @@ int LevelEditor::WriteStream(char *Filename, MemoryBuffer *TempMem) {
     void *buff_ptr;
 
     ok = 0;
-    fh = NuMemFileOpen(buff_ptr = TempMem->MemPtr->voidptr, TempMem->Remaining, NUFILE_WRITE);
+    fh = NuMemFileOpen(buff_ptr = TempMem->MemPtr->voidptr, TempMem->GetRemaining(), NUFILE_WRITE);
     if (fh) {
         stream.Open(fh, 3);
         FileRevision++;
@@ -471,6 +471,7 @@ int LevelEditor::WriteStream(char *Filename, MemoryBuffer *TempMem) {
         }
         stream.EndBlock();
         size = NuFilePos(fh);
+        stream.Close();
         NuFileClose(fh);
         fh = NuFileOpen(Filename, NUFILE_WRITE);
         if (fh) {

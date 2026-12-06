@@ -124,8 +124,6 @@ void Vorahk_MoveToAttackLocator(char *name) {
 
 // FUNCTION: BIONICLE 0x415870
 void Vorahk_TauntOpponent(float vulnerable_time) {
-    int anim;
-
     if (Timer == -1.0f) {
         SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossWave", (float)BossFinalWave, NULL);
         Timer = vulnerable_time;
@@ -136,16 +134,15 @@ void Vorahk_TauntOpponent(float vulnerable_time) {
         CurrentBoss->Invulnerable = 1;
     }
     if (CurrentBoss->LastHitBy != NULL && CurrentBoss->Invulnerable == 0) {
-        CurrentBoss->Invulnerable = 1;
         CurrentBoss->LastHitBy = NULL;
+        CurrentBoss->Invulnerable = 1;
         charbaseSetAnim(CurrentBoss->CharInst, HitState, 3);
     }
     if (CurrentBoss->Invulnerable != 0) {
-        anim = HitState;
+        charbaseSetAnim(CurrentBoss->CharInst, HitState, 1);
     } else {
-        anim = TauntState;
+        charbaseSetAnim(CurrentBoss->CharInst, TauntState, 1);
     }
-    charbaseSetAnim(CurrentBoss->CharInst, anim, 1);
     if (CurrentBoss->CharInst->cur_state.cycle_time > 0.99f && (Timer == 0.0f || CurrentBoss->CharInst->cur_state.state == HitState)) {
         SubPhase++;
         Timer = -1.0f;

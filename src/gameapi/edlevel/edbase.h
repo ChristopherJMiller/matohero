@@ -37,6 +37,14 @@ public:
         Remaining = end->s8 - ptr->s8;
     }
 
+    __inline VARIPTR *GetPtr() {
+        return MemPtr;
+    }
+
+    __inline int GetRemaining() {
+        return Remaining;
+    }
+
     __inline void *MemAlloc(unsigned int Size) {
         void *Mem = MemPtr->voidptr;
 
@@ -189,6 +197,9 @@ public:
         fh = 0;
     }
     void Open(int FileHandle, int Version);
+    __inline void Close() {
+        fh = 0;
+    }
     virtual int Eat(int Size, int Count);
     virtual int SerialiseBuffer(void *Data, int Size, int Count);
     virtual char *BeginBlock(const char *name);

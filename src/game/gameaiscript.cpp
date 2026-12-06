@@ -5475,6 +5475,8 @@ int FindNearestNodeConnectionInFOV(NUVEC *origin, NUVEC *dir, float minrange, fl
 int SetLocatorInFov(AISYS *aisys, NUVEC *origin, NUVEC *dir, float minrange, float maxrange, int fov, NUVEC *pathpos, AIPATHINFO *pathinfo) {
     AIPATH *path;
     AIPATHNODE *a;
+    AIPATHNODE *b;
+    AIPATHCNX *cnx;
     NUVEC cur;
     NUVEC step;
     NUVEC best;
@@ -5491,9 +5493,11 @@ int SetLocatorInFov(AISYS *aisys, NUVEC *origin, NUVEC *dir, float minrange, flo
     }
     fovdp = NuTrigTable[((fov + 0x4000) >> 1) & 0x7fff];
     if (FindNearestNodeConnectionInFOV(origin, dir, minrange, maxrange, (float)fov, pathinfo) != 0) {
-        a = &path->nodes[pathinfo->cnx->ix[pathinfo->dir == 0]];
+        cnx = pathinfo->cnx;
+        a = &path->nodes[cnx->ix[pathinfo->dir == 0]];
+        b = &path->nodes[cnx->ix[pathinfo->dir]];
         n = 0;
-        NuVecSub(&step, &path->nodes[pathinfo->cnx->ix[pathinfo->dir]].p, &a->p);
+        NuVecSub(&step, &b->p, &a->p);
         NuVecScale(&step, &step, 1.0f / 9.0f);
         cur = a->p;
         for (i = 10; i != 0; i--) {
