@@ -3209,8 +3209,8 @@ exact; `tools/permute.py` automates some of them.
     there (`ProcessTarget` spills NextTargetId and re-reads CurrentTargetId; `DebrisDraw` writes `which`
     back to its parameter slot). The PS2 dump prints inlined helpers' reference parameters (`NUVEC &vIn;`),
     so an inline helper with an `int &` the PS2 lacks is a stand-in. `extern const float` for the
-    `AIFloat_` globals raised `Action_EngageOpponent` 85% to 94% but lowered `EngageShootable` (the
-    original loads them there): not kept without evidence of the declaration.
+    `AIFloat_` globals raised `Action_EngageOpponent` 85% to 94%, but the original loads both from .data
+    there too (only in another order): folding them to immediates is a stand-in and a behaviour change.
   - **NaN.** `test cl, ah; jp` after fcomp with cl = 5 is `test ah, 5`: the fall-through is strictly less;
     NaN and equal go to the jump (`LegoPickupScreen::Process` locked on NaN; fixed).
   - **Tools.** dfequiv's "commuted" refusals can be its own learning gap: inside a linear form our
