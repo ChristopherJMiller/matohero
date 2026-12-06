@@ -73,8 +73,8 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
                 OutSet = Buffer;
                 InSet = Result;
             } else {
-                OutSet = Result;
                 InSet = Buffer;
+                OutSet = Result;
             }
             ClipPlane++;
             InSetSize = OutSetSize;

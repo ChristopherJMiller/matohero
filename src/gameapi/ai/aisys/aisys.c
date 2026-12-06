@@ -3535,8 +3535,8 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
         if (node2->r > pathtol + apiobj->RADIUS) {
             r2 = node2->r - apiobj->RADIUS;
         } else {
-            r2 = node2->r;
             narrow = 1;
+            r2 = node2->r;
         }
         if (node1->on_platform && !(path->updatedpos[cnx->ix[0] / 8] & (1 << (cnx->ix[0] % 8)))) {
             AIPathNodeUpdatePos(aisys, path, node1);

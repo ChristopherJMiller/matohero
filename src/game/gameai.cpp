@@ -1464,8 +1464,8 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
             NuVecAdd(&ai->goalp, &fromnode->p, &dp);
             dist = NuVecXZDistSqr(&apiobj->pos, &ai->goalp, &dp);
             if (ground != 0 && (dist < AISpecialMoveDist * AISpecialMoveDist || cr->StuckTime > AIStuckTimeTol)) {
-                ai->goalp = apiobj->pos;
                 inposition = 1;
+                ai->goalp = apiobj->pos;
             }
             r = AISpecialMoveSlack;
             ai->goalr = 0.0f;

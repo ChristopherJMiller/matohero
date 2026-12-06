@@ -2269,8 +2269,8 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
                     buff = info->Mem.MemPtr;
                     end = info->Mem.MemEnd;
                 } else {
-                    buff = csi->OverrideBuff;
                     end = &csi->OverrideBuffEnd;
+                    buff = csi->OverrideBuff;
                 }
                 csi->gcutscene = NuGCutSceneLoad(path, buff, end, 0);
             } else {

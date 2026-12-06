@@ -7767,8 +7767,8 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                         }
                     }
                     if (buffer[i] == '*') {
-                        x = 0.0f;
                         y = y + LINEDISTAPART;
+                        x = 0.0f;
                     } else if (nextSpace != 0 &&
                                (float)(nextSpace + 1) * CHARDISTAPART + x > 0.95f * caller->parent->w) {
                         x = 0.0f;

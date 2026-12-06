@@ -1941,7 +1941,7 @@ void LevelManager::FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumPointsOfInterest * sizeof(POINTOFINTEREST);
     memset(PointOfInterest, 0, NumPointsOfInterest * sizeof(POINTOFINTEREST));
-    for (i = 0; i < NumPointsOfInterest; i++) {
+    for (i = 0; i < NumPointsOfInterest; i++, Poi++, Spec++) {
         Poi->Name = NuSpecialGetName(Spec);
         // STRING: BIONICLE 0x5d38e0
         if (NuStrIStr(Poi->Name, "NoRay") != NULL) {
@@ -1957,8 +1957,6 @@ void LevelManager::FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd) {
         Poi->Active = 1;
         Poi->Visible = 1;
         Poi->RoomId = (char)RoomInfo[i];
-        Spec++;
-        Poi++;
     }
 }
 
@@ -2326,8 +2324,8 @@ void DayNightStuff::CheckSplines() {
         return;
     }
     if (LEV->TintSplines[0].Name != NULL) {
-        LEV->TintSplines[0].Active = 1;
         Transition = 0.0f;
+        LEV->TintSplines[0].Active = 1;
     }
     LEV->TintSplines[1].Active = 0;
     LEV->TintSplines[2].Active = 0;
@@ -7567,8 +7565,8 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
                     }
                     DrawSpline(Spline, 0.2f, Colour, CLIMBCOLS[i], 0, 2);
                 }
-                k++;
                 i++;
+                k++;
             }
         }
         if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->EdgeSpline != NULL) {

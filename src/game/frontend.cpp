@@ -3731,8 +3731,8 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             i = 0;
             while (i < Width) {
                 NewSeekHalfLife(&ButtonScale[k], 1.0f, CALCPOW_0_1f);
-                k++;
                 i++;
+                k++;
             }
             j++;
         } while (j < Height);
@@ -3744,8 +3744,8 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             OffY = 0.75f;
             OffX = 0.0f;
         } else if (Indx == 1) {
-            OffX = 0.5f;
             OffY = 0.35f;
+            OffX = 0.5f;
         } else if (Indx == 2) {
             OffY = 0.8f;
             OffX = 0.0f;
