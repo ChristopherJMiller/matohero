@@ -656,6 +656,15 @@ portable platform layer for Linux.
   Fable):** six counted functions depend on a `volatile` (two float locals, two inertia-tensor pointers, the
   background loader's thread-shared pointer), and ProcessTarget keeps a volatile read; classify each as original
   or stand-in, find honest forms, and decide how the count records the rest.
+- **Volatile audit done (Fable, build/scratch/r3/volaudit.md):** 15 counted functions depended on a `volatile`;
+  every stand-in in a counted function now has an honest form and stays exact (the inertia tensors through the
+  PS2's `VuMtx::Zero`/row `operator[]`, `SetTrans`/`SetPosition`, `fnCharAttribWeaponMuzzleFade`,
+  `charbaseGetEntryAnims`, `WavReader::Open`); `InitLevelObj` exact with the global declared volatile. Kept as
+  original: the background loader's pointee, the loading stage, the critical-section counter. Probable, to be
+  listed as assumed: `InitLevelObj`, `fnCharAttribBegin`, `TargetManager::RegisterTarget`. One reviewed drop
+  allowed: `GetManifoldTerrainBox` 92.42% to 91.67%, still counted (any new VuMtx member flips two loads).
+  Follow-up running (r3-honesty): remove the stand-ins in four uncounted functions, a dupcheck guard,
+  tools/assumed.csv in progress.py.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
