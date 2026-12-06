@@ -3020,6 +3020,75 @@ exact; `tools/permute.py` automates some of them.
 
 ## Structure
 
+- **Round 3 band sets (2026-12-05/06): what moved 30-96% functions.** Twenty functions per worker,
+  ten to fifteen minutes each, chosen by score band with no earlier round 3 pass. The low band
+  (32-66%) gave the most exact functions per set at first (6, 5, then 1); the 80-96% band gave
+  one or two per set. Notes: `build/scratch/r3/notes.*.md`.
+  - **Inline callees.** MSVC compiles a callee defined earlier in the same file first, knows which
+    registers it leaves alone, and keeps a caller's value in ecx/edx across the call. Where the
+    original reloads ecx (`mov ecx, reg` before each call) or keeps nothing there, the original
+    had not compiled the callee yet: declare the callee `inline` (it is compiled after its
+    callers and stays out of line). `SetCurrentProgressPos` 57% to exact (`VuVec::operator!=`),
+    `GjkSimplex::AddVertex` 27% to exact (`UpdateEdgeCache`, `ComputeDeterminants`),
+    `ClosestPointsLineLine` 63% to 73% (`Clamp01`, which the PS2 inlines). The original's
+    address order is not its compile order. Never move the caller to another file instead: the
+    original's layout says which object a function was compiled in. The sign is mechanical:
+    after a direct call, ours reads ecx or edx before writing it (not `push ecx`, not a zeroing
+    `xor`) where the original does not (`build/scratch/r3/ecxscan/live.py`).
+  - **Loops.** A plain `while` stores members every pass; a hand-inverted `if (c) do {} while (c)`
+    keeps them in registers until after the loop. Use whichever the original does (`AddVertex`:
+    `while`).
+  - **Else-if chains.** A constant the original adds in one tail per arm (`mov reg, N; add edx,
+    reg`) is an int local chosen by a flat else-if chain of independent `A && B` tests, added
+    once after it (`RemapAnim` 38% to exact; a macro adding in each arm folds the constant). A
+    flat chain over a pointer pair (neither, same, only B, only A, both) gives the original's
+    block order where nested early returns do not (`DynoScene::AddJoint` 55% to exact).
+  - **Flag reloads.** Where the original jumps past a flag's reload (`jmp` over `mov al, [flag];
+    test`), the init arm falls into the shared tail: the init block, then a separate
+    `if (flag) {A} else {B}` (`Action_JumpToGoalPos` 78% to exact).
+  - **Zero registers.** A zero store at the top of a function sets up a function-wide zero
+    register; the original's store is inside the block that needs it
+    (`AddFiniteShotDebrisEffect2` exact, with the PS2's two momentum helpers as `__inline`; C
+    needs `__inline`). The other way round, a loop toggle's `= 0` moved before an earlier loop
+    gave the original's ebx zero with `this` in a slot (`DrawBezierSpline` 79% to 87%).
+  - **Small idioms.** `(flags & m) ? 2 : 1` gives `test; mov eax, 0; setne al; inc eax`;
+    `1 + ((int)(flags & m) > 0)` gives `setg`, unsigned `> 0` gives neg/sbb. `x ? C : 0` gives
+    setne/dec/and at full width; `(x != 0) - 1 & C` narrows to `dec cl`. `(unsigned char)(x >>
+    16)` gives a high-word load with al/ah byte picks (`FogPalCalc` 52% to 84%). `short &
+    (short)0x8000` gives `and 0xffff8000; test`, `& 0x8000` gives `test ah, ah`.
+  - **Fields and locals.** A byte cast at a fixed offset (`*(unsigned char *)((char *)p + 0x90)
+    & 0x80`) can be a bitfield the struct already declares (`ToyResidentManager::RootMotion` 80%
+    to exact); naming a cast whose type is the field's type changes nothing (nineteen functions,
+    `.text` byte-identical). A local holding `obj->arr[j]` can stop MSVC sharing the element
+    address: index at each use (`NuGHGCreateTextures` 80% to 98%). A local the PS2 does not list
+    that holds a parameter's transformed value is the parameter written in place
+    (`GUIMaker::DrawBox`, the original stores into the parameter slots: 92% to an effective
+    match). A PS2 local reused at two points can be two scoped locals. A temporary that is one
+    block's value belongs in that block (`NuLgtLaserDraw` 91.8% to 93.6%, slot sharing).
+  - **Call-and-load operands.** In an integer product of a call result and a memory load, the
+    operand order decides whether MSVC keeps the load's base pointer in a saved register across
+    the call (call first) or reloads it after the call (load first): `p->n * Size(p)`
+    (`PCRndrDrawItemSimple`, `PCRndrDrawItem` exact, two siblings +3 and +18). It only matters
+    where a loaded base pointer is live across a real call: 106 swaps at table, `Fabs`, rand and
+    string-length sites moved nothing.
+  - **Float sums are not source text.** MSVC 7.1 reassociates a three-term float sum itself
+    (`NuMtxMulR`'s `A + B + C` compiled as `(B + C) + A`) and picks a commutative product's
+    operand order: judge grouping with `tools/fgroup.py` on the compiled code, and do not chase
+    operand-order-only differences (`MulMtx`, `MtxMul4`).
+  - **Statics.** A global referenced by one function only, whose store the original moves below
+    a load through a pointer, is a file or function static (`RegisterShootableSingle`'s three
+    counters; levelmgr's three DAT counters).
+  - **Reading scores.** A fix that reproduces one block can flip the callee-saved pairing
+    function-wide and lower the total (`ProcessMove` 87.0% to 82.2%): check the whole function.
+    A real layout fix can lower reccmp sharply when it pairs lines badly
+    (`ProcessContextMovement` 81% to 49%), and a function shorter than the original can drop 30
+    points on a correct change (`GetShieldMtx`): judge by the residue and the size, not the
+    headline number. Loop-head alignment padding (outer vs inner loops) does not follow the
+    loop form.
+  - **Behaviour checks found real bugs.** A register-only diff hid `Initialize`'s `a` testing the
+    stage where the original tests `f & 0x10`; `b->Min.y <= Max.y` and `Max.y >= b->Min.y` take
+    different NaN arms under MSVC (`GetTrisInAABB`). Check each jcc against the register it
+    tests and each float compare's operand order.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
