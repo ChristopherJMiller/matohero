@@ -565,6 +565,16 @@ portable platform layer for Linux.
   `RegisterShootableSingle` 86.95% to 87.11% (its three counters are file statics; smoke PASS 633 s, 4 calls). Structural passes on the
   untouched big 79-90% functions now yield little; the remaining big uncounted bytes are mostly in functions
   with several earlier passes.
+- Low set 1 (notes.low1.md, eighteen 0-57% functions with little earlier attention): six exact
+  (`GjkSimplex::AddVertex`, `SetCurrentProgressPos`, `NuBuildGammaTable`, `PCInitUnknown5c5060`, `DbgFileLine`,
+  `DbgFileLine2`), `GetTrisInAABB` 54.7% to 89.1%, `SqrDistance` 92.3% to 97.5%; two behaviour fixes
+  (`GetTrisInAABB`'s bucket compares in the original's operand order: NaN arms; `DrawLinearSpline`'s line
+  direction). The lever: a callee the original had not compiled yet when it compiled the caller (it reloads ecx
+  before the call) is declared `inline`. The worker had moved `AddVertex` to GjkSimplex.cpp instead; the
+  original's layout puts it in GjkConvex.obj, so it went back there with its callees inline (still exact).
+  Follow-ups: the printers 0x5c5080/0x5c5110 (new stubs); the self-assignment lead (VuMtxSetRotateX/Y2 keep
+  `m->_13 = m->_13` as an int load/store); the D3DXVECTOR4 copy (an optimized stencil function constructing one
+  inline); a scan for the ecx sign (build/scratch/r3/ecxscan: 13 member-call sites).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
