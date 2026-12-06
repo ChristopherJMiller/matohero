@@ -1266,20 +1266,19 @@ int MakeLayerList(NUHGOBJ *obj, short *layertab, unsigned int layerbits) {
     int i;
     unsigned int bit;
 
-    if (obj == NULL) {
-        return count;
-    }
-    bit = 1;
-    for (i = 0; i < 32; i++, bit <<= 1) {
-        if (obj->num_layers <= i) {
-            break;
+    if (obj != NULL) {
+        bit = 1;
+        for (i = 0; i < 32; i++, bit <<= 1) {
+            if (obj->num_layers <= i) {
+                break;
+            }
+            if ((layerbits & bit) == 0) {
+                continue;
+            }
+            *layertab = (short)i;
+            layertab++;
+            count++;
         }
-        if ((layerbits & bit) == 0) {
-            continue;
-        }
-        *layertab = (short)i;
-        layertab++;
-        count++;
     }
     return count;
 }

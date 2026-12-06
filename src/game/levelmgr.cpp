@@ -4051,6 +4051,11 @@ static inline void Copy4(VuVec *d, VuVec *s) {
     d->w = s->w;
 }
 
+/* 16 bytes copied as four ints (the PS2's V128). */
+struct V128 {
+    int v[4];
+};
+
 // FUNCTION: BIONICLE 0x476750
 void LevelManager::RenderSkydome() {
     VuMtx mtx;
@@ -4068,7 +4073,7 @@ void LevelManager::RenderSkydome() {
         if (theCutSceneManager != NULL && (theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0)) {
             *(NUVEC *)&mtx.m[3][0] = *(NUVEC *)&theCutSceneManager->CutCamera.NuCam->mtx._30;
         } else {
-            *(VuVec *)&mtx.m[3][0] = DAT_00652cbc->Pos;
+            *(V128 *)&mtx.m[3][0] = *(V128 *)&DAT_00652cbc->Pos;
         }
         NuMtxCopy((NUMTX *)&smtx, (NUMTX *)&mtx);
         smtx.m[0][0] = 1.0f;
