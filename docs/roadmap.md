@@ -677,7 +677,10 @@ portable platform layer for Linux.
   gain regrouped a float sum away from the original's grouping).
 - Proven-forms set F (r3-pformsf, 15 engine/gameapi functions): none turned (float load order, zero
   registers, shared float-return tails, `test byte [m]` folds; notes in build/scratch/r3/pformsf/). Set E
-  running. Leads from sets C and D: r3-leads. A second Fable strategy audit (read-only,
+  (r3-pformse, 16 game functions): 3 turned to dfequiv same_code (`MakeLayerList`, `DebugSupport::Process`
+  without the PS2-less `Result` local, `LevelManager::RenderSkydome` 79.5% to 97.6% with the PS2's V128 copy);
+  smoke and recount r3set55. The V128 lever (16-byte copies through four int moves) may apply elsewhere:
+  `grep V128` in the PS2 functions (1802 uses) against our VuVec/NUVEC copies. Leads from sets C and D: r3-leads. A second Fable strategy audit (read-only,
   build/scratch/r3/audit2/) is ranking the next workstreams after six low-yield sets.
 - Proven-forms sets E and F (r3-pformse, r3-pformsf): the 31 uncounted functions tools/dfequiv.py proves
   equivalent whose instruction forms differ (build/scratch/r3/proven-forms-files.txt); each one turned to
