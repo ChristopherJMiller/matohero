@@ -505,7 +505,18 @@ portable platform layer for Linux.
 - Permuter, second apply: seven gains (`KdTerrain::RayCast` 77.7% to 79.4%); fgroup unchanged on every applied
   function, three held variants rejected. permbatch re-applies gains rejected by hand (`charbaseUpdateInst`,
   `FireBullet`): restore them after each apply until it has an exclusion list.
-- Running: the permuter batch (r3-perm, the rest of the 452).
+- Smoke PASS (664 s, coverage 2783) with sets C/D and the second apply hooked: `PCShaderSetMaterialParameters`
+  3144517 calls, `EvaluateCondition` 72790, `KdTerrain::RayCast` 58514. `GetManifoldBoxSphere`,
+  `ClipFeatures`, `FindBestSplineKVal` and `GlobalCharacterRender` are not called by a boot to the menu.
+- The prover's 21 "branch condition differs" refusals, read one by one (notes.branchcond.md): one type error,
+  `HasNoVariantAndFlag` and `HasVertexSkinAlt` return `bool` (the original's `Configure` tests only `al` after
+  each call; ours were `int`). `HasNoVariantAndFlag` 63.6% to 70.6%, `Configure` 87.1% to 87.4%. `ProcessPush`
+  compares the FPU value where ours compares the float-rounded copy (a difference only at the bottom of the
+  float range; NaN takes the same branch); the original's form scores lower, so it is noted, not changed. The
+  other 19 are the same test in another form, store order, or data addresses the prover cannot pair. A scan of
+  every call site (boolscan.py, boolscan-rev.py) finds no other `bool`/`int` return mismatch either way.
+- Running: the permuter batch (r3-perm, resumed after a session restart with the first 137 results skipped),
+  near-miss set E (r3-near6: seven uncounted 95%+ functions with no round 3 notes).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
