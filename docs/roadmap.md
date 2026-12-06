@@ -631,6 +631,9 @@ portable platform layer for Linux.
   WriteStream also gained the original's `stream.Close()` (fh = 0; a behaviour difference). Seven not moved.
   Follow-up: scan for other ternary/local call arguments the original cross-jumps, and for plain field reads of
   classes whose PS2 declaration makes the field private behind an accessor.
+- Big set 9 (notes.big9.md, seven untouched 1 KB functions): `LevelManager::RenderShootable` 84% to 99.65% (a PS2
+  local caching a field; increment order); six not moved (leads: ProcessFaceOn3D's unmerged arms,
+  LaunchDynLegoBlock's inlined NewDynLegoBlock).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
