@@ -138,26 +138,10 @@ void CapsuleGeom::GetInertiaTensor(float Mass, VuMtx &I) {
     CylinderIxx = CylinderIxx + CylinderMass * SqrRadius * 0.25f;
     float CapsuleIxx = CylinderIxx + SphereIxx;
     float CapsuleIyy = SqrRadius * Mass * 0.5f;
-    volatile float *z = &I.m[0][0];
-    z[0] = 0.0f;
-    z[1] = 0.0f;
-    z[2] = 0.0f;
-    z[3] = 0.0f;
-    z[4] = 0.0f;
-    z[5] = 0.0f;
-    z[6] = 0.0f;
-    z[7] = 0.0f;
-    z[8] = 0.0f;
-    z[9] = 0.0f;
-    z[10] = 0.0f;
-    z[11] = 0.0f;
-    z[12] = 0.0f;
-    z[13] = 0.0f;
-    z[14] = 0.0f;
-    z[15] = 0.0f;
-    z[0] = CapsuleIxx;
-    z[5] = CapsuleIyy;
-    z[10] = CapsuleIxx;
+    I.Zero();
+    I[0].x = CapsuleIxx;
+    I[1].y = CapsuleIyy;
+    I[2].z = CapsuleIxx;
 }
 
 // FUNCTION: BIONICLE 0x5aa7f0

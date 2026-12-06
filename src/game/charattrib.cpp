@@ -864,21 +864,15 @@ void fnCharAttribWeaponMuzzleAngOffset(NUFPAR *fp) {
 // FUNCTION: BIONICLE 0x404fa0
 void fnCharAttribWeaponMuzzleFade(NUFPAR *fp) {
     int CurrentWeaponIndx;
-    volatile float Val;
-    float d;
+    float Val;
 
     if (CurrentChar != NULL) {
         CurrentWeaponIndx = NuFParGetInt(fp);
-        Val = 0.0f;
-        NuFParGetWord(fp);
-        if (*fp->wbuff != '\0') {
-            Val = NuAToF(fp->wbuff);
-        }
-        d = Val;
+        Val = GetAttribFloat(fp);
         if (Val <= 0.0f) {
-            d = 0.001f;
+            Val = 0.001f;
         }
-        CHARWEAP(CurrentWeaponIndx).MuzzleFadeScale = 1.0f / d;
+        CHARWEAP(CurrentWeaponIndx).MuzzleFadeScale = 1.0f / Val;
     }
 }
 

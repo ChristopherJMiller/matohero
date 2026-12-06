@@ -25,10 +25,7 @@ extern "C" void SmartTextSetWidescreen(int enabled);
 
 // FUNCTION: BIONICLE 0x402950
 inline void VuMtx::SetTrans(VuVec &v) {
-    m[3][0] = v.x;
-    m[3][1] = v.y;
-    m[3][2] = v.z;
-    *(volatile float *)&m[3][3] = v.w;
+    (*this)[3] = v;
     m[3][3] = 1.0f;
 }
 

@@ -1,2 +1,2 @@
 // GLOBAL: BIONICLE 0x652528
-float DAT_00652528;
+volatile float DAT_00652528;

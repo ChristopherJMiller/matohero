@@ -493,23 +493,7 @@ __declspec(noinline) static void MtxAdd(VuMtx *Out, VuMtx *A, VuMtx *B) {
  * (MtxMul3, MtxInvertRigid: register-argument copies the linker folded exe-wide). */
 // FUNCTION: BIONICLE 0x5ab6f0
 void CompoundGeom::GetInertiaTensor(float Mass, VuMtx &I) {
-    volatile float *z = &I.m[0][0];
-    z[0] = 0.0f;
-    z[1] = 0.0f;
-    z[2] = 0.0f;
-    z[3] = 0.0f;
-    z[4] = 0.0f;
-    z[5] = 0.0f;
-    z[6] = 0.0f;
-    z[7] = 0.0f;
-    z[8] = 0.0f;
-    z[9] = 0.0f;
-    z[10] = 0.0f;
-    z[11] = 0.0f;
-    z[12] = 0.0f;
-    z[13] = 0.0f;
-    z[14] = 0.0f;
-    z[15] = 0.0f;
+    I.Zero();
     float invVol = Mass / Volume();
     for (int i = 0; i < NumChildren; i++) {
         float m = Children[i]->Volume() * invVol;

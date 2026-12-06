@@ -3340,7 +3340,6 @@ static void charbaseEvalAnimEntry(CHARINST *i, CHARANIMSTATE *cas, CHARANIMENTRY
 // FUNCTION: BIONICLE 0x4cae80
 static void charbaseGetEntryAnims(CHARINST *i, CHARANIMENTRY *cae, float *time, NUANIMDATA2 **anm, NUANIMDATA2 **bsa) {
     CHARDEF *cd;
-    volatile float endframe;
 
     cd = i->cd;
     if (cae->anim >= 0) {
@@ -3350,13 +3349,7 @@ static void charbaseGetEntryAnims(CHARINST *i, CHARANIMENTRY *cae, float *time, 
         *bsa = cd->anims[cae->bsa].anim;
     }
     if (cae->backwards) {
-        if (cae->anim >= 0) {
-            endframe = NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cae->anim].anim);
-            *time = endframe - *time;
-        } else {
-            endframe = 1.0f;
-            *time = endframe - *time;
-        }
+        *time = (cae->anim >= 0 ? NuAnimEndFrameOld((NUANIMDATA *)cd->anims[cae->anim].anim) : 1.0f) - *time;
     }
 }
 

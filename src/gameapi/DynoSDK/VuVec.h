@@ -198,6 +198,35 @@ struct __declspec(align(16)) VuMtx {
     /* Sets the translation row (all four words copied, then w forced to 1; defined inline in
      * game/camera.cpp, where the out-of-line copy at 0x402950 is). */
     void SetTrans(VuVec &v);
+
+    /* A row as a vector (the PS2's VuVec &operator[]). */
+    VuVec &operator[](int i);
+
+    /* All sixteen floats zero (the PS2's inline VuMtx::Zero). */
+    void Zero();
 };
+
+inline void VuMtx::Zero() {
+    m[0][0] = 0.0f;
+    m[0][1] = 0.0f;
+    m[0][2] = 0.0f;
+    m[0][3] = 0.0f;
+    m[1][0] = 0.0f;
+    m[1][1] = 0.0f;
+    m[1][2] = 0.0f;
+    m[1][3] = 0.0f;
+    m[2][0] = 0.0f;
+    m[2][1] = 0.0f;
+    m[2][2] = 0.0f;
+    m[2][3] = 0.0f;
+    m[3][0] = 0.0f;
+    m[3][1] = 0.0f;
+    m[3][2] = 0.0f;
+    m[3][3] = 0.0f;
+}
+
+inline VuVec &VuMtx::operator[](int i) {
+    return *(VuVec *)m[i];
+}
 
 #endif

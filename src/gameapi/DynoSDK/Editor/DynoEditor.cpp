@@ -181,12 +181,7 @@ NUVEC *Rigid::GetPosition() {
 
 // FUNCTION: BIONICLE 0x59e230
 void Rigid::SetPosition(NUVEC *pos) {
-    float *p = (float *)pos;
-
-    Mtx.m[3][0] = p[0];
-    Mtx.m[3][1] = p[1];
-    Mtx.m[3][2] = p[2];
-    *(volatile float *)&Mtx.m[3][3] = p[3];
+    Mtx[3] = *(VuVec *)pos;
     Mtx.m[3][3] = 1.0f;
 }
 

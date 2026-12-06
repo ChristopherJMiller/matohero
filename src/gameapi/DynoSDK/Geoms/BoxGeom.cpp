@@ -69,31 +69,14 @@ void BoxGeom::GetInertiaTensor(float Mass, VuMtx &I) {
     float a = Extents.x + Extents.x;
     float b = Extents.y + Extents.y;
     float c = Extents.z + Extents.z;
-    /* The zeroing stores stay even though the diagonal is stored after them. */
-    volatile float *z = &I.m[0][0];
-    z[0] = 0.0f;
-    z[1] = 0.0f;
-    z[2] = 0.0f;
-    z[3] = 0.0f;
-    z[4] = 0.0f;
-    z[5] = 0.0f;
-    z[6] = 0.0f;
-    z[7] = 0.0f;
-    z[8] = 0.0f;
-    z[9] = 0.0f;
-    z[10] = 0.0f;
-    z[11] = 0.0f;
-    z[12] = 0.0f;
-    z[13] = 0.0f;
-    z[14] = 0.0f;
-    z[15] = 0.0f;
+    I.Zero();
     float c2 = c * c;
     float b2 = b * b;
     float k = Mass * (1.0f / 12.0f);
-    I.m[0][0] = (b2 + c2) * k;
+    I[0].x = (b2 + c2) * k;
     float a2 = a * a;
-    I.m[1][1] = (c2 + a2) * k;
-    I.m[2][2] = (a2 + b2) * k;
+    I[1].y = (c2 + a2) * k;
+    I[2].z = (a2 + b2) * k;
 }
 
 // FUNCTION: BIONICLE 0x5a0630

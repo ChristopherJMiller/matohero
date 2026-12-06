@@ -103,7 +103,7 @@ extern "C" void edbitsRegisterSaveFormat(char *general_save_directory, char *gen
 int Func_49f990(VARIPTR *Buffer, VARIPTR End, char *File);
 extern int DAT_00648c40;
 extern char *DAT_006509e8;
-extern float DAT_00652528;
+extern volatile float DAT_00652528;
 extern int DAT_035bd250;
 leveldata_s *LoadLevel(int slot, VARIPTR *Ptr, VARIPTR End);
 extern char *DAT_0060526c; /* the pad recorder's "PadRec Rec" text */
@@ -565,7 +565,7 @@ void TexViewDisplay() {
 /* Loads the level in the current slot (the PC's loading progress goes 10, 20, then 30 or 40). */
 // FUNCTION: BIONICLE 0x486240
 void InitLevelObj(VARIPTR *Ptr, VARIPTR End) {
-    *(volatile float *)&DAT_00652528 = 10.0f;
+    DAT_00652528 = 10.0f;
     DAT_00652528 = 20.0f;
     DAT_006509e8 = (char *)LoadLevel(Game.LevelSlotToLoad, Ptr, End);
     DAT_035bd250 = 0;
