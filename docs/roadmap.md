@@ -646,6 +646,9 @@ portable platform layer for Linux.
   that no notes or log entry mention (build/scratch/r3/untouched.txt; edui.c's two left out).
 - Untouched set B (notes.untb.md): `cbEdGameChangeLevel`, `GUI_AI_PRINT`, `GUI_GetKeyName` exact; `DrawLaser` 68%
   to 99%, `MoveToRandomNode` 85% to 94%; Boss3D::Process, cbEdCutscenePick, FPSPlayer::Jump not moved.
+- Untouched set A (notes.unta.md): `BoxGeom::RayCast` 59% to 95.5% (a NaN fix), `GUIWindow::Draw` 93% to 98%,
+  `LevelEditor::Load` 72% to 73% (a behaviour fix: ReadData gets the load pointer; the MemoryBuffer default
+  constructor zeroes Allocated/Remaining, as the original's stores show); six not moved.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
