@@ -701,11 +701,12 @@ portable platform layer for Linux.
   pair, as COMM_CROSS does for binary operators. Scan of 1131 partials: 323 to 328 PROVEN, none lost; one new
   count (`Sidorak_AttackOpponent`, 6156 on the worker's tally). Fable audit: merge with changes (sound; every
   learned pair in the five proofs confirmed as the same variable; 2500+ targeted mutants, the 13 PROVEN ones
-  equivalent); the docstring argument and a standing `--selftest-lincross` being added before the merge.
+  equivalent); merged with its two required changes (the docstring argument; `--selftest-lincross`: 16
+  synthetic cases, 2478 mutants of the five functions, 0 PROVEN).
   Found on the way (not caused by it): verdicts depend on check order (`NODES` is process-global, operands sort
   by node id), so a scan diff holds for one order only; `RadarMap::BGLoadMapSegment` (0x596a30) counts through
-  a proof found in progress.py's order and is UNPROVEN alone (incomplete, not unsound). Follow-up tool task: a
-  fresh node table per function, then a rescan and an audit.
+  a proof found in progress.py's order and is UNPROVEN alone (incomplete, not unsound). Follow-up tool task: r3-dforder
+  running (measure, make verdicts order-independent with no counted function lost, then a Fable audit).
 - Call-count scan (build/scratch/r3/callcount/scan.py; the register-role research's follow-up): 32 partials at
   80%+ call some paired callee a different number of times than the original; 16 uncounted. 14 given to
   r3-callcount: done, one behaviour fix (LegoPickupScreen::Process: the facing test sends NaN to the pickup arm,
