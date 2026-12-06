@@ -679,12 +679,14 @@ portable platform layer for Linux.
   registers, shared float-return tails, `test byte [m]` folds; notes in build/scratch/r3/pformsf/). Set E
   (r3-pformse, 16 game functions): 3 turned to dfequiv same_code (`MakeLayerList`, `DebugSupport::Process`
   without the PS2-less `Result` local, `LevelManager::RenderSkydome` 79.5% to 97.6% with the PS2's V128 copy);
-  smoke and recount r3set55. The V128 lever (16-byte copies through four int moves) may apply elsewhere:
+  all three count (6153, 90.23%), smoke PASS. The V128 lever (16-byte copies through four int moves) may apply elsewhere:
   `grep V128` in the PS2 functions (1802 uses) against our VuVec/NUVEC copies. Leads from sets C and D (r3-leads): none moved (EffectsEdProcessTimeline's
   short key changes the whole allocation; PCShaderSetMaterialParameters' rotation comes from a surviving copy of
   a call result, not the bias; VFX_Render's gap is the PS2's `key_offset`, unused in the code; patches
-  build/scratch/r3/leads/). V128 sweep running (r3-v128: 31 of the 157 uncounted functions whose PS2 entry has
-  V128 locals, build/scratch/r3/v128-set.txt). A second Fable strategy audit (read-only,
+  build/scratch/r3/leads/). V128 sweep (r3-v128, 31 of the 157 uncounted functions whose PS2 entry has V128
+  locals): no gain; those locals are inlined VuVec operators' temporaries, and the original's four-dword
+  copies are already ours. V128 now declared once in VuVec.h; that alone took `GetManifoldTerrainBox` back to
+  92.42% (it moves with VuVec.h's declarations, as when VuMtx gained members). A second Fable strategy audit (read-only,
   build/scratch/r3/audit2/) is ranking the next workstreams after six low-yield sets.
 - Proven-forms sets E and F (r3-pformse, r3-pformsf): the 31 uncounted functions tools/dfequiv.py proves
   equivalent whose instruction forms differ (build/scratch/r3/proven-forms-files.txt); each one turned to
