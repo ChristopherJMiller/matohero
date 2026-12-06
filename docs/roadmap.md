@@ -638,6 +638,9 @@ portable platform layer for Linux.
   were byte-identical in 17 functions; parked (signatures and bodies inferred: the PS2 dump lists inline members
   without parameters; diff in build/scratch/r3/access-accessors-full.diff). Decide later whether naming-only
   accessors with inferred signatures are wanted.
+- PS2-locals set (notes.ps2loc.md): 0 of 32 from a scan for PS2 pointer locals (by type) our source lacks; the
+  scan is mostly noise (other names, overloads, inlined helpers). Cleanups found: `OldSphereCast`'s `N` local (not
+  the PS2's, steers nothing), `NuRndrGScnObjClipFlag`'s raw `mb` view of the shader description's bytes 0x44-0x46.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
