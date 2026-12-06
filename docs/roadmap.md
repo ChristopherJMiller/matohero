@@ -692,6 +692,15 @@ portable platform layer for Linux.
   time, a third proven-forms pass. For Chris, optional: six proven functions differ only in tail merging
   (7,575 B, `AISysGetPathPos` 5,271 B); the 2026-12-04 choice not to count them stands unless you want them on
   their own line.
+- Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
+  the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
+  original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
+  re-reads it), four the same code; smoke r3set57. Prover-guided leads (r3-loadord, 15): none moved; none of the
+  "load moved across stores" cases is a behaviour difference. Its "commuted" refusals in `PickupCounter` and
+  `GenDebIndexBounceXZ` are a dfequiv learning gap: inside a linear form the terms are sorted by node id, so an
+  unrenamed data address sorts to another position and the table pair (0x605a54/0x60767c) is never proposed.
+  r3-lincross extends the 2026-12-04 COMM_CROSS proposal rule to linear forms (proposals only; the frozen pass
+  still requires equality), with scans and mutation tests; a Fable audit before it is merged.
 - Proven-forms set F (r3-pformsf, 15 engine/gameapi functions): none turned (float load order, zero
   registers, shared float-return tails, `test byte [m]` folds; notes in build/scratch/r3/pformsf/). Set E
   (r3-pformse, 16 game functions): 3 turned to dfequiv same_code (`MakeLayerList`, `DebugSupport::Process`
