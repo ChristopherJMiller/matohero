@@ -649,6 +649,8 @@ portable platform layer for Linux.
 - Untouched set A (notes.unta.md): `BoxGeom::RayCast` 59% to 95.5% (a NaN fix), `GUIWindow::Draw` 93% to 98%,
   `LevelEditor::Load` 72% to 73% (a behaviour fix: ReadData gets the load pointer; the MemoryBuffer default
   constructor zeroes Allocated/Remaining, as the original's stores show); six not moved.
+- Or-split sweep (build/scratch/r3/orsplit/): per-arm calls for `if (A || B) f();` at 18 sites, nothing raised
+  (14 lower, 11 identical). Not a generic lever: only where the original shows two call sites.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
