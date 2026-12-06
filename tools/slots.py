@@ -11,7 +11,9 @@ order is a slot-numbering difference: MSVC 7.1 numbers slots by size class ascen
 memory references in the final code descending, then last reference ascending
 (docs/matching.md). Identical tables mean the `[esp+N]` differences come from scheduling
 (where `add esp` or a `lea`/`push` lands), not from slots. Written by the 2026-11-28 slot-rule
-research (its experiments: build/scratch/slotrule-research/)."""
+research (its experiments: build/scratch/slotrule-research/). A direct callee's `ret N` is read from its code;
+a call through memory (a virtual thiscall or an imported stdcall) is taken to pop the bytes pushed since the
+last call, a call through a register to pop none; a line warns when esp does not come back to 0 at a `ret`."""
 import os
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sys,re
@@ -35,6 +37,19 @@ def analyze(path,a,ours=False):
         a=a2
     code=data[a-base:a-base+0x6000]
     ins=list(md.disasm(code,a))
+    def callee_pops(t):
+        # bytes a direct callee removes with `ret N` (0 for a caller-pop function)
+        if t in pops_cache: return pops_cache[t]
+        n=0
+        if base<=t<base+len(data):
+            for y in md.disasm(data[t-base:t-base+0x4000],t):
+                if y.mnemonic=="ret":
+                    n=int(y.op_str,0) if y.op_str else 0; break
+                if y.mnemonic=="int3": break
+        pops_cache[t]=n; return n
+    ebp_depth=None  # depth at `mov ebp, esp`, restored by the `mov esp, ebp` epilogue
+    pushed=0  # bytes pushed since the last call or esp adjustment: a callee-pop call's arguments
+    checks=[]
     depth=0; dmap={}; end=a
     lines=[]; pending_end=a
     term=False
@@ -65,17 +80,30 @@ def analyze(path,a,ours=False):
             refs.setdefault(s,[]).append((i,kind,sz,m))
         lines.append((x.address,m,o2))
         term = m in("ret","jmp")
-        if m=="push": depth+=4
-        elif m=="pop": depth-=4
-        elif m=="sub" and o.startswith("esp, "): depth+=int(o[5:],0)
-        elif m=="add" and o.startswith("esp, "): depth-=int(o[5:],0)
+        if m=="ret": checks.append((x.address,depth))
+        if m=="mov" and o=="ebp, esp": ebp_depth=depth
+        elif m=="mov" and o=="esp, ebp" and ebp_depth is not None: depth=ebp_depth; pushed=0
+        if m=="push": depth+=4; pushed+=4
+        elif m=="pop": depth-=4; pushed=max(0,pushed-4)
+        elif m=="sub" and o.startswith("esp, "): depth+=int(o[5:],0); pushed=0
+        elif m=="add" and o.startswith("esp, "): depth-=int(o[5:],0); pushed=0
+        elif m=="call":
+            if re.fullmatch(r"0x[0-9a-f]+",o): depth-=callee_pops(int(o,16))
+            elif "ptr [" in o:  # a virtual (thiscall) or imported (stdcall) callee pops its arguments
+                depth-=pushed; stats["indirect"]+=1
+            else: stats["register"]+=1  # call through a register: assumed caller-pop
+            pushed=0
         if m=="ret" and x.address>=maxt and not any(t>x.address for t in dmap): break
+    bad=[(hex(ad),d) for ad,d in checks if d!=0]
+    if bad: print("  (stack depth not 0 at ret:",bad[:4],"- the slot names after a call may be off)")
     return refs,lines
+pops_cache={}
 for which,path,ours in (("orig","orig/Bionicle.exe",False),("ours","build/Bionicle.exe",True)):
+    stats={"indirect":0,"register":0}
     r=analyze(path,addr,ours)
     if r is None: print(which,"no address"); continue
     refs,lines=r
-    print("==",which,len(lines),"instrs")
+    print("==",which,len(lines),"instrs", "(%d calls through memory taken as callee-pop, %d through a register as caller-pop)"%(stats["indirect"],stats["register"]) if stats["indirect"] or stats["register"] else "")
     for s in sorted(refs,reverse=True):
         rr=refs[s]
         kinds="".join(k for i,k,sz,m in rr)
