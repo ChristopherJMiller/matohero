@@ -576,7 +576,9 @@ portable platform layer for Linux.
   `m->_13 = m->_13` as an int load/store); the D3DXVECTOR4 copy (an optimized stencil function constructing one
   inline). The sign is mechanical (after a call, ours reads ecx/edx before writing it and the original does
   not): build/scratch/r3/ecxscan/live.py found 4 functions; `ClosestPointsLineLine` 63.0% to 73.1% (`Clamp01`
-  inline); the TargetManager pair is the header-static `NuMtxCopy` (not tried: it touches every caller).
+  inline); the TargetManager pair is the header-static `NuMtxCopy` (not tried: it touches every caller). Smoke
+  PASS (636 s, coverage 2780; GetTrisInAABB 61466, SetCurrentProgressPos and operator!= 9096, NuBuildGammaTable
+  837 calls); 6122 to 6124 counted (the four past 0x5b4a34 are outside progress's range).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
