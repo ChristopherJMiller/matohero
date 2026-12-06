@@ -3221,9 +3221,12 @@ exact; `tools/permute.py` automates some of them.
     past a sum's first pair regrouped a float sum (`FireBullet`, rejected). Review a reordered switch case
     by case, and every for-to-while rewrite for a continue that would skip the increment. A call-count
     scan must ignore identical-code-folding names (ours links /OPT:NOICF) and functions whose extents
-    differ. Smoke: hooked library instantiations allocated on the hook DLL's heap while the exe freed on
-    its own (the boot stopped at 433 hooked calls); hook.py sends operator new/delete/delete[] to the exe
-    (EXE_CXX). Bisect a failing smoke with `tools/smoke.py --no-retry --skip "std::,0x..."`. Briefs must
+    differ. Smoke: the hook DLL's trace thread formatted names into a 160-byte buffer, and hooked
+    std:: instantiations' names (150+ characters) overflowed it at the first trace write, five seconds into
+    the boot (433 hooked calls, 8 of 82 shaders); a name bisect could not isolate it, since any remaining
+    long name overflowed (fixed: line[600], %.512s). When a smoke dies at a fixed time whatever is skipped,
+    suspect the harness. Bisect with `tools/smoke.py --no-retry --skip "std::,0x..."`, and compare the
+    hooked sets of a passing and a failing trace first. Briefs must
     say "poll a result file": workers wrote `pgrep -f` wait loops that match themselves and never end.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
