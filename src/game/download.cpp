@@ -977,7 +977,6 @@ void WeaponResidentManager::ProcessEvenWhenPaused() {
     int Level;
     int i;
     DOWNLOADINFO Info;
-    WEAPATTRIB *Attrib;
 
     if (AllLoaded == 0) {
         AllLoaded = 1;
@@ -985,8 +984,8 @@ void WeaponResidentManager::ProcessEvenWhenPaused() {
             Char = &DAT_0063a7c0[i];
             Level = TheProfile.GetToaWeaponLevel(i);
             if (Char != NULL && PermWeap[i].Blocked == 0) {
-                PermWeap[i].RequestAttrib = Attrib = CHARATTR_WEAPON(Char, Level);
-                if (Attrib != NULL && Attrib != PermWeap[i].CurrentAttrib && Attrib->CharDef != NULL) {
+                PermWeap[i].RequestAttrib = CHARATTR_WEAPON(Char, Level);
+                if (PermWeap[i].RequestAttrib != NULL && PermWeap[i].RequestAttrib != PermWeap[i].CurrentAttrib && PermWeap[i].RequestAttrib->CharDef != NULL) {
                     AllLoaded = 0;
                     if (PermWeap[i].CharInst != NULL) {
                         charbaseFreeInst(PermWeap[i].CharInst);
@@ -1634,8 +1633,8 @@ void ToyResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadMa
                     BodyCharInst[Slot]->rootdata = this;
                     BodyCharInst[Slot]->poi_channel_data = BodyCharInst[Slot]->rootdata;
                 }
-                BodyCurrentAttrib[Slot] = Attrib;
             }
+            BodyCurrentAttrib[Slot] = Attrib;
         }
     }
     InitWeaponJoints();

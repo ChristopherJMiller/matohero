@@ -235,10 +235,8 @@ void edgraCalculatePage(char pageid, int shadowcast) {
     int nz;
     float dx;
     float dz;
-    float r3;
-    float r4;
+    float r;
     float d;
-    int a;
     int num;
     NUMTX *mj;
     NUVEC pvec;
@@ -265,11 +263,11 @@ void edgraCalculatePage(char pageid, int shadowcast) {
                     } else {
                         switch (GrassClumps[i].area) {
                         case 1:
-                            a = NuRandIntSeeded(&seed) & 0xffff;
+                            nx = NuRandIntSeeded(&seed) & 0xffff;
                             d = NuRandFloatSeeded(&seed) * GrassClumps[i].size;
-                            bpos.x = d * NU_SIN_LUT(a);
+                            bpos.x = d * NU_SIN_LUT(nx);
                             bpos.y = 0.0f;
-                            bpos.z = d * NU_COS_LUT(a);
+                            bpos.z = d * NU_COS_LUT(nx);
                             d = NuFsqrt(bpos.x * bpos.x + bpos.z * bpos.z);
                             pos[j].w = d;
                             d = d + 1.5f;
@@ -282,11 +280,11 @@ void edgraCalculatePage(char pageid, int shadowcast) {
                             pos[j].z = bpos.z;
                             break;
                         case 2:
-                            a = NuRandIntSeeded(&seed) & 0xffff;
+                            nx = NuRandIntSeeded(&seed) & 0xffff;
                             d = NuRandFloatSeeded(&seed) * GrassClumps[i].size;
-                            bpos.x = d * NU_SIN_LUT(a);
+                            bpos.x = d * NU_SIN_LUT(nx);
                             bpos.y = 0.0f;
-                            bpos.z = d * NU_COS_LUT(a);
+                            bpos.z = d * NU_COS_LUT(nx);
                             pos[j].w = NuFsqrt(bpos.z * bpos.z + bpos.x * bpos.x);
                             NuVecRotateZ(&bpos, &bpos, GrassClumps[i].rotz);
                             NuVecRotateY(&bpos, &bpos, GrassClumps[i].roty);
@@ -341,17 +339,16 @@ void edgraCalculatePage(char pageid, int shadowcast) {
                             pos[j].w = NuRandFloatSeeded(&seed) * (GrassClumps[i].maxheight - GrassClumps[i].minheight) + GrassClumps[i].minheight;
                             break;
                         case 3:
-                            r3 = pos[j].w < GrassClumps[i].size ? pos[j].w : GrassClumps[i].size;
-                            pos[j].w = GrassClumps[i].maxheight - (GrassClumps[i].maxheight - GrassClumps[i].minheight) * (r3 / GrassClumps[i].size);
+                            pos[j].w = GrassClumps[i].maxheight - (GrassClumps[i].maxheight - GrassClumps[i].minheight) * ((pos[j].w < GrassClumps[i].size ? pos[j].w : GrassClumps[i].size) / GrassClumps[i].size);
                             break;
                         case 4:
                             if (pos[j].w < GrassClumps[i].size) {
-                                r4 = pos[j].w;
+                                r = pos[j].w;
                             } else {
-                                r4 = GrassClumps[i].size;
+                                r = GrassClumps[i].size;
                             }
-                            a = (int)(r4 / GrassClumps[i].size * -16384.0f);
-                            pos[j].w = (GrassClumps[i].maxheight - GrassClumps[i].minheight) * NU_SIN_LUT(0x4000 - a) + GrassClumps[i].minheight;
+                            nx = (int)(r / GrassClumps[i].size * -16384.0f);
+                            pos[j].w = (GrassClumps[i].maxheight - GrassClumps[i].minheight) * NU_SIN_LUT(0x4000 - nx) + GrassClumps[i].minheight;
                             break;
                         }
                     }

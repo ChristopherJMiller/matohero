@@ -315,14 +315,11 @@ extern float DAT_0069a9e8; /* the frame's time step (not FRAMETIME) */
 // FUNCTION: BIONICLE 0x43ac50
 int MidSpecialMove(AISYS_s *aisys, AIPACKET_s *ai, APIOBJECT_s *apiobj) {
     Creature *cr;
-    float timer;
     int valid;
-    int ix;
 
     cr = (Creature *)apiobj->objptr;
-    timer = cr->SpecialMoveTimer - DAT_0069a9e8;
-    cr->SpecialMoveTimer = timer;
-    if (timer < 0.0f) {
+    cr->SpecialMoveTimer = cr->SpecialMoveTimer - DAT_0069a9e8;
+    if (cr->SpecialMoveTimer < 0.0f) {
         cr->SpecialMoveTimer = 0.0f;
     }
     if (cr->ai_x218 != NULL) {
@@ -334,8 +331,7 @@ int MidSpecialMove(AISYS_s *aisys, AIPACKET_s *ai, APIOBJECT_s *apiobj) {
         } else {
             valid = 1;
             if ((AIPATH *)cr->ai_pathinfo[0] != NULL) {
-                ix = (AIPATHNODE *)cr->ai_x218 - ((AIPATH *)cr->ai_pathinfo[0])->nodes;
-                if ((((AIPATH *)cr->ai_pathinfo[0])->updatedpos[ix / 8] & (1 << (ix % 8))) == 0) {
+                if ((((AIPATH *)cr->ai_pathinfo[0])->updatedpos[((AIPATHNODE *)cr->ai_x218 - ((AIPATH *)cr->ai_pathinfo[0])->nodes) / 8] & (1 << (((AIPATHNODE *)cr->ai_x218 - ((AIPATH *)cr->ai_pathinfo[0])->nodes) % 8))) == 0) {
                     AIPathNodeUpdatePos(aisys, (AIPATH *)cr->ai_pathinfo[0], (AIPATHNODE *)cr->ai_x218);
                 }
             }

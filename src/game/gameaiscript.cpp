@@ -1480,7 +1480,6 @@ GAMEACT(SetCreatureState) {
     char *Name;
     char *State;
     Creature *cr;
-    AIPACKET *cai;
 
     if (init) {
         Name = NULL;
@@ -1500,9 +1499,10 @@ GAMEACT(SetCreatureState) {
             }
         }
         if (Name != NULL && State != NULL && (cr = theCreatureManager->FindNamedCreature(Name)) != NULL) {
-            cai = (AIPACKET *)&cr->ai_base_aiscript;
-            if (AIScriptSetBaseScriptStateByName(&cai->processor, State) != 0) {
-                AIScriptProcess(GAMEAI_AISYS(DAT_0064dc80), (APIOBJECT *)((char *)cr + 0x28), cai, &cai->processor, FRAMETIME);
+            if (AIScriptSetBaseScriptStateByName(&((AIPACKET *)&cr->ai_base_aiscript)->processor, State) != 0) {
+                AIScriptProcess(GAMEAI_AISYS(DAT_0064dc80), (APIOBJECT *)((char *)cr + 0x28),
+                                (AIPACKET *)&cr->ai_base_aiscript, &((AIPACKET *)&cr->ai_base_aiscript)->processor,
+                                FRAMETIME);
             }
         }
         return 1;
