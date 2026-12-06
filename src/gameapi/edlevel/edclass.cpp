@@ -540,3 +540,17 @@ void ClassEditor::AddMenuItems(EDUIMENU *menu) {
         // STRING: BIONICLE 0x5dff14
         "Objects..."));
 }
+
+// FUNCTION: BIONICLE 0x5363b0
+ClassEditor::ClassEditor() {
+    SelectedObject.Clear();
+    NearestObject.Clear();
+    MenuObject.Clear();
+    Menu = 0;
+}
+
+// FUNCTION: BIONICLE 0x5363f0
+char *ClassEditor::GetName() {
+    // STRING: BIONICLE 0x5dff58
+    return "Class Editor";
+}

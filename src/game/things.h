@@ -75,6 +75,9 @@ struct Thing {
     /* Inline and empty, as the PC's base vtable is (0x5c7498: slots at the exe-wide empty
      * functions, the destructor at 0x4029a0): a derived constructor or destructor inlines
      * the base's vptr store. */
+    // SYNTHETIC: BIONICLE 0x402980 SYMBOL
+    // ??1Thing@@UAE@XZ
+
     virtual ~Thing() {
     }
     virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {

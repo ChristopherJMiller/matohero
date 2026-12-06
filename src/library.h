@@ -804,3 +804,77 @@ extern void *__crtInitCritSecAndSpinCount;
 
 // GLOBAL: BIONICLE 0x362a680
 extern int __use_sse2_mathfcns;
+
+/* Statically linked std code the exe holds twice (our copies are the shader_parser.obj
+ * instantiations); named by their decorated symbols, because the overloads share one
+ * undecorated name. Where two of ours have identical code the pick follows the caller or the
+ * vtable stored. */
+
+// LIBRARY: BIONICLE 0x593040 SYMBOL
+// ??1?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@XZ
+
+// LIBRARY: BIONICLE 0x5930b0 SYMBOL
+// ??_Elogic_error@std@@UAEPAXI@Z
+
+// LIBRARY: BIONICLE 0x5930d0 SYMBOL
+// ??1?$vector@PAUShaderCompilerBufferAllocator@@V?$allocator@PAUShaderCompilerBufferAllocator@@@std@@@std@@QAE@XZ
+
+// LIBRARY: BIONICLE 0x593100 SYMBOL
+// ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
+
+// LIBRARY: BIONICLE 0x5931f0 SYMBOL
+// ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z
+
+// LIBRARY: BIONICLE 0x593350 SYMBOL
+// ??0logic_error@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@@Z
+
+// LIBRARY: BIONICLE 0x5933b0 SYMBOL
+// ??1logic_error@std@@UAE@XZ
+
+// LIBRARY: BIONICLE 0x593470 SYMBOL
+// ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z
+
+// LIBRARY: BIONICLE 0x593520 SYMBOL
+// ??0logic_error@std@@QAE@ABV01@@Z
+
+/* Data _Xlen (0x5934b0) names. */
+// STRING: BIONICLE 0x5f0c54
+static const char vector_too_long[] = "vector<T> too long";
+
+// VTABLE: BIONICLE 0x5f12c4
+namespace std {
+struct length_error {
+};
+}
+
+// VTABLE: BIONICLE 0x5f12b8
+namespace std {
+struct logic_error {
+};
+}
+
+/* The CRT's exception class the logic_error functions call. */
+// LIBRARY: BIONICLE 0x5b7afc SYMBOL
+// ??0exception@@QAE@XZ
+
+// LIBRARY: BIONICLE 0x5b7b55 SYMBOL
+// ??0exception@@QAE@ABV0@@Z
+
+// LIBRARY: BIONICLE 0x5b7ba7 SYMBOL
+// ??1exception@@UAE@XZ
+
+// VTABLE: BIONICLE 0x5f14e0
+struct exception {
+};
+
+// LIBRARY: BIONICLE 0x5b7bca SYMBOL
+// ??_Eexception@@UAEPAXI@Z
+
+// LIBRARY: BIONICLE 0x5b7bbd SYMBOL
+// ?what@exception@@UBEPBDXZ
+
+// STRING: BIONICLE 0x5f14e8
+static const char unknown_exception[] = "Unknown exception";
+
+// GLOBAL: BIONICLE 0x5f71f8
+// __TI3?AVlength_error@std@@

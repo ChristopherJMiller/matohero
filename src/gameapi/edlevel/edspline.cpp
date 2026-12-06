@@ -119,12 +119,6 @@ extern NUMTL *edLevel3dMtl;
 
 // FUNCTION: BIONICLE 0x52b100
 SplineEditor::SplineEditor() {
-    CSListLink<BaseEditor> *link = (CSListLink<BaseEditor> *)&next;
-
-    if (link) {
-        link->next = 0;
-        link->prev = 0;
-    }
     MaxSplines = 32;
     MaxKnots = 32;
     MaxPnts = 32;

@@ -2096,8 +2096,10 @@ GUIWindow::GUIWindow(GUIWindow &src) : GUINamed(src) {
 // SYNTHETIC: BIONICLE 0x4bb730
 // GUIButton::GUIButton
 
-/* 0x4bb7e0, GUIInteraction's copy constructor, is the compiler's too, but its name is ambiguous
- * against the default constructor's, so it has no marker (the code is identical). */
+/* 0x4bb7e0, GUIInteraction's copy constructor, is the compiler's too; its name is ambiguous
+ * against the default constructor's, so the marker names the decorated symbol. */
+// SYNTHETIC: BIONICLE 0x4bb7e0 SYMBOL
+// ??0GUIInteraction@@QAE@ABV0@@Z
 
 // TEMPLATE: BIONICLE 0x4bb520
 // MemoryPoolAllocator::CreateObject<GUIWindow>

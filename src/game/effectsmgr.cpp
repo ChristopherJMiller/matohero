@@ -913,9 +913,12 @@ void EffectsManager::PostRender(int Flags) {
     }
 }
 
-// FUNCTION: BIONICLE 0x42f240
-EffectsManager::~EffectsManager() {
-}
+/* 0x42f240 is the scalar deleting destructor of the implicit destructor (declared nowhere: an
+ * explicit one makes ours `mov eax, ecx`, the original keeps `this` in esi across the call); the
+ * destructor proper is the exe-wide Thing::~Thing (0x402980: the same vptr store), which the
+ * linker folded. */
+// SYNTHETIC: BIONICLE 0x42f240 SYMBOL
+// ??_EEffectsManager@@UAEPAXI@Z
 
 // FUNCTION: BIONICLE 0x42ef90
 EffectsManager::EffectsManager() {

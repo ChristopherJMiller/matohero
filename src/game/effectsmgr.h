@@ -191,7 +191,6 @@ struct EffectsManager : Thing {
     }
 
     EffectsManager();
-    virtual ~EffectsManager();
 
     static NAMEID PartNames[4];
     static VFXCUTLIST *VFXLoadList;

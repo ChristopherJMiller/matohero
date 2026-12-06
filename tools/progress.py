@@ -126,8 +126,10 @@ def main():
     # start over the length of our function, which reccmp reads and scored as matched), is
     # part of that function's code.
     ours = offsetmatch.Image(offsetmatch.RECOMP)
+    # `$`-prefixed symbols (catch-block labels such as $L63598, __ehhandler$...) are inside a
+    # function, not the start of the next one: skip them when sizing ours.
     code_syms = sorted({int(m.group(2), 16) for m in map(offsetmatch.MAP_LINE.match,
-                        open(offsetmatch.MAP, encoding="latin-1")) if m})
+                        open(offsetmatch.MAP, encoding="latin-1")) if m and not m.group(1).startswith("$")})
     counted = sorted((int(e["address"], 16), int(e["recomp"], 16)) for e in entries
                      if int(e["address"], 16) in funcs and status.get(int(e["address"], 16)) in ("exact", "effective")
                      and e.get("recomp") and not e.get("stub"))

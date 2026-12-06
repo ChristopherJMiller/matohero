@@ -165,6 +165,14 @@ struct EdToolList {
     EdTool *tail;
     int m_count;
 
+    __inline EdToolList() {
+        if (this != NULL) {
+            head = 0;
+            tail = 0;
+            m_count = 0;
+        }
+    }
+
     __inline void Append(EdTool *link) {
         link->next = 0;
         link->prev = tail;
@@ -229,12 +237,9 @@ extern SplineTool theSplineTool;
 /* The editor for the registered classes' objects: places, selects, copies and destroys
  * them. Laid out as a BaseEditor (vtable, list links, EditMode) with no virtuals of its
  * own here; the vtable is the exe's. */
-class ClassEditor {
+// VTABLE: BIONICLE 0x5dff2c
+class ClassEditor : public BaseEditor {
 public:
-    void *vtable;
-    BaseEditor *next;
-    BaseEditor *prev;
-    int EditMode;
     EdToolList Tools;
     EdTool *CurrentTool;
     ClassObject SelectedObject;
@@ -251,11 +256,21 @@ public:
     static void cbCreateClassList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
     static void cbCreateToolList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons);
 
-    void Initialise(VARIPTR &mem, VARIPTR &end, int editmode);
-    void Serialise(EdStream &Stream);
-    void Enter();
-    void Process(EdInputContext &Input);
-    void Render();
+    ClassEditor();
+    virtual void Initialise(VARIPTR &mem, VARIPTR &end, int editmode);
+    virtual char *GetName();
+    virtual int ReadBlock(DATAPTR *ptr) {
+        return 0;
+    }
+    virtual void WriteBlock(NUFILE fh) {
+    }
+    virtual void Serialise(EdStream &Stream);
+    virtual void Enter();
+    virtual void Exit() {
+    }
+    virtual void Process(EdInputContext &Input);
+    virtual void Render();
+    virtual void AddMenuItems(EDUIMENU *menu);
     void DrawObjectSphere(ClassObject &ObjectHndl, int col);
     int CreateObject(EdClass *Class);
     int CreateObject(ClassObject &Source);
@@ -267,7 +282,6 @@ public:
     void CreateClassInstanceList(EDUIMENU *menu, int ClassId);
     void CreateClassList(EDUIMENU *menu);
     void CreateToolList(EDUIMENU *menu);
-    void AddMenuItems(EDUIMENU *menu);
 };
 
 extern ClassEditor theClassEditor;

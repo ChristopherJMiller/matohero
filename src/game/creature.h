@@ -754,6 +754,9 @@ inline void *Creature::operator new(size_t size, int clear) {
     return mem;
 }
 
+// SYNTHETIC: BIONICLE 0x419b20 SYMBOL
+// ??3Creature@@SAXPAXH@Z
+
 inline void Creature::operator delete(void *mem, int clear) {
     NuMemBlkFree(CreatureList::memblk, mem);
 }

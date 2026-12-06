@@ -238,10 +238,8 @@ class EdInputContext;
 
 /* The editors the level editor runs (the class, spline... editors), chained in a list. */
 // VTABLE: BIONICLE 0x5df470
-class BaseEditor {
+class BaseEditor : public CSListLink<BaseEditor> {
 public:
-    BaseEditor *next;
-    BaseEditor *prev;
     int EditMode;
 
     virtual ~BaseEditor();
