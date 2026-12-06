@@ -686,10 +686,12 @@ portable platform layer for Linux.
   (r3-unlisted), +18 (6171/6820 on the worker's count; exact 5796 to 5817; ClassEditor's constructor written,
   so theClassEditor is now built at start-up as in the original; `_Xlen` 95.7%, its throw info typed
   differently on the two sides; smoke pending); (2) locals the PS2 does not list: 110 uncounted functions declare more locals than the PS2's list,
-  30 at 93%+ (extralocals_more.out), +2 to +5 (group 1, the 11 at 97%+: r3-xlocals1 running; stop after a
-  group if nothing moves); (3) prover-guided: of 127 partials with the original's instruction multiset, 8 refuse
-  on a load moved across stores or calls (possibly behaviour) and 8 on commuted operands, +1 to +3 (r3-loadord
-  running). Tool coverage nearly exhausted (no unsupported feature blocks more than a handful; renaming slots of
+  30 at 93%+ (extralocals_more.out), +2 to +5 (group 1, the 11 at 97%+: done, r3-xlocals1, see below; group 2,
+  the 18 at 93-97%: r3-xlocals2 running; stop after a group if nothing moves); (3) prover-guided: of 127 partials
+  with the original's instruction multiset, 8 refuse on a load moved across stores or calls (possibly behaviour)
+  and 8 on commuted operands, +1 to +3: done (r3-loadord), none moved, no behaviour difference; the prover's
+  linear-form learning gap is r3-lincross. Follow-up (cleanup): EdToolList, CSListHeader (guimaker.h) and
+  CSListHeaderBaseEditor are three copies of the PS2's template CSListHeader<T> (EdToolList : CSListHeader<EdTool>). Tool coverage nearly exhausted (no unsupported feature blocks more than a handful; renaming slots of
   address-taken locals is unsound). Stop: big low-scoring functions, generic near-miss retries, more permuter
   time, a third proven-forms pass. For Chris, optional: six proven functions differ only in tail merging
   (7,575 B, `AISysGetPathPos` 5,271 B); the 2026-12-04 choice not to count them stands unless you want them on
