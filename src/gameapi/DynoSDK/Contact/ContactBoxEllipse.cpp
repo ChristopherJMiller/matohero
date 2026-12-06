@@ -34,9 +34,8 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
     do {
         VuVec S = Ellipse->Position();
         S.y = Offset * t + S.y;
-        VuVec D;
-        D = SubFwd(S, Box->Position());
-        VuVec s = D;
+        VuVec D = SubFwd(S, Box->Position());
+        VuVec s;
         NuVecInvMtxRotate((NUVEC *)&s, (NUVEC *)&D, (NUMTX *)Box->Transform);
         float *M = &Box->Transform->m[0][0];
         if (-B->Extents.x >= s.x) {
@@ -70,21 +69,14 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
         if (Depth < E->SqrRadius) {
             Depth = sqrtf(Depth);
             float inv = -1.0f / Depth;
-            VuVec Norm;
-            Norm.x = inv * D.x;
-            Norm.y = D.y * inv;
-            Norm.z = inv * D.z;
-            VuVec Point;
-            Point.x = S.x - D.x;
-            Point.y = S.y - D.y;
-            Point.z = S.z - D.z;
+            VuVec Norm = ScaleBack(D, inv);
+            VuVec Point = SubFwd(S, D);
+            /* The original links the new point in even when the allocation failed (a store through NULL). */
+            float PenDepth = E->Radius - Depth;
             void *mem = Memory::Alloc(sizeof(ContactPoint2));
-            if (mem) {
-                ContactPoint2 *Cp = (ContactPoint2 *)mem;
-                InitContact(Cp, Point, Norm, E->Radius - Depth, 1, Box->MyMaterial, Ellipse->MyMaterial);
-                Cp->Next = Manifold;
-                Manifold = Cp;
-            }
+            ContactPoint2 *Cp = mem ? (InitContact((ContactPoint2 *)mem, Point, Norm, PenDepth, 1, Box->MyMaterial, Ellipse->MyMaterial), (ContactPoint2 *)mem) : 0;
+            Cp->Next = Manifold;
+            Manifold = Cp;
         }
     } while (!(E->YScale < 1.0f) && (t = t + 1.0f, t < 2.0f));
     return Manifold;

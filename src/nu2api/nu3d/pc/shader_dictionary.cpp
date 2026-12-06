@@ -892,7 +892,7 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
             out->AppendText(": FOG;\r\n");
             AddDefinition(n->name, n->name, 0);
             count++;
-            continue;
+            break;
         case 8:
             if (colour < profile_c) {
                 out->AppendText("\t#define ");
@@ -921,8 +921,8 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
             slot = -1;
             for (j = 0; j < profile_b; j++) {
                 if (slots[j] == 0) {
-                    count++;
                     slots[j] += shader_type_order[n->type];
+                    count++;
                     slot = j;
                     break;
                 }
@@ -971,7 +971,7 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
     for (i = 0; i < definition_count; i++) {
         n = definitions[i];
         if (n->kind == 2 && n->uses > 0 && n->semantic == 1) {
-            slot = -1;
+            int slot = -1;
             if (!wrapped) {
                 for (j = 0; j < profile_b; j++) {
                     if (slots[j] == 0) {
@@ -981,7 +981,7 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
                         if (j != -1) {
                             wrapped = false;
                             if (count < 0xb) {
-                                goto have_slot;
+                                goto check_slot;
                             }
                         }
                         break;
@@ -989,16 +989,16 @@ void ShaderCompilerDictionary::EmitAttribute(ShaderCompilerBufferAllocator *out)
                 }
                 wrapped = true;
             }
+        check_slot:
             if (slot == -1) {
                 for (j = 0; j < 16; j++) {
-                    if (shader_type_order[n->type] <= 4 - slots[j]) {
+                    if (4 - slots[j] >= shader_type_order[n->type]) {
                         slots[j] += shader_type_order[n->type];
                         slot = j;
                         break;
                     }
                 }
             }
-        have_slot:
             regs = shader_type_order[n->type];
             out->AppendText("\t#define ");
             out->AppendText(n->name);

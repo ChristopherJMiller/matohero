@@ -5206,8 +5206,9 @@ GAMEACT(MoveToLocator) {
     float max = 0.0f;
     float goalrange;
     int clear_jump;
+    Creature *cr;
 
-    if (ai != NULL && ai->apiobj != NULL && AI_CREATURE(ai) != NULL && ai->pathinfo.path != NULL && ai->pathinfo.cnx != NULL) {
+    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && ai->pathinfo.path != NULL && ai->pathinfo.cnx != NULL) {
         if (init) {
             processor->action_data1 = 0;
             processor->action_data3 = ai->locator;
@@ -5295,7 +5296,7 @@ GAMEACT(MoveToLocator) {
                 return 0;
             }
         } else {
-            AI_CREATURE(ai)->CPad.strafe = 1;
+            cr->CPad.strafe = 1;
             locator = (AILOCATOR *)processor->action_data3;
             if (locator != NULL) {
                 AIMoveInstruction(ai, &locator->pos, 0.0f, &locator->pathinfo, 1, ai->goalrange);
@@ -5323,12 +5324,12 @@ GAMEACT(MoveToLocator) {
                     }
                 }
                 clear_jump = 0;
-                if (CREATURE_APIOBJ(AI_CREATURE(ai))->stuck_time > 5.0f) {
+                if (CREATURE_APIOBJ(cr)->stuck_time > 5.0f) {
                     clear_jump = 1;
                 }
                 if ((processor->action_data4 > 0.0f && processor->action_data4 < Game.LevelTime) || clear_jump == 1) {
-                    AI_CREATURE(ai)->ContextMove = 0;
-                    AI_CREATURE(ai)->ContextStage = 0;
+                    cr->ContextMove = 0;
+                    cr->ContextStage = 0;
                 } else {
                     return 0;
                 }
