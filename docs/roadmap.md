@@ -680,7 +680,11 @@ portable platform layer for Linux.
   (r3-pformse, 16 game functions): 3 turned to dfequiv same_code (`MakeLayerList`, `DebugSupport::Process`
   without the PS2-less `Result` local, `LevelManager::RenderSkydome` 79.5% to 97.6% with the PS2's V128 copy);
   smoke and recount r3set55. The V128 lever (16-byte copies through four int moves) may apply elsewhere:
-  `grep V128` in the PS2 functions (1802 uses) against our VuVec/NUVEC copies. Leads from sets C and D: r3-leads. A second Fable strategy audit (read-only,
+  `grep V128` in the PS2 functions (1802 uses) against our VuVec/NUVEC copies. Leads from sets C and D (r3-leads): none moved (EffectsEdProcessTimeline's
+  short key changes the whole allocation; PCShaderSetMaterialParameters' rotation comes from a surviving copy of
+  a call result, not the bias; VFX_Render's gap is the PS2's `key_offset`, unused in the code; patches
+  build/scratch/r3/leads/). V128 sweep running (r3-v128: 31 of the 157 uncounted functions whose PS2 entry has
+  V128 locals, build/scratch/r3/v128-set.txt). A second Fable strategy audit (read-only,
   build/scratch/r3/audit2/) is ranking the next workstreams after six low-yield sets.
 - Proven-forms sets E and F (r3-pformse, r3-pformsf): the 31 uncounted functions tools/dfequiv.py proves
   equivalent whose instruction forms differ (build/scratch/r3/proven-forms-files.txt); each one turned to
