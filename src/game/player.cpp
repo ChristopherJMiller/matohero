@@ -4018,10 +4018,7 @@ static inline float ALDot(VuVec *a, VuVec *b) {
 void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
     float TargetPriority;
     int DestAngX;
-    int Hit;
     int NumValidPoints;
-    float Dist;
-    float MaxDist;
     float ToFi;
     float CountF;
     float AngAccumF;
@@ -4042,7 +4039,7 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
         if (Game.NoAutoLook != 0) {
             goto NoFloor;
         }
-        Hit = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 2, 0.6f, AutoLookRange, &TargetPriority);
+        int Hit = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 2, 0.6f, AutoLookRange, &TargetPriority);
         LookTargetsAngX = (short)Hit;
         TargetLookAngX = Hit & 0x10000;
     }
@@ -4060,7 +4057,8 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
             NumValidPoints = DAT_006517c0->CollideWithContextCamera(&UseCamMtx, ReferencePoints, 3, 2.0f);
             if (NumValidPoints >= 0) {
                 if (NumValidPoints < 3) {
-                    MaxDist = 6.5f;
+                    float MaxDist = 6.5f;
+                    float Dist;
                     VuVecAddScale(&Start, &Pos, (VuVec *)((char *)this + 0x600), 1.5f);
                     SceneMgr->RayCast(Start, *(VuVec *)&TerrMtx().m[2][0], MaxDist, 6, 0);
                     if (DrawAutoLook != 0) {
@@ -4076,7 +4074,7 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                         }
                         VuVecAddScale(&TempStart, &Start, (VuVec *)&TerrMtx().m[2][0], Dist);
                         ToFi = AutoLookCastLen;
-                        Hit = (int)SceneMgr->RayCast(TempStart, Down, ToFi, 6, 0);
+                        int Hit = (int)SceneMgr->RayCast(TempStart, Down, ToFi, 6, 0);
                         VuVecAddScale(&ReferencePoints[NumValidPoints], &TempStart, &Down, ToFi);
                         if (DrawAutoLook != 0) {
                             int Colour;
@@ -4108,7 +4106,7 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                                 Right = ALDot(&Temp, (VuVec *)&TerrMtx().m[0][0]);
                                 Up = ALDot(&Temp, (VuVec *)&TerrMtx().m[1][0]);
                                 Fwd = ALDot(&Temp, (VuVec *)&TerrMtx().m[2][0]);
-                                Dist = NuFsqrt(Fwd * Fwd + Right * Right);
+                                float Dist = NuFsqrt(Fwd * Fwd + Right * Right);
                                 if (Fwd > 0.1f) {
                                     Importance = Fwd / Dist;
                                     AngAccumF += (float)NuAtan2D(-Up, Dist) * Importance;
