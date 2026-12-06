@@ -4584,7 +4584,7 @@ void LevelManager::RenderShootable() {
                             VuMtx MtxB;
                             VuVec trans;
                             Special = &icut->irigids->irigids->special;
-                            for (k = 0; k < icut->cutscene->rigids->nrigids; k++) {
+                            for (k = 0; k < icut->cutscene->rigids->nrigids; k++, Special = (NUHSPECIAL *)((char *)Special + 0x10)) {
                                 NuGCutRigidCalcMtx(&icut->cutscene->rigids->rigids[k], icut->cutscene->nframes, (NUMTX *)&MtxB);
                                 trans = *(VuVec *)&Data->Mtx.m[3][0];
                                 *(VuVec *)&MtxB.m[3][0] += trans;
@@ -4594,17 +4594,17 @@ void LevelManager::RenderShootable() {
                                     DAT_006517c0->SetLights(&rdB.cols[0], &rdB.dirs[0], &rdB.cols[1], &rdB.dirs[1], &rdB.cols[2], &rdB.dirs[2], (NUVEC *)&rdB.amb, &rdB.specular_dir, rdB.specular_intensity);
                                 }
                                 NuSpecialDrawAt(Special, (NUMTX *)&MtxB);
-                                Special = (NUHSPECIAL *)((char *)Special + 0x10);
                             }
                         }
                     } else {
-                        if (Data->RebuildCutscene != NULL && Data->Grown != 0 && Data->RebuildCutsceneBank != NULL) {
+                        icut = Data->RebuildCutscene;
+                        if (icut != NULL && Data->Grown != 0 && Data->RebuildCutsceneBank != NULL) {
                             RTLDATA rdA;
                             VuMtx MtxA;
                             VuVec trans;
-                            Special = &Data->RebuildCutscene->irigids->irigids->special;
+                            Special = &icut->irigids->irigids->special;
                             j = 0;
-                            if (j < Data->RebuildCutscene->cutscene->rigids->nrigids) {
+                            if (j < icut->cutscene->rigids->nrigids) {
                                 do {
                                     NuMtxCopy((NUMTX *)&MtxA, (NUMTX *)&Data->RebuildCutsceneBank->EndMtx[j]);
                                     trans = *(VuVec *)&Data->Mtx.m[3][0];
@@ -4615,9 +4615,9 @@ void LevelManager::RenderShootable() {
                                         DAT_006517c0->SetLights(&rdA.cols[0], &rdA.dirs[0], &rdA.cols[1], &rdA.dirs[1], &rdA.cols[2], &rdA.dirs[2], (NUVEC *)&rdA.amb, &rdA.specular_dir, rdA.specular_intensity);
                                     }
                                     NuSpecialDrawAt(Special, (NUMTX *)&MtxA);
-                                    Special = (NUHSPECIAL *)((char *)Special + 0x10);
                                     j++;
-                                } while (j < Data->RebuildCutscene->cutscene->rigids->nrigids);
+                                    Special = (NUHSPECIAL *)((char *)Special + 0x10);
+                                } while (j < icut->cutscene->rigids->nrigids);
                             }
                         }
                     }
