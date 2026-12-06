@@ -684,9 +684,10 @@ exact; `tools/permute.py` automates some of them.
 - **An arg-max loop starts at -FLT_MAX with `if (x > Max)`, not at a threshold** (`BoxGeom::SupportFeature`,
   a logic fix: read the constant the original loads at entry). **MSVC flips the operands of the
   y and z lanes of a by-value `a + b` relative to x: to get all three lanes in one order, write
-  y and z swapped in a helper** (`BoxGeom::UpdateMinMax`, `AddPosRadius`). **`volatile float
-  v; d = v <= 0 ? c : v;` reloads `v` in the false arm; `d = v; if (v <= 0.0f) d = c;` gives
-  the original's double load** (`fnCharAttribWeaponMuzzleFade` 95% to exact).
+  y and z swapped in a helper** (`BoxGeom::UpdateMinMax`, `AddPosRadius`). **`Val = GetAttribFloat(fp);
+  if (Val <= 0.0f) Val = 0.001f;` (the PS2's inlined `fnGetFloat`, the value clamped in place)
+  gives the original's loads** (`fnCharAttribWeaponMuzzleFade` exact; an earlier `volatile float`
+  form was a stand-in, replaced 2026-12-06: build/scratch/r3/volaudit.md).
 - **`tools/pushdiff.py` hits: first check the arm order (the first `je`) and tail merges, which
   move a call's constants between arms; two differing constants in one call are usually swapped
   arguments** (`edpartSoundsMenu` w/h, exact; `Action_RoodakaMove`, `DynoScene::LoadFromSpecialObjects`
@@ -950,9 +951,8 @@ exact; `tools/permute.py` automates some of them.
   **A wrapping counter is `if (g <= 2) g = g + 1; else g = 0;`, not a ternary**
   (`GUI_CycleElect` exact). **Two calls with arguments pushed in each arm, not argument locals,
   keep the original's two call sites** (`CutSceneManager::LoadCharacters` 66% to 86%).
-  **`movsx; and ecx, 0xff` is `(short)(x & 0xff)`** (`AddProgressTask`). Fake-match form, used
-  once: `volatile float` keeps a value in a stack slot the original spills
-  (`fnCharAttribWeaponMuzzleFade` 68% to 95%).
+  **`movsx; and ecx, 0xff` is `(short)(x & 0xff)`** (`AddProgressTask`). A `volatile float` local
+  that keeps a value in a stack slot is a stand-in, not used (see the volatile audit below).
 - **In a callback with no other locals, a slider pointer initialised at the top
   (`EDUIITEM_SLIDER *sl = (EDUIITEM_SLIDER *)item;`) makes the `item` slot reusable for the
   `(float)(int)` temporaries; the cast at each use doesn't** (`cbPtlChangeY`/`Z` 49%/62% to exact).
@@ -1343,7 +1343,8 @@ exact; `tools/permute.py` automates some of them.
 - **Read an odd constant's value from the exe before assuming it**: a float in .rdata next
   to a string can be a real constant (`DebrisProcessGeneration`'s `+ 99999.0f` at
   `0x5dae34`; ours had `+ 0.04f`, a behaviour bug).
-- **A local stored, then reloaded around a compare, is `volatile`** (`DebrisDraw`'s `pass`);
+- **A local stored, then reloaded around a compare, is not evidence for `volatile`** (the PS2's
+  `DebrisDraw` keeps `drawflag` in a register and has no `pass`; the volatile audit removed both);
   a zero register the original stores from comes from a chained `a = b = 0;`.
 - **`c += NuStrLen("x="); f(c);` where the original adds in place (`add esi, eax; push esi`);
   `f(c + NuStrLen("x="))` gives `add eax, esi`** (`Action_SetEvent` 16% to exact; per site).
@@ -1757,8 +1758,11 @@ exact; `tools/permute.py` automates some of them.
   alias it with `#pragma comment(linker, "/alternatename:??0X@@QAE@XZ=??0VuVec@@QAE@XZ")`;
   a body in the same file lets the compiler drop the vector-constructor-iterator call, and a
   body in a separate file has no original address for the hook (`LoadMtx`).
-- **A global the original never caches is `volatile`** (`mov eax, [g]; inc eax; mov [g], eax`,
-  repeated `cmp [g], imm`): `LoadingScreenLoop` 83% to 98%; every extern must say volatile too.
+- **A global the original never caches across a wait loop on another thread is `volatile`**
+  (`DAT_006518d8`, the loading stage: never held in a register over 35 references, `mov ebx, 5;
+  cmp [g], ebx` in the wait loop): `LoadingScreenLoop` 83% to 98%; every extern must say volatile
+  too. `mov eax, [g]; inc eax; mov [g], eax` alone is not evidence: it is the original's usual
+  `g++` (160 sites over 105 globals against 49 `inc [g]`).
 - **`#pragma pointers_to_members(full_generality, multiple_inheritance)` before the class's
   first declaration** gives the original's `this += adj` member-pointer calls
   (`Creature::UpdateWeapon` 67% to 80%).
@@ -1931,8 +1935,9 @@ exact; `tools/permute.py` automates some of them.
   f(); }`; `while (f() < 0) {}` gives one call (`NuFileClose`).
 - **A shared `return x;` with the early-out as an extra epilogue** is the body wrapped in
   `if (x != NULL) { ... }`, not an early `return NULL` (`AIScriptLoadPakFile`).
-- **A `volatile float` local**: `mov [esp], imm32; fld [esp]` in one branch and `fstp [esp];
-  fld [esp]` in the other (`charbaseGetEntryAnims`).
+- **A float conditional's temporary is a stack slot**: `mov [esp], imm32; fld [esp]` in one
+  branch and `fstp [esp]; fld [esp]` in the other is `x = (c ? f() : 1.0f) - x;`
+  (`charbaseGetEntryAnims`; an earlier `volatile float` local was a stand-in).
 - **A list header's inlined constructor starting `lea eax, [esi+N]; cmp eax, ebp; je`** needs
   `if (this != NULL)` in that constructor (`CSListHeaderBaseEditor`;
   `LevelEditor::LevelEditor` 95% to exact).
@@ -1973,8 +1978,8 @@ exact; `tools/permute.py` automates some of them.
 - **A pointer local with an initializer is hoisted above an earlier compare**: declare it
   bare and assign it in each branch (`Profile::MemStateReadCharacterUnlocks`).
 - **`Z + (X + Y)` gives the leaf order Y, X, Z**; `X + Y + Z` gave Z, X, Y (`MtxToQuat`).
-- **A dead store at function entry before an assigning call** needs a volatile cast
-  (`*(volatile HANDLE *)&file = NULL;`, `WavReader::Open`).
+- **A dead store at function entry before an assigning call** stays as plain source when it
+  precedes a call (`file = NULL;` in `WavReader::Open`; an earlier volatile cast changed nothing).
 - **A signed char `> -1` compiles to `cmp al, 0xff; jle`; `>= 0` to `test al, al; jl`**
   (`CalcRanking`).
 - **A switch's cases are laid out in source order** (the jump table is by value): copy the
@@ -2051,17 +2056,21 @@ exact; `tools/permute.py` automates some of them.
   `KAMDAMTIME`...).
 - **MSVC moves the shared body of `if (A || B) {X} else if ...` to the end of the function**;
   the original kept it inline (`Creature::GetParam`, unsolved).
-- **`mov eax, [g]; inc eax; mov [g], eax` for `g++` means `g` is `volatile`**; a plain global
-  gives `inc [g]`. The extern and the definition must agree (the decorated name differs)
-  (`RegisterTarget`).
+- **`mov eax, [g]; inc eax; mov [g], eax` for a write-only `g++` with the register dead and no
+  other use in the function can mean `g` is `volatile`**, where a plain global gives `inc [g]`
+  (`RegisterTarget`'s `DAT_0069aacc`, the PS2's `jojojo` breakpoint anchor; `NumPirakaEarth`).
+  Probable, not proven: these functions are listed as counted on an assumed declaration
+  (tools/assumed.csv). The pattern alone is the original's usual `g++` elsewhere. The extern and
+  the definition must agree (the decorated name differs).
 - **Shrink-wrapped early returns**: declare the pointers a function sets up after its
   `if (x == NULL) { f(); return; }`, or MSVC saves registers up front (`GenerateTargetMtx`).
 - **`fild dword ptr [const]` means the original's int operand was a variable**: a literal
   `20 + f` folds to a float constant (`KamikazeeCreatures`).
 - **An `__int64 &= ~(1 << id)` done in memory (`and [ecx], eax; and [ecx+4], edx`) needs the
   mask in an `int` local first** (`CreatureManager::RemoveCreature`).
-- **A dead first store to a global (`g = 10; g = 20;`) is folded**; the original kept it, so
-  write the first through a `volatile` cast (`InitLevelObj`).
+- **A dead first store to a global (`g = 10; g = 20;`) is folded**; the original kept it. The
+  global (stored only in that function) is declared `volatile` (probable, listed in
+  tools/assumed.csv; `InitLevelObj` exact); a volatile cast on one store is a stand-in.
 - **A constructor or destructor tops out at the vtable operand** (reccmp names it on one
   side only): `DownloadManager`'s 97% and 67% are otherwise identical.
 - **`deg * (1/360) * 65536` as two `fmul`s needs the literal reciprocal**:
@@ -2321,8 +2330,10 @@ exact; `tools/permute.py` automates some of them.
 - **`switch (x) { case 1: …; default: … }` is `dec eax; je`; `if (x != 1)` is `cmp eax,
   1`** (`NuHGobjDestroy`, 96% → 100%).
 - **`a <= b` on floats gives `jp`; `!(a > b)` gives the original's `test ah, 0x41; je`**
-  (`SphereGeom::SphereCast`). `volatile` keeps zero-fill stores MSVC would drop as dead
-  (`BoxGeom::GetInertiaTensor`).
+  (`SphereGeom::SphereCast`). Zero-fill stores MSVC would drop as dead stay when
+  the later stores take another access path: `I.Zero(); I[0].x = ...;` (the PS2's inline
+  `VuMtx::Zero` and row `operator[]`; `BoxGeom::GetInertiaTensor`; `I.m[0][0] = ...` drops them).
+  A volatile pointer was a stand-in.
 - **File-scope globals the original reloads before every store are not `static`**
   (`edLevelInit`, 32% → 100%); a `static` one is cached in a register.
 - **Placement `new` brings in `<new>`'s inline placement operators.** Library markers then
@@ -3089,6 +3100,14 @@ exact; `tools/permute.py` automates some of them.
     stage where the original tests `f & 0x10`; `b->Min.y <= Max.y` and `Max.y >= b->Min.y` take
     different NaN arms under MSVC (`GetTrisInAABB`). Check each jcc against the register it
     tests and each float compare's operand order.
+- **The volatile audit (2026-12-06, Fable; build/scratch/r3/volaudit.md).** `volatile` is original
+  only for shared state: the background loader's `volatile BGPROCINFO *` pointee (fields re-read
+  with nothing between), the loading stage another thread waits on, a counter re-read after its
+  own store. Everything else that used it was a stand-in and now has an honest form (row
+  accessors, `VuMtx::Zero`, the PS2's inlined helpers, a float conditional). The PS2 dump records
+  no qualifiers at all (no `const`, no `volatile`), so it cannot settle one; a local's storage and
+  the inlined helpers' locals are the usable evidence. tools/dupcheck.py now fails on a `volatile`
+  outside the audited globals (tools/volatile-allow.txt).
 - **Round 3, later sets (2026-12-06): register roles, call tails and frames.** From the register-role
   research, big sets 8-9, the access, increment-order, PS2-locals and untouched sets
   (build/scratch/r3/notes.{regrole,big8,big9,access,incord,ps2loc,unta,untb}.md).
@@ -3154,8 +3173,8 @@ exact; `tools/permute.py` automates some of them.
     &TerrChar()->Velocity;`).
   - **Matrix rows as int structs.** A 16-byte row copied through a plain 4-int struct gives the
     original's pointer-register copy. Being int-typed, it lets later float compares move above
-    the stores (`FPSPlayer::ProcessTarget` 86.7% to 98.8%, with a volatile read of a member the
-    original reloads). `*(int *)&f = *(int *)&g` is the original's int copy of a float.
+    the stores (`FPSPlayer::ProcessTarget` 86.7% to 98.8% with a volatile read of a member, a
+    stand-in the volatile audit removed). `*(int *)&f = *(int *)&g` is the original's int copy of a float.
   - **Bitfield stores.** They are emitted in source order, and merged masks depend on what lies
     between them. Read the order from the original's `(x ^ v) & mask ^ x` runs.
     `Temp = cond; Field = Temp;` locals moved register allocation towards the original
