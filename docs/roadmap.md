@@ -672,7 +672,15 @@ portable platform layer for Linux.
   parameter slot when it is 4; MemWatchStop loads the counter before MemoryWatchCurrent.
 - Permuter batch (r3-perm, 449 functions, 3 minutes each) finished: 21 raised (+0.06 to +12.9 points), none to
   exact (results: build/scratch/r3/perm/). Being applied by hand to the current source with each move's meaning
-  checked (r3-permapply). Hidden structure behind the removed volatile stand-ins: r3-hidden.
+  checked (r3-permapply): 16 merged (+0.4 to +12.9 points; `DynoScene::AddAgent` 77.4% to 90.3%,
+  `RigidMass::ApplyContactImpulse` 89.6% to 93.4%), none counting; `WeaponManager::FireBullet` rejected (its
+  gain regrouped a float sum away from the original's grouping).
+- Hidden structure behind the removed volatile stand-ins (r3-hidden): `ProcessTarget`'s reload of
+  CurrentTargetId follows a store through an inlined helper's reference (98.8% with an `int &` helper), but
+  the PS2 shows that helper's locals as `Creature *Cre; int TargetId;` with no reference, so the `int &` form
+  is not merged; the PS2-shaped helper is being tried. `DebrisDraw` (the original copies `which` into the
+  drawflag slot and back) and `LoadingScreenLoop_New` (a kept first store to `Done`, as for an address-taken
+  local the PS2 does not list) have no honest form found. `MemWatchStop`: Needs from Chris.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
@@ -5324,6 +5332,15 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   computes its first flag from `stage != 0` where the original tests `f & 0x10` (0x58dc70 `and esi,0x10`, the
   `je` at 0x58dc7c). Present since the hand decompilation. The fix scores 68.6% to 40.9% (the f and stage
   registers swap); diff build/scratch/r3/small2-FilterViewInitialize-extra.diff.
+- **A volatile declaration for the memory-watch counter `DAT_0064e074` (2026-12-06):** should we test it, and
+  list it as assumed if it helps? `GameSystem::MemWatchStart` (95.7%) and `MemWatchStop` (50.0%) load the
+  counter, load another value, then `inc`/`dec` and store, where a plain global gives `inc [g]`/`dec [g]`; the
+  counter has four references in the exe. That is the audit's "probable" class (tools/volatile-allow.txt).
+  A worker's test build with the declaration was refused by the permission check, so it waits for you. Neither
+  function counts at the moment.
+- Note for the score-lowering behaviour fixes above and below: `BH_ALLOW_DROP` (the merge gate's documented
+  list of reviewed drops) is now used for same-behaviour honesty fixes (the volatile stand-ins removed). The
+  behaviour fixes could go through it once you agree.
 - Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
   build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 
