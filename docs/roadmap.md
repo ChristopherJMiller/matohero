@@ -558,7 +558,8 @@ portable platform layer for Linux.
   `col` per colour arm); the other four did not move (GUI_DrawMaskCan's frames hold the same objects grouped
   differently; DrawSphere_Now's spilled sin and NuRndrSphereEx's tie not reproduced; GenerateTargetMtx is a pointer
   choice, not a slot). It found `tools/slots.py` naming slots 4 bytes high per argument after a stdcall or thiscall
-  call; fixed (depth at ret wrong on 21 of 80 random functions before, 8 after).
+  call; fixed (depth at ret wrong on 21 of 80 random functions before, 8 after). Smoke PASS (637 s, coverage
+  2777; NuLgtLaserDraw 14949 calls).
 - Big set 7 (notes.big7.md, thirteen 1.5-4.7 KB functions at 79-90%): no gain, no behaviour difference; the
   residue is register pairing, slot sharing across scopes, loop-head padding and constant registers. By hand after:
   `RegisterShootableSingle` 86.95% to 87.11% (its three counters are file statics). Structural passes on the
