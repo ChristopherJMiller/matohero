@@ -665,7 +665,6 @@ static __forceinline void NuRndrItemFillStateV(NURNDRITEM *item, int idx, NUMTL 
  * kept in the items. Returns the clip test's result (PC; PS2: nu3d/ps2/nurndr.c). */
 // FUNCTION: BIONICLE 0x53b5a0
 int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
-    unsigned char *mb;
     NUGEOM *geom;
     NUFACEONGEOM *fgeom;
     NUMTL *mtl;
@@ -705,10 +704,9 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     *mtx = *wm;
     for (geom = gobj->geom; geom != NULL; geom = geom->next) {
         mtl = geom->mtl;
-        mb = (unsigned char *)mtl;
         if (!(mtl->unknown_b4 == 0 ||
-              (1 == shader_model ? (((char *)mb)[0xfc] == -1 || mb[0xfe] + mb[0xfd] + (unsigned char)((char *)mb)[0xfc] == 0)
-                                 : (((char *)mb)[0xfc] != -1)))) {
+              (1 == shader_model ? (((char *)mtl)[0xfc] == -1 || ((unsigned char *)mtl)[0xfe] + ((unsigned char *)mtl)[0xfd] + (unsigned char)((char *)mtl)[0xfc] == 0)
+                                 : (((char *)mtl)[0xfc] != -1)))) {
             continue;
         }
         if (geom->vbset != NULL) {

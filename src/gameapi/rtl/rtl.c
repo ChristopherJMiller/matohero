@@ -4203,8 +4203,6 @@ void edrtlDrawRTLInfo(void) {
     int h;
     int y;
     int n;
-    char an;
-    int lines;
     int alt_cnt;
     int alt_ix;
     RTL *t;
@@ -4252,23 +4250,23 @@ void edrtlDrawRTLInfo(void) {
         }
     }
     if (curr_rtl != NULL) {
-        lines = 8;
+        y = 8;
         if (curr_rtl->user_id != 0) {
-            lines = 9;
+            y = 9;
         }
         if (curr_rtl->type == 5 && curr_rtl->assoc_id != 0) {
-            lines++;
+            y++;
         }
         if (curr_rtl->exclude_id != 0) {
-            lines++;
+            y++;
         }
         if (curr_rtl->group_id != 0) {
-            lines++;
+            y++;
         }
         if (rtl_locked != NULL) {
-            lines++;
+            y++;
         }
-        NuRndrRect2di(0x80, 0x200 - h, 0x1040, ((lines + 1) * h * 2) >> 1, 0x20404040, mtls[2]);
+        NuRndrRect2di(0x80, 0x200 - h, 0x1040, ((y + 1) * h * 2) >> 1, 0x20404040, mtls[2]);
         NuQFntSet(system_qfont);
         if (base_rtl != NULL) {
             // STRING: BIONICLE 0x5db3a8
@@ -4347,7 +4345,8 @@ void edrtlDrawRTLInfo(void) {
                 alt_ix++;
             } while (t->prev_id != -1);
             alt_cnt = 0;
-            for (an = t->next_id; an != -1; an = curr_set->rtls[an].next_id) {
+            while (t->next_id != -1) {
+                t = &curr_set->rtls[t->next_id];
                 alt_cnt++;
             }
             // STRING: BIONICLE 0x5db254

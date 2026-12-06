@@ -536,12 +536,10 @@ static float widescreen_offset_override;
 
 // FUNCTION: BIONICLE 0x4b5750
 void GUIMaker::SetVirtualDisplaySize(float w, float h) {
-    float ratio = physicalDisplay.w / w;
-
     virtualDisplay.w = w;
     virtualDisplay.h = h;
-    PhysToVirtualRatioWidth = PhysToVirtualRatioWidth_4_3 = ratio;
-    PhysToVirtualRatioWidth_16_9 = ratio * 0.75f;
+    PhysToVirtualRatioWidth = PhysToVirtualRatioWidth_4_3 = physicalDisplay.w / w;
+    PhysToVirtualRatioWidth_16_9 = PhysToVirtualRatioWidth * 0.75f;
     PhysToVirtualRatioHeight = physicalDisplay.h / h;
     PhysToVirtualOffset_16_9 = (physicalDisplay.w * 0.25f) * 0.5f;
     if (widescreen_offset_override > 0.0f) {
@@ -3295,10 +3293,10 @@ void GUIWindow::Render() {
 
 // FUNCTION: BIONICLE 0x4b8a70
 void GUIList::Render() {
-    float sx;
-    float sy;
-    int vis;
-    GUINamed *sel;
+    float hoffset;
+    float voffset;
+    int draw;
+    GUINamed *cur_sel;
 
     GUIDisplay display = *theGuiMaker->currentDisplay.Top();
 
@@ -3309,25 +3307,25 @@ void GUIList::Render() {
     display.a = display.a * owner->alpha;
     theGuiMaker->currentDisplay.Push(display);
     owner->Draw();
-    sy = 0.0f;
-    sx = 0.0f;
-    vis = 1;
+    voffset = 0.0f;
+    hoffset = 0.0f;
+    draw = 1;
     if (i_selected >= 0) {
-        sel = owner->childList.head;
-        if (sel != NULL) {
+        cur_sel = owner->childList.head;
+        if (cur_sel != NULL) {
             for (int i = 0; i < i_selected; i++) {
-                sel = sel->next;
-                if (sel == NULL) {
+                cur_sel = cur_sel->next;
+                if (cur_sel == NULL) {
                     goto children;
                 }
             }
             if (horizontal) {
                 float t = (float)current_topmost;
 
-                t = t * ((GUIWindow *)sel)->w;
+                t = t * ((GUIWindow *)cur_sel)->w;
                 t = (t - scrollOffset) * 0.4f + scrollOffset;
                 scrollOffset = t;
-                sx = 0.0f - t;
+                hoffset = 0.0f - t;
                 {
  float *f = &theGuiMaker->currentDisplay.Top()->x;
  *f = *f - t;
@@ -3335,10 +3333,10 @@ void GUIList::Render() {
             } else {
                 float t = (float)current_topmost;
 
-                t = t * ((GUIWindow *)sel)->h;
+                t = t * ((GUIWindow *)cur_sel)->h;
                 t = (t - scrollOffset) * 0.4f + scrollOffset;
                 scrollOffset = t;
-                sy = 0.0f - t;
+                voffset = 0.0f - t;
                 {
  float *f = &theGuiMaker->currentDisplay.Top()->y;
  *f = *f - t;
@@ -3350,62 +3348,62 @@ children:
     for (GUIWindow *c = (GUIWindow *)owner->childList.head; c != NULL; c = (GUIWindow *)c->next) {
         if (c->active) {
             if (constrainX) {
-                if (sx + c->x < 0.0f) {
-                    vis = 0;
+                if (hoffset + c->x < 0.0f) {
+                    draw = 0;
                 }
-                if (sx + c->w + c->x > owner->w) {
+                if (hoffset + c->w + c->x > owner->w) {
                     {
  float *f = &theGuiMaker->currentDisplay.Top()->x;
- *f = *f - sx;
+ *f = *f - hoffset;
  }
-                    sx = 0.0f;
+                    hoffset = 0.0f;
                     {
  float *f = &theGuiMaker->currentDisplay.Top()->y;
  *f = space + c->h + *f;
  }
-                    sy = space + c->h + sy;
+                    voffset = space + c->h + voffset;
                 }
             }
             if (constrainY) {
-                if (sy + c->y < 0.0f) {
-                    vis = 0;
+                if (voffset + c->y < 0.0f) {
+                    draw = 0;
                 }
-                if (sy + c->h + c->y > owner->h) {
+                if (voffset + c->h + c->y > owner->h) {
                     goto advance;
                 }
             }
-            if (vis) {
+            if (draw) {
                 c->Render();
                 if (horizontal) {
                     {
  float *f = &theGuiMaker->currentDisplay.Top()->x;
  *f = space + *f;
  }
-                    sx = sx + space;
+                    hoffset = hoffset + space;
                 } else {
                     {
  float *f = &theGuiMaker->currentDisplay.Top()->y;
  *f = space + *f;
  }
-                    sy = sy + space;
+                    voffset = voffset + space;
                 }
             }
         }
     advance:
         if (horizontal) {
-            sx = sx + c->w;
+            hoffset = hoffset + c->w;
             {
  float *f = &theGuiMaker->currentDisplay.Top()->x;
  *f = *f + c->w;
  }
         } else {
-            sy = sy + c->h;
+            voffset = voffset + c->h;
             {
  float *f = &theGuiMaker->currentDisplay.Top()->y;
  *f = c->h + *f;
  }
         }
-        vis = 1;
+        draw = 1;
     }
     theGuiMaker->currentDisplay.Pop();
 }

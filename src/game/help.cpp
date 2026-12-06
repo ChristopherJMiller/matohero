@@ -504,9 +504,7 @@ void Help::Process(gamepad_s *GamePad, NUPAD **Pad) {
 void Help::ProcessHints() {
     int HintActive;
     int State;
-    int Shop;
-    int Other;
-    int Tip;
+    int i;
 
     if (BossIntroMsg == NULL) {
         // STRING: BIONICLE 0x5d2a18
@@ -515,8 +513,7 @@ void Help::ProcessHints() {
     if (Prompt_GenHint1 == NULL) {
         return;
     }
-    Other = theCutSceneManager->CutCameraInUseCount;
-    if (Other != 0) {
+    if (theCutSceneManager->CutCameraInUseCount != 0) {
         return;
     }
     if (DAT_00652cbc == NULL) {
@@ -526,8 +523,7 @@ void Help::ProcessHints() {
     if (Seg != NULL) {
         return;
     }
-    Tip = Game.GenFlags[0x54];
-    if (Tip == 0) {
+    if (Game.GenFlags[0x54] == 0) {
         return;
     }
     HintActive = Prompt_GenHint1->active;
@@ -545,29 +541,29 @@ void Help::ProcessHints() {
             TheProfile.ToolTips[52] = 1000;
         }
         if (HintActive == 0) {
-            Shop = TheProfile.ToolTips[51];
-            if (Shop != 0) {
+            State = TheProfile.ToolTips[51];
+            if (State != 0) {
                 if (TheProfile.LvlsCompSinceShop <= 0 || TheFrontEnd == NULL || TheFrontEnd->ShopRoom.IsShopComplete() != 0) {
-                    Shop = 1000;
+                    State = 1000;
                 } else {
-                    if (Shop == 1000) {
+                    if (State == 1000) {
                         ShopTimer1 = ShopTime1;
                     }
-                    Shop = 999;
+                    State = 999;
                     if (ProcessTimer(ShopTimer1) != 0) {
                         // STRING: BIONICLE 0x5d2a0c
                         CurrentHintText = "HINT_SHOP";
                         CurrentHintTargetId = -1;
                         Prompt_GenHint1->Activate(1);
-                        Shop = 0;
+                        State = 0;
                         HintActive = 1;
                         TheProfile.LvlsCompSinceShop = 2;
                         ShopRemindTimer = ShopRemindTime;
                         TheProfile.ToolTips[52] = 0;
                     }
                 }
-                TheProfile.ToolTips[51] = Shop;
-                if (HintActive != 0 || Shop != 0) {
+                TheProfile.ToolTips[51] = State;
+                if (HintActive != 0 || State != 0) {
                     goto Level;
                 }
             }
@@ -576,9 +572,8 @@ void Help::ProcessHints() {
                     if (TheProfile.ToolTips[52] == 1000) {
                         ShopTimer1 = ShopTime1;
                     }
-                    Other = ProcessTimer(ShopTimer1);
                     State = 999;
-                    if (Other != 0) {
+                    if (ProcessTimer(ShopTimer1) != 0) {
                         // STRING: BIONICLE 0x5d29f8
                         CurrentHintText = "HINT_SHOP_REMIND";
                         CurrentHintTargetId = -1;
@@ -675,9 +670,9 @@ Hero:
     } else {
         if (TheProfile.ToolTips[40] != 0 || ForceConstractionHint[2] != 0) {
             if (DAT_00652cbc->AbilityTargetId == 0 || (Seg = ((TargetInfo *)DAT_00652cbc->AbilityTargetId)->Constraction) == NULL || Seg->SegColour != 2) {
-                Other = 1000;
+                State = 1000;
             } else {
-                Other = 999;
+                State = 999;
                 if (ProcessTimer(ConstractGreenTimer1) != 0 || ForceConstractionHint[2] != 0) {
                     CurrentHintTargetId = DAT_00652cbc->AbilityTargetId;
                     NullCurTargTimer = NullCurTargTime;
@@ -685,10 +680,10 @@ Hero:
                     CurrentHintText = "HINT_GREENCONSTRACTIONA";
                     Prompt_GenHint1->Activate(1);
                     HintActive = 1;
-                    Other = 0;
+                    State = 0;
                 }
             }
-            TheProfile.ToolTips[40] = Other;
+            TheProfile.ToolTips[40] = State;
             if (HintActive != 0) {
                 goto Clear;
             }
@@ -701,9 +696,8 @@ Hero:
                 if (TheProfile.ToolTips[13] == 1000) {
                     ConstractGoldTimer = ConstractGoldTime;
                 }
-                Other = ProcessTimer(ConstractGoldTimer);
                 State = 999;
-                if (Other != 0) {
+                if (ProcessTimer(ConstractGoldTimer) != 0) {
                     CurrentHintTargetId = DAT_00652cbc->AbilityTargetId;
                     NullCurTargTimer = NullCurTargTime;
                     // STRING: BIONICLE 0x5d2964
@@ -717,8 +711,8 @@ Hero:
         }
     }
 Clear:
-    for (Tip = 0; Tip < 16; Tip++) {
-        ForceConstractionHint[Tip] = 0;
+    for (i = 0; i < 16; i++) {
+        ForceConstractionHint[i] = 0;
     }
     State = TheProfile.ToolTips[50];
     if (HintActive == 0) {
@@ -1337,9 +1331,8 @@ Clear:
                 if (TheProfile.ToolTips[50] == 1000) {
                     CritterTimer1 = CritterTime1;
                 }
-                Other = ProcessTimer(CritterTimer1);
                 State = 999;
-                if (Other != 0) {
+                if (ProcessTimer(CritterTimer1) != 0) {
                     CurrentHintTargetId = DAT_00652cbc->AbilityTargetId;
                     NullCurTargTimer = NullCurTargTime;
                     // STRING: BIONICLE 0x5d26f4

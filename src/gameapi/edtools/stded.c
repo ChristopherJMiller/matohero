@@ -182,19 +182,17 @@ void AddColourPick(EDUIMENU *menu, EDUIITEM *item, float *r, float *g, float *b,
     float *pr;
     float *pg;
     float *pb;
-    int y;
     char txt[256];
 
     eduiMenuAttach(menu, cp_menu);
     if (item) {
         cp_menu->x = item->xp + 10;
-        y = item->yp;
+        cp_menu->y = item->yp + 10;
     } else {
         cp_menu->x = 10 + menu->x;
-        y = menu->y;
+        cp_menu->y = menu->y + 10;
     }
-    cp_menu->y = y + 10;
-    cp_menu->y = (cp_menu->y < nurndr_pixel_height - cp_menu->h - 20) ? cp_menu->y : nurndr_pixel_height - cp_menu->h - 20;
+    cp_menu->y = (nurndr_pixel_height - cp_menu->h - 20 < cp_menu->y) ? nurndr_pixel_height - cp_menu->h - 20 : cp_menu->y;
     cp_prgba = rgba;
     if (rgba) {
         cp_r = (*rgba & 0xff) / 255.0f;

@@ -94,9 +94,9 @@ ContactPoint2 *GetManifoldCapsuleCapsule(Geom *CapsuleA, Geom *CapsuleB) {
     CapsuleView *B = (CapsuleView *)CapsuleB;
     VuVec &AxisA = *(VuVec *)&CapsuleA->Transform->m[1][0];
     VuVec &PosA = *(VuVec *)&CapsuleA->Transform->m[3][0];
-    float s;
-    float t;
-    float s2;
+    float Alpha;
+    float Beta;
+    float Alpha2;
 
     VuVec P0 = SubFwd(PosA, ScaleFwd(A->HalfLength, AxisA));
     VuVec P1 = ScaleFwd(A->HalfLength, AxisA).AddFwd(PosA);
@@ -108,33 +108,33 @@ ContactPoint2 *GetManifoldCapsuleCapsule(Geom *CapsuleA, Geom *CapsuleB) {
     VuVec Qn = SubFwd(Q1, Q0);
     ContactPoint2 *Manifold = 0;
     int NumPoints;
-    NumPoints = ClosestPointsLineLine(&P0, &Pn, &Q0, &Qn, &s, &t, &s2, (float *)&NumPoints);
-    VuVec PointA = ScaleBack(Pn, s);
+    NumPoints = ClosestPointsLineLine(&P0, &Pn, &Q0, &Qn, &Alpha, &Beta, &Alpha2, (float *)&NumPoints);
+    VuVec PointA = ScaleBack(Pn, Alpha);
     PointA = PointA.AddFwd(P0);
     VuVec &PointB = Qn;
-    PointB = ScaleBack(Qn, t);
+    PointB = ScaleBack(Qn, Beta);
     PointB = PointB.AddFwd(Q0);
-    VuVec Norm = SubFwd(PointA, PointB);
+    VuVec Normal = SubFwd(PointA, PointB);
     float RadSum = B->Radius + A->Radius;
-    float SqrZY = Norm.y * Norm.y + Norm.z * Norm.z;
-    float Sqr = SqrZY + Norm.x * Norm.x;
+    float SqrZY = Normal.y * Normal.y + Normal.z * Normal.z;
+    float Sqr = SqrZY + Normal.x * Normal.x;
     if (Sqr != 0.0f && !(RadSum * RadSum < Sqr)) {
         float Depth = RadSum - sqrtf(Sqr);
         float inv = 1.0f / sqrtf(Sqr);
-        Norm.x = Norm.x * inv;
-        Norm.y = Norm.y * inv;
-        Norm.z = Norm.z * inv;
-        VuVec Point = ScaleFwd(A->Radius, Norm);
+        Normal.x = Normal.x * inv;
+        Normal.y = Normal.y * inv;
+        Normal.z = Normal.z * inv;
+        VuVec Point = ScaleFwd(A->Radius, Normal);
         VuVec Point1 = SubFwd(PointA, Point);
-        ContactPoint2 *Cp = new ContactPoint2(Point1, Norm, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
+        ContactPoint2 *Cp = new ContactPoint2(Point1, Normal, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
         if (Cp) {
             Cp->Next = 0;
             Manifold = Cp;
         }
         if (NumPoints == 2) {
             VuVec (VuVec::*Mul)(float) = &VuVec::operator*;
-            VuVec Point2 = P0 + (Pn.*Mul)(s2);
-            Cp = new ContactPoint2(Point2, Norm, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
+            VuVec Point2 = P0 + (Pn.*Mul)(Alpha2);
+            Cp = new ContactPoint2(Point2, Normal, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);
             if (Cp) {
                 Cp->Next = Manifold;
                 Manifold = Cp;

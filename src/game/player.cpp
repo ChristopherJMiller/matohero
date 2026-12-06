@@ -1742,8 +1742,6 @@ void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
     int Pos;
     int i;
     int c;
-    float f;
-    ANIMMASKDATA *a;
 
     Pos = 0;
     Count = 0;
@@ -1782,12 +1780,7 @@ void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
                 ClrAnmMasks[c].active = 1;
             }
             if (Max >= Count) {
-                if (Count > 2 && MaskHistory[Count - 1] == TheMasks[0].character) {
-                    f = (float)Pos - (float)Count;
-                } else {
-                    f = (float)Pos;
-                }
-                ClrAnmMasks[c].DestOffset = f;
+                ClrAnmMasks[c].DestOffset = (Count > 2 && MaskHistory[Count - 1] == TheMasks[0].character) ? (float)Pos - (float)Count : (float)Pos;
             }
             Pos++;
         }

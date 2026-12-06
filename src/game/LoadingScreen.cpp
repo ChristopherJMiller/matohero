@@ -1506,18 +1506,16 @@ void NewStatusGoldCanisters::Init() {
 int NewStatusGoldCanisters::SubProcess(int SkipNow) {
     int Ret;
     int i;
-    int type;
     VuVec Rel;
     VuVec Dir;
     float s;
-    VuVec *pos;
 
     Ret = 0;
     if (SkipNow != 0 && Skipping == 0 && 0 < NumGoldCanisters) {
-        pos = (VuVec *)GridMtx[0].m[3];
+        VuVec *pos = (VuVec *)GridMtx[0].m[3];
         for (i = 0; i < NumGoldCanisters; i++) {
             GoldCanistersGot[i] = Getting[i];
-            type = LookupDebrisEffectPage("spblastgold", 0);
+            int type = LookupDebrisEffectPage("spblastgold", 0);
             if (type >= 0 && pos != NULL) {
                 VuVec adjusted_pos;
                 int key;
@@ -1534,8 +1532,8 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
                 int key;
                 *(VuVecData *)&adjusted_pos = *(VuVecData *)pos;
                 adjusted_pos.z = adjusted_pos.z - 0.1f;
-                adjusted_pos.x *= status_debris_fudge;
-                adjusted_pos.y *= status_debris_fudge;
+                adjusted_pos.x = adjusted_pos.x * status_debris_fudge;
+                adjusted_pos.y = adjusted_pos.y * status_debris_fudge;
                 key = -1;
                 AddFiniteShotDebrisEffect(&key, type, (NUVEC *)&adjusted_pos, 1);
             }
@@ -1556,7 +1554,7 @@ int NewStatusGoldCanisters::SubProcess(int SkipNow) {
     switch (SubStage) {
     case 0:
         SubCanisterId = -1;
-        for (i = 0; i < NumGoldCanisters; i++) {
+        for (int i = 0; i < NumGoldCanisters; i++) {
             if (Getting[i] != 0 && GoldCanistersGot[i] == 0) {
                 SubCanisterId = i;
                 break;

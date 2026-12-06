@@ -113,11 +113,8 @@ static NAMEID EffectMtlNames[4] = {
 // FUNCTION: BIONICLE 0x42dc30
 void EffectsManager::InitEffectMtls() {
     int i;
-    NUMTL **pLoop;
     NUHSPECIAL Special;
 
-    NUMTL **pMtl;
-    pMtl = EffectMtl;
     for (i = 0; i < 10; i++) {
         EffectMtl[i] = NULL;
     }
@@ -139,7 +136,7 @@ void EffectsManager::InitEffectMtls() {
     mtl->attrib.alpha = 1;
     MTL_INT(mtl, 0xcc) = 0xff0000ff;
     NuMtlUpdate(mtl);
-    *pMtl = mtl;
+    EffectMtl[0] = mtl;
 
     mtl = NuMtlCreate(1);
     mtl->diffuse.r = 0.0f;
@@ -239,29 +236,24 @@ void EffectsManager::InitEffectMtls() {
     NuMtlUpdate(mtl);
     EffectMtl[9] = mtl;
 
-    pLoop = pMtl;
-    i = 10;
-    while (0 != i) {
-        mtl = *pLoop;
+    for (i = 0; i < 10; i++) {
+        mtl = EffectMtl[i];
         if (mtl != NULL) {
-            unsigned int f = mtl->shader_flags | 0x28020;
-
             unsigned int shaders[12];
-            shaders[0] = f;
-            shaders[4] = f & 0xffffffdf;
+            shaders[0] = mtl->shader_flags | 0x28020;
+            shaders[4] = shaders[0] & 0xffffffdf;
             shaders[1] = shaders[4] | 0x400000;
-            shaders[7] = f | 0x600;
+            shaders[7] = shaders[0] | 0x600;
             shaders[3] = shaders[1] & 0xffffc7ff;
             shaders[5] = shaders[4] & 0xfffd7fff;
-            shaders[11] = f & 0xffffcfff | 0x428f29;
-            shaders[2] = f & 0xffffc7ff;
+            shaders[11] = shaders[0] & 0xffffcfff | 0x428f29;
+            shaders[2] = shaders[0] & 0xffffc7ff;
             shaders[8] = shaders[4] | 0x600;
             shaders[9] = shaders[4] | 0x400600;
             shaders[6] = shaders[2] & 0xffffffdf;
             shaders[10] = 0x901;
             ((void (*)(NUMTL *, unsigned int *, int))NuMtlCreateVariants)(mtl, shaders, 12);
         }
-        i--, pLoop++;
     }
 }
 

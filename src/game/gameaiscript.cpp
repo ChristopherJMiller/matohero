@@ -6173,7 +6173,7 @@ typedef char OffsetCheck10[offsetof(AIPACKET, movep) == 0xf0 ? 1 : -1];
 GAMEACT(RoodakaMove) {
     Creature *cr;
     int i;
-    char *c;
+    char *pC;
     float fSplineSize;
     float fLeftDistSq;
     float fRightDistSq;
@@ -6196,22 +6196,23 @@ GAMEACT(RoodakaMove) {
         processor->action_data3 = NULL;
         for (i = 0; i < nparams; i++) {
             // STRING: BIONICLE 0x5cc344
-            c = NuStrIStr(params[i], "spline=");
-            if (c != NULL) {
-                char *nm;
+            pC = NuStrIStr(params[i], "spline=");
+            if (pC != NULL) {
                 // STRING: BIONICLE 0x5cc404
-                nm = c + NuStrLen("spline") + 1;
-                ((GameAI *)DAT_0064dc80)->GetAllSplinePaths(nm, (BIOSPLINE **)&processor->action_data3, 1);
+                pC += NuStrLen("spline") + 1;
+                ((GameAI *)DAT_0064dc80)->GetAllSplinePaths(pC, (BIOSPLINE **)&processor->action_data3, 1);
             } else {
                 // STRING: BIONICLE 0x5cc3f8
-                c = NuStrIStr(params[i], "jumpdelay");
-                if (c != NULL) {
-                    fJumpDelayInit = fJumpDelay = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("jumpdelay") + 1);
+                pC = NuStrIStr(params[i], "jumpdelay");
+                if (pC != NULL) {
+                    pC += NuStrLen("jumpdelay") + 1;
+                    fJumpDelayInit = fJumpDelay = AIParamToFloatEx(ai, &ai->processor, pC);
                 } else {
                     // STRING: BIONICLE 0x5cc3ec
-                    c = NuStrIStr(params[i], "jumptime");
-                    if (NULL != c) {
-                        fJumpTime = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("jumptime") + 1);
+                    pC = NuStrIStr(params[i], "jumptime");
+                    if (NULL != pC) {
+                        pC += NuStrLen("jumptime") + 1;
+                        fJumpTime = AIParamToFloatEx(ai, &ai->processor, pC);
                     } else {
                         // STRING: BIONICLE 0x5cc3e4
                         if (NuStrICmp(params[i], "topjump") == 0) {

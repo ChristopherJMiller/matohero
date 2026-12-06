@@ -702,7 +702,6 @@ int NuDisplayListRndrSpecial(NUHSPECIAL *special, NUMTX *mtx, int skinned, NUMTX
     float dist;
     void *geom;
     void *next;
-    NUMTL *forced;
 
     if (nospecials) {
         return 0;
@@ -749,12 +748,11 @@ int NuDisplayListRndrSpecial(NUHSPECIAL *special, NUMTX *mtx, int skinned, NUMTX
         scene_mtl = ds->mtls[clip_obj->mtls[i]];
         if (nurndr_forced_mtl != NULL || nurndr_forced_mtl_table != NULL) {
             if (nurndr_forced_mtl_table != NULL && scene_mtl->special_id != 0) {
-                forced = nurndr_forced_mtl_table[scene_mtl->special_id];
-                if (forced != NULL) {
-                    if (scene_mtl->shader_flags != forced->shader_flags) {
-                        scene_mtl = NuMtlGetForcedVariant(scene_mtl, forced);
+                if (nurndr_forced_mtl_table[scene_mtl->special_id] != NULL) {
+                    if (scene_mtl->shader_flags != nurndr_forced_mtl_table[scene_mtl->special_id]->shader_flags) {
+                        scene_mtl = NuMtlGetForcedVariant(scene_mtl, nurndr_forced_mtl_table[scene_mtl->special_id]);
                     } else {
-                        scene_mtl = forced;
+                        scene_mtl = nurndr_forced_mtl_table[scene_mtl->special_id];
                     }
                 }
             } else if (nurndr_forced_mtl != NULL) {
