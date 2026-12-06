@@ -1024,7 +1024,7 @@ Clear:
         }
         State = TheProfile.ToolTips[34];
         if (State != 0) {
-            if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || !(DAT_00652cbc->EdgeHitTimer[2] < 0.5f) || DAT_00652cbc->HasCharacter(1) != 0) {
+            if (DAT_00652cbc->WalkWaterMode != 0 || !(DAT_00652cbc->EdgeHitTimer[2] < 0.5f) || DAT_00652cbc->HasCharacter(1) != 0) {
                 State = 1000;
             } else {
                 if (State == 1000) {
@@ -1046,7 +1046,7 @@ Clear:
         }
         State = TheProfile.ToolTips[35];
         if (State != 0) {
-            if ((*(unsigned char *)((char *)DAT_00652cbc + 0x690) & 8) != 0 || !(DAT_00652cbc->EdgeHitTimer[2] < 0.5f) || DAT_00652cbc->HasCharacter(1) == 0) {
+            if (DAT_00652cbc->WalkWaterMode != 0 || !(DAT_00652cbc->EdgeHitTimer[2] < 0.5f) || DAT_00652cbc->HasCharacter(1) == 0) {
                 State = 1000;
             } else {
                 if (State == 1000) {

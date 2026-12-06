@@ -3901,7 +3901,7 @@ GAMEACT(PlayCutscene) {
                 // STRING: BIONICLE 0x5cbf5c
                 theGuiMaker->ActivateWindow("LevCompTicker", 1);
                 if (DAT_00652cbc != NULL) {
-                    PlaySfxById(*(int *)((char *)DAT_00652cbc + 0x1eb4), 0);
+                    PlaySfxById(DAT_00652cbc->SfxIdCheckpoint, 0);
                 }
                 levelend = -1.0f;
             }

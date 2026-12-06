@@ -1400,9 +1400,9 @@ int Creature::IsFrozen() {
 
     if (cdata->GOLDFREEZE != 0) {
         if (Game.GenFlags[0x7b] != 0) {
-            frozen = *(int *)((char *)DAT_00652cbc + 0x1164);
+            frozen = DAT_00652cbc->GoldMode;
         } else {
-            frozen = *(int *)((char *)DAT_006517c0 + 0x21d4);
+            frozen = DAT_006517c0->GoldPuzzleActive;
         }
     }
     if (Game.GenFlags[0x7c] != 0) {
@@ -1842,9 +1842,9 @@ __inline int Creature::IsFrozenInline() {
 
     if (cdata->GOLDFREEZE != 0) {
         if (Game.GenFlags[0x7b] != 0) {
-            frozen = *(int *)((char *)DAT_00652cbc + 0x1164);
+            frozen = DAT_00652cbc->GoldMode;
         } else {
-            frozen = *(int *)((char *)DAT_006517c0 + 0x21d4);
+            frozen = DAT_006517c0->GoldPuzzleActive;
         }
     }
     if (Game.GenFlags[0x7c] != 0) {

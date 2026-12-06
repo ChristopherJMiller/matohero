@@ -1563,7 +1563,7 @@ void FPSPlayer::Jump() {
         ForcedVelocity = *(VuVec *)&v000;
         TerrChar()->ShouldBeOnGround = 0;
         TerrEdgeFlag = 0;
-        if (Trigger->Init != NULL && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+        if (Trigger->Init != NULL && Trigger->Init->GameCriticalProgress != 0) {
             DAT_006517c0->FinishedProgressTask(Trigger);
             JumpNow = 0;
             return;
@@ -2046,11 +2046,11 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
     NewSeekHalfLife(&ForcedDirectionScale, 0.0f, CALCPOW_0_1f);
     if ((Flags2 & 0x8000000) != 0) {
         VuVec *Vel;
-        Vel = (VuVec *)((char *)this + 0x700);
+        Vel = &TerrChar()->TargetMove;
 
-        Vel->x = *(float *)((char *)this + 0x580) - Pos.x;
-        Vel->y = *(float *)((char *)this + 0x584) - Pos.y;
-        Vel->z = *(float *)((char *)this + 0x588) - Pos.z;
+        Vel->x = ((Creature *)((char *)this + 0x10))->MagnetisedMtx.m[3][0] - Pos.x;
+        Vel->y = ((Creature *)((char *)this + 0x10))->MagnetisedMtx.m[3][1] - Pos.y;
+        Vel->z = ((Creature *)((char *)this + 0x10))->MagnetisedMtx.m[3][2] - Pos.z;
         NextFreeLookMode = 1;
         return;
     }
@@ -2073,20 +2073,20 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
         Dot = VuVecDotRel(Fwd, (VuVec *)&AutoStraffeMtx.m[3][0], &Pos);
         NewSeekHalfLife(&ForcedVelocityScale, 1.0f, CALCPOW_0_1f);
         if (InsideContext == 2) {
-            *(float *)((char *)this + 0x700) = Dot * Fwd->x;
-            *(float *)((char *)this + 0x704) = Fwd->y * Dot;
-            *(float *)((char *)this + 0x708) = Dot * Fwd->z;
+            TerrChar()->TargetMove.x = Dot * Fwd->x;
+            TerrChar()->TargetMove.y = Fwd->y * Dot;
+            TerrChar()->TargetMove.z = Dot * Fwd->z;
         } else {
         if (DAT_006517c0->CurrentContextMoveArea != 0 && 2 == DAT_006517c0->CurrentContextMoveArea->Type) {
             FabsDot = NuFabs(Dot);
-            Dist = VuVecMagOut((VuVec *)((char *)this + 0x720));
+            Dist = VuVecMagOut(&TerrChar()->Velocity);
             if (Dist > 0.1f) {
                 Dist = 1.0f / Dist;
-                Dir.x = Dist * ((VuVec *)((char *)this + 0x720))->x;
-                Dir.y = Dist * ((VuVec *)((char *)this + 0x720))->y;
-                Dir.z = Dist * ((VuVec *)((char *)this + 0x720))->z;
+                Dir.x = Dist * (&TerrChar()->Velocity)->x;
+                Dir.y = Dist * (&TerrChar()->Velocity)->y;
+                Dir.z = Dist * (&TerrChar()->Velocity)->z;
             } else {
-                Dir = *(VuVec *)((char *)this + 0x6d0);
+                Dir = *(VuVec *)&TerrChar()->Mtx.m[2][0];
             }
             Dist = VuVecDotXZNormFirst(&Dir, Fwd);
             if (FabsDot < 1.0f) {
@@ -2519,7 +2519,7 @@ void FPSPlayer::Render(int Flags) {
         VuVec P;
         P = Pos;
         VuVec Q;
-        Q = Pos - *(VuVec *)((char *)this + 0x6d0) * 2.0f;
+        Q = Pos - *(VuVec *)&TerrChar()->Mtx.m[2][0] * 2.0f;
         DrawDebugSeg(&P, &Q, 0x80808080, 1, 2, 2500.0f);
     }
     if (Game.GenFlags[0x3b] != 0) {
@@ -2604,9 +2604,9 @@ FPSPlayer::FPSPlayer(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     ((Creature *)((char *)this + 0x10))->Creature::Creature(0, 1);
     Type = TT_FPSPLAYER;
     DAT_00652cbc = this;
-    *(int *)((char *)this + 0x20) = 1;
-    *(unsigned int *)((char *)this + 0x80) |= 0x4002;
-    *(unsigned int *)((char *)this + 0x84) |= 0x1080;
+    ((Creature *)((char *)this + 0x10))->m_IsPlayer = 1;
+    ((Creature *)((char *)this + 0x10))->ApiFlags0 |= 0x4002;
+    ((Creature *)((char *)this + 0x10))->ApiFlags |= 0x1080;
     CurrentGuiBorder = 0;
     CurrentGuiReticle = 0;
     CurrentGuiReticle2 = 0;
@@ -2823,7 +2823,7 @@ void FPSPlayer::InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEn
                 }
                 if (Weapon[i] != 0) {
                     Weapon[i]->Reset();
-                    Weapon[i]->InitWeapon((weapattrib_s *)((char *)Attrib + (i < 6 ? TheProfile.GetToaWeaponLevel(i) : 0) * 0x130 + 0x2b0));
+                    Weapon[i]->InitWeapon(&Attrib->NewWeaponAttrib[i < 6 ? TheProfile.GetToaWeaponLevel(i) : 0]);
                 }
             }
         }
@@ -2840,7 +2840,7 @@ void FPSPlayer::InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEn
                 f->IdleTimer = 0.0f;
                 f->RandomState = -1;
                 f->FaceState = 0;
-                rtlResetEx((RTLDATA *)((char *)f + 0xc8), 1);
+                rtlResetEx(&f->RtlLights, 1);
             }
         }
     }
@@ -2849,8 +2849,8 @@ void FPSPlayer::InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEn
     Target.RadiusYScale = HeightNormal / WidthNormal;
     TerrChar()->SetRadius(WidthNormal, HeightNormal / WidthNormal, 0.0f);
     if (DAT_006517c0 != 0) {
-        *(int *)((char *)DAT_006517c0 + 0x8e4) = 0;
-        *(int *)((char *)DAT_006517c0 + 0x8e8) = 0;
+        DAT_006517c0->m_GoldModeOffMsg = NULL;
+        DAT_006517c0->m_BossKilledMsg = NULL;
     }
 }
 
@@ -2916,7 +2916,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         EdgeHitTimer[i] = EdgeHitTimerInit;
     }
     if (DAT_006517c0 != 0) {
-        *(int *)((char *)DAT_006517c0 + 0x934) = 0;
+        DAT_006517c0->CurrentContextMoveArea = NULL;
     }
     FireTargetTimer = 0.0f;
     LegoTargetTimer = 0.0f;
@@ -3123,8 +3123,8 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     TargetSweet = 0;
     TargetSweetMet = 0;
     bProcessOnFlag = 1;
-    *(char *)((char *)this + 0xa2) = 0;
-    *(unsigned int *)((char *)this + 0x84) |= 0x1000;
+    ((Creature *)((char *)this + 0x10))->ApiDead = 0;
+    ((Creature *)((char *)this + 0x10))->ApiFlags |= 0x1000;
     Flags2 &= 0xe7ffffff;
     PL_I(0x7f8) = (int)this;
     BlockFireTimer = 0.0f;
@@ -3647,14 +3647,16 @@ void FPSPlayer::ProcessDeath(gamepad_s *GPad) {
                 DeathTime = 0.0f;
                 DeathCamAngZ = 0;
                 DeathCamAngX = 0;
-                *(char *)((char *)this + 0xa2) = 0;
-                *(unsigned int *)((char *)this + 0x84) |= 0x1000;
+                ((Creature *)((char *)this + 0x10))->ApiDead = 0;
+                ((Creature *)((char *)this + 0x10))->ApiFlags |= 0x1000;
             } else {
                 NewSeekHalfLife(&DeathCamHeightScale, DeathCamHeightScaleDest, CALCPOW_0_1f);
                 NewSeekHalfLife(&DeathCamAngX, DeathCamAngXDest, CALCPOW_0_1f);
                 NewSeekHalfLife(&DeathEffect, 1.0f, CALCPOW_0_1f);
                 SetHealthInline(this, 0.0f);
-                *(unsigned int *)((char *)GPad + 0x3c) &= 0xfffffff8;
+                GPad->ChangeCharacter = 0;
+                GPad->NextCharacter = 0;
+                GPad->PrevCharacter = 0;
                 NoControl = 1;
             }
         }
@@ -3664,7 +3666,12 @@ void FPSPlayer::ProcessDeath(gamepad_s *GPad) {
     if (NoControl != 0) {
         GPad->Turn = 0.0f;
         GPad->Move = 0.0f;
-        *(unsigned int *)((char *)GPad + 0x3c) &= 0xffff3f87;
+        GPad->FirePrimary = 0;
+        GPad->CrouchAim = 0;
+        GPad->AlterZoom = 0;
+        GPad->DebugRun = 0;
+        GPad->SpecialAbility = 0;
+        GPad->SpecialAbilityDB = 0;
         GPad->Strafe = 0.0f;
     }
 }
@@ -4166,7 +4173,7 @@ void FPSPlayer::Terrain() {
         MagnetisedErrorVal = 0.0f;
     }
     WasOnGround = TerrEdgeFlag;
-    if (InsideContext == 0 || DAT_006517c0->CurrentContextMoveArea == 0 || *(int *)((char *)DAT_006517c0->CurrentContextMoveArea + 0x50) != 1) {
+    if (InsideContext == 0 || DAT_006517c0->CurrentContextMoveArea == 0 || DAT_006517c0->CurrentContextMoveArea->Type != 1) {
         if (VortexJumping != 0) {
             SfxId = TheDownloadManager->Toy.JumpSfxId[2];
             move.x = DAT_00652cbc->Pos.x;
@@ -4375,8 +4382,8 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
     ShootableTargetInfo = 0;
     DestTargetWidth = TargetWidthBase;
     if (InsideContext != 0 && DAT_006517c0->CurrentContextMoveArea != 0 &&
-        *(float *)((char *)DAT_006517c0->CurrentContextMoveArea->Init + 0x54) != 0.0f) {
-        DestTargetWidth = (*(float *)((char *)DAT_006517c0->CurrentContextMoveArea->Init + 0x54) - TargetWidthBase) * DAT_006517c0->CurrentContextMoveAreaFullyEntered + TargetWidthBase;
+        DAT_006517c0->CurrentContextMoveArea->Init->TargetWidth != 0.0f) {
+        DestTargetWidth = (DAT_006517c0->CurrentContextMoveArea->Init->TargetWidth - TargetWidthBase) * DAT_006517c0->CurrentContextMoveAreaFullyEntered + TargetWidthBase;
     }
     NewSeekHalfLife(&TargetWidth, DestTargetWidth, CALCPOW_0_1f);
     TargetLocked = GPad->StrafeLock;
@@ -4430,7 +4437,7 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
     }
     LegoTargetId = 0;
     if ((DAT_00652cbc->InsideContext == 0 ||
-         (DAT_006517c0->CurrentContextMoveArea != 0 && *(int *)((char *)DAT_006517c0->CurrentContextMoveArea->Init + 0x50) != 0)) &&
+         (DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Init->AllowAbilityTarget != 0)) &&
         ZoomState == 0) {
         AbilityTargetId = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 6, TargetWidth, 100.0f, 0);
     } else {
@@ -5221,14 +5228,14 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
         PlaySfxById(SfxIdCollectHealth, 0);
     }
     TerrChar()->ProcessBegin();
-    *(VuVec *)((char *)this + 0x460) = Pos;
-    *(float *)((char *)this + 0x460) = *(float *)((char *)this + 0x460) - TerrChar()->RadiusVec.x;
-    *(float *)((char *)this + 0x464) = *(float *)((char *)this + 0x464) - TerrChar()->RadiusVec.y;
-    *(float *)((char *)this + 0x468) = *(float *)((char *)this + 0x468) - TerrChar()->RadiusVec.z;
-    *(VuVec *)((char *)this + 0x470) = Pos;
-    *(float *)((char *)this + 0x470) = *(float *)((char *)this + 0x470) + TerrChar()->RadiusVec.x;
-    *(float *)((char *)this + 0x474) = TerrChar()->RadiusVec.y + *(float *)((char *)this + 0x474);
-    *(float *)((char *)this + 0x478) = TerrChar()->RadiusVec.z + *(float *)((char *)this + 0x478);
+    *(VuVec *)&((Creature *)((char *)this + 0x10))->AABBMin = Pos;
+    ((Creature *)((char *)this + 0x10))->AABBMin.x = ((Creature *)((char *)this + 0x10))->AABBMin.x - TerrChar()->RadiusVec.x;
+    ((Creature *)((char *)this + 0x10))->AABBMin.y = ((Creature *)((char *)this + 0x10))->AABBMin.y - TerrChar()->RadiusVec.y;
+    ((Creature *)((char *)this + 0x10))->AABBMin.z = ((Creature *)((char *)this + 0x10))->AABBMin.z - TerrChar()->RadiusVec.z;
+    *(VuVec *)&((Creature *)((char *)this + 0x10))->AABBMax = Pos;
+    ((Creature *)((char *)this + 0x10))->AABBMax.x = ((Creature *)((char *)this + 0x10))->AABBMax.x + TerrChar()->RadiusVec.x;
+    ((Creature *)((char *)this + 0x10))->AABBMax.y = TerrChar()->RadiusVec.y + ((Creature *)((char *)this + 0x10))->AABBMax.y;
+    ((Creature *)((char *)this + 0x10))->AABBMax.z = TerrChar()->RadiusVec.z + ((Creature *)((char *)this + 0x10))->AABBMax.z;
     ProcessDeath(GamePad);
     if (ProcessTimer(GlowModeTimer) != 0) {
         GlowMode = 0;
@@ -5249,7 +5256,7 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
     ProcessMegaJump(GamePad);
     ProcessFreeLook(GamePad);
     CalcCameraMtx();
-    if (DAT_006517c0 == 0 || *(int *)((char *)DAT_006517c0 + 0x21dc) == 0) {
+    if (DAT_006517c0 == 0 || DAT_006517c0->MagnetFadeMode == 0) {
         ProcessTarget(GamePad);
     }
     ProcessZoom(GamePad);
@@ -5316,7 +5323,7 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
             Fire = GamePad->SpecialAbility;
         }
         if (Fire != 0) {
-            *(unsigned int *)((char *)AbilityTargetInfo->Shootable + 0x11c) |= 0x200;
+            AbilityTargetInfo->Shootable->Constract = 1;
             RebuildTargetInfo = AbilityTargetInfo;
             DAT_00652cbc->ForcedTargetId = (int)AbilityTargetInfo;
             TheDownloadManager->Toy.toyAnmBeginConstract(MoveState);

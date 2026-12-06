@@ -3024,7 +3024,7 @@ void PlayAttract(VARIPTR *BuffStart, VARIPTR *BuffEnd);
 void PlayTrailer(VARIPTR *BuffStart, VARIPTR *BuffEnd);
 
 #define WINDOW_ACTIVE(w) ((*(unsigned char *)((char *)(w) + 0x58) & 1) != 0)
-#define CUTSCENE_BUSY() ((theCutSceneManager->Field0ac != NULL && *(int *)(*(int *)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)
+#define CUTSCENE_BUSY() ((theCutSceneManager->Field0ac != NULL && theCutSceneManager->Field0ac->cutscene->cameras != NULL) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)
 
 // FUNCTION: BIONICLE 0x450ec0
 void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {

@@ -512,18 +512,18 @@ void CreatureSet::Update() {
     if (State == 1) {
         CreatureSwitch *sw = &RespawnSwitch;
         Respawn = sw->GetState();
-        if (sw->Puzzle != NULL && *((char *)sw->Puzzle + 0x4c) == 7) {
+        if (sw->Puzzle != NULL && sw->Puzzle->Colour == 7) {
             if (*(char *)(Game.GenFlags + 0x86) != 0 && NumAlive == 0) {
-                *(unsigned char *)((char *)DAT_006517c0 + 0x988) |= 8;
+                DAT_006517c0->TriggerGrowable = 1;
             }
-            if (*(int *)((char *)DAT_00652cbc + 0x1164) != 0 || *(int *)((char *)DAT_00652cbc + 0x1168) != 0) {
+            if (DAT_00652cbc->GoldMode != 0 || DAT_00652cbc->CanGoGold != 0) {
                 Respawn = 0;
             }
         }
         SHOOTABLE *sh = sw->Shootable;
         int hp;
-        if (sh != NULL && (*(unsigned char *)((char *)sh + 0x11c) & 1) != 0 && (hp = *(short *)((char *)sh + 0xfc)) >= 0 &&
-            hp < (int)*(float *)((char *)DAT_00652cbc + 0x1338)) {
+        if (sh != NULL && sh->Vortex != 0 && (hp = sh->Hits) >= 0 &&
+            hp < (int)DAT_00652cbc->CurrentLegoCount) {
             Respawn = 0;
             return;
         }
@@ -957,10 +957,10 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         }
         remove = cr->ManageAiState();
         clipremove = 0;
-        d2 = VuVecDistSqr(&cr->GetPos(), (VuVec *)((char *)DAT_00652cbc + 0x6e0));
+        d2 = VuVecDistSqr(&cr->GetPos(), &DAT_00652cbc->Pos);
         if (aicreat != NULL) {
             vPos = VuVec(&aicreat->pos.x);
-            d2_spawn = VuVecDistSqr(&vPos, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
+            d2_spawn = VuVecDistSqr(&vPos, &DAT_00652cbc->Pos);
             if (d2_spawn < d2) {
                 d2 = d2_spawn;
             }
@@ -1043,7 +1043,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (!(cinfo->RoomId >= 0 && Game.PortalRoomList[cinfo->RoomId] == 0)) {
             distance_check:
                 vPos = VuVec(&aicreat->pos.x);
-                float d2 = VuVecDistSqr(&vPos, (VuVec *)((char *)DAT_00652cbc + 0x6e0));
+                float d2 = VuVecDistSqr(&vPos, &DAT_00652cbc->Pos);
                 float resume;
                 float rr;
                 resume = (aicreat->set != 0 && (rr = SetResumeRange(this, aicreat->set)) > 0.0f) ? rr * rr : CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
@@ -1068,13 +1068,13 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         if (aicreat->activate_area != NULL && DAT_00652cbc != NULL && PLAYER_IN_AREA(aicreat->activate_area)) {
             add = 1;
         }
-        if ((Game.GenFlags[0x7b] == 0 || (*(int *)((char *)DAT_00652cbc + 0x1164) == 0 && *(int *)((char *)DAT_006517c0 + 0x21d4) != 1)) && add) {
+        if ((Game.GenFlags[0x7b] == 0 || (DAT_00652cbc->GoldMode == 0 && DAT_006517c0->GoldPuzzleActive != 1)) && add) {
             if (aicreat->set == 0 || !SetRespawnOffScreen(this, aicreat->set)) {
                 spawnlist.Add(aicreat, cinfo, i);
             } else {
                 float dx;
-                dx = aicreat->pos.x - *(float *)((char *)DAT_00652cbc + 0x6e0);
-                float dz = aicreat->pos.z - *(float *)((char *)DAT_00652cbc + 0x6e8);
+                dx = aicreat->pos.x - DAT_00652cbc->Pos.x;
+                float dz = aicreat->pos.z - DAT_00652cbc->Pos.z;
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
                 if (range * range <= dx * dx + dz * dz) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
@@ -1112,13 +1112,13 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         if (m_CreatureSets[aicreat->set].MaxAlive > 0 && m_CreatureSets[aicreat->set].NumAlive >= m_CreatureSets[aicreat->set].MaxAlive) {
             add = 0;
         }
-        if (!(*(int *)((char *)DAT_006517c0 + 0x21d4) == 0 && add && (cr = NewCreature(aicreat->aitype)) != NULL)) {
+        if (!(DAT_006517c0->GoldPuzzleActive == 0 && add && (cr = NewCreature(aicreat->aitype)) != NULL)) {
             continue;
         }
         cinfo->cr = cr;
         cr->ApiFlags &= ~0x1000;
         cr->AiIndex = (unsigned char)spawnlist.entries[i].ix;
-        *(unsigned int *)((char *)cr + 0x70) |= 0x400;
+        cr->ApiFlags0 |= 0x400;
         cr->ai_locator = aicreat->locator;
         cr->ai_area = aicreat->area;
         cr->ai_n_times_spawned = cinfo->NumRespawn;

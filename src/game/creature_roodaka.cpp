@@ -5,6 +5,7 @@
 #include "gameai.h"
 #include "target.h"
 #include "Entities/RigidBody.h"
+#include "Engine/RigidMass.h"
 
 extern float FRAMETIME;
 
@@ -44,7 +45,7 @@ void Creature::RoodakaMove() {
 
     DropLegoOnDamage = Invulnerable == 0;
     ((TargetInfo *)Target)->ForceWeaponReflect = Invulnerable;
-    if ((*(unsigned char *)((char *)this + 0x680) & 2) != 0) {
+    if (TERRCHAR(this).CanWalkOnWalls != 0) {
         if (*(float *)((char *)this + 0x120) != 0.0f) {
             fJumpStart = *(float *)((char *)this + 0x120);
         }
@@ -102,7 +103,7 @@ void Creature::RoodakaMove() {
         TERRCHAR(this).OldPos = *(VuVec *)&NewMtx.m[3][0];
         if (TERRCHAR(this).Body != NULL) {
             NuMtxCopy((NUMTX *)&TERRCHAR(this).Body->GetTransform(), (NUMTX *)&TERRCHAR(this).Mtx);
-            TERRCHAR(this).InputVelocity = *(VuVec *)(*(char **)((char *)TERRCHAR(this).Body + 0x10) + 0x20);
+            TERRCHAR(this).InputVelocity = TERRCHAR(this).Body->MyRigidMass->LinearVelocity;
         }
     } else {
         NewDefaultMove();

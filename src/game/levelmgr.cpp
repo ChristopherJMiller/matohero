@@ -1103,7 +1103,7 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
     RayResult Result;
 
     if (CurrentContextCameraArea != NULL) {
-        if (CurrentContextCameraArea->Init != NULL && *(int *)((char *)CurrentContextCameraArea->Init + 0x1c) != 0) {
+        if (CurrentContextCameraArea->Init != NULL && CurrentContextCameraArea->Init->NoAuto != 0) {
             return -2;
         }
         if (CurrentContextCameraArea->Type == 0) {

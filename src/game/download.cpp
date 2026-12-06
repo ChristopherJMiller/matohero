@@ -3677,7 +3677,7 @@ int ToyResidentManager::RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights,
         WeaponAimQuickSeekValDest = 0.0f;
     }
     if (Inst != NULL) {
-        *(unsigned int *)((char *)Inst + 0x1e0) |= 2;
+        Inst->disable_shadow = 1;
         DestWeaponAimScale = -0.1f;
         if (DAT_00652cbc->UseTargetId != 0 && (TargetPos = GetTargetPos(DAT_00652cbc->UseTargetId)) != NULL) {
             NuVecMtxTransform((NUVEC *)&Temp, (NUVEC *)&WeaponPositionMtx[0].m[3][0], (NUMTX *)&DrawMtx);
