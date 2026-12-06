@@ -604,6 +604,10 @@ portable platform layer for Linux.
 - Raw-offset set: the raw `*(T *)((char *)p + 0x..)` field accesses in nineteen uncounted functions now use the
   declared fields (PS2 names; .text byte-identical, no score change). Left: DAT_0064dc44's front end offsets and
   Creature's unnamed 0xcc-0x158 pad.
+- High set 3 (notes.high3.md): `PCRndrDrawItemSimple` and `PCRndrDrawItem` exact, `PCRndrDrawItemInstanced` 77% to
+  95%, `PCRndrDrawItemMorph` 93% to 96% (a call-times-load product's operand order); no behaviour difference. The
+  TauntOpponent four are down to one register load before a call. CalculateRightIntersection's dead store of `t`
+  looks like an old stand-in: review.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
