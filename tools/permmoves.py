@@ -430,11 +430,50 @@ def _root(lv):
     return re.match(r"\w+", lv).group(0)
 
 
+def _accesses(root, text):
+    """How text uses root, one entry per use: the first member after it ('x' for root->x or
+    root.x), '[' for root[...], or '' for a bare use (a copy, a call argument, *root)."""
+    out = []
+    for m in re.finditer(rf"(?<![\w.>]){re.escape(root)}\b(\s*(?:\.|->)\s*(\w+)|\s*\[)?", text):
+        out.append("" if m.group(1) is None else (m.group(2) or "["))
+    return out
+
+
+def _last_member(lv):
+    m = re.search(r"(?:\.|->)(\w+)(?:\[\w+\])*$", lv)
+    return m.group(1) if m else None
+
+
+def _store_conflicts(lv, other):
+    """True when a store to lv may change what the statement other reads or writes.
+    A member of a local (dptr.u8) may share storage with any other member (a union), so any use
+    of the same local conflicts; through a pointer (p->a.x), a use of p conflicts unless it goes to
+    another first member; and a store through memory may alias the same member read through
+    another pointer (p->x against q->x)."""
+    root = _root(lv)
+    rest = lv[len(root):]
+    acc = _accesses(root, other)
+    if acc:
+        if not rest or rest.startswith(".") or rest.startswith("["):
+            return True
+        first = _accesses(root, lv)[0]
+        if any(x in ("", "[", first) for x in acc):
+            return True
+    if "->" in lv or "[" in lv:
+        last = _last_member(lv)
+        if last and re.search(rf"(?:\.|->)\s*{re.escape(last)}\b", other):
+            return True
+    return False
+
+
 def _independent(a, b, line_a, line_b):
     la, lb = a["lv"], b["lv"]
     if la == lb or la.startswith(lb) or lb.startswith(la):
         return False
     if uses(la, mask(line_b)) or uses(lb, mask(line_a)):
+        return False
+    # a store must not touch anything the other statement reads or writes (unions, pointers)
+    if _store_conflicts(la, mask(line_b)) or _store_conflicts(lb, mask(line_a)):
         return False
     if has_unsafe_call(mask(a["rhs"])) or has_unsafe_call(mask(b["rhs"])):
         return False
