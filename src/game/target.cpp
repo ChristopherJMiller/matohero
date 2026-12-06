@@ -239,7 +239,6 @@ void TargetManager::SplashDamage(VuVec &Start, float InnerRadius, float OuterRad
     float RadiusASqr;
     float RadiusBSqr;
     float Damage;
-    float Tofi;
     float Scale;
     VuVec *TargetPos;
     int DamageVal;
@@ -279,6 +278,7 @@ void TargetManager::SplashDamage(VuVec &Start, float InnerRadius, float OuterRad
         Dist = NuFsqrt(DistSqr);
         Blocked = 0;
         if (Dist > 0.5f) {
+            float Tofi;
             float Recip = 1.0f / Dist;
             Rel.x = Rel.x * Recip;
             Rel.y = Rel.y * Recip;
