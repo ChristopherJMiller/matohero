@@ -998,12 +998,12 @@ void LegoPickupScreen::Process() {
             return;
         }
     }
+    if (CounterType == 5 && VelSeekScale == 0.0f) {
+        DAT_00652cbc->PickupCounter(CounterType, Indx);
+        Active = 0;
+        return;
+    }
     if (CounterType == 5) {
-        if (VelSeekScale == 0.0f) {
-            DAT_00652cbc->PickupCounter(CounterType, Indx);
-            Active = 0;
-            return;
-        }
         Temp = *Pos;
         NuMtxToQuat((NUMTX *)&Mtx, &TempQuat);
         NuQuatSlerp(&TempQuat2, &TempQuat, &ThePickupManager->MaskScreenQuat, CALCPOW_0_2f);
