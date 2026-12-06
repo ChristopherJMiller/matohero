@@ -675,10 +675,16 @@ portable platform layer for Linux.
   checked (r3-permapply): 16 merged (+0.4 to +12.9 points; `DynoScene::AddAgent` 77.4% to 90.3%,
   `RigidMass::ApplyContactImpulse` 89.6% to 93.4%), none counting; `WeaponManager::FireBullet` rejected (its
   gain regrouped a float sum away from the original's grouping).
+- Big sets C and D running (r3-bigc: GetManifoldBoxBox, ClipQuadToBoxFace, GjkSimplex::ComputeDeterminants,
+  RenderCapsule, NuShaderObjectKeyGenerate3, PCShaderSetMaterialParameters, NuAnimBuffEvaluate_3, PCRndrBloom;
+  r3-bigd: RadarMap::cropToCircle2, FindBestSplineKVal, charbaseInit, VFX_Render, NuPartDrawBatch,
+  EffectsEdProcessTimeline, AIFollowPathAwayFromDestination, eduicbProcessSlider, Text3DEx): the biggest
+  unmatched byte counts among functions with few notes (build/scratch/r3/bigleft.txt).
 - Hidden structure behind the removed volatile stand-ins (r3-hidden): `ProcessTarget`'s reload of
   CurrentTargetId follows a store through an inlined helper's reference (98.8% with an `int &` helper), but
   the PS2 shows that helper's locals as `Creature *Cre; int TargetId;` with no reference, so the `int &` form
-  is not merged; the PS2-shaped helper is being tried. `DebrisDraw` (the original copies `which` into the
+  is not merged. The PS2-shaped forms (a by-value `TargetGone(int TargetId)` with a `Cre` local, or four blocks
+  with those locals) both stay at 87.33%, so `ProcessTarget` keeps the staging source. `DebrisDraw` (the original copies `which` into the
   drawflag slot and back) and `LoadingScreenLoop_New` (a kept first store to `Done`, as for an address-taken
   local the PS2 does not list) have no honest form found. `MemWatchStop`: Needs from Chris.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
