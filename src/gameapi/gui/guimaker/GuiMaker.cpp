@@ -3817,8 +3817,6 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, float u0, float v0, f
 // FUNCTION: BIONICLE 0x4ba940
 void GUIMaker::DrawBox(float x, float y, float w, float h, NUCOLOUR32 c, void *mtl) {
     unsigned char alpha;
-    float nx;
-    float ny;
     float x2;
     float y2;
 
@@ -3832,8 +3830,8 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, NUCOLOUR32 c, void *m
     w = display.s * w;
     h = display.s * h;
     alpha = (unsigned char)(int)((float)((c >> 24) & 0xff) * display.a);
-    nx = x * PhysToVirtualRatioWidth + physicalDisplay.x;
-    ny = y * PhysToVirtualRatioHeight + physicalDisplay.y;
+    x = x * PhysToVirtualRatioWidth + physicalDisplay.x;
+    y = y * PhysToVirtualRatioHeight + physicalDisplay.y;
     w = w * PhysToVirtualRatioWidth;
     h = h * PhysToVirtualRatioHeight;
     if (alpha == 0) {
@@ -3842,17 +3840,17 @@ void GUIMaker::DrawBox(float x, float y, float w, float h, NUCOLOUR32 c, void *m
     NuRndrBegin2d(3, 5, (NUMTL *)mtl);
     c = (alpha << 24) | (c & 0xffffff);
     GuiVtxColour2d(c);
-    NuRndrAddVtx2d(nx, ny);
+    NuRndrAddVtx2d(x, y);
     GuiVtxColour2d(c);
-    x2 = w + nx;
-    NuRndrAddVtx2d(x2, ny);
+    x2 = w + x;
+    NuRndrAddVtx2d(x2, y);
     GuiVtxColour2d(c);
-    y2 = h + ny;
+    y2 = h + y;
     NuRndrAddVtx2d(x2, y2);
     GuiVtxColour2d(c);
-    NuRndrAddVtx2d(nx, y2);
+    NuRndrAddVtx2d(x, y2);
     GuiVtxColour2d(c);
-    NuRndrAddVtx2d(nx, ny);
+    NuRndrAddVtx2d(x, y);
     NuRndrEnd2d();
 }
 

@@ -709,19 +709,19 @@ static int clipPortal(NUPORTAL *portal, NUROOM *room, int roomid, NUFRUSTRUM *fr
             inside++;
         }
     }
-    if (inside == 0) {
-        return 0;
+    if (inside != 0) {
+        if (inside != portal->npoints) {
+            return 4;
+        }
+        computePortalExtents(portal, &min, &max);
+        if (!clipExtents(&min, &max, &min, &max, &frust->min, &frust->max)) {
+            return 0;
+        }
+        drawClippedPortal(portal, room, &min, &max);
+        *newfrust = buildFrustrum(&min, &max, roomid);
+        return 1;
     }
-    if (inside != portal->npoints) {
-        return 4;
-    }
-    computePortalExtents(portal, &min, &max);
-    if (!clipExtents(&min, &max, &min, &max, &frust->min, &frust->max)) {
-        return 0;
-    }
-    drawClippedPortal(portal, room, &min, &max);
-    *newfrust = buildFrustrum(&min, &max, roomid);
-    return 1;
+    return 0;
 }
 
 /* A frustum through the portal's edges from the camera (all of the portal in view). */
