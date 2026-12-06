@@ -137,7 +137,7 @@ bool ShaderManagerHLSLPc::CreateShader(int a, int b, int c, PCSHADEROBJECT *slot
         return false;
     }
     PCShaderCreateD3DShaders(slot, (const int *)&key, pc_shader_create_count, source, length, hlsl->dict.profile_a,
-                             ~c & 1);
+                             (unsigned char)~c & 1);
     return true;
 }
 
