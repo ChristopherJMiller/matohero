@@ -3648,7 +3648,7 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
     maxcharanimsfxs = 0;
     va_list args;
     va_start(args, end);
-    while (1) {
+    do {
         tokid = va_arg(args, int);
         switch (tokid) {
         case CB_CHARMAXCHARDEFS:
@@ -3739,84 +3739,82 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
             charbaseAddModule(va_arg(args, CHARMODULE *), ptr, end);
             break;
         case 0:
-            {
-                chardefs_free = (CHARDEF *)ALIGN4(ptr->intaddr);
-                char_anims = (CHARANIM *)ALIGN4((unsigned int)chardefs_free + maxchardefs * sizeof(CHARDEF));
-                char_anim_nexts = (CHARANIMNEXT *)ALIGN4((unsigned int)char_anims + maxcharanims * sizeof(CHARANIM));
-                char_anim_sems = (CHARANIMSEM *)ALIGN4((unsigned int)char_anim_nexts + maxcharanimnexts * sizeof(CHARANIMNEXT));
-                char_anim_flags = (CHARANIMFLAG *)ALIGN4((unsigned int)char_anim_sems + maxcharanimsems * sizeof(CHARANIMSEM));
-                char_anim_entrys = (CHARANIMENTRY *)ALIGN4((unsigned int)char_anim_flags + maxcharanimflags * sizeof(CHARANIMFLAG));
-                char_anim_groups = (CHARANIMGROUP *)ALIGN4((unsigned int)char_anim_entrys + maxcharanimentrys * sizeof(CHARANIMENTRY));
-                char_poi_defs = (CHARPOIDEF *)ALIGN4((unsigned int)char_anim_groups + maxcharanimgroups * sizeof(CHARANIMGROUP));
-                poireqs_free = (CHARPOIREQ *)ALIGN4((unsigned int)char_poi_defs + maxcharpoidefs * sizeof(CHARPOIDEF));
-                char_joint_defs = (CHARJOINTDEF *)ALIGN4((unsigned int)poireqs_free + maxpoireqs * sizeof(CHARPOIREQ));
-                jointreqs_free = (CHARJOINTREQ *)ALIGN4((unsigned int)char_joint_defs + maxcharjointdefs * sizeof(CHARJOINTDEF));
-                char_anim_pois = (CHARANIMPOIINFO *)ALIGN4((unsigned int)jointreqs_free + maxjointreqs * sizeof(CHARJOINTREQ));
-                char_anim_sfxs = (CHARANIMSFX *)ALIGN4((unsigned int)char_anim_pois + maxanimpois * sizeof(CHARANIMPOIINFO));
-                char_anim_layers = (CHARANIMLAYERINFO *)ALIGN4((unsigned int)char_anim_sfxs + maxcharanimsfxs * sizeof(CHARANIMSFX));
-                char_anim_poidatahandlers = (CHARANIMPOIDATAHANDLER *)ALIGN4((unsigned int)char_anim_layers + maxcharanimlayers * sizeof(CHARANIMLAYERINFO));
-                char_anim_semhandlers = (CHARANIMSEMHANDLER *)ALIGN4((unsigned int)char_anim_poidatahandlers + maxcharanimpoidatahandlers * sizeof(CHARANIMPOIDATAHANDLER));
-                ptr->intaddr = (unsigned int)char_anim_semhandlers + maxcharanimsemhandlers * sizeof(CHARANIMSEMHANDLER);
-                jointreqs = jointreqs_free;
-                poireqs = poireqs_free;
-                chardefs_used = NULL;
-                n = 0;
-                while (n < maxchardefs) {
-                    chardefs_free[n].prev = &chardefs_free[n - 1];
-                    chardefs_free[n].succ = &chardefs_free[n + 1];
-                    n++;
-                }
-                chardefs_free[0].prev = NULL;
-                chardefs_free[maxchardefs - 1].succ = NULL;
-                if (maxpoireqs != 0) {
-                    memset(poireqs_free, 0, maxpoireqs * sizeof(CHARPOIREQ));
-                    n = 0;
-                    if (n < maxpoireqs - 1) {
-                        do {
-                            poireqs_free[n].succ = &poireqs_free[n + 1];
-                            n++;
-                        } while (n < maxpoireqs - 1);
-                    }
-                } else {
-                    poireqs_free = NULL;
-                }
-                if (maxjointreqs == 0) {
-                    jointreqs_free = NULL;
-                } else {
-                    memset(jointreqs_free, 0, maxjointreqs * sizeof(CHARJOINTREQ));
-                    for (n = 0; n < maxjointreqs - 1; n++) {
-                        jointreqs_free[n].succ = &jointreqs_free[n + 1];
-                    }
-                }
-                charinst_pool = NuLstCreateBuff(maxcharinsts, charbaseGetTotalModuleDataSize() + sizeof(CHARINST), ptr, end, 16);
-                memset(animattrs, 0, sizeof(animattrs));
-                char_anim_poidatahandlers_cnt = 0;
-                char_anim_semhandlers_cnt = 0;
-                char_anim_flag_name_cnt = 0;
-                char_anim_buffer_pos = 0;
-                char_def_cnt = 0;
-                char_anim_next_cnt = 0;
-                char_anim_cnt = 0;
-                char_anim_sem_cnt = 0;
-                char_anim_flag_cnt = 0;
-                char_anim_entry_cnt = 0;
-                char_poi_def_cnt = 0;
-                char_anim_group_cnt = 0;
-                char_joint_def_cnt = 0;
-                char_anim_poi_cnt = 0;
-                char_anim_sfx_cnt = 0;
-                char_anim_layer_cnt = 0;
-                for (n = 0; n < char_modules_cnt; n++) {
-                    if (char_modules[n].module.initialise == NULL) {
-                        continue;
-                    }
-                    char_modules[n].module.initialise(n, ptr, end);
-                }
-                return;
-            }
+            continue;
         default:
             break;
         }
+    } while (tokid != 0);
+    chardefs_free = (CHARDEF *)ALIGN4(ptr->intaddr);
+    char_anims = (CHARANIM *)ALIGN4((unsigned int)chardefs_free + maxchardefs * sizeof(CHARDEF));
+    char_anim_nexts = (CHARANIMNEXT *)ALIGN4((unsigned int)char_anims + maxcharanims * sizeof(CHARANIM));
+    char_anim_sems = (CHARANIMSEM *)ALIGN4((unsigned int)char_anim_nexts + maxcharanimnexts * sizeof(CHARANIMNEXT));
+    char_anim_flags = (CHARANIMFLAG *)ALIGN4((unsigned int)char_anim_sems + maxcharanimsems * sizeof(CHARANIMSEM));
+    char_anim_entrys = (CHARANIMENTRY *)ALIGN4((unsigned int)char_anim_flags + maxcharanimflags * sizeof(CHARANIMFLAG));
+    char_anim_groups = (CHARANIMGROUP *)ALIGN4((unsigned int)char_anim_entrys + maxcharanimentrys * sizeof(CHARANIMENTRY));
+    char_poi_defs = (CHARPOIDEF *)ALIGN4((unsigned int)char_anim_groups + maxcharanimgroups * sizeof(CHARANIMGROUP));
+    poireqs_free = (CHARPOIREQ *)ALIGN4((unsigned int)char_poi_defs + maxcharpoidefs * sizeof(CHARPOIDEF));
+    char_joint_defs = (CHARJOINTDEF *)ALIGN4((unsigned int)poireqs_free + maxpoireqs * sizeof(CHARPOIREQ));
+    jointreqs_free = (CHARJOINTREQ *)ALIGN4((unsigned int)char_joint_defs + maxcharjointdefs * sizeof(CHARJOINTDEF));
+    char_anim_pois = (CHARANIMPOIINFO *)ALIGN4((unsigned int)jointreqs_free + maxjointreqs * sizeof(CHARJOINTREQ));
+    char_anim_sfxs = (CHARANIMSFX *)ALIGN4((unsigned int)char_anim_pois + maxanimpois * sizeof(CHARANIMPOIINFO));
+    char_anim_layers = (CHARANIMLAYERINFO *)ALIGN4((unsigned int)char_anim_sfxs + maxcharanimsfxs * sizeof(CHARANIMSFX));
+    char_anim_poidatahandlers = (CHARANIMPOIDATAHANDLER *)ALIGN4((unsigned int)char_anim_layers + maxcharanimlayers * sizeof(CHARANIMLAYERINFO));
+    char_anim_semhandlers = (CHARANIMSEMHANDLER *)ALIGN4((unsigned int)char_anim_poidatahandlers + maxcharanimpoidatahandlers * sizeof(CHARANIMPOIDATAHANDLER));
+    ptr->intaddr = (unsigned int)char_anim_semhandlers + maxcharanimsemhandlers * sizeof(CHARANIMSEMHANDLER);
+    jointreqs = jointreqs_free;
+    poireqs = poireqs_free;
+    chardefs_used = NULL;
+    n = 0;
+    while (n < maxchardefs) {
+        chardefs_free[n].prev = &chardefs_free[n - 1];
+        chardefs_free[n].succ = &chardefs_free[n + 1];
+        n++;
+    }
+    chardefs_free[0].prev = NULL;
+    chardefs_free[maxchardefs - 1].succ = NULL;
+    if (maxpoireqs != 0) {
+        memset(poireqs_free, 0, maxpoireqs * sizeof(CHARPOIREQ));
+        n = 0;
+        if (n < maxpoireqs - 1) {
+            do {
+                poireqs_free[n].succ = &poireqs_free[n + 1];
+                n++;
+            } while (n < maxpoireqs - 1);
+        }
+    } else {
+        poireqs_free = NULL;
+    }
+    if (maxjointreqs == 0) {
+        jointreqs_free = NULL;
+    } else {
+        memset(jointreqs_free, 0, maxjointreqs * sizeof(CHARJOINTREQ));
+        for (n = 0; n < maxjointreqs - 1; n++) {
+            jointreqs_free[n].succ = &jointreqs_free[n + 1];
+        }
+    }
+    charinst_pool = NuLstCreateBuff(maxcharinsts, charbaseGetTotalModuleDataSize() + sizeof(CHARINST), ptr, end, 16);
+    memset(animattrs, 0, sizeof(animattrs));
+    char_anim_poidatahandlers_cnt = 0;
+    char_anim_semhandlers_cnt = 0;
+    char_anim_flag_name_cnt = 0;
+    char_anim_buffer_pos = 0;
+    char_def_cnt = 0;
+    char_anim_next_cnt = 0;
+    char_anim_cnt = 0;
+    char_anim_sem_cnt = 0;
+    char_anim_flag_cnt = 0;
+    char_anim_entry_cnt = 0;
+    char_poi_def_cnt = 0;
+    char_anim_group_cnt = 0;
+    char_joint_def_cnt = 0;
+    char_anim_poi_cnt = 0;
+    char_anim_sfx_cnt = 0;
+    char_anim_layer_cnt = 0;
+    for (n = 0; n < char_modules_cnt; n++) {
+        if (char_modules[n].module.initialise == NULL) {
+            continue;
+        }
+        char_modules[n].module.initialise(n, ptr, end);
     }
 }
 
