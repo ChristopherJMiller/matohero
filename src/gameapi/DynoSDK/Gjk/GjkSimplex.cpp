@@ -47,6 +47,23 @@ int SmallestFace = -1;
 // GLOBAL: BIONICLE 0x639030
 float MinSqrDist = FLT_MAX_;
 
+/* In this file, where UpdateEdgeCache and ComputeDeterminants are not defined, so each
+ * call is preceded by the `mov ecx, esi` the original has. */
+// FUNCTION: BIONICLE 0x5a8f70
+void GjkSimplex::AddVertex(VuVec &v) {
+    LastPointIndex = 0;
+    LastPoint = 1;
+    while (SimplexMap & LastPoint) {
+        LastPointIndex++;
+        LastPoint <<= 1;
+    }
+    Simplex[LastPointIndex] = v;
+    Simplex[LastPointIndex].w = v.Dot(v);
+    PointMap = SimplexMap | LastPoint;
+    UpdateEdgeCache();
+    ComputeDeterminants();
+}
+
 /* Copies the simplex's support points, compacted, out of the simplex. */
 // FUNCTION: BIONICLE 0x5b2620
 char GjkSimplex::GetSimplex(VuVec *p, VuVec *q, VuVec *y) {

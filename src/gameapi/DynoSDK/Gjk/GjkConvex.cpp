@@ -23,23 +23,6 @@
 // GLOBAL: BIONICLE 0x35438e0
 GjkSimplex Simplex;
 
-// FUNCTION: BIONICLE 0x5a8f70
-void GjkSimplex::AddVertex(VuVec &v) {
-    LastPointIndex = 0;
-    LastPoint = 1;
-    if (SimplexMap & LastPoint) {
-        do {
-            LastPointIndex++;
-            LastPoint <<= 1;
-        } while (SimplexMap & LastPoint);
-    }
-    Simplex[LastPointIndex] = v;
-    Simplex[LastPointIndex].w = v.Dot(v);
-    PointMap = SimplexMap | LastPoint;
-    UpdateEdgeCache();
-    ComputeDeterminants();
-}
-
 // FUNCTION: BIONICLE 0x5a8300
 bool GjkSimplex::ContainsPoint(VuVec &v) {
     char i;

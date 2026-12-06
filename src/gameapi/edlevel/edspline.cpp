@@ -1075,7 +1075,7 @@ void SplineEditor::DrawLinearSpline(int sx, float h, int hilight) {
             EdDrawCircle((VuVec &)pnts[a][0], 0.2f, 0x80008000);
             EdDrawLine((VuVec &)pnts[a ^ 1][0], (VuVec &)pnts[a][0], 0x80008080);
         } else {
-            EdDrawLine((VuVec &)pnts[a][0], (VuVec &)pnts[a ^ 1][0], 0x80808080);
+            EdDrawLine((VuVec &)pnts[a ^ 1][0], (VuVec &)pnts[a][0], 0x80808080);
         }
     }
     if (hilight) {

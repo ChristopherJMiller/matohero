@@ -266,9 +266,11 @@ int LevelManager::GetClimbStrafeMtx(VuMtx &PlayerMtx, ABILITYTRIGGER *Trigger, i
     return 1;
 }
 
-/* Not equal (non-inlined; at 0x46df30 the original has one copy of it). */
+/* Not equal (non-inlined; at 0x46df30 the original has one copy of it). Declared inline: the
+ * compiler then generates it after its callers and doesn't know its register use, so a caller
+ * keeps its argument out of ecx across the call (SetCurrentProgressPos). */
 // FUNCTION: BIONICLE 0x46df30
-int VuVec::operator!=(const VuVec &v) const {
+inline int VuVec::operator!=(const VuVec &v) const {
     if (x == v.x && y == v.y && z == v.z) {
         return 0;
     }
@@ -2066,8 +2068,8 @@ void LevelManager::SetCurrentProgressPos(VuVec *Pos) {
         CurrentCriticalProgressSet = 1;
         Changed = *Pos != CurrentCriticalProgressPos;
         if (Changed) {
-            CurrentCriticalProgressScaleOld = CurrentCriticalProgressScale;
             CurrentCriticalProgressPosOld = CurrentCriticalProgressPos;
+            CurrentCriticalProgressScaleOld = CurrentCriticalProgressScale;
             CurrentCriticalProgressHaloAlphaOld = CurrentCriticalProgressHaloAlpha;
             CurrentCriticalProgressPos = *Pos;
             CurrentCriticalProgressHaloAlpha = 1.0f;

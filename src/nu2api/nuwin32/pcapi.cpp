@@ -57,8 +57,10 @@ extern "C" void PCWriteNuConfig(void);
 int PCSetRenderTarget(int target);
 extern "C" int PCCreateVertexDeclarations(void);
 
-/* Not placed yet (src/stubs). */
+/* Optimized code past the engine (numath/nugamma.c, name ours). */
 extern "C" void PCInitUnknown5c5060(void);
+
+/* Not placed yet (src/stubs). */
 extern "C" void NuRndrQueueCreateBuffers(void);
 extern "C" void NuEmptyFolded();
 void PCFlagSetPair(void);
@@ -3675,7 +3677,7 @@ extern "C" void PCSetVideoMode(int width, int height, int refresh, int windowed)
 }
 
 /* Fills a 256-entry table with i^gamma scaled so 255 maps to 255 * brightness, clamped to
- * 255 (optimized code past the engine, not placed yet; src/stubs, name ours). */
+ * 255 (optimized code past the engine: numath/nugamma.c, name ours). */
 extern "C" void NuBuildGammaTable(float gamma, float brightness, unsigned char *table);
 
 /* The gamma table the ramp is built from (name ours). */
