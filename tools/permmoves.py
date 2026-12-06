@@ -216,9 +216,9 @@ def _ifs(body, m):
 def negate(cond):
     c = cond.strip()
     mc = mask(c)
-    if re.fullmatch(r"!\s*(?:\w+|->|\.|\[\w*\])+", mc):
+    if re.fullmatch(r"!\s*(?:\w|->|\.|\[\w*\])+", mc):
         return c[1:].strip()
-    if re.fullmatch(r"(?:\w+|->|\.|\[\w*\])+", mc):
+    if re.fullmatch(r"(?:\w|->|\.|\[\w*\])+", mc):
         return "!" + c
     if mc.startswith("!(") and match_close(mc, 1) == len(mc) - 1:
         return c[2:-1].strip()

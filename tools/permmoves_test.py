@@ -259,6 +259,16 @@ def run_sig_cases():
     return bad, len(SIG_CASES)
 
 
+def test_negate_is_linear():
+    """negate's operand pattern once nested \\w+ in a repeat: a long name before an operator took
+    exponential time (the batch hung on WeaponManager::ProcessBullets)."""
+    import time
+    t = time.time()
+    permmoves.negate("abcdefghijklmnopqrstuvwxyzabcdefghijkl->m_count[i] && b")
+    permmoves.negate("!abcdefghijklmnopqrstuvwxyzabcdefghijklmnop.x + 1")
+    return time.time() - t < 1.0
+
+
 def main():
     bad = 0
     nb, ns = run_sig_cases()
@@ -279,6 +289,10 @@ def main():
             bad += 1
             print(f"FAIL: {a!r} / {b!r}: swapped={got}, want {want}")
     total += len(CASES)
+    total += 1
+    if not test_negate_is_linear():
+        bad += 1
+        print("FAIL: negate took over a second on a long name (regex backtracking)")
     print(f"{total - bad}/{total} passed")
     return 1 if bad else 0
 
