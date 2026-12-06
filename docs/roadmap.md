@@ -682,8 +682,10 @@ portable platform layer for Linux.
   pointer locals 0/32, permuter 1/449, the sweeps). Ranked next: (1) 18 functions no report-based list shows (16
   without a reccmp entry, 2 bound wrongly; 15 identical in our exe: STL string/logic_error instantiations,
   Thing::~Thing, a sized operator delete, the GUIInteraction copy constructor, three pieces of
-  basic_string::_Copy cut short by the map's `$L` catch labels in progress.py's sizing), +14 to +17 (r3-unlisted
-  running); (2) locals the PS2 does not list: 110 uncounted functions declare more locals than the PS2's list,
+  basic_string::_Copy cut short by the map's `$L` catch labels in progress.py's sizing), +14 to +17: done
+  (r3-unlisted), +18 (6171/6820 on the worker's count; exact 5796 to 5817; ClassEditor's constructor written,
+  so theClassEditor is now built at start-up as in the original; `_Xlen` 95.7%, its throw info typed
+  differently on the two sides; smoke pending); (2) locals the PS2 does not list: 110 uncounted functions declare more locals than the PS2's list,
   30 at 93%+ (extralocals_more.out), +2 to +5 (group 1, the 11 at 97%+: r3-xlocals1 running; stop after a
   group if nothing moves); (3) prover-guided: of 127 partials with the original's instruction multiset, 8 refuse
   on a load moved across stores or calls (possibly behaviour) and 8 on commuted operands, +1 to +3 (r3-loadord
