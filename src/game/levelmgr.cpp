@@ -4051,11 +4051,6 @@ static inline void Copy4(VuVec *d, VuVec *s) {
     d->w = s->w;
 }
 
-/* 16 bytes copied as four ints (the PS2's V128). */
-struct V128 {
-    int v[4];
-};
-
 // FUNCTION: BIONICLE 0x476750
 void LevelManager::RenderSkydome() {
     VuMtx mtx;

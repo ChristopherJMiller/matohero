@@ -19,11 +19,6 @@ extern "C" {
 
 /* game/debug.cpp (PS2: Bionicle.ps2/debug.cpp; PC 0x421910-0x423b20). */
 
-/* 16 bytes copied as four ints (the PS2's V128). */
-struct V128 {
-    int v[4];
-};
-
 /* Other files' data. */
 extern char *DAT_0063a2cc;
 extern FPSPlayer *DAT_00652cbc;

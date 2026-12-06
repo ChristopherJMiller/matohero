@@ -5,6 +5,11 @@
  * registers, so 16-byte aligned. PS2 names and layouts, C++ only; the PS2 has many more
  * inline methods, added here as they're needed. This header's name is ours. */
 
+/* 16 bytes copied as four ints: the PS2's 128-bit type V128 (typedef long128 V128). */
+struct V128 {
+    int v[4];
+};
+
 struct __declspec(align(16)) VuVec {
     float x;
     float y;
