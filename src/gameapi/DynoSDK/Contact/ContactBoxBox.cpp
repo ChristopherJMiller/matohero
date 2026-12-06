@@ -129,7 +129,6 @@ int ClipQuadToBoxFace(BoxGeom &Box, char BoxFace, VuVec *Quad, VuVec *Result) {
         float E;
         E = Box.Extents[A];
         for (float sign = 1.0f; sign >= -1.0f; sign -= 2.0f) {
-            OutSetSize = 0;
             VuVec *Out;
             Out = OutSet;
             VuVec *Pp = InSet;
@@ -152,32 +151,21 @@ int ClipQuadToBoxFace(BoxGeom &Box, char BoxFace, VuVec *Quad, VuVec *Result) {
                     Out++;
                 }
             }
-            if (OutSet != Result) {
-                InSet = Buffer;
-                OutSet = Result;
-            } else {
+            if (OutSet == Result) {
                 OutSet = Buffer;
                 InSet = Result;
+            } else {
+                InSet = Buffer;
+                OutSet = Result;
             }
             InSetSize = OutSetSize;
+            OutSetSize = 0;
         }
     }
     if (OutSet == Result) {
-        memcpy(Result, Buffer, OutSetSize * sizeof(VuVec));
+        memcpy(Result, Buffer, InSetSize * sizeof(VuVec));
     }
-    return OutSetSize;
-}
-
-/* The point's constructor, expanded in place here (it is out of line for the other builders). */
-static __inline void InitContact(ContactPoint2 *C, VuVec &P, VuVec &N, float D, unsigned int H, Material *A, Material *B) {
-    C->Point = P;
-    C->Normal = N;
-    C->Depth = D;
-    C->Hash = H;
-    C->Next = 0;
-    C->MaterialA = A;
-    C->MaterialB = B;
-    C->TerrainType = 0;
+    return InSetSize;
 }
 
 static __forceinline VuVec NegFwd(const VuVec &v) {
@@ -274,9 +262,8 @@ ContactPoint2 *GetManifoldBoxBox(Geom *Box0, Geom *Box1) {
                     P -= Norm * Depth;
                 }
                 void *mem = Memory::Alloc(sizeof(ContactPoint2));
-                if (mem) {
-                    ContactPoint2 *Cp = (ContactPoint2 *)mem;
-                    InitContact(Cp, P, Norm, Depth, i, Box0->MyMaterial, Box1->MyMaterial);
+                ContactPoint2 *Cp = mem ? new (mem) ContactPoint2(P, Norm, Depth, i, Box0->MyMaterial, Box1->MyMaterial, 0) : 0;
+                if (Cp) {
                     Cp->Next = Manifold;
                     Manifold = Cp;
                 }

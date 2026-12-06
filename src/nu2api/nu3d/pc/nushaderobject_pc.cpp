@@ -492,16 +492,16 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
                 d3dSetSamplerState(entry->param.reg, 2, 1);
                 break;
             case 0x3c:
-                if (1 != shader_model) {
+                if (1 == shader_model) {
+                    if ((MTL_U(0xb8) & 8) != 0 || (MTL_U(0xb8) & 0x50000) != 0) {
+                        tex = nutex_phongmap;
+                    } else {
+                        tex = MTL_TEX(0x108);
+                    }
+                } else if ((MTL_U(0xb8) & 0x50000) != 0) {
                     tex = nutex_cubemap;
-                    if ((MTL_U(0xb8) & 0x50000) == 0) {
-                        tex = MTL_TEX(0x108);
-                    }
                 } else {
-                    tex = nutex_phongmap;
-                    if ((MTL_U(0xb8) & 8) == 0 && (MTL_U(0xb8) & 0x50000) == 0) {
-                        tex = MTL_TEX(0x108);
-                    }
+                    tex = MTL_TEX(0x108);
                 }
                 d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)tex);
                 d3dSetSamplerState(entry->param.reg, 1, 3);

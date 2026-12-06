@@ -43,9 +43,10 @@ struct ContactPoint2 : DynoMem<ContactPoint2> {
     Material *MaterialB;
     int TerrainType;
 
-    /* Out of line (0x5a4090; the last argument is unused). Its body is visible, so callers
-     * know it can't throw and need no unwinding. */
-    __declspec(noinline) ContactPoint2(VuVec &P, VuVec &N, float D, unsigned int H, Material *A, Material *B, int Unused);
+    /* The constructor (also out of line at 0x5a4090; the last argument is unused). Its body is
+     * visible, so callers know it can't throw and need no unwinding; GetManifoldBoxBox has it
+     * expanded in place. */
+    ContactPoint2(VuVec &P, VuVec &N, float D, unsigned int H, Material *A, Material *B, int Unused);
 };
 
 // FUNCTION: BIONICLE 0x5a4090
