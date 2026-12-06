@@ -337,7 +337,6 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
     float rndrPoints[26];
     float sin;
     float cos;
-    float lx, ly;
     float px, py;
     vertex2d centrePoint;
     float cornerPointX;
@@ -362,10 +361,8 @@ void RadarMap::drawSegment(RDR_SEGMENT *segment, float angle, float radius, floa
             if (i > 11) {
                 return;
             }
-            lx = segment->coord[i].x - radius;
-            ly = segment->coord[i].y - radius;
-            rndrPoints[i * 2] = (cos * lx - ly * sin) + radius;
-            rndrPoints[i * 2 + 1] = lx * sin + ly * cos + radius;
+            rndrPoints[i * 2] = (cos * (segment->coord[i].x - radius) - (segment->coord[i].y - radius) * sin) + radius;
+            rndrPoints[i * 2 + 1] = (segment->coord[i].x - radius) * sin + (segment->coord[i].y - radius) * cos + radius;
         }
         for (i = 0; i < segment->numPoints; i++) {
             if (i > 11) {
@@ -463,7 +460,6 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
     NUMTX mtx;
     NUVTX_TC1 vtx[6];
     int n;
-    float lx, ly;
     float px, py;
     vertex2d centrePoint;
     float cornerPointX;
@@ -491,10 +487,8 @@ void RadarMap::drawSegment3D(RDR_SEGMENT *segment, float angle, float radius, fl
             if (i > 11) {
                 return;
             }
-            lx = segment->coord[i].x - radius;
-            ly = segment->coord[i].y - radius;
-            rndrPoints[i * 2] = (lx * cos - ly * sin) + radius;
-            rndrPoints[i * 2 + 1] = lx * sin + ly * cos + radius;
+            rndrPoints[i * 2] = ((segment->coord[i].x - radius) * cos - (segment->coord[i].y - radius) * sin) + radius;
+            rndrPoints[i * 2 + 1] = (segment->coord[i].x - radius) * sin + (segment->coord[i].y - radius) * cos + radius;
         }
         for (i = 0; i < segment->numPoints; i++) {
             if (i > 11) {
