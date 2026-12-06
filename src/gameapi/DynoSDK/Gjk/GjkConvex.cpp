@@ -23,6 +23,21 @@
 // GLOBAL: BIONICLE 0x35438e0
 GjkSimplex Simplex;
 
+// FUNCTION: BIONICLE 0x5a8f70
+void GjkSimplex::AddVertex(VuVec &v) {
+    LastPointIndex = 0;
+    LastPoint = 1;
+    while (SimplexMap & LastPoint) {
+        LastPointIndex++;
+        LastPoint <<= 1;
+    }
+    Simplex[LastPointIndex] = v;
+    Simplex[LastPointIndex].w = v.Dot(v);
+    PointMap = SimplexMap | LastPoint;
+    UpdateEdgeCache();
+    ComputeDeterminants();
+}
+
 // FUNCTION: BIONICLE 0x5a8300
 bool GjkSimplex::ContainsPoint(VuVec &v) {
     char i;
@@ -102,7 +117,7 @@ void GjkSimplex::GetClosestPoints(VuVec &Pa, VuVec &Pb) {
 /* Johnson's distance subalgorithm: the determinants DetCache[set][i] of every subset of the
  * simplex that contains the newest vertex, from the edge and norm caches. */
 // FUNCTION: BIONICLE 0x5a8810
-void GjkSimplex::ComputeDeterminants() {
+inline void GjkSimplex::ComputeDeterminants() {
     DetCache[LastPoint][LastPointIndex] = 1.0f;
     char i;
     char b;
@@ -260,7 +275,7 @@ float GjkConvex::SqrDistance(VuVec &P, VuVec &v) {
 }
 
 // FUNCTION: BIONICLE 0x5a8670
-void GjkSimplex::UpdateEdgeCache() {
+inline void GjkSimplex::UpdateEdgeCache() {
     char i;
     char bit;
 
