@@ -598,6 +598,9 @@ portable platform layer for Linux.
 - High set 2 (notes.high2.md, twenty 87-95% functions): `GUIMaker::DrawBox` (colour) an effective match, `clipPortal`
   93% to 94%; no behaviour difference. Lead: the four `*_TauntOpponent` (the original's store order is known; one
   register load blocks it).
+- High set 1 (notes.high1.md, twenty 80-87% functions): `ToyResidentManager::RootMotion` exact (a declared
+  bitfield), `NuGHGCreateTextures` 80% to 98%, three more raised; no behaviour difference. The common blocker in
+  this band is eax/ecx/edx role swaps with otherwise identical code.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
