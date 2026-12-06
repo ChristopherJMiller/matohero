@@ -1578,6 +1578,7 @@ void ToyResidentManager::BgLoadIdle(DOWNLOADINFO *Info) {
 // FUNCTION: BIONICLE 0x42a9a0
 void ToyResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadManager *_Parent) {
     int i;
+    int Slot;
     TOYATTRIB *Attrib;
 
     Parent = _Parent;
@@ -1619,22 +1620,21 @@ void ToyResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadMa
     PirakaCharacterIndx = 13;
     RequestPirakaCharacterIndx = 13;
     OfflineRequestPirakaCharacterIndx = 13;
-    for (i = 0; i < 2; i++) {
-        Attrib = &DAT_0063a2f8[i];
-        BodyRequestAttrib[i] = Attrib;
-        if (Attrib != NULL && Attrib != BodyCurrentAttrib[i] && Attrib->CharDef != NULL) {
-            Game.MemWatchStart(CHARDEF_NAME(Attrib->CharDef));
-            charbaseInitCharDef(BodyRequestAttrib[i]->CharDef, Buffer, End, NULL);
+    for (Slot = 0; Slot < 2; Slot++) {
+        BodyRequestAttrib[Slot] = &DAT_0063a2f8[Slot];
+        if (BodyRequestAttrib[Slot] != NULL && BodyRequestAttrib[Slot] != BodyCurrentAttrib[Slot] && BodyRequestAttrib[Slot]->CharDef != NULL) {
+            Game.MemWatchStart(CHARDEF_NAME(BodyRequestAttrib[Slot]->CharDef));
+            charbaseInitCharDef(BodyRequestAttrib[Slot]->CharDef, Buffer, End, NULL);
             Game.MemWatchStop();
-            Attrib = BodyRequestAttrib[i];
+            Attrib = BodyRequestAttrib[Slot];
             if (Attrib != NULL) {
-                BodyCharInst[i] = charbaseAllocInstByCharDef(Attrib->CharDef);
-                if (BodyCharInst[i] != NULL) {
-                    BodyCharInst[i]->rootfn = ToyRootFn;
-                    BodyCharInst[i]->rootdata = this;
-                    BodyCharInst[i]->poi_channel_data = BodyCharInst[i]->rootdata;
+                BodyCharInst[Slot] = charbaseAllocInstByCharDef(Attrib->CharDef);
+                if (BodyCharInst[Slot] != NULL) {
+                    BodyCharInst[Slot]->rootfn = ToyRootFn;
+                    BodyCharInst[Slot]->rootdata = this;
+                    BodyCharInst[Slot]->poi_channel_data = BodyCharInst[Slot]->rootdata;
                 }
-                BodyCurrentAttrib[i] = Attrib;
+                BodyCurrentAttrib[Slot] = Attrib;
             }
         }
     }
@@ -1645,8 +1645,8 @@ void ToyResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadMa
     Parent->Toy.WeaponAimOff = 0;
     JumpSfxId[0] = GetSfxId("Jump");
     JumpSfxId[1] = GetSfxId("Land");
-    PirakaIdleTimer = 0.0f;
     JumpSfxId[2] = GetSfxId("vortex_suck");
+    PirakaIdleTimer = 0.0f;
 }
 
 // FUNCTION: BIONICLE 0x4277d0

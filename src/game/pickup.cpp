@@ -1542,22 +1542,16 @@ void PickupManager::RenderMask(VuMtx *SourceMtx, int Slot, int Real3D, float Alp
 
 // FUNCTION: BIONICLE 0x48b010
 void PickupManager::RenderStaticLegoBlock(LEGOSTATIC *LegoBlock) {
-    VuVec *Dst = (VuVec *)&LegoBlock->BaseDrawMtx->m[3][0];
-    VuVec *Src;
+    NUVEC4 *Dst = (NUVEC4 *)&LegoBlock->BaseDrawMtx->m[3][0];
+    NUVEC4 *Src;
 
     LegoBlock->Pos.y = ZamorScale[LegoBlock->BounceIndx] + LegoBlock->BasePosY;
-    Src = (VuVec *)LegoBlock;
-    Dst->x = Src->x;
-    Dst->y = Src->y;
-    Dst->z = Src->z;
-    Dst->w = Src->w;
+    Src = (NUVEC4 *)LegoBlock;
+    *Dst = *Src;
     if (LegoBlock->HaloDrawMtx != NULL) {
-        Dst = (VuVec *)&LegoBlock->HaloDrawMtx->m[3][0];
-        Src = (VuVec *)LegoBlock;
-        Dst->x = Src->x;
-        Dst->y = Src->y;
-        Dst->z = Src->z;
-        Dst->w = Src->w;
+        Dst = (NUVEC4 *)&LegoBlock->HaloDrawMtx->m[3][0];
+        Src = (NUVEC4 *)LegoBlock;
+        *Dst = *Src;
         if (LegoBlock->Type == 18) {
             DAT_006517c0->RenderHalo(*LegoBlock->HaloDrawMtx, STATICHALOALPHA, 9);
         }

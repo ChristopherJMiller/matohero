@@ -474,27 +474,24 @@ __inline AiLocatorGroup *AiLocatorGroupSys::GetLocatorGroup(int id) {
 // FUNCTION: BIONICLE 0x43b630
 void AiLocatorGroupSys::AddLocatorGroup(AISYS_s *aisys, char *Name, int always_create) {
     AILOCATOR_s *found[96];
-    int i = 0;
+    int i;
     int n = 0;
     int len;
     AiLocatorGroup *group;
 
     if (Name != NULL) {
         len = NuStrLen(Name);
-        if (aisys->nlocators > 0) {
-            do {
-                if (n >= 96) {
-                    break;
-                }
-                if (NuStrNICmp(Name, aisys->locators[i].name, len) == 0) {
-                    found[n] = &aisys->locators[i];
-                    n++;
-                }
-                i++;
-            } while (i < aisys->nlocators);
-            if (n != 0) {
-                goto create;
+        for (i = 0; i < aisys->nlocators; i++) {
+            if (n >= 96) {
+                break;
             }
+            if (NuStrNICmp(Name, aisys->locators[i].name, len) == 0) {
+                found[n] = &aisys->locators[i];
+                n++;
+            }
+        }
+        if (n != 0) {
+            goto create;
         }
     }
     if (always_create == 0) {
