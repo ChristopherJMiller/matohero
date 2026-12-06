@@ -670,6 +670,9 @@ portable platform layer for Linux.
   kind takes a function out of the count). Leads the stand-ins hid: ProcessTarget's original spills
   NextTargetId and re-reads CurrentTargetId after the UseTargetId store; DebrisDraw stores `which` back to its
   parameter slot when it is 4; MemWatchStop loads the counter before MemoryWatchCurrent.
+- Permuter batch (r3-perm, 449 functions, 3 minutes each) finished: 21 raised (+0.06 to +12.9 points), none to
+  exact (results: build/scratch/r3/perm/). Being applied by hand to the current source with each move's meaning
+  checked (r3-permapply). Hidden structure behind the removed volatile stand-ins: r3-hidden.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
