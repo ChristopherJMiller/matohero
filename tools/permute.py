@@ -69,6 +69,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import permmoves  # noqa: E402
 
+MOVE_SECONDS = 5  # one move generator on one body; the slowest real one takes well under a second
+
+
+class MoveTimeout(Exception):
+    pass
+
+
+class move_time_limit:
+    """Raise MoveTimeout if the block runs longer than `seconds` (main thread only; elsewhere a no-op)."""
+
+    def __init__(self, seconds):
+        self.seconds = seconds
+        self.on = False
+
+    def __enter__(self):
+        import signal
+        import threading
+        if threading.current_thread() is threading.main_thread() and hasattr(signal, "setitimer"):
+            def fire(*_):
+                raise MoveTimeout()
+            self.old = signal.signal(signal.SIGALRM, fire)
+            signal.setitimer(signal.ITIMER_REAL, self.seconds)
+            self.on = True
+        return self
+
+    def __exit__(self, *exc):
+        if self.on:
+            import signal
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, self.old)
+        return False
+
 ROOT = build.ROOT
 SCRATCH = build.BUILD / "scratch"
 
@@ -132,6 +164,7 @@ class Searcher:
         self.pch = None
         self.seen = {}  # body -> (sort key or None, ratio, effective)
         self.gens = permmoves.generators(func.is_c, func.signature)
+        self.slow_moves = set()
         self.cache = {}
         self.origin = {}  # body -> the moves (names) that led to it from the start
 
@@ -252,8 +285,14 @@ class Searcher:
         if body not in self.cache:
             res = []
             for name, g in self.gens:
+                if name in self.slow_moves:
+                    continue
                 try:
-                    res += [(name, b) for b in g(body) if b != body and markers_attached(b)]
+                    with move_time_limit(MOVE_SECONDS):
+                        res += [(name, b) for b in g(body) if b != body and markers_attached(b)]
+                except MoveTimeout:  # a runaway regex must not hang a batch: drop the move here
+                    self.slow_moves.add(name)
+                    print(f"  (move {name} took over {MOVE_SECONDS} s: off for this function)")
                 except Exception as e:  # a move bug must not end a long run
                     print(f"  (move {name} failed: {e})")
             self.cache[body] = res
