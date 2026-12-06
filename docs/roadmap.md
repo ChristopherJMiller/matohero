@@ -644,6 +644,8 @@ portable platform layer for Linux.
 - Increment-order sweep (notes.incord.md): 501 sites, ten functions raised by 0.01 to 2.6 points, none exact.
 - Untouched sets A (engine, r3-unta) and B (game, r3-untb): the last 17 uncounted 30-95% functions of 300+ bytes
   that no notes or log entry mention (build/scratch/r3/untouched.txt; edui.c's two left out).
+- Untouched set B (notes.untb.md): `cbEdGameChangeLevel`, `GUI_AI_PRINT`, `GUI_GetKeyName` exact; `DrawLaser` 68%
+  to 99%, `MoveToRandomNode` 85% to 94%; Boss3D::Process, cbEdCutscenePick, FPSPlayer::Jump not moved.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
