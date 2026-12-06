@@ -388,17 +388,17 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
  * (with z negated). Like ANI_SimpleAni3PlayerV4Joint otherwise. */
 // FUNCTION: BIONICLE 0x552180
 int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *AnimBuf, float ABlend, int NumJoints, int StartJoint, NUVEC *Trans1) {
+    float FrameFrac;
     float Dif;
     char *DestCurveSetFlags;
     int IFrame;
     int ISubKey;
     float *Results;
-    float FrameFrac;
     unsigned short *KeyTypes;
     unsigned char *Keys;
     unsigned short *Constants;
-    ANI3_SCALEMIN *CurveScalesMins;
     unsigned int CurveSize;
+    ANI3_SCALEMIN *CurveScalesMins;
     int TriXYZ;
     int j;
     unsigned char *curvesetflags;
@@ -423,8 +423,8 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
     if (Frame >= AHdr->NumFrames) {
         Frame = AHdr->NumFrames - 1;
     }
-    IFrame = Frame;
     Results = (float *)AnimBuf->joints;
+    IFrame = Frame;
     CurveScalesMins = AHdr->CurveScalesMins;
     Constants = AHdr->Constants - 16;
     FrameFrac = Frame - IFrame;
@@ -435,8 +435,8 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
     if (AHdr->NumNodes < NumJoints) {
         NumJoints = AHdr->NumNodes;
     }
-    DestCurveSetFlags = AnimBuf->CurveSetFlags + StartJoint;
     curvesetflagsEND = curvesetflags + StartJoint;
+    DestCurveSetFlags = AnimBuf->CurveSetFlags + StartJoint;
     if (StartJoint != 0) {
         Trans1 = NULL;
     }
@@ -465,7 +465,7 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
                 Results += 3;
             }
             TriXYZ++;
-        } while (TriXYZ < 3);
+        } while (3 > TriXYZ);
     }
     curvesetflagsEND += NumJoints;
     for (; curvesetflags < curvesetflagsEND; curvesetflags++) {
@@ -477,7 +477,7 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
                 if (TriXYZ != 2) {
                     Results[0] = Results[0] * InvBlend;
                     Results[1] = InvBlend * Results[1];
-                    Results[2] = Results[2] * InvBlend;
+                    Results[2] = InvBlend * Results[2];
                     if (Trans1 != NULL) {
                         Trans1->x = 0.0f;
                         Trans1->z = 0.0f;
@@ -519,7 +519,7 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
                 }
                 continue;
             }
-            Results += 3;
+            Results = Results + 3;
             KeyTypes += 3;
         }
     }

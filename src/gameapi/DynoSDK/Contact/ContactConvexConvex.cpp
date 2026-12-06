@@ -116,8 +116,8 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
     if (Fa->NumPoints > Fb->NumPoints) {
         GjkFeature *Temp = Fa;
         Fa = Fb;
-        Normal = -Normal;
         Fb = Temp;
+        Normal = -Normal;
     }
     if (Fa->NumPoints == 1) {
         VuVec v = ScaleFwd(Fa->Radius, Normal);
@@ -127,7 +127,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         Manifold = Cp;
         return;
     }
-    if (Fa->NumPoints != 2 || Fb->NumPoints != 2) {
+    if (Fa->NumPoints != 2 || 2 != Fb->NumPoints) {
         static VuVec Planes[20];
         for (int i = 0; i < Fb->NumPoints;) {
             i++;
@@ -144,8 +144,9 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         int NumContacts = ClipPolyToPlanes(Fb->NumPoints, Fa->NumPoints, Fa->Points, Planes, Contacts);
         float RadSum = Fb->Radius + Fa->Radius;
         for (int i = 0; i < NumContacts; i++) {
-            VuVec d = SubFwd(Contacts[i], Fb->Points[0]);
-            float fDot = (Normal.y * Fb->Normal.y + Fb->Normal.x * Normal.x) + Normal.z * Fb->Normal.z;
+            VuVec d;
+            d = SubFwd(Contacts[i], Fb->Points[0]);
+            float fDot = (Normal.y * Fb->Normal.y + Fb->Normal.x * Normal.x) + Fb->Normal.z * Normal.z;
             if (fDot != 0.0f) {
                 float dzy = d.z * Fb->Normal.z + d.y * Fb->Normal.y;
                 float depth = (dzy + d.x * Fb->Normal.x) / fDot + RadSum;

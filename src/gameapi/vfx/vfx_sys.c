@@ -1797,15 +1797,15 @@ void VFX_UpdateSystems(float dt) {
 /* Starts the keys of every playing VFX that fall inside this frame, then updates the playing keys. */
 // FUNCTION: BIONICLE 0x4d0b10
 void VFX_Process(float dt) {
+    int deb;
+    instNUGCUTSCENE *newcut;
     int i;
     int j;
     int ic;
-    int deb;
     NUMTX m;
     NUMTX m2;
     _VUMTX tm0;
     VFX_DESC *vfx;
-    instNUGCUTSCENE *newcut;
     VARIPTR icut_ptr;
     char *icut_name;
     NUGCUTSCENE *cutscene;
@@ -1825,7 +1825,7 @@ void VFX_Process(float dt) {
                             NuMtxCopy(&m2, &tm0.m);
                             switch (vfx->key[j].type) {
                             case VFX_PARTICLE:
-                                if (vfx->key[j].handle >= 0) {
+                                if (0 <= vfx->key[j].handle) {
                                     for (deb = 0; deb < 16; deb++) {
                                         if (vfx_data->ActiveVFX[i].debris[deb] == -1) {
                                             break;
@@ -1877,12 +1877,19 @@ void VFX_Process(float dt) {
                                     }
                                 }
                                 break;
+                            case VFX_CALLBACK:
+                                if (vfx->key[j].handle != 0) {
+                                    ((void (*)(NUMTX *))vfx->key[j].handle)(&m2);
+                                }
+                                break;
                             case VFX_CUTSCENE:
                                 if (vfx->key[j].handle != 0) {
-                                    for (ic = 0; ic < 16; ic++) {
+                                    ic = 0;
+                                    while (ic < 16) {
                                         if (vfx_data->ActiveVFX[i].icut[ic] == NULL) {
                                             break;
                                         }
+                                        ic++;
                                     }
                                     if (ic < 16) {
                                         icut_name = VFX_GetCutsceneName((NUGCUTSCENE *)vfx->key[j].handle);
@@ -1924,11 +1931,6 @@ void VFX_Process(float dt) {
                                         vfx_data->ActiveVFX[i].special[ic] = (NUHSPECIAL *)vfx->key[j].handle;
                                         vfx_data->ActiveVFX[i].special_key[ic] = j;
                                     }
-                                }
-                                break;
-                            case VFX_CALLBACK:
-                                if (vfx->key[j].handle != 0) {
-                                    ((void (*)(NUMTX *))vfx->key[j].handle)(&m2);
                                 }
                                 break;
                             }

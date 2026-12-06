@@ -338,7 +338,7 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                     NearMinStack.Push(t);
                     float dt = n->Back_Plane - p;
                     if (Nrm[n->Norm_Index] != 0.0f) {
-                        dt /= Nrm[n->Norm_Index];
+                        dt = dt / Nrm[n->Norm_Index];
                     }
                     if (dt >= 0.0f && dt < Result.Tofi) {
                         FarStack.Push(NodeIndex + 1);
@@ -347,7 +347,8 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                 } else if (p > n->Front_Plane) {
                     NearStack.Push(NodeIndex + 1);
                     NearMinStack.Push(t);
-                    float dt = n->Front_Plane - p;
+                    float dt;
+                    dt = n->Front_Plane - p;
                     if (Nrm[n->Norm_Index] != 0.0f) {
                         dt /= Nrm[n->Norm_Index];
                     }
@@ -363,10 +364,9 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                 }
             } else {
                 float d;
-                KdBucket *b;
-                b = &Buckets[n->Back_Index];
+                KdBucket *b = &Buckets[n->Back_Index];
                 d = RayCastAABB(b->Min, b->Max, R.Origin, R.Normal);
-                if (d >= 0.0f && d < Result.Tofi) {
+                if (0.0f <= d && d < Result.Tofi) {
                     for (unsigned int i = 0; i < b->NumTris(); i++) {
                         KdQuad *q = &Quads[b->TriIndex() + i];
                         if (q->TerrainExtra == 0 || (FilterMask & q->TerrainExtra) == 0) {
@@ -379,9 +379,9 @@ bool KdTerrain::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
                             QMax.z = CORNER(q, 10)->z;
                             d = RayCastAABB(QMin, QMax, R.Origin, R.Normal);
                             if (d >= 0.0f && d < Result.Tofi) {
-                                VuVec *V3 = &Verts[q->Indeces[3]];
                                 VuVec *V0 = &Verts[q->Indeces[0]];
                                 VuVec *V1 = &Verts[q->Indeces[1]];
+                                VuVec *V3 = &Verts[q->Indeces[3]];
                                 VuVec *V2 = &Verts[q->Indeces[2]];
                                 VuVec Normal;
                                 d = RayCastTri(*V2, *V1, *V0, R.Origin, R.Normal, Normal);

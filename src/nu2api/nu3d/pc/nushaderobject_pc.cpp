@@ -368,258 +368,262 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
 #define MTL_I(off) (*(int *)((char *)mtl + (off)))
 #define MTL_U(off) (*(unsigned int *)((char *)mtl + (off)))
 #define MTL_TEX(off) (((void **)mtl->anim_textures)[MTL_I(off) - 1])
+    float vec48[4];
+    float colour42[4];
     PC_SHADER_PARAMETER_ENTRY *entry;
     int idx;
     float v;
     float colour0[4];
-    float colour2[4];
     float colour41[4];
-    float colour42[4];
+    float colour2[4];
     float colour43[4];
     float colour44[4];
     float colour4a[4];
     float colour4b[4];
-    float vec45[4];
     float vec46[4];
     float vec47[4];
-    float vec48[4];
     float vec58[4];
     float vec60[4];
-    void *tex;
 
-    for (entry = obj->active; entry != NULL; entry = entry->next) {
-        idx = entry - obj->params;
-        if (idx >= 0x34 && idx <= 0x39) {
-            d3dSetSamplerState(entry->param.reg, 8, 0xbfc00000);
-        }
-        switch (idx) {
-        case 0:
-            entry->param.SetScalarArray(PCShaderUnpackColour(colour0, MTL_I(0x120)));
-            break;
-        case 2:
-            entry->param.SetScalarArray(PCShaderUnpackColour(colour2, MTL_I(0x124)));
-            break;
-        case 9:
-            v = -1.0f;
-            if (*((char *)mtl + 0xff) == 0) {
-                v = 1.0f;
+    entry = obj->active;
+    void *tex;
+    float vec45[4];
+    if (entry != NULL) {
+        do {
+            idx = entry - obj->params;
+            if (idx >= 0x34 && idx <= 0x39) {
+                d3dSetSamplerState(entry->param.reg, 8, 0xbfc00000);
             }
-            entry->param.SetVector(v);
-            break;
-        case 10:
-            entry->param.SetVector(MTL_F(0x138));
-            break;
-        case 21:
-            entry->param.SetVector(MTL_F(0x11c));
-            break;
-        case 20:
-            entry->param.SetVector(MTL_F(0x118));
-            break;
-        case 12:
-            entry->param.SetVector(MTL_F(0x134));
-            break;
-        case 13:
-            entry->param.SetVector(MTL_F(0x130));
-            break;
-        case 14:
-            entry->param.SetVector(MTL_F(0x148));
-            break;
-        case 15:
-            entry->param.SetVector(MTL_F(0x14c));
-            break;
-        case 16:
-            entry->param.SetVector(MTL_F(0x13c));
-            break;
-        case 17:
-            entry->param.SetVector(MTL_F(0x150));
-            break;
-        case 18:
-            entry->param.SetVector(MTL_F(0x140));
-            break;
-        case 19:
-            entry->param.SetVector(MTL_F(0x144));
-            break;
-        case 0x60:
-            vec60[0] = MTL_F(0x60);
-            vec60[1] = MTL_F(0x64);
-            vec60[2] = MTL_F(0x68);
-            vec60[3] = MTL_F(0x64) * MTL_F(0x68) * 0.2f;
-            entry->param.SetScalarArray(vec60);
-            break;
-        case 31:
-            BuildWaterTable(obj, mtl);
-            break;
-        case 0x34:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0xbc));
-            d3dSetSamplerState(entry->param.reg, 1, 1);
-            d3dSetSamplerState(entry->param.reg, 2, 1);
-            break;
-        case 0x35:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0xc0));
-            d3dSetSamplerState(entry->param.reg, 1, 1);
-            d3dSetSamplerState(entry->param.reg, 2, 1);
-            break;
-        case 0x36:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0xc4));
-            d3dSetSamplerState(entry->param.reg, 1, 1);
-            d3dSetSamplerState(entry->param.reg, 2, 1);
-            break;
-        case 0x37:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0xc8));
-            d3dSetSamplerState(entry->param.reg, 1, 1);
-            d3dSetSamplerState(entry->param.reg, 2, 1);
-            break;
-        case 0x38:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0x100));
-            d3dSetSamplerState(entry->param.reg, 1, 1);
-            d3dSetSamplerState(entry->param.reg, 2, 1);
-            break;
-        case 0x39:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0x104));
-            d3dSetSamplerState(entry->param.reg, 1, 1);
-            d3dSetSamplerState(entry->param.reg, 2, 1);
-            break;
-        case 0x3b:
-            d3dSetTexture(entry->param.reg + 0x10, (IDirect3DBaseTexture9 *)MTL_TEX(0x110));
-            d3dSetSamplerState(entry->param.reg + 0x10, 1, 1);
-            d3dSetSamplerState(entry->param.reg + 0x10, 2, 1);
-            break;
-        case 0x3f:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0x114));
-            d3dSetSamplerState(entry->param.reg, 1, 1);
-            d3dSetSamplerState(entry->param.reg, 2, 1);
-            break;
-        case 0x3c:
-            if (shader_model != 1) {
-                tex = nutex_cubemap;
-                if ((MTL_U(0xb8) & 0x50000) == 0) {
-                    tex = MTL_TEX(0x108);
-                }
-            } else {
-                tex = nutex_phongmap;
-                if ((MTL_U(0xb8) & 8) == 0 && (MTL_U(0xb8) & 0x50000) == 0) {
-                    tex = MTL_TEX(0x108);
-                }
-            }
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)tex);
-            d3dSetSamplerState(entry->param.reg, 1, 3);
-            d3dSetSamplerState(entry->param.reg, 2, 3);
-            d3dSetSamplerState(entry->param.reg, 3, 3);
-            break;
-        case 0x3e:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0x10c));
-            d3dSetSamplerState(entry->param.reg, 1, 3);
-            d3dSetSamplerState(entry->param.reg, 2, 3);
-            break;
-        case 0x41:
-            entry->param.SetScalarArray(PCShaderUnpackColour(colour41, MTL_I(0xcc)));
-            break;
-        case 0x42:
-            entry->param.SetScalarArray(PCShaderUnpackColour(colour42, MTL_I(0xd0)));
-            break;
-        case 0x43:
-            entry->param.SetScalarArray(PCShaderUnpackColour(colour43, MTL_I(0xd4)));
-            break;
-        case 0x44:
-            entry->param.SetScalarArray(PCShaderUnpackColour(colour44, MTL_I(0xd8)));
-            break;
-        case 0x45:
-            vec45[0] = MTL_F(0xec);
-            vec45[1] = vec45[0];
-            vec45[2] = vec45[0];
-            vec45[3] = MTL_F(0xdc);
-            entry->param.SetScalarArray(vec45);
-            break;
-        case 0x46:
-            vec46[0] = MTL_F(0xf0);
-            vec46[1] = vec46[0];
-            vec46[2] = vec46[0];
-            vec46[3] = MTL_F(0xe0);
-            entry->param.SetScalarArray(vec46);
-            break;
-        case 0x47:
-            vec47[0] = MTL_F(0xf4);
-            vec47[1] = vec47[0];
-            vec47[2] = vec47[0];
-            vec47[3] = MTL_F(0xe4);
-            entry->param.SetScalarArray(vec47);
-            break;
-        case 0x48:
-            vec48[0] = MTL_F(0xf8);
-            vec48[1] = vec48[0];
-            vec48[2] = vec48[0];
-            vec48[3] = MTL_F(0xe8);
-            entry->param.SetScalarArray(vec48);
-            break;
-        case 0x4a:
-            entry->param.SetScalarArray(PCShaderUnpackColour(colour4a, MTL_I(0x12c)));
-            break;
-        case 0x4b:
-            PCShaderUnpackColour(colour4b, MTL_I(0x128));
-            colour4b[3] = MTL_F(0x15c);
-            entry->param.SetScalarArray(colour4b);
-            break;
-        case 0x4c:
-            entry->param.SetVector(MTL_F(0x154));
-            break;
-        case 0x4d:
-            d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)pc_target_half_texture);
-            d3dSetSamplerState(entry->param.reg, 1, 3);
-            d3dSetSamplerState(entry->param.reg, 2, 3);
-            break;
-        case 0x50:
-            entry->param.SetScalarArray((float *)((char *)mtl + 0x198));
-            break;
-        case 0x51:
-            entry->param.SetScalarArray((float *)((char *)mtl + 0x1a0));
-            break;
-        case 0x52:
-            entry->param.SetScalarArray((float *)((char *)mtl + 0x1a8));
-            break;
-        case 0x53:
-            entry->param.SetScalarArray((float *)((char *)mtl + 0x1b0));
-            break;
-        case 0x58:
-            vec58[0] = 0.05f;
-            vec58[1] = mtl->power * 0.32f;
-            vec58[2] = 0.2f;
-            vec58[3] = 0.8f;
-            entry->param.SetScalarArray(vec58);
-            break;
-        case 0x61:
-            entry->param.SetVector(pc_shader_param_61);
-            break;
-        }
-        if (obj->unknown_638 != 4) {
             switch (idx) {
-            case 1:
-            case 3:
-            case 4:
-            case 5:
-            case 6:
-            case 7:
-            case 8:
-            case 0x16:
-            case 0x49:
-            case 0x54:
-            case 0x55:
-            case 0x5b:
-            case 0x5c:
-                if (entry->param.vs == 1) {
-                    d3dSetVertexShaderConstantF(entry->param.reg, pc_shader_semantics[idx].value, 1);
-                } else {
-                    d3dSetPixelShaderConstantF(entry->param.reg, pc_shader_semantics[idx].value, 1);
-                }
+            case 0:
+                entry->param.SetScalarArray(PCShaderUnpackColour(colour0, MTL_I(0x120)));
                 break;
-            case 0x17:
-            case 0x18:
-            case 0x1a:
-            case 0x59:
-            case 0x5d:
-                entry->param.SetMatrix(pc_shader_semantics[idx].value);
+            case 2:
+                entry->param.SetScalarArray(PCShaderUnpackColour(colour2, MTL_I(0x124)));
+                break;
+            case 9:
+                v = -1.0f;
+                if (*((char *)mtl + 0xff) == 0) {
+                    v = 1.0f;
+                }
+                entry->param.SetVector(v);
+                break;
+            case 10:
+                entry->param.SetVector(MTL_F(0x138));
+                break;
+            case 21:
+                entry->param.SetVector(MTL_F(0x11c));
+                break;
+            case 20:
+                entry->param.SetVector(MTL_F(0x118));
+                break;
+            case 12:
+                entry->param.SetVector(MTL_F(0x134));
+                break;
+            case 13:
+                entry->param.SetVector(MTL_F(0x130));
+                break;
+            case 14:
+                entry->param.SetVector(MTL_F(0x148));
+                break;
+            case 15:
+                entry->param.SetVector(MTL_F(0x14c));
+                break;
+            case 16:
+                entry->param.SetVector(MTL_F(0x13c));
+                break;
+            case 17:
+                entry->param.SetVector(MTL_F(0x150));
+                break;
+            case 18:
+                entry->param.SetVector(MTL_F(0x140));
+                break;
+            case 19:
+                entry->param.SetVector(MTL_F(0x144));
+                break;
+            case 0x60:
+                vec60[0] = MTL_F(0x60);
+                vec60[1] = MTL_F(0x64);
+                vec60[2] = MTL_F(0x68);
+                vec60[3] = MTL_F(0x64) * MTL_F(0x68) * 0.2f;
+                entry->param.SetScalarArray(vec60);
+                break;
+            case 31:
+                BuildWaterTable(obj, mtl);
+                break;
+            case 0x34:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0xbc));
+                d3dSetSamplerState(entry->param.reg, 1, 1);
+                d3dSetSamplerState(entry->param.reg, 2, 1);
+                break;
+            case 0x35:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0xc0));
+                d3dSetSamplerState(entry->param.reg, 1, 1);
+                d3dSetSamplerState(entry->param.reg, 2, 1);
+                break;
+            case 0x36:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0xc4));
+                d3dSetSamplerState(entry->param.reg, 1, 1);
+                d3dSetSamplerState(entry->param.reg, 2, 1);
+                break;
+            case 0x37:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0xc8));
+                d3dSetSamplerState(entry->param.reg, 1, 1);
+                d3dSetSamplerState(entry->param.reg, 2, 1);
+                break;
+            case 0x38:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0x100));
+                d3dSetSamplerState(entry->param.reg, 1, 1);
+                d3dSetSamplerState(entry->param.reg, 2, 1);
+                break;
+            case 0x39:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0x104));
+                d3dSetSamplerState(entry->param.reg, 1, 1);
+                d3dSetSamplerState(entry->param.reg, 2, 1);
+                break;
+            case 0x3b:
+                d3dSetTexture(entry->param.reg + 0x10, (IDirect3DBaseTexture9 *)MTL_TEX(0x110));
+                d3dSetSamplerState(entry->param.reg + 0x10, 1, 1);
+                d3dSetSamplerState(entry->param.reg + 0x10, 2, 1);
+                break;
+            case 0x3f:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0x114));
+                d3dSetSamplerState(entry->param.reg, 1, 1);
+                d3dSetSamplerState(entry->param.reg, 2, 1);
+                break;
+            case 0x3c:
+                if (1 != shader_model) {
+                    tex = nutex_cubemap;
+                    if ((MTL_U(0xb8) & 0x50000) == 0) {
+                        tex = MTL_TEX(0x108);
+                    }
+                } else {
+                    tex = nutex_phongmap;
+                    if ((MTL_U(0xb8) & 8) == 0 && (MTL_U(0xb8) & 0x50000) == 0) {
+                        tex = MTL_TEX(0x108);
+                    }
+                }
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)tex);
+                d3dSetSamplerState(entry->param.reg, 1, 3);
+                d3dSetSamplerState(entry->param.reg, 2, 3);
+                d3dSetSamplerState(entry->param.reg, 3, 3);
+                break;
+            case 0x3e:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)MTL_TEX(0x10c));
+                d3dSetSamplerState(entry->param.reg, 1, 3);
+                d3dSetSamplerState(entry->param.reg, 2, 3);
+                break;
+            case 0x41:
+                entry->param.SetScalarArray(PCShaderUnpackColour(colour41, MTL_I(0xcc)));
+                break;
+            case 0x43:
+                entry->param.SetScalarArray(PCShaderUnpackColour(colour43, MTL_I(0xd4)));
+                break;
+            case 0x44:
+                entry->param.SetScalarArray(PCShaderUnpackColour(colour44, MTL_I(0xd8)));
+                break;
+            case 0x42:
+                entry->param.SetScalarArray(PCShaderUnpackColour(colour42, MTL_I(0xd0)));
+                break;
+            case 0x47:
+                vec47[0] = MTL_F(0xf4);
+                vec47[1] = vec47[0];
+                vec47[2] = vec47[0];
+                vec47[3] = MTL_F(0xe4);
+                entry->param.SetScalarArray(vec47);
+                break;
+            case 0x45:
+                vec45[0] = MTL_F(0xec);
+                vec45[1] = vec45[0];
+                vec45[2] = vec45[0];
+                vec45[3] = MTL_F(0xdc);
+                entry->param.SetScalarArray(vec45);
+                break;
+            case 0x46:
+                vec46[0] = MTL_F(0xf0);
+                vec46[1] = vec46[0];
+                vec46[2] = vec46[0];
+                vec46[3] = MTL_F(0xe0);
+                entry->param.SetScalarArray(vec46);
+                break;
+            case 0x4a:
+                entry->param.SetScalarArray(PCShaderUnpackColour(colour4a, MTL_I(0x12c)));
+                break;
+            case 0x48:
+                vec48[0] = MTL_F(0xf8);
+                vec48[2] = vec48[0];
+                vec48[1] = vec48[0];
+                vec48[3] = MTL_F(0xe8);
+                entry->param.SetScalarArray(vec48);
+                break;
+            case 0x4b:
+                PCShaderUnpackColour(colour4b, MTL_I(0x128));
+                colour4b[3] = MTL_F(0x15c);
+                entry->param.SetScalarArray(colour4b);
+                break;
+            case 0x4c:
+                entry->param.SetVector(MTL_F(0x154));
+                break;
+            case 0x4d:
+                d3dSetTexture(entry->param.reg, (IDirect3DBaseTexture9 *)pc_target_half_texture);
+                d3dSetSamplerState(entry->param.reg, 1, 3);
+                d3dSetSamplerState(entry->param.reg, 2, 3);
+                break;
+            case 0x50:
+                entry->param.SetScalarArray((float *)((char *)mtl + 0x198));
+                break;
+            case 0x51:
+                entry->param.SetScalarArray((float *)((char *)mtl + 0x1a0));
+                break;
+            case 0x52:
+                entry->param.SetScalarArray((float *)((char *)mtl + 0x1a8));
+                break;
+            case 0x53:
+                entry->param.SetScalarArray((float *)((char *)mtl + 0x1b0));
+                break;
+            case 0x58:
+                vec58[0] = 0.05f;
+                vec58[1] = 0.32f * mtl->power;
+                vec58[2] = 0.2f;
+                vec58[3] = 0.8f;
+                entry->param.SetScalarArray(vec58);
+                break;
+            case 0x61:
+                entry->param.SetVector(pc_shader_param_61);
                 break;
             }
-        }
+            if (obj->unknown_638 != 4) {
+                switch (idx) {
+                case 1:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 7:
+                case 8:
+                case 0x16:
+                case 0x49:
+                case 0x54:
+                case 0x55:
+                case 0x5b:
+                case 0x5c:
+                    if (1 == entry->param.vs) {
+                        d3dSetVertexShaderConstantF(entry->param.reg, pc_shader_semantics[idx].value, 1);
+                    } else {
+                        d3dSetPixelShaderConstantF(entry->param.reg, pc_shader_semantics[idx].value, 1);
+                    }
+                    break;
+                case 0x17:
+                case 0x18:
+                case 0x1a:
+                case 0x59:
+                case 0x5d:
+                    entry->param.SetMatrix(pc_shader_semantics[idx].value);
+                    break;
+                }
+            }
+            entry = entry->next;
+        } while (entry != NULL);
     }
 #undef MTL_F
 #undef MTL_I
