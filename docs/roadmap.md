@@ -663,8 +663,13 @@ portable platform layer for Linux.
   original: the background loader's pointee, the loading stage, the critical-section counter. Probable, to be
   listed as assumed: `InitLevelObj`, `fnCharAttribBegin`, `TargetManager::RegisterTarget`. One reviewed drop
   allowed: `GetManifoldTerrainBox` 92.42% to 91.67%, still counted (any new VuMtx member flips two loads).
-  Follow-up running (r3-honesty): remove the stand-ins in four uncounted functions, a dupcheck guard,
-  tools/assumed.csv in progress.py.
+  Follow-up done (r3-honesty): the stand-ins in four uncounted functions removed (their honest scores:
+  `ProcessTarget` 87.3%, `DebrisDraw` 81.8%, `MemWatchStop` 50.0%; allowed drops, none counted); tools/dupcheck.py
+  fails on any `volatile` outside tools/volatile-allow.txt (each global with its evidence; `--selftest`);
+  tools/progress.py lists the three assumed functions from tools/assumed.csv on their own line (an `exclude`
+  kind takes a function out of the count). Leads the stand-ins hid: ProcessTarget's original spills
+  NextTargetId and re-reads CurrentTargetId after the UseTargetId store; DebrisDraw stores `which` back to its
+  parameter slot when it is 4; MemWatchStop loads the counter before MemoryWatchCurrent.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
