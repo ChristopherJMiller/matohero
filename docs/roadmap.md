@@ -591,6 +591,10 @@ portable platform layer for Linux.
   `Action_SetLocator` exact, `DayNightStuff::CheckSplines` 75% to 79%; no behaviour difference. Both CheckSplines
   are blocked on a frame layout declaration order does not move. Untried: ProcessCreatureLOS, ShootableDamage,
   WeaponJointFunc, NuRndrSetSpecularLight, edrtlDrawLight, and 21 more of the 38 untouched 66-80% functions.
+- Mid set 2 (notes.mid2.md, twenty 66-80% functions): none exact; `DrawBezierSpline` 79% to 87%,
+  `ProcessCreatureLOS` 69% to 73%; no behaviour difference. Leads for a later pass: PCShaderSetMaterialParameters
+  (the LOD bias float local plus the colour-unpack register), GetShieldMtx (a hidden struct temp before the shared
+  tail), fnParseBegin (jump table arm order).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
