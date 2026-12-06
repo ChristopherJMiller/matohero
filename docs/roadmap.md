@@ -548,6 +548,11 @@ portable platform layer for Linux.
   `ToyResidentManager::InitialiseOnce` 68.8% to 97.7% (the PS2's `Slot` loop), `AddLocatorGroup` 69.7% to 70.7%; one
   behaviour bug (Initialize, Needs from Chris). MSVC picks a commutative product's operand order itself (MtxMul3:
   swapped sources compile byte-identical).
+- Small set 3 (notes.small3.md, twenty 59-67% functions): `FindNearestBreak` 65.2% to 83.2%,
+  `FindWindowIncChildren` 59.5% to 68.3%; none counts, no behaviour difference. The three small sets gave 3 counted
+  functions of 60 (1, 2, 0): the small 59-80% pool is now mostly register, slot and zero-register residue. A
+  one-slot frame difference recurs (DrawSphere_Now, NuRndrSphereEx, GenerateTargetMtx, GUI_DrawMaskCan,
+  NuLgtLaserDraw) and moved for no source variant or permuter search tried.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
