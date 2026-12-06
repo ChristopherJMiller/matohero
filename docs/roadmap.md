@@ -584,6 +584,9 @@ portable platform layer for Linux.
   `NuErrorBox`/`NuWarningBox` new); no behaviour difference. Levers: an int local chosen by a flat else-if chain
   and added once; a flat chain over a pointer pair for the original's block order. Untouched: CheckFeetInWater,
   EdDrawSphere, UpdatePermCreature, NuVecMtxTransformArrayPC, VuVecSplinePoint.
+- Low set 3 (notes.low3.md, nineteen 32-66% functions): `AddFiniteShotDebrisEffect2` exact, `FogPalCalc` 52% to
+  84%, `NuMtxMulR` 63% to 69%; no behaviour difference. The low band's yield is falling (1 exact of 19, after 6 and
+  5); what is left there is register and frame residue.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
