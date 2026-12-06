@@ -3417,7 +3417,7 @@ void DebrisDraw(int pause, int which) {
     NUMTX mtx;
     int j;
     NUVEC tv;
-    volatile int drawflag;
+    int drawflag;
     int varkeyflag;
     debinftype *dt;
     debkeydatatype *dk;
@@ -3426,13 +3426,8 @@ void DebrisDraw(int pause, int which) {
     int renderedDebrisThisPass;
     float ltime;
     float dist;
-    volatile int pass;
 
-    pass = which;
     renderedDebrisThisPass = varkeyflag = 0;
-    if (which == 4) {
-        which = pass;
-    }
     // STRING: BIONICLE 0x5dae30
     _NuTimeBarSlotBegin(0, 12, "deb");
     DebMat[7]->tid = debris_rt;

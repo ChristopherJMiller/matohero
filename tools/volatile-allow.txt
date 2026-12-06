@@ -1,0 +1,11 @@
+# The only `volatile` allowed in src/ (checked by tools/dupcheck.py): one line per global, `name  reason`.
+# The qualifier is allowed on that symbol's definition and extern declarations, and (for a pointer whose
+# pointee is volatile) on the casts that assign it. No locals, no casts, no members: a qualifier outside
+# this list is a stand-in that makes a score without proof (build/scratch/volaudit.md, docs/matching.md).
+bg_active  original: pointee fields re-read with nothing between (0x56b259/0x56b25f, 0x56b26b/0x56b272); the pointer itself is not (0x56b409). bgThreadMain, NuFrameEndBgLoadPS
+DAT_006518d8  original: loading stage shared with the loader thread, never held in a register (0x485ded/0x485e02/0x485e1a), wait loop at 0x451db0
+numcriticalsections  original: re-read straight after its own store (0x56cec9-0x56ced4)
+DAT_00652528  probable (assumed, tools/assumed.csv): four references, all stores in InitLevelObj, two consecutive stores kept
+NumPirakaEarth  probable (assumed, tools/assumed.csv): load/inc/store with the register dead, the only use (0x4039b5)
+DAT_0069aacc  probable (assumed, tools/assumed.csv): same pattern at 0x4a5e6c; PS2 jojojo breakpoint anchor
+DAT_0064dc4c  probable: same pattern at 0x430730, the only use; function not counted

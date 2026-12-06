@@ -637,7 +637,7 @@ void GameSystem::MemWatchStart(char *Name) {
 
 // FUNCTION: BIONICLE 0x44cc40
 void GameSystem::MemWatchStop() {
-    *(volatile int *)&DAT_0064e074 = *(volatile int *)&DAT_0064e074 - 1;
+    DAT_0064e074 = DAT_0064e074 - 1;
     if (MemoryWatchCurrent != NULL) {
         do {
             if (MemoryWatchCurrent->MemUsed == -1) {

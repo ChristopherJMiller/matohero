@@ -16,6 +16,9 @@ comparison. Errors:
     has no string literal: reccmp drops it, and with it the function it sits in;
   * a STRING marker whose literal isn't the text at its address in the original exe, e.g.
     a marker that went to the first of two literals on its line.
+  * a `volatile` in src/ outside comments that is not a global declaration listed in
+    tools/volatile-allow.txt (no volatile locals, members or casts: they are stand-ins that
+    reproduce the original's code without proof; see volatile_problems);
   * a FUNCTION or STUB marker whose signature is wrapped onto more lines, or that isn't
     directly above the function (e.g. above a struct the stub declares first): reccmp reads
     only the next line and drops the function without an alert.
@@ -121,6 +124,50 @@ def wrapped_signatures(rel, lines):
     return out
 
 
+ALLOW_FILE = ROOT / "tools" / "volatile-allow.txt"
+
+
+def volatile_allowed(path=ALLOW_FILE):
+    """The symbols tools/volatile-allow.txt lets be volatile (`name  reason` per line)."""
+    names = set()
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            names.add(line.split()[0])
+    return names
+
+
+def strip_comments(text):
+    """text with comments and the insides of string and char literals blanked, newlines kept."""
+    def blank(m):
+        t = m.group(0)
+        if t[0] in "\"'":
+            return t[0] + re.sub(r"[^\n]", " ", t[1:-1]) + t[-1]
+        return re.sub(r"[^\n]", " ", t)
+    return re.sub(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', blank, text, flags=re.S)
+
+
+def volatile_problems(files, allowed):
+    """[(severity, key, message, [])] for each line of files [(rel, text)] with a `volatile`
+    that isn't the declaration of an allowed global, or the cast that assigns an allowed
+    pointer to a volatile pointee."""
+    out = []
+    for rel, text in files:
+        if "volatile" not in text:
+            continue
+        for n, line in enumerate(strip_comments(text).splitlines(), 1):
+            if not re.search(r"\bvolatile\b", line):
+                continue
+            ok = any(re.search(rf"\bvolatile\b[^;=(){{}}]*\b{re.escape(name)}\b\s*(?:[;=\[]|$)", line)
+                     or re.search(rf"\b{re.escape(name)}\s*=\s*\(\s*volatile\b", line)
+                     for name in allowed)
+            if not ok:
+                code = text.splitlines()[n - 1].strip()
+                out.append(("error", ("volatile", rel, code),
+                            f"{rel}:{n}: volatile outside tools/volatile-allow.txt: {code}", []))
+    return out
+
+
 def original_image():
     """The original exe (tools/offsetmatch.py's reader), or None when it isn't there."""
     try:
@@ -201,17 +248,41 @@ def report(found, out=sys.stdout):
             print(f"    (git rm {' '.join(stubs)})", file=out)
 
 
+def selftest():
+    allowed = {"bg_active", "DAT_006518d8"}
+    good = ["// volatile in a comment", "/* volatile\n int x; */", 'char *s = "volatile";',
+            "volatile int DAT_006518d8;", "extern volatile int DAT_006518d8;",
+            "static volatile BGPROCINFO *bg_active;", "bg_active = (volatile BGPROCINFO *)Next(l);",
+            "for (bg_active = (volatile BGPROCINFO *)Next(l); bg_active != NULL;"]
+    bad = ["    volatile int Done;", "x = *(volatile int *)&g;", "volatile int other;",
+           "volatile int y = bg_active->n;", "int a = (volatile int)DAT_006518d8;",
+           "void f(volatile int DAT_006518d8, int b) {", "volatile float *z = &DAT_006518d8;"]
+    fails = [t for t in good if volatile_problems([("t.c", t)], allowed)]
+    fails += [t for t in bad if not volatile_problems([("t.c", t)], allowed)]
+    for t in fails:
+        print(f"selftest: wrong verdict for {t!r}")
+    print("selftest:", "FAILED" if fails else "ok")
+    return 1 if fails else 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="ignore problems this commit has too")
+    ap.add_argument("--selftest", action="store_true", help="test the volatile check and exit")
     ap.add_argument("--rev", help="check this commit instead of the working tree")
     args = ap.parse_args()
+    if args.selftest:
+        return selftest()
 
     alerts = []
-    found = problems(annotations(rev_files(args.rev) if args.rev else tree_files(), alerts), alerts)
+    files = list(rev_files(args.rev) if args.rev else tree_files())
+    allowed = volatile_allowed()
+    found = problems(annotations(files, alerts), alerts) + volatile_problems(files, allowed)
     if args.base:
         base_alerts = []
-        old = {key for _, key, _, _ in problems(annotations(rev_files(args.base), base_alerts), base_alerts)}
+        base_files = list(rev_files(args.base))
+        old = {key for _, key, _, _ in problems(annotations(base_files, base_alerts), base_alerts)
+               + volatile_problems(base_files, allowed)}
         found = [p for p in found if p[1] not in old]
     report(found)
     errors = sum(1 for p in found if p[0] == "error")

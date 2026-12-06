@@ -4346,7 +4346,7 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
     int LockTargetId;
     int TargetId;
 
-    NextTargetId = *(volatile int *)&CurrentTargetId;
+    NextTargetId = CurrentTargetId;
     ForceReleased = 0;
     Range = 1.0f;
     if (LastTargetId != 0 && !TI(LastTargetId)->Targetable) {

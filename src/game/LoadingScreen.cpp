@@ -3097,7 +3097,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     int Outro;
     int RequestedAutoSave;
     GUIWindow *StatWindow[21];
-    volatile int Done;
+    int Done;
     int Exit;
     float OutroTimer;
     LoadingBgFn *Fn;

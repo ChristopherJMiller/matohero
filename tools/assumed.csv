@@ -1,0 +1,4 @@
+address,kind,reason
+0x486240,assumed,InitLevelObj: counted with DAT_00652528 declared volatile; the audit judges it probably volatile in the original (consecutive stores kept), unproven
+0x403950,assumed,fnCharAttribBegin: counted with NumPirakaEarth declared volatile; the audit judges it probably volatile in the original (load/inc/store, register dead), unproven
+0x4a5e60,assumed,TargetManager::RegisterTarget: counted with DAT_0069aacc declared volatile; the audit judges it probably volatile in the original (PS2 jojojo anchor), unproven

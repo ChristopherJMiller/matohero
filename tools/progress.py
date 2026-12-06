@@ -25,6 +25,7 @@ FUNCS = ROOT / "ghidra" / "export" / "functions.csv"
 OBJECTS = ROOT / "orig" / "ps2proto" / "pc_objects.csv"
 REPORT = ROOT / "build" / "report.json"
 OUT = ROOT / "docs" / "progress.md"
+ASSUMED = ROOT / "tools" / "assumed.csv"
 LIBRARY_START = 0x5B4A34  # MSVC CRT and EH funclets (docs/binary-notes.md)
 
 
@@ -35,6 +36,18 @@ def module_of(obj):
     parts = obj.split("/")
     project = parts[0].split(".")[0]
     return "/".join([project] + parts[1:-1][:1]) if len(parts) > 2 else project
+
+
+def read_assumed():
+    """tools/assumed.csv (address,kind,reason) -> ({address: reason} excluded, {address: reason} assumed).
+    exclude: not counted, whatever reccmp says (a known stand-in). assumed: counted, but listed on its
+    own line: it rests on a declaration the audit judges probable but could not prove."""
+    exclude, assumed = {}, {}
+    if ASSUMED.exists():
+        for row in csv.DictReader(open(ASSUMED)):
+            target = {"exclude": exclude, "assumed": assumed}[row["kind"].strip()]
+            target[int(row["address"], 16)] = row["reason"]
+    return exclude, assumed
 
 
 def main():
@@ -167,7 +180,12 @@ def main():
                     proven_layout.add(a)
                 elif ok and not same:
                     equivalent.add(a)
+    excluded, assumed = read_assumed()
+    for a in excluded:
+        if status.get(a) in ("exact", "effective"):
+            status[a] = "partial"
     done = {a for a, s in status.items() if s in ("exact", "effective")}
+    assumed_done = sorted(a for a in assumed if a in done)
     if args.list:
         with open(args.list, "w") as f:
             for a in sorted(done):
@@ -195,6 +213,10 @@ def main():
               f"({sum(funcs[a] for a in proven_same)} bytes; {len(proven_layout)} of them up to block "
               f"layout and branch sense); proven equivalent with different "
               f"instruction forms, not counted: {len(equivalent)} ({eq_bytes} bytes)")
+    if assumed_done or excluded:
+        print(f"{len(assumed_done)} counted on an assumed declaration "
+              f"({', '.join(f'{a:#x}' for a in assumed_done)}; tools/assumed.csv)"
+              + (f"; {len(excluded)} excluded from the count" if excluded else ""))
     if args.no_write:
         return
 
@@ -225,8 +247,12 @@ def main():
         f"| of those, the same code up to block layout and branch sense (`dfequiv.same_code_layout`) | {len(proven_layout)} |",
         f"| partial (in progress) | {counts['partial']} |",
         f"| of which proven equivalent with different instruction forms (`tools/dfequiv.py`; not counted) | {len(equivalent)} |",
+        f"| of the matched, counted on an assumed declaration (`tools/assumed.csv`) | {len(assumed_done)} |",
         f"| stubs | {counts['stub']} |",
         f"| total, game + engine | {len(funcs)} |",
+        "",
+        "Counted on an assumed declaration: " + ("; ".join(f"`{a:#x}` {assumed[a]}" for a in assumed_done) or "none")
+        + ". Excluded by hand (`kind=exclude`): " + (", ".join(f"`{a:#x}`" for a in sorted(excluded)) or "none") + ".",
         "",
         "Excludes the statically linked MSVC CRT and EH funclets (from `0x5b4a34`).",
         "",
