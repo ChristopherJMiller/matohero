@@ -622,6 +622,9 @@ portable platform layer for Linux.
 - High set 4 (notes.high4.md, twenty-two 85-96% functions): `FPSPlayer::ProcessAutoLook` 88% to 94% (block-scoped
   locals share the original's slots); nothing counted. Behaviour lead: `do_Pad_flymode_camera`'s `mdv.y` products
   group differently from the original's (editor fly camera; rounding only).
+- Big set 8 (notes.big8.md, five untouched 1.5-3.8 KB functions): `ShaderCompilerDictionary::EmitAttribute` 86% to
+  reccmp effective, `GetManifoldBoxEllipse` 83% to 98.5% with a behaviour fix (the original links the new contact
+  in even when the pool allocation returns NULL), `Action_MoveToLocator` 84% to 93%.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
