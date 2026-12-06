@@ -1741,7 +1741,7 @@ void Creature::UpdateGlass() {
                 if (GlassMtl[i] == NULL) {
                     GlassMtl[i] = theCreatureManager->GetGlassMtl();
                     if (GlassMtl[i] != NULL) {
-                        GlassMtl[i]->sort_pri = (i != 0) - 1 & 10;
+                        GlassMtl[i]->sort_pri = i == 0 ? 10 : 0;
                         GlassMtl[i]->diffuse.r = cdata->GlassColR;
                         GlassMtl[i]->diffuse.g = cdata->GlassColG;
                         GlassMtl[i]->diffuse.b = cdata->GlassColB;

@@ -125,13 +125,13 @@ extern "C" void NuRndrFlushPrims(void) {
                 NuMtlSetRenderStates(&batch->mtl);
                 d3dSetRenderState(0xe, 0);
                 if (shader_model == 0) {
-                    if ((batch->mtl.tid & 0x8000) != 0) {
+                    if (batch->mtl.tid & (short)0x8000) {
                         d3dSetTexture(0, (IDirect3DBaseTexture9 *)batch->mtl.anim_textures[batch->mtl.tid & 0x7fff]);
                     } else {
                         d3dSetTexture(0, (IDirect3DBaseTexture9 *)NuTexGetD3DTexture(batch->mtl.tid));
                     }
                 } else {
-                    if ((batch->mtl.tid & 0x8000) != 0) {
+                    if (batch->mtl.tid & (short)0x8000) {
                         fx->SetTexture("textureDiffuse", batch->mtl.anim_textures[batch->mtl.tid & 0x7fff]);
                     } else {
                         // STRING: BIONICLE 0x5dfde4

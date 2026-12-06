@@ -1669,7 +1669,7 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
         Body = 1;
     }
     ci = BodyCharInst[Body];
-    if (ci->cur_state.state == -1 || (*(unsigned char *)((char *)ci->cur_state.entry + 0x90) & 0x80) == 0) {
+    if (ci->cur_state.state == -1 || !ci->cur_state.entry->track_root) {
         a = nuvec_zero;
         RootAnimTime[0] = 3.4028235e+38f;
     } else {
@@ -1700,7 +1700,7 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
         RootAnimTime[0] = BodyCharInst[Body]->cur_state.time;
     }
     ci = BodyCharInst[Body];
-    if (ci->next_state.state == -1 || (*(signed char *)((char *)ci->next_state.entry + 0x90)) >= 0) {
+    if (ci->next_state.state == -1 || !ci->next_state.entry->track_root) {
         b = nuvec_zero;
         RootAnimTime[1] = 3.4028235e+38f;
     } else {

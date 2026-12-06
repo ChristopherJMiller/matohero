@@ -160,7 +160,6 @@ void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR en
     char *data;
     int i;
     int j;
-    NUMTL *mtl;
 
     hdr = pptr->s32;
     tex = (NUGHGTEXPC *)((char *)hdr + hdr[2]);
@@ -211,26 +210,24 @@ void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR en
         hgobj->d3d_textures = NULL;
     }
     for (j = 0; j < hgobj->nummtl; j++) {
-        mtl = hgobj->mtls[j];
-        if (mtl->tid == 0) {
-            mtl->tid = 0;
+        if (hgobj->mtls[j]->tid == 0) {
+            hgobj->mtls[j]->tid = 0;
             hgobj->mtls[j]->unknown_24 = 0;
             hgobj->mtls[j]->unknown_25 = 0;
         } else {
-            mtl = hgobj->mtls[j];
-            mtl->tid = (mtl->tid - 1) | 0x8000;
+            hgobj->mtls[j]->tid = (hgobj->mtls[j]->tid - 1) | 0x8000;
         }
     }
     for (j = 0; j < hgobj->nummtl; j++) {
         hgobj->mtls[j]->anim_textures = hgobj->d3d_textures;
     }
     for (j = 0; j < hgobj->nummtl; j++) {
-        mtl = hgobj->mtls[j];
-        if (mtl->next == NULL) {
-            mtl->next = NULL;
-        } else if (mtl->fxid != 0x98 && mtl->fxid != 0x95 && mtl->fxid != 0x87 && mtl->fxid != 0x86 && mtl->fxid != 0x9b && mtl->fxid != 0x89 && mtl->fxid != 0x99 && mtl->fxid != 0x9a && mtl->fxid != 0x9c) {
-            mtl = hgobj->mtls[j];
-            mtl->fxid = mtl->next->fxid;
+        if (hgobj->mtls[j]->next != NULL) {
+            if (hgobj->mtls[j]->fxid != 0x98 && hgobj->mtls[j]->fxid != 0x95 && hgobj->mtls[j]->fxid != 0x87 && hgobj->mtls[j]->fxid != 0x86 && hgobj->mtls[j]->fxid != 0x9b && hgobj->mtls[j]->fxid != 0x89 && hgobj->mtls[j]->fxid != 0x99 && hgobj->mtls[j]->fxid != 0x9a && hgobj->mtls[j]->fxid != 0x9c) {
+                hgobj->mtls[j]->fxid = hgobj->mtls[j]->next->fxid;
+            }
+        } else {
+            hgobj->mtls[j]->next = NULL;
         }
     }
 }

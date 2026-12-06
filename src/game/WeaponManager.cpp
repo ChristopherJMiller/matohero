@@ -806,8 +806,6 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
     VuVec Temp;
     int Depth;
     float s;
-    float fMag;
-    float fDot;
 
     Depth = BulletMaxBounces;
     if (Bullet->Def->Gravity != 0.0f) {
@@ -820,7 +818,7 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
             NewSeekHalfLife(&Temp.x, 0.0f, CALCPOW_0_2f);
             NewSeekHalfLife(&Temp.z, 0.0f, CALCPOW_0_2f);
         }
-        fMag = VuVecLength(&Temp);
+        float fMag = VuVecLength(&Temp);
         Bullet->Speed = fMag;
         if (fMag != 0.0f) {
             s = 1.0f / fMag;
@@ -857,10 +855,10 @@ Geom *WeaponManager::BulletComplexMove(BULLET *Bullet, float &ToFi, RayResult &R
                 } else {
                     VuVecScaleAccum(&NewPos, &Result.HitNormal, 0.01f);
                 }
-                fDot = Dir->Dot(Result.HitNormal);
+                float fDot = Dir->Dot(Result.HitNormal);
                 if (fDot < 0.0f) {
                     VuVecScaleAccum(Dir, &Result.HitNormal, BulletBounceBoost - fDot);
-                    fMag = VuVecLength(Dir);
+                    float fMag = VuVecLength(Dir);
                     if (fMag != 0.0f) {
                         s = 1.0f / fMag;
                         Dir->x = s * Dir->x;
