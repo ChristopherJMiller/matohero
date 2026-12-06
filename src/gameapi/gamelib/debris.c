@@ -3584,6 +3584,23 @@ void DebrisRenderToTarget(void) {
     }
 }
 
+/* An effect's momentum, and the momentum added to each of its particles. */
+__inline void DebrisEmitterMomentum(int key, float x, float y, float z) {
+    if (key != -1) {
+        debkeydata[key].emitmx = x;
+        debkeydata[key].emitmy = y;
+        debkeydata[key].emitmz = z;
+    }
+}
+
+__inline void DebrisParticleMomentum(int key, float x, float y, float z) {
+    if (key != -1) {
+        debkeydata[key].toffmx = x;
+        debkeydata[key].toffmy = y;
+        debkeydata[key].toffmz = z;
+    }
+}
+
 /* Starts a finite effect (one that plays `repeats` times) at a position, with the
  * sounds its type has, and sets its momentum. */
 // FUNCTION: BIONICLE 0x4eb9e0
@@ -3595,7 +3612,6 @@ void AddFiniteShotDebrisEffect2(int *key, int type, NUVEC *pos, NUVEC *emitmom, 
     int i;
     float *dist;
 
-    soundvol = 0.0f;
     if (render_debris_enabled != 0) {
         AddDebrisEffect(key, type, pos->x, pos->y, pos->z);
         if (*key != -1) {
@@ -3613,6 +3629,7 @@ void AddFiniteShotDebrisEffect2(int *key, int type, NUVEC *pos, NUVEC *emitmom, 
             debkeydata[*key].active = 1;
             debkeydata[*key].camdist = CameraEmitterDistance(pos);
             if (debkeydata[*key].sounds != 0) {
+                soundvol = 0.0f;
                 if (debtab[type]->soundcutoff == 0.0f) {
                     if (debtab[type]->drawcutoff == 0.0f) {
                         cutoff = debtab[type]->cutoff;
@@ -3641,18 +3658,10 @@ void AddFiniteShotDebrisEffect2(int *key, int type, NUVEC *pos, NUVEC *emitmom, 
                 }
             }
             if (emitmom != NULL) {
-                if (*key != -1) {
-                    debkeydata[*key].emitmx = emitmom->x;
-                    debkeydata[*key].emitmy = emitmom->y;
-                    debkeydata[*key].emitmz = emitmom->z;
-                }
+                DebrisEmitterMomentum(*key, emitmom->x, emitmom->y, emitmom->z);
             }
             if (ptlmom != NULL) {
-                if (*key != -1) {
-                    debkeydata[*key].toffmx = ptlmom->x;
-                    debkeydata[*key].toffmy = ptlmom->y;
-                    debkeydata[*key].toffmz = ptlmom->z;
-                }
+                DebrisParticleMomentum(*key, ptlmom->x, ptlmom->y, ptlmom->z);
             }
         }
     }

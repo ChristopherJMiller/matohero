@@ -589,19 +589,16 @@ void FogPalCalc() {
     int lp;
     int rf, gf, bf, af;
     int rn, gn, bn, an;
-    unsigned short hf, hn;
 
     if (0 != FogPalTo) {
-        hf = (unsigned short)(FogPalFrom >> 16);
-        bf = hf & 0xff;
-        af = hf >> 8;
-        gf = (FogPalFrom >> 8) & 0xff;
-        gn = (FogPalTo >> 8) & 0xff;
-        hn = (unsigned short)(FogPalTo >> 16);
-        bn = hn & 0xff;
         rf = FogPalFrom & 0xff;
-        an = hn >> 8;
+        gf = (FogPalFrom >> 8) & 0xff;
+        bf = (unsigned char)(FogPalFrom >> 16);
+        af = (unsigned char)(FogPalFrom >> 24);
         rn = FogPalTo & 0xff;
+        gn = (FogPalTo >> 8) & 0xff;
+        bn = (unsigned char)(FogPalTo >> 16);
+        an = (unsigned char)(FogPalTo >> 24);
         lp = 0;
         if (lp < 256) {
             do {
