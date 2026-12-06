@@ -518,8 +518,33 @@ portable platform layer for Linux.
   Smoke PASS (630 s, coverage 2779): `Configure` 82 calls, `HasVertexSkinAlt` 44, `HasNoVariantAndFlag` 24.
 - Set E (notes.near6.md): no gains; all seven stall on scheduling, slot or tool-limit residue, no behaviour
   difference. Set F (r3-near7: nine 90-95% functions of 900 B or more) is running.
-- Running: the permuter batch (r3-perm, resumed after a session restart with the first 137 results skipped),
-  near-miss set F (r3-near7).
+- Set F (r3-near7, nine 90-95% functions of 900 B or more): `FPSPlayer::ProcessContextMovement` 90.2% to 95.8%
+  (the PS2's `FabsDot = NuFabs(Dot)` for an int pun, `ForcedVelocity` for three casts; the worker's 98.2%
+  effective form needed a `VuVec *Move` pointer the PS2 does not have, so it was dropped),
+  `NuDisplayListRndrSpecial` 90.6% to 94.9%, `NuLgtLaserDraw` 91.3% to 91.8%, `GenericDamage` 91.4% to 91.7%; fgroup
+  SAME on all four. The refusals that looked like behaviour (a masked store, 140 blocks against 139) were slot
+  and tail-merge differences. Small set 1 (notes.small1.md, twenty 71-80% functions under 800 B):
+  `ShaderManagerHLSLPc::CreateShader` exact, the rest unmoved. Smoke PASS (627 s, coverage 2780); 6120
+  functions, 65.22% of bytes.
+- **The variant search changed behaviour in three functions (found 2026-12-05).** Small set 1 found that
+  `ReadSplineSet` advances its union pointer before storing each point (every spline point one slot late, y
+  taken from the next point, one point written past the buffer): permuter batch db8a4a38 (2026-11-29) had
+  moved the advances above the stores. tools/permmoves.py's swap check compared only the stored lvalue's
+  text. A scan of the whole history for dependent statement pairs a commit flipped
+  (build/scratch/r3/reorder/scan.py, triage.py) found two more, both from the permuter:
+  `Creature::NewDefaultMove` copies `r` into `Target2` before setting `r.x`/`r.z` (this morning's apply,
+  b8f5d911; my fgroup review of it checked sums, not order) and `eduicbRenderCheck` copies `pts[2]` to
+  `pts[4]` before computing it (33f0970c). All three are checked against the original's code. An
+  independent audit (Fable, build/scratch/r3/reorder/audit-permmoves.md) found ten more definite holes in
+  other moves; all are fixed or the move is off (9c408256, 107 tests). The re-check of applied variants
+  against them found nothing else: the stricter scan's 5 new pairs are independent, no flipped product has a
+  `++`/`--` neighbour and the vector `operator*` overloads give the same values, no edit sits under a
+  brace-less parent, the 3 cached reads have the local's type, the 32 ternary functions have arms of one
+  type, fgroup over the 64 functions with sum moves shows only the two known artefacts, and a clean build's
+  C4700 warnings are the three hand-written originals plus `pts`. The fixes lower all three scores (no
+  honest variant recovers them: build/scratch/r3/reorder/fixperm.log), so they wait under Needs from Chris.
+- Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
+  the old moves are kept as permute-results.unsafe-moves.txt and are not applied).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
@@ -5154,6 +5179,14 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - Hooked but not reached in the smoke test's first level.
 
 ## Needs from Chris
+- **Three behaviour bugs our variant search introduced, fixes ready but blocked by the merge gate
+  (2026-12-05).** `ReadSplineSet` (level load: spline points shifted by one, one point written past its
+  buffer), `Creature::NewDefaultMove` (the movement target's x and z read from uninitialised stack) and
+  `eduicbRenderCheck` (editor check mark drawn from a stale point). Each fix restores the original's statement
+  order (verified against the original's code) and lowers the score: 76.2% to 72.7%, 69.7% to 69.1%, 80.7% to
+  78.6%. The fix is commit 4942897c on branch worker/r3-reorderfix (diff:
+  build/scratch/r3/reorder/behaviour-fixes.diff). Recommended: allow it, since the higher scores were never
+  honest; the same question as the entry below.
 - Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
   build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 

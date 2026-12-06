@@ -4177,6 +4177,29 @@ exact; `tools/permute.py` automates some of them.
       constant, an import slot) are tool limits: read the reccmp diff. An unrolled loop's per-copy
       sum grouping is MSVC's choice and cannot be set from one source expression (rtlGetFogSet).
       reccmp can score a closer-looking diff lower (the Rahkshi taunts): trust the number.
+  - **A score gain can change behaviour (2026-12-05).** The variant search raised three functions
+    by moving a store past a statement that touches the same storage: `ReadSplineSet` advanced its
+    union pointer (`dptr.u8 += size`) before the stores through `dptr.f32[...]` (every spline point
+    shifted, one written past the buffer), `Creature::NewDefaultMove` copied `r` into `Target2`
+    before setting `r.x`/`r.z`, `eduicbRenderCheck` copied `pts[2]` before computing it. reccmp
+    scored all three higher than the original's order. The swap check compared only the stored
+    lvalue's text; an independent audit then found ten more definite holes (side effects, aliasing
+    through pointers and non-local names, type changes in cached reads, float re-association,
+    brace-less parents). tools/permmoves.py is fixed (107 tests in tools/permmoves_test.py;
+    cache-read, inline-local and bracket-sum are off) and results from before 9c408256 are not
+    applied. build/scratch/r3/reorder/scan.py lists statement pairs a commit flipped although they
+    depend on each other; MSVC's C4700 (a clean build) caught the `pts` case too. A hand rewrite
+    that reorders stores gets the same check: does either statement read or write what the other
+    stores (a union member, a struct copied whole, an element read by index)?
+  - **Set E/F and small set 1 (2026-12-05).** The PS2's local for an int pun of a float
+    (`FabsDot = NuFabs(Dot)` for `*(int *)&Dot & 0x7fffffff`; ProcessContextMovement 90.2% to
+    95.8%); a pointer local that only moves a `lea` is a stand-in (the same function at 98.2%
+    with one). When one arm of three computes an argument inline and the others name a local, the
+    evaluation order differs (NuDisplayListRndrSpecial +4.3). A byte-register op in the original
+    (`not bl; and ebx,1`) wants the narrowing cast on the expression (`(unsigned char)~c & 1`:
+    ShaderManagerHLSLPc::CreateShader exact). A per-arm string pushed into a shared call tail is
+    one call per arm, not a `char *state` local (GenericDamage). A dfequiv refusal on a data base
+    named differently in the two builds can hide that the only real difference is scheduling.
 - **Last signal pass (hand-g33, 2026-12-03):**
   - An element address the original keeps in a callee-saved register across the first of two
     similar calls was computed before that call. Write the second call's pointer as a local
