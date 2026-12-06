@@ -675,6 +675,9 @@ portable platform layer for Linux.
   checked (r3-permapply): 16 merged (+0.4 to +12.9 points; `DynoScene::AddAgent` 77.4% to 90.3%,
   `RigidMass::ApplyContactImpulse` 89.6% to 93.4%); `AddAgent` counts (reccmp effective; 6150), smoke PASS; `WeaponManager::FireBullet` rejected (its
   gain regrouped a float sum away from the original's grouping).
+- Proven-forms sets E and F running (r3-pformse, r3-pformsf): the 31 uncounted functions tools/dfequiv.py proves
+  equivalent whose instruction forms differ (build/scratch/r3/proven-forms-files.txt); each one turned to
+  dfequiv same_code counts. The last such study (11 functions, 2026-12-01) made 2 exact.
 - Big sets C and D (r3-bigc, r3-bigd; 17 big functions with few notes, build/scratch/r3/bigleft.txt): four small
   gains, none counting: `ClipQuadToBoxFace` 26.1% to 32.4%, `charbaseInit` 44.9% to 46.4% (the token loop
   bottom-tested), `PCShaderSetMaterialParameters` 70.1% to 70.9%, `GetManifoldBoxBox` 50.3% to 50.8%. Low yield
