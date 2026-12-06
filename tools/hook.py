@@ -428,8 +428,9 @@ def annotations():
 # with the DLL's own cookie) stay local.
 EXE_CRT = {"fopen", "fclose", "fread", "fwrite", "fseek", "ftell", "malloc", "free"}
 # The C++ allocation operators, by decorated name -> their line in src/library.h: the same heap
-# rule (a std::string built by hooked basic_string code and freed by an exe function's inlined
-# destructor took the boot down, 2026-12-06).
+# rule as malloc/free (a block from one CRT's heap must go back to the same heap). Added
+# 2026-12-06 while chasing a boot failure that turned out to be the trace buffer overflow in
+# hookmain.c; no failure of its own was observed.
 EXE_CXX = {"??2@YAPAXI@Z": "operator new(unsigned int)", "??3@YAXPAX@Z": "operator delete(void *)",
            "??_V@YAXPAX@Z": "operator delete[]"}
 

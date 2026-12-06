@@ -47,7 +47,10 @@ static void log_line(const char *text) {
  * so the counts are rewritten periodically instead of at exit. */
 static DWORD WINAPI trace_thread(LPVOID unused) {
     char path[MAX_PATH];
-    char line[160];
+    char line[600]; /* "%10u %08x " + at most 512 name characters + "\r\n": decorated template
+                     * names (std::basic_string<...>::assign(...)) run past 150 characters, and
+                     * the 160-byte buffer they overflowed took the game down five seconds into
+                     * the boot, at the first write (2026-12-06) */
     char *slash;
     unsigned int i;
     HANDLE f;
@@ -63,7 +66,7 @@ static DWORD WINAPI trace_thread(LPVOID unused) {
             continue;
         }
         for (i = 0; i < bh_trace_n; i++) {
-            wsprintfA(line, "%10u %08x %s\r\n", bh_counts[i], bh_hooks[i].orig, bh_names[i]);
+            wsprintfA(line, "%10u %08x %.512s\r\n", bh_counts[i], bh_hooks[i].orig, bh_names[i]);
             WriteFile(f, line, lstrlenA(line), &written, NULL);
         }
         CloseHandle(f);
