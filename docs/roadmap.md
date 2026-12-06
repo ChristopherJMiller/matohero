@@ -562,7 +562,7 @@ portable platform layer for Linux.
   2777; NuLgtLaserDraw 14949 calls).
 - Big set 7 (notes.big7.md, thirteen 1.5-4.7 KB functions at 79-90%): no gain, no behaviour difference; the
   residue is register pairing, slot sharing across scopes, loop-head padding and constant registers. By hand after:
-  `RegisterShootableSingle` 86.95% to 87.11% (its three counters are file statics). Structural passes on the
+  `RegisterShootableSingle` 86.95% to 87.11% (its three counters are file statics; smoke PASS 633 s, 4 calls). Structural passes on the
   untouched big 79-90% functions now yield little; the remaining big uncounted bytes are mostly in functions
   with several earlier passes.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
