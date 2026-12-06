@@ -3089,6 +3089,54 @@ exact; `tools/permute.py` automates some of them.
     stage where the original tests `f & 0x10`; `b->Min.y <= Max.y` and `Max.y >= b->Min.y` take
     different NaN arms under MSVC (`GetTrisInAABB`). Check each jcc against the register it
     tests and each float compare's operand order.
+- **Round 3, later sets (2026-12-06): register roles, call tails and frames.** From the register-role
+  research, big sets 8-9, the access, increment-order, PS2-locals and untouched sets
+  (build/scratch/r3/notes.{regrole,big8,big9,access,incord,ps2loc,unta,untb}.md).
+  - **One call per arm.** `if (c) f(p->x, A); else f(p->x, B);` lets MSVC cross-jump the two calls
+    into one tail and hoist the shared argument loads above the pushes; a ternary argument or a
+    local set in an if/else loads them after (the four `*_TauntOpponent` exact). The same holds for
+    `X = f(c ? A : B)` written as two stores (`xCreatureRemap` exact) and for an `if (a || (b && c))
+    f();` written as `if (a) f(); else if (b && c) f();` (`GUI_GetKeyName` exact: separate vtable
+    registers). Where the per-arm calls have other shapes it lost 5-12 points (`RenderSkydome`,
+    `MapRoomStuff::Process`, `Help::Process`).
+  - **Pointer locals.** A PS2 pointer local that caches a field (`AIPATHCNX *cnx = pathinfo->cnx`,
+    `icut = Data->RebuildCutscene`) fixes index-load order, register roles and slot order where the
+    original reloads a stack slot and ours re-reads the field (`SetLocatorInFov` exact,
+    `RenderShootable` 84% to 99.65%). It must be used everywhere the original reuses it: a half-used
+    local moved `MoveToLocator`'s zero register (66%, then 93% when used everywhere). A pointer to a
+    member struct set just before its first use as a call argument (`VuVec *N = &R.Normal`) gave
+    `BoxGeom::RayCast` +20. A scan by PS2 local type alone is mostly noise (0 of 32: other names,
+    other overloads' and inlined helpers' locals), and reusing an in-scope pointer for another value
+    can cost 35 points (`TargetManager::Render`).
+  - **Accessors.** An inline accessor's `this` dies at the load, so MSVC reuses the register (`mov
+    eax, [eax+0xc]`); a plain `p->field` keeps p live and takes a new register (`WriteStream` exact
+    with `MemoryBuffer::GetRemaining`). Elsewhere the PS2's accessors were byte-identical (17
+    functions), so this needs the accessor's result in the pointer's own register.
+  - **Statement order.** Increment order at a loop's end can decide register rank (`j++` before the
+    pointer advance: `RenderShootable` +10), but a corpus sweep of 501 independent end-of-block
+    pairs raised only ten functions by 0.01-2.6 points. The order independent fields of a local are
+    filled can be the whole difference (`DrawLaser`: the eyes' w first, 85% to 99%).
+  - **Frames.** A frame 0x10 or more too big can be by-value temporaries with no slot to share: put
+    the named vectors in an inner block (`BoxGeom::RayCast` 0x64 to 0x44); `VuVec D = f(..)` at the
+    declaration avoids a second copy, and a frame 16 bytes short means a missing by-value local. A
+    frame 4 bytes short with equal slot profiles can be an array one element larger (`wtext[10]`).
+    `tools/slots.py ADDR -v`: locals the original shares between sibling blocks are declared in those
+    blocks. Swapped slot addresses with equal profiles did not follow declaration order or names
+    (`FPSPlayer::Jump`).
+  - **Copies.** `VuVec O = a - b` (by-value `operator-`) gives the original's `fstp; mov; mov` copy,
+    per-component stores do not. A struct copy then a one-field store (`*(VuVec *)&m[3][0] = v;
+    m[3][3] = 1.0f;`) keeps the first w store, which per-field stores let MSVC drop.
+  - **Tails and switches.** `continue` against `break` in a switch that ends a loop body decides which
+    arm keeps the shared tail (`EmitAttribute` +9.6). MSVC merges two else-if arms with identical
+    bodies; an original with unmerged arms (`ProcessFaceOn3D`) needs a real source difference.
+  - **Behaviour found on the way.** An inlined pool `new` may run the linking stores on the NULL arm
+    (`xor eax, eax; mov [eax], reg`: `GetManifoldBoxEllipse`, the original's behaviour). `!(o <= e)`
+    and `o > e` differ for NaN (`BoxGeom::RayCast`). A parameter slot reused for a local is a hint to
+    check what is stored there (`LevelEditor::Load` passed the wrong buffer pointer). A missing
+    8-byte inline (`EdFileOutputStream::Close`) was a missing store.
+  - **Tooling.** `tools/msvctest.py` compiles without /EHsc and prints no code; a failed compile leaves
+    the old exe, so read the build log before a score. Never pipe reccmp or a build into grep or head:
+    a Wine child can keep the pipe open and hang the pipeline (40 minutes once).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
