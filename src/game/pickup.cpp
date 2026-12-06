@@ -989,13 +989,14 @@ void LegoPickupScreen::Process() {
         *Pos = Temp;
     }
     if (MagXY < PickDist && Rel.z * Rel.z + Rel.y * Rel.y + Rel.x * Rel.x < PickDist * PickDist) {
-        if (CounterType != 5 || Mtx.m[2][2] * ThePickupManager->MaskScreenMtx.m[2][2] + Mtx.m[2][1] * ThePickupManager->MaskScreenMtx.m[2][1] + Mtx.m[2][0] * ThePickupManager->MaskScreenMtx.m[2][0] >= LOCALPICKUPFACING) {
+        if (CounterType == 5 && Mtx.m[2][2] * ThePickupManager->MaskScreenMtx.m[2][2] + Mtx.m[2][1] * ThePickupManager->MaskScreenMtx.m[2][1] + Mtx.m[2][0] * ThePickupManager->MaskScreenMtx.m[2][0] < LOCALPICKUPFACING) {
+            Locked = 1;
+            VelSeekScale = 0.0f;
+        } else {
             DAT_00652cbc->PickupCounter(CounterType, Indx);
             Active = 0;
             return;
         }
-        Locked = 1;
-        VelSeekScale = 0.0f;
     }
     if (CounterType == 5) {
         if (VelSeekScale == 0.0f) {
@@ -2256,16 +2257,16 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             VuMtxMul(&p->Mtx, &PickupAngDeltaMtx[p->UniqueIndx][p->BounceIndx], &p->Mtx);
         }
         if (p->AutoPickupTime != 0.0f && ProcessTimer(p->AutoPickupTime) != 0) {
-            if (p->Type == 0x6a) {
+            if (p->Type != 0x6a) {
+                PickBlock(p);
+            } else {
                 // STRING: BIONICLE 0x5d515c
                 char *fenrahk = "FenrahkComing";
                 SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), fenrahk, NULL) + 1.0f, NULL);
                 DestroyDynLegoBlock(p);
-            } else {
-                PickBlock(p);
             }
         } else if (!(p->Time > 0.0f)) {
-            DestroyDynLegoBlock(p);
+            goto destroy;
         } else {
             if (p->Type >= 100 && theRadar != NULL) {
                 theRadar->AddBlip(p);
@@ -2275,11 +2276,12 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             }
             if (p->CanBePicked != 0 && CanPickup != 0 && p->CanPickupTime <= 0.0f &&
                 VuVecDistSqr((VuVec *)&p->Mtx.m[3][0], PlayerPos) < PICKUPDISTSQR) {
-                if (p->Type == 0x6a) {
-                    SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
-                    DestroyDynLegoBlock(p);
-                } else {
+                if (p->Type != 0x6a) {
                     PickBlock(p);
+                } else {
+                    SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
+                destroy:
+                    DestroyDynLegoBlock(p);
                 }
             }
         }

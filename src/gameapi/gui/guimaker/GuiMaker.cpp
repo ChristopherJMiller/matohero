@@ -4501,9 +4501,12 @@ void GUIImage::Load(int set, VARIPTR *Pntr, VARIPTR *End) {
             ((NUMTL *)mtl)->attrib.aref = 0;
             ((NUMTL *)mtl)->attrib.cull = 2;
             ((NUMTL *)mtl)->attrib.lighting = 2;
+            ((NUMTL *)mtl)->tid = tid;
+            NuMtlUpdate((NUMTL *)mtl);
+        } else {
+            ((NUMTL *)mtl)->tid = tid;
+            NuMtlUpdate((NUMTL *)mtl);
         }
-        ((NUMTL *)mtl)->tid = tid;
-        NuMtlUpdate((NUMTL *)mtl);
     }
 }
 
