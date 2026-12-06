@@ -765,7 +765,8 @@ lever.
    `charvfxFixup`/`charsfxFixup`: an `and esp, -8` alignment pad; `fnCharAttribWeapon*`: a
    stack-held `ValB`). A frame fix can lower the score when the copies differ
    (`ProcessNodeLOS`: `VuVec v; v = dv;` fixed the frame, cost 2 points).
-6. **Variant search:** `tools/permute.py` now scores a variant exactly as reccmp does
+6. **Variant search:** (2026-12-05: its moves are now checked for meaning, 9c408256 and
+   tools/permmoves_test.py; do not apply results from before that commit.) `tools/permute.py` now scores a variant exactly as reccmp does
    (tools/permscore.py hand-links the variant's function at our exe's addresses and runs
    reccmp's own parser, fixups and matcher: 12 of 12 calibration functions agree to 4 decimals),
    handles class members, and has more moves (tools/permmoves.py) and a batch mode:
