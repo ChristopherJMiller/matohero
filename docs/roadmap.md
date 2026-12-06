@@ -651,6 +651,11 @@ portable platform layer for Linux.
   constructor zeroes Allocated/Remaining, as the original's stores show); six not moved.
 - Or-split sweep (build/scratch/r3/orsplit/): per-arm calls for `if (A || B) f();` at 18 sites, nothing raised
   (14 lower, 11 identical). Not a generic lever: only where the original shows two call sites.
+- Long passes (notes.lh-ptarget.md, notes.lh-skin.md): `FPSPlayer::ProcessTarget` stays 98.84% (a self-compare
+  no source form reproduces); `PCRndrDrawItemSkin` 96.0% to 96.1%. **Volatile audit started (r3-volaudit,
+  Fable):** six counted functions depend on a `volatile` (two float locals, two inertia-tensor pointers, the
+  background loader's thread-shared pointer), and ProcessTarget keeps a volatile read; classify each as original
+  or stand-in, find honest forms, and decide how the count records the rest.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
