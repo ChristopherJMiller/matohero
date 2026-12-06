@@ -427,16 +427,22 @@ def annotations():
 # mallocs before the exe's heap exists). Pure helpers (_ftol2, __security_check_cookie
 # with the DLL's own cookie) stay local.
 EXE_CRT = {"fopen", "fclose", "fread", "fwrite", "fseek", "ftell", "malloc", "free"}
+# The C++ allocation operators, by decorated name -> their line in src/library.h: the same heap
+# rule (a std::string built by hooked basic_string code and freed by an exe function's inlined
+# destructor took the boot down, 2026-12-06).
+EXE_CXX = {"??2@YAPAXI@Z": "operator new(unsigned int)", "??3@YAXPAX@Z": "operator delete(void *)",
+           "??_V@YAXPAX@Z": "operator delete[]"}
 
 
-def library_functions():
-    """C name -> original address, from the LIBRARY markers in src/library.h."""
+def library_functions(text=False):
+    """C name -> original address, from the LIBRARY markers in src/library.h (text=True: the
+    whole name line, such as 'operator new(unsigned int)', -> address)."""
     out = {}
     lines = (ROOT / "src" / "library.h").read_text().splitlines()
     for i, line in enumerate(lines):
         m = re.match(r"// LIBRARY: BIONICLE (0x[0-9a-fA-F]+)", line)
         if m and i + 1 < len(lines):
-            n = re.match(r"//\s*(\w+)", lines[i + 1])
+            n = re.match(r"//\s*(.*\S)" if text else r"//\s*(\w+)", lines[i + 1])
             if n:
                 out[n.group(1)] = int(m.group(1), 16)
     return out
@@ -646,6 +652,7 @@ def main():
         sys.exit(f"{len(missing)} annotated globals can't be bound to the exe; the DLL would use its own copies")
     hooks, objs, unbound = [], [], 0
     lib = library_functions()
+    lib_text = library_functions(text=True)
     (OUT / "obj").mkdir(parents=True, exist_ok=True)
     for k, objname in enumerate(include):
         path = obj_paths[objname]
@@ -661,6 +668,12 @@ def main():
             if "_" + cname in referenced and cname in lib:
                 changes["_" + cname] = ("unbind", "_bh_crt_" + cname)
                 orig_of["_bh_crt_" + cname] = lib[cname]
+        for k_, (sym, text) in enumerate(sorted(EXE_CXX.items())):
+            if sym in referenced:
+                if text not in lib_text:
+                    sys.exit(f"src/library.h has no LIBRARY marker for {text}")
+                changes[sym] = ("unbind", f"_bh_crt_cxx{k_}")
+                orig_of[f"_bh_crt_cxx{k_}"] = lib_text[text]
         # The map can name a function by its weak alias (??_E for ??_G, both at one
         # address); hook and unbind the symbol the alias stands for.
         weak = coffpatch.weak_externals(path.read_bytes())
