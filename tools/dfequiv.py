@@ -416,6 +416,27 @@ fs: operands (SEH):
     cell of an aligned frame) or whose fault condition another movaps of the block already carries
     (`[ecx]` beside `[ecx+0x10]`).
 
+Narrow loads (2026-12-06)
+-----------------------------
+A byte or word read of memory is the low part of the dword read of the same address
+(x86 is little-endian), so `mov eax, [m] ; test al, 4` and `test byte ptr [m], 4` compute the same
+flags. In the expression canonicaliser (Exec.rd_reg, bitop) and nowhere else:
+  * lo8(ld(4, a, v)) is ld(1, a, v) and lo16(ld(4, a, v)) is ld(2, a, v): the SAME address and the
+    SAME version node, so no store (that may alias the 4 bytes) lies between the two reads in the
+    block, and the byte is the byte the dword holds. A register holds an `ld` node only inside the
+    block that loaded it (a block entry is a symbol), so the version always names one memory state.
+    and(ld(4, a, v), 0xFF / 0xFFFF) is zx(1 / 2, ld(1 / 2, a, v)), what `movzx r, byte / word ptr [a]`
+    reads. Only the low part: the byte at a + 1 (`ah`) stays hi8(..) and is not paired with ld(1, a + 1).
+  * The version of the narrow node is the WIDE load's (a superset of the stores that alias the byte),
+    so a narrow load made elsewhere, whose own version drops a store that aliases only the other
+    three bytes, no longer pairs: conservative.
+  * Not accepted: a different address, a different version (a store between), a byte against a word,
+    a byte against the whole dword, a low byte against `ah`.
+  * ASSUMED, like every fault before it: a wider read of an address a correct program reads
+    narrower does not fault (the compiler widened a field read inside an object); faults are not
+    modelled (see the SSE loads above).
+  * --selftest-new: NORM_CASES, synthetic pairs inserted on both sides of exact functions.
+
 Known gaps (UNPROVEN, not wrong): SSE outside the list above (doubles, integer lanes, movd/movq);
 xmm registers renamed; a C++ catch (try blocks) and any EH funclet that differs in code; jump tables in
 the forms listed above as not recognised; aligned frames that
@@ -569,6 +590,12 @@ def bitop(op, a, b):
                 return y
             if op in ("or", "xor") and cval(y) == 0:
                 return x
+    for x, y in ((a, b), (b, a)):
+        if op == "and" and is_const(y) and INFO[x][0] == "ld" and INFO[x][1][0] == 4 and cval(y) in (0xFF, 0xFFFF):
+            # the zero-extended low byte / word of a 4-byte load: what `movzx r, byte/word ptr [a]`
+            # reads ("Narrow loads")
+            w = 1 if cval(y) == 0xFF else 2
+            return mk("zx", (w,), (mk("ld", (w,), INFO[x][2]),))
     return mk(op, (4,), (a, b))
 
 
@@ -1978,10 +2005,14 @@ class Exec:
         if w == 2:
             if op == "m16":
                 return kids[1]
+            if op == "ld" and params[0] == 4:
+                return mk("ld", (2,), kids)  # the low word of a 4-byte load (see "Narrow loads")
             return mk("lo16", (), (v,))
         if sh == 0:
             if op == "m8l":
                 return kids[1]
+            if op == "ld" and params[0] == 4:
+                return mk("ld", (1,), kids)  # the low byte of a 4-byte load (see "Narrow loads")
             return mk("lo8", (), (v,))
         if op == "m8h":
             return kids[1]
@@ -4841,6 +4872,36 @@ SSE_CASES = [
 ]
 
 
+# 2026-12-06: the three normalisations (narrow loads, flag conditions, read-only literals). Synthetic
+# code inserted at the entry of exact functions on both sides, through ecx (an entry symbol):
+# (name, expected, original's bytes, ours). Controls must be PROVEN, mutants UNPROVEN.
+MOV_EAX_M = b"\x8B\x41\x10"  # mov eax, [ecx+0x10]
+JZ1 = b"\x74\x01\x90"  # jz +1 ; nop (a branch whose two arms are empty)
+NORM_CASES = [
+    # --- rule 1: narrow loads against the low part of a wider load of the same address and version
+    ("narrow: test byte [m] against test al after the dword load", True,
+     [MOV_EAX_M, b"\xF6\x41\x10\x04", JZ1], [MOV_EAX_M, b"\xA8\x04", JZ1]),
+    ("narrow: test word [m] against test ax after the dword load", True,
+     [MOV_EAX_M, b"\x66\xF7\x41\x10\x04\x00", JZ1], [MOV_EAX_M, b"\x66\xA9\x04\x00", JZ1]),
+    ("narrow: a store to another cell between the loads (no alias)", True,
+     [MOV_EAX_M, b"\x89\x51\x20", b"\xF6\x41\x10\x04", JZ1], [MOV_EAX_M, b"\x89\x51\x20", b"\xA8\x04", JZ1]),
+    ("narrow: movzx byte [m] against movzx dl, al", True,
+     [MOV_EAX_M, b"\x0F\xB6\x51\x10", b"\x89\x51\x30"], [MOV_EAX_M, b"\x0F\xB6\xD0", b"\x89\x51\x30"]),
+    ("narrow: byte of ANOTHER address against the low byte of the dword load", False,
+     [MOV_EAX_M, b"\xF6\x41\x14\x04", JZ1], [MOV_EAX_M, b"\xA8\x04", JZ1]),
+    ("narrow: the same cell but a store in between (another version)", False,
+     [MOV_EAX_M, b"\x89\x51\x10", b"\xF6\x41\x10\x04", JZ1], [MOV_EAX_M, b"\x89\x51\x10", b"\xA8\x04", JZ1]),
+    ("narrow: a byte against the low WORD", False,
+     [MOV_EAX_M, b"\xF6\x41\x10\x04", JZ1], [MOV_EAX_M, b"\x66\xA9\x04\x00", JZ1]),
+    ("narrow: the byte at +1 against the low byte (ah)", False,
+     [MOV_EAX_M, b"\xF6\x41\x11\x04", JZ1], [MOV_EAX_M, b"\xF6\xC4\x04", JZ1]),
+    ("narrow: movzx byte [m] against the whole dword", False,
+     [MOV_EAX_M, b"\x0F\xB6\x51\x10", b"\x89\x51\x30"], [MOV_EAX_M, b"\x89\xC2", b"\x89\x51\x30"]),
+    ("narrow: a different test mask", False,
+     [MOV_EAX_M, b"\xF6\x41\x10\x04", JZ1], [MOV_EAX_M, b"\xA8\x08", JZ1]),
+]
+
+
 def selftest_new(ctx, count, seed):
     """Mutants for the constructs added on 2026-12-04, on `count` exact, proven functions each.
     SSE: no exact function of the build uses movaps/movups as a plain copy (each is followed
@@ -4867,6 +4928,19 @@ def selftest_new(ctx, count, seed):
             if ok != expect:
                 odd.append(("sse", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
     print(f"{done} exact functions with an inserted 16-byte copy")
+    ndone = 0
+    for addr in exact:
+        if ndone >= count:
+            break
+        if not check_index(ctx, addr)[0] or not splice_index(ctx, keep, addr):
+            continue
+        ndone += 1
+        for name, expect, co, cs_ in NORM_CASES:
+            ok = splice_check(ctx, keep, addr, [(0, x) for x in co], [(0, x) for x in cs_])
+            stats[("norm", name, "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok != expect:
+                odd.append(("norm", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+    print(f"{ndone} exact functions with an inserted normalisation case")
     jdone = selftest_jtab(ctx, count, rng, exact, stats, odd)
     print(f"{jdone} exact functions with a jump table mutated")
     adone, saved = selftest_args(ctx, count, exact, stats, odd, keep)
