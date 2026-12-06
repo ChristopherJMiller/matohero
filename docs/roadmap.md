@@ -634,6 +634,10 @@ portable platform layer for Linux.
 - Big set 9 (notes.big9.md, seven untouched 1 KB functions): `LevelManager::RenderShootable` 84% to 99.65% (a PS2
   local caching a field; increment order); six not moved (leads: ProcessFaceOn3D's unmerged arms,
   LaunchDynLegoBlock's inlined NewDynLegoBlock).
+- Access set (notes.access.md): `xCreatureRemap` exact (one call per arm). PS2 Profile/RigidMass inline accessors
+  were byte-identical in 17 functions; parked (signatures and bodies inferred: the PS2 dump lists inline members
+  without parameters; diff in build/scratch/r3/access-accessors-full.diff). Decide later whether naming-only
+  accessors with inferred signatures are wanted.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
