@@ -437,6 +437,35 @@ flags. In the expression canonicaliser (Exec.rd_reg, bitop) and nowhere else:
     modelled (see the SSE loads above).
   * --selftest-new: NORM_CASES, synthetic pairs inserted on both sides of exact functions.
 
+Flag conditions (2026-12-06)
+--------------------------------
+A conditional branch is compared as the PREDICATE it decides, not as the instruction pair (canon_cond,
+used by Prover.branch on both sides, operand swap of a cmp as before). Flag nodes are never rewritten:
+flags that cross a block boundary are still compared as nodes. Rewrites, each an equivalence of
+predicates over all values of x (w = the width of the compare; K, x as nodes):
+  * test x, x == cmp x, 0, for EVERY condition. test sets CF = OF = 0 and ZF, SF, PF from x & x = x;
+    cmp x, 0 computes x - 0: ZF, SF, PF of x, no borrow (CF = 0), no overflow (OF = 0). AF differs, and
+    no jcc/setcc reads AF. (test a, b with a != b is not touched.)
+  * With CF = OF = 0 (cmp x, 0): jl (SF != OF) is js, jge is jns, jbe (CF or ZF) is je, ja is jne.
+    (jb is never taken, jae always: not rewritten, they pair only with themselves.)
+  * x <= K iff x < K + 1, signed and unsigned, mod 2^w, when K + 1 does not wrap: jle -> jl,
+    jg -> jge (K != 0x7f..f), jbe -> jb, ja -> jae (K != 0xf..f), the compare's constant becoming K + 1.
+    Only for a SMALL K (at most 0xFFFF, or within 0xFFFF below 2^w): a larger constant may be an
+    address, which pairs through gamma and must not be shifted by one. So `jle` on `test x, x` (K = 0)
+    is `jl` on `cmp x, 1`: signed x <= 0 iff x < 1; unsigned x <= 0 (x == 0) iff x < 1 (x == 0).
+  * x < 1 unsigned iff x == 0: jb on cmp x, 1 is je on cmp x, 0; jae is jne.
+  * sete/setcc s ; test s, s ; jne == jcc c on the flags F the setcc read (and je == the negated
+    condition): s is 1 iff c holds on F, 0 otherwise, so s != 0 iff c. Only when the tested value IS the
+    setcc node at width 1 (`test al, al` right after `setcc al`). A test of the whole register
+    (`test eax, eax`) holds m8l(old eax, setcc): the upper 24 bits are not known, and stays UNPROVEN
+    (ShaderCompilerBase::Configure, a bool-returning call).
+  * Not accepted: a different register or width (`cmp cl, 0` against `test ecx, ecx`), a compare with
+    a constant that is not small, the wrong sense (`jl` on `cmp x, 1` against `jle` on `test x, x`),
+    a setcc whose flags are not the other side's.
+Related fix (Func.flags_live_in): capstone lists no eflags write for `test [mem], reg`, so a block
+starting with one looked as if it read its predecessor's flags; cmp and test now always kill them
+(they always write the flags), which only removes flag comparisons that could not matter.
+
 Known gaps (UNPROVEN, not wrong): SSE outside the list above (doubles, integer lanes, movd/movq);
 xmm registers renamed; a C++ catch (try blocks) and any EH funclet that differs in code; jump tables in
 the forms listed above as not recognised; aligned frames that
@@ -617,6 +646,56 @@ CC_ALIAS = {"z": "e", "nz": "ne", "nge": "l", "ng": "le", "nl": "ge", "nle": "g"
             "nae": "b", "nb": "ae", "na": "be", "nbe": "a", "pe": "p", "po": "np"}
 CC_SWAP = {"e": "e", "ne": "ne", "l": "g", "g": "l", "le": "ge", "ge": "le", "b": "a", "a": "b",
            "be": "ae", "ae": "be"}
+
+
+CC_NEG = {"e": "ne", "ne": "e", "l": "ge", "ge": "l", "le": "g", "g": "le", "b": "ae", "ae": "b",
+          "be": "a", "a": "be", "s": "ns", "ns": "s", "p": "np", "np": "p", "o": "no", "no": "o"}
+
+
+def canon_cond(cc, f):
+    """The predicate a conditional branch decides, in a canonical form (cc, flag node): equal
+    predicates give equal results (see "Flag conditions" in the module docstring for the proofs).
+    Used on the two branches' (condition, flags) by Prover.branch only; flag nodes themselves,
+    which are compared where flags cross a block boundary, are never rewritten."""
+    for _ in range(8):
+        op, params, kids = INFO[f]
+        if op != "fl":
+            break
+        if params[0] == "test" and len(kids) == 2 and kids[0] == kids[1]:
+            # test x, x == cmp x, 0 for every jcc (CF = OF = 0 on both, ZF/SF/PF of x; jcc never reads AF)
+            f = mk("fl", ("cmp", params[1]), (kids[0], const(0)))
+            continue
+        if params[0] != "cmp" or len(kids) != 2 or not is_const(kids[1]):
+            break
+        x, K, w = kids[0], cval(kids[1]), params[1]
+        full = (1 << (8 * w)) - 1
+        smax = (1 << (8 * w - 1)) - 1
+        if INFO[x][0] == "setcc" and w == 1 and K == 0 and cc in ("e", "ne"):
+            # sete/setcc al ; test al, al ; jne == jcc on the flags the setcc read (je: the negation).
+            # Only the BYTE the setcc wrote: a test of the whole register has unknown upper bits.
+            cc = INFO[x][1][0] if cc == "ne" else CC_NEG[INFO[x][1][0]]
+            f = INFO[x][2][0]
+            continue
+        nxt = None
+        if K == 0:
+            # CF = OF = 0: jl is js, jge is jns, jbe is je, ja is jne
+            nxt = {"l": "s", "ge": "ns", "be": "e", "a": "ne"}.get(cc)
+            if nxt:
+                cc = nxt
+                continue
+        small = K <= 0xFFFF or K >= full - 0xFFFF  # (not an address: those pair through gamma)
+        if small and K != smax and cc in ("le", "g"):
+            cc, f = {"le": "l", "g": "ge"}[cc], mk("fl", params, (x, const((K + 1) & full)))
+            continue
+        if small and K != full and cc in ("be", "a"):
+            cc, f = {"be": "b", "a": "ae"}[cc], mk("fl", params, (x, const((K + 1) & full)))
+            continue
+        if K == 1 and cc in ("b", "ae"):
+            # x < 1 unsigned is x == 0
+            cc, f = {"b": "e", "ae": "ne"}[cc], mk("fl", params, (x, const(0)))
+            continue
+        break
+    return cc, f
 
 
 def cc_of(mnemonic, prefix):
@@ -1745,7 +1824,9 @@ class Func:
                         u = True
                 if m in ("inc", "dec"):
                     kcf = True
-                elif "eflags" in wn or m == "call":
+                elif "eflags" in wn or m in ("call", "cmp", "test"):
+                    # (capstone's regs_access lists no eflags write for `test [mem], reg`: a block that
+                    # starts with one then looked as if it read the flags its predecessor left)
                     k = True
             use.append(u)
             kill.append(k)
@@ -3548,8 +3629,11 @@ class Prover:
         op, params, kids = INFO[fs]
         if op == "fl" and params[0] == "cmp" and cs_ in CC_SWAP:
             pairs.append((CC_SWAP[cs_], mk("fl", params, (kids[1], kids[0]))))
+        # the predicate each side decides (canon_cond), not the instruction pair
+        co_c, fo_c = canon_cond(co, fo)
         for c, f in pairs:
-            if c == co and self.unify(fo, f):
+            c, f = canon_cond(c, f)
+            if c == co_c and self.unify(fo_c, f):
                 return
         raise Unproven(f"branch condition j{co} on {describe(fo)} against j{cs_} on {describe(fs)}")
 
@@ -4897,6 +4981,57 @@ NORM_CASES = [
      [MOV_EAX_M, b"\xF6\x41\x11\x04", JZ1], [MOV_EAX_M, b"\xF6\xC4\x04", JZ1]),
     ("narrow: movzx byte [m] against the whole dword", False,
      [MOV_EAX_M, b"\x0F\xB6\x51\x10", b"\x89\x51\x30"], [MOV_EAX_M, b"\x89\xC2", b"\x89\x51\x30"]),
+    # --- rule 2: flag conditions
+    ("flags: cmp ecx,0 ; jz against test ecx,ecx ; jz", True,
+     [b"\x83\xF9\x00", JZ1], [b"\x85\xC9", JZ1]),
+    ("flags: cmp ecx,0 ; jl against test ecx,ecx ; jl (OF = 0)", True,
+     [b"\x83\xF9\x00", b"\x7C\x01\x90"], [b"\x85\xC9", b"\x7C\x01\x90"]),
+    ("flags: test ecx,ecx ; js against cmp ecx,0 ; jl", True,
+     [b"\x85\xC9", b"\x78\x01\x90"], [b"\x83\xF9\x00", b"\x7C\x01\x90"]),
+    ("flags: test ecx,ecx ; jle against cmp ecx,1 ; jl", True,
+     [b"\x85\xC9", b"\x7E\x01\x90"], [b"\x83\xF9\x01", b"\x7C\x01\x90"]),
+    ("flags: test ecx,ecx ; jg against cmp ecx,1 ; jge", True,
+     [b"\x85\xC9", b"\x7F\x01\x90"], [b"\x83\xF9\x01", b"\x7D\x01\x90"]),
+    ("flags: test ecx,ecx ; jbe against cmp ecx,1 ; jb", True,
+     [b"\x85\xC9", b"\x76\x01\x90"], [b"\x83\xF9\x01", b"\x72\x01\x90"]),
+    ("flags: test ecx,ecx ; ja against cmp ecx,1 ; jae", True,
+     [b"\x85\xC9", b"\x77\x01\x90"], [b"\x83\xF9\x01", b"\x73\x01\x90"]),
+    ("flags: cmp ecx,2 ; jle against cmp ecx,3 ; jl", True,
+     [b"\x83\xF9\x02", b"\x7E\x01\x90"], [b"\x83\xF9\x03", b"\x7C\x01\x90"]),
+    ("flags: cmp ecx,-1 ; jle against cmp ecx,0 ; jl", True,
+     [b"\x83\xF9\xFF", b"\x7E\x01\x90"], [b"\x83\xF9\x00", b"\x7C\x01\x90"]),
+    ("flags: cmp ecx,5 ; setl al ; test al,al ; jne against cmp ecx,5 ; jl", True,
+     [b"\x83\xF9\x05", b"\x0F\x9C\xC0", b"\x84\xC0", b"\x75\x01\x90", MOV_EAX_M], [b"\x83\xF9\x05", b"\x7C\x01\x90", MOV_EAX_M]),
+    ("flags: cmp ecx,5 ; setl al ; test al,al ; je against cmp ecx,5 ; jge", True,
+     [b"\x83\xF9\x05", b"\x0F\x9C\xC0", b"\x84\xC0", b"\x74\x01\x90", MOV_EAX_M], [b"\x83\xF9\x05", b"\x7D\x01\x90", MOV_EAX_M]),
+    ("flags: cmp ecx,0 ; jz against test edx,edx ; jz", False,
+     [b"\x83\xF9\x00", JZ1], [b"\x85\xD2", JZ1]),
+    ("flags: cmp ecx,0 ; jz against cmp ecx,1 ; jz", False,
+     [b"\x83\xF9\x00", JZ1], [b"\x83\xF9\x01", JZ1]),
+    ("flags: jl on test ecx,ecx against jl on cmp ecx,1 (x < 0 against x <= 0)", False,
+     [b"\x85\xC9", b"\x7C\x01\x90"], [b"\x83\xF9\x01", b"\x7C\x01\x90"]),
+    ("flags: jle on test ecx,ecx against jle on cmp ecx,1 (x <= 0 against x <= 1)", False,
+     [b"\x85\xC9", b"\x7E\x01\x90"], [b"\x83\xF9\x01", b"\x7E\x01\x90"]),
+    ("flags: jbe on test ecx,ecx against jbe on cmp ecx,1", False,
+     [b"\x85\xC9", b"\x76\x01\x90"], [b"\x83\xF9\x01", b"\x76\x01\x90"]),
+    ("flags: jle on cmp ecx,2 against jl on cmp ecx,2", False,
+     [b"\x83\xF9\x02", b"\x7E\x01\x90"], [b"\x83\xF9\x02", b"\x7C\x01\x90"]),
+    ("flags: jle on cmp ecx,0x7fffffff (always) against jl on cmp ecx,0x80000000 (never)", False,
+     [b"\x81\xF9\xFF\xFF\xFF\x7F", b"\x7E\x01\x90"], [b"\x81\xF9\x00\x00\x00\x80", b"\x7C\x01\x90"]),
+    ("flags: ja on cmp ecx,-1 (never) against jae on cmp ecx,0 (always)", False,
+     [b"\x83\xF9\xFF", b"\x77\x01\x90"], [b"\x83\xF9\x00", b"\x73\x01\x90"]),
+    ("flags: cmp cl,0 ; jz against test ecx,ecx ; jz (low byte against the whole register)", False,
+     [b"\x80\xF9\x00", JZ1], [b"\x85\xC9", JZ1]),
+    ("flags: test cl,cl ; jz against test ecx,ecx ; jz", False,
+     [b"\x84\xC9", JZ1], [b"\x85\xC9", JZ1]),
+    ("flags: setl al ; test al,al ; jne against jge", False,
+     [b"\x83\xF9\x05", b"\x0F\x9C\xC0", b"\x84\xC0", b"\x75\x01\x90", MOV_EAX_M], [b"\x83\xF9\x05", b"\x7D\x01\x90", MOV_EAX_M]),
+    ("flags: setl al ; test al,al ; je against jl", False,
+     [b"\x83\xF9\x05", b"\x0F\x9C\xC0", b"\x84\xC0", b"\x74\x01\x90", MOV_EAX_M], [b"\x83\xF9\x05", b"\x7C\x01\x90", MOV_EAX_M]),
+    ("flags: setl al ; test eax,eax ; jne against jl (upper bits unknown)", False,
+     [b"\x83\xF9\x05", b"\x0F\x9C\xC0", b"\x85\xC0", b"\x75\x01\x90", MOV_EAX_M], [b"\x83\xF9\x05", b"\x7C\x01\x90", MOV_EAX_M]),
+    ("flags: setl al ; test al,al ; jne against jl on another compare", False,
+     [b"\x83\xF9\x05", b"\x0F\x9C\xC0", b"\x84\xC0", b"\x75\x01\x90", MOV_EAX_M], [b"\x83\xF9\x06", b"\x7C\x01\x90", MOV_EAX_M]),
     ("narrow: a different test mask", False,
      [MOV_EAX_M, b"\xF6\x41\x10\x04", JZ1], [MOV_EAX_M, b"\xA8\x08", JZ1]),
 ]
