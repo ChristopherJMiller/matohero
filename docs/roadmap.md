@@ -554,6 +554,11 @@ portable platform layer for Linux.
   one-slot frame difference recurs (DrawSphere_Now, NuRndrSphereEx, GenerateTargetMtx, GUI_DrawMaskCan,
   NuLgtLaserDraw) and moved for no source variant or permuter search tried. Smoke PASS (636 s, coverage
   2777; FindWindowIncChildren 4435 calls, FindNearestBreak not reached).
+- Slot research (notes.slotfam.md, the five one-slot functions): `NuLgtLaserDraw` 91.8% to 93.6% (block-scope
+  `col` per colour arm); the other four did not move (GUI_DrawMaskCan's frames hold the same objects grouped
+  differently; DrawSphere_Now's spilled sin and NuRndrSphereEx's tie not reproduced; GenerateTargetMtx is a pointer
+  choice, not a slot). It found `tools/slots.py` naming slots 4 bytes high per argument after a stdcall or thiscall
+  call; fixed (depth at ret wrong on 21 of 80 random functions before, 8 after).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
