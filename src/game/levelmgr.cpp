@@ -3231,7 +3231,7 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
 
     KillAllType = 0;
     OldHits = (float)Shootable->Hits;
-    if ((char)DamageType < 0) {
+    if ((DamageType & 0x80) != 0) {
         return;
     }
     if (Shootable->ReadyToGrow) {

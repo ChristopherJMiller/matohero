@@ -396,7 +396,7 @@ int ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf) {
         shadergen_flags_b8 = 1;
         count = 1;
         lights = 0;
-        uvs = 1 + ((int)(info->flags & 0x40000) > 0);
+        uvs = (info->flags & 0x40000) ? 2 : 1;
         shadergen_flags_b4 |= 3;
         if (info->flags & 0x81) {
             lights = 3;

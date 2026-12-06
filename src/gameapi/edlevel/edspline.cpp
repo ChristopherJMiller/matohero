@@ -1011,6 +1011,7 @@ void SplineEditor::DrawBezierSpline(int sx, float h, int hilight) {
     int k;
 
     spline = &Splines[sx];
+    a = 0;
     for (i = 0; i < 3; i++) {
         src = &Splines[sx].knots[0].cp[i];
         pnts[0][i].x = src->x;
@@ -1023,7 +1024,6 @@ void SplineEditor::DrawBezierSpline(int sx, float h, int hilight) {
         }
     }
     EdDrawCross((VuVec &)pnts[0][0], 0.5f, NuRandInt());
-    a = 0;
     for (k = 1; k < spline->numKnots; k++) {
         a ^= 1;
         for (i = 0; i < 3; i++) {

@@ -1525,18 +1525,18 @@ void CreatureManager::ProcessCreatureLOS() {
                 VuVec vStart = cr0->GetPos();
                 VuVec r = SubOffsY(vStart, cr1->GetPos(), ((TerrainCharacter *)cr0->TerrCharMem)->RadiusVec.y);
                 dv = r;
-                dv.y = dv.y + ((TerrainCharacter *)cr1->TerrCharMem)->RadiusVec.y;
-                cr0_viewdistance = cr0->cdata->VIEWDISTANCE;
-                cr1_viewdistance = cr1->cdata->VIEWDISTANCE;
                 VuVec v;
                 v = dv;
-                float fMagSqr = dv.y * dv.y + dv.z * dv.z + dv.x * dv.x;
-                if (fMagSqr < cr0_viewdistance * cr0_viewdistance && dv.y < cr0->cdata->MAX_VIEWHEIGHT && dv.y > cr0->cdata->MIN_VIEWHEIGHT) {
+                v.y = v.y + ((TerrainCharacter *)cr1->TerrCharMem)->RadiusVec.y;
+                cr0_viewdistance = cr0->cdata->VIEWDISTANCE;
+                cr1_viewdistance = cr1->cdata->VIEWDISTANCE;
+                float fMagSqr = v.y * v.y + v.z * v.z + v.x * v.x;
+                if (fMagSqr < cr0_viewdistance * cr0_viewdistance && v.y < cr0->cdata->MAX_VIEWHEIGHT && v.y > cr0->cdata->MIN_VIEWHEIGHT) {
                     cr0_inviewrange = 1;
                 } else {
                     cr0_inviewrange = 0;
                 }
-                if (fMagSqr < cr1_viewdistance * cr1_viewdistance && dv.y < cr1->cdata->MAX_VIEWHEIGHT && dv.y > cr1->cdata->MIN_VIEWHEIGHT) {
+                if (fMagSqr < cr1_viewdistance * cr1_viewdistance && v.y < cr1->cdata->MAX_VIEWHEIGHT && v.y > cr1->cdata->MIN_VIEWHEIGHT) {
                     cr1_inviewrange = 1;
                 } else {
                     cr1_inviewrange = 0;
