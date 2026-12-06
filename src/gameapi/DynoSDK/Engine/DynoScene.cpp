@@ -812,30 +812,24 @@ void DynoScene::AddJoint(Joint *J) {
         Island *IslandA = BodyA ? BodyA->MyIsland : 0;
         Island *IslandB = BodyB ? BodyB->MyIsland : 0;
         Island *I;
-        if (!IslandA) {
-            if (IslandB) {
-                IslandB->AddBody(BodyA);
-                IslandB->AddJoint(J);
-                return;
-            }
+        if (!IslandA && !IslandB) {
             I = new Island();
             IslandList.AddHead(I);
             I->AddBody(BodyA);
             I->AddBody(BodyB);
+            I->JointList.AddHead(J);
+        } else if (IslandA == IslandB) {
+            IslandA->JointList.AddHead(J);
+        } else if (!IslandA) {
+            IslandB->AddBody(BodyA);
+            IslandB->AddJoint(J);
+        } else if (!IslandB) {
+            IslandA->AddBody(BodyB);
+            IslandA->AddJoint(J);
         } else {
-            if (IslandA != IslandB) {
-                if (IslandB) {
-                    IslandA->MergeIsland(IslandB, this);
-                    IslandA->AddJoint(J);
-                    return;
-                }
-                IslandA->AddBody(BodyB);
-                IslandA->AddJoint(J);
-                return;
-            }
-            I = IslandA;
+            IslandA->MergeIsland(IslandB, this);
+            IslandA->AddJoint(J);
         }
-        I->JointList.AddHead(J);
     }
 }
 

@@ -2166,41 +2166,27 @@ void ToyResidentManager::toyMoveConstract() {
     }
 }
 
-#define RemapAdd(anim, n) \
-    { \
-        int add_ = (n); \
-        *(anim) = *(anim) + add_; \
-        return 1; \
-    }
-
 // FUNCTION: BIONICLE 0x427110
 int ToyResidentManager::RemapAnim(int *anim) {
     int Slot;
     int Level;
+    int instance;
 
     Slot = DAT_00652cbc->CurrentCharacterSlot;
     Level = TheProfile.GetToaWeaponLevel(Slot);
-    if (Slot == 2) {
-        if (Level == 0) {
-            RemapAdd(anim, 1)
-        }
-        if (Level == 2) {
-            RemapAdd(anim, 3)
-        }
-    } else if (Slot == 0) {
-        if (Level == 1) {
-            RemapAdd(anim, 2)
-        }
-        if (Level == 0) {
-            goto Add4;
-        }
-    } else if (Slot == 1) {
-        if (Level == 0 || Level == 1) {
-        Add4:
-            RemapAdd(anim, 4)
-        }
+    if (Slot == 2 && Level == 0) {
+        instance = 1;
+    } else if (Slot == 0 && Level == 1) {
+        instance = 2;
+    } else if (Slot == 2 && Level == 2) {
+        instance = 3;
+    } else if ((Slot == 0 && Level == 0) || (Slot == 1 && (Level == 0 || Level == 1))) {
+        instance = 4;
+    } else {
+        instance = 0;
     }
-    RemapAdd(anim, 0)
+    *anim = *anim + instance;
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x429590
