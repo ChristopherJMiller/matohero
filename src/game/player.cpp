@@ -2017,6 +2017,8 @@ float VuVecMagOut(VuVec *v) {
     return result;
 }
 
+#include "nufloat.h"
+
 /* ProcessContextMovement: how long the input counts as an error after walking into the wrong way. */
 // GLOBAL: BIONICLE 0x605980
 static float ContextErrorTime = 2.0f;
@@ -2028,7 +2030,7 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
     float Dot;
     float Speed;
     float Scale;
-    int Bits;
+    float FabsDot;
     float Dist;
 
     WasStraffing = AutoStraffe;
@@ -2076,7 +2078,7 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
             *(float *)((char *)this + 0x708) = Dot * Fwd->z;
         } else {
         if (DAT_006517c0->CurrentContextMoveArea != 0 && 2 == DAT_006517c0->CurrentContextMoveArea->Type) {
-            Bits = *(int *)&Dot & 0x7fffffff;
+            FabsDot = NuFabs(Dot);
             Dist = VuVecMagOut((VuVec *)((char *)this + 0x720));
             if (Dist > 0.1f) {
                 Dist = 1.0f / Dist;
@@ -2087,8 +2089,8 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
                 Dir = *(VuVec *)((char *)this + 0x6d0);
             }
             Dist = VuVecDotXZNormFirst(&Dir, Fwd);
-            if (*(float *)&Bits < 1.0f) {
-                Speed = *(float *)&Bits * 10.0f;
+            if (FabsDot < 1.0f) {
+                Speed = FabsDot * 10.0f;
                 if (Speed < 1.0f) {
                     Speed = 1.0f;
                 }
@@ -2108,14 +2110,14 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
             InsideContext = 1;
         }
         if (Dot > 0.01f) {
-            *(float *)((char *)this + 0x1770) = Fwd->x * Speed;
-            *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
-            *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
+            ForcedVelocity.x = Fwd->x * Speed;
+            ForcedVelocity.y = Speed * Fwd->y;
+            ForcedVelocity.z = Speed * Fwd->z;
         } else if (Dot < -0.01f) {
             Speed = -Speed;
-            *(float *)((char *)this + 0x1770) = Speed * Fwd->x;
-            *(float *)((char *)this + 0x1774) = Speed * Fwd->y;
-            *(float *)((char *)this + 0x1778) = Speed * Fwd->z;
+            ForcedVelocity.x = Speed * Fwd->x;
+            ForcedVelocity.y = Speed * Fwd->y;
+            ForcedVelocity.z = Speed * Fwd->z;
         } else {
             InsideContext = 2;
         }
@@ -4654,7 +4656,6 @@ static float ZoomMoveScale = 0.5f;
 
 extern float DAT_006059e8;
 extern float CALCPOW_0_3f;
-#include "nufloat.h"
 
 // FUNCTION: BIONICLE 0x494fb0
 void FPSPlayer::ProcessMove(gamepad_s *GPad) {

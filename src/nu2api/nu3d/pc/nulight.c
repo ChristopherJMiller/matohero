@@ -430,11 +430,11 @@ void NuLgtLaserDraw(int paused) {
         }
         if (pnts[4].w < 0.5f) {
             if (NuLgtLaserData[n].fade == 0) {
-                a = NuLgtLaserData[n].col;
-                r = a & 0xff;
-                g = (a >> 8) & 0xff;
-                b = (a >> 16) & 0xff;
-                a = (a >> 24) & 0xff;
+                col = NuLgtLaserData[n].col;
+                r = col & 0xff;
+                g = (col >> 8) & 0xff;
+                b = (col >> 16) & 0xff;
+                a = (col >> 24) & 0xff;
             } else {
                 col = NuLgtLaserData[n].col;
                 r = (int)((float)(col & 0xff) * (pnts[5].w - 0.5f) / (pnts[5].w - pnts[4].w));

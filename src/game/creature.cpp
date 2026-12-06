@@ -3916,7 +3916,6 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
     int count;
     float mul;
     int anim;
-    char *state;
 
     if (m_IsPlayer != 0) {
         HealthPntr = &PHealth;
@@ -4026,15 +4025,16 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
                     return DeadThisFrame;
                 }
                 // STRING: BIONICLE 0x5c8680
-                state = "OnResurrected";
+                if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnResurrected") != 0) {
+                    AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
+                }
             } else {
                 if (OnDeadEnabled == 0) {
                     return DeadThisFrame;
                 }
-                state = "OnDead";
-            }
-            if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, state) != 0) {
-                AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
+                if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnDead") != 0) {
+                    AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
+                }
             }
             return DeadThisFrame;
         }

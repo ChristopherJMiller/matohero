@@ -798,7 +798,8 @@ int NuDisplayListRndrSpecial(NUHSPECIAL *special, NUMTX *mtx, int skinned, NUMTX
             } else {
                 buff = NuDisplayListLinkItems(dlist, 2);
                 NuDisplayListAddItem(dlist, 0x90, DisplayListCreateFaceonTransformPS(buff, mtx, dlist->dlist->mtls[dlist->mtl_id]));
-                NuDisplayListAddItem(dlist, 0x8f, NuDisplayListPrepareFaceonPS(buff, ds->items[clip_obj->items[i]].next, mtx));
+                next = ds->items[clip_obj->items[i]].next;
+                NuDisplayListAddItem(dlist, 0x8f, NuDisplayListPrepareFaceonPS(buff, next, mtx));
             }
         }
     }
