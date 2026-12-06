@@ -610,6 +610,15 @@ portable platform layer for Linux.
   looks like an old stand-in: review.
 - Operand-swap set: 106 call-and-load operand swaps in 36 uncounted functions moved nothing; the lever needs a
   loaded base pointer live across a real call (build/scratch/r3/opswap-sweep1.txt).
+- dfequiv normalisations (branch `worker/r3-dfnorm`, parked, not merged): narrow loads against the low part of a
+  wider load, branch predicates (`test x,x` = `cmp x,0`; `jle K` = `jl K+1`; setcc-then-test), and read-only
+  numbers by content, with selftest mutants (none PROVEN; positive controls unchanged). Over the 296-function scan
+  PROVEN went 29 to 32 (UpdateAttack, RemoveCreature, Action_CreateSplineCreatures), none same_code, so the count
+  would not move: rules 1 and 2 only fire where the instruction forms differ, which same_code rejects anyway.
+  Rule 3 could reach same_code and needs a Fable audit before any merge; no current function needs it (the three
+  example addresses were import cells and an EH stub). The four annotated globals that did not pair are correct:
+  each constant is a neighbouring array's folded index or end pointer (negative / past-the-end anchors, refused
+  on purpose). Scans: build/scratch/r3/dfnorm/.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
