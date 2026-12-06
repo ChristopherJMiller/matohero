@@ -619,6 +619,9 @@ portable platform layer for Linux.
   example addresses were import cells and an EH stub). The four annotated globals that did not pair are correct:
   each constant is a neighbouring array's folded index or end pointer (negative / past-the-end anchors, refused
   on purpose). Scans: build/scratch/r3/dfnorm/.
+- High set 4 (notes.high4.md, twenty-two 85-96% functions): `FPSPlayer::ProcessAutoLook` 88% to 94% (block-scoped
+  locals share the original's slots); nothing counted. Behaviour lead: `do_Pad_flymode_camera`'s `mdv.y` products
+  group differently from the original's (editor fly camera; rounding only).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
