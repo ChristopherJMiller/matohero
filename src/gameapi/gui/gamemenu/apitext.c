@@ -385,14 +385,9 @@ int FindNearestBreak(unsigned char *txt, int start) {
         c = txt[start];
     }
     c = txt[start];
-    if (c == ' ' && txt[start + 1] != '!' && txt[start + 1] != '?' && txt[start + 1] != ';' &&
-        txt[start + 1] != ':') {
-        return start;
-    }
-    if (c == '.' && txt[start + 1] != '.') {
-        return start;
-    }
-    if (c == ',') {
+    if ((c == ' ' && txt[start + 1] != '!' && txt[start + 1] != '?' && txt[start + 1] != ';' &&
+         txt[start + 1] != ':') ||
+        (c == '.' && txt[start + 1] != '.') || c == ',') {
         return start;
     }
     ascii = c <= 0x7f;
@@ -405,7 +400,7 @@ int FindNearestBreak(unsigned char *txt, int start) {
         if ((english && distance > 3 && !ascii) || distance > 10) {
             if (txt[start] == '~') {
                 if (start > 0 && txt[start - 1] == '~') {
-                    return start - 1;
+                    start--;
                 }
             } else if (start > 0 && txt[start - 1] == '~' && start > 1 && txt[start - 2] != '~') {
                 start--;
@@ -451,7 +446,7 @@ int FindNearestBreak(unsigned char *txt, int start) {
         if (english && ((c <= 0x7f && !ascii) || (c >= 0x80 && ascii))) {
             if (txt[after] == '~') {
                 if (after > 0 && txt[after - 1] == '~') {
-                    return after - 1;
+                    after--;
                 }
             } else if (after > 0 && txt[after - 1] == '~' && after > 1 && txt[after - 2] != '~') {
                 after--;
@@ -460,27 +455,13 @@ int FindNearestBreak(unsigned char *txt, int start) {
         }
     }
     if (txt[before] == '~') {
-        if (before < 1) {
-            return before;
+        if (before > 0 && txt[before - 1] == '~') {
+            before--;
         }
-        if (txt[before - 1] != '~') {
-            return before;
-        }
-        return before - 1;
+    } else if (before > 0 && txt[before - 1] == '~' && before > 1 && txt[before - 2] != '~') {
+        before--;
     }
-    if (before < 1) {
-        return before;
-    }
-    if (txt[before - 1] != '~') {
-        return before;
-    }
-    if (before < 2) {
-        return before;
-    }
-    if (txt[before - 2] == '~') {
-        return before;
-    }
-    return before - 1;
+    return before;
 }
 
 // FUNCTION: BIONICLE 0x4c4a30

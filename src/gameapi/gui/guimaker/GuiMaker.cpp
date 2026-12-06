@@ -1372,15 +1372,16 @@ GUIWindow *GUIMaker::FindWindowIncChildren(char *name) {
 
             if (w->name_gui != NULL && NuStrICmp(w->name_gui, name) == 0) {
                 found = (GUIWindow *)w;
-                if (found != NULL) {
-                    return found;
+            } else {
+                for (GUINamed *c = ((GUIWindow *)w)->childList.head; c != NULL; c = c->next) {
+                    found = ((GUIWindow *)c)->FindChild(name);
+                    if (found != NULL) {
+                        break;
+                    }
                 }
             }
-            for (GUINamed *c = ((GUIWindow *)w)->childList.head; c != NULL; c = c->next) {
-                found = ((GUIWindow *)c)->FindChild(name);
-                if (found != NULL) {
-                    return found;
-                }
+            if (found != NULL) {
+                return found;
             }
         }
     }
