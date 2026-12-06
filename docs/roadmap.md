@@ -574,7 +574,9 @@ portable platform layer for Linux.
   original's layout puts it in GjkConvex.obj, so it went back there with its callees inline (still exact).
   Follow-ups: the printers 0x5c5080/0x5c5110 (new stubs); the self-assignment lead (VuMtxSetRotateX/Y2 keep
   `m->_13 = m->_13` as an int load/store); the D3DXVECTOR4 copy (an optimized stencil function constructing one
-  inline); a scan for the ecx sign (build/scratch/r3/ecxscan: 13 member-call sites).
+  inline). The sign is mechanical (after a call, ours reads ecx/edx before writing it and the original does
+  not): build/scratch/r3/ecxscan/live.py found 4 functions; `ClosestPointsLineLine` 63.0% to 73.1% (`Clamp01`
+  inline); the TargetManager pair is the header-static `NuMtxCopy` (not tried: it touches every caller).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
