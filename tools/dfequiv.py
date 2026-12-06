@@ -490,7 +490,7 @@ Counted: "read-only numbers by content" in the summary. Not accepted: an immedia
 and a number the code never uses by an instruction operand. ASSUMED: no code builds the address as a computed
 integer (a constant folded from other immediates is not an operand and is not seen); float constants of
 fld/fadd/.. and movss/.. of .rdata already pair by VALUE (Exec.load) and need no pair.
-Checked on the third-party examples of the 85% scan: 0x5c723c and 0x5c7220 (BinkPlayerUpdate,
+Checked on the examples the 85% scan listed for this rule: 0x5c723c and 0x5c7220 (BinkPlayerUpdate,
 SoundVoiceManagerPC::UpdateVoices) are import-table cells (`call dword ptr [0x5c723c]`: a function pointer filled
 by the loader, not a literal), and 0x5c63a6 (DynoScene::LoadFromDynoBlock2) is an EH handler stub in .text
 (pushed as the registration record's handler): none is a number the code reads, none is paired by this rule.
